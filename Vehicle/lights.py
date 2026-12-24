@@ -24,13 +24,23 @@ PLAN = [(0, -.900), (.12, -.8975), (.25, -.888), (.36, -.872), (.45, -.850), (.5
 Z_TOP = [(0, .772), (.30, .7712), (.50, .768), (.62, .7645), (.72, .760), (.78, .7545), (.82, .7480), (.828, .7440)]
 Z_BOT = [(0, .704), (.424, .704), (.431, .7025), (.437, .698), (.442, .691), (.448, .6845), (.456, .680), (.470, .6775), (.60, .676),
          (.70, .677), (.745, .6805), (.775, .689), (.80, .706), (.815, .7215), (.828, .7425)]
-X_JOINT, X_TIP = .432, .827
+X_JOINT, X_TIP = .447, .827
+OWN_OPENINGS = bool(os.environ.get("P992_LIGHTS_OWN"))  # preview against the photo-solved openings instead of the body's
 
 
 def interface():
     try:
         with open(IFACE) as f:
             return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def body_curves():
+    """Exact trim curves of the body skin (denser than the interface outlines)."""
+    try:
+        with open(os.path.join(os.path.dirname(IFACE), "body_data.json")) as f:
+            return json.load(f).get("curves", {})
     except (OSError, ValueError):
         return {}
 
@@ -71,9 +81,12 @@ class HeadSurface:
             F = np.fft.rfft(q)
             F[k + 1:] = 0
             return np.fft.irfft(F, len(q))
-        self.R, self.res = lp(self.R, 6), lp(self.res, 4)
+        self.R, self.res = lp(self.R, 9), lp(self.res, 7)
         self.th = th
         self.bulge = HEAD["bulge"]
+        F = np.fft.rfft(self.res) / len(self.res) * 2
+        F[0] /= 2
+        self.Fr = F[:8]
         self.a, self.b = self.R[[0, 72]].mean(), self.R[[36, 108]].mean()
 
     def rim(self, th, inset=0.0):
@@ -91,8 +104,10 @@ class HeadSurface:
     def y(self, uv):
         uv = np.asarray(uv, float)
         r = self.rho(uv)
-        res = np.interp(np.arctan2(uv[:, 1], uv[:, 0]), self.th, self.res, period=2 * math.pi)
-        return self.y0 + self.sx * uv[:, 0] + self.sz * uv[:, 1] + res * r ** 2 + self.bulge * (1 - r ** 2)
+        # harmonic extension of the rim residual: order n decays as r^n, so rim detail never dents the lens
+        w = r * np.exp(1j * np.arctan2(uv[:, 1], uv[:, 0]))
+        res = sum((self.Fr[n] * w ** n).real for n in range(8))
+        return self.y0 + self.sx * uv[:, 0] + self.sz * uv[:, 1] + res + self.bulge * (1 - r ** 2)
 
     def P(self, uv, d=0.0):
         """Point at depth d behind the lens, measured along Y."""
@@ -144,7 +159,7 @@ def build_headlamp(ctx, S, side, M, out):
         floor = 0.022 + 0.0 * v
         t = g.smoothstep(-0.046, -0.104, v)
         d = main * (1 - t) + floor * t
-        w = g.smoothstep(0.885, 0.80, S.rho(uv))
+        w = g.smoothstep(0.888, 0.815, S.rho(uv))
         return 0.0115 + (d - 0.0115) * w
 
     def add(name, mesh, mats, **k):
@@ -201,28 +216,49 @@ def build_headlamp(ctx, S, side, M, out):
     add("Housing", m, M["matte"], recalc=False)
 
     # Bezel with real module openings and rounded, walled edges
-    outer = S.loop(.888, 144)
+    outer = S.loop(.815, 144)
     names = list(MODULES)
     f = .0011
-    holes = [g.fillet(corners(n), f, 6) for n in names]
+    guard = f + .0005
+    holes = [g.fillet(corners(n), guard, 6) for n in names]
     V, F = g.triangulate(outer, holes, .0032)
     m = g.Mesh()
     m.add(S.P(V, depth(V)), F, 0)
+    m.grid(np.array([S.P(S.loop(k), depth(S.loop(k))) for k in np.linspace(.815, .888, 22)]), 0, cv=True)
     for n in names:
         cs = corners(n)
         rings = [(f * (1 - math.sin(a)), f * (1 - math.cos(a))) for a in np.linspace(0, math.pi / 2, 5)]
         wall = [(-.0012, .012), (-.0022, .022)] if n != "PROJ" else [(0, .014), (0, .034)]
-        G = []
+        L = g.fillet(cs, guard, 6)
+        G = [S.P(L, depth(L))]
         base = S.P(g.fillet(cs, f, 6), depth(g.fillet(cs, f, 6)))[:, 1]
         for off, dd in rings + wall:
             L = g.fillet(cs, off, 6)
             p = S.P(L)
             p[:, 1] = base - dd
             G.append(p)
-        k = len(rings)
+        k = len(rings) + 1
         m.grid(np.array(G[:k]), 0, cv=True, flip=True)
         m.grid(np.array(G[k - 1:]), 1 if n != "PROJ" else 0, cv=True, flip=True)
-    add("Bezel", m, [M["bezel"], M["reflector"]], smooth=42)
+    ob = add("Bezel", m, [M["bezel"], M["reflector"]], smooth=42)
+    # Analytic normals on the open plate keep its highlights free of triangulation noise
+    me, sx = ob.data, -1.0 if mir else 1.0
+    co, nn = np.empty(len(me.vertices) * 3), np.empty(len(me.corner_normals) * 3)
+    me.vertices.foreach_get("co", co)
+    me.corner_normals.foreach_get("vector", nn)
+    co, nn = co.reshape(-1, 3) * (sx, 1, 1), nn.reshape(-1, 3)
+    vi = np.empty(len(me.loops), int)
+    me.loops.foreach_get("vertex_index", vi)
+    uv = co[:, [0, 2]] - (S.x0, S.z0)
+    fy = lambda q: S.y(q) - depth(q)
+    on = (np.abs(fy(uv) - co[:, 1]) < 2e-6) & (S.rho(uv) < .884)
+    e = 3e-4
+    gu, gv = [(fy(uv + d) - fy(uv - d)) / (2 * e) for d in (np.array((e, 0)), np.array((0, e)))]
+    an = np.c_[-gu * sx, 0 * gu + 1, -gv]
+    an /= np.linalg.norm(an, axis=1)[:, None]
+    use = on[vi]
+    nn[use] = an[vi][use]
+    me.normals_split_custom_set(nn.tolist())
 
     # Module interiors sit on planes that follow the bezel lean at each opening
     def plane(name, dd):
@@ -302,14 +338,10 @@ def build_headlamp(ctx, S, side, M, out):
     m = g.Mesh()
     bowl = g.fillet(pc, -.0082, 10)
     m.grid(np.array([fr(q, -.052 + np.minimum(np.sum((q - C) ** 2, 1) / .040, .040)) for q in (C + (bowl - C) * k for k in np.linspace(1, .04, 24))]), 0, cv=True)
-    add("ProjBowl", m, M["reflector"], smooth=60)
+    add("ProjBowl", m, M["satin"], smooth=60)
     m = g.Mesh()
-    for row, zz in enumerate((-.0075, .0045)):
-        for i in range(6):
-            x = (i - 2.5) * .0058
-            q = [(C[0] + x - .0022, C[1] + zz - .0022, .0004), (C[0] + x + .0022, C[1] + zz - .0022, .0004),
-                 (C[0] + x + .0022, C[1] + zz + .0022, .0004), (C[0] + x - .0022, C[1] + zz + .0022, .0004)]
-            g.extrude(m, q, [], lambda p, h: fr(p, h - .046), .004, bevel=.0003, seg=2, bseg=2)
+    q = [(C[0] - .019, C[1] - .0030, .0012), (C[0] + .019, C[1] - .0030, .0012), (C[0] + .019, C[1] + .0026, .0012), (C[0] - .019, C[1] + .0026, .0012)]
+    g.extrude(m, q, [], lambda p, h: fr(p, h - .046), .004, bevel=.0004)
     add("LowBeam", m, M["low_beam"])
 
     # Ribbed light curtain on the bezel floor: staggered capsules fanning outward
@@ -401,8 +433,8 @@ class Bar:
         self.yf = lambda x: np.interp(x, k[:, 0], k[:, 1])
         self.top = lambda x: np.interp(np.abs(x), *top.T)
         self.bot = lambda x: np.interp(np.abs(x), *bot.T)
-        # LED line centre: 19 mm under the lid edge, following it more gently outboard
-        self.line = lambda x: float(self.top(0.0)) - .0190 + (self.top(x) - self.top(0.0)) * .62
+        # LED line centre solved from direct_back; follows the lid edge more gently outboard
+        self.line = lambda x: .7487 + (self.top(x) - self.top(0.0)) * .62
 
     def n(self, x):
         x = np.asarray(x, float)
@@ -454,7 +486,7 @@ def build_bar(ctx, B, M, out):
     zt, zb = B.top(xf), B.bot(xf)
     side = g.smoothstep(.429, .433, abs(xf))
     h = zt - zb
-    shelf = np.minimum(.7405, zb + h * .66)
+    shelf = np.minimum(.7362, zb + h * .62)
     pinch = g.smoothstep(tip + .004, tip - .06, abs(xf))
     D = lambda c, s: (c * (1 - side) + s * side) * np.maximum(pinch, .12)
     rows = [(zt + .006, D(.004, .006)), (zt + .0004, D(.0006, .001)), (zt - .0004, D(.0012, .002)), (zt - .0012, D(.034, .040)),
@@ -467,31 +499,38 @@ def build_bar(ctx, B, M, out):
     add("BarHousing", m, M["gloss"], smooth=32)
 
     # Continuous LED light guide: two diffusing bands with a fine groove, tapering at both ends
-    xe = min(.716, tip - .11)
+    xe = min(.734, tip - .082)
     xs = np.linspace(-xe, xe, 420)
     zc = B.line(xs)
     path = B.R(xs, zc, .0125)
     fade = np.clip((xe - abs(xs)) / .035, 0, 1)
     sc = .42 + .58 * np.sin(fade * math.pi / 2)
-    hw = .0071
-    sec = [(-hw, -.0080), (hw, -.0080), (hw, .0012), (hw - .0007, .0026), (hw - .0020, .0034), (.0014, .0040), (.0004, .0036),
-           (.0002, .0014), (-.0006, .0014), (-.0008, .0036), (-.0018, .0040), (-hw + .0018, .0034), (-hw + .0006, .0026), (-hw, .0012)]
+    hw = .0053
+    sec = [(-hw, -.0080), (hw, -.0080), (hw, .0012), (hw - .0005, .0026), (hw - .0016, .0034), (.0014, .0040), (.0004, .0036),
+           (.0002, .0014), (-.0006, .0014), (-.0008, .0036), (-.0016, .0040), (-hw + .0016, .0034), (-hw + .0005, .0026), (-hw, .0012)]
     mats = [1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1]
     m = g.Mesh()
     g.tube(m, path, B.n(xs), sec, sc, mat=1, mats=mats)
     add("LineLED", m, [M["line"], M["line_dark"]], smooth=60)
 
+    # Red scatter tray behind the guide: the glow the real lens block spreads across its recess
+    m = g.Mesh()
+    P = np.stack([B.R(xs, zc + h * (.35 + .65 * np.sin(fade * math.pi / 2)), d) for h, d in
+                  ((-.0112, .019), (-.0095, .0225), (-.004, .0245), (.004, .0245), (.0105, .0225), (.0135, .019))], 1)
+    m.grid(P)
+    add("LineGlow", m, M["glow"], smooth=70)
+
     # Third function: narrow ribbed brake segments directly below the line, flanking centre
     m = g.Mesh()
     xs = np.linspace(-xe + .01, xe - .01, 360)
-    zz = B.line(xs) - .0106
+    zz = B.line(xs) - .0094
     g.tube(m, B.R(xs, zz, .0150), B.n(xs), g.rrect(.0036, .006, .0010, 3))
     add("LineBrake", m, M["brake_line"], smooth=50)
 
     # Outer lenses: centre strip and the two clusters, split at the real joint
     m = g.Mesh()
     xs = np.linspace(-X_JOINT + .0015, X_JOINT - .0015, 180)
-    _slab(m, B, xs, .7402 + 0 * xs, B.top(xs) - .0022, .0006, .0028)
+    _slab(m, B, xs, .7358 + 0 * xs, B.top(xs) - .0022, .0006, .0028)
     add("LensCentre", m, M["lens"], smooth=60)
     for s, tag in ((1, "R"), (-1, "L")):
         m = g.Mesh()
@@ -503,7 +542,7 @@ def build_bar(ctx, B, M, out):
 
     # PORSCHE wordmark: deep satin-black extrusions standing off the fascia
     m = g.Mesh()
-    pitch, zl = .0826, .7205
+    pitch, zl = .0808, .7205
     for i, ch in enumerate("PORSCHE"):
         xc = (i - 3) * pitch - .0004
         c = B.R(xc, zl, 0.0)
@@ -521,48 +560,52 @@ def build_cluster(ctx, B, M, tag, s, add):
     """Dark side cluster: nested clear light guides sweeping from the tail tip into the lower arm."""
     mir = s < 0
 
-    def guide(pts, n=70):
+    def guide(pts, n=70, clear=.0098):
         P = g.smooth_path(np.array(pts, float), n)
+        # stay clear of the opening edge, whatever outline the body publishes
+        k = np.log1p(np.exp(np.clip((B.bot(P[:, 0]) + clear - P[:, 1]) / .0015, -40, 40))) * .0015
+        P[:, 1] += k * (P[:, 0] < .72)
         return B.R(P[:, 0], P[:, 1], P[:, 2]), B.n(P[:, 0])
 
-    arm = [(.459, .6875, .012), (.52, .6868, .012), (.60, .6866, .012), (.68, .6872, .012), (.722, .6890, .012), (.744, .6945, .012),
-           (.756, .7050, .012), (.762, .7200, .012), (.766, .7360, .012), (.768, .7470, .012)]
+    arm = [(.459, .6875, .012), (.52, .6868, .012), (.60, .6866, .012), (.68, .6872, .012), (.724, .6882, .012), (.749, .6935, .012),
+           (.762, .7045, .012), (.769, .7190, .012), (.7725, .7330, .012), (.7745, .7400, .012)]
     m = g.Mesh()
     p, n = guide(arm, 130)
-    g.tube(m, p, n, g.rrect(.0088, .0085, .0024, 5))
+    g.tube(m, p, n, g.rrect(.0112, .0085, .0034, 6))
     add("ClusterBrake_" + tag, m, M["brake"], mirror=mir, smooth=50)
     # reflector tray behind the arm
     m = g.Mesh()
     p, n = guide([(x, z, .0205) for x, z, _ in arm], 90)
-    g.tube(m, p, n, [(-.0066, .004), (-.0050, .0004), (-.0044, 0), (.0044, 0), (.0050, .0004), (.0066, .004), (.0066, -.002), (-.0066, -.002)])
+    g.tube(m, p, n, [(-.0078, .004), (-.0064, .0004), (-.0056, 0), (.0056, 0), (.0064, .0004), (.0078, .004), (.0078, -.002), (-.0078, -.002)])
     add("ClusterTray_" + tag, m, M["reflector_dark"], mirror=mir, smooth=35)
 
     m = g.Mesh()
-    p, n = guide([(.462, .7065, .0165), (.54, .7068, .0165), (.62, .7076, .0165), (.69, .7092, .0165), (.722, .7125, .0165)], 80)
-    g.tube(m, p, n, g.rrect(.0062, .0075, .0018, 5))
+    p, n = guide([(.462, .7065, .0165), (.54, .7068, .0165), (.62, .7076, .0165), (.69, .7092, .0165), (.722, .7125, .0165)], 80, clear=.0245)
+    g.tube(m, p, n, g.rrect(.0078, .0075, .0022, 5))
     add("ClusterIndicator_" + tag, m, M["ind_r" if s > 0 else "ind_l"], mirror=mir, smooth=50)
 
-    # Outer nested blades
+    # Outer blades: parallel offsets of the arm's sweep, so they nest without crossing
     m = g.Mesh()
+    q0 = g.smooth_path(np.array(arm, float), 160)
+    t = np.gradient(q0[:, :2], axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
     for k in range(5):
-        o = .0088 * (k + 1)
-        zlow = .6875 + .0032 * k + .0009 * k * k
-        pts = [(.735 + o * .55, zlow, .013), (.756 + o * .8, zlow + .0060, .012), (.7665 + o, zlow + .0185, .011), (.7705 + o, zlow + .031, .010),
-               (.7725 + o, zlow + .044, .0095)]
-        q = g.smooth_path(np.array(pts), 40)
-        q = q[(q[:, 1] < B.top(q[:, 0]) - .006) & (q[:, 1] > B.bot(q[:, 0]) + .0045)]
+        q = q0.copy()
+        q[:, :2] += np.c_[t[:, 1], -t[:, 0]] * (.0098 + .0056 * k)
+        q[:, 2] = .011 - .0006 * k
+        q = q[(q[:, 0] > .735) & (q[:, 0] < B.tip - .006) & (q[:, 1] < B.top(q[:, 0]) - .0045) & (q[:, 1] > B.bot(q[:, 0]) + .0035)]
         if len(q) < 8:
             continue
-        g.tube(m, B.R(q[:, 0], q[:, 1], q[:, 2]), B.n(q[:, 0]), g.rrect(.0024, .0085, .0009, 3))
+        g.tube(m, B.R(q[:, 0], q[:, 1], q[:, 2]), B.n(q[:, 0]), g.rrect(.0026, .0085, .0009, 3))
     add("ClusterBlades_" + tag, m, M["blade_r" if s > 0 else "blade_l"], mirror=mir, smooth=50)
 
     # Clear end piece of the light line
     m = g.Mesh()
-    xe = min(.716, B.tip - .11)
+    xe = min(.734, B.tip - .082)
     x = np.linspace(xe + .0008, xe + .020, 24)
     z = B.line(x)
     sc = np.interp(x, [x[0], x[-1]], [.42, .25])
-    g.tube(m, B.R(x, z, .0125), B.n(x), g.rrect(.0142, .010, .003, 4), sc)
+    g.tube(m, B.R(x, z, .0125), B.n(x), g.rrect(.0106, .010, .003, 4), sc)
     add("LineEnd_" + tag, m, M["optic"], mirror=mir, smooth=50)
 
 
@@ -661,7 +704,7 @@ def build_fog(ctx, outline, M, side, add):
     rim = lambda A: np.concatenate([A[:, 0], A[-1, 1:], A[::-1, -1][1:], A[0, ::-1][1:-1]])
     r, rn = rim(P), rim(N)
     cen = P.mean((0, 1))
-    grow = r + (r - cen) / np.linalg.norm(r - cen, axis=1)[:, None] * .0016
+    grow = r + (r - cen) / np.linalg.norm(r - cen, axis=1)[:, None] * .0008
     m.grid(np.array([grow - rn * .0008, r - rn * .0014, r - rn * .012]), cv=True)
     m.add((P - N * .012).reshape(-1, 3), [(i * 13 + j, (i + 1) * 13 + j, (i + 1) * 13 + j + 1, i * 13 + j + 1) for i in range(59) for j in range(12)])
     add("ReflectorTub_" + side, m, M["matte"], mirror=mir)
@@ -752,8 +795,18 @@ def build(ctx):
         out[ob.name] = ob
         return ob
 
-    S = HeadSurface(_pick(I, "headlamp_outline_R", "headlamp"))
-    B = Bar(_pick(I, "taillight_outline_R", "taillight"))
+    cur = {} if OWN_OPENINGS else body_curves()
+    if OWN_OPENINGS or not ("lamp" in cur or "headlamp_outline_R" in I):
+        with open(os.path.join(os.path.dirname(IFACE), "lights_openings.json")) as f:
+            q = json.load(f)
+        cur = {"lamp": q["headlamp_outline_R"], "tailtop": q["tail_top_R"], "tailbot": q["tail_bottom_R"]}
+    tail = None
+    if "tailtop" in cur and "tailbot" in cur:
+        side = [np.array([p for p in cur[k] if p[0] >= -1e-6], float) for k in ("tailtop", "tailbot")]
+        side = [c if c[0, 0] < c[-1, 0] else c[::-1] for c in side]
+        tail = np.vstack([side[0], side[1][::-1]])
+    S = HeadSurface(cur.get("lamp") or _pick(I, "headlamp_outline_R", "headlamp"))
+    B = Bar(tail if tail is not None else _pick(I, "taillight_outline_R", "taillight"))
     for side in "RL":
         build_headlamp(ctx, S, side, M, out)
         build_fog(ctx, _pick(I, "rear_reflector_outline_R"), M, side, add)

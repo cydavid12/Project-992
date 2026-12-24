@@ -47,7 +47,7 @@ def photo_camera(key, width=960, alt=False):
     m = Matrix((right, -down, -fwd)).transposed().to_4x4()
     m.translation = s["pos"]
     ob.matrix_world = m
-    cam.clip_start, cam.clip_end = 0.05, 400
+    cam.clip_start, cam.clip_end = 0.05, 2000
     sc = bpy.context.scene
     sc.camera = ob
     sc.render.resolution_x, sc.render.resolution_y = width, round(width * h / w)
@@ -58,7 +58,7 @@ def camera(name, pos, target, lens, fstop=None, shift_y=0.0):
     cam = bpy.data.cameras.new(name)
     ob = _link(bpy.data.objects.new(name, cam))
     cam.lens, cam.sensor_width, cam.shift_y = lens, 36.0, shift_y
-    cam.clip_start, cam.clip_end = 0.05, 400
+    cam.clip_start, cam.clip_end = 0.05, 2000
     d = Vector(target) - Vector(pos)
     ob.matrix_world = Matrix.Translation(pos) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4()
     if fstop:
@@ -161,7 +161,7 @@ def _floor_material(kind):
         t.links.new(fine, bump.inputs["Height"])
         bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.10, 0.0012
     else:
-        col, ro, big, fine = (0.035, 0.085), (0.65, 0.9), noise(110, 3), noise(190, 2)
+        col, ro, big, fine = (0.018, 0.055), (0.55, 0.85), noise(110, 3), noise(190, 2)
         t.links.new(fine, bump.inputs["Height"])
         bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.6, 0.003
     t.links.new(remap(big, *ro), p.inputs["Roughness"])
@@ -209,7 +209,7 @@ def _studio(cam):
     softbox("Strip_Left", at(-5.2, -1.6, 1.9), at(0, 0, 0.7), 1.1, 5.2, 9.0, warm, 0.25)
     softbox("Strip_Right", at(5.6, 0.8, 2.1), at(0, 0, 0.7), 1.0, 5.0, 5.0, cool, 0.25)
     # broad silk behind the camera: a clean bright band along the flank with a graded lower edge
-    softbox("Silk_Camera", at(-0.8, -10.5, 3.0), at(0, 0, 0.6), 3.6, 11.0, 4.2, (1, 1, 1), 0.45)
+    softbox("Silk_Camera", at(-0.8, -10.5, 3.0), at(0, 0, 0.6), 3.6, 11.0, 6.0, (1, 1, 1), 0.45)
     # black flags give the flanks a dark edge between the strips and the wall
     blk, bt = _nodes("Flag")
     bt.links.new(_node(bt, "BsdfDiffuse", Color=(0.004, 0.004, 0.004, 1)).outputs[0], _node(bt, "OutputMaterial").inputs[0])
@@ -236,7 +236,7 @@ def _world(color, strength=1.0):
 
 
 def _overcast(cam):
-    _mesh("Ground", [(-150, -150, 0), (150, -150, 0), (150, 150, 0), (-150, 150, 0)], [(0, 1, 2, 3)],
+    _mesh("Ground", [(-900, -900, 0), (900, -900, 0), (900, 900, 0), (-900, 900, 0)], [(0, 1, 2, 3)],
           _floor_material("asphalt"))
     t = _world((1, 1, 1)).node_tree
     tc, sep, ramp = _node(t, "TexCoord"), _node(t, "SeparateXYZ"), _node(t, "ValToRGB")
@@ -245,12 +245,12 @@ def _overcast(cam):
     e = ramp.color_ramp.elements
     e[0].position, e[0].color = 0.0, (0.055, 0.06, 0.065, 1)
     e[1].position, e[1].color = 1.0, (0.95, 0.98, 1.0, 1)
-    for p, c in ((0.045, (0.09, 0.10, 0.105, 1)), (0.10, (0.46, 0.49, 0.53, 1)), (0.45, (0.68, 0.72, 0.77, 1))):
+    for p, c in ((0.012, (0.10, 0.11, 0.115, 1)), (0.05, (0.46, 0.49, 0.53, 1)), (0.45, (0.68, 0.72, 0.77, 1))):
         n = e.new(p)
         n.color = c
     n = _node(t, "TexNoise", Scale=2.4, Detail=7.0, Roughness=0.55)     # cloud structure for the reflections
     t.links.new(tc.outputs["Generated"], n.inputs["Vector"])
-    mr = _node(t, "MapRange", **{"From Min": 0.3, "From Max": 0.7, "To Min": 0.62, "To Max": 1.45})
+    mr = _node(t, "MapRange", **{"From Min": 0.3, "From Max": 0.7, "To Min": 0.95, "To Max": 1.9})
     t.links.new(n.outputs[0], mr.inputs[0])
     bg = t.nodes["Background"]
     t.links.new(ramp.outputs[0], bg.inputs[0])
@@ -261,7 +261,7 @@ def _overcast(cam):
 
 
 # ---------------------------------------------------------------- render settings
-def render_settings(size=None, samples=256, threshold=0.012, exposure=0.0, transparent=False, look="AgX - Medium High Contrast"):
+def render_settings(size=None, samples=256, threshold=0.02, exposure=0.3, transparent=False, look="AgX - Base Contrast"):
     sc = bpy.context.scene
     r, c = sc.render, sc.cycles
     r.engine, c.device = "CYCLES", "CPU"

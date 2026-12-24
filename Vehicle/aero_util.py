@@ -162,7 +162,17 @@ def inset(P, d, sgn=1.0):
     m = n + np.roll(n, 1, 0)
     m /= np.maximum(np.linalg.norm(m, axis=1), 1e-9)[:, None]
     c = np.clip(np.sum(m * n, 1), 0.45, 1)
-    return P + sgn * d * m / c[:, None]
+    Q = P + sgn * d * m / c[:, None]
+    if d > 1e-3:
+        # where the offset runs into itself (thin tips), slide points onto the line between their valid neighbours
+        ok = (seg_dist(P, Q) > 0.90 * d) & (inside(P, Q) == (sgn > 0))
+        if ok.sum() > 8 and not ok.all():
+            i = np.arange(len(P))
+            g = i[ok]
+            for k in (0, 1):
+                Q[~ok, k] = np.interp(i[~ok], np.concatenate([[g[-1] - len(P)], g, [g[0] + len(P)]]),
+                                      np.concatenate([[Q[g[-1], k]], Q[g, k], [Q[g[0], k]]]))
+    return Q
 
 
 def inside(P, Q):
@@ -301,12 +311,11 @@ def loft(sections, closed_u=True, cap=True, flip=False):
     return S.reshape(-1, 3), F
 
 
-def airfoil(chord, thick, camber, n=40, te=0.0016, nose=1.0):
+def airfoil(chord, thick, camber, n=40, te=0.0016, nose=1.0, p=0.42):
     """Closed section, LE at 0, +s aft, camber>0 means belly down (downforce). (s, h)."""
     b = (1 - np.cos(np.linspace(0, math.pi, n))) / 2
     yt = 5 * thick * (0.2969 * nose * np.sqrt(b) - 0.1260 * b - 0.3516 * b**2 + 0.2843 * b**3 - 0.1036 * b**4)
     yt = np.maximum(yt, 0) + te / 2 / chord * b
-    p = 0.42
     yc = np.where(b < p, camber / p**2 * (2 * p * b - b**2), camber / (1 - p)**2 * (1 - 2 * p + 2 * p * b - b**2))
     s = b * chord
     yt, yc = yt * chord, yc * chord
@@ -378,3 +387,73 @@ def reparent(ob, parent_empty):
     ob.data.transform(Matrix.Translation(-Vector(parent_empty.location)))
     ob.parent = parent_empty
     return ob
+
+
+# ---------------------------------------------------------------- body contact
+class Skin:
+    """Ray access to the body shell when it exists, so parts sit on the real surface instead of the default reading."""
+
+    def __init__(self, ctx, prefix="P992_Body"):
+        from mathutils.bvhtree import BVHTree
+        V, F, n = [], [], 0
+        dg = bpy.context.evaluated_depsgraph_get()
+        dg.update()
+        for o in list(ctx.collection.objects):
+            if o.type != "MESH" or not o.name.startswith(prefix):
+                continue
+            e = o.evaluated_get(dg)
+            me = e.to_mesh()
+            mw = o.matrix_world
+            V += [mw @ v.co for v in me.vertices]
+            F += [tuple(i + n for i in p.vertices) for p in me.polygons]
+            n = len(V)
+            e.to_mesh_clear()
+        self.tree = BVHTree.FromPolygons(V, F) if F else None
+
+    def hit(self, origin, direction, default, tol=0.03, axis=None):
+        """Point hit along the ray; the default is kept when nothing plausible is found."""
+        if self.tree is None:
+            return default
+        p, _, _, _ = self.tree.ray_cast(Vector(origin), Vector(direction).normalized(), 2.0)
+        if p is None or (Vector(default) - p).length > tol:
+            return default
+        return tuple(p)
+
+
+def grid_patch(fn, us, vs):
+    """Open quad grid from fn(u, v) -> xyz."""
+    P = np.array([[fn(u, v) for v in vs] for u in us], float)
+    return loft(P, closed_u=False, cap=False)
+
+
+def ring_wall(rows, flip=False):
+    """Closed-loop wall through successive 3-D rings, uncapped."""
+    return loft(np.asarray(rows), closed_u=True, cap=False, flip=flip)
+
+
+def honeycomb(fmap, bounds, clip, pitch, wire, depth):
+    """Hexagonal mesh over bounds (u0, v0, u1, v1) with cells whose centres satisfy clip(P)."""
+    R = pitch / math.sqrt(3)
+    u0, v0, u1, v1 = bounds
+    C = []
+    for j in range(int((v1 - v0) / (1.5 * R)) + 1):
+        for i in range(int((u1 - u0) / pitch) + 1):
+            C.append((u0 + (i + 0.5 * (j % 2)) * pitch, v0 + j * 1.5 * R))
+    C = np.array(C)
+    C = C[clip(C)]
+    ang = np.radians(30 + 60 * np.arange(6))
+    H = np.stack([np.cos(ang), np.sin(ang)], 1)
+    k = 1 - wire / pitch
+    U = np.vstack([np.concatenate([c + H * R, c + H * R * k, c + H * R * k]) for c in C])
+    X = fmap(U)
+    n = len(C)
+    off = np.tile(np.repeat([0, 0, 1], 6), n)
+    X = X + off[:, None] * np.asarray(depth)
+    F = []
+    for c in range(n):
+        b = c * 18
+        for a in range(6):
+            a2 = (a + 1) % 6
+            F.append((b + a, b + a2, b + 6 + a2, b + 6 + a))
+            F.append((b + 6 + a, b + 6 + a2, b + 12 + a2, b + 12 + a))
+    return X, F

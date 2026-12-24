@@ -8,7 +8,7 @@ import buildings as bl
 
 BY0, BY1, SOF, RT = 36., 45., 4.2, 5.3
 TRACKS = (38.3, 42.6)
-TUN = (60., 84., 140., 150.)
+TUN = (60., 84., 140., 215.)
 
 
 def rivets(b, pts, axis, mat="TK_Girder", r=.018):
@@ -309,9 +309,9 @@ def tunnel(coll):
             z = road_z(y)
             b.box((xw - .02 * s, y + .2, z + .85), (xw - s * .05, y + .32, z + .93), "TK_Orange", .003)
             if y < TUN[1]:
-                b.box((xw - s * .02, y, z + 1.52), (xw + s * .02, e, z + 1.60), "TK_TrainStripe", 0)
+                ramp_box(b, *sorted((xw - s * .02, xw + s * .02)), y, e, 1.52, 1.60, "TK_TrainStripe")
             for h, w in ((3.7, .3), (3.45, .22)):
-                b.box((xw + s * .03, y, z + h), (xw - s * w, e, z + h + .05), "TK_Galv", .004)
+                ramp_box(b, *sorted((xw + s * .03, xw - s * w)), y, e, h, h + .05, "TK_Galv")
     for i, y in enumerate(np.arange(TUN[0] + 1.5, TUN[1], 6.)):  # paired luminaires, last ones before the dark
         for s, x in ((-1, -1.45), (1, 4.95)):
             z = road_z(y) + 5.62
@@ -331,8 +331,16 @@ def tunnel(coll):
             break
         V = [(x, yy, road_z(yy) + h) for yy in (y, e) for x, h in ((1.98, .1), (1.98, 1.15), (2.52, 1.15), (2.52, .1))]
         b.add(V, [(4, 5, 1, 0), (1, 5, 6, 2), (3, 2, 6, 7)] + ([(0, 1, 2, 3)] if j == 0 else []), "TK_TunnelTile")
+    y = TUN[3]
+    b.quad((-4, y, road_z(y) - 1), (8, y, road_z(y) - 1), (8, y, road_z(y) + 7), (-4, y, road_z(y) + 7), "TK_Black")
     b.obj("TK_Tunnel", coll)
     portal(coll, S)
+
+
+def ramp_box(b, x0, x1, y0, y1, h0, h1, mat):
+    """Long member that follows the road gradient instead of stepping."""
+    V = [(x, y, road_z(y) + h) for y in (y0, y1) for x, h in ((x0, h0), (x1, h0), (x1, h1), (x0, h1))]
+    b.add(V, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], mat)
 
 
 def portal(coll, S):
@@ -372,7 +380,9 @@ def portal(coll, S):
         b.tube([(x, y + .2, top + .28), (x, y + .2, top + 1.38)], .025, "TK_Galv", 8)
     for z in (.55, .95, 1.36):
         b.tube([(lo, y + .2, top + z), (hi, y + .2, top + z)], .022, "TK_Galv", 8)
-    b.box((-40, y + .3, 2.), (44, y + 8., top), "TK_ConcreteDark", 0)
+    b.box((-40, y + .3, 3.9), (44, y + 8., top), "TK_ConcreteDark", 0)
+    for s in (-1, 1):
+        b.box((-40 if s < 0 else 7.6, y + .3, -4.), (-4. if s < 0 else 44, y + 8., 3.9), "TK_ConcreteDark", 0)
     for x in (lo, hi):
         b.box((x - 31 if x < 0 else x, y - .1, -.4), (x if x < 0 else x + 31, y + .4, top), "TK_ConcreteDark", .02)
     b.obj("TK_Portal", coll)

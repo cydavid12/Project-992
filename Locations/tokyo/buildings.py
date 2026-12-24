@@ -47,9 +47,9 @@ def curtain(b, y0, y1, z0, z1, x=-.24):
 def m_window(kind, w=BW):
     b = B()
     y0, y1, z0, z1 = {"ribbon": (.06, w - .06, .78, 2.3), "tall": (.3, w - .3, .35, 2.45),
-                      "small": (.55, 1.15, 1.2, 2.0)}.get(kind, (.22, w - .22, .82, 2.12))
+                      "small": (.55, 1.15, 1.2, 2.0), "pipes": (.6, 1.0, 1.7, 2.0)}.get(kind, (.22, w - .22, .82, 2.12))
     wall_hole(b, w, FH, y0, y1, z0, z1)
-    if kind == "small":
+    if kind in ("small", "pipes"):
         sliding(b, y0, y1, z0, z1, panes=1)
         b.quad((-.12, y0, z0), (-.12, y1, z0), (-.12, y1, z1), (-.12, y0, z1), "TK_GlassFrost")
         roombox(b, y0, y1, z0, z1, .5, "TK_Curtain")
@@ -57,6 +57,12 @@ def m_window(kind, w=BW):
         b.tube([(.05, 1.86, 0), (.05, 1.86, FH)], .035, "TK_Beige", 10, False)
         for z in (.6, 2.1):
             b.box((0, 1.81, z), (.06, 1.91, z + .03), "TK_Galv")
+        if kind == "pipes":  # riser cluster, cable tray and junction boxes
+            for y, r, m in ((.12, .055, "TK_Beige"), (.26, .03, "TK_Beige"), (.34, .012, "TK_Rubber"), (.38, .014, "TK_Rubber"), (1.3, .022, "TK_Galv")):
+                b.tube([(r + .015, y, 0), (r + .015, y, FH)], r, m, 10, False)
+            b.box((0, 1.38, 0), (.07, 1.62, FH), "TK_Galv", .006)
+            b.box((0, 1.2, .7), (.13, 1.7, 1.15), "TK_Beige", .015)
+            b.tube([(.05, .12, 1.0), (.05, .8, 1.02), (.05, 1.86, 1.1)], .028, "TK_Beige", 8, False)
         return b
     sliding(b, y0, y1, z0, z1, panes=3 if kind == "ribbon" else 2, frame="TK_AluDark" if kind == "tall" else "TK_Alu")
     b.box((-.03, y0 - .04, z0 - .05), (.05, y1 + .04, z0 - .005), "TK_Alu")  # drip sill
@@ -69,12 +75,12 @@ def m_window(kind, w=BW):
     elif kind == "ribbon":
         for i in range(9):  # part-lowered venetian blind
             b.box((-.235, y0, z1 - .06 - i * .055), (-.215, y1, z1 - .045 - i * .055), "TK_White", 0)
-        roombox(b, 0, w, .1, 2.75, 4.)
+        roombox(b, .14, w - .02, .1, 2.75, 4.)
         b.box((-1.9, .5, 2.68), (-1.5, w - .5, 2.72), "TK_Room", 0)
         b.box((-2.2, .2, .75), (-1.3, w - .4, .79), "TK_Inner", 0)
         b.box((-1.8, .5, .8), (-1.76, 1.05, 1.15), "TK_Black", .003)
     else:
-        roombox(b, 0, w, .1, 2.6)
+        roombox(b, .14, w - .02, .1, 2.6)
         b.box((-2.5, .3, .1), (-2.1, 1.1, 1.9), "TK_Inner", 0)
     if kind == "grille":
         for i in range(11):
@@ -82,6 +88,13 @@ def m_window(kind, w=BW):
             b.box((.05, y - .006, z0 - .03), (.062, y + .006, z1 + .03), "TK_Alu", 0)
         for z in (z0, z1):
             b.box((0, y0 - .02, z - .015), (.064, y1 + .02, z + .015), "TK_Alu")
+    return b
+
+
+def m_blank(w=BW):
+    b = B()
+    b.box((-.2, 0, 0), (0, w, FH), "TK_W_plaster", 0)
+    b.lathe([(.0, .1), (.085, .1), (.09, .02), (.09, 0)], "TK_Alu", (0, 1.2, 2.4), 16, "x")
     return b
 
 
@@ -94,7 +107,7 @@ def m_balcony(kind, w=BW):
         roombox(b, .15, w - .3, .12, 2.12, .3, "TK_Curtain")
     else:
         curtain(b, .15, .75, .12, 2.12)
-        roombox(b, 0, w, .1, 2.6)
+        roombox(b, .14, w - .02, .1, 2.6)
     b.box((0, 0, -.14), (1.05, w, .02), "TK_Concrete", .008)
     b.box((1.0, 0, -.2), (1.08, w, -.1), "TK_Concrete", .008)
     if kind == "panel":
@@ -387,7 +400,7 @@ MODS = {}
 
 def mod(kind):
     if kind not in MODS:
-        MODS[kind] = (m_balcony(kind[4:]) if kind.startswith("bal_") else m_window(kind)).mesh("TK_mod_" + kind)
+        MODS[kind] = (m_balcony(kind[4:]) if kind.startswith("bal_") else m_blank() if kind == "blank" else m_window(kind)).mesh("TK_mod_" + kind)
     return MODS[kind]
 
 
@@ -404,8 +417,9 @@ def rewall(o, wall):
 
 
 def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", style="zakkyo", shops=(("izakaya", 1., "h00"),),
-             gf=3.7, blades=(), sides=(True, True), detail=True):
+             gf=3.7, blades=(), sides=(None, None), detail=True):
     """One plot. at = ground point of the frontage's local origin; rot turns outward +X to the street.
+    sides = first exposed storey of the y=0 and y=w flanks (None = hidden by a neighbour).
     shops = [(kind, width fraction, sign face)], blades = [(face, y, width)] stacked upward when they share y."""
     T = Matrix.Translation(at) @ Matrix.Rotation(rot, 4, "Z")
     P = lambda x, y, z: T @ Vector((x, y, z))
@@ -432,8 +446,8 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
                 q = P(.38 if bal else .24, (i + .72) * BW * sy, gf + f * FH + (.03 if bal else .1))
                 place("exterior_aircon_unit", coll, q, rot + math.pi / 2, pick=[rnd.randrange(2)])
     b = B()  # flanks, slab, back wall, string courses
-    for yy, t in ((0, .12), (w, -.12)):
-        b.box((-d, yy, 0), (-.2, yy + t, H), "TK_W_plaster", 0)
+    for yy, t, ex in ((0, .12, sides[0]), (w, -.12, sides[1])):
+        b.box((-d, yy, 0), (-.2, yy + t, H if ex is None else gf + ex * FH), "TK_W_plaster", 0)
     b.box((-d, .1, H - .1), (-.02, w - .1, H), "TK_W_plaster", 0)
     b.box((-d, 0, 0), (-d + .1, w, H), "TK_W_plaster", 0)
     for f in range(floors):
@@ -445,13 +459,21 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
     b.box((0, .3, gf - .5), (.16, .62, gf - .06), "TK_Beige", .012)
     flank = "TK_W_plaster" if wall == "TK_W_tilebrown" else wall
     rewall(b.obj(f"TK_body_{name}", coll, P(0, 0, 0), rot), flank)
-    for s in (0, 1):  # small windows, vents and risers on exposed flanks
+    nb = round((d - .2) / BW)
+    sb = (d - .2) / (nb * BW)
+    for s in (0, 1):  # exposed flanks: risers, bathroom windows, a few lit rooms
+        if sides[s] is None:
+            continue
         r2 = rot + (math.pi / 2 if s else -math.pi / 2)
-        for f in range(floors if sides[s] else 0):
-            for i in range(int((d - 2) / 2.6)):
-                if rnd.random() < .55:
-                    x = -(i * 2.6 + 1.2)
-                    inst(mod("small"), f"TK_fw_{name}", coll, P(x, w + .012, gf + f * FH) if s else P(x - 2., -.012, gf + f * FH), r2, None, {0: flank})
+        col = [rnd.choice(["small", "pipes", "small", "half", "curtain", "blank"]) for _ in range(nb)]
+        for f in range(sides[s], floors):
+            for i in range(nb):
+                kd = col[i] if rnd.random() < .85 else "small"
+                x = -.2 - i * BW * sb if s else -.2 - (i + 1) * BW * sb
+                inst(mod(kd), f"TK_fw_{name}", coll, P(x, w if s else 0, gf + f * FH), r2, (1, sb, 1), {0: flank})
+                if detail and kd in ("half", "curtain") and rnd.random() < .5:
+                    q = P(x + (-1.45 if s else 1.45) * sb, w + .24 if s else -.24, gf + f * FH + .1)
+                    place("exterior_aircon_unit", coll, q, r2 + math.pi / 2, pick=[rnd.randrange(2)])
     top = {}
     for face, yy, bw in blades:
         z = top.get(yy, gf + .25)

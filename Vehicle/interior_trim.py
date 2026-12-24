@@ -17,18 +17,18 @@ def shell(ctx, env):
     G = A([[(u * (.72 if z < .5 else min(.72, float(env.side(y, max(z, .86), .02)))), y, z) for u in us] for y, _, z in P])
     obs.append(g.make(ctx, 'P992_Floor_Tub', *mv(g.loft(G, flip=True)), mat='InteriorBlack', sharp=None))
     # headliner
-    ys = np.linspace(1.375, .35, 48); hw = env.side(ys, np.full(48, 1.165), .016)
+    ys = np.linspace(1.375, .35, 48); hw = env.side(ys, np.full(48, 1.165), .020)
     G = A([[(u * w, y, float(env.top(u * w, y, .013))) for u in np.linspace(-1, 1, 41)] for y, w in zip(ys, hw)])
     obs.append(g.make(ctx, 'P992_Headliner', *mv(g.loft(G, flip=False)), mat='InteriorAlcantara', sharp=None))
     # pillar and cant-rail trims
     b = g.Bag()
     def rail(yz, w, t):
         yz = g.spline(np.c_[A(yz), np.zeros(len(yz))], step=.03)[:, :2]
-        x = env.side(yz[:, 0], np.maximum(yz[:, 1], .86), .014) - t
+        x = env.side(yz[:, 0], np.maximum(yz[:, 1], .86), .020) - t
         for s in (-1, 1):
             C = np.stack([s * x, yz[:, 0], yz[:, 1]], 1)
             for i, c in enumerate(C):
-                C[i, 2] = min(c[2], float(env.top(abs(c[0]), c[1], .013)) - t * .8)
+                C[i, 2] = min(c[2], float(env.top(abs(c[0]), c[1], .013)) - w * .6 - .004)
             b.add(g.tube(C, A([[t, w]] * len(C)), seg=20, step=.02, up=np.cross((s, 0, 0), g.unit(C[-1] - C[0])), power=2.6))
     rail([(1.735, .845), (1.62, .955), (1.50, 1.055), (1.40, 1.125), (1.30, 1.165)], .026, .013)
     rail([(1.32, 1.160), (1.10, 1.185), (.90, 1.180), (.70, 1.160), (.50, 1.110)], .022, .012)
@@ -41,16 +41,16 @@ def shell(ctx, env):
 def doors(ctx, env):
     obs = []; pad, alc, pl, me = g.Bag(), g.Bag(), g.Bag(), g.Bag()
     for s in (-1, 1):
-        n = 60; ys = np.linspace(1.70, .73, n)
+        n = 72; ys = np.linspace(1.955, .73, n)
         t = np.linspace(0, 1, 40)
         prof = g.pchip([0, .06, .13, .22, .36, .46, .54, .62, .8, 1], A([(.004, .852), (.028, .862), (.046, .846), (.048, .805), (.030, .72), (.030, .645), (.078, .612), (.066, .575), (.040, .42), (.030, .23)]))(t)
         G = []
         for y in ys:
-            w0 = float(env.side(y, .86, .016)); arm = np.exp(-((y - 1.16) / .33) ** 4)
+            w0 = float(env.side(min(y, 1.70), .86, .016)); arm = np.exp(-((y - 1.16) / .33) ** 4)
             row = []
             for o, z in prof:
                 e = o if z > .70 or z < .5 else .034 + (o - .034) * arm
-                row.append((s * (w0 + .0 - e), y, z))
+                row.append((s * (w0 - e), y, min(z, float(env.top(w0 - e, y, .030)))))
             G.append(row)
         pad.add(g.loft(A(G), flip=s > 0))
         w0 = float(env.side(1.2, .86, .016))
@@ -77,7 +77,7 @@ def mirror(ctx, env):
     b = g.Bag()
     zt = float(env.top(0, 1.44, .012))
     b.add(g.tube([c - n * .025, c - n * .045 + [0, 0, .03], (0, 1.435, zt - .012)], A([.011, .012, .016]), seg=20))
-    f = g.param(lambda P: np.stack([-P[:, 0], P[:, 1], env.top(P[:, 0], P[:, 1], .013)], 1), 2e-3)      # sensor pod on screen, overhead console
+    f = g.param(lambda P: np.stack([-P[:, 0], P[:, 1], env.top(P[:, 0], P[:, 1], .017)], 1), 2e-3)      # sensor pod on screen, overhead console
     def dn(P):
         X, N = f(P); return X, np.where(N[:, 2:] > 0, -N, N)
     pod = g.panel(g.domain(g.poly([(-.10, 1.36), (.10, 1.36), (.085, 1.44), (.05, 1.505), (-.05, 1.505), (-.085, 1.44)], 3)), dn, .034, 0, .035, .008)
@@ -93,62 +93,30 @@ def mirror(ctx, env):
 
 
 def rear_deck(ctx, env):
-    """Parcel shelf and engine-side panel seen through the rear window."""
-    obs = []; yy = g.pchip([0, .10, .30, .42, .55, 1], [.235, .20, .02, -.10, -.19, -.555])
-    design = g.pchip([-.6, -.12, -.02, .10, .20, .235], [2, 2, .965, .952, .925, .90])
-    def fn(P):
-        """u -1..1, v 0 front .. 1 rear."""
-        y = yy(P[:, 1]); w = np.interp(y, [-.6, -.3, 0, .24], [.435, .465, .505, .575]); x = P[:, 0] * w
-        z = np.minimum(design(y), env.top(x, y, .055)); z = np.minimum(z, .985 + 0 * z)
-        # soften the crest
-        z2 = np.minimum(design(y + .02), env.top(x, y - .02, .055)); z = np.minimum(z, .4 * z + .6 * np.minimum(z2 + .01, z + .0))
-        return np.stack([-x, y, z], 1)
-    nu, nv = 90, 70
-    U, V = np.meshgrid(np.linspace(-1, 1, nu), np.linspace(0, 1, nv), indexing='ij')
-    pocket = lambda P: np.clip((.030 - np.maximum(np.abs(np.abs(P[:, 0]) - .37) - .22, np.abs(P[:, 1] - .72) * 1.6 - .115)) / .03, 0, 1)
-    sf0 = g.param(fn, 2e-3)
-    def up(P):
-        X, N = sf0(P); return X, np.where(N[:, 2:] < 0, -N, N)
-    P = np.stack([U.ravel(), V.ravel()], 1); X, N = up(P); X = X - N * (.016 * np.clip(pocket(P), 0, 1) ** 1.5)[:, None]
-    obs.append(g.make(ctx, 'P992_RearDeck_Panel', *mv(g.loft(X.reshape(nu, nv, 3), flip=False)), mat='InteriorBlack', sharp=None))
-    M = g.Bag(); rb = g.Bag(); W = lambda u, v, o=0.: (lambda q: q[0][0] + q[1][0] * o)(up(A([[u, v]])))
+    """Parcel shelf under the rear glass; the engine cover behind y=-0.34 belongs to details."""
+    yy = np.linspace(.238, -.350, 46); us = np.linspace(-1, 1, 61)
+    design = g.pchip([-.35, -.20, -.05, .08, .17, .215, .238], [.985, .985, .975, .960, .946, .932, .900])
+    G = []
+    for y in yy:
+        w = float(np.interp(y, [-.35, -.1, .05, .24], [.500, .530, .560, .600])); x = us * w
+        z = np.minimum(design(y) + .010 * (1 - us ** 2), env.top(x, y, .034)); G.append(np.stack([x, 0 * x + y, z], 1))
+    G = A(G)
+    for _ in range(3):
+        G[1:-1] = (G[:-2] + 2 * G[1:-1] + G[2:]) / 4
+    obs = [g.make(ctx, 'P992_RearDeck_Shelf', *mv(g.loft(G, flip=False)), mat='InteriorAlcantara', sharp=None)]
+    st = g.Bag()                                                   # piped front edge and twin seam
+    for k, r in ((3, .0035), (6, .0011), (8, .0011)):
+        st.add(g.tube(G[k] + [0, 0, .0008], r, seg=8, step=.012))
+    obs.append(st.make(ctx, 'P992_RearDeck_Piping', 'InteriorBlack', sharp=None))
+    sp = g.Bag(); fr = g.Bag()                                       # speaker grilles in the shelf corners
     for s in (-1, 1):
-        q = g.rrect(s * .37, .715, .42, .115, .04)
-        M.add(_strip(up, s * .37, .715, .43, .11, -.010))
-        for u in (.24, .37, .50):
-            rb.add(g.tube([W(s * u, v, o) for v, o in ((.56, -.006), (.60, .010), (.72, .012), (.86, .012), (.97, .004))], A([(.0055, .012)] * 5), seg=14, step=.012, up=(0, 0, 1)))
-        # frame around the grille
-        lp = A([W(a, b, .001) for a, b in g.rrect(s * .37, .72, .50, .205, .05, 8)]); rb.add(g.tube(lp, .004, seg=10, step=.01, closed=True))
-        lid = A([W(a, b, .001) for a, b in g.rrect(s * .80, .75, .25, .36, .05, 8)]); rb.add(g.tube(lid, .0028, seg=8, step=.01, closed=True))
-    obs += [M.make(ctx, 'P992_RearDeck_Mesh', 'MeshGrille', sharp=None), rb.make(ctx, 'P992_RearDeck_Ribs', 'PlasticBlack', sharp=None)]
-    # weave strands give the mesh real relief
-    wv = g.Bag()
-    for s in (-1, 1):
-        for i in range(17):
-            u = s * (.165 + i * .0257)
-            wv.add(g.tube([W(u + q, v, -.0085) for q, v in ((-.012, .665), (.012, .775))], .0011, seg=5, step=.02)); wv.add(g.tube([W(u + q, v, -.0085) for q, v in ((.012, .665), (-.012, .775))], .0011, seg=5, step=.02))
-    obs.append(wv.make(ctx, 'P992_RearDeck_Weave', 'PlasticBlack', sharp=None))
-    # central air-filter housing with clear twin cover, pull tabs
-    a, c = W(0, .56), W(0, .97); d = g.unit(c - a); n = np.cross((1, 0, 0), d); n = n if n[2] > 0 else -n
-    hs, cl = g.Bag(), g.Bag(); o = (a + c) / 2 + n * .002; L = np.linalg.norm(c - a)
-    f = g.plane(o, np.cross(d, n), d); nn = f(A([[0., 0]]))[1][0]; f = f if nn @ n > 0 else g.plane(o, -np.cross(d, n), d)
-    hs.add(g.panel(g.domain(g.rrect(0, 0, .148, L * .96, .022), [g.rrect(0, .012, .112, L * .74, .014)]), f, .024, .03, .014, .005))
-    hs.add(g.panel(g.domain(g.rrect(0, .012, .114, L * .75, .014)), f, -.004, .02, .004, .012))
-    for s in (-1, 1):
-        cl.add(g.tube([o + np.cross(d, n) * s * .030 + d * t * L * .36 + d * .012 + n * .010 for t in (-1, -.5, 0, .5, 1)], .0215, seg=28, step=.012))
-    hs.add(g.lathe([(0, .016), (.016, .016), (.019, .013), (.020, .004)], o + n * .002, n, 32))
-    obs += [hs.make(ctx, 'P992_RearDeck_FilterHousing', 'PlasticBlack', sharp=45), cl.make(ctx, 'P992_RearDeck_FilterCover', 'GlassClear', sharp=None)]
-    tb = g.Bag()
-    for s in (-1, 1):
-        q = A([W(s * .80, v, o) for v, o in ((.56, .003), (.60, .010), (.68, .011), (.75, .004))]); q = g.spline(q, n=20)
-        tb.add(g.ribbon(q, np.repeat(n[None], 20, 0), .024, .003))
-    obs.append(tb.make(ctx, 'P992_RearDeck_Tabs', 'InteriorAlcantara'))
-    return obs
-
-
-def _strip(up, uc, vc, w, h, off):
-    U, V = np.meshgrid(np.linspace(uc - w / 2, uc + w / 2, 30), np.linspace(vc - h / 2, vc + h / 2, 8), indexing='ij')
-    X, N = up(np.stack([U.ravel(), V.ravel()], 1)); return g.loft((X + N * off).reshape(30, 8, 3))
+        k = 15; c = G[k, 30 + s * 21]; e1 = g.unit(G[k, 30 + s * 21 + 2] - c); e2 = g.unit(G[k - 2, 30 + s * 21] - c); n = np.cross(e1, e2)
+        if n[2] < 0:
+            e1, n = -e1, -n
+        f = g.plane(c + n * .001, e1, e2)
+        fr.add(g.panel(g.domain(g.rrect(0, 0, .150, .100, .035), [g.rrect(0, 0, .136, .086, .029)]), f, .004, .003, .0035, .005))
+        sp.add(g.panel(g.domain(g.rrect(0, 0, .137, .087, .029)), f, .0022, .002, .02, .008))
+    return obs + [fr.make(ctx, 'P992_RearDeck_SpeakerRings', 'PlasticBlack'), sp.make(ctx, 'P992_RearDeck_SpeakerMesh', 'MeshGrille', sharp=None)]
 
 
 def build(ctx, env, rig):

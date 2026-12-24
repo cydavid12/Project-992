@@ -161,14 +161,18 @@ for i in range(10):  # menus and posters
     else:
         for j in range(5):
             r = 120 - 22 * j
-            d.ellipse([140 - r, 250 - r, 140 + r, 250 + r], fill=tuple(rnd.randrange(30, 240) for _ in range(3)))
+            P = [(R, CREAM, N), (N, W, T), (G, CREAM, Y), (K, W, R)][i // 2 % 4]  # restrained three-ink prints
+            if i % 4 == 0:
+                d.ellipse([140 - r, 250 - r, 140 + r, 250 + r], fill=P[j % 3])
+            else:
+                d.polygon([(20 + j * 26, 385), (60 + j * 40, 130 + j * 34), (250 - j * 8, 385)], fill=P[j % 3])
     faces["p%d" % i] = im
 for i in range(3):  # street signs
     pass
 im = Image.new("RGB", (400, 400), W); d = ImageDraw.Draw(im); d._image = im
 d.polygon([(4, 20), (396, 20), (200, 370)], fill=R); put(d, (90, 40, 310, 160), "止まれ", "sans", W); faces["tomare"] = im
 im = Image.new("RGB", (640, 220), (14, 60, 150)); d = ImageDraw.Draw(im); d._image = im
-frame(d, 640, 220, W, 12); put(d, (30, 20, 420, 200), "高架下", "sans", W); put(d, (420, 40, 620, 180), "4.7m", "sans", W); faces["clear"] = im
+frame(d, 640, 220, W, 12); put(d, (24, 24, 330, 196), "高架下", "sans", W); d.text((480, 108), "4.7m", font=font("sans", 118), fill=W, anchor="mm"); faces["clear"] = im
 im = Image.new("RGB", (900, 180), (10, 88, 66)); d = ImageDraw.Draw(im); d._image = im
 frame(d, 900, 180, W, 10); put(d, (40, 10, 860, 170), "環状地下道", "sans", W); faces["tunnel"] = im
 

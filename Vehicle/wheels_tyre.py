@@ -87,9 +87,9 @@ def carcass(key, half_cols):
     # depth of the lateral cuts along the section: outer shoulder, inner shoulder
     dep = np.where(x > 0, 3.0 * MM * S.sstep(o0, o0 + .010, x) * (1 - S.sstep(tw + .006, tw + .012, x)),
                    3.8 * MM * S.sstep(-i0, -i0 + .008, -x) * (1 - S.sstep(tw + .008, tw + .013, -x))) * (tag > 0)
-    shear = np.where(x > 0, .42 * (np.clip(x, 0, tw + .01) - o0) + 1.6 * np.maximum(x - o0, 0) ** 2 / tw,
-                     -.30 * (np.clip(-x, 0, tw + .01) + i0)) * S.sstep(0, .02, np.abs(x)) / R
-    # the outboard cuts are offset half a pitch and only every column family shares the grid
+    # gentle curved slant, blended to zero before the circumferential grooves
+    so, si = np.clip(x - o0, 0, tw - o0 + .010), np.clip(-x + i0, 0, tw + i0 + .010)
+    shear = np.where(x > 0, .16 * so + .30 * so ** 2 / tw, -.14 * si - .22 * si ** 2 / tw) / R
     th = (np.arange(PITCHES)[:, None] * 2 * np.pi / PITCHES + col[None] / R).ravel()
     D = np.tile(cd, PITCHES)
     M = len(P)
@@ -156,24 +156,35 @@ def text_flat(txt, size, h):
     return V.reshape(-1, 3), F
 
 
-def serrations(side, r0, r1, a0, a1, pitch, h):
-    """Fine radial knurling band, the matt block seen between sidewall marks."""
-    n = int((a1 - a0) * (r0 + r1) / 2 / pitch)
+def bars(side, r0, r1, a0, sgn, h, n=9, na=5, ns=6):
+    """Original decor: slanted matt flashes that shrink away from the size mark."""
     s, at = _surf(side)
-    ss = np.linspace(*np.interp([r0, r1], side[:, 1], s), 6)
-    x, r, nx, nr = at(ss)
-    fade = np.array([-.3, 1, 1, 1, 1, -.3])
-    a = np.linspace(a0, a1, 2 * n + 1)
-    hh = np.where(np.arange(2 * n + 1) % 2 == 1, h, -.05 * MM)[:, None] * np.where(np.arange(2 * n + 1)[:, None] % 2 == 1, fade, 1)
-    X, Rr = x + nx * hh, r + nr * hh
-    V = np.stack([X, Rr * np.cos(a)[:, None], Rr * np.sin(a)[:, None]], -1).reshape(-1, 3)
-    i = np.arange(2 * n)[:, None]
-    k = np.arange(5)[None]
-    F = np.stack([i * 6 + k, i * 6 + k + 1, i * 6 + 6 + k + 1, i * 6 + 6 + k], 2).reshape(-1, 4)
-    return V, F[:, ::-1]
+    s0, s1 = np.interp([r0, r1], side[:, 1], s)
+    Vs, Fs, o, a = [], [], 0, a0
+    for k in range(n):
+        w = .0195 * (1 - .085 * k)
+        top = s0 + (s1 - s0) * (1 - .055 * k)
+        u = np.linspace(0, 1, na + 2)
+        v = np.linspace(0, 1, ns + 2)
+        U, Q = np.meshgrid(u, v, indexing='ij')
+        edge = (U == 0) | (U == 1) | (Q == 0) | (Q == 1)
+        # outermost row sits below the surface so the raised patch has a real edge
+        cu = np.clip((U - u[1] * .97) / (1 - 2 * u[1] * .97), 0, 1)
+        cv = np.clip((Q - v[1] * .97) / (1 - 2 * v[1] * .97), 0, 1)
+        x, r, nx, nr = at(s0 + (top - s0) * cv)
+        hh = np.where(edge, -.25 * MM, h)
+        an = a + sgn * (w * cu + .010 * cv) / ((r0 + r1) / 2)
+        X, Y = x + nx * hh, r + nr * hh
+        Vs.append(np.stack([X, Y * np.cos(an), Y * np.sin(an)], -1).reshape(-1, 3))
+        i, j = np.meshgrid(np.arange(na + 1), np.arange(ns + 1), indexing='ij')
+        q = np.stack([i * (ns + 2) + j, i * (ns + 2) + j + 1, (i + 1) * (ns + 2) + j + 1, (i + 1) * (ns + 2) + j], -1).reshape(-1, 4)
+        Fs.append((q if sgn < 0 else q[:, ::-1]) + o)
+        o += (na + 2) * (ns + 2)
+        a += sgn * (w + .0062) / ((r0 + r1) / 2)
+    return np.concatenate(Vs), np.concatenate(Fs)
 
 
-def tyre_mesh(name, key, mat, final):
+def tyre_mesh(name, key, mats, final):
     sp = SPEC[key]
     V, F, side = carcass(key, 6 if final else 3)
     Vs, Fs, o = [V], F.tolist(), len(V)
@@ -185,18 +196,15 @@ def tyre_mesh(name, key, mat, final):
         o += len(v)
     H = sp['R'] - sp['rl']
     rm = sp['rl'] + .44 * H
-    tv, tf = text_flat(sp['text'], .0165, .9 * MM)
+    tv, tf = text_flat(sp['text'], .0185, .9 * MM)
     ext = np.ptp(tv[:, 0]) / 2 / rm + .035
     for c in (np.radians(62), np.radians(242)):
         add(wrap(tv, side, rm, c), tf)
-    if final:
-        for c in (np.radians(62), np.radians(242)):
-            for sgn in (-1, 1):
-                a = c + sgn * (ext + .16)
-                add(*serrations(side, rm - .0062, rm + .0062, a - .15, a + .15, 1.5 * MM, .5 * MM))
-                a = c + sgn * (ext + .42)
-                add(*serrations(side, rm - .0062, rm + .0002, a - .09, a + .09, 1.5 * MM, .5 * MM))
-    me = S.make_mesh(name, np.concatenate(Vs), Fs, None, [mat])
+    nt = len(Fs)
+    for c in (np.radians(62), np.radians(242)):
+        for sgn in (-1, 1):
+            add(*bars(side, rm - .0085, rm + .0085, c + sgn * (ext + .02), sgn, .45 * MM, ns=6 if final else 3))
+    me = S.make_mesh(name, np.concatenate(Vs), Fs, None, mats, np.r_[np.zeros(nt), np.ones(len(Fs) - nt)])
     me.set_sharp_from_angle(angle=np.radians(32))
     return me
 

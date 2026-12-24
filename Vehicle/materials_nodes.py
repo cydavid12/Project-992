@@ -191,14 +191,14 @@ def build_twill():
     nn = g.v("ADD", g.n, g.v("ADD", g.scale(cw, g.mul(cross, rel)), g.scale(fw, g.mul(dive, g.mul(rel, 0.8)))))
     g.set(o["Normal"], g.norm(nn))
     g.set(o["Tangent"], cw)
-    edge = g.smooth(g.m("ABSOLUTE", cross), 0.36, 0.5)
-    end = g.smooth(g.m("ABSOLUTE", along), 0.84, 1.0)
+    edge = g.smooth(g.m("ABSOLUTE", cross), 0.34, 0.52)
+    end = g.mul(g.smooth(g.m("ABSOLUTE", along), 0.70, 1.0), 0.8)
     g.set(o["Gap"], g.mul(g.m("MAXIMUM", edge, end), fade))
     # Fibre streaks inside each tow, about 0.15 mm wide.
-    fibre = g.noise(1.0, 1.0, vec=g.xyz(g.mul(cross, 9.0), g.mul(along, 0.35), g.add(g.mul(ci, 7.3), g.mul(cj, 3.1))))
+    fibre = g.noise(1.0, 1.0, vec=g.xyz(g.mul(cross, 11.0), g.mul(along, 0.30), g.lerp(g.add(g.mul(cj, 3.1), 0.5), g.mul(ci, 7.3), warp)))
     d = g.dot(fw, g.inc)
     lit = g.sub(1.0, g.mul(g.mul(d, d), 1.6))
-    tone = g.mul(lit, g.lerp(0.75, 1.25, fibre))
+    tone = g.mul(lit, g.smooth(fibre, 0.25, 0.75, 0.5, 1.5))
     g.set(o["Tone"], g.lerp(0.78, tone, fade))
     g.set(o["Fade"], fade)
     return g.t
@@ -239,7 +239,6 @@ def build_residue():
     # Porous surfaces darken when wet, sealed ones only gain a water film.
     col = g.mix(i["Color"], g.mix(i["Color"], (0.0, 0.0, 0.0), 0.45), g.mul(wet, i["Porosity"]))
     col = g.mix(col, g.mix((0.115, 0.098, 0.078), (0.045, 0.037, 0.029), wet), dm)
-    g.set(o["Color"], g.mix(col, (0.80, 0.84, 0.88), sm))
     r = g.lerp(i["Roughness"], g.mul(i["Roughness"], 0.6), g.mul(wet, i["Porosity"]))
     r = g.lerp(r, 0.82, dm)
     g.set(o["Roughness"], g.lerp(r, 0.55, sm))
@@ -257,9 +256,15 @@ def build_residue():
         off = g.scale(g.v("SUBTRACT", co, vo.outputs["Position"]), sc)
         w = g.scale(g.world(off), g.mul(inside, g.m("DIVIDE", amt, rad)))
         tilt = w if tilt is None else g.v("ADD", tilt, w)
-    bead = g.scale(tilt, g.mul(g.mul(wet, g.near(3.0, 14.0)), 0.55))
+    amt = g.mul(wet, g.near(3.0, 14.0))
+    bead = g.scale(tilt, g.mul(amt, 0.85))
+    # Each drop is a small lens: the surface below is lit from the far side and its rim goes dark.
+    lens = g.scale(tilt, g.mul(amt, -0.45))
+    rim = g.m("MINIMUM", g.m("POWER", g.v("LENGTH", tilt, out=1), 3.0), 1.0)
+    col = g.v("SCALE", col, scale=g.sub(1.0, g.mul(g.mul(rim, amt), 0.5)))
+    g.set(o["Color"], g.mix(col, (0.80, 0.84, 0.88), sm))
     snowy = g.scale(g.v("SUBTRACT", g.noise(300.0, 3.0, color=True), (0.5, 0.5, 0.5)), g.mul(sm, 0.8))
-    g.set(o["Normal"], g.norm(g.v("ADD", i["Normal"], snowy)))
+    g.set(o["Normal"], g.norm(g.v("ADD", g.v("ADD", i["Normal"], lens), snowy)))
     g.set(o["Coat Normal"], g.norm(g.v("ADD", i["Coat Normal"], bead)))
     return g.t
 

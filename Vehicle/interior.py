@@ -23,6 +23,7 @@ def rig(ctx):
     r = {'SteeringWheel': sw, 'Head': _empty(ctx, 'P992_Head', Matrix.Translation(Vector(E.HEAD) - Vector((0, .02, .12))), ctx.root, .15)}
     for s in 'RL':
         r['Hand_' + s] = _empty(ctx, 'P992_Hand_' + s, Matrix.Translation(d.wrist(s)) @ R, sw)
+    bpy.context.view_layer.update()      # parents must be evaluated before children read their matrices
     return r
 
 

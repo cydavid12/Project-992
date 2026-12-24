@@ -271,13 +271,51 @@ def boundary_mask(Q, n):
     return m
 
 
-def solid(f, lo, hi, step):
-    """Cartesian SDF -> (verts, normals, quads)."""
+def boundary_mask3(T, n):
+    e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
+    u, c = np.unique(e[:, 0].astype(np.int64) * n + e[:, 1], return_counts=True)
+    b = u[c == 1]
+    m = np.zeros(n, bool)
+    m[b // n] = m[b % n] = True
+    return m
+
+
+def decimate(V, F, target, lock=None):
+    """Quadric collapse to ~target triangles; vertices flagged in lock do not move."""
+    me = make_mesh('tmp_dec', V, F)
+    ob = bpy.data.objects.new('tmp_dec', me)
+    bpy.context.scene.collection.objects.link(ob)
+    m = ob.modifiers.new('d', 'DECIMATE')
+    m.ratio = min(1., target / (2 * len(F)))
+    if lock is not None:
+        g = ob.vertex_groups.new(name='free')
+        g.add(np.nonzero(~lock)[0].tolist(), 1.0, 'REPLACE')
+        m.vertex_group, m.vertex_group_factor = 'free', 1.0
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    e = ob.evaluated_get(dg)
+    d = e.to_mesh()
+    P = np.empty(len(d.vertices) * 3)
+    d.vertices.foreach_get('co', P)
+    d.calc_loop_triangles()
+    T = np.empty(len(d.loop_triangles) * 3, np.int32)
+    d.loop_triangles.foreach_get('vertices', T)
+    e.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return P.reshape(-1, 3), T.reshape(-1, 3)
+
+
+def solid(f, lo, hi, step, target=None):
+    """Cartesian SDF -> (verts, normals, faces); target decimates to that many triangles."""
     ax = [np.arange(lo[i], hi[i] + step, step) for i in range(3)]
     V, Q, _ = surface_nets(f, ax)
     b = boundary_mask(Q, len(V))
     P = project(f, V)
     P = project(f, relax(P, Q, normals(f, P), b))
+    if target:
+        P, Q = decimate(P, Q, target)
+        P = project(f, P, 2)
     return P, normals(f, P), Q
 
 

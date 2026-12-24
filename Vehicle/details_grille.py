@@ -2,15 +2,21 @@
 
 Positions solved from direct_back (rows and columns) with the side profile of direct_side; details from _AKOS5487.
 """
+import json
 import math
+import os
 
 from mathutils import Vector
 
 import details_util as u
 
-PROFILE = [(-.325, 1.0045), (-.400, .9810), (-.500, .9465), (-.600, .9080), (-.690, .8680), (-.760, .8320)]
-HALF = .468
-BOW = .70      # vents and slats bow forward towards the sides, which reads level from behind
+BOW = .36      # vents and slats bow forward towards the sides, which reads level from behind
+# opening edges (x, y, z), used when body_data.json is not available; same curves as the body part
+FRONT = [(0, -.3445, .9983), (.0984, -.3428, .9994), (.1968, -.3376, 1.0021), (.2953, -.3285, 1.0048), (.3612, -.3195, 1.0046),
+         (.4264, -.3071, 1.0000), (.4865, -.2902, .9872)]
+REAR = [(0, -.7141, .8772), (.1070, -.7135, .8762), (.2138, -.7084, .8739), (.2937, -.6962, .8724), (.3470, -.6807, .8722),
+        (.4004, -.6567, .8733), (.4542, -.6214, .8760), (.4730, -.5912, .8819)]
+SIDE = [(-.2867, .4932), (-.3482, .4871), (-.4095, .4813), (-.4705, .4766), (-.5310, .4736), (-.5912, .4730)]
 
 
 def smooth(a, b, x):
@@ -18,26 +24,39 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def interp(P, y):
-    """Monotone-ish cubic through the (y, z) profile, y descending."""
-    P = sorted(P)
-    y = max(P[0][0], min(P[-1][0], y))
-    i = max(0, min(len(P) - 2, next((k for k in range(len(P) - 1) if y <= P[k + 1][0]), 0)))
-    m = lambda k: (P[min(k + 1, len(P) - 1)][1] - P[max(k - 1, 0)][1]) / (P[min(k + 1, len(P) - 1)][0] - P[max(k - 1, 0)][0])
-    h = P[i + 1][0] - P[i][0]
-    t = (y - P[i][0]) / h
-    return (P[i][1] * (2*t**3 - 3*t*t + 1) + h * m(i) * (t**3 - 2*t*t + t) + P[i + 1][1] * (3*t*t - 2*t**3) + h * m(i + 1) * (t**3 - t*t))
+def lerp(xs, ys, x):
+    x = max(xs[0], min(xs[-1], x))
+    i = next((k for k in range(len(xs) - 1) if x <= xs[k + 1]), len(xs) - 2)
+    return ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i])
 
 
 class Panel:
+    """Cover surface spanned between the two edges of the body opening, flush in front and dipping behind the lid lip."""
+
     def __init__(self, itf):
-        g = itf.get("engine_panel", {}) if isinstance(itf.get("engine_panel"), dict) else {}
-        self.P = [tuple(p) for p in g.get("profile", PROFILE)]
-        self.half = g.get("half_width", HALF)
-        self.crown, self.sweep = g.get("crown", .33), g.get("sweep", .0)
+        front, rear, side = FRONT, REAR, SIDE
+        try:
+            with open(os.path.join(u.HERE, "body_data.json")) as f:
+                c = json.load(f)["curves"]
+            front, rear = (sorted((abs(p[0]), p[1], p[2]) for p in c[k] if p[0] > -1e-6) for k in ("rgbot", "coverrear"))
+            side = sorted((-p[1], p[0]) for p in c["rgside"] if p[1] < -.25)
+            side = [(-y, x) for y, x in side]
+        except (OSError, ValueError, KeyError, IndexError):
+            pass
+        self.f, self.r = ([[p[i] for p in e] for i in range(3)] for e in (front, rear))
+        self.sy, self.sx = [-p[0] for p in side], [p[1] for p in side]
+        self.half = self.r[0][-1]
+
+    def edge(self, e, x):
+        return lerp(e[0], e[1], abs(x)), lerp(e[0], e[2], abs(x))
+
+    def side(self, y):
+        return lerp(self.sy, self.sx, -y)
 
     def base(self, x, y):
-        return interp(self.P, y - self.sweep * x * x) - self.crown * x * x - 1.2 * max(0, abs(x) - .40) ** 2
+        (yf, zf), (yr, zr) = self.edge(self.f, x), self.edge(self.r, x)
+        t = (y - yf) / (yr - yf)
+        return zf + (zr - zf) * t + .012 * t * (1 - t) - .0012 - .030 * smooth(.74, 1.02, t) * (1 - smooth(.37, .46, abs(x)))
 
     def recess(self, x, y):
         a = abs(x)
@@ -87,14 +106,20 @@ def engine_grille(ctx, skin, itf):
         a, b, c = (V[i] for i in F[len(F) // 2][:3])
         out[n] = u.add(ctx, n, V, F, mat, smooth=smooth_)
         return out[n]
-    # cover panel with thickness lip all round
-    xs = spaced(-S.half, S.half, .012, [s * v for s in (-1, 1) for v in (.066, .068, .070, .072, .074, .272, .276, .280, .284, .288)])
-    y0, y1 = S.P[-1][0], S.P[0][0]
-    y0, y1 = min(y0, y1), max(y0, y1)
-    ys = spaced(y0, y1, .010, (-.402, -.407, -.412, -.417, -.422, -.427, -.432))
-    V = [S.pt(x, y)[0] for y in ys for x in xs]
-    nx = len(xs)
-    F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(len(ys) - 1) for i in range(nx - 1)]
+    # cover panel, 3.5 mm gap to the body opening
+    us = sorted(set([round(-1 + 2 * i / 84, 5) for i in range(85)] + [round(q * v / S.half, 5) for q in (-1, 1) for v in
+                    (.066, .068, .070, .072, .074, .272, .276, .280, .284, .288)]))
+    ts = sorted(set([i / 44 for i in range(45)] + [.150, .165, .180, .195, .210, .225]))
+    V = []
+    for t in ts:
+        for w in us:
+            x = w * (S.half - .0035)
+            for _ in range(3):      # x limit depends on y through the slanted side edge
+                y = S.edge(S.f, x)[0] * (1 - t) + S.edge(S.r, x)[0] * t + .0035 * (2 * t - 1)
+                x = w * (S.side(y) - .0035)
+            V.append(S.pt(x, y)[0])
+    nx = len(us)
+    F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i)[::-1] for j in range(len(ts) - 1) for i in range(nx - 1)]
     ob = put("EnginePanel", V, F, "PlasticBlack", 180)
     m = ob.modifiers.new("t", "SOLIDIFY")
     m.thickness, m.offset = .003, -1
@@ -122,7 +147,7 @@ def engine_grille(ctx, skin, itf):
         path, N, P = [], [], []
         for k in range(41):
             t = k / 40
-            y = -.450 + BOW * x * x - .300 * t
+            y = -.450 + BOW * x * x - .248 * t
             p, _ = S.pt(x, y, 0, False)
             n = S.pt(x, y, 0, False)[1]
             hh = .0062 * min(1, (min(t, 1 - t) / .035) ** .5 if 0 < t < 1 else 0)
@@ -140,14 +165,14 @@ def engine_grille(ctx, skin, itf):
         for ins, lift in prof:
             rings.append([S.pt(x * (1 - ins / half), cy + (y - cy) * (1 - 2 * ins / abs(yb - ya)), lift, False)[0] for x, y in O])
         return u.loft(rings, caps=(False, close))
-    V, F = tub(.0640, -.378, -.752, .014, [(-.004, -.004), (0, .0045), (.0012, .0070), (.0035, .0082), (.0100, .0082), (.0125, .0074), (.0135, .0055), (.0135, -.006)], True)
+    V, F = tub(.0640, -.372, -.692, .014, [(-.004, -.004), (0, .0045), (.0012, .0070), (.0035, .0082), (.0100, .0082), (.0125, .0074), (.0135, .0055), (.0135, -.006)], True)
     put("LampHousing", V, F, "PlasticBlack", 60)
     for s, side in ((-1, "L"), (1, "R")):
         for nm, wd, ht, mat, rib in (("Reflector", .0135, .0035, "ExhaustTip", 0.), ("Lens", .0195, .0125, "GlassLamp", .0007)):
             path, N, P = [], [], []
             for k in range(49):
                 t = k / 48
-                y = -.3960 - .2850 * t
+                y = -.3890 - .2560 * t
                 p, n = S.pt(s * .0252, y, 0, False)
                 e = min(1, min(t, 1 - t) / .06)
                 e = math.sqrt(max(0, 1 - (1 - e) ** 2))
@@ -165,7 +190,7 @@ def engine_grille(ctx, skin, itf):
         path, N, P = [], [], []
         for k in range(21):
             t = k / 20
-            y = -.428 - .104 * t
+            y = -.452 - .104 * t
             p, n = S.pt(s * .402, y, 0, False)
             path.append(p)
             N.append(n)
@@ -174,21 +199,20 @@ def engine_grille(ctx, skin, itf):
             P.append([(-w, -.003), (w, -.003), (w, hh - .0022), (w * .86, hh - .0009), (w * .5, hh), (-w * .5, hh), (-w * .86, hh - .0009), (-w, hh - .0022)])
         V, F = u.sweep(P, path, N)
         put(f"Latch_{side}", V, F, "LampRedOff", 30)
-        O = [(s * .392 + x, -.560 + y) for x, y in u.resample(u.rounded_rect(.118, .190, .012, 8), .006)]
+        O = [(s * .392 + x, -.560 + y) for x, y in u.resample(u.rounded_rect(.118, .165, .012, 8), .006)]
         rings = [[S.pt(s * .392 + (x - s * .392) * k, -.560 + (y + .560) * k, .0009, False)[0] for x, y in O] for k in (1, 1 - .0022 / .06)]
         V, F = u.loft(rings)
         put(f"HatchLine_{side}", V, F, "UnderbodyBlack", 180)
     # honeycomb closing the well between the cover and the ducktail
-    W, H = .86, .070
+    W, H = .90, .040
 
     def well(a, b, d):
-        y = y0 - .004 - .016 * (b / H + .5) + .10 * a * a
-        z = S.base(a, y0 + S.sweep * a * a) - .012 + (b + H / 2) * .72 - .042
-        return Vector((a, y - d * .8, z))
+        y, z = S.edge(S.r, a)
+        return Vector((a, y + .011 + d * .9, z - .0225 + b))
     if itf.get("engine_panel_well", True):
         V, F = honeycomb(well, W, H, .0125, .0012, .006)
         put("WellMesh", V, F, "MeshGrille", 30)
         n = 40
-        B = [well(-W/2 + W * i / n, -H/2 + H * j / 2, -.012) for j in range(3) for i in range(n + 1)]
+        B = [well(-W/2 + W * i / n, -H/2 + H * j / 2, -.009) for j in range(3) for i in range(n + 1)]
         put("WellBack", B, [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(2) for i in range(n)], "UnderbodyBlack", 180)
     return out

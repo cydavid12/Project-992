@@ -334,7 +334,7 @@ def _worldbox():
     return g
 
 
-def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.), grime=.5, streak=.5, wet=None, layer=None, coat=0.):
+def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.), grime=.5, streak=.5, wet=None, layer=None, coat=0., agg=0.):
     """Scanned texture set in world space with procedural dirt. rough=(add, mul); layer=(tex, size, threshold)."""
     m, k, bs = new_mat(name)
     wb, pos = k.n("ShaderNodeGroup", {"node_tree": _worldbox()}), k.pos()
@@ -351,8 +351,9 @@ def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.)
     c = k.n("ShaderNodeHueSaturation", Saturation=sat, Value=gain, Color=c).outputs[0]
     c = k.mix(1., c, tint, "MULTIPLY")
     c = k.mix(1., c, k.grey(k.ramp(k.noise(pos, .35, 5.), .3, .7, 1 - .35 * grime, 1.08)), "MULTIPLY")
-    run = k.noise(k.vm("MULTIPLY", pos, (5., 5., .16)), 1.3, 5., .6)
-    dirt = k.math("MULTIPLY", k.ramp(run, .5, .74), streak)
+    run = k.noise(k.vm("MULTIPLY", pos, (3.2, 3.2, .1)), 1.3, 6., .68)  # rain runs, gathered in broad patches
+    patch = k.ramp(k.noise(k.vm("MULTIPLY", pos, (1., 1., .35)), .33, 3.), .42, .68)
+    dirt = k.math("MULTIPLY", k.math("MULTIPLY", k.ramp(run, .46, .8), patch), streak)
     k.set(bs.inputs["Base Color"], k.mix(dirt, c, (.035, .031, .027)))
     rr = k.math("ADD", k.math("MULTIPLY", k.n("ShaderNodeSeparateColor", Color=r).outputs[0], rough[1]), rough[0], clamp=True)
     k.set(bs.inputs["Roughness"], k.math("ADD", rr, k.math("MULTIPLY", dirt, .2), clamp=True))
@@ -362,7 +363,15 @@ def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.)
     d = k.n("ShaderNodeSeparateXYZ", i0=k.vm("SUBTRACT", k.vm("SCALE", nn, scale=2.), (1, 1, 1))).outputs
     t = k.vm("ADD", k.vm("SCALE", wb.outputs[1], scale=k.math("MULTIPLY", d[0], nrm)),
              k.vm("SCALE", wb.outputs[2], scale=k.math("MULTIPLY", d[1], nrm)))
-    k.set(bs.inputs["Normal"], k.vm("NORMALIZE", k.vm("ADD", k.n("ShaderNodeNewGeometry").outputs["Normal"], t)))
+    nv = k.vm("NORMALIZE", k.vm("ADD", k.n("ShaderNodeNewGeometry").outputs["Normal"], t))
+    if agg:  # exposed 6-10 mm stone, partly bitumen-filled; gives wet reflections their broken grain
+        vo = k.n("ShaderNodeTexVoronoi", {"feature": "SMOOTH_F1"}, Vector=pos, Scale=115., Smoothness=.35)
+        fill = k.ramp(k.noise(pos, 2.3, 5., .7), .35, .65, .35, 1.)
+        ht = k.math("MULTIPLY", k.math("SUBTRACT", 1., vo.outputs[0]), fill)
+        nv = k.n("ShaderNodeBump", Strength=1., Distance=agg, Height=ht, Normal=nv).outputs[0]
+        ston = k.mix(.55, bs.inputs["Base Color"].links[0].from_socket, k.n("ShaderNodeHueSaturation", Saturation=.12, Value=.55, Color=vo.outputs[1]), "OVERLAY")
+        k.set(bs.inputs["Base Color"], ston)
+    k.set(bs.inputs["Normal"], nv)
     if wet:
         m["p992_wet"] = wet
     return m
@@ -480,6 +489,21 @@ def tower(name, seed, lit=.33, bay=(1.6, 3.6), warm=.35, gain=1.):
     return m
 
 
+def vcol(name, rough=.8, coat=0., sheen=0., sss=0.):
+    """Vertex-coloured surface for people."""
+    m, k, bs = new_mat(name)
+    k.set(bs.inputs["Base Color"], k.n("ShaderNodeVertexColor", {"layer_name": "col"}).outputs[0])
+    bs.inputs["Roughness"].default_value = rough
+    bs.inputs["Coat Weight"].default_value = coat
+    bs.inputs["Sheen Weight"].default_value = sheen
+    if sss:
+        bs.inputs["Subsurface Weight"].default_value = sss
+        bs.inputs["Subsurface Scale"].default_value = .012
+    if sheen:
+        k.set(bs.inputs["Normal"], k.n("ShaderNodeBump", Strength=.4, Distance=.002, Height=k.noise(k.pos(), 260., 3.)))
+    return m
+
+
 def road_paint(name, col=(.62, .62, .58), stencil=False):
     """Thermoplastic marking worn through to the asphalt by an alpha mask."""
     m, k, bs = new_mat(name)
@@ -501,8 +525,8 @@ GOODS = f"{GEN}/goods.png"
 _P, _T = paint, pbr
 LIB = {
     # ground
-    "TK_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.35, gain=.62, nrm=1.25, rough=(.05, .95), grime=.8, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .54)),
-    "TK_Patch": lambda n: _T(n, "asphalt_02", 1.9, sat=.3, gain=.38, nrm=1.2, grime=.7, streak=0., wet="asphalt"),
+    "TK_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.35, gain=.75, nrm=1.8, rough=(.05, .95), grime=.8, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .54), agg=.0028),
+    "TK_Patch": lambda n: _T(n, "asphalt_02", 1.9, sat=.3, gain=.38, nrm=1.2, grime=.7, streak=0., wet="asphalt", agg=.002),
     "TK_Seal": lambda n: _P(n, (.008, .008, .009), .35, bump=.002, wet="asphalt"),
     "TK_RoadPaint": lambda n: road_paint(n),
     "TK_RoadPaintYellow": lambda n: road_paint(n, (.6, .36, .05)),
@@ -513,18 +537,18 @@ LIB = {
     "TK_Tactile": lambda n: _P(n, (.46, .29, .03), .6, grime=.6, bump=.002, wet="concrete"),
     "TK_Iron": lambda n: _P(n, (.06, .058, .055), .42, .85, grime=.6, bump=.003, wet="concrete"),
     # structure
-    "TK_Concrete": lambda n: _T(n, "concrete_wall_008", 3.2, sat=.35, gain=.62, grime=.9, streak=.75),
+    "TK_Concrete": lambda n: _T(n, "concrete_wall_008", 3.2, sat=.35, gain=.8, grime=.9, streak=.6),
     "TK_ConcreteDark": lambda n: _T(n, "concrete_wall_006", 2.6, sat=.4, gain=1.05, grime=.9, streak=.8),
     "TK_Brick": lambda n: _T(n, "red_brick_03", 1.5, sat=.85, gain=.75, nrm=1.4, grime=1., streak=.6),
     "TK_Brick2": lambda n: _T(n, "factory_brick", 1.7, sat=.7, gain=.6, nrm=1.3, grime=.9, streak=.55),
     "TK_TunnelTile": lambda n: _T(n, "long_white_tiles", 1.3, sat=.6, gain=.85, rough=(-.12, .7), grime=.9, streak=.65, wet="tile", coat=.3),
-    "TK_W_tilegrey": lambda n: _T(n, "rectangular_facade_tiles", 1.6, sat=.6, gain=1.2, grime=.8, streak=.6),
-    "TK_W_tilebrown": lambda n: _T(n, "rectangular_facade_tiles_02", 1.9, sat=.8, gain=.8, grime=.8, streak=.5),
-    "TK_W_mosaic": lambda n: _T(n, "rounded_square_tiled_wall", 1.5, tint=(1, .97, .92), sat=.6, gain=.95, grime=.9, streak=.65),
-    "TK_W_white": lambda n: _T(n, "long_white_tiles", 1.7, sat=.5, gain=.62, grime=1., streak=.75),
-    "TK_W_plaster": lambda n: _T(n, "grey_plaster_03", 3.5, tint=(.95, .97, 1.), sat=.35, gain=.62, grime=1., streak=.8),
-    "TK_W_panel": lambda n: _T(n, "concrete_tile_facade", 2.8, sat=.6, gain=1.1, grime=.7, streak=.5),
-    "TK_W_sheet": lambda n: _T(n, "box_profile_metal_sheet", 2., tint=(.8, 1., 1.), sat=.12, gain=.55, grime=.9, streak=.7),
+    "TK_W_tilegrey": lambda n: _T(n, "rectangular_facade_tiles", 1.6, sat=.6, gain=2.0, grime=.8, streak=.6),
+    "TK_W_tilebrown": lambda n: _T(n, "rectangular_facade_tiles_02", 1.9, sat=.8, gain=1.5, grime=.8, streak=.5),
+    "TK_W_mosaic": lambda n: _T(n, "rounded_square_tiled_wall", 1.5, tint=(1, .97, .92), sat=.6, gain=1.35, grime=.8, streak=.65),
+    "TK_W_white": lambda n: _T(n, "long_white_tiles", 1.7, sat=.5, gain=.82, grime=.9, streak=.6),
+    "TK_W_plaster": lambda n: _T(n, "grey_plaster_03", 3.5, tint=(.95, .97, 1.), sat=.35, gain=1.1, grime=.9, streak=.6),
+    "TK_W_panel": lambda n: _T(n, "concrete_tile_facade", 2.8, sat=.6, gain=2.2, grime=.7, streak=.5),
+    "TK_W_sheet": lambda n: _T(n, "box_profile_metal_sheet", 2., tint=(.8, 1., 1.), sat=.12, gain=1.6, grime=.8, streak=.5),
     "TK_Shutter": lambda n: _T(n, "painted_metal_shutter", 1.6, sat=.5, gain=.7, grime=.9, streak=.65),
     # metal, plastic, cloth
     "TK_Girder": lambda n: _P(n, (.075, .12, .115), .42, grime=.75, bump=.002),
@@ -551,8 +575,15 @@ LIB = {
     "TK_ClothLight": lambda n: _P(n, (.32, .28, .22), .85, grime=.1, var=.5, local=True),
     "TK_Skin": lambda n: _P(n, (.45, .26, .17), .5, grime=0., local=True),
     "TK_Hair": lambda n: _P(n, (.01, .008, .007), .4, grime=0., local=True),
+    "TK_PCloth": lambda n: vcol(n, .82, sheen=.25),
+    "TK_PSkin": lambda n: vcol(n, .5, sss=.15),
+    "TK_PHair": lambda n: vcol(n, .42),
+    "TK_PShoe": lambda n: vcol(n, .35),
+    "TK_PUmbrella": lambda n: vcol(n, .3, coat=.3),
     "TK_Leaf": lambda n: _P(n, (.03, .075, .02), .45, grime=.3, var=.2),
     "TK_BikePaint": lambda n: _P(n, (.12, .16, .2), .3, .3, grime=.2, coat=.6, var=.5, local=True),
+    "TK_Mirror": lambda n: _P(n, (.85, .86, .87), .03, 1., grime=.1),
+    "TK_CarBar": lambda n: glow(n, (1., .02, .012), 25.),
     "TK_Glass": lambda n: glass(n),
     "TK_GlassFrost": lambda n: glass(n, (.75, .8, .78), .25, frost=.75),
     "TK_Vinyl": lambda n: glass(n, (.88, .92, .93), .06, frost=.18, dirt=.05),
@@ -585,7 +616,7 @@ LIB = {
     "TK_PedGreen2": lambda n: glow(n, (.03, 1., .6), 0., False),
 }
 for _i in range(5):  # skyline variants
-    LIB[f"TK_Tower{_i}"] = lambda n, i=_i: tower(n, 11. * i, (.3, .22, .42, .3, .5)[i], ((1.6, 3.8), (3.2, 3.6), (.9, 4.1), (2.4, 3.2), (1.2, 3.9))[i], (.3, .75, .15, .6, .2)[i], (1.1, .9, 1., 1.2, .8)[i])
+    LIB[f"TK_Tower{_i}"] = lambda n, i=_i: tower(n, 11. * i, (.3, .22, .42, .3, .5)[i], ((1.6, 3.8), (3.2, 3.6), (.9, 4.1), (2.4, 3.2), (1.2, 3.9))[i], (.3, .75, .15, .6, .2)[i], (.5, .42, .4, .55, .35)[i])
 
 
 def M(name):

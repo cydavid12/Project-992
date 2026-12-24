@@ -17,9 +17,12 @@ def build(ctx, env, rig):
     b.add(g.tube(hoop, r, seg=24, step=st))
     X0 = A([0, Y0 - .012, .915])                       # crossing of the X
     top = lambda s: A([s * .372, Y0, tz - .004]); bot = lambda s: A([s * .43, Y0 - .02, .46])
+    xb = []
     for s in (-1, 1):
         d = -s
-        b.add(g.tube([top(s), X0 + (top(s) - X0) * .5 + [0, s * .010, 0], X0 + [0, s * .010, 0], X0 + (bot(d) - X0) * .5 + [0, s * .010, 0], bot(d)], r * .95, seg=22, step=st))
+        xb.append(g.tube([top(s), X0, bot(d)], r * .95, seg=28, step=st, smooth_path=False))
+        for e in (top(s), bot(d)):                                   # laminate wrap thickening into the crossing
+            k = g.unit(e - X0); xb.append(g.tube([X0, X0 + k * .035, X0 + k * .085, X0 + k * .15], r * A([1.32, 1.24, 1.08, .93]), seg=28, step=st))
         b.add(g.tube([(s * .200, Y0, cz - .006), (s * .196, Y0 - .004, X0[2] + (tz - X0[2]) * .55)], r * .72, seg=18, step=st))          # upper struts
         # rear stays to the strut towers
         y2 = .20; z2 = .800; x2 = .485
@@ -29,6 +32,8 @@ def build(ctx, env, rig):
         b.add(g.tube(P, r * .95, seg=22, step=st))
     b.add(g.tube([(-.60, Y0, .60), (.60, Y0, .60)], r * .9, seg=22, step=st))        # harness bar / cross member
     b.add(g.tube([(-.45, .36, .93), (.10, .50, .80), (.60, Y0 - .02, .66)], r * .6, seg=16, step=st))
+    V, F = g.fuse(xb, .0045 if ctx.quality == 'final' else .006, 7)
+    obs.append(g.make(ctx, 'P992_Cage_XBrace', V, F, 'Carbon', sharp=None))
     obs.append(b.make(ctx, 'P992_Cage_Tubes', 'Carbon', sharp=50))
     # bonded gusset frames either side of the crossing, with triangular windows
     f = g.plane((0, Y0 - .012, 0), (-1, 0, 0), (0, 0, 1)); w = g.Bag()
@@ -44,9 +49,8 @@ def build(ctx, env, rig):
         w.add(g.panel(g.domain(g.poly(q, 1), [g.poly(h, 2)]), f, .007, .007, .006, .005))
     obs.append(w.make(ctx, 'P992_Cage_Gussets', 'Carbon', sharp=None))
     c, m = g.Bag(), g.Bag()                              # node collars and bolts
-    c.add(g.tube([X0 - [0, .026, 0], X0 + [0, .026, 0]], A([.034, .034]), seg=32, step=.01))
     for s in (-1, 1):
-        for p, q in ((top(s), X0), (A([s * .43, Y0 - .02, .46]), X0)):
+        for p, q in ((top(s), X0),):
             u = g.unit(q - p); c.add(g.tube([p + u * .05, p + u * .105], r * 1.10, seg=22, step=.008, smooth_path=True))
         for z in (.72, .79):
             m.add(g.lathe([(0, .008), (.006, .008), (.0085, .0065), (.0092, .001), (.0092, -.004)], (s * .147, Y0 - .004, z), (0, 1, 0), 20))

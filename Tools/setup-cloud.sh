@@ -48,3 +48,6 @@ mkdir -p "$SWIFT_HOME"
 tar xzf "$ARCHIVE" -C "$SWIFT_HOME" --strip-components=1 --no-same-owner
 check_tools
 echo "Add to PATH: export PATH=$SWIFT_HOME/usr/bin:\$PATH"
+
+# Used by Tools/compare.py
+python3 -m pip install -q numpy scipy pillow opencv-python-headless

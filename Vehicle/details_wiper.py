@@ -37,7 +37,7 @@ def wipers(ctx, skin, itf):
             nrm = [nrm[0]] + [((nrm[i - 1] + nrm[i] * 2 + nrm[i + 1]) / 4).normalized() for i in range(1, K)] + [nrm[-1]]
         # park frame: Z = screen normal at the pivot. Rotating the empty about local Z sweeps arm and blade.
         pp, pn = line(px, .030)
-        M = u.frame(pp, (1, 0, 0), Vector((0, -1, .5)))
+        M = u.frame(pp, (1, 0, 0), Vector((0, 1, -.5)))
         piv = u.empty(ctx, f"P992_Details_WiperPivot_{side}", M)
         out[piv.name] = piv
         I = M.inverted()
@@ -87,9 +87,9 @@ def wipers(ctx, skin, itf):
         p, n = line(x, .042)
         V, F = [], []
         O = [Vector((a, b, 0)) for a, b in u.rounded_rect(.020, .012, .004, 6)]
-        rings = [[Vector((v.x * k, v.y * k + dy, h)) for v in O] for k, dy, h in ((1.1, 0, -.004), (1, 0, .003), (.92, -.0008, .0052), (.70, -.0016, .0064), (.35, -.002, .0068))]
+        rings = [[Vector((v.x * k, v.y * k - dy, h)) for v in O] for k, dy, h in ((1.1, 0, -.004), (1, 0, .003), (.92, -.0008, .0052), (.70, -.0016, .0064), (.35, -.002, .0068))]
         V, F = u.loft(rings, caps=(False, True))
-        M = u.frame(p, (1, 0, 0), Vector((0, -1, .5)))
+        M = u.frame(p, (1, 0, 0), Vector((0, 1, -.5)))
         nn = f"P992_Details_WasherJet_{i}"
         out[nn] = u.add(ctx, nn, [M @ v for v in V], F, "PlasticBlack")
     return out

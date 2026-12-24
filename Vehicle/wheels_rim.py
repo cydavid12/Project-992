@@ -62,7 +62,7 @@ def _fields():
 def rim_inner(sp):
     """Visible inner contour (x, r) from the lip inwards."""
     R, m = sp['R'], MM
-    return [(-6.0 * m, .968 * R), (-7.0 * m, .953 * R), (-12.5 * m, .927 * R), (-16.5 * m, .9155 * R),
+    return [(-6.0 * m, .968 * R), (-8.5 * m, .953 * R), (-13.5 * m, .927 * R), (-18.5 * m, .9165 * R),
             (-31 * m, .9105 * R), (-38 * m, .898 * R), (-100 * m, .852 * R)]
 
 
@@ -72,7 +72,7 @@ def make_sdf(key):
     F = S.pchip(np.array(sp['F'][0]) * R, np.array(sp['F'][1]) * MM)
     B = S.pchip(np.array(sp['B'][0]) * R, np.array(sp['B'][1]) * MM)
     inner = rim_inner(sp)
-    poly = S.rounded(inner, [0, 1.8 * MM, 3 * MM, 3 * MM, 5 * MM, 9 * MM, 0], 4)
+    poly = S.rounded(inner, [0, 1.8 * MM, 3 * MM, 2 * MM, 5 * MM, 9 * MM, 0], 4)
     poly = np.concatenate([poly, [(-.100, .88 * R + .012), (-.030, R - .016), (-.0135, R - .0145), (-.0095, R - .0012),
                                   (-.004, R - .0012)]])
     prof = S.Field2D(poly, (-.125, .10), (.006, .295), .0005)
@@ -113,47 +113,57 @@ def make_sdf(key):
     return f
 
 
-def spokes(key, step):
-    """Full wheel face as (V, N, F). Rear of the rim is open at x=-85 mm; barrel() continues it."""
+def spokes(key, step, target=None):
+    """Full wheel face as (V, N, F). Rear of the rim is open at the seam plane; barrel() continues it.
+    One sector is meshed finely, decimated with its seams locked, re-projected and repeated."""
     sp = SPEC[key]
     f = make_sdf(key)
-    ax = np.arange(sp['B'][1][0] * MM - .004, .004, step * .9)
-    # the rim runs on past the spokes: extend to the seam plane
+    ax = np.arange(sp['B'][1][0] * MM - .004, .004, step)
     ar = np.arange(.040, sp['R'] + .004, step)
     nph = int(round(sp['R'] * .8 * 2 * BETA / step))
     ap = -BETA + 2 * BETA * np.arange(nph) / nph
     to = lambda a, b, c: (a, b * np.cos(c), b * np.sin(c))
     V, Q, W = S.surface_nets(f, (ax, ar, ap), to, periodic=True)
-    a, b, c = V.T
-    P = np.stack([a, b * np.cos(c), b * np.sin(c)], 1)
+    P = S.project(f, np.stack(to(*V.T), 1), 2)
     n = len(P)
-    # replicate connectivity over all sectors
-    Fs = [((Q + n * ((k + W) % NS))) for k in range(NS)]
-    F = np.concatenate(Fs)
-    # one sector is projected/relaxed with ghost copies through full tiling of positions
-    P = S.project(f, P)
+    # wrapped corners become rotated duplicates, so the sector is a closed patch with matching seams
+    w = W < 0
+    src = np.unique(Q[w])
+    new = -np.ones(n, int)
+    new[src] = n + np.arange(len(src))
+    Q = np.where(w, new[Q], Q)
+    rot = lambda A: S.rot_x(A, -2 * BETA)
+    P = np.concatenate([P, rot(P[src])])
+    lock = np.zeros(len(P), bool)
+    lock[src] = lock[n:] = True
+    keep = lock | S.boundary_mask(Q, len(P))
     for _ in range(3):
-        N = S.normals(f, P)
-        full = np.concatenate([S.rot_x(P, 2 * BETA * k) for k in range(NS)])
-        fn = np.concatenate([S.rot_x(N, 2 * BETA * k) for k in range(NS)])
-        bm = S.boundary_mask(F, len(full))
-        full = S.relax(full, F, fn, bm, 1)
-        P = np.where(bm[:n, None], P, full[:n])
-        P = np.where(bm[:n, None], P, S.project(f, P, 2))
+        P = S.relax(P, Q, S.normals(f, P), keep, 1)
+        P[~keep] = S.project(f, P[~keep], 2)
+    if target:
+        seam = P[lock]
+        P, Q = S.decimate(P, Q, target // NS, lock)
+        # the seam and the open rear edge stay put; everything else returns to the true surface
+        key_ = lambda A: set(map(tuple, np.round(A * 1e6).astype(int).tolist()))
+        ks = key_(seam)
+        fixed = np.array([tuple(q) in ks for q in np.round(P * 1e6).astype(int).tolist()])
+        if fixed.sum() < .98 * len(seam):
+            print('wheels: seam moved', fixed.sum(), len(seam))
+        fixed |= S.boundary_mask3(Q, len(P))
+        P[~fixed] = S.project(f, P[~fixed], 2)
     N = S.normals(f, P)
-    full = np.concatenate([S.rot_x(P, 2 * BETA * k) for k in range(NS)])
-    fn = np.concatenate([S.rot_x(N, 2 * BETA * k) for k in range(NS)])
-    return full, fn, F
+    out = S.ring_repeat(P, N, Q, NS)
+    return out
 
 
 def barrel(key, n):
     """Lathed drop-centre barrel, inner flange and bead seats."""
     sp = SPEC[key]
     R, xi = sp['R'], sp['x_in']
-    x0 = sp['B'][1][0] * MM - .001
+    x0 = -.085 if key == 'F' else -.099
     r0 = np.interp(-x0, [.038, .100], [.898 * R, .852 * R]) if -x0 < .1 else .852 * R
     rd = .845 * R
-    prof = [(x0, r0), (-.105, .8505 * R), (-.130, rd), (xi + .055, rd), (xi + .020, .895 * R),
+    prof = [(x0, r0), (-.108, .8495 * R), (-.130, rd), (xi + .055, rd), (xi + .020, .895 * R),
             (xi + .006, .925 * R), (xi + .002, .950 * R), (xi, .985 * R), (xi + .004, R - .001),
             (xi + .010, R - .002), (xi + .013, R - .017), (xi + .05, R - .021), (xi + .07, .87 * R + .006),
             (-.09, .87 * R + .006), (-.05, R - .024), (-.012, R - .018)]
@@ -173,9 +183,9 @@ def nut_sdf(p):
     th = 2 * np.pi / TEETH
     a = np.abs(a - th * np.round(a / th))
     plate = S.rmax(r - NUT_R, x + 1.2 * MM, .8 * MM)
-    core = S.rmax(r - .0318, x - 10.5 * MM, 1.5 * MM)
+    core = S.rmax(r - .0302, x - 9.0 * MM, 1.2 * MM)
     ty, tz = r * np.cos(a), r * np.sin(a)
-    lobe = S.rmax(S.rmax(np.abs(tz) - 5.0 * MM + .12 * (ty - .030), r - .0364, 1.6 * MM), x - 8.6 * MM, 1.6 * MM)
+    lobe = S.rmax(S.rmax(np.abs(tz) - 5.5 * MM + .10 * (ty - .030), r - .0364, 1.6 * MM), x - 10.2 * MM, 1.8 * MM)
     lobe = np.maximum(lobe, .026 - r)
     d = S.rmin(S.rmin(plate, core, 1.2 * MM), lobe, .9 * MM)
     cap = S.rmax(r - .0262, x - 14.0 * MM, 1.1 * MM)
@@ -212,3 +222,29 @@ def valve():
     prof = [(-4 * m, 5.5 * m), (0, 5.5 * m), (1.5 * m, 5.2 * m), (2.2 * m, 4.1 * m), (13 * m, 4.0 * m), (13.6 * m, 3.3 * m),
             (14.6 * m, 3.3 * m), (15 * m, 4.6 * m), (25 * m, 4.6 * m), (26.4 * m, 3.4 * m), (26.6 * m, 1e-5)]
     return S.lathe(S.rounded(prof[::-1], .5 * m, 3), 28)
+
+
+def nut_marks():
+    """Printed graduation on the nut plate: torque scale ticks and direction chevrons (no wording)."""
+    V, F = [], []
+    x = -1.2 * MM + .06 * MM
+
+    def quad(p):
+        o = len(V)
+        V.extend([(x, r * np.cos(a), r * np.sin(a)) for r, a in p])
+        F.append((o, o + 1, o + 2, o + 3))
+
+    def bar(r0, r1, a, w):
+        quad([(r0, a - w / r0 / 2), (r1, a - w / r1 / 2), (r1, a + w / r1 / 2), (r0, a + w / r0 / 2)])
+    for i in range(25):
+        a = np.radians(-32 + 2.1 * i)
+        bar(.0432, .0462 if i % 6 else .0472, a, .28 * MM if i % 6 else .5 * MM)
+    for c, s in ((118, 1), (128, 1), (138, 1), (222, -1), (232, -1), (242, -1)):
+        a, d, w = np.radians(c), s * .045, s * .022
+        quad([(.0430, a), (.0445, a + d), (.0445, a + d + w), (.0430, a + w)])
+        quad([(.0445, a + d), (.0460, a), (.0460, a + w), (.0445, a + d + w)])
+    V = np.array(V)
+    F = np.array(F)
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, 0]
+    F[n < 0] = F[n < 0][:, ::-1]
+    return V, np.tile([1., 0, 0], (len(V), 1)), F

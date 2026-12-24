@@ -6,11 +6,14 @@ from mathutils import Vector
 import wheels_sdf as S
 
 MM = 1e-3
+# caliper frame: y radial, z tangential (+z = lower end of the front caliper), measured from the side photos
 SPEC = {
-    'F': dict(ro=.204, ri=.133, t=.036, bolts=10, rb=.1185, hat=.030, cal=dict(yin=.137, ro=.2262, L=.150, xo=.0560,
-              pist=[(-.082, .0195), (-.010, .0225), (.066, .0245)], pad=.079)),
-    'R': dict(ro=.190, ri=.130, t=.032, bolts=10, rb=.1155, hat=.030, cal=dict(yin=.130, ro=.2170, L=.118, xo=.0520,
-              pist=[(-.043, .0215), (.043, .0235)], pad=.062)),
+    'F': dict(ro=.204, ri=.133, t=.036, bolts=10, rb=.1185, hat=.021, cal=dict(
+        yin=.137, ro=.2262, z0=-.163, z1=.150, xo=.0560, dome=[(-.043, .0215), (.007, .0225), (.057, .0235)], dy=.196,
+        land=(-.052, .072), ly=.1605, bolt=[(.1435, -.083), (.1480, .106)], nip=(.166, -.122), pad=(.119, .058, .012))),
+    'R': dict(ro=.190, ri=.130, t=.032, bolts=10, rb=.1155, hat=.030, cal=dict(
+        yin=.121, ro=.2170, z0=-.126, z1=.126, xo=.0540, dome=[(-.030, .0265), (.031, .0275)], dy=.183,
+        land=(-.045, .045), ly=.1460, bolt=[(.1275, -.0795), (.1275, .0795)], nip=(.150, -.098), pad=(.108, .048, 0.))),
 }
 
 
@@ -167,81 +170,96 @@ def bell(key, final):
 def caliper_sdf(key):
     sp = SPEC[key]
     c = sp['cal']
-    hd = sp['t'] / 2
-    ro_d = sp['ro']
-    yin, ro, L, xo = c['yin'], c['ro'], c['L'], c['xo']
+    hd, ro_d = sp['t'] / 2, sp['ro']
+    yin, ro, xo = c['yin'], c['ro'], c['xo']
+    zm, L = (c['z0'] + c['z1']) / 2, (c['z1'] - c['z0']) / 2
     xi = hd + 2.2 * MM
 
     def f(p):
         x, y, z = p
         r = np.sqrt(y * y + z * z)
         ax = np.abs(x)
-        az = np.abs(z)
-        t = az / L
-        # plan outline: chord inside, barrel arc outside, ends cut square to the arc
-        plan = S.rmax(yin + .016 * S.sstep(.45, .9, t) - y, r - ro, 9 * MM)
-        plan = S.rmax(plan, az * .93 + (y - .17) * .36 * np.sign(.5) * .55 - L * .93, 14 * MM)
-        # half blocks, crowned across the outside
-        xs = xo - .009 * S.sstep(.45, 1.0, t) - .006 * S.sstep(ro - .040, ro, r)
-        arms = S.rmax(S.rmax(plan, ax - xs + .007, 6 * MM), xi - ax, 2 * MM)
-        # bridge over the disc with pad windows
-        br = S.rmax(S.rmax(plan, ro_d + 3.0 * MM - r, 2 * MM), ax - xs + .007, 6 * MM)
-        win = S.rmax(np.abs(az - .034 * L / .15) - .026 * L / .15, ax - hd - 11 * MM, 5 * MM)
-        br = S.rmax(br, -win, 2.5 * MM)
-        d = S.rmin(arms, br, 4 * MM)
-        # piston bosses
-        for zc, rp in c['pist']:
-            yc = yin + .033
-            b = S.rmax(np.sqrt((y - yc) ** 2 + (z - zc) ** 2) - rp - 2.5 * MM, ax - xo, 6 * MM)
-            b = np.maximum(b, xi + .004 - ax)
-            d = S.rmin(d, S.rmax(b, r - ro + .001, 3 * MM), 5 * MM)
-            # external rib from the boss up over the shoulder
-            rb = S.rmax(S.rmax(np.abs(z - zc * 1.06) - 5.2 * MM, ax - xo + 2.6 * MM + 9 * MM * S.sstep(ro - .035, ro, r), 3 * MM), yc - y, 3 * MM)
-            d = S.rmin(d, S.rmax(np.maximum(rb, xi + .004 - ax), r - ro + .0008, 3 * MM), 4 * MM)
-        # flat nameplate land (plain, no lettering)
-        q = S.box((ax, y, z), (xo - 5 * MM, yin + .0185, .004), (7 * MM, .0125, c['pad']), 2.2 * MM)
-        d = S.rmin(d, q, 2.0 * MM)
-        # end lugs with counterbores
-        for s in (-1, 1):
-            cz, cy = s * (L - .024), yin + .029
-            lug = S.rmax(np.sqrt((y - cy) ** 2 + (z - cz) ** 2) - .0155, ax - xo + 9 * MM, 2.5 * MM)
-            d = S.rmin(d, np.maximum(lug, xi - ax), 4 * MM)
-            d = S.rmax(d, -S.rmax(np.sqrt((y - cy) ** 2 + (z - cz) ** 2) - .0098, xo - 12.5 * MM - ax, .5 * MM), .8 * MM)
+        t = np.abs(z - zm) / L
+        e = S.sstep(.55, 1., t)
+        # plan outline: chord inside, barrel arc outside, horn-shaped ends
+        plan = S.rmax(yin + .012 * e - y, r - ro, 9 * MM)
+        plan = S.rmax(plan, np.abs(z - zm) - L, 17 * MM)
+        # half blocks: a slim body that carries the domes and the land
+        xs = xo - .0125 - .0085 * e - .010 * S.sstep(ro - .028, ro, r)
+        arms = S.rmax(S.rmax(plan, ax - xs, 5 * MM), xi - ax, 2 * MM)
+        # bridge over the disc with pad windows either side of a centre bar
+        br = S.rmax(S.rmax(plan, ro_d + 3.0 * MM - r, 2 * MM), ax - xs, 5 * MM)
+        win = S.rmax(np.abs(np.abs(z - zm - .004) - .23 * L) - .16 * L, ax - hd - 11 * MM, 5 * MM)
+        d = S.rmin(arms, S.rmax(br, -win, 2.5 * MM), 3 * MM)
+        # piston domes: radial humps that roll over the outer shoulder, crisp valleys between
+        for zc, rp in c['dome']:
+            w = z - zc * (1 + (y - c['dy']) * 3.0)
+            rad = np.sqrt(np.minimum(y - c['dy'], 0) ** 2 + w * w)
+            top = xo - 2.0 * MM - 5.0 * MM * (rad / rp) ** 2 - .009 * S.sstep(ro - .026, ro, r)
+            b = np.maximum(S.rmax(rad - rp, (ax - top) * .9, 4 * MM), xi + .004 - ax)
+            d = S.rmin(d, S.rmax(b, r - ro + .0004, 4 * MM), 2.2 * MM)
+            # cylinder bore bosses peeping out inboard of the land
+            b = S.rmax(np.sqrt((y - c['ly'] + .010) ** 2 + (z - zc) ** 2) - .0185, ax - xo + 6.0 * MM, 2 * MM)
+            d = S.rmin(d, np.maximum(b, xi + .003 - ax), 2.2 * MM)
+        # smooth land with round ends (plain, no lettering), following the pad arc slightly
+        yl = c['ly'] + .9 * (z - zm) ** 2 * -1.
+        zz = np.clip(z, *c['land'])
+        q = S.rmax(np.sqrt((y - yl) ** 2 + (z - zz) ** 2) - .0150, ax - xo + 2.2 * ((y - yl) * (y - yl)), 1.6 * MM)
+        d = S.rmin(d, np.maximum(q, xi + .003 - ax), 1.5 * MM)
+        # screw bosses with counterbores
+        for cy, cz in c['bolt']:
+            rr = np.sqrt((y - cy) ** 2 + (z - cz) ** 2)
+            d = S.rmin(d, np.maximum(S.rmax(rr - .0135, ax - xo + 7 * MM, 2 * MM), xi - ax), 4 * MM)
+            d = S.rmax(d, -S.rmax(rr - .0092, xo - 9.5 * MM - ax, .5 * MM), .7 * MM)
+        # bleed-nipple boss
+        ny, nz = c['nip']
+        g = S.capsule((ax, y, z), (xi + .012, ny - .004, nz - .006), (xo - .017, ny, nz), .0125, .0085)
+        d = S.rmin(d, g, 5 * MM)
         return d
     return f
 
 
 def caliper(key, final):
-    """Materials: 0 caliper, 1 metal, 2 trim (pads, caps, line)."""
+    """Materials: 0 caliper, 1 metal, 2 trim (pads, caps)."""
     sp = SPEC[key]
     c = sp['cal']
     f = caliper_sdf(key)
-    L, xo, yin, ro = c['L'], c['xo'], c['yin'], c['ro']
-    # only the outboard half is close to camera; mesh both halves together
-    st = 1.7 * MM if final else 2.6 * MM
-    V, N, F = S.solid(f, (-xo - .005, yin - .008, -L - .012), (xo + .006, ro + .004, L + .012), st)
+    xo, yin, ro, z0, z1 = c['xo'], c['yin'], c['ro'], c['z0'], c['z1']
+    V, N, F = S.solid(f, (-xo - .005, yin - .010, z0 - .006), (xo + .006, ro + .004, z1 + .006),
+                      1.25 * MM if final else 2.4 * MM, 44000 if final else 24000)
     parts = [(V, N, F, 0)]
-    head = [(0, 1e-5), (0, 2.6 * MM), (3.2 * MM, 3.0 * MM), (3.4 * MM, 3.4 * MM), (3.4 * MM, 7.6 * MM), (2.6 * MM, 8.4 * MM), (-3 * MM, 8.4 * MM)]
-    H = S.lathe(head[::-1], 28)
-    for s in (-1, 1):
-        off = [xo - 11 * MM, yin + .029, s * (L - .024)]
-        parts.append((H[0] + off, H[1], H[2], 1))
-    # bleed nipple with cap at the upper (+z) end, fluid line at the lower end
-    nip = [(0, 5 * MM), (4 * MM, 5 * MM), (4.4 * MM, 3.4 * MM), (9 * MM, 3.2 * MM), (9 * MM, 4.4 * MM), (16 * MM, 4.2 * MM), (17.5 * MM, 3 * MM), (17.6 * MM, 1e-5)]
-    A = S.lathe(S.rounded(nip[::-1], .5 * MM, 2), 20)
-    a = np.radians(70)
-    ca, sa = np.cos(a), np.sin(a)
-    Rm = np.array([[ca, 0, sa], [0, 1, 0], [-sa, 0, ca]])
-    parts.append((A[0] @ Rm.T * [1, 1, -1] + [xo - 17 * MM, yin + .056, L - .030], A[1] @ Rm.T * [1, 1, -1], A[2][:, ::-1], 2))
-    line = tube(np.array([[xo - .020, yin + .040, -L + .034], [xo - .010, yin + .046, -L + .022], [xo - .012, yin + .040, -L + .006],
-                          [xo - .025, yin + .036, -L - .004], [0, yin + .040, -L - .005], [-xo + .02, yin + .044, -L + .004]]), 2.4 * MM, 10, 30)
-    parts.append((*line, 0))
-    # pads and backing plates
+    # splined screw heads
+    head = [(-3 * MM, 8.0 * MM), (1.6 * MM, 8.0 * MM), (2.4 * MM, 7.2 * MM), (2.4 * MM, 4.4 * MM), (2.0 * MM, 4.0 * MM), (-1.5 * MM, 4.0 * MM), (-1.5 * MM, 1e-5)]
+    H = S.lathe(head, 32)
+    for cy, cz in c['bolt']:
+        parts.append((H[0] + [xo - 9 * MM, cy, cz], H[1], H[2], 1))
+    # bleed nipple with rubber cap, tilted outwards
+    ny, nz = c['nip']
+    d = np.array([.80, .42, -.42])
+    d /= np.linalg.norm(d)
+    nb = np.array([xo - .012, ny, nz])
+    parts.append((*rod(nb, nb + d * .02, [(0, 4.6 * MM), (3 * MM, 4.6 * MM), (3.4 * MM, 3 * MM), (7 * MM, 3 * MM)], 18), 1))
+    parts.append((*rod(nb, nb + d * .02, S.rounded([(6 * MM, 3 * MM), (6 * MM, 4.6 * MM), (12 * MM, 4.4 * MM), (12.5 * MM, 3.6 * MM), (15 * MM, 3.4 * MM),
+                 (15.6 * MM, 1e-5)], .6 * MM, 2), 18), 2))
+    # hard line joining the halves round the lower end
+    zl = z1
+    path = [[xo - .024, yin + .030, zl - .030], [xo - .014, yin + .028, zl - .018], [xo - .013, yin + .020, zl - .004], [xo - .020, yin + .010, zl + .008],
+            [xo - .034, yin + .006, zl + .013], [0, yin + .006, zl + .014], [-xo + .02, yin + .012, zl + .004]]
+    parts.append((*tube(path, 2.4 * MM, 10, 40), 0))
+    for k in (1, 5):
+        a, b = np.array(path[k - 1]), np.array(path[k])
+        parts.append((*rod(a, b, [(0, 5 * MM), (.008, 5 * MM), (.0085, 4.4 * MM), (.0085, 2 * MM)], 6), 1))
+    # pads and backing plates reaching inboard of the caliper body
     hd = sp['t'] / 2
+    py, pz, po = c['pad']
     for s in (-1, 1):
-        g = lambda p: S.rmax(S.box(p, (s * (hd + 6.5 * MM), (yin + sp['ro']) / 2 + .004, 0), (6 * MM, (sp['ro'] - yin) / 2 - .004, .52 * L), 3 * MM), np.sqrt(p[1] ** 2 + p[2] ** 2) - sp['ro'], 2 * MM)
-        x0 = s * (hd + 6.5 * MM)
-        v, n, q = S.solid(g, (x0 - .009, yin, -.56 * L), (x0 + .009, sp['ro'] + .003, .56 * L), 3 * MM)
+        x0 = s * (hd + 7 * MM)
+
+        def g(p):
+            q = S.rmax(S.box(p, (x0, (py + sp['ro']) / 2, po), (6.4 * MM, (sp['ro'] - py) / 2, pz), 1.6 * MM),
+                       py + .010 + .010 * np.cos((p[2] - po) / pz * 2 * np.pi) * -1. - p[1], 6 * MM)
+            return S.rmax(q, np.sqrt(p[1] ** 2 + p[2] ** 2) - sp['ro'], 2 * MM)
+        v, n, q = S.solid(g, (x0 - .010, py - .012, po - pz - .008), (x0 + .010, sp['ro'] + .003, po + pz + .008), 2.4 * MM, 3000)
         parts.append((v, n, q, 2))
     return S.join(parts)
 
@@ -339,7 +357,7 @@ def links(key, hub):
             P.append((*link(top, up(-.330, dy, .215), .012), 0))
             P.append((*link(bot, up(-.440, dy * 1.2, -.140), .015, .020), 0))
         P.append((*link(up(-.070, -.135, -.055), up(-.420, -.150, -.045), .009, .015), 1))
-        d0, d1 = up(-.150, .005, -.120), up(-.235, -.01, .400)
+        d0, d1 = up(-.150, .005, -.120), up(-.215, -.01, .330)
         P.append((*link(up(-.045, .10, -.13), up(-.30, .19, -.10), .008, .012), 0))
     else:
         top, bot = up(-.085, 0, .165), up(-.065, 0, -.150)
@@ -348,7 +366,7 @@ def links(key, hub):
         P.append((*link(bot, up(-.440, .20, -.135), .016, .021), 0))
         P.append((*link(bot, up(-.440, -.14, -.130), .016, .021), 0))
         P.append((*link(up(-.075, .125, -.060), up(-.430, .150, -.050), .010, .015), 1))
-        d0, d1 = up(-.170, .02, -.110), up(-.260, .02, .430)
+        d0, d1 = up(-.170, .02, -.110), up(-.250, .02, .370)
         # drive shaft with CV boot
         P.append((*rod(up(-.030, 0, 0), up(-.56, 0, .015), [(0, .045), (.045, .046), (.050, .040), (.058, .042), (.066, .034), (.074, .037),
                  (.082, .028), (.090, .031), (.100, .019), (.105, .0155), (.53, .0155)][::-1], 28), 2))

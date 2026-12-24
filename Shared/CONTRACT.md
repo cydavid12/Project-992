@@ -12,8 +12,8 @@ Body starting values: beltline z≈0.86, roof crown z≈1.29, sill z≈0.12, win
 /tmp/claude-0/s/265871169606/scratchpad/ref/hi/*.jpeg (4000x2250). Keys: direct_side, direct_back, direkte_front, 3-4tel_Heck (rear 3/4), 3-4_front_low, 4_front_high,
 Abgasanlage (exhaust/diffuser), Blinker (front wheel, blade), Dachfinne (roof fin), _AKOS5082/_AKOS5087 (side wheel detail),
 _AKOS5287 (light bar), _AKOS5335/_AKOS5487 (wing), _BKOS0035/0298 (track side/rear), _F1A4437/4489/4572 (wind tunnel).
-direct_side solved camera, full-res px: f=8490 px, principal point (2000,1125), camera at x=-15.53, y=+1.207, z=0.84, looking +X (nose is image-left).
-Validated: rear tyre measures 734 mm vs 734 nominal. Other cameras: Shared/ref_cameras.json, published by the studio worker (w07).
+Cameras: use ONLY Shared/ref_cameras.json (joint 8-photo solve; direct_side rms 3 px, position sd about 0.56 m). The earlier side camera at x=-15.53 is WRONG, as are values derived from it.
+Silhouette caution: nose and tail are curved, so the visible outline is a tangent point off the centreline, not the tip. Never read overall length straight off an outline at x=0; the official datum (4.572 / 1.900 / 1.322 / 2.457) always wins.
 Read tool shows images scaled down; crop with PIL/ImageMagick to inspect detail. Put scratch output in /tmp/claude-0/s/265871169606/scratchpad/<your-id>/.
 
 ## Our car differs from the photos

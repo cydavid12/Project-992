@@ -12,35 +12,33 @@ HINGE = (0.0, -0.902, 1.262)    # upper blade pivot line (runs along X through b
 ACT_ANGLE = 0.0
 
 # end plate lateral position as a function of height: vertical below, rolling inwards to the top edge
-_epx = A.interp([1.08, 1.12, 1.16, 1.20, 1.24, 1.265, 1.285], [0.866, 0.864, 0.860, 0.853, 0.843, 0.834, 0.825])
+_epx = A.interp([1.08, 1.12, 1.16, 1.20, 1.235, 1.262, 1.285], [0.8385, 0.8345, 0.8290, 0.8225, 0.8145, 0.8050, 0.7930])
 
 
 def plate_x(y, z):
     return _epx(z) + 0.004 * np.sin(np.clip((-y - 0.52) / 0.47, 0, 1) * math.pi)
 
 
-ENDPLATE = [(-0.9965, 1.2835, .016), (-0.90, 1.2835), (-0.80, 1.2775), (-0.70, 1.2705), (-0.655, 1.2655), (-0.627, 1.258),
+ENDPLATE = [(-1.0060, 1.2835, .016), (-0.90, 1.2835), (-0.80, 1.2775), (-0.70, 1.2705), (-0.655, 1.2655), (-0.627, 1.258),
             (-0.606, 1.246), (-0.586, 1.224), (-0.564, 1.190), (-0.5445, 1.152), (-0.529, 1.115), (-0.5205, 1.088, .008),
             (-0.60, 1.0885), (-0.70, 1.094), (-0.752, 1.0995), (-0.788, 1.109), (-0.857, 1.139), (-0.906, 1.166),
-            (-0.957, 1.1995), (-0.984, 1.219, .012), (-0.9965, 1.240, .02)]
+            (-0.957, 1.1985), (-0.990, 1.2185, .012), (-1.0060, 1.240, .02)]
 
 
 def main_section(x):
+    """Nose sits almost as high as the trailing edge; the belly hangs 45 mm below it at about 60 % chord."""
     a = abs(x)
-    out = A.smoothstep(0.30, 0.80, a)
-    tip = A.smoothstep(0.70, 0.85, a)
-    le_y, le_z = -0.513 - 0.003 * tip, 1.1445 - 0.008 * out - 0.004 * tip
-    te_y, te_z = -0.803, 1.1785
-    return section(le_y, le_z, te_y, te_z, 0.105 + 0.012 * out, 0.045 + 0.010 * out, x, 44, 0.0022)
+    out = A.smoothstep(0.30, 0.78, a)
+    return section(-0.550, 1.1860 - 0.003 * out, -0.803, 1.1785, 0.112, 0.092 + 0.018 * out, x, 48, 0.0022, 0.56)
 
 
 def blade_section(x):
-    return section(-0.737, 1.2170, -0.973, 1.2315, 0.074, 0.038, x, 36, 0.0018)
+    return section(-0.784, 1.2165, -0.973, 1.2305, 0.090, 0.070, x, 40, 0.0018, 0.52)
 
 
-def section(ly, lz, ty, tz, th, cam, x, n, te):
+def section(ly, lz, ty, tz, th, cam, x, n, te, p):
     c = math.hypot(ty - ly, tz - lz)
-    P = A.airfoil(c, th, cam, n, te=te)
+    P = A.airfoil(c, th, cam, n, te=te, p=p)
     s, h = P[:, 0], P[:, 1]
     P = np.stack([s, h], 1)
     ex = np.array([(ty - ly) / c, (tz - lz) / c])      # along chord, aft
@@ -65,7 +63,7 @@ def span(fn, half, n):
 def top_z(y):
     """Upper surface of the main plane at |x|=XS."""
     P = main_section(XS)[:, 1:]
-    P = P[:44]
+    P = P[:48]
     o = np.argsort(P[:, 0])
     return float(np.interp(y, P[o, 0], P[o, 1]))
 
@@ -73,16 +71,16 @@ def top_z(y):
 
 def warp(P):
     """Supports were read on the near-side plane of direct_side; that camera is yawed 3.4 deg against the car, so the
-    forward portion truly sits 32 mm further aft. The tail end was triangulated and stays."""
-    return [(p[0] - 0.032 * float(A.smoothstep(-0.92, -0.72, p[0])), *p[1:]) for p in P]
+    forward portion truly sits 42 mm further aft. The tail end was triangulated and stays."""
+    return [(p[0] - 0.042 * float(A.smoothstep(-0.92, -0.72, p[0])), *p[1:]) for p in P]
 
 
 NECK_TOP = [(-0.348, 0.905), (-0.358, 0.925), (-0.391, 0.985), (-0.425, 1.060), (-0.458, 1.127), (-0.490, 1.188), (-0.511, 1.221),
             (-0.528, 1.241), (-0.548, 1.2555), (-0.573, 1.2655), (-0.610, 1.2735), (-0.660, 1.2805), (-0.720, 1.2865),
             (-0.780, 1.2895), (-0.822, 1.2900), (-0.880, 1.2845), (-0.950, 1.2765)]
-NECK_BOT = [(-0.930, 1.2545), (-0.868, 1.2490), (-0.846, 1.2310), (-0.829, 1.2220)]
-LEG = [(-0.806, 1.218), (-0.797, 1.194), (-0.783, 1.1895), (-0.771, 1.193), (-0.764, 1.215), (-0.752, 1.2265), (-0.735, 1.2300)]
-NECK_UNDER = [(-0.690, 1.2275), (-0.655, 1.2200), (-0.640, 1.2050), (-0.625, 1.1960), (-0.610, 1.2010), (-0.600, 1.2000),
+NECK_BOT = [(-0.930, 1.2545), (-0.868, 1.2520), (-0.800, 1.2440), (-0.770, 1.2360)]
+LEG = [(-0.7545, 1.222), (-0.7475, 1.201), (-0.7355, 1.1965), (-0.7235, 1.200), (-0.7150, 1.218), (-0.7020, 1.2275), (-0.690, 1.2300)]
+NECK_UNDER = [(-0.672, 1.2270), (-0.655, 1.2185), (-0.640, 1.2050), (-0.625, 1.1960), (-0.610, 1.2010), (-0.600, 1.2000),
               (-0.590, 1.1880), (-0.577, 1.1650), (-0.566, 1.1350), (-0.545, 1.0850), (-0.520, 1.0250), (-0.487, 0.945), (-0.475, 0.905)]
 
 
@@ -146,13 +144,13 @@ def support(ctx, side, out, sx):
     # hardware (mounting lugs, fasteners, actuator)
     hw, act, lugs = [], [], []
     ax = (1, 0, 0)
-    for y, z in warp([(-0.902, 1.262), (-0.800, 1.236), (-0.590, 1.225), (-0.690, 1.2545)]):
+    for y, z in warp([(-0.902, 1.262), (-0.782, 1.2500), (-0.590, 1.225), (-0.672, 1.2560)]):
         for s in (1, -1):
             hw.append(A.bolt((xo + s * .0188, y, z), (s, 0, 0), r=.0072, h=.0028))
     for y, z in warp([(-0.470, 1.100), (-0.425, 0.990), (-0.500, 1.110)]):
         hw.append(A.bolt((xo - .0186, y, z), (-1, 0, 0), r=.0048, h=.0022))
     # forked aluminium feet carrying the main plane
-    for y, z in warp([(-0.785, 1.2025), (-0.626, 1.2075)]):
+    for y, z in warp([(-0.7365, 1.2085), (-0.626, 1.2075)]):
         zt = top_z(y)
         prof = A.rounded([(y - .0135, z + .010, .010), (y - .021, zt - .004, .004), (y + .021, zt - .003, .004), (y + .0135, z + .010, .010)], .003)
         for s in (1, -1):
@@ -163,15 +161,15 @@ def support(ctx, side, out, sx):
         g = np.linspace(y - .03, y + .03, 13)
         lugs.append(A.panel(base, lambda U, g=g, zz=zz: np.column_stack([U[:, 0], U[:, 1], np.interp(U[:, 1], g, zz) + .0012]), t=.0034, r=.0014, grid=.01))
     # hydraulic actuator, tucked under the hood on the inboard side
-    p0, p1 = np.array([xo - .024, -0.632, 1.2405]), np.array([xo - .024, -0.742, 1.2090])
+    p0, p1 = np.array([xo - .024, -0.622, 1.2420]), np.array([xo - .024, -0.722, 1.2130])
     d = (p1 - p0) / np.linalg.norm(p1 - p0)
-    act.append(A.lathe(p0, d, [(0, .001), (0, .0095), (.0015, .0115), (.004, .0122), (.092, .0122), (.0935, .0118), (.0945, .0130), (.112, .0130), (.1135, .0118), (.1144, .0100), (.1144, .0045), (.110, .0042)], 40))
-    q = p0 + d * .104
+    act.append(A.lathe(p0, d, [(0, .001), (0, .0095), (.0015, .0115), (.004, .0122), (.080, .0122), (.0815, .0118), (.0825, .0130), (.098, .0130), (.0995, .0118), (.1004, .0100), (.1004, .0045), (.096, .0042)], 40))
+    q = p0 + d * .090
     side_v = np.cross(d, ax)
-    rod = [A.lathe(p0 + d * .110, d, [(0, .0044), (.052, .0044), (.053, .0040)], 24)]
-    eye = p0 + d * .172
+    rod = [A.lathe(p0 + d * .096, d, [(0, .0044), (.046, .0044), (.047, .0040)], 24)]
+    eye = p0 + d * .150
     rod.append(A.lathe(eye - np.array([.0055, 0, 0]), ax, [(0, .0040), (0, .0092), (.0008, .0100), (.0102, .0100), (.011, .0092), (.011, .0040)], 32))
-    rod.append(A.lathe(p0 + d * .156, d, [(0, .0045), (.001, .0066), (.010, .0066), (.014, .0052)], 24))
+    rod.append(A.lathe(p0 + d * .134, d, [(0, .0045), (.001, .0066), (.010, .0066), (.014, .0052)], 24))
     for s in (1, -1):
         for t in (1, -1):
             hw.append(A.bolt(q + side_v * .0118 * t + np.array([s * .0085, 0, 0]) - d * .0, d, r=.0034, h=.0026, n=20))
@@ -187,11 +185,11 @@ def support(ctx, side, out, sx):
 
 def build(ctx, itf, out):
     hi = ctx.quality == "final"
-    V, F = span(main_section, 0.852, 97 if hi else 61)
+    V, F = span(main_section, 0.826, 97 if hi else 61)
     out["P992_Aero_WingMain"] = A.mesh_obj(ctx, "P992_Aero_WingMain", V, F, "Carbon", sharp=50)
     hinge = A.empty(ctx, "P992_WingHinge", HINGE)
     out["P992_WingHinge"] = hinge
-    V, F = span(blade_section, 0.836, 97 if hi else 61)
+    V, F = span(blade_section, 0.812, 97 if hi else 61)
     ob = A.mesh_obj(ctx, "P992_Aero_WingBlade", V, F, "Carbon", sharp=50)
     out[ob.name] = A.reparent(ob, hinge)
 
@@ -205,16 +203,16 @@ def build(ctx, itf, out):
         support(ctx, side, out, s)
         # blade-side parts of the linkage, all moving with the hinge
         lug, pin = [], []
-        zt = 1.2300
+        zt = 1.2130
         pr = A.rounded([(-0.9145, 1.268, .011), (-0.927, zt - .004, .004), (-0.880, zt - .008, .004), (-0.8895, 1.268, .011)], .003)
         for q in (1, -1):
             lug.append(A.panel(pr, yz(s * XS + q * .0235), t=.0060, r=.0020, grid=.008))
             pin.append(A.bolt((s * XS + q * .0268, HINGE[1], HINGE[2]), (q, 0, 0), r=.0085, h=.0030))
         # drive lever: from the actuator eye to the leading part of the blade
-        lev = A.rounded([(-0.7905, 1.2010, .008), (-0.8000, 1.1830, .009), (-0.8130, 1.1880, .009), (-0.8120, 1.2160, .008), (-0.835, 1.2290, .004), (-0.782, 1.2310, .006)], .003)
+        lev = A.rounded([(-0.7560, 1.2080, .009), (-0.7580, 1.1890, .009), (-0.7770, 1.1900, .009), (-0.8000, 1.1985, .006), (-0.8250, 1.2045, .003), (-0.8230, 1.2100, .003), (-0.7860, 1.2180, .010)], .003)
         lug.append(A.panel(lev, yz(s * (XS - .034)), t=.0060, r=.0020, grid=.008))
         base = A.rounded([(s * XS - .030, -0.932, .008), (s * XS + .030, -0.932, .008), (s * XS + .030, -0.876, .008), (s * XS - .030, -0.876, .008)], .004)
-        P = blade_section(0)[:36, 1:]
+        P = blade_section(0)[:40, 1:]
         o = np.argsort(P[:, 0])
         lug.append(A.panel(base, lambda U, P=P, o=o: np.column_stack([U[:, 0], U[:, 1], np.interp(U[:, 1], P[o, 0], P[o, 1]) + .0010]), t=.0032, r=.0014, grid=.012))
         for coll, nm, mat in ((lug, "WingBladeLugs", "TrimBlack"), (pin, "WingBladePins", "BoltMetal")):

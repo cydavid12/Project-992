@@ -28,7 +28,8 @@ Resume a paused worker with SendMessage to its owner ID; its files on disk are i
 Assemble car -> compare with photos -> targeted fix rounds on the worst defects -> approval renders -> user.
 
 ## Watch
-- Camera solves copied from w07 scratch (ba.py) by measuring agents were provisional; recheck specs against Shared/ref_cameras.json once published.
+- Side camera corrected 2026-12-24 (coordinator error: treated curved nose and tail as flat). Anything measured from the old one needs a recheck: body, aero, wheels, lights, details.
+- Final 2560x1664 render estimated at 85-110 min per view here (extrapolated); reduce cost before the approval set.
 
 ## Unverified
 Everything. No part has been integrated or accepted; no tests have been run.

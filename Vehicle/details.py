@@ -19,12 +19,21 @@ def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", 
     """Wrap flat art on the body. place(u, v) gives a ray origin outside the body, fallback(o) a surface point."""
     uv, tris = u.triangulate(polys, grid, edge, cuts)
     d = Vector(direction).normalized()
+    ex = d.cross(Z).normalized()
     P, N, depth = [], [], []
     for a, b in uv:
         o = place(a, b)
         p, n = skin.ray(o, d)
         if p is None:
             p, n = fallback(o)
+        elif cuts:
+            # beside a shut line a ray can fall into the gap: take the panel level from just around it instead
+            ring = [skin.ray(o + ex * (.0045 * math.cos(k * math.pi / 4)) + Z * (.0045 * math.sin(k * math.pi / 4)), d) for k in range(8)]
+            lv = sorted(((q - o).dot(d), k) for k, (q, _) in enumerate(ring) if q is not None)
+            if lv:
+                h, k = lv[len(lv) // 3]
+                if (p - o).dot(d) > h + .0004 or n.dot(ring[k][1]) < .985:
+                    p, n = o + d * h, ring[k][1]
         P.append(p + n * lift)
         N.append(n)
         depth.append((p - o).dot(d))
@@ -33,7 +42,7 @@ def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", 
     for t in tris:
         q = [depth[i] for i in t]
         span = max((Vector(uv[t[i]]) - Vector(uv[t[i - 1]])).length for i in range(3))
-        if max(q) - min(q) < max(.0025, 1.2 * span) and min(N[i].dot(-d) for i in t) > .25:
+        if max(q) - min(q) < max(.006, 1.2 * span) and min(N[i].dot(-d) for i in t) > .25:
             keep.append(t)
     e1, e2 = P[keep[0][1]] - P[keep[0][0]], P[keep[0][2]] - P[keep[0][0]]
     if e1.cross(e2).dot(d) > 0:
@@ -46,11 +55,11 @@ def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", 
 def side_graphics(ctx, skin, itf):
     """Art origin is direct_side px (2000, 1425): y=1.207, z=0.325 on the door skin."""
     out = {}
-    line = [(p[1], p[2]) for p in (itf.get("door") or {}).get("rear_line_R", [])]
+    line = [(p[1], p[2]) for p in u.body_curve("doorR") or (itf.get("door") or {}).get("rear_line_R", [])]
     for s, side in ((-1, "L"), (1, "R")):
         # the film is slit along the door shut line
         art = [(1.207 - y if s < 0 else ART_SPAN - 1.207 + y, z - .3245) for y, z in line if z < .52]
-        cuts = [u.strip(art, .0021)] if len(art) > 2 else []
+        cuts = [u.strip(art, .0024)] if len(art) > 2 else []
 
         # On the left the text runs nose to tail, on the right tail to nose, so it reads correctly on both.
         def place(a, b, s=s):
@@ -71,12 +80,18 @@ ART_SPAN = min(p[0] for r in gfx.SIDE for p in r[0]) + max(p[0] for r in gfx.SID
 def rear_badge(ctx, skin, itf):
     z0, k = itf.get("rear_badge_z", .676), .2075
 
+    # anchor on the tail skin and lay the art along the local tangent, the panel rolls over just above the badge
+    hits = [skin.ray((x, -1.6, z0 + dz), Y) for x in (-.08, 0, .08) for dz in (-.012, 0, .006)]
+    n = sum((q for p, q in hits if p), Vector())
+    n = Vector((0, n.y, n.z)).normalized() if n.length > 0 else Vector((0, -.94, .34)).normalized()
+    p0 = hits[4][0] or Vector((0, -.93, z0))
+    up = Vector((1, 0, 0)).cross(-n).normalized()
+    up = up if up.z > 0 else -up
+
     def place(a, b):
-        return Vector((a * k, -1.6, z0 + b * k))
-    n = "P992_Details_RearBadge"
-    art = [[[(x, y) for x, y in r] for r in p] for p in gfx.BADGE]
-    return {n: decal(ctx, skin, n, art, place, (0, 1, 0), lambda o: (Vector((o.x, -.93, o.z)), Vector((0, -1, 0))),
-                     grid=.05, edge=.02, lift=.0004)}
+        return p0 + Vector((a * k, 0, 0)) + up * (b * k) + n * .12
+    name = "P992_Details_RearBadge"
+    return {name: decal(ctx, skin, name, gfx.BADGE, place, -n, lambda o: (o - n * .12, n), grid=.022, edge=.012, lift=.0004)}
 
 
 # --- plate ---------------------------------------------------------------------------------------------------
@@ -130,13 +145,13 @@ def screw(r, h):
 # --- exhaust ---------------------------------------------------------------------------------------------------
 def exhaust(ctx, itf):
     e = itf.get("exhaust", {}) if isinstance(itf.get("exhaust"), dict) else {}
-    x0, ytip, z, R = e.get("x", .0600), e.get("y", -.985), e.get("z", .252), e.get("radius", .0475)
+    x0, ytip, z, R = e.get("x", .0600), e.get("y", -1.014), e.get("z", .256), e.get("radius", .0475)
     out = {}
-    t = .0024
+    t = .0036
     outer = [(R - .0085, .150), (R - .0045, .120), (R - .0015, .070), (R - .0004, .030), (R, .010), (R, .004)]
     lip = [(R - t / 2 + t / 2 * math.cos(a), .0014 - .0014 * math.sin(a)) for a in (0, .5, 1.0, 1.57, 2.1, 2.6, 3.14)]
-    inner_lip = [(R - t, .004), (R - t - .0002, .013)]
-    inner = [(R - t - .0002, .013), (R - t - .0006, .030), (R - t - .002, .060), (R - t - .0055, .095), (R - t - .0095, .128),
+    inner_lip = [(R - t, .004), (R - t - .0002, .013), (R - t - .0006, .034), (R - t - .0012, .050)]
+    inner = [(R - t - .0012, .050), (R - t - .002, .060), (R - t - .0055, .095), (R - t - .0095, .128),
              (R - t - .0100, .134), (R - t - .0135, .137), (R - t - .0135, .150), (R - t - .0145, .300), (.004, .302)]
     # slight nose-up tilt so the outlet looks down 4 degrees and the pipe axis points forward (+Y)
     for s, side in ((-1, "L"), (1, "R")):
@@ -234,7 +249,7 @@ def crest(ctx, skin, itf):
 
     def put(nm, VF, mat):
         nn = f"P992_Details_Crest{nm}"
-        out[nn] = u.add(ctx, nn, [M @ v for v in VF[0]], VF[1], mat)
+        out[nn] = u.add(ctx, nn, [M @ v for v in VF[0]], VF[1], mat, smooth=12)
     put("Rim", u.slab(shield(1), -.002, .0020, .0009), "Chrome")
     put("Field", u.slab(shield(.90), .0015, .0023, .0003), "PlateBlack")
 

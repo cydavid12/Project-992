@@ -1,5 +1,0 @@
-{"_doc": "P992 details attachment data (w05). Car datum, metres. Supersedes the engine-cover numbers w05 messaged to w01 earlier.",
- "engine_cover": {"centreline_yz": [[-0.325, 1.0045], [-0.4, 0.981], [-0.5, 0.9465], [-0.6, 0.908], [-0.69, 0.868], [-0.76, 0.832]], "half_width": 0.468,
-  "z_drop": "0.33*x^2 + 1.2*max(0,|x|-0.40)^2", "note": "Outer skin of the black cover below the rear glass. Body must be open or at least 40 mm deeper here; glass ends at y=-0.325; wing feet stand on it."},
- "exhaust": {"centers_x": [-0.06, 0.06], "y_tip": -0.985, "z": 0.252, "radius": 0.0475, "length": 0.3},
- "mirror_stalk": {"y": 1.622, "z": 0.812}, "wiper_line": "y = 2.125 - 0.28*x^2 on the windscreen"}

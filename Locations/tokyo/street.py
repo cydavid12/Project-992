@@ -6,7 +6,7 @@ from kit import B, M, inst, lamp, place, rects, sag, Vector
 
 XL, XM0, XM1, XR = -2.4, 1.9, 2.6, 6.2  # kerb, median, median, kerb
 FL, FR = -5.2, 9.2  # building faces
-Y0, Y1 = -75., 150.
+Y0, Y1 = -75., 215.
 JN = (12.4, 20.6)  # junction with rounded pavement corners
 CORNER = 1.6
 
@@ -81,7 +81,7 @@ def road(coll):
     F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(len(ys) - 1) for i in range(nx - 1)]
     b.add(V, F, "TK_Asphalt", smooth=True)
     for sgn in (-1, 1):  # side road arms, running under the pavement corners
-        ax = [XL - .5 * i ** 1.35 * .4 for i in range(26)] if sgn < 0 else [XR + .5 * i ** 1.35 * .4 for i in range(26)]
+        ax = [(XL if sgn < 0 else XR) + sgn * .3 * i ** 1.7 for i in range(26)]
         ay = np.linspace(JN[0] - 2.4, JN[1] + 2.4, 46).tolist()
         n = len(ax)
         V = [(x, y, road_z(y) + (cross(XL if sgn < 0 else XR, y) if i == 0 else -.012 + .004 * undul(x, y) - .03 * (1 - junction(y)))) for y in ay for i, x in enumerate(ax)]
@@ -91,8 +91,8 @@ def road(coll):
     a = o.data.attributes.new("p992_puddle", "FLOAT", "POINT")
     val = []
     for x, y, z in b.v:
-        g = max(_ss(-1.75, -2.25, x), _ss(5.5, 6.05, x) if x < XR + .01 else 0) * .75
-        low = _ss(.12, .55, -undul(x * 1.3, y * .8))
+        g = max(_ss(-1.75, -2.25, x), _ss(5.5, 6.05, x) if x < XR + .01 else 0) * (.62 + .25 * undul(x * 3, y * .5))
+        low = _ss(.25, .7, -undul(x * 1.3, y * .8))
         rut = .35 * math.exp(-((abs(x) - .8) / .16) ** 2)
         val.append(min(1., max(g, low * .8) + rut * _ss(-.2, .4, undul(x, y * .4))))
     a.data.foreach_set("value", val)
@@ -120,10 +120,10 @@ def markings(coll, rnd):
         while x + .45 < XR:
             strip(b, x, x + .45, y0, y1, P)
             x += .9
-    for x in np.arange(XL - 1.2, -40, -5.):  # side road centre line
+    for x in np.arange(XL - 1.2, -54, -5.):  # side road centre line
         strip(b, x - 3, x, 16.43, 16.57, P)
         strip(b, -x + 3.8, -x + 6.8, 16.43, 16.57, P)
-    for x0, y0, w, l, i in ((-1.05, -7.6, 2.1, 5., 0), (-.85, -20., 1.7, 5., 1), (-.75, -30.5, 1.5, 5., 2), (-.85, -46., 1.7, 5., 1)):
+    for x0, y0, w, l, i in ((-.75, -17., 1.5, 5., 2), (-.85, -30.5, 1.7, 5., 1), (-.85, -46., 1.7, 5., 1)):
         strip(b, x0, x0 + w, y0, y0 + l, "TK_RoadStencil", rect=(i / 3 + .004, .02, (i + 1) / 3 - .004, .98))
     for y in (-60, -32):  # diamond warning of the crossing ahead
         for s in (-1, 1):
@@ -227,6 +227,21 @@ def pavements(coll):
             for q in range(2):
                 tactile(b, xo + sgn * (.45 + q * .3), yc if yc < 10 else yc - .1, yc + (1.8 if yc < 10 else .9), False)
     b.obj("TK_Pavement", coll)
+
+
+def blocks(coll):
+    """Solid plot ground under buildings plus kerb ends at the junction, so no gap can show the sky."""
+    b = B()
+    for s, f in ((-1, FL), (1, FR)):
+        for y0, y1 in ((Y0 - 30, 9.95), (23.05, 36.), (45., 60.)):
+            b.box((f - s * .02, y0, -.5), (f + s * 70, y1, .02), "TK_ConcreteDark", 0)
+        xe = (XL if s < 0 else XR) + s * CORNER
+        b.box((f, JN[0] - .16, -.3), (xe, JN[0], pave_h(JN[0])), "TK_Kerb", .008)
+        b.box((f, JN[1], -.4), (xe, JN[1] + .16, pave_h(JN[1])), "TK_Kerb", .008)
+    for s, f in ((-1, FL), (1, FR)):  # yard wall closing the slot beside the viaduct
+        b.box((f, 45.1, 0), (f + s * 30, 45.4, 4.6), "TK_ConcreteDark", .02)
+    b.box((-40, Y0 - 40, -.2), (45, Y0 + .2, -.06), "TK_ConcreteDark", 0)
+    b.obj("TK_Plots", coll)
 
 
 def tactile(b, x, y0, y1, bars):
@@ -460,30 +475,16 @@ def poles(coll, rnd):
     c.obj("TK_Cables", coll)
 
 
-def street_signs(coll):
-    b, R = B(), rects()
-    # stop-ahead triangle, clearance plate, directional plate on thin posts
-    for x, y, z, face, h, w0 in ((XL - .3, 5.6, 2.3, "tomare", .6, None),):
-        w = h * R[face][4]
-        b.tube([(x, y + .04, pave_h(y)), (x, y + .04, z + h + .1)], .03, "TK_Galv", 12)
-        V = [(x - w / 2, y, z + h * .97), (x + w / 2, y, z + h * .97), (x, y, z)]
-        r = R[face]
-        U = [(r[0], r[1] + (r[3] - r[1]) * .97), (r[2], r[1] + (r[3] - r[1]) * .97), ((r[0] + r[2]) / 2, r[1] + (r[3] - r[1]) * .06)]
-        b.add(V, [(2, 1, 0)], "TK_Print", [[U[2], U[1], U[0]]])
-        b.add([(p[0], y + .004, p[2]) for p in V], [(0, 1, 2)], "TK_Alu")
-    b.obj("TK_StreetSigns", coll)
-
-
 def build(coll, quality):
     rnd = random.Random(16)
     road(coll)
     markings(coll, rnd)
     drains(coll)
     pavements(coll)
+    blocks(coll)
     median(coll)
     guard_rails(coll)
     poles(coll, rnd)
-    street_signs(coll)
     signal_head(coll, "ego_far", (.55, 25.7, 5.35), -1, (XL - .75, 25.9))
     signal_head(coll, "ego_near", (-1.35, 12.2, 5.25), -1, (-4.7, 11.0))
     signal_head(coll, "oppose", (4.6, 6.9, 5.3), 1, (XR + .7, 6.6))

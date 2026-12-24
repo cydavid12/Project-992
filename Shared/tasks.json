@@ -75,8 +75,8 @@
    "files": "Tools/studio.py Tools/render_* Tools/compare.py Shared/ref_cameras.json",
    "acceptance": "Cameras published; one render command per view; timed",
    "owner": "ab131a08c60076c95",
-   "status": "running",
-   "evidence": ""
+   "status": "done",
+   "evidence": "Side camera cross-checked by coordinator against datum length; tools run; no full-size render yet"
   },
   {
    "id": "w08",
@@ -191,7 +191,7 @@
    "files": "World/road* World/tunnel*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a9ec5903a0d69dc4d",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {

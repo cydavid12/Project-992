@@ -87,7 +87,7 @@ def dashboard(ctx, env):
     d = A([math.cos(1.9), 0, 0]) + up * math.sin(1.9); mk.add(g.tube([q + n * .006, q + d * .04 + n * .006], A([.0012, .0005]), seg=8))
     obs.append(mk.make(ctx, 'P992_Dash_TachMarks', 'PlateSilver'))
     # centre screen, carbon trim strip, toggles and vents
-    up = g.unit(A([0, .12, 1])); f = g.plane((.115, 1.594, .826), (1, 0, 0), up)
+    up = g.unit(A([0, .12, 1])); f = g.plane((.115, 1.611, .824), (1, 0, 0), up)
     obs.append(g.make(ctx, 'P992_Dash_CentreScreen', *mv(g.panel(g.domain(g.rrect(0, 0, .285, .088, .010)), f, .003, .02, .003, .012)), mat='DecalBlack'))
     f = g.plane((.215, 1.588, .764), (1, 0, 0), up)
     obs.append(g.make(ctx, 'P992_Dash_TrimStrip', *mv(g.panel(g.domain(g.rrect(.0, 0, .84, .017, .007)), f, .0045, .02, .005, .006)), mat='Carbon'))

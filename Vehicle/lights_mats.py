@@ -5,13 +5,13 @@ SH = "ShaderNode"
 # channel -> materials driven by it, with emission radiance at level 1 (scene-linear)
 EMIT = {
     "P992_Lamp_DRL": ("running", 14.0), "P992_Lamp_DRLEdge": ("running", 3.0), "P992_Lamp_Curtain": ("running", 1.9),
-    "P992_Lamp_FrontBar": ("running", 1.2), "P992_Lamp_Line": ("running", 1.15), "P992_Lamp_Fog": ("fog", 0.0),
-    "P992_Lamp_LineBrake": ("brake", 7.0), "P992_Lamp_Brake": ("brake", 6.5), "P992_Lamp_HighStop": ("high_stop", 8.0),
-    "P992_Lamp_IndL": ("indicator_l", 7.0), "P992_Lamp_IndR": ("indicator_r", 7.0), "P992_Lamp_BladeL": ("indicator_l", 1.2),
-    "P992_Lamp_BladeR": ("indicator_r", 1.2), "P992_Lamp_Plate": ("plate", 5.0), "P992_Lamp_LowBeam": ("head", 40.0),
+    "P992_Lamp_LineGlow": ("running", .10), "P992_Lamp_FrontBar": ("running", .30), "P992_Lamp_Line": ("running", .95), "P992_Lamp_Fog": ("fog", 0.0),
+    "P992_Lamp_LineBrake": ("brake", 3.0), "P992_Lamp_Brake": ("brake", 2.3), "P992_Lamp_HighStop": ("high_stop", 4.5),
+    "P992_Lamp_IndL": ("indicator_l", 2.8), "P992_Lamp_IndR": ("indicator_r", 2.8), "P992_Lamp_BladeL": ("indicator_l", .8),
+    "P992_Lamp_BladeR": ("indicator_r", .8), "P992_Lamp_Plate": ("plate", 5.0), "P992_Lamp_LowBeam": ("head", 40.0),
 }
 BEAM_W = 220.0
-RED, AMBER, WHITE = (1.0, .022, .012), (1.0, .26, .012), (.88, .945, 1.0)
+RED, AMBER, WHITE = (1.0, .006, .022), (1.0, .215, .002), (.88, .945, 1.0)
 
 
 def _new(name):
@@ -71,7 +71,7 @@ def emitter(name, body, glow, rough=.22, ribs=0.0, trans=0.0, floor=.35):
         L.new(a.outputs[0], c.inputs[0])
         k = N.new(SH + "Math")
         k.operation = "MULTIPLY_ADD"
-        k.inputs[1].default_value, k.inputs[2].default_value = .13, .87
+        k.inputs[1].default_value, k.inputs[2].default_value = .05, .95
         L.new(c.outputs[0], k.inputs[0])
         q = N.new(SH + "Math")
         q.operation = "MULTIPLY"
@@ -79,7 +79,7 @@ def emitter(name, body, glow, rough=.22, ribs=0.0, trans=0.0, floor=.35):
         L.new(k.outputs[0], q.inputs[1])
         s = q.outputs[0]
         b = N.new(SH + "Bump")
-        b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = .35, .0003
+        b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = .15, .0002
         L.new(c.outputs[0], b.inputs["Height"])
         L.new(b.outputs[0], p.inputs["Normal"])
     e = N.new(SH + "Emission")
@@ -126,35 +126,37 @@ def build_materials(ctx):
         lens = tinted_glass("P992_Lamp_ClearCover", (.96, .97, .975))
     shared = lambda n, own: own() if (ctx.mat(n), n in ctx.missing)[1] else ctx.mat(n)
     M["lens"] = lens
-    M["lens_smoke"] = tinted_glass("P992_Lamp_SmokeCover", (.50, .515, .53))
-    M["red_lens"] = tinted_glass("P992_Lamp_RedCover", (.72, .030, .022))
-    M["optic"] = surface("P992_Lamp_Optic", (.985, .99, 1.0), .012, Transmission_Weight=1.0, IOR=1.50)
+    M["lens_smoke"] = tinted_glass("P992_Lamp_SmokeCover", (.40, .41, .425))
+    M["red_lens"] = tinted_glass("P992_Lamp_RedCover", (.86, .032, .026))
+    M["optic"] = surface("P992_Lamp_Optic", (.985, .99, 1.0), .012, Transmission_Weight=1.0, IOR=1.50, Thin_Film_Thickness=290.0, Thin_Film_IOR=1.36)
     M["gloss"] = surface("P992_Lamp_GlossBlack", (.0045, .0047, .0052), .075, Coat_Weight=.4, Coat_Roughness=.03)
     M["bezel"] = surface("P992_Lamp_Bezel", (.115, .12, .128), .30, Metallic=1.0)
     M["matte"] = shared("PlasticBlack", lambda: surface("P992_Lamp_Matte", (.010, .010, .011), .55))
     M["rubber"] = shared("Rubber", lambda: surface("P992_Lamp_Rubber", (.012, .012, .012), .7))
     M["trim"] = surface("P992_Lamp_Trim", (.42, .43, .45), .16, Metallic=1.0)
     M["reflector"] = surface("P992_Lamp_Aluminised", (.80, .81, .83), .09, Metallic=1.0)
-    M["reflector_dark"] = surface("P992_Lamp_SmokeChrome", (.17, .175, .185), .16, Metallic=1.0)
+    M["reflector_dark"] = surface("P992_Lamp_SmokeChrome", (.34, .345, .355), .14, Metallic=1.0)
+    M["satin"] = surface("P992_Lamp_Satin", (.72, .73, .75), .20, Metallic=1.0)
+    M["glow"] = emitter("P992_Lamp_LineGlow", (.030, .0012, .0014), RED, .22, floor=.6)
     M["prism"] = surface("P992_Lamp_Prism", (.95, .90, .90), .06, Metallic=1.0)
-    M["script"] = surface("P992_Lamp_Script", (.0115, .0118, .0125), .34, Coat_Weight=.12, Coat_Roughness=.2)
+    M["script"] = surface("P992_Lamp_Script", (.021, .0212, .022), .36, Coat_Weight=.12, Coat_Roughness=.2)
     M["print"] = surface("P992_Lamp_Print", (.55, .56, .58), .5)
     clear = (.30, .31, .32)
     M["drl"] = emitter("P992_Lamp_DRL", (.70, .72, .74), WHITE)
     M["drl_edge"] = emitter("P992_Lamp_DRLEdge", (.55, .57, .59), (.80, .91, 1.0), .12)
     M["curtain"] = emitter("P992_Lamp_Curtain", (.40, .42, .45), (.80, .91, 1.0))
     M["front_bar"] = emitter("P992_Lamp_FrontBar", clear, WHITE, trans=.5)
-    M["line"] = emitter("P992_Lamp_Line", (.16, .004, .004), RED, .20, ribs=560.0, floor=.45)
+    M["line"] = emitter("P992_Lamp_Line", (.16, .004, .004), RED, .20, ribs=900.0, floor=.45)
     M["line_dark"] = surface("P992_Lamp_LineSide", (.030, .0012, .0012), .25)
     M["brake_line"] = emitter("P992_Lamp_LineBrake", (.10, .10, .105), RED, .16, ribs=400.0, trans=.5)
-    M["brake"] = emitter("P992_Lamp_Brake", (.17, .172, .18), RED, .14, trans=.6)
+    M["brake"] = emitter("P992_Lamp_Brake", (.40, .405, .415), RED, .14, trans=.3, floor=.12)
     M["fog"] = emitter("P992_Lamp_Fog", (.25, .01, .01), RED)
     M["high_stop"] = emitter("P992_Lamp_HighStop", (.45, .46, .48), RED, .12, trans=.5)
     for c in "lr":
-        M["ind_" + c] = emitter("P992_Lamp_Ind" + c.upper(), (.34, .345, .35), AMBER, .15, trans=.5)
-        M["blade_" + c] = emitter("P992_Lamp_Blade" + c.upper(), (.30, .305, .315), AMBER, .10, trans=.65)
+        M["ind_" + c] = emitter("P992_Lamp_Ind" + c.upper(), (.42, .425, .43), AMBER, .15, trans=.3)
+        M["blade_" + c] = emitter("P992_Lamp_Blade" + c.upper(), (.50, .505, .515), AMBER, .10, trans=.3)
     M["plate"] = emitter("P992_Lamp_Plate", (.6, .6, .58), (1.0, .95, .88))
-    M["low_beam"] = emitter("P992_Lamp_LowBeam", (.65, .60, .30), WHITE)
+    M["low_beam"] = emitter("P992_Lamp_LowBeam", (.30, .29, .25), WHITE)
     return M
 
 

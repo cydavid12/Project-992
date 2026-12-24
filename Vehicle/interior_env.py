@@ -36,6 +36,11 @@ class Env:
         if 'roof_inner_z' in c:
             y, x = np.array(c['y'], float), np.abs(np.array(c['x'], float))
             Z = np.array([[np.nan if v is None else v for v in r] for r in c['roof_inner_z']], float)
+            for r in Z:                          # continue the shoulder downward past the glass edge
+                k = np.nonzero(~np.isnan(r))[0]
+                if len(k):
+                    e = k[-1]; m = max(.35, min(1.2, (r[e - 1] - r[e]) / (x[e] - x[e - 1]) * 1.4)) if e else .5
+                    r[e + 1:] = np.maximum(r[e] - m * (x[e + 1:] - x[e]), .80)
             self.grid = (y, x, Z)
             if 'side_inner_x' in c:
                 self.sg = (y, np.array(c['side_z'], float), np.array(c['side_inner_x'], float))

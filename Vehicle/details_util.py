@@ -21,6 +21,15 @@ def interface():
         return {}
 
 
+def body_curve(name):
+    """Named curve of the body part's data file (right side points), or [] when unavailable."""
+    try:
+        with open(os.path.join(HERE, "body_data.json")) as f:
+            return json.load(f)["curves"].get(name, [])
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 # --- projection ----------------------------------------------------------------------------------------------
 class Skin:
     """Ray target made of the finished body meshes; every query takes a fallback for a missing body."""

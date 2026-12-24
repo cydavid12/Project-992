@@ -1,0 +1,446 @@
+"""P992 painted body shell (w01). Original procedural geometry: a fitted Catmull-Clark master surface is
+displaced for creases, trimmed along measured curves and finished with rolled panel edges."""
+import json, os, sys
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import body_surf as bs
+from body_surf import Mesh, closest, fillet, grid, join, nrm, relax, resample, smooth01
+
+GAP, R = .00175, .0013
+W = GAP + R
+
+
+def _data():
+    return json.load(open(os.path.join(HERE, "body_data.json")))
+
+
+# ---------------------------------------------------------------- shape features
+def make_displacement(C):
+    fc = resample(C["fcrease"], .02); rc = np.asarray(C["rcrease"]); rc = resample(np.vstack([rc[:1] + [.02, .22, -.015], rc]), .02)
+
+    def below(P, N, crv, m):
+        p, e, o = closest(P, N, crv, False, m)
+        ref = np.array([crv[len(crv) // 2] - [0, 0, .02]])
+        s = np.sign(closest(ref, np.array([[.95, 0, 0.2]]), crv, False, .1)[0][0])
+        return np.where(np.isnan(p), -1., p * s)
+
+    def step(d, w, rho=.003):
+        t = np.clip(np.where(d > rho, d, np.where(d < -rho, 0, (d + rho) ** 2 / (4 * rho))) / w, 0, 1)
+        return 1 - (1 - t) ** 2.4
+
+    def fn(P, N):
+        D = np.zeros_like(P); x, y, z = P.T
+        q = (y > 1.05) & (y < 2.3) & (z < .72) & (x > .6)
+        if q.any():
+            A = np.interp(y[q], [1.08, 1.3, 1.6, 1.93, 2.06, 2.22], [0, .003, .013, .031, .056, .080])
+            A *= smooth01((y[q] - 1.08) / .25)
+            d = below(P[q], N[q], fc, .6); D[q, 0] -= A * step(d, np.maximum(.030, A * 1.1))
+        q = (y < -.02) & (z < .70) & (x > .30)
+        if q.any():
+            A = np.interp(-y[q], [.25, .35, .45, .536, .67, .8, .92], [.080, .066, .050, .034, .013, .007, .004]) * smooth01((-y[q] - .02) / .2)
+            A *= smooth01((x[q] - .36) / .3)
+            d = below(P[q], N[q], rc, .6); dr = nrm(np.stack([-x[q], .2 - y[q], 0 * y[q]], 1))
+            D[q] += (A * step(d, np.maximum(.030, A * 1.1)))[:, None] * dr
+        # roof: shallow centre channel between two soft ridges
+        q = (y > .3) & (y < 1.5) & (z > 1.1) & (x < .25)
+        if q.any():
+            a = .009 * smooth01((1.42 - y[q]) / .16) * smooth01((y[q] - .36) / .55)
+            D[q] -= (a * smooth01((.172 - x[q]) / .050))[:, None] * N[q]
+        # front lid: dished centre behind the nostrils, ridge running to the screen corners
+        q = (y > 1.9) & (y < 3.05) & (z > .55) & (x < .62)
+        if q.any():
+            xr = np.interp(y[q], [2.0, 2.3, 2.75, 3.05], [.545, .485, .405, .37])
+            a = .011 * smooth01((y[q] - 2.12) / .28) * smooth01((3.02 - y[q]) / .35)
+            a *= smooth01((xr - x[q]) / .030) * (1 - smooth01((xr - .05 - x[q]) / .26))
+            D[q] -= a[:, None] * N[q]
+        return D
+    return fn
+
+
+def network(C):
+    """gap curves: name -> (points, closed, half width)"""
+    c = {k: np.asarray(v, float) for k, v in C.items()}
+    st = .006
+    ext = lambda p, d: np.vstack([p[:1] + nrm(p[:1] - p[2:3]) * d, p])
+    c["fpaint"] = ext(c["fpaint"], .025); c["rgbot"] = ext(c["rgbot"], .02)
+    c["rtips"] = ext(c["rtips"], .03); c["fend_rear"] = ext(c["fend_rear"], .02); c["bumper_arch"] = ext(c["bumper_arch"], .02)
+    hood = fillet(np.vstack([c["hood"]]), .012)
+    hr = c["hoodrear"][:34]
+    ws = c["wside"]
+    hr2 = np.vstack([hr, ws[-1:]])
+    hd = np.vstack([hood, hood[-1] + nrm(hood[-1] - hood[-3]) * .022])
+    top = c["wtop"].copy(); top[-1] = ws[0]
+    roof = c["roofseam"].copy(); roof[0] = ws[0]; roof[-1] = c["rgtop"][-1]
+    rg = c["rgside"].copy(); rg[0] = c["rgtop"][-1]
+    rb = c["rgbot"].copy()
+    tt, tb = c["tailtop"][::-1], c["tailbot"]
+    tail = np.vstack([tt, tb]); tail = tail[np.r_[True, np.linalg.norm(np.diff(tail, axis=0), axis=1) > 1e-3]]
+    tip = tt[-1]
+    lid = c["lidline"].copy(); lid[0] = rg[-1]; lid = np.vstack([lid, lid[-1] + (lid[-1] - lid[-3]) * .8])
+    dlo = c["dlo"]
+    dF = c["doorF"].copy(); dF[0] = dlo[0]
+    dR = np.vstack([c["doorR"], c["doorB"][1:]])
+    dR = relax(resample(dR, .01), 3)
+    dR = np.vstack([dR, dR[-1] + [-.004, .05, 0]])
+    bl = np.vstack([c["bumplineR"], tip[None]])
+    rt = c["rtips"]
+    ar = c["archR"]; ar = ar[(ar[:, 1] < 0) | (ar[:, 2] > .30)]
+    ar = np.vstack([ar, [[.91, ar[-1, 1] + .003, z] for z in (.26, .20, .15, .11)]])
+    out = {
+        "hood": (hd, 0, W), "hoodrear": (hr2, 0, .003 + R), "wtop": (fillet(np.vstack([top[:-1], ws]), .03, ang=10), 0, W),
+        "bumperline": (c["bumperline"], 0, W), "doorF": (dF, 0, W), "doorR": (dR, 0, W),
+        "dlo": (fillet(dlo, .02, True), 1, .002 + R), "divider": (c["divider"], 0, .003 + R),
+        "apil": (np.vstack([ws[-1:], dlo[:1]]), 0, W), "roofseam": (roof, 0, W),
+        "rgtop": (c["rgtop"], 0, W), "rgside": (fillet(rg, .02), 0, W), "rgbot": (rb, 0, W), "coverrear": (np.asarray(c["coverrear"]), 0, W), "bumpbot": (c["bumpbot"], 0, .003),
+        "lidline": (lid, 0, W), "tail": (fillet(relax(resample(tail, .012), 1), .004), 0, .0025),
+        "bumplineR": (bl, 0, W), "fpaint": (relax(resample(c["fpaint"], .01), 2), 0, .003),
+        "rpaint": (relax(resample(c["rpaint"], .01), 2), 0, .003), "rtips": (fillet(rt, .02), 0, .003),
+        "bumper_arch": (c["bumper_arch"], 0, .003), "fend_rear": (relax(resample(c["fend_rear"], .01), 3), 0, .003),
+        "sill": (c["sill"], 0, .003), "archF": (c["archF"], 0, .0035), "archR": (ar, 0, .0035),
+        "lamp": (relax(c["lamp"], 2, True), 1, W), "intake": (relax(c["intake"], 2, True), 1, .005),
+        "handle": (relax(resample(c["handle"], .006, True), 3, True), 1, .0028),
+        "louvre": (fillet(c["louvre"], .012, True), 1, .003), "nostril": (fillet(c["nostril"], .014, True), 1, .003),
+    }
+    res = {}
+    for k, (p, cl, w) in out.items():
+        p = resample(p, st, bool(cl))
+        if not cl:  # curves that reach the symmetry plane continue across it
+            if abs(p[0, 0]) < 1e-6:
+                p = np.vstack([p[4:0:-1] * [-1, 1, 1], p])
+            if abs(p[-1, 0]) < 1e-6:
+                p = np.vstack([p, p[-2:-6:-1] * [-1, 1, 1]])
+        res[k] = (p, bool(cl), w)
+    return res
+
+
+SEEDS = dict(
+    hood=(.2, 3.2, .62), bumper=(.4, 3.38, .47), fender=(.70, 2.3, .86), door=(.86, 1.2, .55), side=(.86, -.1, .79),
+    windscreen=(.0, 1.75, 1.07), roof=(.3, .9, 1.27), rearglass=(0, -.1, 1.07), lid=(.55, -.70, .80), cover=(0, -.5, .94),
+    rbumper=(.80, -.60, .60), doorglass=(.66, 1.2, 1.0), quarter=(.65, .40, 1.0),
+    lamp=(.70, 2.95, .70), tail=(.3, -.88, .74), intake=(.86, .40, .68), louvre=(.87, 2.45, .78), nostril=(.25, 2.9, .70), handle=(.85, .85, .69), fblack=(0, 3.47, .25), rblack=(0, -1.0, .40))
+
+
+def panels(quality="draft", log=None):
+    d = _data(); C = d["curves"]
+    M = bs.base_surface(d["verts"], d["quads"], 3)
+    fine = 1.0 if quality == "final" else 1.4
+    fc, rc = resample(C["fcrease"], .02), resample(C["rcrease"], .02)
+
+    def near(P, crv, r):
+        out = np.zeros(len(P), bool)
+        for k in range(0, len(P), 20000):
+            out[k:k + 20000] = (np.linalg.norm(P[k:k + 20000, None] - crv[None], axis=2).min(1) < r)
+        return out
+    M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.2], rc[rc[:, 0] > .40]]), .05), .006 * fine)
+    M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.2], rc[rc[:, 0] > .40]]), .011), .003 * fine)
+    M.refine(lambda P: (P[:, 0] > .75) & (P[:, 1] > 2.14) & (P[:, 1] < 2.60) & (P[:, 2] > .64), .006 * fine)
+    disp = make_displacement({k: np.asarray(v) for k, v in C.items()})
+    net = network(C); net2 = {}
+    for k, (p, cl, w) in net.items():
+        i = np.array([np.argmin(np.sum((M.V - q) ** 2, 1)) for q in p])
+        net2[k] = (p + disp(np.c_[np.abs(p[:, 0]), p[:, 1:]], M.N[i]) * np.c_[np.sign(p[:, :1] + 1e-12), np.ones((len(p), 2))], cl, w)
+    M.displace(disp)
+    for k, (p, cl, w) in net2.items():
+        M.gap(p, w, cl)
+        if log:
+            log(k, len(M.F))
+    P = M.pick(SEEDS)
+    if log:
+        log("merged", M.merged, "rest", M.rest[:14])
+    return P, net2, M
+
+
+# ---------------------------------------------------------------- swept parts
+def _frames(M, C, closed):
+    i = np.array([np.argmin(np.sum((M.V - q) ** 2, 1)) for q in C]); N = M.N[i]
+    T = (np.roll(C, -1, 0) - np.roll(C, 1, 0)) if closed else np.gradient(C, axis=0)
+    T = nrm(T); N = nrm(N - np.sum(N * T, 1)[:, None] * T)
+    N = nrm(relax(N, 6, closed)); return N, nrm(np.cross(T, N))
+
+
+def sweep(M, C, closed, prof, step=.008):
+    """sweep a cross section [(side, height)...] along C; side is in-surface, height along the normal."""
+    C = resample(C, step, closed); N, O = _frames(M, C, closed); pr = np.asarray(prof, float)
+    P = C[:, None] + pr[None, :, :1] * O[:, None] + pr[None, :, 1:] * N[:, None]
+    m = grid(P, closed_u=closed)
+    mid = np.sum(m.N * np.repeat(N, len(pr), 0), 1).reshape(len(C), len(pr))[:, len(pr) // 2].mean()
+    return m if mid > 0 else grid(P, closed_u=closed, flip=True)
+
+
+def curtain(C, vec, rows=6, step=.012, toward=None):
+    """wall extruded from a curve; both faces are visible because materials are not culled."""
+    C = resample(C, step); t = np.linspace(0, 1, rows)
+    P = C[:, None] + t[None, :, None] * np.asarray(vec, float)[None, None]
+    return grid(P)
+
+
+def liner(yc, zc, r, x_out, x_in, a0, a1):
+    a = np.radians(np.linspace(a0, a1, 72)); k = .035
+    pr = [(x_out, r)] + [(x, r + .004 * np.sin(np.pi * (x_out - x) / (x_out - x_in))) for x in np.linspace(x_out - .01, x_in + k, 9)]
+    pr += [(x_in + k - k * np.sin(t), r - k + k * np.cos(t)) for t in np.linspace(.2, np.pi / 2, 6)] + [(x_in, q) for q in np.linspace(r - k - .03, .02, 5)]
+    pr = np.array(pr)
+    P = np.stack([np.stack([pr[:, 0], yc + pr[:, 1] * np.cos(t), zc + pr[:, 1] * np.sin(t)], 1) for t in a])
+    return grid(P)
+
+
+def honeycomb(M, inner, outer, depth, cell=.0085, r=.00075):
+    """open hexagon wire mesh hung below the surface inside a closed outline."""
+    def inpoly(q, poly):
+        a, b = poly, np.roll(poly, -1, 0); c = np.zeros(len(q), bool)
+        for (x0, y0), (x1, y1) in zip(a[:, :2], b[:, :2]):
+            w = (y0 > q[:, 1]) != (y1 > q[:, 1]); c ^= w & (q[:, 0] < (x1 - x0) * (q[:, 1] - y0) / (y1 - y0 + 1e-15) + x0)
+        return c
+    lo, hi = inner.min(0)[:2] - .01, inner.max(0)[:2] + .01; h = cell / np.sqrt(3)
+    E = []
+    for i in range(int((hi[0] - lo[0]) / cell) + 2):
+        for j in range(int((hi[1] - lo[1]) / (1.5 * h)) + 2):
+            c = lo + [(i + .5 * (j % 2)) * cell, j * 1.5 * h]; a = np.radians([30, 90, 150, 210])
+            v = c + h * np.stack([np.cos(a), np.sin(a)], 1); E += [(v[0], v[1]), (v[1], v[2]), (v[2], v[3])]
+    E = np.array(E); mid = E.mean(1); E = E[inpoly(mid, inner) & inpoly(mid, outer)]
+    sub = (np.abs(M.V[:, 0] - mid[:, 0].mean()) < .3) & (np.abs(M.V[:, 1] - mid[:, 1].mean()) < .35) & (M.V[:, 2] > .55); SV, SN = M.V[sub], M.N[sub]
+
+    def lift(q):
+        out = np.zeros((len(q), 3))
+        for k in range(0, len(q), 1500):
+            D = np.sum((q[k:k + 1500, None] - SV[None, :, :2]) ** 2, 2); i = D.argmin(1); n = SN[i]
+            z = SV[i, 2] - np.sum((q[k:k + 1500] - SV[i, :2]) * n[:, :2], 1) / n[:, 2]; out[k:k + 1500] = np.c_[q[k:k + 1500], z] + n * depth
+        return out
+    A, B = lift(E[:, 0]), lift(E[:, 1]); T = nrm(B - A); U = nrm(np.cross(T, [0, 0, 1.])); Wv = np.cross(U, T)
+    V, N, F = [], [], []; n = len(A)
+    for k in range(4):
+        a = np.pi / 2 * k + np.pi / 4; o = U * np.cos(a) + Wv * np.sin(a) * 1.6; V += [A + o * r - T * r * .5, B + o * r + T * r * .5]; N += [nrm(o), nrm(o)]
+    i = np.arange(n)
+    for k in range(4):
+        a, b, c, d = 2 * k * n + i, (2 * k + 1) * n + i, ((2 * k + 3) % 8) * n + i, ((2 * k + 2) % 8) * n + i
+        F += [np.stack([a, b, c], 1), np.stack([a, c, d], 1)]
+    return Mesh(np.vstack(V), np.vstack(N), np.vstack(F))
+
+
+def border(m, width):
+    """split a trimmed glass piece into (all, edge band) using distance to its own outline."""
+    b = m.copy(); L = [(b.V[np.array(i)], c) for i, c in b.loops()]
+    L = [(resample(p, .006, c), c) for p, c in L if len(p) > 20]
+
+    def f(V, N):
+        d = np.full(len(V), .2)
+        for p, c in L:
+            q, e, o = closest(V, N, p, c, width + .035); d = np.fmin(d, np.abs(np.nan_to_num(q, nan=.2)))
+        return d - width, np.ones(len(V), bool), np.zeros_like(V)
+    b.split(f, snap=1e-6)
+    d, _, _ = f(b.V[b.F].mean(1), nrm(b.N[b.F].sum(1)))
+    return b.compact(d < 0)
+
+
+def ducktail(M, net, seam):
+    """structured engine-lid centre with the fixed ducktail lip, blending to the plain surface at x = seam."""
+    cr, tl = net["coverrear"][0], net["tail"][0]
+    cr = cr[np.argsort(cr[:, 0])]; tl = tl[tl[:, 2] > .735]; tl = tl[np.argsort(tl[:, 0])]
+    xs = np.linspace(0, seam, 110); nv = 150
+    at = lambda c, x: np.stack([x, np.interp(x, c[:, 0], c[:, 1]), np.interp(x, c[:, 0], c[:, 2])], 1)
+    A, B = at(cr, xs), at(tl, xs); A[:, 1] -= W; B[:, 1] += .0025; B[:, 2] += .0008
+    sub = (M.V[:, 1] < -.55) & (M.V[:, 2] > .72) & (M.V[:, 0] < .56); SV, SN = M.V[sub], M.N[sub]
+    # base profile per x: the master surface sampled between the two trim edges
+    t = np.linspace(0, 1, nv); u = np.array([0, 0, 1.])
+    base = np.zeros((len(xs), nv, 3))
+    for i in range(len(xs)):
+        p = A[i] + t[:, None] * (B[i] - A[i]); d = nrm(np.array([0, -.55, .84]))
+        for _ in range(4):
+            D = np.sum((SV[None] - p[:, None]) ** 2, 2); k = np.argsort(D, 1)[:, :6]
+            w = 1 / (np.take_along_axis(D, k, 1) + 1e-7); w /= w.sum(1, keepdims=True)
+            n = nrm(np.einsum('ij,ijk->ik', w, SN[k])); h = np.einsum('ij,ijk,ijk->i', w, SV[k] - p[:, None], SN[k])
+            p = p + (h / np.maximum(n @ d, .2))[:, None] * d
+        p[0], p[-1] = A[i], B[i]
+        base[i] = p
+    for _ in range(12):   # remove sampling noise only
+        base[:, 2:-2] = .5 * base[:, 2:-2] + .25 * (base[:, 1:-3] + base[:, 3:-1])
+        base[1:-1] = .5 * base[1:-1] + .25 * (base[:-2] + base[2:])
+        base[0, :, 0] = 0
+    Ax = np.stack([(xs / seam) ** (2 * k) for k in range(5)], 1)      # fair the sampled sheet across the car
+    fit = np.einsum('ik,kjc->ijc', Ax, np.linalg.lstsq(Ax, base[:, :, 1:].reshape(len(xs), -1), rcond=None)[0].reshape(5, nv, 2))
+    k = smooth01((xs - seam + .05) / .05)[:, None, None]
+    base[:, :, 1:] = fit * (1 - k) + base[:, :, 1:] * k
+    b0 = base[0, :, 1:]
+    T = np.array([b0[0], (-.743, .8765), (-.804, .8868), (-.860, .8922), (-.897, .8925), (-.912, .8902), (-.9178, .8862), (-.9168, .8795),
+                  (-.910, .862), (-.901, .838), (-.8952, .818), (-.8948, .804), (-.8985, .790), b0[-1]])
+    T = relax(resample(np.c_[0 * T[:, :1], T], .0012), 22)[:, 1:]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(T, axis=0), axis=1))]; s /= s[-1]
+    # cluster rows round the lip
+    dens = 1 + 3.5 * np.exp(-((T[:, 0] + .912) / .016) ** 2 * (T[:, 1] > .868)) * (T[:, 1] > .868); cs = np.r_[0, np.cumsum(.5 * (dens[1:] + dens[:-1]) * np.diff(s))]; cs /= cs[-1]
+    q = np.interp(t, cs, s)
+    tgt = np.stack([np.interp(q, s, T[:, c]) for c in (0, 1)], 1)
+    sb = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b0, axis=0), axis=1))]; sb /= sb[-1]
+    P = np.zeros_like(base)
+    for i in range(len(xs)):
+        P[i] = np.stack([np.interp(q, sb, base[i, :, c]) for c in range(3)], 1)
+    off = tgt - P[0, :, 1:]
+    bl = 1 - smooth01((xs - .30) / (seam - .302))
+    P[:, :, 1:] += bl[:, None, None] * off[None]
+    g = grid(P)
+    if g.N[:, 2].mean() < 0:
+        g = grid(P, flip=True)
+    c = g.V[:, 0] < 1e-9; g.N[c, 0] = 0; g.N = nrm(g.N)
+    return g
+
+
+# ---------------------------------------------------------------- assembly
+def parts(quality="draft"):
+    P, net, M = panels(quality)
+    out = {}  # name -> (mesh, material, symmetric)
+    add = lambda n, m, mat, sym=False: out.__setitem__(n, (m, mat, sym))
+    near = lambda k, d=.02: (lambda c: np.min(np.linalg.norm(net[k][0] - c, axis=1)) < d)
+    loopc = {k: net[k][0].mean(0) for k in ("lamp", "intake", "louvre", "nostril", "handle", "dlo")}
+    is_ = lambda k: (lambda c: np.linalg.norm(c - loopc[k]) < .05)
+
+    def trimmed(m, special=(), depth=.012, r=R):
+        base = m; extra = []
+        names = [k for k, _, _ in special]
+        res = base.lip(r, depth, only=lambda c: not any(is_(k)(c) for k in names))
+        nb = len(base.V); ms = [res]
+        for k, rr, dd in special:
+            e = base.lip(rr, dd, only=is_(k)); F = e.F[len(base.F):]
+            ms.append(Mesh(e.V, e.N, F).compact(np.ones(len(F), bool)))
+        return join(ms)
+
+    add("Hood", trimmed(P["hood"], [("nostril", .0025, .060)]), "Carbon", True)
+    add("Roof", trimmed(P["roof"]), "Carbon", True)
+    add("Bumper_Front", trimmed(P["bumper"], depth=.018), "Paint", True)
+    add("Fender", trimmed(P["fender"], [("lamp", R, .022), ("louvre", .0025, .040)], depth=.018), "Paint")
+    add("Door", trimmed(P["door"], [("handle", R, .014)], depth=.018), "Paint")
+    add("Side", trimmed(P["side"], [("intake", .0045, .016)], depth=.018), "Paint")
+    seam = .452; ld = P["lid"]
+    ld.split(lambda V, N: (V[:, 0] - seam, np.ones(len(V), bool), (V - [seam, 0, 0]) * [1, 0, 0]), snap=1e-4)
+    ld = ld.compact(ld.V[ld.F][:, :, 0].mean(1) > seam)
+    add("Lid", join([ld.lip(R, .014, seam=seam), ducktail(M, net, seam).lip(R, .014, seam=seam)]), "Paint", True)
+    add("Bumper_Rear", trimmed(P["rbumper"], depth=.020), "Paint", True)
+
+    # door handle: a pull standing proud of a shallow dish
+    h = P["handle"]; hc = net["handle"][0]
+    h.refine(lambda q: np.ones(len(q), bool), .0045, 5)
+    ax = nrm(hc[np.argmax(hc[:, 1])] - hc[np.argmin(hc[:, 1])])
+
+    def dome(V, N):
+        p, e, o = closest(V, N, hc, True, .06); d = np.abs(np.nan_to_num(p)) - .0028
+        s = np.clip((V[:, 1] - hc[:, 1].min()) / np.ptp(hc[:, 1]), 0, 1)
+        t = np.clip(d / .017, 0, 1)
+        return N * ((.011 + .007 * np.sin(np.pi * s)) * (1 - (1 - t) ** 2.3))[:, None]
+    h.displace(dome); add("Handle", h.lip(.0015, .012), "Paint")
+    # glass
+    hr = net["hoodrear"][0]; hr = hr[hr[:, 0] > -.03]
+    ws = P["windscreen"]
+    cut = hr + np.stack([0 * hr[:, 0], -.060 + .040 * np.clip(np.abs(hr[:, 0]) / .72, 0, 1) ** 2, 0 * hr[:, 0]], 1)
+    cut = np.array([M.V[np.argmin(np.sum((M.V[:, :2] - q[:2]) ** 2, 1) + 1e3 * (M.V[:, 2] < .6))] * [0, 0, 1] + q * [1, 1, 0] for q in cut])
+    cut = relax(np.vstack([cut, cut[-1] + (cut[-1] - cut[-4])]), 8)
+    ws.gap(cut, .002)
+    Q = ws.pick(dict(glass=(0, 1.75, 1.07), cowl=(.02, float(np.interp(0, hr[:, 0], hr[:, 1])) - .025, .885)))
+    add("Cowl", Q["cowl"].offset(-.013), "PlasticBlack", True)
+    for n, g, w, sym in (("Windscreen", Q["glass"], .038, True), ("RearGlass", P["rearglass"], .032, True),
+                         ("DoorGlass", P["doorglass"], .016, False), ("QuarterGlass", P["quarter"], .034, False)):
+        g0 = g.offset(-.0015)
+        add(n, g0.lip(.0008, .0035), "GlassTint", sym)
+        add(n + "_Frit", border(g0, w).offset(-.0045), "TrimBlack", sym)
+    seal = [(-.0062, -.0065), (-.0058, -.0026), (-.004, -.0012), (0, -.0007), (.004, -.0012), (.0058, -.0026), (.0062, -.0065)]
+    thin = [(a * .62, b) for a, b in seal]
+    add("Seal_Side", sweep(M, net["dlo"][0], True, seal), "Rubber")
+    add("Seal_Divider", sweep(M, net["divider"][0], False, thin), "Rubber")
+    for k in ("wtop", "rgtop", "rgside", "rgbot"):
+        c = net[k][0]; c = c[c[:, 0] >= -1e-9]; add("Seal_" + k, sweep(M, c, False, thin), "Rubber")
+    # dark backing behind every shut line so no light leaks through
+    back = [(-.012, -.016), (0, -.0165), (.012, -.016)]
+    ms = []
+    for k in ("hood", "bumperline", "doorF", "doorR", "apil", "roofseam", "lidline", "bumplineR", "coverrear"):
+        c = net[k][0]; c = c[c[:, 0] >= -1e-9]; c = c[c[:, 2] > .785] if k == "lidline" else c; ms.append(sweep(M, c, False, back))
+    add("GapBacking", join(ms), "UnderbodyBlack")
+    # side intake duct
+    d = P["intake"].offset(-.085); add("Intake_Floor", d, "UnderbodyBlack")
+    c = net["intake"][0]; N, O = _frames(M, resample(c, .008, True), True); c = resample(c, .008, True); cc = c.mean(0)
+    if np.sum(O * (cc - c)) < 0:
+        O = -O
+    t = np.linspace(0, 1, 8)[None, :, None]
+    duct = c[:, None] + O[:, None] * (.0015 + .010 * t ** 1.5) - N[:, None] * (.012 + .080 * t)
+    add("Intake_Duct", grid(duct, closed_u=True), "PlasticBlack")
+    # tail lamp recess back wall
+    add("Tail_Recess", P["tail"].offset(-.055), "TrimBlack", True)
+    # engine cover well
+    add("Cover_Well", P["cover"].offset(-.055), "UnderbodyBlack", True)
+    c = np.vstack([net[k][0][net[k][0][:, 0] >= -1e-9] for k in ("coverrear",)]); add("Cover_WallR", curtain(c, (0, 0, -.06)), "UnderbodyBlack")
+    # front lid outlets
+    nz = P["nostril"]; no = net["nostril"][0]
+    ni = fillet(np.asarray(_data()["curves"]["nosin"]), .016, True); ni = resample(ni, .006, True)
+    sgn = np.sign(closest(ni.mean(0)[None], np.array([[0, .2, 1.]]), ni, True, .3)[0][0])
+
+    def inside(V, N):
+        p, e, o = closest(V, N, ni, True, .30); return np.nan_to_num(p, nan=-1.) * sgn, ~np.isnan(p), o * 0
+    for lv in (-.004, -.001, .0015, .006):
+        nz.split(lambda V, N: (inside(V, N)[0] - lv,) + inside(V, N)[1:], snap=1e-5)
+    cen = nz.V[nz.F].mean(1); d = inside(cen, nrm(nz.N[nz.F].sum(1)))[0]
+    floor = nz.compact(d > .006); rim = nz.compact(d < .006)
+
+    def flap(V, N):
+        d = inside(V, N)[0]; out = np.interp(-d, [0, .02, .05, .09], [.0135, .0095, .004, .002])
+        t = np.clip((d + .003) / .009, 0, 1)
+        return -N * (out + (.056 - .0135) * (1 - np.sqrt(np.clip(1 - t * t, 0, 1))))[:, None]
+    rim.displace(flap); add("Lid_Outlet", rim, "CarbonMatte")
+    add("Lid_Outlet_Floor", floor.offset(-.085), "UnderbodyBlack")
+    add("Lid_Outlet_Mesh", honeycomb(M, ni, no, -.044), "MeshGrille")
+    # wing-top louvres: sawtooth blades with a flush lower arm
+    lo = P["louvre"]
+    armz = lambda y: np.interp(y, [2.13, 2.17, 2.22, 2.27, 2.325, 2.40, 2.47, 2.54, 2.6], [.672, .700, .738, .766, .786, .789, .782, .764, .75])
+    key = [2.335, 2.349, 2.355, 2.366, 2.44, 2.462, 2.470, 2.477, 2.488]; dep = [-.050, -.044, .004, .0035, -.022, -.050, -.044, .0055, .0045]
+    YY = lambda V: V[:, 1] + .9 * (V[:, 2] - .78)
+    for lv in (0., .004, .008):
+        lo.split(lambda V, N: (V[:, 2] - armz(V[:, 1]) - lv, np.ones(len(V), bool), N * 0), snap=1e-5)
+    for c in key:
+        lo.split(lambda V, N: (YY(V) - c, np.ones(len(V), bool), N * 0), snap=1e-5)
+    lo.refine(lambda q: np.ones(len(q), bool), .005, 5)
+
+    def saw(V, N):
+        k = smooth01((V[:, 2] - armz(V[:, 1])) / .008)
+        d = np.interp(YY(V), [2.20] + key + [2.60], [-.050] + dep + [-.0015])
+        return N * (k * d - .0015 * (1 - k))[:, None]
+    lo.displace(saw); add("Louvre", lo, "PlasticBlack")
+    # wheel arches and closing walls
+    add("Liner_F", liner(2.460, .313, .403, .900, .585, -25, 205), "UnderbodyBlack")
+    add("Liner_R", liner(0, .306, .414, .915, .545, -25, 205), "UnderbodyBlack")
+    add("Wall_FR", curtain(net["fend_rear"][0], (-.30, 0, 0)), "UnderbodyBlack")
+    add("Wall_FF", curtain(net["bumper_arch"][0], (-.28, 0, 0)), "UnderbodyBlack")
+    add("Wall_RR", curtain(net["rtips"][0], (-.26, 0, 0)), "UnderbodyBlack")
+    for n, k, dy, q in (("Closing_Front", "fblack", -.062, lambda c: (c[:, 1] > 3.02)), ("Closing_Rear", "rblack", -.075, lambda c: c[:, 1] < -.55)):
+        b = P[k]; b = b.compact(q(b.V[b.F].mean(1))); add(n, b.offset(dy), "UnderbodyBlack", True)
+    # floor
+    def plate(x0, x1, y0, y1, z=.118, th=.018):
+        r = .012; ys = np.linspace(y0, y1, 24)
+        sec = [(x0, 0), (x1 - r, 0), (x1 - r * .3, r * .3), (x1, r), (x1, th + .03)]
+        return grid(np.array([[(x, y, z + dz) for x, dz in sec] for y in ys]), flip=True)
+    add("Floor_Mid", plate(0, .58, -.93, 3.36), "UnderbodyBlack", True)
+    add("Floor_Sill", plate(.56, .835, .40, 2.05), "UnderbodyBlack")
+    add("Floor_Front", plate(.56, .74, 2.86, 3.20), "UnderbodyBlack")
+    return out
+
+
+def _object(ctx, name, m, mat):
+    import bpy
+    me = bpy.data.meshes.new(name); F = m.F
+    a = np.linalg.norm(np.cross(m.V[F[:, 1]] - m.V[F[:, 0]], m.V[F[:, 2]] - m.V[F[:, 0]]), axis=1)
+    F = F[a > 1e-12]
+    me.vertices.add(len(m.V)); me.vertices.foreach_set("co", m.V.astype(np.float32).ravel())
+    me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel())
+    me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 3, dtype=np.int32))
+    me.update(calc_edges=True); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+    me.normals_split_custom_set_from_vertices(m.N.astype(np.float32).tolist())
+    me.materials.append(ctx.mat(mat)); me.update()
+    ob = bpy.data.objects.new(name, me); ctx.collection.objects.link(ob); ob.parent = ctx.root
+    return ob
+
+
+def build(ctx):
+    res = {}
+    for n, (m, mat, sym) in parts(ctx.quality).items():
+        if sym:
+            nm = "P992_Body_" + n; res[nm] = _object(ctx, nm, m.mirrored(), mat)
+        else:
+            for sfx, mm in (("_R", m), ("_L", m.left())):
+                nm = "P992_Body_" + n + sfx; res[nm] = _object(ctx, nm, mm, mat)
+    return res

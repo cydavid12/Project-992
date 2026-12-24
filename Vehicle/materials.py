@@ -9,8 +9,8 @@ Everything is procedural and driven by object space in metres, so parts need no 
 import bpy
 from materials_nodes import G, SH, build_residue, build_twill, set_residue  # noqa: F401
 
-SILVER = (0.552, 0.638, 0.708)  # sRGB #C4D1DB
-LAMP_ON = {"LampRed": 2.4, "LampRedOff": 0.0, "LampWhite": 10.0, "LampAmber": 0.0}
+SILVER = (0.562, 0.638, 0.698)  # sRGB #C6D1DA; the brief asks for "near #C4D1DB". Panel interreflection adds the rest
+LAMP_ON = {"LampRed": 1.2, "LampRedOff": 0.0, "LampWhite": 10.0, "LampAmber": 0.0}
 MATERIALS = {}
 
 
@@ -60,29 +60,29 @@ def Paint(g):
     fl = g.lerp(1.0, g.lerp(0.86, 1.12, spark), near)
     # Flop: flakes lie flat, so the base darkens and cools as the view moves off the normal.
     flop = g.m("POWER", g.one_minus(g.facing), 2.2)
-    col = g.mix(SILVER, (0.405, 0.480, 0.555), flop)
+    col = g.mix(SILVER, (0.400, 0.462, 0.518), flop)
     col = g.v("SCALE", col, scale=g.mul(fl, g.lerp(0.975, 1.025, dens)))
     # Flakes that fade out hand their spread over to roughness, so tone does not jump with distance.
-    rough = g.lerp(0.415, 0.36, near)
+    rough = g.lerp(0.345, 0.295, near)
     peel = g.v("SUBTRACT", g.noise(210.0, 1.0, color=True), (0.5, 0.5, 0.5))
     wave = g.v("SUBTRACT", g.noise(45.0, 1.0, color=True), (0.5, 0.5, 0.5))
     cn = g.norm(g.v("ADD", g.n, g.v("ADD", g.scale(peel, 0.012), g.scale(wave, 0.004))))
-    return bsdf(g, col, rough, metallic=0.86, coat=1.0, coat_rough=g.vary(0.13, 0.012, 9.0), normal=n, coat_normal=cn,
+    return bsdf(g, col, rough, metallic=0.95, coat=1.0, coat_rough=g.vary(0.13, 0.012, 9.0), normal=n, coat_normal=cn,
                 Coat_IOR=1.5)
 
 
-def _carbon(g, coat, coat_rough, tow=0.002, relief=0.17, gain=1.0):
+def _carbon(g, coat, coat_rough, tow=0.002, relief=0.24, gain=1.0):
     tw = g.t.nodes.new(SH + "Group")
     tw.node_tree = bpy.data.node_groups["P992_Twill"]
     tw.name = "Twill"
     tw.inputs["Tow"].default_value = tow
     tw.inputs["Relief"].default_value = relief
     o = tw.outputs
-    lum = g.mul(g.mul(o["Tone"], 0.085 * gain), g.lerp(1.0, 0.22, o["Gap"]))
+    lum = g.mul(g.mul(o["Tone"], 0.058 * gain), g.lerp(1.0, 0.30, o["Gap"]))
     col = g.v("SCALE", (0.95, 0.985, 1.03), scale=lum)
     peel = g.v("SUBTRACT", g.noise(120.0, 1.0, color=True), (0.5, 0.5, 0.5))
     # Metallic fibre lobe, long across the tow and tight along it, under a smooth resin coat.
-    return bsdf(g, col, g.lerp(0.46, 0.36, o["Fade"]), metallic=0.82, coat=coat, coat_rough=coat_rough,
+    return bsdf(g, col, g.lerp(0.50, 0.46, o["Fade"]), metallic=0.82, coat=coat, coat_rough=coat_rough,
                 normal=o["Normal"], coat_normal=g.tilt(0.010, peel), Tangent=o["Tangent"],
                 Anisotropic=g.mul(o["Fade"], 0.82), Coat_IOR=1.52)
 
@@ -112,7 +112,7 @@ def DecalBlack(g):
 @material((0.018, 0.018, 0.02), 0.2, 0.33)
 def WheelBlack(g):
     # Satin lacquer over a dark base with a trace of metal, so spokes keep form in shadow.
-    return bsdf(g, (0.021, 0.0215, 0.023), g.vary(0.36, 0.03, 14.0), metallic=0.25, coat=0.55,
+    return bsdf(g, (0.0185, 0.0188, 0.0200), g.vary(0.35, 0.03, 14.0), metallic=0.25, coat=0.55,
                 coat_rough=g.vary(0.31, 0.02, 14.0), normal=g.grain(900.0, 0.05, (0.8, 3.0)))
 
 
@@ -129,28 +129,35 @@ def Tire(g):
     rad = g.v("LENGTH", g.xyz(0.0, y, z), out=1)
     ring = g.noise(1.0, 2.0, vec=g.xyz(g.mul(rad, 700.0), g.mul(x, 500.0), 0.0))
     blot = g.noise(16.0, 5.0, 0.65)
-    tone = g.mul(g.lerp(0.022, 0.0155, side), g.lerp(0.75, 1.3, blot))
+    tone = g.mul(g.lerp(0.0135, 0.0088, side), g.lerp(0.75, 1.3, blot))
     col = g.v("SCALE", (1.0, 0.985, 0.965), scale=tone)
     rough = g.add(g.lerp(0.80, 0.53, side), g.add(g.mul(g.sub(blot, 0.5), 0.16),
                                                     g.mul(g.sub(ring, 0.5), g.mul(side, 0.12))))
     return bsdf(g, col, rough, normal=g.grain(950.0, 0.30, (0.7, 4.0), 3.0), porosity=0.8,
-                Sheen_Weight=0.06, Sheen_Roughness=0.45, Specular_IOR_Level=0.42)
+                Sheen_Weight=0.02, Sheen_Roughness=0.45, Specular_IOR_Level=0.36)
 
 
 @material((0.13, 0.13, 0.13), 0.4, 0.4)
 def RotorCeramic(g):
-    # Carbon-silicon-carbide: chopped fibre bundles in random directions under fine concentric pad polish.
+    # Carbon-silicon-carbide: dark ground face, fine craze lines, streaks from pad polish and faint fibre bundles.
     x, y, z = g.sep(g.co)
     rad = g.v("LENGTH", g.xyz(0.0, y, z), out=1)
-    ring = g.noise(1.0, 3.0, 0.7, vec=g.xyz(g.mul(rad, 1300.0), 0.0, 0.0))
-    warp = g.v("ADD", g.co, g.scale(g.noise(90.0, 2.0, color=True), 0.004))
-    vo = g.node("TexVoronoi", {"Vector": warp, "Scale": 210.0}, out=None)
-    chip = g.sep(vo.outputs["Color"])[0]
-    near = g.near(1.0, 6.0)
-    tone = g.lerp(0.115, g.mul(g.lerp(0.07, 0.17, chip), g.lerp(0.8, 1.2, ring)), near)
+    ring = g.noise(1.0, 3.0, 0.7, vec=g.xyz(g.mul(rad, 900.0), 0.0, 0.0))
+    band = g.noise(1.0, 1.0, vec=g.xyz(g.mul(rad, 70.0), 0.0, 3.0))
+    warp = g.v("ADD", g.co, g.scale(g.noise(120.0, 3.0, 0.65, color=True), 0.0045))
+    near = g.near(0.9, 4.0)
+    chip = g.smooth(g.noise(260.0, 3.0, 0.65, vec=warp), 0.30, 0.70)
+    craze = None
+    for sc, w in ((190.0, 0.030), (430.0, 0.045)):
+        e = g.smooth(g.node("TexVoronoi", {"Vector": warp, "Scale": sc}, feature="DISTANCE_TO_EDGE"), 0.0, w, 1.0, 0.0)
+        craze = e if craze is None else g.m("MAXIMUM", craze, g.mul(e, 0.6))
+    # Craze lines come and go across the face.
+    craze = g.mul(g.mul(craze, g.smooth(g.noise(28.0, 2.0), 0.35, 0.65)), near)
+    tone = g.mul(g.lerp(0.066, 0.094, band), g.lerp(1.0, g.mul(g.lerp(0.80, 1.20, chip), g.lerp(0.80, 1.20, ring)), near))
+    tone = g.mul(tone, g.sub(1.0, g.mul(craze, 0.6)))
     tang = g.world(g.norm(g.xyz(0.0, y, z)))  # radial: polish marks stretch the highlight across themselves
-    return bsdf(g, g.v("SCALE", (1.0, 0.985, 0.955), scale=tone), g.lerp(0.44, g.lerp(0.36, 0.50, chip), near),
-                metallic=0.72, normal=g.grain(700.0, 0.06, (0.8, 4.0)), Anisotropic=0.55, Tangent=tang)
+    return bsdf(g, g.v("SCALE", (0.985, 0.995, 1.02), scale=tone), g.add(g.lerp(0.38, 0.46, chip), g.mul(craze, 0.25)),
+                metallic=0.65, normal=g.grain(700.0, 0.06, (0.8, 4.0)), Anisotropic=0.5, Tangent=tang)
 
 
 @material((0.35, 0.35, 0.36), 1.0, 0.35)
@@ -217,8 +224,8 @@ def Chrome(g):
 @material((0.3, 0.28, 0.26), 1.0, 0.28)
 def ExhaustTip(g):
     blot = g.noise(28.0, 4.0, 0.6)
-    col = g.mix((0.335, 0.315, 0.295), (0.235, 0.200, 0.170), g.smooth(blot, 0.45, 0.85))
-    return bsdf(g, col, g.add(0.21, g.mul(blot, 0.16)), metallic=1.0,
+    col = g.mix((0.335, 0.315, 0.295), (0.275, 0.245, 0.215), g.smooth(blot, 0.40, 0.90))
+    return bsdf(g, col, g.add(0.21, g.mul(blot, 0.10)), metallic=1.0,
                 normal=g.tilt(g.mul(g.near(0.6, 4.0), 0.05), g.v(
                     "SUBTRACT", g.noise(1.0, 2.0, color=True, stretch=(160.0, 2600.0, 160.0)), (0.5, 0.5, 0.5))))
 
@@ -277,7 +284,7 @@ def _glass(g, front, back, f_scale=1.0, inner=0.0, rough=0.0):
 
 @material((0.03, 0.035, 0.04), 0.0, 0.02)
 def GlassTint(g):
-    return _glass(g, (0.225, 0.238, 0.246), (0.64, 0.655, 0.665), inner=0.32)
+    return _glass(g, (0.275, 0.290, 0.298), (0.70, 0.715, 0.725), inner=0.32)
 
 
 @material((0.6, 0.62, 0.62), 0.0, 0.02)

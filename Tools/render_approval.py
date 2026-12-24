@@ -1,7 +1,7 @@
 """Approval pictures of the car (owner: w07).
 
     Tools/bl heavy Tools/render_approval.py -- [--shots rear34,side,front34,pursuit,rear] [--size 2560x1664]
-             [--samples 512] [--threshold 0.012] [--env studio|overcast] [--parts ...] [--quality final] [--out DIR] [--force]
+             [--samples 256] [--threshold 0.02] [--env studio|overcast] [--parts ...] [--quality final] [--out DIR] [--force]
 Resumable: a finished picture is skipped when its settings and every Vehicle/Tools source it depends on are unchanged;
 each picture is written to a temporary name first, so an interrupted render is never mistaken for a finished one.
 Previews (<= 960 px, <= 32 samples) may use the light lock. Writes <shot>.png and <shot>.json (settings, seconds).
@@ -17,9 +17,9 @@ import common, studio  # noqa: E402
 SCRATCH = os.environ.get("P992_SCRATCH", "/tmp/claude-0/s/265871169606/scratchpad")
 # position, target, lens mm (36 mm sensor), f-stop
 SHOTS = {
-    "rear34":  ((-5.35, -5.15, 1.05), (0.02, 0.98, 0.60), 47, 11),
+    "rear34":  ((-5.35, -5.15, 1.05), (0.0, 0.98, 0.58), 55, 11),
     "side":    ((-13.5, 1.22, 0.82), (0.0, 1.22, 0.66), 88, 11),
-    "front34": ((-4.35, 8.35, 1.10), (0.0, 1.55, 0.58), 50, 11),
+    "front34": ((-4.35, 8.35, 1.10), (0.0, 1.55, 0.56), 56, 11),
     "pursuit": ((-1.55, -7.10, 1.55), (0.0, 0.60, 0.66), 52, 8),
     "rear":    ((0.0, -9.20, 1.12), (0.0, 0.0, 0.66), 72, 11),
 }
@@ -36,12 +36,12 @@ def main():
     ap = argparse.ArgumentParser(prog="render_approval.py")
     ap.add_argument("--shots", default="rear34,side,front34,pursuit,rear")
     ap.add_argument("--size", default="2560x1664")
-    ap.add_argument("--samples", type=int, default=512)
-    ap.add_argument("--threshold", type=float, default=0.012)
+    ap.add_argument("--samples", type=int, default=256)
+    ap.add_argument("--threshold", type=float, default=0.02)
     ap.add_argument("--env", choices=("studio", "overcast"), default="studio")
     ap.add_argument("--parts", default=",".join(common.PARTS))
     ap.add_argument("--quality", default="final")
-    ap.add_argument("--exposure", type=float, default=0.0)
+    ap.add_argument("--exposure", type=float, default=0.3)
     ap.add_argument("--out", default=SCRATCH + "/approval")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])

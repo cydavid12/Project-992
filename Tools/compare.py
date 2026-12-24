@@ -101,6 +101,10 @@ def main():
     common.clear_scene()
     parts = [p for p in a.parts.split(",") if p]
     _, built, errors = common.build_car(a.quality, parts)
+    for k, v in errors.items():
+        print("BUILD FAILED", k, v[:200])
+    if not built:
+        raise SystemExit("no part built; nothing to compare")
     cam = studio.photo_camera(key, a.width, a.alt)
     studio.setup("studio", cam, samples=a.samples, threshold=0.03, transparent=True)
     for n in ("Studio_Cove",):                         # keep its reflections and bounce, drop it from the picture
@@ -126,7 +130,7 @@ def main():
     bpy.ops.render.render(write_still=True)
     cv = cam.matrix_world.inverted() @ Vector((0, 1.22, 0.36))
     f_px = cam.data.lens / 36 * a.width
-    job = dict(out=out, photo=photo[0], crop=crop, key=key, parts=list(built), errors=errors, seconds=round(time.time() - t0, 1),
+    job = dict(out=out, photo=photo[0], crop=crop, key=key, parts=list(built), errors={k: v[:200] for k, v in errors.items()}, seconds=round(time.time() - t0, 1),
                full=not crop and set(built) >= {"body", "aero", "wheels"}, mm_per_px=1000 * -cv.z / f_px,
                hub_row=(sc.render.resolution_y / 2 + cam.data.shift_y * a.width + f_px * cv.y / cv.z), photo_scale=w / a.width)
     json.dump(job, open(out + "/job.json", "w"))
