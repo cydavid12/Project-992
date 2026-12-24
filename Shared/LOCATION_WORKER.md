@@ -26,3 +26,4 @@ A city passes only if a still could be mistaken for a night or day photograph. C
 - Life: traffic with lamps, people in groups at a distance, steam, flags or trees moving, lit vehicles interiors.
 - Camera: real lens look: slight depth of field, restrained bloom on bright signs, motion blur, mild grain; no over-sharp edges.
 Deliver a second still at street detail (10 to 30 m from the camera) to prove the near range.
+- Tools/checkpoint.sh: set P992_COAUTHOR and P992_SESSION_URL to your own session's attribution.
