@@ -18,7 +18,7 @@ def update(state, frame, ground, boxes, bvh=None, roof=None):
     o = object_for("P992_FX_splash", "ripples", None)
     if state.precip <= 0 or not state.on("ripples"):
         o.data.clear_geometry(); return o
-    r = np.random.default_rng([state.seed, 83, frame])
+    r = np.random.default_rng([state.seed, 83, state.birth(frame) if state.loop_frames else frame])
     rate = drops_per_second(state.precip, 1.2) * LIFE
     C, V, D, W = [], [], [], []
     for x0, x1, y0, y1, zt, share in boxes:

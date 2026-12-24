@@ -478,13 +478,18 @@ def room(name, lit=.8, curtain=False, gain=1.7):
     fr = lambda s: k.math("FRACT", k.math("MULTIPLY", rnd, s))
     tc = k.n("ShaderNodeTexCoord").outputs["Object"]
     xyz = k.n("ShaderNodeSeparateXYZ", i0=tc).outputs
-    lev = k.math("MULTIPLY", k.math("LESS_THAN", rnd, lit), k.ramp(fr(91.3), 0, 1, .10, 1.7))
+    lev = k.math("MULTIPLY", k.math("LESS_THAN", rnd, lit), k.ramp(fr(91.3), 0, 1, .10, .75 if curtain else 1.05))
     if curtain:
         wob = k.math("MULTIPLY", k.noise(tc, 3., 2.), 9.)
         pleat = k.math("SINE", k.math("ADD", k.math("MULTIPLY", xyz[1], 62.), wob))
-        lev = k.math("MULTIPLY", lev, k.ramp(pleat, -1, 1, .16, .5))
+        lev = k.math("MULTIPLY", lev, k.ramp(pleat, -1, 1, .10, .55))
         lev = k.math("MULTIPLY", lev, k.ramp(xyz[2], .6, 2.4, .55, 1.15))
-        alb = k.mix(fr(13.1), (.75, .6, .42), (.45, .6, .5))
+        # a lamp somewhere behind the cloth, the shadow of the middle overlap and the hem
+        ly, lz = k.math("ADD", .5, fr(23.9)), k.math("ADD", 1.1, k.math("MULTIPLY", fr(51.7), .9))
+        far = k.math("SQRT", k.math("ADD", k.math("POWER", k.math("SUBTRACT", xyz[1], ly), 2.), k.math("POWER", k.math("SUBTRACT", xyz[2], lz), 2.)))
+        lev = k.math("MULTIPLY", lev, k.ramp(far, .1, 1.1, 2.4, .45))
+        lev = k.math("MULTIPLY", lev, k.ramp(k.math("ABSOLUTE", k.math("SUBTRACT", xyz[1], 1.)), .015, .06, .3, 1.))
+        alb = k.mix(k.ramp(fr(13.1), .4, .6), k.mix(fr(77.1), (.75, .52, .32), (.62, .30, .20)), k.mix(fr(77.1), (.42, .56, .48), (.40, .46, .62)))
     else:
         lev = k.math("MULTIPLY", lev, k.ramp(xyz[2], .2, 2.7, .28, 1.))
         # cupboards, shelving and frames against the back wall, laid out differently in every room, under a bright ceiling fitting
@@ -492,10 +497,10 @@ def room(name, lit=.8, curtain=False, gain=1.7):
         def blocks(size):
             q = k.vm("FLOOR", k.vm("ADD", k.vm("MULTIPLY", tc, (.01, *size)), seed))
             return k.n("ShaderNodeTexWhiteNoise", {"noise_dimensions": "3D"}, Vector=q).outputs[0]
-        low = k.math("MULTIPLY", k.ramp(blocks((1.7, 1.1)), .35, .4, .3, 1.), k.ramp(blocks((6.5, 3.4)), 0, 1, .55, 1.1))
+        low = k.math("MULTIPLY", k.ramp(blocks((1.7, 1.1)), .45, .5, .14, .8), k.ramp(blocks((6.5, 3.4)), 0, 1, .3, 1.15))
         lev = k.math("MULTIPLY", lev, k.mix(k.ramp(xyz[2], 1.85, 1.9), low, k.grey(1.)))
         lev = k.math("MULTIPLY", lev, k.ramp(k.math("ABSOLUTE", k.math("SUBTRACT", xyz[2], 2.42)), .03, .10, 2.6, 1.))
-        alb = (.72, .68, .6)
+        alb = k.mix(k.ramp(blocks((6.5, 3.4)), .55, .6), (.62, .56, .46), k.mix(fr(63.3), (.50, .22, .12), (.16, .30, .36)))
     col = k.mix(k.ramp(fr(37.7), .62, .64), (1., .58, .24), (.72, .9, 1.))
     e = k.n("ShaderNodeEmission", Color=k.mix(1., col, alb, "MULTIPLY"), Strength=k.math("MULTIPLY", lev, gain))
     output(m, k, k.n("ShaderNodeAddShader", i0=e, i1=k.n("ShaderNodeBsdfDiffuse", Color=(.12, .11, .1))))

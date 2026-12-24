@@ -72,6 +72,7 @@ def m_window(kind, w=BW):
     elif kind == "half":
         curtain(b, y0, y0 + (y1 - y0) * .42, z0, z1)
         roombox(b, y0 - .15, y1 + .15, .2, 2.6)
+        lived_in(b, y0 + (y1 - y0) * .42, y1, z0, z1, kind)
     elif kind == "ribbon":
         for i in range(9):  # part-lowered venetian blind
             b.box((-.235, y0, z1 - .06 - i * .055), (-.215, y1, z1 - .045 - i * .055), "TK_White", 0)
@@ -81,7 +82,7 @@ def m_window(kind, w=BW):
         b.box((-1.8, .5, .8), (-1.76, 1.05, 1.15), "TK_Black", .003)
     else:
         roombox(b, .14, w - .02, .1, 2.6)
-        b.box((-2.5, .3, .1), (-2.1, 1.1, 1.9), "TK_Inner", 0)
+        lived_in(b, y0, y1, z0, z1, kind)
     if kind == "grille":
         for i in range(11):
             y = y0 + (y1 - y0) * i / 10
@@ -89,6 +90,40 @@ def m_window(kind, w=BW):
         for z in (z0, z1):
             b.box((0, y0 - .02, z - .015), (.064, y1 + .02, z + .015), "TK_Alu")
     return b
+
+
+def lived_in(b, y0, y1, z0, z1, seed):
+    """What a lit window shows from the street: curtains pushed aside, a blind, a pendant lamp and things on the sill and shelves."""
+    r = random.Random(seed)
+    w = y1 - y0
+    for a, c in ((y0, y0 + w * r.uniform(.14, .22)), (y1 - w * r.uniform(.10, .26), y1)):
+        b.grid(14, 1, lambda u, v: (-.24 + .035 * math.sin(u * 30.), a + (c - a) * u, z0 + (z1 - z0) * v), "TK_ClothLight")
+    b.tube([(-.22, y0 - .05, z1 - .03), (-.22, y1 + .05, z1 - .03)], .014, "TK_AluDark", 6)
+    for i in range(r.randint(3, 8)):                      # slats of a half-raised blind
+        b.box((-.33, y0 + .02, z1 - .05 - i * .05), (-.30, y1 - .02, z1 - .038 - i * .05), "TK_White", 0)
+    y = y0 + w * r.uniform(.35, .7)
+    b.tube([(-1.3, y, 2.6), (-1.3, y, 2.12)], .008, "TK_Black", 5)
+    b.lathe([(.05, 2.14), (.20, 1.98), (.205, 1.96), (0, 1.99)], "TK_LampWarm" if r.random() < .5 else "TK_Lantern", (-1.3, y, 0), 18)
+    for i in range(3):                                    # shelf on the back wall with books and boxes
+        z = 1.0 + i * .38
+        b.box((-2.55, y0 + .1, z - .02), (-2.3, y1 - .1, z), "TK_Wood", 0)
+        q = y0 + .12
+        while q < y1 - .25:
+            t = r.uniform(.03, .14)
+            if r.random() < .8:
+                b.box((-2.52, q, z), (-2.33, q + t, z + r.uniform(.12, .3)), r.choice(("TK_RedPaint", "TK_Beige", "TK_Cloth", "TK_Black", "TK_WoodLight", "TK_TrainStripe")), 0)
+            q += t + .006
+    q = y0 + .12
+    while q < y1 - .2:                                     # sill: bottles, pots, folded things
+        k = r.random()
+        if k < .35:
+            b.lathe([(.05, z0), (.06, z0 + .1), (0, z0 + .1)], "TK_Beige", (-.16, q, 0), 12)
+            for j in range(9):
+                t, h = 6.283 * j / 9, r.uniform(.12, .3)
+                b.tube([(-.16, q, z0 + .1), (-.16 + .06 * math.cos(t), q + .07 * math.sin(t), z0 + .1 + h)], [.004, .013], "TK_Leaf", 5)
+        elif k < .6:
+            b.lathe([(.03, z0), (.03, z0 + .15), (.011, z0 + .2), (.011, z0 + .25), (0, z0 + .25)], r.choice(("TK_Black", "TK_White", "TK_Leaf")), (-.16, q, 0), 10)
+        q += r.uniform(.12, .4)
 
 
 def m_blank(w=BW):

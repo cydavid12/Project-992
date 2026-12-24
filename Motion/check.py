@@ -2,7 +2,7 @@
 import json, os, sys
 import numpy as np
 from constants import C, CAM, DRV, DT, V, WHEELS
-from track import build, PRE, CAM_KEYS, SPRUNG
+from track import build, PRE, TUN, CAM_KEYS, SPRUNG
 
 HULL = np.array([[x * s, y, z] for y, x, z in C["silhouette"] for s in (-1, 1)])
 TYRE = np.array([[-V["track_rear"] / 2, 0, 0], [V["track_rear"] / 2, 0, 0]])
@@ -65,15 +65,19 @@ def check(path):
     s = [(lp["spin_" + w][b] - lp["spin_" + w][a]) / 2 / np.pi for w in WHEELS]
     line("wheel turns", ", ".join("%.6f" % t for t in s) + "; radius trim %.3f%%" % (100 * meta["radius_trim"]), max(abs(t - round(t)) for t in s) < 1e-6 and meta["radius_trim"] < .002)
     line("lamps and gear close", "max %.2f, rpm %.1f" % (max(worst[k] for k in ("brake", "indicator_l", "indicator_r", "gear")), worst["rpm"]), max(worst[k] for k in ("brake", "indicator_l", "indicator_r", "gear", "rpm")) < 1)
-    for n, c, i, r in (("departure frame 0", clips["departure"], PRE, PRE), ("arrival frame 180", clips["arrival"], PRE + 720, PRE + 1440)):
+    M = meta["clips"]["arrival"]["frames"] * 4          # samples in a tunnel half
+    E = int(round((TUN["transit_seconds"] - TUN["slot_seconds"]) % (N * DT) / DT))  # loop sample the arrival joins
+    for n, c, i, r in (("departure frame 0", clips["departure"], PRE, PRE), ("arrival end = loop frame %d" % (E // 4), clips["arrival"], PRE + M, PRE + E)):
         # Compare value, and slope across the join with the loop's own slope there.
         res = {k: max(abs(c[k][i] - lp[k][r]), DT * abs((c[k][i + 1] - c[k][i - 1]) - (lp[k][r + 1] - lp[k][r - 1])) / 2 / DT) for k in
                ("x", "y", "z", "yaw", "v", "a", "steer", *SPRUNG, *CAM_KEYS, *("spin_" + w for w in WHEELS), "brake", "indicator_l", "indicator_r")}
         k = max(res, key=res.get)
         line(n + " worst channel", "%s %.1e" % (k, res[k]), res[k] < 2e-3)
     line("camera steps blended at the joins", {n: "%.3f m, %.2f deg" % (np.hypot(m["cam_x"], m["cam_y"]), np.degrees(m["cam_yaw"])) for n, m in meta["join_mismatch_before_blend"].items()})
+    line("tunnel mouth from the join", ", ".join("%s %.0f m" % (n, v) for n, v in meta["mouth_from_join"].items()) + "; inside %.0f / %.0f m" % (
+        meta["clips"]["departure"]["distance"] - meta["mouth_from_join"]["departure"], meta["clips"]["arrival"]["distance"] - meta["mouth_from_join"]["arrival"]))
     pose = []
-    for n, i in (("departure", PRE + 720), ("arrival", PRE)):
+    for n, i in (("departure", PRE + M), ("arrival", PRE)):
         c = clips[n]
         r = ((c["cam_x"] - c["x"])[i] + 1j * (c["cam_y"] - c["y"])[i]) * np.exp(-1j * c["yaw"][i])
         pose.append((r.real, r.imag, (c["cam_z"] - c["z"])[i], c["cam_yaw"][i] - c["yaw"][i], c["v"][i], c["steer"][i]))
@@ -81,7 +85,7 @@ def check(path):
     for st in spec.get("stops", []):
         z = lp["v"][a:b] < 1e-6
         line("stop", "%.2f s still at s=%.4f (asked %.4f); wheel creep %.1e rad" % (z.sum() * DT, lp["s"][a:b][z].mean(), st["s"], np.ptp(lp["spin_FL"][a:b][z])), z.sum() > 60 and abs(lp["s"][a:b][z].mean() - st["s"]) < .15)
-    line("gear at the joins", "arrival %d, loop %d" % (clips["arrival"]["gear"][PRE + 720], lp["gear"][PRE + 1440]), clips["arrival"]["gear"][PRE + 720] == lp["gear"][PRE + 1440])
+    line("gear at the joins", "arrival %d, loop %d" % (clips["arrival"]["gear"][PRE + M], lp["gear"][PRE + E]), clips["arrival"]["gear"][PRE + M] == lp["gear"][PRE + E])
     line("body motion max", "heave %.1f mm, pitch %.2f deg, roll %.2f deg" % (1e3 * np.abs(lp["heave"]).max(), np.degrees(np.abs(lp["pitch"]).max()), np.degrees(np.abs(lp["roll"]).max())))
     line("frames to render", {n: "%d of %d" % (c["rendered"], c["frames"]) for n, c in meta["clips"].items()})
     return ok

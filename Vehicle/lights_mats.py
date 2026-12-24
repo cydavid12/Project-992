@@ -142,7 +142,7 @@ def build_materials(ctx):
     M["reflector_dark"] = surface("P992_Lamp_SmokeChrome", (.13, .132, .136), .16, Metallic=1.0)
     M["glow"] = emitter("P992_Lamp_LineGlow", (.010, .0010, .0011), RED, .22, floor=.6)
     M["prism"] = surface("P992_Lamp_Prism", (.95, .90, .90), .06, Metallic=1.0)
-    M["script"] = surface("P992_Lamp_Script", (.066, .067, .070), .30, Metallic=.35, Coat_Weight=.35, Coat_Roughness=.16)
+    M["script"] = surface("P992_Lamp_Script", (.150, .151, .155), .34, Metallic=.35, Coat_Weight=.35, Coat_Roughness=.16)
     M["print"] = surface("P992_Lamp_Print", (.55, .56, .58), .5)
     clear = (.30, .31, .32)
     M["drl"] = emitter("P992_Lamp_DRL", (.70, .72, .74), WHITE, floor=.25)

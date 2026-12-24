@@ -201,7 +201,7 @@ def render_plan(clip, frames, wraps):
 
 def build(spec, base="."):
     """Returns (clips, meta). clips[name][channel] holds 120 Hz samples; sample PRE is frame 0."""
-    path = LoopPath(load_points(spec, base), spec.get("yaw_step"), spec.get("bank", 0.0))
+    path = LoopPath(load_points(spec, base), spec.get("yaw_step"), spec.get("bank", 0.0), spec.get("smooth", 4.0))
     if abs(path.seam_yaw_error) > 0.01:
         raise ValueError("headings at the two ends differ by %.3f rad; set yaw_step" % path.seam_yaw_error)
     T = float(spec.get("duration", 60))
@@ -252,10 +252,10 @@ def build(spec, base="."):
     d = clips["departure"] = simulate(br, s, v, a, tex, mood, ind, path.length, sway(j0) * fade, state)
     miss["departure"] = settle(d, lp, PRE, PRE, 1, CAM_KEYS + SPRUNG)
     spin(d, PRE, [0.0] * 4, radius)
-    # Arrival: its frame 180 is loop frame 360 (60 s loop). Built in reverse from the loop state.
+    # Arrival: the picture after its last frame (360) is loop frame 720 (60 s loop). Built in reverse from the loop state.
     e = int(round(enter / DT))
     if any(lp["indicator_" + q][PRE + k - 60:PRE + k + 60].any() for q in "lr" for k in (0, e)):
-        raise ValueError("an indicator runs across a tunnel join (loop 0 s or 12 s); move it")
+        raise ValueError("an indicator runs across a tunnel join (loop 0 s or %.0f s); move it" % enter)
     S, Vv, A, _ = join_speed(sp["v"][e], -sp["a"][e], sp["j"][e], vt, end, cfg.get("arrival_distance"))
     back = end - tt
     tc = np.clip(back, 0, end)
@@ -284,6 +284,8 @@ def build(spec, base="."):
     meta["branches"] = {n: [[round(float(t), 4) for t in row] for row in zip(*(b.at(ss)[k] for k in LoopPath.FIELDS))]
                         for n, b, ss in (("departure", br, d["s"][PRE:PRE + M + 1:20]), ("arrival", br_in, r["s"][PRE:PRE + M + 1:20]))}
     meta["branch_fields"] = LoopPath.FIELDS
+    near = int(TUN["open_seconds"] / DT)  # where the tunnel mouths belong, measured from the join with the loop
+    meta["mouth_from_join"] = dict(departure=float(d["s"][PRE + near] - d["s"][PRE]), arrival=float(r["s"][PRE + M] - r["s"][PRE + M - near]))
     meta["join_mismatch_before_blend"] = miss
     meta["render"] = dict(REN, shutter_position="CENTER", exposure_seconds=REN["shutter"] / fps, wheel_motion_steps=3)
     meta["camera"] = {k: CAM[k] for k in ("hfov_deg", "aspect", "shift_y")}

@@ -29,11 +29,14 @@ def crease_lines(C):
     f, r = np.asarray(C["fcrease"], float), np.asarray(C["rcrease"], float)
     f = np.vstack([f, f[-1] + (f[-1] - f[-4]) / np.linalg.norm(f[-1] - f[-4]) * np.linspace(.03, .33, 11)[:, None]])
     r = np.vstack([r, [(.4637, -.984, .6567), (.4251, -1.0062, .6572), (.40, -1.018, .6575), (.35, -1.035, .6582), (.30, -1.0465, .6588), (.25, -1.054, .6594)]])
-    return f, r
+    out = []
+    for c in (f, r):       # faired, the height most: every corner of the polyline would print a dash into the step
+        c = relax(resample(c, .008), 14); c[:, 2] = relax(c, 90)[:, 2]; out.append(c)
+    return out
 
 
 def make_displacement(C):
-    fc, rc = crease_lines(C); fc = resample(fc, .02); rc = resample(np.vstack([rc[:1] + [.02, .22, -.015], rc]), .02)
+    fc, rc = crease_lines(C); rc = resample(np.vstack([rc[:1] + [.02, .22, -.015], rc]), .02)
 
     def below(P, N, crv, m):
         p, e, o = closest(P, N, crv, False, m)
@@ -214,7 +217,7 @@ def panels(quality="draft", log=None):
     if quality == "sheet":
         return sheet
     fine = 1.0 if quality == "final" else 1.4
-    fc, rc = (resample(c, .02) for c in crease_lines(C))
+    fc, rc = crease_lines(C)
 
     def near(P, crv, r):
         out = np.zeros(len(P), bool)
@@ -336,7 +339,7 @@ def ducktail(M, net, seam):
     """structured engine-lid centre with the fixed ducktail lip, blending to the plain surface at x = seam."""
     cr, tl = net["coverrear"][0], net["tail"][0]
     cr = cr[np.argsort(cr[:, 0])]; ll = net["lidline"][0]; cr = np.vstack([cr, ll[ll[:, 0] > cr[-1, 0] + .002]]); tl = tl[tl[:, 2] > .757]; tl = tl[np.argsort(tl[:, 0])]
-    xs = np.unique(np.r_[np.linspace(0, .41, 80), np.linspace(.41, seam, 70)]); nv = 190
+    xs = np.linspace(0, seam, 216); nv = 190      # even spacing: a change of step makes the relaxing below push a ripple into the sheet there
     at = lambda c, x: np.stack([x, np.interp(x, c[:, 0], c[:, 1]), np.interp(x, c[:, 0], c[:, 2])], 1)
     A, B = at(cr, xs), at(tl, xs); A[:, 1] -= W; B[:, 1] += .0025; B[:, 2] += .0008
     sub = (M.V[:, 1] < -.55) & (M.V[:, 2] > .72) & (M.V[:, 0] < .56); SV, SN = M.V[sub], M.N[sub]
@@ -381,17 +384,6 @@ def ducktail(M, net, seam):
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(base[i], axis=0), axis=1))]; r = max(L[-1] / S0, 1.)
         rows = 1 - np.interp(1 - q, [0, .75, 1], [0, .75 / r, 1]); P[i] = np.stack([np.interp(rows, L / L[-1], base[i, :, c]) for c in range(3)], 1)
         P[i, :, 1:] += bl[i] * off
-    # the sampled shoulder still carries short lateral waves where the spoiler runs into it: a local quadratic across the car takes them
-    # out and, unlike an average, leaves the corner's own curvature (and so the outline) alone. Trim edges and the seam stay put.
-    kx = smooth01((xs - .33) / .05) * (1 - smooth01((xs - .515) / .022)); kj = smooth01(np.minimum(np.arange(nv), np.arange(nv)[::-1]) / 14.)
-    Q = P.copy()
-    for i in np.where(kx > 0)[0]:
-        e = (xs - xs[i]) / .020; g = np.exp(-.5 * e * e) * np.gradient(xs); X = np.stack([e ** 0, e, e * e], 1)
-        row = np.linalg.solve(X.T @ (g[:, None] * X), X.T * g)[0]
-        Q[i, :, 1:] += (kx[i] * kj)[:, None] * (np.einsum('k,kjc->jc', row, P[:, :, 1:]) - P[i, :, 1:])
-    if np.abs(Q - P).max() > .004:
-        raise RuntimeError("ducktail fairing moved the surface by more than 4 mm")
-    P = Q
     g = grid(P)
     if g.N[:, 2].mean() < 0:
         g = grid(P, flip=True)

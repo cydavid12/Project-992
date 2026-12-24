@@ -2,6 +2,7 @@
 import math, random
 import bpy
 import numpy as np
+import lap
 from kit import B, M, inst, lamp, place, rects, sag, Matrix, Vector
 
 XL, XM0, XM1, XR = -2.4, 1.9, 2.6, 6.2  # kerb, median, median, kerb
@@ -11,17 +12,22 @@ JN = (12.4, 20.6)  # junction with rounded pavement corners
 CORNER = 1.6
 
 
+# One built stretch of the lap. The still picture uses the default; loop.py swaps in the two stretches of the 60 s lap.
+SEC = dict(
+    dy=0., lap=0., flat=None,                       # local y + dy = lap coordinate; flat: "after" | "before" the tunnel centre
+    road=[(-30, 1.), (-12, .5), (32, .2), (62, .5), (215., 1.5)], pave=(-75., 60.), lines=((-75., 4.7), (25., 60.)),
+    median=((-75., 6.5), (25.5, 84.)), posts=(-75., 58.), bars=((-45., 6.), (27., 46.)),
+    plots=((-105., 9.95), (23.05, 36.), (45., 60.)), yard=True, ground=True, prefix="", seed=16,
+    manholes=((.25, -11.), (-.6, 1.6), (4.3, -2.5), (.35, 13.5), (4.7, 17.8), (.2, 27.6), (4.4, 31.), (.5, -34.)),
+    gullies=(-52, -34, -18, -5.2, 5.9, 27.2, 41, 54), rails=((-70, -52), (-48, -30), (-26, -14), (-10, 4), (27.5, 57.5)),
+    retain=((27.2, 60.),), poles_l=(-66, -40, -13.2, 25.9, 48.), poles_r=(-53, -27, 5.2, 29.5, 53.), ghost=(),
+    spans=((2, 1), (2, 2), (3, 3)), extra=())
+def profile(y):
+    return lap.profile(y, SEC["lap"], SEC["flat"])
+
+
 def road_z(y):
-    """Longitudinal profile shared with signature.json."""
-    if y <= 14:
-        return 0.
-    if y <= 30:
-        return -.075 * (y - 14) ** 2 / 32
-    if y <= 105:
-        return -.6 - .075 * (y - 30)
-    if y <= 130:
-        return -6.225 - .075 * ((y - 105) - (y - 105) ** 2 / 50)
-    return -7.1625
+    return profile(y + SEC["dy"])
 
 
 def _ss(a, b, x):
@@ -38,7 +44,8 @@ _W = [(_R.uniform(.25, 1.1), _R.uniform(.12, .5), _R.uniform(0, 6.28), _R.unifor
 
 
 def undul(x, y):
-    return sum(a * math.sin(kx * 2.2 * x + ky * 2.2 * y + p) for kx, ky, p, a in _W) / 8
+    e = min(_ss(Y0, Y0 + 3., y), 1 - _ss(Y1 - 3., Y1, y)) if SEC["lap"] else 1.  # both ends meet the next stretch
+    return e * sum(a * math.sin(kx * 2.2 * x + ky * 2.2 * y + p) for kx, ky, p, a in _W) / 8
 
 
 def cross(x, y):
@@ -74,7 +81,7 @@ def edges(a, b, seg):
 
 
 def road(coll):
-    ys = edges(Y0, Y1, [(-30, 1.), (-12, .5), (32, .2), (62, .5), (Y1, 1.5)])
+    ys = edges(Y0, Y1, SEC["road"])
     xs = np.unique(np.round(np.concatenate([np.linspace(XL, -2.0, 6), np.linspace(-2, 2, 25), np.linspace(2, 5.8, 20), np.linspace(5.8, XR, 6)]), 4)).tolist()
     b, nx = B(), len(xs)
     V = [(x, y, ground(x, y)) for y in ys for x in xs]
@@ -108,7 +115,7 @@ def strip(b, x0, x1, y0, y1, mat, lift=.0022, dy=.25, rect=None):
 def markings(coll, rnd):
     b = B()
     P = "TK_RoadPaint"
-    for a, c in ((Y0, 4.7), (25., 60.)):
+    for a, c in SEC["lines"]:
         strip(b, -1.85, -1.72, a, c, P)  # left edge line
         strip(b, 5.65, 5.78, a, c, P)
         strip(b, 1.62, 1.74, a, c, "TK_RoadPaintYellow")
@@ -123,7 +130,7 @@ def markings(coll, rnd):
     for x in np.arange(XL - 1.2, -54, -5.):  # side road centre line
         strip(b, x - 3, x, 16.43, 16.57, P)
         strip(b, -x + 3.8, -x + 6.8, 16.43, 16.57, P)
-    for x0, y0, w, l, i in ((-.75, -17., 1.5, 5., 2), (-.85, -30.5, 1.7, 5., 1), (-.85, -46., 1.7, 5., 1)):
+    for x0, y0, w, l, i in ((-.75, -17., 1.5, 5., 2), (-.85, -30.5, 1.7, 5., 1), (-.85, -46., 1.7, 5., 1), *SEC["extra"]):
         strip(b, x0, x0 + w, y0, y0 + l, "TK_RoadStencil", rect=(i / 3 + .004, .02, (i + 1) / 3 - .004, .98))
     for y in (-60, -32):  # diamond warning of the crossing ahead
         for s in (-1, 1):
@@ -196,8 +203,8 @@ def pavements(coll):
 
     for side in (-1, 1):
         face, sgn = (FL if side < 0 else FR), side
-        for a, c in ((Y0, JN[0]), (JN[1], 60.)):
-            ys = edges(a, c, [(-10, 1.), (JN[0] - CORNER, .5), (JN[0], .14)] if a < 0 else [(JN[1] + CORNER, .14), (60, .5)])
+        for a, c in ((SEC["pave"][0], JN[0]), (JN[1], SEC["pave"][1])):
+            ys = edges(a, c, [(-10, 1.), (JN[0] - CORNER, .5), (JN[0], .14)] if a < 0 else [(JN[1] + CORNER, .14), (c, .5)])
             K = .15
             rows = []
             for y in ys:
@@ -219,7 +226,7 @@ def pavements(coll):
             y2 = yb - 2.6 if a < 0 else yb + 2.6
             b.box((face, min(yb, y2), -.3 + road_z(yb)), (face + sgn * 45, max(yb, y2), .03), "TK_Kerb", .01)
             b.box((face, min(yb, y2) + (0 if a < 0 else .15), .0), (face + sgn * 45, max(yb, y2) - (.15 if a < 0 else 0), .034), "TK_Paving", 0)
-        for y0, y1 in ((-45., 6.), (27., 46.)):  # guidance bars
+        for y0, y1 in SEC["bars"]:  # guidance bars
             xt = FL + .75 if side < 0 else FR - .75
             tactile(b, xt, y0, y1, True)
         for yc in (6.3, 25.4):
@@ -233,14 +240,15 @@ def blocks(coll):
     """Solid plot ground under buildings plus kerb ends at the junction, so no gap can show the sky."""
     b = B()
     for s, f in ((-1, FL), (1, FR)):
-        for y0, y1 in ((Y0 - 30, 9.95), (23.05, 36.), (45., 60.)):
+        for y0, y1 in SEC["plots"]:
             b.box((f - s * .02, y0, -.5), (f + s * 70, y1, .02), "TK_ConcreteDark", 0)
         xe = (XL if s < 0 else XR) + s * CORNER
         b.box((f, JN[0] - .16, -.3), (xe, JN[0], pave_h(JN[0])), "TK_Kerb", .008)
         b.box((f, JN[1], -.4), (xe, JN[1] + .16, pave_h(JN[1])), "TK_Kerb", .008)
-    for s, f in ((-1, FL), (1, FR)):  # yard wall closing the slot beside the viaduct
+    for s, f in ((-1, FL), (1, FR)) if SEC["yard"] else ():  # yard wall closing the slot beside the viaduct
         b.box((f, 45.1, 0), (f + s * 30, 45.4, 4.6), "TK_ConcreteDark", .02)
-    b.box((-40, Y0 - 40, -.2), (45, Y0 + .2, -.06), "TK_ConcreteDark", 0)
+    if SEC["ground"]:
+        b.box((-40, Y0 - 40, -.2), (45, Y0 + .2, -.06), "TK_ConcreteDark", 0)
     b.obj("TK_Plots", coll)
 
 
@@ -263,9 +271,9 @@ def tactile(b, x, y0, y1, bars):
 
 def drains(coll):
     b = B()
-    for x, y in ((.25, -11.), (-.6, 1.6), (4.3, -2.5), (.35, 13.5), (4.7, 17.8), (.2, 27.6), (4.4, 31.), (.5, -34.)):
+    for x, y in SEC["manholes"]:
         manhole(b, x, y)
-    for y in (-52, -34, -18, -5.2, 5.9, 27.2, 41, 54):
+    for y in SEC["gullies"]:
         gully(b, XL + .22, y)
         gully(b, XR - .22, y + 1.4)
     b.obj("TK_Drains", coll)
@@ -273,14 +281,14 @@ def drains(coll):
 
 def median(coll):
     b = B()
-    for a, c in ((Y0, 6.5), (25.5, 84.)):
+    for a, c in SEC["median"]:
         for y in edges(a, c, [(c, 2.)])[:-1]:
             e = min(y + 1.99, c)
             z0, z1 = road_z(y), road_z(e)
             V = [(x, yy, z + h) for yy, z in ((y, z0), (e, z1)) for x, h in ((1.95, -.02), (1.95, .11), (1.99, .15), (2.51, .15), (2.55, .11), (2.55, -.02))]
             b.add(V, [(i, i + 1, i + 7, i + 6) for i in range(5)] + [(5, 4, 3, 2, 1, 0), (6, 7, 8, 9, 10, 11)], "TK_Kerb")
-        y = a + .5
-        while y < min(c, 58):  # reflective rubber delineators
+        y = max(a, SEC["posts"][0]) + .5
+        while y < min(c, SEC["posts"][1]):  # reflective rubber delineators
             z = road_z(y) + .15
             q, r = B(), math.sin(y * 91.7)  # knocked about by passing traffic: every post leans its own way
             q.lathe([(.1, 0), (.1, .02), (.045, .035), (.04, .62), (.03, .64), (0, .64)], "TK_Orange", (0, 0, 0), 16)
@@ -311,15 +319,15 @@ def guard_rails(coll):
     me = rail_bay().mesh("TK_RailBay")
     for side in (-1, 1):
         x = XL - .3 if side < 0 else XR + .3
-        for a, c in ((-70, -52), (-48, -30), (-26, -14), (-10, 4), (27.5, 57.5)):
+        for a, c in SEC["rails"]:
             y = a
             while y < c - .1:
                 inst(me, "TK_Rail", coll, (x, y if side > 0 else y + 2., pave_h(y)), 0 if side > 0 else math.pi)
                 y += 2.
     b = B()  # retaining wall handrail beside the descending road
     for x in (XL, XR):
-        for y in edges(27.2, 60, [(60, 2.)])[:-1]:
-            b.box((x - .17, y, road_z(y + 2) - .2), (x + .17, y + 1.985, .13), "TK_ConcreteDark", .012)
+        for y in (q for a, c in SEC["retain"] for q in edges(a, c, [(c, 2.)])[:-1]):
+            b.box((x - .17, y, min(road_z(y), road_z(y + 2)) - .2), (x + .17, y + 1.985, .13), "TK_ConcreteDark", .012)
     b.obj("TK_Retaining", coll)
 
 
@@ -389,13 +397,13 @@ def ped_signal(coll, name, at, rot, grp=""):
     return b.obj("TK_PedSignal_" + name, coll, at, rot)
 
 
-def set_signal(state="red", ped=None):
+def set_signal(state="red", ped=None, suffix=""):
     """Swap lamp emission. state red|amber|green, ped walk|stop (default follows the car signal)."""
     ped = ped or ("walk" if state == "red" else "stop")
     for m, on, e in (("TK_SigRed", state == "red", 22.), ("TK_SigAmber", state == "amber", 18.), ("TK_SigGreen", state == "green", 14.),
                      ("TK_PedRed", ped == "stop", 14.), ("TK_PedGreen", ped == "walk", 12.),
                      ("TK_PedRed2", state != "green", 14.), ("TK_PedGreen2", state == "green", 12.)):  # crossing parallel to the car
-        M(m).node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = e if on else .02
+        M(m + suffix).node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = e if on else .02
 
 
 # ------------------------------------------------------- utility poles, cables
@@ -444,12 +452,14 @@ def pole(coll, i, x, y, side, transformer=False, street=True, h=11.5):
 
 
 def poles(coll, rnd):
-    L = [(XL - .42, y) for y in (-66, -40, -13.2, 25.9, 48.)]
-    R = [(XR + .42, y) for y in (-53, -27, 5.2, 29.5, 53.)]
+    L = [(XL - .42, y) for y in SEC["poles_l"]]
+    R = [(XR + .42, y) for y in SEC["poles_r"]]
     c = B()
     for side, pts in ((-1, L), (1, R)):
         for i, (x, y) in enumerate(pts):
-            pole(coll, f"{'LR'[side > 0]}{i}", x, y, side, transformer=i % 2 == (0 if side < 0 else 1), street=not 36 < y < 45)
+            pole(coll, f"{SEC['prefix']}{'LR'[side > 0]}{i}", x, y, side, transformer=i % 2 == (0 if side < 0 else 1), street=not 36 < y + SEC["dy"] < 45)
+        if SEC["ghost"]:  # cables run on to the first pole of the next stretch
+            pts = pts + [(pts[0][0], SEC["ghost"][side > 0])]
         for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
             zt = pave_h(y0) + 11.5
             for z, w in ((-.15, 1.7), (-.8, 1.5)):
@@ -466,19 +476,19 @@ def poles(coll, rnd):
             for _ in range(4):  # service drops to the facades
                 t = rnd.uniform(.05, .95)
                 yb = y0 + (y1 - y0) * t
-                if JN[0] - 2 < yb < JN[1] + 2 or yb > 34:
+                if JN[0] - 2 < yb < JN[1] + 2 or 34 < yb + SEC["dy"] < 204:
                     continue
                 fx = FL + .06 if side < 0 else FR - .06
                 pz = rnd.choice([7.6, 9.9, 6.9])
                 c.tube(sag((x0, y0, pz), (fx, yb, rnd.uniform(5.2, 8.5)), rnd.uniform(.2, .6)), rnd.choice([.007, .01, .013]), "TK_Rubber", 5, False)
-    for a, b2 in ((L[2], R[1]), (L[2], R[2]), (L[3], R[3])):  # spans across the street
+    for a, b2 in ((L[i], R[j]) for i, j in SEC["spans"]):  # spans across the street
         for z in (7.6, 6.9):
             c.tube(sag((a[0], a[1], z), (b2[0], b2[1], z + .2), .45), .012, "TK_Rubber", 6, False)
     c.obj("TK_Cables", coll)
 
 
 def build(coll, quality):
-    rnd = random.Random(16)
+    rnd = random.Random(SEC["seed"])
     road(coll)
     markings(coll, rnd)
     drains(coll)

@@ -60,4 +60,10 @@ if __name__ == "__main__":
     with cf.ThreadPoolExecutor(6) as ex:
         out = list(ex.map(fetch, old or list(jobs())))
     json.dump({"assets": out}, open(SRC, "w"), indent=1)
+    from PIL import Image                                    # lighter working copies: grey heights, half-size far scans
+    for a in out:
+        p = os.path.join(CACHE, a["file"]); im = Image.open(p)
+        im.convert("L" if p.endswith("_h.jpg") else "RGB").resize((1024, 1024), Image.LANCZOS).save(p[:-4] + "_1k.png" if p.endswith("_h.jpg") else p[:-4] + "_1k.jpg", quality=94)
+        if p.endswith("_h.jpg"):
+            im.convert("L").save(p[:-4] + "_2k.png")
     print(len(out), "files verified")

@@ -49,7 +49,7 @@
     "wing_max": 0.30, "wing_speed": [14.0, 30.0], "wing_rate": 0.35, "wing_airbrake": 0.15,
     "wiper_max": 1.65
   },
-  "tunnel": {"speed": 22.2, "clip_seconds": 6.0, "slot_seconds": 8640, "transit_seconds": 12, "settle": 3.0},
+  "tunnel": {"speed": 22.2, "clip_seconds": 12.0, "open_seconds": 6.0, "slot_seconds": 8640, "transit_seconds": 24, "settle": 3.0},
   "render": {"fps": 30, "stride": 2, "shutter": 1.0, "spoke_symmetry": 7},
   "camera": {
     "hfov_deg": 55.0, "aspect": [2560, 1664], "shift_y": 0.022,

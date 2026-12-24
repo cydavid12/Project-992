@@ -157,8 +157,8 @@ def _exhaust_mats(ctx):
         return m, t, p
 
     m, t, p = new("P992_ExhaustLip")
-    p.inputs["Base Color"].default_value = (.56, .54, .515, 1)
-    p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, .27
+    p.inputs["Base Color"].default_value = (.47, .45, .43, 1)
+    p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, .36
     m.diffuse_color = (.56, .54, .515, 1)
 
     m, t, p = new("P992_ExhaustBore")
@@ -186,8 +186,8 @@ def _exhaust_mats(ctx):
             el.color = (*c, 1) if isinstance(c, tuple) else (c, c, c, 1)
         L.new(s.outputs[0], r.inputs[0])
         L.new(r.outputs[0], p.inputs[key])
-    ramp([(0, (.36, .32, .275)), (.10, (.34, .235, .13)), (.19, (.19, .10, .105)), (.28, (.085, .092, .135)), (.40, (.042, .039, .037)), (.62, (.014, .013, .012)), (1, (.003, .003, .003))], "Base Color")
-    ramp([(0, .9), (.22, .75), (.42, .15), (1, 0.)], "Metallic")
+    ramp([(0, (.38, .335, .285)), (.10, (.31, .21, .12)), (.18, (.16, .092, .092)), (.27, (.075, .082, .11)), (.42, (.034, .032, .030)), (.74, (.014, .013, .012)), (1, (.003, .003, .003))], "Base Color")
+    ramp([(0, .55), (.24, .45), (.48, .10), (1, 0.)], "Metallic")
     ramp([(0, .34), (.20, .42), (.45, .80), (1, .95)], "Roughness")
     m.diffuse_color = (.06, .055, .05, 1)
 
@@ -201,9 +201,9 @@ def exhaust(ctx, itf):
     outer = [(R - .0085, .150), (R - .0050, .120), (R - .0024, .070), (R - .0016, .030), (R - .0013, .012), (R - .0009, .0072)]
     lip = [(rb + b * math.cos(a), b - b * math.sin(a)) for a in np.linspace(-.55, math.pi + .55, 22)]
     ri = R - .0064
-    inner_lip = [(ri, .0066), (ri, .0085)]
-    inner = [(ri, .0085), (ri - .0001, .016), (ri - .0003, .026), (ri - .0006, .038), (ri - .0010, .050), (ri - .0016, .062), (ri - .0030, .080),
-             (ri - .0052, .100), (ri - .0080, .124), (ri - .0088, .130), (ri - .0125, .134), (ri - .0130, .150), (ri - .0140, .300), (.004, .302)]
+    inner_lip = [(ri, .0066), (ri - .0006, .0095)]
+    inner = [(ri - .0006, .0095), (ri - .0022, .016), (ri - .0042, .026), (ri - .0050, .038), (ri - .0053, .050), (ri - .0056, .062), (ri - .0062, .080),
+             (ri - .0072, .100), (ri - .0086, .124), (ri - .0092, .130), (ri - .0125, .134), (ri - .0130, .150), (ri - .0140, .300), (.004, .302)]
     _exhaust_mats(ctx)
     # slight nose-up tilt so the outlet looks down 4 degrees and the pipe axis points forward (+Y)
     for s, side in ((-1, "L"), (1, "R")):

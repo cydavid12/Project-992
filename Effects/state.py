@@ -32,6 +32,8 @@ class FXState:
     shutter_frames: float = _S["motion_blur"]["shutter_frames"]
     seed: int = 992
     reduce_motion: bool = False
+    loop_frames: int = 0            # above 0: every effect repeats after this many frames
+    lap: float = 0.0                # m the camera moves along +Y in one repeat
     # True when the car stays at the origin and the road is moved past it.
     treadmill: bool = False
     disabled: tuple = field(default=())   # layer ids switched off for this segment
@@ -48,6 +50,10 @@ class FXState:
         if tr is None or len(tr) == 0:
             return float(self.speed)
         i = frame - self.track_start
+        if self.loop_frames:
+            i %= self.loop_frames
+            a = int(math.floor(i)); u = i - a
+            return float(tr[a] * (1 - u) + tr[(a + 1) % self.loop_frames] * u)
         if i <= 0:
             return float(tr[0])
         if i >= len(tr) - 1:
@@ -61,12 +67,20 @@ class FXState:
         if tr is None or len(tr) == 0:
             return self.speed * (frame - self.track_start) / self.fps
         n = frame - self.track_start
+        if self.loop_frames:
+            k, n = divmod(n, self.loop_frames)
+            a = int(math.floor(n)); q = [*tr[:self.loop_frames], tr[0]]
+            return k * self.lap + (sum((q[i] + q[i + 1]) * .5 for i in range(a)) + (n - a) * (q[a] + self.speed_at(frame)) * .5) / self.fps
         if n <= 0:
             return tr[0] * n / self.fps
         a = min(int(math.floor(n)), len(tr) - 1)
         d = sum((tr[i] + tr[i + 1]) * 0.5 for i in range(a))
         d += (n - a) * (tr[a] + self.speed_at(frame)) * 0.5
         return d / self.fps
+
+    def birth(self, frame):
+        """Random-stream key of a frame; frames one repeat apart share it."""
+        return ((frame - self.track_start) % self.loop_frames if self.loop_frames else frame) + 100000
 
     def on(self, layer):
         return layer not in self.disabled

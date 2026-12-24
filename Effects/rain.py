@@ -50,6 +50,9 @@ def update(layer, state, frame, cam, scene=None, cam_vel=None, shelter=None, hea
     # The box spans the whole frustum in every direction, otherwise wrapping would leave dry corners.
     box = np.array([reach * 2 * max(tx, .6), reach * 1.05, z1 * (2 * ty + .6) + 2])
     box[:2] = box[:2].max()
+    T = state.loop_frames / state.fps
+    if T and state.lap:                                   # a whole number of boxes per lap
+        box[1] = state.lap / max(1, int(state.lap / box[1]))
     lam, dens = marshall_palmer(state.precip, cfg["dmin"])
     want = dens * box.prod()
     n = int(min(want, cfg["budget"]))
@@ -60,8 +63,12 @@ def update(layer, state, frame, cam, scene=None, cam_vel=None, shelter=None, hea
     vel = np.zeros((n, 3)); vel[:, 2] = -terminal_velocity(d)
     vel[:, 0] = state.wind[0]; vel[:, 1] = state.wind[1]
     t = (frame - state.track_start) / state.fps
-    p = u[:, :3] * box + air_displacement(state, frame)
-    p[:, 2] += vel[:, 2] * t
+    if T:                                                # each drop crosses the box a whole number of times per repeat
+        vel = np.round(vel * T / box) * box / T
+        p = u[:, :3] * box + vel * t
+    else:
+        p = u[:, :3] * box + air_displacement(state, frame)
+        p[:, 2] += vel[:, 2] * t
     if state.treadmill:
         vel[:, 1] -= state.speed_at(frame)
     M = np.array(cam.matrix_world.normalized()); R, C = M[:3, :3], M[:3, 3]

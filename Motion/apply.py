@@ -69,7 +69,7 @@ def _lamps(d, frames, whole, running):
     return True
 
 
-def apply(track_dir, clip="loop", frame0=1, origin=(0.0, 0.0, 0.0), camera=True, running=None):
+def apply(track_dir, clip="loop", frame0=1, origin=(0.0, 0.0, 0.0), camera=True, running=None, lamps=True):
     """Key everything. Clip frame 0 lands on Blender frame `frame0`. `origin` is subtracted from world positions."""
     with open(os.path.join(track_dir, "track.json")) as f:
         meta = json.load(f)
@@ -115,7 +115,7 @@ def apply(track_dir, clip="loop", frame0=1, origin=(0.0, 0.0, 0.0), camera=True,
         sw.rotation_mode = "QUATERNION"
         _key(sw, "SteeringWheel", fr, q, "rotation_quaternion")
     whole = np.abs(d["frame"] - np.round(d["frame"])) < 1e-6
-    lamps = _lamps(d, fr, whole, running)
+    lamps = _lamps(d, fr, whole, running) if lamps else False
     cam = None
     if camera:
         cam = ob.get("P992_ChaseCam")

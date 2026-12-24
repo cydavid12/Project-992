@@ -52,7 +52,7 @@ Every location ends in a `link_out` tunnel and starts in a `link_in` tunnel. The
 | dark half | last 40 m of `link_out`, first 40 m of `link_in`; lamps off, reflectors only |
 | taper | the 80 m next to it: lanes, shoulders, kerbs, lining all ease to the shared section |
 | shared section | ONE 4.0 m lane, ego centred in it, straight, level, bank 0, 22.2 m/s; 0.75 m shoulder, 0.3 m gutter, 0.75 m walkway each side |
-| minimum tunnel | 200 m mouth to join; 300 m or more recommended |
+| tunnel length | about 130 m mouth to join (6 s at 22.2 m/s; the clip is 12 s, its other 6 s are open road) |
 The ego lane keeps its own line, so the join is matched on the EGO lane centre: place the next segment so both ego lines meet there (`check_join` tests this).
 What you must supply: centreline straight and level for the 120 m next to the join. The module does the tapers. For `link_out` the join is the segment END, for `link_in` the segment START, and `s0`/`s1` is the mouth. The single symmetric lane is what hides a traffic-side change. Oncoming (`dir:-1`) lanes must reach width 0 before the mouth (use width keyframes behind a splitter or a separate tube); `validate` reports it if not.
 Camera and exposure at the join are not defined here; follow w11's schema.

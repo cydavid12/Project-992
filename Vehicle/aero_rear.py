@@ -17,7 +17,7 @@ def _satin(ctx):
         m.name = "P992_DiffuserSatin"
         for n in m.node_tree.nodes:
             if n.type == "BSDF_PRINCIPLED":
-                for key, val in (("Base Color", (.036, .0365, .038, 1)), ("Roughness", .37)):
+                for key, val in (("Base Color", (.070, .0705, .072, 1)), ("Roughness", .40)):
                     for l in list(n.inputs[key].links):
                         m.node_tree.links.remove(l)
                     n.inputs[key].default_value = val

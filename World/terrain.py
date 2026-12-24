@@ -7,7 +7,7 @@ from terrain_mesh import (Frame, MeshData, adaptive_grid, basalt_columns, boulde
 
 MASKS = ("rock", "grass", "scree", "snow", "sand", "wet", "moss")
 # outer distance from the camera path, cell size
-BANDS = {"final": ((7, .25), (18, .5), (45, 1), (150, 2), (500, 4), (1400, 8), (3500, 16), (1e9, 32)),
+BANDS = {"final": ((5, .25), (14, .5), (36, 1), (110, 2), (340, 4), (1000, 8), (2600, 16), (1e9, 32)),
          "draft": ((7, .5), (18, 1), (60, 2), (200, 4), (700, 8), (2000, 16), (1e9, 32))}
 # rock_lo/hi: slope (rise/run) where bare rock starts and is complete. fac, soft: relief of rock joints and of soil, per metre of wavelength.
 _S = dict(rock_lo=.75, rock_hi=1.15, fac=.16, soft=.035, gully=1.4, scree=.85, grass=1.0, moss=0.0, sand=0.0, bare=0.0, snowline=None, crag=1.0, waves=(90, 30, 9, 3, 1))
@@ -189,7 +189,7 @@ class Terrain:
     def _snowfall(self, x, y, z, sl):
         s = self.snow; u, v = x * np.cos(s["a"]) + y * np.sin(s["a"]), -x * np.sin(s["a"]) + y * np.cos(s["a"])
         n = fbm(u / 70, v / 28, 4, seed=self.seed + 300)
-        return smooth(-.5, .5, (z - s["line"]) / s["band"] + .9 * n) * smooth(1.25, .7, sl + .35 * n)
+        return smooth(-.5, .5, (z - s["line"]) / s["band"] + .9 * n) * smooth(1.9, 1.1, sl + .5 * n)
 
     def _eval(self, x, y, full=True):
         """dict of flat arrays: z, d (outside the nearest formation), and what the masks need."""
@@ -216,10 +216,16 @@ class Terrain:
             z = z + self.snow["depth"] * cov * (.75 + .5 * self._wrap(lambda X, Y: fbm(X / 14, Y / 5, 3, seed=self.seed + 310), x, y))
         jag = self._wrap(lambda X, Y: 1.5 * facets(X / 5, Y / 5, self.seed + 81) + .55 * facets(X / 1.7, Y / 1.7, self.seed + 82)
                          + 2.2 * perlin(X / 17, Y / 17, self.seed + 83), x, y) if full and roads else 0
+        crag = self._wrap(lambda X, Y: 11 * facets(X / 46, Y / 46, self.seed + 85, .8) + 4.5 * facets(X / 16, Y / 16, self.seed + 86) + 9 * fbm(X / 70, Y / 70, 4, seed=self.seed + 87), x, y) if full and roads else 0
+        ledge = self._wrap(lambda X, Y: 1.6 * fbm(X / 120, Y / 120, 4, seed=self.seed + 88), x, y) if full and roads else 0
         for k, (o, zr, st, side, tun, bri, dc) in enumerate(roads):
             R = self.roads[k]
             e = o - 2.4; soil = smooth(0, 5, e)
-            up = zr + .15 + np.maximum(e + soil * jag, 0) * R.cut * (.35 + .65 * smooth(0, 3, e))
+            hi = np.maximum(e, 0) * R.cut; big = smooth(4, 45, hi) * crag if full else 0          # above about 18 m a cut becomes natural cliff
+            hi = np.maximum(e + soil * jag + big, 0) * R.cut * (.35 + .65 * smooth(0, 3, e)); hi = hi + .85 * np.maximum(hi - 18, 0)
+            if full:                                                       # benches between beds keep a tall face from reading as a curtain
+                t = hi / 15 + ledge; fr = t - np.floor(t); hi = hi + 15 * .75 * smooth(8, 30, hi) * (np.where(fr < .4, fr * .3, .12 + (fr - .4) * .88 / .6) - fr)
+            up = zr + .15 + hi
             dn = zr - .10 - np.maximum(o - .7 + .4 * soil * jag, 0) * R.fill
             zc = np.maximum(smin(z, up, .8), dn)
             cutting = smooth(.3, 2.0, z - up); out["cut"] = np.maximum(out["cut"], np.where(o > 1.6, cutting * smooth(1.6, 3.2, o), 0) * ~(tun | bri))
@@ -282,7 +288,7 @@ class Terrain:
         sand = np.maximum(p["sand"], e["sand"]) * (1 - .0 * rock)
         snow = np.zeros(len(x))
         if self.snow:
-            snow = smooth(.25, .6, e["snow"] + .25 * fine) * smooth(1.35, .95, sl)
+            snow = smooth(.25, .6, e["snow"] + .25 * fine) * smooth(1.9, 1.2, sl)
         elif p["snowline"] is not None or "snowpack" in self.f.layers:
             snow = smooth(1.3, .9, sl)
         snow = np.where(d < 0, 0, snow)
@@ -352,7 +358,7 @@ class Terrain:
     _sink = 1.0
 
     def build(self, collection, name, quality="draft", s_range=None, focus=None, extent=None, material=None, origin=(0, 0, 0),
-              band=2200, laps=(-2, 3), far=None, far_period=60.0):
+              band=2200, laps=(-2, 5), far=None, far_period=60.0):
         """Returns objects. On a lap: one mesh shared by tiles laps[0]..laps[1], plus `far` (a wider Field) as a ring that travels with the car."""
         import bpy, terrain_mat
         mat = material or terrain_mat.material(self.style, self.step)
@@ -366,7 +372,7 @@ class Terrain:
             out.append(self.far_ring(collection, name + "_far", far, band, laps, origin, far_period))
         return out
 
-    def far_ring(self, collection, name, far, band=2200, laps=(-2, 3), origin=(0, 0, 0), period=60.0, fps=30):
+    def far_ring(self, collection, name, far, band=2200, laps=(-2, 5), origin=(0, 0, 0), period=60.0, fps=30):
         import terrain_mat
         T = Terrain(far, self.style, self.seed + 1); T.snow = self.snow; T.p["waves"] = (90,); x0, y0, x1, y1 = far.bounds
         g = self.fr                                                    # the hole follows the car, which starts the loop at a = 0
@@ -384,7 +390,7 @@ class Terrain:
             fc = ob.driver_add("location", i); fc.driver.expression = f"{float(origin[i])!r}+{float(self.step[i])!r}*(frame/{period * fps!r}%1)"
         return ob
 
-    def tile_offsets(self, laps=(-2, 3)):
+    def tile_offsets(self, laps=(-2, 5)):
         return [np.zeros(3)] if self.step is None else [np.r_[k * self.step, 0] for k in [0] + [k for k in range(laps[0], laps[1] + 1) if k]]
 
     # -------------------------------------------------- placement
@@ -447,6 +453,12 @@ class Terrain:
                 proto = [clump([tuft(seed + i) for i in range(5)], 14, .30, seed + i) for i in range(5)]
             out += scatter_faces(collection, f"{name}_{kind}", proto, P[k], up[k], size[k], seed, terrain_mat.cover("tuft" if green else "stone", self.style), off, origin)
         return out
+
+
+    def scans(self, collection, name, ids, **k):
+        """Scanned boulders, shoreline or rock faces; see terrain_scans.place."""
+        import terrain_scans
+        return terrain_scans.place(self, collection, name, ids, **k)
 
 
 def _put(a, k, v):

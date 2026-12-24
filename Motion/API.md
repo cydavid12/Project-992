@@ -11,16 +11,19 @@ motion blur, and returns `frames` (Blender frames to render), `camera`, `meta`. 
 
 ## Spec (see examples/)
 `id, points | file+segments (p992.route/1), duration 60, speed_limit (number or [[s,v]..]), surface dry|wet|snow, mood calm|flow|brisk|sporty, seed`
-Optional: `yaw_step, bank, stops [{s, hold}] (s = rear axle, hold = seconds truly still), indicators [{side l|r, s0, s1}], joints [s..], roughness`,
+Optional: `yaw_step, bank, stops [{s, hold}] (s = rear axle, hold = seconds truly still), indicators [{side l|r, s0, s1}], joints [s..], roughness, smooth 4.0` (m of smoothing on the points; use 0.8 when the points already follow a built road),
 `tunnel {speed 22.2, departure|arrival {blend 40, kappa [[m,v]..], grade [[m,v]..]}, departure_distance, arrival_distance}`.
 Not supported: lane changes as an option (draw them into `points`), traffic simulation, wing and wiper channels.
 
 ## Loop rules for route authors
 - The last point is the image of the first: the same point (circuit), or one period further on, where the WORLD MUST REPEAT exactly.
 - Length sets the pace: about 750-900 m for 60 s. Too long or short raises an error with the time needed.
-- The app leaves the loop at frame 0 and enters it at frame 360 (12 s). Keep both at 14 m/s or more, on nearly straight road, with no indicator or stop.
-- The 6 s tunnel leads are only about 100-130 m long, but ROAD_API asks for 200 m from mouth to join and 120 m straight. So frame 0 must
-  already be inside a tunnel, on straight road. `track.json branches` lists each lead's path every 1/6 s, to build the road under it.
+- The app leaves the loop at frame 0 and enters it at frame 720 (24 s). Keep both at 10 m/s or more, on nearly straight road, with no
+  indicator or stop within 3 s after frame 0 or before frame 720 in the clip that is cut in.
+- Departure and arrival are 12 s each: 6 s of open road, then (or after) 6 s inside. `track.json mouth_from_join` gives the distance from the
+  join to the mouth (about 80-130 m), so frame 0 lies that far BEFORE a mouth and frame 720 that far AFTER one. The tunnel part is about
+  130 m from mouth to the dark join, as ROAD_API asks. `track.json branches` lists each lead's path every 1/6 s, to build the road under it.
+- The world at departure frame 0 must look like the loop's at frame 0: hide the far end of a short tunnel (sag, bend or smoke curtain).
 - Vehicle ahead that also loops: `s_lead(t) = s_ego(t + tau) + gap`, periodic, with tau about 2 s.
 
 ## Rendering every second frame
@@ -28,7 +31,7 @@ Not supported: lane changes as an option (draw them into `points`), traffic simu
 - Shutter is 1.0 frame at 30 fps (1/30 s, centred) for ALL frames: 180 degrees at the rendered 15 fps, and the same blur on every frame.
 - Aliasing: the 7-spoke wheel repeats every 51.4 degrees. Below about 2.3 m/s it turns less than half of that between rendered frames, so
   interpolation is unambiguous. Above about 9.2 m/s the shutter smears a full pitch into a disc. In between every frame is rendered.
-- `after_last` names the picture after the last frame (loop: frame 0; arrival: loop frame 360), needed to interpolate the final odd frame.
+- `after_last` names the picture after the last frame (loop: frame 0; arrival: loop frame 720), needed to interpolate the final odd frame.
 - npz keys are at 60 Hz, so shutter open and close land on exact keys. Two guard frames exist on both sides.
 
 ## Channels

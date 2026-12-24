@@ -103,8 +103,8 @@ class Coords:
         return nt("ShaderNodeTexNoise", 0, None, Vector=v, Scale=1.0, Detail=detail, Roughness=rough, Distortion=dist)
 
 
-def image(nt, name, m, vec, box):
-    f = f"{name}_{m}.jpg"; path = os.path.join(CACHE, f)
+def image(nt, name, m, vec, box, far=False):
+    f = f"{name}_{m}" + (("_1k.png" if far else "_2k.png") if m == "h" else "_1k.jpg" if far else ".jpg"); path = os.path.join(CACHE, f)
     if not os.path.exists(path):
         raise FileNotFoundError(f"{path}: run python3 World/terrain_fetch_assets.py")
     img = bpy.data.images.load(path, check_existing=True)
@@ -141,9 +141,9 @@ def material(style="alpine", step=None):
             S = 6.0 if style == "desert" else 11.0
         if k == "rock":
             s *= 1.35; S *= 1.7
-        v1, v2, v3 = C.lattice(s, .21 + .1 * i), C.lattice(s * 2.9, -.27 + .07 * i), C.lattice(S, .12 - .06 * i)
-        h1, h2, h3 = image(nt, a, "h", v1, box), image(nt, a, "h", v2, box), image(nt, b, "h", v3, box)
-        c1, c2, c3 = (grade(nt, image(nt, q, "d", v, box), q + "_d.jpg", (1, 1, 1)) for q, v in ((a, v1), (a, v2), (b, v3)))
+        v1, v2, v3 = C.lattice(s, .21 + .1 * i), C.lattice(s * (1.55 if k == 'scree' else 2.9), -.27 + .07 * i), C.lattice(S, .12 - .06 * i)
+        h1, h2, h3 = image(nt, a, "h", v1, box), image(nt, a, "h", v2, box), image(nt, b, "h", v3, box, True)
+        c1, c2, c3 = (grade(nt, image(nt, q, "d", v, box, w), q + "_d.jpg", (1, 1, 1)) for q, v, w in ((a, v1, False), (a, v2, False), (b, v3, True)))
         pick = nt.ramp(nt.add(n_fine, nt.mul(nt.sub(n_mid, .5), .8)), .44, .58)       # two scales of the scan trade places: no repeat to follow
         c = nt.col(near, (1, 1, 1), nt.col(pick, c1, c2)); fw = {"rock": .85, "scree": .7, "snow": .25, "sand": .5}.get(k, .75)
         c = nt.v("MULTIPLY", c, nt.col(nt.mul(mid, fw), (1, 1, 1), c3))
@@ -153,9 +153,9 @@ def material(style="alpine", step=None):
         hn = nt.mul(nt.sub(nt.lerp(pick, h1, h2), sd(a)["mean"][0]), nt.mul(near, amp[0])); hf = nt.mul(nt.sub(h3, sd(b)["mean"][0]), amp[1])
         h = nt.add(hn, hf); rel = nt.lerp(near, h3, nt.lerp(pick, h1, h2))
         if k == "rock":                                                              # beds, stains, lichen
-            bed = C.noise(300, 4, .62, squash=.13, seed=5, dist=.35); streak = C.noise(2.6, 5, .6, squash=16, seed=6); steep = nt.ramp(nz, .75, .35)
+            bed = C.noise(300, 4, .62, squash=.13, seed=5, dist=.35); streak = C.noise(4.5, 5, .6, squash=9, seed=6); steep = nt.ramp(nz, .75, .35)
             c = nt.v("MULTIPLY", c, nt("ShaderNodeMix", 1, dict(data_type="VECTOR"), _0=nt.ramp(bed, .32, .68), _4=(.70, .71, .75), _5=(1.28, 1.24, 1.17)))
-            c = nt.scale(c, nt.lerp(steep, 1.0, nt.ramp(streak, .36, .60, .50, 1.12)))
+            c = nt.scale(c, nt.lerp(steep, 1.0, nt.ramp(streak, .34, .62, .70, 1.08)))
             if style in ("alpine", "norway", "iceland", "floating"):
                 c = nt.col(nt.mul(nt.ramp(nt.add(nt.mul(n_fine, .5), nt.mul(n_mid, .5)), .52, .66), .45), c, (.115, .115, .062))
             h = nt.add(h, nt.mul(nt.ramp(bed, .42, .55), .6 if style not in ("lava",) else .05))

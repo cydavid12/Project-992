@@ -73,10 +73,13 @@ class Streams:
         if flow < .1 or not state.on("streams"):
             o.data.clear_geometry(); return o
         t = (frame - state.track_start) / state.fps
+        T = state.loop_frames / state.fps
         V, F, base, live = [], [], 0, 0
         for i, (P, N, arc, phase, period, width, v, delay) in enumerate(self.paths):
             if (i * .618034) % 1 > flow:
                 continue
+            if T:
+                period = T / max(1, round(T / period))
             head = ((t / period + phase) % 1) * period * v - delay
             lo, hi = head - .055, min(head, arc[-1])
             sel = np.nonzero((arc >= lo) & (arc <= hi))[0]

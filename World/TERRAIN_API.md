@@ -1,5 +1,7 @@
-# Terrain and water API v1 (owner w24)
-Status: signatures below are frozen; additions only. NOT RENDERED in a scene yet (scene builds are gated). Section "Status" at the end says what was checked.
+# Terrain and water API v2 (owner w24)
+Signatures below are frozen; additions only. Checks, costs and known limits are in "Status" at the end.
+Files: `terrain.py` (Terrain), `terrain_core.py`, `terrain_forms.py` (macro fields), `terrain_mesh.py` (grid, rock, cover), `terrain_mat.py`, `terrain_scans.py`, `water.py`.
+First use on a machine: `python3 World/terrain_fetch_assets.py` (11 CC0 Poly Haven scans to `cache/terrain`, provenance in `terrain_sources.json`). Scanned rocks need `cache/polyhaven` (`Tools/fetch_polyhaven.py`).
 Metres, Z up, sea level z=0 unless you pass another level. All generators are deterministic by `seed`, numpy only, and importable without Blender; only `build*`, `to_object` and `*_mat` need bpy.
 
 ```python
@@ -18,6 +20,23 @@ W.lake(land, level=640, center=(900, 300)).build(ctx.collection, "P992_Alps_Lake
 ```
 **Order matters:** macro field, `fit_to_route`, `carve_channel`, `carve_road`, `pad`, `add_snow`, then `build` / `place` / `scatter`.
 
+## 0. Repeated road laps (60 s loops)
+```python
+surf = road.Surface(road.load_segment(...))            # "loop": true, starts and ends at the same height
+axis = T.loop_axis(surf, 3)                            # centreline over several laps: use for axis= / shore=
+base = T.mountains(size=(7000, 7800), center=lap_middle, axis=axis, ...)   # must cover one lap before the start and all of the lap
+far  = T.mountains(size=(24000, 24000), axis=T.loop_axis(surf, 8), ...)    # optional wider, coarser field
+land = T.Terrain(base, "alpine", seed, loop=surf); land.fit_to_route(surf, 300); land.carve_surface(surf)
+land.build(col, name, quality, band=2200, laps=(-2, 5), far=far, far_period=60)
+land.ground_cover(col, name + "_cover"); land.scans(col, name + "_rocks", ["rock_moss_set_01"], per_100m=14)
+W.ocean(land=land, band=9000, laps=(-4, 7), quality=quality).build(col, "Sea")
+```
+- **Near land (within `band` m of the road)** repeats exactly once per lap: height, masks, texture lattices, shader noise, cover, scans and waves. One lap is meshed; the other laps are linked copies.
+- **Far land** (beyond `band`, and beyond the last lap copies) is one ring that travels with the car by exactly one lap per `far_period`, using a frame driver at 30 fps. It returns to the same relative place, at the cost of missing parallax.
+- If the segment closes on itself (a 360 degree circuit) nothing repeats: the world stands still and `far` is not needed.
+- The last near copy is `laps[1]` laps ahead. It can change by one lap at the loop point, so keep it several kilometres out or behind a bend.
+- `lap_middle`/size: the last 35 % of each lap fades into the lap before it. The route must not climb over a lap.
+
 ## 1. Macro fields -> `T.Field`
 All take `size=(sx,sy)`, `center=(x,y)`, `cell=None` (auto: about 384 cells on the long side), `seed`. Axis/shore are polylines [[x,y],...] or [[x,y,z],...].
 
@@ -26,6 +45,7 @@ All take `size=(sx,sy)`, `center=(x,y)`, `cell=None` (auto: about 384 cells on t
 | `T.mountains` | `relief=1200, base=0, axis=None, axis_width=250, glacial=0.4, strata=0.3, talus_deg=38` | Uplift plus river erosion: branching ridges, valleys, talus. `axis` becomes the main valley. |
 | `T.fjord` | `axis (required), half_width=450, wall=900, depth=250, relief=500, buttress=0.5` | Eroded plateau cut by a U-shaped trough, hanging valleys, seabed. Water level 0 on the axis. |
 | `T.coast` | `shore (required), land_side="left", kind="cliff"/"beach"/"rocky", cliff=60, relief=250, shelf=40` | Eroded hinterland, shore, wave-cut platform or beach, seabed. `land_side` as seen walking along `shore`. |
+| `T.lava_coast` | `shore, land_side="left", kind="rocky", cliff=14, relief=140, lava=5, lobe=45, age=0.45` | Lava flows over a coastal plain with a broken black shore. |
 | `T.dunes` | `kind="transverse"/"barchan"/"linear"/"star", height=25, spacing=260, wind_deg=20, base=0` | Gentle windward sides, slip faces at 33 degrees, interdune flats, smaller riding dunes. |
 | `T.lava_field` | `relief=5, lobe=55, base=0, age=0.5, hinter=None` | Overlapping flow lobes, tumuli, pressure ridges, clefts. `age` 0 fresh, 1 mossed. `hinter` is a Field to lay it on. |
 | `T.snow_field` | `relief=30, base=0, wind_deg=20` | Wind-smoothed snow land, drifts, sastrugi. |
@@ -59,13 +79,17 @@ Styles (detail and material together): `alpine, norway, iceland, lava, limestone
 **Road contract.** Under the formation (`|d| <= half_width`) land sits `clearance` below the road plane, including bank. It rises to 0.03 m below the plane just outside that edge, falls into the ditch, then meets the cut or fill slope. The road mesh supplies the slab, shoulders and its own edge thickness of at least `clearance`.
 
 **Detail bands.** One watertight adaptive mesh, no plane backdrop. Cell size grows with distance from the road (or `focus` [[x,y],...] camera points). Small relief fades in over 20-35 m and medium relief over 120-200 m, so there is no line where bands meet.
-| | <12 m | <25 | <60 | <150 | <600 | <1500 | beyond |
-|---|---|---|---|---|---|---|---|
-| final | 0.25 | 0.5 | 1 | 2 | 8 | 16 | 32-64 |
-| draft | 1 | 1 | 2 | 4 | 16 | 32 | 64 |
+Distance from the camera path (m) and cell size (m):
+| final | <5: 0.25 | <14: 0.5 | <36: 1 | <110: 2 | <340: 4 | <1000: 8 | <2600: 16 | beyond: 32 |
+|---|---|---|---|---|---|---|---|---|
+| draft | <7: 0.5 | <18: 1 | <60: 2 | <200: 4 | <700: 8 | <2000: 16 | beyond: 32 | |
 
 `s_range` limits the fine bands to the part of the route the shot sees. **Always pass it for final**; allow about 0.6 M faces per km.
 Mesh attributes: `rock grass scree snow sand wet moss retaining road_d`. UV map `UVMap` is in metres.
+
+- `ground_cover(collection, name, s_range=None, width=16, stones=5, grass=26, laps=(0, 1))` pebbles, stones and short tufts by mask, per square metre at the verge. Real plants are w26's.
+- `scans(collection, name, ids, where="road"|"shore"|"cut", per_100m=8, gap=2, width=14, size=(.4, 1.1), level=0, gain=None, laps=(-1, 2), max_faces=30000)` scanned Poly Haven rocks. `gain` (r,g,b) regrades them for the place, e.g. `(.22,.21,.2)` for lava. `size` 1 = real scale.
+- `origin=` on `build`, `ground_cover`, `scans` and the water classes sets the object origin (float precision), not a shift of the world.
 
 ## 3. Standalone 3D rock -> `T.MeshData`
 For faces a height map cannot hold (vertical, overhanging, undersides). `.build(collection, name, material=None)`; `.verts .faces .attrs`; `.transformed(scale, rot_z, offset)`; `T.merge([...])`.
@@ -82,5 +106,12 @@ Every surface has `.build(collection, name, t=0.0) -> Object` and `.update(obj, 
 - `W.river(points, half_width=8, land=None, rapids=None, seed=0)` rapids found from gradient unless given 0..1 per point.
 - `W.waterfall(top, direction_deg, height, width=12, speed=3, strands=7, seed=0)` `top=[x,y,z]` lip centre. Free-fall sheet that breaks into strands, plus foot pool foam. `.mist_points(n)` returns emitter positions for w10-fx.
 - `W.wetness(land, level, reach=1.5)` marks the shore wet; call before `land.build`.
+- Extra kind `fjord` (dark, calm patches). `ocean(..., kind=, tint=, band=, laps=)`; pass `land` so that dry cells are dropped and shore foam appears. With a lap, `size` is ignored in favour of `band`.
+- **Animation:** `W.animate(obj, fps)` registers a frame handler, so call it in the process that renders. Or call `obj_water.update(obj, t)` per frame. Without either the water is still.
+- `loop` must equal the clip length or divide it.
 
-Materials: `T.material(style)` and `W.material(kind, tint=None)` with kind `ocean, tropical, lake, glacial, river, fall`. Procedural only, shared by name `P992_Terrain_<style>`, `P992_Water_<kind>`.
+Materials: `T.material(style, step=None)` and `W.material(kind, tint=None)`. Colours per style are linear albedos in `terrain_mat.LOOK`.
+Aerial haze is not included: the scene must add it, or distant land looks too close.
+
+## Status
+@@

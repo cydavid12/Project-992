@@ -25,7 +25,7 @@ def slope_map(state, frame, res):
     per_frame = min(drops_per_second(state.precip) * TILE ** 2 / state.fps, MAX_RINGS / (LIFE * state.fps))
     px = TILE / res
     for fb in range(frame - int(LIFE * state.fps), frame + 1):
-        r = np.random.default_rng([state.seed, 71, fb + 100000])
+        r = np.random.default_rng([state.seed, 71, state.birth(fb)])
         n = r.poisson(per_frame) if per_frame > 0 else 0
         for cx, cy, da, ds in r.random((n, 4)):
             age = (frame - fb + da) / state.fps

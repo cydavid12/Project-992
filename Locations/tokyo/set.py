@@ -67,7 +67,7 @@ def _assets():
         subprocess.run(["python3", os.path.join(HERE, "gen_signs.py")], check=True)
 
 
-def _buildings(c):
+def _buildings(c, loop=False):
     rnd = random.Random(2136)
     for i, (side, y, w, fl, wall, style, shops, blades) in enumerate(PLOTS):
         z = street.pave_h(y + w / 2)
@@ -93,7 +93,8 @@ def _buildings(c):
                                                   (-40.4, 23.4, -PI / 2, 16., 9, "TK_W_plaster"), (54., 9.8, PI / 2, 18., 7, "TK_W_plaster"), (36., 23.4, -PI / 2, 18., 9, "TK_W_mosaic"))):
         at = (x, 6., .03) if rot == 0. else (x, 26., .03) if rot == PI else (x, y, .03)  # side road ends turn a corner here
         buildings.building(c, rnd, f"E{i}", at, rot, w, fl, wall=wall, style="mansion", shops=[("drug", .5, "h02"), ("cafe", .5, "h04")], detail=False)
-    buildings.building(c, rnd, "Z", (19., -90., .03), PI / 2, 34., 9, wall="TK_W_mosaic", style="mansion", shops=[("drug", .3, "h02"), ("cafe", .3, "h04"), ("ramen", .4, "h01")], detail=False)
+    if not loop:  # closes the view behind the still camera; the lap drives through here
+        buildings.building(c, rnd, "Z", (19., -90., .03), PI / 2, 34., 9, wall="TK_W_mosaic", style="mansion", shops=[("drug", .3, "h02"), ("cafe", .3, "h04"), ("ramen", .4, "h01")], detail=False)
     for i, (x, w, fl, wall, style) in enumerate(((-34., 11., 6, "TK_W_mosaic", "mansion"), (-22., 9., 9, "TK_W_tilegrey", "office"), (17., 10., 7, "TK_W_plaster", "mansion"),
                                                 (28., 9., 10, "TK_W_panel", "office"), (-12., 8., 3, "TK_W_plaster", "zakkyo"), (40., 9., 5, "TK_W_white", "zakkyo"))):
         buildings.building(c, rnd, f"P{i}", (x, 71., 5.3), -PI / 2, w, fl, wall=wall, style=style, shops=[("shutter", 1., None)], detail=False)

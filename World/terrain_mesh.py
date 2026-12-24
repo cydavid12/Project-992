@@ -343,11 +343,12 @@ def clump(items, n, radius, seed=0, scale=(.7, 1.3)):
     return merge(out)
 
 
-def scatter_faces(collection, name, protos, pos, nor, size, seed=0, material=None, offsets=((0, 0, 0),), origin=(0, 0, 0)):
-    """Face-instanced copies: cheap in memory and in object count. `size` scales a unit prototype."""
+def scatter_faces(collection, name, protos, pos, nor, size, seed=0, material=None, offsets=((0, 0, 0),), origin=(0, 0, 0), heading=None):
+    """Face-instanced copies of MeshData or bpy meshes (heading = world direction of their +X): cheap in memory and in object count. `size` scales a unit prototype."""
     import bpy
     rng = np.random.default_rng(seed); which = rng.integers(len(protos), size=len(pos)); out = []
     a = rng.uniform(0, TAU, len(pos)); t = np.stack([np.cos(a), np.sin(a), 0 * a], 1)
+    t = t if heading is None else np.array(heading, float)
     t -= nor * (t * nor).sum(1, keepdims=True); t /= np.linalg.norm(t, axis=1, keepdims=True); b = np.cross(nor, t)
     for i, m in enumerate(protos):
         k = which == i
@@ -356,7 +357,10 @@ def scatter_faces(collection, name, protos, pos, nor, size, seed=0, material=Non
         h = size[k, None] / 2; c = pos[k]; tt, bb = t[k] * h, b[k] * h
         v = np.stack([c - tt - bb, c + tt - bb, c + tt + bb, c - tt + bb], 1).reshape(-1, 3)
         par = MeshData(v, np.arange(len(v)).reshape(-1, 4)).build(collection, f"{name}_{i}", origin=origin)
-        kid = m.build(collection, f"{name}_{i}_src", material, sharp_deg=None if "tip" in m.attrs else 40)
+        if isinstance(m, MeshData):
+            kid = m.build(collection, f"{name}_{i}_src", material, sharp_deg=None if "tip" in m.attrs else 40)
+        else:
+            kid = bpy.data.objects.new(f"{name}_{i}_src", m); collection.objects.link(kid)
         for o, off in enumerate(offsets):
             P = par if o == 0 else bpy.data.objects.new(f"{par.name}_t{o}", par.data)
             K = kid if o == 0 else bpy.data.objects.new(f"{kid.name}_t{o}", kid.data)

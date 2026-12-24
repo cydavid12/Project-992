@@ -32,7 +32,7 @@ def _drops(state, frame, name):
         n = int(RATE * intensity(state, fb) * share / state.fps)
         if n == 0:
             continue
-        u = np.random.default_rng([state.seed, list(WHEELS).index(name), fb + 100000]).random((n, 7))
+        u = np.random.default_rng([state.seed, list(WHEELS).index(name), state.birth(fb)]).random((n, 7))
         age = (frame - fb + u[:, 0]) / state.fps
         d = .25 + 1.1 * u[:, 1] ** 2.5                          # mm
         th = np.radians(4 + 34 * u[:, 2] ** 1.6)                # release angle behind the contact patch
@@ -68,6 +68,9 @@ def update(state, frame, body=None):
     streaks.finish(drops, bpy.data.materials.get("P992_FX_Streak") or streaks.water_streak_material())
     drops["p992_drops"] = sum(len(p[0]) for p in parts)
     amt = intensity(state, frame) * gate
+    if state.loop_frames:                                    # the noise field of the mist restarts at the seam: thin it there for half a second
+        n = (frame - state.track_start) % state.loop_frames
+        amt *= smooth(-1.0, 14.0, min(n, state.loop_frames - n))
     v = state.speed_at(frame); k = min(v / 25, 1)
     out = [drops]
     for i, (name, (x, y, R, w)) in enumerate(WHEELS.items()):

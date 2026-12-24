@@ -5,10 +5,12 @@ import numpy as np
 from kit import B, M, inst, lamp, place, rects, sag, Vector
 from street import FL, FR, XL, XR, edges, road_z
 import buildings as bl
+import street
 
 BY0, BY1, SOF, RT = 36., 45., 4.2, 5.3
 TRACKS = (38.3, 42.6)
 TUN = (60., 84., 140., 215.)
+LAMPS = None  # lamp stations; loop.py lights the short tunnel of the lap to its end
 
 
 def rivets(b, pts, axis, mat="TK_Girder", r=.018):
@@ -312,7 +314,7 @@ def tunnel(coll):
                 ramp_box(b, *sorted((xw - s * .02, xw + s * .02)), y, e, 1.52, 1.60, "TK_TrainStripe")
             for h, w in ((3.7, .3), (3.45, .22)):
                 ramp_box(b, *sorted((xw + s * .03, xw - s * w)), y, e, h, h + .05, "TK_Galv")
-    for i, y in enumerate(np.arange(TUN[0] + 1.5, TUN[1], 6.)):  # paired luminaires, last ones before the dark
+    for i, y in enumerate(LAMPS or np.arange(TUN[0] + 1.5, TUN[1], 6.)):  # paired luminaires, last ones before the dark
         for s, x in ((-1, -1.45), (1, 4.95)):
             z = road_z(y) + 5.62
             b.box((x - .16, y - .7, z), (x + .16, y + .7, z + .12), "TK_Galv", .02)
@@ -321,7 +323,7 @@ def tunnel(coll):
                 b.box((x - .02, y + q - .02, z + .1), (x + .02, y + q + .02, z + .55), "TK_Galv", 0)
             lamp(coll, f"tunnel_{i}_{s}", "tunnel", (x, y, z - .03), (.22, 1.25), (-.25 * s, 0, -1))
     cx, cz = 1.75, 4.0
-    for y in np.arange(TUN[0] + 3., TUN[1] + 40., 4.):  # lining joints: a proud rib with a dark seam each side
+    for y in np.arange(TUN[0] + 3., min(TUN[1] + 40., TUN[3] - 1.), 4.):  # lining joints: a proud rib with a dark seam each side
         z = road_z(y)
         for i in range(len(S) - 1):
             p, q = S[i], S[i + 1]
@@ -332,7 +334,7 @@ def tunnel(coll):
             b.add(V, [(3, 2, 1, 0), (7, 6, 2, 3), (4, 5, 6, 7)], "TK_ConcreteDark")
     for s, xw in ((-1, S[0][0] + .10), (1, S[-1][0] - .10)):  # loose cable runs, hydrant and telephone cabinets
         for j, h in enumerate((2.5, 2.62, 2.95, 3.15)):
-            P = [(xw - s * .02 * j, y, road_z(y) + h - (.05 if k % 2 else 0.)) for k, y in enumerate(np.arange(TUN[0] + .4, TUN[1] + 40., 2.))]
+            P = [(xw - s * .02 * j, y, road_z(y) + h - (.05 if k % 2 else 0.)) for k, y in enumerate(np.arange(TUN[0] + .4, min(TUN[1] + 40., TUN[3] + .1), 2.))]
             b.tube(P, (.03, .02, .035, .016)[j], ("TK_Rubber", "TK_Galv")[j % 2], 6, False)
         for y in (TUN[0] + 5., TUN[0] + 17.):
             z = road_z(y)
@@ -349,7 +351,8 @@ def tunnel(coll):
         V = [(x, yy, road_z(yy) + h) for yy in (y, e) for x, h in ((1.98, .1), (1.98, 1.15), (2.52, 1.15), (2.52, .1))]
         b.add(V, [(4, 5, 1, 0), (1, 5, 6, 2), (3, 2, 6, 7)] + ([(0, 1, 2, 3)] if j == 0 else []), "TK_TunnelTile")
     y = TUN[3]
-    b.quad((-4, y, road_z(y) - 1), (8, y, road_z(y) - 1), (8, y, road_z(y) + 7), (-4, y, road_z(y) + 7), "TK_Black")
+    if LAMPS is None or street.SEC["flat"]:
+        b.quad((-4, y, road_z(y) - 1), (8, y, road_z(y) - 1), (8, y, road_z(y) + 7), (-4, y, road_z(y) + 7), "TK_Black")
     b.obj("TK_Tunnel", coll)
     portal(coll, S)
 
