@@ -1,0 +1,50 @@
+{
+ "approaching_storm": {
+  "author": "Greg Zaal",
+  "page": "https://polyhaven.com/a/approaching_storm",
+  "licence": "CC0-1.0",
+  "res": "8k",
+  "md5": "e2cb3117176d27f0e440bb3e0d9ba749",
+  "bytes": 100536598
+ },
+ "belfast_sunset_puresky": {
+  "author": "Greg Zaal, Dimitrios Savva, Jarod Guest",
+  "page": "https://polyhaven.com/a/belfast_sunset_puresky",
+  "licence": "CC0-1.0",
+  "res": "8k",
+  "md5": "5b41ff9c64101ee024333679d712177a",
+  "bytes": 65609474
+ },
+ "kloofendal_overcast_puresky": {
+  "author": "Greg Zaal",
+  "page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+  "licence": "CC0-1.0",
+  "res": "8k",
+  "md5": "1c2f198f98a83db45b7ff41a031780ed",
+  "bytes": 64660146
+ },
+ "qwantani_sunset_puresky": {
+  "author": "Greg Zaal, Jarod Guest",
+  "page": "https://polyhaven.com/a/qwantani_sunset_puresky",
+  "licence": "CC0-1.0",
+  "res": "8k",
+  "md5": "90238a571acceabbb5edc4c867ee7d1b",
+  "bytes": 66426842
+ },
+ "rogland_clear_night": {
+  "author": "Greg Zaal",
+  "page": "https://polyhaven.com/a/rogland_clear_night",
+  "licence": "CC0-1.0",
+  "res": "8k",
+  "md5": "8624029914e4eb3df44da3dc8ad56e03",
+  "bytes": 114842136
+ },
+ "snow_field_2_puresky": {
+  "author": "Jarod Guest, Sergej Majboroda",
+  "page": "https://polyhaven.com/a/snow_field_2_puresky",
+  "licence": "CC0-1.0",
+  "res": "8k",
+  "md5": "390cf262e62a82686101806f8dc5c8b3",
+  "bytes": 60714612
+ }
+}

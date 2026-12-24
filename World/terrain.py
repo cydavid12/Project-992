@@ -7,7 +7,7 @@ from terrain_mesh import (Frame, MeshData, adaptive_grid, basalt_columns, boulde
 
 MASKS = ("rock", "grass", "scree", "snow", "sand", "wet", "moss")
 # outer distance from the camera path, cell size
-BANDS = {"final": ((5, .25), (14, .5), (36, 1), (110, 2), (340, 4), (1000, 8), (2600, 16), (1e9, 32)),
+BANDS = {"final": ((5, .25), (14, .5), (36, 1), (100, 2), (260, 4), (800, 8), (2000, 16), (1e9, 32)),
          "draft": ((7, .5), (18, 1), (60, 2), (200, 4), (700, 8), (2000, 16), (1e9, 32))}
 # rock_lo/hi: slope (rise/run) where bare rock starts and is complete. fac, soft: relief of rock joints and of soil, per metre of wavelength.
 _S = dict(rock_lo=.75, rock_hi=1.15, fac=.16, soft=.035, gully=1.4, scree=.85, grass=1.0, moss=0.0, sand=0.0, bare=0.0, snowline=None, crag=1.0, waves=(90, 30, 9, 3, 1))
@@ -379,7 +379,7 @@ class Terrain:
 
         def inside(x, y):
             a, b = g.local(x, y); return np.maximum(np.maximum(a - laps[1] * self.lap, laps[0] * self.lap - a), np.abs(b) - band * .84)
-        tg = lambda x, y, r: np.where(inside(x, y) - r < 3000, 32.0, 64.0)
+        tg = lambda x, y, r: np.where(inside(x, y) - r < 3000, 64.0, 128.0)
         root = 128.0; keep = lambda x, y, r: inside(x, y) > -300 - r
         a, b, size, F = adaptive_grid(Frame(), x0, y0, root, int((x1 - x0) // root), int((y1 - y0) // root), tg, 2, keep=keep)
         e = T._eval(a, b); q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6

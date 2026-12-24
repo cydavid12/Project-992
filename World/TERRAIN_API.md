@@ -80,7 +80,7 @@ Styles (detail and material together): `alpine, norway, iceland, lava, limestone
 
 **Detail bands.** One watertight adaptive mesh, no plane backdrop. Cell size grows with distance from the road (or `focus` [[x,y],...] camera points). Small relief fades in over 20-35 m and medium relief over 120-200 m, so there is no line where bands meet.
 Distance from the camera path (m) and cell size (m):
-| final | <5: 0.25 | <14: 0.5 | <36: 1 | <110: 2 | <340: 4 | <1000: 8 | <2600: 16 | beyond: 32 |
+| final | <5: 0.25 | <14: 0.5 | <36: 1 | <100: 2 | <260: 4 | <800: 8 | <2000: 16 | beyond: 32 |
 |---|---|---|---|---|---|---|---|---|
 | draft | <7: 0.5 | <18: 1 | <60: 2 | <200: 4 | <700: 8 | <2000: 16 | beyond: 32 | |
 
@@ -114,4 +114,10 @@ Materials: `T.material(style, step=None)` and `W.material(kind, tint=None)`. Col
 Aerial haze is not included: the scene must add it, or distant land looks too close.
 
 ## Status
-@@
+Measured 2026-12-24 with 1 thread on the shared 4-core machine, whole scene including road, cover and scans.
+- Peak memory at final quality, 1000x500: alps 1.58 GB, fjord with water 1.80 GB (1 sample, denoised, after the last trim). Dunes 1.49 GB and lava 1.76 GB were measured before that trim. **The 1.5 GB target is missed except for dunes.** Draft peaks were 1.4-1.6 GB.
+- Final build 35-81 s with cached macro fields; a cold mountain field takes about 15-20 s. Renders at 1000x500, 28 samples: 230-480 s.
+- Loop: heights one lap apart agree within 1 mm; tile seam 0.3 mm; sea at t and t+60 agree to rounding. A draft fjord frame at the start and one lap plus 60 s later differed by 0.7 % of mean brightness.
+- Rendered: mountains, fjord, lava_coast, dunes, ocean/fjord water, ground_cover, scans.
+- **Not rendered:** river, waterfall, lake, cliff, basalt_columns, floating_rock, snow_field, hills, plain, beach and cliff coasts, tunnels, bridges, ploughed snow banks. Moving water has not been watched as a clip.
+- Known faults: tall cuts right beside the road still look like vertical folds; far slopes are bare until trees are planted; large lava boulders are too rounded.

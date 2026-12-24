@@ -11,7 +11,7 @@ class Field:
     def __init__(self, x0, y0, cell, z, layers=None):
         self.x0, self.y0, self.cell = float(x0), float(y0), float(cell)
         self.z = np.asarray(z, float)
-        self.layers = dict(layers or {})
+        self.layers = {k: np.asarray(v, np.float32) for k, v in (layers or {}).items()}
 
     @property
     def size(self):
@@ -91,7 +91,7 @@ def _cached(fn):
         path = os.path.join(d, f"{fn.__name__}_{hashlib.sha1(key.encode()).hexdigest()[:16]}.npz")
         try:
             with np.load(path) as f:
-                return Field(*f["head"], f["z"], {n[2:]: f[n].astype(float) for n in f.files if n[:2] == "L_"})
+                return Field(*f["head"], f["z"], {n[2:]: f[n] for n in f.files if n[:2] == "L_"})
         except Exception:
             pass
         r = fn(*a, **k)
