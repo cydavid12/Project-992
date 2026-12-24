@@ -277,10 +277,11 @@ def surface_attrs(surf, s, u):
     at = surf.attributes(s, u)
     at["cover"], at["link"] = surf.c.lerp(surf.tunnel_w, s), surf.c.lerp(surf.link, s)
     seam = np.full(s.shape, 9.0)
-    for q in surf.strips[1:]:
+    for p, q in zip(surf.strips, surf.strips[1:]):
+        shut = 1 - smooth((surf.c.lerp(p["R"] - p["L"], s) - .3) / .5)   # no joint beside a lane that has closed
         l, r = surf.c.lerp(q["L"], s), surf.c.lerp(q["R"], s)   # sits on the first mesh column inside the lane
         n = max(3, math.ceil(float((q["R"] - q["L"]).max()) / (.25 if q["kind"] == "lane" else .8)))
-        seam = np.minimum(seam, np.abs(u - l - (r - l) / n))
+        seam = np.minimum(seam, np.abs(u - l - (r - l) / n) + .1 * shut)
     at["seam"] = seam
     return at
 

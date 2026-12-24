@@ -197,7 +197,7 @@ class Clip:
                     if time.time() - told > self.run.args.report:
                         told = time.time()
                         n, sec = sum(e["event"] == "frame" for e in self.events()[start:]), self.seconds()
-                        say(f"{self.slug} {self.name}: {n} of {len(todo)} frames" + (f", {sec:.1f} s each, about {self.run.hours_left() + (0 if self.run.args.base_only else self.run.event_hours()[1]):.1f} h left in all" if sec else ", building the scene"))
+                        say(f"{self.slug} {self.name}: {n} of {len(todo)} frames" + (f", {sec:.1f} s each, about {self.run.hours_left() + (0 if self.run.args.base_only else self.run.event_hours()[1]):.1f} h of rendering left in all" if sec else ", building the scene"))
             finally:
                 stop(p)
         return {0: None, 75: "restarting to free memory"}.get(rc, f"Blender ended with code {rc} after {time.time() - t0:.0f} s")
@@ -284,7 +284,7 @@ class Clip:
             joins = {int(c["after_last"].rsplit(" ", 1)[1]) for c in self.meta["clips"].values() if c["after_last"]}
             self.save_joins([f for f in joins if f in self.wanted])
         times = [e for e in self.events() if e["event"] == "frame"]
-        pc.write_json(self.done_file, dict(bytes=os.path.getsize(self.video), frames=self.frames, rendered=len(self.wanted), interpolated=sum(len(j) > 3 for j in jobs), **self.result(), assemble_seconds=round(time.time() - t0, 1),
+        pc.write_json(self.done_file, dict(bytes=os.path.getsize(self.video), size=list(self.run.size), frames=self.frames, rendered=len(self.wanted), interpolated=sum(len(j) > 3 for j in jobs), **self.result(), assemble_seconds=round(time.time() - t0, 1),
                                            frame_seconds=self.seconds(), peak_gb=max((x["peak_gb"] for x in times), default=None)))
         if not self.run.args.save_frames:
             shutil.rmtree(self.frames_dir)
@@ -743,17 +743,39 @@ class Run:
                     total += n * (c.seconds() or (statistics.mean(known[s]) if known[s] else statistics.mean(overall) if overall else 0))
         return total / 3600
 
+    def between_hours(self, clips):
+        """Making the pictures between and encoding, for clips not finished yet. From finished clips of this size, else from the timed picture; None if neither."""
+        every = [c for cs in self._clips.values() for c in cs.values()] + [e for es in self._events.values() for e in es]
+        done = [d for c in every if type(c) is not Patch and (d := c.done()) and d.get("size") == list(self.size) and d["interpolated"]]
+        one = pc.read_json_or(os.path.join(WORK, "between.json"), {})
+        if done:
+            each = sum(d["assemble_seconds"] for d in done) / sum(d["interpolated"] for d in done)
+        elif one.get("size") == list(self.size):
+            each = one["seconds"] / self.args.workers     # several at once, on processor cores that rendering no longer uses
+        else:
+            return None
+        total = 0
+        for c in clips:
+            if not c.done():
+                share = c.size[0] * c.size[1] / (self.size[0] * self.size[1])
+                have, first = (c.have, c.f0) if type(c) is Patch else (set(c.wanted), 0)
+                total += share * sum((first + f) % c.count not in have for f in range(c.frames)) * (2 if type(c) is Patch else 1)   # a patch is also compared
+        return total * each / 3600
+
     def estimate(self):
         measured = [s for s, cs in self._clips.items() if any(c.seconds() for c in cs.values())]
         left = sum(len(c.missing()) for cs in self._clips.values() for c in cs.values())
         say(f"estimate: {left} frames to render in {len(self._clips)} places, about {self.hours_left():.1f} h of rendering at {self.size[0]}x{self.size[1]}")
         frames, hours, number, known = self.event_hours()
-        both = self.hours_left() + hours
-        print(f"  base   {left} frames, {self.hours_left():.1f} h: the loops and tunnel clips; the wallpaper is complete with these\n"
-              f"  events {frames} frames, {hours:.1f} h: {number} optional clips, can be added at any time ({'partly measured' if known else 'not measured: from the base frame time and the size of each picture part'})\n"
-              f"  both   {both:.1f} h", flush=True)
+        mix = [self.between_hours(cs) for cs in ([c for x in self._clips.values() for c in x.values()], [e for x in self._events.values() for e in x])]
+        base, events = self.hours_left() + (mix[0] or 0), hours + (mix[1] or 0)
+        both = base + events
+        print(f"  base   {left} frames, {base:.1f} h: the loops and tunnel clips; the wallpaper is complete with these\n"
+              f"  events {frames} frames, {events:.1f} h: {number} optional clips, can be added at any time ({'partly measured' if known else 'not measured: from the base frame time and the size of each picture part'})\n"
+              f"  both   {both:.1f} h, " + ("of which making and encoding the pictures between: base %.1f h, events %.1f h" % tuple(mix) if None not in mix else
+                                         "WITHOUT the pictures between, whose time has not been measured here yet"), flush=True)
         print(f"  Measured here: {', '.join(measured) or 'nothing'}. The other places are ASSUMED to cost the same; heavier ones take longer.\n"
-              "  Not included: building scenes, interpolation and encoding, and slowing down when the Mac gets hot (a MacBook Air has no fan).\n"
+              "  Not included: building scenes, and slowing down when the Mac gets hot (a MacBook Air has no fan).\n"
               "  The figure corrects itself while rendering.", flush=True)
 
     def time_one(self, slug):
@@ -764,6 +786,7 @@ class Run:
         t = time.time()
         made = interp.between(a, b)
         t = time.time() - t
+        pc.write_json(os.path.join(WORK, "between.json"), dict(size=list(self.size), seconds=round(t, 2)))
         err, mix = (float(np.sqrt(np.mean((x - true) ** 2))) for x in (made, (a.rgb + b.rgb) / 2))
         import OpenImageIO as oiio
         sheet = np.concatenate([true, made, np.clip(np.abs(made - true) * 4, 0, 1)], 0)
@@ -910,7 +933,7 @@ def packages():
 
 def helper_env():
     """Environment for scripts that call `python3` or need Pillow and SciPy: this Python, with the project's packages."""
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [pc.PACKAGES, os.environ.get("PYTHONPATH")])))
+    env = dict(os.environ, BLENDER=find_blender(), PYTHONPATH=os.pathsep.join(filter(None, [pc.PACKAGES, os.environ.get("PYTHONPATH")])))
     if MAC:
         folder = os.path.join(WORK, "bin")                # Apple's own python3 lacks numpy; scenes that call `python3` get Blender's instead
         os.makedirs(folder, exist_ok=True)
@@ -923,23 +946,13 @@ def helper_env():
 
 
 def make_plants(env, log):
-    """Reduces the plant scans to light meshes, as World/VEGETATION_API.md describes. Each plant once; needs Blender for the trees."""
-    tool, out = os.path.join(PROJECT, "World", "vegetation_scans.py"), os.path.join(PROJECT, "cache", "vegetation")
-    for names, steps, sign in ((("fir_tree_01", "pine_tree_01", "fir_sapling_medium", "island_tree_01"), ("fetch", "split", "tex", None, "clean"), "{}_0.npz"),
-                               (("grass_medium_01", "fern_02", "moss_01", "shrub_01", "shrub_02"), ("fetch", "tex", "parts"), "parts_{}.npz")):
-        for a in names:
-            if os.path.isfile(os.path.join(out, sign.format(a))) and os.path.isfile(os.path.join(out, a + "_alpha.png")):
-                continue
-            say(f"preparing plant scan {a}")
-            for step in steps:
-                if step is None:
-                    rc = run_blender(tool, [a], log)
-                else:
-                    with open(log, "w") as f:
-                        rc = subprocess.run([sys.executable, tool, step, a], stdout=f, stderr=f, env=env).returncode
-                if rc:
-                    with open(log, errors="replace") as f:
-                        return f"plant scan {a}, step {step or 'reduce'}: " + (f.read().strip().splitlines() or ["no message"])[-1]
+    """Prepares the scanned plants with World/vegetation_setup.sh; finished species are skipped there."""
+    say("preparing scanned plants: about 1.9 GB to download the first time, 257 MB stay")
+    with open(log, "w") as f:
+        rc = subprocess.run(["/bin/bash", os.path.join(PROJECT, "World", "vegetation_setup.sh"), sys.executable], stdout=f, stderr=f, env=env, stdin=subprocess.DEVNULL).returncode
+    if rc:
+        with open(log, errors="replace") as f:
+            return "scanned plants: " + "; ".join(f.read().strip().splitlines()[-3:] or ["no message"])
 
 
 def fetch(run):
@@ -1083,7 +1096,7 @@ def arguments(argv=None):
     a.add_argument("--size"); a.add_argument("--samples", type=int); a.add_argument("--device", choices=("CPU", "METAL"))
     a.add_argument("--quality", default="final", choices=("draft", "final"))
     a.add_argument("--reserve-gb", type=float, default=15); a.add_argument("--memory-gb", type=float, default=round(memory_total() * .7, 1), help="restart Blender above this")
-    a.add_argument("--workers", type=int, default=max(1, min(4, (os.cpu_count() or 2) - 2))); a.add_argument("--report", type=float, default=120, help="seconds between progress lines")
+    a.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2, int(memory_total() / 2.5)))); a.add_argument("--report", type=float, default=120, help="seconds between progress lines")
     return a.parse_args(argv)
 
 

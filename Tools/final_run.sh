@@ -101,7 +101,7 @@ elif ! command -v ffmpeg >/dev/null 2>&1 && [ "$(uname -s)" != Darwin ]; then
 else
   imp="$("$swift" build --package-path "$root/MacApp" --show-bin-path 2>/dev/null || true)/p992-import"
   [ -x "$imp" ] && export P992_IMPORT="$imp"
-  item e2e-render 3000 "Tiny end-to-end render, pack and import on the CPU" -- "$bpython" Tools/pack_selftest.py "$work/e2e"
+  item e2e-render 3000 "Tiny end-to-end render, pack and import on the CPU" -- "$bpython" Tools/pack_selftest.py "$work/e2e" full
 fi
 
 P992_STARTED="$started" P992_SECONDS=$(( $(date +%s) - t0 )) P992_REHEARSAL=$rehearsal "$python" Tools/validate_report.py "$work" "$result" || {

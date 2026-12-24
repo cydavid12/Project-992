@@ -229,3 +229,24 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 21:52 UTC: lib/people2 merged. Verdict: convincing at night and in rain from about 10 m; in daylight use beyond about 15 m or in motion blur (stiff hands, spiky loose hair, plain faces close up). Seeds changed: scenes with hand-picked seeds need a look.
 - 21:55 UTC: Dubai first hero viewed (loc/dubai, session still working): the most photographic city so far; use it as the reference for light, haze, traffic density and motion blur. Minor: right tower base has large plain cream panels, road a little too smooth.
 - 21:58 UTC: tunnel mouths merged (World/tunnel_mouth.py): rock_cut, hillside, dune, street, sea_wall kits, exposure curve, weather thinning. Viewed: good; Alps, Dubai, Nocturne, New York best; Tokyo and Miami side walls plain. Every location's second pass must use them (TUNNEL_API.md, "Mouths") and render the exposure change, which was only checked by numbers.
+
+## 22:03 UTC
+- w26 vegetation done (sheet viewed): spruce roadside, snowy forest, palms and cypress slope good; lawn patchy, close verge fair; memory 3.6 GB for a dense forest road, over target. Run World/vegetation_setup.sh once per machine (script not yet proven from empty).
+- All five shared library jobs are finished. Second passes running: buildings2, traffic2, supercars2, showpieces, craft; local: events in the render tool, shared faults.
+- 22:08 UTC: user: "create every feature". lib/appfeatures (cloud) owns MacApp (not build.sh), Sources/P992Core and tests: trip log, drive modes, photo mode, looks, lens effects, parallax, corner display, shortcuts, screen saver, second display, ambience timer. All live in the app, no extra footage.
+
+## 22:15 UTC
+- loc/dubai first version merged and viewed: best city so far; tunnel mouth and street stills also strong. Memory over budget: 6.6-7.0 GB loop, 8.9 GB arrival, 8.5 GB hero; the car itself is most of it (about 4 GB+): the car needs a lighter chase version. Added a stray profiler wheel to the repository root: removed, *.whl now ignored.
+- Second pass list for Dubai: memory, plain pale tower upper right, too-clean paving, plain cabinet, dust on car, spec events (metro is in; jet-wing flyer, fountain, sandstorm later), new tunnel mouths and themed links.
+- 22:20 UTC: started lib/ambient (living-world details, camera look), lib/chasecar (light chase version of the Porsche), lib/heroes2, loc/dubai2.
+- 22:26 UTC: loc/iceland first version merged (seam 0.17/255, 449-609 s per 1280x832 frame, 5.95 GB). Verdict: mood excellent; basalt cliff looks like battlements, far mountains cut-out, surf flat. Second pass on loc/iceland2.
+
+## 22:36 UTC
+- Shared faults fixed at source (list in Shared/LOCATION_WORKER.md); no location re-rendered with them yet. Far peaks still clay-like: needs rock structure in World/terrain (next shared job).
+- Render tool with events done: one command Tools/setup-mac.sh; the user was given `--check` as an optional trial (app build + timing).
+- 22:42 UTC: lib/buildings2 merged: clear gains (shops, theatre, station, Miami and Amalfi clutter); Alps and Miami wear still mild. Elysium first hero viewed (session still working): floating masses, waterfall and light very strong; weak: cloud sea too solid like snow, left verge flat, far layer banded, cascade foam streaks coarse.
+- 22:47 UTC: user: 'real stores and locations looking insane'. lib/stores (cloud): hero stores with full interiors, landmark pieces from checked facts, optional local sign override (cache/signs, never committed). Real brands stay out: the brief asks for original lettering and the repository is public; the user was told.
+
+## 22:45 UTC: PLAN LIMIT WAS HIT at about 22:04 UTC (window 17:40-22:40). Every worker stopped mid-task; work on branches is saved.
+- Resumed at 22:45 by message in the same sessions: all location sessions, second passes, libraries in progress, and the local far-mountain worker. Next reset is about 03:40 UTC.
+- At full swarm the window lasted about two hours of the five. Expect the same again.

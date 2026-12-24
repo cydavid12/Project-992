@@ -5,7 +5,7 @@
   {
    "id": "iceland-geometry",
    "kind": "procedural geometry and materials",
-   "file": "recipe.py",
+   "file": "land.py, stage.py, surf.py, air.py",
    "author": "Project 992",
    "licence": "original work"
   },
@@ -18,7 +18,50 @@
    "note": "South-coast-inspired. Not a survey of any real road or place."
   }
  ],
- "third_party_assets": [],
+ "third_party_assets": [
+  {
+   "id": "belfast_sunset_puresky",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/belfast_sunset_puresky",
+   "use": "cloud detail"
+  },
+  {
+   "id": "rock_moss_set_01",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/rock_moss_set_01",
+   "use": "roadside rocks"
+  },
+  {
+   "id": "rock_moss_set_02",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/rock_moss_set_02",
+   "use": "roadside rocks"
+  },
+  {
+   "id": "coast_rocks_01",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/coast_rocks_01",
+   "use": "shore rocks"
+  },
+  {
+   "id": "boulder_01",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/boulder_01",
+   "use": "shore rocks"
+  },
+  {
+   "id": "dark_rock",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/dark_rock",
+   "use": "ground"
+  },
+  {
+   "id": "marble_cliff_05",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/marble_cliff_05",
+   "use": "ground"
+  }
+ ],
  "recordings": [],
  "references": [
   {
