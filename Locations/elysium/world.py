@@ -81,15 +81,15 @@ class Land:
 def mass(radius, up, down, seed, nu=460, nt=70, nb=230):
     """A torn-off piece of mountain: cliffed rim, uneven top, underside of hanging ribs. Top of the rim is about z=0."""
     a = np.arange(nu) * TAU / nu; ca, sa = np.cos(a)[:, None], np.sin(a)[:, None]
-    R = radius * (1 + .34 * fbm(ca * 1.1 + 3, sa * 1.1, 4, seed=seed) + .10 * fbm(ca * 5, sa * 5, 4, seed=seed + 1))
+    R = radius * (1 + .46 * fbm(ca * 1.1 + 3, sa * 1.1, 4, seed=seed) + .10 * fbm(ca * 5, sa * 5, 4, seed=seed + 1))
     r = np.linspace(0, 1, nt)[None, 1:] ** .8; x, y = R * r * ca * 1.25, R * r * sa
     rid = fbm(x / radius * 1.7, y / radius * 1.7, 6, seed=seed + 2, ridged=True); soft = fbm(x / radius * 1.2, y / radius * 1.2, 4, seed=seed + 3)
     top = up * (.75 * np.maximum(rid + .25, 0) ** 1.3 + .5 * (soft + .2)) * (1 - r ** 3) - .05 * radius * r ** 5
     q = np.linspace(0, 1, nb)[None, 1:]                                # 0 rim .. 1 lowest point
-    rho = np.cos(q * np.pi / 2) ** (.62 + .25 * fbm(ca * 1.5, sa * 1.5, 3, seed=seed + 4)); rho = rho * (1 - .0 * q) + 1e-3
-    X, Y = R * rho * ca * 1.25, R * rho * sa
-    ribs = fbm(X / radius * 2.4, Y / radius * 2.4, 6, seed=seed + 6, ridged=True); lump = fbm(X / radius * 1.05, Y / radius * 1.05, 4, seed=seed + 7)
-    Z = top[:, -1:] * (1 - q) - down * (np.sin(q * np.pi / 2) ** 1.25) * (.62 + .55 * lump + .34 * ribs * smooth(.08, .45, q))
+    p = np.clip(.62 + .75 * fbm(ca * 1.3 + 9, sa * 1.3, 3, seed=seed + 4), .28, 1.25); rho = (1 - q) ** p + 1e-3; g_ = np.random.default_rng(seed); lean = g_.uniform(-.55, .55, 2) * radius
+    X, Y = R * rho * ca * 1.25, R * rho * sa; X0, Y0 = X, Y; X, Y = X + lean[0] * q ** 1.6, Y + lean[1] * q ** 1.6
+    ribs = fbm(X0 / radius * 2.4, Y0 / radius * 2.4, 6, seed=seed + 6, ridged=True); lump = fbm(X0 / radius * 1.05, Y0 / radius * 1.05, 4, seed=seed + 7)
+    Z = top[:, -1:] * (1 - q) - down * (q ** .92) * (.62 + .55 * lump + .34 * ribs * smooth(.08, .45, q))
     v = np.concatenate([np.stack([x, y, top], -1), np.stack([X, Y, Z], -1)], 1); m = v.shape[1]; v = v.reshape(-1, 3)
     v = np.r_[v, [[0, 0, top[:, 0].mean()], [0, 0, Z[:, -1].mean()]]]; k = np.arange(nu) * m; k2 = np.roll(k, -1); c, b = len(v) - 2, len(v) - 1
     F = [np.concatenate([np.stack([k, k2, np.full(nu, c)], 1)[:, [2, 0, 1]], np.stack([k2 + m - 1, k + m - 1, np.full(nu, b)], 1)])]
@@ -127,9 +127,11 @@ def masses(col, land, quality):
     meshes = []
     for i, md in enumerate(data):
         ob = md.build(col, f"ELY_mass{i}", mat, sharp_deg=32); meshes.append(ob.data); bpy.data.objects.remove(ob)
+    from cave import tint
+    tones = [tint(mat, "ELY_Rock_a", (.62, .62, .63)), tint(mat, "ELY_Rock_b", (.85, .82, .78)), tint(mat, "ELY_Rock_c", (.50, .51, .54))]      # basalt, granite, dark basalt
     for i, (x, y, z, k, sc, a) in enumerate(MASSES):
         ob = bpy.data.objects.new(f"ELY_Mass_{i:02d}", meshes[k]); ob.location = (c[0] + x, c[1] + y, z); ob.scale = (sc,) * 3; ob.rotation_euler.z = a
-        col.objects.link(ob); objs.append((ob, data[k]))
+        col.objects.link(ob); objs.append((ob, data[k])); ob.material_slots[0].link = "OBJECT"; ob.material_slots[0].material = tones[i % 3]
     return objs
 
 
@@ -189,11 +191,11 @@ def cloud_sea(col, land, quality):
 
 def cloud_material():
     m = bpy.data.materials.new("ELY_Cloud"); m.use_nodes = True; t = m.node_tree; N, ln = t.nodes, t.links.new
-    b = N["Principled BSDF"]; b.inputs["Base Color"].default_value = (.93, .935, .95, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
+    b = N["Principled BSDF"]; b.inputs["Base Color"].default_value = (.86, .87, .89, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
     b.subsurface_method = "BURLEY"; b.inputs["Subsurface Weight"].default_value = 1; b.inputs["Subsurface Radius"].default_value = (1, 1, 1.05); b.inputs["Subsurface Scale"].default_value = 14.
     # light that has wandered through the cloud: brighter heads, blue-grey creases
     at = N.new("ShaderNodeAttribute"); at.attribute_name = "deep"
-    e = N.new("ShaderNodeMix"); e.data_type = "RGBA"; ln(at.outputs["Fac"], e.inputs[0]); e.inputs[6].default_value = (.052, .066, .092, 1); e.inputs[7].default_value = (.17, .18, .20, 1)
+    e = N.new("ShaderNodeMix"); e.data_type = "RGBA"; ln(at.outputs["Fac"], e.inputs[0]); e.inputs[6].default_value = (.012, .018, .030, 1); e.inputs[7].default_value = (.045, .050, .058, 1)
     ln(e.outputs[2], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.
     tc = N.new("ShaderNodeNewGeometry"); bump = None
     for sc, d, w in ((.028, 9., 5.), (.11, 3., 5.)):

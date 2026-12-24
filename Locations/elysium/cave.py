@@ -27,7 +27,7 @@ WINDOWS = [(86.5, 95.5), (99., 109.), (112.5, 121.), (125., 135.5), (139., 146.5
 def window(s):
     e = np.zeros_like(s)
     for a, b in WINDOWS:
-        t = (s - (a + b) / 2) / ((b - a) / 2); e = np.maximum(e, 4.7 * np.clip(1 - np.abs(t) ** 3.2, 0, 1) ** .55)
+        t = (s - (a + b) / 2) / ((b - a) / 2); e = np.maximum(e, 5.5 * np.clip(1 - np.abs(t) ** 3.2, 0, 1) ** .55)
     return e
 
 
@@ -115,3 +115,24 @@ def roots(col, ax, s0, s1, seed=3, count=170, face=None):
         for _ in range(g.integers(1, 4)):
             j = g.integers(4, n - 12); L = g.integers(8, n - j); d = np.cumsum(g.normal(0, .035, (L, 3)), 0); d[:, 2] = -np.abs(d[:, 2]) * .4; strand(P[j:j + L] + d * np.linspace(0, 1, L)[:, None] * 2, r * .5, .004)
     ob = bpy.data.objects.new("ELY_Roots", cu); col.objects.link(ob); cu.materials.append(bark()); return ob
+
+
+def parapets(col, S, s0, s1):
+    """Low barrier of the dark span: squat dressed posts with one thick stone beam, so the drop stays in view."""
+    g = np.random.default_rng(8); V, F = [], []
+
+    def block(c, yaw, sx, sy, sz, ch=.025):
+        n = sum(len(v) for v in V); p = []
+        for z, k in ((0, 0), (sz - ch, 0), (sz, ch)):
+            for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                p.append((a * (sx / 2 - k), b * (sy / 2 - k), z))
+        p = np.array(p) + g.normal(0, .006, (12, 3)); c_, s_ = math.cos(yaw), math.sin(yaw); V.append(np.c_[p[:, 0] * c_ - p[:, 1] * s_, p[:, 0] * s_ + p[:, 1] * c_, p[:, 2]] + c)
+        f = [(0, 3, 2, 1), (8, 9, 10, 11)]; f += [(r * 4 + i, r * 4 + (i + 1) % 4, r * 4 + 4 + (i + 1) % 4, r * 4 + 4 + i) for r in (0, 1) for i in range(4)]; F.append(np.array(f) + n)
+    for side in (-1, 1):
+        n = round((s1 - s0) / 3.2); q = np.linspace(s0, s1, n + 1)
+        for i, s in enumerate(q):
+            e = S.side("left" if side < 0 else "right", float(s)); u = side * (float(e["shoulder"]) + .42); fr = S.frame(float(s)); p = np.array(S.point(float(s), u)); block(p - [0, 0, .5], float(fr["yaw"]), .34, .42, 1.12 + g.normal(0, .008))
+            if i < n:
+                m = (s + q[i + 1]) / 2; p = np.array(S.point(float(m), u)); y = float(S.frame(float(m))["yaw"]); block(p + [0, 0, .27 + g.normal(0, .006)], y, .24, q[i + 1] - s - .30, .25)
+    md = T.MeshData(np.concatenate(V), np.concatenate(F)); o = np.ones(len(md.verts)); md.attrs = dict(rock=o, moss=0 * o, grass=0 * o, scree=0 * o, sand=0 * o, snow=0 * o, wet=.2 * o)
+    return md.build(col, "ELY_Parapet", tint(T.material("floating"), "ELY_Basalt", (.52, .53, .55)), smooth_shade=False)

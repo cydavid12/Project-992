@@ -18,6 +18,7 @@ LANE, SHOULDER = 3.4, .55
 T_IN, T_OUT = 62., 168.            # mouths of the passage and the cavern
 B_IN, B_OUT = 338., 436.          # bridge ends
 START = -36.                       # road station of clip frame 0
+MEET = 640.                        # road station of the oncoming car at frame 0
 JOIN = 256.                        # road station of loop frame 720, where the arrival joins
 CLOUD = -62.                       # mean top of the cloud sea
 # (length, turn in degrees, ease) : clothoid-like bends, solved below so that the lap closes
@@ -69,7 +70,7 @@ def segment(tunnel=True, **over):
          "shoulder": SHOULDER, "bank": "auto", "speed_limit": 16., "surface": "asphalt_worn", "marking_style": "eu", "drain_spacing": 0, "studs": False, "seed": 18,
          "patches": {"per_km": 5},
          "edges": {"left": {"kerb": "none", "verge": 1.0}, "right": {"kerb": "none", "verge": 1.0}},
-         "barriers": [{"type": "stone", "side": "right", "s0": 86., "s1": 146.}, {"type": "stone", "side": "right", "s0": 206., "s1": 326.}, {"type": "stone", "side": "right", "s0": 450., "s1": 560.}], "bridges": [{"type": "masonry", "s0": B_IN, "s1": B_OUT, "ground": -90., "rail": "stone"}],
+         "barriers": [{"type": "stone", "side": "right", "s0": 86., "s1": 146.}, {"type": "stone", "side": "right", "s0": 206., "s1": 326.}, {"type": "stone", "side": "right", "s0": 450., "s1": 560.}], "bridges": [{"type": "masonry", "s0": B_IN, "s1": B_OUT, "ground": -90., "rail": None}],
          "tunnels": []}
     d.update(over)
     return d
@@ -96,12 +97,24 @@ def spec(surf):
             "speed_limit": 30., "tunnel": tun}
 
 
+def rim(sc, i, toward, turn=0.):
+    """A point on the edge of floating mass i, on the side that faces `toward`."""
+    import numpy as np
+    ob, md = sc.masses[i]; v, n = md.verts, md.normals(); d = np.asarray(toward)[:2] - np.array(ob.location)[:2]; a = math.atan2(d[1], d[0]) + turn; b = a - ob.rotation_euler.z
+    ok = np.flatnonzero(n[:, 2] > .55); q = v[ok, :2] @ [math.cos(b), math.sin(b)]; side = np.abs(v[ok, :2] @ [-math.sin(b), math.cos(b)]); j = ok[np.argmax(q - 3 * side)]
+    p = v[j] * ob.scale[0]; c, s = math.cos(ob.rotation_euler.z), math.sin(ob.rotation_euler.z); return np.array([p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]) + np.array(ob.location), a
+
+
 def place_falls(sc):
     """Falling water: from the rims of floating masses, and one stream at the head of the basin left of the bridge."""
     from world import CLOUD
     F, L = sc.falls, sc.L; c = L.P[:, :2].mean(0); b = L.basin if hasattr(L, "basin") else None
     m = b["mid"]; top = m[:2] + b["left"] * 78 + b["along"] * 4; z = float(sc.terr.height(*(m[:2] + b["left"] * 104 + b["along"] * 4)))
     F.add("ELY_Fall_basin", (top[0], top[1], z - .6), 5., z - CLOUD + 12, math.atan2(b["along"][1], b["along"][0]), 4., seed=2, speed=15.)
+    for j, (i, turn, w, wind) in enumerate(((0, .55, 13., 34.), (1, -.30, 26., 60.), (2, .5, 30., 80.), (3, .2, 12., 30.), (7, .35, 11., -30.), (12, -.4, 13., 35.), (13, .2, 24., 50.), (10, .3, 20., -45.))):
+        if not hasattr(sc, "masses"):
+            break
+        p, a = rim(sc, i, m, turn); out = np.array([math.cos(a), math.sin(a)]); F.add(f"ELY_Fall_{i}", (p[0] + out[0] * 1.5, p[1] + out[1] * 1.5, p[2] + .3), w, p[2] - CLOUD - 10, a + math.pi / 2, wind, seed=20 + j, speed=20.)
 
 
 if __name__ == "__main__":

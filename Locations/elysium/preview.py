@@ -12,7 +12,7 @@ scene._paths(); import common, world, terrain, plants, road_build, cave, sky_ble
 def timed(mod, name):
     fn = getattr(mod, name)
     def g(*k, **w):
-        t0 = time.time(); r_ = fn(*k, **w); print("  %-12s %.0f s" % (name, time.time() - t0)); return r_
+        t0 = time.time(); r_ = fn(*k, **w); print("  %-12s %.0f s, now %.1f GB, peak %.1f GB" % (name, time.time() - t0, int(open("/proc/self/statm").read().split()[1]) * 4096 / 1e9, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6)); return r_
     setattr(mod, name, g)
 
 
@@ -31,6 +31,18 @@ def cached(quality="draft", *k, **w):
     bpy.context.scene.collection.children.link(dst.collections[0]); return None, None, {}
 
 
+import pickle, vegetation_plants                       # plant meshes kept the same way
+_make = vegetation_plants.make
+
+
+def make(*k):
+    q = "/tmp/p992_veg_%s.pkl" % "_".join(map(str, k))
+    if not os.path.exists(q):
+        t0 = time.time(); pickle.dump(_make(*k), open(q + ".part", "wb")); os.replace(q + ".part", q); print("  plant", *k, "%.0f s" % (time.time() - t0))
+    return pickle.load(open(q, "rb"))
+
+
+vegetation_plants.make = make
 common.build_car = cached; timed(common, "build_car")
 s = scene.Scene(a.clip, a.track, a.q, tuple(a.skip.split(","))); sc = s.sc; r = sc.render
 print("BUILD %.0f s" % (time.time() - t), "tris", sum(len(m.polygons) for m in bpy.data.meshes) // 1000, "k faces")
@@ -38,7 +50,8 @@ r.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = a.spp; sc.cyc
 r.resolution_x, r.resolution_y, r.resolution_percentage = a.w, round(a.w * .65 / 2) * 2, 100; r.use_persistent_data = True
 if a.jpg:
     r.image_settings.file_format = "JPEG"; r.image_settings.quality = a.jpg
-for f in a.frames.split(","):
+top = sorted(bpy.data.meshes, key=lambda m: -len(m.polygons))[:14]; print("BIG", [(m.name, len(m.polygons) // 1000) for m in top]); print("IMAGES", sorted([(i.size[0] * i.size[1] * i.channels * (4 if i.is_float else 1) // 10 ** 6, i.name) for i in bpy.data.images])[-10:])
+for f in a.frames.split(",") if a.frames != "-" else []:
     f = int(f); s.frame(f)
     if a.cam:                                    # x,y,z,tx,ty,tz,lens: look from anywhere
         from mathutils import Vector
