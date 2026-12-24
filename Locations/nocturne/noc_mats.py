@@ -192,6 +192,8 @@ glow = kit.glow
 kit.LIB.update({
     "NOC_Granite": lambda n: blocks(n, 1.25, .52, .012, (.060, .062, .066), .35, .5, .3, .012),
     "NOC_Trim": lambda n: blocks(n, 2.0, 3.0, .008, (.115, .114, .110), .16, .55, .4, .005),
+    "NOC_Pale": lambda n: blocks(n, 1.6, .62, .012, (.30, .285, .25), .14, .7, .5, .006),
+    "NOC_Slate": lambda n: blocks(n, .5, .32, .012, (.055, .066, .070), .3, .5, .4, .01),
     "NOC_Brick": lambda n: blocks(n, .235, .079, .009, (.125, .050, .032), .42, .7, .9, .006),
     "NOC_Flag": lambda n: blocks(n, .92, .62, .007, (.105, .104, .102), .22, .6, .3, .004, wet="concrete"),
     "NOC_Sett": lambda n: blocks(n, .20, .125, .014, (.070, .070, .072), .35, .55, .25, .012, wet="concrete"),

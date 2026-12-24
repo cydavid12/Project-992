@@ -4,7 +4,7 @@ import json, math, os, random, sys
 SCENE = {"api": 1, "weather": ["rain"], "light": ["night"],
          "movers_note": "engine and wagons share one root; vans and cars are rigid; people only stand"}
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-EV = 1.0
+EV = 1.3
 
 
 def _paths():
@@ -52,7 +52,7 @@ class Place:
         k = noc_place.town(col["town"], rnd); arch = noc_place.arches(col["line"], k); k.build(col["town"])
         shops = [q for q in k.lights() if q["kind"] in ("shop_spill", "fascia") and q["pos"][2] < 6 and 285 < q["pos"][1] < 555 and -20 < q["pos"][0] < 8]
         posts = noc_place.post(col["street"]); noc_place.clutter(col["street"], rnd); noc_place.bridge(col["town"])
-        buildings.set_env(hour=0.6, wet=.85, snow=0., grime=.75, gain=1.6)
+        buildings.set_env(hour=0.6, wet=.85, snow=0., grime=.75, gain=2.4)
         for i, s in enumerate((-1, 1)):
             o = bpy.data.objects.new("NOC_LapCopy%d" % s, None); o.instance_type, o.instance_collection = "COLLECTION", self.lap; o.location.y = s * self.P; sc.collection.objects.link(o)
         # ---- car and camera
@@ -65,12 +65,12 @@ class Place:
         cars = [o for o in ccol.all_objects if o.type == "MESH"]
         # ---- life
         lib = traffic.Library(self.live, "nocturne", "final", gain=1.4); self.traffic = []
-        v = self.P / 60.
+        v = self.P / 60.; final = quality == "final"
         for i, (kind, d_, y, lod) in enumerate((("sedan", -8.6, 96., 0), ("van", -12.0, 170., 0), ("taxi_white", -8.6, 262., 0), ("suv", -12.0, 372., 0), ("box_truck", -12.0, 486., 0), ("sedan", -8.6, 590., 0), ("taxi_white", -12.0, 655., 0), ("compact", -8.6, 748., 0))):
-            q = lib.spawn(kind, "on%d" % i, seed=40 + i, lod=lod, wet=1.); q.add_beams(60.); self.traffic.append((q, "on", d_, y - v * 0))
+            q = lib.spawn(kind, "on%d" % i, seed=40 + i, lod=lod if final else 2, wet=1.); q.add_beams(60.); self.traffic.append((q, "on", d_, y - v * 0))
         for i, (kind, d_, tau, gap) in enumerate((("sedan", 0., 2.6, 14.), ("van", -3.4, 5.4, 10.), ("taxi_white", 0., 7.5, 20.))):
-            self.traffic.append((lib.spawn(kind, "lead%d" % i, seed=70 + i, lod=0 if i < 2 else 1, wet=1.), "lead", d_, (tau, gap)))
-        self.van = lib.spawn("van", "parked", seed=11, lod=0, wet=1., paint=(.30, .27, .20)); self.traffic.append((self.van, "parked", 0., plan.VAN))
+            self.traffic.append((lib.spawn(kind, "lead%d" % i, seed=70 + i, lod=(0 if i < 2 else 1) if final else 2, wet=1.), "lead", d_, (tau, gap)))
+        self.van = lib.spawn("van", "parked", seed=11, lod=0 if final else 2, wet=1., paint=(.30, .27, .20)); self.traffic.append((self.van, "parked", 0., plan.VAN))
         spots = []
         for y in np.arange(296., 545., 8.5):
             for s in (1, -1):
@@ -78,7 +78,7 @@ class Place:
                     x = (noc_place.ROW - rnd.uniform(.7, 1.6)) if s > 0 else (noc_place.LEFT + rnd.uniform(.7, 1.6)); n = 2 if rnd.random() < .35 else 1
                     for j in range(n):
                         spots.append((x, y + j * .75 + rnd.uniform(-1, 1) * (n == 1), noc_place.PH, s * math.pi / 2 + rnd.uniform(-.7, .7) + (j * 2.6 if n == 2 else 0)))
-        import people_core
+        spots = spots if final else spots[::7]
         poses = ("wait", "phone", "look", "umbrella", "wait", "chat")
         acts = [people.motion.idle_actor(people.variant(300 + 13 * i, season="autumn", umbrella=i % 3 == 0), p[:3], p[3], poses[i % 6], phase0=(i * .37) % 1) for i, p in enumerate(spots)]
         self.crowd = people.Crowd(acts, self.live, lod=1, wet=.8); self.crowdY = [p[1] for p in spots]
@@ -142,7 +142,7 @@ class Place:
         import noc_place as N
         self.lamps = []; warm, amber, cool = (1., .67, .36), (1., .50, .20), (.76, .88, 1.)
         for i, p in enumerate(posts):
-            self.lamp(f"post{i}", "AREA", p, warm, 330., .42, reach=150.)
+            self.lamp(f"post{i}", "AREA", p, warm, 560., .42, reach=150.)
         for i, (y, use) in enumerate(bents):
             if i % 2 == 0:                                       # pendants in the roadway bays
                 self.lamp(f"pend{i}", "AREA", (self.plan.x_road(y) - 1.7, y, 4.85), amber, 150., .34, reach=120.)
@@ -163,7 +163,7 @@ class Place:
         for i, (x, y, s) in enumerate(((self.plan.EMB, self.plan.MOUTH_OUT, -1), (0., self.plan.MOUTH_IN, 1))):
             for u in (-1, 1):
                 self.lamp(f"portal{i}{u}", "AREA", (x + u * (N.HALF + .97), y + s * .72, 3.8), amber, 75., .3, aim=(0, s * .3, -1), reach=170.)
-        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (18.5, 316., 34.), 5200., (1., .80, .56)), ((26., 300., 12.), (18.5, 316., 40.), 2600., (1., .72, .44)), ((-6., 318., 11.), (18.5, 318., 36.), 1800., (.8, .9, 1.)),
+        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 322., 34.), 5200., (1., .80, .56)), ((26., 300., 12.), (13.5, 322., 40.), 2600., (1., .72, .44)), ((-6., 318., 11.), (13.5, 322., 36.), 1800., (.8, .9, 1.)),
                                        ((-50., 268., 4.), (-62., 312., 36.), 11000., (1., .74, .46)), ((-82., 272., 4.), (-68., 312., 50.), 9000., (1., .80, .54)), ((-36., 290., 10.), (-58., 312., 66.), 7000., (1., .70, .42)))):
             o = self.lamp(f"flood_l{i}", "SPOT", p, c, w, .4, aim=[q - r for q, r in zip(a, p)], reach=620., cone=62, gloss=False)
         from mathutils import Matrix
@@ -194,7 +194,7 @@ class Place:
         for s in (-1, 1): bpy.data.objects["NOC_LapCopy%d" % s].hide_render = deep
         for o, y, e, reach in self.lamps:
             Y = ahead(y); g = (1. - _s(reach * .72, reach, Y - cy)) * _s(-34., -22., Y - cy) * (not deep)
-            o.location.y, o.data.energy, o.hide_render = Y, e * g, g <= 0
+            o.location.y, o.data.energy, o.hide_render = float(Y), float(e * g), bool(g <= 0)
         # vehicles
         for v, kind, lane, a in self.traffic:
             def pose(tt):
@@ -205,13 +205,13 @@ class Place:
                 x, yw = (self.lane(yy, lane))
                 return x, yw, roll
             y0 = pose(t)[1]; sh = ahead(y0, 14.) - y0; on = y0 + sh - cy < 330. and not deep
-            v.show(on)
+            on = bool(on); v.show(on)
             if not on: continue
             for q in (-.5, 0, .5):
                 x, y, roll = pose(t + q / 30.); x2, y2, _ = pose(t + q / 30. + (.05 if kind != "parked" else 0)); h = math.atan2(-(x2 - x), y2 - y) if kind != "parked" else -math.atan(plan.slope(a))
                 v.drive(bf + q, (x, y + sh, 0.), h, distance=(roll % (2 * math.pi * v.R * 40)) if kind != "parked" else 0.)
             near = y0 + sh - cy < 120.
-            for o in v.beams: o.hide_render = not near
+            for o in v.beams: o.hide_render = not bool(near)
             br = float(np.interp(((t + a[0]) % 60) * 60, np.arange(3601), self._br)) if kind == "lead" else 0.
             bl = float((t * 1.5) % 1 < .5)
             v.set_lamps(drl=1. if kind != "parked" else 0., head=float(kind != "parked"), tail=1., brake=br, turn_l=bl if kind == "parked" else 0., turn_r=bl if kind == "parked" else 0., sign=1., interior=0.)
@@ -221,11 +221,11 @@ class Place:
             self.train.location = (AXIS + 2.05, Y0 + 21. * (tt + q / 30.) + (P if t < 10 else 0.), 7.); self.train.keyframe_insert("location", frame=bf + q)
         import traffic; traffic._linear(self.train)
         y = Y0 + 21. * tt + (P if t < 10 else 0.); on = -30. < y - cy + 20 and y - self.trainL - cy < 330. and abs(tt) < 24. and not deep
-        for o in self.train.children_recursive: o.hide_render = not on
+        for o in self.train.children_recursive: o.hide_render = not bool(on)
         # people under the awnings
         self.crowd.pose(int(round(lf)) % plan.FRAMES, frame0=0)
         for q, y in zip(self.crowd.items, self.crowdY):
-            o = q["o"]; Y = ahead(y, 9.); on = Y - cy < 150. and not deep; o.hide_render = not on; o.location.y += Y - y
+            o = q["o"]; Y = ahead(y, 9.); on = Y - cy < 150. and not deep; o.hide_render = not bool(on); o.location.y += Y - y
         self.lighting.update(1., float(self.d["brake"][self.i0 + 2 * f])); self.blink(float(self.d["indicator_l"][self.i0 + 2 * f]))
         self.waves.update(t); self.mats.set_phase(lf)
         sc.frame_set(bf); bpy.context.view_layer.update(); self.shelter.sync()

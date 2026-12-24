@@ -9,7 +9,12 @@ a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:]); t0 = time.time(); os.mak
 import scene
 hwm = lambda: round(int(next(l for l in open("/proc/self/status") if l.startswith("VmHWM")).split()[1]) / 2**20, 2)
 if not os.path.exists(a.track + "/loop.npz"): scene.prepare(a.track)
-L = scene.build(a.clip, a.track, a.quality, a.car); sc = bpy.context.scene; r, cy = sc.render, sc.cycles
+if os.environ.get("PROF"):
+    import cProfile, pstats; pr = cProfile.Profile(); pr.enable()
+L = scene.build(a.clip, a.track, a.quality, a.car)
+if os.environ.get("PROF"):
+    pr.disable(); pstats.Stats(pr).sort_stats("cumtime").print_stats(38)
+sc = bpy.context.scene; r, cy = sc.render, sc.cycles
 r.resolution_x, r.resolution_y, r.resolution_percentage = *[int(v) for v in a.size.split("x")], 100
 cy.samples, cy.adaptive_threshold, cy.use_adaptive_sampling = a.samples, a.threshold, True; cy.debug_use_compact_bvh = True
 r.use_persistent_data = False

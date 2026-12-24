@@ -381,23 +381,23 @@ def town(col, rnd):
     """House rows and landmarks from the shared building library."""
     route = [(*off(y, 0.), 0) for y in range(-60, 861, 20)]
     k = buildings.Kit("noc", seed=1902, route=route)
-    mix = {"granite_block": 3, "press_building": 2, "gothic": 1, "rowhouse": 2, "warehouse": 1}
+    mix = {"granite_block": 3, "press_building": 2, "rowhouse": 2, "warehouse": 1}
     k.street([(ROW, 344., 0), (ROW, 560., 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.35)
     k.street([(ROW, 206., 0), (ROW, 306., 0)], "right", {"granite_block": 2, "press_building": 1, "warehouse": 1}, floors=(4, 6), ground="shop", lit=1.3)
     k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.3)
-    k.add("station", (ROW + 1, 694., 0), buildings.face(ROW + 1, 694., -50, 694.), lod=2)
-    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "gothic": 1, "press_building": 2}, floors=(5, 8), lit=1.3)
-    k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2, "gothic": 1}, floors=(5, 8), lit=1.3)
+    station(col, (ROW + 1, 694.), buildings.face(ROW + 1, 694., -50, 694.))
+    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2}, floors=(5, 8), lit=1.3)
+    k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.3)
     k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.35)
-    k.add("clock_tower", (18.5, 316., 0), buildings.face(18.5, 316., -4., 240.), lod=0, height=50.)
-    k.add("courthouse", (-62., 306., 0), buildings.face(-62., 306., -45., 200.), lod=1, lit=1.2)
+    k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50.)
+    courthouse(col, (-62., 306.), buildings.face(-62., 306., -45., 200.))
     for i in range(9):                                          # second and third rows give the skyline its layers
         for x, h in ((44., (7, 11)), (92., (9, 16))):
             y = 40. + i * 90. + rnd.uniform(-20, 20)
             k.add(rnd.choice(("granite_block", "press_building", "deco_tower" if h[1] > 12 and i % 3 == 0 else "granite_block")), (x, y, 0), buildings.face(x, y, 0, y - 60), floors=rnd.randint(*h), lod=2, lit=1.3)
     for i in range(24):                                         # far bank
         x, y = -352. - rnd.uniform(0, 14), (i + .5) * P / 24
-        st = rnd.choice(("warehouse", "granite_block", "press_building", "granite_block", "gothic")); kw = {} if st == "gothic" else dict(floors=rnd.randint(4, 9))
+        st = rnd.choice(("warehouse", "granite_block", "press_building", "granite_block")); kw = dict(floors=rnd.randint(4, 9))
         k.add(st, (x, y, -.5), buildings.face(x, y, 0, y), lod=2, width=rnd.uniform(24, 32), lit=1.5, **kw)
         if i % 3 == 0:
             k.add(rnd.choice(("press_building", "deco_tower", "granite_block")), (x - 60, y + 12, -.5), buildings.face(x, y, 0, y), lod=3 if i % 2 else 2, floors=rnd.randint(12, 22), lit=1.4)
@@ -476,3 +476,80 @@ def train(col, wagons=9):
             lamps += [(-.4, y - .9, 3.0), (-.4, y - L + .9, 3.0)]
         y -= L
     return root, -y, lamps
+
+
+# ------------------------------------------------------------------------------------------------ landmarks
+def _lancet(b, x, y, z, w, h, mat, axis, sg, frame=.35):
+    """Pointed window on a wall. axis 'y': wall faces sg*Y at y; axis 'x': wall faces sg*X at x."""
+    pts = [(-w / 2, 0), (w / 2, 0), (w / 2, h - w * .9), (w * .27, h - w * .32), (0, h), (-w * .27, h - w * .32), (-w / 2, h - w * .9)]
+    big = [(u * (1 + 2 * frame / w), v * (1 + frame * .8 / h) - (.25 if v == 0 else 0)) for u, v in pts]
+    P3 = (lambda u, v, o: (x + u, y + sg * o, z + v)) if axis == "y" else (lambda u, v, o: (x + sg * o, y + u, z + v))
+    fl = (sg > 0) if axis == "y" else (sg < 0)
+    n = len(pts); f = tuple(range(n))
+    b.add([P3(u, v, .04) for u, v in pts], [f[::-1] if fl else f], mat)
+    b.add([P3(u, v, .30) for u, v in big] + [P3(u, v, .30) for u, v in pts] + [P3(u, v, .03) for u, v in pts] + [P3(u, v, 0) for u, v in big],
+          [q for i in range(n) for q in ((i, (i + 1) % n, n + (i + 1) % n, n + i), (n + i, n + (i + 1) % n, 2 * n + (i + 1) % n, 2 * n + i), (3 * n + i, 3 * n + (i + 1) % n, (i + 1) % n, i))], "NOC_Pale")
+    for u in ((0,) if w < 2 else (-w / 6, w / 6)):
+        a, c = P3(u - .05, 0, .02), P3(u + .05, h - w * .5, .16); b.box(a, c, "NOC_IronDark", 0)
+
+
+def courthouse(col, at, yaw):
+    """Stepped Gothic mass with a tower cleft from the lantern stage up: two spires 92 m high stand either side of the slot."""
+    b = B(); r = random.Random(5); lit = lambda p: "NOC_WinWarm" if r.random() < p else "NOC_WinDim" if r.random() < .4 else "NOC_Black"
+    def mass(x0, x1, y0, y1, z0, z1, bays, storeys, p, butt=True):
+        b.box((x0, y0, z0), (x1, y1, z1), "NOC_Pale", .1); b.box((x0 - .5, y0 - .5, z1 - .9), (x1 + .5, y1 + .5, z1), "NOC_Trim", .08); b.box((x0 - .35, y0 - .35, z0), (x1 + .35, y1 + .35, z0 + 1.4), "NOC_Trim", .08)
+        h = (z1 - z0 - 2.6) / storeys
+        for axis, u0, u1, faces in (("y", x0, x1, ((y0, -1),)), ("x", y0, y1, ((x0, -1), (x1, 1)))):
+            n = max(1, round((u1 - u0) / bays)); w = (u1 - u0) / n
+            for wall, sg in faces:
+                for i in range(n):
+                    for s in range(storeys):
+                        u = u0 + w * (i + .5); a = (u, wall) if axis == "y" else (wall, u); _lancet(b, *a, z0 + 1.9 + h * s, w * .42, h * .78, lit(p), axis, sg)
+                for i in range(n + 1 if butt else 0):
+                    u = u0 + w * i; lo, hi = (u - .45, u + .45)
+                    for z, o in ((z0 + (z1 - z0) * .55, 1.5), (z1 + .4, .9)):
+                        c = ((lo, min(wall, wall + sg * o), z0), (hi, max(wall, wall + sg * o), z)) if axis == "y" else ((min(wall, wall + sg * o), lo, z0), (max(wall, wall + sg * o), hi, z)); b.box(*c, "NOC_Pale", .06)
+                    q = (u, wall + sg * .45) if axis == "y" else (wall + sg * .45, u); b.lathe([(.62, z1 + .4), (.5, z1 + 1.6), (.62, z1 + 1.8), (.05, z1 + 5.2), (0, z1 + 5.3)], "NOC_Pale", (*q, 0), 4, smooth=False)
+    mass(-22, 22, 0, 30, 0, 15, 4.4, 2, .45); mass(-15.5, 15.5, 3, 27, 15, 27, 4.4, 1, .35); mass(-9.5, 9.5, 5, 24, 27, 44, 4.75, 2, .3)
+    b.add([(-15.5, 3, 27), (15.5, 3, 27), (15.5, 27, 27), (-15.5, 27, 27), (-9.5, 5, 31), (9.5, 5, 31), (9.5, 24, 31), (-9.5, 24, 31)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "NOC_Slate")
+    for s in (-1, 1):
+        x0, x1 = sorted((s * 1.35, s * 9.0)); mass(x0, x1, 7, 15, 44, 60, 3.8, 2, .5, False)
+        cx = (x0 + x1) / 2
+        for z0, z1, h in ((60, 66, 3.6),):
+            b.box((cx - h, 11 - h, z0), (cx + h, 11 + h, z1), "NOC_Pale", .08)
+            for sg in (-1, 1):
+                _lancet(b, cx, 11 + sg * h, z0 + .8, 2.4, 4.6, "NOC_WinWarm", "y", sg); _lancet(b, cx + sg * h, 11, z0 + .8, 2.4, 4.6, "NOC_WinWarm", "x", sg)
+            for u in (-1, 1):
+                for v in (-1, 1):
+                    b.lathe([(.7, z1 - 1), (.7, z1 + 1.2), (.85, z1 + 1.5), (.05, z1 + 7.), (0, z1 + 7.1)], "NOC_Pale", (cx + u * h, 11 + v * h, 0), 4, smooth=False)
+        b.lathe([(3.5, 66), (3.7, 66.3), (2.75, 72), (1.9, 78.4), (1.05, 84.6), (.12, 91), (.10, 92.6), (0, 92.7)], "NOC_Slate", (cx, 11, 0), 8, smooth=False)
+        for z, q in ((72, 2.75), (78.4, 1.9), (84.6, 1.05)):
+            b.lathe([(q + .02, z - .15), (q + .22, z), (q + .02, z + .15)], "NOC_Bronze", (cx, 11, 0), 8, smooth=False)
+    b.box((-1.4, 9.8, 60.5), (1.4, 12.2, 61.6), "NOC_Iron", .05)
+    for i in range(9):
+        b.box((-7.5 + .0, -4.5 + .5 * i, 0), (7.5, -4. + .5 * i, .17 * (i + 1)), "NOC_Trim", .02)
+    return b.obj("NOC_Courthouse", col, (*at, 0), yaw)
+
+
+def station(col, at, yaw, W=58., D=26.):
+    """Terminal hall behind the arches: dark granite walls, glazed end lunettes and a ribbed bronze barrel roof."""
+    b = B(); H = 11.; R = 11.5
+    b.box((-W / 2, 0, 0), (W / 2, D, H), "NOC_Granite", .1); b.box((-W / 2 - .5, -.5, H - .9), (W / 2 + .5, D + .5, H), "NOC_Trim", .08)
+    arc = lambda q, t: (D / 2 - q * math.cos(t), H + q * .82 * math.sin(t))
+    n = 22
+    b.grid(60, n, lambda u, v: (-W / 2 + W * u, *arc(R, math.pi * v)), "NOC_Bronze")
+    for i in range(21):
+        x = -W / 2 + W * i / 20
+        for j in range(n):
+            (y0, z0), (y1, z1), (y2, z2), (y3, z3) = arc(R, math.pi * j / n), arc(R, math.pi * (j + 1) / n), arc(R + .22, math.pi * (j + 1) / n), arc(R + .22, math.pi * j / n)
+            b.add([(x - .12, y0, z0), (x - .12, y1, z1), (x - .12, y2, z2), (x - .12, y3, z3), (x + .12, y0, z0), (x + .12, y1, z1), (x + .12, y2, z2), (x + .12, y3, z3)], [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7)], "NOC_Bronze")
+    b.box((-W / 2 + 3, D / 2 - 1.6, H + R * .82 - .2), (W / 2 - 3, D / 2 + 1.6, H + R * .82 + 1.1), "NOC_WinWarm", .05); b.box((-W / 2 + 2.6, D / 2 - 2., H + R * .82 + 1.1), (W / 2 - 2.6, D / 2 + 2., H + R * .82 + 1.4), "NOC_Bronze", .05)
+    for x, sg in ((-W / 2, -1), (W / 2, 1)):
+        P2 = [arc(R - .1, math.pi * j / n) for j in range(n + 1)]; f = tuple(range(n + 1)); b.add([(x + sg * .02, *p) for p in P2], [f, f[::-1]], "NOC_WinWarm")
+        for y in np.linspace(D / 2 - R + 1.6, D / 2 + R - 1.6, 9):
+            b.box((x - .15, y - .08, H), (x + .15, y + .08, H + .82 * math.sqrt(max(0, R * R - (y - D / 2) ** 2))), "NOC_IronDark", 0)
+        for z in (H + 3, H + 6):
+            b.box((x - .15, D / 2 - R, z), (x + .15, D / 2 + R, z + .16), "NOC_IronDark", 0)
+    for i in range(9):
+        _lancet(b, -W / 2 + W * (i + .5) / 9, 0, 3.2, 3.4, 6.2, "NOC_WinWarm", "y", -1)
+    return b.obj("NOC_Station", col, (*at, 0), yaw)
