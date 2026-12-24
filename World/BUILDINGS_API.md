@@ -123,5 +123,5 @@ Sheet: `Handoff/renders/buildings2/sheet.jpg` (before and after per city). Repea
 Of 53 New York shop windows none repeats (4 names do). Building code from the Dubai, Nocturne and New York branches ran unchanged; the calls of Miami and Amalfi were copied into a test and passed.
 **Measured** (640 px, 16 samples, 1 thread, 3 jobs at once): New York 300 m street 1.17 GB for one shot, 1.24 GB after a second one in the same process; Dubai 0.97, Miami 1.01, Amalfi 0.92, Alps 0.80, Nocturne 0.96 GB. Build 4-20 s, shot 24-105 s.
 Dubai skyline moving, 5 frames: flicker 33% lower at night, unchanged by day.
-**Weak.** New York is just over 1.2 GB with several shots. Mannequins and tables are simple at 8 m. Station hall behind its window is only panels. Alpine and Miami wear is mild. Seen along the street, the courthouse cleft is narrow: face it.
+**Weak.** New York is just over 1.2 GB with several shots. Mannequins and tables are simple at 8 m. Station hall behind its window is only panels. Alpine and Miami wear is mild. The courthouse spire reads as split only from the front; seen along its street it looks like one spire, so turn its front to the camera.
 **Never checked.** Renders inside a location, moving street shots, snow, 2560 px, level 1 on its own, wet views other than New York, Mac speed.
