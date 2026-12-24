@@ -180,3 +180,5 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## USAGE RULES 20:32 UTC 2026-12-24 (user: "Dont cap it"). These replace every earlier cap.
 - No self-imposed cap. Only the plan's own limit applies: if it is reached, work pauses and resumes at the reset. Worker counts are limited only by separate files and by each machine's cores and memory. Tools/usage.py still reports the total, for information.
 - 20:36 UTC: user: tunnels must blend into every location. Rule added to Shared/LOCATION_WORKER.md; tunnels session and all nine location sessions told. Tokyo's portal needs the same check.
+- 20:40 UTC: user: cities must be truly photoreal. Checklist added to Shared/LOCATION_WORKER.md ("Cities must be photoreal"); city sessions told. Every city gets a dedicated second pass judged against that list; Tokyo too (blank cream windows, plain shutters, soft beads still open).
+- App extras workflow running (chains, secrets, collection, moon and calendar, sound cues), with an independent review stage. Core, host and tools tests re-run by the coordinator after the events work: pass.

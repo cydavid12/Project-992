@@ -15,3 +15,14 @@ Vary the speed (accelerate, coast, brake; stop at a signal where it fits), add o
 
 ## Tunnels must blend in (user, 2026-12-24)
 The tunnel mouth must look as if it was built in your place, not attached to it: set it into your own rock, hillside, building or embankment with local materials, retaining walls, wear, plants, snow, sand or wet; local signs, lamps and road markings continue into it. Light and exposure change gradually through the mouth (eyes adapting, no jump), weather stops naturally (rain or snow thins under the roof, wet tracks carry in, dry tracks carry out), sound and reflections follow. Inside, the lining changes step by step into the next place's style, meeting at one shared dark section. Use the tunnel library (World/tunnel*.py; merge main for updates from lib/tunnels) and add your own portal surround. Show the mouth in one of your delivered pictures.
+
+## Cities must be photoreal (user, 2026-12-24: "insane photorealistic cities")
+A city passes only if a still could be mistaken for a night or day photograph. Check your own render against this list and fix the worst item first:
+- Density and layering: no bare walls or empty lots; signs, awnings, pipes, cables, meters, vents, fire escapes, bins, poles, kerb clutter, parked vehicles, street furniture, all at real sizes.
+- Windows: real depth, frames and reveals, rooms behind them with furniture, blinds half drawn, curtains, different lamp colours and brightness, some dark. Never a flat lit panel.
+- Materials: wear, stains under sills, patched asphalt, oil marks, gum, puddles in real low spots, dirty glass with reflections of the opposite side, chipped paint, rust. Nothing uniformly clean or uniformly glossy.
+- Light: many small real sources with correct colour and falloff, shop light spilling on pavement, bounce light, haze around lamps in rain, a sky that is never pure black, no flat ambient fill.
+- Scale and depth: at least four layers from kerb to skyline, far towers softened by air, landmarks at believable sizes.
+- Life: traffic with lamps, people in groups at a distance, steam, flags or trees moving, lit vehicles interiors.
+- Camera: real lens look: slight depth of field, restrained bloom on bright signs, motion blur, mild grain; no over-sharp edges.
+Deliver a second still at street detail (10 to 30 m from the camera) to prove the near range.
