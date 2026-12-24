@@ -1,0 +1,41 @@
+# Stores and landmarks (lib/stores)
+34 hero stores as real rooms (floor, fittings, goods, staff, lamps, glass) for fronts the camera passes at 5 to 20 m, and landmark pieces sized from public facts. All names, logos, prints and films are original.
+Files: `stores.py` (API), `stores_fit.py` (goods, fittings), `stores_shops.py` (Tokyo, New York), `stores_places.py` (the rest), `stores_signs.py` + `stores_tex.py` (print), `stores_build.py` (Blender), `stores_sheet.py`, `stores_check.py`, `landmarks.py`, `landmarks_sheet.py`, `landmarks_facts.json`.
+
+```python
+import sys; sys.path.insert(0, "<root>/World")
+import buildings as B, stores, landmarks as LM
+kit, st = B.Kit("ny", seed=3, route=pts), stores.Street("ny_a", seed=3)
+s = st.add("deli", at=(14, 40, 0), yaw=B.face(14, 40, 0, 40))      # middle of the front at pavement level, as in buildings.py
+st.over(kit, "tenement", s, floors=5)                              # a kit building stands on the shop, same width
+LM.prepare(); kit.add("screen_tower", at=(14, 90, 0), yaw=B.face(14, 90, 0, 90), form="round")
+kit.build(col); st.build(col, camera=(0, 40, 1.5), season="autumn")
+st.set_env(hour=21, wet=.8, grime=.5, gain=1.0)                    # the switchboard of buildings.set_env, plus the shop lamps
+st.pose(frame)                                                     # people, before every rendered frame
+```
+
+## Stores: `st.add(kind, at, yaw=0, seed=None, people=True, slot=None)`
+Front x depth in metres (`stores.SIZE` after importing `stores_shops`, `stores_places`):
+- **Tokyo** `konbini` 11x8.5, `ramen` 5.2x7, `arcade` 8.4x8, `drugstore` 8.2x8
+- **New York** `deli` 7x9, `diner` 9x6.5, `pizza` 5x7, `sneaker` 7.6x8, `electronics` 6.4x7, `pharmacy` 7.6x8, `theatre` 9x7.5 (foyer), `newsstand` 3.6x1.7 (stands free)
+- **Miami** `hotel` 12x7 (terrace), `surf` 6.6x7, `icecream` 5.4x5, `ventanita` 5.6x4.5. **Dubai** `showroom` 17x10 (`cars=((design, colour), ...)` from supercars.py), `jewellery` 5.6x6, `dcafe` 9x7, `metro` 12x9 (stands free)
+- **Amalfi** `ceramics` 6x5.5, `lemons` 5.4x5, `gelateria` 5.4x5, `bar` 6.4x5.5, `tabacchi` 4.2x4.5. **Nocturne** `bookshop` 6.4x7, `pawnshop` 5.8x6.5, `courier` 9x8, `nightpharmacy` 7.6x8
+- **Alps** `bakery` 5.6x5.5, `ski` 7x6.5. **Norway** `grocery` 7x7, `harbourcafe` 6x5.5, `fuel` 16x15 (stands free, shop 9 m behind the canopy front)
+
+Things stand up to 1.3 m out on the pavement; `hotel` 3.6 m, `bar` 3.3 m, `dcafe` 3.6 m, `theatre` canopy 2.3 m, `metro` 1.9 m. Give each Street its own name.
+`over()` returns the Building; the wall band of the shop hides its footing. Without a building the roof is open from above. Needs `cycles.transparent_max_bounces >= 24`.
+Lamps are created by `build()`: one to fifteen area lamps per shop, hidden from camera and reflections. Night `gain` 1; by day about .55.
+
+## Own signs (local only)
+Put pictures in `cache/signs/` (git ignores `cache/`; never commit them). The file name says what is replaced, most exact first:
+`<slot>__<sign>.png` one shop, `<store>__<sign>.png` every shop of that kind, `<sign>.png` everywhere. Or `map.json`: `{"ny_a_0/deli": "mine.png"}`.
+Slot = the `slot=` you pass, else `<street>_<number>`. Sign names and sizes: `stores_signs.SIGNS` (shop fronts: `konbini ramen arcade drug deli diner pizza sneaker elec pharm theatre hotel surf helado ventanita cars jewel dcafe metro ceramica limoni gelato bar tabacchi books pawn courier nightrx baecker ski grocer_no havn fuel`). Keep the aspect ratio; the picture fills the board, transparency is ignored.
+
+## Print sheets
+Drawn once into `cache/stores/` by the system Python with Pillow (`python3 World/stores_tex.py`, 5 s, or by itself on first use; `P992_PYTHON` picks another Python). Fonts are open-licence files from the Google Fonts repository, fetched on first use: needs the network once.
+
+## Landmarks
+- Kit styles: `stepped_tower` (`height=443.2` scales everything), `screen_tower` (`width depth height form="round|stack|blade"`; six ten-second films a minute with wipes), `dome_church` (22x34, painted tile dome, separate tower on the +X side), `quay_house` (on piles; `floors stilts snow`; `at` z = quay floor minus stilts).
+- `LM.suspension_bridge(col, at, yaw, span=486.3, side=283.5, tower=84.3, clearance=38.7, deck=True, flood=9000)`: runs along +Y, `at` = road surface at mid-span; `deck=False` when road.py brings the road. Hide the eight floodlights by day.
+- `LM.fish_racks(col, at, yaw, length=24, width=9, height=5.2, fish=True)`.
+- `landmarks_facts.json`: 37 facts with address and number of agreeing sources, and a list of what was not found.
