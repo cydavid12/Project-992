@@ -54,7 +54,7 @@ class Place:
         bents, bay = noc_place.trestle(col["line"], plan.MOUTH_IN, 622.)
         k = noc_place.town(col["town"], rnd); self.arch = new("NOC_Arches", self.lap); k2 = buildings.Kit("arch", seed=7); arch = noc_place.arches(self.arch, k2); k2.build(self.arch); shops = noc_place.awnings(k, rnd); k.build(col["town"])
         posts = noc_place.post(col["street"]); noc_place.clutter(col["street"], rnd); noc_place.bridge(col["town"])
-        buildings.set_env(hour=22.4, wet=.85, snow=0., grime=.75, gain=1.15)
+        buildings.set_env(hour=22.4, wet=.85, snow=0., grime=.75, gain=.85)
         m = bpy.data.materials.get("BLD_lamp_dial")              # opal dial lit from behind, not a floodlight
         for q in (m.node_tree.nodes if m else ()):
             if q.type == "BSDF_PRINCIPLED" and q.inputs["Emission Strength"].links:
