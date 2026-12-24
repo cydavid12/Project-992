@@ -1,11 +1,15 @@
 #!/bin/bash
 # Serialized Blender runner. Usage: Tools/bl heavy|light script.py [-- args]
-# heavy: one at a time (4 threads). light: two slots, 1 thread each, for geometry builds and small previews.
+# heavy: one at a time (4 threads). light: three slots, 1 thread each, for geometry builds and small previews.
 mode=$1; shift; script=$1; shift
 L=${P992_LOCKS:-/tmp/p992-locks}; mkdir -p "$L"
 BL=${BLENDER:-/opt/blender/blender}
 if [ "$mode" = heavy ]; then
   exec flock "$L/heavy" "$BL" -b --factory-startup --python-exit-code 1 -t 4 -P "$script" "$@"
+fi
+# bg: single niced slot for work that must never slow the car or Tokyo stages.
+if [ "$mode" = bg ]; then
+  exec nice -n 19 flock "$L/bg" "$BL" -b --factory-startup --python-exit-code 1 -t 1 -P "$script" "$@"
 fi
 for i in $(seq 600); do for n in 1 2 3; do
   flock -n -E 99 "$L/light$n" "$BL" -b --factory-startup --python-exit-code 1 -t 1 -P "$script" "$@"; rc=$?
