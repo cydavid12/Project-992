@@ -8,10 +8,10 @@ import buildings as B
 
 WARM, WARMER = (1., .56, .24), (1., .47, .17)
 # station, metres left of the middle line (negative = land side), width, depth, stilts, seed, lit, style
-CABINS = [(652, 52, 6.4, 9.5, 2.2, 3, 1.4, "rorbu"), (661, 70, 6.0, 8.6, 2.6, 4, 1.3, "rorbu"), (672, 84, 6.6, 9.8, 2.8, 5, 1.4, "rorbu"), (692, 92, 6.0, 9.0, 2.8, 6, .9, "rorbu"),
-          (676, 37, 7.6, 10.5, .5, 7, 1.3, "farmhouse"), (706, 58, 6.6, 9.6, .8, 8, 1.4, "rorbu"), (716, 30, 7.2, 10., .5, 9, 1.0, "farmhouse"), (738, 66, 6.0, 9.0, 1.4, 10, 1.4, "rorbu"),
+CABINS = [(645, 25, 6.2, 9.0, 2.4, 3, 1.5, "rorbu"), (643, 35.5, 5.8, 8.6, 2.6, 4, 1.5, "rorbu"), (642, 46.5, 6.6, 9.6, 2.6, 5, 1.5, "rorbu"), (643, 57.5, 6.0, 8.8, 2.6, 16, 1.4, "rorbu"), (646, 69, 6.4, 9.2, 2.6, 17, 1.5, "rorbu"), (692, 92, 6.0, 9.0, 2.8, 6, .9, "rorbu"),
+          (684, 32, 7.6, 10.5, .5, 7, 1.3, "farmhouse"), (706, 58, 6.6, 9.6, .8, 8, 1.4, "rorbu"), (716, 30, 7.2, 10., .5, 9, 1.0, "farmhouse"), (738, 66, 6.0, 9.0, 1.4, 10, 1.4, "rorbu"),
           (752, 40, 6.4, 9.0, .8, 11, 1.2, "rorbu"), (548, -96, 6.2, 9., 2.6, 13, 1.4, "rorbu"), (566, -106, 6.0, 8.6, 2.6, 14, 1.2, "rorbu"), (588, -101, 6.6, 9.4, 2.6, 15, 1.4, "rorbu")]
-LAMPS = [(646, 8.2), (684, 8.2), (722, 8.2), (760, 8.2), (668, 60), (700, 76)]
+LAMPS = [(646, 8.2), (684, 8.2), (722, 8.2), (760, 8.2), (638, 30), (637, 52), (640, 75), (668, 104), (700, 98), (548, -84), (580, -88)]
 
 
 def at(surf, s, left):
@@ -61,7 +61,7 @@ class Beams:
 
 def quay(surf, col, rnd):
     wood = mat("NOR_Timber", (.10, .085, .068), .85, noise=.6, snow=True); out = []
-    for s0, w0, s1, w1, wide in ((655, 80, 690, 101, 3.2), (700, 90, 724, 99, 9.0)):
+    for s0, w0, s1, w1, wide in ((640.5, 19, 639, 76, 2.2), (662, 88, 690, 101, 3.2), (700, 90, 724, 99, 9.0)):
         a, b = Vector((*at(surf, s0, w0)[:2], 0)), Vector((*at(surf, s1, w1)[:2], 0)); d = (b - a).normalized(); n = Vector((-d.y, d.x, 0)); L = (b - a).length; g = Beams()
         for i in range(int(L / .22)):
             p = a + d * (i * .22 + .1) + Vector((0, 0, 1.75 + rnd.uniform(-.008, .008))); g.add(p - n * wide / 2, p + n * (wide / 2 + rnd.uniform(-.04, .05)), .19, .05)
@@ -88,7 +88,7 @@ def edge_stones(surf, col, rnd):
     rock, snow = mat("NOR_EdgeStone", (.17, .168, .165), .85, noise=.45), mat("NOR_SnowCap", (.78, .82, .88), .6); kinds, out = [], []
     from terrain_core import perlin
     for k in range(6):
-        n = 15; g = np.linspace(-1, 1, n); V, F, M = [], [], []; hx, hy, hz = rnd.uniform(.27, .36), rnd.uniform(.36, .52), rnd.uniform(.50, .64)
+        n = 15; g = np.linspace(-1, 1, n); V, F, M = [], [], []; hx, hy, hz = rnd.uniform(.27, .36), rnd.uniform(.36, .52), rnd.uniform(.40, .52)
         for ax in range(3):
             for sg in (-1, 1):
                 a, b = np.meshgrid(g, g, indexing="ij"); p = np.empty((n, n, 3)); p[..., ax] = sg; p[..., (ax + 1) % 3] = a; p[..., (ax + 2) % 3] = b
@@ -101,20 +101,42 @@ def edge_stones(surf, col, rnd):
         F += np.c_[c, c + n, c + n + 1, c + 1].tolist(); M += [1] * len(c)
         me = bpy.data.meshes.new(f"NOR_EdgeStone_{k}"); me.from_pydata(V, [], F); me.materials.append(rock); me.materials.append(snow); me.polygons.foreach_set("material_index", M); me.polygons.foreach_set("use_smooth", [True] * len(F)); kinds.append(me)
     for a, b in P.STONES:
-        for s in np.arange(a, b, 2.9):
+        for s in np.arange(a, b, 4.4):
             w = 5.05 + rnd.uniform(-.07, .07); x, y, yaw = at(surf, s, w); z = float(surf.point(s, -w)[2])
-            o = bpy.data.objects.new("NOR_Edge", rnd.choice(kinds)); o.location = (x, y, z + .32 + rnd.uniform(-.06, .05)); o.rotation_euler = (rnd.uniform(-.05, .05), rnd.uniform(-.06, .06), yaw + rnd.uniform(-.14, .14) + rnd.choice((0, math.pi))); col.objects.link(o); out.append(o)
+            o = bpy.data.objects.new("NOR_Edge", rnd.choice(kinds)); o.location = (x, y, z + .24 + rnd.uniform(-.06, .05)); o.rotation_euler = (rnd.uniform(-.05, .05), rnd.uniform(-.06, .06), yaw + rnd.uniform(-.14, .14) + rnd.choice((0, math.pi))); col.objects.link(o); out.append(o)
+    return out
+
+
+def snow_banks(surf, col):
+    """The ridge a plough leaves on both verges: lumpy, thrown outwards, dirty on the road side. Closes over the lap; absent on the bridge and in the tunnel."""
+    from terrain_core import fbm, smooth
+    m = mat("NOR_PloughSnow", (.60, .64, .70), .75, noise=.35); t = m.node_tree; b = t.nodes["Principled BSDF"]
+    n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 9, 6; u = t.nodes.new("ShaderNodeBump"); u.inputs["Distance"].default_value = .05; tc = t.nodes.new("ShaderNodeTexCoord")
+    t.links.new(tc.outputs["Object"], n.inputs["Vector"]); t.links.new(n.outputs[0], u.inputs["Height"]); t.links.new(u.outputs[0], b.inputs["Normal"])
+    L = surf.length; ns = int(L / .22); s = np.linspace(0, L, ns + 1); R = L / 2 / np.pi; out = []; c, d = R * np.cos(s / R), R * np.sin(s / R)
+    on = lambda a, b_: smooth(a - 3, a + 4, s) * smooth(b_ + 3, b_ - 4, s)
+    clear = (1 - on(P.M0 - 3, P.M1 + 3)) * (1 - on(P.BR[0] - 2, P.BR[1] + 2))
+    for sd in (1, -1):
+        q = np.linspace(0, 1, 13); k = 10 * (sd > 0); big = fbm(c / 5, d / 5 + k, 4, seed=81); H = (.40 if sd > 0 else .10) * (1 + .9 * big) * clear; W = (1.75 if sd > 0 else 1.0) * (1 + .25 * fbm(c / 9, d / 9 + k, 3, seed=82))
+        S, Q = np.meshgrid(np.arange(ns + 1), q, indexing="ij"); wid = 4.28 + .10 * fbm(c / 1.6, d / 1.6 + k, 3, seed=83)[S] + Q * W[S]; prof = np.sin(np.pi * Q ** .75) ** .8
+        lump = fbm(c[S] / .55 + Q * 3, d[S] / .55 + k + Q * 2, 4, seed=84); z = -.05 + H[S] * prof * (1 + .55 * lump) - .10 * (Q > .95) - .25 * (1 - clear[S])
+        p = np.asarray(surf.point(s[S].ravel(), (sd * wid).ravel())).reshape(-1, 3); p[:, 2] += z.ravel(); i, j = np.meshgrid(np.arange(ns), np.arange(12), indexing="ij"); a = (i * 13 + j).ravel(); f = np.c_[a, a + 13, a + 14, a + 1]
+        f = f[(clear[i.ravel()] > .02)]; f = f if sd < 0 else f[:, ::-1]
+        me = bpy.data.meshes.new(f"NOR_Bank_{sd}"); me.from_pydata(p.tolist(), [], f.tolist()); me.materials.append(m); me.polygons.foreach_set("use_smooth", [True] * len(f)); me.validate(); o = bpy.data.objects.new(me.name, me); col.objects.link(o); out.append(o)
     return out
 
 
 def lamps(surf, col, land, gain):
     steel, glow = mat("NOR_Galv", (.36, .37, .38), .45, .9), mat("NOR_LampGlow", (1., .60, .28), .4, emit=34 * gain); out = []
     for i, (s, w) in enumerate(LAMPS):
-        x, y, yaw = at(surf, s, w); z = max(float(land.height(x, y)), .5); g = Beams(); r = Vector((math.cos(yaw), math.sin(yaw), 0)); H = 7. if w < 10 else 5.
+        x, y, yaw = at(surf, s, w); z = max(float(land.height(x, y)), 1.6 if abs(w) > 10 else .5); g = Beams(); r = Vector((math.cos(yaw), math.sin(yaw), 0)); H = 7. if w < 10 else 5.
         g.add((0, 0, -.5), (0, 0, H), .13); g.add((0, 0, H - .05), tuple(r * 1.3 + Vector((0, 0, H + .22))), .07); g.add(tuple(r * 1.2 + Vector((0, 0, H + .25))), tuple(r * 1.85 + Vector((0, 0, H + .28))), .24, .10)
         o = g.obj(f"NOR_Pole_{i}", col, steel); o.location = (x, y, z); out.append(o)
         b = Beams(); b.add(tuple(r * 1.3 + Vector((0, 0, H + .185))), tuple(r * 1.75 + Vector((0, 0, H + .21))), .17, .03); o = b.obj(f"NOR_Glow_{i}", col, glow); o.location = (x, y, z); out.append(o)
-        l = bpy.data.lights.new(f"NOR_Lamp_{i}", "SPOT"); l.energy, l.color, l.spot_size, l.spot_blend, l.shadow_soft_size = 520 * gain, WARM, 2.5, .8, .12
+        if 0 < w < 10:
+            l = bpy.data.lights.new(f"NOR_Lamp_{i}", "SPOT"); l.energy, l.color, l.spot_size, l.spot_blend, l.shadow_soft_size = 700 * gain, WARM, 2.5, .8, .12
+        else:                                                   # open harbour lanterns: they shine along the water, which carries them to the viewer
+            l = bpy.data.lights.new(f"NOR_Lamp_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 330 * gain, WARM, .15
         o = bpy.data.objects.new(f"NOR_Lamp_{i}", l); o.location = Vector((x, y, z)) + r * 1.5 + Vector((0, 0, H + .1)); o.visible_camera = False; col.objects.link(o); out.append(o)
     return out
 
@@ -123,7 +145,7 @@ def village(surf, col, land, step, laps, gain):
     """Buildings once, then moved copies for the other laps (their shaders need the shifted origin as well)."""
     c = surf.c.pos(np.arange(0, surf.length, 10.)); kit = B.Kit("norway", seed=68, route=[list(map(float, p)) for p in c]); info = []
     for s, w, W, D, st, seed, lit, style in CABINS:
-        x, y, yaw = at(surf, s, w); tx, ty, _ = at(surf, s - (75 if w > 0 else 0), w * .55 if w > 0 else -20)
+        x, y, yaw = at(surf, s, w); tx, ty, _ = at(surf, s - (75 if w > 0 else 0), w * .7 if w > 0 else -20)
         g = min(float(land.ground(x + a, y + b)) for a in (-3, 3) for b in (-3, 3)); z = max(g - .1, .15) if st < 1.6 else .15 - .2
         k = dict(width=W, depth=D, lit=lit, seed=seed)
         if style == "rorbu":
@@ -146,8 +168,8 @@ def village(surf, col, land, step, laps, gain):
     for i, (s, w, x, y, z, b) in enumerate(info):                                        # one porch bulb per cabin, real light on the wall and the water
         f = Vector((math.sin(b.yaw), -math.cos(b.yaw), 0)); p = Vector((x, y, 0)) + f * .38 + Vector((b.width * .30 * math.cos(b.yaw), b.width * .30 * math.sin(b.yaw), z + CABINS[i][4] + 2.45))
         o = bpy.data.objects.new(f"NOR_Bulb_{i}", me); o.location = p; col.objects.link(o); extra.append(o)
-        l = bpy.data.lights.new(f"NOR_Porch_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 26 * gain, WARM, .09
-        o = bpy.data.objects.new(f"NOR_Porch_{i}", l); o.location = p + f * .1; o.visible_camera = o.visible_glossy = False; col.objects.link(o); extra.append(o)
+        l = bpy.data.lights.new(f"NOR_Porch_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 60 * gain, WARM, .12
+        o = bpy.data.objects.new(f"NOR_Porch_{i}", l); o.location = p + f * .1; o.visible_camera = False; col.objects.link(o); extra.append(o)
     for k in range(laps[0], laps[1] + 1):
         if not k:
             continue

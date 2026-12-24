@@ -44,22 +44,29 @@ class Norway:
         gain = st["exposure"]["lamp_gain"] * 5.
         r["moon"].data.energy *= 2.0; r["moon"].data.color = (.80, .89, 1.)
         for side in "LR":                                                  # dipped beams at the level this night exposure needs
-            bpy.data.objects["P992_Lights_HeadBeam_" + side].data.energy = 30000.
+            bpy.data.objects["P992_Lights_HeadBeam_" + side].data.energy = 20000.
         # land and sea
         land = self.land = T.Terrain(shape.near_field(surf), "norway", 5, loop=surf); shape.carve(land, surf)
-        land.add_snow(depth=.45, line=-400, band=200, wind_deg=60); W.wetness(land, 0., 1.1)
-        land.build(col, "NOR_Land", quality, band=1350, laps=LAND_LAPS); far = land.far_ring(col, "NOR_Land_far", shape.far_field(surf), 1350, LAND_LAPS)
+        land.add_snow(depth=.16, line=-400, band=200, wind_deg=60); W.wetness(land, 0., 1.1)
+        land.build(col, "NOR_Land", quality, band=1350, laps=LAND_LAPS)
+        keep = dict(T.STYLES["norway"]); T.STYLES["norway"].update(fac=0., soft=0., gully=0.)     # 64-128 m cells cannot hold the fine relief: it would alias
+        far = land.far_ring(col, "NOR_Land_far", shape.far_field(surf), 1350, LAND_LAPS); T.STYLES["norway"].update(keep)
         for i in range(2):
             far.driver_remove("location", i); d = far.driver_add("location", i).driver
             d.expression = f"{float(self.step[i])!r}*(frame-{f0})/{FRAMES}"
         land.ground_cover(col, "NOR_Cover", stones=4, grass=5, laps=(-1, 1))
         land.scans(col, "NOR_Rocks", ["rock_moss_set_01", "boulder_01"], where="shore", per_100m=10, size=(.5, 1.6), gain=(.55, .56, .6), laps=(-1, 1))
-        self.sea = W.ocean(land=land, band=7000, laps=(-4, 7), wind=2.6, wind_deg=70, kind="fjord", quality=quality, seed=3); self.sea_ob = self.sea.build(col, "NOR_Sea")
+        self.sea = W.ocean(land=land, band=7000, laps=(-4, 7), wind=1.9, wind_deg=70, kind="fjord", quality=quality, seed=3); self.sea_ob = self.sea.build(col, "NOR_Sea")
+        t = self.sea_ob.data.materials[0].node_tree                        # a sheltered fjord on a still night: tighter mirror, longer light paths
+        for n in [n for n in t.nodes if n.type in ("BSDF_PRINCIPLED", "BSDF_GLOSSY")]:
+            k = n.inputs["Roughness"]
+            if k.links:
+                q = t.nodes.new("ShaderNodeMath"); q.operation = "MULTIPLY"; q.inputs[1].default_value = .55; t.links.new(k.links[0].from_socket, q.inputs[0]); t.links.new(q.outputs[0], k)
         # road
         road_build.build_road(surf, quality, s_range=(-120, 2 * surf.length + 300), collection=col, ground=None, materials={"Verge": dress.mat("NOR_VergeSnow", (.50, .53, .58), .8, noise=.5)})
-        road_build.set_state(wet=.42, snow=.5); self.dark(P)
+        road_build.set_state(wet=.5, snow=.7); self.dark(P)
         # people's things
-        rnd = random.Random(68); life = dress.quay(surf, col, rnd) + dress.edge_stones(surf, col, rnd) + dress.lamps(surf, col, land, gain) + dress.village(surf, col, land, self.step, LIFE_LAPS, gain)
+        rnd = random.Random(68); life = dress.quay(surf, col, rnd) + dress.edge_stones(surf, col, rnd) + dress.snow_banks(surf, col) + dress.lamps(surf, col, land, gain) + dress.village(surf, col, land, self.step, LIFE_LAPS, gain)
         lib = traffic.Library(col, region="norway", quality=quality, gain=gain)
         for i, (s, w, a) in enumerate(((664, 91, .4), (681, 103, .55))):                    # moored
             x, y, yaw = dress.at(surf, s, w); v = boat.Boat(col, f"moored{i}", gain, lit=False, scale=.72); v.place((x, y, 0), yaw + a); life += [v.root, *v.obs]
@@ -75,8 +82,14 @@ class Norway:
 
     def dark(self, P):
         """Departure and arrival: the lamps end 62 m in, so both clips meet in a dark middle."""
+        self.veil = None
         if self.clip == "loop":
             return
+        # a black sheet across the bore hides the far mouth. Departure: closed throughout. Arrival: it clears as the first lamps come up.
+        bpy = self.bpy; s = P.M1 - (14 if self.clip == "departure" else 40); fr = self.surf.frame(s); p = self.np.ravel(fr["pos"]); yaw = float(self.np.squeeze(fr["yaw"]))
+        me = bpy.data.meshes.new("NOR_Veil"); me.from_pydata([(-9, 0, -1), (9, 0, -1), (9, 0, 9), (-9, 0, 9)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new("NOR_Veil", me); o.location, o.rotation_euler.z = p, yaw; bpy.data.collections["Norway"].objects.link(o)
+        m = bpy.data.materials.new("Veil"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); q = t.nodes.new("ShaderNodeOutputMaterial"); b = t.nodes.new("ShaderNodeBsdfTransparent"); b.inputs[0].default_value = (0, 0, 0, 1)
+        t.links.new(b.outputs[0], q.inputs[0]); me.materials.append(m); self.veil = b.inputs[0]; self.veil_ob = o
         for o in list(self.bpy.data.objects):
             if "_TunnelLamp_" in o.name:
                 s = float(self.np.squeeze(self.surf.project(o.matrix_world.translation.x, o.matrix_world.translation.y)[0]))
@@ -93,7 +106,7 @@ class Norway:
             car.drive(f + 1 - self.off, tuple(map(float, q)), float(np.squeeze(fr["yaw"])) + math.pi, v * f / 30)
         # the fishing boat comes home across the bay, seen broadside with its wake behind it; it jumps while the car is inside the headland
         import boat; b = self.boat = boat.Boat(col, "fishing", gain); self.boat_on = (9., 41.)
-        x0, y0, _ = dress.at(self.surf, 588, 104); x1, y1, _ = dress.at(self.surf, 611, 16); h = math.atan2(-(x1 - x0), y1 - y0); n = math.hypot(x1 - x0, y1 - y0)
+        x0, y0, _ = dress.at(self.surf, 606, 108); x1, y1, _ = dress.at(self.surf, 612, 30); h = math.atan2(-(x1 - x0), y1 - y0); n = math.hypot(x1 - x0, y1 - y0)
         for t in (6., 60.):
             k = (t - 17.) * 4.1 / n; b.place((x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 0.), h); b.root.keyframe_insert("location", frame=t * 30 + 1 - self.off)
         for c in b.root.animation_data.action.layers[0].strips[0].channelbags[0].fcurves:
@@ -112,13 +125,15 @@ class Norway:
             for _ in range(7):
                 a = e[rnd.randrange(len(e))]; near = e[np.hypot(e[:, 0] - a[0], e[:, 1] - a[1]) < 420]
                 for _ in range(rnd.randint(3, 9)):
-                    p = near[rnd.randrange(len(near))]; bmesh.ops.create_icosphere(bm, subdivisions=1, radius=rnd.uniform(.35, .8), matrix=__import__("mathutils").Matrix.Translation((p[0] + rnd.uniform(-60, 60), p[1] + rnd.uniform(-60, 60), p[2] + 9)))
+                    p = near[rnd.randrange(len(near))]; bmesh.ops.create_icosphere(bm, subdivisions=1, radius=rnd.uniform(.35, .8), matrix=__import__("mathutils").Matrix.Translation((p[0] + rnd.uniform(-14, 14), p[1] + rnd.uniform(-14, 14), p[2] + 22)))
         me = bpy.data.meshes.new("NOR_FarLights"); bm.to_mesh(me); bm.free(); me.materials.append(m); o = bpy.data.objects.new("NOR_FarLights", me); col.objects.link(o); o.parent = far
 
     def frame(self, f):
         g = f + self.off; t = g / 30.
         self.sc.frame_set(f + 1)
         self.sea.update(self.sea_ob, t % 60.)
+        if self.veil and self.clip == "arrival":
+            k = min(max((f - 10) / 55., 0.), 1.); k = k * k * (3 - 2 * k); self.veil.default_value = (k, k, k, 1.); self.veil_ob.hide_render = k >= 1.
         self.car.show(self.car_on[0] <= t < self.car_on[1])
         on = self.boat_on[0] <= t < self.boat_on[1]; self.boat.show(on); self.wake.hide_render = not on
 

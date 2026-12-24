@@ -27,12 +27,12 @@ def near_field(surf, half=1500., cell=6.):
     N = lambda wl, k, o=4, r=False: fbm(cx / wl + .37 * u / wl + 3.1 * k, cy / wl + .93 * u / wl, o, seed=40 + k, ridged=r)
     q0 = q; far = smooth(9, 70, np.abs(u)); q = np.mod(q + far * (26 * N(75, 8, 4) + 30 * N(190, 9, 3) - .16 * np.clip(np.abs(u) - 20, 0, 160) * np.where(q < 200, -1, 1) * (np.abs(q - 199) < 140)), P.LAP)
     left, inlet = P.shore(q); inlet = inlet * smooth(330, 130, u + 60 * N(120, 10, 3)); hz = P.height(q); w = -u
-    ruf = N(60, 1); left = left + 9 * N(34, 2, 3) * smooth(20, 60, left)
+    ruf = N(60, 1); left = left + 9 * N(34, 2, 3) * smooth(25, 60, left)
     head = smooth(P.M0 - 6, P.M0 + 40, q) * smooth(P.M1 + 6, P.M1 - 40, q)
     spit = smooth(P.VIL[0] + 4, P.VIL[0] + 44, q) * smooth(P.VIL[1] - 2, P.VIL[1] - 42, q)
     # sea side
     rise = np.clip(left - w, 0, None)
-    ground = np.minimum(hz + 1., .55 * rise) * (1 - spit) + spit * np.minimum(1.5 + .12 * rise * .3 + 1.1 * ruf, .5 * rise)
+    ground = np.minimum(hz + 1., 1.7 * rise) * (1 - spit) + spit * np.minimum(1.5 + .12 * rise * .3 + 1.1 * ruf, .5 * rise)
     hill = head * np.minimum(1.35 * rise, 58 + 26 * N(90, 3) + .35 * np.clip(u + 60, 0, 200))
     sea = -np.minimum(.42 * np.clip(w - left, 0, None), 34) - .2
     zl = np.where(w < left, np.maximum(ground, hill), sea)
@@ -58,16 +58,18 @@ def far_field(surf):
     behind = smooth(-1500, -3500, Y) * smooth(-200, -1500, b)
     m = np.clip(np.maximum(np.maximum(sea, .97 * gap), behind), 0, 1)
     X, Y = f.coords(); hi = smooth(60, 500, f.z)                             # sharp glacial ridges: horns, not domes
-    f.z = f.z * 1.05 + hi * (520 * fbm(X / 1500, Y / 1500, 6, .55, seed=72, ridged=True) + 260 * fbm(X / 520, Y / 520, 4, .55, seed=73, ridged=True) - 60)
+    f.z = f.z * 1.05 + hi * (520 * fbm(X / 1500, Y / 1500, 4, .55, seed=72, ridged=True) + 260 * fbm(X / 520, Y / 520, 2, .55, seed=73, ridged=True) - 60)
     f.z = f.z * (1 - m) - 45 * m
     return f
 
 
 def carve(land, surf, cut_deg=74, reach=45.):
     """carve_surface, but the bridge lowers the land only within `reach` m of the deck (by station alone it cuts a trench through the hills)."""
-    land.carve_surface(surf, cut_deg=cut_deg); r = land.roads[-1]; ask = r.query
+    land.carve_surface(surf, cut_deg=cut_deg, fill_deg=58); r = land.roads[-1]; ask = r.query
 
     def query(x, y):
-        q = list(ask(x, y)); q[5] = q[5] & (q[0] < reach); return tuple(q)
+        q = list(ask(x, y)); q[5] = q[5] & (q[0] < reach)
+        q[0] = np.where(q[4], np.maximum(q[0], .59), q[0])              # the hill above the tunnel is hill, not road: snow lies there
+        return tuple(q)
     r.query = query
     return land

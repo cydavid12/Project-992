@@ -13,5 +13,6 @@ S = scene.build(clip, trk, os.environ.get("Q", "draft")); sc = bpy.context.scene
 r.engine = "CYCLES"; c.device = "CPU"; r.resolution_x, r.resolution_y = w, round(w * .65); c.samples, c.adaptive_threshold = n, .03; c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
 r.image_settings.file_format = "PNG"; print("BUILT %.0f s" % (time.time() - t0), flush=True)
 for f in map(int, a[5:]):
+    c.use_animated_seed = False
     t = time.time(); S.frame(f); r.filepath = f"{out}/{clip}_{f:04d}.png"; bpy.ops.render.render(write_still=True)
     print("FRAME %d %.0f s, peak %.2f GB" % (f, time.time() - t, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6), flush=True)

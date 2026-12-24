@@ -28,7 +28,7 @@ def heading(s):
 
 
 def height(s):
-    return 7.4 + 1.0 * np.cos(2 * np.pi * (np.asarray(s, float) - 575) / LAP)          # highest on the bridge
+    return 10.6 + 1.1 * np.cos(2 * np.pi * (np.asarray(s, float) - 575) / LAP)          # highest on the bridge
 
 
 def segment():
@@ -54,7 +54,7 @@ def surface():
 def shore(s):
     """(sea-side shore, land-side start of the wall) as distances from the middle line; the land side goes negative at the inlet."""
     s = np.mod(s, LAP); b = lambda a, c, e=30.: smooth(a - e, a + e, s) * smooth(c + e, c - e, s)
-    left = 14 + 95 * b(M0 + 22, M1 - 24, 26) + 75 * b(VIL[0] + 26, VIL[1] - 24, 20) + 7 * fbm(s / 37, 0 * s, 3, seed=5) * (1 - b(BR[0], BR[1]))
+    left = 14 + 97 * b(M0 + 22, M1 - 24, 26) + 75 * b(VIL[0] + 26, VIL[1] - 24, 20) + 4 * fbm(s / 37, 0 * s, 3, seed=5) * (1 - b(BR[0], BR[1]))
     inlet = b(BR[0] + 4, BR[1] - 4, 11)
     return left, inlet
 
