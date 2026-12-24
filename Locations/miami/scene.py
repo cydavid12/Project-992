@@ -21,7 +21,7 @@ def prepare(track_dir):
 
 def sky(sc, cam, width, f0=0):
     """The shared sky with one more CC0 cloud photograph (fetch_assets.py), and the bright, contrasty exposure of a coastal afternoon."""
-    import fetch_assets, lap, sky_blender, sky_dome
+    import bpy, fetch_assets, lap, sky_blender, sky_dome
     if not os.path.exists(fetch_assets.PATH):
         raise RuntimeError("run python3 Locations/miami/fetch_assets.py first")
     keep = sky_dome.pick; sky_dome.PHOTO[fetch_assets.SKY] = {"h0": 0.}; sky_dome.pick = lambda st: dict(pid=fetch_assets.SKY, mode="photo", detail=1.0)
@@ -31,6 +31,11 @@ def sky(sc, cam, width, f0=0):
         sky_dome.pick = keep
     v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - Medium High Contrast"; v.exposure = EV_DAY
     v.use_white_balance, v.white_balance_temperature, v.white_balance_tint = True, 7000, 10
+    g = bpy.data.node_groups.new("MIA_Lens", "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")   # a trace of glow round sun glints and lamps
+    a, b, c = g.nodes.new("CompositorNodeRLayers"), g.nodes.new("CompositorNodeGlare"), g.nodes.new("NodeGroupOutput"); a.scene = sc
+    for k, q in (("Type", "Fog Glow"), ("Quality", "Medium"), ("Threshold", 2.2), ("Size", .3), ("Strength", .12)):
+        b.inputs[k].default_value = q
+    g.links.new(a.outputs["Image"], b.inputs["Image"]); g.links.new(b.outputs["Image"], c.inputs[0]); sc.compositing_node_group = g; sc.render.use_compositing = True
     return r
 
 

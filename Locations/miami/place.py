@@ -37,7 +37,7 @@ class Land:
         """Land edges (right, left) as offsets."""
         q = np.mod(s, LAP); isle = E(20, 100, q) - E(250, 345, q); a = q / LAP * math.tau
         w = 2.6 * np.sin(5 * a + 1) + 1.7 * np.sin(11 * a) + 1.2 * np.sin(23 * a + 2)
-        return 17.5 + w + 22 * isle, -(37 + 1.3 * w + 24 * isle)
+        return 21.5 + w + 20 * isle, -(37 + 1.3 * w + 24 * isle)
 
     def profile(self, s, u, side=0):
         """Height at (s, u). side -1/+1 picks the value just before or after a tunnel mouth."""
@@ -145,10 +145,10 @@ class Place:
         self.meta = meta; self.clip, self.q, self.land, self.mats = clip, quality, Land(), geo.materials()
         sc = bpy.context.scene; self.root = bpy.data.collections.new("MIA"); sc.collection.children.link(self.root)
         self.one = bpy.data.collections.new("MIA_Lap")            # one lap, shown through instances
-        self.surf = lap.surfaces(); self.ego = ego; self.moving = []
+        self.surf = lap.surfaces(); self.ego = ego; self.moving, self.kits = [], []
         s = np.arange(-LAP, 2 * LAP, 6.0); x, y, _ = self.land.axis(s); self.cam_path = np.c_[x, y, lap.zc(s) + 1.5]
         skip = set(filter(None, os.environ.get("MIA_SKIP", "").split(",")))   # review only: leave parts out to look at one thing quickly
-        for part in ("roads", "ground", "plants", "furniture", "port", "homes", "skyline", "sea", "traffic", "boats"):
+        for part in ("roads", "ground", "plants", "furniture", "path", "port", "homes", "skyline", "sea", "traffic", "boats"):
             t0 = time.time()
             if part not in skip:
                 getattr(self, part)()
@@ -234,7 +234,7 @@ class Place:
             if dry(q) and not MO - 5 < q < EX + 5:
                 put("palm_royal" if rng.random() < .62 else "palm_coconut", q, 12.4 + rng.uniform(-.5, 1.4), rng.uniform(.72, 1.05))
                 if rng.random() < .35:
-                    put("palm_coconut", q + 4, 15.2 + rng.uniform(-1, 1), rng.uniform(.7, 1.0))
+                    put("palm_coconut", q + 4, 17.3 + rng.uniform(-.3, .4), rng.uniform(.7, 1.0))
             q += gap
         for q in np.arange(9, LAP, 13.25):
             if dry(q) and not MO - 4 < q < EX + 4:
@@ -259,7 +259,7 @@ class Place:
                 u += rng.uniform(-.5, .5); hang.append((x + u * math.cos(h) - d * .66 * math.sin(h), y + u * math.sin(h) + d * .66 * math.cos(h), float(lap.zc(s0)) + 6.05 + rng.uniform(.75, 1.25))); yaw.append(h + (0. if d < 0 else math.pi))
         H = vs._finish(rng, np.array(["bougainvillea_wall"] * len(hang), dtype=object), np.array(hang), (.5, .8)); H.yaw = np.array(yaw); H.tilt = H.tilt * 0; lib.place(H, lod=1, name="Hanging")
         near = [];                                                # lawn tufts beside the lanes
-        for lo, hi, dens in ((9.7, 13.5, 3.2), (13.5, 17, 1.2), (-11.4, -8.0, 3.0)):
+        for lo, hi, dens in ((9.7, 13.5, 3.2), (13.5, 14.0, 1.6), (16.5, 18, 1.2), (-11.4, -8.0, 3.0)):
             k = int((hi - lo) * LAP * dens); s = rng.uniform(0, LAP, k); u = rng.uniform(lo, hi, k); m = np.array([dry(a) and not MO - 1 < a < EX + 1 for a in s]); near.append(np.c_[s[m], u[m]])
         near = np.concatenate(near); G = vs._finish(rng, np.array(["grass_lawn"] * len(near), dtype=object), self.at(near[:, 0], near[:, 1]), (.7, 1.2)); lib.place(G, camera_path=self.cam_path, name="Lawn")
         # houses' gardens
@@ -291,6 +291,36 @@ class Place:
                 g.grid(P, "coral", False, flip=d > 0); g.grid([np.c_[us, np.full(n, d * .65), hi], np.c_[us, np.full(n, d * .65), hi + .25], np.c_[us, np.full(n, -d * .15), hi + .25]], "concrete", flip=d > 0)
                 x, y, h = self.land.axis(s0); o = bpy.data.objects.new("MIA_Wing", g.mesh("MIA_Wing", self.mats)); o.location = (x, y, 0); o.rotation_euler.z = h; self.one.objects.link(o)
 
+    # ---------------------------------------------------------------- the waterfront path beside the lanes, and the people on it
+    PATH = 15.25                                                  # middle of the 2.3 m wide concrete path
+
+    def path(self):
+        import people
+        rng = np.random.default_rng(31); runs = ((272., B0 - 16), (B1 + 16, LAP), (0., MO - 26))
+        for a, b in runs:
+            n = max(2, int(round((b - a) / 1.55))); e = np.linspace(a, b, n + 1); g = geo.Geo()          # cast in bays with open joints, each settled a little differently
+            for s0, s1 in zip(e, e[1:]):
+                q = np.array([s0 + .008, s1 - .008]); us = np.array([-1.15, -1.13, 1.13, 1.15]) + self.PATH; dz = rng.normal(0, .004); x, y, h = self.land.axis(q); z = self.land.profile(q, self.PATH) + .06 + dz
+                top = np.stack([np.c_[x + u * np.cos(h), y + u * np.sin(h), z - k] for u, k in zip((us[0], us[0], *us[1:3], us[3], us[3]), (.25, .012, 0, 0, .012, .25))], 1); g.grid(top, "path")
+            o = bpy.data.objects.new("MIA_Path", g.mesh("MIA_Path", self.mats)); self.one.objects.link(o)
+        bench, bin_, light = geo.bench(self.mats), geo.litter_bin(self.mats), geo.path_light(self.mats)
+
+        def stand(me, s, u, turn=0.):
+            p = self.at(s, u); o = bpy.data.objects.new(me.name, me); o.location = p; o.rotation_euler.z = float(self.land.axis(s)[2]) + turn; self.one.objects.link(o)
+        for a, b in runs:
+            for i, s in enumerate(np.arange(a + 9, b - 6, 17.)):
+                stand(light, s, self.PATH - 1.5)
+                if i % 3 == 1:
+                    stand(bench, s + 5, self.PATH + 1.75, math.pi / 2); stand(bin_, s + 7.2, self.PATH + 1.7)
+        s = np.arange(276., B0 - 20, 4.); f0 = self.f0(); pts = self.at(s, self.PATH); pts[:, 2] += .06      # seen only between the tunnel and the bridge, so they need not repeat
+        A = people.loop_walkers(pts.tolist(), width=1.8, per_100m=3.2, seed=12, season="summer")
+        w = []
+        for q, pose in ((318., "look"), (319.1, "chat"), (402., "phone"), (441., "look")):
+            p = self.at(q, self.PATH + 1.6 + .4 * (q % 1)); w.append((float(p[0]), float(p[1]), float(p[2]), float(self.land.axis(q)[2]) - 1.3 - (q % 1) * 3))
+        A += people.plan_idle(w, seed=9, season="summer", poses=("chat", "phone", "wait")); people.check(A)
+        near = lambda t: (float(np.interp(t * 30 - f0, self.ego["frame"], self.ego["x"])), float(np.interp(t * 30 - f0, self.ego["frame"], self.ego["y"])), 5.)
+        self.crowd = people.add_actors(A, self.one, camera=near, lod=1)
+
     # ---------------------------------------------------------------- the port to the south
     def put(self, me, a, b, z, turn=0., name=None, col=None):
         x, y = self.land.fr.world(a, b); o = bpy.data.objects.new(name or me.name, me); o.location = (x, y, z); o.rotation_euler.z = math.atan2(self.land.step[1], self.land.step[0]) - math.pi / 2 + turn
@@ -306,7 +336,7 @@ class Place:
             x, y = self.land.fr.world(a, quay - 14); kit.part("dock_crane", at=(x, y, 2.7), yaw=ang + math.pi, height=h)
         for a in (285, 340, 960):
             x, y = self.land.fr.world(a, quay - 40); kit.add("shed", at=(x, y, 2.7), yaw=ang + math.pi)
-        kit.build(self.one); self.kits = [kit]
+        kit.build(self.one); self.kits.append(kit)
 
     def homes(self):
         rng = np.random.default_rng(6); ang = math.atan2(self.land.step[1], self.land.step[0]); kit = B.Kit("miahome", seed=21, route=self.cam_path.tolist())
@@ -330,18 +360,24 @@ class Place:
     # ---------------------------------------------------------------- the city: far away, so it travels with the car once per loop
     def skyline(self):
         col = bpy.data.collections.new("MIA_City"); self.root.children.link(col); rng = np.random.default_rng(19); kit = B.Kit("miacity", seed=44)
-        P0 = np.array(self.land.axis(330.)[:2]); f, r = self.land.dir, np.array([self.land.dir[1], -self.land.dir[0]]); used = []
+        P0 = np.array(self.land.axis(330.)[:2]); f, r = self.land.dir, np.array([self.land.dir[1], -self.land.dir[0]]); used, shapes = [], {}
         tint = [(.88, .87, .83), (.86, .80, .70), (.90, .84, .75), (.78, .84, .86), (.88, .74, .64)]
 
         def tower(ahead, right, style, h, far=False, **k):
             p = P0 + f * ahead + r * right
             if any(np.hypot(*(p - q)) < 52 for q in used):
                 return
-            used.append(p); kit.add(style, at=(*p, 1.8), yaw=B.face(*p, *P0) + rng.uniform(-.7, .7), lod=3 if far or ahead > 1720 else 2, **k, **({"floors": int(h / 3.2)} if style in ("condo", "deco_hotel") else {"height": h}))
+            used.append(p)
+            if far:                                               # beach-front apartment towers of our own, a dozen shapes shared by all
+                n = max(8, int(h / 3.3)); have = shapes.setdefault(min((12, 18, 26, 34, 42), key=lambda q: abs(q - n)), []); size = [k for k, v in shapes.items() if v is have][0]
+                if len(have) < 3:
+                    have.append(geo.tower(self.mats, len(have) + size, size))
+                o = bpy.data.objects.new("MIA_Tower", have[int(rng.integers(0, len(have)))]); o.location = (*p, 1.8); o.scale.z = float(np.clip(n / size, .85, 1.18)); o.rotation_euler.z = B.face(*p, *P0) + rng.uniform(-.75, .75); col.objects.link(o); return
+            kit.add(style, at=(*p, 1.8), yaw=B.face(*p, *P0) + rng.uniform(-.7, .7), lod=3 if far or ahead > 1720 else 2, **{a: b for a, b in k.items()}, **({"floors": int(h / 3.2)} if style in ("condo", "deco_hotel") else {"height": h}))
         for _ in range(130):                                      # the beach front: tallest at the south point, falling away to the north
             x = rng.normal(120, 480) if rng.random() < .62 else rng.uniform(-1900, 1050); d = 1640 + rng.uniform(0, 900) + abs(x) * .1
             h = (42 + 105 * math.exp(-((x - 260) / 280) ** 2) + 55 * math.exp(-((x + 520) / 300) ** 2)) * rng.uniform(.45, 1.15)
-            pale = rng.random() < .6                              # rendered walls with separate windows; the rest are balcony slabs and glass
+            pale = rng.random() < .78                             # rendered walls with separate windows; the rest are balcony slabs and glass
             tower(d, x, "deco_hotel" if pale else "condo" if rng.random() < .6 else "glass_tower", h, tint=tint[rng.integers(0, 5)], **(dict(width=float(rng.uniform(22, 38)), depth=float(rng.uniform(20, 30)), far=True) if pale else {}))
         for x, h in ((205, 138), (300, 152), (372, 118), (120, 98), (-40, 88), (-150, 104)):
             tower(1540 + rng.uniform(-50, 50), x, "deco_hotel" if h not in (152, 104) else "glass_tower", h, far=h not in (152, 104), tint=tint[rng.integers(0, 3)], width=34., depth=26.)
@@ -432,5 +468,7 @@ class Place:
         self.cars = lib
 
     def frame(self, f):
+        if hasattr(self, "crowd"):
+            self.crowd.pose(int(f + self.f0()) + 1)
         if hasattr(self, "water"):
             self.bay.update(self.water, (f + self.f0()) / 30.)

@@ -80,6 +80,8 @@ def materials():
         mk("box%d" % i, c, .6, var=.25, scale=.3, streak=True)
     mk("crane", (.16, .30, .42), .5, var=.2, scale=.2, streak=True); mk("skin", (.42, .24, .15), .55); mk("shirt0", (.55, .10, .08), .8); mk("shirt1", (.62, .60, .55), .8); mk("shirt2", (.05, .17, .26), .8)
     mk("lens", (.6, .62, .62), .2); mk("asphalt", (.11, .11, .108), .9, var=.2, scale=.2); mk("soil", (.05, .075, .02), .95, var=.4, scale=.25)
+    mk("tower_white", (.80, .79, .75), .6, var=.07, scale=.05, streak=True); mk("tower_sand", (.74, .62, .47), .65, var=.08, scale=.05, streak=True); mk("tower_coral", (.76, .53, .43), .65, var=.08, scale=.05, streak=True)
+    mk("tower_glass", (.07, .13, .16), .07, coat=.5, var=.35, scale=.22); mk("tower_blue", (.05, .15, .21), .05, coat=.6, var=.3, scale=.18); mk("tower_shade", (.20, .22, .22), .5, var=.3, scale=.3); mk("path", (.47, .44, .38), .9, var=.3, scale=.9)
     # coral keystone: buff limestone full of shell pits, with dark run-off streaks from the coping
     m = bpy.data.materials.new("MIA_coral"); m.use_nodes = True; t = m.node_tree; N, L = t.nodes, t.links; b = N["Principled BSDF"]; b.inputs["Roughness"].default_value = .86; tc = N.new("ShaderNodeTexCoord").outputs["Object"]
 
@@ -239,6 +241,63 @@ def stacks(mats, w=60, d=90, seed=5):
             for q in range(int(r.integers(1, 5))):
                 g.box(x, x + 12.2, y, y + 2.44, q * 2.6, q * 2.6 + 2.57, "box%d" % r.integers(0, 7))
     return g.mesh("MIA_Stacks%d" % seed, mats)
+
+
+def tower(mats, seed, floors):
+    """Original beach-front apartment tower: balcony slabs over recessed glass, party fins, podium and a stepped crown. Front faces -Y, base at z = 0."""
+    g = Geo(); r = np.random.default_rng(seed); kind = seed % 5; W = float(r.uniform(24, 42)); D = float(r.uniform(16, 22)); fh = 3.25; wall = ("tower_white", "tower_white", "tower_sand", "tower_white", "tower_coral")[seed % 5]
+    glass = "tower_blue" if seed % 3 == 0 else "tower_glass"; x = np.linspace(-1, 1, 15)
+
+    def plan(k, grow):
+        """Closed outline; the front is bowed, waved, straight or stepped."""
+        w = W * k / 2 + grow; d = D * k / 2 + grow; bow = {0: 5. * (1 - x ** 2), 1: 1.8 * np.sin(x * 5.2 + 1), 2: 0 * x, 3: 3.2 * (np.abs(x) < .42), 4: 3.5 * x ** 2}[kind]
+        return np.r_[np.c_[x * w, -d - bow * (1 if grow else .86)], np.c_[x[::-1] * w, d + 0 * x + (1.6 if kind == 0 else 0) * (1 - x ** 2)]]
+
+    def prism(P, z0, z1, mat, cap=True):
+        g.grid(np.stack([np.c_[P, np.full(len(P), z)] for z in (z0, z1)]), mat, True)
+        for z, f in ((z1, tuple(range(len(P)))), (z0, tuple(range(len(P)))[::-1])) if cap else ():
+            g.add(np.c_[P, np.full(len(P), z)], [f], mat)
+    prism(plan(1.35, 0), 0, 9.5, wall); prism(plan(1.36, .3), 9.5, 10.6, "tower_white"); set1, set2 = int(floors * r.uniform(.72, .86)), int(floors * r.uniform(.9, .96))
+    for i in range(floors):
+        k = 1. if i < set1 else .82 if i < set2 else .62; z = 10.6 + i * fh; core = plan(k, -.2)
+        prism(core, z + .24, z + fh, glass, False); prism(plan(k, 1.35 if i % 9 else .5), z, z + .24, wall)
+        if i % 9:                                                 # solid part of the balcony fronts, broken into flats
+            P = plan(k, 1.3); n = 15
+            for a in range(0, n - 1, 2):
+                q = P[[a, a + 1]]; g.add([[*q[0], z + .24], [*q[1], z + .24], [*q[1], z + 1.2], [*q[0], z + 1.2]], [(0, 1, 2, 3)], wall if (a // 2 + seed) % 3 else "tower_shade")
+        for j in (0, 5, 9, 14):
+            q = plan(k, .0)[j]; g.box(q[0] - .16, q[0] + .16, q[1] - 1.1, q[1] + .5, z + .24, z + fh, wall)
+        if kind in (2, 3):
+            for sx in (-1, 1):
+                g.box(sx * W * k / 2 - .5, sx * W * k / 2 + .5, -D * k * .34, D * k * .34, z, z + fh, wall)
+    z = 10.6 + floors * fh; prism(plan(.62, .9), z, z + .5, wall); g.box(-W * .2, W * .2, -D * .16, D * .2, z + .5, z + 5.2, "tower_white", .3); g.box(-W * .12, W * .16, -D * .1, D * .1, z + 5.2, z + 8.0, "tower_shade", .2)
+    if kind in (0, 3):
+        g.tube([[W * .05, 0, z + 8], [W * .05, 0, z + 21]], [.35, .08], "galv", 8)
+    return g.mesh("MIA_Tower%d" % seed, mats)
+
+
+def bench(mats):
+    """Slatted hardwood seat on cast concrete ends; faces +Y."""
+    g = Geo()
+    for x in (-.72, .72):
+        g.box(x - .06, x + .06, -.26, .26, 0, .40, "concrete", .02); g.tube([[x, -.24, .38], [x, -.30, .62], [x, -.36, .86]], .028, "galv", 8)
+    for i in range(5):
+        g.box(-.95, .95, -.24 + i * .1, -.155 + i * .1, .40, .438, "teak", .008)
+    for i in range(3):
+        g.box(-.95, .95, -.315 - i * .03, -.28 - i * .03, .53 + i * .115, .62 + i * .115, "teak", .008)
+    return g.mesh("MIA_Bench", mats)
+
+
+def litter_bin(mats):
+    g = Geo(); a = np.linspace(0, 1, 6); g.tube(np.c_[0 * a, 0 * a, .06 + .82 * a], [.23, .25, .255, .255, .25, .24], "canvas", 20); g.tube([[0, 0, .88], [0, 0, .93], [0, 0, 1.0]], [.27, .27, .2], "galv", 20)
+    for k in range(20):
+        t = k / 20 * math.tau; g.box(.262 * math.cos(t) - .012, .262 * math.cos(t) + .012, .262 * math.sin(t) - .012, .262 * math.sin(t) + .012, .08, .86, "galv")
+    return g.mesh("MIA_Bin", mats)
+
+
+def path_light(mats):
+    g = Geo(); g.tube([[0, 0, -.1], [0, 0, .78]], .075, "galv", 14); g.tube([[0, 0, .78], [0, 0, .90]], .06, "lens", 14); g.tube([[0, 0, .90], [0, 0, .955]], [.082, .07], "galv", 14)
+    return g.mesh("MIA_PathLight", mats)
 
 
 def lamp_post(mats, h=11.0, arms=(1, -1)):
