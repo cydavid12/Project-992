@@ -10,6 +10,10 @@ struct Uniforms {               // must match CompositorUniforms in Compositor.s
     float2 sourcePixels;
     float2 outputPixels;
     float2 rainDrift;           // sideways and downward travel, picture heights per second
+    float2 patchOrigin;         // part of the source this picture covers, 0..1
+    float2 patchSize;           // 1,1 for a whole picture
+    float2 patchPixels;         // size of this picture's own file
+    float4 patchFeather;        // left, top, right, bottom fade in patch pixels, 0 for none
     float  exposure;            // startup and wake light cue
     float  opacity;             // fades the whole layer over the ordinary desktop
     float  time;
@@ -79,6 +83,9 @@ static float farRain(float2 uv, float aspect, constant Uniforms &u, float sceneM
     return sum;
 }
 
+// PatchFrame.weight in P992Host is the tested form of this.
+static float ramp(float d, float f) { return f > 0.0 ? smoothstep(0.0, f, d) : 1.0; }
+
 fragment float4 p992_fragment(Varying in [[stage_in]],
                               constant Uniforms &u [[buffer(0)]],
                               texture2d<float> luma [[texture(0)]],
@@ -88,12 +95,16 @@ fragment float4 p992_fragment(Varying in [[stage_in]],
     float2 q = (in.uv - u.fitOrigin) / u.fitSize;
     if (any(q < 0.0) || any(q > 1.0)) return float4(0);      // centred fit: the ordinary desktop shows here
     float2 uv = u.cropOrigin + q * u.cropSize;
+    float2 own = (uv - u.patchOrigin) / u.patchSize;         // position in this picture's own file
+    if (any(own < 0.0) || any(own > 1.0)) return float4(0);
+    float2 e = own * u.patchPixels, r = u.patchPixels - e;
+    float opacity = u.opacity * ramp(e.x, u.patchFeather.x) * ramp(e.y, u.patchFeather.y) * ramp(r.x, u.patchFeather.z) * ramp(r.y, u.patchFeather.w);
 
     float2 shown = u.cropSize * u.sourcePixels, target = u.fitSize * u.outputPixels;
     bool exact = all(abs(shown - target) < 1.0);
-    float y = exact ? luma.sample(linearClamp, uv).r : sampleSharp(luma, uv, u.sourcePixels);
+    float y = exact ? luma.sample(linearClamp, own).r : sampleSharp(luma, own, u.patchPixels);
     // HEVC 4:2:0 chroma is left-sited: a quarter chroma texel to the right of the sample centre.
-    float2 c = chroma.sample(linearClamp, uv + float2(0.5 / u.sourcePixels.x, 0)).rg;
+    float2 c = chroma.sample(linearClamp, own + float2(0.5 / u.patchPixels.x, 0)).rg;
 
     // 10-bit samples sit in the top bits of 16; 65535/65472 restores exact code values.
     float k = 65535.0 / 65472.0 * 1023.0;
@@ -121,5 +132,5 @@ fragment float4 p992_fragment(Varying in [[stage_in]],
     float j = float(u.frame % 64);
     float n = hash(in.position.xy + j * 5.588) + hash(in.position.yx + 71.0 + j * 3.17) - 1.0;
     rgb = saturate(rgb + n / 1023.0);
-    return float4(rgb * u.opacity, u.opacity);
+    return float4(rgb * opacity, opacity);
 }

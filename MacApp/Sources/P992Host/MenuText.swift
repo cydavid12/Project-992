@@ -26,6 +26,17 @@ public enum MenuText {
         }
     }
 
+    /// Says plainly what the installed scenes cannot show yet. Nil when there is something for every switch.
+    public static func missingEvents(in library: PackLibrary) -> String? {
+        let clips = library.order.flatMap { library.manifest($0)?.segments.filter { $0.kind == .event && $0.isPlayable } ?? [] }.compactMap(\.event)
+        guard !clips.isEmpty else { return "No event scenes are installed yet, so these switches have nothing to show." }
+        var missing: [String] = []
+        if !clips.contains(where: { $0.kind == .spirited }) { missing.append("acceleration when plugged in") }
+        if !clips.contains(where: { $0.occasion != nil && $0.occasion != .birthday }) { missing.append("calendar dates") }
+        if !clips.contains(where: { $0.occasion == .birthday }) { missing.append("a birthday") }
+        return missing.isEmpty ? nil : "No scenes are installed yet for \(missing.joined(separator: ", "))."
+    }
+
     /// Conditions for which this place has a loop, in the catalog's order.
     public static func conditions(at id: String, in library: PackLibrary) -> [WeatherKind] {
         let shown = Set((library.manifest(id)?.playableLoops ?? []).flatMap(\.weather))

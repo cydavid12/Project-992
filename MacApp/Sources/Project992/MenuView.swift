@@ -8,7 +8,7 @@ struct MenuView: View {
 
     var body: some View {
         Group {
-            if model.showsSettings { SettingsView(model: model) } else { main }
+            if model.showsSettings { ScrollView { SettingsView(model: model) }.frame(height: 560) } else { main }
         }
         .padding(16)
         .frame(width: 316)
@@ -119,6 +119,37 @@ struct SettingsView: View {
             Toggle("Pause on battery and in Low Power Mode", isOn: model.binding(\.pauseOnBattery))
             if model.menu.hasFastScenes { Toggle("60 frames per second", isOn: model.binding(\.allow60)) }
 
+            heading("Mac Reactions")
+            Toggle("React to this Mac", isOn: model.binding(\.macReactions))
+            Group {
+                Toggle("Charger: accelerate when connected, save power when not", isOn: model.binding(\.reactToPower))
+                Toggle("Low battery: drive calmly", isOn: model.binding(\.reactToLowBattery))
+                Toggle("Heat and Low Power Mode: do less", isOn: model.binding(\.reactToHeat))
+            }
+            .disabled(!model.preferences.macReactions)
+            note("macOS does not tell apps about Focus without permission. Use Quiet mode instead.")
+
+            heading("Events")
+            Toggle("Occasional events", isOn: model.binding(\.occasionalEvents))
+            Toggle("Calendar dates", isOn: model.binding(\.calendarEvents)).disabled(!model.preferences.occasionalEvents)
+            Toggle("Birthday", isOn: Binding(
+                get: { model.preferences.birthday != nil },
+                set: { on in model.change { $0.birthday = on ? Birthday(month: 1, day: 1) : nil } }))
+                .disabled(!model.preferences.occasionalEvents || !model.preferences.calendarEvents)
+            if let birthday = model.preferences.birthday {
+                HStack {
+                    Picker("Month", selection: birthdayPart(\.month)) {
+                        ForEach(1...12, id: \.self) { Text(Calendar.current.monthSymbols[$0 - 1]).tag($0) }
+                    }
+                    Picker("Day", selection: birthdayPart(\.day)) {
+                        ForEach(1...Self.days[birthday.month - 1], id: \.self) { Text("\($0)").tag($0) }
+                    }
+                }
+                .labelsHidden()
+                note("Kept only on this Mac.")
+            }
+            if let missing = model.menu.missingEvents { note(missing) }
+
             heading("Behavior")
             Toggle("Open at login", isOn: Binding(get: { model.preferences.launchAtLogin }, set: { model.launchAtLogin($0) }))
             Button("Open Scenes Folder") { model.showScenesFolder() }
@@ -131,6 +162,20 @@ struct SettingsView: View {
         return model.menu.conditions + (lock.map { model.menu.conditions.contains($0) ? [] : [$0] } ?? [])
     }
     private func name(_ kind: WeatherKind) -> String { MenuText.condition(kind, at: "") ?? kind.rawValue }
+    private static let days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    private func birthdayPart(_ key: WritableKeyPath<Birthday, Int>) -> Binding<Int> {
+        Binding(get: { model.preferences.birthday?[keyPath: key] ?? 1 }, set: { value in
+            model.change {
+                guard var b = $0.birthday else { return }
+                b[keyPath: key] = value
+                b.day = min(b.day, Self.days[b.month - 1])
+                $0.birthday = b
+            }
+        })
+    }
+    private func note(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
     private func heading(_ text: String) -> some View { Text(text).font(.headline).padding(.top, 4) }
     private func slider(_ title: String, _ key: WritableKeyPath<UserPreferences, Double>) -> some View {
         HStack {

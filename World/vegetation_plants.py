@@ -41,7 +41,7 @@ TREES = {
     "spruce": dict(H=16.6, r=0.17, wig=0.012, bark="spruce", stems=1, levels=[
         dict(per_m=7.6, t=(0.035, 0.985), ang=(98, 52), L=2.75, shape="cone", trop=(-0.16, 0.25), wig=0.05, K=9, whorl=5),
         dict(per_m=13.0, t=(0.14, 0.97), ang=(62, 48), L=0.38, trop=-0.75, wig=0.09, K=5, mode="planar", taper_l=0.6, max_l=0.80)],
-        needle=dict(kind="spruce", per_m=(36, 12), size=0.155, droop=0.45)),
+        needle=dict(kind="spruce", per_m=(29, 12), size=0.165, droop=0.45)),
     "larch": dict(H=15.6, r=0.17, wig=0.018, bark="larch", stems=1, levels=[
         dict(per_m=4.6, t=(0.12, 0.985), ang=(96, 55), L=2.7, shape="cone", trop=(0.10, 0.25), wig=0.08, K=8, whorl=0),
         dict(per_m=8.0, t=(0.12, 0.98), ang=(66, 50), L=0.30, trop=-0.7, wig=0.12, K=5, mode="planar", taper_l=0.6, max_l=0.75)],
@@ -319,8 +319,9 @@ def _needles(mesh, g, nd, levels, lod, leafy, species):
     tuft = nd["kind"] in ("tuft", "long")
     for li, br in ((1, levels[-2]), (2, levels[-1])) if len(levels) > 2 else ((2, levels[-1]),):
         # Shoots on the parent only toward its tip, where the side twigs get short.
-        dens = nd["per_m"][0] * (0.45 if li == 1 else 1.0)
-        i, k, t = _along(g, br, dens, 0.55 if li == 1 else 0.06)
+        full = nd["kind"] == "spruce"       # its short top branches carry needles along their whole length
+        dens = nd["per_m"][0] * ((0.9 if full else 0.45) if li == 1 else 1.0)
+        i, k, t = _along(g, br, dens, (0.3 if full else 0.55) if li == 1 else 0.06)
         p, tan, r, sway = br.at(i, t)
         side, up = vm.side_up(tan)
         if tuft:

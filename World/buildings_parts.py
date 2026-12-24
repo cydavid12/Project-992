@@ -656,7 +656,7 @@ def satellite_dish(m, lod, r=.4):
             a = 2 * math.pi * j / n
             v.append(np.array([0, 0, .8]) + ax * (.6 * rr * rr / r) + rr * (math.cos(a) * np.array([1, 0, 0]) + math.sin(a) * up))
     f = [(i * n + j, i * n + (j + 1) % n, i * n + n + (j + 1) % n, i * n + n + j) for i in range(k) for j in range(n)]
-    m.add(v, f + [q[::-1] for q in f], "metal_painted")
+    m.add(v, f, "metal_painted")
     m.tube([(0, 0, .8) - up * r * .9, np.array([0, 0, .8]) + ax * r * 1.1], .01, "metal_dark", 5)
 
 
