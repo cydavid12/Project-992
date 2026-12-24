@@ -166,7 +166,7 @@ def haze(beta=.0030, names=()):
     ha = k.n("ShaderNodeMixShader", i0=gi.outputs[1], i1=k.n("ShaderNodeBsdfTransparent"), i2=em)
     fac = k.math("MULTIPLY", k.math("SUBTRACT", 1., T), k.n("ShaderNodeLightPath").outputs["Is Camera Ray"])
     k.set(k.n("NodeGroupOutput").inputs[0], k.n("ShaderNodeMixShader", i0=fac, i1=gi.outputs[0], i2=ha))
-    skip = ("P992_FX", "NOC_Black", "NOC_Sky", "W992_Lining", "W992_Lamp", "W992_Reflector", "Dots Stroke")
+    skip = ("P992_FX", "NOC_Black", "NOC_Sky", "W992_Lining", "W992_Lamp", "W992_Reflector", "W992_TL_", "W992_TS_", "TL_", "TS_", "Dots Stroke")
     car = {s.material for o in bpy.data.collections["P992"].all_objects for s in o.material_slots if s.material} if "P992" in bpy.data.collections else set()
     return sky_blender.apply_haze([m for m in bpy.data.materials if m not in car and not m.name.startswith(skip)])
 

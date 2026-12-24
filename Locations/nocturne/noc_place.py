@@ -7,14 +7,14 @@ from mathutils import Matrix, Vector
 import noc_mats  # noqa: F401  (paths and materials)
 import kit, plan
 from kit import B, M, inst
-import road, road_build, tunnel, buildings
+import road, road_build, tunnel, tunnel_build, buildings
 
 P, AX, RAILZ = plan.LAP, -5.2, 7.0                 # lap, axis of the freight line, top of rail
 KR, KL, PH = 2.5, -14.5, .13                       # kerb faces measured from the kerb lane, pavement height
 WALL, ROW, LEFT = -10.2, 6.2, -18.2                # brick arches, right-hand house fronts, left-hand house fronts
 HALF = 3.86                                        # half width of a slip road and its tunnel
 QT = (-47.5, 688.)                                 # clock tower on its bastion in the river
-BLOCK_W, BLOCK_E, STEP_Y = -20.9, 5.2, 170.
+BLOCK_W, BLOCK_E, STEP_Y, BLOCK_IN = -20.9, 5.2, 170., -12.4
 
 
 def off(y, d):
@@ -74,26 +74,19 @@ def slips(col, inner, clip):
         seg = road.Segment({"id": n, "control_points": [[x, y, 0.] for y in np.linspace(y0, y1, 5)], "lanes": lane, "shoulder": .75, "edges": flat, "marking_style": "none", **one})
         road_build.build_road(road.Surface(seg), "final", collection=col, origin=(0, 0, .007))
     end = {"left": {"gutter": .3, "kerb": "barrier", "path": .75}, "right": {"gutter": .3, "kerb": "barrier", "path": .75}}
-    import json, os
     for n, x, role, lining, y0, y1 in (("out", plan.EMB, "link_out", "rock", a, JOIN[0]), ("in", plan.R1, "link_in", "tiled", JOIN[1], b)):
         L = y1 - y0
-        t = {"id": n, "role": role, "s0": 0. if role == "link_out" else 0., "s1": L, "lining": lining, "lamp": "flood_sodium" if n == "out" else "strip_warm", "portal_material": "Stone", "portal": "headwall", "fans": 0}
+        t = {"id": n, "role": role, "s0": 0., "s1": L}               # lining, lamps and signs come from the shared link themes
         seg = road.Segment({"id": "link_" + n, "control_points": [[x, y, 0.] for y in np.linspace(y0, y1, 6)], "lanes": lane, "shoulder": .75, "edges": end, "marking_style": "none", "tunnels": [t], **one})
-        full = clip == {"out": "departure", "in": "arrival"}[n]; keep = 74.
+        full = clip == {"out": "departure", "in": "arrival"}[n]; keep = 74.; surf = road.Surface(seg); LINKS[n] = (surf, seg.tunnels[0], y0)
         rng = None if full else ((0., keep) if n == "out" else (L - keep, L))
-        road_build.build_road(road.Surface(seg), "final", s_range=rng, collection=inner)
-        if full:                                                # the neighbour's half of the shared dark section, so nothing ends at the join
-            far = (y1, y1 + 120.) if n == "out" else (y0 - 120., y0); role2 = "link_in" if n == "out" else "link_out"
-            seg2 = road.Segment({"id": "beyond_" + n, "control_points": [[x, y, 0.] for y in np.linspace(*far, 6)], "lanes": lane, "shoulder": .75, "edges": end, "marking_style": "none",
-                                 "tunnels": [dict(t, id="beyond_" + n, role=role2, s0=0., s1=120.)], **one})
-            road_build.build_road(road.Surface(seg2), "final", s_range=(0., 40.) if n == "out" else (80., 120.), collection=inner)
-            q = B(); yy = y1 + 40. if n == "out" else y0 - 40.
-            q.box((x - 4.2, yy - .05, -.1), (x + 4.2, yy + .05, 7.), "NOC_Black", 0); q.obj("NOC_PlugFar", inner)
-        else:
+        tunnel_build.build_link(surf, collection=inner, continuation=full, s_range=rng or (0., surf.length), quality="final", state="wet")
+        if not full:
             q = B(); yy = y0 + keep if n == "out" else y1 - keep
-            q.box((x - 4.2, yy - .05, -.1), (x + 4.2, yy + .05, 7.), "NOC_Black", 0); q.obj("NOC_Plug_" + n, inner)
+            q.box((x - 4.2, yy - .05, -.1), (x + 4.2, yy + .05, 7.4), "NOC_Black", 0); q.obj("NOC_Plug_" + n, inner)
 
 
+LINKS = {}
 JOIN = [203.7, 78.4]                                # set from the Motion track by scene.py
 
 
@@ -110,7 +103,7 @@ def paving(col):
     Y = ys(P + 14., P + plan.MOUTH_OUT, 2.); strip("PavementOut", col, [(max(plan.EMB + HALF, off(P + 14., KR)[0]) if y > P + 20 else plan.EMB + KR + (HALF - KR) * (y - P - 14.) / 6., y) for y in Y], X(WALL + .3, Y), "NOC_Flag", kerb="a")
     Y = ys(57., plan.MOUTH_OUT + .2, 1.5); strip("GoreOut", col, O(KR, Y), [(max(plan.EMB - HALF, off(y, KR)[0] + .4), y) for y in Y], "NOC_Sett", kerb="ab")
     Y = ys(plan.MOUTH_OUT, STEP_Y, 2.); strip("PavementBlock", col, O(KR, Y), X(BLOCK_W + .2, Y), "NOC_Flag", kerb="a")
-    Y = ys(STEP_Y, plan.MOUTH_IN, 2.); strip("Yard", col, O(KR, Y), X(-5., Y), "NOC_Sett", kerb="a")
+    Y = ys(STEP_Y, plan.MOUTH_IN, 2.); strip("Yard", col, O(KR, Y), X(BLOCK_IN + .3, Y), "NOC_Sett", kerb="a")
     Y = ys(plan.MOUTH_IN, 238., 1.5); strip("GoreIn", col, O(KR, Y), [(max(plan.R1 - HALF, off(y, KR)[0] + .4), y) for y in Y], "NOC_Sett", kerb="ab")
     Y = ys(0., P, 2.); strip("Median", col, O(-5.13 - 1.8, Y), O(-5.13, Y), "NOC_Sett", z=.15, kerb="ab")
     b = B()
@@ -158,10 +151,10 @@ def block(col, front):
     """Granite bulkhead that carries the line between the arches and the iron. Its end walls hold the portals."""
     a, b, H = plan.MOUTH_OUT, plan.MOUTH_IN, RAILZ + 1.1
     w = B()
-    faces = [((BLOCK_W, STEP_Y), (BLOCK_W, a)), ((-5.6, b), (-5.6, STEP_Y)), ((-5.6, STEP_Y), (BLOCK_W, STEP_Y)), ((BLOCK_E, a), (BLOCK_E, b))]
+    faces = [((BLOCK_W, STEP_Y), (BLOCK_W, a)), ((BLOCK_IN, b), (BLOCK_IN, STEP_Y)), ((BLOCK_IN, STEP_Y), (BLOCK_W, STEP_Y)), ((BLOCK_E, a), (BLOCK_E, b))]
     for p, q in faces:
         w.add([(*p, -.2), (*q, -.2), (*q, H), (*p, H)], [(0, 1, 2, 3)], "NOC_Granite")
-    for y0, y1, x, dn in ((a, STEP_Y, BLOCK_W, -1), (STEP_Y, b, -5.6, -1)):
+    for y0, y1, x, dn in ((a, STEP_Y, BLOCK_W, -1), (STEP_Y, b, BLOCK_IN, -1)):
         n = max(1, round((y1 - y0) / 7.2)); st = (y1 - y0) / n
         for i in range(n + 1):
             y = y0 + st * i; lo, hi = max(y - .75, y0 + .01), min(y + .75, y1 - .01)
@@ -184,7 +177,7 @@ def block(col, front):
     w.obj("NOC_Block", col)
     def end(name, y, x0, x1, cx, sg, c):
         """End wall round a portal: plain wall outside the module's headwall, cornice and a dated-looking blank tablet above."""
-        q = B(); g = HALF + .72; top = 6.3
+        q = B(); g = HALF + .72; top = 7.0
         for u0, u1, z0, z1 in ((x0, cx - g, -.2, H), (cx + g, x1, -.2, H), (cx - g, cx + g, top, H)):
             if u1 - u0 > .05:
                 q.box((u0, y - (.0 if sg < 0 else .5), z0), (u1, y + (.5 if sg < 0 else .0), z1), "NOC_Granite", .02)
@@ -195,7 +188,7 @@ def block(col, front):
             q.lathe([(.10, 3.86), (.16, 4.2), (.05, 4.4), (0, 4.42)], "NOC_LampAmber", (u, y + sg * .7, 0), 8)
         q.obj(name, c)
     end("NOC_PortalWallOut", a, BLOCK_W, BLOCK_E, plan.EMB, -1, front)
-    end("NOC_PortalWallIn", b, -5.6, BLOCK_E, plan.R1, 1, col)
+    end("NOC_PortalWallIn", b, BLOCK_IN, BLOCK_E, plan.R1, 1, col)
 
 
 def track_bed(b, y0, y1, open_deck):
@@ -291,40 +284,38 @@ def arches(col, k):
     """Brick viaduct beside the embankment; lock-up fronts, some lit, close every arch."""
     y0, y1 = 622., P + plan.MOUTH_OUT; n = round((y1 - y0) / 11.9); st = (y1 - y0) / n
     H = RAILZ - .1; pier = 1.9; w = st - pier; R = w / 2
-    fronts = []
+    fronts, zs, R2 = [], max(.5, H - 1. - R), min(R, H - 1.5)
+    arcz = lambda u: zs + R2 * math.sqrt(max(0., 1 - (u / R) ** 2))
+    # per variant: (part, u, z, w, h, extra). Everything sits in real openings cut in the brick infill
+    KIT = (((("shopfront", -.3, 0., 5.6, 3.5, {}), ("window", 0., 4.15, 2.6, 1.05, dict(kind="steel")))),
+           (("garage_door", -1.5, 0., 3.8, 3.7, {}), ("window", 2.6, 1.15, 1.5, 1.6, dict(kind="steel"))),
+           (("door", 0., 0., 1.1, 2.5, {}), ("window", -2.35, 1., 2.2, 1.9, dict(kind="steel")), ("window", 2.35, 1., 2.2, 1.9, dict(kind="steel")), ("window", 0., 3.75, 3., 1.2, dict(kind="steel"))),
+           (("garage_door", -1.85, 0., 3., 3.3, {}), ("garage_door", 1.85, 0., 3., 3.3, {}), ("window", 0., 4.1, 2.6, 1.05, dict(kind="steel"))))
     for v in range(4):
-        b = B(); zs = max(.5, H - 1. - R); R2 = min(R, H - 1.5)
-        arc = [(R * math.cos(t), zs + R2 * math.sin(t)) for t in np.linspace(0, math.pi, 21)]
-        b.add([(R, .0, 0), (-R, .0, 0)][::-1] + [(x, 0, z) for x, z in arc], [tuple(range(23))], "NOC_Brick")
-        top = zs + R2 - .75
-        def door(x0, x1, z1, mat):
-            b.box((x0 - .14, -.12, 0), (x1 + .14, .02, z1 + .16), "NOC_Trim", .015); b.box((x0, -.15, .02), (x1, -.05, z1), mat, .01)
-            for i in range(int((x1 - x0) / .28)):
-                b.box((x0 + .28 * i, -.165, .05), (x0 + .28 * i + .02, -.14, z1 - .03), "NOC_IronDark", 0)
-        def pane(x0, x1, z0, z1, mat, nx, nz):
-            b.box((x0 - .1, -.1, z0 - .1), (x1 + .1, .01, z1 + .1), "NOC_IronDark", .012); b.box((x0, -.112, z0), (x1, -.08, z1), mat, 0)
-            for i in range(1, nx):
-                x = x0 + (x1 - x0) * i / nx; b.box((x - .02, -.14, z0), (x + .02, -.1, z1), "NOC_IronDark", 0)
-            for i in range(1, nz):
-                z = z0 + (z1 - z0) * i / nz; b.box((x0, -.14, z - .02), (x1, -.1, z + .02), "NOC_IronDark", 0)
-            b.box((x0 - .16, -.24, z0 - .2), (x1 + .16, .02, z0 - .1), "NOC_Trim", .02)
-        if v == 0:                                              # workshop still open: tall lit glazing beside a door
-            pane(-3.6, .3, 1.0, 3.4, "NOC_WinWarm", 6, 3); door(1.1, 3.4, 2.7, "NOC_Door"); pane(-1.6, 1.6, 4.1, top - .1, "NOC_WinWarm", 5, 1)
-        elif v == 1:
-            door(-3.2, 1.6, 3.6, "NOC_DoorRed"); pane(2.3, 3.6, 1.2, 2.8, "NOC_WinDim", 2, 3)
-        elif v == 2:
-            door(-1.2, 0., 2.3, "NOC_Door"); pane(-3.7, -1.9, 1.1, 2.9, "NOC_WinDim", 3, 3); pane(.7, 3.6, 1.1, 2.9, "NOC_WinWarm", 4, 3)
-        else:
-            door(-3.4, -.3, 3.2, "NOC_Door"); door(.3, 3.4, 3.2, "NOC_Door"); pane(-1.5, 1.5, 4.0, top - .1, "NOC_WinDim", 5, 1)
+        b = B(); cut = [(u - w / 2, u + w / 2, z, z + h) for _, u, z, w, h, _ in KIT[v]]
+        X = sorted({round(q, 4) for c in cut for q in c[:2]} | {round(R * math.cos(t), 4) for t in np.linspace(0, math.pi, 21)})
+        for x0, x1 in zip(X, X[1:]):                            # brick infill in vertical slices round the openings
+            z = 0.
+            for _, _, a0, a1 in sorted((c for c in cut if c[0] < (x0 + x1) / 2 < c[1]), key=lambda c: c[2]) + [(0, 0, None, 0)]:
+                t0, t1 = (arcz(x0), arcz(x1)) if a0 is None else (a0, a0)
+                if min(t0, t1) > z + .001 or a0 is None:
+                    b.add([(x0, 0, z), (x1, 0, z), (x1, 0, max(t1, z)), (x0, 0, max(t0, z))], [(0, 1, 2, 3)], "NOC_Brick")
+                z = a1
         b.tube([(-R - .55, -.75, .1), (-R - .55, -.75, H - .3)], .055, "NOC_IronDark", 8); b.tube([(0, -.02, zs + R2 - .35), (0, -.5, zs + R2 - .2), (0, -.62, zs + R2 - .42)], .02, "NOC_IronDark", 6)
         b.lathe([(.02, .2), (.2, .02), (.21, 0)], "NOC_IronDark", (0, -.62, zs + R2 - .62), 12); b.lathe([(.07, -.02), (.06, -.10), (0, -.12)], "NOC_LampAmber" if v != 1 else "NOC_Black", (0, -.62, zs + R2 - .62), 8)
         fronts.append(b.mesh(f"NOC_ArchFront{v}"))
+    TRADES = ("records", "cafe", "hardware", "florist", "books", "wine", "tailor")
     lamps, face = [], buildings.face(0, 0, -1, 0)
     order = [0, 3, 1, 2, 0, 1, 3, 2, 1, 0, 3, 2, 0, 1, 2, 3]
     for i in range(n):
         y = y0 + st * (i + .5); v = order[i % len(order)]
         k.part("viaduct_bay", (WALL, y, 0), face, lod=0, span=st, height=H, width=10., pier=pier, wall="brick_brown", parapet=.5)
         inst(fronts[v], f"NOC_Arch_{i:02d}", col, (WALL + .95, y, 0), face)
+        for j, (part, u, z, w_, h_, kw) in enumerate(KIT[v]):
+            if part == "shopfront": kw = dict(trade=TRADES[i % 7], seed=i)
+            k.part(part, (WALL + .95, y - u, z), face, lod=0, w=w_, h=h_, wall="brick_brown", use="shop" if part == "shopfront" else ("home", "hotel", "home")[(i + j) % 3], lit=1.5, accent=((.02, .05, .035), (.06, .015, .012), (.015, .025, .05))[i % 3], **kw)
+        if i % 2: k.part("split_ac" if i % 4 == 1 else "meter_box", (WALL + .93, y - (4.1 if i % 4 == 1 else 4.35), 2.9 if i % 4 == 1 else 1.0), face, lod=0, seed=i)
+        if v in (0, 3): k.part("pavement", (WALL + .9, y + 3.9, PH), face, lod=0, kind=("board", "bins", "bags", "planter", "crates")[i % 5], seed=i)
         if v != 1:
             lamps.append((WALL + .3, y, max(.5, H - 1. - R) + min(R, H - 1.5) - .8, v))
     b = B(); x0, x1 = WALL - .35, WALL + 10.35                    # granite abutment where the iron hands over to brick
@@ -406,12 +397,12 @@ def town(col, rnd):
     """House rows and landmarks from the shared building library."""
     route = [(*off(y, 0.), 0) for y in range(-60, 861, 20)]
     k = buildings.Kit("noc", seed=1902, route=route)
-    mix = {"granite_block": 3, "press_building": 2, "rowhouse": 2, "warehouse": 1}
+    mix = {"granite_block": 3, "press_building": 2, "rowhouse": 2, "warehouse": 1, "gothic": 1.5, "theatre": .7}
     k.street([(ROW, 344., 0), (ROW, 560., 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.street([(ROW, 206., 0), (ROW, 306., 0)], "right", {"granite_block": 2, "press_building": 1, "warehouse": 1}, floors=(4, 6), ground="shop", lit=1.5, use="home")
     k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.5, use="home", lod=1)
-    station(col, (ROW + 1, 694.), buildings.face(ROW + 1, 694., -50, 694.))
-    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2}, floors=(5, 8), lit=1.5, use="home", lod=1)
+    k.add("station", (ROW + 1, 693., 0), buildings.face(ROW + 1, 693., -50, 693.), lod=1, lit=1.5)
+    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2, "gothic": 1}, floors=(5, 8), lit=1.5, use="home", lod=1)
     k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.5, use="home", lod=1)
     k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50.)
@@ -562,30 +553,6 @@ def courthouse(col, at, yaw):
     return b.obj("NOC_Courthouse", col, (*at, 0), yaw)
 
 
-def station(col, at, yaw, W=58., D=26.):
-    """Terminal hall behind the arches: dark granite walls, glazed end lunettes and a ribbed bronze barrel roof."""
-    b = B(); H = 11.; R = 11.5
-    b.box((-W / 2, 0, 0), (W / 2, D, H), "NOC_Granite", .1); b.box((-W / 2 - .5, -.5, H - .9), (W / 2 + .5, D + .5, H), "NOC_Trim", .08)
-    arc = lambda q, t: (D / 2 - q * math.cos(t), H + q * .82 * math.sin(t))
-    n = 22
-    b.grid(60, n, lambda u, v: (-W / 2 + W * u, *arc(R, math.pi * v)), "NOC_Bronze")
-    for i in range(21):
-        x = -W / 2 + W * i / 20
-        for j in range(n):
-            (y0, z0), (y1, z1), (y2, z2), (y3, z3) = arc(R, math.pi * j / n), arc(R, math.pi * (j + 1) / n), arc(R + .22, math.pi * (j + 1) / n), arc(R + .22, math.pi * j / n)
-            b.add([(x - .12, y0, z0), (x - .12, y1, z1), (x - .12, y2, z2), (x - .12, y3, z3), (x + .12, y0, z0), (x + .12, y1, z1), (x + .12, y2, z2), (x + .12, y3, z3)], [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7)], "NOC_Bronze")
-    b.box((-W / 2 + 3, D / 2 - 1.6, H + R * .82 - .2), (W / 2 - 3, D / 2 + 1.6, H + R * .82 + 1.1), "NOC_WinWarm", .05); b.box((-W / 2 + 2.6, D / 2 - 2., H + R * .82 + 1.1), (W / 2 - 2.6, D / 2 + 2., H + R * .82 + 1.4), "NOC_Bronze", .05)
-    for x, sg in ((-W / 2, -1), (W / 2, 1)):
-        P2 = [arc(R - .1, math.pi * j / n) for j in range(n + 1)]; f = tuple(range(n + 1)); b.add([(x + sg * .02, *p) for p in P2], [f, f[::-1]], "NOC_WinWarm")
-        for y in np.linspace(D / 2 - R + 1.6, D / 2 + R - 1.6, 9):
-            b.box((x - .15, y - .08, H), (x + .15, y + .08, H + .82 * math.sqrt(max(0, R * R - (y - D / 2) ** 2))), "NOC_IronDark", 0)
-        for z in (H + 3, H + 6):
-            b.box((x - .15, D / 2 - R, z), (x + .15, D / 2 + R, z + .16), "NOC_IronDark", 0)
-    for i in range(9):
-        _lancet(b, -W / 2 + W * (i + .5) / 9, 0, 3.2, 3.4, 6.2, "NOC_WinWarm", "y", -1)
-    return b.obj("NOC_Station", col, (*at, 0), yaw)
-
-
 def awnings(k, rnd):
     """Canvas over the shop doors of the street under the line. Returns (x, y, side) of each."""
     out = []
@@ -596,5 +563,7 @@ def awnings(k, rnd):
             if rnd.random() < .8:
                 w = rnd.uniform(3.4, 5.); k.part("awning", (x - s * .12, y, 0), buildings.face(x, y, x - s, y), lod=0, w=round(w, 1), d=1.9, z=3.35, drop=.6, stripes=rnd.random() < .4, accent=rnd.choice(((.10, .012, .012), (.02, .06, .04), (.02, .03, .07), (.09, .05, .015))))
                 out.append((x, y, s))
+                k.part("pavement", (x, y + 2.9, PH), buildings.face(x, y, x - s, y), lod=0, kind=rnd.choice(("bins", "crates", "flowers", "board", "standpipe", "planter", "bags")), seed=len(out))
+                if rnd.random() < .5: k.part("cables", (x - s * .05, y + 5., 4.6), buildings.face(x, y, x - s, y), lod=0, w=6., seed=len(out))
             y += rnd.uniform(8., 11.)
     return out

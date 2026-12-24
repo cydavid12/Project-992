@@ -4,7 +4,7 @@ import json, math, os, random, sys
 SCENE = {"api": 1, "weather": ["rain"], "light": ["night"],
          "movers_note": "engine and wagons share one root; vans and cars are rigid; people only stand"}
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-EV = 1.3
+EV, EV_IN = 1.3, .3
 
 
 def _paths():
@@ -85,11 +85,17 @@ class Place:
         spots = []
         for x, y, sd in shops:
             for j in range(rnd.choice((0, 1, 1, 2, 2, 3))):
-                spots.append((x - sd * rnd.uniform(.7, 1.7), y - 1.3 + j * .95 + rnd.uniform(-.2, .2), noc_place.PH, sd * math.pi / 2 + rnd.uniform(-.6, .6) + (2.4 if j == 1 else 0)))
+                spots.append((x - sd * rnd.uniform(1.35, 2.1), y - 1.3 + j * .95 + rnd.uniform(-.2, .2), noc_place.PH, sd * math.pi / 2 + rnd.uniform(-.6, .6) + (2.4 if j == 1 else 0)))
         spots = spots if final else spots[::7]
         poses = ("wait", "phone", "look", "umbrella", "wait", "chat")
         acts = [people.motion.idle_actor(people.variant(300 + 13 * i, season="autumn", umbrella=i % 3 == 0), p[:3], p[3], poses[i % 6], phase0=(i * .37) % 1) for i, p in enumerate(spots)]
-        self.crowd = people.Crowd(acts, self.live, lod=1, wet=.8); self.crowdY = [p[1] for p in spots]
+        self.crowd = people.Crowd(acts, self.live, lod=1, wet=.8)
+        walk = []
+        if final:                                                # walkers and small groups keep to the pavements of the shopping street
+            for j, x in enumerate((4.35, -16.25)):
+                pts = [(x, y, noc_place.PH) for y in (283., 420., 556.)]
+                walk += people.loop_walkers(pts, width=1.3, per_100m=2., seed=61 + j, season="autumn", umbrella=.6) + people.loop_groups(pts, n=1, seed=71 + j, season="autumn", umbrella=.5)
+        self.walkers = people.Crowd(walk, self.live, lod=1, wet=.8) if walk else None
         self.train, self.trainL, tl = noc_place.train(self.live)
         # ---- light
         noc_mats.world(); self.lights(posts, bents, bay, arch, shops, tl, k)
@@ -107,7 +113,7 @@ class Place:
                            speed_track=tuple(float(q) for q in whole[:n]), shutter_frames=shutter, loop_frames=plan.FRAMES if clip == "loop" else 0, lap=self.P if clip == "loop" else 0.), quality)
         self.fx.film = self.film; a, b = plan.MOUTH_OUT, plan.MOUTH_IN
         weather_fx.SHELTER = ((-20.5, -11.5, a + 1, b + 130.), (-4.5, 4.5, noc_place.JOIN[1] - 60, b - 1)) if clip != "loop" else ((-20.5, -11.5, a + 1, 168.), (-4.5, 4.5, a + 1, b - 1))
-        roofs = [o for o in list(self.lap.all_objects) + list(self.inner.objects) if o.type == "MESH" and o.name.startswith(("NOC_Deck", "NOC_Bent", "NOC_Block", "NOC_Portal", "NOC_Pavement", "NOC_Prom", "NOC_Median", "NOC_Gore", "NOC_Yard", "W992_noc_Road", "W992_link", "W992_out", "W992_in"))]
+        roofs = [o for o in list(self.lap.all_objects) + list(self.inner.objects) if o.type == "MESH" and o.name.startswith(("NOC_Deck", "NOC_Bent", "NOC_Block", "NOC_Portal", "NOC_Pavement", "NOC_Prom", "NOC_Median", "NOC_Gore", "NOC_Yard", "NOC_Plug", "W992_noc_Road", "W992_link", "W992_out", "W992_in"))]
         keep = surface.shelter_bvh; weather_fx.surface.shelter_bvh = lambda _: None
         bd = weather_fx.beads; bd.DMIN, bd.PER_M2, bd.CAP = .9, dict(bd.PER_M2, final=5000), dict(bd.CAP, final=80000)
         for m in bpy.data.materials:
@@ -268,8 +274,15 @@ class Place:
         for o in self.train.children_recursive: o.hide_render = not bool(on)
         # people under the awnings
         self.crowd.pose(int(round(lf)) % plan.FRAMES, frame0=0)
-        for q, y in zip(self.crowd.items, self.crowdY):
-            o = q["o"]; Y = ahead(y, 9.); on = Y - cy < 100. and not deep; o.hide_render = not bool(on); o.location.y += Y - y
+        for q in self.crowd.items:
+            o = q["o"]; y = float(q["a"]["path"][1][0][1]); Y = ahead(y, 9.); on = Y - cy < 100. and not deep; o.hide_render = not bool(on); o.location.y += Y - y
+        if self.walkers:
+            self.walkers.pose(int(round(lf)) % plan.FRAMES, frame0=0)
+            for q in self.walkers.items:
+                o = q["o"]; gap = o.location.y - cy
+                if not o.hide_render: o.hide_render = bool(deep or gap < -4. or gap > 100.)
+        import buildings; buildings.set_env(pixel=1.041 / sc.render.resolution_x)
+        self.adapt(cy)
         self.lighting.update(1., float(self.d["brake"][self.i0 + 2 * f])); self.blink(float(self.d["indicator_l"][self.i0 + 2 * f]))
         self.waves.update(t); self.mats.set_phase(lf)
         sc.frame_set(bf); bpy.context.view_layer.update(); self.shelter.sync()
@@ -283,9 +296,17 @@ class Place:
         s = self.plan.slope(y); n = math.hypot(1, s); x0 = self.plan.x_ego(y) if d == 0. and abs(y % self.P - self.plan.VAN) > .01 else self.plan.x_road(y)
         return x0 + d / n, y - d * s / n
 
+    def adapt(self, cy):
+        """The eye opens and closes gradually through a mouth; the shared dark middle always has the same exposure."""
+        ev = EV
+        if self.clip != "loop":
+            import noc_place, tunnel_mouth
+            surf, t, y0 = noc_place.LINKS["out" if self.clip == "departure" else "in"]; ev = float(tunnel_mouth.exposure(surf, t, cy - y0, EV, EV_IN))
+        self.sc.view_settings.exposure = ev
+
     def blink(self, on):
         try:
-            import lights_mats; lights_mats.set_levels(dict(indicator_l=on))
+            import lights_mats; lights_mats.set_levels(dict(indicator_l=on, head=1.))
         except (ImportError, KeyError):
             pass
 
