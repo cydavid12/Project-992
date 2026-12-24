@@ -62,7 +62,7 @@ def segment():
             "barriers": [], "drain_spacing": 32, "roughness": 1.0, "patches": {"per_km": 11},
             "bridges": [{"type": "arch", "s0": b0, "s1": b1, "ground": -3.0, "rail": None}],
             "tunnels": [{"id": "head", "role": "internal", "s0": MOUTH, "s1": EXIT, "lining": "rock", "portal": "headwall", "portal_material": "Stone",
-                         "lamp": "flood_sodium", "lamp_scale": 1.0, "handrail": False}]}, (v0, v1), (b0, b1)
+                         "lamp": "strip_cool", "lamp_scale": 1.0, "handrail": False}]}, (v0, v1), (b0, b1)
 
 
 _surf = None
@@ -132,7 +132,7 @@ def field(cell=4.0, band=1500):
     ridge = 1 + .22 * per(1, .6) + .12 * per(2, 2.0)
     top = 90 + 420 * ridge * (1 - np.exp(-t / 620)) + 110 * fbm(X / 420, Y / 420, 5, seed=SEED + 1, ridged=True) * smooth(60, 400, t)
     z = -np.log(np.exp(-low / 22) + np.exp(-top / 22)) * 22
-    z = np.where(e2 > 0, np.maximum(z, .1), -0.4 - .085 * np.minimum(-e2, 170) - .16 * np.clip(-e2 - 170, 0, 250) - .02 * np.maximum(-e2 - 420, 0))
+    z = np.where(e2 > 0, np.maximum(z, .1), -0.4 - .030 * np.minimum(-e2, 190) - .22 * np.clip(-e2 - 190, 0, 260) - .02 * np.maximum(-e2 - 420, 0))
     # ravine under the bridge, running inland
     b = (MARK["bridge"][0] + MARK["bridge"][1]) / 2; c0 = np.array([np.interp(b, s, P[:, i]) for i in (0, 1)]); th = np.interp(b, s, h)
     rt = np.array([math.cos(th), math.sin(th)]); fw = np.array([-math.sin(th), math.cos(th)])

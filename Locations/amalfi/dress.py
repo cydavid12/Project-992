@@ -76,15 +76,44 @@ def parapets(A):
     surf = A.surf; st = masonry("AM_Parapet", 2.1, (.50, .44, .345)); L = surf.length
     side = lambda q: (lambda s: (1 if q == "right" else -1) * (np.asarray(surf.side(q, s)["gutter"]) + .16))
     wall = [(0, -.7), (.0, .44), (-.03, .445), (-.03, .50), (.02, .535), (.34, .535), (.39, .50), (.39, .445), (.36, .44), (.36, -3.2)]
-    b0, b1 = layout.segment()[2]
-    runs = [(-.0, layout.MOUTH - 1.2), (layout.EXIT + 1.2, b0), (b0, b1), (b1, layout.MARK["village"][0] - 6), (layout.MARK["village"][0] + 40, L)]
-    for i, (a, b) in enumerate(runs):
-        a, step = a, 9.0
-        k = max(1, round((b - a) / step)); e = np.linspace(a, b, k + 1)
+    b0, b1 = layout.segment()[2]; open_ = layout.MARK["exit"][1] - 78
+    low = [(0, -.7), (.0, .16), (-.02, .165), (-.02, .205), (.02, .23), (.30, .23), (.34, .205), (.34, .165), (.32, .16), (.32, -3.2)]
+    runs = [(0.0, layout.MOUTH - 1.2, wall), (layout.EXIT + 1.2, open_, wall), (open_, b0, low), (b0, b1, low), (b1, layout.MARK["village"][0] + 4, wall), (layout.MARK["point"][0] + 6, L, wall)]
+    for i, (a, b, prof) in enumerate(runs):
+        k = max(1, round((b - a) / 9.0)); e = np.linspace(a, b, k + 1)
         for j in range(k):                                                             # drain gaps between 9 m lengths
-            g = .16 if j else 0
-            v, f, uv = sweep(surf, e[j] + g, e[j + 1], side("right"), wall, .75, .012, i * 100 + j); mesh(f"AM_Parapet_{i}_{j}", v, f, st, A.lap, uv)
-    v, f, uv = sweep(surf, b0, b1, side("left"), wall, .75, .012, 77); mesh("AM_ParapetBridgeL", v, f, st, A.lap, uv)
+            v, f, uv = sweep(surf, e[j] + (.16 if j else 0), e[j + 1], side("right"), prof, .75, .012, i * 100 + j); mesh(f"AM_Parapet_{i}_{j}", v, f, st, A.lap, uv)
+        if prof is low:
+            railing(A, a, b, side("right"), i)
+    v, f, uv = sweep(surf, b0, b1, side("left"), low, .75, .012, 77); mesh("AM_ParapetBridgeL", v, f, st, A.lap, uv); railing(A, b0, b1, side("left"), 9)
+
+
+def damp(A):
+    """Water that seeps through the rock and never dries inside the arch: dark, shiny, ragged patches on the carriageway."""
+    from terrain_mat import NT
+    surf = A.surf; s = np.arange(layout.MOUTH + 1, layout.EXIT - 1, 1.0); us = np.linspace(-3.1, 3.1, 9); m = bpy.data.materials.new("AM_Damp"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); nt = NT(t)
+    P = np.asarray(surf.point(np.repeat(s, 9), np.tile(us, len(s)))) + [0, 0, .006]; n = len(s); F = [(i * 9 + j, i * 9 + j + 1, (i + 1) * 9 + j + 1, (i + 1) * 9 + j) for i in range(n - 1) for j in range(8)]
+    q = nt("ShaderNodeTexCoord", "Object"); a = nt("ShaderNodeTexNoise", 0, None, Vector=q, Scale=.23, Detail=6.0, Roughness=.62, Distortion=.4); edge = nt.attr("edge")
+    al = nt.ramp(nt.add(a, nt.mul(nt.sub(edge, 1.0), .25)), .50, .60, 0, .82); g = nt("ShaderNodeBsdfPrincipled", 0, None, Base_Color=(.018, .017, .015), Roughness=.09, IOR=1.33)
+    nt("ShaderNodeOutputMaterial", None, None, Surface=nt("ShaderNodeMixShader", 0, None, _0=al, _1=nt("ShaderNodeBsdfTransparent", 0), _2=g))
+    o = mesh("AM_DampPatches", P, F, m, A.lap); e = np.minimum(np.minimum(np.arange(n), np.arange(n)[::-1]) / 12, 1); o.data.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", np.repeat(e, 9).astype("f"))
+
+
+def railing(A, a, b, off, tag):
+    """Painted iron railing on the low wall: square posts every 1.8 m, three round bars, stone piers every 18 m."""
+    surf = A.surf; iron = simple("AM_Iron", (.095, .125, .13), .5, .2); st = bpy.data.materials["AM_Parapet"]; sq = lambda o, z, r: [(o - r, z - r), (o - r, z + r), (o + r, z + r), (o + r, z - r), (o - r, z - r)]
+    V, F, U, n = [], [], [], 0
+    for z, r in ((.42, .013), (.63, .013), (.86, .024)):
+        v, f, uv = sweep(surf, a + .1, b - .1, off, sq(.16, z, r), .75); V.append(v); U.append(uv); F += [tuple(q + n for q in g) for g in f]; n += len(v)
+    k = max(2, round((b - a) / 1.8)); s = np.linspace(a + .1, b - .1, k + 1); p = np.asarray(surf.point(s, off(s))); fr = surf.frame(s); W, G = [], []
+    for i in range(k + 1):
+        pier = i % 10 == 0; r, h, z0 = (.21, .98, .1) if pier else (.022, .86, .2); c, q = math.cos(fr["yaw"][i]), math.sin(fr["yaw"][i]); sg = np.sign(off(s)[i]); o = p[i] + np.array([c, q, 0]) * .16 * sg
+        v = [o + [c * x * r - q * y * r, q * x * r + c * y * r, z] for z in (z0, h) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; f = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        if pier:
+            W += v; G += [tuple(j + len(W) - 8 for j in g) for g in f]
+        else:
+            V.append(np.array(v)); U.append(np.zeros((8, 2))); F += [tuple(j + n for j in g) for g in f]; n += 8
+    mesh(f"AM_Rail_{tag}", np.concatenate(V), F, iron, A.lap, np.concatenate(U)); mesh(f"AM_Piers_{tag}", W, G, st, A.lap)
 
 
 TINTS = [(.74, .66, .50), (.78, .75, .67), (.72, .49, .33), (.74, .58, .34), (.67, .43, .33), (.78, .72, .60), (.60, .33, .20), (.75, .62, .50)]
@@ -312,7 +341,7 @@ def life(A, quality):
         k = math.floor(t / 60); return float(np.interp((t - 60 * k) * 30, fr, sg_)) + k * L
     lib = traffic.Library(collection=col, quality="final" if quality == "final" else "draft")
     for i, (kind, ph, seed, paint) in enumerate(ONCOMING):
-        v = lib.spawn(kind, name=f"AM_On{i}", seed=seed, lod=0, paint=paint); A._movers.append(v.root); parts = [v.root, *v.root.children_recursive]; shown = {o: o.hide_render for o in parts}; wb = v.spec["wheelbase"] if isinstance(v.spec, dict) and "wheelbase" in v.spec else 2.6
+        v = lib.spawn(kind, name=f"AM_On{i}", seed=seed, lod=1, paint=paint); A._movers.append(v.root); parts = [v.root, *v.root.children_recursive]; shown = {o: o.hide_render for o in parts}; wb = v.spec["wheelbase"] if isinstance(v.spec, dict) and "wheelbase" in v.spec else 2.6
         turns = round(L / v.R / (2 * math.pi)) * 2 * math.pi
         def drive(t, s, f, v=v, ph=ph, parts=parts, shown=shown, wb=wb, turns=turns):
             q = station(ph - t); k = math.floor((q - (s - 70)) / L); q -= k * L; u = float(surf.lane_center("L1", q % L)); a, b = (np.asarray(surf.point(x, u)) for x in (q, q - wb)); d = b - a
@@ -366,16 +395,37 @@ def link(A, objs, quality):
     wide = [[0, 3.0], [4, 3.0], [34, 0.0]] if out else [[0, 0.0], [n - 34, 0.0], [n - 4, 3.0]]
     seg = dict(base, id="amalfi_" + A.clip, control_points=pts.tolist(), bank=0, entry={"tangent": fw.tolist()}, exit={"tangent": fw.tolist()}, drain_spacing=0,
                lanes=[{"id": "L1", "width": wide, "dir": -1, "use": .7}, {"id": "R1", "width": 3.0, "dir": 1, "use": .8}],
-               tunnels=[{"id": "link", "role": "link_out" if out else "link_in", "s0": 0.0, "s1": n, "lining": "rock", "portal": "headwall", "portal_material": "Stone", "lamp": "flood_sodium"}])
+               tunnels=[{"id": "link", "role": "link_out" if out else "link_in", "s0": 0.0, "s1": n, "lining": "rock", "portal": "headwall", "portal_material": "Stone", "lamp": "strip_cool"}])
     S = road.Surface(road.Segment(seg)); print("link", A.clip, "from %.1f, %.1f m, mouth %.1f" % (at, n, m), road.validate(S))
     A.linkcol = bpy.data.collections.new("AM_Link"); bpy.context.scene.collection.children.link(A.linkcol); road_build.build_road(S, quality, collection=A.linkcol, materials=materials())
+    # the shared dark middle goes on past the join for 38 m and is closed there, so no daylight reaches it
+    j = p + fw * (n if out else -n); q = np.linspace(0, 130, 11); far_ = j + fw * (q if out else q - 130)[:, None]
+    more = dict(seg, id="amalfi_beyond", control_points=far_.tolist(), lanes=[{"id": "L1", "width": 0.0, "dir": -1, "use": .7}, {"id": "R1", "width": 3.0, "dir": 1, "use": .8}],
+                tunnels=[dict(seg["tunnels"][0], role="link_in" if out else "link_out", s0=0.0, s1=130.0)])
+    mid = S.lane_center("R1", n if out else 0.0); B_ = road.Surface(road.Segment(more)); off = float(mid) - float(B_.lane_center("R1", 0.0 if out else 130.0)); right = np.array([math.cos(f["yaw"]), math.sin(f["yaw"]), 0.0])
+    more["control_points"] = (far_ + right * off).tolist(); B_ = road.Surface(road.Segment(more)); road_build.build_road(B_, quality, collection=A.linkcol, materials=materials())
+    c = np.asarray(B_.point(38.0 if out else 92.0, float(B_.lane_center("R1", 38.0 if out else 92.0)))); u = np.array([0, 0, 1.0])
+    mesh("AM_DarkEnd", [c + right * x * 6 + u * z for x, z in ((-1, -1), (1, -1), (1, 9), (-1, 9))], [(0, 1, 2, 3)], simple("AM_Black", (.002, .002, .002), 1.0), A.linkcol)
+
+
+def shoals(mat):
+    """Turquoise over the pale shelf, deep blue beyond it, darker where weed grows on the bottom."""
+    from terrain_mat import NT
+    t = mat.node_tree; nt = NT(t); bs = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED"); src = bs.inputs["Base Color"].links[0].from_socket
+    d = nt.attr("depth"); weed = nt("ShaderNodeTexNoise", 0, None, Vector=nt("ShaderNodeTexCoord", "Object"), Scale=.028, Detail=5.0, Roughness=.6)
+    f = nt.mul(nt.ramp(d, 13.0, 1.5), nt.ramp(weed, .60, .44, .45, 1.0)); lit = nt.col(nt.ramp(d, 6.0, .8), (.010, .175, .215), (.060, .400, .370))
+    t.links.new(nt.col(f, src, lit), bs.inputs["Base Color"])
 
 
 def grade(A):
+    if hasattr(A, "water_ob"):
+        shoals(A.water_ob.data.materials[0])
     v = A.sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - Medium High Contrast"; v.gamma = 1.0
     cy = A.sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 6, 3, 4, 4, 16
     cy.sample_clamp_indirect = 6.0; cy.caustics_reflective = cy.caustics_refractive = False
 
 
 def after_haze(A):
-    pass
+    for o in list(A.lap.all_objects) + list(A.far.objects):              # the coast never deforms: no second copy of it for motion blur
+        o.cycles.use_motion_blur = False
+    A.sc.cycles.debug_use_compact_bvh = True

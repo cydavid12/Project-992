@@ -55,7 +55,7 @@ class Amalfi:
         log("car")
         # light
         self.sky = sky_blender.ready("amalfi", _when(), "haze", scene=sc, seed=3, north_deg=_north(), frames=FRAMES, frame0=1,
-                                     width=8192 if quality == "final" else 4096, camera=self.cam)
+                                     width=4096, camera=self.cam)
         # land
         import terrain_mat                                                       # greyer, less chalky rock and more scrub than the shared limestone
         terrain_mat.LOOK["limestone"] = dict(rock=(.285, .255, .205), scree=(.30, .265, .205), grass=(.078, .082, .032), sand=(.42, .37, .28))
@@ -71,6 +71,7 @@ class Amalfi:
             log("sea")
         # road
         self.road(quality, has)
+        dress.damp(self)
         dress.parapets(self); log("parapets")
         if has("village"):
             dress.village(self, quality); log("village")
@@ -85,7 +86,7 @@ class Amalfi:
             self.world.objects.link(e); return e
         self.tiles = [(inst(self.lap, "AM_Tile", k), k) for k in range(-1, 3)]
         self.seas = [(inst(self.sea, "AM_SeaTile", k), k) for k in range(-3, 13)]
-        dress.grade(self); sky_blender.apply_haze(); dress.after_haze(self)
+        dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "AM_Black", "AM_Damp", "AM_Wake", "W992_Pipe"))]); dress.after_haze(self)
         log("built", len(bpy.data.objects), "objects")
 
     # -------------------------------------------------- road
@@ -124,7 +125,7 @@ class Amalfi:
         inside = smooth(layout.MOUTH + 2, layout.MOUTH + 30, a) * (1 - smooth(layout.EXIT - 6, layout.EXIT + 16, a))
         if self.clip == "departure" and s > layout.MOUTH + 30 or self.clip == "arrival" and a < layout.EXIT - 10:
             inside = 1.0
-        return dress.EV + 2.6 * float(inside)
+        return dress.EV + 1.3 * float(inside)
 
     def movers(self):
         return getattr(self, "_movers", [])
