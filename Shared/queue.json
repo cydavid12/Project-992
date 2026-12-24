@@ -1086,7 +1086,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "route centreline and elevation, district A",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1095,7 +1095,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "route centreline and elevation, district B",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1104,7 +1104,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "route centreline and elevation, district C",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1113,7 +1113,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "alternate path",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1122,7 +1122,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "road surface, markings and drainage",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1131,7 +1131,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "near-field scenery (0-25 m)",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1140,7 +1140,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "mid-field architecture (25-150 m)",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1149,7 +1149,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "far skyline and terrain",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1158,7 +1158,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "hero landmark: elevated expressway, neon district, rail bridge",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1167,7 +1167,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "vegetation or street furniture",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1176,7 +1176,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "traffic paths and lane rules",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1185,7 +1185,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "signals, crossings, pedestrians",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1194,7 +1194,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "day and twilight lighting",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1203,7 +1203,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "night lighting",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1212,7 +1212,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "weather weights and wet/dry variants",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1221,7 +1221,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "ordinary event: local train",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1230,7 +1230,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "rare signature event",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1239,7 +1239,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "ambient audio cues",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1248,7 +1248,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "entry and outgoing tunnel",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1257,7 +1257,7 @@
 "role": "16",
 "area": "Locations/tokyo",
 "task": "manifest, credits, continuity review",
-"gate": "car-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1266,7 +1266,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1275,7 +1275,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1284,7 +1284,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1293,7 +1293,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1302,7 +1302,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1311,7 +1311,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1320,7 +1320,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1329,7 +1329,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1338,7 +1338,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "hero landmark: bridge approach, avenue, theater district",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1347,7 +1347,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1356,7 +1356,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1365,7 +1365,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1374,7 +1374,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1383,7 +1383,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1392,7 +1392,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1401,7 +1401,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "ordinary event: perpendicular cab",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1410,7 +1410,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1419,7 +1419,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1428,7 +1428,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1437,7 +1437,7 @@
 "role": "15",
 "area": "Locations/new-york",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1446,7 +1446,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1455,7 +1455,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1464,7 +1464,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1473,7 +1473,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1482,7 +1482,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1491,7 +1491,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1500,7 +1500,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1509,7 +1509,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1518,7 +1518,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "hero landmark: desert highway, towers, marina",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1527,7 +1527,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1536,7 +1536,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1545,7 +1545,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1554,7 +1554,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1563,7 +1563,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1572,7 +1572,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1581,7 +1581,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "ordinary event: metro train",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1590,7 +1590,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1599,7 +1599,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1608,7 +1608,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1617,7 +1617,7 @@
 "role": "14",
 "area": "Locations/dubai",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1626,7 +1626,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1635,7 +1635,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1644,7 +1644,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1653,7 +1653,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1662,7 +1662,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1671,7 +1671,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1680,7 +1680,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1689,7 +1689,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1698,7 +1698,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "hero landmark: causeway, palms, Art Deco boulevard",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1707,7 +1707,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1716,7 +1716,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1725,7 +1725,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1734,7 +1734,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1743,7 +1743,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1752,7 +1752,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1761,7 +1761,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "ordinary event: speedboat",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1770,7 +1770,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1779,7 +1779,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1788,7 +1788,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1797,7 +1797,7 @@
 "role": "13",
 "area": "Locations/miami",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1806,7 +1806,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1815,7 +1815,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1824,7 +1824,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1833,7 +1833,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1842,7 +1842,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1851,7 +1851,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1860,7 +1860,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1869,7 +1869,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1878,7 +1878,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "hero landmark: floating peaks, stone bridges, waterfalls",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1887,7 +1887,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1896,7 +1896,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1905,7 +1905,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1914,7 +1914,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1923,7 +1923,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1932,7 +1932,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1941,7 +1941,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "ordinary event: peak flock",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1950,7 +1950,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1959,7 +1959,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1968,7 +1968,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1977,7 +1977,7 @@
 "role": "12",
 "area": "Locations/elysium",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1986,7 +1986,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -1995,7 +1995,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2004,7 +2004,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2013,7 +2013,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2022,7 +2022,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2031,7 +2031,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2040,7 +2040,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2049,7 +2049,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2058,7 +2058,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "hero landmark: limestone tunnels, cliff villages, turquoise sea",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2067,7 +2067,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2076,7 +2076,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2085,7 +2085,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2094,7 +2094,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2103,7 +2103,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2112,7 +2112,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2121,7 +2121,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "ordinary event: ferry",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2130,7 +2130,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2139,7 +2139,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2148,7 +2148,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2157,7 +2157,7 @@
 "role": "11",
 "area": "Locations/amalfi",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2166,7 +2166,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2175,7 +2175,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2184,7 +2184,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2193,7 +2193,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2202,7 +2202,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2211,7 +2211,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2220,7 +2220,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2229,7 +2229,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2238,7 +2238,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "hero landmark: switchbacks, reservoir, cable cars",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2247,7 +2247,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2256,7 +2256,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2265,7 +2265,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2274,7 +2274,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2283,7 +2283,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2292,7 +2292,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2301,7 +2301,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "ordinary event: gondola",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2310,7 +2310,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2319,7 +2319,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2328,7 +2328,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2337,7 +2337,7 @@
 "role": "10",
 "area": "Locations/swiss-alps",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2346,7 +2346,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2355,7 +2355,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2364,7 +2364,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2373,7 +2373,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2382,7 +2382,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2391,7 +2391,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2400,7 +2400,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2409,7 +2409,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2418,7 +2418,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "hero landmark: basalt plains, black shore, glacier",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2427,7 +2427,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2436,7 +2436,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2445,7 +2445,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2454,7 +2454,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2463,7 +2463,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2472,7 +2472,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2481,7 +2481,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "ordinary event: seabirds",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2490,7 +2490,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2499,7 +2499,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2508,7 +2508,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2517,7 +2517,7 @@
 "role": "09",
 "area": "Locations/iceland",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2526,7 +2526,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2535,7 +2535,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2544,7 +2544,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2553,7 +2553,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2562,7 +2562,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2571,7 +2571,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2580,7 +2580,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2589,7 +2589,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2598,7 +2598,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "hero landmark: fjord coast, red cabins, aurora",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2607,7 +2607,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2616,7 +2616,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2625,7 +2625,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2634,7 +2634,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2643,7 +2643,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2652,7 +2652,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2661,7 +2661,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "ordinary event: fishing boat",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2670,7 +2670,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2679,7 +2679,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2688,7 +2688,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2697,7 +2697,7 @@
 "role": "08",
 "area": "Locations/norway",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2706,7 +2706,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "route centreline and elevation, district A",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2715,7 +2715,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "route centreline and elevation, district B",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2724,7 +2724,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "route centreline and elevation, district C",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2733,7 +2733,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "alternate path",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2742,7 +2742,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "road surface, markings and drainage",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2751,7 +2751,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "near-field scenery (0-25 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2760,7 +2760,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "mid-field architecture (25-150 m)",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2769,7 +2769,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "far skyline and terrain",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2778,7 +2778,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "hero landmark: iron viaducts, split-spire courthouse, armored rider",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2787,7 +2787,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "vegetation or street furniture",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2796,7 +2796,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "traffic paths and lane rules",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2805,7 +2805,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "signals, crossings, pedestrians",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2814,7 +2814,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "day and twilight lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2823,7 +2823,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "night lighting",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2832,7 +2832,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "weather weights and wet/dry variants",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2841,7 +2841,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "ordinary event: freight train",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2850,7 +2850,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "rare signature event",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2859,7 +2859,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "ambient audio cues",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2868,7 +2868,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "entry and outgoing tunnel",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 },
@@ -2877,7 +2877,7 @@
 "role": "07",
 "area": "Locations/nocturne",
 "task": "manifest, credits, continuity review",
-"gate": "tokyo-approval",
+"gate": "none",
 "status": "queued",
 "agent": null
 }

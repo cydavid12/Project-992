@@ -18,10 +18,13 @@
 ## Running
 - w01-w06, w08 car parts; w07 studio and approval renders; w09 Tokyo set; w10 effects; w11 Swift core; w12 Mac app and audio
 - w13-w22 location data packs; w23-w29 World libraries; w30 Motion; w31 pack pipeline; w32 validators and handoff
-- Workflow car-teardown: measured specs -> Shared/measure/. Workflow location-research: Tokyo only (args.places runs others after gate 2)
+- Workflow car-teardown: measured specs -> Shared/measure/. Workflow location-research: Tokyo run plus a run for the other nine (Tools/workflows/location-research.js, args.places)
 
 ## Next
 Assemble car -> compare with photos -> targeted fix rounds on the worst defects -> approval renders -> user.
+
+## Watch
+- Camera solves copied from w07 scratch (ba.py) by measuring agents were provisional; recheck specs against Shared/ref_cameras.json once published.
 
 ## Unverified
 Everything. No part has been integrated or accepted; no tests have been run.
