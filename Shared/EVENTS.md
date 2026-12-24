@@ -40,3 +40,12 @@ Target: 6-8 per place, about 65 in total, all in scope (user, 2026-12-24). Build
 | elysium | waterfall that flows upward for a few seconds; whale-shaped cloud swimming; glowing forest pulse; floating temple; second moon rising |
 
 Rules: far away or beside the car, brief, physically lit, never comic or cluttered: one hero moment at a time. Nothing copied from films, comics or games. If an event does not look real in its test still, it is fixed or left out and reported.
+
+## Crashes (user, 2026-12-24: "add occasional crashes"; overrides the brief's no-incident tone for OTHER vehicles)
+Rarity: rare to legendary, never twice in one drive. The Porsche is never hit and never damaged: it must continue the loop unmarked. It reacts: lifts, brakes or changes lane, brake lamps on, then carries on. No injuries shown: drivers get out or stay unseen, no people are struck.
+- Supercar spins on a wet or dusty patch ahead, slides to the barrier, hazards on (branch clip: the Porsche brakes and steers round).
+- Two ordinary cars touch at a junction or lane merge, a bumper and glass scatter, hazards on (patch, side street or opposite lane).
+- Truck sheds part of its load (boxes, lemons, hay) across the other carriageway (patch).
+- Aftermath scenes: car on a recovery truck, police and amber lights, cones, skid marks left on the road for the rest of that drive.
+- Place-specific: taxi clips a hydrant and water jets up (new-york); car slides into a snowbank (swiss-alps, norway); drift car taps the wall in a car park (tokyo); speedboat runs aground on a sandbar (miami); villain vehicle rolls two streets away during the chase (new-york, legendary).
+Physics must be real: weight transfer, tyre smoke, debris with correct speed, damage that matches the contact. Supercars and traffic libraries need a damaged state and a spin pose.

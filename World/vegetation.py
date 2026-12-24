@@ -34,7 +34,8 @@ BARK = {"spruce": ("2a211b", "544438", "7d6c5c", 26, 15, .006), "larch": ("33241
         "palm_royal": ("77736a", "9f9b91", "bcb8ae", 5, 9, .002), "palm_ring": ("4c443a", "7a7062", "a0968a", 7, 15, .007),
         "palm_date": ("3c3026", "6a5846", "927e66", 12, 10, .012), "palm_boot": ("463626", "7c6448", "a88d68", 26, 6, .006)}
 # flat colours by tone: (hex low .. high), roughness, translucency
-SOLID = {"palm.shaft": (("4f6a34", "7b9650"), .38, .1), "palm.rachis": (("6c7a3c", "a3a058"), .45, .05), "palm.stalk": (("a07a34", "c89a48"), .5, .05),
+# Pine needles use sampled colours: the scan's needle texture has a black surround that single-triangle needles would pick up.
+SOLID = {"needle.pine_tree_01": (("33471f", "526632", "74834a", "8d9458"), .5, .14), "palm.shaft": (("4f6a34", "7b9650"), .38, .1), "palm.rachis": (("6c7a3c", "a3a058"), .45, .05), "palm.stalk": (("a07a34", "c89a48"), .5, .05),
          "palm.dead": (("6d5638", "9a7f58"), .8, .2), "fruit.lemon": (("9aa022", "e0b81c", "efc81f"), .42, 0), "fruit.coconut": (("5c6a28", "8a7a36"), .45, 0),
          "fruit.date": (("7a3c14", "b8742a"), .45, 0), "petal.cherry": (("eebfc8", "f7dde2", "fbeef0"), .6, .45), "petal.lemon": (("efeee6", "f8f7f2"), .6, .4),
          "petal.bougainvillea": (("8a1250", "b51c6c", "cf3f8a"), .6, .45), "petal.white": (("e6e4da", "f4f3ec"), .6, .4), "petal.yellow": (("d8a90e", "efc926"), .6, .4),
@@ -172,7 +173,7 @@ class Library:
             b = n("ShaderNodeTexNoise", 0, Vector=pos, Scale=9.0, Detail=3.0)
             normal = n("ShaderNodeBump", 0, Strength=0.55, Distance=0.02, Height=n.math("MULTIPLY_ADD", a, 0.22, b))
             col, rough, spec, cover = n.mix(b, _lin("dfe6ee"), _lin("f3f5f7")), 0.75, 0.25, 0.0
-        elif kind in ("scan", "needle", "card") or name.startswith("leaf.scan"):
+        elif name not in SOLID and kind in ("scan", "needle", "card") or name.startswith("leaf.scan"):
             leaf = kind != "scan"
             asset, _, part = (rest[5:] if name.startswith("leaf.scan") else rest).partition(".")
             part = part or {"needle": "twigs" if "sapling" in asset else "twig", "leaf": "leaves", "card": "body"}[kind]
