@@ -565,7 +565,7 @@ DESIGNS = dict(wedge=wedge, gt=gt, roadster=roadster, hyper=hyper, classic=class
 
 def _stamp():
     h = hashlib.sha1()
-    for f in ("supercars_geo.py", "supercars_parts.py", "supercars_designs.py"):
+    for f in ("supercars_geo.py", "supercars_parts.py", "supercars_designs.py", "supercars_body.py", "supercars_modern.py"):
         h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), "rb").read())
     return h.hexdigest()[:10]
 
@@ -578,7 +578,8 @@ def build(design, lod=0, cache=None):
         z = np.load(f, allow_pickle=False)
         meta = json.loads(str(z["meta"]))
         return {k: Mesh(z[k + "_V"], z[k + "_N"], z[k + "_F"], z[k + "_M"]) for k in meta["tris"]}, meta
-    parts, meta = DESIGNS[design](lod)
+    import supercars_modern as M
+    parts, meta = M.MODERN.get(design, DESIGNS[design])(lod)
     try:
         os.makedirs(cache, exist_ok=True)
         d = dict(meta=json.dumps(meta))

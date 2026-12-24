@@ -173,7 +173,7 @@ def _plates():
     img = np.ones((rows * H, W))
     for r in range(rows):
         txt = "".join(rng.choice(list(L), 2)) + " " + "".join(rng.choice(list(Dg), 3)) + " " + "".join(rng.choice(list(L), 2))
-        cell = 10
+        cell = 8
         x0 = (W - (len(txt) * 6 - 1) * cell) // 2
         pl = np.zeros((H, W))
         for i, ch in enumerate(txt):
@@ -183,10 +183,10 @@ def _plates():
                 bits = int(font[ch][2 * ry:2 * ry + 2], 16)
                 for cx in range(5):
                     if bits >> (4 - cx) & 1:
-                        yy, xx = 21 + ry * cell, x0 + (i * 6 + cx) * cell
+                        yy, xx = 28 + ry * cell, x0 + (i * 6 + cx) * cell
                         pl[yy:yy + cell, xx:xx + cell] = 1.
         for ax in (0, 1):  # soften, then threshold: rounded strokes
-            k = np.ones(7) / 7.
+            k = np.ones(5) / 5.
             pl = np.apply_along_axis(lambda v: np.convolve(v, k, mode="same"), ax, pl)
         pl = np.clip((pl - .42) / .16, 0, 1)
         pl[:3] = pl[-3:] = 1.
@@ -211,7 +211,7 @@ def material(name):
     plain = dict(TrimBlack=((.012, .012, .013), .42), Gap=((.002, .002, .002), 1.), Underbody=((.008, .008, .008), .9),
                  Tyre=((.016, .016, .017), .80), Skin=((.50, .30, .22), .6), Suit=((.02, .02, .025), .85), Glove=((.015, .015, .015), .7),
                  Cap=((.03, .03, .035), .8), ExhaustInner=((.004, .004, .004), .9), Roundel=((.78, .78, .75), .35), RoundelNum=((.01, .01, .01), .4),
-                 GlassFrit=((.004, .004, .005), .06), Visor=((.01, .01, .012), .05))
+                 GlassFrit=((.004, .004, .005), .06), TrimGloss=((.006, .006, .007), .10), Marker=((.10, .045, .004), .1), Hair=((.02, .014, .010), .7), Visor=((.01, .01, .012), .05))
     metal = dict(Chrome=((.90, .90, .90), .06, 0.), Rim=((.58, .58, .60), .26, .5), RimDark=((.035, .035, .04), .32, .5),
                  Disc=((.42, .41, .40), .34, 0.), Exhaust=((.62, .55, .46), .22, 0.), LampHousing=((.42, .42, .44), .30, 0.))
     if name in ("Paint", "Paint2"):
@@ -221,20 +221,35 @@ def material(name):
         nt.surf(ck, .28, .2, 1., back=True)
     elif name in plain:
         c, r = plain[name]
-        nt.surf(c, r, coat=1. if name in ("GlassFrit", "Visor", "Roundel") else 0., dusty=.55 if name == "Tyre" else 1.)
+        nt.surf(c, r, coat=1. if name in ("GlassFrit", "TrimGloss", "Visor", "Roundel") else 0., dusty=.55 if name == "Tyre" else 1.)
     elif name in metal:
         c, r, ct = metal[name]
         nt.surf(c, r, 1., ct, dusty=.35 if name in ("Rim", "RimDark", "Disc") else 1.)
     elif name == "Caliper":
         nt.surf(A("accent", "Color"), .3, 0., 1., dusty=.35)
+    elif name == "Accent":
+        nt.surf(A("accent", "Color"), .28, .85, .5, dusty=.35)
+    elif name == "DiscCarbon":
+        nt.surf((.10, .10, .105), .38, .6, dusty=.35)
+    elif name == "Screen":
+        nt.surf((.004, .005, .006), .08, emit=(.35, .6, .9), strength=nt.math("MULTIPLY", A("tail"), .10))
     elif name == "Helmet":
         nt.surf(A("accent", "Color"), .2, 0., 1.)
     elif name in ("Interior", "Seat"):
         c = A("interior", "Color")
         nt.surf(nt.mixc(.5, c, (.01, .01, .01)) if name == "Interior" else c, .62)
     elif name == "Grille":
-        e = nt.node("ShaderNodeTexVoronoi", props=dict(feature="DISTANCE_TO_EDGE"), Vector=nt.obj(), Scale=75.).outputs["Distance"]
-        nt.surf(nt.mixc(nt.ramp(e, .04, .10), (.035, .035, .038), (.0015, .0015, .0015)), .5, .6)
+        # expanded-metal mesh: hexagonal cells in the plane across the car, dark duct seen through the holes
+        o = nt.xyz(nt.obj())
+        u, v = nt.math("DIVIDE", o[0], .0165), nt.math("DIVIDE", o[2], .0125)
+
+        def hexa(du, dv):
+            a = nt.math("ABSOLUTE", nt.math("SUBTRACT", nt.math("FLOORED_MODULO", nt.math("ADD", u, du), 1.), .5))
+            b = nt.math("ABSOLUTE", nt.math("SUBTRACT", nt.math("FLOORED_MODULO", nt.math("ADD", v, dv), 1.732), .866))
+            return nt.math("MAXIMUM", a, nt.math("ADD", nt.math("MULTIPLY", a, .5), nt.math("MULTIPLY", b, .866)))
+        cell = nt.math("MINIMUM", hexa(0., 0.), hexa(.5, .866))
+        bar = nt.ramp(cell, .36, .43)
+        nt.surf(nt.mixc(bar, (.0012, .0012, .0012), (.045, .045, .048)), .36, nt.math("MULTIPLY", bar, .5))
     elif name == "Glass":
         nt.glass(.52)
     elif name == "LampLens":
@@ -299,7 +314,8 @@ def meshes(design, lod=0):
         meta = _META[key]
         return {k: bpy.data.meshes[key + "_" + k] for k in meta["tris"]}, meta
     parts, meta = D.build(design, lod)
-    out = {k: _to_mesh(key + "_" + k, m) for k, m in parts.items()}
+    out = {k: _to_mesh(key + "_" + k, m) for k, m in parts.items() if k[:4] not in ("flat", "rim_")}
+    meta["tris"] = {k: meta["tris"][k] for k in out}
     out["body"]["sc_meta"] = json.dumps(meta)
     _META[key] = meta
     return out, meta

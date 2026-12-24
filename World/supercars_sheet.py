@@ -128,9 +128,29 @@ def stage(night=False, wet=False, res=(800, 450), samples=48):
     return sc, cam
 
 
+def studio(sc):
+    """Dark hall with long strip lights: shows every wave and crease of a surface."""
+    bg = sc.world.node_tree.nodes["Background"]
+    for l in list(bg.inputs[0].links):
+        sc.world.node_tree.links.remove(l)
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (.05, .05, .055, 1), 1.
+    for x, z, rx in ((-2.6, 2.9, -.6), (-.9, 3.3, -.2), (.9, 3.3, .2), (2.6, 2.9, .6), (-5., 1.6, -1.3), (5., 1.6, 1.3)):
+        ld = bpy.data.lights.new("SC_Strip", "AREA")
+        ld.shape, ld.size, ld.size_y, ld.energy = "RECTANGLE", .28, 11., 230.
+        ob = bpy.data.objects.new("SC_Strip", ld)
+        sc.collection.objects.link(ob)
+        ob.location, ob.rotation_euler = (x, 1.4, z), (0, rx, 0)
+
+
 def aim(cam, meta, view):
+    if view.startswith("c_"):   # free camera: c_x_y_z_tx_ty_tz_lens
+        v = [float(q) for q in view[2:].split("_")]
+        cam.location, c = v[:3], Vector(v[3:6])
+        cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.data.lens = v[6]
+        return
     c = Vector((0, (meta["nose"] + meta["tail"]) / 2, .50))
-    off = dict(front=(-3.7, 5.7, .72), rear=(3.9, -5.5, .92), side=(-7.6, .3, .45), blur=(4.2, -5.2, .75), far=(22., -34., 3.5))[view]
+    off = dict(front=(-3.7, 5.7, .72), rear=(3.9, -5.5, .92), side=(-7.6, .3, .45), top=(-3.2, 3.2, 5.0), nose=(-1.5, 4.6, .35), tailend=(1.3, -4.6, .45), blur=(4.2, -5.2, .75), far=(22., -34., 3.5))[view]
     cam.location = c + Vector(off)
     cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = dict(side=62, far=150).get(view, 50)
@@ -146,6 +166,8 @@ def shot(folder, spec):
     lod = int(f[7] or 0)
     t = time.time()
     sc, cam = stage(night, finish == "wet", res, samples)
+    if state == "strip":
+        studio(sc)
     root, pose = supercars.build(design, colour, finish, "night" if night else "day", beams=night, lod=lod)
     meta = supercars.meshes(design, lod)[1]
     aim(cam, meta, view)
