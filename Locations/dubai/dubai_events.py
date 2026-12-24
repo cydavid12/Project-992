@@ -2,7 +2,7 @@
 
 convoy     patch   three 1960s racers overtake in the free second lane and vanish over the crest of the ramp. Nothing else changes.
 fireworks  patch   a show behind the tallest tower, New Year only. The sky here is still bright: colours are thin, as in real dusk shows.
-dust_spin  branch  a 1960s racer overtakes, cuts in on blown sand, spins and stops against the median. The Porsche keeps its lane 6.8 m away and brakes.
+dust-spin  branch  a 1960s racer overtakes, cuts in on blown sand, spins and stops against the median. The Porsche keeps its lane 6.8 m away and brakes.
 
 Kept free for later events (loop frames): sky right of the tallest tower 600-860 (jet-wing flyer); right pavement and plaza at q 1090-1180, frames 1380-1500
 (fountain show); lamp posts on the median from frame 830 on (falcon); the whole horizon while the road runs straight, 780-1700 (sandstorm wall).
@@ -119,7 +119,7 @@ class DustSpin:
         return [self.root]
 
 
-KINDS = dict(convoy=Convoy, fireworks=Show, dust_spin=DustSpin)
+KINDS = dict(convoy=Convoy, fireworks=Show, **{"dust-spin": DustSpin})
 
 
 def add(s, ids, quality):

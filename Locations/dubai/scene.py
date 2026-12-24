@@ -295,7 +295,9 @@ class Scene:
         return self._c0
 
     def frame(self, f):
-        bpy, np, L = self.bpy, self.np, self.L; sc = bpy.context.scene; bf, t = f + 1, f + self.shift; eq = self.ego_q(t)
+        bpy, np, L = self.bpy, self.np, self.L; sc = bpy.context.scene
+        bpy.data.batch_remove([x for x in bpy.data.actions if not x.users])     # keys of the last frame: 500 records a frame would add up to gigabytes
+        bf, t = f + 1, f + self.shift; eq = self.ego_q(t)
         for c in self.cars:
             v = c[0]; q0 = self._where(c, t)[0]; base = 0.
             if c[1] == "opp":                                       # the copy inside the window around the car
