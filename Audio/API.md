@@ -45,6 +45,9 @@ Beyond about 1500 m use `thunder_far`.
 - Not made: snowplough, cable hum, bus, coach, bridge deck hum, distant diesel.
 - `extra_layers` still has to be wired into the app; today's app plays only `layers`.
 
+## Status: paused by the coordinator, 2026-12-24
+Done: all four deliverables, checks and this document. Next: the user's listening pass, then fix what sounds wrong (`engine_mid_lift` first); wire `extra_layers` into the app (its owner); make the sounds under "Not made"; trim about 6 MB if 150 MB is strict.
+
 ## Listening list (about 10 minutes)
 1. `engine_idle`, `engine_startup`: a car, or a drum machine?
 2. `python3 Audio/check.py drive --demo`, then `cache/audio/demo/*.wav`: shifts, lift, cruise; any organ or buzz tone?
