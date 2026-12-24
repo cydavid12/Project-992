@@ -50,7 +50,7 @@ class Traffic:
         v = self.lib.spawn(kind, f"ny_{n}", seed=sum(map(ord, n)), lod=lod, paint=paint, dirt=.25, wet=.6)
         v.set_lamps(drl=1., head=1., tail=1., sign=1., interior=.25)
         if beam:
-            v.add_beams(170.)
+            v.add_beams(420.)
         return v
 
     def roots(self):
@@ -131,8 +131,8 @@ def blink(objs, t):
 
 class People:
     def __init__(self, col, cam_y):
-        q = KR + 2.9; ql = KL - 2.9; c = H + 2.4; z = .15; A = []
-        def side(x, y0, y1, far, seed, n, w=2.4):
+        q = KR + 2.7; ql = KL - 2.7; c = H + 2.4; z = .15; A = []
+        def side(x, y0, y1, far, seed, n, w=2.):
             P = [(far, y0, z), (x, y0, z), (x, y1, z), (far, y1, z)]
             return people.loop_walkers(P, width=w, per_100m=n, seed=seed, season="winter")
         J = (plan.J0, J1, plan.J2)

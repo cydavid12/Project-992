@@ -128,7 +128,7 @@ class City:
         car_wet.apply(body)
         sc.view_settings.exposure = EV
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
-        W.set_env(hour=20.4, wet=.65, grime=.55, gain=1.15)
+        W.set_env(hour=20.4, wet=.65, grime=.6, gain=1.1, pixel=2 * math.tan(self.cam.data.angle / 2) / 2560)
         wrap_materials()
         self.lights(); self.copies()
 
@@ -217,7 +217,7 @@ class City:
         for m, turns in places.BOARDS.items():
             bpy.data.materials[m].node_tree.nodes["phase"].outputs[0].default_value = (turns * t / 60.) % 1.
         b = float(d["brake"][i]); self.lighting.update(1., b, "red")
-        lights.set_state(indicator_l=float(d["indicator_l"][i]), indicator_r=float(d["indicator_r"][i]), head=1.)
+        lights.set_state(indicator_l=float(d["indicator_l"][i]), indicator_r=float(d["indicator_r"][i]), head=.3)
         life.blink(self.cabs, t % 60.)
         # things that move
         self.traffic.pose(bf, t, cy); n = self.people.pose(int(round(t * FPS)) % N + 1, cy); self.steam.pose(t % 60., cy)

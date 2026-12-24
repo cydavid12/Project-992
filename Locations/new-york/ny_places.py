@@ -44,7 +44,7 @@ def streets(col):
                 right = side == "R"
                 near, far = ("right", "left") if right else ("left", "right")       # sides as seen from the avenue
                 blank = {"back"} | ({near} if i or tag == "A0" else set()) | ({far} if i < len(run) - 1 or tag == "T2" else set())
-                kw = dict(width=round(w - .02, 2), floors=r.randint(*FLOORS[s]), lod=1, blank=tuple(sorted(blank)), lit=r.uniform(.8, 1.3), depth=20.)
+                kw = dict(width=round(w - .02, 2), floors=r.randint(*FLOORS[s]), lod=1, blank=tuple(sorted(blank)), lit=r.uniform(.8, 1.3), depth=20., clutter=.6)
                 if s == "prewar":
                     kw["ground"] = "lobby" if pool == "A" and r.random() < .5 else "shop"
                 elif s in ("warehouse", "glass_tower", "deco_tower"):
