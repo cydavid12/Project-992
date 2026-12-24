@@ -134,3 +134,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Up to about 8 workers at once, all in separate files. The new plan limit is not visible here: working cap 40M weighted per 5-hour window until proven. If a limit message appears, checkpoint, stop launching, resume at the reset.
 - The bottleneck is now this machine (4 cores, 15 GB): three light Blender slots, one heavy.
 - Running: workflow p992-shared-libraries (buildings, vegetation, traffic+people, sky+season, render pipeline), plus w24 terrain, car rear pass, Tokyo loop+moving test. NEXT: the nine other locations in batches of three using these libraries, each providing Locations/<slug>/scene.py (Tools/SCENE_API.md), then integration.
+
+## 19:46 UTC
+- w24 terrain/sea: good base for swiss-alps, norway, iceland, dubai, amalfi. Still CGI-looking until trees, haze and real skies are added. Fix in the location passes: fjord wall reads as vertical folds; lava boulders too round; road shoulder is a flat brown strip; dunes lack crisp crests; asphalt slightly blue. New machine: run `python3 World/terrain_fetch_assets.py` first.
+- The Tokyo loop worker is waiting on its own render; car rear pass and the library workflow are running. The user was asked whether to use extra cloud sessions: no answer yet.

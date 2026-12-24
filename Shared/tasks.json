@@ -202,8 +202,8 @@
    "files": "World/terrain* World/water*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "ae300792f11b26289",
-   "status": "running",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Sheet viewed 19:45: five landforms usable; 1.49-1.80 GB peak (target 1.5 missed)"
   },
   {
    "id": "w25",
@@ -213,7 +213,7 @@
    "files": "World/buildings*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "ad4f89445a4b2b8e4",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -224,7 +224,7 @@
    "files": "World/vegetation*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a09a747a77715c7d9",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -235,7 +235,7 @@
    "files": "World/traffic*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "af7fd3b704551967c",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -246,7 +246,7 @@
    "files": "World/people* World/creatures*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a4b7254ceabbec88c",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -257,7 +257,7 @@
    "files": "World/sky* World/season*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a5dbb58a8cdfd6f19",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -279,7 +279,7 @@
    "files": "Tools/pack_* Tools/prepare_scenes.py",
    "acceptance": "Resumable; enforces 100 GB cap",
    "owner": "a6da69ee4d5584e83",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
