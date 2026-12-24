@@ -301,3 +301,26 @@ final class UniformsTests: XCTestCase {
         XCTAssertEqual(MemoryLayout<U>.stride, (offset + 15) / 16 * 16)
     }
 }
+
+final class TripTextTests: XCTestCase {
+    func testWording() {
+        XCTAssertEqual(TripText.distance(12_340, miles: false, estimated: false), "12.3 km")
+        XCTAssertEqual(TripText.distance(99_960, miles: false, estimated: true), "about 100 km")
+        XCTAssertEqual(TripText.distance(1_234_567_800, miles: false, estimated: false), "1,234,568 km")
+        XCTAssertEqual(TripText.distance(1609.344, miles: true, estimated: false), "1.0 mi")
+        var log = TripLog()
+        XCTAssertEqual(TripText.summary(log, streak: 0), "The log starts with the first drive.")
+        for _ in 0..<60 { log.drive(speed: 10, measured: true, elapsed: 1, at: "miami", on: Date(timeIntervalSince1970: 0), day: CivilDate(dayNumber: 1)) }
+        XCTAssertEqual(TripText.summary(log, streak: 1), "1 of 10 places, driven on 1 day, streak 1 day")
+
+        var secret = seg("quiet", .event, 1, seam: nil), known = seg("night-train", .event, 1, seam: nil)
+        secret.event = EventSpec(form: .patch, loop: "a", tags: ["figure"], secret: true)
+        known.event = EventSpec(form: .patch, loop: "a")
+        var memory = EventMemory()
+        let installed = library([seg("a"), secret, known], places: ["tokyo"])
+        XCTAssertEqual(memory.album(in: installed)[0].entries.map(TripText.title), ["Not seen yet (common)", "Secret"])
+        XCTAssertEqual(memory.album(in: installed)[0].entries.map(TripText.symbol), ["tram.fill", "questionmark"])
+        memory.record(secret, at: "tokyo", on: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(memory.album(in: installed)[0].entries.map(TripText.title), ["Quiet", "Not seen yet (common)"])
+    }
+}
