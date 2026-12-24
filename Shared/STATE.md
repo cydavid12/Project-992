@@ -150,3 +150,9 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 20:12 UTC
 - Tokyo loop: three stills along the lap look strong with real motion blur (scratch motion/look.png). Moving test: 6 of 33 frames done at 640x416, 16 samples, 183-335 s per frame here while sharing the CPU; memory peak 6.1 GB.
 - Cloud batch 1 started 20:05: swiss-alps, norway, iceland, dubai (sessions titled "Project 992: ...").
+
+## 20:18 UTC DECISION: special features (the user asked; all are wanted)
+- IN THE BASE LOOP, no extra rendering: varied speed (accelerate, coast, brake, stop where it fits), one lane change where the road has lanes (draw it into Motion `points`), and one ordinary secondary event from the brief (train, boat, birds, gondola).
+- EXTRA CLIPS per location, 10-20 s, leaving and rejoining the loop at fixed frames: one "rare" event and one "spirited" acceleration. About 4,500 extra rendered frames for ten places: about 10 h at the unproven 8 s/frame.
+- Core, Mac reactions and menu: worker started 20:18. NEXT: Motion event-clip export and SCENE_API/pipeline support (after the Tokyo loop and pipeline workers hand back); locations add the clips in the second pass.
+- Weather, seasons and holidays need separate footage: start with one main weather per place; variants are optional extra loops later. Rain, light and grade extras in the app only where they look real.

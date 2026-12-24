@@ -263,6 +263,10 @@ class Library:
         if kind not in KINDS:
             raise ValueError(f"unknown vehicle kind {kind!r}; known: {sorted(KINDS)}")
         r = np.random.default_rng([int(seed), 5])
+        if paint is None and kind == "taxi_black":
+            paint = flow.PAINTS[str(r.choice(["graphite", "navy", "black"]))]
+        if paint is None and kind == "taxi_white":
+            paint = flow.PAINTS["white"]
         if paint is None:
             m = flow.MIXES[self.region]["paints"]
             paint = flow.PAINTS[flow.FIXED.get(kind) or str(r.choice(list(m), p=np.array(list(m.values())) / sum(m.values())))]

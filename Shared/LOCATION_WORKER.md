@@ -9,3 +9,6 @@ You build ONE location on your own machine and branch `loc/<slug>`. The coordina
 6. Budget: about 70 tool calls, short outputs, images 1200 px wide or less, no spawned agents, no other sessions. No paid services.
 7. Save often: `P992_SESSION_URL=<your session link> Tools/checkpoint.sh "message"` on your own branch. Never push to main, open a pull request or force-push. The repository is public: no personal data, no reference photos.
 8. Finish: write `Locations/<slug>/REPORT.md` (under 200 words): what works, what is still wrong or never rendered, measured loop closure, memory and seconds per frame. Save one hero still (1280x832, 40+ samples) and one loop-seam pair as JPEG under 600 kB each in `Handoff/renders/<slug>/`: JPEG passes the checkpoint scan there. Push, then stop. No placeholders presented as finished and no invented results.
+
+## In the base loop
+Vary the speed (accelerate, coast, brake; stop at a signal where it fits), add one lane change where the road has lanes, and show the one ordinary event named in your brief. Rare-event and acceleration clips come in the second pass: leave room for them on the route.
