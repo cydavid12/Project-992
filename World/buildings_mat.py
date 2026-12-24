@@ -229,7 +229,7 @@ def _room_nodes(g, px, pz, W, H, D, seed, kind):
     goods = g.rnd(g.m("FLOOR", along / .17), g.m("FLOOR", hz / .38), seed, out="Color")
     gx, gz = (along / .17) % 1.0, (hz / .38) % 1.0
     filled = (gz < .72) * (gz > .06) * (gx > .07)
-    rack = g.mix(filled, (.10, .08, .06), g.mix(.45, goods, (.40, .30, .20)))
+    rack = g.mix(filled, (.10, .08, .06), g.mix(.68, goods, (.34, .26, .18)))
     col = g.mix(shop * (hz < 2.2), col, rack)
     col = g.mix(floor, col, g.mix(r3, (.20, .11, .06), (.17, .16, .15)))
     col = g.mix(ceil, col, (.68, .66, .62))

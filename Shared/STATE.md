@@ -182,3 +182,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 20:36 UTC: user: tunnels must blend into every location. Rule added to Shared/LOCATION_WORKER.md; tunnels session and all nine location sessions told. Tokyo's portal needs the same check.
 - 20:40 UTC: user: cities must be truly photoreal. Checklist added to Shared/LOCATION_WORKER.md ("Cities must be photoreal"); city sessions told. Every city gets a dedicated second pass judged against that list; Tokyo too (blank cream windows, plain shutters, soft beads still open).
 - App extras workflow running (chains, secrets, collection, moon and calendar, sound cues), with an independent review stage. Core, host and tools tests re-run by the coordinator after the events work: pass.
+
+## USAGE RULES 20:45 UTC 2026-12-24 (user: "save usage a little not full swarm"). These replace the 20:32 rules.
+- No hard cap, but run fewer workers: finish what is running, start new ones only for work that blocks the build, at most about 12 at once across cloud and local.
+- PAUSED at 20:45, told to push work in progress and stop: lib/sound, lib/incidents, lib/craft, lib/heroes. Resume them (fresh session on the same branch) after the nine locations have delivered first versions.
+- Still running: nine location sessions, lib/supercars, lib/tunnels, lib/carweather; locally the library workflow (buildings, vegetation, traffic+people, sky, pipeline), Tokyo loop test, app extras workflow.

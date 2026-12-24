@@ -77,6 +77,7 @@ State keys: `slug when hour date weather seed north_deg band sun moon day season
 ## sky_atmosphere.py / sky_dome.py (numpy)
 - `sky_atmosphere.sky_dome(state, dir, w, h)` clear-air radiance in kcd/m2, row 0 at -6 degrees, last row at the zenith. `irradiance(dome)`, `transmittance_to_space(state, sin_alt)`, `white_balance(kelvin)`.
 - `sky_dome.pick(state)` which photograph serves this state. `cook(state, width)` writes the lighting dome. `write_exr`, `read_hdr` are small file helpers.
+- Frame 1 and frame 1801 render identically (checked for aurora and moving cloud).
 - `sky_sheet.py` renders the preview sheet: `Tools/bl light World/sky_sheet.py -- OUTDIR [indices] [frame]`.
 
 ## season.py

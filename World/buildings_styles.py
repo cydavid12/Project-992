@@ -873,7 +873,7 @@ def alpine_hotel(b):
         b.place("chimney", (x, d * .62, H + rise * .72), 0, wall="stucco_white", w=.8, d=.7, h=1.6 + p["snow"], pots=2)
 
 
-@style(width=6, depth=9, floors=1, floor_h=2.7, wall="timber_red", tint=[(.27, .026, .018), (.24, .030, .020), (.42, .25, .055), (.55, .53, .48)], trim=[(.66, .65, .61)], accent=[(.62, .61, .57)], use="home", stilts=0.0)
+@style(width=6, depth=9, floors=1, floor_h=2.7, wall="timber_red", tint=[(.27, .026, .018), (.24, .030, .020), (.25, .028, .018), (.42, .25, .055), (.55, .53, .48)], trim=[(.66, .65, .61)], accent=[(.62, .61, .57)], use="home", stilts=0.0)
 def rorbu(b):
     p, rng, w, d, wall = b.p, b.rng, b.width / 2, b.depth, b.p["wall"]
     z, H, rise = p["stilts"], p["stilts"] + 2.7, b.width / 2 * .95

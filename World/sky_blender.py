@@ -209,6 +209,12 @@ def build_world(st, c, frames=1800, frame0=1, aurora_az=None):
     mix = t.nodes.new("ShaderNodeMix"); mix.data_type = "VECTOR"
     ln((wts[1] / (wts[0] + wts[1])).s, mix.inputs[0]); ln(cols[0], mix.inputs[4]); ln(cols[1], mix.inputs[5])
     detail = mix.outputs[1]
+    # The photographs were taken at sunset or by day; keep their cloud colour only when the light is like that.
+    alt = st["sun"]["alt_deg"]
+    colour = (1.0 if -7 < alt < 11 else .15) if c["pick"]["mode"] == "air" else (1.0 if alt > -7 else .35)
+    if colour < 1:
+        grey = _N(t, _v(t, "DOT_PRODUCT", detail, (.2126, .7152, .0722))) * (1 - colour)
+        detail = _v(t, "ADD", _v(t, "SCALE", detail, scale=colour), _xyz(t, grey, grey, grey))
     # low * (1 + strength * (detail - 1))
     m = _v(t, "ADD", _v(t, "SCALE", _v(t, "SUBTRACT", detail, (1, 1, 1)), scale=strength), (1, 1, 1))
     m = _v(t, "MAXIMUM", m, (.03, .03, .03))
@@ -344,6 +350,8 @@ def apply(scene, st, frames=1800, frame0=1, width=8192, camera=None, aurora_az=N
     lamps = {}
     for key in ("sun", "moon"):
         b = st[key]
+        if st["sun"]["direct"] < .1:                # closed cloud: the dome already holds all the light
+            b = {**b, "above": False}
         gain = c["wb"] if key == "sun" else (.80, .97, 1.22)
         lamps[key] = _lamp(scene, key.capitalize(), b["dir"], [q * k * g for q, g in zip(b["klux"], gain)], soft(st["sun"]["direct"])) if b["above"] else \
             _lamp(scene, key.capitalize(), (0, 0, 1), (0, 0, 0), .01)
