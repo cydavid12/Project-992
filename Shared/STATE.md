@@ -71,7 +71,7 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of CYRUS (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show CYRUS.
 
 ## FULL BUILD ORDER (user: "Keep working create the full build"; no approvals to wait for)
-One worker at a time (see USAGE RULES below), each brief narrow, checkpoint after each hand-back.
+Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoint after each hand-back.
 1. Car: accept front + lamp passes, render three new 2560x1664 finals (plate RXK 723).
 2. Tokyo realism pass 2: car paint picks up sign colour, water beads and spray; tyres readable; people; building and tunnel surfaces; red marks in the rear window. Then the full-size still.
 3. w23 roads/tunnels + w11 Swift core (separate files).
@@ -92,3 +92,8 @@ One worker at a time (see USAGE RULES below), each brief narrow, checkpoint afte
 - Car finals re-rendering to scratch `finals2/` (front34, rear34, side). Judge fender louvres, intake, reflections, headlamps, wheels and the plate from these.
 - The Tokyo 80-sample render was stopped about 52 min in and was lost. Last good picture: scratch tokyo/f1.png.
 - New window from about 17:30 UTC: use `Tools/usage.py 2026-12-24T17:30`, cap 15M. Next: judge finals2, then ONE worker for Tokyo realism pass 2.
+
+## USAGE RULES 17:33 UTC 2026-12-24 (user: "do what u did this 5 hour time"). These replace the 17:17 rules.
+- Two fresh workers at a time, three only when jobs are short and in separate files. Target 18M weighted per 5-hour window, hard stop 22M. One narrow task each, about 2.5-3M.
+- Hand back before the limit: launch nothing that cannot finish under the cap, so that long renders are not lost. Still no swarms or workflows.
+- Started 17:33: Tokyo realism pass 2 (Locations/tokyo, Effects) and w11 Swift core (Sources, Package.swift, Tests).
