@@ -247,10 +247,16 @@ def _mount(surf, bore, s, side, h, off, flat=False):
 
 def layout(surf, t):
     """dict of placements (4x4 lists): lamps, reflectors, brackets, rails, fans. No signs are generated."""
-    sp = spec(surf, t)
-    bore, q = Bore(surf, sp), LAMPS[sp["lamp"]]
-    link = sp["role"] != "internal"
-    lit = lambda s: not link or abs(s - sp["join"]) > LINK["dark"] + 1
+    if t.get("style") == "themed":                          # own lamps, signs and fans are part of the mesh; see TUNNEL_API.md
+        import tunnel_theme
+        sp = tunnel_theme.plan(surf, t)
+        bore, q, link = tunnel_theme.Bore(surf, sp), LAMPS["strip_cool"], sp["link"]
+        lit = lambda s: False
+    else:
+        sp = spec(surf, t)
+        bore, q = Bore(surf, sp), LAMPS[sp["lamp"]]
+        link = sp["role"] != "internal"
+        lit = lambda s: not link or abs(s - sp["join"]) > LINK["dark"] + 1
     out = dict(lamps=[], reflectors=[], brackets=[], rails=[], fans=[])
     S = places(sp, q["pitch"])
     if sp["day_boost"] > 1:                                 # threshold zone: twice as many fittings by the mouths
@@ -440,6 +446,9 @@ def portal(surf, sp, s, d, m):
 
 def tunnel_chunk(surf, t, a, b, lod=0):
     """Mesh for the part of tunnel t between stations a and b (portals included when a mouth lies there)."""
+    if t.get("style") == "themed":
+        import tunnel_theme
+        return tunnel_theme.chunk(surf, t, a, b, lod)
     sp, m = spec(surf, t), Mesh()
     lining(surf, sp, a, b, m, lod)
     fixtures(surf, sp, a, b, m, lod)

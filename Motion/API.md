@@ -37,3 +37,16 @@ Not supported: lane changes as an option (draw them into `points`), traffic simu
 ## Channels
 `frame s v a x y z yaw road_pitch road_roll heave pitch roll steer steer_FL/FR spin_* road_* brake indicator_l/r gear rpm cam_x/y/z/yaw/pitch`.
 `spin` is forward-positive (Blender x rotation = -spin). Gear ratios are stand-ins for sound, not manufacturer data.
+
+## Branch events (`Motion/events.py`)
+`python3 Motion/events.py spec.json event.json out_dir` adds `<id>.npz` and `track.json clips.<id>` (`exitFrame, rejoinFrame, after_last, report`). The pipeline calls it.
+The clip replaces loop frames from `exitFrame` on and is back at `(exitFrame + frames) % loop frames`. It covers the same road in the same time, so any gain is given back within
+the clip: "spirited" eases off first, "brake" arrives a little faster first. `motion` is one object or a list:
+- `{"type": "spirited", "accel": 4.5, "at": s, "seconds": 2.4}`: kicks down, accelerates around `at`, settles.
+- `{"type": "brake", "decel": 5.0, "at": s, "seconds": 2.4}`: brakes around `at`, returns to the loop. Brake lamps follow.
+- `{"type": "steer", "side": "l|r", "metres": 1.2, "from": s, "to": s, "ramp": 2.2, "indicate": false}`: moves over, holds, moves back. The road must be wide enough: not checked here.
+
+`at` defaults to the middle. The first 0.2 s and last 3.5 s follow the loop, so that springs and camera settle. Optional `max_speed` (default 1.5 x the highest limit).
+Limits (accel/brake/lateral m/s2, jerk m/s3): dry 5.5/7/4/9, wet 3.5/5/2.6/6, snow 1.5/2/1.2/3. The extra acceleration is weakened until all hold; below 40 % of what was asked, or
+if the loop stands or crawls in between, it is refused. `report` gives speeds, limits reached, `ahead_of_loop` (metres) and `wheel_trim`: a detour is longer than the lap, so the wheels are
+closed on whole turns by slipping up to 2.5 % of the speed. The added change is checked at exit and rejoin for value and slope of every channel.

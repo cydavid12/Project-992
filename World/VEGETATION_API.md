@@ -1,5 +1,5 @@
-# Vegetation API v1 (owner w26)
-Procedural, original plants. Units metres/seconds/radians, Z up. Plant origin = ground at trunk centre.
+# Vegetation API v2 (owner w26)
+Original generated plants plus reduced CC0 Poly Haven scans (`World/vegetation_sources.json`). Units metres/seconds/radians, Z up. Plant origin = ground at trunk centre.
 Status: see "Verification" at the end; anything not listed there is unrendered.
 
 ```python
@@ -15,13 +15,26 @@ lib = veg.Library(quality="final", season="summer", snow=0.0, wet=0.0, dust=0.0,
 objs = lib.place(P, camera_path=camera_xyz, name="Forest")   # -> list[bpy.types.Object] (instancers), auto LOD
 ```
 
+## Scanned plants: one-time setup (files in `cache/vegetation`, 257 MB, not in git)
+```
+for a in fir_tree_01 pine_tree_01 fir_sapling_medium island_tree_01; do
+  python3 World/vegetation_scans.py fetch $a; python3 World/vegetation_scans.py split $a; python3 World/vegetation_scans.py tex $a
+  Tools/bl light World/vegetation_scans.py -- $a; python3 World/vegetation_scans.py clean $a; done     # split needs scipy; pine downloads 982 MB, then deletes it
+for a in grass_medium_01 fern_02 moss_01 shrub_01 shrub_02; do for c in fetch tex parts; do python3 World/vegetation_scans.py $c $a; done; done
+```
+Without these files `fir, fir_young, pine, laurel, maquis, herb, fern, grass_verge, moss_*` raise FileNotFoundError (no silent stand-in).
+
 ## Species
 | Kind | Names (height at scale 1, m) |
 |---|---|
 | Palms | `palm_royal` 13, `palm_coconut` 11 (leaning), `palm_date` 11, `palm_fan` 16 |
+| Conifers (scan) | **`fir`** 14-18.6 (tall forest tree, bare lower trunk), **`pine`** 14-20, **`fir_young`** 5.5-8.7 (branches to the ground; use at forest edges) |
 | Conifers | `spruce` 17, `larch` 16, `cedar_sugi` 24 (Japanese), `cedar_lebanon` 15 (layered), `cypress` 12 (columnar), `stone_pine` 13 (umbrella) |
+| Broadleaf (scan) | `laurel` 5 (gnarled evergreen, one variant) |
 | Broadleaf | `birch` 11, `birch_dwarf` 1.6 (arctic, many stems), `lemon` 3.6, `olive` 5.5, `plane` 14, `ginkgo` 12, `cherry` 7, `maple` 7, `locust` 12 (honey locust) |
-| Shrubs | `bougainvillea` 1.8 (mound), `bougainvillea_wall` (4 x 3 m panel, wall plane y=0, grows toward -Y), `hedge` (1.0 m module along X, 0.6 deep, 0.95 high), `scrub_salt` 0.8, `scrub_thorn` 2.2, `fern` 0.7 |
+| Shrubs (scan) | `maquis` 1.6 (dense grey-green Mediterranean bush), `herb` 0.4 (roadside weeds), `fern` 0.5 |
+| Shrubs | `bougainvillea` 1.8 (mound), `bougainvillea_wall` (4 x 3 m panel, wall plane y=0, grows toward -Y), `hedge` (1.0 m module along X, 0.6 deep, 0.95 high), `scrub_salt` 0.8, `scrub_thorn` 2.2 |
+| Ground (scan) | **`grass_verge`** (1.2 m rough roadside patch: clumps, dead thatch, seed heads; follows the season; ~2 per m2) |
 | Ground | `grass_lawn`, `grass_meadow`, `grass_tussock`, `silver_grass` 1.9, `camel_grass` 0.7, `moss_carpet` (1 m patch), `moss_cushion`, `litter_broadleaf`, `litter_needle` (1 m patches) |
 
 `veg.SPECIES[name]` gives `height, crown_radius, canopy_base, trunk_radius, kind, variants, lod_distances, max_distance, states`.
@@ -65,9 +78,24 @@ top breaks that sightline. `guard.violations(P)` returns offending indices (must
 - `stats()` -> triangles in memory and instanced.
 Names `VEG_*`; materials `VEG_*`; meshes carry `UVMap` (metres), `tone` (per leaf 0..1), `wind_w` attributes.
 
-Budgets (final): LOD0 tree up to ~500k triangles in memory, each once however many copies. Ask for grass only near the camera (offset up to ~40 m);
+Budgets (final): LOD0 tree up to ~400k triangles in memory, each once however many copies. Ask for grass only near the camera (offset up to ~40 m);
 beyond that colour the terrain. Forests: `per_ha` 400-900. Lawn 4-6 per m2, meadow 5-8, moss_carpet ~1.3, litter 0.3-1.
 
-Recipes by place: Tokyo ginkgo/cherry/hedge; Nocturne cedar_sugi, maple, silver_grass, fern, moss; Norway spruce, birch, birch_dwarf, moss; Iceland moss_carpet,
-moss_cushion, grass_tussock, birch_dwarf; Alps spruce, larch, grass_meadow; Amalfi lemon, cypress, stone_pine, olive, bougainvillea(_wall); Elysium cypress, cedar_lebanon, olive, grass_meadow;
-Miami palm_royal, palm_coconut, palm_fan, hedge, bougainvillea; Dubai palm_date, scrub_salt, scrub_thorn, camel_grass; New York plane, locust, ginkgo, litter_broadleaf.
+Recipes by place: Tokyo ginkgo/cherry/hedge; Nocturne cedar_sugi, maple, silver_grass, fern, moss; Norway fir, pine, fir_young, birch, birch_dwarf, grass_verge, fern, moss;
+Iceland moss_carpet, moss_cushion, grass_tussock, birch_dwarf (keep cluster >= .6 and leave bare ground); Alps fir, spruce, fir_young, larch, grass_meadow, grass_verge; Amalfi lemon, cypress,
+stone_pine, olive, laurel, maquis, herb, bougainvillea(_wall); Elysium cypress, cedar_lebanon, olive, maquis, grass_meadow; Miami palm_royal, palm_coconut, palm_fan, hedge, bougainvillea;
+Dubai palm_date, scrub_salt, scrub_thorn, camel_grass; New York plane, locust, ginkgo, litter_broadleaf.
+Forest beside a road: `{"fir": 5, "pine": 2, "spruce": 1.5, "fir_young": 2, "birch": .8}`, per_ha 600, cluster .4, from 7 m out. Set the shoulder with `grass_verge` 1.7-2.3 per m2 from the paved edge.
+Plants do not colour the soil: under dense planting give the terrain a matching ground (forest_ground_04, withered_grass), or gaps show as bare earth.
+
+`python3 World/vegetation_check.py` checks sizes, finite geometry, clearance, repeatability and the 60 s loop of the gust field; `--write` refreshes MEASURED after a shape change.
+
+## Verification (2026-12-24)
+- Rendered and viewed (stills, 1000-1100 px, 20-28 samples, 1 thread): fir, pine, fir_young, spruce, birch, snow forest, all palms except close up, lemon/cypress/maquis slope, grass_verge, fern, herb, moss, tussock, birch_dwarf;
+  larch, sugi, lebanon, stone_pine, olive, cherry (bloom), maple, ginkgo, plane, locust only at 40 m, in one state. `cedar_sugi` was thin there; it was thickened afterwards and not rendered again.
+- Not viewed: silver_grass, camel_grass, scrubs, bougainvillea_wall, litter close up, wet, dust, light snow, autumn states of most trees, and any moving sequence. LOD changes in motion are unseen.
+- Loop, measured on evaluated geometry at 30 fps with loop=60: frame 0 vs 1800 differ by 1e-6 (plant pose) and 5e-6 m (fronds); frame 450 differs by up to 0.57 m, so it does move.
+- Memory: forest road 4.2 M triangles, 4,270 plants, 3.6 GB process peak with sky and ground, above the 3 GB preview limit. Budget about 0.5 GB per million triangles while rendering.
+  Cheaper: fewer species per shot, `quality="draft"`, `hero_variants=1`. Set `scene.cycles.debug_use_compact_bvh = True`.
+- Time: build 2-8 s; forest road 458 s, snow 400 s, palms 115 s, Amalfi 116 s at 1100x616, 28 samples, one shared thread.
+- Motion inside a plant exists only at LOD 0 (within 26 m for trees); farther plants lean as a whole. At most `hero_variants` (2) shapes of each tall species at LOD 0-1.

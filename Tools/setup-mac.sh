@@ -1,16 +1,18 @@
 #!/bin/bash
-# One command for the Mac: checks it, fetches the free (CC0) assets, times real frames, prints an estimate, then renders and installs every place.
+# THE one command for the Mac: checks it, builds and installs the wallpaper app, fetches the free (CC0) assets, times real frames,
+# prints an estimate for the base and for the events, asks once, then renders and installs every place.
 #   Tools/setup-mac.sh             everything; asks once before the long render
-#   Tools/setup-mac.sh --yes       the same without asking
+#   Tools/setup-mac.sh --yes       the same without asking: base first, then the events
 #   Tools/setup-mac.sh --check     stop after the timing and the estimate
-# Installs no programs and changes no system setting. After any interruption run it again, or Tools/render_mac.sh.
+# Two helper packages (Pillow, SciPy) go into cache/python inside this folder; deleting that folder removes them.
+# Changes no system setting. After any interruption run it again, or Tools/render_mac.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(dirname "$here")"
 die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
 ask=1; only_check=0
 for a in "$@"; do case "$a" in
-  --yes) ask=0;; --check) only_check=1;; -h|--help) sed -n '2,6p' "$0" | cut -c3-; exit 0;; *) die "unknown option $a (try --help)";;
+  --yes) ask=0;; --check) only_check=1;; -h|--help) sed -n '2,8p' "$0" | cut -c3-; exit 0;; *) die "unknown option $a (try --help)";;
 esac; done
 
 say "Checking this Mac"
@@ -34,12 +36,18 @@ drag Blender to Applications, open it once, quit it, and run this command again.
 export BLENDER="$blender"
 echo "macOS $(sw_vers -productVersion), $memory GB memory, $free GB free, $blender"
 
-say "Building the installer for finished clips"
-mkdir -p "$root/cache/app"
-xcrun swift build -c release --package-path "$root/MacApp" --product p992-import >"$root/cache/app/import-build.log" 2>&1 ||
-  echo "warning: it does not build yet (see cache/app/import-build.log). Rendering works without it; install later with Tools/render_mac.sh install"
+say "Helper packages for preparing textures"
+echo "Pillow and SciPy, two free and widely used Python packages, are needed to prepare signs, textures and plants.
+They are downloaded from pypi.org in fixed versions, checked against the checksums in Tools/pack_requirements.txt, and put into
+  $root/cache/python
+Nothing is added to macOS, to Blender or to any other Python. To remove them, delete that folder."
+"$here/render_mac.sh" packages
 
-say "Fetching assets"
+say "Building the wallpaper app"
+"$root/MacApp/build.sh" || echo "warning: the app was not built or installed (reason above). Rendering works without it. When it builds, run
+  MacApp/build.sh && Tools/render_mac.sh install"
+
+say "Fetching assets (several GB the first time)"
 "$here/render_mac.sh" fetch
 "$here/render_mac.sh" check
 
@@ -48,8 +56,8 @@ say "Timing real frames at 2560x1664 (the first run also prepares the graphics c
 [ $only_check = 0 ] || exit 0
 
 if [ $ask = 1 ] && [ -t 0 ]; then
-  printf '\nKeep the Mac plugged in, open and well aired. You can stop at any time with Ctrl-C and run this again.\nStart now? [y/N] '
+  printf '\nKeep the Mac plugged in, open and well aired. You can stop at any time with Ctrl-C and run this again.\nThe base is always rendered first; events can also be added on any later day.\n  a  all: base, then events\n  b  base only (later: Tools/render_mac.sh run --events-only)\n  n  not now\nStart? [a/b/N] '
   read -r answer
-  case "$answer" in y|Y|yes) ;; *) echo "Nothing started. Run Tools/render_mac.sh when you are ready."; exit 0;; esac
+  case "$answer" in a|A|y|Y|yes) ;; b|B) exec "$here/render_mac.sh" run --base-only;; *) echo "Nothing started. Run Tools/render_mac.sh when you are ready."; exit 0;; esac
 fi
 exec "$here/render_mac.sh"

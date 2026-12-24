@@ -5,6 +5,7 @@ import numpy as np
 
 from buildings_mesh import offset_path, rect, rounded_rect
 from buildings_parts import PARTS
+from buildings_shops import RESORT, TRADES
 
 STYLES, DEFAULTS = {}, {}
 
@@ -62,8 +63,13 @@ def _rooftop(b, x0, x1, y0, y1, z, pool, n=None):
             if all(math.hypot(x - u, y - v) > r + q for u, v, q in used):
                 used.append((x, y, r))
                 kw = dict(wall="brick_brown") if name in ("bulkhead", "chimney") else {}
-                b.place(name, (x, y, z), b.rng.choice((0, math.pi / 2, math.pi)), **kw)
+                turn = b.rng.choice((0, math.pi / 2, math.pi))
+                if name == "water_tower":
+                    rr = b.var.choice((1.45, 1.7, 1.95))
+                    kw = dict(r=rr, h=b.var.choice((3.0, 3.6, 4.1)), legs=b.var.choice((2.4, 3.2, 4.6)))
+                b.place(name, (x, y, z), turn, **kw)
                 break
+    b.roofs.append((x0, x1, y0, y1, z, used))
 
 
 def _party(b, f, H, wall):
@@ -90,13 +96,49 @@ def _shop_row(b, fr, z1, wall, door_at=None, x0=None, x1=None):
         shut = rng.random() < .12
         if shut:
             ops.append(("garage_door", x, 0, w, h, dict(leaf="metal_galv")))
+            if b.lod == 0:
+                b.put(fr, "pavement", x, 0, kind=b.var.choice(("bags", "bins")), seed=b.var.randrange(8), w=1.6)
             continue
         ops.append(("shopfront", x, 0, w, h, dict(awning_d=rng.choice((0.0, 0.0, 1.2)), frame=rng.choice(("frame_dark", "metal_bronze", "frame_white")), riser=rng.choice((.35, .55)), use="shop")))
         name = b.p["sign"] if isinstance(b.p["sign"], str) else rng.choice(SHOP_NAMES)
+        var = b.var
+        trade, name = shop_trade(b, name)
+        ops[-1][5].update(trade=trade, seed=var.randrange(1000))
+        aw = ops[-1][5]["awning_d"]
         if b.p["sign"] is not False and b.lod < 3:
-            size = min(.44, w * .82 / (len(name) * .78))
-            b.put(fr, "sign", x, h - .34, out=.13, text=name, size=round(size, 2), lit=rng.random() < .6, face=rng.choice(("wide", "bold", "script")), depth=.02)
+            face, lit = rng.choice(("wide", "bold", "script")), rng.random() < .6
+            size = min(.40, w * .80 / (len(name) * .78))
+            b.put(fr, "sign", x, h - .34, out=.115, text=name, size=round(size, 2), lit=lit, face=face, depth=.02)
+            if b.lod == 0 and var.random() < .55:                 # blade sign readable from the road
+                side = x + (w / 2 - .25) * var.choice((-1, 1))
+                b.put(fr, "blade_box", side, h + .12, w=.78, h=.56, use="shop")
+                short = name if len(name) < 9 else name.split()[-1] if len(name.split()[-1]) > 3 else name.split()[0]
+                for s in (-1, 1):
+                    q = fr.at(side + s * .058, h + .40, .51)
+                    b.place("sign", q, fr.yaw + s * math.pi / 2, text=short, size=round(min(.24, .66 / (len(short) * .74)), 2), lit=False, face="bold", depth=.004, mat_name="frame_dark")
+            if b.lod == 0 and var.random() < .4:                  # neon just inside the glass
+                b.put(fr, "sign", x + w * var.choice((-.32, .32)), h - 1.55, out=-.20, text=var.choice(("OPEN", "OPEN", "24 HRS", "COME IN", "HOT", "SALE")), size=.17, lit=True, face="script", depth=.006, mat_name="neon")
+        from buildings_dress import KERB_BY_TRADE
+        kind = var.choice(KERB_BY_TRADE.get(trade, [None]))
+        if kind and b.lod == 0 and b.p.get("clutter") is not False:
+            s = var.choice((-1, 1))
+            b.put(fr, "pavement", x + s * w * .27, 0, kind=kind, seed=var.randrange(8), w=round(min(2.4, w * .36) * 2) / 2)
     b.storey(fr, 0, z1, wall, ops, x0, x1)
+
+
+def shop_trade(b, name):
+    """Trade for an invented name, or a fresh pairing that the last few shops on this kit did not use."""
+    given = isinstance(b.p["sign"], str)
+    for t, (_, names) in TRADES.items():
+        if given and name in names:
+            return t, name
+    if given:
+        return b.var.choice(list(TRADES)), name
+    recent = b.kit.__dict__.setdefault("shops_used", [])
+    pool = [(t, n) for t, (_, names) in TRADES.items() for n in names if t not in [q[0] for q in recent[-5:]] and n not in [q[1] for q in recent[-40:]]]
+    pick = b.var.choice(pool or [("deli", "DELI")])
+    recent.append(pick)
+    return pick
 
 
 # ================================================================= New York
@@ -242,7 +284,8 @@ def prewar(b):
                 if name == "front" and p["ground"] == "lobby":
                     side = [W(x, 1.0, 1.5, 2.6, kind="casement", head="flat", wall="limestone", use="hotel") for x in bays(s.length, 3.4, 1.0) if abs(x) > 2.6]
                     b.storey(s, 0, g, "limestone", side + [("door", 0, 0, 2.4, 3.4, dict(double=True, head="hood", frame="metal_bronze", leaf="metal_bronze", use="shop"))])
-                    b.put(s, "canopy", 0, 3.75, w=3.4, d=2.6, mat="accent_paint")
+                    b.put(s, "street_awning", 0, 0, w=2.6, d=3.0)
+                    b.put(s, "sign", 0, 2.60, out=3.02, text=str(b.var.randrange(12, 96) * 10 + b.var.randrange(10)), size=.2, lit=False, face="wide", depth=.004)
                     for x in (-2.1, 2.1):
                         b.put(s, "wall_lamp", x, 2.7)
                 elif main:
@@ -408,9 +451,10 @@ GLASS = [(.30, .42, .46), (.22, .34, .42), (.40, .44, .42), (.30, .27, .22), (.1
        form=["slab", "slab", "taper", "setback", "twist", "round", "chamfer", "lens", "soft"], ground="lobby")
 def glass_tower(b):
     p, rng, w, d, fh = b.p, b.rng, b.width, b.depth, b.p["floor_h"]
+    var = b.var
     H = p.get("height") or fh * p["floors"]
-    form, cw = p["form"], 1.5 if b.lod < 2 else 3.0
-    ch = fh if H < 260 else fh * 1.0
+    form, cw = p["form"], 1.5
+    ch, near = fh, b.lod < 3
     base = _plan({"twist": "soft", "taper": "chamfer", "setback": "slab"}.get(form, form), w, d, rng)
     c = np.array([0, d / 2])
     shape = lambda k, turn=0.0: [tuple(c + (np.array(q) - c) @ np.array([[math.cos(turn), math.sin(turn)], [-math.sin(turn), math.cos(turn)]]) * k) for q in base]
@@ -426,58 +470,161 @@ def glass_tower(b):
             lev += [(H * z0, shape(k)), (H * z1, shape(k))]
     else:
         lev = [(0, base), (H, base)]
-    lob = 6.5 if H > 40 else 4.5
+    lev = [(round(z / fh) * fh if 0 < z < H else z, q) for z, q in lev]                     # setbacks and joints fall on floors
+    lob = fh * 2 if H > 40 else fh * 1.3
+    fins = form in ("slab", "setback", "chamfer", "soft") and var.random() < .45
+    led = var.choice(("corners", "corners", "crown", "crown", "fins", None, None)) if H > 45 else None
+    plants = {round(H * f / fh) * fh for f in ((.5,) if H < 200 else (.34, .68))} if H > 120 else set()
     for i, ((z0, a), (z1, q)) in enumerate(zip(lev, lev[1:])):
-        if z1 - z0 < .1:
+        if z1 - z0 < .1:                                          # terrace with a glass rail and a few plants
             b.shell.cap(a, z0, "gravel")
+            b.shell.sweep(a, [(-.12, z0 - .02), (-.12, z0 + 1.15), (-.14, z0 + 1.15)], "glass_rail")
             continue
-        if i == 0 and b.lod < 3:                                  # tall lobby glazing behind a deep fascia
-            t = lob / (z1 - z0)
-            mid = [tuple(np.array(u) * (1 - t) + np.array(v) * t) for u, v in zip(a, q)]
-            b.far([tuple(v) for v in offset_path(a, -1.2)], 0, lob, 3.0, lob, 2, use="shop")
-            b.shell.cap([tuple(v) for v in a], lob - .02, "metal_alu", up=False)
-            b.shell.sweep(a, [(0, lob - .5), (.14, lob - .5), (.14, lob + .5), (0, lob + .5)], "metal_alu")
-            for x, y in [v for v in offset_path(rect(-w / 2, w / 2, 0, d), -1.0)] if form in ("slab", "setback") else []:
-                b.shell.cyl(x, y, 0, lob, .45, "metal_alu", 20)
-            b.far(mid, lob, z1, cw, ch, 0, top=q)
-        else:
-            b.far(a, z0, z1, cw, ch, 0, top=q)
-        if b.lod < 3 and form in ("slab", "setback", "chamfer", "soft") and rng.random() < .75:   # projecting fins catch raking sun
-            for j in range(len(a)):
-                u, v = np.array(a[j]), np.array(a[(j + 1) % len(a)])
-                L = np.linalg.norm(v - u)
-                if L < 6:
-                    continue
-                e = (v - u) / L
-                o = np.array([e[1], -e[0]])
+        at = lambda z: [tuple(np.array(u) * (1 - (z - z0) / (z1 - z0)) + np.array(v) * (z - z0) / (z1 - z0)) for u, v in zip(a, q)]
+        cuts = [lob if i == 0 else z0] + sorted(z for z in plants if max(z0, lob) + 1 < z < z1 - fh - 1) + [z1]
+        if i == 0:
+            b.shell.cap([tuple(v) for v in a], lob - .02, "trim_paint", up=False)
+            _podium(b, a, lob)
+        for za, zb in zip(cuts, cuts[1:]):
+            s0 = za + (fh if za in plants else 0)
+            if s0 > za:                                           # plant floor behind louvres
+                b.shell.sweep(offset_path(at(za), -.25), [(0, za), (0, s0)], "metal_dark")
+                for zz in np.arange(za + .2, s0, .42 if b.lod < 2 else 1.2) if near else ():
+                    b.shell.sweep(offset_path(at(zz), -.18), [(0, zz), (.16, zz), (.12, zz + .10), (0, zz + .10)], "metal_alu")
+            b.far(at(s0), s0, zb, cw, ch, 0, top=at(zb))
+        for j in range(len(a)) if near else ():
+            u, v = np.array(a[j]), np.array(a[(j + 1) % len(a)])
+            u1, v1 = np.array(q[j]), np.array(q[(j + 1) % len(a)])
+            L = np.linalg.norm(v - u)
+            zf = max(z0, lob if i == 0 else z0)
+            u, u1 = np.array(at(zf)[j]), u1
+            if L < 6:
+                continue
+            e = (v - np.array(a[j])) / L
+            o = np.array([e[1], -e[0]])
+            L1 = np.linalg.norm(v1 - u1)
+            L0 = np.linalg.norm(np.array(at(zf)[(j + 1) % len(a)]) - u)
+            if fins:
                 n = max(1, round(L / cw / 2))
                 for k in range(n + 1):
-                    x = u + e * L * k / n
-                    pts = [x - e * .035, x + e * .035, x + e * .035 + o * .28, x - e * .035 + o * .28]
-                    b.shell.hexa([(*r, max(z0, lob if i == 0 else z0)) for r in pts] + [(*r, z1 + (1.2 if i == len(lev) - 2 else 0)) for r in pts], "metal_alu")
-        if i % 2 == 0 and form == "setback" or form in ("slab", "chamfer", "round", "lens", "soft"):
-            for z in ([z1 * .5] if H > 120 and b.lod < 3 else []):    # dark plant floor
-                b.shell.sweep(offset_path(a, .02), [(0, z), (.05, z), (.05, z + fh), (0, z + fh)], "metal_dark")
+                    x, y = u + e * L0 * k / n, u1 + e * L1 * k / n
+                    quad = lambda x: [x - e * .035, x + e * .035, x + e * .035 + o * .28, x - e * .035 + o * .28]
+                    b.shell.hexa([(*r, zf) for r in quad(x)] + [(*r, z1 + (1.2 if i == len(lev) - 2 else 0)) for r in quad(y)], "metal_alu")
+                    if led == "fins" and k % 3 == 0:
+                        b.shell.beam((*(x + o * .30), zf), (*(y + o * .30), z1), .03, .03, "sign_lit", up=(*o, 0))
+            if led == "corners":                                  # a lit line up every main corner
+                b.shell.beam((*(u + o * .06), zf), (*(u1 + o * .06), z1), .10, .10, "sign_lit", up=(*o, 0))
     top = lev[-1][1]
     b.shell.cap(top, H, "gravel")
-    b.shell.sweep(top, [(0, H), (.12, H), (.12, H + 1.6), (-.2, H + 1.6), (-.2, H)], "metal_alu")
-    ins = [tuple(v) for v in offset_path(top, -min(w, d) * .12)]
+    style = var.choice(("screen", "screen", "blade", "box", "stepped"))
+    ins = lambda k: [tuple(v) for v in offset_path(top, -min(w, d) * k)]
     plant = rng.uniform(4, 8)
-    b.shell.sweep(ins, [(0, H), (0, H + plant)], "metal_dark")
-    b.shell.cap(ins, H + plant, "roof_felt")
-    b.shell.sweep(ins, [(0, H + plant - .5), (.08, H + plant - .5), (.08, H + plant), (0, H + plant)], "sign_lit")
+    if style == "screen":                                         # glazed parapet, glowing from its foot
+        hs = 2 * fh if H > 60 else fh
+        b.far(top, H, H + hs, cw, ch, 3 if led in ("crown", "corners") else 0)
+        b.shell.sweep(top, [(-.05, H + hs), (.10, H + hs), (.10, H + hs + .2), (-.05, H + hs + .2)], "metal_alu")
+        b.shell.sweep(ins(.05)[::-1], [(0, H), (0, H + hs)], "metal_dark")
+        plant = max(plant, hs)
+    else:
+        b.shell.sweep(top, [(0, H), (.12, H), (.12, H + 1.6), (-.2, H + 1.6), (-.2, H)], "metal_alu")
+    b.shell.sweep(ins(.12), [(0, H), (0, H + plant)], "metal_dark")
+    b.shell.cap(ins(.12), H + plant, "roof_felt")
+    if led == "crown" and style != "screen":
+        for z in np.arange(H + .8, H + plant, 1.1):
+            b.shell.sweep(ins(.12), [(0, z), (.08, z), (.08, z + .12), (0, z + .12)], "sign_lit")
+    if style == "stepped":
+        z = H + plant
+        for k in (.20, .28, .35):
+            b.far(ins(k), z, z + fh, cw, ch, 3)
+            z += fh
+            b.shell.cap(ins(k), z, "roof_felt")
+        plant = z - H
+    if style == "blade":                                          # two walls rise past the roof as a sail
+        hb = .07 * H + 4
+        for x0 in (-w * .5 * lev_scale(lev, w), w * .5 * lev_scale(lev, w) - .5):
+            b.shell.hexa([(x0, d * .28, H), (x0 + .5, d * .28, H), (x0 + .5, d * .72, H), (x0, d * .72, H), (x0, d * .28, H + hb), (x0 + .5, d * .28, H + hb), (x0 + .5, d * .72, H + hb * .35), (x0, d * .72, H + hb * .35)], "metal_alu")
+    if near:                                                      # cooling towers and a cleaning cradle
+        for k in range(3):
+            b.place("hvac", (rng.uniform(-w, w) * .15, d / 2 + (k - 1) * 3.2, H + plant), 0, lod=min(b.lod, 1), w=3.2, d=2.4, h=2.6)
+        x0, y0 = top[0]
+        b.box(x0 * .8 - .6, x0 * .8 + .6, d * .4, d * .4 + 2.4, H, H + 2.6, "metal_painted", 0)
+        b.shell.beam((x0 * .8, d * .4, H + 2.3), (x0 * 1.06, d * .3, H + 3.4), .25, .3, "metal_painted")
     if H > 130 or rng.random() < .3:
         s = rng.uniform(.06, .2) * H
         b.shell.lathe([(.9, H), (.6, H + s * .4), (.18, H + s), (0, H + s + .2)], "metal_alu", 8, (0, d / 2, 0))
-        plant = s
-    if b.lod < 3:
+        plant = max(plant, s)
+    if near:
         b.place("beacon", (0, d / 2, H + plant))
     else:
         b.shell.lathe([(0, H + plant), (.8, H + plant + .8), (0, H + plant + 1.6)], "lamp_red", 6, (0, d / 2, 0))
     b.height = H + plant
 
 
-@style(width=100, depth=100, height=828.0, floors=163, floor_h=3.9, tint=[(.44, .50, .53)], trim=[(.55, .56, .58)], accent=[(1.0, .85, .62)], use="hotel")
+def lev_scale(lev, w):
+    return max(abs(x) for x, _ in lev[-1][1]) / (w / 2)
+
+
+TOWER_NAMES = ["MERIDIAN ONE", "ALCOVE", "THE HALYARD", "SAIL COURT", "LUMEN PLACE", "NORTHLIGHT", "OPALINE", "THE ORRERY", "TERRACE NINE", "CASSIA HOUSE", "BELVEDERE", "TIDEWATER"]
+
+
+def _podium(b, path, z1):
+    """Two-storey lobby: set-back clear glazing with a deep room, columns, soffit lights, portal, canopy, planting and a name."""
+    var, near = b.var, b.lod < 3
+    ins = [tuple(v) for v in offset_path(path, -1.8 if len(path) < 12 else -1.0)]
+    b.glazing(ins, 0, z1 - .5, 9.0, 3.0, var.choice(("metal_alu", "metal_dark", "metal_bronze")))
+    b.shell.sweep(path, [(0, z1 - .5), (.10, z1 - .5), (.10, z1 + .06), (0, z1 + .06)], "trim_paint")
+    b.shell.sweep(path, [(-1.9, z1 - .5), (0, z1 - .5)], "trim_paint")
+    if not near:
+        return
+    stone = var.choice(("limestone", "granite_dark", "trim_stone", "precast_white"))
+    per = sum(math.dist(path[i], path[(i + 1) % len(path)]) for i in range(len(path)))
+    mid = offset_path(path, -.75)
+    n, t = max(4, round(per / 8.5)), 0.0
+    marks = [per * k / n for k in range(n)]
+    lamps = list(np.arange(0, per, 1.5 if b.lod == 0 else 3.0))
+    for i in range(len(path)):
+        a, c = np.array(mid[i]), np.array(mid[(i + 1) % len(path)])
+        L = math.dist(path[i], path[(i + 1) % len(path)])
+        for q in marks:
+            if t <= q < t + L:
+                x, y = a + (c - a) * (q - t) / L
+                b.box(x - .42, x + .42, y - .42, y + .42, 0, z1 - .5, stone, .03)
+                b.box(x - .47, x + .47, y - .47, y + .47, 0, .22, "metal_dark", .01)
+        for q in lamps:
+            if t <= q < t + L and b.lod < 2:
+                x, y = a + (c - a) * (q - t) / L
+                b.shell.cyl(x, y - .001, z1 - .53, z1 - .505, .07, "lamp_warm", 8)
+        t += L
+    y0 = min(y for _, y in ins)                                    # entrance on the street side
+    b.box(-2.6, 2.6, y0 - 1.0, y0 + .1, 0, 3.4, "metal_dark", .02) if False else None
+    for s in (-1, 1):
+        b.box(s * 2.5 - .16, s * 2.5 + .16, y0 - 1.9, y0, 0, 3.3, "metal_bronze", .015)
+        b.shell.cyl(s * 1.25, y0 - .3, 0, .05, 1.1, "metal_dark", 24)
+        b.shell.cyl(s * 1.25, y0 - .3, 2.45, 2.95, 1.12, "metal_bronze", 24)
+        for k in range(4):                                         # revolving door leaves
+            a = .5 + k * math.pi / 2
+            b.shell.beam((s * 1.25, y0 - .3, 1.25), (s * 1.25 + 1.02 * math.cos(a), y0 - .3 + 1.02 * math.sin(a), 1.25), .02, 2.4, "glass_rail")
+    b.box(-3.4, 3.4, y0 - 4.6, y0, 3.3, 3.55, "metal_bronze", .02)
+    for x in (-2.2, 0, 2.2):
+        for y in (y0 - 3.8, y0 - 2.0):
+            b.shell.cyl(x, y, 3.27, 3.301, .09, "lamp_warm", 10)
+    b.light((0, y0 - 2.6, 3.2), dir=(0, 0, -1), color=(1, .78, .52), watts=120, size=4.5, kind="canopy")
+    b.light((0, y0 - .4, 2.6), dir=(0, -1, -.35), color=(1, .84, .62), watts=30 * z1, size=min(20, b.width * .6), kind="lobby")
+    name = b.p["sign"] if isinstance(b.p["sign"], str) else var.choice(TOWER_NAMES)
+    if b.p["sign"] is not False:
+        b.place("sign", (0, y0 - 4.62, 3.80), 0, text=name, size=.42, lit=True, face="wide", depth=.05)
+    if b.lod < 2 and b.p.get("clutter") is not False:
+        for s in (-1, 1):
+            for k in range(2):
+                x = s * (5.6 + k * 4.2)
+                if abs(x) < b.width / 2 - 1.2:
+                    b.place("pavement", (x, 0, 0), 0, kind="planter", seed=var.randrange(4), w=3.0)
+        for x in np.arange(-b.width / 2 + 1, b.width / 2, 1.7):
+            if abs(x) > 3.2:
+                b.shell.cyl(x, -1.5, 0, .9, .075, "metal_alu", 10)
+
+
+@style(width=100, depth=100, height=828.0, floors=163, floor_h=3.9, tint=[(.44, .50, .53)], trim=[(.55, .56, .58)], accent=[(1.0, .85, .62)], use="hotel", lit=.5)
 def super_tower(b):
     """Three-winged supertall; setbacks climb in a spiral, one wing at a time."""
     H, fh = b.p["height"], b.p["floor_h"]
@@ -524,8 +671,20 @@ def condo(b):
             b.box(-w, w, -1.7, d + 1.7, z - .12, z + .1, "wall_tint", 0)
         b.box(-w * .4, w * .4, d * .3, d * .7, H, H + 4, "stucco", 0)
         return
-    b.far([tuple(v) for v in offset_path(rect(-w, w, 0, d), -1.0)], 0, g, 3.0, g, 2, use="shop")
+    _podium(b, rect(-w, w, 0, d), g)
     b.shell.cap(rect(-w, w, 0, d), g, "wall_tint", up=False)
+    if b.lod < 2:
+        for k in range(min(n, 14 if b.lod == 0 else 8)):          # furniture, plants, drying towels; only where it can be seen
+            for x in np.arange(-w + 1.2, w - 1, 2.0):
+                q, z = b.var.random(), g + k * fh
+                if q < .22:
+                    b.place("pot_plant", (x, -1.2, z), b.var.uniform(0, 6), size=b.var.choice((1.0, 1.5, 1.9)), seed=b.var.randrange(5))
+                elif q < .42:
+                    b.place("pavement", (x, -.25, z), 0, kind="tables", seed=b.var.randrange(8), w=1.5)
+                elif q < .48:
+                    b.place("laundry", (x, -1.15, z + 1.0), 0, seed=b.var.randrange(9), w=1.8)
+                elif q < .56:
+                    b.place("split_ac", (x, -.02, z + .1), 0, seed=b.var.randrange(4))
     for name, s in _sides(b, -w, w, 0, d).items():
         L = s.length
         if name in ("front", "back"):
@@ -542,8 +701,6 @@ def condo(b):
                 b.on(s, lambda m: m.box(x - .11, x + .11, -1.3, 0, g, H, "wall_tint", 0))
         else:
             b.on(s, lambda m: m.box(-L * .16, L * .16, -.35, 0, 0, H + 1.5, "stucco", 0))
-    for x in np.linspace(-w + 1, w - 1, 5):
-        b.shell.cyl(x, .5, 0, g, .32, "wall_tint", 18)
     b.box(-w * .4, w * .4, d * .3, d * .7, H, H + 4, "stucco")
     _rooftop(b, -w, w, 1, d * .3, H, ["hvac", "hvac", "vent"])
 
@@ -612,7 +769,25 @@ def deco_hotel(b):
     b.shell.sweep(par, [(0, H), (0, H + .75), (.08, H + .75), (.08, H + .95), (-.25, H + .95), (-.25, H)], "wall_tint", closed=False)
     b.shell.sweep(par, [(0, H - .28), (.05, H - .28), (.05, H - .10), (0, H - .10)], "accent_paint", closed=False, caps=False)
     b.shell.cap(left + right + [(w, d), (-w, d)], H, "roof_felt")
-    b.box(-w + .3, w - .3, -3.0, .1, 0, porch, "tile_dark", .02)
+    b.box(-w + .3, w - .3, -3.0, .1, 0, porch - .075, "tile_dark", .02)
+    if b.lod == 0 and p.get("clutter") is not False:              # terrace life: tables, palms in pots, sunshades over some windows
+        side = b.var.choice((-1, 1))
+        for x in np.arange(2.6, w - 1.5, 3.1):
+            for s in (-1, 1):
+                q = b.var.random()
+                if q < .62:
+                    b.place("pavement", (s * x, -.55, porch), 0, kind="tables", seed=b.var.randrange(8), w=3.0)
+                elif q < .85:
+                    b.place("pavement", (s * x, -1.9, porch), 0, kind="planter", seed=b.var.randrange(4), w=2.0)
+        for s in (-1, 1):
+            b.place("pot_plant", (s * 1.75, -2.75, porch), 0, size=1.9, seed=b.var.randrange(5))
+        b.place("pavement", (side * (w - 2.2), -3.0, 0), 0, kind="scooter", seed=b.var.randrange(4))
+        b.place("pavement", (-side * 2.9, -2.85, 0), 0, kind="board", seed=b.var.randrange(8))
+        if b.var.random() < .55:
+            for k in range(p["floors"] - 1):
+                for x in xs:
+                    if b.var.random() < .8:
+                        b.put(f, "awning", x, g + k * fh + 2.42, w=2.0, d=.75, drop=.6, stripes=b.var.random() < .5)
     b.box(-w + .2, w - .2, -3.05, .1, porch - .07, porch, "trim_stone", .015)
     for i in range(4):
         b.box(-1.8, 1.8, -3.05 - .3 * (4 - i), -3.0, 0, porch * (i + 1) / 5, "trim_stone", .015)
@@ -873,7 +1048,7 @@ def alpine_hotel(b):
         b.place("chimney", (x, d * .62, H + rise * .72), 0, wall="stucco_white", w=.8, d=.7, h=1.6 + p["snow"], pots=2)
 
 
-@style(width=6, depth=9, floors=1, floor_h=2.7, wall="timber_red", tint=[(.27, .026, .018), (.24, .030, .020), (.42, .25, .055), (.55, .53, .48)], trim=[(.66, .65, .61)], accent=[(.62, .61, .57)], use="home", stilts=0.0)
+@style(width=6, depth=9, floors=1, floor_h=2.7, wall="timber_red", tint=[(.27, .026, .018), (.24, .030, .020), (.25, .028, .018), (.42, .25, .055), (.55, .53, .48)], trim=[(.66, .65, .61)], accent=[(.62, .61, .57)], use="home", stilts=0.0)
 def rorbu(b):
     p, rng, w, d, wall = b.p, b.rng, b.width / 2, b.depth, b.p["wall"]
     z, H, rise = p["stilts"], p["stilts"] + 2.7, b.width / 2 * .95
