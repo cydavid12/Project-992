@@ -21,7 +21,7 @@ def co(o):
 
 def state(lap):
     d = step * lap; c = np.array(s.cam.matrix_world)
-    r = dict(camera=np.r_[c[:3, :3].ravel(), c[:3, 3] - d], far=np.array(s.far.location) - d, ice=np.array(s.ice.location) - d, gulls=co(s.flock.ob) - d)
+    r = dict(camera=np.r_[c[:3, :3].ravel(), c[:3, 3] - d], far=np.array(s.far.location) - d, ice=np.array(s.ranges[0].location) - d, gulls=co(s.flock.ob) - d)
     r["cars"] = np.array(sorted((np.array(o.root.matrix_world.translation) - d).tolist() for o, *_ in s.cars))
     r["surf"] = co(s.breakers.ob); r["sea"] = co(s.water[0][1])[::7]
     r["clocks"] = np.array([m.node_tree.nodes["Clock"].outputs[0].default_value for m in s.clocks])

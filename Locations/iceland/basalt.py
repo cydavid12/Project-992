@@ -1,0 +1,138 @@
+"""The rock cut around the tunnel mouth: columnar basalt on one shared honeycomb, broken into steps, leaning and fanned in groups,
+under a turf-covered top that runs up into the headland; fallen columns at the foot. Plan coordinates: y along the road (0 at the mouth,
+positive into the hill), u across (right positive), z above the road at the mouth."""
+import math
+
+import bpy
+import numpy as np
+
+import air
+import terrain as T
+from terrain_core import fbm, rand2, smooth
+
+R = .47                                    # column radius, m: 0.8 to 0.9 m across
+CROWN, HALF = 6.9, 5.6                     # space kept clear for the bore
+
+
+def corridor(y, side, seed):
+    """Half width of the cut: narrow at the mouth, opening outward, with buttresses and bays."""
+    o = np.maximum(-y, 0)
+    return 7.5 + .16 * np.minimum(o, 12) + .11 * np.maximum(o - 12, 0) + smooth(1, 8, o) * (1.5 * fbm(y / 7.5, 0 * y + 9.1 * side, 3, seed=seed) + .5 * fbm(y / 2.3, 0 * y + 3.7 * side, 2, seed=seed + 1))
+
+
+def crest(u, y, seed):
+    """Height of the colonnade's top: tall by the mouth, running out along the approach, broken into blocks of different height."""
+    q = 1.0 * fbm(u / 13, y / 13, 3, seed=seed + 2); side = np.sign(u)
+    block = np.round(2.2 * fbm(u / 6.5 + 4, y / 8.0, 2, seed=seed + 3)) * .8
+    end = smooth(-50 - 7 * side, -7, y) ** .8
+    return np.maximum(.4, (11.2 + 4.2 * q + block + .10 * np.clip(np.abs(u) - 8, 0, 20)) * end)
+
+
+def lean(u, y, z, seed):
+    """Smooth sideways drift with height: columns fan out from a few centres and curve a little."""
+    a = .34 * np.sin(u / 7.5 + 1.8 * fbm(u / 24, y / 24, 2, seed=seed + 4) + .9) * smooth(3, 9, np.abs(u) + np.maximum(y, 0)); b = .20 * np.sin(y / 6.2 + 1.1 + np.sign(u))
+    k = z + .035 * z * z
+    return a * k * .62, b * k * .62
+
+
+def lattice(u0, u1, y0, y1, seed):
+    """Honeycomb with every corner moved by its own amount, so that neighbours share walls. Returns centres and six corners each."""
+    dx, dy = R * math.sqrt(3), R * 1.5; i = np.arange(int(u0 / dx) - 1, int(u1 / dx) + 2); j = np.arange(int(y0 / dy) - 1, int(y1 / dy) + 2); I, J = [q.ravel() for q in np.meshgrid(i, j, indexing="ij")]
+    c = np.c_[(I + .5 * (J % 2)) * dx, J * dy]; a = np.radians(30 + 60 * np.arange(6)); v = c[:, None] + R * np.stack([np.cos(a), np.sin(a)], -1)[None]
+    k = np.round(v / (R * .25)).astype(np.int64); w = np.stack([rand2(k[..., 0], k[..., 1], seed + 8), rand2(k[..., 0], k[..., 1], seed + 9)], -1) - .5
+    return c, v + w * R * .62
+
+
+def prisms(c, v, lo, hi, seed, shift):
+    """One mesh of many columns: cross joints every metre or so, chipped tilted tops."""
+    n = len(c); r = np.random.default_rng(seed); m = 13; h = np.maximum(hi - lo, .2); V, F, A = [], [], []; tint = r.uniform(0, 1, n)
+    t = np.linspace(0, 1, 6)[None] + np.c_[np.zeros(n), r.uniform(-.07, .07, (n, 4)), np.zeros(n)]; e = np.minimum(.035 / h, .02)[:, None]
+    lev = np.sort(np.concatenate([t[:, :1]] + [np.c_[t[:, k:k + 1] - e, t[:, k:k + 1], t[:, k:k + 1] + e] for k in range(1, 5)], 1), 1)                 # 13 rings
+    inset = np.tile(np.r_[1.0, np.tile([1.0, .945, 1.0], 4)], (n, 1)); step = np.cumsum(np.repeat(r.normal(0, .012, (n, 5, 2)), 3, 1)[:, :m], 1)
+    rings = c[:, None, None] + (v - c[:, None])[:, None] * inset[:, :, None, None] * .992 + step[:, :, None]; z = (lo[:, None] + lev * h[:, None])[:, :, None] * np.ones(6)
+    chip = r.uniform(-.10, .06, (n, 6)) + np.einsum("nkd,nd->nk", v - c[:, None], r.normal(0, .16, (n, 2))); cor = np.where(r.uniform(0, 1, (n, 6)) < .16, -r.uniform(.15, .6, (n, 6)), 0)
+    top = c[:, None] + (v - c[:, None]) * .97; zt = hi[:, None] + chip + cor * np.minimum(1, h[:, None] / 2); in_ = c[:, None] + (v - c[:, None]) * .72; zi = hi[:, None] + chip * .6 + .05
+    P = np.concatenate([rings, top[:, None], in_[:, None], np.broadcast_to(c[:, None, None], (n, 1, 6, 2))], 1); Z = np.concatenate([z, np.minimum(zt, 1e9)[:, None], zi[:, None], np.broadcast_to((hi + .06)[:, None, None], (n, 1, 6))], 1)
+    M = m + 3; dx, dy = shift(P[..., 0], P[..., 1], np.maximum(Z, 0)); P = np.stack([P[..., 0] + dx, P[..., 1] + dy, Z], -1)
+    k = np.arange(6); q = np.stack([(np.arange(M - 1)[:, None] * 6 + k), (np.arange(M - 1)[:, None] * 6 + (k + 1) % 6), (np.arange(1, M)[:, None] * 6 + (k + 1) % 6), (np.arange(1, M)[:, None] * 6 + k)], -1).reshape(-1, 4)
+    F = (q[None] + (np.arange(n) * M * 6)[:, None, None]).reshape(-1, 4)
+    return P.reshape(-1, 3), F, np.repeat(tint, M * 6), np.tile(np.repeat(np.r_[np.zeros(m + 1), 1, 1], 6), n)
+
+
+def rock_material():
+    m = bpy.data.materials.new("P992_Ice_Basalt"); m.use_nodes = True; t = m.node_tree; N = air.Nodes(t); b = t.nodes["Principled BSDF"]
+    A = lambda k: N.new("Attribute", 2, props=dict(attribute_name=k)); mix = lambda f, a, c: N.new("MixRGB", 0, i0=f, i1=a, i2=c); obj = N.new("TexCoord", 3)
+    def noise(sc, detail=5.0, rough=.6, z=1.0):
+        return N.new("TexNoise", 0, Vector=N.new("VectorMath", 0, props=dict(operation="MULTIPLY"), i0=obj, i1=(1, 1, z)), Scale=sc, Detail=detail, Roughness=rough)
+    big, mid, fine, run = noise(.22, 3.0), noise(1.7), noise(9.0, 7.0, .68), noise(1.3, 5.0, .6, .09); nz = N.new("SeparateXYZ", 2, i0=N.new("NewGeometry", 1)); up = N.step(.35, .85, nz); tint = A("tint"); low = A("low")
+    c = mix(tint, (.027, .027, .030, 1), (.062, .058, .055, 1)); c = mix(N.step(.38, .72, fine), c, (.085, .079, .073, 1)); c = mix(N.m("MULTIPLY", N.step(.52, .70, big), .5), c, (.075, .052, .036, 1))      # iron stain
+    wet = N.m("MULTIPLY", N.step(.47, .62, run), N.m("SUBTRACT", 1.0, N.m("MULTIPLY", up, .6)))
+    c = mix(N.m("MULTIPLY", wet, .62), c, (.012, .012, .014, 1))
+    li = N.m("MULTIPLY", N.step(.585, .64, N.m("ADD", N.m("MULTIPLY", mid, .62), N.m("MULTIPLY", fine, .38))), N.m("SUBTRACT", 1.0, N.m("MULTIPLY", wet, .8))); c = mix(N.m("MULTIPLY", li, .75), c, (.23, .235, .195, 1))      # lichen
+    c = mix(N.m("MULTIPLY", N.step(.60, .66, noise(3.1, 6.0, .7)), .45), c, (.20, .135, .040, 1))
+    moss = N.m("MULTIPLY", N.m("ADD", N.m("MULTIPLY", up, .95), N.m("MULTIPLY", low, .25)), N.step(.36, .56, mid), clamp=True); c = mix(moss, c, mix(fine, (.10, .115, .035, 1), (.20, .21, .085, 1)))
+    t.links.new(c, b.inputs["Base Color"]); rough = N.m("SUBTRACT", N.m("ADD", .78, N.m("MULTIPLY", moss, .15)), N.m("MULTIPLY", wet, .50)); t.links.new(rough, b.inputs["Roughness"])
+    h = N.m("ADD", N.m("MULTIPLY", fine, .5), N.m("ADD", N.m("MULTIPLY", mid, .5), N.m("MULTIPLY", moss, .8))); t.links.new(N.new("Bump", 0, Height=h, Distance=.07, Strength=.75), b.inputs["Normal"])
+    return m
+
+
+class Cut:
+    """at(s, u) -> world points on the road plane; near: Terrain. mouth: station. into: +1 when the hill lies ahead of the mouth, -1 behind it."""
+
+    def __init__(self, col, at, near, mouth, name, into=1, seed=5, reach=48.0, headwall=True, rock=None):
+        self.at, self.m, self.k, self.seed = at, mouth, into, seed; self.z0 = float(at(mouth, 0)[0][2]); self.rock = rock or rock_material(); self.name, self.col, self.near = name, col, near
+        self.obs = [self.columns(reach, headwall), self.cap(reach, headwall)] + self.rubble(reach)
+
+    def world(self, u, y, z):
+        sh = np.shape(u); p = self.at(self.m + self.k * np.ravel(y), np.ravel(u)); p[:, 2] = self.z0 + np.ravel(z); return p.reshape(*sh, 3)
+
+    def land(self, u, y):
+        p = self.world(u, y, 0 * u); return self.near.height(p[..., 0], p[..., 1]) - self.z0
+
+    def depth(self, u, y, headwall):
+        """Metres into the rock from the open cut (negative = open road)."""
+        d = np.abs(u) - corridor(y, np.sign(u), self.seed)
+        return np.where(y > .9, np.maximum(d, y - .9), d) if headwall else np.where(y > 0, -9, d)
+
+    def columns(self, reach, headwall):
+        sd = self.seed; c, v = lattice(-34, 34, -reach, 11, sd); u, y = c.T; d = self.depth(u, y, headwall)
+        face = 5.2 + 1.5 * fbm(u / 5, y / 5, 2, seed=sd + 5); k = (d > 0) & (d < face); H = crest(u, y, sd)
+        # steps: whole clumps have come away, most of them at the front
+        rnd = rand2(np.round(c[:, 0] * 97).astype(np.int64), np.round(c[:, 1] * 89).astype(np.int64), sd + 6); clump = .5 + .75 * fbm(u / 2.6, y / 2.6, 3, seed=sd + 7)
+        fr = smooth(3.4, 0, d); keep = 1 - fr * smooth(.42, .72, clump + .22 * (rnd - .5)) * (.35 + .6 * rnd); H = H * keep + (rnd - .5) * (.5 + 1.1 * fr)
+        upper = (d >= face) & (d < face + 9) & (fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10) > .16)                          # a second tier here and there, set back in the turf
+        cap = self.top(u, y, headwall); H = np.where(upper, cap + 1.0 + 2.6 * rnd * smooth(.1, .5, fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10)) + .7, H); k |= upper
+        lo = np.where(upper, cap - 1.5, np.minimum(self.land(u, y), 0) - .8)
+        over = (np.abs(u) < HALF + .9) & (y > 0); lo = np.where(over & ~upper, np.maximum(lo, np.interp(np.abs(u), [0, 2, 3.6, 4.8, HALF, 6.4], [CROWN, CROWN - .35, CROWN - 1.4, CROWN - 2.7, 1.5, -1.0])), lo)
+        k &= H > lo + .3; P, F, tint, cp = prisms(c[k], v[k], lo[k], H[k], sd, lambda a, b, z: lean(a, b, z * smooth(.5, 5, np.maximum(np.abs(a) - HALF, z - CROWN)), sd))
+        V = self.world(P[:, 0], P[:, 1], P[:, 2]); F = F if self.k > 0 else F[:, ::-1]
+        me = T.MeshData(V, [F], {"tint": tint, "low": smooth(3, 0, P[:, 2])}); return me.build(self.col, self.name + "_Columns", self.rock, sharp_deg=30)
+
+    def top(self, u, y, headwall):
+        """Turf surface over the rock: just under the tops of the columns at the edge, climbing into the headland."""
+        sd = self.seed; H = crest(u, y, sd); d = np.maximum(self.depth(u, y, True), 0); land = self.land(u, y)
+        w = np.maximum.reduce([smooth(9, 24, d), smooth(26, 38, np.abs(u)), smooth(-34, -47, y)]); up = H - .25 + .42 * np.maximum(d - 2.5, 0) + 1.0 * fbm(u / 4.2, y / 4.2, 4, seed=sd + 11) * smooth(1, 6, d)
+        return up * (1 - w) + np.maximum(land + .15, np.where(w > .98, land - .3, -99)) * w
+
+    def cap(self, reach, headwall):
+        g = .33; u = np.arange(-40, 40.01, g); y = np.arange(-reach - 2, 27 if headwall else .1, g); U, Y = np.meshgrid(u, y, indexing="ij"); d = self.depth(U, Y, headwall); Z = self.top(U, Y, headwall)
+        lip = 1.5 + 1.3 * fbm(U / 1.8, Y / 1.8, 3, seed=self.seed + 12); Z = Z - 1.1 * smooth(lip + 1.0, lip, d) + .10 * fbm(U / .8, Y / .8, 3, seed=self.seed + 13)
+        dx, dy = lean(U, Y, np.clip(Z, 0, 9) * smooth(7, 1, d), self.seed); n = len(y); i, j = np.meshgrid(np.arange(len(u) - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]
+        F = F[(d > lip).ravel()[F].all(1)]; F = F if self.k > 0 else F[:, ::-1]; e = np.hypot(*np.gradient(Z, g)); V = self.world(U + dx, Y + dy, Z)
+        rk = smooth(.75, 1.5, e + .5 * fbm(U / 1.5, Y / 1.5, 3, seed=self.seed + 14)); gr = (1 - rk) * smooth(-.1, .35, fbm(U / 3, Y / 3, 3, seed=self.seed + 15))
+        return T.MeshData(V.reshape(-1, 3), [F], {"rock": rk.ravel(), "grass": gr.ravel() * .6, "moss": ((1 - rk) - gr * .6).ravel()}).build(self.col, self.name + "_Turf", T.material("lava"))
+
+    def rubble(self, reach):
+        """Lengths of fallen column and blocks, thickest under the broken bays."""
+        r = np.random.default_rng(self.seed + 3); src = []
+        for i in range(7):
+            c = np.zeros((1, 2)); a = np.radians(60 * np.arange(6)) + r.uniform(-.2, .2, 6); v = np.stack([np.cos(a), np.sin(a)], -1)[None] * R * r.uniform(.8, 1.1, (1, 6, 1)); L = r.uniform(.6, 2.1)
+            P, F, tint, _ = prisms(c, v, np.array([-L / 2]), np.array([L / 2]), i, lambda a, b, z: (0 * a, 0 * b)); low = np.concatenate([np.arange(6)[None, ::-1][:, [0, 1, 2, 3]], np.arange(6)[None, ::-1][:, [0, 3, 4, 5]]])
+            src.append(T.MeshData(P[:, [2, 0, 1]], [np.r_[F, low]], {"tint": tint, "low": tint * 0 + .5}).build(self.col, f"{self.name}_Block{i}", self.rock, sharp_deg=30))
+        out = []; n = 420; side = r.choice([-1, 1], n); y = -reach * r.uniform(0, 1, n) ** 1.25 - .4; w = np.array([float(corridor(np.array([b]), a, self.seed)[0]) for a, b in zip(side, y)]); u = side * np.maximum(w + .5 - 2.6 * r.uniform(0, 1, n) ** 1.8, 6.6 + .8 * r.uniform(0, 1, n))
+        p = self.world(u, y, 0 * u); p[:, 2] = self.near.height(p[:, 0], p[:, 1]); big = r.uniform(0, 1, n) ** 2.2
+        for q, b, d in zip(p, big, w - np.abs(u)):
+            o = bpy.data.objects.new(f"{self.name}_Fall", src[r.integers(7)].data); k = .22 + .95 * b; o.location = q + [0, 0, .16 * k + .5 * max(0, .7 - d) * r.uniform(0, 1)]; o.rotation_euler = (r.uniform(0, 6.3), r.normal(0, .35), r.uniform(0, 6.3)); o.scale = (k, k * r.uniform(.8, 1.2), k); self.col.objects.link(o); out.append(o)
+        for o in src:
+            bpy.data.objects.remove(o)
+        return out

@@ -1,16 +1,20 @@
-"""Breakers rolling on to the black shore: white fronts, a torn trail of foam behind, swash that dies on the sand. Closes over 60 s."""
+"""The black shore: swells that stand up, break and run in as white water, wash that slides up the sand and drains back leaving foam
+lines, a wet mirror strip, and spray thrown up at the sea stacks. Everything closes over 60 s and over the lap."""
 import math
 
 import bpy
 import numpy as np
 
+import air
 import layout as L
 from air import Nodes
 from terrain_core import fbm, smooth
 
-SETS, PERIOD = 4, 12.0             # wave fronts under way at once; seconds from one landing to the next (divides 60)
-REACH = 62.0                       # m from the line where a wave starts to break to the waterline
-NC = 14
+SETS, PERIOD = 5, 12.0             # waves under way at once; seconds from one landing to the next (divides 60)
+TRAVEL = PERIOD * 2.6              # seconds from first rise to the end of the run
+REACH = 96.0                       # m to sea of the waterline where a swell starts to stand up
+X = np.array([-3.2, -2.2, -1.4, -.8, -.35, -.05, .12, .3, .6, 1.0, 1.6, 2.4, 3.6, 5.2, 7.5, 10.5, 14, 18, 23, 29])      # section, m: front (shoreward) to back
+NC, NW = len(X), 46
 
 
 def waterline(near, at, n):
@@ -21,49 +25,98 @@ def waterline(near, at, n):
     w[-1] = w[0]; e = np.r_[w[-13:-1], w, w[1:13]]; k = np.hanning(15); k /= k.sum(); return s, np.convolve(e, k, "same")[12:-12]
 
 
+def _foam(N, vec, f):
+    """Coverage of foam 0..1: solid where young, then torn into lace, then streaks."""
+    warp = N.new("TexNoise", 1, Vector=vec, Scale=.55, Detail=3.0); v = N.new("VectorMath", 0, props=dict(operation="MULTIPLY_ADD"), i0=warp, i1=(1.5, 1.5, 0), i2=vec)
+    n1 = N.new("TexNoise", 0, Vector=vec, Scale=.85, Detail=9.0, Roughness=.72); a = N.new("TexVoronoi", 0, props=dict(feature="DISTANCE_TO_EDGE"), Vector=v, Scale=.9); b = N.new("TexVoronoi", 0, props=dict(feature="DISTANCE_TO_EDGE"), Vector=v, Scale=2.7)
+    lace = N.m("ADD", N.m("MULTIPLY", N.step(.16, .0, a), .30), N.m("MULTIPLY", N.step(.18, .0, b), .20)); h = N.m("ADD", N.m("ADD", N.m("MULTIPLY", n1, 1.35), -.36), lace)
+    return N.step(.0, .16, N.m("SUBTRACT", N.m("ADD", h, N.m("MULTIPLY", f, 1.05)), 1.0)), n1
+
+
 class Breakers:
     def __init__(self, col, near, at, laps, step, seed=8):
-        self.n = n = int(L.LENGTH / 1.6); self.at = at; self.s, self.w = waterline(near, at, n)
+        self.n = n = int(L.LENGTH / 1.3); self.at = at; self.s, self.w = waterline(near, at, n); m = n + 1
         # noise that repeats with the lap: sampled on a circle
-        a = self.s / L.LENGTH * 2 * math.pi; R = L.LENGTH / (2 * math.pi)
-        self.nz = [fbm(R * np.cos(a) / q + 7.3 * i, R * np.sin(a) / q - 3.1 * i, 4, seed=seed + i) for i, q in enumerate([150, 60, 24, 9] * 5)]
-        F = []
-        for k in range(SETS):
-            for i in range(n):
-                o = (k * (n + 1) + i) * NC; F += [(o + j, o + j + 1, o + j + 1 + NC, o + j + NC) for j in range(NC - 1)]
-        self.me = me = bpy.data.meshes.new("P992_Ice_Surf"); v, fo = self.points(0.0); me.from_pydata(v.tolist(), [], F); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
-        me.attributes.new("foam", "FLOAT", "POINT"); uv = me.attributes.new("sv", "FLOAT_VECTOR", "POINT"); self.uv = uv.name
-        m = bpy.data.materials.new("P992_Ice_Surf"); m.use_nodes = True; t = m.node_tree; N = Nodes(t); b = t.nodes["Principled BSDF"]
-        at_ = lambda q, o: N.new("Attribute", o, props=dict(attribute_name=q)); vec = at_("sv", 1)
-        n1 = N.new("TexNoise", 0, Vector=vec, Scale=.8, Detail=8.0, Roughness=.72); n2 = N.new("TexVoronoi", 0, props=dict(feature="DISTANCE_TO_EDGE"), Vector=vec, Scale=2.3)
-        lace = N.m("ADD", N.m("ADD", N.m("MULTIPLY", n1, 1.7), -.35), N.m("MULTIPLY", N.step(.16, .0, n2), .16)); f = at_("foam", 2)
-        al = N.step(.0, .11, N.m("SUBTRACT", N.m("ADD", lace, N.m("MULTIPLY", f, .95)), 1.0))
-        t.links.new(al, b.inputs["Alpha"]); b.inputs["Base Color"].default_value = (.80, .83, .85, 1); b.inputs["Roughness"].default_value = .85
-        t.links.new(N.new("Bump", 0, Height=n1, Distance=.25, Strength=.7), b.inputs["Normal"]); b.inputs["Subsurface Weight"].default_value = 0
-        me.materials.append(m); self.ob = bpy.data.objects.new("P992_Ice_Surf", me); col.objects.link(self.ob); self.update(0.0)
+        a = self.a = self.s / L.LENGTH * 2 * math.pi; R = self.R = L.LENGTH / (2 * math.pi)
+        self.nz = [fbm(R * np.cos(a) / q + 7.3 * i, R * np.sin(a) / q - 3.1 * i, 4, seed=seed + i) for i, q in enumerate([150, 55, 21, 7] * 5)]
+        quads = lambda rows, cols, o: (o + (np.arange(rows - 1)[:, None] * cols + np.arange(cols - 1)).ravel()[:, None] + np.array([0, 1, cols + 1, cols]))
+        # wash grid: from the last white water to the top of the run-up, lying on the sand
+        self.xw = np.linspace(-13.5, 11.0, NW); U = self.w[:, None] - self.xw[None]; P = at(np.repeat(self.s, NW), U.ravel()); g = near.height(P[:, 0], P[:, 1]).reshape(m, NW); g = (g + np.roll(g, 1, 1) + np.roll(g, -1, 1)) / 3; self.P, self.g = P, g
+        self.waves = self._object(col, "P992_Ice_Surf", np.concatenate([quads(m, NC, k * m * NC) for k in range(SETS)]), SETS * m * NC, self._water()); self.wash = self._object(col, "P992_Ice_Wash", quads(m, NW, 0)[:, ::-1], m * NW, self._sheet())
+        c = self._coords(np.tile(self.xw, m), np.repeat(a, NW), 50.0); self.wash.data.attributes["sv"].data.foreach_set("vector", c.astype("f").ravel()); self.ob = self.waves; self.update(0.0)
         for k in laps:
-            c = bpy.data.objects.new(f"P992_Ice_Surf_l{k}", me); c.location = step * k; col.objects.link(c)
+            for o in (self.waves, self.wash):
+                c = bpy.data.objects.new(f"{o.name}_l{k}", o.data); c.location = step * k; col.objects.link(c)
+
+    def _object(self, col, name, F, nv, mat):
+        me = bpy.data.meshes.new(name); me.from_pydata(np.zeros((nv, 3)).tolist(), [], F.tolist()); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.attributes.new("foam", "FLOAT", "POINT"); me.attributes.new("body", "FLOAT", "POINT"); me.attributes.new("sv", "FLOAT_VECTOR", "POINT")
+        me.materials.append(mat); o = bpy.data.objects.new(name, me); col.objects.link(o); return o
+
+    def _coords(self, x, a, z):
+        return np.c_[(self.R + x) * np.cos(a), (self.R + x) * np.sin(a), np.full(len(a), z) if np.ndim(z) == 0 else z]
+
+    def _base(self, name):
+        m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; N = Nodes(t); at_ = lambda q, o: N.new("Attribute", o, props=dict(attribute_name=q)); return m, t, N, t.nodes["Principled BSDF"], at_("sv", 1), at_("foam", 2), at_("body", 2)
+
+    def _water(self):
+        m, t, N, b, vec, f, body = self._base("P992_Ice_Surf"); fo, n1 = _foam(N, vec, f); mix = lambda k, a, c: N.new("MixRGB", 0, i0=k, i1=a, i2=c); z = N.new("SeparateXYZ", 2, i0=N.new("TexCoord", 3))
+        c = mix(N.step(.3, 1.9, z), (.012, .024, .026, 1), (.060, .125, .115, 1)); t.links.new(mix(fo, c, (.78, .81, .83, 1)), b.inputs["Base Color"])      # thin crests let green light through
+        t.links.new(N.m("ADD", .10, N.m("MULTIPLY", fo, .75)), b.inputs["Roughness"]); b.inputs["IOR"].default_value = 1.333; t.links.new(N.m("MAXIMUM", fo, body), b.inputs["Alpha"])
+        rip = N.new("TexNoise", 0, Vector=vec, Scale=1.9, Detail=5.0); h = N.m("ADD", N.m("MULTIPLY", rip, .35), N.m("MULTIPLY", N.m("MULTIPLY", n1, fo), 1.4)); t.links.new(N.new("Bump", 0, Height=h, Distance=.32, Strength=.8), b.inputs["Normal"]); return m
+
+    def _sheet(self):
+        """Wash: foam lace over a film of water; where it has drained the sand stays a mirror for a while."""
+        m, t, N, b, vec, f, body = self._base("P992_Ice_Wash"); fo, n1 = _foam(N, vec, f); mix = lambda k, a, c: N.new("MixRGB", 0, i0=k, i1=a, i2=c); pat = N.new("TexNoise", 0, Vector=vec, Scale=.35, Detail=4.0)
+        t.links.new(mix(fo, (.010, .011, .012, 1), (.76, .79, .81, 1)), b.inputs["Base Color"]); t.links.new(N.m("ADD", .035, N.m("MULTIPLY", fo, .8)), b.inputs["Roughness"]); b.inputs["IOR"].default_value = 1.333
+        film = N.step(.0, .35, N.m("SUBTRACT", N.m("ADD", body, N.m("MULTIPLY", pat, .5)), .5)); t.links.new(N.m("MAXIMUM", fo, N.m("MULTIPLY", film, .93)), b.inputs["Alpha"])
+        t.links.new(N.new("Bump", 0, Height=N.m("ADD", N.m("MULTIPLY", N.new("TexNoise", 0, Vector=vec, Scale=1.1, Detail=3.0), .12), N.m("MULTIPLY", fo, .5)), Distance=.05, Strength=.6), b.inputs["Normal"]); return m
+
+    def shapes(self, idx, k):
+        g = [np.roll(q[:-1], 131 * k) for q in self.nz[4 * idx:4 * idx + 4]]; return [np.r_[q, q[:1]] for q in g]
 
     def points(self, t):
-        V, A = [], []
+        m = self.n + 1; V, A, B, C = [], [], [], []; self.wet = np.full((m, NW), 0.0); self.fo = np.zeros((m, NW))
         for k in range(SETS):
-            # each front belongs to one of 5 waves in the minute, so its shape is its own yet returns after 60 s
-            life = (t / PERIOD + k * .27) % 1.0; idx = int((t / PERIOD + k * .27) // 1) % 5
-            g = self.nz[4 * idx:4 * idx + 4]; g = [np.roll(q[:-1], 131 * k) for q in g]; g = [np.r_[q, q[:1]] for q in g]
-            d = REACH * (1 - life) ** 1.25 - 5.0 * math.sin(math.pi * min(1, life * 1.02)) * life + 13 * g[0] + 5 * g[1] + 1.6 * g[2]      # front to sea of the waterline
-            grow = smooth(0, .3, life) * smooth(1, .86, life); size = np.clip(.62 + 1.1 * g[1] + .5 * g[0], .12, 1.25); br = smooth(.04, .26, life + .33 * g[0])
-            h = 1.5 * size * grow * smooth(1.0, .45, life)
-            # section from the foot of the front back over the crest into the trailing foam
-            x = np.array([-1.4, -.9, -.35, .0, .35, .8, 1.5, 2.6, 4.2, 6.5, 9.5, 13, 17, 22]); y = np.array([.0, .16, .62, .95, 1.0, .86, .60, .36, .20, .10, .05, .03, .02, .0])
-            fo = np.array([.0, .78, .95, 1.0, .98, .80, .60, .50, .43, .37, .31, .24, .14, .0])
-            off = d[:, None] + x[None] * (.8 + .5 * size[:, None]); u = self.w[:, None] + off
-            P = self.at(np.repeat(self.s, NC), u.ravel()); P[:, 2] = L.SEA + .05 + (h[:, None] * y[None]).ravel() + .015 * k + .10 * np.clip(-off.ravel(), 0, 8)
-            V.append(P); A.append(((br * grow * np.clip(.62 + .9 * size, 0, 1.15))[:, None] * fo[None]).ravel())
-        return np.concatenate(V), np.concatenate(A)
+            # five waves make up the minute, one landing every PERIOD; each has its own shape and returns after 60 s
+            age = (t - k * PERIOD) % (SETS * PERIOD); idx = k; g = self.shapes(idx, k); q = age / TRAVEL
+            life = np.clip(q + .07 * g[0], 0, 1.4); lf = np.minimum(life, 1)
+            d = REACH * (1 - lf) ** 1.12 + 7 * g[0] * (1 - lf) + 2.2 * g[1] + .6 * g[2] - 2.0          # front to sea of the waterline
+            size = np.clip(.95 + .75 * g[1] + .35 * g[0], .35, 1.5); start = .40 - .16 * g[1] - .10 * g[2]; br = smooth(start, start + .10, lf)      # breaks first where the bank is shallow, then peels along
+            h = size * (.35 + 1.75 * smooth(.05, .46, lf)) * smooth(0, .12, lf) * (1 - .80 * smooth(.50, .92, lf)) * smooth(1.0, .95, lf); st = smooth(.18, .44, lf) * (1 - .55 * smooth(.6, .9, lf))
+            # unbroken: a rounded swell that steepens in front; broken: a tumbling front with a long low back
+            fr = np.where(X[None] < 0, np.exp(-(X[None] / (2.6 - 2.05 * st)[:, None]) ** 2 * 1.2), np.exp(-(X[None] / (7.5 - 3.0 * st)[:, None]) ** 1.5)); rough = (.10 * g[3])[:, None] * br[:, None] * (np.abs(X)[None] < 5)
+            y = h[:, None] * np.maximum(fr + rough, 0); over = -(.55 * h * st * (1 - .6 * br))[:, None] * smooth(.72, 1.0, fr)                                         # crest leans over the front
+            off = d[:, None] + X[None] + over; u = self.w[:, None] + off; P = self.at(np.repeat(self.s, NC), u.ravel()); ends = smooth(0, .12, np.minimum(np.arange(NC), NC - 1 - np.arange(NC)) / NC)[None]
+            P[:, 2] = L.SEA + .06 + y.ravel() - .22 * (1 - ends).repeat(m, 0).ravel() + .09 * np.clip(-off.ravel(), 0, 14); V.append(P)
+            tail = np.exp(-np.maximum(X, 0)[None] / (3 + 26 * smooth(start, .95, lf))[:, None]); lip = smooth(start - .10, start + .02, lf)[:, None] * np.exp(-(X[None] / .5) ** 2); fo = np.maximum(br[:, None] * np.where(X[None] < 0, smooth(-2.6, -.9, X)[None], .30 + .66 * tail), .85 * lip) * smooth(1.0, .96, lf)[:, None]
+            A.append((fo * np.clip(.75 + .35 * size, 0, 1.1)[:, None] * smooth(0, .10, ends)).ravel()); B.append((ends * smooth(.05, .2, lf)[:, None] * smooth(1.0, .93, lf)[:, None]).ravel()); C.append(self._coords(np.tile(X, m) - (age * .35), np.repeat(self.a, NC), 11.0 * idx))
+            # wash: arrives as the white water dies, slides up, hangs, drains
+            for lag in (0, SETS * PERIOD):
+                a2 = (age + lag) / TRAVEL + .07 * g[0] - .93; p = a2 * TRAVEL / 9.0; top = np.clip(5.6 + 3.8 * g[1] + 1.6 * g[2] + .7 * g[3], 1.5, 10.5); run = -8 + (top + 8) * np.where(p < .42, np.sin(np.clip(p / .42, 0, 1) * math.pi / 2), 1 - smooth(.5, 1.25, p)); on = smooth(0, .06, p) * smooth(1.35, 1.1, p)
+                e = run[:, None] - self.xw[None]; young = smooth(1.1, .2, p)[:, None]; edge = np.exp(-(np.maximum(e, 0) / (.55 + 1.2 * np.clip(p, 0, 1))[:, None]) ** 2) * (e > -.12); left = np.exp(-((top[:, None] - self.xw[None]) / .22) ** 2) * smooth(.4, .5, p)[:, None] * smooth(3.4, 1.4, p)[:, None]
+                self.fo = np.maximum(self.fo, np.maximum(on[:, None] * (e > -.12) * np.maximum(.92 * edge, .58 * young + .10), .50 * left * (p > 0)[:, None]))
+                self.wet = np.maximum(self.wet, np.where(self.xw[None] < top[:, None] + .1, (p > 0)[:, None] * np.where(self.xw[None] < run[:, None], 1.0, np.clip(1.0 - .16 * np.maximum(p - .4, 0)[:, None] - .035 * self.xw[None], 0, 1)), 0))
+        return np.concatenate(V), np.concatenate(A), np.concatenate(B), np.concatenate(C)
 
     def update(self, t):
-        v, fo = self.points(t); self.me.vertices.foreach_set("co", v.astype("f").ravel()); self.me.attributes["foam"].data.foreach_set("value", fo.astype("f"))
-        # foam pattern rides with the water: metres along the shore (closed over the lap) and back from the front
-        n = (self.n + 1); a = np.repeat(self.s / L.LENGTH * 2 * np.pi, NC); R = L.LENGTH / (2 * np.pi); x = np.tile(np.array([0, .5, 1.0, 1.4, 1.8, 2.3, 3, 4.1, 5.7, 8, 11, 14.5, 18.5, 23.5]), n)
-        w = np.concatenate([np.c_[(R + x) * np.cos(a) + 31 * k, (R + x) * np.sin(a), np.full(len(a), 7.7 * (int((t / PERIOD + k * .27) // 1) % 5))] for k in range(SETS)])
-        self.me.attributes[self.uv].data.foreach_set("vector", w.astype("f").ravel()); self.me.update()
+        v, fo, bo, c = self.points(t % 60.0); put = lambda o, k, a, w="value": o.data.attributes[k].data.foreach_set(w, a.astype("f").ravel()); self.waves.data.vertices.foreach_set("co", v.astype("f").ravel()); put(self.waves, "foam", fo); put(self.waves, "body", bo); put(self.waves, "sv", c, "vector"); self.waves.data.update()
+        fade = smooth(0, 3, self.xw + 13.5)[None]; z = np.maximum(self.g + .012 + .05 * self.wet * (self.fo > .02), L.SEA + .03); w = self.P.copy(); w[:, 2] = z.ravel(); self.wash.data.vertices.foreach_set("co", w.astype("f").ravel()); put(self.wash, "foam", self.fo * fade); put(self.wash, "body", np.maximum(self.wet, smooth(1.0, -1.0, self.xw)[None]) * fade); self.wash.data.update()
+
+
+class Bursts:
+    """Spray at the foot of the stacks: each swell throws up a plume that falls back down the wind."""
+
+    def __init__(self, col, spots, yaw, lap):
+        """spots: (xyz of the foot, height m, delay s)."""
+        self.items = []
+        for i, (p, h, lag) in enumerate(spots):
+            m = bpy.data.materials.new(f"P992_Ice_Burst{i}"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = Nodes(t); q = N.new("Value"); q.node.name = "Age"; uv = N.new("SeparateXYZ", 0, i0=N.new("TexCoord", 2)); x, y = uv.node.outputs[0], uv.node.outputs[1]
+            rise = N.m("MULTIPLY", N.m("MULTIPLY", q, N.m("SUBTRACT", 1.0, q)), 3.7); px = N.m("ADD", N.m("SUBTRACT", x, .62), N.m("MULTIPLY", N.m("MULTIPLY", q, y), .42))                                    # leans to the left of the card, with the wind
+            n = N.new("TexNoise", 0, Vector=N.new("CombineXYZ", 0, i0=N.m("MULTIPLY", px, 5.0), i1=N.m("SUBTRACT", N.m("MULTIPLY", y, 3.2), N.m("MULTIPLY", rise, 2.2)), i2=N.m("ADD", N.m("MULTIPLY", q, .8), 5.0 * i)), Scale=1.6, Detail=8.0, Roughness=.68)
+            top = N.m("MULTIPLY", rise, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", N.m("POWER", N.m("ABSOLUTE", N.m("MULTIPLY", px, 2.7)), 1.6), .9))); a = N.step(.0, .45, N.m("ADD", N.m("SUBTRACT", top, y), N.m("MULTIPLY", N.m("SUBTRACT", n, .56), 1.7)))
+            a = N.m("MULTIPLY", N.m("MULTIPLY", a, N.step(.0, .10, q)), N.m("MULTIPLY", N.step(1.0, .55, q), .85)); a = N.m("MULTIPLY", a, N.m("MULTIPLY", N.step(0, .12, x), N.step(1, .88, x)))
+            out = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(N.new("MixShader", 0, i0=a, i1=N.new("BsdfTransparent", 0), i2=N.new("Emission", 0, Color=(.62, .57, .58, 1), Strength=.9)), out.inputs[0]); o = air.card(f"P992_Ice_Burst{i}", col, m, h * 1.9, h, p, yaw); self.items.append((m, o, lag)); lap(o)
+
+    def update(self, t):
+        for m, o, lag in self.items:
+            q = ((t - lag) % PERIOD) / 4.2; m.node_tree.nodes["Age"].outputs[0].default_value = min(q, 1.0)

@@ -74,18 +74,7 @@ def far_field(seed=21):
     a, r = X * np.sin(b) + Y * np.cos(b), X * np.cos(b) - Y * np.sin(b)                # along the lap, right of it
     land = smooth(500, -900, r - 60 * 0 + 700 * fbm(X / 3500, Y / 3500, 4, seed=seed + 1) - 250)
     f.z = (f.z + 18) * land - 45 * (1 - land)
-    gx, gy, w = glacier_axis()
-    d, t, _, _, _ = polyline_query(X.ravel(), Y.ravel(), np.c_[gx, gy]); d, t = d.reshape(X.shape), t.reshape(X.shape) / glacier_len()
-    zi = ice_height(t)
-    q = d / np.interp(t, np.linspace(0, 1, len(w)), w)                                   # 0 on the ice axis, 1 at its edge
-    k = smooth(1.0, .7, q); f.z = f.z * (1 - k) + np.minimum(f.z, zi - 260) * k
-    # valley sides: they hold the ice edge everywhere, stand as broken ridges beside the lower tongue and pass into the ice cap above
-    crest = np.clip(.62 + .75 * fbm(X / 1100, Y / 1100, 5, seed=seed + 3, ridged=True), .15, 1.3)
-    side = zi - 120 + smooth(.80, 1.5, q) * (90 + 360 * crest * smooth(.02, .3, t) * smooth(1.0, .62, t)) - 900 * smooth(1.5, 3.6, q)
-    # ravines run down the flanks: ridged noise stretched along the fall line, deepest halfway down
-    rav = fbm(X / 520 + .6 * fbm(X / 900, Y / 900, 3, seed=seed + 6), Y / 1500, 4, seed=seed + 7, ridged=True); fine = fbm(X / 210, Y / 330, 3, seed=seed + 8, ridged=True)
-    side = side + smooth(1.0, 1.7, q) * ((rav - .45) * 330 + (fine - .45) * 95)
-    f.z = np.maximum(f.z, np.where((q > .74) & (t > .012), side * smooth(.0, .05, t) - 300 * smooth(.03, .0, t), -1e3))
+    f.z = np.where(f.z > 0, 70 * np.tanh(f.z / 260), f.z)            # foothills only: the ranges and the ice are mountains.py
     return f
 
 
@@ -104,24 +93,3 @@ def glacier_len():
 def ice_height(t):
     t = np.clip(t, 0, 1)
     return GLACIER["z0"] + (GLACIER["z1"] - GLACIER["z0"]) * (.55 * t + .45 * smooth(.25, .85, t)) + 45 * smooth(0, .05, t)
-
-
-def glacier_mesh(seed=31, na=420, nb=150):
-    """Ice tongue: convex across, steep ragged front, crevasse fields where it steepens. Returns verts, faces, attributes."""
-    x, y, w = glacier_axis(na); t = np.linspace(0, 1, na); tx, ty = np.gradient(x), np.gradient(y); n = np.hypot(tx, ty); q = np.linspace(-1, 1, nb)
-    Tt, Q = np.meshgrid(t, q, indexing="ij"); W = w[:, None]
-    # a lobed snout
-    lob = 1 - .20 * np.abs(Q) ** 2.2 + .05 * fbm(Q * 3, 0 * Q, 3, seed=seed)
-    pull = (1 - Tt) ** 6 * (1 - lob) * 1900
-    X = x[:, None] + (ty / n)[:, None] * Q * W + (tx / n)[:, None] * pull; Y = y[:, None] - (tx / n)[:, None] * Q * W + (ty / n)[:, None] * pull
-    along = Tt * glacier_len()
-    z = ice_height(Tt) - 190 * np.abs(Q) ** 3 + 24 * fbm(X / 420, Y / 420, 4, seed=seed + 1)
-    slope = np.gradient(ice_height(t), t * glacier_len())[:, None]
-    bend = along + 170 * Q ** 2 + 60 * fbm(X / 300, Y / 300, 3, seed=seed + 2)
-    cre = np.abs((bend / 46) % 1 - .5) * 2; brk = np.clip(.35 + fbm(X / 500, Y / 500, 3, seed=seed + 3) + 3.2 * (slope - .14), 0, 1)
-    z = z - 15 * brk * smooth(.42, .0, cre) + 10 * brk * fbm(X / 60, Y / 60, 4, seed=seed + 4, ridged=True)
-    z = np.where(Tt < .004, -40, z)
-    dirt = np.clip(smooth(.09, 0, Tt) * .85 + .8 * smooth(.055, .0, np.abs(Q - .28 - .05 * np.sin(5 * Tt))) + .7 * smooth(.80, 1.0, np.abs(Q)), 0, 1) * (.65 + .6 * fbm(X / 120, Y / 120, 4, seed=seed + 5))
-    i = np.arange((na - 1) * nb).reshape(na - 1, nb)[:, :-1].ravel()
-    F = np.c_[i, i + nb, i + nb + 1, i + 1][:, ::-1]
-    return np.c_[X.ravel(), Y.ravel(), z.ravel()], F, dict(blue=(brk * smooth(.5, 0, cre)).ravel(), dirt=np.clip(dirt, 0, 1).ravel(), high=smooth(.45, .9, Tt).ravel())

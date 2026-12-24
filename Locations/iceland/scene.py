@@ -4,7 +4,7 @@ import math
 import os
 import sys
 
-SCENE = {"api": 1, "weather": ["broken-cloud", "mist", "wet"], "light": ["twilight"], "samples": 64, "threshold": 0.015, "interpolate": True,
+SCENE = {"api": 1, "weather": ["broken-cloud", "mist", "wet"], "light": ["twilight"], "samples": 64, "threshold": 0.015, "interpolate": True, "events": "render_events.json",
          "movers_note": "two oncoming vehicles; the flock moves as one object"}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,7 +34,7 @@ def prepare(track_dir):
         json.dump(spec, f)
 
 
-def build(clip, track_dir, quality):
+def build(clip, track_dir, quality, events=()):
     _paths()
     import stage
-    return stage.Scene(clip, track_dir, quality)
+    return stage.Scene(clip, track_dir, quality, events=events)
