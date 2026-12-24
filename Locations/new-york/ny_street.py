@@ -180,6 +180,13 @@ def cuts(col):
             for y in np.arange(y0 + 5, y1 - 4, 9.):    # posts with globes
                 b.lathe([(.12, .68), (.10, .8), (.06, .9), (.045, 1.9), (.07, 1.95)], "NY_PoleDark", (x + s * .17, y, 0), 14)
                 b.lathe([(.0, 1.93), (.12, 1.99), (.165, 2.12), (.12, 2.25), (0, 2.3)], "NY_Panel", (x + s * .17, y, 0), 16)
+                light("globe", (x - s * .1, y, 2.1), (x - s * 1.2, y, .2), (1., .86, .66), 34., (.3, .3), 178, False, 80.)
+            for y in np.arange(y0 + 1.5, y1 - 2, 6.):   # pilasters, weep holes and a drain channel break up the long wall
+                z = FLAT(y)
+                if z < -.7:
+                    b.box((min(x, x - s * .13), y - .32, z + .2), (max(x, x - s * .13), y + .32, .5), "NY_StoneTrim", .025)
+                    for q in (1.6, 3.2, 4.6):
+                        b.box((min(x, x - s * .012), y + q - .04, z + .48), (max(x, x - s * .012), y + q + .04, z + .56), "TK_Black", 0)
         yn, d = (y0, 1) if y0 == EXIT else (y1, -1)
     b.obj("NY_Cuts", col)
     for y0, y1, t in ((UP - .2, UP, 0), (DOWN, DOWN + .2, 1)):   # crash cushions at the wall noses

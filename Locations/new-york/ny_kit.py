@@ -52,7 +52,7 @@ def marking(name, col):
     g = k.math("MULTIPLY", k.ramp(k.noise(k.vm("MULTIPLY", pos, (3., .15, 1.)), 1.5, 4.), .3, .7, .62, 1.), k.ramp(k.noise(pos, 30., 5., .7), .35, .6, .7, 1.))
     k.set(bs.inputs["Base Color"], k.mix(1., col, k.grey(g), "MULTIPLY")); bs.inputs["Roughness"].default_value = .6
     k.set(bs.inputs["Normal"], k.n("ShaderNodeBump", Strength=.6, Distance=.002, Height=k.noise(pos, 150., 2.)))
-    m["p992_wet"] = "paint_line"
+    m["p992_wet"] = "tunnel"                              # damp film, never a flooded mirror: raised thermoplastic sheds water
     return m
 
 

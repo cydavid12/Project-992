@@ -328,12 +328,14 @@ def anchorage(col):
     b.box((CX - 4.5, y - .515, 6.15), (CX + 4.5, y - .505, 7.65), "NY_SignGreen", .0)
     text(b, "RIVER TUNNEL", "Oswald", (CX, y - .53, 6.98), .46, "NY_SignText", 0., 7.6); text(b, "EASTBOUND  KEEP RIGHT", "Oswald", (CX, y - .53, 6.38), .28, "NY_SignText", 0., 7.6)
     b.obj("NY_Anchorage", col)
+    for x in (-12.6, 3.):                               # flat wash over the wall beside the sign
+        light("flood", (x, y - 3., 5.4), (x, y, 7.6), (1., .76, .50), 130., (.6, .3), 95, False, 420.)
     for x, w in ((-30.9, 60.), (-17., 90.), (-9.4, 60.), (-.2, 60.), (7.4, 90.), (21.3, 60.)):   # grazing floodlights
         light("flood", (x, y - 1.6, 8.9 if -13 < x < 3 else 2.), (x, y + .5, 14.5), (1., .74, .46), w * 6., (1.2, .3), 130, False, 420.)
 
 
     for x in (-9.2, -.4):                               # portal lamps on brackets above the lanes
-        light("flood", (x, y - 5., 9.5), (x, y, 3.6), (1., .80, .55), 420., (1., .4), 150, False, 420.)
+        light("flood", (x, y - 2.6, 5.7), (x, y + .6, 3.4), (1., .80, .55), 60., (1., .3), 110, False, 420.)
 
 
 def arch(cx, hw, z0, spring, n=14):

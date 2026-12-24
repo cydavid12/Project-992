@@ -209,6 +209,9 @@ class City:
             if dep and y0 + k > EXIT - 40. and not l["group"].startswith("tunnel"):
                 e = 0.
             o.location.y, o.hide_render = y0 + k, e <= 0.; o.data.energy = l["watts"] * e; lit += e > 0
+        # the eye opens a little under the river and closes again on the way up, over about 35 m each way
+        yy = (cy + 75.) % LAP - 75.
+        sc.view_settings.exposure = EV + .28 * s(MOUTH - 12., MOUTH + 24., yy) * (1. - s(EXIT - 26., EXIT + 14., yy))
         # signals, boards, car lamps
         ph = street.set_signals(t)
         for o, l, _ in self.lamps:
