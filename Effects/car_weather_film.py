@@ -211,7 +211,7 @@ def _rotor(m):
     ring = r.smooth(.105, .135) * (1.0 - r.smooth(.185, .205) * .55) * (.8 + .4 * noise(t, tc.outputs["Object"], 14.0, 3))
     bb = t.nodes.new("ShaderNodeBlackbody"); t.links.new((h * ring * 260.0 + 800.0).s, bb.inputs[0])
     t.links.new(bb.outputs[0], b.inputs["Emission Color"])
-    t.links.new(((h * ring) ** 2.2 * .38).s, b.inputs["Emission Strength"])
+    t.links.new(((h * ring) ** 2.2 * .11).s, b.inputs["Emission Strength"])
 
 
 def apply(body):

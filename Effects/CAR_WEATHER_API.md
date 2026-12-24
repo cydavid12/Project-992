@@ -65,3 +65,22 @@ An entry is the exit of the place before, by construction. In between, an arriva
 ## Files
 `car_weather.py` the one call; `_state` table and hand-over; `_drive` speed, wing, wipers, heat, flash; `_film` materials; `_geo` beads, runs, packed snow; `_spray` tyres and exhaust.
 `python3 Effects/car_weather_check.py` checks the numbers; `Tools/bl light Effects/car_weather_check.py -- [car.blend]` also checks the car. `car_weather_sheet.py` renders previews.
+
+## Report
+Sheet: `Handoff/renders/carweather/carweather.jpg` (640x416 frames, plain ground, CC0 skies; not in a finished location).
+
+Works: all states on both views, hand-over between the ten places, spray gone at standstill, loop closure, frames in any order, blade and wiper clearance (lip within 1.2 mm of the glass).
+
+Weak or wrong:
+- Beads barely show on silver paint at night; they read on black trim and bonnet.
+- Rain cuts only faint streaks through dust.
+- Sprayed snow and dust need `volume_bounces` 2.
+- Disc glow and flash are artistic.
+- Snow melts within one 12 s arrival, which is faster than life.
+- Bent wiper blades have motion blur only from the pivot.
+
+Never checked: moving footage, a location scene, full size, `quality="final"`, the Mac. Indicators are checked as numbers, not in a picture. Drives were tested on a made-up minute, and Motion's `city_stop` track only as numbers.
+
+Measured on 4 cores: peak 2.7 GB with the draft car; build 1-8 s a clip; `set` about 0.1 s a frame. Small chase view, night rain: 6.0 s with everything, 3.2 s with the film alone.
+
+Bug elsewhere: `car_wet.py` uses world normals, so its runs change when the car turns.
