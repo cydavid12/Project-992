@@ -1,0 +1,39 @@
+{
+ "schema_version": 1,
+ "location": "swiss-alps",
+ "assets": [
+  {
+   "id": "route-and-layout",
+   "files": [
+    "route_gen.py",
+    "layout.py",
+    "route.json"
+   ],
+   "origin": "original procedural work for Project 992",
+   "licence": "project-owned",
+   "external": false
+  },
+  {
+   "id": "scene-geometry",
+   "files": [
+    "recipe.py"
+   ],
+   "origin": "original procedural geometry on World/ generators",
+   "licence": "project-owned",
+   "external": false
+  },
+  {
+   "id": "snow-model",
+   "files": [
+    "snow_state.py"
+   ],
+   "origin": "original; artistic rates, not measured data",
+   "licence": "project-owned",
+   "external": false
+  }
+ ],
+ "external_assets": [],
+ "textures": [],
+ "audio_files": [],
+ "references": "No photographs, maps, elevation data or scans were used. Dimensions are plausible estimates, not surveyed values."
+}

@@ -326,9 +326,9 @@ def scenery_roads(step=40.0):
         out[name] = dict(pts=np.column_stack([t_ * math.sin(a), y + t_ * math.cos(a), np.full(23, z)]), lanes=3, kind="flyover")
     for name, seg, s0 in (("slip_1", "B2_tower_corridor", EXITS[0]), ("slip_2", "B2_tower_corridor", EXITS[1])):
         q = sample(seg, 10.0)
-        s = np.linspace(s0, s0 + 240, 13)
+        s = np.arange(s0, 2341.0 if name == "slip_1" else s0 + 241.0, 20.0)
         # quintic easing from the outer lane to a parallel service road; starts tangent with zero curvature
-        t_ = (s - s0) / 240
+        t_ = np.clip((s - s0) / 240, 0, 1)
         off = 5.475 + 9.5 * t_ ** 3 * (10 - 15 * t_ + 6 * t_ * t_)
         c = np.array([[np.interp(x, q["s"], q["xyz"][:, i]) for i in range(3)] for x in s])
         h = np.interp(s, q["s"], q["heading"])
@@ -338,7 +338,7 @@ def scenery_roads(step=40.0):
 
 
 OPPOSING = -22.0           # opposing carriageway centre
-EXITS = (1500.0, 2000.0)   # stations on B2_tower_corridor where the outer lane may leave
+EXITS = (1500.0, 1650.0)   # stations on B2_tower_corridor where the outer lane may leave
 
 
 def _pair(p, q, zp, zq):

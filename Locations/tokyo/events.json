@@ -1,0 +1,719 @@
+{
+ "schema": "p992.events/1",
+ "location": "tokyo",
+ "agent": "16",
+ "units": "metres, seconds, radians",
+ "frame": "route.json world frame. lateral_m positive is left of the ego lane centre.",
+ "scheduler": {
+  "ordinary_interval_s": [60, 180],
+  "interval_clock": "visible motion time only; stops while asleep, paused or hidden",
+  "compatible_opening_max_delay_s": 15,
+  "on_timeout": "omit",
+  "alternate_before_repeat": true,
+  "rare_checked_first": true,
+  "min_gap_major_s": 720,
+  "queue_missed": false,
+  "random_stream": "events",
+  "seed_salt": "tokyo-16"
+ },
+ "suppression": [
+  {
+   "segments": [
+    "tky-c4-signal-descent",
+    "tky-out-nocturne-bore"
+   ],
+   "slot_after_s": 8541,
+   "reason": "signature and tunnel join"
+  }
+ ],
+ "rules": [
+  "No camera cut, text or notification for any event.",
+  "Cues sit above or beside the wing and never cover the plate or tail strip.",
+  "A red-light stop is choreography and does not use an event slot.",
+  "People finish crossing before any green; if a crosswalk is occupied the car waits."
+ ],
+ "events": [
+  {
+   "id": "tky-ev-parallel-train",
+   "class": "ordinary",
+   "name": "Local train slides parallel to the road",
+   "route_groups": [
+    "elevated"
+   ],
+   "segments": [
+    "tky-a1-bayside-viaduct"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-a1-bayside-viaduct",
+     "station_m": 120.0,
+     "lateral_m": -15,
+     "pos": [-1185.0, -1280.0, 18.62],
+     "heading_rad": 0.0
+    },
+    {
+     "segment": "tky-a1-bayside-viaduct",
+     "station_m": 420.0,
+     "lateral_m": -15,
+     "pos": [-1185.0, -980.0, 20.17],
+     "heading_rad": 0.0
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "heavy_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [8, 13],
+   "cooldown_s": 480,
+   "exclusion_group": "train",
+   "occluders": [
+    "noise barrier posts",
+    "sign gantry",
+    "office block edges"
+   ],
+   "sound": {
+    "cue": "evt_train_pass",
+    "bus": "environment",
+    "pan": "right rear to right front",
+    "gain_db": -6
+   },
+   "fallback": "omit; empty rail deck stays visible",
+   "weight": 1.0,
+   "seasons": "all",
+   "choreography": {
+    "cars": 6,
+    "car_length_m": 20,
+    "speed_mps": [21, 24],
+    "direction": "same as ego, overtakes on the right",
+    "rail_top_above_road_m": 4.5,
+    "interior_lit": true,
+    "screen": "upper right, above and beside the wing"
+   }
+  },
+  {
+   "id": "tky-ev-umbrella-group",
+   "class": "ordinary",
+   "name": "Group crosses with umbrellas",
+   "route_groups": [
+    "street"
+   ],
+   "segments": [
+    "tky-b1-lantern-street"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b1-lantern-street",
+     "station_m": 738.0,
+     "lateral_m": 2.4,
+     "pos": [922.81, -859.02, 0.12],
+     "heading_rad": -2.8803
+    },
+    {
+     "segment": "tky-b1-lantern-street",
+     "station_m": 738.0,
+     "lateral_m": -6.0,
+     "pos": [914.69, -861.19, 0.12],
+     "heading_rad": -2.8803
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "heavy_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [5, 9],
+   "cooldown_s": 360,
+   "exclusion_group": "pedestrian_crossing",
+   "occluders": [
+    "vending machine row",
+    "parked bicycles shelter",
+    "signal mast"
+   ],
+   "sound": {
+    "cue": "footsteps_wet",
+    "bus": "environment",
+    "gain_db": -20
+   },
+   "fallback": "two walkers on the left pavement, no crossing",
+   "weight": 1.0,
+   "seasons": "all",
+   "choreography": {
+    "count": [3, 6],
+    "speed_mps": [1.15, 1.45],
+    "umbrella_ratio": {
+     "light_rain": 0.8,
+     "heavy_rain": 1.0,
+     "recently_wet": 0.1,
+     "dry_clear": 0.0
+    },
+    "requires": "lantern_signal red hold and pedestrian walk; last walker off the road 1.5 s before green",
+    "screen": "between the car and the rail bridge, above the wing line"
+   }
+  },
+  {
+   "id": "tky-ev-ribbon-train",
+   "class": "ordinary",
+   "name": "Train crosses over the ribbon",
+   "route_groups": [
+    "ramp"
+   ],
+   "segments": [
+    "tky-c2-under-the-train"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-c2-under-the-train",
+     "station_m": 179.7,
+     "lateral_m": 0.0,
+     "pos": [184.07, -938.47, 17.76],
+     "heading_rad": -1.5708
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "heavy_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [6, 9],
+   "cooldown_s": 480,
+   "exclusion_group": "train",
+   "occluders": [
+    "bridge girders",
+    "ribbon parapet"
+   ],
+   "sound": {
+    "cue": "evt_train_pass",
+    "bus": "environment",
+    "pan": "left to right",
+    "gain_db": -4
+   },
+   "fallback": "bridge with no train",
+   "weight": 0.8,
+   "seasons": "all",
+   "choreography": {
+    "cars": 6,
+    "car_length_m": 20,
+    "speed_mps": [16, 20],
+    "direction": "+X",
+    "start": "train nose reaches the road axis 2 to 4 s before the car"
+   }
+  },
+  {
+   "id": "tky-ev-delivery-loading",
+   "class": "ordinary",
+   "name": "Courier closes a van and steps back to the pavement",
+   "route_groups": [
+    "street"
+   ],
+   "segments": [
+    "tky-b1-lantern-street"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b1-lantern-street",
+     "station_m": 420.0,
+     "lateral_m": 2.9,
+     "pos": [882.81, -545.46, 0.12],
+     "heading_rad": -3.1248
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "heavy_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [6, 10],
+   "cooldown_s": 600,
+   "exclusion_group": "street_life",
+   "occluders": [
+    "delivery van",
+    "shop awning"
+   ],
+   "sound": {
+    "cue": "van_door_soft",
+    "bus": "environment",
+    "gain_db": -24
+   },
+   "fallback": "van parked in the bay, nobody visible",
+   "weight": 0.6,
+   "seasons": "all",
+   "choreography": {
+    "vehicle": "kei van in a kerb bay, clear of the lane by 0.6 m or more"
+   }
+  },
+  {
+   "id": "tky-ev-shop-shutter",
+   "class": "ordinary",
+   "name": "A shopkeeper lowers a shutter and the warm light narrows",
+   "route_groups": [
+    "street"
+   ],
+   "segments": [
+    "tky-b1-lantern-street"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b1-lantern-street",
+     "station_m": 560.0,
+     "lateral_m": 5.2,
+     "pos": [890.53, -684.75, 0.12],
+     "heading_rad": -3.0314
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "heavy_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [7, 11],
+   "cooldown_s": 900,
+   "exclusion_group": "street_life",
+   "occluders": [
+    "umbrella walkers",
+    "bicycle shelter"
+   ],
+   "sound": {
+    "cue": "shutter_soft",
+    "bus": "environment",
+    "gain_db": -26
+   },
+   "fallback": "shop already closed",
+   "weight": 0.4,
+   "seasons": "all",
+   "time_local": [
+    "22:30",
+    "24:00"
+   ]
+  },
+  {
+   "id": "tky-ev-canal-cat",
+   "class": "ordinary",
+   "name": "A cat trots along the quay wall under the lamps",
+   "route_groups": [
+    "canal"
+   ],
+   "segments": [
+    "tky-b2-canal-circuit"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 868.9,
+     "lateral_m": 4.0,
+     "pos": [1293.99, -590.61, 1.9],
+     "heading_rad": -3.1391
+    }
+   ],
+   "weather": [
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [5, 8],
+   "cooldown_s": 900,
+   "exclusion_group": "wildlife",
+   "occluders": [
+    "railing",
+    "mooring posts"
+   ],
+   "sound": null,
+   "fallback": "omit",
+   "weight": 0.5,
+   "seasons": "all"
+  },
+  {
+   "id": "tky-ev-canal-heron",
+   "class": "ordinary",
+   "name": "A night heron lifts from a mooring post",
+   "route_groups": [
+    "canal"
+   ],
+   "segments": [
+    "tky-b2-canal-circuit"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 1068.8,
+     "lateral_m": 12.0,
+     "pos": [1302.0, -790.52, 1.2],
+     "heading_rad": -3.1416
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [5, 8],
+   "cooldown_s": 900,
+   "exclusion_group": "wildlife",
+   "occluders": [
+    "bridge deck",
+    "quay lamps"
+   ],
+   "sound": {
+    "cue": "wing_flap_far",
+    "bus": "environment",
+    "gain_db": -28
+   },
+   "fallback": "bird stays on the post",
+   "weight": 0.5,
+   "seasons": "all"
+  },
+  {
+   "id": "tky-ev-night-worker-lamps",
+   "class": "ordinary",
+   "name": "Road crew walks behind a barrier with a rotating amber lamp",
+   "route_groups": [
+    "elevated"
+   ],
+   "segments": [
+    "tky-a4-west-ring"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-a4-west-ring",
+     "station_m": 1500.0,
+     "lateral_m": 6.5,
+     "pos": [-938.21, -1770.95, 14.33],
+     "heading_rad": -5.0218
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "heavy_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [7, 12],
+   "cooldown_s": 1200,
+   "exclusion_group": "street_life",
+   "occluders": [
+    "noise barrier end",
+    "parked works truck"
+   ],
+   "sound": null,
+   "fallback": "parked works truck only",
+   "weight": 0.5,
+   "seasons": "all"
+  },
+  {
+   "id": "tky-ev-season-petals",
+   "class": "ordinary",
+   "name": "Cherry petals drift through lamp light over the canal",
+   "route_groups": [
+    "canal"
+   ],
+   "segments": [
+    "tky-b2-canal-circuit"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 1098.7,
+     "lateral_m": 6.0,
+     "pos": [1296.0, -820.42, 5.0],
+     "heading_rad": -3.1416
+    }
+   ],
+   "weather": [
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [8, 14],
+   "cooldown_s": 600,
+   "exclusion_group": "foliage",
+   "occluders": [
+    "tree trunks"
+   ],
+   "sound": null,
+   "fallback": "still blossom",
+   "weight": 0.5,
+   "seasons": "03-25..04-12"
+  },
+  {
+   "id": "tky-ev-far-fireworks",
+   "class": "ordinary",
+   "name": "Two small distant shells above the bay",
+   "route_groups": [
+    "elevated"
+   ],
+   "segments": [
+    "tky-a1-bayside-viaduct"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-a1-bayside-viaduct",
+     "station_m": 300.0,
+     "lateral_m": 2500.0,
+     "pos": [-3700.0, -300.0, 220.0],
+     "heading_rad": 0.0
+    }
+   ],
+   "weather": [
+    "dry_clear"
+   ],
+   "duration_s": [6, 10],
+   "cooldown_s": 99999,
+   "exclusion_group": "sky",
+   "occluders": [
+    "skyline towers",
+    "haze"
+   ],
+   "sound": {
+    "cue": "firework_far",
+    "bus": "environment",
+    "gain_db": -30,
+    "delay_s": 7.3
+   },
+   "fallback": "omit",
+   "weight": 0.15,
+   "seasons": "07-20..08-25 Saturdays, before 21:45 or 12-31 after 23:50",
+   "time_local": [
+    "21:36",
+    "21:45"
+   ],
+   "max_per_visit": 1
+  },
+  {
+   "id": "tky-ev-canal-boats",
+   "class": "rare",
+   "name": "Small illuminated boats pass under separate bridges in step",
+   "route_groups": [
+    "canal"
+   ],
+   "segments": [
+    "tky-b2-canal-circuit"
+   ],
+   "anchors": [
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 928.9,
+     "lateral_m": 17.0,
+     "pos": [1307.0, -650.0, -0.6],
+     "bridge": "canal_bridge_1",
+     "heading_rad": 3.1416
+    },
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 1028.8,
+     "lateral_m": 17.0,
+     "pos": [1307.0, -750.0, -0.6],
+     "bridge": "canal_bridge_2",
+     "heading_rad": 0.0
+    },
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 1128.7,
+     "lateral_m": 17.0,
+     "pos": [1307.0, -850.0, -0.6],
+     "bridge": "canal_bridge_3",
+     "heading_rad": 3.1416
+    },
+    {
+     "segment": "tky-b2-canal-circuit",
+     "station_m": 1228.6,
+     "lateral_m": 17.0,
+     "pos": [1307.0, -950.0, -0.6],
+     "bridge": "canal_bridge_4",
+     "heading_rad": 0.0
+    }
+   ],
+   "weather": [
+    "light_rain",
+    "recently_wet",
+    "dry_clear"
+   ],
+   "duration_s": [12, 18],
+   "cooldown_s": 8640,
+   "exclusion_group": "major_spectacle",
+   "occluders": [
+    "four bridge decks",
+    "quay railing",
+    "willow branches"
+   ],
+   "sound": {
+    "cue": "water_lap_soft",
+    "bus": "environment",
+    "gain_db": -22
+   },
+   "fallback": "ordinary pool: cat, heron or petals",
+   "chance": 0.04,
+   "weight": null,
+   "seasons": "all",
+   "max_per_visit": 1,
+   "min_gap_to_other_major_s": 720,
+   "gates": [
+    "on canal circuit at least 60 s before bridge 1",
+    "visibility at least 400 m",
+    "wind below 7 m/s",
+    "not within 720 s of a major spectacle"
+   ],
+   "choreography": {
+    "boats": 4,
+    "one_per_bridge": true,
+    "speed_mps": 1.5,
+    "start": "all bows reach their own bridge edge at the same moment, 3 s after the cue starts",
+    "lamp_pattern": "warm lamps fade to turquoise in step once, over 4 s; no text",
+    "length_m": 6.5,
+    "air_draft_m": 2.2,
+    "clearance_under_bridge_m": 3.0,
+    "lane_offset_m": "bows alternate 2 m left and right of the canal centre",
+    "never": "no boat changes course toward the camera"
+   }
+  }
+ ],
+ "traffic": [
+  {
+   "id": "tky-tr-expressway-flow",
+   "class": "traffic",
+   "segments": [
+    "tky-in-newyork-bore",
+    "tky-a1-bayside-viaduct",
+    "tky-a2-harbour-bend",
+    "tky-a3-ring-return",
+    "tky-a4-west-ring"
+   ],
+   "mix": {
+    "sedan": 0.3,
+    "compact": 0.22,
+    "kei": 0.14,
+    "taxi_black": 0.14,
+    "van": 0.1,
+    "box_truck": 0.08,
+    "coach": 0.02
+   },
+   "lane": "passing",
+   "headway_s": [4, 14],
+   "speed_factor": [1.02, 1.12],
+   "rule": "overtakes on the right only; returns to the left lane at least 2.5 s ahead of the ego car"
+  },
+  {
+   "id": "tky-tr-street-opposing",
+   "class": "traffic",
+   "segments": [
+    "tky-b1-lantern-street",
+    "tky-b2-canal-circuit"
+   ],
+   "mix": {
+    "taxi_black": 0.28,
+    "kei": 0.26,
+    "compact": 0.2,
+    "van": 0.14,
+    "scooter": 0.08,
+    "city_bus": 0.04
+   },
+   "lane": "opposing",
+   "headway_s": [7, 25],
+   "speed_mps": [7, 9],
+   "rule": "dipped lamps; no crossing of the centre line"
+  },
+  {
+   "id": "tky-tr-lead-car",
+   "class": "traffic",
+   "segments": [
+    "tky-a2-harbour-bend",
+    "tky-a4-west-ring",
+    "tky-c1-concrete-ribbons"
+   ],
+   "mix": {
+    "sedan": 0.5,
+    "taxi_black": 0.5
+   },
+   "lane": "ego",
+   "min_headway_s": {
+    "dry": 2.6,
+    "wet": 3.4
+   },
+   "rule": "leaves by a side ramp or keeps ahead; never brakes harder than 1.8 m/s2"
+  },
+  {
+   "id": "tky-tr-exotic",
+   "class": "traffic",
+   "segments": [
+    "tky-a2-harbour-bend"
+   ],
+   "mix": {
+    "exotic_gt": 1.0
+   },
+   "chance": 0.03,
+   "max_per_visit": 1,
+   "lane": "passing",
+   "duration_s": [5, 8],
+   "rule": "generic stand-in, calm pass within the limit; cancel if the lane is not clear for 60 m"
+  },
+  {
+   "id": "tky-tr-bus-stop",
+   "class": "traffic",
+   "segments": [
+    "tky-b1-lantern-street"
+   ],
+   "anchor": {
+    "segment": "tky-b1-lantern-street",
+    "station_m": 300.0,
+    "lateral_m": -6.4,
+    "pos": [845.11, -433.38, 0.0],
+    "heading_rad": -2.6503
+   },
+   "mix": {
+    "city_bus": 1.0
+   },
+   "lane": "opposing kerb bay",
+   "duration_s": [12, 25],
+   "cooldown_s": 900,
+   "rule": "bus stands wholly in the bay on its own left kerb"
+  },
+  {
+   "id": "tky-tr-bicycle",
+   "class": "traffic",
+   "segments": [
+    "tky-b1-lantern-street"
+   ],
+   "mix": {
+    "bicycle": 1.0
+   },
+   "lane": "left shoulder track",
+   "max": 1,
+   "rule": "rides ahead and turns off before the ego car is within 25 m; dismounts at crosswalks"
+  }
+ ],
+ "choreography": [
+  {
+   "id": "tky-ch-lantern-signal",
+   "segment": "tky-b1-lantern-street",
+   "stop_line_station_m": 733.2,
+   "rear_axle_rest_station_m": 728.5,
+   "modes": {
+    "green_wave": 0.6,
+    "red_hold": 0.4
+   },
+   "red_hold_s": [4, 9],
+   "decel_mps2_max": 2.2,
+   "sequence": [
+    "ego green",
+    "amber 3 s",
+    "all red 2 s",
+    "pedestrian walk 6 to 9 s",
+    "pedestrian flash until clear",
+    "all red 1.5 s",
+    "ego green"
+   ],
+   "note": "Ego car only meets the end of the red."
+  },
+  {
+   "id": "tky-ch-midnight-signal",
+   "segment": "tky-c4-signal-descent",
+   "modes": [
+    "signature"
+   ],
+   "source": "signature.json",
+   "neutral_alternative": "green_wave with speed_green_mps, only for a manual skip"
+  }
+ ]
+}

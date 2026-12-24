@@ -98,7 +98,7 @@ def travel(actor, t):
     tc = (L - .5*v*(a+b)) / v
     if tc < 0:
         raise ValueError("path too short for the speed ramps")
-    s = np.where(t < a, .5*v*np.maximum(t, 0)**2/max(a, 1e-9), .5*v*a + v*(t-a))
+    s = np.where((t < a) & (a > 0), .5*v*np.maximum(t, 0)**2/max(a, 1e-9), .5*v*a + v*(t-a))
     r = np.clip(t - a - tc, 0, b if b else 0)
     if b:
         s = np.where(t > a+tc, .5*v*a + v*tc + v*r - .5*v*r*r/b, s)

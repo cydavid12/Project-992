@@ -1,0 +1,589 @@
+{
+ "location": "new-york",
+ "topic": "road-standards",
+ "units": "m, s, K, linear RGB",
+ "traffic": {
+  "drive_side": {
+   "v": "right",
+   "source": "https://www.nysenate.gov/legislation/laws/VAT/1120",
+   "note": "NY VTL 1120(a)"
+  },
+  "default_speed_limit_mps": {
+   "v": 11.18,
+   "source": "https://www.nyc.gov/office-of-the-mayor/news/493-14/mayor-de-blasio-signs-new-law-lowering-new-york-city-s-default-speed-limit-25-mph",
+   "note": "25 mph unless signed"
+  },
+  "one_way_avenue": {
+   "v": true,
+   "source": "estimate",
+   "note": "Midtown avenues are mostly one-way; no centre line on a one-way avenue"
+  }
+ },
+ "cross_section": {
+  "travel_lane_w": {
+   "v": 3.05,
+   "source": "estimate",
+   "note": "10 ft"
+  },
+  "bus_truck_lane_w": {
+   "v": 3.35,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "bus lane detail: 11 ft typical"
+  },
+  "parking_lane_w": {
+   "v": 2.44,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "8 ft min floating parking lane; 9 ft (2.74) if commercial"
+  },
+  "bike_lane_w": {
+   "v": 1.83,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "parking-protected: 4 ft min, 6 ft preferred"
+  },
+  "bike_buffer_w": {
+   "v": 0.91,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "3 ft min"
+  },
+  "sidewalk_w_avenue": {
+   "v": 5.5,
+   "source": "estimate"
+  },
+  "sidewalk_w_side_street": {
+   "v": 3.8,
+   "source": "estimate"
+  },
+  "bridge_approach_lane_w": {
+   "v": 3.2,
+   "source": "estimate"
+  },
+  "bridge_shoulder_w": {
+   "v": 0.3,
+   "source": "estimate"
+  },
+  "tunnel_lane_w": {
+   "v": 3.2,
+   "source": "estimate"
+  },
+  "tunnel_side_walkway_w": {
+   "v": 0.9,
+   "source": "estimate"
+  },
+  "tunnel_clear_height": {
+   "v": 4.2,
+   "source": "estimate"
+  },
+  "crown_crossfall": {
+   "v": 0.02,
+   "source": "estimate"
+  }
+ },
+ "markings": {
+  "thickness": {
+   "v": 0.003,
+   "source": "estimate",
+   "note": "thermoplastic"
+  },
+  "lane_line_w": {
+   "v": 0.102,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "4 in; 6 in (0.152) also used"
+  },
+  "lane_dash_len": {
+   "v": 3.048,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf"
+  },
+  "lane_dash_gap": {
+   "v": 9.144,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "sheet TSC-1 dimensions 30 ft next to a 10 ft segment"
+  },
+  "short_dotted_dash_gap": {
+   "v": [
+    0.61,
+    1.219
+   ],
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "sheet shows 4 ft and 2 ft; dash=2 ft"
+  },
+  "double_yellow": {
+   "v": {
+    "line_w": 0.102,
+    "clear_gap": 0.102
+   },
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "two-way streets only"
+  },
+  "one_way_left_edge_colour": {
+   "v": "yellow",
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "sheet PBL-1 note 18: edge line left of bike lane/curb is yellow; MUTCD https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/part3.pdf"
+  },
+  "crosswalk_bar_w": {
+   "v": 0.305,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "12 in, bars parallel to travel direction, ladder without transverse rails"
+  },
+  "crosswalk_bar_pitch": {
+   "v": 0.914,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "3 ft"
+  },
+  "crosswalk_depth_min": {
+   "v": 2.44,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "8 ft min"
+  },
+  "crosswalk_setback_from_cross_curb_line": {
+   "v": 0.61,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "2 ft"
+  },
+  "crosswalk_bar_clear_of_gutter": {
+   "v": 0.457,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "18 in min"
+  },
+  "stop_bar_w": {
+   "v": 0.61,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "24 in"
+  },
+  "stop_bar_to_crosswalk": {
+   "v": 3.05,
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf",
+   "note": "10 ft"
+  },
+  "dont_block_box": {
+   "v": {
+    "border_w": 0.305,
+    "diagonal_w": 0.152
+   },
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf"
+  },
+  "bus_lane": {
+   "v": {
+    "width": 3.35,
+    "travel_side_line_w": 0.203,
+    "curb_side_line_w": 0.102,
+    "fill": "red paint",
+    "legend": "BUS ONLY"
+   },
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf"
+  },
+  "bike_buffer_hatch": {
+   "v": {
+    "line_w": 0.203,
+    "spacing": 9.14
+   },
+   "source": "https://nyc.gov/html/dot/downloads/pdf/nycdot_highwaydesign_typicalmarkings.pdf"
+  }
+ },
+ "kerb_drain": {
+  "curb_reveal": {
+   "v": 0.178,
+   "source": "https://www.nycstreetdesign.info/node/990",
+   "note": "7 in integral concrete curb"
+  },
+  "curb_top_w": {
+   "v": 0.152,
+   "source": "https://www.nycstreetdesign.info/node/990"
+  },
+  "gutter_w": {
+   "v": 0.3,
+   "source": "https://www.nycstreetdesign.info/node/990",
+   "note": "6-12 in range"
+  },
+  "steel_face": {
+   "v": true,
+   "source": "https://nyc.gov/assets/ddc/downloads/publications/infrastructure/hwy_std_constr_details_100701.pdf",
+   "note": "NYC steel-faced curb detail H-1010 exists; visible angle height 0.05 m is estimate"
+  },
+  "curb_corner_radius": {
+   "v": 3.0,
+   "source": "estimate"
+  },
+  "sidewalk_flag_size": {
+   "v": [
+    1.52,
+    1.52
+   ],
+   "source": "estimate",
+   "note": "5x5 ft scored concrete"
+  },
+  "catch_basin_grate": {
+   "v": {
+    "len": 0.9,
+    "w": 0.45,
+    "slot_w": 0.03,
+    "spacing_along_block": "at corners, upstream of crosswalk"
+   },
+   "source": "estimate"
+  },
+  "curb_inlet_opening_h": {
+   "v": 0.12,
+   "source": "estimate"
+  },
+  "manhole_diameter": {
+   "v": 0.69,
+   "source": "https://nyc.gov/assets/ddc/downloads/publications/infrastructure/hwy_std_constr_details_100701.pdf",
+   "note": "drawings reference 27 in dia sewer manhole"
+  },
+  "detectable_warning_depth": {
+   "v": 0.61,
+   "source": "https://nyc.gov/assets/ddc/downloads/publications/infrastructure/hwy_std_constr_details_100701.pdf",
+   "note": "2 ft, at curb ramps"
+  }
+ },
+ "barriers_reflectors": {
+  "median_jersey_barrier_h": {
+   "v": 0.81,
+   "source": "estimate"
+  },
+  "median_jersey_barrier_base_w": {
+   "v": 0.61,
+   "source": "estimate"
+  },
+  "bridge_outer_rail_h": {
+   "v": 1.1,
+   "source": "estimate"
+  },
+  "flex_delineator": {
+   "v": {
+    "h": 0.9,
+    "d": 0.075,
+    "reflective_bands": 2
+   },
+   "source": "estimate"
+  },
+  "raised_reflectors": {
+   "v": false,
+   "source": "estimate",
+   "note": "snow-plowed NYC streets generally lack protruding cat's eyes; use flush retroreflective paint"
+  },
+  "barrier_reflector_spacing": {
+   "v": 12.0,
+   "source": "estimate"
+  }
+ },
+ "signals_signs": {
+  "poles": {
+   "v": {
+    "mast_arm_length": 6.1,
+    "pole_type": "M-2A / S-1A"
+   },
+   "source": "https://www.nyc.gov/html/dot/downloads/pdf/nyc-dot-traffic-signal-standard-drawings.pdf",
+   "note": "20 ft arm on M-2A"
+  },
+  "signal_lens_d": {
+   "v": 0.305,
+   "source": "estimate"
+  },
+  "signal_head_wdh": {
+   "v": [
+    0.36,
+    0.3,
+    1.07
+   ],
+   "source": "estimate"
+  },
+  "signal_bottom_clearance_over_road": {
+   "v": 4.9,
+   "source": "estimate"
+  },
+  "signal_housing_colour": {
+   "v": [
+    0.55,
+    0.34,
+    0.01
+   ],
+   "source": "estimate",
+   "note": "NYC yellow housing without backplate"
+  },
+  "ped_signal": {
+   "v": {
+    "symbols": "orange hand / white walking figure with countdown",
+    "head_size": [
+     0.4,
+     0.45
+    ],
+    "bottom_h": 2.6
+   },
+   "source": "estimate"
+  },
+  "ped_push_button_h": {
+   "v": 1.07,
+   "source": "https://www.nycstreetdesign.info/node/152",
+   "note": "42 in preferred"
+  },
+  "signal_cycle_s": {
+   "v": {
+    "green": 40,
+    "yellow": 3,
+    "all_red": 2,
+    "red": 45,
+    "ped_countdown": 14
+   },
+   "source": "estimate"
+  },
+  "signal_coordination": {
+   "v": "progressive green wave down the avenue, offset about 6-8 s per short block",
+   "source": "estimate"
+  },
+  "cross_traffic_event_s": {
+   "v": [
+    4,
+    7
+   ],
+   "source": "estimate",
+   "note": "project brief; cross traffic clears before ego green"
+  },
+  "street_name_sign": {
+   "v": {
+    "w": [
+     0.9,
+     1.2
+    ],
+    "h": 0.23,
+    "bg": "green",
+    "text": "white mixed case",
+    "mount_h": 3.0
+   },
+   "source": "estimate"
+  },
+  "one_way_sign": {
+   "v": {
+    "w": 0.91,
+    "h": 0.3,
+    "bg": "black",
+    "arrow": "white"
+   },
+   "source": "estimate"
+  },
+  "speed_limit_sign": {
+   "v": {
+    "w": 0.61,
+    "h": 0.76,
+    "text": "SPEED LIMIT 25"
+   },
+   "source": "estimate"
+  },
+  "parking_sign": {
+   "v": {
+    "w": 0.3,
+    "h": 0.45,
+    "mount_h": 2.3,
+    "stacked": "2-3 plates, red/green text on white"
+   },
+   "source": "estimate"
+  }
+ },
+ "street_lighting": {
+  "cct_k": {
+   "v": 3000,
+   "source": "https://www.nycstreetdesign.info/lighting/photometric-standards"
+  },
+  "pole": {
+   "v": "octagonal pole with LED cobra head; davit pole about 30 ft",
+   "source": "https://www.nycstreetdesign.info/sites/default/files/2020-03/Lighting_SDM_v3_2020_0.pdf"
+  },
+  "mount_h": {
+   "v": 9.1,
+   "source": "estimate",
+   "note": "matches 30 ft davit example"
+  },
+  "spacing": {
+   "v": 28.0,
+   "source": "estimate"
+  },
+  "tunnel_light_cct_k": {
+   "v": 4000,
+   "source": "estimate"
+  },
+  "shop_interior_cct_k": {
+   "v": [
+    2700,
+    3500
+   ],
+   "source": "estimate"
+  },
+  "sky_dusk_cct_k": {
+   "v": [
+    9000,
+    14000
+   ],
+   "source": "estimate"
+  }
+ },
+ "materials": {
+  "asphalt_dry": {
+   "v": [
+    0.055,
+    0.053,
+    0.05
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "asphalt_patch_new": {
+   "v": [
+    0.022,
+    0.022,
+    0.023
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "asphalt_roughness": {
+   "v": {
+    "dry": 0.85,
+    "wet": 0.25,
+    "puddle": 0.03
+   },
+   "source": "estimate"
+  },
+  "concrete_road_bridge": {
+   "v": [
+    0.22,
+    0.21,
+    0.19
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "sidewalk_concrete": {
+   "v": [
+    0.27,
+    0.25,
+    0.22
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "granite_curb": {
+   "v": [
+    0.2,
+    0.19,
+    0.19
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "white_marking_worn": {
+   "v": [
+    0.55,
+    0.55,
+    0.52
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "yellow_marking": {
+   "v": [
+    0.6,
+    0.33,
+    0.012
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "bus_lane_red": {
+   "v": [
+    0.22,
+    0.035,
+    0.02
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "bike_green": {
+   "v": [
+    0.02,
+    0.2,
+    0.07
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "cast_iron": {
+   "v": [
+    0.045,
+    0.03,
+    0.022
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "steel_curb_face": {
+   "v": [
+    0.08,
+    0.055,
+    0.04
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "tunnel_white_tile": {
+   "v": [
+    0.62,
+    0.62,
+    0.57
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  },
+  "tunnel_tile_size": {
+   "v": [
+    0.108,
+    0.108
+   ],
+   "source": "estimate"
+  },
+  "elevated_steel_green": {
+   "v": [
+    0.045,
+    0.085,
+    0.065
+   ],
+   "source": "estimate",
+   "note": "linear RGB albedo"
+  }
+ },
+ "elevated_structure": {
+  "column_spacing_along": {
+   "v": 15.0,
+   "source": "estimate"
+  },
+  "column_spacing_across": {
+   "v": 9.0,
+   "source": "estimate"
+  },
+  "clearance": {
+   "v": 4.4,
+   "source": "estimate"
+  },
+  "members": {
+   "v": "riveted built-up lattice columns and plate girders, concrete footings with impact guards",
+   "source": "estimate"
+  }
+ },
+ "photo_details": [
+  "Asphalt trench patches and utility cuts: rectangles of different age with glossy tar-sealed edges, crossing lane lines",
+  "Manhole and valve covers flush or slightly sunk, some inside tyre tracks, paint interrupted or repainted over them",
+  "Darkened oil band in lane centre, especially on the 10 m before stop bars; polished wheel tracks that reflect more",
+  "Crosswalk bars worn through along tyre paths; ghost traces of older ground-off markings",
+  "Steel-faced curb with rust stain and scrapes, gutter holding grit, leaves, cups and water near catch basins",
+  "Sidewalk flags with gum spots, cracks, different pour tones, metal cellar doors and tree pits",
+  "Signal poles cluttered with extras: conduit bands, control boxes, street-name, one-way and parking plates, slightly out of plumb",
+  "Curbside steam from an orange-and-white striped vent stack, wind-sheared and lit by nearby signs",
+  "Wet night: long vertical streak reflections of signals, tail lamps and signs, broken by asphalt aggregate",
+  "Roadway plates of rusty steel with asphalt ramps at the edges, clunking zones near construction barriers"
+ ],
+ "cg_mistakes": [
+  "European-style or US highway look: avoid painted centre line on a one-way avenue and avoid protruding cat's eyes",
+  "Perfectly uniform, clean, mirror-smooth asphalt and razor-fresh pure white paint (albedo above about 0.7)",
+  "Crosswalk bars oriented or spaced wrongly: 0.305 m wide at 0.914 m pitch, long axis along traffic",
+  "Curbs as sharp zero-thickness boxes; missing reveal, gutter, ramps and drain openings",
+  "Signals floating or identical: wrong lit order (red on top), all heads green at once on crossing streets, no pole hardware or backside"
+ ]
+}

@@ -13,6 +13,7 @@
   "layers": [
     {"id": "wet_road", "family": "road_reflection", "order": "reflective", "mode": "baked", "module": "wet_road", "depth": "geometry", "masks": ["puddle"], "requires": ["wetness"], "blur": "renderer"},
     {"id": "ripples", "family": "ripples", "order": "reflective", "mode": "baked", "module": "ripples", "depth": "geometry", "masks": ["puddle", "shelter"], "requires": ["wetness", "precip"], "blur": "none"},
+    {"id": "paint_film", "family": "surface_film", "order": "reflective", "mode": "baked", "module": "../Vehicle/materials", "depth": "geometry", "masks": ["text"], "requires": ["wetness"], "blur": "none", "note": "paint shader residue at 0.35 x wetness: film and water below 0.5 mm only; larger beads are the beads layer"},
     {"id": "beads", "family": "surface_water", "order": "transparent", "mode": "baked", "module": "beads", "depth": "geometry", "masks": ["shelter", "text"], "requires": ["wetness"], "blur": "renderer"},
     {"id": "streams", "family": "surface_streams", "order": "transparent", "mode": "baked", "module": "streams", "depth": "geometry", "masks": ["shelter", "text"], "requires": ["wetness", "precip"], "blur": "renderer"},
     {"id": "rain_near", "family": "rain_near", "order": "atmosphere", "mode": "baked", "module": "rain", "depth": [0.6, 5], "masks": ["depth", "shelter"], "requires": ["precip"], "blur": "geometry", "reduce_motion": "off"},

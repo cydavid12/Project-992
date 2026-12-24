@@ -34,7 +34,7 @@ def install(scene, haze_color=(.010, .0125, .017), scale_height=60.0, bloom=.045
         mix = N.new("ShaderNodeMix"); mix.data_type = "RGBA"
         ci = [s for s in mix.inputs if s.type == "RGBA"]
         L((1.0 - tr).s, mix.inputs[0]); L(rl.outputs["Image"], ci[0])
-        ci[1].default_value = (*haze_color, 1); ci[1].name
+        ci[1].default_value = (*haze_color, 1)
         mix.name = "haze"
         out = next(s for s in mix.outputs if s.type == "RGBA")
         gl = N.new("CompositorNodeGlare"); gl.name = "bloom"

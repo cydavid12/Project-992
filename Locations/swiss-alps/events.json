@@ -1,0 +1,424 @@
+{
+ "schema_version": 1,
+ "location": "swiss-alps",
+ "selection": {
+  "interval_s": [
+   60,
+   180
+  ],
+  "rare_first": true,
+  "alternate_ordinary": true,
+  "max_delay_s": 15,
+  "rare_per_visit": 1,
+  "major_spectacle_gap_s": 720,
+  "quiet_before_exit": {
+   "segment": "x1-southbound-tunnel",
+   "from_s": 300
+  },
+  "seeded": true
+ },
+ "events": [
+  {
+   "id": "gondola-overhead",
+   "class": "ordinary",
+   "anchors": [
+    {
+     "segment": "c1-sunny-saddle",
+     "window_s": [
+      279,
+      344
+     ],
+     "target": "cable:gondola"
+    }
+   ],
+   "duration_s": [
+    10,
+    14
+   ],
+   "weight": 3,
+   "cooldown_s": 900,
+   "exclusion_group": "sky",
+   "route_groups": [
+    "alps-c"
+   ],
+   "filters": {
+    "seasons": "all",
+    "weather": [
+     "sun_snowbanks",
+     "light_snow",
+     "cloud"
+    ],
+    "min_visibility_m": 400,
+    "min_sun_alt_deg": null,
+    "max_wind_mps": 14
+   },
+   "motion": {
+    "module": "layout.gondola_phase",
+    "t_overhead_after_start_s": 8.68,
+    "crossing_s": 494.0,
+    "cabin_speed_mps": 6.0,
+    "easing": "none"
+   },
+   "occluders": [
+    "terrain",
+    "trees"
+   ],
+   "sound": "cable_hum_soft",
+   "fallback": "omit"
+  },
+  {
+   "id": "distant-hikers",
+   "class": "ordinary",
+   "anchors": [
+    {
+     "segment": "d2-valley-run",
+     "window_s": [
+      800.0,
+      890.0
+     ],
+     "target": [
+      1010.0,
+      -95.0
+     ],
+     "marker": "trail_marker"
+    },
+    {
+     "segment": "d1-saddle-descent",
+     "window_s": [
+      1270.0,
+      1360.0
+     ],
+     "target": [
+      1480.0,
+      90.0
+     ],
+     "marker": "trail_marker"
+    }
+   ],
+   "duration_s": [
+    8,
+    8
+   ],
+   "weight": 3,
+   "cooldown_s": 900,
+   "exclusion_group": "people",
+   "route_groups": [
+    "alps-c"
+   ],
+   "filters": {
+    "seasons": "all",
+    "weather": [
+     "sun_snowbanks",
+     "cloud"
+    ],
+    "min_visibility_m": 600,
+    "min_sun_alt_deg": 2
+   },
+   "motion": {
+    "module": "World/people.plan_hikers",
+    "n": 2,
+    "winter_kit": "snowshoes and poles"
+   },
+   "occluders": [
+    "terrain",
+    "trees"
+   ],
+   "sound": null,
+   "fallback": "gondola-overhead"
+  },
+  {
+   "id": "snowplough-oncoming",
+   "class": "traffic",
+   "anchors": [
+    {
+     "segment": "a2-reservoir-gallery",
+     "window_s": [
+      850,
+      1100
+     ]
+    },
+    {
+     "segment": "d2-valley-run",
+     "window_s": [
+      300,
+      1500
+     ]
+    },
+    {
+     "segment": "d3-return-shelf",
+     "window_s": [
+      300,
+      1200
+     ]
+    }
+   ],
+   "duration_s": [
+    6,
+    12
+   ],
+   "weight": 2,
+   "cooldown_s": 1800,
+   "exclusion_group": "heavy_vehicle",
+   "route_groups": [
+    "alps-a",
+    "alps-c"
+   ],
+   "filters": {
+    "snow_depth_m_min": 0.1,
+    "weather": "any"
+   },
+   "motion": {
+    "kind": "snowplough",
+    "lane": "L1",
+    "speed_mps": 11,
+    "beacon": "steady 1 Hz sweep, no strobe",
+    "min_lateral_gap_m": 1.0
+   },
+   "occluders": [
+    "terrain"
+   ],
+   "sound": "plough_scrape",
+   "fallback": "ski-bus-oncoming"
+  },
+  {
+   "id": "ski-bus-oncoming",
+   "class": "traffic",
+   "anchors": [
+    {
+     "segment": "d2-valley-run",
+     "window_s": [
+      300,
+      1700
+     ]
+    },
+    {
+     "segment": "d3-return-shelf",
+     "window_s": [
+      300,
+      2600
+     ]
+    },
+    {
+     "segment": "b-alt-village",
+     "window_s": [
+      600,
+      850
+     ]
+    },
+    {
+     "segment": "c1-sunny-saddle",
+     "window_s": [
+      60,
+      500
+     ]
+    }
+   ],
+   "duration_s": [
+    5,
+    12
+   ],
+   "weight": 2,
+   "cooldown_s": 1200,
+   "exclusion_group": "heavy_vehicle",
+   "route_groups": [
+    "alps-a",
+    "alps-b",
+    "alps-c"
+   ],
+   "filters": {
+    "seasons": [
+     "winter",
+     "spring",
+     "autumn",
+     "summer"
+    ],
+    "weather": "any"
+   },
+   "motion": {
+    "kind": "coach",
+    "lane": "L1",
+    "speed_mps": 13,
+    "min_lateral_gap_m": 1.0,
+    "props": "ski box at rear in winter",
+    "livery": "plain, unbranded"
+   },
+   "occluders": [
+    "terrain",
+    "buildings"
+   ],
+   "sound": "bus_pass",
+   "fallback": "omit"
+  },
+  {
+   "id": "cyclist-uphill",
+   "class": "traffic",
+   "anchors": [
+    {
+     "segment": "d2-valley-run",
+     "window_s": [
+      250,
+      1500
+     ]
+    },
+    {
+     "segment": "d3-return-shelf",
+     "window_s": [
+      1400,
+      2300
+     ]
+    }
+   ],
+   "duration_s": [
+    8,
+    16
+   ],
+   "weight": 2,
+   "cooldown_s": 1200,
+   "exclusion_group": "slow_vehicle",
+   "route_groups": [
+    "alps-a",
+    "alps-c"
+   ],
+   "filters": {
+    "seasons": [
+     "summer"
+    ],
+    "weather": [
+     "sun_snowbanks",
+     "cloud"
+    ],
+    "min_sun_alt_deg": 2
+   },
+   "motion": {
+    "kind": "bicycle",
+    "lane": "L1",
+    "speed_mps": 4.2,
+    "note": "oncoming lane, climbing towards the saddle, so the ego car never has to overtake",
+    "min_lateral_gap_m": 1.5
+   },
+   "occluders": [
+    "terrain",
+    "trees"
+   ],
+   "sound": "none",
+   "fallback": "omit"
+  },
+  {
+   "id": "meadow-cattle",
+   "class": "ambient",
+   "anchors": [
+    {
+     "segment": "d2-valley-run",
+     "window_s": [
+      1200,
+      1900
+     ],
+     "target": [
+      1750,
+      -70
+     ]
+    },
+    {
+     "segment": "b-alt-village",
+     "window_s": [
+      400,
+      560
+     ],
+     "target": [
+      540,
+      60
+     ]
+    }
+   ],
+   "duration_s": [
+    10,
+    30
+   ],
+   "weight": 1,
+   "cooldown_s": 1500,
+   "exclusion_group": "wildlife",
+   "route_groups": [
+    "alps-b",
+    "alps-c"
+   ],
+   "filters": {
+    "seasons": [
+     "summer"
+    ],
+    "weather": "any"
+   },
+   "motion": {
+    "asset": "MISSING: no cattle model in World; play the bells only",
+    "fenced": true
+   },
+   "occluders": [
+    "terrain",
+    "chalets"
+   ],
+   "sound": "cowbells_far",
+   "fallback": "omit"
+  },
+  {
+   "id": "powder-slide",
+   "class": "rare",
+   "anchors": [
+    {
+     "segment": "c1-sunny-saddle",
+     "window_s": [
+      60,
+      330
+     ],
+     "target": "ridge:powder"
+    },
+    {
+     "segment": "d1-saddle-descent",
+     "window_s": [
+      0,
+      60
+     ],
+     "target": "ridge:powder"
+    }
+   ],
+   "duration_s": [
+    14,
+    16
+   ],
+   "chance": 0.04,
+   "weight": 0,
+   "cooldown_s": 8640,
+   "exclusion_group": "spectacle",
+   "route_groups": [
+    "alps-c"
+   ],
+   "filters": {
+    "seasons": [
+     "winter"
+    ],
+    "snow": "settled: at least 0.5 m and no snowfall in the last 30 min",
+    "weather": [
+     "sun_snowbanks"
+    ],
+    "min_visibility_m": 6000,
+    "min_sun_alt_deg": 1
+   },
+   "motion": {
+    "module": "layout.slide_front",
+    "release": [
+     -2520.0,
+     7420.0
+    ],
+    "distance_m": 3518,
+    "nearest_road_m": 1542,
+    "camera_shake": 0
+   },
+   "occluders": [
+    "foreground ridge",
+    "trees"
+   ],
+   "sound": "powder_rumble",
+   "sound_delay_s": 10.73,
+   "sound_delay_rule": "distance / 328 m/s, recomputed at release",
+   "fallback": "gondola-overhead"
+  }
+ ]
+}

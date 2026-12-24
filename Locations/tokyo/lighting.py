@@ -1,0 +1,157 @@
+"""Tokyo night light rig. Cool street lamps carry the silver paint, shopfronts spill warm light on the pavement,
+signs add small crimson and turquoise accents. Colour lives in the sources; there is no colour grade.
+
+Reads objects tagged obj['p992_light'] (local -Z = emission direction, obj['p992_size'] = (w, h) in metres).
+Without any tag it builds a stand-in rig on the same street plan so the effects can be previewed."""
+import math
+import bpy
+from mathutils import Matrix, Vector
+
+# kind: (linear RGB, watts, default size, spread deg, shows in reflections)
+# Signs and windows are off in reflections because their own emissive faces, with their real graphics, are what the wet road mirrors.
+KINDS = {
+    "street":         ((.80, .90, 1.00), 210.0, (.62, .26), 150, True),    # ~5000 K LED head, 8-9 m up
+    "shop":           ((1.00, .66, .36), 26.0, (2.4, 2.0), 160, False),    # ~3000 K interior spill
+    "vending":        ((.86, .95, 1.00), 7.0, (.9, 1.5), 150, False),
+    "sign_warm":      ((1.00, .70, .42), 7.0, (.7, 1.6), 160, False),
+    "sign_crimson":   ((1.00, .045, .06), 6.0, (.7, 1.6), 160, False),
+    "sign_turquoise": ((.06, .80, .72), 5.0, (.7, 1.6), 160, False),
+    "signal":         ((1.00, .03, .02), 2.2, (.28, .28), 120, False),
+    "tunnel":         ((1.00, .93, .82), 85.0, (1.3, .18), 165, True),
+}
+SIGNAL = {"red": (1.0, .03, .02), "amber": (1.0, .42, .03), "green": (.04, 1.0, .55)}   # Japanese green leans blue
+HAZE = (.0085, .0105, .0140)           # in-scattered sky glow used by Effects/fog.py
+CROWD_LIMIT = {"sign_crimson": 4, "sign_turquoise": 3}   # restraint: extra colour signs stay lit but cast no light
+
+
+def world():
+    """Low wet cloud lit from below by the city: slightly brighter and warmer at the horizon, never black, never blue."""
+    w = bpy.data.worlds.get("TK_NightSky") or bpy.data.worlds.new("TK_NightSky")
+    w.use_nodes = True
+    t = w.node_tree; t.nodes.clear()
+    tc = t.nodes.new("ShaderNodeTexCoord"); sep = t.nodes.new("ShaderNodeSeparateXYZ")
+    ramp = t.nodes.new("ShaderNodeValToRGB"); bg = t.nodes.new("ShaderNodeBackground")
+    t.links.new(tc.outputs["Generated"], sep.inputs[0]); t.links.new(sep.outputs[2], ramp.inputs[0])
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.0, (.0165, .0160, .0175, 1)
+    e[1].position, e[1].color = 1.0, (.0060, .0072, .0098, 1)
+    m = e.new(.22); m.color = (.0105, .0112, .0138, 1)
+    t.links.new(ramp.outputs[0], bg.inputs[0])
+    t.links.new(bg.outputs[0], t.nodes.new("ShaderNodeOutputWorld").inputs[0])
+    bpy.context.scene.world = w
+    return w
+
+
+def _collection():
+    c = bpy.data.collections.get("TK_Lighting")
+    if c is None:
+        c = bpy.data.collections.new("TK_Lighting"); bpy.context.scene.collection.children.link(c)
+    return c
+
+
+def _area(name, kind, matrix, size=None, scale=1.0):
+    col, watts, dsize, spread, gloss = KINDS[kind]
+    size = tuple(size) if size else dsize
+    d = bpy.data.lights.get(name) or bpy.data.lights.new(name, "AREA")
+    d.shape, d.size, d.size_y = "RECTANGLE", size[0], size[1]
+    d.color, d.spread = col, math.radians(spread)
+    ref = dsize[0] * dsize[1]
+    # large windows give more light, but never in full proportion to an oversized anchor
+    d.energy = watts * scale * min(max(size[0] * size[1] / ref, .4), 2.5) if kind not in ("street", "tunnel", "signal") else watts * scale
+    o = bpy.data.objects.get(name) or bpy.data.objects.new(name, d)
+    if o.name not in _collection().objects:
+        _collection().objects.link(o)
+    o.matrix_world = matrix
+    o.visible_camera = False
+    o.visible_glossy = gloss
+    o["p992_kind"] = kind
+    return o
+
+
+def _aim(loc, target):
+    q = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y")
+    return Matrix.Translation(loc) @ q.to_matrix().to_4x4()
+
+
+def _standin():
+    """Same street plan as the set: road x -2.4..6.2, building faces at -5.2 and +9.2."""
+    A = []
+    for i, y in enumerate((-22, 3, 28)):
+        A.append(("street", _aim((-3.0, y, 8.6), (-.9, y, 0)), None))
+    for y in (-10, 16):
+        A.append(("street", _aim((7.0, y, 8.6), (4.4, y, 0)), None))
+    for y in (-3.5, 9.0, 24.0):
+        A.append(("shop", _aim((-5.0, y, 1.6), (-2.0, y, .6)), (3.0, 2.2)))
+    A.append(("shop", _aim((9.0, 5.0, 1.6), (6, 5, .6)), (3.0, 2.2)))
+    A.append(("sign_crimson", _aim((-4.6, 14.0, 4.6), (-1, 9, 0)), None))
+    A.append(("sign_turquoise", _aim((8.6, 19.0, 5.2), (4, 14, 0)), None))
+    A.append(("signal", _aim((-2.6, 25.0, 5.2), (0, 0, .5)), None))
+    for y in range(63, 84, 6):
+        A.append(("tunnel", _aim((0, y, -1.8 + 5.2), (0, y, -4)), None))
+    return A
+
+
+def build(objects=None, scale=1.0, focus=(0.0, 0.0, 0.0)):
+    """Create or refresh the rig. Returns {kind: [light objects]}."""
+    objects = list(objects if objects is not None else bpy.data.objects)
+    world()
+    bpy.context.view_layer.update()
+    A = []
+    for o in objects:
+        k = o.get("p992_light")
+        if k in KINDS and not o.get("p992_kind"):
+            m = o.matrix_world.normalized()
+            sz = o.get("p992_size")
+            A.append((k, m, tuple(sz) if sz else None))
+    fallback = not A
+    if fallback:
+        A = _standin()
+    A.sort(key=lambda a: (a[1].translation - Vector(focus)).length)
+    out, used = {}, {}
+    for old in [o for o in _collection().objects if o.get("p992_kind")]:
+        bpy.data.objects.remove(old)
+    for k, m, sz in A:
+        n = used[k] = used.get(k, 0) + 1
+        if n > CROWD_LIMIT.get(k, 999):
+            continue
+        if not fallback:
+            m = m @ Matrix.Translation((0, 0, -.06))       # sit just in front of the lamp face
+        out.setdefault(k, []).append(_area(f"TK_Light_{k}_{n:02d}", k, m, sz, scale))
+    out["_fallback"] = fallback
+    return out
+
+
+def brake_glow(body, bar=(0.0, -.985, .905), width=1.55):
+    """Diffuse red spill of the light bar on lane paint. The bar's mirror streak comes from the LampRed geometry itself,
+    so this light is hidden from reflections."""
+    d = bpy.data.lights.get("P992_BrakeGlow") or bpy.data.lights.new("P992_BrakeGlow", "AREA")
+    d.shape, d.size, d.size_y, d.color, d.spread = "RECTANGLE", width, .04, (1.0, .028, .018), math.radians(170)
+    o = bpy.data.objects.get("P992_BrakeGlow") or bpy.data.objects.new("P992_BrakeGlow", d)
+    if o.name not in _collection().objects:
+        _collection().objects.link(o)
+    o.parent = body; o.location = bar
+    o.rotation_euler = (math.radians(-62), 0, 0)           # aims back and slightly down
+    o.visible_camera = o.visible_glossy = False
+    return o
+
+
+def update(tail=1.0, brake=0.0, signal="red"):
+    """Per frame: lamp levels 0..1 and signal colour. Also drives the LampRed material when the car library is loaded."""
+    level = .22 * tail + .78 * brake
+    g = bpy.data.lights.get("P992_BrakeGlow")
+    if g:
+        g.energy = 14.0 * level
+    m = bpy.data.materials.get("LampRed")
+    e = m.node_tree.nodes.get("Emission") if m and m.node_tree else None
+    if e:
+        e.inputs["Strength"].default_value = 26.0 * level
+    for o in _collection().objects:
+        if o.get("p992_kind") == "signal":
+            o.data.color = SIGNAL.get(signal, SIGNAL["red"])
+    return level
+
+
+def drive(track, frame):
+    """Read brake and signal from Locations/tokyo/signature.json (weather_fx.signature())."""
+    c = track["_c"]; r = track["frames"][min(max(frame - track["blender_start_frame"], 0), len(track["frames"]) - 1)]
+    return update(1.0, float(r[c["brake_lamp"]]), r[c["car_signal"]])

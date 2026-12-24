@@ -1,0 +1,427 @@
+{
+ "schema_version": 1,
+ "location": "swiss-alps",
+ "authority": "World/sky.py sky_state('swiss-alps', local_time, weather, seed, north_deg=180); the table below is a plausibility reference computed here",
+ "reference_place": {
+  "lat": 46.57,
+  "lon": 8.42,
+  "note": "generic central Alps, astronomical horizon; mountains hide the sun longer"
+ },
+ "reference_sun": {
+  "winter": [
+   {
+    "clock": "07:12",
+    "sun_alt_deg": -8.98,
+    "sun_az_deg": 110.52,
+    "band": "nautical",
+    "dir_to_sun_pack": [
+     -0.925,
+     0.3463,
+     -0.1561
+    ]
+   },
+   {
+    "clock": "07:36",
+    "sun_alt_deg": -5.17,
+    "sun_az_deg": 114.68,
+    "band": "civil",
+    "dir_to_sun_pack": [
+     -0.9049,
+     0.4159,
+     -0.0902
+    ]
+   },
+   {
+    "clock": "08:00",
+    "sun_alt_deg": -0.84,
+    "sun_az_deg": 118.93,
+    "band": "civil",
+    "dir_to_sun_pack": [
+     -0.8751,
+     0.4837,
+     -0.0147
+    ]
+   },
+   {
+    "clock": "08:24",
+    "sun_alt_deg": 2.32,
+    "sun_az_deg": 123.3,
+    "band": "golden",
+    "dir_to_sun_pack": [
+     -0.8351,
+     0.5485,
+     0.0405
+    ]
+   },
+   {
+    "clock": "08:48",
+    "sun_alt_deg": 5.55,
+    "sun_az_deg": 127.81,
+    "band": "golden",
+    "dir_to_sun_pack": [
+     -0.7863,
+     0.6102,
+     0.0967
+    ]
+   },
+   {
+    "clock": "09:12",
+    "sun_alt_deg": 8.66,
+    "sun_az_deg": 132.49,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.729,
+     0.6678,
+     0.1505
+    ]
+   },
+   {
+    "clock": "09:36",
+    "sun_alt_deg": 11.56,
+    "sun_az_deg": 137.36,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.6636,
+     0.7207,
+     0.2003
+    ]
+   }
+  ],
+  "spring": [
+   {
+    "clock": "07:12",
+    "sun_alt_deg": 6.16,
+    "sun_az_deg": 79.7,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9782,
+     -0.1777,
+     0.1072
+    ]
+   },
+   {
+    "clock": "07:36",
+    "sun_alt_deg": 10.19,
+    "sun_az_deg": 83.97,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9788,
+     -0.1033,
+     0.1769
+    ]
+   },
+   {
+    "clock": "08:00",
+    "sun_alt_deg": 14.29,
+    "sun_az_deg": 88.27,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9686,
+     -0.0293,
+     0.2468
+    ]
+   },
+   {
+    "clock": "08:24",
+    "sun_alt_deg": 18.4,
+    "sun_az_deg": 92.64,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9479,
+     0.0436,
+     0.3157
+    ]
+   },
+   {
+    "clock": "08:48",
+    "sun_alt_deg": 22.5,
+    "sun_az_deg": 97.12,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9167,
+     0.1145,
+     0.3827
+    ]
+   },
+   {
+    "clock": "09:12",
+    "sun_alt_deg": 26.57,
+    "sun_az_deg": 101.79,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.8755,
+     0.1827,
+     0.4473
+    ]
+   },
+   {
+    "clock": "09:36",
+    "sun_alt_deg": 30.57,
+    "sun_az_deg": 106.69,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.8248,
+     0.2473,
+     0.5085
+    ]
+   }
+  ],
+  "summer": [
+   {
+    "clock": "07:12",
+    "sun_alt_deg": 13.33,
+    "sun_az_deg": 70.72,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9185,
+     -0.3214,
+     0.2305
+    ]
+   },
+   {
+    "clock": "07:36",
+    "sun_alt_deg": 17.25,
+    "sun_az_deg": 74.74,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9214,
+     -0.2513,
+     0.2965
+    ]
+   },
+   {
+    "clock": "08:00",
+    "sun_alt_deg": 21.25,
+    "sun_az_deg": 78.77,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.9142,
+     -0.1815,
+     0.3624
+    ]
+   },
+   {
+    "clock": "08:24",
+    "sun_alt_deg": 25.31,
+    "sun_az_deg": 82.85,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.897,
+     -0.1125,
+     0.4275
+    ]
+   },
+   {
+    "clock": "08:48",
+    "sun_alt_deg": 29.41,
+    "sun_az_deg": 87.02,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.8699,
+     -0.0453,
+     0.4911
+    ]
+   },
+   {
+    "clock": "09:12",
+    "sun_alt_deg": 33.53,
+    "sun_az_deg": 91.35,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.8334,
+     0.0196,
+     0.5524
+    ]
+   },
+   {
+    "clock": "09:36",
+    "sun_alt_deg": 37.64,
+    "sun_az_deg": 95.89,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.7877,
+     0.0813,
+     0.6107
+    ]
+   }
+  ],
+  "autumn": [
+   {
+    "clock": "07:12",
+    "sun_alt_deg": -7.29,
+    "sun_az_deg": 97.23,
+    "band": "nautical",
+    "dir_to_sun_pack": [
+     -0.984,
+     0.1249,
+     -0.1269
+    ]
+   },
+   {
+    "clock": "07:36",
+    "sun_alt_deg": -3.22,
+    "sun_az_deg": 101.53,
+    "band": "civil",
+    "dir_to_sun_pack": [
+     -0.9783,
+     0.1996,
+     -0.0562
+    ]
+   },
+   {
+    "clock": "08:00",
+    "sun_alt_deg": 1.16,
+    "sun_az_deg": 105.88,
+    "band": "golden",
+    "dir_to_sun_pack": [
+     -0.9617,
+     0.2735,
+     0.0203
+    ]
+   },
+   {
+    "clock": "08:24",
+    "sun_alt_deg": 4.86,
+    "sun_az_deg": 110.3,
+    "band": "golden",
+    "dir_to_sun_pack": [
+     -0.9345,
+     0.3457,
+     0.0848
+    ]
+   },
+   {
+    "clock": "08:48",
+    "sun_alt_deg": 8.6,
+    "sun_az_deg": 114.85,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.8972,
+     0.4155,
+     0.1496
+    ]
+   },
+   {
+    "clock": "09:12",
+    "sun_alt_deg": 12.24,
+    "sun_az_deg": 119.56,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.8501,
+     0.4821,
+     0.212
+    ]
+   },
+   {
+    "clock": "09:36",
+    "sun_alt_deg": 15.71,
+    "sun_az_deg": 124.46,
+    "band": "day",
+    "dir_to_sun_pack": [
+     -0.7937,
+     0.5447,
+     0.2708
+    ]
+   }
+  ]
+ },
+ "snow_exposure": {
+  "rule": "sunlit fresh snow must render at 0.80-0.88 display-linear, never above 0.95; blue-channel clip check on every still",
+  "snow_albedo": [
+   0.84,
+   0.87,
+   0.9
+  ],
+  "packed_albedo": [
+   0.62,
+   0.66,
+   0.72
+  ],
+  "dirty_plough_edge_albedo": [
+   0.34,
+   0.33,
+   0.32
+  ],
+  "shadow_bias": "keep shadowed snow at 0.18-0.30 with visible texture"
+ },
+ "options": {
+  "day": {
+   "bands": [
+    "day",
+    "golden"
+   ],
+   "key": "sun over the saddle, long blue shadows, warm ridgelight",
+   "white_balance_k": 5600,
+   "car_lamps": {
+    "head": "drl",
+    "tail": 0.35
+   }
+  },
+  "twilight": {
+   "bands": [
+    "civil",
+    "nautical"
+   ],
+   "key": "pink ridge tops above blue valley; window light in the village",
+   "white_balance_k": 6200,
+   "car_lamps": {
+    "head": 1,
+    "tail": 1
+   }
+  },
+  "night": {
+   "bands": [
+    "astronomical",
+    "night"
+   ],
+   "key": "only when the user picks a night look; moon on snow, gallery lamps, chalet windows, no lit ski runs",
+   "white_balance_k": 4200,
+   "car_lamps": {
+    "head": 1,
+    "tail": 1
+   }
+  }
+ },
+ "practicals": {
+  "gallery_lamps": {
+   "pitch_m": 18,
+   "cct_k": 4000,
+   "lumens": 9000,
+   "on": "sun below 8 deg, fog, or snow; half output by day"
+  },
+  "village_lamps": {
+   "pitch_m": 28,
+   "cct_k": 2700,
+   "lumens": 3200,
+   "on": "sun below 0 deg"
+  },
+  "cabin_interior": {
+   "cct_k": 3000,
+   "on": "sun below 0 deg"
+  },
+  "link_tunnels": "World/tunnel.py lamps; shared dark middle unlit"
+ },
+ "seasonal": {
+  "winter": "ground bounce strong and cool (albedo 0.8)",
+  "spring": "patchy bounce, wet dark asphalt",
+  "summer": "green bounce, haze in the valley, turquoise water",
+  "autumn": "low sun, gold larch"
+ },
+ "weather": {
+  "light_snow": {
+   "visibility_m": 2200,
+   "flake_blur": "Effects owner"
+  },
+  "valley_fog": {
+   "visibility_m": 260,
+   "top_z": 40,
+   "note": "saddle stays above the fog; switchbacks climb out of it"
+  },
+  "cloud": {
+   "visibility_m": 14000
+  },
+  "sun_snowbanks": {
+   "visibility_m": 45000
+  }
+ }
+}

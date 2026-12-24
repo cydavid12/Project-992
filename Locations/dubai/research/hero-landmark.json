@@ -1,0 +1,423 @@
+{
+ "location": "dubai",
+ "topic": "hero-landmark",
+ "units": "metres, seconds, kelvin, linear RGB",
+ "complete": true,
+ "naming_note": "Brief asks for a recognizable tapering Burj Khalifa silhouette. Model the massing procedurally: no logos, media-show artwork, flags or signage.",
+ "burj_khalifa": {
+  "dimensions": {
+   "height_architectural_m": {
+    "value": 828,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa"
+   },
+   "height_tip_m": {
+    "value": 829.8,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa"
+   },
+   "top_occupied_floor_m": {
+    "value": 585.4,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa",
+    "note": "official page gives 584.5"
+   },
+   "floors_above_ground": {
+    "value": 154,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa",
+    "note": "plus 9 maintenance floors"
+   },
+   "spire_length_m": {
+    "value": 242.5,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa",
+    "note": "sources vary 242-244"
+   },
+   "coordinates_deg": {
+    "value": [
+     25.1972,
+     55.2742
+    ],
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa"
+   },
+   "tip_sway_m": {
+    "value": 1.5,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa",
+    "note": "do not animate; invisible from road"
+   },
+   "floor_to_floor_m": {
+    "value": 3.6,
+    "source": "estimate"
+   },
+   "base_wing_length_from_axis_m": {
+    "value": 65,
+    "source": "estimate"
+   },
+   "base_wing_width_m": {
+    "value": 24,
+    "source": "estimate"
+   },
+   "central_core_width_m": {
+    "value": 26,
+    "source": "estimate",
+    "note": "six-sided hub"
+   },
+   "slenderness_height_over_base_span": {
+    "value": 7.3,
+    "source": "estimate"
+   },
+   "spire_base_diameter_m": {
+    "value": 16,
+    "source": "estimate"
+   },
+   "spire_tip_diameter_m": {
+    "value": 1.2,
+    "source": "estimate"
+   }
+  },
+  "proportions": {
+   "plan": {
+    "value": "three wings at 120 deg around hexagonal core (Y plan), rounded/scalloped wing noses",
+    "source": "https://www.burjkhalifa.ae/en/the-tower/structures/",
+    "note": "nose rounding is an estimate"
+   },
+   "setback_count": {
+    "value": 27,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa",
+    "note": "some sources say 26"
+   },
+   "setback_order": {
+    "value": "one wing at a time, rising counterclockwise (seen from above)",
+    "source": "https://architecturalrecord.com/articles/11017-burj-khalifa"
+   },
+   "silhouette_envelope_half_width_m_by_height": {
+    "value": [
+     [
+      0,
+      65
+     ],
+     [
+      100,
+      52
+     ],
+     [
+      200,
+      43
+     ],
+     [
+      300,
+      34
+     ],
+     [
+      400,
+      25
+     ],
+     [
+      500,
+      18
+     ],
+     [
+      585,
+      13
+     ],
+     [
+      640,
+      8
+     ],
+     [
+      740,
+      4
+     ],
+     [
+      828,
+      0.6
+     ]
+    ],
+    "source": "estimate"
+   },
+   "tier_heights_m_range": {
+    "value": [
+     15,
+     40
+    ],
+    "source": "estimate"
+   },
+   "asymmetry": {
+    "value": "the three wings must end at different heights at any instant; left and right edges never mirror",
+    "source": "estimate"
+   }
+  },
+  "structure_and_facade": {
+   "structure": {
+    "value": "buttressed core: central hexagonal core braced by three wings; reinforced concrete with steel spire",
+    "source": "https://www.som.com/projects/burj-khalifa/"
+   },
+   "cladding": {
+    "value": "reflective glazing, aluminium and textured stainless spandrels, vertical stainless tubular fins",
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa"
+   },
+   "glass_panel_count": {
+    "value": 26000,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa"
+   },
+   "cladding_area_m2": {
+    "value": 142000,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa"
+   },
+   "mechanical_band_interval_floors": {
+    "value": 30,
+    "source": "estimate",
+    "note": "darker louvred bands, about every 100-110 m, 2 floors tall"
+   },
+   "fin_spacing_m": {
+    "value": 1.4,
+    "source": "estimate"
+   },
+   "fin_diameter_m": {
+    "value": 0.15,
+    "source": "estimate"
+   },
+   "glass_base_color_linear": {
+    "value": [
+     0.16,
+     0.2,
+     0.25
+    ],
+    "source": "estimate"
+   },
+   "glass_roughness": {
+    "value": 0.06,
+    "source": "estimate"
+   },
+   "glass_ior": {
+    "value": 1.52,
+    "source": "estimate"
+   },
+   "glass_pane_normal_jitter_deg": {
+    "value": 0.25,
+    "source": "estimate"
+   },
+   "spandrel_metal_color_linear": {
+    "value": [
+     0.55,
+     0.56,
+     0.57
+    ],
+    "source": "estimate"
+   },
+   "spandrel_metallic": {
+    "value": 1.0,
+    "source": "estimate"
+   },
+   "spandrel_roughness": {
+    "value": 0.35,
+    "source": "estimate"
+   },
+   "band_color_linear": {
+    "value": [
+     0.09,
+     0.09,
+     0.095
+    ],
+    "source": "estimate"
+   },
+   "dust_tint_low_floors_linear": {
+    "value": [
+     0.45,
+     0.36,
+     0.24
+    ],
+    "source": "estimate"
+   }
+  },
+  "night_lighting": {
+   "base_scheme": {
+    "value": "architectural wash from uplights on curtain wall and setback terraces",
+    "source": "https://www.architecturalrecord.com/articles/7650-burj-khalifa"
+   },
+   "current_fixtures": {
+    "value": "addressable RGBW, debut 2024-12-01",
+    "source": "https://www.emaar.com/en/press-release-listing/burj-khalifas-facade-gets-a-dazzling-lighting-overhaul",
+    "note": "use only the plain white everyday state"
+   },
+   "window_side_led_strips": {
+    "value": "small LEDs along window sides form a media display",
+    "source": "https://gulfnews.com/uae/how-burj-khalifa-puts-on-its-stellar-light-shows-1.61074857",
+    "note": "leave show content off"
+   },
+   "strobes_count": {
+    "value": 868,
+    "source": "https://en.wikipedia.org/wiki/Burj_Khalifa",
+    "note": "celebration only; off during the drive"
+   },
+   "vertical_fin_wash_cct_k": {
+    "value": 4000,
+    "source": "estimate"
+   },
+   "interior_window_cct_k": {
+    "value": [
+     2700,
+     4000
+    ],
+    "source": "estimate"
+   },
+   "lit_window_fraction": {
+    "value": 0.3,
+    "source": "estimate"
+   },
+   "window_emission_linear": {
+    "value": [
+     1.0,
+     0.62,
+     0.32
+    ],
+    "source": "estimate"
+   },
+   "wash_color_linear": {
+    "value": [
+     0.85,
+     0.9,
+     1.0
+    ],
+    "source": "estimate"
+   },
+   "facade_luminance_cd_m2": {
+    "value": [
+     5,
+     20
+    ],
+    "source": "estimate"
+   },
+   "crown_spire_luminance_cd_m2": {
+    "value": [
+     20,
+     60
+    ],
+    "source": "estimate"
+   },
+   "obstruction_light_color_linear": {
+    "value": [
+     1.0,
+     0.02,
+     0.0
+    ],
+    "source": "estimate",
+    "note": "red aviation lights at tip and intervals; type/flash not verified"
+   },
+   "obstruction_flash_period_s": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "dusk_floor_by_floor_ramp_s": {
+    "value": 90,
+    "source": "estimate",
+    "note": "brief: tower lights appear floor by floor; stagger per floor with random per-window offsets"
+   }
+  }
+ },
+ "road_appearance": {
+  "distance_from_sheikh_zayed_road_corridor_m": {
+   "value": [
+    900,
+    2800
+   ],
+   "source": "estimate",
+   "note": "derived roughly from coordinates; not measured along the real road"
+  },
+  "first_sighting_distance_m": {
+   "value": 25000,
+   "source": "estimate",
+   "note": "desert approach: pale needle above horizon; actual visibility depends on haze"
+  },
+  "angular_height_deg": {
+   "value": {
+    "25000": 1.9,
+    "10000": 4.7,
+    "3000": 15.4,
+    "1200": 34.7
+   },
+   "source": "estimate",
+   "note": "atan(828/d), geometry from sourced height"
+  },
+  "placement": {
+   "value": "set to one side of the carriageway, over lower foreground towers; base hidden by buildings and viaducts; swings slowly with bends",
+   "source": "estimate"
+  },
+  "haze_extinction_per_m": {
+   "value": {
+    "clear": 8e-05,
+    "high_haze": 0.00018,
+    "blown_dust": 0.0006
+   },
+   "source": "estimate"
+  },
+  "haze_color_linear": {
+   "value": [
+    0.62,
+    0.52,
+    0.38
+   ],
+   "source": "estimate"
+  },
+  "haze_scale_height_m": {
+   "value": 350,
+   "source": "estimate",
+   "note": "base washes out more than the upper shaft"
+  },
+  "dust_visibility_reference_m": {
+   "value": 3000,
+   "source": "https://www.khaleejtimes.com/uae/transport/motorists-warned-of-poor-visibility-on-uae-roads",
+   "note": "UAE warnings of dust cutting visibility below this; general, not this road"
+  }
+ },
+ "secondary_landmarks_on_corridor": {
+  "emirates_towers": {
+   "heights_m": {
+    "value": [
+     355,
+     309
+    ],
+    "source": "https://en.wikipedia.org/wiki/Emirates_Towers"
+   },
+   "floors": {
+    "value": [
+     56,
+     54
+    ],
+    "source": "https://en.wikipedia.org/wiki/Emirates_Towers"
+   },
+   "form": {
+    "value": "pair of slender triangular-plan towers with sharp sloped crowns, silver aluminium and reflective glass",
+    "source": "estimate"
+   },
+   "note": "optional; simplify, no logos"
+  },
+  "torus_museum": {
+   "height_m": {
+    "value": 77,
+    "source": "https://www.autodesk.com/design-make/articles/museum-of-the-future"
+   },
+   "form": {
+    "value": "stainless-clad torus with elliptical void on a green mound",
+    "source": "https://www.autodesk.com/design-make/articles/museum-of-the-future",
+    "note": "mound and proportions estimate"
+   },
+   "note": "optional; do NOT copy its calligraphy, use no lettering"
+  }
+ },
+ "photographed_details": [
+  "Aerial perspective graded by height: lower third milky tan, upper shaft crisper, spire almost dissolving into bright sky",
+  "One narrow vertical sun glint running up a wing, broken at each setback, while adjacent facets stay dark blue-grey",
+  "Slightly different reflection per glass pane and per tier (normal jitter), so it never reads as one smooth mirror",
+  "Darker horizontal mechanical bands interrupting the fine vertical fin texture",
+  "Setback terraces throwing small hard shadows and catching warm light on their edges",
+  "At sunset the top stays gold-orange after the streets and lower floors are in shadow",
+  "At dusk, irregular warm windows against cooler white vertical lines and a few blinking red points",
+  "Partial occlusion by nearer towers, viaducts, gantries and light poles, with parallax slower than everything else",
+  "Telephoto-free framing: from the chase camera the verticals converge gently and the tip often leaves frame when close"
+ ],
+ "common_cg_mistakes": [
+  "Smooth tapered cone or mirrored symmetric spikes instead of staggered asymmetric three-wing setbacks",
+  "Wrong scale: too close or too wide, or same haze as foreground so it looks like a miniature",
+  "Perfect chrome mirror glass with no pane variation, bands or fins",
+  "Every window lit uniformly, saturated rainbow facade, or heavy bloom at night",
+  "Placing it at the end of a dead-straight road axis, standing alone on flat sand with no surrounding city",
+  "Fin geometry modelled at sub-pixel size from far away, causing aliasing and shimmer; use normal/roughness texture at distance"
+ ]
+}

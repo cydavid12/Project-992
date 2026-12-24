@@ -1,0 +1,252 @@
+{
+ "schema": "p992.lighting/1",
+ "location": "tokyo",
+ "units": "metres, seconds, kelvin, lumens; linear Rec.709 colour",
+ "owner_note": "Fixture build and render lamps belong to lighting.py and set.py. These are route-level targets.",
+ "scheduled_band": "night",
+ "exposure": {
+  "reference_ev100": 4.5,
+  "max_change_per_s_ev": 0.25,
+  "rule": "Hold exposure through the signal stop; adapt by at most 0.6 EV in the tunnel. Silver paint must read lighter than the road.",
+  "tunnel_ev_offset": -0.3
+ },
+ "options": {
+  "night": {
+   "eligible": "scheduled slot and manual visits after nautical dusk",
+   "sky_linear": [0.0035, 0.0045, 0.0075],
+   "horizon_glow_linear": [0.03, 0.022, 0.016],
+   "moon": "by phase, only in dry_clear, below 0.25 lux",
+   "street_lux": [8, 18],
+   "skyline_window_ratio": {
+    "at_2136": 0.45,
+    "at_2400": 0.22
+   }
+  },
+  "twilight": {
+   "eligible": "manual visits only, sun -8 to -1 degrees",
+   "sky_linear": [0.05, 0.075, 0.14],
+   "horizon_glow_linear": [0.28, 0.16, 0.09],
+   "street_lux": [8, 18],
+   "fixtures": "all on",
+   "skyline_window_ratio": 0.6
+  },
+  "day": {
+   "eligible": "manual visits only, sun above -1 degrees",
+   "sky": "shared sky model at latitude 35.7",
+   "sun": "shared sky model; overcast for both rain states",
+   "fixtures": "street lamps off, tunnel lamps on, shop interiors at 20 percent visual weight",
+   "skyline_window_ratio": 0.0
+  }
+ },
+ "seasonal": {
+  "winter": {
+   "sky": "clear dark sky, low haze",
+   "haze_density_factor": 0.6,
+   "glow_warmth": 0.9
+  },
+  "spring": {
+   "sky": "light haze",
+   "haze_density_factor": 1.0,
+   "glow_warmth": 1.0
+  },
+  "rainy": {
+   "sky": "low lit cloud",
+   "haze_density_factor": 1.5,
+   "glow_warmth": 1.1
+  },
+  "summer": {
+   "sky": "humid haze, warm horizon glow",
+   "haze_density_factor": 1.4,
+   "glow_warmth": 1.15
+  },
+  "autumn": {
+   "sky": "clear, some fast cloud",
+   "haze_density_factor": 0.8,
+   "glow_warmth": 1.0
+  }
+ },
+ "weather_modifiers": {
+  "light_rain": {
+   "road_roughness": [0.08, 0.32],
+   "reflection_break": "texture, drains and patches",
+   "glow_radius_factor": 1.2
+  },
+  "heavy_rain": {
+   "road_roughness": [0.05, 0.4],
+   "reflection_break": "ripple rings and flow lines",
+   "glow_radius_factor": 1.5
+  },
+  "recently_wet": {
+   "road_roughness": [0.12, 0.5],
+   "reflection_break": "dry wheel tracks",
+   "glow_radius_factor": 1.05
+  },
+  "dry_clear": {
+   "road_roughness": [0.45, 0.7],
+   "reflection_break": "none, soft sheen only",
+   "glow_radius_factor": 0.9
+  }
+ },
+ "fixtures": [
+  {
+   "id": "exp_lamp",
+   "kind": "LED road lamp",
+   "colour_temp_k": 5000,
+   "lumens": 12000,
+   "where": "elevated segments, left parapet",
+   "spacing_m": 35,
+   "height_m": 10,
+   "cutoff": "full"
+  },
+  {
+   "id": "ribbon_strip",
+   "kind": "parapet strip",
+   "colour_temp_k": 4300,
+   "lumens": 900,
+   "where": "concrete ribbons, both walls",
+   "spacing_m": 8,
+   "height_m": 0.9
+  },
+  {
+   "id": "street_lamp",
+   "kind": "LED street lamp",
+   "colour_temp_k": 4000,
+   "lumens": 6500,
+   "where": "lantern street and final approach, left kerb",
+   "spacing_m": 25,
+   "height_m": 7
+  },
+  {
+   "id": "shopfront",
+   "kind": "window spill",
+   "colour_temp_k": 2900,
+   "lumens": 2500,
+   "where": "both sides, 40 percent of fronts dark",
+   "spacing_m": 6
+  },
+  {
+   "id": "vending",
+   "kind": "vending panel",
+   "colour_temp_k": 5600,
+   "lumens": 700,
+   "where": "grouped in twos and threes, abstract product shapes"
+  },
+  {
+   "id": "sign_crimson",
+   "kind": "abstract sign",
+   "colour_temp_k": null,
+   "lumens": 900,
+   "where": "at most one per 40 m",
+   "linear_rgb": [0.85, 0.035, 0.06]
+  },
+  {
+   "id": "sign_turquoise",
+   "kind": "abstract sign",
+   "colour_temp_k": null,
+   "lumens": 700,
+   "where": "at most one per 60 m",
+   "linear_rgb": [0.03, 0.55, 0.55]
+  },
+  {
+   "id": "warehouse_flood",
+   "kind": "wall flood",
+   "colour_temp_k": 2200,
+   "lumens": 5000,
+   "where": "canal circuit, right side",
+   "spacing_m": 45,
+   "height_m": 8
+  },
+  {
+   "id": "quay_lamp",
+   "kind": "post lamp",
+   "colour_temp_k": 2700,
+   "lumens": 1800,
+   "where": "canal circuit, left railing",
+   "spacing_m": 22,
+   "height_m": 3.2
+  },
+  {
+   "id": "underbridge_batten",
+   "kind": "sealed batten",
+   "colour_temp_k": 4000,
+   "lumens": 3200,
+   "where": "both walls under every rail bridge",
+   "spacing_m": 5
+  },
+  {
+   "id": "train_window",
+   "kind": "carriage window band",
+   "colour_temp_k": 4500,
+   "lumens": null,
+   "where": "trains",
+   "luminance_cd_m2": 350
+  },
+  {
+   "id": "tunnel_tile_lamp",
+   "kind": "cove lamp pair",
+   "colour_temp_k": 4200,
+   "lumens": 4200,
+   "where": "final tunnel y 60..84",
+   "spacing_m": 6,
+   "height_m": 4.6
+  },
+  {
+   "id": "entry_tile_lamp",
+   "kind": "cove lamp pair",
+   "colour_temp_k": 4800,
+   "lumens": 4200,
+   "where": "entry bore 60..190 m",
+   "spacing_m": 8,
+   "height_m": 4.6
+  }
+ ],
+ "colour_budget": {
+  "cool_road": 0.55,
+  "warm_window": 0.35,
+  "crimson_and_turquoise": 0.1,
+  "frame_dark_share_min": 0.45
+ },
+ "occlusion_rules": [
+  "Sign and lamp light is blocked by bridge decks, awnings and walls: use shadow-casting lamps or limit their range; nothing shines through the bridge.",
+  "Storefront lamps cast umbrella shadows on the pavement.",
+  "No fixture blinks faster than 1 Hz; no full-frame flash."
+ ],
+ "signature_timeline": [
+  {
+   "t_s": [0, 0.3],
+   "what": "street lamps and shop spill; brake strip off, tail strip on"
+  },
+  {
+   "t_s": [0.3, 10.9],
+   "what": "brake lamps on; red stretches over wet paint in front of the camera"
+  },
+  {
+   "t_s": [5, 10],
+   "what": "train window band crosses above the wing; moving pale strips on the road, about 1.05 s per car"
+  },
+  {
+   "t_s": [10.6, 26],
+   "what": "green signal reflection replaces red"
+  },
+  {
+   "t_s": [17.1, 17.9],
+   "what": "rail bridge battens, first quick sweep"
+  },
+  {
+   "t_s": [18.4, 20.4],
+   "what": "tile lamps sweep nose to tail every 0.39 s"
+  },
+  {
+   "t_s": [20.4, 24.0],
+   "what": "dark section; tail strip and plate lamps are the main sources, tile lamps fade behind"
+  },
+  {
+   "t_s": [24.0, 26.0],
+   "what": "Nocturne arches: alternating narrow cold strips, owned by Nocturne from y=130"
+  }
+ ],
+ "transitions": {
+  "entry": "New York tile lamps 4000 K to Tokyo 4800 K across the dark section",
+  "exit": "4200 K tile, dark 56 m, then Nocturne"
+ }
+}

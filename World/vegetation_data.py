@@ -110,10 +110,12 @@ PALETTES = {
 }
 
 
+_FALLBACK = {"sparse": ("sparse", "autumn"), "fresh": ("fresh", "leaf"), "bloom": ("bloom", "leaf"), "bare": ("bare", "sparse")}
+
+
 def palette(species, state):
-    for key in (species, species.split("_")[0], "default"):
-        if (key, state) in PALETTES:
-            return PALETTES[key, state]
-        if key != "default" and (key, "leaf") in PALETTES and state in ("fresh", "bloom") and ("default", state) not in PALETTES:
-            return PALETTES[key, "leaf"]
-    return PALETTES["default", "leaf"]
+    for st in _FALLBACK.get(state, (state,)):
+        for key in (species, species.split("_")[0]):
+            if (key, st) in PALETTES:
+                return PALETTES[key, st]
+    return PALETTES.get(("default", state), PALETTES["default", "leaf"])

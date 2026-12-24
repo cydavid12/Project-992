@@ -1,0 +1,466 @@
+{
+ "location": "dubai",
+ "topic": "road-standards",
+ "basis": "RTA/Abu Dhabi design and marking manuals were not retrievable; all dimensions are estimates from common Gulf/AASHTO-style freeway practice unless a URL is given.",
+ "units": "metres, seconds, kelvin, linear RGB",
+ "traffic": {
+  "drive_side": {
+   "value": "right",
+   "source": "https://www.dubizzle.com/blog/cars/road-markings-uae/",
+   "note": "Brief line 'Keep right'; UAE drives on the right (general knowledge; the cited page covers markings)."
+  },
+  "driver_seat": {
+   "value": "left",
+   "source": "estimate"
+  },
+  "szr_speed_limit_kmh": {
+   "value": 120,
+   "source": "https://thenationalnews.com/news/uae/2026/12/18/speed-limit-of-130kph-on-sheikh-zayed-road-dubai-to-update-rules-as-buffer-removed",
+   "note": "Posted limit before March 2027 change; changes to 130/110 by section from 1 Mar 2027."
+  },
+  "render_cruise_speed_mps": {
+   "value": 30.5,
+   "source": "estimate"
+  }
+ },
+ "cross_section": {
+  "lane_width_m": {
+   "value": 3.65,
+   "source": "estimate",
+   "note": "Also used by the Gulf manuals by reputation; unverified."
+  },
+  "lanes_per_direction_desert": {
+   "value": 4,
+   "source": "estimate"
+  },
+  "lanes_per_direction_corridor": {
+   "value": 6,
+   "source": "https://gulfnews.com/uae/transport/dubai-adds-7th-lane-to-sheikh-zayed-road-easing-traffic-for-14000-vehicleshour-1.500263156",
+   "note": "Source reports a 7th lane added on a section of Sheikh Zayed Road; 6 is a render choice (estimate)."
+  },
+  "lanes_per_direction_flyover": {
+   "value": 2,
+   "source": "estimate"
+  },
+  "lanes_tunnel": {
+   "value": 3,
+   "source": "estimate"
+  },
+  "outer_hard_shoulder_m": {
+   "value": 3.0,
+   "source": "estimate"
+  },
+  "median_shoulder_m": {
+   "value": 1.2,
+   "source": "estimate"
+  },
+  "median_barrier_offset_total_m": {
+   "value": 3.0,
+   "source": "estimate",
+   "note": "Two inner shoulders plus 0.6 m barrier."
+  },
+  "verge_sand_m": {
+   "value": [
+    3.0,
+    8.0
+   ],
+   "source": "estimate"
+  },
+  "crossfall_percent": {
+   "value": 2.0,
+   "source": "estimate"
+  },
+  "ramp_lane_width_m": {
+   "value": 4.0,
+   "source": "estimate"
+  },
+  "gore_chevron_spacing_m": {
+   "value": 3.0,
+   "source": "estimate"
+  }
+ },
+ "markings": {
+  "lane_line": {
+   "colour": {
+    "value": "white",
+    "source": "https://www.dubizzle.com/blog/cars/road-markings-uae/"
+   },
+   "width_m": {
+    "value": 0.15,
+    "source": "estimate"
+   },
+   "dash_m": {
+    "value": 3.0,
+    "source": "estimate"
+   },
+   "gap_m": {
+    "value": 9.0,
+    "source": "estimate"
+   },
+   "thickness_m": {
+    "value": 0.003,
+    "source": "estimate"
+   }
+  },
+  "outer_edge_line": {
+   "colour": {
+    "value": "white",
+    "source": "estimate"
+   },
+   "width_m": {
+    "value": 0.2,
+    "source": "estimate"
+   },
+   "rumble_note": {
+    "value": "audible edge line ribs 0.05 m wide at 0.3 m pitch",
+    "source": "estimate"
+   }
+  },
+  "median_edge_line": {
+   "colour": {
+    "value": "yellow",
+    "source": "estimate",
+    "note": "UAE pages confirm yellow centre lines; use on median edge of divided highway."
+   },
+   "width_m": {
+    "value": 0.2,
+    "source": "estimate"
+   }
+  },
+  "offside_of_lane_drop_dash": {
+   "dash_m": {
+    "value": 1.0,
+    "source": "estimate"
+   },
+   "gap_m": {
+    "value": 3.0,
+    "source": "estimate"
+   },
+   "width_m": {
+    "value": 0.3,
+    "source": "estimate"
+   }
+  },
+  "white_linear_rgb": {
+   "value": [
+    0.62,
+    0.62,
+    0.59
+   ],
+   "source": "estimate"
+  },
+  "yellow_linear_rgb": {
+   "value": [
+    0.62,
+    0.38,
+    0.03
+   ],
+   "source": "estimate"
+  },
+  "retroreflective_roughness": {
+   "value": 0.55,
+   "source": "estimate"
+  }
+ },
+ "reflective_studs": {
+  "size_m": {
+   "value": [
+    0.1,
+    0.1,
+    0.018
+   ],
+   "source": "estimate"
+  },
+  "spacing_on_lane_line_m": {
+   "value": 12.0,
+   "source": "estimate",
+   "note": "One per dash cycle, mid-gap."
+  },
+  "colours_seen_from_driver": {
+   "value": {
+    "lane_lines": "white",
+    "median_edge": "amber",
+    "outer_edge": "red",
+    "ramp_gore": "green"
+   },
+   "source": "estimate",
+   "note": "British-style convention; verify."
+  },
+  "emissive": {
+   "value": "none; retroreflect headlights only",
+   "source": "estimate"
+  }
+ },
+ "kerbs_barriers_drainage": {
+  "median_barrier": {
+   "type": {
+    "value": "precast/slip-formed concrete safety shape",
+    "source": "estimate"
+   },
+   "height_m": {
+    "value": 1.07,
+    "source": "estimate"
+   },
+   "base_width_m": {
+    "value": 0.6,
+    "source": "estimate"
+   },
+   "top_width_m": {
+    "value": 0.2,
+    "source": "estimate"
+   },
+   "segment_joint_m": {
+    "value": 6.0,
+    "source": "estimate"
+   },
+   "linear_rgb": {
+    "value": [
+     0.42,
+     0.37,
+     0.29
+    ],
+    "source": "estimate"
+   }
+  },
+  "outer_guardrail": {
+   "type": {
+    "value": "galvanised W-beam",
+    "source": "estimate"
+   },
+   "top_height_m": {
+    "value": 0.75,
+    "source": "estimate"
+   },
+   "post_spacing_m": {
+    "value": 2.0,
+    "source": "estimate"
+   },
+   "metalness": {
+    "value": 1.0,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.45,
+    "source": "estimate"
+   }
+  },
+  "noise_wall": {
+   "height_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "panel_width_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "style": {
+    "value": "sand-coloured precast panels between steel posts, occasional tinted clear top strip",
+    "source": "estimate"
+   }
+  },
+  "kerb": {
+   "height_m": {
+    "value": 0.15,
+    "source": "estimate"
+   },
+   "unit_length_m": {
+    "value": 0.9,
+    "source": "estimate"
+   },
+   "linear_rgb": {
+    "value": [
+     0.38,
+     0.34,
+     0.27
+    ],
+    "source": "estimate"
+   },
+   "painted": {
+    "value": "city frontage only; black/white or yellow alternating units; none along the open freeway",
+    "source": "estimate"
+   }
+  },
+  "bridge_parapet_height_m": {
+   "value": 1.1,
+   "source": "estimate"
+  },
+  "gully_grate_m": {
+   "value": [
+    0.6,
+    0.3
+   ],
+   "source": "estimate",
+   "note": "Sparse; at kerbed sections, about every 25 m."
+  },
+  "tunnel_clear_height_m": {
+   "value": 5.8,
+   "source": "estimate"
+  }
+ },
+ "lighting": {
+  "pole_height_m": {
+   "value": 16.0,
+   "source": "estimate"
+  },
+  "pole_spacing_m": {
+   "value": 45.0,
+   "source": "estimate"
+  },
+  "placement": {
+   "value": "twin-arm masts in median on the corridor, single-sided or none on open desert",
+   "source": "estimate"
+  },
+  "lamp_cct_k": {
+   "value": 4000,
+   "source": "estimate",
+   "note": "LED; a few older sodium 2100 K areas optional."
+  },
+  "tunnel_lamp_cct_k": {
+   "value": 5000,
+   "source": "estimate",
+   "note": "Brief asks for cooler overhead lamps inside tunnel."
+  },
+  "sun_cct_low_k": {
+   "value": 3200,
+   "source": "estimate",
+   "note": "Sunset window 16:48-19:12."
+  },
+  "sky_dusk_cct_k": {
+   "value": 9000,
+   "source": "estimate"
+  }
+ },
+ "signs": {
+  "system": {
+   "value": "British-influenced; bilingual Arabic (Naskh) above/beside English (Transport-like)",
+   "source": "https://en.wikipedia.org/wiki/Road_signs_in_the_United_Arab_Emirates"
+  },
+  "guide_colours": {
+   "value": {
+    "between_emirates": "blue",
+    "within_emirate": "green",
+    "local_places": "brown"
+   },
+   "source": "https://en.wikipedia.org/wiki/Road_signs_in_the_United_Arab_Emirates"
+  },
+  "gantry_blue_linear_rgb": {
+   "value": [
+    0.01,
+    0.08,
+    0.3
+   ],
+   "source": "estimate"
+  },
+  "gantry_green_linear_rgb": {
+   "value": [
+    0.0,
+    0.14,
+    0.06
+   ],
+   "source": "estimate"
+  },
+  "warning": {
+   "value": "white triangle, red border",
+   "source": "estimate"
+  },
+  "speed_limit": {
+   "value": "white disc, red ring, black numerals",
+   "source": "estimate",
+   "note": "British-style; diameter 0.9 m on freeway."
+  },
+  "speed_disc_diameter_m": {
+   "value": 0.9,
+   "source": "estimate"
+  },
+  "gantry_clearance_m": {
+   "value": 5.8,
+   "source": "estimate"
+  },
+  "overhead_panel_size_m": {
+   "value": [
+    5.0,
+    2.6
+   ],
+   "source": "estimate"
+  },
+  "text_cap_height_m": {
+   "value": 0.4,
+   "source": "estimate"
+  },
+  "advance_exit_distances_m": {
+   "value": [
+    2000,
+    1000,
+    500
+   ],
+   "source": "estimate"
+  },
+  "signals": {
+   "value": "vertical three-aspect black heads on mast arms; only at surface streets, never on the freeway",
+   "source": "estimate"
+  },
+  "content_rule": {
+   "value": "Use invented or plain geographic legends and arrows; no operator logos, falcon shield artwork or toll brand.",
+   "source": "estimate"
+  }
+ },
+ "pavement": {
+  "material": {
+   "value": "dense dark asphalt wearing course, fine aggregate, polished wheel tracks",
+   "source": "estimate"
+  },
+  "asphalt_linear_rgb": {
+   "value": [
+    0.045,
+    0.042,
+    0.038
+   ],
+   "source": "estimate"
+  },
+  "roughness_wheel_track": {
+   "value": 0.62,
+   "source": "estimate"
+  },
+  "roughness_between": {
+   "value": 0.78,
+   "source": "estimate"
+  },
+  "aggregate_size_m": {
+   "value": 0.012,
+   "source": "estimate"
+  },
+  "wheel_track_offset_from_lane_centre_m": {
+   "value": 0.85,
+   "source": "estimate"
+  },
+  "sand_dust_linear_rgb": {
+   "value": [
+    0.45,
+    0.31,
+    0.17
+   ],
+   "source": "estimate"
+  },
+  "bridge_expansion_joint_width_m": {
+   "value": 0.08,
+   "source": "estimate"
+  }
+ },
+ "photographic_details": [
+  "Thin ribbons of pale sand drifting across lanes, banked in wedges against barrier bases and fading to clean in the wheel tracks.",
+  "Wheel tracks darker and slightly glossier than lane centres, with a faint central oil stripe and black tyre scuffs near exit gores.",
+  "Sharp white and yellow lines with small studs that only flare when headlights or low sun hit them.",
+  "Bilingual overhead gantry signs with weathered galvanised trusses, dust on the upper ledges and a dull grey sign back on the opposing side.",
+  "Precast barrier joints every few metres with dust streaks, scrape marks and small tonal differences between segments.",
+  "Warm haze that lifts blacks and desaturates towers with distance, so the far skyline is nearly one flat tone.",
+  "Low sun picking out curtain-wall floors unevenly, with lit windows appearing floor by floor after sunset.",
+  "Concrete metro-style viaduct with repeated tapered piers, drip stains below deck joints and soft shadow bands crossing the road."
+ ],
+ "common_cg_mistakes": [
+  "Uniform clean black asphalt with no wheel tracks, patches, joints or dust.",
+  "Driving or signage on the left, or English-only or garbled fake-Arabic sign text (Arabic must be shaped and right-to-left).",
+  "Saturated orange sand and teal sky grading; Dubai road sand reads pale beige-tan under bright haze.",
+  "Perfectly repeating poles, panels and towers with no spacing, height or wear variation.",
+  "Glowing studs and signs in daylight, or heavy heat shimmer close to the car."
+ ]
+}

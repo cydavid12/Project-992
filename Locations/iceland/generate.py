@@ -11,7 +11,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEP = 5.0            # control point spacing, m
 SCHEMA = 1
-V_IN, V_OUT = 16.667, 19.0   # agreed with norway (w14) and swiss-alps (w16)
+V_IN = V_OUT = 22.2          # World/ROAD_API.md link-tunnel join, agreed with norway and swiss-alps
+LINK_FLAT = 130.0            # straight, level metres next to a link join (contract minimum 120)
+CP_STEP = 25.0               # published control point spacing
 LAT, LON = 63.6, -19.4       # south coast; Iceland keeps UTC all year
 
 # ---------------------------------------------------------------- network
@@ -25,7 +27,7 @@ NODES = {
     "n4": (-350, 9350, 0.0, 30.0, 0.0, 21.0),
     "n5": (-500, 12100, 0.0, 58.0, 0.01, 19.0),
     "n6": (-4300, 13100, L_, 322.0, 0.01, 18.0),
-    "exit": (-5700, 13300, L_, 351.0, 0.02, V_OUT),
+    "exit": (-5700, 13300, L_, 350.0, 0.0, V_OUT),
 }
 _P7a, _P7b = (-4900, 11000), (-4300, 9300)
 _P8a, _P8b = (-3900, 5500), (-4100, 3000)
@@ -37,7 +39,7 @@ NODES["n8"] = _mid(_P8a, _P8b, .7, 214.0, -0.01, 20.0)
 
 # id: from, to, district, name, interior PIs (x,y,R), interior vertical points (fraction,z), limit m/s
 SEGS = {
-    "a1-columns": ("entry", "n1", "A", "Basalt column cut", [(0, 420, 320), (150, 760, 300), (-60, 1180, 320)], [(.5, 24)], 19.4),
+    "a1-columns": ("entry", "n1", "A", "Basalt column cut", [(0, 420, 320), (150, 760, 300), (-60, 1180, 320)], [(.55, 24)], 22.2),
     "a2-truss": ("n1", "n2", "A", "Braided river truss bridge", [(-60, 2430, 420), (60, 2780, 420)], [], 22.2),
     "b1-shore": ("n2", "n3", "B", "Black shoreline", [(60, 3480, 330), (620, 4040, 330), (700, 4700, 600), (560, 5300, 450), (690, 5900, 330), (250, 6500, 300)], [(.27, 8.5), (.55, 11), (.75, 8.5)], 22.2),
     "b2-farm": ("n3", "n4", "B", "Mossy lava and stone-walled farm", [(250, 7280, 280), (-150, 7720, 260), (50, 8350, 260), (-350, 8900, 260)], [(.4, 27), (.7, 24)], 22.2),
@@ -45,13 +47,13 @@ SEGS = {
     "c1-falls": ("n4", "n5", "C", "Waterfall in profile", [(-350, 9680, 300), (-900, 10250, 320), (-900, 11150, 340), (-500, 11720, 300)], [(.35, 42), (.6, 45)], 22.2),
     "c2-sandur": ("n4", "n5", "C", "Glacial plain", [(-350, 9680, 300), (100, 10250, 320), (100, 11250, 300), (-500, 11720, 260)], [(.4, 27), (.65, 32)], 22.2),
     "c3-climb": ("n5", "n6", "C", "Climb to the snow-lined pass", [(-500, 12480, 240), (-1300, 12900, 260), (-1500, 13650, 220), (-2300, 13900, 170), (-2700, 13300, 170), (-3500, 13100, 260)], [(.12, 80), (.5, 192), (.9, 315)], 19.4),
-    "c4-pass-exit": ("n6", "exit", "C", "Pass and outgoing bore", [(-4720, 13100, 260), (-5080, 13300, 260)], [(.5, 337)], 19.4),
+    "c4-pass-exit": ("n6", "exit", "C", "Pass and outgoing bore", [(-4720, 13100, 260), (-5080, 13300, 260)], [(.5, 338)], 22.2),
     "r1-icefront": ("n6", "n7", "C", "Ice-front plateau", [(-4720, 13100, 170), (-5060, 12400, 260), _P7a + (420,)], [(.35, 322), (.7, 302)], 22.2),
     "r2-steam": ("n7", "n8", "B", "Geothermal plateau", [_P7b + (420,), (-4500, 7500, 600), _P8a + (500,)], [(.35, 262), (.7, 236)], 22.2),
     "r3-descent": ("n8", "n1", "A", "Old lava descent", [_P8b + (420,), (-3400, 900, 260), (-2200, 300, 260), (-700, 560, 300), (-60, 1220, 260)], [(.2, 188), (.45, 122), (.75, 38)], 20.8),
 }
 EXIT_SEG, ENTRY_SEG, FALLBACK = "c4-pass-exit", "a1-columns", "b3-moss"
-BORE_IN = 150.0    # entry join -> portal
+BORE_IN = 300.0    # entry join -> portal
 BORE_OUT = 340.0   # portal -> exit join
 WIND_TO_AZ = 55.0  # prevailing SW wind: air moves toward this compass azimuth
 
@@ -98,10 +100,9 @@ def horizontal(p0, pis, p1):
     out.append((s, s + tang, 0, 0))
     return out, s + tang
 
-def vertical(z0, g0, z1, g1, S, mids):
+def vertical(z0, g0, z1, g1, S, mids, lead0=105.0, lead1=105.0):
     """Parabolic vertical alignment. First and last 60 m hold the node grades exactly."""
-    lead = 105.0
-    V = [(0, z0), (lead, z0 + g0 * lead)] + [(f * S, z) for f, z in mids] + [(S - lead, z1 - g1 * lead), (S, z1)]
+    V = [(0, z0), (lead0, z0 + g0 * lead0)] + [(f * S, z) for f, z in mids] + [(S - lead1, z1 - g1 * lead1), (S, z1)]
     g = [(V[i + 1][1] - V[i][1]) / (V[i + 1][0] - V[i][0]) for i in range(len(V) - 1)]
     curves = []
     for i in range(1, len(V) - 1):
@@ -135,13 +136,13 @@ def alignment(sid, step=STEP):
     err = np.array([n1[0] - x[-1], n1[1] - y[-1]])
     assert np.hypot(*err) < .3, (sid, err)
     x += err[0] * fine / S; y += err[1] * fine / S
-    z, g = vertical(n0[3], n0[4], n1[3], n1[4], S, mids)(s)
+    z, g = vertical(n0[3], n0[4], n1[3], n1[4], S, mids, LINK_FLAT + 45 if sid == ENTRY_SEG else 105.0, LINK_FLAT + 45 if sid == EXIT_SEG else 105.0)(s)
     k, h = k[::sub], h[::sub]
     # speed: limit, lateral comfort 2.2 m/s^2, longitudinal 0.9 m/s^2, node speeds
     v = np.minimum(lim, np.sqrt(2.2 / np.maximum(np.abs(k), 1e-6)))
     if sid == "a2-truss":
         br = LANDMARKS["truss_bridge"]["s"]; v[(s > br[0] - 20) & (s < br[1] + 10)] = 13.9
-    if sid == ENTRY_SEG: v[s < 60] = V_IN
+    if sid == ENTRY_SEG: v[s < BORE_IN] = V_IN
     if sid == EXIT_SEG: v[s > S - BORE_OUT] = V_OUT
     v[0], v[-1] = n0[5], n1[5]
     dst = S / n
@@ -179,7 +180,7 @@ def time_to_exit():
 
 # ---------------------------------------------------------------- places
 LANDMARKS = {
-    "columns": dict(segment="a1-columns", s=[190, 900], note="cut walls 6-17 m high on both sides, column width 0.45-0.95 m"),
+    "columns": dict(segment="a1-columns", s=[330, 960], note="cut walls 6-17 m high on both sides, column width 0.45-0.95 m"),
     "truss_bridge": dict(segment="a2-truss", s=[290, 482], spans=4, span_m=48.0, clear_width_m=7.4, clear_height_m=5.1, deck_width_m=7.0),
     "waterfall": dict(xyz=[-1085, 10700, 98.0], height_m=52.0, width_m=14.0, faces="+X"),
     "farm": dict(xyz=[-215, 8330, 27.0], lights=5),
@@ -200,65 +201,90 @@ def scarp_x(y): return np.interp(y, *zip(*SCARP))
 # ---------------------------------------------------------------- output tables
 def rnd(a, n=3): return [round(float(q), n) for q in a]
 
-def lane_profile(sid):
-    if sid == ENTRY_SEG:
-        return [dict(s=0.0, lane_width_m=3.25, shoulder_m=.75), dict(s=BORE_IN, lane_width_m=3.25, shoulder_m=.75), dict(s=BORE_IN + 60, lane_width_m=3.5, shoulder_m=.75)]
-    p = [dict(s=0.0, lane_width_m=3.5, shoulder_m=.75)]
+def lane_keys(sid):
+    """Oncoming and ego lane widths as [[s, w], ...] (ROAD_API). The oncoming lane has its own tube at link bores."""
+    S = seg(sid)["S"]; L = R = [[0, 3.5], [round(S, 1), 3.5]]
+    if sid == ENTRY_SEG: L = [[0, 0], [BORE_IN + 10, 0], [BORE_IN + 130, 3.5], [round(S, 1), 3.5]]
+    if sid == EXIT_SEG: L = [[0, 3.5], [round(S - BORE_OUT - 135, 1), 3.5], [round(S - BORE_OUT - 15, 1), 0], [round(S, 1), 0]]
     if sid == "a2-truss":
         a, b = LANDMARKS["truss_bridge"]["s"]
-        p += [dict(s=a - 70.0, lane_width_m=3.5, shoulder_m=.75), dict(s=a - 15.0, lane_width_m=3.2, shoulder_m=.3), dict(s=b + 15.0, lane_width_m=3.2, shoulder_m=.3), dict(s=b + 70.0, lane_width_m=3.5, shoulder_m=.75)]
-    return p
+        L = R = [[0, 3.5], [a - 70, 3.5], [a - 15, 3.2], [b + 15, 3.2], [b + 70, 3.5], [round(S, 1), 3.5]]
+    return L, R
 
-def lane_width(sid, s):
-    p = lane_profile(sid); return np.interp(s, [q["s"] for q in p], [q["lane_width_m"] for q in p])
+def ego_u(sid, s):
+    """Ego lane centre: half the oncoming width right of the control line."""
+    L, _ = lane_keys(sid); return float(np.interp(s, [q[0] for q in L], [q[1] for q in L])) / 2
 
 def pose(sid, end):
     a = seg(sid); i = -1 if end else 0
     h, z, g = float(a["h"][i]), float(a["z"][i]), float(a["g"][i])
     f = np.array([math.sin(h), math.cos(h)]); r = np.array([math.cos(h), -math.sin(h)])
-    c = np.array([a["x"][i], a["y"][i]]); off = float(lane_width(sid, a["s"][i])) / 2; ego = c + r * off; cam = ego - f * 7.4
-    return dict(node=SEGS[sid][1 if end else 0], lane="ego-right", direction="forward",
-        position=rnd([*c, z], 4), ego_position=rnd([*ego, z], 4), heading_rad=round(h, 6),
-        tangent=rnd([f[0] * math.cos(math.atan(g)), f[1] * math.cos(math.atan(g)), math.sin(math.atan(g))], 6),
-        curvature_1pm=round(float(a["k"][i]), 6), grade=round(g, 5), bank_rad=round(float(a["bank"][i]), 5), speed_mps=round(float(a["v"][i]), 3),
-        camera=dict(mode="rear_chase", position=rnd([*cam, z - g * 7.4 + 1.75], 3), look_at=rnd([*(ego + f * 6), z + g * 6 + .95], 3), focal_length_mm=50, sensor_width_mm=36))
+    c = np.array([a["x"][i], a["y"][i]]); ego = c + r * ego_u(sid, a["s"][i]); cam = ego - f * 7.4
+    return dict(node=SEGS[sid][1 if end else 0], lane="R1", direction="forward", position=rnd([*c, z], 4), ego_position=rnd([*ego, z], 4), yaw_rad=round(-h, 6),
+        tangent=rnd([f[0], f[1], g], 7), curvature_1pm=round(-float(a["k"][i]), 6), grade=round(g, 5), bank=0.0, speed_mps=round(float(a["v"][i]), 3),
+        camera=dict(mode="rear_chase", position=rnd([*cam, z - g * 7.4 + 1.75], 3), look_at=rnd([*(ego + f * 6), z + g * 6 + .95], 3), focal_length_mm=50, sensor_width_mm=36, note="nominal; Motion owns the final rig"))
 
 def structures(sid):
+    """tunnels and bridges in ROAD_API form."""
     S = seg(sid)["S"]
-    if sid == ENTRY_SEG: return [dict(type="bore", s=[0, BORE_IN], clear_width_m=9.5, wall_height_m=2.6, crown_m=6.2, lining="rough basalt", reflector_spacing_m=12, precipitation=0)]
-    if sid == EXIT_SEG: return [dict(type="bore", s=[round(S - BORE_OUT, 2), round(S, 2)], clear_width_m=9.6, wall_height_m=2.6, crown_m=6.2, lining_from="dark volcanic stone", lining_to="pale engineered concrete", lining_blend_s=[round(S - 250, 2), round(S - 130, 2)], snow_marker_spacing_m=24, precipitation=0)]
-    if sid == "a2-truss":
-        a, b = LANDMARKS["truss_bridge"]["s"]
-        return [dict(type="through_truss_bridge", s=[a, b], seams_s=[a + 48.0 * i for i in range(5)])]
+    if sid == ENTRY_SEG: return dict(tunnels=[{"id": "ice-in", "role": "link_in", "s0": 0, "s1": BORE_IN, "from": "norway", "to": "iceland", "portal": "headwall", "day_boost": 2}])
+    if sid == EXIT_SEG: return dict(tunnels=[{"id": "ice-out", "role": "link_out", "s0": round(S - BORE_OUT, 2), "s1": round(S, 2), "from": "iceland", "to": "swiss-alps", "portal": "headwall", "day_boost": 2}])
+    def beam(s, half, ground, **k): return dict(bridges=[dict(type="beam", s0=round(s - half, 1), s1=round(s + half, 1), ground=ground, **k)])
+    if sid == "a2-truss": a, b = LANDMARKS["truss_bridge"]["s"]; return beam((a + b) / 2, (b - a) / 2, 8.0, pier_spacing=48.0, id="ice-truss", note="recipe.py adds the original steel truss outside the deck")
     if sid == "r2-steam":
-        s, d = nearest(sid, -3980, 4250)
-        assert d < 60, d
-        return [dict(type="concrete_slab_bridge", s=[round(s - 24, 1), round(s + 24, 1)], seams_s=[round(s - 24, 1), round(s + 24, 1)])]
+        s, d = nearest(sid, -3980, 4250); assert d < 60, d
+        return beam(s, 24, 205.0, pier_spacing=24.0, id="ice-gorge")
     if sid in ("c1-falls", "c2-sandur"):
-        s, _ = nearest(sid, *((-900, 10720) if sid == "c1-falls" else (100, 10800)))
-        return [dict(type="box_culvert", s=[round(s - 3, 1), round(s + 3, 1)], opening_m=[3.0, 2.0])]
+        x, y = (-900, 10720) if sid == "c1-falls" else (100, 10800)
+        s, _ = nearest(sid, x, y); return beam(s, 8, round(at(sid, s)["z"] - 3.4, 2), id="ice-stream")
+    return {}
+
+def seams(sid):
+    out = []
+    for b in structures(sid).get("bridges", []):
+        n = max(1, round((b["s1"] - b["s0"]) / b.get("pier_spacing", 1e9)))
+        out += [round(b["s0"] + (b["s1"] - b["s0"]) * i / n, 1) for i in range(n + 1)]
+    return out
+
+def edges(sid):
+    side = dict(gutter=0.0, kerb="none", path=0.0, verge=1.4, verge_slope=-.08); return dict(left=side, right=dict(side))
+
+def barriers(sid):
+    if sid == "b1-shore":   # sea side, where the shoreline comes within 130 m of the road
+        q = seg(sid); m = np.nonzero(coast_x(q["y"]) - q["x"] < 130)[0]
+        cuts = np.split(m, np.nonzero(np.diff(m) > 1)[0] + 1)
+        return [dict(type="wbeam", side="right", s0=round(float(q["s"][c[0]]), 1), s1=round(float(q["s"][c[-1]]), 1)) for c in cuts if len(c) > 12]
+    if sid == "c3-climb":   # outer edges of the climb bends
+        q = seg(sid); out = []
+        for e in q["elements"]:
+            if e[2] and e[2] == e[3]: out.append(dict(type="wbeam", side="left" if e[2] > 0 else "right", s0=round(e[0] - 60, 1), s1=round(e[1] + 60, 1)))
+        return out
     return []
 
+def control_points(sid):
+    q = seg(sid); n = int(round(q["S"] / CP_STEP)); s = np.linspace(0, q["S"], n + 1)
+    a = alignment(sid, q["S"] / (n * 10))     # stations land exactly on the published points
+    return np.c_[a["x"][::10], a["y"][::10], a["z"][::10]]
+
 def route_json():
-    out = {}
+    out = []
     for sid, (a, b, dist, name, pis, _, lim) in SEGS.items():
-        q = seg(sid)
-        out[sid] = dict(id=sid, name=name, district=dist, from_node=a, to_node=b, length_m=round(q["S"], 3), nominal_duration_s=round(float(q["t"][-1]), 2),
-            speed_limit_mps=lim, min_radius_m=q["min_radius"], max_abs_grade=round(float(np.abs(q["g"]).max()), 4),
-            lanes=dict(count=2, traffic_side="right", ego_offset="+lane_width/2", oncoming_offset="-lane_width/2", profile=lane_profile(sid)),
-            surface="asphalt, coarse dark basalt chip", structures=structures(sid),
-            entry=pose(sid, False), exit=pose(sid, True), allowed_successors=successors(sid),
-            alignment_elements=[dict(s0=round(e[0], 3), s1=round(e[1], 3), k0=round(e[2], 7), k1=round(e[3], 7)) for e in q["elements"]],
-            stations=dict(s=rnd(q["s"], 3), heading_rad=rnd(q["h"], 6), curvature_1pm=rnd(q["k"], 7), grade=rnd(q["g"], 5), bank_rad=rnd(q["bank"], 5), speed_mps=rnd(q["v"], 3), time_s=rnd(q["t"], 3)),
-            centreline=[rnd(p, 4) for p in zip(q["x"], q["y"], q["z"])])
-    e = NODES["exit"]
-    return dict(schema_version=SCHEMA, location="iceland", units=dict(length="m", angle="rad", speed="m/s"),
-        frame="World XYZ, Z up, +Y east, +X south (north = -X). heading 0 = +Y, positive turns right. Curvature positive = right-hand bend. bank positive = right edge low. Position is the road centreline; the ego lane centre is half a lane width to the right.",
-        nodes={n: dict(position=rnd(v[:2] + (v[3],), 4), heading_rad=round(v[2], 6), grade=v[4], speed_mps=v[5]) for n, v in NODES.items()},
-        joins=dict(
-            incoming=dict(from_location="norway", node="entry", local_equals_world=True, origin="road centreline", ego_offset_m=1.625, lane_width_m=3.25, shoulder_m=.75, straight_m=60, grade=0.0, bank_rad=0, speed_mps=V_IN, clear_width_m=9.5, wall_height_m=2.6, crown_m=6.2, precipitation=0, surface_wetness=.2),
-            outgoing=dict(to_location="swiss-alps", node="exit", origin="road centreline", ego_offset_m=1.75, lane_width_m=3.5, straight_m=60, grade=.02, bank_rad=0, speed_mps=V_OUT, clear_width_m=9.6, crown_m=6.2, precipitation=0, surface_wetness=.2,
-                world_to_next_local=dict(rotate_z_rad=round(e[2], 6), about=[e[0], e[1], e[3]], note="p_local = Rz(rotate_z_rad) * (p_world - about), Rz counter-clockwise seen from above; exit heading maps to local +Y"))),
+        q = seg(sid); L, R = lane_keys(sid)
+        snow = sid in ("c3-climb", "c4-pass-exit", "r1-icefront")
+        out.append(dict(id=sid, name=name, district=dist, from_node=a, to_node=b, length_m=round(q["S"], 3), nominal_duration_s=round(float(q["t"][-1]), 2),
+            traffic_side="right", lanes=[dict(id="L1", width=L, dir=-1, use=.7), dict(id="R1", width=R, dir=1, use=.7)], ego_lane="R1",
+            shoulder=[[0, .75], [220, .75], [275, .3], [497, .3], [552, .75]] if sid == "a2-truss" else .75, bank="auto", speed_limit=lim,
+            min_radius_m=q["min_radius"], max_abs_grade=round(float(np.abs(q["g"]).max()), 4),
+            surface="asphalt_coarse", marking_style="is", edges=edges(sid), barriers=barriers(sid), posts=dict(type="snow_pole" if snow else "eu", spacing=25 if snow else 50),
+            **structures(sid), entry=pose(sid, False), exit=pose(sid, True), allowed_successors=successors(sid),
+            profile=dict(spacing="uniform", s=rnd(q["s"][::4], 2), yaw_rad=rnd(-q["h"][::4], 5), curvature_1pm=rnd(-q["k"][::4], 6), grade=rnd(q["g"][::4], 5), target_speed_mps=rnd(q["v"][::4], 2), time_s=rnd(q["t"][::4], 2)),
+            control_points=[rnd(p, 4) for p in control_points(sid)]))
+    e = NODES["exit"]; join = dict(origin="road control line, ego u=0", lane_width_m=4.0, shoulder_m=.75, straight_level_m=LINK_FLAT, dark_m=40, grade=0.0, bank=0.0, speed_mps=22.2, precipitation=0, surface_wetness=.2)
+    return dict(schema=SCHEMA, location="iceland", units="m", traffic_side="right",
+        frame="World XYZ metres, Z up. +Y = east, +X = south, so sky north_deg = 90. Signs follow World/ROAD_API.md: yaw and curvature positive to the left, bank positive = right side lower.", north_deg=90,
+        nodes={n: dict(position=rnd(v[:2] + (v[3],), 4), yaw_rad=round(-v[2], 6), grade=v[4], speed_mps=v[5]) for n, v in NODES.items()},
+        joins=dict(incoming=dict(from_location="norway", node="entry", local_equals_world_minus=[0, 0, NODES["entry"][3]], **join),
+            outgoing=dict(to_location="swiss-alps", node="exit", world_to_next_local=dict(rotate_z_rad=round(e[2], 6), about=[e[0], e[1], e[3]], note="p_local = Rz(rotate_z_rad) * (p_world - about), counter-clockwise from above; exit direction maps to local +Y"), **join)),
         segments=out)
 
 def sun_elevation(doy, hour):
@@ -380,24 +406,24 @@ def lighting_json():
 
 def audio_json():
     F = LANDMARKS["waterfall"]
-    seams = [dict(segment=q, s=s) for q in SEGS for st in structures(q) for s in st.get("seams_s", [])]
+    trig = [dict(segment=q, s=s) for q in SEGS for s in seams(q)]
     return dict(schema_version=SCHEMA, location="iceland", default_muted=True, status="cue specification only; no recordings are included",
         beds=[dict(id="crosswind", bus="weather", loop=True, gain_db=-20, drive="wind speed, lateral component on the car", gain_range_db=[-34, -12], filter="low-pass 900 Hz at 4 m/s opening to 3.2 kHz at 18 m/s"),
               dict(id="tyre_coarse_chip", bus="environment", loop=True, gain_db=-22, drive="speed, wetness"),
               dict(id="surf_black_shore", bus="environment", loop=True, gain_db=-21, segments=["b1-shore"], emitter="nearest shoreline point", rolloff_m=[40, 420], pan="right"),
               dict(id="falls_wash", bus="environment", loop=True, gain_db=-19, segments=["c1-falls"], emitter=[F["xyz"][0] + 6, F["xyz"][1], 46], rolloff_m=[60, 900]),
               dict(id="steam_vent", bus="environment", loop=True, gain_db=-28, segments=["r2-steam", "b3-moss"], rolloff_m=[20, 260])],
-        one_shots=[dict(id="bridge_seam", bus="environment", gain_db=-14, triggers=seams, rule="fire at front axle then rear axle: delay = 2.457 / speed", variants=3),
+        one_shots=[dict(id="bridge_seam", bus="environment", gain_db=-14, triggers=trig, rule="fire at front axle then rear axle: delay = 2.457 / speed", variants=3),
                    dict(id="bridge_deck_hum", bus="environment", gain_db=-18, segment="a2-truss", s=LANDMARKS["truss_bridge"]["s"], fade_m=12)]
                   + [dict(id=i, bus="environment", gain_db=g, event=e) for i, g, e in (("gulls_distant", -27, "ice-seabirds"), ("falls_wash_gust", -20, "ice-plume"), ("diesel_far", -30, "ice-farm-tractor"), ("coach_pass", -20, "ice-coach"), ("car_pass", -20, "ice-oncoming-car"))],
         acoustic_zones=[dict(segment=ENTRY_SEG, s=[0, BORE_IN], zone="bore_rock", rt60_s=2.6), dict(segment=ENTRY_SEG, s=LANDMARKS["columns"]["s"], zone="rock_cut", early_reflection_db=-9), dict(segment="a2-truss", s=LANDMARKS["truss_bridge"]["s"], zone="truss"),
-                        dict(segment=EXIT_SEG, s=structures(EXIT_SEG)[0]["s"], zone="bore_concrete", rt60_s=3.1, early_reflection_rise_s=.5)], default_zone="open_exposed")
+                        dict(segment=EXIT_SEG, s=[round(seg(EXIT_SEG)["S"] - BORE_OUT, 1), round(seg(EXIT_SEG)["S"], 1)], zone="bore_concrete", rt60_s=3.1, early_reflection_rise_s=.5)], default_zone="open_exposed")
 
 def location_json():
     T = time_to_exit(); segs = []
     for sid, q in SEGS.items():
         n = float(seg(sid)["t"][-1])
-        segs.append(dict(id=sid, name=q[3], district=q[2], route_group=q[2], source="Locations/iceland/recipe.py", route_ref=f"route.json#/segments/{sid}", checksum=None, dimensions=[2560, 1664], frame_rate=[60, 1], frame_count_nominal=int(round(n * 60)), audio_sample_rate=48000, codec=None, color_tags=None,
+        segs.append(dict(id=sid, name=q[3], district=q[2], route_group=q[2], source="Locations/iceland/recipe.py", route_ref=f"route.json segments[id={sid}]", checksum=None, dimensions=[2560, 1664], frame_rate=[60, 1], frame_count_nominal=int(round(n * 60)), audio_sample_rate=48000, codec=None, color_tags=None,
             lighting_bands=["day", "low_sun", "civil_twilight", "deep_twilight", "night"], allowed_successors=successors(sid), min_time_to_exit_s=round(T[sid], 1), storage_estimate_mb=None, memory_estimate_mb=None, render_status="unrendered"))
     return dict(schema_version=SCHEMA, slug="iceland", agent_id="09", name="Iceland", start_minute=288, end_minute=432, duration_minutes=144, traffic_side="right", incoming_from="norway", outgoing_destination="swiss-alps",
         entry_segment=ENTRY_SEG, exit_segment=EXIT_SEG, fallback_segment=FALLBACK, weather_safe_segments=["b3-moss", "c2-sandur", "r3-descent"],
@@ -420,20 +446,30 @@ def sources_json():
 
 # ---------------------------------------------------------------- validation
 def validate(R, L, E):
-    for sid, r in R["segments"].items():
-        q = seg(sid)
+    N = R["nodes"]
+    for r in R["segments"]:
+        sid = r["id"]; q = seg(sid)
         assert q["min_radius"] >= 160 and r["max_abs_grade"] <= .09, (sid, r["max_abs_grade"])
         assert np.all(q["v"] ** 2 * np.abs(q["k"]) < 2.5), sid
-        for e, n in ((r["entry"], r["from_node"]), (r["exit"], r["to_node"])):
-            N = R["nodes"][n]
-            assert np.allclose(e["position"], N["position"], atol=.002), (sid, n, e["position"], N["position"])
-            assert abs(math.sin((e["heading_rad"] - N["heading_rad"]) / 2)) < 1e-4, (sid, n)
-            assert abs(e["grade"] - N["grade"]) < 1e-5 and abs(e["speed_mps"] - N["speed_mps"]) < .01, (sid, n, e["speed_mps"])
-            assert e["curvature_1pm"] == 0 and e["bank_rad"] == 0, (sid, n)
+        for e, n in ((r["entry"], N[r["from_node"]]), (r["exit"], N[r["to_node"]])):
+            assert np.allclose(e["position"], n["position"], atol=.002), (sid, e["position"], n["position"])
+            assert abs(math.sin((e["yaw_rad"] - n["yaw_rad"]) / 2)) < 1e-4, sid
+            assert abs(e["grade"] - n["grade"]) < 1e-5 and abs(e["speed_mps"] - n["speed_mps"]) < .01, (sid, e["speed_mps"])
+            assert e["curvature_1pm"] == 0, sid
+        assert np.allclose(r["control_points"][0], r["entry"]["position"], atol=.01) and np.allclose(r["control_points"][-1], r["exit"]["position"], atol=.01)
         assert r["allowed_successors"] or sid == EXIT_SEG
         assert (coast_x(q["y"]) - q["x"]).min() > 40, (sid, "road too close to sea")
-    x = seg(EXIT_SEG); m = x["s"] >= x["S"] - 60
-    assert np.allclose(x["g"][m], .02) and np.all(x["k"][m] == 0)
+    for sid, near in ((ENTRY_SEG, lambda q: q["s"] <= 120), (EXIT_SEG, lambda q: q["s"] >= q["S"] - 120)):
+        q = seg(sid); m = near(q); assert np.abs(q["g"][m]).max() < 1e-9 and np.abs(q["k"][m]).max() == 0, sid
+    # the shared road library must accept every segment and every join
+    import sys; sys.path.insert(0, os.path.join(HERE, "..", "..", "World"))
+    try: import road
+    except ImportError: print("World/road.py unavailable: library check skipped"); road = None
+    if road:
+        S = {r["id"]: road.Surface(road.Segment(json.loads(json.dumps(r)), R)) for r in R["segments"]}
+        msgs = [m for s in S.values() for m in road.validate(s)] + [m for r in R["segments"] for n in r["allowed_successors"] for m in road.check_join(S[r["id"]], S[n])]
+        print("road.py:", msgs or "all segments and joins clean")
+        assert not [m for m in msgs if not m.startswith("warning")], msgs
     assert sum(w["weight"] for w in L["weather"].values()) == 100
     assert all(math.isfinite(s["min_time_to_exit_s"]) for s in L["segments"])
     assert E["rare"][0]["anchors"] and all(a["distance_m"] > 12000 for a in E["rare"][0]["anchors"])
@@ -454,7 +490,7 @@ def main():
         q = seg(s["id"]); print(f"{s['id']:14s} {q['S']:7.0f} m {q['t'][-1]:6.1f} s Rmin {q['min_radius']} gmax {np.abs(q['g']).max():.3f} exit in {s['min_time_to_exit_s']:.0f} s -> {s['allowed_successors']}")
     print("fissure", [(a["segment"], a["s"], a["bearing_off_axis_deg"]) for a in E["rare"][0]["anchors"]][:12])
     print("glacier", {k: len(v) for k, v in E["choreography"][0]["view_start_s"].items()})
-    print("structures", {q: structures(q) for q in SEGS if structures(q)})
+    print("seams", {q: seams(q) for q in SEGS if seams(q)}, "barriers", barriers("b1-shore"))
 
 if __name__ == "__main__":
     main()

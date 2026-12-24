@@ -54,7 +54,7 @@ LINK_V = 22.2                 # World/ROAD_API.md LINK speed
 NODES = {
  "ENTRY": (LINK_V, "tunnel"), "A0": (20.0, "causeway"), "A1": (20.0, "causeway"),
  "A2": (13.4, "causeway"),    "B0": (11.0, "street"),   "B1": (10.5, "boulevard"),
- "B2": (10.5, "boulevard"),   "K1": (10.0, "canal"),    "C0": (13.0, "avenue"),
+ "B2": (10.5, "boulevard"),   "K1": (10.0, "canal"),    "C0": (11.0, "avenue"),
  "C1": (20.0, "wide"),        "C2": (20.0, "wide"),     "EXIT": (LINK_V, "tunnel"),
 }
 END = 45.0                    # straight, level length at each end of every segment
@@ -62,8 +62,8 @@ BL = (45.0, 125.0)            # cross-section change happens between these dista
 
 SEGS = [
  # id, from, to, district, section, limit, primitives, z knots (metres from start; negative = from end)
- ("mia-a0-tunnel-emergence", "ENTRY", "A0", "A", "tunnel", 22.35, [("line", 1100)],
-   [(0, -12), (374, -12), (-50, 4.5), (-0., 4.5)]),
+ ("mia-a0-tunnel-emergence", "ENTRY", "A0", "A", "tunnel", 22.35, [("line", 1300)],
+   [(0, -12), (400, -12), (1060, 4.5), (-0., 4.5)]),
  ("mia-a1-bay-causeway", "A0", "A1", "A", "causeway_aux", 22.35,
    [("line", 260), ("turn", 30, 800, 120), ("line", 330)], [(0, 4.5), (-0., 4.5)]),
  ("mia-a2-high-span", "A1", "A2", "A", "causeway", 22.35,
@@ -86,8 +86,8 @@ SEGS = [
  ("mia-c1-port-reach", "C1", "C2", "C", "wide", 22.35,
    [("line", 260), ("turn", 6, 1500, 80), ("line", 250), ("turn", -6, 1500, 80), ("line", 260)], [(0, 5), (-0., 5)]),
  ("mia-c2-cross-bay-flyover", "C1", "A0", "C", "flyover", 20.1,
-   [("line", 45), ("shift", 3.65, 80), ("turn", -5, 600, 50), ("line", 260), ("turn", 5, 600, 50), ("line", 90), ("turn", 90, 220, 80),
-    ("fill", 24), ("turn", 90, 220, 80), ("to",)], [(0, 5), (50, 5), (430, 14), (900, 14), (1350, 5), (-250, 5), (-50, 4.5), (-0., 4.5)]),
+   [("line", 45), ("shift", 3.65, 80), ("turn", -5, 600, 50), ("line", 260), ("turn", 5, 600, 50), ("line", 400), ("turn", 90, 220, 80),
+    ("fill", 24), ("turn", 90, 220, 80), ("line", 240), ("to",)], [(0, 5), (50, 5), (430, 14), (1150, 14), (1650, 4.5), (-0., 4.5)]),
  ("mia-c3-port-tunnel", "C2", "EXIT", "C", "tunnel", 22.35, [("line", 1700)],
    [(0, 5), (50, 5), (810, -14), (-0., -14)]),
 ]
@@ -189,7 +189,7 @@ SIGNALS = {
  "mia-k2-canal-north": [("junction", "signal", .6, [12, 26])],
 }
 FEATURES = {
- "mia-a0-tunnel-emergence": [("tunnel", 0, .50), ("trench", .50, .80), ("bridge", .82, 1)],
+ "mia-a0-tunnel-emergence": [("tunnel", 0, .43), ("trench", .43, .70), ("bridge", .72, 1)],
  "mia-a1-bay-causeway": [("bridge", 0, 1), ("on_ramp_right", .02, .22)],
  "mia-a2-high-span": [("bridge", 0, .86), ("navigation_span", .36, .50), ("abutment", .86, 1)],
  "mia-b0-curved-ramp": [("viaduct", 0, .55), ("embankment", .55, .80), ("underpass", .80, .95)],
@@ -200,7 +200,7 @@ FEATURES = {
  "mia-k2-canal-north": [("canal_right", 0, .8), ("canal_bridge", .10, .28), ("houses_left", .3, .85)],
  "mia-c0-port-causeway": [("shore", 0, .12), ("bridge", .14, 1), ("port_left", .5, 1)],
  "mia-c1-port-reach": [("bridge", 0, 1), ("port_left", 0, 1)],
- "mia-c2-cross-bay-flyover": [("viaduct", 0, .45), ("causeway_fill", .45, .9), ("on_ramp_merge", .9, 1)],
+ "mia-c2-cross-bay-flyover": [("bridge", .02, .80), ("causeway_fill", .80, .92), ("on_ramp_merge", .92, 1)],
  "mia-c3-port-tunnel": [("trench", .10, .24), ("tunnel", .24, 1), ("ventilation_chamber", .75, .83)],
 }
 CAMERA = {"rig": "shared_rear_chase", "provisional": True,

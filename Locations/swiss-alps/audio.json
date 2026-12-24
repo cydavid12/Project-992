@@ -1,0 +1,173 @@
+{
+ "schema_version": 1,
+ "location": "swiss-alps",
+ "shared_layers": [
+  "road_dry",
+  "road_wet",
+  "wind",
+  "amb_nature",
+  "amb_tunnel",
+  "ir_tunnel"
+ ],
+ "local_cues_status": "described only, not synthesised; the audio owner may render them from these parameters or omit them",
+ "zones": [
+  {
+   "id": "open_slope",
+   "ambience": "amb_nature",
+   "gain_db": -4
+  },
+  {
+   "id": "gallery",
+   "where": [
+    [
+     "a1-arrival-gallery",
+     282,
+     606.0
+    ],
+    [
+     "a2-reservoir-gallery",
+     230,
+     830.0
+    ]
+   ],
+   "ir": "ir_tunnel",
+   "wet": 0.35,
+   "decay_scale": 0.45,
+   "open_side": "right",
+   "crossfade_m": 8,
+   "note": "hollow short reflections, one side open"
+  },
+  {
+   "id": "link_tunnel",
+   "ambience": "amb_tunnel",
+   "ir": "ir_tunnel",
+   "wet": 0.6
+  },
+  {
+   "id": "village",
+   "where": [
+    [
+     "b-alt-village",
+     560,
+     900
+    ]
+   ],
+   "wet": 0.12
+  },
+  {
+   "id": "covered_bridge",
+   "where": [
+    [
+     "b-alt-village",
+     1010,
+     1038
+    ]
+   ],
+   "wet": 0.3,
+   "note": "timber deck, two quick plank rolls in axle order"
+  }
+ ],
+ "local_cues": [
+  {
+   "id": "snow_crunch",
+   "bus": "road",
+   "loop": true,
+   "drive": "packed_patch under each axle x speed",
+   "band_hz": [
+    300,
+    4500
+   ],
+   "grain_rate_hz": "speed / 0.035 m",
+   "level_dbfs": -34
+  },
+  {
+   "id": "cowbells_far",
+   "bus": "environment",
+   "partials_hz": [
+    523,
+    811,
+    1240,
+    1873
+   ],
+   "strike_interval_s": [
+    0.7,
+    3.5
+   ],
+   "voices": 6,
+   "lowpass_hz": 2600,
+   "level_dbfs": -40,
+   "seasons": [
+    "summer"
+   ]
+  },
+  {
+   "id": "seam_thump",
+   "bus": "road",
+   "drive": "front then rear axle at each seams_s entry",
+   "band_hz": [
+    45,
+    180
+   ],
+   "decay_s": 0.07,
+   "level_dbfs": -32
+  },
+  {
+   "id": "cable_hum_soft",
+   "bus": "event",
+   "band_hz": [
+    90,
+    420
+   ],
+   "duration_s": 12,
+   "level_dbfs": -42,
+   "tick_at_towers": true
+  },
+  {
+   "id": "plough_scrape",
+   "bus": "event",
+   "band_hz": [
+    200,
+    6000
+   ],
+   "duration_s": 7,
+   "doppler": true,
+   "level_dbfs": -30
+  },
+  {
+   "id": "bus_pass",
+   "bus": "event",
+   "band_hz": [
+    60,
+    1800
+   ],
+   "duration_s": 6,
+   "doppler": true,
+   "level_dbfs": -31
+  },
+  {
+   "id": "powder_rumble",
+   "bus": "event",
+   "band_hz": [
+    28,
+    140
+   ],
+   "attack_s": 2.5,
+   "duration_s": 13,
+   "level_dbfs": -36,
+   "camera_shake": 0
+  },
+  {
+   "id": "clock_strike",
+   "bus": "environment",
+   "partials_hz": [
+    294,
+    588,
+    706,
+    882
+   ],
+   "when": "village visits crossing a quarter hour, at most one soft strike",
+   "level_dbfs": -40
+  }
+ ],
+ "seams": "route.json structures[].seams_s; front axle first, then rear after 2.457 m / speed"
+}

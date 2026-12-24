@@ -1,0 +1,513 @@
+{
+ "schema": "p992.location/1",
+ "slug": "tokyo",
+ "display_name": "Tokyo",
+ "agent": "16",
+ "start_minute": 1296,
+ "end_minute": 1440,
+ "local_time": [
+  "21:36",
+  "00:00"
+ ],
+ "slot_seconds": 8640,
+ "traffic_side": "left",
+ "kind": "urban",
+ "incoming": "newyork",
+ "outgoing_destination": "nocturne",
+ "character": "Rain-polished night drive: elevated expressway, compact warm street, canal, stacked ribbons, rail bridge, tiled tunnel.",
+ "files": {
+  "route": "route.json",
+  "events": "events.json",
+  "lighting": "lighting.json",
+  "audio": "audio.json",
+  "signature": "signature.json",
+  "sources": "sources.json",
+  "set": "set.py"
+ },
+ "entry_segment": "tky-in-newyork-bore",
+ "exit_segment": "tky-out-nocturne-bore",
+ "fallback_segment": "tky-a1-bayside-viaduct",
+ "fallback_loop": [
+  "tky-a1-bayside-viaduct",
+  "tky-a2-harbour-bend",
+  "tky-a3-ring-return",
+  "tky-a4-west-ring"
+ ],
+ "fallback_note": "Closed ring, all weathers, no rare asset, no signals, no pedestrians.",
+ "districts": {
+  "A": {
+   "name": "Bayside viaduct",
+   "segments": [
+    "tky-a1-bayside-viaduct",
+    "tky-a2-harbour-bend",
+    "tky-a3-ring-return",
+    "tky-a4-west-ring"
+   ],
+   "landmark": "illuminated skyline over the bay and a second-level railway"
+  },
+  "B": {
+   "name": "Lantern street",
+   "segments": [
+    "tky-b0-off-ramp",
+    "tky-b1-lantern-street"
+   ],
+   "landmark": "signal beneath the rail bridge"
+  },
+  "C": {
+   "name": "Concrete ribbons",
+   "segments": [
+    "tky-c1-concrete-ribbons",
+    "tky-c2-under-the-train",
+    "tky-c3-last-descent",
+    "tky-r1-link-to-ring",
+    "tky-c4-signal-descent"
+   ],
+   "landmark": "moving train above the ribbon"
+  }
+ },
+ "alternate_paths": [
+  {
+   "id": "canal",
+   "replaces": "tky-b1-lantern-street",
+   "segments": [
+    "tky-b2-canal-circuit"
+   ],
+   "avoids": "repeating the rail-bridge signal"
+  },
+  {
+   "id": "ring",
+   "replaces": "districts B and C",
+   "segments": [
+    "tky-a3-ring-return",
+    "tky-a4-west-ring"
+   ],
+   "avoids": "repeating the street and ribbons"
+  }
+ ],
+ "segments": [
+  {
+   "id": "tky-in-newyork-bore",
+   "district": "entry",
+   "route_group": "entry",
+   "allowed_successors": [
+    "tky-a1-bayside-viaduct"
+   ],
+   "next_location": null,
+   "length_m": 850.308,
+   "nominal_duration_s": 54.58,
+   "lighting_band": "night",
+   "acoustic_zone": "tunnel_to_elevated"
+  },
+  {
+   "id": "tky-a1-bayside-viaduct",
+   "district": "A",
+   "route_group": "elevated",
+   "allowed_successors": [
+    "tky-a2-harbour-bend"
+   ],
+   "next_location": null,
+   "length_m": 600.005,
+   "nominal_duration_s": 45.04,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_open"
+  },
+  {
+   "id": "tky-a2-harbour-bend",
+   "district": "A",
+   "route_group": "elevated",
+   "allowed_successors": [
+    "tky-a3-ring-return",
+    "tky-b0-off-ramp"
+   ],
+   "next_location": null,
+   "length_m": 925.181,
+   "nominal_duration_s": 69.56,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_open"
+  },
+  {
+   "id": "tky-a3-ring-return",
+   "district": "A",
+   "route_group": "elevated",
+   "allowed_successors": [
+    "tky-a4-west-ring"
+   ],
+   "next_location": null,
+   "length_m": 637.283,
+   "nominal_duration_s": 48.15,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_open"
+  },
+  {
+   "id": "tky-a4-west-ring",
+   "district": "A",
+   "route_group": "elevated",
+   "allowed_successors": [
+    "tky-a1-bayside-viaduct"
+   ],
+   "next_location": null,
+   "length_m": 1988.681,
+   "nominal_duration_s": 149.35,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_canyon"
+  },
+  {
+   "id": "tky-b0-off-ramp",
+   "district": "B",
+   "route_group": "ramp",
+   "allowed_successors": [
+    "tky-b1-lantern-street",
+    "tky-b2-canal-circuit"
+   ],
+   "next_location": null,
+   "length_m": 1107.903,
+   "nominal_duration_s": 99.91,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_to_street"
+  },
+  {
+   "id": "tky-b1-lantern-street",
+   "district": "B",
+   "route_group": "street",
+   "allowed_successors": [
+    "tky-c1-concrete-ribbons"
+   ],
+   "next_location": null,
+   "length_m": 1187.541,
+   "nominal_duration_s": 133.62,
+   "lighting_band": "night",
+   "acoustic_zone": "street_canyon"
+  },
+  {
+   "id": "tky-b2-canal-circuit",
+   "district": "B",
+   "route_group": "canal",
+   "allowed_successors": [
+    "tky-c1-concrete-ribbons"
+   ],
+   "next_location": null,
+   "length_m": 1737.983,
+   "nominal_duration_s": 195.55,
+   "lighting_band": "night",
+   "acoustic_zone": "canal_open"
+  },
+  {
+   "id": "tky-c1-concrete-ribbons",
+   "district": "C",
+   "route_group": "ramp",
+   "allowed_successors": [
+    "tky-c2-under-the-train"
+   ],
+   "next_location": null,
+   "length_m": 2567.448,
+   "nominal_duration_s": 231.32,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_canyon"
+  },
+  {
+   "id": "tky-c2-under-the-train",
+   "district": "C",
+   "route_group": "ramp",
+   "allowed_successors": [
+    "tky-c3-last-descent",
+    "tky-r1-link-to-ring"
+   ],
+   "next_location": null,
+   "length_m": 354.497,
+   "nominal_duration_s": 31.91,
+   "lighting_band": "night",
+   "acoustic_zone": "under_rail_bridge"
+  },
+  {
+   "id": "tky-c3-last-descent",
+   "district": "C",
+   "route_group": "ramp",
+   "allowed_successors": [
+    "tky-c4-signal-descent"
+   ],
+   "next_location": null,
+   "length_m": 662.906,
+   "nominal_duration_s": 59.67,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_to_street"
+  },
+  {
+   "id": "tky-r1-link-to-ring",
+   "district": "C",
+   "route_group": "ramp",
+   "allowed_successors": [
+    "tky-a4-west-ring"
+   ],
+   "next_location": null,
+   "length_m": 517.581,
+   "nominal_duration_s": 46.58,
+   "lighting_band": "night",
+   "acoustic_zone": "elevated_open"
+  },
+  {
+   "id": "tky-c4-signal-descent",
+   "district": "C",
+   "route_group": "final_approach",
+   "allowed_successors": [
+    "tky-out-nocturne-bore"
+   ],
+   "next_location": null,
+   "length_m": 210.099,
+   "nominal_duration_s": 31.83,
+   "lighting_band": "night",
+   "acoustic_zone": "street_canyon"
+  },
+  {
+   "id": "tky-out-nocturne-bore",
+   "district": "exit",
+   "route_group": "exit",
+   "allowed_successors": [],
+   "next_location": "nocturne",
+   "length_m": 70.15,
+   "nominal_duration_s": 4.53,
+   "lighting_band": "night",
+   "acoustic_zone": "tunnel_tiled"
+  }
+ ],
+ "selector": {
+  "exclude_last": 3,
+  "prefer": "least recently used district",
+  "relax_order": [
+   "age penalty",
+   "landmark penalty"
+  ],
+  "never_relax": "allowed_successors",
+  "successor_weights": {
+   "tky-a2-harbour-bend": {
+    "tky-b0-off-ramp": 0.8,
+    "tky-a3-ring-return": 0.2
+   },
+   "tky-b0-off-ramp": {
+    "tky-b1-lantern-street": 0.55,
+    "tky-b2-canal-circuit": 0.45
+   },
+   "tky-c2-under-the-train": {
+    "tky-r1-link-to-ring": 1.0,
+    "tky-c3-last-descent": 0.0
+   }
+  },
+  "departure_override": "tky-c3-last-descent becomes the only successor of tky-c2-under-the-train on the planned final loop and is never chosen before it"
+ },
+ "weather": {
+  "weights": {
+   "light_rain": 35,
+   "heavy_rain": 20,
+   "recently_wet": 30,
+   "dry_clear": 15
+  },
+  "regime_minutes": [12, 28],
+  "blend_s": [45, 120],
+  "states": {
+   "light_rain": {
+    "road_wetness": 0.85,
+    "precip_mm_h": 2.0,
+    "wind_mps": [-1.2, 0.6],
+    "fog": 0.18,
+    "visibility_m": 4000,
+    "look": "thin streaks, beads on glass, fine tyre mist"
+   },
+   "heavy_rain": {
+    "road_wetness": 1.0,
+    "precip_mm_h": 12.0,
+    "wind_mps": [-2.5, 1.0],
+    "fog": 0.35,
+    "visibility_m": 1200,
+    "look": "drain flow, kerb puddles, heavier spray, wipers steady"
+   },
+   "recently_wet": {
+    "road_wetness": 0.6,
+    "precip_mm_h": 0.0,
+    "wind_mps": [-0.8, 0.3],
+    "fog": 0.12,
+    "visibility_m": 8000,
+    "look": "drying wheel tracks, dripping eaves and bridge joints"
+   },
+   "dry_clear": {
+    "road_wetness": 0.0,
+    "precip_mm_h": 0.0,
+    "wind_mps": [-0.5, 0.2],
+    "fog": 0.05,
+    "visibility_m": 15000,
+    "look": "dry asphalt, crisp skyline, umbrellas closed"
+   }
+  },
+  "snow": "not used",
+  "carry_in": "car wetness and dirt persist from New York",
+  "carry_out": "car wetness and tyre film persist into Nocturne"
+ },
+ "season_profile": {
+  "latitude_deg": 35.7,
+  "seasons": [
+   {
+    "id": "winter",
+    "dates": "12-01..02-28",
+    "air_c": [2, 8],
+    "sky": "clear dark sky, low haze",
+    "street": "coats, bare street trees",
+    "sunrise_sunset": [
+     "06:40",
+     "16:50"
+    ]
+   },
+   {
+    "id": "spring",
+    "dates": "03-01..05-31",
+    "air_c": [9, 17],
+    "sky": "light haze",
+    "street": "blossom only by the canal 03-25..04-12",
+    "sunrise_sunset": [
+     "05:10",
+     "18:15"
+    ]
+   },
+   {
+    "id": "rainy",
+    "dates": "06-01..07-15",
+    "air_c": [19, 24],
+    "sky": "low lit cloud",
+    "street": "most umbrellas, hydrangea by warehouses",
+    "sunrise_sunset": [
+     "04:27",
+     "18:58"
+    ]
+   },
+   {
+    "id": "summer",
+    "dates": "07-16..09-10",
+    "air_c": [24, 29],
+    "sky": "humid haze, warm horizon glow",
+    "street": "light clothes, cloth banners",
+    "sunrise_sunset": [
+     "04:50",
+     "18:35"
+    ]
+   },
+   {
+    "id": "autumn",
+    "dates": "09-11..11-30",
+    "air_c": [10, 20],
+    "sky": "clear, some fast cloud",
+    "street": "yellow ginkgo leaves at kerbs from 11-10",
+    "sunrise_sunset": [
+     "05:55",
+     "17:00"
+    ]
+   }
+  ],
+  "note": "Times are approximate and only used for manual daytime visits. The scheduled slot is always after nightfall.",
+  "decorations": [
+   {
+    "id": "year_end_lights",
+    "dates": "12-05..12-25",
+    "where": "lantern street shopfronts"
+   },
+   {
+    "id": "new_year_pine",
+    "dates": "01-01..01-07",
+    "where": "selected doorways"
+   },
+   {
+    "id": "summer_wind_chimes",
+    "dates": "07-10..08-31",
+    "where": "lantern street awnings"
+   }
+  ]
+ },
+ "pedestrian_rules": [
+  "Walkers start only on walk, never on flash or stop.",
+  "Last walker is off the carriageway at least 1.5 s before any vehicle green.",
+  "The ego car holds at green if a crossing volume is occupied.",
+  "No walkers on elevated segments, ramps or in tunnels."
+ ],
+ "traffic_rules": [
+  "Keep left; pass on the right.",
+  "Vehicles stop for amber when they can do so at 2.5 m/s2 or less.",
+  "No turn on red.",
+  "Opposing traffic is always on the right of the ego car."
+ ],
+ "signage": {
+  "text": [
+   "Nocturne",
+   "出口",
+   "止まれ",
+   "徐行"
+  ],
+  "meanings": {
+   "出口": "exit",
+   "止まれ": "stop",
+   "徐行": "slow"
+  },
+  "rule": "Only these labels or abstract shapes; no brand names and no invented characters. 止まれ appears on side streets, not at the signals.",
+  "nocturne_sign": {
+   "segment": "tky-c3-last-descent",
+   "station_m": 364.6,
+   "lateral_m": 0,
+   "pos": [0.0, -448.3, 6.89],
+   "heading_rad": 0.0
+  }
+ },
+ "schedule": {
+  "outgoing_tunnel_window_s": [8628, 8640],
+  "signature_start_slot_s": 8614,
+  "signature_start_local": "23:59:34.0",
+  "last_decision": {
+   "at": "end of tky-c2-under-the-train",
+   "slot_s": 8541.3,
+   "local": "23:58:21.3",
+   "lead_time_s": 72.7
+  },
+  "timing_absorbers": [
+   {
+    "where": "lantern_signal red hold",
+    "range_s": [4, 9]
+   },
+   {
+    "where": "tky-c3-last-descent speed factor",
+    "range": [0.94, 1.05],
+    "range_s": [-2.8, 3.8]
+   },
+   {
+    "where": "choice of ring, street or canal loop on earlier laps",
+    "range_s": "about 310 (ring) to 870 (canal loop) per lap"
+   }
+  ],
+  "rule": "Never stretch baked footage in time and never shorten a pedestrian crossing.",
+  "late_policy": "If the car would reach t=0 more than 2 s late, take the green_wave variant and let the tunnel run past the boundary."
+ },
+ "final_run": {
+  "timestamp_local": "23:59:34.000",
+  "duration_s": 26.0,
+  "selector": "final_run and segment_id == tky-c4-signal-descent and variant == signature_light_rain",
+  "requires": "c3 baked with the same weather state",
+  "assertions": [
+   "speed is exactly 0 and wheel angles constant for frames 150..330",
+   "abs(jerk) < 4 m/s3 and -2.5 <= accel <= 2.8",
+   "rear axle y = 0 and nose 1.19 m before the stop line while stopped",
+   "last pedestrian is off the road before the pedestrian signal turns solid",
+   "ego is never past y=1.19 while its signal is red",
+   "train x interval clears the canyon outside 5.0..10.0 s",
+   "no camera cut; camera constant for frames 150..330"
+  ]
+ },
+ "checkpoint_segments": [
+  "tky-a1-bayside-viaduct",
+  "tky-b0-off-ramp",
+  "tky-r1-link-to-ring"
+ ],
+ "production_status": {
+  "route": "authored, geometry checked",
+  "set_scene": "only y -75..210 of the final approach is built by set.py; other segments need scene recipes",
+  "rendered": false,
+  "checksums": null,
+  "encoded_media": null
+ },
+ "missing": [
+  "rendered media, checksums, codec and file size for every segment",
+  "scene recipes for all segments except the final approach"
+ ]
+}

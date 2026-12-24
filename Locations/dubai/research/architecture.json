@@ -1,0 +1,949 @@
+{
+ "location": "dubai",
+ "topic": "architecture",
+ "units": "metres, seconds, kelvin, linear RGB",
+ "note": "All building designs must be original procedural interpretations; no logos, brand signage or copied facade artwork. The Burj Khalifa appears only as a distant tapering silhouette required by the brief. Real-building values are references; 'estimate' values are art-direction choices.",
+ "building_types": {
+  "office_curtainwall_tower": {
+   "storey_height_m": {
+    "value": 3.9,
+    "source": "https://pdfcoffee.com/ctbuh-tall-building-height-calculator-pdf-free.html"
+   },
+   "floors_range": {
+    "value": [
+     30,
+     60
+    ],
+    "source": "estimate"
+   },
+   "footprint_m": {
+    "value": [
+     [
+      30,
+      48
+     ],
+     [
+      30,
+      48
+     ]
+    ],
+    "source": "estimate"
+   },
+   "bay_module_m": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "window_w_h_m": {
+    "value": [
+     1.44,
+     2.7
+    ],
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.05,
+    "source": "estimate"
+   },
+   "materials": [
+    "glass_silver_reflective",
+    "glass_blue_green",
+    "mullion_aluminium",
+    "spandrel_glass_dark"
+   ],
+   "roof_forms": [
+    "flat with 4-8 m screened plant parapet",
+    "sloped wedge crown",
+    "tapered spire 15-40 m",
+    "open steel frame crown"
+   ],
+   "spandrel_band_h_m": {
+    "value": 1.2,
+    "source": "estimate",
+    "note": "3.9 storey minus 2.7 vision"
+   },
+   "unit_joint_gap_m": {
+    "value": 0.02,
+    "source": "estimate"
+   },
+   "mullion_face_w_m": {
+    "value": 0.06,
+    "source": "estimate"
+   },
+   "height_formula_m": {
+    "value": "H = 3.9s + 11.7 + 3.9(s/20)",
+    "source": "https://pdfcoffee.com/ctbuh-tall-building-height-calculator-pdf-free.html"
+   }
+  },
+  "residential_marina_tower": {
+   "storey_height_m": {
+    "value": 3.1,
+    "source": "https://pdfcoffee.com/ctbuh-tall-building-height-calculator-pdf-free.html"
+   },
+   "floors_range": {
+    "value": [
+     30,
+     80
+    ],
+    "source": "estimate"
+   },
+   "footprint_m": {
+    "value": [
+     [
+      25,
+      35
+     ],
+     [
+      25,
+      35
+     ]
+    ],
+    "source": "estimate"
+   },
+   "bay_module_m": {
+    "value": 3.6,
+    "source": "estimate"
+   },
+   "window_w_h_m": {
+    "value": [
+     1.6,
+     2.3
+    ],
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.25,
+    "source": "estimate"
+   },
+   "materials": [
+    "render_white_cream",
+    "glass_blue_green",
+    "balcony_glass_clear",
+    "metal_brushed"
+   ],
+   "roof_forms": [
+    "stepped setbacks",
+    "curved fin crown",
+    "flat with cooling plant and crane-like cleaning arm"
+   ],
+   "balcony_depth_m": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "balcony_slab_thickness_m": {
+    "value": 0.25,
+    "source": "estimate"
+   },
+   "balustrade_h_m": {
+    "value": 1.15,
+    "source": "estimate"
+   },
+   "podium_floors": {
+    "value": [
+     3,
+     7
+    ],
+    "source": "estimate"
+   },
+   "podium_storey_m": {
+    "value": 3.5,
+    "source": "https://pdfcoffee.com/ctbuh-tall-building-height-calculator-pdf-free.html",
+    "note": "mixed-use default"
+   },
+   "twist_variant_deg_per_floor": {
+    "value": 1.2,
+    "source": "estimate"
+   }
+  },
+  "stone_clad_hotel_office": {
+   "storey_height_m": {
+    "value": 3.6,
+    "source": "estimate"
+   },
+   "floors_range": {
+    "value": [
+     20,
+     45
+    ],
+    "source": "estimate"
+   },
+   "footprint_m": {
+    "value": [
+     [
+      35,
+      55
+     ],
+     [
+      25,
+      35
+     ]
+    ],
+    "source": "estimate"
+   },
+   "bay_module_m": {
+    "value": 3.0,
+    "source": "estimate"
+   },
+   "window_w_h_m": {
+    "value": [
+     1.8,
+     2.1
+    ],
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.3,
+    "source": "estimate"
+   },
+   "materials": [
+    "stone_white_limestone",
+    "metal_warm_gold",
+    "glass_bronze"
+   ],
+   "roof_forms": [
+    "pyramidal cap",
+    "twin pointed blades",
+    "vaulted arch crown"
+   ],
+   "stone_panel_m": {
+    "value": [
+     1.2,
+     0.6
+    ],
+    "source": "estimate"
+   },
+   "stone_joint_m": {
+    "value": 0.008,
+    "source": "estimate"
+   },
+   "pilaster_projection_m": {
+    "value": 0.4,
+    "source": "estimate"
+   }
+  },
+  "low_podium_and_service_blocks": {
+   "storey_height_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "floors_range": {
+    "value": [
+     2,
+     6
+    ],
+    "source": "estimate"
+   },
+   "footprint_m": {
+    "value": [
+     [
+      40,
+      120
+     ],
+     [
+      20,
+      50
+     ]
+    ],
+    "source": "estimate"
+   },
+   "bay_module_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "window_w_h_m": {
+    "value": [
+     3.0,
+     2.8
+    ],
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.15,
+    "source": "estimate"
+   },
+   "materials": [
+    "render_sand",
+    "stone_white_limestone",
+    "metal_louvre_grey"
+   ],
+   "roof_forms": [
+    "flat roof with parapet 1.1 m, AC units, water tanks, dishes"
+   ]
+  },
+  "outskirt_villas_warehouses": {
+   "storey_height_m": {
+    "value": 3.3,
+    "source": "estimate"
+   },
+   "floors_range": {
+    "value": [
+     1,
+     3
+    ],
+    "source": "estimate"
+   },
+   "footprint_m": {
+    "value": [
+     [
+      12,
+      60
+     ],
+     [
+      12,
+      30
+     ]
+    ],
+    "source": "estimate"
+   },
+   "bay_module_m": {
+    "value": 3.5,
+    "source": "estimate"
+   },
+   "window_w_h_m": {
+    "value": [
+     1.2,
+     1.4
+    ],
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.2,
+    "source": "estimate"
+   },
+   "materials": [
+    "render_sand",
+    "render_white_cream",
+    "sheet_metal_roof"
+   ],
+   "roof_forms": [
+    "flat with 1 m parapet",
+    "shallow metal gable 5-8 deg"
+   ],
+   "boundary_wall_h_m": {
+    "value": 2.4,
+    "source": "estimate"
+   }
+  },
+  "supertall_silhouette": {
+   "total_height_m": {
+    "value": 828,
+    "source": "https://www.architectmagazine.com/technology/architectural-detail/detail-burj-khalifa-curtain-wall_o",
+    "note": "2717 ft"
+   },
+   "typical_panel_w_h_m": {
+    "value": [
+     1.37,
+     3.25
+    ],
+    "source": "https://www.architectmagazine.com/technology/architectural-detail/detail-burj-khalifa-curtain-wall_o",
+    "note": "4ft6 x 10ft8; panels widen at edges, taller near top"
+   },
+   "panel_count_approx": {
+    "value": 28000,
+    "source": "https://www.architectmagazine.com/technology/architectural-detail/detail-burj-khalifa-curtain-wall_o"
+   },
+   "glass_visible_light_transmission": {
+    "value": 0.2,
+    "source": "https://www.architectmagazine.com/technology/architectural-detail/detail-burj-khalifa-curtain-wall_o"
+   },
+   "materials": {
+    "value": "reflective silver double glazing, aluminium frames, spearhead stainless-steel vertical fins",
+    "source": "https://www.architectmagazine.com/technology/architectural-detail/detail-burj-khalifa-curtain-wall_o"
+   },
+   "plan": {
+    "value": "three-lobed Y, setbacks spiralling up, single needle spire",
+    "source": "estimate"
+   },
+   "setback_tiers": {
+    "value": 26,
+    "source": "estimate"
+   },
+   "base_width_m": {
+    "value": 140,
+    "source": "estimate"
+   },
+   "spire_height_m": {
+    "value": 200,
+    "source": "estimate"
+   },
+   "viewing_distance_m": {
+    "value": [
+     4000,
+     9000
+    ],
+    "source": "estimate",
+    "note": "keep far; never beside the road"
+   }
+  }
+ },
+ "materials": {
+  "glass_silver_reflective": {
+   "linear_rgb": [
+    0.32,
+    0.34,
+    0.36
+   ],
+   "roughness": 0.03,
+   "metallic": 0.9,
+   "source": "estimate",
+   "note": "coated mirror-like glass; waviness below"
+  },
+  "glass_blue_green": {
+   "linear_rgb": [
+    0.05,
+    0.12,
+    0.14
+   ],
+   "roughness": 0.04,
+   "metallic": 0.0,
+   "source": "estimate",
+   "ior": 1.52,
+   "coat_reflectance": 0.25
+  },
+  "glass_bronze": {
+   "linear_rgb": [
+    0.14,
+    0.09,
+    0.045
+   ],
+   "roughness": 0.04,
+   "metallic": 0.0,
+   "source": "estimate",
+   "ior": 1.52,
+   "coat_reflectance": 0.25
+  },
+  "spandrel_glass_dark": {
+   "linear_rgb": [
+    0.035,
+    0.045,
+    0.055
+   ],
+   "roughness": 0.08,
+   "metallic": 0.0,
+   "source": "estimate"
+  },
+  "balcony_glass_clear": {
+   "linear_rgb": [
+    0.7,
+    0.78,
+    0.76
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0,
+   "source": "estimate",
+   "transmission": 0.85
+  },
+  "mullion_aluminium": {
+   "linear_rgb": [
+    0.55,
+    0.56,
+    0.57
+   ],
+   "roughness": 0.35,
+   "metallic": 1.0,
+   "source": "estimate"
+  },
+  "metal_brushed": {
+   "linear_rgb": [
+    0.62,
+    0.62,
+    0.61
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0,
+   "source": "estimate",
+   "anisotropy": 0.6
+  },
+  "metal_warm_gold": {
+   "linear_rgb": [
+    0.72,
+    0.52,
+    0.24
+   ],
+   "roughness": 0.32,
+   "metallic": 1.0,
+   "source": "estimate"
+  },
+  "metal_louvre_grey": {
+   "linear_rgb": [
+    0.22,
+    0.23,
+    0.23
+   ],
+   "roughness": 0.45,
+   "metallic": 1.0,
+   "source": "estimate"
+  },
+  "stone_white_limestone": {
+   "linear_rgb": [
+    0.66,
+    0.62,
+    0.54
+   ],
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "source": "estimate"
+  },
+  "render_white_cream": {
+   "linear_rgb": [
+    0.7,
+    0.66,
+    0.57
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "source": "estimate"
+  },
+  "render_sand": {
+   "linear_rgb": [
+    0.48,
+    0.36,
+    0.22
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "source": "estimate"
+  },
+  "sheet_metal_roof": {
+   "linear_rgb": [
+    0.35,
+    0.36,
+    0.37
+   ],
+   "roughness": 0.45,
+   "metallic": 1.0,
+   "source": "estimate"
+  },
+  "metro_concrete": {
+   "linear_rgb": [
+    0.45,
+    0.42,
+    0.36
+   ],
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "source": "estimate"
+  },
+  "station_shell_metal": {
+   "linear_rgb": [
+    0.52,
+    0.46,
+    0.34
+   ],
+   "roughness": 0.3,
+   "metallic": 1.0,
+   "source": "estimate"
+  },
+  "dust_film": {
+   "linear_rgb": [
+    0.45,
+    0.31,
+    0.17
+   ],
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "source": "estimate",
+   "note": "overlay mask"
+  }
+ },
+ "glass_realism": {
+  "pane_tilt_random_deg": {
+   "value": 0.15,
+   "source": "estimate"
+  },
+  "pane_bow_amplitude_m": {
+   "value": 0.0015,
+   "source": "estimate"
+  },
+  "pane_tint_value_jitter": {
+   "value": 0.06,
+   "source": "estimate"
+  },
+  "open_vent_fraction": {
+   "value": 0.01,
+   "source": "estimate"
+  },
+  "blinds_drawn_fraction": {
+   "value": 0.3,
+   "source": "estimate"
+  }
+ },
+ "weathering": {
+  "horizontal_ledge_dust_opacity": {
+   "value": 0.45,
+   "source": "estimate"
+  },
+  "facade_dust_opacity_base": {
+   "value": [
+    0.08,
+    0.2
+   ],
+   "source": "estimate",
+   "note": "strongest lowest 10 m, under ledges and in frame corners"
+  },
+  "vertical_run_streak_spacing_m": {
+   "value": [
+    0.3,
+    1.5
+   ],
+   "source": "estimate",
+   "note": "faint, below sills, caps and drains after rare rain"
+  },
+  "recently_cleaned_building_fraction": {
+   "value": 0.6,
+   "source": "estimate",
+   "note": "Dubai cleaning vendors quote intervals from monthly to twice yearly; see https://dubaiclean.com/how-often-should-high-rise-windows-be-cleaned-dubais-complete-guide"
+  },
+  "concrete_base_splash_h_m": {
+   "value": 0.6,
+   "source": "estimate"
+  },
+  "sand_drift_against_barriers_h_m": {
+   "value": [
+    0.03,
+    0.25
+   ],
+   "source": "estimate"
+  }
+ },
+ "districts": {
+  "A_desert_highway": {
+   "buildings_per_km": {
+    "value": [
+     0,
+     8
+    ],
+    "source": "estimate"
+   },
+   "types": [
+    "outskirt_villas_warehouses",
+    "low_podium_and_service_blocks"
+   ],
+   "setback_from_kerb_m": {
+    "value": [
+     60,
+     300
+    ],
+    "source": "estimate"
+   },
+   "skyline_distance_m": {
+    "value": [
+     8000,
+     20000
+    ],
+    "source": "estimate"
+   },
+   "skyline_visibility_haze_m": {
+    "value": 12000,
+    "source": "estimate"
+   },
+   "sound_barrier_h_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "sound_barrier_panel_w_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "power_pylon_h_m": {
+    "value": 45,
+    "source": "estimate"
+   },
+   "power_pylon_spacing_m": {
+    "value": 350,
+    "source": "estimate"
+   }
+  },
+  "B_szr_tower_corridor": {
+   "lanes_per_direction": {
+    "value": 7,
+    "source": "https://gulfnews.com/uae/transport/sheikh-zayed-road-gets-extra-lane-to-cut-peak-hour-delays-1.500636176",
+    "note": "6 widened to 7 on a 2 km stretch near Burj Khalifa/Dubai Mall station"
+   },
+   "lane_width_m": {
+    "value": 3.65,
+    "source": "estimate"
+   },
+   "towers_per_km_per_side": {
+    "value": [
+     14,
+     22
+    ],
+    "source": "estimate"
+   },
+   "tower_frontage_gap_m": {
+    "value": [
+     3,
+     15
+    ],
+    "source": "estimate"
+   },
+   "setback_from_kerb_m": {
+    "value": [
+     25,
+     60
+    ],
+    "source": "estimate"
+   },
+   "service_road_between": {
+    "value": true,
+    "source": "estimate"
+   },
+   "height_m": {
+    "value": [
+     90,
+     350
+    ],
+    "source": "estimate"
+   },
+   "front_row_types": [
+    "office_curtainwall_tower",
+    "stone_clad_hotel_office",
+    "residential_marina_tower"
+   ],
+   "back_rows": {
+    "value": 3,
+    "source": "estimate"
+   },
+   "depth_row_spacing_m": {
+    "value": 60,
+    "source": "estimate"
+   }
+  },
+  "B_alt_marina": {
+   "tallest_tower_m": {
+    "value": 425,
+    "source": "https://www.wikipedia.com/wiki/Dubai_skyline",
+    "note": "sources vary 425-432"
+   },
+   "tall_cluster_range_m": {
+    "value": [
+     380,
+     425
+    ],
+    "source": "https://www.wikipedia.com/wiki/Dubai_skyline"
+   },
+   "typical_height_m": {
+    "value": [
+     120,
+     300
+    ],
+    "source": "estimate"
+   },
+   "tower_gap_m": {
+    "value": [
+     8,
+     25
+    ],
+    "source": "estimate"
+   },
+   "water_channel_w_m": {
+    "value": [
+     60,
+     180
+    ],
+    "source": "estimate"
+   },
+   "promenade_w_m": {
+    "value": 10,
+    "source": "estimate"
+   },
+   "quay_wall_h_m": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "type": "residential_marina_tower"
+  },
+  "C_flyovers_tunnel": {
+   "flyover_levels": {
+    "value": [
+     2,
+     3
+    ],
+    "source": "estimate"
+   },
+   "soffit_clearance_m": {
+    "value": 6.0,
+    "source": "estimate"
+   },
+   "deck_depth_m": {
+    "value": 2.0,
+    "source": "estimate"
+   },
+   "deck_width_m": {
+    "value": [
+     9,
+     14
+    ],
+    "source": "estimate"
+   },
+   "pier_spacing_m": {
+    "value": [
+     30,
+     45
+    ],
+    "source": "estimate"
+   },
+   "pier_diameter_m": {
+    "value": 2.0,
+    "source": "estimate"
+   },
+   "parapet_h_m": {
+    "value": 1.1,
+    "source": "estimate"
+   },
+   "tunnel_clear_h_m": {
+    "value": 6.0,
+    "source": "estimate"
+   },
+   "tunnel_panel_m": {
+    "value": [
+     1.2,
+     2.4
+    ],
+    "source": "estimate"
+   }
+  }
+ },
+ "metro_viaduct": {
+  "deck_width_m": {
+   "value": 10,
+   "source": "https://khaleejtimes.com/article/viaduct-decks-for"
+  },
+  "precast_segment_length_m": {
+   "value": 4,
+   "source": "https://khaleejtimes.com/article/viaduct-decks-for"
+  },
+  "typical_span_m": {
+   "value": 30,
+   "source": "https://www.arabianbusiness.com/industries/construction/three-viaduct-spans-built-for-dubai-metro-126608",
+   "note": "average; range about 20-48"
+  },
+  "szr_first_pier_diameter_m": {
+   "value": 1.75,
+   "source": "https://gulfnews.com/uae/transport/rta-completes-viaduct-segment-on-shaikh-zayed-road-1.159109"
+  },
+  "szr_first_pier_height_m": {
+   "value": 7,
+   "source": "https://gulfnews.com/uae/transport/rta-completes-viaduct-segment-on-shaikh-zayed-road-1.159109"
+  },
+  "pier_height_used_m": {
+   "value": [
+    7,
+    12
+   ],
+   "source": "estimate"
+  },
+  "pier_head": {
+   "value": "flared double-curved precast capital",
+   "source": "https://www.arabianbusiness.com/industries/construction/three-viaduct-spans-built-for-dubai-metro-126608"
+  },
+  "deck_section": {
+   "value": "U-shaped trough, side walls about 1.2 m above rail",
+   "source": "estimate"
+  },
+  "station_roof": {
+   "value": "elongated shell/seashell-like roof; use an original ellipsoidal shell",
+   "source": "https://www.constructionbriefing.com/news/first-again-dubais-new-metro-system/1025565.article"
+  },
+  "station_length_width_height_m": {
+   "value": [
+    120,
+    30,
+    18
+   ],
+   "source": "estimate"
+  },
+  "train_car_length_m": {
+   "value": 17,
+   "source": "estimate"
+  },
+  "train_cars": {
+   "value": 5,
+   "source": "estimate"
+  },
+  "event_crossing_s": {
+   "value": [
+    9,
+    14
+   ],
+   "source": "project brief lines 492-504"
+  }
+ },
+ "lighting_dusk": {
+  "office_window_cct_K": {
+   "value": [
+    4000,
+    5000
+   ],
+   "source": "estimate"
+  },
+  "residential_window_cct_K": {
+   "value": [
+    2700,
+    3200
+   ],
+   "source": "estimate"
+  },
+  "warm_crown_uplight_cct_K": {
+   "value": 2700,
+   "source": "estimate"
+  },
+  "street_lamp_cct_K": {
+   "value": 3000,
+   "source": "estimate"
+  },
+  "tunnel_lamp_cct_K": {
+   "value": [
+    4000,
+    5500
+   ],
+   "source": "estimate",
+   "note": "cooler overhead per brief"
+  },
+  "service_bore_cct_K": {
+   "value": 2700,
+   "source": "estimate"
+  },
+  "lit_fraction_office": {
+   "value": 0.45,
+   "source": "estimate"
+  },
+  "lit_fraction_residential": {
+   "value": 0.3,
+   "source": "estimate"
+  },
+  "floor_switch_on_interval_s": {
+   "value": [
+    0.4,
+    2.5
+   ],
+   "source": "estimate"
+  },
+  "highway_lamp_pole_h_m": {
+   "value": 14,
+   "source": "estimate"
+  },
+  "highway_lamp_spacing_m": {
+   "value": 40,
+   "source": "estimate"
+  }
+ },
+ "photographed_details": [
+  "Each glass pane reflects the sky at a very slightly different angle, so reflected neighbouring towers break and wobble at every mullion",
+  "Aerial perspective in layers: warm beige haze lifts blacks and desaturates each row further, bases of distant towers fade before their tops",
+  "Rooftop and podium clutter: window-cleaning cradle arms, chillers, louvres, red aviation lights, a few tower cranes on unfinished cores",
+  "Darker mechanical/refuge floors with louvres breaking the storey rhythm every 15-30 floors",
+  "Uneven occupancy: some blinds drawn, mixed interior colour temperatures, whole floors dark, partial floors lit",
+  "Thin tan dust line on ledges, spandrel tops, barrier feet and the lower facade, with cleaner patches where washing has passed",
+  "Metro viaduct joints every span, drain downpipes on piers and faint stains beneath expansion joints",
+  "Low sun puts a hot streak of glare on one glass face while the adjacent face mirrors deep blue sky",
+  "Date palms and clipped shrubs on irrigated strips with bare sandy soil just beyond the irrigation edge"
+ ],
+ "common_cg_mistakes": [
+  "Identical extruded boxes with one tiled window texture and uniform spacing, with no podiums, plant floors or crowns",
+  "Perfectly flat mirror glass with crisp undistorted reflections and no spandrel, mullion or pane variation",
+  "Every window lit with the same colour and brightness, or all switching on at once at dusk",
+  "Burj Khalifa placed too close, too thick or as a smooth cone without tiered setbacks and needle spire",
+  "Saturated orange desert and fog-like haze applied equally to near and far objects"
+ ]
+}

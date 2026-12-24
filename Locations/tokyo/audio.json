@@ -1,0 +1,291 @@
+{
+ "schema": "p992.audio.location/1",
+ "location": "tokyo",
+ "sample_rate_hz": 48000,
+ "layer_source": "Audio/manifest.json",
+ "default": "muted on first run (global rule)",
+ "beds": [
+  {
+   "id": "city_bed",
+   "layer": "amb_city",
+   "status": "uses shared baked layer",
+   "bus": "environment",
+   "where": [
+    "tky-in-newyork-bore",
+    "tky-a1-bayside-viaduct",
+    "tky-a2-harbour-bend",
+    "tky-a3-ring-return",
+    "tky-a4-west-ring",
+    "tky-b0-off-ramp",
+    "tky-b1-lantern-street",
+    "tky-b2-canal-circuit",
+    "tky-c1-concrete-ribbons",
+    "tky-c2-under-the-train",
+    "tky-c3-last-descent",
+    "tky-r1-link-to-ring",
+    "tky-c4-signal-descent"
+   ],
+   "gain_db": {
+    "elevated": -8,
+    "street": -3,
+    "canal": -7,
+    "ribbons": -9
+   }
+  },
+  {
+   "id": "tunnel_bed",
+   "layer": "amb_tunnel",
+   "status": "uses shared baked layer",
+   "bus": "environment",
+   "where": [
+    "tky-in-newyork-bore",
+    "tky-out-nocturne-bore"
+   ],
+   "gain_db": -6
+  },
+  {
+   "id": "rain_light",
+   "layer": "rain_light",
+   "status": "uses shared baked layer",
+   "bus": "weather",
+   "where": "state light_rain, open sky",
+   "gain_db": -3
+  },
+  {
+   "id": "rain_heavy",
+   "layer": "rain_heavy",
+   "status": "uses shared baked layer",
+   "bus": "weather",
+   "where": "state heavy_rain, open sky",
+   "gain_db": -3
+  },
+  {
+   "id": "road_wet",
+   "layer": "road_wet",
+   "status": "uses shared baked layer",
+   "bus": "environment",
+   "where": "wetness above 0.1",
+   "gain": "manifest gain_law"
+  },
+  {
+   "id": "road_dry",
+   "layer": "road_dry",
+   "status": "uses shared baked layer",
+   "bus": "environment",
+   "where": "all",
+   "gain": "manifest gain_law times (1 - wetness)"
+  },
+  {
+   "id": "wind",
+   "layer": "wind",
+   "status": "uses shared baked layer",
+   "bus": "environment",
+   "where": "elevated and canal",
+   "gain": "manifest gain_law"
+  }
+ ],
+ "cues": [
+  {
+   "id": "rail_pass",
+   "layer": "evt_train_pass",
+   "status": "uses shared baked layer",
+   "bus": "environment",
+   "where": "all train events and the signature",
+   "fallback": "silence"
+  },
+  {
+   "id": "rail_joint",
+   "layer": "rail_joint_clack",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "under every rail bridge while a train passes",
+   "pattern": "bogie pairs, 2.3 m axle spacing, panned with the axle position",
+   "max_gain_db": -16,
+   "fallback": "rail_pass only"
+  },
+  {
+   "id": "deck_joint",
+   "layer": "deck_joint_thump",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "segments with expansion_joints; front axle, then rear axle after 2.457 m",
+   "max_gain_db": -20,
+   "fallback": "omit"
+  },
+  {
+   "id": "rain_on_structure",
+   "layer": "rain_steel_drum",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "weather",
+   "where": "under rail bridge or upper ribbon while raining",
+   "max_gain_db": -18,
+   "fallback": "rain bed at 30 percent with low-pass 1800 Hz"
+  },
+  {
+   "id": "eaves_drip",
+   "layer": "drip_sparse",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "weather",
+   "where": "recently_wet, street and under bridges",
+   "max_gain_db": -28,
+   "fallback": "omit"
+  },
+  {
+   "id": "footsteps_wet",
+   "layer": "footsteps_wet",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "crosswalks during a stop",
+   "max_gain_db": -24,
+   "fallback": "omit"
+  },
+  {
+   "id": "crossing_tone",
+   "layer": "soft_crossing_tone",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "lantern signal and midnight signal, walk phase only; original two-note tone",
+   "max_gain_db": -30,
+   "fallback": "omit"
+  },
+  {
+   "id": "water_lap_soft",
+   "layer": "water_lap_soft",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "canal circuit",
+   "max_gain_db": -24,
+   "fallback": "omit"
+  },
+  {
+   "id": "street_murmur",
+   "layer": "indistinct_murmur",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "lantern street, no intelligible words",
+   "max_gain_db": -30,
+   "fallback": "omit"
+  },
+  {
+   "id": "van_door_soft",
+   "layer": "van_door_soft",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "delivery event",
+   "max_gain_db": -24,
+   "fallback": "omit"
+  },
+  {
+   "id": "shutter_soft",
+   "layer": "shutter_soft",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "shutter event",
+   "max_gain_db": -26,
+   "fallback": "omit"
+  },
+  {
+   "id": "wing_flap_far",
+   "layer": "wing_flap_far",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "heron event",
+   "max_gain_db": -28,
+   "fallback": "omit"
+  },
+  {
+   "id": "firework_far",
+   "layer": "firework_far",
+   "status": "needs synthesis by the audio owner; optional",
+   "bus": "environment",
+   "where": "far fireworks event",
+   "max_gain_db": -30,
+   "fallback": "omit"
+  }
+ ],
+ "zones": {
+  "elevated_open": {
+   "reverb_send": 0.0,
+   "rain": 1.0,
+   "early_reflections": "parapet, short"
+  },
+  "elevated_canyon": {
+   "reverb_send": 0.08,
+   "rain": 1.0,
+   "early_reflections": "barrier both sides"
+  },
+  "elevated_to_street": {
+   "reverb_send": 0.05,
+   "rain": 1.0
+  },
+  "street_canyon": {
+   "reverb_send": 0.12,
+   "rain": 1.0
+  },
+  "canal_open": {
+   "reverb_send": 0.03,
+   "rain": 1.0
+  },
+  "under_rail_bridge": {
+   "reverb_send": 0.25,
+   "rain": 0.1,
+   "note": "apply only between the bridge edges; elevated_open elsewhere on the segment"
+  },
+  "tunnel_to_elevated": {
+   "reverb_send": [0.6, 0.0],
+   "rain": [0.0, 1.0],
+   "switch_station_m": 190
+  },
+  "tunnel_tiled": {
+   "reverb_send": 0.6,
+   "impulse": "ir_tunnel",
+   "rain": 0.0
+  }
+ },
+ "zone_blend_s": 0.5,
+ "signature_mix": [
+  {
+   "t_s": 0,
+   "cue": "road_wet falls with speed; engine lift layer"
+  },
+  {
+   "t_s": 5,
+   "cue": "idle, rain, footsteps, crossing tone; rail_pass starts and pans left to right"
+  },
+  {
+   "t_s": 10,
+   "cue": "rail tail fades over 1.5 s; crossing tone already ended at 2.0"
+  },
+  {
+   "t_s": 11,
+   "cue": "engine takes load, no surge; shifts at 14.2 and 16.5 s with short torque dip"
+  },
+  {
+   "t_s": 17.173,
+   "cue": "rain softens under the rail bridge"
+  },
+  {
+   "t_s": 17.824,
+   "cue": "rain returns"
+  },
+  {
+   "t_s": 18.39,
+   "cue": "0.5 s blend to tunnel_tiled; rain falls away, road hiss closes in"
+  },
+  {
+   "t_s": 20.37,
+   "cue": "bed drops 3 dB, reverb stays"
+  },
+  {
+   "t_s": 23.343,
+   "cue": "Nocturne acoustic zone takes over with the same reverb tail"
+  }
+ ],
+ "limits": {
+  "event_peak_dbtp": -8,
+  "master_peak_dbtp": -2,
+  "no_horns": true,
+  "no_sirens": true,
+  "no_music": true
+ }
+}

@@ -1,0 +1,470 @@
+{
+ "version": 1,
+ "tasks": [
+  {
+   "id": "w01",
+   "objective": "Porsche body surface",
+   "priority": 0,
+   "deps": [],
+   "files": "Vehicle/body*",
+   "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; outline error about 1% or less",
+   "owner": "a30eea77808848c40",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w02",
+   "objective": "Wheels, tyres, brakes, suspension",
+   "priority": 1,
+   "deps": [],
+   "files": "Vehicle/wheels*",
+   "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
+   "owner": "a2d055a5835ce620b",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w03",
+   "objective": "Wing, splitter, blades, diffuser",
+   "priority": 1,
+   "deps": [],
+   "files": "Vehicle/aero*",
+   "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
+   "owner": "a6ed14c9b2a63e9d5",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w04",
+   "objective": "Headlamps and tail lights",
+   "priority": 1,
+   "deps": [],
+   "files": "Vehicle/lights*",
+   "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
+   "owner": "a548638a869e21b2e",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w05",
+   "objective": "Plate, graphics, mirrors, exhaust",
+   "priority": 1,
+   "deps": [],
+   "files": "Vehicle/details*",
+   "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; text never mirrored",
+   "owner": "aac9d8404704c7599",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w06",
+   "objective": "Cabin and driver",
+   "priority": 1,
+   "deps": [],
+   "files": "Vehicle/interior*",
+   "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; nothing pokes through glass",
+   "owner": "a1857429e5ef88f07",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w07",
+   "objective": "Cameras, compare tool, studio, approval renders",
+   "priority": 0,
+   "deps": [],
+   "files": "Tools/studio.py Tools/render_* Tools/compare.py Shared/ref_cameras.json",
+   "acceptance": "Cameras published; one render command per view; timed",
+   "owner": "ab131a08c60076c95",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w08",
+   "objective": "Paint, carbon, glass, rubber materials",
+   "priority": 1,
+   "deps": [],
+   "files": "Vehicle/materials*",
+   "acceptance": "All contract names; metallic not plastic; no moire",
+   "owner": "acbe80fe8744f9af1",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "c01",
+   "objective": "Assemble car, compare, fix worst defects, approval renders",
+   "priority": 0,
+   "deps": [
+    "w01",
+    "w02",
+    "w03",
+    "w04",
+    "w05",
+    "w06",
+    "w07",
+    "w08"
+   ],
+   "files": "Handoff/renders",
+   "acceptance": "Three views at 2560x1664 judged honestly against the photos and sent to the user",
+   "owner": "coordinator",
+   "status": "queued",
+   "evidence": ""
+  },
+  {
+   "id": "w09",
+   "objective": "Tokyo street set",
+   "priority": 1,
+   "deps": [],
+   "files": "Locations/tokyo/set.py",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "a594e3d112484d4be",
+   "status": "running",
+   "evidence": ""
+  },
+  {
+   "id": "w10",
+   "objective": "Rain, lighting, reflections",
+   "priority": 2,
+   "deps": [],
+   "files": "Effects Locations/tokyo/{lighting,weather_fx}.py",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "af22459c0572aa1a6",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w22",
+   "objective": "Tokyo route and 26 s signature data",
+   "priority": 2,
+   "deps": [
+    "w23"
+   ],
+   "files": "Locations/tokyo/*.json",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "a3823962292f17632",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "c02",
+   "objective": "Tokyo stills with the car",
+   "priority": 1,
+   "deps": [
+    "c01",
+    "w09",
+    "w10"
+   ],
+   "files": "Handoff/renders",
+   "acceptance": "Reads as a photograph; car legible; sent to the user",
+   "owner": "coordinator",
+   "status": "queued",
+   "evidence": ""
+  },
+  {
+   "id": "w11",
+   "objective": "Portable Swift core",
+   "priority": 2,
+   "deps": [],
+   "files": "Sources/P992Core",
+   "acceptance": "Compiles; tests written, unexecuted until final run",
+   "owner": "aca0efe0ce32d0a08",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w12",
+   "objective": "Mac app and engine sound",
+   "priority": 2,
+   "deps": [
+    "w11"
+   ],
+   "files": "MacApp Audio",
+   "acceptance": "Complete sources; honestly marked uncompiled here",
+   "owner": "a09dccdec3618ab72",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w23",
+   "objective": "Road and tunnel generators",
+   "priority": 2,
+   "deps": [],
+   "files": "World/road* World/tunnel*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "a9ec5903a0d69dc4d",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w24",
+   "objective": "Terrain, rock, water",
+   "priority": 3,
+   "deps": [],
+   "files": "World/terrain* World/water*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "ae300792f11b26289",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w25",
+   "objective": "Building library",
+   "priority": 3,
+   "deps": [],
+   "files": "World/buildings*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "ad4f89445a4b2b8e4",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w26",
+   "objective": "Vegetation library",
+   "priority": 3,
+   "deps": [],
+   "files": "World/vegetation*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "a09a747a77715c7d9",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w27",
+   "objective": "Traffic vehicles",
+   "priority": 3,
+   "deps": [],
+   "files": "World/traffic*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "af7fd3b704551967c",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w28",
+   "objective": "People and wildlife",
+   "priority": 3,
+   "deps": [],
+   "files": "World/people* World/creatures*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "a4b7254ceabbec88c",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w29",
+   "objective": "Sky and seasons",
+   "priority": 3,
+   "deps": [],
+   "files": "World/sky* World/season*",
+   "acceptance": "API documented; module builds; preview looks photographic at stated distance",
+   "owner": "a5dbb58a8cdfd6f19",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w30",
+   "objective": "Driving physics and camera tracks",
+   "priority": 2,
+   "deps": [],
+   "files": "Motion",
+   "acceptance": "Jerk-limited; framing 22-35%; Blender applier works",
+   "owner": "a77ae1e4598f7ed6c",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w31",
+   "objective": "Mac render and pack pipeline",
+   "priority": 3,
+   "deps": [],
+   "files": "Tools/pack_* Tools/prepare_scenes.py",
+   "acceptance": "Resumable; enforces 100 GB cap",
+   "owner": "a6da69ee4d5584e83",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w13",
+   "objective": "Location pack: nocturne",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/nocturne",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "ac47a563003f142ba",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w14",
+   "objective": "Location pack: norway",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/norway",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "a071bdbdb5b342a98",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w15",
+   "objective": "Location pack: iceland",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/iceland",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "a55534255ca20fe7f",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w16",
+   "objective": "Location pack: swiss-alps",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/swiss-alps",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "ab026234e0e228abf",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w17",
+   "objective": "Location pack: amalfi",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/amalfi",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "a79135e9dad1a911d",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w18",
+   "objective": "Location pack: elysium",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/elysium",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "aea8e7e1d51f2be2b",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w19",
+   "objective": "Location pack: miami",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/miami",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "ace8847005bee0fa0",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w20",
+   "objective": "Location pack: dubai",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/dubai",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "ad18a43ebc805bdae",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w21",
+   "objective": "Location pack: new-york",
+   "priority": 4,
+   "deps": [
+    "w23",
+    "w24",
+    "w25"
+   ],
+   "files": "Locations/new-york",
+   "acceptance": "Joins match in position, tangent and grade; validators accept; recipe builds",
+   "owner": "ae2dae1bd19e780b0",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "w32",
+   "objective": "Validators, checklist, handoff docs",
+   "priority": 4,
+   "deps": [
+    "w11",
+    "w23"
+   ],
+   "files": "Tests/Integration Handoff",
+   "acceptance": "Truthful docs; once-only runner",
+   "owner": "ad7f3252147e3d922",
+   "status": "paused",
+   "evidence": ""
+  },
+  {
+   "id": "c03",
+   "objective": "Final integration and the single test run",
+   "priority": 5,
+   "deps": [
+    "c02",
+    "w11",
+    "w12",
+    "w13",
+    "w14",
+    "w15",
+    "w16",
+    "w17",
+    "w18",
+    "w19",
+    "w20",
+    "w21",
+    "w22",
+    "w23",
+    "w24",
+    "w25",
+    "w26",
+    "w27",
+    "w28",
+    "w29",
+    "w30",
+    "w31",
+    "w32"
+   ],
+   "files": "Handoff",
+   "acceptance": "Run record with PASS, FAIL or OPEN per item",
+   "owner": "coordinator",
+   "status": "queued",
+   "evidence": ""
+  }
+ ]
+}

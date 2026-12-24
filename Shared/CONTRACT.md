@@ -38,3 +38,9 @@ ALL Blender runs go through `Tools/bl`: `light` for builds and previews (<=960 p
 Keep commands under about a minute; render parts in isolation while iterating.
 Ownership: write only files assigned to you. No git commands except read-only (the coordinator commits). No sub-delegation. No paid APIs or OpenAI/codex tools.
 Project root is /home/user/project-992. NEVER write anywhere under /home/user/foltren (unrelated repo). Final reply: changed paths, result, known defects/blockers, max 150 words, honest.
+
+## Working efficiently (never at the cost of quality)
+Search first (`python3 Tools/status.py --index word`), read only the parts you need, never reread unchanged files. Edit precisely. Print only results and errors; long logs go to scratch files.
+Look at one targeted crop or one contact sheet per iteration rather than many full images. Before each fix, name the defect and its cause; do not repeat a failed approach.
+Coordinate through files (body_interface.json, API docs). Do not send messages to other workers: many are paused and a message wakes them. If blocked, say so in your final reply.
+Save a buildable version early and after each improvement.

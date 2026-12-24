@@ -15,10 +15,14 @@
 - Rendering: 4 CPU cores, no GPU. heavy=1 slot, light=3, bg=1. Mac target cannot be compiled or tested here.
 - Token policy: no premature work behind gates; smaller models for lookup tasks; short structured results; no duplicate reviews.
 
-## Running
-- w01-w06, w08 car parts; w07 studio and approval renders; w09 Tokyo set; w10 effects; w11 Swift core; w12 Mac app and audio
-- w13-w22 location data packs; w23-w29 World libraries; w30 Motion; w31 pack pipeline; w32 validators and handoff
-- Workflow car-teardown: measured specs -> Shared/measure/. Workflow location-research: Tokyo run plus a run for the other nine (Tools/workflows/location-research.js, args.places)
+## Waves (status in tasks.json)
+1. Car w01-w08 and the Tokyo set w09. 2. As each finishes, start by priority: w10, w23, w11, w30, w22, w12, then World libraries, then location packs, then w31/w32.
+Resume a paused worker with SendMessage to its owner ID; its files on disk are its progress.
+
+## Efficiency lessons
+- 2026-12-24: 48 concurrent agents emptied a 5-hour window in about 10 minutes with no car body built. Run about 9, critical path first.
+- Car-teardown workflow retired: w01 already triangulated the curves in Vehicle/body_interface.json. Location research resumes per place only when that place is being built.
+- Never message a stopped agent just to inform it: that wakes it and spends tokens.
 
 ## Next
 Assemble car -> compare with photos -> targeted fix rounds on the worst defects -> approval renders -> user.
