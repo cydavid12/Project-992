@@ -478,15 +478,17 @@ def build_glide(plan, ctx):
     if plan["smoke"]:
         import bpy
         A = plan["ankle"]
-        V, F = tube(A, 1.5, right=(0, 0, 1), seg=10, cap=False)
+        A = A + np.stack([noise(t * .9, ctx.seed + 40 + j, 1.0, 3) for j in range(3)], 1) * .7
+        V, F = tube(A, 1.3 * (.75 + .45 * noise(t * 1.7, ctx.seed + 50, 1.0, 3)), right=(0, 0, 1), seg=10, cap=False)
         me = bl_mesh(f"{ctx.name}_smoke", V, F)
         at = me.attributes.new("birth", "FLOAT", "POINT")
         at.data.foreach_set("value", np.repeat(t, 10))
         sm = bl_mat_soft(f"{ctx.name}_Smoke", color=(.9, .9, .9), noise_scale=.5).copy()
-        sm.node_tree.nodes["Life"].outputs[0].default_value = 7.0
+        sm.node_tree.nodes["Life"].outputs[0].default_value = 5.0
         Anim(sm.node_tree).key('nodes["Now"].outputs[0].default_value', 0, ctx.frames, t)
         me.materials.append(sm)
         ob = ctx.obj("smoke", me)
+        ob.color = (1, 1, 1, .6)
         ob.visible_shadow = False
 
 
@@ -494,7 +496,7 @@ register("glide_partner", lambda **k: plan_glide(**{"style": "cape", **k}), buil
          test=dict(pos=(-3, 90, 48), heading=math.pi, backdrop="city", sun=(35, 150), crop=(320, 260), n=6, params=dict(length=120)))
 register("wingsuit", lambda **k: plan_glide(**{"style": "wingsuit", "speed": 48.0, "glide": 2.6, "length": 700.0, "flare": False, "smoke": True, "sway": 12.0, **k}),
          build_glide, doc="wingsuit flyer with a smoke trail along a ridge; 700 m in about 15 s",
-         test=dict(pos=(-60, 330, 150), heading=math.radians(-78), backdrop="ridge", sun=(40, 200), haze=.0004, crop=(900, 420), n=6, track=.5))
+         test=dict(pos=(-60, 330, 330), heading=math.radians(-78), backdrop="ridge", sun=(40, 200), haze=.0004, crop=(900, 420), n=6, track=.5))
 
 
 # ================================================================ ledge watcher

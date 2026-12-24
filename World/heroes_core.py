@@ -401,7 +401,7 @@ def bl_mat_soft(name, color=(1, 1, 1), noise_scale=0.6, emit=0.0):
     oi = N.new("ShaderNodeObjectInfo")
     nz = N.new("ShaderNodeTexNoise"); _setin(nz, Scale=noise_scale, Detail=5.0, Roughness=0.65)
     tc = N.new("ShaderNodeTexCoord"); L.new(tc.outputs["Object"], nz.inputs["Vector"])
-    now = N.new("ShaderNodeValue"); now.name = "Now"; now.outputs[0].default_value = 1e6
+    now = N.new("ShaderNodeValue"); now.name = "Now"; now.outputs[0].default_value = 1e-3
     at = N.new("ShaderNodeAttribute"); at.attribute_name = "birth"
     life = N.new("ShaderNodeValue"); life.name = "Life"; life.outputs[0].default_value = 6.0
 
@@ -422,7 +422,7 @@ def bl_mat_soft(name, color=(1, 1, 1), noise_scale=0.6, emit=0.0):
     widen = mth("ADD", 0.25, mth("MULTIPLY", age, 0.75, clamp=True))                                 # visible core grows with age
     core = mth("DIVIDE", mth("SUBTRACT", facing, mth("SUBTRACT", 1.0, widen)), widen, clamp=True)
     core = mth("MULTIPLY", core, core)
-    nzc = mth("MULTIPLY", mth("SUBTRACT", nz.outputs["Fac"], 0.25, clamp=True), 2.2, clamp=True)
+    nzc = mth("MULTIPLY", mth("SUBTRACT", nz.outputs["Fac"], 0.36, clamp=True), 3.0, clamp=True)
     a = mth("MULTIPLY", mth("MULTIPLY", core, nzc), mth("MULTIPLY", mth("MULTIPLY", born, fade), oi.outputs["Alpha"]), clamp=True)
     L.new(a, bs.inputs["Alpha"])
     return m
@@ -534,7 +534,7 @@ def bl_segments(ctx, name, nodes, radius, mat, frames, visible=None):
         bl_key_obj(ob, frames, loc=a, R=align(UP, np.where(ln[:, None] > 1e-3, b - a, UP)), scale=sc)
 
 
-def puff_mesh(name, r=1.0, layers=3):
+def puff_mesh(name, r=1.0, layers=1):
     parts = [ellipsoid((0, 0, 0), np.array([1, 1, 1]) * r * (1 - 0.28 * i), nu=16, nv=10) for i in range(layers)]
     V, F = join(parts)
     return bl_mesh(name, V, F)
@@ -553,7 +553,8 @@ def bl_puffs(ctx, name, t, births, pos, vel, size0, size1, life, strength, mat, 
         sz = (size0 + (size1 - size0) * np.sqrt(a)) * on
         p = np.asarray(pos[i]) + np.asarray(vel[i]) * (t - tb)[:, None] * on[:, None] + np.array([0, 0, rise])[None] * (1 - np.exp(-3 * a))[:, None]
         ob = ctx.obj(f"{name}{i}", me)
-        ob.rotation_euler = (h01(seed, i, 5) * 6, h01(seed, i, 6) * 6, h01(seed, i, 7) * 6)
+        flat = min(stretch) < .2 * max(stretch)
+        ob.rotation_euler = (0, 0, h01(seed, i, 7) * 6) if flat else (h01(seed, i, 5) * 6, h01(seed, i, 6) * 6, h01(seed, i, 7) * 6)
         bl_key_obj(ob, ctx.frames, loc=p, scale=sz[:, None] * np.asarray(stretch)[None], alpha=strength * (1 - a) ** 1.5 * sstep(a, 0, 0.08) * on)
         ob.visible_shadow = False
         out.append(ob)

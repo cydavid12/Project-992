@@ -7,7 +7,7 @@ from heroes_core import *  # noqa
 # ================================================================ small flyers (shape-key wings)
 KIND = dict(
     gull=dict(span=1.36, blen=.56, chord=.18, r=.07, p=2.0, wrist=.45, tail=.16, tw=.11, body=(.82, .82, .8), wing=(.42, .44, .47), tip=(.03, .03, .03), flap=3.1, amp=.75),
-    pigeon=dict(span=.68, blen=.33, chord=.14, r=.055, p=3.0, wrist=.4, tail=.11, tw=.09, body=(.2, .22, .25), wing=(.3, .32, .36), tip=(.06, .06, .07), flap=7.5, amp=1.0),
+    pigeon=dict(span=.68, blen=.33, chord=.14, r=.055, p=3.0, wrist=.4, tail=.11, tw=.09, body=(.07, .08, .09), wing=(.11, .12, .14), tip=(.03, .03, .035), flap=7.5, amp=1.0),
     falcon=dict(span=1.05, blen=.44, chord=.17, r=.06, p=1.5, wrist=.42, tail=.17, tw=.08, body=(.42, .38, .32), wing=(.1, .11, .13), tip=(.04, .04, .05), flap=4.6, amp=.8),
     bat=dict(span=.36, blen=.1, chord=.11, r=.022, p=5.0, wrist=.5, tail=.03, tw=.05, body=(.03, .025, .02), wing=(.035, .028, .024), tip=(.03, .025, .02), flap=10.0, amp=1.0),
 )
@@ -95,7 +95,7 @@ def build_flock(plan, ctx):
     bl_color(base, fm["C"])
     base.materials.append(bl_mat("HX_Feather", rough=.7, sheen=.15, translucent=.12))
     for i in range(len(plan["P"])):
-        me = base if i == 0 else base.copy()
+        me = base.copy()
         ob = ctx.obj(f"b{i}", me)
         for nm in ("up", "down", "fold"):
             bl_shape(ob, nm, fm[nm])
@@ -227,7 +227,7 @@ def cet_mesh(kind, L):
         C[(x > .12) & (x < .19) & (zn > .1) & (zn < .55) & (xn > .5)] = (.75, .75, .72)             # eye patch
         C[(x > .46) & (x < .6) & (zn > .45) & (xn < 1.0)] = (.16, .17, .18)                         # saddle
     bl_color(me, C)
-    me.materials.append(bl_mat("HX_WetSkin", rough=.16, coat=.6, spec=.6))
+    me.materials.append(bl_mat("HX_WetSkin", rough=.2, coat=.25, spec=.5))
     return me
 
 
@@ -294,24 +294,24 @@ def water_fx(ctx, t, ev, wind=(0, 0), seed=1):
         x, y = e["pos"][:2]
         sz = e.get("size", 1.0)
         if e["kind"] == "blow":
-            n = 6
+            n = 4
             bl_puffs(ctx, f"blow{j}_", t, [e["t"] + .07 * i for i in range(n)], [(x + hr(seed, j * 9 + i, -.15, .15) * sz, y, .3 * sz + .25 * i * sz) for i in range(n)],
                      [w3 * .6 + [0, 0, .5]] * n, .35 * sz, 1.5 * sz, 3.0, .5, mist, seed + j, stretch=(.8, .8, 1.5), rise=1.6 * sz)
         elif e["kind"] == "splash":
             n = 4
             bl_puffs(ctx, f"spl{j}_", t, [e["t"] + .04 * i for i in range(n)], [(x + hr(seed, j * 9 + i, -.3, .3) * sz, y + hr(seed, j * 9 + i + 4, -.3, .3) * sz, .1) for i in range(n)],
-                     [w3 * .3 + [0, hr(seed, j, .5, 1.5), 0]] * n, .2 * sz, .8 * sz, .8, .75, mist, seed + j, stretch=(1, 1.2, .8), rise=.5 * sz)
+                     [w3 * .3 + [0, hr(seed, j, .5, 1.5), 0]] * n, .15 * sz, .55 * sz, .7, .45, mist, seed + j, stretch=(1, 1.2, .7), rise=.35 * sz)
         elif e["kind"] == "foam":
             bl_puffs(ctx, f"foam{j}_", t, [e["t"], e["t"] + .5], [(x, y, .02), (x + .4 * sz, y - .6 * sz, .02)], [(0, 0, 0)] * 2, .8 * sz, 2.6 * sz, e.get("life", 4.5), .6, foam,
                      seed + j, stretch=(1, 1.3, .03))
         if e["kind"] in ("ring", "foam", "splash"):
             me = _ring_mesh()
-            for q in range(3 if e["kind"] != "splash" else 2):
+            for q in range(2 if e["kind"] != "splash" else 0):
                 age = t - e["t"] - q * .7
                 on = age > 0
                 life = e.get("life", 5.0) + 2
                 R = (sz * (.6 + q * .1) + 1.4 * np.maximum(age, 0)) * on
-                amp = .07 * sz * np.exp(-np.maximum(age, 0) / 2.5) * on
+                amp = .016 * sz * np.exp(-np.maximum(age, 0) / 2.5) * on
                 ob = ctx.obj(f"ring{j}_{q}", me)
                 ob.visible_shadow = False
                 bl_key_obj(ob, ctx.frames, loc=np.tile([x, y, .015], (len(t), 1)), scale=np.stack([R, R, amp], 1), alpha=np.clip(1.2 - age / life, 0, 1) * on * sstep(age, 0, .3))
