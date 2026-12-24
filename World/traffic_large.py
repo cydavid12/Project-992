@@ -111,9 +111,9 @@ def window(sh, field, glass="Glass", frit=.03, seal=.012):
 
 def lamps(sh, tail, head=(), z_marker=None):
     for poly, bits in head:
-        lamp(sh, poly, "nose", bits, depth=.06)
+        lamp(sh, np.asarray(poly, float), "nose", bits, depth=.06)
     for poly, bits in tail:
-        lamp(sh, poly, "tail", bits, lens="LensRed", depth=.03)
+        lamp(sh, np.asarray(poly, float), "tail", bits, lens="LensRed", depth=.03)
     if z_marker and sh.lod < 2:
         for s in (1, -1):
             sh.mesh.add(blob((s * (sh.s["W"] / 2 - .22), sh.y0 - .004, z_marker), (.055, .012, .018), "Tail", 3, (6, 12)))

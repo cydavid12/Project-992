@@ -471,7 +471,7 @@ def _wrap(field, pts, dirs, off, reach):
     """Slide points inward along -dirs onto the surface of field (bisection), then lift by off."""
     pts, dirs = np.asarray(pts, float), K.unit(dirs); a, b = np.zeros(len(pts)), np.full(len(pts), float(reach))
     for _ in range(22):
-        m = .5*(a+b); ins = field((pts+dirs*m[:, None]).astype(K.F)) < off
+        m = .5*(a+b); ins = np.asarray(field((pts+dirs*m[:, None]).astype(K.F))).reshape(len(pts)) < off
         a, b = np.where(ins, m, a), np.where(ins, b, m)
     return pts+dirs*b[:, None]
 
@@ -491,8 +491,7 @@ def strap(I, v, S, bag):
         if bag == "tote":
             a = np.linspace(-.5*np.pi+.15, 1.5*np.pi-.15, 44)
         d = np.stack([np.sin(a)*(-K.unit(u)[i])+np.cos(a)*(0, 1., 0)[i] for i in range(3)], 1)
-        base = m+np.maximum(-np.sin(a), 0)[:, None]*0
-        q = _wrap(f, np.tile(base, (len(a), 1)), d, .006, .40*H)
+        q = _wrap(f, np.tile(m, (len(a), 1)), d, .006, .40*H)
         out.append(("strap", q, .0085*H if bag == "cross" else .010*H, d))
     return out
 

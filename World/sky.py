@@ -231,7 +231,15 @@ def _light(slug, w, weather, snow=None):
     lux = daylight_lux(alt) * WEATHER[weather]["trans"]
     if snow is None:
         snow = _season.monthly(p["snow"], w.date())
-    return alt, lux, camera_ev(lux + p["art_lux"], p["night_ev"], snow)
+    # A low sun strikes walls and the car far harder than the road, so the meter also sees part of it square on.
+    square = 0.0
+    if alt > -.3 and WEATHER[weather]["direct"] > 0:
+        import sky_atmosphere
+        vis = min(_season.monthly(p["vis"], w.date()), WEATHER[weather]["vis"]) * 1000
+        t = sky_atmosphere.transmittance_to_space({"fog": {"visibility_m": vis}, "alt_m": p["alt_m"], "weather": weather}, math.sin(alt * D2R))
+        square = 1000 * sky_atmosphere.SUN_KLUX * WEATHER[weather]["direct"] * float(t @ np.array([.2126, .7152, .0722])) * (1 - max(0, math.sin(alt * D2R)))
+    ev = camera_ev(lux + p["art_lux"] + .3 * square, p["night_ev"], snow)
+    return alt, lux, ev + (.9 if WEATHER[weather]["direct"] > .5 else .3) * smooth(-7, -2, alt) * smooth(16, 6, alt)  # expose a low-sun sky for its colour
 
 
 def exposure_curve(slug, date, weather="clear", minutes=None):
@@ -321,6 +329,8 @@ def sky_state(slug, when, weather="clear", seed=0, north_deg=0.0):
     st["sun"], st["moon"], st["day"] = sun, moon, day_info(slug, w.date())
     st["exposure"] = {"ev100": round(ev, 3), "multiplier": ev_multiplier(ev), "night_ev": p["night_ev"], "blender_exposure": 0.0,
                       "lamp_gain": round(2 ** (p["night_ev"] - ev), 6), "vehicle_lamp_gain": round(2 ** (.35 * (p["night_ev"] - ev)), 4)}
+    moon["klux_open"] = float(.00032 * lit * gain * smooth(-2, -9, alt) * (.25 + .75 * max(wx["direct"], 1 - cover)))  # moonlight on top of the cloud, for the sky itself
+    st["clear_klux"] = daylight_lux(alt) / 1000
     st["ambient_klux"] = float(f"{lux / 1000:.4g}")
     moonwash = 1 - .55 * moon["illum"] * smooth(0, 15, moon["alt"] * R2D)
     city = max([s[2] for s in p["glow"]], default=0)
@@ -330,12 +340,11 @@ def sky_state(slug, when, weather="clear", seed=0, north_deg=0.0):
     st["lightning"] = {"per_minute": 2.4 if weather == "storm" else 0.0, "az": g.uniform(0, 2 * math.pi), "spread": .9}
     st["rainbow"] = rainbow(st)
     st["meteors"] = _meteor_state(st)
-    if alt > 8:
-        k = 5500 + 900 * cover
-    elif alt > -4:
-        k = 5000
-    else:
-        k = 4300 if p["art_lux"] >= 3 else 4800
+    # Low sun is shot near daylight balance, so it stays warm; city nights are corrected part of the way.
+    night_k = 4400 if p["art_lux"] >= 3 else 5000
+    day_k = 5500 + 700 * cover
+    k = day_k + 500 * smooth(12, 4, alt) * (1 - cover)
+    k += (night_k - k) * smooth(-4, -10, alt)
     st["white_balance_k"] = round(k)
     return st
 

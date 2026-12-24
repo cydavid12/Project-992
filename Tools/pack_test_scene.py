@@ -1,0 +1,99 @@
+"""A deliberately plain place for testing the pipeline: road ribbon, posts, seven-spoke wheels, one moving box. Never shipped.
+Follows Tools/SCENE_API.md; pack_selftest.py copies it to a temporary Locations/nocturne/scene.py."""
+import math, os
+
+SCENE = {"api": 1, "weather": ["clear"], "light": ["night"], "track": "track_spec.json", "samples": 8, "threshold": 0.05}
+
+
+def box(bpy, name, size, at, parent=None, mat=None, coll=None):
+    x, y, z = (v / 2 for v in size)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(a * x, b * y, c * z) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)], [],
+                   [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    o = bpy.data.objects.new(name, me)
+    o.location, o.parent = at, parent
+    if mat:
+        me.materials.append(mat)
+    (coll or bpy.context.scene.collection).objects.link(o)
+    return o
+
+
+def build(clip, track_dir, quality):
+    import bpy
+    import numpy as np
+    import apply
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+
+    def mat(name, rgb, scale=None, rough=.5):
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        t = m.node_tree
+        b = t.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (*rgb, 1), rough
+        if scale:
+            n, g, r = t.nodes.new("ShaderNodeTexNoise"), t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeValToRGB")
+            n.inputs["Scale"].default_value = scale
+            r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = .4, .6
+            r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = (*(v * .3 for v in rgb), 1), (*rgb, 1)
+            t.links.new(g.outputs["Position"], n.inputs["Vector"])
+            t.links.new(n.outputs["Fac"], r.inputs["Fac"])
+            t.links.new(r.outputs["Color"], b.inputs["Base Color"])
+        return m
+
+    road, post, paint, dark = mat("road", (.2, .2, .2), 3), mat("post", (.7, .5, .3), 6), mat("paint", (.5, .6, .7), rough=.25), mat("dark", (.05, .05, .05))
+    for name in {"loop", clip}:
+        d = np.load(os.path.join(track_dir, name + ".npz"))
+        step = 20 if name == "loop" else 10
+        x, y, z, a = (d[k][::step] for k in ("x", "y", "z", "yaw"))
+        side = np.column_stack([np.cos(a), np.sin(a), 0 * a])
+        mid = np.column_stack([x, y, z - (0 if name == "loop" else .01)])
+        v = np.concatenate([mid - 14 * side, mid + 14 * side])
+        n = len(mid)
+        me = bpy.data.meshes.new("road_" + name)
+        me.from_pydata(v.tolist(), [], [(i, i + n, i + n + 1, i + 1) for i in range(n - 1)])
+        me.materials.append(road)
+        sc.collection.objects.link(bpy.data.objects.new("road_" + name, me))
+        for i in range(0, n - 3, 3):
+            for s in (-5.5, 6.5):
+                box(bpy, f"post_{name}_{i}_{s}", (.3, .3, 2.5 + i % 4), (*(mid[i] + s * side[i] + [0, 0, 1.2]),), mat=post)
+    col = bpy.data.collections.new("P992")
+    sc.collection.children.link(col)
+    body = bpy.data.objects.new("P992_Body", None)
+    col.objects.link(body)
+    box(bpy, "P992_Test_Shell", (1.7, 4.3, .7), (0, 1.2, .75), body, paint, col)
+    box(bpy, "P992_Test_Roof", (1.3, 1.8, .4), (0, 1.0, 1.2), body, dark, col)
+    for w, at in dict(FL=(-.95, 2.457, .342), FR=(.95, 2.457, .342), RL=(-.95, 0, .359), RR=(.95, 0, .359)).items():
+        hub, spin = bpy.data.objects.new("P992_Hub_" + w, None), bpy.data.objects.new("P992_Spin_" + w, None)
+        for o in (hub, spin):
+            col.objects.link(o)
+        hub.parent, hub.location, spin.parent = body, at, hub
+        for k in range(7):
+            t = k * 2 * math.pi / 7
+            s = box(bpy, f"P992_Test_Spoke_{w}{k}", (.2, .07, .33), (0, -.17 * math.sin(t), .17 * math.cos(t)), spin, post, col)
+            s.rotation_euler.x = t
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy, sun.data.angle, sun.rotation_euler = 3, .1, (.7, .3, 0)
+    sc.collection.objects.link(sun)
+    sc.world = bpy.data.worlds.new("sky")
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (.25, .35, .5, 1)
+    apply.apply(track_dir, clip, frame0=1, lamps=False)
+    return Scene(bpy, np, track_dir, clip, box(bpy, "TestLead", (1.8, 4, 1.4), (0, 0, 0), None, paint))
+
+
+class Scene:
+    def __init__(self, bpy, np, track_dir, clip, lead):
+        self.bpy, self.np, self.lead = bpy, np, lead
+        self.d, self.clip = dict(np.load(os.path.join(track_dir, clip + ".npz"))), clip
+        self.loop = dict(np.load(os.path.join(track_dir, "loop.npz")))
+
+    def frame(self, f):
+        """A box 9 m ahead that is only there in the loop and in the last part of the arrival."""
+        self.bpy.context.scene.frame_set(f + 1)
+        t = {"loop": f, "arrival": f + 360, "departure": f}[self.clip] % 1800
+        x, y, z, a = (float(self.np.interp((t + 15) % 1800, self.loop["frame"], self.loop[k])) for k in ("x", "y", "z", "yaw"))
+        self.lead.location, self.lead.rotation_euler = (x - 3.2 * math.cos(a), y - 3.2 * math.sin(a), z + .8), (0, 0, a)
+
+    def movers(self):
+        return [self.lead]

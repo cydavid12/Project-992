@@ -67,7 +67,11 @@ def gltf(asset):
         for p in g["meshes"][n["mesh"]]["primitives"]:
             a = p["attributes"]
             v = (acc(a["POSITION"]) * np.array(n.get("scale", (1, 1, 1)))) @ R.T
-            uv = acc(next(a[k] for k in a if k.startswith("TEXCOORD"))) * [1, -1] + [0, 1]
+            key = next((k for k in a if k.startswith("TEXCOORD")), None)
+            if key:
+                uv = acc(a[key]) * [1, -1] + [0, 1]
+            else:       # fir_tree_01_c's trunk ships without UVs: wrap it around the axis
+                uv = np.stack([np.arctan2(v[:, 0], v[:, 2]) / (2 * math.pi) + 0.5, v[:, 1] / 6.0], 1)
             parts.append((g["materials"][p["material"]]["name"][len(asset):].strip("_") or "body", np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1).astype("f4"),
                           acc(p["indices"]).reshape(-1, 3).astype(np.int64), uv.astype("f4")))
         yield n["name"].replace("_LOD0", ""), parts
@@ -138,12 +142,13 @@ def split(asset):
                 # The base is the end nearer to a stem; needed so needles taper outward.
                 st = stem[0][np.unique(stem[1])]
                 tree = cKDTree(st)
+                total = len(nd["a"])
                 sub = np.random.default_rng(k).permutation(len(nd["a"]))[:int(BUDGET[asset][0][0]) + 1000]
                 nd = {q: x[sub] for q, x in nd.items()}
                 flip = tree.query(nd["a"])[0] > tree.query(nd["b"])[0]
                 for p, q in (("a", "b"), ("uva", "uvb")):
                     nd[p], nd[q] = np.where(flip[:, None], nd[q], nd[p]), np.where(flip[:, None], nd[p], nd[q])
-                nd["total"] = np.array([len(sub)])
+                nd["total"] = np.array([total])
                 d.update({"n_" + q: x for q, x in nd.items()})
                 w, F, U = stem
             else:
@@ -323,7 +328,7 @@ def load(asset, variant=0, lod=0, snow=0.0):
     if "n_a" in d.files:
         n = len(d["n_a"])
         t = min(n, int(BUDGET[asset][0][lod]))
-        k = n / t * NEEDLE_AREA[asset]
+        k = float(d["n_total"][0]) / t * NEEDLE_AREA
         s = slice(0, t)
         a, b, w = d["n_a"][s], d["n_b"][s], d["n_s"][s]
         grow_l = min(k ** 0.30, 6.0)
@@ -347,7 +352,7 @@ def load(asset, variant=0, lod=0, snow=0.0):
     return m
 
 
-NEEDLE_AREA = {"fir_tree_01": 4.0, "pine_tree_01": 3.0, "fir_sapling_medium": 1.7}
+NEEDLE_AREA = 1.5     # a triangle holds half the area of the strip it replaces; the rest is lost to overlap
 
 if __name__ == "__main__":
     if "--" in sys.argv:

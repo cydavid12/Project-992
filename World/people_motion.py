@@ -144,6 +144,9 @@ def idle_actor(variant, pos, heading, pose="wait", phase0=0.):
                 stride=natural_stride(1.2, variant["height"]))
 
 
+LOOP = 60.                        # seconds; all idle motion repeats with this period
+
+
 # ---------- pose evaluation ----------
 PLANT = .40*STANCE                # body travel (strides) from heel strike until it is over the foot
 START = .75                       # phase of standing feet: right foot loaded, left foot about to lift
@@ -239,10 +242,10 @@ def feet(actor, t, S):
 
 
 def wander(t, seed, period):
-    """Smooth zero-mean noise in about -1..1."""
+    """Smooth zero-mean noise in about -1..1. Every period divides LOOP, so idle people repeat exactly each loop."""
     r = np.random.default_rng(seed); a = r.uniform(0, 2*np.pi, 3)
-    return (np.sin(2*np.pi*t/period+a[0]) + .6*np.sin(2*np.pi*t/(period*.43)+a[1])
-            + .35*np.sin(2*np.pi*t/(period*.21)+a[2]))/1.6
+    k = [2*np.pi*max(1, round(LOOP/(period*q)))/LOOP for q in (1, .43, .21)]
+    return (np.sin(k[0]*t+a[0]) + .6*np.sin(k[1]*t+a[1]) + .35*np.sin(k[2]*t+a[2]))/1.6
 
 
 def evaluate(actor, t):
@@ -257,7 +260,7 @@ def evaluate(actor, t):
     vf = np.clip(actor["speed"]/1.35, .4, 1.5); wi = 1-w
     c1, s1 = np.cos(2*np.pi*(phi-.04)), np.sin(2*np.pi*(phi-.04))      # left strike at phase 0
     shift = np.tanh(2.2*wander(t, seed+1, 13.))*wi                     # idle weight shift
-    look = wander(t, seed+2, 9.); br = np.sin(2*np.pi*t/3.9+seed)
+    look = wander(t, seed+2, 9.); br = np.sin(2*np.pi*t/4.+seed)
     age = 1.0 if var["kind"] == "senior" else 0.
 
     B = rz(head)                                                       # travel frame

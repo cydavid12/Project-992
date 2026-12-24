@@ -12,8 +12,8 @@ EL0, EL1 = -6.0, 90.0   # dome rows run from EL0 (row 0) to EL1 degrees
 
 
 def air(state):
-    """Aerosol of the day from visibility. Fog thinner than 7 km belongs to the ground haze, not the whole sky."""
-    vis = max(7000.0, state["fog"]["visibility_m"])
+    """Aerosol of the day from visibility. Thick haze hugs the ground, so the sky above sees less of it."""
+    vis = max(11000.0, 1.6 * state["fog"]["visibility_m"] if state["fog"]["visibility_m"] < 20000 else state["fog"]["visibility_m"])
     ext = max(3.912 / vis - RAY[1], 3e-6)
     h = 1300.0 if vis > 25000 else 750.0
     dust = state.get("weather") == "dust"
@@ -49,7 +49,7 @@ def transmittance(r, mu, a, n=40):
 def transmittance_to_space(state, sin_alt):
     a = air(state)
     # The disc is half a degree wide, so it fades across the horizon instead of switching off.
-    s = np.clip(math.asin(max(-1, min(1, sin_alt))) + np.linspace(-.0046, .0046, 9) + math.sqrt(2 * (a["r0"] - RG) / RG) * 0, -1.5, 1.5)
+    s = np.clip(math.asin(max(-1, min(1, sin_alt))) + np.linspace(-.0046, .0046, 9), -1.5, 1.5)
     return transmittance(np.full(9, a["r0"]), np.sin(s), a, 80).mean(0)
 
 
