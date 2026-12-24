@@ -26,6 +26,13 @@
 - Car-teardown workflow retired: w01 already triangulated the curves in Vehicle/body_interface.json. Location research resumes per place only when that place is being built.
 - Never message a stopped agent just to inform it: that wakes it and spends tokens.
 
+## Car defect list (coordinator review of first full assembly, 2026-12-24 12:46)
+1. Body: rear arch covered by paint; wobbly highlights; nose/tail position -> body worker (running)
+2. Paint reads as dark chrome; needs lighter frozen silver. Carbon lid and roof do not read as carbon. -> materials pass
+3. Windscreen reflects as a solid silver patch; check glass and studio light. 4. Plate CYRUS too dim. 5. Dark mass hanging under the rear bumper.
+6. Stray thin line near the wing in side view. 7. Studio floor looks brushed; want smooth satin. 8. Recheck aero, lights and details against the corrected cameras.
+Render timing, idle machine: 832x541 at 32 samples takes 27 s plus 100 s build, so finals should be well under the 85-110 min first estimated.
+
 ## Next
 Assemble car -> compare with photos -> targeted fix rounds on the worst defects -> approval renders -> user.
 

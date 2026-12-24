@@ -8,8 +8,8 @@
    "deps": [],
    "files": "Vehicle/body*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; outline error about 1% or less",
-   "owner": "a30eea77808848c40",
-   "status": "paused",
+   "owner": "fresh worker 2026-12-24 12:47",
+   "status": "running",
    "evidence": ""
   },
   {
