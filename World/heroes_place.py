@@ -1,5 +1,5 @@
 """See an event in place, through the real chase camera, at final pixel scale (2560 px frame).
-  P992_CAR_CACHE=car.blend Tools/bl light World/heroes_place.py -- SHOT OUT_DIR [--t a,b,c] [--spp 24] [--crop W,H] [--wide 960] [--seed N] [--tag x] [--blend f.blend]
+  P992_CAR_CACHE=car.blend Tools/bl light World/heroes_place.py -- SHOT OUT_DIR [--t a,b,c] [--spp 24] [--crop W,H] [--wide 960] [--scale .5] [--seed N] [--tag x] [--blend f.blend]
   python3 World/heroes_place.py sheet OUT.jpg DIR SHOT[:label] ...
 Stages: 'avenue' (building library, wet road, car), 'skyline', and the finished scenes of Locations/ (dubai, swiss-alps, norway)."""
 import sys, os, json, math, time
@@ -9,19 +9,19 @@ for d in ("Motion", "Effects", "Vehicle", "World"):
     sys.path.insert(0, os.path.join(ROOT, d))
 NIGHT, DUSK = ("2026-10-24T21:40", "clear", 21.6), ("2026-10-24T18:22", "clear", 18.6)
 SHOTS = dict(
-    acrobat_night=dict(stage="avenue", when=NIGHT, event="acrobat", z=26, start=-62, params=dict(width=26, length=120, line=16, low=-20, launch="L", land="R", high=-9), behind=56, v=10.8, crop=(560, 620), look=(0, 0, 1.0),
+    acrobat_night=dict(stage="avenue", when=NIGHT, event="acrobat", z=22, start=-62, params=dict(width=26, length=120, line=15, low=-16.8, launch="L", land="R", high=-8.8), behind=56, v=10.3, crop=(560, 620), look=(0, 0, 1.0),
                        times=(1.0, 1.7, 2.6, 3.4, 4.6, 5.6, 6.6, 8.3, 10.2, 12.2, 13.0, 14.0)),
     acrobat_dusk=dict(like="acrobat_night", when=DUSK),
     partner=dict(stage="avenue", when=NIGHT, event="glide_partner", z=15, start=0, params=dict(length=130, speed=15, glide=9), behind=44, v=13, crop=(460, 380), times=(1.0, 2.6, 4.2, 5.8, 7.2, 8.2)),
     partner_dusk=dict(like="partner", when=DUSK),
     watcher=dict(stage="avenue", when=NIGHT, event="ledge_watcher", ledge=True, params=dict(), behind=42, v=1.2, crop=(330, 360), times=(1.6, 2.4, 3.2, 5.0, 7.5, 10.0, 12.0, 13.8, 14.8), look=(0, 0, .1)),
     watcher_dusk=dict(like="watcher", when=DUSK),
-    holo=dict(stage="avenue", city="tokyo", when=NIGHT, event="holo_fish", z=11, start=0, params=dict(size=13, length=85, speed=8), behind=38, v=8, crop=(1180, 760), n=5),
-    colossus=dict(stage="skyline", when=("2026-10-24T19:40", "clear", 20.2), event="skyline_colossus", params=dict(), crop=(1500, 900), look=(0, 0, 0), times=(2.0, 5.5, 8.0, 10.0, 12.5, 15.0)),
-    falcon=dict(stage="dubai", f0=20, event="falcon", place=(9.0, -1.6, 2.3), params=dict(pace="ego"), crop=(560, 440), times=(.7, 1.6, 2.3, 2.8, 3.4, 4.2, 5.2, 6.0)),
-    dragon=dict(stage="swiss-alps", f0=1500, event="dragon", place=(330, -40, 95), turn=62, params=dict(), crop=(900, 560), n=6),
-    glider=dict(stage="swiss-alps", f0=1500, event="giant_glider", place=(420, 0, 110), turn=70, params=dict(), crop=(900, 560), n=6),
-    rock=dict(stage="swiss-alps", f0=1500, event="rock_giant", place=(210, 70, 0), turn=180, ground=True, params=dict(), crop=(640, 560), n=5),
+    holo=dict(stage="avenue", city="tokyo", when=NIGHT, event="holo_fish", z=10.5, start=0, params=dict(size=13, length=85, speed=8), behind=50, v=8, crop=(1180, 760), n=5),
+    colossus=dict(stage="skyline", when=("2026-10-24T18:50", "thunderstorm", 21.0), ev=.9, event="skyline_colossus", params=dict(height=290, walk=4.5), crop=(1500, 900), look=(0, 0, 0), times=(2.0, 5.5, 8.0, 10.0, 12.5, 15.0)),
+    falcon=dict(stage="dubai", f0=20, event="falcon", place=(10.0, -1.6, 1.1), params=dict(pace="ego"), crop=(560, 440), times=(.7, 1.6, 2.3, 2.8, 3.4, 4.2, 5.2, 6.0)),
+    dragon=dict(stage="swiss-alps", f0=0, event="dragon", place=(300, 0, 46), turn=68, params=dict(length=210, speed=21), crop=(900, 560), n=6),
+    glider=dict(stage="swiss-alps", f0=0, event="giant_glider", place=(370, 0, 66), turn=70, params=dict(length=240, speed=24), crop=(900, 560), n=6),
+    rock=dict(stage="swiss-alps", f0=0, event="rock_giant", place=(170, 45, 0), turn=180, ground=True, params=dict(duration=9), crop=(640, 560), n=5),
 )
 
 
@@ -129,7 +129,7 @@ def avenue(s, seed):
             low = abs(y + 10 - (lowL if sg < 0 else lowR)) < 11 and not tokyo
             st = ("tenement" if low else tall[(i + (sg > 0)) % 4]); w = 20.0 if low else (22 + 8 * h01(9, i, sg + 1))
             kw = dict(width=w, depth=22.0)
-            if low: kw.update(floors=3, ground="shop", rooftop=False)
+            if low: kw.update(floors=2, ground="shop", rooftop=False)
             elif st in ("prewar",): kw.update(floors=12 + int(5 * h01(4, i, sg + 1)), ground="shop")
             elif st == "warehouse": kw.update(floors=8, ground="shop")
             elif st == "deco_tower": kw.update(floors=20 + int(12 * h01(5, i, sg + 1)), ground="shop")
@@ -163,7 +163,7 @@ def skyline(s):
     sc = bpy.context.scene
     kit = B.Kit("sky_hx", seed=5, route=[[0, 0, 0]]); rng = np.random.RandomState(4)
     for i in range(70):
-        x = -900 + 1800 * (i + .5) / 70 + rng.uniform(-9, 9); y = 760 + rng.uniform(-130, 240); h = rng.uniform(45, 120) * (1.55 if rng.rand() < .14 else 1)
+        x = -900 + 1800 * (i + .5) / 70 + rng.uniform(-9, 9); y = 760 + rng.uniform(-130, 240); h = rng.uniform(38, 88) * (1.6 if rng.rand() < .10 else 1)
         kit.add("glass_tower" if rng.rand() < .6 else "condo", at=(x, y, 0), yaw=B.face(x, y, 0, 0) + rng.uniform(-.4, .4), width=rng.uniform(22, 36), depth=26, lod=3, **(dict(height=h) if rng.rand() < 2 else {}))
     col = bpy.data.collections.new("City"); sc.collection.children.link(col); kit.build(col); B.set_env(hour=s["when"][2], wet=.6, grime=.4, gain=1.0)
     bpy.ops.mesh.primitive_plane_add(size=6000); m = bpy.data.materials.new("wet"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
@@ -196,7 +196,7 @@ def main():
             y0 = (s.get("start", anc["pos"][1]) if not s.get("ledge") else anc["pos"][1]) - s["behind"] - (0 if s["event"] == "acrobat" else prm.get("length", 0) / 2)
             cam = chase(sc, subj_v, y0 - subj_v * f0 / fps, 900, x=0.0 if not s.get("ledge") else -2.0)
         else:
-            skyline(s); cam = chase(sc, 8.0, -60, 700); anc = dict(pos=(-40, 1500, 0), heading=math.pi)
+            skyline(s); cam = chase(sc, 8.0, -60, 700); anc = dict(pos=(30, 1350, 0), heading=math.pi); import sky_blender; sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and m.name.startswith(("BLD_", "wet"))])
         setf = lambda f: sc.frame_set(int(f) + 1)
     else:
         os.environ.setdefault("P992_CAR_BLEND", os.environ.get("P992_CAR_CACHE", "")); slug = s["stage"]
@@ -240,7 +240,7 @@ def main():
         elif wide:
             r.resolution_x, r.resolution_y = wide, round(wide * .65); r.use_border = False
         else:
-            r.resolution_x, r.resolution_y = 2560, 1664; r.use_border = r.use_crop_to_border = True; W, H = cw / 2560, ch / 1664
+            r.resolution_x, r.resolution_y = 2560, 1664; r.resolution_percentage = int(100 * float(opt.get("--scale", 1))); r.use_border = r.use_crop_to_border = True; W, H = cw / 2560, ch / 1664
             x0, y0 = min(max(v.x - W / 2, 0), 1 - W), min(max(v.y - H / 2, 0), 1 - H); r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x0 + W, y0, y0 + H
         fn = f"{name}{tag}_{i:02d}.png"; r.filepath = os.path.join(out, fn); t2 = time.time(); bpy.ops.render.render(write_still=True)
         crops.append(dict(file=fn, t=float(te), dist=float(d), x=float(v.x), y=float(v.y), sec=time.time() - t2)); print("CROP", crops[-1], flush=True)

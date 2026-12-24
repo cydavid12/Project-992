@@ -47,7 +47,7 @@ def colossus_field():
     return U([U([g] + ridge, .02)] + [U(hang, .008)] + [U(horn, .006)], .012)
 
 
-def plan_colossus(seed=1, fps=30, height=230.0, duration=18.0, walk=3.5, haze=.55, flashes=3, sink=.35, **_):
+def plan_colossus(seed=1, fps=30, height=230.0, duration=18.0, walk=3.5, haze=.42, flashes=3, sink=.35, **_):
     """Origin: ground under the path centre, +Y towards the viewer; it strides along +X behind the towers and turns its head to look. height = top of its back.
     haze = share of its darkness lost to the air at shoulder height (the picture behind shows through, so any sky or fog gives the right colour);
     flashes = number of lightning strokes behind it (0 for none). sink = how far below the ground line it starts and ends (share of height); keep towers 0.3 * height tall in front."""
@@ -101,7 +101,7 @@ def build_colossus(plan, ctx):
     clear = (1 - plan["haze"]) * np.interp(z, [0, .25, .55, .9, 1.1], [.12, .35, .72, 1.12, 1.30]); bl_color(me, np.repeat(clear[:, None], 3, 1)); ob = ctx.obj("body", me); ob.visible_shadow = False; bl_skin(ob, arm, names, W); bl_key_armature(arm, sk, plan["G"], plan["J"], ctx.frames)
     if plan["flash"].max() > 0:                                                              # cloud lit from inside, far behind; a soft sheet with no visible edge
         n = 40; gx, gz = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing="ij"); V = np.stack([gx.ravel() * 6.5 * H, np.full(n * n, -4.0 * H), 1.35 * H + gz.ravel() * 3.4 * H], 1)
-        me = bl_mesh(f"{ctx.name}_flash", V, [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1)]); bl_color(me, np.repeat((np.clip(1 - (gx.ravel() ** 2 + gz.ravel() ** 2), 0, 1) ** 1.4)[:, None], 3, 1))
+        me = bl_mesh(f"{ctx.name}_flash", V, [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1)]); bl_color(me, np.repeat((np.clip(1 - ((gx.ravel() / .72) ** 2 + (gz.ravel() / .8) ** 2), 0, 1) ** 1.9)[:, None], 3, 1))
         m = bpy.data.materials.new(f"{ctx.name}_Flash"); m.use_nodes = True; N, L, mth = nodes_of(m); N.remove(N["Principled BSDF"]); at = N.new("ShaderNodeAttribute"); at.attribute_name = "Col"; tc = N.new("ShaderNodeNewGeometry"); a = N.new("ShaderNodeTexNoise"); a.inputs["Scale"].default_value = .75 / H; a.inputs["Detail"].default_value = 7; a.inputs["Roughness"].default_value = .58; a.inputs["Distortion"].default_value = .5
         L.new(tc.outputs["Position"], a.inputs["Vector"]); v = N.new("ShaderNodeValue"); v.name = "Flash"; em = N.new("ShaderNodeEmission"); em.inputs[0].default_value = (.60, .68, 1.0, 1); tp = N.new("ShaderNodeBsdfTransparent"); ad = N.new("ShaderNodeAddShader")
         L.new(mth("MULTIPLY", mth("MULTIPLY", v.outputs[0], at.outputs["Fac"]), mth("POWER", mth("MULTIPLY", mth("SUBTRACT", a.outputs[0], .28, True), 2.3, True), 1.6)), em.inputs[1]); L.new(em.outputs[0], ad.inputs[0]); L.new(tp.outputs[0], ad.inputs[1]); L.new(ad.outputs[0], N["Material Output"].inputs[0])
@@ -189,12 +189,14 @@ register("rock_giant", plan_rockgiant, build_rockgiant, doc="32 m seated stone g
 
 
 # ================================================================ hologram fish
-def plan_holofish(seed=1, fps=30, size=14.0, length=85.0, speed=5.0, light=1.0, beams=(), **_):
+def plan_holofish(seed=1, fps=30, size=14.0, length=85.0, speed=5.0, light=1.0, beams=(), weave=5.5, **_):
     """Origin: centre of the swim path between buildings, +Y. A projected veil-tailed fish with depth: skin, ribs and spine inside, scan planes sweeping
     through, dropouts, light cast on whatever is near. beams = local points of projectors on roofs (faint cones to the body); light scales the cast light."""
     dur = float(np.clip(length / speed, 5, 20)); t = np.arange(0, dur + 1e-6, 1.0 / fps); L, T = size, len(t); nb = 15; reach = 1.55; sk = Skel(); ys = np.linspace(.5 * L, (.5 - reach) * L, nb + 1)
     for j in range(nb): sk.add(f"sp{j}", None, (0, ys[j], 0), (0, ys[j + 1], 0))
-    trk = lambda s: np.stack([2.6 * np.sin(np.asarray(s) * .055 + h01(seed, 1) * 6), np.asarray(s, float), 1.3 * np.sin(np.asarray(s) * .06 + 1)], 1); s0 = -length / 2 + .55 * L + speed * t + .25 * np.sin(2 * np.pi * .9 * t); nodes = []
+    yy = np.linspace(-length, length * 1.4, 1200); lam = 3.4 * L; cv = np.stack([weave * np.sin(2 * np.pi * yy / lam + h01(seed, 1) * 6), yy, 1.3 * np.sin(yy * .06 + 1)], 1); al = np.r_[0, np.cumsum(np.linalg.norm(np.diff(cv, axis=0), axis=1))]; al -= np.interp(0, yy, al)
+    trk = lambda s: np.stack([np.interp(np.asarray(s, float), al, cv[:, i]) for i in range(3)], 1)      # winding, so it shows its side; measured along the curve
+    s0 = -length / 2 + .55 * L + speed * t + .25 * np.sin(2 * np.pi * .9 * t); nodes = []
     for j in range(nb + 1):                                                                  # body wave: small at the head, wide and late in the veil
         xi = (.5 * L - ys[j]) / L; p = trk(s0 - xi * L); tg = unit(trk(s0 - xi * L + .5) - trk(s0 - xi * L - .5)); amp = .018 + .085 * xi ** 1.7 / (1 + .35 * xi); w = np.sin(2 * np.pi * .62 * t - 4.4 * xi)
         nodes.append(p + unit(np.cross(tg, UP)) * (amp * L * w)[:, None] + UP * (.02 * L * max(xi - .9, 0) * np.sin(2 * np.pi * .4 * t - 5 * xi))[:, None])
@@ -236,15 +238,15 @@ def build_holofish(plan, ctx):
     parts = [prof, E((0, .40, -.020), (.046, .070, .052)), E((0, .458, -.034), (.026, .022, .018))]; gill = [E((m * .062, .285, -.010), (.016, .058, .072)) for m in (1, -1)]; eye = [E((m * .045, .372, .016), (.014, .020, .020)) for m in (1, -1)]; mouth = B((0, .47, -.018), (0, .50, -.024), (0, 1), (.007, .012))
     f = U([U(parts, .035)] + gill + eye, .008); V, Q = K.mesh_field(lambda p: K.smax(f(p), -mouth(p), .008), (-.12, -.51, -.15), (.12, .50, .15), .0058, relax=1); x, y, z = V.T; g = np.clip((.40 - y) / .85, 0, 1)[:, None]
     C = cy * (1 - g) + mg * g; back = sstep(z, .03, .10)[:, None]; C = C * (1 - .5 * back) + wh * .5 * back; ey = (np.abs(np.abs(x) - .056) < .012) & (np.abs(y - .372) < .021) & (np.abs(z - .016) < .021); C[ey] = am * 3.5; C = np.hstack([C, np.ones((len(V), 1))])
-    me = bl_mesh(f"{ctx.name}_skin", V * L, Q); bl_color(me, C); a = me.attributes.new("suv", "FLOAT_VECTOR", "POINT"); th = np.arctan2(z, x / .6); a.data.foreach_set("vector", np.stack([y * 30, th * 6.0, 0 * y + (np.sign(x) * 9)], 1).ravel()); glow = 2.6
-    skin = holo_mat(f"{ctx.name}_HoloSkin", fl, ctx.frames, t, "skin", L, glow); me.materials.append(skin); spn = [f"sp{j}" for j in range(nb_(sk))]; names, W = bone_weights(V * L, sk, spn, sigma=.045 * L); obs = [ctx.obj("skin", me)]; bl_skin(obs[0], arm, names, W)
+    me = bl_mesh(f"{ctx.name}_skin", V * L, Q); bl_color(me, C); a = me.attributes.new("suv", "FLOAT_VECTOR", "POINT"); th = np.arctan2(z, x / .6); a.data.foreach_set("vector", np.stack([y * 30, th * 6.0, 0 * y + (np.sign(x) * 9)], 1).ravel()); glow = 2.2
+    skin = holo_mat(f"{ctx.name}_HoloSkin", fl, ctx.frames, t, "skin", L, .55 * glow); me.materials.append(skin); spn = [f"sp{j}" for j in range(nb_(sk))]; names, W = bone_weights(V * L, sk, spn, sigma=.045 * L); obs = [ctx.obj("skin", me)]; bl_skin(obs[0], arm, names, W)
     # inside: spine, ribs, heart
     P = []; ysp = np.linspace(.30, -.46, 30); P.append(tube(np.stack([0 * ysp, ysp, .012 + 0 * ysp], 1), .0065, seg=8))
     for yy in np.linspace(.25, -.36, 20):
         h = float(np.interp(yy, [-.47, -.3, -.1, .1, .25, .38], [.020, .036, .070, .098, .088, .06]))
         for m in (1, -1): q = np.linspace(0, 1, 9); P.append(tube(np.stack([m * .55 * h * np.sin(np.pi * q * .86), yy - .035 * q, .012 - h * 1.05 * (1 - np.cos(np.pi * q * .62)) / 1.37 * 1.2], 1), np.interp(q, [0, 1], [.0034, .0010]), seg=6))
         P.append(tube([(0, yy, .012), (0, yy - .022, .012 + .62 * h)], [.0030, .0010], seg=6))
-    heart = ellipsoid((0, .20, -.045), (.017, .026, .022)); P.append(heart); V, F = join(P); C = np.tile([*(wh * .8), 1], (len(V), 1)); C[-len(heart[0]):] = (*(am * 2.0), 1); me = bl_mesh(f"{ctx.name}_bones", V * L, F); bl_color(me, C); me.materials.append(holo_mat(f"{ctx.name}_HoloBones", fl, ctx.frames, t, "bone", L, glow)); names, W = bone_weights(V * L, sk, spn, sigma=.02 * L); o = ctx.obj("bones", me); bl_skin(o, arm, names, W); obs.append(o)
+    heart = ellipsoid((0, .20, -.045), (.017, .026, .022)); P.append(heart); V, F = join(P); C = np.tile([*(wh * .8), 1], (len(V), 1)); C[-len(heart[0]):] = (*(am * 2.0), 1); me = bl_mesh(f"{ctx.name}_bones", V * L, F); bl_color(me, C); me.materials.append(holo_mat(f"{ctx.name}_HoloBones", fl, ctx.frames, t, "bone", L, .45 * glow)); names, W = bone_weights(V * L, sk, spn, sigma=.02 * L); o = ctx.obj("bones", me); bl_skin(o, arm, names, W); obs.append(o)
     # veils: rayed fins as thin sheets whose far edge is late
     Vs, Fs, Ws, Cs = [], [], [], []; off = 0
 
@@ -275,7 +277,7 @@ def build_holofish(plan, ctx):
         fan(lambda u: (m * .030, .02 - .05 * u, -.105), lambda u: (m * (.10 + .02 * u), -.16 - .10 * u, -.245 + .03 * u), 5, 8, late, cy, wh)
     me = bl_mesh(f"{ctx.name}_veil", np.array(Vs), Fs); bl_color(me, np.array(Cs)); me.materials.append(holo_mat(f"{ctx.name}_HoloFin", fl, ctx.frames, t, "fin", L, glow)); o = ctx.obj("veil", me); bl_skin(o, arm, sk.n, np.array(Ws)); obs.append(o); bl_key_armature(arm, sk, plan["G"], plan["J"], ctx.frames)
     # loose voxels shed along the body
-    rng = np.random.RandomState(ctx.seed); n = 420; q = rng.rand(n); an = rng.uniform(0, 6.28, n); yv = .42 - 1.2 * q; rr = np.interp(yv, [-.8, -.45, 0, .2, .42], [.26, .07, .15, .15, .07]) * rng.uniform(.9, 1.35, n); c0 = np.stack([.62 * rr * np.cos(an), yv, rr * np.sin(an)], 1) * L; h = L * .0016 * rng.uniform(.6, 1.8, n)
+    rng = np.random.RandomState(ctx.seed); n = 420; q = rng.rand(n); an = rng.uniform(0, 6.28, n); yv = .42 - 1.2 * q; rr = np.interp(yv, [-.8, -.45, 0, .2, .42], [.26, .07, .15, .15, .07]) * rng.uniform(.9, 1.35, n); c0 = np.stack([.62 * rr * np.cos(an), yv, rr * np.sin(an)], 1) * L; h = L * .0010 * rng.uniform(.6, 1.8, n)
     cube = np.array([[a, b, c] for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)], float); cf = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]; V = (c0[:, None] + cube[None] * h[:, None, None]).reshape(-1, 3); me = bl_mesh(f"{ctx.name}_dust", V, [tuple(8 * i + k for k in f_) for i in range(n) for f_ in cf], smooth=False)
     bl_color(me, np.repeat(np.hstack([cy * (1 - q[:, None]) + mg * q[:, None], np.full((n, 1), 5.0)]), 8, 0)); me.materials.append(holo_mat(f"{ctx.name}_HoloDust", fl, ctx.frames, t, "fin", L, glow)); o = ctx.obj("dust", me); bl_skin(o, arm, sk.n, np.array([spw(v) for v in np.repeat(yv, 8)])); obs.append(o)
     for i, bp in enumerate(plan["beams"]):                                                   # projector cones, brightest at the lens
@@ -287,10 +289,10 @@ def build_holofish(plan, ctx):
     for o in obs: o.visible_shadow = False
     if plan["light"]:                                                                         # what it throws on walls, wet road and car
         for i, (j, c, w) in enumerate(((2, cy, 1.0), (5, cy * .5 + mg * .5, 1.0), (9, mg, 1.1), (12, mg * .7 + wh * .3, .7))):
-            d = bpy.data.lights.new(f"{ctx.name}_cast{i}", "POINT"); d.color = tuple(np.clip(c, 0, 1)); d.shadow_soft_size = .10 * L; o = ctx.obj(f"cast{i}", d); o.visible_camera = o.visible_glossy = False; an_ = Anim(o); an_.vec("location", ctx.frames, plan["nodes"][j]); Anim(d).key("energy", 0, ctx.frames, 34.0 * L * L * w * plan["light"] * fl)
+            d = bpy.data.lights.new(f"{ctx.name}_cast{i}", "POINT"); d.color = tuple(np.clip(c, 0, 1)); d.shadow_soft_size = .10 * L; o = ctx.obj(f"cast{i}", d); o.visible_camera = o.visible_glossy = False; an_ = Anim(o); an_.vec("location", ctx.frames, plan["nodes"][j]); Anim(d).key("energy", 0, ctx.frames, 15.0 * L * L * w * plan["light"] * fl)
 
 
 def nb_(sk): return sum(n.startswith("sp") for n in sk.n)
 
 
-register("holo_fish", plan_holofish, build_holofish, doc="14 m volumetric hologram fish with veil fins, swimming along +Y; scan lines, dropouts, casts coloured light (night)")
+register("holo_fish", plan_holofish, build_holofish, doc="14 m volumetric hologram fish with veil fins, swimming along +Y; weave = metres it swings to each side; scan lines, dropouts, casts coloured light (night)")

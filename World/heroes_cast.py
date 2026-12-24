@@ -40,7 +40,7 @@ def rim_lights(ctx, plan, path, power=1.0, back=(0, 1, 0)):
         if o.type == "MESH":
             rc.objects.link(o)
     b = unit(np.asarray(back, float)); sd = np.cross(b, UP)
-    for nm, off, col, w, r in (("warm", b * 3.0 - UP * 2.6 + sd * 1.2, (1, .62, .32), 150, .5), ("cool", b * 2.2 + UP * 2.8 - sd * 2.2, (.62, .78, 1), 70, .7)):
+    for nm, off, col, w, r in (("warm", b * 3.0 - UP * 2.6 + sd * 1.2, (1, .62, .32), 420, .5), ("cool", b * 2.2 + UP * 2.8 - sd * 2.2, (.62, .78, 1), 260, .7)):
         d = bpy.data.lights.new(f"{ctx.name}_{nm}", "POINT"); d.energy = w * power; d.color = col; d.shadow_soft_size = r
         o = ctx.obj(nm, d); o.light_linking.receiver_collection = rc; o.visible_camera = o.visible_glossy = False
         Anim(o).vec("location", ctx.frames, path + off)
@@ -308,7 +308,7 @@ def _phase(segs, tf, on):
 
 
 def _acro_col(V, bone):
-    C = np.tile([.030, .034, .042], (len(V), 1)); x = np.abs(V[:, 0])
+    C = np.tile([.060, .068, .084], (len(V), 1)); x = np.abs(V[:, 0])
     C[np.isin(bone, ["fa_R", "fa_L"]) & (x > .52) & (x < .74)] = (.46, .44, .38)
     C[np.isin(bone, ["sh_R", "sh_L"]) & (V[:, 2] < .43) & (V[:, 2] > .11)] = (.46, .44, .38)
     C[(V[:, 2] > .985) & (V[:, 2] < 1.06) & (x < .3)] = (.80, .40, .035)

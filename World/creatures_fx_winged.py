@@ -329,10 +329,10 @@ def build_falcon(plan, ctx):
     fs = [E((0, .045, -.004), (.056, .125, .054)), E((0, -.075, .002), (.038, .100, .034)), B((0, .13, .004), (0, .185, .014), (0, 1), (.044, .034)), E((0, .195, .016), (.0315, .038, .0305)), B((0, .218, .012), (0, .240, .006), (0, .6, 1), (.0135, .0095, .004)), B((0, .238, .008), (0, .243, -.004), (0, 1), (.0055, .0012))]
     for m in (1, -1): fs += [E((m * .040, .078, .014), (.028, .042, .022)), E((m * .017, -.085, -.026), (.011, .026, .011))]
     V, Q = K.mesh_field(K.union(fs, .022), (-.09, -.20, -.08), (.09, .27, .07), .0055, relax=1); x, y, z = V.T; me = bl_mesh(f"{ctx.name}_body", V, Q); names, W = bone_weights(V, sk, ["body", "head", "tail"], sigma=.03)
-    slate, cream, dark = np.array([.070, .082, .100]), np.array([.62, .55, .43]), np.array([.018, .018, .020]); under = sstep(-z, -.010, .012)[:, None]; C = slate * (1 - under) + cream * under
+    slate, cream, dark = np.array([.115, .132, .158]), np.array([.72, .65, .52]), np.array([.018, .018, .020]); under = sstep(-z, -.010, .012)[:, None]; C = slate * (1 - under) + cream * under
     bar = (np.sin(y * 330 + 2 * np.sin(x * 90)) > .35) & (under[:, 0] > .6) & (y < .10); C[bar] = (.10, .085, .07); C[(y > .165)] = np.where(under[y > .165] > .75, cream, dark); C[(np.abs(x) > .018) & (y > .178) & (y < .212) & (z < .012) & (z > -.02)] = dark
     C[y > .226] = (.10, .11, .13); C[(y > .2235) & (y <= .2285) & (z > -.004)] = (.42, .30, .05); C[(np.abs(np.abs(x) - .029) < .005) & (np.abs(y - .208) < .0055) & (np.abs(z - .021) < .0055)] = (.004, .004, .004)
-    bl_color(me, C); mat = bl_mat("HX_Feather", rough=.55, sheen=.25, translucent=.12); bodym = bl_mat("HX_Plumage", rough=.7, sheen=.35, grime=60.0); me.materials.append(bodym); bl_skin(ctx.obj("body", me), arm, names, W)
+    bl_color(me, C); mat = bl_mat("HX_Feather", rough=.55, sheen=.25, translucent=.30); bodym = bl_mat("HX_Plumage", rough=.7, sheen=.35, grime=60.0); me.materials.append(bodym); bl_skin(ctx.obj("body", me), arm, names, W)
     ix = {n: i for i, n in enumerate(sk.n)}; Vs, Fs, Ws, Cs = [], [], [], []; off = 0
 
     def add(v, f, w, c):
@@ -345,10 +345,10 @@ def build_falcon(plan, ctx):
     for S, m in (("R", 1), ("L", -1)):
         for i in range(10):                                                                 # primaries
             an = PRIM[i]; d = np.array([m * math.sin(an), -math.cos(an), 0]); b0 = np.array([m * (.245 + .105 * i / 9), .098 - .030 * i / 9, .024 - .0011 * i]); ln = np.interp(i, [0, 5, 8, 9], [.155, .200, .245, .235])
-            v, f, s = blade(b0, d, np.array([d[1], -d[0], 0]) * -1.0 * m, up, ln, .030 - .0008 * i, curve=-.05, tip=.5); c = bars(s, np.array([.050, .055, .066]), np.array([.22, .20, .17]), 34); c[s > .82] = (.022, .023, .027); add(v, f, [(f"p{S}{i}", 1)], c)
+            v, f, s = blade(b0, d, np.array([d[1], -d[0], 0]) * -1.0 * m, up, ln, .030 - .0008 * i, curve=-.05, tip=.5); c = bars(s, np.array([.085, .093, .108]), np.array([.36, .32, .27]), 34); c[s > .82] = (.022, .023, .027); add(v, f, [(f"p{S}{i}", 1)], c)
         for i in range(12):                                                                 # secondaries
             q = i / 11; b0 = np.array([m * (.052 + .195 * q), .055 + .045 * q - .02 * math.sin(math.pi * q), .022 + .0006 * i]); d = unit(np.array([m * (.02 + .16 * q), -1, 0])); v, f, s = blade(b0, d, np.array([m, 0, 0.0]), up, .150 - .012 * q, .030, tip=.3)
-            c = bars(s, np.array([.060, .068, .082]), np.array([.25, .22, .18]), 30); w = [("h" + S, max(0, 1 - q * 2.2)), ("r" + S, min(1, .15 + q * 2.0))]; add(v, f, w if i else [("h" + S, .6), ("body", .4)], c)
+            c = bars(s, np.array([.095, .106, .125]), np.array([.38, .34, .28]), 30); w = [("h" + S, max(0, 1 - q * 2.2)), ("r" + S, min(1, .15 + q * 2.0))]; add(v, f, w if i else [("h" + S, .6), ("body", .4)], c)
         for lay, (z0, L0, wd) in enumerate(((.029, .085, .021), (.032, .052, .018), (.0185, .080, .021))):                    # coverts, two above and one below
             for i in range(20):
                 q = i / 19; X = .045 + .30 * q; yl = np.interp(X, [.045, .125, .245, .35], [.092, .068, .118, .083]); b = "h" if X < .125 else ("r" if X < .245 else "m"); an = .02 + .75 * max(0, q - .55) * 1.6; d = unit(np.array([m * math.sin(an), -math.cos(an), 0]))
