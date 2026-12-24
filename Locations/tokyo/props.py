@@ -116,8 +116,13 @@ def _rest(v):
 
 
 def variant(seed, umbrella, clear=False, near=False):
-    v = body.variant(seed, "autumn", umbrella=umbrella)
+    v = body.variant(seed, "winter", umbrella=umbrella)
     v["clear_umbrella"], v["near"] = clear, near
+    c = v["colours"]  # a wet autumn night: dark coats and umbrellas, now and then a beige or grey one
+    dim = lambda q, top: [k * min(1., top / max(max(q), 1e-4)) for k in np.asarray(q, float)]
+    mute = lambda q, s: [k * s + (1 - s) * float(np.mean(q)) for k in q]
+    for part, top in (("outer", .16 if seed % 5 == 0 else .045), ("top", .10), ("bottom", .035), ("shoe", .03), ("umb", .05), ("accent", .12)):
+        c[part] = mute(dim(c[part], top), .45)
     v["bag"] = "none"  # the library's bag straps currently raise for some shapes
     return v
 
@@ -194,13 +199,13 @@ def pedestrians(coll, t=5.0):
         act = motion.make_actor(variant(41 + 7 * i, True, a["umbrella"] == "clear", True), [(x0 - s * lead, y0, .035), (x0, y0, .03), (0, (y0 + y1) / 2, .0), (x1, y1, .03), (x1 + s * lead, y1, .035)],
                                 a["speed_mps"], a["start_s"] - lead / a["speed_mps"], phase0=.23 * i)
         ACTORS[a["id"]] = act
-    walk = lambda seed, x, y, d, v, clear: motion.make_actor(variant(seed, True, clear, abs(y) < 8), [(x, y + d * q, pave_h(y + d * q)) for q in range(-14, 36, 2)], v, -14. / v, phase0=seed * .37 % 1)
+    walk = lambda seed, x, y, d, v, clear: motion.make_actor(variant(seed, True, clear, False), [(x, y + d * q, pave_h(y + d * q)) for q in range(-14, 36, 2)], v, -14. / v, phase0=seed * .37 % 1)
     for i, (x, y, d, v, clear) in enumerate(((-4.2, -1.0, -1, 1.1, False), (-3.7, 4.6, -1, 1.15, True), (7.5, 5.0, -1, 1.2, True), (8.0, -10.5, -1, 1.05, True), (-4.3, -21., 1, 1.1, True),
                                              (-4.1, 31., 1, 1.1, False), (8.2, 30.5, 1, 1.2, True), (8.1, -24., 1, 1.1, False))):
         ACTORS[f"TK_Ped_{i:02d}"] = walk(120 + 11 * i, x, y, d, v, clear)
     idle = lambda seed, x, y, h, clear, pose, near=False: motion.idle_actor(variant(seed, True, clear, near), (x, y, pave_h(y)), h, pose, seed * .37 % 1)
     for i, (x, y, h, clear, pose) in enumerate(((-3.7, 24.4, 3.2, True, "wait"), (-4.4, 24.9, 3.0, False, "phone"), (7.5, 24.5, 3.1, True, "wait"), (8.3, 24.9, 3.3, False, "chat"), (-4.45, 7.6, -1.2, True, "phone"), (8.5, 9.6, 1.4, False, "wait"))):
-        ACTORS[f"TK_Wait_{i:02d}"] = idle(310 + 13 * i, x, y, h, clear, pose, y < 12)
+        ACTORS[f"TK_Wait_{i:02d}"] = idle(310 + 13 * i, x, y, h, clear, pose)
     return {n: figure(coll, n, a, t) for n, a in ACTORS.items()}
 
 

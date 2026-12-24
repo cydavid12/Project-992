@@ -78,7 +78,7 @@ ART_SPAN = min(p[0] for r in gfx.SIDE for p in r[0]) + max(p[0] for r in gfx.SID
 
 
 def rear_badge(ctx, skin, itf):
-    z0, k = itf.get("rear_badge_z", .676), .2075
+    z0, k = itf.get("rear_badge_z", .7104), .2075
 
     # anchor on the tail skin and lay the art along the local tangent, the panel rolls over just above the badge
     hits = [skin.ray((x, -1.6, z0 + dz), Y) for x in (-.08, 0, .08) for dz in (-.012, 0, .006)]
@@ -145,7 +145,7 @@ def screw(r, h):
 # --- exhaust ---------------------------------------------------------------------------------------------------
 def exhaust(ctx, itf):
     e = itf.get("exhaust", {}) if isinstance(itf.get("exhaust"), dict) else {}
-    x0, ytip, z, R = e.get("x", .0600), e.get("y", -1.014), e.get("z", .256), e.get("radius", .0475)
+    x0, ytip, z, R = e.get("x", .0605), e.get("y", -1.0320), e.get("z", .2800), e.get("radius", .0455)
     out = {}
     t = .0036
     outer = [(R - .0085, .150), (R - .0045, .120), (R - .0015, .070), (R - .0004, .030), (R, .010), (R, .004)]

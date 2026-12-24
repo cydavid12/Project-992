@@ -399,7 +399,7 @@ def paint(name, col, rough=.45, metal=0., grime=.35, coat=0., bump=0., var=0., w
     return m
 
 
-def glow(name, col, strength, sample=True, tex=None):
+def glow(name, col, strength, sample=True, tex=None, paper=False):
     """Emissive face; tex is an image path sampled through UVs."""
     m, k, bs = new_mat(name)
     c = col
@@ -410,6 +410,9 @@ def glow(name, col, strength, sample=True, tex=None):
     k.set(bs.inputs["Emission Color"], c)
     bs.inputs["Emission Strength"].default_value = strength
     bs.inputs["Roughness"].default_value = .25
+    if paper:  # a bulb behind paper: bright towards the viewer, falling off round the sides
+        k.set(bs.inputs["Emission Strength"], k.ramp(k.n("ShaderNodeLayerWeight", Blend=.5).outputs[1], .0, .8, strength, strength * .12))
+        bs.inputs["Roughness"].default_value = .7
     m.cycles.emission_sampling = "AUTO" if sample else "NONE"
     return m
 
@@ -555,13 +558,13 @@ LIB = {
     "TK_Alu": lambda n: _P(n, (.42, .42, .41), .38, .85, grime=.45),
     "TK_AluDark": lambda n: _P(n, (.05, .045, .04), .4, .5, grime=.35),
     "TK_Galv": lambda n: _P(n, (.33, .34, .35), .5, .8, grime=.5),
-    "TK_RailPaint": lambda n: _P(n, (.5, .5, .47), .38, grime=.55, coat=.2),
+    "TK_RailPaint": lambda n: _P(n, (.36, .36, .34), .38, grime=.95, coat=.2),
     "TK_PoleConc": lambda n: _P(n, (.24, .235, .22), .85, grime=.6, bump=.003),
     "TK_Rubber": lambda n: _P(n, (.012, .012, .013), .55, grime=.1),
     "TK_White": lambda n: _P(n, (.62, .62, .6), .4, grime=.4),
     "TK_Beige": lambda n: _P(n, (.42, .39, .33), .5, grime=.55),
     "TK_Black": lambda n: _P(n, (.015, .015, .016), .4, grime=.15),
-    "TK_Orange": lambda n: _P(n, (.65, .12, .02), .5, grime=.4),
+    "TK_Orange": lambda n: _P(n, (.42, .075, .015), .5, grime=.85),
     "TK_RedPaint": lambda n: _P(n, (.45, .02, .02), .35, grime=.35, coat=.3),
     "TK_Wood": lambda n: _P(n, (.13, .06, .028), .5, grime=.5, bump=.002),
     "TK_WoodLight": lambda n: _P(n, (.4, .23, .11), .45, grime=.3, bump=.001),
@@ -591,11 +594,11 @@ LIB = {
     "TK_Room": lambda n: room(n),
     "TK_Curtain": lambda n: room(n, curtain=True),
     # printed and emissive
-    "TK_Sign": lambda n: glow(n, (1, 1, 1), 3.2, True, SIGNS),
+    "TK_Sign": lambda n: glow(n, (1, 1, 1), 2.4, True, SIGNS),
     "TK_SignDim": lambda n: glow(n, (1, .93, .82), .9, False, SIGNS),
     "TK_Print": lambda n: printed(n, SIGNS, .6),
     "TK_Noren": lambda n: printed(n, SIGNS, .85, trans=.45),
-    "TK_Lantern": lambda n: glow(n, (1, .8, .62), 2.6, False, SIGNS),
+    "TK_Lantern": lambda n: glow(n, (1, .74, .52), 1.7, False, SIGNS, True),
     "TK_Goods": lambda n: printed(n, GOODS, .35),
     "TK_GoodsLit": lambda n: printed(n, GOODS, .35, .55),
     "TK_TubeCool": lambda n: glow(n, (.82, .95, 1.), 16.),

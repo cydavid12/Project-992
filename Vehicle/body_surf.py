@@ -286,6 +286,29 @@ class Mesh:
         s.V = s.V + D; s.N[act] = n[act]
         s.V[c, 0] = 0; s.N[c, 0] = 0; s.N = nrm(s.N)
 
+    def fair(s, weight, sigma=.08, limit=.004):
+        """Moving least-squares fairing: each point moves along its normal onto a local cubic fitted over a few sigma, and takes
+        that cubic's normal. Removes highlight swirl shorter than about 3 sigma; the shift is softly limited."""
+        w = weight(s.V); ids = np.where(w > 1e-3)[0]; V, N = s.V, s.N; r = 2.6 * sigma
+        W2, W3 = np.vstack([V, V[V[:, 0] > 1e-7] * [-1, 1, 1]]), np.vstack([N, N[V[:, 0] > 1e-7] * [-1, 1, 1]])
+        nV, nN = V.copy(), N.copy(); key = np.floor(V[ids] / .12).astype(int)
+        ids = ids[np.lexsort(key.T)]; key = np.floor(V[ids] / .12).astype(int)
+        cuts = np.r_[0, np.where(np.any(np.diff(key, axis=0), 1))[0] + 1, len(ids)]
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            i = ids[a:b]; near = np.all((W2 > V[i].min(0) - r) & (W2 < V[i].max(0) + r), 1); Q, QN = W2[near], W3[near]
+            for j in i:
+                d = Q - V[j]; n = N[j]; e2 = np.sum(d * d, 1); k = (e2 < r * r) & (QN @ n > .35)
+                if k.sum() < 30:
+                    continue
+                d = d[k]; t1 = nrm(np.cross([0, 0, 1.] if abs(n[2]) < .8 else [0, 1., 0], n)); t2 = np.cross(n, t1)
+                u, v, h = d @ t1 / sigma, d @ t2 / sigma, d @ n; g = np.exp(-.25 * e2[k] / sigma ** 2)
+                A = np.stack([1 + 0 * u, u, v, u * u, u * v, v * v, u ** 3, u * u * v, u * v * v, v ** 3], 1) * g[:, None]
+                c = np.linalg.solve(A.T @ A + 1e-9 * np.eye(10), A.T @ (h * g))
+                nV[j] = V[j] + n * limit * np.tanh(c[0] / limit) * w[j]
+                m = nrm(n - (c[1] * t1 + c[2] * t2) / sigma); nN[j] = nrm(N[j] * (1 - w[j]) + m * w[j])
+        s.V, s.N = nV, nN; z = np.abs(V[:, 0]) < 1e-7; s.V[z, 0] = 0; s.N[z, 0] = 0; s.N = nrm(s.N)
+        return s
+
     # ------------------------------------------------------------ edges
     def loops(s, seam=None):
         e, ue, inv, cnt = s.edges()

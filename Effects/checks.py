@@ -94,7 +94,7 @@ def scene(state, frame):
             bad.append(f"{m.name}: tagged wet but has no film")
     sc = bpy.context.scene
     S = _load("settings.json")
-    if state.on("fog") and not (sc.view_layers[0].use_pass_z and sc.view_layers[0].use_pass_position):
+    if state.on("fog") and not (sc.view_layers[0].use_pass_z and sc.view_layers[0].use_pass_mist):
         bad.append("fog needs depth and position passes")
     if abs(sc.render.motion_blur_shutter - state.shutter_frames) > 1e-6:
         bad.append("drop exposure differs from renderer shutter")

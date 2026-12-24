@@ -6,7 +6,7 @@ from nodes import S, value, set_values, xyz, combine, noise
 import ripples
 
 # porosity darkens when soaked; fill = how far a film hides the texture; hold = how much standing water it keeps
-TAGS = {"asphalt": (1.0, .62, 1.0), "concrete": (.8, .55, .7), "paint_line": (.25, .7, .8), "tile": (.10, .85, .5),
+TAGS = {"asphalt": (1.0, .48, 1.0), "concrete": (.8, .55, .7), "paint_line": (.25, .7, .8), "tile": (.10, .85, .5),
         "tunnel": (.5, .6, 0.0)}
 GROUP = "P992_FX_Weather"
 
@@ -77,7 +77,7 @@ def apply(mat, tag=None, shelter_boxes=()):
     level = noise(t, p, .55, 4, .55) * .75 + noise(t, p, 3.1, 2, .5) * .25
     low = ((level - .36) * 2.2).sat() * .8                            # procedural low spots
     height = low.max(S(t, at.outputs["Fac"]))                         # authored drains and ruts win
-    thr = 1.02 - wet * .42
+    thr = 1.02 - wet * .50
     pud = height.smooth(thr - .10, thr + .10) * hold * nz * wet.gt(.35)
     damp = (wet * 2.2).sat()                                           # pores fill first
     film = ((wet - .18) * 1.7).sat() * (.45 + .55 * nz)
@@ -94,7 +94,7 @@ def apply(mat, tag=None, shelter_boxes=()):
     t.links.new((film * .92).max(pud).s, b.inputs["Coat Weight"])
     b.inputs["Coat IOR"].default_value = 1.333
     patch = noise(t, p, 1.7, 3, .6)
-    rough = .30 - film * .19 + (patch - .5) * .10                      # reflections break over worn and coarse patches
+    rough = .30 - film * .19 + (patch - .5) * .20                      # reflections break over worn and coarse patches
     t.links.new((rough * (1.0 - pud) + pud * .012).max(.01).s, b.inputs["Coat Roughness"])
     # film normal: aggregate shows through a thin film, disappears under a puddle
     base_n = b.inputs["Normal"]
@@ -104,7 +104,7 @@ def apply(mat, tag=None, shelter_boxes=()):
     vi = [s for s in mx.inputs if s.type == "VECTOR"]; vo = next(s for s in mx.outputs if s.type == "VECTOR")
     t.links.new(k.s, mx.inputs[0]); t.links.new(src, vi[0]); t.links.new(geo.outputs["Normal"], vi[1])
     sx, sy = _ripple_vec(t, x, y)
-    amt = rain * (pud + film * .22 * (1.0 - pud)) * nz
+    amt = rain * (pud + film * .40 * (1.0 - pud)) * nz
     # wind and drainage keep even a calm puddle from being a perfect mirror
     wa = (noise(t, p, 9.0, 1) - .5) * .012 * pud
     add = t.nodes.new("ShaderNodeVectorMath"); add.operation = "ADD"

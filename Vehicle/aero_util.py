@@ -149,6 +149,16 @@ def interp(xs, ys):
     return f
 
 
+def soften(f, lo, hi, sigma):
+    """f low-passed with a Gaussian: takes the small slope steps of an interpolated profile out of the highlights."""
+    x = np.linspace(lo, hi, int((hi - lo) / 2e-4) + 1)
+    k = np.arange(-int(4 * sigma / 2e-4), int(4 * sigma / 2e-4) + 1) * 2e-4
+    g = np.exp(-.5 * (k / sigma)**2)
+    n = len(k) // 2
+    y = np.convolve(np.pad(np.asarray(f(x), float), n, mode="reflect", reflect_type="odd"), g / g.sum(), "valid")
+    return lambda q: np.interp(q, x, y)
+
+
 def smoothstep(a, b, x):
     t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)

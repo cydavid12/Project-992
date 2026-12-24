@@ -13,7 +13,7 @@ for p in (HERE, os.path.join(ROOT, "Effects"), os.path.join(ROOT, "Vehicle")):
         sys.path.append(p)
 
 import bpy
-import state as fxs, surface, rain, spray, exhaust, beads, streams, ripples, wet_road, fog, render_settings
+import state as fxs, surface, rain, spray, exhaust, beads, streams, ripples, splash, wet_road, fog, render_settings
 
 # rail bridge deck, tunnel portal onward (x0, x1, y0, y1)
 SHELTER = ((-8.0, 12.0, 36.0, 45.0), (-12.0, 16.0, 60.0, 600.0))
@@ -66,7 +66,7 @@ class Weather:
         self.wet_materials, self.unwettable = wet_road.apply_all(SHELTER)
         roofs = [o for o in set_objects if o.type == "MESH" and not o.get("p992_no_shelter")]
         if st.precip > 0 and (roofs or car_objects):
-            self.shelter = surface.shelter_bvh(roofs + list(car_objects))
+            self.shelter = surface.shelter_bvh([o for o in roofs if not o.name.startswith("TK_Cables")] + list(car_objects))
         if st.wetness >= .1 and car_objects:
             s = surface.Surface(car_objects)
             top = max(st.speed_track) if st.speed_track else st.speed
@@ -95,6 +95,9 @@ class Weather:
         if self.shelter is not None:
             kw["shelter"] = self.shelter
         rain.update_all(local, frame, self.cam, **kw)
+        if self.shelter is not None and st.precip > 0 and self.quality == "final":
+            c = self.cam.matrix_world.translation.y
+            splash.update(local, frame, self.shelter, ((-5., 6.5, c + .8, c + 9., 6., .5), (-1.05, 1.05, y - 1.1, y + 3.5, 6., .15), (-6., 9., c + 9., c + 26., 6., .35)))
         spray.update(local.with_(wetness=st.wetness * self.road_film(y)), frame, self.body)
         exhaust.update(local, frame, self.body)
         if self.streams:

@@ -4,7 +4,7 @@ import numpy as np
 import aero_util as A
 
 GAP = .0035
-PLAN = [(0, -1.0355), (.12, -1.0280), (.24, -1.0100), (.36, -.9800), (.46, -.9445), (.555, -.8985), (.645, -.8415), (.715, -.7860), (.765, -.7280), (.803, -.6500),
+PLAN = [(0, -1.0370), (.12, -1.0355), (.24, -1.0290), (.36, -1.0050), (.46, -.9620), (.555, -.9060), (.645, -.8430), (.715, -.7860), (.765, -.7280), (.803, -.6500),
         (.838, -.570), (.870, -.490), (.896, -.405)]
 
 
@@ -23,20 +23,22 @@ def build(ctx, itf, out):
     hw, depth, zt = r.get("opening_half_width", .297), r.get("depth", .035), r.get("z_top", .545)
     so = sx(hw)
     prof = A.interp([.12, .16, .20, .25, .290, .3225, .3285, .334, .341, .348, .356, .366, .380, .400, .44, .49, .53, .56],
-                    [-.064, -.058, -.045, -.030, -.018, .000, .0130, .0250, .0345, .0385, .0355, .0270, .0180, .0140, .0115, .0070, .0020, .0])
+                    [-.064, -.058, -.045, -.030, -.018, .000, .0130, .0250, .0338, .0376, .0345, .0265, .0180, .0140, .0115, .0070, .0020, .0])
     side = A.interp([.12, .15, .19, .222, .238, .2445, .250, .258, .275, .31, .36, .56], [-.020, -.014, -.003, .0095, .0165, .0180, .0145, .0010, -.0130, -.0170, -.0140, -.004])
+    prof, side = A.soften(prof, .12, .58, .0032), A.soften(side, .12, .58, .0060)
     w = .0095                                                            # recess wall width
 
     # the lower lip runs much straighter across the car than the paint edge above it (outline of direct_side and 3-4tel_Heck)
-    flare = A.interp([0, sx(.12), sx(.20), sx(.28), sx(.36), sx(.45), sx(.548), sx(.62), sx(.685), sx(.76), sx(.80)], [0, .002, .0135, .0290, .0395, .0470, .0550, .0570, .0440, .0140, 0])
+    flare = A.interp([0, sx(.12), sx(.20), sx(.28), sx(.36), sx(.45), sx(.548), sx(.62), sx(.685), sx(.76), sx(.80)], [0, .0005, .0010, .0030, .0145, .0290, .0480, .0550, .0440, .0140, 0])
     grow = A.interp([.20, .25, .288, .32, .345, .354, .372, .395, .43, .50, .56], [0, .30, .62, .85, .97, 1, .87, .58, .40, .23, 0])
+    flare, grow = A.soften(flare, 0, SM, .018), A.soften(grow, .12, .58, .010)
     # the lip turns the corner and runs down beside the diffuser opening as a ridge (triangulated edge of the opening)
     edge_x = A.interp([.189, .2073, .234, .266, .292, .3151], [.652, .6377, .6227, .6036, .5870, .5587])
     need = A.interp([.13, .17, .2073, .234, .266, .295, .318, .345, .356, .374], [.015, .044, .067, .073, .080, .081, .072, .054, .030, 0])
 
     def off(a, z):
         k = A.smoothstep(sx(.685), sx(.805), a)
-        pk = A.smoothstep(sx(.47), sx(.55), a) * (1 - A.smoothstep(sx(.785), sx(.81), a)) * A.smoothstep(.368, .382, z) * (1 - A.smoothstep(.433, .450, z))      # reflector pocket
+        pk = A.smoothstep(sx(.47), sx(.55), a) * (1 - A.smoothstep(sx(.785), sx(.81), a)) * A.smoothstep(.3885, .3985, z) * (1 - A.smoothstep(.4515, .4625, z))      # reflector pocket
         o = prof(z) * (1 - k) + side(z) * k + flare(a) * grow(z) * (1 - .92 * pk)
         xa = np.interp(a, s, path[:, 0])
         o = o + np.maximum(need(z) - flare(a) * grow(z), 0) * (1 - A.smoothstep(.015, .190, xa - edge_x(z))) * A.smoothstep(.48, .56, xa)
@@ -44,8 +46,8 @@ def build(ctx, itf, out):
         o = o - (depth + o - .6 * prof(z)) * (1 - A.smoothstep(so - w / 2, so + w / 2, a)) * A.smoothstep(.366, .404, z)
         # reflector shelves running out of the corner
         c = A.smoothstep(sx(.47), sx(.60), a) * (1 - A.smoothstep(sx(.785), sx(.80), a))
-        o = o - .0105 * c * A.smoothstep(.372, .382, z) * (1 - A.smoothstep(.434, .444, z))
-        o = o + .0035 * c * (A.smoothstep(.440, .447, z) * (1 - A.smoothstep(.449, .470, z)))
+        o = o - .0105 * c * A.smoothstep(.3915, .3985, z) * (1 - A.smoothstep(.4525, .4590, z))
+        o = o + .0012 * c * (A.smoothstep(.4585, .4655, z) * (1 - A.smoothstep(.4675, .4885, z)))
         return o
 
     def surf(U):
@@ -65,10 +67,10 @@ def build(ctx, itf, out):
         n = -n
     P = P + n * GAP
     P[-1, 0] = 0
-    P = P[P[:, 1] > .262]
+    P = P[P[:, 1] > .2815]
     top = [tuple(p) for p in P[::-1]]
     s1 = lambda x, y=None: sx(x)
-    low = [(sx(.8035), .2580, .006), (sx(.8385), .2450, .010), (sx(.8500), .2230, .014), (SM - .001, .2150, .004), (SM - .001, .1360, .006), (sx(.840), .1450), (sx(.79), .1580),
+    low = [(sx(.8035), .2790, .003), (sx(.8385), .2655, .010), (sx(.8600), .2600, .014), (SM - .001, .2560, .004), (SM - .001, .1360, .006), (sx(.840), .1450), (sx(.79), .1580),
            (sx(.735), .1745), (sx(.695), .1800, .020), (sx(.6520), .1890, .012), (sx(.6210), .2360), (sx(.6015), .2690), (sx(.5860), .2925), (sx(.5620), .3120, .030), (sx(.50), .3135),
            (sx(.30), .3195), (sx(.1520), .3236, .012), (sx(.1370), .3415, .010), (0, .3430)]
     R = top + low

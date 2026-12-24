@@ -32,10 +32,12 @@ def build(ctx, itf, out):
     lip = A.interp([.140, .150, .158, .164, .172, .181, .192, .205, .25, .30, .333, .346, .356, .366, .374, .43],
                    [.002, .004, .008, .0105, .0095, .000, -.014, -.022, -.022, -.008, .0015, .0040, .0045, .003, .000, -.004])
 
+    lip = A.soften(lip, .13, .45, .0035)
     # beside the intake the face is a hollow channel standing on a forward-swept ledge (nose outline of direct_side)
     lipo = A.interp([.140, .150, .159, .166, .175, .187, .200, .216, .240, .270, .314, .338, .348, .357, .366, .374, .43],
                     [.002, .005, .0085, .0080, .0010, -.0130, -.0255, -.0325, -.0310, -.0230, -.0110, .0000, .0040, .0050, .0035, .000, -.004])
 
+    lipo = A.soften(lipo, .13, .45, .0065)
     zo = np.argsort(edge[:14, 2])
     ez, exx = edge[:14, 2][zo], edge[:14, 0][zo]
     xin = A.interp([.180, .20, .26, .31, .36, .405], [.7430, .7400, .7300, .7215, .7125, .7030])   # inner edge of the sideblade slot
@@ -51,7 +53,7 @@ def build(ctx, itf, out):
         x, z = U[:, 0], U[:, 1]
         w = A.smoothstep(.28, .53, np.abs(x))
         fade = 1 - A.smoothstep(.55, .71, np.abs(x))
-        drl = -.032 * A.smoothstep(.380, .412, z) * A.smoothstep(.36, .56, np.abs(x))      # tuck behind the light bar
+        drl = -.032 * A.smoothstep(.364, .386, z) * A.smoothstep(.36, .56, np.abs(x))      # tuck behind the light bar
         return np.column_stack([x, plan(x) + (lip(z) * (1 - w) + lipo(z) * w) * fade - .009 * A.smoothstep(.10, .34, np.abs(x)) * (1 - A.smoothstep(.55, .70, np.abs(x))) * (1 - A.smoothstep(.335, .372, z)) * (1 + 1.2 * (1 - A.smoothstep(.165, .235, z))) + scoop(x, z) + drl, z])
 
     # outline in the front projection, a shut-line gap inside the painted edge

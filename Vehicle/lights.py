@@ -11,6 +11,7 @@ import os
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 import lights_geo as g
 import lights_mats as lm
 
@@ -370,7 +371,7 @@ def build_headlamp(ctx, S, side, M, out):
     # Small wordmark on the inboard housing wall (reads normally on both sides)
     m = g.Mesh()
     sg = -1 if mir else 1
-    cu, cv = -.074 * kx, -.012 * kz
+    cu, cv = -.066 * kx, -.012 * kz
     sc = .00012
     for i, ch in enumerate("PORSCHE"):
         o_, h_ = g.letter(ch, sc)
@@ -436,7 +437,19 @@ class Bar:
         self.top = lambda x: np.interp(np.abs(x), *top.T)
         self.bot = lambda x: np.interp(np.abs(x), *bot.T)
         # LED line centre solved from direct_back; follows the lid edge more gently outboard
-        self.line = lambda x: .7487 + (self.top(x) - self.top(0.0)) * .62
+        self.line = lambda x: self.top(x) - .0148
+        o_t, o_b = np.array(Z_TOP, float), np.array(Z_BOT, float)
+        self.old = lambda x: (np.interp(np.clip(x, .48, .82), *o_b.T), np.interp(np.clip(x, .48, .82), *o_t.T))
+
+    def adapt(self, pts):
+        """Cluster guides are drawn for the nominal opening (x .459-.827); carry them over to the body's opening."""
+        P = np.array(pts, float)
+        x = P[:, 0].copy()
+        P[:, 0] = .486 + (x - .459) * (self.tip - .486) / (X_TIP - .459)
+        lo, hi = self.old(x)
+        a, b = self.bot(np.maximum(P[:, 0], .507)), self.top(P[:, 0])
+        P[:, 1] = a + (P[:, 1] - lo) / (hi - lo) * (b - a)
+        return P
 
     def n(self, x):
         x = np.asarray(x, float)
@@ -488,7 +501,7 @@ def build_bar(ctx, B, M, out):
     zt, zb = B.top(xf), B.bot(xf)
     side = g.smoothstep(.429, .433, abs(xf))
     h = zt - zb
-    shelf = np.minimum(.7362, zb + h * .62)
+    shelf = np.minimum(B.line(xf) - .0108, zb + h * .70)
     pinch = g.smoothstep(tip + .004, tip - .06, abs(xf))
     D = lambda c, s: (c * (1 - side) + s * side) * np.maximum(pinch, .12)
     rows = [(zt + .006, D(.004, .006)), (zt + .0004, D(.0006, .001)), (zt - .0004, D(.0012, .002)), (zt - .0012, D(.034, .040)),
@@ -518,33 +531,33 @@ def build_bar(ctx, B, M, out):
     # Red scatter tray behind the guide: the glow the real lens block spreads across its recess
     m = g.Mesh()
     P = np.stack([B.R(xs, zc + h * (.35 + .65 * np.sin(fade * math.pi / 2)), d) for h, d in
-                  ((-.0112, .019), (-.0095, .0225), (-.004, .0245), (.004, .0245), (.0105, .0225), (.0135, .019))], 1)
+                  ((-.0068, .019), (-.0060, .0225), (-.003, .0245), (.003, .0245), (.0060, .0225), (.0068, .019))], 1)
     m.grid(P)
     add("LineGlow", m, M["glow"], smooth=70)
 
     # Third function: narrow ribbed brake segments directly below the line, flanking centre
     m = g.Mesh()
     xs = np.linspace(-xe + .01, xe - .01, 360)
-    zz = B.line(xs) - .0094
-    g.tube(m, B.R(xs, zz, .0150), B.n(xs), g.rrect(.0036, .006, .0010, 3))
+    zz = B.line(xs) - .0082
+    g.tube(m, B.R(xs, zz, .0150), B.n(xs), g.rrect(.0030, .006, .0010, 3))
     add("LineBrake", m, M["brake_line"], smooth=50)
 
     # Outer lenses: centre strip and the two clusters, split at the real joint
     m = g.Mesh()
     xs = np.linspace(-X_JOINT + .0015, X_JOINT - .0015, 180)
-    _slab(m, B, xs, .7358 + 0 * xs, B.top(xs) - .0022, .0006, .0028)
+    _slab(m, B, xs, np.maximum(B.line(xs) - .0112, B.bot(xs) + .010), B.top(xs) - .0022, .0006, .0028)
     add("LensCentre", m, M["lens"], smooth=60)
     for s, tag in ((1, "R"), (-1, "L")):
         m = g.Mesh()
         xs = np.unique(np.r_[np.linspace(X_JOINT, .475, 40), np.linspace(.475, tip - .0035, 110)])
         z0, z1 = B.bot(xs) + .0020, B.top(xs) - .0022
         _slab(m, B, xs, z0, np.maximum(z1, z0 + .0006), .0004, .0030)
-        add("LensCluster_" + tag, m, M["lens"], mirror=s < 0, smooth=60)
+        add("LensCluster_" + tag, m, M["lens_tail"], mirror=s < 0, smooth=60)
         build_cluster(ctx, B, M, tag, s, add)
 
     # PORSCHE wordmark: deep satin-black extrusions standing off the fascia
     m = g.Mesh()
-    pitch, zl = .0808, .7205
+    pitch, zl = .0808, .7513
     for i, ch in enumerate("PORSCHE"):
         xc = (i - 3) * pitch - .0004
         c = B.R(xc, zl, 0.0)
@@ -563,7 +576,7 @@ def build_cluster(ctx, B, M, tag, s, add):
     mir = s < 0
 
     def guide(pts, n=70, clear=.0098):
-        P = g.smooth_path(np.array(pts, float), n)
+        P = g.smooth_path(B.adapt(pts), n)
         # stay clear of the opening edge, whatever outline the body publishes
         k = np.log1p(np.exp(np.clip((B.bot(P[:, 0]) + clear - P[:, 1]) / .0015, -40, 40))) * .0015
         P[:, 1] += k * (P[:, 0] < .72)
@@ -588,7 +601,7 @@ def build_cluster(ctx, B, M, tag, s, add):
 
     # Outer blades: parallel offsets of the arm's sweep, so they nest without crossing
     m = g.Mesh()
-    q0 = g.smooth_path(np.array(arm, float), 160)
+    q0 = g.smooth_path(B.adapt(arm), 160)
     t = np.gradient(q0[:, :2], axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]
     for k in range(5):
@@ -661,18 +674,38 @@ def _lens_slab(m, P, N, thick, crown=0.0, mat=0):
 
 # Triangulated from direct_back + direct_side + 3-4tel_Heck, and direkte_front + direct_side
 FOG_DEFAULT = (
-    [(.770, -.711, .3800), (.735, -.760, .3815), (.69, -.818, .3850), (.64, -.868, .3895), (.600, -.905, .3945), (.570, -.926, .3985)],
-    [(.769, -.713, .3850), (.752, -.744, .4040), (.7316, -.7733, .4150), (.69, -.822, .4215), (.64, -.872, .4260), (.60, -.909, .4295),
-     (.562, -.9305, .4313)])
+    [(.770, -.711, .3985), (.735, -.760, .4000), (.69, -.818, .4035), (.64, -.868, .4080), (.600, -.905, .4130), (.578, -.926, .4165)],
+    [(.769, -.713, .4035), (.758, -.733, .4285), (.7316, -.7733, .4365), (.69, -.822, .4400), (.64, -.872, .4445), (.60, -.909, .4480),
+     (.562, -.9305, .4498)])
 FLB_DEFAULT = (
-    [(.710, 3.2755, .4060), (.66, 3.312, .4055), (.61, 3.345, .4050), (.56, 3.374, .4040), (.516, 3.396, .4032)],
-    [(.696, 3.282, .4334), (.65, 3.316, .4325), (.60, 3.349, .4300), (.56, 3.374, .4275), (.530, 3.390, .4244)])
+    [(.710, 3.2700, .3850), (.66, 3.309, .3840), (.61, 3.345, .3825), (.56, 3.374, .3800), (.516, 3.396, .3775)],
+    [(.696, 3.278, .4060), (.65, 3.316, .4080), (.60, 3.349, .4045), (.56, 3.374, .4025), (.530, 3.390, .3995)])
+
+
+def _seat(P, N, name="P992_Aero_RearValance", proud=.0050):
+    """Seat the lamp in the pocket of the valance: a smooth shift along the normal, `proud` above the pocket floor."""
+    ob = bpy.data.objects.get(name)
+    if ob is None:
+        return P
+    T = BVHTree.FromPolygons([v.co for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
+    U, D = [], []
+    for i in range(4, len(P) - 3, 4):
+        for j in range(3, 10, 2):
+            h = T.ray_cast(Vector(P[i, j] + N[i, j] * .08), Vector(-N[i, j]), .16)
+            if h[0] is not None:
+                U.append(i / (len(P) - 1))
+                D.append(.08 - h[3])
+    if len(D) < 8:
+        return P
+    k = np.polyfit(U, np.clip(D, np.median(D) - .010, np.median(D) + .010), 1)
+    return P + N * (np.polyval(k, np.linspace(0, 1, len(P)))[:, None, None] + proud)
 
 
 def build_fog(ctx, outline, M, side, add):
     lo, hi = _ruled(outline, FOG_DEFAULT)
     P = _patch(lo, hi, 13)
     N = _normals(P, np.array([.35, -1, .05]))
+    P = _seat(P, N)
     mir = side == "L"
     m = g.Mesh()
     _lens_slab(m, P + N * .0004, N, .0030, .0012)
@@ -743,22 +776,19 @@ def build_front_lower(ctx, outline, M, side, add):
 
 
 # Engine-lid lamp: housing, reflector and ribbed lens belong to the details part; these LED guides sit between them.
-LID = [(-.560, 1.036), (-.600, 1.020), (-.660, .992), (-.740, .950), (-.830, .8960), (-.875, .8660)]
+LID = (-.00129, -.14861, .16545, 1.09658)   # height of the cover under the lamp against y
 
 
 def build_high_stop(ctx, I, M, add):
     """Twin rib guides under each clear bulge of the grille lamp, lit over the clear upper two thirds."""
-    ep = I.get("engine_panel")
-    prof = np.array(ep.get("profile", LID) if isinstance(ep, dict) else LID, float)
-    prof = prof[np.argsort(prof[:, 0])]
-    z = np.poly1d(np.polyfit(prof[:, 0], prof[:, 1], 3))
-    y = np.linspace(-.6680, -.7900, 40)
+    z = np.poly1d(LID)
+    y = np.linspace(-.4050, -.5650, 40)
     n = np.c_[0 * y, -np.polyder(z)(y), 1 + 0 * y]
     n /= np.linalg.norm(n, axis=1)[:, None]
     m = g.Mesh()
     for s in (-1, 1):
         for dx in (-.0052, .0052):
-            p = np.c_[np.full(40, s * .0252 + dx), y, z(y) - .15 * .0252 ** 2] + n * .0072
+            p = np.c_[np.full(40, s * .0252 + dx), y, z(y)] + n * .0075
             g.tube(m, p, n, g.rrect(.0052, .0042, .0014, 4))
     add("HighStopLED", m, M["high_stop"], smooth=50)
 

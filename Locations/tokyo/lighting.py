@@ -10,17 +10,17 @@ from mathutils import Matrix, Vector
 # kind: (linear RGB, watts, default size, spread deg, shows in reflections)
 # Signs and windows are off in reflections because their own emissive faces, with their real graphics, are what the wet road mirrors.
 KINDS = {
-    "street":         ((.80, .90, 1.00), 210.0, (.62, .26), 150, True),    # ~5000 K LED head, 8-9 m up
-    "shop":           ((1.00, .66, .36), 26.0, (2.4, 2.0), 160, False),    # ~3000 K interior spill
-    "vending":        ((.86, .95, 1.00), 7.0, (.9, 1.5), 150, False),
-    "sign_warm":      ((1.00, .70, .42), 7.0, (.7, 1.6), 160, False),
-    "sign_crimson":   ((1.00, .045, .06), 6.0, (.7, 1.6), 160, False),
-    "sign_turquoise": ((.06, .80, .72), 5.0, (.7, 1.6), 160, False),
-    "signal":         ((1.00, .03, .02), 2.2, (.28, .28), 120, False),
-    "tunnel":         ((1.00, .93, .82), 85.0, (1.3, .18), 165, True),
+    "street":         ((.80, .90, 1.00), 360.0, (.62, .26), 150, True),    # ~5000 K LED head, 8-9 m up
+    "shop":           ((1.00, .66, .36), 65.0, (2.4, 2.0), 160, False),    # ~3000 K interior spill
+    "vending":        ((.86, .95, 1.00), 20.0, (.9, 1.5), 150, False),
+    "sign_warm":      ((1.00, .70, .42), 17.0, (.7, 1.6), 160, False),
+    "sign_crimson":   ((1.00, .045, .06), 112.0, (.7, 1.6), 160, False),
+    "sign_turquoise": ((.06, .80, .72), 12.0, (.7, 1.6), 160, False),
+    "signal":         ((1.00, .03, .02), 5.5, (.28, .28), 120, False),
+    "tunnel":         ((1.00, .93, .82), 130.0, (1.3, .18), 165, True),
 }
 SIGNAL = {"red": (1.0, .03, .02), "amber": (1.0, .42, .03), "green": (.04, 1.0, .55)}   # Japanese green leans blue
-HAZE = (.0085, .0105, .0140)           # in-scattered sky glow used by Effects/fog.py
+HAZE = (.0225, .0218, .0232)           # in-scattered sky glow used by Effects/fog.py
 CROWD_LIMIT = {"sign_crimson": 4, "sign_turquoise": 3}   # restraint: extra colour signs stay lit but cast no light
 
 
@@ -33,9 +33,9 @@ def world():
     ramp = t.nodes.new("ShaderNodeValToRGB"); bg = t.nodes.new("ShaderNodeBackground")
     t.links.new(tc.outputs["Generated"], sep.inputs[0]); t.links.new(sep.outputs[2], ramp.inputs[0])
     e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.0, (.0165, .0160, .0175, 1)
-    e[1].position, e[1].color = 1.0, (.0060, .0072, .0098, 1)
-    m = e.new(.22); m.color = (.0105, .0112, .0138, 1)
+    e[0].position, e[0].color = 0.0, (.0400, .0375, .0375, 1)
+    e[1].position, e[1].color = 1.0, (.0135, .0150, .0190, 1)
+    m = e.new(.22); m.color = (.0240, .0242, .0275, 1)
     t.links.new(ramp.outputs[0], bg.inputs[0])
     t.links.new(bg.outputs[0], t.nodes.new("ShaderNodeOutputWorld").inputs[0])
     bpy.context.scene.world = w
@@ -140,11 +140,16 @@ def update(tail=1.0, brake=0.0, signal="red"):
     level = .22 * tail + .78 * brake
     g = bpy.data.lights.get("P992_BrakeGlow")
     if g:
-        g.energy = 14.0 * level
+        g.energy = 42.0 * level
     m = bpy.data.materials.get("LampRed")
     e = m.node_tree.nodes.get("Emission") if m and m.node_tree else None
     if e:
         e.inputs["Strength"].default_value = 26.0 * level
+    try:
+        import lights_mats                          # the real lamp channels; stop lamps never exceed what the sensor holds
+        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.4 * brake, plate=1.0))
+    except (ImportError, KeyError):
+        pass
     for o in _collection().objects:
         if o.get("p992_kind") == "signal":
             o.data.color = SIGNAL.get(signal, SIGNAL["red"])

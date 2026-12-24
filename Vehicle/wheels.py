@@ -14,10 +14,11 @@ import wheels_tyre as T
 
 WB = 2.457
 DEFLECT = .008
+# tracks 1.612/1.564 lie between the two published pairs (1.630/1.582 and 1.601/1.553): tyres tuck inside the arch lips.
 # x is half the track at ground level; camber moves the hub inboard so the contact patch keeps the track
 AXLE = {
-    'F': dict(x=.815, y=WB, camber=math.radians(1.7), xd=.008, cal=math.radians(199.5), spoke=6.7, valve=3),
-    'R': dict(x=.791, y=0., camber=math.radians(2.0), xd=.000, cal=math.radians(-26), spoke=11.7, valve=2),
+    'F': dict(x=.806, y=WB, camber=math.radians(1.7), xd=.008, cal=math.radians(199.5), spoke=6.7, valve=3),
+    'R': dict(x=.782, y=0., camber=math.radians(2.0), xd=.000, cal=math.radians(-26), spoke=11.7, valve=2),
 }
 ROLL_RADIUS = {'F': .342, 'R': .359}
 

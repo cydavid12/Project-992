@@ -279,7 +279,7 @@ def shop(kind, w, h, seed, sign):
                 poster(b, w * .63 + i * .32, 1.0, .5, rp(), -.05)
         n = max(3, int(w / .75))
         for i in range(n):
-            lantern(b, (.45, .45 + i * (w - .9) / (n - 1), head + .02), face={"izakaya": "l0", "bar": "l1"}.get(kind, "l3"))
+            lantern(b, (.45, .45 + i * (w - .9) / (n - 1), head + .02), face=("l1" if i % 3 == 1 and sign == "h03" else "l0") if kind in ("izakaya", "bar") else "l3")
         b.box((.3, w - .75, 0), (.34, w - .3, .95), "TK_Wood", .008)  # menu board
         poster(b, w - .72, .2, .56, f"p{rnd.randrange(0, 5) * 2 + 1}", .345)
     elif kind in ("books", "cafe", "flower"):
@@ -417,9 +417,10 @@ def rewall(o, wall):
 
 
 def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", style="zakkyo", shops=(("izakaya", 1., "h00"),),
-             gf=3.7, blades=(), sides=(None, None), detail=True):
+             gf=3.7, blades=(), sides=(None, None), detail=True, corner=None):
     """One plot. at = ground point of the frontage's local origin; rot turns outward +X to the street.
     sides = first exposed storey of the y=0 and y=w flanks (None = hidden by a neighbour).
+    corner = (flank index, [(kind, width m, sign)], [(graphic face, width, storey)]): shopfronts and wall signs on a side-road flank.
     shops = [(kind, width fraction, sign face)], blades = [(face, y, width)] stacked upward when they share y."""
     T = Matrix.Translation(at) @ Matrix.Rotation(rot, 4, "Z")
     P = lambda x, y, z: T @ Vector((x, y, z))
@@ -447,7 +448,7 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
                 place("exterior_aircon_unit", coll, q, rot + math.pi / 2, pick=[rnd.randrange(2)])
     b = B()  # flanks, slab, back wall, string courses
     for yy, t, ex in ((0, .12, sides[0]), (w, -.12, sides[1])):
-        b.box((-d, yy, 0), (-.2, yy + t, H if ex is None else gf + ex * FH), "TK_W_plaster", 0)
+        b.box((-d, yy, gf if corner and corner[0] == (yy > 0) else 0), (-.2, yy + t, H if ex is None else gf + ex * FH), "TK_W_plaster", 0)
     b.box((-d, .1, H - .1), (-.02, w - .1, H), "TK_W_plaster", 0)
     b.box((-d, 0, 0), (-d + .1, w, H), "TK_W_plaster", 0)
     for f in range(floors):
@@ -465,13 +466,30 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
         if sides[s] is None:
             continue
         r2 = rot + (math.pi / 2 if s else -math.pi / 2)
-        col = [rnd.choice(["small", "pipes", "small", "half", "curtain", "blank"]) for _ in range(nb)]
+        cr = corner and corner[0] == s
+        if cr:
+            x, out = -1.5, T.to_3x3() @ Vector((0, 1 if s else -1, 0))
+            yf = w if s else 0.
+            c = B()
+            c.box((x, yf - .12 if s else 0, 0), (-.2, yf if s else .12, gf), "TK_W_plaster", 0)
+            for k, (kind, sw, sign) in enumerate(corner[1]):
+                rewall(shop(kind, sw, gf, 77 + k, sign).obj(f"TK_corner_{name}_{k}", coll, P(x if s else x - sw, yf, 0), r2), flank)
+                lamp(coll, f"corner_{name}_{k}", "shop", P(x - sw / 2, yf, 1.9) + out * .15, (sw * .8, 1.4), out + Vector((0, 0, -.6)))
+                x -= sw
+            c.box((-d, yf - .12 if s else 0, 0), (x, yf if s else .12, gf), "TK_W_plaster", 0)
+            rewall(c.obj(f"TK_cornerwall_{name}", coll, P(0, 0, 0), rot), flank)
+            for face, gw, fl in corner[2]:
+                q = B(); R = rects()[face]; gh = gw / R[4]
+                q.box((0, 0, 0), (.16, gw, gh), "TK_AluDark", .015)
+                q.quad((.164, .04, .04), (.164, gw - .04, .04), (.164, gw - .04, gh - .04), (.164, .04, gh - .04), "TK_Sign", R)
+                q.obj(f"TK_wallsign_{name}_{face}", coll, P(-1.0 if s else -1.0 - gw, yf, gf + fl * FH + .35) + out * .26, r2)
+        col = [rnd.choice(["curtain", "window", "half", "small", "tall"] if cr else ["small", "pipes", "small", "half", "curtain", "blank"]) for _ in range(nb)]
         for f in range(sides[s], floors):
             for i in range(nb):
                 kd = col[i] if rnd.random() < .85 else "small"
                 x = -.2 - i * BW * sb if s else -.2 - (i + 1) * BW * sb
                 inst(mod(kd), f"TK_fw_{name}", coll, P(x, w if s else 0, gf + f * FH), r2, (1, sb, 1), {0: flank})
-                if detail and kd in ("half", "curtain") and rnd.random() < .5:
+                if detail and kd in ("half", "curtain", "window") and rnd.random() < (.8 if cr else .5):
                     q = P(x + (-1.45 if s else 1.45) * sb, w + .24 if s else -.24, gf + f * FH + .1)
                     place("exterior_aircon_unit", coll, q, r2 + math.pi / 2, pick=[rnd.randrange(2)])
     top = {}

@@ -19,6 +19,8 @@ from street import road_z, set_signal, FL, FR
 from kit import M, Vector
 
 anchors = {}
+# shopfronts that turn the junction corner: plot name -> buildings.building(corner=...)
+CORNERS = {"R10": (1, [("cafe", 4.6, "h04"), ("flower", 2.7, "h10")], [("g1", 2.6, 1)]), "L11": (0, [("izakaya", 4.4, "h05"), ("shutter", 2.8, None)], [("g2", 2.4, 0)])}
 PI = 3.14159265
 
 # side, start y, width, floors, wall, style, shops[(kind, fraction, sign)], blades[(face, local y, width)]
@@ -33,8 +35,8 @@ PLOTS = [
     ("L", -18.8, 5.6, 4, "TK_W_plaster", "old", [("ramen", 1., "h07")], [("v14", .4, .78)]),
     ("L", -12.8, 7.2, 6, "TK_W_tilegrey", "zakkyo", [("drug", 1., "h02")], [("v02", .4, .9), ("d0", 6.8, .8)]),
     ("L", -5.2, 6.2, 5, "TK_W_mosaic", "zakkyo", [("izakaya", .66, "h00"), ("lobby", .34, None)], [("v00", .5, .82), ("v04", .5, .7)]),
-    ("L", 1.2, 8.4, 7, "TK_W_plaster", "mansion", [("shutter", .32, None), ("bar", .68, "h03")], [("v03", .5, .75), ("v13", .5, .66), ("d2", 8.0, .8)]),
-    ("L", 23.4, 5.4, 6, "TK_W_tilebrown", "zakkyo", [("ramen", 1., "h01")], [("v15", .4, .8), ("v13", .4, .7)]),
+    ("L", 1.2, 8.4, 7, "TK_W_plaster", "zakkyo", [("shutter", .32, None), ("bar", .68, "h03")], [("v03", .5, .75), ("v13", .5, .66), ("d2", 8.0, .8)]),
+    ("L", 23.4, 5.4, 6, "TK_W_tilebrown", "zakkyo", [("ramen", 1., "h01")], [("v15", .4, .8), ("v09", .4, .7)]),
     ("L", 29.0, 6.0, 4, "TK_W_white", "old", [("izakaya", 1., "h12")], [("v16", .4, .75)]),
     ("L", 46.6, 6.4, 7, "TK_Concrete", "office", [("cafe", 1., "h04")], [("v07", .4, .8)]),
     ("L", 53.2, 6.4, 5, "TK_W_tilegrey", "mansion", [("shutter", 1., None)], [("v10", .4, .7)]),
@@ -48,11 +50,14 @@ PLOTS = [
     ("R", -15.2, 6.6, 9, "TK_W_plaster", "office", [("drug", 1., "h02")], [("v02", 6.1, .85), ("v05", 6.1, .7)]),
     ("R", -8.2, 7.4, 5, "TK_W_mosaic", "mansion", [("flower", .55, "h10"), ("cafe", .45, "h04")], [("v04", 6.9, .75), ("v11", 6.9, .7)]),
     ("R", -.4, 10.0, 6, "TK_W_tilebrown", "zakkyo", [("izakaya", .5, "h11"), ("shutter", .24, None), ("lobby", .26, None)], [("v12", 9.5, .82), ("v09", 9.5, .72), ("d3", .5, .8)]),
-    ("R", 23.4, 6.6, 8, "TK_W_tilegrey", "office", [("bar", 1., "h03")], [("v03", 6.1, .85), ("v17", 6.1, .7), ("v05", 6.1, .7)]),
+    ("R", 23.4, 6.6, 8, "TK_W_tilegrey", "office", [("drug", 1., "h02")], [("v06", 6.1, .85), ("v17", 6.1, .7), ("v05", 6.1, .7)]),
     ("R", 30.2, 5.0, 5, "TK_W_plaster", "old", [("ramen", 1., "h01")], [("v01", 4.6, .8)]),
     ("R", 46.6, 7.0, 6, "TK_W_white", "mansion", [("shutter", 1., None)], [("v15", 6.6, .8)]),
     ("R", 54.0, 5.6, 8, "TK_Concrete", "office", [("cafe", 1., "h04")], [("v11", 5.2, .7)]),
 ]
+
+
+NL = sum(p[0] == "L" for p in PLOTS)
 
 
 def _assets():
@@ -75,7 +80,7 @@ def _buildings(c):
         a, b = exposed(y, True), exposed(y + w, False)
         L = side == "L"
         buildings.building(c, rnd, f"{side}{i}", (FL, y, z) if L else (FR, y + w, z), 0. if L else PI, w, fl, wall=wall, style=style,
-                           shops=shops, blades=blades, sides=(a, b) if L else (b, a), detail=y > -45)
+                           shops=shops, blades=blades, sides=(a, b) if L else (b, a), detail=y > -45, corner=CORNERS.get(f"{side}{i - (0 if L else NL)}"))
     # blocks along the side road and behind the frontage close every gap in the street wall
     for i, (x, y, rot, w, fl, wall, style) in enumerate((
             (-14.4, 9.8, PI / 2, 8., 5, "TK_W_plaster", "zakkyo"), (-22.6, 9.8, PI / 2, 9., 7, "TK_W_tilegrey", "office"),
