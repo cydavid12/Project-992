@@ -97,3 +97,5 @@ State keys: `slug when hour date weather seed north_deg band sun moon day season
 ## Data
 - `calendar_rules.json` dressing, bloom, fireworks and meteor rules (source of truth, readable from Swift).
 - `calendar_light.json` generated table: per slug, every 5 days, at slot start/middle/end: sun altitude, band, EV, night kind. The app can pick clip variants from it without porting the astronomy.
+
+**Aurora.** `sky_aurora.py` bakes folded curtains once per state (about 40 s, cached in cache/sky); `sky_blender` sways them, closing over `frames`. **Headlamps:** `apply` sets the car's beam gain to `lamp_gain`.

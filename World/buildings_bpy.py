@@ -32,7 +32,7 @@ def to_mesh(name, m):
     return me
 
 
-def _sign(name, text, size, lit, face, depth):
+def _sign(name, text, size, lit, face, depth, mat_name=None):
     cu = bpy.data.curves.new(name, "FONT")
     cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = text, size, depth, "CENTER", "CENTER"
     cu.space_character, cu.shear, cu.offset = (1.18, 0.0, .004) if face == "wide" else (1.0, .28, .0) if face == "script" else (1.05, 0.0, .009)
@@ -47,7 +47,7 @@ def _sign(name, text, size, lit, face, depth):
     c = c.reshape(-1, 3)
     me.vertices.foreach_set("co", np.stack([c[:, 0], -c[:, 2], c[:, 1]], 1).ravel())       # stand up, face -Y
     me.materials.clear()
-    me.materials.append(mat.get("sign_lit" if lit else "trim_paint"))
+    me.materials.append(mat.get(mat_name or ("sign_lit" if lit else "trim_paint")))
     me.update()
     return me
 
@@ -89,18 +89,21 @@ def build(kit, collection=None):
         if c is col:
             out[o.name] = o
         return o
+    groups = list(kit._instances().items())
+    text = {i: _sign(f"{pre}sign_{key[1]}_{i:03d}", **dict(key[2])) for i, (key, _) in enumerate(groups) if key[0] == "sign"}      # first, while the scene is small
     for i, b in enumerate(kit.buildings):
         if b.shell.n:
             o = link(f"{pre}{i:03d}_{b.style}", to_mesh(f"{pre}{i:03d}_{b.style}", b.shell))
             o.location, o.rotation_euler.z = b.at, b.yaw
             for k, v in b.attrs().items():
                 o[k] = [float(x) for x in v]
+            o["win_a"], o["win_b"] = [4.0, 19.8, b.id], [99.0, 99.0, 3900.0 + 900.0 * b.id]        # lobbies stay lit all night
     ng = _group()
     piece = next(s.identifier for s in ng.interface.items_tree if s.name == "Piece")
-    for i, ((name, lod, kw), rows) in enumerate(kit._instances().items()):
+    for i, ((name, lod, kw), rows) in enumerate(groups):
         n = f"{pre}{name}_{lod}_{i:03d}"
         if name == "sign":
-            me = _sign(n, **dict(kw))
+            me = text[i]
         else:
             m = Mesh()
             PARTS[name](m, lod, **dict(kw))
@@ -110,7 +113,7 @@ def build(kit, collection=None):
         pm.vertices.add(len(rows))
         pm.vertices.foreach_set("co", np.array([r[0] for r in rows], np.float32).ravel())
         data = {"euler": [(0, 0, r[1]) for r in rows]}
-        for k in ("org", "tint", "trim", "accent"):
+        for k in ("org", "tint", "trim", "accent", "bld"):
             data[k] = [r[2].attrs()[k] for r in rows]
         wins = []
         for j, (p, _, b, use) in enumerate(rows):

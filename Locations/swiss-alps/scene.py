@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 for _p in (HERE, *(os.path.join(ROOT, d) for d in ("World", "Motion", "Vehicle", "Effects"))):
     if _p not in sys.path: sys.path.append(_p)
 
-SCENE = {"api": 1, "weather": ["sun_snowbanks"], "light": ["day"], "interpolate": True,
+SCENE = {"api": 1, "weather": ["clear"], "light": ["day"], "interpolate": True,
          "movers_note": "cable cabins, one car and one coach; the world itself stands still"}
 OFFSET = {"loop": 0, "departure": 0, "arrival": 360}      # loop frame shown at clip frame 0
 LENGTH = {"loop": 1800, "departure": 360, "arrival": 360}
