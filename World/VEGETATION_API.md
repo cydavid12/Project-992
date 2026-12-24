@@ -78,7 +78,7 @@ top breaks that sightline. `guard.violations(P)` returns offending indices (must
 - `stats()` -> triangles in memory and instanced.
 Names `VEG_*`; materials `VEG_*`; meshes carry `UVMap` (metres), `tone` (per leaf 0..1), `wind_w` attributes.
 
-Budgets (final): LOD0 tree up to ~500k triangles in memory, each once however many copies. Ask for grass only near the camera (offset up to ~40 m);
+Budgets (final): LOD0 tree up to ~400k triangles in memory, each once however many copies. Ask for grass only near the camera (offset up to ~40 m);
 beyond that colour the terrain. Forests: `per_ha` 400-900. Lawn 4-6 per m2, meadow 5-8, moss_carpet ~1.3, litter 0.3-1.
 
 Recipes by place: Tokyo ginkgo/cherry/hedge; Nocturne cedar_sugi, maple, silver_grass, fern, moss; Norway fir, pine, fir_young, birch, birch_dwarf, grass_verge, fern, moss;
@@ -90,4 +90,12 @@ Plants do not colour the soil: under dense planting give the terrain a matching 
 
 `python3 World/vegetation_check.py` checks sizes, finite geometry, clearance, repeatability and the 60 s loop of the gust field; `--write` refreshes MEASURED after a shape change.
 
-VERIFICATION_PLACEHOLDER
+## Verification (2026-12-24)
+- Rendered and viewed (stills, 1000-1100 px, 20-28 samples, 1 thread): fir, pine, fir_young, spruce, birch, snow forest, all palms except close up, lemon/cypress/maquis slope, grass_verge, fern, herb, moss, tussock, birch_dwarf;
+  larch, sugi, lebanon, stone_pine, olive, cherry (bloom), maple, ginkgo, plane, locust only at 40 m, in one state. `cedar_sugi` was thin there; it was thickened afterwards and not rendered again.
+- Not viewed: silver_grass, camel_grass, scrubs, bougainvillea_wall, litter close up, wet, dust, light snow, autumn states of most trees, and any moving sequence. LOD changes in motion are unseen.
+- Loop, measured on evaluated geometry at 30 fps with loop=60: frame 0 vs 1800 differ by 1e-6 (plant pose) and 5e-6 m (fronds); frame 450 differs by up to 0.57 m, so it does move.
+- Memory: forest road 4.2 M triangles, 4,270 plants, 3.6 GB process peak with sky and ground, above the 3 GB preview limit. Budget about 0.5 GB per million triangles while rendering.
+  Cheaper: fewer species per shot, `quality="draft"`, `hero_variants=1`. Set `scene.cycles.debug_use_compact_bvh = True`.
+- Time: build 2-8 s; forest road 458 s, snow 400 s, palms 115 s, Amalfi 116 s at 1100x616, 28 samples, one shared thread.
+- Motion inside a plant exists only at LOD 0 (within 26 m for trees); farther plants lean as a whole. At most `hero_variants` (2) shapes of each tall species at LOD 0-1.

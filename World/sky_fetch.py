@@ -10,7 +10,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "Tools"))
-IDS = ["approaching_storm", "belfast_sunset_puresky", "kloofendal_overcast_puresky", "qwantani_sunset_puresky", "rogland_clear_night", "snow_field_2_puresky"]
+# every place needs all of these, whatever World/assets.json lists for it; the clear sky of all places is the first
+IDS = ["qwantani_sunset_puresky", "approaching_storm", "belfast_sunset_puresky", "kloofendal_overcast_puresky", "rogland_clear_night", "snow_field_2_puresky"]
 OUT = os.path.join(HERE, "..", "cache", "polyhaven", "hdris_hi")
 
 
@@ -21,7 +22,7 @@ def main():
     src = os.path.join(HERE, "sky_sources.json")
     rows = json.load(open(src)) if os.path.exists(src) else {}
     allowed = json.load(open(os.path.join(HERE, "assets.json")))["hdris"]
-    for i in IDS:
+    def one(i):
         assert i in allowed, i
         f = json.loads(get(HOSTS[0] + "files/" + i))["hdri"][res]["hdr"]
         p = os.path.join(OUT, i + ".hdr")
@@ -34,6 +35,14 @@ def main():
         rows[i] = dict(author=author, page="https://polyhaven.com/a/" + i, licence="CC0-1.0", res=res, md5=f["md5"], bytes=f["size"])
         print(i, res, f["size"] // 10**6, "MB")
         json.dump(rows, open(src, "w"), indent=1)
+    bad = []
+    for i in IDS:                                      # one failed download must not cost the skies after it
+        try:
+            one(i)
+        except Exception as e:
+            bad.append(i); print(i, "FAILED:", e)
+    print("sky photographs ready" if not bad else "MISSING sky photographs: " + " ".join(bad))
+    sys.exit(bool(bad))
 
 
 if __name__ == "__main__":

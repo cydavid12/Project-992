@@ -167,6 +167,7 @@ public enum ManifestValidator {
             }
         }
         if s.kind != .event, s.event != nil { c.error("\(p).event", "only for kind event") }
+        if s.kind != .loop, s.gate != nil { c.error("\(p).gate", "only for kind loop") }
         for stop in s.stops where s.kind != .loop || stop.start < 0 || stop.count <= 0 || stop.end > s.frameCount {
             c.error("\(p).stops", "must lie inside a loop")
         }

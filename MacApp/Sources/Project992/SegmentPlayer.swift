@@ -12,6 +12,8 @@ private final class Track {
     let item: AVPlayerItem
     let output: AVPlayerItemVideoOutput
     private(set) var last: CVPixelBuffer?
+    /// Media second of `last`.
+    private(set) var lastMedia = -Double.infinity
     private var closed = false
 
     init(url: URL) {
@@ -58,7 +60,11 @@ private final class Track {
 
     func buffer(media: Double) -> CVPixelBuffer? {
         let t = Self.time(media)
-        if output.hasNewPixelBuffer(forItemTime: t), let b = output.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) { last = b }
+        var shown = CMTime.invalid
+        if output.hasNewPixelBuffer(forItemTime: t), let b = output.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: &shown) {
+            last = b
+            lastMedia = shown.isNumeric ? shown.seconds : media
+        }
         return last
     }
 
@@ -90,7 +96,7 @@ final class SegmentPlayer {
     init(clip: PlaybackTimeline.Clip, segment: Segment, folder: URL, wantSideData: Bool) throws {
         guard let path = segment.media.path else { throw PlayerError.notPlayable }
         self.clip = clip; self.segment = segment
-        sound = segment.layers.motionTrack?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.flatMap(SoundTrack.load)
+        sound = SoundTrack.track(for: segment, folder: folder)
         color = Track(url: try RelativePath.resolve(path, under: folder))
         if wantSideData, let d = segment.layers.depth?.path, let m = segment.layers.vehicleMask?.path,
            let depthURL = try? RelativePath.resolve(d, under: folder), let maskURL = try? RelativePath.resolve(m, under: folder) {
@@ -136,6 +142,9 @@ final class SegmentPlayer {
         let held = tracks
         Task { for t in held { await t.seek(to: media) } }
     }
+
+    /// Whether the picture last returned really belongs to this second, give or take one frame.
+    func isOnTime(media: Double) -> Bool { abs(color.lastMedia - media) < 1.5 * clip.frameDuration }
 
     var hasFailed: Bool { state == .failed || color.item.status == .failed }
 

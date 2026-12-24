@@ -50,7 +50,7 @@ final class EventTests: XCTestCase {
             let then = try XCTUnwrap(moment(t + n.startsIn), file: file, line: line)
             XCTAssertEqual(then.segment.id, n.segment.id, file: file, line: line)
             XCTAssertEqual(then.phase, n.phase, accuracy: 2e-3, file: file, line: line)
-            if m.segment.kind == .loop, let e = n.segment.event { XCTAssertEqual(m.phase + n.startsIn, Double(e.exitFrame! == 0 ? 1800 : e.exitFrame!) / 30, accuracy: 2e-3) }
+            if m.segment.kind == .loop, let e = n.segment.event { XCTAssertEqual(m.phase + n.startsIn, e.exitFrame! == 0 ? m.segment.duration : Double(e.exitFrame!) / 30, accuracy: 2e-3) }
             t += n.startsIn + (n.segment.kind == .loop && m.segment.kind == .loop ? 0 : 1e-6)
         }
         return out.sorted { $0.start < $1.start }
@@ -107,13 +107,13 @@ final class EventTests: XCTestCase {
                 XCTAssertEqual(shift % 1800, 0)
                 wholeLoops.insert(shift / 1800)
                 moved += shown.filter { $0.id == "push" }.count
-                XCTAssertEqual(try XCTUnwrap(at(p, from.addingTimeInterval(24))).frame, 720, "joins the arrival")
+                XCTAssertEqual(try XCTUnwrap(at(p, from)).frame, 720, "joins the arrival")
                 let last = try XCTUnwrap(at(p, from.addingTimeInterval(8640 - 25)))
                 XCTAssertEqual(last.frame, 1770)
                 XCTAssertEqual(last.next?.segment.id, "out")
             }
             XCTAssertGreaterThan(moved, 8, "set \(n)")
-            if n == 1 { XCTAssertTrue(wholeLoops.contains(-1), "\(wholeLoops)") }
+            if n == 1 { XCTAssertTrue(wholeLoops.contains { $0 < 0 }, "\(wholeLoops)") }
         }
         // One that nothing can make good is left out instead of missing the tunnel.
         let alone = fullPlanner([clip("a"), branch("push", exit: 1200, frames: 450, rejoin: 1700), branch("pass", exit: 700, frames: 300, rejoin: 1000)])

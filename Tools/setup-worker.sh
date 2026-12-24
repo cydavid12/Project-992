@@ -18,4 +18,11 @@ for l in libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 l
 if [ $missing = 1 ]; then apt-get update -qq && apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 >/dev/null; fi
 python3 Tools/fetch_polyhaven.py ${1:+--use "$1"} | tail -1 || echo "some shared assets were skipped or failed: run Tools/fetch_polyhaven.py to see which"
 [ ! -f World/terrain_fetch_assets.py ] || python3 World/terrain_fetch_assets.py | tail -1
+# All places share the same sky photographs (the clear sky is qwantani_sunset_puresky), so LOCATION does not limit these.
+python3 World/sky_fetch.py | tail -1 || echo "run python3 World/sky_fetch.py again: a sky raises FileNotFoundError without its photograph" >&2
+# Scanned firs, pines, shrubs, grass and moss (about 1.9 GB once, 257 MB kept).
+case "${1:-all}" in
+  all|swiss-alps|norway|amalfi|elysium|miami|iceland|tokyo)
+    BLENDER="$DIR/blender" World/vegetation_setup.sh | tail -1 || echo "scanned plants are incomplete: run World/vegetation_setup.sh again" >&2;;
+esac
 "$DIR/blender" -b --factory-startup --python-expr "import bpy; print('blender ready', bpy.app.version_string)" 2>/dev/null | grep ready

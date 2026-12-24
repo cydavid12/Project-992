@@ -41,20 +41,20 @@ TREES = {
     "spruce": dict(H=16.6, r=0.17, wig=0.012, bark="spruce", stems=1, levels=[
         dict(per_m=7.6, t=(0.035, 0.985), ang=(98, 52), L=2.75, shape="cone", trop=(-0.16, 0.25), wig=0.05, K=9, whorl=5),
         dict(per_m=13.0, t=(0.14, 0.97), ang=(62, 48), L=0.38, trop=-0.75, wig=0.09, K=5, mode="planar", taper_l=0.6, max_l=0.80)],
-        needle=dict(kind="spruce", per_m=(36, 12), size=0.155, droop=0.45)),
+        needle=dict(kind="spruce", per_m=(24, 12), size=0.175, droop=0.45)),
     "larch": dict(H=15.6, r=0.17, wig=0.018, bark="larch", stems=1, levels=[
         dict(per_m=4.6, t=(0.12, 0.985), ang=(96, 55), L=2.7, shape="cone", trop=(0.10, 0.25), wig=0.08, K=8, whorl=0),
         dict(per_m=8.0, t=(0.12, 0.98), ang=(66, 50), L=0.30, trop=-0.7, wig=0.12, K=5, mode="planar", taper_l=0.6, max_l=0.75)],
-        needle=dict(kind="tuft", per_m=(26, 16), size=0.052, droop=0.1)),
+        needle=dict(kind="tuft", per_m=(60, 16), size=0.070, droop=0.1)),
     "cedar_sugi": dict(H=23.4, r=0.36, wig=0.008, bark="sugi", stems=1, flare=0.55, levels=[
         dict(per_m=5.6, t=(0.36, 0.99), ang=(92, 40), L=2.7, shape="narrow_cone", trop=(0.32, 0.40), wig=0.09, K=8),
         dict(per_m=8.5, t=(0.25, 0.98), ang=(58, 38), L=0.36, trop=0.20, wig=0.12, K=5, mode="spiral", taper_l=0.55, max_l=0.85)],
-        needle=dict(kind="sugi", per_m=(22, 9), size=0.21, droop=0.30)),
+        needle=dict(kind="sugi", per_m=(40, 9), size=0.26, droop=0.30)),
     "cedar_lebanon": dict(H=14.2, r=0.42, wig=0.03, bark="oak", stems=1, flare=0.4, levels=[
         dict(per_m=2.9, t=(0.16, 0.97), ang=(78, 58), L=6.0, shape="layered", trop=(-0.05, 0.15), wig=0.10, K=11, flat=0.6, whorl=4),
         dict(per_m=4.4, t=(0.18, 0.98), ang=(64, 44), L=0.34, trop=0.0, wig=0.11, K=6, mode="planar", taper_l=0.6, flat=0.7),
         dict(per_m=5.0, t=(0.10, 0.98), ang=(60, 45), L=0.38, trop=0.0, wig=0.12, K=4, mode="planar", taper_l=0.5, flat=0.7)],
-        needle=dict(kind="tuft", per_m=(18, 15), size=0.085, droop=-0.9)),
+        needle=dict(kind="tuft", per_m=(45, 15), size=0.120, droop=-0.9)),
     "cypress": dict(H=11.6, r=0.15, wig=0.012, bark="cypress", stems=1, levels=[
         dict(per_m=13.0, t=(0.035, 0.985), ang=(30, 14), L=1.85, shape="column", trop=(0.38, 0.1), wig=0.06, K=7),
         dict(per_m=11.0, t=(0.22, 0.98), ang=(36, 26), L=0.32, trop=0.35, wig=0.10, K=4, taper_l=0.5)],
@@ -63,7 +63,7 @@ TREES = {
         dict(per_m=5.6, t=(0.70, 0.99), ang=(62, 34), L=4.9, shape="umbrella", trop=(0.36, 0.3), wig=0.12, K=9),
         dict(per_m=2.4, t=(0.34, 0.98), ang=(52, 40), L=0.40, trop=0.60, wig=0.14, K=6, taper_l=0.45),
         dict(per_m=5.4, t=(0.22, 0.98), ang=(55, 38), L=0.42, trop=0.75, wig=0.14, K=4, taper_l=0.3)],
-        needle=dict(kind="long", per_m=(6.5, 20), size=0.20, droop=-0.9)),
+        needle=dict(kind="long", per_m=(17, 20), size=0.25, droop=-0.9)),
     "birch": dict(H=11.0, r=0.095, wig=0.035, bark="birch", stems=1, levels=[
         dict(per_m=3.6, t=(0.20, 0.985), ang=(52, 30), L=3.1, shape="spindle", trop=(0.20, 0.2), wig=0.09, K=9, bark="birch_twig"),
         dict(per_m=5.6, t=(0.16, 0.98), ang=(48, 36), L=0.42, trop=-0.25, wig=0.13, K=6, taper_l=0.5, bark="birch_twig"),
@@ -72,7 +72,7 @@ TREES = {
     "birch_dwarf": dict(H=1.45, r=0.014, wig=0.13, bark="birch_twig", stems=13, stem_ang=(18, 58), stem_r=0.16, levels=[
         dict(per_m=11.0, t=(0.12, 0.98), ang=(48, 32), L=0.62, shape="dome", trop=(0.30, 0.3), wig=0.16, K=6),
         dict(per_m=20.0, t=(0.10, 0.98), ang=(50, 36), L=0.42, trop=0.15, wig=0.16, K=4, taper_l=0.4)],
-        leaf=dict(n=10, size=0.024, droop=0.1)),
+        leaf=dict(n=13, size=0.031, droop=0.1)),
     "lemon": dict(H=3.35, r=0.075, wig=0.05, bark="smooth", stems=1, levels=[
         dict(per_m=6.0, t=(0.28, 0.97), ang=(64, 34), L=1.65, shape="dome", trop=(0.22, 0.2), wig=0.12, K=8),
         dict(per_m=8.0, t=(0.20, 0.98), ang=(54, 38), L=0.44, trop=-0.15, wig=0.15, K=5, taper_l=0.45),
@@ -81,8 +81,8 @@ TREES = {
     "olive": dict(H=5.0, r=0.20, wig=0.16, bark="oak", stems=1, flare=0.5, gnarl=0.16, levels=[
         dict(per_m=3.6, t=(0.30, 0.97), ang=(58, 32), L=2.75, shape="dome", trop=(0.30, 0.2), wig=0.18, K=9),
         dict(per_m=5.0, t=(0.20, 0.98), ang=(52, 36), L=0.44, trop=0.05, wig=0.18, K=6, taper_l=0.45),
-        dict(per_m=10.0, t=(0.10, 0.98), ang=(46, 32), L=0.48, trop=-0.25, wig=0.15, K=5, taper_l=0.3)],
-        leaf=dict(n=17, size=0.062, droop=0.1, shape="lance")),
+        dict(per_m=16.0, t=(0.10, 0.98), ang=(46, 32), L=0.48, trop=-0.25, wig=0.15, K=5, taper_l=0.3)],
+        leaf=dict(n=44, size=0.078, droop=0.1, shape="lance")),
     "plane": dict(H=13.4, r=0.24, wig=0.035, bark="plane", stems=1, levels=[
         dict(per_m=2.1, t=(0.27, 0.975), ang=(56, 28), L=5.0, shape="dome", trop=(0.26, 0.2), wig=0.12, K=10, bark="plane"),
         dict(per_m=3.0, t=(0.22, 0.98), ang=(50, 36), L=0.44, trop=0.08, wig=0.15, K=7, taper_l=0.5, bark="twig"),
@@ -97,17 +97,17 @@ TREES = {
         dict(per_m=3.0, t=(0.24, 0.95), ang=(60, 36), L=4.2, shape="vase", trop=(0.16, 0.2), wig=0.13, K=10),
         dict(per_m=3.4, t=(0.18, 0.98), ang=(46, 34), L=0.46, trop=-0.10, wig=0.14, K=7, taper_l=0.45),
         dict(per_m=6.0, t=(0.10, 0.98), ang=(44, 32), L=0.44, trop=-0.28, wig=0.12, K=5, taper_l=0.35)],
-        leaf=dict(n=11, size=0.088, droop=0.7), blossom=dict(n=22, size=0.036)),
+        leaf=dict(n=20, size=0.105, droop=0.7), blossom=dict(n=26, size=0.058)),
     "maple": dict(H=6.3, r=0.13, wig=0.08, bark="smooth", stems=1, levels=[
         dict(per_m=3.4, t=(0.20, 0.96), ang=(58, 36), L=3.5, shape="vase", trop=(0.12, 0.25), wig=0.13, K=9, flat=0.3),
         dict(per_m=4.2, t=(0.18, 0.98), ang=(50, 36), L=0.44, trop=-0.02, wig=0.13, K=6, taper_l=0.45, mode="planar", flat=0.5),
         dict(per_m=8.0, t=(0.10, 0.98), ang=(48, 34), L=0.42, trop=-0.10, wig=0.12, K=4, taper_l=0.35, mode="planar", flat=0.5)],
-        leaf=dict(n=11, size=0.068, droop=0.35, shape="star7", tier=0.8)),
+        leaf=dict(n=20, size=0.080, droop=0.35, shape="star7", tier=0.8)),
     "locust": dict(H=11.8, r=0.17, wig=0.05, bark="oak", stems=1, levels=[
         dict(per_m=2.1, t=(0.26, 0.97), ang=(56, 30), L=4.8, shape="vase", trop=(0.18, 0.15), wig=0.13, K=10),
         dict(per_m=3.0, t=(0.20, 0.98), ang=(52, 38), L=0.44, trop=-0.04, wig=0.15, K=7, taper_l=0.45),
         dict(per_m=4.6, t=(0.12, 0.98), ang=(52, 38), L=0.42, trop=-0.12, wig=0.14, K=5, taper_l=0.35)],
-        leaf=dict(n=9, size=0.23, droop=0.5, shape="pinnate")),
+        leaf=dict(n=11, size=0.28, droop=0.5, shape="pinnate")),
     "bougainvillea": dict(H=2.1, r=0.018, wig=0.08, bark="twig", stems=15, stem_ang=(8, 62), stem_r=0.14, stem_trop=-0.95, levels=[
         dict(per_m=8.0, t=(0.15, 0.98), ang=(50, 34), L=0.75, shape="dome", trop=(-0.45, -0.7), wig=0.13, K=6),
         dict(per_m=11.0, t=(0.15, 0.98), ang=(48, 34), L=0.42, trop=-0.5, wig=0.13, K=4, taper_l=0.35)],
@@ -120,7 +120,7 @@ TREES = {
         dict(per_m=6.0, t=(0.20, 0.97), ang=(62, 40), L=1.45, shape="vase", trop=(0.05, 0.1), wig=0.20, K=8, flat=0.3),
         dict(per_m=8.0, t=(0.15, 0.98), ang=(56, 40), L=0.40, trop=0.0, wig=0.20, K=5, taper_l=0.4, flat=0.3),
         dict(per_m=15.0, t=(0.10, 0.98), ang=(58, 44), L=0.36, trop=0.0, wig=0.18, K=3, taper_l=0.3)],
-        leaf=dict(n=6, size=0.018, droop=0.0, shape="lance_wide")),
+        leaf=dict(n=14, size=0.028, droop=0.0, shape="lance_wide")),
 }
 
 
@@ -141,15 +141,15 @@ def leaf_shape(kind, lod):
     if kind == "pinnate":
         return vm.leaf_pinnate(8) if lod == 0 else vm.leaf_pinnate(4, 0.55, 0.24) if lod == 1 else vm.leaf_card(0.34)
     if kind == "spruce":
-        return vm.needles(r, 13, 0.17, 0.062, 1.0) if lod == 0 else vm.needles(r, 8, 0.20, 0.085, 1.0) if lod == 1 else vm.leaf_card(0.30, 0.6)
+        return vm.needles(r, 12, 0.17, 0.068, 1.0) if lod == 0 else vm.needles(r, 8, 0.20, 0.085, 1.0) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "sugi":
-        return vm.needles(r, 24, 0.13, 0.042, 2.0) if lod == 0 else vm.needles(r, 8, 0.17, 0.095, 1.9) if lod == 1 else vm.leaf_card(0.30, 0.6)
+        return vm.needles(r, 16, 0.13, 0.063, 2.0) if lod == 0 else vm.needles(r, 8, 0.17, 0.095, 1.9) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "scale":
         return vm.needles(r, 14, 0.20, 0.075, 2.4, 0.5) if lod == 0 else vm.needles(r, 7, 0.26, 0.12, 2.2, 0.45) if lod == 1 else vm.leaf_card(0.34, 0.5)
     if kind == "tuft":
-        return vm.needles(r, 16, 0.62, 0.050, 0.5, axis=False, tuft=True) if lod == 0 else vm.needles(r, 6, 0.66, 0.15, 0.5, axis=False, tuft=True) if lod == 1 else vm.leaf_card(0.8, 0.9)
+        return vm.needles(r, 10, 0.62, 0.17, 0.5, axis=False, tuft=True) if lod == 0 else vm.needles(r, 5, 0.66, 0.36, 0.5, axis=False, tuft=True) if lod == 1 else vm.leaf_card(1.5, 0.9)
     if kind == "long":
-        return vm.needles(r, 40, 0.78, 0.020, 0.75, axis=False, tuft=True) if lod == 0 else vm.needles(r, 13, 0.80, 0.055, 0.75, axis=False, tuft=True) if lod == 1 else vm.leaf_card(0.95, 0.9)
+        return vm.needles(r, 26, 0.78, 0.045, 0.75, axis=False, tuft=True) if lod == 0 else vm.needles(r, 10, 0.80, 0.11, 0.75, axis=False, tuft=True) if lod == 1 else vm.leaf_card(0.95, 0.9)
     if kind == "flower":
         return vm.flower(5) if lod == 0 else vm.flower(3, 0.5, 1.15) if lod == 1 else vm.leaf_card(0.95, 0.5)
     if kind == "bract":
@@ -319,8 +319,9 @@ def _needles(mesh, g, nd, levels, lod, leafy, species):
     tuft = nd["kind"] in ("tuft", "long")
     for li, br in ((1, levels[-2]), (2, levels[-1])) if len(levels) > 2 else ((2, levels[-1]),):
         # Shoots on the parent only toward its tip, where the side twigs get short.
-        dens = nd["per_m"][0] * (0.45 if li == 1 else 1.0)
-        i, k, t = _along(g, br, dens, 0.55 if li == 1 else 0.06)
+        full = nd["kind"] == "spruce"       # its short top branches carry needles along their whole length
+        dens = nd["per_m"][0] * ((0.9 if full else 0.45) if li == 1 else 1.0)
+        i, k, t = _along(g, br, dens, (0.3 if full else 0.55) if li == 1 else 0.06)
         p, tan, r, sway = br.at(i, t)
         side, up = vm.side_up(tan)
         if tuft:
@@ -337,7 +338,7 @@ def _needles(mesh, g, nd, levels, lod, leafy, species):
         R = frames(d, up + g.normal(0, 0.35, (len(i), 3)))
         keep, grow = thin(len(i), KEEP[lod] * leafy, 7)
         grow = grow if leafy == 1 else thin(len(i), KEEP[lod], 7)[1]
-        size = nd["size"] * g.uniform(0.75, 1.2, len(i)) * (1 - 0.35 * (t > 0.8)) * (1.15 if lod >= 2 and not tuft else 1.0)
+        size = nd["size"] * g.uniform(0.75, 1.2, len(i)) * (1 - 0.35 * (t > 0.8)) * (0.66 if lod >= 2 and not tuft else 1.0)
         tone = np.clip(_tone(g, br)[i] + 0.35 * (t - 0.5) + g.normal(0, 0.09, len(i)), 0, 1)
         stamp(mesh, leaf, p[keep], R[keep], size[keep] * grow, f"leaf.{species}", tone[keep], sway[keep], br.phase[i][keep], 0.05)
 
@@ -954,7 +955,7 @@ def grass_verge(species, variant, lod, state, snow):
             a, le = g.uniform(0, TAU), g.uniform(0, 0.35) + flat
             tone = np.clip(g.normal(0.5, 0.2), 0.05, 1)
             scans.stamp_part(mesh, "grass_medium_01", group[g.integers(len(group))], [*xy, -0.008], g.uniform(0, TAU), g.uniform(*sz) * (1 - 0.35 * flat), lod,
-                             tone, (le * math.cos(a), le * math.sin(a)), int(g.integers(1 << 30)), 0.12)
+                             tone, (le * math.cos(a), le * math.sin(a)), int(g.integers(1 << 30)), 0.12, (0.6 if group is big else 0.85) if lod == 0 else None)
     n = 420
     b = np.c_[g.uniform(-0.6, 0.6, (n, 2)), g.uniform(0.0, 0.012, n)]
     k, _ = thin(n, (1, 0.5, 0.15, 0.05)[lod], 6)      # flattened dead blades between the clumps
