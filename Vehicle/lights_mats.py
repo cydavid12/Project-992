@@ -11,7 +11,8 @@ EMIT = {
     "P992_Lamp_IndL": ("indicator_l", 2.8), "P992_Lamp_IndR": ("indicator_r", 2.8), "P992_Lamp_BladeL": ("indicator_l", .8),
     "P992_Lamp_BladeR": ("indicator_r", .8), "P992_Lamp_Plate": ("plate", 5.0), "P992_Lamp_LowBeam": ("head", 40.0),
 }
-BEAM_W = 220.0
+BEAM_W = 21000.0                # with the pattern below: about 1.7 kcd-equivalents per lamp in display units at night; a real low beam at EV 4
+CUT = -.57                      # degrees: the dipped beam's horizontal cut-off
 RED, AMBER, WHITE = (1.0, .006, .022), (1.0, .215, .002), (.88, .945, 1.0)
 
 
@@ -161,7 +162,53 @@ def build_materials(ctx):
         M["blade_" + c] = emitter("P992_Lamp_Blade" + c.upper(), (.21, .206, .205), AMBER, .10, trans=.55)
     M["plate"] = emitter("P992_Lamp_Plate", (.6, .6, .58), (1.0, .95, .88))
     M["low_beam"] = emitter("P992_Lamp_LowBeam", (.30, .29, .25), WHITE)
+    no_spill(M["low_beam"])
     return M
+
+
+def no_spill(m):
+    """The tiny LED chips stay visible, direct and in reflections, but light nothing: the beam lamps do that. Stray hits through the lens were specks."""
+    t = m.node_tree; m.cycles.emission_sampling = "NONE"
+    lp, k = t.nodes.new(SH + "LightPath"), t.nodes.new(SH + "Math")
+    k.operation = "LESS_THAN"; k.inputs[1].default_value = .5; t.links.new(lp.outputs["Diffuse Depth"], k.inputs[0])
+    for n in [n for n in t.nodes if n.type in ("EMISSION", "BSDF_PRINCIPLED")]:
+        s = n.inputs["Strength" if n.type == "EMISSION" else "Emission Strength"]
+        q = t.nodes.new(SH + "Math"); q.operation = "MULTIPLY"; t.links.new(k.outputs[0], q.inputs[1])
+        if s.links:
+            t.links.new(s.links[0].from_socket, q.inputs[0])
+        else:
+            q.inputs[0].default_value = s.default_value
+        t.links.new(q.outputs[0], s)
+
+
+def beam_pattern(light, pitch, gain=1.0):
+    """Dipped-beam distribution on a spot lamp: sharp horizontal cut-off, hot band just below it, wide weak spread, dim foreground.
+    pitch: degrees the lamp's axis points above the horizon (negative is down)."""
+    light.use_nodes = True
+    t = light.node_tree; t.nodes.clear(); N, ln = t.nodes, t.links.new
+
+    def f(op, *a):
+        n = N.new(SH + "Math"); n.operation = op
+        for i, v in enumerate(a):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                ln(v, n.inputs[i])
+        return n.outputs[0]
+    xyz = N.new(SH + "SeparateXYZ"); ln(N.new(SH + "TexCoord").outputs["Normal"], xyz.inputs[0])
+    z = f("MAXIMUM", f("ABSOLUTE", xyz.outputs[2]), 1e-4); deg = 57.29578
+    h = f("MULTIPLY", f("ARCTANGENT", f("DIVIDE", xyz.outputs[0], z)), deg)
+    v = f("ADD", f("MULTIPLY", f("ARCTANGENT", f("DIVIDE", xyz.outputs[1], z)), deg), pitch - CUT)     # above the cut-off
+    down = f("MAXIMUM", f("MULTIPLY", v, -1.0), 0.0)
+    gauss = lambda w: f("EXPONENT", f("MULTIPLY", f("MULTIPLY", h, h), -1 / w ** 2))
+    fall = lambda w: f("EXPONENT", f("MULTIPLY", down, -1 / w))
+    wide = f("ADD", f("MULTIPLY", gauss(9.0), .75), f("MULTIPLY", gauss(24.0), .25))
+    tall = f("ADD", f("MULTIPLY", fall(1.9), .94), f("MULTIPLY", fall(7.0), .06))
+    edge = N.new(SH + "MapRange"); edge.interpolation_type = "SMOOTHSTEP"; ln(v, edge.inputs[0])
+    edge.inputs[1].default_value, edge.inputs[2].default_value, edge.inputs[3].default_value, edge.inputs[4].default_value = -.25, .25, 1.0, .006
+    lv = N.new(SH + "Value"); lv.name = "Gain"; lv.outputs[0].default_value = gain
+    em, out = N.new(SH + "Emission"), N.new(SH + "OutputLight")
+    ln(f("MULTIPLY", f("MULTIPLY", f("MULTIPLY", wide, tall), edge.outputs[0]), lv.outputs[0]), em.inputs["Strength"]); ln(em.outputs[0], out.inputs[0])
 
 
 def set_levels(levels, frame=None):
