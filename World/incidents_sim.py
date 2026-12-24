@@ -348,7 +348,8 @@ class Puffs:
 class Ego:
     """Longitudinal and lateral plan for the Porsche. y(t) in the event frame; gap0 = distance from its rear axle to the event origin at t = 0."""
 
-    def __init__(self, v0, gap0, t_react=1., decel=0., v_min=0., lane=0., shift=0., t_shift=0., shift_s=3., lift=.8, resume=None, accel=2.4):
+    def __init__(self, v0, gap0, t_react=1., decel=0., v_min=0., lane=0., shift=0., t_shift=0., shift_s=3., lift=.8, resume=None, accel=2.4, oncoming=False):
+        self.sign = -1. if oncoming else 1.             # oncoming: the Porsche drives towards -Y of the event frame
         self.v0, self.gap0, self.k = v0, gap0, dict(t_react=t_react, decel=decel, v_min=v_min, lane=lane, shift=shift, t_shift=t_shift, shift_s=shift_s, lift=lift, resume=resume, accel=accel)
         dt = .01; T = np.arange(0, 40, dt); v, y, V, Y, A = v0, -gap0, [], [], []; a = 0.
         for t in T:
@@ -364,10 +365,10 @@ class Ego:
 
     def at(self, t):
         k = self.k; f = lambda a: float(np.interp(t, self.T, a)); x = (t - k["t_shift"]) / k["shift_s"]; u = np.clip(x, 0, 1); lat = k["lane"] + k["shift"] * u ** 3 * (10 - 15 * u + 6 * u * u)
-        return dict(x=float(lat), y=f(self.Y), speed=f(self.V), accel=f(self.A), brake=bool(f(self.A) < -1.1))
+        return dict(x=float(lat), y=self.sign * f(self.Y), heading=0. if self.sign > 0 else math.pi, speed=f(self.V), accel=f(self.A), brake=bool(f(self.A) < -1.1))
 
     def footprint(self, t):
-        p = self.at(t); q = self.at(t + .05); h = -math.atan2(q["x"] - p["x"], max(q["y"] - p["y"], .2)); x = 1.014
+        p = self.at(t); q = self.at(t + .05); dy = q["y"] - p["y"]; h = -math.atan2(q["x"] - p["x"], self.sign * max(self.sign * dy, .2)); x = 1.014
         return np.array([p["x"], p["y"]]) + np.array([[x, -1.06], [x, 3.51], [-x, 3.51], [-x, -1.06]]) @ rot2(h).T
 
 

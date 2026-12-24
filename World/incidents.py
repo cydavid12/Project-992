@@ -79,21 +79,21 @@ def spin_barrier(surface="wet", side=1, seed=0):
     car = S.Car((lane, -62), 0, 25, ctl, L=4.56, W=1.97, WB=2.65, y0=-.93, R=.345, cg=.42, h=.46, name="car")
     inside = lambda p: (p[:, 1] > y0) & (p[:, 1] < y1)
     run = S.Run([car], [S.Wall((wall, 0), (-side, 0))], mu=lambda p, t: np.where(inside(p), mu, dry), T=10, dt=1 / 450)
-    rest = run.rest_time("car"); e = Event("spin_barrier", 10., run, {"car": dict(kind="exotic_gt", damage=True, hazard=rest + 1.1, dark=("head",))}, side=side, form="branch", rarity="rare")
+    rest = run.rest_time("car"); e = Event("spin_barrier", 10., run, {"car": dict(kind="exotic_gt", paint=(.50, .085, .008), damage=True, hazard=rest + 1.1, dark=("head",))}, side=side, form="branch", rarity="rare")
     e.surface = surface; h = run.hit_time("car")
     e.pieces = [("glass", _glass(run, "car", 260, seed + 1), "glass"), ("trim", _trim(run, "car", 11, seed + 2), "trim")]
     grip = lambda p: np.where(inside(p), 0., 1.)
     if surface == "wet":
-        e.puffs = [("smoke", S.Puffs(_smoke(run, "car", seed, gain=.24, surface=grip), life=3.2), dict(color=(.80, .81, .83), density=1.)),
+        e.puffs = [("smoke", S.Puffs(_smoke(run, "car", seed, gain=.11, surface=grip), life=2.6), dict(color=(.80, .81, .83), density=1.)),
                    ("spray", S.Puffs(_smoke(run, "car", seed + 5, gain=.07, vmin=.5, surface=lambda p: 1 - grip(p)), life=1.0, rise=.1, heavy=2.0, grow=.5), dict(color=(.86, .88, .90), density=1.))]
     else:
-        e.puffs = [("dust", S.Puffs(_smoke(run, "car", seed, gain=.16, vmin=.6, surface=lambda p: 1 - grip(p) + .1), life=4.2, rise=.16, grow=.62), dict(color=(.62, .47, .32), density=1.)),
-                   ("smoke", S.Puffs(_smoke(run, "car", seed + 5, gain=.30, surface=grip), life=3.2), dict(color=(.80, .80, .80), density=1.))]
+        e.puffs = [("dust", S.Puffs(_smoke(run, "car", seed, gain=.07, vmin=.6, surface=lambda p: 1 - grip(p) + .1), life=4.2, rise=.16, grow=.62), dict(color=(.62, .47, .32), density=1.)),
+                   ("smoke", S.Puffs(_smoke(run, "car", seed + 5, gain=.12, surface=grip), life=2.6), dict(color=(.80, .80, .80), density=1.))]
     e.ground = [("patch", dict(kind=surface, x=(lane - 1.9, lane + 1.9) if side > 0 else (lane - 1.9, lane + 1.9), y=(y0, y1)))]
     e.props = [("rail", dict(x=wall, y0=-60, y1=60, side=side, hit="car"))]
-    e.ego = S.Ego(25, 108, t_react=1.0, decel=3.4, v_min=8.5, lane=0, shift=-.9 * side, t_shift=2.4, shift_s=2.6, resume=6.6)
-    e.space = dict(lanes="two lanes the same way", length_m=180, width_m=9.5, note="origin 62 m past the point where the supercar is first seen; barrier 7.3 m from the Porsche's lane centre")
-    e.reaction = "Lift at 1.0 s, brake at 3.4 m/s2 (inside Motion's 3.5 limit) down to 8.5 m/s, move 0.9 m away inside its own lane from 2.4 s, pass slowly, accelerate from 6.6 s."
+    e.ego = S.Ego(20, 78, t_react=1.0, decel=3.4, v_min=8.5, lane=0, shift=-.9 * side, t_shift=2.4, shift_s=2.6, resume=6.6)
+    e.space = dict(lanes="two lanes the same way", length_m=150, width_m=9.5, note="origin 62 m past the point where the supercar is first seen; barrier 7.3 m from the Porsche's lane centre")
+    e.reaction = "The supercar has just overtaken. Lift at 1.0 s, brake at 3.4 m/s2 (inside Motion's 3.5 limit) down to 8.5 m/s, move 0.9 m away inside its own lane from 2.4 s, pass slowly, accelerate from 6.6 s."
     return e
 
 
@@ -111,12 +111,12 @@ def merge_touch(side=1, seed=0):
     a = S.Car((0, -30), 0, 14.2, through, name="through"); b = S.Car((3.4 * k, -25.4), 0, 12.0, merging, name="merging", L=4.25, W=1.78, WB=2.6, y0=-.85, mass=1250)
     run = S.Run([a, b], mu=lambda p, t: np.full(len(p), .85), T=9, dt=1 / 600)
     h = run.hit_time("through") or 2.
-    e = Event("merge_touch", 9., run, {"through": dict(kind="sedan", damage=True, hazard=h + 2.6), "merging": dict(kind="compact", damage=True, hazard=h + 3.4, turn=("l" if k > 0 else "r", 0., h))}, side=side, form="patch", rarity="rare")
+    e = Event("merge_touch", 9., run, {"through": dict(kind="sedan", paint=(.012, .03, .085), damage=True, hazard=h + 2.6), "merging": dict(kind="compact", paint=(.36, .37, .38), damage=True, hazard=h + 3.4, turn=("l" if k > 0 else "r", 0., h))}, side=side, form="patch", rarity="rare")
     e.pieces = [("glass", _glass(run, "through", 200, seed + 3), "glass"), ("trim", _trim(run, "merging", 9, seed + 4), "trim")]
     e.puffs = [("smoke", S.Puffs(_smoke(run, "through", seed, gain=.4) + _smoke(run, "merging", seed + 1, gain=.4) + [[h, 1.7 * k, run.pose("through", h)["pos"][1] + 3, .6, 0, 4, .5, .25, .3]]), dict(color=(.80, .80, .80), density=1.))]
-    e.ego = S.Ego(16, 74, t_react=1.1, decel=1.6, v_min=11, lane=-7.4 * k, resume=5.)
-    e.space = dict(lanes="two merging lanes on the opposite carriageway or in a side street", length_m=75, width_m=7.5, note="nothing of it comes closer than 1.5 m to the next lane")
-    e.reaction = "Lift only (1.6 m/s2 to 11 m/s), hold the lane, carry on. Porsche lane at least 7 m to the side."
+    e.ego = S.Ego(16, 62, t_react=2.2, decel=1.6, v_min=11, lane=-5.6 * k, resume=5., oncoming=True)
+    e.space = dict(lanes="two merging lanes on the opposite carriageway (build with the Porsche's heading + pi) or in a side street", length_m=75, width_m=7.5, note="nothing of it comes closer than 1.5 m to the next lane")
+    e.reaction = "Lift only (1.6 m/s2 to 11 m/s), hold the lane, carry on. The pair is oncoming; Porsche lane 5.6 m to the side."
     return e
 
 
@@ -164,9 +164,9 @@ def truck_spill(load="boxes", side=1, seed=0):
                 if z[2] < .6 and np.linalg.norm(u) > 2:
                     rows.append([t0[i] + j * pc.keep, *z, *(u * .4), .10, .22])
         e.puffs = [("chaff", S.Puffs(rows, life=2.6, rise=.15, grow=.5), dict(color=(.72, .58, .30), density=1.))]
-    e.ego = S.Ego(20, 95, t_react=1.8, decel=2.2, v_min=12, lane=-5.5 * k, shift=-.4 * k, t_shift=2.6, resume=6.)
-    e.space = dict(lanes="the opposite carriageway: place it with heading + pi", length_m=150, width_m=9., note="load falls to the truck's outer side, away from the Porsche; needs 5 m of road or verge there")
-    e.reaction = "Lift, brake gently (2.2 m/s2 to 12 m/s), move 0.4 m away from the centre line, carry on from 6 s."
+    e.ego = S.Ego(18, 84, t_react=1.9, decel=2.2, v_min=12, lane=-4.6 * k, shift=-.4 * k, t_shift=2.4, resume=5.5, oncoming=True)
+    e.space = dict(lanes="the opposite carriageway: the event drives towards the Porsche: build with the Porsche's heading + pi", length_m=150, width_m=9., note="load falls to the truck's outer side, away from the Porsche; needs 5 m of road or verge there")
+    e.reaction = "Lift, brake gently (2.2 m/s2 to 12 m/s), move 0.4 m away from the centre line, carry on from 5.5 s."
     return e
 
 
@@ -182,7 +182,7 @@ def hydrant(side=1, seed=0):
                                   ("glass", _glass(run, "taxi", 90, seed + 6), "glass"), ("trim", _trim(run, "taxi", 5, seed + 7), "trim")]
     e.jet = Jet((2.55 * k, 0., .12), post.broke, seed=seed); e.kerb = 1.75 * k
     e.props = [("hydrant", dict(x=2.55 * k, y=0., until=post.broke))]; e.ground = [("puddle", dict(center=(2.2 * k, -.5), t0=post.broke, speed=1.1, limit=6.5))]
-    e.ego = S.Ego(12, 62, t_react=1.7, decel=3., v_min=5.5, lane=-3.4 * k, shift=-.7 * k, t_shift=2.4, shift_s=2.4, resume=6.5)
+    e.ego = S.Ego(12, 47, t_react=1.7, decel=3., v_min=5.5, lane=-3.4 * k, shift=-.7 * k, t_shift=2.4, shift_s=2.4, resume=6.5)
     e.space = dict(lanes="kerb lane plus a 3 m pavement kept empty of people", length_m=55, width_m=12, note="kerb 1.75 m from the taxi's lane centre; jet about 9 m high, drops fall within 6 m; keep awnings clear")
     e.reaction = "Lift at 1.7 s, brake at 3 m/s2 to 5.5 m/s, move 0.7 m away from the kerb, wipers on for two strokes, carry on from 6.5 s."
     return e
@@ -242,7 +242,7 @@ def snowbank(side=1, seed=0):
     q = [run.footprint("car", t) for t in np.arange(0, 10, .02)]; dp = np.array([(f[:, 0] * k).max() - 3.6 for f in q]); i0 = int(np.nonzero(dp > .05)[0][0]) if (dp > .05).any() else None
     if i0 is None:
         raise RuntimeError("snowbank plan: the car never reached the bank")
-    e = Event("snowbank", 10., run, {"car": dict(kind="estate", hazard=run.rest_time("car") + 1.0, damage=False)}, side=side, form="patch", rarity="uncommon", places=("swiss-alps", "norway")); e.t_hit = i0 * .02; e.depth = float(dp.max()); rows, ch = [], []
+    e = Event("snowbank", 10., run, {"car": dict(kind="estate", paint=(.16, .012, .010), hazard=run.rest_time("car") + 1.0, damage=False)}, side=side, form="patch", rarity="uncommon", places=("swiss-alps", "norway")); e.t_hit = i0 * .02; e.depth = float(dp.max()); rows, ch = [], []
     for i in range(i0, len(q)):
         sp = run.pose("car", i * .02)["speed"]; n = g.poisson(max(0, sp - .6) * .30)
         for _ in range(n):
@@ -252,7 +252,7 @@ def snowbank(side=1, seed=0):
                 ch.append([i * .02, a[0], a[1], g.uniform(.4, 1.1), d[0] * sp * .5 + g.normal(0, 1.1), d[1] * sp * .5 + g.normal(0, 1.1), g.uniform(.8, 3.6) * min(1, sp / 6), g.uniform(.015, .09)])
     e.puffs = [("powder", S.Puffs(rows + _smoke(run, "car", seed, gain=.10, vmin=.5), life=3.2, rise=.05, grow=.55, heavy=.5), dict(color=(.93, .95, .98), density=1.))]
     ch = np.array(ch); s = ch[:, 7]; e.pieces = [("chunks", S.Pieces(ch[:, 0], ch[:, 1:4], ch[:, 4:7], np.column_stack([s, s * .8, s * .65]), omega=g.normal(0, 5, (len(ch), 3)), rest=.02, mu=.8, area_mass=.12, T=5., dt=1 / 400, seed=seed), "snow")]
-    e.bank = dict(x=bank, side=k, y0=-30, y1=30); e.ego = S.Ego(15, 66, t_react=1.3, decel=2.1, v_min=7.5, lane=-3.5 * k, shift=-.3 * k, t_shift=2.4, resume=6.5)
+    e.bank = dict(x=bank, side=k, y0=-30, y1=30); e.ego = S.Ego(14, 52, t_react=1.3, decel=2.1, v_min=7.5, lane=-3.5 * k, shift=-.3 * k, t_shift=2.4, resume=6.5)
     e.space = dict(lanes="outside of a bend or a straight with a ploughed bank at least 1 m high", length_m=70, width_m=8, note="bank face 3.6 m from the car's lane centre, 3 m deep")
     e.reaction = "Lift at 1.3 s, brake softly (2.1 m/s2 to 7.5 m/s, ABS limit on snow is about 2.4), keep the wheel straight, carry on from 6.5 s."
     return e

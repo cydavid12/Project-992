@@ -16,8 +16,8 @@ import sky_blender  # noqa: E402
 SKY = {"spin_wet": ("miami", "2027-06-10T17:40", "recent_rain", "day"), "spin_dust": ("dubai", "2027-01-10T08:20", "haze", "day"), "merge_touch": ("new-york", "2027-05-10T18:40", "broken", "day"), "spill_boxes": ("new-york", "2027-05-10T17:00", "cloudy", "day"),
        "spill_lemons": ("amalfi", "2027-06-14T17:30", "clear", "day"), "spill_hay": ("swiss-alps", "2027-07-10T10:00", "clear", "day"), "hydrant": ("new-york", "2027-05-10T18:20", "clear", "day"), "snowbank": ("swiss-alps", "2027-02-10T10:20", "clear", "day"),
        "after_barrier": ("miami", "2027-06-10T20:35", "broken", "dusk"), "after_loaded": ("dubai", "2027-01-10T17:55", "clear", "dusk"), "after_snow": ("norway", "2027-02-20T17:40", "cloudy", "dusk")}
-TIMES = {"spin_wet": (1.2, 2.0, 2.7, 3.2, 4.2, 8.0), "spin_dust": (.9, 1.45, 1.75, 2.4, 3.4, 7.), "merge_touch": (1.2, 1.8, 2.2, 3., 4.4, 7.3), "spill_boxes": (1.4, 2.2, 2.7, 3.2, 4., 6.2), "spill_lemons": (1.4, 2.2, 2.7, 3.2, 4., 6.2), "spill_hay": (1.4, 2.2, 2.7, 3.2, 4., 6.2),
-         "hydrant": (1.5, 1.95, 2.3, 3., 4.5, 7.), "snowbank": (1.4, 2.2, 2.6, 3.1, 4., 7.)}
+TIMES = {"spin_wet": (.6, 1.7, 2.4, 3.1, 4.2, 6.8), "spin_dust": (.6, 1.3, 1.8, 2.5, 3.4, 5.8), "merge_touch": (1.2, 1.75, 2.1, 2.6, 3., 3.4), "spill_boxes": (1.4, 2., 2.3, 2.7, 3.1, 3.9), "spill_lemons": (1.4, 2., 2.3, 2.7, 3.1, 3.9), "spill_hay": (1.4, 2., 2.3, 2.7, 3.1, 3.9),
+         "hydrant": (1.3, 1.9, 2.2, 2.9, 4., 5.4), "snowbank": (1.2, 2.1, 2.4, 2.8, 3.6, 5.)}
 
 
 def ground(sc, snow=False):
@@ -55,12 +55,12 @@ def main():
         s = X.Aftermath(name[6:], night=night, lamp_gain=max(.25, r["lamp_gain"])); y = s.pol.root.location[1]; ego = lambda t: dict(x=0., y=y - 46 + 12 * t); lines((-1.75, 1.75, 5.25), (5.25, -1.75))
     else:
         e = I.plan(name); turn = name.startswith("spill"); s = X.Scene(e, night=night, lamp_gain=max(.25, r["lamp_gain"])); ego = e.ego.at; k = e.ego.k["lane"]
-        lines((k - 1.75, k + 1.75, k + 5.25) if name != "snowbank" else (), (k - 1.75,) if k else (-1.75,))
+        lines(tuple(e.ego.at(0)['x'] + q for q in (-1.75, 1.75, 5.25)) if name != "snowbank" else (), (k - 1.75,) if k else (-1.75,))
     print("SHEET built", name, round(time.time() - t0, 1), "s")
     for i, t in enumerate(times):
         f = int(round(t * 30)) + 1; t1 = time.time(); s.pose(f); g = ego(t); g2 = ego(t + .02); car.location = (g["x"], g["y"], 0); cam.animation_data_clear()
         if view == "chase":
-            tx = s.e.run.pose(next(iter(s.e.cars)), t)["pos"] if hasattr(s, "e") else (3.5, g["y"] + 40, 0); cam.location = (g["x"], g["y"] - 5.52, 1.38); yaw = -math.atan2(np.clip(tx[0] - g["x"], -40, 40), max(tx[1] - g["y"] + 5.6, 12.)) * .6; cam.rotation_euler = (math.radians(88.5), 0, np.clip(yaw, -.45, .45))
+            tx = s.e.run.pose(next(iter(s.e.cars)), t)["pos"] if hasattr(s, "e") else (3.5, g["y"] + 40, 0); sg = s.e.ego.sign if hasattr(s, "e") else 1.; cam.location = (g["x"], g["y"] - 5.52 * sg, 1.38); yaw = math.atan2(np.clip(tx[0] - g["x"], -40, 40) * sg, max((tx[1] - g["y"]) * sg + 5.52, 12.)) * .5; cam.rotation_euler = (math.radians(88.5), 0, (0 if sg > 0 else math.pi) - np.clip(yaw, -.3, .3))
         else:                                               # inspection view close to the first car, or fixed x,y,z,look-x,y,z
             c = [float(q) for q in view.split("/")]; cam.location = c[:3]; d = np.array(c[3:6]) - c[:3]; cam.rotation_euler = (math.atan2(np.hypot(d[0], d[1]), -d[2]), 0, math.atan2(-d[0], d[1])); cam.data.angle = math.radians(c[6] if len(c) > 6 else 45)
         sc.frame_set(f); s.pose(f); car.hide_render = view != 'ego'; sc.render.filepath = os.path.join(out, f"{name}{"" if view == "chase" else "_v"}_{i}.png"); bpy.ops.render.render(write_still=True); print("SHEET", name, t, f"{time.time() - t1:.1f}s peak {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.2f} GB")
