@@ -1,0 +1,487 @@
+{
+ "note": "Public facts behind the places our streets are inspired by. Status says how many independent sources agree. Pages marked 'search summary' were not opened in full. Checked 2026-12-24.",
+ "facts": [
+  {
+   "place": "new-york",
+   "fact": "East River stone-tower bridge: main span",
+   "value": 486.3,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+    "https://structurae.net/en/structures/brooklyn-bridge"
+   ],
+   "status": "two sources",
+   "used_in": "landmarks.suspension_bridge span",
+   "note": "Second source read only as a search summary; its page refuses automated reading."
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: side span, each",
+   "value": 280,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+   ],
+   "status": "one source",
+   "used_in": "landmarks.suspension_bridge side (283.5)",
+   "note": "Page: 930 ft, which is 283.5 m; it prints 280 m rounded."
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: deck width",
+   "value": 25.9,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+    "https://structurae.net/en/structures/brooklyn-bridge"
+   ],
+   "status": "two sources",
+   "used_in": "width"
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: clearance above mean high water",
+   "value": 38.7,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+    "https://structurae.net/en/structures/brooklyn-bridge"
+   ],
+   "status": "two sources",
+   "used_in": "clearance",
+   "note": "NYC DOT gives 135 ft (41.1 m) at the centre: https://www.nyc.gov/html/dot/html/infrastructure/brooklyn-bridge.shtml"
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: tower height above high water",
+   "value": 84.3,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+    "https://www.ferrovial.com/en/resources/the-brooklyn-bridge/"
+   ],
+   "status": "sources differ",
+   "used_in": "tower",
+   "note": "Infobox 82.9 m, body text 84.8 m, Ferrovial 84.4 m; 84.3 m used."
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: arches per tower, height, width",
+   "value": [
+    2,
+    35.7,
+    10.29
+   ],
+   "unit": "count, m, m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+   ],
+   "status": "one source",
+   "used_in": "_tower ah, aw"
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: tower foot at the water line",
+   "value": [
+    43,
+    18
+   ],
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+   ],
+   "status": "one source",
+   "used_in": "_tower bw, bd",
+   "note": "Size at the top was not found: taper is an estimate."
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: main cables and their diameter",
+   "value": [
+    4,
+    0.4
+   ],
+   "unit": "count, m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+   ],
+   "status": "one source",
+   "used_in": "cables"
+  },
+  {
+   "place": "new-york",
+   "fact": "same bridge: diagonal stays",
+   "value": 400,
+   "unit": "about, count; 42 to 137 m long",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+   ],
+   "status": "one source",
+   "used_in": "stays",
+   "note": "Built: 256 stays, up to about 125 m."
+  },
+  {
+   "place": "new-york",
+   "fact": "1931 stepped skyscraper: footprint",
+   "value": [
+    129.2,
+    57.0
+   ],
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Empire_State_Building"
+   ],
+   "status": "one source",
+   "used_in": "landmarks.stepped_tower"
+  },
+  {
+   "place": "new-york",
+   "fact": "same tower: roof and tip",
+   "value": [
+    381.0,
+    443.2
+   ],
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Empire_State_Building",
+    "https://www.skyscrapercenter.com/building/empire-state-building/261"
+   ],
+   "status": "two sources",
+   "used_in": "height",
+   "note": "Second source seen in search results only."
+  },
+  {
+   "place": "new-york",
+   "fact": "same tower: setbacks at storeys",
+   "value": [
+    6,
+    21,
+    25,
+    30,
+    72,
+    81,
+    85
+   ],
+   "unit": "storey",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Empire_State_Building"
+   ],
+   "status": "one source",
+   "used_in": "tiers",
+   "note": "18 m on all sides above storey 5; built 18 m at the ends, about 9 m on the long fronts so the shaft stays slab-like. Other depths were not found and are estimates."
+  },
+  {
+   "place": "new-york",
+   "fact": "avenue width between building lines",
+   "value": 30,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Commissioners%27_Plan_of_1811"
+   ],
+   "status": "one source",
+   "note": "100 ft"
+  },
+  {
+   "place": "new-york",
+   "fact": "numbered side street width between building lines",
+   "value": 18,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Commissioners%27_Plan_of_1811"
+   ],
+   "status": "one source",
+   "note": "60 ft; every 15 or so is 30 m"
+  },
+  {
+   "place": "new-york",
+   "fact": "block length along an avenue",
+   "value": 61,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Commissioners%27_Plan_of_1811"
+   ],
+   "status": "one source",
+   "note": "about 200 ft: a signal roughly every 80 m including the street"
+  },
+  {
+   "place": "new-york",
+   "fact": "block length between avenues",
+   "value": [
+    186,
+    280,
+    244
+   ],
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Commissioners%27_Plan_of_1811"
+   ],
+   "status": "one source",
+   "note": "610 ft (2nd to 3rd), 920 ft (3rd to 6th), 800 ft (6th to 12th)"
+  },
+  {
+   "place": "new-york",
+   "fact": "standard street lamp",
+   "value": "octagonal or curved (Davit) steel pole, LED cobra head; Davit 30 ft (9.1 m)",
+   "unit": "",
+   "sources": [
+    "https://www.nycstreetdesign.info/node/1904",
+    "https://www.nyc.gov/html/dot/downloads/pdf/sdm_lores.pdf"
+   ],
+   "status": "one source",
+   "note": "Read as search summaries; which page states 30 ft was not checked. No lamp was built here."
+  },
+  {
+   "place": "new-york",
+   "fact": "theatre-district square",
+   "value": "bow-tie shaped, five blocks, 42nd to 47th Street; lit signs have been required by zoning since 1987",
+   "unit": "",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Times_Square"
+   ],
+   "status": "one source",
+   "used_in": "landmarks.screen_tower"
+  },
+  {
+   "place": "new-york",
+   "fact": "one large screen there",
+   "value": 1670,
+   "unit": "m2",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Times_Square"
+   ],
+   "status": "one source",
+   "used_in": "screen_tower",
+   "note": "18,000 sq ft; the largest screen built here is about 1,000 m2"
+  },
+  {
+   "place": "tokyo",
+   "fact": "scramble crossing",
+   "value": "all directions walk at once; 1,000 to 2,000 people per green, up to 3,000",
+   "unit": "",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Shibuya_Crossing"
+   ],
+   "status": "one source"
+  },
+  {
+   "place": "tokyo",
+   "fact": "clear height kept free above a carriageway",
+   "value": 4.5,
+   "unit": "m",
+   "sources": [
+    "https://www.mlit.go.jp/road/sign/pdf/kouzourei_3.pdf"
+   ],
+   "status": "one source",
+   "note": "4.8 m on designated freight roads. Read as a search summary; the exact page among several ministry files was not checked."
+  },
+  {
+   "place": "tokyo",
+   "fact": "kerb height, pavement above carriageway at crossings",
+   "value": 0.05,
+   "unit": "m",
+   "sources": [
+    "https://www.mlit.go.jp/kisha/kisha05/06/060203/03.pdf"
+   ],
+   "status": "one source",
+   "note": "Principle in the ministry standard; read as a search summary."
+  },
+  {
+   "place": "miami",
+   "fact": "causeway: length and lanes",
+   "value": [
+    5.6,
+    6
+   ],
+   "unit": "km, count",
+   "sources": [
+    "https://en.wikipedia.org/wiki/MacArthur_Causeway"
+   ],
+   "status": "one source"
+  },
+  {
+   "place": "miami",
+   "fact": "causeway: height over the channel",
+   "value": 21,
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/MacArthur_Causeway"
+   ],
+   "status": "one source",
+   "note": "68 ft"
+  },
+  {
+   "place": "miami",
+   "fact": "seafront drive: length",
+   "value": 2.1,
+   "unit": "km",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Ocean_Drive_(South_Beach)"
+   ],
+   "status": "one source"
+  },
+  {
+   "place": "dubai",
+   "fact": "main highway: lanes each way",
+   "value": "7 to 8",
+   "unit": "count",
+   "sources": [
+    "https://en.wikipedia.org/wiki/E_11_road_(United_Arab_Emirates)",
+    "https://gulfbusiness.com/dubais-sheikh-zayed-road-expansion-to-handle-14000-vehicles-per-hour"
+   ],
+   "status": "two sources",
+   "note": "The second reports one stretch widened from six to seven lanes."
+  },
+  {
+   "place": "dubai",
+   "fact": "metro: stations and cars per train",
+   "value": [
+    55,
+    5
+   ],
+   "unit": "count",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Dubai_Metro"
+   ],
+   "status": "one source",
+   "used_in": "stores metro entrance",
+   "note": "Runs on viaducts outside the centre; the viaduct height was not found."
+  },
+  {
+   "place": "amalfi",
+   "fact": "coast road through the town: alternating one-way working is used",
+   "value": "km 15.1 to 16.6",
+   "unit": "",
+   "sources": [
+    "https://www.stradeanas.it/it/printpdf/67143"
+   ],
+   "status": "one source",
+   "note": "One of several road-agency notices found together; which notice states these kilometres was not checked."
+  },
+  {
+   "place": "amalfi",
+   "fact": "church: dome of yellow, green and blue majolica; bell tower apart from the church, 18th century, three stages with arches",
+   "value": "",
+   "unit": "",
+   "sources": [
+    "https://www.lonelyplanet.com/italy/campania/positano/attractions/chiesa-di-santa-maria-assunta/a/poi-sig/1052100/359870",
+    "https://austria-forum.org/af/Geography/Europe/Italy/Special_Information/The_Church_of_Santa_Maria_Assunta_in_Positano"
+   ],
+   "status": "two sources",
+   "used_in": "landmarks.dome_church",
+   "note": "No dimension was found: 22 x 34 m body, 12 m dome and 21.6 m tower are estimates."
+  },
+  {
+   "place": "norway",
+   "fact": "stockfish racks",
+   "value": "round poles near the shore; flat racks and high racks; long diagonal braces; fish hang February to May",
+   "unit": "",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Stockfish",
+    "https://arkitekturguide.uit.no/items/show/956"
+   ],
+   "status": "two sources",
+   "used_in": "landmarks.fish_racks",
+   "note": "No dimension was found: 5.2 m height and 3 m row spacing are estimates."
+  },
+  {
+   "place": "iceland",
+   "fact": "ring road: length and lanes",
+   "value": [
+    1309,
+    2
+   ],
+   "unit": "km, count",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Route_1_(Iceland)"
+   ],
+   "status": "one source"
+  },
+  {
+   "place": "iceland",
+   "fact": "rural class C8: lane and paved shoulder",
+   "value": [
+    3.5,
+    0.5
+   ],
+   "unit": "m",
+   "sources": [
+    "https://www.vegagerdin.is/vefur2.nsf/Files/VhRg02_THversnid/$file/VhRg02_Thversnid_2011.pdf"
+   ],
+   "status": "one source",
+   "note": "2011 edition, read as a search summary; about 8.0 m in all. Older stretches are narrower."
+  },
+  {
+   "place": "iceland",
+   "fact": "single-lane bridges left",
+   "value": "26 to 29",
+   "unit": "count",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Route_1_(Iceland)",
+    "https://www.vegagerdin.is/en/home/exploring-iceland/the-ring-road"
+   ],
+   "status": "sources differ",
+   "note": "29 in 2023 (road agency), 26 on the encyclopedia page"
+  },
+  {
+   "place": "iceland",
+   "fact": "speed limit on paved country roads",
+   "value": 90,
+   "unit": "km/h",
+   "sources": [
+    "https://guidetoiceland.is/travel-info/iceland-speed-limit"
+   ],
+   "status": "one source"
+  },
+  {
+   "place": "swiss-alps",
+   "fact": "Furka and Gotthard summits",
+   "value": [
+    2429,
+    2106
+   ],
+   "unit": "m",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Furka_Pass",
+    "https://en.wikipedia.org/wiki/Gotthard_Pass"
+   ],
+   "status": "one source each"
+  },
+  {
+   "place": "swiss-alps",
+   "fact": "Klausen road: summit, length, widest ordinary vehicle",
+   "value": [
+    1952,
+    47,
+    2.3
+   ],
+   "unit": "m, km, m",
+   "sources": [
+    "https://alpen-paesse.ch/en/alpenpaesse/klausenpass/",
+    "https://www.tcs.ch/de/tools/verkehrsinfo-verkehrslage/kleine-paesse-schweiz.php"
+   ],
+   "status": "one source each",
+   "note": "Read as search summaries."
+  },
+  {
+   "place": "swiss-alps",
+   "fact": "Grimsel: steepest gradient",
+   "value": 11,
+   "unit": "%",
+   "sources": [
+    "https://www.tcs.ch/de/tools/verkehrsinfo-verkehrslage/paesse-in-der-schweiz.php"
+   ],
+   "status": "one source",
+   "note": "The search summary did not name the page; this address is the likeliest of those listed."
+  }
+ ],
+ "not_found": [
+  "Tokyo: carriageway, lane and pavement widths and signal heights of real Shinjuku or Shibuya streets",
+  "New York: travel lane width, avenue pavement width, signal mast size, height of the octagonal lamp pole",
+  "Miami: lane and shoulder widths of the causeway; right of way and pavement width of the seafront drive",
+  "Dubai: total road width, metro viaduct height, station shell size",
+  "Amalfi: carriageway width (5.5 to 6 m is often said; no source found), dome and tower sizes",
+  "Lofoten: height and spacing of drying racks, usual cabin size",
+  "Swiss passes: carriageway width",
+  "Paving patterns, bay rhythm, lamp and signal types outside New York"
+ ]
+}

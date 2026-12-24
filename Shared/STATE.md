@@ -250,3 +250,31 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 22:45 UTC: PLAN LIMIT WAS HIT at about 22:04 UTC (window 17:40-22:40). Every worker stopped mid-task; work on branches is saved.
 - Resumed at 22:45 by message in the same sessions: all location sessions, second passes, libraries in progress, and the local far-mountain worker. Next reset is about 03:40 UTC.
 - At full swarm the window lasted about two hours of the five. Expect the same again.
+- 22:50 UTC: lib/showpieces merged (27 events; weakest: forest pulse, floating rock, heat lightning, sandstorm). lib/craft session blocked: needs the user's yes in that session, or a fresh session if the user agrees.
+- 22:55 UTC: lib/traffic2 merged (26 kinds, two-wheelers with riders; seeds give different mixes: locations re-check). Bug: World/people coat shows black patches at about 6 m under an umbrella.
+- 23:00 UTC: loc/miami first version merged (joins 0.11-0.47/255). Verdict: good composition, reads as a clean video game in full sun; memory 12.5 GB (must be under 6). Second pass on loc/miami2. Needs python3 Locations/miami/fetch_assets.py.
+- 23:05 UTC: lib/appfeatures merged (ten app features; core 44, host 39 tests on Linux; Mac parts uncompiled). Needed elsewhere: optional segment field sun in schema and pack_common; build.sh must make App Intents metadata; depth layer and motion track in packs; screen saver script never run.
+- 23:12 UTC: loc/elysium first version merged (seam 0.32/255; 10.65 GB peak). Rock tunnel mouth is the best mouth so far. Weak: cloud sea like snow, far masses flat, verge blurry, departure does not end dark. Second pass on loc/elysium2. User asked about 4K: target stays 2560x1664 until the user names the Mac and screen; scenes are resolution-independent.
+- USER REQUIREMENT 23:14 UTC: the picture must never look pixelated. Rules: final video matches the screen's native pixel size (ask which Mac/screen; default 2560x1664), never enlarged by the app beyond its size; no visible compression blocks or banding (10-bit HEVC at a generous bitrate, checked on dark rainy scenes and skies); no jagged edges or noise crawl; any upscaling from lib/speed must pass a side-by-side at 100% zoom or it is not used. Pipeline: read the main display's size at setup and render at that size.
+
+## 23:15 UTC: LARGE SHARED SAVING
+- apply_haze made every hazed triangle a light source. Found by the Dubai session; fixed at source by the coordinator and measured: 2.25M-quad test, peak 4.08 to 2.64 GB, 38.9 to 15.6 s, mean picture difference 0.30/255. Re-measure every location's memory and time; the render estimate improves.
+- 23:22 UTC: lib/supercars2 merged and accepted for passing shots at 5 m or more in motion; hyper at night strongest; still behind the Porsche in fine detail. Spin-out sequence never rendered. incidents_fx.crumple() fails for meshes of 200k+ vertices.
+
+## 23:27 UTC
+- Amalfi first pictures viewed on loc/amalfi (session still working): village, sea and cliff mouth very strong, close to a photograph; weak: hillside grass patches smooth, village buildings a little clean, empty sky, guard rail shadows striped.
+- Swiss Alps second pass viewed: powder spray, snow on the car, gondolas and dirty snowbanks work well.
+- Local worker started: native screen size, compression quality, app data in packs, build script. lib/craft waits for the user. User said "keep working": the full set continues.
+
+## 23:40 UTC
+- Render tool: renders at the main display's native pixels (4K cap, --size override), 120 Mb/s at 2560x1664 (233 at 4K; was 36) chosen by measurement (snow 50.4 dB, rain 52.0 dB), clip check with re-encode, motion/sun/depth data in packs. Short self-tests pass; `full` not re-run after these edits. Finished films now about 13 GB for loops and tunnels, 15-25 GB with events.
+- Open: 5K displays and scaled macOS modes still resample; scenes should report the sun (scene.sun(f)); World/terrain* is mid-edit by the far-mountain worker and is left out of this commit.
+- 23:45 UTC: loc/norway (959b3ed) has a very good granite tunnel mouth; NOT merged because loc/norway2 is newer elsewhere. The norway2 session was asked to take the mouth over. Merge only loc/norway2. Rule: never leave two sessions on one location.
+- tunnel_build.build_link needs the neighbour's textures, which setup-worker.sh SLUG does not fetch: fetch both neighbours too.
+- 23:55 UTC: lib/stores merged and viewed: 34 hero stores, very convincing at 6-15 m (deli, diner, ramen, arcade, bookshop, showroom best); landmarks good (bridge, stepped tower, quay). Uneven: people in them plain by day; church and hill village flat. Signs not read by native speakers.
+
+## 00:00 UTC 2026-12-25
+- New York first pictures viewed on loc/new-york (session still working): the most impressive scene so far; wet avenue, billboards, taxis, bridge towers. To fix: billboard word "TIDE" is a brand (session told; the brand check in Tools/validate_repo.py did not know it), flat clothes in the vintage shop, flat orange windows at the right.
+- Swiss Alps second-pass tunnel mouth viewed: bedded into the slope with icicles and drifts: accepted.
+- Haze light-tree fault independently confirmed by Dubai, Miami and chasecar; Dubai draft frame 6.82 to 3.17 GB and 52 to 11 s at 1 sample.
+- 23:50 UTC (clock corrected: earlier "00:00" entry was 23:44): loc/swiss-alps second pass merged and ACCEPTED as the first location at release look. Hero frame 713 s / 5.74 GB on 4 cores at 1280x832 (1187 s / 7.28 GB before the haze fix; pass 1 667 s / 6.33 GB). Third pass later: exhaust tips buried in snow (brief: none on hot exhausts), wingsuit not visible, snowbank slide not built, far snow slightly soft, arrival join 2.0%.
