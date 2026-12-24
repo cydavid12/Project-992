@@ -3,7 +3,7 @@ import math, os, sys, time
 import bpy
 import numpy as np
 
-import lap, geo  # noqa: E402  (lap puts World and Motion on the path)
+import lap, geo, street  # noqa: E402  (lap puts World and Motion on the path)
 import apply as motion_apply, road, road_build, sky_blender, terrain as T, terrain_mat, vegetation as veg, water as W, buildings as B, traffic  # noqa: E402
 from terrain_mesh import Frame, MeshData
 from terrain_core import fbm, perlin, polyline_query
@@ -35,9 +35,9 @@ class Land:
 
     def shore(self, s):
         """Land edges (right, left) as offsets."""
-        q = np.mod(s, LAP); isle = E(20, 100, q) - E(250, 345, q); a = q / LAP * math.tau
+        q = np.mod(s, LAP); isle = E(20, 100, q) - E(290, 400, q); a = q / LAP * math.tau
         w = 2.6 * np.sin(5 * a + 1) + 1.7 * np.sin(11 * a) + 1.2 * np.sin(23 * a + 2)
-        return 21.5 + w + 20 * isle, -(37 + 1.3 * w + 24 * isle)
+        blv = E(lap.EXIT - 10, lap.EXIT + 12, q) - E(lap.BR0 - 12, lap.BR0 + 6, q); return 21.5 + w + 20 * isle * (1 - blv) + 66 * blv, -(37 + 1.3 * w + 24 * isle)
 
     def profile(self, s, u, side=0):
         """Height at (s, u). side -1/+1 picks the value just before or after a tunnel mouth."""
@@ -46,6 +46,7 @@ class Land:
         n = .22 * perlin(u / 9, 0 * u, 3) * np.sin(q / LAP * math.tau * 9) + .10 * np.sin(q / LAP * math.tau * 61 + u * .5) * np.sin(u * .43 + 1)
         flat = z0 - .10 + (.16 + n) * E(.3, 3, out) + .10 * E(0, .5, med)
         flat = np.where((out < -.35) & (med < -.05), z0 - .45, flat)
+        yard = (q > lap.BLV0 - 8) & (q < lap.BLV1 + 26) & (u > 9.75) & (u < 90); flat = np.where(yard, z0 - .34 - .02 * (u > 46), flat)
         inside = (q > MO) & (q < EX) if side == 0 else ((q >= MO) & (q <= EX) if side > 0 else (q > MO) & (q < EX))
         away = np.maximum(np.maximum(MO - q, q - EX), 0)
         top = lap.Z0 + 7.2 + .5 * n - np.maximum(away - 3, 0) * .42 - np.maximum(np.maximum(u - 17, -36 - u), 0) * .45
@@ -60,7 +61,7 @@ class Land:
         return np.where((q > B0) & (q < B1), np.maximum(np.minimum(z, floor), -7.5 + 0 * br), z)
 
     def height(self, x, y):
-        x, y = np.asarray(x, float), np.asarray(y, float); a, b = self.fr.local(x, y); z = np.full(x.shape, -9.0); m = np.abs(b) < 115
+        x, y = np.asarray(x, float), np.asarray(y, float); a, b = self.fr.local(x, y); z = np.full(x.shape, -9.0); m = np.abs(b) < 135
         if m.any():
             s, u = self.su(x[m], y[m]); z[m] = self.profile(s, u)
         for i in range(-1, 2):
@@ -79,7 +80,7 @@ class Land:
 
 
 # seawalled islands, in the lap frame: along, along, left, left, height. The first two carry houses, the last is the port quay.
-ISLES = ((40, 330, 175, 262, 1.7), (430, 860, 205, 300, 1.7), (0, 1048.28, -640, -262, 2.7))
+ISLES = ((40, 330, 175, 262, 1.7), (430, 790, 205, 300, 1.7), (0, 840.073, -640, -262, 2.7))
 
 
 class Bay(W.Ocean):
@@ -148,7 +149,8 @@ class Place:
         self.surf = lap.surfaces(); self.ego = ego; self.moving, self.kits = [], []
         s = np.arange(-LAP, 2 * LAP, 6.0); x, y, _ = self.land.axis(s); self.cam_path = np.c_[x, y, lap.zc(s) + 1.5]
         skip = set(filter(None, os.environ.get("MIA_SKIP", "").split(",")))   # review only: leave parts out to look at one thing quickly
-        for part in ("roads", "ground", "plants", "furniture", "path", "port", "homes", "skyline", "sea", "traffic", "boats"):
+        self.FR, self.key, self.keyhide, self.moving_brakes = FR, key, keyhide, []
+        for part in ("roads", "ground", "wear", "boulevard", "plants", "furniture", "signals", "signs", "path", "port", "homes", "skyline", "sea", "traffic", "boats"):
             t0 = time.time()
             if part not in skip:
                 getattr(self, part)()
@@ -160,9 +162,10 @@ class Place:
 
     # ---------------------------------------------------------------- road and land
     def roads(self):
-        pale = road_build.asphalt("W992_AsphaltSunBleached", (.105, .36, .80, .0095))      # years of sun: grey binder, bright shell-stone aggregate
+        tone = (.128, .40, .84, .0095)                            # years of sun: grey binder, bright shell-stone aggregate; the bridge deck is concrete
+        pales = [street.bleach(road_build.asphalt("W992_AsphaltSunBleached_%d" % i, tone), *((B0, B1) if i == 0 else (LAP - B1, LAP - B0))) for i in (0, 1)]; pale = pales[0]
         for i, s in enumerate(self.surf):
-            road_build.build_road(s, quality=self.q, s_range=(-130, LAP * 2.1) if i == 0 else (-LAP * 1.1, LAP + 130), collection=self.root, materials={"AsphaltWorn": pale})
+            road_build.build_road(s, quality=self.q, s_range=(-130, LAP * 2.1) if i == 0 else (-LAP * 1.1, LAP + 130), collection=self.root, materials={"AsphaltWorn": pales[i]})
 
         if self.clip != "loop":
             self.link_tunnel(pale)
@@ -195,14 +198,14 @@ class Place:
 
     def ground(self):
         L = self.land; e = 1e-3; s = np.r_[np.arange(0, MO - .5, 2.), MO - e, MO + e, np.arange(MO + 2, EX - .5, 2.), EX - e, EX + e, np.arange(EX + 2, LAP - .5, 2.), LAP]
-        u = np.r_[-130, -110, -95, -85, -78, -72, np.arange(-68, -30, 1.5), np.arange(-30, -28, .35), -24, -18, np.arange(-12.2, -7.2, .35), -4, 0, 4, 8, np.arange(9, 13, .4), np.arange(13, 48, 1.3), 52, 58, 66, 76, 90, 110]
+        u = np.r_[-130, -110, -95, -85, -78, -72, np.arange(-68, -30, 1.5), np.arange(-30, -28, .35), -24, -18, np.arange(-12.2, -7.2, .35), -4, 0, 4, 8, np.arange(9, 13, .4), np.arange(13, 48, 1.3), 52, 58, 64, 70, 76, 80, 84, 88, 92, 98, 106, 118, 130]
         SS, U = np.meshgrid(s, u, indexing="ij"); z = L.profile(SS, U); cx, cy, h = L.axis(np.minimum(SS, LAP)); h = np.where(SS >= LAP, lap.AX[3][-1], h)
         cx = np.where(SS >= LAP, L.step[0], cx); cy = np.where(SS >= LAP, L.step[1], cy); X, Y = cx + U * np.cos(h), cy + U * np.sin(h)
         n, m = SS.shape; i, j = (q.ravel() for q in np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"))
         keep = np.abs(s[i + 1] - s[i]) > .01; i, j = i[keep], j[keep]; F = np.stack([i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j], 1)
         gz = np.hypot(np.gradient(z, axis=1) / np.gradient(U, axis=1), 0); R, Lf = L.shore(SS); d = np.maximum(U - R, Lf - U); rock = np.clip(E(-.6, 1.2, d) * E(4.2, 2.2, z), 0, 1)
         out = np.maximum(U - L.EDGE_R, L.EDGE_L - U); a = SS / LAP * math.tau
-        sand = np.clip(E(.45, .75, .5 + .5 * np.sin(37 * a + U * .7) * np.sin(11 * a - U * .33 + 2)) * .7 * (1 - rock) + E(1.6, .2, out) * (out > -.5) * .8 * (1 - rock), 0, 1)
+        sand = np.clip(np.where(SS > LAP - 1e-6, self.bare(0 * SS, U), self.bare(SS, U)) * .78 * (1 - rock) + E(1.6, .2, out) * (out > -.5) * .8 * (1 - rock), 0, 1)
         at = dict(rock=rock, sand=sand, grass=(1 - rock) * (1 - sand), scree=0 * z, snow=0 * z, moss=0 * z, wet=.5 * E(.9, .1, z), retaining=0 * z, road_d=np.maximum(out, 0))
         for k in ("rock", "sand", "grass"):
             at[k] = at[k] * (1 - at["wet"])
@@ -218,6 +221,29 @@ class Place:
         rr.attrs = dict(rock=1 - .5 * E(.9, .1, zz), sand=o, grass=o, scree=o, snow=o, moss=o, wet=.5 * E(.9, .1, zz), retaining=o, road_d=o + 20); rr.uv = rr.verts[:, :2]
         ob = rr.build(self.one, "MIA_Riprap", T.material("tropical", L.step), smooth_shade=True, sharp_deg=35)
 
+    @staticmethod
+    def bare(s, u):
+        """0..1: where the lawn has dried out. Shared by the ground colour and the tufts."""
+        a = np.asarray(s) / LAP * math.tau; R = LAP / math.tau; x, y = R * np.cos(a), R * np.sin(a)
+        return np.clip(E(-.18, .34, .8 * perlin(x / 7.5, (y + 3. * u) / 7.5, 21) + .5 * perlin((x + 2 * u) / 2.3, (y - u) / 2.3, 22)), 0, 1)
+
+    def wear(self):
+        street.wear(self)
+
+    def boulevard(self):
+        street.boulevard(self)
+
+    def signals(self):
+        street.signals(self)
+
+    def signs(self):
+        street.signs(self)
+
+    CLOUD0 = float(os.environ.get("MIA_CLOUD", 0.))               # metres: which part of the cloud field lies over frame 0
+
+    def clouds(self):
+        street.cloud_shadows(self)
+
     def at(self, s, u):
         s, u = np.broadcast_arrays(np.asarray(s, float), np.asarray(u, float)); x, y, h = self.land.axis(s); return np.stack([x + u * np.cos(h), y + u * np.sin(h), self.land.profile(s, u)], -1)
 
@@ -227,18 +253,20 @@ class Place:
 
         def put(sp, s, u, k):
             names.append(sp); pos.append(self.at(s, u)); scale.append(k)
-        dry = lambda q: not (B0 - 14 < q < B1 + 14)
+        dry = lambda q: not (B0 - 14 < q < B1 + 14); town = lambda q: lap.BLV0 - 12 < q < lap.BLV1 + 28
         q = 4.0
         while q < LAP - 5:                                        # verge palms: uneven groups with gaps where the bay opens
             gap = 9 + 5 * rng.random() + (22 if rng.random() < .16 else 0)
-            if dry(q) and not MO - 5 < q < EX + 5:
-                put("palm_royal" if rng.random() < .62 else "palm_coconut", q, 12.4 + rng.uniform(-.5, 1.4), rng.uniform(.72, 1.05))
+            if dry(q) and not MO - 5 < q < EX + 5 and not town(q):
+                put(("palm_royal", "palm_coconut", "palm_date", "palm_fan")[int(rng.choice(4, p=[.34, .40, .16, .10]))], q, 12.4 + rng.uniform(-.5, 1.4), rng.uniform(.42, 1.12))
                 if rng.random() < .35:
                     put("palm_coconut", q + 4, 17.3 + rng.uniform(-.3, .4), rng.uniform(.7, 1.0))
             q += gap
+        for q in np.arange(lap.BLV0 + 3, lap.BLV1 + 6, 9.6):      # the boulevard's own row, planted together but not grown alike
+            put("palm_royal" if rng.random() < .72 else "palm_coconut", q + rng.uniform(-.5, .5), 11.1, rng.uniform(.62, .98))
         for q in np.arange(9, LAP, 13.25):
             if dry(q) and not MO - 4 < q < EX + 4:
-                put("palm_fan", q + rng.uniform(-1.2, 1.2), -9.7 + rng.uniform(-.3, .3), rng.uniform(.6, .85))
+                put("palm_fan", q + rng.uniform(-1.2, 1.2), -9.7 + rng.uniform(-.3, .3), rng.uniform(.38, .92))
             if dry(q) and not MO - 5 < q < EX + 5:
                 put("palm_royal" if rng.random() < .5 else "palm_coconut", q + 5 + rng.uniform(-2, 2), -31.8 - 2 * rng.random(), rng.uniform(.75, 1.05))
         for _ in range(64):                                       # the planted roof of the tunnel
@@ -250,7 +278,7 @@ class Place:
         lib = veg.Library(quality=self.q, season="summer", wind=wind, seed=4, collection=self.one)
         import vegetation_scatter as vs
         n = len(names); P = vs._finish(rng, np.array(names, dtype=object), np.array(pos), (1., 1.)); P.scale = np.array(scale)
-        P.tilt = P.tilt * .6; low = np.isin(P.species, ("bougainvillea", "scrub_salt"))
+        P.tilt = P.tilt * .6 + np.where(np.isin(P.species, ('palm_coconut', 'palm_fan')), rng.gamma(2., .028, n), rng.gamma(1.5, .012, n)); low = np.isin(P.species, ("bougainvillea", "scrub_salt"))
         lib.place(P.filter(~low), camera_path=self.cam_path, name="Palms"); lib.place(P.filter(low), lod=1, name="Shrubs")
         hang, yaw = [], []                                         # bougainvillea spilling out of the trough over the stone
         for s0, d in ((MO, -1), (EX, 1)):
@@ -260,7 +288,7 @@ class Place:
         H = vs._finish(rng, np.array(["bougainvillea_wall"] * len(hang), dtype=object), np.array(hang), (.5, .8)); H.yaw = np.array(yaw); H.tilt = H.tilt * 0; lib.place(H, lod=1, name="Hanging")
         near = [];                                                # lawn tufts beside the lanes
         for lo, hi, dens in ((9.7, 13.5, 3.2), (13.5, 14.0, 1.6), (16.5, 18, 1.2), (-11.4, -8.0, 3.0)):
-            k = int((hi - lo) * LAP * dens); s = rng.uniform(0, LAP, k); u = rng.uniform(lo, hi, k); m = np.array([dry(a) and not MO - 1 < a < EX + 1 for a in s]); near.append(np.c_[s[m], u[m]])
+            k = int((hi - lo) * LAP * dens); s = rng.uniform(0, LAP, k); u = rng.uniform(lo, hi, k); m = np.array([dry(a) and not MO - 1 < a < EX + 1 and not (town(a) and b > 0) for a, b in zip(s, u)]) & (rng.random(k) < 1.15 - 1.05 * self.bare(s, u)); near.append(np.c_[s[m], u[m]])
         near = np.concatenate(near); G = vs._finish(rng, np.array(["grass_lawn"] * len(near), dtype=object), self.at(near[:, 0], near[:, 1]), (.7, 1.2)); lib.place(G, camera_path=self.cam_path, name="Lawn")
         # houses' gardens
         F = self.land.fr; nm, ps = [], []
@@ -296,7 +324,7 @@ class Place:
 
     def path(self):
         import people
-        rng = np.random.default_rng(31); runs = ((272., B0 - 16), (B1 + 16, LAP), (0., MO - 26))
+        rng = np.random.default_rng(31); runs = ((B1 + 16, LAP), (0., MO - 26))
         for a, b in runs:
             n = max(2, int(round((b - a) / 1.55))); e = np.linspace(a, b, n + 1); g = geo.Geo()          # cast in bays with open joints, each settled a little differently
             for s0, s1 in zip(e, e[1:]):
@@ -312,12 +340,7 @@ class Place:
                 stand(light, s, self.PATH - 1.5)
                 if i % 3 == 1:
                     stand(bench, s + 5, self.PATH + 1.75, math.pi / 2); stand(bin_, s + 7.2, self.PATH + 1.7)
-        s = np.arange(276., B0 - 20, 4.); f0 = self.f0(); pts = self.at(s, self.PATH); pts[:, 2] += .06      # seen only between the tunnel and the bridge, so they need not repeat
-        A = people.loop_walkers(pts.tolist(), width=1.8, per_100m=3.2, seed=12, season="summer")
-        w = []
-        for q, pose in ((318., "look"), (319.1, "chat"), (402., "phone"), (441., "look")):
-            p = self.at(q, self.PATH + 1.6 + .4 * (q % 1)); w.append((float(p[0]), float(p[1]), float(p[2]), float(self.land.axis(q)[2]) - 1.3 - (q % 1) * 3))
-        A += people.plan_idle(w, seed=9, season="summer", poses=("chat", "phone", "wait")); people.check(A)
+        f0 = self.f0(); A = street.crowd(self)
         near = lambda t: (float(np.interp(t * 30 - f0, self.ego["frame"], self.ego["x"])), float(np.interp(t * 30 - f0, self.ego["frame"], self.ego["y"])), 5.)
         self.crowd = people.add_actors(A, self.one, camera=near, lod=1)
 
@@ -329,12 +352,13 @@ class Place:
     def port(self):
         solid_isle("MIA_Quay", ISLES[2], self.land, self.mats, self.one, "asphalt"); quay = ISLES[2][3]
         self.put(geo.ship(self.mats), 610, quay + 17.5, 0, name="MIA_Ship")
-        for i, (a, b) in enumerate(((60, -330), (150, -336), (400, -330), (500, -332), (760, -334), (900, -328))):
+        self.put(street.cruise(self.mats), 205, quay + 18.5, 0, name="MIA_Cruise")
+        for i, (a, b) in enumerate(((420, -330), (505, -332), (610, -336), (715, -334))):
             self.put(geo.stacks(self.mats, 66, 80, 5 + i), a, b - 60, 2.7)
         kit = B.Kit("miaport", seed=8, route=self.cam_path.tolist()); ang = math.atan2(self.land.step[1], self.land.step[0])
-        for a, h in ((545, 58), (655, 58), (700, 58), (180, 58)):
+        for a, h in ((545, 64), (640, 64), (690, 64), (735, 64)):
             x, y = self.land.fr.world(a, quay - 14); kit.part("dock_crane", at=(x, y, 2.7), yaw=ang + math.pi, height=h)
-        for a in (285, 340, 960):
+        for a in (60, 130, 250, 320, 790):
             x, y = self.land.fr.world(a, quay - 40); kit.add("shed", at=(x, y, 2.7), yaw=ang + math.pi)
         kit.build(self.one); self.kits.append(kit)
 
@@ -352,7 +376,7 @@ class Place:
         kit.build(self.one); self.kits.append(kit)
         sails = [geo.sailboat(self.mats, L, False, k) for k, L in enumerate((10.5, 12.5, 9.2))]; swing = math.radians(35)
         for i in range(17):                                       # boats at anchor lie to the breeze together
-            a, b = rng.uniform(0, 1040), (rng.uniform(70, 160) if i < 11 else rng.uniform(-228, -138))
+            a, b = rng.uniform(0, 830), (rng.uniform(70, 160) if i < 11 else rng.uniform(-228, -138))
             if b > 0 and 300 < a < 330:
                 continue
             self.put(sails[i % 3], a, b, 0, swing + rng.normal(0, .12), "MIA_Anchored_%d" % i)
@@ -403,12 +427,12 @@ class Place:
     # ---------------------------------------------------------------- water and boats
     def sea(self):
         # the speedboat's run: under the bridge from the north, a wide turn, then alongside the causeway ahead of the car
-        F = self.land.fr; c = np.array([(560, 330), (640, 190), (720, 62), (775, -18), (835, -72), (905, -90), (1000, -92), (1120, -98), (1260, -98), (1400, -108), (1600, -150)], float)
+        F = self.land.fr; c = np.array([(380, 330), (460, 190), (540, 62), (595, -18), (655, -72), (725, -90), (820, -92), (940, -98), (1080, -98), (1220, -108), (1420, -150)], float)
         q = np.linspace(0, len(c) - 1, 600); i = np.clip(q.astype(int), 0, len(c) - 2); u = (q - i)[:, None]; g = lambda j: c[np.clip(j, 0, len(c) - 1)]
         cr = g(i) + .5 * u * (g(i + 1) - g(i - 1) + u * (2 * g(i - 1) - 5 * g(i) + 4 * g(i + 1) - g(i + 2) + u * (3 * (g(i) - g(i + 1)) + g(i + 2) - g(i - 1))))
-        x, y = F.world(cr[:, 0], cr[:, 1]); path = np.c_[x, y]; st = np.r_[0, np.cumsum(np.hypot(*np.diff(path, axis=0).T))]; sa = np.interp(1010, cr[:, 0], st)
-        self.run = dict(path=path, st=st, v=17.5, t0=float(np.argmax(self.ego["s"] > 700)) / 30. - sa / 17.5)      # 310 m ahead when the car tops the bridge
-        main = path[(cr[:, 0] > 740) & (cr[:, 0] < 1400)][::6]; foc = np.r_[self.land._focus(), main[::-1] - self.land.step, main]
+        x, y = F.world(cr[:, 0], cr[:, 1]); path = np.c_[x, y]; st = np.r_[0, np.cumsum(np.hypot(*np.diff(path, axis=0).T))]; sa = np.interp(850, cr[:, 0], st)
+        self.run = dict(path=path, st=st, v=17.5, t0=float(np.argmax(self.ego["s"] > 560)) / 30. - sa / 17.5)      # 310 m ahead when the car tops the bridge
+        main = path[(cr[:, 0] > 560) & (cr[:, 0] < 1220)][::6]; foc = np.r_[self.land._focus(), main[::-1] - self.land.step, main]
         self.bay = Bay(land=self.land, focus=foc, wind=4.6, wind_deg=160, quality=self.q, kind="tropical", tint=(.006, .078, .092), band=7000, laps=(-3, 6), seed=5); b = self.bay; R = self.run
         R["near"], R["s"], R["c"] = [], [], []
         for k in (0, 1):
@@ -426,7 +450,7 @@ class Place:
             key(o, np.c_[x, y, .22 + .06 * bump(71, 0) + .035 * bump(113, 1)], "location"); key(o, np.c_[math.radians(4.2) + .022 * bump(71, 1.2) + .012 * bump(113, 2), lean + .02 * bump(37, 0), hd], "rotation_euler")
             keyhide(o, (d < 2) | (d > R["st"][-1] - 2)); self.moving.append(o)
         sail = geo.sailboat(self.mats, 11.5, True, 4); F = self.land.fr; ang = math.atan2(self.land.step[1], self.land.step[0]) - math.pi / 2
-        for i, (a, b, hd, v) in enumerate(((420, -175, -.5, 2.), (930, 125, .9, 1.7), (700, -190, -.35, 2.1), (150, -165, 2.6, 1.8))):
+        for i, (a, b, hd, v) in enumerate(((395, -175, -.5, 2.), (760, 125, .9, 1.7), (560, -190, -.35, 2.1), (150, -165, 2.6, 1.8))):
             for k in (-1, 0, 1, 2):                               # nearly hove-to: a slow closed drift, so that every lap shows the same boat
                 o = bpy.data.objects.new("MIA_Sailing_%d_%d" % (i, k), sail); self.root.objects.link(o); w = 5.5 * v * np.sin(math.tau * (t / 60 - a / LAP * .85))
                 x, y = F.world(a + k * self.land.lap, b); key(o, np.c_[x - math.sin(ang + hd) * w, y + math.cos(ang + hd) * w, .05 * np.sin(math.tau * 13 * t / 60 + i)], "location")
@@ -448,26 +472,43 @@ class Place:
             if hidden is not None:
                 keyhide(v.root, hidden)
             self.moving.append(v.root); return v
-        lead = lambda tau, gap: at(f + tau * 30) + gap
-        c = lambda t0: np.cos(math.tau * (t - t0) / 60)
-        drive("exotic_gt", 3, lead(.6, 33 - 21 * c(47)), -lap.W + .1, road1, paint=(.55, .10, .015))          # keeps company in the left lane, closest at 47 s
-        drive("suv", 8, lead(2.2, 62 + 9 * c(20)), 0., road1); drive("sedan", 5, lead(3., 118 + 14 * c(5)), -lap.W, road1); drive("van", 12, lead(3.4, 205 + 10 * c(33)), lap.W, road1)
-        drive("sedan", 31, lead(3.2, 262), 0., road1)
-        # a slow box truck in our lane is the reason for the lane change; it is recycled while the tunnel bend hides it
-        tv = np.mod(t - 11, 60) + 11; i0 = float(at(1110)); S = i0 + 13.2 * (tv - 37) + np.floor((t - 11) / 60) * LAP
-        drive("box_truck", 4, S, lap.W, road1, hidden=(tv > 47) | (tv < 11.2))
-        rng = np.random.default_rng(15); kinds = ("suv", "sedan", "compact", "taxi_yellow", "suv", "van", "exotic_mid", "sedan", "city_bus", "estate", "suv")
-        for i, kd in enumerate(kinds):                             # the other carriageway, one lap towards us per minute
-            S = LAP * (i + .5 * rng.random()) / len(kinds) + LAP * t / 60 + 6 * np.sin(math.tau * t / 60 + i); lane = (-lap.W, 0., lap.W)[(i * 2 + 1) % 3]; lane = lap.W if kd == "city_bus" else lane
-            rel = np.mod((LAP - S) - here + 40, LAP) - 40; world = here + rel; k = np.floor(world / LAP); S2 = (LAP - (world - k * LAP)); j = np.abs(np.diff(rel, prepend=rel[0])) > 100
+        dev = s0 - LAP * np.arange(N) / N; w = np.fft.rfftfreq(N); calm = np.fft.irfft(np.fft.rfft(dev) * np.exp(-2 * (math.pi * w * 180) ** 2), N); free = lambda q: np.interp(np.mod(np.asarray(q) * 30, N), np.arange(N + 1), np.r_[calm, calm[0]]) + LAP * np.asarray(q) / 60
+        slow = lambda S: np.clip(-np.gradient(np.gradient(S, t), t) * 1.4 - .15, 0, 1) + (np.gradient(S, t) < .3)
+        first = lambda q: free(q) + 150
+        for kd, seed, gap, u in (("sedan", 5, 150, -lap.W), ("suv", 8, 96, -lap.W), ("sedan", 31, 212, 0.), ("van", 12, 255, lap.W)):
+            S = lap.drive(lambda q: free(q) + gap, t + 60, lap.STOP - .4) - LAP; v = drive(kd, seed, S, u, road1); self.moving_brakes.append((v.set_lamps, slow(S)))
+        # an open two-seater keeps us company: ahead in the left lane, beside us at the light, first away, then left again
+        import supercars
+        kt = np.array([0, 10, 20, 28, 33, 36.8, 44, 52, 60.]); kg = np.array([17, 26, 21, 6.5, 1.2, 1.2, 21, 27, 17.]); T3, G3 = np.r_[kt[:-1] - 60, kt, kt[1:] + 60], np.r_[kg[:-1], kg, kg[1:]]; tm = np.mod(t, 60)
+        j = np.clip(np.searchsorted(T3, tm, 'right') - 1, 0, len(T3) - 2); q = (tm - T3[j]) / (T3[j + 1] - T3[j]); gap = G3[j] + (G3[j + 1] - G3[j]) * q * q * q * (q * (6 * q - 15) + 10)
+        S = at(f + 12) + gap; u = -lap.W * (1 - E(16.5, 21, tm) + E(39.5, 43.5, tm)); root, pose = supercars.build("roadster", colour="sky", finish="dusty", lamps="day", lod=0, seed=3, collection=self.root)
+        q, kk = S % LAP, np.floor(S / LAP); p = np.array(road1.point(q, u)) + kk[:, None] * road1.c.step[None]; fr = road1.frame(q); turn = np.gradient(u, t) / np.maximum(np.gradient(S, t), 4.)
+        key(root, p, "location"); key(root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"]) - turn], "rotation_euler"); self.moving.append(root); d0 = np.floor(S[0] / LAP) * LAP
+        self.roadster = (pose, S - d0, slow(S), (tm > 15.) & (tm < 20.5), (tm > 38) & (tm < 43)); self.tm = tm
+        # a delivery truck stands beyond the crossing, pulls out before our light changes and climbs the bridge: the reason for the lane change
+        tv = np.mod(t - 13.5, 60) + 13.5; go = np.maximum(tv - 31.5, 0); acc = np.minimum(go, 9.) ; S = 499 + .72 * acc ** 2 + 12.96 * np.maximum(go - 9, 0) + np.floor((t - 13.5) / 60) * LAP
+        v = drive("box_truck", 4, S, 7.05 - 3.4 * E(32.5, 37.5, tv), road1, hidden=(tv > 58.5) | (tv < 13.7)); self.truck = v; self.truck_on = tv < 38
+        # a city bus calls at the stop in its red lane
+        tv = np.mod(t - 13.5, 60) + 13.5; V = 11.; S = 418 - np.where(tv < 26, .5 * V / 7.5 * np.maximum(26 - tv, 0) ** 2 * (26 - tv < 7.5) + (V * 7.5 / 2 + V * (26 - tv - 7.5)) * (26 - tv >= 7.5), 0) + np.floor((t - 13.5) / 60) * LAP
+        v = drive("city_bus", 12, S, 7.05, road1, hidden=(tv > 45) | (tv < 13.7)); self.moving_brakes.append((v.set_lamps, ((tv > 19) & (tv < 45)).astype(float)))
+        kinds = ("suv", "sedan", "compact", "taxi_yellow", "suv", "van", "exotic_mid", "sedan", "city_bus", "estate", "suv"); rng = np.random.default_rng(15)
+        for i, kd in enumerate(kinds):                             # the other carriageway, one lap towards us per minute, halted by the same red light
+            lane = lap.W if kd == "city_bus" else (-lap.W, 0., lap.W)[(i * 2 + 1) % 3]; s1 = LAP * (i + .4 * rng.random()) / len(kinds)
+            S = lap.drive(lambda q: s1 + LAP * np.asarray(q) / 60 + 5 * np.sin(math.tau * np.asarray(q) / 60 + i), t + 60, LAP - lap.LINE - 7 - (8.6 if kd == "city_bus" else 4.8)) - LAP; rel = np.mod((LAP - S) - here + 40, LAP) - 40; world = here + rel; k = np.floor(world / LAP); S2 = LAP - (world - k * LAP); j = np.abs(np.diff(rel, prepend=rel[0])) > 100
             q = np.mod(S2, LAP); p = np.array(road2.point(q, lane + 0 * q)); fr = road2.frame(q); p[:, :2] += k[:, None] * self.land.step
-            v = lib.spawn(kd, seed=40 + i, lod=0 if rng.random() < .5 else 1); key(v.root, p, "location"); key(v.root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"])], "rotation_euler")
+            v = lib.spawn(kd, seed=40 + i, lod=0 if i in (3, 6) else 1); key(v.root, p, "location"); key(v.root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"])], "rotation_euler")
             for w in v.wheels:
                 key(w, np.c_[-S / v.R, 0 * S, 0 * S], "rotation_euler")
             keyhide(v.root, j | np.roll(j, -1) | np.roll(j, 1)); self.moving.append(v.root)
         self.cars = lib
 
     def frame(self, f):
+        i = int(f) + 1                                            # FR starts one frame early
+        for lamp, a in self.moving_brakes:
+            lamp(brake=float(min(a[i], 1.)))
+        if hasattr(self, "roadster"):
+            import supercars
+            pose, d, br, l, r = self.roadster; tb = float(self.tm[i]); pose(distance=float(d[i]), brake=float(min(br[i], 1)), turn_l=supercars.blink(tb) * float(r[i]), turn_r=supercars.blink(tb) * float(l[i])); b = supercars.blink(tb) * float(self.truck_on[i]); self.truck.set_lamps(turn_l=b, turn_r=b)
         if hasattr(self, "crowd"):
             self.crowd.pose(int(f + self.f0()) + 1)
         if hasattr(self, "water"):

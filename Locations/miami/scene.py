@@ -39,7 +39,7 @@ def sky(sc, cam, width, f0=0):
     return r
 
 
-LAMPS = ("Lamp", "lamp", "LED", "TNL_", "TO_", "TX_")            # materials that really give light
+LAMPS = ("SignalLamp", "Lamp", "lamp", "LED", "TNL_", "TO_", "TX_")            # materials that really give light
 
 
 def only_lamps():
@@ -65,7 +65,7 @@ class Scene:
         import place, sky_blender
         ego = dict(s=d["s"][whole], frame=c["frame"], here=c["s"] + off, x=c["x"], y=c["y"])
         self.sky = sky(sc, cam, sky_width, 360 if clip == "arrival" else 0)
-        self.place = place.Place(clip, ego, quality, self.info["meta"]); self.s = np.interp(np.arange(int(c["frame"].max()) + 1), c["frame"], c["s"] + off); sky_blender.apply_haze(); only_lamps()
+        self.place = place.Place(clip, ego, quality, self.info["meta"]); self.s = np.interp(np.arange(int(c["frame"].max()) + 1), c["frame"], c["s"] + off); sky_blender.apply_haze(); self.place.clouds(); only_lamps()
         cam.data.dof.use_dof = True; cam.data.dof.focus_distance, cam.data.dof.aperture_fstop = 8.0, 5.6
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 7, 3, 4, 5, 24
         cy.sample_clamp_indirect = 8
