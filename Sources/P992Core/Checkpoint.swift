@@ -26,6 +26,12 @@ public struct UserPreferences: Hashable, Codable, Sendable {
     public var macReactions = true
     public var launchAtLogin = false
     public var quietMode = false
+    /// Overtakes, passing traffic, wildlife and rare sights.
+    public var occasionalEvents = true
+    /// Parts of `macReactions`.
+    public var reactToPower = true
+    public var reactToLowBattery = true
+    public var reactToHeat = true
     public var calendarEvents = true
     public var birthday: Birthday?
     /// Lets the pipeline render extra loops while the Mac is idle.
@@ -54,6 +60,10 @@ public struct UserPreferences: Hashable, Codable, Sendable {
         macReactions = read(.macReactions, d.macReactions)
         launchAtLogin = read(.launchAtLogin, d.launchAtLogin)
         quietMode = read(.quietMode, d.quietMode)
+        occasionalEvents = read(.occasionalEvents, d.occasionalEvents)
+        reactToPower = read(.reactToPower, d.reactToPower)
+        reactToLowBattery = read(.reactToLowBattery, d.reactToLowBattery)
+        reactToHeat = read(.reactToHeat, d.reactToHeat)
         calendarEvents = read(.calendarEvents, d.calendarEvents)
         birthday = read(.birthday, d.birthday)
         renderWhenIdle = read(.renderWhenIdle, d.renderWhenIdle)

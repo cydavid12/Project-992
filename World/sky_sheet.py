@@ -12,8 +12,8 @@ import sky_blender  # noqa: E402
 
 # name, slug, local time, weather, camera bearing deg
 SHOTS = [("alpine_morning", "swiss-alps", "2027-02-10T08:50", "clear", 75), ("norway_overcast", "norway", "2027-04-20T07:30", "overcast", 60),
-         ("aurora_night", "norway", "2027-01-08T03:10", "clear", 0), ("amalfi_sunset", "amalfi", "2026-10-14T18:05", "clear", 240),
-         ("dubai_dawn", "dubai", "2027-01-10T07:22", "haze", 100), ("moonlit_night", "elysium", "2026-12-24T03:30", "broken", 275)]
+         ("aurora_night", "norway", "2027-01-08T03:10", "clear", 0), ("amalfi_sunset", "amalfi", "2026-10-14T18:05", "clear", 230),
+         ("dubai_dawn", "dubai", "2027-01-10T07:22", "haze", 91), ("moonlit_night", "elysium", "2026-12-24T03:30", "broken", 275)]
 
 
 def main():

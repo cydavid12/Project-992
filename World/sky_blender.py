@@ -234,7 +234,7 @@ def build_world(st, c, frames=1800, frame0=1, aurora_az=None):
         col = _v(t, "ADD", col, _aurora(t, d, phase, st, 1.3 * st["aurora"]["intensity"] * night_gain, az))
         # Diffuse surfaces get the same light as a smooth green sky, which is cheaper and free of noise.
         _, _, zz = _split(t, d)
-        plain = _v(t, "ADD", plain, _v(t, "SCALE", (.06, .30, .13), scale=zz.step(.05, .5) * (1.3 * st["aurora"]["intensity"] * night_gain)))
+        plain = _v(t, "ADD", plain, _v(t, "SCALE", (.13, .27, .18), scale=zz.step(.05, .5) * (1.3 * st["aurora"]["intensity"] * night_gain)))
     sun = st["sun"]
     if sun["above"] and sun["direct"] >= .5:
         lamp = [k * st["exposure"]["multiplier"] * g for k, g in zip(sun["klux"], c["wb"])]
@@ -244,7 +244,7 @@ def build_world(st, c, frames=1800, frame0=1, aurora_az=None):
         lp = t.nodes.new("ShaderNodeLightPath")
         disc = ang.step(edge - 1.6e-6, edge + 1.6e-6) * z.step(-.004, .0) * _N(t, lp.outputs["Is Camera Ray"]) * min(60.0, top / 6.8e-5)
         off = ang.fn("MINIMUM", 1.0).fn("ARCCOSINE") * (180 / math.pi)
-        flare = ((off / -.55).exp() * .9 + (off / -2.2).exp() * .22) * z.step(-.004, .01) * _N(t, lp.outputs["Is Camera Ray"]) * min(5.0, 7 * top)
+        flare = ((off / -.55).exp() * .9 + (off / -3.0).exp() * .32) * z.step(-.004, .01) * _N(t, lp.outputs["Is Camera Ray"]) * min(5.0, 7 * top)
         col = _v(t, "ADD", col, _v(t, "SCALE", tuple(k / top for k in lamp), scale=disc + flare))
     # Camera and mirror rays see everything. Diffuse light only needs the smooth dome, so those rays skip the costly branch.
     lp = t.nodes.new("ShaderNodeLightPath")
