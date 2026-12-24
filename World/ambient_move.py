@@ -259,24 +259,27 @@ class Puddles:
 
 @effect("vehicle_spray", "move")
 class VehicleSpray:
-    """Mist, powder or dust behind other vehicles. roots = their objects (+Y forward, origin on the road under the rear axle); speed m/s, number or list. kind: water snow dust sand.
+    """Mist, powder or dust behind other vehicles, as a few sheets that turn to the camera. roots = their objects (+Y forward, origin on the road under the rear axle); speed m/s, number or list. kind: water snow dust sand.
     The Porsche has its own in Effects/car_weather.py."""
-    LOOK = dict(water=((.86, .89, .92), 1.0, .45), snow=((.95, .97, 1.), 1.5, .3), dust=((.62, .50, .37), .8, .3), sand=((.72, .55, .36), 1.1, .3))
+    LOOK = dict(water=((.80, .83, .86), 1.0), snow=((.92, .94, .98), 1.3), dust=((.56, .45, .33), .8), sand=((.66, .50, .33), 1.0))
 
     def __init__(self, A, roots, speed=20., kind="water", amount=1., half=.85, reach=9.):
         from nodes import S, xyz, combine
-        self.v = np.broadcast_to(np.asarray(speed, float), (len(roots),)); self.V = float(self.v.mean()); c, d, an = self.LOOK[kind]; m, t = material("Mist" + kind.capitalize())
-        if t:
-            x, y, z = xyz(t, t.nodes.new("ShaderNodeTexCoord").outputs["Object"]); s = (-y - 0.35).max(0.0); q = {k: attr(t, k, "OBJECT")[0] for k in ("amount", "half", "reach")}; sd = S(t, t.nodes.new("ShaderNodeObjectInfo").outputs["Random"]); h = .35 + s * .17; w = q["half"] * .62 + s * .12
-            n = drift(t, combine(t, x + sd * 60, -y * .45, z * 1.3), 1.3, 4., .62); two = ((x.abs() - w) / (.28 + s * .13)); side = (-(two * two)).exp() + (-((x / (w + .3)) ** 2.0) * 1.2).exp() * (s / q["reach"]).sat() * .7
-            den = side * (-(z.max(0.0) / h) * 1.8).exp() * z.smooth(-.02, .05) * n.smooth(.34, .70) * (1.0 - (s / q["reach"]).smooth(.15, 1.)) * (s / .4).sat() / (1.0 + s * .30) * q["amount"] * d
-            v = node(t, "ShaderNodeVolumePrincipled", ("Color", c), ("Density", den), ("Anisotropy", an)); o = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(v.outputs[0], o.inputs["Volume"])
-        self.m, self.mats, self.obs = m, [m], []; W = half + .35 + reach * .14; H = 1.0 + reach * .16; V, F = box((0, -reach / 2 - .35, H / 2 - .02), (2 * W, reach, H)); me = Fixed("Mist", V, F, A.col, [m]); A.col.objects.unlink(me.obs[0]); import bpy
-        for r, v in zip(roots, self.v):
-            o = bpy.data.objects.new("AMB_Mist", me.me); A.col.objects.link(o); o.parent = r; o["amount"], o["half"], o["reach"] = float(amount * min((v / 20) ** 1.5, 1.8)), half, reach; self.obs.append(o)
+        import bpy
+        self.A, self.v = A, np.broadcast_to(np.asarray(speed, float), (len(roots),)); self.V = float(self.v.mean()); c, d = self.LOOK[kind]; m, t = material("Mist" + kind.capitalize(), True); x, _, z = xyz(t, t.nodes.new("ShaderNodeTexCoord").outputs["Object"]); sd, am = attr(t, "sd", "OBJECT")[0], attr(t, "amount", "OBJECT")[0]
+        n = drift(t, combine(t, x * 1.2 + sd * 60, z * 1.2, sd * 13), 1.6, 5., .64); u = z.max(0.0); al = (-(x * x * 2.6)).exp() * (-(u * u * 3.2)).exp() * z.smooth(-.04, .10) * n.smooth(.30, .74) * (1.0 - x.abs().smooth(.7, 1.)) * (1.0 - z.smooth(.7, 1.)); puff_shader(t, c, (1.0 - (-(al * am * d)).exp()).sat(), A.sun)
+        self.m, self.mats, self.obs = m, [m], []; f = Fixed("Mist", [(-1, 0, 0), (1, 0, 0), (1, 0, 1), (-1, 0, 1)], np.array([[0, 1, 2, 3]]), A.col, [m]); A.col.objects.unlink(f.obs[0]); g = rng(len(roots), 89)
+        for r, v in zip(roots, self.v):                             # sheets one behind the other, each wider, higher and thinner
+            for k, q in enumerate(np.linspace(.06, 1., 6) ** 1.3):
+                for s in ((-1, 1) if k < 3 else (0,)):
+                    o = bpy.data.objects.new("AMB_Mist", f.me); A.col.objects.link(o); o.parent = r; o.location = (s * half, -.35 - q * reach, 0); w = (.30 + .9 * q) if s else half + .3 + .12 * reach * q; o.scale = (w, 1., .45 + .16 * reach * q); o["sd"], o["amount"] = float(g.random()), float(amount * min((v / 20) ** 1.5, 1.8) * (.95 - .72 * q)); only_camera(o); self.obs.append(o)
 
     def pose(self, t):
-        flow(self.m, t, (0., self.V * .45 * .8))
+        flow(self.m, t, (0., self.V * .12))
+        if self.A.eye:
+            from mathutils import Vector
+            e = Vector(self.A.eye(np.array(t)))
+            for o in self.obs: face_camera(o, o.parent.matrix_world.inverted() @ e)
 
 
 @effect("snakes", "move")
@@ -307,7 +310,7 @@ class TreeSnow:
         m, t = material("SnowLump")
         if t: surface(t, pbr(t, (.86, .89, .93), .7, Subsurface_Weight=.2))
         v, f = ball(.5, 1); v = v * (1 + .3 * g.normal(size=(len(v), 1))); self.d = Swarm("TreeSnow", [(v, f)], np.zeros(n, int), self.state, A.col, m); pm, t = material("MistPowder", True); from nodes import combine
-        p = t.nodes.new("ShaderNodeTexCoord").outputs["Object"]; x, _, z = xyz(t, p); sd = attr(t, "sd", "OBJECT")[0]; nn = drift(t, combine(t, x + sd * 30, z, sd * 7), 1.5, 5., .64); d = (1.0 - (x * x + z * z).sqrt() + (nn - .5) * 1.0).smooth(.05, .80); puff_shader(t, (.93, .95, .98), (1.0 - (-(d * attr(t, "amount", "OBJECT")[0])).exp()).sat(), A.sun); self.veil = []
+        p = t.nodes.new("ShaderNodeTexCoord").outputs["Object"]; x, _, z = xyz(t, p); sd = attr(t, "sd", "OBJECT")[0]; nn = drift(t, combine(t, x * 1.9 + sd * 30, z * .85, sd * 7), 1.6, 5., .66); q2 = drift(t, combine(t, x * .6 + sd * 9, z * .5, sd * 3), 1.3, 2., .5); wx = x + (q2 - .5) * 1.1; rr = (x * x + z * z).sqrt(); d = (-(wx * wx * 5.0 + z * z * 1.8)).exp() * nn.smooth(.36, .78) * (1.0 - rr.smooth(.55, .98)); puff_shader(t, (.93, .95, .98), (1.0 - (-(d * attr(t, "amount", "OBJECT")[0])).exp()).sat(), A.sun); self.veil = []
         for i, _ in enumerate(self.r): q = Fixed("Powder", [(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)], np.array([[0, 1, 2, 3]]), A.col, [pm]).obs[0]; q["amount"], q["sd"] = 0., i * .37 + .1; only_camera(q); self.veil.append(q)
         self.pm, self.obs, self.mats = pm, self.d.obs + self.veil, [m, pm]
 
@@ -318,5 +321,5 @@ class TreeSnow:
     def pose(self, t):
         self.d.pose(t); flow(self.pm, t, (.0, -.25))
         for q, r in zip(self.veil, self.r):
-            w = float(since(t, r[4])); q.hide_render = not .05 < w < 11; q["amount"] = 4.5 * float(smooth(0, .5, w) * math.exp(-w / 2.6) * (1 - smooth(8, 11, w))); s = 1.0 + .60 * w; q.scale = (s, s, .6 + min(.9 * w, r[3] * .42)); q.location = r[:3] + self.A.air * .75 * w + (0, 0, max(r[3] - 1.15 * w, r[3] * .42)); q.update_tag()
+            w = float(since(t, r[4])); q.hide_render = not .05 < w < 11; q["amount"] = 2.6 * float(smooth(0, .5, w) * math.exp(-w / 2.6) * (1 - smooth(8, 11, w))); s = 1.0 + .45 * w; q.scale = (s, s, 1. + min(1.1 * w, r[3] * .5)); q.location = r[:3] + self.A.air * .75 * w + (0, 0, max(r[3] - 1.15 * w, r[3] * .42)); q.update_tag()
             if self.A.eye: face_camera(q, self.A.eye(np.array(t)), True)

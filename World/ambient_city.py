@@ -216,7 +216,7 @@ class Signals:
                 z = z0 + (1 - j) * .31; an = np.linspace(-.35, math.pi + .35, 15); v = np.concatenate([np.stack([hx + .125 * np.cos(an), np.full(15, y), z + .125 * np.sin(an)], 1) for y in (-.22, -.42)]); put_((v, [(q, q + 1, q + 16, q + 15) for q in range(14)]), r, 1); L.append((*(np.array([hx, -.226, z]) @ rz(r[3]).T + r[:3]), r[3], .215, .215)); self.which.append((i, c))
             if walk:
                 for j, c in enumerate(("stop", "walk")): z = 2.35 + (1 - j) * .25; put_(box((.0, -.13, z), (.25, .16, .245)), (*r[:3], r[3] + math.pi / 2), 1); L.append((*(np.array([0, -.212, z]) @ rz(r[3] + math.pi / 2).T + r[:3]), r[3] + math.pi / 2, .17, .19)); self.which.append((i, c))
-            h = np.array([hx, -.55, z0]) @ rz(r[3]).T + r[:3]; self.li.append(_point("SignalLight", A.col, h, (1, 0, 0), .10))
+            h = np.array([hx, -.62, z0]) @ rz(r[3]).T + r[:3]; self.li.append(_point("SignalLight", A.col, h, (1, 0, 0), .10)); self.li[-1]['z0'] = float(h[2])
         V, F = join(P); f = Fixed("Signal", V, F, A.col, [plain("SignalPole", (.16, .17, .17), .45, .6), plain("SignalBlack", (.012, .012, .013), .55)], A.copies, mi=mi); self.q = _Quads(A, "Signal", L, [self.COL[c] for _, c in self.which], "lens", self.lum, off=0.); self.obs, self.mats = f.obs + self.q.obs + self.li, list(f.me.materials) + self.q.mats
 
     def phase(self, t, offset=0.):
@@ -233,7 +233,7 @@ class Signals:
 
     def pose(self, t):
         self.q.pose(t)
-        for l, r in zip(self.li, self.r): c = self.COL[self.phase(t, r[4])]; l.data.color = c; l.data.energy = 9. * max(self.A.gain, .05)
+        for l, r in zip(self.li, self.r): c = self.COL[self.phase(t, r[4])]; l.data.color = c; l.data.energy = 9. * max(self.A.gain, .05); l.location.z = l['z0'] + dict(red=.31, amber=0., green=-.31)[self.phase(t, r[4])]
 
 
 @effect("sirens", "city")
