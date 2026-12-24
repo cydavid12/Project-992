@@ -299,9 +299,9 @@ def towers(col, name="dxb"):
         r = rng.random(); d = rng.uniform(30, 44)
         if r < .74:
             f = rng.choice([x for x in forms if x != last[0]]); last[0] = f
-            kit.add("glass_tower", at=p, yaw=yw, width=w, depth=d, height=h, form=f, tint=rng.choice(TINT), trim=rng.choice([(.58, .58, .57), (.12, .12, .13), (.55, .42, .22), (.62, .58, .50)]), lit=rng.uniform(.25, .8))
+            kit.add("glass_tower", at=p, yaw=yw, width=w, depth=d, height=h, form=f, tint=rng.choice(TINT), trim=rng.choice([(.58, .58, .57), (.12, .12, .13), (.55, .42, .22), (.62, .58, .50)]), lit=rng.uniform(.4, 1.0))
         else:
-            kit.add("condo", at=p, yaw=yw, width=w, depth=d * .7, height=min(h, 190), lit=rng.uniform(.4, .8))
+            kit.add("condo", at=p, yaw=yw, width=w, depth=d * .7, height=min(h, 190), lit=rng.uniform(.5, .95))
     for side, u, lo, hi, gap, w0, w1, skip in ((1, 47, 95, 245, (5, 15), 28, 42, (322, 368)), (1, 108, 190, 320, (14, 40), 32, 46, (322, 368)),
                                                (-1, -92, 55, 135, (10, 30), 28, 44, (318, 462)), (-1, -165, 100, 190, (24, 60), 30, 46, (380, 470))):
         q = 6.

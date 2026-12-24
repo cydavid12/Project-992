@@ -86,7 +86,7 @@ def build(clip, track_dir, quality):
     # roads
     road_build.TONES["AsphaltWorn"] = (.062, .28, .62, .0095)            # Gulf mix: denser binder, polished by heavy traffic
     S = {w: road.Surface(road.Segment(L.segment(w))) for w in ("ego", "opp")}
-    q0 = L.START - 80; ends = (q0, L.START + L.LAP + AHEAD + 200)
+    q0 = L.START - 80; ends = (q0, L.START + L.LAP + 2000.)
     for w, s in S.items():
         road_build.build_road(s, quality=quality, s_range=ends, collection=col["Road"], state="dry")
     if clip != "loop":                                              # swap the lap's own stretch for the joining bore
@@ -102,7 +102,7 @@ def build(clip, track_dir, quality):
                 extra.append(dict(o, id="dxb_opp_in", loop=False, patches=[], control_points=L.at(qs, L.OPP).round(5).tolist(), tunnels=[dict(o["tunnels"][0], id="opp_in", s0=0., s1=L.BORE - 560.)]))
         for g in extra:
             g = road.Surface(road.Segment(g)); road_build.build_road(g, quality=quality, collection=col["Road"], state="dry")
-    mats.polish(["W992_AsphaltWorn", "W992_PaintWhite", "W992_PaintYellow", "W992_PatchAsphalt"], .5)
+    mats.polish(["W992_AsphaltWorn", "W992_PatchAsphalt"], .38)
     # fixed set
     P = place
     strip = lambda: P.ground(col["Set"], M) + P.viaduct(col["Set"], M) + P.furniture(col["Set"], M) + P.street(col["Set"], M) + P.towers(col["City"])[0] + P.plants(col["Plants"])[0]
@@ -116,7 +116,7 @@ def build(clip, track_dir, quality):
     objs += P.portal(col["Set"], M, L.MOUTH, -1) + P.portal(col["Set"], M, L.EXIT, 1)
     lap = strip(); rib = P.ribbon(col["Set"], M, S["ego"])
     for o in objs + lap + rib:
-        _copies([o], o.users_collection[0], (1, 2) if clip == "arrival" else (-1, 1, 2), L.STEP)
+        _copies([o], o.users_collection[0], (1, 2, 3) if clip == "arrival" else (-1, 1, 2, 3), L.STEP)
     if clip == "arrival":                                           # lap 0 in two parts: straight out of the bore, then the usual road from frame 720 on
         for o in lap + rib:
             bpy.data.objects.remove(o)
@@ -129,10 +129,12 @@ def build(clip, track_dir, quality):
     # car, motion, light
     _car(quality); mats.car_dust()
     info = apply.apply(track_dir, clip, frame0=1, running=1); cam = info["camera"]
-    sky = sky_blender.ready("dubai", L.WHEN, L.WEATHER, sc, seed=3, north_deg=L.NORTH, camera=cam, width=4096)
+    import sky as skies
+    st = skies.sky_state("dubai", L.WHEN, L.WEATHER, seed=3, north_deg=L.NORTH); st["fog"]["density_per_m"] *= .5      # high haze: thin at street level, thick towards the skyline
+    sky = sky_blender.apply(sc, st, camera=cam, width=4096)
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
-    B.set_env(hour=h, grime=.55, gain=.6); _late_lights()
-    sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .65
+    B.set_env(hour=h, grime=.55, gain=1.); _late_lights()
+    sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .8
     d = cam.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 6.2, 5.6
     c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 16
     c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
@@ -246,11 +248,11 @@ class Scene:
                     kp.interpolation = "LINEAR"
         ex, ey = (float(np.interp(f, self.mf, a)) for a in (self.mx, self.my))
         for o, (x, y) in self.blocks:                               # dark at a kilometre, evening by the time we pass
-            r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -1.4 + 2.5 * r; o.update_tag()
+            r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -.9 + 2.7 * r; o.update_tag()
         if self.crowd:
             self.crowd.pose(t % L.FRAMES + 1)
         inside = L.smooth((eq - L.MOUTH + 25) / 60) * (1 - L.smooth((eq - L.EXIT + 45) / 60)) if self.clip == "loop" else 0.
-        sc.view_settings.exposure = .65 + .55 * float(inside)      # the eye adapts under the roof
+        sc.view_settings.exposure = .8 + .55 * float(inside)      # the eye adapts under the roof
         self.phase.default_value = (t % L.FRAMES) / L.FRAMES
         sc.frame_set(bf)
 

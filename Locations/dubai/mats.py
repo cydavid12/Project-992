@@ -188,4 +188,9 @@ def polish(names, gain=.62):
                 src = r.links[0].from_socket; t.links.new(src, x.inputs[0]); t.links.new(x.outputs[0], r)
             else:
                 r.default_value *= gain
-            b.inputs["Specular IOR Level"].default_value = .75
+            b.inputs["Specular IOR Level"].default_value = 1.
+        for n in m.node_tree.nodes if m else ():                    # stones worn flat: less scatter in the mirror direction
+            if n.type == "BUMP":
+                k = n.inputs["Strength"]
+                if not k.links:
+                    k.default_value *= .4
