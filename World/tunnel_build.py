@@ -12,6 +12,7 @@ import road
 import road_build as rb
 import road_mesh as rm
 import tunnel as tn
+import tunnel_mouth
 import tunnel_theme as tt
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache")
@@ -181,7 +182,14 @@ SETS = dict(
     brushed=(lambda: p_metal(91, (.76, .74, .70), 4, 4, .24), 10, 5),
     riveted=(lambda: p_metal(95, (.33, .34, .34), 4, 8, .46), 10, 5),
     bark=(lambda: p_scan("rock_face_04", (.115, .078, .046), .6, 1.3), .5, .9),
-    road=(lambda: p_road(101), 4, 4))
+    road=(lambda: p_road(101), 4, 4),
+    sandcast=(lambda: p_cast(75, (.50, .40, .285), 2.5, 2.5, False, .012, .35), 10, 5),
+    turf=(lambda: p_scan("aerial_grass_rock", (.075, .088, .040), .9, 1.1), 7, 7),
+    moss=(lambda: p_scan("mossy_rock", (.085, .098, .040), 1.2, 1.1), 3.6, 3.6),
+    stonewall=(lambda: p_scan("mossy_stone_wall", (.20, .185, .155), .7, 1.1), 2.6, 2.6),
+    sand=(lambda: p_scan("sand_01", (.52, .36, .21), .9, 1.0), 3, 3),
+    snow=(lambda: p_scan("snow_02", (.80, .83, .87), .5, .6), 3, 3),
+    paving=(lambda: p_tile(111, (.24, .235, .225), 20, 10, g=.008, vary=.10, gloss=.7, lost=0), 10, 5))
 # material: set, options
 SURF = dict(
     TL_Shared=("shared", dict(damp=.52)), TL_Rib=("grey", dict(damp=.50, tint=1.15)), TL_VaultGrey=("grey", dict(damp=.55)),
@@ -193,8 +201,20 @@ SURF = dict(
     TL_PalePanel=("pale", dict(damp=.24, runs=.14, tint=1.12, cloud=.15, soot=.10, splash=.40)), TL_Limestone=("limestone", dict(damp=.56, bump=.045, runs=.45)),
     TL_Dressed=("dressed", dict(damp=.45, bump=.006, runs=.35)), TL_CaveRock=("cave", dict(damp=.72, bump=.05, wetrough=.24, runs=.2)),
     TL_WhitePanel=("white", dict(damp=.24, bump=.003, runs=.16, spec=.5, cloud=.14, soot=.12)), TL_Brushed=("brushed", dict(damp=-.5, bump=.003, metal=.80, runs=.04, soot=.0, splash=.16, cloud=.06)),
-    TL_Riveted=("riveted", dict(damp=.55, bump=.004, metal=.75, runs=.35, rust=1.0)), TL_Sand=("dressed", dict(damp=.10, tint=1.1, runs=.15)),
+    TL_Riveted=("riveted", dict(damp=.55, bump=.004, metal=.75, runs=.35, rust=1.0)), TL_Sand=("sandcast", dict(damp=.05, runs=.15, cloud=.18)),
     TL_Root=("bark", dict(damp=.80, bump=.012, runs=0.0, splash=0.0, soot=0.0, wetrough=.2)), TL_Ground=("grey", dict(damp=.42, tint=.85, turn=True, cloud=.22, runs=0.0, splash=0.0, soot=0.0)))
+# out of doors: these also follow W992_wet and W992_snow
+_out = dict(open=True, soot=0.0)
+SURF.update(
+    TO_Granite=("granite", dict(_out, damp=.42, bump=.06, wetrough=.34, runs=.45, tint=1.25, splash=.2)), TO_Basalt=("basalt", dict(_out, damp=.45, bump=.05, wetrough=.34, runs=.35, tint=1.15, splash=.2)),
+    TO_Limestone=("limestone", dict(_out, damp=.30, bump=.05, runs=.40, tint=1.15, splash=.25)), TO_Cave=("cave", dict(_out, damp=.60, bump=.05, wetrough=.28, runs=.2, splash=0.0, tint=1.2)),
+    TO_StoneWall=("stonewall", dict(_out, damp=.45, bump=.04, runs=.35, splash=.35)), TO_RockWall=("stonewall", dict(_out, damp=.40, bump=.04, runs=.30, splash=.3, tint=.95)),
+    TO_Dressed=("dressed", dict(_out, damp=.35, bump=.006, runs=.35, splash=.3)), TO_Cast=("grey", dict(_out, damp=.52, runs=.60, splash=.45, tint=1.1)),
+    TO_CastPale=("pale", dict(_out, damp=.42, runs=.50, splash=.40, tint=.92, cloud=.28)), TO_SandCast=("sandcast", dict(_out, damp=.05, runs=.20, splash=.25, cloud=.2)),
+    TO_Brick=("brick", dict(_out, damp=.45, bump=.010, runs=.45, splash=.4, tint=1.15)), TO_TileWall=("grey", dict(_out, damp=.45, runs=.50, splash=.3, tint=1.35)),
+    TO_Turf=("turf", dict(_out, damp=.30, bump=.05, runs=0.0, splash=0.0)), TO_DryTurf=("turf", dict(_out, damp=.10, bump=.05, runs=0.0, splash=0.0, tint=1.5, warm=.28)),
+    TO_Moss=("moss", dict(_out, damp=.35, bump=.05, runs=0.0, splash=0.0)), TO_Sand=("sand", dict(open=True, soot=0.0, damp=-.5, bump=.012, runs=0.0, splash=0.0, cloud=.12)),
+    TO_Snow=("snow", dict(soot=0.0, damp=-.5, bump=.02, runs=.10, splash=0.0, cloud=.08)), TO_Paving=("paving", dict(_out, damp=.45, runs=0.0, splash=0.0)))
 #              colour, roughness, metal, dirt
 SOLID = dict(
     TL_Steel=((.42, .43, .44), .42, .9, .5), TL_Rubber=((.022, .022, .023), .60, 0, .3), TL_PipeRed=((.30, .030, .022), .42, 0, .5), TL_Housing=((.36, .37, .37), .45, .3, .5),
@@ -203,8 +223,8 @@ SOLID = dict(
     TL_Yellow=((.70, .42, .03), .42, 0, .3), TL_Black=((.02, .02, .021), .42, 0, .2), TL_BandTeal=((.05, .24, .25), .22, 0, .3), TL_BandAqua=((.03, .36, .42), .20, 0, .2),
     TL_TileGreen=((.035, .13, .085), .20, 0, .35), SignBlue=((.012, .060, .26), .40, 0, .25), SignGreen=((.010, .135, .065), .40, 0, .25), SignYellow=((.76, .47, .025), .42, 0, .25),
     SignBlack=((.018, .018, .020), .30, .2, .3), SignWood=((.035, .018, .010), .55, 0, .5), SignWhite=((.82, .82, .80), .38, 0, .15), SignCream=((.74, .66, .48), .40, 0, .25),
-    SignInk=((.018, .018, .018), .42, 0, .1), SignGold=((.80, .55, .20), .28, .9, .2))
-GLOW = dict(TL_GlowGreen=((.10, .85, .35), 4.0), TL_FanGlow=((1.0, .42, .12), .55), SignWhite=((.95, .97, 1.0), .16), SignCream=((1.0, .85, .60), .14),
+    SignInk=((.018, .018, .018), .42, 0, .1), SignGold=((.80, .55, .20), .28, .9, .2), TO_WinDark=((.012, .015, .018), .06, 0, .4), TO_WinLit=((.30, .22, .13), .12, 0, .5))
+GLOW = dict(TO_WinLit=((1.0, .66, .34), 1.1), TL_GlowGreen=((.10, .85, .35), 4.0), TL_FanGlow=((1.0, .42, .12), .55), SignWhite=((.95, .97, 1.0), .16), SignCream=((1.0, .85, .60), .14),
             SignYellow=((1.0, .62, .04), .05), SignGold=((1.0, .65, .22), .07))
 RENAME = dict(Steel="TL_Steel", Rubber="TL_Rubber", PipeRed="TL_PipeRed", LampHousing="TL_Housing", Pit="TL_Pit")
 
@@ -273,6 +293,10 @@ def surface(name):
     col = n.mix(col, n.mix(col, (.17, .15, .13), 1.0, "MULTIPLY"), grime)
     rough = n.lerp(dat[0], .80, n.mul(grime, .7)) if not o.get("metal") else n.add(dat[0], n.mul(grime, .25))
     metal = o.get("metal", 0.0)
+    if o.get("open"):                                       # rain darkens it, snow lies where it is flat enough
+        W, S = n.value("W992_wet", 0.0), n.value("W992_snow", 0.0)
+        wet = n.mul(W, n.lerp(.45, 1.0, mac[2]))
+        col, rough = n.gain(col, n.lerp(1.0, .52, wet)), n.lerp(rough, .30, n.mul(wet, .8))
     if o.get("rust"):
         rust = n.step(.60, .74, n.add(n.mul(mac[2], .7), n.mul(mac[1], .3)))
         col = n.mix(col, (.115, .045, .022), n.mul(rust, .85))
@@ -281,8 +305,30 @@ def surface(name):
     damp = n.step(thr, thr + .13, n.add(n.mul(mac[2], .82), n.mul(mac[1], .25), n.mul(n.inv(dat[1]), .10)))
     col = n.gain(col, n.lerp(1.0, .48, damp))
     rough = n.lerp(rough, o.get("wetrough", .30), damp)
+    if name == "TL_Ground":
+        col, rough = _carried(n, col, rough, mac, 0.0)
+    if o.get("open"):
+        sep = n.node("ShaderNodeSeparateXYZ")
+        n.nt.links.new(n.node("ShaderNodeNewGeometry").outputs["Normal"], sep.inputs[0])
+        lie = n.mul(n.step(.30, .62, n.add(n.m("ABSOLUTE", sep.outputs[2]), n.mul(mac[0], .35), n.mul(dat[1], .25), -.30)), n.m("MULTIPLY", S, 1.6, clamp=True))
+        col, rough = n.mix(col, (.80, .83, .87), lie), n.lerp(rough, .62, lie)
     n.out(Base_Color=col, Roughness=rough, Metallic=metal, Normal=n.bump(dat[1], o.get("bump", .005)), Specular_IOR_Level=o.get("spec", .45))
     return m
+
+
+def _carried(n, col, rough, mac, wear):
+    """Water and snow brought in by tyres: a ragged wet zone behind the mouth, then two tracks that dry out over some 70 m."""
+    W, S, x = n.value("W992_wet", 0.0), n.value("W992_snow", 0.0), n.attr("inm")
+    rag = n.m("SUBTRACT", mac[2], .5)
+    zone = n.step(11.0, 1.0, n.add(x, n.mul(rag, 14.0)))
+    track = n.mul(wear, n.step(74.0, 4.0, n.add(x, n.mul(rag, 46.0)))) if wear else n.mul(zone, .5)
+    any_ = n.m("MAXIMUM", W, n.mul(S, .85))
+    wet = n.mul(any_, n.m("MAXIMUM", n.mul(zone, .9), track))
+    col, rough = n.gain(col, n.lerp(1.0, .46, wet)), n.lerp(rough, .13, wet)
+    lane = n.step(.55, .05, wear) if wear else .8            # between the tracks: snow thrown in, then grey slush, then nothing
+    slush = n.mul(S, lane, n.step(20.0, 3.0, n.add(x, n.mul(rag, 34.0))))
+    white = n.step(9.0, 0.0, n.add(x, n.mul(rag, 16.0)))
+    return n.mix(col, n.mix((.30, .305, .32), (.78, .81, .85), white), slush), n.lerp(rough, n.lerp(.35, .62, white), slush)
 
 
 def solid(name):
@@ -323,10 +369,14 @@ def road_light(name, paint=None):
     col = n.gain(col, n.mul(n.lerp(.16, .23, mac[0]), n.lerp(1.12, .62, wear), n.lerp(1.0, .55, oil), n.lerp(.80, 1.2, stk)))
     col = n.mix(col, (.085, .075, .062), n.mul(dust, .45))
     rough = n.add(n.lerp(dat[0], .52, wear), n.mul(oil, -.10), n.mul(stk, -.10))
+    if name == "TL_RoadFlat":
+        n.out(Base_Color=col, Roughness=rough, Normal=n.bump(dat[1], .004), Specular_IOR_Level=.42)
+        return m
     if paint:
         lost = n.add(n.mul(n.attr("paint_wear"), .5), n.mul(n.m("SUBTRACT", mac[1], .5), .8), n.mul(dat[1], .25))
         keep = n.step(.62, .46, lost)
         col, rough = n.mix(col, n.gain(paint, n.mul(n.lerp(.62, 1.0, mac[0]), n.lerp(1.0, .72, wear))), keep), n.lerp(rough, .55, keep)
+    col, rough = _carried(n, col, rough, mac, wear)
     n.out(Base_Color=col, Roughness=rough, Normal=n.bump(dat[1], .004), Specular_IOR_Level=.42)
     return m
 
@@ -363,7 +413,7 @@ class Lookup(dict):
     def get(self, k, default=None):
         if k in self:
             return self[k]
-        if k in RENAME or k.startswith(("TL_", "Sign")):
+        if k in RENAME or k.startswith(("TL_", "TO_", "Sign")):
             return material(RENAME.get(k, k))
         return default
 
@@ -371,6 +421,11 @@ class Lookup(dict):
 # ------------------------------------------------------------------ after build_road
 SWAP = dict(AsphaltDark="TL_Road", AsphaltWorn="TL_Road", AsphaltCoarse="TL_Road", PatchAsphalt="TL_Road", Concrete="TL_Road", Gutter="TL_Ground", Kerb="TL_Ground",
             Path="TL_Ground", Verge="TL_Ground", PaintWhite="TL_PaintWhite", PaintYellow="TL_PaintYellow")
+
+
+def _inside(surf, t, s):
+    a, b = s - t["s0"], t["s1"] - s
+    return a if t["role"] == "link_out" else b if t["role"] == "link_in" else np.minimum(a, b)
 
 
 def light_road(surf, objs, origin=(0, 0, 0)):
@@ -399,6 +454,25 @@ def light_road(surf, objs, origin=(0, 0, 0)):
                 me.materials.append(material(SWAP[k]))
                 mi[sel] = len(me.materials) - 1
         me.polygons.foreach_set("material_index", mi)
+        co = np.empty(nv * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        V = co.reshape(-1, 3) @ np.array(ob.matrix_world)[:3, :3].T + np.array(ob.matrix_world)[:3, 3] + np.asarray(origin, float)
+        sv = surf.project(V[:, 0], V[:, 1])[0]
+        inm = np.max([_inside(surf, t, sv) for t in surf.seg.tunnels], 0)
+        me.attributes.new("inm", "FLOAT", "POINT").data.foreach_set("value", np.clip(inm, -90, 900).astype(np.float32))
+        at = {}
+        for k in ("cover", "wet", "wear"):
+            if k in me.attributes:
+                at[k] = np.empty(nv, np.float32)
+                me.attributes[k].data.foreach_get("value", at[k])
+        if "cover" in at:                                    # the road stays wet or snowy right up to the roof
+            me.attributes["cover"].data.foreach_set("value", np.where(inm < .5, 0, at["cover"]).astype(np.float32))
+        if "wet" in at and "wear" in at:                     # dry tyre tracks carried out of an exit
+            for t in surf.seg.tunnels:
+                if t["role"] == "link_in":
+                    o = -_inside(surf, t, sv)
+                    at["wet"] = at["wet"] - np.where(o > 0, 1.1 * at["wear"] * np.exp(-np.maximum(o, 0) / 15), 0)
+            me.attributes["wet"].data.foreach_set("value", np.clip(at["wet"], 0, 1).astype(np.float32))
         rc = np.empty(nv * 3, np.float32)
         me.attributes["rc"].data.foreach_get("vector", rc)
         rc = rc.reshape(-1, 3)
@@ -480,9 +554,10 @@ OUTSIDE = dict(tokyo=((.10, .14, .22), .25), nocturne=((.08, .10, .16), .18), no
                amalfi=((1.0, .86, .62), 4.0), elysium=((.70, .90, .62), 2.0), miami=((.90, .92, .95), 4.0), dubai=((1.0, .84, .60), 4.0), newyork=((.42, .50, .66), 1.0))
 
 
-def build_link(surf, origin=(0, 0, 0), collection=None, materials=None, continuation=True, light_scale=1.0, next_surf=None, outside=None, **kw):
+def build_link(surf, origin=(0, 0, 0), collection=None, materials=None, continuation=True, light_scale=1.0, next_surf=None, outside=None, mouth=None, **kw):
     """build_road for a segment that ends or starts in a themed link tunnel, plus lights, fans and what is visible past the join.
-    next_surf: Surface of the neighbour's own link segment; without it a plain straight one is made. Returns {name: object}."""
+    next_surf: Surface of the neighbour's own link segment; without it a plain straight one is made. mouth: dict of build_mouth options ({} = the place's default) or None.
+    Returns {name: object}."""
     col = collection or bpy.context.scene.collection
     org = np.asarray(origin, float)
     for t in surf.seg.tunnels:
@@ -496,6 +571,44 @@ def build_link(surf, origin=(0, 0, 0), collection=None, materials=None, continua
             out[o.name] = o
         if continuation and t["role"] != "internal":
             out.update(_beyond(surf, t, org, col, light_scale, next_surf, outside))
+        if mouth is not None:
+            out.update(build_mouth(surf, t, origin=origin, collection=col, **mouth)[0])
+    rb.set_state(kw.get("state", "dry"))                     # the materials made here follow the same weather
+    return out
+
+
+def build_mouth(surf, t, origin=(0, 0, 0), collection=None, materials=None, vegetation=None, **opt):
+    """Surround of one tunnel mouth. opt: see tunnel_mouth.Mouth (kind, reach, width, ground, snow, sand, seed).
+    vegetation: a vegetation.Library. Returns ({name: object}, hooks)."""
+    col, org = collection or bpy.context.scene.collection, np.asarray(origin, float)
+    k = tunnel_mouth.Mouth(surf, t, materials=materials, **opt)
+    o0 = surf.point(k.s0, 0.0)
+    nm = f"W992_{surf.seg.id}_{t['id']}_mouth"
+    me = rb.to_mesh(nm, k.mesh(), (rb.R0, 0.0), o0, lambda q: Lookup().get(q) or material(q), 42.0)
+    ob = bpy.data.objects.new(nm, me)
+    ob.matrix_world = Matrix.Translation(o0 - org)
+    col.objects.link(ob)
+    out, h = {ob.name: ob}, k.hooks()
+    if vegetation is not None:
+        for o in vegetation.place(plants(k, h, org), name=nm + "_plants"):
+            out[o.name] = o
+    return out, h
+
+
+def plants(k, hooks, origin=(0, 0, 0), density=1.0):
+    """vegetation.Placements for the kit's own crest, foot and tree points."""
+    import vegetation as veg
+    out = veg.Placements()
+    for where, mix in k.P.get("plants", {}).items():
+        P, N = hooks["plants"][where]
+        g = tt.rng("mix", where, k.seed)
+        P = P[g.random(len(P)) < density] - np.asarray(origin, float)
+        if not len(P):
+            continue
+        names = np.array(list(mix), dtype=object)
+        w = np.array(list(mix.values()), float)
+        sp = names[g.choice(len(names), len(P), p=w / w.sum())]
+        out = out + veg.Placements(sp, g.integers(0, 3, len(P)), P, g.uniform(0, 6.28, len(P)), g.uniform(.6, 1.15, len(P)), g.uniform(0, .10, len(P)), g.uniform(0, 6.28, len(P)))
     return out
 
 

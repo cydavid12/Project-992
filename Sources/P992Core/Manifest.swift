@@ -163,14 +163,16 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
     public var stops: [FrameInterval]
     /// Loop: sky and date this picture belongs to. Nil plays always.
     public var gate: SkyGate?
+    /// Where the sun is in view, for the live flare. Empty: no flare.
+    public var sun: [SunMark]
 
     public init(id: String, kind: SegmentKind, recipe: String, media: MediaSource, frameRate: Rational = .fps30, frameCount: Int,
                 seam: String? = nil, weather: [WeatherKind] = [], lightBands: [LightBand] = [], layers: CompositeLayers = .none,
-                event: EventSpec? = nil, stops: [FrameInterval] = [], gate: SkyGate? = nil) {
+                event: EventSpec? = nil, stops: [FrameInterval] = [], gate: SkyGate? = nil, sun: [SunMark] = []) {
         self.id = id; self.kind = kind; self.recipe = recipe; self.media = media
         self.frameRate = frameRate; self.frameCount = frameCount; self.seam = seam
         self.weather = weather; self.lightBands = lightBands; self.layers = layers
-        self.event = event; self.stops = stops; self.gate = gate
+        self.event = event; self.stops = stops; self.gate = gate; self.sun = sun
     }
 
     public init(from decoder: Decoder) throws {
@@ -184,7 +186,23 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
                   layers: try c.decodeIfPresent(CompositeLayers.self, forKey: .layers) ?? .none,
                   event: try c.decodeIfPresent(EventSpec.self, forKey: .event),
                   stops: try c.decodeIfPresent([FrameInterval].self, forKey: .stops) ?? [],
-                  gate: try c.decodeIfPresent(SkyGate.self, forKey: .gate))
+                  gate: try c.decodeIfPresent(SkyGate.self, forKey: .gate),
+                  sun: try c.decodeIfPresent([SunMark].self, forKey: .sun) ?? [])
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, recipe, media, frameRate, frameCount, seam, weather, lightBands, layers, event, stops, gate, sun
+    }
+
+    /// As synthesized, except that an absent sun is not written: older tools refuse fields they do not know.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(kind, forKey: .kind); try c.encode(recipe, forKey: .recipe)
+        try c.encode(media, forKey: .media); try c.encode(frameRate, forKey: .frameRate); try c.encode(frameCount, forKey: .frameCount)
+        try c.encodeIfPresent(seam, forKey: .seam); try c.encode(weather, forKey: .weather); try c.encode(lightBands, forKey: .lightBands)
+        try c.encode(layers, forKey: .layers); try c.encodeIfPresent(event, forKey: .event); try c.encode(stops, forKey: .stops)
+        try c.encodeIfPresent(gate, forKey: .gate)
+        if !sun.isEmpty { try c.encode(sun, forKey: .sun) }
     }
 
     public var duration: Double {

@@ -4,6 +4,12 @@
 mode=$1; shift; script=$1; shift
 L=${P992_LOCKS:-/tmp/p992-locks}; mkdir -p "$L"
 BL=${BLENDER:-/opt/blender/blender}
+if ! command -v flock >/dev/null 2>&1; then  # macOS has no flock: the setup runs one job after another there, so no queue is needed
+  for b in "${BLENDER:-}" /Applications/Blender.app/Contents/MacOS/Blender "$HOME/Applications/Blender.app/Contents/MacOS/Blender" /opt/blender/blender; do
+    [ -n "$b" ] && [ -x "$b" ] && exec "$b" -b --factory-startup --python-exit-code 1 -P "$script" "$@"
+  done
+  echo "Blender was not found; set BLENDER to its program file" >&2; exit 1
+fi
 if [ "$mode" = heavy ]; then
   exec flock "$L/heavy" "$BL" -b --factory-startup --python-exit-code 1 -t 4 -P "$script" "$@"
 fi

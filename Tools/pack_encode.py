@@ -88,6 +88,33 @@ def find_tools(cache, build=True):
     return ("ffmpeg", ff, probe)
 
 
+def decode(tools, path, first, count, width, height):
+    """Yields `count` pictures from number `first` on, as (luma, chroma) 10-bit code values."""
+    if tools[0] == "apple":
+        cmd = [tools[1], "decode", path, str(first), str(count)]
+    else:
+        cmd = [tools[1], "-hide_banner", "-nostdin", "-v", "error", "-i", path, "-vf", f"select=between(n\\,{first}\\,{first + count - 1})", "-fps_mode", "passthrough",
+               "-frames:v", str(count), "-pix_fmt", "p010le", "-f", "rawvideo", "-"]
+    size, p = width * height * 3, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for n in range(count):
+            data = p.stdout.read(size)
+            if len(data) != size:
+                p.kill()
+                raise PrepError(f"{os.path.basename(path)}: picture {first + n} cannot be read: {p.stderr.read().decode(errors='replace').strip()[:300]}")
+            yield split(data, width, height)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        p.communicate()
+
+
+def split(data, width, height):
+    """P010 bytes to (luma, chroma) code values."""
+    a = np.frombuffer(data, "<u2") >> 6
+    return a[:width * height].reshape(height, width), a[width * height:].reshape(height // 2, width // 2, 2)
+
+
 class Encoder:
     """One encoder process. Write pictures in order, then finish()."""
 

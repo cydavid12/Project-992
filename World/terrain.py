@@ -228,13 +228,14 @@ class Terrain:
             up = zr + .15 + hi
             dn = zr - .10 - np.maximum(o - .7 + .4 * soil * jag, 0) * R.fill
             zc = np.maximum(smin(z, up, .8), dn)
-            cutting = smooth(.3, 2.0, z - up); out["cut"] = np.maximum(out["cut"], np.where(o > 1.6, cutting * smooth(1.6, 3.2, o), 0) * ~(tun | bri))
+            under = bri * smooth(36 + 1.5 * R.drop, 10 + R.drop, o)            # 1 below and beside a deck, 0 for hills that merely share its stations
+            cutting = smooth(.3, 2.0, z - up); out["cut"] = np.maximum(out["cut"], np.where(o > 1.6, cutting * smooth(1.6, 3.2, o), 0) * ~tun * (1 - under))
             out["wall"] = np.maximum(out["wall"], np.where((o > 0) & (z - up > 25), 1.0, 0))
             bank = self.snow["depth"] * 1.3 * out["snow"] * np.exp(-((o - 1.5) / .75) ** 2) * (1 + .5 * (jag / 2 if full else 0)) if self.snow and self.snow["clear"] else 0
             prof = zr - .03 - R.ditch * smooth(.1, 1.1, o) * smooth(2.7, 1.5, o) * (0 if self.snow else 1) + bank + .03 * smooth(.1, .8, o) * (jag if full else 0)
             w = smooth(1.4, 3.0, o); zn = prof * (1 - w) + zc * w
             zn = np.where(o < 0, zr - .03 - (R.clear - .03) * smooth(-.05, -.45, o), zn)
-            zn = np.where(bri, np.minimum(z, zr - R.drop + .6 * np.maximum(o, 0)), zn)
+            zn = np.where(bri, np.minimum(z, zr - R.drop + .6 * np.maximum(o, 0)) * under + smin(z, up, .8) * (1 - under), zn)
             out["hole"] |= tun & (o < .6) & (z < zr + R.tall)
             z = np.where(tun, z, zn)
             if self.snow and self.snow["clear"]:
@@ -372,20 +373,26 @@ class Terrain:
             out.append(self.far_ring(collection, name + "_far", far, band, laps, origin, far_period))
         return out
 
-    def far_ring(self, collection, name, far, band=2200, laps=(-2, 5), origin=(0, 0, 0), period=60.0, fps=30):
-        import terrain_mat
-        T = Terrain(far, self.style, self.seed + 1); T.snow = self.snow; T.p["waves"] = (90,); x0, y0, x1, y1 = far.bounds
+    def far_ring(self, collection, name, far, band=2200, laps=(-2, 5), origin=(0, 0, 0), period=60.0, fps=30, region=None, texels=4096, eyes=None, sea="auto"):
+        """Eroded far land (terrain_far) with a hole for the near laps. It rides with the car, so its mesh is fine only where the car can see it.
+        region: a key of terrain_far.REGIONS or a dict of changes. sea: water level, None for dry land. eyes: extra (x, y, z) viewpoints at frame 0."""
+        import terrain_far as TF
         g = self.fr                                                    # the hole follows the car, which starts the loop at a = 0
 
         def inside(x, y):
             a, b = g.local(x, y); return np.maximum(np.maximum(a - laps[1] * self.lap, laps[0] * self.lap - a), np.abs(b) - band * .84)
-        tg = lambda x, y, r: np.where(inside(x, y) - r < 3000, 64.0, 128.0)
-        root = 128.0; keep = lambda x, y, r: inside(x, y) > -300 - r
-        a, b, size, F = adaptive_grid(Frame(), x0, y0, root, int((x1 - x0) // root), int((y1 - y0) // root), tg, 2, keep=keep)
-        e = T._eval(a, b); q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6
-        md = MeshData(np.c_[a, b, e["z"]], F, {}, np.c_[a, b]); md.attrs = T._masks(a, b, e, md.normals()[:, 2])
-        md.faces = [f[(inside(a, b)[f] > -300).any(1)] for f in md.faces]
-        ob = md.build(collection, name, terrain_mat.material(self.style), origin)
+
+        def edge(X, Y):                                                # the rim dips under the near land
+            q = inside(X, Y); w = smooth(700, 50, q); lo = np.full(X.shape, 1e9); k = (w > 0) & (q > -900); lo[k] = self._macro(X[k], Y[k]) - 60; return w, lo
+        if self.roads:
+            r = self.roads[0]; st = np.array([0., -.25 * r.L, .25 * r.L]); E = np.stack([np.interp(st, r.st, r.p[:, k]) for k in range(3)], 1) + [0, 0, 3]
+        else:
+            x, y = g.world(np.array([0., -200., 200.]), np.zeros(3)); E = np.c_[x, y, self._macro(x, y) + 3]
+        if eyes is not None:
+            E = np.r_[E, np.asarray(eyes, float).reshape(-1, 3)]
+        key = repr([band, tuple(laps), np.round(self.step, 2).tolist(), np.round(self.fr.o, 2).tolist(), round(float(self.f.z.sum()), 1)])
+        f = TF.bake(far, self.style, region, self.seed + 1, self.snow, TF.sea_level(far, self.style, sea), E, texels, inside, edge, key=key)
+        ob = MeshData(f.verts, f.faces).build(collection, name, TF.material(f, origin), origin)
         for i in range(2):                                            # rides along by exactly one lap per loop
             fc = ob.driver_add("location", i); fc.driver.expression = f"{float(origin[i])!r}+{float(self.step[i])!r}*(frame/{period * fps!r}%1)"
         return ob

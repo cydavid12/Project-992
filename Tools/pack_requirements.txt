@@ -1,0 +1,9 @@
+# Helper packages for the preparation scripts, installed by Tools/setup-mac.sh into cache/python and nowhere else.
+# Exact versions; pip refuses any file whose SHA-256 is not listed. Both are for Python 3.13, the version inside Blender 5.1.
+# First hash: Apple chips. Second hash: Linux x86-64, used by the tests.
+pillow==13.0.0 \
+    --hash=sha256:f11a3c1358bb3c68012a7b1f41b223c3db9f7bfde90b481df028cfe1c3363313 \
+    --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582
+scipy==1.18.1 \
+    --hash=sha256:ea324d9dd34c38bfb9bec8ca4d1b407db97dbb74029f566b8e322b1b6fe56fe6 \
+    --hash=sha256:fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9

@@ -218,3 +218,44 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Heroes to redo: holo_fish (flat cut-out), ledge_watcher (mannequin), colossus (blocky), falcon (smear), dragon and glider tiny and faint. Acrobat, whales, orcas, bats, birds usable at distance.
 - Tunnels: thin black slit from road_mesh.py where an oncoming lane closes (swiss-alps link): unowned, fix.
 - Render tool: event kind no longer blocks base tracks. Its events (patch and branch rendering) are NOT built: next package.
+
+## 21:32 UTC: RENDER COST WARNING
+- Swiss Alps measured 667-887 s per 1280x832 frame at 48 samples on 4 cloud cores, 6.3 GB. The 8 s/frame assumption for 2560x1664 on the Mac is NOT credible for these scenes; without savings the render would take weeks. lib/speed (cloud) must find a 15x or greater saving. The user's Mac chip is unknown: asked.
+- loc/swiss-alps first version merged; second pass started in the same session.
+- 21:38 UTC: Tokyo loop and Motion (12 s halves) handed back and saved; 1.9 s moving test viewed: motion, blur and interpolation convincing at 640x416; rain verdict open. Tokyo continues in the cloud on loc/tokyo (scene.py, links, memory, photoreal pass).
+- 21:42 UTC: lib/supercars merged; classic racer acceptable at distance, the four modern designs look toy-like: redesign started on lib/supercars2 (with damage and spin-out).
+- 21:47 UTC: Norway first version merged (loop seam 0.68/255). Verdict: composition good, not photoreal: striped aurora, clay-like far peaks, tiny village. Second pass on loc/norway2. Shared faults (headlamp light, NaN past segment end, lane slit, bridge trench, far-ring aliasing, sky fetch, aurora) go to a local worker owning World/road*, terrain*, sky*, Vehicle/lights*, setup-worker.sh.
+- Cloud sessions may decline scope changes sent by message; start a fresh session with a full brief for second passes.
+- 21:52 UTC: lib/people2 merged. Verdict: convincing at night and in rain from about 10 m; in daylight use beyond about 15 m or in motion blur (stiff hands, spiky loose hair, plain faces close up). Seeds changed: scenes with hand-picked seeds need a look.
+- 21:55 UTC: Dubai first hero viewed (loc/dubai, session still working): the most photographic city so far; use it as the reference for light, haze, traffic density and motion blur. Minor: right tower base has large plain cream panels, road a little too smooth.
+- 21:58 UTC: tunnel mouths merged (World/tunnel_mouth.py): rock_cut, hillside, dune, street, sea_wall kits, exposure curve, weather thinning. Viewed: good; Alps, Dubai, Nocturne, New York best; Tokyo and Miami side walls plain. Every location's second pass must use them (TUNNEL_API.md, "Mouths") and render the exposure change, which was only checked by numbers.
+
+## 22:03 UTC
+- w26 vegetation done (sheet viewed): spruce roadside, snowy forest, palms and cypress slope good; lawn patchy, close verge fair; memory 3.6 GB for a dense forest road, over target. Run World/vegetation_setup.sh once per machine (script not yet proven from empty).
+- All five shared library jobs are finished. Second passes running: buildings2, traffic2, supercars2, showpieces, craft; local: events in the render tool, shared faults.
+- 22:08 UTC: user: "create every feature". lib/appfeatures (cloud) owns MacApp (not build.sh), Sources/P992Core and tests: trip log, drive modes, photo mode, looks, lens effects, parallax, corner display, shortcuts, screen saver, second display, ambience timer. All live in the app, no extra footage.
+
+## 22:15 UTC
+- loc/dubai first version merged and viewed: best city so far; tunnel mouth and street stills also strong. Memory over budget: 6.6-7.0 GB loop, 8.9 GB arrival, 8.5 GB hero; the car itself is most of it (about 4 GB+): the car needs a lighter chase version. Added a stray profiler wheel to the repository root: removed, *.whl now ignored.
+- Second pass list for Dubai: memory, plain pale tower upper right, too-clean paving, plain cabinet, dust on car, spec events (metro is in; jet-wing flyer, fountain, sandstorm later), new tunnel mouths and themed links.
+- 22:20 UTC: started lib/ambient (living-world details, camera look), lib/chasecar (light chase version of the Porsche), lib/heroes2, loc/dubai2.
+- 22:26 UTC: loc/iceland first version merged (seam 0.17/255, 449-609 s per 1280x832 frame, 5.95 GB). Verdict: mood excellent; basalt cliff looks like battlements, far mountains cut-out, surf flat. Second pass on loc/iceland2.
+
+## 22:36 UTC
+- Shared faults fixed at source (list in Shared/LOCATION_WORKER.md); no location re-rendered with them yet. Far peaks still clay-like: needs rock structure in World/terrain (next shared job).
+- Render tool with events done: one command Tools/setup-mac.sh; the user was given `--check` as an optional trial (app build + timing).
+- 22:42 UTC: lib/buildings2 merged: clear gains (shops, theatre, station, Miami and Amalfi clutter); Alps and Miami wear still mild. Elysium first hero viewed (session still working): floating masses, waterfall and light very strong; weak: cloud sea too solid like snow, left verge flat, far layer banded, cascade foam streaks coarse.
+- 22:47 UTC: user: 'real stores and locations looking insane'. lib/stores (cloud): hero stores with full interiors, landmark pieces from checked facts, optional local sign override (cache/signs, never committed). Real brands stay out: the brief asks for original lettering and the repository is public; the user was told.
+
+## 22:45 UTC: PLAN LIMIT WAS HIT at about 22:04 UTC (window 17:40-22:40). Every worker stopped mid-task; work on branches is saved.
+- Resumed at 22:45 by message in the same sessions: all location sessions, second passes, libraries in progress, and the local far-mountain worker. Next reset is about 03:40 UTC.
+- At full swarm the window lasted about two hours of the five. Expect the same again.
+- 22:50 UTC: lib/showpieces merged (27 events; weakest: forest pulse, floating rock, heat lightning, sandstorm). lib/craft session blocked: needs the user's yes in that session, or a fresh session if the user agrees.
+- 22:55 UTC: lib/traffic2 merged (26 kinds, two-wheelers with riders; seeds give different mixes: locations re-check). Bug: World/people coat shows black patches at about 6 m under an umbrella.
+- 23:00 UTC: loc/miami first version merged (joins 0.11-0.47/255). Verdict: good composition, reads as a clean video game in full sun; memory 12.5 GB (must be under 6). Second pass on loc/miami2. Needs python3 Locations/miami/fetch_assets.py.
+- 23:05 UTC: lib/appfeatures merged (ten app features; core 44, host 39 tests on Linux; Mac parts uncompiled). Needed elsewhere: optional segment field sun in schema and pack_common; build.sh must make App Intents metadata; depth layer and motion track in packs; screen saver script never run.
+- 23:12 UTC: loc/elysium first version merged (seam 0.32/255; 10.65 GB peak). Rock tunnel mouth is the best mouth so far. Weak: cloud sea like snow, far masses flat, verge blurry, departure does not end dark. Second pass on loc/elysium2. User asked about 4K: target stays 2560x1664 until the user names the Mac and screen; scenes are resolution-independent.
+- USER REQUIREMENT 23:14 UTC: the picture must never look pixelated. Rules: final video matches the screen's native pixel size (ask which Mac/screen; default 2560x1664), never enlarged by the app beyond its size; no visible compression blocks or banding (10-bit HEVC at a generous bitrate, checked on dark rainy scenes and skies); no jagged edges or noise crawl; any upscaling from lib/speed must pass a side-by-side at 100% zoom or it is not used. Pipeline: read the main display's size at setup and render at that size.
+
+## 23:15 UTC: LARGE SHARED SAVING
+- apply_haze made every hazed triangle a light source. Found by the Dubai session; fixed at source by the coordinator and measured: 2.25M-quad test, peak 4.08 to 2.64 GB, 38.9 to 15.6 s, mean picture difference 0.30/255. Re-measure every location's memory and time; the render estimate improves.

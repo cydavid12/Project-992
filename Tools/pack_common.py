@@ -9,6 +9,7 @@ import re
 import sys
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PACKAGES = os.path.join(PROJECT, "cache", "python")  # Pillow and SciPy for the preparation scripts; see pack_requirements.txt
 SCHEMA_VERSION = 2  # Shared/schema/manifest.schema.json; the Swift ManifestValidator is authoritative
 UNITS = {"length": "m", "time": "s", "angle": "rad", "color": "linear", "axes": "x-right,y-forward,z-up"}
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
@@ -153,6 +154,65 @@ def resolve_relative(rel, root):
     if not inside(full, root):
         raise PrepError(f"path leaves its folder: {rel!r}")
     return full
+
+
+# ---------- events as a scene declares them (Tools/SCENE_API.md) ----------
+PICTURE = (2560, 1664)        # rectangles are declared in pixels of this picture
+EVENT_GATES = ("hours", "months", "seasons", "moon", "occasion", "minimumGap", "chance", "secret", "unlocks", "requires", "requiresWithin")
+EVENT_KEYS = {"id", "form", "kind", "rarity", "tags", "sound", "enabled", "weather", "light", "note", *EVENT_GATES}
+FORM_KEYS = {"patch": {"f0", "f1", "rect", "feather"}, "branch": {"exitFrame", "frames", "motion", "max_speed"}}
+PICTURE_KEYS = ("form", "f0", "f1", "exitFrame", "frames", "motion", "max_speed")  # another value here needs other pictures
+
+
+def event_segment(e, loop, scene, frames, rect=None, feather=None):
+    """Manifest segment of a declared event, without its media. `loop` is the base loop's segment."""
+    ev = {"form": e.get("form"), "loop": loop["id"], "kind": e.get("kind", "ordinary"), "rarity": e.get("rarity", "rare" if e.get("kind") == "rare" else "common"), "tags": e.get("tags", [])}
+    ev.update({k: e[k] for k in (*EVENT_GATES, "sound") if k in e})
+    if e.get("form") == "branch":
+        ev.update(exitFrame=e.get("exitFrame"), rejoinFrame=(e.get("exitFrame", 0) + frames) % loop["frameCount"])
+    else:
+        r = rect or e.get("rect")
+        ev.update(f0=e.get("f0"), f1=e.get("f1"), rect=dict(zip(("x", "y", "width", "height"), r)) if isinstance(r, (list, tuple)) and len(r) == 4 else r,
+                  feather=e.get("feather") if feather is None else feather)
+    return {"id": e.get("id"), "kind": "event", "frameRate": loop["frameRate"], "frameCount": frames, "media": {"status": "missing"}, "layers": {},
+            "weather": e.get("weather", scene.get("weather", [])), "lightBands": e.get("light", scene.get("light", [])), "event": ev}
+
+
+def event_problems(events, scene, loop_frames=1800, stops=()):
+    """What is wrong with a scene's list of events, checked with the manifest's own rules."""
+    if not isinstance(events, list) or not all(isinstance(e, dict) for e in events):
+        return ["events must be a list of objects"]
+    out, ids = [], [e.get("id") for e in events]
+    loop = {"id": "loop", "frameCount": loop_frames, "frameRate": {"num": 30, "den": 1}, "media": {"width": PICTURE[0], "height": PICTURE[1]}, "stops": list(stops)}
+    for e in events:
+        name, form = e.get("id"), e.get("form")
+        if not (isinstance(name, str) and SEGMENT_ID.match(name) and name.strip(".")) or name in BASE_KINDS or ids.count(name) > 1:
+            out.append(f"event id {name!r} must be unique, use a-z 0-9 . - and not be a base clip")
+            continue
+        if form not in FORM_KEYS:
+            out.append(f"event {name}: form is patch or branch")
+            continue
+        odd = set(e) - EVENT_KEYS - FORM_KEYS[form]
+        frames = e.get("frames") if form == "branch" else (e["f1"] - e["f0"] if _whole(e.get("f0")) and _whole(e.get("f1")) else None)
+        if odd:
+            out.append(f"event {name}: unknown key {', '.join(sorted(odd))}")
+        elif form == "branch" and not (_whole(frames) and _whole(e.get("exitFrame")) and isinstance(e.get("motion"), (dict, list))):
+            out.append(f"event {name}: a branch needs exitFrame, frames and motion")
+        elif form == "patch" and frames is None:
+            out.append(f"event {name}: a patch needs f0 and f1")
+        elif form == "patch" and not frames >= 9:
+            out.append(f"event {name}: a patch needs at least 9 frames, the first and last three without the event")
+        elif form == "patch" and not (_whole(e.get("feather")) and e["feather"] >= 16):
+            out.append(f"event {name}: feather must be at least 16")
+        elif form == "patch" and isinstance(e.get("rect"), list) and len(e["rect"]) == 4 and min(e["rect"][2:]) < 160:
+            out.append(f"event {name}: rect must be at least 160 x 160, small pictures are not safe for the Mac's video encoder")
+        elif not isinstance(e.get("enabled", True), bool):
+            out.append(f"event {name}: enabled is true or false")
+        elif problem := _event_problem(event_segment(e, loop, scene, frames), {"loop": loop}):
+            out.append(f"event {name}: {problem}")
+        elif any(x not in known for k, known in (("weather", WEATHER), ("light", LIGHT_BANDS)) for x in e.get(k, [])):
+            out.append(f"event {name}: unknown weather or light")
+    return out
 
 
 # ---------- manifest schema 2 ----------
