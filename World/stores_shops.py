@@ -79,7 +79,7 @@ def lightbox(f, name, z, w, x=0.0, emit=2.6, d=.22, y=-.07, side=DARK, watts=60,
     W, H = size(name)
     h = h or H * w / W
     f.box(x - w / 2 - .02, x + w / 2 + .02, y - d, y, z - h / 2 - .02, z + h / 2 + .02, side, .008)
-    f.sign(name, x, y - d - .003, z, w, emit=emit, h=h)
+    f.sign(name, x, y - d - .003, z, w, emit=emit * .42, h=h)
     f.lamp(x, y - d - .05, z, kelvin, watts, (w * .9, h * .8), (0, -1, -.75), 170)
     return h
 
@@ -105,7 +105,7 @@ def awning(f, w, z, d=1.3, drop=.55, col=C(18, 84, 52, rough=.8, k="out"), name=
         f.lamp(0, y - d * .5, z - drop + .05, 3500, lamp, (w * .8, .1), (0, -.1, -1), 170)
 
 
-def neon(f, name, x, z, w=None, y=.13, emit=14, watts=4, col=(1, .25, .15)):
+def neon(f, name, x, z, w=None, y=.13, emit=4.5, watts=4, col=(1, .25, .15)):
     f.sign(name, x, y, z, w, emit=emit)
     f.sign(name, x, y + .002, z, w, emit=emit)
     f.lamp(x, y - .10, z, col, watts, (.4, .2), (0, -1, 0), 160)
@@ -241,7 +241,7 @@ def ramen(f, w, d, h):
     f.box(1.0, 2.45, 1.5, 6.0, 2.0, 2.4, STEEL, .02)
     for i, y in enumerate((1.7, 2.45, 3.2)):
         f.lathe([(0, .9), (.27, .9), (.28, 1.36), (.29, 1.37), (.27, 1.37), (.26, 1.30), (0, 1.30)], STEEL, 26, (1.87, y, 0))
-        steam(f, 1.8, y, 1.34, .55, 1.1, i * 1.7)
+        steam(f, 1.6, y, 1.34, .7, 1.2, i * 1.7, 4)
     for i in range(24):
         f.put("bowl", 2.35, 3.9 + .22 * (i % 8), .92 + .055 * (i // 8), 0, 0, (.55, .06, .04))
     f.person(1.15, 1.9, PI / 2 + .3, "wait", hat="none", bag="none")
@@ -250,10 +250,15 @@ def ramen(f, w, d, h):
         f.sign(f"r_slip{i}", 1.0 - .003, 1.65 + i * .20, 2.2, .13, PI / 2 + PI)
     f.sign("r_menu", -w / 2 + .11, 2.6, 1.75, .8, PI / 2)
     f.sign("r_photo", -w / 2 + .11, 3.7, 1.75, .6, PI / 2)
-    pendants(f, (-.55,), 1.7, 1.95, 2700, 16, C(150, 26, 22, rough=.4), .17, h)
-    pendants(f, (-.55,), 3.2, 1.95, 2700, 16, C(150, 26, 22, rough=.4), .17, h)
-    pendants(f, (-.55,), 4.7, 1.95, 2700, 16, C(150, 26, 22, rough=.4), .17, h)
-    f.lamp(1.6, 3.5, 1.98, 4000, 60, (.4, 3.6))
+    pendants(f, (-.55,), 1.7, 1.95, 2700, 45, C(150, 26, 22, rough=.4), .17, h)
+    pendants(f, (-.55,), 3.2, 1.95, 2700, 45, C(150, 26, 22, rough=.4), .17, h)
+    pendants(f, (-.55,), 4.7, 1.95, 2700, 45, C(150, 26, 22, rough=.4), .17, h)
+    f.lamp(1.6, 3.5, 1.98, 4000, 130, (.4, 3.6))
+    f.lamp(-1.2, 3.4, h - .05, 2700, 110, (1.6, 4.5))
+    for i in range(6):                                                     # sake bottles and jars on a wall shelf, seen from the street
+        f.box(-w / 2 + .10, -w / 2 + .32, 4.4, 6.6, 1.25 + (i % 2) * .45, 1.28 + (i % 2) * .45, dark) if i < 2 else None
+    for i in range(18):
+        f.put("glassbottle", -w / 2 + .21, 4.5 + (i % 9) * .24, 1.28 + (i // 9) * .45, PI / 2, 24 + i % 8, (.03, .05, .02), 1.15)
     # ticket machine, lantern, menu, crates outside
     f.box(1.98, 2.36, -.42, -.07, .1, 1.62, C(226, 226, 220, rough=.35), .012)
     for i in range(20):
@@ -271,7 +276,7 @@ def ramen(f, w, d, h):
             f.cyl(-2.42, -.36, z0, z1, .115, BLACK, 20)
         f.box(-2.44, -2.40, -.38, .0, 2.26, 2.30, BLACK)
         f.lamp(-2.42, -.62, 1.8, (1, .22, .10), 10, (.3, .5), (0, -1, -.3), 170)
-    f.sign("r_menu", -1.25, -.075, 1.55, .62, back=.03)
+    f.sign("r_menu", -.72, -.075, .40, .44, back=.03)
     f.sign("r_open", 1.86, -.02, 1.62, .22)
     for i in range(3):
         f.put("crate", -2.2, -.35, .165 * i, 1.57, 0, (1, 1, 1), .85)
@@ -306,8 +311,8 @@ def arcade(f, w, d, h):
             m.quad((0, .01, 1.35), 1.04, 1.1, "vitrine")
             for s in (-1, 1):
                 m.quad((s * .54, .475, 1.35), .9, 1.1, "vitrine", s * PI / 2)
-            m.quad((0, .945, 1.35), 1.0, 1.1, C(236, 240, 250, emit=.9))
-            m.sign("a_ufo", 0, -.004, 2.01, 1.06, emit=3.0)
+            m.quad((0, .945, 1.35), 1.0, 1.1, C(236, 240, 250, emit=.25))
+            m.sign("a_ufo", 0, -.004, 2.01, 1.06, emit=1.3)
             m.box(-.5, .5, .05, .9, 1.88, 1.898, C(250, 250, 255, emit=8))
             m.box(-.42, .42, -.20, .0, .74, .82, C(40, 40, 46, rough=.3), .01)
             for a, c in ((-.2, C(250, 60, 40, emit=4)), (0, C(60, 200, 90, emit=4))):
@@ -322,7 +327,7 @@ def arcade(f, w, d, h):
             for q in range(26):
                 lay = q // 12
                 m.put("plush", r.uniform(-.40, .40), r.uniform(.15, .85), .80 + lay * .11, r.uniform(-1, 1), 0, c if q % 2 else c2, r.uniform(.85, 1.15), pitch=r.uniform(-.5, .5), roll=r.uniform(-.5, .5))
-            m.lamp(0, .45, 1.86, 5000, 7, (.8, .7))
+            m.lamp(0, .45, 1.86, 5000, 2.6, (.8, .7))
             m.lamp(0, -.02, 2.0, (1, .35, .6), 4, (.9, .15), (0, -1, -.4), 160)
             f.fit(m, x, y, .02, 0)
             k += 1
@@ -411,8 +416,9 @@ def deli(f, w, d, h):
         f.fit(fridge(1.5, 2.1, .75, ("beer", "soda", "drink", "soda", "beer"), f"b{i}", 2, BLACK, 5, (4, 5)), w / 2 - .86, 2.4 + i * 1.53, .02, -PI / 2)
     for i in range(3):
         f.fit(fridge(1.5, 2.1, .75, ("soda", "drink", "beer"), f"c{i}", 2, BLACK, 5, (4, 5)), -1.5 + i * 1.53, d - .85, .02)
-    f.fit(shelves(2.6, .9, .35, (.12, .45), ("snack", "soda"), 9, None), 1.7, .16, .5)
-    f.fit(shelves(1.9, .9, .35, (.12, .45), ("dry", "tin"), 10, None), -2.1, .16, .5)
+    f.fit(shelves(2.6, .80, .35, (.10, .36, .62), ("snack", "soda", "tin"), 9, None), 1.7, .16, .5)
+    f.lamp(0, .13, 2.6, 4000, 30, (5.6, .05), (0, .12, -1), 170)
+    f.fit(shelves(1.9, .80, .35, (.10, .36, .62), ("dry", "jar", "tin"), 10, None), -2.1, .16, .5)
     neon(f, "n_open", 2.75, 2.05, .62)
     neon(f, "n_beer", 1.1, 2.05, .8, col=(.2, .8, 1))
     neon(f, "n_deli", -2.1, 2.05, 1.0, col=(1, .5, .1))
@@ -438,7 +444,7 @@ def diner(f, w, d, h):
         f.tube([(-w / 2, -.075, z), (w / 2, -.075, z)], .035, STEEL, 8)
     f.box(-w / 2, w / 2, -.085, -.07, .60, .72, C(186, 24, 30, rough=.18, k="out"))
     lightbox(f, "diner", 3.5, 5.8, emit=1.5, y=-.07, side=STEEL, watts=50, kelvin=4000)
-    neon(f, "n_eat", 3.6, 3.52, .5, -.30, 14, 10, (.4, 1, .8))
+    neon(f, "n_eat", 3.6, 3.52, .5, -.30, 4.5, 10, (.4, 1, .8))
     f.box(3.45, 3.75, -.29, -.07, 3.1, 3.94, DARK, .01)
     f.fit(counter(7.6, 1.02, .6, C(230, 226, 214, rough=.12), C(186, 24, 30, rough=.2)), 0, 3.5, .02)
     for i in range(9):
@@ -479,8 +485,8 @@ def diner(f, w, d, h):
     neon(f, "n_diner", -2.55, 2.2, 1.9)
     neon(f, "n_open", 2.5, 2.25, .6)
     f.sign("payment", .35, .035, 1.4, .2)
-    f.fit(planter(.24, .45, "ball", C(60, 62, 64), seed=1), -.95, -.34)
-    f.fit(planter(.24, .45, "ball", C(60, 62, 64), seed=2), .95, -.34)
+    f.fit(planter(.24, .45, "ball", C(60, 62, 64), seed=1), -4.1, -.34)
+    f.fit(planter(.24, .45, "ball", C(60, 62, 64), seed=2), 4.1, -.34)
 
 
 @shop("pizza", 5.0, 7.0, 2.95)
@@ -561,3 +567,179 @@ def newsstand(f, w, d, h):
     f.box(-1.5, 1.5, -.5, -.46, h - .03, h - .01, TUBE)
     f.lamp(0, .3, h - .06, 5000, 34, (3.0, .3), (0, -.25, -1))
     f.lamp(0, -.5, h - .06, 5000, 22, (3.0, .2), (0, .3, -1))
+
+
+@shop("sneaker", 7.6, 8.0, 3.3)
+def sneaker(f, w, d, h):
+    room(f, w, d, h, C(150, 148, 144, rough=.25), C(30, 30, 33, rough=.5), C(24, 24, 26))
+    front(f, w, h, [("glass", 2.7), ("door", 1.3), ("glass", 2.7)], 2.95, BLACK, .25, C(26, 26, 28, rough=.4, k="out"), .1)
+    f.sign("sneaker", 0, -.075, 3.62, 5.6, emit=2.2)
+    f.lamp(0, -.2, 3.6, 5000, 40, (5, .4), (0, -1, -1), 170)
+    pal = [(.80, .78, .74), (.03, .03, .035), (.62, .05, .04), (.04, .12, .45), (.75, .72, .68), (.08, .30, .14), (.85, .40, .06), (.35, .33, .32), (.55, .40, .70), (.10, .45, .50)]
+    r = f.rng
+    for side in (-1, 1):                                                   # shoe walls: single shoes on lit ledges
+        for z in range(6):
+            zz = .55 + z * .38
+            x = side * (w / 2 - .10)
+            a, b = sorted((x, x - side * .30))
+            f.box(a, b, .9, d - .4, zz - .02, zz, C(238, 236, 230, rough=.3))
+            f.box(a, b, .9, d - .4, zz - .032, zz - .021, C(255, 244, 226, emit=5))
+            for i in range(17):
+                f.put("shoe", x - side * .15, 1.15 + i * .37, zz, -side * PI / 2 + PI + r.uniform(-.12, .12), 0, r.choice(pal), 1.05)
+        f.lamp(side * (w / 2 - .7), 4.2, h - .1, 4000, 150, (.3, 6), (side * .8, 0, -1), 140)
+    for z in range(5):
+        zz = .6 + z * .45
+        f.box(-2.6, 2.6, d - .45, d - .12, zz - .02, zz, C(238, 236, 230, rough=.3))
+        for i in range(14):
+            f.put("shoe", -2.4 + i * .37, d - .28, zz, PI / 2 + r.uniform(-.1, .1), 0, r.choice(pal), 1.05)
+    f.sign("sn_drop", 0, d - .47, 2.0, 1.3, emit=2.0, back=.03)
+    for x in (-2.4, 2.4):                                                  # window plinths with the week's pairs
+        for i in range(4):
+            hh = (.35, .7, .5, .9)[i]
+            X = x - .9 + i * .6
+            f.box(X - .2, X + .2, .30, .72, .02, hh, C(236, 234, 230, rough=.35), .006)
+            f.put("shoe", X - .06, .50, hh, .5 * (1 if x < 0 else -1), 0, pal[(i * 3 + int(x)) % 10], 1.15)
+            f.put("shoe", X + .08, .54, hh, .2, 0, pal[(i * 3 + int(x)) % 10], 1.15)
+        tracks(f, 2.4, .35, h - .35, 5, (0, .25, -1), 4000, 16)
+        f.lamp(x, .45, h - .4, 4000, 60, (2.2, .2), (0, .2, -1), 140)
+    for x in (-.9, .9):
+        f.fit(bench(1.5, C(60, 58, 56, rough=.5)), x, 3.8, .02)
+        for i in range(4):
+            f.box(x - .16, x + .16, 4.6, 4.8, .02 + i * .125, .14 + i * .125, C(*[(230, 90, 40), (30, 30, 32), (240, 238, 232)][i % 3], rough=.6), .004)
+    f.fit(rail(1.6, 1.5, 20, 3, [(.02, .02, .025), (.75, .74, .7), (.35, .34, .33), (.5, .05, .04)]), 0, 5.4, .02)
+    f.lamp(0, 3.5, h - .1, 4000, 160, (4, 4))
+    f.person(-.9, 3.2, 1.2, "look")
+    f.person(1.0, 2.2, -1.3, "phone")
+    f.person(2.1, 5.5, .3, "wait", bag="none")
+    neon(f, "n_open", 3.05, 2.5, .5)
+    poster(f, "sn_drop", -3.05, 1.75, .8)
+    soffit(f, w, -.25, 2.945, 6, watts=36, kelvin=4000)
+
+
+@shop("electronics", 6.4, 7.0, 2.95)
+def electronics(f, w, d, h):
+    room(f, w, d, h, C(170, 166, 158, rough=.3, k="tile"), C(232, 230, 222), WHITE)
+    front(f, w, h, [("glass", 2.3), ("door", 1.1), ("glass", 2.3)], 2.7, C(140, 142, 142, rough=.35, metal=.8), .22, C(250, 210, 30, rough=.4, k="out"), .5)
+    lightbox(f, "elec", 3.3, w - .3, emit=2.6, watts=90)
+    r = f.rng
+    for s in (-1, 1):                                                      # crammed glass shelves in both windows
+        for z in range(4):
+            zz = .55 + z * .42
+            f.box(s * 1.75 - 1.15, s * 1.75 + 1.15, .22 + .06 * z, .62, zz - .012, zz, C(200, 220, 216, rough=.05))
+            x = s * 1.75 - 1.08
+            while x < s * 1.75 + 1.05:
+                k = r.choice(["camera", "phone", "phone", "camera", "watch", "box"]) if z else "suitcase"
+                if k == "suitcase":
+                    f.put(k, x + .18, .45, .52, r.uniform(-.2, .2), 0, r.choice([(.02, .02, .025), (.35, .03, .03), (.05, .10, .30), (.5, .5, .5)]), .72)
+                    x += .34
+                else:
+                    f.put(k, x + .05, .34 + .06 * z, zz, r.uniform(-.25, .25), r.randrange(76, 80), {"phone": r.choice([(.10, .35, .75), (.6, .15, .4), (.05, .05, .06), (.7, .6, .2)]), "camera": r.choice([(.02, .02, .022), (.35, .35, .36)])}.get(k, (.6, .6, .6)), 1.1)
+                    f.tile(224 + r.choice((2, 5, 6)), x + .05, .24 + .06 * z, zz + .02, .07, .045, 0, .25)
+                    x += r.uniform(.13, .20)
+        f.box(s * 1.75 - 1.15, s * 1.75 + 1.15, .20, .24, 2.45, 2.48, TUBE)
+        f.lamp(s * 1.75, .24, 2.43, 5000, 26, (2.1, .06), (0, .25, -1), 170)
+    from stores_fit import _monitor
+    for i in range(5):                                                     # wall of screens, all on the same film
+        for z in range(2):
+            f.fit(_monitor(1.05, .62), -2.4 + i * 1.18, d - .14, 1.25 + z * .74)
+            f.sign(f"tv{(i * 2 + z) % 4}", -2.4 + i * 1.18, d - .146, 1.25 + z * .74, 1.01, emit=1.3)
+    f.fit(cased(3.0, 1.0, .6, "jewel", 5, STEEL, 9), -w / 2 + .15 + .6, 3.6, .02, PI / 2)
+    f.fit(till(), -2.0, 5.2, 1.0, PI / 2)
+    f.fit(shelves(4.5, 2.2, .35, (.5, .85, 1.2, 1.55, 1.9), ("box", "dry"), 4, None), w / 2 - .5, 3.8, .02, -PI / 2)
+    panels(f, w, d, h, 2, 3, (1.2, .3), 5000, 130, 7)
+    f.person(-2.75, 3.6, -PI / 2, "wait", bag="none")
+    f.person(-1.2, 3.4, PI / 2, "phone")
+    f.sign("el_unlock", 1.75, .04, 2.56, 1.7)
+    neon(f, "n_open", -.95, 2.42, .5)
+    f.sign("payment", .32, .035, 1.4, .2)
+    f.sign("receipts", -.3, .035, 1.6, .25)
+    f.person(1.9, -.9, PI, "look")
+
+
+@shop("pharmacy", 7.6, 8.0, 3.0)
+def pharmacy(f, w, d, h, night=False):
+    room(f, w, d, h, C(214, 212, 204, rough=.18, k="tile"), C(232, 236, 232), WHITE)
+    fr = C(120, 124, 126, rough=.35, metal=.8) if not night else C(150, 118, 70, rough=.35, metal=.9)
+    front(f, w, h, [("glass", 3.0), ("auto" if not night else "door", 1.6 if not night else 1.1), ("glass", 2.4)], 2.75, fr, .28, C(20, 60, 110, rough=.35, k="out") if not night else C(52, 56, 58, rough=.7, k="out"), .45)
+    lightbox(f, "pharm" if not night else "nightrx", 3.4, 5.8 if not night else 5.2, emit=2.4, watts=70)
+    panels(f, w, d, h, 3, 4, (1.2, .3), 5000 if not night else 4000, 280 if not night else 170, 9)
+    c = (4, 5, 6)
+    for i in range(3):
+        f.fit(gondola(3.6, 1.5, ("box", "care", "box", "dry"), f"p{i}", c), -2.2 + i * 1.9, 3.5, .02, PI / 2)
+    f.fit(counter(5.6, 1.15, .5, OFF, C(20, 60, 110, rough=.4) if not night else C(70, 44, 28, rough=.4, k="wood")), .2, d - 1.9, .02)
+    f.fit(till(), -1.0, d - 1.8, 1.17)
+    f.fit(shelves(6.6, 2.4, .35, (.6, .9, 1.2, 1.5, 1.8, 2.1), ("box",), "rx", None), 0, d - .4, .02)
+    f.person(.6, d - 1.1, 0, "look", bag="none")
+    f.person(-.9, d - 2.6, PI, "wait")
+    f.person(2.6, 2.1, PI - .4, "look")
+    f.fit(shelves(2.8, .8, .35, (.06, .32, .56), ("care", "dry", "box"), 7, None), -1.9, .18, .47)
+    f.fit(shelves(2.2, .8, .35, (.06, .32, .56), ("dry", "care", "box"), 8, None), 2.2, .18, .47)
+    f.lamp(0, .14, 2.65, 5000, 40, (6, .05), (0, .12, -1), 170)
+    neon(f, "n_rx", 2.6, 2.15, .6, col=(.2, 1, .5))
+    if not night:
+        poster(f, "ph_flu", -2.95, 1.75, .6)
+        f.sign("d_atm", 1.35, .045, 1.8, .34)
+    else:
+        neon(f, "n_open", -2.4, 2.2, .62)
+        for i, cc in enumerate(((.02, .25, .10), (.45, .04, .02), (.05, .12, .45))):       # apothecary show globes
+            f.lathe([(0, 0), (.05, .0), (.03, .05), (.02, .10), (.10, .16), (.15, .28), (.13, .40), (.03, .48), (.025, .58), (.045, .60), (0, .66)], C(*[(30, 170, 90), (200, 40, 30), (40, 90, 200)][i], rough=.05, emit=.9), 24, (1.4 + i * .55, .33, 1.29))
+        f.box(1.0, 3.2, .14, .55, 1.24, 1.28, C(70, 44, 28, rough=.4, k="wood"))
+    f.sign("payment", .55, .035, 1.4, .2)
+    f.fit(bin_(), 3.35, -.52)
+
+
+@shop("nightpharmacy", 7.6, 8.0, 3.0)
+def nightpharmacy(f, w, d, h):
+    pharmacy(f, w, d, h, True)
+
+
+@shop("theatre", 9.0, 7.5, 3.6)
+def theatre(f, w, d, h):
+    """Foyer front: brass doors, poster cases, box office, bulb-lit canopy, chandelier and stair behind."""
+    red = C(120, 18, 26, rough=.85, k="fabric")
+    marble = C(196, 184, 166, rough=.12, k="terrazzo")
+    room(f, w, d, h, C(120, 18, 26, rough=.9, k="fabric"), C(206, 180, 130, rough=.5), C(226, 212, 180, rough=.5))
+    front(f, w, h, [("wall", 1.5), ("door", 1.05), ("door", 1.05), ("door", 1.05), ("door", 1.05), ("wall", 1.5)], 2.9, BRASS, .3, C(60, 20, 22, rough=.25, k="out"), .15, marble)
+    f.box(-w / 2 - .1, w / 2 + .1, -2.3, -.05, 3.12, 3.85, C(110, 14, 22, rough=.4, k="out"), .02)
+    f.box(-w / 2 - .12, w / 2 + .12, -2.32, -.05, 3.10, 3.16, BRASS, .01)
+    f.box(-w / 2 - .12, w / 2 + .12, -2.32, -.05, 3.82, 3.88, BRASS, .01)
+    f.sign("theatre", 0, -2.325, 3.49, 5.0, emit=2.2)
+    for i in range(12):                                                    # bulbs under the canopy and along its edge
+        for j in range(4):
+            f.lathe([(0, -.07), (.03, -.05), (.034, -.025), (.018, 0)], C(255, 206, 130, emit=20), 10, (-4.1 + i * .745, -2.0 + j * .56, 3.10))
+    for i in range(38):
+        f.lathe([(0, -.05), (.022, -.03), (.012, 0)], C(255, 206, 130, emit=16), 8, (-4.55 + i * .246, -2.35, 3.16))
+    f.lamp(0, -1.15, 3.02, 2700, 260, (8, 1.8))
+    for s in (-1, 1):
+        f.box(s * 3.72 - .55, s * 3.72 + .55, -.03, .0, .62, 2.36, BRASS, .012)
+        f.sign(("th_play", "th_music")[s > 0], s * 3.72, -.034, 1.49, .98, emit=.9)
+        f.quad((s * 3.72, -.05, 1.49), 1.04, 1.62, "vitrine")
+    f.box(-1.0, 1.0, d - 2.6, d - 2.0, .02, 1.05, C(70, 40, 26, rough=.25, k="wood"), .01)      # box office
+    f.sign("th_box", 0, d - 2.62, 2.45, 1.7, emit=2.0, back=.05)
+    f.box(-1.0, 1.0, d - 2.55, d - 2.53, 2.2, 2.7, C(20, 16, 14))
+    for i in range(9):
+        f.tube([(-.9 + i * .225, d - 2.35, 1.05), (-.9 + i * .225, d - 2.35, 2.2)], .010, BRASS, 6)
+    f.person(0, d - 1.7, 0, "wait", bag="none", hat="none")
+    for s in (-1, 1):                                                      # grand stair on both sides
+        for i in range(9):
+            f.box(s * 2.9 - .9, s * 2.9 + .9, d - 3.4 + i * .30, d, .02 + i * .165, .185 + i * .165, C(130, 20, 28, rough=.9, k="fabric"), .01)
+        f.tube([(s * 1.95, d - 3.4, 1.0), (s * 1.95, d - .8, 2.45)], .035, BRASS, 10)
+        for i in range(9):
+            f.tube([(s * 1.95, d - 3.3 + i * .3, .18 + i * .165), (s * 1.95, d - 3.3 + i * .3, 1.05 + i * .165)], .012, BRASS, 6)
+    for k, (R, z) in enumerate(((.55, 2.75), (.36, 2.98), (.18, 3.18))):     # chandelier
+        for i in range(16 - k * 4):
+            t = i * 2 * PI / (16 - k * 4)
+            f.lathe([(0, -.05), (.014, -.02), (.010, .05), (0, .07)], C(255, 220, 160, emit=18), 7, (R * math.cos(t), 2.6 + R * math.sin(t), z))
+            f.lathe([(0, -.14), (.012, -.10), (0, -.05)], C(230, 236, 240, rough=.03), 6, (R * math.cos(t), 2.6 + R * math.sin(t), z))
+        f.tube([(R * math.cos(t), 2.6 + R * math.sin(t), z - .03) for t in [i * .3491 for i in range(19)]], .012, BRASS, 6, False)
+    f.tube([(0, 2.6, 2.7), (0, 2.6, h)], .02, BRASS, 8)
+    f.lamp(0, 2.6, 3.0, 2700, 260, (3.5, 2.5))
+    f.lamp(0, d - 1.5, h - .1, 2700, 130, (6, 1.0))
+    for x in (-2.35, 2.35):
+        for y in (-.8, -1.7):
+            f.lathe([(0, 0), (.16, 0), (.15, .03), (.025, .05), (.022, .95), (.04, .98), (0, 1.02)], BRASS, 18, (x, y, 0))
+        f.tube([(x, -.8 - .9 * t, .92 - .30 * math.sin(PI * t)) for t in [i / 8 for i in range(9)]], .022, C(120, 18, 30, rough=.8), 8, False)
+    f.person(-1.2, -1.2, 1.3, "chat")
+    f.person(-.35, -1.3, -1.6, "chat")
+    f.person(1.3, 1.6, .2, "look")
+    f.person(1.5, -.9, PI, "phone")

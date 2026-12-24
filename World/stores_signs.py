@@ -43,10 +43,10 @@ def neon(name, w, h, rows, ppm=None, box=None):
         for s, f, b, c, *o in rows:
             B = (b[0] * W, b[1] * H, b[2] * W, b[3] * H)
             text(halo, B, s, f, (*c, 255), sw=max(2, int(H * .012)), stroke=(*c, 255), **(o[0] if o else {}))
-            text(core, B, s, f, (*[min(255, int(v * .5 + 140)) for v in c], 255), sw=0, **(o[0] if o else {}))
+            text(core, B, s, f, (*[min(255, int(v * .8 + 70)) for v in c], 255), sw=0, **(o[0] if o else {}))
         if box:
             for im, k in ((halo, 3), (core, 1)):
-                ImageDraw.Draw(im).rounded_rectangle((W * .02, H * .03, W * .98, H * .97), H * .12, outline=(*(box if im is halo else [min(255, v // 2 + 140) for v in box]), 255), width=max(2, int(H * .012 * k)))
+                ImageDraw.Draw(im).rounded_rectangle((W * .02, H * .03, W * .98, H * .97), H * .12, outline=(*(box if im is halo else [min(255, int(v * .8 + 70)) for v in box]), 255), width=max(2, int(H * .012 * k)))
         return Image.alpha_composite(halo, core)
     sign(name, w, h, ppm)(draw)
 
@@ -235,7 +235,7 @@ menu("ha_board", .6, .85, (34, 38, 36), "Dagens", [("Fiskesuppe", "189,-"), ("Va
 plate("fuel", 7.0, .80, (240, 244, 246), [("HAVBRIS", "geo", (.07, .16, .40, .88), (10, 90, 120), {"track": .10}), ("DØGNÅPENT", "cond", (.76, .32, .94, .70), (10, 90, 120))], ppm=160, extra=lambda im, d, W, H: d.rectangle((0, H * .86, W, H), fill=(240, 120, 40)), shade=1.0)
 plate("fu_price", 1.5, 3.2, (10, 90, 120), [("HAVBRIS", "geo", (.10, .03, .90, .16), W0), ("95", "tall", (.08, .22, .30, .38), W0), ("20,94", "tall", (.36, .22, .94, .38), (255, 190, 60)), ("98", "tall", (.08, .42, .30, .58), W0), ("22,86", "tall", (.36, .42, .94, .58), (255, 190, 60)), ("Diesel", "cond", (.06, .64, .34, .76), W0), ("19,72", "tall", (.36, .62, .94, .78), (255, 190, 60)), ("DØGNÅPENT", "cond", (.12, .86, .88, .95), W0)], ppm=230, shade=1.0)
 for i, s in enumerate(["1", "2", "3", "4"]):
-    plate(f"fu_{i}", .4, .4, W0, [(s, "tall", (.2, .08, .8, .92), (10, 90, 120))])
+    plate(f"fu_{i + 1}", .4, .4, W0, [(s, "tall", (.2, .08, .8, .92), (10, 90, 120))])
 plate("fu_shop", 2.6, .4, (240, 120, 40), [("KAFFE  •  POLSER  •  BOLLER", "cond", (.05, .18, .95, .82), W0)], ppm=240)
 
 
@@ -263,3 +263,17 @@ def _pay(W, H):
         d.rectangle((x + 6, y + 10, x + W / 3 - 14, y + 16), fill=(255, 255, 255, 200))
         d.ellipse((x + W / 3 - 26, y + H / 2 - 26, x + W / 3 - 12, y + H / 2 - 12), fill=(255, 255, 255, 160))
     return im
+
+
+for _i in range(4):                                                        # what the television wall shows
+    def _tv(W, H, i=_i):
+        import math
+        rng = random.Random(40 + i)
+        im = grad(W, H, [(20, 90, 190), (240, 130, 60), (30, 60, 90), (90, 170, 220)][i], [(150, 210, 240), (90, 30, 80), (10, 14, 30), (240, 246, 250)][i])
+        d = ImageDraw.Draw(im)
+        for k in range(3):
+            c = [(16, 70, 60), (40, 20, 50), (230, 170, 60), (40, 110, 60)][i]
+            pts = [(0, H)] + [(W * j / 24, H * (.45 + .17 * k + .10 * math.sin(j * (.5 + .2 * k) + i + k) + rng.uniform(-.02, .02))) for j in range(25)] + [(W, H)]
+            d.polygon(pts, fill=tuple(int(v * (1.3 - .35 * k)) for v in c))
+        return im
+    sign(f"tv{_i}", 1.0, .58, 260)(_tv)
