@@ -242,7 +242,7 @@ def bake(field, style="alpine", region=None, seed=0, snow=None, sea=None, eyes=N
     """Erode, cover, mesh and store. inside(x, y) > 0 is far land (metres past the hole). edge(Z, X, Y) may bend the rim (called on a coarse grid; returns weight, height)."""
     region = region or REGION_OF[style]; p = REGIONS[region] if isinstance(region, str) else {**_R, **region}
     src = open(os.path.abspath(__file__), "rb").read() if VERSION else b""
-    h = hashlib.sha1(repr([VERSION, zlib.crc32(src), style, sorted(p.items()), seed, sorted(snow.items()) if snow else None, sea, np.round(eyes, 2).tolist() if eyes is not None else None, texels, floor, key, field.x0, field.y0, field.cell, mesh]).encode() + np.asarray(field.z, F).tobytes()).hexdigest()[:20]
+    h = hashlib.sha1(repr([VERSION, zlib.crc32(src.split(b"# ------------------------------------------------------------------ Blender")[0]), style, sorted(p.items()), seed, sorted(snow.items()) if snow else None, sea, np.round(eyes, 2).tolist() if eyes is not None else None, texels, floor, key, field.x0, field.y0, field.cell, mesh]).encode() + np.asarray(field.z, F).tobytes()).hexdigest()[:20]
     b = os.path.join(cache_dir(), "far_" + h); maps = {k: f"{b}_{k}.{e}" for k, e in (("gx", "png"), ("gy", "png"), ("m", "png"), ("z", "npy"))}; done = b + ".npz"
     if not (os.path.exists(done) and all(os.path.exists(q) for q in maps.values())):
         Z, c, fan, tone, fine, warp = refine(field, p, seed, texels, sea); Z, M = cover(Z, c, fan, tone, fine, warp, p, snow, sea); ny, nx = Z.shape; x0, y0 = field.x0, field.y0
@@ -283,10 +283,15 @@ def shade(nt, far, origin=(0, 0, 0)):
     def noise(scale, det, seed, rough=.6, d=0.0):
         v = nt("ShaderNodeVectorMath", 0, dict(operation="MULTIPLY_ADD"), _0=P, _1=scale, _2=(seed * 7.3, seed * 3.1, seed * 1.7)); return nt("ShaderNodeTexNoise", 0, None, Vector=v, Scale=1.0, Detail=det, Roughness=rough, Distortion=d)
     n1 = noise((1 / 26, 1 / 26, 1 / 20), 5, 1, .7); n2 = noise((1 / 340, 1 / 340, 1 / 200), 3, 2); lay = noise((1 / 420, 1 / 420, 1 / 13), 3, 3, .65, .3); fall = noise((1 / 9, 1 / 9, 1 / 90), 3, 4, .6)
-    jit = nt.mul(nt.sub(n1, .5), 2.0); e = lambda a, w=1.0: nt.ramp(nt.add(a, nt.mul(jit, w)), .32, .68)
+    # photographed rock at mountain scale: real fractures and ledges below the 6 m of the maps
+    ra, rb = {**TM._L, **TM.SCANS.get(st, {})}["rock"]; I = {}
+    for k, (q, size, turn) in enumerate(((ra, 95., .4), (rb, 330., -.5))):
+        v = nt.scale(nt("ShaderNodeVectorRotate", 0, dict(rotation_type="Z_AXIS"), Vector=P, Angle=turn), 1 / size)
+        I[k] = nt.sub(TM.image(nt, q, "h", v, True, True), TM.info(q + "_h.jpg")["mean"][0]), TM.grade(nt, TM.image(nt, q, "d", v, True, True), q + "_d.jpg", (1, 1, 1), .3)
+    frac = nt.add(nt.mul(I[0][0], .8), I[1][0]); jit = nt.add(nt.mul(nt.sub(n1, .5), 1.2), nt.mul(frac, -1.0)); e = lambda a, w=1.0: nt.ramp(nt.add(a, nt.mul(jit, w)), .32, .68)
     # rock: beds, water streaks, weathering
     lo, hi = 1 - tone * 1.5, 1 + tone * 1.5; warm = (hi * 1.05, hi, hi * .93); cool = (lo * .97, lo, lo * 1.05)
-    rk = nt.v("MULTIPLY", tuple(alb["rock"]), nt.col(A, cool, warm)); rk = nt.scale(rk, nt.mul(nt.ramp(lay, .33, .67, 1 - tone * layer, 1 + tone * layer), nt.ramp(fall, .32, .66, .74, 1.14))); rk = nt.scale(rk, nt.ramp(n1, .3, .7, .82, 1.2))
+    rk = nt.v("MULTIPLY", tuple(alb["rock"]), nt.col(A, cool, warm)); rk = nt.scale(rk, nt.mul(nt.ramp(lay, .33, .67, 1 - tone * layer, 1 + tone * layer), nt.ramp(fall, .32, .66, .74, 1.14))); rk = nt.v("MULTIPLY", nt.scale(rk, nt.ramp(n1, .3, .7, .88, 1.13)), nt.v("MULTIPLY", I[1][1], nt.col(near, (1, 1, 1), I[0][1])))
     if st in ("iceland", "lava"):
         rk = nt.col(nt.mul(nt.ramp(A, .62, .80), .45), rk, tuple(alb["rock"][i] * k for i, k in enumerate((2.5, 1.55, 1.25))))      # baked red soil between lava flows
     sc = nt.scale(tuple(alb["scree"]), nt.mul(nt.ramp(n1, .3, .7, .84, 1.16), nt.ramp(n2, .3, .7, .85, 1.12))) if False else nt.v("MULTIPLY", tuple(alb["scree"]), nt.col(n2, (.62, .63, .66), (1.36, 1.33, 1.28)))
@@ -295,8 +300,8 @@ def shade(nt, far, origin=(0, 0, 0)):
     vg = nt.col(nt.ramp(nt.add(nt.mul(n2, .6), nt.mul(n1, .4)), .38, .62), tuple(k * .62 for k in g), (mo[0] * 1.2, mo[1] * .95, mo[2] * 1.1)); vf = e(veg, .9); col = nt.col(vf, col, nt.scale(vg, nt.ramp(n1, .32, .68, .62, 1.25)))
     sf = e(snow, .75); sw = nt.v("MULTIPLY", tuple(alb["snow"]), nt.col(n2, (.93, .95, .98), (1.03, 1.02, 1.0))); col = nt.col(sf, col, sw)
     # finer than the maps: joints and beds on rock, wind crust and slides on snow
-    hr = nt.add(nt.mul(nt.sub(n1, .5), 11.0), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
-    H = nt.lerp(sf, nt.mul(hr, nt.add(rf, .25)), hs); B = nt("ShaderNodeBump", 0, None, Strength=nt.mul(near, .8), Distance=1.0, Height=H, Normal=N)
+    hr = nt.add(nt.add(nt.mul(nt.sub(n1, .5), 4.0), nt.add(nt.mul(I[0][0], 11.0), nt.mul(I[1][0], 34.0))), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
+    H = nt.lerp(sf, nt.mul(hr, nt.add(rf, .25)), hs); B = nt("ShaderNodeBump", 0, None, Strength=nt.mul(near, .9), Distance=1.0, Height=H, Normal=N)
     return col, nt.lerp(sf, nt.lerp(vf, .88, .95), .62), B
 
 

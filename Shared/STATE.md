@@ -260,3 +260,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 23:15 UTC: LARGE SHARED SAVING
 - apply_haze made every hazed triangle a light source. Found by the Dubai session; fixed at source by the coordinator and measured: 2.25M-quad test, peak 4.08 to 2.64 GB, 38.9 to 15.6 s, mean picture difference 0.30/255. Re-measure every location's memory and time; the render estimate improves.
 - 23:22 UTC: lib/supercars2 merged and accepted for passing shots at 5 m or more in motion; hyper at night strongest; still behind the Porsche in fine detail. Spin-out sequence never rendered. incidents_fx.crumple() fails for meshes of 200k+ vertices.
+
+## 23:27 UTC
+- Amalfi first pictures viewed on loc/amalfi (session still working): village, sea and cliff mouth very strong, close to a photograph; weak: hillside grass patches smooth, village buildings a little clean, empty sky, guard rail shadows striped.
+- Swiss Alps second pass viewed: powder spray, snow on the car, gondolas and dirty snowbanks work well.
+- Local worker started: native screen size, compression quality, app data in packs, build script. lib/craft waits for the user. User said "keep working": the full set continues.
