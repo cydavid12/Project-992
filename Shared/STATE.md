@@ -164,3 +164,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 20:25 UTC: user: "We need every single thing in the prompt and even more that you come up with"
 - Scope is the full brief plus Shared/EVENTS.md plus extra ideas. All about 65 events are in scope for the build, not half. An auditor is writing Shared/COVERAGE.md (status per requirement, conflicts, work packages). Plan the next workers from it.
 - Footage limits stay (nights, not weeks): conflicts are shown to the user, never hidden.
+- 20:14 UTC: second wave of events added to Shared/EVENTS.md (about 120 in total). Two more cloud sessions: World/supercars* (loc branch lib/supercars) and World/heroes* + World/creatures_fx* (lib/heroes).

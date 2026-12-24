@@ -426,6 +426,7 @@ def load(asset, variant=0, lod=0, snow=0.0):
             v, f, u = d[key], d[f"{lod}_f_{part}"], d[f"{lod}_u_{part}"]
             leaf = part.startswith("lea")
             wind = _wind(v)
+            v = v - [0, 0, SINK[asset]]
             wind[:, 2] = 0.012 if leaf else 0
             tone = 0.5
             if leaf:
@@ -436,7 +437,7 @@ def load(asset, variant=0, lod=0, snow=0.0):
         t = min(n, int(BUDGET[asset][0][lod]))
         k = float(d["n_total"][0]) / t * NEEDLE_AREA[asset]
         s = slice(0, t)
-        a, b, w = d["n_a"][s], d["n_b"][s], d["n_s"][s]
+        a, b, w = d["n_a"][s] - [0, 0, SINK[asset]], d["n_b"][s] - [0, 0, SINK[asset]], d["n_s"][s]
         grow_l = min(k ** 0.30, 6.0)
         grow_w = k / grow_l
         tip = a + (b - a) * grow_l
@@ -454,10 +455,12 @@ def load(asset, variant=0, lod=0, snow=0.0):
         if snow < 0.95:     # lighter cover: drop whole lumps by a smooth spatial mask
             mask = 0.5 + 0.28 * np.sin(v @ [1.9, 2.3, 1.1]) + 0.28 * np.sin(v @ [-2.7, 1.5, 2.9] + 1)
             f = f[(mask[f] < 0.15 + 0.9 * snow).all(1)]
-        m.add(v, f, v[:, :2][f], "Snow", 0.5, _wind(v))
+        m.add(v - [0, 0, SINK[asset]], f, v[:, :2][f], "Snow", 0.5, _wind(v))
     return m
 
 
+# buries the scanned root plate, so no rim floats above a slope
+SINK = {"fir_tree_01": 0.26, "pine_tree_01": 0.26, "fir_sapling_medium": 0.08, "island_tree_01": 0.07}
 # a triangle holds half the area of the strip it replaces; the sapling is sparser than a roadside tree in the open
 NEEDLE_AREA = {"fir_tree_01": 1.6, "pine_tree_01": 1.5, "fir_sapling_medium": 2.6}
 

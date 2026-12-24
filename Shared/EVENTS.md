@@ -18,3 +18,25 @@ All characters, creatures and vehicles are ORIGINAL designs: no copied costumes,
 | elysium | bird flock, sun shaft | giant ribbed-wing glider; floating island drifting out of cloud; dragon-like creature far off, partly hidden by mist |
 
 Target: 6-8 per place, about 65 in total, all in scope (user, 2026-12-24). Build shared pieces once: supercars, flying figure rig, boats, birds, aircraft.
+
+## Second wave (user: "more and more extras, it should be insane")
+**Chains:** some events continue in the next place: the New York acrobat's silhouette on a Tokyo roof later the same night; the same black armoured car in Nocturne and Miami; the fireball seen in Norway leaves a faint smoke trail at dawn in Iceland. Stored as local state only.
+**Once-only moments:** one secret event per place that plays at most once a month; a total of ten completes the collection in the menu.
+**World clock:** real moon phase, meteor showers on their dates, solstice light, first snow, New Year's fireworks at local midnight, Halloween and holiday windows, optional local birthday sky-writing.
+**Car touches:** wing drops flat on open straights and rises under braking; exhaust crackle flash on lift-off; brake discs glow after hard braking at night; indicators before lane changes; headlamp flash answered by a passing supercar; snow, dust, salt and rain carried from place to place and washed off.
+**Drive moments:** convoy with two supercars for half a minute; tunnel blast with light streaks; following a snowplough; drawbridge or level crossing stop; ferry queue; police car passes on another call.
+
+| Place | Added events |
+|---|---|
+| new-york | subway sparks on an elevated line; airship with abstract light panels; yellow-cab gridlock parting; steam-lit chase of three original villains' vehicles two streets away; rooftop pigeons bursting up; ticker-paper parade morning |
+| tokyo | drift meet glimpsed in a car park; giant robot statue whose eyes light up; delivery drones in formation; cherry petals in spring; lightning over the towers |
+| nocturne | swarm of bats across the moon; clock tower striking with light; gliding hero crossing between towers; ghostly tram with no driver |
+| miami | heat lightning over the sea; neon hotel fronts switching on in a wave; airboat; flamingos; low-rider hopping at a light; rocket launch far up the coast |
+| dubai | sandstorm wall on the horizon; camels on a dune; fountain show; supercar parade; hot-air balloons at dawn |
+| amalfi | wedding fireworks over the bay; lemon truck spilling a few lemons; seaplane landing; church procession with lanterns; dolphins |
+| swiss-alps | avalanche-control helicopter; hot-air balloon; bobsleigh run beside the road; ice climbers with lamps; alpenglow surge |
+| norway | orca pod; ice hotel glow; longship replica under sail; northern-lights corona; reindeer on the shoreline |
+| iceland | lava river seen far off; ice cave glowing blue; column of steam lit by a rainbow; horses running with the car behind a fence; calving glacier |
+| elysium | waterfall that flows upward for a few seconds; whale-shaped cloud swimming; glowing forest pulse; floating temple; second moon rising |
+
+Rules: far away or beside the car, brief, physically lit, never comic or cluttered: one hero moment at a time. Nothing copied from films, comics or games. If an event does not look real in its test still, it is fixed or left out and reported.

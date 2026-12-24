@@ -185,7 +185,7 @@ class Library:
                 normal = n("ShaderNodeNormalMap", 0, dict(uv_map="UVMap"), Strength=0.8, Color=nm)
             val = n.math("MULTIPLY_ADD", tone, 0.62, 0.62) if leaf else 1.0
             if leaf:
-                val = n.math("MULTIPLY", val, n.math("MULTIPLY_ADD", rnd, 0.34, 0.80))
+                val = n.math("MULTIPLY", val, n.math("MULTIPLY_ADD", rnd, 0.34, {"grass_medium_01": 1.05, "pine_tree_01": 1.0, "island_tree_01": 1.0}.get(asset, 0.85)))
                 col = n("ShaderNodeHueSaturation", 0, Hue=n.math("MULTIPLY_ADD", rnd, -0.030, 0.512), Saturation=self._sat(asset), Value=val, Color=col)
                 if asset.startswith("grass") or asset in ("shrub_01", "fern_02"):
                     st = resolve_state("grass_verge", self.season)
