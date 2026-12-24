@@ -41,7 +41,7 @@ class HeatLightning(F.Event):
     """Thunderheads 45 km out over the sea, lit from inside. No bolt, no sound. One soft pulse at a time, at least 0.9 s apart."""
     T, space, view, rest = 16., (-16000, 16000, -4000, 4000, 12500), 45000., "nothing (hold=True keeps the dark clouds)"
 
-    def build(self, hold=False, width=26000., top=11500., density=.0019, ambient=1.):
+    def build(self, hold=False, width=26000., top=11500., density=.0007, ambient=1.):
         g = K.rng(self.seed, 2); self.hold = hold; P, R = [], []
         for cx, w, h in ((-.36, .26, .62), (-.20, .20, .85), (-.03, .30, 1.), (.17, .24, .52), (.33, .22, .74), (.50, .20, .38)):
             for i in range(58):
@@ -49,7 +49,7 @@ class HeatLightning(F.Event):
         self.P, self.R = np.array(P), np.array(R); self.fl = []; t = 1.7
         while t < self.T - 2.6:
             c = self.P[g.integers(0, len(P))]; self.fl.append((t, np.array([c[0], c[1] * .3 + 700, np.clip(c[2], 2500, 8200)]), g.uniform(.45, 1.), g.uniform(1000, 2100), g.uniform(.16, .30))); t += g.uniform(.9, 2.3)
-        k = self.gain; self.v = F.Volume("heat", K.Billow(self.puffs, 2600., .30, .50, voxel=140., limit=1.5e6, floor=500., flow=(6., 0, 5.)), F.volume_mat("heat", (.55, .57, .62), density, .4, (.72, .74, 1.), .0011 * k), self.root, self.col); self.la = F.lamp("heat", "POINT", self.root, self.col, (.78, .82, 1.), 1500., 0)
+        k = self.gain; self.v = F.Volume("heat", K.Billow(self.puffs, 2600., .55, .36, voxel=140., limit=1.5e6, floor=500., flow=(6., 0, 5.)), F.volume_mat("heat", (.55, .57, .62), density, .4, (.72, .74, 1.), .0011 * k), self.root, self.col); self.la = F.lamp("heat", "POINT", self.root, self.col, (.78, .82, 1.), 1500., 0)
 
     @staticmethod
     def pulse(a, d):
