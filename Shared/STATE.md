@@ -187,4 +187,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - No hard cap, but run fewer workers: finish what is running, start new ones only for work that blocks the build, at most about 12 at once across cloud and local.
 - PAUSED at 20:45, told to push work in progress and stop: lib/sound, lib/incidents, lib/craft, lib/heroes. Resume them (fresh session on the same branch) after the nine locations have delivered first versions.
 - Still running: nine location sessions, lib/supercars, lib/tunnels, lib/carweather; locally the library workflow (buildings, vegetation, traffic+people, sky, pipeline), Tokyo loop test, app extras workflow.
-- 20:50 UTC: lib/sound merged (88 sounds, measured, never heard). Open: wire extra_layers into the app; the sound session reported MacApp ShowDirector.swift lacks a case for .event (check after the app extras workflow).
+- 20:50 UTC: lib/sound merged (fetch branches by name: git fetch origin BRANCH) (88 sounds, measured, never heard). Open: wire extra_layers into the app; the sound session reported MacApp ShowDirector.swift lacks a case for .event (check after the app extras workflow).
