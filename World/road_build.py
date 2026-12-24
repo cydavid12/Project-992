@@ -150,17 +150,17 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
     fine = n.noise(3.1, 3.0, .6)
     ragged = n.add(n.mul(n.m("SUBTRACT", big, .5), 1.5), n.mul(n.m("SUBTRACT", fine, .5), .35))
     damp = n.m("MULTIPLY", W, 1.7, clamp=True)
-    film = n.step(0.0, .42, n.add(n.mul(W, 1.05), -.93, n.mul(wetness, .75), ragged))
-    film = n.mul(film, n.step(.05, .35, W))
+    film = n.step(0.0, .42, n.add(n.mul(W, 1.05), -1.13, n.mul(wetness, .95), ragged))
+    film = n.mul(film, n.m("MULTIPLY", W, 3.0, clamp=True))   # plain maths on a zero folds away: dry roads skip all this
     col = n.gain(col, n.lerp(1.0, .46, n.mul(damp, porous)))
     rough = n.lerp(rough, .42, n.mul(damp, .7))
-    coat = n.add(n.mul(damp, .55), n.mul(film, .45))
+    coat = n.add(n.mul(damp, .38), n.mul(film, .62))
     ripple = n.bump(n.noise(16.0, 2.0), .004, .10)
     mixn = n.node("ShaderNodeMix", data_type="VECTOR")
     for i, v in zip((0, 4, 5), (film, relief, ripple)):
         n.put(mixn.inputs[i], v)
-    sm = n.add(n.mul(S, 1.5), -1.02, n.mul(plow, 1.15), n.mul(wear, -1.05), n.mul(ragged, .55))
-    sm = n.mul(n.step(.02, .30, sm), n.step(.02, .1, S))
+    sm = n.add(n.mul(S, 1.5), -1.02, n.mul(plow, 1.15), n.mul(wear, -1.05), n.mul(ragged, .85))
+    sm = n.mul(n.step(.02, .30, sm), n.m("MULTIPLY", S, 12.0, clamp=True))
     slush = n.step(.55, .05, plow)
     sc = n.mix((.80, .83, .87), (.46, .45, .44), n.mul(slush, n.add(.45, fine), .8))
     sn = n.bump(n.add(n.noise(2.2, 5.0, .62), n.mul(n.noise(60, 2.0), .06)), .09, .8)
@@ -168,12 +168,12 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
     for i, v in zip((0, 4, 5), (sm, normal, sn)):
         n.put(nm.inputs[i], v)
     return dict(Base_Color=n.mix(col, sc, sm), Roughness=n.lerp(rough, .72, sm), Normal=nm.outputs[1],
-                Coat_Weight=n.mul(coat, n.inv(sm)), Coat_Roughness=n.lerp(.24, .025, film), Coat_IOR=1.33,
+                Coat_Weight=n.mul(coat, n.inv(sm)), Coat_Roughness=n.lerp(.33, .025, film), Coat_IOR=1.33,
                 Coat_Normal=mixn.outputs[1], Specular_IOR_Level=.42)
 
 
 # tone: binder albedo, stone brightness, stone exposure, stone size (m)
-TONES = dict(AsphaltDark=(.020, .13, .45, .0085), AsphaltWorn=(.042, .25, .72, .0095), AsphaltCoarse=(.036, .27, .85, .0135),
+TONES = dict(AsphaltDark=(.020, .13, .45, .0085), AsphaltWorn=(.060, .25, .74, .0095), AsphaltCoarse=(.036, .27, .85, .0135),
              PatchAsphalt=(.017, .09, .35, .0075))
 SHARED = (.030, .18, .60, .0095)
 
@@ -204,7 +204,7 @@ def asphalt(name, tone, paint=None, patch=False):
     col = n.mix(col, stone, n.mul(s1, expose))
     # slow variation, traffic polish, oil line, edge dirt
     col = n.gain(col, n.mul(n.lerp(.74, 1.24, macro), n.lerp(.80, 1.20, big), n.lerp(.86, 1.14, streak)))
-    col = n.gain(col, n.lerp(1.0, .80, wear))
+    col = n.gain(col, n.lerp(1.0, .70, n.mul(wear, n.lerp(.6, 1.3, streak))))
     col = n.gain(col, n.lerp(1.0, .62, n.mul(oil, n.step(.30, .70, n.noise(1.6, 4.0, .6, n.rc(.35, 1.0))))))
     dirt = n.mul(dust, n.step(.28, .75, n.noise(2.3, 5.0, .65)))
     col = n.mix(col, n.gain((.21, .18, .145), n.lerp(.6, 1.2, r2[1])), n.mul(dirt, .62))
@@ -228,7 +228,7 @@ def asphalt(name, tone, paint=None, patch=False):
         col = n.gain(col, n.lerp(1.0, .16, crk))
         col = n.mix(col, (.014, .014, .015), n.mul(seal, .93))
         height = n.add(n.mul(height, n.lerp(1.0, .12, seal)), n.mul(crk, -2.6), n.mul(seal, .7))
-        rough = n.lerp(rough, .42, seal)
+        rough = n.lerp(rough, .58, seal)
     else:
         crk = None
     if paint:
@@ -242,8 +242,8 @@ def asphalt(name, tone, paint=None, patch=False):
         col = n.mix(col, pc, n.mul(cover, .97))
         height = n.add(n.mul(height, n.lerp(1.0, .50, cover)), n.mul(cover, .8))
         rough = n.lerp(rough, .58, cover)
+    height = n.add(height, n.mul(n.noise(24, 2.0), .9))
     normal = n.bump(height, n.mul(.0021, n.lerp(.25, 1.0, near)), n.lerp(.15, 1.0, mid))
-    normal = n.bump(n.noise(24, 3.0), .0035, n.mul(mid, .55), normal)
     rough = n.m("ADD", rough, n.mul(n.inv(near), .05), clamp=True)
     n.out(**_weather(n, col, rough, normal, n.attr("wet"), n.attr("plow"), wear, normal))
     return m
@@ -279,9 +279,9 @@ def concrete(name, albedo=(.33, .32, .30), lining=False, ground=False, tile=None
             cell = n.node("ShaderNodeCombineXYZ")
             n.put(cell.inputs[0], n.m("FLOOR", n.mul(rv, float(k))))
             n.put(cell.inputs[1], n.m("FLOOR", n.m("DIVIDE", hgt, th)))
-            wn = n.split(n.node("ShaderNodeTexWhiteNoise").outputs[1])
-            wn_node = n.nt.nodes[-2]
-            n.put(wn_node.inputs["Vector"], cell.outputs[0])
+            wn = n.node("ShaderNodeTexWhiteNoise")
+            n.put(wn.inputs["Vector"], cell.outputs[0])
+            wn = n.split(wn.outputs["Color"])
             col = n.gain(tc, n.mul(n.lerp(.86, 1.08, wn[0]), n.lerp(.93, 1.05, cloud)))
             col = n.mix(col, (.09, .085, .08), grout)
             # each tile leans by a fraction of a degree, which breaks up long reflections
@@ -304,9 +304,9 @@ def concrete(name, albedo=(.33, .32, .30), lining=False, ground=False, tile=None
             normal = n.bump(n.add(n.mul(tie, -1.0), n.mul(line, .25)), .006, .8, normal)
         splash = n.step(1.35, .05, n.add(hgt, n.mul(n.m("SUBTRACT", cloud, .5), .9)))
         soot = n.step(1.6, 5.4, hgt)
-        film = n.add(n.mul(splash, .58), n.mul(soot, .42), n.mul(n.step(.50, .78, run), .34), n.mul(n.step(.45, .75, run2), .16))
+        film = n.add(n.mul(splash, .58), n.mul(soot, .24), n.mul(n.step(.50, .78, run), .34), n.mul(n.step(.45, .75, run2), .16))
         film = n.m("MULTIPLY", film, 1.0 if not tile else .80, clamp=True)
-        col = n.mix(col, n.gain(col, .22), film)
+        col = n.mix(col, n.gain(col, .30), film)
         rough = n.lerp(rough, .82, n.mul(film, .8))
         n.out(Base_Color=col, Roughness=rough, Normal=normal, Specular_IOR_Level=spec)
         return m
@@ -327,10 +327,10 @@ def rock(name):
     hgt = n.attr("hgt")
     a, b, c = n.noise(.8, 6.0, .65), n.noise(7.0, 8.0, .72), n.noise(55, 4.0, .7)
     wetr = n.step(.55, .74, n.noise(1.0, 5.0, .62, n.rc(1.2, .20)))
-    col = n.mix((.20, .185, .165), (.36, .345, .32), n.step(.25, .75, n.add(n.mul(a, .6), n.mul(b, .4))))
+    col = n.mix((.13, .12, .105), (.40, .38, .35), n.step(.34, .66, n.add(n.mul(a, .6), n.mul(b, .4))))
     col = n.gain(col, n.mul(n.lerp(.62, 1.25, c), n.lerp(1.0, .40, wetr)))
     col = n.gain(col, n.lerp(1.0, .42, n.step(1.2, .0, n.add(hgt, n.mul(b, -.4)))))
-    nm = n.bump(n.add(n.mul(b, 1.0), n.mul(c, .22)), .055, .9)
+    nm = n.bump(n.add(n.mul(b, 1.0), n.mul(c, .22)), .09, 1.0)
     n.out(Base_Color=col, Roughness=n.lerp(.92, .30, wetr), Normal=nm)
     return m
 
@@ -339,15 +339,19 @@ def masonry(name, dressed=False):
     m, n = _new(name)
     warp = n.node("ShaderNodeVectorMath", operation="ADD")
     n.put(warp.inputs[0], n.rc(1.9, 3.1) if not dressed else n.rc())
-    n.put(warp.inputs[1], n.gain(n.noise(3.0, 3.0, color=True), .10))
+    n.put(warp.inputs[1], n.gain(n.noise(3.0, 3.0, color=True), .22))
     v = n.split(n.voronoi(1.0, "F1", warp.outputs[0], .75).outputs["Color"])
     e = n.voronoi(1.0, "DISTANCE_TO_EDGE", warp.outputs[0], .75).outputs["Distance"]
     a, b = n.noise(9.0, 6.0, .68), n.noise(70, 4.0, .7)
-    body = n.step(.015, .075, e) if not dressed else n.value("solid", 1.0)
-    col = n.mix((.30, .26, .20), (.42, .38, .31), v[0])
+    if dressed:                                             # cut blocks: joint every whole step of rv
+        f = n.m("FRACT", n.attr("rv"))
+        body = n.step(.010, .030, n.m("ABSOLUTE", n.m("SUBTRACT", f, .5)))
+    else:
+        body = n.step(.020, .085, e)
+    col = n.mix((.24, .20, .15), (.46, .41, .33), v[0])
     col = n.mix(col, (.27, .27, .26), n.mul(v[1], .6))
     col = n.gain(col, n.mul(n.lerp(.62, 1.3, a), n.lerp(.85, 1.15, b)))
-    col = n.mix(n.gain((.25, .235, .21), n.lerp(.6, 1.2, a)), col, body)
+    col = n.mix(n.gain((.115, .105, .09), n.lerp(.6, 1.2, a)), col, body)
     col = n.gain(col, n.lerp(1.0, .45, n.step(.50, .80, n.noise(1.0, 5.0, .62, n.rc(2.6, .35)))))
     nm = n.bump(n.add(n.mul(body, .55), n.mul(a, .40), n.mul(b, .07)), .035, .9)
     n.out(Base_Color=col, Roughness=.88, Normal=nm)
@@ -381,7 +385,7 @@ def steel(name):
 
 
 TILES = dict(tokyo=(4, .60, (.66, .67, .64)), dubai=(4, 1.10, (.60, .55, .47)), newyork=(16, .15, (.70, .66, .55)))
-LAMP_RGB = dict(strip_cool=((.86, .94, 1.0), 26.0), strip_warm=((1.0, .80, .56), 26.0), flood_sodium=((1.0, .50, .15), 38.0))
+LAMP_RGB = dict(strip_cool=((.86, .94, 1.0), 75.0), strip_warm=((1.0, .80, .56), 80.0), flood_sodium=((1.0, .50, .15), 95.0))
 
 
 def material(name, slug="", lamp_scale=1.0):
@@ -522,7 +526,10 @@ def build_road(surf, quality="draft", s_range=None, focus_s=None, ground=None, o
                     count[p] = count.get(p, 0) + 1
                     place(f"W992_{sid}_{p}_{count[p]:04d}", protos[p], world(np.array(M), k))
 
-    lay = {t["id"]: tunnel.layout(surf, t) for t in seg.tunnels}
+    lay = {}
+    for t in seg.tunnels:                                   # [(station, matrix)] per kind
+        q = {k: v for k, v in tunnel.layout(surf, t).items() if v}
+        lay[t["id"]] = {k: list(zip(surf.project(*np.array(v)[:, :2, 3].T)[0], v)) for k, v in q.items()}
     for a, b, lod in rm.chunks(surf, None if seg.loop else (a0, a1), None):
         ks = [k for k in tiles if (a + k * L) < a1 and (b + k * L) > a0] if seg.loop else [0]
         if not ks:
@@ -549,10 +556,8 @@ def build_road(surf, quality="draft", s_range=None, focus_s=None, ground=None, o
                 sp = tunnel.spec(surf, t)
                 for key, p in (("lamps", "TunnelLamp_" + sp["lamp"]), ("reflectors", "TunnelReflector"), ("brackets", "TunnelBracket"),
                                ("rails", "TunnelRailArm"), ("fans", "TunnelFan")):
-                    for M in lay[t["id"]][key]:
-                        y = surf.c.lerp(surf.c.t, (a + b) / 2)[:2]
-                        s = float(surf.project(M[0, 3], M[1, 3], (a + b) / 2)[0]) if b - a < 120 else float(surf.project(M[0, 3], M[1, 3])[0])
-                        if a <= s < b or (s >= b == L and not seg.loop):
+                    for s, M in lay[t["id"]].get(key, ()):
+                        if a <= s + 1e-6 < b or (b == L and s > b - 1e-5 and not seg.loop):
                             inst.setdefault(p, []).append(M)
         for nm, me in parts.items():
             me = to_mesh(f"W992_{sid}_{nm}_{a:05.0f}", me, phase, org0, mats)

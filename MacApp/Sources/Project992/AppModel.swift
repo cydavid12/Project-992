@@ -1,0 +1,451 @@
+import AppKit
+import P992Core
+import P992Host
+import QuartzCore
+import ServiceManagement
+
+/// What the menu shows. Published only when it changes.
+struct MenuState: Equatable {
+    var place = "Project 992"
+    var condition: String?
+    var symbol = "car"
+    var pending: String?
+    /// Missing scenes, damaged files and similar.
+    var notice: String?
+    var manualLocationID: String?
+    var playable: [String] = []
+    var conditions: [WeatherKind] = []
+    var hasFastScenes = false
+}
+
+/// One controller for the schedule, the players, the sound and every display.
+@MainActor
+final class AppModel: NSObject, ObservableObject {
+    @Published private(set) var menu = MenuState()
+    @Published var showsSettings = false
+    @Published private(set) var preferences = UserPreferences()
+
+    private let support = SupportFolder.standard()
+    private let store: CheckpointStore
+    private var saved = RuntimeCheckpoint(installationSeed: .random(in: .min ... .max))
+    private var library = PackLibrary(locations: [:])
+    private var libraryStamp: [Date?] = []
+    private var director: ShowDirector?
+    private var state = ShowState()
+
+    private var compositor: Compositor?
+    private var windows: [WallpaperWindow] = []
+    private var link: CADisplayLink?
+    private var timer: Timer?
+    private var players: [Int: SegmentPlayer] = [:]
+    private var fader = CrossFader()
+    /// Picture that stays up while the next one opens and blends in.
+    private var held: FrameTextures?
+    private var shown: FrameTextures?
+    private var drawn: (serial: Int, frame: Int, weight: Double, windows: Int)?
+
+    private var conditions = HostConditions()
+    private var policy = PowerPolicy()
+    private var gate = VisibilityGate()
+    private var plan: RenderPlan?
+    private var memory: DispatchSourceMemoryPressure?
+    private var asleep = false
+    private var slowTick = 0
+    private var needsSave = false
+    private var problem: String?
+
+    private var sound: SoundOutput?
+    private var soundFailed = false
+    private var lastSound = 0.0
+    private var lastAudible = 0.0
+
+    override init() {
+        store = CheckpointStore(url: support.state)
+        super.init()
+    }
+
+    // MARK: Lifecycle
+
+    func start() {
+        switch store.load() {
+        case .restored(let c): saved = c
+        case .absent: needsSave = true
+        case .rejected: problem = "Settings could not be read and were reset"; needsSave = true
+        }
+        preferences = saved.preferences
+        preferences.launchAtLogin = SMAppService.mainApp.status == .enabled
+        do { compositor = try Compositor() } catch {
+            problem = "This Mac's graphics could not be started"
+            publish()
+            return
+        }
+        loadLibrary()
+        observe()
+        SystemSignals.update(&conditions)
+        rebuildWindows()
+        let timer = Timer(timeInterval: 0.5, target: self, selector: #selector(slow), userInfo: nil, repeats: true)
+        timer.tolerance = 0.1
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        step(host: CACurrentMediaTime())
+    }
+
+    /// Closing the windows uncovers the ordinary desktop, which was never changed.
+    func stop() {
+        timer?.invalidate(); link?.invalidate(); memory?.cancel()
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        save()
+        sound?.close(); sound = nil
+        closePlayers()
+        windows.forEach { $0.close() }
+        windows = []
+    }
+
+    private func observe() {
+        let app = NotificationCenter.default, workspace = NSWorkspace.shared.notificationCenter
+        app.addObserver(self, selector: #selector(displaysChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            workspace.addObserver(self, selector: #selector(screensOff), name: name, object: nil)
+        }
+        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspace.addObserver(self, selector: #selector(screensOn), name: name, object: nil)
+        }
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical], queue: .main)
+        source.setEventHandler { [weak self, weak source] in
+            MainActor.assumeIsolated {
+                self?.conditions.memoryPressure = source.map { $0.data != .normal } ?? false
+                self?.compositor?.flushCache()
+            }
+        }
+        source.resume()
+        memory = source
+    }
+
+    @objc private func willSleep() {
+        asleep = true
+        save()
+        sound?.close(); sound = nil
+        director?.restart()
+        step(host: CACurrentMediaTime())
+        closePlayers()
+        held = nil; shown = nil
+    }
+    @objc private func didWake() {
+        asleep = false
+        rebuildWindows()
+        step(host: CACurrentMediaTime())
+    }
+    @objc private func screensOff() { conditions.displaysAsleep = true; step(host: CACurrentMediaTime()) }
+    @objc private func screensOn() { conditions.displaysAsleep = false; step(host: CACurrentMediaTime()) }
+    @objc private func displaysChanged() { rebuildWindows() }
+
+    // MARK: Displays
+
+    private func rebuildWindows() {
+        guard let compositor else { return }
+        let key = NSDeviceDescriptionKey("NSScreenNumber")
+        // screens[0] is the display with the menu bar.
+        let wanted = (preferences.allDisplays ? NSScreen.screens : Array(NSScreen.screens.prefix(1))).compactMap { screen in
+            (screen.deviceDescription[key] as? NSNumber).map { (screen, CGDirectDisplayID($0.uint32Value)) }
+        }
+        for w in windows where !wanted.contains(where: { $0.1 == w.displayID }) { w.close() }
+        windows = wanted.map { screen, id in
+            if let w = windows.first(where: { $0.displayID == id }) { w.place(on: screen); return w }
+            let w = WallpaperWindow(screen: screen, displayID: id, device: compositor.device)
+            w.place(on: screen)
+            return w
+        }
+        link?.invalidate()
+        link = windows.first?.surface.displayLink(target: self, selector: #selector(refresh(_:)))
+        link?.add(to: .main, forMode: .common)
+        plan = nil                                           // sets the frame rate again
+        drawn = nil
+    }
+
+    private var displayFramings: [(WallpaperWindow, (FrameTextures) -> CompositorUniforms)] {
+        windows.map { w in
+            let size = w.surface.metal.drawableSize
+            return (w, { frame in
+                let f = Framing(sourceWidth: frame.size.width, sourceHeight: frame.size.height,
+                                displayWidth: size.width, displayHeight: size.height)
+                var u = CompositorUniforms()
+                u.cropOrigin = SIMD2(Float(f.cropX), Float(f.cropY)); u.cropSize = SIMD2(Float(f.cropWidth), Float(f.cropHeight))
+                u.fitOrigin = SIMD2(Float(f.fitX), Float(f.fitY)); u.fitSize = SIMD2(Float(f.fitWidth), Float(f.fitHeight))
+                u.sourcePixels = SIMD2(Float(frame.size.width), Float(frame.size.height))
+                u.outputPixels = SIMD2(Float(size.width), Float(size.height))
+                u.frame = UInt32(truncatingIfNeeded: frame.frameIndex)
+                return u
+            })
+        }
+    }
+
+    // MARK: Ticks
+
+    /// Keeps time while no display link runs: covered, asleep or paused.
+    @objc private func slow() {
+        slowTick += 1
+        if slowTick % 10 == 0 { SystemSignals.update(&conditions) }
+        if slowTick % 40 == 0 { loadLibrary() }
+        if slowTick % 10 == 0, needsSave { save() }
+        step(host: CACurrentMediaTime())
+        publish()
+    }
+
+    @objc private func refresh(_ link: CADisplayLink) { step(host: link.targetTimestamp) }
+
+    private func step(host: Double) {
+        guard director != nil else { return }
+        let now = CACurrentMediaTime()
+        conditions.allDesktopsHidden = gate.isHidden(anyVisible: windows.contains { $0.isShowing }, now: now)
+        var choices = HostChoices()
+        choices.lowerPower = preferences.lowerPower; choices.allow60 = preferences.allow60
+        choices.pauseOnBattery = preferences.pauseOnBattery; choices.quietMode = preferences.quietMode
+        let rate = state.now.map { Int($0.segment.frameRate.value.rounded()) } ?? 30
+        let plan = policy.plan(conditions, choices, contentFPS: rate)
+        if plan != self.plan {
+            self.plan = plan
+            let fps = Float(plan.framesPerSecond)
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: fps, maximum: fps, preferred: fps)
+            director?.preloadLead = plan.preloadSuccessor ? 10 : 3
+        }
+
+        let active = plan.decode && !preferences.paused && !asleep
+        link?.isPaused = !plan.decode || asleep
+        state = director!.tick(wall: Date().addingTimeInterval(host - now), zone: .current, uptime: SystemSignals.uptime(),
+                               host: host, active: active)
+        if !asleep {
+            syncPlayers(host: host, plan: plan)
+            draw(host: host, plan: plan)
+        }
+        updateSound(host: host, active: active)
+    }
+
+    private func syncPlayers(host: Double, plan: RenderPlan) {
+        let wanted = Set(state.clips.map(\.clip.serial))
+        for (serial, player) in players where !wanted.contains(serial) {
+            player.close()
+            players[serial] = nil
+        }
+        for show in state.clips {
+            let serial = show.clip.serial
+            if players[serial] == nil {
+                let folder = support.media.appendingPathComponent(show.locationID, isDirectory: true)
+                let live = plan.particleDensity > 0 && liveRain(show) > 0
+                guard let player = try? SegmentPlayer(clip: show.clip, segment: show.segment, folder: folder, wantSideData: live) else {
+                    drop(serial); return
+                }
+                players[serial] = player
+                Task { await player.prepare() }
+            }
+            guard let player = players[serial] else { continue }
+            if player.hasFailed { drop(serial); return }
+            if state.running, player.state == .ready, let begin = director?.hostTime(ofStart: show) {
+                // A file that opened late joins the running timeline; the others start exactly on their first frame.
+                let at = max(begin, host + 0.05)
+                player.start(media: show.clip.mediaStart + at - begin, host: at)
+            } else if !state.running, player.state == .playing {
+                player.pause(media: serial == state.now?.clip.serial ? state.media : show.clip.mediaStart)
+            }
+        }
+    }
+
+    private func drop(_ serial: Int) {
+        players.removeValue(forKey: serial)?.close()
+        director?.fail(serial: serial)                       // the next tick chooses something else
+        problem = "A scene file could not be played and was skipped"
+    }
+
+    private func closePlayers() {
+        players.values.forEach { $0.close() }
+        players = [:]
+        drawn = nil
+    }
+
+    // MARK: Picture
+
+    private func liveRain(_ show: ShowClip) -> Double {
+        guard show.segment.kind == .loop, !show.segment.layers.bakedEffects.contains("rain") else { return 0 }
+        switch show.weather {
+        case .rain?: return 0.5
+        case .heavyRain?, .storm?: return 1
+        default: return 0
+        }
+    }
+
+    private func draw(host: Double, plan: RenderPlan) {
+        guard let compositor else { return }
+        guard let show = state.now else {
+            // Nothing can play: uncover the ordinary desktop.
+            if shown != nil || held != nil {
+                shown = nil; held = nil; drawn = nil
+                for w in windows { _ = compositor.draw([], in: w.surface.metal, at: host) }
+            }
+            return
+        }
+        // Until the new file delivers its first picture the previous one stays up.
+        guard let frame = players[show.clip.serial]?.textures(media: state.media, using: compositor) else { return }
+        if let shown, shown.serial != frame.serial {
+            held = show.entry == .crossfade ? shown : nil
+            let transfer = show.segment.media.color?.transfer
+            let space = CGColorSpace(name: transfer == "bt709" ? CGColorSpace.itur_709 : CGColorSpace.sRGB)
+            for w in windows where w.surface.metal.colorspace != space { w.surface.metal.colorspace = space }
+        }
+        shown = frame
+        let weight = fader.weight(for: show, host: host)
+        if weight >= 1 { held = nil }
+        if let drawn, drawn.serial == frame.serial, drawn.frame == frame.frameIndex, drawn.weight == weight, drawn.windows == windows.filter(\.isShowing).count { return }
+
+        var done = true
+        for (window, uniforms) in displayFramings where window.isShowing {
+            var u = uniforms(frame)
+            u.opacity = Float(weight)
+            u.time = Float(state.media)
+            u.rainDensity = Float(liveRain(show) * plan.particleDensity)
+            var pictures = [(frame: frame, uniforms: u)]
+            if let held { pictures.insert((frame: held, uniforms: uniforms(held)), at: 0) }
+            done = compositor.draw(pictures, in: window.surface.metal, at: host) && done
+        }
+        drawn = done ? (frame.serial, frame.frameIndex, weight, windows.filter(\.isShowing).count) : nil
+    }
+
+    // MARK: Sound
+
+    private func updateSound(host: Double, active: Bool) {
+        if active { lastAudible = host }
+        // The device is released after the fade, not held open behind a pause or a full-screen window.
+        guard !preferences.muted, !asleep, !soundFailed, host - lastAudible < 2 else {
+            sound?.close(); sound = nil
+            return
+        }
+        if sound == nil {
+            guard active, let folder = Bundle.main.resourceURL?.appendingPathComponent("Audio", isDirectory: true) else { return }
+            do { sound = try SoundOutput(folder: folder) } catch {
+                soundFailed = true
+                problem = "Sound is not available in this build"
+                return
+            }
+            lastSound = host
+        }
+        guard host - lastSound >= 1.0 / 35 else { return }
+        var scene = SoundScene()
+        if let show = state.now { scene = SoundTrack.scene(for: show, track: players[show.clip.serial]?.sound, media: state.media) }
+        sound?.update(scene, elapsed: host - lastSound, volume: preferences.masterVolume * (preferences.quietMode ? 0.5 : 1),
+                      levels: (preferences.engineLevel, preferences.weatherLevel, preferences.ambienceLevel),
+                      audible: active && state.now != nil)
+        lastSound = host
+    }
+
+    // MARK: Library and settings file
+
+    /// Cheap check of the manifests' dates; packs are read again only when one changed.
+    private func loadLibrary() {
+        let stamp = RouteSchedule.defaultOrder.map { id in
+            (try? FileManager.default.attributesOfItem(atPath: support.media.appendingPathComponent("\(id)/manifest.json").path))?[.modificationDate] as? Date
+        }
+        guard stamp != libraryStamp || director == nil else { return }
+        libraryStamp = stamp
+        if director != nil { problem = nil }
+        library = PackLibrary.load(root: support.media)
+        if director == nil {
+            director = ShowDirector(library: library, installationSeed: saved.installationSeed, mode: saved.mode,
+                                    weatherLock: preferences.weatherLock)
+        } else {
+            director?.replaceLibrary(library)
+        }
+    }
+
+    private func save() {
+        saved.preferences = preferences
+        if let director {
+            saved.mode = director.route.mode
+            if let show = state.now {
+                saved.locationID = show.locationID
+                saved.segmentID = show.segment.id
+                saved.segmentOffset = state.media
+                saved.packVersions[show.locationID] = library.manifest(show.locationID)?.packVersion
+            }
+        }
+        saved.savedAt = Date()
+        do { try store.save(saved); needsSave = false } catch { problem = "Settings could not be saved" }
+    }
+
+    private func publish() {
+        var m = MenuState()
+        if let director {
+            let show = state.now
+            if case .manual(let id) = director.route.mode { m.manualLocationID = id }
+            m.playable = library.order.filter(director.planner.playableLocationIDs.contains)
+            if let show {
+                m.place = MenuText.place(show.locationID)
+                m.condition = MenuText.condition(show.weather, at: show.locationID)
+                m.conditions = MenuText.conditions(at: show.locationID, in: library)
+                let hour = Calendar.current.component(.hour, from: Date())
+                m.symbol = MenuText.symbol(show.weather, night: hour < 6 || hour >= 20)
+            }
+            m.pending = state.pendingLocationID.map(MenuText.place)
+            m.hasFastScenes = library.order.contains { id in
+                library.manifest(id)?.playableLoops.contains { $0.frameRate.value > 31 } ?? false
+            }
+        }
+        m.notice = problem ?? library.statusLine
+        if m != menu { menu = m }
+    }
+
+    // MARK: Menu actions
+
+    private func act(_ body: () -> Void) {
+        body()
+        needsSave = true
+        step(host: CACurrentMediaTime())
+        publish()
+    }
+
+    func next() { act { director?.requestNext() } }
+    func previous() { act { director?.requestPrevious() } }
+    func togglePause() { act { preferences.paused.toggle() } }
+    func toggleMute() { act { preferences.muted.toggle(); soundFailed = false } }
+
+    /// Nil follows the clock.
+    func choose(location id: String?) {
+        act { if let id { director?.request(locationID: id) } else { director?.followClock() } }
+    }
+    func choose(weather kind: WeatherKind?) {
+        act { preferences.weatherLock = kind; director?.lockWeather(kind) }
+    }
+    /// Turning it on also releases the weather; turning it off keeps the place on screen.
+    func follow(clock: Bool) {
+        act {
+            if clock {
+                preferences.weatherLock = nil
+                director?.lockWeather(nil)
+                director?.followClock()
+            } else if let id = state.now?.locationID {
+                director?.request(locationID: id)
+            }
+        }
+    }
+    func change(_ edit: (inout UserPreferences) -> Void) {
+        act {
+            let displays = preferences.allDisplays
+            edit(&preferences)
+            if preferences.allDisplays != displays { rebuildWindows() }
+        }
+    }
+    func launchAtLogin(_ on: Bool) {
+        act {
+            do {
+                if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch { problem = "macOS did not change the login item" }
+            let status = SMAppService.mainApp.status
+            preferences.launchAtLogin = status == .enabled
+            if on, status == .requiresApproval { problem = "Allow Project 992 in System Settings, General, Login Items" }
+        }
+    }
+    func showScenesFolder() {
+        try? FileManager.default.createDirectory(at: support.media, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(support.media)
+    }
+}

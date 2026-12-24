@@ -34,6 +34,6 @@ func planner(_ packs: [LocationManifest], seed: UInt64 = 7, lock: WeatherKind? =
 
 /// Every place with the given loops and both tunnel halves.
 func fullPlanner(_ loops: [Segment], tunnels: Bool = true) -> PlaybackPlanner {
-    let ends = tunnels ? [clip("out", .departure, seconds: 6), clip("in", .arrival, seconds: 6)] : []
+    let ends = tunnels ? [clip("out", .departure, seconds: 12), clip("in", .arrival, seconds: 12)] : []
     return planner(RouteSchedule.defaultOrder.map { pack($0, loops + ends) })
 }

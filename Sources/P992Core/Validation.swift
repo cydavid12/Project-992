@@ -147,8 +147,8 @@ public enum ManifestValidator {
             case .loop:
                 if s.duration < Segment.minimumLoopSeconds { c.error("\(p).frameCount", "a loop lasts at least \(Segment.minimumLoopSeconds) s") }
             case .departure, .arrival:
-                if abs(s.duration - RouteSchedule.darkZoneSeconds) > 0.5 / s.frameRate.value {
-                    c.error("\(p).frameCount", "a \(s.kind.rawValue) lasts exactly \(RouteSchedule.darkZoneSeconds) s")
+                if abs(s.duration - RouteSchedule.tunnelHalfSeconds) > 0.5 / s.frameRate.value {
+                    c.error("\(p).frameCount", "a \(s.kind.rawValue) lasts exactly \(RouteSchedule.tunnelHalfSeconds) s")
                 }
             }
         }

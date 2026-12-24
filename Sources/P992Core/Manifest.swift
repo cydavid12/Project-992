@@ -5,9 +5,10 @@ public enum MediaStatus: String, Codable, Sendable, CaseIterable { case missing,
 public enum SegmentKind: String, Codable, Sendable, CaseIterable {
     /// Seamless: the frame after the last one is the first one.
     case loop
-    /// This place's own half of the outgoing tunnel, 6 s, starting at the loop seam and ending in the dark.
+    /// This place's own half of the change of place, 12 s: 6 s of open road from the loop seam to the portal, then 6 s inside, ending in the dark.
     case departure
-    /// This place's own half of the incoming tunnel, 6 s, starting in the dark and ending at the mouth.
+    /// This place's own half of the change of place, 12 s: 6 s inside from the dark, then 6 s of open road, ending where the loop is at 24 s.
+    /// Its `seam` names the loop seam it joins; leave it out if the last frame does not match and the host will fade.
     case arrival
 }
 

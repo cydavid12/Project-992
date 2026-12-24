@@ -180,8 +180,8 @@
    "files": "MacApp Audio",
    "acceptance": "Complete sources; honestly marked uncompiled here",
    "owner": "a09dccdec3618ab72",
-   "status": "running",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Core 18, host 10 unit tests pass on Linux (re-run by coordinator); AppKit/AVFoundation/Metal parts parse-checked only, never compiled"
   },
   {
    "id": "w23",
@@ -202,7 +202,7 @@
    "files": "World/terrain* World/water*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "ae300792f11b26289",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {

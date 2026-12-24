@@ -1,0 +1,56 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "p992:sound-track:1",
+ "title": "Project 992 sound track, schema 1",
+ "description": "Small JSON file named by layers.motionTrack (codec json). It tells the mixer what the car does in a clip. All arrays have the same length, one value every 1/rate s from the clip's first frame. Without it the app assumes a steady cruise.",
+ "type": "object",
+ "required": [
+  "schema",
+  "rate",
+  "rpm",
+  "speed"
+ ],
+ "properties": {
+  "schema": {
+   "const": "p992.sound-track/1"
+  },
+  "rate": {
+   "type": "number",
+   "exclusiveMinimum": 0,
+   "maximum": 60
+  },
+  "rpm": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "speed": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "description": "m/s"
+  },
+  "throttle": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "description": "0 lifted, 1 full load"
+  },
+  "gear": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   }
+  },
+  "tunnel": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "description": "0 outside, 1 enclosed. Departure and arrival clips default to the 6 s portal."
+  }
+ }
+}

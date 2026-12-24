@@ -90,6 +90,7 @@ def assemble(a, size):
     sc.frame_set(frame)
     lighting.build()
     lighting.brake_glow(body)
+    lighting.facade_wash()
     lighting.car_accents(body, car, [o for o in car if "Tyre" in o.name or "Rim" in o.name])
     tk.set_signal(fx.row(frame, "car_signal", "red"))
     tk.anchors["train"].location.x = fx.row(frame, "train_front_x_m", -5.5)

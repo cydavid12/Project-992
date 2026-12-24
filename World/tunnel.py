@@ -13,7 +13,7 @@ BRACKET = 2.5
 KINDS = dict(                                               # default cross-sections; metres above the walkway
     concrete=dict(wall=2.6, crown=6.1, power=2.2, rough=0.0),
     tiled=dict(wall=3.3, crown=5.7, power=3.0, rough=0.0),
-    rock=dict(wall=2.2, crown=6.5, power=2.0, rough=.16))
+    rock=dict(wall=2.2, crown=6.5, power=2.0, rough=.42))
 LOCATIONS = dict(                                           # lining, lamp type, portal, portal material
     tokyo=("tiled", "strip_cool", "headwall", "Concrete"), nocturne=("concrete", "strip_cool", "headwall", "Concrete"),
     norway=("rock", "strip_warm", "hood", "Concrete"), iceland=("rock", "flood_sodium", "hood", "Concrete"),
@@ -148,7 +148,7 @@ def rock_relief(sp, S, arc, length):
     out = np.zeros(arc.shape)
     x = (S - sp["join"])[:, None]
     span = sp["s1"] - sp["s0"]
-    for i, (lam, amp) in enumerate(((3.1, .50), (1.15, .30), (.52, .20))):
+    for i, (lam, amp) in enumerate(((3.1, .40), (1.45, .35), (.82, .25))):
         n = max(1, round(span / lam)) if sp["lap"] else None
         f = n / span if n else 1 / lam
         y = arc / lam + .37 * i
@@ -413,7 +413,10 @@ def portal(surf, sp, s, d, m):
           [(C1 * (1 - f) + R * f, .02) for f in (.25, .5, .75, 1.0)]
     P = np.stack([pts(q[:, 0], q[:, 1], np.full(len(q), o)) for q, o in lay])
     uv = np.stack([np.stack([q[:, 0], q[:, 1] + o], -1) for q, o in lay])
-    m.grid(P[:6], uv[:6], "Concrete" if mat == "Concrete" else "StoneDressed", flip=not fw)
+    arc = np.r_[0, np.cumsum(np.hypot(*np.diff(H, axis=0).T))]
+    blocks = max(1, 2 * round(arc[-1] / 1.1) + 1)           # odd number of voussoirs gives a keystone
+    rv = np.broadcast_to(.5 + arc / arc[-1] * blocks, P.shape[:2])
+    m.grid(P[:6], uv[:6], "Concrete" if mat == "Concrete" else "StoneDressed", dict(rv=rv[:6]), flip=not fw)
     m.grid(P[5:], uv[5:], mat, flip=not fw)
     for q in (0, -1):                                       # face below the spreading rays, down to the footing
         lo, hi = lay[-1][0][q], lay[0][0][q]

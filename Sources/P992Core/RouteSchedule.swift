@@ -54,15 +54,15 @@ public enum TransitionKind: String, Codable, Sendable {
 public struct TunnelState: Hashable, Sendable {
     public enum Phase: String, Sendable {
         case open
-        /// Inside, light and acoustics still belong to the outgoing location.
+        /// On the way in, light and acoustics still belong to the outgoing location.
         case entering
-        /// Shared dark section around six seconds before the boundary.
+        /// Shared dark section around the cut between the two halves.
         case dark
         /// Past the dark section, architecture belongs to the incoming location.
         case emerging
     }
     public let phase: Phase
-    /// 0 at the mouth, approaching 1 at the boundary. 0 while open.
+    /// 0 at the start of the departure, approaching 1 at the boundary. 0 while open.
     public let progress: Double
     /// Seconds until the next skyline appears. 0 while open.
     public let secondsRemaining: Double
@@ -99,9 +99,15 @@ public struct RouteSchedule: Hashable, Sendable {
     public static let slotMinutes = 144
     public static let slotSeconds = 8640.0
     public static let slotCount = 10
-    public static let tunnelSeconds = 12.0
-    /// The shared dark zone is centred this long before the boundary.
-    public static let darkZoneSeconds = 6.0
+    /// Length of a departure clip and of an arrival clip. Everything about a change of place follows from this number.
+    public static let tunnelHalfSeconds = 12.0
+    /// Open road at the outer end of each half: before the portal of a departure, after the mouth of an arrival.
+    public static let openRoadSeconds = 6.0
+    /// Whole change of place: departure, then arrival.
+    public static let tunnelSeconds = 2 * tunnelHalfSeconds
+    /// Second of a loop on which the arrival joins it, because loops are counted from the start of the departure.
+    /// 24 s is frame 720 at 30 fps. Shorter loops wrap round.
+    public static let arrivalJoinSeconds = tunnelSeconds
     public static let darkZoneHalfWidth = 1.0
 
     /// Location IDs indexed by slot.
@@ -176,9 +182,9 @@ public struct RouteSchedule: Hashable, Sendable {
     public static func tunnel(secondsUntilTransition until: Double) -> TunnelState {
         guard until <= tunnelSeconds else { return TunnelState(phase: .open, progress: 0, secondsRemaining: 0) }
         let phase: TunnelState.Phase
-        if until > darkZoneSeconds + darkZoneHalfWidth {
+        if until > tunnelHalfSeconds + darkZoneHalfWidth {
             phase = .entering
-        } else if until >= darkZoneSeconds - darkZoneHalfWidth {
+        } else if until >= tunnelHalfSeconds - darkZoneHalfWidth {
             phase = .dark
         } else {
             phase = .emerging

@@ -471,14 +471,14 @@ def glass(name, tint=(.86, .9, .88), rough=.02, frost=0., dirt=.12):
     return m
 
 
-def room(name, lit=.62, curtain=False, gain=1.7):
+def room(name, lit=.8, curtain=False, gain=1.7):
     """Window interior. Random per window: occupied or dark, lamp colour and level. Not sampled as a light."""
     m, k, _ = new_mat(name, False)
     rnd = k.n("ShaderNodeObjectInfo").outputs["Random"]
     fr = lambda s: k.math("FRACT", k.math("MULTIPLY", rnd, s))
     tc = k.n("ShaderNodeTexCoord").outputs["Object"]
     xyz = k.n("ShaderNodeSeparateXYZ", i0=tc).outputs
-    lev = k.math("MULTIPLY", k.math("LESS_THAN", rnd, lit), k.ramp(fr(91.3), 0, 1, .25, 1.6))
+    lev = k.math("MULTIPLY", k.math("LESS_THAN", rnd, lit), k.ramp(fr(91.3), 0, 1, .10, 1.7))
     if curtain:
         wob = k.math("MULTIPLY", k.noise(tc, 3., 2.), 9.)
         pleat = k.math("SINE", k.math("ADD", k.math("MULTIPLY", xyz[1], 62.), wob))

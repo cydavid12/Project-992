@@ -5,12 +5,13 @@ import PackageDescription
 var targets: [Target] = [
     .target(name: "P992Host",
             dependencies: [.product(name: "P992Core", package: "P992")]),
-    .executableTarget(name: "p992-import", dependencies: ["P992Host"]),
+    .executableTarget(name: "p992-import", dependencies: ["P992Host", .product(name: "P992Core", package: "P992")]),
+    .testTarget(name: "P992HostTests", dependencies: ["P992Host", .product(name: "P992Core", package: "P992")]),
 ]
 var products: [Product] = [.executable(name: "p992-import", targets: ["p992-import"])]
 
 #if os(macOS)
-// Shaders and media are placed in the bundle by 992.sh, so no SwiftPM resource bundle is needed.
+// Shaders and media are placed in place by build.sh, so no SwiftPM resource bundle is needed.
 targets.append(.executableTarget(
     name: "Project992",
     dependencies: ["P992Host", .product(name: "P992Core", package: "P992")],

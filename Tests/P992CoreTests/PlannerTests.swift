@@ -13,23 +13,24 @@ final class PlannerTests: XCTestCase {
         let p = fullPlanner([clip("a")])
         let end = instant(2027, 1, 15, 21, 36)
         let first = try XCTUnwrap(at(p, end.addingTimeInterval(-8640)).1)
-        XCTAssertEqual(first.phase, 12, accuracy: 1e-3, "8628 s is 143 whole loops after a last 48 s")
+        XCTAssertEqual(first.phase, RouteSchedule.arrivalJoinSeconds, accuracy: 1e-3, "8616 s is 143 whole loops after a last 36 s")
+        XCTAssertEqual(first.frame, 720)
         XCTAssertEqual(first.next?.segment.id, "a")
         XCTAssertEqual(first.next?.join, .seamless)
 
-        let last = try XCTUnwrap(at(p, end.addingTimeInterval(-12.5)).1)
+        let last = try XCTUnwrap(at(p, end.addingTimeInterval(-24.5)).1)
         XCTAssertEqual(last.frame, 1785)
         XCTAssertEqual(last.next?.segment.id, "out")
         XCTAssertEqual(last.next?.join, .seamless)
         XCTAssertEqual(try XCTUnwrap(last.next).startsIn, 0.5, accuracy: 1e-3)
 
-        let leaving = try XCTUnwrap(at(p, end.addingTimeInterval(-12)).1)
+        let leaving = try XCTUnwrap(at(p, end.addingTimeInterval(-24)).1)
         XCTAssertEqual([leaving.locationID, leaving.segment.id], ["new-york", "out"])
         XCTAssertEqual(leaving.frame, 0)
         XCTAssertEqual(leaving.next?.locationID, "tokyo")
         let emerging = try XCTUnwrap(at(p, end.addingTimeInterval(-3)).1)
         XCTAssertEqual([emerging.locationID, emerging.segment.id], ["tokyo", "in"])
-        XCTAssertEqual(emerging.frame, 90)
+        XCTAssertEqual(emerging.frame, 270)
         XCTAssertEqual(try XCTUnwrap(at(p, end).1).segment.id, "a")
     }
 
@@ -72,7 +73,7 @@ final class PlannerTests: XCTestCase {
 
     func testEachCyclePlaysEveryLoopOnce() {
         let p = fullPlanner(["a", "b", "c", "d", "e"].map { clip($0) })
-        let end = instant(2027, 1, 15, 16, 48).addingTimeInterval(-12)
+        let end = instant(2027, 1, 15, 16, 48).addingTimeInterval(-24)
         for cycle in 1...28 {
             let ids = (0..<5).compactMap { at(p, end.addingTimeInterval(Double(-300 * cycle + 60 * $0) + 1)).1?.segment.id }
             XCTAssertEqual(Set(ids).count, 5)
@@ -109,7 +110,7 @@ final class PlannerTests: XCTestCase {
         let bare = fullPlanner([clip("a")], tunnels: false)
         let edge = try XCTUnwrap(at(bare, instant(2027, 1, 15, 16, 48, -3)).1)
         XCTAssertEqual(edge.segment.id, "a")
-        XCTAssertEqual(edge.phase, 9, accuracy: 1e-3)
+        XCTAssertEqual(edge.phase, 21, accuracy: 1e-3)
         XCTAssertNil(edge.next)
     }
 
@@ -140,8 +141,10 @@ final class PlannerTests: XCTestCase {
         XCTAssertEqual(m.next?.join, .fade, "different seams")
         let later = schedule.position(at: pos.date.addingTimeInterval(m.secondsRemaining + 0.01), timeZone: utc)
         XCTAssertEqual(p.moment(manual: "tokyo", at: later)?.segment.id, m.next?.segment.id)
-        XCTAssertEqual(p.transit(from: "miami", to: "norway", secondsRemaining: 12, position: pos)?.segment.kind, .departure)
-        XCTAssertEqual(p.transit(from: "miami", to: "norway", secondsRemaining: 6, position: pos)?.locationID, "norway")
+        XCTAssertEqual(p.transit(from: "miami", to: "norway", secondsRemaining: 24, position: pos)?.segment.kind, .departure)
+        XCTAssertEqual(p.transit(from: "miami", to: "norway", secondsRemaining: 12, position: pos)?.locationID, "norway")
+        let landed = try XCTUnwrap(fullPlanner([clip("a")]).moment(manual: "tokyo", at: pos, landed: pos.date))
+        XCTAssertEqual(landed.frame, 720, "carries on from the arrival")
     }
 
     func testController() {
@@ -149,7 +152,7 @@ final class PlannerTests: XCTestCase {
         func pos(_ s: Double) -> SchedulePosition { schedule.position(at: instant(2027, 1, 15, 16, 48, s), timeZone: utc, playable: c.playable) }
         XCTAssertEqual(c.update(position: pos(-100), monotonic: 0, safeToJoin: true), [.arrive(locationID: "miami")])
         XCTAssertEqual(c.update(position: pos(-40), monotonic: 60, safeToJoin: true), [.preload(locationID: "dubai")])
-        XCTAssertEqual(c.update(position: pos(-12), monotonic: 88, safeToJoin: true), [.enterScheduledTunnel(to: "dubai")])
+        XCTAssertEqual(c.update(position: pos(-24), monotonic: 76, safeToJoin: true), [.enterScheduledTunnel(to: "dubai")])
         XCTAssertEqual(c.update(position: pos(-1), monotonic: 99, safeToJoin: true), [])
         XCTAssertEqual(c.update(position: pos(0), monotonic: 100, safeToJoin: true), [.arrive(locationID: "dubai")])
         c.request(locationID: "norway")

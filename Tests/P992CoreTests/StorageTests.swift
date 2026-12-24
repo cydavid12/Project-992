@@ -31,7 +31,7 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(fields(pack("miami", [clip("a")])), [])
         XCTAssertEqual(fields(pack("miami", [clip("a"), clip("a")])), ["segments"])
         XCTAssertEqual(fields(pack("miami", [clip("a", seconds: 2)])), ["segments[0].frameCount"])
-        XCTAssertEqual(fields(pack("miami", [clip("a", .departure, seconds: 12)])), ["segments[0].frameCount"])
+        XCTAssertEqual(fields(pack("miami", [clip("a", .departure, seconds: 6)])), ["segments[0].frameCount"])
         XCTAssertEqual(fields(pack("miami", [clip("a")], fallback: "z")), ["fallbackSegmentID"])
         var bad = available
         for path in ["/etc/x", "../x", "a/../../x", "~/x", "a\\b", ""] {

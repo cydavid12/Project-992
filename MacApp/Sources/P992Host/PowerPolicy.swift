@@ -22,6 +22,7 @@ public struct HostConditions: Sendable, Equatable {
 public struct HostChoices: Sendable, Equatable {
     public var lowerPower = false
     public var allow60 = false
+    public var pauseOnBattery = false
     public var macReactions = true
     public var quietMode = false
     public init() {}
@@ -52,7 +53,8 @@ public struct PowerPolicy: Sendable {
         } else {
             batteryLow = false
         }
-        let saving = u.lowerPower || c.systemLowPower || batteryLow
+        let onBattery = c.batteryFraction != nil && !c.onExternalPower
+        let saving = u.lowerPower || c.systemLowPower || onBattery
         let hot = c.thermal >= .serious
 
         var density = 1.0
@@ -68,7 +70,7 @@ public struct PowerPolicy: Sendable {
             particleDensity: density,
             reflectionDivisor: (hot || saving) ? 2 : 1,
             preloadSuccessor: !c.memoryPressure,
-            decode: !(c.allDesktopsHidden || c.displaysAsleep),
+            decode: !(c.allDesktopsHidden || c.displaysAsleep || (u.pauseOnBattery && (onBattery || c.systemLowPower))),
             calmDriving: batteryLow || (u.macReactions && saving) || u.quietMode,
             secondaryEvents: !(batteryLow || hot || u.quietMode))
     }

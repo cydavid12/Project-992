@@ -20,6 +20,8 @@ public struct UserPreferences: Hashable, Codable, Sendable {
     public var weatherLock: WeatherKind?
     public var lowerPower = false
     public var allow60 = false
+    /// Off: on battery the wallpaper keeps playing with fewer live extras.
+    public var pauseOnBattery = false
     public var allDisplays = true
     public var macReactions = true
     public var launchAtLogin = false
@@ -47,6 +49,7 @@ public struct UserPreferences: Hashable, Codable, Sendable {
         weatherLock = read(.weatherLock, d.weatherLock)
         lowerPower = read(.lowerPower, d.lowerPower)
         allow60 = read(.allow60, d.allow60)
+        pauseOnBattery = read(.pauseOnBattery, d.pauseOnBattery)
         allDisplays = read(.allDisplays, d.allDisplays)
         macReactions = read(.macReactions, d.macReactions)
         launchAtLogin = read(.launchAtLogin, d.launchAtLogin)

@@ -107,3 +107,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - w30 motion done as code. Loops render 900-1048 of 1800 frames.
 - DECISION: departure and arrival clips are 12 s each (6 s open road + 6 s in tunnel), not 6 s, so loop frame 0 never has to be inside a tunnel. The w12 worker changes the core. THEN Motion/ and World/ROAD_API.md must follow: 200 m mouth-to-join becomes about 130 m. Total to render: about 12,600-14,000 frames (28-31 h at the unproven 8 s/frame).
 - Running: Tokyo pass 2, w23 roads/tunnels, w12 Mac app/audio.
+
+## 18:07 UTC
+- w12: portable logic tested on Linux; Mac-only files never compiled. Expect a compile-fix pass on the Mac: `MacApp/build.sh --open`, then `p992-import <pack folder>`. Menu lacks Mac reactions, calendar events and birthday. Sound tracks from Motion are missing (steady cruise until then).
+- Core now has tunnel halves of 12 s; the arrival joins at loop frame 720. Motion (still 6 s / frame 360) and World/ROAD_API.md must follow: next short task after w23 hands back.
+- Running: Tokyo pass 2, w23 roads/tunnels, w24 terrain/water.

@@ -69,7 +69,7 @@ def _wrap(m, body, dark, metal, coat, spray_k, wet):
         c = c if c is not None else tuple(b.inputs["Base Color"].default_value)[:3]
         if dark < 1:
             c = _mix(t, S(t, _val(t, 1 - dark)), c, (.02, .024, .03))
-        L(_mix(t, spray * .62, S(t, _mix(t, (runs * .55).max(drops * .3), c, (.05, .055, .065))).s, DIRT), b.inputs["Base Color"])
+        L(_mix(t, spray * .62, S(t, _mix(t, (runs * .24).max(drops * .2), c, (.05, .055, .065))).s, DIRT), b.inputs["Base Color"])
         if metal:
             L((_float(t, b.inputs["Metallic"]).max(metal) * (1.0 - spray * .8)).s, b.inputs["Metallic"])
         L((_float(t, b.inputs["Roughness"]) + spray * .15).sat().s, b.inputs["Roughness"])

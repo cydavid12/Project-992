@@ -1,0 +1,66 @@
+"""python3 Tests/tools/test_pack_common.py"""
+import copy, json, os, sys, tempfile, unittest
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "Tools"))
+import pack_common as pc
+
+COLOR = {"primaries": "bt709", "transfer": "iec61966-2-1", "matrix": "bt709", "fullRange": False}
+
+
+def pack(folder):
+    os.makedirs(os.path.join(folder, "media"))
+    segments = []
+    for name, kind, frames in (("loop.a", "loop", 1800), ("out", "departure", 360), ("in", "arrival", 360)):
+        with open(os.path.join(folder, "media", name + ".mov"), "wb") as f:
+            f.write(name.encode() * 50)
+        segments.append({"id": name, "kind": kind, "recipe": "Locations/miami/scene.py", "seam": "main", "frameRate": {"num": 30, "den": 1},
+                         "frameCount": frames, "media": pc.media_entry(folder, f"media/{name}.mov", codec="hevc", width=2560,
+                                                                       height=1664, sourceWidth=1280, sourceHeight=832, color=COLOR)})
+    m = {**pc.location_header("miami"), "segments": segments}
+    pc.write_json(os.path.join(folder, "manifest.json"), m)
+    return m
+
+
+class Packs(unittest.TestCase):
+    def test_verify(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "miami")
+            m = pack(folder)
+            self.assertEqual(pc.verify_pack(folder), m)
+            path = os.path.join(folder, "media", "out.mov")
+            data = open(path, "rb").read()
+            open(path, "wb").write(b"X" + data[1:])
+            with self.assertRaisesRegex(pc.PrepError, r"segments\[1\]\.media\.sha256"):
+                pc.verify_pack(folder)
+            open(path, "wb").write(data[1:])
+            with self.assertRaisesRegex(pc.PrepError, "bytes"):
+                pc.verify_pack(folder)
+
+    def test_rules(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = pack(os.path.join(d, "miami"))
+        cases = [("schemaVersion", lambda x: x.update(schemaVersion=1)), ("startMinute", lambda x: x.update(startMinute=0)),
+                 ("segments[1].frameCount", lambda x: x["segments"][1].update(frameCount=180)),
+                 ("segments[0].media.path", lambda x: x["segments"][0]["media"].update(path="../x")),
+                 ("segments[0].recipe", lambda x: x["segments"][0].update(recipe="/x")),
+                 ("segments[0].media.color", lambda x: x["segments"][0]["media"].pop("color")),
+                 ("segments[2].media.status", lambda x: x["segments"][2]["media"].update(status="missing")),
+                 ("segments[0].weather", lambda x: x["segments"][0].update(weather=["fog"])),
+                 ("fallbackSegmentID", lambda x: x.update(fallbackSegmentID="out"))]
+        schema = None
+        try:
+            import jsonschema
+            schema = jsonschema.Draft202012Validator(json.load(open(os.path.join(ROOT, "Shared/schema/manifest.schema.json"))))
+            self.assertEqual([e.message for e in schema.iter_errors(m)], [])
+        except ImportError:
+            print("jsonschema is not installed: the JSON Schema file itself was not exercised")
+        self.assertEqual(pc.validate_manifest(m), [])
+        for field, change in cases:
+            bad = copy.deepcopy(m)
+            change(bad)
+            self.assertEqual([f for f, _ in pc.validate_manifest(bad)], [field])
+            if schema and field not in ("segments[1].frameCount", "fallbackSegmentID"):   # rules a schema cannot state
+                self.assertTrue(list(schema.iter_errors(bad)), field)
+
+
+unittest.main()

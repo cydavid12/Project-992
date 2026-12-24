@@ -1,0 +1,575 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "p992:manifest:2",
+ "title": "Project 992 location manifest, schema 2",
+ "description": "<media root>/<slug>/manifest.json. ManifestValidator in Sources/P992Core is authoritative; it also checks unique ids, durations and the fallback. The host drops a bad side file under layers instead of rejecting the pack.",
+ "type": "object",
+ "required": [
+  "schemaVersion",
+  "units",
+  "packVersion",
+  "locationID",
+  "startMinute",
+  "trafficSide",
+  "outgoingID",
+  "segments"
+ ],
+ "properties": {
+  "schemaVersion": {
+   "const": 2
+  },
+  "units": {
+   "const": {
+    "length": "m",
+    "time": "s",
+    "angle": "rad",
+    "color": "linear",
+    "axes": "x-right,y-forward,z-up"
+   }
+  },
+  "packVersion": {
+   "type": "integer",
+   "minimum": 1,
+   "description": "Raise it with every pack that is to replace an installed one."
+  },
+  "locationID": {
+   "enum": [
+    "nocturne",
+    "norway",
+    "iceland",
+    "swiss-alps",
+    "amalfi",
+    "elysium",
+    "miami",
+    "dubai",
+    "new-york",
+    "tokyo"
+   ]
+  },
+  "startMinute": {
+   "type": "integer"
+  },
+  "trafficSide": {
+   "enum": [
+    "left",
+    "right"
+   ]
+  },
+  "outgoingID": {
+   "enum": [
+    "nocturne",
+    "norway",
+    "iceland",
+    "swiss-alps",
+    "amalfi",
+    "elysium",
+    "miami",
+    "dubai",
+    "new-york",
+    "tokyo"
+   ]
+  },
+  "fallbackSegmentID": {
+   "$ref": "#/$defs/identifier"
+  },
+  "segments": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/segment"
+   },
+   "allOf": [
+    {
+     "contains": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "const": "departure"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "minContains": 0,
+     "maxContains": 1
+    },
+    {
+     "contains": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "const": "arrival"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "minContains": 0,
+     "maxContains": 1
+    }
+   ]
+  }
+ },
+ "oneOf": [
+  {
+   "properties": {
+    "locationID": {
+     "const": "nocturne"
+    },
+    "startMinute": {
+     "const": 0
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "norway"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "norway"
+    },
+    "startMinute": {
+     "const": 144
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "iceland"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "iceland"
+    },
+    "startMinute": {
+     "const": 288
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "swiss-alps"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "swiss-alps"
+    },
+    "startMinute": {
+     "const": 432
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "amalfi"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "amalfi"
+    },
+    "startMinute": {
+     "const": 576
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "elysium"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "elysium"
+    },
+    "startMinute": {
+     "const": 720
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "miami"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "miami"
+    },
+    "startMinute": {
+     "const": 864
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "dubai"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "dubai"
+    },
+    "startMinute": {
+     "const": 1008
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "new-york"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "new-york"
+    },
+    "startMinute": {
+     "const": 1152
+    },
+    "trafficSide": {
+     "const": "right"
+    },
+    "outgoingID": {
+     "const": "tokyo"
+    }
+   }
+  },
+  {
+   "properties": {
+    "locationID": {
+     "const": "tokyo"
+    },
+    "startMinute": {
+     "const": 1296
+    },
+    "trafficSide": {
+     "const": "left"
+    },
+    "outgoingID": {
+     "const": "nocturne"
+    }
+   }
+  }
+ ],
+ "$defs": {
+  "identifier": {
+   "type": "string",
+   "pattern": "^[a-z0-9.-]+$"
+  },
+  "relativePath": {
+   "type": "string",
+   "minLength": 1,
+   "pattern": "^(?![/~])(?!.*(?:^|/)\\.{0,2}(?:/|$))[^\\\\:%\\u0000-\\u001f\\u007f]+$"
+  },
+  "media": {
+   "type": "object",
+   "required": [
+    "status"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "missing",
+      "available"
+     ]
+    },
+    "path": {
+     "$ref": "#/$defs/relativePath"
+    },
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "bytes": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "codec": {
+     "enum": [
+      "hevc",
+      "prores",
+      "exr",
+      "png",
+      "json",
+      "csv",
+      "npz",
+      "aac",
+      "alac",
+      "pcm"
+     ]
+    },
+    "bitDepth": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "width": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "height": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "sourceWidth": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "sourceHeight": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "audioSampleRate": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "color": {
+     "type": "object",
+     "required": [
+      "primaries",
+      "transfer",
+      "matrix",
+      "fullRange"
+     ],
+     "properties": {
+      "primaries": {
+       "enum": [
+        "bt709",
+        "p3-d65",
+        "bt2020"
+       ]
+      },
+      "transfer": {
+       "enum": [
+        "bt709",
+        "iec61966-2-1",
+        "pq",
+        "hlg",
+        "linear"
+       ]
+      },
+      "matrix": {
+       "enum": [
+        "bt709",
+        "bt2020-ncl",
+        "identity"
+       ]
+      },
+      "fullRange": {
+       "type": "boolean"
+      }
+     }
+    }
+   },
+   "if": {
+    "properties": {
+     "status": {
+      "const": "available"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "path",
+     "sha256",
+     "bytes"
+    ]
+   },
+   "else": {
+    "not": {
+     "anyOf": [
+      {
+       "required": [
+        "path"
+       ]
+      },
+      {
+       "required": [
+        "sha256"
+       ]
+      },
+      {
+       "required": [
+        "bytes"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "video": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/media"
+    },
+    {
+     "if": {
+      "properties": {
+       "status": {
+        "const": "available"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "codec",
+       "width",
+       "height",
+       "sourceWidth",
+       "sourceHeight",
+       "color"
+      ]
+     }
+    }
+   ]
+  },
+  "segment": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "recipe",
+    "media",
+    "frameRate",
+    "frameCount"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/identifier"
+    },
+    "kind": {
+     "enum": [
+      "loop",
+      "departure",
+      "arrival"
+     ]
+    },
+    "recipe": {
+     "$ref": "#/$defs/relativePath"
+    },
+    "media": {
+     "$ref": "#/$defs/video"
+    },
+    "frameRate": {
+     "type": "object",
+     "required": [
+      "num",
+      "den"
+     ],
+     "properties": {
+      "num": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "den": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    },
+    "frameCount": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Loops last 5 s or more. Departure and arrival last exactly 12 s: 360 frames at 30 fps."
+    },
+    "seam": {
+     "$ref": "#/$defs/identifier",
+     "description": "Loop, departure: picture state at the first frame. Arrival: the loop seam it joins; present only when the frame after its last one is the loop's picture at 24 s (frame 720 at 30 fps)."
+    },
+    "weather": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "clear",
+       "overcast",
+       "mist",
+       "rain",
+       "storm",
+       "snow",
+       "dust",
+       "broken-cloud",
+       "heavy-rain",
+       "wet"
+      ]
+     }
+    },
+    "lightBands": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "day",
+       "golden",
+       "twilight",
+       "night"
+      ]
+     }
+    },
+    "layers": {
+     "type": "object",
+     "required": [],
+     "properties": {
+      "depthConvention": {
+       "const": "linear-metres-from-camera"
+      },
+      "depth": {
+       "$ref": "#/$defs/media"
+      },
+      "vehicleMask": {
+       "$ref": "#/$defs/media"
+      },
+      "glassMask": {
+       "$ref": "#/$defs/media"
+      },
+      "roadMask": {
+       "$ref": "#/$defs/media"
+      },
+      "skyMask": {
+       "$ref": "#/$defs/media"
+      },
+      "occluderMask": {
+       "$ref": "#/$defs/media"
+      },
+      "motionVectors": {
+       "$ref": "#/$defs/media"
+      },
+      "motionTrack": {
+       "$ref": "#/$defs/media"
+      },
+      "bakedEffects": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "dependentRequired": {
+      "depth": [
+       "depthConvention"
+      ]
+     }
+    }
+   }
+  }
+ }
+}

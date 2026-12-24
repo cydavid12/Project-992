@@ -12,6 +12,7 @@ private final class Track {
     let item: AVPlayerItem
     let output: AVPlayerItemVideoOutput
     private(set) var last: CVPixelBuffer?
+    private var closed = false
 
     init(url: URL) {
         item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
@@ -36,13 +37,14 @@ private final class Track {
             throw PlayerError.notPlayable
         }
         let deadline = ContinuousClock.now + .seconds(8)
-        while item.status != .readyToPlay {
-            if item.status == .failed { throw item.error ?? PlayerError.notPlayable }
+        while item.status != .readyToPlay || player.status != .readyToPlay {
+            if item.status == .failed || player.status == .failed || closed { throw item.error ?? PlayerError.notPlayable }
             guard ContinuousClock.now < deadline else { throw PlayerError.timedOut }
             try await Task.sleep(for: .milliseconds(20))
         }
         for t in item.tracks where t.assetTrack?.mediaType == .audio { t.isEnabled = false }
         await seek(to: media)
+        guard !closed else { throw PlayerError.notPlayable }
         _ = await player.preroll(atRate: 1)
     }
 
@@ -61,6 +63,7 @@ private final class Track {
     }
 
     func close() {
+        closed = true
         player.pause()
         item.remove(output)
         player.replaceCurrentItem(with: nil)
@@ -77,16 +80,17 @@ final class SegmentPlayer {
 
     let clip: PlaybackTimeline.Clip
     let segment: Segment
-    let motion: MotionTrack
+    let sound: SoundTrack?
     private let color: Track
     private var depth: Track?
     private var mask: Track?
     private(set) var state = State.loading
     private var cached: FrameTextures?
 
-    init(clip: PlaybackTimeline.Clip, segment: Segment, folder: URL, motion: MotionTrack, wantSideData: Bool) throws {
+    init(clip: PlaybackTimeline.Clip, segment: Segment, folder: URL, wantSideData: Bool) throws {
         guard let path = segment.media.path else { throw PlayerError.notPlayable }
-        self.clip = clip; self.segment = segment; self.motion = motion
+        self.clip = clip; self.segment = segment
+        sound = segment.layers.motionTrack?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.flatMap(SoundTrack.load)
         color = Track(url: try RelativePath.resolve(path, under: folder))
         if wantSideData, let d = segment.layers.depth?.path, let m = segment.layers.vehicleMask?.path,
            let depthURL = try? RelativePath.resolve(d, under: folder), let maskURL = try? RelativePath.resolve(m, under: folder) {

@@ -52,21 +52,32 @@ public struct PlaybackTimeline: Sendable {
         isRunning = false
     }
 
-    /// Drops everything and shows `segmentID` from `mediaStart` at the current timeline second.
+    /// Drops everything. The timeline second stays where it is.
     public mutating func reset() {
         clips.removeAll()
     }
 
+    /// Follows the last clip directly; `time` is used only when there is none.
     @discardableResult
     public mutating func append(segmentID: String, mediaStart: Double = 0, mediaEnd: Double,
-                                frameDuration: Double, atHost host: Double) -> Clip? {
+                                frameDuration: Double, startingAt time: Double) -> Clip? {
         guard mediaEnd > mediaStart, frameDuration > 0, mediaEnd.isFinite, mediaStart >= 0 else { return nil }
-        let clip = Clip(serial: nextSerial, segmentID: segmentID,
-                        start: max(clips.last?.end ?? time(atHost: host), 0),
+        let clip = Clip(serial: nextSerial, segmentID: segmentID, start: clips.last?.end ?? time,
                         mediaStart: mediaStart, mediaEnd: mediaEnd, frameDuration: frameDuration)
         nextSerial += 1
         clips.append(clip)
         return clip
+    }
+
+    /// Ends the clip early, on a frame boundary, so that something else can follow at about `time`. Later clips are dropped.
+    public mutating func cut(serial: Int, at time: Double) {
+        guard let i = clips.firstIndex(where: { $0.serial == serial }) else { return }
+        let c = clips[i]
+        clips.removeSubrange((i + 1)...)
+        guard time < c.end else { return }
+        let frames = max(1, ((time - c.start) / c.frameDuration).rounded())
+        clips[i] = Clip(serial: c.serial, segmentID: c.segmentID, start: c.start, mediaStart: c.mediaStart,
+                        mediaEnd: min(c.mediaEnd, c.mediaStart + frames * c.frameDuration), frameDuration: c.frameDuration)
     }
 
     public func clip(at time: Double) -> Clip? {

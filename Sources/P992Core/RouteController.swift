@@ -9,7 +9,7 @@ public enum RouteMode: Hashable, Codable, Sendable {
 public enum RouteCommand: Hashable, Sendable {
     /// Decode the arrival of this place now, before the tunnel starts.
     case preload(locationID: String)
-    /// The clock's own 12-second departure tunnel begins.
+    /// The clock's own departure begins.
     case enterScheduledTunnel(to: String)
     /// Neutral tunnel for a manual change or a return to the clock.
     case enterNeutralTunnel(to: String)
@@ -76,7 +76,7 @@ public struct RouteController: Hashable, Sendable {
     /// - Parameters:
     ///   - monotonic: continuous seconds, used only for the neutral tunnel's own length.
     ///   - position: from `RouteSchedule.position(at:timeZone:playable:)` with the same playable set.
-    ///   - transitSeconds: length of a manual change: 12 with tunnel clips, or the length of the fade without them.
+    ///   - transitSeconds: length of a manual change: `RouteSchedule.tunnelSeconds` with tunnel clips, or the length of the fade without them.
     ///   - safeToJoin: true when the current movement (stop, crossing, merge) has finished at a physically valid join.
     public mutating func update(position: SchedulePosition, monotonic: Double, safeToJoin: Bool,
                                 transitSeconds: Double = RouteSchedule.tunnelSeconds) -> [RouteCommand] {

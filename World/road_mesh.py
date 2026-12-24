@@ -677,9 +677,9 @@ def prototypes():
         m.cylinder((0, sg * .012, .84), (0, sg * .045, .84), .042, .042, "Reflector", 18)
     out["Post_jp"] = m
     m = Mesh()                                              # W-beam post: C section with spacer block
-    m.box(T(.10, 0, .12), (.008, .10, 1.44), "Steel", .002)
-    m.box(T(.13, -.046, .12), (.06, .008, 1.44), "Steel", .002)
-    m.box(T(.13, .046, .12), (.06, .008, 1.44), "Steel", .002)
+    m.box(T(.10, 0, .085), (.008, .10, 1.36), "Steel", .002)
+    m.box(T(.13, -.046, .085), (.06, .008, 1.36), "Steel", .002)
+    m.box(T(.13, .046, .085), (.06, .008, 1.36), "Steel", .002)
     m.box(T(.055, 0, .60), (.09, .11, .30), "Steel", .006)
     m.cylinder((-.03, 0, .60), (-.012, 0, .60), .016, .013, "Steel", 6)
     out["PostWbeam"] = m

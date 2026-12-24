@@ -39,7 +39,7 @@
     "num": 30,
     "den": 1
    },
-   "frameCount": 1800,
+   "frameCount": 3600,
    "seam": "main",
    "weather": [
     "rain"
@@ -65,7 +65,7 @@
     "num": 30,
     "den": 1
    },
-   "frameCount": 180,
+   "frameCount": 360,
    "seam": "main"
   }
  ]

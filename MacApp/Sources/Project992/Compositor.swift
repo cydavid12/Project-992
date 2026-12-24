@@ -56,6 +56,12 @@ final class Compositor {
         d.vertexFunction = library.makeFunction(name: "p992_vertex")
         d.fragmentFunction = library.makeFunction(name: "p992_fragment")
         d.colorAttachments[0].pixelFormat = Self.layerFormat
+        // Premultiplied "over", so a new picture can rise above the held one.
+        d.colorAttachments[0].isBlendingEnabled = true
+        d.colorAttachments[0].sourceRGBBlendFactor = .one
+        d.colorAttachments[0].sourceAlphaBlendFactor = .one
+        d.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+        d.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
         pipeline = try device.makeRenderPipelineState(descriptor: d)
 
         let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: 1, height: 1, mipmapped: false)
@@ -88,7 +94,8 @@ final class Compositor {
     }
 
     /// Returns false when no drawable was free; the previous picture simply stays up.
-    func draw(_ frame: FrameTextures, uniforms: CompositorUniforms, in layer: CAMetalLayer, at present: CFTimeInterval) -> Bool {
+    /// Pictures are drawn in order, the first at the back.
+    func draw(_ pictures: [(frame: FrameTextures, uniforms: CompositorUniforms)], in layer: CAMetalLayer, at present: CFTimeInterval) -> Bool {
         guard let drawable = layer.nextDrawable(), let commands = queue.makeCommandBuffer() else { return false }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
@@ -96,18 +103,21 @@ final class Compositor {
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         pass.colorAttachments[0].storeAction = .store
         guard let e = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
-        var u = uniforms
-        if frame.depth == nil || frame.carMask == nil { u.rainDensity = 0 }     // a live layer never draws without its masks
-        u.fullRange = frame.fullRange ? 1 : 0
         e.setRenderPipelineState(pipeline)
-        e.setFragmentBytes(&u, length: MemoryLayout<CompositorUniforms>.stride, index: 0)
-        e.setFragmentTexture(frame.luma, index: 0)
-        e.setFragmentTexture(frame.chroma, index: 1)
-        e.setFragmentTexture(frame.depth ?? blank, index: 2)
-        e.setFragmentTexture(frame.carMask ?? blank, index: 3)
-        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        for (frame, uniforms) in pictures {
+            var u = uniforms
+            if frame.depth == nil || frame.carMask == nil { u.rainDensity = 0 }     // a live layer never draws without its masks
+            u.fullRange = frame.fullRange ? 1 : 0
+            e.setFragmentBytes(&u, length: MemoryLayout<CompositorUniforms>.stride, index: 0)
+            e.setFragmentTexture(frame.luma, index: 0)
+            e.setFragmentTexture(frame.chroma, index: 1)
+            e.setFragmentTexture(frame.depth ?? blank, index: 2)
+            e.setFragmentTexture(frame.carMask ?? blank, index: 3)
+            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
         e.endEncoding()
-        commands.addCompletedHandler { _ in withExtendedLifetime(frame) {} }
+        let frames = pictures.map(\.frame)
+        commands.addCompletedHandler { @Sendable _ in withExtendedLifetime(frames) {} }
         commands.present(drawable, atTime: present)
         commands.commit()
         return true

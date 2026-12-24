@@ -96,14 +96,15 @@ public struct PlaybackPlanner: Sendable {
     }
 
     /// Clip and phase for a place locked by hand. It never leaves by itself.
-    public func moment(manual locationID: String, at position: SchedulePosition) -> PlaybackMoment? {
-        loopMoment(locationID, position, manual: true)
+    /// - Parameter landed: when its arrival clip ended. The loops then carry on from the frame the arrival ends on. Nil after a launch.
+    public func moment(manual locationID: String, at position: SchedulePosition, landed: Date? = nil) -> PlaybackMoment? {
+        loopMoment(locationID, position, manual: true, landed: landed)
     }
 
-    /// Clip inside a 12-second tunnel, scheduled or manual. Nil when a half is missing: fade instead.
+    /// Clip inside a change of place, scheduled or manual. Nil when a half is missing: fade instead.
     public func transit(from: String, to: String, secondsRemaining: Double, position: SchedulePosition) -> PlaybackMoment? {
         guard let departure = usable(from, .departure).first, let arrival = usable(to, .arrival).first else { return nil }
-        let half = RouteSchedule.darkZoneSeconds
+        let half = RouteSchedule.tunnelHalfSeconds
         let remaining = Num.clamp(secondsRemaining, 0, RouteSchedule.tunnelSeconds)
         let leaving = remaining > half
         let clip = leaving ? departure : arrival
@@ -117,14 +118,15 @@ public struct PlaybackPlanner: Sendable {
             weather: nil, lightBand: light(at: leaving ? from : to, position))
     }
 
-    private func loopMoment(_ id: String, _ position: SchedulePosition, manual: Bool) -> PlaybackMoment? {
+    private func loopMoment(_ id: String, _ position: SchedulePosition, manual: Bool, landed: Date? = nil) -> PlaybackMoment? {
         let choice = rotation(id, position, manual: manual)
         let loops = choice.loops
         let cycleLength = loops.reduce(0) { $0 + $1.duration }
         guard cycleLength > 0 else { return nil }
 
         // Time relative to the anchor, negative before it.
-        let time = manual ? position.date.timeIntervalSince1970 - Self.manualAnchor
+        let time = manual ? landed.map { position.date.timeIntervalSince($0) + RouteSchedule.arrivalJoinSeconds }
+                                   ?? position.date.timeIntervalSince1970 - Self.manualAnchor
                           : RouteSchedule.tunnelSeconds - position.secondsUntilTransition
         // The nudge absorbs Double rounding of dates; it is far below one frame.
         let nudge = 1e-5

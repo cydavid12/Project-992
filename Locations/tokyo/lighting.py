@@ -156,8 +156,8 @@ def car_accents(body, cars, wheels):
             ("ShopL", amber, 22., (3.4, 1.3), (-5.0, -1.2, 1.9), (-.9, .3, .7), "TK_CarReceivers"),
             ("Magenta", (1.0, .10, .62), 20., (.7, 2.4), (-5.0, 6.0, 4.6), (-.6, .6, .9), "TK_CarReceivers"),
             ("CafeR", amber, 18., (3.0, 1.2), (7.6, 2.5, 2.2), (.9, .2, .7), "TK_CarReceivers"),
-            ("TyreL", white, 60., (.12, .7), (-1.55, -1.9, .30), (-.80, -.2, .12), "TK_WheelReceivers"),
-            ("TyreR", white, 60., (.12, .7), (1.55, -1.9, .30), (.80, -.2, .12), "TK_WheelReceivers")):
+            ("TyreL", white, 34., (.12, .7), (-1.55, -1.9, .30), (-.80, -.2, .12), "TK_WheelReceivers"),
+            ("TyreR", white, 34., (.12, .7), (1.55, -1.9, .30), (.80, -.2, .12), "TK_WheelReceivers")):
         n = "TK_Accent_" + name
         d = bpy.data.lights.get(n) or bpy.data.lights.new(n, "AREA")
         d.shape, d.size, d.size_y, d.color, d.energy = "RECTANGLE", size[0], size[1], col, watts
@@ -167,6 +167,25 @@ def car_accents(body, cars, wheels):
         o.matrix_world = _aim(at, aim)
         o.visible_camera = False
         o.light_linking.receiver_collection = link[key]
+
+
+def facade_wash():
+    """Lamp and sign light that the wet street throws back up the walls round the junction, so their dirt, joints and cables read.
+    Broad, weak, hidden from reflections and linked to the buildings only."""
+    c = bpy.data.collections.get("TK_buildings")
+    if c is None:
+        return
+    for name, col, watts, at, aim in (("R", (1.0, .80, .60), 420., (7.5, 9.0, 1.6), (13.5, 23.4, 9.0)), ("L", (.80, .92, 1.0), 260., (-4.5, 9.0, 1.6), (-10.0, 23.4, 9.0)),
+                                      ("RN", (1.0, .62, .50), 160., (4.0, 26.0, 1.5), (9.2, 36.0, 9.0)), ("LN", (1.0, .55, .78), 160., (0., 26.0, 1.5), (-5.2, 36.0, 9.0))):
+        n = "TK_Wash_" + name
+        d = bpy.data.lights.get(n) or bpy.data.lights.new(n, "AREA")
+        d.shape, d.size, d.size_y, d.color, d.energy = "RECTANGLE", 5., 2., col, watts
+        o = bpy.data.objects.get(n) or bpy.data.objects.new(n, d)
+        if o.name not in _collection().objects:
+            _collection().objects.link(o)
+        o.matrix_world = _aim(at, aim)
+        o.visible_camera = o.visible_glossy = False
+        o.light_linking.receiver_collection = c
 
 
 def update(tail=1.0, brake=0.0, signal="red"):
