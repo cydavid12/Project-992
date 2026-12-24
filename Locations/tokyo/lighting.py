@@ -130,8 +130,11 @@ def brake_glow(body, bar=(0.0, -.985, .905), width=1.55):
     if o.name not in _collection().objects:
         _collection().objects.link(o)
     o.parent = body; o.location = bar
-    o.rotation_euler = (math.radians(-62), 0, 0)           # aims back and slightly down
+    o.rotation_euler = (math.radians(-32), 0, 0)           # down and back, onto the lane behind the tail
     o.visible_camera = o.visible_glossy = False
+    road = bpy.data.collections.get("TK_road")             # the paint is lit by the real lamps only
+    if road:
+        o.light_linking.receiver_collection = road
     return o
 
 
@@ -140,7 +143,7 @@ def update(tail=1.0, brake=0.0, signal="red"):
     level = .22 * tail + .78 * brake
     g = bpy.data.lights.get("P992_BrakeGlow")
     if g:
-        g.energy = 42.0 * level
+        g.energy = 60.0 * level
     m = bpy.data.materials.get("LampRed")
     e = m.node_tree.nodes.get("Emission") if m and m.node_tree else None
     if e:

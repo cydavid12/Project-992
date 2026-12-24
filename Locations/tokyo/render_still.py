@@ -19,7 +19,7 @@ CAM = dict(location=(0.0, -7.10, 1.42), hfov=55.0, shift_y=.022)
 
 HERO_WEATHER = dict(precip=6.0, wetness=.92, fog=.60, wind=(-1.5, .5),
                     disabled=("exhaust",))   # steady rain, visible against the lamps
-HERO_EV = .75
+HERO_EV = 1.0
 
 
 def fingerprint():

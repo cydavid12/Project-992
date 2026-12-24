@@ -6,7 +6,7 @@ import bpy
 from nodes import fresh_material, set_mesh, collection
 from surface import anchor_transform, rain_direction
 
-DMIN, DMAX = 0.5, 4.0     # mm
+DMIN, DMAX = 0.5, 5.5     # mm
 PROTOTYPES = 6
 PER_M2 = {"draft": 5000, "final": 14000}
 CAP = {"draft": 40000, "final": 220000}
@@ -133,7 +133,7 @@ def build(state, surface, anchor=None, quality="draft", design_speed=None, name=
     p, nrm, ex = p[keep], nrm[keep], ex[keep]
     n = len(p)
     # power law with many small beads; steep and fast surfaces cannot hold the large ones
-    q = 2.4; u = rng.random(n)
+    q = 2.0; u = rng.random(n)
     slope = np.sqrt(np.clip(1 - nrm[:, 2] ** 2, 0, 1))
     top = np.clip(DMAX - 1.2 * slope - .045 * max(v - 16, 0) * (1 + nrm[:, 1] * .0), 1.6, DMAX)
     a, b = DMIN ** (1 - q), top ** (1 - q)

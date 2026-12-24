@@ -208,10 +208,10 @@ def poster(b, y, z, h, face, x=.012, mat="TK_Print"):
     b.quad((x, y, z), (x, y + w, z), (x, y + w, z + h), (x, y, z + h), mat, R)
 
 
-def shop(kind, w, h, seed, sign):
-    """Ground-floor unit with a furnished 4.5 m deep interior."""
+def shop(kind, w, h, seed, sign, D=4.5):
+    """Ground-floor unit with a furnished interior, D metres deep."""
     b, rnd = B(), random.Random(seed)
-    D, head = 4.5, min(2.45, h - .8)
+    head = min(2.45, h - .8)
     lit = kind != "shutter"
     b.box((-.25, 0, head + .12), (0, w, h), "TK_W_plaster", 0)
     for y in (0, w - .12):
@@ -296,14 +296,22 @@ def shop(kind, w, h, seed, sign):
                 b.tube([(-1.1, y, 0), (-1.1, y, .72)], .025, "TK_Black", 8)
                 stool(b, -.6, y, "TK_Wood")
                 stool(b, -1.65, y, "TK_Wood")
-            shelf_unit(b, rnd, -D + .4, .4, w - .4, .95, 4, .36, .3, "TK_Wood")
+            shelf_unit(b, rnd, -D + .4, w * .36, w * .78, .95, 4, .36, .3, "TK_Wood")
+            b.box((-D, .12, 0), (-D + .03, w - .12, 1.05), "TK_Wood", .004)
+            for i in range(3):  # low pendants and small prints: the room behind the glass
+                y = w * (.36 + .22 * i)
+                b.lathe([(.03, 1.98), (.17, 1.80), (.175, 1.78), (.03, 1.96)], "TK_Black", (-1.1, y, 0), 24)
+                b.lathe([(0, 1.79), (.045, 1.80), (.05, 1.84), (0, 1.88)], "TK_LampWarm", (-1.1, y, 0), 14)
+                b.tube([(-1.1, y, 1.97), (-1.1, y, head + .36)], .004, "TK_Black", 6)
+                if i != 1:
+                    poster(b, y - .5, 1.35, .42, rp(), -D + .035)
         else:
             flowers(b, rnd, w)
         sliding(b, .14, w * .3, .04, head, -.12, "TK_AluDark", 1, 1.0)
         b.box((-.18, w * .3, 0), (-.02, w - .12, .45), "TK_Brick2", .006)
         sliding(b, w * .3, w - .12, .45, head, -.12, "TK_AluDark", 2)
         for i in range(2):
-            poster(b, w * .4 + i * .9, .9, .45, rp(), -.08)
+            poster(b, w * .4 + i * 1.7, .62, .3, rp(), -.08)
     elif kind == "shutter":
         b.box((-.1, .12, 0), (-.07, w - .12, head + .12), "TK_Shutter", 0)
         b.box((-.08, .12, 0), (-.03, w - .12, .07), "TK_Galv", .005)
@@ -473,7 +481,7 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
             c = B()
             c.box((x, yf - .12 if s else 0, 0), (-.2, yf if s else .12, gf), "TK_W_plaster", 0)
             for k, (kind, sw, sign) in enumerate(corner[1]):
-                rewall(shop(kind, sw, gf, 77 + k, sign).obj(f"TK_corner_{name}_{k}", coll, P(x if s else x - sw, yf, 0), r2), flank)
+                rewall(shop(kind, sw, gf, 77 + k, sign, 2.1).obj(f"TK_corner_{name}_{k}", coll, P(x if s else x - sw, yf, 0), r2), flank)
                 lamp(coll, f"corner_{name}_{k}", "shop", P(x - sw / 2, yf, 1.9) + out * .15, (sw * .8, 1.4), out + Vector((0, 0, -.6)))
                 x -= sw
             c.box((-d, yf - .12 if s else 0, 0), (x, yf if s else .12, gf), "TK_W_plaster", 0)
