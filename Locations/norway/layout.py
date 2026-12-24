@@ -18,6 +18,7 @@ from terrain_core import fbm, smooth                 # noqa: E402
 LAP, M0, M1 = 960., 110., 288.
 BR, VIL, EGO = (520., 622.), (636., 790.), 1.75
 WHEN, NORTH = "2026-12-24T02:50", 33.                # full moon, sun 35 degrees down; +Y points 33 degrees east of north
+STONES = ((324., 516.), (800., 988.))                  # old granite edge stones instead of a rail: the water stays in view
 DARK = 62.                                           # m from a mouth at which the lamps stop in the departure and arrival clips
 _BENDS = ((112, 176, .19), (222, 286, -.19), (372, 520, .20), (540, 730, -.40), (742, 905, .20))      # s0, s1, turn (left +)
 
@@ -27,7 +28,7 @@ def heading(s):
 
 
 def height(s):
-    return 5.2 + .9 * np.cos(2 * np.pi * (np.asarray(s, float) - 575) / LAP)          # highest on the bridge
+    return 7.4 + 1.0 * np.cos(2 * np.pi * (np.asarray(s, float) - 575) / LAP)          # highest on the bridge
 
 
 def segment():
@@ -40,8 +41,8 @@ def segment():
             "shoulder": {"left": .6, "right": .6}, "bank": "auto", "speed_limit": 16.7, "surface": "asphalt_worn", "marking_style": "no",
             "edges": {"left": {"kerb": "none", "verge": .9}, "right": {"kerb": "none", "verge": .9}},
             "posts": {"type": "eu", "spacing": 25}, "drain_spacing": 0, "patches": {"per_km": 7}, "seed": 68,
-            "barriers": [{"type": "wbeam", "side": "left", "s0": M1 + 14, "s1": BR[0] - 1}, {"type": "wbeam", "side": "left", "s0": BR[1] + 1, "s1": BR[1] + 22, "sink": True},
-                         {"type": "wbeam", "side": "left", "s0": VIL[1] + 8, "s1": LAP - 1}, {"type": "wbeam", "side": "left", "s0": 1, "s1": M0 - 14}],
+            "barriers": [{"type": "wbeam", "side": "left", "s0": M1 + 14, "s1": STONES[0][0] - 2, "sink": True}, {"type": "wbeam", "side": "left", "s0": BR[1] + 1, "s1": BR[1] + 18, "sink": True},
+                         {"type": "wbeam", "side": "left", "s0": 34, "s1": M0 - 12, "sink": True}],
             "bridges": [{"type": "beam", "s0": BR[0], "s1": BR[1], "ground": -5., "pier_spacing": 25}],
             "tunnels": [{"id": "nor-head", "role": "internal", "s0": M0, "s1": M1, "lining": "rock", "portal": "headwall", "portal_material": "Stone", "lamp": "strip_warm", "fans": 0}]}
 
@@ -53,7 +54,7 @@ def surface():
 def shore(s):
     """(sea-side shore, land-side start of the wall) as distances from the middle line; the land side goes negative at the inlet."""
     s = np.mod(s, LAP); b = lambda a, c, e=30.: smooth(a - e, a + e, s) * smooth(c + e, c - e, s)
-    left = 15 + 95 * b(M0 + 22, M1 - 24, 26) + 74 * b(VIL[0] + 26, VIL[1] - 24, 20) + 7 * fbm(s / 37, 0 * s, 3, seed=5) * (1 - b(BR[0], BR[1]))
+    left = 14 + 95 * b(M0 + 22, M1 - 24, 26) + 75 * b(VIL[0] + 26, VIL[1] - 24, 20) + 7 * fbm(s / 37, 0 * s, 3, seed=5) * (1 - b(BR[0], BR[1]))
     inlet = b(BR[0] + 4, BR[1] - 4, 11)
     return left, inlet
 
@@ -66,7 +67,7 @@ def tracks(out, surf=None):
     f = lambda q: np.asarray(surf.point(np.asarray(q, float), np.full(np.shape(q), EGO)))
     q = np.arange(-400, L + 400, 1.); A = f(q); d = np.r_[0, np.cumsum(np.hypot(*np.diff(A[:, :2], axis=0).T))]; d0 = np.interp(0, q, d)
     h = np.unwrap(np.arctan2(-np.gradient(A[:, 0]), np.gradient(A[:, 1]))); kap = np.gradient(h, d); gr = np.gradient(A[:, 2], d)
-    spec = dict(id="norway_loop", points=np.asarray(P).tolist(), yaw_step=0., smooth=.8, duration=60, speed_limit=17.2, surface="dry", mood="calm", seed=68, stops=[], indicators=[], tunnel={})
+    spec = dict(id="norway_loop", points=np.asarray(P).tolist(), yaw_step=0., smooth=.8, duration=60, speed_limit=[[0, 17.2], [530, 17.2], [625, 14.2], [775, 14.2], [860, 17.2], [960, 17.2]], surface="dry", mood="calm", seed=68, stops=[], indicators=[], tunnel={})
     clips, meta = track.build(spec)
     at = lambda m: dict(kappa=[[float(k), float(np.interp(d0 + m(k), d, kap))] for k in range(0, 331, 2)], grade=[[float(k), float(np.interp(d0 + m(k), d, gr))] for k in range(0, 331, 2)], blend=1)
     join = float(clips["loop"]["s"][track.PRE + 2880])

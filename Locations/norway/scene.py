@@ -39,12 +39,16 @@ class Norway:
         surf = self.surf = P.surface(); self.step = np.asarray(surf.c.step, float); f0 = 1 - self.off
         # sky first: it fixes the exposure that every lamp is matched to
         st = sky.sky_state("norway", P.WHEN, weather="clear", seed=7, north_deg=P.NORTH)
+        st["aurora"]["intensity"] *= .42                                   # restrained: the moon lights the land, the curtains stay in the sky
         r = sky_blender.apply(sc, st, frames=FRAMES, frame0=f0, width=8192 if quality == "final" else 4096, camera=cam, aurora_az=math.radians(-24))
-        gain = st["exposure"]["lamp_gain"]
+        gain = st["exposure"]["lamp_gain"] * 5.
+        r["moon"].data.energy *= 2.0; r["moon"].data.color = (.80, .89, 1.)
+        for side in "LR":                                                  # dipped beams at the level this night exposure needs
+            bpy.data.objects["P992_Lights_HeadBeam_" + side].data.energy = 30000.
         # land and sea
         land = self.land = T.Terrain(shape.near_field(surf), "norway", 5, loop=surf); shape.carve(land, surf)
         land.add_snow(depth=.45, line=-400, band=200, wind_deg=60); W.wetness(land, 0., 1.1)
-        far = land.build(col, "NOR_Land", quality, band=1350, laps=LAND_LAPS, far=shape.far_field(surf))[-1]
+        land.build(col, "NOR_Land", quality, band=1350, laps=LAND_LAPS); far = land.far_ring(col, "NOR_Land_far", shape.far_field(surf), 1350, LAND_LAPS)
         for i in range(2):
             far.driver_remove("location", i); d = far.driver_add("location", i).driver
             d.expression = f"{float(self.step[i])!r}*(frame-{f0})/{FRAMES}"
@@ -52,10 +56,10 @@ class Norway:
         land.scans(col, "NOR_Rocks", ["rock_moss_set_01", "boulder_01"], where="shore", per_100m=10, size=(.5, 1.6), gain=(.55, .56, .6), laps=(-1, 1))
         self.sea = W.ocean(land=land, band=7000, laps=(-4, 7), wind=2.6, wind_deg=70, kind="fjord", quality=quality, seed=3); self.sea_ob = self.sea.build(col, "NOR_Sea")
         # road
-        road_build.build_road(surf, quality, s_range=(-120, 2 * surf.length + 300), collection=col, ground=None)
-        road_build.set_state(wet=.28, snow=.38); self.dark(P)
+        road_build.build_road(surf, quality, s_range=(-120, 2 * surf.length + 300), collection=col, ground=None, materials={"Verge": dress.mat("NOR_VergeSnow", (.50, .53, .58), .8, noise=.5)})
+        road_build.set_state(wet=.42, snow=.5); self.dark(P)
         # people's things
-        rnd = random.Random(68); life = dress.quay(surf, col, rnd) + dress.lamps(surf, col, land, gain) + dress.village(surf, col, land, self.step, LIFE_LAPS, gain)
+        rnd = random.Random(68); life = dress.quay(surf, col, rnd) + dress.edge_stones(surf, col, rnd) + dress.lamps(surf, col, land, gain) + dress.village(surf, col, land, self.step, LIFE_LAPS, gain)
         lib = traffic.Library(col, region="norway", quality=quality, gain=gain)
         for i, (s, w, a) in enumerate(((664, 91, .4), (681, 103, .55))):                    # moored
             x, y, yaw = dress.at(surf, s, w); v = boat.Boat(col, f"moored{i}", gain, lit=False, scale=.72); v.place((x, y, 0), yaw + a); life += [v.root, *v.obs]
@@ -82,16 +86,16 @@ class Norway:
     def life(self, lib, dress, P, col, gain):
         bpy, np = self.bpy, self.np
         # an oncoming car: leaves the next lap's tunnel, passes at 40 s, is gone into this lap's tunnel at 60 s
-        L, v = self.surf.length, 15.6; car = self.car = lib.spawn("estate", name="oncoming", seed=4, lod=0, dirt=.6, lamps=dict(head=1., tail=1., drl=1.)); car.add_beams(45.)
+        L, v = self.surf.length, 15.6; car = self.car = lib.spawn("estate", name="oncoming", seed=4, lod=0, dirt=.6, lamps=dict(head=1., tail=1., drl=1.)); car.add_beams(14000.)
         self.car_on = (11.5, 60.)
         for f in range(int(11 * 30), 1802):
             s = 640. + v * (40. - f / 30); q = np.asarray(self.surf.point(s, -1.75)).ravel(); fr = self.surf.frame(s)
             car.drive(f + 1 - self.off, tuple(map(float, q)), float(np.squeeze(fr["yaw"])) + math.pi, v * f / 30)
-        # the fishing boat heads out from the bay across the view; it jumps while the car is inside the headland
-        import boat; b = self.boat = boat.Boat(col, "fishing", gain); self.boat_on = (9., 57.)
-        x0, y0, _ = dress.at(self.surf, 452, 62); x1, y1, _ = dress.at(self.surf, 640, 215); h = math.atan2(-(x1 - x0), y1 - y0); n = math.hypot(x1 - x0, y1 - y0)
+        # the fishing boat comes home across the bay, seen broadside with its wake behind it; it jumps while the car is inside the headland
+        import boat; b = self.boat = boat.Boat(col, "fishing", gain); self.boat_on = (9., 41.)
+        x0, y0, _ = dress.at(self.surf, 588, 104); x1, y1, _ = dress.at(self.surf, 611, 16); h = math.atan2(-(x1 - x0), y1 - y0); n = math.hypot(x1 - x0, y1 - y0)
         for t in (6., 60.):
-            k = (t - 14.) * 4.1 / n; b.place((x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 0.), h); b.root.keyframe_insert("location", frame=t * 30 + 1 - self.off)
+            k = (t - 17.) * 4.1 / n; b.place((x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 0.), h); b.root.keyframe_insert("location", frame=t * 30 + 1 - self.off)
         for c in b.root.animation_data.action.layers[0].strips[0].channelbags[0].fcurves:
             for k in c.keyframe_points:
                 k.interpolation = "LINEAR"
@@ -122,4 +126,4 @@ class Norway:
         return [self.car.root, self.boat.root]
 
 
-EXPOSURE = 0.0
+EXPOSURE = 0.3

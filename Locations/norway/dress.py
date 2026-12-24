@@ -10,7 +10,7 @@ WARM, WARMER = (1., .56, .24), (1., .47, .17)
 # station, metres left of the middle line (negative = land side), width, depth, stilts, seed, lit, style
 CABINS = [(652, 52, 6.4, 9.5, 2.2, 3, 1.4, "rorbu"), (661, 70, 6.0, 8.6, 2.6, 4, 1.3, "rorbu"), (672, 84, 6.6, 9.8, 2.8, 5, 1.4, "rorbu"), (692, 92, 6.0, 9.0, 2.8, 6, .9, "rorbu"),
           (676, 37, 7.6, 10.5, .5, 7, 1.3, "farmhouse"), (706, 58, 6.6, 9.6, .8, 8, 1.4, "rorbu"), (716, 30, 7.2, 10., .5, 9, 1.0, "farmhouse"), (738, 66, 6.0, 9.0, 1.4, 10, 1.4, "rorbu"),
-          (752, 40, 6.4, 9.0, .8, 11, 1.2, "rorbu"), (497, 23, 6.0, 8.6, 3.0, 12, 1.4, "rorbu"), (548, -96, 6.2, 9., 2.6, 13, 1.4, "rorbu"), (566, -106, 6.0, 8.6, 2.6, 14, 1.2, "rorbu"), (588, -101, 6.6, 9.4, 2.6, 15, 1.4, "rorbu")]
+          (752, 40, 6.4, 9.0, .8, 11, 1.2, "rorbu"), (548, -96, 6.2, 9., 2.6, 13, 1.4, "rorbu"), (566, -106, 6.0, 8.6, 2.6, 14, 1.2, "rorbu"), (588, -101, 6.6, 9.4, 2.6, 15, 1.4, "rorbu")]
 LAMPS = [(646, 8.2), (684, 8.2), (722, 8.2), (760, 8.2), (668, 60), (700, 76)]
 
 
@@ -61,7 +61,7 @@ class Beams:
 
 def quay(surf, col, rnd):
     wood = mat("NOR_Timber", (.10, .085, .068), .85, noise=.6, snow=True); out = []
-    for s0, w0, s1, w1, wide in ((655, 80, 690, 101, 3.2), (700, 90, 724, 99, 9.0), (490, 29, 506, 31, 2.6)):
+    for s0, w0, s1, w1, wide in ((655, 80, 690, 101, 3.2), (700, 90, 724, 99, 9.0)):
         a, b = Vector((*at(surf, s0, w0)[:2], 0)), Vector((*at(surf, s1, w1)[:2], 0)); d = (b - a).normalized(); n = Vector((-d.y, d.x, 0)); L = (b - a).length; g = Beams()
         for i in range(int(L / .22)):
             p = a + d * (i * .22 + .1) + Vector((0, 0, 1.75 + rnd.uniform(-.008, .008))); g.add(p - n * wide / 2, p + n * (wide / 2 + rnd.uniform(-.04, .05)), .19, .05)
@@ -80,6 +80,30 @@ def quay(surf, col, rnd):
             for e in (-1, 1):
                 k = 2.3 * (1 - (h + .6) / 5.3) + .1; g.add((e * k, -.6, z + h), (e * k, 13.6, z + h), .10)
         o = g.obj(f"NOR_Rack_{j}", col, wood); o.location = (x, y, 0); o.rotation_euler.z = yaw + .2 * j; out.append(o)
+    return out
+
+
+def edge_stones(surf, col, rnd):
+    """Rough granite blocks along the sea edge, six shapes, each with its own cap of snow."""
+    rock, snow = mat("NOR_EdgeStone", (.17, .168, .165), .85, noise=.45), mat("NOR_SnowCap", (.78, .82, .88), .6); kinds, out = [], []
+    from terrain_core import perlin
+    for k in range(6):
+        n = 15; g = np.linspace(-1, 1, n); V, F, M = [], [], []; hx, hy, hz = rnd.uniform(.27, .36), rnd.uniform(.36, .52), rnd.uniform(.50, .64)
+        for ax in range(3):
+            for sg in (-1, 1):
+                a, b = np.meshgrid(g, g, indexing="ij"); p = np.empty((n, n, 3)); p[..., ax] = sg; p[..., (ax + 1) % 3] = a; p[..., (ax + 2) % 3] = b
+                q = p / (np.sum(np.abs(p) ** 9, -1, keepdims=True) ** (1 / 9)); q = q.reshape(-1, 3)
+                q = q * (1 + .07 * perlin(q[:, 0] * 2.1 + 5 * k, q[:, 1] * 2.1 + q[:, 2] * 1.7, k) + .035 * perlin(q[:, 0] * 6 + q[:, 2] * 5, q[:, 1] * 6 - q[:, 2] * 4 + 9 * k, k + 9))[:, None]
+                o = len(V); V += (q * (hx, hy, hz) * (1 - .12 * (q[:, 2:] + 1) / 2)).tolist(); i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); c = (i * n + j).ravel() + o
+                F += (np.c_[c, c + n, c + n + 1, c + 1] if sg > 0 else np.c_[c, c + 1, c + n + 1, c + n]).tolist(); M += [0] * len(c)
+        a, b = np.meshgrid(g, g, indexing="ij"); e = np.clip(1.15 - (np.abs(a) ** 5 + np.abs(b) ** 5), 0, 1) ** .5; o = len(V)
+        V += np.c_[(a * hx * .93).ravel(), (b * hy * .93).ravel(), (hz * .93 + (.16 + .03 * k) * e * (1 + .3 * perlin(a * 2 + k, b * 2, 4)) - .05).ravel()].tolist(); i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); c = (i * n + j).ravel() + o
+        F += np.c_[c, c + n, c + n + 1, c + 1].tolist(); M += [1] * len(c)
+        me = bpy.data.meshes.new(f"NOR_EdgeStone_{k}"); me.from_pydata(V, [], F); me.materials.append(rock); me.materials.append(snow); me.polygons.foreach_set("material_index", M); me.polygons.foreach_set("use_smooth", [True] * len(F)); kinds.append(me)
+    for a, b in P.STONES:
+        for s in np.arange(a, b, 2.9):
+            w = 5.05 + rnd.uniform(-.07, .07); x, y, yaw = at(surf, s, w); z = float(surf.point(s, -w)[2])
+            o = bpy.data.objects.new("NOR_Edge", rnd.choice(kinds)); o.location = (x, y, z + .32 + rnd.uniform(-.06, .05)); o.rotation_euler = (rnd.uniform(-.05, .05), rnd.uniform(-.06, .06), yaw + rnd.uniform(-.14, .14) + rnd.choice((0, math.pi))); col.objects.link(o); out.append(o)
     return out
 
 
@@ -103,7 +127,7 @@ def village(surf, col, land, step, laps, gain):
         g = min(float(land.ground(x + a, y + b)) for a in (-3, 3) for b in (-3, 3)); z = max(g - .1, .15) if st < 1.6 else .15 - .2
         k = dict(width=W, depth=D, lit=lit, seed=seed)
         if style == "rorbu":
-            k["stilts"] = st
+            k["stilts"], k["wall"] = st, "timber_red"
         else:
             k["wall"], k["use"] = ("timber_red" if seed == 7 else "precast_white"), "home"
         b = kit.add(style, at=(x, y, z), yaw=B.face(x, y, tx, ty), **k); info.append((s, w, x, y, z, b))
@@ -112,7 +136,7 @@ def village(surf, col, land, step, laps, gain):
     kit.add("farmhouse", at=(x, y, bz), yaw=B.face(x, y, tx, ty), width=8.4, depth=11, seed=21, lit=1.5, use="shop", wall="precast_white")
     d = Vector((tx - x, ty - y, 0)).normalized()
     x, y, yaw = at(surf, 712, 93); kit.part("dock_crane", at=(x, y, 1.75), yaw=yaw + 1.1, height=13.0, gauge=3.6)
-    objs = list(kit.build(col).values()); B.set_env(hour=P_HOUR, wet=.15, snow=.9, grime=.45, gain=gain)
+    objs = list(kit.build(col).values()); B.set_env(hour=P_HOUR, wet=.15, snow=.9, grime=.45, gain=.6 * gain)
     extra = []
     l = bpy.data.lights.new("NOR_Bakery", "AREA"); l.energy, l.color, l.shape, l.size, l.size_y = 130 * gain, WARMER, "RECTANGLE", 5., 1.6
     o = bpy.data.objects.new("NOR_Bakery", l); o.location = (*(Vector((*at(surf, 700, 46)[:2], bz)) + d * .5)[:2], bz + 2.); o.rotation_euler = (d + Vector((0, 0, -.35))).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = o.visible_glossy = False

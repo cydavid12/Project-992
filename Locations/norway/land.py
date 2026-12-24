@@ -51,12 +51,14 @@ def near_field(surf, half=1500., cell=6.):
 
 def far_field(surf):
     """Alpine islands across the water, and the main range on the land side."""
-    f = T.mountains(size=(24000, 24000), center=(-1500, 1500), relief=1150, base=-40, axis=T.loop_axis(surf, 9, 120), axis_width=600, glacial=.35, cell=62, seed=11)
+    f = T.mountains(size=(24000, 24000), center=(-1500, 1500), relief=1750, base=-60, axis=T.loop_axis(surf, 9, 120), axis_width=600, glacial=.25, cell=62, seed=11)
     X, Y = f.coords(); n = fbm(X / 2600, Y / 2600, 4, seed=71); X = X + 700 * n; b = X + 20
-    sea = smooth(2900, 1500, -b) * smooth(500, -200, b)                     # open fjord beside the road, about 2 km wide
-    gap = smooth(700, 0, np.abs(np.arctan2(-b, np.maximum(Y, 1.)) - .30) * np.hypot(X, Y) / 2.2) * smooth(1800, 3500, Y)   # the fjord's mouth, ahead to the left
+    sea = smooth(2300, 1250, -b) * smooth(500, -200, b)                     # open fjord beside the road, about 2 km wide
+    gap = smooth(700, 0, np.abs(np.arctan2(-b, np.maximum(Y, 1.)) - .16) * np.hypot(X, Y) / 1.3) * smooth(1800, 3500, Y)   # the fjord's mouth, ahead to the left
     behind = smooth(-1500, -3500, Y) * smooth(-200, -1500, b)
     m = np.clip(np.maximum(np.maximum(sea, .97 * gap), behind), 0, 1)
+    X, Y = f.coords(); hi = smooth(60, 500, f.z)                             # sharp glacial ridges: horns, not domes
+    f.z = f.z * 1.05 + hi * (520 * fbm(X / 1500, Y / 1500, 6, .55, seed=72, ridged=True) + 260 * fbm(X / 520, Y / 520, 4, .55, seed=73, ridged=True) - 60)
     f.z = f.z * (1 - m) - 45 * m
     return f
 
