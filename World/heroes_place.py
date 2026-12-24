@@ -12,7 +12,7 @@ SHOTS = dict(
     acrobat_night=dict(stage="avenue", when=NIGHT, event="acrobat", z=22, start=-62, params=dict(width=26, length=120, line=15, low=-16.8, launch="L", land="R", high=-8.8), behind=56, v=10.3, crop=(560, 620), look=(0, 0, 1.0),
                        times=(1.0, 1.7, 2.6, 3.4, 4.6, 5.6, 6.6, 8.3, 10.2, 12.2, 13.0, 14.0)),
     acrobat_dusk=dict(like="acrobat_night", when=DUSK),
-    partner=dict(stage="avenue", when=NIGHT, event="glide_partner", z=15, start=0, params=dict(length=130, speed=15, glide=9), behind=44, v=13, crop=(460, 380), times=(1.0, 2.6, 4.2, 5.8, 7.2, 8.2)),
+    partner=dict(stage="avenue", when=NIGHT, event="glide_partner", z=12.5, start=0, params=dict(length=96, speed=13, glide=8.5, sway=8.5, rim=.3), behind=30, v=12.2, crop=(460, 380), times=(1.0, 2.6, 4.2, 5.8, 7.2, 8.2)),
     partner_dusk=dict(like="partner", when=DUSK),
     watcher=dict(stage="avenue", when=NIGHT, event="ledge_watcher", ledge=True, params=dict(), behind=42, v=1.2, crop=(330, 360), times=(1.6, 2.4, 3.2, 5.0, 7.5, 10.0, 12.0, 13.8, 14.8), look=(0, 0, .1)),
     watcher_dusk=dict(like="watcher", when=DUSK),

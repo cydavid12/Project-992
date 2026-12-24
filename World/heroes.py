@@ -6,7 +6,7 @@
 from heroes_core import EVENTS, add_event, plan_event  # noqa: F401
 import heroes_city  # noqa: F401
 import heroes_cast  # noqa: F401  (second version of the New York performers)
-for _m in ("creatures_fx", "creatures_fx_giant", "creatures_fx_winged", "creatures_fx_titan"):
+for _m in ("creatures_fx", "creatures_fx_winged", "creatures_fx_titan"):
     try:
         __import__(_m)
     except ModuleNotFoundError as e:
