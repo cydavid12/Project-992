@@ -121,8 +121,8 @@ def _soft(m, r=2):
     return m
 
 
-def between(A, B, rows=128):
-    """Display-referred float32 picture halfway between A and B."""
+def between(A, B, rows=128, full=None):
+    """Display-referred float32 picture halfway between A and B. `full` is the width of the whole picture when A and B are cut-outs of it."""
     h, w, _ = A.rgb.shape
     _settle_wheels(A, B)
     cam, proj = middle(A.cam, B.cam), (A.proj + B.proj) / 2
@@ -191,7 +191,7 @@ def between(A, B, rows=128):
     t = (b / (a + b))[..., None]
     out = cols[0] * (1 - t) + cols[1] * t
     if "P992_Body" in number:
-        _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj)
+        _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj, full or w)
     return np.clip(out, 0, 1)
 
 
@@ -201,10 +201,10 @@ def _differ(a, b, r):
     return _soft(np.abs(d).max(-1), r)
 
 
-def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj):
+def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj, full):
     """Second guess, in place: light that travels with the nearest vehicle rather than with the ground it falls on."""
     h, w, _ = out.shape
-    r = max(1, w // 480)
+    r = max(1, full // 480)
     first = _differ(cols[0], cols[1], r)
     y, x = np.nonzero(first > .004)
     if not len(y):
@@ -214,7 +214,7 @@ def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj):
     for n, i in number.items():
         if n.startswith("P992_"):
             near[near == i] = car
-    for _ in range(max(1, near.shape[1] // 16)):
+    for _ in range(max(1, full // 64)):
         for ax, s in ((0, 1), (0, -1), (1, 1), (1, -1)):
             m = np.roll(near, s, ax)
             near = np.where(near == 0, m, near)

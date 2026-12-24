@@ -40,7 +40,7 @@ class Mesh:
         if flip:
             q = q[..., ::-1]
         w = np.maximum(np.linalg.norm(P[:-1, 1:] - P[:-1, :-1], axis=-1), np.linalg.norm(P[1:, 1:] - P[1:, :-1], axis=-1))
-        keep = w > 2e-4
+        keep = w > 1e-6                                     # a closing lane has many thin bands: dropping them early adds up to a visible slit
         if mask is not None:
             keep &= mask
         if isinstance(mat, str):
