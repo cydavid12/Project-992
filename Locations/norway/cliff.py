@@ -83,17 +83,6 @@ def ice_mat():
     c = n.col(n.ramp(n.add(n.mul(q, .7), n.mul(th, .4)), .3, .8), (.27, .35, .39), (.70, .76, .80)); b = n("ShaderNodeBump", 0, None, Strength=.7, Distance=.10, Height=q); s = n("ShaderNodeBsdfPrincipled", None, None, Base_Color=c, Roughness=n.ramp(q, .3, .7, .08, .34), IOR=1.31, Normal=b); s.inputs["Subsurface Weight"].default_value = .35; s.inputs["Subsurface Radius"].default_value = (.05, .12, .16); s.inputs["Subsurface Scale"].default_value = 1.; n("ShaderNodeOutputMaterial", None, None, Surface=s.outputs[0]); return m
 
 
-def concrete():
-    """Cast concrete after forty winters: board marks, rust runs, frost on the upper side."""
-    m = bpy.data.materials.get("NOR_Cast")
-    if m:
-        return m
-    from terrain_mat import NT
-    m = bpy.data.materials.new("NOR_Cast"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); n = NT(t); p = n("ShaderNodeTexCoord", "Object"); nz = n("ShaderNodeSeparateXYZ", 2, None, _0=n("ShaderNodeNewGeometry", "Normal")); q = lambda a, d: n("ShaderNodeTexNoise", 0, None, Vector=n("ShaderNodeVectorMath", 0, dict(operation="MULTIPLY"), _0=p, _1=a), Scale=1., Detail=d, Roughness=.62)
-    run, blot, grain = q((2.6, 2.6, .22), 6.), q((.8, .8, .8), 5.), q((60., 60., 60.), 2.); c = n.scale(n.col(n.ramp(blot, .35, .7), (.20, .195, .185), (.31, .305, .29)), n.mul(n.ramp(run, .42, .66, 1., .45), n.ramp(grain, .3, .7, .85, 1.12))); f = n.ramp(n.add(nz, n.mul(n.sub(blot, .5), .8)), .35, .6); c = n.col(f, c, (.78, .82, .88))
-    b = n("ShaderNodeBsdfPrincipled", 0, None, Base_Color=c, Roughness=n.ramp(run, .5, .7, .8, .45), Normal=n("ShaderNodeBump", 0, None, Strength=.6, Distance=.02, Height=n.add(blot, n.mul(grain, .3)))); n("ShaderNodeOutputMaterial", None, None, Surface=b); return m
-
-
 def top(s):
     s = np.mod(s, P.LAP); return 23. + 11. * fbm(np.cos(s / P.LAP * 2 * np.pi) * 9, np.sin(s / P.LAP * 2 * np.pi) * 9, 4, seed=61)
 
@@ -123,7 +112,7 @@ def walls(surf, col, quality="draft"):
 
 
 def portal(surf, col, tunnel, quality="draft"):
-    """Rock face round one mouth, cut back over a short cast collar, with ice on the crown and snow on every ledge."""
+    """Rock face round one mouth, cut back to the granite arch of mouth.py, with snow on every ledge."""
     import tunnel as tn, tunnel_theme as tt
     d = .15 if quality == "final" else .21; out = []; sp = tt.plan(surf, tunnel); bore = (tt.Bore if hasattr(tt, "Bore") else tn.Bore)(surf, sp)
     for s0, sg in ((tunnel["s0"], -1), (tunnel["s1"], 1)):
@@ -131,18 +120,8 @@ def portal(surf, col, tunnel, quality="draft"):
             continue
         U, Z, _ = bore.outline(np.array([float(s0)])); U, Z = U[0], Z[0]; cu, top_ = (U.max() + U.min()) / 2, Z.max(); g = np.unique(np.r_[np.arange(-11, 11, d), np.arange(-34, -11, d * 1.6), np.arange(11, 34, d * 1.6)]); h = np.r_[np.arange(-1.5, 12, d), np.arange(12, 58, d * 1.7)]; X, H = np.meshgrid(g, h, indexing="ij"); z, joint = fracture(X * sg + 300 + s0, H, 8 if sg < 0 else 23)
         # signed distance to the opening: a superellipse a little larger than the collar
-        W = (U.max() - U.min()) / 2 + .55; T = top_ + .55; wall = 2.6; e = (np.abs((X - cu) / W) ** 2.3 + (np.clip(H - wall, 0, None) / (T - wall)) ** 2.3) ** (1 / 2.3); open_ = e < 1.; near = smooth(1.35, 1.0, e)
-        y = -.35 + .20 * np.maximum(H, 0) + 2.0 * smooth(9.4, 9.9, H + 1.2 * perlin(X / 7, H / 7, 5)) - z * (1 - .45 * near) + 1.8 * smooth(21., 21.8, H + 2.5 * perlin(X / 11, H / 9, 7)) + .020 * np.clip(np.abs(X) - 20, 0, None) ** 2; over = np.clip(H - 38 - 9 * fbm(X / 21, 0 * X, 3, seed=6), 0, None); y = y + 1.5 * over; y = np.where(near > .5, np.maximum(y, -1.0), y)      # y > 0 goes into the hill
+        W = (U.max() - U.min()) / 2 + .32; T = top_ + .32; wall = 2.6; e = (np.abs((X - cu) / W) ** 2.3 + (np.clip(H - wall, 0, None) / (T - wall)) ** 2.3) ** (1 / 2.3); open_ = e < 1.; near = smooth(1.35, 1.0, e)
+        y = -.35 + .20 * np.maximum(H, 0) + 2.0 * smooth(9.4, 9.9, H + 1.2 * perlin(X / 7, H / 7, 5)) - z * (1 - .45 * near) + 1.8 * smooth(21., 21.8, H + 2.5 * perlin(X / 11, H / 9, 7)) + .075 * np.clip(np.abs(X) - 15, 0, None) ** 2; over = np.clip(H - 38 - 9 * fbm(X / 21, 0 * X, 3, seed=6), 0, None); y = y + 1.5 * over; y = y * (1 - near) + np.maximum(y, -.08) * near      # y > 0 goes into the hill
         fr = surf.frame(float(s0)); p, r = np.ravel(fr["pos"]), np.ravel(fr["right"]); f = np.array([-r[1], r[0], 0]); f = f / np.linalg.norm(f); V = p + X.reshape(-1, 1) * r * [1, 1, 0] - f * sg * y.reshape(-1, 1); V[:, 2] = p[2] + H.ravel(); F = quads(*X.shape, flip=sg < 0); F = F[~open_.ravel()[F].any(1)]; r3 = blocks(X + .2 * H, H, 5.2, 3.6, 31)[0]
         out.append(mesh(f"NOR_Portal_{int(s0)}", V, F, rock(), col, dict(joint=joint.ravel(), out=z.ravel(), face=r3.ravel(), ledge=ledge(y, H).ravel()), smooth_=True, uv=np.c_[(X + s0).ravel(), H.ravel()]))
-        a = np.concatenate([bore.outline(np.array([float(s0)]), out=o)[i][0] for o in (0., .34) for i in (0, 1)]).reshape(4, -1); m = a.shape[1]; R = []      # cast collar: inner edge, front, outer edge
-        for (uu, zz), t_ in (((a[0], a[1]), -.4), ((a[0], a[1]), 1.38), ((a[0] * .995, a[1] + .02), 1.42), ((a[2], a[3]), 1.42), ((a[2], a[3]), 1.36), ((a[2], a[3]), -1.6)):
-            R.append(p + r * [1, 1, 0] * uu[:, None] + f * sg * t_ + np.c_[0 * uu, 0 * uu, zz])
-        out.append(mesh(f"NOR_Collar_{int(s0)}", np.concatenate(R), quads(6, m, flip=sg > 0), concrete(), col))
-        # icicles along the crown, longest where water runs out of the joints
-        rnd = np.random.default_rng(int(s0)); VV, FF = [], []; i0 = np.flatnonzero(Z > 3.4)
-        for _ in range(64):
-            i = rnd.choice(i0); a = rnd.uniform(-.5, .5); L = rnd.uniform(.12, .5) * (1 + 2.2 * (rnd.random() < .18)); w = .018 + .035 * L; c = p + r * [1, 1, 0] * (U[i] + a * .5) + f * sg * (rnd.uniform(1.2, 1.7)); c[2] = p[2] + Z[i] + .20; n = len(VV) * 0 + sum(len(q) for q in VV); q = np.linspace(0, 1, 7); an = np.arange(6) * np.pi / 3
-            ring = np.stack([w * np.outer((1 - q) ** .8 + .03, np.cos(an)), w * np.outer((1 - q) ** .8 + .03, np.sin(an)), np.repeat(-L * q[:, None], 6, 1)], -1).reshape(-1, 3) + c; VV.append(ring); FF += [(n + 6 * k + j, n + 6 * k + (j + 1) % 6, n + 6 * k + 6 + (j + 1) % 6, n + 6 * k + 6 + j) for k in range(6) for j in range(6)]
-        V = np.concatenate(VV); out.append(mesh(f"NOR_Icicles_{int(s0)}", V, FF, ice_mat(), col, dict(thick=np.full(len(V), .4)), smooth_=True))
     return out

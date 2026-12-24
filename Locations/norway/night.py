@@ -11,6 +11,7 @@ CURTAINS = [
     ([(-20, 640), (-84, 520), (-60, 440), (-128, 402), (-196, 452), (-262, 420), (-330, 470), (-440, 430), (-620, 420)], .52, 107, .8, 2),
     ([(700, 900), (380, 820), (120, 850), (-140, 780), (-420, 830), (-760, 700)], .42, 110, .7, 3),
     ([(420, 60), (230, 10), (90, -60), (-70, -40), (-180, -130), (-360, -120), (-520, -220)], .55, 105, 1.0, 4)]
+SHEETS = ((-6., .11), (-3., .23), (0., .32), (3., .23), (6., .11))      # offset km, weight
 Z = np.r_[93., 97, 99.5, 101.5, 103, 104.5, 106, 108, 110.5, 113.5, 117, 121, 126, 132, 139, 147, 157, 170, 186, 206, 232, 262, 300]
 
 
@@ -37,7 +38,7 @@ class Aurora:
         for path, amp, hem, fold, seed in CURTAINS:
             p, u = _spline(path, step); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); n = len(p); w = _Waves
             self.c.append(dict(p=p, u=u, n=np.c_[-t[:, 1], t[:, 0]], t=t, amp=amp, hem=hem, big=w(seed, 90, 260, 7, .6), mid=w(seed + 20, 24, 80, 9, .7), small=w(seed + 40, 8, 22, 9, .8), rays=w(seed + 60, 7, 70, 30, .45, 2), fine=w(seed + 80, 3.5, 9, 16, .3, 2), patch=w(seed + 100, 70, 420, 7, .4), low=w(seed + 120, 20, 120, 8, .5), fold=fold))
-            for off, wt in ((-2.2, .27), (0, .46), (2.2, .27)):                    # a curtain is a few kilometres thick: three thin sheets give it soft edges
+            for off, wt in SHEETS:                    # a curtain is a few kilometres thick: five thin sheets give it soft edges
                 m = len(Z); i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); a = (i * m + j).ravel() + V; faces.append(np.c_[a, a + m, a + m + 1, a + 1]); V += n * m
         f = np.concatenate(faces); me = bpy.data.meshes.new("NOR_Aurora"); me.vertices.add(V); me.loops.add(f.size); me.polygons.add(len(f)); me.loops.foreach_set("vertex_index", f.ravel().astype(np.int32)); me.polygons.foreach_set("loop_start", np.arange(0, f.size, 4, dtype=np.int32)); me.polygons.foreach_set("use_smooth", np.ones(len(f), bool)); me.attributes.new("glow", "FLOAT_COLOR", "POINT")
         m = bpy.data.materials.new("NOR_Aurora"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; at = N("ShaderNodeAttribute"); at.attribute_name = "glow"; g = N("ShaderNodeNewGeometry"); d = N("ShaderNodeVectorMath"); d.operation = "DOT_PRODUCT"
@@ -57,7 +58,7 @@ class Aurora:
             g = np.where(h < 0, np.exp(-(h / 3.6) ** 2), .62 * np.exp(-np.abs(h) / 11.) + .38 * np.exp(-np.abs(h) / tall)) * np.clip((300 - Z) / 60, 0, 1); green = g * I[:, None]
             pink = np.exp(-((h + 2.6) / 2.2) ** 2) * (np.clip(I - .75, 0, None) ** 1.3)[:, None] * .30; red = np.exp(-((Z[None] - 215) / 48) ** 2) * (I ** .7)[:, None] * .055
             rgb = np.stack([.085 * green + .80 * pink + red, green + .16 * pink + .05 * red, .30 * green + .62 * pink + .16 * red], -1)
-            for off, wt in ((-2.2, .27), (0, .46), (2.2, .27)):
+            for off, wt in SHEETS:
                 xy = (q + c["n"] * off)[:, None] + MAGN * (Z[:, None] - 100); r = np.hypot(xy[..., 0], xy[..., 1]); z = np.broadcast_to(Z, r.shape) - r * r / 12742; el = z / np.maximum(np.hypot(r, z), 1); air = np.exp(-.13 / np.maximum(el, .02)) * np.clip((el - .015) / .05, 0, 1)
                 P.append(np.concatenate([xy, z[..., None]], -1).reshape(-1, 3)); C.append((rgb * (wt * air * self.gain)[..., None]).reshape(-1, 3))
         P, C = np.concatenate(P) * (K * 1000), np.concatenate(C); me = self.ob.data; me.vertices.foreach_set("co", P.astype(np.float32).ravel()); me.attributes["glow"].data.foreach_set("color", np.c_[C, np.ones(len(C))].astype(np.float32).ravel()); me.update()

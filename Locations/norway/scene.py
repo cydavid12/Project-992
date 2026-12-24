@@ -31,7 +31,7 @@ class Norway:
     def __init__(self, clip, track_dir, quality):
         import bpy, numpy as np
         from mathutils import Vector
-        import common, apply, lights, layout as P, land as shape, dress, terrain as T, water as W, road_build, tunnel, tunnel_build, sky, sky_blender, traffic, night, peaks, cliff, links, car_weather, car_weather_drive, boat
+        import common, apply, lights, layout as P, land as shape, dress, terrain as T, water as W, road_build, tunnel, tunnel_build, sky, sky_blender, traffic, night, peaks, cliff, mouth, links, car_weather, car_weather_drive, boat
         self.bpy, self.np, self.off, self.clip = bpy, np, OFFSET[clip], clip
         common.clear_scene(); sc = self.sc = bpy.context.scene
         _, _, err = common.build_car(quality)
@@ -75,7 +75,7 @@ class Norway:
             d = np.load(os.path.join(track_dir, clip + ".npz")); k = np.argmin(np.abs(d["frame"] - (360 if clip == "departure" else 0))); links.build(clip, surf, {**self.info, "join": (d["x"][k], d["y"][k])}, col, mats)
         tunnel.portal = plain; road_build.set_state(wet=.5, snow=.55)
         # people's things
-        rnd = random.Random(68); life = cliff.walls(surf, col, quality) + cliff.portal(surf, col, surf.seg.tunnels[0], quality) + dress.quay(surf, col, rnd) + dress.edge_stones(surf, col, rnd) + dress.snow_banks(surf, col) + dress.lamps(surf, col, land, gain) + dress.village(surf, col, land, self.step, LIFE_LAPS, gain)
+        rnd = random.Random(68); life = dress.snow_banks(surf, col) + cliff.walls(surf, col, quality) + cliff.portal(surf, col, surf.seg.tunnels[0], quality) + mouth.build(surf, P.M0, -1, col, gain, 1) + mouth.build(surf, P.M1, 1, col, gain, 2) + dress.quay(surf, col, rnd) + dress.edge_stones(surf, col, rnd) + dress.lamps(surf, col, land, gain) + dress.village(surf, col, land, self.step, LIFE_LAPS, gain)
         lib = traffic.Library(col, region="norway", quality=quality, gain=gain)
         for i, (s, w, a) in enumerate(((636, 24, .5), (708, 58, .4), (646, 44, -.3))):                    # moored
             x, y, yaw = dress.at(surf, s, w); v = boat.Boat(col, f"moored{i}", gain, lit=False, scale=.72); v.place((x, y, 0), yaw + a); life += [v.root, *v.obs]
@@ -83,6 +83,9 @@ class Norway:
         self.life(lib, dress, P, col, gain)
         self.far_lights(col, far, dress, gain)
         self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "norway", weather="clear", quality=quality, mouth=186 if clip == "departure" else 165)
+        d = np.load(os.path.join(track_dir, clip + ".npz")); st = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - a) / (b - a), 0, 1))      # how far the eye has settled to the tunnel, per frame
+        way = lambda s: (lambda f: (d["x"] - np.ravel(f["pos"])[0]) * -math.sin(float(np.squeeze(f["yaw"]))) + (d["y"] - np.ravel(f["pos"])[1]) * math.cos(float(np.squeeze(f["yaw"]))))(surf.frame(float(s)))
+        self.eye = np.interp(np.arange(0, 1802), d["frame"], (1 if clip == "arrival" else st(-6, 26, way(P.M0))) * (1 if clip == "departure" else 1 - st(-22, 20, way(P.M1))) * (d["y"] < surf.length * .9))
         self.extra = []; self.col = col
         sky_blender.apply_haze([m for m in bpy.data.materials if m.name.startswith(("P992_T", "P992_W", "W992", "BLD", "NOR", "TV_")) and m.name not in ("NOR_Aurora",)])
         # Windows, bulbs and lenses glow but are not sampled as lamps: real lights stand beside them. Measured: half the specks, a third less time.
@@ -135,7 +138,7 @@ class Norway:
 
     def frame(self, f):
         g = f + self.off; t = g / 30.
-        self.sc.frame_set(f + 1)
+        self.sc.frame_set(f + 1); self.sc.view_settings.exposure = EXPOSURE + (INSIDE - EXPOSURE) * float(self.eye[f])
         self.sea.update(self.sea_ob, t % 60.)
         self.aurora.set((g % FRAMES) / FRAMES, self.surge); self.cw.set(f)
         for e in self.extra:
@@ -150,4 +153,4 @@ class Norway:
         return [self.car.root, self.boat.root]
 
 
-EXPOSURE = .75
+EXPOSURE, INSIDE = .75, .3          # the camera adapts through a mouth; .3 is the level every shared tunnel lamp was set for
