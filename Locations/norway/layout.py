@@ -19,7 +19,7 @@ LAP, M0, M1 = 960., 110., 288.
 BR, VIL, EGO = (520., 622.), (636., 790.), 1.75
 WHEN, NORTH = "2026-12-24T05:20", 33.                # full moon low in the west, sun far down: side light over the fjord; +Y points 33 degrees east of north
 STONES = ((324., 516.), (800., 988.))                  # old granite edge stones instead of a rail: the water stays in view
-_BENDS = ((140, 206, .19), (208, 280, -.19), (372, 520, .20), (540, 730, -.40), (742, 905, .20))      # s0, s1, turn (left +)
+_BENDS = ((140, 206, .19), (208, 280, -.19), (414, 524, .20), (540, 730, -.40), (742, 905, .20))      # s0, s1, turn (left +)
 
 
 def heading(s):
@@ -28,7 +28,7 @@ def heading(s):
 
 def height(s):
     """Low over the sea, as such roads are: level through the headland, a metre higher on the bridge."""
-    s = np.mod(np.asarray(s, float), LAP); return 4.5 + 1.1 * smooth(330, 540, s) * smooth(860, 640, s)
+    s = np.mod(np.asarray(s, float), LAP); return 4.5 + 1.1 * smooth(406, 545, s) * smooth(860, 640, s)
 
 
 def segment():
