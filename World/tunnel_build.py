@@ -118,10 +118,10 @@ def p_metal(seed, col, nx, ny, rough=.30):
     r = np.random.default_rng(seed)
     e = np.minimum(ex * 10 / nx, ey * 5 / ny)
     joint = 1 - st(.004, .009, e)
-    brush = fn(seed, lo=40, slope=.35, ax=25.0, ay=1.0)       # long lines along the road
-    v = r.uniform(.90, 1.06, (ny, nx))[j, i] * (1 + .045 * brush)
+    brush = fn(seed, lo=14, slope=1.0, ax=25.0, ay=1.0)       # long lines along the road
+    v = r.uniform(.90, 1.06, (ny, nx))[j, i] * (1 + .035 * brush)
     smear = fn(seed + 1, lo=3, slope=1.5)
-    R = rough + .035 * brush + .015 * smear + r.uniform(-.03, .03, (ny, nx))[j, i]
+    R = rough + .03 * brush + .015 * smear + r.uniform(-.03, .03, (ny, nx))[j, i]
     lean = (r.uniform(-.5, .5, (ny, nx))[j, i] * (fx - .5) + r.uniform(-.5, .5, (ny, nx))[j, i] * (fy - .5))
     return rgb(col, v * (1 - .9 * joint)), np.clip(R + .4 * joint, .05, 1), .5 + .12 * lean - .4 * joint
 
@@ -151,7 +151,7 @@ def p_scan(name, tint, sat=1.0, gamma=1.0):
 def p_road(seed):
     a, b, c = fn(seed, w=PX, lo=3), fn(seed + 1, w=PX, lo=120, slope=.25), fn(seed + 2, w=PX, lo=30, slope=.6, ax=20.0)
     stone = st(.4, 1.6, b)
-    v = .55 + .13 * a + .16 * c + 1.5 * stone * np.clip(.6 + .4 * fn(seed + 3, w=PX, lo=200, slope=0), .1, 2)
+    v = .47 + .11 * a + .13 * c + .95 * stone * np.clip(.6 + .4 * fn(seed + 3, w=PX, lo=200, slope=0), .1, 2)
     return rgb((1, .985, .955), np.clip(v, .2, 4) * .32), np.clip(.80 + .04 * a - .05 * c, 0, 1), .5 + .10 * b
 
 
@@ -178,7 +178,7 @@ SETS = dict(
     dressed=(lambda: p_cast(71, (.52, .47, .385), 1.0, .5, False, .010, .7), 10, 5),
     cave=(lambda: p_scan("mossy_rock", (.125, .122, .085), 1.15, 1.2), 3.6, 3.6),
     white=(lambda: p_tile(81, (.72, .75, .75), 8, 4, g=.006, vary=.025, gloss=.16, grout=(.10, .10, .10), lost=0), 10, 5),
-    brushed=(lambda: p_metal(91, (.74, .69, .61), 4, 4, .27), 10, 5),
+    brushed=(lambda: p_metal(91, (.76, .74, .70), 4, 4, .24), 10, 5),
     riveted=(lambda: p_metal(95, (.33, .34, .34), 4, 8, .46), 10, 5),
     bark=(lambda: p_scan("rock_face_04", (.115, .078, .046), .6, 1.3), .5, .9),
     road=(lambda: p_road(101), 4, 4))
@@ -194,7 +194,7 @@ SURF = dict(
     TL_Dressed=("dressed", dict(damp=.45, bump=.006, runs=.35)), TL_CaveRock=("cave", dict(damp=.72, bump=.05, wetrough=.24, runs=.2)),
     TL_WhitePanel=("white", dict(damp=.24, bump=.003, runs=.16, spec=.5, cloud=.14, soot=.12)), TL_Brushed=("brushed", dict(damp=-.5, bump=.003, metal=.80, runs=.04, soot=.0, splash=.16, cloud=.06)),
     TL_Riveted=("riveted", dict(damp=.55, bump=.004, metal=.75, runs=.35, rust=1.0)), TL_Sand=("dressed", dict(damp=.10, tint=1.1, runs=.15)),
-    TL_Root=("bark", dict(damp=.80, bump=.012, runs=0.0, splash=0.0, soot=0.0, wetrough=.2)), TL_Ground=("grey", dict(damp=.55, tint=.85, runs=0.0, splash=0.0, soot=0.0)))
+    TL_Root=("bark", dict(damp=.80, bump=.012, runs=0.0, splash=0.0, soot=0.0, wetrough=.2)), TL_Ground=("grey", dict(damp=.42, tint=.85, turn=True, cloud=.22, runs=0.0, splash=0.0, soot=0.0)))
 #              colour, roughness, metal, dirt
 SOLID = dict(
     TL_Steel=((.42, .43, .44), .42, .9, .5), TL_Rubber=((.022, .022, .023), .60, 0, .3), TL_PipeRed=((.30, .030, .022), .42, 0, .5), TL_Housing=((.36, .37, .37), .45, .3, .5),
@@ -255,6 +255,8 @@ def surface(name):
     a, b, pu, pv = tex_set(key)
     m, n = rb._new("W992_" + name)
     u, v = _uv(n)
+    if o.get("turn"):                                       # ground: stains run along the road
+        u, v = n.mul(v, 2.0), n.mul(u, .5)
     x, y = n.mul(u, 1 / pu), n.mul(v, 1 / pv)
     col, dat = _tex(n, a, x, y), n.split(_tex(n, b, x, y))
     mac = n.split(_tex(n, macro(), n.mul(u, 1 / 40), n.mul(v, 1 / 10)))
@@ -424,7 +426,7 @@ def add_lights(items, name, col, origin=(0, 0, 0), T=None, scale=1.0):
 
 
 def relight(surf, objs, collection=None, origin=(0, 0, 0), scale=1.0):
-    """For tunnels WITHOUT a theme: swap the sampled glow of the lamp meshes for one area light each, and light_road(). Same look, less noise."""
+    """For tunnels WITHOUT a theme: swap the sampled glow of the lamp meshes for one area light each, and light_road(). Close to the old look (the vault is a little darker), far less noise."""
     col, n = collection or bpy.context.scene.collection, 0
     items, seen = [], set()
     for ob in objs.values():
@@ -516,6 +518,10 @@ def _beyond(surf, t, org, col, scale, nxt, outside):
                  tunnels=[dict(id="b", role="link_in" if out else "link_out", s0=0 if out else 30, s1=reach if out else 160, style="themed", to=None if out else place,
                                **({"from": sp["here"]} if out else {}))])
         nxt = road.Surface(road.Segment(q))
+    k = next(q for q in nxt.seg.tunnels if q["role"] == ("link_in" if out else "link_out"))
+    k["style"] = "themed"
+    if out:
+        reach = min(k["s1"], 350.0)
     T = Matrix.Translation(-org) @ _pose(surf, surf.length if out else 0.0) @ _pose(nxt, 0.0 if out else nxt.length).inverted()
     a, b = (0.0, reach) if out else (nxt.length - reach, nxt.length)
     objs = rb.build_road(nxt, collection=col, materials=Lookup(), s_range=(a, b))
@@ -523,8 +529,6 @@ def _beyond(surf, t, org, col, scale, nxt, outside):
     bpy.context.view_layer.update()
     for o in objs.values():
         o.matrix_world = T @ o.matrix_world
-    k = nxt.seg.tunnels[0]
-    k["style"] = "themed"
     nm = f"W992_{surf.seg.id}_beyond"
     if out:
         for o in add_lights(tt.lights(nxt, k, a, b), nm, col, T=T, scale=scale) + _fans(nxt, k, col, np.zeros(3), T, nm):

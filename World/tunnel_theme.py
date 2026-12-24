@@ -130,6 +130,9 @@ def _index(rough):
 
 
 def _take(A, f):
+    if f.ndim == 2:                                         # one position per station
+        i = np.minimum(f.astype(int), A.shape[1] - 2)
+        return np.take_along_axis(A, i, 1) * (1 - (f - i)) + np.take_along_axis(A, i + 1, 1) * (f - i)
     i = np.minimum(f.astype(int), A.shape[1] - 2)
     return A[:, i] * (1 - (f - i)) + A[:, i + 1] * (f - i)
 
@@ -197,11 +200,8 @@ class Ctx:
         """World points for paired arrays: stations s, position f (0 right foot .. .5 crown .. 1 left foot), `off` above the real rock face."""
         s, f = np.atleast_1d(np.asarray(s, float)), np.atleast_1d(np.asarray(f, float))
         g = f * (tn.N_ARC + 2 * (tn.N_WALL - 1))
-        P = np.empty((len(s), 3))
-        for i in range(len(s)):
-            U, Z, *_ = self.section(s[i:i + 1], np.array([g[i]]), -np.broadcast_to(off, s.shape)[i])
-            P[i] = self.bore.world(s[i:i + 1], U, Z)[0, 0]
-        return P
+        U, Z, *_ = self.section(s, g[:, None], -np.broadcast_to(off, s.shape)[:, None])
+        return self.bore.world(s, U, Z)[:, 0]
 
     # -- parts
     def mount(self, s, side, h, off=0.0, flat=True):
@@ -378,7 +378,6 @@ def partition(c):
         c.m.grid(P[:, j:j + 2], np.stack([tv, tu], -1), mt, dict(tu=tu, tv=tv, hgt=tv, rv=tu / 5), flip=sg < 0)
     for s in c.at(10.0, .5, SLOT["near"] - 6):
         M = c.mount(s, side, 1.0)
-        M[:3, 3] = [*c.surf.plan(np.array([s]), sg * (float(np.interp(s, S, cen)) + .3))[:2], 0] if False else M[:3, 3]
         u = sg * (float(np.interp(s, S, cen)) + .3)
         x, y, _ = c.surf.plan(np.array([s]), np.array([u]))
         M[:3, 3] = [float(np.ravel(x)[0]), float(np.ravel(y)[0]), float(np.interp(s, S, z)) + 4.6]
@@ -556,11 +555,10 @@ def d_nocturne(c, lo, hi):
 
 
 def d_norway(c, lo, hi):
-    r = rng("norway", c.sp["near"] == "norway")
     for s in c.at(2.5, .5, lo, hi):                          # rock bolts with plates
         g = rng("bolt", round(float(dist(c.sp, s)), 1))
         for f in g.uniform(.20, .80, 3):
-            for a, b in c._rivet(s + g.uniform(-1, 1), np.array([f]), 0, .05, real=True):
+            for a, b in c._rivet(np.clip(s + g.uniform(-1, 1), c.sp["s0"] + .1, c.sp["s1"] - .1), np.array([f]), 0, .05, real=True):
                 n = (b - a) / np.linalg.norm(b - a)
                 c.m.cylinder(a - n * .03, a + n * .018, .085, .075, "TL_Rusty", 4)
                 c.m.cylinder(a, a + n * .07, .018, .016, "TL_Rusty", 7)
@@ -673,7 +671,7 @@ def d_dubai(c, lo, hi):
 
 def d_newyork(c, lo, hi):
     S = c.run(lo, hi)
-    for side, h, off, r in (("left", 4.55, .46, .34), ("right", 4.55, .40, .27)):
+    for side, h, off, r in (("left", 5.12, .33, .29), ("right", 5.10, .28, .23)):
         c.tube(S, side, h, off, r, "TL_Riveted", 30)
         for s in c.at(2.5, .0, lo, hi):                       # flanged joints, bolts and hangers
             A, n = c.bore.on_wall([s - .035], side, h, off)
@@ -763,11 +761,11 @@ def cabinet(c, s, side, mat):
 
 def tray(c, S, lo, hi):
     """Cable ladder hung from the rock at the haunch."""
-    c.sweep(S, "right", [(4.15, .52), (4.15, .86), (4.22, .86), (4.22, .85), (4.16, .85), (4.16, .53), (4.22, .53), (4.22, .52)], "Steel")
+    c.sweep(S, "right", [(4.30, .20), (4.30, .54), (4.37, .54), (4.37, .53), (4.31, .53), (4.31, .21), (4.37, .21), (4.37, .20)], "Steel")
     for j, r in enumerate((.026, .034, .020)):
-        c.tube(S, "right", 4.20, .59 + .09 * j, r, "Rubber", 8, .012)
+        c.tube(S, "right", 4.35, .27 + .09 * j, r, "Rubber", 8, .012)
     for s in c.at(2.5, .5, lo, hi):
-        c.box(c.mount(s, "right", 4.12, .30), (0, 0, 0), (1.0, .045, .035), "Steel", .003)
+        c.box(c.mount(s, "right", 4.27, .05), (0, 0, 0), (.96, .045, .035), "Steel", .003)
 
 
 def delineator(c, s, mat):
@@ -787,8 +785,8 @@ def jetfans(c, lo, hi, pitch):
 
 
 def fan_mount(c, s, side):
-    M = c.mount(s, side, float(np.ravel(c.bore.dims(np.array([float(s)]))[5])[0]) * .90, .56, False)
-    M[:3, 2] = [0, 0, 1]
+    M = c.mount(s, side, float(np.ravel(c.bore.dims(np.array([float(s)]))[5])[0]) * .94, .50, False)
+    M[:3, 2] = [0, 0, -1]
     M[:3, 0] = np.cross(M[:3, 1], M[:3, 2])
     return M
 
