@@ -57,8 +57,8 @@ class F:
         self.lamps.append(dict(pos=(x, y, z), color=KELVIN.get(kelvin, kelvin), watts=watts, size=size, dir=d, spread=spread))
 
     def person(self, x, y, facing, pose="wait", z=0.0, **force):
-        """facing: 0 looks out of the shop to the street, pi looks into the shop."""
-        self.folk.append((x, y, z, facing + math.pi, pose, force))
+        """facing: 0 looks out of the shop to the street, pi into the shop, +pi/2 towards -X, -pi/2 towards +X."""
+        self.folk.append((x, y, z, math.pi - facing, pose, force))
 
     def quad(self, c, w, h, mat, yaw=0.0, pitch=0.0, uv=(0, 0, 1, 1), third=0.0):
         """Flat panel centred at c facing -Y, turned by yaw, leaning back by pitch."""
@@ -72,8 +72,7 @@ class F:
 
     def sign(self, name, x, y, z, w=None, yaw=0.0, emit=0.0, pitch=0.0, back=None, h=None):
         """Printed panel by its name in stores_signs; back = thickness of a board behind it, emit = own light."""
-        import stores_signs
-        W, H = stores_signs.SIGNS[name][:2]
+        W, H = size(name)
         k = (w / W) if w else 1.0
         W, H = W * k, (h or H * k)
         self.quad((x, y, z), W, H, f"sign@{name}", yaw, pitch, (0, 0, 1, 1), emit)
@@ -179,14 +178,25 @@ class Street:
             self.crowd.pose(frame)
 
 
+_TEX = []
+
+
+def size(name):
+    """Printed size of a sign in metres."""
+    return textures()[2][name][4:6]
+
+
 def textures():
     """Paths of the print sheets; draws them with the system Python (Pillow) when missing or out of date."""
+    if _TEX:
+        return _TEX[0]
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
     r = subprocess.run([os.environ.get("P992_PYTHON", "python3"), os.path.join(HERE, "stores_tex.py")], capture_output=True, text=True, env=env)
     p = [os.path.join(CACHE, n) for n in ("pack.png", "sign.png", "sign.json")]
     if r.returncode or not all(map(os.path.exists, p)):
         raise RuntimeError("stores: textures could not be drawn; run python3 World/stores_tex.py\n" + r.stderr[-800:])
-    return p[0], p[1], json.load(open(p[2]))
+    _TEX.append((p[0], p[1], json.load(open(p[2]))))
+    return _TEX[0]
 
 
 def overrides():

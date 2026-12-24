@@ -345,6 +345,7 @@ def main(force=False):
     k = S / H
     rects = {n: [r[0], 1 - (1 - r[1]) * k, r[2], 1 - (1 - r[3]) * k] for n, r in rects.items()}
     A.save(os.path.join(CACHE, "sign.png"))
+    rects = {n: r + list(stores_signs.SIGNS[n][:2]) for n, r in rects.items()}                     # plus width and height in metres
     json.dump(rects, open(os.path.join(CACHE, "sign.json"), "w"))
     open(ver, "w").write(key)
     print("stores: textures written,", len(rects), "signs,", A.size)
