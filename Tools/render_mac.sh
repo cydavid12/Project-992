@@ -2,7 +2,10 @@
 # Renders the places, or shows how far it is. Safe to stop (Ctrl-C, restart, power cut) and start again.
 #   Tools/render_mac.sh            go on rendering          Tools/render_mac.sh status     how far it is
 #   Tools/render_mac.sh time       time one frame per place  Tools/render_mac.sh --help     all options
+#   Tools/render_mac.sh run --base-only     loops and tunnels, no events
+#   Tools/render_mac.sh run --events-only   add events later; the loops are not rendered again
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1   # never write into Blender.app
 here="$(cd "$(dirname "$0")" && pwd)"
 for b in "${BLENDER:-}" "/Applications/Blender.app/Contents/MacOS/Blender" "$HOME/Applications/Blender.app/Contents/MacOS/Blender" /opt/blender/blender; do
   [ -n "$b" ] && [ -x "$b" ] || continue

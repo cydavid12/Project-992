@@ -10,7 +10,7 @@ SCENE = {"api": 1,                                   # a plain literal: it is re
 
 def prepare(track_dir): ...                          # optional, run inside Blender: write loop/departure/arrival.npz and track.json (Motion/API.md)
 
-def build(clip, track_dir, quality):                 # clip "loop" | "departure" | "arrival"; quality "draft" | "final"
+def build(clip, track_dir, quality, events=()):      # `events` only if the place declares any; other extra parameters need defaults. clip "loop" | "departure" | "arrival"; quality "draft" | "final"
     ...                                              # clear the file, build place + car, call Motion apply.apply(track_dir, clip, frame0=1)
     return scene_object
 
@@ -25,7 +25,7 @@ scene_object.movers()                                # optional: root objects th
   `arrival` must look like loop frame 720, and `frame(0)` of `departure` like loop frame 0. The departure must end dark, the arrival start dark.
 - `build` must be deterministic (seed everything, never use `hash()` of strings) and need only files in git plus `cache/polyhaven`.
 - Files the place needs beyond `World/assets.json` come from an optional `fetch_assets.py` beside scene.py: CC0 or OFL only, checksums verified,
-  no arguments, exit 0 when complete, only packages found in Blender's Python (no PIL).
+  no arguments, exit 0 when complete. Allowed: what Blender's Python has, plus Pillow and SciPy (`cache/python`, see Tools/pack_requirements.txt).
 - The pipeline notes every project `.py` and `.json` the scene opens; if one changes later, rendering stops until the user chooses.
 - The scene owns world, lights, colour management (view transform, look, exposure), depth of field, compositor and light bounces.
 - The pipeline owns engine, device, resolution, samples, denoiser, passes, file output, `pass_index` and the frame list. Do not set them.
@@ -41,3 +41,28 @@ snow and for swinging or walking shapes, which are then only cross-faded.
 - A mover that jumps (recycled out of sight) must be hidden from the render in the frames around the jump.
 - `--time` also compares an interpolated frame 1 with a rendered one and prints the difference. If the place fails by eye, set `"interpolate": False`:
   every frame is then rendered, which doubles the time.
+
+## Events (optional; can be added after the base is rendered)
+`SCENE["events"] = "render_events.json"`: a JSON list beside scene.py. **Name the file in SCENE from the start** (an empty list is fine) and keep event
+code in its own module, imported only when `events` is not empty: then adding or changing events never makes the finished base count as changed.
+Do not open the JSON file in a base build either.
+```json
+[{"id": "heron", "form": "patch", "rarity": "uncommon", "tags": ["wildlife"], "f0": 400, "f1": 520, "rect": [1500, 500, 700, 420], "feather": 48,
+  "hours": {"from": 5, "to": 21}, "sound": {"name": "wing_flap_far", "distance": 60}},
+ {"id": "sprint", "form": "branch", "kind": "spirited", "rarity": "uncommon", "exitFrame": 900, "frames": 360, "motion": {"type": "spirited"}}]
+```
+Common keys: `id form kind rarity tags sound weather light note enabled` and the gates `hours months seasons moon occasion minimumGap chance secret unlocks requires
+requiresWithin` (meaning: Sources/P992Core/API.md). `"enabled": false` or `--skip-event ID` leaves one out of the next build of the pack.
+- **patch**: loop frames `f0..<f1` (may run over the end of the loop), `rect [x, y, width, height]` in pixels of the 2560x1664 picture from the top left, at least
+  160x160, `feather` at least 16. The pipeline calls `build("loop", track_dir, quality, events=(id,))` and `frame(f)` with f in 0..1799; the event's own time is
+  `(f - f0) % 1800`. Add the event to the unchanged loop: same seed, car, traffic and light. Include its shadow, glow and reflection in `rect`.
+  Its first and last three frames must show nothing of it. `frame()` is also called one frame outside the range.
+- **branch**: `exitFrame`, `frames` (180 to 900), `motion` (Motion/API.md). `build(id, track_dir, quality, events=(id,))`; `track_dir` holds `<id>.npz` and its entry in
+  track.json, so `apply.apply(track_dir, clip)` works as usual. Traffic, lights and weather follow loop frame `(exitFrame + f) % 1800`. The car is up to
+  `report.ahead_of_loop` metres ahead of or behind its place in the loop: leave that room to other vehicles. Nothing of the event may be in view in the first and last picture.
+  A place whose `prepare()` writes the track must also write the Motion spec to `track_dir/spec.json`.
+- `movers()` must include the event's rigid moving objects.
+
+What the pipeline checks against the loop's finished video: patch: first and last three pictures inside `rect`, and the feather band in every picture. If something reaches the
+band the rectangle is widened (three times at most, up to 70 % of the picture), otherwise the event is reported and left out. Branch: first and last picture. "Equal" means less than about 1 % of
+the brightness range in squares of 8x8 pixels averaged over 3x3. A place without a certain event is still complete.
