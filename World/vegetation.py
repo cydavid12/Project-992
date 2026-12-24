@@ -106,7 +106,7 @@ class _N:
 
 
 class Library:
-    def __init__(self, quality="final", season="summer", snow=0.0, wet=0.0, dust=0.0, wind=None, seed=1, states=None, collection=None):
+    def __init__(self, quality="final", season="summer", snow=0.0, wet=0.0, dust=0.0, wind=None, seed=1, states=None, collection=None, hero_variants=2):
         if bpy is None:
             raise RuntimeError("Library needs Blender")
         if season not in SEASONS:
@@ -117,6 +117,7 @@ class Library:
         self.col = collection or bpy.data.collections.new("VEG_" + self.uid)
         if collection is None:
             bpy.context.scene.collection.children.link(self.col)
+        self.hero_variants = hero_variants
         self._assets, self._mats, self._counts = {}, {}, {}
         self._climate = self._climate_group()
         self.set_climate(wet=wet, dust=dust, snow=snow)
@@ -340,7 +341,7 @@ class Library:
         me.polygons.foreach_set("use_smooth", a["smooth"])
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", a["uv"].astype("f4").ravel())
         me.attributes.new("tone", "FLOAT", "POINT").data.foreach_set("value", a["tone"].astype("f4"))
-        if lod < 2:
+        if lod == 0:
             me.attributes.new("wind_w", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", a["wind"].astype("f4").ravel())
         me.update(calc_edges=False)
         me.validate()
@@ -349,7 +350,7 @@ class Library:
         o = bpy.data.objects.new(me.name, me)
         o.hide_render = True
         self.col.objects.link(o)
-        if lod < 2 and species not in RIGID and self.wind.speed > 0:
+        if lod == 0 and species not in RIGID and self.wind.speed > 0:
             o.modifiers.new("Wind", "NODES").node_group = self._wind_tree
         self._assets[key] = o
         self._counts[key] = [m.tris(), 0]
@@ -379,6 +380,9 @@ class Library:
         z = q2[:, 0] * q1[:, 3]
         eul = np.stack([np.arctan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)), np.arcsin(np.clip(2 * (w * y - z * x), -1, 1)), np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))], 1)
         variants = P.variant % np.array([SPECIES[s]["variants"] for s in P.species])
+        # The full-detail meshes dominate memory; yaw, scale, lean and per-plant colour hide two shapes at close range.
+        tall = np.isin([SPECIES[s]["kind"] for s in P.species], ("conifer", "broadleaf", "palm")) & (L == 0)
+        variants = np.where(tall, variants % self.hero_variants, variants)
         for sp, v, l in sorted(set(zip(P.species.tolist(), variants.tolist(), L.tolist()))):
             if l < 0:
                 continue
