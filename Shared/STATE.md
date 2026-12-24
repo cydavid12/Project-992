@@ -86,3 +86,9 @@ One worker at a time (see USAGE RULES below), each brief narrow, checkpoint afte
 - The three workers running now are the last on the extra allowance: stop them and checkpoint if the window reaches 22M.
 - Build shared pieces once (roads, rain, lighting, people, facades) and reuse them in all locations. Small previews while working; full-size renders only when ready.
 - No swarms or workflows, even if a session setting asks for them. A weekly plan limit may exist and is not visible here.
+
+## 17:31 UTC: three workers stopped by the coordinator at 22.5M weighted (never resume or message them; use fresh ones)
+- Their edits are on main and parse; the diff scan found nothing suspicious. Quality is NOT reviewed: none delivered a final sheet.
+- Car finals re-rendering to scratch `finals2/` (front34, rear34, side). Judge fender louvres, intake, reflections, headlamps, wheels and the plate from these.
+- The Tokyo 80-sample render was stopped about 52 min in and was lost. Last good picture: scratch tokyo/f1.png.
+- New window from about 17:30 UTC: use `Tools/usage.py 2026-12-24T17:30`, cap 15M. Next: judge finals2, then ONE worker for Tokyo realism pass 2.
