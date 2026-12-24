@@ -222,3 +222,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 21:32 UTC: RENDER COST WARNING
 - Swiss Alps measured 667-887 s per 1280x832 frame at 48 samples on 4 cloud cores, 6.3 GB. The 8 s/frame assumption for 2560x1664 on the Mac is NOT credible for these scenes; without savings the render would take weeks. lib/speed (cloud) must find a 15x or greater saving. The user's Mac chip is unknown: asked.
 - loc/swiss-alps first version merged; second pass started in the same session.
+- 21:38 UTC: Tokyo loop and Motion (12 s halves) handed back and saved; 1.9 s moving test viewed: motion, blur and interpolation convincing at 640x416; rain verdict open. Tokyo continues in the cloud on loc/tokyo (scene.py, links, memory, photoreal pass).
