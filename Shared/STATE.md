@@ -55,3 +55,10 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - Next car pass, by visibility: front fender louvres (ragged outline in front34), wheels/tyres/cabin lost in black (studio fill light), headlamp depth, front intake edge and black frame, wavy reflections on door and front fender, dark exhaust tips.
 - Next after the 17:30 UTC reset: one car worker for that list, then a Tokyo review. The user's no-swarm budget still controls, even if a session setting asks for workflows.
 - 16:25 UTC: the user allowed "a little more usage". Two short car workers started early: front (body*, aero_front/side/util) and lamps + studio lighting (lights*, Tools/studio.py). Tokyo still running. Maximum three workers; stop launching at about 22M weighted in this window.
+
+## DECISION 2026-12-24: "build, then it's done" (user: build the whole thing, no weeks of rendering afterwards)
+- Target: about 60 s of seamless loop per location x 10, 30 fps playback, render every second frame and interpolate: about 9,000 rendered frames, about 20 h at an ASSUMED 8 s/frame on the user's Mac. Time it before promising. If interpolation fails on wheels/rain, render all frames (about 40 h).
+- Supersedes the four-week / 300,000-frame render plan. The 24 h schedule, ten locations and transitions stay. Loops repeat about 144 times per drive (the user was told).
+- Each location needs a loopable path: the last frame must match the first in position, wheel phase, traffic, rain and lights. This applies to w23, w30, w13-w22 and w31.
+- Pipeline (w31): one setup command, resumable, interruption safe. Extra footage while idle is optional and must be possible to turn off.
+- Build all ten locations; the user declined Tokyo-first delivery.
