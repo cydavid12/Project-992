@@ -35,13 +35,20 @@ def cut_road(col, y0, y1, name):
     puddles(b.obj(name, col), b)
 
 
-def puddles(o, b):
+def puddles(o, b, only=None):
+    """Authored standing water: gutters, wheel ruts and low spots. only = materials that take part."""
     v = np.array(b.v); x, y = v[:, 0], v[:, 1]
     q = lambda f, a, p: np.sin(x * f + p + 1.7 * np.sin(y * a + p))
     n = (q(.9, .23, 1.) + q(1.7, .11, 4.) + np.sin(y * .37 + 2. * np.sin(x * .8)) + np.sin(y * .083)) / 4
     edge = np.clip(np.maximum(1 - (KR - x) / .9, 1 - (x - KL) / .9), 0, 1) * (np.abs(v[:, 2]) < .05)
     rut = sum(np.exp(-((np.abs(x - c) - .82) / .2) ** 2) for c in (0., plan.INNER, plan.ON1, plan.ON2))
     val = np.clip(edge * (.65 + .4 * n) + np.clip((n - .28) * 1.5, 0, .8) + .30 * rut * np.clip(n + .35, 0, 1), 0, 1)
+    if only:
+        use = np.zeros(len(val)); ok = {i for i, m in enumerate(b.mats) if m in only}
+        for f, m in zip(b.f, b.m):
+            if m in ok:
+                use[f] = 1.
+        val = val * use
     o.data.attributes.new("p992_puddle", "FLOAT", "POINT").data.foreach_set("value", val.astype("f"))
 
 
@@ -93,7 +100,7 @@ def markings(col):
             strip(b, a, c, d, e, "TK_Seal", .0022)
     for x, y in ((-.7, 296.), (-3.9, 402.)):
         b.box((x, y, .001), (x + 1.5, y + 2.4, .024), "NY_Steel", .008)
-    o = b.obj("NY_Markings", col)
+    puddles(b.obj("NY_Markings", col), b, ("NY_Patch", "TK_Seal"))
     for x, y in [(R.uniform(-10., 1.2), R.uniform(UP, DOWN)) for _ in range(26)] + [(-.45, 330.), (.5, 344.), (-.3, 385.), (.2, 541.), (.35, 558.)]:
         inst(cover(), "NY_Cover", col, (x, y, .002 - .03 * max(0., (-5.4 - x) / 8.3)), R.uniform(0, 6))
 

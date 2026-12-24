@@ -332,6 +332,10 @@ def anchorage(col):
         light("flood", (x, y - 1.6, 8.9 if -13 < x < 3 else 2.), (x, y + .5, 14.5), (1., .74, .46), w * 6., (1.2, .3), 130, False, 420.)
 
 
+    for x in (-9.2, -.4):                               # portal lamps on brackets above the lanes
+        light("flood", (x, y - 5., 9.5), (x, y, 3.6), (1., .80, .55), 420., (1., .4), 150, False, 420.)
+
+
 def arch(cx, hw, z0, spring, n=14):
     """Pointed two-centred opening: outline from the left foot over the apex to the right foot."""
     R = 2 * hw * .92; P = [(cx - hw, z0), (cx - hw, spring)]

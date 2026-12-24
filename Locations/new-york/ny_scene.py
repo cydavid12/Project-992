@@ -111,6 +111,7 @@ class City:
         # ---- life
         self.cab = life.parked(col["street"], life.traffic.Library(col["life"], region="newyork", gain=life.GAIN))
         self.traffic = life.Traffic(col["life"], self.loop_y)
+        self.traffic.clip_rules(clip, self.t0, self.y_at(0) - 7.4)
         self.people = life.People(col["life"], lambda t: self.loop_y(t) - 7.4)
         tt = np.arange(0, 60, .1); yy = np.array([self.loop_y(t) for t in tt])
         self.steam = life.Steam(lambda y: float(np.interp((y + 7. - yy[0]) % LAP, yy - yy[0], tt)))

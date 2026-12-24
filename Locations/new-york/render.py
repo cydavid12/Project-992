@@ -53,6 +53,13 @@ if opt("check", ""):
     print("F0", S.frame(0)); a = state(); print("F1800", S.frame(1800)); b = state()
     miss = sorted(set(a) ^ set(b)); bad = sorted(((float(np.abs(a[k] - b[k]).max()), k) for k in set(a) & set(b) if a[k].shape == b[k].shape), reverse=True)
     print("CLOSURE", len(a), "items, only in one:", miss[:12], len(miss), "worst", [(round(e, 4), k) for e, k in bad[:8]], "over 1 cm:", sum(e > .01 for e, _ in bad), "peak", hwm(), "GB", flush=True)
+if opt("dump", ""):                                      # --dump FRAME:FILE writes the state, or compares it when FILE exists (arrival 360 = loop 720)
+    f, p = opt("dump", "").split(":"); S.frame(int(f)); a = state()
+    if os.path.exists(p):
+        b = pickle.load(open(p, "rb")); miss = sorted(set(a) ^ set(b)); bad = sorted(((float(np.abs(a[k] - b[k]).max()), k) for k in set(a) & set(b) if a[k].shape == b[k].shape), reverse=True)
+        print("CLOSURE join", len(a), "items, only in one:", miss[:14], len(miss), "worst", [(round(e, 3), k) for e, k in bad[:8]], "over 1 cm:", sum(e > .01 for e, _ in bad), flush=True)
+    else:
+        pickle.dump(a, open(p, "wb"))
 sc = bpy.context.scene; r, cy = sc.render, sc.cycles
 r.engine = "CYCLES"; w, h = map(int, opt("size", "640x416").split("x")); r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
 cy.samples, cy.use_adaptive_sampling, cy.adaptive_threshold, cy.use_denoising = int(opt("samples", "24")), True, float(opt("threshold", ".04")), True
