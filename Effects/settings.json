@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "note": "Single source for motion blur, render, colour and encode values. Other modules read this file; none may hard-code these.",
+  "timing": {"fps": 30, "fps_base": 1, "constant": true, "simulation": "frame-indexed"},
+  "motion_blur": {
+    "enabled": true, "shutter_degrees": 180, "shutter_frames": 0.5, "exposure_s": 0.0166667,
+    "allowed_degrees": [144, 216], "position": "CENTER", "curve": "SHARP",
+    "method": "renderer shutter on real relative motion; rain and spray droplets carry the same exposure as geometry and are parented to a co-moving frame so they are never blurred twice",
+    "sharp_objects": "car stays sharp because camera and car share velocity at subframe times, not by masking"
+  },
+  "render": {
+    "engine": "CYCLES", "width": 2560, "height": 1664, "protected_crop_16x9": [2560, 1440],
+    "samples_final": 64, "samples_draft": 24, "adaptive_threshold_final": 0.015, "adaptive_threshold_draft": 0.05,
+    "denoiser": "OPENIMAGEDENOISE", "denoise_input": "RGB_ALBEDO_NORMAL",
+    "bounces": {"total": 10, "diffuse": 3, "glossy": 4, "transmission": 8, "transparent": 24, "volume": 0},
+    "clamp_direct": 0, "clamp_indirect": 8, "filter_width_px": 1.5, "volume_max_steps": 128,
+    "light_tree": true, "caustics_reflective": false, "caustics_refractive": false,
+    "sample_quality_changes_mid_shot": false
+  },
+  "colour": {
+    "working_space": "scene-linear Rec.709", "view_transform": "AgX", "look": "AgX - Medium High Contrast",
+    "exposure_ev": 0.0, "gamma": 1.0, "display": "sRGB", "display_transform_applied": "once, by the renderer when frames are written",
+    "master": "SDR, 16-bit PNG or 10-bit", "blanket_grade": false
+  },
+  "passes": {"depth": "Depth (Z)", "vector": "off when renderer shutter is on", "aux_scale": 0.5, "alpha_threshold": 0.5},
+  "encode": {
+    "codec": "hevc", "profile": "main10", "pixel_format": "yuv420p10le", "tag": "hvc1", "scan": "progressive",
+    "bitrate_mbps": 36, "bitrate_bounds_mbps": [32, 40], "maxrate_mbps": 48, "bufsize_mbit": 72,
+    "gop_frames": 30, "closed_gop": true, "force_idr_at_joins": true,
+    "primaries": "bt709", "transfer": "iec61966-2-1", "matrix": "bt709", "range": "tv",
+    "encoder_mac": "hevc_videotoolbox", "encoder_software": "libx265"
+  }
+}

@@ -1,0 +1,1043 @@
+{
+ "schema": "p992.research.v1",
+ "location": "tokyo",
+ "topic": "hero-landmark",
+ "conventions": "Metres, seconds, kelvin, linear Rec.709 RGB. Every entry has a source URL or 'estimate'. Estimates are design choices or proportional judgements, not measured facts.",
+ "source_quality": {
+  "opened": [
+   "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)",
+   "https://en.wikipedia.org/wiki/Tokyo_Tower",
+   "https://ja.wikipedia.org/wiki/東京タワー",
+   "https://en.wikipedia.org/wiki/E235_series",
+   "https://www.nippon.com/ja/japan-glances/jg00136/",
+   "https://www.mlit.go.jp/road/sign/pdf/kouzourei_3-3.pdf",
+   "https://www.logi-today.com/821405"
+  ],
+  "search_summary_only": {
+   "urls": [
+    "https://structurae.net/de/bauwerke/20004664",
+    "https://www.shutoko.jp/news/2026/11/20-lightup-change"
+   ],
+   "note": "The pages were refused or rate-limited; values come from search summaries of them. The lighting summary did not separate its source pages cleanly, so the seasonal and LED claims should be rechecked before being quoted as fact."
+  }
+ },
+ "design_direction": {
+  "roles": [
+   {
+    "id": "rail_bridge",
+    "priority": 1,
+    "use": "Near hero, legs B and C and the signature signal stop. Needs full geometry."
+   },
+   {
+    "id": "harbour_bridge",
+    "priority": 2,
+    "use": "Far to mid hero from the elevated road, leg A. White twin-tower suspension bridge."
+   },
+   {
+    "id": "lattice_tower",
+    "priority": 3,
+    "use": "Distant skyline accent seen in gaps between buildings, legs A and B."
+   }
+  ],
+  "originality": "Use real dimensions as scale guidance and build original variants. No operator logos, station names, real line colours as branding, or replica trade dress. Vary the lattice tower's deck shapes and bracing. Unnamed in all signage.",
+  "restraint": "Never show harbour_bridge and lattice_tower at full brightness in one frame; peak luminance belongs to near signs and the car's lamps."
+ },
+ "rail_bridge": {
+  "summary": "Riveted steel through-plate-girder railway bridge over a city street, on steel bents and brick or concrete abutments, carrying two electrified narrow-gauge tracks.",
+  "geometry": {
+   "underside_clearance": {
+    "value": 4.7,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Set above the 4.5 m road clearance envelope reported for ordinary roads: https://www.mlit.go.jp/road/sign/pdf/kouzourei_3-3.pdf"
+   },
+   "road_clearance_envelope": {
+    "value": 4.5,
+    "unit": "m",
+    "source": "https://www.mlit.go.jp/road/sign/pdf/kouzourei_3-3.pdf",
+    "note": "Ordinary roads; 3.8 m vehicle plus sway allowance. The document gives 4.8 m for important logistics roads."
+   },
+   "total_span": {
+    "value": 24.0,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Two side spans of 5.0 over the footways plus 14.0 over a four-lane 3.25 m road with margins."
+   },
+   "span_layout": {
+    "value": [
+     5.0,
+     14.0,
+     5.0
+    ],
+    "unit": "m",
+    "source": "estimate"
+   },
+   "main_girder_depth": {
+    "value": 1.6,
+    "unit": "m",
+    "source": "estimate",
+    "note": "About span/9 for the central span; deep enough to hide bogies."
+   },
+   "girder_flange_width": {
+    "value": 0.4,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "girder_flange_thickness": {
+    "value": 0.03,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "girder_web_thickness": {
+    "value": 0.012,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "web_stiffener_spacing": {
+    "value": 1.2,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "rivet_head_diameter": {
+    "value": 0.035,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "rivet_pitch": {
+    "value": 0.1,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Instance only within 25 m; bake to normal beyond."
+   },
+   "cross_beam_spacing": {
+    "value": 2.4,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "cross_beam_depth": {
+    "value": 0.6,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "underside_to_rail_top": {
+    "value": 0.9,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "rail_top_z": {
+    "value": 5.6,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Above road; derived."
+   },
+   "deck_width_two_tracks": {
+    "value": 9.6,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "track_centre_spacing": {
+    "value": 3.8,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "track_gauge": {
+    "value": 1.067,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/E235_series"
+   },
+   "bent_column_diameter": {
+    "value": 0.35,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "bent_columns_per_line": {
+    "value": 4,
+    "unit": "count",
+    "source": "estimate"
+   },
+   "column_kerb_setback": {
+    "value": 0.5,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "column_impact_plinth_height": {
+    "value": 0.9,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "handrail_height_above_deck": {
+    "value": 1.1,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "contact_wire_above_rail": {
+    "value": 5.1,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Typical Japanese 1500 V narrow-gauge practice; not confirmed in this research."
+   },
+   "catenary_mast_spacing": {
+    "value": 40,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "abutment_arch_span": {
+    "value": 8.0,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Brick arch bays beside the bridge, used as small restaurants."
+   },
+   "abutment_arch_crown_height": {
+    "value": 4.6,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "height_restriction_gantry": {
+    "value": {
+     "distance_before_bridge": 12.0,
+     "beam_z": 4.7,
+     "stripe_width": 0.3
+    },
+    "unit": "m",
+    "source": "estimate",
+    "note": "Yellow and black striped beam; optional on side street only."
+   }
+  },
+  "materials": {
+   "steel_paint": {
+    "linear_rgb": [
+     0.209,
+     0.262,
+     0.238
+    ],
+    "roughness": 0.45,
+    "metallic": 0,
+    "source": "estimate",
+    "note": "Grey-green gloss paint gone chalky; rust streaks under stiffeners and rivet rows."
+   },
+   "rust": {
+    "linear_rgb": [
+     0.102,
+     0.027,
+     0.011
+    ],
+    "roughness": 0.85,
+    "coverage": 0.06,
+    "source": "estimate"
+   },
+   "brick": {
+    "linear_rgb": [
+     0.147,
+     0.044,
+     0.027
+    ],
+    "roughness": 0.8,
+    "brick_size_m": [
+     0.225,
+     0.107,
+     0.06
+    ],
+    "joint_m": 0.008,
+    "source": "estimate"
+   },
+   "soot_gradient": {
+    "height_m": 1.5,
+    "albedo_multiplier": 0.55,
+    "source": "estimate",
+    "note": "Darkest at soffit and top of abutment."
+   },
+   "wet_streak_width": {
+    "value": [
+     0.02,
+     0.15
+    ],
+    "unit": "m",
+    "source": "estimate"
+   }
+  },
+  "lighting": {
+   "underbridge_led_tubes": {
+    "cct_k": 5000,
+    "linear_rgb": [
+     1.0,
+     0.793,
+     0.629
+    ],
+    "source": "estimate",
+    "note": "RGB computed from the Planckian locus, max channel normalised to 1.",
+    "spacing_m": 6.0,
+    "length_m": 1.2,
+    "luminous_flux_lm": 4000,
+    "mount_z_m": 4.4
+   },
+   "arch_restaurant_spill": {
+    "cct_k": 2700,
+    "linear_rgb": [
+     1.0,
+     0.417,
+     0.1
+    ],
+    "source": "estimate",
+    "note": "Lanterns and tungsten-look bulbs. RGB computed from the Planckian locus, max channel normalised to 1.",
+    "opening_luminance_cd_m2": 120
+   },
+   "street_led": {
+    "cct_k": 4500,
+    "linear_rgb": [
+     1.0,
+     0.727,
+     0.502
+    ],
+    "source": "estimate",
+    "note": "RGB computed from the Planckian locus, max channel normalised to 1.",
+    "mount_z_m": 9.0,
+    "luminous_flux_lm": 9000
+   },
+   "design_illuminance_under_bridge": {
+    "value": 20,
+    "unit": "lux",
+    "source": "estimate"
+   },
+   "bridge_shadow": "Rain and street light stop sharply at the bridge drip line; keep a dry darker asphalt strip with wet tyre tracks carried 6 to 10 m in (estimate)."
+  }
+ },
+ "train": {
+  "reference": "Modern Tokyo commuter stock for proportion only; original stainless body with plain unlettered accent.",
+  "car_body_length_mid": {
+   "value": 19.5,
+   "unit": "m",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "car_pitch_over_couplers": {
+   "value": 20.0,
+   "unit": "m",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "body_width": {
+   "value": 2.95,
+   "unit": "m",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "body_height_above_rail": {
+   "value": 3.62,
+   "unit": "m",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "floor_above_rail": {
+   "value": 1.13,
+   "unit": "m",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "doors_per_side": {
+   "value": 4,
+   "unit": "count",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "full_formation": {
+   "value": {
+    "cars": 11,
+    "length": 220
+   },
+   "unit": "cars, m",
+   "source": "https://en.wikipedia.org/wiki/E235_series"
+  },
+  "max_speed": {
+   "value": 33.3,
+   "unit": "m/s",
+   "source": "https://en.wikipedia.org/wiki/E235_series",
+   "note": "120 km/h operating limit; not for this scene."
+  },
+  "acceleration": {
+   "value": 0.833,
+   "unit": "m/s2",
+   "source": "https://en.wikipedia.org/wiki/E235_series",
+   "note": "3.0 km/h/s"
+  },
+  "door_opening_width": {
+   "value": 1.3,
+   "unit": "m",
+   "source": "estimate"
+  },
+  "window_band_above_floor": {
+   "value": [
+    0.8,
+    1.75
+   ],
+   "unit": "m",
+   "source": "estimate"
+  },
+  "body": {
+   "linear_rgb": [
+    0.456,
+    0.468,
+    0.468
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32,
+   "anisotropy": 0.5,
+   "source": "estimate",
+   "note": "Brushed along car length."
+  },
+  "interior_light": {
+   "cct_k": 5000,
+   "linear_rgb": [
+    1.0,
+    0.793,
+    0.629
+   ],
+   "source": "estimate",
+   "note": "RGB computed from the Planckian locus, max channel normalised to 1.",
+   "window_luminance_cd_m2": 250
+  },
+  "signature_pass": {
+   "cars": 6,
+   "length_m": 120,
+   "speed_mps": 22.0,
+   "visible_aperture_m": 30.0,
+   "duration_s": 6.82,
+   "enter_s": 4.2,
+   "clear_s": 11.02,
+   "source": "estimate",
+   "note": "Covers the 5 to 10 s rest beat and is clear before the car reaches the bridge after green. An 11-car set at 16.7 m/s takes about 15 s across the same opening; use for the brief's 8 to 13 s parallel event only at about 20 m/s or more."
+  }
+ },
+ "signal_stop_sightline": {
+  "stop_line_to_bridge_m": {
+   "value": 60,
+   "unit": "m",
+   "source": "estimate"
+  },
+  "computed": [
+   {
+    "camera_to_bridge_m": 66,
+    "camera_z_m": 1.5,
+    "train_visible_from_deg": 4.16,
+    "train_top_deg": 6.67,
+    "wing_top_deg_if_wing_5m_ahead": -2.06
+   },
+   {
+    "camera_to_bridge_m": 66,
+    "camera_z_m": 0.95,
+    "train_visible_from_deg": 4.63,
+    "train_top_deg": 7.14,
+    "wing_top_deg_if_wing_5m_ahead": 4.23
+   },
+   {
+    "camera_to_bridge_m": 120,
+    "camera_z_m": 0.95,
+    "train_visible_from_deg": 2.55,
+    "train_top_deg": 3.94,
+    "wing_top_deg_if_wing_5m_ahead": 4.23
+   }
+  ],
+  "note": "Angles above horizontal, level ground, from the estimates above. At normal chase height the elevated train reads ABOVE the wing, not through it. With a low camera (0.95 m) and the bridge about 66 m from it, the train sits just above the wing's top edge; near 120 m it falls just below that edge, into the gap between wing and deck. Pick 65 to 90 m so it straddles the wing line. Check in camera before locking layout."
+ },
+ "harbour_bridge": {
+  "geometry": {
+   "main_span": {
+    "value": 570.0,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)",
+    "note": "The article's text says 580 but its infobox and Structurae say 570; use 570."
+   },
+   "side_spans": {
+    "value": [
+     114,
+     114
+    ],
+    "unit": "m",
+    "source": "https://structurae.net/de/bauwerke/20004664",
+    "note": "Search summary; 114+570+114 = 798 agrees with total length."
+   },
+   "total_length": {
+    "value": 798,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)"
+   },
+   "overall_width": {
+    "value": 49,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)"
+   },
+   "tower_height": {
+    "value": 126,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)"
+   },
+   "deck_level": {
+    "value": 52,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)",
+    "note": "English page calls it roadway height; a Japanese mirror describes it as girder height above sea. Treat as truss underside."
+   },
+   "upper_deck_lanes": {
+    "value": 4,
+    "unit": "count",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)"
+   },
+   "lower_deck": {
+    "value": "4 road lanes, 2 central guideway tracks, outer footways",
+    "unit": "text",
+    "source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)"
+   },
+   "stiffening_truss_depth": {
+    "value": 9.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "truss_panel_length": {
+    "value": 10.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "truss_plane_spacing": {
+    "value": 29.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "main_cable_diameter": {
+    "value": 0.75,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "cable_plane_spacing": {
+    "value": 29.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "cable_z_at_tower": {
+    "value": 124.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "cable_z_midspan": {
+    "value": 65.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "cable_sag": {
+    "value": 59.0,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Ratio 1/9.7."
+   },
+   "cable_curve": {
+    "formula": "z = 65 + 59*(2*y/570)^2, y from midspan",
+    "slope_at_tower_deg": 22.5,
+    "source": "estimate",
+    "note": "Side spans run from z 124 to about 63 at the anchorages with slight sag."
+   },
+   "hanger_spacing": {
+    "value": 10.0,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "hanger_diameter": {
+    "value": 0.07,
+    "unit": "m",
+    "source": "estimate",
+    "note": "Keep at least 1.2 px wide with alpha reduced to match."
+   },
+   "tower_leg_section_base": {
+    "value": [
+     7.0,
+     5.0
+    ],
+    "unit": "m",
+    "source": "estimate"
+   },
+   "tower_leg_section_top": {
+    "value": [
+     5.0,
+     4.0
+    ],
+    "unit": "m",
+    "source": "estimate"
+   },
+   "tower_portal_beams": {
+    "value": {
+     "count": 2,
+     "z": [
+      45,
+      118
+     ],
+     "depth": [
+      6,
+      5
+     ]
+    },
+    "unit": "m",
+    "source": "estimate",
+    "note": "Softly radiused corners; avoid X bracing."
+   },
+   "anchorage_block": {
+    "value": [
+     70,
+     45,
+     50
+    ],
+    "unit": "m",
+    "source": "estimate",
+    "note": "Length, width, height; plain concrete masses."
+   }
+  },
+  "materials": {
+   "white_paint": {
+    "linear_rgb": [
+     0.761,
+     0.776,
+     0.753
+    ],
+    "roughness": 0.4,
+    "metallic": 0,
+    "source": "estimate",
+    "colour_source": "https://en.wikipedia.org/wiki/Rainbow_Bridge_(Tokyo)",
+    "note": "White towers are sourced; the numeric albedo is an estimate."
+   },
+   "anchorage_concrete": {
+    "linear_rgb": [
+     0.27,
+     0.262,
+     0.238
+    ],
+    "roughness": 0.85,
+    "source": "estimate"
+   }
+  },
+  "night_lighting": {
+   "tower_winter": {
+    "cct_k": 3500,
+    "linear_rgb": [
+     1.0,
+     0.571,
+     0.259
+    ],
+    "source": "estimate",
+    "note": "November to March warm white reported in a search summary: https://www.shutoko.jp/news/2026/11/20-lightup-change ; kelvin is estimated. RGB computed from the Planckian locus, max channel normalised to 1."
+   },
+   "tower_summer": {
+    "cct_k": 5500,
+    "linear_rgb": [
+     1.0,
+     0.85,
+     0.755
+    ],
+    "source": "estimate",
+    "note": "April to October cool white reported in the same summary; kelvin is estimated. RGB computed from the Planckian locus, max channel normalised to 1."
+   },
+   "tower_luminance_cd_m2": {
+    "value": {
+     "base": 18,
+     "mid": 10,
+     "top": 5
+    },
+    "unit": "cd/m2",
+    "source": "estimate",
+    "note": "Uplit from deck and base, so it fades upward."
+   },
+   "cable_points": {
+    "colours": {
+     "white": [
+      1.0,
+      0.793,
+      0.629
+     ],
+     "green": [
+      0.05,
+      1.0,
+      0.25
+     ],
+     "coral_pink": [
+      1.0,
+      0.22,
+      0.2
+     ]
+    },
+    "spacing_m": 10.0,
+    "point_diameter_m": 0.3,
+    "source": "estimate",
+    "colour_source": "https://www.shutoko.jp/news/2026/11/20-lightup-change",
+    "note": "Search summary lists white, green and coral pink; Wikipedia lists red, white and green. One colour at a time."
+   },
+   "hours": {
+    "value": "about 30 min after sunset to 24:00",
+    "unit": "text",
+    "source": "https://www.logi-today.com/821405",
+    "note": "Stated for the August 2025 event. Fits the 21:36 to 00:00 slot; do not switch off before the tunnel."
+   },
+   "aviation_lights": {
+    "linear_rgb": [
+     1.0,
+     0.02,
+     0.01
+    ],
+    "period_s": 2.0,
+    "on_s": 1.0,
+    "z_m": [
+     126,
+     64
+    ],
+    "source": "estimate",
+    "note": "Slow soft red pulses, slightly out of phase between towers."
+   }
+  },
+  "road_view": {
+   "assumption": "2560 px wide frame, 54 degree horizontal field of view, tower full height unobstructed",
+   "tower_apparent_size": [
+    {
+     "distance_m": 600,
+     "height_deg": 11.9,
+     "height_px": 528
+    },
+    {
+     "distance_m": 1500,
+     "height_deg": 4.8,
+     "height_px": 211
+    },
+    {
+     "distance_m": 3000,
+     "height_deg": 2.4,
+     "height_px": 106
+    }
+   ],
+   "staging": {
+    "value": "Reveal at 1500 to 3000 m on a long left-hand curve, off-centre right of the car, partly cut by noise walls",
+    "unit": "text",
+    "source": "estimate"
+   },
+   "from_deck": "On the upper deck the bridge reads as white portals passing overhead, cable sweeping down to eye level at midspan and up again, hangers strobing at the sides."
+  },
+  "hanger_flicker": {
+   "at_speed_mps": 16.7,
+   "interval_s": 0.6,
+   "source": "estimate",
+   "note": "Computed from 10 m spacing at 60 km/h."
+  }
+ },
+ "lattice_tower": {
+  "geometry": {
+   "overall_height": {
+    "value": 333,
+    "unit": "m",
+    "source": "https://en.wikipedia.org/wiki/Tokyo_Tower"
+   },
+   "leg_centre_spacing": {
+    "value": 88.0,
+    "unit": "m",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー"
+   },
+   "height_to_base_ratio": {
+    "value": 3.78,
+    "unit": "ratio",
+    "source": "estimate",
+    "note": "Computed from the two sourced values."
+   },
+   "main_deck_z": {
+    "value": 125,
+    "unit": "m",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー",
+    "note": "The common 150 m figure is reported there as height above sea level."
+   },
+   "top_deck_z": {
+    "value": 223.55,
+    "unit": "m",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー",
+    "note": "Commonly quoted as 249.6 or 250 m, likewise above sea level."
+   },
+   "antenna_length": {
+    "value": 80,
+    "unit": "m",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー",
+    "note": "Original 1958 antenna; the English page says about 90."
+   },
+   "base_building_storeys": {
+    "value": 5,
+    "unit": "count",
+    "source": "https://en.wikipedia.org/wiki/Tokyo_Tower"
+   },
+   "mass": {
+    "value": 4000,
+    "unit": "t",
+    "source": "https://en.wikipedia.org/wiki/Tokyo_Tower"
+   },
+   "half_width_profile": {
+    "value": [
+     [
+      0,
+      44
+     ],
+     [
+      40,
+      29
+     ],
+     [
+      80,
+      19
+     ],
+     [
+      125,
+      12.5
+     ],
+     [
+      175,
+      8
+     ],
+     [
+      223.5,
+      5
+     ],
+     [
+      253,
+      2
+     ],
+     [
+      333,
+      0.4
+     ]
+    ],
+    "unit": "m",
+    "source": "estimate",
+    "note": "[z, half width]; concave flare, only the 44 at ground comes from a sourced value."
+   },
+   "main_deck_box": {
+    "value": [
+     28,
+     28,
+     11
+    ],
+    "unit": "m",
+    "source": "estimate"
+   },
+   "top_deck_box": {
+    "value": [
+     13,
+     13,
+     7
+    ],
+    "unit": "m",
+    "source": "estimate"
+   },
+   "primary_leg_member": {
+    "value": 1.2,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "bracing_member": {
+    "value": 0.35,
+    "unit": "m",
+    "source": "estimate"
+   },
+   "panel_height_bottom_to_top": {
+    "value": [
+     16,
+     6
+    ],
+    "unit": "m",
+    "source": "estimate"
+   }
+  },
+  "materials": {
+   "orange": {
+    "linear_rgb": [
+     0.807,
+     0.067,
+     0.012
+    ],
+    "roughness": 0.5,
+    "source": "estimate",
+    "note": "International orange named at https://en.wikipedia.org/wiki/Tokyo_Tower; numeric value estimated."
+   },
+   "white": {
+    "linear_rgb": [
+     0.776,
+     0.761,
+     0.716
+    ],
+    "roughness": 0.5,
+    "source": "estimate"
+   },
+   "painted_bands": {
+    "value": 7,
+    "unit": "count",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー",
+    "note": "Bands start at the main deck and go up; below it is all orange, deck sides white."
+   }
+  },
+  "night_lighting": {
+   "fixtures": {
+    "value": 180,
+    "unit": "count",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー",
+    "note": "Agrees with https://www.nippon.com/ja/japan-glances/jg00136/; the English page says 176."
+   },
+   "fixture_split": {
+    "value": {
+     "antenna": 12,
+     "above_top_deck": 16,
+     "top_to_main_deck": 40,
+     "below_main_deck": 16,
+     "main_deck_to_base_roof": 84,
+     "leg_base": 12
+    },
+    "unit": "count",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー"
+   },
+   "winter": {
+    "cct_k": 2100,
+    "linear_rgb": [
+     1.0,
+     0.281,
+     0.018
+    ],
+    "source": "estimate",
+    "note": "High-pressure sodium in spring, autumn and winter per https://ja.wikipedia.org/wiki/東京タワー; kelvin estimated. Default for this location. RGB computed from the Planckian locus, max channel normalised to 1."
+   },
+   "summer": {
+    "cct_k": 4500,
+    "linear_rgb": [
+     1.0,
+     0.727,
+     0.502
+    ],
+    "source": "estimate",
+    "note": "Metal halide in summer per https://ja.wikipedia.org/wiki/東京タワー; kelvin estimated. RGB computed from the Planckian locus, max channel normalised to 1."
+   },
+   "luminance_cd_m2": {
+    "value": {
+     "peak": 45,
+     "mean": 15,
+     "antenna": 8
+    },
+    "unit": "cd/m2",
+    "source": "estimate",
+    "note": "Lamps sit inside the frame: inner faces glow and near bracing silhouettes against them."
+   },
+   "hours": {
+    "value": "sunset to midnight",
+    "unit": "text",
+    "source": "https://ja.wikipedia.org/wiki/東京タワー"
+   }
+  },
+  "road_view": {
+   "assumption": "Same camera as harbour_bridge",
+   "apparent_size": [
+    {
+     "distance_m": 800,
+     "height_deg": 22.6,
+     "height_px": 1046
+    },
+    {
+     "distance_m": 1500,
+     "height_deg": 12.5,
+     "height_px": 558
+    },
+    {
+     "distance_m": 3000,
+     "height_deg": 6.3,
+     "height_px": 279
+    }
+   ],
+   "staging": {
+    "value": "Glimpse for 2 to 4 s in a gap between dark towers, base always hidden by roofs",
+    "unit": "text",
+    "source": "estimate"
+   }
+  }
+ },
+ "atmosphere": {
+  "extinction_per_m": {
+   "value": {
+    "dry": 0.00012,
+    "light_rain": 0.0006,
+    "heavy_rain": 0.0018
+   },
+   "unit": "1/m",
+   "source": "estimate"
+  },
+  "transmission_at_1500m": {
+   "dry": 0.84,
+   "light_rain": 0.41,
+   "heavy_rain": 0.07
+  },
+  "sky_glow_linear_rgb": {
+   "value": [
+    0.02,
+    0.017,
+    0.018
+   ],
+   "source": "estimate",
+   "note": "Low overcast, brighter near the horizon."
+  },
+  "note": "In heavy rain far heroes shrink to glow and lamp points; let them vanish and let rail_bridge carry the frame."
+ },
+ "photographed_details": [
+  {
+   "detail": "Rust weeps below each stiffener foot and rivet row, with a fresher repainted rectangle whose colour does not quite match.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Drip line under each girder flange: a row of separate falling drops lit by the street LED, dotted splash marks on the road and drier asphalt behind.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Train windows throw moving pale rectangles onto wet parapets and facing buildings, broken by door pillars.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Passing train passengers are dark, uneven silhouettes; some carriages fuller than others, and window brightness differs by a few percent.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Under-bridge tubes do not match: one slightly greener, one dimmer, housings dusty with cable conduit clipped along the flange.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Column feet carry scuffed striped tape, a concrete collar, old notice adhesive and a cluster of wet bicycles.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Lattice tower glows from inside: near bracing dark, far bracing orange, with the top fading into low cloud.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Bridge towers show uneven uplight pools at the base and hold faint panel seams; the cable lamps are not perfectly equal.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Harbour reflections stretch into broken vertical streaks, longer than the lights are tall, interrupted by a boat wake.",
+   "source": "estimate"
+  },
+  {
+   "detail": "Overhead wires, insulators and mast brackets cut across the skyline and hold tiny specular highlights in rain.",
+   "source": "estimate"
+  }
+ ],
+ "cg_mistakes": [
+  {
+   "mistake": "Landmarks evenly lit and emissive, like glowing models.",
+   "fix": "Light the surfaces with placed spots, keep falloff upward and let parts go dark."
+  },
+  {
+   "mistake": "Hero objects crowded together, too large and too near.",
+   "fix": "Use the computed apparent sizes, real spacing and occlusion by plain dark buildings."
+  },
+  {
+   "mistake": "Rail bridge as a thin flat slab with a train sliding on top.",
+   "fix": "Give it 1.6 m girders, open cross-beams, bearings, sleepers and depth so the train sits down between girders."
+  },
+  {
+   "mistake": "Cables and lattice shimmer or alias at distance.",
+   "fix": "Pre-filter thin members to a minimum pixel width with matched opacity, and drop bracing levels by distance."
+  },
+  {
+   "mistake": "Mirror-perfect wet road and saturated neon on every surface.",
+   "fix": "Break reflections by texture, drains and patches; keep most of the frame dark and cool with small warm accents."
+  }
+ ],
+ "open_items": [
+  "Truss depth, cable diameter, tower leg sections and hanger spacing of the real suspension bridge were not found.",
+  "No kelvin values or luminance measurements were found; all are estimates.",
+  "No measured dimensions of a specific Tokyo railway underbridge were found.",
+  "Seasonal harbour-bridge lighting comes from a search summary only."
+ ]
+}

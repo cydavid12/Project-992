@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "composite_order": ["opaque", "reflective", "transparent", "atmosphere", "optics", "output"],
+  "rule": "Each effect family has exactly one owner layer per segment. A family baked into the master may not be enabled live. Any live layer needs matching depth, mask, direction, colour and timing.",
+  "masks": {
+    "car": {"source": "object index 992 / cryptomatte P992_*", "scale": 0.5, "use": "keeps live and depth-graded layers off the car"},
+    "depth": {"source": "Cycles Depth pass, metres", "scale": 0.5, "use": "occlusion and distance ordering"},
+    "sky": {"source": "depth > far clip", "scale": 0.5, "use": "distant lightning or sky-only layers"},
+    "shelter": {"source": "BVH test along incoming rain direction (Effects/surface.py)", "scale": null, "use": "no rain beneath decks, wing or arches"},
+    "puddle": {"source": "p992_puddle attribute or procedural world mask", "scale": null, "use": "standing water, ripples"},
+    "text": {"source": "objects/materials listed in Effects/surface.py READABLE", "scale": null, "use": "no beads or streams on plate, letters, lamps"}
+  },
+  "layers": [
+    {"id": "wet_road", "family": "road_reflection", "order": "reflective", "mode": "baked", "module": "wet_road", "depth": "geometry", "masks": ["puddle"], "requires": ["wetness"], "blur": "renderer"},
+    {"id": "ripples", "family": "ripples", "order": "reflective", "mode": "baked", "module": "ripples", "depth": "geometry", "masks": ["puddle", "shelter"], "requires": ["wetness", "precip"], "blur": "none"},
+    {"id": "beads", "family": "surface_water", "order": "transparent", "mode": "baked", "module": "beads", "depth": "geometry", "masks": ["shelter", "text"], "requires": ["wetness"], "blur": "renderer"},
+    {"id": "streams", "family": "surface_streams", "order": "transparent", "mode": "baked", "module": "streams", "depth": "geometry", "masks": ["shelter", "text"], "requires": ["wetness", "precip"], "blur": "renderer"},
+    {"id": "rain_near", "family": "rain_near", "order": "atmosphere", "mode": "baked", "module": "rain", "depth": [0.6, 5], "masks": ["depth", "shelter"], "requires": ["precip"], "blur": "geometry", "reduce_motion": "off"},
+    {"id": "rain_mid", "family": "rain_mid", "order": "atmosphere", "mode": "baked", "module": "rain", "depth": [5, 28], "masks": ["depth", "shelter"], "requires": ["precip"], "blur": "geometry"},
+    {"id": "rain_far", "family": "rain_far", "order": "atmosphere", "mode": "baked", "module": "rain", "depth": [28, 80], "masks": ["depth", "shelter"], "requires": ["precip"], "blur": "geometry"},
+    {"id": "spray", "family": "tyre_spray", "order": "atmosphere", "mode": "baked", "module": "spray", "depth": "geometry", "masks": ["depth"], "requires": ["wetness", "speed"], "blur": "geometry"},
+    {"id": "exhaust", "family": "exhaust", "order": "atmosphere", "mode": "baked", "module": "exhaust", "depth": "geometry", "masks": ["depth"], "requires": ["engine"], "blur": "density"},
+    {"id": "fog", "family": "fog", "order": "atmosphere", "mode": "baked", "module": "fog", "depth": "depth pass", "masks": ["depth"], "requires": [], "blur": "none", "exclusive": ["fog_depth", "fog_volume"]},
+    {"id": "bloom", "family": "bloom", "order": "optics", "mode": "baked", "module": "fog", "depth": "none", "masks": [], "requires": [], "blur": "none"},
+    {"id": "live_rain", "family": "rain_far", "order": "atmosphere", "mode": "live", "module": "MacApp", "depth": [28, 80], "masks": ["car", "depth"], "requires": ["precip"], "blur": "geometry", "enabled": false, "enable_only_if": "segment was rendered with rain_far disabled"}
+  ]
+}

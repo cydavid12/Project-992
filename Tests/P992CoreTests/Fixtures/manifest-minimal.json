@@ -1,0 +1,698 @@
+{
+ "schemaVersion": 1,
+ "units": {
+  "length": "m",
+  "time": "s",
+  "angle": "rad",
+  "color": "linear",
+  "axes": "x-right,y-forward,z-up"
+ },
+ "packVersion": 1,
+ "locationID": "tokyo",
+ "agentID": "16",
+ "startMinute": 1296,
+ "trafficSide": "left",
+ "outgoingID": "nocturne",
+ "segments": [
+  {
+   "id": "fixture.arrive",
+   "kind": "arrival",
+   "district": "tunnel",
+   "recipe": "Tests/P992CoreTests/Fixtures (synthetic, no scene)",
+   "media": {
+    "status": "missing",
+    "path": null,
+    "sha256": null,
+    "bytes": null,
+    "codec": null,
+    "bitDepth": null,
+    "width": null,
+    "height": null,
+    "sourceWidth": null,
+    "sourceHeight": null,
+    "color": null,
+    "audioSampleRate": null
+   },
+   "frameRate": {
+    "num": 30,
+    "den": 1
+   },
+   "frameCount": 300,
+   "entry": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "tunnel",
+    "darkZone": true
+   },
+   "exit": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "successors": [
+    "fixture.a"
+   ],
+   "weatherIDs": [],
+   "lightBands": [
+    "night",
+    "twilight"
+   ],
+   "landmarks": [],
+   "audioPhase": null,
+   "estimatedBytes": 50000100,
+   "estimatedMemoryBytes": 120000000,
+   "preloadSeconds": 2,
+   "layers": {
+    "depthConvention": null,
+    "bakedEffects": []
+   }
+  },
+  {
+   "id": "fixture.a",
+   "kind": "route",
+   "district": "A",
+   "recipe": "Tests/P992CoreTests/Fixtures (synthetic, no scene)",
+   "media": {
+    "status": "missing",
+    "path": null,
+    "sha256": null,
+    "bytes": null,
+    "codec": null,
+    "bitDepth": null,
+    "width": null,
+    "height": null,
+    "sourceWidth": null,
+    "sourceHeight": null,
+    "color": null,
+    "audioSampleRate": null
+   },
+   "frameRate": {
+    "num": 30,
+    "den": 1
+   },
+   "frameCount": 900,
+   "entry": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "exit": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "successors": [
+    "fixture.b",
+    "fixture.c"
+   ],
+   "weatherIDs": [],
+   "lightBands": [
+    "night",
+    "twilight"
+   ],
+   "landmarks": [
+    "tower"
+   ],
+   "audioPhase": null,
+   "estimatedBytes": 150000300,
+   "estimatedMemoryBytes": 120000000,
+   "preloadSeconds": 2,
+   "layers": {
+    "depthConvention": null,
+    "bakedEffects": []
+   }
+  },
+  {
+   "id": "fixture.b",
+   "kind": "route",
+   "district": "B",
+   "recipe": "Tests/P992CoreTests/Fixtures (synthetic, no scene)",
+   "media": {
+    "status": "missing",
+    "path": null,
+    "sha256": null,
+    "bytes": null,
+    "codec": null,
+    "bitDepth": null,
+    "width": null,
+    "height": null,
+    "sourceWidth": null,
+    "sourceHeight": null,
+    "color": null,
+    "audioSampleRate": null
+   },
+   "frameRate": {
+    "num": 30,
+    "den": 1
+   },
+   "frameCount": 900,
+   "entry": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "exit": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "successors": [
+    "fixture.a",
+    "fixture.c"
+   ],
+   "weatherIDs": [],
+   "lightBands": [
+    "night",
+    "twilight"
+   ],
+   "landmarks": [
+    "rail-bridge"
+   ],
+   "audioPhase": null,
+   "estimatedBytes": 150000300,
+   "estimatedMemoryBytes": 120000000,
+   "preloadSeconds": 2,
+   "layers": {
+    "depthConvention": null,
+    "bakedEffects": []
+   }
+  },
+  {
+   "id": "fixture.c",
+   "kind": "route",
+   "district": "C",
+   "recipe": "Tests/P992CoreTests/Fixtures (synthetic, no scene)",
+   "media": {
+    "status": "missing",
+    "path": null,
+    "sha256": null,
+    "bytes": null,
+    "codec": null,
+    "bitDepth": null,
+    "width": null,
+    "height": null,
+    "sourceWidth": null,
+    "sourceHeight": null,
+    "color": null,
+    "audioSampleRate": null
+   },
+   "frameRate": {
+    "num": 30,
+    "den": 1
+   },
+   "frameCount": 900,
+   "entry": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "exit": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "successors": [
+    "fixture.a",
+    "fixture.b",
+    "fixture.depart"
+   ],
+   "weatherIDs": [],
+   "lightBands": [
+    "night",
+    "twilight"
+   ],
+   "landmarks": [],
+   "audioPhase": null,
+   "estimatedBytes": 150000300,
+   "estimatedMemoryBytes": 120000000,
+   "preloadSeconds": 2,
+   "layers": {
+    "depthConvention": null,
+    "bakedEffects": []
+   }
+  },
+  {
+   "id": "fixture.depart",
+   "kind": "departure",
+   "district": "tunnel",
+   "recipe": "Tests/P992CoreTests/Fixtures (synthetic, no scene)",
+   "media": {
+    "status": "missing",
+    "path": null,
+    "sha256": null,
+    "bytes": null,
+    "codec": null,
+    "bitDepth": null,
+    "width": null,
+    "height": null,
+    "sourceWidth": null,
+    "sourceHeight": null,
+    "color": null,
+    "audioSampleRate": null
+   },
+   "frameRate": {
+    "num": 30,
+    "den": 1
+   },
+   "frameCount": 360,
+   "entry": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "open",
+    "darkZone": false
+   },
+   "exit": {
+    "lane": 0,
+    "direction": "north",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "tangent": [
+     0,
+     1,
+     0
+    ],
+    "curvature": 0,
+    "grade": 0,
+    "speed": 14,
+    "camera": {
+     "position": [
+      0,
+      -7.35,
+      1.4
+     ],
+     "rotation": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0,
+      0
+     ],
+     "horizontalFOV": 0.9599310885968813,
+     "focalLength": 0.0345
+    },
+    "sunElevation": -0.4,
+    "sunAzimuth": 3.14,
+    "roadWetness": 0.6,
+    "carWetness": {
+     "min": 0,
+     "max": 1
+    },
+    "carSnow": {
+     "min": 0,
+     "max": 0.1
+    },
+    "trafficContinuity": "clear",
+    "acousticZone": "tunnel",
+    "darkZone": true
+   },
+   "successors": [
+    "next-location"
+   ],
+   "weatherIDs": [],
+   "lightBands": [
+    "night",
+    "twilight"
+   ],
+   "landmarks": [],
+   "audioPhase": null,
+   "estimatedBytes": 60000120,
+   "estimatedMemoryBytes": 120000000,
+   "preloadSeconds": 2,
+   "layers": {
+    "depthConvention": null,
+    "bakedEffects": []
+   }
+  }
+ ],
+ "fallbackSegmentID": "fixture.a",
+ "eventAnchors": {}
+}
