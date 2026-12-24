@@ -158,13 +158,15 @@ def haze(beta=.0030, names=()):
     cur = k.ramp(k.noise(v, 1., 3., .5), .36, .64, .45, 2.1)
     far = k.math("MULTIPLY", k.math("MAXIMUM", k.math("SUBTRACT", dist, 110.), 0.), cur)
     tau = k.math("MULTIPLY", k.math("ADD", k.math("MINIMUM", dist, 110.), far), -beta)
+    cover = k.n("ShaderNodeAttribute", {"attribute_name": "cover"}).outputs["Fac"]          # no rain haze inside a tunnel
+    tau = k.math("MULTIPLY", tau, k.math("SUBTRACT", 1., cover))
     T = k.math("POWER", math.e, tau)
     flat = k.vm("NORMALIZE", k.n("ShaderNodeCombineXYZ", X=s[0], Y=s[1], Z=k.math("MAXIMUM", s[2], .015)).outputs[0])
     em = k.n("ShaderNodeEmission", Color=k.n("ShaderNodeGroup", {"node_tree": sky_group()}, i0=flat).outputs[0], Strength=1.)
     ha = k.n("ShaderNodeMixShader", i0=gi.outputs[1], i1=k.n("ShaderNodeBsdfTransparent"), i2=em)
     fac = k.math("MULTIPLY", k.math("SUBTRACT", 1., T), k.n("ShaderNodeLightPath").outputs["Is Camera Ray"])
     k.set(k.n("NodeGroupOutput").inputs[0], k.n("ShaderNodeMixShader", i0=fac, i1=gi.outputs[0], i2=ha))
-    skip = ("P992_FX", "NOC_Sky", "Dots Stroke")
+    skip = ("P992_FX", "NOC_Black", "NOC_Sky", "W992_Lining", "W992_Lamp", "W992_Reflector", "Dots Stroke")
     car = {s.material for o in bpy.data.collections["P992"].all_objects for s in o.material_slots if s.material} if "P992" in bpy.data.collections else set()
     return sky_blender.apply_haze([m for m in bpy.data.materials if m not in car and not m.name.startswith(skip)])
 

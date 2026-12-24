@@ -81,7 +81,14 @@ def slips(col, inner, clip):
         full = clip == {"out": "departure", "in": "arrival"}[n]; keep = 74.
         rng = None if full else ((0., keep) if n == "out" else (L - keep, L))
         road_build.build_road(road.Surface(seg), "final", s_range=rng, collection=inner)
-        if not full:
+        if full:                                                # the neighbour's half of the shared dark section, so nothing ends at the join
+            far = (y1, y1 + 120.) if n == "out" else (y0 - 120., y0); role2 = "link_in" if n == "out" else "link_out"
+            seg2 = road.Segment({"id": "beyond_" + n, "control_points": [[x, y, 0.] for y in np.linspace(*far, 6)], "lanes": lane, "shoulder": .75, "edges": end, "marking_style": "none",
+                                 "tunnels": [dict(t, id="beyond_" + n, role=role2, s0=0., s1=120.)], **one})
+            road_build.build_road(road.Surface(seg2), "final", s_range=(0., 40.) if n == "out" else (80., 120.), collection=inner)
+            q = B(); yy = y1 + 40. if n == "out" else y0 - 40.
+            q.box((x - 4.2, yy - .05, -.1), (x + 4.2, yy + .05, 7.), "NOC_Black", 0); q.obj("NOC_PlugFar", inner)
+        else:
             q = B(); yy = y0 + keep if n == "out" else y1 - keep
             q.box((x - 4.2, yy - .05, -.1), (x + 4.2, yy + .05, 7.), "NOC_Black", 0); q.obj("NOC_Plug_" + n, inner)
 
@@ -315,7 +322,7 @@ def arches(col, k):
     order = [0, 3, 1, 2, 0, 1, 3, 2, 1, 0, 3, 2, 0, 1, 2, 3]
     for i in range(n):
         y = y0 + st * (i + .5); v = order[i % len(order)]
-        k.part("viaduct_bay", (WALL, y, 0), face, lod=0, span=st, height=H, width=10., pier=pier, wall="brick_brown", parapet=.95)
+        k.part("viaduct_bay", (WALL, y, 0), face, lod=0, span=st, height=H, width=10., pier=pier, wall="brick_brown", parapet=.5)
         inst(fronts[v], f"NOC_Arch_{i:02d}", col, (WALL + .95, y, 0), face)
         if v != 1:
             lamps.append((WALL + .3, y, max(.5, H - 1. - R) + min(R, H - 1.5) - .8, v))

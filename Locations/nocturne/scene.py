@@ -49,7 +49,7 @@ class Place:
         noc_place.main_road(col["road"]); noc_place.slips(col["road"], self.inner, clip); noc_place.paving(col["road"])
         self.quay = noc_place.quay(col["street"]); noc_place.block(col["line"], self.front)
         bents, bay = noc_place.trestle(col["line"], plan.MOUTH_IN, 622.)
-        k = noc_place.town(col["town"], rnd); arch = noc_place.arches(col["line"], k); shops = noc_place.awnings(k, rnd); k.build(col["town"])
+        k = noc_place.town(col["town"], rnd); self.arch = new("NOC_Arches", self.lap); k2 = buildings.Kit("arch", seed=7); arch = noc_place.arches(self.arch, k2); k2.build(self.arch); shops = noc_place.awnings(k, rnd); k.build(col["town"])
         posts = noc_place.post(col["street"]); noc_place.clutter(col["street"], rnd); noc_place.bridge(col["town"])
         buildings.set_env(hour=22.4, wet=.85, snow=0., grime=.75, gain=2.4)
         for i, s in enumerate((-1, 1)):
@@ -169,7 +169,7 @@ class Place:
             o = self.lamp(f"flood_l{i}", "SPOT", p, c, w, .4, aim=[q - r for q, r in zip(a, p)], reach=620., cone=62, gloss=False)
         from mathutils import Matrix
         for i, p in enumerate(train_lamps):
-            self.lamp(f"train{i}", "AREA", (p[0], p[1], p[2]), (1., .66, .34), 170., .35, aim=(-1, 0, -.55), parent=self.train)
+            self.lamp(f"train{i}", "AREA", (p[0], p[1], p[2]), (1., .66, .34), 380., .35, aim=(-1, 0, -.55), parent=self.train)
 
     def car_only(self, cars):
         c = self.bpy.data.collections.get("NOC_CarReceivers")
@@ -197,8 +197,8 @@ class Place:
         sc.frame_set(bf); bpy.context.view_layer.update()
         cx, cy, _ = self.cam.matrix_world.translation; cy = float(cy); ey = float(self.ego.matrix_world.translation.y)
         ahead = lambda y, back=34.: y + math.ceil((cy - back - y) / P) * P
-        deep = (self.clip == "departure" and cy > plan.MOUTH_OUT + 12) or (self.clip == "arrival" and cy < plan.MOUTH_IN - 95)
-        self.lap.hide_render = deep; self.front.hide_render = self.clip == "arrival"
+        deep = (self.clip == "departure" and cy > plan.MOUTH_OUT + 12)
+        self.lap.hide_render = deep; self.front.hide_render = self.clip == "arrival"; self.arch.hide_render = self.clip == "arrival" and cy < plan.MOUTH_OUT + 4
         for s in (-1, 1): bpy.data.objects["NOC_LapCopy%d" % s].hide_render = deep
         for o, y, e, reach in self.lamps:
             Y = ahead(y); g = (1. - _s(reach * .72, reach, Y - cy)) * _s(-34., -22., Y - cy) * (not deep)
@@ -232,9 +232,9 @@ class Place:
         # train: overtakes along the arches while the car is on the embankment
         tt = (t - 44.5 + 30.) % 60. - 30.; Y0 = 690.
         for q in (-1, 0, 1):
-            self.train.location = (AXIS + 2.05, Y0 + 21. * (tt + q / 30.) + (P if t < 10 else 0.), 7.); self.train.keyframe_insert("location", frame=bf + q)
+            self.train.location = (AXIS - 2.05, Y0 + 21. * (tt + q / 30.) + (-P if t < 10 else 0.), 7.); self.train.keyframe_insert("location", frame=bf + q)
         import traffic; traffic._linear(self.train)
-        y = Y0 + 21. * tt + (P if t < 10 else 0.); on = -30. < y - cy + 20 and y - self.trainL - cy < 330. and abs(tt) < 24. and not deep
+        y = Y0 + 21. * tt + (-P if t < 10 else 0.); on = -30. < y - cy + 20 and y - self.trainL - cy < 330. and abs(tt) < 24. and not deep
         for o in self.train.children_recursive: o.hide_render = not bool(on)
         # people under the awnings
         self.crowd.pose(int(round(lf)) % plan.FRAMES, frame0=0)
