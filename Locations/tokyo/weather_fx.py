@@ -17,6 +17,9 @@ import state as fxs, surface, rain, spray, exhaust, beads, streams, ripples, spl
 
 # rail bridge deck, tunnel portal onward (x0, x1, y0, y1)
 SHELTER = ((-8.0, 12.0, 36.0, 45.0), (-12.0, 16.0, 60.0, 600.0))
+# small or enclosed parts that never shelter anything; leaving them out keeps the ray-cast trees under a gigabyte
+NO_SHELTER = ("TK_Cables", "TK_exterior", "TK_w_", "TK_fw_", "TK_potted", "TK_archshop", "TK_security", "TK_plastic", "TK_cardboard", "TK_Bike", "TK_shop")
+CABIN = ("P992_Wheels", "P992_Seat", "P992_Driver", "P992_Dash", "P992_Cage", "P992_Helmet", "P992_Glove", "P992_Wheel_", "P992_Harness", "P992_Console", "P992_Door", "P992_Boot")
 CONDITIONS = {   # location weather ids; the four signature variants override these from signature.json
     "light_rain": dict(wetness=.85, precip=2.0, wind=(-1.2, .6), fog=.18),
     "heavy_rain": dict(wetness=1.0, precip=12.0, wind=(-2.5, 1.0), fog=.34),
@@ -64,9 +67,10 @@ class Weather:
         self.cam, self.body = camera, body
         render_settings.apply(sc, self.quality)
         self.wet_materials, self.unwettable = wet_road.apply_all(SHELTER)
+        car_objects = [o for o in car_objects if not o.name.startswith(CABIN)]
         roofs = [o for o in set_objects if o.type == "MESH" and not o.get("p992_no_shelter")]
         if st.precip > 0 and (roofs or car_objects):
-            self.shelter = surface.shelter_bvh([o for o in roofs if not o.name.startswith("TK_Cables")] + list(car_objects))
+            self.shelter = surface.shelter_bvh([o for o in roofs if not o.name.startswith(NO_SHELTER) and "exterior_aircon" not in o.data.name] + list(car_objects))
         if st.wetness >= .1 and car_objects:
             s = surface.Surface(car_objects)
             top = max(st.speed_track) if st.speed_track else st.speed

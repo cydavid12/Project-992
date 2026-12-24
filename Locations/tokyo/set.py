@@ -20,7 +20,7 @@ from kit import M, Vector
 
 anchors = {}
 # shopfronts that turn the junction corner: plot name -> buildings.building(corner=...)
-CORNERS = {"R10": (1, [("cafe", 4.6, "h04"), ("flower", 2.7, "h10")], [("g1", 2.6, 1)]), "L11": (0, [("books", 4.4, "h06"), ("shutter", 2.8, None)], [("g2", 2.4, 0)])}
+CORNERS = {"R10": (1, [("cafe", 4.6, "h04"), ("flower", 2.7, "h10")], [("g1", 2.6, 1)]), "L11": (0, [("books", 4.4, "h06"), ("shutter", 2.8, None)], [("h12", 3.8, 0)])}
 PI = 3.14159265
 
 # side, start y, width, floors, wall, style, shops[(kind, fraction, sign)], blades[(face, local y, width)]

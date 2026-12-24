@@ -11,7 +11,7 @@ import streaks
 # depth range m, smallest drawn diameter mm, most drops drawn in the wrap box
 LAYERS = {
     "rain_near": dict(depth=(0.6, 5.0), dmin=0.8, budget=60000, gain=2.5, sides=5),
-    "rain_mid": dict(depth=(5.0, 28.0), dmin=1.2, budget=260000, gain=3.0, sides=3),
+    "rain_mid": dict(depth=(5.0, 28.0), dmin=1.2, budget=260000, gain=4.0, sides=3),
     "rain_far": dict(depth=(28.0, 80.0), dmin=2.0, budget=260000, gain=3.0, sides=3),
 }
 MAX_COMPENSATION = 6.0

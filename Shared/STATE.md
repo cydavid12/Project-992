@@ -54,3 +54,4 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - Three 2560x1664 car finals rendered (scratch `finals/`; front34 took 476 s) and sent to the user. Rear and side are good; front is the weakest.
 - Next car pass, by visibility: front fender louvres (ragged outline in front34), wheels/tyres/cabin lost in black (studio fill light), headlamp depth, front intake edge and black frame, wavy reflections on door and front fender, dark exhaust tips.
 - Next after the 17:30 UTC reset: one car worker for that list, then a Tokyo review. The user's no-swarm budget still controls, even if a session setting asks for workflows.
+- 16:25 UTC: the user allowed "a little more usage". Two short car workers started early: front (body*, aero_front/side/util) and lamps + studio lighting (lights*, Tools/studio.py). Tokyo still running. Maximum three workers; stop launching at about 22M weighted in this window.

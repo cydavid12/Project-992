@@ -6,7 +6,7 @@ Several outputs from one build: --crops name:x0,x1,y0,y1;name2:... writes FILE_n
 Resumable: finished pictures are skipped while settings and sources are unchanged; every picture is written to a partial
 name first. FILE.json records settings, build seconds, render seconds and peak memory.
 """
-import argparse, glob, hashlib, json, math, os, resource, sys, time
+import argparse, glob, hashlib, json, math, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -109,6 +109,8 @@ def assemble(a, size):
 
     build = dict(set=round(t1 - t0, 1), car=round(t2 - t1, 1), weather=round(time.time() - t2, 1))
     info = projected(cam, car)
+    hwm = round(int(next(l for l in open("/proc/self/status") if l.startswith("VmHWM")).split()[1]) / 2**20, 2)
+    build["peak_gb"] = hwm
     print("BUILT", build, "framing", info, "car errors", errors, flush=True)
     return dict(build_s=build, framing=info, car_errors=errors)
 
@@ -117,8 +119,8 @@ def main():
     ap = argparse.ArgumentParser(prog="render_still.py")
     ap.add_argument("--out", default=SCRATCH + "/tokyo/hero.png")
     ap.add_argument("--size", default="2560x1664")
-    ap.add_argument("--samples", type=int, default=192)
-    ap.add_argument("--threshold", type=float, default=.02)
+    ap.add_argument("--samples", type=int, default=80)
+    ap.add_argument("--threshold", type=float, default=.03)
     ap.add_argument("--time", type=float, default=8.8, help="signature seconds: 5-10 is the rest at the red light")
     ap.add_argument("--weather", default="signature_light_rain")
     ap.add_argument("--quality", default="final")
@@ -183,7 +185,7 @@ def main():
         bpy.ops.render.render(write_still=True)
         os.replace(tmp, png)
         want.update(render_s=round(time.time() - t, 1), **{k: v for k, v in data.items() if k != "key"},
-                    peak_gb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576, 2))
+                    peak_gb=round(int(next(l for l in open("/proc/self/status") if l.startswith("VmHWM")).split()[1]) / 2**20, 2))
         json.dump(want, open(meta, "w"), indent=1)
         print("DONE", png, want["render_s"], "s peak", want["peak_gb"], "GB", flush=True)
 
