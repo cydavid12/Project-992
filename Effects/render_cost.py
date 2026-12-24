@@ -8,21 +8,19 @@ Then, outside Blender: render_cost_temporal.resolve(...) on the written frames.
 W, H = 2560, 1664
 
 TIERS = {
-    "preview": dict(scale=.25, samples=8, spread=0, bounces=(4, 1, 2, 3, 8)),
-    "standard": dict(scale=.5, samples=16, spread=2, bounces=(6, 2, 3, 4, 10)),
-    "high": dict(scale=.625, samples=24, spread=2, bounces=(8, 3, 3, 6, 12)),
+    "preview": dict(scale=.25, samples=8, spread=0),
+    "standard": dict(scale=.5, samples=16, spread=2),
+    "high": dict(scale=.625, samples=24, spread=2),
 }
 
 
 def apply(sc, tier, out=(W, H), **override):
-    """Sets size, samples, bounces, sampling pattern and denoiser. Never raises a limit the scene set lower. Returns the plan."""
+    """Sets size, samples, sampling pattern and denoiser; returns the plan. Light bounces stay as the scene set them: fewer saved no time and darkened both test scenes."""
     p = dict(TIERS[tier], **override); r, c = sc.render, sc.cycles
     size = tuple(int(round(v * p["scale"] / 2)) * 2 for v in out)
     r.resolution_x, r.resolution_y, r.resolution_percentage = *size, 100
     c.samples, c.use_adaptive_sampling = p["samples"], False
-    for k, v in zip(("max_bounces", "diffuse_bounces", "glossy_bounces", "transmission_bounces", "transparent_max_bounces"), p["bounces"]):
-        setattr(c, k, min(getattr(c, k), v))
-    c.use_light_tree = True
+    if p.get("light_tree") is not None: c.use_light_tree = p["light_tree"]
     c.caustics_reflective = c.caustics_refractive = False
     c.sample_clamp_indirect = min(c.sample_clamp_indirect or 6, 6)
     c.sampling_pattern = "BLUE_NOISE"
