@@ -293,12 +293,12 @@ def courthouse(b):
             for x in (-t * .5, t * .5):
                 b.put(s, "gargoyle", x, zt - .3, out=.4, L=1.6)
     b.shell.cap(rect(-t, t, y0, y1), zt, "roof_felt")
-    hs, gap = top - zt, .9
+    hs, gap = top - zt, 1.3
     for s in (-1, 1):                                             # the two halves lean a little away from each other
         r = t * .86
         q = [(s * gap, cy - r), (s * r, cy - r), (s * r, cy + r), (s * gap, cy + r)]
-        tip = np.array([s * (gap + 1.5), cy, zt + hs * (1.0 if s < 0 else .90)])
-        v = [(*u, zt) for u in q] + [tuple(tip), (s * (gap + .5), cy, zt + hs * .55)]
+        tip = np.array([s * (gap + 2.6), cy + s * 3.4, zt + hs * (1.0 if s > 0 else .80)])      # split on the diagonal, so it reads from every street
+        v = [(*u, zt) for u in q] + [tuple(tip), (s * (gap + .4), cy + s * 1.2, zt + hs * .45)]
         f = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (0, 4, 5), (3, 5, 4), (0, 5, 3)]
         b.shell.add(v, f if s > 0 else [u[::-1] for u in f], "slate")
         for u in q:

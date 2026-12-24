@@ -179,6 +179,8 @@ def main():
     views = {"near": ((H - 8, 58, 1.6), (H, 66, 2.6), 28), "mid": ((-H * .35, 22, 1.9), (H * .62, 62, 8.0), 28), "sky": ((40, -900, 45), (0, 600, 70), 42)}
     if name == "nocturne":
         views["civic"] = ((3, 125, 2), (-19, 176, 15), 22)
+        views["spire"] = ((9, 112, 2), (-17, 172, 46), 15)
+        views["spire2"] = ((95, 150, 48), (-19, 168, 50), 40)
         views["end"] = ((0, 238, 2), (0, 300, 9), 24)
     for i in range(3):                                                        # flat elevation of the right side, to look for repeats
         views[f"elev{i}"] = ((H - 6, 55 + 100 * i, 14), (H, 55 + 100 * i, 14), 35)
