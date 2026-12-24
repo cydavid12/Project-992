@@ -100,7 +100,14 @@ def side_sheet(M, box, Ly, Lz, weight):
     G, K = gram(y0, y1, hy, ny), gram(z0, z1, hz, nz); a, c = (Ly / 2 / np.pi) ** 2, (Lz / 2 / np.pi) ** 2
     H += a ** 3 * np.kron(G[3], K[0]) + 3 * a * a * c * np.kron(G[2], K[1]) + 3 * a * c * c * np.kron(G[1], K[2]) + c ** 3 * np.kron(G[0], K[3])
     C = np.linalg.solve(H + 1e-10 * np.eye(ny * nz), b).reshape(ny, nz)
-    return lambda y, z: np.einsum('ij,jk,ik->i', bspline(np.clip(y, y0, y1 - 1e-6), y0, hy, ny), C, bspline(np.clip(z, z0, z1 - 1e-6), z0, hz, nz))
+    return C
+
+
+def sheet_eval(C, box, y, z):
+    """x = f(y, z) of the coefficients returned by side_sheet for the same box"""
+    y0, y1, z0, z1 = box; C = np.asarray(C)
+    B, D = bspline(np.clip(y, y0, y1 - 1e-6), y0, .05, C.shape[0]), bspline(np.clip(z, z0, z1 - 1e-6), z0, .035, C.shape[1])
+    return np.sum((B @ C) * D, 1)
 
 
 # ---------------------------------------------------------------- curves

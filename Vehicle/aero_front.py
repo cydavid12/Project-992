@@ -149,7 +149,7 @@ def build(ctx, itf, out):
     out[n] = A.mesh_obj(ctx, n, V, F, ["TrimBlack", "PlasticBlack"], sharp=60, face_mats=lit)
     # honeycomb on a plane following the bumper curve
     mesh_y = lambda x: plan(x * .93) - .034 - .034 * (np.abs(x) / .45)**4
-    clip = lambda C: (np.abs(C[:, 0]) < .449) & (C[:, 1] > lo(C[:, 0]) - .004) & (C[:, 1] < up(C[:, 0]) + .005)
+    clip = lambda C: (np.abs(C[:, 0]) < .449) & (C[:, 1] > lo(C[:, 0]) - .012) & (C[:, 1] < up(C[:, 0]) + .005)
     X, F = A.honeycomb(lambda U: np.column_stack([U[:, 0], mesh_y(U[:, 0]) + .10 * (.25 - U[:, 1]), U[:, 1]]),
                        (-.449, .160, .449, .336), clip, .0084, .0019, (0, -.0045, 0))
     out["P992_Aero_FrontMesh"] = A.mesh_obj(ctx, "P992_Aero_FrontMesh", X, F, "MeshGrille", sharp=30, weighted=False)

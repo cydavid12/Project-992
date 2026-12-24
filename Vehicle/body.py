@@ -110,7 +110,7 @@ def network(C):
         "sill": (c["sill"], 0, .003), "archF": (c["archF"], 0, .0035), "archR": (ar, 0, .0035),
         "lamp": (relax(c["lamp"], 2, True), 1, W), "intake": (relax(c["intake"], 2, True), 1, .005),
         "handle": (relax(resample(c["handle"], .005, True), 14, True), 1, .0021),
-        "louvre": (fillet(c["louvre"], .012, True), 1, .003), "nostril": (fillet(c["nostril"], .014, True), 1, .003),
+        "louvre": (fillet(c["louvre"], .012, True), 1, .0018), "nostril": (fillet(c["nostril"], .014, True), 1, .003),
     }
     res = {}
     for k, (p, cl, w) in out.items():
@@ -162,8 +162,10 @@ def fair_bumper(M, crease):
     M.displace(fn, 1e-3)
 
 
-def fair_door(M):
-    """Door and sill flank redrawn as one long, even sheet; it fades into the fender, haunch and beltline."""
+def fair_door(M, C=None):
+    """Door and sill flank redrawn as one long, even sheet; it fades into the fender, haunch and beltline. The spline coefficients
+    are stored in body_data.json, because Blender's numpy has no fast solver: after a change of the cage run `python3 Vehicle/body.py`."""
+    box = (-.85, 3.10, .10, .95)
     def zone(P, N):
         x, y, z = P.T
         return smooth01((z - .13) / .14) * smooth01((.80 - z) / .22) * smooth01((2.08 - y) / .42) * smooth01((y - .36) / .42) * (x > .45)
@@ -173,12 +175,14 @@ def fair_door(M):
         for y, z in ((-.003, .325), (2.450, .309)):
             a = a * (.05 + .95 * smooth01((np.hypot(V[:, 1] - y, V[:, 2] - z) - .33) / .05))
         return a
-    f = bs.side_sheet(M, (-.85, 3.10, .10, .95), .8, .4, hold)
+    if C is None:
+        C = bs.side_sheet(M, box, .8, .4, hold)
 
     def fn(P, N):
         w = zone(P, N); D = np.zeros_like(P); i = w > 0
-        D[i, 0] = w[i] * .014 * np.tanh((f(P[i, 1], P[i, 2]) - P[i, 0]) / .014); return D
+        D[i, 0] = w[i] * .014 * np.tanh((bs.sheet_eval(C, box, P[i, 1], P[i, 2]) - P[i, 0]) / .014); return D
     M.displace(fn)
+    return C
 
 
 def panels(quality="draft", log=None):
@@ -196,7 +200,10 @@ def panels(quality="draft", log=None):
     for i in np.where((rp[:, 2] > .50) & (rp[:, 0] < .76))[0]:
         q = np.sum((M.V[k][:, [0, 2]] - rp[i, [0, 2]]) ** 2, 1); j = np.argsort(q)[:6]; w = 1 / (q[j] + 1e-7); rp[i, 1] = w @ M.V[k][j, 1] / w.sum()
     C = d["curves"] = {**C, "rpaint": rp.tolist()}
-    M.fair(zone, .07, .0025); fair_door(M)
+    M.fair(zone, .07, .0025)
+    sheet = fair_door(M, d.get("door_sheet"))
+    if quality == "sheet":
+        return sheet
     fine = 1.0 if quality == "final" else 1.4
     fc, rc = resample(C["fcrease"], .02), resample(C["rcrease"], .02)
 
@@ -393,7 +400,7 @@ def parts(quality="draft"):
     add("Hood", trimmed(P["hood"], [("nostril", .0025, .060)]), "Carbon", True)
     add("Roof", trimmed(P["roof"]), "Carbon", True)
     add("Bumper_Front", trimmed(P["bumper"], depth=.018), "Paint", True)
-    add("Fender", trimmed(P["fender"], [("lamp", R, .022), ("louvre", .0018, .007)], depth=.018), "Paint")
+    add("Fender", trimmed(P["fender"], [("lamp", R, .022), ("louvre", .0012, .007)], depth=.018), "Paint")
     add("Door", trimmed(P["door"], [("handle", R, .006)], depth=.018), "Paint")
     add("Side", trimmed(P["side"], [("intake", .0045, .016)], depth=.018), "Paint")
     seam = .540; ld = P["lid"]
@@ -475,11 +482,11 @@ def parts(quality="draft"):
     # outer arm that runs down behind the wheel
     lo, lc = P["louvre"], net["louvre"][0]
     q_ = lambda V: (V[:, 0] - .83) * .77 - (V[:, 2] - .78) * .64      # across the insert, inboard to outboard
-    lead = lambda q: np.interp(q, [-.067, -.016, .037, .083], [2.482, 2.5315, 2.567, 2.596])
+    lead = lambda q: np.interp(q, [-.067, -.016, .037, .083], [2.474, 2.529, 2.567, 2.596])
     r1 = lambda q: np.interp(q, [-.078, .0297, .10], [2.392, 2.478, 2.515]); r2 = lambda q: np.interp(q, [-.078, .040, .10], [2.283, 2.364, 2.395])
     end = lambda y: np.interp(y, [2.322, 2.362, 2.366, 2.432, 2.476, 2.482], [.064, .044, .050, .054, .032, .030])      # outboard end of the outlets
     e1, e2, eq = (lambda V: V[:, 1] - r1(q_(V))), (lambda V: V[:, 1] - r2(q_(V))), (lambda V: q_(V) - end(V[:, 1]))
-    for fn, lv in ((e1, (.004, .0012, 0, -.0015, -.004, -.007)), (e2, (.004, .0012, 0, -.0015, -.004, -.007)), (eq, (0, -.003, -.006, -.009))):
+    for fn, lv in ((e1, (.004, .0024, .0012, 0, -.0014, -.0024, -.0034, -.0046, -.0058, -.0070, -.0095)), (e2, (.004, .0024, .0012, 0, -.0014, -.0024, -.0034, -.0046, -.0058, -.0070, -.0095)), (eq, (0, -.003, -.006, -.009))):
         for c in lv:
             lo.split(lambda V, N: (fn(V) - c, np.ones(len(V), bool), N * 0), snap=1e-5)
     lo.refine(lambda q: np.ones(len(q), bool), .0032 if quality == "final" else .0042, 6)
@@ -488,19 +495,20 @@ def parts(quality="draft"):
     def blades(V, N):
         q, y = q_(V), V[:, 1]; a, b = e1(V), e2(V)
         k = 1 - smooth01((eq(V) + .009) / .009); soft = 1 - smooth01((eq(V) + .030) / .045)
-        up1 = -.001 + .0085 * (1 - np.clip(a / np.maximum(lead(q) - r1(q), .02), 0, 1)) ** 1.5
-        f = np.clip((r1(q) - .007 - y) / np.maximum(r1(q) - .007 - r2(q), .02), 0, 1); up2 = -DEEP + (DEEP + .0065) * (1 - (1 - f) ** 1.9)
+        up1 = -.001 + .0150 * (1 - np.clip(a / np.maximum(lead(q) - r1(q), .02), 0, 1)) ** 1.5
+        f = np.clip((r1(q) - .007 - y) / np.maximum(r1(q) - .007 - r2(q), .02), 0, 1); up2 = -DEEP + (DEEP + .0140) * (1 - (1 - f) ** 1.9)
         nose = lambda e: .0022 * (1 - np.sqrt(np.clip(1 - np.clip(1 - e / .0024, 0, 1) ** 2, 0, 1)))      # rolled trailing edge
         drop = lambda e: smooth01(-e / .007)
         h = np.where(a >= 0, up1 - nose(a), np.where(b >= 0, np.minimum(up2, 1.) - nose(b), 0))
-        h1 = .0053 * (1 - drop(a)) + np.where(b >= 0, up2 - nose(b), 0) * drop(a); h = np.where((a < 0) & (b >= 0), h1, h)
-        h = np.where(b < 0, .0043 * (1 - drop(b)) - DEEP * drop(b), h)
+        h1 = .0118 * (1 - drop(a)) + np.where(b >= 0, up2 - nose(b), 0) * drop(a); h = np.where((a < 0) & (b >= 0), h1, h)
+        h = np.where(b < 0, .0118 * (1 - drop(b)) - DEEP * drop(b), h)
         h = np.where(h > -.001, -.001 + (h + .001) * soft, h); h = -.001 * (1 - k) + h * k + (1 - k) * np.maximum(h + .001, 0)
-        d = np.nan_to_num(np.abs(closest(V, N, lc, True, .02)[0]), nan=.02) - .003; t = np.clip(1 - d / .0022, 0, 1)
+        d = np.nan_to_num(np.abs(closest(V, N, lc, True, .02)[0]), nan=.02) - .0018; t = np.clip(1 - d / .0022, 0, 1)
+        h = np.where(h < -.001, -.001 + (h + .001) * smooth01((d - .0022) / .0060), h)      # a narrow flange frames the outlets
         return N * (h - .0020 * (1 - np.sqrt(np.clip(1 - t * t, 0, 1))))[:, None]
     B0, N0 = lo.V.copy(), lo.N.copy(); lo.displace(blades); sk = [lo]
     for L, cl in lo.loops():      # skirt under the rim, straight down along the body normal
-        i = np.array(L); sk.append(grid(lo.V[i][:, None] - N0[i][:, None] * np.linspace(0, .014, 4)[None, :, None], closed_u=cl))
+        i = np.array(L); sk.append(grid(lo.V[i][:, None] - N0[i][:, None] * np.linspace(0, .022, 5)[None, :, None], closed_u=cl))
     add("Louvre", join(sk), "PlasticBlack")
     c = resample(lc, .005, True); N, O = _frames(M, c, True)
     if np.sum(O * (c.mean(0) - c)) > 0:
@@ -519,9 +527,9 @@ def parts(quality="draft"):
         r = .012; ys = np.linspace(y0, y1, 24)
         sec = [(x0, 0), (x1 - r, 0), (x1 - r * .3, r * .3), (x1, r), (x1, th + .03)]
         return grid(np.array([[(x, y, z + dz) for x, dz in sec] for y in ys]), flip=True)
-    add("Floor_Mid", plate(0, .58, -.47, 3.36), "UnderbodyBlack", True)
+    add("Floor_Mid", plate(0, .58, -.47, 3.22), "UnderbodyBlack", True)
     add("Floor_Sill", plate(.56, .835, .40, 2.05), "UnderbodyBlack")
-    add("Floor_Front", plate(.56, .74, 2.86, 3.20), "UnderbodyBlack")
+    add("Floor_Front", plate(.56, .74, 2.86, 3.15), "UnderbodyBlack")
     return out
 
 
@@ -549,3 +557,9 @@ def build(ctx):
             for sfx, mm in (("_R", m), ("_L", m.left())):
                 nm = "P992_Body_" + n + sfx; res[nm] = _object(ctx, nm, mm, mat)
     return res
+
+
+if __name__ == "__main__":      # refit the stored door sheet to the current cage
+    p = os.path.join(HERE, "body_data.json"); D = _data(); D.pop("door_sheet", None); _data = lambda: D
+    D["door_sheet"] = np.round(panels("sheet"), 6).tolist(); s = open(p).read()
+    json.dump(D, open(p, "w"), separators=(", ", ": ") if '": [[' in s else (",", ":"))

@@ -274,7 +274,7 @@ def _detail_cards(cam):
     if tips and eye.y < -1.5:
         p = Vector((0, -0.95, 0.30))
         c = _bounce(cam, p, (0, -1, 0.15), 2.6)
-        _exclude([silk("Tip_Card", c, p, 1.2, 2.6, 7.0, (1.0, 0.98, 0.95), 0.45)], "Studio_TipOnly", tips, "INCLUDE")
+        _exclude([silk("Tip_Card", c, p, 1.2, 2.6, 13.0, (1.0, 0.98, 0.95), 0.45)], "Studio_TipOnly", tips, "INCLUDE")
     lens = _named("Lights_HeadLens")
     near = [o for o in lens if o.name.endswith("_R" if s > 0 else "_L")]
     if near and eye.y > 3.5:
@@ -285,9 +285,9 @@ def _detail_cards(cam):
         i = min(range(len(pts)), key=lambda k: math.hypot(pts[k].x - mid.x - s * 0.035, pts[k].z - mid.z - 0.085) - 0.2 * pts[k].y)
         n = o.matrix_world.to_3x3() @ o.data.vertices[i].normal
         c = _bounce(cam, pts[i], n, 3.0)
-        _exclude([silk("Lamp_Glint", c, pts[i], 0.30, 0.9, 9.0, (1, 1, 1), 0.30)], "Studio_LensOnly", lens, "INCLUDE")
+        _exclude([silk("Lamp_Glint", c, pts[i], 0.26, 0.60, 7.0, (1, 1, 1), 0.45)], "Studio_LensOnly", lens, "INCLUDE")
         # broad dim silk inside the lamps only: draws the bowl, pod lips and trim ring so their depth shows
-        inner = _named(*("Lights_Head" + k for k in ("Trim", "Bezel", "Pods", "Barrel", "ProjBowl", "AuxReflector", "Projector", "Covers", "LowBeam")))
+        inner = _named(*("Lights_Head" + k for k in ("Trim", "Bezel", "Pods", "Barrel", "ProjBowl", "AuxReflector", "Projector", "Covers", "LowBeam", "Script")))
         up = (mid + (eye - mid).normalized() * 2.2) + Vector((0, 0, 1.9))
         _exclude([silk("Lamp_Fill", up, mid, 1.6, 3.2, 8.0, (0.95, 0.98, 1.0), 0.40)], "Studio_LampOnly", inner, "INCLUDE")
 
@@ -332,11 +332,13 @@ def _studio(cam):
            softbox("Rim_Right", at(5.8, 2.6, 2.6), at(0, 0, 0.8), 0.7, 5.0, 5.0, cool, 0.30)]
     # Flagged off as on a real set: panes would show these panels as solid silver patches, the floor as stray glows.
     panes = _using("GlassTint")
-    _exclude([top], "Studio_NoTop", panes)
+    _exclude([top], "Studio_NoTop", panes + _named("Lights_HeadLens"))
     tails = _named("Lights_LensC")
     _exclude([line], "Studio_NoLine", _using("GlassLamp") + tails)
     # the rear lamp covers are angled to mirror the whole key, which would hide the red strip behind white glare
-    _exclude([key, low], "Studio_NoKey", tails + _named("Lights_ClusterBlades", "Lights_ClusterTray"))
+    _exclude([low], "Studio_NoFill", tails + _named("Lights_ClusterTray"))
+    # the clear headlamp lens gets its own small silk instead of a hard band from the key
+    _exclude([key], "Studio_NoKey2", tails + _named("Lights_ClusterTray", "Lights_HeadLens"))
     # one dim, heavily feathered silk that only the panes see: a soft partial reflection
     pane = softbox("Pane_Silk", at(1.2, 0.2, 5.4), at(0, 0.2, 0), 5.0, 6.0, 1.3, cool, 0.50)
     _exclude([pane], "Studio_PaneOnly", panes, "INCLUDE")
@@ -347,7 +349,11 @@ def _studio(cam):
     ob = _link(bpy.data.objects.new("Cabin_Fill", li))
     ob.location, ob.visible_camera, ob.visible_glossy = (0, 0.95, 1.19), False, False
     cabin = {o.name: o for m in ("InteriorBlack", "InteriorAlcantara", "SeatCarbon", "Helmet", "HelmetVisor", "Suit", "Gloves") for o in _using(m)}
-    _exclude([ob], "Studio_CabinOnly", list(cabin.values()), "INCLUDE")
+    # and a silk on the camera's side looks in through the glass: seats, belts and wheel rim get a lit edge
+    mid, eye = Vector((0, 0.75, 0.90)), cam.matrix_world.translation
+    d = (eye - mid).normalized()
+    peek = silk("Cabin_Peek", mid + Vector((d.x, d.y, 0)).normalized() * 3.2 + Vector((0, 0, 1.1)), mid, 1.4, 3.0, 65.0, cool, 0.40)
+    _exclude([ob, peek], "Studio_CabinOnly", list(cabin.values()), "INCLUDE")
     for nm, level in (("P992_Lamp_Line", 0.40), ("P992_Lamp_LineOut", 0.92)):   # below the point where AgX bleaches red to orange
         strip = bpy.data.materials.get(nm)
         if strip and "Level" in strip.node_tree.nodes:
@@ -422,6 +428,23 @@ def render_settings(size=None, samples=96, threshold=0.04, exposure=0.3, transpa
     return sc
 
 
+def _bloom(sc):
+    """Faint lens bloom: only lit lamps are bright enough to pass the threshold, so paint and wall are untouched."""
+    t = bpy.data.node_groups.new("Studio_Bloom", "CompositorNodeTree")
+    t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    rl, gl, out = t.nodes.new("CompositorNodeRLayers"), t.nodes.new("CompositorNodeGlare"), t.nodes.new("NodeGroupOutput")
+    gl.inputs["Type"].default_value = "Bloom"
+    for k, v in (("Threshold", 3.0), ("Smoothness", 0.2), ("Strength", 0.35), ("Size", 0.25)):
+        gl.inputs[k].default_value = v
+    t.links.new(rl.outputs["Image"], gl.inputs["Image"])
+    t.links.new(gl.outputs["Image"], out.inputs[0])
+    sc.compositing_node_group = t
+    sc.render.use_compositing = True
+
+
 def setup(kind, cam, **settings):
     {"studio": _studio, "overcast": _overcast}[kind](cam)
-    return render_settings(**settings)
+    sc = render_settings(**settings)
+    if kind == "studio":
+        _bloom(sc)
+    return sc

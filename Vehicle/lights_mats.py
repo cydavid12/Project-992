@@ -4,8 +4,8 @@ import bpy
 SH = "ShaderNode"
 # channel -> materials driven by it, with emission radiance at level 1 (scene-linear)
 EMIT = {
-    "P992_Lamp_DRL": ("running", 6.0), "P992_Lamp_DRLEdge": ("running", 1.0), "P992_Lamp_DRLFace": ("running", .55),
-    "P992_Lamp_Curtain": ("running", 1.6),
+    "P992_Lamp_DRL": ("running", 16.0), "P992_Lamp_DRLFace": ("running", .10),
+    "P992_Lamp_Curtain": ("running", 1.0),
     "P992_Lamp_LineGlow": ("running", .03), "P992_Lamp_FrontBar": ("running", .30), "P992_Lamp_Line": ("running", .95), "P992_Lamp_LineOut": ("running", 2.2), "P992_Lamp_Fog": ("fog", 0.0),
     "P992_Lamp_LineBrake": ("brake", 3.0), "P992_Lamp_Brake": ("brake", 2.3), "P992_Lamp_HighStop": ("high_stop", 4.5),
     "P992_Lamp_IndL": ("indicator_l", 2.8), "P992_Lamp_IndR": ("indicator_r", 2.8), "P992_Lamp_BladeL": ("indicator_l", .8),
@@ -130,9 +130,9 @@ def build_materials(ctx):
     M["lens_smoke"] = tinted_glass("P992_Lamp_SmokeCover", (.30, .305, .315), ior=1.20)
     M["lens_tail"] = tinted_glass("P992_Lamp_TailCover", (.60, .588, .585), ior=1.20)   # low-glare smoked cover
     M["red_lens"] = tinted_glass("P992_Lamp_RedCover", (.86, .032, .026))
-    M["optic"] = surface("P992_Lamp_Optic", (.985, .99, 1.0), .012, Transmission_Weight=1.0, IOR=1.50, Thin_Film_Thickness=290.0, Thin_Film_IOR=1.36)
+    M["optic"] = surface("P992_Lamp_Optic", (.985, .99, 1.0), .012, Transmission_Weight=1.0, IOR=1.50, Thin_Film_Thickness=290.0, Thin_Film_IOR=1.45)
     M["gloss"] = surface("P992_Lamp_GlossBlack", (.0045, .0047, .0052), .10, Specular_IOR_Level=.22)
-    M["bowl"] = surface("P992_Lamp_Bowl", (.0085, .0089, .0100), .14)
+    M["bowl"] = surface("P992_Lamp_Bowl", (.020, .021, .0235), .24, Coat_Weight=.6, Coat_Roughness=.06)
     M["collar"] = surface("P992_Lamp_Collar", (.17, .168, .165), .20, Metallic=1.0)
     M["optic_clear"] = surface("P992_Lamp_OpticClear", (.985, .99, 1.0), .010, Transmission_Weight=1.0, IOR=1.49)
     M["matte"] = shared("PlasticBlack", lambda: surface("P992_Lamp_Matte", (.010, .010, .011), .55))
@@ -145,9 +145,8 @@ def build_materials(ctx):
     M["script"] = surface("P992_Lamp_Script", (.021, .0212, .022), .36, Coat_Weight=.12, Coat_Roughness=.2)
     M["print"] = surface("P992_Lamp_Print", (.55, .56, .58), .5)
     clear = (.30, .31, .32)
-    M["drl"] = emitter("P992_Lamp_DRL", (.70, .72, .74), WHITE)
-    M["drl_face"] = emitter("P992_Lamp_DRLFace", (.55, .57, .59), WHITE, ribs=420.0, depth=.45)
-    M["drl_edge"] = emitter("P992_Lamp_DRLEdge", (.55, .57, .59), (.80, .91, 1.0), .12)
+    M["drl"] = emitter("P992_Lamp_DRL", (.70, .72, .74), WHITE, floor=.25)
+    M["drl_face"] = emitter("P992_Lamp_DRLFace", (.74, .76, .78), WHITE, .24)
     M["curtain"] = emitter("P992_Lamp_Curtain", (.40, .42, .45), (.80, .91, 1.0))
     M["front_bar"] = emitter("P992_Lamp_FrontBar", clear, WHITE, trans=.5)
     M["line"] = emitter("P992_Lamp_Line", (.16, .004, .004), RED, .20, ribs=900.0, floor=.45)

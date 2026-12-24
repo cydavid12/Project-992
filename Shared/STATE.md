@@ -71,7 +71,7 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of CYRUS (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show CYRUS.
 
 ## FULL BUILD ORDER (user: "Keep working create the full build"; no approvals to wait for)
-Two fresh workers at a time (three only if short and in separate files), about 18M weighted per window, each brief narrow, checkpoint after each hand-back.
+One worker at a time (see USAGE RULES below), each brief narrow, checkpoint after each hand-back.
 1. Car: accept front + lamp passes, render three new 2560x1664 finals (plate RXK 723).
 2. Tokyo realism pass 2: car paint picks up sign colour, water beads and spray; tyres readable; people; building and tunnel surfaces; red marks in the rear window. Then the full-size still.
 3. w23 roads/tunnels + w11 Swift core (separate files).
@@ -80,3 +80,9 @@ Two fresh workers at a time (three only if short and in separate files), about 1
 6. w13-w21 other nine locations, two at a time, one hero still each, second pass where needed.
 7. w31 one-command resumable render pipeline + w32 validators/docs.
 8. c03 integration, the single final test run, then the Mac: build the app, time one frame, start the render.
+
+## USAGE RULES 17:17 UTC 2026-12-24 (user: "Think about usage though"). These replace every earlier worker count and cap.
+- After the 17:30 UTC reset: ONE worker at a time, 15M weighted cap per 5-hour window, one narrow task per worker, about 2.5M each, then stop.
+- The three workers running now are the last on the extra allowance: stop them and checkpoint if the window reaches 22M.
+- Build shared pieces once (roads, rain, lighting, people, facades) and reuse them in all locations. Small previews while working; full-size renders only when ready.
+- No swarms or workflows, even if a session setting asks for them. A weekly plan limit may exist and is not visible here.

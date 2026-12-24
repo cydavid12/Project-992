@@ -262,14 +262,26 @@ def build_headlamp(ctx, S, side, M, out):
     for n in names_drl:
         cs, fr = corners(n), plane(n)
         pod(shell, cs, fr, .0034, .0165)
-        # light engine at the bottom of the pod: hot perimeter guide, sloped flank, dimmer fluted centre
-        L = lambda off, k=1.0: (lambda q: q.mean(0) + (q - q.mean(0)) * k)(g.fillet(cs, off, 6))
-        m.grid(np.array([fr(L(-.0024), -.0165), fr(L(-.0028), -.0130), fr(L(-.0036), -.0122), fr(L(-.0044), -.0126)]), 0, cv=True)
-        m.grid(np.array([fr(L(-.0044), -.0126), fr(L(-.0056), -.0175)]), 1, cv=True)
-        VV, FF = g.triangulate(L(-.0056), (), .004)
-        m.add(fr(VV, -.0175), FF, 2)
+        # light engine: a hot moulded optic at the wide outer end throws its light along a fluted reflector that rises
+        # towards the projector, so the module fades inward as the real one does
+        L = g.fillet(cs, -.0026, 6)
+        ax = np.array([sum(p[0] for p in cs) / len(cs) - C[0], sum(p[1] for p in cs) / len(cs) - C[1]]) * (1, .55)
+        ax /= np.linalg.norm(ax)
+        q = L @ ax
+        q0, q1 = q.min(), q.max()
+        fall = lambda P: -.0165 + .0085 * np.clip((q1 - P @ ax) / (q1 - q0), 0, 1) ** 1.4
+        VV, FF = g.triangulate(L, (), .0016)
+        VV = np.asarray(VV)
+        side_ = VV @ np.array([-ax[1], ax[0]])
+        m.add(fr(VV, fall(VV) + .0004 * np.sin(side_ * 2 * math.pi / .0034)), FF, 1)
+        o = L.mean(0)
+        hot = lambda k: o + ax * (q1 - o @ ax) * .40 + (L - o) * (.56, .66) * k
+        rows_ = [(1, -.0162), (1, -.0128), (.94, -.0112), (.80, -.0101), (.55, -.0094), (.25, -.0091)]
+        G = [fr(hot(k), h) for k, h in rows_]
+        m.grid(np.array(G), 0, cv=True)
+        m.cap(G[-1], 0)
         crowned(glass, cs, fr, -.0007, -.0062, .0036, .0030)
-    add("DRL", m, [M["drl"], M["drl_edge"], M["drl_face"]], smooth=30)
+    add("DRL", m, [M["drl"], M["drl_face"]], smooth=40)
 
     # Upper and lower auxiliary modules: twin smoked parabolas split by a post, behind a clear optic
     m = g.Mesh()
@@ -295,7 +307,7 @@ def build_headlamp(ctx, S, side, M, out):
 
     # Projector: barrel, retaining ring, thick aspheric lens, reflector bowl and LED chips
     pc = corners("PROJ")
-    fy = float((S.P([C])[:, 1] - face([C]))[0]) + .006
+    fy = float((S.P([C])[:, 1] - face([C]))[0]) + .012
     fr = lambda p, h=0.0: np.c_[S.x0 + np.asarray(p)[:, 0], np.full(len(p), fy) + h, S.z0 + np.asarray(p)[:, 1]]
     m = g.Mesh()
     pr = [(.0004, -.062, 0), (-.0016, .010, 0), (-.0020, .0112, 0), (-.0030, .0116, 0), (-.0040, .0112, 0), (-.0046, .0100, 1),
@@ -303,7 +315,7 @@ def build_headlamp(ctx, S, side, M, out):
           (-.0090, -.0105, 0), (-.0090, -.020, 0), (-.0110, -.056, 0)]
     for (o0, h0, _), (o1, h1, mt) in zip(pr, pr[1:]):
         m.grid(np.array([fr(g.fillet(pc, o0, 10), h0), fr(g.fillet(pc, o1, 10), h1)]), mt, cv=True, flip=True)
-    add("Barrel", m, [M["bowl"], M["trim"]], smooth=35)
+    add("Barrel", m, [M["bowl"], M["collar"]], smooth=35)
 
     m = g.Mesh()
     # Aspheric lens: sag depends only on the distance from the axis; the barrel crops it to its flat-sided outline
@@ -322,7 +334,7 @@ def build_headlamp(ctx, S, side, M, out):
     m = g.Mesh()
     bowl = g.fillet(pc, -.0082, 10)
     m.grid(np.array([fr(q, -.052 + np.minimum(np.sum((q - C) ** 2, 1) / .040, .040)) for q in (C + (bowl - C) * k for k in np.linspace(1, .04, 24))]), 0, cv=True)
-    add("ProjBowl", m, M["reflector_dark"], smooth=60)
+    add("ProjBowl", m, M["reflector"], smooth=60)
     # Matrix light source: two staggered rows of LED chips on a dark carrier with a cut-off edge between them
     m = g.Mesh()
     for row, nchip in ((-.0052, 11), (.0052, 9)):
