@@ -65,11 +65,11 @@ def clock(sc, cam, sky):
 N = dict(haze=True)
 SCENES = {
     "robot_statue": dict(set=robot, slug="tokyo", when="2026-11-14T20:30", wx="cloudy", t=(0., 3.0, 5.5, 9., 12., 18.), crop=(.36, .60, .38, .80), tilt=4, key=3),
-    "neon_wave": dict(set=neon, slug="tokyo", when="2026-11-14T21:30", wx="recent_rain", t=(0., 2., 4.2, 7.2, 8.8, 12.), crop=(0, 1, 0, 1), tilt=5, key=9),
-    "drift_meet": dict(set=drift, slug="tokyo", when="2026-11-14T23:30", wx="cloudy", t=(0., 4., 7., 10., 14., 19.4), crop=(.12, .88, .36, .66), tilt=2),
+    "neon_wave": dict(set=neon, slug="tokyo", when="2026-11-14T21:30", wx="recent_rain", t=(0., 2., 4.2, 7.2, 8.8, 14.4), crop=(0, 1, 0, 1), tilt=5, key=9),
+    "drift_meet": dict(set=drift, slug="tokyo", when="2026-11-14T23:30", wx="cloudy", t=(1., 5., 8., 11., 15., 21.9), crop=(.12, .88, .36, .66), tilt=2),
     "signal_light": dict(set=signal, slug="new-york", when="2026-11-14T22:30", wx="cloudy", t=(0., 1.5, 4., 6.5, 10., 14.), crop=(.32, .72, .42, 1.), tilt=8),
-    "elevated_sparks": dict(set=sparks, slug="new-york", when="2026-11-14T21:30", wx="recent_rain", t=(1., 3.92, 5.75, 6.15, 7.7, 16.4), crop=(.18, .82, .34, .66), tilt=1.5),
-    "villain_chase": dict(set=chase, slug="new-york", when="2026-11-14T22:30", wx="recent_rain", t=(2.2, 3.4, 4.5, 5.0, 5.7, 7.), crop=(.42, .58, .43, .53), tilt=1.5),
+    "elevated_sparks": dict(set=sparks, slug="new-york", when="2026-11-14T21:30", wx="recent_rain", t=(1., 3.95, 5.72, 6.2, 6.8, 16.4), crop=(.26, .74, .36, .62), tilt=1.5),
+    "villain_chase": dict(set=chase, slug="new-york", when="2026-11-14T22:30", wx="recent_rain", t=(2.3, 2.9, 4.3, 4.8, 5.2, 6.2), crop=(.42, .58, .43, .53), tilt=1.5),
     "steam_burst": dict(set=steam, slug="new-york", when="2026-11-14T21:30", wx="cloudy", t=(0., 1., 2.2, 4., 7., 12.), crop=(.18, .72, .31, .91), tilt=4),
     "clock_strike": dict(set=clock, slug="nocturne", when="2026-11-14T23:00", wx="mist", t=(0., 2.15, 3.2, 4.25, 6., 18.), crop=(.28, .66, .42, .98), tilt=7),
 }
@@ -115,7 +115,7 @@ def camels(sc, cam, sky):
 
 
 def reindeer(sc, cam, sky):
-    sn = mat("snowy", (.62, .66, .72), .8, .3, .25, noise=.45); gz = lambda x, y: .35 * bumps(x, y, 26.) + .5 * np.clip((86 - y) / 20, -2.2, 1.2) + .1; field("shore", gz, np.linspace(-120, 120, 300), np.linspace(4, 110, 160), sn); plane("fjord", -6000, 6000, 80, 9000, -.75, water()); plane("near", -400, 400, -60, 30, -.02, sn); road(); ridge(2600, 700, 6000, 3, sn, -20); ridge(4200, 1100, 8000, 5, sn, -20); return S.add("reindeer", sc, cam, at=(6, 78, 0), ground=lambda x, y: gz(np.asarray(x) + 6, np.asarray(y) + 78), start=4.)
+    sn = mat("snowy", (.62, .66, .72), .8, .3, .25, noise=.45); gz = lambda x, y: .16 * bumps(x, y, 26.) + 1.25 * F.K.smooth(42, 73, y) - 2.2 * F.K.smooth(78, 96, y) - .1; field("shore", gz, np.linspace(-120, 120, 300), np.linspace(4, 110, 160), sn); plane("fjord", -6000, 6000, 80, 9000, -.75, water()); plane("near", -400, 400, -60, 30, -.02, sn); road(); ridge(2600, 700, 6000, 3, sn, -20); ridge(4200, 1100, 8000, 5, sn, -20); return S.add("reindeer", sc, cam, at=(6, 74.5, 0), ground=lambda x, y: gz(np.asarray(x) + 6, np.asarray(y) + 74.5), start=4.)
 
 
 def lava(sc, cam, sky):
@@ -203,14 +203,14 @@ def moon(sc, cam, sky):
 
 SCENES.update({
     "hotel_wave": dict(set=hotels, slug="miami", when="2027-03-10T19:05", wx="clear", north=200., t=(1., 3., 4.6, 6.6, 9., 14.), crop=(0., .62, .25, .87), tilt=3, pan=.10, key=3),
-    "heat_lightning": dict(set=heat, slug="miami", when="2027-08-10T22:30", wx="clear", t=(0., 1.78, 3.2, 5., 7., 9.), crop=(.18, .90, .32, .80), tilt=5),
+    "heat_lightning": dict(set=heat, slug="miami", when="2027-08-10T22:30", wx="clear", t=(0., 1.80, 4.05, 6.74, 9.22, 12.32), crop=(.18, .90, .32, .80), tilt=5),
     "boat_aground": dict(set=aground, slug="miami", when="2027-05-10T10:30", wx="clear", north=300., t=(2.6, 4.0, 4.7, 5.6, 7.5, 14.), crop=(.30, .76, .33, .56), tilt=2, key=1),
-    "powder_slide": dict(set=powder, slug="swiss-alps", when="2027-02-10T10:40", wx="clear", north=140., t=(0., 3., 6., 10., 14., 19.), crop=(.34, .82, .46, .86), tilt=7),
+    "powder_slide": dict(set=powder, slug="swiss-alps", when="2027-02-10T10:40", wx="clear", north=62., t=(0., 3., 6., 10., 14., 19.), crop=(.34, .82, .46, .86), tilt=7),
     "alpenglow_surge": dict(set=alpen, slug="swiss-alps", when="2027-02-10T17:55", wx="broken", north=140., t=(0., 3., 6., 11., 14., 20.), crop=(0., 1., .20, .95), tilt=6),
-    "bobsleigh_run": dict(set=bob, slug="swiss-alps", when="2027-02-10T11:30", wx="clear", north=200., t=(1.5, 1.95, 2.35, 2.8, 3.5, 5.), crop=(.44, 1., .22, .62), tilt=1.5, key=2),
-    "ice_hotel_glow": dict(set=icehotel, slug="norway", when="2027-02-20T17:50", wx="clear", north=250., t=(0., 3.5, 6., 9., 13.5, 18.), crop=(.20, .86, .34, .72), tilt=3, key=3),
-    "rising_fall": dict(set=rising, slug="elysium", when="2027-06-10T08:30", wx="clear", north=60., t=(0., 4.5, 6.6, 8.6, 12., 17.), crop=(.32, .80, .33, .98), tilt=7),
-    "floating_temple": dict(set=temple, slug="elysium", when="2027-06-10T19:30", wx="clear", north=60., t=(1., 4.5, 8., 12., 17., 22.), crop=(.38, .78, .46, .90), tilt=7, key=3),
+    "bobsleigh_run": dict(set=bob, slug="swiss-alps", when="2027-02-10T11:30", wx="clear", north=330., t=(1.2, 2.1, 2.35, 2.6, 2.95, 3.6), crop=(.60, 1., .30, .54), tilt=1.5, key=2),
+    "ice_hotel_glow": dict(set=icehotel, slug="norway", when="2027-02-20T18:40", wx="clear", north=250., t=(0., 3.5, 6., 9., 13.5, 18.), crop=(.20, .86, .34, .72), tilt=3, key=3),
+    "rising_fall": dict(set=rising, slug="elysium", when="2027-06-10T08:30", wx="clear", north=225., t=(0., 4.5, 6.6, 8.6, 12., 17.), crop=(.32, .80, .33, .98), tilt=7),
+    "floating_temple": dict(set=temple, slug="elysium", when="2027-06-10T19:30", wx="clear", north=60., t=(1., 4.5, 8., 12., 17., 22.), crop=(.36, .80, .40, .80), tilt=7, key=3),
     "forest_pulse": dict(set=forest, slug="elysium", when="2027-06-10T22:00", wx="clear", t=(0., 2.7, 3.6, 4.8, 6.4, 13.), crop=(.12, .95, .30, .85), tilt=4),
     "second_moon": dict(set=moon, slug="elysium", when="2027-06-10T20:40", wx="clear", north=90., t=(0., 2.5, 5., 10., 16., 20.), crop=(.46, .86, .42, .86), tilt=6, key=3),
 })

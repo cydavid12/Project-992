@@ -110,7 +110,7 @@ def neon_wave(s, t, speed=42., length=160., t_off=1.2, t_on=6.4, seed=0):
 
 class NeonWave(F.Event):
     """Blade signs and wall tubes along both sides of a street (+Y). No letters or brands: bowls, waves, fish, moons, bars."""
-    T, space, view, rest = 12., (-9, 9, 0, 160, 14), 60., "signs, lit"
+    T, space, view, rest = 14.5, (-9, 9, 0, 160, 14), 60., "signs, lit"
     PAL = ((1., .10, .16), (.12, .55, 1.), (1., .42, .06), (.10, .95, .55), (1., .16, .62), (.95, .85, .62), (.5, .25, 1.))
 
     def build(self, length=130., half=7.6, signs=None, n=30, lamps=12):
@@ -152,8 +152,8 @@ class NeonWave(F.Event):
 
 class DriftMeet(F.Event):
     """Ground floor of an open car park, seen from the street through its columns. Two cars slide round a column and leave behind the ramp wall."""
-    T, space, view, rest = 19.5, (-30, 30, 0, 26, 12), 38., "car park, lights and parked cars"
-    R, V, C, ENTRY = 6.4, 7.4, (1.5, 12.5), 25.
+    T, space, view, rest = 22., (-30, 30, 0, 26, 12), 38., "car park, lights and parked cars"
+    R, V, C, ENTRY = 6.4, 7.4, (1.5, 12.5), 27.5
 
     @classmethod
     def path(cls, t):
@@ -179,7 +179,7 @@ class DriftMeet(F.Event):
             c = K.Mesh(); con = F.surface("ParkConcrete", (.26, .255, .245), .8, 0, .3, .7, .6, .5, streak=2.5); flo = F.surface("ParkFloor", (.10, .10, .102), .42, 0, .15, .5, .6, .5)
             for z in (3.1, 6.2, 9.3):
                 c.box((0, 13, z), (60, 26, .34), "Con", .02); c.box((0, .1, z + .45), (60, .16, .75), "Con", .02)
-            c.box((0, 26, 4.7), (60, .3, 9.4), "Con", .02); c.box((0, 13, .07), (60, 26, .14), "Floor", .01); c.box((-25.5, 9, 1.5), (9, 17, 3.), "Con", .03); c.box((28., 9, 1.5), (4.5, 17, 3.), "Con", .03)
+            c.box((0, 26, 4.7), (60, .3, 9.4), "Con", .02); c.box((0, 13, .07), (60, 26, .14), "Floor", .01); c.box((-25.5, 2.6, 1.5), (9, 4.2, 3.), "Con", .03); c.box((27.5, 2.6, 1.5), (5., 4.2, 3.), "Con", .03)
             for x in (-19.5, -9.5, 1.5, 11.5, 21.5):
                 [c.box((x, y, z), (.55, .55, 3.), "Con", .04) for y in (.5, 12.5, 25) for z in (1.6, 4.7, 7.8)]
             for z in (.45, .8, 1.1):
@@ -197,7 +197,7 @@ class DriftMeet(F.Event):
     def at(self, t):
         hd = math.atan2(self.M[1, 0], self.M[0, 0])
         for i, (car, d) in enumerate(self.cars):
-            q = float(np.clip(t - d, 0, 17.3)); x, y, h, b = self.path(q); w = self.world([[x, y, .15]])[0]; f = np.array([-math.sin(h), math.cos(h)]); bump = .008 * math.sin(q * 23) + .005 * math.sin(q * 37); car.place(tuple(w), hd + h, bump * .5, .055 * b / .62, .52 * b / .62, -q * 24.); car.set_lamps(head=1, tail=1, brake=.0)
+            q = float(np.clip(t - d, 0, 18.1)); x, y, h, b = self.path(q); w = self.world([[x, y, .15]])[0]; f = np.array([-math.sin(h), math.cos(h)]); bump = .008 * math.sin(q * 23) + .005 * math.sin(q * 37); car.place(tuple(w), hd + h, bump * .5, .055 * b / .62, .52 * b / .62, -q * 24.); car.set_lamps(head=1, tail=1, brake=.0)
             o = self.beam[i]; p = np.array([x, y]) + f * 3.3; o.location = (*p, .75); o.rotation_euler = (math.radians(86), 0, h)
         self.smoke.pose(t, self.frame)
 
@@ -218,7 +218,7 @@ class SignalLight(F.Event):
         a = math.radians(-13 + 26 * float(smooth(1.6, 7.5, t)) - 9 * float(smooth(8.2, 11.5, t))); return self.roof + np.array([math.sin(a) * self.throw, math.cos(a) * self.throw, self.up - self.roof[2]])
 
     def at(self, t):
-        g = float(.25 * window(t, .5, .7, .75, 1.) + smooth(1.1, 1.9, t) * (1 - smooth(12.2, 13.6, t))); p = self.aim(t); d = p - self.roof; L = np.linalg.norm(d); d /= L; X = np.cross([0, 0, 1.], -d); X /= np.linalg.norm(X); n = -d * .55 + np.array([0, -.80, -.25]); n /= np.linalg.norm(n); X = np.cross([0, 0, 1.], n); X /= np.linalg.norm(X); Y = np.cross(n, X); T = np.eye(4); T[:3, 0], T[:3, 1], T[:3, 2], T[:3, 3] = X * self.R, Y * self.R, n * self.R, p; self.put(self.ob, T); self.lit(self.ob, .62 * g * self.gain)
+        g = float(.25 * window(t, .5, .7, .75, 1.) + smooth(1.1, 1.9, t) * (1 - smooth(12.2, 13.6, t))); p = self.aim(t); d = p - self.roof; L = np.linalg.norm(d); d /= L; X = np.cross([0, 0, 1.], -d); X /= np.linalg.norm(X); n = -d * .55 + np.array([0, -.80, -.25]); n /= np.linalg.norm(n); X = np.cross([0, 0, 1.], n); X /= np.linalg.norm(X); Y = np.cross(n, X); T = np.eye(4); T[:3, 0], T[:3, 1], T[:3, 2], T[:3, 3] = X * self.R, Y * self.R, n * self.R, p; self.put(self.ob, T); self.lit(self.ob, .62 * g * self.gain); self.ob.hide_render = g < .001
         s = np.linspace(0, 1, 26); P = self.roof + d * (s * L)[:, None]; w = 1.6 + (self.R - 1.6) * s; B = .10 * g * self.gain * (6 / (w + 6)) ** .72 * (1 - .35 * s); P2 = np.stack([self.roof - d * .5, self.roof + d * 1.5]); self.draw(self.rib, [(P[None], (np.array([1., .96, .86]) * B[:, None])[None], w[None]), (P2[None], np.full((1, 2, 3), 9. * g * self.gain), np.full((1, 2), 1.6))] if g > .002 else [])
 
 
@@ -264,7 +264,7 @@ class ElevatedSparks(F.Event):
             self.hl = F.lamp("el_head", "SPOT", self.root, self.col, (1., .9, .72), .15, 900 * self.gain, spot_size=.6)
         g = K.rng(self.seed, 4); tb = (30. + self.JOINT + self.CAR * (np.arange(self.N) + .22)) / self.SPEED; self.tb = tb; self.pw = np.array([.55, 1., .5, .85, .4]); B, P, U, L = [], [], [], []
         for b, p in zip(tb, self.pw):
-            n = int(420 * p); bb = b + g.exponential(.10, n); x = self.JOINT + self.SPEED * (bb - b); th = g.uniform(0, 2 * np.pi, n); sp = g.gamma(2.2, 1.25, n); B.append(bb); P.append(np.stack([x, np.full(n, -1.45), np.full(n, deck + .42)], -1)); U.append(np.stack([self.SPEED * .55 + sp * np.cos(th), sp * np.sin(th) * .8 - 1.1, g.uniform(-.8, 3.2, n) * p ** .5], -1)); L.append(g.uniform(.5, 1.75, n))
+            n = int(950 * p); bb = b + g.exponential(.10, n); x = self.JOINT + self.SPEED * (bb - b); th = g.uniform(0, 2 * np.pi, n); sp = g.gamma(2.2, 1.25, n); B.append(bb); P.append(np.stack([x, np.full(n, -1.45), np.full(n, deck + .42)], -1)); U.append(np.stack([self.SPEED * .55 + sp * np.cos(th), sp * np.sin(th) * .8 - 1.1, g.uniform(-.8, 3.2, n) * p ** .5], -1)); L.append(g.uniform(.7, 2.3, n))
         self.sp = [np.concatenate(q) for q in (B, P, U, L)]; self.rib = self.ribbons("el_sparks"); self.arc = F.lamp("el_arc", "POINT", self.root, self.col, (.62, .78, 1.), .12); rb = np.repeat(tb, 7) + g.uniform(0, .25, 7 * len(tb)); self.fume = F.Volume("el_fume", K.Billow(K.Trail(rb, np.stack([self.JOINT + self.SPEED * (rb - np.repeat(tb, 7)), np.full(len(rb), -1.6), np.full(len(rb), deck + .5)], -1), g.normal(0, .5, (len(rb), 3)) + [3., -.4, .4], .12, .5, .8, 2.3, (.6, -.2, 0), 1.6, .45, thin=1.3), 1., .8, .7, voxel=.07), F.volume_mat("el_fume", (.8, .82, .86), .5), self.root, self.col)
 
     def flash(self, t):
@@ -275,7 +275,7 @@ class ElevatedSparks(F.Event):
             x = self.head(t) - self.CAR * (i + .5); self.put(o, TR((x, 0, self.z + .02), (.004 * math.sin(t * 5 + i), 0, 0))); o.hide_render = bool(abs(x) > 70); [setattr(k, "hide_render", o.hide_render) for k in o.children]
         if self.cars:
             self.hl.location = (self.head(t) + .2, 0, self.z + 1.6); self.hl.rotation_euler = (math.radians(86), 0, -math.pi / 2); self.hl.hide_render = bool(abs(self.head(t)) > 70)
-        f = self.flash(t); x = self.JOINT + self.SPEED * float(np.clip(min((t - b for b in self.tb if t >= b), default=0.), 0, .5)); self.arc.location = (x, -1.75, self.z + .45); self.arc.data.energy = 9000 * f * self.gain; g = spark_ribbons(self.sp[0], self.sp[1], self.sp[2], t, self.sp[3], 1.1 * self.gain)
+        f = self.flash(t); x = self.JOINT + self.SPEED * float(np.clip(min((t - b for b in self.tb if t >= b), default=0.), 0, .5)); self.arc.location = (x, -1.75, self.z + .45); self.arc.data.energy = 9000 * f * self.gain; g = spark_ribbons(self.sp[0], self.sp[1], self.sp[2], t, self.sp[3], 2.6 * self.gain)
         if f > .01:
             s = np.linspace(-1, 1, 9); g += [(np.stack([x + s * .22, np.full(9, -1.5), self.z + .42 + .05 * np.cos(s * 9 + t * 60)], -1)[None], np.full((1, 9, 3), 60 * f * self.gain) * [.8, .9, 1.], np.full((1, 9), .07)), (np.stack([x + s * 1.5, np.full(9, -1.6), np.full(9, self.z + .42)], -1)[None], (np.array([.55, .72, 1.]) * (1.1 * f * self.gain * np.cos(s * 1.57) ** 2)[:, None])[None], np.full((1, 9), 1.3))]
         self.draw(self.rib, g); self.fume.pose(t, self.frame)
@@ -308,7 +308,7 @@ def villain(kind):
 
 class VillainChase(F.Event):
     """An avenue crossing (along X) seen from about 150 m down a side street. Needle and wasp race through, the carrier trips and rolls out of view."""
-    T, space, view, rest = 11., (-70, 70, -6, 6, 6), 150., "nothing (all have left behind the corner)"
+    T, space, view, rest = 13.5, (-70, 70, -6, 6, 6), 150., "nothing (all have left behind the corner)"
 
     def build(self, trip_x=-13., v=19.):
         S = F.surface; mats = dict(Paint=S("VilPaint", (.012, .012, .014), .30, .35, .05, 1.5, .3, .6, coat=.8), Paint2=S("VilPaint2", (.10, .012, .010), .35, .3, .05, 1.5, .3, .6, coat=.7), Glass=S("VilGlass", (.004, .004, .005), .05, 0, 0., 1., 0.), Tyre=S("VilTyre", (.018, .018, .018), .8), Rim=S("VilRim", (.09, .09, .095), .42, .8), Head=F.light_mat("VilHead", (1., .88, .62), (.3, .3, .3), 45.), Tail=F.light_mat("VilTail", (1., .03, .01), (.1, .01, .01), 14.)); self.v = {}
@@ -327,7 +327,7 @@ class VillainChase(F.Event):
             w = float(smooth(3.35, self.t1, t)); x = self.trip + self.vr * u; yaw = -math.pi / 2 * (1 - w) + .06 * w; T = TR((x, self.y0 + 1.1 * (1 - float(smooth(2.6, 4.3, t))), 1.25), (0, .13 * w, yaw)) @ TR(-com)
         else:
             s = self.sim; y, z, a = (float(np.interp(u, s[:, 0], s[:, i])) for i in (1, 2, 3)); x = self.trip + y; yaw = .06 + .30 * float(smooth(0, 2.5, u)); T = TR((x, self.y0, z), (0, 0, yaw)) @ TR((0, 0, 0), (0, .13 * max(0, 1 - u * 3) + a, 0)) @ TR(-com)
-        self.put(o, T); self.show("ram", t >= 0 and -70 < x < 70, 1 - float(smooth(self.t1 + .5, self.t1 + .75, t))); self.draw(self.rib, spark_ribbons(*self.sp[:3], t, self.sp[3], .9 * self.gain)); self.dust.pose(t, self.frame)
+        self.put(o, T); self.show("ram", 0 <= t <= self.T and -70 < x < 70, 1 - float(smooth(self.t1 + .5, self.t1 + .75, t))); self.draw(self.rib, spark_ribbons(*self.sp[:3], t, self.sp[3], .9 * self.gain)); self.dust.pose(t, self.frame)
         tb, f, vy, vz, w = self.bk
         for i, o in enumerate(self.bits):
             a = t - tb[i]; o.hide_render = bool(a < 0 or t > self.T)
@@ -346,11 +346,16 @@ class SteamBurst(F.Event):
 
     def build(self, wind=(1.5, .4), stack=True, power=1., lamp=True):
         g = K.rng(self.seed, 8); f = lambda t: np.interp(t, [0, .35, .8, 2.4, 3.6, 6.2, 7.4], [0, .15, 1., .85, .3, .12, 0]); z = 2.2 if stack else .1; c = np.arange(0, 7.4, .022); b = c[g.random(len(c)) < np.clip(f(c) * 1.6, 0, 1)]; n = len(b); s = f(b); U = np.stack([g.normal(0, .55, n) * (.5 + s), g.normal(0, .55, n) * (.5 + s), 2.2 + 11. * s * g.uniform(.75, 1.1, n) * power ** .5], -1); self.v = F.Volume("steam", K.Billow(K.Trail(b, np.tile([0, 0, z], (n, 1)), U, .20 + .1 * s, .62 + .35 * s, .5 + 1.1 * s, g.uniform(2.6, 4.8, n), (*wind, 0), 1.15, .55, thin=1.15, power=.72), 1.9, .55, .62, voxel=.11, limit=2.0e6, flow=lambda t: np.array([wind[0] * t * .8, wind[1] * t * .8, 1.4 * t])), F.volume_mat("steam", (.97, .97, .97), 2.2, .3), self.root, self.col)
+        self.la = [F.lamp(f"steam{i}", "AREA", self.root, self.col, c, s, 0, p, q) for i, (p, q, c, s) in enumerate((((4.5, -5., 7.5), (0, 0, 5), (1., .76, .48), 2.), ((-5., -3., 3.2), (0, 0, 3.5), (1., .66, .36), 2.5), ((3., 7., 9.), (.6, 0, 6.5), (.80, .86, 1.), 2.)))] if lamp else []
+        for o in self.la:                                    # light of the street that the steam catches: it must not also light the walls
+            o.light_linking.receiver_collection = c_ = bpy.data.collections.new("SHOW_steam_rx"); c_.objects.link(self.v.ob)
         if stack:
             m = K.Mesh(); n = 9; [m.cyl((0, 0, z * i / n), (0, 0, z * (i + 1) / n), .24, .24, "A" if i % 2 else "B", 28) for i in range(n)]; m.cyl((0, 0, 0), (0, 0, .12), .42, .40, "C", 28); F.mesh_ob("vent", m, dict(A=F.surface("VentA", (.62, .16, .03), .55, 0, .1, 4.), B=F.surface("VentB", (.55, .55, .52), .55, 0, .1, 4.), C=F.surface("VentC", (.06, .06, .06), .7)), self.root, self.col)
 
     def at(self, t):
-        self.v.pose(t, self.frame)
+        self.v.pose(t, self.frame); e = float(window(t, .2, 1., 6.5, 10.5)) * self.gain
+        for o, p in zip(self.la, (900, 520, 260)):
+            o.data.energy = p * e
 
 
 # ================================================================================================ Nocturne
@@ -366,7 +371,7 @@ class ClockStrike(F.Event):
         c = (1., .74, .40); self.face = [F.lamp(f"clock{i}", "AREA", self.root, self.col, c, 3., 0, (size * .52 * a, size / 2 + size * .52 * b, self.dial), (size * 3 * a, size / 2 + size * 3 * b, self.dial - 9)) for i, (a, b) in enumerate(((0, -1), (1, 0), (-1, 0)))]; self.bel = F.lamp("belfry", "POINT", self.root, self.col, c, .7, 0, (0, size / 2, height * .84)); self.rib = self.ribbons("clock_rays")
 
     def swell(self, t):
-        return float(sum(smooth(b, b + .13, t) * math.exp(-max(t - b, 0) / .75) for b in 2. + 2.1 * np.arange(self.n)))
+        return float(sum(smooth(b, b + .13, t) * math.exp(-max(t - b, 0) / .75) for b in 2. + 2.1 * np.arange(self.n))) * (1 - float(smooth(self.T - 1.2, self.T, t)))
 
     def at(self, t):
         s = self.swell(t); g = self.gain

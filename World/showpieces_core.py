@@ -76,7 +76,7 @@ class Billow:
             return None
         o = self.flow(t); N = noise3(billow=True); M = noise3(seed=5); c = 32. / self.scale; q = [(ax[i] - o[i]) * c / self.stretch[i] + self.seed * 13.7 * (i + 1) for i in range(3)]; nz = sample_axes(N, *q) * .75 + sample_axes(M, *(x * 3.1 for x in q)) * .32
         X = F + self.rough * nz - .12; B = smooth(0, self.edge, X).astype(np.float32); S = np.maximum(S, 1e-5); V = B * A / S * (1 + .35 * nz)
-        V = np.maximum(V, 0).astype(np.float32); return lo, h, V, (B * Q / S).astype(np.float32) if Q is not None else None
+        V = np.maximum(V, 0).astype(np.float32); return lo, h, V, (B * Q / S * np.clip(1 + 1.1 * nz, .12, 2.6)).astype(np.float32) if Q is not None else None
 
 
 class Trail:
