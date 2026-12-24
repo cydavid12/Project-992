@@ -39,7 +39,7 @@ class Amalfi:
         global T0
         T0 = time.time()
         has = lambda n: only is None or n in only
-        common.clear_scene(); sc = self.sc = bpy.context.scene; self.clip = clip
+        common.clear_scene(); sc = self.sc = bpy.context.scene; self.clip, self.track_dir = clip, track_dir
         self.d = dict(np.load(os.path.join(track_dir, clip + ".npz"))); self.meta = json.load(open(os.path.join(track_dir, "track.json")))
         surf = self.surf = layout.surface(); self.step = np.r_[surf.c.step[:2], 0.0]
         self.lap = coll("AM_Lap", False); self.sea = coll("AM_Sea", False); self.world = coll("AM_World"); self.far = coll("AM_Far")
@@ -57,6 +57,9 @@ class Amalfi:
         self.sky = sky_blender.ready("amalfi", _when(), "haze", scene=sc, seed=3, north_deg=_north(), frames=FRAMES, frame0=1,
                                      width=8192 if quality == "final" else 4096, camera=self.cam)
         # land
+        import terrain_mat                                                       # greyer, less chalky rock and more scrub than the shared limestone
+        terrain_mat.LOOK["limestone"] = dict(rock=(.285, .255, .205), scree=(.30, .265, .205), grass=(.078, .082, .032), sand=(.42, .37, .28))
+        TR.STYLES["limestone"].update(rock_lo=.80, rock_hi=1.30, grass=.95, bare=.10)
         land = self.land = TR.Terrain(layout.field(), "limestone", layout.SEED, loop=surf)
         land.fit_to_route(surf, 90); land.carve_surface(surf, cut_deg=74, fill_deg=52, ditch=.12, bridge_drop=9, tunnel_height=7.5)
         W.wetness(land, 0.0, 1.8)
