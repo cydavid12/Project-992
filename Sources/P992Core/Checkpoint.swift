@@ -85,6 +85,8 @@ public struct RuntimeCheckpoint: Hashable, Codable, Sendable {
     /// Last pack version that played, by location.
     public var packVersions: [String: Int] = [:]
     public var savedAt: Date?
+    /// Collection, chains and secrets. Nil in files written before they existed.
+    public var eventMemory: EventMemory?
 
     public init(installationSeed: UInt64) { self.installationSeed = installationSeed }
 

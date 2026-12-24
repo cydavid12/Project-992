@@ -82,6 +82,9 @@ public struct PlaybackPlanner: Sendable {
     public var weatherLock: WeatherKind?
     /// Change it freely. Loops continue unseen when all branches take as long as what they replace; otherwise one fade may follow.
     public var events = EventPolicy()
+    /// What was seen so far. Set it from the settings file and after every `EventMemory.observe`; a block only reads what was
+    /// recorded before its own first event could start, so this never disturbs the events that are playing.
+    public var memory = EventMemory()
     private var cues: [Cue] = []
     private var failed: Set<ClipKey> = []
 
@@ -220,9 +223,16 @@ public struct PlaybackPlanner: Sendable {
         let rate = loops[0].frameRate
         let into = (time + Self.nudge - Double(number) * blockLength) * rate.value
 
-        let pool = usable(id, .event).filter { s in
+        // The earliest instant an event of this block can start.
+        let opens = Date(timeIntervalSince1970: (position.date.timeIntervalSince1970 + Double(number) * blockLength - time
+            + max(0, blockLength - RouteSchedule.slotSeconds) + RouteSchedule.arrivalJoinSeconds).rounded())
+        let installed = usable(id, .event)
+        let secret = installed.first { $0.event?.secret ?? false }?.id
+        let pool = installed.filter { s in
             guard let e = s.event, let loop = loops.first(where: { $0.id == e.loop }), e.problem(s, loop: loop) == nil,
                   s.lightBands.isEmpty || s.lightBands.contains(choice.band) else { return false }
+            if let need = e.requires, !memory.holds(need, for: id, before: opens, hours: e.requiresWithin ?? EventMemory.chainHours) { return false }
+            if e.secret, s.id != secret || memory.rests(s.id, at: id, before: opens) { return false }
             if e.kind == .spirited, let w = choice.weather, ![.clear, .overcast, .brokenCloud, .dust].contains(w) { return false }
             return s.weather.isEmpty || choice.weather.map(s.weather.contains) ?? false
         }
@@ -233,10 +243,11 @@ public struct PlaybackPlanner: Sendable {
 
         // Whole seconds, so the same event is judged by the same minute on every call.
         let civilStart = (Double(position.civilDate.dayNumber) * 86_400 + position.secondOfDay + Double(number) * blockLength - time).rounded()
+        let southern = WorldClock.isSouthern(latitude: catalog.location(id)?.latitude ?? 0), rareChance = EventSpec.briefRareChance[id]
         func clock(_ block: Int, _ seconds: Double) -> EventBlock.Clock {
             let s = civilStart + (Double(block - number) * blockLength + seconds).rounded()
             let day = (s / 86_400).rounded(.down)
-            return .init(date: CivilDate(dayNumber: Int(day)), hour: (s - day * 86_400) / 3600)
+            return .init(date: CivilDate(dayNumber: Int(day)), hour: (s - day * 86_400) / 3600, southern: southern)
         }
         func random(_ name: String, _ block: Int, _ salt: Int) -> StableRandom {
             var hash = StableHash()
@@ -244,7 +255,7 @@ public struct PlaybackPlanner: Sendable {
             return StableRandom(name, installationSeed: installationSeed, locationID: id, key: Int(Int64(bitPattern: hash.value)))
         }
         func opener(_ block: Int) -> String? {
-            EventBlock.opener(pool, loops: loops, at: { clock(block, $0) }, events, random("opener", block, 0))
+            EventBlock.opener(pool, loops: loops, at: { clock(block, $0) }, events, random("opener", block, 0), rareChance: rareChance)
         }
         let planKey = PlanKey(block: key, loops: loops.map(\.id), pool: pool.map(\.id), policy: events, cues: cues.filter { $0.key == key },
                               civilStart: civilStart)
@@ -253,7 +264,7 @@ public struct PlaybackPlanner: Sendable {
             let block = EventBlock(rate: rate.value, loops: loops, passes: order,
                                length: loops.reduce(0) { $0 + $1.frameCount } * cycles, pool: pool, policy: events,
                                clock: { clock(number, Double($0) / rate.value) }, random: { random($0, number, $1) },
-                               opener: opener(number), nextOpener: opener(number + 1))
+                               opener: opener(number), nextOpener: opener(number + 1), rareChance: rareChance)
             var plan = block.plan()
             for cue in cues where cue.key == key { plan = block.plan(plan, cue: cue.segment, now: cue.frame) ?? plan }
             return (block, plan)
@@ -359,6 +370,15 @@ public struct PlaybackPlanner: Sendable {
             let declared = all.filter { $0.id == fallback }
             pool = declared.isEmpty ? all : declared
         }
+
+        // A loop made for this sky or date comes before the general ones; one whose gate is shut waits while others can play.
+        let southern = WorldClock.isSouthern(latitude: catalog.location(id)?.latitude ?? 0)
+        let hour = Num.floorMod((Double(slot) + 0.5) * RouteSchedule.slotSeconds, 86_400) / 3600
+        func passes(_ s: Segment) -> Bool {
+            s.gate?.allows(date: date, hour: hour, southern: southern, calendar: events.calendar, birthday: events.birthday) ?? true
+        }
+        let special = pool.filter { !($0.gate?.isOpen ?? true) && passes($0) }, general = pool.filter { $0.gate?.isOpen ?? true }
+        if !special.isEmpty { pool = special } else if !general.isEmpty { pool = general }
 
         let shown = Set(pool.flatMap(\.weather))
         guard !shown.isEmpty else { return (pool, nil, band) }

@@ -21,17 +21,19 @@ public enum EventRarity: String, Codable, Sendable, CaseIterable {
 
 /// Dates that a picture belongs to. Only the Mac's own date is used.
 public enum Occasion: String, Codable, Sendable, CaseIterable {
-    case halloween, holidays, meteors, birthday
+    case halloween, holidays, meteors, birthday, solstice
     case newYear = "new-year"
+    /// The quarter hour after midnight of 1 January, on the Mac's own clock.
+    case fireworks = "new-year-fireworks"
 
-    func includes(_ d: CivilDate, hour: Double, birthday: Birthday?) -> Bool {
+    func includes(_ d: CivilDate, hour: Double, birthday: Birthday?, southern: Bool = false) -> Bool {
         switch self {
+        case .solstice: return WorldClock.solstice(date: d, southern: southern).isSolstice
+        case .fireworks: return d.month == 1 && d.day == 1 && hour < 0.25
         case .halloween: return d.month == 10 && d.day >= 24
         case .holidays: return d.month == 12 && (10...26).contains(d.day)
         case .newYear: return (d.month == 12 && d.day == 31 && hour >= 18) || (d.month == 1 && d.day == 1 && hour < 2)
-        // Quadrantids, Perseids and Geminids.
-        case .meteors: return (d.month == 1 && (3...4).contains(d.day)) || (d.month == 8 && (11...13).contains(d.day))
-            || (d.month == 12 && (13...14).contains(d.day))
+        case .meteors: return WorldClock.meteorShower(on: d) != nil
         case .birthday: return birthday.map { $0.month == d.month && $0.day == d.day } ?? false
         }
     }
@@ -44,6 +46,39 @@ public struct HourRange: Hashable, Codable, Sendable {
     public init(from: Double, to: Double) { self.from = from; self.to = to }
     public func contains(_ hour: Double) -> Bool { from < to ? hour >= from && hour < to : hour >= from || hour < to }
     var isValid: Bool { (0...24).contains(from) && (0...24).contains(to) && from != to }
+}
+
+/// A sound that belongs to an event. `name` is a one-shot layer of Audio/manifest.json.
+public struct EventSound: Hashable, Codable, Sendable {
+    public static let speedOfSound = 343.0
+
+    public var name: String
+    /// Metres from the car to the source. Sets the level and adds the time sound needs to arrive.
+    public var distance: Double
+    /// Seconds from the event's first frame to the moment the source makes the sound.
+    public var delay: Double
+    /// Extra level, 1 is as authored.
+    public var gain: Double
+
+    public init(name: String, distance: Double = 0, delay: Double = 0, gain: Double = 1) {
+        self.name = name; self.distance = distance; self.delay = delay; self.gain = gain
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(name: try c.decode(String.self, forKey: .name), distance: try c.decodeIfPresent(Double.self, forKey: .distance) ?? 0,
+                  delay: try c.decodeIfPresent(Double.self, forKey: .delay) ?? 0, gain: try c.decodeIfPresent(Double.self, forKey: .gain) ?? 1)
+    }
+
+    /// Seconds after the event's first frame at which it is heard at the car.
+    public var heardAfter: Double { delay + distance / Self.speedOfSound }
+    /// Level at the car: full within 30 m, then falling with the square root of distance so far sounds stay audible.
+    public var level: Double { gain * (30 / max(30, distance)).squareRoot() }
+
+    var isValid: Bool {
+        !name.isEmpty && name.count <= 64 && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+            && (0...20_000).contains(distance) && (0...60).contains(delay) && gain > 0 && gain <= 2
+    }
 }
 
 /// Pixels of the delivered loop picture, origin top left.
@@ -81,11 +116,28 @@ public struct EventSpec: Hashable, Codable, Sendable {
     /// Own probability at every opportunity, in place of the share of its rarity.
     public var chance: Double?
     public var occasion: Occasion?
+    /// Moon phases the picture shows; empty means any.
+    public var moon: [MoonPhase]
+    /// Seasons at the place itself, so June is winter south of the equator; empty means any.
+    public var seasons: [Season]
+    /// Chain: seeing this event stores this name on the Mac.
+    public var unlocks: String?
+    /// Chain: shown only when the event that `unlocks` this name was seen at another place within `requiresWithin` hours.
+    public var requires: String?
+    public var requiresWithin: Double?
+    /// The place's one secret: legendary unless stated, and at most once in 30 days.
+    public var secret: Bool
+    public var sound: EventSound?
 
     public init(form: EventForm, loop: String, kind: EventKind = .ordinary, rarity: EventRarity? = nil, tags: [String] = [],
                 exitFrame: Int? = nil, rejoinFrame: Int? = nil, f0: Int? = nil, f1: Int? = nil, rect: PixelRect? = nil, feather: Int? = nil,
-                hours: HourRange? = nil, months: [Int] = [], minimumGap: Double = 0, chance: Double? = nil, occasion: Occasion? = nil) {
-        self.form = form; self.loop = loop; self.kind = kind; self.rarity = rarity ?? (kind == .rare ? .rare : .common); self.tags = tags
+                hours: HourRange? = nil, months: [Int] = [], minimumGap: Double = 0, chance: Double? = nil, occasion: Occasion? = nil,
+                moon: [MoonPhase] = [], seasons: [Season] = [], unlocks: String? = nil, requires: String? = nil, requiresWithin: Double? = nil,
+                secret: Bool = false, sound: EventSound? = nil) {
+        self.form = form; self.loop = loop; self.kind = kind
+        self.rarity = rarity ?? (secret ? .legendary : kind == .rare ? .rare : .common); self.tags = tags
+        self.moon = moon; self.seasons = seasons; self.unlocks = unlocks; self.requires = requires; self.requiresWithin = requiresWithin
+        self.secret = secret; self.sound = sound
         self.exitFrame = exitFrame; self.rejoinFrame = rejoinFrame; self.f0 = f0; self.f1 = f1; self.rect = rect; self.feather = feather
         self.hours = hours; self.months = months; self.minimumGap = minimumGap; self.chance = chance; self.occasion = occasion
     }
@@ -97,11 +149,19 @@ public struct EventSpec: Hashable, Codable, Sendable {
                   kind: try maybe(.kind) ?? .ordinary, rarity: try maybe(.rarity), tags: try maybe(.tags) ?? [],
                   exitFrame: try maybe(.exitFrame), rejoinFrame: try maybe(.rejoinFrame), f0: try maybe(.f0), f1: try maybe(.f1),
                   rect: try maybe(.rect), feather: try maybe(.feather), hours: try maybe(.hours), months: try maybe(.months) ?? [],
-                  minimumGap: try maybe(.minimumGap) ?? 0, chance: try maybe(.chance), occasion: try maybe(.occasion))
+                  minimumGap: try maybe(.minimumGap) ?? 0, chance: try maybe(.chance), occasion: try maybe(.occasion),
+                  moon: try maybe(.moon) ?? [], seasons: try maybe(.seasons) ?? [], unlocks: try maybe(.unlocks), requires: try maybe(.requires),
+                  requiresWithin: try maybe(.requiresWithin), secret: try maybe(.secret) ?? false, sound: try maybe(.sound))
     }
 
     /// Rare and legendary events, and anything of kind rare: once per visit, well apart from each other.
-    public var isMajor: Bool { rarity.isMajor || kind == .rare }
+    /// A crash and a secret always count among them, whatever rarity the pack wrote.
+    public var isMajor: Bool { rarity.isMajor || kind == .rare || secret || isCrash }
+    public var isCrash: Bool { tags.contains("crash") }
+
+    /// Rare-event odds per opportunity for places whose pack states none. Only the three values that the location data in this
+    /// repository records from the brief (Locations/<slug>/events.json); every other place uses the rarity classes.
+    public static let briefRareChance: [String: Double] = ["iceland": 0.03, "swiss-alps": 0.04, "tokyo": 0.04]
 
     /// First loop frame concerned.
     var start: Int { (form == .branch ? exitFrame : f0) ?? 0 }
@@ -125,6 +185,10 @@ public struct EventSpec: Hashable, Codable, Sendable {
         if months.contains(where: { !(1...12).contains($0) }) { return "months are 1...12" }
         if !(minimumGap >= 0) || !minimumGap.isFinite { return "minimumGap must not be negative" }
         if let chance, !(chance > 0 && chance <= 1) { return "chance must be above 0 and at most 1" }
+        if let sound, !sound.isValid { return "sound needs a plain name, distance 0...20000 m, delay 0...60 s and gain up to 2" }
+        if let requiresWithin, !(requiresWithin > 0 && requiresWithin <= 72) { return "requiresWithin is 0...72 hours" }
+        if [unlocks, requires].contains(where: { $0?.isEmpty ?? false }) { return "unlocks and requires must not be empty" }
+        if let requires, requires == unlocks { return "an event cannot unlock itself" }
         switch form {
         case .branch:
             guard let exitFrame, let rejoinFrame, (0..<n).contains(exitFrame), (0..<n).contains(rejoinFrame) else {
@@ -192,7 +256,7 @@ struct EventBlock {
     static let clear = 12.0
     static let majorGap = 720.0
 
-    struct Clock { let date: CivilDate, hour: Double }
+    struct Clock { let date: CivilDate, hour: Double; var southern = false }
 
     let rate: Double
     let loops: [Segment]
@@ -207,6 +271,11 @@ struct EventBlock {
     /// Event that opens this block and the next one, so the last of one never equals the first of the other.
     let opener: String?
     let nextOpener: String?
+    /// Odds of a rare event whose pack states none; nil leaves it to the rarity classes.
+    var rareChance: Double?
+
+    static func odds(_ e: EventSpec, _ rareChance: Double?) -> Double? { e.chance ?? (e.rarity == .rare && !e.secret ? rareChance : nil) }
+    private func odds(_ e: EventSpec) -> Double? { Self.odds(e, rareChance) }
 
     private var first: Int { max(0, length - frames(RouteSchedule.slotSeconds)) + frames(RouteSchedule.arrivalJoinSeconds) }
     private var last: Int { length - frames(Self.clear) }
@@ -219,15 +288,18 @@ struct EventBlock {
         if e.kind == .spirited, !cue, !(5..<20).contains(now.hour) { return false }
         if let hours = e.hours, !hours.contains(now.hour) { return false }
         if !e.months.isEmpty, !e.months.contains(now.date.month) { return false }
-        if let o = e.occasion, !policy.calendar || !o.includes(now.date, hour: now.hour, birthday: policy.birthday) { return false }
+        if let o = e.occasion, !policy.calendar || !o.includes(now.date, hour: now.hour, birthday: policy.birthday, southern: now.southern) { return false }
+        if !e.moon.isEmpty, !e.moon.contains(WorldClock.moonPhase(date: now.date, hour: now.hour)) { return false }
+        if !e.seasons.isEmpty, !e.seasons.contains(WorldClock.season(date: now.date, southern: now.southern)) { return false }
         return true
     }
 
     /// Candidate that can stand on either side of a block boundary. Nil when there is no real choice.
-    static func opener(_ pool: [Segment], loops: [Segment], at clock: (Double) -> Clock, _ policy: EventPolicy, _ random: StableRandom) -> String? {
+    static func opener(_ pool: [Segment], loops: [Segment], at clock: (Double) -> Clock, _ policy: EventPolicy, _ random: StableRandom,
+                       rareChance: Double? = nil) -> String? {
         guard policy.occasional else { return nil }
         let free = pool.filter { s in
-            guard let e = s.event, !e.isMajor, e.chance == nil, let loop = loops.first(where: { $0.id == e.loop }) else { return false }
+            guard let e = s.event, !e.isMajor, odds(e, rareChance) == nil, let loop = loops.first(where: { $0.id == e.loop }) else { return false }
             return e.covered(loopFrames: loop.frameCount) == s.frameCount
                 && [60, 180, 360, 600].allSatisfy { allows(e, clock($0), policy) }
         }
@@ -294,7 +366,7 @@ struct EventBlock {
 
         while from + shortest < last {
             let wait = frames(ordinary.uniform(in: Self.gap)), pick = ordinary.uniform(), company = ordinary.uniform()
-            let tier = rare.uniform(), rolls = pool.map { $0.event!.chance == nil ? 1 : rare.uniform() }
+            let tier = rare.uniform(), rolls = pool.map { odds($0.event!) == nil ? 1 : rare.uniform() }
             let shifted = shift(list)
             let opening = list.isEmpty && opener != nil && from < first + frames(600)
 
@@ -311,7 +383,7 @@ struct EventBlock {
                           !list.contains(where: { $0.segment.id == s.id || ($0.spec.isMajor && p.start - $0.end < frames(Self.majorGap)) })
                     else { continue }
                 }
-                if e.tags.contains("crash"), list.contains(where: { $0.spec.tags.contains("crash") }) { continue }
+                if e.isCrash, list.contains(where: { $0.spec.isCrash }) { continue }
                 options.append((s, p, rolls[i]))
             }
             guard let chosen = choose(options, tier: tier, pick: pick, recent: Set(list.suffix(memory).map(\.segment.id))) else {
@@ -335,9 +407,9 @@ struct EventBlock {
     private func choose(_ options: [(segment: Segment, placed: PlacedEvent, roll: Double)], tier: Double, pick: Double,
                         recent: Set<String>) -> PlacedEvent? {
         // Events with their own chance come first, the least likely one leading.
-        let lucky = options.filter { o in o.segment.event!.chance.map { o.roll < $0 } ?? false }
-        if let o = lucky.min(by: { $0.segment.event!.chance! < $1.segment.event!.chance! }) { return o.placed }
-        let shared = options.filter { $0.segment.event!.chance == nil }
+        let lucky = options.filter { o in odds(o.segment.event!).map { o.roll < $0 } ?? false }
+        if let o = lucky.min(by: { odds($0.segment.event!)! < odds($1.segment.event!)! }) { return o.placed }
+        let shared = options.filter { odds($0.segment.event!) == nil }
         let fresh = shared.filter { !recent.contains($0.segment.id) }
         var edge = 0.0, wanted = EventRarity.common
         for r in EventRarity.allCases.reversed() {
@@ -358,10 +430,10 @@ struct EventBlock {
     private func companion(_ a: PlacedEvent, _ pool: [Segment], _ list: [PlacedEvent], _ shifted: Int, _ pick: Double) -> PlacedEvent? {
         let recent = Set(list.suffix(3).map(\.segment.id))
         let found = pool.compactMap { s -> PlacedEvent? in
-            guard let e = s.event, e.form == .patch, !e.isMajor, e.chance == nil, !recent.contains(s.id), !e.rect!.intersects(a.spec.rect!),
+            guard let e = s.event, e.form == .patch, !e.isMajor, odds(e) == nil, !recent.contains(s.id), !e.rect!.intersects(a.spec.rect!),
                   let p = place(s, after: a.start + 1, target: a.start + 1, until: a.end - 1, shift: shifted), p.end <= last,
                   Self.allows(e, clock(p.start), policy), !tooSoon(s, p.start, list),
-                  !(e.tags.contains("crash") && list.contains { $0.spec.tags.contains("crash") }) else { return nil }
+                  !(e.isCrash && list.contains { $0.spec.isCrash }) else { return nil }
             return p
         }
         return found.isEmpty ? nil : found[min(found.count - 1, Int(pick * Double(found.count)))]
