@@ -34,7 +34,7 @@ STOCK = {"A": ["tenement"] * 5 + ["prewar"] * 3 + ["warehouse"], "T": ["prewar"]
 
 
 def streets(col):
-    r = random.Random(47); kits = []
+    r = random.Random(47); kits = []; PLAIN.clear()
     c = SIDEWALK + H
     for tag, y0, y1, pool in (("A0", 208., J0 - c, "A"), ("A1", J0 + c, J1 - c, "A"), ("T1", J1 + c, J2 - c, "T"), ("T2", J2 + c, PORTAL - .4, "T")):
         for side in "RL":
@@ -44,7 +44,7 @@ def streets(col):
                 right = side == "R"
                 near, far = ("right", "left") if right else ("left", "right")       # sides as seen from the avenue
                 blank = {"back"} | ({near} if i or tag == "A0" else set()) | ({far} if i < len(run) - 1 or tag == "T2" else set())
-                kw = dict(width=round(w - .02, 2), floors=r.randint(*FLOORS[s]), lod=1, blank=tuple(sorted(blank)), lit=r.uniform(.75, 1.25), depth=20.)
+                kw = dict(width=round(w - .02, 2), floors=r.randint(*FLOORS[s]), lod=1, blank=tuple(sorted(blank)), lit=r.uniform(.8, 1.3), depth=20.)
                 if s == "prewar":
                     kw["ground"] = "lobby" if pool == "A" and r.random() < .5 else "shop"
                 elif s in ("warehouse", "glass_tower", "deco_tower"):
@@ -53,6 +53,8 @@ def streets(col):
                     kw["form"] = r.choice(("setback", "slab"))
                 if s in ("glass_tower", "deco_tower"):
                     kw["use"] = r.choice(("office", "hotel")); kw["depth"] = 24.
+                if s == "glass_tower":
+                    PLAIN.append((side, y, y + w))
                 k.add(s, (FR if right else FL, y + w / 2, .15), -math.pi / 2 if right else math.pi / 2, **kw)
             kits.append((k, True))
     for j, J in enumerate((J0, J1, J2)):                 # what can be seen down the cross streets
@@ -78,6 +80,43 @@ def streets(col):
                 p, d = l["pos"], l["dir"]; n += 1
                 light("shop", p, [a + 2 * b for a, b in zip(p, d)], (1., .66, .36) if n % 4 else (1., .84, .66), min(l["watts"], 110.) * (1.15 if l["kind"] == "shop_spill" else .8), (max(l["size"], .8), 1.6 if l["kind"] == "shop_spill" else 1.), 165, False, 85.)
     return kits
+
+
+PLAIN = []                                               # glass frontages that need dressing: (side, y0, y1)
+SHOPS_ = (("NORTHLIGHT", "GALLERY"), ("CORAL & PINE", "HOMEWARES"), ("THE READING ROOM", "BOOKS  PRINTS  MAPS"), ("ARGYLE", "MENSWEAR"), ("STARLING", "INSTRUMENTS"))
+
+
+def dress(col, i, side, y0, y1):
+    """Stone piers, a lettered fascia, display plinths and framed posters on a glass ground floor, all just proud of the pane."""
+    b = B(); s = 1 if side == "R" else -1; f = FR if side == "R" else FL; w = y1 - y0; n = max(2, round(w / 3.4)); p = w / n
+    X = lambda d0, d1: sorted((f - s * d0, f - s * d1))
+    for k in range(n + 1):
+        y = min(max(y0 + k * p, y0 + .28), y1 - .28); b.box((X(0, .22)[0], y - .26, .15), (X(0, .22)[1], y + .26, 4.5), "NY_StoneTrim", .03); b.box((X(0, .3)[0], y - .32, .15), (X(0, .3)[1], y + .32, .8), "NY_Stone", .03)
+    b.box((X(0, .34)[0], y0, 3.75), (X(0, .34)[1], y1, 4.7), "NY_BoardBack", .03); b.box((X(0, .42)[0], y0, 4.7), (X(0, .42)[1], y1, 4.86), "NY_Gold", .02)
+    a, c = SHOPS_[i % len(SHOPS_)]; yc = (y0 + y1) / 2
+    text(b, a, "Limelight", (f - s * .37, yc, 4.05), .5, "NY_Letter", -s * math.pi / 2, w * .6, depth=.02)
+    for q, t in ((y0 + p / 2, c), (y1 - p / 2, c)):
+        text(b, t, "Oswald", (f - s * .355, q, 4.12), .2, "NY_Letter", -s * math.pi / 2, p * .8)
+    for k in range(n):
+        y = y0 + (k + .5) * p; door = k == n // 2
+        b.box((X(.02, .07)[0], y - p / 2 + .28, .15 if not door else 2.55), (X(.02, .07)[1], y + p / 2 - .28, .62 if not door else 2.62), "TK_AluDark", .008)
+        for e in ((-.33, .33) if not door else (-.55, 0., .55)):
+            b.box((X(.02, .07)[0], y + e * p - .025 if not door else y + e - .03, .15), (X(.02, .07)[1], y + e * p + .025 if not door else y + e + .03, 3.75 if not door else 2.6), "TK_AluDark", .006)
+        b.box((X(.02, .07)[0], y - p / 2 + .28, 2.95), (X(.02, .07)[1], y + p / 2 - .28, 3.0), "TK_AluDark", .006)
+        if door:
+            continue
+        kind = ("rings", "petals", "deep", "dunes", "city", "waves")[(i * 2 + k) % 6]; m = "NY_Poster_" + kind
+        if m not in bpy.data.materials:
+            nk.led(m, art(kind), gain=.75)
+        if k % 2:                                       # framed poster
+            h = 1.7; v = [(f - s * .09, y + q * .62 * s, z) for q, z in ((1, .95), (-1, .95), (-1, .95 + h), (1, .95 + h))]
+            b.box((X(.03, .085)[0], y - .68, .89), (X(.03, .085)[1], y + .68, 1.01 + h), "TK_Black", .01); b.quad(*v, m, (.1, .0, .62, 1.))
+        else:                                           # stepped display with objects against the light
+            for q in range(5):
+                yy = y - .8 + q * .4; hh = .35 + .28 * ((q * 7 + i + k) % 4)
+                b.box((X(.02, .16)[0], yy - .15, .62), (X(.02, .16)[1], yy + .15, .62 + hh), "NY_Cart" if q % 2 else "TK_Wood", .01)
+                b.lathe([(0, 0), (.09, .0), (.13, .12), (.05, .26), (.065, .34), (0, .35)], ("NY_Red", "NY_Blue", "NY_Gold", "NY_White")[(q + k) % 4], (f - s * .12, yy, .62 + hh), 14)
+    b.obj(f"NY_Dress{i}", col)
 
 
 # ------------------------------------------------------------------------------------------------ LED pictures, drawn as arrays
@@ -221,6 +260,7 @@ def theatre(col):
         s = 1 if side == "R" else -1; f = FR if side == "R" else FL
         yaw = -s * (q - t); half = w / 2
         board(col, n, (f - s * (half * math.sin(t) + .75), y, z), w, h, yaw, kind, lines, turns=turns)
+    hotel(col, "L", 383.5, "HOTEL ALDERMAN"); hotel(col, "R", 285., "THE WINFIELD"); hotel(col, "L", 296., "CARLOW HOUSE")
     b = B()                                              # smaller neon on both walls
     for s_, font, side, y, z, hh, m in (("COCKTAILS", "Pacifico", "R", 377.8, 6.4, .85, Pk), ("HOTEL", "Bungee", "L", 380., 8., .8, Rr), ("24 HOURS", "Monoton", "L", 477., 6.4, .7, Bl), ("DANCING", "Monoton", "R", 475., 6.5, .8, A), ("SOUVENIRS", "Bungee", "R", 531., 5.2, .55, Bl), ("DINER", "Bungee", "L", 520., 6.2, .9, Rr), ("RECORDS", "Pacifico", "L", 548., 6.4, .8, W_)):
         s = 1 if side == "R" else -1; f = FR if side == "R" else FL; x = f - s * 1.15
@@ -229,6 +269,26 @@ def theatre(col):
         b.box((x - .98, y - .08, z - .2), (x + .98, y + .08, z + hh * .55 + .2), "NY_BoardBack", .03); b.box((min(x, f), y - .03, z + .1), (max(x, f), y + .03, z + .16), "TK_Galv", 0)
         text(b, s_, font, (f - s * .35, y + 3.6, z), hh, m, -s * q, 5.2, depth=.03)
     b.obj("NY_Neon", col)
+
+
+def hotel(col, side, y, name, L=3.2):
+    """Cloth entrance awning to the kerb on brass posts, with a lit underside, lettered valance, lanterns and planters."""
+    b = B(); s = 1 if side == "R" else -1; f = FR if side == "R" else FL; D = 4.3; n = 14; xo = f - s * D
+    P = [(L / 2 * math.cos(a), 2.75 + .62 * math.sin(a)) for a in np.linspace(math.pi, 0, n + 1)]
+    for p, q in zip(P, P[1:]):
+        V = [(f, y + p[0], p[1]), (xo, y + p[0], p[1]), (xo, y + q[0], q[1]), (f, y + q[0], q[1])]; b.add(V, [(0, 1, 2, 3)], "NY_Awning", smooth=True)
+    b.add([(xo, y + p[0], p[1]) for p in P], [tuple(range(n + 1))], "NY_Awning")
+    for e in (-1, 1):
+        b.quad((f, y + e * L / 2, 2.75), (xo, y + e * L / 2, 2.75), (xo, y + e * L / 2, 2.42), (f, y + e * L / 2, 2.42), "NY_Awning")
+        text(b, name, "Limelight", (f - s * D / 2, y + e * (L / 2 + .012), 2.49), .2, "NY_Gold", 0. if e < 0 else math.pi, D * .9)
+        b.lathe([(.05, .15), (.05, .2), (.028, .24), (.028, 2.75)], "NY_Gold", (xo + s * .12, y + e * (L / 2 - .08), 0), 14)
+        x = f - s * .55; b.box((x - .32, y + e * (L / 2 + .75) - .32, .15), (x + .32, y + e * (L / 2 + .75) + .32, .75), "TK_Black", .03)
+        b.lathe([(.05, .75), (.34, .95), (.36, 1.3), (.2, 1.62), (0, 1.75)], "TK_Leaf", (x, y + e * (L / 2 + .75), 0), 14)
+        b.lathe([(0, 2.5), (.09, 2.55), (.11, 2.85), (0, 3.)], "NY_Panel", (f - s * .2, y + e * (L / 2 + .35), 0), 10)
+    text(b, name, "Limelight", (xo - s * .015, y, 2.52), .26, "NY_Gold", -s * math.pi / 2, L * .92); b.box((min(xo, xo - s * .01), y - L / 2, 2.42), (max(xo, xo - s * .01), y + L / 2, 2.8), "NY_Awning", 0)
+    bulbs(b, [(xx, y, 3.2) for xx in np.arange(min(f, xo) + .4, max(f, xo), .6)], .05); b.box((min(f, xo), y - 1., .15), (max(f, xo), y + 1., .162), "NY_Awning", 0)
+    b.obj("NY_Hotel_" + name.split()[-1], col)
+    light("awning", (f - s * D / 2, y, 3.1), (f - s * D / 2, y, 0), (1., .72, .42), 95., (D * .7, 1.2), 170, False, 95.)
 
 
 # ------------------------------------------------------------------------------------------------ bridge
@@ -269,7 +329,7 @@ def anchorage(col):
     text(b, "RIVER TUNNEL", "Oswald", (CX, y - .53, 6.98), .46, "NY_SignText", 0., 7.6); text(b, "EASTBOUND  KEEP RIGHT", "Oswald", (CX, y - .53, 6.38), .28, "NY_SignText", 0., 7.6)
     b.obj("NY_Anchorage", col)
     for x, w in ((-30.9, 60.), (-17., 90.), (-9.4, 60.), (-.2, 60.), (7.4, 90.), (21.3, 60.)):   # grazing floodlights
-        light("flood", (x, y - 1.6, 8.9 if -13 < x < 3 else 2.), (x, y + .5, 14.5), (1., .74, .46), w, (1.2, .3), 130, False, 420.)
+        light("flood", (x, y - 1.6, 8.9 if -13 < x < 3 else 2.), (x, y + .5, 14.5), (1., .74, .46), w * 6., (1.2, .3), 130, False, 420.)
 
 
 def arch(cx, hw, z0, spring, n=14):
@@ -339,8 +399,11 @@ def far(col):
 
 
 def build(col):
-    k = streets(col); theatre(col); anchorage(col); bridge(col)
+    k = streets(col)
+    for i, q in enumerate(PLAIN):
+        dress(col, i, *q)
+    theatre(col); anchorage(col); bridge(col)
     return k
 
 
-nk.kit.LIB.update({"NY_SignGreen": lambda n: nk._G(n, (.005, .16, .07), .9, False), "NY_SignText": lambda n: nk._G(n, (.95, 1., .97), 2.2, False)})
+nk.kit.LIB.update({"NY_SignGreen": lambda n: nk._G(n, (.004, .13, .055), .55, False), "NY_SignText": lambda n: nk._G(n, (.95, 1., .97), 1.8, False)})

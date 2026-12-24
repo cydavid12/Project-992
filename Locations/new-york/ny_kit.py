@@ -44,8 +44,23 @@ def tint_glow(name, col, e, sample=False):
     return _G(name, col, e, sample)
 
 
+def marking(name, col):
+    """Thermoplastic with glass beads: scuffed along the wheel paths, still clearly readable when wet."""
+    m, k, bs = kit.new_mat(name); pos = k.pos()
+    a = k.ramp(k.math("ADD", k.noise(pos, 11., 7., .72), k.math("MULTIPLY", k.noise(pos, .7, 3.), .5)), .54, .64)
+    k.set(bs.inputs["Alpha"], a)
+    g = k.math("MULTIPLY", k.ramp(k.noise(k.vm("MULTIPLY", pos, (3., .15, 1.)), 1.5, 4.), .3, .7, .62, 1.), k.ramp(k.noise(pos, 30., 5., .7), .35, .6, .7, 1.))
+    k.set(bs.inputs["Base Color"], k.mix(1., col, k.grey(g), "MULTIPLY")); bs.inputs["Roughness"].default_value = .6
+    k.set(bs.inputs["Normal"], k.n("ShaderNodeBump", Strength=.6, Distance=.002, Height=k.noise(pos, 150., 2.)))
+    m["p992_wet"] = "paint_line"
+    return m
+
+
 LIB = {
-    "NY_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.3, gain=.62, nrm=1.8, rough=(.05, .95), grime=.9, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .52), agg=.0028),
+    "NY_Paint": lambda n: marking(n, (.86, .86, .83)),
+    "NY_PaintYellow": lambda n: marking(n, (.85, .48, .03)),
+    "NY_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.3, gain=.52, nrm=1.8, rough=(.05, .95), grime=.9, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .52), agg=.0028),
+    "NY_Patch": lambda n: _T(n, "asphalt_02", 1.9, sat=.3, gain=.42, nrm=1.4, grime=.8, streak=0., wet="asphalt", agg=.0030),
     "NY_Walk": lambda n: _T(n, "concrete_pavement", 2.6, tint=(.93, .95, 1.), sat=.35, gain=.55, grime=1., streak=0., wet="concrete", panel=(1.52, 1.52, .22)),
     "NY_Kerb": lambda n: _T(n, "granite_tile_03", 1.6, sat=.3, gain=.8, grime=.9, streak=.2, wet="concrete"),
     "NY_Steel": lambda n: _P(n, (.12, .115, .11), .45, .9, grime=.8, worn=.7),
@@ -71,13 +86,13 @@ LIB = {
     "NY_Umbrella": lambda n: _P(n, (.42, .06, .02), .75, grime=.4),
     "NY_Bulb": lambda n: _G(n, (1., .62, .28), 26., False),
     "NY_BulbCool": lambda n: _G(n, (1., .84, .62), 60., False),
-    "NY_Letter": lambda n: _G(n, (1., .90, .72), 7., False),
-    "NY_LetterRed": lambda n: _G(n, (1., .05, .03), 9., False),
-    "NY_LetterBlue": lambda n: _G(n, (.10, .35, 1.), 9., False),
-    "NY_LetterPink": lambda n: _G(n, (1., .10, .38), 9., False),
-    "NY_LetterAmber": lambda n: _G(n, (1., .48, .06), 9., False),
+    "NY_Letter": lambda n: _G(n, (1., .92, .78), 4., False),
+    "NY_LetterRed": lambda n: _G(n, (1., .05, .03), 4.5, False),
+    "NY_LetterBlue": lambda n: _G(n, (.10, .35, 1.), 4.5, False),
+    "NY_LetterPink": lambda n: _G(n, (1., .10, .38), 4.5, False),
+    "NY_LetterAmber": lambda n: _G(n, (1., .48, .06), 4.5, False),
     "NY_LetterDark": lambda n: _P(n, (.01, .01, .012), .5, grime=0.),
-    "NY_Panel": lambda n: _G(n, (1., .90, .74), 3.4, False),
+    "NY_Panel": lambda n: _G(n, (1., .90, .74), 1.5, False),
     "NY_Soffit": lambda n: _G(n, (1., .70, .38), 1.1, False),
     "NY_LampHead": lambda n: _G(n, (.88, .95, 1.), 60., False),
     "NY_TunnelLamp": lambda n: _G(n, (.93, .98, 1.), 16., False),

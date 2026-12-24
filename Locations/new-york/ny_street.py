@@ -45,7 +45,7 @@ def puddles(o, b):
     o.data.attributes.new("p992_puddle", "FLOAT", "POINT").data.foreach_set("value", val.astype("f"))
 
 
-def strip(b, x0, x1, y0, y1, mat="TK_RoadPaint", lift=.003):
+def strip(b, x0, x1, y0, y1, mat="NY_Paint", lift=.003):
     n = max(1, int((y1 - y0) / 1.5)); m = max(1, int((x1 - x0) / 1.5))
     zz = lambda x, y: FLAT(y) - (.03 * max(0., (x - 1.6) / 2.5) + .03 * max(0., (-5.4 - x) / 8.3) if UP <= y <= DOWN and KL <= x <= KR else .031 if UP < y < DOWN else 0.)
     b.grid(m, n, lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, zz(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v) + lift), mat)
@@ -53,7 +53,7 @@ def strip(b, x0, x1, y0, y1, mat="TK_RoadPaint", lift=.003):
 
 def lane_lines(b, y0, y1, dash=True):
     for x in (-.11, .11):
-        strip(b, plan.YELLOW + x - .05, plan.YELLOW + x + .05, y0, y1, "TK_RoadPaintYellow")
+        strip(b, plan.YELLOW + x - .05, plan.YELLOW + x + .05, y0, y1, "NY_PaintYellow")
     y = y0
     while y < y1 - 1:
         e = min(y1, y + 3.05) if dash else y1
@@ -63,7 +63,7 @@ def lane_lines(b, y0, y1, dash=True):
 
 
 def markings(col):
-    b = B(); P = "TK_RoadPaint"
+    b = B(); P = "NY_Paint"
     lane_lines(b, plan.EXIT, UP - 8, False); lane_lines(b, DOWN + 8, END, False)
     for a, c in ((UP - 8, JS[0] - 12.6), (JS[0] + 12.4, JS[1] - 12.4), (JS[1] + 12.4, JS[2] - 12.4), (JS[2] + 12.4, DOWN + 8)):
         lane_lines(b, a, c)
@@ -85,10 +85,10 @@ def markings(col):
         for s, x in ((1, 9.5), (-1, KL - 5.2)):
             strip(b, x - .3, x + .3, J - H + .2, J + H - .2, P)
     # utility cuts with sealed joints, steel plates, crack sealant
-    for _ in range(30):
+    for _ in range(22):
         x0, y0 = R.uniform(KL + .5, 2.), R.uniform(UP + 2, DOWN - 12); w, l = R.choice(((1.1, 5.), (1.6, 3.2), (.7, 11.), (2.2, 2.6), (.9, 7.)))
         x1 = min(x0 + w, KR - .4); y1 = y0 + l
-        strip(b, x0, x1, y0, y1, "TK_Patch", .0016)
+        strip(b, x0, x1, y0, y1, "NY_Patch", .0016)
         for a, c, d, e in ((x0 - .03, x0 + .03, y0, y1), (x1 - .03, x1 + .03, y0, y1), (x0, x1, y0 - .03, y0 + .03), (x0, x1, y1 - .03, y1 + .03)):
             strip(b, a, c, d, e, "TK_Seal", .0022)
     for x, y in ((-.7, 296.), (-3.9, 402.)):
@@ -168,7 +168,7 @@ def cuts(col):
             b.box((x + s * .17 - .02, y0, .82), (x + s * .17 + .02, y1, .85), "NY_PoleDark", 0)
             for y in np.arange(y0 + 5, y1 - 4, 9.):    # posts with globes
                 b.lathe([(.12, .68), (.10, .8), (.06, .9), (.045, 1.9), (.07, 1.95)], "NY_PoleDark", (x + s * .17, y, 0), 14)
-                b.lathe([(.0, 1.93), (.12, 1.99), (.165, 2.12), (.12, 2.25), (0, 2.3)], "NY_BulbCool" if False else "NY_Panel", (x + s * .17, y, 0), 16)
+                b.lathe([(.0, 1.93), (.12, 1.99), (.165, 2.12), (.12, 2.25), (0, 2.3)], "NY_Panel", (x + s * .17, y, 0), 16)
         yn, d = (y0, 1) if y0 == EXIT else (y1, -1)
     b.obj("NY_Cuts", col)
     for y0, y1, t in ((UP - .2, UP, 0), (DOWN, DOWN + .2, 1)):   # crash cushions at the wall noses
@@ -226,7 +226,7 @@ def tunnel(col, y0=MOUTH, y1=EXIT, lit=None, tag=""):
             z = FLAT(y) + 4.95
             b.box((x - .19, y - 1.1, z), (x + .19, y + 1.1, z + .15), "TK_Galv", .02)
             b.box((x - .15, y - 1.03, z - .012), (x + .15, y + 1.03, z + .002), "NY_TunnelLampCool" if cool else "NY_TunnelLamp", 0)
-            light("tunnel", (x, y, z - .04), (x, y, z - 3), (.76, .91, 1.) if cool else (1., .97, .88), 120., (.26, 2.), 165, True, 110., "tunnel" + tag)
+            light("tunnel", (x, y, z - .04), (x, y, z - 3), (.76, .91, 1.) if cool else (1., .97, .88), 120., (.26, 2.), 165, True, 175., "tunnel" + tag)
     d0, d1 = max(y0, MID + 2.), y1 - 3.                # riveted ducts, arrival side
     if d1 - d0 > 8:
         for x in (-11.2, 1.6):

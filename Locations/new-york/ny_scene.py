@@ -13,9 +13,9 @@ import apply, common, car_wet, weather_fx, wet_road, fog, lights
 import state as fxs
 
 LAP, MID, MOUTH, EXIT, FPS, N = plan.LAP, plan.MID, plan.MOUTH, plan.EXIT, plan.FPS, plan.FRAMES
-EV = float(os.environ.get("NY_EV", ".9"))
+EV = float(os.environ.get("NY_EV", "1.05"))
 HAZE = (.0190, .0200, .0235)
-WET = dict(wetness=.80, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
+WET = dict(wetness=.68, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
 
 
 def world():
@@ -143,8 +143,10 @@ class City:
             for o in [o for c in names if c in self.col for o in self.col[c].objects if o.type != "EMPTY"]:
                 m = o.matrix_world.copy(); q = o.copy(); q.parent = None; q.matrix_world = Matrix.Translation((0, shift, 0)) @ m
                 self.sc.collection.objects.link(q)
-                bb = [(q.matrix_world @ Vector(c)).y for c in o.bound_box] if o.type == "MESH" and len(o.data.polygons) else [m.translation.y + shift] * 2
-                small = max(o.dimensions) < 1.3 and len(o.data.polygons) > 0
+                v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v)
+                e = np.array(m); yy = v.reshape(-1, 3) @ e[1, :3] + e[1, 3] + shift; solid = len(o.data.polygons) > 0
+                bb = [float(yy.min()) - (0. if solid else 6.), float(yy.max()) + (0. if solid else 6.)]      # kit pieces are points that carry instances
+                small = solid and max(o.dimensions) < 1.3
                 q.name = f"{o.name}_{group}"; self.static.append((q, group, min(bb), max(bb), small))
         street_, tun = ["street"], ["tunnel"]
         add(street_, -LAP, "s0"); add(street_, 0., "s1")
@@ -170,7 +172,7 @@ class City:
         import lighting                                  # brake and tail glow on the wet road, shared with Tokyo
         self.lighting = lighting
         g = lighting.brake_glow(self.body)
-        for nm, col, w, size, at, aim in (("L", (.75, .87, 1.), 30., (1., 3.4), (-6.5, -7.5, 4.2), (-.3, -.4, .8)), ("R", (1., .66, .36), 26., (1., 3.0), (6.4, -6.5, 2.8), (.4, -.4, .8))):
+        for nm, col, w, size, at, aim in (("Top", (.86, .93, 1.), 60., (2.2, 4.), (0., -2.5, 6.5), (0., .2, .8)), ("L", (.75, .87, 1.), 75., (1., 3.4), (-6.5, -7.5, 4.2), (-.3, -.4, .8)), ("R", (1., .70, .42), 55., (1., 3.0), (6.4, -6.5, 2.8), (.4, -.4, .8))):
             q = bpy.data.lights.new("NY_Fill" + nm, "AREA"); q.shape, q.size, q.size_y, q.color, q.energy = "RECTANGLE", *size, col, w
             o = bpy.data.objects.new(q.name, q); c.objects.link(o); o.parent = self.ego
             o.matrix_local = lighting._aim(at, aim); o.visible_camera = False

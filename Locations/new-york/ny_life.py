@@ -87,7 +87,7 @@ def parked(col, lib):
     """Standing vehicles of the street set: kerb lanes, a bus at its stop, the cab the car has to pass. Returns those with flashing lamps."""
     r = np.random.default_rng(12); keep = []
     # (x, first, last) free kerb; hydrants, marquees, stacks and corners stay clear
-    no_r, no_l = ((292., 303.), (375., 386.), (392., 406.), (428., 455.), (521., 553.), (560., 700.)), ((316., 325.), (330., 340.), (346., 357.), (378., 428.), (465., 494.), (555., 700.))
+    no_r, no_l = ((292., 303.), (334., 356.), (375., 386.), (392., 406.), (428., 455.), (521., 553.), (560., 700.)), ((316., 325.), (330., 340.), (346., 357.), (378., 428.), (465., 494.), (555., 700.))
     for x, h, lo, hi, no in ((2.98, 0., 274., 556., no_r), (-12.58, math.pi, 276., 552., no_l)):
         y = lo
         while y < hi:
