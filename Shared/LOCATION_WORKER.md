@@ -29,3 +29,7 @@ Deliver a second still at street detail (10 to 30 m from the camera) to prove th
 - Tools/checkpoint.sh: set P992_COAUTHOR and P992_SESSION_URL to your own session's attribution.
 - Never leave tools, packages or downloads in the repository: `git status` before each checkpoint.
 - SCENE["weather"] words: broken-cloud clear dust heavy-rain mist overcast rain snow storm wet. SCENE["light"] words: day golden night twilight. Run `python3 Tools/prepare_scenes.py`: your place must say "ready". Events: Tools/SCENE_API.md (patch and branch); scenes with prepare() write spec.json for branch events.
+
+## Shared fixes on main since 22:35 UTC (merge main, then remove your workarounds)
+- Headlamps now light the road (dipped beam, set_state head=1): remove own beam lamps; check exposure where head=1 was already used.
+- road.Surface.frame() is finite past segment ends; no slit where a lane closes; bridges no longer trench distant land; ground-cover tint is stable over laps; far mountains smoother (24 s build); aurora has folded curtains; setup fetches all skies and scanned plants.
