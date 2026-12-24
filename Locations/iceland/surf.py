@@ -35,9 +35,9 @@ class Breakers:
         me.attributes.new("foam", "FLOAT", "POINT"); uv = me.attributes.new("sv", "FLOAT_VECTOR", "POINT"); self.uv = uv.name
         m = bpy.data.materials.new("P992_Ice_Surf"); m.use_nodes = True; t = m.node_tree; N = Nodes(t); b = t.nodes["Principled BSDF"]
         at_ = lambda q, o: N.new("Attribute", o, props=dict(attribute_name=q)); vec = at_("sv", 1)
-        n1 = N.new("TexNoise", 0, Vector=vec, Scale=1.0, Detail=7.0, Roughness=.66); n2 = N.new("TexVoronoi", 0, props=dict(feature="DISTANCE_TO_EDGE"), Vector=vec, Scale=2.3)
-        lace = N.m("ADD", N.m("MULTIPLY", n1, 1.0), N.m("MULTIPLY", N.step(.16, .0, n2), .16)); f = at_("foam", 2)
-        al = N.step(.0, .16, N.m("SUBTRACT", N.m("ADD", lace, N.m("MULTIPLY", f, .95)), 1.0))
+        n1 = N.new("TexNoise", 0, Vector=vec, Scale=.8, Detail=8.0, Roughness=.72); n2 = N.new("TexVoronoi", 0, props=dict(feature="DISTANCE_TO_EDGE"), Vector=vec, Scale=2.3)
+        lace = N.m("ADD", N.m("ADD", N.m("MULTIPLY", n1, 1.7), -.35), N.m("MULTIPLY", N.step(.16, .0, n2), .16)); f = at_("foam", 2)
+        al = N.step(.0, .11, N.m("SUBTRACT", N.m("ADD", lace, N.m("MULTIPLY", f, .95)), 1.0))
         t.links.new(al, b.inputs["Alpha"]); b.inputs["Base Color"].default_value = (.80, .83, .85, 1); b.inputs["Roughness"].default_value = .85
         t.links.new(N.new("Bump", 0, Height=n1, Distance=.25, Strength=.7), b.inputs["Normal"]); b.inputs["Subsurface Weight"].default_value = 0
         me.materials.append(m); self.ob = bpy.data.objects.new("P992_Ice_Surf", me); col.objects.link(self.ob); self.update(0.0)
@@ -55,7 +55,7 @@ class Breakers:
             h = 1.5 * size * grow * smooth(1.0, .45, life)
             # section from the foot of the front back over the crest into the trailing foam
             x = np.array([-1.4, -.9, -.35, .0, .35, .8, 1.5, 2.6, 4.2, 6.5, 9.5, 13, 17, 22]); y = np.array([.0, .16, .62, .95, 1.0, .86, .60, .36, .20, .10, .05, .03, .02, .0])
-            fo = np.array([.0, .78, .95, 1.0, .98, .84, .70, .62, .55, .48, .40, .30, .16, .0])
+            fo = np.array([.0, .78, .95, 1.0, .98, .80, .60, .50, .43, .37, .31, .24, .14, .0])
             off = d[:, None] + x[None] * (.8 + .5 * size[:, None]); u = self.w[:, None] + off
             P = self.at(np.repeat(self.s, NC), u.ravel()); P[:, 2] = L.SEA + .05 + (h[:, None] * y[None]).ravel() + .015 * k + .10 * np.clip(-off.ravel(), 0, 8)
             V.append(P); A.append(((br * grow * np.clip(.62 + .9 * size, 0, 1.15))[:, None] * fo[None]).ravel())

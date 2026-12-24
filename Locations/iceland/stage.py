@@ -90,8 +90,21 @@ class Scene:
         W.wetness(self.near, L.SEA, 1.7)
         self.near.build(self.col, "P992_Ice_Land", q, band=1500, laps=(-1, 2))
         self.near.ground_cover(self.col, "P992_Ice_Cover", width=17, stones=5, grass=16, laps=(-1, 1))
+        self._steady_random()
         self.far = self.near.far_ring(self.col, "P992_Ice_Far", L_.far_field(), 1500, (-1, 2))
         self.far.animation_data_clear()
+
+    def _steady_random(self):
+        """Plants and stones take their tint from Object Info > Random, which differs between lap copies. Use a hash of the place in the lap."""
+        st = self.step[:2]; lap = float(np.hypot(*st)); e = st / lap
+        for m in bpy.data.materials:
+            t = m.node_tree
+            for n in [n for n in (t.nodes if t else []) if n.type == "OBJECT_INFO" and n.outputs["Random"].links]:
+                N = air.Nodes(t); loc = n.outputs["Location"]
+                a = N.m("FRACT", N.new("VectorMath", 1, props=dict(operation="DOT_PRODUCT"), i0=loc, i1=(e[0] / lap, e[1] / lap, 0))); b = N.new("VectorMath", 1, props=dict(operation="DOT_PRODUCT"), i0=loc, i1=(-e[1], e[0], 0))
+                r = N.new("TexWhiteNoise", 0, Vector=N.new("CombineXYZ", 0, i0=N.m("ROUND", N.m("MULTIPLY", a, lap * 4)), i1=N.m("ROUND", N.m("MULTIPLY", b, 4.0)), i2=0.0))
+                for l in list(n.outputs["Random"].links):
+                    t.links.new(r, l.to_socket)
 
     def sea(self):
         import water as W
@@ -175,7 +188,7 @@ class Scene:
         lev = N.m("ADD", N.m("ADD", N.m("MULTIPLY", big, 1.7), N.m("MULTIPLY", fine, .55)), N.m("ADD", N.m("MULTIPLY", low, .30), N.m("MULTIPLY", grit, .22)))
         al = N.m("MULTIPLY", N.step(1.34, 1.72, lev), .72); t.links.new(al, b.inputs["Alpha"]); b.inputs["Base Color"].default_value = (.012, .013, .015, 1); b.inputs["Roughness"].default_value = .06; b.inputs["IOR"].default_value = 1.33
         t.links.new(N.new("Bump", 0, Height=N.new("TexNoise", 0, Vector=vec, Scale=5.0, Detail=2.0), Distance=.004, Strength=.25), b.inputs["Normal"])
-        me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Film", me); self.col.objects.link(o); o.visible_shadow = False; self._lap(o, (1,))
+        me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Film", me); self.col.objects.link(o); o.visible_shadow = False; self._lap(o, (-1, 1))
 
     def stacks(self):
         """Sea stacks off the headland and beyond the surf."""
@@ -221,9 +234,9 @@ class Scene:
         for i, (s, u, w, t) in enumerate(((840, -235, 105, 80), (905, -330, 80, 62), (560, -460, 110, 90), (380, -330, 70, 60))):
             p = self.at(s, u)[0]; p[2] = float(self.near.ground(p[0], p[1])) - .5; o = air.card(f"P992_Ice_Steam{i}", self.col, steam, w, t, p, yaw); self._lap(o)
         for i, (s, u, w, t) in enumerate(((790, -330, 520, 15), (910, -420, 640, 24), (600, -560, 700, 20), (872, -245, 400, 8))):
-            p = self.at(s, u)[0]; p[2] = max(0.0, float(self.near.ground(p[0], p[1]))) - 5; o = air.card(f"P992_Ice_Bank{i}", self.col, bank, w, t, p, yaw); self._lap(o)
+            p = self.at(s, u)[0]; p[2] = max(0.0, float(self.near.ground(p[0], p[1]))) - 1.5; o = air.card(f"P992_Ice_Bank{i}", self.col, bank, w, t, p, yaw); self._lap(o)
         self.far_banks = []
-        for i, (x, y, w, t) in enumerate(((-900, 2900, 3600, 60), (-300, 3300, 2600, 45))):
+        for i, (x, y, w, t) in enumerate(((-1100, 2950, 3400, 300), (650, 3150, 3000, 210), (-300, 3900, 2600, 330))):
             o = air.card(f"P992_Ice_FarBank{i}", self.col, bank, w, t, (x, y, -10), yaw); self.far_banks.append((o, np.array(o.location)))
 
     def gulls(self):
@@ -272,6 +285,8 @@ class Scene:
             self.breakers.update(tl)
         for m in self.clocks:
             m.node_tree.nodes["Clock"].outputs[0].default_value = tl / 60.0
+        if hasattr(self, "veil"):
+            x = min(1.0, max(0.0, (f - 6) / 60.0)); self.veil.node_tree.nodes["Veil"].outputs[0].default_value = 1 - x * x * (3 - 2 * x); self.veil_ob.hide_render = x >= 1
         d = self.step * (t / 60.0)
         self.far.location = (d[0], d[1], 0)
         if hasattr(self, "ice"):

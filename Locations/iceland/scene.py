@@ -4,7 +4,7 @@ import math
 import os
 import sys
 
-SCENE = {"api": 1, "weather": ["broken_cloud", "mist"], "light": ["dawn"], "samples": 64, "threshold": 0.015, "interpolate": True,
+SCENE = {"api": 1, "weather": ["broken-cloud", "mist", "wet"], "light": ["twilight"], "samples": 64, "threshold": 0.015, "interpolate": True,
          "movers_note": "two oncoming vehicles; the flock moves as one object"}
 
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -71,6 +71,12 @@ def build(sc):
     m = bpy.data.materials.new("P992_Ice_Dark"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0, 0, 0, 1)
     me = bpy.data.meshes.new("P992_Ice_Dark"); me.from_pydata([tuple(end + r * a + np.array([0, 0, b])) for a, b in ((-14, -4), (14, -4), (14, 14), (-14, 14))], [], [(0, 1, 2, 3)]); me.materials.append(m)
     sc.col.objects.link(bpy.data.objects.new("P992_Ice_Dark", me)); road_build.set_state(wet=.8)
+    if sc.clip == "arrival":      # the tube is straight, so the mouth would shine into the dark join: a veil 6 m inside it clears in the first two seconds
+        import air
+        v = bpy.data.materials.new("P992_Ice_Veil"); v.use_nodes = True; t = v.node_tree; t.nodes.clear(); N = air.Nodes(t); a = N.new("Value"); a.node.name = "Veil"
+        out = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(N.new("MixShader", 0, i0=a, i1=N.new("BsdfTransparent", 0), i2=N.new("Emission", 0, Color=(0, 0, 0, 1), Strength=0.0)), out.inputs[0])
+        q = bpy.data.meshes.new("P992_Ice_Veil"); q.from_pydata([tuple(mouth - d * 6 + r * x + np.array([0, 0, z])) for x, z in ((-9, -2), (9, -2), (9, 11), (-9, 11))], [], [(0, 1, 2, 3)]); q.materials.append(v)
+        sc.veil = v; sc.veil_ob = bpy.data.objects.new("P992_Ice_Veil", q); sc.col.objects.link(sc.veil_ob)
     sc.link = new; sc.link_problems = road.validate(surf)
     import sky_blender
     sky_blender.apply_haze([m for o in new.values() if o.type == "MESH" for m in o.data.materials])

@@ -59,9 +59,9 @@ def vapour_material(name, colour, kind, seed=0.0):
         a = N.m("MULTIPLY", N.step(-.12, .62, body), N.m("MULTIPLY", N.step(1.0, .30, y), N.step(.0, .02, y)))
         a = N.m("MULTIPLY", a, .88)
     else:
-        top = N.m("ADD", N.m("MULTIPLY", n, 1.1), -.08)
+        top = N.m("ADD", N.m("MULTIPLY", n, 1.5), -.05)
         a = N.m("MULTIPLY", N.step(.0, .5, N.m("SUBTRACT", top, y)), N.m("MULTIPLY", N.step(0, .16, x), N.step(1, .84, x)))
-        a = N.m("MULTIPLY", N.m("MULTIPLY", a, N.step(0, .22, y)), .85)
+        a = N.m("MULTIPLY", N.m("MULTIPLY", a, N.step(0, .12, y)), .72)
     em = N.new("Emission", 0, Color=(*colour, 1), Strength=1.0); tr = N.new("BsdfTransparent", 0)
     out = N.new("MixShader", 0, i0=a, i1=tr, i2=em)
     o = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(out, o.inputs[0])

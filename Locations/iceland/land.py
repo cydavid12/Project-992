@@ -82,6 +82,9 @@ def far_field(seed=21):
     # valley sides: they hold the ice edge everywhere, stand as broken ridges beside the lower tongue and pass into the ice cap above
     crest = np.clip(.62 + .75 * fbm(X / 1100, Y / 1100, 5, seed=seed + 3, ridged=True), .15, 1.3)
     side = zi - 120 + smooth(.80, 1.5, q) * (90 + 360 * crest * smooth(.02, .3, t) * smooth(1.0, .62, t)) - 900 * smooth(1.5, 3.6, q)
+    # ravines run down the flanks: ridged noise stretched along the fall line, deepest halfway down
+    rav = fbm(X / 520 + .6 * fbm(X / 900, Y / 900, 3, seed=seed + 6), Y / 1500, 4, seed=seed + 7, ridged=True); fine = fbm(X / 210, Y / 330, 3, seed=seed + 8, ridged=True)
+    side = side + smooth(1.0, 1.7, q) * ((rav - .45) * 330 + (fine - .45) * 95)
     f.z = np.maximum(f.z, np.where((q > .74) & (t > .012), side * smooth(.0, .05, t) - 300 * smooth(.03, .0, t), -1e3))
     return f
 
