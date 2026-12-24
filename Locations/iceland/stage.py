@@ -77,7 +77,7 @@ class Scene:
         sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .05
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 8, 2, 3, 6, 32; cy.volume_bounces = 2
         cy.sample_clamp_indirect, cy.caustics_reflective, cy.caustics_refractive = 6, False, False
-        cy.use_light_tree = True
+        cy.use_light_tree = True; cy.debug_use_compact_bvh = True
 
     # ------------------------------------------------------------ ground
     def road(self):
@@ -99,6 +99,9 @@ class Scene:
         self._steady_random()
         self.far = self.near.far_ring(self.col, "P992_Ice_Far", L_.far_field(), 1500, (-1, 2))
         self.far.animation_data_clear()
+        import bmesh                                              # the ring travels with the car, whose heading stays within 30 degrees: what lies behind is never seen
+        bm = bmesh.new(); bm.from_mesh(self.far.data); M = self.far.matrix_world
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (lambda c: c.y < 250 or abs(c.x) > 2.4 * (c.y + 400))(M @ f.calc_center_median())], context="FACES"); bm.to_mesh(self.far.data); bm.free()
 
     def _steady_random(self):
         """Plants and stones take their tint from Object Info > Random, which differs between lap copies. Use a hash of the place in the lap."""
@@ -177,7 +180,7 @@ class Scene:
     def cut(self):
         """The tunnel is cut into columnar basalt at both ends."""
         rock = basalt.rock_material(); self.cuts = [basalt.Cut(self.col, self.at, self.near, L.MOUTH, "P992_Ice_CutA", 1, 5, 48.0, True, rock)]
-        self.cuts.append(basalt.Cut(self.col, self.at, self.near, L.TUNNEL_END, "P992_Ice_CutB", -1, 23, 40.0, False, rock))
+        self.cuts.append(basalt.Cut(self.col, self.at, self.near, L.TUNNEL_END, "P992_Ice_CutB", -1, 23, 30.0, False, rock))
         for c in self.cuts:
             for o in c.obs:
                 self._lap(o, (1,))
@@ -285,7 +288,7 @@ class Scene:
         for kind, t_pass, s_pass, paint in (("suv", 27.0, 400.0, (.10, .115, .13)), ("coach", 57.0, 845.0, (.55, .56, .55))):
             # one vehicle per two laps of road: after 60 s each has moved two laps relative to the car
             for k in (-1, 0, 1):
-                o = lib.spawn(kind, name=f"P992_Ice_{kind}_{k + 1}", seed=5, lod=0, paint=paint, dirt=.6, wet=.5); o.set_lamps(head=1, tail=1)
+                o = lib.spawn(kind, name=f"P992_Ice_{kind}_{k + 1}", seed=5, lod=1, paint=paint, dirt=.6, wet=.5); o.set_lamps(head=1, tail=1)
                 self.cars.append((o, s_pass + v * t_pass + 2 * k * self.line.length, v, u))
 
     # ------------------------------------------------------------ the car
@@ -293,7 +296,7 @@ class Scene:
         import apply, car_weather, car_weather_drive
         body, col = car.load("draft" if self.quality == "draft" and not os.environ.get("P992_CAR_FINAL") else "final", track_dir)
         self.info = apply.apply(track_dir, self.clip, frame0=1, running=1)
-        self.weather = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, self.clip), "iceland", quality="draft" if self.quality == "draft" else "final", mouth=self.mouth_frame(track_dir)); base = self.weather.at
+        self.weather = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, self.clip), "iceland", quality="draft" if self.quality == "draft" else "final", mouth=self.mouth_frame(track_dir), layers=("film", "spray", "exhaust", "wipers", "wing", "lamps", "discs")); base = self.weather.at
         self.weather.at = lambda f, *a, **k: self.wetter(f, *base(f, *a, **k))
         self.cam = self.info["camera"]; self.cam.data.clip_end = 40000; self.body = body
         q = np.load(os.path.join(track_dir, "loop.npz")); cam = q["s"] - 6.8          # frames at which the camera passes the two mouths
@@ -324,14 +327,14 @@ class Scene:
         return state, a.with_(road_wet=min(1.0, a.road_wet * 1.75) * k)
 
     def adapt(self, f):
-        """Extra stops while the eyes are inside a tunnel, from 14 m before the mouth to 52 m inside (tunnel_mouth.exposure). The shared dark join
-        itself is shown at the outdoor setting, so that every departure meets the next arrival."""
-        import tunnel_mouth
+        """Extra stops while the eyes are inside a tunnel: they start to open where the cut closes in, 30 m before the mouth, and settle 50 m inside.
+        Same curve as tunnel_mouth.exposure with a longer lead, because the rock walls already take the light. The shared dark join itself is shown
+        at the outdoor setting, so that every departure meets the next arrival."""
         ss = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, (x - a) / (b - a))))
         if self.clip == "loop":
-            x = float(np.interp(f % 1800, *self.way)) % self.line.length; return float(tunnel_mouth.exposure(self.line, self.line.seg.tunnels[0], x, 0.0, L.EYES))
+            x = float(np.interp(f % 1800, *self.way)) % self.line.length; return L.EYES * ss(-30, 50, x - L.MOUTH) * ss(-22, 48, L.TUNNEL_END - x)
         x = float(np.interp(f, *self.way)); deep = (x - self.mouth_s) if self.clip == "departure" else (self.mouth_s - x)
-        return L.EYES * ss(-14, 52, deep) * ss(4, 46, abs(x - self.end_s))
+        return L.EYES * ss(*((-30, 50) if self.clip == "departure" else (-22, 48)), deep) * ss(4, 46, abs(x - self.end_s))
 
     def frame(self, f):
         F = f + 1; t = (f + self.offset) / 30.0; tl = t % 60.0
@@ -346,6 +349,12 @@ class Scene:
             w.update(o, tl)
         if hasattr(self, "breakers"):
             self.breakers.update(tl)
+        if self.clip == "departure" and hasattr(self, "link"):      # light at the far end: first the loop's own exit, then the Alps' daylight
+            import tunnel_build
+            c1, e1 = tunnel_build.OUTSIDE["alps"]; k = min(1.0, max(0.0, (f - 20) / 150.0)); k = k * k * (3 - 2 * k)
+            for n in bpy.data.materials["W992_TL_Outside_alps"].node_tree.nodes:
+                if n.type in ("EMISSION", "BSDF_PRINCIPLED"):
+                    q = ("Color", "Strength") if n.type == "EMISSION" else ("Emission Color", "Emission Strength"); n.inputs[q[0]].default_value = (*[a + (b - a) * k for a, b in zip((.62, .50, .46), c1)], 1); n.inputs[q[1]].default_value = .42 * (e1 / .42) ** k
         for m in self.clocks:
             m.node_tree.nodes["Clock"].outputs[0].default_value = tl / 60.0
         self.sc.view_settings.exposure = .05 + self.adapt(f)

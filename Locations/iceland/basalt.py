@@ -31,7 +31,8 @@ def crest(u, y, seed):
 def lean(u, y, z, seed):
     """Smooth sideways drift with height: columns fan out from a few centres and curve a little."""
     z = np.minimum(z, 11 + .25 * np.maximum(z - 11, 0))
-    a = .34 * np.sin(u / 7.5 + 1.8 * fbm(u / 24, y / 24, 2, seed=seed + 4) + .9) * smooth(3, 9, np.abs(u) + np.maximum(y, 0)); b = .20 * np.sin(y / 6.2 + 1.1 + np.sign(u))
+    a = (.34 if seed == 5 else .17) * np.sin(u / 7.5 + 1.8 * fbm(u / 24, y / 24, 2, seed=seed + 4) + .9) * smooth(3, 9, np.abs(u) + np.maximum(y, 0)); b = .20 * np.sin(y / 6.2 + 1.1 + np.sign(u))
+    a = np.where(a * np.sign(u) < 0, a * .3, a)                      # never far in over the road
     k = z + .035 * z * z
     return a * k * .62, b * k * .62
 
@@ -97,12 +98,12 @@ class Cut:
 
     def columns(self, reach, headwall):
         sd = self.seed; c, v = lattice(-34, 34, -reach, 11, sd); u, y = c.T; d = self.depth(u, y, headwall)
-        face = 5.2 + 1.5 * fbm(u / 5, y / 5, 2, seed=sd + 5); k = (d > 0) & (d < face); H = crest(u, y, sd)
+        face = 3.9 + 1.1 * fbm(u / 5, y / 5, 2, seed=sd + 5); k = (d > 0) & (d < face); H = crest(u, y, sd)
         # steps: whole clumps have come away, most of them at the front
         rnd = rand2(np.round(c[:, 0] * 97).astype(np.int64), np.round(c[:, 1] * 89).astype(np.int64), sd + 6); clump = .5 + .75 * fbm(u / 2.6, y / 2.6, 3, seed=sd + 7)
         fr = smooth(3.4, 0, d); keep = 1 - fr * smooth(.42, .72, clump + .22 * (rnd - .5)) * (.35 + .6 * rnd); H = H * keep + (rnd - .5) * (.5 + 1.1 * fr)
         upper = (d >= face) & (d < face + 9) & (fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10) > .16)                          # a second tier here and there, set back in the turf
-        cap = self.top(u, y, headwall); q = fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10); H = np.where(upper, cap + .25 + 2.3 * smooth(.16, .42, q) * (.55 + .45 * rnd), H); k |= upper
+        cap = self.top(u, y, headwall); q = fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10); H = np.where(upper, cap + .25 + 2.3 * smooth(.16, .42, q) * (.55 + .45 * rnd), H); k |= upper & (headwall | (y < -.6))
         lo = np.where(upper, cap - 1.5, np.minimum(self.land(u, y), 0) - .8)
         over = (np.abs(u) < HALF + .9) & (y > 0); lo = np.where(over & ~upper, np.maximum(lo, np.interp(np.abs(u), [0, 2, 3.6, 4.8, HALF, 6.4], [CROWN, CROWN - .35, CROWN - 1.4, CROWN - 2.7, 1.5, -1.0])), lo)
         k &= H > lo + .3; P, F, tint, cp = prisms(c[k], v[k], lo[k], H[k], sd, lambda a, b, z: lean(a, b, z * smooth(.5, 5, np.maximum(np.abs(a) - HALF, z - CROWN)), sd))
@@ -119,7 +120,7 @@ class Cut:
         g = .33; u = np.arange(-40, 40.01, g); y = np.arange(-reach - 2, 27 if headwall else .1, g); U, Y = np.meshgrid(u, y, indexing="ij"); d = self.depth(U, Y, headwall); Z = self.top(U, Y, headwall)
         lip = 1.5 + 1.3 * fbm(U / 1.8, Y / 1.8, 3, seed=self.seed + 12); Z = Z - 1.1 * smooth(lip + 1.0, lip, d) + .10 * fbm(U / .8, Y / .8, 3, seed=self.seed + 13)
         dx, dy = lean(U, Y, np.clip(Z, 0, 9) * smooth(7, 1, d), self.seed); n = len(y); i, j = np.meshgrid(np.arange(len(u) - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]
-        F = F[(d > lip).ravel()[F].all(1)]; F = F if self.k > 0 else F[:, ::-1]; e = np.hypot(*np.gradient(Z, g)); V = self.world(U + dx, Y + dy, Z)
+        F = F[((d > lip) & (headwall | (Y < -.8))).ravel()[F].all(1)]; F = F if self.k > 0 else F[:, ::-1]; e = np.hypot(*np.gradient(Z, g)); V = self.world(U + dx, Y + dy, Z)
         rk = smooth(.75, 1.5, e + .5 * fbm(U / 1.5, Y / 1.5, 3, seed=self.seed + 14)); gr = (1 - rk) * smooth(-.1, .35, fbm(U / 3, Y / 3, 3, seed=self.seed + 15))
         return T.MeshData(V.reshape(-1, 3), [F], {"rock": rk.ravel(), "grass": gr.ravel() * .6, "moss": ((1 - rk) - gr * .6).ravel()}).build(self.col, self.name + "_Turf", T.material("lava"))
 

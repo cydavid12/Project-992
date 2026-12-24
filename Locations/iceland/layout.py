@@ -62,7 +62,7 @@ COMMON = dict(traffic_side="right", shoulder={"left": .25, "right": .25}, speed_
 LANES = [{"id": "L1", "width": 3.3, "dir": -1, "use": .7}, {"id": "R1", "width": 3.3, "dir": 1, "use": .8}]
 
 
-LAMPS, EYES = 1.0, 1.15        # tunnel lamp scale; extra stops once the eyes have settled inside
+LAMPS, EYES = 1.0, 1.55        # tunnel lamp scale; extra stops once the eyes have settled inside
 
 
 def segment():

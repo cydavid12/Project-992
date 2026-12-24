@@ -39,7 +39,7 @@ def massif(x, y, p, w, seed):
     return z, snow, cliff, np.clip(1 - k / .5, 0, 1)
 
 
-def grid(na=1180, nr=250, az=(-66, 32), r=(2100, 15500)):
+def grid(na=1100, nr=220, az=(-66, 32), r=(2100, 15500)):
     a = np.radians(np.linspace(*az, na)); q = r[0] * (r[1] / r[0]) ** np.linspace(0, 1, nr); A, Q = np.meshgrid(a, q, indexing="ij"); return Q * np.sin(A), Q * np.cos(A), na, nr
 
 
@@ -64,7 +64,7 @@ def rock_material():
     t.links.new(N.new("Bump", 0, Height=N.m("ADD", N.m("MULTIPLY", n2, 1.0), N.m("MULTIPLY", bed, .5)), Distance=26.0, Strength=.9), b.inputs["Normal"]); return m
 
 
-def glacier(seed=31, na=760, nb=330):
+def glacier(seed=31, na=600, nb=250):
     """Ice tongue: ice fall high up, arched dirt bands below it, a dark medial moraine, crevasses across the steep parts and splayed at the edges, ragged snout."""
     x, y, w = L_.glacier_axis(na); t = np.linspace(0, 1, na) ** 1.25; ax, ay, aw = L_.glacier_axis(400); s = np.linspace(0, 1, 400); x, y, w = [np.interp(t, s, q) for q in (ax, ay, aw)]
     tx, ty = np.gradient(x), np.gradient(y); n = np.hypot(tx, ty); q = np.linspace(-1, 1, nb); Tt, Q = np.meshgrid(t, q, indexing="ij"); W = w[:, None]; ln = L_.glacier_len()

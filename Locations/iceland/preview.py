@@ -16,7 +16,7 @@ os.makedirs(out, exist_ok=True)
 if not os.path.exists(os.path.join(track, "track.json")):
     scene.prepare(track)
 t = time.time(); s = stage.Scene(clip, track, quality, parts); print("BUILD %.0f s" % (time.time() - t), s.mark.log, getattr(s, "link_problems", ""), flush=True)
-sc = bpy.context.scene
+sc = bpy.context.scene; print("RSS", [l.split()[1] for l in open("/proc/self/status") if l[:5] in ("VmRSS", "VmHWM")], flush=True)
 if os.environ.get("P992_MEM"):
     done = {}; tot = {}
     for o in sc.objects:
