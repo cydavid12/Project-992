@@ -186,7 +186,7 @@ class _NT:
         a = M("FLOOR", M("DIVIDE", self.lerp(side, p[0], p[1]), s))
         b = M("FLOOR", M("DIVIDE", self.lerp(M("MAXIMUM", side, end), p[1], p[2]), s))
         t = M("LESS_THAN", M("FLOORED_MODULO", M("ADD", a, b), 4.), 2.)
-        return self.mixc(t, (.007, .007, .008), (.030, .030, .033))
+        return self.mixc(t, (.011, .011, .012), (.025, .025, .027))
 
     def side_turn(self):
         right = self.math("GREATER_THAN", self.xyz(self.obj())[0], 0.)
@@ -322,10 +322,10 @@ def material(name):
     elif name == "TailLens":
         z = nt.xyz(nt.obj())[2]
         pat = nt.math("ADD", .65, nt.math("MULTIPLY", nt.math("SINE", nt.math("MULTIPLY", z, 900.)), .35))
-        st = nt.math("MULTIPLY", nt.math("ADD", nt.math("MULTIPLY", A("tail"), 3.), nt.math("MULTIPLY", A("brake"), 13.)), pat)
-        nt.surf((.16, .004, .004), .08, coat=1., emit=(1., .025, .01), strength=st)
+        st = nt.math("MULTIPLY", nt.math("ADD", nt.math("MULTIPLY", A("tail"), 2.4), nt.math("MULTIPLY", A("brake"), 7.)), pat)
+        nt.surf((.16, .004, .004), .08, coat=1., emit=(1., .012, .004), strength=st)
     elif name == "BrakeEmit":
-        nt.surf((.16, .004, .004), .08, coat=1., emit=(1., .025, .01), strength=nt.math("MULTIPLY", A("brake"), 16.))
+        nt.surf((.16, .004, .004), .08, coat=1., emit=(1., .012, .004), strength=nt.math("MULTIPLY", A("brake"), 9.))
     elif name == "TurnLens":
         nt.surf((.45, .16, .01), .08, coat=1., emit=(1., .36, .01), strength=nt.math("MULTIPLY", nt.side_turn(), 20.))
     elif name == "ReverseLens":

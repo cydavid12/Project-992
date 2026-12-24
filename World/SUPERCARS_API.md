@@ -1,7 +1,7 @@
-# World supercars API (lib/supercars)
-Five **original** exotic cars for passing/convoy events. No real marque, badge, model name or film/game vehicle is reproduced; plates carry random characters in no real format. Metres, radians, linear colour, Z up, +Y forward, +X right. Origin of every car: road surface under the rear axle centre (CONTRACT.md).
+# World supercars API (lib/supercars2)
+Five **original** exotic cars for passing, convoy and crash events. No real marque, badge, model name or film/game vehicle; plates carry random characters. Metres, radians, linear colour, Z up, +Y forward, +X right. Origin: road surface under the rear axle centre (CONTRACT.md).
 
-Files (all in `World/`): `supercars.py` (Blender: materials, rig, `build`), `supercars_designs.py` (the five designs), `supercars_parts.py` (wheels, brakes, cabin, driver, wing), `supercars_geo.py` (mesh kernel), `supercars_sheet.py` (previews, measurements, sheet). The last three plus the designs are numpy only.
+Files in `World/`: `supercars.py` (Blender: materials, rig, `build`, damage, `SpinOut`); numpy only: `supercars_modern.py` (wedge, hyper, gt, roadster), `supercars_designs.py` (classic, drawing helpers, cache), `supercars_body.py` (feature-line body kernel), `supercars_trim.py` (wheels, seats, driver, mirrors), `supercars_parts.py` (classic's parts), `supercars_geo.py` (mesh kernel), `supercars_damage.py`; `supercars_sheet.py` (previews), `supercars_check.py` (checks).
 
 ## Use
 ```python
@@ -12,31 +12,31 @@ root.location, root.rotation_euler.z = (x, y, z), heading        # heading 0 = +
 pose(distance=d, steer=0.04, wing=0.0, brake=1, turn_l=supercars.blink(t), frame=f)   # per frame; frame= keyframes it
 supercars.remove(root)                                           # objects only; shared meshes stay
 ```
-`build(design, colour=None, finish="clean", lamps="day", lod=0, name=None, collection=None, seed=0, beams=False, metal=None) -> (root, pose)`
-- `design`: `wedge` (low mid-engine wedge), `gt` (long-nose front-engine GT), `roadster` (open two-seater), `hyper` (hypercar, active rear wing), `classic` (1960s-style racer, yellow headlamps, wire wheels, stripes and number disc). `supercars.DESIGNS`.
-- `colour`: a name in `supercars.COLOURS` (red yellow orange lime green navy sky silver graphite white black purple gold burgundy cream) or linear `(r, g, b)`; `None` picks one of the design's five by `seed`. `metal=0..1` overrides the metallic share.
-- `finish`: `clean`, `wet` (beads, glossier), `dusty` (film on upward faces and the lower body) or `(wet, dust)` in 0..1.
-- `lamps`: `off`, `day` (running lights), `night` (dipped beam, tail, dim running lights) or a dict of channels. `beams=True` adds two real spot lights (use for the nearest car only).
-- `lod`: 0 close (5-30 m), 1 distant (looks the same from about 35 m). Pick one per shot.
-- `seed` also picks one of eight plates.
+`build(design, colour=None, finish="clean", lamps="day", lod=0, name=None, collection=None, seed=0, beams=False, metal=None, paint="gloss", damage=None) -> (root, pose)`
+- `design`: `wedge` (mid-engine wedge), `hyper` (hypercar, active rear wing), `gt` (front-engine fastback), `roadster` (open two-seater), `classic` (1960s-style racer, unchanged). `supercars.DESIGNS`.
+- `colour`: a name in `supercars.COLOURS` or linear `(r, g, b)`; `None` picks one of the design's five by `seed`. `metal=0..1`: 0 solid, 1 metallic. `paint`: `gloss`, `satin`, `carbon` (whole body in exposed twill).
+- `finish`: `clean`, `wet` (beads on top, runs on the sides), `dusty`, `dirty` (road film behind the wheels, on sills and tail), `wetdirty`, or `(wet, dust[, dirt])` in 0..1.
+- `lamps`: `off`, `day`, `night` or a dict of channels. `beams=True` adds two real spot lights (nearest car only).
+- `lod`: 0 close (5-30 m), 1 from about 35 m. `seed` also picks one of eight plates.
 
-`pose(distance=None, steer=None, wing=None, lamps=None, frame=None, beam_power=900, **channels)`
-- `distance`: metres travelled (wheel spin; front and rear radii differ). `steer`: front wheel angle, + = left. `wing`: 0 stowed .. 1 air brake (`hyper` only; raises 15 cm and tilts 3-46 degrees; ignored elsewhere).
-- Channels 0..1: `head drl tail brake turn_l turn_r reverse`. Front indicators are the running-light blades switching to amber (round amber lamps on `classic`). `supercars.blink(t)` gives 1.5 Hz.
-- Only arguments you pass change. With `frame=`, wheel, steering, wing, lamp and beam values are keyframed (linear).
+`pose(distance=None, steer=None, wing=None, lamps=None, frame=None, beam_power=900, hazard=None, **channels)`
+- `distance` metres travelled, `steer` + = left, `wing` 0..1 (`hyper` only). Channels 0..1: `head drl tail brake turn_l turn_r reverse`.
+- `hazard=<frame number>` flashes both indicators at 1.5 Hz (30 fps); `hazard=False` stops. Only arguments you pass change; `frame=` keyframes them.
+
+## Crash (modern designs only)
+- `build(..., damage="FL")` or `supercars.set_damage(root, "FL")`, corners `FL FR RL RR`, `None` repairs: crumpled corner, scraped paint, cracked and dead lamp, torn trim on the road, flat tyre, car leaning on it. The driver is hidden (occupants are never shown). Not keyframed: call it for the frame you render.
+- `supercars.SpinOut(root, event="spin_wet", side=1, at=(0,0,0), heading=0, t0=0, fps=30).pose(frame)`: motion, damage at the hit, brake and hazard lamps from the `World/incidents.py` simulation; depends on the frame number only.
+- Full scene with smoke, marks and debris:
+```python
+e = incidents.plan("spin_wet"); e.cars["car"]["damage"] = False          # use our damage, not the generic crumple
+s = incidents.build(e, cars={"car": root}, on_lamps=supercars.on_lamps, t0=t0)
+spin = supercars.SpinOut(root, e, place=False, t0=t0)
+s.pose(frame); spin.pose(frame)                                          # in this order, before each frame
+```
 
 ## Rig and instancing
-`root` (empty) > `<name>_body` (shell, glass, lamps, cabin, driver, mirrors), `<name>_hub_{FL,FR,RL,RR}` (steer about Z; left hubs are mirrored) > `wheel_*` (spins about X) and `caliper_*`, `<name>_wing_hinge` > `wing`. `root["sc_design"]`, `root["sc_lod"]`; `supercars.meshes(design, lod)[1]` gives hub positions, radii, size, wing and lamp positions.
-Meshes (`SC_<design>_L<lod>_<part>`) and materials (`SC_<name>`) are shared by all cars of a design and LOD. Colour, finish, lamp and plate values are object custom properties (`paint paint2 metal accent interior lampcol wet dust plate` and the channels) read by the shaders, so instances differ without copying data. Generated meshes are cached in `cache/supercars/*.npz` (safe to delete).
+`root` (empty) > `<name>_body` > `cabin`, `driver`, `wing_hinge` > `wing`; `<name>_hub_{FL,FR,RL,RR}` (steer about Z; left hubs mirrored) > `wheel_*` (spins about X), `caliper_*`. `supercars.meshes(design, lod)[1]`: hubs, radii, size, wing and lamp positions. Meshes (`SC_<design>_L<lod>_<part>`) and materials (`SC_<name>`) are shared; colour, weather and lamps are object properties. Generated meshes are cached in `cache/supercars/*.npz` (safe to delete).
 
 ## Check
-`Tools/bl heavy World/supercars_sheet.py -- shots <dir> wedge:rear:night:purple:wet:800x450:48` (views front rear side blur far; add `:1` for the distant version), `-- measure <design>`, `python3 World/supercars_sheet.py compose <dir> <out.jpg>`, `python3 World/supercars_designs.py` (sizes, no Blender).
+`Tools/bl light World/supercars_check.py -- wedge` (one design per call). Previews: `Tools/bl heavy World/supercars_sheet.py -- shots <dir> wedge:front:strip:silver:clean:800x450:20`; options in that file's header.
 
-## Report (2026-12-24)
-Sheet: `Handoff/renders/supercars/supercars_sheet.jpg` (15 panels, 800x450, 72 samples, 27-48 s each on 4 cores).
-
-**Works:** five distinct designs with real proportions (4.16-4.77 m long); smooth analytic-normal surfaces; cut panel gaps; glass with cabin and driver; wheels, discs, calipers; day/night lamps, brake, indicators, beams; wet and dusty; 15 colours; wheel/steer/wing/lamp pose with keyframes; motion blur (one two-frame test); distant version matches at 40 m.
-
-**Measured:** close 185k-292k triangles, distant 51k-81k. Render peak +102 to +142 MB for the first car (process RSS; classic lowest, wedge highest), about +16-22 MB per further instance. Generation 3.1-7.7 s once (then cached), load 0.8 s.
-
-**Wrong or weak:** they read as good concept renders, not photographs. Headlamps are the weakest part (GT night lamp is a glare blob; hypercar blade odd). GT and wedge noses are plain. No wipers, door handles, tyre lettering or front plates. Plate characters blocky. Wet beads barely visible on paint, coarse on glass. Dust is a soft film, no splash pattern. Driver is a mannequin. Tiny dark dots near some rear corners. Largest still viewed was 1200 px; never tested at 2560, in a location, or in a moving clip.
