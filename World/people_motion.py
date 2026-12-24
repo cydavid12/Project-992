@@ -10,7 +10,7 @@ BONES = ("pelvis", "spine", "chest", "neck", "head",
          "uarm_R", "farm_R", "hand_R", "uarm_L", "farm_L", "hand_L",
          "thigh_R", "shin_R", "foot_R", "toe_R", "thigh_L", "shin_L", "foot_L", "toe_L", "prop")
 SIDES = (("R", 1.0), ("L", -1.0))
-ARM_REST = np.radians(35)
+ARM_REST = np.radians(24)
 WALK_RATIO = 0.0064 * 60          # step length / cadence, m*s; near constant across human walking
 STANCE = 0.62                     # fraction of a stride each foot is on the ground
 
@@ -24,7 +24,7 @@ def skeleton(v):
          "neck": (0, -.014*H, (.815 if child else .832)*H), "head": (0, -.004*H, (.850 if child else .872)*H)}
     d = lambda s: np.array([s*np.sin(ARM_REST), 0, -np.cos(ARM_REST)])
     for n, s in SIDES:
-        a = np.array([s*.106*sh, -.010*H, (.795 if child else .808)*H])
+        a = np.array([s*.099*sh, -.012*H, (.782 if child else .798)*H])
         e = a + d(s)*.172*H; w = e + d(s)*.148*H
         J.update({f"uarm_{n}": a, f"farm_{n}": e, f"hand_{n}": w})
         x = s*.050*H
@@ -147,6 +147,12 @@ def idle_actor(variant, pos, heading, pose="wait", phase0=0.):
 LOOP = 60.                        # seconds; all idle motion repeats with this period
 
 
+def habits(v):
+    """How this person moves: the same skeleton walks differently from seed to seed."""
+    r = np.random.default_rng([v["seed"], 77]); u = r.uniform; f = v["fem"]
+    return dict(arm=u(.65, 1.30), left=u(.75, 1.15), lean=u(-1.5, 2.5), head=u(-3, 7), toe=u(1, 11)-3*f, width=u(.72, 1.25)-.22*f, elbow=u(6, 22), hip=u(.75, 1.2)+.45*f, turn=u(.75, 1.3), nod=u(.5, 1.5), out=u(-1.5, 3.5))
+
+
 # ---------- pose evaluation ----------
 PLANT = .40*STANCE                # body travel (strides) from heel strike until it is over the foot
 START = .75                       # phase of standing feet: right foot loaded, left foot about to lift
@@ -161,7 +167,8 @@ def feet(actor, t, S):
     phi = start + s/stride
     end = actor["length"]/stride if actor["ramp_out"] else np.inf
     ha, heel, ball = S["foot_R"][2], -.034*H, .078*H
-    halfw, toe_out = (.040*H, np.radians(6)) if moving else (.062*H, np.radians(11))
+    g_ = habits(actor["variant"])
+    halfw, toe_out = (.034*H*g_["width"], np.radians(g_["toe"])) if moving else (.060*H*(.8+.3*g_["width"]), np.radians(8+g_["toe"]))
     out = {}
     for name, side in SIDES:
         base = 0. if name == "L" else .5
@@ -251,7 +258,10 @@ def wander(t, seed, period):
 def evaluate(actor, t):
     """World pose at times t: {'J':{bone:[T,3]}, 'R':{bone:[T,3,3]}, 'reach':[T], 'contact':...}"""
     t = np.atleast_1d(np.asarray(t, float)); var = actor["variant"]; S = var["_skel"] = skeleton(var)
-    H, seed, pose = var["height"], var["seed"], actor["pose"]
+    if actor.get("ride"):
+        import people_ride
+        return people_ride.evaluate(actor, t)
+    H, seed, pose = var["height"], var["seed"], actor["pose"]; g = habits(var); mate = actor.get("mate", 0.)
     ft, phi, s, sp = feet(actor, t, S)
     root, head = path_at(actor, s)
     dt = float(np.median(np.diff(t))) if len(t) > 1 else 1/60
@@ -266,10 +276,10 @@ def evaluate(actor, t):
     B = rz(head)                                                       # travel frame
     right, fwd = B[..., :, 0], B[..., :, 1]
     # Left stance is centred near phase .31, so the body sways left (-X) there.
-    sway = -.013*H*w*np.sin(2*np.pi*(phi-.06)) + .024*H*shift
-    turn = np.radians(5.5)*vf*w*c1*1.0                                 # left strike: left hip leads
-    lst = -np.radians(3.2)*w*np.sin(2*np.pi*(phi-.06)) + np.radians(3.5)*shift
-    lean = np.radians(2.0 + 2.5*vf)*w + np.radians(9)*age
+    sway = -.013*H*w*np.sin(2*np.pi*(phi-.06)) + .030*H*shift
+    turn = np.radians(6.0)*vf*w*c1*g["turn"]                                 # left strike: left hip leads
+    lst = -np.radians(3.4)*g["hip"]*w*np.sin(2*np.pi*(phi-.06)) + np.radians(4.8)*shift
+    lean = np.radians(1.5 + 2.0*vf + g["lean"])*w + np.radians(9)*age + np.radians(9 if pose == "poles" else 0)
     PR = B @ rz(-turn) @ ry(-lst) @ rx(-lean*.35)
     hipoff = {n: S[f"thigh_{n}"]-S["pelvis"] for n, _ in SIDES}
     l1, l2 = S["thigh_R"][2]-S["shin_R"][2], S["shin_R"][2]-S["foot_R"][2]
@@ -298,27 +308,30 @@ def evaluate(actor, t):
         R.update({f"thigh_{n}": limb_R(knee-hip, hinge), f"shin_{n}": limb_R(end-knee, hinge), f"foot_{n}": FR})
         J[f"toe_{n}"] = end + app(FR, S[f"toe_{n}"]-S[f"foot_{n}"]); R[f"toe_{n}"] = FR @ rx(toe)
 
-    chest_turn = np.radians(4.5)*vf*w*c1
-    CR = B @ rz(chest_turn + np.radians(3)*look*wi) @ ry(lst*.55) @ rx(-lean - np.radians(.7)*br*wi)
+    chest_turn = np.radians(5.5)*vf*w*c1*g["turn"] - np.radians(9)*mate*(.4+.6*wi)
+    CR = B @ rz(chest_turn + np.radians(3)*look*wi) @ ry(lst*.60) @ rx(-lean - np.radians(.7)*br*wi)
     SR = B @ rz((chest_turn-turn)*.5) @ ry(-lst*.2) @ rx(-lean*.7)
     J["spine"] = P + app(PR, S["spine"]-S["pelvis"]); R["spine"] = SR
     J["chest"] = J["spine"] + app(SR, S["chest"]-S["spine"]); R["chest"] = CR
     J["neck"] = J["chest"] + app(CR, S["neck"]-S["chest"])
-    down = {"phone": 27, "chat": 3}.get(pose, 4)
+    down = {"phone": 30, "chat": 3, "vendor": 14, "poles": 12}.get(pose, 4) + (g["head"] if pose != "phone" else 0)
+    say = K.smoothstep(-.25, .45, wander(t, actor.get("talk", seed)+40, 5.)*(1 if actor.get("first", True) else -1))      # turns at speaking
     hy = np.radians({"look": 38, "wait": 20, "chat": 16, "phone": 4}.get(pose, 14))*look*(.35+.65*wi)
-    HR = B @ rz(hy) @ rx(-np.radians(down) + np.radians(3)*wander(t, seed+3, 6.))
+    if mate or pose == "chat":                                         # eyes go to the companion and away again
+        hy = hy*.35 - np.radians(46)*mate*K.smoothstep(-.5, .3, wander(t, seed+9, 7.)+.5*(1-say))
+    HR = B @ rz(hy) @ rx(-np.radians(down) + np.radians(3)*wander(t, seed+3, 6.) + np.radians(1.6)*g["nod"]*w*np.cos(4*np.pi*(phi-.10)) + (np.radians(3)*say*np.sin(2*np.pi*t/1.25+seed) if mate or pose == "chat" else 0))
     R["neck"] = B @ rz(hy*.5) @ rx(-lean*.5-np.radians(down)*.45); R["head"] = HR
     J["head"] = J["neck"] + app(R["neck"], S["head"]-S["neck"])
 
-    ab = np.radians(6 + 5*var.get("weight", 0) + 3*var.get("bulk", 0))
+    ab = np.radians(4.5 + g["out"] + 5*max(var.get("weight", 0), 0) + 4*var.get("bulk", 0))
     la, lf = .172*H, .148*H
     umb = var.get("umbrella"); hold = var.get("hold", 1.0)
     J["prop"], R["prop"] = J["pelvis"], PR
     for n, side in SIDES:
         sh = J["chest"] + app(CR, S[f"uarm_{n}"]-S["chest"])
-        amp = np.radians(19)*vf*(.55 if age or pose == "pockets" else 1.)
+        amp = np.radians(18)*vf*(.55 if age or pose == "pockets" else 1.)*g["arm"]*(g["left"] if side < 0 else 1)*(.45 if var.get("bag") in ("tote", "cross") and side < 0 else 1)
         sw = side*amp*w*c1 - np.radians(1)*w + np.radians(2)*wander(t, seed+5, 7.)*wi
-        el = np.radians(13) + np.radians(9)*vf*w*(1+side*c1)*.9 + np.radians(4)*wi
+        el = np.radians(g["elbow"]) + np.radians(9)*vf*w*(1+side*c1)*.9 + np.radians(4)*wi
         D = np.stack([np.full_like(sw, side*np.sin(ab)), np.sin(sw)*np.cos(ab), -np.cos(sw)*np.cos(ab)], -1)
         e = np.stack([np.full_like(sw, side*np.sin(ab*.2)), np.sin(sw+el), -np.cos(sw+el)], -1)
         elbow = sh + la*app(CR, K.unit(D)); wrist = elbow + lf*app(CR, K.unit(e))
@@ -327,11 +340,25 @@ def evaluate(actor, t):
             target = np.array([side*.080*H, .150*H, .735*H]); roll = "grip"
         elif pose == "phone" and side == (-hold if umb else hold):
             target = np.array([side*.035*H, .185*H, .705*H]); roll = "palm"
+        elif pose == "coffee" and side == (-hold if umb else hold):
+            sip = K.smoothstep(.55, .95, wander(t, seed+7, 10.))[:, None]; target = np.array([side*.075*H, .165*H, .655*H])*(1-sip)+np.array([side*.030*H, .125*H, .835*H])*sip; roll = "grip"
+        elif pose == "strap" and side == -1 and var.get("bag") in ("tote", "cross", "backpack"):
+            target = np.array([side*.080*H, .095*H, .735*H])
+        elif pose == "crossed" and not umb:
+            target = np.array([-side*.055*H, (.115 if side > 0 else .098)*H, (.665 if side > 0 else .680)*H])
+        elif pose == "hips" and side == (1 if seed % 2 else -1) and not umb:
+            target = np.array([side*.105*H, .020*H, .585*H])
+        elif pose == "cane" and side == 1:
+            target = np.array([.135*H, .080*H, .470*H])
+        elif pose == "vendor":
+            a_ = 2*np.pi*(t/3.75+(.0 if side > 0 else .37))+seed; rr = K.smoothstep(-.6, .6, wander(t, seed+12+side, 6.)); target = np.stack([side*.10*H+.10*rr*np.sin(a_*.5*2), .20*H+.12*rr+.035*np.sin(a_), .565*H+.055*rr*(1+np.cos(a_))], 1)
+        elif pose == "poles":                                           # the hand rides above a planted tip
+            c_ = side*np.cos(2*np.pi*(phi-.04)); target = np.stack([np.full(len(t), side*.150*H), .140*H+.085*H*c_, .600*H+.030*H*c_], 1); roll = "grip"
         elif pose == "pockets" or (pose == "wait" and seed % 3 == 0):
             target = np.array([side*.118*H, .040*H, .535*H])
-        elif pose == "chat" and side == 1:
-            g = .5+.5*np.tanh(3*wander(t, seed+8, 4.5))
-            target = (np.array([.110*H, .13*H, .62*H]) + g[:, None]*np.array([.03*H, .05*H, .07*H]))
+        elif (pose == "chat" or pose == "talk") and side == (1 if seed % 2 or umb and hold < 0 else -1):      # one hand talks while its owner does
+            q = (say*(.65+.35*np.tanh(3*wander(t, seed+8, 4.5))))[:, None]; b_ = np.stack([.030*H*np.sin(2*np.pi*t/1.5+seed), .025*H*np.sin(2*np.pi*t/1.25), .035*H*np.sin(2*np.pi*t/.9375+seed)], 1)
+            rest_ = np.array([side*.128*H, .045*H+0, .500*H])+(np.array([0, .055*H, .010*H])*(side*w*c1)[:, None]); target = rest_*(1-q)+(np.array([side*.105*H, .150*H, .640*H])+b_)*q
         if target is not None:
             loc = np.broadcast_to(target, (len(t), 3)) - S["chest"]
             T = J["chest"] + app(CR, loc) + (.004*H*np.sin(4*np.pi*phi)*w)[:, None]*np.array([0, 0, 1.])
@@ -343,15 +370,30 @@ def evaluate(actor, t):
         R0 = limb_R(S[f"farm_{n}"]-S[f"uarm_{n}"], np.array([1., 0, 0]))
         for b, d in ((f"uarm_{n}", elbow-sh), (f"farm_{n}", wrist-elbow)):
             R[b] = limb_R(d, hinge) @ R0.T
-        R[f"hand_{n}"] = R[f"farm_{n}"] @ (R0 @ rx(np.full(len(t), np.radians(24 if roll == "palm" else 7))) @ R0.T)
+        R[f"hand_{n}"] = R[f"farm_{n}"] @ (R0 @ rx(np.full(len(t), np.radians(24 if roll == "palm" else 7 if roll else 10))) @ R0.T)
         if umb and side == hold:
             sax = R0 @ np.array([0, 0, -1.])
             J["prop"] = wrist + app(R[f"hand_{n}"], sax*.052*H)
             R["prop"] = B @ rx(-np.radians(5)*w*vf) @ ry(np.radians(-3*side) + np.radians(1.5)*wander(t, seed+6, 3.1))
     if not umb:
         J["prop"] = J["hand_R"]; R["prop"] = R["hand_R"]
+    hn = "R" if (-hold if umb else hold) > 0 else "L"; sd = 1 if hn == "R" else -1; R0 = limb_R(S[f"farm_{hn}"]-S[f"uarm_{hn}"], np.array([1., 0, 0])); fin = R[f"hand_{hn}"] @ (R0 @ np.array([0, 0, -1.]))
+    if pose == "phone":                                                # screen squarely toward the eyes
+        o = J[f"hand_{hn}"] + fin*.055*H + app(B, np.array([0., -.012, .030])); eye = J["head"] + app(HR, np.array([0, .05*H, .065*H])); f_ = K.unit(o-eye); x_ = K.unit(np.cross(f_, np.array([0, 0, 1.]))); J["phone"], R["phone"] = o, np.stack([x_, f_, np.cross(x_, f_)], -1)
+    elif pose == "coffee":
+        J["cup"] = J[f"hand_{hn}"] + fin*.045*H + app(B, np.array([-sd*.030, .012, .0])); R["cup"] = B @ rx(np.radians(28)*sip[:, 0])
+    elif pose == "cane":
+        J["cane"] = J["hand_R"] + fin_(R["hand_R"], S)*.040*H; R["cane"] = B @ rx(np.radians(9)*w*c1)
+    elif pose == "poles":
+        for n, side in SIDES:                                          # tip stays behind the hand and swings through off the ground
+            c_ = side*np.cos(2*np.pi*(phi-.04)); J[f"pole_{n}"] = J[f"hand_{n}"] + fin_(R[f"hand_{n}"], S, n)*.035*H; R[f"pole_{n}"] = B @ rx(-np.radians(16)+np.radians(13)*c_) @ ry(np.radians(4*side)*np.ones(len(t)))
     return dict(J=J, R=R, reach=reach, contact={n: ft[n][4] for n, _ in SIDES}, feet=ft, root=root,
                 heading=head, phase=phi)
+
+
+def fin_(Rh, S, n="R"):
+    """Direction of the fingers for a posed hand."""
+    R0 = limb_R(S[f"farm_{n}"]-S[f"uarm_{n}"], np.array([1., 0, 0])); return Rh @ (R0 @ np.array([0, 0, -1.]))
 
 
 def matrices(actor, t):
@@ -415,6 +457,10 @@ def plan_crosswalk(a, b, width=4., n=8, t_green=0., t_clear=12., seed=0, season=
 def clear_time(actors):
     """Latest time any crosswalk actor leaves the carriageway."""
     return max(x["clear"] for x in actors if "clear" in x)
+
+
+def arclen(points):
+    return float(K.arclen_path(points)[0][-1])
 
 
 def offset_path(points, off):

@@ -1,85 +1,13 @@
 """Original anonymous people: seeded variants and their layered, skinned meshes. Pure numpy."""
 import numpy as np
 import people_core as K
+from people_hair import hair_fields, locks
 from people_motion import BONES, SIDES, skeleton
+from people_wear import E_OUT, KINDS, SEASONS, SHAPES, lin, shape_key, variant
 
-SHAPES = 24                       # distinct bodies per season and kind; colours vary per person
-KINDS = ("adult", "senior", "child", "hiker")
-SEASONS = ("spring", "summer", "autumn", "winter")
-CELL = {0: dict(cloth=.011, head=.0052, hand=.0052, shoe=.0075, bag=.011),
-        1: dict(cloth=.020, head=.0115, hand=.0095, shoe=.014, bag=.020),
-        2: dict(cloth=.036, head=.024, hand=.019, shoe=.026, bag=.034)}
-
-
-def lin(hexs):
-    c = np.array([int(hexs[i:i+2], 16) for i in (0, 2, 4)])/255
-    return tuple(float(x) for x in np.where(c <= .04045, c/12.92, ((c+.055)/1.055)**2.4))
-
-
-SKIN = [lin(c) for c in ("EBC3A5", "DDAA86", "C98F68", "AC7550", "8A5A3C", "67412B", "472C1F", "F0D0B8")]
-HAIR = [lin(c) for c in ("17120F", "241A14", "3A281C", "5A3F28", "8A6A44", "6E3A22", "8D8A86", "C9C5BF")]
-CLOTH = {"dark": ("1D2026", "2B2E33", "23303F", "3A3431", "2E3B34", "4A2F2F", "44474C"),
-         "mid": ("5C6470", "7A6A58", "6B705C", "8A5B46", "4F6272", "76525A", "8C8577"),
-         "light": ("C9C2B4", "D8D5CE", "B7BFC4", "CDB9A0", "A9B4A6", "D9C7C0"),
-         "accent": ("A63A2E", "C08A2E", "2F6E73", "3F5B8C", "7E8F3C", "B35C6A", "D07A3A")}
-UMB = ("16181C", "16181C", "1D2A3D", "3B1F26", "2F4A44", "8C2F2A", "C6B48A", "4A5560")
-
-
-def variant(seed, season="autumn", kind=None, umbrella=False):
-    """Deterministic person. Shape comes from a small shared pool, colours from the full seed."""
-    if season not in SEASONS:
-        raise ValueError(f"unknown season {season!r}")
-    seed = int(seed)
-    c = np.random.default_rng([seed, 1])
-    if kind is None:
-        kind = c.choice(["adult", "senior", "child"], p=[.84, .11, .05])
-    if kind not in KINDS:
-        raise ValueError(f"unknown kind {kind!r}")
-    if umbrella and kind == "child":
-        kind = "adult"
-    b = seed % SHAPES
-    r = np.random.default_rng([b, SEASONS.index(season), KINDS.index(kind), 2])
-    fem = b % 2; f = float(np.clip((.8 if fem else .2) + r.normal(0, .12), 0, 1))
-    H = {"adult": 1.76-.125*fem, "senior": 1.70-.12*fem, "hiker": 1.75-.10*fem, "child": 1.24}[kind]
-    H *= float(1 + np.clip(r.normal(0, .035), -.07, .07)) if kind != "child" else r.uniform(.88, 1.15)
-    ch = lambda items, p: str(r.choice(items, p=p))
-    if kind == "hiker":
-        outer, bottom, hat = "jacket", "trousers", ch(["beanie", "cap", "none"], [.5, .3, .2])
-    elif season == "winter":
-        outer = ch(["coat", "longcoat", "puffer", "jacket"], [.36, .24, .26, .14]); bottom = "trousers"
-        hat = ch(["beanie", "none", "hood"], [.34, .54, .12])
-    elif season == "summer":
-        outer = ch(["none", "jacket"], [.92, .08])
-        bottom = ch(["trousers", "shorts", "skirt"], [.45, .25, .30] if fem else [.6, .4, 0]); hat = ch(["none", "cap"], [.86, .14])
-    else:
-        outer = ch(["coat", "jacket", "none", "longcoat"], [.34, .38, .16, .12])
-        bottom = ch(["trousers", "skirt"], [.8, .2] if fem else [1, 0]); hat = ch(["none", "beanie", "cap"], [.84, .08, .08])
-    if kind == "child":
-        outer = "puffer" if season == "winter" else "jacket" if season != "summer" else "none"
-        bottom = "trousers" if season != "summer" else "shorts"
-    hair = ch(["bob", "long", "bun", "pony", "short"], [.24, .32, .18, .16, .10]) if fem else ch(["short", "crop", "wavy"], [.5, .25, .25])
-    bag = "backpack" if kind == "hiker" else ch(["none", "cross", "tote", "backpack"], [.46, .2, .16, .18])
-    pick = lambda g: lin(str(c.choice(CLOTH[g])))
-    tone = "light" if season == "summer" else "mid"
-    age = kind == "senior"
-    v = dict(seed=seed, shape=b, season=season, kind=str(kind), height=float(H), fem=f,
-             weight=float(np.clip(r.normal(.25, .3), -.2, 1.0)), shoulder=1.05-.10*f,
-             outer=outer, bottom=bottom, hat=hat, hair=hair, bag=bag, scarf=bool(season == "winter" and r.random() < .5),
-             bulk={"puffer": 1., "coat": .5, "longcoat": .5, "jacket": .35}.get(outer, 0.),
-             sleeves="short" if season == "summer" and outer == "none" else "long",
-             umbrella=bool(umbrella), clear_umbrella=bool(umbrella and c.random() < .3), hold=1.0 if c.random() < .8 else -1.0,
-             colours=dict(skin=SKIN[c.integers(len(SKIN))], hair=HAIR[c.choice([6, 7])] if age else HAIR[c.integers(6)],
-                          top=pick(str(c.choice([tone, "light", "accent"], p=[.5, .35, .15]))), bottom=pick(str(c.choice(["dark", "mid"], p=[.75, .25]))),
-                          outer=pick(str(c.choice(["dark", "mid", "accent" if kind in ("hiker", "child") else "light"], p=[.55, .27, .18]))),
-                          shoe=pick(str(c.choice(["dark", "light"], p=[.72, .28]))), accent=pick("accent"),
-                          bag=pick(str(c.choice(["dark", "mid"]))), umb=lin(str(c.choice(UMB)))))
-    if v["colours"]["skin"] in SKIN[3:7] and not age:      # dark complexions keep dark hair
-        v["colours"]["hair"] = HAIR[seed % 3 % 2]
-    return v
-
-
-def shape_key(v):
-    return f"{v['kind']}_{v['season']}_{v['shape']:02d}"
+CELL = {0: dict(cloth=.0165, head=.0062, hand=.0076, shoe=.0105, bag=.018, hair=.0100),
+        1: dict(cloth=.026, head=.0125, hand=.0125, shoe=.017, bag=.028, hair=.018),
+        2: dict(cloth=.040, head=.024, hand=.022, shoe=.028, bag=.038, hair=.026)}
 
 
 # ---------- fields ----------
@@ -89,15 +17,15 @@ def fields(v, detail=True):
     zc = leg-.055*H                                       # crotch
     zsh = S["uarm_R"][2]; zn = S["neck"][2]; sw = v["shoulder"]
     zs = [zc-.03*H, zc, leg-.005*H, leg+.045*H, .615*H if not ch else .60*H, .665*H, .725*H, zsh-.015*H, zsh+.012*H, zn+.012*H]
-    ax = np.array([.070, .088, .095+.008*f, .088+.004*f, .078-.008*f, .083-.006*f, .096*sw, .100*sw, .078*sw, .036])*H
+    ax = np.array([.070, .088, .094+.010*f, .088+.005*f, .080-.010*f, .084-.008*f, .095*sw-.004*f, .089*sw, .062*sw, .035])*H
     by = np.array([.050, .058, .064+.004*f, .058, .053-.003*f, .057, .066, .058, .046, .034])*H
     cy = np.array([-.008, -.010, -.012, -.006, .000, .000, .000, -.007, -.012, -.014])*H
-    fat = np.array([.2, .5, .8, 1, 1.2, 1., .7, .3, .2, .15])*wt*.022*H
-    ax, by, cy = ax+fat, by+fat*1.25, cy+fat*.45
+    fat = np.array([.2, .5, .8, 1, 1.25, 1.05, .7, .3, .15, .12])*wt*.021*H
+    ax, by, cy = ax+fat, by+fat*(1.45-.35*f), cy+fat*(.62-.3*f)
     trunk = lambda e, lo=None: K.trunk(zs, ax+e, by+e, cy, 2.35)
     bust = []
     if f > .5 and not ch:
-        bust = [K.ellipsoid((s*.044*H, .044*H, .722*H), (.040*H, .034*H, .038*H)) for s in (1, -1)]
+        bust = [K.ellipsoid((s*.042*H, .040*H, .720*H), (.042*H, .034*H-.004*H*(v["outer"] != "none"), .040*H)) for s in (1, -1)]
     R = {}
 
     def wave(p, amp, lam, seed=0.):
@@ -116,9 +44,9 @@ def fields(v, detail=True):
             m = (1-.16*f+.12*wt)*H
             fs.append(K.limb(a, b, (0, .3, .65, 1), (.0310*m+e, .0290*m+e, .0265*m+e, .0245*m+e)))
             fs.append(K.limb(b, b+(c-b)*end, (0, .25, .8, 1), (.0245*m+e, .0258*m+e, .0190*m+e+cuff*.6, .0178*m+e+cuff)))
-            fs.append(K.ellipsoid(a+np.array([-s*.012*H, 0, .002*H]), np.array([.036, .036, .034])*H*(1-.1*f)+e))
+            fs.append(K.ellipsoid(a+np.array([-s*.014*H, 0, -.006*H]), np.array([.030, .033, .029])*H*(1-.1*f)+e*.8))
             fs.append(K.limb((s*.020*H, -.016*H, zn-.002*H), a+np.array([-s*.01*H, -.002*H, .006*H]),
-                             (0, 1), (.026*H+e*.7, .026*H+e*.8)))
+                             (0, 1), (.027*H+e*.7, .023*H+e*.8)))
         return K.union(fs, .030*k)
 
     def legs(e, zend, hem=0.):
@@ -136,15 +64,15 @@ def fields(v, detail=True):
     top = H; h = (.158 if ch else .1315)*H; hc = np.array([0, .012*H, top-h/2])
     P = lambda *q: hc+np.array(q)*h
     r_ = lambda *q: np.array(q)*h
-    wide = 1-.05*f+.05*wt
+    fa = v.get('face', [0]*6); wide = 1-.05*f+.05*min(wt, 1)+.025*fa[0]
     head = [K.ellipsoid(P(0, -.06, .14), r_(.335*wide, .42, .36)), K.ellipsoid(P(0, .10, -.12), r_(.262*wide, .285, .335)),
-            K.ellipsoid(P(0, .30-.02*f, -.41), r_(.095-.02*f, .08, .07))]
+            K.ellipsoid(P(0, .30-.02*f+.012*fa[1], -.41-.012*fa[2]), r_(.095-.02*f+.012*fa[3], .08, .07))]
     for s in (1, -1):
         head += [K.limb(P(s*.235*wide, -.02, -.20), P(s*.05, .27, -.40), (0, 1), (.075*h, .07*h)),
                  K.ellipsoid(P(s*.175, .245, -.05), r_(.10, .10, .085)),
                  K.limb(P(s*.05, .345, .125), P(s*.21, .275, .115), (0, 1), (.042*h, .035*h))]
     headf = K.union(head, .085*h)
-    nose = K.union([K.limb(P(0, .365, .06), P(0, .462, -.105), (0, 1), (.026*h, .043*h)),
+    nose = K.union([K.limb(P(0, .365, .06), P(0, .462+.016*fa[4], -.105-.012*fa[5]), (0, 1), (.026*h, (.043+.004*fa[3])*h)),
                     K.ellipsoid(P(.045, .41, -.12), r_(.036, .045, .03)), K.ellipsoid(P(-.045, .41, -.12), r_(.036, .045, .03))], .04*h)
     sock = K.union([K.ellipsoid(P(s*.137, .43, .028), r_(.085, .085, .052)) for s in (1, -1)], .02*h)
     lids = K.union([K.ellipsoid(P(s*.137, .298, .03), r_(.074, .068, .062)) for s in (1, -1)], .02*h)
@@ -201,33 +129,47 @@ def fields(v, detail=True):
                      (-.13*H, -.10*H, .02*H), (.13*H, .10*H, .40*H))
 
     # ----- bottoms
-    zw = leg+.075*H
-    if v["bottom"] in ("trousers", "shorts"):
-        ease = (.006+.004*(v["shape"] % 3))*k; zend = zt-.004*H if v["bottom"] == "trousers" else .30*H
-        lg = K.union(legs(ease, zend, .010*k), .012*k); tr = trunk(.005*k)
+    zw = leg+.080*H; fit = v.get("fit", .4); seed = 1.+v["shape"]*1.7
+    ridge = lambda u: np.abs(np.sin(u))**.8-.68                       # sharp valley, round crest: how cloth buckles
+    nz = lambda p, s, q=0.: np.sin(p[:, 0]*s*1.1+q+1.3*np.sin(p[:, 2]*s*.7+q))*np.cos(p[:, 1]*s*.9+q*2)+.5*np.sin(p[:, 2]*s*1.7+p[:, 0]*s*.8+q*3)
+    gauss = lambda x, c, w: np.exp(-((x-c)/w)**2)
+    zkn, zan, pants = S["shin_R"][2], S["foot_R"][2], v["bottom"] in ("trousers", "shorts")
+    zend = (zan-.012*H) if v["bottom"] == "trousers" else (.30+.02*(v["shape"] % 3))*H
+
+    def legfold(p):
+        """Buckles behind the knee, a stack over the shoe, drag lines out of the crotch, slack down the leg."""
+        x, z = np.abs(p[:, 0])-.050*H, p[:, 2]; th = np.arctan2(x, p[:, 1]); sd = seed+1.9*(p[:, 0] > 0); n = nz(p, 9., sd)
+        o = (.0036+.0022*fit)*gauss(z, zkn+.01*H, .075*H)*ridge(z*np.pi/.058+1.1*np.cos(th+sd)+.8*n)*(1-.35*np.cos(th))
+        if v["bottom"] == "trousers":
+            o = o+(.0048+.0030*fit)*gauss(z, zend+.035*H, .055*H)*ridge(z*np.pi/.047+1.5*np.sin(th+sd)+.7*n)
+        rr = np.hypot(p[:, 0], z-zc-.01*H); ph = np.arctan2(np.abs(p[:, 0]), zc+.03*H-z)
+        o = o+.0042*np.exp(-((rr-.05*H)/(.07*H))**2)*ridge(ph*4.2+.5*n+sd)
+        return (o+(.0024+.0030*fit)*ridge(z*np.pi/.19+1.35*th*np.sign(p[:, 0]+1e-9)+1.1*n+sd)*(z < zc+.02*H)+.0022*n)*k*1.45
+    FD = {}                                                           # fold height per part, for the shading in the creases
+    if pants:
+        ease = (.0055+.0075*fit)*k; lg = K.union(legs(ease, zend, (.004+.026*fit)*k), .010*k); tr = trunk(.005*k)
 
         def bot(p):
             d = K.smin(lg(p), K.smax(tr(p), p[:, 2]-zw, .01), .035*k)
-            d = K.smax(d, zend-p[:, 2], .005)
-            if detail:
-                d = d+cuffwrinkle(p, S["shin_R"][2], .07*k, .0045, .046)+cuffwrinkle(p, zend+.05*k, .05*k, .0055, .036)+wave(p, .0032, .16, 1.+v["shape"])
-            return d
-        R["bottom"] = (bot, "Bottom", "bottom", (-.17*H, -.14*H, zend), (.17*H, .15*H, zw+.02))
+            d = d+legfold(p)*(.35+.65*K.smoothstep(zend, zend+.035*H, p[:, 2])) if detail else d
+            return K.smax(d, zend-p[:, 2], .003)
+        R["bottom"] = (bot, "Bottom", "bottom", (-.19*H, -.16*H, zend), (.19*H, .18*H, zw+.02)); FD["bottom"] = legfold
     else:
-        zh = (.24+.07*(v["shape"] % 3))*H; nf = 9+v["shape"] % 5
-        zz = [zh-.02*H, zh, leg-.05*H, leg+.02*H, zw, zw+.04*H]
-        fl = .112+.012*(v["shape"] % 4)
-        a_ = np.array([fl+.004, fl, .107, .104, .088, .085])*H+wt*.018*H; b_ = np.array([fl*.88+.004, fl*.88, .082, .074, .062, .06])*H+wt*.02*H
+        zh = (.23+.075*(v["shape"] % 3))*H; nf = 8+v["shape"] % 5
+        zz = [zh-.02*H, zh, leg-.05*H, leg+.02*H, zw, zw+.04*H]; fl = .108+.014*(v["shape"] % 4)
+        a_ = np.array([fl+.004, fl, .107, .104, .086, .083])*H+wt*.018*H; b_ = np.array([fl*.88+.004, fl*.88, .082, .074, .062, .06])*H+wt*.022*H
         sk = K.trunk(zz, a_, b_, [0, 0, -.006*H, -.01*H, -.004*H, 0], 2.1)
 
-        def skirt(p):
-            th = np.arctan2(p[:, 0], p[:, 1]); g = np.clip((leg+.02*H-p[:, 2])/(leg-zh), 0, 1)
-            d = sk(p)+(.012*k*g*np.cos(nf*th+1.3*np.sin(2*th)) if detail else 0)
-            d = K.smax(d, np.maximum(zh-p[:, 2], p[:, 2]-zw), .004)
-            return K.smax(d, -np.maximum(d+.017, p[:, 2]-zh-.10*H), .003)
-        R["bottom"] = (skirt, "Bottom", "skirt", (-.18*H, -.16*H, zh), (.18*H, .16*H, zw+.02))
+        def skirtfold(p):
+            th = np.arctan2(p[:, 0], p[:, 1]); g = np.clip((leg+.03*H-p[:, 2])/(leg-zh), 0, 1)
+            return k*(.013*g*(ridge(nf*th/2+.9*np.sin(2*th+seed)+.5*np.sin(p[:, 2]*9+seed)))+.0022*nz(p, 8., seed))
 
-    # ----- shoes
+        def skirt(p):
+            d = sk(p)+(skirtfold(p) if detail else 0)
+            return K.smax(d, np.maximum(zh-p[:, 2], p[:, 2]-zw), .003)
+        R["bottom"] = (skirt, "Bottom", "skirt", (-.18*H, -.17*H, zh), (.18*H, .17*H, zw+.02)); FD["bottom"] = skirtfold
+
+    # ----- shoes: upper and sole are separate pieces, so the edge stays crisp
     boot = v["season"] == "winter" or v["kind"] == "hiker"
     for n, s in SIDES:
         a = S[f"foot_{n}"]; x = a[0]; g = H*(1-.05*f)*(1.08 if ch else 1)
@@ -235,175 +177,172 @@ def fields(v, detail=True):
         up = K.union([K.limb(Y(-.024, .024), Y(.060, .020, .002), (0, .5, 1), (.0215*g, .0205*g, .0215*g), .86),
                       K.limb(Y(.055, .0175, .002), Y(.098, .0140, -.001), (0, .55, 1), (.0225*g, .0205*g, .0135*g)),
                       K.limb(Y(-.012, .026), Y(-.010, .085 if boot else .046), (0, 1), (.0200*g, .0245*g if boot else .0195*g))], .016*k)
-        sole = lambda p, x=x, g=g, s=s: np.hypot((p[:, 0]-x)/(np.interp(p[:, 1], np.array([-.047, -.02, .02, .065, .10, .118])*g,
-                np.array([.0165, .0215, .0195, .0275, .0235, .010])*g)), np.maximum(np.maximum(-.030*g-p[:, 1], p[:, 1]-.100*g), 0)/(.019*g))
-
-        def shoe(p, up=up, sole=sole):
-            d = K.smax(up(p), -p[:, 2]+.002, .004)
-            sl = K.smax((sole(p)-1)*.019*H, np.abs(p[:, 2]-.0085*k)-.0085*k, .006*k)
-            return K.smin(d, sl, .0025)
-        R[f"shoe_{n}"] = (shoe, "Shoe", f"shoe_{n}", (x-.035*H, -.052*H, 0), (x+.035*H, .125*H, .115*H if boot else .075*H))
+        ht = (.020 if boot else .015)*k
+        R[f"shoe_{n}"] = ((lambda p, up=up: K.smax(up(p), ht*.5-p[:, 2], .003)), "Shoe", f"shoe_{n}", (x-.035*H, -.052*H, 0), (x+.035*H, .125*H, .115*H if boot else .075*H))
 
     # ----- tops
-    hoodup = v["hat"] == "hood"
-    e_in = (.006 if v["sleeves"] == "short" else .010)*k
-    has_outer = v["outer"] != "none"
-    tee = v["sleeves"] == "short"
-    collar_r = lambda e: K.limb((0, -.016*H, zn-.012*H), (0, -.010*H, zn+.012*H), (0, 1), (.047*H+e, .043*H+e))
-    innertr = trunk(e_in)
-    neckhole = K.ellipsoid((0, .012*H, zn+.018*H), (.040*H, .046*H, .026*H))
+    hoodup, outer, topk = v["hat"] == "hood", v["outer"], v.get("top", "shirt")
+    has_outer = outer != "none"; tee = v["sleeves"] == "short"; bare = topk == "sleeveless" and not has_outer
+    e_in = (.007 if tee else .009)*k
+    collar_r = lambda e: K.limb((0, -.016*H, zn-.012*H), (0, -.010*H, zn+.012*H), (0, 1), (.046*H+e, .041*H+e))
+    innertr = trunk(e_in); neckhole = K.ellipsoid((0, .014*H, zn+.018*H), (.038*H, .046*H, .024*H))
+    opened = has_outer and not v["scarf"] and v.get("front", "vee") != "closed" and not hoodup and outer != "puffer" or (outer == "puffer" and v.get("front") == "open")
+    wideopen = opened and v.get("front") == "open"
+    e = E_OUT[outer]*k if has_outer else {"sweater": .013, "hoodie": .015}.get(topk, .0085)*k
+    hem = {"none": leg+(.030 if topk in ("sweater", "hoodie", "shirt") else .012)*H, "jacket": leg+.012*H, "blazer": leg-.040*H, "coat": (.37+.05*(v["shape"] % 2))*H, "longcoat": (.23+.03*(v["shape"] % 3))*H,
+           "puffer": (leg-.02*H) if v["shape"] % 3 else .36*H, "raincoat": .40*H}[outer]
+    tucked = not has_outer and topk in ("shirt", "sleeveless", "tee") and (v["bottom"] == "skirt" or v["shape"] % 3 == 0)
+    if tucked:
+        hem = zw-.012*H
     if has_outer:
-        def inner(p):
-            d = K.union([innertr, collar_r(0)]+bust, .03*k)(p)
-            return K.smax(d, .66*H-p[:, 2], .01)
-        R["inner"] = (inner, "Top", "torso", (-.13*H, -.10*H, .66*H), (.13*H, .12*H, zn+.03*H))
-    e = {"none": e_in, "jacket": .018*k, "coat": .020*k, "longcoat": .021*k, "puffer": .034*k}[v["outer"]]
-    hem = {"none": leg+.015*H, "jacket": leg-.010*H, "coat": (.36+.05*(v["shape"] % 2))*H, "longcoat": .235*H, "puffer": leg-.03*H}[v["outer"]]
-    slv = sleeve(e*.72+(.004*k if tee else 0), .97, .004*k)
-    ot = trunk(e)
-    ext = None
-    if hem < zc+.02*H:
-        zz = [hem-.03*H, hem, zc, leg+.02*H, leg+.08*H]
-        fl = .012*H*(zc-hem)/(.2*H)
-        ew = ax[3]+e
-        ext = K.trunk(zz, [.112*H+wt*.02*H+e*.5+fl, .112*H+wt*.02*H+e*.5+fl, .103*H+wt*.02*H+e*.6, ax[2]+e, ew],
-                      [.094*H+wt*.02*H+e*.5+fl, .094*H+wt*.02*H+e*.5+fl, .080*H+wt*.02*H+e*.6, by[2]+e, by[3]+e],
-                      [0, 0, -.008*H, cy[2], cy[3]], 2.3)
-    openf = has_outer and v["outer"] != "puffer" and v["shape"] % 4 != 0 and not v["scarf"]
-    vz = (.70 if v["shape"] % 2 else .665)*H
-    nf = 7+v["shape"] % 4
-    armcut = .078*H if tee else None
+        zi = leg+(.02 if v["shape"] % 2 else .035)*H if wideopen else .64*H
 
-    def topf(p):
-        z = p[:, 2]
-        parts = [ot(p), slv(p)]
-        if tee:                                           # short sleeve ends above the elbow
-            sl = parts[1]
-            for n, s in SIDES:
-                a = S[f"uarm_{n}"]; d_ = K.unit(S[f"farm_{n}"]-a)
-                sl = np.where(p[:, 0]*s > .02, K.smax(sl, (p-a) @ d_-armcut, .004), sl)
-            parts[1] = sl
-        d = K.smin(parts[0], parts[1], .034*k)
+        def inner(p):
+            d = K.union([innertr]+bust, .03*k)(p)+(.0030*k*nz(p, 14., seed)+.0025*k*ridge(p[:, 2]*np.pi/.07+2*p[:, 0]/.05+seed)*gauss(p[:, 2], .61*H, .06*H) if detail else 0)
+            if topk in ("shirt", "sweater", "hoodie"):
+                c_ = K.smax(collar_r((.004 if topk != "hoodie" else .010)*k)(p), p[:, 2]-(zn+.012*H-.3*np.maximum(p[:, 1], 0)), .004); d = K.smin(d, c_, .010*k)
+            return K.smax(K.smax(K.smax(d, -neckhole(p), .005), zi-p[:, 2], .006), np.abs(p[:, 0])-.058*H, .004)
+        R["inner"] = (inner, "Top", "torso", (-.15*H, -.13*H, zi), (.15*H, .15*H, zn+.04*H))
+    slv = sleeve(e*.62+(.005*k if tee else 0), .985, (.002 if topk == "sweater" and not has_outer else .005)*k); ot = trunk(e); ext = None
+    if hem < zc+.03*H:
+        zz = [hem-.03*H, hem, zc, leg+.02*H, leg+.08*H]; fl = (.010+.016*(v["shape"] % 3 == 0))*H*(zc-hem)/(.2*H); wb = max(wt, 0)*.02*H
+        ext = K.trunk(zz, [.108*H+wb+e*.5+fl, .108*H+wb+e*.5+fl, .103*H+wb+e*.6, ax[2]+e, ax[3]+e], [.090*H+wb*1.3+e*.5+fl, .090*H+wb*1.3+e*.5+fl, .080*H+wb*1.3+e*.6, by[2]+e, by[3]+e], [0, 0, -.008*H, cy[2], cy[3]], 2.3)
+    vz = (hem-.05*H if wideopen else {"blazer": .625, "coat": .655}.get(outer, .70)*H); nf = 7+v["shape"] % 4
+    adir = {n: K.unit(S[f"farm_{n}"]-S[f"uarm_{n}"]) for n, _ in SIDES}; ael = .172*H
+    stiff = {"Wool": .8, "Shell": 1.05, "Knit": .7}.get(v.get("fabric", {}).get("Outer" if has_outer else "Top"), 1.15)*1.45
+
+    def arm_coords(p):
+        """Distance down the nearer arm, angle round it, and how much a point belongs to the sleeve."""
+        s = np.where(p[:, 0] > 0, 1., -1.); q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)-np.asarray(S["uarm_R"], K.F); d = adir["R"]
+        al = q @ d; u = q[:, 0]*d[2]*-1+q[:, 2]*d[0]; return al, np.arctan2(q[:, 1], u), (1-K.smoothstep(.042*H+e, .062*H+e, np.hypot(u, q[:, 1])))*K.smoothstep(.02*H, .07*H, al), s
+
+    def topfold(p):
+        z = p[:, 2]; al, th, arm, s = arm_coords(p); n = nz(p, 10., seed+s)
+        if outer == "puffer":                                         # stitched channels, softly crumpled
+            along = arm*al+(1-arm)*(zsh-z); pi = (.052+.012*(v["shape"] % 3))*k
+            return -.0105*k*(np.abs(np.sin(along*np.pi/pi))**.55-.62)+.0028*k*nz(p, 22., seed)
+        a = .0038*ridge(al*np.pi/.060+1.25*np.sin(th+seed)+.8*n)*(.45+1.1*gauss(al, ael, .055*H))+.0040*ridge(al*np.pi/.040+.9*np.cos(th+seed))*gauss(al, .315*H, .035*H)
+        ph = np.arctan2(z-.745*H, np.abs(p[:, 0])-.088*H); r = np.hypot(z-.745*H, np.abs(p[:, 0])-.088*H)
+        t = .0042*ridge(ph*3.2+.7*n+seed)*np.exp(-r/(.075*H))+.0034*gauss(z, .605*H, .05*H)*ridge(z*np.pi/.062+1.6*np.sin(p[:, 0]/(.05*H)+seed)+.7*n)+.0022*n
+        if not has_outer:
+            t = t*(.3+.7*K.smoothstep(hem, hem+.05*H, z))+.0028*gauss(z, hem+.03*H, .03*H)*ridge(z*np.pi/.045+1.8*np.sin(p[:, 0]/(.045*H)+seed+np.sign(p[:, 1]))+.6*n)
+        return k*stiff*(arm*a+(1-arm)*t)
+
+    def extfold(p):
+        th = np.arctan2(p[:, 0], p[:, 1]); g = np.clip((leg-p[:, 2])/(leg-hem), 0, 1)
+        return k*(.010*g*ridge(nf*th/2+.8*np.sin(3*th+seed)+.4*np.sin(p[:, 2]*7+seed))+.0030*nz(p, 7., seed))
+
+    def topf(p, cut=True):
+        z = p[:, 2]; fold = topfold(p) if detail else 0
+        if bare:
+            d = ot(p); w_ = .072*H
+            d = K.smax(d, np.where(z > .765*H, np.abs(p[:, 0])-w_-.12*np.maximum(.80*H-z, 0), -1.), .006)
+        else:
+            sl = slv(p)
+            if tee:                                                   # short sleeve ends above the elbow
+                al = (np.abs(p[:, 0])-S["uarm_R"][0])*adir["R"][0]+(z-S["uarm_R"][2])*adir["R"][2]
+                sl = np.where(np.abs(p[:, 0]) > .02, K.smax(sl, al-.088*H, .003), sl)
+            d = K.smin(ot(p), sl, .026*k)
         for b in bust:
             d = K.smin(d, b(p)-e, .04*k)
+        d = d+fold
         if ext is not None:
-            x = ext(p)
-            if detail:
-                th = np.arctan2(p[:, 0], p[:, 1]); g = np.clip((leg-z)/(leg-hem), 0, 1)
-                x = x+.007*k*g*np.cos(nf*th+1.1*np.sin(3*th))
-            d = K.smin(d, x, .03*k)
-        if v["outer"] in ("coat", "longcoat", "jacket"):  # raised collar
-            c = collar_r(.013*k)(p)
-            c = K.smax(c, z-(zn+.020*H-.35*np.maximum(p[:, 1], 0)), .008)
-            d = K.smin(d, c, .014*k)
-        elif v["outer"] == "puffer":
-            d = K.smin(d, collar_r(.018*k)(p), .02*k)
-            if detail:
-                along = np.where(np.abs(p[:, 0]) < .115*H, z, np.linalg.norm(p-S["uarm_R"]*np.where(p[:, :1] > 0, 1, [-1, 1, 1]), axis=1)+zsh)
-                d = d+.0075*k*(1-np.abs(np.sin(along*np.pi/(.062*k)))**.55*1.0)
-        if openf:                                         # lapel opening shows the layer beneath
-            half = np.clip((z-vz)/(zn-vz), 0, 1.3)*.030*H
-            cut = np.maximum(np.maximum(np.abs(p[:, 0])-half, vz-z), .0-p[:, 1])
-            d = K.smax(d, -cut, .006*k)
-        else:
-            d = K.smax(d, -neckhole(p), .006*k)
-        d = K.smax(d, hem-z, .006*k)
-        cav = np.maximum(d+(.016 if detail else .03), z-hem-(.09*H if ext is not None else .02*H))
-        d = K.smax(d, -cav, .003)
-        if detail and v["outer"] != "puffer":
-            ex = np.abs(p[:, 0])-np.abs(S["farm_R"][0]); ez = z-S["farm_R"][2]
-            al = (ex*np.sin(.61)-ez*np.cos(.61))
-            arm = K.smoothstep(.13*H, .16*H, np.abs(p[:, 0]))
-            d = d+arm*.0045*np.exp(-(al/(.09*k))**2)*np.sin(al*2*np.pi/.032+p[:, 1]*30)
-            d = d+(1-arm)*cuffwrinkle(p, .635*H, .05*k, .0022, .045)+wave(p, .0042, .21, 2.+v["shape"])+wave(p*[1.6, 1.6, .55], .0022, .10, 5.+v["shape"])
+            d = K.smin(d, ext(p)+(extfold(p) if detail else 0), .03*k)
+        if outer in ("coat", "longcoat", "jacket", "raincoat") or (not has_outer and topk == "shirt"):     # standing collar
+            c = collar_r(((.012 if has_outer else .004)+(.004 if outer == "jacket" else 0))*k)(p); d = K.smin(d, K.smax(c, z-(zn+(.024 if has_outer else .014)*H-.40*np.maximum(p[:, 1], 0)), .006), .012*k)
+        elif outer == "puffer":
+            d = K.smin(d, K.smax(collar_r(.020*k)(p), z-(zn+.030*H-.2*np.maximum(p[:, 1], 0)), .012), .018*k)
+        elif topk in ("sweater", "hoodie") and not has_outer:
+            d = K.smin(d, K.smax(collar_r(.003*k)(p), z-(zn+.004*H-.35*np.maximum(p[:, 1], 0)), .004), .010*k)
+        if (topk == "hoodie" and not has_outer or outer == "raincoat") and not hoodup:                      # hood lying on the back
+            hd = K.smax(K.ellipsoid((0, -.055*H, zn-.012*H), (.070*H, .044*H, .040*H))(p), -K.ellipsoid((0, -.030*H, zn+.016*H), (.050*H, .042*H, .034*H))(p), .010*k); d = K.smin(d, hd, .016*k)
+        if opened and cut:                                            # the opening shows the layer beneath
+            t = (z-vz)/(zn-vz); half = (.012+.030*np.clip(t, 0, 1.2)+.008*np.sin(3*t+seed))*H if wideopen else np.clip(t, 0, 1.3)*.034*H
+            d = K.smax(d, -np.maximum(np.maximum(np.abs(p[:, 0])-half, vz-z), -p[:, 1]), .004*k)
+        d = K.smax(d, -neckhole(p), .005*k)
+        d = K.smax(d, hem-z, .004*k)
         return d
-    hx = S["hand_R"][0]+.05*H
-    R["top"] = (topf, "Outer" if has_outer else "Top", "top", (-hx, -.16*H, min(hem, S["hand_R"][2]-.04*H)), (hx, .17*H, zn+.05*H))
+    hx = S["hand_R"][0]+.06*H
+    R["top"] = (topf, "Outer" if has_outer else "Top", "top", (-hx, -.19*H, min(hem, S["hand_R"][2]-.04*H)), (hx, .20*H, zn+.05*H)); FD["top"] = lambda p: topfold(p)+(extfold(p)*(p[:, 2] < leg) if ext is not None else 0)
+    if bare:
+        af = sleeve(0)
+        for n, s in SIDES:
+            q = S[f"uarm_{n}"]; o = S[f"hand_{n}"]; d_ = K.unit(o-q); end = float((o-q) @ d_)+.004*H; lo, hi = np.minimum(q, o)-.06*H, np.maximum(q, o)+.06*H
+            R[f"arm_{n}"] = ((lambda p, q=q, d_=d_, E=end, s=s: K.smax(af(p), np.maximum(.045*H-p[:, 0]*s, (p-q) @ d_-E), .006)), "Skin", f"arm_{n}", lo, hi)
 
-    # ----- hair and headwear
-    cap = K.union([K.ellipsoid(P(0, -.06, .14), r_(.335*wide, .42, .36)), K.ellipsoid(P(0, -.12, -.05), r_(.31*wide, .33, .33))], .1*h)
-    face = K.ellipsoid(P(0, .47, -.20), r_(.285, .40, .47))
-    st = v["hair"]; hat = v["hat"]
-    ha = .010 if hat in ("beanie", "hood") else {"crop": .030, "short": .058, "wavy": .085}.get(st, .055)
-
-    def strands(p, a, n):
-        q = p-hc; th = np.arctan2(q[:, 0], q[:, 1]+.06*h)
-        return a*h*np.sin(n*th+2.2*np.sin(q[:, 2]*9/h)+3*np.sin(q[:, 1]*5/h))
-    extra = []
-    if st == "bob":
-        extra = [K.ellipsoid(P(0, -.09, -.06), r_(.40, .42, .44))]
-    elif st == "long":
-        extra = [K.ellipsoid(P(0, -.10, -.02), r_(.39, .42, .42)),
-                 K.limb(P(0, -.24, -.05), P(0, -.44, -1.02), (0, .5, 1), (.32*h, .30*h, .15*h), .62, (0, 1, 0))]
-    elif st == "bun":
-        extra = [K.ellipsoid(P(0, -.47, .24), r_(.17, .15, .16))]
-    elif st == "pony":
-        extra = [K.limb(P(0, -.42, .22), P(0, -.58, -.55), (0, .15, .5, 1), (.07*h, .12*h, .11*h, .04*h), bow=(0, -.07*h, 0))]
-    low = {"bob": -.40, "long": -1.15}.get(st, -.27)
-    ex = K.union(extra, .06*h) if extra else None
-
-    def hairf(p):
-        q = (p-hc)/h
-        d = cap(p)-ha*h*(.75+.5*K.smoothstep(-.1, .4, q[:, 2]))
-        d = K.smax(d, (-.27-q[:, 2]+.25*np.maximum(q[:, 1], 0))*h, .03*h)
-        if ex is not None:
-            d = K.smin(d, ex(p), .06*h)
-        d = d+(strands(p, .010, 19) if detail else 0)
-        d = K.smax(d, -face(p), .03*h)
-        if st not in ("bob", "long"):                      # clear the ears
-            er = K.ellipsoid(P(0, .05, -.10), r_(.9, .13, .17))
-            d = K.smax(d, -er(p), .03*h)
-        d = K.smax(d, (low-q[:, 2])*h, .03*h)
-        return d
-    lo, hi = P(-.55, -.85, min(low, -.62 if st == "pony" else low)-.05), P(.55, .50, .66)
-    R["hair"] = (hairf, "Hair", "hair", lo, hi)
-    if hat == "beanie":
-        def bean(p):
-            q = (p-hc)/h
-            d = K.smax(cap(p)-.075*h, (.13+.12*q[:, 1]-q[:, 2])*h, .02*h)
-            rim = np.abs(q[:, 2]-.12*q[:, 1]-.19)-.065
-            d = K.smin(d, K.smax(cap(p)-.105*h, rim*h, .03*h), .015*h)
-            return d+(.006*h*np.sin(30*np.arctan2(q[:, 0], q[:, 1])) if detail else 0)
-        R["hat"] = (bean, "Knit", "head", P(-.5, -.6, -.05), P(.5, .5, .66))
-    elif hat == "cap":
-        def capf(p):
-            q = (p-hc)/h
-            d = K.smax(cap(p)-.075*h, (.17-q[:, 2])*h, .02*h)
-            brim = np.maximum(np.hypot(q[:, 0]/.30, (q[:, 1]-.30)/.40)-1, 0)*.3
-            br = np.hypot(brim, q[:, 2]-.215+.35*q[:, 0]**2+.10*np.maximum(q[:, 1]-.3, 0))-.017
-            return K.smin(d, np.maximum(br, .2-q[:, 1])*h, .02*h)
-        R["hat"] = (capf, "Knit", "head", P(-.5, -.6, .02), P(.5, .82, .66))
-    elif hoodup:
-        hd = K.union([K.ellipsoid(P(0, -.09, .08), r_(.43, .50, .47)), K.limb(P(0, -.12, -.2), P(0, -.12, -.62), (0, 1), (.40*h, .44*h))], .1*h)
-        op = K.ellipsoid(P(0, .56, -.10), r_(.30, .50, .45))
-        R["hat"] = (lambda p: K.smax(K.smax(hd(p), -(hd(p)+.05*h), .01*h), -op(p), .03*h), "Outer", "hair", P(-.62, -.75, -.95), P(.62, .55, .66))
+    # ----- headwear and hair (people_hair)
+    R.update(hair_fields(v, H, h, hc, wide, zn, detail))
     if v["scarf"]:
         def scarf(p):
             q = p-np.array([0, -.002*H, zn+.004*H], K.F); th = np.arctan2(q[:, 0], q[:, 1]); a = np.hypot(q[:, 0], q[:, 1]*.95)
             d = np.hypot(a-.052*H, (q[:, 2]+.10*q[:, 1]+.004*np.sin(2*th+1))*.72)-.0215*H
-            d2 = K.limb((.018*H, .062*H, zn-.01*H), (.026*H, .088*H, .69*H), (0, 1), (.020*H, .024*H), .45, (0, 1, 0))(p)
+            d2 = K.limb((.018*H, .062*H+e, zn-.01*H), (.026*H, .090*H+e, .68*H), (0, 1), (.020*H, .024*H), .40, (0, 1, 0))(p)
             d = K.smin(d, d2, .012*k)
-            return d+(.0022*np.sin(7*th+q[:, 2]*160) if detail else 0)
-        R["scarf"] = (scarf, "Knit", "torso", (-.085*H, -.09*H, .66*H), (.085*H, .13*H, zn+.05*H))
+            return d+(.0045*ridge(3.5*th+q[:, 2]*95+seed) if detail else 0)
+        R["scarf"] = (scarf, "Knit", "torso", (-.085*H, -.09*H, .65*H), (.085*H, .16*H, zn+.05*H))
 
     # ----- bags
-    body = lambda p: K.smin(topf(p), ot(p), .001)
-    zb = leg+.03*H
     if v["bag"] == "backpack":
-        g = 1.25 if v["kind"] == "hiker" else 1.
-        yb = float(np.max(-cy[4:8]+by[4:8]))+e
-        c = np.array([0, -yb-.045*H*g, .715*H])
-        pk = [K.rbox(c, (.082*H, .046*H*g, .125*H*g), .038*H), K.rbox(c+np.array([0, -.045*H*g, -.045*H]), (.062*H, .020*H, .062*H), .018*H)]
+        g = 1.25 if v["kind"] == "hiker" else .92+.05*(v["shape"] % 4)
+        yb = float(np.max(-cy[4:8]+by[4:8]))+e; c = np.array([0, -yb-.043*H*g, .70*H])
+        pk = [K.rbox(c, (.080*H, .046*H*g, .125*H*g), .040*H), K.rbox(c+np.array([0, -.045*H*g, -.045*H]), (.060*H, .020*H, .058*H), .018*H)]
         if v["kind"] == "hiker":
             pk.append(K.limb(c+np.array([-.10*H, 0, .150*H]), c+np.array([.10*H, 0, .150*H]), (0, 1), (.032*H, .032*H)))
         pf = K.union(pk, .012*H)
-        R["bag"] = (lambda p: K.smax(pf(p), -(ot(p)-.002), .004), "Bag", "bag_chest", c-np.array([.16, .12, .17])*H, c+np.array([.16, .10, .21])*H)
+        R["bag"] = (lambda p: K.smax(pf(p)+(.003*k*nz(p, 16., seed) if detail else 0), -(ot(p)-.002), .004), "Bag", "bag_chest", c-np.array([.16, .12, .17])*H, c+np.array([.16, .10, .21])*H)
     elif v["bag"] in ("tote", "cross"):
-        sd = -1.
-        c = np.array([sd*(.125*H+e+wt*.02*H), .0, zb-.03*H]); hb = np.array([.024, .075, .062 if v["bag"] == "cross" else .095])*H
-        bf = K.rbox(c, hb, .014*H, K.rot("y", -sd*.10))
-        R["bag"] = (bf, "Bag", "bag_hip", c-hb-.03*H, c+hb+.03*H)
-    return R, S, dict(body=topf, trunk=ot, h=h, hc=hc, hem=hem, zn=zn, e=e, vz=vz, openf=openf, S=S)
+        zb = leg+.03*H; cr = v["bag"] == "cross"; hb = np.array([.024, .072 if cr else .085, .052 if cr else .082])*H*[1, 1, 1] if cr else np.array([.017, .078, .082])*H
+        xb = float(np.interp(zb-.03*H, zs, ax))+e+hb[0]*.9+(.012*H if ext is not None else 0); c = np.array([-xb, .012*H, zb-(.02 if cr else .05)*H]); bf = K.rbox(c, hb, .014*H, K.rot("y", .08))
+        R["bag"] = (lambda p: bf(p)+(.0060*k*nz(p, 15., seed) if detail else 0), "Bag", "bag_hip", c-hb-.03*H, c+hb+.03*H)
+    I = dict(body=lambda p: topf(p, False), trunk=ot, h=h, hc=hc, hem=hem, zn=zn, e=e, vz=vz, openf=opened, S=S, zw=zw, zend=zend, FD=FD, ridge=ridge, k=k, has_outer=has_outer, wideopen=wideopen, outer=outer, topk=topk, tucked=tucked, arm=arm_coords, ext=ext)
+    return R, S, I
+
+
+# ---------- crisp pieces laid on the garment ----------
+def details(I, v, S, lod):
+    """Lapels, collar wings, zips, buttons, pocket flaps: thin panels projected on the surface, sharper than any field."""
+    H, k, zn, vz, hem = v["height"], I["k"], I["zn"], I["vz"], I["hem"]; out = []; zt = zn-.012*H
+    half = lambda z: np.clip((z-vz)/(zn-vz), 0, 1.3)*.034*H
+
+    def panel(X, Z, lift, mat, tone, back=False, t=.0035):
+        X, Z = np.broadcast_arrays(np.asarray(X, float), np.asarray(Z, float)); n = X.shape
+        P = np.stack([X.ravel(), np.zeros(X.size), Z.ravel()], 1); V = _wrap(I["body"], P, np.tile([0, -1. if back else 1., 0], (X.size, 1)), lift, .26*H); Q = K.grid_faces(*n)
+        V, Q = K.thicken(V, Q, t); Q = Q[:, ::-1] if K.volume(V, Q) < 0 else Q; T = np.ones((len(V), 3))*tone
+        out.append((V, Q, mat, dict(w=skin(V, "top", S, H), tint=T)))
+    o, main = I["outer"], "Outer" if I["has_outer"] else "Top"
+    u = np.linspace(0, 1, 4)[None]
+    if I["has_outer"] and I["openf"] and not I["wideopen"]:
+        z = np.linspace(zt, vz, 9); q = (zt-z)/(zt-vz); w = H*np.interp(q, [0, .10, .20, .26, .34, .7, 1], [.020, .034, .040, .030, .044, .026, .001])
+        for s in (1, -1):
+            x0 = half(z)-.002*H; panel(s*(x0[:, None]+w[:, None]*u), z[:, None]-.012*H*u*(1-q[:, None]), .006, main, .86 if o != "blazer" else .92)
+        for zb in [vz-.012*H-i*.055*H for i in range(3 if o != "blazer" else 2) if vz-.012*H-i*.055*H > hem+.03*H]:
+            for x in ((.0,) if o == "blazer" or v["shape"] % 2 else (-.022*H, .022*H)):
+                a = .0075*k; panel(x+np.array([[-a, a]]), zb+np.array([[a], [-a]]), .004, "Sole", .25, t=.004)
+        z = np.linspace(vz, hem+.006*H, 9); panel(.010*H+np.array([[-.0035, .0035]])*k, z[:, None], .0012, main, .35, t=.0016)
+    elif I["has_outer"] and I["wideopen"]:
+        z = np.linspace(zt, hem+.004*H, 12); tt = (z-vz)/(zn-vz); x0 = (.012+.030*np.clip(tt, 0, 1.2)+.008*np.sin(3*tt+1.+v["shape"]*1.7))*H
+        for s in (1, -1):
+            wd = (.030 if o in ("coat", "longcoat") else .012)*H*(.35+.65*K.smoothstep(hem, zn, z)); panel(s*(x0[:, None]-.002*H+wd[:, None]*u), z[:, None], .004, main, .80)
+    elif I["has_outer"]:
+        z = np.linspace(zt-.01*H, hem+.006*H, 14); a = (.013 if o != "jacket" else .006)*k
+        panel(np.array([[-a, a]]), z[:, None], .003, main, .72, t=.003); panel(np.array([[-.0035, .0035]])*k+(a if o != "jacket" else 0), z[:, None], .0055 if o == "jacket" else .001, "Metal" if o == "jacket" else main, .8 if o == "jacket" else .3, t=.002)
+    if I["topk"] == "shirt":
+        for s in (1, -1):
+            if not I["has_outer"]:
+                panel(s*np.array([[.004, .022, .040], [.010, .026, .044], [.022, .030, .040]])*H, zn+np.array([[-.010, -.002, .006], [-.026, -.022, -.012], [-.042, -.030, -.020]])*H, .005, main, 1.08)
+        if not I["has_outer"]:
+            z = np.linspace(zn-.03*H, hem+.006*H, 12); panel(np.array([[-.009, .009]])*k, z[:, None], .0022, main, 1.05, t=.002)
+            for zb in np.arange(zn-.06*H, hem+.02*H, -.05*H):
+                a = .005*k; panel(np.array([[-a, a]]), zb+np.array([[a], [-a]]), .004, main, .55, t=.002)
+    zp = S["pelvis"][2]+(.020 if o != "jacket" else .055)*H
+    if o in ("coat", "longcoat", "blazer", "jacket", "raincoat") and zp > hem+.03*H:
+        for s in (1, -1):
+            x = np.array([.040, .058, .078])*H; panel(s*x[None], zp+np.array([[.006], [-.014]])*H-.10*(x[None]-.04*H), .0045, main, .84)
+    if I["topk"] == "hoodie" and not I["has_outer"]:
+        panel(np.array([[-.055, -.03, 0, .03, .055], [-.075, -.04, 0, .04, .075]])*H, np.array([[.600], [.545]])*H, .007, main, .92, t=.005)
+        for s in (1, -1):
+            z = np.linspace(zn-.02*H, zn-.085*H, 5); panel(s*.016*H+np.array([[-.0025, .0025]])*k, z[:, None], .006, "Sole", .9, t=.004)
+    return out
 
 
 # ---------- skinning ----------
@@ -483,8 +422,8 @@ def strap(I, v, S, bag):
     H = v["height"]; f = I["trunk"]; out = []; body = I["body"]
     if bag == "backpack":
         for s in (1, -1):
-            a = np.linspace(-.45*np.pi, 1.05*np.pi, 26)
-            c = np.array([s*.058*H, -.005*H, .755*H]); d = np.stack([np.zeros_like(a), np.cos(a-np.pi/2+np.pi/2), np.sin(a)], 1)
+            a = np.linspace(-.34*np.pi, 1.05*np.pi, 26)
+            c = np.array([s*.058*H, -.005*H, .755*H]); d = np.stack([s*1.5*K.smoothstep(-.02*np.pi, -.34*np.pi, a), np.cos(a), np.sin(a)], 1)
             out.append(("bag_chest", _wrap(body, np.tile(c, (len(a), 1)), d, .005, .22*H), .0125*H, d))
     else:
         zb = S["thigh_R"][2]+.03*H; sh = np.array([.062*H if bag == "cross" else -.085*H, -.010*H, S["uarm_R"][2]+.02*H])
@@ -494,70 +433,103 @@ def strap(I, v, S, bag):
             a = np.linspace(-.5*np.pi+.15, 1.5*np.pi-.15, 44)
         d = np.stack([np.sin(a)*(-K.unit(u)[i])+np.cos(a)*(0, 1., 0)[i] for i in range(3)], 1)
         q = _wrap(f, np.tile(m, (len(a), 1)), d, .006, .40*H)
-        out.append(("strap", q, .0085*H if bag == "cross" else .010*H, d))
+        out.append(("strap", q, .0085*H if bag == "cross" else .0075*H, d))
     return out
 
 
+def glasses(I, v, sun):
+    h, hc = I["h"], I["hc"]; out = []; P = lambda *q: hc+np.array(q)*h
+    for s in (1, -1):
+        a = np.linspace(0, 2*np.pi, 14, endpoint=False); X = s*.137+.088*np.sign(np.cos(a))*np.abs(np.cos(a))**.8; Z = .022+.066*np.sign(np.sin(a))*np.abs(np.sin(a))**.8
+        ring = P(0, 0, 0)+np.stack([X, .405-.25*np.maximum(np.abs(X)-.13, 0), Z], 1)*h; out.append((*K.tube(ring, .0016, 4, closed=True, caps=False), "Grip"))
+        out.append((*K.tube([P(s*.22, .37, .04), P(s*.33, .10, .05), P(s*.335, -.10, .02)], .0016, 4), "Grip"))
+        if sun:
+            i = np.arange(6); out.append((ring, np.stack([i, i+1, 12-i, 13-i], 1), "Grip"))
+    out.append((*K.tube([P(-.05, .41, .035), P(0, .425, .045), P(.05, .41, .035)], .0016, 4), "Grip")); return out
+
+
 def build(v, lod=0):
-    """Rest-pose mesh dict: v, f, mat, mats, w[N,B], tint[N,3]."""
+    """Rest-pose mesh dict: v, f, mat, mats, w (skin weights: bone index and weight, 4 each), tint[N,3]."""
     if lod not in CELL:
         raise ValueError(f"lod must be 0, 1 or 2, got {lod}")
-    H = v["height"]; F, S, I = fields(v, detail=lod == 0); C = CELL[lod]; parts = []
-    k = H/1.75 if v["kind"] != "child" else .85
+    H = v["height"]; F, S, I = fields(v, detail=lod < 2); C = CELL[lod]; parts = []; k = H/1.75 if v["kind"] != "child" else .80; ex = lambda V, tag, T: dict(w=skin(V, tag, S, H), tint=T)
     for name, (f, mat, tag, lo, hi) in F.items():
-        kind = ("head" if name in ("head", "eyes", "hair", "hat") else "hand" if name[:4] == "hand" else
-                "shoe" if name[:4] == "shoe" else "bag" if name == "bag" else "cloth")
-        c = C[kind]*k*(1.25 if name == "hair" else 1)
-        if name[:3] == "arm" or name == "legs":
-            c *= .8
-        V, Q = K.mesh_field(f, lo, hi, c)
-        parts.append((V, Q, mat, dict(w=skin(V, tag, S, H), tint=tint(name, V, v, I, f))))
+        kind = "hair" if name in ("hair", "hat") else "head" if name in ("head", "eyes") else "hand" if name[:4] == "hand" else "shoe" if name[:4] in ("shoe", "sole") else "bag" if name == "bag" else "cloth"
+        c = C[kind]*k*(.75 if name[:3] == "arm" or name in ("legs", "scarf") else .8 if name == "hat" and v["hat"] == "beanie" else 1)
+        try:
+            V, Q = K.mesh_field(f, lo, hi, c)
+        except ValueError as e:
+            if "empty" in str(e) and name in ("hair", "hat", "inner", "scarf", "eyes"):
+                continue                                              # a cap can hide all of the hair at low detail
+            raise ValueError(f"{name}: {e} ({shape_key(v)}, lod {lod})") from e
+        parts.append((V, Q, mat, ex(V, tag, tint(name, V, v, I, f))))
+        if name == "hair":
+            L = locks(v, V, f, I["hc"], I["h"], lod)
+            if L:
+                parts.append((L[0], L[1], "Hair", ex(L[0], tag, np.repeat(L[2][:, None], 3, 1))))
+    for n, s in SIDES:                                                # soles: thin slabs, so the edge stays crisp
+        x = S[f"foot_{n}"][0]; g = H*(1-.05*v["fem"])*(1.08 if v["kind"] == "child" else 1); ht = (.020 if v["season"] == "winter" or v["kind"] == "hiker" else .015)*k
+        y = np.array([-.052, -.046, -.030, 0, .035, .065, .092, .110, .119]); w = np.array([.007, .0145, .0205, .0215, .0225, .0275, .0245, .0165, .006]); sh = np.array([0, 0, 0, 0, .001, .001, -.001, -.002, -.003])
+        X = x+s*(sh[:, None]*g-0)+w[:, None]*g*np.array([-1, 0, 1.]); V = np.stack([X, np.repeat(y[:, None]*g, 3, 1), ht/2+.10*np.maximum(y[:, None]-.085, 0)*g*np.ones(3)], -1).reshape(-1, 3)
+        V, Q = K.thicken(V, K.grid_faces(9, 3), ht); Q = Q[:, ::-1] if K.volume(V, Q) < 0 else Q; parts.append((V, Q, "Sole", ex(V, f"shoe_{n}", np.ones((len(V), 3)))))
+    if lod < 2:
+        parts += details(I, v, S, lod)
+        for V, Q, m in glasses(I, v, v["glasses"] == 2) if v.get("glasses") and v["hat"] != "moto" else []:
+            parts.append((V, Q, m, ex(V, "head", np.ones((len(V), 3)))))
     if v["bag"] != "none" and lod < 2:
         for tag, p, r, d in strap(I, v, S, v["bag"]):
-            nrm = K.unit(d); tan = K.unit(np.gradient(p, axis=0)); wd = K.unit(np.cross(tan, nrm)); t = .0028
-            ring = [(-1, -.4), (-.85, 1), (.85, 1), (1, -.4), (.6, -1), (-.6, -1)]
-            V = np.stack([p+wd*r*a+nrm*t*b for a, b in ring], 1).reshape(-1, 3); n = len(ring)
-            Q = K.grid_faces(len(p), n, True)
-            caps = np.array([[0, 1, 2, 3], [0, 3, 4, 5]])
-            Q = np.vstack([Q, caps[:, ::-1], caps+(len(p)-1)*n])
-            if K.volume(V, Q) < 0:
-                Q = Q[:, ::-1]
-            w = skin(V, "top" if tag == "strap" else tag, S, H)
-            parts.append((V, Q, "Bag", dict(w=w, tint=np.ones((len(V), 3)))))
-    M = K.merge(parts); M["w"] = M["w"].astype(K.F); M["tint"] = M["tint"].astype(K.F)
+            nrm = K.unit(d); tan = K.unit(np.gradient(p, axis=0)); wd = K.unit(np.cross(tan, nrm)); t = .0028; ring = [(-1, -.4), (-.85, 1), (.85, 1), (1, -.4), (.6, -1), (-.6, -1)]
+            V = np.stack([p+wd*r*a+nrm*t*b for a, b in ring], 1).reshape(-1, 3); n = len(ring); caps = np.array([[0, 1, 2, 3], [0, 3, 4, 5]])
+            Q = np.vstack([K.grid_faces(len(p), n, True), caps[:, ::-1], caps+(len(p)-1)*n]); Q = Q[:, ::-1] if K.volume(V, Q) < 0 else Q
+            parts.append((V, Q, "Bag", ex(V, "top" if tag == "strap" else tag, np.ones((len(V), 3))*.8)))
+    for i, (V, Q, m, e) in enumerate(parts):                          # keep the four strongest influences only
+        o = np.argsort(-e["w"], 1)[:, :4]; e["wi"], e["ww"] = o.astype(np.uint8), np.take_along_axis(e["w"], o, 1).astype(K.F); del e["w"]
+    M = K.merge(parts); M["tint"] = M["tint"].astype(K.F); M["ww"] /= M["ww"].sum(1, keepdims=True)
     return M
 
 
 def tint(name, V, v, I, f):
-    """Per-vertex colour multiplier: contact shading in seams plus facial colour."""
-    T = np.ones((len(V), 3)); H = v["height"]
+    """Per-vertex colour multiplier: creases, seams, wear and facial colour."""
+    T = np.ones((len(V), 3)); H = v["height"]; mix = lambda T, m, c: T*(1-m[:, None])+T*np.array(c)*m[:, None]; z = V[:, 2]
     if name in ("head", "eyes"):
-        q = (V-I["hc"])/I["h"]; ax = np.abs(q[:, 0])
-        g = lambda cx, cy, cz, r: np.exp(-(((ax-cx)/r[0])**2+((q[:, 1]-cy)/r[1])**2+((q[:, 2]-cz)/r[2])**2))
+        q = (V-I["hc"])/I["h"]; ax = np.abs(q[:, 0]); g = lambda cx, cy, cz, r: np.exp(-(((ax-cx)/r[0])**2+((q[:, 1]-cy)/r[1])**2+((q[:, 2]-cz)/r[2])**2))
         if name == "eyes":
-            iris = K.smoothstep(.034, .026, 0) if False else 1-K.smoothstep(.022, .032, np.hypot(ax-.137, q[:, 2]-.022))
-            return T*(1-.90*iris[:, None])
-        mix = lambda T, m, c: T*(1-m[:, None])+T*np.array(c)*m[:, None]
-        T = mix(T, np.clip(1.15*g(0, .39, -.256, (.085, .06, .036)), 0, 1), (.80, .52, .50))
-        T = mix(T, .6*g(0, .41, -.256, (.075, .06, .008)), (.35, .25, .25))
-        brow = np.exp(-((ax-.135)/.085)**4-((q[:, 2]-.125-.10*(ax-.135)*(ax < .15))/.022)**2)*(q[:, 1] > .2)
-        T = mix(T, .80*brow, (.25, .20, .17))
-        T = mix(T, .35*g(.2, .27, -.09, (.08, .1, .07)), (1.0, .72, .68))
-        T = mix(T, .35*g(.137, .36, .03, (.08, .08, .05)), (.62, .52, .50))
-        if v["fem"] < .5 and v["shape"] % 3 == 0 and v["kind"] != "child":
-            b = K.smoothstep(-.10, -.26, 0) if False else (1-K.smoothstep(-.30, -.12, q[:, 2]))*K.smoothstep(-.02, .12, q[:, 1])*(q[:, 2] > -.52)
-            T = mix(T, .55*b*(1-g(0, .39, -.256, (.09, .07, .04))), (.45, .40, .38))
-        T = mix(T, .45*(1-K.smoothstep(-.62, -.46, q[:, 2])), (.6, .52, .5))
-    elif name == "top" and v["outer"] != "none":
-        z = V[:, 2]; zz = I["vz"] if I["openf"] else I["zn"]
-        seam = np.exp(-((V[:, 0]-.012*H)/.006)**2)*(V[:, 1] > .02*H)*(z < zz)
-        T *= (1-.45*seam)[:, None]
-        pk = np.exp(-((z-(I["S"]["pelvis"][2]+.012*H))/.006)**2)*(np.abs(np.abs(V[:, 0])-.062*H) < .028*H)*(V[:, 1] > .03*H)
-        T *= (1-.35*pk)[:, None]
+            iris = 1-K.smoothstep(.026, .036, np.hypot(ax-.137, q[:, 2]-.022)); return T*(1-.93*iris[:, None])*(1-.45*K.smoothstep(.028, .044, q[:, 2]))[:, None]
+        T = mix(T, np.clip((1.15 if v["fem"] > .5 else .9)*g(0, .39, -.256, (.085, .06, .036)), 0, 1), (.74, .46, .45) if v["fem"] > .5 else (.80, .60, .56))
+        T = mix(T, .7*g(0, .41, -.256, (.075, .06, .009)), (.35, .25, .25))
+        brow = np.exp(-((ax-.135)/.085)**4-((q[:, 2]-.125-.10*(ax-.135)*(ax < .15))/(.020 if v["fem"] > .5 else .027))**2)*(q[:, 1] > .2); T = mix(T, .85*brow, (.22, .18, .15))
+        T = mix(T, .40*g(.2, .27, -.09, (.08, .1, .07)), (1.0, .70, .66)); T = mix(T, .30*g(0, .44, -.12, (.05, .06, .05)), (1., .74, .70))
+        T = mix(T, .55*g(.137, .36, .045, (.085, .08, .040)), (.50, .40, .38)); T = mix(T, .30*g(.137, .36, -.03, (.07, .08, .03)), (.70, .58, .60))
+        T = mix(T, .75*g(.032, .40, -.150, (.018, .06, .012)), (.25, .18, .17))
+        b = v.get("beard", 0)
+        if b:
+            m = (1-K.smoothstep(-.30, -.13, q[:, 2]-.22*np.maximum(ax-.16, 0)*3))*K.smoothstep(.0, .12, q[:, 1])*(q[:, 2] > -.53); m = np.maximum(m, .9*g(0, .40, -.195, (.10, .08, .022)))
+            hc_ = np.asarray(v["colours"]["hair"])/np.maximum(v["colours"]["skin"], 1e-3) if b == 2 else np.array([.55, .52, .52]); T = mix(T, (.92 if b == 2 else .55)*m*(1-g(0, .39, -.262, (.075, .07, .030))), np.minimum(hc_, 1.2))
+        T = mix(T, .50*(1-K.smoothstep(-.62, -.44, q[:, 2])), (.6, .52, .5))
+        return T
+    if name == "hair":
+        d = (V-I["hc"])/I["h"]; return T*(.80+.35*K.smoothstep(-.3, .45, d[:, 2])+.12*np.sin(60*np.arctan2(d[:, 0], d[:, 1]+.1)+4*np.sin(d[:, 2]*8)))[:, None]
+    fold = I["FD"].get(name)
+    if fold is not None:
+        T = T*np.clip(1+fold(V.astype(K.F))*20/I["k"], .55, 1.10)[:, None]
+    if name in ("bottom", "top"):                                     # looking up into a garment: dark
+        low = I["hem"] if name == "top" else float(z.min()); nz_ = K.unit(K.grad(f, V, .004)[0])[:, 2]; T = T*np.where((nz_ < -.8) & (z < low+.012*H), .06, 1.)[:, None]
+    fab = v.get("fabric", {})
+    if name == "bottom":
+        if fab.get("Bottom") == "Denim":                              # washed on the thighs and knees, dark in the seams
+            x = np.abs(V[:, 0])-.055*H; w = np.exp(-(x/(.030*H))**2)*(V[:, 1] > 0)*(.55*np.exp(-((z-.42*H)/(.07*H))**2)+.40*np.exp(-((z-.29*H)/(.035*H))**2)); T = T*(1+.75*w)[:, None]
+            T = T*(1-.35*np.exp(-((np.abs(V[:, 0])-.100*H+.18*np.maximum(.4*H-z, 0))/.005)**2)*(np.abs(V[:, 1]) < .02*H))[:, None]
+        if I["tucked"]:
+            T = np.where((z > I["zw"]-.034*H)[:, None], T*[.35, .30, .28], T)
+        T = T*(.72+.28*K.smoothstep(I["zend"], I["zend"]+.05*H, z))[:, None] if v["bottom"] == "trousers" else T
+    elif name == "top":
+        T = T*(1-.30*np.exp(-((z-I["hem"]-.012*H)/.004)**2))[:, None]
+        al, th, arm, s = I["arm"](V.astype(K.F)); T = T*(1-.45*arm*np.exp(-((al-.306*H)/.005)**2))[:, None]
+        T = T*(1-.30*(1-arm)*np.exp(-((np.abs(V[:, 0])-.092*H)/(.012*H))**2)*(z < .755*H)*(z > I["hem"]))[:, None]         # shade under the arm
     elif name == "inner":
-        T *= (1-.25*K.smoothstep(.02*H, .05*H, np.abs(V[:, 0])))[:, None]
-    elif name[:4] == "shoe":
-        T *= np.where(V[:, 2:3] < .0165*H/1.75, .35, 1)
+        T = T*(1-.45*K.smoothstep(.012*H, .05*H, np.abs(V[:, 0])))[:, None]
+    elif name[:3] == "leg" or name[:3] == "arm" or name[:4] == "hand":
+        T = T*(1+.05*np.sin(V[:, 2:3]*40)*[1, .6, .5])
     return T
 
 
@@ -594,9 +566,8 @@ def umbrella(lod=0, radius=.53):
 
 def deform(M, q_R, J, S):
     """Linear blend skinning. q_R: {bone:[3,3]}, J: {bone:[3]}. Returns posed vertices."""
-    out = np.zeros_like(M["v"], dtype=float)
-    for i, b in enumerate(BONES):
-        w = M["w"][:, i]; m = w > 0
-        if m.any():
-            out[m] += w[m, None]*((M["v"][m]-S[b]) @ np.asarray(q_R[b]).T+J[b])
+    A = np.stack([np.asarray(q_R[b], float) for b in BONES]); T = np.stack([J[b]-A[i] @ S[b] for i, b in enumerate(BONES)])
+    V, wi, ww = M["v"].astype(float), M["wi"], M["ww"]; out = np.zeros_like(V)
+    for j in range(wi.shape[1]):
+        out += ww[:, j, None]*(np.einsum("nij,nj->ni", A[wi[:, j]], V)+T[wi[:, j]])
     return out
