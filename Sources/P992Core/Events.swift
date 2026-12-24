@@ -232,6 +232,7 @@ public struct EventPolicy: Hashable, Sendable {
     /// Events tied to a date.
     public var calendar = true
     public var birthday: Birthday?
+    public var pace = EventPace.normal
     public init() {}
 }
 
@@ -254,7 +255,9 @@ struct PlacedEvent: Hashable, Sendable {
 /// A branch whose clip is longer or shorter than the piece of loop it replaces moves the loops by `shift` frames. The shifts of
 /// a block therefore add up to nothing or, with a single loop, to whole loops: one loop more or fewer is then played.
 struct EventBlock {
-    static let gap = 60.0...180.0
+    private var gap: ClosedRange<Double> { policy.pace.gap }
+    /// A cued acceleration comes within this time, whatever the pace.
+    static let cueSeconds = 180.0
     /// Quiet time after an arrival's join and before the tunnel.
     static let clear = 12.0
     static let majorGap = 720.0
@@ -324,7 +327,7 @@ struct EventBlock {
         let before = base.filter { $0.start <= now }
         guard before.last?.segment.id != id else { return nil }
         let from = max(now + frames(2), (before.map(\.end).max() ?? first) + frames(20))
-        guard let placed = place(s, after: from, target: from, until: from + frames(Self.gap.upperBound), shift: shift(before)),
+        guard let placed = place(s, after: from, target: from, until: from + frames(Self.cueSeconds), shift: shift(before)),
               placed.end <= length - frames(240), Self.allows(e, clock(placed.start), policy, cue: true),
               !tooSoon(s, placed.start, before) else { return nil }
         return fill(before + [placed], salt: now + 1)
@@ -364,13 +367,13 @@ struct EventBlock {
         var list = prefix
         var ordinary = random("events", salt), rare = random("rare", salt)
         var from = prefix.map(\.end).max() ?? first
-        let shortest = frames(Self.gap.lowerBound), longest = frames(Self.gap.upperBound)
+        let shortest = frames(gap.lowerBound), longest = frames(policy.pace.latest)
         let memory = min(3, max(0, pool.filter { !$0.event!.isMajor }.count - 1))
         // Every second event at the widest spacing is what can be relied on for corrections.
         let step = 2 * (longest + (pool.map(\.frameCount).max() ?? 0))
 
         while from + shortest < last {
-            let wait = frames(ordinary.uniform(in: Self.gap)), pick = ordinary.uniform(), company = ordinary.uniform()
+            let wait = frames(ordinary.uniform(in: gap)), pick = ordinary.uniform(), company = ordinary.uniform()
             let tier = rare.uniform(), rolls = pool.map { odds($0.event!) == nil ? 1 : rare.uniform() }
             let shifted = shift(list)
             let opening = list.isEmpty && opener != nil && from < first + frames(600)

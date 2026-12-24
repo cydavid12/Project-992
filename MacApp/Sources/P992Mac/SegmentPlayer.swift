@@ -86,6 +86,9 @@ final class SegmentPlayer {
 
     let clip: PlaybackTimeline.Clip
     let segment: Segment
+    /// The clip's own speed track; nil when the pack has none.
+    let ownTrack: SoundTrack?
+    /// For the mixer: the same, or a stand-in for a loop with stops.
     let sound: SoundTrack?
     private let color: Track
     private var depth: Track?
@@ -96,24 +99,25 @@ final class SegmentPlayer {
     init(clip: PlaybackTimeline.Clip, segment: Segment, folder: URL, wantSideData: Bool) throws {
         guard let path = segment.media.path else { throw PlayerError.notPlayable }
         self.clip = clip; self.segment = segment
-        sound = SoundTrack.track(for: segment, folder: folder)
+        ownTrack = SoundTrack.own(for: segment, folder: folder)
+        sound = ownTrack ?? SoundTrack.standIn(for: segment)
         color = Track(url: try RelativePath.resolve(path, under: folder))
-        if wantSideData, let d = segment.layers.depth?.path, let m = segment.layers.vehicleMask?.path,
-           let depthURL = try? RelativePath.resolve(d, under: folder), let maskURL = try? RelativePath.resolve(m, under: folder) {
+        // The pointer shift needs depth alone, live rain needs both.
+        if wantSideData, let d = segment.layers.depth?.path, let depthURL = try? RelativePath.resolve(d, under: folder) {
             depth = Track(url: depthURL)
-            mask = Track(url: maskURL)
+            mask = segment.layers.vehicleMask?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.map { Track(url: $0) }
         }
     }
 
-    var hasSideData: Bool { depth != nil && mask != nil }
+    var hasDepth: Bool { depth != nil }
 
     func prepare() async {
         do {
             try await color.prepare(at: clip.mediaStart)
-            if let depth, let mask {
+            if let depth {
                 do {
                     try await depth.prepare(at: clip.mediaStart)
-                    try await mask.prepare(at: clip.mediaStart)
+                    try await mask?.prepare(at: clip.mediaStart)
                 } catch {                                  // optional layer: drop it, keep the picture
                     dropSideData()
                 }
