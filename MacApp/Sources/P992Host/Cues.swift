@@ -17,6 +17,9 @@ public struct LightCue: Sendable, Equatable {
         public var drive = 1.0
         /// One-shot to start in this step.
         public var trigger: String?
+        public init(exposure: Double = 1, drive: Double = 1, trigger: String? = nil) {
+            self.exposure = exposure; self.drive = drive; self.trigger = trigger
+        }
     }
 
     /// Seconds from the first picture.

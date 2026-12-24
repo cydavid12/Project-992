@@ -2,7 +2,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-struct Uniforms {               // must match CompositorUniforms in Compositor.swift
+struct Uniforms {               // must match CompositorUniforms in P992Host/Uniforms.swift
     float2 cropOrigin;          // visible part of the source, 0..1
     float2 cropSize;
     float2 fitOrigin;           // where the picture lands on the display, 0..1
@@ -20,6 +20,13 @@ struct Uniforms {               // must match CompositorUniforms in Compositor.s
     float  rainDensity;         // 0 disables the live layer
     uint   frame;
     uint   fullRange;
+    float2 parallax;            // shift of the far distance, picture widths and heights
+    float4 flare;               // sun x, y in the picture and strength
+    float4 drops[6];            // x, y, radius in picture heights, strength
+    float  fog;                 // breath on the lens, 0 for none
+    float  lookIntensity;       // 0 without a look
+    uint   dropCount;
+    uint   lookSize;
 };
 
 struct Varying { float4 position [[position]]; float2 uv; };
@@ -86,25 +93,84 @@ static float farRain(float2 uv, float aspect, constant Uniforms &u, float sceneM
 // PatchFrame.weight in P992Host is the tested form of this.
 static float ramp(float d, float f) { return f > 0.0 ? smoothstep(0.0, f, d) : 1.0; }
 
+// Metres from the camera. Depth side file: limited-range luma, 0..1 = 0..100 m.
+static float metresAt(texture2d<float> depthMap, float2 uv) {
+    return saturate((depthMap.sample(linearClamp, uv).r * (65535.0 / 65472.0 * 1023.0) - 64.0) / 876.0) * 100.0;
+}
+
+// A drop on the glass works as a tiny wide lens: inside it the view stands on its head. It is far too close to the camera to be
+// sharp, so its edge is soft. Returns how much of a drop covers this point; `d` is the place inside it.
+static float dropAt(float2 uv, float aspect, float4 drop, thread float2 &d) {
+    d = (uv - drop.xy) * float2(aspect, 0.92) / max(drop.z, 1e-4);
+    return drop.w * (1.0 - smoothstep(0.45, 1.0, length(d)));
+}
+
+// Light scattered in the lens around the sun, and two faint reflections on the line through the middle of the picture.
+static float3 flareLight(float2 uv, float aspect, float4 sun) {
+    float2 a = float2(aspect, 1.0), p = (uv - sun.xy) * a, middle = float2(0.5, 0.5);
+    float veil = 0.55 * exp(-5.0 * length(p)) + 0.16 * exp(-1.6 * length(p));
+    float3 light = veil * float3(1.0, 0.93, 0.82);
+    float2 axis = middle - sun.xy;
+    float one = length((uv - (sun.xy + axis * 1.45)) * a), two = length((uv - (sun.xy + axis * 1.9)) * a);
+    light += (1.0 - smoothstep(0.030, 0.055, one)) * float3(0.040, 0.055, 0.050);
+    light += (1.0 - smoothstep(0.070, 0.110, two)) * float3(0.030, 0.024, 0.036);
+    return light * sun.z;
+}
+
 fragment float4 p992_fragment(Varying in [[stage_in]],
                               constant Uniforms &u [[buffer(0)]],
                               texture2d<float> luma [[texture(0)]],
                               texture2d<float> chroma [[texture(1)]],
                               texture2d<float> depthMap [[texture(2)]],
-                              texture2d<float> carMask [[texture(3)]]) {
+                              texture2d<float> carMask [[texture(3)]],
+                              texture3d<float> lookTable [[texture(4)]]) {
     float2 q = (in.uv - u.fitOrigin) / u.fitSize;
     if (any(q < 0.0) || any(q > 1.0)) return float4(0);      // centred fit: the ordinary desktop shows here
     float2 uv = u.cropOrigin + q * u.cropSize;
+    float2 glass = uv;                                       // place on the lens, before anything bends the view
+    float aspect = u.sourcePixels.x / u.sourcePixels.y;
+    bool moved = false;
+    if (any(u.parallax != 0.0)) {                            // only set when the clip has a depth file
+        // PointerParallax.share in P992Host is the tested form. The shift ends before the border so no edge is uncovered.
+        float share = clamp(7.0 / max(metresAt(depthMap, uv), 1.0) - 1.0, -1.0, 1.0);
+        float2 border = smoothstep(float2(0.0), float2(0.03), min(uv, 1.0 - uv));
+        uv += u.parallax * share * border.x * border.y;
+        moved = true;
+    }
+    float shade = 0.0, glint = 0.0, soft = 0.0;
+    for (uint i = 0; i < min(u.dropCount, 6u); i++) {
+        float2 d;
+        float k = dropAt(glass, aspect, u.drops[i], d);
+        if (k <= 0.0) continue;
+        float2 seen = u.drops[i].xy - d * u.drops[i].z * 7.0 / float2(aspect, 1.0);
+        uv = mix(uv, clamp(seen, 0.0, 1.0), k);
+        shade = max(shade, k * smoothstep(0.35, 0.95, length(d)));
+        soft = max(soft, k);
+        glint = max(glint, k * (1.0 - smoothstep(0.0, 0.40, length(d - float2(-0.28, -0.34)))));
+        moved = true;
+    }
     float2 own = (uv - u.patchOrigin) / u.patchSize;         // position in this picture's own file
     if (any(own < 0.0) || any(own > 1.0)) return float4(0);
     float2 e = own * u.patchPixels, r = u.patchPixels - e;
     float opacity = u.opacity * ramp(e.x, u.patchFeather.x) * ramp(e.y, u.patchFeather.y) * ramp(r.x, u.patchFeather.z) * ramp(r.y, u.patchFeather.w);
 
     float2 shown = u.cropSize * u.sourcePixels, target = u.fitSize * u.outputPixels;
-    bool exact = all(abs(shown - target) < 1.0);
+    bool exact = !moved && all(abs(shown - target) < 1.0);
     float y = exact ? luma.sample(linearClamp, own).r : sampleSharp(luma, own, u.patchPixels);
     // HEVC 4:2:0 chroma is left-sited: a quarter chroma texel to the right of the sample centre.
     float2 c = chroma.sample(linearClamp, own + float2(0.5 / u.patchPixels.x, 0)).rg;
+
+    if (soft > 0.0) {
+        // The view through a drop is squeezed and far out of focus: two rings of samples stand in for both.
+        float ys = 0.0; float2 cs = float2(0.0);
+        for (int i = 0; i < 16; i++) {
+            float a = 0.392699 * float(i);
+            float2 at = own + float2(cos(a) / aspect, sin(a)) * (i % 2 == 0 ? 0.028 : 0.013);
+            ys += luma.sample(linearClamp, at).r; cs += chroma.sample(linearClamp, at).rg;
+        }
+        float w = min(1.0, soft * 2.0);
+        y = mix(y, ys / 16.0, w); c = mix(c, cs / 16.0, w);
+    }
 
     // 10-bit samples sit in the top bits of 16; 65535/65472 restores exact code values.
     float k = 65535.0 / 65472.0 * 1023.0;
@@ -116,17 +182,40 @@ fragment float4 p992_fragment(Varying in [[stage_in]],
     rgb = saturate(rgb);
 
     if (u.rainDensity > 0.0) {
-        // Depth side file: limited-range luma, 0..1 = 0..100 m from the camera.
-        float metres = saturate((depthMap.sample(linearClamp, uv).r * k - 64.0) / 876.0) * 100.0;
+        float metres = metresAt(depthMap, uv);
         float car = saturate((carMask.sample(linearClamp, uv).r * k - 64.0) / 876.0);
-        float streak = farRain(uv, u.sourcePixels.x / u.sourcePixels.y, u, metres) * (1.0 - car);
+        float streak = farRain(uv, aspect, u, metres) * (1.0 - car);
         // Drops carry the light behind them, so streaks fade out in darkness.
         float light = dot(rgb, float3(0.2126, 0.7152, 0.0722));
         rgb += streak * (0.10 + 0.9 * light) * (1.0 - rgb);
     }
 
+    if (shade > 0.0 || glint > 0.0) {
+        float light = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+        rgb = rgb * (1.0 - 0.16 * shade) + glint * 0.22 * light * (1.0 - rgb);
+    }
+    if (u.fog > 0.0) {
+        // Mist scatters the light that is there, so it takes its tone from the picture around it and stays dark at night.
+        float around = 0.0;
+        for (int i = 0; i < 8; i++) {
+            float a = 0.785398 * float(i);
+            around += luma.sample(linearClamp, own + float2(cos(a) / aspect, sin(a)) * (0.035 + 0.045 * float(i & 1))).r;
+        }
+        around = around * k / 8.0;
+        around = saturate(u.fullRange != 0 ? around / 1023.0 : (around - 64.0) / 876.0);
+        float edge = smoothstep(0.20, 0.78, length((glass - 0.5) * float2(1.15, 1.0)));
+        rgb = mix(rgb, float3(0.95, 0.98, 1.0) * (0.03 + 0.97 * around), saturate(u.fog * (0.35 + 3.0 * edge)));
+    }
+    if (u.flare.z > 0.0) rgb = 1.0 - (1.0 - rgb) * (1.0 - saturate(flareLight(glass, aspect, u.flare)));
+
     // The exposure cue acts on light, not on code values.
     if (u.exposure < 1.0) rgb = pow(pow(rgb, 2.2) * u.exposure, 1.0 / 2.2);
+
+    if (u.lookIntensity > 0.0) {
+        float n = float(u.lookSize);
+        float3 graded = lookTable.sample(linearClamp, saturate(rgb) * (n - 1.0) / n + 0.5 / n).rgb;
+        rgb = mix(rgb, graded, u.lookIntensity);
+    }
 
     // One 10-bit step of triangular noise hides banding in dusk skies and fog.
     float j = float(u.frame % 64);
