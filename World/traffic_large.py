@@ -49,6 +49,9 @@ class Body:
         for i in range(3):
             np.add.at(acc, key[m.F[:, i]], fn)
         m.N[near] = unit(acc[key][near])
+        # one shared vertex at each cap centre, so that recessed panes get no stray walls there
+        first = np.full(key.max() + 1, len(m.V)); np.minimum.at(first, key, np.arange(len(m.V)))
+        m.F = np.where(near[m.F], first[key[m.F]], m.F)
 
     def warp(self, P):
         s, P = self.s, P.copy()

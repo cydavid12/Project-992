@@ -68,7 +68,7 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - Fix next: car looks flat and pasted-in (needs sign-colour reflections, water beads, contact shadow); tyres hidden by black mudguards; rear window has bright red marks; pedestrians look like mannequins; buildings too plain/boxy; tunnel looks flat; bollards too clean; rain barely visible.
 - COST RISK: this preview took 424 s (machine shared) and peaked at 8.98 GB. 8 s/frame at 2560x1664 on the Mac is UNPROVEN and may be optimistic. w31 must cut memory and cost (instancing, texture sizes, light count, denoise, lower internal resolution with upscaling) and time one frame on the Mac before any schedule is promised.
 
-- USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of CYRUS (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show CYRUS.
+- USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of the earlier plate text (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show the earlier plate text.
 
 ## FULL BUILD ORDER (user: "Keep working create the full build"; no approvals to wait for)
 Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoint after each hand-back.
@@ -176,3 +176,38 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Locations, all nine: swiss-alps norway iceland dubai (20:05), new-york miami amalfi nocturne elysium (20:22). Branches loc/<slug>.
 - Libraries (rules: Shared/LIBRARY_WORKER.md, branches lib/<name>): supercars, heroes (20:13); tunnels (World/tunnel*), carweather (Effects/car_weather*), craft (World/craft*: rail, boats, aircraft), incidents (World/incidents*, World/celebrations*: crashes, fireworks, holidays), sound (Audio/).
 - Merge order when they finish: libraries, then locations. Then second passes with events.
+
+## USAGE RULES 20:32 UTC 2026-12-24 (user: "Dont cap it"). These replace every earlier cap.
+- No self-imposed cap. Only the plan's own limit applies: if it is reached, work pauses and resumes at the reset. Worker counts are limited only by separate files and by each machine's cores and memory. Tools/usage.py still reports the total, for information.
+- 20:36 UTC: user: tunnels must blend into every location. Rule added to Shared/LOCATION_WORKER.md; tunnels session and all nine location sessions told. Tokyo's portal needs the same check.
+- 20:40 UTC: user: cities must be truly photoreal. Checklist added to Shared/LOCATION_WORKER.md ("Cities must be photoreal"); city sessions told. Every city gets a dedicated second pass judged against that list; Tokyo too (blank cream windows, plain shutters, soft beads still open).
+- App extras workflow running (chains, secrets, collection, moon and calendar, sound cues), with an independent review stage. Core, host and tools tests re-run by the coordinator after the events work: pass.
+
+## USAGE RULES 20:45 UTC 2026-12-24 (user: "save usage a little not full swarm"). These replace the 20:32 rules.
+- No hard cap, but run fewer workers: finish what is running, start new ones only for work that blocks the build, at most about 12 at once across cloud and local.
+- PAUSED at 20:45, told to push work in progress and stop: lib/sound, lib/incidents, lib/craft, lib/heroes. Resume them (fresh session on the same branch) after the nine locations have delivered first versions.
+- Still running: nine location sessions, lib/supercars, lib/tunnels, lib/carweather; locally the library workflow (buildings, vegetation, traffic+people, sky, pipeline), Tokyo loop test, app extras workflow.
+- 20:50 UTC: lib/sound merged (fetch branches by name: git fetch origin BRANCH) (88 sounds, measured, never heard). Open: wire extra_layers into the app; the sound session reported MacApp ShowDirector.swift lacks a case for .event (check after the app extras workflow).
+
+## USAGE RULES 20:50 UTC 2026-12-24 (user: full swarm again, maximum quality, get it done). These replace the 20:45 rules.
+- Full swarm, no self-imposed cap; only the plan's limit applies. Limits: separate files per worker, four cores per machine.
+- Resumed in their existing sessions: lib/craft, lib/incidents, lib/heroes. New: lib/checks (validators, final run, README and guides). lib/sound is finished and merged.
+
+## DEFINITION OF DONE (user, 20:55 UTC 2026-12-24)
+- Everything as close to the real world as possible: real light, materials, weather, physics, scale, behaviour. Judge every picture against "could this be a photograph or real footage".
+- Finish EVERYTHING that can be done without the user's Mac: all ten scenes, tunnels, events, sound, app, pipeline, checks, guides. The only things left to the user are the final rendering ("filming") and the Mac build/install, started with as few commands as possible (aim: one).
+- Hand over the full build in the repository with a clear guide, an honest list of what was never verified on a Mac, and nothing presented as finished that is not.
+- 21:02 UTC: lib/checks merged (validators, final_run.sh, README, install/remove guides). Open failures: no scene.py merged yet (location branches pending); Tools/prepare_scenes.py:81 check_track loops over KINDS including "event" so every track is refused: use the first three kinds (pipeline worker's file; fix after it hands back if still present); 150 events have no media yet.
+- Validator 'plate' still fails with 4 false positives (flags capitalised words such as CONFLICT on lines mentioning the plate; the old plate text itself is gone from the documents). Fix the heuristic in Tools/validate_repo.py plate() later.
+
+## 21:08 UTC review of shared sheets
+- Buildings: New York night street strong; chalet good; Miami and Amalfi good shapes but too clean and new; Dubai towers have a repeated, noisy window pattern: second pass needed (real floor plates, reflections, fewer random lit windows).
+- Traffic: fine beyond about 25 m; taxi and van look toy-like close up (thick plain panels, small wheels, simple faces): second pass for the near range. People look like mannequins: use only beyond about 30 m, in shade or blurred, until redone.
+- Skies: light and colour good; low-sun discs small and hard; aurora reads as vertical stripes: soften and curve the curtains.
+- App extras merged: core 37/37 and host 24/24 pass on Linux, re-run by the coordinator after regenerating cache/audio.
+- All nine loc/* branches have working scenes, no final stills yet.
+- 21:12 UTC: lib/incidents merged (8 crashes, 3 aftermath sets, celebrations, sky moments; sheet viewed). Not built: Tokyo wall tap, boat aground, villain roll. Untested with real supercars or inside a location. Crash cars are small in frame at first: time them so the key moment is close enough to read.
+
+## 21:16 UTC: second quality pass on the weakest shared parts, each on its own cloud machine
+- lib/people2 (World/people*), lib/traffic2 (World/traffic*), lib/buildings2 (World/buildings*), lib/showpieces (new World/showpieces*). Old owners of these files are finished: nobody else edits them.
+- Pipeline worker finished: 16 self-tests pass on Linux; Mac parts never run; blocker: scripts needing PIL cannot run in Blender's Python on the Mac.

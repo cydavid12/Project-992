@@ -45,6 +45,9 @@ final class SoundOutput {
         events.forEach(mixer.trigger)
     }
 
+    /// Starts a one-shot with the next update. A name the installed sounds do not have is ignored.
+    func cue(_ name: String, gain: Double) { director.cue(name, gain: gain) }
+
     /// Fades out in 60 ms, then releases the device.
     func close() {
         mixer.set(MixTargets())

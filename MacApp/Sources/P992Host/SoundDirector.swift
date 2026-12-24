@@ -25,12 +25,27 @@ public struct SoundDirector: Sendable {
     private var cut = 0.0, blip = 0.0
     private var loadTime = 0.0, sinceTicks = 0.0
     private var firstEnable = 1.0
+    /// One-shot layers of the sound manifest, the only names a cue can start.
+    public let oneShots: Set<String>
+    private var cueGain: [String: Float] = [:]
+    private var cued: [String] = []
 
     public init(manifest: SoundManifest) {
         engine = manifest.layers.compactMap { id, l in
             guard l.kind == "engine", let rpm = l.rpm, rpm > 0, let b = l.blend_rpm, b.count == 4 else { return nil }
             return EngineLayer(id: id, rpm: rpm, blend: b, throttle: l.throttle ?? "any")
         }.sorted { $0.id < $1.id }
+        oneShots = Set(manifest.layers.filter { !$0.value.loop && $0.value.kind != "impulse_response" }.keys)
+    }
+
+    /// Starts a one-shot with the next `targets`, for an event's sound or the engine start. False when the installed sounds
+    /// have no layer of that name: the event then stays silent.
+    @discardableResult
+    public mutating func cue(_ name: String, gain: Double = 1) -> Bool {
+        guard oneShots.contains(name), gain.isFinite else { return false }
+        cueGain[name] = Float(min(2, max(0, gain)))
+        if !cued.contains(name) { cued.append(name) }
+        return true
     }
 
     /// Call when the user unmutes for the first time: the mix opens gently over a few seconds.
@@ -88,13 +103,15 @@ public struct SoundDirector: Sendable {
         }
         for id in ["amb_city", "amb_coast", "amb_nature"] { t.gain[id] = id == bed ? Float(open.squareRoot()) : 0 }
         t.gain["amb_tunnel"] = Float((1 - open).squareRoot())
-        for id in ["engine_startup", "evt_heat_ticks", "evt_train_pass"] { t.gain[id] = 1 }
+        for id in oneShots { t.gain[id] = cueGain[id] ?? 1 }
 
-        var fire: [String] = []
+        // A cue that arrives while nothing is audible is dropped, not played late.
+        var fire = cued
+        cued = []
         if throttle > 0.5 { loadTime = min(120, loadTime + dt) }
         sinceTicks += dt
         if v < 0.2, loadTime > 30, sinceTicks > 240 {    // cooling metal, only when stopped after sustained load
-            fire.append("evt_heat_ticks"); loadTime = 0; sinceTicks = 0
+            fire.append("evt_heat_ticks"); cueGain["evt_heat_ticks"] = nil; t.gain["evt_heat_ticks"] = 1; loadTime = 0; sinceTicks = 0
         }
 
         t.bus = [Float(levels.engine), Float(levels.weather), Float(levels.ambience)]

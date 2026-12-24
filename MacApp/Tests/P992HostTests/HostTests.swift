@@ -2,28 +2,28 @@ import P992Core
 import XCTest
 @testable import P992Host
 
-private let utc = TimeZone(identifier: "UTC")!
-private func file(_ path: String) -> MediaSource {
+let utc = TimeZone(identifier: "UTC")!
+func file(_ path: String) -> MediaSource {
     MediaSource(status: .available, path: path, sha256: String(repeating: "0", count: 64), bytes: 4, codec: "hevc",
                 width: 2560, height: 1664, sourceWidth: 2560, sourceHeight: 1664, color: ColorTags())
 }
-private func seg(_ id: String, _ kind: SegmentKind = .loop, _ seconds: Int = 60, seam: String? = "main", weather: [WeatherKind] = []) -> Segment {
+func seg(_ id: String, _ kind: SegmentKind = .loop, _ seconds: Int = 60, seam: String? = "main", weather: [WeatherKind] = []) -> Segment {
     Segment(id: id, kind: kind, recipe: "Tests/x", media: file("media/\(id).mov"), frameCount: seconds * 30, seam: seam, weather: weather)
 }
-private func manifest(_ id: String, _ segments: [Segment], version: Int = 1) -> LocationManifest {
+func manifest(_ id: String, _ segments: [Segment], version: Int = 1) -> LocationManifest {
     let l = Catalog.standard.location(id)!
     return LocationManifest(packVersion: version, locationID: id, startMinute: l.startMinute, trafficSide: l.trafficSide,
                             outgoingID: l.outgoingID, segments: segments)
 }
-private func library(_ segments: [Segment], places: [String] = RouteSchedule.defaultOrder) -> PackLibrary {
+func library(_ segments: [Segment], places: [String] = RouteSchedule.defaultOrder) -> PackLibrary {
     var all: [String: LocationStatus] = [:]
     for id in RouteSchedule.defaultOrder { all[id] = places.contains(id) ? .ready(manifest(id, segments)) : .missing(reason: "test") }
     return PackLibrary(locations: all)
 }
-private let tunnels = [seg("out", .departure, 12), seg("in", .arrival, 12)]
+let tunnels = [seg("out", .departure, 12), seg("in", .arrival, 12)]
 
 /// Runs a director as the app does and records every clip that becomes visible.
-private struct Rig {
+struct Rig {
     var director: ShowDirector
     var wall: Date, up = 1000.0, host = 50.0
     var seen: [ShowClip] = []

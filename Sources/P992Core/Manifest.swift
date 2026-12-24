@@ -161,14 +161,16 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
     public var event: EventSpec?
     /// Loop: frames in which the car waits, for example at a red light. No branch may replace them.
     public var stops: [FrameInterval]
+    /// Loop: sky and date this picture belongs to. Nil plays always.
+    public var gate: SkyGate?
 
     public init(id: String, kind: SegmentKind, recipe: String, media: MediaSource, frameRate: Rational = .fps30, frameCount: Int,
                 seam: String? = nil, weather: [WeatherKind] = [], lightBands: [LightBand] = [], layers: CompositeLayers = .none,
-                event: EventSpec? = nil, stops: [FrameInterval] = []) {
+                event: EventSpec? = nil, stops: [FrameInterval] = [], gate: SkyGate? = nil) {
         self.id = id; self.kind = kind; self.recipe = recipe; self.media = media
         self.frameRate = frameRate; self.frameCount = frameCount; self.seam = seam
         self.weather = weather; self.lightBands = lightBands; self.layers = layers
-        self.event = event; self.stops = stops
+        self.event = event; self.stops = stops; self.gate = gate
     }
 
     public init(from decoder: Decoder) throws {
@@ -181,7 +183,8 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
                   lightBands: try c.decodeIfPresent([LightBand].self, forKey: .lightBands) ?? [],
                   layers: try c.decodeIfPresent(CompositeLayers.self, forKey: .layers) ?? .none,
                   event: try c.decodeIfPresent(EventSpec.self, forKey: .event),
-                  stops: try c.decodeIfPresent([FrameInterval].self, forKey: .stops) ?? [])
+                  stops: try c.decodeIfPresent([FrameInterval].self, forKey: .stops) ?? [],
+                  gate: try c.decodeIfPresent(SkyGate.self, forKey: .gate))
     }
 
     public var duration: Double {

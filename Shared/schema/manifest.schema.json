@@ -462,7 +462,8 @@
      "enum": [
       "loop",
       "departure",
-      "arrival"
+      "arrival",
+      "event"
      ]
     },
     "recipe": {
@@ -566,6 +567,355 @@
      "dependentRequired": {
       "depth": [
        "depthConvention"
+      ]
+     }
+    },
+    "event": {
+     "$ref": "#/$defs/event"
+    },
+    "stops": {
+     "type": "array",
+     "description": "Loop only: frames in which the car waits, for example at a red light. No branch may replace them.",
+     "items": {
+      "type": "object",
+      "required": [
+       "start",
+       "end"
+      ],
+      "properties": {
+       "start": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "end": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "First frame that moves again."
+       }
+      }
+     }
+    },
+    "gate": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Loop only: sky and date this picture was rendered for. A passing gated loop is preferred; a shut one waits while other loops can play.",
+     "properties": {
+      "moon": {
+       "type": "array",
+       "description": "Moon phases the picture shows, from the Mac's date; empty or absent means any.",
+       "items": {
+        "enum": [
+         "new",
+         "waxing-crescent",
+         "first-quarter",
+         "waxing-gibbous",
+         "full",
+         "waning-gibbous",
+         "last-quarter",
+         "waning-crescent"
+        ]
+       }
+      },
+      "seasons": {
+       "type": "array",
+       "description": "Seasons at the place itself (June is winter south of the equator); empty or absent means any.",
+       "items": {
+        "enum": [
+         "spring",
+         "summer",
+         "autumn",
+         "winter"
+        ]
+       }
+      },
+      "occasion": {
+       "enum": [
+        "halloween",
+        "holidays",
+        "new-year",
+        "new-year-fireworks",
+        "meteors",
+        "solstice",
+        "birthday"
+       ]
+      }
+     }
+    }
+   },
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "event"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "event"
+    ]
+   },
+   "else": {
+    "not": {
+     "required": [
+      "event"
+     ]
+    }
+   }
+  },
+  "event": {
+   "type": "object",
+   "description": "Optional extra beside or in place of a stretch of the base loop `loop`. Same frame rate as that loop. The host leaves out a bad event and keeps the pack.",
+   "required": [
+    "form",
+    "loop"
+   ],
+   "properties": {
+    "form": {
+     "enum": [
+      "patch",
+      "branch"
+     ]
+    },
+    "loop": {
+     "$ref": "#/$defs/identifier",
+     "description": "Id of the base loop it was rendered against."
+    },
+    "kind": {
+     "enum": [
+      "ordinary",
+      "spirited",
+      "rare"
+     ],
+     "default": "ordinary"
+    },
+    "rarity": {
+     "enum": [
+      "common",
+      "uncommon",
+      "rare",
+      "legendary"
+     ],
+     "description": "Default common, or rare for kind rare."
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "For example hero, supercar, wildlife, aircraft, rail, sky. At most one event tagged crash plays per visit."
+    },
+    "exitFrame": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Branch: the clip's first frame replaces this loop frame."
+    },
+    "rejoinFrame": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Branch: the loop frame that follows the clip's last one. Best is (exitFrame + frameCount) mod loop frames."
+    },
+    "f0": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Patch: first loop frame covered."
+    },
+    "f1": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Patch: loop frame after the last one covered. May pass the end of the loop. frameCount = f1 - f0."
+    },
+    "rect": {
+     "type": "object",
+     "required": [
+      "x",
+      "y",
+      "width",
+      "height"
+     ],
+     "description": "Pixels of the delivered loop picture, origin top left, all even. The clip has exactly this size.",
+     "properties": {
+      "x": {
+       "type": "integer",
+       "minimum": 0,
+       "multipleOf": 2
+      },
+      "y": {
+       "type": "integer",
+       "minimum": 0,
+       "multipleOf": 2
+      },
+      "width": {
+       "type": "integer",
+       "minimum": 2,
+       "multipleOf": 2
+      },
+      "height": {
+       "type": "integer",
+       "minimum": 2,
+       "multipleOf": 2
+      }
+     }
+    },
+    "feather": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Pixels over which the patch fades in from its edges, at most half its size."
+    },
+    "hours": {
+     "type": "object",
+     "required": [
+      "from",
+      "to"
+     ],
+     "description": "Local hours, to excluded; may run across midnight.",
+     "properties": {
+      "from": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 24
+      },
+      "to": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 24
+      }
+     }
+    },
+    "months": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+     }
+    },
+    "minimumGap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "Seconds before this same event may return."
+    },
+    "chance": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1,
+     "description": "Own probability at each opportunity, in place of the share of its rarity."
+    },
+    "occasion": {
+     "enum": [
+      "halloween",
+      "holidays",
+      "new-year",
+      "new-year-fireworks",
+      "meteors",
+      "solstice",
+      "birthday"
+     ],
+     "description": "new-year-fireworks is 00:00 to 00:15 on 1 January, Mac-local time."
+    },
+    "moon": {
+     "type": "array",
+     "description": "Moon phases the picture shows, from the Mac's date; empty or absent means any.",
+     "items": {
+      "enum": [
+       "new",
+       "waxing-crescent",
+       "first-quarter",
+       "waxing-gibbous",
+       "full",
+       "waning-gibbous",
+       "last-quarter",
+       "waning-crescent"
+      ]
+     }
+    },
+    "seasons": {
+     "type": "array",
+     "description": "Seasons at the place itself (June is winter south of the equator); empty or absent means any.",
+     "items": {
+      "enum": [
+       "spring",
+       "summer",
+       "autumn",
+       "winter"
+      ]
+     }
+    },
+    "unlocks": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Chain: seeing this event stores this name on the Mac."
+    },
+    "requires": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Chain: shown only when the event that unlocks this name was seen at another place within requiresWithin hours (default 36)."
+    },
+    "requiresWithin": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 72
+    },
+    "secret": {
+     "type": "boolean",
+     "description": "The place's one secret: legendary unless stated, at most once in 30 days. Only the first secret of a manifest is used."
+    },
+    "sound": {
+     "type": "object",
+     "required": [
+      "name"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "description": "A one-shot layer of Audio/manifest.json. An unknown name stays silent."
+      },
+      "distance": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 20000,
+       "description": "Metres from the car; sets the level and adds distance/343 s."
+      },
+      "delay": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 60,
+       "description": "Seconds from the event's first frame to the moment the source makes the sound."
+      },
+      "gain": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 2
+      }
+     }
+    }
+   },
+   "if": {
+    "properties": {
+     "form": {
+      "const": "branch"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "exitFrame",
+     "rejoinFrame"
+    ]
+   },
+   "else": {
+    "required": [
+     "f0",
+     "f1",
+     "rect",
+     "feather"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "ordinary",
+       "rare"
       ]
      }
     }
