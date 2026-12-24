@@ -238,3 +238,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 22:15 UTC
 - loc/dubai first version merged and viewed: best city so far; tunnel mouth and street stills also strong. Memory over budget: 6.6-7.0 GB loop, 8.9 GB arrival, 8.5 GB hero; the car itself is most of it (about 4 GB+): the car needs a lighter chase version. Added a stray profiler wheel to the repository root: removed, *.whl now ignored.
 - Second pass list for Dubai: memory, plain pale tower upper right, too-clean paving, plain cabinet, dust on car, spec events (metro is in; jet-wing flyer, fountain, sandstorm later), new tunnel mouths and themed links.
+- 22:20 UTC: started lib/ambient (living-world details, camera look), lib/chasecar (light chase version of the Porsche), lib/heroes2, loc/dubai2.
