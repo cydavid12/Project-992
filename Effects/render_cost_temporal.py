@@ -121,14 +121,23 @@ class Raw(Frame):
     """One rendered frame before denoising: noisy scene-linear colour, the two guides, and the frame's own denoised picture as a judge."""
 
     def __init__(self, data, jit=(0., 0.), shift=None):
-        import cv2
         layer = data["Combined"][..., -4:-1] if data["Combined"].shape[-1] == 8 else data["Combined"][..., :3]
         super().__init__(np.maximum(layer, 0), data, shift)
         self.glow = data["Combined"][..., :3] - layer                         # what the scene's compositor added to the picture
         self.all = np.concatenate([np.minimum(np.nan_to_num(data["Noisy_Image"][..., :3]), 200.), data["Denoising_Albedo"], data["Denoising_Normal"]], -1).astype("f4")
         self.jit = jit
-        q = cv2.medianBlur(data["z"], 5); self.z = decode_depth(q); self.k = cv2.medianBlur(data["k"], 5)   # blurred edges have random depth per pixel
-        self.judge = cv2.GaussianBlur(self.rgb, (0, 0), .8).mean(-1)
+        self.z, self.k = decode_depth(_median(data["z"])), _median(data["k"])      # blurred edges have random depth per pixel
+        self.judge = _mean3(self.rgb.mean(-1))
+
+
+def _median(im, rows=128):
+    """3x3 median, strip by strip."""
+    p = np.pad(im, 1, "edge"); h, w = im.shape; out = np.empty_like(im)
+    def strip(a):
+        b = min(h, a + rows)
+        out[a:b] = np.partition(np.stack([p[a + j:b + j, i:w + i] for j in range(3) for i in range(3)]), 4, axis=0)[4]
+    with ThreadPoolExecutor(4) as ex: list(ex.map(strip, range(0, h, rows)))
+    return out
 
 
 def merge(frames, centre, tau=.12, rows=64, threads=4):

@@ -7,10 +7,10 @@ Then, outside Blender: render_cost_temporal.resolve(...) on the written frames.
 """
 W, H = 2560, 1664
 
-TIERS = {
-    "preview": dict(scale=.25, samples=8, spread=0),
-    "standard": dict(scale=.5, samples=16, spread=2),
-    "high": dict(scale=.625, samples=24, spread=2),
+TIERS = {                                                # samples per pixel at `scale` times the output size; spread: neighbours gathered on each side
+    "preview": dict(scale=.5, samples=4, spread=1),
+    "standard": dict(scale=1., samples=4, spread=1),
+    "high": dict(scale=1., samples=8, spread=1),
 }
 
 
@@ -43,7 +43,7 @@ def offset(frame, step=2, n=8):
 
 def jitter(sc, plan, frame, step=2):
     """Shifts the active camera by offset(frame). Stateless: the unshifted value is kept on the camera."""
-    cam = sc.camera.data; x, y = offset(frame, step) if plan["spread"] else (0., 0.)
+    cam = sc.camera.data; x, y = offset(frame, step) if plan["scale"] < 1 else (0., 0.)
     if "rc_shift" not in cam: cam["rc_shift"] = (cam.shift_x, cam.shift_y)
     big = max(plan["size"]); cam.shift_x, cam.shift_y = cam["rc_shift"][0] + x / big, cam["rc_shift"][1] + y / big
     return x, y
