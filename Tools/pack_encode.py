@@ -16,6 +16,7 @@ from pack_common import PROJECT, PrepError, fsync_path, read_json
 
 SETTINGS = os.path.join(PROJECT, "Effects", "settings.json")
 MAC_SOURCE = os.path.join(PROJECT, "Tools", "pack_encode_mac.swift")
+DITHER = read_json(SETTINGS)["encode"].get("dither_levels", 1)
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
@@ -26,9 +27,19 @@ def settings():
         raise PrepError("Effects/settings.json renders sRGB pixels but would tag them as " + e["transfer"])
     if (e["codec"], e["profile"], e["range"]) != ("hevc", "main10", "tv") or e["matrix"] != "bt709" or e["primaries"] != "bt709":
         raise PrepError("this encoder supports SDR HEVC Main10, BT.709 primaries and matrix, video range")
-    if e["maxrate_mbps"] < e["bitrate_mbps"] or e["gop_frames"] < 1:
+    if e["maxrate_mbps"] < e["bitrate_mbps"] or e["gop_frames"] < 1 or e["dither_levels"] < 1:
         raise PrepError("invalid bitrate or key-frame values in Effects/settings.json")
     return s
+
+
+def sized(s, width, height):
+    """The settings with the bit rate for this picture: the figures in the file are for render.width x render.height, the rest follows by area."""
+    k = max(width * height / (s["render"]["width"] * s["render"]["height"]), .06)
+    return dict(s, encode=rates(s["encode"], k))
+
+
+def rates(e, k):
+    return dict(e, **{n: round(e[n] * k, 2) for n in ("bitrate_mbps", "maxrate_mbps", "bufsize_mbit")})
 
 
 def colour_tags(s):
@@ -50,22 +61,45 @@ def check_png(path, width, height):
     return struct.unpack(">IIBB", head[16:26]) == (width, height, 16, 2)
 
 
-def p010(rgb, seed):
-    """float32 RGB 0..1 (sRGB coded) to P010 bytes. The noise of one code value replaces banding in skies and tunnels."""
+def p010(rgb, seed, dither=None):
+    """float32 RGB 0..1 (sRGB coded) to P010 bytes. Fine noise replaces banding in skies and tunnels: triangular, `dither` levels of 1023
+    to either side (settings: encode.dither_levels), 1 at least, because less leaves steps of its own. Its mean is zero."""
     h, w, _ = rgb.shape
     if h % 2 or w % 2:
         raise PrepError("width and height must be even")
     rng = np.random.default_rng(seed)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     y = .2126 * r + .7152 * g + .0722 * b
-    luma = 64 + 876 * y + rng.random(y.shape, np.float32)
+    k = DITHER if dither is None else dither
+    noise = lambda shape: .5 + k * (rng.random(shape, np.float32) - rng.random(shape, np.float32))
+    luma = 64 + 876 * y + noise(y.shape)
     out = [np.clip(luma, 64, 940).astype(np.uint16) << 6]
     cbcr = np.empty((h // 2, w // 2, 2), np.uint16)
     for n, c in enumerate(((b - y) / 1.8556, (r - y) / 1.5748)):
         c = (c[::2] + c[1::2]) / 2                        # HEVC chroma sits on the left column, halfway between two rows
         left, right = c[:, np.maximum(np.arange(0, w, 2) - 1, 0)], c[:, 1::2]
-        cbcr[..., n] = np.clip(512 + 896 * (left + 2 * c[:, ::2] + right) / 4 + rng.random((h // 2, w // 2), np.float32), 64, 960).astype(np.uint16) << 6
+        cbcr[..., n] = np.clip(512 + 896 * (left + 2 * c[:, ::2] + right) / 4 + noise((h // 2, w // 2)), 64, 960).astype(np.uint16) << 6
     return out[0].tobytes() + cbcr.tobytes()
+
+
+def luma(rgb):
+    """Exact luma in 10-bit code values, without dither, for comparing."""
+    return 64 + 876 * (.2126 * rgb[..., 0] + .7152 * rgb[..., 1] + .0722 * rgb[..., 2])
+
+
+def depth_size(width, height):
+    """A quarter of the picture; the picture itself in tiny tests, because encoders need at least 64 pixels."""
+    w, h = width // 8 * 2, height // 8 * 2
+    return (w, h) if min(w, h) >= 64 else (width, height)
+
+
+def depth_p010(z, width, height):
+    """Metres from the camera to a grey 10-bit picture, 0 to 100 m from black to white (Compositor.metal, metresAt). The nearest point of each square counts,
+    so that an outline moves with the car and not with the road behind it."""
+    for ax, n in ((0, height), (1, width)):
+        z = np.minimum.reduceat(z, np.arange(n) * z.shape[ax] // n, ax)
+    luma = np.round(64 + 876 * np.clip(np.nan_to_num(z, nan=1e9, posinf=1e9) / 100, 0, 1)).astype(np.uint16) << 6
+    return luma.tobytes() + np.full((height // 2, width), 512 << 6, np.uint16).tobytes()
 
 
 # ---------- tools ----------

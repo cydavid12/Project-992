@@ -256,3 +256,19 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 23:05 UTC: lib/appfeatures merged (ten app features; core 44, host 39 tests on Linux; Mac parts uncompiled). Needed elsewhere: optional segment field sun in schema and pack_common; build.sh must make App Intents metadata; depth layer and motion track in packs; screen saver script never run.
 - 23:12 UTC: loc/elysium first version merged (seam 0.32/255; 10.65 GB peak). Rock tunnel mouth is the best mouth so far. Weak: cloud sea like snow, far masses flat, verge blurry, departure does not end dark. Second pass on loc/elysium2. User asked about 4K: target stays 2560x1664 until the user names the Mac and screen; scenes are resolution-independent.
 - USER REQUIREMENT 23:14 UTC: the picture must never look pixelated. Rules: final video matches the screen's native pixel size (ask which Mac/screen; default 2560x1664), never enlarged by the app beyond its size; no visible compression blocks or banding (10-bit HEVC at a generous bitrate, checked on dark rainy scenes and skies); no jagged edges or noise crawl; any upscaling from lib/speed must pass a side-by-side at 100% zoom or it is not used. Pipeline: read the main display's size at setup and render at that size.
+
+## 23:15 UTC: LARGE SHARED SAVING
+- apply_haze made every hazed triangle a light source. Found by the Dubai session; fixed at source by the coordinator and measured: 2.25M-quad test, peak 4.08 to 2.64 GB, 38.9 to 15.6 s, mean picture difference 0.30/255. Re-measure every location's memory and time; the render estimate improves.
+- 23:22 UTC: lib/supercars2 merged and accepted for passing shots at 5 m or more in motion; hyper at night strongest; still behind the Porsche in fine detail. Spin-out sequence never rendered. incidents_fx.crumple() fails for meshes of 200k+ vertices.
+
+## 23:27 UTC
+- Amalfi first pictures viewed on loc/amalfi (session still working): village, sea and cliff mouth very strong, close to a photograph; weak: hillside grass patches smooth, village buildings a little clean, empty sky, guard rail shadows striped.
+- Swiss Alps second pass viewed: powder spray, snow on the car, gondolas and dirty snowbanks work well.
+- Local worker started: native screen size, compression quality, app data in packs, build script. lib/craft waits for the user. User said "keep working": the full set continues.
+
+## 23:40 UTC
+- Render tool: renders at the main display's native pixels (4K cap, --size override), 120 Mb/s at 2560x1664 (233 at 4K; was 36) chosen by measurement (snow 50.4 dB, rain 52.0 dB), clip check with re-encode, motion/sun/depth data in packs. Short self-tests pass; `full` not re-run after these edits. Finished films now about 13 GB for loops and tunnels, 15-25 GB with events.
+- Open: 5K displays and scaled macOS modes still resample; scenes should report the sun (scene.sun(f)); World/terrain* is mid-edit by the far-mountain worker and is left out of this commit.
+- 23:45 UTC: loc/norway (959b3ed) has a very good granite tunnel mouth; NOT merged because loc/norway2 is newer elsewhere. The norway2 session was asked to take the mouth over. Merge only loc/norway2. Rule: never leave two sessions on one location.
+- tunnel_build.build_link needs the neighbour's textures, which setup-worker.sh SLUG does not fetch: fetch both neighbours too.
+- 23:55 UTC: lib/stores merged and viewed: 34 hero stores, very convincing at 6-15 m (deli, diner, ramen, arcade, bookshop, showroom best); landmarks good (bridge, stepped tower, quay). Uneven: people in them plain by day; church and hill village flat. Signs not read by native speakers.

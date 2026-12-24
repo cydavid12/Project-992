@@ -4,6 +4,7 @@
 #   Tools/render_mac.sh time       time one frame per place  Tools/render_mac.sh --help     all options
 #   Tools/render_mac.sh run --base-only     loops and tunnels, no events
 #   Tools/render_mac.sh run --events-only   add events later; the loops are not rendered again
+#   Tools/render_mac.sh size                which picture size, from the main display; size --size WxH chooses by hand
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1   # never write into Blender.app
 here="$(cd "$(dirname "$0")" && pwd)"
