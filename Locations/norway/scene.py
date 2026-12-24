@@ -38,7 +38,7 @@ class Norway:
         if err:
             raise RuntimeError(f"car parts failed: {err}")
         self.info = apply.apply(track_dir, clip, frame0=1, running=1)
-        lights.set_state(head=1., plate=.12)
+        lights.set_state(plate=.12); self.lights = lights; self.head(1.)
         cam = self.info["camera"]; cam.data.clip_end = 4e5
         col = bpy.data.collections.new("Norway"); sc.collection.children.link(col)
         surf = self.surf = P.surface(); self.step = np.asarray(surf.c.step, float); f0 = 1 - self.off
@@ -82,7 +82,7 @@ class Norway:
         self.life(lib, dress, P, col, gain)
         self.far_lights(col, far, dress, gain)
         self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "norway", weather="clear", quality=quality, mouth=186 if clip == "departure" else 165)
-        self.extra = []; self.col = col; self.lights = lights
+        self.extra = []; self.col = col
         sky_blender.apply_haze([m for m in bpy.data.materials if m.name.startswith(("P992_T", "P992_W", "W992", "BLD", "NOR", "TV_")) and m.name not in ("NOR_Aurora",)])
         # Windows, bulbs and lenses glow but are not sampled as lamps: real lights stand beside them. Measured: half the specks, a third less time.
         for m in bpy.data.materials:
@@ -93,6 +93,12 @@ class Norway:
         c.sample_clamp_indirect, c.sample_clamp_direct, c.use_light_tree, c.caustics_reflective, c.caustics_refractive = 4., 0., True, False, False
         cam.data.dof.use_dof = False
         self.frame(0)
+
+    def head(self, k):
+        """Dipped beam 0..1. Two and a half times the shared level: the camera is stopped for full moon on snow, and the pool must still show."""
+        self.lights.set_state(head=k)
+        for side in "LR":
+            self.bpy.data.objects["P992_Lights_HeadBeam_" + side].data.energy *= 2.5
 
     def life(self, lib, dress, P, col, gain):
         bpy, np = self.bpy, self.np
@@ -135,7 +141,7 @@ class Norway:
             e(f)
         if self.clip != "loop":                                            # the beams ease down into the dark join that every place shares
             k = min(max(((355 - f) if self.clip == "departure" else (f - 4)) / 60., 0.), 1.); k = k * k * (3 - 2 * k)
-            self.lights.set_state(head=.05 + .95 * k)
+            self.head(.05 + .95 * k)
         self.car.show(self.car_on[0] <= t < self.car_on[1])
         on = self.boat_on[0] <= t < self.boat_on[1]; self.boat.show(on); self.wake.hide_render = not on
 
