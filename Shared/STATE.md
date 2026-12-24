@@ -44,3 +44,8 @@ Assemble car -> compare with photos -> targeted fix rounds on the worst defects 
 
 ## Unverified
 Everything. No part has been integrated or accepted; no tests have been run.
+
+## Update 15:55 UTC 2026-12-24
+- Car finishing pass accepted for finals (commit 7349687). The three 2560x1664 finals are rendering; the output is in scratch `finals/`.
+- Car defects still open: headlamp internals flat/graphic; front intake edge ragged and lacks its black frame; tail clusters catch a grey reflection; highlight swirl on doors/haunches; small step at rear blade/valance; front tyre clearance 2.9 mm straight ahead; track 1.612/1.564 is a compromise between photos.
+- Tokyo worker is still running. Start no new worker before the 17:30 UTC window reset (3.9M of 18M left at 15:52).
