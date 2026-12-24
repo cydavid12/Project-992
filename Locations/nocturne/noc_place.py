@@ -409,10 +409,10 @@ def town(col, rnd):
     mix = {"granite_block": 3, "press_building": 2, "rowhouse": 2, "warehouse": 1}
     k.street([(ROW, 344., 0), (ROW, 560., 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.street([(ROW, 206., 0), (ROW, 306., 0)], "right", {"granite_block": 2, "press_building": 1, "warehouse": 1}, floors=(4, 6), ground="shop", lit=1.5, use="home")
-    k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.5, use="home")
+    k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.5, use="home", lod=1)
     station(col, (ROW + 1, 694.), buildings.face(ROW + 1, 694., -50, 694.))
-    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2}, floors=(5, 8), lit=1.5, use="home")
-    k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.5, use="home")
+    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2}, floors=(5, 8), lit=1.5, use="home", lod=1)
+    k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.5, use="home", lod=1)
     k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50.)
     k.add("clock_tower", (QT[0], QT[1], .12), buildings.face(QT[0], QT[1], -8., 575.), lod=0, height=36.)

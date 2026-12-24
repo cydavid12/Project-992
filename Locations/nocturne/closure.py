@@ -25,6 +25,8 @@ def state():
             v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v); out[n] = v
     for n in ("P992_FX_RippleSlope", "NOC_Waves"):
         im = bpy.data.images[n]; v = np.empty(len(im.pixels), "f"); im.pixels.foreach_get(v); out[n] = v
+    q = L.sc.collection.objects; cols = [(L.lap, 0.)] + [(o.instance_collection, o.location.y) for o in q if o.instance_type == "COLLECTION" and not o.hide_render] + [(L.inner, 0.)]
+    out["place_shown"] = sorted(f"{o.name} {o.location.x:.2f} {o.location.y + dy - cy:.1f}" for c_, dy in cols for o in c_.all_objects if o.type == "MESH" and 20. < o.location.y + dy - cy < 700. and not o.hide_render)
     return out
 
 

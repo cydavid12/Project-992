@@ -64,6 +64,8 @@ class Place:
                 q.inputs["Emission Strength" if q.type != "EMISSION" else "Strength"].default_value *= .16
         for i, s in enumerate((-1, 1)):
             o = bpy.data.objects.new("NOC_LapCopy%d" % s, None); o.instance_type, o.instance_collection = "COLLECTION", self.lap; o.location.y = s * self.P; sc.collection.objects.link(o)
+            if clip == "loop":                                   # the stub tunnels behind the portals repeat with the lap
+                q = bpy.data.objects.new("NOC_TunnelCopy%d" % s, None); q.instance_type, q.instance_collection = "COLLECTION", self.inner; q.location.y = s * self.P; sc.collection.objects.link(q)
         # ---- car and camera
         body, ccol = self.load_car(common, quality, car)
         info = apply.apply(track_dir, clip, frame0=1, lamps=False)
@@ -120,7 +122,20 @@ class Place:
         car_wet.apply(body)
         self.waves = noc_mats.Waves(); n1, n2 = noc_mats.wrap(), noc_mats.haze(.0031)
         sc.view_settings.exposure = EV; self.lighting = lighting
+        cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 7, 2, 3, 6, 20
+        lib._m.clear(); self.fx.set_bvh = None; self.trim()
         print("PLACE", len(bpy.data.objects), "objects", len(self.lamps), "lamps; wrapped", n1, "hazed", n2, "people", len(acts), "train", round(self.trainL, 1), "wet", len(self.fx.wet_materials), flush=True)
+
+    def trim(self):
+        """Give build-time memory back: unused meshes, decoded pictures (Cycles keeps its own copy), freed heap."""
+        import ctypes, gc
+        bpy = self.bpy; bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0]); gc.collect()
+        for im in bpy.data.images:
+            if im.source == "FILE" and im.has_data and not im.is_dirty and not im.packed_file: im.buffers_free()
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except OSError:
+            pass
 
     def load_car(self, common, quality, path):
         bpy = self.bpy
@@ -211,7 +226,10 @@ class Place:
         ahead = lambda y, back=34.: y + math.ceil((cy - back - y) / P) * P
         deep = (self.clip == "departure" and cy > plan.MOUTH_OUT + 12)
         self.lap.hide_render = deep; self.front.hide_render = self.clip == "arrival"; self.arch.hide_render = self.clip == "arrival" and cy < plan.MOUTH_OUT + 4
-        for s in (-1, 1): bpy.data.objects["NOC_LapCopy%d" % s].hide_render = deep
+        for s in (-1, 1):
+            far = (s < 0 and cy > 130.) or (s > 0 and cy < 20.)       # neither seen nor mirrored from here: saves memory
+            for n_ in ("NOC_LapCopy%d", "NOC_TunnelCopy%d"):
+                if n_ % s in bpy.data.objects: bpy.data.objects[n_ % s].hide_render = bool(deep or far)
         for o, y, e, reach in self.lamps:
             Y = ahead(y); g = (1. - _s(reach * .72, reach, Y - cy)) * _s(-34., -22., Y - cy) * (not deep)
             o.location.y, o.data.energy, o.hide_render = float(Y), float(e * g), bool(g <= 0)
@@ -257,7 +275,7 @@ class Place:
         sc.frame_set(bf); bpy.context.view_layer.update(); self.shelter.sync()
         self.fx.heading = (-math.sin(self.ego.rotation_euler.z), math.cos(self.ego.rotation_euler.z), 0.)
         self.fx.dry = self.clip != "loop" and self.film(ey) < .5
-        self.fx.update(bf)
+        self.fx.update(bf); self.trim()
         return dict(cam_y=round(cy, 2), car_y=round(ey, 2), train=round(self.train.location.y, 1) if ton else None)
 
     def lane(self, y, d):
