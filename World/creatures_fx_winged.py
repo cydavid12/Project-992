@@ -194,7 +194,7 @@ def build_dragon(plan, ctx):
         for (v, f), bn in strut_parts(p, L, m):
             o = sum(len(q) for q in sV); sV.append(v); sF += [tuple(i + o for i in q) for q in f]; w = np.zeros((len(v), nW)); w[:, b(bn)] = 1; sW.append(w)
     # tail fin: a small upright kite on the last bones
-    V1, G1 = np.vstack(Vs), np.concatenate(Gs); me = bl_mesh(f"{ctx.name}_membrane", V1, Fs); bl_color(me, np.vstack(Cs)); me.materials.append(membrane_mat("HX_DragonSkin", (.060, .030, .020), (.62, .17, .045), .35, 16 / L))
+    V1, G1 = np.vstack(Vs), np.concatenate(Gs); me = bl_mesh(f"{ctx.name}_membrane", V1, Fs); bl_color(me, np.vstack(Cs)); me.materials.append(membrane_mat("HX_DragonSkin", (.050, .028, .022), (.40, .135, .055), .68, 34 / L))
     ob = ctx.obj("membrane", me); bl_shape(ob, "up", V1 + np.outer(G1, [0, 0, .030 * L])); bl_shape(ob, "down", V1 - np.outer(G1, [0, 0, .022 * L])); fl = plan["load"]; t = plan["t"]
     ripple = .10 * noise(t, ctx.seed + 4, 2.1); bl_key_shape(me, ctx.frames, up=np.clip(.30 + .70 * fl + ripple, 0, 1), down=np.clip(-fl * .8 - .15, 0, 1)); bl_skin(ob, arm, sk.n, np.vstack(Ws))
     s = ob.modifiers.new("sub", "SUBSURF"); s.levels = s.render_levels = 1
@@ -331,7 +331,7 @@ def build_falcon(plan, ctx):
     V, Q = K.mesh_field(K.union(fs, .022), (-.09, -.20, -.08), (.09, .27, .07), .0055, relax=1); x, y, z = V.T; me = bl_mesh(f"{ctx.name}_body", V, Q); names, W = bone_weights(V, sk, ["body", "head", "tail"], sigma=.03)
     slate, cream, dark = np.array([.070, .082, .100]), np.array([.62, .55, .43]), np.array([.018, .018, .020]); under = sstep(-z, -.010, .012)[:, None]; C = slate * (1 - under) + cream * under
     bar = (np.sin(y * 330 + 2 * np.sin(x * 90)) > .35) & (under[:, 0] > .6) & (y < .10); C[bar] = (.10, .085, .07); C[(y > .165)] = np.where(under[y > .165] > .75, cream, dark); C[(np.abs(x) > .018) & (y > .178) & (y < .212) & (z < .012) & (z > -.02)] = dark
-    C[y > .226] = (.10, .11, .13); C[(y > .221) & (y <= .230)] = (.62, .42, .04); C[(np.abs(np.abs(x) - .029) < .005) & (np.abs(y - .208) < .0055) & (np.abs(z - .021) < .0055)] = (.004, .004, .004)
+    C[y > .226] = (.10, .11, .13); C[(y > .2235) & (y <= .2285) & (z > -.004)] = (.42, .30, .05); C[(np.abs(np.abs(x) - .029) < .005) & (np.abs(y - .208) < .0055) & (np.abs(z - .021) < .0055)] = (.004, .004, .004)
     bl_color(me, C); mat = bl_mat("HX_Feather", rough=.55, sheen=.25, translucent=.12); bodym = bl_mat("HX_Plumage", rough=.7, sheen=.35, grime=60.0); me.materials.append(bodym); bl_skin(ctx.obj("body", me), arm, names, W)
     ix = {n: i for i, n in enumerate(sk.n)}; Vs, Fs, Ws, Cs = [], [], [], []; off = 0
 
@@ -352,7 +352,7 @@ def build_falcon(plan, ctx):
         for lay, (z0, L0, wd) in enumerate(((.029, .085, .021), (.032, .052, .018), (.0185, .080, .021))):                    # coverts, two above and one below
             for i in range(20):
                 q = i / 19; X = .045 + .30 * q; yl = np.interp(X, [.045, .125, .245, .35], [.092, .068, .118, .083]); b = "h" if X < .125 else ("r" if X < .245 else "m"); an = .02 + .75 * max(0, q - .55) * 1.6; d = unit(np.array([m * math.sin(an), -math.cos(an), 0]))
-                v, f, s = blade(np.array([m * X, yl, z0]), d, np.array([m * math.cos(an), math.sin(an) , 0.0]), up if lay < 2 else -up, L0 * (1 - .25 * q), wd, tip=.45); c = np.where((s > .8)[:, None], [.13, .14, .155], slate) if lay < 2 else bars(s, cream * .8, np.array([.13, .11, .09]), 26); add(v, f, [(b + S, 1)], c)
+                v, f, s = blade(np.array([m * X, yl, z0]), d, np.array([m * math.cos(an), math.sin(an) , 0.0]), up if lay < 2 else -up, L0 * (1 - .25 * q), wd, tip=.45); c = np.where((s > .8)[:, None], [.13, .14, .155], slate) if lay < 2 else bars(s, cream * .5, np.array([.12, .105, .09]), 26); add(v, f, [(b + S, 1)], c)
         pts = np.array([[m * .030, .085, .022], [m * .080, .078, .025], [m * .125, .066, .026], [m * .185, .096, .026], [m * .245, .116, .026], [m * .300, .102, .026], [m * .352, .080, .025]]); v, f = tube(pts, [.020, .017, .013, .0125, .0110, .008, .004], np.array([.020, .017, .013, .0125, .0110, .008, .004]) * .62, right=(0, 1, 0), seg=10)
         r = np.zeros((len(v), len(sk.n))); X = np.abs(v[:, 0]); r[:, ix["h" + S]] = 1 - sstep(X, .105, .145); r[:, ix["r" + S]] = sstep(X, .105, .145) * (1 - sstep(X, .225, .265)); r[:, ix["m" + S]] = sstep(X, .225, .265); Vs.append(v); Fs.extend(tuple(i + off for i in q) for q in f); Ws.append(r); Cs.append(np.where((v[:, 2:] < .020), cream * .8, slate)); off += len(v)
     for i in range(12):                                                                      # tail

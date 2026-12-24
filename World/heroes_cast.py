@@ -436,10 +436,10 @@ def plan_watcher(seed=1, fps=30, duration=16.0, wind=(5.0, -1.5), look=(-.9, .75
             v = j / (nv - 1); fl = 1 + 1.15 * v ** .8
             rest[i, j] = [top[0] * fl * 1.25 ** (v > 0), -.012 - .125 * math.cos(th) * (1 + .9 * v) - .02 * v, top[2] - 1.14 * v]
     pins = [(i, 0) for i in range(nu)]; tr = np.stack([sk.pt("chest", Gd, J, rest[i, 0]) for i in range(nu)], 1)
-    c = Cloth(rest, pins, bend=.22, mass=.55, lift=.85, drag=1.6); gu = 1 + .5 * noise(t, seed + 6, .22) + .25 * noise(t, seed + 9, .7)
+    c = Cloth(rest, pins, bend=.22, mass=1.5, lift=.8, drag=1.6); gu = 1 + .5 * noise(t, seed + 6, .22) + .25 * noise(t, seed + 9, .7)
     w3 = np.stack([wind[0] * gu, wind[1] * gu, .35 * np.abs(wind[0]) * np.clip(noise(t, seed + 7, .4), 0, 1)], 1)
     cap = c.run(tr, fps, w3, capsules(sk, Gd, J, skip=("head",)), box=((-30, -.40, -40), (30, 0.0, 0.0)), seed=seed, gust=.3, sub=8, warm=.8)
-    sc, rs = ribbon(np.array([.06, -.115, 1.52]), 1, 15, .075, .12, bend=.1, mass=.2, drag=2.2)
+    sc, rs = ribbon(np.array([.06, -.115, 1.52]), 1, 15, .075, .12, bend=.1, mass=.5, drag=2.2)
     scf = sc.run(np.stack([sk.pt("chest", Gd, J, rs[i, 0]) for i in range(3)], 1), fps, w3 * 1.15, capsules(sk, Gd, J, skip=("head",)), box=((-30, -.40, -40), (30, 0, 0)), seed=seed + 3, gust=.45, sub=8, warm=.8)
     return dict(rim=rim, t=t, path=J["chest"], duration=float(D), radius=1.6, sk=sk, G=Gd, J=J, cloak=(cap, nu, nv), scarf=(scf, rs.shape[1]),
                 cues=[dict(t=float(a), id="sits", pos=(0, 0, .6)), dict(t=float(a + 2), id="head_turn", pos=(0, 0, .8)), dict(t=float(b + 1.4), id="turns_away", pos=(0, 0, 1.7))],

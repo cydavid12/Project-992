@@ -17,7 +17,7 @@ SHOTS = dict(
     watcher=dict(stage="avenue", when=NIGHT, event="ledge_watcher", ledge=True, params=dict(), behind=42, v=1.2, crop=(330, 360), times=(1.6, 2.4, 3.2, 5.0, 7.5, 10.0, 12.0, 13.8, 14.8), look=(0, 0, .1)),
     watcher_dusk=dict(like="watcher", when=DUSK),
     holo=dict(stage="avenue", city="tokyo", when=NIGHT, event="holo_fish", z=11, start=0, params=dict(size=13, length=85, speed=8), behind=38, v=8, crop=(1180, 760), n=5),
-    colossus=dict(stage="skyline", when=("2026-10-24T19:40", "clear", 20.2), event="skyline_colossus", crop=(1500, 900), look=(0, 0, 0), times=(2.0, 5.5, 8.0, 10.0, 12.5, 15.0)),
+    colossus=dict(stage="skyline", when=("2026-10-24T19:40", "clear", 20.2), event="skyline_colossus", params=dict(), crop=(1500, 900), look=(0, 0, 0), times=(2.0, 5.5, 8.0, 10.0, 12.5, 15.0)),
     falcon=dict(stage="dubai", f0=20, event="falcon", place=(9.0, -1.6, 2.3), params=dict(pace="ego"), crop=(560, 440), times=(.7, 1.6, 2.3, 2.8, 3.4, 4.2, 5.2, 6.0)),
     dragon=dict(stage="swiss-alps", f0=1500, event="dragon", place=(330, -40, 95), turn=62, params=dict(), crop=(900, 560), n=6),
     glider=dict(stage="swiss-alps", f0=1500, event="giant_glider", place=(420, 0, 110), turn=70, params=dict(), crop=(900, 560), n=6),
