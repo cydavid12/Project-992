@@ -381,12 +381,14 @@ def build_headlamp(ctx, S, side, M, out):
 
     # Beam used only when head > 0
     L = bpy.data.lights.new(f"{pre}Beam_{side}", "SPOT")
-    L.spot_size, L.spot_blend, L.shadow_soft_size, L.energy = math.radians(62), .75, .03, 0.0
+    L.spot_size, L.spot_blend, L.shadow_soft_size, L.energy = math.radians(84), .6, .03, 0.0
     L.color = (.93, .965, 1.0)
     ob = bpy.data.objects.new(L.name, L)
     sx = -1 if mir else 1
     ob.location = (sx * (S.x0 + C[0]), float(S.y([C])[0]) + .06, S.z0 + C[1])
     ob.rotation_euler = Vector((sx * .035, 1, -.075)).to_track_quat("-Z", "Y").to_euler()
+    lm.beam_pattern(L, math.degrees(math.atan(-.075)), float(bpy.context.scene.get("P992_lamp_gain", 1.0)))
+    ob.visible_camera = False                               # only its light; the lamp's look is the modelled optics
     ctx.collection.objects.link(ob)
     ob.parent = ctx.root
     out[ob.name] = ob

@@ -1,8 +1,9 @@
 """A deliberately plain place for testing the pipeline: road ribbon, posts, seven-spoke wheels, one moving box. Never shipped.
 Follows Tools/SCENE_API.md; pack_selftest.py copies it to a temporary Locations/nocturne/scene.py."""
-import math, os
+import json, math, os
 
-SCENE = {"api": 1, "weather": ["clear"], "light": ["night"], "track": "track_spec.json", "samples": 8, "threshold": 0.05}
+SCENE = {"api": 1, "weather": ["clear"], "light": ["night"], "track": "track_spec.json", "samples": 8, "threshold": 0.05,
+         "events": "test_events.json"}
 
 
 def box(bpy, name, size, at, parent=None, mat=None, coll=None):
@@ -18,7 +19,7 @@ def box(bpy, name, size, at, parent=None, mat=None, coll=None):
     return o
 
 
-def build(clip, track_dir, quality):
+def build(clip, track_dir, quality, events=()):
     import bpy
     import numpy as np
     import apply
@@ -42,7 +43,7 @@ def build(clip, track_dir, quality):
         return m
 
     road, post, paint, dark = mat("road", (.2, .2, .2), 3), mat("post", (.7, .5, .3), 6), mat("paint", (.5, .6, .7), rough=.25), mat("dark", (.05, .05, .05))
-    for name in {"loop", clip}:
+    for name in {"loop", clip if clip in ("departure", "arrival") else "loop"}:
         d = np.load(os.path.join(track_dir, name + ".npz"))
         step = 20 if name == "loop" else 10
         x, y, z, a = (d[k][::step] for k in ("x", "y", "z", "yaw"))
@@ -79,21 +80,34 @@ def build(clip, track_dir, quality):
     sc.world.use_nodes = True
     sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (.25, .35, .5, 1)
     apply.apply(track_dir, clip, frame0=1, lamps=False)
-    return Scene(bpy, np, track_dir, clip, box(bpy, "TestLead", (1.8, 4, 1.4), (0, 0, 0), None, paint))
+    show = None
+    if events and clip == "loop":                         # patch events exist only when they are switched on
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_events.json")) as f:
+            show = next(e for e in json.load(f) if e["id"] == events[0])
+        show = dict(show, ob=box(bpy, "TestEvent", (2.5, 2.5, 3), (0, 0, 0), None, paint))
+    return Scene(bpy, np, track_dir, clip, box(bpy, "TestLead", (1.8, 4, 1.4), (0, 0, 0), None, paint), show)
 
 
 class Scene:
-    def __init__(self, bpy, np, track_dir, clip, lead):
-        self.bpy, self.np, self.lead = bpy, np, lead
+    def __init__(self, bpy, np, track_dir, clip, lead, show):
+        self.bpy, self.np, self.lead, self.show = bpy, np, lead, show
         self.d, self.clip = dict(np.load(os.path.join(track_dir, clip + ".npz"))), clip
+        with open(os.path.join(track_dir, "track.json")) as f:
+            self.leave = json.load(f)["clips"][clip].get("exitFrame", 0)
         self.loop = dict(np.load(os.path.join(track_dir, "loop.npz")))
 
     def frame(self, f):
         """A box 9 m ahead that is only there in the loop and in the last part of the arrival."""
         self.bpy.context.scene.frame_set(f + 1)
-        t = {"loop": f, "arrival": f + 360, "departure": f}[self.clip] % 1800
+        t = {"loop": f, "arrival": f + 360, "departure": f}.get(self.clip, self.leave + f) % 1800
         x, y, z, a = (float(self.np.interp((t + 15) % 1800, self.loop["frame"], self.loop[k])) for k in ("x", "y", "z", "yaw"))
         self.lead.location, self.lead.rotation_euler = (x - 3.2 * math.cos(a), y - 3.2 * math.sin(a), z + .8), (0, 0, a)
+        if self.show:
+            n, on = (f - self.show["f0"]) % 1800, self.show["note"] == "early"
+            x, y, z, a = (float(self.np.interp((self.show["f0"] + 75) % 1800, self.loop["frame"], self.loop[k])) for k in ("x", "y", "z", "yaw"))
+            ob, side = self.show["ob"], .05 * n - 6.5      # on the right ahead, creeping inwards
+            ob.location, ob.rotation_euler = (x - side * math.cos(a), y - side * math.sin(a), z + 1.5), (0, 0, a)
+            ob.hide_render = not (on or 5 <= n < self.show["f1"] - self.show["f0"] - 5)
 
     def movers(self):
-        return [self.lead]
+        return [self.lead] + ([self.show["ob"]] if self.show else [])

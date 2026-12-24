@@ -95,3 +95,5 @@ UVMap is metres (u, 3D distance). Road point attributes: `wear` (tyre tracks), `
 Materials are named `W992_<name>`: AsphaltDark/Worn/Coarse, Concrete, PatchAsphalt, Bitumen, Gutter, Kerb, Path, Verge, PaintWhite, PaintYellow, Steel, CastIron, Rubber, Stone, Timber, Reflector, ReflectorAmber, StoneDressed, LiningConcrete, LiningRock, LiningTile_<slug>, LampHousing, Lamp_<type>, PipeRed, Pit.
 Lamps are emissive meshes (no light objects). Reflectors have a faint constant glow because Cycles does not model retroreflection.
 Collision sampling and mesh vertices share one function. Between vertices the detailed mesh is designed to stay within about 1.5 mm vertically, except inside grate openings and expansion-joint gaps, which the sampler bridges over.
+
+**Past an end (non-loop segments).** `point`, `frame`, `ego_pose` and `dist` accept stations before 0 and beyond `length`: the path runs straight on with the end tangent, end cross-section and end normal. No road mesh exists there.

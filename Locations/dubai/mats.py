@@ -1,0 +1,196 @@
+"""Surface materials of the Dubai set. Textures use object coordinates, so every copy of the lap is identical."""
+import bpy
+
+SAND = (.40, .31, .21)
+
+
+class N:
+    """Tiny node helper: sockets in, sockets out."""
+
+    def __init__(self, name):
+        self.m = bpy.data.materials.new("DXB_" + name); self.m.use_nodes = True
+        self.t = self.m.node_tree; self.b = self.t.nodes["Principled BSDF"]
+        self.co = self.n("ShaderNodeTexCoord").outputs["Object"]
+
+    def n(self, kind, **kw):
+        x = self.t.nodes.new(kind)
+        for k, v in kw.items():
+            setattr(x, k, v)
+        return x
+
+    def put(self, sock, v):
+        if hasattr(v, "is_output"):
+            self.t.links.new(v, sock)
+        elif isinstance(v, (tuple, list)):
+            sock.default_value = (*v, 1) if len(v) == 3 and len(sock.default_value) == 4 else v
+        else:
+            sock.default_value = v
+
+    def math(self, op, a, b=0., c=0., clamp=False):
+        x = self.n("ShaderNodeMath", operation=op, use_clamp=clamp)
+        for s, v in zip(x.inputs, (a, b, c)):
+            self.put(s, v)
+        return x.outputs[0]
+
+    def noise(self, scale, detail=4., rough=.55, stretch=(1, 1, 1), at=None):
+        mp = self.n("ShaderNodeMapping"); self.put(mp.inputs[0], at or self.co); mp.inputs["Scale"].default_value = stretch
+        x = self.n("ShaderNodeTexNoise"); self.put(x.inputs["Vector"], mp.outputs[0])
+        x.inputs["Scale"].default_value, x.inputs["Detail"].default_value, x.inputs["Roughness"].default_value = scale, detail, rough
+        return x.outputs["Fac"] if "Fac" in x.outputs else x.outputs[0]
+
+    def ramp(self, v, a, b, lo=0., hi=1.):
+        x = self.n("ShaderNodeMapRange", clamp=True, interpolation_type="SMOOTHSTEP")
+        for s, q in zip(x.inputs, (v, a, b, lo, hi)):
+            self.put(s, q)
+        return x.outputs[0]
+
+    def mix(self, f, a, b, mode="MIX"):
+        x = self.n("ShaderNodeMix", data_type="RGBA", blend_type=mode)
+        self.put(x.inputs[0], f); self.put(x.inputs[6], a); self.put(x.inputs[7], b)
+        return x.outputs[2]
+
+    def sep(self, v=None):
+        x = self.n("ShaderNodeSeparateXYZ"); self.put(x.inputs[0], v or self.co)
+        return x.outputs
+
+    def line(self, v, pitch, w):
+        """1 inside a joint of width w every pitch metres."""
+        f = self.math("FRACT", self.math("DIVIDE", v, pitch))
+        return self.math("LESS_THAN", self.math("MULTIPLY", f, pitch), w)
+
+    def done(self, col, rough=.6, metal=0., height=None, dist=.01, strength=.6, emit=None, power=0., alpha=None):
+        b = self.b; self.put(b.inputs["Base Color"], col); self.put(b.inputs["Roughness"], rough); self.put(b.inputs["Metallic"], metal)
+        if height is not None:
+            x = self.n("ShaderNodeBump"); x.inputs["Strength"].default_value, x.inputs["Distance"].default_value = strength, dist
+            self.put(x.inputs["Height"], height); self.put(b.inputs["Normal"], x.outputs[0])
+        if emit:
+            self.put(b.inputs["Emission Color"], emit); self.put(b.inputs["Emission Strength"], power)
+        if alpha is not None:
+            self.put(b.inputs["Alpha"], alpha)
+        return self.m
+
+
+def concrete(name, col, joint=None, warm=.5):
+    g = N(name)
+    big, fine, streak = g.noise(.12, 5), g.noise(6., 5), g.noise(1.1, 4, .6, (1, 1, .06))
+    c = g.mix(g.ramp(big, .3, .7), tuple(v * .8 for v in col), tuple(v * 1.12 for v in col))
+    c = g.mix(g.math("MULTIPLY", g.ramp(streak, .52, .75), .45), c, (.13, .105, .08))
+    c = g.mix(g.math("MULTIPLY", g.ramp(fine, .5, .8), .25), c, tuple(v * .6 for v in col))
+    x, y, z = g.sep()[:3]
+    c = g.mix(g.math("MULTIPLY", g.ramp(z, 1.4, 0.), warm), c, SAND)      # blown sand stains the foot
+    h = fine
+    if joint:
+        j = g.math("MAXIMUM", g.line(y, joint, .025), g.line(x, joint, .025)); c = g.mix(g.math("MULTIPLY", j, .75), c, (.04, .035, .03)); h = g.math("SUBTRACT", fine, j)
+    return g.done(c, .78, 0., h, .006)
+
+
+def ground(name, a, b, tile=None, scale=.05, rough=.9):
+    """Sand, planted gravel or paving with drifted sand on it."""
+    g = N(name)
+    big, mid, fine = g.noise(scale, 6), g.noise(.6, 5), g.noise(22., 4)
+    c = g.mix(g.ramp(big, .35, .65), a, b)
+    c = g.mix(g.math("MULTIPLY", g.ramp(fine, .4, .75), .3), c, tuple(v * .55 for v in a))
+    h = g.math("ADD", g.math("MULTIPLY", mid, 1.5), fine)
+    if tile:
+        x, y, _ = g.sep()[:3]; j = g.math("MAXIMUM", g.line(x, tile, .02), g.line(y, tile, .02))
+        c = g.mix(g.math("MULTIPLY", j, .6), c, (.08, .065, .05)); h = g.math("SUBTRACT", fine, j)
+        c = g.mix(g.math("MULTIPLY", g.ramp(mid, .5, .72), .55), c, SAND)
+    return g.done(c, rough, 0., h, .012)
+
+
+def metal(name, col, rough=.35, dirt=.3, brushed=False):
+    g = N(name)
+    d = g.noise(2.5, 5); br = g.noise(40., 2, .5, (1, 1, .02) if not brushed else (.03, .03, 1))
+    c = g.mix(g.math("MULTIPLY", g.ramp(d, .45, .75), dirt), col, (.17, .13, .09))
+    return g.done(c, g.math("ADD", g.math("MULTIPLY", br, .18), rough - .08), g.math("SUBTRACT", 1., g.math("MULTIPLY", g.ramp(d, .45, .75), dirt)))
+
+
+def flat(name, col, rough=.5, metal=0., emit=None, power=0., alpha=None):
+    g = N(name)
+    return g.done(col, rough, metal, emit=emit, power=power, alpha=alpha)
+
+
+def shell(name):
+    """Overlapping brushed metal shingles of the station roof, in the roof's own UV (metres)."""
+    g = N(name); uv = g.n("ShaderNodeTexCoord").outputs["UV"]
+    u, v, _ = g.sep(uv)[:3]
+    j = g.math("MAXIMUM", g.line(u, 2.4, .05), g.line(v, 1.2, .04)); br = g.noise(30., 2, .5, (1, .04, 1), uv)
+    cell = g.n("ShaderNodeTexWhiteNoise", noise_dimensions="2D"); fl = g.n("ShaderNodeVectorMath", operation="FLOOR"); mp = g.n("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1 / 2.4, 1 / 1.2, 1)
+    g.put(mp.inputs[0], uv); g.put(fl.inputs[0], mp.outputs[0]); g.put(cell.inputs["Vector"], fl.outputs[0]); r = cell.outputs["Value"]
+    c = g.mix(r, (.50, .42, .28), (.62, .53, .38)); c = g.mix(j, c, (.05, .04, .03))
+    return g.done(c, g.math("ADD", g.math("MULTIPLY", r, .12), g.math("ADD", g.math("MULTIPLY", br, .1), .2)), 1., g.math("SUBTRACT", g.math("MULTIPLY", r, .3), j), .02)
+
+
+def ribbons():
+    """Wind-blown sand crossing the asphalt: a skin just above the road, moved by the value node 'phase' (0..1 = one loop)."""
+    g = N("SandRibbon"); uv = g.n("ShaderNodeTexCoord").outputs["UV"]
+    import math
+    ph = g.n("ShaderNodeValue"); ph.name = "phase"; a = g.math("MULTIPLY", ph.outputs[0], 2 * math.pi)
+    u, v, _ = g.sep(uv)[:3]
+    def layer(sx, sy, r, turn, w):
+        cv = g.n("ShaderNodeCombineXYZ"); drift = g.math("MULTIPLY", ph.outputs[0], turn)
+        # one lap of the road is a circle, so both the lap and the loop close exactly
+        t = g.math("MULTIPLY", g.math("ADD", v, 0.), 2 * math.pi / 1200.)
+        t = g.math("ADD", t, g.math("MULTIPLY", drift, 2 * math.pi)); R = 1200 * sy / (2 * math.pi)
+        g.put(cv.inputs[0], g.math("MULTIPLY", g.math("COSINE", t), R)); g.put(cv.inputs[1], g.math("MULTIPLY", g.math("SINE", t), R)); g.put(cv.inputs[2], g.math("MULTIPLY", u, sx))
+        x = g.n("ShaderNodeTexNoise", noise_dimensions="4D"); g.put(x.inputs["Vector"], cv.outputs[0]); g.put(x.inputs["W"], g.math("MULTIPLY", g.math("SINE", a), r)); x.inputs["Scale"].default_value = 1.
+        x.inputs["Detail"].default_value = 5.; x.inputs["Roughness"].default_value = .6; x.inputs["Distortion"].default_value = .6
+        return x.outputs[0]
+    A, B = layer(.9, .06, .3, 1., 0), layer(.12, .02, .1, 0., 0)
+    f = g.math("MULTIPLY", g.ramp(A, .50, .66), g.ramp(B, .42, .60))
+    edge = g.math("MULTIPLY", g.ramp(u, 0., 1.2), g.ramp(u, 21., 19.8))
+    return g.done((.46, .35, .23), 1., 0., alpha=g.math("MULTIPLY", g.math("MULTIPLY", f, edge), .7))
+
+
+def build():
+    m = dict(Concrete=concrete("Concrete", (.40, .365, .305)), Deck=concrete("Deck", (.45, .42, .36), 4.), Wall=concrete("Wall", (.44, .39, .31), 4.), Panel=concrete("Panel", (.52, .46, .36), 2.4),
+             Sand=ground("Sand", (.36, .275, .18), (.45, .35, .24)), Gravel=ground("Gravel", (.27, .215, .15), (.36, .29, .20), scale=.3),
+             Paving=ground("Paving", (.36, .32, .26), (.42, .38, .31), tile=.6, rough=.62), Service=ground("Service", (.055, .050, .044), (.075, .068, .058), scale=.2, rough=.6),
+             Kerb=concrete("Kerb", (.42, .39, .33), .9), Steel=metal("Steel", (.52, .53, .54), .38), Alu=metal("Alu", (.60, .60, .60), .28, .12, True), Dark=metal("Dark", (.06, .06, .065), .45, .15),
+             Shell=shell("Shell"), Glass=flat("Glass", (.07, .10, .11), .04, .0), Lamp=flat("Lamp", (.8, .8, .8), .4, emit=(1., .80, .56), power=9.), Warm=flat("Warm", (.7, .6, .45), .6, emit=(1., .66, .34), power=1.6),
+             Line=flat("Line", (.7, .6, .45), .6, emit=(1., .70, .38), power=3.5), Red=flat("Red", (.3, .01, .01), .4, emit=(1., .03, .015), power=14.),
+             SignGreen=flat("SignGreen", (.004, .105, .045), .38), SignBlue=flat("SignBlue", (.008, .06, .24), .38), SignWhite=flat("SignWhite", (.68, .68, .66), .4, emit=(1, 1, 1), power=.10), Ribbon=ribbons(), Stone=concrete("Stone", (.58, .52, .42), 1.2, .25), Go=flat("Go", (.02, .3, .08), .4, emit=(.05, 1., .28), power=7.), Black=flat("Black", (.012, .012, .013), .45),
+             Yellow=flat("Yellow", (.60, .36, .02), .5), Frost=flat("Frost", (.55, .60, .60), .35, emit=(1., .93, .82), power=.8))
+    m.update(Window=flat("Window", (.10, .10, .10), .06, emit=(1., .82, .60), power=.85), Stripe=flat("Stripe", (.03, .16, .24), .3), HeadLamp=flat("HeadLamp", (.8, .8, .8), .3, emit=(.95, .97, 1.), power=60.))
+    b = m["Glass"].node_tree.nodes["Principled BSDF"]; b.inputs["IOR"].default_value = 2.1
+    return m
+
+
+def car_dust(prefix="P992_"):
+    """A thin film of desert dust on the car's lower panels, strongest behind the wheels. Vehicle/ itself is untouched."""
+    n = 0
+    for m in bpy.data.materials:
+        if not (m.name.startswith(prefix) and m.node_tree) or not any(k in m.name for k in ("Paint", "Carbon", "TrimBlack", "PlasticBlack", "Decal", "WheelBlack", "Tire", "Underbody")):
+            continue
+        t = m.node_tree; out = t.get_output_node("CYCLES") or t.get_output_node("ALL")
+        if not out or not out.inputs[0].links:
+            continue
+        g = N.__new__(N); g.m, g.t = m, t
+        body = bpy.data.objects["P992_Body"]; tc = g.n("ShaderNodeTexCoord"); tc.object = body; g.co = tc.outputs["Object"]
+        x, y, z = g.sep()[:3]
+        k = g.math("MULTIPLY", g.ramp(z, .72, .10), g.ramp(g.noise(5., 5), .25, .72))
+        k = g.math("ADD", g.math("MULTIPLY", k, .42), g.math("MULTIPLY", g.ramp(g.noise(1.6, 4), .4, .7), .045))
+        tail = g.math("MULTIPLY", g.ramp(y, -.55, -1.0), g.ramp(z, .95, .25)); k = g.math("ADD", k, g.math("MULTIPLY", tail, .10), clamp=True)
+        d = g.n("ShaderNodeBsdfDiffuse"); d.inputs[0].default_value = (.36, .275, .185, 1)
+        mx = g.n("ShaderNodeMixShader"); src = out.inputs[0].links[0].from_socket
+        g.put(mx.inputs[0], k); t.links.new(src, mx.inputs[1]); t.links.new(d.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], out.inputs[0]); n += 1
+    return n
+
+
+def polish(names, gain=.62):
+    """Traffic-polished dry asphalt: at the low angle of the chase camera it mirrors sky and towers as long soft streaks."""
+    for name in names:
+        m = bpy.data.materials.get(name)
+        for b in ([n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"] if m else ()):
+            r, t = b.inputs["Roughness"], m.node_tree
+            if r.links:
+                x = t.nodes.new("ShaderNodeMath"); x.operation = "MULTIPLY"; x.inputs[1].default_value = gain
+                src = r.links[0].from_socket; t.links.new(src, x.inputs[0]); t.links.new(x.outputs[0], r)
+            else:
+                r.default_value *= gain
+            b.inputs["Specular IOR Level"].default_value = 1.
+        for n in m.node_tree.nodes if m else ():                    # stones worn flat: less scatter in the mirror direction
+            if n.type == "BUMP":
+                k = n.inputs["Strength"]
+                if not k.links:
+                    k.default_value *= .4
