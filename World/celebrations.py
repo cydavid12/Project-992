@@ -104,7 +104,7 @@ class Fireball:
         d = self.a[None] + (self.b - self.a)[None] * np.asarray(u, float).reshape(-1, 1); return d / np.linalg.norm(d, axis=1, keepdims=True)
 
     def u(self, t):
-        x = (t - self.t0) / self.dur; return x * (1.12 - .12 * x)          # slows a little in the lower air
+        x = (t - self.t0) / self.dur; return x * (1.12 - .12 * x) if x < 1 else 1. + .1 * (x - 1)          # slows a little in the lower air
 
     def flux(self, u):
         u = np.asarray(u, float); f = .55 * smooth(0, .45, u) + sum(.40 * np.exp(-((u - c) / .045) ** 2) for c in self.fl) + .5 * np.exp(-((u - .90) / .05) ** 2); return f * (1 - smooth(.93, 1.0, u)) * (u > 0)
@@ -134,7 +134,7 @@ def meteor_ribbons(ms, t, radius=30000., north_deg=0., m=20):
         if not -.01 < x < 1.6:
             continue
         a, b = np.array(q["start"]), np.array(q["end"]); f = np.linspace(0, 1, m); L = 10 ** (-.4 * (q["mag"] - 1.0)); h = min(x, 1.); u = np.linspace(max(0, h - .45), h, m); d = a + (b - a) * u[:, None]; d /= np.linalg.norm(d, axis=1, keepdims=True); body = np.sin(np.clip(u, 0, 1) * math.pi) ** .8 * (.7 + .8 * np.exp(-((u - .78) / .1) ** 2)); lit = 1. if x <= 1 else math.exp(-(x - 1) * 7)
-        c = (np.array([.75, 1., .85]) * (f ** 4)[:, None] * 3 * (x <= 1) + np.array([.85, .90, 1.]) * (f ** 1.3)[:, None]) * (body * lit * min(L, 5) * 1.3)[:, None]; P.append(d * radius); C.append(c); W.append(radius * .00035 * (1 + .5 * min(L, 4)) * (.3 + .7 * f))
+        c = (np.array([.75, 1., .85]) * (f ** 4)[:, None] * 3 * (x <= 1) + np.array([.85, .90, 1.]) * (f ** 1.3)[:, None]) * (body * lit * min(L, 8) ** .6 * 2.6)[:, None]; P.append(d * radius); C.append(c); W.append(radius * .00035 * (1 + .5 * min(L, 4)) * (.3 + .7 * f))
     return [(np.array(P), np.array(C), np.array(W))] if P else []
 
 

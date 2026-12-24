@@ -8,7 +8,7 @@ from traffic_large import box, boxes
 MATS = {"CPumpkin": ((.62, .16, .012), .42), "CStem": ((.16, .14, .05), .8), "CNeedle": ((.018, .050, .020), .6), "CBark": ((.09, .06, .04), .9), "CCable": ((.012, .014, .012), .6), "CRed": ((.38, .010, .012), .35), "CGold": ((.75, .46, .14), .22), "CBat": ((.006, .006, .007), .9),
         "CStraw": ((.52, .37, .15), .9), "CBamboo": ((.12, .26, .06), .4), "CWood": ((.17, .10, .055), .75), "CGauze": ((.62, .62, .60), .95), "CSnow": ((.86, .89, .93), .6)}
 # emissive: colour, strength. Bulbs are bright small sources; paper glows softly.
-GLOWS = {"CBulbWarm": ((1., .52, .17), 8.), "CBulbOrange": ((1., .22, .015), 6.), "CBulbCool": ((.62, .80, 1.), 8.), "CBulbRed": ((1., .05, .02), 18.), "CFlame": ((1., .50, .14), 30.), "CPumpkinIn": ((1., .36, .05), 3.6), "CPaperWarm": ((1., .44, .12), 1.1), "CPaperRed": ((1., .07, .02), .9), "CPaperWhite": ((1., .62, .30), 1.0),
+GLOWS = {"CBulbWarm": ((1., .52, .17), 8.), "CBulbOrange": ((1., .22, .015), 6.), "CBulbCool": ((.62, .80, 1.), 8.), "CBulbRed": ((1., .05, .02), 18.), "CFlame": ((1., .50, .14), 30.), "CPumpkinIn": ((1., .36, .05), 3.6), "CPaperWarm": ((1., .44, .12), 1.1), "CPaperRed": ((1., .07, .02), .9), "CPaperWhite": ((1., .62, .30), .75),
          "CSkyPaper": ((1., .36, .07), 1.2), "CStar": ((1., .46, .15), 1.0)}
 
 
@@ -45,6 +45,11 @@ def pumpkin(r=.17, carved=True, seed=0):
 def _needles(P, T, n, L, r0, g, mat="CNeedle", w=.0016):
     """n thin needles around a path P with tangents T."""
     i = g.integers(0, len(P) - 1, n); u = g.random(n)[:, None]; c = P[i] * (1 - u) + P[i + 1] * u; t = unit(T[i]); d = g.normal(0, 1, (n, 3)); d = unit(d - (d * t).sum(1, keepdims=True) * t); tip = c + (d * g.uniform(.6, 1., (n, 1)) + t * g.uniform(.2, .8, (n, 1))) * L; s = unit(np.cross(t, d)) * w; V = np.stack([c + d * r0 - s, c + d * r0 + s, tip], 1).reshape(-1, 3); F = np.arange(3 * n).reshape(-1, 3); N = np.repeat(unit(d + [0, 0, .4]), 3, 0); return Mesh(V, N, F, np.full(n, mat, object))
+
+
+def _join(parts):
+    """Many small meshes at once (Mesh.add copies everything for each part)."""
+    k = np.cumsum([0] + [len(q.V) for q in parts[:-1]]); return Mesh(np.concatenate([q.V for q in parts]), np.concatenate([q.N for q in parts]), np.concatenate([q.F + i for q, i in zip(parts, k)]), np.concatenate([q.M for q in parts]))
 
 
 def _bulbs(m, C, mat, r=.016, n=(6, 8)):
@@ -87,7 +92,7 @@ def spruce(h=5., lights="CBulbWarm", seed=0, snow=0., star=True):
             if snow:
                 parts.append(blob(P[4] + [0, 0, .03], (r * .20, r * .16, .035 * snow + .015), "CSnow", 2.2, (6, 10), R=rot("z", a)))
         z += .055 * h * g.uniform(.85, 1.15) * (1 - .4 * z / h)
-    m.add(*parts); k = np.linspace(0, 1, int(46 * h)); zz = h * (.10 + .86 * k ** .85); rr = (h - zz) * .33 * .97 + .04; a = k * 2 * np.pi * (3.2 + h * 1.4); _bulbs(m, np.stack([rr * np.cos(a), rr * np.sin(a), zz - .2 * rr], 1) + g.normal(0, .03, (len(k), 3)), lights, .013)
+    m.add(_join(parts)); k = np.linspace(0, 1, int(46 * h)); zz = h * (.10 + .86 * k ** .85); rr = (h - zz) * .33 * .97 + .04; a = k * 2 * np.pi * (3.2 + h * 1.4); _bulbs(m, np.stack([rr * np.cos(a), rr * np.sin(a), zz - .2 * rr], 1) + g.normal(0, .03, (len(k), 3)), lights, .013)
     if star:
         for i in range(5):
             b = i * 2 * np.pi / 5 + np.pi / 2; m.add(blob((.07 * math.cos(b), 0, h + .10 + .07 * math.sin(b)), (.075, .018, .024), "CGold", 1.4, (6, 10), R=rot("y", -b)))
@@ -239,11 +244,11 @@ class Dress:
         if theme == "halloween":
             n = int(g.integers(3, 7)); x0 = g.uniform(-W * .3, W * .1)
             for j in range(n):
-                s = g.uniform(.75, 1.7); k = int(g.integers(0, 6)); carved = j < 3 or g.random() < .4; self.put(("pumpkin", k, carved), lambda k=k, c=carved: pumpkin(.17, c, k), at(x0 + (j - n / 2) * .52 + g.normal(0, .05), .45 + .30 * (j % 2), 0), y + g.normal(0, .35), s, flicker=.25 if carved else 0, lamp=([0, 0, .2], orange, 5.) if carved and j < 2 else None)
+                s = g.uniform(.75, 1.7); k = int(g.integers(0, 6)); carved = j < 3 or g.random() < .4; self.put(("pumpkin", k, carved), lambda k=k, c=carved: pumpkin(.17, c, k), at(x0 + (j - n / 2) * .52 + g.normal(0, .05), .45 + .30 * (j % 2), 0), y + g.normal(0, .35), s, flicker=.25 if carved else 0, lamp=([0, 0, .2], orange, 14.) if carved and j < 2 else None)
             if g.random() < .6:
                 self.put("stook", lambda: corn_stook(1), at(x0 - W * .22, .4, 0), g.uniform(0, 6))
             if place == "city" or g.random() < .5:
-                self.once(f"hw_{i}", string(at(-W * .46, .25, z1), at(W * .46, .25, z1), .30, .30, "CBulbOrange", .020, extra="bats", seed=i)); self.lamps.append((at(0, .7, z1 - .3), orange, 22.))
+                self.once(f"hw_{i}", string(at(-W * .46, .25, z1), at(W * .46, .25, z1), .30, .30, "CBulbOrange", .020, extra="bats", seed=i)); self.lamps.append((at(0, .7, z1 - .3), orange, 60.))
             if place != "city" and g.random() < .5:
                 for q in range(2):
                     self.put("ghost", gauze_ghost, at(W * (.28 + .1 * q), .5, 2.5), y, 1., swing=.12)
@@ -270,7 +275,7 @@ class Dress:
     def _street(self, theme, place, a, b, i):
         mid, W, d = (a + b) / 2, np.linalg.norm(b - a), b - a; y = math.atan2(d[1], d[0])
         if theme == "halloween":
-            self.once(f"st_{i}", string(a, b, .75, .5, "CBulbOrange", .030, extra="bats", seed=i)); self.lamps.append((mid - [0, 0, 1.2], (1., .36, .06), 45.))
+            self.once(f"st_{i}", string(a, b, .75, .5, "CBulbOrange", .030, extra="bats", seed=i)); self.lamps.append((mid - [0, 0, 1.2], (1., .36, .06), 130.))
         elif theme == "winter" and place == "village":
             self.put("arch", lambda: light_arch(W, W * .36), [mid[0], mid[1], mid[2] - W * .18], y, lamp=([0, 0, .5], (1., .66, .32), 90.))
         elif theme == "winter":
@@ -291,7 +296,7 @@ class Dress:
             h = a.get("size", {"city": 9., "village": 6.5, "mountain": 7.5}[place]); self.put(("tree", place), lambda: spruce(h, "CBulbWarm" if theme == "winter" else "CBulbCool", 7, 1. if place == "mountain" else 0.), p, 0., lamp=([1.2, -1.2, h * .4], (1., .64, .3), 90.))
         elif theme == "halloween":
             for j in range(16):
-                k = int(g.integers(0, 6)); r = .55 * math.sqrt(j); self.put(("pumpkin", k, j % 2 == 0), lambda k=k, c=j % 2 == 0: pumpkin(.17, c, k), p + [r * math.cos(j * 2.4), r * math.sin(j * 2.4), 0], g.normal(0, .5) + a.get("yaw", 0), g.uniform(.8, 2.1), flicker=.25, lamp=([0, -.2, .25], (1., .36, .06), 6.) if j % 5 == 0 else None)
+                k = int(g.integers(0, 6)); r = .55 * math.sqrt(j); self.put(("pumpkin", k, j % 2 == 0), lambda k=k, c=j % 2 == 0: pumpkin(.17, c, k), p + [r * math.cos(j * 2.4), r * math.sin(j * 2.4), 0], g.normal(0, .5) + a.get("yaw", 0), g.uniform(.8, 2.1), flicker=.25, lamp=([0, -.2, .25], (1., .36, .06), 16.) if j % 5 == 0 else None)
         else:
             m = Mesh(); H = 4.2
             for s in (1, -1):
