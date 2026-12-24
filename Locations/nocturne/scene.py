@@ -78,9 +78,9 @@ class Place:
         lib = traffic.Library(self.live, "nocturne", "final", gain=1.4); self.traffic = []
         v = self.P / 60.; final = quality == "final"
         for i, (kind, d_, y, lod) in enumerate((("sedan", -8.6, 96., 0), ("van", -12.0, 170., 0), ("taxi_white", -8.6, 262., 0), ("suv", -12.0, 372., 0), ("box_truck", -12.0, 486., 0), ("sedan", -8.6, 590., 0), ("taxi_white", -12.0, 655., 0), ("compact", -8.6, 748., 0))):
-            q = lib.spawn(kind, "on%d" % i, seed=40 + i, lod=lod if final else 2, wet=1.); q.add_beams(60.); self.traffic.append((q, "on", d_, y - v * 0))
+            q = lib.spawn(kind, "on%d" % i, seed=40 + i, lod=1 if final else 2, wet=1.); q.add_beams(60.); self.traffic.append((q, "on", d_, y - v * 0))
         for i, (kind, d_, tau, gap) in enumerate((("sedan", 0., 2.6, 14.), ("van", -3.4, 5.4, 10.), ("taxi_white", 0., 7.5, 20.))):
-            self.traffic.append((lib.spawn(kind, "lead%d" % i, seed=70 + i, lod=(0 if i < 2 else 1) if final else 2, wet=1.), "lead", d_, (tau, gap)))
+            self.traffic.append((lib.spawn(kind, "lead%d" % i, seed=70 + i, lod=1 if final else 2, wet=1.), "lead", d_, (tau, gap)))
         self.van = lib.spawn("van", "parked", seed=11, lod=0 if final else 2, wet=1., paint=(.30, .27, .20)); self.traffic.append((self.van, "parked", 0., plan.VAN))
         spots = []
         for x, y, sd in shops:
@@ -269,7 +269,7 @@ class Place:
         # people under the awnings
         self.crowd.pose(int(round(lf)) % plan.FRAMES, frame0=0)
         for q, y in zip(self.crowd.items, self.crowdY):
-            o = q["o"]; Y = ahead(y, 9.); on = Y - cy < 150. and not deep; o.hide_render = not bool(on); o.location.y += Y - y
+            o = q["o"]; Y = ahead(y, 9.); on = Y - cy < 100. and not deep; o.hide_render = not bool(on); o.location.y += Y - y
         self.lighting.update(1., float(self.d["brake"][self.i0 + 2 * f])); self.blink(float(self.d["indicator_l"][self.i0 + 2 * f]))
         self.waves.update(t); self.mats.set_phase(lf)
         sc.frame_set(bf); bpy.context.view_layer.update(); self.shelter.sync()
