@@ -565,7 +565,7 @@ DESIGNS = dict(wedge=wedge, gt=gt, roadster=roadster, hyper=hyper, classic=class
 
 def _stamp():
     h = hashlib.sha1()
-    for f in ("supercars_geo.py", "supercars_parts.py", "supercars_designs.py", "supercars_body.py", "supercars_modern.py"):
+    for f in ("supercars_geo.py", "supercars_parts.py", "supercars_designs.py", "supercars_body.py", "supercars_modern.py", "supercars_trim.py"):
         h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), "rb").read())
     return h.hexdigest()[:10]
 

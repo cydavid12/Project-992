@@ -179,7 +179,7 @@ def wheelset(R, w, Rr, style, mat, lod, dish, ang):
 
 def seat(x, ys, zs, lod=0, lean=.42):
     """Carbon-backed bucket seat; (ys, zs) = hip point."""
-    h = .013 if lod == 0 else .03
+    h = .021 if lod == 0 else .04
     R = G.rot("x", lean)
     up = lambda s, d=0.: np.array([x, ys - .13 - np.sin(lean) * s + np.cos(lean) * d, zs - .05 + np.cos(lean) * s + np.sin(lean) * d])
     f = [(lambda Q: rbox(Q, (x, ys + .16, zs - .075), (.17, .25, .045), .04, G.rot("x", .16)), "Seat"),
@@ -189,12 +189,12 @@ def seat(x, ys, zs, lod=0, lean=.42):
         f += [(lambda Q, s=s: cap(Q, (x + s * .205, ys - .02, zs - .03), (x + s * .195, ys + .36, zs - .03), .045, .04), "Interior"),
               (lambda Q, s=s: cap(Q, up(.10, .06) + [s * .195, 0, 0], up(.34, .065) + [s * .20, 0, 0], .045, .045), "Interior"),
               (lambda Q, s=s: cap(Q, up(.42, .02) + [s * .185, 0, 0], up(.52, .02) + [s * .13, 0, 0], .045, .04), "Interior")]
-    return _sculpt(f, (x - .30, ys - .55, zs - .17), (x + .30, ys + .48, zs + .75), h, k=.018, refine=lod == 0)
+    return _sculpt(f, (x - .30, ys - .55, zs - .17), (x + .30, ys + .48, zs + .75), h, k=.018, refine=False)
 
 
 def figure(x, ys, zs, hands, look="cap", lod=0, lean=.40):
     """Seated driver: hips at (x, ys, zs), hands = (left, right) grip points."""
-    h = .0095 if lod == 0 else .026
+    h = .0135 if lod == 0 else .03
     S, C = np.sin(lean), np.cos(lean)
     at = lambda s, d=0., dx=0.: np.array([x + dx, ys - S * s + C * d, zs + .03 + C * s + S * d])
     neck = at(.50, .0)
@@ -214,7 +214,7 @@ def figure(x, ys, zs, hands, look="cap", lod=0, lean=.40):
               (lambda Q, b=hand, s=s: cap(Q, b + [-s * .002, .016, -.035], b + [-s * .002, .016, .032], .020), "Glove"),
               (lambda Q, s=s: cap(Q, (x + s * .085, ys + .02, zs + .01), (x + s * .115, ys + .44, zs + .12), .082, .062), "Suit"),
               (lambda Q, s=s: cap(Q, (x + s * .115, ys + .44, zs + .12), (x + s * .09, ys + .84, zs - .06), .060, .045), "Suit")]
-    m = _sculpt(f, (x - .36, ys - .42, zs - .16), (x + .36, ys + .95, zs + .72), h, k=.022, refine=lod == 0)
+    m = _sculpt(f, (x - .36, ys - .42, zs - .16), (x + .36, ys + .95, zs + .72), h, k=.022, refine=False)
     if look == "helmet":
         def d(Q):
             v = ell(Q, hd + [0, -.012, .022], (.128, .150, .140))
@@ -239,7 +239,7 @@ def figure(x, ys, zs, hands, look="cap", lod=0, lean=.40):
               (lambda Q: rbox(Q, hd + [0, .128, .056], (.066, .055, .006), .005, G.rot("x", -.16)), "Cap")]
     else:
         f.append((lambda Q: np.maximum(ell(Q, hd + [0, -.018, .040], (.086, .104, .098)), (Q[:, 1] - hd[1] - .055) * .6 - (Q[:, 2] - hd[2] - .06) * .6), "Hair"))
-    g = _sculpt(f, hd - .20, hd + .22, .007 if lod == 0 else .02, k=.012, refine=lod == 0)
+    g = _sculpt(f, hd - .20, hd + .22, .0085 if lod == 0 else .02, k=.012, refine=False)
     if lod == 0:   # sunglasses
         for s in (-1, 1):
             g.add(G.blob(hd + [s * .034, .086, .024], (.027, .010, .018), "Visor", e=2.8, n=(8, 14), R=G.rot("z", -s * .22)))
@@ -264,7 +264,7 @@ def cabin(sx, ys, zs, yd, zd, wd, driver="cap", lod=0, passenger=None):
     if lod == 0:
         m.add(G.blob((0, yd - .135, zd - .045), (.13, .006, .055), "Screen", e=8., n=(8, 16), R=G.rot("x", -.35)))
         m.add(G.blob((-sx, yd - .12, zd - .015), (.115, .005, .035), "Screen", e=6., n=(8, 16), R=G.rot("x", -.35)))
-    a = np.linspace(0, 2 * PI, 40 if lod == 0 else 16, endpoint=False)[:, None]
+    a = np.linspace(0, 2 * PI, 32 if lod == 0 else 16, endpoint=False)[:, None]
     rs = .172
     ring = c + rs * (G.spow(np.cos(a), .9) * u + np.where(np.sin(a) < 0, .86, 1.) * np.sin(a) * v)
     m.add(G.tube(ring, .0155, "Interior", n=8 if lod == 0 else 5, closed=True))
@@ -273,9 +273,7 @@ def cabin(sx, ys, zs, yd, zd, wd, driver="cap", lod=0, passenger=None):
         m.add(G.tube([c, c + rs * (e[0] * u + e[1] * v)], .016, "RimDark", n=6, flat=.4))
     m.add(G.tube([c, c + [0, .26, -.08]], .03, "Interior", n=8))
     hands = [c + rs * (s * np.cos(.12) * u + np.sin(.12) * v) + [s * .006, -.006, 0] for s in (-1, 1)]
-    if driver:
-        m.add(figure(-sx, ys, zs, hands, driver, lod))
-    return m
+    return m, figure(-sx, ys, zs, hands, driver, lod)
 
 
 def mirror(p, base, mat="Carbon", r=(.095, .040, .052), lod=0):
@@ -289,9 +287,9 @@ def mirror(p, base, mat="Carbon", r=(.095, .040, .052), lod=0):
         side = ((np.abs(q[:, 0]) / (r[0] * s)) ** 3.2 + (np.abs(q[:, 2] + .012 * q[:, 0] / r[0]) / (r[2] * s)) ** 3.2) ** (1 / 3.2)
         pod = smax((side - 1) * r[2] * s, np.maximum(-q[:, 1] - .012, q[:, 1] - 2. * r[1]), .010)
         return smax(pod, -smax((side - .90) * r[2] * s, q[:, 1] + .006, .001), .002)
-    m = B.nets(d, p - [.14, .06, .09], p + [.14, .12, .09], .006 if lod == 0 else .016, half=False)
+    m = B.nets(d, p - [.14, .06, .09], p + [.14, .12, .09], .008 if lod == 0 else .016, half=False)
     if lod == 0:
-        B.refine(m, d, 18., .003, iters=2)
+        B.refine(m, d, 24., .004, iters=1)
     m.setmat(mat)
     q = (m.V - p) @ G.rot("z", -.16)
     m.M[(q[m.F][:, :, 1].mean(1) < -.003) & (np.abs(m.N[m.F].mean(1) @ G.rot("z", -.16)[:, 1]) > .8) & (np.abs(q[m.F][:, :, 0].mean(1)) < r[0] * .88)] = mid("Chrome")

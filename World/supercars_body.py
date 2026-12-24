@@ -126,14 +126,15 @@ def project(dist, P, n=4, h=4e-4):
     return P, unit(gr(P))
 
 
-def to_edge(m, ids, ab, solid, tol):
-    """Move vertices onto the curve where two surfaces meet (a = 0 and b = 0), if it is nearer than tol."""
+def to_edge(m, ids, ab, solid, tol, c=0.):
+    """Move vertices onto the crest of the rounded edge where two surfaces meet (a = b = c), if it is nearer than tol."""
     if not len(ids):
         return np.zeros(0, bool)
     P0, h = m.V[ids], 4e-4
     P = P0.copy()
     for _ in range(5):
         a, b = ab(P)
+        a, b = a - c, b - c
         J = np.empty((len(P), 2, 3))
         for q in range(3):
             e = np.zeros(3)
@@ -147,10 +148,10 @@ def to_edge(m, ids, ab, solid, tol):
         P -= st * np.minimum(1., .02 / np.maximum(ln, 1e-9))
     P[P0[:, 0] == 0, 0] = 0.
     a, b = ab(P)
+    a, b = a - c, b - c
     ok = (np.linalg.norm(P - P0, axis=1) < tol) & (np.abs(a) < 5e-4) & (np.abs(b) < 5e-4) & (np.abs(solid(P)) < .003)
     if ok.any():
-        Q, N = project(solid, P[ok], 2)
-        Q[P[ok][:, 0] == 0, 0] = 0.
+        Q, N = P[ok], G.grad(solid, P[ok], 4e-4)
         i = ids[ok]
         m.V[i], m.N[i] = Q, N
         m.keep = np.union1d(getattr(m, "keep", np.zeros(0, int)), i)
@@ -229,19 +230,22 @@ def nets(dist, lo, hi, h, half=True, coarse=4, band=2.4):
     return m.clean().fix_winding()
 
 
-def refine(m, dist, deg=16., lmin=.0055, lmax=9., iters=4, h=4e-4):
+def refine(m, dist, deg=20., lmin=.0075, lmax=9., iters=3, h=4e-4):
     """Split edges whose end normals differ by more than deg (down to lmin) or longer than lmax, on the surface."""
-    cosd = np.cos(np.radians(deg))
+    cosd, cosr = np.cos(np.radians(deg)), np.cos(np.radians(2.2 * deg))
     for _ in range(iters):
         F, V = m.F, m.V
         E = np.stack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]], 1)
         ln = np.linalg.norm(V[E[..., 0]] - V[E[..., 1]], axis=2)
         c = (m.N[E[..., 0]] * m.N[E[..., 1]]).sum(2)
         mk = ((c < cosd) & (ln > 2 * lmin)) | (ln > lmax)
-        if not mk.any():
-            break
         Es = np.sort(E, 2)
         key = Es[..., 0] * (len(V) + 1) + Es[..., 1]
+        shown = np.isin(m.M, [mid("Paint"), mid("Carbon")])[:, None]        # ducts and floors need less
+        soft = np.unique(key[mk & shown])
+        mk &= np.isin(key, soft) | ((c < cosr) & (ln > 3 * lmin))
+        if not mk.any():
+            break
         uk, inv = np.unique(key[mk], return_inverse=True)
         i0, i1 = uk // (len(V) + 1), uk % (len(V) + 1)
         P0 = (V[i0] + V[i1]) / 2
@@ -274,8 +278,10 @@ def trim_edge(m, solid, i, h):
     """Mesh edges exactly along trim i: near vertices slide onto it, crossing edges are split on it."""
     g = solid.fields(i, m.V)[0]
     ab = lambda P: solid.pair(i, P)
+    kind, _, k = solid.ops[i][:3]
+    c = (.25 if kind == "add" else -.25) * np.log(2.) * k
     near = np.where(np.abs(g) < .45 * h)[0]
-    on = to_edge(m, near, ab, solid, .32 * h)
+    on = to_edge(m, near, ab, solid, .32 * h + abs(c), c)
     g = solid.fields(i, m.V)[0]
     g[near[on]] = 0.
     n0 = len(m.V)
@@ -287,7 +293,7 @@ def trim_edge(m, solid, i, h):
         return
     split0(m, g)
     new = np.arange(n0, len(m.V))
-    left = new[~to_edge(m, new, ab, solid, 1.3 * h)]
+    left = new[~to_edge(m, new, ab, solid, 1.3 * h + abs(c), c)]
     P, N = project(solid, m.V[left], 3)
     ok = np.linalg.norm(P - m.V[left], axis=1) < .5 * h
     P[m.V[left, 0] == 0, 0] = 0.
@@ -371,20 +377,21 @@ def mesh(solid, lo, hi, h=.0125, lod=0, extra=()):
         for f in extra:
             snap_split(m, f, solid)
         unfold(m, solid, h)
-        refine(m, solid)
-        unfold(m, solid, h, 2)
-        m.fix_winding()
     for i, op in enumerate(solid.ops):
         if not op[3]:
             continue
-        g = m.split(solid.fields(i, m.V)[0], .0005)
-        sel = m.fmean(g) > .0005
+        if lod:
+            m.split(solid.fields(i, m.V)[0], .0005)
+        C = m.V[m.F].mean(1)
+        g, fl = solid.fields(i, C)
+        sel = g > .0012
         m.M[sel] = mid(op[3])
         if op[0] == "pocket" and op[6][0] != op[3]:
-            g, fl = solid.fields(i, m.V)
-            fl = m.split(fl)
-            g = solid.fields(i, m.V)[0]
-            m.M[(m.fmean(g) > .0005) & (m.fmean(fl) > 0)] = mid(op[6][0])
+            m.M[sel & (fl > 0)] = mid(op[6][0])
+    if lod == 0:
+        refine(m, solid)
+        unfold(m, solid, h, 2)
+        m.fix_winding()
     return m
 
 

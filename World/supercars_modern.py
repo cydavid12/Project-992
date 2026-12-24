@@ -34,7 +34,7 @@ class Car(Builder):
 
     def __init__(self, sp, lod):
         super().__init__(sp, lod)
-        self.h = .015 if lod == 0 else .034
+        self.h = .018 if lod == 0 else .036
 
     def body(self, solid, extra=()):
         self.solid = self.dist = solid
@@ -112,10 +112,11 @@ class Car(Builder):
 
     def on_house(self, f):
         """Limit a field to the cabin surfaces."""
-        return lambda V: np.where(np.abs(self.house(V)) < .006, f(V), -.05)
+        i = next(i for i, op in enumerate(self.solid.ops) if op[0] == "add")
+        return lambda V: np.minimum(np.where(np.abs(self.house(V)) < .02, f(V), -.05), self.solid.fields(i, V)[0] * -1. if False else -self.solid.pair(i, V)[1] + self.solid.pair(i, V)[0])
 
     def seats(self, sx, ys, zs, yd, zd, wd, driver="cap"):
-        self.x.add(T.cabin(sx, ys, zs, yd, zd, wd, driver, self.lod))
+        self.cab, self.man = T.cabin(sx, ys, zs, yd, zd, wd, driver, self.lod)
 
     def fins(self, xs, y0, y1, z0, z1, thick=.0045, rake=.05):
         """Upright diffuser strakes: plates from y0 (rear) to y1 with a raked trailing edge."""
@@ -137,7 +138,7 @@ class Car(Builder):
 
     def finish(self, rim="twin5", rim_mat="RimDark", dish=(.035, .06), wing=None):
         sp = self.sp
-        parts = {"body": self.m.both().add(self.x).compact()}
+        parts = {"body": self.m.both().add(self.x).compact(), "cabin": self.cab, "driver": self.man}
         for t, (R, w, Rr), ds, ang in (("f", sp["tyre_f"], dish[0], PI - .25), ("r", sp["tyre_r"], dish[1], .25)):
             parts["wheel_" + t], parts["caliper_" + t], parts["flat_" + t], parts["rim_" + t] = T.wheelset(R, w, Rr, rim, rim_mat, self.lod, ds, ang)
         if wing is not None:
@@ -430,18 +431,18 @@ def gt(lod):
     zs = [.115, Guide([(-1., .32), (0, .30), (.8, .255), (2.0, .245), (3.62, .25)]), Guide([(-1., .52), (.2, .50), (1.2, .47), (2.2, .45), (3.62, .40)]),
           Guide([(-1., .800), (-.4, .825), (.1, .805), (1.0, .755), (2.0, .710), (2.72, .672), (3.1, .635), (3.62, .55)]), 1.25]
     x3 = Guide([(-1., .905), (-.5, .962), (0, .980), (.4, .968), (1.0, .925), (1.6, .905), (2.2, .925), (2.72, .957), (3.1, .945), (3.4, .915), (3.62, .87)])
-    x2 = Guide([(-1., .885), (-.5, .950), (0, .972), (.45, .945), (1.0, .885), (1.6, .868), (2.1, .892), (2.72, .950), (3.1, .935), (3.4, .900), (3.62, .855)])
+    x2 = Guide([(-1., .885), (-.5, .950), (0, .972), (.45, .945), (1.0, .893), (1.6, .880), (2.1, .900), (2.72, .950), (3.1, .935), (3.4, .900), (3.62, .855)])
     x1 = Guide([(-1., .865), (-.45, .940), (0, .962), (.45, .950), (1.0, .925), (1.7, .912), (2.2, .925), (2.72, .945), (3.1, .930), (3.4, .890), (3.62, .84)])
     xs = [lambda y: x1(y) - .035, x1, x2, x3, lambda y: x3(y) - .33]
     zt = [Guide([(-1.05, .985), (-.6, .985), (.3, .97), (1.4, .965), (2.0, .915), (2.72, .825), (3.2, .725), (3.62, .600)]),
           Guide([(-1.05, .980), (-.6, .980), (.3, .96), (1.4, .945), (2.0, .905), (2.72, .820), (3.2, .715), (3.62, .588)]),
           Guide([(-1.05, .975), (-.6, .985), (.1, .965), (.9, .915), (1.6, .885), (2.2, .855), (2.72, .820), (3.2, .700), (3.62, .572)]),
-          Guide([(-1.05, .955), (-.6, .980), (0, .970), (.8, .895), (1.5, .865), (2.2, .845), (2.72, .845), (3.2, .700), (3.62, .562)])]
+          Guide([(-1.05, .885), (-.6, .945), (0, .965), (.8, .895), (1.5, .865), (2.2, .845), (2.72, .845), (3.2, .700), (3.62, .562)])]
     xt = [0., Guide([(-1., .50), (1.6, .50), (2.72, .43), (3.62, .30)]), Guide([(-1., .68), (1.6, .72), (2.72, .67), (3.62, .58)]), 1.0]
     sweep = Guide([(-.2, 0), (0, 0), (.3, .018), (.55, .075), (.74, .175), (.88, .35), (.96, .60), (1.1, 1.1)])
     tsw = Guide([(-.2, 0), (0, 0), (.35, .012), (.65, .055), (.85, .14), (.95, .26), (1.1, .5)])
     front = lambda z: pl(z, [.05, .16, .34, .545, .80], [3.50, 3.575, 3.585, 3.625, 3.30], [.01, .008, .03, .012, .02])
-    rear = lambda z: pl(z, [.05, .36, .62, .86, .975, 1.2], [-.62, -.905, -.855, -.905, -1.015, -1.10], [.01, .007, .03, .02, .006, .02])
+    rear = lambda z: pl(z, [.05, .36, .62, .86, .975, 1.2], [-.62, -.905, -.855, -.900, -.970, -1.06], [.01, .007, .03, .02, .006, .02])
     Wg = Guide([(-1.05, .44), (-.6, .57), (-.1, .69), (.4, .745), (.9, .750), (1.4, .715), (1.95, .60)])
     roof = lambda y: pl(y, [-1.05, -.80, .10, .58, .92, 1.84], [.960, 1.000, 1.215, 1.268, 1.225, .800], [.05, .08, .12, .10, .07, .05])
 
@@ -508,7 +509,7 @@ def gt(lod):
     c.rod(np.stack([np.linspace(0, .50, 13), np.full(13, .385)], 1), "front", .0075, "Chrome", 4, -.022, n=8)
     c.arches()
     c.plate(.540)
-    c.exhausts([(.40, .275), (.51, .275), (-.40, .275), (-.51, .275)], .044, out=-.11)
+    c.exhausts([(.40, .275), (.51, .275), (-.40, .275), (-.51, .275)], .046, out=.175)
     c.fins((0., .15, .29), -.80, -.48, .165, .38)
     c.blade(lambda x: 3.560 - sweep(x), [(-.16, .118), (.022, .118), (.026, .124), (.022, .130), (-.16, .134)], .88)
     c.seats(.365, .42, .32, 1.36, .835, .62, "cap")
@@ -530,12 +531,12 @@ def roadster(lod):
     zt = [Guide([(-.95, .815), (-.5, .845), (.2, .865), (1.0, .865), (1.7, .850), (2.1, .800), (2.56, .735), (3.0, .650), (3.44, .540)]),
           Guide([(-.95, .810), (-.5, .840), (.2, .860), (1.0, .855), (1.7, .840), (2.1, .790), (2.56, .728), (3.0, .640), (3.44, .528)]),
           Guide([(-.95, .815), (-.5, .865), (0, .885), (.7, .850), (1.3, .820), (1.9, .800), (2.56, .800), (3.0, .672), (3.44, .528)]),
-          Guide([(-.95, .800), (-.5, .870), (0, .900), (.7, .840), (1.3, .805), (1.9, .790), (2.56, .826), (3.0, .680), (3.44, .520)])]
+          Guide([(-.95, .735), (-.5, .840), (0, .898), (.7, .840), (1.3, .805), (1.9, .790), (2.56, .826), (3.0, .680), (3.44, .520)])]
     xt = [0., Guide([(-.9, .46), (1.6, .46), (2.56, .42), (3.44, .30)]), Guide([(-.9, .64), (1.6, .68), (2.56, .66), (3.44, .56)]), .98]
     sweep = Guide([(-.2, 0), (0, 0), (.3, .025), (.55, .095), (.72, .20), (.85, .38), (.94, .64), (1.1, 1.2)])
     tsw = Guide([(-.2, 0), (0, 0), (.35, .015), (.62, .065), (.80, .155), (.92, .31), (1.1, .65)])
     front = lambda z: pl(z, [.05, .15, .32, .485, .75], [3.32, 3.395, 3.400, 3.445, 3.10], [.01, .008, .03, .014, .02])
-    rear = lambda z: pl(z, [.05, .33, .56, .74, .825, 1.1], [-.55, -.80, -.765, -.805, -.890, -.96], [.01, .008, .03, .02, .007, .02])
+    rear = lambda z: pl(z, [.05, .33, .56, .74, .825, 1.1], [-.55, -.80, -.765, -.800, -.848, -.92], [.01, .008, .03, .02, .007, .02])
 
     def side(V):
         return (V[:, 0] - lines(V[:, 2], V[:, 1], list(zip(zs, xs)), [0, .009, .045, .006, 0]) - flare(sp, V, .012)) * .93
@@ -562,11 +563,11 @@ def roadster(lod):
     b.pocket(poly(sym([(0, .420), (.36, .420), (.47, .325), (.40, .195), (0, .195)]), "front", .045), .09, .006, "TrimGloss", "Grille", axis=(.05, 1, 0))
     b.pocket(poly([(.56, .190), (.735, .200), (.76, .30), (.66, .345)], "front", .02), .08, .005, "TrimGloss", "Grille", axis=(.42, .9, 0))
     b.pocket(poly([(.78, .60), (.42, .47), (.40, .585), (.50, .660), (.62, .672)], "side", .02), lambda V: .004 + .09 * G.smoothstep(.78, .44, V[:, 1]), .005, "Paint", "TrimBlack", draft=.05)
-    oval = lambda a: (.715 + .118 * np.cos(a) , .600 + .040 * np.sin(a) + .16 * (.118 * np.cos(a)))
+    oval = lambda a: (.655 + .112 * np.cos(a), .574 + .036 * np.sin(a) + .16 * (.112 * np.cos(a)))
     q = np.linspace(0, 2 * PI, 36, endpoint=False)
     lamp = poly(np.stack(oval(q), 1), "front", 0)
     nl = len(b.ops)
-    b.pocket(lamp, .060, .003, "TrimGloss", "TrimGloss", draft=.05, axis=(.28, .60, .75))
+    b.pocket(lamp, .050, .003, "TrimGloss", "TrimGloss", draft=.05, axis=(.26, .62, .74))
     nt = len(b.ops)
     tail_ = lambda a, k=1.: np.stack([.600 + .150 * k * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .7, .690 + .034 * k * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .7], 1)
     b.pocket(poly(tail_(q), "rear", 0), .045, .003, "TrimGloss", "TrimGloss", draft=.04, axis=(.3, -1, 0))
@@ -579,11 +580,11 @@ def roadster(lod):
     c.line(poly(sym([(0, 3.34), (.38, 3.27), (.57, 2.92), (.66, 2.50), (.66, 1.86), (.56, 1.76), (0, 1.88)]), "top", .06))
     c.line(poly(sym([(0, .52), (.60, .48), (.64, .10), (.58, -.62), (0, -.72)]), "top", .06), where=lambda V, N: N[:, 2] > .3)
     if lod == 0:
-        c.x.add(c.patch(b, lamp, nl, (.55, 2.85, .50), (.90, 3.42, .72)).both())
-        c.projector(c.on([(.690, .598)], "front", nl, -.032)[0], .030)
-        c.projector(c.on([(.775, .612)], "front", nl, -.032)[0], .022)
+        c.x.add(c.patch(b, lamp, nl, (.49, 2.88, .47), (.84, 3.46, .70)).both())
+        c.projector(c.on([(.632, .572)], "front", nl, -.030)[0], .028)
+        c.projector(c.on([(.712, .584)], "front", nl, -.028)[0], .020)
         o = np.linspace(0, 2 * PI, 40, endpoint=False)
-        c.rod(np.stack([.715 + .108 * np.cos(o), .600 + .032 * np.sin(o) + .16 * .108 * np.cos(o)], 1), "front", .0040, "DRLEmit", nl, -.008, closed=True)
+        c.rod(np.stack([.655 + .102 * np.cos(o), .574 + .029 * np.sin(o) + .16 * .102 * np.cos(o)], 1), "front", .0040, "DRLEmit", nl, -.008, closed=True)
     else:
         c.region(lamp, "TrimGloss")
         c.region(lamp, "DRLEmit", only=("TrimGloss",), iso=.010)
@@ -596,10 +597,10 @@ def roadster(lod):
     c.rod(np.stack([np.linspace(0, .425, 13), np.full(13, .325)], 1), "front", .0075, "Chrome", 4, -.022, n=8)
     c.arches()
     c.plate(.487)
-    c.exhausts([(-.085, .285), (.085, .285)], .048, out=-.08)
+    c.exhausts([(-.085, .285), (.085, .285)], .048, out=.155)
     c.fins((.22, .40), -.72, -.42, .15, .335)
     c.blade(lambda x: 3.375 - sweep(x), [(-.15, .108), (.020, .108), (.024, .114), (.020, .120), (-.15, .124)], .84)
-    c.seats(.355, .92, .29, 1.80, .790, .55, "hair")
+    c.seats(.355, .88, .345, 1.74, .735, .55, "cap")
     # wrapped screen in a thin dark frame
     n = 33 if lod == 0 else 11
     u, v = np.linspace(-1, 1, n)[None], np.linspace(0, 1, 7)[:, None]
@@ -607,7 +608,7 @@ def roadster(lod):
     Y = 1.80 - .30 * np.abs(u) ** 2.2 - .40 * v
     z0 = c.on(np.stack([np.abs(X[0]), Y[0]], 1), "top")[:, 2] - .008
     W = np.stack([X, Y + 0 * u, z0[None] + (.262 - .018 * u ** 2) * v], -1)
-    c.x.add(G.grid(W, "Glass", orient=False))
+    c.x.add(G.grid(W, "LampLens", orient=False))
     c.x.add(G.tube(np.concatenate([W[:, 0], W[-1], W[::-1, -1]]), .0095, "TrimGloss", n=8), G.tube(W[0], .009, "TrimBlack", n=6))
     c.x.add(T.mirror((.925, 1.50, .925), (.775, 1.60, .820), "Paint", lod=lod))
     return c.finish(rim="ystar", rim_mat="Rim", dish=(.030, .050))

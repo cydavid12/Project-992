@@ -165,10 +165,14 @@ def shot(folder, spec):
     night = state == "night"
     lod = int(f[7] or 0)
     t = time.time()
-    sc, cam = stage(night, finish == "wet", res, samples)
+    sc, cam = stage(night, "wet" in finish, res, samples)
     if state == "strip":
         studio(sc)
-    root, pose = supercars.build(design, colour, finish, "night" if night else "day", beams=night, lod=lod)
+    dmg = next((k for k in f[8:] if k in ("FL", "FR", "RL", "RR")), None)
+    root, pose = supercars.build(design, colour, finish, "night" if night else "day", beams=night, lod=lod, damage=dmg,
+                                 paint=next((k for k in f[8:] if k in supercars.PAINTS), "gloss"))
+    if dmg:
+        pose(turn_l=1., turn_r=1.)
     meta = supercars.meshes(design, lod)[1]
     aim(cam, meta, view)
     tb = time.time() - t
@@ -177,7 +181,7 @@ def shot(folder, spec):
     elif view == "rear":
         pose(wing=.25, steer=.12)
     else:
-        pose(steer=-.22)
+        pose(steer=0. if dmg else -.22)
     if view == "blur":
         sc.render.use_motion_blur, sc.render.motion_blur_shutter = True, .5
         hold = bpy.data.objects.new("SC_Rig", None)
@@ -188,11 +192,50 @@ def shot(folder, spec):
             hold.keyframe_insert("location", index=1, frame=fr)
             pose(distance=y, frame=fr)
         sc.frame_set(1)
-    sc.render.filepath = os.path.join(folder, "%s_%s_%s%s.png" % (design, view, state, "_far" if lod else ""))
+    sc.render.filepath = os.path.join(folder, "%s_%s_%s%s.png" % (design, view, state, "_far" if lod else "_hit" if dmg else ""))
     t = time.time()
     bpy.ops.render.render(write_still=True)
     print("SHOT %s build %.1fs render %.1fs peak %.0f MB" % (spec, tb, time.time() - t, rss("VmHWM")), flush=True)
     supercars.remove(root)
+
+
+def beside(folder, spec):
+    """beside:<design>:<day|night>:<colour>:<WxH>:<samples>:<view>  chase view of the Porsche with a supercar in the next lane."""
+    _, design, state, colour, wh, sm, view = (spec.split(":") + ["chase"])[:7]
+    sys.path.insert(0, os.path.join(ROOT, "Vehicle"))
+    import common
+    night = state == "night"
+    sc, cam = stage(night, False, tuple(int(v) for v in wh.split("x")), int(sm))
+    t = time.time()
+    ctx, _, err = common.build_car("draft")
+    print("PORSCHE build %.1fs errors %s" % (time.time() - t, err), flush=True)
+    root, pose = supercars.build(design, colour, "clean", "night" if night else "day", beams=night)
+    if view == "chase":
+        root.location = (3.3, 3.4, 0)
+        cam.location, tgt, cam.data.lens = (-.9, -7.2, 1.75), Vector((1.45, 2.2, .62)), 40
+    else:
+        root.location = (2.6, .2, 0)
+        cam.location, tgt, cam.data.lens = (-2.6, 9.6, 1.35), Vector((1.2, 1.4, .55)), 50
+    cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+    sc.render.use_motion_blur, sc.render.motion_blur_shutter = view == "chase", .5
+    if view == "chase":
+        for o in [o for o in bpy.data.objects if o.name.startswith("SC_Road")]:   # road runs backwards under both cars
+            for fr, y in ((1, 0.), (2, -28. / 30.)):
+                o.location.y = y
+                o.keyframe_insert("location", index=1, frame=fr)
+        for fr, y in ((1, 0.), (2, 28. / 30.)):
+            pose(distance=y, frame=fr)
+        for n in ("FL", "FR", "RL", "RR"):
+            for o in bpy.data.objects:
+                if "spin" in o.name.lower() and n in o.name:
+                    for fr, y in ((1, 0.), (2, 28. / 30.)):
+                        o.rotation_euler.x = -y / .36
+                        o.keyframe_insert("rotation_euler", index=0, frame=fr)
+        sc.frame_set(1)
+    sc.render.filepath = os.path.join(folder, "beside_%s_%s_%s.png" % (design, state, view))
+    t = time.time()
+    bpy.ops.render.render(write_still=True)
+    print("SHOT %s render %.1fs peak %.0f MB" % (spec, time.time() - t, rss("VmHWM")), flush=True)
 
 
 def measure(design):
@@ -237,4 +280,4 @@ if __name__ == "__main__":
             f = s.split(":")
             if a[2] == "sheet" and os.path.exists(os.path.join(a[1], "%s_%s_%s.png" % (f[0], f[1], f[2]))):
                 continue
-            shot(a[1], s)
+            (beside if s.startswith("beside:") else shot)(a[1], s)
