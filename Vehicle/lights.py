@@ -148,20 +148,29 @@ def build_headlamp(ctx, S, side, M, out):
     kx, kz = S.a / .124, S.b / .115
     C = np.array([PROJ_C[0], PROJ_C[1]]) * (kx, kz)
 
+    names_drl = [n for n in MODULES if n.startswith("DRL")]
+
     def corners(name):
         return [(x * kx * MOD[0] + C[0], y * kz * MOD[1] + C[1], r * MOD[0]) for x, y, r in MODULES[name]]
 
-    def depth(uv):
-        """Bezel depth behind the lens: bowl walls at the rim, upright module plane, ribbed floor running forward."""
+    def front(uv):
+        """Depth behind the lens where the module faces sit: near the lens at the crown, far behind it low down."""
         uv = np.asarray(uv, float)
-        u, v = uv[:, 0] / kx, uv[:, 1] / kz
-        main = 0.070 - 0.55 * v - 0.26 * u
-        main = 0.017 + np.logaddexp(0, (main - 0.017) / 0.008) * 0.008
-        floor = 0.022 + 0.0 * v
-        t = g.smoothstep(-0.046, -0.104, v)
-        d = main * (1 - t) + floor * t
-        w = g.smoothstep(0.888, 0.815, S.rho(uv))
-        return 0.0115 + (d - 0.0115) * w
+        main = 0.070 - 0.55 * uv[:, 1] / kz - 0.26 * uv[:, 0] / kx
+        return 0.017 + np.logaddexp(0, (main - 0.017) / 0.008) * 0.008
+
+    def depth(uv):
+        """Housing bowl: steep walls from the trim ring, a floor well behind the modules, a ramp carrying the light curtain."""
+        uv = np.asarray(uv, float)
+        t = g.smoothstep(-0.050, -0.104, uv[:, 1] / kz)
+        d = (front(uv) + .034) * (1 - t) + .036 * t
+        return .0225 + (d - .0225) * g.smoothstep(.888, .790, S.rho(uv))
+
+    def slope_normal(uv):
+        fy, e = lambda q: S.y(q) - depth(q), 3e-4
+        gu, gv = [(fy(uv + d) - fy(uv - d)) / (2 * e) for d in (np.array((e, 0)), np.array((0, e)))]
+        n = np.c_[-gu, 0 * gu + 1, -gv]
+        return n / np.linalg.norm(n, axis=1)[:, None]
 
     def add(name, mesh, mats, **k):
         ob = mesh.build(ctx, f"{pre}{name}_{side}", mats, mirror=mir, **k)
@@ -201,126 +210,100 @@ def build_headlamp(ctx, S, side, M, out):
     m.grid(np.array([[p + a * b + c * n for a, c in sec] for p, b, n in zip(tube_path, B, nrm)]), cu=True, cv=True)
     add("Gasket", m, M["rubber"])
 
-    # Printed black frit on the inside of the lens, then the stepped trim ring
+    # Printed black frit on the inside of the lens, a deep smoked collar, then the bright trim ring
     m = g.Mesh()
-    ring = lambda k, d: S.Pn(S.loop(k), d)
-    m.grid(np.array([ring(k, .0034) for k in np.linspace(.992, .915, 5)]), 0, cv=True)
-    prof = [(.915, .0034, 0), (.913, .0062, 0), (.903, .0066, 0), (.901, .0082, 0), (.893, .0086, 0), (.890, .0082, 1),
-            (.8855, .0078, 1), (.882, .0084, 1), (.880, .0105, 1)]
+    m.grid(np.array([S.Pn(S.loop(k), .0034) for k in np.linspace(.992, .962, 4)]), 0, cv=True)
+    prof = [(.962, .0064, 0), (.957, .0110, 0), (.952, .0135, 2), (.930, .0160, 2), (.906, .0190, 2), (.9035, .0192, 2), (.9020, .0176, 1),
+            (.8990, .0165, 1), (.8950, .0163, 1), (.8915, .0172, 1), (.8895, .0192, 1), (.8885, .0230, 1)]
     for (k0, d0, _), (k1, d1, mt) in zip(prof, prof[1:]):
-        m.grid(np.array([ring(k0, d0), ring(k1, d1)]), mt, cv=True)
-    add("Trim", m, [M["gloss"], M["trim"]], smooth=30)
+        m.grid(np.array([S.P(S.loop(k), d) for k, d in ((k0, d0), (k1, d1))]), mt, cv=True)
+    add("Trim", m, [M["gloss"], M["trim"], M["collar"]], smooth=40)
 
     # Housing back shell, closes the opening behind the lens
     m = g.Mesh()
     m.grid(np.array([S.P(S.loop(k), d) for k, d in ((.996, .004), (.985, .05), (.95, .13), (.80, .17), (.4, .185), (.02, .19))]), cv=True)
     add("Housing", m, M["matte"], recalc=False)
 
-    # Bezel with real module openings and rounded, walled edges
-    outer = S.loop(.815, 144)
-    names = list(MODULES)
-    f = .0011
-    guard = f + .0005
-    holes = [g.fillet(corners(n), guard, 6) for n in names]
-    V, F = g.triangulate(outer, holes, .0032)
+    # Gloss-black housing bowl behind the modules
     m = g.Mesh()
-    m.add(S.P(V, depth(V)), F, 0)
-    m.grid(np.array([S.P(S.loop(k), depth(S.loop(k))) for k in np.linspace(.815, .888, 22)]), 0, cv=True)
-    for n in names:
-        cs = corners(n)
-        rings = [(f * (1 - math.sin(a)), f * (1 - math.cos(a))) for a in np.linspace(0, math.pi / 2, 5)]
-        wall = [(-.0012, .012), (-.0022, .022)] if n != "PROJ" else [(0, .014), (0, .034)]
-        L = g.fillet(cs, guard, 6)
-        G = [S.P(L, depth(L))]
-        base = S.P(g.fillet(cs, f, 6), depth(g.fillet(cs, f, 6)))[:, 1]
-        for off, dd in rings + wall:
-            L = g.fillet(cs, off, 6)
-            p = S.P(L)
-            p[:, 1] = base - dd
-            G.append(p)
-        k = len(rings) + 1
-        m.grid(np.array(G[:k]), 0, cv=True, flip=True)
-        m.grid(np.array(G[k - 1:]), 1 if n != "PROJ" else 0, cv=True, flip=True)
-    ob = add("Bezel", m, [M["bezel"], M["reflector"]], smooth=42)
-    # Analytic normals on the open plate keep its highlights free of triangulation noise
-    me, sx = ob.data, -1.0 if mir else 1.0
-    co, nn = np.empty(len(me.vertices) * 3), np.empty(len(me.corner_normals) * 3)
-    me.vertices.foreach_get("co", co)
-    me.corner_normals.foreach_get("vector", nn)
-    co, nn = co.reshape(-1, 3) * (sx, 1, 1), nn.reshape(-1, 3)
-    vi = np.empty(len(me.loops), int)
-    me.loops.foreach_get("vertex_index", vi)
-    uv = co[:, [0, 2]] - (S.x0, S.z0)
-    fy = lambda q: S.y(q) - depth(q)
-    on = (np.abs(fy(uv) - co[:, 1]) < 2e-6) & (S.rho(uv) < .884)
-    e = 3e-4
-    gu, gv = [(fy(uv + d) - fy(uv - d)) / (2 * e) for d in (np.array((e, 0)), np.array((0, e)))]
-    an = np.c_[-gu * sx, 0 * gu + 1, -gv]
-    an /= np.linalg.norm(an, axis=1)[:, None]
-    use = on[vi]
-    nn[use] = an[vi][use]
-    me.normals_split_custom_set(nn.tolist())
+    m.grid(np.array([S.P(S.loop(k), depth(S.loop(k))) for k in np.r_[np.linspace(.8885, .78, 26), np.linspace(.77, .012, 56)]]), 0, cv=True)
+    add("Bezel", m, M["bowl"], smooth=60)
 
-    # Module interiors sit on planes that follow the bezel lean at each opening
-    def plane(name, dd):
+    # Every module is its own pod standing in the bowl. Faces are more upright than the lens and keep clear of it.
+    def plane(name):
         c = np.array([(p[0], p[1]) for p in corners(name)])
-        y = S.P(c)[:, 1] - depth(c)
-        co = np.linalg.lstsq(np.c_[c, np.ones(len(c))], y, rcond=None)[0]
-        return lambda uv, h=0.0: np.c_[S.x0 + np.asarray(uv)[:, 0], np.asarray(uv) @ co[:2] + co[2] - dd + h, S.z0 + np.asarray(uv)[:, 1]]
+        o = c.mean(0)
+        y = S.P([o])[0, 1] - front([o])[0]
+        co = np.array([S.sx + .28, -.62])
+        y -= max(0.0, float(np.max(y + (c - o) @ co - (S.P(c)[:, 1] - .0150))))
+        return lambda uv, h=0.0: np.c_[S.x0 + np.asarray(uv)[:, 0], y + (np.asarray(uv) - o) @ co + h, S.z0 + np.asarray(uv)[:, 1]]
 
-    m, glass = g.Mesh(), g.Mesh()
-    for n in names:
-        if not n.startswith("DRL"):
-            continue
-        cs = corners(n)
-        fr = plane(n, .0105)
-        cen = np.mean([(p[0], p[1]) for p in cs], 0)
-        L = lambda off, k=1.0: cen + (g.fillet(cs, off, 6) - cen) * k
-        # faceted light guide: bright core, sloped dimmer flanks
-        m.grid(np.array([fr(L(-.0012), -.004), fr(L(-.0030), .000), fr(L(-.0030, .80), .0012)]), 1, cv=True, flip=True)
-        VV, FF = g.triangulate(L(-.0030, .80), (), .004)
-        m.add(fr(VV, .0012), FF, 0)
-        # clear cover block, real 2.4 mm thickness
-        g.extrude(glass, [(x, y, r) for x, y, r in [(cen[0] + (p[0] - cen[0]) * .955, cen[1] + (p[1] - cen[1]) * .955, p[2]) for p in cs]], [],
-                  lambda p, h: fr(p, h + .0068), .0024, bevel=.0005, back=True)
-    add("DRL", m, [M["drl"], M["drl_edge"]], smooth=30)
+    def pod(m, cs, fr, lip, wall, back=-.060, inner=.0024):
+        """Hollow moulded pod: outer skin, rolled front lip, inner wall down to the light source."""
+        skin = [(lip + .0016, back), (lip, -.0016), (lip - .0004, -.0006), (lip - .0011, 0), (.0007, 0), (.0001, -.0004), (-.0002, -.0012)]
+        for (a, ha), (b, hb) in zip(skin, skin[1:]):
+            m.grid(np.array([fr(g.fillet(cs, a, 6), ha), fr(g.fillet(cs, b, 6), hb)]), 0, cv=True)
+        m.grid(np.array([fr(g.fillet(cs, -.0002 - inner * q, 6), -.0012 - (wall - .0012) * q) for q in np.linspace(0, 1, 5)]), 1, cv=True)
 
-    # Upper and lower auxiliary modules: faceted reflector behind a clear cover, dark when unlit
+    def crowned(m, cs, fr, off, h0, crown, thick, k0=1.0):
+        """Closed optic with a convex front and flat back; genuinely refracts what lies behind it."""
+        L = g.fillet(cs, off, 6)
+        cen = L.mean(0)
+        ks = np.r_[1, .985, .95, np.linspace(.88, .06, 9)]
+        fz = lambda k: h0 + crown * (1 - k ** 2) - (.0009 * (1 - math.sqrt(max(0, 1 - ((k - .95) / .05) ** 2))) if k > .95 else 0)
+        A = [fr(cen + (L - cen) * k, fz(k)) for k in ks]
+        K = [fr(cen + (L - cen) * k, h0 - thick) for k in ks[::-1]]
+        m.grid(np.array(A + K), cv=True)
+        m.grid(np.array([K[-1], A[0]]), cv=True)
+        m.cap(A[-1])
+        m.cap(K[0], 0, True)
+
+    shell, m, glass = g.Mesh(), g.Mesh(), g.Mesh()
+    for n in names_drl:
+        cs, fr = corners(n), plane(n)
+        pod(shell, cs, fr, .0034, .0165)
+        # light engine at the bottom of the pod: hot perimeter guide, sloped flank, dimmer fluted centre
+        L = lambda off, k=1.0: (lambda q: q.mean(0) + (q - q.mean(0)) * k)(g.fillet(cs, off, 6))
+        m.grid(np.array([fr(L(-.0024), -.0165), fr(L(-.0028), -.0130), fr(L(-.0036), -.0122), fr(L(-.0044), -.0126)]), 0, cv=True)
+        m.grid(np.array([fr(L(-.0044), -.0126), fr(L(-.0056), -.0175)]), 1, cv=True)
+        VV, FF = g.triangulate(L(-.0056), (), .004)
+        m.add(fr(VV, -.0175), FF, 2)
+        crowned(glass, cs, fr, -.0007, -.0062, .0036, .0030)
+    add("DRL", m, [M["drl"], M["drl_edge"], M["drl_face"]], smooth=30)
+
+    # Upper and lower auxiliary modules: twin smoked parabolas split by a post, behind a clear optic
     m = g.Mesh()
-    for n, nf in (("TOP", 7), ("LOW", 6)):
-        cs, fr = corners(n), plane(n, 0.0)
+    for n in ("TOP", "LOW"):
+        cs, fr = corners(n), plane(n)
+        pod(shell, cs, fr, .0030, .0040, inner=.0008)
         c = np.array([(p[0], p[1]) for p in cs])
         lo, hi = c.min(0), c.max(0)
-        xs = np.linspace(lo[0], hi[0], nf + 1)
-        for i in range(nf):
-            u = np.linspace(xs[i], xs[i + 1], 9)
-            w = np.linspace(lo[1], hi[1], 13)
-            s, q = np.linspace(-1, 1, 9), np.linspace(-1, 1, 13)
-            gridp = []
-            for a, sa in zip(u, s):
-                gridp.append(fr(np.c_[np.full(13, a), w], 0) - np.c_[0 * w, .019 - .006 * sa * sa - .009 * q * q, 0 * w])
-            m.grid(np.array(gridp), 0)
-        g.extrude(glass, [(p[0] * .975 + c[:, 0].mean() * .025, p[1] * .96 + c[:, 1].mean() * .04, p[2]) for p in cs], [],
-                  lambda p, h: fr(p, h - .0022), .0026, bevel=.0006, back=True)
-        # chip carrier with a horizontal cut-off bar
-        z = lo[1] + (hi[1] - lo[1]) * .30
-        bar = [(c[:, 0].mean() - .015, z - .0016, .0008), (c[:, 0].mean() + .015, z - .0016, .0008),
-               (c[:, 0].mean() + .015, z + .0016, .0008), (c[:, 0].mean() - .015, z + .0016, .0008)]
-        g.extrude(m, bar, [], lambda p, h: fr(p, h - .010), .004, bevel=.0004, mat=1)
-    add("AuxReflector", m, [M["reflector"], M["trim"]], smooth=25)
-    add("Covers", glass, M["optic"], smooth=40, weighted=True)
+        mid = (lo + hi) / 2
+        for sg in (-1, 1):
+            us = np.linspace(mid[0], hi[0] if sg > 0 else lo[0], 19)
+            ws = np.linspace(lo[1], hi[1], 17)
+            s_, q_ = np.linspace(-1, 1, 19), np.linspace(-1, 1, 17)
+            m.grid(np.array([fr(np.c_[np.full(17, a), ws], -.0215 + .0125 * np.minimum(1, .55 * sa * sa + .75 * q_ * q_)) for a, sa in zip(us, s_)]), 0)
+            chip = [(us[9] + dx, mid[1] + dy, .0006) for dx, dy in ((-.0026, -.0014), (.0026, -.0014), (.0026, .0014), (-.0026, .0014))]
+            g.extrude(m, chip, [], lambda p, h: fr(p, h - .0205), .0016, bevel=.0003, mat=2)
+        post = [(mid[0] + dx, mid[1] + dy, .0008) for dx, dy in ((-.0013, -.0085), (.0013, -.0085), (.0013, .0085), (-.0013, .0085))]
+        g.extrude(m, post, [], lambda p, h: fr(p, h - .0085), .012, bevel=.0004, mat=1)
+        crowned(glass, cs, fr, -.0007, -.0035, .0012, .0022)
+    add("AuxReflector", m, [M["reflector_dark"], M["bowl"], M["low_beam"]], smooth=40)
+    add("Pods", shell, [M["bowl"], M["reflector"]], smooth=40)
+    add("Covers", glass, M["optic_clear"], smooth=40)
 
     # Projector: barrel, retaining ring, thick aspheric lens, reflector bowl and LED chips
     pc = corners("PROJ")
-    fy = float((S.P([C])[:, 1] - depth([C]))[0])
+    fy = float((S.P([C])[:, 1] - front([C]))[0]) + .006
     fr = lambda p, h=0.0: np.c_[S.x0 + np.asarray(p)[:, 0], np.full(len(p), fy) + h, S.z0 + np.asarray(p)[:, 1]]
     m = g.Mesh()
-    pr = [(-.0016, -.034, 0), (-.0016, .010, 0), (-.0020, .0112, 0), (-.0030, .0116, 0), (-.0040, .0112, 0), (-.0046, .0100, 1),
+    pr = [(.0004, -.062, 0), (-.0016, .010, 0), (-.0020, .0112, 0), (-.0030, .0116, 0), (-.0040, .0112, 0), (-.0046, .0100, 1),
           (-.0052, .0092, 1), (-.0060, .0090, 1), (-.0066, .0080, 1), (-.0070, .0, 0), (-.0078, -.004, 0), (-.0078, -.010, 0),
-          (-.0090, -.0105, 0), (-.0090, -.020, 0), (-.0110, -.036, 0)]
+          (-.0090, -.0105, 0), (-.0090, -.020, 0), (-.0110, -.056, 0)]
     for (o0, h0, _), (o1, h1, mt) in zip(pr, pr[1:]):
         m.grid(np.array([fr(g.fillet(pc, o0, 10), h0), fr(g.fillet(pc, o1, 10), h1)]), mt, cv=True, flip=True)
-    add("Barrel", m, [M["bezel"], M["trim"]], smooth=35)
+    add("Barrel", m, [M["bowl"], M["trim"]], smooth=35)
 
     m = g.Mesh()
     # Aspheric lens: sag depends only on the distance from the axis; the barrel crops it to its flat-sided outline
@@ -339,39 +322,37 @@ def build_headlamp(ctx, S, side, M, out):
     m = g.Mesh()
     bowl = g.fillet(pc, -.0082, 10)
     m.grid(np.array([fr(q, -.052 + np.minimum(np.sum((q - C) ** 2, 1) / .040, .040)) for q in (C + (bowl - C) * k for k in np.linspace(1, .04, 24))]), 0, cv=True)
-    add("ProjBowl", m, M["satin"], smooth=60)
+    add("ProjBowl", m, M["reflector_dark"], smooth=60)
+    # Matrix light source: two staggered rows of LED chips on a dark carrier with a cut-off edge between them
     m = g.Mesh()
-    q = [(C[0] - .019, C[1] - .0030, .0012), (C[0] + .019, C[1] - .0030, .0012), (C[0] + .019, C[1] + .0026, .0012), (C[0] - .019, C[1] + .0026, .0012)]
-    g.extrude(m, q, [], lambda p, h: fr(p, h - .046), .004, bevel=.0004)
-    add("LowBeam", m, M["low_beam"])
+    for row, nchip in ((-.0052, 11), (.0052, 9)):
+        for i in range(nchip):
+            u = C[0] + (i - (nchip - 1) / 2) * .0042
+            q = [(u + dx, C[1] + row + dy, .0003) for dx, dy in ((-.0016, -.0019), (.0016, -.0019), (.0016, .0019), (-.0016, .0019))]
+            g.extrude(m, q, [], lambda p, h: fr(p, h - .038), .004, bevel=.0003)
+    q = [(C[0] - .027, C[1] - .0011, .0004), (C[0] + .027, C[1] - .0011, .0004), (C[0] + .027, C[1] + .0011, .0004), (C[0] - .027, C[1] + .0011, .0004)]
+    g.extrude(m, q, [], lambda p, h: fr(p, h - .028), .012, bevel=.0004, mat=1)
+    add("LowBeam", m, [M["low_beam"], M["trim"]])
 
-    # Ribbed light curtain on the bezel floor: staggered capsules fanning outward
+    # Light curtain on the ramp: staggered dashes fanning outward
     m = g.Mesh()
-    v_top, v_bot = -.060 * kz, -.0965 * kz
-    ncol, nrow = 25, 5
+    v_top, v_bot = -.0640 * kz, -.0985 * kz
+    ncol, nrow = 25, 7
+    sec = [(.00058 * math.cos(w), .00058 * math.sin(w)) for w in np.linspace(0, 2 * math.pi, 7)[:-1]]
     for i in range(ncol):
         a = (i - (ncol - 1) / 2) / ((ncol - 1) / 2)
         for j in range(nrow):
             f0 = (j + (.5 if i % 2 else 0)) / (nrow + .5)
-            f1 = f0 + .66 / (nrow + .5)
-            pts = []
-            for ff in np.linspace(f0, f1, 7):
-                vv = v_top + (v_bot - v_top) * ff - .004 * (1 - a * a)
-                pts.append((C[0] * .6 + a * (.040 + .010 * ff) * kx, vv))
-            pts = np.array(pts)
-            if S.rho(pts).max() > .855:
-                continue
-            path = S.P(pts, depth(pts) - .0003)
-            nn = S.normal(pts)
-            ends = np.array([.35, .85, 1, 1, 1, .85, .35])
-            sec = [(.00062 * math.cos(w), .00062 * math.sin(w)) for w in np.linspace(0, 2 * math.pi, 7)[:-1]]
-            g.tube(m, path, nn, sec, ends)
+            ff = f0 + np.linspace(0, .56 / (nrow + .5), 5)
+            pts = np.c_[C[0] * .6 + a * (.036 + .013 * ff) * kx, v_top + (v_bot - v_top) * ff - .004 * (1 - a * a)]
+            if S.rho(pts).max() < .835:
+                g.tube(m, S.P(pts, depth(pts) - .0003), slope_normal(pts), sec, np.array([.5, 1, 1, 1, .5]))
     add("Curtain", m, M["curtain"], smooth=60)
 
     # Small wordmark on the inboard housing wall (reads normally on both sides)
     m = g.Mesh()
     sg = -1 if mir else 1
-    cu, cv = -.066 * kx, -.012 * kz
+    cu, cv = -.074 * kx, -.010 * kz
     sc = .00012
     for i, ch in enumerate("PORSCHE"):
         o_, h_ = g.letter(ch, sc)

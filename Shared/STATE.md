@@ -62,3 +62,8 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - Each location needs a loopable path: the last frame must match the first in position, wheel phase, traffic, rain and lights. This applies to w23, w30, w13-w22 and w31.
 - Pipeline (w31): one setup command, resumable, interruption safe. Extra footage while idle is optional and must be possible to turn off.
 - Build all ten locations; the user declined Tokyo-first delivery.
+
+## Tokyo preview review 16:33 UTC (scratch tokyo/e1.png, 960x624, 24 samples)
+- Good: composition, wet reflections, signs, yakitori front, rail bridge, tunnel.
+- Fix next: car looks flat and pasted-in (needs sign-colour reflections, water beads, contact shadow); tyres hidden by black mudguards; rear window has bright red marks; pedestrians look like mannequins; buildings too plain/boxy; tunnel looks flat; bollards too clean; rain barely visible.
+- COST RISK: this preview took 424 s (machine shared) and peaked at 8.98 GB. 8 s/frame at 2560x1664 on the Mac is UNPROVEN and may be optimistic. w31 must cut memory and cost (instancing, texture sizes, light count, denoise, lower internal resolution with upscaling) and time one frame on the Mac before any schedule is promised.
