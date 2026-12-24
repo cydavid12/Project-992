@@ -84,11 +84,11 @@ def spin_barrier(surface="wet", side=1, seed=0):
     e.pieces = [("glass", _glass(run, "car", 260, seed + 1), "glass"), ("trim", _trim(run, "car", 11, seed + 2), "trim")]
     grip = lambda p: np.where(inside(p), 0., 1.)
     if surface == "wet":
-        e.puffs = [("smoke", S.Puffs(_smoke(run, "car", seed, gain=.55, surface=grip), life=3.5), dict(color=(.80, .81, .83), density=1.)),
-                   ("spray", S.Puffs(_smoke(run, "car", seed + 5, gain=.16, vmin=.5, surface=lambda p: 1 - grip(p)), life=1.0, rise=.1, heavy=2.0, grow=.5), dict(color=(.86, .88, .90), density=1.))]
+        e.puffs = [("smoke", S.Puffs(_smoke(run, "car", seed, gain=.24, surface=grip), life=3.2), dict(color=(.80, .81, .83), density=1.)),
+                   ("spray", S.Puffs(_smoke(run, "car", seed + 5, gain=.07, vmin=.5, surface=lambda p: 1 - grip(p)), life=1.0, rise=.1, heavy=2.0, grow=.5), dict(color=(.86, .88, .90), density=1.))]
     else:
-        e.puffs = [("dust", S.Puffs(_smoke(run, "car", seed, gain=.85, vmin=.6, surface=lambda p: 1 - grip(p) + .15), life=5.5, rise=.22, grow=.75), dict(color=(.62, .47, .32), density=1.)),
-                   ("smoke", S.Puffs(_smoke(run, "car", seed + 5, gain=.5, surface=grip), life=3.5), dict(color=(.80, .80, .80), density=1.))]
+        e.puffs = [("dust", S.Puffs(_smoke(run, "car", seed, gain=.16, vmin=.6, surface=lambda p: 1 - grip(p) + .1), life=4.2, rise=.16, grow=.62), dict(color=(.62, .47, .32), density=1.)),
+                   ("smoke", S.Puffs(_smoke(run, "car", seed + 5, gain=.30, surface=grip), life=3.2), dict(color=(.80, .80, .80), density=1.))]
     e.ground = [("patch", dict(kind=surface, x=(lane - 1.9, lane + 1.9) if side > 0 else (lane - 1.9, lane + 1.9), y=(y0, y1)))]
     e.props = [("rail", dict(x=wall, y0=-60, y1=60, side=side, hit="car"))]
     e.ego = S.Ego(25, 108, t_react=1.0, decel=3.4, v_min=8.5, lane=0, shift=-.9 * side, t_shift=2.4, shift_s=2.6, resume=6.6)
@@ -191,7 +191,7 @@ def hydrant(side=1, seed=0):
 class Jet:
     """Water from a sheared hydrant as a closed form: every drop is launched on a fixed clock and follows gravity with air drag."""
 
-    def __init__(self, p, t0, speed=16.5, rate=5200, seed=0):
+    def __init__(self, p, t0, speed=16.5, rate=13000, seed=0):
         self.p, self.t0, self.speed, self.rate, self.seed = np.array(p), t0, speed, rate, seed
 
     def _launch(self, j, spread):
@@ -209,7 +209,7 @@ class Jet:
             return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
         j = np.arange(max(0, int((x - 3.4) * self.rate)), int(x * self.rate)); tj, v, r = self._launch(j, spread); a = x - tj; k = .22 + .55 * np.abs(r[:, 3]); e = np.exp(-k * a); wind = np.array([.8, .3, 0])
         vt = np.array([0, 0, -S.G]) / k[:, None] + wind; p = self.p + vt * a[:, None] + (v - vt) * ((1 - e) / k)[:, None]; u = vt + (v - vt) * e[:, None]; on = p[:, 2] > 0
-        return p[on], u[on], (.006 + .012 * np.abs(r[:, 4]))[on] * (1 + 1.2 * np.exp(-a[on] * 3))
+        return p[on], u[on], (.0035 + .006 * np.abs(r[:, 4]))[on] * (1 + 1.2 * np.exp(-a[on] * 3))
 
     def mist(self, t):
         """Puffs (p, size, amount) of the white core, the broken crown and the splash at the ground."""
@@ -217,11 +217,11 @@ class Jet:
         if x <= 0:
             return np.zeros((0, 3)), np.zeros(0), np.zeros(0)
         n = 85.; j = np.arange(max(0, int((x - 3.) * n)), int(x * n)); tj, v, r = self._launch(j * 61, .035); tj = j / n; a = x - tj; k = .45; e = np.exp(-k * a); wind = np.array([.9, .35, 0]); vt = np.array([0, 0, -S.G / k]) + wind
-        p = self.p + vt * a[:, None] + (v - vt) * ((1 - e) / k)[:, None]; on = p[:, 2] > .05; s = .07 + .30 * a; m = .032 + .040 * a
-        q, ss, mm = p[on], s[on], (m * np.exp(-(a / 2.1) ** 2))[on]
+        p = self.p + vt * a[:, None] + (v - vt) * ((1 - e) / k)[:, None]; on = p[:, 2] > .05; s = .06 + .17 * a; m = .020 + .010 * a
+        q, ss, mm = p[on], s[on], (m * np.exp(-(a / 1.6) ** 2))[on]
         g = np.random.default_rng([self.seed, int(t * 30)]); f = min(1., max(0., (x - 1.6) / .8)); n2 = int(34 * f)
         if n2:
-            th, rr = g.uniform(0, 6.283, n2), np.abs(g.normal(0, 1.5, n2)); q = np.concatenate([q, np.stack([self.p[0] + rr * np.cos(th) + .8, self.p[1] + rr * np.sin(th) + .3, g.uniform(.08, .28, n2)], 1)]); ss = np.concatenate([ss, g.uniform(.15, .32, n2)]); mm = np.concatenate([mm, np.full(n2, .020)])
+            th, rr = g.uniform(0, 6.283, n2), np.abs(g.normal(0, 1.5, n2)); q = np.concatenate([q, np.stack([self.p[0] + rr * np.cos(th) + .8, self.p[1] + rr * np.sin(th) + .3, g.uniform(.08, .28, n2)], 1)]); ss = np.concatenate([ss, g.uniform(.25, .50, n2)]); mm = np.concatenate([mm, np.full(n2, .008)])
         return q, ss, mm
 
 

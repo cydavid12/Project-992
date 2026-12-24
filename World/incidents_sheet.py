@@ -32,7 +32,8 @@ def lines(xs, solid):
     for x in xs:
         for y in (np.arange(-300, 500, 12.) if x not in solid else [-300.]):
             L = 4. if x not in solid else 900.; k = len(V); V += [[x - .06, y, .0025], [x + .06, y, .0025], [x + .06, y + L, .0025], [x - .06, y + L, .0025]]; F.append([k, k + 1, k + 2, k + 3])
-    X.obj("lines", X.raw_mesh("lines", V, F, [w]))
+    if V:
+        X.obj("lines", X.raw_mesh("lines", V, F, [w]))
 
 
 def porsche_stand_in():
@@ -44,10 +45,12 @@ def porsche_stand_in():
 
 def main():
     a = sys.argv[sys.argv.index("--") + 1:]; out, name = a[0], a[1]; times = [float(q) for q in a[2].split(",")] if len(a) > 2 and a[2] != "-" else TIMES.get(name, (.1, .5)); w = int(a[3]) if len(a) > 3 else 480; spp = int(a[4]) if len(a) > 4 else 24; view = a[5] if len(a) > 5 else "chase"
-    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = w, int(w * .6); sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
-    sc.render.fps = 30; sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .5; sc.cycles.volume_bounces = 2; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 24; sc.cycles.sample_clamp_indirect = 4
-    t0 = time.time(); snow = "snow" in name; ground(sc, snow); cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(52); cam.data.clip_end = 60000
-    slug, when, wx, light = SKY[name]; r = sky_blender.ready(slug, when, wx, sc, camera=cam, width=2048, north_deg=0 if name != "after_snow" else 180); night = light != "day"; car = porsche_stand_in()
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = w, int(w * .65); sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
+    sc.render.fps = 30; sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .5; sc.cycles.volume_bounces = 5; sc.cycles.max_bounces = 7; sc.cycles.transparent_max_bounces = 24; sc.cycles.sample_clamp_indirect = 4
+    t0 = time.time(); snow = "snow" in name; ground(sc, snow); cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(55); cam.data.shift_y = .022; cam.data.clip_end = 60000
+    slug, when, wx, light = SKY[name]; r = sky_blender.ready(slug, when, wx, sc, camera=cam, width=2048, north_deg=0)
+    import sky
+    st = sky.sky_state(slug, when, wx); north = math.degrees(math.atan2(st['sun']['dir'][0], st['sun']['dir'][1])) - (215 if name not in ('hydrant', 'snowbank') else 130); r = sky_blender.ready(slug, when, wx, sc, camera=cam, width=2048, north_deg=north); night = light != "day"; car = porsche_stand_in()
     if name.startswith("after_"):
         s = X.Aftermath(name[6:], night=night, lamp_gain=max(.25, r["lamp_gain"])); y = s.pol.root.location[1]; ego = lambda t: dict(x=0., y=y - 46 + 12 * t); lines((-1.75, 1.75, 5.25), (5.25, -1.75))
     else:
@@ -57,10 +60,10 @@ def main():
     for i, t in enumerate(times):
         f = int(round(t * 30)) + 1; t1 = time.time(); s.pose(f); g = ego(t); g2 = ego(t + .02); car.location = (g["x"], g["y"], 0); cam.animation_data_clear()
         if view == "chase":
-            tx = s.e.run.pose(next(iter(s.e.cars)), t)["pos"] if hasattr(s, "e") else (3.5, g["y"] + 40, 0); cam.location = (g["x"], g["y"] - 5.6, 1.62); yaw = -math.atan2(np.clip(tx[0] - g["x"], -40, 40), max(tx[1] - g["y"] + 5.6, 12.)) * .6; cam.rotation_euler = (math.radians(87.2), 0, np.clip(yaw, -.45, .45))
+            tx = s.e.run.pose(next(iter(s.e.cars)), t)["pos"] if hasattr(s, "e") else (3.5, g["y"] + 40, 0); cam.location = (g["x"], g["y"] - 5.52, 1.38); yaw = -math.atan2(np.clip(tx[0] - g["x"], -40, 40), max(tx[1] - g["y"] + 5.6, 12.)) * .6; cam.rotation_euler = (math.radians(88.5), 0, np.clip(yaw, -.45, .45))
         else:                                               # inspection view close to the first car, or fixed x,y,z,look-x,y,z
             c = [float(q) for q in view.split("/")]; cam.location = c[:3]; d = np.array(c[3:6]) - c[:3]; cam.rotation_euler = (math.atan2(np.hypot(d[0], d[1]), -d[2]), 0, math.atan2(-d[0], d[1])); cam.data.angle = math.radians(c[6] if len(c) > 6 else 45)
-        sc.frame_set(f); s.pose(f); sc.render.filepath = os.path.join(out, f"{name}_{i}.png"); bpy.ops.render.render(write_still=True); print("SHEET", name, t, f"{time.time() - t1:.1f}s peak {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.2f} GB")
+        sc.frame_set(f); s.pose(f); car.hide_render = view != 'ego'; sc.render.filepath = os.path.join(out, f"{name}{"" if view == "chase" else "_v"}_{i}.png"); bpy.ops.render.render(write_still=True); print("SHEET", name, t, f"{time.time() - t1:.1f}s peak {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.2f} GB")
 
 
 if __name__ == "__main__":

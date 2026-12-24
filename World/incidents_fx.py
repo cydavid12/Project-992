@@ -17,6 +17,11 @@ CACHE = os.environ.get("P992_INCIDENT_CACHE") or os.path.join(tempfile.gettempdi
 
 
 # ------------------------------------------------------------------------------------------------ materials
+def _geo(n, name, out="Fac"):
+    """Mesh attribute (traffic's n.attr reads object properties)."""
+    k = n.t.nodes.new("ShaderNodeAttribute"); k.attribute_type, k.attribute_name = "GEOMETRY", name; return k.outputs[out]
+
+
 def _new(name):
     m = bpy.data.materials.get(name)
     if m:
@@ -35,7 +40,7 @@ def register_materials():
     for k, (c, r, me) in PLAIN.items():
         m, n = _new("Traffic_" + k)
         if n:
-            obj = n.attr("rest", "Vector"); q = n("TexNoise", Vector=n("TexCoord", _out="Object") if k in ("Bed", "Livery", "Cone", "Galv", "Hydrant", "HydrantCap") else obj, Scale=9., Detail=5., Roughness=.65)
+            obj = _geo(n, "rest", "Vector"); q = n("TexNoise", Vector=n("TexCoord", _out="Object") if k in ("Bed", "Livery", "Cone", "Galv", "Hydrant", "HydrantCap") else obj, Scale=9., Detail=5., Roughness=.65)
             f = n.ramp(q, .35, .70); col = n.mix(n.m("MULTIPLY", f, .45), c, tuple(x * .45 for x in c)); n.out(n("BsdfPrincipled", Base_Color=col, Roughness=n.m("ADD", r, n.m("MULTIPLY", f, .15)), Metallic=float(me)))
     for k, ch in (("BeaconL", "lamp_blue_l"), ("BeaconR", "lamp_blue_r")):
         m, n = _new("Traffic_" + k)
@@ -55,7 +60,7 @@ def register_materials():
         f = n("LayerWeight", _out="Fresnel", Blend=.35); g = n("MixShader", Fac=n.m("ADD", .22, n.m("MULTIPLY", f, .6)), i1=n("BsdfTransparent", Color=(.72, .84, .80)), i2=n("BsdfGlossy", Color=(.95, 1., .98), Roughness=.05)); n.out(n("MixShader", Fac=.22, i1=g, i2=n("BsdfDiffuse", Color=(.55, .66, .62))))
     m, n = _new("Traffic_Hay")
     if n:
-        r = n.attr("rest", "Vector"); a = n("TexNoise", Vector=n("VectorMath", _set=dict(operation="MULTIPLY"), i0=r, i1=(3., 40., 26.)), Scale=2.2, Detail=5.); n.out(n("BsdfPrincipled", Base_Color=n.mix(n.ramp(a, .3, .7), (.20, .125, .035), (.60, .43, .16)), Roughness=.9, Normal=n("Bump", Strength=.9, Distance=.02, Height=a)))
+        r = _geo(n, "rest", "Vector"); a = n("TexNoise", Vector=n("VectorMath", _set=dict(operation="MULTIPLY"), i0=r, i1=(3., 40., 26.)), Scale=2.2, Detail=5.); n.out(n("BsdfPrincipled", Base_Color=n.mix(n.ramp(a, .3, .7), (.20, .125, .035), (.60, .43, .16)), Roughness=.9, Normal=n("Bump", Strength=.9, Distance=.02, Height=a)))
     m, n = _new("Traffic_SnowChunk")
     if n:
         n.out(n("BsdfPrincipled", Base_Color=(.86, .89, .93), Roughness=.6, Subsurface_Weight=.35, Subsurface_Radius=(.05, .06, .08), Subsurface_Scale=.4))
@@ -68,10 +73,10 @@ def _hazard_free(m):
 def mark_material():
     m, n = _new("INC_Skid")
     if n:
-        born, dark, u, s = n.attr("born"), n.attr("dark"), n.attr("across"), n.attr("along"); now = n.t.nodes.new("ShaderNodeAttribute"); now.attribute_type, now.attribute_name = "OBJECT", "now"
+        born, dark, u, s = _geo(n, "born"), _geo(n, "dark"), _geo(n, "across"), _geo(n, "along"); now = n.t.nodes.new("ShaderNodeAttribute"); now.attribute_type, now.attribute_name = "OBJECT", "now"
         on = n.m("LESS_THAN", born, now.outputs["Fac"]); edge = n.ramp(n.m("ABSOLUTE", u), 1., .72)
         rib = n("TexNoise", Vector=n("CombineXYZ", X=n.m("MULTIPLY", u, 5.), Y=n.m("MULTIPLY", s, .35)), Scale=2.2, Detail=3.); grit = n("TexNoise", Vector=n("TexCoord", _out="Object"), Scale=85., Detail=2.)
-        a = n.m("MULTIPLY", n.m("MULTIPLY", on, edge), n.m("MULTIPLY", dark, n.m("MULTIPLY", n.ramp(rib, .18, .62), n.ramp(grit, .28, .60)))); col = n.attr("tint", "Color")
+        a = n.m("MULTIPLY", n.m("MULTIPLY", on, edge), n.m("MULTIPLY", dark, n.m("MULTIPLY", n.ramp(rib, .18, .62), n.ramp(grit, .28, .60)))); col = _geo(n, "tint", "Color")
         n.out(n("MixShader", Fac=n.m("MULTIPLY", a, .88, clamp=True), i1=n("BsdfTransparent"), i2=n("BsdfPrincipled", Base_Color=col, Roughness=.62)))
     return m
 
@@ -80,11 +85,11 @@ def patch_material(kind):
     """Wet film or blown dust over whatever road lies below. Edges break up with noise; `now` can grow a puddle."""
     m, n = _new("INC_Patch_" + kind)
     if n:
-        e = n.attr("inside"); born = n.attr("born"); now = n.t.nodes.new("ShaderNodeAttribute"); now.attribute_type, now.attribute_name = "OBJECT", "now"; p = n("TexCoord", _out="Object")
-        big, small = n("TexNoise", Vector=p, Scale=.45, Detail=5., Roughness=.6), n("TexNoise", Vector=p, Scale=7., Detail=4.); grow = n.ramp(n.m("SUBTRACT", now.outputs["Fac"], n.m("ADD", born, n.m("MULTIPLY", big, 1.5))), 0., .5)
-        f = n.m("MULTIPLY", grow, n.ramp(n.m("ADD", e, n.m("MULTIPLY", n.m("SUBTRACT", big, .5), 1.7)), .25, .62))
+        e = _geo(n, "inside"); born = _geo(n, "born"); now = n.t.nodes.new("ShaderNodeAttribute"); now.attribute_type, now.attribute_name = "OBJECT", "now"; p = n("TexCoord", _out="Object")
+        big, small = n("TexNoise", Vector=p, Scale=.45, Detail=5., Roughness=.6), n("TexNoise", Vector=n("VectorMath", _set=dict(operation="MULTIPLY"), i0=p, i1=(1., .13, 1.)) if kind == "dust" else p, Scale=3.2 if kind == "dust" else 7., Detail=7., Roughness=.7); grow = n.ramp(n.m("SUBTRACT", now.outputs["Fac"], n.m("ADD", born, n.m("MULTIPLY", big, 1.5))), 0., .5)
+        f = n.m("MULTIPLY", grow, n.ramp(n.m("ADD", e, n.m("MULTIPLY", n.m("SUBTRACT", big, .5), 2.6)), .25, .62))
         if kind == "dust":
-            f = n.m("MULTIPLY", f, n.m("ADD", .35, n.m("MULTIPLY", n.ramp(small, .3, .7), .5))); sh = n("BsdfDiffuse", Color=(.44, .32, .20))
+            f = n.m("MULTIPLY", f, n.m("ADD", .22, n.m("MULTIPLY", n.ramp(small, .25, .8), .55))); sh = n("BsdfDiffuse", Color=(.44, .32, .20))
         else:                                                # film darkens the road and fills its texture
             wave = n("Bump", Strength=.12, Distance=.004, Height=small); f = n.m("MULTIPLY", f, .97)
             sh = n("MixShader", Fac=n.m("ADD", .03, n.m("MULTIPLY", n.m("POWER", n("LayerWeight", _out="Facing", Blend=.5), 4.6), .95)), i1=n("BsdfTransparent", Color=(.42, .42, .43)), i2=n("BsdfGlossy", Roughness=.045, Color=(1., 1., 1.), Normal=wave))
@@ -103,7 +108,7 @@ def volume_material(name, color, density, aniso=.25):
 def snow_material():
     m, n = _new("INC_Snow")
     if n:
-        p = n("TexCoord", _out="Object"); a = n("TexNoise", Vector=p, Scale=3., Detail=8., Roughness=.62); b = n("TexNoise", Vector=p, Scale=34., Detail=4.); dirty = n.m("MULTIPLY", n.attr("grime"), n.ramp(a, .35, .7))
+        p = n("TexCoord", _out="Object"); a = n("TexNoise", Vector=p, Scale=3., Detail=8., Roughness=.62); b = n("TexNoise", Vector=p, Scale=34., Detail=4.); dirty = n.m("MULTIPLY", _geo(n, "grime"), n.ramp(a, .35, .7))
         n.out(n("BsdfPrincipled", Base_Color=n.mix(dirty, (.84, .87, .91), (.30, .28, .26)), Roughness=.62, Subsurface_Weight=.25, Subsurface_Radius=(.06, .07, .09), Subsurface_Scale=.5, Normal=n("Bump", Strength=.55, Distance=.03, Height=n.m("ADD", a, n.m("MULTIPLY", b, .35)))))
     return m
 
@@ -323,10 +328,12 @@ class SnowBank:
         b = e.bank; self.e, self.k, self.g = e, b["side"], ground; x = b["x"]; g = np.random.default_rng(8); V, F = _grid(0, 4.2, b["y0"], b["y1"], h, lambda *_: 0., 0.)
         if self.k < 0:
             F = F[:, ::-1]
-        N = S.noise3(); bump = lambda a, c, s, q: N[(a * 64 / s).astype(int) % 64, (c * 64 / s).astype(int) % 64, q]
-        from scipy.ndimage import map_coordinates
-        n = lambda s, q: map_coordinates(N[:, :, q], [V[:, 0] * 64 / s, V[:, 1] * 64 / s], order=1, mode="wrap")
-        u = V[:, 0] + .22 * n(7., 3) + .08 * n(1.9, 9); self.h0 = height * (1 + .16 * n(11., 30)) * S.smooth(-.10, 1.0, u) + .07 * n(2.4, 12) * S.smooth(0, .8, u) + .045 * n(.9, 40) * S.smooth(0, .5, u) + .10 * S.smooth(1., 3.5, u) - .03 * S.smooth(.12, -.1, u)
+        N = S.noise3()
+
+        def n(s, q):                                         # tiled noise with smooth interpolation
+            a, c = V[:, 0] * 64 / s, V[:, 1] * 64 / s; i, j = np.floor(a).astype(int), np.floor(c).astype(int); f, w = S.smooth(0, 1, a - i), S.smooth(0, 1, c - j); P = N[:, :, q]
+            return (P[i % 64, j % 64] * (1 - f) + P[(i + 1) % 64, j % 64] * f) * (1 - w) + (P[i % 64, (j + 1) % 64] * (1 - f) + P[(i + 1) % 64, (j + 1) % 64] * f) * w
+        u = V[:, 0] + .11 * n(9., 3) + .035 * n(2.6, 9); self.h0 = height * (1 + .10 * n(14., 30)) * S.smooth(-.10, 1.15, u) + .035 * n(3.4, 12) * S.smooth(0, .8, u) + .012 * n(1.6, 40) * S.smooth(0, .5, u) + .10 * S.smooth(1., 3.5, u) - .03 * S.smooth(.12, -.1, u)
         self.V = V.copy(); self.V[:, 0] = x + self.k * V[:, 0]; self.base = np.array([ground(p, q) for p, q in self.V[:, :2]]); me = raw_mesh("INC_bank", self.V, F, [snow_material()], smooth=True, attrs=dict(grime=S.smooth(.9, .1, V[:, 0]) * .55)); self.me = me; self.ob = obj("INC_bank", me, parent, col)
 
     def heights(self, t):
@@ -347,7 +354,7 @@ class Water:
         self.j = jet; n = int(jet.rate * 3.45); self.n = n; o = np.array([[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1.], [0, 0, -1.]]); f = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]]); self.o = o
         m, q = _new("INC_Water")
         if q:
-            fr = q("LayerWeight", _out="Fresnel", Blend=.4); q.out(q("MixShader", Fac=.45, i1=q("MixShader", Fac=q.m("ADD", .15, fr), i1=q("BsdfTransparent", Color=(.93, .96, .97)), i2=q("BsdfGlossy", Roughness=.03, Color=(1, 1, 1))), i2=q("BsdfDiffuse", Color=(.80, .85, .88))))
+            fr = q("LayerWeight", _out="Fresnel", Blend=.4); q.out(q("MixShader", Fac=.62, i1=q("MixShader", Fac=q.m("ADD", .15, fr), i1=q("BsdfTransparent", Color=(.93, .96, .97)), i2=q("BsdfGlossy", Roughness=.03, Color=(1, 1, 1))), i2=q("BsdfDiffuse", Color=(.93, .95, .97))))
         self.me = raw_mesh("INC_water", np.zeros((n * 6, 3)), (f[None] + 6 * np.arange(n)[:, None, None]).reshape(-1, 3), [m], smooth=True, attrs=dict(velocity=np.zeros((n * 6, 3)))); self.ob = obj("INC_water", self.me, parent, col)
 
     def pose(self, t):
@@ -404,7 +411,7 @@ class Scene:
                 self.hyd = (full, st, a["until"])
         if hasattr(e, "jet"):
             import incidents as I
-            self.items.append(Water(e.jet, self.root, self.col)); self.plumes.append(Plume("hydrant_mist", I.JetPuffs(e.jet), (.93, .95, .97), 22., self.root, self.col, voxel=.10, detail=.55, aniso=.5))
+            self.items.append(Water(e.jet, self.root, self.col)); self.plumes.append(Plume("hydrant_mist", I.JetPuffs(e.jet), (.97, .985, 1.), 15., self.root, self.col, voxel=.10, detail=.55, aniso=.5))
 
     def _clocked(self, o):
         o["now"] = -1.; o.visible_shadow = False; self.now.append(o)
@@ -481,6 +488,8 @@ class Aftermath:
                     m.shape_keys.key_blocks["crush"].value = 1.; o.data = m
         if kind == "loaded":
             a, b, zz = s["deck"]; tx, ty = lane + .5 * k, y + 13.; root.location = (tx, ty + a + 1.0, ground(tx, ty) + zz); root.rotation_euler = (0, 0, 0)
+        if kind == 'snow':
+            SnowBank(e, ground, self.root, self.col).pose(1e3)
         self._cones([(lane - 1.95 * k + (2.9 * k * max(0, 1 - i / 5)), y - 62 + i * 8.) for i in range(9)] + [(lane - 1.95 * k, y + 12 + i * 8.) for i in range(3)], ground)
         t = obj("INC_triangle", traffic._mesh("INC_triangle", props.triangle()), self.root, self.col); t.location = (lane + 1.0 * k, y - 70, ground(lane, y - 70)); t.rotation_euler = (math.radians(-6), 0, .1)
         g = np.random.default_rng(6); n = 160; P = S.Pieces(0, np.column_stack([g.normal(x + 1.3 * k, .5, n), g.normal(y, 1.4, n), np.full(n, .02)]), np.zeros((n, 3)), g.uniform(.0035, .008, (n, 1)) * [1, .8, .6], q0=g.normal(0, 1, (n, 4)), T=1.5, dt=1 / 400)
