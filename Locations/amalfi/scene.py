@@ -1,8 +1,8 @@
 """Amalfi: a 60 s lap of a limestone cliff road above the sea. See Tools/SCENE_API.md; the numbers are in layout.py."""
 import math, os, sys
 
-SCENE = {"api": 1, "weather": ["haze"], "light": ["day"], "samples": 64, "threshold": 0.02, "interpolate": True,
-         "movers_note": "ferry, scooters, van and the oncoming bus"}
+SCENE = {"api": 1, "weather": ["clear"], "light": ["day"], "samples": 64, "threshold": 0.02, "interpolate": True,
+         "movers_note": "ferry and three oncoming vehicles"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WHEN, NORTH = "2026-09-18T11:05", 35.0
@@ -20,7 +20,6 @@ def prepare(track_dir):
     layout.main(track_dir)
 
 
-def build(clip, track_dir, quality, only=None):
-    """only: set of part names for quick looks (land sea road car village green life)."""
+def build(clip, track_dir, quality):
     _paths(); import place
-    return place.Amalfi(clip, track_dir, quality, only)
+    return place.Amalfi(clip, track_dir, quality)

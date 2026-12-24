@@ -12,8 +12,9 @@ for n, d in (("track", None), ("out", None), ("frames", "720"), ("clip", "loop")
 ap.add_argument("--noblur", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 import scene
+scene._paths(); import place
 t0 = time.time(); os.makedirs(a.out, exist_ok=True)
-S = scene.build(a.clip, a.track, a.quality, set(a.only.split(",")) if a.only else None)
+S = place.Amalfi(a.clip, a.track, a.quality, set(a.only.split(","))) if a.only else scene.build(a.clip, a.track, a.quality)
 sc = bpy.context.scene; r, cy = sc.render, sc.cycles; r.engine = "CYCLES"
 r.resolution_x, r.resolution_y = (int(v) for v in a.size.split("x")); r.resolution_percentage = 100
 cy.samples, cy.adaptive_threshold, cy.use_adaptive_sampling, cy.use_denoising, cy.denoiser = int(a.samples), .02, True, True, "OPENIMAGEDENOISE"

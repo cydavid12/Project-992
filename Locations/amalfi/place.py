@@ -42,7 +42,7 @@ class Amalfi:
         common.clear_scene(); sc = self.sc = bpy.context.scene; self.clip, self.track_dir = clip, track_dir
         self.d = dict(np.load(os.path.join(track_dir, clip + ".npz"))); self.meta = json.load(open(os.path.join(track_dir, "track.json")))
         surf = self.surf = layout.surface(); self.step = np.r_[surf.c.step[:2], 0.0]
-        self.lap = coll("AM_Lap", False); self.sea = coll("AM_Sea", False); self.world = coll("AM_World"); self.far = coll("AM_Far")
+        self.lap = coll("AM_Lap", False); self.green = coll("AM_Green", False); self.sea = coll("AM_Sea", False); self.world = coll("AM_World"); self.far = coll("AM_Far")
         # car and camera
         if has("car"):
             car(quality)
@@ -85,6 +85,7 @@ class Amalfi:
             e = bpy.data.objects.new(f"{n}_{k}", None); e.instance_type, e.instance_collection = "COLLECTION", c; e.location = k * self.step
             self.world.objects.link(e); return e
         self.tiles = [(inst(self.lap, "AM_Tile", k), k) for k in range(-1, 3)]
+        self.tiles += [(inst(self.green, "AM_GreenTile", k), k) for k in range(-1, 2)]          # plants, houses: not on the farthest copy, over 1 km away
         self.seas = [(inst(self.sea, "AM_SeaTile", k), k) for k in range(-3, 13)]
         dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "AM_Black", "AM_Damp", "AM_Wake", "W992_Pipe"))]); dress.after_haze(self)
         log("built", len(bpy.data.objects), "objects")

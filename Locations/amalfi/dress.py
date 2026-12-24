@@ -172,7 +172,7 @@ def village(A, quality):
             continue
         zf = min(float(h(fx + c * o, fy + s * o)) for o in (-w / 2, 0, w / 2)); rise = float(h(bx, by)) - zf
         house(fx, fy, zf - .25, yaw, w, d, max(2, min(4, int(rise / 3.05) + rng.choice((1, 1, 2)))), ground=rng.choice(("door", "arch"))); rects.append((fx, fy, yaw, w, d)); count += 1
-    B_objs = kit.build(A.lap); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.55); A.kit = kit
+    kit.build(A.green); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.55); A.kit = kit
     print("village", count, "terrace houses,", len(kit.buildings), "in all", kit.stats())
 
 
@@ -190,16 +190,16 @@ def leaf_material(name, a, b, dry):
 def bush(name, seed, r, h, lobes, leaves, size, mat, bark, trunk=0.0, far=False):
     """Lumpy crown of real leaf blades over a dark core, on a forked trunk when trunk > 0 (metres). One mesh, shared by every copy."""
     g = np.random.default_rng(seed); V, F, T, MI = [], [], [], []; n = 0
-    c = np.c_[g.normal(0, .42 * r, lobes), g.normal(0, .42 * r, lobes), trunk + h * g.uniform(.28, .68, lobes)]; c[0] = (0, 0, trunk + h * .45); R = r * g.uniform(.42, .66, lobes); R[0] = r * .72
+    c = np.c_[g.normal(0, .55 * r, lobes), g.normal(0, .55 * r, lobes), trunk + h * g.uniform(.18, .80, lobes)]; c[0] = (0, 0, trunk + h * .45); R = r * g.uniform(.26, .60, lobes); R[0] = r * .60
     sq = min(1.0, h / (1.5 * r)); per = np.maximum((leaves * R ** 2 / (R ** 2).sum()).astype(int), 20)
     for q in range(lobes):
         k = per[q]; d = g.normal(size=(k, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; d[:, 2] = np.where(d[:, 2] < -.45, -d[:, 2], d[:, 2])
-        rr = R[q] * (.80 + .26 * g.random(k) + .12 * np.sin(d[:, 0] * 7 + q) * np.cos(d[:, 1] * 6)); p = c[q] + d * rr[:, None] * [1, 1, sq]; p[:, 2] = np.maximum(p[:, 2], .02)
+        rr = R[q] * (.74 + .30 * g.random(k) + .20 * np.sin(d[:, 0] * 5 + q * 2.1) * np.cos(d[:, 1] * 4.3 + q) + .10 * np.sin(d[:, 2] * 11 + q) + .45 * (g.random(k) > .93) * g.random(k)); p = c[q] + d * rr[:, None] * [1, 1, sq]; p[:, 2] = np.maximum(p[:, 2], .02)
         up = d * .7 + g.normal(0, .55, (k, 3)) + [0, 0, .35]; up /= np.linalg.norm(up, axis=1)[:, None]; sd = np.cross(up, g.normal(size=(k, 3))); sd /= np.linalg.norm(sd, axis=1)[:, None]
         L = size * g.uniform(.7, 1.35, k)[:, None]; v = np.stack([p - up * L * .5, p + sd * L * .22, p + up * L * .5, p - sd * L * .22], 1).reshape(-1, 3); V.append(v)
         F.append(np.arange(4 * k).reshape(-1, 4) + n); n += 4 * k; low = np.clip((p[:, 2] - trunk) / h, 0, 1); T.append(np.repeat(np.clip(.25 + .5 * low + g.normal(0, .16, k), 0, 1), 4)); MI.append(np.zeros(k, int))
         a, b = 10, 6; th, ph = np.meshgrid(np.linspace(0, 2 * np.pi, a, endpoint=False), np.linspace(.05, np.pi - .05, b)); o = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], -1).reshape(-1, 3)
-        V.append(c[q] + o * R[q] * .80 * [1, 1, sq]); f = [(y * a + x, y * a + (x + 1) % a, (y + 1) * a + (x + 1) % a, (y + 1) * a + x) for y in range(b - 1) for x in range(a)]
+        V.append(c[q] + o * R[q] * .62 * [1, 1, sq]); f = [(y * a + x, y * a + (x + 1) % a, (y + 1) * a + (x + 1) % a, (y + 1) * a + x) for y in range(b - 1) for x in range(a)]
         F.append(np.array(f) + n); n += a * b; T.append(np.full(a * b, .0)); MI.append(np.zeros(len(f), int))
     if trunk:
         for q in range(min(lobes, 5)):
@@ -213,6 +213,7 @@ def bush(name, seed, r, h, lobes, leaves, size, mat, bark, trunk=0.0, far=False)
 def scatter(name, meshes, p, scale, g, col, tilt=.12):
     """Copies on the faces of a hidden carrier mesh: position, turn and size per face, geometry stored once."""
     pick = g.integers(0, len(meshes), len(p))
+    print(name, len(p))
     for i, me in enumerate(meshes):
         q = p[pick == i]; k = len(q)
         if not k:
@@ -245,11 +246,11 @@ def plants(A, quality):
     near = [bush(f"AM_BushN{i}", 10 + i, .62 + .1 * i, .95 + .2 * (i % 3), 6 + i, 4200, .075, m, bark) for i, m in enumerate((mac, mac, sage, mac))]
     mid = [bush(f"AM_BushM{i}", 30 + i, .72 + .1 * i, 1.15 + .25 * (i % 3), 6 + i % 3, 1700, .125, m, bark) for i, m in enumerate((mac, mac, sage, oak, mac))]
     tree = [bush(f"AM_Tree{i}", 50 + i, 2.1 + .2 * i, 2.7 + .3 * i, 8, 5200, .17, m, bark, trunk=1.5 + .2 * i) for i, m in enumerate((oli, oak, oli, oak))]
-    scatter("AM_ScrubNear", near, spots(60000, -170, 200, (0, 78), .9, clump=-.16, scale=7, far=20, seed=42), (.35, 1.05), g, A.lap)
-    scatter("AM_Scrub", mid, spots(80000, -170, 330, (0, 66), 14, clump=-.16, scale=24), (.5, 1.7), g, A.lap)
-    scatter("AM_ScrubHigh", mid, spots(26000, 120, 900, (0, 56), 60, clump=-.05, scale=60), (1.8, 4.2), g, A.lap)
-    scatter("AM_Trees", tree, spots(3400, -130, 380, (0, 42), 7.5, clump=.02, scale=42, seed=43), (.65, 1.35), g, A.lap, .05)
-    A.wind = veg.Wind(speed=0.0, heading=2.6, loop=60.0); lib = veg.Library(quality=quality, season="summer", wind=A.wind, seed=3, dust=.15, collection=A.lap); P = veg.Placements()
+    scatter("AM_ScrubNear", near, spots(60000, -170, 200, (0, 78), .9, clump=-.16, scale=7, far=20, seed=42), (.35, 1.05), g, A.green)
+    scatter("AM_Scrub", mid, spots(80000, -170, 330, (0, 66), 14, clump=-.16, scale=24), (.5, 1.7), g, A.green)
+    scatter("AM_ScrubHigh", mid, spots(26000, 120, 900, (0, 56), 60, clump=-.05, scale=60), (1.8, 4.2), g, A.green)
+    scatter("AM_Trees", tree, spots(3400, -130, 380, (0, 42), 7.5, clump=.02, scale=42, seed=43), (.65, 1.35), g, A.green, .05)
+    A.wind = veg.Wind(speed=0.0, heading=2.6, loop=60.0); lib = veg.Library(quality=quality, season="summer", wind=A.wind, seed=3, dust=.15, collection=A.green); P = veg.Placements()
     q = spots(420, -120, 260, (0, 38), 7.5, clump=.05, scale=40, seed=44); n = len(q); P = P + veg.Placements(g.choice(["cypress", "lemon"], n, p=[.6, .4]), g.integers(0, 4, n), q, g.random(n) * 6.283, g.uniform(.6, 1.05, n), 0 * q[:, 0], 0 * q[:, 0])
     for i, (x, y, z, yaw, w, sg, m) in enumerate(getattr(A, "street", [])):
         if i % 3 == 1:
@@ -426,6 +427,9 @@ def grade(A):
 
 
 def after_haze(A):
-    for o in list(A.lap.all_objects) + list(A.far.objects):              # the coast never deforms: no second copy of it for motion blur
+    for o in list(A.lap.all_objects) + list(A.green.all_objects) + list(A.far.objects):              # the coast never deforms: no second copy of it for motion blur
         o.cycles.use_motion_blur = False
+    for o in bpy.data.collections["P992"].all_objects:                              # rigid parts: they move and spin, their shape does not change
+        o.cycles.use_deform_motion = False
+    A.sc.render.use_simplify = True; A.sc.cycles.texture_limit_render = "2048"
     A.sc.cycles.debug_use_compact_bvh = True
