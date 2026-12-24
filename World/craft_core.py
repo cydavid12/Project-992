@@ -515,3 +515,22 @@ class Plume:
         if g:
             D, lo, h = g; q = openvdb.FloatGrid(); q.copyFromArray(D, tolerance=0); q.name = "density"; q.gridClass = openvdb.GridClass.FOG_VOLUME; T = openvdb.createLinearTransform(voxelSize=float(h)); T.postTranslate(tuple(map(float, lo))); q.transform = T; openvdb.write(f, [q])
         self.ob.data.filepath = f; return self
+
+
+class Spray:
+    """Ballistic water drops thrown from `source(t)` with `vel(t)`: thousands of short bright streaks, each a function of its own launch second."""
+
+    def __init__(self, name, source, vel, rate=6000, life=1.1, wind=(0, 0), scatter=(1., 1., 1.4), length=(1.5, 0, .2), on=None, size=(.006, .026), level=0., seed=0, shutter=.012):
+        self.__dict__.update(name=name, source=source, vel=vel, rate=rate, life=life, wind=np.r_[wind, 0][:3].astype(float), scatter=scatter, length=length, on=on, size=size, level=level, seed=seed, shutter=shutter); self.N = int(rate * life) + 1; self.ob = None
+
+    def build(self, coll):
+        import bpy
+        O = np.array([(1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float); F = np.array([(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)]); me = bpy.data.meshes.new(self.name); me.from_pydata(np.zeros((self.N * 6, 3)).tolist(), [], (F[None] + 6 * np.arange(self.N)[:, None, None]).reshape(-1, 3).tolist()); self.O = O
+        m = bpy.data.materials.get("P992_Craft_Drops") or bpy.data.materials.new("P992_Craft_Drops"); m.use_nodes = True; p = m.node_tree.nodes["Principled BSDF"]; p.inputs["Base Color"].default_value = (.86, .90, .92, 1); p.inputs["Roughness"].default_value = .25; p.inputs["Transmission Weight"].default_value = .35; me.materials.append(m); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); self.ob = bpy.data.objects.new(self.name, me); coll.objects.link(self.ob); return self
+
+    def pose(self, t):
+        n = np.arange(math.floor(t * self.rate) - self.N + 1, math.floor(t * self.rate) + 1); te = n / self.rate; age = t - te; H = lambda c: np.modf(np.abs(np.sin((n % 99991) * 12.9898 + self.seed * 7.13 + c * 78.233) * 43758.5453))[0]; g = lambda c: np.sqrt(-2 * np.log(np.maximum(H(c), 1e-9))) * np.cos(TAU * H(c + 40)); src = np.asarray(self.source(te), float); v0 = np.broadcast_to(np.asarray(self.vel(te), float), src.shape); d = tg.unit(np.asarray(self.source(te + .05), float) - src)
+        gust = .55 + .9 * np.modf(np.abs(np.sin(np.floor(te * 7) * 91.7 + self.seed) * 4375.85))[0]                                    # spray comes in bursts
+        p = src - d * (H(1) * self.length[0])[:, None] + [0, 0, self.length[2] * 0]; v = v0 * (gust * (.45 + .75 * H(2)))[:, None] + np.stack([g(3) * self.scatter[0], g(4) * self.scatter[1], np.abs(g(5)) * self.scatter[2]], 1) * .6; k = 1.1; e = (1 - np.exp(-k * age)) / k; w = self.wind - np.array([0, 0, G / k]); x = p + w * age[:, None] + (v - w) * e[:, None]; now = w + (v - w) * np.exp(-k * age)[:, None]
+        r = self.size[0] + (self.size[1] - self.size[0]) * H(6) ** 4; r = np.where((x[:, 2] < self.level - .1) | (age < 0) | (age > self.life), 0, r) * (1 if self.on is None else (H(9) < np.asarray(self.on(te)))); L = np.maximum(np.linalg.norm(now, axis=1) * self.shutter, r); a = tg.unit(now); b = tg.unit(np.cross(a, [.3, .1, 1.])); c = np.cross(a, b); O = self.O
+        V = x[:, None] + (b[:, None] * O[None, :, :1] + c[:, None] * O[None, :, 1:2]) * r[:, None, None] + a[:, None] * O[None, :, 2:] * np.where(r > 0, L, 0)[:, None, None]; self.ob.data.vertices.foreach_set("co", V.astype(np.float32).ravel()); self.ob.data.update(); return self
