@@ -218,3 +218,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Heroes to redo: holo_fish (flat cut-out), ledge_watcher (mannequin), colossus (blocky), falcon (smear), dragon and glider tiny and faint. Acrobat, whales, orcas, bats, birds usable at distance.
 - Tunnels: thin black slit from road_mesh.py where an oncoming lane closes (swiss-alps link): unowned, fix.
 - Render tool: event kind no longer blocks base tracks. Its events (patch and branch rendering) are NOT built: next package.
+
+## 21:32 UTC: RENDER COST WARNING
+- Swiss Alps measured 667-887 s per 1280x832 frame at 48 samples on 4 cloud cores, 6.3 GB. The 8 s/frame assumption for 2560x1664 on the Mac is NOT credible for these scenes; without savings the render would take weeks. lib/speed (cloud) must find a 15x or greater saving. The user's Mac chip is unknown: asked.
+- loc/swiss-alps first version merged; second pass started in the same session.
