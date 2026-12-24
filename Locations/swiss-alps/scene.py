@@ -11,7 +11,7 @@ SCENE = {"api": 1, "weather": ["sun_snowbanks"], "light": ["day"], "interpolate"
          "movers_note": "cable cabins, one car and one coach; the world itself stands still"}
 OFFSET = {"loop": 0, "departure": 0, "arrival": 360}      # loop frame shown at clip frame 0
 LENGTH = {"loop": 1800, "departure": 360, "arrival": 360}
-DAY = .55                                                  # stops above the sky library's snow exposure
+DAY = .75                                                  # stops above the sky library's snow exposure
 _S = {}
 
 
@@ -20,8 +20,8 @@ def prepare(track_dir):
     os.makedirs(track_dir, exist_ok=True); clips, meta = track.build(P.spec(P.surface()), HERE); track.export(clips, meta, track_dir)
 
 
-def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "hamlet", "traffic", "lake", "car")):
-    import place as P, dress as D, leads, road_build, water as W, vegetation as veg, sky, sky_blender, terrain_mat
+def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic", "lake", "car")):
+    import place as P, dress as D, leads, looks, road_build, water as W, vegetation as veg, sky, sky_blender, terrain_mat
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; off, n = OFFSET[clip], LENGTH[clip]; D._yaw.clear(); _S.clear()
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"
     surf = P.surface(); L = surf.length; col = bpy.data.collections.new("P992_Alps"); sc.collection.children.link(col)
@@ -42,18 +42,22 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "hamlet",
     finally: rm.chunks = plain
     if clip == "departure": _drop(obs, surf, info["cut"] - .5, P.EXIT + 30)
     if clip == "arrival": _drop(obs, surf, P.MOUTH + 12, info["cut"] - .5)
-    if lead: road_build.build_road(lead, quality, None, collection=col)
-    road_build.set_state(wet=.42, snow=.36)
+    if lead:
+        road_build.build_road(lead, quality, None, collection=col)
+        e = lead.frame(lead.length if clip == "departure" else 0.0); t = np.asarray(e["tangent"]) * (1 if clip == "departure" else -1); r = np.asarray(e["right"]); c = np.asarray(e["pos"]) + .3 * t
+        me = bpy.data.meshes.new("P992_AlpsVoid"); me.from_pydata([(c + r * a + np.array([0, 0, h])).tolist() for a, h in ((-13, -3), (13, -3), (13, 13), (-13, 13))], [], [(0, 1, 2, 3)])
+        me.materials.append(D._mat("P992_AlpsVoid", (0, 0, 0), 1.0, Specular_IOR_Level=0.0)); col.objects.link(bpy.data.objects.new("P992_AlpsVoid", me))
+    road_build.set_state(wet=.25, snow=.30)
     snow = D.snow_material()
     if "banks" in parts:
-        s0 = info["cut"] if clip == "arrival" else None; D.banks(surf, g, col, snow, quality, s0=s0)
+        s0 = info["cut"] if clip == "arrival" else None; D.banks(surf, g, col, snow, quality, s0=s0, ends=(clip != "arrival", 1))
         if clip == "arrival":
-            a, b = info["mouth"]; D.banks(lead, g, col, snow, quality, s0=b + 4, s1=lead.length + 1.5, name="P992_AlpsLeadBank", shift=info["cut"] - lead.length, lap=L)
+            a, b = info["mouth"]; D.banks(lead, g, col, snow, quality, s0=b + 4, s1=lead.length - .02, name="P992_AlpsLeadBank", shift=info["cut"] - lead.length, lap=L, ends=(1, 0))
     # --- life
     movers = []
     wind = veg.Wind(speed=3.0, heading=1.9, t0=off / 30, loop=60)
     if "forest" in parts: D.forest(surf, g, quality, wind, cam_path, col, keep=[(x, y, 13) for x, y, _ in hs] + ([(*lead.point(s, 0)[:2], 12) for s in np.arange(0, lead.length, 8)] if lead else []))
-    if "hamlet" in parts: D.hamlet(g, col, hs)
+    if "hamlet" in parts and hs: D.hamlet(g, col, hs)
     if "cable" in parts: movers += D.cable_car(g, col, n, off / 30)
     if "traffic" in parts: movers += D.traffic(surf, col, n, off / 30, hide=[(info["cut"] if clip == "departure" else 60, P.EXIT + 30 if clip == "departure" else info["cut"] + 10)] if lead else None)
     # --- car, camera, sky
@@ -65,7 +69,8 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "hamlet",
         cam = apply.apply(track_dir, clip, frame0=1, running=.35)["camera"]
     else:
         cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(55)
-    st = sky.sky_state("swiss-alps", P.WHEN, P.WEATHER, seed=P.SEED, north_deg=0.0)
+    looks.apply()
+    st = sky.sky_state("swiss-alps", P.WHEN, P.WEATHER, seed=P.SEED, north_deg=0.0); st["fog"]["density_per_m"] *= 2.2     # thin valley haze for depth
     sky_blender.apply(sc, st, frames=1800, frame0=1 - off, width=8192 if quality == "final" else 4096, camera=cam); sky_blender.apply_haze([m for m in bpy.data.materials if not _car_material(m)])
     sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 8, 3, 3, 6, 12
     sc.cycles.sample_clamp_indirect = 6; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
@@ -95,6 +100,7 @@ def _car_material(m):
 def _drop(obs, surf, a, b):
     """Removes loop road pieces between two stations, where a lead takes their place."""
     for o in list(obs.values()):
-        c = np.mean([o.matrix_world @ v.co for v in o.data.vertices[:: max(1, len(o.data.vertices) // 40)]], axis=0) if len(o.data.vertices) else np.array(o.location)
+        from mathutils import Vector
+        c = np.mean([o.matrix_world @ Vector(q) for q in o.bound_box], axis=0)
         s = float(surf.project(np.array([c[0]]), np.array([c[1]]))[0][0]) % surf.length
         if a < s < b: bpy.data.objects.remove(o)

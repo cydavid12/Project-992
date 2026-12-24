@@ -39,11 +39,11 @@ def bank_height(side, s, L):
     n2 = C.fbm(L / (2 * np.pi) / 3.2 * np.cos(a), L / (2 * np.pi) / 3.2 * np.sin(a) + 40 * side, 3, seed=71 + side)
     inner = side > 0                                                     # right-hand side = inside of the circuit
     leg_b = smooth(255, 300, s) * smooth(520, 470, s); leg_a = smooth(600, 660, s) + smooth(100, 60, s)
-    base = (.98 - .10 * leg_a - .52 * leg_b) if inner else (.36 + .85 * leg_b + .75 * smooth(172, 190, s) * smooth(300, 255, s))
+    base = (.92 - .22 * leg_a - .50 * leg_b) if inner else (.36 + .85 * leg_b + .75 * smooth(172, 190, s) * smooth(300, 255, s))
     return np.clip(base * (1 + .42 * n) + .16 * n2 * base, .20, 2.0)
 
 
-def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank", shift=0., lap=None):
+def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank", shift=0., lap=None, ends=(1, 1)):
     """Both banks from s0 to s1 (stations may pass the lap end). Returns objects."""
     import terrain_core as C, terrain_mesh as M
     L = surf.length if surf.seg.loop else 1e9; HL = lap or L; s0 = P.EXIT + 5 if s0 is None else s0; s1 = L + P.MOUTH - 5 if s1 is None else s1
@@ -53,7 +53,7 @@ def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank",
     for side in (-1, 1):
         s = np.arange(s0, s1 + ds / 2, ds); f = surf.frame(s % L); pos, right = np.asarray(f["pos"]), np.asarray(f["right"])
         edge = np.abs(np.asarray(surf.side("right" if side > 0 else "left", s % L)["shoulder"], float)) * np.ones(len(s)); r2 = right[:, :2] / np.linalg.norm(right[:, :2], axis=1, keepdims=True)
-        H = bank_height(side, s + shift, HL) * smooth(s0 - 2, s0 + 9, s) * smooth(s1 + 2, s1 - 9, s) + .04
+        H = bank_height(side, s + shift, HL) * (smooth(s0 - 2, s0 + 9, s) if ends[0] else 1) * (smooth(s1 + 2, s1 - 9, s) if ends[1] else 1) + .04
         S, T = np.meshgrid(s, t, indexing="ij"); 
         X0, Y0 = pos[:, 0:1] + r2[:, 0:1] * side * edge[:, None], pos[:, 1:2] + r2[:, 1:2] * side * edge[:, None]
         nz = lambda wl, sd, o=3, k=1., rid=False: C.fbm((X0 + 3.1 * T * k + 7 * side) / wl, (Y0 - 2.3 * T * k) / wl, o, seed=sd, ridged=rid)
@@ -68,10 +68,10 @@ def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank",
         lump = (.13 * nz(1.6, 21, 4) + .05 * nz(.4, 22, 3)) * smooth(.12, .6, T) * smooth(5.6, 3.5, T)
         z = z + H[:, None] * prof * (1 + .10 * nz(2.4, 23)) + lump * np.minimum(1, H[:, None] / .6)
         strata = .5 + .5 * np.sin(z * 17 + 3 * nz(6, 31))                     # layers of earlier clearings
-        dirt = np.clip(.95 * smooth(.13, .0, T) + cut * (.34 * strata ** 3 + .22 * nz(.9, 33)) + .08 * smooth(1.6, .4, T) + .10 * nz(2.2, 34), 0, 1)
+        dirt = np.clip(1.0 * smooth(.26, .02, T + .12 * nz(.8, 35)) + cut * (.50 * strata ** 3 + .30 * nz(.9, 33)) + .08 * smooth(1.6, .4, T) + .10 * nz(2.2, 34), 0, 1)
         n, m = T.shape; i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); q = (i * m + j).ravel()
         F = np.stack([q, q + m, q + m + 1, q + 1], 1); F = F if side < 0 else F[:, ::-1]; F = F[:, ::-1]
-        md = M.MeshData(np.stack([x, y, z], -1).reshape(-1, 3), [F], {"dirt": dirt.ravel()})
+        md = M.MeshData(np.stack([x, y, z], -1).reshape(-1, 3), [F], {"dirt": dirt.ravel()}); assert np.isfinite(md.verts).all(), "bank left the road"
         out.append(md.build(col, f"{name}_{'R' if side > 0 else 'L'}", mat))
         out.append(clods(surf, col, mat, s0 + 4, s1 - 4, side, edge.mean(), 9 if quality == "final" else 5, f"{name}_clods{'R' if side > 0 else 'L'}"))
     return out
@@ -104,14 +104,15 @@ def forest(surf, land, quality, wind, cam, col, keep=()):
         line = 330 + 130 * C.fbm(x / 500, y / 500, 3, seed=9)
         ok = (z > P.LAKE_Z + 3) & (sl < .95) & (f > dens) & (g.random(n) < smooth(line + 60, line - 120, z)) & (d > 11)
         west = (x < 8) & (x > -330) & (np.abs(y - 60) < 520); ok &= ~west | ((g.random(n) < .10) & (d > 26))      # the reservoir stays in view
-        inner = (d < 60) & (x > 0) & (x < 110) & (y > -125) & (y < 165); ok &= ~inner | (g.random(n) < .55)
+        inner = (d < 60) & (x > 0) & (x < 110) & (y > -125) & (y < 165); stand = C.fbm(x / 55, y / 55, 3, seed=77); ok &= ~inner | ((g.random(n) < .5) & (stand > .22))
+        sunny = (x > 100) & (x < 420) & (y > -260) & (y < 130); ok &= ~sunny | ((g.random(n) < .8) & (stand > np.where(x < 200, .16, -.05)))           # gaps that let the low sun reach the road
         for kx, ky, kr in keep: ok &= np.hypot(x - kx, y - ky) > kr
         return np.stack([x, y, z - .25], 1)[ok]
-    near, mid, far = pts(9000, 0, 420, -.02, 11), pts(26000, 420, 1300, .02, 11), pts(90000, 1300, 4300, .06, 11)
+    near, mid, far = pts(16000, 0, 420, -.06, 11), pts(70000, 420, 1300, -.03, 11), pts(260000, 1300, 4300, .0, 11)
     out = []
     guard = veg.RoadGuard([(c, 4.0)], clearance=2.2)
     for nm, p, lod in (("near", near, None), ("mid", mid, None), ("far", far, 3)):
-        n = len(p); sp = np.where(g.random(n) < .12, "larch", "spruce").astype(object)
+        n = len(p); sp = np.where(g.random(n) < .05, "larch", "spruce").astype(object)
         q = veg.Placements(sp, g.integers(0, 12, n), p, g.uniform(0, 6.283, n), np.clip(g.normal(.82, .24, n), .32, 1.35), np.abs(g.normal(0, .02, n)), g.uniform(0, 6.283, n))
         if nm == "near": q = guard.apply(q)
         away = np.min(np.hypot(q.pos[:, None, 0] - cam[None, :, 0], q.pos[:, None, 1] - cam[None, :, 1]), 1) if nm == "near" else np.full(len(q), 1e3)
@@ -222,15 +223,23 @@ def _linear(o):
 
 
 # ---------------------------------------------------------------- hamlet
-HAMLET = (-205., 610.)
+HAMLET = None
 
 
 def hamlet_sites(land):
-    g = np.random.default_rng(12); r = []
-    for i in range(60):
-        x, y = HAMLET[0] + g.normal(0, 62), HAMLET[1] + g.normal(0, 95); z = float(land.ground(np.array([x]), np.array([y]))[0])
-        if z > P.LAKE_Z + 5 and z < 5 and all(math.hypot(x - a, y - b) > 24 for a, b, _ in r): r.append((x, y, z))
-        if len(r) == 15: break
+    """A sunny shelf that the chase camera sees over the low bank on the west leg. Found from the land itself."""
+    g = np.random.default_rng(12); eye = np.array([1.6, 0., 1.4]); r = []; x, y = np.meshgrid(np.arange(-620, 60, 15.), np.arange(520, 1500, 15.)); x, y = x.ravel(), y.ravel(); z = land.ground(x, y)
+    sl = np.hypot(land.ground(x + 10, y) - land.ground(x - 10, y), land.ground(x, y + 10) - land.ground(x, y - 10)) / 20; br = np.degrees(np.arctan2(x, y)); dist = np.hypot(x, y)
+    seen = np.ones(len(x), bool)
+    for t in np.linspace(.04, .97, 60): seen &= land.ground(eye[0] + (x - eye[0]) * t, y * t) < eye[2] + (z + 5 - eye[2]) * t
+    ok = seen & (br < 2) & (br > -40) & (z > P.LAKE_Z + 4) & (sl < .7); score = sl + dist / 2600 - .004 * np.clip(z + 30, 0, 70)
+    if not ok.any(): return r
+    best = max(np.flatnonzero(ok), key=lambda i: -score[i] + .35 * (ok & (np.hypot(x - x[i], y - y[i]) < 90) & (sl < .5)).sum() / 40); c = x[best], y[best]
+    print("hamlet at", c, z[best], "slope", round(float(sl[best]), 2), flush=True)
+    for i in range(400):
+        a, b = c[0] + g.normal(0, 60), c[1] + g.normal(0, 45); h = float(land.ground(np.array([a]), np.array([b]))[0])
+        if h > P.LAKE_Z + 4 and all(math.hypot(a - p, b - q) > 21 for p, q, _ in r): r.append((a, b, h))
+        if len(r) == 14: break
     return r
 
 
@@ -238,7 +247,7 @@ def hamlet(land, col, sites=None):
     import buildings as B
     sites = sites or hamlet_sites(land); g = np.random.default_rng(4); kit = B.Kit("alps", seed=16, route=P.centreline().tolist())
     for i, (x, y, z) in enumerate(sites):
-        yaw = B.face(x, y, x - 80, y - 60) + g.normal(0, .25)
+        yaw = B.face(x, y, 0, 0) + g.normal(0, .3)
         kit.add("clock_tower" if i == 0 else "alpine_hotel" if i in (3, 8) else "chalet", at=(x, y, z - .6), yaw=yaw, **(dict(height=24) if i == 0 else {}))
     o = kit.build(col); B.set_env(hour=9.1, wet=.1, snow=1.0, grime=.35); return o
 
@@ -282,18 +291,18 @@ def car_snow(root, seed=3):
         q = V[T.reshape(-1, 3)]; n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); a = np.linalg.norm(n, axis=1) / 2; c = q.mean(1)
         out = np.sign((n * (c - [0, 1.2, .55])).sum(1)); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9) * np.where(out == 0, 1, out)[:, None]
         ok = (c[:, 2] < .80) & (c[:, 2] > .10) & (a > 0); PT.append(q[ok]); NR.append(n[ok]); AR.append(a[ok])
-    Q, N, A = np.concatenate(PT), np.concatenate(NR), np.concatenate(AR); n = 260000; k = g.choice(len(A), n, p=A / A.sum()); b = g.dirichlet((1, 1, 1), n)
+    Q, N, A = np.concatenate(PT), np.concatenate(NR), np.concatenate(AR); n = 900000; k = g.choice(len(A), n, p=A / A.sum()); b = g.dirichlet((1, 1, 1), n)
     p = (Q[k] * b[..., None]).sum(1); nr = N[k]; x, y, z = p.T; ax = np.abs(x)
-    rear = smooth(-.55, -.85, y) * smooth(.60, .27, z) * smooth(.05, .5, -nr[:, 1] + .5 * np.abs(nr[:, 0]) + .3 * nr[:, 2])
+    rear = smooth(-.55, -.80, y) * smooth(.52, .20, z) * smooth(.44, .74, ax) * smooth(.05, .5, -nr[:, 1] + .5 * np.abs(nr[:, 0]) + .3 * nr[:, 2])
     arch = lambda y0, r: smooth(r + .125, r + .012, np.hypot(y - y0, z - .36)) * smooth(r - .03, r + .0, np.hypot(y - y0, z - .36)) * smooth(.70, .84, ax) * smooth(-.35, .0, z - .36)
     behind = lambda y0: smooth(y0 - .85, y0 - .5, y) * smooth(y0 - .30, y0 - .42, y) * smooth(.62, .30, z) * smooth(.74, .86, ax)
     sill = smooth(.34, .16, z) * smooth(.75, .85, ax) * smooth(.3, .6, y) * smooth(2.0, 1.7, y)
     w = np.maximum.reduce([.95 * rear, arch(0, .39), .9 * arch(2.457, .38), .9 * behind(2.457), behind(0), .8 * sill])
     nse = C.fbm(x * 9 + 3 * z, y * 9 + 7 * z, 4, seed=8) + .5 * C.fbm(x * 31, (y + z) * 31, 3, seed=9)
-    ex = (ax < .46) & (y < -.55) & (z < .64); plate = (ax < .34) & (y < -.8) & (z > .38)
-    ok = (g.random(n) < np.clip(w * 1.25 + .9 * nse - .38, 0, 1) * (w > .04)) & ~ex & ~plate; p, nr, w = p[ok], nr[ok], w[ok]
-    m = min(len(p), 15000); p, nr, w = p[:m], nr[:m], w[:m]; size = np.clip(.0030 / np.maximum(g.random(m), .02) ** .55, .003, .021) * (.55 + .6 * w)
-    protos = [M.boulder(1.0, 700 + i, 1, .15) for i in range(6)]; V, F, D, o = [], [], [], 0; Tq = [q.triangles() for q in protos]
+    ex = (ax < .44) & (y < -.55) & (z < .64); plate = (ax < .34) & (y < -.8) & (z > .38)
+    ok = (g.random(n) < np.clip(w ** 1.2 * (.62 + 1.0 * nse), 0, 1) * (w > .02)) & ~ex & ~plate; p, nr, w = p[ok], nr[ok], w[ok]
+    m = min(len(p), 80000); p, nr, w = p[:m], nr[:m], w[:m]; size = np.clip(.0021 / np.maximum(g.random(m), .006) ** .5, .0022, .020) * (.6 + .6 * w)
+    protos = [M.boulder(1.0, 700 + i, 0, .1) for i in range(6)]; V, F, D, o = [], [], [], 0; Tq = [q.triangles() for q in protos]
     for i in range(m):
         j = i % 6; u = np.cross(nr[i], [.3, .5, .8]); u /= np.linalg.norm(u); v = np.cross(nr[i], u); B = np.stack([u * g.uniform(1.0, 1.9), v * g.uniform(1.0, 1.7), nr[i] * .62])
         q = protos[j].verts * size[i] @ B + p[i] + nr[i] * size[i] * .12; V.append(q); F.append(Tq[j] + o); D.append(np.full(len(q), g.uniform(.0, .38))); o += len(q)

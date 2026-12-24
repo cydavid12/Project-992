@@ -83,8 +83,8 @@ def field(cell=24.0, half=6000.0):
     lx = np.interp(Y, [-3000, -1900, -1000, -400, 400, 1000, 1800, 3000], [200, -40, -390, -510, -500, -390, -110, 180])     # middle of the lake     # middle of the lake
     e = X - lx; w = smooth(300, 1500, -e) * 520 + smooth(900, 2600, e) * 420
     from terrain_core import fbm
-    ends = smooth(1700, 3600, np.abs(Y - 100)); rg = fbm(X / 1500 + .3 * fbm(X / 700, Y / 700, 3, seed=5), Y / 1500, 6, .52, seed=44, ridged=True); inner = smooth(1700, 500, np.abs(e))
-    z = f.z * (1 + .35 * smooth(500, 2500, np.abs(e))) + w + ends * (inner * (260 + 1050 * rg) + 380)
+    ends = smooth(1700, 3600, np.abs(Y - 100)); rg = fbm(X / 2300 + .22 * fbm(X / 1100, Y / 1100, 3, seed=5), Y / 2300, 6, .44, seed=44, ridged=True); inner = smooth(1700, 500, np.abs(e))
+    z = f.z * (1 + .35 * smooth(500, 2500, np.abs(e))) + w + ends * (inner * (180 + 900 * rg) + 380)
     # saddle to the east: lower the hills in the sun's direction
     az = np.arctan2(X - mid[0], Y - mid[1]); R = np.hypot(X - mid[0], Y - mid[1])
     sun = np.exp(-((np.degrees(az) - 106) / 44) ** 2); cap = 25 + .115 * R
@@ -101,6 +101,9 @@ def field(cell=24.0, half=6000.0):
     # spur over the tunnel, running from the slope above down to the lake
     t = np.array([tunnel_mid()[0], tunnel_mid()[1]]); d = np.array([.93, .37]); q = (X - t[0]) * -d[1] + (Y - t[1]) * d[0]; a = (X - t[0]) * d[0] + (Y - t[1]) * d[1]
     z = z + (27 + .03 * np.clip(a, 0, 400)) * np.exp(-(q / 34) ** 2) * smooth(-130, -10, a) * smooth(330, 120, a)
+    # hill over the bore of the arrival clip (mouth and heading of Motion's arrival lead for this route)
+    mx, my, nx_, ny_ = 82.0, 183.0, -.383, .924; a = (X - mx) * nx_ + (Y - my) * ny_; q = (X - mx) * ny_ - (Y - my) * nx_
+    z = z + 30 * np.exp(-(q / 30) ** 2) * smooth(-12, 22, a) * smooth(260, 170, a)
     f.z = z; return f
 
 
