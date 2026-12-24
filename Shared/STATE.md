@@ -138,3 +138,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 19:46 UTC
 - w24 terrain/sea: good base for swiss-alps, norway, iceland, dubai, amalfi. Still CGI-looking until trees, haze and real skies are added. Fix in the location passes: fjord wall reads as vertical folds; lava boulders too round; road shoulder is a flat brown strip; dunes lack crisp crests; asphalt slightly blue. New machine: run `python3 World/terrain_fetch_assets.py` first.
 - The Tokyo loop worker is waiting on its own render; car rear pass and the library workflow are running. The user was asked whether to use extra cloud sessions: no answer yet.
+
+## 19:51 UTC: car rear pass accepted; the car is frozen as v1 (commit 701c934)
+- Exhaust depth, readable PORSCHE letters, clean door. Optional later: ducktail corner has a harder kink than the photo's smooth sweep; exhaust lips slightly too bright; strakes dim and slim; two or three faint dashes under the left bumper shoulder.
+- Old cached car blends predate this: rebuild caches before the location passes.
