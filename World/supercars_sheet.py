@@ -256,7 +256,8 @@ def beside(folder, spec):
 def measure(design):
     import supercars_designs as D
     t = time.time()
-    parts, meta = D.DESIGNS[design](0)
+    import supercars_modern as M
+    parts, meta = (M.MODERN.get(design) or D.DESIGNS[design])(0)
     t1 = time.time() - t
     del parts
     D.build(design, 0), D.build(design, 1)  # fill the disk cache so generation stays outside the measured window

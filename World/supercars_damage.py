@@ -57,6 +57,11 @@ def hit(parts, meta, corner="FR", depth=.40, seed=5):
     old = _vn(b.V, b.F)
     b.V = b.V + D
     b.N = unit(b.N + (_vn(b.V, b.F) - old) * np.clip(hurt * 3, 0, 1)[:, None])
+    if not front and meta.get("plate"):         # the number plate is torn off
+        px, pz = meta["plate"]
+        q = parts["body"].V[b.F].mean(1)
+        gone = (np.abs(q[:, 0] - px) < .285) & (np.abs(q[:, 2] - pz) < .075) & np.isin(b.M, [mid("Plate"), mid("TrimBlack")])
+        b.F, b.M = b.F[~gone], b.M[~gone]
     c = b.V[b.F].mean(1)
     fh = hurt[b.F].mean(1)
     near = (np.sign(c[:, 0]) == side) & (fh > .05)

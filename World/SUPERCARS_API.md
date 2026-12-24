@@ -40,3 +40,13 @@ s.pose(frame); spin.pose(frame)                                          # in th
 ## Check
 `Tools/bl light World/supercars_check.py -- wedge` (one design per call). Previews: `Tools/bl heavy World/supercars_sheet.py -- shots <dir> wedge:front:strip:silver:clean:800x450:20`; options in that file's header.
 
+## Report (2026-12-24, second version)
+Sheet: `Handoff/renders/supercars/supercars_sheet.jpg` (first row = previous version; 640x360 panels, 40 samples).
+
+**Works:** four redesigned cars, day and night, three weathers, damage, one Porsche chase view (wedge only, day). 46 checks pass: vertex limit, damage and repair, spin-out identical in any frame order, use inside `incidents.build`.
+
+**Measured** (wedge, hyper): close 726k-772k triangles, distant 117k-126k; generation about 35 s once, then cached, load 2.6 s; render peak +251-254 MB for the first car, +17-30 MB per further instance.
+
+**Weak:** heavier than the first version. Rain beads barely read at 5 m. Glass is dark, the cabin hardly visible. Brake lamps still clip towards pink. The roadster's lamps look friendly rather than sharp. Torn trim is a thin strip. The distant wedge has no engine louvres. No wipers, door handles, tyre lettering or front plates.
+
+**Never checked:** spin-out as rendered frames (only its numbers), dusty and full-carbon finishes, GT, hyper and roadster beside the Porsche, 2560 px, a real location, a moving clip. The classic racer is unchanged and has no damaged state.
