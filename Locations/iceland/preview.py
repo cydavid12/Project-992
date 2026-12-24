@@ -9,13 +9,13 @@ import bpy  # noqa: E402
 import scene  # noqa: E402
 
 a = sys.argv[sys.argv.index("--") + 1:]
-track, out, clip, frames, size, samples, quality = a[:7]; parts = a[7].split("+") if len(a) > 7 else "all"
+track, out, clip, frames, size, samples, quality = a[:7]; parts = a[7].split("+") if len(a) > 7 and a[7][0] != "-" else "all"
 scene._paths()
 import stage  # noqa: E402
 os.makedirs(out, exist_ok=True)
 if not os.path.exists(os.path.join(track, "track.json")):
     scene.prepare(track)
-t = time.time(); s = stage.Scene(clip, track, quality, parts); print("BUILD %.0f s" % (time.time() - t), s.mark.log, getattr(s, "link_problems", ""), flush=True)
+t = time.time(); s = stage.Scene(clip, track, quality, parts, [e for e in os.environ.get("P992_EVENTS", "").split(",") if e]); print("BUILD %.0f s" % (time.time() - t), s.mark.log, getattr(s, "link_problems", ""), flush=True)
 sc = bpy.context.scene; print("RSS", [l.split()[1] for l in open("/proc/self/status") if l[:5] in ("VmRSS", "VmHWM")], flush=True)
 if os.environ.get("P992_MEM"):
     done = {}; tot = {}
@@ -33,6 +33,8 @@ if os.environ.get("P992_DEBUG"):
     s.frame(1080); print("HOOD", getattr(s, "hood", None), [n for n in s.road_obs][:30])
     for v in list(s.flock.me.vertices)[::27]:
         print("GULL", [round(q, 2) for q in s.flock.ob.matrix_world @ v.co], [round(q, 2) for q in W(sc, s.cam, s.flock.ob.matrix_world @ v.co)])
+if os.environ.get("P992_RECT"):                                  # x, y, w, h of the 2560x1664 picture: only that part
+    x, y, q, k = map(float, os.environ["P992_RECT"].split(",")); r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x / 2560, (x + q) / 2560, 1 - (y + k) / 1664, 1 - y / 1664
 for f in map(int, frames.split(",")):
     t = time.time(); s.frame(f); r.filepath = os.path.join(out, f"{clip}_{f:04d}.png"); bpy.ops.render.render(write_still=True)
     print("FRAME %d %.0f s, peak %.2f GB" % (f, time.time() - t, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20), flush=True)

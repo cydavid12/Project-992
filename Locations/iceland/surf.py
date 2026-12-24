@@ -81,10 +81,10 @@ class Breakers:
             age = (t - k * PERIOD) % (SETS * PERIOD); idx = k; g = self.shapes(idx, k); q = age / TRAVEL
             life = np.clip(q + .07 * g[0], 0, 1.4); lf = np.minimum(life, 1)
             d = REACH * (1 - lf) ** 1.12 + 7 * g[0] * (1 - lf) + 2.2 * g[1] + .9 * g[2] + .55 * g[3] - 2.0          # front to sea of the waterline
-            size = np.clip(.95 + .75 * g[1] + .35 * g[0], .35, 1.5); start = .40 - .16 * g[1] - .10 * g[2]; br = smooth(start, start + .10, lf)      # breaks first where the bank is shallow, then peels along
-            h = size * (.35 + 1.75 * smooth(.05, .46, lf)) * smooth(0, .12, lf) * (1 - .93 * smooth(.44, .80, lf)) * smooth(1.0, .95, lf); st = smooth(.18, .44, lf) * (1 - .55 * smooth(.6, .9, lf))
+            size = np.clip(.72 + 1.25 * g[1] + .55 * g[2] + .35 * g[0], .10, 1.45); start = .27 - .13 * g[1] - .08 * g[2]; br = smooth(start, start + .10, lf)      # breaks first where the bank is shallow, then peels along
+            h = size * (.30 + 1.45 * smooth(.04, .34, lf)) * smooth(0, .12, lf) * (1 - .93 * smooth(.36, .78, lf)) * smooth(1.0, .95, lf); st = smooth(.10, .32, lf) * (1 - .55 * smooth(.6, .9, lf))
             # unbroken: a rounded swell that steepens in front; broken: a tumbling front with a long low back
-            fr = np.where(X[None] < 0, np.exp(-(X[None] / (2.6 - 2.05 * st)[:, None]) ** 2 * 1.2), np.exp(-(X[None] / (7.5 - 3.0 * st)[:, None]) ** 1.5)); rough = (.05 + .16 * g[3] + .10 * g[2])[:, None] * br[:, None] * (np.abs(X)[None] < 5)
+            fr = np.where(X[None] < 0, np.exp(-(X[None] / (2.6 - 2.05 * st)[:, None]) ** 2 * 1.2), np.exp(-(X[None] / (4.6 - 1.7 * st)[:, None]) ** 1.5)); rough = (.05 + .16 * g[3] + .10 * g[2])[:, None] * br[:, None] * (np.abs(X)[None] < 5)
             y = h[:, None] * np.maximum(fr + rough, 0); over = -(.55 * h * st * (1 - .6 * br))[:, None] * smooth(.72, 1.0, fr)                                         # crest leans over the front
             off = d[:, None] + X[None] + over; u = self.w[:, None] + off; P = self.at(np.repeat(self.s, NC), u.ravel()); ends = smooth(0, .12, np.minimum(np.arange(NC), NC - 1 - np.arange(NC)) / NC)[None]
             P[:, 2] = L.SEA + .06 + y.ravel() - .30 * (1 - ends).repeat(m, 0).ravel() + .09 * np.clip(-off.ravel(), 0, 14); V.append(P)
@@ -113,9 +113,9 @@ class Bursts:
             m = bpy.data.materials.new(f"P992_Ice_Burst{i}"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = Nodes(t); q = N.new("Value"); q.node.name = "Age"; uv = N.new("SeparateXYZ", 0, i0=N.new("TexCoord", 2)); x, y = uv.node.outputs[0], uv.node.outputs[1]
             rise = N.m("MULTIPLY", N.m("MULTIPLY", q, N.m("SUBTRACT", 1.0, q)), 3.7); px = N.m("ADD", N.m("SUBTRACT", x, .62), N.m("MULTIPLY", N.m("MULTIPLY", q, y), .42))                                    # leans to the left of the card, with the wind
             n = N.new("TexNoise", 0, Vector=N.new("CombineXYZ", 0, i0=N.m("MULTIPLY", px, 5.0), i1=N.m("SUBTRACT", N.m("MULTIPLY", y, 3.2), N.m("MULTIPLY", rise, 2.2)), i2=N.m("ADD", N.m("MULTIPLY", q, .8), 5.0 * i)), Scale=1.6, Detail=8.0, Roughness=.68)
-            top = N.m("MULTIPLY", rise, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", N.m("POWER", N.m("ABSOLUTE", N.m("MULTIPLY", px, 2.7)), 1.6), .9))); a = N.step(.0, .45, N.m("ADD", N.m("SUBTRACT", top, y), N.m("MULTIPLY", N.m("SUBTRACT", n, .56), 1.7)))
+            top = N.m("MULTIPLY", rise, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", N.m("POWER", N.m("ABSOLUTE", N.m("MULTIPLY", px, 1.9)), 1.6), .9))); a = N.step(.0, .45, N.m("ADD", N.m("SUBTRACT", top, y), N.m("MULTIPLY", N.m("SUBTRACT", n, .56), 1.7)))
             a = N.m("MULTIPLY", N.m("MULTIPLY", a, N.step(.0, .10, q)), N.m("MULTIPLY", N.step(1.0, .55, q), .85)); a = N.m("MULTIPLY", a, N.m("MULTIPLY", N.step(0, .12, x), N.step(1, .88, x)))
-            out = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(N.new("MixShader", 0, i0=a, i1=N.new("BsdfTransparent", 0), i2=N.new("Emission", 0, Color=(.62, .57, .58, 1), Strength=.9)), out.inputs[0]); o = air.card(f"P992_Ice_Burst{i}", col, m, h * 1.9, h, p, yaw); self.items.append((m, o, lag)); lap(o)
+            out = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(N.new("MixShader", 0, i0=a, i1=N.new("BsdfTransparent", 0), i2=N.new("Emission", 0, Color=(.62, .57, .58, 1), Strength=.9)), out.inputs[0]); o = air.card(f"P992_Ice_Burst{i}", col, m, h * 2.6, h * 1.25, p, yaw); self.items.append((m, o, lag)); lap(o)
 
     def update(self, t):
         for m, o, lag in self.items:

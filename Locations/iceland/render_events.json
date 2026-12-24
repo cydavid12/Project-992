@@ -1,2 +1,2 @@
-[{"id": "whales", "form": "patch", "rarity": "rare", "tags": ["wildlife"], "f0": 840, "f1": 1330, "rect": [1500, 640, 1000, 400], "feather": 48, "hours": {"from": 4, "to": 9}},
+[{"id": "whales", "form": "patch", "rarity": "rare", "tags": ["wildlife"], "f0": 440, "f1": 935, "rect": [1620, 800, 940, 260], "feather": 48, "hours": {"from": 4, "to": 9}},
  {"id": "far-lightning", "form": "patch", "rarity": "rare", "tags": ["weather"], "f0": 1500, "f1": 1560, "rect": [1200, 300, 1100, 640], "feather": 64}]

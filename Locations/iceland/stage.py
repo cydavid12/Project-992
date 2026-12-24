@@ -221,19 +221,13 @@ class Scene:
         me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Film", me); self.col.objects.link(o); o.visible_shadow = False; self._lap(o, (-1, 1))
 
     def stacks(self):
-        """Sea stacks off the headland and beyond the surf."""
-        import terrain as T
-        md = []
-        for i, (s, u, h, r) in enumerate(((760, 330, 47, 21), (806, 385, 29, 17), (690, 440, 17, 13), (1010, 300, 25, 17))):
-            c = self.at(s, u)[0]; a = np.linspace(0, 2 * np.pi, 13)[:-1]; rng = np.random.default_rng(60 + i); k = r * rng.uniform(.72, 1.2, 12)
-            p = np.c_[c[0] + np.cos(a) * k * 1.25, c[1] + np.sin(a) * k]
-            md.append(T.cliff(p, height=h, base_z=-3.0, seed=70 + i, style="lava", cell=1.3, strata=.2, joints=.8, overhang=.0, lean_deg=17, closed=True, top_blend=9))
-        self._lap(T.merge(md).build(self.col, "P992_Ice_Stacks", T.material("lava")))
+        import stacks
+        self._lap(stacks.build(self.col, self.at))
 
     def bursts(self):
         import surf
         yaw = math.atan2(-self.step[0], self.step[1]); sp = []
-        for i, (s, u, h) in enumerate(((742, 318, 19), (793, 374, 13), (683, 432, 10), (1000, 288, 13), (775, 312, 11))):
+        for i, (s, u, h) in enumerate(((727, 312, 21), (788, 368, 15), (668, 428, 12), (986, 282, 14), (742, 296, 13))):
             p = self.at(s, u)[0]; p[2] = -1.0; sp.append((p, h, (2.7 * i + 1.5) % 12))
         self.spray = surf.Bursts(self.col, sp, yaw, self._lap)
 
