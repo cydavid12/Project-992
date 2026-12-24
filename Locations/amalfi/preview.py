@@ -1,0 +1,36 @@
+"""Pictures of chosen frames: Tools/bl light|heavy Locations/amalfi/preview.py -- --track DIR --out DIR --frames 0,720 [--clip loop]
+[--size 640x416] [--samples 24] [--quality draft] [--only land,sea,road,car] [--cam x,y,z,tx,ty,tz] [--close]"""
+import argparse, ctypes, gc, json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+from mathutils import Vector
+
+ap = argparse.ArgumentParser(prog="preview.py")
+for n, d in (("track", None), ("out", None), ("frames", "720"), ("clip", "loop"), ("size", "640x416"), ("samples", "24"), ("quality", "draft"), ("only", ""), ("cam", ""), ("ext", "png"), ("threads", "0"), ("pre", "")):
+    ap.add_argument("--" + n, default=d)
+ap.add_argument("--noblur", action="store_true")
+a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
+import scene
+t0 = time.time(); os.makedirs(a.out, exist_ok=True)
+S = scene.build(a.clip, a.track, a.quality, set(a.only.split(",")) if a.only else None)
+sc = bpy.context.scene; r, cy = sc.render, sc.cycles; r.engine = "CYCLES"
+r.resolution_x, r.resolution_y = (int(v) for v in a.size.split("x")); r.resolution_percentage = 100
+cy.samples, cy.adaptive_threshold, cy.use_adaptive_sampling, cy.use_denoising, cy.denoiser = int(a.samples), .02, True, True, "OPENIMAGEDENOISE"
+if int(a.threads):
+    r.threads_mode, r.threads = "FIXED", int(a.threads)
+r.image_settings.file_format = "PNG" if a.ext == "png" else "JPEG"; r.image_settings.quality = 90
+if a.noblur:
+    r.use_motion_blur = False
+gb = lambda k: round(int(next(l for l in open("/proc/self/status") if l.startswith(k)).split()[1]) / 2**20, 2)
+gc.collect(); ctypes.CDLL("libc.so.6").malloc_trim(0)
+print("BUILD %.0f s, peak %.2f GB, now %.2f GB" % (time.time() - t0, gb("VmHWM"), gb("VmRSS")), flush=True)
+for f in a.frames.split(","):
+    t = time.time(); S.frame(int(f))
+    if a.cam:
+        v = [float(q) for q in a.cam.split(",")]; c = bpy.data.objects.get("AM_Look") or bpy.data.objects.new("AM_Look", bpy.data.cameras.new("AM_Look"))
+        if not c.users_collection:
+            sc.collection.objects.link(c)
+        c.data.clip_end = 30000; c.data.lens = 28; c.location = v[:3]; c.rotation_euler = (Vector(v[3:]) - Vector(v[:3])).to_track_quat("-Z", "Y").to_euler(); sc.camera = c
+    r.filepath = f"{a.out}/{a.pre}{a.clip[0]}{int(f):04d}.{a.ext}"; bpy.ops.render.render(write_still=True)
+    print("FRAME", f, "%.0f s, peak %.2f GB" % (time.time() - t, gb("VmHWM")), flush=True)
