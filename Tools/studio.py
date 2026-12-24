@@ -144,6 +144,16 @@ def _using(material):
     return [o for o in bpy.data.objects if o.type == "MESH" and any(m and m.name == material for m in o.data.materials)]
 
 
+def _named(*prefixes):
+    return [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(tuple("P992_" + p for p in prefixes))]
+
+
+def _bounce(cam, p, n, dist):
+    """Point `dist` along the camera ray mirrored at p: where a card must stand to show in a surface with normal n."""
+    d, n = (Vector(p) - cam.matrix_world.translation).normalized(), Vector(n).normalized()
+    return Vector(p) + (d - 2 * d.dot(n) * n) * dist
+
+
 def _exclude(lights, name, objects, state="EXCLUDE"):
     """Light linking: these lights neither light nor reflect in the given objects (INCLUDE: only in them)."""
     old = bpy.data.collections.get(name)
@@ -185,9 +195,9 @@ def _floor_material(kind):
         t.links.new(lw.outputs["Facing"], f.inputs[0])
         d = _node(t, "BsdfDiffuse", Color=(0.013, 0.0133, 0.014, 1))
         gl = _node(t, "BsdfAnisotropic", Color=(1, 1, 1, 1))
-        t.links.new(remap(cloud, 0.23, 0.27), gl.inputs["Roughness"])
+        t.links.new(remap(cloud, 0.34, 0.38), gl.inputs["Roughness"])
         mx = _node(t, "MixShader")
-        t.links.new(remap(f.outputs[0], 0.025, 0.20, 0.0, 1.0), mx.inputs[0])
+        t.links.new(remap(f.outputs[0], 0.022, 0.12, 0.0, 1.0), mx.inputs[0])
         t.links.new(d.outputs[0], mx.inputs[1])
         t.links.new(gl.outputs[0], mx.inputs[2])
         mx.name = "Floor"
@@ -208,6 +218,38 @@ def _floor_material(kind):
 
 
 # ---------------------------------------------------------------- environments
+def _detail_cards(cam):
+    """Low cards that only the black parts see, so wheels, tyres, exhaust and headlamp glass keep their form while paint,
+    floor and wall stay as they are. Each stands where the camera finds it mirrored in the part."""
+    eye = cam.matrix_world.translation
+    s = 1 if eye.x > 0 else -1
+    wheels = _named("Wheels_")
+    if wheels and abs(eye.x) > 1.0:
+        hub = Vector((s * 0.80, 1.22, 0.36))
+        c = _bounce(cam, hub, (s, 0, 0.10), 3.6)
+        c.z = 1.25
+        face = softbox("Wheel_Face", c, hub, 2.2, 5.0, 7.0, (0.96, 0.98, 1.0), 0.45)
+        # a steeper strip from ahead of the mirror angle catches spoke edges, rim lip and the tyre shoulder
+        e = softbox("Wheel_Edge", (s * 3.2, hub.y, 3.0), hub, 0.8, 5.0, 9.0, (1, 1, 1), 0.35)
+        _exclude([face, e], "Studio_WheelOnly", wheels, "INCLUDE")
+    tips = _named("Details_ExhaustTip", "Details_ExhaustInner", "Aero_ExhaustSurround")
+    if tips and eye.y < -1.5:
+        p = Vector((0, -0.95, 0.30))
+        c = _bounce(cam, p, (0, -1, 0.15), 2.6)
+        _exclude([softbox("Tip_Card", c, p, 1.2, 2.6, 7.0, (1.0, 0.98, 0.95), 0.45)], "Studio_TipOnly", tips, "INCLUDE")
+    lens = _named("Lights_HeadLens")
+    near = [o for o in lens if o.name.endswith("_R" if s > 0 else "_L")]
+    if near and eye.y > 3.5:
+        o = near[0]
+        pts = [o.matrix_world @ v.co for v in o.data.vertices]
+        mid = (Vector(map(min, zip(*pts))) + Vector(map(max, zip(*pts)))) / 2
+        # small silk mirrored high on the outer half of the lens: one crisp window-like highlight
+        i = min(range(len(pts)), key=lambda k: math.hypot(pts[k].x - mid.x - s * 0.035, pts[k].z - mid.z - 0.070) - 0.2 * pts[k].y)
+        n = o.matrix_world.to_3x3() @ o.data.vertices[i].normal
+        c = _bounce(cam, pts[i], n, 3.0)
+        _exclude([softbox("Lamp_Glint", c, pts[i], 0.35, 1.5, 9.0, (1, 1, 1), 0.35)], "Studio_LensOnly", lens, "INCLUDE")
+
+
 def _studio(cam):
     view = CENTRE - cam.matrix_world.translation
     view.z = 0
@@ -240,7 +282,7 @@ def _studio(cam):
     cool, warm = (0.93, 0.97, 1.0), (1.0, 0.98, 0.95)
     # Large sources at low radiance light the paint; glass and carbon mirror only a soft trace of them.
     key = softbox("Key_Silk", at(-4.6, -6.6, 5.2), at(0, 0, 0.6), 5.0, 9.0, 9.2, (1, 1, 1), 0.40)
-    softbox("Fill_Low", at(3.8, -8.5, 1.5), at(0, 0, 0.4), 2.6, 7.0, 8.0, cool, 0.45)
+    low = softbox("Fill_Low", at(3.8, -8.5, 1.5), at(0, 0, 0.4), 2.6, 7.0, 8.0, cool, 0.45)
     top = softbox("Top_Silk", at(-0.3, 3.4, 5.4), at(0, 0.6, 0), 3.0, 8.5, 2.2, cool, 0.45)
     # narrow strips draw the long highlight lines along shoulders, roof rail and hips
     line = softbox("Line_Near", at(-1.6, -3.6, 3.9), at(0, 0, 0.8), 0.24, 8.5, 26.0, (1, 1, 1), 0.30)
@@ -249,21 +291,25 @@ def _studio(cam):
     # Flagged off as on a real set: panes would show these panels as solid silver patches, the floor as stray glows.
     panes = _using("GlassTint")
     _exclude([top], "Studio_NoTop", panes)
-    _exclude([line], "Studio_NoLine", _using("GlassLamp"))
+    tails = _named("Lights_LensC")
+    _exclude([line], "Studio_NoLine", _using("GlassLamp") + tails)
     # the rear lamp covers are angled to mirror the whole key, which would hide the red strip behind white glare
-    _exclude([key], "Studio_NoKey", [o for o in _using("GlassLamp") if o.name.startswith("P992_Lights_LensC")])
+    _exclude([key, low], "Studio_NoKey", tails + _named("Lights_ClusterBlades", "Lights_ClusterTray"))
     # one dim, heavily feathered silk that only the panes see: a soft partial reflection
     pane = softbox("Pane_Silk", at(1.2, 0.2, 5.4), at(0, 0.2, 0), 5.0, 6.0, 1.3, cool, 0.50)
     _exclude([pane], "Studio_PaneOnly", panes, "INCLUDE")
-    # low cabin fill keeps seats, cage and driver faintly readable through the dark tint
+    _detail_cards(cam)
+    # low cabin fill keeps seats, cage and driver readable through the dark tint
     li = bpy.data.lights.new("Cabin_Fill", "AREA")
-    li.energy, li.shape, li.size, li.size_y = 5.0, "RECTANGLE", 0.7, 0.9
+    li.energy, li.shape, li.size, li.size_y = 16.0, "RECTANGLE", 0.7, 0.9
     ob = _link(bpy.data.objects.new("Cabin_Fill", li))
     ob.location, ob.visible_camera, ob.visible_glossy = (0, 0.95, 1.19), False, False
+    cabin = {o.name: o for m in ("InteriorBlack", "InteriorAlcantara", "SeatCarbon", "Helmet", "HelmetVisor", "Suit", "Gloves") for o in _using(m)}
+    _exclude([ob], "Studio_CabinOnly", list(cabin.values()), "INCLUDE")
     strip = bpy.data.materials.get("P992_Lamp_Line")
     if strip and "Level" in strip.node_tree.nodes:      # below the point where AgX bleaches red to orange
         strip.node_tree.nodes["Level"].outputs[0].default_value = 0.40
-    _exclude(rim, "Studio_NoRim", panes + _using("GlassLamp") + [cove])
+    _exclude(rim, "Studio_NoRim", panes + _using("GlassLamp") + tails + [cove])
     # diagonal pool of light on the wall, as in the factory studio pictures
     for nm, pos, aim, power, size, blend in (("Wall_Pool", at(-8, 0.5, 7.0), at(-3.0, 9, 0.9), 9500, 50, 0.95),
                                              ("Wall_Low", at(5, 4.5, 0.6), at(3.5, 9, 0.8), 90, 110, 1.0)):

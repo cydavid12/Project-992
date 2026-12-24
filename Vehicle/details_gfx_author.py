@@ -155,26 +155,57 @@ def path(pts):
 H, W, K = 76.0, 10.5, 5.25
 
 
+PLATE_TEXT = "RXK 723"   # invented random plate; change it here and regenerate
+
+
 def glyphs():
+    """Alphabet for the plate: character -> (shape, advance width)."""
     def st(p, cap=2): return path(p).buffer(K, 24, cap_style=cap, join_style=1)
-    C = st([(41, 53, 0), (41, H - K, 16), (K, H - K, 17), (K, K, 17), (41, K, 16), (41, 23, 0)])
-    Y = unary_union([st([(24, 0, 0), (24, 34, 0.1), (24, 36, 0)]),
-                     Polygon([(0, H), (11.5, H), (24, 44), (36.5, H), (48, H), (29.25, 30), (18.75, 30)])])
-    bowl = st([(K, 34.5, 0), (40, 34.5, 17), (40, H - K, 17), (K, H - K, 0)])
+    def bar(a, b, c=2): return LineString([a, b]).buffer(K, 24, cap_style=c)
+    T = H - K
+    clip = box(-20, 0, 80, H)
+    bowl = st([(K, 34.5, 0), (40, 34.5, 17), (40, T, 17), (K, T, 0)])
     R = unary_union([box(0, 0, W, H), bowl, Polygon([(20, 34), (32, 35), (47, 0), (35, 0)])])
-    U = st([(K, H, 0), (K, K, 18), (41, K, 18), (41, H, 0)])
-    S = st([(41, 55, 0), (41, H - K, 15), (K, H - K, 15), (K, 39.5, 15), (41, 37.5, 15), (41, K, 15), (K, K, 15), (K, 21, 0)])
-    return [(C, 46.3), (Y, 48), (R, 47), (U, 46.3), (S, 46.3)]
+    Kk = unary_union([box(0, 0, W, H), Polygon([(W, 24), (47, H), (34, H), (W, 41)]), Polygon([(16.5, 36), (25, 46), (48, 0), (35.5, 0)])])
+    X = unary_union([Polygon([(0, 0), (12, 0), (47, H), (35, H)]), Polygon([(35, 0), (47, 0), (12, H), (0, H)])])
+    V = Polygon([(0, H), (11.5, H), (24, 17), (36.5, H), (48, H), (30, 0), (18, 0)])
+    Hh = unary_union([box(0, 0, W, H), box(36, 0, 46.5, H), box(0, 33, 46.5, 43.5)])
+    L = unary_union([box(0, 0, W, H), box(0, 0, 42, W)])
+    Tt = unary_union([box(0, H - W, 46, H), box(17.75, 0, 28.25, H)])
+    ring = path_ring()
+    two = unary_union([st([(K, 54, 0), (K, T, 16), (39, T, 16), (39, 41, 14), (K, 12, 6), (K, K, 0)]), box(0, 0, 44, W)])
+    three = unary_union([st([(K, 56, 0), (K, T, 15), (39, T, 15), (39, 39, 13), (18, 39, 0)]),
+                         st([(18, 39, 0), (40, 39, 14), (40, K, 16), (K, K, 15), (K, 20, 0)])])
+    four = unary_union([Polygon([(25, H), (37, H), (12, 26), (0, 26)]), box(0, 16, 47, 26.5), box(29, 0, 39.5, 46)])
+    seven = unary_union([box(0, H - W, 45, H), Polygon([(32, H - W - 1), (33, H), (45, H), (45, H - W), (21, 0), (9.5, 0)])])
+    return {"R": (R, 47), "K": (Kk, 48), "X": (X, 47), "V": (V, 48), "H": (Hh, 46.5), "L": (L, 42), "T": (Tt, 46),
+            "0": (ring, 45), "2": (two.intersection(clip), 44), "3": (three, 45), "4": (four, 47), "7": (seven, 45)}
 
 
-def plate(gap=17.0):
-    gl, x, out = glyphs(), 0, []
-    total = sum(w for _, w in gl) + gap * (len(gl) - 1)
-    for g, w in gl:
-        g = g.buffer(-.8, 12).buffer(1.6, 12).buffer(-.8, 12).simplify(.02)
-        out.append([[(round((px + x - total / 2) / 1000, 6), round((py - H / 2) / 1000, 6)) for px, py in r.coords[:-1]]
-                    for r in [g.exterior, *g.interiors]])
+def path_ring():
+    """Stadium-shaped zero."""
+    return box(18, 18, 27, H - 18).buffer(18, 24).difference(box(18, 18, 27, H - 18).buffer(18 - W, 24))
+
+
+def plate(text=PLATE_TEXT, gap=9.0, space=20.0, max_width=300.0):
+    """Rings per character, centred, scaled down uniformly to max_width mm."""
+    G = glyphs()
+    items, x = [], 0.0
+    for ch in text:
+        if ch == " ":
+            x += space - gap
+            continue
+        g, w = G[ch]
+        items.append((g, x))
         x += w + gap
+    total = x - gap
+    k = min(1.0, max_width / total) / 1000
+    out = []
+    for g, x0 in items:
+        g = g.buffer(-.8, 12).buffer(1.6, 12).buffer(-.8, 12).simplify(.02)
+        assert g.geom_type == "Polygon", "plate glyph must be one piece"
+        out.append([[(round((px + x0 - total / 2) * k, 6), round((py - H / 2) * k, 6)) for px, py in r.coords[:-1]]
+                    for r in [g.exterior, *g.interiors]])
     return out
 
 

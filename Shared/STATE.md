@@ -67,3 +67,5 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - Good: composition, wet reflections, signs, yakitori front, rail bridge, tunnel.
 - Fix next: car looks flat and pasted-in (needs sign-colour reflections, water beads, contact shadow); tyres hidden by black mudguards; rear window has bright red marks; pedestrians look like mannequins; buildings too plain/boxy; tunnel looks flat; bollards too clean; rain barely visible.
 - COST RISK: this preview took 424 s (machine shared) and peaked at 8.98 GB. 8 s/frame at 2560x1664 on the Mac is UNPROVEN and may be optimistic. w31 must cut memory and cost (instancing, texture sizes, light count, denoise, lower internal resolution with upscaling) and time one frame on the Mac before any schedule is promised.
+
+- USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of CYRUS (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show CYRUS.
