@@ -189,7 +189,7 @@ class Steam:
             root.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(lean, 4, "Y") @ Matrix.Rotation(-math.pi / 2, 4, "X")
             hw = w * 2 + tall * .30
             o = plume.box(f"NY_Steam{i}", "steam", root, (0, 0, 0), hw, tall, hw, m, below=hw)
-            self._set(m, amount=amt * 22., w0=w, h0=w, wg=.27, hg=.27, rise=.012, reach=tall * .55, stretch=1.7, base=0., seed=i * 7.3, freq=1.25)
+            self._set(m, amount=amt * 75., w0=w, h0=w, wg=.26, hg=.26, rise=.012, reach=tall * .9, stretch=1.7, base=0., seed=i * 7.3, freq=1.25)
             self.items.append((root, o, m, y, z, pass_time(y)))
 
     @staticmethod

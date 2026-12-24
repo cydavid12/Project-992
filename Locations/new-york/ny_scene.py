@@ -15,7 +15,7 @@ import state as fxs
 LAP, MID, MOUTH, EXIT, FPS, N = plan.LAP, plan.MID, plan.MOUTH, plan.EXIT, plan.FPS, plan.FRAMES
 EV = float(os.environ.get("NY_EV", "1.05"))
 HAZE = (.0190, .0200, .0235)
-WET = dict(wetness=.68, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
+WET = dict(wetness=.60, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
 
 
 def world():

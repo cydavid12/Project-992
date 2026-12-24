@@ -59,7 +59,7 @@ def marking(name, col):
 LIB = {
     "NY_Paint": lambda n: marking(n, (.86, .86, .83)),
     "NY_PaintYellow": lambda n: marking(n, (.85, .48, .03)),
-    "NY_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.3, gain=.52, nrm=1.8, rough=(.05, .95), grime=.9, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .52), agg=.0028),
+    "NY_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.3, gain=.52, nrm=1.8, rough=(.05, .95), grime=.9, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .50), agg=.0062),
     "NY_Patch": lambda n: _T(n, "asphalt_02", 1.9, sat=.3, gain=.42, nrm=1.4, grime=.8, streak=0., wet="asphalt", agg=.0030),
     "NY_Walk": lambda n: _T(n, "concrete_pavement", 2.6, tint=(.93, .95, 1.), sat=.35, gain=.60, grime=1.2, streak=0., wet="concrete", panel=(1.52, 1.52, .30), agg=.0022),
     "NY_Kerb": lambda n: _T(n, "granite_tile_03", 1.6, sat=.3, gain=.8, grime=.9, streak=.2, wet="concrete"),
