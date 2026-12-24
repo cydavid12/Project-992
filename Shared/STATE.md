@@ -166,3 +166,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Footage limits stay (nights, not weeks): conflicts are shown to the user, never hidden.
 - 20:14 UTC: second wave of events added to Shared/EVENTS.md (about 120 in total). Two more cloud sessions: World/supercars* (loc branch lib/supercars) and World/heroes* + World/creatures_fx* (lib/heroes).
 - 20:20 UTC: user asked for occasional crashes. Rule set in Shared/EVENTS.md: other vehicles only, Porsche reacts and is never damaged, no injuries. Supercars session told to add damage and spin states. Session model is now Fable 5.2: commits carry that attribution.
+
+## 20:16 UTC: coverage audit done (Shared/COVERAGE.md): 253 requirements: DONE 32, BUILT 51, PARTIAL 111, MISSING 47, CONFLICT 12
+- Dispatch order as workers hand back: P1 clip formats + pipeline (patch/branch events, wing and wiper channels), P6 core (running), P3 moving things (creatures, small traffic), then locations, P2 car weather (snow/dust/rain carried between places), P4 tunnel destination signs, P5 seasons, P7 app + sound (startup and wake cue), P12 checks + README, P13 Mac proof.
+- P13 needs the user's Mac: remote computer access is not available for this account (checked again 20:15), so the user must run the build and timing commands themselves when the pipeline worker hands back.
+- Local usage this window: 26.5M of the 40M working cap; cloud sessions are not counted. Launch nothing more locally until workers hand back.
