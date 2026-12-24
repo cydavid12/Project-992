@@ -250,7 +250,7 @@ def plants(A, quality):
         ok &= ~((np.minimum(abs(st - layout.MOUTH), abs(st - layout.EXIT)) < 9) & (d < 13))
         for r in rects:
             c, q = math.cos(r[2]), math.sin(r[2]); u, v = (x - r[0]) * c + (y - r[1]) * q, -(x - r[0]) * q + (y - r[1]) * c; ok &= ~((np.abs(u) < r[3] / 2 + .6) & (v > -.8) & (v < r[4] + .5))
-        return np.c_[x, y, z - .06][ok]
+        q = np.c_[x, y, z - .06][ok]; return q[~A.bore(q, 13.0, -9.0)] if hasattr(A, "bore") else q
     bark = simple("AM_Bark", (.10, .085, .065)); mac = leaf_material("AM_Macchia", (.075, .105, .030), (.15, .175, .055), (.27, .21, .085)); sage = leaf_material("AM_Sage", (.15, .175, .105), (.22, .24, .15), (.29, .23, .11))
     oli = leaf_material("AM_Olive", (.14, .17, .09), (.20, .23, .13), (.21, .21, .11)); oak = leaf_material("AM_Oak", (.060, .092, .025), (.105, .145, .038), (.14, .15, .05))
     near = [bush(f"AM_BushN{i}", 10 + i, .62 + .1 * i, .95 + .2 * (i % 3), 6 + i, 4200, .075, m, bark) for i, m in enumerate((mac, mac, sage, mac))]
@@ -399,10 +399,29 @@ def link(A, objs, quality):
     ch = [(a, b) for a, b, _ in rm.chunks(surf, None, None)]; a0 = min(b for a, b in ch if b > layout.MOUTH + 1); b0 = max(a for a, b in ch if a < layout.EXIT - 1)
     for n, o in list(objs.items()):
         c = o.matrix_world.translation; s = float(np.atleast_1d(surf.project(np.array([c.x]), np.array([c.y]))[0])[0]) % surf.length
-        if a0 < s < b0:
+        if a0 < s < b0 or (not out and s < a0):                                       # the arrival tunnel runs through where the loop's entrance stands
             bpy.data.objects.remove(o)
+    if not out:
+        for o in [o for o in A.lap.objects if o.name.startswith("AM_MouthIn")]:
+            bpy.data.objects.remove(o)
+        A.ledge = [p for p in A.ledge if np.hypot(*(np.asarray(p)[:2] - np.asarray(surf.point(layout.MOUTH, 0.0))[:2])) > 40]
     D = A.meta["clips"][A.clip]["distance"]; sj = float(np.load(os.path.join(A.track_dir, "loop.npz"))["s"][4 + 720 * 2]) if not out else 0.0
     at = a0 if out else b0; f = surf.frame(at); p = np.asarray(surf.point(at, 0.0)); fw = np.array([-math.sin(f["yaw"]), math.cos(f["yaw"]), 0.0]); n = (D - a0) if out else (D - (sj - b0)); m = 0.0 if out else n
+    # the straight bore leaves the headland and crosses open slopes that this clip never shows: no ground or plants inside it
+    way, rt = fw * (1 if out else -1), np.array([math.cos(f["yaw"]), math.sin(f["yaw"]), 0.0])
+    def inside(q, wide_=7.6, low=-2.5):
+        r = np.asarray(q, float) - p; u, w = r @ way, r @ rt; return (u > 6) & (u < (n + 135 if out else n + 70)) & (np.abs(w) < wide_) & (r[:, 2] > low) & (r[:, 2] < 9.5)
+    A.bore = inside
+    import bmesh
+    for ob in [o for o in A.lap.objects if o.name.startswith("AM_Land") and o.type == "MESH"]:
+        bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table(); M_ = np.array(ob.matrix_world); fs = list(bm.faces)
+        c = np.array([v.co for v in bm.verts]) @ M_[:3, :3].T + M_[:3, 3]; r = c - p; u, w, z_ = r @ way, r @ rt, r[:, 2]; dead = []
+        far_ = np.flatnonzero((u > 0) & (u < 260) & (np.abs(w) < 14)); near_ = set(far_.tolist())
+        for fc in fs:
+            k_ = [v.index for v in fc.verts]
+            if near_.intersection(k_) and u[k_].max() > 6 and u[k_].min() < (n + 135 if out else n + 70) and w[k_].min() < 7.6 and w[k_].max() > -7.6 and z_[k_].max() > -2.5 and z_[k_].min() < 9.5:
+                dead.append(fc)
+        bmesh.ops.delete(bm, geom=dead, context="FACES"); bm.to_mesh(ob.data); bm.free(); print("bore clears", len(dead), "ground faces")
     base = {k: v for k, v in layout.segment()[0].items() if k in ("location", "traffic_side", "ego_lane", "shoulder", "speed_limit", "surface", "marking_style", "seed", "crown", "edges", "roughness")}
     st = np.linspace(0, n, max(6, int(n / 14))); pts = p + fw * (st if out else st - n)[:, None]
     wide = [[0, 3.0], [4, 3.0], [34, 0.0]] if out else [[0, 0.0], [n - 34, 0.0], [n - 4, 3.0]]
@@ -412,7 +431,8 @@ def link(A, objs, quality):
     S = road.Surface(road.Segment(seg)); print("link", A.clip, "from %.1f, %.1f m, mouth %.1f" % (at, n, m), road.validate(S))
     import tunnel_build
     A.linkcol = bpy.data.collections.new("AM_Link"); bpy.context.scene.collection.children.link(A.linkcol)
-    tunnel_build.build_link(S, collection=A.linkcol, materials=materials(), quality=quality, light_scale=2.0)
+    tunnel_build.build_link(S, collection=A.linkcol, materials=materials(), quality=quality, light_scale=2.0, continuation=False)
+    tunnel_build._beyond(S, S.seg.tunnels[0], np.zeros(3), A.linkcol, 1.0, None, None)      # past the join the lamps are the neighbour's: library strength
 
 
 def mouths(A, objs):
