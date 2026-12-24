@@ -3,7 +3,7 @@ import json, math, os, sys
 import bpy
 import numpy as np
 
-SCENE = {"api": 1, "weather": ["clear"], "light": ["day"], "track": "track_spec.json", "samples": 64}
+SCENE = {"api": 1, "weather": ["broken-cloud"], "light": ["day"], "track": "track_spec.json", "samples": 64, "events": "render_events.json"}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -111,5 +111,7 @@ class Scene:
         return getattr(self, "moving", [])
 
 
-def build(clip, track_dir, quality):
+def build(clip, track_dir, quality, events=()):
+    if events:
+        raise ValueError("Elysium has no extra events yet: %s" % (events,))
     return Scene(clip, track_dir, quality)
