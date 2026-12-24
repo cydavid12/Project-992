@@ -101,12 +101,12 @@ WFACE = [(0, 2, 3, 1), (2, 4, 5, 3)]
 class Flock:
     """Gulls that work along the surf at the car's average pace, so the flock keeps station ahead of the camera and closes after one lap."""
 
-    def __init__(self, col, path, n=17, seed=5, step=None, t0=0.0, frames=1800):
-        """path(s, u) -> xyz arrays on the shore frame. t0: loop time of clip frame 0."""
-        r = np.random.default_rng(seed); self.n, self.path, self.step = n, path, step
-        self.ds = np.r_[r.uniform(95, 190, n - 4), r.uniform(48, 80, 4)]; self.u = r.uniform(18, 52, n); self.h = r.uniform(5, 19, n)
+    def __init__(self, col, path, n=17, seed=5, lap=890.0):
+        """path(s, u) -> xyz arrays on the shore frame. lap: metres flown in 60 s."""
+        r = np.random.default_rng(seed); self.n, self.path, self.lap = n, path, lap
+        self.ds = np.r_[r.uniform(68, 140, n - 5), r.uniform(44, 64, 5)]; self.u = np.r_[r.uniform(0, 34, n - 5), r.uniform(-4, 8, 5)]; self.h = r.uniform(7, 20, n)
         self.ph = r.uniform(0, 2 * math.pi, (n, 6)); self.k = r.integers(1, 4, (n, 3)); self.rate = r.integers(150, 185, n)
-        self.size = r.uniform(.9, 1.12, n); self.glide = r.integers(4, 8, n)
+        self.size = r.uniform(1.15, 1.4, n); self.glide = r.integers(4, 8, n)
         F = []
         for i in range(n):
             o = i * (len(BODY) + 12); F += [tuple(q + o for q in f) for f in BFACE]
@@ -116,17 +116,17 @@ class Flock:
         at = self.me.attributes.new("tone", "FLOAT", "POINT"); one = np.r_[np.ones(len(BODY)), [.55, .55, .5, .5, .06, .06] * 2]; at.data.foreach_set("value", np.tile(one, n).astype("f"))
         m = bpy.data.materials.new("P992_Ice_Gull"); m.use_nodes = True; N = Nodes(m.node_tree); b = m.node_tree.nodes["Principled BSDF"]
         tone = N.new("Attribute", 2, props=dict(attribute_name="tone")); c = N.new("CombineColor", 0, i0=tone, i1=tone, i2=tone)
-        m.node_tree.links.new(N.new("MixRGB", 0, props=dict(blend_type="MULTIPLY"), i0=1.0, i1=c, i2=(.74, .76, .78, 1)), b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .7
+        m.node_tree.links.new(N.new("MixRGB", 0, props=dict(blend_type="MULTIPLY"), i0=1.0, i1=c, i2=(.60, .61, .63, 1)), b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .7
         self.me.materials.append(m); self.ob = bpy.data.objects.new("P992_Ice_Gulls", self.me); col.objects.link(self.ob)
 
     def points(self, t):
         """World vertices at loop time t, relative to the flock's reference point (returned second)."""
-        w = 2 * math.pi * t / T; out = []; ref = self.path(np.array([890.0 * t / T + 120]), np.array([35.0]))[0]
+        w = 2 * math.pi * t / T; out = []; ref = self.path(np.array([self.lap * t / T + 120]), np.array([35.0]))[0]
         for i in range(self.n):
             p, k = self.ph[i], self.k[i]
             def at(tt):
                 q = 2 * math.pi * tt / T
-                s = 890.0 * tt / T + self.ds[i] + 9 * math.sin(k[0] * q + p[0]) + 3 * math.sin((k[0] + 3) * q + p[4]); u = self.u[i] + 8 * math.sin(k[1] * q + p[1])
+                s = self.lap * tt / T + self.ds[i] + 9 * math.sin(k[0] * q + p[0]) + 3 * math.sin((k[0] + 3) * q + p[4]); u = self.u[i] + 5 * math.sin(k[1] * q + p[1])
                 return s, u, self.h[i] + 2.6 * math.sin((k[2] + 2) * q + p[2])
             s0, u0, h0 = at(t); s1, u1, h1 = at(t + .2)
             a, b = self.path(np.array([s0, s1]), np.array([u0, u1])); a = a + [0, 0, h0]; b = b + [0, 0, h1]

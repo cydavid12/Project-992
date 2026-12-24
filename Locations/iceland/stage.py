@@ -68,7 +68,7 @@ class Scene:
         # the haze group takes the colour of the low sky; the sea fog is a little cooler than that
         t = self.sky_info["haze"]; em = next(n for n in t.nodes if n.type == "EMISSION"); src = em.inputs[0].links[0].from_socket
         k = t.nodes.new("ShaderNodeVectorMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = (.84, .95, 1.10); t.links.new(src, k.inputs[0]); t.links.new(k.outputs[0], em.inputs[0])
-        sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .12
+        sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .05
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 8, 2, 3, 6, 24
         cy.sample_clamp_indirect, cy.caustics_reflective, cy.caustics_refractive = 6, False, False
         cy.use_light_tree = True
@@ -140,7 +140,7 @@ class Scene:
             u = np.linspace(7.4, 62, 5) * side; q = self.at(np.full(5, m + 2.0), np.sort(u))
             md.append(T.basalt_columns(q[:, :2], height=14, depth=7, radius=.62, base_z=float(q[:, 2].mean()) - 1.5, seed=30 + side, broken=.6))
         self._headwall(m)
-        q = self.at(np.full(5, m + 3.2), np.linspace(-10, 10, 5)); c = T.basalt_columns(q[:, :2], height=6.5, depth=7, radius=.62, base_z=float(q[:, 2].mean()) + 8.4, seed=41, broken=.7); md.append(c)
+        q = self.at(np.full(5, m + 3.2), np.linspace(-10, 10, 5)); c = T.basalt_columns(q[:, :2], height=4.2, depth=7, radius=.62, base_z=float(q[:, 2].mean()) + 8.4, seed=41, broken=.7); md.append(c)
         o = T.merge(md).build(self.col, "P992_Ice_Columns", T.material("lava")); self._lap(o)
 
     def _headwall(self, m):
@@ -151,11 +151,11 @@ class Scene:
         c = self.at(m, 0)[0]; f = self.line.frame(np.array([m])); yaw = float(np.ravel(f["yaw"])[0]); r = np.array([math.cos(yaw), math.sin(yaw), 0]); d = np.array([-math.sin(yaw), math.cos(yaw), 0]); pts = []
         bpy.context.view_layer.update()
         for n, o in self.road_obs.items():
-            if o.type == "MESH" and ("ortal" in n or "ood" in n):
+            if o.type == "MESH" and "_Tunnel_" in n and not n.endswith(("_t1", "_t2")):
                 v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3] - c
-                k = np.abs(v @ d) < 14; pts.append(np.c_[v[k] @ r, v[k, 2]])
-        P = hull(np.concatenate(pts)) if pts and sum(map(len, pts)) else np.array([(-5.5, -1), (5.5, -1), (5.5, 4), (3, 7.4), (-3, 7.4), (-5.5, 4)]); mid = P.mean(0); P = mid + (P - mid) * .955
-        self.hood = P; u = np.arange(-15, 15.1, .4); z = np.arange(-1.5, 15.1, .4); U, Z = np.meshgrid(u, z, indexing="ij"); a, b = P, np.roll(P, -1, 0)
+                k = (v @ d > -20) & (v @ d < 4) & (np.abs(v @ r) < 12); pts.append(np.c_[v[k] @ r, v[k, 2]])
+        P = hull(np.concatenate(pts)) if pts and sum(map(len, pts)) else np.array([(-5.5, -1), (5.5, -1), (5.5, 4), (3, 7.4), (-3, 7.4), (-5.5, 4)]); mid = P.mean(0); P = mid + (P - mid) * .97
+        self.hood = P; u = np.arange(-15, 15.1, .4); z = np.arange(-1.5, 10.6, .4); U, Z = np.meshgrid(u, z, indexing="ij"); a, b = P, np.roll(P, -1, 0)
         inside = np.all([(b[i, 0] - a[i, 0]) * (Z - a[i, 1]) - (b[i, 1] - a[i, 1]) * (U - a[i, 0]) > 0 for i in range(len(P))], 0)
         y = 3.0 + .9 * fbm(U / 2.2, Z / 5, 4, seed=5) + .5 * fbm(U / .7, Z / 2.5, 3, seed=6); V = c + U[..., None] * r + y[..., None] * d + Z[..., None] * np.array([0, 0, 1.0])
         n = len(z); i, j = np.meshgrid(np.arange(len(u) - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); I = inside.ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]; F = F[~I[F].all(1)]
@@ -173,7 +173,7 @@ class Scene:
         vec = N.new("Attribute", 1, props=dict(attribute_name="rc")); low = N.new("Attribute", 2, props=dict(attribute_name="low"))
         big = N.new("TexNoise", 0, Vector=vec, Scale=.16, Detail=3.0, Roughness=.55); fine = N.new("TexNoise", 0, Vector=vec, Scale=2.6, Detail=5.0, Roughness=.65); grit = N.new("TexNoise", 0, Vector=vec, Scale=60.0, Detail=2.0)
         lev = N.m("ADD", N.m("ADD", N.m("MULTIPLY", big, 1.7), N.m("MULTIPLY", fine, .55)), N.m("ADD", N.m("MULTIPLY", low, .30), N.m("MULTIPLY", grit, .22)))
-        al = N.m("MULTIPLY", N.step(1.30, 1.62, lev), .80); t.links.new(al, b.inputs["Alpha"]); b.inputs["Base Color"].default_value = (.012, .013, .015, 1); b.inputs["Roughness"].default_value = .06; b.inputs["IOR"].default_value = 1.33
+        al = N.m("MULTIPLY", N.step(1.34, 1.72, lev), .72); t.links.new(al, b.inputs["Alpha"]); b.inputs["Base Color"].default_value = (.012, .013, .015, 1); b.inputs["Roughness"].default_value = .06; b.inputs["IOR"].default_value = 1.33
         t.links.new(N.new("Bump", 0, Height=N.new("TexNoise", 0, Vector=vec, Scale=5.0, Detail=2.0), Distance=.004, Strength=.25), b.inputs["Normal"])
         me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Film", me); self.col.objects.link(o); o.visible_shadow = False; self._lap(o, (1,))
 
@@ -197,17 +197,17 @@ class Scene:
         """A lone farm on the rising ground, 500 to 700 m off: house, barn and a few lamps that give the distance."""
         import buildings as B
         kit = B.Kit("icefarm", seed=9)
-        spots = [("barn", 735, -405, dict(width=22, depth=11)), ("barn", 752, -440, dict(width=16, depth=9))]
+        spots = [("barn", 868, -118, dict(width=19, depth=9)), ("barn", 893, -152, dict(width=13, depth=8))]
         self.lamp_points = []
         for style, s, u, kw in spots:
             p = self.at(s, u)[0]; z = float(self.near.ground(p[0], p[1])); a = self.at(s - 260, 0)[0]
             self.near.pad(p[0], p[1], z, 1)
-            kit.add(style, (p[0], p[1], z - .4), yaw=B.face(p[0], p[1], a[0], a[1]), lod=1, **kw)
+            kit.add(style, (p[0], p[1], z - .9), yaw=B.face(p[0], p[1], a[0], a[1]), lod=1, **kw)
             self.lamp_points += [p * [1, 1, 0] + [0, 0, z] + np.array(o) for o in ((-7, -9, 4.4), (6, -9, 3.1))]
         for o in kit.build(self.col).values():
             self._lap(o, (1, 2))
         m = bpy.data.materials.new("P992_Ice_FarmLamp"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
-        b.inputs["Emission Color"].default_value = (1, .62, .28, 1); b.inputs["Emission Strength"].default_value = 26; b.inputs["Base Color"].default_value = (0, 0, 0, 1)
+        b.inputs["Emission Color"].default_value = (1, .62, .28, 1); b.inputs["Emission Strength"].default_value = 70; b.inputs["Base Color"].default_value = (0, 0, 0, 1)
         import bmesh
         me = bpy.data.meshes.new("P992_Ice_FarmLamps"); bm = bmesh.new()
         for p in self.lamp_points:
@@ -218,9 +218,9 @@ class Scene:
     def vapour(self):
         steam = air.vapour_material("P992_Ice_Steam", (.52, .50, .53), "steam"); bank = air.vapour_material("P992_Ice_Bank", (.40, .385, .41), "bank", 4.0)
         self.clocks += [steam, bank]; yaw = math.atan2(-self.step[0], self.step[1])
-        for i, (s, u, w, t) in enumerate(((800, -210, 60, 52), (846, -262, 44, 36), (560, -460, 110, 90), (380, -330, 70, 60))):
+        for i, (s, u, w, t) in enumerate(((840, -235, 105, 80), (905, -330, 80, 62), (560, -460, 110, 90), (380, -330, 70, 60))):
             p = self.at(s, u)[0]; p[2] = float(self.near.ground(p[0], p[1])) - .5; o = air.card(f"P992_Ice_Steam{i}", self.col, steam, w, t, p, yaw); self._lap(o)
-        for i, (s, u, w, t) in enumerate(((790, -330, 520, 15), (910, -420, 640, 24), (600, -560, 700, 20), (960, 40, 420, 9))):
+        for i, (s, u, w, t) in enumerate(((790, -330, 520, 15), (910, -420, 640, 24), (600, -560, 700, 20), (872, -245, 400, 8))):
             p = self.at(s, u)[0]; p[2] = max(0.0, float(self.near.ground(p[0], p[1]))) - 5; o = air.card(f"P992_Ice_Bank{i}", self.col, bank, w, t, p, yaw); self._lap(o)
         self.far_banks = []
         for i, (x, y, w, t) in enumerate(((-900, 2900, 3600, 60), (-300, 3300, 2600, 45))):
@@ -230,16 +230,16 @@ class Scene:
         def path(s, u):
             """Along the waterline, u metres to sea."""
             w = np.mean([L_._per(L_.SHORE, s + d) for d in np.linspace(-70, 70, 15)], 0); p = self.at(s, w * .62 + u - 8); p[:, 2] = 3.0; return p
-        self.flock = air.Flock(self.col, path)
+        self.flock = air.Flock(self.col, path, lap=self.line.length)
 
     def traffic(self):
         import traffic
-        lib = traffic.Library(collection=self.col, region="iceland", quality=self.quality); v = L.LENGTH / 60.0; u = float(np.ravel(self.line.lane_center("L1", 0.0))[0])
+        lib = traffic.Library(collection=self.col, region="iceland", quality=self.quality); v = self.line.length / 60.0; u = float(np.ravel(self.line.lane_center("L1", 0.0))[0])
         for kind, t_pass, s_pass, paint in (("suv", 27.0, 400.0, (.10, .115, .13)), ("coach", 57.0, 845.0, (.55, .56, .55))):
             # one vehicle per two laps of road: after 60 s each has moved two laps relative to the car
             for k in (-1, 0, 1):
                 o = lib.spawn(kind, name=f"P992_Ice_{kind}_{k + 1}", seed=5, lod=0, paint=paint, dirt=.6, wet=.5); o.set_lamps(head=1, tail=1)
-                self.cars.append((o, s_pass + v * t_pass + 2 * k * L.LENGTH, v, u))
+                self.cars.append((o, s_pass + v * t_pass + 2 * k * self.line.length, v, u))
 
     # ------------------------------------------------------------ the car
     def car(self, track_dir):
