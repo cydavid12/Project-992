@@ -487,12 +487,14 @@ def room(name, lit=.8, curtain=False, gain=1.7):
         alb = k.mix(fr(13.1), (.75, .6, .42), (.45, .6, .5))
     else:
         lev = k.math("MULTIPLY", lev, k.ramp(xyz[2], .2, 2.7, .28, 1.))
-        lev = k.math("MULTIPLY", lev, k.ramp(k.noise(tc, 2.2, 3.), .35, .65, .45, 1.1))
-        # shelves, frames and people-sized shapes against the back wall, different in every room; a bright ceiling fitting
-        cell = k.n("ShaderNodeTexVoronoi", {"distance": "CHEBYCHEV"}, Vector=k.vm("ADD", k.vm("MULTIPLY", tc, (.6, 1.9, 1.25)), k.n("ShaderNodeCombineXYZ", X=k.math("MULTIPLY", rnd, 57.), Y=k.math("MULTIPLY", rnd, 31.)).outputs[0]), Scale=1.).outputs[1]
-        tone = k.n("ShaderNodeSeparateColor", Color=cell).outputs[0]
-        lev = k.math("MULTIPLY", lev, k.ramp(tone, .25, .75, .16, 1.2))
-        lev = k.math("MULTIPLY", lev, k.ramp(k.math("ABSOLUTE", k.math("SUBTRACT", xyz[2], 2.42)), .03, .10, 2.8, 1.))
+        # cupboards, shelving and frames against the back wall, laid out differently in every room, under a bright ceiling fitting
+        seed = k.n("ShaderNodeCombineXYZ", X=k.math("MULTIPLY", rnd, 57.), Y=k.math("MULTIPLY", rnd, 31.)).outputs[0]
+        def blocks(size):
+            q = k.vm("FLOOR", k.vm("ADD", k.vm("MULTIPLY", tc, (.01, *size)), seed))
+            return k.n("ShaderNodeTexWhiteNoise", {"noise_dimensions": "3D"}, Vector=q).outputs[0]
+        low = k.math("MULTIPLY", k.ramp(blocks((1.7, 1.1)), .35, .4, .3, 1.), k.ramp(blocks((6.5, 3.4)), 0, 1, .55, 1.1))
+        lev = k.math("MULTIPLY", lev, k.mix(k.ramp(xyz[2], 1.85, 1.9), low, k.grey(1.)))
+        lev = k.math("MULTIPLY", lev, k.ramp(k.math("ABSOLUTE", k.math("SUBTRACT", xyz[2], 2.42)), .03, .10, 2.6, 1.))
         alb = (.72, .68, .6)
     col = k.mix(k.ramp(fr(37.7), .62, .64), (1., .58, .24), (.72, .9, 1.))
     e = k.n("ShaderNodeEmission", Color=k.mix(1., col, alb, "MULTIPLY"), Strength=k.math("MULTIPLY", lev, gain))

@@ -204,7 +204,7 @@ def asphalt(name, tone, paint=None, patch=False):
     col = n.mix(col, stone, n.mul(s1, expose))
     # slow variation, traffic polish, oil line, edge dirt
     col = n.gain(col, n.mul(n.lerp(.74, 1.24, macro), n.lerp(.80, 1.20, big), n.lerp(.86, 1.14, streak)))
-    col = n.gain(col, n.lerp(1.0, .70, n.mul(wear, n.lerp(.6, 1.3, streak))))
+    col = n.gain(col, n.lerp(1.0, .60, n.mul(wear, n.lerp(.6, 1.3, streak))))
     col = n.gain(col, n.lerp(1.0, .62, n.mul(oil, n.step(.30, .70, n.noise(1.6, 4.0, .6, n.rc(.35, 1.0))))))
     dirt = n.mul(dust, n.step(.28, .75, n.noise(2.3, 5.0, .65)))
     col = n.mix(col, n.gain((.21, .18, .145), n.lerp(.6, 1.2, r2[1])), n.mul(dirt, .62))
@@ -219,7 +219,7 @@ def asphalt(name, tone, paint=None, patch=False):
         crack = lambda sc, w, mask: n.mul(n.step(w * sc, w * sc * .25, n.mul(
             n.voronoi(sc, "DISTANCE_TO_EDGE", warp.outputs[0]).outputs["Distance"], jag)), mask)
         area = n.noise(.09, 2.0)
-        c1 = crack(.36, .0065, n.step(.47, .55, area))
+        c1 = crack(.36, .0085, n.step(.43, .52, area))
         c2 = crack(5.2, .0040, n.mul(n.step(.60, .66, n.noise(.27, 3.0)), n.step(.1, .5, wear), n.step(.50, .56, area)))
         joint = n.step(.012, .003, n.m("ABSOLUTE", n.add(n.attr("seam"), n.mul(n.m("SUBTRACT", n.noise(7, 3.0), .5), .035))))
         joint = n.mul(joint, n.step(.35, .55, n.noise(.31, 2.0)))

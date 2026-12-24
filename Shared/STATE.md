@@ -112,3 +112,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - w12: portable logic tested on Linux; Mac-only files never compiled. Expect a compile-fix pass on the Mac: `MacApp/build.sh --open`, then `p992-import <pack folder>`. Menu lacks Mac reactions, calendar events and birthday. Sound tracks from Motion are missing (steady cruise until then).
 - Core now has tunnel halves of 12 s; the arrival joins at loop frame 720. Motion (still 6 s / frame 360) and World/ROAD_API.md must follow: next short task after w23 hands back.
 - Running: Tokyo pass 2, w23 roads/tunnels, w24 terrain/water.
+
+## 18:20 UTC: car finals2 (front34, rear34, side) accepted and sent; the plate is correct
+- Small rear pass to do before production, because the chase camera always sees the rear: exhaust tips read as thin rings with no pipe depth or metal; PORSCHE lettering is black on black; faint specks on the bumper under the GT3 RS badge and on the door; diffuser strakes barely readable; slight waviness at the ducktail corner.
+- The heavy Blender slot is free now.

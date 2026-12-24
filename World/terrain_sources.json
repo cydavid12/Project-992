@@ -1,0 +1,378 @@
+{
+ "assets": [
+  {
+   "asset": "forrest_ground_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forrest_ground_01/forrest_ground_01_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/forrest_ground_01",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "forrest_ground_01_d.jpg",
+   "sha256": "e4d557ff61a0b42712a58e8a2e91c6010738977d4e172b7af47abd7d406ae735",
+   "mean": [
+    0.2951,
+    0.2512,
+    0.1228
+   ],
+   "std": 0.0869
+  },
+  {
+   "asset": "forrest_ground_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forrest_ground_01/forrest_ground_01_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/forrest_ground_01",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "forrest_ground_01_h.jpg",
+   "sha256": "1d5c63d39e67af44e96cc9d5752273982bc5c82c9855695dada4abc2fc20575d",
+   "mean": [
+    0.3722,
+    0.3722,
+    0.3722
+   ],
+   "std": 0.099
+  },
+  {
+   "asset": "aerial_grass_rock",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/aerial_grass_rock",
+   "licence": "CC0-1.0",
+   "size_m": 15.0,
+   "file": "aerial_grass_rock_d.jpg",
+   "sha256": "1a2ddfa4652adbe00447b940c40019d46f4b88245bc1b341cdf622c2110b7bc5",
+   "mean": [
+    0.1717,
+    0.1244,
+    0.0295
+   ],
+   "std": 0.0433
+  },
+  {
+   "asset": "aerial_grass_rock",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/aerial_grass_rock",
+   "licence": "CC0-1.0",
+   "size_m": 15.0,
+   "file": "aerial_grass_rock_h.jpg",
+   "sha256": "402db9334208ac6b505e4aa955ee9564d04073e5507b49adfc84282c26181dc8",
+   "mean": [
+    0.5376,
+    0.5376,
+    0.5376
+   ],
+   "std": 0.1293
+  },
+  {
+   "asset": "rock_face_03",
+   "kind": "texture",
+   "author": "Dario Barresi, Rico Cilliers",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/rock_face_03",
+   "licence": "CC0-1.0",
+   "size_m": 2.7,
+   "file": "rock_face_03_d.jpg",
+   "sha256": "644ee79df7ffbf5f6afc330b64dd3f33794bab8820915fe61ffe0c88ecfd7ece",
+   "mean": [
+    0.2336,
+    0.1465,
+    0.0846
+   ],
+   "std": 0.0519
+  },
+  {
+   "asset": "rock_face_03",
+   "kind": "texture",
+   "author": "Dario Barresi, Rico Cilliers",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/rock_face_03",
+   "licence": "CC0-1.0",
+   "size_m": 2.7,
+   "file": "rock_face_03_h.jpg",
+   "sha256": "5d24ec5a7f4f7333bcf9c158f63d0059d9a3ba234eeff7570a5f6cf2f4522cd5",
+   "mean": [
+    0.5758,
+    0.5758,
+    0.5758
+   ],
+   "std": 0.127
+  },
+  {
+   "asset": "lichen_rock",
+   "kind": "texture",
+   "author": "Rico Cilliers",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/lichen_rock/lichen_rock_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/lichen_rock",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "lichen_rock_d.jpg",
+   "sha256": "f2ec7a10c6cb929653278e00dcfb0e7e07aea178136a37eac7478d2b9cdd5e96",
+   "mean": [
+    0.0717,
+    0.0574,
+    0.0415
+   ],
+   "std": 0.0642
+  },
+  {
+   "asset": "lichen_rock",
+   "kind": "texture",
+   "author": "Rico Cilliers",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/lichen_rock/lichen_rock_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/lichen_rock",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "lichen_rock_h.jpg",
+   "sha256": "f1e7b11ae7f95250b62fb39006b5ae7f5e46db800bfa4a6cccc3f9d320132443",
+   "mean": [
+    0.5612,
+    0.5612,
+    0.5612
+   ],
+   "std": 0.1676
+  },
+  {
+   "asset": "dark_rock",
+   "kind": "texture",
+   "author": "Amal Kumar",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock/dark_rock_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/dark_rock",
+   "licence": "CC0-1.0",
+   "size_m": 2.421,
+   "file": "dark_rock_d.jpg",
+   "sha256": "0f01bfec36ec4546e23576a10c52ef073f9eb815826c5fce2a1cdb08cd8188b8",
+   "mean": [
+    0.0158,
+    0.0121,
+    0.0091
+   ],
+   "std": 0.0053
+  },
+  {
+   "asset": "dark_rock",
+   "kind": "texture",
+   "author": "Amal Kumar",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock/dark_rock_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/dark_rock",
+   "licence": "CC0-1.0",
+   "size_m": 2.421,
+   "file": "dark_rock_h.jpg",
+   "sha256": "b72e529899ee15361d5b3ca14a75d6bbfecb7164388a4bf76a70809bbd978b77",
+   "mean": [
+    0.6999,
+    0.6999,
+    0.6999
+   ],
+   "std": 0.1079
+  },
+  {
+   "asset": "marble_cliff_05",
+   "kind": "texture",
+   "author": "Amal Kumar",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/marble_cliff_05/marble_cliff_05_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/marble_cliff_05",
+   "licence": "CC0-1.0",
+   "size_m": 20.002,
+   "file": "marble_cliff_05_d.jpg",
+   "sha256": "3b3cc8260290b381a0625047d8c6220f2a4ce7b1d1c7613c41cf2180288e7518",
+   "mean": [
+    0.3016,
+    0.2725,
+    0.237
+   ],
+   "std": 0.0799
+  },
+  {
+   "asset": "marble_cliff_05",
+   "kind": "texture",
+   "author": "Amal Kumar",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/marble_cliff_05/marble_cliff_05_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/marble_cliff_05",
+   "licence": "CC0-1.0",
+   "size_m": 20.002,
+   "file": "marble_cliff_05_h.jpg",
+   "sha256": "ddd73ee439e87be54731826216a1ab5603616ca352a197c0b2b7c52faed3b87a",
+   "mean": [
+    0.805,
+    0.805,
+    0.805
+   ],
+   "std": 0.039
+  },
+  {
+   "asset": "rocks_ground_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocks_ground_01/rocks_ground_01_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/rocks_ground_01",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "rocks_ground_01_d.jpg",
+   "sha256": "3397689c36be4fda00da2649fd81983fbcd6f5664189086a42ad404d6281bd48",
+   "mean": [
+    0.2712,
+    0.2317,
+    0.1816
+   ],
+   "std": 0.1361
+  },
+  {
+   "asset": "rocks_ground_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocks_ground_01/rocks_ground_01_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/rocks_ground_01",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "rocks_ground_01_h.jpg",
+   "sha256": "f1171caba3a4a1e465a4c5e05d2c3b49174918d611d8d1f12f9ade0f441fa913",
+   "mean": [
+    0.4622,
+    0.4622,
+    0.4622
+   ],
+   "std": 0.1454
+  },
+  {
+   "asset": "aerial_rocks_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_rocks_01/aerial_rocks_01_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/aerial_rocks_01",
+   "licence": "CC0-1.0",
+   "size_m": 80.0,
+   "file": "aerial_rocks_01_d.jpg",
+   "sha256": "25edb78d0c3daf52d44bbd076c74ef53865fc4cd386a922736cb167313420a7b",
+   "mean": [
+    0.2279,
+    0.2008,
+    0.1188
+   ],
+   "std": 0.0973
+  },
+  {
+   "asset": "aerial_rocks_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_rocks_01/aerial_rocks_01_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/aerial_rocks_01",
+   "licence": "CC0-1.0",
+   "size_m": 80.0,
+   "file": "aerial_rocks_01_h.jpg",
+   "sha256": "970eec4ff162c3d4148bdbfe785d86594f813fd70d47e9fab03290f82a7ba31b",
+   "mean": [
+    0.3813,
+    0.3813,
+    0.3813
+   ],
+   "std": 0.1304
+  },
+  {
+   "asset": "sand_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sand_01/sand_01_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/sand_01",
+   "licence": "CC0-1.0",
+   "size_m": 1.5,
+   "file": "sand_01_d.jpg",
+   "sha256": "f311767ab68e132cb9de4160493a71ff17ec765c699d411facd5154d9a9a9c18",
+   "mean": [
+    0.383,
+    0.3073,
+    0.1628
+   ],
+   "std": 0.064
+  },
+  {
+   "asset": "sand_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sand_01/sand_01_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/sand_01",
+   "licence": "CC0-1.0",
+   "size_m": 1.5,
+   "file": "sand_01_h.jpg",
+   "sha256": "3edaf84b5075600a0c26665d69e4c45dc8bf9df045f126fd18686d0688448a5f",
+   "mean": [
+    0.6336,
+    0.6336,
+    0.6336
+   ],
+   "std": 0.1965
+  },
+  {
+   "asset": "aerial_beach_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_beach_01/aerial_beach_01_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/aerial_beach_01",
+   "licence": "CC0-1.0",
+   "size_m": 30.0,
+   "file": "aerial_beach_01_d.jpg",
+   "sha256": "1803d7e2861b304bea6d2e124dcd4c657fcb93843b84c17bb2db98ce48a87e4e",
+   "mean": [
+    0.2806,
+    0.2406,
+    0.1952
+   ],
+   "std": 0.0188
+  },
+  {
+   "asset": "aerial_beach_01",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_beach_01/aerial_beach_01_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/aerial_beach_01",
+   "licence": "CC0-1.0",
+   "size_m": 30.0,
+   "file": "aerial_beach_01_h.jpg",
+   "sha256": "73c4795adc4232511b1810995eb6740295ff6d713df5b57573f9413565231f20",
+   "mean": [
+    0.5232,
+    0.5232,
+    0.5232
+   ],
+   "std": 0.1386
+  },
+  {
+   "asset": "snow_02",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_diff_2k.jpg",
+   "page": "https://polyhaven.com/a/snow_02",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "snow_02_d.jpg",
+   "sha256": "d185c2853c7e674161789db4eed1c5708d85e4f6e3dcb5698209568adf02aa98",
+   "mean": [
+    0.3765,
+    0.376,
+    0.3846
+   ],
+   "std": 0.0444
+  },
+  {
+   "asset": "snow_02",
+   "kind": "texture",
+   "author": "Rob Tuytel",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_disp_2k.jpg",
+   "page": "https://polyhaven.com/a/snow_02",
+   "licence": "CC0-1.0",
+   "size_m": 2.0,
+   "file": "snow_02_h.jpg",
+   "sha256": "c3fe9fe26907138e23e685c53c43152858f27042b802931e0f71bc0c62286fdd",
+   "mean": [
+    0.5573,
+    0.5573,
+    0.5573
+   ],
+   "std": 0.0986
+  }
+ ]
+}

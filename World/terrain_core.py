@@ -23,6 +23,7 @@ def smax(a, b, k):
     return -smin(-a, -b, k)
 
 
+@np.errstate(over="ignore")
 def hash2(ix, iy, seed=0):
     h = (np.asarray(ix).astype(np.int64) & 0xFFFFFFFF).astype(U32) * U32(0x8DA6B343)
     h = h ^ ((np.asarray(iy).astype(np.int64) & 0xFFFFFFFF).astype(U32) * U32(0xD8163841))
@@ -175,7 +176,7 @@ def resample(points, step, max_linear=6.5):
     return np.stack([np.interp(q, s, p[:, k]) for k in range(p.shape[1])], 1), q
 
 
-def polyline_query(x, y, pts, chunk=4_000_000):
+def polyline_query(x, y, pts, chunk=300_000):
     """Nearest point on a polyline. Returns distance, station, side (+1 right of travel), index, t."""
     x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
     a, b = pts[:-1, :2], pts[1:, :2]

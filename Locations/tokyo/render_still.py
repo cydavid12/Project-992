@@ -191,13 +191,13 @@ def main():
             r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = border[0], border[1], 1 - border[3], 1 - border[2]
         tmp = os.path.join(os.path.dirname(png), "." + os.path.basename(png)[:-4] + ".partial.png")
         r.filepath = tmp
-        t = time.time()
+        t, cpu = time.time(), time.process_time()
         bpy.ops.render.render(write_still=True)
         os.replace(tmp, png)
-        want.update(render_s=round(time.time() - t, 1), **{k: v for k, v in data.items() if k != "key"},
+        want.update(render_s=round(time.time() - t, 1), cpu_s=round(time.process_time() - cpu, 1), **{k: v for k, v in data.items() if k != "key"},
                     peak_gb=round(int(next(l for l in open("/proc/self/status") if l.startswith("VmHWM")).split()[1]) / 2**20, 2))
         json.dump(want, open(meta, "w"), indent=1)
-        print("DONE", png, want["render_s"], "s peak", want["peak_gb"], "GB", flush=True)
+        print("DONE", png, want["render_s"], "s cpu", want["cpu_s"], "peak", want["peak_gb"], "GB", flush=True)
 
 
 main()
