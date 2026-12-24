@@ -1,4 +1,4 @@
-"""Shape of the Norway lap: rock wall and headland, inlet, village spit, sea bed, and the ranges across the fjord. numpy + World/terrain."""
+"""Shape of the Norway lap: rock wall and headland, inlet, village spit, sea bed. numpy + World/terrain."""
 import numpy as np
 import layout as P
 import terrain as T
@@ -37,7 +37,7 @@ def near_field(surf, half=1500., cell=6.):
     sea = -np.minimum(.42 * np.clip(w - left, 0, None), 34) - .2
     zl = np.where(w < left, np.maximum(ground, hill), sea)
     # land side: a wall, benches of snow, then the mountain
-    back = 7.5 + 150 * inlet + 16 * smooth(-.1, .4, N(150, 4, 3)) + 7 * smooth(0, .35, N(45, 11, 3)) * (1 - inlet) * (1 - head)
+    back = 7.5 + 150 * inlet + 16 * smooth(-.1, .4, N(150, 4, 3)) + 7 * smooth(0, .35, N(45, 11, 3)) * (1 - inlet) * (1 - head) + 24 * smooth(646, 664, q) * smooth(778, 758, q)
     t = np.clip(u - back, 0, None); rid = N(420, 5, 5, True); m = 1 + .9 * N(330, 6, 3)
     lip = 26 + 34 * smooth(-.25, .35, N(110, 12, 3)); wall = 1.5 * np.minimum(t, lip) + (.42 + .5 * smooth(-.2, .3, N(80, 13, 3))) * np.clip(t - lip, 0, 90) * m + .98 * np.clip(t - 124, 0, 420) * (.7 + .75 * rid) * m
     crest = 430 + 260 * N(480, 7, 3); wall = crest * (1 - np.exp(-np.clip(wall, 0, None) / crest)) * 1.25
@@ -46,20 +46,6 @@ def near_field(surf, half=1500., cell=6.):
     zr = np.maximum(zr, head * (56 + 24 * N(90, 3) + .35 * np.clip(u + 60, 0, 200)) * smooth(-90, -20, u))
     k = smooth(-3, 3, u); f.z = zl * (1 - k) + zr * k
     f.z = np.where(inlet > .3, np.minimum(f.z, -4.5 * smooth(.3, .8, inlet) + 60 * (1 - smooth(.3, .8, inlet)) + np.where(u > 70, 1e3, 0)), f.z)
-    return f
-
-
-def far_field(surf):
-    """Alpine islands across the water, and the main range on the land side."""
-    f = T.mountains(size=(24000, 24000), center=(-1500, 1500), relief=1750, base=-60, axis=T.loop_axis(surf, 9, 120), axis_width=600, glacial=.25, cell=62, seed=11)
-    X, Y = f.coords(); n = fbm(X / 2600, Y / 2600, 4, seed=71); X = X + 700 * n; b = X + 20
-    sea = smooth(2300, 1250, -b) * smooth(500, -200, b)                     # open fjord beside the road, about 2 km wide
-    gap = smooth(700, 0, np.abs(np.arctan2(-b, np.maximum(Y, 1.)) - .16) * np.hypot(X, Y) / 1.3) * smooth(1800, 3500, Y)   # the fjord's mouth, ahead to the left
-    behind = smooth(-1500, -3500, Y) * smooth(-200, -1500, b)
-    m = np.clip(np.maximum(np.maximum(sea, .97 * gap), behind), 0, 1)
-    X, Y = f.coords(); hi = smooth(60, 500, f.z)                             # sharp glacial ridges: horns, not domes
-    f.z = f.z * 1.05 + hi * (520 * fbm(X / 1500, Y / 1500, 4, .55, seed=72, ridged=True) + 260 * fbm(X / 520, Y / 520, 2, .55, seed=73, ridged=True) - 60)
-    f.z = f.z * (1 - m) - 45 * m
     return f
 
 

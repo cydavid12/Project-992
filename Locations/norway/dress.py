@@ -7,11 +7,14 @@ import layout as P
 import buildings as B
 
 WARM, WARMER = (1., .56, .24), (1., .47, .17)
-# station, metres left of the middle line (negative = land side), width, depth, stilts, seed, lit, style
-CABINS = [(645, 25, 6.2, 9.0, 2.4, 3, 1.5, "rorbu"), (643, 35.5, 5.8, 8.6, 2.6, 4, 1.5, "rorbu"), (642, 46.5, 6.6, 9.6, 2.6, 5, 1.5, "rorbu"), (643, 57.5, 6.0, 8.8, 2.6, 16, 1.4, "rorbu"), (646, 69, 6.4, 9.2, 2.6, 17, 1.5, "rorbu"), (692, 92, 6.0, 9.0, 2.8, 6, .9, "rorbu"),
-          (684, 32, 7.6, 10.5, .5, 7, 1.3, "farmhouse"), (706, 58, 6.6, 9.6, .8, 8, 1.4, "rorbu"), (716, 30, 7.2, 10., .5, 9, 1.0, "farmhouse"), (738, 66, 6.0, 9.0, 1.4, 10, 1.4, "rorbu"),
-          (752, 40, 6.4, 9.0, .8, 11, 1.2, "rorbu"), (548, -96, 6.2, 9., 2.6, 13, 1.4, "rorbu"), (566, -106, 6.0, 8.6, 2.6, 14, 1.2, "rorbu"), (588, -101, 6.6, 9.4, 2.6, 15, 1.4, "rorbu")]
-LAMPS = [(646, 8.2), (684, 8.2), (722, 8.2), (760, 8.2), (638, 30), (637, 52), (640, 75), (668, 104), (700, 98), (548, -84), (580, -88)]
+RED, OCHRE, WHITE = (.27, .028, .019), (.44, .245, .052), (.55, .53, .48)
+# station, metres left of the middle line (negative = land side), width, depth, stilts, seed, lit, style, colour. Rorbuer stand on poles over the water along the road.
+CABINS = [(651, 20, 6.2, 8.6, 3.1, 3, 1.5, "rorbu", RED), (665, 20.5, 6.0, 8.8, 3.1, 4, 1.5, "rorbu", OCHRE), (679, 20, 6.6, 9.0, 3.1, 5, 1.4, "rorbu", RED), (694, 20.5, 6.0, 8.8, 3.1, 16, 1.5, "rorbu", RED), (709, 20, 6.4, 9.2, 3.1, 17, 1.3, "rorbu", OCHRE), (724, 20.5, 6.2, 9.0, 3.1, 6, 1.4, "rorbu", RED),
+          (657, 34, 6.0, 9.0, 3.0, 8, 1.5, "rorbu", RED), (672, 35, 6.4, 9.4, 3.0, 10, 1.4, "rorbu", RED), (701, 36, 6.2, 9.0, 3.0, 11, 1.5, "rorbu", OCHRE), (716, 37, 6.0, 8.6, 3.0, 18, 1.2, "rorbu", RED), (664, 49, 6.6, 9.6, 3.0, 19, 1.5, "rorbu", RED), (679, 51, 6.0, 9.0, 3.0, 20, 1.3, "rorbu", WHITE),
+          (668, -16.5, 7.4, 10., .5, 7, 1.4, "farmhouse", OCHRE), (736, -17, 7.2, 10., .5, 9, 1.2, "farmhouse", RED), (768, 28, 6.4, 9.0, .5, 21, 1.3, "farmhouse", WHITE),
+          (548, -96, 6.2, 9., 2.6, 13, 1.4, "rorbu", RED), (566, -106, 6.0, 8.6, 2.6, 14, 1.2, "rorbu", RED), (588, -101, 6.6, 9.4, 2.6, 15, 1.4, "rorbu", OCHRE)]
+LAMPS = [(640, 7.6), (686, 7.6), (732, 7.6), (778, 7.6), (650, 14.6), (672, 14.6), (701, 14.6), (725, 14.6), (688, 32), (688, 47), (686, 62), (548, -84), (580, -88)]
+BAKERY = (702, -17.5)
 
 
 def at(surf, s, left):
@@ -61,7 +64,7 @@ class Beams:
 
 def quay(surf, col, rnd):
     wood = mat("NOR_Timber", (.10, .085, .068), .85, noise=.6, snow=True); out = []
-    for s0, w0, s1, w1, wide in ((640.5, 19, 639, 76, 2.2), (662, 88, 690, 101, 3.2), (700, 90, 724, 99, 9.0)):
+    for s0, w0, s1, w1, wide in ((642, 14.6, 734, 14.6, 2.6), (687, 15, 687, 58, 2.6), (656, 27, 718, 28, 1.8), (676, 62, 700, 62, 7.0)):
         a, b = Vector((*at(surf, s0, w0)[:2], 0)), Vector((*at(surf, s1, w1)[:2], 0)); d = (b - a).normalized(); n = Vector((-d.y, d.x, 0)); L = (b - a).length; g = Beams()
         for i in range(int(L / .22)):
             p = a + d * (i * .22 + .1) + Vector((0, 0, 1.75 + rnd.uniform(-.008, .008))); g.add(p - n * wide / 2, p + n * (wide / 2 + rnd.uniform(-.04, .05)), .19, .05)
@@ -71,8 +74,8 @@ def quay(surf, col, rnd):
             for e in (-.45, .45):
                 p = a + d * min(i * 3, L) + n * wide * e; g.add(p + Vector((0, 0, -4)), p + Vector((0, 0, 2.5 if i % 2 else 1.7)), .26)
         out.append(g.obj(f"NOR_Quay_{s0}", col, wood))
-    for j, (s, w) in enumerate(((728, 48), (742, 52), (770, 46))):                       # stockfish drying racks, empty in December
-        x, y, yaw = at(surf, s, w); g = Beams(); z = 1.2
+    for j, (s, w) in enumerate(((752, 17), (756, 25), (776, 17))):                       # stockfish drying racks, empty in December
+        x, y, yaw = at(surf, s, w); g = Beams(); z = 1.4
         for i in range(6):
             for e in (-1, 1):
                 g.add((e * 2.3, i * 2.6, z - .6), (-e * .22, i * 2.6, z + 4.7), .13)
@@ -88,22 +91,26 @@ def edge_stones(surf, col, rnd):
     rock, snow = mat("NOR_EdgeStone", (.17, .168, .165), .85, noise=.45), mat("NOR_SnowCap", (.78, .82, .88), .6); kinds, out = [], []
     from terrain_core import perlin
     for k in range(6):
-        n = 15; g = np.linspace(-1, 1, n); V, F, M = [], [], []; hx, hy, hz = rnd.uniform(.27, .36), rnd.uniform(.36, .52), rnd.uniform(.40, .52)
+        n = 15; g = np.linspace(-1, 1, n); V, F, M = [], [], []; hx, hy, hz = rnd.uniform(.17, .25), rnd.uniform(.20, .32), rnd.uniform(.40, .56)
         for ax in range(3):
             for sg in (-1, 1):
                 a, b = np.meshgrid(g, g, indexing="ij"); p = np.empty((n, n, 3)); p[..., ax] = sg; p[..., (ax + 1) % 3] = a; p[..., (ax + 2) % 3] = b
-                q = p / (np.sum(np.abs(p) ** 9, -1, keepdims=True) ** (1 / 9)); q = q.reshape(-1, 3)
+                q = p / (np.sum(np.abs(p) ** 3.4, -1, keepdims=True) ** (1 / 3.4)); q = q.reshape(-1, 3); cut = np.random.default_rng(40 + k); nn = cut.normal(size=(15, 3)) * (1, 1, .55); nn /= np.linalg.norm(nn, axis=1, keepdims=True); of = cut.uniform(.74, 1.02, 15)
+                q = q * np.minimum(1, np.min(of / np.maximum(q @ nn.T, 1e-3), 1))[:, None]
                 q = q * (1 + .07 * perlin(q[:, 0] * 2.1 + 5 * k, q[:, 1] * 2.1 + q[:, 2] * 1.7, k) + .035 * perlin(q[:, 0] * 6 + q[:, 2] * 5, q[:, 1] * 6 - q[:, 2] * 4 + 9 * k, k + 9))[:, None]
-                o = len(V); V += (q * (hx, hy, hz) * (1 - .12 * (q[:, 2:] + 1) / 2)).tolist(); i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); c = (i * n + j).ravel() + o
+                o = len(V); V += (q * (hx, hy, hz) * (1 - .34 * (q[:, 2:] + 1) / 2)).tolist(); i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); c = (i * n + j).ravel() + o
                 F += (np.c_[c, c + n, c + n + 1, c + 1] if sg > 0 else np.c_[c, c + 1, c + n + 1, c + n]).tolist(); M += [0] * len(c)
         a, b = np.meshgrid(g, g, indexing="ij"); e = np.clip(1.15 - (np.abs(a) ** 5 + np.abs(b) ** 5), 0, 1) ** .5; o = len(V)
-        V += np.c_[(a * hx * .93).ravel(), (b * hy * .93).ravel(), (hz * .93 + (.16 + .03 * k) * e * (1 + .3 * perlin(a * 2 + k, b * 2, 4)) - .05).ravel()].tolist(); i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); c = (i * n + j).ravel() + o
+        V += np.c_[(a * hx * .60).ravel(), (b * hy * .60).ravel(), (hz * .80 + (.13 + .02 * k) * e * (1 + .3 * perlin(a * 2 + k, b * 2, 4)) - .05).ravel()].tolist(); i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); c = (i * n + j).ravel() + o
         F += np.c_[c, c + n, c + n + 1, c + 1].tolist(); M += [1] * len(c)
-        me = bpy.data.meshes.new(f"NOR_EdgeStone_{k}"); me.from_pydata(V, [], F); me.materials.append(rock); me.materials.append(snow); me.polygons.foreach_set("material_index", M); me.polygons.foreach_set("use_smooth", [True] * len(F)); kinds.append(me)
+        me = bpy.data.meshes.new(f"NOR_EdgeStone_{k}"); me.from_pydata(V, [], F); me.materials.append(rock); me.materials.append(snow); me.polygons.foreach_set("material_index", M); me.polygons.foreach_set("use_smooth", [i > 0 for i in M]); kinds.append(me)
     for a, b in P.STONES:
-        for s in np.arange(a, b, 4.4):
+        for s in np.arange(a, b, 3.7):
+            if rnd.random() < .07:
+                continue
+            s = s + rnd.uniform(-.35, .35)
             w = 5.05 + rnd.uniform(-.07, .07); x, y, yaw = at(surf, s, w); z = float(surf.point(s, -w)[2])
-            o = bpy.data.objects.new("NOR_Edge", rnd.choice(kinds)); o.location = (x, y, z + .24 + rnd.uniform(-.06, .05)); o.rotation_euler = (rnd.uniform(-.05, .05), rnd.uniform(-.06, .06), yaw + rnd.uniform(-.14, .14) + rnd.choice((0, math.pi))); col.objects.link(o); out.append(o)
+            o = bpy.data.objects.new("NOR_Edge", rnd.choice(kinds)); o.location = (x, y, z + .24 + rnd.uniform(-.06, .05)); o.rotation_euler = (rnd.uniform(-.09, .09), rnd.uniform(-.10, .10), yaw + rnd.uniform(-.14, .14) + rnd.choice((0, math.pi))); col.objects.link(o); out.append(o)
     return out
 
 
@@ -113,16 +120,18 @@ def snow_banks(surf, col):
     m = mat("NOR_PloughSnow", (.60, .64, .70), .75, noise=.35); t = m.node_tree; b = t.nodes["Principled BSDF"]
     n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 9, 6; u = t.nodes.new("ShaderNodeBump"); u.inputs["Distance"].default_value = .05; tc = t.nodes.new("ShaderNodeTexCoord")
     t.links.new(tc.outputs["Object"], n.inputs["Vector"]); t.links.new(n.outputs[0], u.inputs["Height"]); t.links.new(u.outputs[0], b.inputs["Normal"])
+    base = b.inputs["Base Color"].links[0].from_socket; da = t.nodes.new("ShaderNodeAttribute"); da.attribute_name = "dirt"; g = t.nodes.new("ShaderNodeTexNoise"); g.inputs["Scale"].default_value, g.inputs["Detail"].default_value = 26, 5; t.links.new(tc.outputs["Object"], g.inputs["Vector"]); q = t.nodes.new("ShaderNodeMath"); q.operation = "MULTIPLY_ADD"; q.inputs[1].default_value = .75; t.links.new(da.outputs[2], q.inputs[0]); t.links.new(g.outputs[0], q.inputs[2])
+    r = t.nodes.new("ShaderNodeMapRange"); r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[4].default_value = .62, 1.35, .86; t.links.new(q.outputs[0], r.inputs[0]); mx = t.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.inputs[7].default_value = (.105, .092, .078, 1); t.links.new(r.outputs[0], mx.inputs[0]); t.links.new(base, mx.inputs[6]); t.links.new(mx.outputs[2], b.inputs["Base Color"])      # grit and salt grime the plough throws up
     L = surf.length; ns = int(L / .22); s = np.linspace(0, L, ns + 1); R = L / 2 / np.pi; out = []; c, d = R * np.cos(s / R), R * np.sin(s / R)
     on = lambda a, b_: smooth(a - 3, a + 4, s) * smooth(b_ + 3, b_ - 4, s)
     clear = (1 - on(P.M0 - 3, P.M1 + 3)) * (1 - on(P.BR[0] - 2, P.BR[1] + 2))
     for sd in (1, -1):
-        q = np.linspace(0, 1, 13); k = 10 * (sd > 0); big = fbm(c / 5, d / 5 + k, 4, seed=81); H = (.40 if sd > 0 else .10) * (1 + .9 * big) * clear; W = (1.75 if sd > 0 else 1.0) * (1 + .25 * fbm(c / 9, d / 9 + k, 3, seed=82))
-        S, Q = np.meshgrid(np.arange(ns + 1), q, indexing="ij"); wid = 4.28 + .10 * fbm(c / 1.6, d / 1.6 + k, 3, seed=83)[S] + Q * W[S]; prof = np.sin(np.pi * Q ** .75) ** .8
-        lump = fbm(c[S] / .55 + Q * 3, d[S] / .55 + k + Q * 2, 4, seed=84); z = -.05 + H[S] * prof * (1 + .55 * lump) - .10 * (Q > .95) - .25 * (1 - clear[S])
-        p = np.asarray(surf.point(s[S].ravel(), (sd * wid).ravel())).reshape(-1, 3); p[:, 2] += z.ravel(); i, j = np.meshgrid(np.arange(ns), np.arange(12), indexing="ij"); a = (i * 13 + j).ravel(); f = np.c_[a, a + 13, a + 14, a + 1]
+        q = np.linspace(0, 1, 19) ** 1.15; k = 10 * (sd > 0); big = fbm(c / 5, d / 5 + k, 4, seed=81); H = (.62 if sd > 0 else .22) * (1 + .55 * big) * clear; W = (1.75 if sd > 0 else 1.0) * (1 + .25 * fbm(c / 9, d / 9 + k, 3, seed=82))
+        S, Q = np.meshgrid(np.arange(ns + 1), q, indexing="ij"); wid = 4.28 + .10 * fbm(c / 1.6, d / 1.6 + k, 3, seed=83)[S] + Q * W[S]; prof = np.sin(np.pi * Q ** .62) ** .62
+        lump = fbm(c[S] / .55 + Q * 3, d[S] / .55 + k + Q * 2, 4, seed=84); z = -.05 + H[S] * prof * (1 + .50 * lump) + H[S] * .20 * np.clip(fbm(c[S] / .23 + Q * 5, d[S] / .23 + k, 2, seed=86), 0, 1) * (Q < .5) - .10 * (Q > .95) - .25 * (1 - clear[S])
+        p = np.asarray(surf.point(s[S].ravel(), (sd * wid).ravel())).reshape(-1, 3); p[:, 2] += z.ravel(); i, j = np.meshgrid(np.arange(ns), np.arange(18), indexing="ij"); a = (i * 19 + j).ravel(); f = np.c_[a, a + 19, a + 20, a + 1]
         f = f[(clear[i.ravel()] > .02)]; f = f if sd < 0 else f[:, ::-1]
-        me = bpy.data.meshes.new(f"NOR_Bank_{sd}"); me.from_pydata(p.tolist(), [], f.tolist()); me.materials.append(m); me.polygons.foreach_set("use_smooth", [True] * len(f)); me.validate(); o = bpy.data.objects.new(me.name, me); col.objects.link(o); out.append(o)
+        me = bpy.data.meshes.new(f"NOR_Bank_{sd}"); me.from_pydata(p.tolist(), [], f.tolist()); me.materials.append(m); me.polygons.foreach_set("use_smooth", [True] * len(f)); me.attributes.new("dirt", "FLOAT", "POINT").data.foreach_set("value", (smooth(.42, .0, Q) * (.75 + .5 * lump)).ravel().astype(np.float32)); me.validate(); o = bpy.data.objects.new(me.name, me); col.objects.link(o); out.append(o)
     return out
 
 
@@ -136,7 +145,7 @@ def lamps(surf, col, land, gain):
         if 0 < w < 10:
             l = bpy.data.lights.new(f"NOR_Lamp_{i}", "SPOT"); l.energy, l.color, l.spot_size, l.spot_blend, l.shadow_soft_size = 700 * gain, WARM, 2.5, .8, .12
         else:                                                   # open harbour lanterns: they shine along the water, which carries them to the viewer
-            l = bpy.data.lights.new(f"NOR_Lamp_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 330 * gain, WARM, .15
+            l = bpy.data.lights.new(f"NOR_Lamp_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 260 * gain, WARM, .15
         o = bpy.data.objects.new(f"NOR_Lamp_{i}", l); o.location = Vector((x, y, z)) + r * 1.5 + Vector((0, 0, H + .1)); o.visible_camera = False; col.objects.link(o); out.append(o)
     return out
 
@@ -144,31 +153,31 @@ def lamps(surf, col, land, gain):
 def village(surf, col, land, step, laps, gain):
     """Buildings once, then moved copies for the other laps (their shaders need the shifted origin as well)."""
     c = surf.c.pos(np.arange(0, surf.length, 10.)); kit = B.Kit("norway", seed=68, route=[list(map(float, p)) for p in c]); info = []
-    for s, w, W, D, st, seed, lit, style in CABINS:
-        x, y, yaw = at(surf, s, w); tx, ty, _ = at(surf, s - (75 if w > 0 else 0), w * .7 if w > 0 else -20)
+    for s, w, W, D, st, seed, lit, style, tint in CABINS:
+        x, y, yaw = at(surf, s, w); tx, ty, _ = at(surf, s - (34 if abs(w) < 60 else 0), w * .1 if abs(w) < 60 else -20)
         g = min(float(land.ground(x + a, y + b)) for a in (-3, 3) for b in (-3, 3)); z = max(g - .1, .15) if st < 1.6 else .15 - .2
-        k = dict(width=W, depth=D, lit=lit, seed=seed)
+        k = dict(width=W, depth=D, lit=lit, seed=seed, tint=tint)
         if style == "rorbu":
             k["stilts"], k["wall"] = st, "timber_red"
         else:
-            k["wall"], k["use"] = ("timber_red" if seed == 7 else "precast_white"), "home"
+            k["wall"], k["use"] = "timber_red", "home"
         b = kit.add(style, at=(x, y, z), yaw=B.face(x, y, tx, ty), **k); info.append((s, w, x, y, z, b))
-    x, y, yaw = at(surf, 700, 46)                                                        # the bakery: early shift, the brightest window here
-    bz = max(float(land.ground(x, y)), 1.); tx, ty, _ = at(surf, 640, 12)
+    x, y, yaw = at(surf, *BAKERY)                                                        # the bakery: early shift, the brightest window here
+    bz = max(float(land.ground(x, y)), 1.); tx, ty, _ = at(surf, 672, 0)
     kit.add("farmhouse", at=(x, y, bz), yaw=B.face(x, y, tx, ty), width=8.4, depth=11, seed=21, lit=1.5, use="shop", wall="precast_white")
     d = Vector((tx - x, ty - y, 0)).normalized()
-    x, y, yaw = at(surf, 712, 93); kit.part("dock_crane", at=(x, y, 1.75), yaw=yaw + 1.1, height=13.0, gauge=3.6)
+    x, y, yaw = at(surf, 694, 62); kit.part("dock_crane", at=(x, y, 1.75), yaw=yaw + 1.1, height=13.0, gauge=3.6)
     objs = list(kit.build(col).values()); B.set_env(hour=P_HOUR, wet=.15, snow=.9, grime=.45, gain=.6 * gain)
     extra = []
     l = bpy.data.lights.new("NOR_Bakery", "AREA"); l.energy, l.color, l.shape, l.size, l.size_y = 130 * gain, WARMER, "RECTANGLE", 5., 1.6
-    o = bpy.data.objects.new("NOR_Bakery", l); o.location = (*(Vector((*at(surf, 700, 46)[:2], bz)) + d * .5)[:2], bz + 2.); o.rotation_euler = (d + Vector((0, 0, -.35))).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = o.visible_glossy = False
+    o = bpy.data.objects.new("NOR_Bakery", l); o.location = (*(Vector((*at(surf, *BAKERY)[:2], bz)) + d * .5)[:2], bz + 2.); o.rotation_euler = (d + Vector((0, 0, -.35))).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = o.visible_glossy = False
     col.objects.link(o); extra.append(o)
     bulb = mat("NOR_Bulb", (1., .62, .30), .4, emit=60 * gain); me = bpy.data.meshes.new("NOR_Bulb"); import bmesh
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=.09); bm.to_mesh(me); bm.free(); me.materials.append(bulb)
     for i, (s, w, x, y, z, b) in enumerate(info):                                        # one porch bulb per cabin, real light on the wall and the water
         f = Vector((math.sin(b.yaw), -math.cos(b.yaw), 0)); p = Vector((x, y, 0)) + f * .38 + Vector((b.width * .30 * math.cos(b.yaw), b.width * .30 * math.sin(b.yaw), z + CABINS[i][4] + 2.45))
         o = bpy.data.objects.new(f"NOR_Bulb_{i}", me); o.location = p; col.objects.link(o); extra.append(o)
-        l = bpy.data.lights.new(f"NOR_Porch_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 60 * gain, WARM, .12
+        l = bpy.data.lights.new(f"NOR_Porch_{i}", "POINT"); l.energy, l.color, l.shadow_soft_size = 110 * gain, WARM, .12
         o = bpy.data.objects.new(f"NOR_Porch_{i}", l); o.location = p + f * .1; o.visible_camera = False; col.objects.link(o); extra.append(o)
     for k in range(laps[0], laps[1] + 1):
         if not k:
@@ -186,7 +195,7 @@ def village(surf, col, land, step, laps, gain):
     return extra
 
 
-P_HOUR = 5.6          # the window timetable: a few early risers, more light than at 03:00
+P_HOUR = 6.2          # the window timetable: a few early risers, more light than at 03:00
 
 
 def repeat(objs, step, laps):
@@ -206,11 +215,11 @@ def wake(col, length=150., speed=4.):
     q = np.r_[np.arange(-4, 40, .4), np.geomspace(40, length, 150)]; v = np.linspace(-1, 1, 151); Q, V = np.meshgrid(q, v, indexing="ij")
     half = 1.6 + np.clip(Q + 3, 0, None) * .37; X = V * half; r = np.clip(Q, .1, None); e = np.abs(V)
     fade = np.exp(-np.clip(Q, 0, None) / 75) * np.clip((Q + 4) / 5, 0, 1); lam = 2 * np.pi * speed ** 2 / 9.81
-    arm = np.exp(-((e - .80) / .11) ** 2); z = .16 * fade * arm * np.cos(2 * np.pi * (Q * .60 + np.abs(X) * .85) / (lam * .62)) + .05 * fade * np.exp(-(e / .6) ** 4) * np.cos(2 * np.pi * r / lam)
-    rim = np.clip((1 - e) / .12, 0, 1) * np.clip((length - Q) / 40, 0, 1) * np.clip((Q + 4) / 3, 0, 1); rim = rim * rim * (3 - 2 * rim); z = (z + .07) * rim - .16 * (1 - rim)
+    arm = np.exp(-((e - .80) / .11) ** 2); z = .26 * fade * arm * np.cos(2 * np.pi * (Q * .60 + np.abs(X) * .85) / (lam * .62)) + .05 * fade * np.exp(-(e / .6) ** 4) * np.cos(2 * np.pi * r / lam)
+    rim = np.clip((1 - e) / .12, 0, 1) * np.clip((length - Q) / 40, 0, 1) * np.clip((Q + 4) / 3, 0, 1); rim = rim * rim * (3 - 2 * rim); z = (z + .09) * rim - .16 * (1 - rim)
     n, m = Q.shape; i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); a = (i * m + j).ravel()
     me = bpy.data.meshes.new("NOR_Wake"); me.from_pydata(np.c_[X.ravel(), -Q.ravel(), z.ravel()].tolist(), [], np.c_[a, a + m, a + m + 1, a + 1].tolist()); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    foam = np.exp(-(X / (.8 + .035 * r)) ** 2) * np.exp(-r / 38) + .55 * arm * np.exp(-r / 22); me.attributes.new("foam", "FLOAT", "POINT").data.foreach_set("value", foam.astype(np.float32).ravel())
+    foam = np.exp(-(X / (.8 + .035 * r)) ** 2) * np.exp(-r / 60) + .75 * arm * np.exp(-r / 40); me.attributes.new("foam", "FLOAT", "POINT").data.foreach_set("value", foam.astype(np.float32).ravel())
     mt = bpy.data.materials.new("NOR_WakeWater"); mt.use_nodes = True; t = mt.node_tree; b = t.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .07; b.inputs["IOR"].default_value = 1.333
     at_ = t.nodes.new("ShaderNodeAttribute"); at_.attribute_name = "foam"; tc = t.nodes.new("ShaderNodeTexCoord"); no = t.nodes.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = 1.7; no.inputs["Detail"].default_value = 7
     ad = t.nodes.new("ShaderNodeMath"); ad.operation = "MULTIPLY_ADD"; ad.inputs[1].default_value = 1.; mr = t.nodes.new("ShaderNodeMapRange"); mr.inputs[1].default_value, mr.inputs[2].default_value = .72, 1.15
@@ -218,3 +227,16 @@ def wake(col, length=150., speed=4.):
     for a_, b_ in ((tc.outputs["Object"], no.inputs["Vector"]), (at_.outputs[2], ad.inputs[0]), (no.outputs[0], ad.inputs[2]), (ad.outputs[0], mr.inputs[0]), (mr.outputs[0], mx.inputs[0]), (mx.outputs[2], b.inputs["Base Color"]), (no.outputs[0], bu.inputs["Height"]), (bu.outputs[0], b.inputs["Normal"])):
         t.links.new(a_, b_)
     me.materials.append(mt); o = bpy.data.objects.new("NOR_Wake", me); col.objects.link(o); return o
+
+
+def road_material():
+    """Salted winter asphalt: dark wet wheel tracks, thin grey ice and trodden snow where tyres do not reach, grit at the edges. Closes over the lap."""
+    m = bpy.data.materials.get("NOR_Road")
+    if m:
+        return m
+    from road_build import N
+    m = bpy.data.materials.new("NOR_Road"); m.use_nodes = True; m.node_tree.nodes.clear(); n = N(m.node_tree) if N.__init__.__code__.co_argcount == 2 else N(m); wear, plow = n.attr("wear"), n.attr("plow"); cam = n.node("ShaderNodeCameraData").outputs[2]; near = n.step(26., 5., cam)
+    big, mid, lng, fine = n.noise(.09, 3.), n.noise(.75, 6., .62), n.noise(1., 5., .62, n.rc(.16, 2.4)), n.noise(13., 5., .68); v = n.voronoi(105.); r1 = n.split(v.outputs["Color"]); ruts = n.step(.18, .62, n.add(wear, n.mul(n.m("SUBTRACT", lng, .5), .55)))
+    off = n.inv(ruts); snow = n.step(.60, .74, n.add(n.mul(off, .34), n.mul(plow, .62), n.mul(n.m("SUBTRACT", mid, .5), .85), n.mul(n.m("SUBTRACT", big, .5), .75), n.mul(n.m("SUBTRACT", fine, .5), .30), .08)); snow = n.mul(snow, n.lerp(1., .16, ruts)); ice = n.mul(n.step(.46, .60, n.add(lng, n.mul(big, .55), n.mul(off, .22), -.30)), n.lerp(1., .45, ruts)); salt = n.mul(n.step(.45, .72, n.noise(.4, 5., .65, n.rc(.5, 1.6))), n.lerp(.8, .25, ruts))
+    col = n.gain((.040, .041, .043), n.lerp(.55, 1.55, r1[0])); col = n.mix(col, (.165, .168, .172), n.mul(salt, .34)); wet = n.m("MAXIMUM", n.mul(ruts, n.step(.30, .56, big)), n.mul(n.step(.50, .62, mid), .7)); col = n.gain(col, n.lerp(1., .55, wet)); col = n.mix(col, (.135, .158, .172), n.mul(ice, .55)); col = n.mix(col, n.mix((.66, .70, .76), (.30, .285, .27), n.step(.35, .75, fine)), n.mul(snow, .93))
+    rough = n.lerp(n.lerp(n.lerp(.74, .24, wet), .13, n.mul(ice, .85)), .78, snow); h = n.add(n.mul(n.inv(v.outputs["Distance"]), n.mul(near, n.lerp(.0022, .0007, n.m("MAXIMUM", wet, ice)))), n.mul(fine, n.lerp(.0012, .010, snow)), n.mul(snow, .012)); n.out(Base_Color=col, Roughness=rough, IOR=1.33, Normal=n.bump(h, 1., .8)); return m
