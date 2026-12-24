@@ -72,8 +72,9 @@ class Car(Builder):
             lo[:, :2], lo[:, 2] = q, self.sp["zc"]
             hi = lo + [0, 0, 1.2]
         elif view in ("front", "rear"):
-            lo[:, 0], lo[:, 2], lo[:, 1] = q[:, 0], q[:, 1], self.ymid if view == "front" else .45
-            hi = lo + [0, 3. if view == "front" else -2., 0]
+            sp = self.sp                        # start between wheel house and nose or tail
+            lo[:, 0], lo[:, 2], lo[:, 1] = q[:, 0], q[:, 1], sp["wb"] + sp["tyre_f"][0] + .04 if view == "front" else -sp["tyre_r"][0] - .04
+            hi = lo + [0, 1.3 if view == "front" else -1.2, 0]
         else:
             lo[:, 1:], lo[:, 0] = q, .45
             hi = lo + [.9, 0, 0]
@@ -310,6 +311,7 @@ def hyper(lod):
     sp = dict(name="hyper", wb=2.70, nose=3.78, tail=-.98, half=1.03, height=1.13, xf=.868, xr=.848, tyre_f=(.348, .255, .267),
               tyre_r=(.366, .335, .274), zc=.36, zfloor=.09)
     c = Car(sp, lod)
+    c.h *= 1.12
     zs = [.085, Guide([(-1., .30), (0, .28), (.6, .22), (1.6, .190), (2.3, .19), (3.0, .20), (3.78, .20)]),
           Guide([(-1., .47), (.2, .46), (.8, .43), (1.5, .40), (2.1, .39), (3.0, .36), (3.78, .30)]),
           Guide([(-1., .74), (-.4, .765), (.1, .770), (.6, .700), (1.3, .600), (1.9, .580), (2.4, .600), (2.75, .595), (3.2, .52), (3.78, .42)]), 1.10]
