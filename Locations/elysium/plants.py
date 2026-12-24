@@ -64,10 +64,10 @@ def build(sc, quality):
     G, M = (_pick(q, L, terr, lambda d, s, side, p: low(p) & steep(p, 46)) for q in (G, M))
     lib = veg.Library(quality="draft" if quality == "draft" else "final", season="summer", wind=wind, seed=1, states={"silver_grass": "autumn"}, collection=sc.plants)
     cam = np.array([S.point(a, 1.7) for a in np.arange(0, S.length, 3.)]) + [0, 0, 1.4]
-    lod = np.maximum(veg.assign_lod(trees, cam, "final"), 1 if quality == "draft" else 0)
+    lod = np.maximum(veg.assign_lod(trees, cam, "final"), 1)      # the nearest stem is 7 m off and blurred: level 0 only costs memory
     for k in range(4):
         lib.place(trees.filter(lod == k), lod=k, name="Trees%d" % k)
-    F0 = U + G + M; F0.variant[:] = F0.variant % 2; lod = np.maximum(veg.assign_lod(F0, cam, "final"), np.where(np.isin(F0.species.astype(str), ["moss_cushion", "herb"]), 1, 0))
+    F0 = U + G + M; F0.variant[:] = F0.variant % 2; lod = np.maximum(veg.assign_lod(F0, cam, "final"), 1)
     for k in range(4):
         lib.place(F0.filter(lod == k), lod=k, name="Floor%d" % k)
     # woods on the floating masses: only on their upper, gentler ground

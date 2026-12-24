@@ -126,7 +126,7 @@ def masses(col, land, quality):
     from cave import tint
     mat = tint(T.material("floating"), "ELY_MassRock", (1, 1, 1)); c = land.P[:, :2].mean(0); objs = []; t = mat.node_tree      # colour per object, so that all copies share one mesh in memory
     x = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].links[0].from_node; t.links.new(t.nodes.new("ShaderNodeObjectInfo").outputs["Color"], x.inputs[1])
-    n = dict(nu=460, nt=70, nb=230) if quality == "final" else dict(nu=300, nt=40, nb=150)
+    n = dict(nu=380, nt=56, nb=190) if quality == "final" else dict(nu=300, nt=40, nb=150)
     data = [mass(100., u, d, sd, **n) for u, d, sd in ((46, 120, 11), (38, 95, 23), (62, 140, 37), (30, 150, 58))]
     meshes = []
     for i, md in enumerate(data):
@@ -161,7 +161,7 @@ def cloud_height(x, y):
     X, Y = x + wx, y + wy
     big, mid = fbm(X / 2600, Y / 2600, 4, seed=73), fbm(X / 700, Y / 700, 4, seed=74)
     lift = smooth(-.25, .55, mid + .5 * big)
-    h = 40 * big + 34 * mid + lift * (52 * billow(X / 330, Y / 330, 75) + 38 * billow(X / 135 + .3 * mid, Y / 135, 76)) + 25 * billow(X / 56, Y / 56, 77) * (.35 + .65 * lift) + 9 * billow(x / 21 + .4 * mid, y / 21, 82)
+    h = 40 * big + 34 * mid + lift * (52 * billow(X / 330, Y / 330, 75) + 38 * billow(X / 135 + .3 * mid, Y / 135, 76)) + 30 * billow(X / 56, Y / 56, 77) * (.35 + .65 * lift) + 14 * billow(x / 23 + .4 * mid, y / 23 + .5 * big, 82) + 6 * billow(x / 9.5 + .6 * mid, y / 9.5, 83) * smooth(900, 400, np.hypot(x + 90, y))
     return h - 46
 
 
@@ -194,15 +194,15 @@ def cloud_sea(col, land, quality):
 def cloud_material():
     m = bpy.data.materials.new("ELY_Cloud"); m.use_nodes = True; t = m.node_tree; N, ln = t.nodes, t.links.new
     b = N["Principled BSDF"]; b.inputs["Base Color"].default_value = (.86, .87, .89, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
-    b.subsurface_method = "BURLEY"; b.inputs["Subsurface Weight"].default_value = 1; b.inputs["Subsurface Radius"].default_value = (1, 1, 1.05); b.inputs["Subsurface Scale"].default_value = 14.
+    b.subsurface_method = "BURLEY"; b.inputs["Subsurface Weight"].default_value = 1; b.inputs["Subsurface Radius"].default_value = (1, 1, 1.05); b.inputs["Subsurface Scale"].default_value = 4.5
     # light that has wandered through the cloud: brighter heads, blue-grey creases
     at = N.new("ShaderNodeAttribute"); at.attribute_name = "deep"
     e = N.new("ShaderNodeMix"); e.data_type = "RGBA"; ln(at.outputs["Fac"], e.inputs[0]); e.inputs[6].default_value = (.012, .018, .030, 1); e.inputs[7].default_value = (.045, .050, .058, 1)
     ln(e.outputs[2], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.
     tc = N.new("ShaderNodeNewGeometry"); bump = None
-    for sc, d, w in ((.028, 9., 5.), (.11, 3., 5.)):
+    for sc, d, w in ((.022, 14., 6.), (.085, 5., 6.), (.30, 1.6, 4.)):
         q = N.new("ShaderNodeTexNoise"); q.inputs["Scale"].default_value = sc; q.inputs["Detail"].default_value = w; q.inputs["Roughness"].default_value = .55; ln(tc.outputs["Position"], q.inputs["Vector"])
-        k = N.new("ShaderNodeBump"); k.inputs["Distance"].default_value = d; k.inputs["Strength"].default_value = .55; ln(q.outputs[0], k.inputs["Height"])
+        k = N.new("ShaderNodeBump"); k.inputs["Distance"].default_value = d; k.inputs["Strength"].default_value = .8; ln(q.outputs[0], k.inputs["Height"])
         if bump:
             ln(bump.outputs[0], k.inputs["Normal"])
         bump = k
