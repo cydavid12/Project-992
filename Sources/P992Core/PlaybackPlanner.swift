@@ -90,7 +90,7 @@ public struct PlaybackPlanner: Sendable {
 
     private struct BlockKey: Hashable, Sendable { let location: String, visit: Int, block: Int }
     /// Everything a block's plan depends on besides what this planner was made with.
-    private struct PlanKey: Hashable { let block: BlockKey, loops: [String], pool: [String], policy: EventPolicy, cues: [Cue], civilStart: Double }
+    private struct PlanKey: Hashable { let block: BlockKey, loops: [String], pool: [String], policy: EventPolicy, cues: [Cue], start: Double, zone: TimeZone, begins: Int }
     /// The last few plans. They are pure results, so copies of a planner may share them.
     private final class PlanCache: @unchecked Sendable {
         private let lock = NSLock()
@@ -242,12 +242,15 @@ public struct PlaybackPlanner: Sendable {
         }
 
         // Whole seconds, so the same event is judged by the same minute on every call.
-        let civilStart = (Double(position.civilDate.dayNumber) * 86_400 + position.secondOfDay + Double(number) * blockLength - time).rounded()
+        let blockStart = (position.date.timeIntervalSince1970 + Double(number) * blockLength - time).rounded(), zone = position.timeZone
+        // On a night when the clocks change, a visit is not a whole slot and begins part way into a block. Nothing is placed
+        // before that point, so the arrival still joins an undisturbed loop.
+        let begins = manual ? 0 : max(0, Int((into - position.date.timeIntervalSince(position.slotStartDate) * rate.value).rounded()))
         let southern = WorldClock.isSouthern(latitude: catalog.location(id)?.latitude ?? 0), rareChance = EventSpec.briefRareChance[id]
         func clock(_ block: Int, _ seconds: Double) -> EventBlock.Clock {
-            let s = civilStart + (Double(block - number) * blockLength + seconds).rounded()
-            let day = (s / 86_400).rounded(.down)
-            return .init(date: CivilDate(dayNumber: Int(day)), hour: (s - day * 86_400) / 3600, southern: southern)
+            // Dated by the zone's own rules, so a clock change inside a block never moves what was planned.
+            let civil = RouteSchedule.civil(Date(timeIntervalSince1970: blockStart + (Double(block - number) * blockLength + seconds).rounded()), zone)
+            return .init(date: civil.date, hour: civil.second / 3600, southern: southern)
         }
         func random(_ name: String, _ block: Int, _ salt: Int) -> StableRandom {
             var hash = StableHash()
@@ -258,13 +261,13 @@ public struct PlaybackPlanner: Sendable {
             EventBlock.opener(pool, loops: loops, at: { clock(block, $0) }, events, random("opener", block, 0), rareChance: rareChance)
         }
         let planKey = PlanKey(block: key, loops: loops.map(\.id), pool: pool.map(\.id), policy: events, cues: cues.filter { $0.key == key },
-                              civilStart: civilStart)
+                              start: blockStart, zone: zone, begins: begins)
         let (block, plan) = cache.value(planKey) {
             let order = (0...cycles).flatMap { playOrder(count: loops.count, cycle: number * cycles + $0, locationID: id, visit: seed) }
             let block = EventBlock(rate: rate.value, loops: loops, passes: order,
                                length: loops.reduce(0) { $0 + $1.frameCount } * cycles, pool: pool, policy: events,
                                clock: { clock(number, Double($0) / rate.value) }, random: { random($0, number, $1) },
-                               opener: opener(number), nextOpener: opener(number + 1), rareChance: rareChance)
+                               opener: opener(number), nextOpener: opener(number + 1), rareChance: rareChance, begins: begins)
             var plan = block.plan()
             for cue in cues where cue.key == key { plan = block.plan(plan, cue: cue.segment, now: cue.frame) ?? plan }
             return (block, plan)

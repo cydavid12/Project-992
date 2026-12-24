@@ -37,6 +37,25 @@ public enum MenuText {
         return missing.isEmpty ? nil : "No scenes are installed yet for \(missing.joined(separator: ", "))."
     }
 
+    public struct CollectionLines: Equatable, Sendable {
+        public var title: String
+        /// One line per place that has events installed.
+        public var rows: [String]
+        public var secrets: String
+        public var isComplete: Bool
+    }
+
+    /// The collection for the menu. Nil while no event scene is installed and nothing was ever seen.
+    public static func collection(_ c: EventCollection) -> CollectionLines? {
+        guard c.total > 0 || c.seen > 0 else { return nil }
+        let rows = c.places.map { p -> String in
+            let times = p.showings == 1 ? "1 showing" : "\(p.showings) showings"
+            return "\(place(p.locationID)): \(p.seen) of \(p.total), \(times)" + (p.secretSeen ? ", secret found" : "")
+        }
+        return CollectionLines(title: c.isComplete ? "Collection complete: \(c.seen) of \(c.total) events" : "Collection: \(c.seen) of \(c.total) events",
+                               rows: rows, secrets: "Secrets: \(c.secretsSeen) of \(c.secretTotal)", isComplete: c.isComplete)
+    }
+
     /// Conditions for which this place has a loop, in the catalog's order.
     public static func conditions(at id: String, in library: PackLibrary) -> [WeatherKind] {
         let shown = Set((library.manifest(id)?.playableLoops ?? []).flatMap(\.weather))
