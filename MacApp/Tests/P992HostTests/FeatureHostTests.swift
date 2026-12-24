@@ -234,6 +234,11 @@ final class FeatureHostTests: XCTestCase {
         p.open(paused: true); XCTAssertEqual(p.close(), true)
         XCTAssertEqual(PhotoSession.name(locationID: "new-york", date: Date(timeIntervalSince1970: 1_798_121_109), zone: utc),
                        "Project 992 New York 2026-12-24 at 14.05.09")
+        var kept = PhotoSession.remember("/a.heic", display: "1", in: nil, photos: "/Support/Photos")
+        kept = PhotoSession.remember("/Support/Photos/x.png", display: "1", in: kept, photos: "/Support/Photos")
+        kept = PhotoSession.remember("/b.heic", display: "1", in: kept, photos: "/Support/Photos")
+        kept = PhotoSession.remember(nil, display: "2", in: kept, photos: "/Support/Photos")
+        XCTAssertEqual(kept, ["1": "/a.heic"])
         XCTAssertEqual(PhotoSession.name(locationID: "a/b:c", date: Date(timeIntervalSince1970: -1), zone: utc), "Project 992 abc 1969-12-31 at 23.59.59")
     }
 
@@ -258,5 +263,41 @@ final class FeatureHostTests: XCTestCase {
         saved.preferences.driveMode = .roadTrip
         s = SaverSetup(.restored(saved)); XCTAssertEqual(s.mode, .automatic)
         s = SaverSetup(.absent); XCTAssertEqual(s.mode, .automatic); XCTAssertEqual(s.look, .natural)
+    }
+}
+
+final class UniformsTests: XCTestCase {
+    /// The shader reads the same bytes: every field of `Uniforms` in Compositor.metal, in order, at the offset Metal gives it.
+    func testLayoutMatchesTheShader() throws {
+        let file = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../Shaders/Compositor.metal").standardizedFileURL
+        let body = try XCTUnwrap(String(contentsOf: file, encoding: .utf8).components(separatedBy: "struct Uniforms {").last?.components(separatedBy: "};").first)
+        let sizes = ["float": 4, "uint": 4, "float2": 8, "float4": 16]
+        var offset = 0, metal: [String: Int] = [:]
+        for line in body.split(separator: "\n").dropFirst() {
+            let words = line.split(separator: ";")[0].split(separator: " ").map(String.init)
+            guard words.count == 2, let size = sizes[words[0]] else { continue }
+            let parts = words[1].split(separator: "[")
+            offset = (offset + size - 1) / size * size
+            metal[String(parts[0])] = offset
+            offset += size * (parts.count == 2 ? Int(parts[1].dropLast())! : 1)
+        }
+        typealias U = CompositorUniforms
+        let swift: [String: Int?] = [
+            "cropOrigin": MemoryLayout<U>.offset(of: \.cropOrigin), "cropSize": MemoryLayout<U>.offset(of: \.cropSize),
+            "fitOrigin": MemoryLayout<U>.offset(of: \.fitOrigin), "fitSize": MemoryLayout<U>.offset(of: \.fitSize),
+            "sourcePixels": MemoryLayout<U>.offset(of: \.sourcePixels), "outputPixels": MemoryLayout<U>.offset(of: \.outputPixels),
+            "rainDrift": MemoryLayout<U>.offset(of: \.rainDrift), "patchOrigin": MemoryLayout<U>.offset(of: \.patchOrigin),
+            "patchSize": MemoryLayout<U>.offset(of: \.patchSize), "patchPixels": MemoryLayout<U>.offset(of: \.patchPixels),
+            "patchFeather": MemoryLayout<U>.offset(of: \.patchFeather), "exposure": MemoryLayout<U>.offset(of: \.exposure),
+            "opacity": MemoryLayout<U>.offset(of: \.opacity), "time": MemoryLayout<U>.offset(of: \.time),
+            "rainDensity": MemoryLayout<U>.offset(of: \.rainDensity), "frame": MemoryLayout<U>.offset(of: \.frame),
+            "fullRange": MemoryLayout<U>.offset(of: \.fullRange), "parallax": MemoryLayout<U>.offset(of: \.parallax),
+            "flare": MemoryLayout<U>.offset(of: \.flare), "drops": MemoryLayout<U>.offset(of: \.drops), "fog": MemoryLayout<U>.offset(of: \.fog),
+            "lookIntensity": MemoryLayout<U>.offset(of: \.lookIntensity), "dropCount": MemoryLayout<U>.offset(of: \.dropCount),
+            "lookSize": MemoryLayout<U>.offset(of: \.lookSize),
+        ]
+        XCTAssertEqual(metal, swift.compactMapValues { $0 })
+        XCTAssertEqual(metal.count, Mirror(reflecting: U()).children.count)
+        XCTAssertEqual(MemoryLayout<U>.stride, (offset + 15) / 16 * 16)
     }
 }

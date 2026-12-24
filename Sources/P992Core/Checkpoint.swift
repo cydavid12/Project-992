@@ -125,6 +125,8 @@ public struct RuntimeCheckpoint: Hashable, Codable, Sendable {
     public var eventMemory: EventMemory?
     /// Distance, visits and streaks. Nil in files written before it existed.
     public var tripLog: TripLog?
+    /// Desktop picture files that photo mode replaced, by display. Nil when it never did or they were put back.
+    public var replacedWallpapers: [String: String]?
 
     public init(installationSeed: UInt64) { self.installationSeed = installationSeed }
 

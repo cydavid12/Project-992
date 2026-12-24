@@ -149,6 +149,13 @@ public struct PhotoSession: Sendable, Equatable {
     /// - Returns: whether the drive stays paused; nil when photo mode was not open.
     public mutating func close() -> Bool? { defer { wasPaused = nil }; return wasPaused }
 
+    /// Remembers the person's own desktop picture before a photo takes its place. The first one counts: a second photo must not
+    /// make the first photo the picture to go back to.
+    public static func remember(_ current: String?, display: String, in replaced: [String: String]?, photos: String) -> [String: String]? {
+        guard let current, replaced?[display] == nil, !current.hasPrefix(photos) else { return replaced }
+        return (replaced ?? [:]).merging([display: current]) { old, _ in old }
+    }
+
     /// `Project 992 Norway 2026-12-24 at 14.05.09`, without characters that a file name cannot hold.
     public static func name(locationID: String, date: Date, zone: TimeZone) -> String {
         let local = Int((date.timeIntervalSince1970 + Double(zone.secondsFromGMT(for: date))).rounded(.down))
@@ -183,6 +190,7 @@ public struct SaverSetup: Sendable {
     public let look: Look
     public let lookIntensity: Double
     public let lensEffects: Bool
+    public let displays: DisplayContent
     public let memory: EventMemory
     public let policy: EventPolicy
 
@@ -191,7 +199,7 @@ public struct SaverSetup: Sendable {
         if case .restored(let saved) = load { c = saved }
         let p = c.preferences
         seed = c.installationSeed; weatherLock = p.weatherLock; look = p.look; lookIntensity = p.lookIntensity
-        lensEffects = p.lensEffects; memory = c.eventMemory ?? EventMemory()
+        lensEffects = p.lensEffects; displays = p.displayContent; memory = c.eventMemory ?? EventMemory()
         // A road trip moves on by itself in the wallpaper; the saver has no timer and follows the clock instead.
         mode = p.driveMode == .roadTrip ? .automatic : c.mode
         var e = EventPolicy()
