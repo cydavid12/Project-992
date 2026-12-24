@@ -498,8 +498,15 @@ def room(name, lit=.8, curtain=False, gain=1.7):
             q = k.vm("FLOOR", k.vm("ADD", k.vm("MULTIPLY", tc, (.01, *size)), seed))
             return k.n("ShaderNodeTexWhiteNoise", {"noise_dimensions": "3D"}, Vector=q).outputs[0]
         low = k.math("MULTIPLY", k.ramp(blocks((1.7, 1.1)), .45, .5, .14, .8), k.ramp(blocks((6.5, 3.4)), 0, 1, .3, 1.15))
-        lev = k.math("MULTIPLY", lev, k.mix(k.ramp(xyz[2], 1.85, 1.9), low, k.grey(1.)))
-        lev = k.math("MULTIPLY", lev, k.ramp(k.math("ABSOLUTE", k.math("SUBTRACT", xyz[2], 2.42)), .03, .10, 2.6, 1.))
+        # upper wall and ceiling, all that the street sees of most rooms: one fitting lights them and the corners stay dim
+        sq = lambda a, b: k.math("POWER", k.math("SUBTRACT", a, b), 2.)
+        ly, lx = k.math("ADD", .45, fr(23.9)), k.math("SUBTRACT", -.7, k.math("MULTIPLY", fr(51.7), 1.2))
+        far = k.math("SQRT", k.math("ADD", sq(xyz[2], 2.45), k.math("ADD", sq(xyz[1], ly), sq(xyz[0], lx))))
+        high = k.math("MULTIPLY", k.ramp(far, .1, .8, 1.7, .55), k.ramp(far, .8, 2.3, 1., .22))
+        for a, c in ((1.9, .012), (2.52, .02)):                                          # picture rail and cornice
+            high = k.math("MULTIPLY", high, k.ramp(k.math("ABSOLUTE", k.math("SUBTRACT", xyz[2], a)), c * .6, c, .35, 1.))
+        high = k.math("MULTIPLY", high, k.ramp(k.noise(tc, 2.2, 3.), .3, .7, .75, 1.15))
+        lev = k.math("MULTIPLY", lev, k.mix(k.ramp(xyz[2], 1.85, 1.9), low, high))
         alb = k.mix(k.ramp(blocks((6.5, 3.4)), .55, .6), (.62, .56, .46), k.mix(fr(63.3), (.50, .22, .12), (.16, .30, .36)))
     col = k.mix(k.ramp(fr(37.7), .62, .64), (1., .58, .24), (.72, .9, 1.))
     e = k.n("ShaderNodeEmission", Color=k.mix(1., col, alb, "MULTIPLY"), Strength=k.math("MULTIPLY", lev, gain))

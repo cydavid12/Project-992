@@ -189,7 +189,7 @@ def facade_wash():
         o.light_linking.receiver_collection = c
 
 
-def update(tail=1.0, brake=0.0, signal="red"):
+def update(tail=1.0, brake=0.0, signal="red", left=0.0, right=0.0):
     """Per frame: lamp levels 0..1 and signal colour. Also drives the LampRed material when the car library is loaded."""
     level = .22 * tail + .78 * brake
     g = bpy.data.lights.get("P992_BrakeGlow")
@@ -201,7 +201,7 @@ def update(tail=1.0, brake=0.0, signal="red"):
         e.inputs["Strength"].default_value = 26.0 * level
     try:
         import lights_mats                          # the real lamp channels; stop lamps never exceed what the sensor holds
-        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.035 * brake, plate=1.0))
+        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.035 * brake, plate=1.0, head=1.0, indicator_l=left, indicator_r=right))
     except (ImportError, KeyError):
         pass
     for o in _collection().objects:

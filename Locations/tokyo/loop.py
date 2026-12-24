@@ -432,6 +432,8 @@ class Weather(weather_fx.Weather):
         weather_fx.render_settings.apply(bpy.context.scene, self.quality)
         weather_fx.wet_road.apply_all(weather_fx.SHELTER)
         weather_fx.fog.install(bpy.context.scene, lighting.HAZE)
+        for q, g in (("rain_near", 4.5), ("rain_mid", 7.), ("rain_far", 4.5)):    # a night exposure holds the streaks that cross a lamp or a sign
+            weather_fx.rain.LAYERS[q]["gain"] = g
 
     def update(self, lf):
         st, sc = self.state, bpy.context.scene
@@ -452,7 +454,7 @@ class Weather(weather_fx.Weather):
 
 # ------------------------------------------------------------------------------------------------ the lap
 class Lap:
-    def __init__(self, track_dir, quality="final", car=None, clip="loop", precip=6.0):
+    def __init__(self, track_dir, quality="final", car=None, clip="loop", precip=9.0):
         import apply, common, car_weather, car_weather_drive
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = self.sc = bpy.context.scene
@@ -680,7 +682,8 @@ class Lap:
             o.data.energy = e * 1.25 * s_(-11., -7., y) * (1 - s_(6., 11., y)) * (1 - inside) + 1e-6
         # signals and lamps
         a, b = self.phase_a(t), self.phase_b(t)
-        lighting.update(1., float(self.c["brake"][self.c0 + 2 * f]), a)
+        ch = lambda n: float(self.c[n][self.c0 + 2 * f])
+        lighting.update(1., ch("brake"), a, ch("indicator_l"), ch("indicator_r"))
         street.set_signal(a)
         if not dep:                                        # junction B is not built for the way out
             street.set_signal(b, suffix="_B")
