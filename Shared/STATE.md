@@ -265,3 +265,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Amalfi first pictures viewed on loc/amalfi (session still working): village, sea and cliff mouth very strong, close to a photograph; weak: hillside grass patches smooth, village buildings a little clean, empty sky, guard rail shadows striped.
 - Swiss Alps second pass viewed: powder spray, snow on the car, gondolas and dirty snowbanks work well.
 - Local worker started: native screen size, compression quality, app data in packs, build script. lib/craft waits for the user. User said "keep working": the full set continues.
+
+## 23:40 UTC
+- Render tool: renders at the main display's native pixels (4K cap, --size override), 120 Mb/s at 2560x1664 (233 at 4K; was 36) chosen by measurement (snow 50.4 dB, rain 52.0 dB), clip check with re-encode, motion/sun/depth data in packs. Short self-tests pass; `full` not re-run after these edits. Finished films now about 13 GB for loops and tunnels, 15-25 GB with events.
+- Open: 5K displays and scaled macOS modes still resample; scenes should report the sun (scene.sun(f)); World/terrain* is mid-edit by the far-mountain worker and is left out of this commit.

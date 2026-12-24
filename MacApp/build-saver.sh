@@ -3,7 +3,7 @@
 #   MacApp/build-saver.sh               build and install to ~/Library/Screen Savers
 #   MacApp/build-saver.sh --no-install  leave it in cache/app
 #   MacApp/build-saver.sh --uninstall   remove it; scenes and settings stay
-# Never run on a Mac yet. It plays the scenes that are installed for the wallpaper app.
+# Never run on a Mac yet. Tools/setup-mac.sh runs it as an optional step. It plays the scenes that are installed for the wallpaper app.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(dirname "$here")"
 name="Project 992.saver"; target="$HOME/Library/Screen Savers/$name"
