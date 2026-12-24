@@ -27,15 +27,15 @@ def _eye(S, clip, track_dir, layout):
         b = {k: d[k] for k in ("x", "y")}; q = [S.sample(float(x), float(y), s_hint=None) for x, y in zip(b["x"][::15], b["y"][::15])]; near = np.array([abs(float(a["u"])) < 4. for a in q]); st = np.array([float(a["s"]) for a in q])
         st = np.where(st > S.length / 2 + 60, st - S.length, st); m = np.interp(f, f[::15], np.where(near, st, layout.T_IN + 40.))
     inside = ((m > layout.T_IN + 4) & (m < layout.T_OUT - 14)).astype(float); k = np.hanning(121); k /= k.sum(); e = np.convolve(np.pad(inside, 60, mode="edge"), k, "valid"); ev = OUT_EV + (IN_EV - OUT_EV) * e
-    if clip != "loop":                                   # towards the middle that all places share the picture sinks to plain exposure 0
-        g = f / 360. if clip == "departure" else 1 - f / 360.; g = np.clip((g - .62) / .28, 0, 1); ev = ev * (1 - g * g * (3 - 2 * g))
+    if clip != "loop":                                   # the bore has its own lamps, set for exposure 0.3
+        ev = OUT_EV + (.3 - OUT_EV) * e
     return f, ev
 
 
 class Scene:
     def __init__(self, clip, track_dir, quality, skip=()):
         _paths()
-        import apply, cave, common, layout, life, plants, road_build, sky_blender, world
+        import apply, cave, common, layout, life, plants, road_build, sky_blender, tunnel_build, world
         common.clear_scene(); self.sc = sc = bpy.context.scene; self.clip = clip
         for i, n in enumerate(("Land", "Road", "Air", "Plants", "Life")):
             c = bpy.data.collections.new("ELY_" + n); sc.collection.children.link(c); setattr(self, n.lower(), c)
@@ -45,8 +45,8 @@ class Scene:
         road_range = {"loop": (0, S.length), "departure": (layout.T_OUT - S.length, layout.T_IN - 3.), "arrival": (layout.T_OUT + 3., S.length + layout.T_IN)}[clip]
         road_build.build_road(S, quality=quality, s_range=road_range, collection=self.road)
         if lead:
-            lead.trim(S, list(self.road.all_objects), L); lead.close(self.road)
-            road_build.build_road(lead.surf, quality=quality, collection=self.road)
+            lead.trim(S, list(self.road.all_objects), L)
+            tunnel_build.build_link(lead.surf, quality=quality, collection=self.road)          # themed lining: ours, then the next place's, then the shared dark middle
         cave.parapets(self.road, S, layout.B_IN - 5, layout.B_OUT + 5)
         if not lead:
             cave.parapets(self.road, S, 86., 147., sides=(1,), name="ELY_Sill", pitch=2.6, gap=0., high=.34)

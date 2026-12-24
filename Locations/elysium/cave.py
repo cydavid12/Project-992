@@ -174,12 +174,12 @@ class Lead:
         t0 = loc(tun); keys = [[0., W], [t0 + 4, W], [t0 + 44, 0.], [L, 0.]] if out else [[0., 0.], [t0 - 44, 0.], [t0 - 4, W], [L, W]]
         lanes = [{"id": "L1", "width": keys, "dir": -1, "use": .4}, {"id": "R1", "width": W, "dir": 1, "use": .6}]
         n = max(8, round(L / 9.)); t = np.linspace(a, z, n + 1); E = np.stack([np.interp(t, m, P[:, i]) for i in range(3)], 1); Y = np.interp(t, m, yaw); off = np.full(n + 1, W / 2); road_u = np.interp(np.abs(t - m0), [0, 25], [u0, W / 2])
-        role = "link_out" if out else "link_in"; T_ = {"id": "elysium-" + role, "role": role, "lining": "rock", "lamp": "strip_warm", "handrail": True, "cables": True, "portal": "headwall", "portal_material": "Stone"}; T_["s0" if out else "s1"] = t0
+        role = "link_out" if out else "link_in"; T_ = {"id": "elysium-" + role, "role": role, "handrail": True, "cables": True, **({"to": "miami"} if out else {"from": "amalfi"})}; T_["s0" if out else "s1"] = t0
         if not out:
             T_["s0"] = 0.
         for _ in range(4):
             C = E - np.stack([np.cos(Y), np.sin(Y), 0 * Y], 1) * off[:, None]
-            seg = road.Segment({"id": "elysium-" + clip, "control_points": C.tolist(), "traffic_side": "right", "lanes": lanes, "ego_lane": "R1", "shoulder": layout.SHOULDER, "bank": 0., "speed_limit": 22.2, "surface": "asphalt_worn", "marking_style": "eu",
+            seg = road.Segment({"id": "elysium-" + clip, "location": "elysium", "control_points": C.tolist(), "traffic_side": "right", "lanes": lanes, "ego_lane": "R1", "shoulder": layout.SHOULDER, "bank": 0., "speed_limit": 22.2, "surface": "asphalt_worn", "marking_style": "eu",
                                 "drain_spacing": 0, "studs": False, "seed": 18, "edges": {"left": {"kerb": "none", "verge": 1.}, "right": {"kerb": "none", "verge": 1.}}, "tunnels": [T_]})
             self.surf = X = road.Surface(seg); ts = np.clip(t - a, 0, X.length); want = np.array([float(X.lane_center("R1", float(s))) for s in ts]); off = want + (road_u - W / 2) * (np.abs(want - W / 2) < .02)
         err = [float(np.hypot(*(np.array(X.point(float(s), float(X.lane_center("R1", float(s)))))[:2] - e[:2]))) for s, e in zip(ts, E)]; self.error = max(err); self.tun = tun; self.out = out
@@ -211,11 +211,3 @@ class Lead:
                 if me.users > 1:
                     me = ob.data = me.copy()
                 bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in hit], context="VERTS"); bm.to_mesh(me); bm.free()
-
-    def close(self, col, before=34., after=95.):
-        """Dark bore past the join, shut at its far end: no daylight may reach the middle that all places share."""
-        i = -1 if self.out else 0; p, y = self.P[i], self.yaw[i]; sg = 1. if self.out else -1.; a = np.linspace(0, np.pi, 25); u, z = 4.05 * np.cos(a), np.maximum(6.2 * np.sin(a) ** .55, -.02); u, z = np.r_[u, -4.05, 4.05], np.r_[z, -.06, -.06]; n = len(u)
-        L = after if self.out else before; t = np.linspace(0., L, 12) + .02; f, r = np.array([-np.sin(y), np.cos(y), 0]) * sg, np.array([np.cos(y), np.sin(y), 0]); V = np.concatenate([p + f * q + np.outer(u, r) + np.outer(z, [0, 0, 1]) for q in t])
-        V = np.r_[p + f * .02 + np.outer(u * 1.6, r) + np.outer(z * 1.5 - 1. * (z < 0), [0, 0, 1]), V]      # collar: covers the end ring of the lining
-        F = [(k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j) for k in range(12) for j in range(n)] + [tuple(12 * n + j for j in range(n))]
-        me = bpy.data.meshes.new("ELY_DarkEnd"); me.from_pydata(V.tolist(), [], F); ob = bpy.data.objects.new("ELY_DarkEnd", me); col.objects.link(ob); m = bpy.data.materials.new("ELY_DarkEnd"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.06, .06, .06, 1); b.inputs["Roughness"].default_value = .8; me.materials.append(m)
