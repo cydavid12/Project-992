@@ -31,6 +31,9 @@ def _path():
 def prepare(track_dir):
     _path(); import layout
     layout.tracks(track_dir)
+    import json
+    with open(os.path.join(track_dir, "spec.json"), "w") as f:
+        json.dump(layout.spec(), f)
 
 
 def _car(quality):
@@ -121,9 +124,18 @@ def _phase_of(rb, loop, start):
         rb._phase = keep
 
 
+def _drive(track_dir, clip, name):
+    import car_weather_drive as D, numpy as np
+    if name == clip:
+        return D.Drive.from_track(track_dir, clip)
+    z = np.load(os.path.join(track_dir, name + ".npz")); k = np.arange(int(z["frame"].max())); g = lambda q: np.interp(k, z["frame"], z[q]); yaw = np.interp(np.arange(-1, len(k) + 1), z["frame"], np.unwrap(z["yaw"]))
+    return D.Drive(g("v"), a=g("a"), bend=(yaw[2:] - yaw[:-2]) * 15 / np.maximum(g("v"), 1), brake=(g("brake") > .5).astype(float), rpm=g("rpm"), loop_frames=len(k))
+
+
 def build(clip, track_dir, quality, events=()):
     _path()
     import bpy, numpy as np
+    name, clip = clip, clip if clip in ("departure", "arrival") else "loop"     # a branch event drives through the loop's own world
     import tunnel_build, tunnel_mouth, car_weather, car_weather_drive
     import apply, layout as L, place, mats, road, road_build, traffic, sky_blender, buildings as B
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -181,26 +193,26 @@ def build(clip, track_dir, quality, events=()):
     far, fkit = P.far_city(col["Far"])
     # car, motion, light
     _car(quality)
-    info = apply.apply(track_dir, clip, frame0=1, running=1); cam = info["camera"]
+    info = apply.apply(track_dir, name, frame0=1, running=1); cam = info["camera"]
     lp = np.load(os.path.join(track_dir, clip + ".npz")); qy = np.interp(np.arange(360), lp["frame"], lp["y"])
     gate = int(np.argmin(abs(qy - (L.at(L.MOUTH)[1] if clip == "departure" else L.at(L.JOIN720)[1] + L.BORE - L.JOIN720)))) if clip != "loop" else 180
-    dust = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "dubai", quality=quality, mouth=gate,
+    dust = car_weather.CarWeather(bpy.data.objects["P992_Body"], _drive(track_dir, clip, name), "dubai", quality=quality, mouth=gate,
                                   layers=("film", "spray", "exhaust", "wing", "lamps", "discs")); _chase_only()
     import sky as skies
     st = skies.sky_state("dubai", L.WHEN, L.WEATHER, seed=3, north_deg=L.NORTH); st["fog"]["density_per_m"] *= .5      # high haze: thin at street level, thick towards the skyline
     sky = sky_blender.apply(sc, st, camera=cam, width=4096)
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
-    B.set_env(hour=h, grime=.55, gain=1., pixel=36 / cam.data.lens / 2560); _late_lights()
+    B.set_env(hour=h, grime=.55, gain=.6, pixel=36 / cam.data.lens / 2560); _late_lights()
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .8
     d = cam.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 6.2, 5.6
     c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 16
     c.volume_bounces = 2; c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
-    s = Scene(clip, track_dir, S, far, col, M, quality, traffic, L, cam)
+    s = Scene(name, track_dir, S, far, col, M, quality, traffic, L, cam)
     sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and not m.name.startswith(("P992_", "W992_Lining", "W992_Lamp"))])
     _few_lamps()
     s.sky, s.kits, s.dust, s.extra = sky, (fkit,), dust, []
     if events:
-        import events as ev; s.extra = ev.add(s, tuple(events), quality)
+        import dubai_events as ev; s.extra = ev.add(s, tuple(events), quality)
     gc.collect()
     return s
 
@@ -208,10 +220,13 @@ def build(clip, track_dir, quality, events=()):
 class Scene:
     def __init__(self, clip, track_dir, S, far, col, M, quality, traffic, L, cam):
         import bpy, numpy as np, random, place
+        name, clip = clip, clip if clip in ("departure", "arrival") else "loop"
         self.bpy, self.np, self.clip, self.S, self.far, self.L, self.cam = bpy, np, clip, S, far, L, cam
         self.shift = {"loop": 0, "departure": 0, "arrival": 360}[clip]      # loop frame shown by clip frame 0
+        if name != clip:
+            import dubai_events; self.shift = dubai_events.table()[name]["exitFrame"]
         lp = np.load(os.path.join(track_dir, "loop.npz")); self.lf, self.lq = lp["frame"], L.station_of(lp["y"])
-        me = np.load(os.path.join(track_dir, clip + ".npz")); self.mf, self.my, self.mx = me["frame"], me["y"], me["x"]
+        me = np.load(os.path.join(track_dir, name + ".npz")); self.mf, self.my, self.mx = me["frame"], me["y"], me["x"]
         lib = traffic.Library(collection=col["Traffic"], region="dubai", quality=quality, gain=.55); self.cars = []; rng = random.Random(9)
         for li, (u, amp, row) in enumerate(LANES):
             for i, (gap, kind) in enumerate(row):
@@ -324,7 +339,8 @@ class Scene:
         sc.view_settings.exposure = EV_OUT + (EV_IN - EV_OUT) * w
         st = self.dust.at(f)[0]                                 # the table's dust hides the silver; it thickens to the table's value in the dark, where New York takes over
         k = L.smooth((f - 250) / 90) if self.clip == "departure" else 0.
-        self.dust.set(f, state=st.with_(dust=st.dust * (.58 + .42 * float(k))))
+        air = self.dust.at(f)[1].with_(road_dust=(.13 + .10 * math.sin(6 * math.pi * t / L.FRAMES)) * (1 - w))       # puffs where the wind has laid sand, none under the roof
+        self.dust.set(f, air=air, state=st.with_(dust=st.dust * (.58 + .42 * float(k))))
         for e in self.extra:
             e.pose(f)
         self.phase.default_value = (t % L.FRAMES) / L.FRAMES
