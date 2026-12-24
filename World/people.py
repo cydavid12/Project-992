@@ -187,7 +187,7 @@ class Crowd:
         v = a["variant"]; M = _rest(v, lod); c = v["colours"]; U = body.umbrella(lod) if v["umbrella"] else None
         mute = lambda q, s: [float(x * s + (1 - s) * np.mean(q)) * .8 for x in q]
         pal = dict(Skin=c["skin"], Hair=c["hair"], Bottom=c["bottom"], Shoe=c["shoe"], Bag=c["bag"], Top=c["top"], Outer=c["outer"], Knit=mute(c["accent"], .55), Umbrella=c["umb"], Eye=(.75, .73, .70),
-                   Metal=(.35, .35, .36), Grip=(.015, .015, .015), Accent=(.024, .022, .026), Accent2=(.50, .49, .47))
+                   Metal=(.35, .35, .36), Grip=(.015, .015, .015), Accent=(.024, .022, .026), Accent2=(.020, .019, .021))
         F, mats, idx, cols, off = [], [], [], [], 0
         for P in [M] + ([U] if U else []):
             n = len(P["v"]); vc = np.ones((n, 3)) * .4; f = np.asarray(P["f"])

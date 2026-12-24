@@ -1,12 +1,32 @@
-# Sky, season and calendar API (w29) v1
+# Sky, season and calendar API (w29) v2
 
-Python 3 + numpy only, except `sky_blender.py` (needs bpy). No network, no location or calendar access. Everything is
-deterministic: same slug + local time + weather + seed gives the same sky.
+One call gives a location its light:
 
-    import sys; sys.path.insert(0, "/home/user/project-992/World")
-    import sky, season
-    st = sky.sky_state("norway", "2026-12-24T03:10", weather="clear", seed=7)   # plain JSON-safe dict
-    import sky_blender; sky_blender.apply(bpy.context.scene, st, camera=cam)    # inside Blender
+    import sys; sys.path.insert(0, "World")
+    import sky_blender
+    r = sky_blender.ready("norway", "2027-01-08T03:10", "clear", scene=scene, seed=0, north_deg=0, camera=cam)
+    sky_blender.apply_haze()          # once, after all materials exist
+    # r: world, sun, moon (lamp objects or None), haze, exposure, lamp_gain, horizon_color, irradiance, state
+
+`ready(slug, when, weather, scene, seed, north_deg, frames=1800, frame0=1, width=8192, camera, aurora_az)`. `when` is local date and time; use a whole ISO string.
+Calling it again replaces the earlier sky. Use `width=2048` for quick previews (4096 also works).
+Setup once per machine: `python3 Tools/fetch_polyhaven.py`, then `python3 World/sky_fetch.py` (six skies at 8k, about 470 MB). Without the 8k files, clouds are soft.
+Cooked files go to `cache/sky/`. The first use of a photograph takes 10 to 15 s, later calls about 1 s.
+
+**How it is built.** The clear sky is computed (Rayleigh, aerosol, ozone, multiple scattering) and carries photographed cirrus. Cloudy skies take colour and cloud from CC0
+Poly Haven photographs, turned so their glow sits on the real sun or moon, with the sun disc removed and brightness set from the almanac. The sun or moon lamp has the
+matching direction, colour and softness. Stars and Milky Way are a photograph turned by sidereal time: the density is real, the constellations are NOT in their true places.
+
+**Motion.** Cloud drift and aurora are functions of the frame and close over `frames`. Keep `frames` equal to the loop length (30 fps, 1800). They use drivers, not keys.
+
+**Haze.** `apply_haze(materials=None)` adds distance and height haze to surfaces, coloured by the sky behind them. It has no volume and no noise, and handles cut-out leaves.
+Do not also run the `Effects/fog.py` haze on the same shot (set its `beta` to 0, or skip `apply_haze` and pass it `r["horizon_color"]`). Volume materials and lamps
+are skipped automatically only when they have no Surface link; exclude signs or windows by passing your own list if they must cut through fog.
+
+**Not included.** Falling snow, falling rain and wet surfaces (Effects/). Sun shadows of moving clouds on the ground. Rainbow, lightning and meteors exist as data
+(`rainbow`, `lightning_*`, `meteor_schedule`) but are not drawn in the sky yet. The Elysium cloud sea below the road is data only (`clouds[0]`).
+
+`sky.py` and `season.py` need Python 3 + numpy only. No network, no location or calendar access. Same slug + local time + weather + seed gives the same sky.
 
 ## Conventions
 - **World frame: +Y = north, +X = east, Z up.** Azimuth is radians clockwise from north. `dir` vectors point from ground to the body.
@@ -14,7 +34,7 @@ deterministic: same slug + local time + weather + seed gives the same sky.
 - Clock = the Mac's wall clock read as the place's own local time. Never convert zones. Summer-time shift follows each place's own rule from the date.
 - Light units: luminance **kcd/m2**, illuminance **klux**, linear Rec.709. `state["exposure"]["multiplier"]` maps kcd/m2 to display-linear.
 - `sky_blender` writes a **pre-exposed** world: scene view exposure stays 0 and a radiance of 1.0 is display white.
-  Author lamps, windows and signs so they look right at night (EV `LAMP_REF_EV` = 4), then multiply their strength by `st["exposure"]["lamp_gain"]`.
+  Author lamps, windows and signs so they look right at the place's own night, then multiply their strength by `r["lamp_gain"]` (1 at night, near 0 by day).
 - Night layers (stars, moonlight, aurora, airglow) carry an artistic gain so they read on a 30 fps camera. They are not radiometric.
 
 ## Slugs
@@ -54,18 +74,11 @@ State keys: `slug when hour date weather seed north_deg band sun moon day season
 - `aurora`: `{allowed, intensity, reason}`. Allowed only in Norway/Iceland with sun below -10 degrees and enough open sky.
 - `glow[]`: light-pollution sources, already amplified by cloud.
 
-## sky_atmosphere.py / sky_clouds.py / sky_night.py (numpy)
-- `sky_atmosphere.sky_radiance(dirs, state)` clear air, kcd/m2. Rayleigh + Mie + ozone, multiple scattering, Earth's shadow.
-- `sky_clouds.apply_clouds(dirs, radiance, state, t=0, flash=[])` composites every layer. `cloud_shadow(points, state, t)` gives sun visibility 0..1 at world points;
-  use it for ground, floating islands and water alike so shadows always agree with one sun.
-- `sky_night.night_radiance(dirs, state, t=0)` stars, Milky Way, airglow, moon, light pollution, aurora. `aurora_curtains(state, t)` gives curtain geometry.
-- `sky_night.rainbow_radiance(dirs, state)`, `rainbow_profile()`.
-- `sky_atmosphere.bake_dome(state, width=2048, t=0, clouds=True)` gives an (H, W, 3) equirect, bottom row first, Blender orientation. `write_hdr(path, img)`, `preview_png(path, img, state)`.
-
-## sky_blender.py
-`apply(scene, state, camera=None, width=2048, fps=30, frames=None, clouds="nodes")` creates the world, the sun and moon lamps, animated cloud nodes,
-aurora, rainbow and lightning keys where the state allows them, all prefixed `P992_Sky_`. Calling it again replaces them.
-`clouds="baked"` puts still clouds in the dome (short or static shots). Far geometry sits 4 to 12 km out: set camera `clip_end` >= 20000.
+## sky_atmosphere.py / sky_dome.py (numpy)
+- `sky_atmosphere.sky_dome(state, dir, w, h)` clear-air radiance in kcd/m2, row 0 at -6 degrees, last row at the zenith. `irradiance(dome)`, `transmittance_to_space(state, sin_alt)`, `white_balance(kelvin)`.
+- `sky_dome.pick(state)` which photograph serves this state. `cook(state, width)` writes the lighting dome. `write_exr`, `read_hdr` are small file helpers.
+- Frame 1 and frame 1801 render identically (checked for aurora and moving cloud).
+- `sky_sheet.py` renders the preview sheet: `Tools/bl light World/sky_sheet.py -- OUTDIR [indices] [frame]`.
 
 ## season.py
 | Call | Returns |
