@@ -9,7 +9,7 @@
    "files": "Vehicle/body*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; outline error about 1% or less",
    "owner": "a30eea77808848c40",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -31,7 +31,7 @@
    "files": "Vehicle/aero*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
    "owner": "a6ed14c9b2a63e9d5",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -42,7 +42,7 @@
    "files": "Vehicle/lights*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
    "owner": "a548638a869e21b2e",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -53,7 +53,7 @@
    "files": "Vehicle/details*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; text never mirrored",
    "owner": "aac9d8404704c7599",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -64,7 +64,7 @@
    "files": "Vehicle/interior*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; nothing pokes through glass",
    "owner": "a1857429e5ef88f07",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -86,7 +86,7 @@
    "files": "Vehicle/materials*",
    "acceptance": "All contract names; metallic not plastic; no moire",
    "owner": "acbe80fe8744f9af1",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -117,7 +117,7 @@
    "files": "Locations/tokyo/set.py",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a594e3d112484d4be",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -128,7 +128,7 @@
    "files": "Effects Locations/tokyo/{lighting,weather_fx}.py",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "af22459c0572aa1a6",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {
@@ -191,7 +191,7 @@
    "files": "World/road* World/tunnel*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a9ec5903a0d69dc4d",
-   "status": "running",
+   "status": "paused",
    "evidence": ""
   },
   {

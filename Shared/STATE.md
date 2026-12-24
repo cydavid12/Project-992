@@ -15,12 +15,14 @@
 - Rendering: 4 CPU cores, no GPU. heavy=1 slot, light=3, bg=1. Mac target cannot be compiled or tested here.
 - Token policy: no premature work behind gates; smaller models for lookup tasks; short structured results; no duplicate reviews.
 
-## Waves (status in tasks.json)
-1. Car w01-w08 and the Tokyo set w09. 2. As each finishes, start by priority: w10, w23, w11, w30, w22, w12, then World libraries, then location packs, then w31/w32.
-Resume a paused worker with SendMessage to its owner ID; its files on disk are its progress.
+## Execution mode (user, 2026-12-24): NO swarm, never exhaust usage, maximum quality
+- One fresh worker at a time with a narrow brief; two only when both are short. Coordinator renders and judges between steps.
+- Budget: `python3 Tools/usage.py <window start>`; 18M weighted per 5-hour window (limit was hit near 30M). Over budget: save, stop, wait for the scheduled check.
+- Never resume old agents: their contexts reached 200-400k tokens, so each call costs far more. Start fresh from files; retire a worker at about 120k context.
+- Order: body refit -> car assembly fixes -> approval renders -> Tokyo -> roads -> Swift core -> Mac app -> World libraries -> locations.
 
 ## Efficiency lessons
-- 2026-12-24: 48 concurrent agents emptied a 5-hour window in about 10 minutes with no car body built. Run about 9, critical path first.
+- 2026-12-24: 48 concurrent agents emptied a 5-hour window in about 10 minutes with no car body built. Nine agents emptied the next window in 80 minutes.
 - Car-teardown workflow retired: w01 already triangulated the curves in Vehicle/body_interface.json. Location research resumes per place only when that place is being built.
 - Never message a stopped agent just to inform it: that wakes it and spends tokens.
 

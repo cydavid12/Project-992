@@ -47,7 +47,7 @@ class Mesh:
             self.add(P, uv, q[keep], mat, attrs, normals)
         else:
             names = np.array(mat)
-            order = list(dict.fromkeys(mat))
+            order = list(dict.fromkeys(names.ravel().tolist()))
             b = self.add(P, uv, [], "", attrs, normals)
             for m in order:
                 sel = keep & (np.broadcast_to(names, keep.shape) == m)
@@ -293,6 +293,9 @@ def road_chunk(surf, a, b, lod=0):
     base = SURF_MAT.get(surf.seg.surface, "AsphaltWorn")
     mats = [{"gutter": "Gutter", "kerb": "Kerb", "path": "Path", "verge": "Verge", "median": base,
              "cycle": "AsphaltDark"}.get(z, base) for z in zone]
+    hard = surf.bridge_mask(mid) | surf.tunnel_mask(mid)    # no soil on decks or in bores
+    mats = np.array([mats] * len(mid), object)
+    mats[np.ix_(hard, [j for j, z in enumerate(zone) if z == "verge"])] = "Path"
     m = Mesh()
     N = surf.normal_su(S[:, None], U, patches=False)
     D = surf.dist(S)
@@ -303,7 +306,7 @@ def road_chunk(surf, a, b, lod=0):
         o[:, 2] = e[:, 2] - SKIRT[1]
         q = np.stack([o, e], 1) if sg < 0 else np.stack([e, o], 1)
         uu = np.stack([U[:, j] + sg * .57, U[:, j]] if sg < 0 else [U[:, j], U[:, j] + .57], 1)
-        m.grid(q, np.stack([uu, np.stack([D, D], 1)], -1), mats[j])
+        m.grid(q, np.stack([uu, np.stack([D, D], 1)], -1), mats[:, j][:, None])
     out = dict(road=m, grid=g, drains=Mesh(), joints=Mesh())
     for side, s in drains:
         _grate(surf, g, side, s, out["drains"])
@@ -735,7 +738,7 @@ def barrier(surf, b, a0, a1, m, inst, lod=0):
         sg, u_of = 1, lambda s: surf.c.lerp((q["L"] + q["R"]) / 2, s) + b.get("offset", 0.0)
     else:
         sg = 1 if side == "right" else -1
-        cum = surf.side_t[side]["cum"][3]
+        cum = surf.side_t[side]["cum"][4 if b.get("at") == "path" else 3]
         u_of = lambda s: sg * (surf.c.lerp(cum, s) + b.get("offset", .35))
     S = stations(surf, s0, s1, min(lod + 1, 2))
     B0, B1 = b.get("s0", 0), b.get("s1", surf.length)

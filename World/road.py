@@ -513,6 +513,9 @@ class Surface:
                     v.setdefault("_tp", np.full(len(S), TUNNEL_SIDE["path"]))
                     v["_tp"] = np.where(m, tp, v["_tp"])
             tp = v.pop("_tp", None)
+            for b in seg.bridges:                           # decks carry a narrow rail strip instead of a verge
+                q = smooth((np.minimum(S - b["s0"], b["s1"] - S) + 5) / 4)
+                v["verge"] = v["verge"] * (1 - q) + .45 * q
             for n, x in TUNNEL_SIDE.items():
                 x = tp if n == "path" and tp is not None else x
                 v[n] = v[n] * (1 - tw) + x * tw
