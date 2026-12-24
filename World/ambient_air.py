@@ -133,18 +133,18 @@ def _plume_material(name, color, density, aniso, absorb=0.):
     dx = x - P["bend"] * h * (h / P["top"] + .02) ** .25; k = r ** -1.0
     n = drift(t, combine(t, sd * 37.0 + dx, z, y + sd * 91.0), 1.0, 4., .62)                               # carried up the plume
     big = drift(t, combine(t, sd * 11.0 + dx * .3, z * 1.0, y * .3), .33, 1., .5)
-    wx = dx + (big - .5) * r * 1.6; q = (wx * wx + y * y) * k * k; body = (1.0 - q.sqrt() + (n - .5) * 1.7).smooth(.12, .75)
-    life = (1.0 - (h / P["top"]).smooth(.25, 1.)) * z.smooth(0., .05) * ((P["r0"] * k) ** 1.3)
+    wx, wy = dx + (big - .5) * (r - P["r0"] * .6) * 3.4, y + (n - .5) * r * 1.5; q = (wx * wx + wy * wy) * k * k; body = (-(q * 1.9)).exp() * n.smooth(.34, .74) * big.smooth(.22, .62)
+    life = (1.0 - (h / P["top"]).smooth(.10, .95)) * z.smooth(0., .05) * ((P["r0"] * k) ** 1.55)
     v = node(t, "ShaderNodeVolumePrincipled", ("Color", color), ("Density", body * life * P["amount"] * density), ("Anisotropy", aniso)); out = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(v.outputs[0], out.inputs["Volume"]); return m
 
 
 class _Plumes:
-    LOOK = dict(smoke=((.80, .80, .82), 3., .25), steam=((.97, .98, 1.), 5., .35), breath=((.97, .98, 1.), 7., .4))
+    LOOK = dict(smoke=((.80, .80, .82), 9., .25), steam=((.97, .98, 1.), 13., .35), breath=((.97, .98, 1.), 16., .4))
 
     def __init__(self, A, kind, at, r0, grow, top, rise, amount, pulse=None, seed=0):
         import bpy
         g = rng(seed, 51); c, d, an = self.LOOK[kind]; self.m = _plume_material(kind.capitalize(), c, d, an); self.A, self.rise, self.obs, self.mats, self.pulse = A, rise, [], [self.m], pulse; self.g = []
-        U = float(np.linalg.norm(A.air[:2])); bend = U / rise
+        U = .62 * float(np.linalg.norm(A.air[:2])); bend = U / rise
         for p in np.atleast_2d(np.asarray(at, float)):
             f = g.uniform(.8, 1.25); T, R = top * f, r0 * g.uniform(.85, 1.2); e = R + grow * T; lo, hi = np.array([-e * 1.5, -e * 1.5, 0]), np.array([bend * T * 1.02 + e * 1.5, e * 1.5, T]); v, q = box((lo + hi) / 2, hi - lo)
             fx = Fixed(kind.capitalize(), v, q, A.col, [self.m]); o = fx.obs[0]; o.location = p; o.rotation_euler = (0, 0, A.wind.heading + g.uniform(-.12, .12)); ph = g.random()
@@ -165,13 +165,13 @@ class _Plumes:
 @effect("chimney", "air")
 class Chimney(_Plumes):
     """Wood smoke from chimneys, leaning with the wind. at = chimney tops."""
-    def __init__(self, A, at, top=16., rise=1.6, amount=.55, seed=0): super().__init__(A, "smoke", at, .16, .13, top, rise, amount, seed=seed)
+    def __init__(self, A, at, top=16., rise=1.6, amount=.55, seed=0): super().__init__(A, "smoke", at, .16, .22, top, rise, amount, seed=seed)
 
 
 @effect("steam", "air")
 class Steam(_Plumes):
     """Steam from street vents, kitchens or hot springs. at = openings, radius in m."""
-    def __init__(self, A, at, radius=.30, top=4.5, rise=1.5, amount=.8, seed=0): super().__init__(A, "steam", at, radius, .20, top, rise, amount, seed=seed)
+    def __init__(self, A, at, radius=.30, top=4.5, rise=1.5, amount=.8, seed=0): super().__init__(A, "steam", at, radius, .38, top, rise, amount, seed=seed)
 
 
 @effect("breath", "air")

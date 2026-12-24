@@ -221,7 +221,7 @@ class Cables:
 class Puddles:
     """Standing water with wind ripples, rings and a sheet of drops when the Porsche's wheels go through. rows of x, y, z, radius along, radius across, yaw."""
 
-    def __init__(self, A, rows, drops=320, seed=0):
+    def __init__(self, A, rows, drops=1800, seed=0):
         from nodes import S, xyz, value
         import bpy
         g = rng(seed, 79); self.A, self.r = A, np.atleast_2d(np.asarray(rows, float)); self.obs, self.mats, self.hit = [], [], []; m, t = material("Puddle")
@@ -241,8 +241,8 @@ class Puddles:
         self.per = len(f.obs); on = [i for i, h in enumerate(self.hit) if h[1] > .05]; self.d = None
         if on and drops:
             I = np.repeat(on, drops); n = len(I); G = g.random((n, 6)); H = [self.hit[i] for i in I]; self.tp, e, d, v = (np.array([h[k] for h in H]) for k in range(4)); u = np.stack([h[4] for h in H]); lat = np.stack([u[:, 1], -u[:, 0], 0 * d], 1)
-            side = np.where(G[:, 0] < .5, 1., -1.); R = self.r[I]; self.p = R[:, :3] + u * ((G[:, 1:2] - .5) * 1.4 * R[:, 3:4]) + lat * (side * .16)[:, None]; self.tp = self.tp + ((G[:, 1] - .5) * 1.4 * R[:, 3]) / v - 1.2 / v; sp = e * (1.2 + 3.2 * G[:, 2] ** .7); el = .25 + .75 * G[:, 3]
-            self.vel = lat * (side * sp * np.cos(el))[:, None] + u * (v * (.10 + .22 * G[:, 4]))[:, None]; self.vel[:, 2] = sp * np.sin(el); self.s = .0035 + .010 * G[:, 5] ** 3; wm, wt = material("Drops")
+            side = np.where(G[:, 0] < .5, 1., -1.); R = self.r[I]; self.p = R[:, :3] + u * ((G[:, 1:2] - .5) * 1.4 * R[:, 3:4]) + lat * (side * .16)[:, None]; self.tp = self.tp + ((G[:, 1] - .5) * 1.4 * R[:, 3]) / v - 1.2 / v; sp = e * (.8 + 3.6 * G[:, 2]); el = .25 + .75 * G[:, 3]
+            self.vel = lat * (side * sp * np.cos(el))[:, None] + u * (v * (.10 + .22 * G[:, 4]))[:, None]; self.vel[:, 2] = sp * np.sin(el); self.s = .0035 + .017 * G[:, 5] ** 4; wm, wt = material("Drops")
             if wt: surface(wt, node(wt, "ShaderNodeMixShader", (0, .55), (1, pbr(wt, (.75, .78, .80), .08, IOR=1.333, Specular_IOR_Level=.8)), (2, node(wt, "ShaderNodeBsdfTranslucent", (0, (.8, .84, .88))).outputs[0])).outputs[0])
             self.d = Swarm("Drops", [ball(.5, 1)], np.zeros(n, int), self.state, A.col, wm, copies=A.copies); self.obs += self.d.obs; self.mats.append(wm)
 

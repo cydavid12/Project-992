@@ -27,7 +27,7 @@ def _glow_mat(name, look):
 class _Quads:
     """Lit panes in one mesh; lum(t) gives the brightness of each. rows of x, y, z (centre), yaw (front faces local -Y), width, height."""
 
-    def __init__(self, A, name, rows, colors, look, lum, off=.02, moving=None, seed=0):
+    def __init__(self, A, name, rows, colors, look, lum, off=.002, moving=None, seed=0):
         self.r = np.atleast_2d(np.asarray(rows, float)); n = len(self.r); self.A, self.lum, self.moving = A, lum, moving; c = np.array([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]); self.c, self.off = c, off
         self.f = Fixed(name, self._v(self.r), np.arange(4 * n).reshape(-1, 4), A.col, [_glow_mat(name, look)], A.copies, uv=np.tile(c + .5, (n, 1)), color=np.repeat(np.broadcast_to(np.asarray(colors, float), (n, 3)), 4, 0), lum=0., seed=np.repeat(rng(seed, 8).random(n), 4))
         self.obs, self.mats = self.f.obs, list(self.f.me.materials)
@@ -48,7 +48,7 @@ LAMPS = np.array([(1., .62, .30), (1., .68, .38), (1., .78, .55), (.92, .95, 1.)
 class Windows(_Quads):
     """Windows whose light goes on or off: at night a few people come and go. lit = share alight, busy = share that changes once in the minute (and back)."""
 
-    def __init__(self, A, rows, lit=.45, busy=.10, strength=2.2, shops=False, seed=0):
+    def __init__(self, A, rows, lit=.45, busy=.10, strength=1.0, shops=False, seed=0):
         n = len(np.atleast_2d(rows)); g = rng(seed, 81); on = g.random(n) < lit; ch = g.random(n) < busy; t0, d = g.uniform(0, LOOP, n), g.uniform(9, 45, n); b = strength * A.gain * g.lognormal(0, .35, n); warm = LAMPS[g.integers(0, 3 if not shops else 4, n)]; stutter = g.random(n) < .25
 
         def lum(t):
@@ -253,3 +253,17 @@ def panes(at, yaw, width, height, w=1.4, h=1.5, dx=3., dz=3.2, base=3., keep=.6,
     """Rows for windows, television and glints on a flat facade: centre of its foot, yaw (front faces local -Y), size of the facade."""
     g = rng(seed, 87); X, Z = np.meshgrid(np.arange(-width / 2 + dx / 2, width / 2, dx), np.arange(base + h / 2, height - h / 2, dz)); m = g.random(X.shape) < keep; X, Z = X[m], Z[m]; c, s = math.cos(yaw), math.sin(yaw)
     return np.stack([at[0] + X * c, at[1] + X * s, at[2] + Z, 0 * X + yaw, 0 * X + w, 0 * X + h], 1)
+
+
+def panes_of(kit, near, reach=40., share=.3, lod=1, seed=0):
+    """Rows that sit exactly on the glass of real windows of a buildings.Kit: a random share of those within `reach` m of the point near. They stay behind the glazing bars."""
+    g, out = rng(seed, 88), []
+    for b in kit.buildings:
+        for name, lv, kw, pos, yaw, use in b.places:
+            if name != "window" or lv > lod: continue
+            k = dict(kw)
+            if k.get("kind") in ("arched", "pointed", "segmental") or k.get("shutters") or g.random() > share: continue
+            p, y = b.world(pos, yaw)
+            if math.dist(p, near) > reach: continue
+            w, h, d = k.get("w", 1.), k.get("h", 1.6), k.get("reveal", .16) + .046; out.append((p[0] - math.sin(y) * d, p[1] + math.cos(y) * d, p[2] + h / 2, y, w - .10, h - .10))
+    return np.array(out).reshape(-1, 6)

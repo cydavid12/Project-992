@@ -54,7 +54,7 @@ class Skids(_Decal):
         m, t = material("Skid")
         if t:
             x, y, _ = _uv(t); q, e = attr(t, "seed")[0], attr(t, "end")[0]; rib = ((y * 31.4)._op("SINE") * .5 + .5).smooth(.05, .5) * .45 + .55; n = _worldnoise(t, 70., 3., .7); big = _worldnoise(t, 1.6, 3.); a = e.smooth(0, .55) * rib * n.smooth(.30, .62) * (big.smooth(.25, .6) * .6 + .4) * (y.smooth(0, .12) * (1.0 - y.smooth(.88, 1.))) * (q * .6 + .4) * strength
-            surface(t, pbr(t, (.012, .012, .013), .55), a.sat())
+            surface(t, pbr(t, (.012, .012, .013), .8, Specular_IOR_Level=.15), a.sat())
         super().__init__(A, surf, "Skid", P, m)
 
 
@@ -67,7 +67,7 @@ class Oil:
         m, t = material("Oil")
         if t:
             from nodes import noise, combine
-            x, y, _ = _uv(t); q = attr(t, "seed")[0]; nn = noise(t, combine(t, x * 1.4 + q * 90, y * 1.4, q * 33), 1.3, 4., .6); a = (1.0 - (x * x + y * y).sqrt() + (nn - .5) * 1.1).smooth(.22, .62) * (q * .65 + .35) * strength; surface(t, pbr(t, (.010, .010, .011), .30, Specular_IOR_Level=.45), a.sat())
+            x, y, _ = _uv(t); q = attr(t, "seed")[0]; nn = noise(t, combine(t, x * 1.4 + q * 90, y * 1.4, q * 33), 1.3, 4., .6); a = (1.0 - (x * x + y * y).sqrt() + (nn - .5) * 1.1).smooth(.22, .62) * (q * .65 + .35) * strength; surface(t, pbr(t, (.010, .010, .011), .75, Specular_IOR_Level=.12), a.sat())
         f = Fixed("Oil", V, np.arange(4 * n).reshape(-1, 4), A.col, [m], A.copies, uv=np.tile(c, (n, 1)), seed=np.repeat(g.random(n), 4)); self.obs, self.mats = f.obs, [m]; [setattr(o, "visible_shadow", False) for o in self.obs]
 
     def pose(self, t):
@@ -87,7 +87,7 @@ class Seams(_Decal):
             if len(s) > 3 and s.min() > s0 and s.max() < s1: P.append((s, u, w, sd))
         m, t = material("Seam")
         if t:
-            x, y, _ = _uv(t); n = _worldnoise(t, 26., 3.); a = (1.0 - ((y - .5).abs() * 2.0 + (n - .5) * .7).smooth(.70, .86)) * attr(t, "end")[0].smooth(0, .02); surface(t, pbr(t, (.011, .011, .012), n * .25 + .24), a)
+            x, y, _ = _uv(t); n = _worldnoise(t, 26., 3.); a = (1.0 - ((y - .5).abs() * 2.0 + (n - .5) * .7).smooth(.70, .86)) * attr(t, "end")[0].smooth(0, .02); surface(t, pbr(t, (.011, .011, .012), n * .25 + .60, Specular_IOR_Level=.3), a)
         super().__init__(A, surf, "Seam", P, m, .005)
 
 
@@ -120,7 +120,7 @@ class Covers:
                     if rr < r * .93: q = box(c, (.030, .013, .004)); parts.append(((((q[0] - c) @ rz(np.array(an + (k % 2) * .8)).T) + c, q[1]), 0))
             for (v, fc), k in parts: P.append((v @ B.T + o, fc)); mi += [k] * len(fc)
         iron, t = material("CastIron")
-        if t: n = _worldnoise(t, 30., 5.); surface(t, node(t, "ShaderNodeBsdfPrincipled", ("Base Color", (.060, .054, .050)), ("Metallic", .8), ("Roughness", n * .35 + .28)).outputs[0])
+        if t: n = _worldnoise(t, 30., 5.); surface(t, node(t, "ShaderNodeBsdfPrincipled", ("Base Color", (.030, .028, .026)), ("Metallic", .25), ("Roughness", n * .30 + .50)).outputs[0])
         patch, t = material("CoverPatch")
         if t: n = _worldnoise(t, 160., 3., .8); surface(t, pbr(t, (.030, .030, .031), .85), n.smooth(.2, .5))
         V, F = join(P); fx = Fixed("Cover", V, F, A.col, [iron, patch, plain("CoverGap", (.006, .006, .006), .9)], A.copies, mi=mi); self.obs, self.mats, self.rows = fx.obs, list(fx.me.materials), rows
