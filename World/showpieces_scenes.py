@@ -202,7 +202,7 @@ def moon(sc, cam, sky):
 
 
 SCENES.update({
-    "hotel_wave": dict(set=hotels, slug="miami", when="2027-03-10T19:05", wx="clear", north=200., t=(1., 3., 4.6, 6.6, 9., 14.), crop=(0., .62, .25, .87), tilt=3, pan=.10, key=3),
+    "hotel_wave": dict(set=hotels, slug="miami", when="2027-03-10T19:05", wx="clear", north=200., t=(0., 3., 4.6, 6.6, 9., 14.), crop=(0., .62, .25, .87), tilt=3, pan=.10, key=3),
     "heat_lightning": dict(set=heat, slug="miami", when="2027-08-10T22:30", wx="clear", t=(0.0, 1.8, 4.72, 8.52, 11.13, 13.12), crop=(.18, .90, .32, .80), tilt=5),
     "boat_aground": dict(set=aground, slug="miami", when="2027-05-10T10:30", wx="clear", north=300., t=(2.6, 4.0, 4.7, 5.6, 7.5, 14.), crop=(.30, .76, .33, .56), tilt=2, key=1),
     "powder_slide": dict(set=powder, slug="swiss-alps", when="2027-02-10T10:40", wx="clear", north=62., t=(0., 3., 6., 10., 14., 19.), crop=(.34, .82, .46, .86), tilt=7),

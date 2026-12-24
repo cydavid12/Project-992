@@ -8,7 +8,7 @@ e.pose(frame)              # before EVERY rendered frame; 30 fps, frame 1 = 0 s,
 e.T, e.space, e.view, e.rest
 ```
 Local frame: +Y away from the viewer, +X right, z = 0 ground; `heading` counter-clockwise. The event faces -Y. `space` = x0, x1, y0, y1, z1 in metres to keep free.
-Create events AFTER `sky_blender.apply_haze()` only if their solid parts should stay unhazed; normally create them BEFORE it. Volumes, sprays and lights are never hazed.
+Create events before `sky_blender.apply_haze()`, so their solid parts get the haze. Volumes, sprays and lights are never hazed.
 Set `cam.data.clip_end` to 90000 for the sky events, `cycles.volume_bounces` 2 and `transparent_max_bounces` 48. Smoke grids go to `P992_SHOWPIECE_CACHE` (default: temp folder).
 
 | Event | s | Best distance | Options | Outside the event |
@@ -28,7 +28,7 @@ Set `cam.data.clip_end` to 90000 for the sky events, `cycles.volume_bounces` 2 a
 | `geyser_burst` iceland | 16 | 95 m | `tall`, `wind`, `pool` | still pool |
 | `calving_glacier` iceland | 20 | 420 m | `front`, `water`; `wave(x, y, t)` for your own water | the scar and floating ice STAY |
 | `ice_cave` iceland | 16 | 55 m | `wide`, `high`, `deep`, `snout` | cave with a faint blue |
-| `hotel_wave` miami | 14 | street | `fronts=[(x, y, yaw, width, height)]`, `mode="surge"` | fronts STAY lit (`surge`: 45 % before and after) |
+| `hotel_wave` miami | 14 | street | `fronts=[(x, y, yaw, width, height)]`, `mode="surge"`, `building_neon`; create after `Kit.build` | fronts STAY lit (`surge`: 45 % before and after) |
 | `heat_lightning` miami | 16 | 45 km | `hold`, `density` | nothing |
 | `boat_aground` miami | 16 | 110 m | `boat=` own root (+Y ahead), `bar` | the boat STAYS on the bar |
 | `powder_slide` swiss-alps | 20 | 1.7 km | `ground(x, y)`, `run` | nothing |
@@ -41,4 +41,11 @@ Set `cam.data.clip_end` to 90000 for the sky events, `cycles.volume_bounces` 2 a
 | `second_moon` elysium | 20 | sky | `az`, `alt`, `size`, `sun_dir` | nothing |
 
 STAY = the base loop must show that state afterwards, or the clip must end while the place is out of sight.
-All flashes are soft pulses with at least 0.5 s between them.
+Flashes are smooth pulses, not strobes; the repeating ones (arcs, heat lightning) start at least 0.9 s apart.
+
+## Report
+**Works:** 27 events, all seen as strips in small test sets. Checks pass: the same frame gives the same state whatever came before; leftovers after the end are listed above.
+**Cost** (360 px strips, 14 samples, 1 thread): 4-42 s a frame, peak 0.5-1.4 GB with the test set; build under 4 s.
+**Weak:** forest pulse looks flat and very green; floating rock is plain; heat-lightning clouds are lumpy; sandstorm fades in rather than arriving; glacier blocks are angular; upward flow shows only in motion, not in stills; tall fountain jet is thin; some hotel lamps are lit before the wave; bobsleigh is small beyond 40 m; pool terrace is flat.
+**Never checked:** moving playback, real location scenes, full resolution, real supercars in the drift meet, distances nearer than those listed, `surge` mode, `hold`, `boat=`, reflections in a location's own water.
+**Not built:** the ghost tram (`lib/craft` has `tram(ghost=)`), rocket glow and longship (craft); people at the drift meet; boat crew movement; sound cues.

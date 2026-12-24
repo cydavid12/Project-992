@@ -17,7 +17,7 @@ class HotelWave(F.Event):
     T, space, view, rest = 14., (-9, 9, 0, 200, 14), 60., "dark tubes before, LIT afterwards (mode='surge': lit at 45 % before and after)"
     PAL = ((1., .16, .50), (.08, .80, .95), (1., .45, .10), (.45, .30, 1.), (.15, .95, .55), (1., .22, .16))
 
-    def build(self, fronts=(), mode="dusk", floor_h=3.4, speed=17., first=1.5):
+    def build(self, fronts=(), mode="dusk", floor_h=3.4, speed=17., first=1.5, building_neon=True):
         g = K.rng(self.seed, 1); self.mode = mode; self.f = []; mats = [F.light_mat(f"HotelTube{i}", c, tuple(.3 + .3 * q for q in c), 13.) for i, c in enumerate(self.PAL)]; order = sorted(range(len(fronts)), key=lambda i: fronts[i][1]); last = -1
         for i in order:
             x, y, yaw, w, h = fronts[i]; c = int(g.integers(0, 6)); c = (c + 1) % 6 if c == last else c; last = c; e = (c + int(g.integers(2, 5))) % 6; rows = []; nf = max(int((h - 1.) / floor_h), 1)
@@ -25,11 +25,22 @@ class HotelWave(F.Event):
                 z = min(4.05 + k * floor_h, h - .25); m = K.Mesh(); q = .62 if k < nf else .10; m.tube([(-w * .47, -.05, z), (-w * .455, -q, z), (w * .455, -q, z), (w * .47, -.05, z)], .024, "T", 8); m.tube([(-w * .455, -q, z + .13), (w * .455, -q, z + .13)], .018, "T", 8) if k == nf else None; rows.append((F.mesh_ob(f"hotel{i}_{k}", m, dict(T=mats[c]), self.root, self.col), y / speed + first + .16 * k))
             m = K.Mesh(); [m.tube([(s * .42, -1.05, 4.6), (s * .42, -1.05, h + 1.3)], .024, "T", 8) for s in (-1, 1)]; m.tube([(-.42, -1.05, h + 1.3), (-.2, -1.05, h + 1.62), (.2, -1.05, h + 1.62), (.42, -1.05, h + 1.3)], .024, "T", 8); rows.append((F.mesh_ob(f"hotel{i}_fin", m, dict(T=mats[e]), self.root, self.col), y / speed + first + .16 * (nf + 2))); T = TR((x, y, 0), (0, 0, yaw)); [self.put(o, T) for o, _ in rows]; p = T @ np.array([0, -2.6, .5, 1.]); q = T @ np.array([0, 0, h * .8, 1.]); L = F.lamp(f"hotel{i}", "AREA", self.root, self.col, self.PAL[c], w * .55, 0, tuple(p[:3]), tuple(q[:3])); L.data.shape = "RECTANGLE"; L.data.size_y = .3; p2 = T @ np.array([0, -1.1, 4.0, 1.]); L2 = F.lamp(f"hotelb{i}", "AREA", self.root, self.col, self.PAL[c], w * .5, 0, tuple(p2[:3]), tuple((T @ np.array([0, -3., 0, 1.]))[:3])); self.f.append((rows, (L, L2), y / speed + first + .3))
 
+        self.ctl = None
+        if mode == "dusk" and building_neon:                 # the building kit's own tubes wait for the wave too
+            self.ctl = F.X.obj("SHOW_hotel_clock", None, None, self.col); [self.gate(q, speed, first) for q in bpy.data.materials if q.node_tree and "neon" in q.name.lower()]
+
+    def gate(self, m, speed, first):
+        """Dark glass until the wave reaches the point's place along the street. Call after Kit.build and before apply_haze."""
+        t = m.node_tree; o = t.get_output_node("CYCLES") or t.get_output_node("ALL"); old = o.inputs["Surface"].links[0].from_socket; N = F.X._N.__new__(F.X._N); N.t = t; k = t.nodes.new("ShaderNodeValue"); f = k.outputs[0].driver_add("default_value").driver; f.type = "SCRIPTED"; v = f.variables.new(); v.name = "c"; v.targets[0].id = self.ctl; v.targets[0].data_path = "location.x"; f.expression = "c"
+        y = N("VectorMath", _out="Value", _set=dict(operation="DOT_PRODUCT"), i0=N("VectorMath", _set=dict(operation="SUBTRACT"), i0=N("NewGeometry", _out="Position"), i1=tuple(float(q) for q in self.M[:3, 3])), i1=tuple(float(q) for q in self.M[:3, 1])); a = N.m("SUBTRACT", N.m("SUBTRACT", k.outputs[0], first), N.m("MULTIPLY", y, 1 / speed)); t.links.new(N("MixShader", Fac=N.ramp(a, .1, 1.3), i1=N("BsdfPrincipled", Base_Color=(.35, .36, .37), Roughness=.15), i2=old), o.inputs["Surface"])
+
     def level(self, a):
         """Tube gain `a` seconds after its switch: one catch, a short dip, then a warm-up over two seconds."""
         v = float(.45 * window(a, 0, .06, .10, .24) + smooth(.34, .46, a) * (.62 + .38 * smooth(.5, 2.6, a))); return v if self.mode == "dusk" else .45 + .55 * float(window(a, 0, .7, 1.6, 4.2))
 
     def at(self, t):
+        if self.ctl:
+            self.ctl.location.x = t; self.ctl.update_tag()
         for rows, L, b in self.f:
             for o, c in rows:
                 self.lit(o, self.level(t - c) * self.gain)

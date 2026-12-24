@@ -275,7 +275,7 @@ class ElevatedSparks(F.Event):
             x = self.head(t) - self.CAR * (i + .5); self.put(o, TR((x, 0, self.z + .02), (.004 * math.sin(t * 5 + i), 0, 0))); o.hide_render = bool(abs(x) > 70); [setattr(k, "hide_render", o.hide_render) for k in o.children]
         if self.cars:
             self.hl.location = (self.head(t) + .2, 0, self.z + 1.6); self.hl.rotation_euler = (math.radians(86), 0, -math.pi / 2); self.hl.hide_render = bool(abs(self.head(t)) > 70)
-        f = self.flash(t); x = self.JOINT + self.SPEED * float(np.clip(min((t - b for b in self.tb if t >= b), default=0.), 0, .5)); self.arc.location = (x, -1.75, self.z + .45); self.arc.data.energy = 9000 * f * self.gain; g = spark_ribbons(self.sp[0], self.sp[1], self.sp[2], t, self.sp[3], 2.6 * self.gain)
+        f = self.flash(t); x = self.JOINT + self.SPEED * float(np.clip(min((t - b for b in self.tb if t >= b), default=0.), 0, .5)); self.arc.location = (x, -1.75, self.z + .45); self.arc.data.energy = 9000 * f * self.gain; g = spark_ribbons(self.sp[0], self.sp[1], self.sp[2], t, self.sp[3], 1.5 * self.gain, shutter=1 / 30.)
         if f > .01:
             s = np.linspace(-1, 1, 9); g += [(np.stack([x + s * .22, np.full(9, -1.5), self.z + .42 + .05 * np.cos(s * 9 + t * 60)], -1)[None], np.full((1, 9, 3), 60 * f * self.gain) * [.8, .9, 1.], np.full((1, 9), .07)), (np.stack([x + s * 1.5, np.full(9, -1.6), np.full(9, self.z + .42)], -1)[None], (np.array([.55, .72, 1.]) * (1.1 * f * self.gain * np.cos(s * 1.57) ** 2)[:, None])[None], np.full((1, 9), 1.3))]
         self.draw(self.rib, g); self.fume.pose(t, self.frame)
