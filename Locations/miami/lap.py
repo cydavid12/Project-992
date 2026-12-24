@@ -121,7 +121,7 @@ def export(out):
     def prof(sg, base, fade):
         a = path.at(base + sg * d); w = 1 - ease(fade, fade + 35, d); held = ease(0, 40, d)
         return [dict(kappa=np.c_[d, a["kappa"] * w * held].tolist(), grade=np.c_[d, a["grade"] * w * held].tolist())]
-    sp["tunnel"] = dict(departure=prof(1, s0, MOUTH + 55)[0], arrival=prof(-1, s1, s1 - EXIT + 55)[0])
+    sp["tunnel"] = dict(departure=prof(1, s0, MOUTH + 55)[0], arrival=prof(-1, s1, s1 - EXIT + 24)[0])
     clips, meta = track.build(sp)
     os.makedirs(out, exist_ok=True)
     json.dump(sp, open(os.path.join(out, "spec.json"), "w")); track.export(clips, meta, out)

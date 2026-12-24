@@ -1,7 +1,7 @@
 """Miami, 60 s loop: bay causeway, a short land tunnel, and the channel bridge towards the beach skyline. See Tools/SCENE_API.md and lap.py."""
 import os, sys
 
-SCENE = {"api": 1, "weather": ["broken_clouds"], "light": ["day"], "samples": 64, "threshold": 0.015}
+SCENE = {"api": 1, "weather": ["broken-cloud"], "light": ["day"], "samples": 64, "threshold": 0.015}
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WHEN, SKY = "2027-02-10T15:20", "clear"                      # clear air and a hard sun; the broken cloud comes from the photograph below
 
