@@ -1,7 +1,9 @@
 """Swiss Alps route generator (pure numpy). Writes route.json. Deterministic.
 
 Pack frame: metres, Z up. +Y is compass SOUTH, +X is WEST (right when driving south).
-heading_rad: 0 = +Y, positive clockwise seen from above (towards +X). curvature > 0 = right turn.
+Follows World/ROAD_API.md. INTERNAL arrays here use heading clockwise-positive and kappa right-positive (convenient
+for the plan solver); route.json exports the World convention: yaw counter-clockwise-positive, curvature left-positive.
+Link joins use the shared section: 120 m straight and level, one lane, ego at u = 0, 22.2 m/s.
 Plan = straights joined by clothoid-arc-clothoid; every segment joint sits on a straight, so curvature
 and bank are exactly 0 at joints while position, heading and grade are shared node values.
 """
@@ -10,28 +12,30 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DS = 1.0
+LANE = 3.5
+ONCOMING_OPEN, ONCOMING_CLOSE = (262, 330), (640, 712)   # stations in the link segments
 G = 9.81
 WHEELBASE = 2.457
 S = math.pi  # heading for -Y
 
 # name: x, y, z, heading, grade, speed
 NODES = {
-    "entry": (0, 0, 0.0, 0.0, 0.020, 19.0),
-    "J1": (0, 900, 18.0, 0.0, 0.020, 16.0),
+    "entry": (0, 0, 0.0, 0.0, 0.0, 22.2),
+    "J1": (0, 900, 16.0, 0.0, 0.020, 16.0),
     "J2": (0, 2150, 50.0, 0.0, 0.045, 15.0),
     "JB": (-340, 2700, 137.0, math.atan2(-600, 200), 0.060, 14.0),
     "J3": (-760, 4250, 270.0, 0.0, 0.045, 16.0),
     "J4": (-930, 5300, 291.0, 0.0, -0.025, 17.0),
     "J5": (-2250, 4300, 208.0, S, -0.045, 19.0),
     "J6": (-2250, 2300, 104.0, S, -0.040, 19.0),
-    "exit": (-890, 6500, 260.0, 0.0, -0.030, 19.5),
+    "exit": (-890, 6500, 266.0, 0.0, 0.0, 22.2),
 }
 
 # vertices: (x, y, radius, spiral length[, z])
 SEGS = {
     "a1-arrival-gallery": dict(frm="entry", to="J1", district="A", limit=22.2,
         v=[(0, 330, 260, 40), (42, 530, 200, 40), (0, 715, 260, 40)],
-        structures=[("tunnel", 0, 260), ("gallery", 260, 600, "right")]),
+        structures=[("tunnel", 0, 260), ("gallery", 282, 606, "right")]),
     "a2-reservoir-gallery": dict(frm="J1", to="J2", district="A", limit=22.2,
         v=[(0, 1040, 180, 40), (65, 1290, 160, 40), (-20, 1620, 170, 40), (0, 1930, 200, 40)],
         structures=[("gallery", 230, 830, "right")]),
@@ -59,7 +63,16 @@ SEGS = {
         v=[(-2250, 1500, 150, 40), (-2040, 900, 140, 40), (-1500, 520, 130, 40), (-620, 620, 190, 40),
            (0, 760, 48, 28)], structures=[]),
     "x1-southbound-tunnel": dict(frm="J4", to="exit", district="C", limit=22.2,
-        v=[(-930, 5520, 220, 40), (-890, 5760, 220, 40)], structures=[("tunnel", 680, None)]),
+        v=[(-930, 5520, 220, 40), (-890, 5760, 220, 40)], structures=[("tunnel", 720, None)]),
+}
+# valley-side guard rails (world lateral convention: right = driver's right)
+BARRIERS = {
+    "a1-arrival-gallery": [{"type": "wbeam", "side": "right", "s0": 612, "s1": 895}],
+    "a2-reservoir-gallery": [{"type": "wbeam", "side": "right", "s0": 5, "s1": 224}, {"type": "wbeam", "side": "right", "s0": 836, "s1": 1262}],
+    "b1-lower-switchbacks": [{"type": "wbeam", "side": "right", "s0": 5, "s1": 150}],
+    "b-alt-village": [{"type": "wbeam", "side": "right", "s0": 5, "s1": 500}],
+    "d1-saddle-descent": [{"type": "timber", "side": "right", "s0": 900, "s1": 1300}],
+    "d3-return-shelf": [{"type": "wbeam", "side": "right", "s0": 1500, "s1": 2300}],
 }
 SUCC = {}
 for k, d in SEGS.items():
@@ -113,7 +126,8 @@ def solve(name):
     assert abs(wrap(hd[0] - n0[3])) < 1e-9 and abs(wrap(hd[-1] - n1[3])) < 1e-9, name + " joint not on tangent"
     X, Y, H, K, SS = [], [], [], [], []
     sacc, pos, prevT = 0.0, P[0], 0.0
-    zk = [(0.0, n0[2])]
+    c0, c1 = (130.0 if d["frm"] == "entry" else 46.0), (130.0 if d["to"] == "exit" else 46.0)  # constant-grade ends
+    zk = [(c0, n0[2] + c0*n0[4])]
     def add(s, x, y, h, k):
         SS.append(s); X.append(x); Y.append(y); H.append(h); K.append(k)
     h_un = hd[0]
@@ -141,7 +155,9 @@ def solve(name):
     x, y, h, k = (np.interp(s, SS, a) for a in (X, Y, H, K))
     k[0] = k[-1] = 0.0
     x[-1], y[-1] = P[-1]
-    zk.append((L, n1[2])); z, g = _spline(*zip(*zk), n0[4], n1[4])(s)
+    zk.append((L - c1, n1[2] - c1*n1[4])); z, g = _spline(*zip(*zk), n0[4], n1[4])(np.clip(s, c0, L - c1))
+    z = z + np.minimum(s - c0, 0)*n0[4] + np.maximum(s - (L - c1), 0)*n1[4]
+    assert np.abs(k[s < min(c0, 120)]).max() == 0 and np.abs(k[s > L - min(c1, 120)]).max() == 0, name + " joint straight too short"
     # speed: posted limit, village limit, lateral comfort, then longitudinal passes
     lim = np.full(len(s), d["limit"])
     for q in d["structures"]:
@@ -162,13 +178,16 @@ def solve(name):
     bank *= w
     widen = np.clip(20.0 * np.abs(k), 0, 1.3); widen[np.abs(k) < 1/90] = 0   # per lane, hairpins only
     widen = np.convolve(np.pad(widen, 12, mode="edge"), np.ones(25)/25, "valid")
-    return dict(s=s, x=x, y=y, z=z, heading=h, kappa=k, grade=g, bank=bank, widen=widen, limit=lim, v=v, t=t)
+    wl = LANE + widen; wr = LANE + widen                                       # oncoming lane closes before a link mouth
+    ez = lambda a, b: (lambda q: q*q*(3 - 2*q))(np.clip((s - a)/(b - a), 0, 1))
+    if d["frm"] == "entry": wl *= ez(ONCOMING_OPEN[0], ONCOMING_OPEN[1])
+    if d["to"] == "exit":   wl *= 1 - ez(ONCOMING_CLOSE[0], ONCOMING_CLOSE[1])
+    return dict(s=s, x=x, y=y, z=z, heading=h, kappa=k, grade=g, bank=bank, widen=widen, wl=wl, wr=wr, limit=lim, v=v, t=t)
 
 
-LANE = 3.5
 def ego_track(p):
     """Rear-axle path in the right lane, plus the kinematic front axle and steering. Origin = rear axle."""
-    off = LANE/2 + p["widen"]*0.5
+    off = p["wl"]/2      # u = 0 is the middle of the total lane width
     hx, hy = np.sin(p["heading"]), np.cos(p["heading"])
     x, y = p["x"] + hy*off, p["y"] - hx*off
     ke = p["kappa"] / (1 - p["kappa"]*off)
@@ -176,19 +195,20 @@ def ego_track(p):
                 front_x=x + hx*WHEELBASE, front_y=y + hy*WHEELBASE)
 
 
-def pose(node, speed=True):
+def pose(node):
     x, y, z, h, g, v = NODES[node]
-    h = (h + math.pi) % (2*math.pi) - math.pi
-    if abs(h + math.pi) < 1e-9: h = math.pi
-    c = math.cos(math.atan(g))
-    ox = x + LANE/2*math.cos(h); oy = y - LANE/2*math.sin(h)
+    link = node in ("entry", "exit"); off = 0.0 if link else LANE/2
+    yaw = (-h + math.pi) % (2*math.pi) - math.pi
+    if abs(yaw + math.pi) < 1e-9: yaw = math.pi
     r = lambda a: [round(float(q), 4) for q in a]
-    return {"node": node, "lane": "right", "direction": "forward", "centreline_position": r((x, y, z)),
-            "position": r((ox, oy, z)), "tangent": [round(float(q), 6) for q in (math.sin(h)*c, math.cos(h)*c, g*c)],
-            "heading_rad": round(h, 6), "curvature": 0.0, "grade": g, "bank_rad": 0.0, "speed_mps": v,
+    return {"node": node, "lane": "R1", "direction": 1, "centreline_position": r((x, y, z)),
+            "position": r((x + off*math.cos(h), y - off*math.sin(h), z)),
+            "tangent": [round(float(q), 7) + 0.0 for q in (math.sin(h), math.cos(h), g)],
+            "yaw": round(yaw, 6), "curvature": 0.0, "grade": g, "bank": 0.0, "speed": v,
             "camera": {"frame": "car", "position": [0.0, -5.9, 1.62], "look_at": [0.0, 1.6, 0.86], "focal_length_mm": 40,
                        "sensor_width_mm": 36, "status": "default chase pose; Motion owns the final camera"},
-            "acoustic_zone": {"entry": "tunnel", "exit": "tunnel"}.get(node, "open"),
+            "acoustic_zone": "tunnel" if link else "open", "traffic_continuity": "clear" if link else "carry",
+            "surface": {"wet": 0.15, "precipitation": 0.0} if link else {"wet": "weather", "precipitation": "weather"},
             "car_wetness_range": [0.0, 0.6], "car_snow_range": [0.0, 1.0]}
 
 
@@ -200,11 +220,16 @@ def main():
     out, info = [], {}
     for name, d in SEGS.items():
         p = solve(name); L = p["s"][-1]; e = ego_track(p)
-        # adaptive control points: 12 m on straights down to 3 m in hairpins
-        idx = [0]
-        while idx[-1] < len(p["s"]) - 1:
-            i = idx[-1]; kk = np.abs(p["kappa"][i:i+12]).max()
-            idx.append(min(i + int(np.clip(0.18/max(kk, 1e-4), 3, 12)), len(p["s"]) - 1))
+        # control points: 25-32 m on straights, about 8 m in hairpins, neighbour gaps within 2:1, 3 collinear at each end
+        n = len(p["s"]) - 1; e1 = (60, 120) if d["frm"] == "entry" else (23, 46); e2 = (60, 120) if d["to"] == "exit" else (23, 46)
+        idx = [0, e1[0], e1[1]]
+        want = np.clip(0.14/np.maximum(np.array([np.abs(p["kappa"][max(j-14, 0):j+15]).max() for j in range(n+1)]), 1e-4), 8, 32)
+        end = n - e2[1]; gap = 23.0
+        while end - idx[-1] > 1:
+            gap = min(want[idx[-1]], gap*1.5); q = int(gap); rem = end - idx[-1]
+            if rem < 2*q: q = rem if rem <= 1.3*q else (rem + 1)//2
+            idx.append(idx[-1] + max(q, 1))
+        idx += [n - e2[0], n]
         i = np.array(idx); R = lambda a, n=4: [round(float(q), n) for q in a]
         st = []
         for q in d["structures"]:
@@ -213,36 +238,57 @@ def main():
             if q[0] == "gallery":
                 r.update(open_side=q[3], clear_width_m=9.4, clear_height_m=5.2, column_pitch_m=6.0, seams_s=seams(q[1], b))
             if q[0] == "tunnel":
-                r.update(clear_width_m=9.6, crown_height_m=6.2, walkway_m=0.8, seams_s=seams(q[1], b, 15.0),
-                         precipitation=0, lining="rock-then-concrete" if d["frm"] == "entry" else "concrete-to-limestone",
-                         lining_blend_from_s=round(float(b) - 300, 1) if d["to"] == "exit" else None)
+                r.update(seams_s=seams(q[1], b, 15.0), precipitation=0, profile="World/tunnel.py link section")
             st.append(r)
         kap = np.abs(p["kappa"]).max()
-        out.append({
+        def keys(w):        # reduce an evenly sampled width curve to keyframes
+            if np.ptp(w) < 1e-6: return round(float(w[0]), 3)
+            j = [0] + [m for m in range(4, len(w)-1, 4) if abs(w[m]-w[m-4]) > 1e-3 or abs(w[min(m+4, len(w)-1)]-w[m]) > 1e-3] + [len(w)-1]
+            return [[round(float(p["s"][m]), 2), round(float(w[m]), 3)] for m in j]
+        zig = [m for m in range(len(p["s"])) if abs(p["kappa"][m]) > 1/30]
+        seg = {
             "id": name, "district": d["district"], "alternate": d.get("alternate", False), "route_group": "alps-" + d["district"].lower(),
             "source": f"recipe.py:build(segment='{name}')", "length_m": round(float(L), 3), "duration_s": round(float(p["t"][-1]), 3),
-            "from_node": d["frm"], "to_node": d["to"], "successors": SUCC[name] or ["amalfi:entry"],
-            "lanes": [{"id": "ego", "direction": 1, "centre_offset_m": 1.75, "width_m": 3.5},
-                      {"id": "oncoming", "direction": -1, "centre_offset_m": -1.75, "width_m": 3.5}],
-            "shoulder_m": 0.6, "speed_limit_mps": d["limit"], "min_radius_centreline_m": round(1/kap, 2),
-            "max_abs_grade": round(float(np.abs(p["grade"]).max()), 4), "max_abs_steer_rad": round(float(np.abs(e["steer"]).max()), 4),
+            "from_node": d["frm"], "to_node": d["to"], "allowed_successors": SUCC[name],
+            "next_location": None if SUCC[name] else "amalfi",
+            "traffic_side": "right", "ego_lane": "R1",
+            "lanes": [{"id": "L1", "width": keys(p["wl"]), "dir": -1, "use": 0.7}, {"id": "R1", "width": keys(p["wr"]), "dir": 1, "use": 0.8}],
+            "shoulder": {"left": 0.5, "right": 0.6}, "bank": keys(p["bank"]) if np.ptp(p["bank"]) > 0 else 0.0,
+            "speed_limit": d["limit"], "surface": "asphalt_worn", "marking_style": "ch",
+            "posts": {"type": "snow_pole", "spacing": 25}, "seed": 1000 + len(out),
+            "edges": {"left": {"gutter": 0.3, "kerb": "none", "verge": 1.5}, "right": {"gutter": 0.3, "kerb": "none", "verge": 1.5}},
+            "min_radius_centreline_m": round(1/kap, 2), "max_abs_grade": round(float(np.abs(p["grade"]).max()), 4),
+            "max_abs_steer_rad": round(float(np.abs(e["steer"]).max()), 4),
             "entry": pose(d["frm"]), "exit": pose(d["to"]), "structures": st,
             "control_points": [[round(float(p[c][j]), 4) for c in "xyz"] for j in i],
-            "profile": {"s": R(p["s"][i], 3), "heading_rad": R(p["heading"][i], 6), "curvature": R(p["kappa"][i], 6),
-                        "grade": R(p["grade"][i], 5), "bank_rad": R(p["bank"][i], 5), "lane_widening_m": R(p["widen"][i], 3),
+            "profile": {"s": R(p["s"][i], 3), "yaw": R(-p["heading"][i], 6), "curvature": R(-p["kappa"][i], 6),
+                        "grade": R(p["grade"][i], 5), "bank": R(p["bank"][i], 5), "ego_u": R(p["wl"][i]/2, 3),
                         "limit_mps": R(p["limit"][i], 2), "speed_mps": R(p["v"][i], 3), "time_s": R(p["t"][i], 3),
-                        "ego_steer_rad": R(e["steer"][i], 5)},
-        })
+                        "ego_steer_rad": R(-e["steer"][i], 5)},
+        }
+        # hairpins: list and stone parapet on the outside
+        hp, bar = [], [dict(b) for b in BARRIERS.get(name, [])]
+        for m in zig:
+            if hp and m - hp[-1][1] <= 5: hp[-1][1] = m
+            else: hp.append([m, m])
+        seg["hairpins"] = [{"s0": int(a), "s1": int(b), "turn": "right" if p["kappa"][(a+b)//2] > 0 else "left"} for a, b in hp if b - a > 20]
+        bar += [{"type": "stone", "side": "left" if q["turn"] == "right" else "right", "s0": q["s0"] - 8, "s1": q["s1"] + 8} for q in seg["hairpins"]]
+        seg["barriers"] = bar
+        if d["frm"] == "entry": seg["tunnels"] = [{"id": "alps-in", "role": "link_in", "s1": 260, "from": "iceland", "to": "swiss-alps", "portal": "headwall"}]
+        if d["to"] == "exit": seg["tunnels"] = [{"id": "alps-out", "role": "link_out", "s0": 720, "from": "swiss-alps", "to": "amalfi", "portal": "headwall"}]
+        for q in d["structures"]:
+            if q[0] == "covered_bridge":
+                j0 = int(q[1]); seg["bridges"] = [{"type": "beam", "s0": q[1], "s1": q[2], "ground": round(float(p["z"][j0]) - 5.5, 2), "rail": None}]
+        out.append(seg)
         info[name] = (L, p["t"][-1])
-    doc = {"schema_version": 1, "location": "swiss-alps", "units": "m,s,rad", "frame": {
-             "up": "Z", "plus_y_compass_bearing_deg": 180, "plus_x_compass_bearing_deg": 270,
-             "heading": "0 = +Y, positive clockwise from above", "curvature": "positive = right turn",
-             "bank": "positive = right edge low", "z0_elevation_m_asl": 1690,
-             "ego_origin": "road surface under rear axle; the ego lane path is the REAR-axle path, front axle = rear + 2.457 m along heading"},
-           "interpolation": "cubic Hermite on control_points using heading and grade from profile; s is plan arc length",
+    doc = {"schema": 1, "schema_version": 1, "location": "swiss-alps", "units": "m", "traffic_side": "right", "generated_by": "route_gen.py",
+           "conventions": "World/ROAD_API.md: s plan arc length, u + right of driver, yaw 0 = +Y and counter-clockwise positive, curvature left positive, bank + = right side lower",
+           "frame": {"up": "Z", "north_deg": 180, "plus_y": "south", "plus_x": "west", "z0_elevation_m_asl": 1690,
+             "ego_origin": "road surface under rear axle; the lane path is the REAR-axle path, front axle = rear + 2.457 m along yaw"},
            "seam_rule": "each seam triggers the front axle at ego s = seam - 2.457, then the rear axle at ego s = seam",
-           "handover": {"incoming": {"at": "entry", "note": "map predecessor exit pose onto entry pose; straight bore 60 m each side"},
-                        "outgoing": {"to": "amalfi", "at": "exit", "exit_to_next": "p' = Rz(heading_exit) * (p - centreline_position_exit); next pack enters at its local origin heading +Y"}},
+           "link_join": {"speed": 22.2, "grade": 0.0, "straight_level_m": 120, "ego_u": 0.0,
+             "snow_on_body": "carried by snow_state.py; nothing resets at the join",
+             "exit_to_next": "p_next = Rz(-yaw_exit) * (p - centreline_position_exit)"},
            "nodes": {n: pose(n) for n in NODES}, "segments": out}
     with open(os.path.join(HERE, "route.json"), "w") as f:
         json.dump(doc, f, separators=(",", ":"), allow_nan=False)

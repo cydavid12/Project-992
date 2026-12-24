@@ -1,0 +1,414 @@
+{
+ "location": "new-york",
+ "topic": "sound-motion",
+ "version": 1,
+ "reference": {
+  "car_level_dba_at_camera": {
+   "value": 68,
+   "source": "estimate",
+   "note": "Mix anchor: tyres+engine+wind at 40 km/h on dry asphalt heard at the chase camera. All rel_to_car_db values are relative to this and are mix estimates."
+  },
+  "camera_distance_behind_m": {
+   "value": 6.0,
+   "source": "estimate"
+  },
+  "cruise_speed_mps": {
+   "value": 11.2,
+   "source": "estimate",
+   "note": "about 25 mph city pace"
+  },
+  "sports_car_type_approval_passby_dba": {
+   "value": 72,
+   "source": "https://legislation.gov.uk/eur/2014/540/annex/III/data.pdf",
+   "note": "Phase 3 limit, top M1 tier (>200 kW/t, <=4 seats, low seat), pass-by test at 7.5 m under acceleration. Upper bound context, not cruise level; confirm column mapping in regulation text."
+  },
+  "street_canyon_dropoff_db_per_distance_doubling": {
+   "value": [
+    2,
+    4
+   ],
+   "source": "https://www.nyc.gov/assets/oec/technical-manual/19_Noise_2021.pdf"
+  },
+  "air_temperature_k": {
+   "value": 277.2,
+   "source": "https://www.weather.gov/media/okx/Climate/CentralPark/DailyMaxTNormals.pdf",
+   "note": "December mean computed from Central Park 1991-2020 normals high 44.4 F / low 33.9 F (low from companion NWS normals); figure read from search summary"
+  },
+  "speed_of_sound_mps": {
+   "value": 333.7,
+   "source": "estimate",
+   "note": "331.3*sqrt(T/273.15)"
+  }
+ },
+ "tyre_noise": {
+  "level_vs_speed": {
+   "value": "rel_db = 30*log10(v_mps/11.2)",
+   "source": "estimate"
+  },
+  "highway_slope_db_per_mph_55_65": {
+   "value": 0.18,
+   "source": "https://cait.rutgers.edu/files/FHWA-NJ-2003-021.pdf",
+   "note": "CPX tyre/pavement, dry; highway-speed only"
+  },
+  "diamond_ground_concrete_cpx_dba_at_60mph": {
+   "value": 98.7,
+   "source": "https://cait.rutgers.edu/files/FHWA-NJ-2003-021.pdf",
+   "note": "near-field CPX, not camera level"
+  },
+  "surfaces": [
+   {
+    "surface": "dry dense asphalt",
+    "rel_db": 0,
+    "band_peak_hz": [
+     700,
+     1200
+    ],
+    "source": "estimate"
+   },
+   {
+    "surface": "dry concrete deck",
+    "rel_db": 3,
+    "band_peak_hz": [
+     800,
+     1300
+    ],
+    "source": "estimate",
+    "note": "direction supported by https://cait.rutgers.edu/files/FHWA-NJ-2003-021.pdf"
+   },
+   {
+    "surface": "wet asphalt",
+    "rel_db": 4,
+    "band_peak_hz": [
+     2000,
+     8000
+    ],
+    "source": "estimate",
+    "note": "added hiss plus spray; older TRL tests report about 10 dB(A) or more: https://www.trl.co.uk/uploads/trl/documents/LR601.pdf"
+   },
+   {
+    "surface": "steel open-grid bridge deck",
+    "rel_db": 8,
+    "band_peak_hz": [
+     120,
+     600
+    ],
+    "tonal_hum_hz": "v_mps / 0.10",
+    "source": "estimate",
+    "note": "buzzing bee-like quality of a metal bridge roadway heard from below: https://www.npr.org/transcripts/10498865; grid pitch 0.10 m assumed"
+   },
+   {
+    "surface": "expansion joint",
+    "rel_db": 10,
+    "type": "double thump",
+    "axle_delay_s": "2.457 / v_mps",
+    "source": "estimate",
+    "note": "wheelbase from project contract"
+   },
+   {
+    "surface": "painted crosswalk / manhole cover",
+    "rel_db": 4,
+    "type": "short slap / clank",
+    "source": "estimate"
+   },
+   {
+    "surface": "fresh snow or slush",
+    "rel_db": -4,
+    "band_peak_hz": [
+     1500,
+     6000
+    ],
+    "source": "estimate"
+   }
+  ]
+ },
+ "sources_of_sound": [
+  {
+   "id": "elevated_metro_on_steel_structure",
+   "rel_to_car_db": 17,
+   "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/161street/03_06_feis.pdf",
+   "measured": {
+    "site": "816 River Avenue, Bronx, under elevated line, street level, AM",
+    "leq_dba": 84.6,
+    "l1_dba": 97.7,
+    "l10_dba": 87.7,
+    "l50_dba": 69.2,
+    "l90_dba": 63.2
+   },
+   "duration_s": [
+    9,
+    14
+   ],
+   "duration_source": "project brief",
+   "spectrum_hz": [
+    60,
+    2000
+   ],
+   "note": "rel value is estimate: measured Leq minus 68"
+  },
+  {
+   "id": "elevated_structure_l10_second_site",
+   "rel_to_car_db": 18,
+   "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/crotona_park_east/02p_feis.pdf",
+   "measured_l10_dba": 86.1,
+   "note": "review attributes it partly to reverberation on the elevated metal structure; rel is estimate"
+  },
+  {
+   "id": "distant_siren_behind_buildings",
+   "rel_to_car_db": -8,
+   "source": "estimate",
+   "sweep_hz": [
+    600,
+    1350
+   ],
+   "sweep_period_s": 4.0,
+   "lowpass_hz": 1800
+  },
+  {
+   "id": "street_background_midtown",
+   "rel_to_car_db": -4,
+   "source": "estimate",
+   "level_dba": 64,
+   "note": "CEQR manual calls above 70 dBA noisy: https://www.nyc.gov/assets/oec/technical-manual/19_Noise_2021.pdf"
+  },
+  {
+   "id": "horn_nearby_taxi",
+   "rel_to_car_db": 10,
+   "source": "estimate",
+   "freq_hz": [
+    400,
+    500
+   ],
+   "duration_s": [
+    0.2,
+    0.8
+   ],
+   "max_per_min": 2
+  },
+  {
+   "id": "bus_air_brake_release",
+   "rel_to_car_db": 6,
+   "source": "estimate",
+   "duration_s": 0.6,
+   "spectrum_hz": [
+    2000,
+    8000
+   ]
+  },
+  {
+   "id": "steam_vent_hiss",
+   "rel_to_car_db": -6,
+   "source": "estimate",
+   "audible_radius_m": 8,
+   "spectrum_hz": [
+    3000,
+    10000
+   ]
+  },
+  {
+   "id": "sidewalk_murmur",
+   "rel_to_car_db": -12,
+   "source": "estimate",
+   "note": "indistinct, no intelligible words"
+  },
+  {
+   "id": "helicopter_beyond_rooftops",
+   "rel_to_car_db": -3,
+   "source": "estimate",
+   "duration_s": [
+    10,
+    16
+   ],
+   "blade_pass_hz": [
+    20,
+    30
+   ]
+  },
+  {
+   "id": "faint_rail_hum_distant",
+   "rel_to_car_db": -14,
+   "source": "estimate",
+   "freq_hz": [
+    50,
+    250
+   ]
+  }
+ ],
+ "reverberation": {
+  "street_canyon": {
+   "width_m": {
+    "value": 30,
+    "source": "estimate"
+   },
+   "facade_echo_delay_s": {
+    "value": 0.09,
+    "source": "estimate",
+    "note": "round trip from street centre = width/c"
+   },
+   "rt60_500hz_s": {
+    "value": 1.2,
+    "source": "estimate"
+   },
+   "gap_between_towers": "reflections cut out within 0.1 s, then return"
+  },
+  "tiled_vehicle_tunnel": {
+   "width_m": {
+    "value": 9.0,
+    "source": "estimate"
+   },
+   "height_m": {
+    "value": 4.8,
+    "source": "estimate"
+   },
+   "rt60_s_by_octave": {
+    "125": 5.0,
+    "500": 4.5,
+    "1000": 4.0,
+    "4000": 2.0
+   },
+   "rt60_source": "estimate",
+   "note": "no measured tiled road tunnel value found; hard linings give very long reverberation: https://pro.harman.com/insights/enterprise/large-venues/improving-pa-sound-quality-for-tunnel-safety/",
+   "first_wall_reflection_delay_s": {
+    "value": 0.027,
+    "source": "estimate"
+   },
+   "level_boost_inside_db": {
+    "value": 7,
+    "source": "estimate"
+   },
+   "portal_crossfade_distance_m": {
+    "value": [
+     15,
+     25
+    ],
+    "source": "estimate"
+   },
+   "ventilation_fan_rel_db": {
+    "value": -6,
+    "source": "estimate"
+   },
+   "fan_hum_hz": {
+    "value": [
+     80,
+     315
+    ],
+    "source": "estimate"
+   }
+  },
+  "brick_warehouse_and_elevated_deck": {
+   "rt60_500hz_s": {
+    "value": 1.6,
+    "source": "estimate"
+   },
+   "slap_delay_s": {
+    "value": 0.04,
+    "source": "estimate"
+   }
+  }
+ },
+ "wind": {
+  "december_mean_mps": {
+   "value": 4.4,
+   "source": "https://currentresults.com/Weather/US/wind-speed-city-december.php",
+   "note": "9.9 mph airport-station average"
+  },
+  "street_level_mps": {
+   "value": 2.5,
+   "source": "estimate",
+   "note": "urban sheltering; canyons can also funnel"
+  },
+  "intersection_gust_mps": {
+   "value": [
+    5,
+    8
+   ],
+   "source": "estimate"
+  },
+  "bridge_crosswind_mps": {
+   "value": [
+    6,
+    10
+   ],
+   "source": "estimate"
+  },
+  "gust_period_s": {
+   "value": [
+    3,
+    9
+   ],
+   "source": "estimate"
+  },
+  "airflow_noise_rel_db_at_camera": {
+   "value": -10,
+   "source": "estimate",
+   "note": "rises about 60*log10(v_rel/11.2)"
+  },
+  "open_bridge": "broad low rush below 500 Hz, +4 dB, echoes vanish (estimate)"
+ },
+ "motion": {
+  "steam_rise_mps": {
+   "value": [
+    0.5,
+    1.5
+   ],
+   "source": "estimate"
+  },
+  "steam_drift_mps": {
+   "value": [
+    0.5,
+    2.5
+   ],
+   "source": "estimate",
+   "note": "follows street wind, gusts at intersections"
+  },
+  "steam_plume_height_m": {
+   "value": [
+    2,
+    6
+   ],
+   "source": "estimate"
+  },
+  "traffic_wake_disturbs_steam_radius_m": {
+   "value": 2.0,
+   "source": "estimate"
+  },
+  "paper_litter_speed_mps": {
+   "value": [
+    0.5,
+    3
+   ],
+   "source": "estimate"
+  },
+  "banner_flag_flutter_hz": {
+   "value": [
+    1,
+    3
+   ],
+   "source": "estimate"
+  },
+  "elevated_train_speed_mps": {
+   "value": [
+    7,
+    13
+   ],
+   "source": "estimate"
+  },
+  "train_window_light_flicker": "structure columns occlude car windows at v_train / column_spacing; spacing 12 m estimate"
+ },
+ "photographed_details": [
+  "Steam from an orange-and-white street stack leans with the wind and is torn into swirls by the car ahead; it is backlit, soft and never opaque over the plate.",
+  "Elevated-train pass throws strobing bands of window light and column shadow across the road and silver paint, synchronised with the loudest rattle.",
+  "Camera micro-shake: tiny vertical kick at each bridge joint, front axle then rear, matching the double thump.",
+  "Under the elevated deck, rust, rivets, drips and a few loose dust motes falling as the train passes.",
+  "Cables and grating strobe past with motion blur consistent with a 1/50 s shutter (estimate); far skyline stays sharp with slow parallax.",
+  "Wet night: tyre spray rooster tails lit red by tail lamps, fading within a few car lengths, with hiss rising together.",
+  "Tunnel lamps sweep rhythmically over roof and wing while the engine note swells with reflections; the change begins before the portal is fully overhead.",
+  "Banners, awning valances and food-cart umbrellas move together in one gust direction, then settle."
+ ],
+ "cg_mistakes_to_avoid": [
+  "Tunnel or canyon reverb switching on instantly at the portal line instead of fading over distance.",
+  "Identical tyre sound on asphalt, steel grating, joints and wet road.",
+  "Steam as a static billboard column rising straight up regardless of wind and passing traffic.",
+  "Flags, steam and litter each blowing in different directions, or constant wind with no gusts.",
+  "Elevated train gliding in silence, without ground shake, light flicker or occlusion by columns."
+ ]
+}

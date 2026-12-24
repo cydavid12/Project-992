@@ -1,0 +1,845 @@
+{
+ "location": "new-york",
+ "topic": "architecture",
+ "units": "metres, kelvin, linear RGB",
+ "note": "source = URL or 'estimate'; any value without its own source is an estimate. All albedo/roughness/emission/density values are estimates. Zoning page numbers came from search excerpts; verify before citing elsewhere.",
+ "street_section": {
+  "avenue_row_width_m": {
+   "value": 30.48,
+   "source": "https://www.baruch.cuny.edu/nycdata/infrastructure/the_grid.html",
+   "note": "100 ft"
+  },
+  "cross_street_row_width_m": {
+   "value": 18.29,
+   "source": "https://www.baruch.cuny.edu/nycdata/infrastructure/the_grid.html",
+   "note": "60 ft"
+  },
+  "avenue_sidewalk_historic_m": {
+   "value": 6.1,
+   "source": "https://thegreatestgrid.mcny.org/greatest-grid/sidewalks",
+   "note": "20 ft historic rule; modern kerb lines differ"
+  },
+  "avenue_sidewalk_build_m": {
+   "value": 4.5,
+   "source": "estimate"
+  },
+  "cross_street_sidewalk_m": {
+   "value": 3.6,
+   "source": "estimate"
+  },
+  "block_pitch_along_avenue_m": {
+   "value": 80.0,
+   "source": "estimate",
+   "note": "matches ny_route.py BLOCK"
+  },
+  "kerb_height_m": {
+   "value": 0.15,
+   "source": "estimate"
+  },
+  "street_lamp_cct_K": {
+   "value": 3000,
+   "source": "https://www.nycstreetdesign.info/lighting/photometric-standards",
+   "note": "current NYC DOT spec; older 4000 K LEDs may remain on some streets (estimate)"
+  },
+  "street_lamp_mount_height_m": {
+   "value": 9.1,
+   "source": "estimate"
+  },
+  "street_lamp_spacing_m": {
+   "value": 27.0,
+   "source": "estimate"
+  }
+ },
+ "building_types": {
+  "cast_iron_loft": {
+   "storeys": {
+    "value": [
+     5,
+     6
+    ],
+    "source": "estimate"
+   },
+   "ground_floor_height_m": {
+    "value": 4.6,
+    "source": "estimate"
+   },
+   "floor_to_floor_m": {
+    "value": [
+     4.3,
+     3.9,
+     3.6,
+     3.4
+    ],
+    "source": "estimate"
+   },
+   "window_width_m": {
+    "value": 1.73,
+    "source": "estimate"
+   },
+   "window_height_m": {
+    "value": [
+     3.1,
+     2.39
+    ],
+    "source": "estimate"
+   },
+   "bay_spacing_m": {
+    "value": 2.2,
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.3,
+    "source": "estimate"
+   },
+   "roof": {
+    "value": "flat, projecting bracketed cornice 0.6-0.9 m, parapet 0.6 m",
+    "source": "estimate"
+   },
+   "materials": [
+    "painted cast iron (cream, grey-green, black)",
+    "brick party walls"
+   ],
+   "use_in": [
+    "warehouse"
+   ],
+   "window_width_source": {
+    "value": 1.73,
+    "source": "https://www.architecturalrecord.com/articles/15273-cast-iron-house-by-shigeru-ban-architects",
+    "note": "5 ft 8 in"
+   },
+   "window_height_range_source": {
+    "value": [
+     3.1,
+     2.39
+    ],
+    "source": "https://www.architecturalrecord.com/articles/15273-cast-iron-house-by-shigeru-ban-architects",
+    "note": "10 ft 2 in on 2nd floor shrinking to 7 ft 10 in on 6th"
+   },
+   "ceiling_heights_example_m": {
+    "value": [
+     4.57,
+     4.27,
+     3.96,
+     3.58
+    ],
+    "source": "https://www.cityrealty.com/nyc/soho/435-broome-street/apartment-RES/IDlfVXMe",
+    "note": "ceiling heights 1st-4th, not floor-to-floor"
+   },
+   "column_width_m": {
+    "value": 0.3,
+    "source": "estimate"
+   }
+  },
+  "brick_warehouse": {
+   "storeys": {
+    "value": [
+     5,
+     10
+    ],
+    "source": "estimate"
+   },
+   "ground_floor_height_m": {
+    "value": 5.0,
+    "source": "estimate"
+   },
+   "floor_to_floor_m": {
+    "value": 3.9,
+    "source": "estimate"
+   },
+   "window_width_m": {
+    "value": 2.1,
+    "source": "estimate"
+   },
+   "window_height_m": {
+    "value": 2.4,
+    "source": "estimate"
+   },
+   "bay_spacing_m": {
+    "value": 3.0,
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.3,
+    "source": "estimate"
+   },
+   "roof": {
+    "value": "flat, corbelled brick parapet, bulkheads, water tank",
+    "source": "estimate"
+   },
+   "materials": [
+    "red/brown common brick",
+    "stone or concrete lintels and sills",
+    "steel multi-pane sash",
+    "roll-down shutters, loading canopy at 3.8 m"
+   ],
+   "use_in": [
+    "warehouse",
+    "river-approach"
+   ]
+  },
+  "tenement_walkup": {
+   "storeys": {
+    "value": [
+     4,
+     6
+    ],
+    "source": "estimate"
+   },
+   "ground_floor_height_m": {
+    "value": 4.2,
+    "source": "estimate"
+   },
+   "floor_to_floor_m": {
+    "value": 3.1,
+    "source": "estimate"
+   },
+   "window_width_m": {
+    "value": 1.0,
+    "source": "estimate"
+   },
+   "window_height_m": {
+    "value": 1.8,
+    "source": "estimate"
+   },
+   "bay_spacing_m": {
+    "value": 1.9,
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.2,
+    "source": "estimate"
+   },
+   "roof": {
+    "value": "flat, pressed-metal cornice, parapet 1.0 m, roof bulkhead",
+    "source": "estimate"
+   },
+   "materials": [
+    "brick",
+    "brownstone/limestone trim",
+    "black fire escapes (landing 1.0 m deep, every floor from 2nd)"
+   ],
+   "use_in": [
+    "warehouse",
+    "avenue"
+   ],
+   "double_hung": {
+    "value": "two sashes, meeting rail at mid-height, sill projects 0.06 m",
+    "source": "estimate"
+   }
+  },
+  "prewar_midtown_office": {
+   "storeys": {
+    "value": [
+     12,
+     30
+    ],
+    "source": "estimate"
+   },
+   "ground_floor_height_m": {
+    "value": 5.5,
+    "source": "estimate"
+   },
+   "floor_to_floor_m": {
+    "value": 3.8,
+    "source": "estimate"
+   },
+   "window_width_m": {
+    "value": 1.4,
+    "source": "estimate"
+   },
+   "window_height_m": {
+    "value": 2.0,
+    "source": "estimate"
+   },
+   "bay_spacing_m": {
+    "value": 2.4,
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.25,
+    "source": "estimate"
+   },
+   "roof": {
+    "value": "setbacks then water tank or mechanical crown",
+    "source": "estimate"
+   },
+   "materials": [
+    "limestone base 2-4 storeys",
+    "buff/tan brick shaft",
+    "terracotta crown"
+   ],
+   "use_in": [
+    "avenue"
+   ],
+   "street_wall_height_m": {
+    "value": [
+     26,
+     46
+    ],
+    "source": "estimate"
+   },
+   "setback_depth_m": {
+    "value": [
+     3.0,
+     6.0
+    ],
+    "source": "estimate"
+   }
+  },
+  "glass_curtain_tower": {
+   "storeys": {
+    "value": [
+     30,
+     55
+    ],
+    "source": "estimate"
+   },
+   "ground_floor_height_m": {
+    "value": 7.0,
+    "source": "estimate"
+   },
+   "floor_to_floor_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "window_width_m": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "window_height_m": {
+    "value": 3.0,
+    "source": "estimate"
+   },
+   "bay_spacing_m": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.05,
+    "source": "estimate"
+   },
+   "roof": {
+    "value": "flat crown screen wall with mechanical floor",
+    "source": "estimate"
+   },
+   "materials": [
+    "blue-grey/green vision glass",
+    "spandrel band 0.9 m",
+    "aluminium mullions 0.06 wide x 0.12 deep"
+   ],
+   "use_in": [
+    "avenue",
+    "skyline"
+   ]
+  },
+  "theater_marquee_block": {
+   "storeys": {
+    "value": [
+     3,
+     12
+    ],
+    "source": "estimate"
+   },
+   "ground_floor_height_m": {
+    "value": 5.0,
+    "source": "estimate"
+   },
+   "floor_to_floor_m": {
+    "value": 3.6,
+    "source": "estimate"
+   },
+   "window_width_m": {
+    "value": 1.2,
+    "source": "estimate"
+   },
+   "window_height_m": {
+    "value": 1.8,
+    "source": "estimate"
+   },
+   "bay_spacing_m": {
+    "value": 2.4,
+    "source": "estimate"
+   },
+   "reveal_depth_m": {
+    "value": 0.2,
+    "source": "estimate"
+   },
+   "roof": {
+    "value": "flat, rooftop sign frames",
+    "source": "estimate"
+   },
+   "materials": [
+    "marquee canopy underside 3.5-4.5 m, projecting 2.5-3.5 m, lamp bulbs at 0.15 m pitch",
+    "blade signs",
+    "stacked illuminated billboards",
+    "dark brick upper walls"
+   ],
+   "use_in": [
+    "theater"
+   ]
+  }
+ },
+ "times_square_signage": {
+  "applies": {
+   "value": "43rd-50th St frontages on 7th Ave / Broadway",
+   "source": "https://zoningresolution.planning.nyc.gov/entityprint/pdf/node/19985"
+  },
+  "min_sign_area_m2_per_15_24m_frontage": {
+   "value": 92.9,
+   "source": "https://zoningresolution.planning.nyc.gov/entityprint/pdf/node/19985",
+   "note": "1000 sq ft per 50 ft of frontage"
+  },
+  "cap_required_area_per_lot_m2": {
+   "value": 1115,
+   "source": "https://zoningresolution.planning.nyc.gov/entityprint/pdf/node/19985",
+   "note": "12,000 sq ft"
+  },
+  "sign_band_height_m": {
+   "value": [
+    4.5,
+    36
+   ],
+   "source": "estimate"
+  },
+  "sign_emission_cct_K": {
+   "value": [
+    3000,
+    9000
+   ],
+   "source": "estimate"
+  },
+  "coverage_fraction_of_lower_facade": {
+   "value": 0.75,
+   "source": "estimate"
+  }
+ },
+ "rooftop_water_tank": {
+  "diameter_m": {
+   "value": [
+    3.0,
+    3.7
+   ],
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/",
+   "note": "10-12 ft typical domestic"
+  },
+  "height_m": {
+   "value": [
+    3.0,
+    3.7
+   ],
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/"
+  },
+  "large_sprinkler_tank_m": {
+   "value": {
+    "diameter": 7.3,
+    "height": 6.1
+   },
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/"
+  },
+  "capacity_l": {
+   "value": 37850,
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/",
+   "note": "about 10,000 US gal"
+  },
+  "staves": {
+   "value": "vertical western red/yellow cedar",
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/"
+  },
+  "roof": {
+   "value": "conical plywood",
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/"
+  },
+  "hoops": {
+   "value": "steel bands",
+   "source": "https://www.jlconline.com/how-to/watering-manhattan_o/"
+  },
+  "stave_width_m": {
+   "value": 0.1,
+   "source": "estimate"
+  },
+  "hoop_spacing_m": {
+   "value": "0.25 at bottom widening to 0.7 at top",
+   "source": "estimate"
+  },
+  "steel_stand_height_m": {
+   "value": [
+    2.5,
+    6.0
+   ],
+   "source": "estimate"
+  },
+  "cone_rise_m": {
+   "value": 0.8,
+   "source": "estimate"
+  }
+ },
+ "elevated_track_structure": {
+  "column_transverse_spacing_m": {
+   "value": 7.92,
+   "source": "https://nycsubway.org/wiki/Chapter_13._Design_of_Steel_Elevated_Railways",
+   "note": "26 ft, early-20th-century design practice"
+  },
+  "bent_longitudinal_spacing_m": {
+   "value": 15.24,
+   "source": "https://nycsubway.org/wiki/Chapter_13._Design_of_Steel_Elevated_Railways",
+   "note": "50 ft standard"
+  },
+  "track_height_min_m": {
+   "value": 4.27,
+   "source": "https://nycsubway.org/wiki/Chapter_06:_Elevated_Railroads",
+   "note": "14 ft early franchise rule"
+  },
+  "underside_clearance_build_m": {
+   "value": 4.6,
+   "source": "estimate"
+  },
+  "deck_top_height_m": {
+   "value": 7.0,
+   "source": "estimate"
+  },
+  "deck_width_m": {
+   "value": 9.5,
+   "source": "estimate"
+  },
+  "girder_depth_m": {
+   "value": 1.2,
+   "source": "estimate"
+  },
+  "column_section_m": {
+   "value": 0.4,
+   "source": "estimate"
+  },
+  "rivet_diameter_m": {
+   "value": 0.035,
+   "source": "estimate"
+  },
+  "rivet_pitch_m": {
+   "value": 0.1,
+   "source": "estimate"
+  },
+  "material": {
+   "value": "riveted built-up steel, lattice and plate girders, dark green-grey paint, rust bleeding at joints",
+   "source": "estimate"
+  }
+ },
+ "river_crossing_and_tunnel": {
+  "bridge_tower_style": {
+   "value": "original design: granite/limestone masonry pylons with twin pointed arches, steel suspenders plus diagonal stays",
+   "source": "estimate"
+  },
+  "tower_height_above_water_m": {
+   "value": 82,
+   "source": "estimate"
+  },
+  "tunnel_wall_tile_m": {
+   "value": [
+    0.108,
+    0.108
+   ],
+   "source": "estimate"
+  },
+  "tunnel_arch_clear_height_m": {
+   "value": 5.0,
+   "source": "estimate"
+  }
+ },
+ "materials_linear_rgb": {
+  "red_brick": {
+   "value": {
+    "albedo": [
+     0.22,
+     0.07,
+     0.045
+    ],
+    "roughness": 0.85
+   },
+   "source": "estimate"
+  },
+  "buff_brick": {
+   "value": {
+    "albedo": [
+     0.38,
+     0.27,
+     0.16
+    ],
+    "roughness": 0.82
+   },
+   "source": "estimate"
+  },
+  "mortar": {
+   "value": {
+    "albedo": [
+     0.32,
+     0.3,
+     0.27
+    ],
+    "roughness": 0.9
+   },
+   "source": "estimate"
+  },
+  "limestone": {
+   "value": {
+    "albedo": [
+     0.45,
+     0.4,
+     0.32
+    ],
+    "roughness": 0.75
+   },
+   "source": "estimate"
+  },
+  "brownstone": {
+   "value": {
+    "albedo": [
+     0.14,
+     0.075,
+     0.05
+    ],
+    "roughness": 0.8
+   },
+   "source": "estimate"
+  },
+  "painted_cast_iron_cream": {
+   "value": {
+    "albedo": [
+     0.55,
+     0.5,
+     0.4
+    ],
+    "roughness": 0.45
+   },
+   "source": "estimate"
+  },
+  "elevated_steel_green_grey": {
+   "value": {
+    "albedo": [
+     0.07,
+     0.1,
+     0.085
+    ],
+    "roughness": 0.55
+   },
+   "source": "estimate"
+  },
+  "rust": {
+   "value": {
+    "albedo": [
+     0.19,
+     0.07,
+     0.025
+    ],
+    "roughness": 0.8
+   },
+   "source": "estimate"
+  },
+  "cedar_weathered": {
+   "value": {
+    "albedo": [
+     0.16,
+     0.11,
+     0.075
+    ],
+    "roughness": 0.85
+   },
+   "source": "estimate"
+  },
+  "roof_membrane": {
+   "value": {
+    "albedo": [
+     0.035,
+     0.033,
+     0.032
+    ],
+    "roughness": 0.8
+   },
+   "source": "estimate"
+  },
+  "window_glass_dark": {
+   "value": {
+    "albedo": [
+     0.02,
+     0.025,
+     0.03
+    ],
+    "roughness": 0.05
+   },
+   "source": "estimate"
+  }
+ },
+ "night_lighting": {
+  "lit_window_fraction_residential": {
+   "value": [
+    0.25,
+    0.45
+   ],
+   "source": "estimate",
+   "note": "19:00-21:30"
+  },
+  "lit_window_fraction_office": {
+   "value": [
+    0.2,
+    0.4
+   ],
+   "source": "estimate"
+  },
+  "residential_window_cct_K": {
+   "value": [
+    2400,
+    3200
+   ],
+   "source": "estimate"
+  },
+  "office_window_cct_K": {
+   "value": [
+    3800,
+    5000
+   ],
+   "source": "estimate"
+  },
+  "tv_window_cct_K": {
+   "value": [
+    7000,
+    10000
+   ],
+   "source": "estimate"
+  },
+  "tv_window_fraction": {
+   "value": 0.06,
+   "source": "estimate"
+  },
+  "shopfront_cct_K": {
+   "value": [
+    2700,
+    4000
+   ],
+   "source": "estimate"
+  },
+  "sky_zenith_linear_rgb_20h": {
+   "value": [
+    0.008,
+    0.012,
+    0.025
+   ],
+   "source": "estimate"
+  },
+  "skyglow_horizon_linear_rgb": {
+   "value": [
+    0.06,
+    0.04,
+    0.028
+   ],
+   "source": "estimate"
+  }
+ },
+ "district_density": {
+  "midtown_max_far": {
+   "value": 18,
+   "source": "https://www.nyc.gov/assets/planning/download/pdf/about/city-planning-history/midtown_zoning.pdf",
+   "note": "historic rezoning figure; some areas 21.6"
+  },
+  "avenue": {
+   "value": {
+    "frontage_coverage": 1.0,
+    "lots_per_block_face": [
+     3,
+     6
+    ],
+    "lot_width_m": [
+     12,
+     35
+    ],
+    "height_m": [
+     25,
+     180
+    ],
+    "gap_to_skyline": "one open view per 3-4 blocks"
+   },
+   "source": "estimate"
+  },
+  "theater": {
+   "value": {
+    "frontage_coverage": 1.0,
+    "lot_width_m": [
+     8,
+     30
+    ],
+    "height_m": [
+     15,
+     150
+    ]
+   },
+   "source": "estimate"
+  },
+  "warehouse": {
+   "value": {
+    "frontage_coverage": 0.9,
+    "lot_width_m": [
+     15,
+     45
+    ],
+    "height_m": [
+     14,
+     36
+    ],
+    "vacant_or_parking_lots_fraction": 0.1
+   },
+   "source": "estimate"
+  },
+  "lod": {
+   "value": "full depth geometry for first facade row; inset-window cards beyond 150 m; emissive skyline silhouettes beyond 600 m",
+   "source": "estimate"
+  }
+ },
+ "weathering": {
+  "items": {
+   "value": [
+    "dark soot streaks 0.3-1.5 m below sills and cornice joints",
+    "white efflorescence near parapets",
+    "patched brick in a mismatched shade",
+    "ghosted rectangles of removed signs (no readable brands)",
+    "rain darkens lower masonry and porous brick by ~40% albedo",
+    "grime band 0-1 m above pavement",
+    "steel rust weeping at rivets and bearing plates",
+    "window-frame paint varies per tenant"
+   ],
+   "source": "estimate"
+  },
+  "per_window_variation": {
+   "value": {
+    "blind_drop": [
+     0.0,
+     0.8
+    ],
+    "sash_open_m": [
+     0.0,
+     0.25
+    ],
+    "ac_unit_probability": 0.3,
+    "brightness_multiplier": [
+     0.4,
+     1.6
+    ]
+   },
+   "source": "estimate"
+  }
+ },
+ "photographic_details": [
+  "Window AC units and sleeves at irregular intervals, with drip stains below",
+  "Sidewalk shed (scaffold, deck at about 2.6-3 m, green plywood hoarding, bare tubes) on one or two facades per few blocks",
+  "Fire escapes casting zig-zag shadows from street lamps",
+  "Cedar tanks at differing heights and ages, some new pale wood, most grey-brown, seen against the skyglow",
+  "Ground floors mix open lit shops, closed roll-down gates and dim residential lobbies with awnings",
+  "Lit interiors show ceiling fixtures, shelving and curtains at depth (parallax), not flat colour",
+  "Roof clutter: bulkheads, ducts, cooling units, antennae, parapet coping joints",
+  "Wet night: marquee and sign colour smeared vertically on asphalt; elevated columns alternate lit and shadowed",
+  "Manhole and grate steam lit orange-white by nearby shopfronts",
+  "Flags, banners and canopies with slightly different sag and fading"
+ ],
+ "cg_mistakes_to_avoid": [
+  "Identical window grid with every window lit the same colour and brightness",
+  "Flat windows painted on the wall with no reveal, sill, frame or interior depth",
+  "Perfectly sharp, clean, equal-height boxes with no setbacks, party walls or rooftop equipment",
+  "Over-bright neon-saturated emissives that clip to white and light nothing around them",
+  "Elevated structure as smooth tubes without plates, rivets, bearings or bracing"
+ ]
+}

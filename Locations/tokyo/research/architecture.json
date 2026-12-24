@@ -1,0 +1,1264 @@
+{
+ "schema": "p992.research.v1",
+ "location": "tokyo",
+ "topic": "architecture",
+ "conventions": "Metres, seconds, kelvin, linear Rec.709 RGB. Each value is {v, src}; src is a source URL or 'estimate'. [a,b] means a random range. Estimates are design judgements, not measurements.",
+ "storeys": {
+  "floor_height_midhigh_residential_model_fit_m": {
+   "v": [
+    3.0,
+    3.4
+   ],
+   "src": "https://ideas.repec.org/a/sae/envirb/v50y2023i2p487-499.html",
+   "note": "modelled best-fit for height estimation, not a design standard; from search summary"
+  },
+  "floor_height_commercial_model_fit_m": {
+   "v": ">4.0",
+   "src": "https://ideas.repec.org/a/sae/envirb/v50y2023i2p487-499.html",
+   "note": "same study, district average; build types below use lower typical values"
+  },
+  "interior_ceiling_height_m": {
+   "v": [
+    2.4,
+    2.8
+   ],
+   "src": "estimate"
+  },
+  "slab_edge_expressed_m": {
+   "v": [
+    0.15,
+    0.3
+   ],
+   "src": "estimate"
+  },
+  "parapet_m": {
+   "v": [
+    0.6,
+    1.1
+   ],
+   "src": "estimate"
+  },
+  "balcony_guard_height_m": {
+   "v": [
+    1.1,
+    1.3
+   ],
+   "src": "https://www.city.sendai.jp/yobo-shido/documents/05_hizyoyoshinnyuko.pdf",
+   "note": "fire-access guidance; from search summary"
+  }
+ },
+ "windows_japan_standard": {
+  "naming": {
+   "v": "5-digit code = inner-basis width (3 digits) + height (2 digits); e.g. 16513 = 1.65 x 1.30",
+   "src": "https://www.jsma.or.jp/Portals/0/images/useful/houreikijun/kikakusunpo(20210426).pdf"
+  },
+  "height_increment_m": {
+   "v": 0.1,
+   "src": "https://www.jsma.or.jp/Portals/0/images/useful/houreikijun/kikakusunpo(20210426).pdf",
+   "note": "residential timber-construction sash; use as a plausible grid elsewhere"
+  },
+  "height_examples_m": {
+   "v": [
+    0.3,
+    0.5,
+    1.3
+   ],
+   "src": "https://www.jsma.or.jp/Portals/0/images/useful/houreikijun/kikakusunpo(20210426).pdf"
+  },
+  "full_height_sliding_door_h_m": {
+   "v": [
+    1.8,
+    2.0,
+    2.2,
+    2.4
+   ],
+   "src": "https://www.jsma.or.jp/Portals/0/images/useful/houreikijun/kikakusunpo(20210426).pdf"
+  },
+  "width_examples_m": {
+   "v": [
+    0.74,
+    1.65
+   ],
+   "src": "https://www.jsma.or.jp/Portals/0/images/useful/houreikijun/kikakusunpo(20210426).pdf"
+  },
+  "common_widths_m": {
+   "v": [
+    0.74,
+    1.19,
+    1.65,
+    1.69,
+    2.56
+   ],
+   "src": "estimate"
+  },
+  "leaves": {
+   "v": "two-leaf sliding, meeting stile off-plane by 0.04 m",
+   "src": "estimate"
+  },
+  "frosted_glass_fraction_side_and_bathroom": {
+   "v": 0.6,
+   "src": "estimate"
+  }
+ },
+ "facade_tile": {
+  "nicho_gake_face_m": {
+   "v": [
+    0.227,
+    0.06
+   ],
+   "src": "https://wiki.proz.com/kudoz/1160801"
+  },
+  "nicho_gake_thickness_m": {
+   "v": [
+    0.005,
+    0.015
+   ],
+   "src": "https://wiki.proz.com/kudoz/1160801",
+   "note": "15 mm variant listed at https://www.inax.co.id/products/japanese-tile-world/toukushime-2"
+  },
+  "small_tile_face_m": {
+   "v": [
+    0.108,
+    0.06
+   ],
+   "src": "estimate"
+  },
+  "joint_m": {
+   "v": [
+    0.005,
+    0.01
+   ],
+   "src": "estimate"
+  },
+  "per_tile_value_jitter": {
+   "v": 0.08,
+   "src": "estimate"
+  }
+ },
+ "streets_and_density": {
+  "expressway_district": {
+   "building_setback_from_deck_edge_m": {
+    "v": [
+     3,
+     8
+    ],
+    "src": "estimate"
+   },
+   "gap_between_buildings_m": {
+    "v": [
+     0.2,
+     1.0
+    ],
+    "src": "estimate"
+   },
+   "height_m": {
+    "v": [
+     20,
+     60
+    ],
+    "src": "estimate"
+   },
+   "distant_towers_m": {
+    "v": [
+     100,
+     230
+    ],
+    "src": "estimate"
+   }
+  },
+  "neon_side_street": {
+   "road_width_m": {
+    "v": [
+     6,
+     11
+    ],
+    "src": "estimate",
+    "note": "wide enough for the brief's delivery truck"
+   },
+   "gap_between_buildings_m": {
+    "v": [
+     0.05,
+     0.5
+    ],
+    "src": "estimate"
+   },
+   "street_wall_height_m": {
+    "v": [
+     9,
+     28
+    ],
+    "src": "estimate"
+   },
+   "street_wall_continuity": {
+    "v": 0.95,
+    "src": "estimate"
+   },
+   "frontage_coverage_of_block": {
+    "v": 0.9,
+    "src": "estimate"
+   },
+   "site_coverage_commercial": {
+    "v": 0.8,
+    "src": "estimate",
+    "note": "usual commercial-zone cap; official text not retrieved"
+   },
+   "lit_window_fraction_2145": {
+    "v": [
+     0.45,
+     0.7
+    ],
+    "src": "estimate"
+   },
+   "lit_window_fraction_midnight": {
+    "v": [
+     0.25,
+     0.45
+    ],
+    "src": "estimate"
+   }
+  },
+  "road_slant_plane": {
+   "ratio_residential": {
+    "v": 1.25,
+    "src": "estimate",
+    "note": "Art. 56 https://laws.e-gov.go.jp/law/325AC0000000201; appendix table not retrieved"
+   },
+   "ratio_commercial": {
+    "v": 1.5,
+    "src": "estimate",
+    "note": "commonly cited; upper floors may step back along this slope from the far road edge"
+   }
+  },
+  "canal": {
+   "canal_width_m": {
+    "v": [
+     15,
+     40
+    ],
+    "src": "estimate"
+   },
+   "wall_above_water_m": {
+    "v": [
+     1.5,
+     3.5
+    ],
+    "src": "estimate"
+   },
+   "warehouse_setback_m": {
+    "v": [
+     3,
+     8
+    ],
+    "src": "estimate"
+   },
+   "lit_window_fraction": {
+    "v": [
+     0.05,
+     0.15
+    ],
+    "src": "estimate"
+   }
+  }
+ },
+ "building_types": [
+  {
+   "id": "zakkyo_multi_tenant",
+   "legs": "B",
+   "floors": {
+    "v": [
+     4,
+     9
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 3.6,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 3.2,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     4,
+     9
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     8,
+     18
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      1.2,
+      3.6
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      1.3,
+      2.0
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      0.0,
+      0.9
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      1.8,
+      3.0
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.06,
+      0.15
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "tile_small",
+    "aluminium_panel",
+    "painted_render"
+   ],
+   "roof": "flat, 0.6-1.1 m parapet, plant and billboard frame",
+   "details": [
+    "projecting vertical tenant sign stack",
+    "external stair on one side or rear",
+    "some floors with windows covered by film or signs",
+    "each floor may differ in glazing and light colour"
+   ]
+  },
+  {
+   "id": "pencil_building",
+   "legs": "B",
+   "floors": {
+    "v": [
+     5,
+     10
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 3.5,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 3.1,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     2.7,
+     5
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     6,
+     14
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      0.9,
+      2.4
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      1.1,
+      2.0
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      0.0,
+      1.0
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      1.2,
+      2.4
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.08,
+      0.18
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "tile_227x60",
+    "exposed_concrete",
+    "painted_render"
+   ],
+   "roof": "flat with water tank or stair bulkhead",
+   "details": [
+    "blank side walls visible above neighbours",
+    "drain pipes and cable runs on flank"
+   ]
+  },
+  {
+   "id": "shophouse_low",
+   "legs": "B",
+   "floors": {
+    "v": [
+     2,
+     3
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 3.0,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 2.8,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     3.6,
+     7.2
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     7,
+     12
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      1.65,
+      2.55
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      0.9,
+      1.3
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      0.8,
+      1.0
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      1.82,
+      2.73
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.03,
+      0.08
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "mortar_render",
+    "corrugated_steel",
+    "timber_dark"
+   ],
+   "roof": "pitched 0.3-0.5 rise/run in tile or metal, or false flat front",
+   "details": [
+    "roll shutter box above shopfront",
+    "fabric or polycarbonate awning 0.6-1.2 m",
+    "noren curtain 0.45-0.6 m high at restaurant door"
+   ]
+  },
+  {
+   "id": "apartment_mansion",
+   "legs": "A,B,C",
+   "floors": {
+    "v": [
+     6,
+     14
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 3.5,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 3.0,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     12,
+     30
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     10,
+     15
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      1.65,
+      2.55
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      1.8,
+      2.2
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      0.0,
+      0.1
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      3.0,
+      6.4
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.9,
+      1.5
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "tile_227x60",
+    "tile_small",
+    "precast_concrete"
+   ],
+   "roof": "flat, stair and lift bulkhead, tanks",
+   "details": [
+    "continuous balconies; reveal value is balcony depth",
+    "balcony guard 1.1-1.3 m",
+    "outdoor AC units and laundry poles",
+    "open access corridor with regular fluorescent or LED lamps on the other face"
+   ]
+  },
+  {
+   "id": "office_midrise",
+   "legs": "A,C",
+   "floors": {
+    "v": [
+     7,
+     20
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 4.5,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 3.9,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     15,
+     40
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     15,
+     35
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      1.2,
+      1.8
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      1.8,
+      2.8
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      0.0,
+      0.9
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      1.5,
+      3.2
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.05,
+      0.25
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "curtain_wall_glass",
+    "aluminium_panel",
+    "stone_cladding"
+   ],
+   "roof": "flat, louvred plant screen 2-4 m",
+   "details": [
+    "whole floors lit or dark, ceiling light grid visible"
+   ]
+  },
+  {
+   "id": "canal_warehouse",
+   "legs": "B canal circuit",
+   "floors": {
+    "v": [
+     2,
+     5
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 5.0,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 4.0,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     15,
+     40
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     15,
+     30
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      0.9,
+      1.8
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      0.6,
+      1.2
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      1.2,
+      1.8
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      3.0,
+      6.0
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.08,
+      0.2
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "corrugated_steel",
+    "painted_concrete"
+   ],
+   "roof": "flat or low gable 0.1-0.3 rise/run",
+   "details": [
+    "large roll doors 3-4.5 m wide, 3.5-4.5 m high",
+    "sparse cool floodlights",
+    "stained vertical ribs, rust at base"
+   ]
+  },
+  {
+   "id": "tower_distant",
+   "legs": "A skyline",
+   "floors": {
+    "v": [
+     25,
+     50
+    ],
+    "src": "estimate"
+   },
+   "ground_storey_m": {
+    "v": 6.0,
+    "src": "estimate"
+   },
+   "upper_storey_m": {
+    "v": 3.8,
+    "src": "estimate"
+   },
+   "frontage_m": {
+    "v": [
+     25,
+     45
+    ],
+    "src": "estimate"
+   },
+   "depth_m": {
+    "v": [
+     25,
+     45
+    ],
+    "src": "estimate"
+   },
+   "windows": {
+    "width_m": {
+     "v": [
+      1.2,
+      1.8
+     ],
+     "src": "estimate"
+    },
+    "height_m": {
+     "v": [
+      2.2,
+      3.0
+     ],
+     "src": "estimate"
+    },
+    "sill_above_floor_m": {
+     "v": [
+      0.0,
+      0.9
+     ],
+     "src": "estimate"
+    },
+    "bay_pitch_m": {
+     "v": [
+      1.5,
+      3.2
+     ],
+     "src": "estimate"
+    },
+    "reveal_depth_m": {
+     "v": [
+      0.02,
+      0.1
+     ],
+     "src": "estimate"
+    },
+    "frame_face_m": {
+     "v": 0.045,
+     "src": "estimate"
+    }
+   },
+   "materials": [
+    "curtain_wall_glass"
+   ],
+   "roof": "flat with red aviation obstruction lamps",
+   "details": [
+    "emissive window atlas is enough; vary by floor and tenant"
+   ]
+  }
+ ],
+ "signage": {
+  "vertical_blade_sign_m": {
+   "width": {
+    "v": [
+     0.45,
+     0.9
+    ],
+    "src": "estimate"
+   },
+   "height_per_tenant": {
+    "v": [
+     0.6,
+     1.2
+    ],
+    "src": "estimate"
+   },
+   "projection": {
+    "v": [
+     0.4,
+     1.0
+    ],
+    "src": "estimate"
+   },
+   "thickness": {
+    "v": [
+     0.15,
+     0.3
+    ],
+    "src": "estimate"
+   },
+   "clear_height_above_pavement_min": {
+    "v": 2.5,
+    "src": "estimate"
+   }
+  },
+  "fascia_sign_height_m": {
+   "v": [
+    0.45,
+    0.9
+   ],
+   "src": "estimate"
+  },
+  "lightbox_emission_cct_K": {
+   "v": [
+    4000,
+    6500
+   ],
+   "src": "estimate"
+  },
+  "restaurant_window_cct_K": {
+   "v": [
+    2400,
+    3000
+   ],
+   "src": "estimate"
+  },
+  "office_cct_K": {
+   "v": [
+    4000,
+    5000
+   ],
+   "src": "estimate"
+  },
+  "residential_cct_K": {
+   "v": [
+    2700,
+    5000
+   ],
+   "src": "estimate"
+  },
+  "accent_crimson_linear": {
+   "v": [
+    0.55,
+    0.015,
+    0.035
+   ],
+   "src": "estimate"
+  },
+  "accent_turquoise_linear": {
+   "v": [
+    0.01,
+    0.45,
+    0.42
+   ],
+   "src": "estimate"
+  },
+  "content_rule": {
+   "v": "Original invented marks or short, correct generic words (e.g. 酒 sake, 食堂 diner, 駐車場 parking); no real brands, no random glyph strings",
+   "src": "estimate"
+  }
+ },
+ "materials": {
+  "tile_brown": {
+   "base_linear_rgb": {
+    "v": [
+     0.16,
+     0.085,
+     0.055
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.35,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.0,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.15,
+    "src": "estimate"
+   }
+  },
+  "tile_offwhite": {
+   "base_linear_rgb": {
+    "v": [
+     0.55,
+     0.52,
+     0.46
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.3,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.0,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.15,
+    "src": "estimate"
+   }
+  },
+  "tile_grey": {
+   "base_linear_rgb": {
+    "v": [
+     0.22,
+     0.22,
+     0.21
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.35,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.0,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.15,
+    "src": "estimate"
+   }
+  },
+  "exposed_concrete": {
+   "base_linear_rgb": {
+    "v": [
+     0.25,
+     0.24,
+     0.22
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.75,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.0,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.45,
+    "src": "estimate"
+   }
+  },
+  "mortar_render": {
+   "base_linear_rgb": {
+    "v": [
+     0.42,
+     0.38,
+     0.31
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.8,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.0,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.55,
+    "src": "estimate"
+   }
+  },
+  "corrugated_steel_painted": {
+   "base_linear_rgb": {
+    "v": [
+     0.18,
+     0.21,
+     0.22
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.45,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.0,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.2,
+    "src": "estimate"
+   },
+   "note": "pitch 0.076 m, depth 0.018 m (estimate)"
+  },
+  "aluminium_panel": {
+   "base_linear_rgb": {
+    "v": [
+     0.45,
+     0.46,
+     0.47
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.35,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.8,
+    "src": "estimate"
+   },
+   "roughness_wet": {
+    "v": 0.2,
+    "src": "estimate"
+   }
+  },
+  "window_frame_dark": {
+   "base_linear_rgb": {
+    "v": [
+     0.035,
+     0.03,
+     0.027
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.4,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.6,
+    "src": "estimate"
+   }
+  },
+  "glass": {
+   "ior": {
+    "v": 1.52,
+    "src": "estimate"
+   },
+   "roughness": {
+    "v": 0.03,
+    "src": "estimate"
+   },
+   "interior": {
+    "v": "interior-mapped or modelled room 1-3 m deep with blinds/curtains",
+    "src": "estimate"
+   }
+  },
+  "roll_shutter": {
+   "base_linear_rgb": {
+    "v": [
+     0.33,
+     0.34,
+     0.34
+    ],
+    "src": "estimate"
+   },
+   "roughness_dry": {
+    "v": 0.4,
+    "src": "estimate"
+   },
+   "metallic": {
+    "v": 0.7,
+    "src": "estimate"
+   },
+   "note": "slat pitch 0.075 m (estimate)"
+  }
+ },
+ "weathering": {
+  "rain_streak_below_sill_m": {
+   "v": [
+    0.2,
+    1.2
+   ],
+   "src": "estimate"
+  },
+  "streak_albedo_multiplier": {
+   "v": [
+    0.65,
+    0.85
+   ],
+   "src": "estimate"
+  },
+  "base_grime_height_m": {
+   "v": [
+    0.2,
+    0.8
+   ],
+   "src": "estimate"
+  },
+  "wet_albedo_multiplier_porous": {
+   "v": [
+    0.5,
+    0.7
+   ],
+   "src": "estimate"
+  },
+  "wet_under_awnings": {
+   "v": "stays dry",
+   "src": "estimate"
+  },
+  "rust_coverage_canal_steel": {
+   "v": [
+    0.05,
+    0.15
+   ],
+   "src": "estimate"
+  },
+  "rust_coverage_city_street": {
+   "v": [
+    0.0,
+    0.03
+   ],
+   "src": "estimate"
+  },
+  "general": {
+   "v": "maintained, not derelict: stains and patched sealant, very few broken elements",
+   "src": "estimate"
+  }
+ },
+ "clutter_dimensions_m": {
+  "ac_outdoor_unit_w_h_d": {
+   "v": [
+    0.8,
+    0.55,
+    0.3
+   ],
+   "src": "estimate"
+  },
+  "vending_machine_w_h_d": {
+   "v": [
+    1.1,
+    1.83,
+    0.7
+   ],
+   "src": "estimate"
+  },
+  "wall_conduit_diameter": {
+   "v": [
+    0.025,
+    0.11
+   ],
+   "src": "estimate"
+  },
+  "gas_or_power_meter_box": {
+   "v": [
+    0.3,
+    0.4,
+    0.15
+   ],
+   "src": "estimate"
+  },
+  "bicycle_length": {
+   "v": 1.75,
+   "src": "estimate"
+  }
+ },
+ "photographed_look_details": [
+  "Neighbouring buildings never align: floor lines, parapet heights and setbacks differ, with 0.05-0.5 m dark slots between them.",
+  "Plain tiled or rendered side walls with pipes and AC units sit right beside busy signed fronts.",
+  "Each tenant floor has its own colour temperature, brightness and blind position; some are dark.",
+  "Signs light their surroundings: coloured spill on tile, wet pavement, vending machines and car paint.",
+  "Overhead cables, brackets, meter boxes, downpipes and external stairs break up silhouettes (cables mainly on side streets).",
+  "Rain darkens porous walls unevenly, leaves dry patches under awnings and balconies, and drips from awning edges.",
+  "Condensation and clutter seen through ground-floor glass: counters, stools, menu boards, umbrella stand by the door.",
+  "Tile joints and window reveals catch grazing light; corners are slightly rounded or capped with trim tiles."
+ ],
+ "common_cg_mistakes": [
+  "Cloned window grid with identical emission on every pane.",
+  "Flat facades: no reveals, frames, parapets, balcony depth or rooftop plant.",
+  "Neon everywhere, over-bloomed and saturated, leaving no dark areas for the silver car to read.",
+  "Random or mirrored pseudo-Japanese text and every sign the same size and height.",
+  "Uniform mirror-wet surfaces and heavy grunge; no variation by material or shelter."
+ ],
+ "research_gaps": [
+  "Floor heights per building type, frontage widths, reveal depths, roof pitches, sign sizes, colour temperatures, RGB and roughness are estimates.",
+  "Official road-slant table and commercial coverage values were not retrieved.",
+  "Varnelis page (Ginza zakkyo: 8 floors + basement, single lift) used for context only: https://varnelis.net/works_and_projects/the-zakkyo-biru-of-ginza/"
+ ]
+}

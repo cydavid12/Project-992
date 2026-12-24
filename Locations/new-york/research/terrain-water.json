@@ -1,0 +1,529 @@
+{
+ "location": "new-york",
+ "topic": "terrain-water",
+ "summary": "Flat urban terrain (avenues and warehouse district 0-0.5% grade), a bridge approach climbing about 3-5% to a deck about 39 m over an opaque grey-green tidal river, small-scale chop with tidal streaks. Natural rock and soil are almost never visible: ground is asphalt, concrete, granite curb, stone embankment. Colours and unsourced numbers are estimates.",
+ "conventions": {
+  "units": "m, s, K",
+  "colour": "linear RGB 0-1, albedo unless stated"
+ },
+ "landform": {
+  "avenue_longitudinal_grade": {
+   "value": [
+    0.0,
+    0.005
+   ],
+   "source": "estimate"
+  },
+  "warehouse_district_grade": {
+   "value": [
+    0.0,
+    0.003
+   ],
+   "source": "estimate"
+  },
+  "bridge_approach_grade": {
+   "value": [
+    0.03,
+    0.05
+   ],
+   "source": "estimate",
+   "note": "no published figure found"
+  },
+  "riverside_ramp_grade": {
+   "value": [
+    0.04,
+    0.06
+   ],
+   "source": "estimate"
+  },
+  "tunnel_portal_grade": {
+   "value": [
+    0.03,
+    0.05
+   ],
+   "source": "estimate"
+  },
+  "bank_land_above_mean_water_m": {
+   "value": [
+    1.8,
+    3.5
+   ],
+   "source": "estimate"
+  },
+  "far_shore_terrain_relief_m": {
+   "value": [
+    0,
+    15
+   ],
+   "source": "estimate",
+   "note": "skyline silhouette comes from buildings, not land"
+  },
+  "bedrock": {
+   "value": "Fordham gneiss, Manhattan schist, Inwood marble under Manhattan",
+   "source": "https://en.wikipedia.org/wiki/Manhattan_schist"
+  }
+ },
+ "street_section": {
+  "avenue_right_of_way_m": {
+   "value": 30.48,
+   "source": "https://www.wikipedia.org/wiki/Manhattan_street_grid",
+   "note": "100 ft"
+  },
+  "cross_street_right_of_way_m": {
+   "value": 18.29,
+   "source": "https://www.wikipedia.org/wiki/Manhattan_street_grid",
+   "note": "60 ft"
+  },
+  "block_north_south_m": {
+   "value": 60.96,
+   "source": "https://thegreatestgrid.mcny.org/greatest-grid/sidewalks",
+   "note": "200 ft"
+  },
+  "block_east_west_m": {
+   "value": [
+    189,
+    244
+   ],
+   "source": "https://buildingtheskyline.org/?p=6614",
+   "note": "620-800 ft"
+  },
+  "avenue_roadway_width_m": {
+   "value": 18.3,
+   "source": "estimate"
+  },
+  "sidewalk_width_each_side_m": {
+   "value": [
+    4.5,
+    6.0
+   ],
+   "source": "estimate"
+  },
+  "curb_reveal_m": {
+   "value": 0.178,
+   "source": "https://www.nycstreetdesign.info/node/99",
+   "note": "7 in; worn and resurfaced streets 0.05-0.18 (estimate)"
+  },
+  "curb_top_width_m": {
+   "value": 0.152,
+   "source": "https://www.nycstreetdesign.info/node/99"
+  },
+  "sidewalk_flag_m": {
+   "value": 1.52,
+   "source": "https://www.nyc.gov/assets/buildings/pdf/code_notes_builders-pavement-plans.pdf",
+   "note": "5x5 ft typical"
+  },
+  "sidewalk_expansion_joint_spacing_m": {
+   "value": 6.1,
+   "source": "https://www.nyc.gov/assets/buildings/pdf/code_notes_builders-pavement-plans.pdf",
+   "note": "20 ft typical"
+  },
+  "sidewalk_cross_slope_max": {
+   "value": 0.0208,
+   "source": "https://www.nyc.gov/assets/buildings/pdf/code_notes_builders-pavement-plans.pdf"
+  },
+  "roadway_crown_cross_slope": {
+   "value": 0.02,
+   "source": "estimate"
+  },
+  "gutter_concrete_or_dark_band_width_m": {
+   "value": 0.45,
+   "source": "estimate"
+  },
+  "manhole_cover_diameter_m": {
+   "value": 0.7,
+   "source": "estimate"
+  }
+ },
+ "rock_and_masonry": {
+  "note": "Visible only as embankment stone, bridge piers/anchorages and an optional distant outcrop.",
+  "schist_albedo_linear_rgb": {
+   "value": [
+    0.11,
+    0.11,
+    0.105
+   ],
+   "source": "estimate"
+  },
+  "schist_mica_specular": {
+   "value": {
+    "roughness": 0.35,
+    "glint_coverage": 0.03
+   },
+   "source": "estimate"
+  },
+  "schist_structure": {
+   "value": {
+    "foliation_dip_deg": [
+     60,
+     85
+    ],
+    "layer_thickness_m": [
+     0.02,
+     0.3
+    ],
+    "rounded_glacial_top_radius_m": [
+     1,
+     6
+    ]
+   },
+   "source": "estimate"
+  },
+  "pier_stone_types": {
+   "value": "limestone and granite",
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+   "note": "reference for material only; design an original tower"
+  },
+  "granite_albedo_linear_rgb": {
+   "value": [
+    0.23,
+    0.215,
+    0.19
+   ],
+   "source": "estimate"
+  },
+  "limestone_weathered_albedo_linear_rgb": {
+   "value": [
+    0.3,
+    0.26,
+    0.19
+   ],
+   "source": "estimate"
+  },
+  "ashlar_course_height_m": {
+   "value": [
+    0.45,
+    0.75
+   ],
+   "source": "estimate"
+  },
+  "ashlar_block_length_m": {
+   "value": [
+    0.9,
+    2.2
+   ],
+   "source": "estimate"
+  },
+  "mortar_joint_m": {
+   "value": 0.012,
+   "source": "estimate"
+  },
+  "seawall_tidal_band_albedo_linear_rgb": {
+   "value": [
+    0.025,
+    0.03,
+    0.018
+   ],
+   "source": "estimate"
+  }
+ },
+ "soil_and_ground": {
+  "tree_pit_m": {
+   "value": [
+    1.2,
+    2.4
+   ],
+   "source": "estimate"
+  },
+  "soil_dry_albedo_linear_rgb": {
+   "value": [
+    0.09,
+    0.06,
+    0.038
+   ],
+   "source": "estimate"
+  },
+  "soil_wet_albedo_linear_rgb": {
+   "value": [
+    0.035,
+    0.024,
+    0.016
+   ],
+   "source": "estimate"
+  },
+  "bare_soil_fraction_of_visible_ground": {
+   "value": 0.005,
+   "source": "estimate"
+  },
+  "asphalt_dry_albedo_linear_rgb": {
+   "value": [
+    0.06,
+    0.06,
+    0.062
+   ],
+   "source": "estimate"
+  },
+  "asphalt_wet_albedo_linear_rgb": {
+   "value": [
+    0.02,
+    0.02,
+    0.022
+   ],
+   "source": "estimate"
+  },
+  "sidewalk_concrete_albedo_linear_rgb": {
+   "value": [
+    0.22,
+    0.21,
+    0.19
+   ],
+   "source": "estimate"
+  },
+  "wet_asphalt_roughness": {
+   "value": [
+    0.05,
+    0.35
+   ],
+   "source": "estimate"
+  },
+  "puddle_depth_m": {
+   "value": [
+    0.003,
+    0.02
+   ],
+   "source": "estimate"
+  }
+ },
+ "water": {
+  "river_width_at_approach_m": {
+   "value": 490,
+   "source": "estimate",
+   "note": "set about one 486 m main span (https://en.wikipedia.org/wiki/Brooklyn_Bridge); East River average is narrower, roughly 370 m inferred from https://en.wikipedia.org/wiki/East_River"
+  },
+  "channel_depth_m": {
+   "value": 12,
+   "source": "https://en.wikipedia.org/wiki/East_River",
+   "note": "40 ft, Battery to former Navy Yard, 1939 figure; bed never visible"
+  },
+  "tidal_current_speed_max_m_s": {
+   "value": 2.06,
+   "source": "https://en.wikipedia.org/wiki/East_River",
+   "note": "up to 4 knots"
+  },
+  "tidal_current_speed_scene_m_s": {
+   "value": 1.0,
+   "source": "estimate"
+  },
+  "tidal_range_m": {
+   "value": 1.4,
+   "source": "estimate"
+  },
+  "body_colour_linear_rgb": {
+   "value": [
+    0.022,
+    0.036,
+    0.028
+   ],
+   "source": "estimate"
+  },
+  "secchi_depth_m": {
+   "value": [
+    1.0,
+    2.0
+   ],
+   "source": "estimate"
+  },
+  "ior": {
+   "value": 1.333,
+   "source": "estimate"
+  },
+  "temperature_K": {
+   "value": {
+    "winter": 277,
+    "summer": 297
+   },
+   "source": "estimate"
+  },
+  "waves": {
+   "wind_speed_10m_m_s": {
+    "value": [
+     3,
+     6
+    ],
+    "source": "estimate"
+   },
+   "primary_chop": {
+    "value": {
+     "wavelength_m": [
+      1.5,
+      4.0
+     ],
+     "height_m": [
+      0.05,
+      0.2
+     ],
+     "period_s": [
+      1.0,
+      1.6
+     ]
+    },
+    "source": "estimate"
+   },
+   "ripples": {
+    "value": {
+     "wavelength_m": [
+      0.08,
+      0.4
+     ],
+     "height_m": [
+      0.005,
+      0.02
+     ],
+     "period_s": [
+      0.23,
+      0.5
+     ]
+    },
+    "source": "estimate"
+   },
+   "boat_wake": {
+    "value": {
+     "wavelength_m": [
+      4,
+      8
+     ],
+     "height_m": [
+      0.2,
+      0.5
+     ],
+     "period_s": [
+      1.6,
+      2.3
+     ],
+     "half_angle_deg": 19.5
+    },
+    "source": "estimate"
+   },
+   "surface_roughness": {
+    "value": [
+     0.08,
+     0.18
+    ],
+    "source": "estimate"
+   }
+  },
+  "smooth_slick_streaks": {
+   "value": {
+    "width_m": [
+     5,
+     30
+    ],
+    "length_m": [
+     50,
+     300
+    ],
+    "coverage": 0.2
+   },
+   "source": "estimate"
+  }
+ },
+ "bridge_approach": {
+  "reference_main_span_m": {
+   "value": 486.3,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+  },
+  "reference_side_span_m": {
+   "value": 280,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+  },
+  "reference_total_length_m": {
+   "value": 1833.7,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+  },
+  "reference_deck_width_m": {
+   "value": 25.9,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+  },
+  "reference_clearance_above_mhw_m": {
+   "value": 38.7,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+  },
+  "reference_tower_height_above_mhw_m": {
+   "value": 84.8,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+   "note": "page also gives 82.9 m elsewhere"
+  },
+  "reference_manhattan_approach_length_m": {
+   "value": 478,
+   "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge"
+  },
+  "scene_note": {
+   "value": "compress approach to 300-500 m of drive",
+   "source": "estimate"
+  }
+ },
+ "visible_distances_m": {
+  "avenue_canyon_sightline": {
+   "value": [
+    200,
+    1500
+   ],
+   "source": "estimate"
+  },
+  "warehouse_district_sightline": {
+   "value": [
+    100,
+    500
+   ],
+   "source": "estimate"
+  },
+  "bridge_to_near_skyline": {
+   "value": [
+    300,
+    900
+   ],
+   "source": "estimate"
+  },
+  "bridge_to_far_skyline": {
+   "value": [
+    2000,
+    6000
+   ],
+   "source": "estimate"
+  },
+  "cross_street_river_glimpse": {
+   "value": [
+    150,
+    600
+   ],
+   "source": "estimate"
+  },
+  "meteorological_visibility": {
+   "value": {
+    "dry": [
+     12000,
+     20000
+    ],
+    "rain": [
+     2000,
+     6000
+    ],
+    "mist": [
+     800,
+     3000
+    ],
+    "snow": [
+     500,
+     2000
+    ]
+   },
+   "source": "estimate"
+  }
+ },
+ "photographic_details": [
+  "River reflections of window and bridge lights broken into long vertical streaks, interrupted by dark chop and smoother glossy slick bands",
+  "Dark green-black tide line and staining on seawalls and pier bases, with a thin irregular foam line and floating debris trailing downstream of piers",
+  "Asphalt with rectangular utility-cut patches of differing tone, crack sealant lines, manhole rings and polished wheel tracks",
+  "Water held in the gutter and at crosswalk curb ramps while the road crown is nearly dry after rain",
+  "Weathered ashlar with per-block tone variation, vertical rust and soot runs below metal fixings",
+  "Sidewalk flags with slight height offsets, gum spots and darker joints",
+  "Aerial perspective: far shore towers lifted toward the sky-glow colour, with lower contrast than the near bank",
+  "Curbs with chipped edges, worn metal nosing in places and varying reveal along a block"
+ ],
+ "cg_mistakes_to_avoid": [
+  "Clear, blue or mirror-flat river; ocean-sized swell on a narrow tidal strait",
+  "Tiling wave normal maps with visible repetition and no current or wind patches",
+  "Perfectly level, uniform asphalt with razor-sharp curbs and uniform puddles",
+  "Hills or mountains behind the skyline, or large natural rock cliffs in Midtown",
+  "Identical stone blocks with no tide staining where masonry meets water"
+ ]
+}

@@ -1,0 +1,651 @@
+{
+ "location": "new-york",
+ "topic": "traffic-life",
+ "local_time_window": [
+  "19:12",
+  "21:36"
+ ],
+ "notes": "All colours linear RGB and all spawn weights are art-direction estimates. Vehicles, liveries and signs must be original, unbranded designs; real models are size references only. Traffic data mix years (2018-2024) and predate or ignore the 2025 congestion toll.",
+ "traffic_mix": {
+  "reference": {
+   "cbd_private_auto_share": {
+    "value": 0.35,
+    "source": "https://web.stanford.edu/~ost/papers/nyc20250701.pdf"
+   },
+   "cbd_taxi_fhv_share": {
+    "value": 0.52,
+    "source": "https://web.stanford.edu/~ost/papers/nyc20250701.pdf"
+   },
+   "midtown_private_auto_share_low": {
+    "value": 0.33,
+    "source": "https://www.nyc.gov/html/dot/downloads/pdf/mobility-report-2018-print.pdf"
+   }
+  },
+  "spawn_note": "estimate, evening theatre-district blend; weights sum to 1",
+  "vehicles": {
+   "yellow_cab_sedan": {
+    "spawn_weight": 0.11,
+    "length_m": 4.915,
+    "width_m": 1.839,
+    "height_m": 1.445,
+    "dimension_source": "https://www.truecar.com/compare/toyota-camry-vs-toyota-rav4/sizing/",
+    "paint_linear_rgb": [
+     0.85,
+     0.42,
+     0.005
+    ],
+    "roof_sign_m": [
+     0.9,
+     0.25,
+     0.18
+    ]
+   },
+   "yellow_cab_crossover": {
+    "spawn_weight": 0.14,
+    "length_m": 4.597,
+    "width_m": 1.854,
+    "height_m": 1.702,
+    "dimension_source": "https://www.truecar.com/compare/toyota-camry-vs-toyota-rav4/sizing/",
+    "paint_linear_rgb": [
+     0.85,
+     0.42,
+     0.005
+    ]
+   },
+   "black_forhire_sedan_suv": {
+    "spawn_weight": 0.25,
+    "length_m": 5.0,
+    "width_m": 1.95,
+    "height_m": 1.75,
+    "dimension_source": "estimate",
+    "paint_linear_rgb": [
+     0.012,
+     0.012,
+     0.014
+    ]
+   },
+   "private_sedan": {
+    "spawn_weight": 0.17,
+    "length_m": 4.8,
+    "width_m": 1.84,
+    "height_m": 1.45,
+    "dimension_source": "estimate"
+   },
+   "private_suv": {
+    "spawn_weight": 0.18,
+    "length_m": 4.7,
+    "width_m": 1.9,
+    "height_m": 1.72,
+    "dimension_source": "estimate"
+   },
+   "delivery_van": {
+    "spawn_weight": 0.07,
+    "length_m": 6.0,
+    "width_m": 2.05,
+    "height_m": 2.6,
+    "dimension_source": "estimate"
+   },
+   "box_truck": {
+    "spawn_weight": 0.03,
+    "length_m": 7.8,
+    "width_m": 2.5,
+    "height_m": 3.5,
+    "dimension_source": "estimate"
+   },
+   "bus_40ft": {
+    "spawn_weight": 0.025,
+    "length_m": 12.5,
+    "width_m": 2.6,
+    "height_m": 3.3,
+    "dimension_source": "https://www.newflyer.com/site-content/uploads/sites/2/2021/01/Xcelsior-Family-Brochure_2021.pdf",
+    "wheelbase_m": 7.2
+   },
+   "bus_60ft_articulated": {
+    "spawn_weight": 0.01,
+    "length_m": 18.54,
+    "width_m": 2.6,
+    "height_m": 3.3,
+    "dimension_source": "https://www.newflyer.com/site-content/uploads/sites/2/2021/01/Xcelsior-Family-Brochure_2021.pdf"
+   },
+   "motorcycle_scooter_moped": {
+    "spawn_weight": 0.015,
+    "length_m": 1.9,
+    "width_m": 0.75,
+    "height_m": 1.2,
+    "dimension_source": "estimate"
+   }
+  },
+  "cargo_bikes_and_cyclists": {
+   "length_m": {
+    "value": 1.8,
+    "source": "estimate"
+   },
+   "speed_mps": {
+    "value": 5.0,
+    "source": "estimate"
+   },
+   "protected_lane_width_m": {
+    "value": 1.8,
+    "source": "estimate"
+   },
+   "density_per_100m_lane": {
+    "value": 1.5,
+    "source": "estimate"
+   }
+  }
+ },
+ "speeds_mps": {
+  "speed_limit": {
+   "value": 11.18,
+   "source": "https://www.nyc.gov/html/dot/html/pr2014/pr14-085.shtml",
+   "note": "25 mph citywide default"
+  },
+  "midtown_daytime_average": {
+   "value": 2.06,
+   "source": "https://empire.streetsblog.org/midtown-traffic-slower-than-ever-after-hochuls-congestion-pricing-betrayal",
+   "note": "4.6 mph, June 2024, includes stops"
+  },
+  "cbd_average": {
+   "value": 3.04,
+   "source": "https://empire.streetsblog.org/midtown-traffic-slower-than-ever-after-hochuls-congestion-pricing-betrayal",
+   "note": "6.8 mph"
+  },
+  "avenue_platoon_evening_cruise": {
+   "value": [
+    6.0,
+    9.0
+   ],
+   "source": "estimate"
+  },
+  "crosstown_street": {
+   "value": [
+    2.0,
+    6.0
+   ],
+   "source": "estimate"
+  },
+  "bridge_approach": {
+   "value": [
+    9.0,
+    13.4
+   ],
+   "source": "estimate"
+  },
+  "riverside_ramp_and_tunnel": {
+   "value": [
+    13.0,
+    18.0
+   ],
+   "source": "estimate"
+  },
+  "hero_car_art_direction": {
+   "value": [
+    7.0,
+    11.0
+   ],
+   "source": "estimate"
+  }
+ },
+ "headways": {
+  "moving_time_headway_s": {
+   "value": [
+    1.6,
+    3.5
+   ],
+   "source": "estimate"
+  },
+  "queued_bumper_gap_m": {
+   "value": [
+    1.0,
+    2.5
+   ],
+   "source": "estimate"
+  },
+  "queue_start_up_delay_per_vehicle_s": {
+   "value": [
+    0.8,
+    1.6
+   ],
+   "source": "estimate"
+  },
+  "accel_mps2": {
+   "value": [
+    1.2,
+    2.2
+   ],
+   "source": "estimate"
+  },
+  "comfortable_decel_mps2": {
+   "value": [
+    1.5,
+    3.0
+   ],
+   "source": "estimate"
+  },
+  "lane_width_m": {
+   "value": [
+    3.0,
+    3.35
+   ],
+   "source": "estimate"
+  },
+  "parking_lane_width_m": {
+   "value": 2.4,
+   "source": "estimate"
+  },
+  "signal_cycle_s": {
+   "value": 90,
+   "source": "https://www.nyc.gov/html/dot/html/infrastructure/signals.shtml",
+   "note": "DOT range 45-120 s; 90 s chosen"
+  },
+  "yellow_s": {
+   "value": 3.0,
+   "source": "estimate"
+  },
+  "all_red_s": {
+   "value": 2.0,
+   "source": "estimate"
+  },
+  "cross_cab_event_s": {
+   "value": [
+    4,
+    7
+   ],
+   "source": "project brief"
+  }
+ },
+ "pedestrians": {
+  "times_square_daily": {
+   "value": [
+    200000,
+    250000
+   ],
+   "source": "https://www.timessquarenyc.org/business-community/market-research-data",
+   "peak": 330000
+  },
+  "density_ped_per_m2": {
+   "theater_district_sidewalk": {
+    "value": [
+     0.5,
+     1.2
+    ],
+    "source": "estimate"
+   },
+   "midtown_avenue": {
+    "value": [
+     0.2,
+     0.6
+    ],
+    "source": "estimate"
+   },
+   "warehouse_district": {
+    "value": [
+     0.0,
+     0.05
+    ],
+    "source": "estimate"
+   },
+   "bridge_approach": {
+    "value": [
+     0.0,
+     0.03
+    ],
+    "source": "estimate"
+   }
+  },
+  "walking_speed_mps": {
+   "value": [
+    0.9,
+    1.6
+   ],
+   "source": "estimate"
+  },
+  "clearance_design_speed_mps": {
+   "value": 1.067,
+   "source": "https://regulations.justia.com/states/delaware/title-2/2000/2400/2402/part-4/chapter-4e/section-4e-06",
+   "note": "3.5 ft/s"
+  },
+  "height_m": {
+   "adult": {
+    "value": [
+     1.55,
+     1.92
+    ],
+    "source": "estimate"
+   },
+   "child": {
+    "value": [
+     1.0,
+     1.4
+    ],
+    "source": "estimate"
+   }
+  },
+  "body_width_m": {
+   "value": 0.5,
+   "source": "estimate"
+  },
+  "share_stationary_filming_or_waiting": {
+   "value": 0.15,
+   "source": "estimate"
+  },
+  "share_carrying_bag": {
+   "value": 0.5,
+   "source": "estimate"
+  },
+  "share_looking_at_phone": {
+   "value": 0.25,
+   "source": "estimate"
+  },
+  "rain_umbrella_share": {
+   "value": 0.6,
+   "source": "estimate"
+  },
+  "rain_hood_no_umbrella_share": {
+   "value": 0.2,
+   "source": "estimate"
+  }
+ },
+ "seasons": {
+  "winter_jan": {
+   "mean_high_K": {
+    "value": 277.3,
+    "source": "https://www.weather.gov/media/okx/Climate/CentralPark/DailyMaxTNormals.pdf"
+   },
+   "mean_low_K": {
+    "value": 270.8,
+    "source": "https://www.weather.gov/media/okx/Climate/CentralPark/DailyMinTNormals.pdf"
+   },
+   "clothing": "dark puffer and wool coats, beanies, scarves, gloves, boots; visible breath; plowed grey-brown snow at corners",
+   "dark_neutral_share": {
+    "value": 0.8,
+    "source": "estimate"
+   }
+  },
+  "spring_apr": {
+   "air_K": {
+    "value": [
+     281,
+     290
+    ],
+    "source": "estimate"
+   },
+   "clothing": "light jackets, trench coats, hoodies, sneakers; some bare forearms",
+   "dark_neutral_share": {
+    "value": 0.65,
+    "source": "estimate"
+   }
+  },
+  "summer_jul": {
+   "mean_high_K": {
+    "value": 302.5,
+    "source": "https://www.weather.gov/media/okx/Climate/CentralPark/DailyMaxTNormals.pdf"
+   },
+   "mean_low_K": {
+    "value": 294.4,
+    "source": "https://www.weather.gov/media/okx/Climate/CentralPark/DailyMinTNormals.pdf"
+   },
+   "clothing": "T-shirts, shorts, summer dresses, sandals, theatre-goers in shirts; open restaurant windows; traffic thins late in slot",
+   "dark_neutral_share": {
+    "value": 0.4,
+    "source": "estimate"
+   }
+  },
+  "autumn_oct": {
+   "air_K": {
+    "value": [
+     283,
+     292
+    ],
+    "source": "estimate"
+   },
+   "clothing": "denim and leather jackets, sweaters, light scarves",
+   "dark_neutral_share": {
+    "value": 0.7,
+    "source": "estimate"
+   }
+  }
+ },
+ "water": {
+  "commuter_ferry_catamaran": {
+   "length_m": {
+    "value": 26.0,
+    "source": "https://www.incatcrowther.com/ships/ferries/commuter/ic16019/"
+   },
+   "beam_m": {
+    "value": 8.0,
+    "source": "https://www.incatcrowther.com/ships/ferries/commuter/ic16019/"
+   },
+   "service_speed_mps": {
+    "value": 12.9,
+    "source": "https://www.incatcrowther.com/ships/ferries/commuter/ic16019/",
+    "note": "25 kn design"
+   },
+   "visible_speed_mps": {
+    "value": [
+     5.0,
+     12.0
+    ],
+    "source": "estimate"
+   },
+   "wake_half_angle_deg": {
+    "value": 19.5,
+    "source": "estimate"
+   },
+   "lights": "warm cabin band, red port, green starboard, white masthead"
+  },
+  "tug_with_barge": {
+   "tug_length_m": {
+    "value": 27,
+    "source": "estimate"
+   },
+   "barge_length_m": {
+    "value": 60,
+    "source": "estimate"
+   },
+   "speed_mps": {
+    "value": [
+     2.5,
+     4.0
+    ],
+    "source": "estimate"
+   }
+  },
+  "max_visible_boats": {
+   "value": 3,
+   "source": "estimate"
+  }
+ },
+ "trains": {
+  "elevated_car": {
+   "length_m": {
+    "value": 18.352,
+    "source": "https://en.wikipedia.org/wiki/R160_(New_York_City_Subway_car)"
+   },
+   "width_m": {
+    "value": 2.979,
+    "source": "https://en.wikipedia.org/wiki/R160_(New_York_City_Subway_car)"
+   },
+   "height_m": {
+    "value": 3.665,
+    "source": "https://en.wikipedia.org/wiki/R160_(New_York_City_Subway_car)"
+   },
+   "cars_per_train": {
+    "value": [
+     8,
+     10
+    ],
+    "source": "estimate"
+   },
+   "speed_mps": {
+    "value": [
+     6.0,
+     13.0
+    ],
+    "source": "estimate"
+   },
+   "deck_height_m": {
+    "value": [
+     5.0,
+     7.0
+    ],
+    "source": "estimate"
+   },
+   "column_spacing_m": {
+    "value": [
+     12,
+     18
+    ],
+    "source": "estimate"
+   },
+   "headway_s": {
+    "value": [
+     180,
+     480
+    ],
+    "source": "estimate"
+   },
+   "window_light_K": {
+    "value": 4000,
+    "source": "estimate"
+   },
+   "wheel_spark_probability_per_pass": {
+    "value": 0.05,
+    "source": "estimate"
+   }
+  }
+ },
+ "birds": {
+  "rock_pigeon": {
+   "length_m": {
+    "value": 0.34,
+    "source": "https://www.audubon.org/field-guide/bird/rock-pigeon"
+   },
+   "wingspan_m": {
+    "value": 0.66,
+    "source": "estimate"
+   },
+   "urban_flight_speed_mps": {
+    "value": [
+     8,
+     14
+    ],
+    "source": "estimate"
+   },
+   "wingbeat_hz": {
+    "value": [
+     2.2,
+     3.8
+    ],
+    "source": "https://sora.unm.edu/sites/default/files/journals/condor/v050n04/p0148-p0151.pdf"
+   },
+   "flock_size": {
+    "value": [
+     3,
+     15
+    ],
+    "source": "estimate"
+   },
+   "night_activity": "mostly roosting; only a few disturbed birds under bright signage"
+  },
+  "herring_gull": {
+   "length_m": {
+    "value": [
+     0.56,
+     0.66
+    ],
+    "source": "https://www.audubon.org/field-guide/bird/american-herring-gull"
+   },
+   "wingspan_m": {
+    "value": [
+     1.2,
+     1.5
+    ],
+    "source": "https://www.audubon.org/field-guide/bird/american-herring-gull"
+   },
+   "airspeed_mps": {
+    "value": 13.4,
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3730693",
+    "note": "migration flight; local circling estimate 7-11"
+   },
+   "wingbeat_hz": {
+    "value": [
+     1.8,
+     3.3
+    ],
+    "source": "https://sora.unm.edu/sites/default/files/journals/condor/v050n04/p0148-p0151.pdf"
+   },
+   "where": "river only, 0-6 visible"
+  }
+ },
+ "light_emitters": {
+  "headlamp_K": {
+   "value": [
+    4000,
+    6000
+   ],
+   "source": "estimate"
+  },
+  "older_headlamp_K": {
+   "value": 3200,
+   "source": "estimate"
+  },
+  "streetlight_white_K": {
+   "value": 3500,
+   "source": "estimate"
+  },
+  "shop_interior_K": {
+   "value": [
+    2700,
+    3200
+   ],
+   "source": "estimate"
+  },
+  "bus_interior_K": {
+   "value": 4500,
+   "source": "estimate"
+  },
+  "tail_lamp_linear_rgb": {
+   "value": [
+    1.0,
+    0.01,
+    0.005
+   ],
+   "source": "estimate"
+  },
+  "walk_signal_white_linear_rgb": {
+   "value": [
+    0.85,
+    0.9,
+    1.0
+   ],
+   "source": "estimate"
+  },
+  "dont_walk_orange_linear_rgb": {
+   "value": [
+    1.0,
+    0.18,
+    0.0
+   ],
+   "source": "estimate"
+  }
+ },
+ "photographic_details": [
+  "Cabs and black for-hire cars stop unevenly at the curb with hazards flashing and a rear door half open; one passenger unloads a bag.",
+  "Brake-light and signal reflections break up over patched asphalt, steel road plates, manhole covers and worn crosswalk paint.",
+  "Black trash bags and flattened cardboard stacked at the curb, green sidewalk scaffolding sheds with caged bulbs.",
+  "Delivery e-bikes with insulated boxes and clip-on lights, riders in reflective vests; chained bikes missing a wheel.",
+  "Food cart with a warm lamp, propane tank, stacked water bottles, visible heat shimmer and a short queue.",
+  "Orange-and-white steam stack venting a plume that drifts and shears with street wind, lit by the sign colours behind it.",
+  "Buses kneel at stops with interior fluorescent light and seated silhouettes; cars behind merge around them.",
+  "Pedestrians in ragged groups, some stepping off the curb before the walk signal, never evenly spaced or in step.",
+  "Small dents, mismatched bumper scuffs and road grime on fleet cars; lower panels darker in wet or winter."
+ ],
+ "common_cg_mistakes": [
+  "Every car clean, identical, evenly spaced and at constant speed, with no queues, indicator blinks or suspension pitch.",
+  "Manhattan filled with yellow cabs only; dark for-hire sedans and SUVs outnumber them.",
+  "Cloned pedestrians sliding or walking in phase, in one season's clothing regardless of temperature.",
+  "Highway speeds on a signalised Midtown avenue, or cross traffic moving on the same green as the hero car.",
+  "Uniform neon-saturated emission everywhere with no distinct warm shop, white street and cool sky separation; over-mirror wet road."
+ ]
+}

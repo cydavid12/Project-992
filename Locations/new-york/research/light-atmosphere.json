@@ -1,0 +1,720 @@
+{
+ "location": "new-york",
+ "topic": "light-atmosphere",
+ "slot_local": "19:12-21:36",
+ "hero_time": "20:00",
+ "units": "m, s, K, cd/m2, lux, linear sRGB",
+ "sun_by_season": {
+  "spring_2026-03-20": {
+   "utc_offset_h": -4,
+   "source": "computed with NOAA equations https://gml.noaa.gov/grad/solcalc/solareqns.PDF (lat 40.758, lon -73.985); route +Y bearing 29 deg from ny_route.py",
+   "samples": [
+    {
+     "local_time": "19:12",
+     "sun_elevation_deg": -1.7,
+     "sun_azimuth_true_deg": 271.1,
+     "sun_heading_route_deg_cw_from_plusY": 242.1,
+     "sun_lamp_enabled": false,
+     "phase": "civil_twilight"
+    },
+    {
+     "local_time": "20:00",
+     "sun_elevation_deg": -10.7,
+     "sun_azimuth_true_deg": 279.1,
+     "sun_heading_route_deg_cw_from_plusY": 250.1,
+     "sun_lamp_enabled": false,
+     "phase": "nautical_twilight"
+    },
+    {
+     "local_time": "20:30",
+     "sun_elevation_deg": -16.3,
+     "sun_azimuth_true_deg": 284.2,
+     "sun_heading_route_deg_cw_from_plusY": 255.2,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    },
+    {
+     "local_time": "21:36",
+     "sun_elevation_deg": -28.0,
+     "sun_azimuth_true_deg": 296.9,
+     "sun_heading_route_deg_cw_from_plusY": 267.9,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    }
+   ]
+  },
+  "summer_2026-06-21": {
+   "utc_offset_h": -4,
+   "source": "computed with NOAA equations https://gml.noaa.gov/grad/solcalc/solareqns.PDF (lat 40.758, lon -73.985); route +Y bearing 29 deg from ny_route.py",
+   "samples": [
+    {
+     "local_time": "19:12",
+     "sun_elevation_deg": 12.4,
+     "sun_azimuth_true_deg": 290.4,
+     "sun_heading_route_deg_cw_from_plusY": 261.4,
+     "sun_lamp_enabled": true,
+     "phase": "day_low_sun"
+    },
+    {
+     "local_time": "20:00",
+     "sun_elevation_deg": 4.1,
+     "sun_azimuth_true_deg": 297.7,
+     "sun_heading_route_deg_cw_from_plusY": 268.7,
+     "sun_lamp_enabled": true,
+     "phase": "day_low_sun"
+    },
+    {
+     "local_time": "20:30",
+     "sun_elevation_deg": -0.8,
+     "sun_azimuth_true_deg": 302.5,
+     "sun_heading_route_deg_cw_from_plusY": 273.5,
+     "sun_lamp_enabled": false,
+     "phase": "civil_twilight"
+    },
+    {
+     "local_time": "21:36",
+     "sun_elevation_deg": -10.6,
+     "sun_azimuth_true_deg": 314.1,
+     "sun_heading_route_deg_cw_from_plusY": 285.1,
+     "sun_lamp_enabled": false,
+     "phase": "nautical_twilight"
+    }
+   ]
+  },
+  "autumn_2026-09-22": {
+   "utc_offset_h": -4,
+   "source": "computed with NOAA equations https://gml.noaa.gov/grad/solcalc/solareqns.PDF (lat 40.758, lon -73.985); route +Y bearing 29 deg from ny_route.py",
+   "samples": [
+    {
+     "local_time": "19:12",
+     "sun_elevation_deg": -4.1,
+     "sun_azimuth_true_deg": 274.2,
+     "sun_heading_route_deg_cw_from_plusY": 245.2,
+     "sun_lamp_enabled": false,
+     "phase": "civil_twilight"
+    },
+    {
+     "local_time": "20:00",
+     "sun_elevation_deg": -13.1,
+     "sun_azimuth_true_deg": 282.2,
+     "sun_heading_route_deg_cw_from_plusY": 253.2,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    },
+    {
+     "local_time": "20:30",
+     "sun_elevation_deg": -18.6,
+     "sun_azimuth_true_deg": 287.5,
+     "sun_heading_route_deg_cw_from_plusY": 258.5,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    },
+    {
+     "local_time": "21:36",
+     "sun_elevation_deg": -30.1,
+     "sun_azimuth_true_deg": 300.7,
+     "sun_heading_route_deg_cw_from_plusY": 271.7,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    }
+   ]
+  },
+  "winter_2026-12-21": {
+   "utc_offset_h": -5,
+   "source": "computed with NOAA equations https://gml.noaa.gov/grad/solcalc/solareqns.PDF (lat 40.758, lon -73.985); route +Y bearing 29 deg from ny_route.py",
+   "samples": [
+    {
+     "local_time": "19:12",
+     "sun_elevation_deg": -29.4,
+     "sun_azimuth_true_deg": 263.3,
+     "sun_heading_route_deg_cw_from_plusY": 234.3,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    },
+    {
+     "local_time": "20:00",
+     "sun_elevation_deg": -38.5,
+     "sun_azimuth_true_deg": 270.9,
+     "sun_heading_route_deg_cw_from_plusY": 241.9,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    },
+    {
+     "local_time": "20:30",
+     "sun_elevation_deg": -44.2,
+     "sun_azimuth_true_deg": 276.1,
+     "sun_heading_route_deg_cw_from_plusY": 247.1,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    },
+    {
+     "local_time": "21:36",
+     "sun_elevation_deg": -56.3,
+     "sun_azimuth_true_deg": 290.3,
+     "sun_heading_route_deg_cw_from_plusY": 261.3,
+     "sun_lamp_enabled": false,
+     "phase": "night"
+    }
+   ]
+  }
+ },
+ "sky_by_phase": {
+  "day_low_sun": {
+   "zenith_linear_rgb": [
+    0.16,
+    0.28,
+    0.55
+   ],
+   "horizon_linear_rgb": [
+    0.75,
+    0.52,
+    0.34
+   ],
+   "horizontal_illuminance_lux_approx": "3000-15000",
+   "source": "estimate"
+  },
+  "civil_twilight": {
+   "zenith_linear_rgb": [
+    0.02,
+    0.045,
+    0.14
+   ],
+   "horizon_linear_rgb": [
+    0.22,
+    0.13,
+    0.11
+   ],
+   "horizontal_illuminance_lux_approx": "3-400",
+   "source": "estimate"
+  },
+  "nautical_twilight": {
+   "zenith_linear_rgb": [
+    0.004,
+    0.01,
+    0.038
+   ],
+   "horizon_linear_rgb": [
+    0.045,
+    0.032,
+    0.038
+   ],
+   "horizontal_illuminance_lux_approx": "0.01-3",
+   "source": "estimate"
+  },
+  "night": {
+   "zenith_linear_rgb": [
+    0.0025,
+    0.0035,
+    0.008
+   ],
+   "horizon_linear_rgb": [
+    0.03,
+    0.02,
+    0.014
+   ],
+   "horizontal_illuminance_lux_approx": "<0.1 from sky; street lighting dominates",
+   "source": "estimate"
+  },
+  "note": "Night horizon is warm-grey urban skyglow, stronger and brighter under overcast or snow (multiply 2-4, estimate)."
+ },
+ "direct_sun": {
+  "kelvin_at_12deg": {
+   "value": 3800,
+   "source": "estimate"
+  },
+  "kelvin_at_4deg": {
+   "value": 2700,
+   "source": "estimate"
+  },
+  "linear_rgb_at_4deg": {
+   "value": [
+    1.0,
+    0.416,
+    0.098
+   ],
+   "source": "estimate"
+  },
+  "note": "Manhattan buildings occlude low sun; only WNW-aligned streets and upper facades are lit (estimate)."
+ },
+ "street_lighting": {
+  "roadway_kelvin": {
+   "value": 3000,
+   "source": "https://www.nycstreetdesign.info/node/1850",
+   "note": "DOT currently specifies 3000 K for all luminaires"
+  },
+  "legacy_4000k_note": {
+   "value": "Brooklyn/Queens conversions used 4000 K; use for far-bank/outer-borough lamps",
+   "source": "https://urbanomnibus.net/illuminated-futures"
+  },
+  "roadway_linear_rgb": {
+   "value": [
+    1.0,
+    0.477,
+    0.153
+   ],
+   "source": "estimate (Planckian 3000 K)"
+  },
+  "older_4000k_linear_rgb": {
+   "value": [
+    1.0,
+    0.653,
+    0.378
+   ],
+   "source": "estimate (Planckian 4000 K)"
+  },
+  "fixture": {
+   "value": "LED cobra head on tapered octagonal or davit pole",
+   "source": "https://www.nycstreetdesign.info/node/595"
+  },
+  "mounting_height_m": {
+   "value": 9.14,
+   "source": "https://www.nycstreetdesign.info/node/598",
+   "note": "30 ft davit pole height; luminaire height equal to pole height is an estimate"
+  },
+  "pedestrian_arm_height_m": {
+   "value": 4.0,
+   "source": "estimate"
+  },
+  "arm_length_m": {
+   "value": 2.0,
+   "source": "estimate"
+  },
+  "spacing_m": {
+   "value": 30.0,
+   "source": "estimate",
+   "note": "staggered on avenues"
+  },
+  "max_led_watts": {
+   "value": {
+    "wide_roadway_commercial": 110,
+    "residential": 78,
+    "pedestrian_arm": 40
+   },
+   "source": "https://www.nycstreetdesign.info/node/598"
+  },
+  "luminous_flux_lm": {
+   "value": {
+    "wide_roadway": 12000,
+    "residential": 8500,
+    "pedestrian": 4000
+   },
+   "source": "estimate"
+  },
+  "cutoff": "full cutoff, beam downward (estimate)",
+  "target_illuminance_fc": {
+   "value": {
+    "collector_avenue": [
+     1.0,
+     1.2
+    ],
+    "local_street": [
+     0.8,
+     1.0
+    ],
+    "collector_intersection": [
+     2.0,
+     2.5
+    ],
+    "under_the_el": 2.0,
+    "sidewalk": [
+     0.6,
+     0.8
+    ]
+   },
+   "source": "https://www.nycstreetdesign.info/node/1850"
+  },
+  "target_illuminance_lux": {
+   "value": {
+    "collector_avenue": [
+     10.8,
+     12.9
+    ],
+    "local_street": [
+     8.6,
+     10.8
+    ],
+    "collector_intersection": [
+     21.5,
+     26.9
+    ],
+    "under_the_el": 21.5,
+    "sidewalk": [
+     6.5,
+     8.6
+    ]
+   },
+   "source": "https://www.nycstreetdesign.info/node/1850 (fc x 10.764)"
+  },
+  "uniformity": {
+   "value": {
+    "roadway": "4:1",
+    "sidewalk": "up to 6:1"
+   },
+   "source": "https://www.nycstreetdesign.info/node/1850"
+  }
+ },
+ "other_sources": {
+  "elevated_track_underside_kelvin": {
+   "value": 3000,
+   "source": "https://www.nycstreetdesign.info/node/1850"
+  },
+  "tunnel_tile_kelvin": {
+   "value": 4000,
+   "source": "estimate"
+  },
+  "bridge_necklace_lamps_kelvin": {
+   "value": 3000,
+   "source": "estimate"
+  },
+  "apartment_windows_kelvin": {
+   "value": [
+    2400,
+    2700,
+    3000,
+    5000
+   ],
+   "source": "estimate",
+   "note": "mix weights 0.25/0.4/0.25/0.10; 25-45% lit at 20:00, curtains/blinds on most"
+  },
+  "office_windows_kelvin": {
+   "value": 4000,
+   "source": "estimate",
+   "note": "whole-floor blocks, 20-35% of floors lit at 20:00"
+  },
+  "shop_interior_kelvin": {
+   "value": 3000,
+   "source": "estimate"
+  },
+  "signal_red_linear_rgb": {
+   "value": [
+    1.0,
+    0.02,
+    0.005
+   ],
+   "source": "estimate"
+  },
+  "taxi_yellow_is_paint": "yellow cabs are reflective paint plus small white roof light (estimate)"
+ },
+ "luminance_cd_m2": {
+  "wet_or_dry_road_lit": {
+   "value": [
+    0.5,
+    2.0
+   ],
+   "source": "https://international.fhwa.dot.gov/euroroadlighting/04.cfm",
+   "note": "1-2 cd/m2 cited for good visibility; lower bound estimate"
+  },
+  "red_channel_letter_sign": {
+   "value": [
+    100,
+    450
+   ],
+   "source": "https://www.lrc.rpi.edu/programs/solidstate/cr_commercialSigns.asp"
+  },
+  "white_internally_lit_sign": {
+   "value": 700,
+   "source": "https://usscfoundation.org/wp-content/uploads/2018/03/USSCF-Internal-vs.-External-Sign-Illum-Real-World-2018.pdf"
+  },
+  "externally_lit_sign": {
+   "value": 15,
+   "source": "https://usscfoundation.org/wp-content/uploads/2018/03/USSCF-Internal-vs.-External-Sign-Illum-Real-World-2018.pdf"
+  },
+  "shop_window_interior": {
+   "value": [
+    60,
+    300
+   ],
+   "source": "estimate"
+  },
+  "shop_window_hot_spots": {
+   "value": 1000,
+   "source": "estimate"
+  },
+  "apartment_window": {
+   "value": [
+    10,
+    80
+   ],
+   "source": "estimate"
+  },
+  "theater_marquee_bulbs": {
+   "value": [
+    2000,
+    8000
+   ],
+   "source": "estimate"
+  },
+  "large_led_billboard_night": {
+   "value": [
+    250,
+    700
+   ],
+   "source": "estimate",
+   "note": "OAAA night guideline is 350 cd/m2 for billboards generally (https://darksky.org/resources/electronic-billboards/); Times Square signs run brighter, value is estimate"
+  },
+  "brake_lamp": {
+   "value": 3000,
+   "source": "estimate"
+  },
+  "ratios_to_lit_road": {
+   "value": {
+    "road": 1,
+    "apartment_window": 30,
+    "shop_window": 150,
+    "white_sign": 500,
+    "billboard": 400,
+    "marquee_bulb": 3000
+   },
+   "source": "estimate",
+   "note": "derived from values above with road = 1.2 cd/m2"
+  },
+  "theater_district_ground_illuminance_lux": {
+   "value": [
+    100,
+    400
+   ],
+   "source": "estimate"
+  }
+ },
+ "weather": {
+  "mix_percent": {
+   "value": {
+    "dry_evening": 30,
+    "recent_rain": 30,
+    "steady_rain": 25,
+    "mist_or_snow": 15
+   },
+   "source": "project brief line 514"
+  },
+  "visibility_m": {
+   "dry_clear": {
+    "value": [
+     15000,
+     30000
+    ],
+    "source": "estimate"
+   },
+   "summer_haze": {
+    "value": [
+     8000,
+     15000
+    ],
+    "source": "estimate"
+   },
+   "recent_rain": {
+    "value": [
+     10000,
+     20000
+    ],
+    "source": "estimate"
+   },
+   "steady_rain": {
+    "value": [
+     3000,
+     8000
+    ],
+    "source": "estimate"
+   },
+   "mist": {
+    "value": [
+     1000,
+     11000
+    ],
+    "source": "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap7_section_1.html",
+    "note": "METAR mist is 5/8 to <7 statute miles; art-direct 1500-4000 m (estimate)"
+   },
+   "fog_threshold_below": {
+    "value": 1000,
+    "source": "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap7_section_1.html",
+    "note": "5/8 statute mile; do not use for this slot"
+   },
+   "snow_light_above": {
+    "value": 805,
+    "source": "https://webarchive.library.unt.edu/eot2008/20090115024600/http:/www.ofcm.gov/fmh-1/pdf/H-CH8.pdf",
+    "note": "light snow is >1/2 mile; use 1200-3000 m (estimate)"
+   }
+  },
+  "fog_extinction_per_m": {
+   "value": {
+    "dry": 0.00018,
+    "haze": 0.00035,
+    "steady_rain": 0.0007,
+    "mist": 0.0016,
+    "light_snow": 0.0018
+   },
+   "source": "estimate, Koschmieder 3.912/V"
+  },
+  "rain": {
+   "steady_rate_mm_per_h": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "drop_fall_speed_m_s": {
+    "value": [
+     5,
+     8
+    ],
+    "source": "estimate"
+   },
+   "streak_length_at_1_50s_m": {
+    "value": [
+     0.1,
+     0.16
+    ],
+    "source": "estimate"
+   },
+   "visible_only": "against lamps and lit windows (estimate)"
+  },
+  "snow": {
+   "fall_speed_m_s": {
+    "value": [
+     0.8,
+     1.5
+    ],
+    "source": "estimate"
+   },
+   "flake_size_m": {
+    "value": [
+     0.003,
+     0.01
+    ],
+    "source": "estimate"
+   },
+   "plow_bank_height_m": {
+    "value": [
+     0.2,
+     0.6
+    ],
+    "source": "estimate"
+   }
+  },
+  "steam": {
+   "stack_height_m": {
+    "value": 1.8,
+    "source": "estimate"
+   },
+   "stack_diameter_m": {
+    "value": 0.4,
+    "source": "estimate"
+   },
+   "rise_m_s": {
+    "value": 1.2,
+    "source": "estimate"
+   },
+   "wind_drift_m_s": {
+    "value": 1.5,
+    "source": "estimate"
+   },
+   "plume_dissipates_by_m": {
+    "value": 6.0,
+    "source": "estimate"
+   },
+   "stack_stripes": "orange and white (estimate)"
+  }
+ },
+ "road_surface": {
+  "dry": {
+   "asphalt_albedo_linear": {
+    "value": 0.07,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.75,
+    "source": "estimate"
+   },
+   "crosswalk_paint_albedo": {
+    "value": 0.55,
+    "source": "estimate"
+   },
+   "paint_roughness": {
+    "value": 0.5,
+    "source": "estimate"
+   }
+  },
+  "recent_rain": {
+   "albedo_multiplier": {
+    "value": 0.55,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.18,
+    "source": "estimate"
+   },
+   "puddle_coverage_fraction": {
+    "value": 0.15,
+    "source": "estimate"
+   },
+   "puddle_roughness": {
+    "value": 0.02,
+    "source": "estimate"
+   },
+   "puddle_locations": "gutters, wheel ruts, around manhole and steel plates"
+  },
+  "steady_rain": {
+   "albedo_multiplier": {
+    "value": 0.5,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.1,
+    "source": "estimate"
+   },
+   "water_ior": {
+    "value": 1.333,
+    "source": "estimate"
+   },
+   "puddle_coverage_fraction": {
+    "value": 0.3,
+    "source": "estimate"
+   },
+   "ripple_diameter_m": {
+    "value": [
+     0.01,
+     0.08
+    ],
+    "source": "estimate"
+   },
+   "ripple_lifetime_s": {
+    "value": 0.6,
+    "source": "estimate"
+   },
+   "tyre_spray_at_11m_s": "low thin mist behind rear tyres, 0.3-0.8 m high"
+  },
+  "look": "Dry: broad soft lamp pools, almost no mirrored signs. Wet: vertically elongated smeared reflections of signs, signals and brake lamps, darker asphalt, bright lane-paint sheen (estimate)."
+ },
+ "season_dressing": {
+  "winter": "all slot is night; holiday windows 2400-2700 K, plowed corners",
+  "summer": "low sun/twilight until about 20:30; lamps switch on near civil dusk; open restaurant fronts",
+  "spring_autumn": "civil twilight at 19:12 (spring) or nautical by 20:00; blue hour early in slot"
+ },
+ "exposure": {
+  "value": {
+   "day_low_sun_ev100": 11,
+   "civil_twilight_ev100": 7,
+   "night_avenue_ev100": 5,
+   "theater_district_ev100": 7.5,
+   "white_balance_K": 3800
+  },
+  "source": "estimate",
+  "note": "keep streetlight warm-neutral and sky cool"
+ },
+ "photographed_details": [
+  "Sodium-free but uneven 3000 K pools: bright under each cobra head, visibly dimmer midspan and on sidewalks behind parked cars",
+  "Occasional 4000-5000 K lamp or LED storefront breaking colour uniformity, strongest on far-bank lights",
+  "Signal red/green washes the car's silver paint, the road paint and nearby wet steel as it cycles",
+  "Lit windows in irregular clusters with different colour temperatures, blinds half down, some TV-blue flicker",
+  "Asphalt patchwork: utility-cut rectangles, steel plates, manholes and oil-darkened lane centres, each with different gloss",
+  "Water towers and bulkheads as dark silhouettes against a skyglow-lifted horizon, with red aviation lamps on tall roofs",
+  "Steam from a striped stack lit warm from below and cool from a sign, thinning within a few metres",
+  "Halation and small bloom only around marquee bulbs and bare lamps; faint veiling glare from the billboard district",
+  "Under elevated tracks: striped shadows from girders and columns with lamp pools between",
+  "Motion blur on near kerb objects and passing lamp reflections along the body while the car itself stays sharp"
+ ],
+ "cg_mistakes": [
+  "Pitch-black or saturated navy sky; a real city sky is lifted by skyglow and grades warm toward the horizon",
+  "Every lamp the same colour and intensity, or a sun lamp left on when the computed elevation is below zero",
+  "Mirror-like wet road everywhere; real streets mix film, damp and matte patches with roughness breakup",
+  "Emissive windows as flat identical rectangles with no interior depth, frames or unlit neighbours",
+  "Thick uniform volumetric fog and huge bloom that hide the skyline and plate"
+ ]
+}

@@ -1,0 +1,466 @@
+{
+ "location": "tokyo",
+ "topic": "terrain-water",
+ "units": "metres, seconds, kelvin, radians unless named; colours are linear RGB albedo/reflectance",
+ "landform": {
+  "setting": {
+   "value": "flat reclaimed/alluvial lowland with a low terrace to the west; no mountains or visible hills from the road",
+   "source": "https://en.wikipedia.org/wiki/Musashino_Plateau"
+  },
+  "lowland_elevation_m": {
+   "value": [
+    0.0,
+    4.0
+   ],
+   "source": "estimate",
+   "note": "lowland is near zero elevation per https://www.utsc.utoronto.ca/~gwater/IAHCGUA/UGD/tokyo.html ; range is estimated"
+  },
+  "terrace_step_m": {
+   "value": [
+    10,
+    20
+   ],
+   "source": "estimate",
+   "note": "only for background on the hill side"
+  },
+  "natural_ground_slope_pct": {
+   "value": [
+    0.0,
+    0.5
+   ],
+   "source": "estimate"
+  },
+  "horizon": {
+   "value": "built skyline only; do not add terrain silhouettes",
+   "source": "estimate"
+  }
+ },
+ "road_profile": {
+  "deck_height_above_ground_m": {
+   "value": [
+    8.0,
+    14.0
+   ],
+   "source": "estimate"
+  },
+  "second_level_rail_or_ramp_height_above_ground_m": {
+   "value": [
+    14.0,
+    22.0
+   ],
+   "source": "estimate"
+  },
+  "vertical_clearance_under_structures_m": {
+   "value": 4.5,
+   "source": "https://www.mlit.go.jp/road/road_e/q4_standard_2.html"
+  },
+  "lane_width_m": {
+   "value": 3.25,
+   "source": "https://tunnels.piarc.org/en/system/files/media/file/appendix_1.02_-_japan_-_tokyo_-_chiyoda_tunnel.pdf",
+   "note": "Chiyoda tunnel of the original Metropolitan Expressway; example, not a current standard"
+  },
+  "max_grade_pct_at_60kmh": {
+   "value": {
+    "normal": 5,
+    "unavoidable": 8
+   },
+   "source": "https://www.mlit.go.jp/road/road_e/q4_standard_2.html"
+  },
+  "max_grade_pct_at_40kmh": {
+   "value": {
+    "normal": 7,
+    "unavoidable": 10
+   },
+   "source": "https://www.mlit.go.jp/road/road_e/q4_standard_2.html"
+  },
+  "scene_grade_pct": {
+   "elevated_cruise": {
+    "value": [
+     0.0,
+     1.0
+    ],
+    "source": "estimate"
+   },
+   "descent_to_district": {
+    "value": [
+     4.0,
+     6.0
+    ],
+    "source": "estimate"
+   },
+   "climb_ribbons": {
+    "value": [
+     4.0,
+     5.9
+    ],
+    "source": "estimate",
+    "note": "5.9 pct max documented for Chiyoda tunnel"
+   }
+  },
+  "min_curve_radius_m": {
+   "value": {
+    "60kmh": 150,
+    "50kmh": 100,
+    "40kmh": 60
+   },
+   "source": "https://www.mlit.go.jp/road/road_e/q4_standard_2.html"
+  },
+  "crossfall_pct": {
+   "value": [
+    1.5,
+    2.0
+   ],
+   "source": "https://www.mlit.go.jp/road/road_e/q4_standard_3.html"
+  },
+  "sidewalk_crossfall_pct": {
+   "value": 2.0,
+   "source": "https://www.mlit.go.jp/road/road_e/q4_standard_3.html"
+  },
+  "noise_barrier_height_m": {
+   "value": [
+    2.0,
+    5.0
+   ],
+   "source": "https://www.city.kawasaki.jp/980/cmsfiles/contents/0000086/86923/300312kankyo-3-1.pdf",
+   "note": "Shutoko Yokohane Line median wall example"
+  },
+  "parapet_height_m": {
+   "value": 1.1,
+   "source": "estimate"
+  },
+  "pier_spacing_m": {
+   "value": [
+    25,
+    40
+   ],
+   "source": "estimate"
+  },
+  "pier_section_m": {
+   "value": [
+    1.8,
+    3.0
+   ],
+   "source": "estimate"
+  }
+ },
+ "soil_and_rock": {
+  "exposed_rock": {
+   "value": "none; all retaining surfaces are cast concrete, steel sheet pile, tile or block revetment",
+   "source": "estimate"
+  },
+  "substrate": {
+   "value": "alluvium (Yurakucho over Nanagochi formations) in the lowland; Kanto Loam volcanic ash, about 5-15 m thick, on the terrace",
+   "source": "https://en.wikipedia.org/wiki/Musashino_Plateau"
+  },
+  "loam_rgb_dry": {
+   "value": [
+    0.16,
+    0.085,
+    0.045
+   ],
+   "source": "estimate",
+   "note": "reddish brown; visible only in tree pits/planters"
+  },
+  "planter_soil_rgb_wet": {
+   "value": [
+    0.04,
+    0.027,
+    0.018
+   ],
+   "source": "estimate"
+  },
+  "planter_exposed_area_m2": {
+   "value": [
+    0.5,
+    2.0
+   ],
+   "source": "estimate"
+  }
+ },
+ "surfaces": {
+  "asphalt_dry_rgb": {
+   "value": [
+    0.065,
+    0.065,
+    0.068
+   ],
+   "source": "estimate"
+  },
+  "asphalt_wet_rgb": {
+   "value": [
+    0.022,
+    0.023,
+    0.025
+   ],
+   "source": "estimate"
+  },
+  "asphalt_roughness": {
+   "value": {
+    "dry": 0.75,
+    "wet_film": 0.18,
+    "puddle": 0.03
+   },
+   "source": "estimate"
+  },
+  "lane_paint_white_rgb": {
+   "value": [
+    0.55,
+    0.55,
+    0.52
+   ],
+   "source": "estimate"
+  },
+  "concrete_pier_rgb": {
+   "value": [
+    0.22,
+    0.215,
+    0.2
+   ],
+   "source": "estimate"
+  },
+  "concrete_wet_stain_rgb": {
+   "value": [
+    0.09,
+    0.088,
+    0.082
+   ],
+   "source": "estimate"
+  },
+  "steel_girder_paint_rgb": {
+   "value": [
+    0.16,
+    0.19,
+    0.18
+   ],
+   "source": "estimate"
+  },
+  "puddle_depth_m": {
+   "value": [
+    0.002,
+    0.008
+   ],
+   "source": "estimate"
+  },
+  "wheel_rut_depth_m": {
+   "value": [
+    0.004,
+    0.012
+   ],
+   "source": "estimate"
+  },
+  "puddle_coverage_fraction": {
+   "value": {
+    "light_rain": 0.15,
+    "heavy_rain": 0.35,
+    "recently_wet": 0.1,
+    "dry_clear": 0.0
+   },
+   "source": "estimate"
+  }
+ },
+ "canal_and_river": {
+  "canal_width_m": {
+   "value": [
+    20,
+    45
+   ],
+   "source": "estimate"
+  },
+  "water_depth_m": {
+   "value": [
+    2.4,
+    3.1
+   ],
+   "source": "https://www.env.go.jp/content/900454561.pdf",
+   "note": "Sumida River at Ryogoku Bridge sampling, FY2015; canal assumed similar"
+  },
+  "secchi_like_transparency_m": {
+   "value": [
+    0.58,
+    ">1.0"
+   ],
+   "source": "https://www.env.go.jp/content/900454561.pdf",
+   "note": "same site and year; transparency-tube reading"
+  },
+  "observed_colour_names": {
+   "value": "grayish yellow green to dark grayish yellow green",
+   "source": "https://www.env.go.jp/content/900454561.pdf"
+  },
+  "water_body_rgb_night": {
+   "value": [
+    0.01,
+    0.016,
+    0.009
+   ],
+   "source": "estimate",
+   "note": "body colour under a mostly specular surface"
+  },
+  "ior": {
+   "value": 1.333,
+   "source": "https://en.wikipedia.org/wiki/Refractive_index"
+  },
+  "tidal_range_m": {
+   "value": 2.0,
+   "source": "https://en.wikipedia.org/wiki/Nihonbashi_River",
+   "note": "up to about 2 m"
+  },
+  "datum": {
+   "value": {
+    "AP_minus_TP_offset_m": 1.1344,
+    "mean_high_water_AP_m": 2.1
+   },
+   "source": "https://www.kouwan.metro.tokyo.lg.jp/04_05.pdf"
+  },
+  "planned_crest_AP_m": {
+   "value": 3.0,
+   "source": "https://www.kouwan.metro.tokyo.lg.jp/04_05.pdf",
+   "note": "inner revetment diagram label; confirm association"
+  },
+  "freeboard_quay_to_water_m": {
+   "value": [
+    0.9,
+    2.0
+   ],
+   "source": "estimate",
+   "note": "3.0 crest minus 2.1 mean high water gives 0.9 at high tide"
+  },
+  "outer_seawall_crest_AP_m": {
+   "value": [
+    4.6,
+    8.0
+   ],
+   "source": "https://www.kouwan.metro.tokyo.lg.jp/04_05.pdf"
+  },
+  "wave_height_m": {
+   "value": {
+    "calm": 0.01,
+    "breeze": 0.03,
+    "boat_wake": 0.12
+   },
+   "source": "estimate"
+  },
+  "wavelength_m": {
+   "value": {
+    "ripple": [
+     0.08,
+     0.3
+    ],
+    "chop": [
+     0.5,
+     1.5
+    ],
+    "wake": [
+     1.5,
+     3.0
+    ]
+   },
+   "source": "estimate"
+  },
+  "wave_period_s": {
+   "value": {
+    "ripple": [
+     0.2,
+     0.45
+    ],
+    "chop": [
+     0.55,
+     1.0
+    ],
+    "wake": [
+     1.0,
+     1.4
+    ]
+   },
+   "source": "estimate",
+   "note": "deep-water dispersion applied to wavelengths"
+  },
+  "rain_ring": {
+   "value": {
+    "max_radius_m": 0.12,
+    "life_s": 0.6
+   },
+   "source": "estimate"
+  }
+ },
+ "visible_distances_from_road": {
+  "canal_offset_from_road_m": {
+   "value": [
+    3,
+    12
+   ],
+   "source": "estimate"
+  },
+  "building_wall_offset_street_m": {
+   "value": [
+    1.5,
+    5
+   ],
+   "source": "estimate"
+  },
+  "expressway_to_adjacent_towers_m": {
+   "value": [
+    10,
+    60
+   ],
+   "source": "estimate"
+  },
+  "skyline_visibility_m": {
+   "value": {
+    "dry_clear": 10000,
+    "recently_wet": 6000,
+    "light_rain": 3000,
+    "heavy_rain": 1000
+   },
+   "source": "estimate"
+  },
+  "street_sightline_m": {
+   "value": [
+    60,
+    250
+   ],
+   "source": "estimate"
+  }
+ },
+ "lighting_context": {
+  "road_lamp_cct_K": {
+   "value": [
+    4000,
+    5000
+   ],
+   "source": "estimate"
+  },
+  "restaurant_window_cct_K": {
+   "value": [
+    2700,
+    3200
+   ],
+   "source": "estimate"
+  },
+  "night_cloud_underside_rgb": {
+   "value": [
+    0.03,
+    0.024,
+    0.022
+   ],
+   "source": "estimate",
+   "note": "radiance tint from urban glow"
+  }
+ },
+ "photographic_details": [
+  "Steel expansion joints across the deck every pier span, dark and slightly raised, catching lamp highlights",
+  "Downpipes and rust/water streaks below girder joints and pier caps",
+  "Back-face sound-absorbing panels under the elevated deck, with seams and access hatches (https://www.shutoko.jp/ss/shutoeco/kankyo/endo.html)",
+  "Wet asphalt with two smoother wheel tracks, patched rectangles, drain grates and manhole covers breaking the reflections",
+  "Tide line on canal walls: dark algae band up to about 2 m below the dry concrete",
+  "River running directly beneath an expressway deck with piers standing in or beside the water, as on the Nihonbashi River (https://en.wikipedia.org/wiki/Nihonbashi_River)",
+  "Translucent noise-barrier panels with smeared droplets alternating with opaque sections",
+  "Light reflections on water broken into vertically elongated streaks, strongest near bright signs"
+ ],
+ "cg_mistakes": [
+  "Mirror-flat uniform wetness or perfectly still mirror water",
+  "Blue or clear tropical canal water; it is murky olive and reads nearly black at night",
+  "Adding rocks, natural beaches or grassy earth banks to central canals",
+  "Spotless identical piers and seamless decks with no joints, drains or stains",
+  "Steep hills or mountains on the horizon, or ramps far steeper than about 8 percent"
+ ]
+}

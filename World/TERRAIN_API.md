@@ -10,7 +10,8 @@ route = [[x, y, z], ...]                         # route.json centreline; z = to
 base  = T.mountains(size=(8000, 8000), center=(0, 0), relief=1400, base=600, axis=route, seed=3)
 land  = T.Terrain(base, style="alpine", seed=3)
 land.fit_to_route(route, radius=500)             # bends the macro land to the route so cuts and fills stay small
-land.carve_road(route, half_width=5.5, tunnels=[(820, 1140)], bridges=[(1500, 1580)])
+land.carve_surface(surf)                         # surf = road.Surface(road.load_segment(...)); PREFERRED
+# or by hand: land.carve_road(route, half_width=5.5, tunnels=[(820, 1140)], bridges=[(1500, 1580)])
 land.add_snow(depth=0.6, line=1500)              # optional
 objs  = land.build(ctx.collection, "P992_Alps_Land", quality=quality, s_range=(400, 1400))
 W.lake(land, level=640, center=(900, 300)).build(ctx.collection, "P992_Alps_Lake")
@@ -46,6 +47,8 @@ Styles (detail and material together): `alpine, norway, iceland, lava, limestone
   `half_width` = lanes plus shoulders, one side. Call once per road; hairpin legs in one call resolve against each other and get the `retaining` attribute where a wall is needed.
   `bank` radians (scalar or one per point), positive = right side of travel lower.
   Stations in `tunnels`/`bridges` are metres along `points`. Tunnel: land stays above and faces inside the bore envelope are removed, so **you must cover the mouth with a portal and a lined bore**. Bridge: land is only lowered to `road - bridge_drop`.
+- `carve_surface(surf, **same options)` **preferred**: takes the exact curve, both edge widths, edge heights, bank, tunnels and bridges from w23's `road.Surface` (ROAD_API.md). Call once per segment. Pass `surf` to `fit_to_route` too.
+  `carve_road` fits its own curve through sparse points, which can differ from the road spline by centimetres to decimetres; give it points 5 m apart or closer.
 - `carve_channel(points, half_width=8, depth=2.0, bank_deg=30)`; z = water surface. Same points go to `W.river`.
 - `pad(x, y, z, radius, blend=12)` levels ground for a building, helipad or viewpoint.
 - `add_snow(depth=0.5, line=None, band=150, wind_deg=20, clear_road=True)` fills hollows, thins on steep rock, leaves ploughed banks.

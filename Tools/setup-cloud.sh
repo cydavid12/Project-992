@@ -4,8 +4,8 @@
 set -euo pipefail
 
 SWIFT_VERSION="6.4.4"
-SWIFT_SHA256="@SHA@"
-SWIFT_SIGNING_FPR="@FPR@"
+SWIFT_SHA256="d43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6"
+SWIFT_SIGNING_FPR="52BB7E3DE28A71BE22EC05FFEF80A866B47A981F"
 SWIFT_HOME="${SWIFT_HOME:-/opt/swift}"
 
 [ "$(uname -s)" = Linux ] || { echo "setup-cloud: Linux only. On the Mac use the installed Xcode toolchain." >&2; exit 2; }
@@ -36,7 +36,7 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 ARCHIVE="${P992_SWIFT_ARCHIVE:-$WORK/$NAME.tar.gz}"
 [ -f "$ARCHIVE" ] || curl -fL --retry 3 -sS -o "$ARCHIVE" "$BASE/$NAME.tar.gz"
 curl -fL --retry 3 -sS -o "$WORK/swift.sig" "$BASE/$NAME.tar.gz.sig"
-curl -fL --retry 3 -sS -o "$WORK/keys.asc" "https://www.swift.org/keys/all-keys.asc"
+curl -fL --compressed --retry 3 -sS -o "$WORK/keys.asc" "https://www.swift.org/keys/all-keys.asc"
 
 echo "$SWIFT_SHA256  $ARCHIVE" | sha256sum -c -
 export GNUPGHOME="$WORK/gnupg"; mkdir -m 700 "$GNUPGHOME"

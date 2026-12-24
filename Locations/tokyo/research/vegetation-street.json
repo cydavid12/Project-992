@@ -1,0 +1,595 @@
+{
+ "location": "tokyo",
+ "topic": "vegetation-street",
+ "units": "metres, seconds, kelvin, linear RGB",
+ "season": {
+  "value": "late December, early winter night. Ginkgo and zelkova bare or with a few last leaves; yellow leaf litter wet in gutters; camellia, sasanqua and azalea hedges evergreen; no cherry blossom",
+  "source": "estimate"
+ },
+ "traffic_side": {
+  "value": "left-hand",
+  "source": "estimate",
+  "note": "from brief lines 520-534"
+ },
+ "vegetation": {
+  "street_tree_spacing": {
+   "value": [
+    6,
+    8
+   ],
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf",
+   "note": "Tokyo design standard as reproduced by Koto Ward: crown 4-6 m + about 2 m"
+  },
+  "street_tree_spacing_wide_crown": {
+   "value": [
+    10,
+    12
+   ],
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf"
+  },
+  "street_tree_min_planting_height": {
+   "value": 4.0,
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf",
+   "note": "where possible"
+  },
+  "crown_width_street_tree": {
+   "value": [
+    4,
+    6
+   ],
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf"
+  },
+  "same_species_run_length_min": {
+   "value": 500,
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf",
+   "note": "one species or two alternating"
+  },
+  "planting_strip_width_by_sidewalk_width": {
+   "value": [
+    [
+     "sidewalk<3.0",
+     "<=0.76"
+    ],
+    [
+     "3.0-4.5",
+     "<1.06"
+    ],
+    [
+     "4.5-5.0",
+     "1.06-1.37"
+    ],
+    [
+     "5.0-6.0",
+     "1.37-1.97"
+    ],
+    [
+     ">=6.0",
+     ">=1.97"
+    ]
+   ],
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf"
+  },
+  "low_shrub_max_height_above_road": {
+   "value": 0.8,
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf",
+   "note": "clipped height"
+  },
+  "low_shrub_height_at_crossings": {
+   "value": 0.6,
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf"
+  },
+  "shrubs_per_m2": {
+   "value": [
+    3,
+    9
+   ],
+   "source": "https://www.city.koto.lg.jp/470200/documents/20260810092650.pdf",
+   "note": "depends on stock size; mass planted"
+  },
+  "plants": [
+   {
+    "name": "ginkgo (Ginkgo biloba), pollarded columnar",
+    "height": [
+     7,
+     12
+    ],
+    "trunk_diameter": [
+     0.25,
+     0.45
+    ],
+    "crown_width": [
+     3,
+     5
+    ],
+    "spacing": 7,
+    "state": "bare, short knobbly laterals",
+    "bark_linear_rgb": [
+     0.09,
+     0.075,
+     0.055
+    ],
+    "source": "estimate"
+   },
+   {
+    "name": "Japanese zelkova, vase form",
+    "height": [
+     9,
+     14
+    ],
+    "trunk_diameter": [
+     0.3,
+     0.5
+    ],
+    "crown_width": [
+     5,
+     8
+    ],
+    "spacing": 8,
+    "state": "bare fine twigs",
+    "bark_linear_rgb": [
+     0.11,
+     0.1,
+     0.085
+    ],
+    "source": "estimate"
+   },
+   {
+    "name": "azalea (tsutsuji) clipped band",
+    "height": [
+     0.5,
+     0.8
+    ],
+    "module_length": [
+     1.0,
+     3.0
+    ],
+    "state": "evergreen to semi-evergreen, dull",
+    "leaf_linear_rgb": [
+     0.025,
+     0.055,
+     0.018
+    ],
+    "source": "estimate"
+   },
+   {
+    "name": "sasanqua camellia, pocket planting by shop or canal",
+    "height": [
+     1.2,
+     2.0
+    ],
+    "spread": [
+     0.6,
+     1.2
+    ],
+    "state": "flowering pink/red",
+    "leaf_linear_rgb": [
+     0.015,
+     0.04,
+     0.012
+    ],
+    "flower_linear_rgb": [
+     0.55,
+     0.04,
+     0.11
+    ],
+    "source": "estimate"
+   },
+   {
+    "name": "potted shop-front plants (nandina, aspidistra, bamboo)",
+    "height": [
+     0.3,
+     1.4
+    ],
+    "pot_diameter": [
+     0.2,
+     0.45
+    ],
+    "spacing": [
+     0.3,
+     0.6
+    ],
+    "state": "cluster of mismatched pots; nandina with red berries",
+    "source": "estimate"
+   }
+  ],
+  "tree_grate_square": {
+   "value": 1.2,
+   "source": "estimate"
+  },
+  "expressway_note": {
+   "value": "no planting on the elevated deck; greenery only at ground level below and in the district",
+   "source": "estimate"
+  }
+ },
+ "poles_cables": {
+  "concrete_pole_length": {
+   "value": 12.0,
+   "source": "https://www.hcic.co.jp/upload/files/catalog/catalog_00001.pdf",
+   "note": "12-19-3.5 type"
+  },
+  "pole_top_diameter": {
+   "value": 0.19,
+   "source": "https://www.hcic.co.jp/upload/files/catalog/catalog_00001.pdf"
+  },
+  "pole_taper": {
+   "value": "diameter grows 1/75 per unit length",
+   "source": "https://www.hcic.co.jp/upload/files/catalog/catalog_00001.pdf"
+  },
+  "embedment_depth": {
+   "value": 2.0,
+   "source": "https://www.hcic.co.jp/upload/files/catalog/catalog_00001.pdf",
+   "note": "catalogue gives about length/6"
+  },
+  "height_above_ground": {
+   "value": 10.0,
+   "source": "estimate",
+   "note": "length minus embedment"
+  },
+  "pole_base_diameter_at_ground": {
+   "value": 0.32,
+   "source": "estimate",
+   "note": "0.19+10/75"
+  },
+  "pole_spacing": {
+   "value": [
+    25,
+    35
+   ],
+   "source": "estimate"
+  },
+  "telecom_attach_heights": {
+   "value": [
+    6.4,
+    6.7
+   ],
+   "source": "https://www.tepco.co.jp/pg/consignment/pole/joint-pole.html"
+  },
+  "low_voltage_height": {
+   "value": [
+    7.5,
+    8.5
+   ],
+   "source": "estimate"
+  },
+  "high_voltage_crossarm_height": {
+   "value": 9.7,
+   "source": "estimate"
+  },
+  "transformer_can": {
+   "diameter": 0.45,
+   "height": 0.75,
+   "mount_height": 7.8,
+   "source": "estimate"
+  },
+  "cable_diameters": {
+   "value": {
+    "power": [
+     0.012,
+     0.025
+    ],
+    "telecom_bundle": [
+     0.03,
+     0.08
+    ]
+   },
+   "source": "estimate"
+  },
+  "sag_fraction_of_span": {
+   "value": [
+    0.01,
+    0.025
+   ],
+   "source": "estimate"
+  },
+  "wires_per_span": {
+   "value": [
+    6,
+    14
+   ],
+   "source": "estimate"
+  },
+  "guy_wire_guard": {
+   "length": 2.0,
+   "diameter": 0.05,
+   "colour_linear_rgb": [
+    0.75,
+    0.5,
+    0.02
+   ],
+   "source": "estimate"
+  },
+  "concrete_linear_rgb": {
+   "value": [
+    0.22,
+    0.21,
+    0.19
+   ],
+   "source": "estimate"
+  },
+  "note": {
+   "value": "side street only; no overhead wires above the expressway deck",
+   "source": "estimate"
+  }
+ },
+ "furniture": {
+  "vending_machine_standard": {
+   "height": 1.83,
+   "width_range": [
+    1.027,
+    1.335
+   ],
+   "depth_range": [
+    0.66,
+    0.868
+   ],
+   "source": "https://www.suntory.co.jp/softdrink/jihanki/vending-machine/standard/"
+  },
+  "vending_machine_36col": {
+   "height": 1.83,
+   "width": 1.19,
+   "depth": 0.768,
+   "source": "https://www.th.fujielectric.com/en/products/box/pdf/VendingMachine_36.pdf"
+  },
+  "vending_panel_colour_temperature_K": {
+   "value": 6500,
+   "source": "estimate"
+  },
+  "recycle_bin": {
+   "size_wdh": [
+    0.35,
+    0.35,
+    0.9
+   ],
+   "source": "estimate"
+  },
+  "pedestrian_fence_height_standard": {
+   "value": 1.1,
+   "source": "https://www.city.kure.lg.jp/uploaded/attachment/26010.pdf",
+   "note": "municipal standard, fall prevention"
+  },
+  "pedestrian_fence_height_narrow": {
+   "value": 0.8,
+   "source": "https://www.city.kure.lg.jp/uploaded/attachment/26010.pdf"
+  },
+  "guard_pipe": {
+   "height": 0.8,
+   "post_diameter": 0.076,
+   "rail_diameter": 0.048,
+   "post_spacing": 2.0,
+   "source": "estimate"
+  },
+  "bollard": {
+   "height": 0.85,
+   "diameter": 0.11,
+   "spacing": 1.5,
+   "reflective_band": 0.05,
+   "source": "estimate"
+  },
+  "vehicle_signal_head_horizontal": {
+   "width": 1.05,
+   "height": 0.35,
+   "depth": 0.088,
+   "lens_diameter": 0.25,
+   "source": "https://newswitch.jp/p/10304"
+  },
+  "vehicle_signal_older_lens_diameter": {
+   "value": 0.3,
+   "source": "https://newswitch.jp/p/10304"
+  },
+  "vehicle_signal_mount_height": {
+   "value": 5.2,
+   "source": "estimate",
+   "note": "bottom of head; arm over left-side lanes"
+  },
+  "signal_order": {
+   "value": "left to right: blue-green, yellow, red (left-hand traffic)",
+   "source": "estimate"
+  },
+  "signal_linear_rgb": {
+   "green": [
+    0.0,
+    0.8,
+    0.45
+   ],
+   "yellow": [
+    1.0,
+    0.45,
+    0.0
+   ],
+   "red": [
+    1.0,
+    0.02,
+    0.01
+   ],
+   "source": "estimate"
+  },
+  "pedestrian_signal": {
+   "width": 0.3,
+   "height": 0.6,
+   "mount_height": 2.7,
+   "source": "estimate"
+  },
+  "street_lamp_arterial": {
+   "height": 10.0,
+   "spacing": [
+    30,
+    40
+   ],
+   "cct_K": 4000,
+   "source": "estimate"
+  },
+  "convex_mirror": {
+   "diameter": 0.8,
+   "height": 2.5,
+   "post_colour_linear_rgb": [
+    0.8,
+    0.2,
+    0.01
+   ],
+   "source": "estimate"
+  },
+  "bicycle_city": {
+   "length": 1.75,
+   "handlebar_height": 1.05,
+   "wheel_diameter": 0.66,
+   "rack_spacing": 0.45,
+   "source": "estimate"
+  },
+  "clear_umbrella": {
+   "canopy_diameter": 1.0,
+   "length": 0.85,
+   "source": "estimate"
+  },
+  "cone_and_bar": {
+   "cone_height": 0.7,
+   "bar_length": 2.0,
+   "source": "estimate"
+  }
+ },
+ "shop_details": {
+  "frontage_width": {
+   "value": [
+    2.7,
+    5.4
+   ],
+   "source": "estimate"
+  },
+  "ground_floor_height": {
+   "value": [
+    2.8,
+    3.5
+   ],
+   "source": "estimate"
+  },
+  "roller_shutter": {
+   "height": 2.4,
+   "slat_pitch": 0.075,
+   "box_height": 0.3,
+   "source": "estimate"
+  },
+  "noren": {
+   "width": [
+    0.85,
+    1.7
+   ],
+   "drop": [
+    0.35,
+    0.6
+   ],
+   "slits": [
+    2,
+    4
+   ],
+   "source": "estimate"
+  },
+  "red_paper_lantern": {
+   "diameter": [
+    0.25,
+    0.45
+   ],
+   "height": [
+    0.4,
+    0.75
+   ],
+   "cct_K": 2200,
+   "source": "estimate"
+  },
+  "awning": {
+   "projection": [
+    0.6,
+    1.0
+   ],
+   "underside_height": [
+    2.2,
+    2.5
+   ],
+   "source": "estimate"
+  },
+  "vertical_blade_sign": {
+   "width": [
+    0.45,
+    0.7
+   ],
+   "height": [
+    1.5,
+    3.0
+   ],
+   "thickness": 0.15,
+   "mount_height_min": 2.8,
+   "source": "estimate"
+  },
+  "a_frame_sign": {
+   "size_wdh": [
+    0.45,
+    0.5,
+    0.9
+   ],
+   "source": "estimate"
+  },
+  "ac_outdoor_unit": {
+   "size_wdh": [
+    0.8,
+    0.3,
+    0.6
+   ],
+   "source": "estimate"
+  },
+  "meter_boxes": {
+   "size_wdh": [
+    0.2,
+    0.12,
+    0.3
+   ],
+   "height": 1.6,
+   "source": "estimate"
+  },
+  "window_cct_K": {
+   "value": [
+    2400,
+    3000
+   ],
+   "source": "estimate"
+  },
+  "konbini_cct_K": {
+   "value": [
+    5000,
+    6500
+   ],
+   "source": "estimate"
+  },
+  "canal_railing": {
+   "height": 1.1,
+   "post_spacing": 2.0,
+   "source": "estimate"
+  }
+ },
+ "photographic_details": [
+  "Pole clutter: offset crossarms, spare cable coils on telecom lines, number plates and yellow guy guards, wires crossing at unequal heights",
+  "Vending machine light spilling a cool rectangle onto wet asphalt, with an emptied recycle bin beside it",
+  "Clear vinyl umbrellas in a stand by a doorway, droplets catching the shop light",
+  "Wet yellow ginkgo leaves plastered along the gutter, drain grates and tree pits, not evenly scattered",
+  "Fogged lower shop glass, warm interior silhouettes, noren slightly crooked and darker where damp",
+  "Mismatched potted plants and crates pushed against facades, within the private line",
+  "Water stains below AC units, drain pipes and awning edges; rust at guard-pipe bases",
+  "Bicycles under the rail bridge with rain covers and baskets, leaning at different angles",
+  "Painted or dimpled utility covers and yellow tactile paving (0.3 m tiles) at the crossing"
+ ],
+ "tactile_tile": {
+  "value": {
+   "size": 0.3,
+   "colour_linear_rgb": [
+    0.65,
+    0.38,
+    0.01
+   ]
+  },
+  "source": "estimate"
+ },
+ "cg_mistakes": [
+  "Cherry blossom or full green/gold canopies in late December",
+  "Evenly cloned poles, plants and vending machines with identical rotation and dead-straight taut wires",
+  "Every sign and lantern emissive at maximum, blowing out and flattening the silver car",
+  "Random fake kana/kanji or real brand logos; use short accurate generic words or abstract marks",
+  "Right-hand-traffic signal order, stop lines or signs facing the wrong way; furniture intruding into bus/truck turning space"
+ ]
+}

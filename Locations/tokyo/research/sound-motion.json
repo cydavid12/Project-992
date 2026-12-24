@@ -1,0 +1,487 @@
+{
+ "location": "tokyo",
+ "topic": "sound-motion",
+ "verification_note": "Sourced values were read from web-search summaries of the cited pages; full documents could not be fetched/parsed. All other values are estimates.",
+ "reference": {
+  "car_level_dBA_at_chase_cam_50kmh": {
+   "value": 70,
+   "source": "estimate",
+   "note": "0 dB rel for every *_rel_car_dB below"
+  },
+  "chase_cam_behind_tail_m": {
+   "value": 5.0,
+   "source": "estimate"
+  },
+  "temperature_K": {
+   "value": 283.2,
+   "source": "estimate",
+   "note": "December night"
+  },
+  "speed_of_sound_m_s": {
+   "value": 337.3,
+   "source": "estimate",
+   "note": "331.3*sqrt(T/273.15)"
+  }
+ },
+ "car": {
+  "idle_rel_car_dB": {
+   "value": -18,
+   "source": "estimate"
+  },
+  "pull_away_load_rel_car_dB": {
+   "value": 8,
+   "source": "estimate"
+  },
+  "interior_not_used": true,
+  "flat6_firing_frequency_Hz": {
+   "value": "rpm/20",
+   "source": "estimate",
+   "note": "six-cylinder four-stroke: 3 firings per rev; physics identity"
+  },
+  "idle_rpm": {
+   "value": 850,
+   "source": "estimate"
+  },
+  "cruise_rpm_50kmh": {
+   "value": 1600,
+   "source": "estimate"
+  },
+  "turbo_whistle_Hz": {
+   "value": [
+    4000,
+    9000
+   ],
+   "source": "estimate"
+  },
+  "turbo_whistle_rel_car_dB": {
+   "value": -20,
+   "source": "estimate"
+  }
+ },
+ "tyre_noise": {
+  "level_slope_dB_per_speed_doubling": {
+   "value": [
+    9,
+    13
+   ],
+   "source": "https://research.chalmers.se/publication/?id=243549",
+   "note": "also cited: 9.9 dB per doubling for an EV"
+  },
+  "engine_tyre_crossover_kmh": {
+   "value": [
+    50,
+    70
+   ],
+   "source": "estimate",
+   "note": "early literature range seen in search summary, no single page confirmed"
+  },
+  "surface_rel_dry_dense_asphalt_dB": {
+   "dry_dense_asphalt": {
+    "value": 0,
+    "source": "estimate"
+   },
+   "porous_drainage_asphalt_dry": {
+    "value": -4,
+    "source": "estimate",
+    "note": "common on Japanese expressways"
+   },
+   "wet_asphalt_70kmh": {
+    "value": 3,
+    "source": "https://author.ioa.org.uk/conference-proceeding/internoise-proceedings-v3/50-berge",
+    "note": "Swedish figure; page title link from search, attribution approximate"
+   },
+   "wet_smooth_asphalt_upper": {
+    "value": 15,
+    "source": "https://www.trl.co.uk/uploads/trl/documents/LR601.pdf",
+    "note": "older UK work, smooth surface; upper bound, do not use for mix"
+   },
+   "wet_rough_concrete": {
+    "value": 8,
+    "source": "https://www.trl.co.uk/uploads/trl/documents/LR601.pdf"
+   },
+   "heavy_rain_build_value": {
+    "value": 7,
+    "source": "estimate"
+   },
+   "recently_wet_build_value": {
+    "value": 3,
+    "source": "estimate"
+   },
+   "painted_lane_marking": {
+    "value": 1,
+    "source": "estimate"
+   },
+   "expansion_joint_impulse": {
+    "value": 10,
+    "source": "estimate"
+   },
+   "steel_deck_plate": {
+    "value": 5,
+    "source": "estimate"
+   },
+   "tunnel_concrete": {
+    "value": 1,
+    "source": "estimate"
+   }
+  },
+  "wet_spectrum_boost_above_Hz": {
+   "value": 1000,
+   "source": "https://www.ioa.org.uk/system/files/proceedings/sj_butler_rn_vasudevan_the_effect_of_road_surfaces_on_vehicle_noise_in_dry_and_wet_conditions.pdf",
+   "note": "direction only (wet adds high-frequency hiss); exact corner is an estimate"
+  },
+  "expansion_joint_spacing_m": {
+   "value": 30,
+   "source": "estimate"
+  },
+  "joint_double_thump_dt_s": {
+   "value": "2.457/speed_m_s",
+   "source": "estimate",
+   "note": "wheelbase delay, front then rear"
+  }
+ },
+ "reverberation": {
+  "tunnel_RT60_mid_s": {
+   "value": 6.0,
+   "source": "https://bast.opus.hbz-nrw.de/files/366/B80.pdf",
+   "note": "study range 5-10 s in central region"
+  },
+  "tunnel_RT60_low_s": {
+   "value": 12,
+   "source": "https://bast.opus.hbz-nrw.de/files/366/B80.pdf",
+   "note": "rises up to ~27 s at low frequencies"
+  },
+  "tunnel_RT60_long_bore_upper_s": {
+   "value": 13,
+   "source": "https://www.knowledgehub.transport.govt.nz/assets/TKH-Uploads/HubPresentations/Emergency-Public-Address-systems-Human-Factors-in-Road-Tunnels-Musson-AMA.pdf",
+   "note": "Waterview, 3 lanes per bore, <1 kHz"
+  },
+  "tunnel_RT60_high_4kHz_s": {
+   "value": 3.0,
+   "source": "estimate"
+  },
+  "portal_crossfade_s": {
+   "value": 1.2,
+   "source": "estimate"
+  },
+  "portal_crossfade_length_m": {
+   "value": "speed_m_s*1.2",
+   "source": "estimate"
+  },
+  "tunnel_level_gain_rel_open_dB": {
+   "value": 8,
+   "source": "estimate"
+  },
+  "first_reflection_delay_s": {
+   "value": 0.02,
+   "source": "estimate",
+   "note": "side wall ~4 m: 2*d/c"
+  },
+  "under_elevated_deck_RT60_s": {
+   "value": 1.2,
+   "source": "estimate"
+  },
+  "under_rail_bridge_RT60_s": {
+   "value": 1.6,
+   "source": "estimate"
+  },
+  "side_street_RT60_s": {
+   "value": 0.8,
+   "source": "estimate"
+  },
+  "canal_warehouse_RT60_s": {
+   "value": 1.0,
+   "source": "estimate"
+  },
+  "open_elevated_deck_RT60_s": {
+   "value": 0.4,
+   "source": "estimate"
+  }
+ },
+ "rail": {
+  "train_concrete_girder_LAmax_dB_12p5m": {
+   "value": 81,
+   "source": "https://www.kankyo.metro.tokyo.lg.jp/documents/d/kankyo/railway_noise-index-files-r1zairai",
+   "note": "Keikyu near Omori, ~103 km/h; LAeq 69"
+  },
+  "train_concrete_girder_LAmax_dB_25m": {
+   "value": 78,
+   "source": "https://www.kankyo.metro.tokyo.lg.jp/documents/d/kankyo/railway_noise-index-files-r1zairai",
+   "note": "LAeq 65"
+  },
+  "quieter_concrete_girder_LAmax_dB_12p5m": {
+   "value": 70,
+   "source": "https://www.kankyo.metro.tokyo.lg.jp/documents/d/kankyo/railway_noise-index-files-r1zairai",
+   "note": "Chuo line Tachikawa, ~42 km/h"
+  },
+  "train_at_scene_rel_car_dB": {
+   "value": 9,
+   "source": "estimate",
+   "note": "slow local train ~20 m away"
+  },
+  "steel_bridge_extra_dB": {
+   "value": 10,
+   "source": "https://eprints.soton.ac.uk/411757/1/Metro_bridge_final.pdf",
+   "note": "'typically 10 dB or more' bridge-borne; not Japanese"
+  },
+  "car_length_m": {
+   "value": 20,
+   "source": "estimate"
+  },
+  "cars_per_train": {
+   "value": [
+    8,
+    10
+   ],
+   "source": "estimate"
+  },
+  "speed_m_s": {
+   "value": 16,
+   "source": "estimate"
+  },
+  "rail_joint_spacing_m": {
+   "value": 25,
+   "source": "estimate"
+  },
+  "rumble_band_Hz": {
+   "value": [
+    40,
+    250
+   ],
+   "source": "estimate"
+  },
+  "pan_follows_train_screen_x": true,
+  "crossing_bell_Hz": {
+   "value": [
+    700,
+    750
+   ],
+   "source": "estimate",
+   "note": "unverified"
+  },
+  "crossing_bell_strikes_per_min": {
+   "value": 130,
+   "source": "estimate",
+   "note": "unverified"
+  }
+ },
+ "rain": {
+  "light_rain_bed_rel_car_dB": {
+   "value": -18,
+   "source": "estimate"
+  },
+  "heavy_rain_bed_rel_car_dB": {
+   "value": -8,
+   "source": "estimate"
+  },
+  "drum_on_elevated_structure_rel_car_dB": {
+   "value": -12,
+   "source": "estimate"
+  },
+  "under_deck_rain_attenuation_dB": {
+   "value": 10,
+   "source": "estimate"
+  },
+  "tunnel_rain_fade_s": {
+   "value": 2.0,
+   "source": "estimate"
+  },
+  "drip_line_at_deck_edge_rel_car_dB": {
+   "value": -10,
+   "source": "estimate"
+  },
+  "wiper_not_audible_outside": true,
+  "spray_hiss_band_Hz": {
+   "value": [
+    2000,
+    8000
+   ],
+   "source": "estimate"
+  }
+ },
+ "wind": {
+  "speed_m_s": {
+   "value": [
+    1,
+    4
+   ],
+   "source": "estimate"
+  },
+  "gust_period_s": {
+   "value": [
+    4,
+    12
+   ],
+   "source": "estimate"
+  },
+  "bed_rel_car_dB": {
+   "value": -25,
+   "source": "estimate"
+  },
+  "elevated_deck_extra_dB": {
+   "value": 5,
+   "source": "estimate"
+  },
+  "tunnel_piston_airflow_m_s": {
+   "value": [
+    3,
+    6
+   ],
+   "source": "estimate"
+  },
+  "aero_noise_speed_exponent": {
+   "value": 6,
+   "source": "estimate",
+   "note": "dipole-source rule of thumb (power ~U^6); not sourced"
+  },
+  "umbrella_and_noren_sway_amplitude_m": {
+   "value": [
+    0.01,
+    0.06
+   ],
+   "source": "estimate"
+  },
+  "rain_streak_tilt_rad": {
+   "value": [
+    0.03,
+    0.25
+   ],
+   "source": "estimate"
+  }
+ },
+ "street": {
+  "pedestrian_signal_sounds": {
+   "value": [
+    "kakko",
+    "piyo"
+   ],
+   "source": "https://www.pref.kumamoto.jp/site/police/198637.html",
+   "note": "used to mark walk phase and crossing direction"
+  },
+  "walk_signal_clearance_rate_increase": {
+   "value": true,
+   "source": "https://www.walkinginfo.org/aps/7-20"
+  },
+  "walk_signal_rel_car_dB": {
+   "value": -6,
+   "source": "estimate"
+  },
+  "kakko_Hz": {
+   "value": [
+    750,
+    900
+   ],
+   "source": "estimate"
+  },
+  "piyo_Hz": {
+   "value": [
+    2000,
+    3000
+   ],
+   "source": "estimate"
+  },
+  "vending_machine_hum_Hz": {
+   "value": [
+    50,
+    100
+   ],
+   "source": "estimate",
+   "note": "Tokyo mains is 50 Hz"
+  },
+  "vending_machine_hum_rel_car_dB": {
+   "value": -30,
+   "source": "estimate"
+  },
+  "city_ambient_bed_rel_car_dB": {
+   "value": -14,
+   "source": "estimate"
+  },
+  "opposing_vehicle_pass_rel_car_dB": {
+   "value": 0,
+   "source": "estimate"
+  },
+  "truck_pass_rel_car_dB": {
+   "value": 8,
+   "source": "estimate"
+  },
+  "boat_idle_rel_car_dB": {
+   "value": -16,
+   "source": "estimate"
+  }
+ },
+ "signature_26s_cues": [
+  {
+   "t_s": [
+    0,
+    5
+   ],
+   "cue": "tyre hiss falls with speed (~-11 dB per halving), throttle closed, rain bed rises in relative level"
+  },
+  {
+   "t_s": [
+    5,
+    10
+   ],
+   "cue": "idle only; train rumble pans across behind wing; drips and walk signal audible"
+  },
+  {
+   "t_s": [
+    10,
+    14
+   ],
+   "cue": "walk signal stops, then turbo spool and flat-six load"
+  },
+  {
+   "t_s": [
+    14,
+    20
+   ],
+   "cue": "RT and level ramp over portal_crossfade_s; rain fades out"
+  },
+  {
+   "t_s": [
+    20,
+    26
+   ],
+   "cue": "tunnel tail decays on exit (not cut)"
+  }
+ ],
+ "picture_coupled_motion": {
+  "signal_red_brake_decel_m_s2": {
+   "value": 2.0,
+   "source": "estimate"
+  },
+  "pull_away_accel_m_s2": {
+   "value": 2.5,
+   "source": "estimate"
+  },
+  "stopped_exhaust_vapour_at_283K": {
+   "value": "faint, brief",
+   "source": "estimate"
+  },
+  "wet_spray_plume_length_m_at_60kmh": {
+   "value": [
+    2,
+    5
+   ],
+   "source": "estimate"
+  },
+  "traffic_side": "left"
+ },
+ "photographed_details": [
+  "Spray from rear tyres lit red by tail lamps, lingering 0.3-0.6 s and drifting with the wind (estimate)",
+  "Puddle reflections ripple with raindrop rings at different sizes and phases; they break up as a tyre passes",
+  "Paired dry tracks under the deck edge with a sharp drip line of splashes where cover ends",
+  "Umbrellas tilt into the gust and pedestrians shorten their stride around puddles",
+  "Train windows are unevenly lit, with standing silhouettes and a slight motion smear; bridge lamps flicker as cars occlude them",
+  "Expansion joints give a small suspension dip, front axle then rear",
+  "Idling car at the light: tiny body tremor, rain beading and running on glass and paint",
+  "Tunnel sodium or LED strip lights sweep over the roof at intervals matching speed/spacing"
+ ],
+ "common_cg_mistakes": [
+  "Rain streaks of identical length and angle, or rain continuing under decks and inside the tunnel",
+  "Reverb switching instantly at the portal or using a short room reverb for the tunnel",
+  "Spray and tyre hiss staying on when the car is stopped",
+  "Train gliding silently with no joint rhythm, or sound not panning with its screen position",
+  "Looped ambience with an audible repeat at the midnight transition"
+ ]
+}

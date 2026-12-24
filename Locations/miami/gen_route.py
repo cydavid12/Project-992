@@ -2,8 +2,8 @@
 
 Local frame: metres, x east, y north, z up, water surface z = 0. Heading is the
 mathematical angle (0 = east, counter-clockwise positive). Curvature is positive
-to the left. Bank is positive with the right-hand side low. Every control point is
-the centre of the car's lane, so positive lateral offsets are to the car's right.
+to the left. Bank is positive with the right-hand side low. Output follows
+World/ROAD_API.md; fields it does not define are extensions read by recipe.py.
 
 Every node has zero curvature, zero grade and zero bank, so all joins match in
 position, tangent, grade and curvature by construction; check() verifies it.
@@ -16,60 +16,80 @@ DS = 1.0                      # integration step
 G = 9.81
 A_LAT, A_ACC, A_BRK = 1.9, 1.2, 1.7
 
-# Lane-relative cross-sections. left/right = same-direction lanes on each side of the
-# car's lane, opp = oncoming lanes, widths in metres.
+# Lane sets, left to right as the driver sees them: (id, width, dir, use). R1 is always the
+# car's lane. The reference line (control points) is the middle of the total width, as World/ROAD_API.md asks.
+W = 3.65
 XS = {
- "tunnel":   dict(lane=3.5,  left=1, right=0, sh_l=.75, sh_r=.75, median=0,   opp=0, cycle=0,   buffer=0,  walk=0),
- "causeway": dict(lane=3.65, left=2, right=0, sh_l=1.2, sh_r=3.0, median=0.8, opp=3, cycle=0,   buffer=0,  walk=0),
- "causeway_aux": dict(lane=3.65, left=2, right=1, sh_l=1.2, sh_r=3.0, median=0.8, opp=3, cycle=0, buffer=0, walk=0),
- "ramp":     dict(lane=4.5,  left=0, right=0, sh_l=1.2, sh_r=2.4, median=0,   opp=0, cycle=0,   buffer=0,  walk=0),
- "street":   dict(lane=3.3,  left=0, right=0, sh_l=0.3, sh_r=1.0, median=0,   opp=1, cycle=0,   buffer=0,  walk=1.8),
- "boulevard":dict(lane=3.3,  left=1, right=1, sh_l=0.3, sh_r=0.4, median=3.6, opp=2, cycle=2.2, buffer=.9, walk=4.5),
- "avenue":   dict(lane=3.3,  left=1, right=0, sh_l=0.3, sh_r=0.6, median=2.4, opp=2, cycle=2.0, buffer=.9, walk=3.0),
- "canal":    dict(lane=3.3,  left=0, right=0, sh_l=0.0, sh_r=1.0, median=0,   opp=1, cycle=0,   buffer=0,  walk=1.8),
- "wide":     dict(lane=3.65, left=3, right=0, sh_l=1.8, sh_r=3.0, median=1.2, opp=4, cycle=3.0, buffer=1.0, walk=0),
- "flyover":  dict(lane=3.65, left=1, right=0, sh_l=1.2, sh_r=2.4, median=0,   opp=0, cycle=0,   buffer=0,  walk=0),
+ "tunnel":       [("R2", W, 1, .7), ("R1", W, 1, .8)],
+ "causeway":     [("R3", W, 1, .6), ("R2", W, 1, .7), ("R1", W, 1, .8)],
+ "causeway_aux": [("R3", W, 1, .6), ("R2", W, 1, .7), ("R1", W, 1, .8), ("X1", W, 1, .4)],
+ "ramp":         [("R1", 4.5, 1, .8)],
+ "street":       [("L1", 3.3, -1, .6), ("R1", 3.3, 1, .7)],
+ "boulevard":    [("R2", 3.3, 1, .6), ("R1", 3.3, 1, .7), ("BUS", 3.5, 1, .7)],
+ "avenue":       [("R2", 3.3, 1, .6), ("R1", 3.3, 1, .7)],
+ "canal":        [("L1", 3.2, -1, .4), ("R1", 3.2, 1, .4)],
+ "wide":         [("R4", W, 1, .5), ("R3", W, 1, .7), ("R2", W, 1, .7), ("R1", W, 1, .8)],
+ "flyover":      [("R2", W, 1, .5), ("R1", W, 1, .7)],
 }
+LANE_ORDER = ["L1", "R4", "R3", "R2", "R1", "X1", "BUS"]
+SHOULDER = {"tunnel": (.75, .75), "causeway": (1.2, 3.0), "causeway_aux": (1.2, 3.0), "ramp": (1.2, 2.4), "street": (.5, 1.0),
+            "boulevard": (.4, .4), "avenue": (.4, .6), "canal": (.6, .6), "wide": (1.8, 3.0), "flyover": (1.2, 2.4)}
+NOKERB = {"kerb": "none", "verge": 1.0}
+EDGES = {
+ "street":    {"left": {"gutter": .3, "kerb": "barrier", "path": 1.8}, "right": {"gutter": .3, "kerb": "barrier", "path": 2.4}},
+ "boulevard": {"left": {"gutter": .3, "kerb": "barrier", "path": 0}, "right": {"gutter": .3, "kerb": "barrier", "path": 7.6}},
+ "avenue":    {"left": {"gutter": .3, "kerb": "barrier", "path": 0}, "right": {"gutter": .3, "kerb": "barrier", "path": 5.9}},
+ "canal":     {"left": {"gutter": .3, "kerb": "mountable", "path": 1.8}, "right": {"gutter": 0, "kerb": "flush", "path": 1.8}},
+}
+# Oncoming carriageway beyond a median, built as a second road parallel to this one.
+OPPOSING = {"causeway": dict(lanes=3, width=W, median=.8), "causeway_aux": dict(lanes=3, width=W, median=.8),
+            "boulevard": dict(lanes=2, width=3.3, median=4.2), "avenue": dict(lanes=2, width=3.3, median=2.6),
+            "wide": dict(lanes=4, width=W, median=1.2)}
+# Raised path zones beyond the right kerb: buffer, protected cycle track, pavement (metres).
+PATH_ZONES = {"boulevard": [("planted_buffer", .9), ("cycle_track", 2.2), ("pavement", 4.5)],
+              "avenue": [("planted_buffer", .9), ("cycle_track", 2.0), ("pavement", 3.0)]}
 
-# name: speed, cross-section, surface/acoustic state
+LINK_V = 22.2                 # World/ROAD_API.md LINK speed
+# name: speed, cross-section
 NODES = {
- "ENTRY": (20.0, "tunnel"),   "A0": (20.0, "causeway"), "A1": (20.0, "causeway"),
- "A2": (16.0, "causeway"),    "B0": (11.0, "street"),   "B1": (10.5, "boulevard"),
+ "ENTRY": (LINK_V, "tunnel"), "A0": (20.0, "causeway"), "A1": (20.0, "causeway"),
+ "A2": (13.4, "causeway"),    "B0": (11.0, "street"),   "B1": (10.5, "boulevard"),
  "B2": (10.5, "boulevard"),   "K1": (10.0, "canal"),    "C0": (13.0, "avenue"),
- "C1": (20.0, "wide"),        "C2": (20.0, "wide"),     "EXIT": (20.0, "tunnel"),
+ "C1": (20.0, "wide"),        "C2": (20.0, "wide"),     "EXIT": (LINK_V, "tunnel"),
 }
+END = 45.0                    # straight, level length at each end of every segment
+BL = (45.0, 125.0)            # cross-section change happens between these distances from each end
 
-R90 = 90
 SEGS = [
- # id, from, to, district, section, limit, primitives, z knots (fraction, z)
- ("mia-a0-tunnel-emergence", "ENTRY", "A0", "A", "tunnel", 20.1, [("line", 1100)],
-   [(0, -12), (.34, -12), (.96, 4.5), (1, 4.5)]),
+ # id, from, to, district, section, limit, primitives, z knots (metres from start; negative = from end)
+ ("mia-a0-tunnel-emergence", "ENTRY", "A0", "A", "tunnel", 22.35, [("line", 1100)],
+   [(0, -12), (374, -12), (-50, 4.5), (-0., 4.5)]),
  ("mia-a1-bay-causeway", "A0", "A1", "A", "causeway_aux", 22.35,
-   [("line", 260), ("turn", 30, 800, 120), ("line", 330)], [(0, 4.5), (1, 4.5)]),
+   [("line", 260), ("turn", 30, 800, 120), ("line", 330)], [(0, 4.5), (-0., 4.5)]),
  ("mia-a2-high-span", "A1", "A2", "A", "causeway", 22.35,
-   [("line", 240), ("turn", -60, 480, 100), ("line", 420)], [(0, 4.5), (.008, 4.5), (.4285, 20), (.80, 10), (1, 10)]),
+   [("line", 300), ("turn", -60, 480, 100), ("line", 440)], [(0, 4.5), (45, 4.5), (601, 20), (1060, 10), (-0., 10)]),
  ("mia-b0-curved-ramp", "A2", "B0", "B", "ramp", 13.4,
-   [("line", 60), ("turn", -240, 78, 45), ("line", 150)], [(0, 10), (.05, 10), (.90, 2), (1, 2)]),
+   [("line", 45), ("shift", 3.65, 80), ("line", 5), ("turn", -240, 78, 45), ("line", 250)], [(0, 10), (50, 10), (-90, 2), (-0., 2)]),
  ("mia-b1-beach-approach", "B0", "B1", "B", "boulevard", 11.2,
-   [("line", 60), ("turn", -60, 90, 25), ("line", 220), ("turn", 60, 90, 25), ("line", 220)], [(0, 2), (1, 2)]),
+   [("line", 60), ("turn", -60, 90, 25), ("line", 220), ("turn", 60, 90, 25), ("line", 220)], [(0, 2), (-0., 2)]),
  ("mia-b2-deco-boulevard", "B1", "B2", "B", "boulevard", 11.2,
-   [("line", 300), ("turn", 4, 900, 30), ("line", 120), ("turn", -4, 900, 30), ("line", 260)], [(0, 2), (1, 2)]),
+   [("line", 300), ("turn", 4, 900, 30), ("line", 120), ("turn", -4, 900, 30), ("line", 260)], [(0, 2), (-0., 2)]),
  ("mia-b3-avenue-west", "B2", "C0", "B", "avenue", 13.4,
-   [("line", 60), ("turn", 90, 17, 10), ("line", 620)], [(0, 2), (.45, 2), (.62, 3.6), (.80, 2), (1, 2)]),
+   [("line", 60), ("turn", 90, 17, 10), ("line", 620)], [(0, 2), (320, 2), (445, 3.6), (570, 2), (-0., 2)]),
  ("mia-k1-canal-south", "B0", "K1", "ALT", "canal", 11.2,
-   [("line", 110), ("turn", 25, 120, 25), ("line", 170), ("turn", -25, 120, 25), ("line", 330)], [(0, 2), (1, 2)]),
+   [("line", 110), ("turn", 25, 120, 25), ("line", 170), ("turn", -25, 120, 25), ("line", 330)], [(0, 2), (-0., 2)]),
  ("mia-k2-canal-north", "K1", "C0", "ALT", "canal", 11.2,
-   [("line", 180), ("turn", -18, 140, 25), ("line", 120), ("turn", 18, 140, 25), ("fill",), ("turn", 90, 17, 10), ("to",)],
-   [(0, 2), (.05, 2), (.2, 4.2), (.35, 2), (1, 2)]),
+   [("line", 260), ("turn", -18, 140, 25), ("line", 120), ("turn", 18, 140, 25), ("fill", 0), ("turn", 90, 17, 10), ("to",)],
+   [(0, 2), (50, 2), (145, 4.2), (240, 2), (-0., 2)]),
  ("mia-c0-port-causeway", "C0", "C1", "C", "wide", 22.35,
-   [("line", 330), ("turn", -8, 1200, 80), ("line", 260), ("turn", 8, 1200, 80), ("line", 330)], [(0, 2), (.1, 2), (.35, 5), (1, 5)]),
+   [("line", 330), ("turn", -8, 1200, 80), ("line", 260), ("turn", 8, 1200, 80), ("line", 330)], [(0, 2), (140, 2), (500, 5), (-0., 5)]),
  ("mia-c1-port-reach", "C1", "C2", "C", "wide", 22.35,
-   [("line", 260), ("turn", 6, 1500, 80), ("line", 250), ("turn", -6, 1500, 80), ("line", 260)], [(0, 5), (1, 5)]),
- ("mia-c2-return-flyover", "C2", "A0", "C", "flyover", 17.9,
-   [("line", 60), ("turn", -5, 600, 60), ("line", 260), ("turn", 5, 600, 60), ("line", 120), ("turn", 90, 220, 80),
-    ("fill",), ("turn", 90, 220, 80), ("to",)], [(0, 5), (.03, 5), (.16, 9), (.30, 9), (.42, 5), (.94, 4.5), (1, 4.5)]),
- ("mia-c3-port-tunnel", "C2", "EXIT", "C", "tunnel", 20.1, [("line", 1900)],
-   [(0, 5), (.04, 5), (.44, -14), (1, -14)]),
+   [("line", 260), ("turn", 6, 1500, 80), ("line", 250), ("turn", -6, 1500, 80), ("line", 260)], [(0, 5), (-0., 5)]),
+ ("mia-c2-cross-bay-flyover", "C1", "A0", "C", "flyover", 20.1,
+   [("line", 45), ("shift", 3.65, 80), ("turn", -5, 600, 50), ("line", 260), ("turn", 5, 600, 50), ("line", 90), ("turn", 90, 220, 80),
+    ("fill", 24), ("turn", 90, 220, 80), ("to",)], [(0, 5), (50, 5), (430, 14), (900, 14), (1350, 5), (-250, 5), (-50, 4.5), (-0., 4.5)]),
+ ("mia-c3-port-tunnel", "C2", "EXIT", "C", "tunnel", 22.35, [("line", 1700)],
+   [(0, 5), (50, 5), (810, -14), (-0., -14)]),
 ]
 SUCC = {}
 for _s in SEGS:
@@ -116,7 +136,12 @@ def plan(prims, start, end):
             p, h = P[-1][-1], H[-1][-1]
             if pr[0] == "to":
                 if fill is None: break
-                a, b, c = hermite_to(p, h, end[:2], end[2])
+                e = np.array([math.cos(end[2]), math.sin(end[2])]) * END
+                a, b, c = hermite_to(p, h, np.array(end[:2]) - e, end[2])
+                a = np.concatenate([a, a[-1] + e * np.linspace(0, 1, 46)[1:, None]]); b = np.append(b, np.full(45, b[-1])); c = np.append(c, np.zeros(45))
+            elif pr[0] == "shift":      # sideways move to the right by pr[1] over pr[2] metres
+                q = p + pr[2] * np.array([math.cos(h), math.sin(h)]) + pr[1] * np.array([math.sin(h), -math.cos(h)])
+                a, b, c = hermite_to(p, h, q, h)
             else:
                 if pr[0] == "turn": ds, k = curv_turn(*pr[1:])
                 else:
@@ -127,29 +152,29 @@ def plan(prims, start, end):
                 c = np.concatenate([[0], c])
             P.append(a[1:]); H.append(b[1:]); K.append(c[1:])
         return np.concatenate(P), np.concatenate(H), np.concatenate(K)
-    if ("fill",) not in prims: return run(0)
-    i = prims.index(("fill",)); h = start[2] + sum(math.radians(p[1]) for p in prims[:i] if p[0] == "turn")
+    i = next((n for n, p in enumerate(prims) if p[0] == "fill"), None)
+    if i is None: return run(0)
+    off = prims[i][1]; h = start[2] + sum(math.radians(p[1]) for p in prims[:i] if p[0] == "turn")
     P0 = run(None)[0][-1]          # with zero fill, before 'to'
     n = np.array([-math.sin(end[2]), math.cos(end[2])])   # normal of the final heading
     u = np.array([math.cos(h), math.sin(h)])
     fill = float(np.dot(np.array(end[:2]) - P0, n) / np.dot(u, n))
-    # The fill lands the last turn on the end node's own line, less a merge offset
-    if end[3]: fill += end[3] / np.dot(u, n)
+    fill -= off / np.dot(u, n)          # land the last turn `off` metres right of the end line
     assert fill > 0, ("fill", fill)
     return run(fill)
 
 
 def elevation(s, knots):
-    L = s[-1]; z = np.zeros_like(s); g = np.zeros_like(s)
+    L = s[-1]; knots = [(L + f if math.copysign(1, f) < 0 else f, z) for f, z in knots]; z = np.zeros_like(s); g = np.zeros_like(s)
     for (f0, z0), (f1, z1) in zip(knots, knots[1:]):
-        a, b = f0 * L, f1 * L; m = (s >= a - 1e-9) & (s <= b + 1e-9); t = (s[m] - a) / (b - a)
+        a, b = f0, f1; m = (s >= a - 1e-9) & (s <= b + 1e-9); t = (s[m] - a) / (b - a)
         z[m] = z0 + (z1 - z0) * t**3 * (10 - 15 * t + 6 * t * t)
         g[m] = (z1 - z0) / (b - a) * 30 * t**2 * (1 - t)**2
     return z, g
 
 
 def speeds(s, k, limit, v0, v1):
-    v = np.minimum(min(limit, 20.5), np.sqrt(A_LAT / np.maximum(np.abs(k), 1e-6)))
+    v = np.minimum((limit if max(v0, v1) > 21 else min(limit, 20.5)), np.sqrt(A_LAT / np.maximum(np.abs(k), 1e-6)))
     v[0], v[-1] = v0, v1; ds = np.diff(s)
     for i in range(1, len(v)): v[i] = min(v[i], math.sqrt(v[i-1]**2 + 2 * A_ACC * ds[i-1]))
     for i in range(len(v) - 2, -1, -1): v[i] = min(v[i], math.sqrt(v[i+1]**2 + 2 * A_BRK * ds[i]))
@@ -164,7 +189,7 @@ SIGNALS = {
  "mia-k2-canal-north": [("junction", "signal", .6, [12, 26])],
 }
 FEATURES = {
- "mia-a0-tunnel-emergence": [("tunnel", 0, .42), ("trench", .42, .74), ("bridge", .80, 1)],
+ "mia-a0-tunnel-emergence": [("tunnel", 0, .50), ("trench", .50, .80), ("bridge", .82, 1)],
  "mia-a1-bay-causeway": [("bridge", 0, 1), ("on_ramp_right", .02, .22)],
  "mia-a2-high-span": [("bridge", 0, .86), ("navigation_span", .36, .50), ("abutment", .86, 1)],
  "mia-b0-curved-ramp": [("viaduct", 0, .55), ("embankment", .55, .80), ("underpass", .80, .95)],
@@ -175,8 +200,8 @@ FEATURES = {
  "mia-k2-canal-north": [("canal_right", 0, .8), ("canal_bridge", .10, .28), ("houses_left", .3, .85)],
  "mia-c0-port-causeway": [("shore", 0, .12), ("bridge", .14, 1), ("port_left", .5, 1)],
  "mia-c1-port-reach": [("bridge", 0, 1), ("port_left", 0, 1)],
- "mia-c2-return-flyover": [("viaduct", 0, .45), ("causeway_fill", .45, .9), ("on_ramp_merge", .9, 1)],
- "mia-c3-port-tunnel": [("trench", .10, .24), ("tunnel", .24, 1), ("ventilation_chamber", .77, .86)],
+ "mia-c2-cross-bay-flyover": [("viaduct", 0, .45), ("causeway_fill", .45, .9), ("on_ramp_merge", .9, 1)],
+ "mia-c3-port-tunnel": [("trench", .10, .24), ("tunnel", .24, 1), ("ventilation_chamber", .75, .83)],
 }
 CAMERA = {"rig": "shared_rear_chase", "provisional": True,
           "offset_car_frame_m": [0.0, -6.2, 1.75], "target_car_frame_m": [0.0, 2.0, 0.85],
@@ -199,75 +224,116 @@ def build():
     return pose, zn, raw
 
 
+def lane_u(sec):
+    """Offset of the car's lane centre from the reference line (+ right)."""
+    L = XS[sec]; x = -sum(l[1] for l in L) / 2
+    for l in L:
+        if l[0] == "R1": return x + l[1] / 2
+        x += l[1]
+
+
+def lane_table(a, b, sec, L):
+    """ROAD_API lanes with eased width keyframes wherever the ends differ from the body.
+    Link tunnels keep their body width to the join: World/tunnel.py applies the shared taper."""
+    e, m, x = ({l[0]: l for l in XS[k]} for k in (NODES[a][1], sec, NODES[b][1])); out = []
+    for n in LANE_ORDER:
+        r = e.get(n) or m.get(n) or x.get(n)
+        if not r: continue
+        w = [d[n][1] if n in d else 0.0 for d in (e, m, x)]
+        width = w[1] if w[0] == w[1] == w[2] else [[0, w[0]], [BL[0], w[0]], [BL[1], w[1]], [round(L - BL[1], 2), w[1]], [round(L - BL[0], 2), w[2]], [round(L, 2), w[2]]]
+        out.append({"id": n, "width": width, "dir": r[2], "use": r[3], "kind": "bus" if n == "BUS" else "auxiliary" if n == "X1" else "general"})
+    return out
+
+
 def node_record(n, pose, zn):
-    x, y, h, _ = pose[n]; h = math.remainder(h, 2 * math.pi); v, xs = NODES[n]
-    tun = n in ("ENTRY", "EXIT")
+    x, y, h, _ = pose[n]; h = math.remainder(h, 2 * math.pi); v, xs = NODES[n]; tun = n in ("ENTRY", "EXIT")
+    u = 0.0 if tun else lane_u(xs)
     return {"node": n, "position": [round(x, 4), round(y, 4), round(float(zn[n]), 4)], "heading_rad": round(h, 7),
-            "tangent": [round(math.cos(h), 7), round(math.sin(h), 7), 0.0], "curvature": 0.0, "grade": 0.0, "bank_rad": 0.0,
-            "lane": "ego_through", "direction": "forward_right_hand_traffic", "speed_mps": v, "cross_section": xs, "camera": "default",
-            "surface_state": "damp_drying_to_dry" if n == "ENTRY" else "dry_or_tyre_tracked" if n == "EXIT" else "inherits_weather",
-            "car_wetness_range": [0.0, 0.35] if tun else [0.0, 1.0],
-            "sun_visible": not tun, "acoustic_zone": "tunnel" if tun else "open_bay" if n[0] in "A" or n in ("C1", "C2") else "street"}
+            "tangent": [round(math.cos(h), 7), round(math.sin(h), 7), 0.0], "curvature": 0.0, "grade": 0.0, "bank": 0.0,
+            "lane": "R1", "ego_u_m": round(u, 4), "ego_position": [round(x + u * math.sin(h), 4), round(y - u * math.cos(h), 4), round(float(zn[n]), 4)],
+            "direction": 1, "speed_mps": v, "cross_section": "LINK" if tun else xs, "camera": "default",
+            "sun_state": "none_tunnel" if tun else "from_World_sky", "surface_state": {"ENTRY": "drying", "EXIT": "tyre_tracks_drying"}.get(n, "inherits_weather"),
+            "car_wetness_range": [0.0, 0.3] if tun else [0.0, 1.0],
+            "traffic_continuity": "no other vehicle within 60 m" if tun else "carry neighbours by lane, s offset and speed",
+            "acoustic_zone": "tunnel" if tun else "open_bay" if n in ("A0", "A1", "A2", "C1", "C2") else "street"}
+
+
+def spaced(s, K):
+    """Control-point stations: dense in tight bends, neighbour ratio well below 3:1, straight triples at both ends."""
+    h = np.clip(.16 / np.maximum(np.abs(K), 1e-9), 4, 28)
+    for r in (range(1, len(h)), range(len(h) - 2, -1, -1)):
+        for i in r:
+            j = i - 1 if r.step > 0 else i + 1; h[i] = min(h[i], h[j] + .3 * abs(s[i] - s[j]))
+    L = s[-1]; a, b = END - 2.5, L - END + 2.5
+    c = np.concatenate([[0], np.cumsum(np.diff(s) * .5 * (1 / h[1:] + 1 / h[:-1]))]); ca, cb = np.interp([a, b], s, c)
+    q = np.interp(np.linspace(ca, cb, int(math.ceil(cb - ca)) + 1), c, s)
+    return np.concatenate([[0, a / 2], q, [(b + L) / 2, L]])
+
+
+def bridges(sid, L):
+    f = [x for x in FEATURES[sid] if x[0] in ("bridge", "viaduct", "canal_bridge")]
+    return [{"type": "box" if t != "canal_bridge" else "beam", "s0": round(a * L, 1), "s1": round(b * L, 1), "ground": -4.0 if t == "bridge" else -2.0 if t == "canal_bridge" else 0.8,
+             "pier_spacing": 60 if sid == "mia-a2-high-span" else 14 if t == "canal_bridge" else 36} for t, a, b in f]
 
 
 def main():
     pose, zn, raw = build(); out = []
     for sid, a, b, dist, sec, lim, prims, zk in SEGS:
-        r = raw[sid]; L = r["s"][-1]; step = 5.0 if np.abs(r["K"]).max() > 1 / 200 else 10.0
-        q = np.linspace(0, L, int(math.ceil(L / step)) + 1); f = lambda c: np.interp(q, r["s"], c)
-        jn = r["s"][np.argmax(np.abs(r["K"]))] - 24 if any(x[0] == "junction" for x in SIGNALS.get(sid, [])) else None
+        r = raw[sid]; L = float(r["s"][-1]); q = spaced(r["s"], r["K"]); f = lambda c, x=q: np.interp(x, r["s"], c)
+        jn = r["s"][np.argmax(np.abs(r["K"]) > 1 / 30)] - 14 if any(x[0] == "junction" for x in SIGNALS.get(sid, [])) else None
         sig = [{"id": f"{sid}-sig{i+1}", "s": round(float(jn if x[0] == "junction" else x[0] if x[0] > 0 else L + x[0]), 1), "type": x[1],
                 "red_probability": x[2], "red_dwell_s": x[3], "stop_gap_m": 1.5} for i, x in enumerate(SIGNALS.get(sid, []))]
         dt = np.diff(r["s"]) * 2 / (r["v"][1:] + r["v"][:-1])
-        rnd = lambda c, n: [round(float(x), n) + 0.0 for x in c]
-        out.append({"id": sid, "district": dist, "length_m": round(float(L), 3), "travel_time_green_s": round(float(dt.sum()), 2),
+        qk = np.unique(np.concatenate([np.arange(0, L, 10.0), [L]]))
+        keys = lambda c, n: [[round(float(x), 2), round(float(y), n) + 0.0] for x, y in zip(qk, f(c, qk))]
+        tun = [{"id": sid + "-tube", "role": "link_in" if a == "ENTRY" else "link_out", "s0": round(x * L, 1), "s1": round(y * L, 1),
+                "from": "elysium" if a == "ENTRY" else "miami", "to": "miami" if a == "ENTRY" else "dubai", "portal": "headwall", "portal_material": "Concrete", "day_boost": 2.0}
+               for t, x, y in FEATURES[sid] if t == "tunnel"]
+        marks = [m for g in sig for m in ({"type": "stop_line", "s": g["s"], "dir": 1}, {"type": "crosswalk", "s": round(g["s"] + 3.0, 1), "length": 3.0})]
+        if sec == "avenue": marks += [{"type": "arrow", "s": 24.0, "lane": n, "kind": "left"} for n in ("R2", "R1")]
+        bk = [[s, 0.0 if s < END or s > L - END else v] for s, v in keys(r["b"], 5)]
+        out.append({"id": sid, "location": "miami", "district": dist, "route_group": dist, "length_m": round(L, 3), "travel_time_green_s": round(float(dt.sum()), 2),
           "control_points": [[round(float(x), 4) + 0.0 for x in p] for p in zip(f(r["P"][:, 0]), f(r["P"][:, 1]), f(r["z"]))],
-          "station_m": rnd(q, 3), "heading_rad": rnd(f(r["H"]), 6), "curvature_1pm": rnd(f(r["K"]), 7), "grade": rnd(f(r["g"]), 6),
-          "bank_rad": rnd(f(r["b"]), 5), "speed_mps": rnd(f(r["v"]), 3),
-          "min_radius_m": None if np.abs(r["K"]).max() < 1e-6 else round(float(1 / np.abs(r["K"]).max()), 1),
-          "max_grade": round(float(np.abs(r["g"]).max()), 4), "speed_limit_mps": lim,
-          "cross_section": sec, "entry_section": NODES[a][1], "exit_section": NODES[b][1], "section_blend_m": 60.0,
-          "lane_width_m": XS[sec]["lane"], "shoulder_m": {"left": XS[sec]["sh_l"], "right": XS[sec]["sh_r"]},
-          "lanes": lanes(sec), "features": [{"type": t, "s0": round(x * L, 1), "s1": round(y * L, 1)} for t, x, y in FEATURES[sid]],
+          "control_station_m": [round(float(x), 3) for x in q],
+          "traffic_side": "right", "lanes": lane_table(a, b, sec, L), "ego_lane": "R1",
+          "shoulder": dict(zip(("left", "right"), SHOULDER[sec])), "bank": bk if np.abs(r["b"]).max() > 1e-4 else 0.0, "speed_limit": lim,
+          "speed_profile": keys(r["v"], 3), "min_radius_m": None if np.abs(r["K"]).max() < 1e-6 else round(float(1 / np.abs(r["K"]).max()), 1),
+          "max_grade": round(float(np.abs(r["g"]).max()), 4),
+          "surface": "concrete" if sec in ("causeway", "causeway_aux", "wide", "flyover", "ramp") else "asphalt_dark" if sec == "tunnel" else "asphalt_worn",
+          "marking_style": "us", "edges": EDGES.get(sec, {"left": dict(NOKERB), "right": dict(NOKERB)}), "roughness": 1.3 if sec == "canal" else 1.0,
+          "barriers": [{"type": "jersey", "side": sd, "s0": round(x * L, 1), "s1": round(y * L, 1)} for t, x, y in FEATURES[sid] if t in ("trench", "causeway_fill", "embankment") for sd in ("left", "right")],
+          "bridges": bridges(sid, L), "tunnels": tun, "marks": marks, "section": sec, "opposing": OPPOSING.get(sec), "path_zones": PATH_ZONES.get(sec),
+          "features": [{"type": t, "s0": round(x * L, 1), "s1": round(y * L, 1)} for t, x, y in FEATURES[sid]],
           "signals": sig, "entry": node_record(a, pose, zn), "exit": node_record(b, pose, zn), "allowed_successors": SUCC[sid]})
-    doc = {"schema_version": 1, "location": "miami", "units": "m, s, rad", "generated_by": "gen_route.py",
-      "frame": {"axes": "x east, y north, z up", "water_level_z": 0.0, "curvature_sign": "positive left", "bank_sign": "positive right side low",
-                "reference_line": "centre of the car's lane at road surface", "location_join": "rigid transform between location frames at ENTRY and EXIT"},
-      "traffic_side": "right", "interpolation": "cubic Hermite on control_points using heading_rad and grade as tangents",
-      "cross_sections": XS, "camera_presets": {"default": CAMERA},
-      "tunnel_join": {"profile": "horseshoe", "clear_width_m": 10.5, "crown_height_m": 6.2, "road_centre_offset_m": -1.75,
-                      "straight_each_side_m": 60, "agreed_with": {"entry": "w18-elysium (their stated values adopted)", "exit": "same values proposed to w20-dubai"}},
-      "segments": out}
+    doc = {"schema": 1, "schema_version": 1, "location": "miami", "units": "m", "generated_by": "gen_route.py",
+      "frame": {"axes": "+x east, +y north, z up", "water_level_z": 0.0, "reference_line": "middle of total lane width at road surface (World/ROAD_API.md)",
+                "location_join": "rigid transform between location frames at ENTRY and EXIT; shared LINK section from World/tunnel.py"},
+      "traffic_side": "right", "camera_presets": {"default": CAMERA}, "segments": out}
     if not os.environ.get("NOCHECK"): check(doc, raw)
     json.dump(doc, open(os.path.join(HERE, "route.json"), "w"), separators=(",", ":"), allow_nan=False)
     return doc, raw
 
 
-def lanes(sec):
-    x = XS[sec]; w = x["lane"]; r = [{"id": "ego_through", "offset_m": 0.0, "direction": 1, "use": "general"}]
-    for i in range(x["left"]): r.append({"id": f"same_left_{i+1}", "offset_m": round(-(i + 1) * w, 3), "direction": 1, "use": "general"})
-    for i in range(x["right"]):
-        r.append({"id": f"same_right_{i+1}", "offset_m": round((i + 1) * w, 3), "direction": 1, "use": "bus_and_right_turn" if sec == "boulevard" else "auxiliary_merge"})
-    e = -(x["left"] + .5) * w - x["sh_l"] - x["median"] - (x["sh_l"] if x["median"] else 0)
-    for i in range(x["opp"]): r.append({"id": f"oncoming_{i+1}", "offset_m": round(e - (i + .5) * w, 3), "direction": -1, "use": "general"})
-    if x["cycle"]:
-        r.append({"id": "cycle_track", "offset_m": round((x["right"] + .5) * w + x["sh_r"] + x["buffer"] + x["cycle"] / 2, 3), "direction": 1, "use": "protected_cycle"})
-    return r
-
-
 def check(doc, raw):
     by = {s["id"]: s for s in doc["segments"]}
     for s in doc["segments"]:
-        assert np.isfinite(np.array(s["control_points"])).all() and s["allowed_successors"] is not None
-        assert s["max_grade"] <= .056, (s["id"], s["max_grade"])
+        r, P = raw[s["id"]], np.array(s["control_points"]); gap = np.diff(s["control_station_m"])
+        assert np.isfinite(P).all() and s["max_grade"] <= .056, (s["id"], s["max_grade"])
         assert s["min_radius_m"] is None or s["min_radius_m"] >= 14, (s["id"], s["min_radius_m"])
-        v, k = np.array(s["speed_mps"]), np.array(s["curvature_1pm"])
-        assert (v * v * np.abs(k)).max() < 2.1 and v.max() <= s["speed_limit_mps"], (s["id"], (v * v * np.abs(k)).max(), v.max())
+        assert (r["v"]**2 * np.abs(r["K"])).max() < 2.1 and r["v"].max() <= s["speed_limit"] + .01, (s["id"], r["v"].max())
+        ends = (r["s"] < 42) | (r["s"] > r["s"][-1] - 42)
+        assert np.abs(r["K"][ends]).max() < 1e-7 and np.abs(r["g"][ends]).max() < 1e-7, (s["id"], "ends not straight and level")
+        assert np.maximum(gap[1:] / gap[:-1], gap[:-1] / gap[1:]).max() < 3, (s["id"], "spacing ratio", gap)
+        if s["tunnels"]:
+            e = (r["s"] < 120) if s["entry"]["node"] == "ENTRY" else (r["s"] > r["s"][-1] - 120)
+            assert np.abs(r["K"][e]).max() == 0 and np.abs(r["g"][e]).max() < 1e-9
         for t in s["allowed_successors"]:
-            a, b = s["exit"], by[t]["entry"]
-            assert a == b and np.allclose(s["control_points"][-1], a["position"], atol=1e-3), (s["id"], t)
-            assert np.allclose(by[t]["control_points"][0], a["position"], atol=1e-3)
-            assert abs(math.remainder(s["heading_rad"][-1] - by[t]["heading_rad"][0], 2 * math.pi)) < 2e-6, (s["id"], t)
+            a = s["exit"]; assert a == by[t]["entry"]
+            assert np.allclose(P[-1], a["position"], atol=1e-3) and np.allclose(by[t]["control_points"][0], a["position"], atol=1e-3)
+            d0, d1 = P[-1] - P[-2], np.subtract(by[t]["control_points"][1], by[t]["control_points"][0])
+            assert np.dot(d0, d1) / np.linalg.norm(d0) / np.linalg.norm(d1) > 1 - 1e-8, (s["id"], t, "tangent")
+            w = lambda S, i: {l["id"]: x for l in S["lanes"] if (x := l["width"] if not isinstance(l["width"], list) else l["width"][i][1]) > 0}
+            assert w(s, -1) == w(by[t], 0), (s["id"], t, w(s, -1), w(by[t], 0))
     return True
 
 

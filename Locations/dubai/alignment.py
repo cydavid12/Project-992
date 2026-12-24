@@ -2,7 +2,9 @@
 
 World frame: metres, Z up, +Y = compass bearing 45 deg (NE, along the coast), +X = SE (inland), -X = NW (sea).
 Heading is measured clockwise from +Y. Curvature > 0 turns right. Bank > 0 lowers the right edge.
-The reference line is the centre of the ego lane, so every join is a join of the driven path itself.
+Signs here are clockwise/right positive; generate_pack.py converts to World/ROAD_API.md signs on export.
+The reference line is the middle of the carriageway (ROAD_API u=0). All inner nodes share one 4-lane section, so the
+ego lane (third from the left) sits at the same offset on both sides of every join; the two ends follow tunnel.LINK.
 Horizontal: tangent / clothoid / arc / clothoid / tangent about points of intersection (PI).
 Vertical: straight grades with parabolic curves about PVIs. Every node is on a tangent, flat and unbanked.
 """
@@ -14,35 +16,35 @@ Y_AXIS_BEARING_DEG = 45.0
 LANE = 3.65
 G = 9.81
 
-# id: x, y, heading deg, z, speed m/s, shared cross-section at the node
+# id: x, y, heading deg, z, speed m/s
 NODES = {
-    "N0_entry": (0, 0, 0, 0.0, 20.0, "tunnel"),
-    "N1_open":  (0, 1800, 0, 6.0, 27.0, "desert4"),
-    "D_flats":  (600, 6200, 0, 8.0, 27.0, "desert4"),
-    "G_gate":   (0, 10500, 0, 4.0, 25.0, "corridor"),
-    "H_south":  (0, 12500, 0, 3.0, 22.0, "corridor"),
-    "J_mid":    (0, 16300, 0, 3.0, 22.0, "corridor"),
-    "K_north":  (0, 18900, 0, 3.0, 22.0, "corridor"),
-    "L_stack":  (0, 20500, 0, 3.0, 22.0, "corridor"),
-    "P_ring":   (2600, 18000, 180, 6.0, 25.0, "desert4"),
-    "Q_ring":   (2600, 9800, 180, 8.0, 25.0, "desert4"),
-    "M_coast":  (-2200, 20000, 180, 5.0, 22.0, "corridor"),
-    "X_exit":   (-2200, 18100, 180, -14.0, 20.0, "tunnel"),
+    "N0_entry": (0, 0, 0, 0.0, 22.2),
+    "N1_open":  (0, 1800, 0, 6.0, 27.0),
+    "D_flats":  (600, 6200, 0, 8.0, 27.0),
+    "G_gate":   (0, 10500, 0, 4.0, 25.0),
+    "H_south":  (0, 12500, 0, 3.0, 22.0),
+    "J_mid":    (0, 16300, 0, 3.0, 22.0),
+    "K_north":  (0, 18900, 0, 3.0, 22.0),
+    "L_stack":  (0, 20500, 0, 3.0, 22.0),
+    "P_ring":   (2600, 18000, 180, 6.0, 25.0),
+    "Q_ring":   (2600, 9800, 180, 8.0, 25.0),
+    "M_coast":  (-2200, 20000, 180, 5.0, 22.0),
+    "X_exit":   (-2200, 18100, 180, -14.0, 22.2),
 }
 
 # pis: (x, y, radius, spiral). pvis: (station; negative = from end, z). limit = posted m/s, cruise = target m/s.
 SEGMENTS = {
     "A1_service_bore": dict(a="N0_entry", b="N1_open", district="A", limit=27.8, cruise=27.0, pis=[],
-        pvis=[(150, 0.0), (900, 7.5), (-250, 6.0)], section="desert4", bore=(0.0, 320.0)),
+        pvis=[(320, 0.0), (950, 7.5), (-300, 6.0)], section="desert4", bore=(0.0, 360.0)),
     "A2_dune_highway": dict(a="N1_open", b="D_flats", district="A", limit=33.3, cruise=29.0,
         pis=[(0, 2700, 1800, 140), (600, 4300, 1800, 140)],
-        pvis=[(250, 6.0), (1000, 15.0), (1900, 7.0), (2900, 17.0), (-350, 8.0)], section="desert4"),
+        pvis=[(250, 6.0), (1000, 15.0), (1900, 7.0), (2900, 17.0), (-660, 8.0)], section="desert4"),
     "A3a_powerline_flats": dict(a="D_flats", b="G_gate", district="A", limit=33.3, cruise=29.0,
         pis=[(600, 7000, 1700, 140), (0, 8700, 1700, 140)],
-        pvis=[(250, 8.0), (1500, 14.0), (2700, 5.5), (-350, 4.0)], section="desert4"),
+        pvis=[(740, 8.0), (1700, 14.0), (2900, 5.5), (-640, 4.0)], section="desert4"),
     "A3b_dune_crossing": dict(a="D_flats", b="G_gate", district="A", limit=27.8, cruise=24.0, alternate_of="A3a_powerline_flats",
         pis=[(600, 6950, 560, 110), (-900, 7750, 560, 110), (-900, 8900, 700, 110), (0, 9950, 700, 110)],
-        pvis=[(250, 8.0), (1000, 20.0), (1900, 11.0), (2800, 22.0), (-350, 4.0)], section="desert2"),
+        pvis=[(740, 8.0), (1500, 20.0), (2300, 11.0), (3300, 22.0), (-640, 4.0)], section="desert2"),
     "B1_city_gate": dict(a="G_gate", b="H_south", district="B", limit=27.8, cruise=24.0,
         pis=[], pvis=[(300, 4.0), (1000, 5.5), (-300, 3.0)], section="corridor"),
     "B2_tower_corridor": dict(a="H_south", b="J_mid", district="B", limit=27.8, cruise=22.0,
@@ -52,7 +54,7 @@ SEGMENTS = {
         pis=[(0, 12690, 230, 45), (190, 13050, 230, 45), (190, 13800, 110, 40), (-1250, 13800, 110, 40),
              (-1250, 14250, 260, 40), (-1390, 14620, 260, 40), (-1250, 15000, 110, 40), (-1010, 15100, 160, 40),
              (190, 15100, 110, 40), (190, 15840, 230, 45), (0, 16110, 230, 45)],
-        pvis=[(600, 3.0), (960, 19.0), (1560, 19.0), (2000, 3.4), (3280, 3.4), (3680, 19.0), (4310, 19.0), (4680, 3.0), (-150, 3.0)],
+        pvis=[(570, 3.0), (980, 19.0), (1800, 19.0), (2220, 3.4), (4540, 3.4), (4940, 19.0), (5450, 19.0), (5870, 3.0), (-240, 3.0)],
         section="marina"),
     "B3_landmark_front": dict(a="J_mid", b="K_north", district="B", limit=27.8, cruise=22.0,
         pis=[(0, 16750, 2600, 120), (-110, 17600, 2600, 120), (0, 18450, 2600, 120)],
@@ -66,8 +68,8 @@ SEGMENTS = {
     "C2_skyline_sweep": dict(a="L_stack", b="M_coast", district="C", limit=27.8, cruise=23.0,
         pis=[(0, 22500, 700, 120), (-2200, 22500, 700, 120)],
         pvis=[(500, 3.0), (1500, 13.0), (3200, 13.0), (-600, 5.0)], section="corridor"),
-    "C3_departure_tunnel": dict(a="M_coast", b="X_exit", district="C", limit=22.2, cruise=20.0,
-        pis=[], pvis=[(300, 5.0), (800, -14.0), (-300, -14.0)], section="tunnel", bore=(560.0, None)),
+    "C3_departure_tunnel": dict(a="M_coast", b="X_exit", district="C", limit=22.2, cruise=22.2,
+        pis=[], pvis=[(300, 5.0), (800, -14.0), (-320, -14.0)], section="tunnel", bore=(560.0, None)),
     "R1_turning_ramp": dict(a="L_stack", b="P_ring", district="C", limit=22.2, cruise=18.0,
         pis=[(0, 20700, 260, 50), (240, 21130, 260, 50), (240, 21700, 220, 50), (2600, 21700, 420, 80)],
         pvis=[(500, 3.0), (900, 18.0), (2700, 18.0), (3600, 6.0), (-500, 6.0)], section="ramp"),
@@ -76,10 +78,10 @@ SEGMENTS = {
         pvis=[(300, 6.0), (2000, 13.0), (4000, 6.5), (6000, 14.0), (-400, 8.0)], section="desert4"),
     "R3a_city_rejoin": dict(a="Q_ring", b="G_gate", district="A", limit=27.8, cruise=23.0,
         pis=[(2600, 8900, 480, 100), (500, 8900, 420, 100), (0, 10050, 800, 100)],
-        pvis=[(300, 8.0), (1500, 13.0), (-400, 4.0)], section="ramp"),
+        pvis=[(710, 8.0), (1900, 13.0), (-640, 4.0)], section="ramp"),
     "R3b_desert_rejoin": dict(a="Q_ring", b="D_flats", district="A", limit=33.3, cruise=27.0,
         pis=[(2600, 3600, 560, 120), (1150, 3600, 560, 120), (1150, 4750, 700, 100), (600, 5700, 700, 100)],
-        pvis=[(300, 8.0), (2200, 18.0), (4300, 7.0), (6500, 15.0), (-400, 8.0)], section="desert2"),
+        pvis=[(710, 8.0), (2400, 18.0), (4300, 7.0), (6500, 15.0), (-660, 8.0)], section="desert2"),
 }
 
 SUCCESSORS = {
@@ -97,28 +99,23 @@ SUCCESSORS = {
     "C2_skyline_sweep": ["C3_departure_tunnel"], "C3_departure_tunnel": [],
 }
 
-# lanes = lane numbers relative to the ego lane (0), right positive. opposing = offset of the opposing inner lane.
-# The tunnel section is the shared join agreed with Miami: 2 x 3.5 m, 0.75 m shoulders, 10.5 m clear, 6.2 m crown.
+# Widths of the four same-way lanes L1 L2 EGO R1, left to right. A closed lane has width 0.
+EGO = 2
 SECTIONS = {
-    "desert4":  dict(lanes=[-2, -1, 0, 1], width=3.65, left_shoulder=1.8, right_shoulder=3.0, opposing=None, surface="asphalt_sand_edge"),
-    "desert2":  dict(lanes=[-1, 0], width=3.65, left_shoulder=1.2, right_shoulder=2.4, opposing=None, surface="asphalt_sand_edge"),
-    "corridor": dict(lanes=[-3, -2, -1, 0, 1], width=3.65, left_shoulder=1.2, right_shoulder=3.0, opposing=-19.0, surface="asphalt_dense"),
-    "marina":   dict(lanes=[0, 1], width=3.65, left_shoulder=0.6, right_shoulder=0.6, opposing=None, surface="asphalt_dense"),
-    "boulevard": dict(lanes=[-1, 0, 1], width=3.65, left_shoulder=0.6, right_shoulder=0.6, opposing=-13.0, surface="asphalt_dense"),
-    "ramp":     dict(lanes=[0, 1], width=3.65, left_shoulder=1.2, right_shoulder=2.4, opposing=None, surface="asphalt_dense"),
-    "tunnel":   dict(lanes=[-1, 0], width=3.5, left_shoulder=0.75, right_shoulder=0.75, opposing=None, surface="concrete_fine"),
+    "desert4":   dict(w=(LANE, LANE, LANE, LANE), surface="asphalt_worn"),
+    "desert2":   dict(w=(0, LANE, LANE, 0), surface="asphalt_worn"),
+    "corridor":  dict(w=(LANE, LANE, LANE, LANE), surface="asphalt_dark"),
+    "marina":    dict(w=(0, 0, LANE, LANE), surface="asphalt_dark"),
+    "boulevard": dict(w=(0, LANE, LANE, LANE), surface="asphalt_dark"),
+    "ramp":      dict(w=(0, 0, LANE, LANE), surface="asphalt_dark"),
+    "tunnel":    dict(w=(0, LANE, LANE, 0), surface="asphalt_dark"),
 }
-BORE_CLEAR_WIDTH, BORE_CROWN, TAPER = 10.5, 6.2, 180.0
+SHOULDER_L, SHOULDER_R, TAPER = 1.2, 3.0, 180.0
+FULL = SECTIONS["corridor"]["w"]
 
-METRO_OFFSET, METRO_RAIL_H, METRO_SOFFIT_H, TRAIN_H = 34.0, 9.0, 7.0, 3.7
-METRO_SEGMENTS = ["B1_city_gate", "B2_tower_corridor", "B3_landmark_front", "C1_flyover_stack"]
+METRO_OFFSET, METRO_RAIL_H, METRO_SOFFIT_H, TRAIN_H = 30.0, 9.0, 7.0, 3.7
+METRO_SEGMENTS = ["B1_city_gate", "B2_tower_corridor", "B3_landmark_front"]
 LANDMARK_XY = (620.0, 17600.0)
-
-
-def edges(section):
-    """Paved limits relative to the ego lane centre: (left, right)."""
-    s = SECTIONS[section]
-    return (s["lanes"][0] - .5) * s["width"] - s["left_shoulder"], (s["lanes"][-1] + .5) * s["width"] + s["right_shoulder"]
 
 
 def bore_range(seg_id, length):
@@ -126,16 +123,39 @@ def bore_range(seg_id, length):
     return None if b is None else (b[0], length if b[1] is None else b[1])
 
 
+def lane_keys(seg_id, length):
+    """[[s, w], ...] per lane. tunnel.py applies its own taper to the shared 4 m link lane inside link bores."""
+    own = SECTIONS[SEGMENTS[seg_id]["section"]]["w"]
+    out = []
+    for w, f in zip(own, FULL):
+        if seg_id == "A1_service_bore":
+            k = [[0, SECTIONS["tunnel"]["w"][len(out)]], [370, SECTIONS["tunnel"]["w"][len(out)]], [370 + TAPER, w], [length, w]]
+        elif seg_id == "C3_departure_tunnel":
+            k = [[0, f], [TAPER, w], [length, w]]
+        else:
+            k = [[0, f], [TAPER, w], [length - TAPER, w], [length, f]]
+        out.append(k)
+    return out
+
+
+def lane_widths(seg_id, S):
+    ease = lambda t: t * t * (3 - 2 * t)
+    out = []
+    for keys in lane_keys(seg_id, S[-1]):
+        w = np.full(len(S), float(keys[0][1]))
+        for (s0, w0), (s1, w1) in zip(keys, keys[1:]):
+            m = S >= s0
+            w[m] = w0 + (w1 - w0) * ease(np.clip((S[m] - s0) / (s1 - s0), 0, 1))
+        out.append(w)
+    return np.array(out)
+
+
 def edge_profile(seg_id, S):
-    """Paved left/right edge per station; blends between the shared node section and the segment section."""
-    seg = SEGMENTS[seg_id]
-    own, a, b = (np.array(edges(k)) for k in (seg["section"], NODES[seg["a"]][5], NODES[seg["b"]][5]))
-    br = bore_range(seg_id, S[-1])
-    s0 = br[1] if br and br[0] == 0 else 0.0
-    sm = lambda t: (lambda c: c * c * (3 - 2 * c))(np.clip(t, 0, 1))
-    wa, wb = 1 - sm((S - s0) / TAPER), 1 - sm((S[-1] - S) / TAPER)
-    e = own[None] + (a - own)[None] * wa[:, None] + (b - own)[None] * wb[:, None]
-    return e[:, 0], e[:, 1]
+    """Paved half width left/right (as signed offsets) and the ego lane centre offset, per station."""
+    w = lane_widths(seg_id, S)
+    half = w.sum(0) / 2
+    ego = -half + w[:EGO].sum(0) + w[EGO] / 2
+    return -half - SHOULDER_L, half + SHOULDER_R, ego
 
 
 def _dir(h):
@@ -209,7 +229,7 @@ def _vertical(seg, S):
     Z = np.interp(S, x, z); GR = g[np.clip(np.searchsorted(x, S, "right") - 1, 0, len(g) - 1)]
     for i in range(1, len(x) - 1):
         half = min(0.48 * (x[i] - x[i - 1]) if i > 1 else 0.95 * (x[i] - x[i - 1]),
-                   0.48 * (x[i + 1] - x[i]) if i < len(x) - 2 else 0.95 * (x[i + 1] - x[i]), 260.0)
+                   0.48 * (x[i + 1] - x[i]) if i < len(x) - 2 else 0.95 * (x[i + 1] - x[i]), 180.0)
         m = np.abs(S - x[i]) < half
         u = S[m] - (x[i] - half)
         dg = g[i] - g[i - 1]
@@ -219,8 +239,11 @@ def _vertical(seg, S):
 
 
 def speed_profile(seg, S, K, a_lat=2.0, a_lon=0.9):
-    v = np.minimum(seg["cruise"], np.sqrt(a_lat / np.maximum(np.abs(K), 1e-6)))
-    v[0], v[-1] = NODES[seg["a"]][4], NODES[seg["b"]][4]
+    va, vb = NODES[seg["a"]][4], NODES[seg["b"]][4]
+    ease_in = np.sqrt(np.maximum(va ** 2 - 2 * 0.6 * S, 0))
+    ease_out = np.sqrt(np.maximum(vb ** 2 - 2 * 0.6 * (S[-1] - S), 0))
+    v = np.minimum(np.maximum(seg["cruise"], np.maximum(ease_in, ease_out)), np.sqrt(a_lat / np.maximum(np.abs(K), 1e-6)))
+    v[0], v[-1] = va, vb
     for i in range(1, len(v)):
         v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2 * a_lon * (S[i] - S[i - 1])))
     for i in range(len(v) - 2, -1, -1):
@@ -268,8 +291,119 @@ def all_samples(step=20.0):
 
 
 def metro_line(step=20.0):
-    """Rail-level centreline of the elevated line, extended straight past the last corridor node."""
+    """Rail-level centreline of the elevated line. North of the landmark it turns inland, clear of the flyover stack."""
     pts = [offset(all_samples(step)[k], METRO_OFFSET, METRO_RAIL_H) for k in METRO_SEGMENTS]
-    out = np.vstack([p[:-1] for p in pts])
-    tail = np.column_stack([np.full(60, METRO_OFFSET), 20500 + np.arange(60) * 20.0, np.full(60, 12.0)])
-    return np.vstack([out, tail])
+    a = np.linspace(0, math.pi / 2, 24)
+    R, y0 = 300.0, 18900.0
+    arc = np.column_stack([METRO_OFFSET + R * (1 - np.cos(a)), y0 + R * np.sin(a), np.full(24, 12.0)])
+    run = np.column_stack([np.linspace(METRO_OFFSET + R, 1700, 50)[1:], np.full(49, y0 + R), np.full(49, 12.0)])
+    out = np.vstack([p[:-1] for p in pts] + [arc, run])
+    out[:, 2] = np.maximum(out[:, 2], 12.0)
+    return out
+
+
+def scenery_roads(step=40.0):
+    """Non-driven roads: opposing carriageways, stacked flyovers, slip roads. {id: dict(pts, w, kind)}; w = total lane width."""
+    A = all_samples(step)
+    rev = lambda p: p[::-1]
+    out = {}
+    for k in ("A1_service_bore", "A2_dune_highway", "A3b_dune_crossing", "B1_city_gate", "B2_tower_corridor",
+              "B3_landmark_front", "C1_flyover_stack", "C2_skyline_sweep", "C3_departure_tunnel", "R2_ring_road"):
+        p = offset(A[k], OPPOSING)
+        s = A[k]["s"]
+        if k == "A1_service_bore": p = p[s >= 360]
+        if k == "C3_departure_tunnel": p = p[s <= 560]
+        out["opp_" + k] = dict(pts=rev(p), lanes=4, kind="opposing")
+    q = A["R1_turning_ramp"]
+    out["opp_ring_north"] = dict(pts=rev(offset(q, OPPOSING)[q["s"] > 4600]), lanes=4, kind="opposing")
+    q = A["R3b_desert_rejoin"]
+    p = offset(q, OPPOSING)[q["s"] < 5000]
+    ext = p[-1] + np.outer(np.arange(1, 61) * 40.0, [0, -1, 0])
+    out["opp_ring_south"] = dict(pts=rev(np.vstack([p, ext])), lanes=4, kind="opposing")
+    for name, y, z, ang, half in (("deck_1", 19760, 10.8, 12, 420), ("deck_2", 19950, 18.0, -14, 460), ("deck_3", 20130, 25.2, 5, 500)):
+        t_ = np.linspace(-half, half, 23)
+        a = math.radians(90 + ang)
+        out[name] = dict(pts=np.column_stack([t_ * math.sin(a), y + t_ * math.cos(a), np.full(23, z)]), lanes=3, kind="flyover")
+    for name, seg, s0 in (("slip_1", "B2_tower_corridor", EXITS[0]), ("slip_2", "B2_tower_corridor", EXITS[1])):
+        q = sample(seg, 10.0)
+        s = np.linspace(s0, s0 + 240, 13)
+        # quintic easing from the outer lane to a parallel service road; starts tangent with zero curvature
+        t_ = (s - s0) / 240
+        off = 5.475 + 9.5 * t_ ** 3 * (10 - 15 * t_ + 6 * t_ * t_)
+        c = np.array([[np.interp(x, q["s"], q["xyz"][:, i]) for i in range(3)] for x in s])
+        h = np.interp(s, q["s"], q["heading"])
+        c[:, 0] += off * np.cos(h); c[:, 1] -= off * np.sin(h)
+        out[name] = dict(pts=c, lanes=1, kind="slip", gore=s0 + 110)
+    return out
+
+
+OPPOSING = -22.0           # opposing carriageway centre
+EXITS = (1500.0, 2000.0)   # stations on B2_tower_corridor where the outer lane may leave
+
+
+def _pair(p, q, zp, zq):
+    d = np.hypot(p[:, None, 0] - q[None, :, 0], p[:, None, 1] - q[None, :, 1])
+    j = d.argmin(1)
+    return d[np.arange(len(p)), j], j, zp - zq[j]
+
+
+def conflicts(step=10.0, sep=3.0, clear=5.6, level=0.06):
+    """Every pair of driven segments: overlap only near a shared node and at equal height, otherwise vertically clear."""
+    A, bad, gores = all_samples(step), [], {}
+    ids = list(A)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            p, q = A[a], A[b]
+            if np.any(p["xyz"][:, :2].min(0) > q["xyz"][:, :2].max(0) + 40) or np.any(q["xyz"][:, :2].min(0) > p["xyz"][:, :2].max(0) + 40):
+                continue
+            d, j, dz = _pair(p["xyz"], q["xyz"], p["xyz"][:, 2], q["xyz"][:, 2])
+            ea, eb = edge_profile(a, p["s"]), edge_profile(b, q["s"])
+            need = np.maximum(ea[1], -ea[0]) + np.maximum(eb[1], -eb[0])[j]
+            near = d < need + sep
+            if not near.any():
+                continue
+            share = {SEGMENTS[a]["a"]: 0.0, SEGMENTS[a]["b"]: p["s"][-1]}
+            nodes = [n for n in share if n in (SEGMENTS[b]["a"], SEGMENTS[b]["b"])]
+            for k in np.flatnonzero(near):
+                if abs(dz[k]) >= clear:
+                    continue
+                if nodes and min(abs(p["s"][k] - share[n]) for n in nodes) < 900 and (abs(dz[k]) < level or d[k] >= need[k]):
+                    continue
+                bad.append((a, b, round(float(p["s"][k])), round(float(d[k]), 1), round(float(dz[k]), 2)))
+            for n in nodes:
+                same_end = (SEGMENTS[a]["a"] == n) == (SEGMENTS[b]["a"] == n)
+                if same_end:
+                    from_n = np.abs(p["s"] - share[n])
+                    m = (d < need) & (from_n < 900) & (np.abs(dz) < clear)
+                    gores.setdefault(n, []).append([a, b, round(float(from_n[m].max()), 1)])
+    return bad, gores
+
+
+def scenery_conflicts(clear=5.6):
+    bad = []
+    for name, r in scenery_roads().items():
+        if r["kind"] == "slip":
+            continue
+        half = r["lanes"] * LANE / 2 + 1.5
+        for k, q in all_samples(10.0).items():
+            d, _, dz = _pair(q["xyz"], r["pts"], q["xyz"][:, 2], r["pts"][:, 2])
+            e = edge_profile(k, q["s"])
+            m = (d < np.maximum(e[1], -e[0]) + half - 2.0) & (np.abs(dz) < clear)
+            if m.any():
+                bad.append((name, k, float(q["s"][m][0]), float(d[m].min()), float(dz[m][0])))
+    return bad
+
+
+def metro_conflicts():
+    """Metro envelope (soffit to train roof) against every driven road; 0.5 m margin and 1.8 m bridge deck above."""
+    m, bad = metro_line(10.0), []
+    for k, q in all_samples(10.0).items():
+        d, j, _ = _pair(q["xyz"], m, q["xyz"][:, 2], m[:, 2])
+        rail = m[j, 2]
+        z = q["xyz"][:, 2]
+        near = d < 14
+        ok = (z < rail - (METRO_RAIL_H - METRO_SOFFIT_H) - 5.8) | (z > rail + TRAIN_H + 0.5 + 1.8)
+        if (near & ~ok).any():
+            i = np.flatnonzero(near & ~ok)[0]
+            bad.append((k, float(q["s"][i]), float(z[i]), float(rail[i])))
+    return bad

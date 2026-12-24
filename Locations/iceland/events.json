@@ -1,0 +1,1023 @@
+{
+ "schema_version": 1,
+ "location": "iceland",
+ "policy": {
+  "ordinary_interval_s": [
+   60,
+   180
+  ],
+  "rare_first": true,
+  "alternate_ordinary": true,
+  "max_placement_delay_s": 15,
+  "on_no_opening": "omit",
+  "rare_per_visit": 1,
+  "major_spectacle_gap_s": 720,
+  "no_queue_while_asleep": true,
+  "blackout": [
+   {
+    "segment": "c4-pass-exit",
+    "reason": "final tunnel join stays clear"
+   }
+  ],
+  "never": "camera cut, text, reward or discovery entry"
+ },
+ "ordinary": [
+  {
+   "id": "ice-seabirds",
+   "kind": "wildlife",
+   "weight": 1,
+   "duration_s": [
+    6,
+    9
+   ],
+   "cooldown_s": 300,
+   "exclusion_group": "focal-sky",
+   "route_groups": [
+    "B"
+   ],
+   "anchors": [
+    {
+     "segment": "b1-shore",
+     "s": [
+      1768.2,
+      1988.2
+     ],
+     "side": "right",
+     "world": [
+      690,
+      4930.0,
+      15
+     ]
+    }
+   ],
+   "filters": {
+    "min_sun_elevation_deg": -7,
+    "months": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "weather": [
+     "broken_cloud",
+     "mist"
+    ],
+    "min_visibility_m": 1200,
+    "max_wind_mps": 12
+   },
+   "count": [
+    14,
+    26
+   ],
+   "track": {
+    "airspeed_mps": 13.0,
+    "wind_mps": [
+     -4.302,
+     6.144
+    ],
+    "wing_beat_hz": 3.1,
+    "keys": [
+     {
+      "t": 0.0,
+      "position": [
+       764.25,
+       4930.0,
+       15.0
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 0.5,
+      "position": [
+       762.1,
+       4939.57,
+       15.62
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 1.0,
+      "position": [
+       759.94,
+       4949.14,
+       16.16
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 1.5,
+      "position": [
+       757.79,
+       4958.72,
+       16.56
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 2.0,
+      "position": [
+       755.64,
+       4968.29,
+       16.77
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 2.5,
+      "position": [
+       753.48,
+       4977.86,
+       16.77
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 3.0,
+      "position": [
+       751.33,
+       4987.43,
+       16.55
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 3.5,
+      "position": [
+       749.17,
+       4997.0,
+       16.15
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 4.0,
+      "position": [
+       747.02,
+       5006.57,
+       15.6
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 4.5,
+      "position": [
+       744.87,
+       5016.15,
+       14.98
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 5.0,
+      "position": [
+       742.71,
+       5025.72,
+       14.37
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 5.5,
+      "position": [
+       740.56,
+       5035.29,
+       13.83
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 6.0,
+      "position": [
+       738.41,
+       5044.86,
+       13.43
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 6.5,
+      "position": [
+       736.25,
+       5054.43,
+       13.22
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 7.0,
+      "position": [
+       734.1,
+       5064.01,
+       13.23
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 7.5,
+      "position": [
+       731.95,
+       5073.58,
+       13.45
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 8.0,
+      "position": [
+       729.79,
+       5083.15,
+       13.86
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 8.5,
+      "position": [
+       727.64,
+       5092.72,
+       14.41
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     },
+     {
+      "t": 9.0,
+      "position": [
+       725.48,
+       5102.29,
+       15.03
+      ],
+      "ground_velocity": [
+       -4.307,
+       19.144
+      ],
+      "air_velocity": [
+       -0.005,
+       13.0
+      ],
+      "body_heading_rad": -0.0004
+     }
+    ],
+    "recompute": "generate.bird_track(speed, azimuth) re-solves the keys from the live wind; these are for the 7.5 m/s prevailing case."
+   },
+   "occluders": [
+    "sea stacks",
+    "shore rock gaps"
+   ],
+   "sound": "gulls_distant",
+   "fallback": "ice-plume"
+  },
+  {
+   "id": "ice-plume",
+   "kind": "weather",
+   "weight": 1,
+   "duration_s": [
+    10,
+    16
+   ],
+   "cooldown_s": 300,
+   "exclusion_group": "focal-land",
+   "route_groups": [
+    "C"
+   ],
+   "anchors": [
+    {
+     "segment": "c1-falls",
+     "s": [
+      924.6,
+      1214.6
+     ],
+     "side": "left",
+     "world": [
+      -1085,
+      10700,
+      98.0
+     ],
+     "road_clearance_m": 185.0
+    }
+   ],
+   "filters": {
+    "min_sun_elevation_deg": -9,
+    "weather": [
+     "broken_cloud",
+     "mist",
+     "wind_rain"
+    ],
+    "min_visibility_m": 1200,
+    "min_wind_mps": 4,
+    "min_air_c": -2
+   },
+   "motion": {
+    "envelope_s": {
+     "rise": 3.5,
+     "fall": 4
+    },
+    "max_drift_m": 170,
+    "direction": "weather wind vector",
+    "must_not_cross_road": true,
+    "backdrop": "dark hillside downwind of the lip"
+   },
+   "occluders": [
+    "scarp buttress",
+    "road cut"
+   ],
+   "sound": "falls_wash_gust",
+   "fallback": "ice-farm-tractor"
+  }
+ ],
+ "rare": [
+  {
+   "id": "ice-fissure",
+   "kind": "spectacle",
+   "chance_pct": 3,
+   "duration_s": [
+    12,
+    18
+   ],
+   "once_per_visit": true,
+   "major": true,
+   "exclusion_group": "focal-sky",
+   "cooldown_s": 8640,
+   "anchors": [
+    {
+     "segment": "a2-truss",
+     "s": 80.0,
+     "bearing_off_axis_deg": -17.5,
+     "distance_m": 29698
+    },
+    {
+     "segment": "a2-truss",
+     "s": 140.0,
+     "bearing_off_axis_deg": -17.6,
+     "distance_m": 29640
+    },
+    {
+     "segment": "a2-truss",
+     "s": 200.0,
+     "bearing_off_axis_deg": -17.6,
+     "distance_m": 29583
+    },
+    {
+     "segment": "a2-truss",
+     "s": 260.0,
+     "bearing_off_axis_deg": -17.6,
+     "distance_m": 29526
+    },
+    {
+     "segment": "a2-truss",
+     "s": 320.0,
+     "bearing_off_axis_deg": -17.7,
+     "distance_m": 29469
+    },
+    {
+     "segment": "a2-truss",
+     "s": 380.0,
+     "bearing_off_axis_deg": -17.7,
+     "distance_m": 29412
+    },
+    {
+     "segment": "b1-shore",
+     "s": 1820.0,
+     "bearing_off_axis_deg": -17.1,
+     "distance_m": 27085
+    },
+    {
+     "segment": "b1-shore",
+     "s": 1880.0,
+     "bearing_off_axis_deg": -11.4,
+     "distance_m": 27027
+    },
+    {
+     "segment": "b1-shore",
+     "s": 1940.0,
+     "bearing_off_axis_deg": -8.0,
+     "distance_m": 26968
+    },
+    {
+     "segment": "b1-shore",
+     "s": 2000.0,
+     "bearing_off_axis_deg": -7.9,
+     "distance_m": 26909
+    },
+    {
+     "segment": "b1-shore",
+     "s": 2060.0,
+     "bearing_off_axis_deg": -7.9,
+     "distance_m": 26849
+    },
+    {
+     "segment": "b1-shore",
+     "s": 3140.0,
+     "bearing_off_axis_deg": 9.5,
+     "distance_m": 25858
+    },
+    {
+     "segment": "b1-shore",
+     "s": 3200.0,
+     "bearing_off_axis_deg": 14.4,
+     "distance_m": 25800
+    },
+    {
+     "segment": "b1-shore",
+     "s": 3260.0,
+     "bearing_off_axis_deg": 14.5,
+     "distance_m": 25742
+    },
+    {
+     "segment": "b1-shore",
+     "s": 3320.0,
+     "bearing_off_axis_deg": 14.5,
+     "distance_m": 25684
+    },
+    {
+     "segment": "b1-shore",
+     "s": 3380.0,
+     "bearing_off_axis_deg": 14.6,
+     "distance_m": 25626
+    },
+    {
+     "segment": "b2-farm",
+     "s": 1640.0,
+     "bearing_off_axis_deg": 9.0,
+     "distance_m": 23355
+    },
+    {
+     "segment": "b2-farm",
+     "s": 1700.0,
+     "bearing_off_axis_deg": 13.4,
+     "distance_m": 23296
+    },
+    {
+     "segment": "b2-farm",
+     "s": 1760.0,
+     "bearing_off_axis_deg": 13.5,
+     "distance_m": 23238
+    },
+    {
+     "segment": "b2-farm",
+     "s": 1820.0,
+     "bearing_off_axis_deg": 13.5,
+     "distance_m": 23180
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1400.0,
+     "bearing_off_axis_deg": -10.0,
+     "distance_m": 27084
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1460.0,
+     "bearing_off_axis_deg": -10.8,
+     "distance_m": 27025
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1520.0,
+     "bearing_off_axis_deg": -10.8,
+     "distance_m": 26966
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1580.0,
+     "bearing_off_axis_deg": -10.8,
+     "distance_m": 26907
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1640.0,
+     "bearing_off_axis_deg": -10.8,
+     "distance_m": 26848
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1700.0,
+     "bearing_off_axis_deg": -10.9,
+     "distance_m": 26789
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1760.0,
+     "bearing_off_axis_deg": -10.9,
+     "distance_m": 26731
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1820.0,
+     "bearing_off_axis_deg": -10.9,
+     "distance_m": 26672
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1880.0,
+     "bearing_off_axis_deg": -10.9,
+     "distance_m": 26613
+    },
+    {
+     "segment": "b3-moss",
+     "s": 1940.0,
+     "bearing_off_axis_deg": -10.9,
+     "distance_m": 26554
+    }
+   ],
+   "world": {
+    "xyz": [
+     -9000,
+     30000,
+     780.0
+    ],
+    "length_m": 1400.0
+   },
+   "route_groups": [
+    "A",
+    "B"
+   ],
+   "filters": {
+    "max_sun_elevation_deg": -4,
+    "weather": [
+     "broken_cloud"
+    ],
+    "min_visibility_m": 25000,
+    "min_cloud_base_m": 1300
+   },
+   "appearance": {
+    "line_height_m": [
+     8,
+     30
+    ],
+    "blackbody_k": [
+     1050,
+     1250
+    ],
+    "peak_radiance_vs_farm_window": 0.35,
+    "cloud_underglow_radius_m": 2600,
+    "envelope_s": {
+     "rise": 4,
+     "fall": 5
+    },
+    "flicker": "slow, under 8 percent"
+   },
+   "forbidden": [
+    "lava on or near the road",
+    "ash fall",
+    "emergency traffic",
+    "ejecta larger than the ember line"
+   ],
+   "min_road_distance_m": 12000,
+   "occluders": [
+    "low cloud deck",
+    "ridge line",
+    "lava hummocks"
+   ],
+   "sound": null,
+   "sound_note": "too far to hear",
+   "fallback": "ordinary rotation"
+  }
+ ],
+ "traffic": [
+  {
+   "id": "ice-farm-tractor",
+   "kind": "traffic",
+   "weight": 0.6,
+   "duration_s": [
+    8,
+    14
+   ],
+   "cooldown_s": 420,
+   "exclusion_group": "traffic",
+   "route_groups": [
+    "B"
+   ],
+   "filters": {
+    "max_wind_mps": 16
+   },
+   "anchors": [
+    {
+     "segment": "b2-farm",
+     "s": [
+      600,
+      1500
+     ],
+     "lane": "farm track parallel to road, 45 m left"
+    }
+   ],
+   "speed_mps": [
+    5,
+    7
+   ],
+   "occluders": [
+    "stone walls"
+   ],
+   "sound": "diesel_far",
+   "fallback": "omit"
+  },
+  {
+   "id": "ice-coach",
+   "kind": "traffic",
+   "weight": 0.5,
+   "duration_s": [
+    10,
+    20
+   ],
+   "cooldown_s": 900,
+   "exclusion_group": "traffic",
+   "route_groups": [
+    "B",
+    "C"
+   ],
+   "filters": {
+    "min_visibility_m": 1200
+   },
+   "anchors": [
+    {
+     "segment": "c2-sandur",
+     "s": [
+      700,
+      1400
+     ],
+     "lane": "ego, 260-420 m ahead"
+    },
+    {
+     "segment": "b1-shore",
+     "s": [
+      1200,
+      2300
+     ],
+     "lane": "oncoming"
+    }
+   ],
+   "speed_mps": [
+    19,
+    22
+   ],
+   "occluders": [
+    "bends",
+    "rock"
+   ],
+   "sound": "coach_pass",
+   "fallback": "omit"
+  },
+  {
+   "id": "ice-oncoming-car",
+   "kind": "traffic",
+   "weight": 1,
+   "duration_s": [
+    4,
+    9
+   ],
+   "cooldown_s": 75,
+   "exclusion_group": "traffic",
+   "route_groups": [
+    "A",
+    "B",
+    "C"
+   ],
+   "filters": {},
+   "anchors": [
+    {
+     "segment": "a2-truss",
+     "s": [
+      200,
+      1317
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "b1-shore",
+     "s": [
+      200,
+      4006
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "b2-farm",
+     "s": [
+      200,
+      2450
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "b3-moss",
+     "s": [
+      200,
+      6497
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "c1-falls",
+     "s": [
+      200,
+      2859
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "c2-sandur",
+     "s": [
+      200,
+      2942
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "c3-climb",
+     "s": [
+      200,
+      4933
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "r1-icefront",
+     "s": [
+      200,
+      3280
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "r2-steam",
+     "s": [
+      200,
+      6347
+     ],
+     "lane": "oncoming"
+    },
+    {
+     "segment": "r3-descent",
+     "s": [
+      200,
+      6891
+     ],
+     "lane": "oncoming"
+    }
+   ],
+   "speed_mps": [
+    18,
+    22
+   ],
+   "occluders": [
+    "terrain"
+   ],
+   "sound": "car_pass",
+   "fallback": "omit"
+  }
+ ],
+ "choreography": [
+  {
+   "id": "ice-glacier-reveal",
+   "consumes_event_budget": false,
+   "target": [
+    -7500,
+    16000,
+    420.0
+   ],
+   "view_start_s": {
+    "b1-shore": [
+     3140.0,
+     3200.0,
+     3260.0,
+     3320.0,
+     3380.0,
+     3440.0
+    ],
+    "b2-farm": [
+     500.0,
+     1640.0,
+     1700.0,
+     1760.0,
+     1820.0,
+     1880.0
+    ],
+    "b3-moss": [
+     380.0,
+     440.0,
+     500.0,
+     560.0,
+     620.0,
+     680.0,
+     740.0,
+     800.0,
+     860.0,
+     920.0,
+     980.0,
+     3380.0,
+     3440.0,
+     3500.0,
+     3560.0,
+     3620.0,
+     3680.0,
+     3740.0,
+     3800.0,
+     3860.0,
+     3920.0
+    ],
+    "c1-falls": [
+     380.0,
+     440.0,
+     500.0,
+     560.0,
+     620.0,
+     680.0,
+     740.0,
+     800.0
+    ],
+    "c2-sandur": [
+     2120.0,
+     2180.0,
+     2240.0,
+     2300.0,
+     2360.0,
+     2420.0
+    ],
+    "c3-climb": [
+     440.0,
+     500.0,
+     560.0,
+     620.0,
+     680.0,
+     740.0,
+     800.0,
+     860.0,
+     920.0,
+     2120.0,
+     2180.0,
+     2240.0,
+     2300.0,
+     2360.0,
+     2420.0,
+     2480.0
+    ]
+   },
+   "note": "Time the mist opening curve (location.json) so it completes on one of these legs; from each start the tongue stays within 17 deg of the view axis for 240 m or more."
+  }
+ ],
+ "final_run": {
+  "signature": "ice-fissure",
+  "selector": {
+   "seed": 99209,
+   "force_event": "ice-fissure",
+   "weather": "broken_cloud",
+   "local_datetime": "01-15T05:41:00",
+   "segment": "a2-truss",
+   "segment_offset_m": 80.0
+  },
+  "second_check": {
+   "event": "ice-plume",
+   "weather": "broken_cloud",
+   "local_datetime": "06-21T06:20:00",
+   "segment": "c1-falls",
+   "segment_offset_m": 924.6
+  }
+ }
+}

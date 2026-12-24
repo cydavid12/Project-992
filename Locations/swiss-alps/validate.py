@@ -10,13 +10,11 @@ def check_route():
     r = J("route.json"); segs = {s["id"]: s for s in r["segments"]}; P = {k: rg.solve(k) for k in segs}
     for a in segs.values():
         p = P[a["id"]]
-        for b in a["successors"]:
-            if b not in segs:
-                assert b == "amalfi:entry"; continue
+        for b in a["allowed_successors"]:
             q = P[b]
             assert max(abs(p[c][-1] - q[c][0]) for c in "xyz") < 1e-6, (a["id"], b, "position")
             assert abs(math.sin(p["heading"][-1] - q["heading"][0])) < 1e-6 and math.cos(p["heading"][-1] - q["heading"][0]) > 0
-            for c in ("grade", "kappa", "bank", "v", "widen"):
+            for c in ("grade", "kappa", "bank", "v", "wl", "wr"):
                 assert abs(p[c][-1] - q[c][0]) < 1e-6, (a["id"], b, c)
         assert a["max_abs_grade"] <= 0.095, (a["id"], a["max_abs_grade"])
         assert a["min_radius_centreline_m"] >= 15.9
@@ -28,7 +26,7 @@ def check_route():
         assert (np.abs(np.diff(p["v"]**2)) / 2 / p["s"][1]).max() < 2.05
         # rear axle stays inside its lane through the hairpin, body envelope 1.90 m
         e = rg.ego_track(p); ov = np.abs(rg.WHEELBASE**2 * e["kappa"] / 2)
-        assert (ov + 0.95 < (3.5 + p["widen"]) / 2).all(), a["id"]
+        assert (ov + 0.95 < p["wr"] / 2).all(), a["id"]
     # corridors: no at-grade crossing or near miss except around shared nodes
     names = list(P)
     for i, a in enumerate(names):
@@ -45,24 +43,35 @@ def check_route():
     return segs
 
 
+def check_world():
+    """Cross-check against w23's road module once it is present."""
+    import sys; sys.path.insert(0, os.path.join(HERE, "..", "..", "World"))
+    import road, route_gen as rg
+    for s in J("route.json")["segments"]:
+        surf = road.Surface(road.load_segment(os.path.join(HERE, "route.json"), s["id"])); p = rg.solve(s["id"])
+        q = np.linspace(0, 1, 600); f = surf.frame(q*surf.length)["pos"]
+        err = max(np.abs(np.interp(q*p["s"][-1], p["s"], p[c]) - np.asarray(f)[..., i]).max() for i, c in enumerate("xyz"))
+        print(s["id"], "spline error %.3f m" % err, road.validate(surf))
+
+
 def check_pack(segs):
     loc, ev = J("location.json"), J("events.json")
     for n in ("lighting.json", "audio.json", "sources.json"): J(n)
     assert sum(w["weight"] for w in loc["weather"]) == 100
     assert loc["fallback_segment"] in segs and {s["id"] for s in loc["segments"]} == set(segs)
     for s in loc["segments"]:
-        assert s["successors"] == segs[s["id"]]["successors"]
+        assert s["allowed_successors"] == segs[s["id"]]["allowed_successors"]
     # everything reachable, and the exit is reachable from everywhere
     for start in segs:
         seen, todo = set(), [start]
         while todo:
             k = todo.pop()
             if k in seen or k not in segs: continue
-            seen.add(k); todo += segs[k]["successors"]
+            seen.add(k); todo += segs[k]["allowed_successors"]
         assert "x1-southbound-tunnel" in seen
     it = loc["reference_itinerary"]; t = 0
     for a, b in zip(it["visits"], it["visits"][1:]):
-        assert b["segment"] in segs[a["segment"]]["successors"]
+        assert b["segment"] in segs[a["segment"]]["allowed_successors"]
     for v in it["visits"]:
         assert abs(v["start_s"] - t) < 0.05; t = v["start_s"] + v["duration_s"]
     assert abs(t - 8640) < 0.5

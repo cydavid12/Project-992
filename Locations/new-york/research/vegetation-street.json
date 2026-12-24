@@ -1,0 +1,109 @@
+{
+ "location": "new-york",
+ "topic": "vegetation-street",
+ "units": "metres, seconds, kelvin, linear RGB",
+ "source_key": {
+  "estimate": "author estimate from general knowledge, not verified",
+  "parks_pit": "https://www.nycgovparks.org/permits/trees/standards.pdf (seen via search summary only; page fetch refused)",
+  "zoning": "https://zr.planning.nyc.gov/print/pdf/node/19014 (seen via search summary only)",
+  "honeylocust_ginkgo": "https://www.grandrapidsmi.gov/media/rfhfj0vr/city-of-grand-rapids-approved-tree-species-list-3519.pdf (non-NYC municipal list)",
+  "planetree": "https://www.redbanknj.org/DocumentCenter/View/3197/Tree-Species-Recommendations-2023-PDF (non-NYC municipal list)",
+  "linknyc": "https://www.nycstreetdesign.info/furniture/linknyc",
+  "kelvin": "https://www.nycstreetdesign.info/node/1850",
+  "lamp_drawings": "https://www.nyc.gov/html/dot/downloads/pdf/nycdot-street-lighting-standard-drawings.pdf (seen via search summary only)",
+  "signal_drawings": "https://www.nyc.gov/html/dot/downloads/pdf/nyc-dot-traffic-signal-standard-drawings.pdf (seen via search summary only)",
+  "steam": "https://www.wikiwand.com/en/articles/New_York_City_steam_system",
+  "cafe": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/dca-sidewalk-cafe-design-guidelines.pdf (may be superseded)",
+  "cart": "https://www.thedailymeal.com/supersized-food-carts-are-forced-diet (undated secondary source)"
+ },
+ "trees": {
+  "spacing_on_center": {"value": 7.62, "range": [7.0, 9.0], "source": "zoning (rule is one street tree per 25 ft of frontage; used here as spacing)"},
+  "pit_width_length": {"value": [1.22, 3.05], "alt": [1.52, 3.05], "source": "parks_pit"},
+  "pit_setback_from_curb_face": {"value": 0.15, "source": "estimate"},
+  "guard_height": {"value": 0.45, "material": "black steel, 3 sides, bent and scuffed", "source": "estimate"},
+  "trunk_diameter_range": {"value": [0.10, 0.45], "source": "estimate"},
+  "species": [
+   {"name": "honeylocust", "mix": 0.4, "height": [8, 13.7], "spread": [6, 10.7], "mature_listed": [13.7, 10.7], "source": "honeylocust_ginkgo; mix and young sizes estimate"},
+   {"name": "London plane", "mix": 0.35, "height": [10, 16], "spread": [5, 9], "note": "cultivar class 40 ft and higher (>=12.2 m), spread about half height; mottled cream/olive bark", "source": "planetree; ranges and mix estimate"},
+   {"name": "ginkgo", "mix": 0.25, "height": [7, 13.7], "spread": [3.5, 10.7], "mature_listed": [13.7, 10.7], "source": "honeylocust_ginkgo; mix and narrow young form estimate"}
+  ],
+  "lowest_limb_clearance_over_road": {"value": 4.3, "source": "estimate"},
+  "placement": "Midtown avenue: sparse, small, uneven (40-60% of pits filled); theater district: almost none; warehouse district: scattered ailanthus-like volunteers in cracks and lots, 2-5 m; East River approach: none on deck, parkway planes beside ramp",
+  "season": {
+   "summer": {"leaf_density": 1.0, "albedo": [0.045, 0.09, 0.025]},
+   "autumn": {"leaf_density": 0.6, "ginkgo_albedo": [0.6, 0.42, 0.03], "honeylocust_albedo": [0.45, 0.32, 0.04], "leaf_litter_in_gutter": true},
+   "winter": {"leaf_density": 0.0, "plane_seed_balls": true, "string_lights_kelvin": 2400},
+   "spring": {"leaf_density": 0.5, "albedo": [0.12, 0.2, 0.04]},
+   "source": "estimate"
+  }
+ },
+ "planters": {
+  "cafe_planter_max_height": {"value": 0.762, "source": "cafe"},
+  "planter_footprint": {"value": [0.9, 0.4], "source": "estimate"},
+  "planting_by_season": {"summer": "grasses and annuals 0.2-0.5 m above rim", "winter": "cut conifer boughs 0.4-0.7 m, small lights", "source": "estimate"}
+ },
+ "lighting_and_poles": {
+  "luminaire_cct": {"value": 3000, "source": "kelvin"},
+  "older_luminaire_cct_mix": {"value": 4000, "note": "optional on warehouse side streets", "source": "estimate (some 4000 K LED installs reported in outer boroughs)"},
+  "type_m_lamppost_length": {"value": 8.41, "note": "27 ft 7 in from drawing index; not confirmed as mounting height", "source": "lamp_drawings"},
+  "octagonal_pole_base_top_diameter": {"value": [0.28, 0.15], "source": "estimate"},
+  "arm_length": {"options": [0.61, 1.22, 2.44, 3.66], "source": "lamp_drawings"},
+  "lamp_spacing": {"value": 30, "range": [24, 36], "stagger_both_sides": true, "source": "estimate"},
+  "signal_mast_arm_length": {"value": 6.1, "note": "M-2A pole with 20 ft arm", "source": "signal_drawings"},
+  "signal_head_bottom_over_road": {"value": 4.9, "source": "estimate"},
+  "signal_lens_diameter": {"value": 0.3, "source": "estimate"},
+  "pole_finish_linear_rgb": {"value": [0.045, 0.048, 0.05], "note": "weathered dark paint/grey; yellow signal housings [0.62,0.36,0.01]", "source": "estimate"},
+  "street_name_sign": {"size": [0.9, 0.23], "mount_height": 3.6, "note": "green retroreflective, invented names only", "source": "estimate"}
+ },
+ "cables": {
+  "avenue_overhead_utilities": {"value": false, "note": "Midtown is essentially free of overhead utility wires", "source": "estimate"},
+  "bridge_approach_main_cable_diameter": {"value": 0.4, "suspender_diameter": 0.05, "suspender_spacing": 2.3, "diagonal_stays": true, "source": "estimate (original design)"},
+  "aerial_performer_line_diameter": {"value": 0.014, "sag_fraction_of_span": 0.03, "source": "estimate"}
+ },
+ "furniture": {
+  "kiosk_digital": {"width_depth_height": [0.89, 0.28, 2.9], "note": "original unbranded design at this envelope", "source": "linknyc"},
+  "fire_hydrant_height": {"value": 0.75, "outlet_height": 0.48, "source": "estimate"},
+  "litter_basket": {"diameter": 0.6, "height": 0.9, "note": "green or black steel mesh, overfull, liner bag", "source": "estimate"},
+  "mail_collection_box": {"width_depth_height": [0.55, 0.6, 1.25], "source": "estimate"},
+  "bus_shelter": {"length_depth_height": [4.3, 1.5, 2.6], "source": "estimate"},
+  "newsstand": {"length_depth_height": [3.0, 1.5, 2.7], "source": "estimate"},
+  "bike_rack_hoop": {"width_height": [0.6, 0.86], "source": "estimate"},
+  "sidewalk_shed": {"deck_underside_height": 2.6, "parapet_height": 1.1, "post_spacing": 2.4, "note": "dark green plywood, bare bulbs or LED strips beneath", "source": "estimate"},
+  "food_cart": {"footprint_max": [1.52, 3.05], "height_with_umbrella": 2.4, "parallel_to_curb": true, "source": "footprint: cart; height estimate"},
+  "steam_stack": {"height": 3.0, "base_diameter": 0.5, "top_diameter": 0.35, "bands": "orange [0.75,0.12,0.01] / white [0.7,0.7,0.68], grimy", "plume_rise_m_per_s": 1.0, "wind_drift_m_per_s": [0.5, 2.5], "source": "height: steam; rest estimate"}
+ },
+ "shopfronts": {
+  "bay_width": {"value": [4.5, 7.5], "source": "estimate"},
+  "bulkhead_height": {"value": 0.45, "source": "estimate"},
+  "glazing_head_height": {"value": 3.0, "source": "estimate"},
+  "sign_band": {"bottom": 3.1, "height": 0.6, "source": "estimate"},
+  "awning": {"bottom_height": 2.4, "projection": [0.9, 1.5], "source": "estimate"},
+  "hotel_canopy": {"bottom_height": 2.9, "extends_to_curb": true, "pole_diameter": 0.06, "source": "estimate"},
+  "roll_down_gate_slat_pitch": {"value": 0.075, "source": "estimate"},
+  "interior_cct": {"restaurant": 2700, "deli": 4000, "pharmacy": 5000, "source": "estimate"}
+ },
+ "road_edge": {
+  "curb_reveal": {"value": 0.15, "steel_nosing": true, "source": "estimate"},
+  "crosswalk_width": {"value": 4.0, "bar_width": 0.4, "bar_gap": 0.6, "source": "estimate"},
+  "manhole_diameter": {"value": 0.65, "source": "estimate"}
+ },
+ "photographed_details": [
+  "Black gum spots and darker patches on sidewalk concrete, scored in squares of about 1.5 m",
+  "Refuse bags heaped at the curb in evening, glossy with sharp specular highlights (estimate of collection habit)",
+  "Hydrant with chipped paint, rust at bolts and a stained patch below",
+  "Stickers, tape residue and old permit flyers on pole bases from 0.8 to 2.0 m",
+  "Chained bicycles stripped of a wheel on hoops and sign posts",
+  "Patched asphalt with utility-cut rectangles, spray-paint markout marks and wet gutter strip",
+  "Window air conditioners and fire escapes casting irregular shadows above shopfronts",
+  "Tree pits with compacted soil, litter, a few weeds and bent guards",
+  "Bare-bulb light under sidewalk sheds producing hard warm pools against cool street light",
+  "Partly lit shopfronts: some gates down, some bright, some dim"
+ ],
+ "common_cg_mistakes": [
+  "Identical, evenly spaced, fully lush trees; real pits have mixed sizes, gaps and lean",
+  "Perfectly clean, uniform sidewalk and asphalt",
+  "Every light the same colour and every window lit",
+  "Steam as a dense white column or constant sprite; it should be thin, turbulent, wind-bent and lit by nearby sources",
+  "Summer foliage in a winter/snow condition, or overhead utility wires strung along a Midtown avenue"
+ ]
+}

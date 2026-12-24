@@ -1,0 +1,193 @@
+{
+ "schema_version": 1,
+ "location": "iceland",
+ "default_muted": true,
+ "status": "cue specification only; no recordings are included",
+ "beds": [
+  {
+   "id": "crosswind",
+   "bus": "weather",
+   "loop": true,
+   "gain_db": -20,
+   "drive": "wind speed, lateral component on the car",
+   "gain_range_db": [
+    -34,
+    -12
+   ],
+   "filter": "low-pass 900 Hz at 4 m/s opening to 3.2 kHz at 18 m/s"
+  },
+  {
+   "id": "tyre_coarse_chip",
+   "bus": "environment",
+   "loop": true,
+   "gain_db": -22,
+   "drive": "speed, wetness"
+  },
+  {
+   "id": "surf_black_shore",
+   "bus": "environment",
+   "loop": true,
+   "gain_db": -21,
+   "segments": [
+    "b1-shore"
+   ],
+   "emitter": "nearest shoreline point",
+   "rolloff_m": [
+    40,
+    420
+   ],
+   "pan": "right"
+  },
+  {
+   "id": "falls_wash",
+   "bus": "environment",
+   "loop": true,
+   "gain_db": -19,
+   "segments": [
+    "c1-falls"
+   ],
+   "emitter": [
+    -1079,
+    10700,
+    46
+   ],
+   "rolloff_m": [
+    60,
+    900
+   ]
+  },
+  {
+   "id": "steam_vent",
+   "bus": "environment",
+   "loop": true,
+   "gain_db": -28,
+   "segments": [
+    "r2-steam",
+    "b3-moss"
+   ],
+   "rolloff_m": [
+    20,
+    260
+   ]
+  }
+ ],
+ "one_shots": [
+  {
+   "id": "bridge_seam",
+   "bus": "environment",
+   "gain_db": -14,
+   "triggers": [
+    {
+     "segment": "a2-truss",
+     "s": 290.0
+    },
+    {
+     "segment": "a2-truss",
+     "s": 338.0
+    },
+    {
+     "segment": "a2-truss",
+     "s": 386.0
+    },
+    {
+     "segment": "a2-truss",
+     "s": 434.0
+    },
+    {
+     "segment": "a2-truss",
+     "s": 482.0
+    },
+    {
+     "segment": "r2-steam",
+     "s": 6018.2
+    },
+    {
+     "segment": "r2-steam",
+     "s": 6066.2
+    }
+   ],
+   "rule": "fire at front axle then rear axle: delay = 2.457 / speed",
+   "variants": 3
+  },
+  {
+   "id": "bridge_deck_hum",
+   "bus": "environment",
+   "gain_db": -18,
+   "segment": "a2-truss",
+   "s": [
+    290,
+    482
+   ],
+   "fade_m": 12
+  },
+  {
+   "id": "gulls_distant",
+   "bus": "environment",
+   "gain_db": -27,
+   "event": "ice-seabirds"
+  },
+  {
+   "id": "falls_wash_gust",
+   "bus": "environment",
+   "gain_db": -20,
+   "event": "ice-plume"
+  },
+  {
+   "id": "diesel_far",
+   "bus": "environment",
+   "gain_db": -30,
+   "event": "ice-farm-tractor"
+  },
+  {
+   "id": "coach_pass",
+   "bus": "environment",
+   "gain_db": -20,
+   "event": "ice-coach"
+  },
+  {
+   "id": "car_pass",
+   "bus": "environment",
+   "gain_db": -20,
+   "event": "ice-oncoming-car"
+  }
+ ],
+ "acoustic_zones": [
+  {
+   "segment": "a1-columns",
+   "s": [
+    0,
+    150.0
+   ],
+   "zone": "bore_rock",
+   "rt60_s": 2.6
+  },
+  {
+   "segment": "a1-columns",
+   "s": [
+    190,
+    900
+   ],
+   "zone": "rock_cut",
+   "early_reflection_db": -9
+  },
+  {
+   "segment": "a2-truss",
+   "s": [
+    290,
+    482
+   ],
+   "zone": "truss"
+  },
+  {
+   "segment": "c4-pass-exit",
+   "s": [
+    1105.3,
+    1445.3
+   ],
+   "zone": "bore_concrete",
+   "rt60_s": 3.1,
+   "early_reflection_rise_s": 0.5
+  }
+ ],
+ "default_zone": "open_exposed"
+}

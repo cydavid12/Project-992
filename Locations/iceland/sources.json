@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "location": "iceland",
+ "assets": [
+  {
+   "id": "iceland-geometry",
+   "kind": "procedural geometry and materials",
+   "file": "recipe.py",
+   "author": "Project 992",
+   "licence": "original work"
+  },
+  {
+   "id": "iceland-route",
+   "kind": "fictional route",
+   "file": "generate.py",
+   "author": "Project 992",
+   "licence": "original work",
+   "note": "South-coast-inspired. Not a survey of any real road or place."
+  }
+ ],
+ "third_party_assets": [],
+ "recordings": [],
+ "references": [
+  {
+   "use": "solar position",
+   "what": "NOAA low-precision solar equations"
+  }
+ ],
+ "brands": "none"
+}

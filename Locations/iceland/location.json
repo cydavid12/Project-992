@@ -1,0 +1,997 @@
+{
+ "schema_version": 1,
+ "slug": "iceland",
+ "agent_id": "09",
+ "name": "Iceland",
+ "start_minute": 288,
+ "end_minute": 432,
+ "duration_minutes": 144,
+ "traffic_side": "right",
+ "incoming_from": "norway",
+ "outgoing_destination": "swiss-alps",
+ "entry_segment": "a1-columns",
+ "exit_segment": "c4-pass-exit",
+ "fallback_segment": "b3-moss",
+ "weather_safe_segments": [
+  "b3-moss",
+  "c2-sandur",
+  "r3-descent"
+ ],
+ "null_fields": "checksum, codec, color_tags and estimates stay null until media is rendered and encoded",
+ "districts": {
+  "A": {
+   "name": "Basalt gate and braided river",
+   "segments": [
+    "a1-columns",
+    "a2-truss",
+    "r3-descent"
+   ]
+  },
+  "B": {
+   "name": "Black shore, moss and farm",
+   "segments": [
+    "b1-shore",
+    "b2-farm",
+    "b3-moss",
+    "r2-steam"
+   ]
+  },
+  "C": {
+   "name": "Falls, glacial plain and pass",
+   "segments": [
+    "c1-falls",
+    "c2-sandur",
+    "c3-climb",
+    "r1-icefront",
+    "c4-pass-exit"
+   ]
+  }
+ },
+ "alternate_paths": [
+  {
+   "around": "black shoreline",
+   "main": [
+    "b1-shore",
+    "b2-farm"
+   ],
+   "alternate": [
+    "b3-moss"
+   ]
+  },
+  {
+   "around": "waterfall",
+   "main": [
+    "c1-falls"
+   ],
+   "alternate": [
+    "c2-sandur"
+   ]
+  }
+ ],
+ "revisit_loop": {
+  "from_node": "n6",
+  "via": [
+   "r1-icefront",
+   "r2-steam",
+   "r3-descent"
+  ],
+  "to_node": "n1"
+ },
+ "segments": [
+  {
+   "id": "a1-columns",
+   "name": "Basalt column cut",
+   "district": "A",
+   "route_group": "A",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/a1-columns",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 5168,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "a2-truss"
+   ],
+   "min_time_to_exit_s": 943.4,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "a2-truss",
+   "name": "Braided river truss bridge",
+   "district": "A",
+   "route_group": "A",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/a2-truss",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 4671,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "b1-shore",
+    "b3-moss"
+   ],
+   "min_time_to_exit_s": 857.3,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "b1-shore",
+   "name": "Black shoreline",
+   "district": "B",
+   "route_group": "B",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/b1-shore",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 11372,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "b2-farm"
+   ],
+   "min_time_to_exit_s": 786.7,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "b2-farm",
+   "name": "Mossy lava and stone-walled farm",
+   "district": "B",
+   "route_group": "B",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/b2-farm",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 7167,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "c1-falls",
+    "c2-sandur"
+   ],
+   "min_time_to_exit_s": 597.2,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "b3-moss",
+   "name": "Upper moss road",
+   "district": "B",
+   "route_group": "B",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/b3-moss",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 18104,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "c1-falls",
+    "c2-sandur"
+   ],
+   "min_time_to_exit_s": 779.4,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "c1-falls",
+   "name": "Waterfall in profile",
+   "district": "C",
+   "route_group": "C",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/c1-falls",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 8286,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "c3-climb"
+   ],
+   "min_time_to_exit_s": 477.7,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "c2-sandur",
+   "name": "Glacial plain",
+   "district": "C",
+   "route_group": "C",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/c2-sandur",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 8510,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "c3-climb"
+   ],
+   "min_time_to_exit_s": 481.4,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "c3-climb",
+   "name": "Climb to the snow-lined pass",
+   "district": "C",
+   "route_group": "C",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/c3-climb",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 15880,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "c4-pass-exit",
+    "r1-icefront"
+   ],
+   "min_time_to_exit_s": 339.6,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "c4-pass-exit",
+   "name": "Pass and outgoing bore",
+   "district": "C",
+   "route_group": "C",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/c4-pass-exit",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 4496,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [],
+   "min_time_to_exit_s": 74.9,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "r1-icefront",
+   "name": "Ice-front plateau",
+   "district": "C",
+   "route_group": "C",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/r1-icefront",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 9504,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "r2-steam"
+   ],
+   "min_time_to_exit_s": 1651.7,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "r2-steam",
+   "name": "Geothermal plateau",
+   "district": "B",
+   "route_group": "B",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/r2-steam",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 17704,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "r3-descent"
+   ],
+   "min_time_to_exit_s": 1493.4,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  },
+  {
+   "id": "r3-descent",
+   "name": "Old lava descent",
+   "district": "A",
+   "route_group": "A",
+   "source": "Locations/iceland/recipe.py",
+   "route_ref": "route.json#/segments/r3-descent",
+   "checksum": null,
+   "dimensions": [
+    2560,
+    1664
+   ],
+   "frame_rate": [
+    60,
+    1
+   ],
+   "frame_count_nominal": 20460,
+   "audio_sample_rate": 48000,
+   "codec": null,
+   "color_tags": null,
+   "lighting_bands": [
+    "day",
+    "low_sun",
+    "civil_twilight",
+    "deep_twilight",
+    "night"
+   ],
+   "allowed_successors": [
+    "a2-truss"
+   ],
+   "min_time_to_exit_s": 1198.3,
+   "storage_estimate_mb": null,
+   "memory_estimate_mb": null,
+   "render_status": "unrendered"
+  }
+ ],
+ "scheduling": {
+  "exit_rule": "At n6 take c4-pass-exit once the remaining slot time is shorter than one more circuit; hold or trim speed by at most 6 percent so the outgoing bore fills the final 12 s.",
+  "outgoing_bore_final_s": 12,
+  "max_speed_trim": 0.06
+ },
+ "season_profile": {
+  "winter": {
+   "months": [
+    12,
+    1,
+    2
+   ],
+   "air_c": [
+    -6,
+    3
+   ],
+   "snow_cover": {
+    "lowland": 0.45,
+    "pass": 0.95
+   },
+   "moss": "straw-grey under rime",
+   "river": "low, shelf ice"
+  },
+  "spring": {
+   "months": [
+    3,
+    4,
+    5
+   ],
+   "air_c": [
+    -1,
+    7
+   ],
+   "snow_cover": {
+    "lowland": 0.08,
+    "pass": 0.75
+   },
+   "moss": "dull olive",
+   "river": "rising melt"
+  },
+  "summer": {
+   "months": [
+    6,
+    7,
+    8
+   ],
+   "air_c": [
+    6,
+    13
+   ],
+   "snow_cover": {
+    "lowland": 0.0,
+    "pass": 0.22
+   },
+   "moss": "saturated yellow-green",
+   "river": "high, grey glacial silt"
+  },
+  "autumn": {
+   "months": [
+    9,
+    10,
+    11
+   ],
+   "air_c": [
+    -1,
+    8
+   ],
+   "snow_cover": {
+    "lowland": 0.05,
+    "pass": 0.45
+   },
+   "moss": "green with rust-red heath",
+   "river": "moderate"
+  }
+ },
+ "weather": {
+  "broken_cloud": {
+   "weight": 35,
+   "visibility_m": [
+    25000,
+    45000
+   ],
+   "wind_mps": [
+    5,
+    11
+   ],
+   "precipitation": "none",
+   "cloud_base_m": [
+    1300,
+    1900
+   ],
+   "wetness": [
+    0,
+    0.25
+   ],
+   "glacier_visible": true
+  },
+  "mist": {
+   "weight": 30,
+   "visibility_m": [
+    1200,
+    26000
+   ],
+   "wind_mps": [
+    2,
+    5
+   ],
+   "precipitation": "none",
+   "cloud_base_m": [
+    250,
+    700
+   ],
+   "wetness": [
+    0.15,
+    0.45
+   ],
+   "glacier_visible": "opens",
+   "ground_fog": {
+    "top_m": [
+     14,
+     60
+    ],
+    "opens_over_s": 420,
+    "note": "fog top falls and visibility rises smoothly along the curve; hold fully open for at least 90 s"
+   },
+   "opening_curve_s_visibility_m": [
+    [
+     0,
+     1200
+    ],
+    [
+     120,
+     2600
+    ],
+    [
+     240,
+     7000
+    ],
+    [
+     340,
+     16000
+    ],
+    [
+     420,
+     26000
+    ]
+   ]
+  },
+  "wind_rain": {
+   "weight": 25,
+   "visibility_m": [
+    3000,
+    9000
+   ],
+   "wind_mps": [
+    11,
+    19
+   ],
+   "precipitation": "rain",
+   "cloud_base_m": [
+    250,
+    600
+   ],
+   "wetness": [
+    0.6,
+    1
+   ],
+   "glacier_visible": false
+  },
+  "snow_showers": {
+   "weight": 10,
+   "visibility_m": [
+    800,
+    6000
+   ],
+   "wind_mps": [
+    7,
+    14
+   ],
+   "precipitation": "snow",
+   "cloud_base_m": [
+    300,
+    800
+   ],
+   "wetness": [
+    0.2,
+    0.7
+   ],
+   "glacier_visible": "between showers",
+   "warm_substitution": "If road-level air is above 2 C, fall as rain below the snow line (z = 60 + 110*(T-2) m) and as snow only above it."
+  }
+ },
+ "wind": {
+  "prevailing_to_azimuth_deg": 55.0,
+  "direction_spread_deg": 22,
+  "world_vector_to": [
+   -0.573576,
+   0.819152,
+   0.0
+  ],
+  "rule": "One wind vector from the weather frame drives steam, spray plume, mist drift, precipitation slant, grass and bird air-mass drift. No consumer may carry its own direction.",
+  "height_profile": "u(z)=u10*(z/10)^0.14, z>=1 m",
+  "gust": {
+   "amplitude": 0.35,
+   "period_s": [
+    7,
+    19
+   ]
+  }
+ },
+ "landmarks": {
+  "columns": {
+   "segment": "a1-columns",
+   "s": [
+    190,
+    900
+   ],
+   "note": "cut walls 6-17 m high on both sides, column width 0.45-0.95 m"
+  },
+  "truss_bridge": {
+   "segment": "a2-truss",
+   "s": [
+    290,
+    482
+   ],
+   "spans": 4,
+   "span_m": 48.0,
+   "clear_width_m": 7.4,
+   "clear_height_m": 5.1,
+   "deck_width_m": 7.0
+  },
+  "waterfall": {
+   "xyz": [
+    -1085,
+    10700,
+    98.0
+   ],
+   "height_m": 52.0,
+   "width_m": 14.0,
+   "faces": "+X"
+  },
+  "farm": {
+   "xyz": [
+    -215,
+    8330,
+    27.0
+   ],
+   "lights": 5
+  },
+  "steam_field": {
+   "xyz": [
+    -4760,
+    7300,
+    252.0
+   ],
+   "vents": 9
+  },
+  "steam_moss": {
+   "xyz": [
+    -1010,
+    6250,
+    48.0
+   ],
+   "vents": 4
+  },
+  "glacier_tongue": {
+   "xyz": [
+    -7500,
+    16000,
+    420.0
+   ],
+   "width_m": 1700.0,
+   "note": "outlet tongue terminus"
+  },
+  "ice_cap": {
+   "centre": [
+    -15000,
+    14000
+   ],
+   "semi_axes": [
+    6000,
+    9000
+   ],
+   "summit_m": 1480.0
+  },
+  "fissure": {
+   "xyz": [
+    -9000,
+    30000,
+    780.0
+   ],
+   "length_m": 1400.0
+  },
+  "sea_stacks": {
+   "xyz": [
+    1010,
+    5150,
+    0.0
+   ],
+   "count": 5
+  }
+ },
+ "terrain": {
+  "coast_yx": [
+   [
+    -3000,
+    700
+   ],
+   [
+    0,
+    620
+   ],
+   [
+    1900,
+    900
+   ],
+   [
+    3100,
+    760
+   ],
+   [
+    3900,
+    735
+   ],
+   [
+    4700,
+    790
+   ],
+   [
+    5300,
+    655
+   ],
+   [
+    5900,
+    785
+   ],
+   [
+    6500,
+    800
+   ],
+   [
+    7500,
+    900
+   ],
+   [
+    9500,
+    1050
+   ],
+   [
+    12000,
+    1250
+   ],
+   [
+    20000,
+    1500
+   ]
+  ],
+  "scarp_yx": [
+   [
+    -3000,
+    -1700
+   ],
+   [
+    3000,
+    -1650
+   ],
+   [
+    6000,
+    -1450
+   ],
+   [
+    8500,
+    -1300
+   ],
+   [
+    10000,
+    -1130
+   ],
+   [
+    10700,
+    -1085
+   ],
+   [
+    11400,
+    -1090
+   ],
+   [
+    12200,
+    -1300
+   ],
+   [
+    20000,
+    -1500
+   ]
+  ],
+  "river_xy": [
+   [
+    -7600,
+    7300
+   ],
+   [
+    -5400,
+    5000
+   ],
+   [
+    -3980,
+    4250
+   ],
+   [
+    -2200,
+    2950
+   ],
+   [
+    -900,
+    2160
+   ],
+   [
+    -60,
+    1986
+   ],
+   [
+    900,
+    1900
+   ]
+  ],
+  "stream_xy": [
+   [
+    -1085,
+    10700
+   ],
+   [
+    -900,
+    10720
+   ],
+   [
+    100,
+    10800
+   ],
+   [
+    1150,
+    10900
+   ]
+  ],
+  "sea_level_m": 0
+ },
+ "traffic": {
+  "side": "right",
+  "density_vehicles_per_km": {
+   "day": 0.8,
+   "twilight": 0.4,
+   "night": 0.15
+  },
+  "mix": {
+   "car": 0.72,
+   "farm_vehicle": 0.18,
+   "coach": 0.1
+  },
+  "min_gap_s": 3.5,
+  "overtaking": false,
+  "bridge": "two-way at 50 km/h; no heavy vehicle meets the ego car on the truss",
+  "priority": "Side tracks yield at give-way lines. No signals on this route.",
+  "vehicles": "original unbranded shapes"
+ },
+ "pedestrians": {
+  "roadside": false,
+  "allowed": "farm yard only, at least 30 m from the carriageway",
+  "crossings": []
+ },
+ "animals": {
+  "rule": "Sheep only behind the stone wall, at least 25 m from the edge line; never on a road, verge or crossing path. Birds stay seaward of the shoulder and above 8 m.",
+  "min_edge_distance_m": 25
+ },
+ "exit_state": {
+  "to": "swiss-alps",
+  "surface_wetness": 0.2,
+  "air_c": [
+   -6,
+   11
+  ],
+  "snow_on_arches": [
+   0,
+   0.35
+  ],
+  "frost_residue": [
+   0,
+   0.6
+  ],
+  "road_spray_residue": [
+   0,
+   0.8
+  ],
+  "rule": "Residue is written by the shared vehicle state and preserved through the bore; precipitation is 0 from the portal and frost may fade by no more than 10 percent before the join."
+ }
+}

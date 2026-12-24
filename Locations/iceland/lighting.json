@@ -1,0 +1,512 @@
+{
+ "schema_version": 1,
+ "location": "iceland",
+ "latitude": 63.6,
+ "longitude": -19.4,
+ "clock": "local civil = UTC all year",
+ "colour_space": "linear Rec.709",
+ "note": "Solar table is computed (NOAA equations, no refraction). Runtime should evaluate the same function; the table is for checks.",
+ "solar_table": {
+  "winter_solstice": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -36.91,
+    "sun_azimuth_deg": 66.7,
+    "band": "night"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": -33.12,
+    "sun_azimuth_deg": 75.7,
+    "band": "night"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": -29.19,
+    "sun_azimuth_deg": 84.2,
+    "band": "night"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": -25.19,
+    "sun_azimuth_deg": 92.3,
+    "band": "night"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": -21.33,
+    "sun_azimuth_deg": 100.0,
+    "band": "night"
+   }
+  ],
+  "feb_15": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -29.1,
+    "sun_azimuth_deg": 57.3,
+    "band": "night"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": -25.56,
+    "sun_azimuth_deg": 66.4,
+    "band": "night"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": -21.78,
+    "sun_azimuth_deg": 75.0,
+    "band": "night"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": -17.85,
+    "sun_azimuth_deg": 83.3,
+    "band": "night"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": -13.96,
+    "sun_azimuth_deg": 91.2,
+    "band": "deep_twilight"
+   }
+  ],
+  "spring_equinox": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -16.56,
+    "sun_azimuth_deg": 53.7,
+    "band": "night"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": -13.16,
+    "sun_azimuth_deg": 62.4,
+    "band": "deep_twilight"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": -9.48,
+    "sun_azimuth_deg": 70.7,
+    "band": "deep_twilight"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": -5.61,
+    "sun_azimuth_deg": 78.9,
+    "band": "civil_twilight"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": -1.74,
+    "sun_azimuth_deg": 86.8,
+    "band": "civil_twilight"
+   }
+  ],
+  "may_1": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -1.65,
+    "sun_azimuth_deg": 50.9,
+    "band": "civil_twilight"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": 1.63,
+    "sun_azimuth_deg": 59.0,
+    "band": "low_sun"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": 5.2,
+    "sun_azimuth_deg": 66.9,
+    "band": "low_sun"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": 8.98,
+    "sun_azimuth_deg": 74.8,
+    "band": "day"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": 12.8,
+    "sun_azimuth_deg": 82.5,
+    "band": "day"
+   }
+  ],
+  "summer_solstice": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": 6.14,
+    "sun_azimuth_deg": 46.9,
+    "band": "day"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": 9.23,
+    "sun_azimuth_deg": 54.6,
+    "band": "day"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": 12.64,
+    "sun_azimuth_deg": 62.3,
+    "band": "day"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": 16.29,
+    "sun_azimuth_deg": 69.9,
+    "band": "day"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": 20.02,
+    "sun_azimuth_deg": 77.4,
+    "band": "day"
+   }
+  ],
+  "aug_15": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -2.65,
+    "sun_azimuth_deg": 49.2,
+    "band": "civil_twilight"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": 0.55,
+    "sun_azimuth_deg": 57.4,
+    "band": "low_sun"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": 4.05,
+    "sun_azimuth_deg": 65.3,
+    "band": "low_sun"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": 7.79,
+    "sun_azimuth_deg": 73.3,
+    "band": "day"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": 11.57,
+    "sun_azimuth_deg": 81.0,
+    "band": "day"
+   }
+  ],
+  "autumn_equinox": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -14.63,
+    "sun_azimuth_deg": 57.3,
+    "band": "night"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": -11.12,
+    "sun_azimuth_deg": 65.8,
+    "band": "deep_twilight"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": -7.38,
+    "sun_azimuth_deg": 74.1,
+    "band": "deep_twilight"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": -3.47,
+    "sun_azimuth_deg": 82.2,
+    "band": "civil_twilight"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": 0.4,
+    "sun_azimuth_deg": 90.1,
+    "band": "low_sun"
+   }
+  ],
+  "nov_1": [
+   {
+    "local": "04:48",
+    "sun_elevation_deg": -27.06,
+    "sun_azimuth_deg": 65.5,
+    "band": "night"
+   },
+   {
+    "local": "05:24",
+    "sun_elevation_deg": -23.31,
+    "sun_azimuth_deg": 74.3,
+    "band": "night"
+   },
+   {
+    "local": "06:00",
+    "sun_elevation_deg": -19.4,
+    "sun_azimuth_deg": 82.6,
+    "band": "night"
+   },
+   {
+    "local": "06:36",
+    "sun_elevation_deg": -15.42,
+    "sun_azimuth_deg": 90.8,
+    "band": "night"
+   },
+   {
+    "local": "07:11",
+    "sun_elevation_deg": -11.55,
+    "sun_azimuth_deg": 98.5,
+    "band": "deep_twilight"
+   }
+  ]
+ },
+ "bands": {
+  "day": {
+   "sun_elevation_deg": [
+    6,
+    90
+   ],
+   "sun_rgb": [
+    1.0,
+    0.9,
+    0.78
+   ],
+   "sun_strength": 3.2,
+   "sky_strength": 1.0,
+   "zenith": [
+    0.16,
+    0.3,
+    0.55
+   ],
+   "horizon": [
+    0.62,
+    0.7,
+    0.78
+   ],
+   "exposure_ev": 0,
+   "headlamps": "daytime",
+   "farm_lights": 0
+  },
+  "low_sun": {
+   "sun_elevation_deg": [
+    -0.8,
+    6
+   ],
+   "sun_rgb": [
+    1.0,
+    0.66,
+    0.4
+   ],
+   "sun_strength": 1.5,
+   "sky_strength": 0.45,
+   "zenith": [
+    0.12,
+    0.2,
+    0.38
+   ],
+   "horizon": [
+    0.8,
+    0.58,
+    0.42
+   ],
+   "exposure_ev": 0.7,
+   "headlamps": "on",
+   "farm_lights": 0.4
+  },
+  "civil_twilight": {
+   "sun_elevation_deg": [
+    -6,
+    -0.8
+   ],
+   "sun_rgb": null,
+   "sun_strength": 0,
+   "sky_strength": 0.09,
+   "zenith": [
+    0.05,
+    0.09,
+    0.19
+   ],
+   "horizon": [
+    0.36,
+    0.31,
+    0.33
+   ],
+   "exposure_ev": 2.2,
+   "headlamps": "on",
+   "farm_lights": 1
+  },
+  "deep_twilight": {
+   "sun_elevation_deg": [
+    -14,
+    -6
+   ],
+   "sun_rgb": null,
+   "sun_strength": 0,
+   "sky_strength": 0.012,
+   "zenith": [
+    0.018,
+    0.03,
+    0.07
+   ],
+   "horizon": [
+    0.06,
+    0.085,
+    0.13
+   ],
+   "exposure_ev": 4.2,
+   "headlamps": "on",
+   "farm_lights": 1
+  },
+  "night": {
+   "sun_elevation_deg": [
+    -90,
+    -14
+   ],
+   "sun_rgb": null,
+   "sun_strength": 0,
+   "sky_strength": 0.003,
+   "zenith": [
+    0.01,
+    0.015,
+    0.032
+   ],
+   "horizon": [
+    0.018,
+    0.026,
+    0.045
+   ],
+   "exposure_ev": 5.2,
+   "headlamps": "on",
+   "farm_lights": 1,
+   "moon": {
+    "rgb": [
+     0.72,
+     0.82,
+     1.0
+    ],
+    "strength": 0.02,
+    "elevation_deg": 24,
+    "azimuth_deg": 235,
+    "note": "art-directed fill behind cloud breaks, not an ephemeris; keeps snow and ice legible at depth"
+   }
+  }
+ },
+ "rules": [
+  "Warm horizon colour is allowed only when sun elevation exceeds -6 deg and is centred on the solar azimuth.",
+  "Midwinter visits stay dark for the whole slot.",
+  "Interpolate bands continuously in sun elevation; never step.",
+  "Key, sky and reflections share one solar direction."
+ ],
+ "seasonal": {
+  "summer": {
+   "warm_rock_bounce": {
+    "rgb": [
+     0.34,
+     0.2,
+     0.12
+    ],
+    "strength": 0.12,
+    "condition": "sun elevation > 4 deg"
+   }
+  },
+  "winter": {
+   "snow_bounce": {
+    "rgb": [
+     0.74,
+     0.82,
+     0.95
+    ],
+    "strength": 0.25
+   }
+  },
+  "spring": {
+   "snow_bounce": {
+    "rgb": [
+     0.74,
+     0.82,
+     0.95
+    ],
+    "strength": 0.1
+   }
+  },
+  "autumn": {
+   "heath_bounce": {
+    "rgb": [
+     0.2,
+     0.1,
+     0.06
+    ],
+    "strength": 0.05
+   }
+  }
+ },
+ "practicals": {
+  "farm_window": {
+   "cct_k": 2700,
+   "radiance_nit": 95
+  },
+  "farm_yard": {
+   "cct_k": 3000,
+   "lumens": 2400
+  },
+  "entry_bore": {
+   "cct_k": 3400,
+   "spacing_m": 24,
+   "lumens": 5200
+  },
+  "exit_bore": {
+   "cct_k": 4000,
+   "spacing_m": 18,
+   "lumens": 6800
+  },
+  "portal_adaptation_s": 1.6
+ },
+ "surface_response": {
+  "fresh_basalt": {
+   "albedo": 0.035,
+   "roughness": [
+    0.55,
+    0.85
+   ],
+   "wet_roughness": 0.22
+  },
+  "old_moss": {
+   "albedo": [
+    0.075,
+    0.095,
+    0.03
+   ],
+   "roughness": 0.97
+  },
+  "wet_black_sand": {
+   "albedo": 0.028,
+   "roughness": 0.14
+  },
+  "dry_black_sand": {
+   "albedo": 0.055,
+   "roughness": 0.92
+  },
+  "glacier_ice": {
+   "albedo": [
+    0.48,
+    0.62,
+    0.72
+   ],
+   "roughness": 0.38,
+   "subsurface_tint": [
+    0.25,
+    0.55,
+    0.75
+   ]
+  },
+  "asphalt": {
+   "albedo": 0.06,
+   "roughness": 0.82,
+   "wet_roughness": 0.12
+  }
+ }
+}

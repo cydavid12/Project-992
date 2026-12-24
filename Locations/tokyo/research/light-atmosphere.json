@@ -1,0 +1,648 @@
+{
+ "location": "tokyo",
+ "topic": "light-atmosphere",
+ "slot_local": "21:36-00:00 JST",
+ "units": "m, s, K, cd/m2, linear sRGB",
+ "solar_reference": {
+  "winter_sunset": "about 16:28-16:32 in December",
+  "source": "https://sunrise-sunset.org/jp/tokyo/2026/12",
+  "note": "whole slot is night in every season; season changes haze, sky glow and foliage, not sun"
+ },
+ "seasons": {
+  "spring": {
+   "sun_elevation_deg": {
+    "t2136": -42.9,
+    "t2248": -51.7,
+    "t0000": -54.2,
+    "source": "computed (low-precision solar ephemeris, lat 35.68 lon 139.76, JST, 2026 equinox/solstice dates); accuracy ~0.5 deg"
+   },
+   "sun_light_energy": {
+    "value": 0,
+    "source": "computed: sun below -18 deg all slot (astronomical night)"
+   },
+   "sky_zenith_linear_rgb": {
+    "value": [
+     0.012,
+     0.014,
+     0.022
+    ],
+    "source": "estimate",
+    "unit": "relative scene radiance, street-lit wet asphalt ~0.05"
+   },
+   "sky_horizon_glow_linear_rgb": {
+    "value": [
+     0.055,
+     0.045,
+     0.045
+    ],
+    "source": "estimate"
+   },
+   "visibility_dry_m": {
+    "value": 15000,
+    "source": "estimate; seasonal direction (lower summer, higher winter) from https://www.jstage.jst.go.jp/article/tenki/68/1/68_5/_article/-char/ja"
+   },
+   "atmosphere_note": "mild haze"
+  },
+  "summer": {
+   "sun_elevation_deg": {
+    "t2136": -23.7,
+    "t2248": -29.5,
+    "t0000": -30.7,
+    "source": "computed (low-precision solar ephemeris, lat 35.68 lon 139.76, JST, 2026 equinox/solstice dates); accuracy ~0.5 deg"
+   },
+   "sun_light_energy": {
+    "value": 0,
+    "source": "computed: sun below -18 deg all slot (astronomical night)"
+   },
+   "sky_zenith_linear_rgb": {
+    "value": [
+     0.014,
+     0.017,
+     0.027
+    ],
+    "source": "estimate",
+    "unit": "relative scene radiance, street-lit wet asphalt ~0.05"
+   },
+   "sky_horizon_glow_linear_rgb": {
+    "value": [
+     0.07,
+     0.055,
+     0.055
+    ],
+    "source": "estimate"
+   },
+   "visibility_dry_m": {
+    "value": 10000,
+    "source": "estimate; seasonal direction (lower summer, higher winter) from https://www.jstage.jst.go.jp/article/tenki/68/1/68_5/_article/-char/ja"
+   },
+   "atmosphere_note": "humid, most haze"
+  },
+  "autumn": {
+   "sun_elevation_deg": {
+    "t2136": -45.3,
+    "t2248": -53.0,
+    "t0000": -54.0,
+    "source": "computed (low-precision solar ephemeris, lat 35.68 lon 139.76, JST, 2026 equinox/solstice dates); accuracy ~0.5 deg"
+   },
+   "sun_light_energy": {
+    "value": 0,
+    "source": "computed: sun below -18 deg all slot (astronomical night)"
+   },
+   "sky_zenith_linear_rgb": {
+    "value": [
+     0.01,
+     0.013,
+     0.022
+    ],
+    "source": "estimate",
+    "unit": "relative scene radiance, street-lit wet asphalt ~0.05"
+   },
+   "sky_horizon_glow_linear_rgb": {
+    "value": [
+     0.05,
+     0.04,
+     0.042
+    ],
+    "source": "estimate"
+   },
+   "visibility_dry_m": {
+    "value": 18000,
+    "source": "estimate; seasonal direction (lower summer, higher winter) from https://www.jstage.jst.go.jp/article/tenki/68/1/68_5/_article/-char/ja"
+   },
+   "atmosphere_note": "clearing after rainy season"
+  },
+  "winter": {
+   "sun_elevation_deg": {
+    "t2136": -60.7,
+    "t2248": -73.5,
+    "t0000": -76.9,
+    "source": "computed (low-precision solar ephemeris, lat 35.68 lon 139.76, JST, 2026 equinox/solstice dates); accuracy ~0.5 deg"
+   },
+   "sun_light_energy": {
+    "value": 0,
+    "source": "computed: sun below -18 deg all slot (astronomical night)"
+   },
+   "sky_zenith_linear_rgb": {
+    "value": [
+     0.007,
+     0.009,
+     0.018
+    ],
+    "source": "estimate",
+    "unit": "relative scene radiance, street-lit wet asphalt ~0.05"
+   },
+   "sky_horizon_glow_linear_rgb": {
+    "value": [
+     0.04,
+     0.032,
+     0.036
+    ],
+    "source": "estimate"
+   },
+   "visibility_dry_m": {
+    "value": 30000,
+    "source": "estimate; seasonal direction (lower summer, higher winter) from https://www.jstage.jst.go.jp/article/tenki/68/1/68_5/_article/-char/ja"
+   },
+   "atmosphere_note": "dry, clearest"
+  }
+ },
+ "weather_states": {
+  "light_rain": {
+   "weight": {
+    "value": 0.35,
+    "source": "brief line 527"
+   },
+   "visibility_m": {
+    "value": 8000,
+    "source": "estimate"
+   },
+   "wetness": {
+    "value": 0.8,
+    "source": "estimate"
+   },
+   "puddle_coverage": {
+    "value": 0.12,
+    "source": "estimate"
+   },
+   "rain_rate_mm_h": {
+    "value": 2,
+    "source": "estimate"
+   },
+   "fog_density_per_m": {
+    "value": 0.00049,
+    "source": "estimate: Koschmieder 3.912/V"
+   }
+  },
+  "heavy_rain": {
+   "weight": {
+    "value": 0.2,
+    "source": "brief line 527"
+   },
+   "visibility_m": {
+    "value": 3000,
+    "source": "estimate"
+   },
+   "wetness": {
+    "value": 1.0,
+    "source": "estimate"
+   },
+   "puddle_coverage": {
+    "value": 0.3,
+    "source": "estimate"
+   },
+   "rain_rate_mm_h": {
+    "value": 15,
+    "source": "estimate"
+   },
+   "fog_density_per_m": {
+    "value": 0.0013,
+    "source": "estimate: 3.912/V"
+   }
+  },
+  "recently_wet": {
+   "weight": {
+    "value": 0.3,
+    "source": "brief line 527"
+   },
+   "visibility_m": {
+    "value": 10000,
+    "source": "estimate"
+   },
+   "wetness": {
+    "value": 0.55,
+    "source": "estimate"
+   },
+   "puddle_coverage": {
+    "value": 0.08,
+    "source": "estimate"
+   },
+   "rain_rate_mm_h": {
+    "value": 0,
+    "source": "estimate"
+   },
+   "fog_density_per_m": {
+    "value": 0.00039,
+    "source": "estimate: 3.912/V"
+   }
+  },
+  "dry_clear": {
+   "weight": {
+    "value": 0.15,
+    "source": "brief line 527"
+   },
+   "visibility_m": {
+    "value": "use seasons.*.visibility_dry_m",
+    "source": "estimate"
+   },
+   "wetness": {
+    "value": 0,
+    "source": "estimate"
+   },
+   "puddle_coverage": {
+    "value": 0,
+    "source": "estimate"
+   },
+   "rain_rate_mm_h": {
+    "value": 0,
+    "source": "estimate"
+   }
+  }
+ },
+ "wet_dry_materials": {
+  "asphalt_dry": {
+   "albedo_linear": {
+    "value": 0.07,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.75,
+    "source": "estimate"
+   }
+  },
+  "asphalt_damp": {
+   "albedo_linear": {
+    "value": 0.045,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.3,
+    "source": "estimate"
+   }
+  },
+  "asphalt_film": {
+   "albedo_linear": {
+    "value": 0.035,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.12,
+    "source": "estimate"
+   },
+   "ior_water": {
+    "value": 1.333,
+    "source": "estimate: physical constant of water"
+   }
+  },
+  "puddle": {
+   "roughness": {
+    "value": 0.02,
+    "source": "estimate"
+   },
+   "depth_m": {
+    "value": 0.008,
+    "source": "estimate"
+   },
+   "normal_ripple": "only while raining"
+  },
+  "lane_paint_wet": {
+   "albedo_linear": {
+    "value": 0.45,
+    "source": "estimate"
+   },
+   "roughness": {
+    "value": 0.15,
+    "source": "estimate"
+   }
+  },
+  "cie_wet_classes_Q0": {
+   "value": {
+    "W1": 0.11,
+    "W2": 0.15,
+    "W3": 0.2,
+    "W4": 0.25
+   },
+   "source": "https://docs.agi32.com/AGi32/Content/tools/Pavement_surfaces.htm",
+   "note": "photometric check only, not a shader input"
+  }
+ },
+ "lamps": {
+  "expressway_pole": {
+   "cct_K": 5000,
+   "linear_rgb": [
+    1.0,
+    0.793,
+    0.629
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 10,
+    "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/",
+    "note": "standard poles 8/10/12 m"
+   },
+   "spacing_m": {
+    "value": 35,
+    "source": "estimate; Panasonic worked example gives ~51 m max at 10 m, urban spacing tighter"
+   },
+   "overhang_m": {
+    "value": 0.5,
+    "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/"
+   },
+   "tilt_deg": {
+    "value": 5,
+    "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/"
+   },
+   "road_luminance_cd_m2": {
+    "value": 1.0,
+    "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/",
+    "note": "table range 0.5-1.0"
+   },
+   "uniformity_Uo_min": {
+    "value": 0.4,
+    "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/"
+   }
+  },
+  "expressway_parapet_low": {
+   "cct_K": 5000,
+   "linear_rgb": [
+    1.0,
+    0.793,
+    0.629
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 1.0,
+    "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/"
+   },
+   "spacing_m": {
+    "value": 8,
+    "source": "estimate"
+   },
+   "use": "ramps under other decks"
+  },
+  "warm_legacy_sodium": {
+   "cct_K": 2100,
+   "linear_rgb": [
+    1.0,
+    0.281,
+    0.018
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 10,
+    "source": "estimate"
+   },
+   "use": "one older segment or tunnel only",
+   "spacing_m": {
+    "value": 30,
+    "source": "estimate"
+   }
+  },
+  "side_street_post": {
+   "cct_K": 4500,
+   "linear_rgb": [
+    1.0,
+    0.727,
+    0.502
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 4.5,
+    "source": "estimate"
+   },
+   "spacing_m": {
+    "value": 22,
+    "source": "estimate"
+   }
+  },
+  "shotengai_lantern_post": {
+   "cct_K": 2900,
+   "linear_rgb": [
+    1.0,
+    0.459,
+    0.135
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 3.5,
+    "source": "estimate"
+   },
+   "spacing_m": {
+    "value": 12,
+    "source": "estimate"
+   },
+   "original_design": true
+  },
+  "canal_warehouse_floodlight": {
+   "cct_K": 4000,
+   "linear_rgb": [
+    1.0,
+    0.653,
+    0.377
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 6.0,
+    "source": "estimate"
+   },
+   "spacing_m": {
+    "value": 25,
+    "source": "estimate"
+   }
+  },
+  "under_rail_bridge_fixture": {
+   "cct_K": 4200,
+   "linear_rgb": [
+    1.0,
+    0.684,
+    0.427
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 4.0,
+    "source": "estimate"
+   },
+   "spacing_m": {
+    "value": 8,
+    "source": "estimate"
+   }
+  },
+  "tunnel_mouth": {
+   "cct_K": 4000,
+   "linear_rgb": [
+    1.0,
+    0.653,
+    0.377
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 4.8,
+    "source": "estimate"
+   },
+   "spacing_m": {
+    "value": 4,
+    "source": "estimate"
+   },
+   "note": "denser and brighter at entrance"
+  },
+  "restaurant_window": {
+   "cct_K": 2700,
+   "linear_rgb": [
+    1.0,
+    0.417,
+    0.1
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 2.0,
+    "source": "estimate"
+   }
+  },
+  "car_headlight_oncoming": {
+   "cct_K": 5500,
+   "linear_rgb": [
+    1.0,
+    0.85,
+    0.755
+   ],
+   "linear_rgb_source": "computed blackbody approximation normalised to max channel",
+   "mount_height_m": {
+    "value": 0.7,
+    "source": "estimate"
+   }
+  }
+ },
+ "luminance_cd_m2": {
+  "road_dry_lit": {
+   "value": 1.0,
+   "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/road/"
+  },
+  "shop_window_warm": {
+   "value": 150,
+   "source": "estimate"
+  },
+  "convenience_store_glazing": {
+   "value": 400,
+   "source": "estimate"
+  },
+  "vending_machine_front": {
+   "value": 300,
+   "source": "estimate"
+  },
+  "static_lightbox_sign": {
+   "value": 200,
+   "source": "estimate, within preferred 65-230 cd/m2 of https://www.lrc.rpi.edu/programs/solidstate/cr_commercialSigns.asp"
+  },
+  "neon_tube": {
+   "value": 600,
+   "source": "estimate"
+  },
+  "digital_billboard": {
+   "value": 1000,
+   "source": "https://www.jstage.jst.go.jp/article/jieij/106/1/106_21000614/_article/-char/en",
+   "note": "many surveyed signs in Shibuya/Ginza/Shinjuku exceed this; keep such screens few"
+  },
+  "sign_limit_urban_E4_after_curfew": {
+   "value": 1000,
+   "source": "https://www2.panasonic.biz/jp/lighting/plam/manual/plan/sign/"
+  },
+  "traffic_signal_lens": {
+   "value": 3000,
+   "source": "estimate"
+  },
+  "train_window": {
+   "value": 120,
+   "source": "estimate"
+  },
+  "unlit_facade": {
+   "value": 0.05,
+   "source": "estimate"
+  },
+  "ratio_to_road": {
+   "value": {
+    "window": 150,
+    "vending": 300,
+    "lightbox": 200,
+    "digital": 1000
+   },
+   "source": "derived from values above (road=1)"
+  }
+ },
+ "signal": {
+  "mount_height_m": {
+   "value": 5.2,
+   "source": "estimate"
+  },
+  "head": "horizontal; blue-green, yellow, red from driver's left to right",
+  "red_linear_rgb": {
+   "value": [
+    1.0,
+    0.02,
+    0.01
+   ],
+   "source": "estimate"
+  },
+  "yellow_linear_rgb": {
+   "value": [
+    1.0,
+    0.42,
+    0.0
+   ],
+   "source": "estimate"
+  },
+  "green_blueish_linear_rgb": {
+   "value": [
+    0.0,
+    0.75,
+    0.45
+   ],
+   "source": "estimate"
+  },
+  "pedestrian_head_height_m": {
+   "value": 2.8,
+   "source": "estimate"
+  }
+ },
+ "rail_bridge": {
+  "underside_clearance_m": {
+   "value": 4.7,
+   "source": "estimate; 4.5 m clearance for ordinary roads indicated at https://www.mlit.go.jp/road/road_e/r1_standard_3.html, verify"
+  }
+ },
+ "render": {
+  "exposure_note": "expose for lit road as mid-shadow; car silver must read without blowing signs",
+  "white_balance_K": {
+   "value": 4500,
+   "source": "estimate"
+  },
+  "exposure_time_s": {
+   "value": 0.02,
+   "source": "estimate"
+  },
+  "bloom_threshold_rel": {
+   "value": 4.0,
+   "source": "estimate"
+  },
+  "bloom_radius_frac_of_width": {
+   "value": 0.004,
+   "source": "estimate"
+  },
+  "wet_air_halo_radius_frac": {
+   "value": 0.012,
+   "source": "estimate"
+  }
+ },
+ "photographic_details": [
+  "Vertical, broken reflection streaks under every lamp, taillight and sign, stretched toward camera and interrupted by drains, patches and paint",
+  "Wheel tracks dry out first on recently-wet state: two glossier or duller bands per lane, water held in ruts and at kerb drains",
+  "Orange-grey sky glow low on the horizon fading to navy-grey overhead, stronger under overcast rain; almost no stars",
+  "Rain visible only in the cones of lamps and headlights, not uniformly across the frame",
+  "Mixed white balance: cool road LEDs on the car roof, warm window spill on the flank, green or red signal tint on wet paint",
+  "Hard dark band under the expressway and rail decks with a few small maintenance lamps, pipes and water stains on concrete",
+  "Droplets and beading on the silver paint and rear glass, spray trailing from rear tyres above ~30 km/h",
+  "Umbrellas lit from below by storefronts, casting soft shadows on the pavement",
+  "Train windows as a sliding strip of interior light whose reflection passes across the wing and wet road"
+ ],
+ "cg_mistakes": [
+  "Whole road a uniform mirror: roughness must vary with patches, ruts, drains and drying",
+  "Saturating everything magenta/cyan cyberpunk; most of the frame is dark, neutral-cool, with small accents",
+  "Pure black sky or noon-like fill; also any sun or moon shadows in this slot",
+  "Signs equally bright and all clipping, or glowing without lighting nearby surfaces, or showing through bridge decks",
+  "Fake gibberish characters and mirrored text; right-hand traffic instead of left"
+ ],
+ "gaps": [
+  "No sourced colour temperature for Shutoko lamps: cct values are estimates",
+  "Night sky radiance not measured: sky RGB are art-direction estimates",
+  "Visibility distances are estimates; JMA Haneda tables not extracted",
+  "Vending machine, window, signal, neon luminance are estimates"
+ ]
+}
