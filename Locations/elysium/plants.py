@@ -99,11 +99,11 @@ def rocks(sc, terr, S, g):
     D = os.path.join(layout.ROOT, "cache", "polyhaven", "models"); L = sc.L
     # name, stations, count, size, side (0 = both), nearest offset, spread
     for name, a, b, n, size, sd, u0, us in (("rock_moss_set_01", 172, 336, 70, (.5, 1.7), 0, 5.6, 5.), ("rock_moss_set_02", 172, 336, 50, (.6, 2.), 0, 5.6, 5.), ("boulder_01", 440, 740, 60, (.35, 1.5), 0, 5.6, 5.), ("rock_face_01", 440, 560, 5, (.7, 1.2), 0, 5.6, 5.),
-                                                ("boulder_01", 440, 760, 240, (.10, .42), 0, 4.5, 1.6), ("rock_moss_set_01", 150, 340, 150, (.12, .4), 0, 4.5, 1.5), ("rock_face_01", 628, 752, 16, (1.6, 3.4), -1, 6.2, 2.5)):
-        p = os.path.join(D, name, name + ".gltf"); had = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p if os.path.exists(p) else p.replace(name + ".gltf", name + "_2k.gltf"))
+                                                ("boulder_01", 440, 760, 240, (.10, .42), 0, 4.5, 1.6), ("rock_moss_set_01", 150, 340, 150, (.12, .4), 0, 4.5, 1.5)):
+        p = os.path.join(D, name, name + ".gltf"); had = set(bpy.data.objects); had_im = set(bpy.data.images); bpy.ops.import_scene.gltf(filepath=p if os.path.exists(p) else p.replace(name + ".gltf", name + "_2k.gltf"))
         new = [o for o in bpy.data.objects if o not in had]; me = [o.data for o in new if o.type == "MESH"]
         for im in bpy.data.images:                        # verge stones never fill the frame: 1k is enough
-            if im.name.startswith(name) and im.size[0] > 1024:
+            if (im.name.startswith(name) or im not in had_im) and im.size[0] > 1024 and not im.name.startswith("VEG"):
                 im.scale(1024, 1024)
         for o in new:
             bpy.data.objects.remove(o)

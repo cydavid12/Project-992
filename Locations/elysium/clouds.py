@@ -17,16 +17,17 @@ def surface(x, y, c):
     """Nominal cloud top (z) at world x, y: low and calm under the road, towers and valleys farther out."""
     rr = np.hypot(x - c[0], y - c[1]); near = smooth(210, 700, rr); h = world.cloud_height(x, y)
     big = fbm(x / 5200, y / 5200, 3, seed=91); mid = fbm(x / 1700, y / 1700, 3, seed=95)
-    b1, b2, b3 = billow(x / 1250 + .4 * mid, y / 1250, 92), billow(x / 430, y / 430 + .3 * mid, 93), billow(x / 150, y / 150, 94)
-    tower = smooth(-.05, .45, big + .5 * mid) * smooth(1300, 3400, rr) * (330 * b1 ** 1.4 * (.55 + .45 * b2) + 80 * b2 * b1 + 30 * b3 * (.3 + b1))
+    b1, b2, b3, b4 = billow(x / 560 + .5 * mid, y / 560, 92), billow(x / 210, y / 210 + .3 * mid, 93), billow(x / 78, y / 78, 94), billow(x / 30, y / 30, 96)
+    # turrets about as tall as they are wide, each carrying smaller heads: cumulus tops, not dunes
+    tower = smooth(-.10, .40, big + .6 * mid) * smooth(1100, 2800, rr) * (250 * b1 ** 1.2 + (95 * b2 + 40 * b3 + 16 * b4) * (.25 + .75 * b1)) + smooth(450, 1300, rr) * (22 * b2 + 12 * b3 + 6 * b4)
     valley = 85 * smooth(.05, -.45, big) * smooth(500, 2400, rr) * (1 - .5 * b2)
     z = CLOUD + h * (.42 + .58 * near) - 5 * (1 - near) + tower - valley
-    top = CLOUD + 24 + 20 * smooth(500, 1500, rr) + 700 * smooth(1300, 3400, rr); z = top - 9 * np.log1p(np.exp(np.clip((top - z) / 9, -60, 60)))
+    top = CLOUD + 24 + 22 * smooth(300, 650, rr) + 900 * smooth(700, 2000, rr)      # only what could reach the road is held down; z = top - 9 * np.log1p(np.exp(np.clip((top - z) / 9, -60, 60)))
     return z, h, rr
 
 
 def sea(col, land, quality, volume=True):
-    c = land.P[:, :2].mean(0); na, nr = (1024, 470) if quality == "final" else (760, 380)
+    c = land.P[:, :2].mean(0); na, nr = (840, 400) if quality == "final" else (760, 380)      # the near detail is the volume's: the mesh only has to carry the forms
     a = np.arange(na) * TAU / na; r = 30 * np.exp(np.linspace(0, np.log(26000 / 30), nr)); A, Rr = np.meshgrid(a, r)
     x, y = c[0] + (Rr * np.cos(A)).ravel(), c[1] + (Rr * np.sin(A)).ravel()
     z, h, rr = surface(x, y, c); cell = rr * TAU / na

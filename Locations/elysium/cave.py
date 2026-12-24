@@ -243,3 +243,11 @@ def damp(col, S, runs, seed=4):
         me.attributes.new("k", "FLOAT", "POINT").data.foreach_set("value", k.astype("f4")); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(m)
         ob = bpy.data.objects.new(me.name, me); col.objects.link(ob); ob.visible_shadow = False; out.append(ob)
     return out
+
+
+def dark_end(col, surf, s):
+    """The far end of a lead is the dark middle it shares with the next place: closed with black, so that no sky shows down the bore."""
+    p = np.array(surf.point(float(s), 0.)); w = float(surf.frame(float(s))["yaw"]); e = np.array([math.cos(w), math.sin(w), 0.]) * 11.
+    me = bpy.data.meshes.new("ELY_DarkEnd"); me.from_pydata([tuple(p - e + [0, 0, -4]), tuple(p + e + [0, 0, -4]), tuple(p + e + [0, 0, 12]), tuple(p - e + [0, 0, 12])], [], [(0, 1, 2, 3)]); ob = bpy.data.objects.new("ELY_DarkEnd", me); col.objects.link(ob)
+    m = bpy.data.materials.new("ELY_DarkEnd"); m.use_nodes = True; m["no_haze"] = 1; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0, 0, 0, 1); b.inputs["Specular IOR Level"].default_value = 0; b.inputs["Roughness"].default_value = 1; me.materials.append(m)
+    return ob

@@ -50,7 +50,10 @@ def rects(scene, pad=70, W=2560, H=1664):
             elif q["box"] is not None:
                 P = q["box"]
             else:                                           # the moon: its own disc, found from the object
-                o = next((o for o in bpy.data.objects if o.name.startswith("SHOW_SecondMoon") and o.type == "MESH"), None); c = np.array(o.matrix_world.translation); s = max(o.dimensions) * .9; P = [c + np.array(d) * s for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+                o = max([o for o in bpy.data.objects if "Moon" in o.name and o.type == "MESH"], key=lambda o_: max(o_.dimensions), default=None)
+                if o is None:
+                    print("EVENT", i, "has no object to measure; objects:", [o_.name for o_ in bpy.data.objects if o_.name.startswith("SHOW")][:8]); break
+                c = np.array(o.matrix_world.translation); s = max(o.dimensions) * .9; P = [c + np.array(d) * s for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
             uv = np.array([world_to_camera_view(sc, cam, Vector(tuple(p))) for p in P]); ok = uv[:, 2] > 0
             if not ok.all():
                 continue

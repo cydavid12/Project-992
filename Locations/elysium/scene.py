@@ -48,6 +48,7 @@ class Scene:
         if lead:
             lead.trim(S, list(self.road.all_objects), L)
             tunnel_build.build_link(lead.surf, quality=quality, collection=self.road)          # themed lining: ours, then the next place's, then the shared dark middle
+            cave.dark_end(self.road, lead.surf, lead.surf.length - 1.5 if clip == "departure" else 1.5)
         cave.parapets(self.road, S, layout.B_IN - 5, layout.B_OUT + 5)
         if not lead:
             cave.parapets(self.road, S, 86., 147., sides=(1,), name="ELY_Sill", pitch=2.6, gap=0., high=.34)
@@ -95,10 +96,11 @@ class Scene:
         sc.cycles.volume_bounces = 2; self.cw = None
         if "car" not in skip:                            # fine mist from the falls and the cavern beads on the car and dries in the sun
             import car_weather, car_weather_drive
-            self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "elysium", weather="mist", quality="final" if quality == "final" else "draft")
+            self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "elysium", weather="mist", quality="final" if quality == "final" else "draft",
+                                               layers=("film", "beads", "runs", "exhaust", "wipers", "wing", "lamps", "discs"))      # no tyre spray: the road is dry but for a few patches
         self.ev = []
         if events:
-            import events as ev_
+            import ely_events as ev_
             self.ev = ev_.add(self, events)
         import sky, sky_dome
         sky_dome.PHOTO.setdefault(PHOTO, dict(h0=0.)); sky_dome.pick = lambda st: dict(pid=PHOTO, mode="photo", detail=1.0)      # our own partly cloudy noon sky

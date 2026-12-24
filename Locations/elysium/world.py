@@ -127,7 +127,7 @@ def masses(col, land, quality):
     mat = tint(T.material("floating"), "ELY_MassRock", (1, 1, 1)); c = land.P[:, :2].mean(0); objs = []; t = mat.node_tree      # colour per object, so that all copies share one mesh in memory
     x = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].links[0].from_node; t.links.new(t.nodes.new("ShaderNodeObjectInfo").outputs["Color"], x.inputs[1])
     n = dict(nu=380, nt=56, nb=190) if quality == "final" else dict(nu=300, nt=40, nb=150)
-    big = dict(nu=600, nt=56, nb=280, fine=True) if quality == "final" else dict(nu=420, nt=40, nb=200, fine=True)      # the far ones are 2.5 to 6 times larger: their own meshes with two finer sizes of joint
+    big = dict(nu=520, nt=48, nb=250, fine=True) if quality == "final" else dict(nu=420, nt=40, nb=200, fine=True)      # the far ones are 2.5 to 6 times larger: their own meshes with two finer sizes of joint
     shapes = ((46, 120, 11), (38, 95, 23), (62, 140, 37), (30, 150, 58)); data, meshes = {}, {}
     for i, (x, y, z, k, sc, a) in enumerate(MASSES):
         key = (k, sc > 2.3)
