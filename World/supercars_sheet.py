@@ -28,7 +28,7 @@ def sheet_specs(res="800x450", samples=72):
 
 
 def compose(folder, out):
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageFont
     cells = []
     for d, c1, f1, c2, f2, nv, c3, f3 in SHEET:
         cells += [("%s_front_day.png" % d, "%s  front 3/4, day, %s %s" % (d, c1, f1)), ("%s_rear_day.png" % d, "rear 3/4, day, %s %s" % (c2, f2)),
@@ -37,11 +37,15 @@ def compose(folder, out):
     w, h = ims[0].size
     sh = Image.new("RGB", (3 * w, 5 * h))
     dr = ImageDraw.Draw(sh)
+    try:
+        font = ImageFont.load_default(size=24)
+    except TypeError:
+        font = ImageFont.load_default()
     for i, (im, (_, label)) in enumerate(zip(ims, cells)):
         x, y = (i % 3) * w, (i // 3) * h
         sh.paste(im, (x, y))
-        dr.text((x + 9, y + 7), label, fill=(0, 0, 0))
-        dr.text((x + 8, y + 6), label, fill=(255, 255, 255))
+        dr.text((x + 11, y + 9), label, fill=(0, 0, 0), font=font)
+        dr.text((x + 10, y + 8), label, fill=(255, 255, 255), font=font)
     for q in range(90, 40, -4):
         sh.save(out, quality=q, optimize=True)
         if os.path.getsize(out) < 880_000:
@@ -107,7 +111,7 @@ def stage(night=False, wet=False, res=(800, 450), samples=48):
     x = n.math("ABSOLUTE", n.xyz(o)[0])
     line = n.math("MULTIPLY", n.math("GREATER_THAN", x, 1.85), n.math("LESS_THAN", x, 1.97))
     col = n.mixc(line, n.mixc(n1, (.022, .022, .024), (.05, .05, .052)), (.55, .55, .52))
-    rough = n.lerp(n.ramp(n3, .40, .66), .16, .48) if wet else .72
+    rough = n.lerp(n.ramp(n3, .35, .70), .30, .58) if wet else .72
     bump = n.node("ShaderNodeBump", Strength=.6, Distance=.004, Height=n2).outputs[0]
     n.out(n.node("ShaderNodeBsdfPrincipled", Base_Color=col, Roughness=rough, Normal=bump).outputs[0])
     me.materials.append(m)

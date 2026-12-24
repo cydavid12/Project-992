@@ -241,7 +241,7 @@ def material(name):
         nt.glass(.93, (.02, .02, .02))
     elif name == "HeadEmit":
         lc = A("lampcol", "Color")
-        nt.surf(nt.mixc(.55, (.85, .85, .85), lc), .12, .7, 1., emit=lc, strength=nt.math("MULTIPLY", A("head"), 220.))
+        nt.surf(nt.mixc(.55, (.85, .85, .85), lc), .12, .7, 1., emit=lc, strength=nt.math("MULTIPLY", A("head"), 110.))
     elif name == "DRLEmit":
         tn = nt.side_turn()
         st = nt.math("MAXIMUM", nt.math("MULTIPLY", nt.math("MULTIPLY", A("drl"), nt.math("SUBTRACT", 1., tn)), 14.), nt.math("MULTIPLY", tn, 90.))

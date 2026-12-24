@@ -32,5 +32,11 @@ Meshes (`SC_<design>_L<lod>_<part>`) and materials (`SC_<name>`) are shared by a
 ## Check
 `Tools/bl heavy World/supercars_sheet.py -- shots <dir> wedge:rear:night:purple:wet:800x450:48` (views front rear side blur far; add `:1` for the distant version), `-- measure <design>`, `python3 World/supercars_sheet.py compose <dir> <out.jpg>`, `python3 World/supercars_designs.py` (sizes, no Blender).
 
-## Report
-Being written: final sheet and measurements are in progress (see the next commit).
+## Report (2026-12-24)
+Sheet: `Handoff/renders/supercars/supercars_sheet.jpg` (15 panels, 800x450, 72 samples, 27-48 s each on 4 cores).
+
+**Works:** five distinct designs with real proportions (4.16-4.77 m long); smooth analytic-normal surfaces; cut panel gaps; glass with cabin and driver; wheels, discs, calipers; day/night lamps, brake, indicators, beams; wet and dusty; 15 colours; wheel/steer/wing/lamp pose with keyframes; motion blur (one two-frame test); distant version matches at 40 m.
+
+**Measured:** close 185k-292k triangles, distant 51k-81k. Render peak +102 to +142 MB for the first car (process RSS; classic lowest, wedge highest), about +16-22 MB per further instance. Generation 3.1-7.7 s once (then cached), load 0.8 s.
+
+**Wrong or weak:** they read as good concept renders, not photographs. Headlamps are the weakest part (GT night lamp is a glare blob; hypercar blade odd). GT and wedge noses are plain. No wipers, door handles, tyre lettering or front plates. Plate characters blocky. Wet beads barely visible on paint, coarse on glass. Dust is a soft film, no splash pattern. Driver is a mannequin. Tiny dark dots near some rear corners. Largest still viewed was 1200 px; never tested at 2560, in a location, or in a moving clip.
