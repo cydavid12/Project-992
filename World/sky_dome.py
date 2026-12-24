@@ -118,7 +118,10 @@ def photo(pid, width=8192):
     if os.path.exists(base + ".json"):
         return base + ".exr", np.load(base + ".npy"), json.load(open(base + ".json"))
     hi = os.path.join(PH, "hdris_hi", pid + ".hdr")
-    img = read_hdr(hi if width > 2048 and os.path.exists(hi) else os.path.join(PH, "hdris", pid + ".hdr"))[::-1]   # row 0 = nadir
+    lo = os.path.join(PH, "hdris", pid + ".hdr"); has = os.path.exists
+    if not has(hi) and not has(lo):
+        raise FileNotFoundError(f"sky photograph {pid} is missing: run python3 World/sky_fetch.py")
+    img = read_hdr(hi if has(hi) and (width > 2048 or not has(lo)) else lo)[::-1]   # row 0 = nadir
     H, W = img.shape[:2]
     w = min(width, W); h = int(round(w * (atm.EL1 - atm.EL0) / 360))
     # Resample rows so the horizon of the dome is the top of the photograph's treeline.

@@ -5,15 +5,16 @@ python3 Tools/prepare_scenes.py [slug ...]        report; exit 1 if any lacks a 
 """
 import ast
 import os
+import shutil
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from pack_common import BASE_KINDS, LIGHT_BANDS, LOCATIONS, PROJECT, WEATHER, PrepError, read_json  # noqa: E402
+from pack_common import BASE_KINDS, LIGHT_BANDS, LOCATIONS, PROJECT, WEATHER, PrepError, event_problems, read_json, write_json  # noqa: E402
 
 LOCATIONS_ROOT = os.path.abspath(os.environ.get("P992_LOCATIONS") or os.path.join(PROJECT, "Locations"))
-KNOWN = {"api", "weather", "light", "track", "samples", "threshold", "interpolate", "movers_note"}
+KNOWN = {"api", "weather", "light", "track", "samples", "threshold", "interpolate", "movers_note", "events"}
 
 
 def read_scene(slug, root=None):
@@ -47,8 +48,22 @@ def read_scene(slug, root=None):
                   ("interpolate", lambda v: type(v) is bool)):
         if k in scene and not ok(scene[k]):
             bad.append(f"SCENE[{k!r}] is not usable: {scene[k]!r}")
-    if "build" not in functions or len(functions["build"].args.args) != 3:
-        bad.append("needs build(clip, track_dir, quality)")
+    args = functions["build"].args if "build" in functions else None
+    if args is None or len(args.posonlyargs + args.args) - len(args.defaults) != 3:
+        bad.append("needs build(clip, track_dir, quality); further parameters need defaults")
+    if "events" in scene:
+        events = scene["events"]
+        if isinstance(events, str):                       # a JSON file beside scene.py, so that adding events leaves scene.py alone
+            try:
+                events = read_json(os.path.join(folder, events))
+            except (FileNotFoundError, PrepError):
+                events = None
+                bad.append(f"event file {scene['events']} not found or not readable")
+        if events is not None:
+            bad += event_problems(events, scene)
+            scene = dict(scene, events=events)
+        if args and not any(a.arg == "events" for a in args.args + args.kwonlyargs):
+            bad.append("has events, so build needs a parameter events=()")
     if "track" in scene:
         if not os.path.isfile(os.path.join(folder, str(scene["track"]))):
             bad.append(f"track file {scene['track']} not found")
@@ -72,6 +87,25 @@ def make_track(slug, out, blender, python=sys.executable):
         with open(log, errors="replace") as f:
             raise PrepError(f"the track of {slug} failed:\n" + "".join(f.readlines()[-8:]))
     return check_track(out)
+
+
+def event_track(slug, event, base, out, python=sys.executable):
+    """The loop's track plus the branch clip, in a folder of its own, so that the base files never change."""
+    scene, _ = read_scene(slug)
+    spec = os.path.join(LOCATIONS_ROOT, slug, scene["track"]) if "track" in scene else os.path.join(base, "spec.json")
+    if not os.path.isfile(spec):
+        raise PrepError(f"{slug}: branch events need the Motion spec: prepare() must also write it to track_dir/spec.json")
+    os.makedirs(out, exist_ok=True)
+    for name in ("track.json", *(k + ".npz" for k in BASE_KINDS)):
+        shutil.copyfile(os.path.join(base, name), os.path.join(out, name))
+    path = os.path.join(out, "event.json")
+    write_json(path, event)
+    r = subprocess.run([python, os.path.join(PROJECT, "Motion", "events.py"), spec, path, out], capture_output=True, text=True)
+    with open(os.path.join(out, "track.log"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    if r.returncode:
+        raise PrepError(f"{slug}: no motion for {(r.stderr.strip() or r.stdout.strip()).splitlines()[-1]}")
+    return read_json(os.path.join(out, "track.json"))
 
 
 def check_track(out):
