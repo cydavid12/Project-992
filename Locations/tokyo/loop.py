@@ -49,22 +49,40 @@ def trim():
 
 
 def share_slots():
-    """Cycles copies the whole mesh for every object that overrides a material on the object. Give each (mesh, materials) pair
-    one mesh of its own instead, so that thousands of window modules are instances again."""
-    made, n = {}, 0
+    """Cycles copies the whole mesh for every object that overrides a material on the object. So the faces that carry the override
+    (the wall colour of a window module or shop) become one small mesh per colour, and everything else in the module stays one
+    shared mesh for all of them, on a second object at the same place."""
+    import bmesh
+    made, halves, n = {}, {}, 0
+
+    def part(me, slots, keep):
+        k = me.name, slots, keep
+        if k not in halves:
+            c = me.copy(); bm = bmesh.new(); bm.from_mesh(c)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in slots) != keep], context="FACES")
+            bm.to_mesh(c); bm.free(); halves[k] = c
+        return halves[k]
+
     for o in list(bpy.data.objects):
         if o.type != "MESH" or not o.name.startswith("TK_") or not any(q.link == "OBJECT" for q in o.material_slots):
             continue
         mats = tuple(q.material for q in o.material_slots)
-        k = o.data.name, tuple(m.name if m else "" for m in mats)
-        if k not in made:
-            me = made[k] = o.data.copy()
-            for i, m in enumerate(mats):
-                me.materials[i] = m
+        slots = tuple(i for i, q in enumerate(o.material_slots) if q.link == "OBJECT")
         for q in o.material_slots:
             q.link = "DATA"
+        me = o.data
+        if len(me.polygons) > 300 and len(slots) < len(mats) and o.parent is None:
+            r = o.copy(); r.data = part(me, slots, False); r["p992_of"] = o.name
+            for c in o.users_collection:
+                c.objects.link(r)
+            me = part(me, slots, True)
+        k = me.name, tuple(m.name if m else "" for m in mats)
+        if k not in made:
+            c = made[k] = me.copy()
+            for i, m in enumerate(mats):
+                c.materials[i] = m
         o.data = made[k]; n += 1
-    return n, len(made)
+    return n, len(made), len(halves)
 
 
 def mem(label):
@@ -387,7 +405,7 @@ def unkey(o):
 
 
 # ------------------------------------------------------------------------------------------------ rain shelter
-def roof_tree(objs):
+def roof_tree(objs, least=.004):
     """World-space tree of the static roofs. Triangles thinner than a hand cannot keep a drop off and are left out."""
     V, T, n = [], [], 0
     for o in objs:
@@ -396,7 +414,7 @@ def roof_tree(objs):
         t = np.empty(len(me.loop_triangles) * 3, "i"); me.loop_triangles.foreach_get("vertices", t)
         M = np.array(o.matrix_world, "f"); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = t.reshape(-1, 3)
         a, b, c = (v[t[:, i]] for i in range(3))
-        t = t[np.linalg.norm(np.cross(b - a, c - a), axis=1) > .004]
+        t = t[np.linalg.norm(np.cross(b - a, c - a), axis=1) > least]
         used, t = np.unique(t, return_inverse=True)
         V.append(v[used]); T.append(t.reshape(-1, 3) + n); n += len(used)
     return BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(T).tolist(), all_triangles=True)
@@ -522,9 +540,8 @@ class Lap:
         self.cw = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, clip), "tokyo", quality=quality,
                                          mouth=links.MOUTH_FRAME.get(clip, 180))
         sc.cycles.volume_bounces = 2
-        geo = car_weather.geo                              # its search tree of the car also keeps the rain out; the arrays behind it are done with
-        tree = geo.car_surface(body).bvh
-        geo._cache.clear(); trim(); mem("carweather")
+        car_weather.geo._cache.clear(); trim(); mem("carweather")     # its search tree of the whole car has done its work
+        tree = roof_tree([o for o in cars if o.name.startswith(("P992_Body_", "P992_Glass", "P992_Aero_Wing"))], 0.)
         self.fx.shelter = self.shelter = Shelter(roofs, tree, self.ego)
         mem("shelter")
         wrap_materials()
@@ -635,7 +652,7 @@ class Lap:
                 if o.type != "MESH" or o in skip:
                     continue
                 ys = [(o.matrix_world @ Vector(c)).y for c in o.bound_box]
-                self.static.append([o, o.location.y, min(ys), max(ys), o.name.startswith(DETAIL), None, P if o.name in self.ahead else 0.])
+                self.static.append([o, o.location.y, min(ys), max(ys), o.name.startswith(DETAIL), None, P if o.get("p992_of", o.name) in self.ahead else 0.])
 
     def frame(self, f):
         """Everything for loop frame f. Blender's current frame is f + 1."""
@@ -646,7 +663,7 @@ class Lap:
                 unkey(o)
         unkey(self.train)
         sc.frame_set(bf); bpy.context.view_layer.update()
-        cy = self.cam.matrix_world.translation.y
+        cy = round(self.cam.matrix_world.translation.y, 2) + .0037      # clear of every limit below, so that both ends of the loop decide alike
         car_y = self.ego.matrix_world.translation.y
         k = math.floor((cy - 62.) / P)                   # the view is closed by the next low point of the road
         end = MID + 3. + (k + 1) * P

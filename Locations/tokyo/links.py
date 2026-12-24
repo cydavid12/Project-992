@@ -83,6 +83,23 @@ def lip(clip, col, road_z):
             b.quad((*P, z + h0), (*Q, z + h0), (*Q, z + h1), (*P, z + h1), "TK_ConcreteDark" if j == 4 else ("TK_Black", "TK_Orange")[j % 2])
     y = cut - .3; z = road_z(y)
     b.quad((x1 - .02, y, z - .4), (6.7, y, z - .4), (6.7, y, z + 6.4), (x1 - .02, y, z + 6.4), "TK_Black")
+    # end wall between the wider link bore and this one: seen by whoever comes out of the link
+    import rail
+    y, z = cut + .02, road_z(cut); S = rail.section(); cx, cz, W, H = 1.75, 3., -4.9, 7.4
+    face = lambda *q: b.quad(*[(x, y, z + h) for x, h in q], "TK_ConcreteDark")
+    face((S[0][0], -.4), (W, -.4), (W, S[1][1]), (S[1][0], S[1][1]))
+    face((5.6, -.4), (x0, -.4), (x0, 5.2), (5.6, 5.2))
+    face((5.6, 5.2), (x0, 5.2), (x0, H), (5.6, H))
+    for (xa, ha), (xb, hb) in zip(S[1:-2], S[2:-1]):         # from the vault out to the frame
+        if xa < x0:
+            xb, hb = (xb, hb) if xb <= x0 else (x0, ha + (hb - ha) * (x0 - xa) / (xb - xa))
+            u = lambda x: W + (x0 - W) * (x - S[1][0]) / (x0 - S[1][0])
+            face((xb, hb), (xa, ha), (u(xa), H), (u(xb), H))
+    b.quad((S[1][0], y, z + S[1][1]), (W, y, z + S[1][1]), (W, y, z + H), (W, y, z + H), "TK_ConcreteDark")
+    for x, w in ((-3.42, .34), (2.95, .5)):                  # striped marker boards on both returns
+        for k in range(8):
+            b.box((x - w / 2, y, z + .55 + k * .16), (x + w / 2, y + .03, z + .71 + k * .16), ("TK_Tactile", "TK_Black")[k % 2], 0)
+    b.box((2.62, y, z + 2.3), (3.3, y + .12, z + 3.1), "TK_RedPaint", .02); b.box((2.70, y + .12, z + 2.4), (3.22, y + .13, z + 3.0), "TK_White", 0)
     for i in range(44):
         x = -2.9 + i * .11
         b.box((x, cut - .22, road_z(cut - .1) - .02), (x + .07, cut + .06, road_z(cut) + .012), "TK_Galv", 0)
