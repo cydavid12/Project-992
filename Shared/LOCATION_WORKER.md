@@ -38,3 +38,4 @@ Deliver a second still at street detail (10 to 30 m from the camera) to prove th
 
 ## Big saving on main since 23:15 UTC: merge it now
 sky_blender.apply_haze now takes surfaces without light of their own out of Cycles light sampling (the haze emission had put every triangle into the light tree). Dubai measured 6.05 to 3.43 GB in a draft frame; a test scene rendered 2.5 times faster with the same picture. Merge main, then check: (1) no hazed material without own light is still "AUTO", also materials you haze yourself or copy later; (2) things that must light their surroundings (lamps, signs, lit windows near the camera) still do; (3) the same trap applies to any other emission you add to many triangles. Remove own workarounds.
+- Redesigned supercars (wedge, hyper, GT, roadster) plus the classic racer are on main: allowed as passing cars and convoys from about 5 m, best moving. Damage and SpinOut available (World/SUPERCARS_API.md).
