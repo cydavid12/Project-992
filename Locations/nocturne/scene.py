@@ -52,6 +52,13 @@ class Place:
         k = noc_place.town(col["town"], rnd); self.arch = new("NOC_Arches", self.lap); k2 = buildings.Kit("arch", seed=7); arch = noc_place.arches(self.arch, k2); k2.build(self.arch); shops = noc_place.awnings(k, rnd); k.build(col["town"])
         posts = noc_place.post(col["street"]); noc_place.clutter(col["street"], rnd); noc_place.bridge(col["town"])
         buildings.set_env(hour=22.4, wet=.85, snow=0., grime=.75, gain=2.4)
+        m = bpy.data.materials.get("BLD_lamp_dial")              # opal dial lit from behind, not a floodlight
+        for q in (m.node_tree.nodes if m else ()):
+            if q.type == "BSDF_PRINCIPLED" and q.inputs["Emission Strength"].links:
+                t = m.node_tree; k_ = t.nodes.new("ShaderNodeMath"); k_.operation = "MULTIPLY"; k_.inputs[1].default_value = .16
+                t.links.new(q.inputs["Emission Strength"].links[0].from_socket, k_.inputs[0]); t.links.new(k_.outputs[0], q.inputs["Emission Strength"])
+            elif q.type in ("BSDF_PRINCIPLED", "EMISSION"):
+                q.inputs["Emission Strength" if q.type != "EMISSION" else "Strength"].default_value *= .16
         for i, s in enumerate((-1, 1)):
             o = bpy.data.objects.new("NOC_LapCopy%d" % s, None); o.instance_type, o.instance_collection = "COLLECTION", self.lap; o.location.y = s * self.P; sc.collection.objects.link(o)
         # ---- car and camera
@@ -149,7 +156,7 @@ class Place:
             if i % 2 == 0:                                       # pendants in the roadway bays
                 self.lamp(f"pend{i}", "AREA", (self.plan.x_road(y) - 1.7, y, 4.85), amber, 420., .34, reach=120.)
             if i % 2 == 1:                                       # yard floodlights over the open deck: their light falls through the sleepers in bars
-                self.lamp(f"flood{i}", "SPOT", (N.AX + 1.2, y + bay / 2, 14.5), cool, 17000., .03, aim=(.12, 0, -1), reach=115., cone=80)
+                self.lamp(f"flood{i}", "SPOT", (N.AX - 2.6, y + bay / 2, 14.2), cool, 26000., .03, aim=(.58, 0, -1), reach=115., cone=84)
         for i, p in enumerate(self.quay):
             self.lamp(f"quay{i}", "POINT", p, amber, 26., .13, reach=95.)
         for i, (x, y, z, v) in enumerate(arch):
@@ -164,7 +171,7 @@ class Place:
         for i, (x, y, s) in enumerate(((self.plan.EMB, self.plan.MOUTH_OUT, -1), (0., self.plan.MOUTH_IN, 1))):
             for u in (-1, 1):
                 self.lamp(f"portal{i}{u}", "AREA", (x + u * (N.HALF + .97), y + s * .72, 3.8), amber, 75., .3, aim=(0, s * .3, -1), reach=170.)
-        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 320., 36.), 15000., (1., .80, .56)), ((26., 300., 12.), (13.5, 320., 42.), 9000., (1., .72, .44)), ((-6., 318., 11.), (13.5, 320., 38.), 6000., (.8, .9, 1.)),
+        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 320., 36.), 9000., (1., .80, .56)), ((-39., 668., 1.5), (-47., 690., 22.), 3600., (1., .80, .55)), ((-38.5, 684., 1.5), (-46., 691., 24.), 2600., (1., .76, .48)), ((-56., 672., 1.), (-48., 690., 26.), 2200., (.85, .92, 1.)),
                                        ((-50., 268., 4.), (-62., 312., 36.), 11000., (1., .74, .46)), ((-82., 272., 4.), (-68., 312., 50.), 9000., (1., .80, .54)), ((-36., 290., 10.), (-58., 312., 66.), 7000., (1., .70, .42)))):
             o = self.lamp(f"flood_l{i}", "SPOT", p, c, w, .4, aim=[q - r for q, r in zip(a, p)], reach=620., cone=62, gloss=False)
         from mathutils import Matrix
@@ -230,11 +237,11 @@ class Place:
             bl = float((t * 1.5) % 1 < .5)
             v.set_lamps(drl=1. if kind != "parked" else 0., head=float(kind != "parked"), tail=1., brake=br, turn_l=bl if kind == "parked" else 0., turn_r=bl if kind == "parked" else 0., sign=1., interior=0.)
         # train: overtakes along the arches while the car is on the embankment
-        tt = (t - 44.5 + 30.) % 60. - 30.; Y0 = 690.
+        tt = (t - 44.5 + 30.) % 60. - 30.; Y0 = 598.
         for q in (-1, 0, 1):
-            self.train.location = (AXIS - 2.05, Y0 + 21. * (tt + q / 30.) + (-P if t < 10 else 0.), 7.); self.train.keyframe_insert("location", frame=bf + q)
+            self.train.location = (AXIS - 2.05, Y0 + 21. * (tt + q / 30.) + (-P if t < 14.5 else 0.), 7.); self.train.keyframe_insert("location", frame=bf + q)
         import traffic; traffic._linear(self.train)
-        y = Y0 + 21. * tt + (-P if t < 10 else 0.); on = -30. < y - cy + 20 and y - self.trainL - cy < 330. and abs(tt) < 24. and not deep
+        y = Y0 + 21. * tt + (-P if t < 14.5 else 0.); ton = on = -30. < y - cy + 20 and y - self.trainL - cy < 330. and abs(tt) < 29. and not deep
         for o in self.train.children_recursive: o.hide_render = not bool(on)
         # people under the awnings
         self.crowd.pose(int(round(lf)) % plan.FRAMES, frame0=0)
@@ -246,7 +253,7 @@ class Place:
         self.fx.heading = (-math.sin(self.ego.rotation_euler.z), math.cos(self.ego.rotation_euler.z), 0.)
         self.fx.dry = self.clip != "loop" and self.film(ey) < .5
         self.fx.update(bf)
-        return dict(cam_y=round(cy, 2), car_y=round(ey, 2), train=round(y, 1) if on else None)
+        return dict(cam_y=round(cy, 2), car_y=round(ey, 2), train=round(self.train.location.y, 1) if ton else None)
 
     def lane(self, y, d):
         """Lane centre d metres from the kerb lane; the lane change of the ego path is shared by cars ahead in its lane."""

@@ -13,6 +13,7 @@ P, AX, RAILZ = plan.LAP, -5.2, 7.0                 # lap, axis of the freight li
 KR, KL, PH = 2.5, -14.5, .13                       # kerb faces measured from the kerb lane, pavement height
 WALL, ROW, LEFT = -10.2, 6.2, -18.2                # brick arches, right-hand house fronts, left-hand house fronts
 HALF = 3.86                                        # half width of a slip road and its tunnel
+QT = (-47.5, 688.)                                 # clock tower on its bastion in the river
 BLOCK_W, BLOCK_E, STEP_Y = -20.9, 5.2, 170.
 
 
@@ -408,6 +409,8 @@ def town(col, rnd):
     k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.5, use="home")
     k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50.)
+    k.add("clock_tower", (QT[0], QT[1], .12), buildings.face(QT[0], QT[1], -8., 575.), lod=0, height=36.)
+    b = B(); b.box((QT[0] - 7.5, QT[1] - 6., -5.), (QT[0] + 9.5, QT[1] + 14., PH - .02), "NOC_Quay", .1); b.box((QT[0] - 7.8, QT[1] - 6.3, PH - .3), (QT[0] + 8.2, QT[1] + 14.3, PH + .02), "NOC_Trim", .05); b.obj("NOC_Bastion", col)
     courthouse(col, (-62., 306.), buildings.face(-62., 306., -45., 200.))
     for i in range(9):                                          # second and third rows give the skyline its layers
         for x, h in ((44., (7, 11)), (92., (9, 16))):
@@ -486,12 +489,16 @@ def train(col, wagons=9):
     for s in (-1, 1):
         e.box((s * 1.45 - .03, -7.4, 2.6), (s * 1.45 + .03, -5.6, 3.5), "NOC_WinWarm", 0); e.box((s * .8 - .13, -.62, 1.7), (s * .8 + .13, -.55, 1.95), "NOC_LampCool", .02)
     e.box((-1.1, -5.02, 2.85), (1.1, -4.97, 3.5), "NOC_WinWarm", 0)
+    q = B()                                                     # guard lamps on brackets along the near side
+    for yy in (-2.2, -9.2):
+        q.tube([(-1.3, yy, 3.3), (-1.62, yy, 3.42), (-1.62, yy, 3.3)], .025, "NOC_IronDark", 6); q.lathe([(.02, 3.36), (.13, 3.28), (.13, 3.24)], "NOC_IronDark", (-1.62, yy, 0), 10); q.lathe([(.09, 3.25), (.08, 3.14), (0, 3.10)], "NOC_LampWarm", (-1.62, yy, 0), 10)
+    sl = q.mesh("NOC_SideLamps")
     kinds = [van(), tank(), van(12., "NOC_WagonGrey"), flat(), tank(), flat(), van(), flat(), tank()]
     inst(e.mesh("NOC_Engine"), "NOC_Engine", col, parent=root); y, lamps = -L, [(-1.7, -6.5, 3.0)]
     for i, (me, L) in enumerate(kinds[:wagons]):
-        inst(me, f"NOC_Wagon_{i}", col, (0, y, 0), parent=root)
+        inst(me, f"NOC_Wagon_{i}", col, (0, y, 0), parent=root); inst(sl, f"NOC_SideLamps_{i}", col, (0, y, 0), parent=root); lamps.append((-1.75, y - L / 2, 3.2))
         if "Flat" in me.name:
-            lamps += [(-.4, y - .9, 3.0), (-.4, y - L + .9, 3.0)]
+            lamps += [(-.4, y - .9, 3.0)]
         y -= L
     return root, -y, lamps
 
