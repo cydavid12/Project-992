@@ -29,9 +29,10 @@
 ## Car defect list (coordinator review of first full assembly, 2026-12-24 12:46)
 1. Body: arch and nose/tail FIXED. Still open: highlight swirl on doors, soft ducktail ends, small local misfits -> second body pass after look and aero
 2. Paint, carbon, glass, plate, floor: FIXED (14:27).
-3. Aero refit running (width, diffuser, grille, stray line by the wing).
-4. Next body pass: calm door and haunch highlights, crisp ducktail ends, misfits at handle and lid edge; PORSCHE rear letters are partly buried (lights/body); side graphic letters cross the door shut line, check against direct_side.
-5. Polish: brighten front wheels and cabin slightly in front34; carbon twill invisible at approval distance; faint floor blobs.
+3. Aero refit: DONE (14:41), datum exact.
+4. Finishing pass over all of Vehicle/ RUNNING (floor slab, PORSCHE letters, light strip, ducktail, exhaust, tyres inside arches, small misfits). Result: scratch finish/final.png.
+5. Tokyo hero still RUNNING (set + lighting + rain merged, Locations/tokyo/render_still.py). Result: scratch tokyo/hero.png.
+Then: coordinator review -> three 2560x1664 finals -> Tokyo final still -> next tasks one at a time (w23 roads, w11 Swift core, w30 motion).
 Finals: 96 samples, about 9 min per view plus 3 min build.
 
 ## Next

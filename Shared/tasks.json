@@ -31,8 +31,8 @@
    "files": "Vehicle/aero*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
    "owner": "fresh worker 2026-12-24 13:36",
-   "status": "running",
-   "evidence": ""
+   "status": "done",
+   "evidence": "aero/final.png reviewed: datum exact 1.900/4.572/1.322, matches four photo views; leftovers moved to c01"
   },
   {
    "id": "w04",
@@ -42,8 +42,8 @@
    "files": "Vehicle/lights*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
    "owner": "a548638a869e21b2e",
-   "status": "paused",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Builds and matches at view distance; leftovers in c01"
   },
   {
    "id": "w05",
@@ -53,8 +53,8 @@
    "files": "Vehicle/details*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; text never mirrored",
    "owner": "aac9d8404704c7599",
-   "status": "paused",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Builds and matches at view distance; leftovers in c01"
   },
   {
    "id": "w06",
@@ -64,8 +64,8 @@
    "files": "Vehicle/interior*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; nothing pokes through glass",
    "owner": "a1857429e5ef88f07",
-   "status": "paused",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Builds and matches at view distance; leftovers in c01"
   },
   {
    "id": "w07",
@@ -106,7 +106,7 @@
    "files": "Handoff/renders",
    "acceptance": "Three views at 2560x1664 judged honestly against the photos and sent to the user",
    "owner": "coordinator",
-   "status": "queued",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -116,8 +116,8 @@
    "deps": [],
    "files": "Locations/tokyo/set.py",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
-   "owner": "a594e3d112484d4be",
-   "status": "paused",
+   "owner": "fresh worker 2026-12-24 14:45",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -127,8 +127,8 @@
    "deps": [],
    "files": "Effects Locations/tokyo/{lighting,weather_fx}.py",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
-   "owner": "af22459c0572aa1a6",
-   "status": "paused",
+   "owner": "merged into the Tokyo worker 2026-12-24 14:45",
+   "status": "running",
    "evidence": ""
   },
   {
