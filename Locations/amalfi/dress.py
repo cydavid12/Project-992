@@ -149,13 +149,23 @@ def village(A, quality):
             x, y, z = np.asarray(surf.point(m, sg * o)); yaw = f["yaw"] + (-math.pi / 2 if sg > 0 else math.pi / 2)
             x, y = x + sg * math.cos(f["yaw"]) * bow, y + sg * math.sin(f["yaw"]) * bow
             if _fits(rects, x, y, yaw, w - .3, 7.5, -.25):
-                house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace"); rects.append((x, y, yaw, w, 7.5)); A.street.append((x, y, z, yaw, w, sg, m))
+                house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace", clutter=False); rects.append((x, y, yaw, w, 7.5)); A.street.append((x, y, z, yaw, w, sg, m))
                 if rng.random() < .6:
                     kit.part("awning", at=(x - w * .2 * math.cos(yaw), y - w * .2 * math.sin(yaw), z + 2.75), yaw=yaw, w=round(w * .42, 1), accent=rng.choice(((.72, .66, .54), (.70, .62, .46), (.30, .42, .50))))
             s += w
     # church on the crest of the spur
     cx, cy = layout.SPUR[0] - 8, layout.SPUR[1] + 4; yaw = B.face(cx, cy, 95, 270); z = float(land.ground(cx, cy))
     kit.add("amalfi_church", at=(cx, cy, z - 2.5), yaw=yaw, tint=(.74, .60, .38)); rects.append((cx, cy, yaw, 20, 25))
+    # the church stands on a battered stone terrace that reaches the rock on every side
+    c, q = math.cos(yaw), math.sin(yaw); at = lambda x, y: (cx + x * c - y * q, cy + x * q + y * c); x0, x1, y0, y1 = -8.2, 11.6, -3.2, 25.6
+    per = [(x, y0) for x in np.linspace(x0, x1, 14)[:-1]] + [(x1, y) for y in np.linspace(y0, y1, 18)[:-1]] + [(x, y1) for x in np.linspace(x1, x0, 14)[:-1]] + [(x0, y) for y in np.linspace(y1, y0, 18)[:-1]]
+    k = len(per); mx, my = (x0 + x1) / 2, (y0 + y1) / 2; V = []
+    for grow, dz in ((1.0, 0.0), (1.0, .55), (.965, .55), (.965, -.02)):
+        V += [(*at(mx + (x - mx) * grow, my + (y - my) * grow), z - 2.5 + dz) for x, y in per]
+    for x, y in per:
+        X_, Y_ = at(mx + (x - mx) * 1.10, my + (y - my) * 1.10); V.append((X_, Y_, min(float(land.ground(X_, Y_)) - 1.5, z - 3.5)))
+    F = [(4 * k + i, 4 * k + (i + 1) % k, (i + 1) % k, i) for i in range(k)] + [(r * k + i, r * k + (i + 1) % k, (r + 1) * k + (i + 1) % k, (r + 1) * k + i) for r in range(3) for i in range(k)] + [tuple(range(3 * k, 4 * k))]
+    mesh("AM_ChurchTerrace", V, F, masonry("AM_Terrace", 2.8, (.47, .41, .32), .04), A.green)
     # terraces of houses, lowest first
     mid = np.asarray(surf.point((M["village"][0] + M["village2"][1]) / 2, 0.0))[:2]
     n = 9000; g = np.random.default_rng(5); X = np.r_[g.normal(layout.SPUR[0], 34, n), g.normal(mid[0], 62, n)]; Y = np.r_[g.normal(layout.SPUR[1], 34, n), g.normal(mid[1] + 18, 58, n)]
@@ -172,7 +182,7 @@ def village(A, quality):
             continue
         zf = min(float(h(fx + c * o, fy + s * o)) for o in (-w / 2, 0, w / 2)); rise = float(h(bx, by)) - zf
         house(fx, fy, zf - .25, yaw, w, d, max(2, min(4, int(rise / 3.05) + rng.choice((1, 1, 2)))), ground=rng.choice(("door", "arch"))); rects.append((fx, fy, yaw, w, d)); count += 1
-    kit.build(A.green); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.55); A.kit = kit
+    kit.build(A.green); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.55, pixel=36 / (18 / math.tan(math.radians(27.5))) / 2560, gain=.3); A.kit = kit
     print("village", count, "terrace houses,", len(kit.buildings), "in all", kit.stats())
 
 
