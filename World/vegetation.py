@@ -41,7 +41,7 @@ SOLID = {"needle.pine_tree_01": (("33471f", "526632", "74834a", "8d9458"), .5, .
          "petal.bougainvillea": (("8a1250", "b51c6c", "cf3f8a"), .6, .45), "petal.white": (("e6e4da", "f4f3ec"), .6, .4), "petal.yellow": (("d8a90e", "efc926"), .6, .4),
          "petal.violet": (("5a4690", "8a74b8"), .6, .4), "leaf.seed": (("7d6b42", "b29c68"), .7, .35), "plume.silver": (("c2b69c", "e4dccb"), .75, .5),
          "plume.young": (("94786a", "bba08e"), .75, .45), "hedge.core": (("0c1109", "161d10"), .95, 0), "moss.body": (("1f260e", "3a4716", "5e6a24"), .95, 0),
-         "moss.tip": (("35461a", "5c6f24", "8d9a3e"), .75, .4), "leaf.litter_needle": (("4f3018", "7f5230"), .8, .1)}
+         "moss.tip": (("35401f", "56602f", "7f8450"), .75, .4), "leaf.litter_needle": (("4f3018", "7f5230"), .8, .1)}
 GLOSSY = {"lemon": .34, "bougainvillea": .5, "palm_royal": .42, "palm_coconut": .40, "palm_date": .5, "palm_fan": .45, "hedge": .42}
 
 
@@ -187,7 +187,7 @@ class Library:
                 normal = n("ShaderNodeNormalMap", 0, dict(uv_map="UVMap"), Strength=0.8, Color=nm)
             val = n.math("MULTIPLY_ADD", tone, 0.62, 0.62) if leaf else 1.0
             if leaf:
-                val = n.math("MULTIPLY", val, n.math("MULTIPLY_ADD", rnd, 0.34, {"grass_medium_01": 1.05, "pine_tree_01": 1.0, "island_tree_01": 1.0}.get(asset, 0.85)))
+                val = n.math("MULTIPLY", val, n.math("MULTIPLY_ADD", rnd, 0.34, {"grass_medium_01": 1.05, "pine_tree_01": 1.0, "island_tree_01": 1.0, "moss_01": 0.62}.get(asset, 0.85)))
                 col = n("ShaderNodeHueSaturation", 0, Hue=n.math("MULTIPLY_ADD", rnd, -0.030, 0.512), Saturation=self._sat(asset), Value=val, Color=col)
                 if asset.startswith("grass") or asset in ("shrub_01", "fern_02"):
                     st = resolve_state("grass_verge", self.season)
@@ -244,7 +244,7 @@ class Library:
 
     @staticmethod
     def _sat(asset):
-        return {"island_tree_01": .82, "shrub_01": .8, "grass_medium_01": .85, "grass_bermuda_01": .85}.get(asset, .9)
+        return {"island_tree_01": .82, "shrub_01": .8, "grass_medium_01": .85, "grass_bermuda_01": .85, "moss_01": .62}.get(asset, .9)
 
     @staticmethod
     def _bark(n, uv, dark, mid, light, fu, fv, bump):

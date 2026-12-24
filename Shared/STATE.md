@@ -207,3 +207,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - App extras merged: core 37/37 and host 24/24 pass on Linux, re-run by the coordinator after regenerating cache/audio.
 - All nine loc/* branches have working scenes, no final stills yet.
 - 21:12 UTC: lib/incidents merged (8 crashes, 3 aftermath sets, celebrations, sky moments; sheet viewed). Not built: Tokyo wall tap, boat aground, villain roll. Untested with real supercars or inside a location. Crash cars are small in frame at first: time them so the key moment is close enough to read.
+
+## 21:16 UTC: second quality pass on the weakest shared parts, each on its own cloud machine
+- lib/people2 (World/people*), lib/traffic2 (World/traffic*), lib/buildings2 (World/buildings*), lib/showpieces (new World/showpieces*). Old owners of these files are finished: nobody else edits them.
+- Pipeline worker finished: 16 self-tests pass on Linux; Mac parts never run; blocker: scripts needing PIL cannot run in Blender's Python on the Mac.
