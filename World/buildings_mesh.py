@@ -6,7 +6,7 @@ Faces are counter-clockwise seen from outside. Coordinates in metres.
 import math
 import numpy as np
 
-ATTR_WIDTH = {"room_p": 3, "room_b": 3, "win_a": 3, "win_b": 3, "far_uv": 3, "far_a": 3, "far_b": 3}
+ATTR_WIDTH = {"room_p": 3, "room_b": 3, "win_a": 3, "win_b": 3, "far_uv": 3, "far_a": 3, "far_b": 3, "tuv": 3}
 
 
 def _orient_convex(v, faces):
@@ -50,6 +50,7 @@ def _box_templates():
 
 
 _CORNER, _BOX, _BEVBOX = _box_templates()
+_HEXA = np.array([(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)])
 _SIDE = {"-x": 0, "+x": 1, "-y": 2, "+y": 3, "-z": 4, "+z": 5}
 
 
@@ -122,8 +123,11 @@ class Mesh:
     def hexa(self, p, mat):
         """Convex solid from 4 bottom + 4 top points in matching ring order."""
         p = np.asarray(p, float)
-        q = [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)]
-        self.add(p, _orient_convex(p, q), mat)
+        c = p[_HEXA]                                       # 6 x 4 corners; normal of a quad = cross of its diagonals
+        a, b = c[:, 2] - c[:, 0], c[:, 3] - c[:, 1]
+        o = c.mean(1) - p.mean(0)
+        d = (a[:, 1] * b[:, 2] - a[:, 2] * b[:, 1]) * o[:, 0] + (a[:, 2] * b[:, 0] - a[:, 0] * b[:, 2]) * o[:, 1] + (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) * o[:, 2]
+        self.add(p, np.where(d[:, None] > 0, _HEXA, _HEXA[:, ::-1]), mat)
 
     def beam(self, p, q, w, h, mat, up=(0, 0, 1)):
         """Rectangular bar from p to q; w across, h along `up`."""

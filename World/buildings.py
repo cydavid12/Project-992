@@ -10,11 +10,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buildings_light as light                                            # noqa: E402
 from buildings_mesh import Mesh, offset_path, rect                         # noqa: E402
 from buildings_parts import PARTS, accepts                                 # noqa: E402
+import buildings_shops                                                     # noqa: E402,F401  registers its pieces
 from buildings_styles import STYLES, DEFAULTS                              # noqa: E402
+import buildings_civic                                                     # noqa: E402,F401  registers its styles
+from buildings_dress import DRESS, dress, swing                            # noqa: E402
 
 LOD_RANGES = [40.0, 160.0, 600.0]
 COMMON = {"width", "depth", "floors", "floor_h", "seed", "lod", "wall", "tint", "trim", "accent", "use", "lit", "ground", "rooftop", "blank",
-          "height", "form", "stilts", "sign", "snow", "roof"}
+          "height", "form", "stilts", "sign", "snow", "roof", "wear", "clutter"}
 lit_fraction = light.lit_fraction
 
 
@@ -49,6 +52,10 @@ class Building:
         self.kit, self.style, self.at, self.yaw, self.p, self.rng, self.lod = kit, style, tuple(map(float, at)), yaw, p, rng, lod
         self.shell, self.places, self.lights, self.anchors = Mesh(), [], [], {}
         self.width, self.depth, self.height = p["width"], p["depth"], 0.0
+        self.var = random.Random(f"{kit.name}/{kit.seed}/{len(kit.buildings)}/{style}/{p.get('seed')}")      # for surface detail only
+        self.id, self.roofs = self.var.random(), []
+        if p.get("wear") is None:
+            p["wear"] = DRESS.get(style, {}).get("wear", .5) * self.var.uniform(.7, 1.3)
 
     # -- placing ------------------------------------------------------------
     def put(self, fr, part, x, z, out=0.0, turn=0.0, use=None, lod=None, **kw):
@@ -58,6 +65,8 @@ class Building:
     def place(self, part, pos, yaw=0.0, use=None, lod=None, **kw):
         lod = min(self.lod, 2) if lod is None else lod
         kw = {k: tuple(v) if isinstance(v, list) else v for k, v in kw.items()}
+        if part == "window" and lod < 2 and kw.get("kind") == "shuttered" and "swing" not in kw:
+            kw["swing"] = swing(self, kw)
         self.places.append((part, lod, tuple(sorted(kw.items())), pos, yaw, use or self.p["use"]))
 
     # -- shell --------------------------------------------------------------
@@ -103,6 +112,7 @@ class Building:
     def far(self, path, z0, z1, cw, ch, kind, use=None, closed=True, top=None, mat="far"):
         """Shader facade round a counter-clockwise XY path (optionally a different path at the top)."""
         on, off, chance = light.far_params(use or self.p["use"], self.p["lit"])[0]
+        mat = {"far": ("far", "far_wall", "far_wall", "far_crown")[int(kind)]}.get(mat, mat)
         q = path if top is None else top
         n, u, seed = len(path), 0.0, self.rng.random() * 50
         rows = max(1, round((z1 - z0) / ch))
@@ -154,6 +164,28 @@ class Building:
             self.extrude(off(prof), y0 + .02, y1 - .02, "snow", axis)
         self.height = max(self.height, z + rise + up)
 
+    def glazing(self, path, z0, z1, depth=8.0, pitch=3.0, frame="metal_alu", mat="pane_lobby", closed=True):
+        """Tall clear glazing with a continuous room behind each side; path runs counter-clockwise."""
+        n = len(path)
+        for i in range(n if closed else n - 1):
+            a, b = path[i], path[(i + 1) % n]
+            L = math.dist(a, b)
+            if L < .05:
+                continue
+            f = Frame((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, math.atan2(b[1] - a[1], b[0] - a[0]), L)
+            k = max(1, round(L / pitch))
+
+            def fn(m):
+                for j in range(k):
+                    x0, x1 = -L / 2 + L * j / k, -L / 2 + L * (j + 1) / k
+                    m.pane([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], 0, (max(L, 6.0), z1 - z0, depth), (-max(L, 6.0) / 2, z0), mat, j)
+                    if self.lod < 3:
+                        m.box(x0 - .03, x0 + .03, -.07, .02, z0, z1, frame, 0)
+                if self.lod < 3:
+                    m.box(-L / 2, L / 2, -.05, .02, z0 + 2.5, z0 + 2.58, frame, 0)
+                    m.box(-L / 2, L / 2, -.06, .02, z0, z0 + .12, frame, 0)
+            self.on(f, fn)
+
     def light(self, pos, **k):
         self.lights.append(dict(pos=pos, **k))
 
@@ -163,7 +195,7 @@ class Building:
         return (self.at[0] + x * c - y * s, self.at[1] + x * s + y * c, self.at[2] + z), self.yaw + yaw
 
     def attrs(self):
-        return dict(org=self.at, tint=self.p["tint"], trim=self.p["trim"], accent=self.p["accent"])
+        return dict(org=self.at, tint=self.p["tint"], trim=self.p["trim"], accent=self.p["accent"], bld=(self.id, self.p.get("wear", .5), 0.0))
 
 
 class Kit:
@@ -203,6 +235,7 @@ class Kit:
         lod = self._lod(at, p["width"] / 2) if lod == "auto" else lod
         b = Building(self, style, at, yaw, p, rng, lod)
         fn(b)
+        dress(b)
         if style not in ("glass_tower", "super_tower") and not p.get("stilts") and lod < 3:       # footing hides small ground errors
             m = {"amalfi": "rubble_stone", "chalet": "rubble_stone", "alpine_hotel": "rubble_stone"}.get(style, "concrete")
             b.shell.box(-b.width / 2 - .02, b.width / 2 + .02, -.02, b.depth + .02, -1.2, .015, m, 0, skip=("-z", "+z"))
@@ -281,7 +314,7 @@ class Kit:
             for name, lod, kw, pos, yaw, use in b.places:
                 key = (name, lod, kw)
                 if key not in seen:
-                    seen[key] = PARTS[name](Mesh(), lod, **dict(kw)) if name in PARTS and name in ("shopfront", "canopy", "wall_lamp", "clock_face", "beacon", "roof_sign_frame") else None
+                    seen[key] = PARTS[name](Mesh(), lod, **dict(kw)) if name in PARTS and name in ("shopfront", "canopy", "wall_lamp", "clock_face", "beacon", "roof_sign_frame", "marquee", "blade_sign", "street_awning", "blade_box") else None
                 p, y = b.world(pos, yaw)
                 for l in seen[key] or ():
                     c, s = math.cos(y), math.sin(y)
