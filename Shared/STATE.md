@@ -224,3 +224,5 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - loc/swiss-alps first version merged; second pass started in the same session.
 - 21:38 UTC: Tokyo loop and Motion (12 s halves) handed back and saved; 1.9 s moving test viewed: motion, blur and interpolation convincing at 640x416; rain verdict open. Tokyo continues in the cloud on loc/tokyo (scene.py, links, memory, photoreal pass).
 - 21:42 UTC: lib/supercars merged; classic racer acceptable at distance, the four modern designs look toy-like: redesign started on lib/supercars2 (with damage and spin-out).
+- 21:47 UTC: Norway first version merged (loop seam 0.68/255). Verdict: composition good, not photoreal: striped aurora, clay-like far peaks, tiny village. Second pass on loc/norway2. Shared faults (headlamp light, NaN past segment end, lane slit, bridge trench, far-ring aliasing, sky fetch, aurora) go to a local worker owning World/road*, terrain*, sky*, Vehicle/lights*, setup-worker.sh.
+- Cloud sessions may decline scope changes sent by message; start a fresh session with a full brief for second passes.
