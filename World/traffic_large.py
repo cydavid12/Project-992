@@ -1,8 +1,9 @@
-"""Buses, coaches, trucks and ploughs (w27). numpy only. All original, unbranded."""
+"""Buses, coaches, trucks and ploughs (traffic2). numpy only. All original, unbranded."""
 import itertools
 import numpy as np
-from traffic_geo import Mesh, grid, blob, tube, rot, unit, smoothstep, rounded, side_field, front_field, fix_out
-from traffic_cars import arches, lamp, occupant, plate, wheel, _slab
+from traffic_geo import Mesh, grid, blob, tube, rot, unit, smoothstep, rounded, side_field, front_field, fix_out, lathe
+from traffic_shell import CarBody, Skin
+from traffic_parts import arches, lamp, strip, occupant, plate, wheel, pane, grille, wipers, _slab, _out
 
 STEP = {0: .10, 1: .24, 2: .42}
 
@@ -108,158 +109,198 @@ def rect(a, b, z0, z1, r=.05):
     return rounded([(a, z0), (b, z0), (b, z1), (a, z1)], r)
 
 
-def window(sh, field, glass="Glass", frit=.03, seal=.012):
-    """Bonded window: rubber seal, black border, pane set slightly inboard."""
-    m = sh.mesh
-    if sh.lod == 2:
-        m.M[field(m.centres()) < 0] = "GlassDark"
-        return
-    m.paint(lambda P: field(P) - seal, "Rubber")
-    m.paint(field, "Frit")
-    k = m.cut(lambda P: field(P) + frit)
-    m.M[k] = glass
-    if sh.lod == 0:
-        m.recess(k, lambda V, N: -N * .006, "Rubber")
+def undertray(sh, z, mat="Under"):
+    m = sh.mesh; m.M[(m.fnormals()[:, 2] < -.7) & (m.centres()[:, 2] < z)] = mat
 
 
-def lamps(sh, tail, head=(), z_marker=None):
-    for poly, bits in head:
-        lamp(sh, np.asarray(poly, float), "nose", bits, depth=.06)
-    for poly, bits in tail:
-        lamp(sh, np.asarray(poly, float), "tail", bits, lens="LensRed", depth=.03)
-    if z_marker and sh.lod < 2:
-        for s in (1, -1):
-            sh.mesh.add(blob((s * (sh.s["W"] / 2 - .22), sh.y0 - .004, z_marker), (.055, .012, .018), "Tail", 3, (6, 12)))
-            for y in np.arange(sh.y0 + 1.6, sh.y1 - 1.5, 2.6):
-                sh.mesh.add(blob((s * (sh.s["W"] / 2 + .002), y, .92), (.010, .05, .018), "Marker", 3, (6, 12)))
+def side_glass(sh, field, glass="GlassTint", frit=.030):
+    """Flush bonded side pane with a black border."""
+    pane(sh, field, glass, frit, .006, "Rubber")
 
 
-def big_mirror(sh, y, z, x, reach=.26, h=.20):
-    n = {0: (14, 22), 1: (8, 12), 2: (5, 8)}[sh.lod]
+def mirrors(sh, y, z, x, reach=.24, h=.20, hang=False):
+    """Coach or truck mirrors: a deep housing with main and wide-angle glass on a bent arm."""
+    n = {0: (18, 30), 1: (8, 12), 2: (5, 8)}[sh.lod]; m = sh.mesh
     for s in (1, -1):
-        c = np.array([s * (x + reach), y + .10, z])
-        sh.mesh.add(blob(c, (.115, .065, h), "Trim", 4, n, e2=5), tube([(s * (x - .04), y - .05, z + h * 1.1), (s * (x + reach * .6), y + .1, z + h * 1.18), c + [0, 0, h * .8]], .018, "Trim", 8, k=10))
+        c = np.array([s * (x + reach), y + (.06 if not hang else .36), z]); b = blob((0, 0, 0), (.125, .075, h), "TrimGloss", 3.2, n, e2=5); f = b.V[:, 1] < 0; b.V[f, 1] *= .35; b.N = unit(b.N * np.where(f, 1 / .35, 1)[:, None] ** np.array([0, 1, 0]))
+        m.add(b.moved(c, rot("z", s * .12)))
+        top = np.array([s * (x - .03), y - (.05 if not hang else -.02), z + h * (1.05 if not hang else 1.35)])
+        m.add(tube([top, [s * (x + reach * .55), y + .05, z + h * (1.22 if not hang else 1.55)], c + [0, 0, h * .85]], .020, "Trim", 8, k=12))
+        if not hang:
+            m.add(tube([(s * (x - .03), y - .04, z - h * .9), c + [0, 0, -h * .7]], .014, "Trim", 6))
         if sh.lod < 2:
-            sh.mesh.add(_slab(.092, h * .86, .003, "Mirror").moved(c + [0, -.066, 0], rot("z", np.pi)))
+            for dz, hh in ((h * .26, h * .58), (-h * .62, h * .24)):
+                m.add(_slab(.100, hh, .003, "Mirror").moved(c + [0, -.028, dz], rot("z", np.pi + s * .12)))
 
 
 def seats(sh, y0, y1, floor, pitch=.80, people=.35, seed=1, w=.44):
-    """Rows of seats with a few seated passengers."""
-    m, r, W = sh.mesh, np.random.default_rng(seed), sh.s["W"] / 2
-    q = (8, 12) if sh.lod == 0 else (5, 8)
+    """Rows of seats with some passengers."""
+    m, r, W = sh.mesh, np.random.default_rng(seed), sh.s["W"] / 2; q = (8, 14) if sh.lod == 0 else (5, 8)
     for y in np.arange(y0, y1, pitch):
-        for x in (W - .33, W - .80, -W + .33, -W + .80):
-            m.add(blob((x, y, floor + .42), (.21, .21, .07), "Seat", 4, q), blob((x, y - .22, floor + .80), (.21, .05, .38), "Seat", 4, q, R=rot("x", .16)))
+        for x in (W - .36, W - .82, -W + .36, -W + .82):
+            m.add(blob((x, y, floor + .42), (.21, .21, .06), "SeatBus", 4, q), blob((x, y - .22, floor + .82), (.205, .045, .38), "SeatBus", 4, q, R=rot("x", .16)))
+            if sh.lod == 0:
+                m.add(tube([(x - .15, y - .30, floor + 1.18), (x, y - .30, floor + 1.225), (x + .15, y - .30, floor + 1.18)], .012, "Chrome2", 6, k=8))
             if r.random() < people:
-                m.add(occupant((x, y, floor + .52), 1, cloth=r.choice(["Cloth", "ClothDark"])).moved())
+                m.add(occupant((x, y + .02, floor + .54), sh.lod, cloth=str(r.choice(["Cloth", "ClothDark", "Cloth2", "Cloth3"]))))
 
 
-def undertray(sh, z, mat="Under"):
-    m = sh.mesh
-    m.M[(m.fnormals()[:, 2] < -.7) & (m.centres()[:, 2] < z)] = mat
+def marker(sh, x, y, z, mat, r=(.012, .045, .016)):
+    sh.mesh.add(blob((x, y, z), r, mat, 3.5, (6, 12)))
 
 
-def bus(lod=0, coach=False):
-    """12 m low-floor city bus, or a high-floor touring coach. Doors on the right (+X)."""
-    H, floor = (3.62, 1.20) if coach else (3.05, .38)
-    L, WB, fo = 12.0, 6.0 if coach else 5.9, 2.75
-    R = .50
-    s = dict(L=L, W=2.55, H=H, WB=WB, R=R, tw=.30, y1=WB + fo, y0=WB + fo - L, z0=.30, z1=H, r_top=.16 if not coach else .24, r_nose=.20, r_tail=.09,
-             arches=[(0, R, .60, .0), (WB, R, .60, .0)], arch_in=.62, twin=(True, False),
-             nose=dict(plan=.16, prof=[(.3, .05), (.9, .0), (1.2, .02), (H, .34 if not coach else .62)], reach=1.1), tail=dict(plan=.05, prof=[(.3, .04), (.9, 0), (H, .07)], reach=.6))
-    sh = Body(s, lod); m = sh.mesh
-    y0, y1 = s["y0"], s["y1"]
-    m.paint(lambda P: P[:, 2] - .47, "Trim", only=("Paint",))
-    if lod < 2:
-        m.paint(side_field(rect(y0 + .06, y1 - .9, .98 if not coach else 1.55, 1.01 if not coach else 1.58, .01), .6), "Chrome", only=("Paint",))
-    zl, zh = (1.10, 2.42) if not coach else (1.72, 2.98)
-    # side windows; the kerb side leaves room for two doors
-    doors = [(y1 - 1.62, y1 - .42), (2.35, 3.60)] if not coach else [(y1 - 1.45, y1 - .55)]
-    edges = np.linspace(y0 + .55, y1 - 1.72, 8 if not coach else 7)
-    for a, b in zip(edges[:-1], edges[1:]):
-        for sd in (1, -1):
-            if sd == 1 and any(a < d1 + .03 and b > d0 - .03 for d0, d1 in doors):
-                seg = [(a, min(b, doors[-1][0] - .05)), (max(a, doors[-1][1] + .05), b)] if not coach else [(a, b)]
-                seg = [q for q in seg if q[1] - q[0] > .35]
-            else:
-                seg = [(a, b)]
-            for q0, q1 in seg:
-                window(sh, side_field(rect(q0 + .015, q1 - .015, zl, zh, .06), .6, side=sd), "GlassTint" if not coach else "GlassDark", .035)
-    window(sh, side_field(rect(y1 - 1.62, y1 - .62, zl + .02, zh - .1, .08), .6, side=-1), "Glass", .03)
-    for d0, d1 in doors:
-        mid = (d0 + d1) / 2
-        for a, b in ((d0, mid), (mid, d1)):
-            window(sh, side_field(rect(a + .035, b - .035, .56, 2.38, .06), .6, side=1), "Glass", .035)
+def bus(lod=0, coach=False, ski=False):
+    """12 m low-floor city bus, or a high-floor touring coach, or the same coach fitted for a ski resort. Doors on the right (+X)."""
+    H, floor = (3.62, 1.20) if coach else (3.05, .38); L, WB, fo, R = 12.0, 6.0 if coach else 5.9, 2.75, .50; y1, y0 = WB + fo, WB + fo - L
+    s = dict(L=L, W=2.55, H=H, WB=WB, R=R, tw=.30, y1=y1, y0=y0, spine=(1.55, .9, 1.1), twin=(True, False), arches=[(0, R, .585, .0), (WB, R, .585, .0)], arch_in=.62, gather=.16, snap=(),
+             pw=1.275, zu=H - (.95 if coach else .75), tumble=.10 if coach else .06, zl=.8, kick=0., tuck=.25, tuck_z=.10, zt=[(y0, H - .03), (y0 + .8, H), (y1 - 1.6, H), (y1, H - (.10 if coach else .04))], crown=.05, k_top=.30 if coach else .20, floor=.29,
+             nose=[(.2, .07), (.34, .02), (.50, .0), (.85, .0), (1.05, .015), (1.5, .06), (2.4, .22 if coach else .10), (3.0, .42 if coach else .19), (3.6, .75)], nose_plan=(.055, .150, 6), k_nose=.22, tail=[(.2, .05), (.5, .0), (1.2, .0), (2.4, .03), (H, .13)], tail_plan=(.02, .05, 7), k_tail=.13)
+    sh = Skin(s, CarBody(s), lod); m = sh.mesh; W = 1.275
+    m.paint(lambda P: P[:, 2] - .43, "Trim", only=("Paint",))
+    zl, zh = (1.08, 2.46) if not coach else (1.70, 3.02); doors = [(y1 - 1.62, y1 - .46), (2.35, 3.60)] if not coach else [(y1 - 1.42, y1 - .54)]
+    # one long band of dark glazing per side; the panes are only separated by thin joints
+    d0 = doors[0][0] - .06; band = {1: [(y0 + .45, d0)] if coach else [(y0 + .45, doors[1][0] - .07), (doors[1][1] + .07, d0)], -1: [(y0 + .45, y1 - 1.60)]}
+    if lod < 2 and not coach:
+        m.paint(side_field(rect(y0 - .2, y1 - .7, .92, .965, .001), .6), "Accent", only=("Paint",)); m.paint(side_field(rounded([(y0 - .2, .50), (y0 + 3.2, .50), (y0 + 4.6, .90), (y0 - .2, .90)], [0, .1, .1, 0]), .6), "Accent", only=("Paint",))
+    if lod < 2 and coach:
+        for i in range(3):                                   # sweeping stripes
+            a = y0 + 1.2 + i * .75; m.paint(side_field(np.array([(a, .44), (a + .42, .44), (a + 1.75, 1.62), (a + 1.33, 1.62)]), .6), "Accent", only=("Paint",))
+    for sd, segs in band.items():
+        for a, b in segs:
+            f = side_field(rect(a, b, zl, zh, .07), .6, side=sd)
+            if lod == 2:
+                pane(sh, f); continue
+            m.paint(f, "TrimGloss", only=("Paint", "Accent")); n = max(1, int(round((b - a) / 1.48))); e = np.linspace(a + .02, b - .02, n + 1)
+            for p, q in zip(e[:-1], e[1:]):
+                pane(sh, side_field(rect(p + .018, q - .018, zl + .035, zh - .035, .055), .6, side=sd), "GlassTint" if not coach else "GlassDark2", .012, .0, only=("TrimGloss",))
+                if lod == 0 and not coach:                   # opening top light
+                    m.groove(side_field(rect(p + .02, q - .02, zh - .36, zh - .345, .001), .6, side=sd), .003, .004, only=("Glass", "GlassTint"))
+    side_glass(sh, side_field(rounded([(y1 - 1.54, zl + (.02 if not coach else -.25)), (y1 - .50, zl - (.06 if not coach else .35)), (y1 - .62, zh - .12), (y1 - 1.54, zh - .10)], .08), .6, side=-1), "Glass")
+    for a0, b0 in doors:
+        mid = (a0 + b0) / 2; top = 2.40
+        for a, b in ((a0, mid), (mid, b0)) if not coach else ((a0, b0),):
+            side_glass(sh, side_field(rect(a + .030, b - .030, .50, top, .06), .6, side=1), "Glass", .030)
+            if lod < 2:
+                for z in (.95, 1.55):
+                    P, N = sh.side(np.array([a + .10, b - .10]), np.array([z, z])); m.add(tube(P - N * .06, .016, "Tape" if not coach else "Chrome", 7))
         if lod == 0:
-            m.groove(side_field(rect(d0, d1, .40, 2.50, .05), .6, side=1), .005, .014)
-            m.groove(side_field(rect(mid - .003, mid + .003, .42, 2.48, .001), .6, side=1), .003, .012)
-    # windscreen, destination box
-    zt = 2.46 if not coach else 3.05
-    scr = front_field(rounded([(-.2, 1.02), (1.16, 1.02), (1.15, zt), (-.2, zt)], [0, .12, .12, 0], 8), ymin=y1 - .95)
-    window(sh, scr, "Glass", .05)
-    d = front_field(rect(-.95, .95, 2.56, 2.86, .05), ymin=y1 - .95) if not coach else front_field(rect(-.62, .62, 3.10, 3.28, .04), ymin=y1 - 1.1)
-    m.paint(d, "Frit"); k = m.cut(lambda P: d(P) + .035); m.M[k] = "Led"
-    window(sh, front_field(rect(-.95, .95, 1.55 if not coach else 2.1, 2.4 if not coach else 2.95, .08), ymax=y0 + .4), "GlassDark", .04)
-    if lod == 0:
-        for q in ([(.98, .50), (.98, 1.42)], ):
-            m.groove(front_field(rect(-.98, .98, .55, 1.42, .06), ymax=y0 + .4), .004, .010, only=("Paint",))
-        m.groove(front_field(rect(-.80, .80, .56, .92, .05), ymin=y1 - .6), .004, .010, only=("Paint",))
-        for a in np.arange(y0 + .7, y1 - 1.9, 1.35):       # skirt flaps
-            m.groove(side_field(rect(a, a + 1.33, .50, .93, .02), .6), .003, .009, only=("Paint",))
-        m.paint(front_field(rounded([(-.6, 1.08), (.6, 1.08), (.6, 1.36), (-.6, 1.36)], .03), ymax=y0 + .4), "Mesh", only=("Paint",))
-    lamps(sh, [([(1.05, .72), (1.21, .72), (1.21, 1.42), (1.05, 1.42)], [("Tail", rect(1.08, 1.18, .76, .92, .02)), ("Brake", rect(1.08, 1.18, .95, 1.08, .02)), ("Turn", rect(1.08, 1.18, 1.11, 1.24, .02)), ("Reverse", rect(1.08, 1.18, 1.27, 1.38, .02))])],
-          [([(.78, .62), (1.22, .60), (1.36, .70), (1.34, .84), (.82, .82)], [("Drl", .008, .024), ("Head", rect(.88, .98, .67, .77, .045)), ("Head", rect(1.02, 1.12, .67, .77, .045)), ("Turn", rect(1.17, 1.28, .70, .76, .02))])], H - .16)
-    arches(sh); undertray(sh, .36)
-    plate(sh, .52, "tail"); plate(sh, .44, "nose")
+            m.groove(side_field(rect(a0, b0, .36, top + .10, .05), .6, side=1), .005, .014)
+            if not coach:
+                m.groove(side_field(rect(mid - .003, mid + .003, .40, top + .06, .001), .6, side=1), .003, .012)
+    # front: windscreen under a black mask, destination box behind the same glass
+    zt = 2.52 if not coach else 3.02; zb = 1.00 if not coach else 1.12
+    mask = front_field(rounded([(-.2, zb - .04), (1.12, zb - .04), (1.20, zb + .3), (1.17, zt + .42), (-.2, zt + .46)], [0, .14, .1, .16, 0], 8), ymin=y1 - 1.15)
     if lod < 2:
-        big_mirror(sh, y1 - .35, 2.25 if not coach else 2.6, 1.18, .22, .19)
-        boxes(m, [((0, y0 + 5.6, floor), (1.2, 5.4, .02), "Dash"), ((0, y1 - .62, .95 + (floor - .38) * .5), (1.05, .20, .16), "Dash")])
-        fl = floor + .02
-        seats(sh, y0 + 1.1, y1 - 3.0, fl, .82, .30, 5)
-        m.add(occupant((-.68, y1 - 1.45, fl + .62), 1, hands=np.array([-.68, y1 - 1.05, fl + 1.0])), box((-.68, y1 - 1.68, fl + .7), (.24, .06, .48), "Seat"))
-        for x in (-.62, .62):                                # ceiling light strips and grab rails
-            boxes(m, [((x, y0 + 5.6, H - .22), (.05, 5.0, .012), "Interior")])
-            m.add(tube([(x * .75, y0 + 1.2, H - .55), (x * .75, y1 - 2.2, H - .55)], .016, "Chrome", 6))
-        if not coach:
-            for y in (2.2, 3.8, y1 - 2.0, .4, -1.4):
-                m.add(tube([(.42, y, fl), (.42, y, H - .3)], .017, "Chrome", 6))
-        boxes(m, [((0, 1.0 if not coach else 2.5, H + .10), (.82, 1.05, .11), "Paint", .05), ((0, y0 + 1.9, H + .07), (.85, .7, .08), "Trim", .04)])
-        for x0, x1 in ((-1.0, -.15), (-.05, .85)):
-            c = [(x0 + (x1 - x0) * t, y1 + .010 - .16 * (abs(x0 + (x1 - x0) * t) / 1.275) ** 2.6 - .02 * (.05 + .1 * t), 1.06 + .16 * t) for t in np.linspace(0, 1, 5)]
-            m.add(tube(c, .010, "Trim", 6, k=10))
+        m.paint(mask, "TrimGloss", only=("Paint",)); pane(sh, front_field(rounded([(-.2, zb), (1.10, zb), (1.155, zb + .3), (1.13, zt), (-.2, zt)], [0, .12, .1, .10, 0], 8), ymin=y1 - 1.15), "Glass", .030, .0, only=("TrimGloss",))
+        d = front_field(rect(-.98, .98, zt + .06, zt + .34, .04) if not coach else rect(-.62, .62, zt + .08, zt + .27, .03), ymin=y1 - 1.3); k = m.cut(d) & np.isin(m.M, ("TrimGloss", "Paint")); m.M[k] = "Led"
+    else:
+        pane(sh, mask)
+    if not coach and lod < 2:                                # kerb-side destination panel
+        k = m.cut(side_field(rect(d0 - 1.05, d0 - .08, zh - .30, zh - .10, .02), .6, side=1)) & np.isin(m.M, ("GlassTint", "Frit", "TrimGloss")); m.M[k] = "TrimGloss"
+    pane(sh, front_field(rect(-1.0, 1.0, 1.62 if not coach else 2.15, 2.42 if not coach else 2.98, .10), ymax=y0 + .5), "GlassDark", .04, .006, "Rubber")
+    if lod == 0:
+        g = dict(w=.004, depth=.010, only=("Paint", "Accent", "Trim")); m.groove(front_field(rect(-.98, .98, .55, 1.48, .06), ymax=y0 + .5), **g); m.groove(front_field(rect(-.74, .74, .48, .90, .05), ymin=y1 - .6), **g)
+        m.groove(side_field(rect(y0 - 1, y1 + 1, -1, .985 if not coach else 1.60, .001), .6), .003, .006, only=("Paint", "Accent"))
+        for a in np.arange(y0 + .7, y1 - 1.9, 1.35):
+            m.groove(side_field(rect(a, a + 1.33, .46, .93 if not coach else 1.52, .03), .6), .003, .009, only=("Paint", "Accent", "Trim"))
+            if coach:
+                m.add(blob((W + .002, a + .66, .62), (.010, .055, .018), "Trim", 4, (6, 10)).both())
+        for z in np.arange(1.02, 1.42, .05):                 # engine grille louvres
+            strip(sh, [(-.62, z), (.62, z)], .012, "Trim", "tail", -.004)
+    if lod < 2:
+        grille(sh, rounded([(-.6, .50), (.52, .50), (.48, .66), (-.6, .66)], .03), bars=(.036, .4, 0), depth=.05)
+    lamp(sh, rounded([(1.00, .72), (1.22, .72), (1.22, 1.46), (1.00, 1.46)], .05), "tail", depth=.04, zones=[("Brake", rect(1.04, 1.18, 1.02, 1.16, .03)), ("Turn", rect(1.04, 1.18, 1.22, 1.32, .03)), ("Reverse", rect(1.04, 1.18, .88, .97, .03))],
+         guides=[("Tail", [(1.03, 1.42), (1.11, 1.43), (1.19, 1.42)], .010), ("Tail", [(1.03, .76), (1.11, .75), (1.19, .76)], .010), ("Tail", [(1.195, 1.40), (1.195, .78)], .008)])
+    lamp(sh, rounded([(.70, .60), (1.18, .56), (1.40, .66), (1.42, .86), (1.10, .84), (.76, .74)], [.04, .08, .08, .06, .1, .05]), "nose", depth=.07, units=[(.88, .670, .045, "Head"), (1.03, .690, .045, "Head"), (1.17, .710, .034, "Head2")],
+         guides=[("Drl", [(.77, .715), (.95, .775), (1.15, .810), (1.36, .830)], .008), ("Turn", [(1.28, .66), (1.35, .72), (1.36, .78)], .009)])
+    arches(sh); undertray(sh, .36); plate(sh, .56, "tail"); plate(sh, .42, "nose")
+    if lod == 2:
+        return sh
+    for x in (-.95, -.32, .32, .95):                         # clearance lamps
+        p = sh.top(abs(x), y0 + .14)[0][0]; marker(sh, x, p[1], p[2] + .008, "Tail", (.045, .018, .014)); p = sh.top(abs(x), y1 - .62)[0][0]; marker(sh, x, p[1], p[2] + .010, "Marker", (.045, .018, .014))
+    for y in np.arange(y0 + 1.6, y1 - 1.5, 2.6):
+        for sd in (1, -1):
+            marker(sh, sd * (W + .001), y, .80, "Marker")
+    mirrors(sh, y1 - .28 if not coach else y1 - .42, 2.10 if not coach else 2.42, 1.22, .22, .20, hang=coach); wipers(sh, y1 - .05, sweep=((1.0, .10), (-.05, -.98)), kw=.10) if False else None
+    for x0, x1 in ((1.02, .08), (-.02, -.98)):
+        t = np.linspace(0, 1, 11); x = x0 + (x1 - x0) * t; P, N = sh.front(np.abs(x), zb + .10 + .13 * t); P[:, 0] = x; m.add(tube(P + N * .012, .008, "Trim", 6)); Q, M_ = sh.front(np.abs(np.array([x0 * .6 + x1 * .4, (x0 + x1) / 2])), np.array([zb - .01, zb + .165])); Q[:, 0] = [x0 * .6 + x1 * .4, (x0 + x1) / 2]; m.add(tube(Q + M_ * .022, .010, "Trim", 6))
+    boxes(m, [((0, (y0 + y1) / 2 - .4, floor), (1.17, L / 2 - .7, .02), "Dash"), ((0, y1 - .70, .92 + (floor - .38) * .55), (1.02, .22, .16), "Dash", .05)]); fl = floor + .02
+    seats(sh, y0 + 1.1, y1 - 3.0, fl, .82, .34, 5); dx = -.68
+    m.add(occupant((dx, y1 - 1.45, fl + .62), sh.lod, hands=np.array([dx, y1 - 1.05, fl + 1.0]), cloth="Cloth"), box((dx, y1 - 1.72, fl + .72), (.24, .06, .50), "Seat", .05), blob((dx, y1 - 1.42, fl + .46), (.24, .24, .08), "Seat", 4, (8, 14)))
+    ring = [np.array([dx, y1 - 1.02, fl + .98]) + rot("x", -.95) @ np.array([.23 * np.cos(a), 0, .23 * np.sin(a)]) for a in np.linspace(0, 2 * np.pi, 28, endpoint=False)]; m.add(tube(ring, .016, "Trim", 8, closed=True))
+    for x in (-.62, .62):                                    # ceiling light strips and grab rails
+        boxes(m, [((x, y0 + 5.6, H - .24), (.05, 5.0, .012), "Interior")]); m.add(tube([(x * .75, y0 + 1.2, H - .55), (x * .75, y1 - 2.2, H - .55)], .016, "Chrome", 6))
+    if not coach:
+        for y in (2.2, 3.8, y1 - 2.0, .4, -1.4):
+            m.add(tube([(.42, y, fl), (.42, y, H - .3)], .017, "Tape", 6))
+    if not coach:
+        boxes(m, [((0, 1.2, H + .10), (.86, 1.45, .13), "Paint", .07), ((0, y0 + 1.6, H + .07), (.88, .95, .10), "Paint", .06), ((0, 4.6, H + .05), (.45, .45, .06), "Trim", .04)]); boxes(m, [((x, y, H + .235), (.24, .24, .010), "Mesh", .004) for x in (-.4, .4) for y in (.6, 1.8)])
+    else:
+        boxes(m, [((0, 2.5, H + .06), (.80, 1.05, .10), "Paint", .07)]); boxes(m, [((0, .2, H + .02), (.36, .36, .04), "Trim", .03)])
+    if ski:
+        _ski_fit(sh, y0, y1, H)
     return sh
+
+
+def _ski_fit(sh, y0, y1, H):
+    """Resort coach: ski box on the tail, skis standing in it, roof box and snow on the roof edges."""
+    m = sh.mesh; r = np.random.default_rng(4); y = y0 - .22
+    boxes(m, [((0, y0 - .20, .74), (1.02, .22, .035), "Alu", .01), ((0, y0 - .39, .98), (1.02, .014, .22), "Accent", .008), *[((s * 1.02, y0 - .20, .98), (.014, .20, .22), "Accent", .008) for s in (1, -1)], *[((0, y0 - .06, z), (.95, .012, .02), "Alu", .005) for z in (1.35, 1.75)]])
+    for i, x in enumerate(np.linspace(-.92, .92, 15)):
+        if r.random() < .15:
+            continue
+        h = r.uniform(1.62, 1.86); yy = y + r.uniform(-.06, .06); mat = ("Trim", "Accent", "Cargo", "Cloth3", "Tape", "Cloth")[int(r.integers(6))]; a = r.normal(0, .025)
+        for d in (0., .018):                                 # a pair of skis: flat sole, shovel bent forward
+            z = np.linspace(.76, .76 + h, 12); b = .09 * np.clip((z - z[-1] + .20) / .20, 0, 1) ** 2; m.add(tube(np.stack([x + a * (z - .76), yy + d * 1.0 + (b if d else -b), z], 1), [.045] * 11 + [.028], mat, 8, flat=1., e=2.4).moved() if False else _ski(x, yy + d, a, h, mat, 1 if d else -1))
+        m.add(tube([(x + .055, yy + .05, .78), (x + .055 + a, yy + .05, 2.02)], .007, "Alu", 5))
+    boxes(m, [((0, 5.2, H + .10), (.62, .95, .14), "Trim", .08)])
+
+
+def _ski(x, y, a, h, mat, side):
+    z = np.linspace(0, h, 14); w = np.interp(z / h, [0, .05, .5, .93, 1], [.030, .050, .034, .055, .012]); b = .085 * np.clip((z / h - .88) / .12, 0, 1) ** 2 * side
+    G = np.stack([np.stack([x + a * z + sx * w, y + b + sy * .006, .76 + z], 1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 1); g = grid(G, mat, closed_v=True); c = np.stack([x + a * z, y + b, .76 + z], 1)
+    n = g.fnormals(); q = g.V[g.F]; fn = unit(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])); cc = q.mean(1); o = np.stack([np.interp(cc[:, 2], c[:, 2], c[:, i]) for i in (0, 1)], 1); bad = ((cc[:, :2] - o) * fn[:, :2]).sum(1) < 0; fn[bad] *= -1; q[bad] = q[bad][:, ::-1]
+    return Mesh(q.reshape(-1, 3), np.repeat(fn, 3, 0), np.arange(3 * len(q)).reshape(-1, 3), g.M)
 
 
 def _cab(lod, y1, W=2.30, H=2.62, WB=4.4, deep=1.95, z0=.62):
-    """Forward-control truck cab, floor at z0."""
-    R = .46
-    s = dict(W=W, H=H, WB=WB, R=R, tw=.27, y1=y1, y0=y1 - deep, z0=z0, z1=H, r_top=.15, r_nose=.18, r_tail=.05, arches=[(WB, R, .58, 0.)], arch_in=.5,
-             nose=dict(plan=.13, prof=[(z0, .05), (1.0, .0), (1.45, .02), (H - .3, .30), (H, .42)], reach=.95))
-    sh = Body(s, lod); m = sh.mesh
-    window(sh, front_field(rounded([(-.2, 1.46), (1.06, 1.46), (1.02, H - .32), (-.2, H - .30)], [0, .10, .12, 0], 8), ymin=y1 - .75), "Glass", .045)
-    w = [(y1 - 1.42, 1.50), (y1 - .30, 1.42), (y1 - .52, H - .34), (y1 - 1.42, H - .32)]
-    window(sh, side_field(rounded(w, [.06, .10, .10, .06]), .6), "Glass", .03)
-    f = front_field(rounded([(-.2, 1.12), (.78, 1.12), (.74, 1.34), (-.2, 1.34)], .03), ymin=y1 - .5)
-    m.paint(f, "Mesh")
-    m.paint(front_field(rect(-1.3, 1.3, z0 - .1, .98, .02), ymin=y1 - .8), "Trim", only=("Paint",))
+    """Forward-control truck cab."""
+    R = .46; y0 = y1 - deep
+    s = dict(W=W, H=H, WB=WB, R=R, tw=.27, y1=y1, y0=y0, L=deep, spine=(1.25, .8, .75), arches=[(WB, R, .57, .0)], arch_in=.5, gather=.14, pw=[(y0, W / 2), (y1 - .5, W / 2), (y1, W / 2 - .03)], zu=1.50, tumble=.075, zl=1.0, kick=.006, tuck=.05, tuck_z=.1,
+             zt=[(y0, H), (y1 - .9, H), (y1, H - .10)], crown=.05, k_top=.22, floor=[(y0, z0), (y1 - .75, z0), (y1 - .55, .36), (y1, .34)], nose=[(.3, .06), (.40, .015), (.52, .0), (.82, .0), (.90, .022), (1.32, .035), (1.45, .055), (2.30, .30), (H, .44)], nose_plan=(.05, .125, 5.5), k_nose=.10, tail=0., tail_plan=(.0, .0), k_tail=.06, snap=())
+    sh = Skin(s, CarBody(s), lod); m = sh.mesh; g = dict(w=.0026, depth=.010, only=("Paint", "Trim", "TrimGloss"))
+    if lod < 2:
+        m.paint(front_field(rounded([(-.2, 1.36), (1.10, 1.36), (1.10, 1.55), (1.05, H - .26), (-.2, H - .23)], [0, .05, .05, .12, 0], 8), ymin=y1 - .8), "TrimGloss", only=("Paint",))
+    pane(sh, front_field(rounded([(-.2, 1.44), (1.07, 1.44), (1.02, H - .31), (-.2, H - .28)], [0, .10, .12, 0], 8), ymin=y1 - .8), "Glass", .035, .006, "Rubber")
+    pane(sh, side_field(rounded([(y1 - 1.44, 1.48), (y1 - .24, 1.36), (y1 - .55, H - .33), (y1 - 1.44, H - .31)], [.06, .08, .10, .06]), .6), "Glass", .022, .008, "Rubber")
+    m.paint(front_field(rect(-1.3, 1.3, .2, .86, .02), ymin=y1 - .72), "Trim", only=("Paint",))
+    if lod < 2:
+        grille(sh, rounded([(-.2, 1.00), (.70, 1.00), (.74, 1.25), (-.2, 1.25)], .03), bars=(.052, .42, 0), bar_mat="TrimGloss", depth=.05); grille(sh, rounded([(-.2, .47), (.50, .47), (.46, .62), (-.2, .62)], .03), bars=(.036, .35, 0), depth=.05)
     if lod == 0:
-        m.groove(side_field(rounded([(y1 - 1.50, .98), (y1 - .72, .98), (y1 - .22, 1.30), (y1 - .46, H - .24), (y1 - 1.50, H - .22)], .06), .6), .003, .010, only=("Paint", "Trim"))
-        m.groove(front_field(rounded([(-.2, 1.06), (.96, 1.06), (.98, 1.41), (-.2, 1.41)], .05), ymin=y1 - .5), .003, .009, only=("Paint",))
-        for z in np.arange(1.145, 1.33, .045):
-            m.add(box((0, y1 + .002, z), (.73, .012, .010), "Trim", .004))
-    lamps(sh, [], [([(.66, .74), (1.02, .72), (1.24, .80), (1.22, .94), (.70, .93)], [("Drl", .008, .024), ("Head", rect(.76, .87, .78, .89, .05)), ("Head2", rect(.90, .99, .79, .88, .04)), ("Turn", rect(1.07, 1.18, .82, .90, .02))])])
+        m.groove(side_field(rounded([(y1 - 1.52, .92), (y1 - .74, .92), (y1 - .20, 1.26), (y1 - .47, H - .23), (y1 - 1.52, H - .21)], .06), .6), **g)
+        m.groove(front_field(rounded([(-.2, .955), (.99, .955), (1.01, 1.32), (-.2, 1.32)], .05), ymin=y1 - .5), **g)
+    lamp(sh, rounded([(.62, .600), (1.02, .580), (1.26, .640), (1.27, .800), (1.02, .800), (.66, .770)], [.05, .06, .05, .04, .06, .05]), "nose", depth=.06, units=[(.775, .690, .046, "Head"), (.915, .690, .040, "Head2")], guides=[("Drl", [(.68, .750), (.85, .768), (1.05, .775), (1.22, .770)], .008), ("Turn", [(1.10, .660), (1.16, .690), (1.18, .735)], .009)])
     arches(sh); undertray(sh, z0 + .06)
     if lod < 2:
-        big_mirror(sh, y1 - .42, 1.98, W / 2 - .04, .22, .22)
+        mirrors(sh, y1 - .34, 1.92, W / 2 - .04, .20, .22)
         for s_ in (1, -1):
-            m.add(tube([(s_ * (W / 2 + .012), y1 - 1.36, 1.24), (s_ * (W / 2 + .022), y1 - 1.28, 1.24), (s_ * (W / 2 + .012), y1 - 1.18, 1.24)], .013, "Trim", 6, k=6))
-            boxes(m, [((s_ * (W / 2 - .12), y1 - 1.02, .48), (.13, .22, .03), "Trim"), ((s_ * (W / 2 - .06), y1 - .98, .78), (.10, .22, .03), "Trim")])
-        boxes(m, [((0, y1 - .55, 1.32), (1.0, .22, .10), "Dash"), ((-.52, y1 - 1.48, 1.45), (.24, .07, .42), "Seat"), ((.52, y1 - 1.48, 1.45), (.24, .07, .42), "Seat"), ((0, y1 - 1.62, 1.6), (1.05, .02, .6), "Dash")])
-        m.add(occupant((-.52, y1 - 1.28, 1.12), min(lod, 1), hands=np.array([-.52, y1 - .88, 1.42])))
-        for x0, x1 in ((-.92, -.05), (.02, .88)):
-            m.add(tube([(x0 + (x1 - x0) * t, y1 + .012 - .13 * (abs(x0 + (x1 - x0) * t) / 1.15) ** 2.6 - .03 - .06 * t, 1.49 + .09 * t) for t in np.linspace(0, 1, 5)], .009, "Trim", 6, k=8))
-    plate(sh, .72, "nose")
-    return sh
+            P, N = sh.side(np.array([y1 - 1.40, y1 - 1.32, y1 - 1.18]), 1.20); m.add(tube((P + N * np.array([.004, .028, .024])[:, None]) * [s_, 1, 1], .013, "Trim", 7, k=8))
+            boxes(m, [((s_ * (W / 2 - .06), y1 - .62, .40), (.07, .10, .015), "Alu", .006), ((s_ * (W / 2 - .05), y1 - .60, .66), (.07, .09, .015), "Alu", .006)])
+        boxes(m, [((0, y1 - .62, 1.28), (1.0, .24, .10), "Dash", .06), ((0, y1 - deep + .06, 1.6), (1.05, .02, .75), "Dash")])
+        for x in (-.52, .52):
+            m.add(blob((x, y1 - 1.30, 1.02), (.25, .25, .10), "Seat", 4, (8, 14)), blob((x, y1 - 1.56, 1.46), (.24, .07, .40), "Seat", 4, (8, 14), R=rot("x", .12)))
+        m.add(occupant((-.52, y1 - 1.32, 1.20), lod, hands=np.array([-.52, y1 - .93, 1.48]), cloth="Cloth"))
+        ring = [np.array([-.52, y1 - .90, 1.44]) + rot("x", -.95) @ np.array([.21 * np.cos(a), 0, .21 * np.sin(a)]) for a in np.linspace(0, 2 * np.pi, 24, endpoint=False)]; m.add(tube(ring, .015, "Trim", 7, closed=True))
+        for x0, x1 in ((.92, .05), (-.02, -.88)):
+            t = np.linspace(0, 1, 9); x = x0 + (x1 - x0) * t; P, N = sh.front(np.abs(x), 1.49 + .07 * t); P[:, 0] = x; m.add(tube(P + N * .012, .008, "Trim", 6)); q = np.array([x0 * .7 + x1 * .3, (x0 + x1) / 2]); Q, M_ = sh.front(np.abs(q), np.array([1.40, 1.525])); Q[:, 0] = q; m.add(tube(Q + M_ * .020, .009, "Trim", 6))
+        for x in (-.8, -.28, .28, .8):
+            p = sh.top(abs(x), y1 - .62)[0][0]; marker(sh, x, p[1], p[2] + .010, "Marker", (.042, .018, .014))
+        for s_ in (1, -1):
+            P, _ = sh.side(y1 - .50, 1.12); marker(sh, s_ * P[0, 0], y1 - .50, 1.12, _side_turn(s_), (.012, .030, .014))
+    plate(sh, .42, "nose"); return sh
+
+
+_side_turn = lambda s: "TurnR" if s > 0 else "TurnL"
 
 
 def _chassis(m, y0, y1, W, tanks=True):
@@ -308,6 +349,9 @@ def box_truck(lod=0):
             boxes(m, [((s * .44, y0 - .045, 1.62), (.19, .008, .014), "Alu")])
             m.add(*[box((s * (W / 2 - .05), y0 - .02, z), (.05, .012, .03), "Alu") for z in (1.35, 1.95, 2.55, 3.1)])
             m.add(blob((s * 1.0, y0 - .02, 3.30), (.05, .012, .02), "Tail", 3, (6, 10)))
+    if lod < 2:                                              # trading name on both sides
+        for s in (1, -1):
+            Y, Z = np.meshgrid(np.linspace(y0 + .75, b.y1 - .55, 6), np.linspace(2.05, 2.75, 3), indexing="ij"); P = np.stack([np.full(Y.shape, s * (W / 2 + .004)), Y, Z], -1); N = np.zeros_like(P); N[..., 0] = s; m.add(fix_out(grid(P, "LiveryBox" + ("R" if s > 0 else "L"), N=N)))
     sh.mesh.add(m); _chassis(sh.mesh, y0 + .1, y1 - .8, W)
     sh.y0 = y0; _tail_bar(sh, y0 - .01, .84, W)
     if lod < 2:
@@ -320,14 +364,14 @@ def snowplough(lod=0):
     """Road-service truck: angled front blade, salt hopper, beacons."""
     WB = 4.2; y1, y0 = WB + 1.32, -1.75
     sh = _cab(lod, y1, WB=WB); m = sh.mesh
-    a = np.linspace(-.25, 1.45, 14 if lod < 2 else 6)       # curved mouldboard, throwing to +X
+    a = np.linspace(.02, 1.52, 14 if lod < 2 else 6)         # curved mouldboard, hollow side forward, throwing to +X
     xs = np.linspace(-1.5, 1.5, 16 if lod < 2 else 5)
-    G = np.stack([np.stack([np.full(len(a), x), .62 * np.cos(a) - .62 * 0, .60 - .62 * np.sin(.78 - a)], 1) for x in xs])
-    p = grid(G, "Accent"); q = p.copy(); q.V[:, 1] -= .03; q.N = -q.N
+    G = np.stack([np.stack([np.full(len(a), x), .62 * (1 - np.cos(a)), .08 + .92 * np.sin(a)], 1) for x in xs])
+    p = grid(G, "Accent"); q = p.copy(); q.V[:, 1] -= .025; q.N = -q.N; q.M[:] = "Trim"
     bl = Mesh().add(fix_out(p), fix_out(q))
-    boxes(bl, [((x, .42, .52), (.02, .10, .40), "Trim") for x in np.linspace(-1.3, 1.3, 6)])
-    bl.add(box((0, .60, .06), (1.5, .012, .05), "Trim"))
-    m.add(bl.moved((0, y1 + .30, .02), rot("z", -.38)))
+    boxes(bl, [((x, -.02, .42), (.018, .075, .32), "Trim") for x in np.linspace(-1.3, 1.3, 6)]); boxes(bl, [((0, -.07, .50), (1.35, .05, .06), "Trim"), ((0, .62, 1.0), (1.5, .012, .022), "Trim", .006)])
+    bl.add(box((0, .0, .07), (1.5, .014, .055), "Steel")); boxes(bl, [((s * 1.47, .10, 1.18), (.014, .014, .26), "Tape", .005) for s in (1, -1)]); boxes(bl, [((x, .035, .13), (.05, .012, .05), "Marker", .006) for x in (-1.38, 1.38)])
+    m.add(bl.moved((0, y1 + .42, .0), rot("z", -.38)))
     boxes(m, [((s * .4, y1 + .28, .52), (.05, .40, .05), "Trim") for s in (1, -1)])
     prof = [(.55, .98), (1.08, 1.75), (1.14, 2.35), (1.06, 2.42)]
     hop = grid(np.stack([np.stack([np.concatenate([[x for x, _ in prof], [-x for x, _ in prof[::-1]]]), np.full(8, y), np.concatenate([[z for _, z in prof], [z for _, z in prof[::-1]]])], 1) for y in (y0 + .35, y0 + .36, y1 - 2.15, y1 - 2.14)]), "Accent")
@@ -336,13 +380,16 @@ def snowplough(lod=0):
     boxes(m, [((s * 1.12, y, 2.0), (.03, .03, .40), "Accent") for s in (1, -1) for y in np.arange(y0 + .5, y1 - 2.2, .75)])
     boxes(m, [((0, (y0 + y1) / 2 - .9, 2.42), (1.06, 2.15, .03), "Tarp", .02), ((0, y0 + .30, 1.7), (1.0, .03, .72), "Accent"), ((0, y0 + .05, .72), (.45, .22, .16), "Trim")])
     _chassis(m, y0 + .1, y1 - .8, 2.3); _tail_bar(sh, y0 - .01, .90, 2.3)
+    if lod < 2:                                              # working lamps above the blade
+        for s in (1, -1):
+            P, N = sh.front(.80, 1.40); c = P[0] * [s, 1, 1] + [0, .10, .0]; m.add(tube([c + [0, -.12, -.02], c], .014, "Trim", 7), blob(c + [0, .01, .03], (.085, .055, .060), "Trim", 4, (10, 18)), blob(c + [0, .055, .03], (.070, .018, .046), "Head2", 4, (8, 16)))
     for x in (-.8, .8):
         m.add(blob((x, y1 - .95, 2.70), (.075, .075, .085), "Beacon", 3, (10, 16)), blob((x, y1 - .95, 2.61), (.09, .09, .02), "Trim", 4, (6, 14)))
     sh.s.update(L=y1 - y0 + 1.0, H=2.8, y0=y0, twin=(True, False))
     return sh
 
 
-LARGE = {"city_bus": bus, "coach": lambda lod=0: bus(lod, True), "box_truck": box_truck, "snowplough": snowplough}
+LARGE = {"city_bus": bus, "coach": lambda lod=0: bus(lod, True), "ski_bus": lambda lod=0: bus(lod, True, True), "box_truck": box_truck, "snowplough": snowplough}
 
 
 def truck_wheel(R, w, lod, twin, front):
