@@ -211,3 +211,10 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 21:16 UTC: second quality pass on the weakest shared parts, each on its own cloud machine
 - lib/people2 (World/people*), lib/traffic2 (World/traffic*), lib/buildings2 (World/buildings*), lib/showpieces (new World/showpieces*). Old owners of these files are finished: nobody else edits them.
 - Pipeline worker finished: 16 self-tests pass on Linux; Mac parts never run; blocker: scripts needing PIL cannot run in Blender's Python on the Mac.
+
+## 21:25 UTC
+- Merged: lib/carweather, lib/heroes, lib/tunnels. Swiss Alps first hero viewed: excellent (peaks, forest, snowbanks, light); minor: snow slopes slightly smooth like clay in shade, snowbank sides soft, white car close in tone to snow. Session not finished, so loc/swiss-alps is not merged.
+- For every location's second pass: use tunnel_build.build_link for ALL links (all ten or none) with matching `outside` daylight; CarWeather(...).set(frame) instead of car_wet/spray/beads; cycles.volume_bounces = 2; transparent_max_bounces >= 32 with heroes' smoke.
+- Heroes to redo: holo_fish (flat cut-out), ledge_watcher (mannequin), colossus (blocky), falcon (smear), dragon and glider tiny and faint. Acrobat, whales, orcas, bats, birds usable at distance.
+- Tunnels: thin black slit from road_mesh.py where an oncoming lane closes (swiss-alps link): unowned, fix.
+- Render tool: event kind no longer blocks base tracks. Its events (patch and branch rendering) are NOT built: next package.
