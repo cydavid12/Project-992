@@ -24,5 +24,7 @@ for f in [int(x) for x in a.frames.split(",")]:
     t = time.time(); info = L.frame(f); t1 = time.time()
     if a.check:
         print("SET", f, info, round(t1 - t, 1)); continue
+    if os.environ.get('TIMING'):
+        cy.samples = 1; q = time.time(); bpy.ops.render.render(); print('ONE SAMPLE', round(time.time() - q, 1)); cy.samples = a.samples
     r.filepath = f"{a.out}/{a.clip}_{f:04d}.png"; bpy.ops.render.render(write_still=True)
     print("DONE", f, info, "set", round(t1 - t, 1), "render", round(time.time() - t1, 1), "peak", hwm(), flush=True)

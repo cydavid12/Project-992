@@ -319,6 +319,17 @@ def arches(col, k):
         inst(fronts[v], f"NOC_Arch_{i:02d}", col, (WALL + .95, y, 0), face)
         if v != 1:
             lamps.append((WALL + .3, y, max(.5, H - 1. - R) + min(R, H - 1.5) - .8, v))
+    b = B(); x0, x1 = WALL - .35, WALL + 10.35                    # granite abutment where the iron hands over to brick
+    b.box((x0, y0 - 1.5, -.2), (x1, y0 + .15, H + .3), "NOC_Granite", .04); b.box((x0 - .15, y0 - 1.65, -.2), (x1 + .15, y0 + .1, 1.0), "NOC_Trim", .05); b.box((x0 - .2, y0 - 1.7, H + .1), (x1 + .2, y0 + .2, H + .5), "NOC_Trim", .05)
+    for x in (x0, x1 - 1.6):
+        b.box((x - .12, y0 - 1.72, -.2), (x + 1.72, y0 + .1, H + 1.5), "NOC_Granite", .04); b.box((x - .3, y0 - 1.9, H + 1.5), (x + 1.9, y0 + .2, H + 1.8), "NOC_Trim", .06)
+        b.lathe([(.02, 4.45), (.17, 4.15), (.12, 3.8), (0, 3.78)], "NOC_LampAmber", (x + .8, y0 - 2.0, 0), 8); b.tube([(x + .8, y0 - 1.7, 4.3), (x + .8, y0 - 2., 4.6), (x + .8, y0 - 2., 4.42)], .025, "NOC_IronDark", 6)
+    c = (x0 + x1) / 2; arc = [(c + 2.1 * math.cos(t), 2.7 + 2.1 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]; yy = y0 - 1.52
+    b.add([(c - 2.1, yy, 0), (c + 2.1, yy, 0)] + [(q, yy, z) for q, z in arc], [tuple(range(17))], "NOC_Door")
+    big = [(c + 2.6 * math.cos(t), 2.7 + 2.6 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]
+    b.add([(q, yy - .16, z) for q, z in arc] + [(q, yy - .16, z) for q, z in big] + [(q, yy, z) for q, z in arc] + [(q, yy, z) for q, z in big], [f for i in range(14) for f in ((i, i + 1, 16 + i, 15 + i), (30 + i, 31 + i, i + 1, i), (15 + i, 16 + i, 46 + i, 45 + i))], "NOC_Trim")
+    b.box((c - 1.2, yy - .05, 3.0), (c + 1.2, yy - .02, 4.1), "NOC_WinWarm", 0)
+    b.obj("NOC_Abutment", col)
     b = B(); track_bed(b, 0, 12.4, False); me = b.mesh("NOC_BallastBay")
     for i, y in enumerate(np.arange(622., P + plan.MOUTH_IN - 1, 12.4)):
         inst(me, f"NOC_Ballast_{i:02d}", col, (0, y, .02))
@@ -382,25 +393,25 @@ def town(col, rnd):
     route = [(*off(y, 0.), 0) for y in range(-60, 861, 20)]
     k = buildings.Kit("noc", seed=1902, route=route)
     mix = {"granite_block": 3, "press_building": 2, "rowhouse": 2, "warehouse": 1}
-    k.street([(ROW, 344., 0), (ROW, 560., 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.35)
-    k.street([(ROW, 206., 0), (ROW, 306., 0)], "right", {"granite_block": 2, "press_building": 1, "warehouse": 1}, floors=(4, 6), ground="shop", lit=1.3)
-    k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.3)
+    k.street([(ROW, 344., 0), (ROW, 560., 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
+    k.street([(ROW, 206., 0), (ROW, 306., 0)], "right", {"granite_block": 2, "press_building": 1, "warehouse": 1}, floors=(4, 6), ground="shop", lit=1.5, use="home")
+    k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.5, use="home")
     station(col, (ROW + 1, 694.), buildings.face(ROW + 1, 694., -50, 694.))
-    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2}, floors=(5, 8), lit=1.3)
-    k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.3)
-    k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.35)
+    k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2}, floors=(5, 8), lit=1.5, use="home")
+    k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.5, use="home")
+    k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50.)
     courthouse(col, (-62., 306.), buildings.face(-62., 306., -45., 200.))
     for i in range(9):                                          # second and third rows give the skyline its layers
         for x, h in ((44., (7, 11)), (92., (9, 16))):
             y = 40. + i * 90. + rnd.uniform(-20, 20)
-            k.add(rnd.choice(("granite_block", "press_building", "deco_tower" if h[1] > 12 and i % 3 == 0 else "granite_block")), (x, y, 0), buildings.face(x, y, 0, y - 60), floors=rnd.randint(*h), lod=2, lit=1.3)
+            k.add(rnd.choice(("granite_block", "press_building", "deco_tower" if h[1] > 12 and i % 3 == 0 else "granite_block")), (x, y, 0), buildings.face(x, y, 0, y - 60), floors=rnd.randint(*h), lod=2, lit=1.5, use="home")
     for i in range(24):                                         # far bank
         x, y = -352. - rnd.uniform(0, 14), (i + .5) * P / 24
         st = rnd.choice(("warehouse", "granite_block", "press_building", "granite_block")); kw = dict(floors=rnd.randint(4, 9))
-        k.add(st, (x, y, -.5), buildings.face(x, y, 0, y), lod=2, width=rnd.uniform(24, 32), lit=1.5, **kw)
+        k.add(st, (x, y, -.5), buildings.face(x, y, 0, y), lod=2, width=rnd.uniform(24, 32), lit=1.5, use="home", **kw)
         if i % 3 == 0:
-            k.add(rnd.choice(("press_building", "deco_tower", "granite_block")), (x - 60, y + 12, -.5), buildings.face(x, y, 0, y), lod=3 if i % 2 else 2, floors=rnd.randint(12, 22), lit=1.4)
+            k.add(rnd.choice(("press_building", "deco_tower", "granite_block")), (x - 60, y + 12, -.5), buildings.face(x, y, 0, y), lod=3 if i % 2 else 2, floors=rnd.randint(12, 22), lit=1.5, use="home")
     k.add("clock_tower", (-350., 96., -.5), buildings.face(-350, 96, 0, 96), lod=2, height=46.)
     return k
 
@@ -553,3 +564,17 @@ def station(col, at, yaw, W=58., D=26.):
     for i in range(9):
         _lancet(b, -W / 2 + W * (i + .5) / 9, 0, 3.2, 3.4, 6.2, "NOC_WinWarm", "y", -1)
     return b.obj("NOC_Station", col, (*at, 0), yaw)
+
+
+def awnings(k, rnd):
+    """Canvas over the shop doors of the street under the line. Returns (x, y, side) of each."""
+    out = []
+    for x, s, y0 in ((ROW, 1, 349.), (ROW, 1, 291.), (LEFT, -1, 298.)):
+        y1 = 556. if y0 == 349. else 304. if y0 == 291. else 545.
+        y = y0
+        while y < y1:
+            if rnd.random() < .8:
+                w = rnd.uniform(3.4, 5.); k.part("awning", (x - s * .12, y, 0), buildings.face(x, y, x - s, y), lod=0, w=round(w, 1), d=1.9, z=3.35, drop=.6, stripes=rnd.random() < .4, accent=rnd.choice(((.10, .012, .012), (.02, .06, .04), (.02, .03, .07), (.09, .05, .015))))
+                out.append((x, y, s))
+            y += rnd.uniform(8., 11.)
+    return out

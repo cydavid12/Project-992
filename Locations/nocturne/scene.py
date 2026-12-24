@@ -49,10 +49,9 @@ class Place:
         noc_place.main_road(col["road"]); noc_place.slips(col["road"], self.inner, clip); noc_place.paving(col["road"])
         self.quay = noc_place.quay(col["street"]); noc_place.block(col["line"], self.front)
         bents, bay = noc_place.trestle(col["line"], plan.MOUTH_IN, 622.)
-        k = noc_place.town(col["town"], rnd); arch = noc_place.arches(col["line"], k); k.build(col["town"])
-        shops = [q for q in k.lights() if q["kind"] in ("shop_spill", "fascia") and q["pos"][2] < 6 and 285 < q["pos"][1] < 555 and -20 < q["pos"][0] < 8]
+        k = noc_place.town(col["town"], rnd); arch = noc_place.arches(col["line"], k); shops = noc_place.awnings(k, rnd); k.build(col["town"])
         posts = noc_place.post(col["street"]); noc_place.clutter(col["street"], rnd); noc_place.bridge(col["town"])
-        buildings.set_env(hour=0.6, wet=.85, snow=0., grime=.75, gain=2.4)
+        buildings.set_env(hour=22.4, wet=.85, snow=0., grime=.75, gain=2.4)
         for i, s in enumerate((-1, 1)):
             o = bpy.data.objects.new("NOC_LapCopy%d" % s, None); o.instance_type, o.instance_collection = "COLLECTION", self.lap; o.location.y = s * self.P; sc.collection.objects.link(o)
         # ---- car and camera
@@ -72,12 +71,9 @@ class Place:
             self.traffic.append((lib.spawn(kind, "lead%d" % i, seed=70 + i, lod=(0 if i < 2 else 1) if final else 2, wet=1.), "lead", d_, (tau, gap)))
         self.van = lib.spawn("van", "parked", seed=11, lod=0 if final else 2, wet=1., paint=(.30, .27, .20)); self.traffic.append((self.van, "parked", 0., plan.VAN))
         spots = []
-        for y in np.arange(296., 545., 8.5):
-            for s in (1, -1):
-                if rnd.random() < .62:
-                    x = (noc_place.ROW - rnd.uniform(.7, 1.6)) if s > 0 else (noc_place.LEFT + rnd.uniform(.7, 1.6)); n = 2 if rnd.random() < .35 else 1
-                    for j in range(n):
-                        spots.append((x, y + j * .75 + rnd.uniform(-1, 1) * (n == 1), noc_place.PH, s * math.pi / 2 + rnd.uniform(-.7, .7) + (j * 2.6 if n == 2 else 0)))
+        for x, y, sd in shops:
+            for j in range(rnd.choice((0, 1, 1, 2, 2, 3))):
+                spots.append((x - sd * rnd.uniform(.7, 1.7), y - 1.3 + j * .95 + rnd.uniform(-.2, .2), noc_place.PH, sd * math.pi / 2 + rnd.uniform(-.6, .6) + (2.4 if j == 1 else 0)))
         spots = spots if final else spots[::7]
         poses = ("wait", "phone", "look", "umbrella", "wait", "chat")
         acts = [people.motion.idle_actor(people.variant(300 + 13 * i, season="autumn", umbrella=i % 3 == 0), p[:3], p[3], poses[i % 6], phase0=(i * .37) % 1) for i, p in enumerate(spots)]
@@ -86,6 +82,12 @@ class Place:
         # ---- light
         noc_mats.world(); self.lights(posts, bents, bay, arch, shops, tl, k)
         lighting.brake_glow(body); bpy.data.objects["P992_BrakeGlow"].light_linking.receiver_collection = col["road"]
+        self.accents = []
+        for i, (c, w, size, at_, aim) in enumerate((((1., .70, .42), 55., (.5, .5), (-2.6, -7., 7.6), (0., -.4, .8)), ((1., .70, .42), 45., (.5, .5), (3.4, -5., 6.6), (.3, -.2, .8)),
+                                                   ((.55, .74, 1.), 34., (7., 3.), (0., -8.5, 4.6), (0., -.6, .8)), ((1., .62, .32), 16., (.5, 2.4), (5.4, -2., 1.8), (.9, .2, .7)), ((.7, .85, 1.), 12., (.5, 2.6), (-5.6, -1., 2.2), (-.9, .2, .7)),
+                                                   ((.8, .9, 1.), 20., (.12, .7), (-1.55, -1.9, .30), (-.8, -.2, .12)), ((.8, .9, 1.), 20., (.12, .7), (1.55, -1.9, .30), (.8, -.2, .12)))):
+            o = self.lamp(f"car{i}", "AREA", at_, c, w, size, aim=[b - a for a, b in zip(at_, aim)], parent=self.ego, shape="RECTANGLE"); o.visible_glossy = True
+            o.light_linking.receiver_collection = self.car_only(cars); self.accents.append((o, i, w, at_))
         # ---- weather
         fxs = weather_fx.fxs; whole = d["v"][self.i0::2]
         n = plan.FRAMES if clip == "loop" else 361
@@ -142,33 +144,39 @@ class Place:
         import noc_place as N
         self.lamps = []; warm, amber, cool = (1., .67, .36), (1., .50, .20), (.76, .88, 1.)
         for i, p in enumerate(posts):
-            self.lamp(f"post{i}", "AREA", p, warm, 560., .42, reach=150.)
+            self.lamp(f"post{i}", "AREA", p, warm, 720., .42, reach=150.)
         for i, (y, use) in enumerate(bents):
             if i % 2 == 0:                                       # pendants in the roadway bays
-                self.lamp(f"pend{i}", "AREA", (self.plan.x_road(y) - 1.7, y, 4.85), amber, 150., .34, reach=120.)
+                self.lamp(f"pend{i}", "AREA", (self.plan.x_road(y) - 1.7, y, 4.85), amber, 420., .34, reach=120.)
             if i % 2 == 1:                                       # yard floodlights over the open deck: their light falls through the sleepers in bars
-                self.lamp(f"flood{i}", "SPOT", (N.AX + 1.2, y + bay / 2, 14.5), cool, 5200., .035, aim=(.12, 0, -1), reach=115., cone=105)
+                self.lamp(f"flood{i}", "SPOT", (N.AX + 1.2, y + bay / 2, 14.5), cool, 17000., .03, aim=(.12, 0, -1), reach=115., cone=80)
         for i, p in enumerate(self.quay):
             self.lamp(f"quay{i}", "POINT", p, amber, 26., .13, reach=95.)
         for i, (x, y, z, v) in enumerate(arch):
             self.lamp(f"arch{i}", "AREA", (x, y, z), amber, 34. if v else 70., .25 if v else .5, aim=(-.45, 0, -1), reach=95.)
             if v in (0, 2):
                 self.lamp(f"lock{i}", "AREA", (x - .1, y, 2.1), warm, 26., (2.6, 1.6), aim=(-1, 0, -.25), reach=80., gloss=False, shape="RECTANGLE")
-        shops = sorted(shops, key=lambda q: q["pos"][1]); last = {}
-        for i, q in enumerate(shops):
-            s = q["pos"][0] > 0
-            if q["pos"][1] - last.get(s, -99) > 5.5:             # one lamp a shop is enough
-                last[s] = q["pos"][1]; dx = -1 if s else 1
-                self.lamp(f"shop{i}", "AREA", (q["pos"][0] + dx * .25, q["pos"][1], 2.3), (1., .60, .30), 55., (2.6, 1.7), aim=(dx, 0, -.35), reach=75., gloss=False, shape="RECTANGLE")
+        for i, (x, y, sd) in enumerate(shops):                   # window light under the awning
+            self.lamp(f"shop{i}", "AREA", (x - sd * .3, y, 2.55), (1., .62, .32), 95., (2.8, 1.2), aim=(-sd, 0, -.7), reach=80., gloss=False, shape="RECTANGLE")
+        for u in (.45, 9.75):
+            self.lamp(f"abut{u}", "AREA", (N.WALL + u, 620., 3.7), amber, 110., .3, aim=(0, -.3, -1), reach=140.)
+        self.lamp("towerdoor", "AREA", (9.4, 310., 4.), amber, 120., .3, aim=(-.3, 0, -1), reach=140.)
         for i, (x, y, s) in enumerate(((self.plan.EMB, self.plan.MOUTH_OUT, -1), (0., self.plan.MOUTH_IN, 1))):
             for u in (-1, 1):
                 self.lamp(f"portal{i}{u}", "AREA", (x + u * (N.HALF + .97), y + s * .72, 3.8), amber, 75., .3, aim=(0, s * .3, -1), reach=170.)
-        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 322., 34.), 5200., (1., .80, .56)), ((26., 300., 12.), (13.5, 322., 40.), 2600., (1., .72, .44)), ((-6., 318., 11.), (13.5, 322., 36.), 1800., (.8, .9, 1.)),
+        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 320., 36.), 15000., (1., .80, .56)), ((26., 300., 12.), (13.5, 320., 42.), 9000., (1., .72, .44)), ((-6., 318., 11.), (13.5, 320., 38.), 6000., (.8, .9, 1.)),
                                        ((-50., 268., 4.), (-62., 312., 36.), 11000., (1., .74, .46)), ((-82., 272., 4.), (-68., 312., 50.), 9000., (1., .80, .54)), ((-36., 290., 10.), (-58., 312., 66.), 7000., (1., .70, .42)))):
             o = self.lamp(f"flood_l{i}", "SPOT", p, c, w, .4, aim=[q - r for q, r in zip(a, p)], reach=620., cone=62, gloss=False)
         from mathutils import Matrix
         for i, p in enumerate(train_lamps):
             self.lamp(f"train{i}", "AREA", (p[0], p[1], p[2]), (1., .66, .34), 170., .35, aim=(-1, 0, -.55), parent=self.train)
+
+    def car_only(self, cars):
+        c = self.bpy.data.collections.get("NOC_CarReceivers")
+        if c is None:
+            c = self.bpy.data.collections.new("NOC_CarReceivers")
+            for o in cars: c.objects.link(o)
+        return c
 
     # ------------------------------------------------------------------ per frame
     def film(self, y):
@@ -195,6 +203,12 @@ class Place:
         for o, y, e, reach in self.lamps:
             Y = ahead(y); g = (1. - _s(reach * .72, reach, Y - cy)) * _s(-34., -22., Y - cy) * (not deep)
             o.location.y, o.data.energy, o.hide_render = float(Y), float(e * g), bool(g <= 0)
+        # lamp pools sweep along the car: the two street-lamp reflections run front to back once per 20 m of road
+        y0 = plan.MOUTH_OUT if self.clip == "departure" else 1e9; inn = _s(y0, y0 + 14., ey) if self.clip == "departure" else 1. - _s(plan.MOUTH_IN - 14, plan.MOUTH_IN, ey) if self.clip == "arrival" else 0.
+        for o, i, w, p in self.accents:
+            if i < 2 or i in (3, 4):
+                u = ((ey + (0., 10., 0., 4., 13.)[i]) / 20.) % 1.; o.location.y = p[1] + 7. - 14. * u; w *= .25 + .75 * _s(0., .25, u) * (1. - _s(.7, 1., u))
+            o.data.energy = float(w * (1. - .92 * inn))
         # vehicles
         for v, kind, lane, a in self.traffic:
             def pose(tt):
