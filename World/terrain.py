@@ -380,15 +380,15 @@ class Terrain:
 
         def inside(x, y):
             a, b = g.local(x, y); return np.maximum(np.maximum(a - laps[1] * self.lap, laps[0] * self.lap - a), np.abs(b) - band * .84)
-        tg = lambda x, y, r: np.select([inside(x, y) - r < 1000, inside(x, y) - r < 4000], [32.0, 64.0], 128.0)
+        tg = lambda x, y, r: np.select([inside(x, y) - r < 2500, inside(x, y) - r < 9000], [32.0, 64.0], 128.0)
         root = 128.0; keep = lambda x, y, r: inside(x, y) > -300 - r
         a, b, size, F = adaptive_grid(Frame(), x0, y0, root, int((x1 - x0) // root), int((y1 - y0) // root), tg, 2, keep=keep)
         # Relief finer than a cell cannot be drawn, only aliased: every vertex takes the tent-weighted mean of the land and masks around it.
-        taps = [(i, j, (1 - abs(i)) * (1 - abs(j))) for i in (-.8, -.4, 0, .4, .8) for j in (-.8, -.4, 0, .4, .8)]; tot = sum(k[2] for k in taps)
-        mean = lambda fn: {k: v / tot for k, v in _total(fn(a + i * size, b + j * size, k) for i, j, k in taps).items()}
-        e = mean(lambda x, y, k: {"z": T._eval(x, y)["z"] * k}); q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6
+        taps = [(i, j, (1 - abs(i)) * (1 - abs(j))) for i in (-.6, -.3, 0, .3, .6) for j in (-.6, -.3, 0, .3, .6)]; tot = sum(k[2] for k in taps)
+        near = [T._eval(a + i * size, b + j * size) for i, j, _ in taps]
+        e = {"z": sum(n["z"] * k[2] for n, k in zip(near, taps)) / tot}; q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6
         md = MeshData(np.c_[a, b, e["z"]], F, {}, np.c_[a, b]); nz = md.normals()[:, 2]
-        md.attrs = mean(lambda x, y, k: {n: v * k for n, v in T._masks(x, y, T._eval(x, y), nz).items()})
+        md.attrs = {k: v / tot for k, v in _total({k: v * w for k, v in T._masks(a + i * size, b + j * size, n, nz).items()} for n, (i, j, w) in zip(near, taps)).items()}
         md.faces = [f[(inside(a, b)[f] > -300).any(1)] for f in md.faces]
         ob = md.build(collection, name, terrain_mat.material(self.style), origin)
         for i in range(2):                                            # rides along by exactly one lap per loop
