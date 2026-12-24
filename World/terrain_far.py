@@ -1,12 +1,14 @@
 """Middle and far mountains: any macro Field is eroded again at the scale the eye resolves (about 6 m), snow, scree and plants are laid on the
 result, and it is stored as a view-dependent mesh plus three image maps. numpy only, except material() and build(). See TERRAIN_API.md, section 5."""
-import hashlib, json, os, struct, zlib
+import hashlib, os, struct, zlib
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-from terrain_core import TAU, Drainage, cell_rand, polyline_query, rand2, smooth, upsample
+from terrain_core import TAU, Drainage, rand2, relax, smooth, upsample
 from terrain_mesh import Frame, MeshData, adaptive_grid
 
 VERSION = 1
 F = np.float32
+THREADS = int(os.environ.get("P992_TERRAIN_THREADS", min(4, os.cpu_count() or 1)))
 # cut: strength of new side valleys. gully: relief of ribs and couloirs per metre of their width. crag: metres of broken rock. beds: (thickness, share, dip).
 # steep: general slope of the walls (rise/run). table: height quantile above which summits are planed flat. layer: how plainly thin beds show.
 # rock: slope (rise/run) where bare rock starts and is complete. hold: slope that still holds snow. veg: (upper limit m, band m, density). fan: talus at the foot of walls.
@@ -97,10 +99,10 @@ def spread(t, shape, roll=(0, 0)):
 
 
 # ------------------------------------------------------------------ erosion
-def side_valleys(z, c, sea, trunk, k, steps, seed, steep=9.):
+def side_valleys(z, c, sea, trunk, k, steps, seed):
     """River incision of the slopes between the main valleys. The main valleys (more than `trunk` m2 upstream) stay as the scene shaped them."""
-    cap = steep * (1 + .22 * np.tanh(noise_tile(1024, 1400 / c, seed + 9)))[:z.shape[0], :z.shape[1]].ravel() * 1.12 if max(z.shape) <= 1024 else steep * 1.12 + 0 * z.ravel()
-    rng = np.random.default_rng(seed); out = z <= sea; out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True; fix = out
+    rng = np.random.default_rng(seed); out = z <= sea; rim = np.ones(z.shape, bool); rim[1:-1, 1:-1] = False
+    out |= rim & (z <= np.quantile(z[rim], .12)); fix = out            # only the low parts of the map edge drain, or the edge would be left standing as a wall
     for s in range(steps):
         d = Drainage(z, fix, c, rng)
         if s == 0:
@@ -108,7 +110,7 @@ def side_valleys(z, c, sea, trunk, k, steps, seed, steep=9.):
             d = Drainage(z, fix, c, rng)
         f = k * (d.area / 1e6) ** .5 / (d.dist / 1000); q = z.ravel().copy()
         for lv in d.levels:
-            r = d.rec[lv]; v = (q[lv] + f[lv] * q[r]) / (1 + f[lv]); q[lv] = np.minimum(np.minimum(q[lv], v), q[r] + cap[lv] * d.dist[lv])
+            r = d.rec[lv]; v = (q[lv] + f[lv] * q[r]) / (1 + f[lv]); q[lv] = np.minimum(q[lv], v)
         z = q.reshape(z.shape)
     return z
 
@@ -122,14 +124,19 @@ def ribs(z, c, wls, amp, mask, seed):
         gx, gy = slopes(low(z, max(2, int(wl / 5 / c))), c); s = np.hypot(gx, gy) + F(1e-6); act = np.minimum(s, 1.5) * sst(.18, .55, s) * mask; sx, sy = -gy / s, gx / s
         S = wl * 1.3 / c; m = int(max(ny, nx) / S) + 4; R = np.random.default_rng(seed + o).random((2, m, m)).astype(F) * F(.7) + F(.15); A = np.random.default_rng(seed + 50 + o).random((m, m)).astype(F) * F(.7) + F(.65)
         uy, ux = ((np.arange(n) / S + 1).astype(F) for n in (ny, nx)); jy, jx = uy.astype(int), ux.astype(int); wy, wx = uy - jy, ux - jx
-        for a in range(0, ny, 128):
+
+        def work(a):
             b = slice(a, min(a + 128, ny)); C = np.zeros((b.stop - a, nx), F); Q = C.copy(); W = C + F(1e-6); H = C.copy(); SX, SY = sx[b], sy[b]
+            if not act[b].any():
+                return
             for j in (-1, 0, 1):
                 for i in (-1, 0, 1):
                     e = np.ix_(jy[b] + j, jx + i); px = wx[None] - i - R[0][e]; py = wy[b][:, None] - j - R[1][e]
                     g = np.maximum(0, 1 - (px * px + py * py) * F(1 / 1.35)) ** 3; ph = F(TAU * 1.3) * (px * SX + py * SY); C += g * np.cos(ph); Q += g * np.sin(ph); W += g; H += g * A[e]
             C /= W; Q /= W; M = np.sqrt(C * C + Q * Q) + F(1e-6); tri = 1 - F(2 / np.pi) * np.abs(np.arctan2(Q, C))
             z[b] += F(amp * wl) * act[b] * (H / W) * np.minimum(M * F(1.5), 1) * (F(.6) * tri + F(.4) * C / M)
+        with ThreadPoolExecutor(THREADS) as pool_:
+            list(pool_.map(work, range(0, ny, 128)))
     return z
 
 
@@ -149,7 +156,8 @@ def refine(field, region="alpine", seed=0, texels=4096, sea=None):
         z = z[::f, ::f]; c *= f
     if p["table"]:
         top = np.quantile(z[z > max(sea, z.min()) + 60], p["table"]); top = top + 60 * noise_tile(1024, 3000 / c, seed + 8)[:z.shape[0], :z.shape[1]]; z = np.where(z > top, top + .32 * (z - top), z)
-    z = side_valleys(z, c, sea, 2.5e6, p["cut"], 3, seed, p["steep"])
+    cap = p["steep"] * (1 + .25 * np.tanh(spread(noise_tile(1024, 1400 / c, seed + 9), z.shape))); z = relax(z, c, cap, 70)[0]       # rock falls until the walls stand at their general slope
+    z = side_valleys(z, c, sea, 2.5e6, p["cut"], 3, seed)
     for _ in range(3):                                             # single-cell notches of the flow tree
         z = z * .7 + soft(z.astype(F)) * .3
     # talus: concave feet of walls fill up to an even, gentler fan
