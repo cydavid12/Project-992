@@ -116,3 +116,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 18:20 UTC: car finals2 (front34, rear34, side) accepted and sent; the plate is correct
 - Small rear pass to do before production, because the chase camera always sees the rear: exhaust tips read as thin rings with no pipe depth or metal; PORSCHE lettering is black on black; faint specks on the bumper under the GT3 RS badge and on the door; diffuser strakes barely readable; slight waviness at the ducktail corner.
 - The heavy Blender slot is free now.
+
+## 18:43 UTC
+- w23 roads/tunnels: good base. Fix when first used: road slightly blue; wet road too uniformly glossy (needs dry patches, puddles, tyre tracks); snow has no height; headwall stones look like a flat pattern; kerbs, drains, fans, hood portal and other bridges were never viewed. Tunnels are the render-cost risk (442 s at 800x500, 24 samples, 1 thread).
+- Running: Tokyo pass 2, w24 terrain, car rear pass. Next: one worker for "Motion to 12 s tunnel halves (join at loop frame 720), ROAD_API 130 m, and a first short moving test in Tokyo including interpolation".
