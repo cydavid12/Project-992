@@ -381,7 +381,7 @@ class Library:
         eul = np.stack([np.arctan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)), np.arcsin(np.clip(2 * (w * y - z * x), -1, 1)), np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))], 1)
         variants = P.variant % np.array([SPECIES[s]["variants"] for s in P.species])
         # The full-detail meshes dominate memory; yaw, scale, lean and per-plant colour hide two shapes at close range.
-        tall = np.isin([SPECIES[s]["kind"] for s in P.species], ("conifer", "broadleaf", "palm")) & (L == 0)
+        tall = np.isin([SPECIES[s]["kind"] for s in P.species], ("conifer", "broadleaf", "palm")) & (L >= 0) & (L < 2)
         variants = np.where(tall, variants % self.hero_variants, variants)
         for sp, v, l in sorted(set(zip(P.species.tolist(), variants.tolist(), L.tolist()))):
             if l < 0:

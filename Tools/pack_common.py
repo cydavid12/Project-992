@@ -24,7 +24,11 @@ KINDS = ("loop", "departure", "arrival", "event")
 TUNNEL_KINDS = KINDS[1:3]
 EVENT_KINDS = ("ordinary", "spirited", "rare")
 RARITIES = ("common", "uncommon", "rare", "legendary")
-OCCASIONS = ("halloween", "holidays", "new-year", "meteors", "birthday")
+OCCASIONS = ("halloween", "holidays", "new-year", "new-year-fireworks", "meteors", "solstice", "birthday")
+MOON_PHASES = ("new", "waxing-crescent", "first-quarter", "waxing-gibbous", "full", "waning-gibbous", "last-quarter", "waning-crescent")
+SEASONS = ("spring", "summer", "autumn", "winter")
+CHAIN_HOURS = 36              # EventMemory.chainHours: a follow-up may come the same night or the next day
+SOUND_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 BRANCH_SECONDS = (4, 30)
 WEATHER = {"clear", "overcast", "mist", "rain", "storm", "snow", "dust", "broken-cloud", "heavy-rain", "wet"}
 LIGHT_BANDS = {"day", "golden", "twilight", "night"}
@@ -212,6 +216,36 @@ def event_covered(e, loop_frames):
     return (e["rejoinFrame"] - e["exitFrame"] - 1) % loop_frames + 1
 
 
+def _sky_problem(g):
+    """Moon phases and seasons of an event or of a loop's gate."""
+    for k, known in (("moon", MOON_PHASES), ("seasons", SEASONS)):
+        v = g.get(k) or []
+        if not isinstance(v, list) or any(x not in known for x in v):
+            return f"{k}: unknown value"
+    return None
+
+
+def _extras_problem(e):
+    """Sound cue, chain and secret of an event: the rules of EventSpec.problem."""
+    sound = e.get("sound")
+    if sound is not None:
+        ok = isinstance(sound, dict) and isinstance(sound.get("name"), str) and SOUND_NAME.match(sound["name"])
+        ok = ok and all(_number(sound.get(k, 0)) and 0 <= sound.get(k, 0) <= top for k, top in (("distance", 20000), ("delay", 60)))
+        if not (ok and _number(sound.get("gain", 1)) and 0 < sound.get("gain", 1) <= 2):
+            return "sound needs a plain name, distance 0...20000 m, delay 0...60 s and gain up to 2"
+    within = e.get("requiresWithin")
+    if within is not None and not (_number(within) and 0 < within <= 72):
+        return "requiresWithin is 0...72 hours"
+    for k in ("unlocks", "requires"):
+        if e.get(k) is not None and not (isinstance(e[k], str) and e[k]):
+            return "unlocks and requires must not be empty"
+    if e.get("requires") is not None and e.get("requires") == e.get("unlocks"):
+        return "an event cannot unlock itself"
+    if e.get("secret") is not None and not isinstance(e["secret"], bool):
+        return "secret is true or false"
+    return None
+
+
 def _event_problem(s, loops):
     """Same rules as EventSpec.problem in Sources/P992Core/Events.swift."""
     e = s.get("event")
@@ -239,6 +273,9 @@ def _event_problem(s, loops):
         return "minimumGap must not be negative"
     if e.get("chance") is not None and not (_number(e["chance"]) and 0 < e["chance"] <= 1):
         return "chance must be above 0 and at most 1"
+    problem = _sky_problem(e) or _extras_problem(e)
+    if problem:
+        return problem
     if e["form"] == "branch":
         a, b = e.get("exitFrame"), e.get("rejoinFrame")
         if not all(_whole(x) and 0 <= x < size for x in (a, b)):
@@ -320,6 +357,12 @@ def validate_manifest(m):
             out += [(at + ".event", problem)] if problem else []
         elif s.get("event") is not None:
             out.append((at + ".event", "only for kind event"))
+        gate = s.get("gate")
+        if gate is not None:
+            if s.get("kind") != "loop":
+                out.append((at + ".gate", "only for kind loop"))
+            elif not isinstance(gate, dict) or _sky_problem(gate) or gate.get("occasion", OCCASIONS[0]) not in OCCASIONS:
+                out.append((at + ".gate", "moon, seasons and occasion must be known values"))
         if s.get("stops") and (s.get("kind") != "loop" or not isinstance(s["stops"], list) or len(_stops(s)) != len(s["stops"])
                                or any(not 0 <= q["start"] < q["end"] <= (n if _whole(n) else 0) for q in _stops(s))):
             out.append((at + ".stops", "must lie inside a loop"))

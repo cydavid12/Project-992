@@ -96,7 +96,7 @@ final class SegmentPlayer {
     init(clip: PlaybackTimeline.Clip, segment: Segment, folder: URL, wantSideData: Bool) throws {
         guard let path = segment.media.path else { throw PlayerError.notPlayable }
         self.clip = clip; self.segment = segment
-        sound = segment.layers.motionTrack?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.flatMap(SoundTrack.load)
+        sound = SoundTrack.track(for: segment, folder: folder)
         color = Track(url: try RelativePath.resolve(path, under: folder))
         if wantSideData, let d = segment.layers.depth?.path, let m = segment.layers.vehicleMask?.path,
            let depthURL = try? RelativePath.resolve(d, under: folder), let maskURL = try? RelativePath.resolve(m, under: folder) {

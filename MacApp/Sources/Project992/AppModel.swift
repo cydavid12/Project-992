@@ -18,6 +18,8 @@ struct MenuState: Equatable {
     var hasFastScenes = false
     /// What the event switches cannot show yet.
     var missingEvents: String?
+    /// Events seen so far, per place and in total. Nil while there is nothing to collect.
+    var collection: MenuText.CollectionLines?
 }
 
 /// One controller for the schedule, the players, the sound and every display.
@@ -67,6 +69,15 @@ final class AppModel: NSObject, ObservableObject {
     private var lastSound = 0.0
     private var lastAudible = 0.0
 
+    /// Collection, chains and secrets; a copy lives in the settings file.
+    private var memory = EventMemory()
+    private var lightCue = LightCue()
+    private var cueFrame = LightCue.Frame()
+    private var lastExposure = 1.0
+    private var eventSounds = EventSoundCues()
+    /// One-shots asked for by the launch cue, started with the next sound update.
+    private var startCues: [String] = []
+
     override init() {
         store = CheckpointStore(url: support.state)
         super.init()
@@ -81,6 +92,8 @@ final class AppModel: NSObject, ObservableObject {
         case .rejected: problem = "Settings could not be read and were reset"; needsSave = true
         }
         preferences = saved.preferences
+        memory = saved.eventMemory ?? EventMemory()
+        lightCue.begin(.startup)
         preferences.launchAtLogin = SMAppService.mainApp.status == .enabled
         do { compositor = try Compositor() } catch {
             problem = "This Mac's graphics could not be started"
@@ -88,6 +101,7 @@ final class AppModel: NSObject, ObservableObject {
             return
         }
         loadLibrary()
+        director?.remember(memory)
         observe()
         SystemSignals.update(&conditions)
         rebuildWindows()
@@ -156,6 +170,7 @@ final class AppModel: NSObject, ObservableObject {
         plug.reset()
         save()
         sound?.close(); sound = nil
+        eventSounds.reset(); startCues = []
         director?.restart()
         step(host: CACurrentMediaTime())
         closePlayers()
@@ -163,6 +178,7 @@ final class AppModel: NSObject, ObservableObject {
     }
     @objc private func didWake() {
         asleep = false
+        lightCue.begin(.wake)
         rebuildWindows()
         step(host: CACurrentMediaTime())
     }
@@ -246,6 +262,11 @@ final class AppModel: NSObject, ObservableObject {
         state = director!.tick(wall: Date().addingTimeInterval(host - now), zone: .current, uptime: SystemSignals.uptime(),
                                host: host, active: active)
         if !asleep {
+            // Every event that reaches the screen goes into the collection once; chains and secrets follow from it.
+            if memory.observe(state.eventShowings.map(\.showing), at: Date()) {
+                director?.remember(memory)
+                needsSave = true
+            }
             syncPlayers(host: host, plan: plan)
             draw(host: host, plan: plan)
         }
@@ -340,7 +361,14 @@ final class AppModel: NSObject, ObservableObject {
             return
         }
         // Until the new file delivers its first picture the previous one stays up.
-        guard let frame = players[show.clip.serial]?.textures(media: state.media, using: compositor) else { return }
+        guard let frame = players[show.clip.serial]?.textures(media: state.media, using: compositor) else {
+            cueFrame = lightCue.step(host: host, pictureReady: false, reduceMotion: conditions.reduceMotion)
+            return
+        }
+        // Launch and wake: the light comes up on the picture that is already at the right place.
+        let cue = lightCue.step(host: host, pictureReady: true, reduceMotion: conditions.reduceMotion)
+        cueFrame = cue
+        if let name = cue.trigger { startCues.append(name) }
         if let shown, shown.serial != frame.serial {
             held = show.entry == .crossfade ? shown : nil
             heldOverlays = held == nil ? [] : overlays
@@ -354,13 +382,14 @@ final class AppModel: NSObject, ObservableObject {
         overlays = patchPictures(over: frame, using: compositor)
         // Which patches and how strong; their frames follow from the loop's frame. A late first picture changes the list.
         let look = overlays.flatMap { [Double($0.frame.serial), $0.opacity] }
-        if let drawn, drawn.serial == frame.serial, drawn.frame == frame.frameIndex, drawn.weight == weight,
+        if cue.exposure == lastExposure, let drawn, drawn.serial == frame.serial, drawn.frame == frame.frameIndex, drawn.weight == weight,
            drawn.windows == windows.filter(\.isShowing).count, drawn.patches == look { return }
 
         var done = true
         for (window, uniforms) in displayFramings where window.isShowing {
             var u = uniforms(frame)
             u.opacity = Float(weight)
+            u.exposure = Float(cue.exposure)
             u.time = Float(state.media)
             u.rainDensity = Float(liveRain(show) * plan.particleDensity)
             func layered(_ base: FrameTextures, _ u: CompositorUniforms, _ patches: [PatchPicture]) -> [(frame: FrameTextures, uniforms: CompositorUniforms, under: FrameTextures?)] {
@@ -377,6 +406,7 @@ final class AppModel: NSObject, ObservableObject {
             done = compositor.draw(pictures, in: window.surface.metal, at: host) && done
         }
         drawn = done ? (frame.serial, frame.frameIndex, weight, windows.filter(\.isShowing).count, look) : nil
+        if done { lastExposure = cue.exposure }
     }
 
     /// Patches that belong to this very loop frame. One whose file is late is left out for good.
@@ -403,6 +433,7 @@ final class AppModel: NSObject, ObservableObject {
         // The device is released after the fade, not held open behind a pause or a full-screen window.
         guard !preferences.muted, !asleep, !soundFailed, host - lastAudible < 2 else {
             sound?.close(); sound = nil
+            eventSounds.reset(); startCues = []
             return
         }
         if sound == nil {
@@ -417,6 +448,12 @@ final class AppModel: NSObject, ObservableObject {
         guard host - lastSound >= 1.0 / 35 else { return }
         var scene = SoundScene()
         if let show = state.now { scene = SoundTrack.scene(for: show, track: players[show.clip.serial]?.sound, media: state.media) }
+        // At launch the engine starts and idles before the sound joins the drive.
+        scene = scene.settled(drive: cueFrame.drive)
+        for name in startCues { sound?.cue(name, gain: 1) }
+        startCues = []
+        // Event sounds: each once, after its delay and the time the sound needs to arrive.
+        for c in eventSounds.step(active ? state.eventShowings : [], host: host) { sound?.cue(c.name, gain: c.gain) }
         sound?.update(scene, elapsed: host - lastSound, volume: preferences.masterVolume * (preferences.quietMode ? 0.5 : 1),
                       levels: (preferences.engineLevel, preferences.weatherLevel, preferences.ambienceLevel),
                       audible: active && state.now != nil)
@@ -453,6 +490,7 @@ final class AppModel: NSObject, ObservableObject {
                 saved.packVersions[show.locationID] = library.manifest(show.locationID)?.packVersion
             }
         }
+        saved.eventMemory = memory.isEmpty ? nil : memory
         saved.savedAt = Date()
         do { try store.save(saved); needsSave = false } catch { problem = "Settings could not be saved" }
     }
@@ -477,6 +515,7 @@ final class AppModel: NSObject, ObservableObject {
         }
         m.notice = problem ?? library.statusLine
         m.missingEvents = MenuText.missingEvents(in: library)
+        m.collection = MenuText.collection(memory.collection(in: library))
         if m != menu { menu = m }
     }
 
@@ -490,6 +529,8 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func next() { act { director?.requestNext() } }
+    /// Every event counts as unseen again; chains and secrets start over.
+    func resetCollection() { act { memory.reset(); director?.remember(memory) } }
     func previous() { act { director?.requestPrevious() } }
     func togglePause() { act { preferences.paused.toggle() } }
     func toggleMute() { act { preferences.muted.toggle(); soundFailed = false } }

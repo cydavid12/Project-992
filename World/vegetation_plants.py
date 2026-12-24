@@ -41,7 +41,7 @@ TREES = {
     "spruce": dict(H=16.6, r=0.17, wig=0.012, bark="spruce", stems=1, levels=[
         dict(per_m=7.6, t=(0.035, 0.985), ang=(98, 52), L=2.75, shape="cone", trop=(-0.16, 0.25), wig=0.05, K=9, whorl=5),
         dict(per_m=13.0, t=(0.14, 0.97), ang=(62, 48), L=0.38, trop=-0.75, wig=0.09, K=5, mode="planar", taper_l=0.6, max_l=0.80)],
-        needle=dict(kind="spruce", per_m=(29, 12), size=0.165, droop=0.45)),
+        needle=dict(kind="spruce", per_m=(24, 12), size=0.175, droop=0.45)),
     "larch": dict(H=15.6, r=0.17, wig=0.018, bark="larch", stems=1, levels=[
         dict(per_m=4.6, t=(0.12, 0.985), ang=(96, 55), L=2.7, shape="cone", trop=(0.10, 0.25), wig=0.08, K=8, whorl=0),
         dict(per_m=8.0, t=(0.12, 0.98), ang=(66, 50), L=0.30, trop=-0.7, wig=0.12, K=5, mode="planar", taper_l=0.6, max_l=0.75)],
@@ -141,7 +141,7 @@ def leaf_shape(kind, lod):
     if kind == "pinnate":
         return vm.leaf_pinnate(8) if lod == 0 else vm.leaf_pinnate(4, 0.55, 0.24) if lod == 1 else vm.leaf_card(0.34)
     if kind == "spruce":
-        return vm.needles(r, 13, 0.17, 0.062, 1.0) if lod == 0 else vm.needles(r, 8, 0.20, 0.085, 1.0) if lod == 1 else vm.leaf_card(0.30, 0.6)
+        return vm.needles(r, 12, 0.17, 0.068, 1.0) if lod == 0 else vm.needles(r, 8, 0.20, 0.085, 1.0) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "sugi":
         return vm.needles(r, 24, 0.13, 0.042, 2.0) if lod == 0 else vm.needles(r, 8, 0.17, 0.095, 1.9) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "scale":
@@ -955,7 +955,7 @@ def grass_verge(species, variant, lod, state, snow):
             a, le = g.uniform(0, TAU), g.uniform(0, 0.35) + flat
             tone = np.clip(g.normal(0.5, 0.2), 0.05, 1)
             scans.stamp_part(mesh, "grass_medium_01", group[g.integers(len(group))], [*xy, -0.008], g.uniform(0, TAU), g.uniform(*sz) * (1 - 0.35 * flat), lod,
-                             tone, (le * math.cos(a), le * math.sin(a)), int(g.integers(1 << 30)), 0.12)
+                             tone, (le * math.cos(a), le * math.sin(a)), int(g.integers(1 << 30)), 0.12, (0.6 if group is big else 0.85) if lod == 0 else None)
     n = 420
     b = np.c_[g.uniform(-0.6, 0.6, (n, 2)), g.uniform(0.0, 0.012, n)]
     k, _ = thin(n, (1, 0.5, 0.15, 0.05)[lod], 6)      # flattened dead blades between the clumps

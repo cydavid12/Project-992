@@ -91,6 +91,10 @@ public struct SchedulePosition: Hashable, Sendable {
     public let tunnel: TunnelState
     /// Seconds the zone currently adds for daylight saving.
     public let daylightSavingOffset: Double
+    /// The zone this was worked out in, so later instants of the same visit can be dated without a second clock.
+    public let timeZone: TimeZone
+    /// The last instant at or before `date` at which the clock's slot changed, a clock change included.
+    public let slotStartDate: Date
     public var isSubstitute: Bool { locationID != scheduledLocationID }
 }
 
@@ -167,8 +171,21 @@ public struct RouteSchedule: Hashable, Sendable {
             transitionDate: changes ? transition.date : .distantFuture,
             transitionKind: transition.kind,
             tunnel: Self.tunnel(secondsUntilTransition: until),
-            daylightSavingOffset: timeZone.daylightSavingTimeOffset(for: date)
+            daylightSavingOffset: timeZone.daylightSavingTimeOffset(for: date),
+            timeZone: timeZone,
+            slotStartDate: slotStart(before: date, timeZone: timeZone, into: civil.second - Double(slot) * Self.slotSeconds)
         )
+    }
+
+    private func slotStart(before date: Date, timeZone: TimeZone, into: Double) -> Date {
+        // Two hours before the civil start of the slot is before its real start, whatever the clock did in between.
+        var probe = date.addingTimeInterval(-into - 7200), found = probe
+        for _ in 0..<6 {
+            let next = nextTransition(from: probe, timeZone: timeZone).date
+            if next > date { break }
+            found = next; probe = next
+        }
+        return found
     }
 
     private func shownLocation(slot: Int, playable: Set<String>?) -> String {

@@ -192,3 +192,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## USAGE RULES 20:50 UTC 2026-12-24 (user: full swarm again, maximum quality, get it done). These replace the 20:45 rules.
 - Full swarm, no self-imposed cap; only the plan's limit applies. Limits: separate files per worker, four cores per machine.
 - Resumed in their existing sessions: lib/craft, lib/incidents, lib/heroes. New: lib/checks (validators, final run, README and guides). lib/sound is finished and merged.
+
+## DEFINITION OF DONE (user, 20:55 UTC 2026-12-24)
+- Everything as close to the real world as possible: real light, materials, weather, physics, scale, behaviour. Judge every picture against "could this be a photograph or real footage".
+- Finish EVERYTHING that can be done without the user's Mac: all ten scenes, tunnels, events, sound, app, pipeline, checks, guides. The only things left to the user are the final rendering ("filming") and the Mac build/install, started with as few commands as possible (aim: one).
+- Hand over the full build in the repository with a clear guide, an honest list of what was never verified on a Mac, and nothing presented as finished that is not.

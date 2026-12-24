@@ -34,7 +34,10 @@ public enum Occasion: String, Codable, Sendable, CaseIterable {
         case .holidays: return d.month == 12 && (10...26).contains(d.day)
         case .newYear: return (d.month == 12 && d.day == 31 && hour >= 18) || (d.month == 1 && d.day == 1 && hour < 2)
         case .meteors: return WorldClock.meteorShower(on: d) != nil
-        case .birthday: return birthday.map { $0.month == d.month && $0.day == d.day } ?? false
+        case .birthday:
+            // A 29 February birthday is kept on the 28th in other years.
+            let leap = d.year % 4 == 0 && (d.year % 100 != 0 || d.year % 400 == 0)
+            return birthday.map { b in b.month == d.month && (b.day == d.day || (b.month == 2 && b.day == 29 && d.day == 28 && !leap)) } ?? false
         }
     }
 }
@@ -273,11 +276,13 @@ struct EventBlock {
     let nextOpener: String?
     /// Odds of a rare event whose pack states none; nil leaves it to the rarity classes.
     var rareChance: Double?
+    /// Frame at which the visit itself begins, when that is later than a whole slot before the end.
+    var begins = 0
 
     static func odds(_ e: EventSpec, _ rareChance: Double?) -> Double? { e.chance ?? (e.rarity == .rare && !e.secret ? rareChance : nil) }
     private func odds(_ e: EventSpec) -> Double? { Self.odds(e, rareChance) }
 
-    private var first: Int { max(0, length - frames(RouteSchedule.slotSeconds)) + frames(RouteSchedule.arrivalJoinSeconds) }
+    private var first: Int { max(max(0, length - frames(RouteSchedule.slotSeconds)) + frames(RouteSchedule.arrivalJoinSeconds), begins) }
     private var last: Int { length - frames(Self.clear) }
     private func frames(_ seconds: Double) -> Int { Int((seconds * rate).rounded()) }
     private func covered(_ s: Segment) -> Int { s.event!.covered(loopFrames: loops.first { $0.id == s.event!.loop }!.frameCount) }

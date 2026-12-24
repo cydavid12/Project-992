@@ -594,6 +594,52 @@
        }
       }
      }
+    },
+    "gate": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Loop only: sky and date this picture was rendered for. A passing gated loop is preferred; a shut one waits while other loops can play.",
+     "properties": {
+      "moon": {
+       "type": "array",
+       "description": "Moon phases the picture shows, from the Mac's date; empty or absent means any.",
+       "items": {
+        "enum": [
+         "new",
+         "waxing-crescent",
+         "first-quarter",
+         "waxing-gibbous",
+         "full",
+         "waning-gibbous",
+         "last-quarter",
+         "waning-crescent"
+        ]
+       }
+      },
+      "seasons": {
+       "type": "array",
+       "description": "Seasons at the place itself (June is winter south of the equator); empty or absent means any.",
+       "items": {
+        "enum": [
+         "spring",
+         "summer",
+         "autumn",
+         "winter"
+        ]
+       }
+      },
+      "occasion": {
+       "enum": [
+        "halloween",
+        "holidays",
+        "new-year",
+        "new-year-fireworks",
+        "meteors",
+        "solstice",
+        "birthday"
+       ]
+      }
+     }
     }
    },
    "if": {
@@ -759,9 +805,90 @@
       "halloween",
       "holidays",
       "new-year",
+      "new-year-fireworks",
       "meteors",
+      "solstice",
       "birthday"
-     ]
+     ],
+     "description": "new-year-fireworks is 00:00 to 00:15 on 1 January, Mac-local time."
+    },
+    "moon": {
+     "type": "array",
+     "description": "Moon phases the picture shows, from the Mac's date; empty or absent means any.",
+     "items": {
+      "enum": [
+       "new",
+       "waxing-crescent",
+       "first-quarter",
+       "waxing-gibbous",
+       "full",
+       "waning-gibbous",
+       "last-quarter",
+       "waning-crescent"
+      ]
+     }
+    },
+    "seasons": {
+     "type": "array",
+     "description": "Seasons at the place itself (June is winter south of the equator); empty or absent means any.",
+     "items": {
+      "enum": [
+       "spring",
+       "summer",
+       "autumn",
+       "winter"
+      ]
+     }
+    },
+    "unlocks": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Chain: seeing this event stores this name on the Mac."
+    },
+    "requires": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Chain: shown only when the event that unlocks this name was seen at another place within requiresWithin hours (default 36)."
+    },
+    "requiresWithin": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 72
+    },
+    "secret": {
+     "type": "boolean",
+     "description": "The place's one secret: legendary unless stated, at most once in 30 days. Only the first secret of a manifest is used."
+    },
+    "sound": {
+     "type": "object",
+     "required": [
+      "name"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "description": "A one-shot layer of Audio/manifest.json. An unknown name stays silent."
+      },
+      "distance": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 20000,
+       "description": "Metres from the car; sets the level and adds distance/343 s."
+      },
+      "delay": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 60,
+       "description": "Seconds from the event's first frame to the moment the source makes the sound."
+      },
+      "gain": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 2
+      }
+     }
     }
    },
    "if": {

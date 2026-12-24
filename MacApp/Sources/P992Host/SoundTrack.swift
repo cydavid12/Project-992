@@ -37,6 +37,52 @@ public struct SoundTrack: Codable, Sendable, Equatable {
         max(idle, speed / rollingRadius * 60 / (2 * .pi) * ratios[min(max(gear, 1), ratios.count) - 1] * finalDrive)
     }
 
+    /// Lowest gear that keeps the engine at or below a relaxed 3800 rpm.
+    static func gear(speed: Double) -> Int { (1...ratios.count).first { rpm(speed: speed, gear: $0) <= 3800 } ?? ratios.count }
+
+    /// Stand-in pace of a loop that came without a track.
+    static let cruise = 14.0, braking = 3.5, pulling = 2.8
+
+    /// For a loop without a track file: the car slows for each of the loop's `stops`, waits and pulls away, so the engine idles
+    /// and the tyres fall silent at a red light. Nil when the loop has no stops; a steady cruise is right then.
+    public static func standIn(for segment: Segment) -> SoundTrack? {
+        guard segment.kind == .loop, !segment.stops.isEmpty, segment.frameRate.isValid, segment.frameCount > 0 else { return nil }
+        let rate = 10.0, length = segment.duration, fps = segment.frameRate.value
+        let n = max(2, Int((length * rate).rounded(.up)))
+        var speed = [Double](repeating: cruise, count: n)
+        for i in 0..<n {
+            let t = Double(i) / rate
+            for stop in segment.stops {
+                let a = Double(stop.start) / fps, b = Double(stop.end) / fps
+                // The loop repeats, so a stop also acts across the seam.
+                for turn in [-length, 0, length] {
+                    let before = a + turn - t, after = t - (b + turn)
+                    let v = before > 0 ? braking * before : after > 0 ? pulling * after : 0
+                    speed[i] = min(speed[i], v)
+                }
+            }
+        }
+        let gears = speed.map(gear(speed:))
+        let throttle = speed.indices.map { i -> Double in
+            let slope = (speed[min(i + 1, n - 1)] - speed[max(i - 1, 0)]) * rate / Double(min(i + 1, n - 1) - max(i - 1, 0))
+            return speed[i] < 0.05 ? 0 : min(1, max(0, 0.22 + slope / 4.5))
+        }
+        return SoundTrack(schema: "p992.sound-track/1", rate: rate, time: nil, rpm: nil, speed: speed, throttle: throttle, gear: gears, tunnel: nil)
+    }
+
+    /// The clip's own track, or the stand-in for a loop with stops.
+    public static func track(for segment: Segment, folder: URL) -> SoundTrack? {
+        let own = segment.layers.motionTrack?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.flatMap(load)
+        return own ?? standIn(for: segment)
+    }
+
+    /// Load from the change of speed, for a track that gives none: cruising at 0.22, lifted when slowing.
+    private func load(_ seconds: Double) -> Double {
+        let v = sample(speed, seconds)
+        guard v > 0.05 else { return 0 }
+        return min(1, max(0, 0.22 + (sample(speed, seconds + 0.25) - sample(speed, max(0, seconds - 0.25))) / 0.5 / 4.5))
+    }
+
     /// Position in the arrays, with a fraction between two values.
     private func place(_ seconds: Double) -> Double {
         guard let time else { return min(max(seconds * (rate ?? 1), 0), Double(speed.count - 1)) }
@@ -58,7 +104,7 @@ public struct SoundTrack: Codable, Sendable, Equatable {
         s.tunnel = show.enclosure(atMedia: media)
         if let track {
             s.speed = track.sample(track.speed, media)
-            if let v = track.throttle { s.throttle = track.sample(v, media) }
+            s.throttle = track.throttle.map { track.sample($0, media) } ?? track.load(media)
             if let v = track.tunnel { s.tunnel = track.sample(v, media) }
             if let g = track.gear { s.gear = g[Int(track.place(media))] }
             s.rpm = track.rpm.map { track.sample($0, media) } ?? rpm(speed: s.speed, gear: s.gear)
