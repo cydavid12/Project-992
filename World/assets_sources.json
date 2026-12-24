@@ -1,0 +1,1570 @@
+{
+"hdris/alps_field.hdr": {
+"asset": "alps_field",
+"author": "Andreas Mischok",
+"page": "https://polyhaven.com/a/alps_field",
+"licence": "CC0-1.0",
+"sha256": "90ef5a4e0c46d0177a06406b59142a6bb426176a85c195fa23d2e443383a9e12"
+},
+"hdris/approaching_storm.hdr": {
+"asset": "approaching_storm",
+"author": "Greg Zaal",
+"page": "https://polyhaven.com/a/approaching_storm",
+"licence": "CC0-1.0",
+"sha256": "bfa680c11375e328b1692c766dd459f8168a85cb08abfaee187749a89b641370"
+},
+"hdris/belfast_sunset_puresky.hdr": {
+"asset": "belfast_sunset_puresky",
+"author": "Greg Zaal, Dimitrios Savva, Jarod Guest",
+"page": "https://polyhaven.com/a/belfast_sunset_puresky",
+"licence": "CC0-1.0",
+"sha256": "273003109ca1cfb798ce6b96e09ac8440f763d0ef0c376bbe77492613540b4a3"
+},
+"hdris/kloofendal_overcast_puresky.hdr": {
+"asset": "kloofendal_overcast_puresky",
+"author": "Greg Zaal",
+"page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+"licence": "CC0-1.0",
+"sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd"
+},
+"hdris/modern_buildings_night.hdr": {
+"asset": "modern_buildings_night",
+"author": "Greg Zaal",
+"page": "https://polyhaven.com/a/modern_buildings_night",
+"licence": "CC0-1.0",
+"sha256": "631e7179f5719100336770a13c5f1398d3bdf43b9c6d96ee3970737568b4ddcd"
+},
+"hdris/qwantani_moonrise_puresky.hdr": {
+"asset": "qwantani_moonrise_puresky",
+"author": "Greg Zaal, Jarod Guest",
+"page": "https://polyhaven.com/a/qwantani_moonrise_puresky",
+"licence": "CC0-1.0",
+"sha256": "810443e6c76c60505e389ce52f29096d6d574251e29c1ae95de1b1972f2998d8"
+},
+"hdris/qwantani_night_puresky.hdr": {
+"asset": "qwantani_night_puresky",
+"author": "Greg Zaal, Jarod Guest",
+"page": "https://polyhaven.com/a/qwantani_night_puresky",
+"licence": "CC0-1.0",
+"sha256": "d458fe7f20969d89eedbb7ae12d346abf68c86d844235696e7d70baad3e04cf0"
+},
+"hdris/qwantani_sunrise_puresky.hdr": {
+"asset": "qwantani_sunrise_puresky",
+"author": "Greg Zaal, Jarod Guest",
+"page": "https://polyhaven.com/a/qwantani_sunrise_puresky",
+"licence": "CC0-1.0",
+"sha256": "25dd4ac46b584706a6777b9fe69325eecdb9edb541a0ad2dcc18486349474c93"
+},
+"hdris/qwantani_sunset_puresky.hdr": {
+"asset": "qwantani_sunset_puresky",
+"author": "Greg Zaal, Jarod Guest",
+"page": "https://polyhaven.com/a/qwantani_sunset_puresky",
+"licence": "CC0-1.0",
+"sha256": "d66e08231e9c09ca40c6d035214ae8efb638782745c82addbb2a063fa32cabef"
+},
+"hdris/rogland_clear_night.hdr": {
+"asset": "rogland_clear_night",
+"author": "Greg Zaal",
+"page": "https://polyhaven.com/a/rogland_clear_night",
+"licence": "CC0-1.0",
+"sha256": "6f4f09d4385c5774a0d093882b053d97eb63fa331b3878c8e66707426eb031b9"
+},
+"hdris/rogland_overcast.hdr": {
+"asset": "rogland_overcast",
+"author": "Greg Zaal",
+"page": "https://polyhaven.com/a/rogland_overcast",
+"licence": "CC0-1.0",
+"sha256": "fcbe1152eab6ab3a8b6dc3933491107864e4f59e0189b429b0b24bfdc7475257"
+},
+"hdris/small_harbour_sunset.hdr": {
+"asset": "small_harbour_sunset",
+"author": "Greg Zaal, Jarod Guest",
+"page": "https://polyhaven.com/a/small_harbour_sunset",
+"licence": "CC0-1.0",
+"sha256": "9f53ac8452a62c6a45d64a8576aa973e92634c9cedddb1c0c70d368f89ba0426"
+},
+"hdris/snow_field_2_puresky.hdr": {
+"asset": "snow_field_2_puresky",
+"author": "Jarod Guest, Sergej Majboroda",
+"page": "https://polyhaven.com/a/snow_field_2_puresky",
+"licence": "CC0-1.0",
+"sha256": "9abccc5b1ab71effb5f28e4239eb7bd8066cad8da871b28baa622c74deda858d"
+},
+"hdris/snowy_hillside.hdr": {
+"asset": "snowy_hillside",
+"author": "Andreas Mischok",
+"page": "https://polyhaven.com/a/snowy_hillside",
+"licence": "CC0-1.0",
+"sha256": "a850cef293a99994ff6ea061557460c34f252a15e7a41b4922bc2a52d0745537"
+},
+"models/boulder_01/boulder_01.bin": {
+"asset": "boulder_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/boulder_01",
+"licence": "CC0-1.0",
+"sha256": "7f5b06503d62bd95bfe9c6b8a354a5cc8ff04a4d271a8cf87a3e3125db4232d7"
+},
+"models/boulder_01/boulder_01.gltf": {
+"asset": "boulder_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/boulder_01",
+"licence": "CC0-1.0",
+"sha256": "52d118b56748a18509e4ec0075d07b254d72a0401793f22363c0bb3a682e7361"
+},
+"models/boulder_01/textures/boulder_01_arm_2k.jpg": {
+"asset": "boulder_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/boulder_01",
+"licence": "CC0-1.0",
+"sha256": "ab52859dde519b4822111aa60916b6d21f8a6966c67b6cec44d1cd0775b8a86a"
+},
+"models/boulder_01/textures/boulder_01_diff_2k.jpg": {
+"asset": "boulder_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/boulder_01",
+"licence": "CC0-1.0",
+"sha256": "90bbaa17c1fe0254d2b0b6e5148264fa834953a72724d566f14af029eebe3ca3"
+},
+"models/boulder_01/textures/boulder_01_nor_gl_2k.jpg": {
+"asset": "boulder_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/boulder_01",
+"licence": "CC0-1.0",
+"sha256": "5174b318712ac7725cbcb55d422607f9c66d7f8d035c5412ab897b5939e2db6b"
+},
+"models/coast_land_rocks_02/coast_land_rocks_02.bin": {
+"asset": "coast_land_rocks_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_land_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "e981af395c1a546c2244d95954b8d4406bd11e26047975772b88418f3728adc6"
+},
+"models/coast_land_rocks_02/coast_land_rocks_02.gltf": {
+"asset": "coast_land_rocks_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_land_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "976262bd7e645710ae85d94b76f5c84538684a0fede22ccfcdda5c49a6e21c4b"
+},
+"models/coast_land_rocks_02/textures/coast_land_rocks_02_arm_2k.jpg": {
+"asset": "coast_land_rocks_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_land_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "e2271f9b0db4646b5d38586495c7ecba627d880f80706048751e5a61ec7736bd"
+},
+"models/coast_land_rocks_02/textures/coast_land_rocks_02_diff_2k.jpg": {
+"asset": "coast_land_rocks_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_land_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "a8561f7a988646fb76d2d837c11fa76dbc88c52c7d9ed615ac6eb094cf47a666"
+},
+"models/coast_land_rocks_02/textures/coast_land_rocks_02_nor_gl_2k.jpg": {
+"asset": "coast_land_rocks_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_land_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "cd2090efca0ec0faa94d67bd1c1e188b6452910d67a756244ef91fc19066b56d"
+},
+"models/coast_rocks_01/coast_rocks_01.bin": {
+"asset": "coast_rocks_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_rocks_01",
+"licence": "CC0-1.0",
+"sha256": "3d1c33b18fdcf0efebab46526e94d17efccbc3c9a06dc14b89b04b93109fa3d2"
+},
+"models/coast_rocks_01/coast_rocks_01.gltf": {
+"asset": "coast_rocks_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_rocks_01",
+"licence": "CC0-1.0",
+"sha256": "9e75ec94594ce0a2e7625ed4339e2f2b35da192eb41630c59aaa8ccaa9e49240"
+},
+"models/coast_rocks_01/textures/coast_rocks_01_arm_2k.jpg": {
+"asset": "coast_rocks_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_rocks_01",
+"licence": "CC0-1.0",
+"sha256": "3bccfb7e593a7944b1a3564170206765a98f0669a78ba9167b483fb3a6b109f0"
+},
+"models/coast_rocks_01/textures/coast_rocks_01_diff_2k.jpg": {
+"asset": "coast_rocks_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_rocks_01",
+"licence": "CC0-1.0",
+"sha256": "6c0f25720f0fa2142a569b5516a3539cd2cb3f02dc2312b3c1d2a9ae156d42fc"
+},
+"models/coast_rocks_01/textures/coast_rocks_01_nor_gl_2k.jpg": {
+"asset": "coast_rocks_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coast_rocks_01",
+"licence": "CC0-1.0",
+"sha256": "eb65a0b9f916825538471777f12c42ce20fd3fe59849d582d1557ea410e66dae"
+},
+"models/coastal_cliff_01/coastal_cliff_01.bin": {
+"asset": "coastal_cliff_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coastal_cliff_01",
+"licence": "CC0-1.0",
+"sha256": "6833dfaf75e0d039e64bc09ad642c4be3361739f20048af32ad50fd8e6471a65"
+},
+"models/coastal_cliff_01/coastal_cliff_01.gltf": {
+"asset": "coastal_cliff_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coastal_cliff_01",
+"licence": "CC0-1.0",
+"sha256": "8e82762ae04616a4c383cf9b91ee42d01852c07445c7b66fcc199fc635024d47"
+},
+"models/coastal_cliff_01/textures/coastal_cliff_01_arm_2k.jpg": {
+"asset": "coastal_cliff_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coastal_cliff_01",
+"licence": "CC0-1.0",
+"sha256": "1627b66d30b7a4b557856daa77a0d6f3d62bd722f3d79fa7a0b82fa9f03e0bd3"
+},
+"models/coastal_cliff_01/textures/coastal_cliff_01_diff_2k.jpg": {
+"asset": "coastal_cliff_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coastal_cliff_01",
+"licence": "CC0-1.0",
+"sha256": "ff7b68ec580561f0c5abeb3b269d746428f69260fc353e637a3cc69953a736b6"
+},
+"models/coastal_cliff_01/textures/coastal_cliff_01_nor_gl_2k.jpg": {
+"asset": "coastal_cliff_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/coastal_cliff_01",
+"licence": "CC0-1.0",
+"sha256": "fea5db5ea6e3ae3f8dcaeb759b8a2395685c92f460e2f30c8edaef7216b1c027"
+},
+"models/coastal_cliff_02/coastal_cliff_02.bin": {
+"asset": "coastal_cliff_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coastal_cliff_02",
+"licence": "CC0-1.0",
+"sha256": "6717f1e620f71d2085a06be3ecc46c457d99780e4e3c9518f7d4ce55982b8fa7"
+},
+"models/coastal_cliff_02/coastal_cliff_02.gltf": {
+"asset": "coastal_cliff_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coastal_cliff_02",
+"licence": "CC0-1.0",
+"sha256": "6a2a3e01af4479a298f82cefe9af4fe44a44c2300b2fb1b3ada1053a28c35fcc"
+},
+"models/coastal_cliff_02/textures/coastal_cliff_02_arm_2k.jpg": {
+"asset": "coastal_cliff_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coastal_cliff_02",
+"licence": "CC0-1.0",
+"sha256": "0aa3a5dc63df835a60cda51839d89fb83a7f5fbe6588d32569407c43f7c25c62"
+},
+"models/coastal_cliff_02/textures/coastal_cliff_02_diff_2k.jpg": {
+"asset": "coastal_cliff_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coastal_cliff_02",
+"licence": "CC0-1.0",
+"sha256": "f2d65dfc3480ee2df23f47d768aa2a285cf1cd1a1b8be5173aa333f8ece854b8"
+},
+"models/coastal_cliff_02/textures/coastal_cliff_02_nor_gl_2k.jpg": {
+"asset": "coastal_cliff_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coastal_cliff_02",
+"licence": "CC0-1.0",
+"sha256": "98f4d74f4f073c2a3b57b736fd30638381cc354a3955284ba4aa094d381086d1"
+},
+"models/concrete_road_barrier/concrete_road_barrier.bin": {
+"asset": "concrete_road_barrier",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/concrete_road_barrier",
+"licence": "CC0-1.0",
+"sha256": "64a4f9bc6e4af64d714a252c3c13428c430a60569deba3d52ca6b7dd3aa70d8c"
+},
+"models/concrete_road_barrier/concrete_road_barrier.gltf": {
+"asset": "concrete_road_barrier",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/concrete_road_barrier",
+"licence": "CC0-1.0",
+"sha256": "9189168735eaf2e91a7d8b9d250f4644f984bf5353a2cc844f8ccef270d743dd"
+},
+"models/concrete_road_barrier/textures/concrete_road_barrier_arm_2k.jpg": {
+"asset": "concrete_road_barrier",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/concrete_road_barrier",
+"licence": "CC0-1.0",
+"sha256": "8c17f77897138a5ee0f80d0b5d194fd00554371e33b9f62f6d7b6a4e640094d6"
+},
+"models/concrete_road_barrier/textures/concrete_road_barrier_diff_2k.jpg": {
+"asset": "concrete_road_barrier",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/concrete_road_barrier",
+"licence": "CC0-1.0",
+"sha256": "51832691e0769a04246b61222e5df1ce7dc22e9c7162f786a314409ac76d643c"
+},
+"models/concrete_road_barrier/textures/concrete_road_barrier_nor_gl_2k.jpg": {
+"asset": "concrete_road_barrier",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/concrete_road_barrier",
+"licence": "CC0-1.0",
+"sha256": "8e48a287ae58a53030635c585d57a2da72660531a907a8e6cd04836bc60bf3a3"
+},
+"models/fern_02/fern_02.bin": {
+"asset": "fern_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fern_02",
+"licence": "CC0-1.0",
+"sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
+},
+"models/fern_02/fern_02.gltf": {
+"asset": "fern_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fern_02",
+"licence": "CC0-1.0",
+"sha256": "50540d37531f93fd693d5340d5b3095c9d6d2834fa05c74bea797d54f290cb6a"
+},
+"models/fern_02/textures/fern_02_arm_2k.jpg": {
+"asset": "fern_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fern_02",
+"licence": "CC0-1.0",
+"sha256": "1eaf9bd29e2d83a77ca5d89bdddebcd9216b8b4ba244644580fe5b89bbe713f1"
+},
+"models/fern_02/textures/fern_02_diff_2k.jpg": {
+"asset": "fern_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fern_02",
+"licence": "CC0-1.0",
+"sha256": "9ee18172170728050871772e2cd6d8d37b52f9138e61b49b04486623f9caf84b"
+},
+"models/fern_02/textures/fern_02_nor_gl_2k.jpg": {
+"asset": "fern_02",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fern_02",
+"licence": "CC0-1.0",
+"sha256": "dfe1ac4a428d21f7c134411500177d66b8dd800c8fec6f0040c50f44414a777b"
+},
+"models/fir_sapling_medium/fir_sapling_medium.bin": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "e3f3fabcaa1bacfc8b1feca5e6500b13c63a0e45cd812e663d01d31b042d73b1"
+},
+"models/fir_sapling_medium/fir_sapling_medium.gltf": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "479fa6c4cdeebb9dac3a7119fafa2d882e71820332f825522e3539f91f89589a"
+},
+"models/fir_sapling_medium/textures/fir_sapling_medium_branches_arm_2k.jpg": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "774c585e2f92082de4bf2955ade4f405dc73bf62899a71b1876788ce21d54784"
+},
+"models/fir_sapling_medium/textures/fir_sapling_medium_branches_diff_2k.jpg": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "c3dbce0207d9b0e6d1ef3d2e3c3ba394722464c898e6d4eb6b76439ada76e0b3"
+},
+"models/fir_sapling_medium/textures/fir_sapling_medium_branches_nor_gl_2k.jpg": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "fc12db22e058f81340a4d4d08c0f2a50bb0a8960c9fc23a760e625bf2d9d1970"
+},
+"models/fir_sapling_medium/textures/fir_sapling_medium_twigs_arm_2k.jpg": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "16f785953e0c72931c478801064b8e552675e76c62a2880bedc7e8e90593ca14"
+},
+"models/fir_sapling_medium/textures/fir_sapling_medium_twigs_diff_2k.jpg": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "6b2abdb5d0bf01d44aea517a1010a41cc63b891ffc7daba3972180e57a8d0b7f"
+},
+"models/fir_sapling_medium/textures/fir_sapling_medium_twigs_nor_gl_2k.jpg": {
+"asset": "fir_sapling_medium",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/fir_sapling_medium",
+"licence": "CC0-1.0",
+"sha256": "874596561e6fa69ae6fc381e77180298441bd469b3918bb493436ea829ccd815"
+},
+"models/fire_hydrant/fire_hydrant.bin": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "a3c7ed023bc4aff190902764326e7f83ae1a108f6bac2a1b637c38a8e03eb516"
+},
+"models/fire_hydrant/fire_hydrant.gltf": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "f0155cab93de9dd289a75d7fe3624008c344d69b99d1e18ed3212ad682556c42"
+},
+"models/fire_hydrant/textures/fire_hydrant_aged_arm_2k.jpg": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "edcc286284098e20d6f29215f05efb11658a71d7ed5664c8680a747c3721f329"
+},
+"models/fire_hydrant/textures/fire_hydrant_aged_diff_2k.jpg": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "02cc548f6c88a7c0c2062cb201ba542fa33e9f836c602bac69405e848ff232c3"
+},
+"models/fire_hydrant/textures/fire_hydrant_aged_nor_gl_2k.jpg": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "b27858fb50356fd5bd1b76350a1ea689b5e570c5f04a641bab7b25d16ce695cf"
+},
+"models/fire_hydrant/textures/fire_hydrant_arm_2k.jpg": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "9422e07195a865958594ba65d9446f284a5032b07cfc4fe766486d3a69f934d3"
+},
+"models/fire_hydrant/textures/fire_hydrant_diff_2k.jpg": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "d7d3181b80ccf18e60614b21104e39218e8483d2c999c7d96867deba2f13bb38"
+},
+"models/fire_hydrant/textures/fire_hydrant_nor_gl_2k.jpg": {
+"asset": "fire_hydrant",
+"author": "Gon\u00e7alo Fel\u00edcio",
+"page": "https://polyhaven.com/a/fire_hydrant",
+"licence": "CC0-1.0",
+"sha256": "2edf5b7ac369f5657db079bf6913e1b971136e8218bd1c7ace12a3d77263896d"
+},
+"models/grass_bermuda_01/grass_bermuda_01.bin": {
+"asset": "grass_bermuda_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_bermuda_01",
+"licence": "CC0-1.0",
+"sha256": "b98be48b43afb9d57f6c722d918a49996635064b829b16dc14ef4a48c0f04dae"
+},
+"models/grass_bermuda_01/grass_bermuda_01.gltf": {
+"asset": "grass_bermuda_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_bermuda_01",
+"licence": "CC0-1.0",
+"sha256": "52e20d25fc126ebb59e724b49baff7a38737d33ce2a245a39796647e8d0b9f34"
+},
+"models/grass_bermuda_01/textures/grass_bermuda_01_arm_2k.jpg": {
+"asset": "grass_bermuda_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_bermuda_01",
+"licence": "CC0-1.0",
+"sha256": "ab8f1a577b768906222f52c7e51855408c795e497344b15e337bf87ec0aabd1f"
+},
+"models/grass_bermuda_01/textures/grass_bermuda_01_diff_2k.jpg": {
+"asset": "grass_bermuda_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_bermuda_01",
+"licence": "CC0-1.0",
+"sha256": "30183c203739dee9812b70f21916fcdcd88719dcfe4fa3270d8ce208369ec933"
+},
+"models/grass_bermuda_01/textures/grass_bermuda_01_nor_gl_2k.jpg": {
+"asset": "grass_bermuda_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_bermuda_01",
+"licence": "CC0-1.0",
+"sha256": "d8a16471065a1206e455d0c4128694b56d265d7cb9908718fc83c581fddb1dc8"
+},
+"models/grass_medium_01/grass_medium_01.bin": {
+"asset": "grass_medium_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_medium_01",
+"licence": "CC0-1.0",
+"sha256": "f4587cabdb96a2e96d8be644923dc954a248edfaaa717a0ff224cacb898bee1f"
+},
+"models/grass_medium_01/grass_medium_01.gltf": {
+"asset": "grass_medium_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_medium_01",
+"licence": "CC0-1.0",
+"sha256": "aed63929a83fb694e6884e3a5c0fdb962ab8cf9153830247c8201a482ff02664"
+},
+"models/grass_medium_01/textures/grass_medium_01_arm_2k.jpg": {
+"asset": "grass_medium_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_medium_01",
+"licence": "CC0-1.0",
+"sha256": "7b593b1c470c1817b937bb3ca00da7e4b27ca00120e98b06b43bb3a7d5810aa1"
+},
+"models/grass_medium_01/textures/grass_medium_01_diff_2k.jpg": {
+"asset": "grass_medium_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_medium_01",
+"licence": "CC0-1.0",
+"sha256": "f768aa68daf14f37a92dd96621628a5252b169f4d94b4d1cc830d62cd3ac9e68"
+},
+"models/grass_medium_01/textures/grass_medium_01_nor_gl_2k.jpg": {
+"asset": "grass_medium_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/grass_medium_01",
+"licence": "CC0-1.0",
+"sha256": "245349ce6d1910b3b7474da6013452a5be993f9058be78e17171a0866a6889e9"
+},
+"models/island_tree_01/island_tree_01.bin": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "1faa817b46e24ed6fc90d3ec72188a0dc5ac75e82c89b3dd3c5fdaecf7cc005c"
+},
+"models/island_tree_01/island_tree_01.gltf": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "6024cf385e9e0add29030925f8b891de264b813948f1cb9fb95633e256f50dc7"
+},
+"models/island_tree_01/textures/island_tree_01_arm_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "c9754d0a62cb6d97eb9bf0f82effbdd81cfba613ba451a27054438e2eba8188f"
+},
+"models/island_tree_01/textures/island_tree_01_branches_arm_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "a39d8291ba54adf1ca42f15abe2f622d0ac59fb13c87087a0fabc755b91dfee8"
+},
+"models/island_tree_01/textures/island_tree_01_branches_diff_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "52cb2c660983836249e3f31ad286ca1bab8033e93070569b23e1867e3ae70b4d"
+},
+"models/island_tree_01/textures/island_tree_01_branches_nor_gl_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "e4cac77b4f35ad47ba4fcdb9061f91acf3318d9889dd259cb5e6e132b0ab60c7"
+},
+"models/island_tree_01/textures/island_tree_01_diff_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "08df798e0cadae17359d480bfda1dba59f757a7b1d03e288d3360c289dd28f78"
+},
+"models/island_tree_01/textures/island_tree_01_leaves_arm_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "cf4d604711d955d74a13b656bdbf840015ac38a71e24821849efade730634cc6"
+},
+"models/island_tree_01/textures/island_tree_01_leaves_diff_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "e5c56ca13525aed76572852da5f69ae87cbee9e15abe2e1eff23adf92975f14a"
+},
+"models/island_tree_01/textures/island_tree_01_leaves_nor_gl_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "efa74b8b59a7466a295bf210505560002990183817b6c33663f3ec0dd438dd73"
+},
+"models/island_tree_01/textures/island_tree_01_nor_gl_2k.jpg": {
+"asset": "island_tree_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/island_tree_01",
+"licence": "CC0-1.0",
+"sha256": "d93014f038fc2dfab942ec89cfc1679345bad2a279a0be63fbe58ef0817900b5"
+},
+"models/modular_fire_escape/modular_fire_escape.bin": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "5173033f47b33cbfe47fb38fb18ad99e6d78070ab7e1faf6fcc5a002afe98728"
+},
+"models/modular_fire_escape/modular_fire_escape.gltf": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "f928224d622e2e518ae917ab92fcef341693a2c32a839f6c814b1f8dff531133"
+},
+"models/modular_fire_escape/textures/modular_fire_escape_01_arm_2k.jpg": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "afabe05d73d27cb7079f9acf8bf05ba21460dd92ecea7b6eca4d2b395644b8e6"
+},
+"models/modular_fire_escape/textures/modular_fire_escape_01_diff_2k.jpg": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "6890195b554f7d3bc9caa098be30673b7c21d08af8ce49f8379d93e56dd3438a"
+},
+"models/modular_fire_escape/textures/modular_fire_escape_01_nor_gl_2k.jpg": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "967001955d1a3049ac90e26c87920199c281e709749961bb83838fa0e7cf4614"
+},
+"models/modular_fire_escape/textures/modular_fire_escape_02_arm_2k.jpg": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "ec1916947900e19706fa06935b9f4ce8f837cf392e01e758b28a60ba1c586770"
+},
+"models/modular_fire_escape/textures/modular_fire_escape_02_diff_2k.jpg": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "f2dfa6154feec86d2eb9e72a16695614ffa337487af65007915f71e45d703e86"
+},
+"models/modular_fire_escape/textures/modular_fire_escape_02_nor_gl_2k.jpg": {
+"asset": "modular_fire_escape",
+"author": "Juniix",
+"page": "https://polyhaven.com/a/modular_fire_escape",
+"licence": "CC0-1.0",
+"sha256": "8277e70a2695b237c168a332831a1fe0daadb4f9ba300988873e4eb421c9ae04"
+},
+"models/moss_01/moss_01.bin": {
+"asset": "moss_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/moss_01",
+"licence": "CC0-1.0",
+"sha256": "440e3cadbd93ad383cdbb9b4c17c3236774924c33ff62ac409ab00b8ed622861"
+},
+"models/moss_01/moss_01.gltf": {
+"asset": "moss_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/moss_01",
+"licence": "CC0-1.0",
+"sha256": "16c490f2d8c932d85455a6943b0a45283fb867669d6139054b2b7951d66fe13a"
+},
+"models/moss_01/textures/moss_01_arm_2k.jpg": {
+"asset": "moss_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/moss_01",
+"licence": "CC0-1.0",
+"sha256": "91d01f1f37d3bc1ce9b699878dc42bd5ca7cf5508b8513607f900e643237b561"
+},
+"models/moss_01/textures/moss_01_diff_2k.jpg": {
+"asset": "moss_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/moss_01",
+"licence": "CC0-1.0",
+"sha256": "75acf965b37418e1f35401a307d759bb2f7171f231e88e0c327f94d142d2499a"
+},
+"models/moss_01/textures/moss_01_nor_gl_2k.jpg": {
+"asset": "moss_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/moss_01",
+"licence": "CC0-1.0",
+"sha256": "1d8489019937af3dd4c72b6a187c84baa166d18b6712fcbb037034e04c6182e7"
+},
+"models/painted_wooden_bench/painted_wooden_bench.bin": {
+"asset": "painted_wooden_bench",
+"author": "Kirill Sannikov",
+"page": "https://polyhaven.com/a/painted_wooden_bench",
+"licence": "CC0-1.0",
+"sha256": "5799bcb20924105cccd6424de8cdb8e67eb57fddc19c395befeac634a7b2e013"
+},
+"models/painted_wooden_bench/painted_wooden_bench.gltf": {
+"asset": "painted_wooden_bench",
+"author": "Kirill Sannikov",
+"page": "https://polyhaven.com/a/painted_wooden_bench",
+"licence": "CC0-1.0",
+"sha256": "0321bf315d23f82d925353728632e32dad4d7fee8b75f58c3cc3a249635e96a3"
+},
+"models/painted_wooden_bench/textures/painted_wooden_bench_arm_2k.jpg": {
+"asset": "painted_wooden_bench",
+"author": "Kirill Sannikov",
+"page": "https://polyhaven.com/a/painted_wooden_bench",
+"licence": "CC0-1.0",
+"sha256": "fb51834034b251cba6b37387ca962fbf4181a0d63a5c747a3aa7460903582ed8"
+},
+"models/painted_wooden_bench/textures/painted_wooden_bench_diff_2k.jpg": {
+"asset": "painted_wooden_bench",
+"author": "Kirill Sannikov",
+"page": "https://polyhaven.com/a/painted_wooden_bench",
+"licence": "CC0-1.0",
+"sha256": "1a0d4439212e01daad3437511defd9551db16f4d076129a73d5d6b2028b9cc57"
+},
+"models/painted_wooden_bench/textures/painted_wooden_bench_nor_gl_2k.jpg": {
+"asset": "painted_wooden_bench",
+"author": "Kirill Sannikov",
+"page": "https://polyhaven.com/a/painted_wooden_bench",
+"licence": "CC0-1.0",
+"sha256": "bb1992b136c436feb585fca9731d9e8f26e7397ed45a7e93efd1e5f6f68e3d36"
+},
+"models/planter_box_01/planter_box_01.bin": {
+"asset": "planter_box_01",
+"author": "James Ray Cock",
+"page": "https://polyhaven.com/a/planter_box_01",
+"licence": "CC0-1.0",
+"sha256": "cc97bc9ee05a90c78e27ca575a83eba86955e863dea8a12826f6ff02c2c11db3"
+},
+"models/planter_box_01/planter_box_01.gltf": {
+"asset": "planter_box_01",
+"author": "James Ray Cock",
+"page": "https://polyhaven.com/a/planter_box_01",
+"licence": "CC0-1.0",
+"sha256": "949c6988e3a69f002f714c2055ecdd80c4103daff745cda3242ca0e43db06e76"
+},
+"models/planter_box_01/textures/planter_box_01_arm_2k.jpg": {
+"asset": "planter_box_01",
+"author": "James Ray Cock",
+"page": "https://polyhaven.com/a/planter_box_01",
+"licence": "CC0-1.0",
+"sha256": "58763cec7101451530347be30113574c64f5044b695da9e6bacb6318150bba00"
+},
+"models/planter_box_01/textures/planter_box_01_diff_2k.jpg": {
+"asset": "planter_box_01",
+"author": "James Ray Cock",
+"page": "https://polyhaven.com/a/planter_box_01",
+"licence": "CC0-1.0",
+"sha256": "2b3e15dc8759344a6ab8757e0ef72bc3dbad4c6273d090b006c0caa00f0400d9"
+},
+"models/planter_box_01/textures/planter_box_01_nor_gl_2k.jpg": {
+"asset": "planter_box_01",
+"author": "James Ray Cock",
+"page": "https://polyhaven.com/a/planter_box_01",
+"licence": "CC0-1.0",
+"sha256": "b70b7c4a7c125239819e987becda1659db4a20207d3120746817a2ca897184bf"
+},
+"models/rock_face_01/rock_face_01.bin": {
+"asset": "rock_face_01",
+"author": "Dario Barresi",
+"page": "https://polyhaven.com/a/rock_face_01",
+"licence": "CC0-1.0",
+"sha256": "873eac0319333e92bc96ddeedf8ebf69dc3c68ff1dfe32d8c14ddc165cdb20ac"
+},
+"models/rock_face_01/rock_face_01.gltf": {
+"asset": "rock_face_01",
+"author": "Dario Barresi",
+"page": "https://polyhaven.com/a/rock_face_01",
+"licence": "CC0-1.0",
+"sha256": "5ab7fa969b57de507db72627d41f1b901e11ae406e52024b1c267c7c1caad40a"
+},
+"models/rock_face_01/textures/rock_face_01_arm_2k.jpg": {
+"asset": "rock_face_01",
+"author": "Dario Barresi",
+"page": "https://polyhaven.com/a/rock_face_01",
+"licence": "CC0-1.0",
+"sha256": "4738d73c0cd757971dcb32e52ba644b9e520173127108a342a3478a8586a805d"
+},
+"models/rock_face_01/textures/rock_face_01_diff_2k.jpg": {
+"asset": "rock_face_01",
+"author": "Dario Barresi",
+"page": "https://polyhaven.com/a/rock_face_01",
+"licence": "CC0-1.0",
+"sha256": "447525a84e88138bdaecd90d6a3dd957bd81031a8652fa1809c7a3af0033f465"
+},
+"models/rock_face_01/textures/rock_face_01_nor_gl_2k.jpg": {
+"asset": "rock_face_01",
+"author": "Dario Barresi",
+"page": "https://polyhaven.com/a/rock_face_01",
+"licence": "CC0-1.0",
+"sha256": "751749444a78cedbb0e1fcde38eb5cbb8ac30095fafec823c64f67fb7a04d8c6"
+},
+"models/rock_face_02/rock_face_02.bin": {
+"asset": "rock_face_02",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_02",
+"licence": "CC0-1.0",
+"sha256": "cfa3dea8f0f91525b5dfe93d889acacf961d20f7174aae100eae2c6e101edf31"
+},
+"models/rock_face_02/rock_face_02.gltf": {
+"asset": "rock_face_02",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_02",
+"licence": "CC0-1.0",
+"sha256": "532c5662536c59dde08e1ab3e0985addcf555d7c6bd9c4ee6957c6e5a7c200c6"
+},
+"models/rock_face_02/textures/rock_face_02_arm_2k.jpg": {
+"asset": "rock_face_02",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_02",
+"licence": "CC0-1.0",
+"sha256": "06e106bf0d1c885cb245b5a85fb283d00e5871116c5bc8cc39bea150799dd4b8"
+},
+"models/rock_face_02/textures/rock_face_02_diff_2k.jpg": {
+"asset": "rock_face_02",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_02",
+"licence": "CC0-1.0",
+"sha256": "928fe2b96672ed5104abbeb5eaa7611ac65218d6b4e392f523549426284e2379"
+},
+"models/rock_face_02/textures/rock_face_02_nor_gl_2k.jpg": {
+"asset": "rock_face_02",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_02",
+"licence": "CC0-1.0",
+"sha256": "bb1a4cd13b02346f90efc95e71f9e019a7bc4169bd5f5d2b38825694b3c81253"
+},
+"models/rock_moss_set_01/rock_moss_set_01.bin": {
+"asset": "rock_moss_set_01",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_01",
+"licence": "CC0-1.0",
+"sha256": "de8360e6175879aaf02c171911069cf5f1852547f9ca7f10e440085dbcc3315e"
+},
+"models/rock_moss_set_01/rock_moss_set_01.gltf": {
+"asset": "rock_moss_set_01",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_01",
+"licence": "CC0-1.0",
+"sha256": "794beaf2f4dc0ab155114f286049dc912a8f3287520965ca8bf6bb0d821ae3e2"
+},
+"models/rock_moss_set_01/textures/rock_moss_set_01_diff_2k.jpg": {
+"asset": "rock_moss_set_01",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_01",
+"licence": "CC0-1.0",
+"sha256": "bdee6da8baba67bd7e85e414e669cd46aab9afaf755114fb5163f0e68775c3d6"
+},
+"models/rock_moss_set_01/textures/rock_moss_set_01_nor_gl_2k.jpg": {
+"asset": "rock_moss_set_01",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_01",
+"licence": "CC0-1.0",
+"sha256": "f11c238a203eebd5e82da3a50468040a78d25fd2e46783c4ad79b1022b144c0d"
+},
+"models/rock_moss_set_01/textures/rock_moss_set_01_rough_2k.jpg": {
+"asset": "rock_moss_set_01",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_01",
+"licence": "CC0-1.0",
+"sha256": "a05a8bd9f2563cf55b738484b894671df7b2391aa02d66451366c5ad38077cd2"
+},
+"models/rock_moss_set_02/rock_moss_set_02.bin": {
+"asset": "rock_moss_set_02",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_02",
+"licence": "CC0-1.0",
+"sha256": "2df9d8eaaca4207529b0f613d4886d3962d0b9ffc0cdfd2bc4bf35dbcd391cb5"
+},
+"models/rock_moss_set_02/rock_moss_set_02.gltf": {
+"asset": "rock_moss_set_02",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_02",
+"licence": "CC0-1.0",
+"sha256": "d17cf3d4ea94bdc5007b249cdc2f42c8525cf312043a90c6762361ef5c03fd4a"
+},
+"models/rock_moss_set_02/textures/rock_moss_set_02_diff_2k.jpg": {
+"asset": "rock_moss_set_02",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_02",
+"licence": "CC0-1.0",
+"sha256": "796cbab6ee2708f443f5a57e9081ac8747c703ab035e9cf3a438147bcde187f0"
+},
+"models/rock_moss_set_02/textures/rock_moss_set_02_nor_gl_2k.jpg": {
+"asset": "rock_moss_set_02",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_02",
+"licence": "CC0-1.0",
+"sha256": "5d2d7095a4ad459b40d3da2c5d9083e0735484a7df6033ac696e4379fb2e86f3"
+},
+"models/rock_moss_set_02/textures/rock_moss_set_02_rough_2k.jpg": {
+"asset": "rock_moss_set_02",
+"author": "Kless Gyzen",
+"page": "https://polyhaven.com/a/rock_moss_set_02",
+"licence": "CC0-1.0",
+"sha256": "89a178fc23de0c3df2f316a869bcd74a3c17bc646405a3ba66e4c6c51230a9e6"
+},
+"models/sand_rocks_small_01/sand_rocks_small_01.bin": {
+"asset": "sand_rocks_small_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/sand_rocks_small_01",
+"licence": "CC0-1.0",
+"sha256": "77ea63c7cb39654b3e804f3b3a3dafdb5a39ff828192465276908dc3a963a44e"
+},
+"models/sand_rocks_small_01/sand_rocks_small_01.gltf": {
+"asset": "sand_rocks_small_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/sand_rocks_small_01",
+"licence": "CC0-1.0",
+"sha256": "a4b05d1ab4323aa0ffc4af1092093be3e957548a79cc55e9a1ebee0b556c8d12"
+},
+"models/sand_rocks_small_01/textures/sand_rocks_small_01_arm_2k.jpg": {
+"asset": "sand_rocks_small_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/sand_rocks_small_01",
+"licence": "CC0-1.0",
+"sha256": "8504aa069f4429f18b9e2c439635f9f5bb88a3ffda425f02bfcd3d7413c1a6c2"
+},
+"models/sand_rocks_small_01/textures/sand_rocks_small_01_diff_2k.jpg": {
+"asset": "sand_rocks_small_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/sand_rocks_small_01",
+"licence": "CC0-1.0",
+"sha256": "6bd0ad55a3f4e628cc291b7d6eb34958471fcdd5cd9fe931bef94bcec88ffd1a"
+},
+"models/sand_rocks_small_01/textures/sand_rocks_small_01_nor_gl_2k.jpg": {
+"asset": "sand_rocks_small_01",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/sand_rocks_small_01",
+"licence": "CC0-1.0",
+"sha256": "8452cb2079a822256339acbc23158e1f8b0980bb76f350f64c2da62203c1574f"
+},
+"models/shrub_01/shrub_01.bin": {
+"asset": "shrub_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_01",
+"licence": "CC0-1.0",
+"sha256": "a8646f51386c84b12a6be8324dd0c2357c393c9108aac911847a203cf490b426"
+},
+"models/shrub_01/shrub_01.gltf": {
+"asset": "shrub_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_01",
+"licence": "CC0-1.0",
+"sha256": "21f6db42b2e8948b44f635cfc26bdd8c00b91f11c6a3bd46c7c27d789168009b"
+},
+"models/shrub_01/textures/shrub_01_arm_2k.jpg": {
+"asset": "shrub_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_01",
+"licence": "CC0-1.0",
+"sha256": "0c984bae6f587aba20eadc44e5a4de8c950c8246d1c0da234a4d6043d5a688e4"
+},
+"models/shrub_01/textures/shrub_01_diff_2k.jpg": {
+"asset": "shrub_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_01",
+"licence": "CC0-1.0",
+"sha256": "d464a823982b28832a92d3edacc62461adfb3f99117829127e79eb253051e940"
+},
+"models/shrub_01/textures/shrub_01_nor_gl_2k.jpg": {
+"asset": "shrub_01",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_01",
+"licence": "CC0-1.0",
+"sha256": "1b2f8631a66ef35c876238d6269f2cd2d1603102b7422f2cc57e3ec9ab209b62"
+},
+"models/shrub_02/shrub_02.bin": {
+"asset": "shrub_02",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_02",
+"licence": "CC0-1.0",
+"sha256": "5c1b79da1cfdbac90599542ccd1f75ba433a3a4d356b1ea03655adb39b0e2c96"
+},
+"models/shrub_02/shrub_02.gltf": {
+"asset": "shrub_02",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_02",
+"licence": "CC0-1.0",
+"sha256": "9ce5762223498bfbaf33d03ef6cf4fdaeeb449cf4745d551e012e7d622a5367e"
+},
+"models/shrub_02/textures/shrub_02_arm_2k.jpg": {
+"asset": "shrub_02",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_02",
+"licence": "CC0-1.0",
+"sha256": "52c769baab5a4d33e8967cea904bf57e34f45767ac8de302103d13f726dd0415"
+},
+"models/shrub_02/textures/shrub_02_diff_2k.jpg": {
+"asset": "shrub_02",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_02",
+"licence": "CC0-1.0",
+"sha256": "ac1f0a16eef67a6e4884f3a5e913d7562f310c7a7a73d1f6039fbcd120445ca5"
+},
+"models/shrub_02/textures/shrub_02_nor_gl_2k.jpg": {
+"asset": "shrub_02",
+"author": "Rico Cilliers",
+"page": "https://polyhaven.com/a/shrub_02",
+"licence": "CC0-1.0",
+"sha256": "015833e2454cb3140730e1b89c12981de26023144df678eb2c88763d572e6250"
+},
+"models/street_lamp_01/street_lamp_01.bin": {
+"asset": "street_lamp_01",
+"author": "Josh Dean",
+"page": "https://polyhaven.com/a/street_lamp_01",
+"licence": "CC0-1.0",
+"sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401"
+},
+"models/street_lamp_01/street_lamp_01.gltf": {
+"asset": "street_lamp_01",
+"author": "Josh Dean",
+"page": "https://polyhaven.com/a/street_lamp_01",
+"licence": "CC0-1.0",
+"sha256": "d4f1c69cc433a5ee4b51035d6df3a0f1aaa2584ca6305bd2c02c93505e707f3e"
+},
+"models/street_lamp_01/textures/street_lamp_01_arm_2k.jpg": {
+"asset": "street_lamp_01",
+"author": "Josh Dean",
+"page": "https://polyhaven.com/a/street_lamp_01",
+"licence": "CC0-1.0",
+"sha256": "dadbbf2c75473587e6023d3555f81ea4fcb899976405c61aada539c6078e24e2"
+},
+"models/street_lamp_01/textures/street_lamp_01_diff_2k.jpg": {
+"asset": "street_lamp_01",
+"author": "Josh Dean",
+"page": "https://polyhaven.com/a/street_lamp_01",
+"licence": "CC0-1.0",
+"sha256": "c50a25bb68902c9e5909160924f615b4c58f31600e175c6aa976cc7b623ce41c"
+},
+"models/street_lamp_01/textures/street_lamp_01_nor_gl_2k.jpg": {
+"asset": "street_lamp_01",
+"author": "Josh Dean",
+"page": "https://polyhaven.com/a/street_lamp_01",
+"licence": "CC0-1.0",
+"sha256": "b63b40563939f3f1b2bb2bd45525f184c9d71d124020414d2f6dd0e8671e7611"
+},
+"textures/aerial_grass_rock_d.jpg": {
+"asset": "aerial_grass_rock",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_grass_rock",
+"licence": "CC0-1.0",
+"sha256": "1a2ddfa4652adbe00447b940c40019d46f4b88245bc1b341cdf622c2110b7bc5"
+},
+"textures/aerial_grass_rock_n.jpg": {
+"asset": "aerial_grass_rock",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_grass_rock",
+"licence": "CC0-1.0",
+"sha256": "c6aa14b042ce243f93a6ca807f46a085711c23ad316b104578e92df7770ee285"
+},
+"textures/aerial_grass_rock_r.jpg": {
+"asset": "aerial_grass_rock",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_grass_rock",
+"licence": "CC0-1.0",
+"sha256": "fc0fff40e3378f2f54d225db6e3e566a8563bb2c143eef0f09b543c9d4698776"
+},
+"textures/aerial_rocks_02_d.jpg": {
+"asset": "aerial_rocks_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "f759d2471cb6a4b3b37d0a5a249adbad1d4d48d67825f37622a603dac8d9bb22"
+},
+"textures/aerial_rocks_02_n.jpg": {
+"asset": "aerial_rocks_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "e7ad2a65b446ef70c3eb8b32267bee74d91d9759ed52c349c38e34cfd62d079e"
+},
+"textures/aerial_rocks_02_r.jpg": {
+"asset": "aerial_rocks_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_rocks_02",
+"licence": "CC0-1.0",
+"sha256": "f1808dec1ad6dd77881baa41813d9718bb93e9aa1dabdcd9d6dc9b7f45dd90da"
+},
+"textures/aerial_sand_d.jpg": {
+"asset": "aerial_sand",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_sand",
+"licence": "CC0-1.0",
+"sha256": "98eddd01834e996cda3fa20dbc769ae38e87277ad0c62650604572fb2e646cd1"
+},
+"textures/aerial_sand_n.jpg": {
+"asset": "aerial_sand",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_sand",
+"licence": "CC0-1.0",
+"sha256": "d4ce3a47379acd398c657adf89611df3843872a76dd3bd9e76f62ee1fb0363ef"
+},
+"textures/aerial_sand_r.jpg": {
+"asset": "aerial_sand",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/aerial_sand",
+"licence": "CC0-1.0",
+"sha256": "d6b80e523363c7960f3dc59d02e8ca902e4b9ea642353cc01c3b39eb1a5063c5"
+},
+"textures/asphalt_snow_d.jpg": {
+"asset": "asphalt_snow",
+"author": "eye-candy.xyz",
+"page": "https://polyhaven.com/a/asphalt_snow",
+"licence": "CC0-1.0",
+"sha256": "d4e72f34370a068ce54e2748032516cb2915f3cb1d756edbb165243274a776ae"
+},
+"textures/asphalt_snow_n.jpg": {
+"asset": "asphalt_snow",
+"author": "eye-candy.xyz",
+"page": "https://polyhaven.com/a/asphalt_snow",
+"licence": "CC0-1.0",
+"sha256": "091e5635d9904a2b0002f2ce44b0744c4813cc36fd7ef9757a4c5462475e819f"
+},
+"textures/asphalt_snow_r.jpg": {
+"asset": "asphalt_snow",
+"author": "eye-candy.xyz",
+"page": "https://polyhaven.com/a/asphalt_snow",
+"licence": "CC0-1.0",
+"sha256": "99490c2d0f502015e3dc706a5476d219d5174bdc6dd14d0153c7a9c0c2f3992a"
+},
+"textures/asphalt_track_d.jpg": {
+"asset": "asphalt_track",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/asphalt_track",
+"licence": "CC0-1.0",
+"sha256": "742d1d79560bd661d5871afc857e981e25dcd563bfd24385cbd063ebcaeef06c"
+},
+"textures/asphalt_track_n.jpg": {
+"asset": "asphalt_track",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/asphalt_track",
+"licence": "CC0-1.0",
+"sha256": "d9c635867ed0e022580baac711e0dcff679f8301cd906dff162be1bfbad8cfcd"
+},
+"textures/asphalt_track_r.jpg": {
+"asset": "asphalt_track",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/asphalt_track",
+"licence": "CC0-1.0",
+"sha256": "b934fb6fbe05770df95fa94fee3a12d45eb121621ce96e9b262f403d49ee493e"
+},
+"textures/cliff_side_d.jpg": {
+"asset": "cliff_side",
+"author": "James Ray Cock, Jenelle van Heerden, Dario Barresi",
+"page": "https://polyhaven.com/a/cliff_side",
+"licence": "CC0-1.0",
+"sha256": "bc6f92d72eb6383ecc3a1094ed9f5b37efb36ccf83cf29699bb5990e6775afee"
+},
+"textures/cliff_side_n.jpg": {
+"asset": "cliff_side",
+"author": "James Ray Cock, Jenelle van Heerden, Dario Barresi",
+"page": "https://polyhaven.com/a/cliff_side",
+"licence": "CC0-1.0",
+"sha256": "eec5c0bb3daa1ad72f0f9c1d19caf78e84dfedcf3283b35b5a5dcf163718025f"
+},
+"textures/cliff_side_r.jpg": {
+"asset": "cliff_side",
+"author": "James Ray Cock, Jenelle van Heerden, Dario Barresi",
+"page": "https://polyhaven.com/a/cliff_side",
+"licence": "CC0-1.0",
+"sha256": "7fd4f6d289b1b44c812533eaea7802e640dda55070b9746025a9d33117a1bd1f"
+},
+"textures/coast_sand_01_d.jpg": {
+"asset": "coast_sand_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coast_sand_01",
+"licence": "CC0-1.0",
+"sha256": "e1c37ea8b4282fda612b0584d864ca4eef2da28c2fa9f3930cad9209414eb979"
+},
+"textures/coast_sand_01_n.jpg": {
+"asset": "coast_sand_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coast_sand_01",
+"licence": "CC0-1.0",
+"sha256": "e5b1430c751727c8ab0332adfd8960c48342936146de258aa9b7736630cdbb62"
+},
+"textures/coast_sand_01_r.jpg": {
+"asset": "coast_sand_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/coast_sand_01",
+"licence": "CC0-1.0",
+"sha256": "93caeb7332d1593702d97a59040ce178a27c9d705b30c55413e0d2507e09a762"
+},
+"textures/damp_beach_sand_d.jpg": {
+"asset": "damp_beach_sand",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/damp_beach_sand",
+"licence": "CC0-1.0",
+"sha256": "d87190deb69254dea4722cb5a017b98f3e022185a9d67ddb53d1576e5416ddf8"
+},
+"textures/damp_beach_sand_n.jpg": {
+"asset": "damp_beach_sand",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/damp_beach_sand",
+"licence": "CC0-1.0",
+"sha256": "ca664b7737f4c75093300407df6f2b0f476f577ac3bce2c7f013760e50269efa"
+},
+"textures/damp_beach_sand_r.jpg": {
+"asset": "damp_beach_sand",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/damp_beach_sand",
+"licence": "CC0-1.0",
+"sha256": "9b96ef8971f7899dcaaa371b058eb6a855d2018ce4c73c03d309d2e457564d69"
+},
+"textures/dark_rock_d.jpg": {
+"asset": "dark_rock",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/dark_rock",
+"licence": "CC0-1.0",
+"sha256": "0f01bfec36ec4546e23576a10c52ef073f9eb815826c5fce2a1cdb08cd8188b8"
+},
+"textures/dark_rock_n.jpg": {
+"asset": "dark_rock",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/dark_rock",
+"licence": "CC0-1.0",
+"sha256": "abb3c5f1f932693537333a6d467c3e79bb810afa84416d0deaa10ead9fb4f628"
+},
+"textures/dark_rock_r.jpg": {
+"asset": "dark_rock",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/dark_rock",
+"licence": "CC0-1.0",
+"sha256": "de4dc9e276ea769f0eb58faae8c3bc04b512ad62ca49301a0287efe35d26b058"
+},
+"textures/forest_ground_04_d.jpg": {
+"asset": "forest_ground_04",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/forest_ground_04",
+"licence": "CC0-1.0",
+"sha256": "24b8aaf4c8547305d80b0e029ec365219ab1b90748d4ca5651bdc9e75bfde5e6"
+},
+"textures/forest_ground_04_n.jpg": {
+"asset": "forest_ground_04",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/forest_ground_04",
+"licence": "CC0-1.0",
+"sha256": "b37ac799ed410976541e0011c246fca254e74eaa3f096ae7a7d74178db5a6d9b"
+},
+"textures/forest_ground_04_r.jpg": {
+"asset": "forest_ground_04",
+"author": "Rob Tuytel, Rico Cilliers",
+"page": "https://polyhaven.com/a/forest_ground_04",
+"licence": "CC0-1.0",
+"sha256": "24194662948424c323c75e0918461ad9d38bc0a275022000144f248b3efb4119"
+},
+"textures/grass_path_2_d.jpg": {
+"asset": "grass_path_2",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/grass_path_2",
+"licence": "CC0-1.0",
+"sha256": "e6b353085d0fc0062832e70cfdf1b77f8b886a1fbb303541479e4f99a3b3ee79"
+},
+"textures/grass_path_2_n.jpg": {
+"asset": "grass_path_2",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/grass_path_2",
+"licence": "CC0-1.0",
+"sha256": "e25c3e4574021fafb3737c56a2b7373c84f1f0b9bce99b94c2b565b8cd7fd55e"
+},
+"textures/grass_path_2_r.jpg": {
+"asset": "grass_path_2",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/grass_path_2",
+"licence": "CC0-1.0",
+"sha256": "96bc66d10e0f29ca5d1a9efda7734fd0522b5e0c01ba4a828415176d754667b5"
+},
+"textures/gravel_floor_02_d.jpg": {
+"asset": "gravel_floor_02",
+"author": "Jenelle van Heerden, Dimitrios Savva",
+"page": "https://polyhaven.com/a/gravel_floor_02",
+"licence": "CC0-1.0",
+"sha256": "27c8953655dd2f289106106bb2c2c4845f77152bf1621b3d7091bd43b5083ffc"
+},
+"textures/gravel_floor_02_n.jpg": {
+"asset": "gravel_floor_02",
+"author": "Jenelle van Heerden, Dimitrios Savva",
+"page": "https://polyhaven.com/a/gravel_floor_02",
+"licence": "CC0-1.0",
+"sha256": "90f2f22016142f5ad725f8fc5540d8c9ad347db233b7540e2ab33f25ba9298e4"
+},
+"textures/gravel_floor_02_r.jpg": {
+"asset": "gravel_floor_02",
+"author": "Jenelle van Heerden, Dimitrios Savva",
+"page": "https://polyhaven.com/a/gravel_floor_02",
+"licence": "CC0-1.0",
+"sha256": "76f84ef27c72cffb1b1906c6a5b06cb06db664d2d6cb6c0ba2ee996c04e2607d"
+},
+"textures/mossy_rock_d.jpg": {
+"asset": "mossy_rock",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/mossy_rock",
+"licence": "CC0-1.0",
+"sha256": "98ecbd1d19953433f5909b79958992b1da2b45addbee772d1d4c27287f368499"
+},
+"textures/mossy_rock_n.jpg": {
+"asset": "mossy_rock",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/mossy_rock",
+"licence": "CC0-1.0",
+"sha256": "78c05b52eb78617fcce4fde7a9ac4872a9725fb2d13aff33248cbdb9c6330563"
+},
+"textures/mossy_rock_r.jpg": {
+"asset": "mossy_rock",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/mossy_rock",
+"licence": "CC0-1.0",
+"sha256": "341c4f85e9b350738d30e82e616177316cc5fcbc3e8b5ee9777db47dfc5e6b7a"
+},
+"textures/mossy_stone_wall_d.jpg": {
+"asset": "mossy_stone_wall",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/mossy_stone_wall",
+"licence": "CC0-1.0",
+"sha256": "4c41e62e3c6b0af73b89bd3c9c46c55f3723a36789475d3ff76fe112d89d45e2"
+},
+"textures/mossy_stone_wall_n.jpg": {
+"asset": "mossy_stone_wall",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/mossy_stone_wall",
+"licence": "CC0-1.0",
+"sha256": "5b0bc44304093ebb2307d91fe6f7f7b0c4af1ccbd84025a8c36c97da981be5cb"
+},
+"textures/mossy_stone_wall_r.jpg": {
+"asset": "mossy_stone_wall",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/mossy_stone_wall",
+"licence": "CC0-1.0",
+"sha256": "ecb8c608fdcea5a21bfd9ad553dbb6b0a74c7d2cdd5f8a3a16e9e83b18126c42"
+},
+"textures/red_sand_d.jpg": {
+"asset": "red_sand",
+"author": "Rohit Seervi",
+"page": "https://polyhaven.com/a/red_sand",
+"licence": "CC0-1.0",
+"sha256": "edc4db33e3edbb7b2d1dfad6c9f6337046fe11b75e8943c0fec38b86d14280a4"
+},
+"textures/red_sand_n.jpg": {
+"asset": "red_sand",
+"author": "Rohit Seervi",
+"page": "https://polyhaven.com/a/red_sand",
+"licence": "CC0-1.0",
+"sha256": "45ce515b4f96833d4182b349ab1114a9f50b6a273ebae021fd1eb7a0fa5c5311"
+},
+"textures/red_sand_r.jpg": {
+"asset": "red_sand",
+"author": "Rohit Seervi",
+"page": "https://polyhaven.com/a/red_sand",
+"licence": "CC0-1.0",
+"sha256": "bb8ab07a8ff0d53750631bb4b2a4ee9d310ceb15d29dd89f13aadfd305283104"
+},
+"textures/road_damaged_clean_d.jpg": {
+"asset": "road_damaged_clean",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/road_damaged_clean",
+"licence": "CC0-1.0",
+"sha256": "752e227a57359a86f4499f70bc4685e7e8fd453170c95f1c012c5e1210bca739"
+},
+"textures/road_damaged_clean_n.jpg": {
+"asset": "road_damaged_clean",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/road_damaged_clean",
+"licence": "CC0-1.0",
+"sha256": "d57cbe2aecb39d1d2ec035f923cdbde9ccf1fe61e40b729cb18b558d446b2d62"
+},
+"textures/road_damaged_clean_r.jpg": {
+"asset": "road_damaged_clean",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/road_damaged_clean",
+"licence": "CC0-1.0",
+"sha256": "9c0e6ca41fb0846a5e7144c8af11ce607333ba1e0bbc6b13e9383ece4be8bc18"
+},
+"textures/rock_face_03_d.jpg": {
+"asset": "rock_face_03",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_03",
+"licence": "CC0-1.0",
+"sha256": "644ee79df7ffbf5f6afc330b64dd3f33794bab8820915fe61ffe0c88ecfd7ece"
+},
+"textures/rock_face_03_n.jpg": {
+"asset": "rock_face_03",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_03",
+"licence": "CC0-1.0",
+"sha256": "a498cef4ba6191f6959b6d03fb835263c77271948264a289af24497ab7111dec"
+},
+"textures/rock_face_03_r.jpg": {
+"asset": "rock_face_03",
+"author": "Dario Barresi, Rico Cilliers",
+"page": "https://polyhaven.com/a/rock_face_03",
+"licence": "CC0-1.0",
+"sha256": "9ca3e9e196685f702328f24d66f039b72f5330fc35cf2a2c265cfa50a7916301"
+},
+"textures/rock_face_04_d.jpg": {
+"asset": "rock_face_04",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/rock_face_04",
+"licence": "CC0-1.0",
+"sha256": "297035d0c9c92ae8d8e17952ca527105916e06bb3160adfa4ceaa2689750688d"
+},
+"textures/rock_face_04_n.jpg": {
+"asset": "rock_face_04",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/rock_face_04",
+"licence": "CC0-1.0",
+"sha256": "56541dd68f7a6a4d135ffb1a4bb52fbb49d55d500026376f52f1cb8dd346e804"
+},
+"textures/rock_face_04_r.jpg": {
+"asset": "rock_face_04",
+"author": "Dimitrios Savva",
+"page": "https://polyhaven.com/a/rock_face_04",
+"licence": "CC0-1.0",
+"sha256": "4b19723ae8f63c8db4d97848cb103e80169e3120390d4661016e08ef2cd3e48d"
+},
+"textures/rocks_ground_02_d.jpg": {
+"asset": "rocks_ground_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/rocks_ground_02",
+"licence": "CC0-1.0",
+"sha256": "a2a4fc4e10a307ca6e345e0df50d6115ba1058174de915bfcfdd5ff3f49dc2fa"
+},
+"textures/rocks_ground_02_n.jpg": {
+"asset": "rocks_ground_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/rocks_ground_02",
+"licence": "CC0-1.0",
+"sha256": "bde35636a0c548e57006917287e067d11abf3bfac2d70373162deb171ca9a4ef"
+},
+"textures/rocks_ground_02_r.jpg": {
+"asset": "rocks_ground_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/rocks_ground_02",
+"licence": "CC0-1.0",
+"sha256": "c5b54993717852963382876bd0558c831af389b00a2dbd40317c51ff8b9c0817"
+},
+"textures/sand_01_d.jpg": {
+"asset": "sand_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/sand_01",
+"licence": "CC0-1.0",
+"sha256": "f311767ab68e132cb9de4160493a71ff17ec765c699d411facd5154d9a9a9c18"
+},
+"textures/sand_01_n.jpg": {
+"asset": "sand_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/sand_01",
+"licence": "CC0-1.0",
+"sha256": "b784b6a0526b79c81635bf423be9bc517ad36278ae5d68a4ff30f46eac56f0e3"
+},
+"textures/sand_01_r.jpg": {
+"asset": "sand_01",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/sand_01",
+"licence": "CC0-1.0",
+"sha256": "60ec73993d245be5dab83f9debb67cab4303a0af9d4cec3f28868a58f939f8db"
+},
+"textures/snow_02_d.jpg": {
+"asset": "snow_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/snow_02",
+"licence": "CC0-1.0",
+"sha256": "d185c2853c7e674161789db4eed1c5708d85e4f6e3dcb5698209568adf02aa98"
+},
+"textures/snow_02_n.jpg": {
+"asset": "snow_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/snow_02",
+"licence": "CC0-1.0",
+"sha256": "288539ee33387e91035be4dc8d10da574bf6a95c8374d33b6b1dc465c6949e8f"
+},
+"textures/snow_02_r.jpg": {
+"asset": "snow_02",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/snow_02",
+"licence": "CC0-1.0",
+"sha256": "9cfa994318ef190d4540875a166c7c745184c1a166e82271bca7c0a628f8820f"
+},
+"textures/snow_field_aerial_d.jpg": {
+"asset": "snow_field_aerial",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/snow_field_aerial",
+"licence": "CC0-1.0",
+"sha256": "aa52efea36819ea5bdbefad370cbcd587952f622eb526218bcfa0c72c3fd047a"
+},
+"textures/snow_field_aerial_n.jpg": {
+"asset": "snow_field_aerial",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/snow_field_aerial",
+"licence": "CC0-1.0",
+"sha256": "1b5807059f13b46adfef3aa8fbbaea61495f3ff97659145a2430f2e1e0f684b3"
+},
+"textures/snow_field_aerial_r.jpg": {
+"asset": "snow_field_aerial",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/snow_field_aerial",
+"licence": "CC0-1.0",
+"sha256": "e41cf2c3d4af5b0f67665d0f41a3f94e26556b298944d3f19687ac172ea320a8"
+},
+"textures/white_sandstone_bricks_d.jpg": {
+"asset": "white_sandstone_bricks",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/white_sandstone_bricks",
+"licence": "CC0-1.0",
+"sha256": "e062235ff61b553b836f4bd567b184371a5f7181cd33469040bf590efdeff606"
+},
+"textures/white_sandstone_bricks_n.jpg": {
+"asset": "white_sandstone_bricks",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/white_sandstone_bricks",
+"licence": "CC0-1.0",
+"sha256": "b6b7e9fe57a9a6c3fdd039ec59bfd1db8cd3466635b69d4a31afe2532c1b8604"
+},
+"textures/white_sandstone_bricks_r.jpg": {
+"asset": "white_sandstone_bricks",
+"author": "Rob Tuytel",
+"page": "https://polyhaven.com/a/white_sandstone_bricks",
+"licence": "CC0-1.0",
+"sha256": "958a157f730c8c3727d5cc0d1300b4d985e2c0f4a1a6eae9aaf7370161993f54"
+},
+"textures/withered_grass_d.jpg": {
+"asset": "withered_grass",
+"author": "Charlotte Baglioni",
+"page": "https://polyhaven.com/a/withered_grass",
+"licence": "CC0-1.0",
+"sha256": "0cf0fca68cbf4277199a2b9b7b3a8013357e4087247b1367f86d4a53b4fafa7e"
+},
+"textures/withered_grass_n.jpg": {
+"asset": "withered_grass",
+"author": "Charlotte Baglioni",
+"page": "https://polyhaven.com/a/withered_grass",
+"licence": "CC0-1.0",
+"sha256": "5fd42baf06224086cb9afcb2f7a3b9f26feddd719bf1f9aed65ec49c586e7ff9"
+},
+"textures/withered_grass_r.jpg": {
+"asset": "withered_grass",
+"author": "Charlotte Baglioni",
+"page": "https://polyhaven.com/a/withered_grass",
+"licence": "CC0-1.0",
+"sha256": "86adb8d6f24d0a38eb96c6b625f2dd027b805f59af46fe2a05ffe29f633e33c8"
+},
+"textures/worn_asphalt_d.jpg": {
+"asset": "worn_asphalt",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/worn_asphalt",
+"licence": "CC0-1.0",
+"sha256": "8313d3f8d25515d6ef0be59d461cdeb0feb484694eae385711ecf688c0afa4de"
+},
+"textures/worn_asphalt_n.jpg": {
+"asset": "worn_asphalt",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/worn_asphalt",
+"licence": "CC0-1.0",
+"sha256": "114db3391e7d74c03758b06c8af2901a2c9392cf4cb37e7a8a3254a3235ce63e"
+},
+"textures/worn_asphalt_r.jpg": {
+"asset": "worn_asphalt",
+"author": "Amal Kumar",
+"page": "https://polyhaven.com/a/worn_asphalt",
+"licence": "CC0-1.0",
+"sha256": "71572c4d7f3b4f33bd45f2b25368b853101e58c85c826a7109bab851eb847a6a"
+}
+}

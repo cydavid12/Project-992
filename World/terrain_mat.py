@@ -153,7 +153,7 @@ def material(style="alpine", step=None):
         hn = nt.mul(nt.sub(nt.lerp(pick, h1, h2), sd(a)["mean"][0]), nt.mul(near, amp[0])); hf = nt.mul(nt.sub(h3, sd(b)["mean"][0]), amp[1])
         h = nt.add(hn, hf); rel = nt.lerp(near, h3, nt.lerp(pick, h1, h2))
         if k == "rock":                                                              # beds, stains, lichen
-            bed = C.noise(300, 6, .68, squash=.10, seed=5, dist=.35); streak = C.noise(2.6, 5, .6, squash=16, seed=6); steep = nt.ramp(nz, .75, .35)
+            bed = C.noise(300, 4, .62, squash=.13, seed=5, dist=.35); streak = C.noise(2.6, 5, .6, squash=16, seed=6); steep = nt.ramp(nz, .75, .35)
             c = nt.v("MULTIPLY", c, nt("ShaderNodeMix", 1, dict(data_type="VECTOR"), _0=nt.ramp(bed, .32, .68), _4=(.70, .71, .75), _5=(1.28, 1.24, 1.17)))
             c = nt.scale(c, nt.lerp(steep, 1.0, nt.ramp(streak, .36, .60, .50, 1.12)))
             if style in ("alpine", "norway", "iceland", "floating"):

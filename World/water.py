@@ -262,7 +262,7 @@ def material(kind="ocean", tint=None, step=None, loop=60.0):
         ph = nt("ShaderNodeTexNoise", 0, dict(noise_dimensions="4D"), Vector=nt.scale(vec, 1 / 28), W=9.0, Scale=1.0, Detail=1.0)
         sw = nt.m("SINE", nt.add(nt.mul(clock, math.tau * round(loop / (7.5 if not calm else 5))), nt.mul(ph, 25))); reach = (.16, .42) if calm else (.75, 1.7)
         shore = nt.ramp(nt.sub(depth, nt.mul(sw, reach[0] * .55)), reach[1], .02); shore = nt.mul(shore, .30 if calm else 1.0)
-    F = nt.m("MAXIMUM", nt.mul(foam, 1.0), shore); F = nt.mul(nt.ramp(nt.add(nt.mul(foamn, 1.1), nt.mul(F, .62)), .20, .46), nt.ramp(F, 0, .2))
+    F = nt.m("MAXIMUM", nt.mul(foam, 1.0), shore); F = nt.mul(nt.ramp(nt.add(nt.mul(foamn, 1.5), nt.mul(F, .50)), .14, .62), nt.ramp(F, 0, .3))
     body = tint or TINT[kind]
     k = nt.m("EXPONENT", nt.mul(nt.m("MAXIMUM", depth, 0.0), -CLEAR.get(kind, .4)))
     path = nt.m("EXPONENT", nt.mul(nt.m("MAXIMUM", depth, 0.0), -3.0 * CLEAR.get(kind, .4)))
@@ -276,4 +276,4 @@ def material(kind="ocean", tint=None, step=None, loop=60.0):
     seen = nt("ShaderNodeMixShader", 0, None, _0=nt("ShaderNodeFresnel", 0, None, IOR=1.333, Normal=b), _1=nt("ShaderNodeBsdfTransparent", 0, None, Color=(.80, .93, .90)), _2=nt("ShaderNodeBsdfGlossy", 0, None, Color=(1, 1, 1), Roughness=rough, Normal=b))
     s = nt("ShaderNodeMixShader", 0, None, _0=path, _1=bs.outputs[0], _2=seen)
     fo = nt("ShaderNodeBsdfDiffuse", 0, None, Color=(.74, .78, .79), Normal=nt("ShaderNodeBump", 0, None, Strength=.6, Distance=.12, Height=foamn))
-    nt.set(out.inputs[0], nt("ShaderNodeMixShader", 0, None, _0=nt.mul(F, .92), _1=s, _2=fo)); return mat
+    nt.set(out.inputs[0], nt("ShaderNodeMixShader", 0, None, _0=nt.mul(F, .88), _1=s, _2=fo)); return mat

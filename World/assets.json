@@ -1,0 +1,18 @@
+{
+ "note": "CC0 Poly Haven assets shared by all locations. Fetch: python3 Tools/fetch_polyhaven.py [--use swiss-alps]. Files go to cache/polyhaven (gitignored). Free assets only; the paid Vault (Saltwater Skies) is not used.",
+ "models": {
+  "fir_tree_01": "swiss-alps norway", "fir_sapling_medium": "swiss-alps norway", "pine_tree_01": "swiss-alps norway", "pine_sapling_medium": "swiss-alps norway",
+  "rock_moss_set_01": "norway iceland swiss-alps", "rock_moss_set_02": "norway iceland swiss-alps", "boulder_01": "swiss-alps norway iceland", "rock_face_01": "swiss-alps norway", "rock_face_02": "swiss-alps norway",
+  "coastal_cliff_01": "amalfi norway", "coastal_cliff_02": "amalfi", "coast_rocks_01": "amalfi iceland", "coast_land_rocks_02": "amalfi iceland", "sand_rocks_small_01": "dubai",
+  "grass_medium_01": "swiss-alps norway amalfi", "grass_bermuda_01": "miami amalfi", "fern_02": "norway", "moss_01": "iceland norway", "shrub_01": "amalfi dubai", "shrub_02": "amalfi", "island_tree_01": "miami amalfi", "jacaranda_tree": "miami",
+  "concrete_road_barrier": "new-york dubai miami", "fire_hydrant": "new-york miami", "street_lamp_01": "amalfi new-york", "modular_fire_escape": "new-york", "painted_wooden_bench": "amalfi swiss-alps", "planter_box_01": "amalfi miami"
+ },
+ "textures": {
+  "snow_02": "swiss-alps norway", "snow_field_aerial": "swiss-alps norway", "asphalt_snow": "swiss-alps norway", "cliff_side": "swiss-alps norway", "rock_face_03": "swiss-alps norway", "rock_face_04": "norway amalfi", "aerial_rocks_02": "swiss-alps norway iceland", "aerial_grass_rock": "swiss-alps norway",
+  "dark_rock": "iceland", "rocks_ground_02": "iceland swiss-alps", "gravel_floor_02": "iceland norway", "mossy_rock": "iceland norway", "coast_sand_01": "miami amalfi", "damp_beach_sand": "miami iceland", "sand_01": "dubai", "aerial_sand": "dubai", "red_sand": "dubai",
+  "forest_ground_04": "swiss-alps norway", "withered_grass": "amalfi iceland", "grass_path_2": "swiss-alps", "asphalt_track": "all", "worn_asphalt": "all", "road_damaged_clean": "new-york amalfi", "mossy_stone_wall": "norway amalfi", "white_sandstone_bricks": "amalfi"
+ },
+ "hdris": {
+  "alps_field": "swiss-alps", "snowy_hillside": "swiss-alps norway", "snow_field_2_puresky": "swiss-alps norway", "kloofendal_overcast_puresky": "norway iceland", "rogland_overcast": "norway", "rogland_clear_night": "norway iceland", "approaching_storm": "iceland", "qwantani_sunset_puresky": "amalfi dubai", "belfast_sunset_puresky": "miami", "qwantani_sunrise_puresky": "dubai", "qwantani_night_puresky": "nocturne elysium dubai", "qwantani_moonrise_puresky": "elysium nocturne", "small_harbour_sunset": "amalfi", "modern_buildings_night": "new-york"
+ }
+}

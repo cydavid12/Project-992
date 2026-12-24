@@ -124,3 +124,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 18:51 UTC
 - Tokyo pass 2 accepted (scratch tokyo/hero2.png): paint, tyres, people and grime much better. Still: blank cream windows on the right, soft water beads, black shutters/doors plain at the far left.
 - Running: "Tokyo loop route and moving test" (owns Motion, Locations/tokyo, Effects, ROAD_API.md), w24 terrain, car rear pass. When they hand back and more than 3M remains: w31 render pipeline or the first alpine location.
+
+## 19:00 UTC: tools the user asked for (all READMEs/licences read; nothing from the four repos installed)
+- Poly Haven: IN USE for all locations. World/assets.json (shortlist by location), Tools/fetch_polyhaven.py (md5+sha256 checked), files in cache/polyhaven, 63 assets, 751 MB. Every location worker must use these before modelling rocks, plants, ground or skies. Skipped for size: fir_tree_01 510 MB, pine_tree_01 982 MB, pine_sapling_medium 279 MB, jacaranda_tree 230 MB; trees need a decimated copy or w26 generators. The Vault (Saltwater Skies) is paid: not used.
+- UniRig (MIT): needs CUDA with 8 GB+; not runnable here or on a Mac. Hunyuan3D-2.1: 10 GB VRAM shape / 29 GB with texture; its licence excludes the EU, UK and South Korea; not runnable here. MapAnything (Apache code; use the -apache weights): GPU-oriented, could run on CPU; our photo cameras are already solved, so low value.
+- mcp-for-blender (GPL-3): drives an open Blender on the user's computer. Our headless scripts already do this here. Optional on the Mac for live fixes; set its telemetry off; its paid generators and cloud render stay unused without the user's authorization.

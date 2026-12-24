@@ -10,9 +10,9 @@ MASKS = ("rock", "grass", "scree", "snow", "sand", "wet", "moss")
 BANDS = {"final": ((7, .25), (18, .5), (45, 1), (150, 2), (500, 4), (1400, 8), (3500, 16), (1e9, 32)),
          "draft": ((7, .5), (18, 1), (60, 2), (200, 4), (700, 8), (2000, 16), (1e9, 32))}
 # rock_lo/hi: slope (rise/run) where bare rock starts and is complete. fac, soft: relief of rock joints and of soil, per metre of wavelength.
-_S = dict(rock_lo=.75, rock_hi=1.15, fac=.16, soft=.035, gully=.8, scree=.6, grass=1.0, moss=0.0, sand=0.0, bare=0.0, snowline=None, crag=1.0, waves=(90, 30, 9, 3, 1))
+_S = dict(rock_lo=.75, rock_hi=1.15, fac=.16, soft=.035, gully=1.4, scree=.85, grass=1.0, moss=0.0, sand=0.0, bare=0.0, snowline=None, crag=1.0, waves=(90, 30, 9, 3, 1))
 STYLES = {"alpine": dict(_S, treeline=2300), "norway": dict(_S, moss=.35, fac=.18), "iceland": dict(_S, moss=.75, grass=.55, bare=.35, soft=.045),
-          "lava": dict(_S, crag=0, rock_lo=.12, rock_hi=.5, fac=.24, soft=.11, gully=0, scree=.4, grass=.15, moss=.6, bare=.75),
+          "lava": dict(_S, crag=0, rock_lo=.05, rock_hi=.4, fac=.34, soft=.05, gully=0, scree=.6, grass=.15, moss=.7, bare=.75),
           "limestone": dict(_S, rock_lo=.6, rock_hi=1.0, fac=.17, grass=.8, bare=.25), "desert": dict(_S, crag=.5, fac=.13, soft=.012, gully=.35, sand=1.0, grass=0, scree=.5),
           "snow": dict(_S, soft=.015, snowline=-1e6), "tropical": dict(_S, sand=.35, soft=.02), "floating": dict(_S), "urban": dict(_S, crag=0, soft=.01, gully=0)}
 
@@ -166,7 +166,7 @@ class Terrain:
         if p["gully"]:
             wls = [w for w in (120, 60, 30, 15) if w < 5 * self.f.cell]
             z = z + gullies(x, y, gx, gy, wls, W, sd + 100, p["gully"]) * und
-        r = smooth(p["rock_lo"], p["rock_hi"], sl + .25 * fbm(x / 60, y / 60, 3, seed=sd + 3))
+        r = smooth(p["rock_lo"], p["rock_hi"], sl + .45 * fbm(x / 60, y / 60, 4, seed=sd + 3))
         sand = np.clip(self.f.sample_layer("sand", x, y), 0, 1); r = r * (1 - sand)
         if p["bare"]:
             r = np.maximum(r, p["bare"] * smooth(-.1, .25, fbm(x / 45, y / 45, 4, seed=sd + 4)) * (1 - sand))
@@ -272,10 +272,10 @@ class Terrain:
         rock = np.maximum(smooth(p["rock_lo"] - .1, p["rock_hi"], .55 * sl + .45 * np.maximum(e["sl"], 0) + .22 * n), e["r"] * smooth(-.35, .25, fine + .5 * (sl - .5)))
         if p["bare"] < .5:
             rock = np.maximum(rock * smooth(.25, .62, sl + .1 * n), 0)
-        rock = np.maximum(rock, e["cut"] * smooth(.35, .75, sl + .2 * fine))
+        e["cut"] = e["cut"] * (1 - np.maximum(p["sand"], e["sand"])); rock = np.maximum(rock, e["cut"] * smooth(.35, .75, sl + .2 * fine))
         scree = p["scree"] * smooth(.42, .6, sl + .1 * n) * smooth(1.05, .75, sl) * np.clip(.35 + 1.6 * sed - .8 * curv + .8 * n + .5 * flow, 0, 1)
         scree = np.maximum(scree, .8 * smooth(.35, .6, fine + .9 * flow - .3) * smooth(.15, .4, sl))
-        scree = np.maximum(scree, smooth(1.7 + .7 * fine, .4 + .7 * fine, d) * (d > -1))                   # gravel shoulder at the road edge
+        scree = np.maximum(scree, smooth(1.7 + .7 * fine, .4 + .7 * fine, d) * (d > -1) * (1 - .85 * (p["sand"] > .9)))                   # gravel shoulder at the road edge
         scree = np.maximum(scree, .75 * e["cut"] * smooth(5, 2, d) * (d > 0))
         tl = p.get("treeline"); alt = smooth(tl - 250, tl + 350, z + 250 * n) if tl else 0
         green = p["grass"] * (1 - alt) * smooth(-.95, -.35, n + .6 * big + (p["grass"] - .5)); moss = p["moss"] * smooth(-.35, .3, big + .5 * n + .3 * (p["moss"] - .5) - 1.2 * edge * (p["bare"] > .5) + .25)
@@ -369,16 +369,16 @@ class Terrain:
     def far_ring(self, collection, name, far, band=2200, laps=(-2, 3), origin=(0, 0, 0), period=60.0, fps=30):
         import terrain_mat
         T = Terrain(far, self.style, self.seed + 1); T.snow = self.snow; T.p["waves"] = (90,); x0, y0, x1, y1 = far.bounds
-        g = Frame(self.fr.world(self.lap / 2, 0), np.arctan2(self.step[1], self.step[0]))
-        half = np.array([(min(-laps[0], laps[1]) - .5) * self.lap, band * .84])
+        g = self.fr                                                    # the hole follows the car, which starts the loop at a = 0
 
         def inside(x, y):
-            a, b = g.local(x, y); return np.maximum(np.abs(a) - half[0] + self.lap, np.abs(b) - half[1])
+            a, b = g.local(x, y); return np.maximum(np.maximum(a - laps[1] * self.lap, laps[0] * self.lap - a), np.abs(b) - band * .84)
         tg = lambda x, y, r: np.where(inside(x, y) - r < 3000, 32.0, 64.0)
-        root = 128.0; keep = lambda x, y, r: inside(x, y) > -500 - r
+        root = 128.0; keep = lambda x, y, r: inside(x, y) > -300 - r
         a, b, size, F = adaptive_grid(Frame(), x0, y0, root, int((x1 - x0) // root), int((y1 - y0) // root), tg, 2, keep=keep)
-        e = T._eval(a, b); e["z"] = e["z"] - 260 * self._sink * smooth(350, -400, inside(a, b)) - 6
+        e = T._eval(a, b); q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6
         md = MeshData(np.c_[a, b, e["z"]], F, {}, np.c_[a, b]); md.attrs = T._masks(a, b, e, md.normals()[:, 2])
+        md.faces = [f[(inside(a, b)[f] > -300).any(1)] for f in md.faces]
         ob = md.build(collection, name, terrain_mat.material(self.style), origin)
         for i in range(2):                                            # rides along by exactly one lap per loop
             fc = ob.driver_add("location", i); fc.driver.expression = f"{float(origin[i])!r}+{float(self.step[i])!r}*(frame/{period * fps!r}%1)"
