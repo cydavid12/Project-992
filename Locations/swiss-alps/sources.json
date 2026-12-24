@@ -3,22 +3,17 @@
  "location": "swiss-alps",
  "assets": [
   {
-   "id": "route-and-layout",
+   "id": "loop-scene",
    "files": [
-    "route_gen.py",
-    "layout.py",
-    "route.json"
+    "scene.py",
+    "place.py",
+    "dress.py",
+    "leads.py",
+    "looks.py",
+    "loop_shape.json",
+    "preview.py"
    ],
-   "origin": "original procedural work for Project 992",
-   "licence": "project-owned",
-   "external": false
-  },
-  {
-   "id": "scene-geometry",
-   "files": [
-    "recipe.py"
-   ],
-   "origin": "original procedural geometry on World/ generators",
+   "origin": "original procedural work for Project 992 on the World/, Motion/ and Vehicle/ libraries",
    "licence": "project-owned",
    "external": false
   },
@@ -32,8 +27,15 @@
    "external": false
   }
  ],
- "external_assets": [],
+ "external_assets": [
+  {
+   "id": "polyhaven-shared",
+   "use": "terrain scans, road textures and the sky dome, through World/ (credits in World/terrain_sources.json, World/sky_sources.json, World/assets_sources.json)",
+   "licence": "CC0"
+  }
+ ],
  "textures": [],
  "audio_files": [],
- "references": "No photographs, maps, elevation data or scans were used. Dimensions are plausible estimates, not surveyed values."
+ "references": "No photographs, maps, elevation data or scans of a real place were used. The pass, reservoir and cable car are invented; dimensions are plausible estimates.",
+ "drafts": "route.json, route_gen.py, pack_gen.py, layout.py, location.json, events.json, lighting.json, audio.json and validate.py are earlier drafts of a longer multi-segment route. scene.py does not read them."
 }
