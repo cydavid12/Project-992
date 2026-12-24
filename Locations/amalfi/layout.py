@@ -146,8 +146,8 @@ def field(cell=4.0, band=1500):
     tm = (MOUTH + EXIT) / 2; tc = np.array([np.interp(tm, s, P[:, i]) for i in (0, 1)]); ta = np.interp(tm, s, h)
     for k in range(-3, 5):
         c = tc + k * step; u = (X - c[0]) * math.cos(ta) + (Y - c[1]) * math.sin(ta); v = -(X - c[0]) * math.sin(ta) + (Y - c[1]) * math.cos(ta)
-        q = np.hypot((u - 18) / 92, v / 74) + .07 * fbm(X / 38, Y / 38, 4, seed=SEED + 7)
-        z = np.maximum(z, np.where(q < 1, 4 + 84 * (1 - q ** 1.7), -200))
+        q = np.hypot((u - 14) / 98, v / 84) + .07 * fbm(X / 38, Y / 38, 4, seed=SEED + 7)
+        z = np.maximum(z, np.where(q < 1, 4 + 84 * (1 - q ** 2.6), -200))
         c = np.array(SPUR[:2]) + k * step; q = np.hypot(X - c[0], (Y - c[1]) * .92) / SPUR[2] + .10 * fbm(X / 34, Y / 34, 4, seed=SEED + 8)
         z = np.maximum(z, np.where(q < 1, 3 + (SPUR[3] - 3) * (1 - np.maximum(q, .1) ** 1.15) / (1 - .1 ** 1.15), -200))
         z = np.where((z < 0) & (q < 2.2), np.maximum(z, -1.0 - 10 * np.maximum(q - 1, 0)), z)

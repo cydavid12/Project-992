@@ -5,7 +5,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 import layout, road, road_build, terrain as TR, water as W, sky_blender, common, apply as motion
-import dress
+import dress, tunnel_build
 
 FPS, FRAMES = layout.FPS, layout.FRAMES
 smooth = layout.smooth
@@ -87,13 +87,14 @@ class Amalfi:
         self.tiles = [(inst(self.lap, "AM_Tile", k), k) for k in range(-1, 3)]
         self.tiles += [(inst(self.green, "AM_GreenTile", k), k) for k in range(-1, 2)]          # plants, houses: not on the farthest copy, over 1 km away
         self.seas = [(inst(self.sea, "AM_SeaTile", k), k) for k in range(-3, 13)]
-        dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "AM_Black", "AM_Damp", "AM_Wake", "W992_Pipe"))]); dress.after_haze(self)
+        dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "TL_", "AM_Black", "AM_Damp", "AM_Wake", "W992_Pipe"))]); dress.after_haze(self)
         log("built", len(bpy.data.objects), "objects")
 
     # -------------------------------------------------- road
     def road(self, quality, has):
         surf = self.surf
-        objs = road_build.build_road(surf, quality, s_range=(0, surf.length), collection=self.lap, materials=dress.materials())
+        objs = tunnel_build.build_link(surf, collection=self.lap, materials=dress.materials(), continuation=False, light_scale=2.0, quality=quality, s_range=(0, surf.length))
+        dress.mouths(self, objs)
         if self.clip != "loop":
             dress.link(self, objs, quality)
         log("road")
@@ -121,12 +122,15 @@ class Amalfi:
         bpy.context.view_layer.update()
 
     def exposure(self, s):
-        """The camera opens up inside the headland and is briefly too bright at the exit."""
+        """The eye adapts over 50 m on the way in and again before the exit; no jump at either mouth. The dark join sits at the library's own level."""
         a = (s + layout.LENGTH / 2) % self.surf.length - layout.LENGTH / 2
-        inside = smooth(layout.MOUTH + 2, layout.MOUTH + 30, a) * (1 - smooth(layout.EXIT - 6, layout.EXIT + 16, a))
-        if self.clip == "departure" and s > layout.MOUTH + 30 or self.clip == "arrival" and a < layout.EXIT - 10:
-            inside = 1.0
-        return dress.EV + 1.3 * float(inside)
+        k = smooth(layout.MOUTH - 8, layout.MOUTH + 45, a) * (1 - smooth(layout.EXIT - 58, layout.EXIT - 4, a))
+        low = 1.35
+        if self.clip == "departure":
+            k = smooth(layout.MOUTH - 8, layout.MOUTH + 45, s); low += (.3 - low) * smooth(layout.MOUTH + 25, layout.MOUTH + 90, s)
+        elif self.clip == "arrival":
+            k = 1 - smooth(layout.EXIT - 58, layout.EXIT - 4, s); low += (.3 - low) * (1 - smooth(layout.EXIT - 90, layout.EXIT - 25, s))
+        return dress.EV + (low - dress.EV) * float(k)
 
     def movers(self):
         return getattr(self, "_movers", [])

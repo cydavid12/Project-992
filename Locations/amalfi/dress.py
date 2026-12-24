@@ -91,12 +91,12 @@ def parapets(A):
 def damp(A):
     """Water that seeps through the rock and never dries inside the arch: dark, shiny, ragged patches on the carriageway."""
     from terrain_mat import NT
-    surf = A.surf; s = np.arange(layout.MOUTH + 1, layout.EXIT - 1, 1.0); us = np.linspace(-3.1, 3.1, 9); m = bpy.data.materials.new("AM_Damp"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); nt = NT(t)
+    surf = A.surf; s = np.arange(layout.MOUTH - 9, layout.EXIT + 16, 1.0); us = np.linspace(-3.1, 3.1, 9); m = bpy.data.materials.new("AM_Damp"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); nt = NT(t)
     P = np.asarray(surf.point(np.repeat(s, 9), np.tile(us, len(s)))) + [0, 0, .006]; n = len(s); F = [(i * 9 + j, i * 9 + j + 1, (i + 1) * 9 + j + 1, (i + 1) * 9 + j) for i in range(n - 1) for j in range(8)]
     q = nt("ShaderNodeTexCoord", "Object"); a = nt("ShaderNodeTexNoise", 0, None, Vector=q, Scale=.23, Detail=6.0, Roughness=.62, Distortion=.4); edge = nt.attr("edge")
     al = nt.ramp(nt.add(a, nt.mul(nt.sub(edge, 1.0), .25)), .50, .60, 0, .82); g = nt("ShaderNodeBsdfPrincipled", 0, None, Base_Color=(.018, .017, .015), Roughness=.09, IOR=1.33)
     nt("ShaderNodeOutputMaterial", None, None, Surface=nt("ShaderNodeMixShader", 0, None, _0=al, _1=nt("ShaderNodeBsdfTransparent", 0), _2=g))
-    o = mesh("AM_DampPatches", P, F, m, A.lap); e = np.minimum(np.minimum(np.arange(n), np.arange(n)[::-1]) / 12, 1); o.data.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", np.repeat(e, 9).astype("f"))
+    o = mesh("AM_DampPatches", P, F, m, A.lap); e = np.minimum(np.minimum(np.arange(n), np.arange(n)[::-1]) / 24, 1); o.data.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", np.repeat(e, 9).astype("f"))
 
 
 def railing(A, a, b, off, tag):
@@ -249,6 +249,8 @@ def plants(A, quality):
     scatter("AM_ScrubNear", near, spots(60000, -170, 200, (0, 78), .9, clump=-.16, scale=7, far=20, seed=42), (.35, 1.05), g, A.green)
     scatter("AM_Scrub", mid, spots(80000, -170, 330, (0, 66), 14, clump=-.16, scale=24), (.5, 1.7), g, A.green)
     scatter("AM_ScrubHigh", mid, spots(26000, 120, 900, (0, 56), 60, clump=-.05, scale=60), (1.8, 4.2), g, A.green)
+    if getattr(A, "ledge", None):
+        scatter("AM_Ledge", near, np.array(A.ledge), (.45, 1.25), g, A.green, .3)
     scatter("AM_Trees", tree, spots(3400, -130, 380, (0, 42), 7.5, clump=.02, scale=42, seed=43), (.65, 1.35), g, A.green, .05)
     A.wind = veg.Wind(speed=0.0, heading=2.6, loop=60.0); lib = veg.Library(quality=quality, season="summer", wind=A.wind, seed=3, dust=.15, collection=A.green); P = veg.Placements()
     q = spots(420, -120, 260, (0, 38), 7.5, clump=.05, scale=40, seed=44); n = len(q); P = P + veg.Placements(g.choice(["cypress", "lemon"], n, p=[.6, .4]), g.integers(0, 4, n), q, g.random(n) * 6.283, g.uniform(.6, 1.05, n), 0 * q[:, 0], 0 * q[:, 0])
@@ -398,15 +400,53 @@ def link(A, objs, quality):
                lanes=[{"id": "L1", "width": wide, "dir": -1, "use": .7}, {"id": "R1", "width": 3.0, "dir": 1, "use": .8}],
                tunnels=[{"id": "link", "role": "link_out" if out else "link_in", "s0": 0.0, "s1": n, "lining": "rock", "portal": "headwall", "portal_material": "Stone", "lamp": "strip_cool"}])
     S = road.Surface(road.Segment(seg)); print("link", A.clip, "from %.1f, %.1f m, mouth %.1f" % (at, n, m), road.validate(S))
-    A.linkcol = bpy.data.collections.new("AM_Link"); bpy.context.scene.collection.children.link(A.linkcol); road_build.build_road(S, quality, collection=A.linkcol, materials=materials())
-    # the shared dark middle goes on past the join for 38 m and is closed there, so no daylight reaches it
-    j = p + fw * (n if out else -n); q = np.linspace(0, 130, 11); far_ = j + fw * (q if out else q - 130)[:, None]
-    more = dict(seg, id="amalfi_beyond", control_points=far_.tolist(), lanes=[{"id": "L1", "width": 0.0, "dir": -1, "use": .7}, {"id": "R1", "width": 3.0, "dir": 1, "use": .8}],
-                tunnels=[dict(seg["tunnels"][0], role="link_in" if out else "link_out", s0=0.0, s1=130.0)])
-    mid = S.lane_center("R1", n if out else 0.0); B_ = road.Surface(road.Segment(more)); off = float(mid) - float(B_.lane_center("R1", 0.0 if out else 130.0)); right = np.array([math.cos(f["yaw"]), math.sin(f["yaw"]), 0.0])
-    more["control_points"] = (far_ + right * off).tolist(); B_ = road.Surface(road.Segment(more)); road_build.build_road(B_, quality, collection=A.linkcol, materials=materials())
-    c = np.asarray(B_.point(38.0 if out else 92.0, float(B_.lane_center("R1", 38.0 if out else 92.0)))); u = np.array([0, 0, 1.0])
-    mesh("AM_DarkEnd", [c + right * x * 6 + u * z for x, z in ((-1, -1), (1, -1), (1, 9), (-1, 9))], [(0, 1, 2, 3)], simple("AM_Black", (.002, .002, .002), 1.0), A.linkcol)
+    import tunnel_build
+    A.linkcol = bpy.data.collections.new("AM_Link"); bpy.context.scene.collection.children.link(A.linkcol)
+    tunnel_build.build_link(S, collection=A.linkcol, materials=materials(), quality=quality, light_scale=2.0)
+
+
+def mouths(A, objs):
+    """Set both mouths into the headland: the library's flat headwall goes, its dressed arch stays, rubble facing follows the arch and runs
+    into bulging limestone that leans back into the slope. Shrubs root along the ledge (plants())."""
+    import bmesh, tunnel
+    from terrain_core import fbm
+    import terrain_mat
+    surf = A.surf; t = surf.seg.tunnels[0]; sp = tunnel.spec(surf, t); bore = tunnel.Bore(surf, sp); A.ledge = []; st = masonry("AM_Portal", 2.6, (.52, .46, .36), .04); rock = terrain_mat.material("limestone", A.step[:2])
+    for tag, s0, d in (("In", layout.MOUTH, -1), ("Out", layout.EXIT, 1)):
+        one = np.array([s0]); U, Z, _ = bore.outline(one); U, Z = U[0], Z[0]; top = float(Z.max()); cu = float(U.min() + U.max()) / 2; W = float(U.max() - U.min()) / 2
+        o0 = bore.world(one, np.array([[cu]]), np.array([[0.0]]))[0, 0]; yaw = float(surf.frame(s0)["yaw"]); rt = np.array([math.cos(yaw), math.sin(yaw), 0]); out = np.array([-math.sin(yaw), math.cos(yaw), 0]) * d; up = np.array([0, 0, 1.0])
+        ring = np.hypot(U - cu, Z - top * .42); ang = np.unwrap(np.arctan2(Z - top * .42, U - cu))
+        for ob in objs.values():
+            if ob.type != "MESH" or "_Tunnel_" not in ob.name:
+                continue
+            bm = bmesh.new(); bm.from_mesh(ob.data); Mx = np.array(ob.matrix_world); dead = []
+            for f in bm.faces:
+                c = Mx[:3, :3] @ np.array(f.calc_center_median()) + Mx[:3, 3] - o0; a, u, z = c @ out, c @ rt, c[2]
+                if -1.3 < a < .6 and (abs(u) > W + .62 or z > top + .62 or np.hypot(u, z - top * .42) > np.interp(math.atan2(z - top * .42, u) % (2 * math.pi) if math.atan2(z - top * .42, u) > -1.6 else 0, ang % (2 * math.pi), ring) + .62) and z > -1.6:
+                    dead.append(f)
+            bmesh.ops.delete(bm, geom=dead, context="FACES"); bm.to_mesh(ob.data); bm.free()
+        # outline grown by the dressed ring, then rays outward
+        c0 = np.array([0, top * .42]); H = np.stack([U - cu, Z], 1); n = H - c0; n[[0, -1], 1] = 0; n /= np.linalg.norm(n, axis=1)[:, None]; q = np.r_[0, np.cumsum(np.hypot(*np.diff(H, axis=0).T))]; k = np.linspace(0, q[-1], 110)
+        H, n = (np.stack([np.interp(k, q, v[:, i]) for i in (0, 1)], 1) for v in (H, n)); H[:, 1] = np.maximum(H[:, 1], 0); n /= np.linalg.norm(n, axis=1)[:, None]
+        def patch(name, r, off, mat, attrs):
+            P = [o0 + (H[:, :1] + n[:, :1] * q_[:, None]) * rt + (H[:, 1:] + n[:, 1:] * q_[:, None]) * up + of[:, None] * out for q_, of in zip(r, off)]; m, w = len(r), 110
+            f = [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j)[::d] for i in range(m - 1) for j in range(w - 1)]
+            for i in range(m):
+                P[i][:, 2] = np.where(np.arange(w) % (w - 1) == 0, P[i][:, 2] - 1.5, P[i][:, 2])
+            ob = mesh(name, np.concatenate(P), f, mat, A.lap, smooth_=attrs)
+            for a_ in ("rock", "scree", "sand", "moss", "grass", "snow", "wet") if attrs else ():
+                ob.data.attributes.new(a_, "FLOAT", "POINT").data.foreach_set("value", np.full(m * w, .92 if a_ == "rock" else .08 if a_ == "grass" else 0, "f"))
+            return np.stack(P)
+        th = k / 3.0; edge = 1.5 + .7 * fbm(th * 1.3, 0 * th + d, 3, seed=5) + .9 * np.sin(np.linspace(0, math.pi, 110)) ** 4; r = [.42 + (edge - .42) * v for v in np.linspace(0, 1, 6)]
+        patch(f"AM_Mouth{tag}_Facing", r, [np.full(110, .06 + .03 * v) for v in range(6)], st, False)
+        V = np.linspace(0, 1, 46); rim = 7.5 + 5.5 * fbm(th * .9 + 7, 0 * th + d, 4, .6, seed=8) + 2.5 * fbm(th * 4, 0 * th + d, 3, seed=9); R = [edge - .25 + rim * v ** 1.2 for v in V]
+        off = []
+        for v, rr in zip(V, R):
+            x, z = H[:, 0] + n[:, 0] * rr, H[:, 1] + n[:, 1] * rr; big = fbm(x / 4.2, z / 3.1, 5, .55, seed=21 + d); fine = fbm(x / 1.1, z / .8, 4, seed=31 + d); w = layout.smooth(0, .08, v)
+            off.append(-.10 + w * (.55 + 1.5 * big + .40 * fine) + .5 * layout.smooth(.0, .2, v) - 11 * v ** 1.45)
+        P = patch(f"AM_Mouth{tag}_Rock", R, off, rock, True); g = np.random.default_rng(12 + d)
+        for _ in range(60):
+            i, j = int(g.uniform(5, 32)), int(g.uniform(20, 90)); A.ledge.append(P[i, j] - out * .1)
 
 
 def shoals(mat):
