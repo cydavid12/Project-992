@@ -1,11 +1,27 @@
 """Rear valance with plate recess, diffuser with strakes, exhaust surround."""
 import math
+import bpy
 import numpy as np
 import aero_util as A
 
 GAP = .0035
 PLAN = [(0, -1.0370), (.12, -1.0355), (.24, -1.0290), (.36, -1.0050), (.46, -.9620), (.555, -.9060), (.645, -.8430), (.715, -.7860), (.765, -.7280), (.803, -.6500),
         (.838, -.570), (.870, -.490), (.896, -.405)]
+
+
+def _satin(ctx):
+    """Diffuser finish: the trim plastic, a little lighter and smoother, so the strake faces and edges catch grazing light."""
+    m = bpy.data.materials.get("P992_DiffuserSatin")
+    if m is None:
+        m = ctx.mat("TrimBlack").copy()
+        m.name = "P992_DiffuserSatin"
+        for n in m.node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                for key, val in (("Base Color", (.036, .0365, .038, 1)), ("Roughness", .37)):
+                    for l in list(n.inputs[key].links):
+                        m.node_tree.links.remove(l)
+                    n.inputs[key].default_value = val
+    return m
 
 
 def build(ctx, itf, out):
@@ -98,6 +114,8 @@ def build(ctx, itf, out):
     xs = np.concatenate([-half + .034 * (1 - np.cos(np.linspace(0, math.pi / 2, 16)))[:-1], np.linspace(-half + .034, half - .034, 91), half - .034 * (1 - np.cos(np.linspace(math.pi / 2, 0, 16)))[1:]])
     V, F = A.loft(np.array([rows(x) for x in xs]), closed_u=False, cap=False, flip=False)
     ob = A.mesh_obj(ctx, "P992_Aero_Diffuser", V, F, "TrimBlack", sharp=60, weighted=False)
+    satin = _satin(ctx)
+    ob.data.materials[0] = satin
     so_ = ob.modifiers.new("Thickness", "SOLIDIFY")
     so_.thickness, so_.offset = .0040, 1.0
     out[ob.name] = ob
@@ -115,7 +133,7 @@ def build(ctx, itf, out):
             dd = np.linspace(.312, .013, 38)
             up = [(d, float(floor(d)) + .004) for d in dd]
             pl = [(.0095, .2880, .002), (.0100, .2830), (.0330, .2300), (.0585, zb, .007), (.120, zb - .0110), (.200, zb - .0250), (.314, .1285, .002)]
-            q = A.panel(A.rounded(pl + up, .005), sm, t=.0052, r=.0024, grid=.012)
+            q = A.panel(A.rounded(pl + up, .005), sm, t=.0074, r=.0034, grid=.012)
             parts.append((q[0], q[1], 0))
             S = []
             for d in np.linspace(.036, .185, 22):
@@ -128,6 +146,7 @@ def build(ctx, itf, out):
     for nm, ps, sh in (("DiffuserStrakes", parts, 45), ("DiffuserSteps", steps, 35)):
         V, F, _ = A.join_parts(ps)
         out["P992_Aero_" + nm] = A.mesh_obj(ctx, "P992_Aero_" + nm, V, F, "TrimBlack", sharp=sh)
+        out["P992_Aero_" + nm].data.materials[0] = satin
 
     # ---- dark vent wall in the slot between valance and diffuser, with fine vertical ribs
     parts = []

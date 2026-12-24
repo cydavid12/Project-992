@@ -551,7 +551,7 @@ def build_bar(ctx, B, M, out):
         add("LensCluster_" + tag, m, M["lens_tail"], mirror=s < 0, smooth=60)
         build_cluster(ctx, B, M, tag, s, add)
 
-    # PORSCHE wordmark: deep satin-black extrusions standing off the fascia
+    # PORSCHE wordmark: deep satin graphite extrusions standing off the fascia
     m = g.Mesh()
     pitch, zl = .0808, .7513
     for i, ch in enumerate("PORSCHE"):
@@ -563,7 +563,7 @@ def build_bar(ctx, B, M, out):
         o_, h_ = g.letter(ch, .001)
         fr = lambda p, h, c=c, n=n, ex=ex: np.asarray(c) + np.outer(np.asarray(p)[:, 0], ex) + np.outer(np.asarray(p)[:, 1], ez) \
             + np.outer(np.broadcast_to(h + .0135, len(p)), n)
-        g.extrude(m, o_, h_, fr, .021, bevel=.0007, seg=5, bseg=4)
+        g.extrude(m, o_, h_, fr, .021, bevel=.0013, seg=5, bseg=4)
     add("Wordmark", m, M["script"], smooth=38, weighted=True)
 
 

@@ -1,5 +1,6 @@
 """P992 small exterior parts: plate, graphics, exhaust tips, mirrors, wipers, caps and engine-lid grille."""
 import math
+import numpy as np
 
 import bmesh
 import bpy
@@ -143,20 +144,71 @@ def screw(r, h):
 
 
 # --- exhaust ---------------------------------------------------------------------------------------------------
+def _exhaust_mats(ctx):
+    """Brushed steel for the rolled lip; heat-tinted, then sooty wall for the bore, driven by the "heat" attribute (0 lip, 1 at 140 mm)."""
+    def new(name):
+        m = ctx.mat(name)
+        ctx.missing.discard(name)
+        m.use_nodes = True
+        t = m.node_tree
+        t.nodes.clear()
+        p, o = t.nodes.new("ShaderNodeBsdfPrincipled"), t.nodes.new("ShaderNodeOutputMaterial")
+        t.links.new(p.outputs[0], o.inputs[0])
+        return m, t, p
+
+    m, t, p = new("P992_ExhaustLip")
+    p.inputs["Base Color"].default_value = (.56, .54, .515, 1)
+    p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, .27
+    m.diffuse_color = (.56, .54, .515, 1)
+
+    m, t, p = new("P992_ExhaustBore")
+    N, L = t.nodes, t.links
+    at, no = N.new("ShaderNodeAttribute"), N.new("ShaderNodeTexNoise")
+    at.attribute_name = "heat"
+    no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = 45.0, 4.0
+    co = N.new("ShaderNodeTexCoord")
+    L.new(co.outputs["Object"], no.inputs["Vector"])
+    j = N.new("ShaderNodeMath")                       # ragged soot edge
+    j.operation = "MULTIPLY_ADD"
+    j.inputs[1].default_value, j.inputs[2].default_value = .16, -.08
+    L.new(no.outputs[0], j.inputs[0])
+    s = N.new("ShaderNodeMath")
+    L.new(at.outputs["Fac"], s.inputs[0])
+    L.new(j.outputs[0], s.inputs[1])
+
+    def ramp(stops, key):
+        r = N.new("ShaderNodeValToRGB")
+        e = r.color_ramp.elements
+        e[0].position, e[1].position = stops[0][0], stops[-1][0]
+        for q, _ in stops[1:-1]:
+            e.new(q)
+        for el, (_, c) in zip(e, stops):
+            el.color = (*c, 1) if isinstance(c, tuple) else (c, c, c, 1)
+        L.new(s.outputs[0], r.inputs[0])
+        L.new(r.outputs[0], p.inputs[key])
+    ramp([(0, (.36, .32, .275)), (.10, (.34, .235, .13)), (.19, (.19, .10, .105)), (.28, (.085, .092, .135)), (.40, (.042, .039, .037)), (.62, (.014, .013, .012)), (1, (.003, .003, .003))], "Base Color")
+    ramp([(0, .9), (.22, .75), (.42, .15), (1, 0.)], "Metallic")
+    ramp([(0, .34), (.20, .42), (.45, .80), (1, .95)], "Roughness")
+    m.diffuse_color = (.06, .055, .05, 1)
+
+
 def exhaust(ctx, itf):
     e = itf.get("exhaust", {}) if isinstance(itf.get("exhaust"), dict) else {}
     x0, ytip, z, R = e.get("x", .0605), e.get("y", -1.0320), e.get("z", .2800), e.get("radius", .0455)
     out = {}
-    t = .0036
-    outer = [(R - .0085, .150), (R - .0045, .120), (R - .0015, .070), (R - .0004, .030), (R, .010), (R, .004)]
-    lip = [(R - t / 2 + t / 2 * math.cos(a), .0014 - .0014 * math.sin(a)) for a in (0, .5, 1.0, 1.57, 2.1, 2.6, 3.14)]
-    inner_lip = [(R - t, .004), (R - t - .0002, .013), (R - t - .0006, .034), (R - t - .0012, .050)]
-    inner = [(R - t - .0012, .050), (R - t - .002, .060), (R - t - .0055, .095), (R - t - .0095, .128),
-             (R - t - .0100, .134), (R - t - .0135, .137), (R - t - .0135, .150), (R - t - .0145, .300), (.004, .302)]
+    # (radius, depth): outer skin, a rolled bead 7 mm across, then the bore. The bore narrows step by step to a dark throat.
+    b, rb = .0035, R - .0035
+    outer = [(R - .0085, .150), (R - .0050, .120), (R - .0024, .070), (R - .0016, .030), (R - .0013, .012), (R - .0009, .0072)]
+    lip = [(rb + b * math.cos(a), b - b * math.sin(a)) for a in np.linspace(-.55, math.pi + .55, 22)]
+    ri = R - .0064
+    inner_lip = [(ri, .0066), (ri, .0085)]
+    inner = [(ri, .0085), (ri - .0001, .016), (ri - .0003, .026), (ri - .0006, .038), (ri - .0010, .050), (ri - .0016, .062), (ri - .0030, .080),
+             (ri - .0052, .100), (ri - .0080, .124), (ri - .0088, .130), (ri - .0125, .134), (ri - .0130, .150), (ri - .0140, .300), (.004, .302)]
+    _exhaust_mats(ctx)
     # slight nose-up tilt so the outlet looks down 4 degrees and the pipe axis points forward (+Y)
     for s, side in ((-1, "L"), (1, "R")):
         M = Matrix.Translation((s * x0, ytip, z)) @ Matrix.Rotation(math.radians(-90 + 4), 4, "X")
-        for nm, prof, mat in (("Tip", outer + lip + inner_lip, "ExhaustTip"), ("Inner", inner, "ExhaustInner")):
+        for nm, prof, mat in (("Tip", outer + lip + inner_lip, "P992_ExhaustLip"), ("Inner", inner, "P992_ExhaustBore")):
             n = f"P992_Details_Exhaust{nm}_{side}"
             V, F = u.lathe(prof, 128)
             ob = u.add(ctx, n, [M @ v for v in V], [f[::-1] for f in F], mat, smooth=50)

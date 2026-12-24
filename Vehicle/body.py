@@ -23,8 +23,17 @@ def ridge(y):
     return np.polyval(np.polyfit([2.183, 2.29, 2.506, 2.615, 2.722, 2.931, 3.043], [0.554, 0.534, 0.494, 0.475, 0.454, 0.397, 0.361], 2), y)
 
 
+def crease_lines(C):
+    """The stored flank creases, carried on past the point where their steps have faded to zero. Ending a line inside its own step
+    leaves the signed distance undefined beyond the end point: normals flip there and show as dark specks."""
+    f, r = np.asarray(C["fcrease"], float), np.asarray(C["rcrease"], float)
+    f = np.vstack([f, f[-1] + (f[-1] - f[-4]) / np.linalg.norm(f[-1] - f[-4]) * np.linspace(.03, .33, 11)[:, None]])
+    r = np.vstack([r, [(.4637, -.984, .6567), (.4251, -1.0062, .6572), (.40, -1.018, .6575), (.35, -1.035, .6582), (.30, -1.0465, .6588), (.25, -1.054, .6594)]])
+    return f, r
+
+
 def make_displacement(C):
-    fc = resample(C["fcrease"], .02); rc = np.asarray(C["rcrease"]); rc = resample(np.vstack([rc[:1] + [.02, .22, -.015], rc]), .02)
+    fc, rc = crease_lines(C); fc = resample(fc, .02); rc = resample(np.vstack([rc[:1] + [.02, .22, -.015], rc]), .02)
 
     def below(P, N, crv, m):
         p, e, o = closest(P, N, crv, False, m)
@@ -48,7 +57,7 @@ def make_displacement(C):
             A = np.interp(-y[q], [.25, .35, .45, .536, .67, .8, .92], [.080, .066, .050, .034, .013, .007, .004]) * smooth01((-y[q] - .02) / .2)
             A *= smooth01((x[q] - .36) / .3)
             d = below(P[q], N[q], rc, .6); dr = nrm(np.stack([-x[q], .2 - y[q], 0 * y[q]], 1))
-            D[q] += (A * step(d, np.maximum(.030, A * 1.1)))[:, None] * dr
+            D[q] += (A * step(d, np.maximum(.030, A * 1.1), .005))[:, None] * dr
         # roof: shallow centre channel between two soft ridges
         q = (y > .3) & (y < 1.5) & (z > 1.1) & (x < .25)
         if q.any():
@@ -205,15 +214,16 @@ def panels(quality="draft", log=None):
     if quality == "sheet":
         return sheet
     fine = 1.0 if quality == "final" else 1.4
-    fc, rc = resample(C["fcrease"], .02), resample(C["rcrease"], .02)
+    fc, rc = (resample(c, .02) for c in crease_lines(C))
 
     def near(P, crv, r):
         out = np.zeros(len(P), bool)
         for k in range(0, len(P), 20000):
             out[k:k + 20000] = (np.linalg.norm(P[k:k + 20000, None] - crv[None], axis=2).min(1) < r)
         return out
-    M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.2], rc[rc[:, 0] > .40]]), .05), .006 * fine)
-    M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.2], rc[rc[:, 0] > .40]]), .011), .003 * fine)
+    M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.05], rc[rc[:, 0] > .34]]), .05), .006 * fine)
+    M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.05], rc[rc[:, 0] > .34]]), .011), .003 * fine)
+    M.refine(lambda P: near(P, rc[rc[:, 0] > .34], .008), .0018 * fine)
     M.refine(lambda P: (P[:, 0] > .75) & (P[:, 1] > 2.14) & (P[:, 1] < 2.60) & (P[:, 2] > .64), .006 * fine)
     M.refine(lambda P: (P[:, 1] > 2.05) & (P[:, 1] < 3.06) & (P[:, 2] > .55) & (np.abs(P[:, 0] - ridge(P[:, 1]) + .015) < .028), .005 * fine)
     M.refine(lambda P: (P[:, 1] > .34) & (P[:, 1] < 1.5) & (P[:, 2] > 1.1) & (np.abs(P[:, 0] - .147) < .035), .007 * fine)
