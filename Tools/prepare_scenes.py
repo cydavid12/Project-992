@@ -10,7 +10,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from pack_common import KINDS, LIGHT_BANDS, LOCATIONS, PROJECT, WEATHER, PrepError, read_json  # noqa: E402
+from pack_common import BASE_KINDS, LIGHT_BANDS, LOCATIONS, PROJECT, WEATHER, PrepError, read_json  # noqa: E402
 
 LOCATIONS_ROOT = os.path.abspath(os.environ.get("P992_LOCATIONS") or os.path.join(PROJECT, "Locations"))
 KNOWN = {"api", "weather", "light", "track", "samples", "threshold", "interpolate", "movers_note"}
@@ -78,7 +78,7 @@ def check_track(out):
     from pack_common import ARRIVAL_JOIN_SECONDS, TUNNEL_HALF_SECONDS
     meta = read_json(os.path.join(out, "track.json"))
     fps = meta["render"]["fps"]
-    for k in KINDS:
+    for k in BASE_KINDS:
         c = meta["clips"].get(k)
         if c is None or not os.path.isfile(os.path.join(out, k + ".npz")):
             raise PrepError(f"the track has no {k}")

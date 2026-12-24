@@ -22,6 +22,7 @@ ARRIVAL_JOIN_SECONDS = 24     # the frame after an arrival's last one is this se
 MINIMUM_LOOP_SECONDS = 5
 KINDS = ("loop", "departure", "arrival", "event")
 TUNNEL_KINDS = KINDS[1:3]
+BASE_KINDS = KINDS[:3]  # what every place must have; events are optional
 EVENT_KINDS = ("ordinary", "spirited", "rare")
 RARITIES = ("common", "uncommon", "rare", "legendary")
 OCCASIONS = ("halloween", "holidays", "new-year", "new-year-fireworks", "meteors", "solstice", "birthday")

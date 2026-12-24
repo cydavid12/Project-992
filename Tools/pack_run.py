@@ -360,7 +360,7 @@ class Run:
         os.makedirs(home, exist_ok=True)
         state, track = os.path.join(home, "sources.json"), os.path.join(home, "track")
         old = pc.read_json_or(state, None)               # the files this place really used, noted by pack_render.py
-        started = [k for k in pc.KINDS if glob.glob(os.path.join(glob.escape(home), k, "frames", "*.png")) or os.path.exists(os.path.join(home, k, "done.json"))]
+        started = [k for k in pc.BASE_KINDS if glob.glob(os.path.join(glob.escape(home), k, "frames", "*.png")) or os.path.exists(os.path.join(home, k, "done.json"))]
         changed = [os.path.basename(p) for p, h in old["files"].items() if not os.path.isfile(p) or pc.sha256_file(p) != h] if old else []
         if old and old["look"] != self.look():
             changed.append("picture settings")
@@ -369,7 +369,7 @@ class Run:
                 raise PrepError(f"{slug}: changed since its frames were rendered: {', '.join(changed[:6])}. Add --fresh to render this place again, "
                                 "or --keep-frames to go on and accept a possible jump in the picture.")
         if changed and (self.args.fresh or not started):
-            for k in (*pc.KINDS, "keep", "track"):
+            for k in (*pc.BASE_KINDS, "keep", "track"):
                 shutil.rmtree(os.path.join(home, k), ignore_errors=True)
         if changed or not old or not os.path.exists(os.path.join(track, "track.json")):
             shutil.rmtree(track, ignore_errors=True)
@@ -379,7 +379,7 @@ class Run:
             pc.write_json(state, dict(look=self.look(), files={p: pc.sha256_file(p) for p in sorted(files)}))
         else:
             meta = scenes.check_track(track)
-        self._clips[slug] = {k: Clip(self, slug, k).plan(meta, self.scene(slug)) for k in pc.KINDS}
+        self._clips[slug] = {k: Clip(self, slug, k).plan(meta, self.scene(slug)) for k in pc.BASE_KINDS}
         return self._clips[slug]
 
     def hours_left(self):
@@ -429,7 +429,7 @@ class Run:
         if not cs["loop"].done():
             return None
         folder, scene, segments = os.path.join(home, "pack"), self.scene(slug), []
-        for k in pc.KINDS:
+        for k in pc.BASE_KINDS:
             c = cs[k]
             seg = dict(id=k, kind=k, recipe=f"{k}.recipe.json", frameRate=dict(num=c.fps, den=1), frameCount=c.count, seam="day-lap", layers={},
                        media={"status": "missing"})
@@ -549,7 +549,7 @@ def assets_missing():
 def status(run):
     for s in run.ready:
         parts = []
-        for k in pc.KINDS:
+        for k in pc.BASE_KINDS:
             c = Clip(run, s, k)
             n = len(glob.glob(os.path.join(glob.escape(c.frames_dir), "f*.png")))
             meta = pc.read_json_or(os.path.join(c.home, "track", "track.json"), None)
