@@ -5,6 +5,8 @@ SCENE = {"api": 1, "weather": ["broken_clouds"], "light": ["day"], "samples": 64
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WHEN, SKY = "2027-02-10T15:20", "clear"                      # clear air and a hard sun; the broken cloud comes from the photograph below
 
+EV_DAY, EV_TUNNEL = 1.1, 1.6
+
 
 def _paths():
     for p in (HERE, ROOT + "/Vehicle", ROOT + "/World", ROOT + "/Motion", ROOT + "/Effects"):
@@ -27,7 +29,8 @@ def sky(sc, cam, width):
         r = sky_blender.ready("miami", WHEN, SKY, scene=sc, seed=3, north_deg=lap.NORTH, width=width, camera=cam)
     finally:
         sky_dome.pick = keep
-    v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - Medium High Contrast"; v.exposure = 1.1
+    v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - Medium High Contrast"; v.exposure = EV_DAY
+    v.use_white_balance, v.white_balance_temperature, v.white_balance_tint = True, 7000, 10
     return r
 
 
@@ -46,13 +49,16 @@ class Scene:
         import place, sky_blender
         ego = dict(s=d["s"][whole], frame=c["frame"], here=c["s"] + off, x=c["x"], y=c["y"])
         self.sky = sky(sc, cam, sky_width)
-        self.place = place.Place(clip, ego, quality); sky_blender.apply_haze()
+        self.place = place.Place(clip, ego, quality, self.info["meta"]); self.s = np.interp(np.arange(int(c["frame"].max()) + 1), c["frame"], c["s"] + off); sky_blender.apply_haze()
         cam.data.dof.use_dof = True; cam.data.dof.focus_distance, cam.data.dof.aperture_fstop = 8.0, 5.6
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 7, 3, 4, 5, 24
         cy.sample_clamp_indirect = 8
 
     def frame(self, f):
         self.scene.frame_set(int(f) + 1); self.place.frame(f)
+        import lap
+        s = float(self.s[min(int(f), len(self.s) - 1)]); a = lap.ease(lap.MOUTH - 8, lap.MOUTH + 34, s) if self.clip != "arrival" else 1.; b = lap.ease(lap.EXIT - 26, lap.EXIT + 14, s) if self.clip != "departure" else 0.
+        self.scene.view_settings.exposure = EV_DAY + (EV_TUNNEL - EV_DAY) * float(a - b)     # the camera opens up inside and stops down at the exit
 
     def movers(self):
         return self.place.moving

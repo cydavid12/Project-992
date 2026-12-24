@@ -18,6 +18,7 @@ BR0, BR1 = 505.0, 895.0                      # abutments
 OFF2 = -19.35                                # centre of the opposing carriageway
 CHANGE = ((470., 545., W, 0.), (905., 985., 0., W))   # lane changes: from s, to s, u before, u after
 FRAMES, FPS = 1800, 30
+LAMP = 4.0                                   # daylight tunnels run their lamps high
 NORTH = 110.0                                # compass bearing of +Y: eastbound over the bay
 
 ease = lambda a, b, x: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
@@ -57,7 +58,7 @@ def segment(which="ego"):
                 shoulder=dict(left=1.2, right=3.0), bank=0.0, speed_limit=22.3, surface="asphalt_worn", marking_style="us",
                 edges=dict(left=dict(gutter=.3, kerb="barrier", verge=.6), right=dict(gutter=.3, kerb="barrier", verge=.6)), seed=31 if ego else 47, drain_spacing=30,
                 patches=dict(per_km=5), bridges=[dict(type="beam", ground=-3.0, **sp(BR0, BR1))],
-                tunnels=[dict(id="mia-land-" + which, role="internal", lining="concrete", lamp="strip_cool", portal="headwall", **sp(MOUTH, EXIT))])
+                tunnels=[dict(id="mia-land-" + which, role="internal", lining="concrete", lamp="strip_cool", lamp_scale=LAMP, portal="headwall", **sp(MOUTH, EXIT))])
 
 
 def surfaces():
@@ -66,6 +67,30 @@ def surfaces():
     for w in ("ego", "opp"):
         s = road.Surface(road.Segment(segment(w))); out.append(s)
     return out
+
+
+def link(meta, clip):
+    """Segments of a link tunnel under the car's own branch path: [(segment, station range to build)]; the join is where the car ends (departure) or starts."""
+    b = np.array(meta["branches"][clip])[:, :4]; dep = clip == "departure"; sf = surfaces()[0]
+    s, _ = sf.project(b[:, 0], b[:, 1]); b = b[s > MOUTH + 1] if dep else b[s < EXIT - 1]
+    q = MOUTH if dep else EXIT; m = np.r_[sf.point(q, float(ego_u(q))), float(sf.frame(q)["yaw"])][None]
+    d = np.hypot(*np.diff(b[:, :2], axis=0).T); st = np.r_[0, np.cumsum(d)]; b = np.stack([np.interp(np.linspace(0, st[-1], 11), st, c) for c in b.T], 1)
+    b = np.r_[m, b[1:]] if dep else np.r_[b[:-1], m]
+    out = []
+    def seg(path, role, tag, mouth):
+        P = np.c_[path[:, 0] - W * np.cos(path[:, 3]), path[:, 1] - W * np.sin(path[:, 3]), path[:, 2]]
+        for _ in range(4):                                       # settle the height so that the car's lane lies on the track
+            g = segment("ego"); g.update(id="mia-%s-%s" % (clip[:3], tag), loop=False, control_points=P.tolist(), bridges=[], patches=dict(per_km=0)); g["tunnels"] = []
+            import road
+            g["tunnels"] = [dict(id="x", role=role, lining="concrete", lamp="strip_cool", lamp_scale=LAMP, portal="headwall", s0=0., s1=1.)]
+            L = road.Surface(road.Segment(dict(g, tunnels=[]))).length; g["tunnels"][0].update(id="mia-link-" + tag, s0=0. if role == "link_out" else 0., s1=L)
+            f = road.Surface(road.Segment(g)); ss, u = f.project(path[:, 0], path[:, 1]); P[:, 2] += path[:, 2] - f.point(ss, u)[..., 2]
+        return f
+    out.append((seg(b, "link_out" if dep else "link_in", "main", q), None))
+    e = b[-1] if dep else b[0]; t = np.linspace(0, 130, 6); t = t if dep else t[::-1] * -1
+    ext = np.c_[e[0] - np.sin(e[3]) * t, e[1] + np.cos(e[3]) * t, 0 * t + e[2], 0 * t + e[3]]
+    out.append((seg(ext, "link_in" if dep else "link_out", "past", None), (0., 42.) if dep else (88., 130.)))
+    return out, e
 
 
 def ego_u(s):
