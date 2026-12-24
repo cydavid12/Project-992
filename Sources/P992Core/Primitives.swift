@@ -54,4 +54,6 @@ public enum Num {
         let r = a - m * (a / m).rounded(.down)
         return r >= m || r < 0 ? 0 : r
     }
+    /// The same for whole numbers.
+    static func wrap(_ a: Int, _ m: Int) -> Int { let r = a % m; return r < 0 ? r + m : r }
 }

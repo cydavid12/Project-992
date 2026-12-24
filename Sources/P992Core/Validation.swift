@@ -127,9 +127,22 @@ public enum ManifestValidator {
         }
 
         c.unique(manifest.segments.map(\.id), "segments")
-        for index in manifest.segments.indices { check(&manifest.segments[index], at: "segments[\(index)]", &c) }
+        for index in manifest.segments.indices where manifest.segments[index].kind != .event { check(&manifest.segments[index], at: "segments[\(index)]", &c) }
         for kind in [SegmentKind.departure, .arrival] where manifest.segments.filter({ $0.kind == kind }).count > 1 {
             c.error("segments", "more than one \(kind.rawValue)")
+        }
+        // An event is an extra: a bad one is left out and the drive stays usable.
+        let drive = manifest
+        manifest.segments = drive.segments.enumerated().compactMap { index, s in
+            guard s.kind == .event else { return s }
+            var kept = s, own = IssueCollector()
+            check(&kept, at: "segments[\(index)]", &own)
+            var reasons = own.issues
+            if let problem = s.event.map({ $0.problem(s, loop: drive.segment($0.loop)) }) ?? "missing" {
+                reasons.append(.init(.error, "segments[\(index)].event", problem))
+            }
+            c.issues += reasons.map { .init(.omitted, $0.field, $0.message) }
+            return reasons.contains { $0.severity == .error } ? nil : kept
         }
         if let fallback = manifest.fallbackSegmentID, manifest.segment(fallback)?.kind != .loop {
             c.error("fallbackSegmentID", "no loop \(fallback)")
@@ -150,7 +163,12 @@ public enum ManifestValidator {
                 if abs(s.duration - RouteSchedule.tunnelHalfSeconds) > 0.5 / s.frameRate.value {
                     c.error("\(p).frameCount", "a \(s.kind.rawValue) lasts exactly \(RouteSchedule.tunnelHalfSeconds) s")
                 }
+            case .event: break
             }
+        }
+        if s.kind != .event, s.event != nil { c.error("\(p).event", "only for kind event") }
+        for stop in s.stops where s.kind != .loop || stop.start < 0 || stop.count <= 0 || stop.end > s.frameCount {
+            c.error("\(p).stops", "must lie inside a loop")
         }
         if let seam = s.seam { c.identifier(seam, "\(p).seam") }
 

@@ -171,3 +171,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Dispatch order as workers hand back: P1 clip formats + pipeline (patch/branch events, wing and wiper channels), P6 core (running), P3 moving things (creatures, small traffic), then locations, P2 car weather (snow/dust/rain carried between places), P4 tunnel destination signs, P5 seasons, P7 app + sound (startup and wake cue), P12 checks + README, P13 Mac proof.
 - P13 needs the user's Mac: remote computer access is not available for this account (checked again 20:15), so the user must run the build and timing commands themselves when the pipeline worker hands back.
 - Local usage this window: 26.5M of the 40M working cap; cloud sessions are not counted. Launch nothing more locally until workers hand back.
+
+## 20:25 UTC: bigger swarm on cloud machines (user: "more swarm")
+- Locations, all nine: swiss-alps norway iceland dubai (20:05), new-york miami amalfi nocturne elysium (20:22). Branches loc/<slug>.
+- Libraries (rules: Shared/LIBRARY_WORKER.md, branches lib/<name>): supercars, heroes (20:13); tunnels (World/tunnel*), carweather (Effects/car_weather*), craft (World/craft*: rail, boats, aircraft), incidents (World/incidents*, World/celebrations*: crashes, fireworks, holidays), sound (Audio/).
+- Merge order when they finish: libraries, then locations. Then second passes with events.

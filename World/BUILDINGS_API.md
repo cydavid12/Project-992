@@ -1,6 +1,7 @@
 # World/buildings.py API (owner w25)
 
-Status: signatures below are stable. The verification section at the end says what has actually been built and rendered.
+Status: signatures below are stable. The last section says what has been built and rendered.
+Files: `buildings.py` (Kit), `buildings_styles.py`, `buildings_parts.py`, `buildings_mesh.py`, `buildings_light.py` (no Blender); `buildings_mat.py`, `buildings_bpy.py` (Blender).
 Tokyo-specific architecture lives in w09's module, not here.
 
 ## Quick start
@@ -32,12 +33,16 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 | `street(line, side, styles, floors=None, gap=0, setback=0, width=None, **params) -> [Building]` | Terrace of buildings along a polyline. `side` is the side of the travel direction the buildings stand on; fronts face the line. Party walls are left blank when `gap` < 1 m |
 | `skyline(centre, radius, count, styles=None, height=(60,240), keep_clear=None, **params)` | Far towers, LOD 3. `keep_clear` = list of (bearing_rad, half_width_rad) view corridors, bearing measured from +X |
 | `part(name, at, yaw=0, **params)` | One loose kit piece |
+| `build()` cost | One shell object per building plus one instanced point cloud per distinct piece (about 90-240 objects per scene) |
 | `lights() -> [dict]` | Real light anchors `{pos, dir, color, watts, size, kind, on, off}` for shopfronts, lamps and signs. Recipes choose which nearby ones become lamps |
 | `stats() -> dict` | Unique and instanced triangle counts, instances, buildings by LOD |
 | `build(collection=None) -> {name: object}` | Creates objects, all prefixed `BLD_<kit>_` |
 
 ### Common `params`
-`width, depth, floors, floor_h, seed, lod ("auto"|0|1|2|3), wall, tint, trim, accent, use, lit, ground, rooftop, blank`
+`width, depth, height, floors, floor_h, seed, lod ("auto"|0|1|2|3), wall, tint, trim, accent, use, lit, ground, rooftop, blank, form, stilts, sign, snow, roof`
+- `snow`: depth in metres of the drift on pitched roofs (`chalet alpine_hotel rorbu farmhouse barn shed amalfi roof="tile"`), real geometry. `set_env(snow=)` only whitens upward faces.
+- `sign`: text, `None` (invented generic word such as DELI or SOLANA) or `False` (none). `roof` (amalfi): `"terrace" "tile" "vault"`. `form` (glass_tower): `slab taper setback twist round chamfer lens soft`.
+- `height` sizes towers, `shed`, `clock_tower`, `condo`. `depth` of `rowhouse` 14, `prewar` LOD 3 keeps its setback.
 - `wall`: material name (table below). `tint`, `trim`, `accent`: linear RGB tuples for wall, stone/wood trim, shutters/doors/awnings.
 - `use`: `"home" "office" "hotel" "shop" "industry" "vacant"`: selects the lit-window timetable. `lit`: 0..1.5 multiplier on how many windows ever light.
 - `ground`: `"shop" "lobby" "door" "garage" "plain"`.
@@ -49,10 +54,7 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 |---|---|---|---|
 | `granite_block` | Dark dressed-granite commercial block, arched ground floor, bronze cornice | 22 x 18 x 6 | Nocturne |
 | `press_building` | Older newspaper/office block, big triple windows, roof sign frame, no lettering | 26 x 20 x 7 | Nocturne |
-| `station` | Arched hall, bronze barrel roof, clock | 60 x 28 x 1 | Nocturne |
 | `clock_tower` | Pale stone clock tower with belfry; `height=` | 9 x 9, 48 m | Nocturne, Alps (`height=22`) |
-| `courthouse` | Split twin-spire courthouse, stepped Gothic mass | 44 x 30, 92 m | Nocturne |
-| `gothic` | Gothic stone building, buttresses, pointed windows, steep slate roof | 18 x 24 x 3 | Nocturne, Alps |
 | `rowhouse` | Brownstone/brick terrace house with stoop | 6.4 x 13 x 4 | Nocturne, New York |
 | `tenement` | Brick walk-up with fire escape and pressed-metal cornice | 7.6 x 20 x 5 | New York |
 | `prewar` | Masonry apartment house with setbacks, awning, water tower | 24 x 22 x 14 | New York |
@@ -75,7 +77,7 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 ## Loose parts (`kit.part`)
 `window` `door` `shopfront` `balcony` `fire_escape` `cornice` `awning` `water_tower` `hvac` `vent` `duct` `chimney` `antenna` `skylight` `bulkhead`
 `satellite_dish` `solar_thermal` `parapet_urn` `pergola` `dock_crane` `viaduct_bay` `downpipe` `wall_lamp` `roof_sign_frame`.
-Main parameters: `window(w, h, kind="sash|casement|arched|pointed|steel|fixed|shuttered")`, `shopfront(w, h)`, `balcony(w, d, rail="iron|solid|glass|timber")`,
+`pot_plant(size)` `flowers()` `garage_door(w, h)` `canopy(w, d)` `ac_unit` `stoop` `clock_face(r)`. Main parameters: `window(w, h, kind="sash|casement|arched|pointed|steel|fixed|shuttered")`, `shopfront(w, h)`, `balcony(w, d, rail="iron|solid|glass|timber")`,
 `fire_escape(floors, floor_h, w)`, `cornice(length, kind="classical|metal|simple|deco")`, `awning(w)`, `dock_crane(height)`, `viaduct_bay(span, height, width)`.
 
 ## Wall materials
@@ -91,5 +93,5 @@ Hour is local solar-clock time, 0..24. Windows are not tied to the sun position;
 2: 160-600 m. Shallow openings with panes only. 3: over 600 m. Mass only, window grid in the shader, same lit timetable. Tune with `B.LOD_RANGES`.
 
 ## Limits
-Interiors are parallax-mapped in the pane shader, so they are correct from outside but are not rooms you can enter. No legible lettering is generated.
-Building bases are flat: on slopes set `at` z to the lowest front ground level and hide the uphill side in terrain.
+Interiors are parallax-mapped in the pane shader, so they are correct from outside but are not rooms you can enter. Shop, hotel and inn signs carry invented generic words only.
+Building bases are flat, with a 1.2 m footing below ground (not on towers or stilts): on slopes set `at` z to the lowest front ground level and hide the uphill side in terrain.
