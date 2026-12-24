@@ -146,3 +146,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 20:10 UTC: FULL SWARM with cloud machines (user: "full swarm ... use that more usage to get it done quicker")
 - One cloud session per location, each on branch loc/<slug>, following Shared/LOCATION_WORKER.md. Batch 1: swiss-alps, norway, iceland, dubai. Batch 2, when the World libraries land: amalfi, miami, new-york, nocturne, elysium.
 - The coordinator merges the branches into main, reviews each hero still, and starts second passes. The plan's five-hour window resets at 22:40 UTC.
+
+## 20:12 UTC
+- Tokyo loop: three stills along the lap look strong with real motion blur (scratch motion/look.png). Moving test: 6 of 33 frames done at 640x416, 16 samples, 183-335 s per frame here while sharing the CPU; memory peak 6.1 GB.
+- Cloud batch 1 started 20:05: swiss-alps, norway, iceland, dubai (sessions titled "Project 992: ...").

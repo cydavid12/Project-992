@@ -90,10 +90,10 @@ GREEN = ("2f4a1c", "3f5f24", "55752e")
 PALETTES = {
     ("default", "leaf"): GREEN, ("default", "fresh"): ("55782a", "6f9436", "8bab49"),
     ("default", "autumn"): ("6b6a2a", "a8842c", "b5682a", "8a4a24"), ("default", "sparse"): ("8a6a30", "80502a", "5f3d24"),
-    ("spruce", "leaf"): ("16261a", "21361f", "31492a"), ("larch", "leaf"): ("3f5c2c", "56763a", "6d8a48"),
+    ("spruce", "leaf"): ("1f3320", "2f4a29", "486536"), ("larch", "leaf"): ("3f5c2c", "56763a", "6d8a48"),
     ("larch", "fresh"): ("66893c", "82a44c", "97b85c"), ("larch", "autumn"): ("a87a22", "c8962a", "d3a63e"), ("larch", "sparse"): ("96682a", "a87a30"),
     ("cedar_sugi", "leaf"): ("1d2f18", "2d4420", "46592c"), ("cedar_lebanon", "leaf"): ("23382c", "33493a", "4a6250"),
-    ("cypress", "leaf"): ("16251a", "203420", "334a2a"), ("stone_pine", "leaf"): ("2c4420", "415c2a", "5b7538"),
+    ("cypress", "leaf"): ("1f3320", "304a2a", "4a6238"), ("stone_pine", "leaf"): ("2c4420", "415c2a", "5b7538"),
     ("birch", "autumn"): ("9a9430", "c9a22e", "d8ae36", "c08a28"), ("birch", "sparse"): ("c09a34", "a87a2c", "80592a"),
     ("birch_dwarf", "autumn"): ("8a3a1e", "a8481f", "b8682a", "8f2f22"), ("birch_dwarf", "sparse"): ("70402a", "5c3524"),
     ("lemon", "leaf"): ("274718", "3a5f20", "5b7f2c"), ("lemon", "bloom"): ("274718", "3f6522", "6a8c34"),
