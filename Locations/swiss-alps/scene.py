@@ -13,6 +13,7 @@ OFFSET = {"loop": 0, "departure": 0, "arrival": 360}      # loop frame shown at 
 LENGTH = {"loop": 1800, "departure": 360, "arrival": 360}
 DAY = .75                                                  # stops above the sky library's snow exposure
 TUNNEL = .3                                                # exposure the themed tunnel lamps were set for
+CW_LAYERS = None                                           # previews may switch car-weather layers off to measure their cost
 _S = {}
 
 
@@ -38,7 +39,7 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
         fr = d["frame"]; k = np.argsort(fr)                                # CarWeather before Motion: it fails on a body that stands turned (arrival)
         on = (lead or surf).project(d["x"][k], d["y"][k])[0]; m0 = info["mouth"][0 if clip == "departure" else 1] if lead else P.MOUTH
         hit = np.flatnonzero((np.diff(np.sign(on - m0)) != 0) & (fr[k][1:] >= 0)); mouth_f = int(fr[k][hit[0]]) if len(hit) else 180
-        _S["cw"] = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "swiss-alps", mouth=mouth_f, quality=quality)
+        _S["cw"] = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "swiss-alps", mouth=mouth_f, quality=quality, **({"layers": CW_LAYERS} if CW_LAYERS else {}))
         cam = apply.apply(track_dir, clip, frame0=1, running=.35)["camera"]
     else:
         cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(55)
