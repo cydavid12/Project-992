@@ -319,8 +319,9 @@ def _needles(mesh, g, nd, levels, lod, leafy, species):
     tuft = nd["kind"] in ("tuft", "long")
     for li, br in ((1, levels[-2]), (2, levels[-1])) if len(levels) > 2 else ((2, levels[-1]),):
         # Shoots on the parent only toward its tip, where the side twigs get short.
-        dens = nd["per_m"][0] * (0.45 if li == 1 else 1.0)
-        i, k, t = _along(g, br, dens, 0.55 if li == 1 else 0.06)
+        full = nd["kind"] == "spruce"       # its short top branches carry needles along their whole length
+        dens = nd["per_m"][0] * ((0.9 if full else 0.45) if li == 1 else 1.0)
+        i, k, t = _along(g, br, dens, (0.3 if full else 0.55) if li == 1 else 0.06)
         p, tan, r, sway = br.at(i, t)
         side, up = vm.side_up(tan)
         if tuft:
