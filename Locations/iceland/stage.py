@@ -44,7 +44,7 @@ class Scene:
         self.sky()
         mark = self.mark = _Clock(); mark("sky")
         self.road(); mark("road"); self.land(); mark("land")
-        for p in ("sea", "surf", "glacier", "columns", "film", "rocks", "farm", "vapour", "stacks"):
+        for p in ("sea", "surf", "glacier", "columns", "portal", "film", "rocks", "farm", "vapour", "stacks"):
             if want(p):
                 getattr(self, p)(); mark(p)
         import sky_blender
@@ -150,11 +150,14 @@ class Scene:
         for side in (-1, 1):
             s = np.linspace(m - 34, m + 4, 6); q = self.at(s, side * np.array([13.5, 12.2, 11, 10.2, 9.6, 9.2])); q = q if side < 0 else q[::-1]
             md.append(T.basalt_columns(q[:, :2], height=9.5, depth=5, radius=.48, base_z=float(q[:, 2].mean()) - 1.0, seed=20 + side, broken=.8))
-            u = np.linspace(7.4, 62, 5) * side; q = self.at(np.full(5, m + 2.0), np.sort(u))
-            md.append(T.basalt_columns(q[:, :2], height=14, depth=7, radius=.62, base_z=float(q[:, 2].mean()) - 1.5, seed=30 + side, broken=.6))
+            for i, (u0, u1, back, high) in enumerate(((7.4, 13, 2.0, 10.6), (12.4, 21, .6, 14.6), (20, 33, 2.8, 12.2), (32, 47, 1.2, 14.8), (46, 63, 3.2, 12.8))):
+                u = np.sort(np.linspace(u0, u1, 3) * side); q = self.at(np.array([m + back, m + back - .8, m + back + .3]), u)
+                md.append(T.basalt_columns(q[:, :2], height=high + side * .7, depth=7, radius=(.62, .5, .7, .56, .66)[i], base_z=float(q[:, 2].mean()) - 1.5, seed=30 + side + 7 * i, broken=.75))
         self._headwall(m)
         q = self.at(np.full(5, m + 3.2), np.linspace(-10, 10, 5)); c = T.basalt_columns(q[:, :2], height=4.2, depth=7, radius=.62, base_z=float(q[:, 2].mean()) + 8.4, seed=41, broken=.7); md.append(c)
-        o = T.merge(md).build(self.col, "P992_Ice_Columns", T.material("lava")); self._lap(o)
+        md = T.merge(md); from terrain_core import fbm, smooth
+        g = smooth(.55, .85, md.normals()[:, 2]) * smooth(-.25, .15, fbm(md.verts[:, 0] / 3, md.verts[:, 1] / 3, 3, seed=17)); md.attrs.update(rock=1 - g, moss=g)
+        o = md.build(self.col, "P992_Ice_Columns", T.material("lava")); self._lap(o)
 
     def _headwall(self, m):
         """Rough rock face behind the hood, cut to the hood's own outline, so that no sky shows between concrete and cliff."""
@@ -174,13 +177,48 @@ class Scene:
         n = len(z); i, j = np.meshgrid(np.arange(len(u) - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); I = inside.ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]; F = F[~I[F].all(1)]
         me = T.MeshData(V.reshape(-1, 3), [F], {"rock": np.ones(U.size)}); self._lap(me.build(self.col, "P992_Ice_Headwall", T.material("lava")))
 
+    def portal(self):
+        """Sets the mouth into the place: fallen columns at the foot of the cliff, dry-stone wing walls, weathered concrete with moss."""
+        import terrain as T
+        r = np.random.default_rng(77); m = L.MOUTH; lava = T.material("lava")
+        n = 520; u = r.choice([-1, 1], n) * (7.6 + 40 * r.uniform(0, 1, n) ** 1.5); s = m + 1.2 - 9 * r.uniform(0, 1, n) ** 1.9; p = self.at(s, u); p[:, 2] = self.near.height(p[:, 0], p[:, 1]) - .06 + .9 * np.clip(1 - (m + 1.2 - s) / 3.5, 0, 1)
+        fallen = T.boulder_set(8, 41, 3, 1.0)
+        obs = list(T.instance(fallen, p[:430], self.col, "P992_Ice_Scree", scale=(.12, .55), seed=3, material=lava)); obs += list(T.instance(fallen, p[430:], self.col, "P992_Ice_Fallen", scale=(.6, 1.5), seed=4, material=lava))
+        w = []
+        for side in (-1, 1):                                          # wing walls: courses of rough basalt, rising towards the hood
+            for k in range(8):
+                x = np.arange(m - 30 + k * 3.4, m + .4, .43) + r.uniform(-.06, .06); q = self.at(x, side * (6.75 + .05 * k + r.uniform(-.05, .05, len(x)))); q[:, 2] += -.45 + .30 * k; w.append(q)
+        obs += list(T.instance(T.boulder_set(7, 52, 3, .95), np.concatenate(w), self.col, "P992_Ice_Wing", scale=(.40, .56), seed=5, material=lava))
+        for o in obs:
+            self._lap(o, (-1, 1))
+        self.weather_concrete(self.road_obs)
+
+    def weather_concrete(self, obs):
+        """Rust-brown run-off, soot and moss on the hood and lining concrete of the tunnels."""
+        done = set()
+        for n, o in obs.items():
+            if "_Tunnel_" not in n or o.type != "MESH":
+                continue
+            for mt in o.data.materials:
+                t = mt and mt.node_tree
+                if not t or mt.name in done or "Concrete" not in mt.name or mt.get("p992_ice"):
+                    continue
+                done.add(mt.name); mt["p992_ice"] = 1; N = air.Nodes(t); b = next((k for k in t.nodes if k.type == "BSDF_PRINCIPLED"), None)
+                if b is None:
+                    continue
+                i = b.inputs["Base Color"]; old = i.links[0].from_socket if i.links else tuple(i.default_value); v = N.new("Attribute", 1, props=dict(attribute_name="rc"))
+                n1 = N.new("TexNoise", 0, Vector=v, Scale=1.6, Detail=6.0, Roughness=.65); n2 = N.new("TexNoise", 0, Vector=v, Scale=.45, Detail=4.0); up = N.new("SeparateXYZ", 2, i0=N.new("NewGeometry", 1))
+                c = N.new("MixRGB", 0, props=dict(blend_type="MULTIPLY"), i0=N.step(.38, .66, n1), i1=old, i2=(.36, .33, .30, 1))
+                moss = N.m("MULTIPLY", N.step(.15, .8, up), N.step(.42, .60, n2)); t.links.new(N.new("MixRGB", 0, i0=moss, i1=c, i2=(.085, .095, .040, 1)), i)
+
     def film(self):
         """Thin standing water left in the wheel tracks and hollows of the old asphalt, over the damp road. Outside the tunnel only."""
         n = 594; s = np.arange(n + 1) * (L.LENGTH / n); u = np.linspace(-3.25, 3.25, 14); m = len(u)
         S_, U = np.repeat(s, m), np.tile(u, n + 1); P = np.array(self.line.point(S_, U)).reshape(-1, 3); P[:, 2] += .004
-        i = (np.arange(n)[:, None] * m + np.arange(m - 1)).ravel(); F = np.c_[i, i + 1, i + 1 + m, i + m]; mid = S_[F].mean(1); F = F[(mid < L.MOUTH - 1) | (mid > L.TUNNEL_END + 1)]
+        i = (np.arange(n)[:, None] * m + np.arange(m - 1)).ravel(); F = np.c_[i, i + 1, i + 1 + m, i + m]; mid = S_[F].mean(1); F = F[(mid < L.MOUTH + 34) | (mid > L.TUNNEL_END - 30)]
         me = bpy.data.meshes.new("P992_Ice_Film"); me.from_pydata(P.tolist(), [], F.tolist()); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
-        rut = sum(np.exp(-((np.abs(U - c) - .78) / .30) ** 2) for c in (-1.65, 1.65)); edge = np.clip((np.abs(U) - 2.7) / .5, 0, 1); me.attributes.new("low", "FLOAT", "POINT").data.foreach_set("value", (rut * .8 + edge * .75).astype("f"))
+        inn = np.maximum(0, np.minimum(S_ - L.MOUTH, L.TUNNEL_END - S_)); dry = np.clip(inn / 30, 0, 1)
+        rut = sum(np.exp(-((np.abs(U - c) - .78) / .30) ** 2) for c in (-1.65, 1.65)); edge = np.clip((np.abs(U) - 2.7) / .5, 0, 1); me.attributes.new("low", "FLOAT", "POINT").data.foreach_set("value", (rut * (.8 + 1.5 * np.clip(inn / 4, 0, 1) * (1 - dry)) + edge * .75 * (1 - np.clip(inn / 5, 0, 1)) - 4.5 * dry - 1.1 * np.clip(inn / 6, 0, 1)).astype("f"))
         a = S_ / L.LENGTH * 2 * np.pi; R = L.LENGTH / (2 * np.pi); me.attributes.new("rc", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.c_[(R + U) * np.cos(a + .3), (R + U) * np.sin(a + .3), U * 0 + 3.3].astype("f").ravel())
         mt = bpy.data.materials.new("P992_Ice_Film"); mt.use_nodes = True; t = mt.node_tree; N = air.Nodes(t); b = t.nodes["Principled BSDF"]
         vec = N.new("Attribute", 1, props=dict(attribute_name="rc")); low = N.new("Attribute", 2, props=dict(attribute_name="low"))
@@ -261,14 +299,26 @@ class Scene:
         car_wet.apply(body, .45)
         self.info = apply.apply(track_dir, self.clip, frame0=1, running=1)
         self.cam = self.info["camera"]; self.cam.data.clip_end = 40000; self.body = body
+        q = np.load(os.path.join(track_dir, "loop.npz")); cam = q["s"] - 6.8          # frames at which the camera passes the two mouths
+        self.inside = [float(np.interp(v, cam, q["frame"])) for v in (L.MOUTH, L.TUNNEL_END)]
         if self.clip != "loop":
             import links
-            q = np.load(os.path.join(track_dir, "loop.npz")); self.enter_s = float(q["s"][np.argmin(np.abs(q["frame"] - S.ENTER))])
+            self.enter_s = float(q["s"][np.argmin(np.abs(q["frame"] - S.ENTER))])
             links.build(self)
 
     # ------------------------------------------------------------ time
     def movers(self):
         return [o.root for o, *_ in self.cars] + ([self.flock.ob] if hasattr(self, "flock") else [])
+
+    def adapt(self, f):
+        """Extra stops while the eyes are inside a tunnel: opens over about 1.2 s after the mouth, closes a little before the light returns.
+        The shared dark join itself is always shown at the outdoor setting, so departure and arrival meet."""
+        ss = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, (x - a) / (b - a))))
+        if self.clip == "departure":
+            return .55 * ss(20, 125, f) * (1 - ss(285, 345, f)) + .85 * ss(178, 222, f) * (1 - ss(285, 345, f))
+        if self.clip == "arrival":
+            return 1.4 * ss(15, 70, f) * (1 - ss(130, 186, f))
+        q = f % 1800; return (.55 * ss(20, 125, q) + .85 * ss(self.inside[0] - 4, self.inside[0] + 38, q)) * (1 - ss(self.inside[1] - 45, self.inside[1] + 6, q))
 
     def frame(self, f):
         F = f + 1; t = (f + self.offset) / 30.0; tl = t % 60.0
@@ -287,6 +337,7 @@ class Scene:
             m.node_tree.nodes["Clock"].outputs[0].default_value = tl / 60.0
         if hasattr(self, "veil"):
             x = min(1.0, max(0.0, (f - 6) / 60.0)); self.veil.node_tree.nodes["Veil"].outputs[0].default_value = 1 - x * x * (3 - 2 * x); self.veil_ob.hide_render = x >= 1
+        self.sc.view_settings.exposure = .05 + self.adapt(f)
         d = self.step * (t / 60.0)
         self.far.location = (d[0], d[1], 0)
         if hasattr(self, "ice"):

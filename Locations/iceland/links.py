@@ -17,7 +17,7 @@ def _segment(role, p0, yaw, length, mouth):
     pts = [[round(float(v), 5) for v in p0 + d * k] for k in q]
     ends = dict(s0=mouth, s1=length) if role == "link_out" else dict(s0=0, s1=mouth)
     return dict(L.COMMON, id="iceland-" + role, location="iceland", control_points=pts, lanes=L.LANES, ego_lane="R1", patches={"per_km": 0},
-                tunnels=[dict(id="iceland-" + role, role=role, portal="hood", fans=0, day_boost=.5, **ends)])
+                tunnels=[dict(id="iceland-" + role, role=role, portal="hood", fans=0, day_boost=.5, lamp_scale=2.6, **ends)])
 
 
 def _cut(obs, inside):
@@ -60,8 +60,9 @@ def build(sc):
         road_gone = lambda c: local(c)[0] < 0
         land_gone = lambda c: (local(c)[0] < -1) & (local(c)[0] > -tube - 60) & (np.abs(local(c)[1]) < 14)
     _cut(list(sc.road_obs.values()), road_gone)
-    _cut([o for o in sc.col.all_objects if o.name.startswith(("P992_Ice_Land", "P992_Ice_Cover", "P992_Ice_Rock", "P992_Ice_Columns"))], land_gone)
+    _cut([o for o in sc.col.all_objects if o.name.startswith(("P992_Ice_Land", "P992_Ice_Cover", "P992_Ice_Rock", "P992_Ice_Columns", "P992_Ice_Film"))], land_gone)
     surf = road.Surface(road.Segment(spec)); new = road_build.build_road(surf, sc.quality, rng, collection=sc.col, state="damp"); road_build.set_state(wet=.8)
+    sc.weather_concrete(new)
     # the other half of the shared dark middle, closed off, so that no daylight ever shows at the join
     if sc.clip == "departure":
         more = _segment("link_in", mouth + d * tube, yaw, 180.0, 126.0); more["id"] += "-beyond"; r2 = (0.0, 70.0); end = mouth + d * (tube + 69)
