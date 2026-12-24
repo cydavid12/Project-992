@@ -25,6 +25,9 @@ public struct RouteController: Hashable, Sendable {
     public private(set) var mode: RouteMode
     public private(set) var activeLocationID: String?
 
+    /// Places that have media; nil means all. Unplayable places cannot be picked and are stepped over.
+    public var playable: Set<String>?
+
     private enum Travel: Hashable, Sendable {
         case none
         case scheduled(to: String)
@@ -34,16 +37,17 @@ public struct RouteController: Hashable, Sendable {
     private var wanted: RouteMode?
     private var preloaded: String?
 
-    public init(schedule: RouteSchedule, mode: RouteMode = .automatic) {
+    public init(schedule: RouteSchedule, mode: RouteMode = .automatic, playable: Set<String>? = nil) {
         self.schedule = schedule
         self.mode = mode
+        self.playable = playable
     }
 
     /// Destination still waiting for a safe join. Show it as pending. Nil when nothing is queued.
     public var pendingTarget: RouteMode? { wanted }
 
     public mutating func request(locationID: String) {
-        guard schedule.slot(of: locationID) != nil else { return }
+        guard canPlay(locationID) else { return }
         wanted = .manual(locationID: locationID)
     }
     public mutating func requestNext() { step(1) }
@@ -58,15 +62,29 @@ public struct RouteController: Hashable, Sendable {
         if case .neutral(let to, _) = travel { base = to }
         if case .manual(let id)? = wanted { base = id }
         guard let base, let slot = schedule.slot(of: base) else { return }
-        wanted = .manual(locationID: schedule.locationID(slot: slot + delta))
+        for hop in 1...RouteSchedule.slotCount {
+            let id = schedule.locationID(slot: slot + delta * hop)
+            if canPlay(id) { wanted = .manual(locationID: id); return }
+        }
+    }
+
+    private func canPlay(_ id: String) -> Bool {
+        schedule.slot(of: id) != nil && (playable?.contains(id) ?? true)
     }
 
     /// Call once per frame or timer tick.
     /// - Parameters:
     ///   - monotonic: continuous seconds, used only for the neutral tunnel's own length.
+    ///   - position: from `RouteSchedule.position(at:timeZone:playable:)` with the same playable set.
+    ///   - transitSeconds: length of a manual change: 12 with tunnel clips, or the length of the fade without them.
     ///   - safeToJoin: true when the current movement (stop, crossing, merge) has finished at a physically valid join.
-    public mutating func update(position: SchedulePosition, monotonic: Double, safeToJoin: Bool) -> [RouteCommand] {
+    public mutating func update(position: SchedulePosition, monotonic: Double, safeToJoin: Bool,
+                                transitSeconds: Double = RouteSchedule.tunnelSeconds) -> [RouteCommand] {
         var commands: [RouteCommand] = []
+
+        // A locked place whose media disappeared cannot be shown, so the clock takes over.
+        if case .manual(let id) = mode, !canPlay(id) { mode = .automatic }
+        if case .manual(let id)? = wanted, !canPlay(id) { wanted = nil }
 
         guard activeLocationID != nil else {
             // First update after launch: no tunnel, start where the mode says.
@@ -74,11 +92,11 @@ public struct RouteController: Hashable, Sendable {
             return [arrive(at: destination(of: mode, position))]
         }
 
-        if case .neutral(let to, let endsAt) = travel {
+        if case .neutral(_, let endsAt) = travel {
             guard monotonic >= endsAt else { return [] }
             travel = .none
             // The clock may have crossed a boundary while inside; honour it at the exit.
-            let landing = mode == .automatic ? position.locationID : to
+            let landing = destination(of: mode, position)
             commands.append(arrive(at: landing))
             return commands
         }
@@ -99,10 +117,9 @@ public struct RouteController: Hashable, Sendable {
             } else if safeToJoin {
                 mode = target
                 wanted = nil
-                return [beginNeutral(to: destination(of: target, position), monotonic)]
-            } else {
-                return commands
+                return [beginNeutral(to: destination(of: target, position), until: monotonic + max(0, transitSeconds))]
             }
+            // Otherwise it stays pending and the clock carries on.
         }
 
         guard mode == .automatic else { return commands }
@@ -144,8 +161,8 @@ public struct RouteController: Hashable, Sendable {
         return .arrive(locationID: id)
     }
 
-    private mutating func beginNeutral(to id: String, _ now: Double) -> RouteCommand {
-        travel = .neutral(to: id, endsAt: now + RouteSchedule.tunnelSeconds)
+    private mutating func beginNeutral(to id: String, until end: Double) -> RouteCommand {
+        travel = .neutral(to: id, endsAt: end)
         return .enterNeutralTunnel(to: id)
     }
 }

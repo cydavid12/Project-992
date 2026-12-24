@@ -69,19 +69,29 @@ public struct TunnelState: Hashable, Sendable {
 }
 
 public struct SchedulePosition: Hashable, Sendable {
+    /// The instant this describes.
+    public let date: Date
     /// 0...9
     public let slot: Int
+    /// The place the clock names, even when it cannot be played.
+    public let scheduledLocationID: String
+    /// The place to show. Differs from `scheduledLocationID` only when that one has no playable media and is skipped.
     public let locationID: String
+    /// Equal to `locationID` when no change is ahead because only one place is playable.
     public let nextLocationID: String
     public let civilDate: CivilDate
     /// Local civil seconds since midnight, 0..<86400.
     public let secondOfDay: Double
     public let secondsIntoSlot: Double
-    /// Real seconds until the location changes, including any clock change on the way.
+    /// Real seconds until `locationID` changes, including any clock change on the way. Infinite when it never does.
     public let secondsUntilTransition: Double
+    /// `Date.distantFuture` when no change is ahead.
     public let transitionDate: Date
     public let transitionKind: TransitionKind
     public let tunnel: TunnelState
+    /// Seconds the zone currently adds for daylight saving.
+    public let daylightSavingOffset: Double
+    public var isSubstitute: Bool { locationID != scheduledLocationID }
 }
 
 /// Maps the Mac's civil clock to the fixed order of ten places. Every call starts from the clock; nothing accumulates.
@@ -120,23 +130,47 @@ public struct RouteSchedule: Hashable, Sendable {
 
     public func slot(of locationID: String) -> Int? { order.firstIndex(of: locationID) }
 
-    public func position(at date: Date, timeZone: TimeZone) -> SchedulePosition {
+    /// - Parameter playable: places that have media. An unplayable place is skipped in favour of the next playable one in
+    ///   route order, under that place's own name. Nil or empty means the plain schedule.
+    public func position(at date: Date, timeZone: TimeZone, playable: Set<String>? = nil) -> SchedulePosition {
         let civil = Self.civil(date, timeZone)
         let slot = Self.slot(ofSecond: civil.second)
-        let transition = nextTransition(from: date, timeZone: timeZone)
-        let until = max(0, transition.date.timeIntervalSince(date))
+        let shown = shownLocation(slot: slot, playable: playable)
+
+        var transition = nextTransition(from: date, timeZone: timeZone)
+        var next = shownLocation(slot: transition.slot, playable: playable)
+        // Skipped places merge neighbouring slots, so look past boundaries where the picture stays the same.
+        var hops = 0
+        while next == shown, hops < 2 * Self.slotCount {
+            transition = nextTransition(from: transition.date, timeZone: timeZone)
+            next = shownLocation(slot: transition.slot, playable: playable)
+            hops += 1
+        }
+        let changes = next != shown
+        let until = changes ? max(0, transition.date.timeIntervalSince(date)) : .infinity
         return SchedulePosition(
+            date: date,
             slot: slot,
-            locationID: locationID(slot: slot),
-            nextLocationID: locationID(slot: transition.slot),
+            scheduledLocationID: locationID(slot: slot),
+            locationID: shown,
+            nextLocationID: next,
             civilDate: civil.date,
             secondOfDay: civil.second,
             secondsIntoSlot: civil.second - Double(slot) * Self.slotSeconds,
             secondsUntilTransition: until,
-            transitionDate: transition.date,
+            transitionDate: changes ? transition.date : .distantFuture,
             transitionKind: transition.kind,
-            tunnel: Self.tunnel(secondsUntilTransition: until)
+            tunnel: Self.tunnel(secondsUntilTransition: until),
+            daylightSavingOffset: timeZone.daylightSavingTimeOffset(for: date)
         )
+    }
+
+    private func shownLocation(slot: Int, playable: Set<String>?) -> String {
+        guard let playable, !playable.isEmpty else { return locationID(slot: slot) }
+        for step in 0..<Self.slotCount where playable.contains(locationID(slot: slot + step)) {
+            return locationID(slot: slot + step)
+        }
+        return locationID(slot: slot)
     }
 
     public static func tunnel(secondsUntilTransition until: Double) -> TunnelState {

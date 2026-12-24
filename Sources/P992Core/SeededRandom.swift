@@ -91,34 +91,15 @@ public struct StableHash: Sendable {
     }
 }
 
-/// Independent generators for one visit. Draws on one never move another.
-public struct RandomStreams: Hashable, Codable, Sendable {
-    public var scenery: StableRandom
-    /// Depends only on date and place, so reopening the app finds the same weather.
-    public var weather: StableRandom
-    public var traffic: StableRandom
-    public var ordinaryEvents: StableRandom
-    public var rareEvents: StableRandom
-    public var signals: StableRandom
-
-    /// - Parameter launchSecondsIntoSlot: varies scenery, traffic and events between launches of the same visit.
-    public init(installationSeed: UInt64, date: CivilDate, locationID: String, launchSecondsIntoSlot: Double) {
-        let launch = launchSecondsIntoSlot.isFinite ? UInt64(max(0, min(launchSecondsIntoSlot, 86_400))) : 0
-        func stream(_ name: String, salted: Bool) -> StableRandom {
-            var hash = StableHash()
-            hash.combine(UInt64(P992Version.generator))
-            hash.combine(installationSeed)
-            hash.combine(UInt64(bitPattern: Int64(date.dayNumber)))
-            hash.combine(locationID)
-            hash.combine(name)
-            hash.combine(salted ? launch + 1 : 0)
-            return StableRandom(seed: hash.value)
-        }
-        scenery = stream("scenery", salted: true)
-        weather = stream("weather", salted: false)
-        traffic = stream("traffic", salted: true)
-        ordinaryEvents = stream("ordinary-events", salted: true)
-        rareEvents = stream("rare-events", salted: true)
-        signals = stream("signals", salted: true)
+extension StableRandom {
+    /// Generator for one named purpose. Different names never influence each other.
+    init(_ name: String, installationSeed: UInt64, locationID: String, key: Int) {
+        var hash = StableHash()
+        hash.combine(UInt64(P992Version.generator))
+        hash.combine(installationSeed)
+        hash.combine(name)
+        hash.combine(locationID)
+        hash.combine(UInt64(bitPattern: Int64(key)))
+        self.init(seed: hash.value)
     }
 }
