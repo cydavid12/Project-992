@@ -14,7 +14,7 @@ CORNER = 1.6
 
 # One built stretch of the lap. The still picture uses the default; loop.py swaps in the two stretches of the 60 s lap.
 SEC = dict(
-    dy=0., lap=0., flat=None,                       # local y + dy = lap coordinate; flat: "after" | "before" the tunnel centre
+    dy=0., lap=0., flat="after",                       # local y + dy = lap coordinate; flat: "after" | "before" the tunnel centre
     road=[(-30, 1.), (-12, .5), (32, .2), (62, .5), (215., 1.5)], pave=(-75., 60.), lines=((-75., 4.7), (25., 60.)),
     median=((-75., 6.5), (25.5, 84.)), posts=(-75., 58.), bars=((-45., 6.), (27., 46.)),
     plots=((-105., 9.95), (23.05, 36.), (45., 60.)), yard=True, ground=True, prefix="", seed=16,

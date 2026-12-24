@@ -121,3 +121,5 @@ Measured 2026-12-24 with 1 thread on the shared 4-core machine, whole scene incl
 - Rendered: mountains, fjord, lava_coast, dunes, ocean/fjord water, ground_cover, scans.
 - **Not rendered:** river, waterfall, lake, cliff, basalt_columns, floating_rock, snow_field, hills, plain, beach and cliff coasts, tunnels, bridges, ploughed snow banks. Moving water has not been watched as a clip.
 - Known faults: tall cuts right beside the road still look like vertical folds; far slopes are bare until trees are planted; large lava boulders are too rounded.
+
+**Bridges** lower the land only near the deck (full within `10 + bridge_drop` m of the edge, none beyond `36 + 1.5 * bridge_drop` m). **far_ring** averages relief over each cell (32, 64, 128 m by distance), so no style override is needed.

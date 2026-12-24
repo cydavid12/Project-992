@@ -7,12 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 for _p in (HERE, *(os.path.join(ROOT, d) for d in ("World", "Motion", "Vehicle", "Effects"))):
     if _p not in sys.path: sys.path.append(_p)
 
-SCENE = {"api": 1, "weather": ["sun_snowbanks"], "light": ["day"], "interpolate": True,
-         "movers_note": "cable cabins, one car and one coach; the world itself stands still",
-         # Patch events: re-render only `rect` (x0, y0, x1, y1 as fractions of the frame, y down) of loop frames `frames` with
-         # build(clip, track_dir, quality, events=(id,)). The gondola is part of the base loop and is listed for the catalogue only.
-         "events": [{"id": "gondola", "form": "base", "rarity": "common", "frames": [0, 1799], "rect": [0.0, 0.0, 1.0, 0.6]},
-                    {"id": "wingsuit", "form": "patch", "rarity": "rare", "frames": [780, 1229], "rect": [0.0, 0.0, 1.0, 0.5], "source": "World/heroes wingsuit"}]}
+SCENE = {"api": 1, "weather": ["clear"], "light": ["day"], "interpolate": True, "events": "render_events.json",
+         "movers_note": "cable cabins, one car and one coach; the world itself stands still"}
 OFFSET = {"loop": 0, "departure": 0, "arrival": 360}      # loop frame shown at clip frame 0
 LENGTH = {"loop": 1800, "departure": 360, "arrival": 360}
 DAY = .75                                                  # stops above the sky library's snow exposure
@@ -23,6 +19,7 @@ _S = {}
 def prepare(track_dir):
     import place as P, track
     os.makedirs(track_dir, exist_ok=True); clips, meta = track.build(P.spec(P.surface()), HERE); track.export(clips, meta, track_dir)
+    json.dump(P.spec(P.surface()), open(os.path.join(track_dir, "spec.json"), "w"))
 
 
 def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic", "lake", "car"), events=()):
@@ -81,9 +78,12 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
     looks.apply([tuple(float(v) for v in sf.point(float(s), 0.0)) for sf, t, s, dr in mouths])
     st = sky.sky_state("swiss-alps", P.WHEN, P.WEATHER, seed=P.SEED, north_deg=0.0); st["fog"]["density_per_m"] *= 2.2     # thin valley haze for depth
     sky_blender.apply(sc, st, frames=1800, frame0=1 - off, width=4096, camera=cam); sky_blender.apply_haze([m for m in bpy.data.materials if not _car_material(m)])
-    sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 6, 2, 3, 4, 32
+    sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 6, 2, 3, 4, 32 if events else 16
+    sc.cycles.volume_step_rate, sc.cycles.volume_max_steps = 2.5, 96      # coarser marching through the thin powder: no visible change
+    sc.render.use_simplify = True; sc.cycles.texture_limit_render = "2048"
     sc.cycles.volume_bounces = 2                                          # car_weather: powder would render as dark smoke otherwise
-    if "wingsuit" in events: _S["events"] = [D.wingsuit(col, 26.0 - off / 30)]
+    if events:
+        import alps_events; movers += alps_events.add(events, col, off)
     sc.cycles.sample_clamp_indirect = 6; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
     fr = d["frame"]; k = np.argsort(fr); f_ego = fr[k]; on = (lead or surf).project(d["x"][k], d["y"][k])[0]
     if clip == "loop": dark = P.smooth(P.MOUTH - 12, P.MOUTH + 40, on) * P.smooth(P.EXIT + 25, P.EXIT - 30, on)

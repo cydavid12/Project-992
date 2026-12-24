@@ -210,7 +210,8 @@ def cover(kind, style):
     if old:
         return old
     mat = bpy.data.materials.new(name); mat.use_nodes = True; t = mat.node_tree; t.nodes.clear(); nt = NT(t); alb = {**_A, **LOOK[style]}
-    rnd = nt("ShaderNodeObjectInfo", "Random")
+    # One number per copy, hashed from its place on the shared scatter mesh. Object Info > Random differs between laps: colours would jump at the seam.
+    rnd = nt("ShaderNodeTexWhiteNoise", "Value", dict(noise_dimensions="3D"), Vector=nt("ShaderNodeTexCoord", "Generated", dict(from_instancer=True)))
     if kind == "tuft":
         g = alb["grass"]; tip = nt.attr("tip")
         c = nt.col(nt.ramp(rnd, .35, .95), tuple(q * 1.7 for q in g), (g[0] * 3.6, g[1] * 2.5, g[2] * 2.9)); c = nt.scale(c, nt.lerp(tip, .75, 1.3))

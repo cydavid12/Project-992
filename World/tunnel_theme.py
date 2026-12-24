@@ -61,6 +61,8 @@ def plan(surf, t):
     span = sp["s1"] - sp["s0"]
     sp["zv"] = (VAULT[0], max(VAULT[0], min(VAULT[1], 5 * math.floor((span - 20) / 5)))) if sp["link"] else (-1.0, -1.0)
     sp["zw"] = (WALL[0], max(WALL[0], min(WALL[1], sp["zv"][1] - 10))) if sp["link"] else (-1.0, -1.0)
+    # t["lamp_rgb"], t["lamp_pitch"]: street lighting of the place, used from the mouth inward; t["daylight"] 0..1 strengthens the first lamps
+    sp.update(lamp_rgb=t.get("lamp_rgb"), lamp_pitch=t.get("lamp_pitch"), daylight=float(t.get("daylight") or 0))
     pair = {here, to if out else fro}
     sp["swap"] = ("right" if here in LEFT_HAND else "left") if sp["link"] and len(pair & set(LEFT_HAND)) == 1 else None
     return sp
@@ -396,13 +398,23 @@ def fixtures(sp):
     return [(PLACES[sp["near"]]["lamp"], lo, hi), (PLACES[sp["here"]]["lamp"], hi, 1e9)]
 
 
+def _from_mouth(sp, s):
+    return s - sp["s0"] if sp["role"] == "link_out" else sp["s1"] - s if sp["role"] == "link_in" else min(s - sp["s0"], sp["s1"] - s)
+
+
 def lamps(c, draw=True):
     """Draws the fittings and returns area lights: dict(M: +Z = direction of the light, size (across, along), rgb, watts, lamp)."""
     out = []
     for name, lo, hi in fixtures(c.sp):
         L, lens = LAMPS[name], "TL_Lens_" + name
-        for s in c.at(L["pitch"], .5, lo, hi):
-            i = int(round(abs(s - c.sp["join"]) / L["pitch"] - .5))
+        own = hi > 1e8
+        pitch = float(c.sp["lamp_pitch"] or L["pitch"]) if own else L["pitch"]
+        for s in c.at(pitch, .5, lo, hi):
+            i = int(round(abs(s - c.sp["join"]) / pitch - .5))
+            x = _from_mouth(c.sp, s) if own else 999.0       # metres inside the mouth
+            near = 1 - float(smooth((x - 6) / 34)) if c.sp["lamp_rgb"] else 0.0
+            tone = tuple(round(a * (1 - near) + b * near, 3) for a, b in zip(L["rgb"], c.sp["lamp_rgb"] or L["rgb"]))
+            power = 1 + 3.0 * c.sp["daylight"] * math.exp(-x / 24)
             w, cr = [float(np.ravel(x)[0]) for x in c.bore.dims(np.array([float(s)]))[4:6]]
             both, alt = ("left", "right"), (("left", "right")[i % 2],)
 
@@ -410,7 +422,7 @@ def lamps(c, draw=True):
                 M = M @ tunnel_sign._shift(0, 0, off)
                 if turn is not None:
                     M = M @ turn
-                out.append(dict(M=M, size=size, rgb=L["rgb"], watts=watts, lamp=name))
+                out.append(dict(M=M, size=size, rgb=tone, watts=round(watts * power, 1), lamp=name))
             if name in ("twin_cool", "twin_warm", "sodium"):
                 x, y, z = (.36, .50, .20) if name == "sodium" else (.17, 1.50, .10)
                 for side in both if name != "sodium" else alt:

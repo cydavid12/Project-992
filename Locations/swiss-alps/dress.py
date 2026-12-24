@@ -120,7 +120,7 @@ def forest(surf, land, quality, wind, cam, col, keep=()):
         q = veg.Placements(sp, g.integers(0, 12, n), p, g.uniform(0, 6.283, n), np.clip(g.normal(.82, .24, n), .32, 1.35), np.abs(g.normal(0, .02, n)), g.uniform(0, 6.283, n))
         if nm == "near": q = guard.apply(q)
         away = np.min(np.hypot(q.pos[:, None, 0] - cam[None, :, 0], q.pos[:, None, 1] - cam[None, :, 1]), 1) if nm == "near" else np.full(len(q), 1e3)
-        q.variant %= 6                                                    # few source trees: yaw, size and lean hide the repeats
+        q.variant %= 3                                                    # few source trees: yaw, size and lean hide the repeats
         for lv, (d0, d1) in enumerate(((0, 0), (0, 42), (42, 170), (170, 1e9))):
             m = (away >= d0) & (away < d1)
             if m.any(): out += lib.place(q.filter(m), name=f"{nm}{lv}", lod=lv, cull=False)
@@ -332,10 +332,3 @@ def portal_surround(surf, t, s, d, col, snow, name):
     for p, ln in ice:
         for dx in g.normal(0, .05, g.integers(1, 4)): _tube(bm, (p[0] + dx * tn[1], p[1] - dx * tn[0], p[2]), (p[0] + dx * tn[1], p[1] - dx * tn[0], p[2] - ln * g.uniform(.4, 1)), .011 + .022 * ln, .002, 0, 7)
     out.append(_object(bm, name + "_ice", [_mat("P992_AlpsIce", (.86, .93, 1.0), .07, 0., Transmission_Weight=.85, IOR=1.31)], col)); return out
-
-
-# ---------------------------------------------------------------- special events (added only when asked for)
-def wingsuit(col, t0=26.0):
-    """A wingsuit flyer crossing high over the reservoir from the east ridge, seen from the upper leg. 15 s."""
-    import heroes
-    return heroes.add_event("wingsuit", col, anchor=dict(pos=(520.0, -260.0, 300.0), heading=math.radians(100)), t0=t0, fps=30, frame_start=1, seed=1, length=720, speed=48, glide=2.6)
