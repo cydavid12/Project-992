@@ -185,6 +185,13 @@ class Place:
             road_build.build_road(sf, quality=self.q, s_range=rg, collection=self.root, materials={"AsphaltWorn": pale}, origin=(0, 0, -.012))
         dark = bpy.data.materials.new("MIA_Dark"); dark.use_nodes = True; b = dark.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0, 0, 0, 1); b.inputs["Specular IOR Level"].default_value = 0
         g = geo.Geo(); q = 41. if dep else -41.; g.box(-12, 12, q - .1, q + .1, -3, 12, "d"); o = bpy.data.objects.new("MIA_TunnelEnd", g.mesh("MIA_TunnelEnd", {"d": dark})); o.location = e[:3]; o.rotation_euler.z = e[3]; self.root.objects.link(o)
+        if not dep:                                               # the clip starts on the same darkness the departure ends in; it thins out during the first second
+            v = bpy.data.materials.new("MIA_Curtain"); v.use_nodes = True; n = v.node_tree; tr, em, mx, out = (n.nodes.new("ShaderNode" + k) for k in ("BsdfTransparent", "Emission", "MixShader", "OutputMaterial"))
+            em.inputs[1].default_value = 0; n.links.new(em.outputs[0], mx.inputs[1]); n.links.new(tr.outputs[0], mx.inputs[2]); n.links.new(mx.outputs[0], out.inputs[0]); out.is_active_output = True
+            for f, k in ((0, 0.), (6, 0.), (14, .12), (24, .5), (36, 1.)):
+                mx.inputs[0].default_value = k; mx.inputs[0].keyframe_insert("default_value", frame=f + 1)
+            g = geo.Geo(); g.add([(-12, 41, -3), (12, 41, -3), (12, 41, 12), (-12, 41, 12)], [(0, 1, 2, 3)], "d"); c = bpy.data.objects.new("MIA_Curtain", g.mesh("MIA_Curtain", {"d": v})); c.location = e[:3]; c.rotation_euler.z = e[3]
+            self.root.objects.link(c); c.hide_render = False; c.keyframe_insert("hide_render", frame=36); c.hide_render = True; c.keyframe_insert("hide_render", frame=37)
 
     def ground(self):
         L = self.land; e = 1e-3; s = np.r_[np.arange(0, MO - .5, 2.), MO - e, MO + e, np.arange(MO + 2, EX - .5, 2.), EX - e, EX + e, np.arange(EX + 2, LAP - .5, 2.), LAP]
@@ -243,7 +250,7 @@ class Place:
             if dry(q) and not MO - 2 < q < EX + 2:
                 pass
         P = veg.Placements() if hasattr(veg, "Placements") else None
-        wind = veg.Wind(speed=4.2, heading=math.radians(160), loop=60.)
+        wind = veg.Wind(speed=4.2, heading=math.radians(160), t0=self.f0() / 30., loop=60.)
         lib = veg.Library(quality=self.q, season="summer", wind=wind, seed=4, collection=self.one)
         import vegetation_scatter as vs
         n = len(names); P = vs._finish(rng, np.array(names, dtype=object), np.array(pos), (1., 1.)); P.scale = np.array(scale)
@@ -356,11 +363,11 @@ class Place:
     # ---------------------------------------------------------------- water and boats
     def sea(self):
         # the speedboat's run: under the bridge from the north, a wide turn, then alongside the causeway ahead of the car
-        F = self.land.fr; c = np.array([(560, 330), (640, 190), (720, 62), (775, -18), (835, -72), (905, -98), (1000, -104), (1120, -106), (1260, -104), (1400, -112), (1600, -150)], float)
+        F = self.land.fr; c = np.array([(560, 330), (640, 190), (720, 62), (775, -18), (835, -72), (905, -90), (1000, -92), (1120, -98), (1260, -98), (1400, -108), (1600, -150)], float)
         q = np.linspace(0, len(c) - 1, 600); i = np.clip(q.astype(int), 0, len(c) - 2); u = (q - i)[:, None]; g = lambda j: c[np.clip(j, 0, len(c) - 1)]
         cr = g(i) + .5 * u * (g(i + 1) - g(i - 1) + u * (2 * g(i - 1) - 5 * g(i) + 4 * g(i + 1) - g(i + 2) + u * (3 * (g(i) - g(i + 1)) + g(i + 2) - g(i - 1))))
-        x, y = F.world(cr[:, 0], cr[:, 1]); path = np.c_[x, y]; st = np.r_[0, np.cumsum(np.hypot(*np.diff(path, axis=0).T))]; sa = np.interp(940, cr[:, 0], st)
-        self.run = dict(path=path, st=st, v=17.5, t0=float(np.argmax(self.ego["s"] > 700)) / 30. - sa / 17.5)      # 240 m ahead when the car tops the bridge
+        x, y = F.world(cr[:, 0], cr[:, 1]); path = np.c_[x, y]; st = np.r_[0, np.cumsum(np.hypot(*np.diff(path, axis=0).T))]; sa = np.interp(1010, cr[:, 0], st)
+        self.run = dict(path=path, st=st, v=17.5, t0=float(np.argmax(self.ego["s"] > 700)) / 30. - sa / 17.5)      # 310 m ahead when the car tops the bridge
         main = path[(cr[:, 0] > 740) & (cr[:, 0] < 1400)][::6]; foc = np.r_[self.land._focus(), main[::-1] - self.land.step, main]
         self.bay = Bay(land=self.land, focus=foc, wind=4.6, wind_deg=160, quality=self.q, kind="tropical", tint=(.006, .078, .092), band=7000, laps=(-3, 6), seed=5); b = self.bay; R = self.run
         R["near"], R["s"], R["c"] = [], [], []

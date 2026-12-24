@@ -5,7 +5,7 @@ SCENE = {"api": 1, "weather": ["broken_clouds"], "light": ["day"], "samples": 64
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WHEN, SKY = "2027-02-10T15:20", "clear"                      # clear air and a hard sun; the broken cloud comes from the photograph below
 
-EV_DAY, EV_TUNNEL = 1.1, 1.6
+EV_DAY, EV_TUNNEL = 1.1, 3.0
 
 
 def _paths():
@@ -19,14 +19,14 @@ def prepare(track_dir):
     lap.export(track_dir)
 
 
-def sky(sc, cam, width):
+def sky(sc, cam, width, f0=0):
     """The shared sky with one more CC0 cloud photograph (fetch_assets.py), and the bright, contrasty exposure of a coastal afternoon."""
     import fetch_assets, lap, sky_blender, sky_dome
     if not os.path.exists(fetch_assets.PATH):
         raise RuntimeError("run python3 Locations/miami/fetch_assets.py first")
     keep = sky_dome.pick; sky_dome.PHOTO[fetch_assets.SKY] = {"h0": 0.}; sky_dome.pick = lambda st: dict(pid=fetch_assets.SKY, mode="photo", detail=1.0)
     try:
-        r = sky_blender.ready("miami", WHEN, SKY, scene=sc, seed=3, north_deg=lap.NORTH, width=width, camera=cam)
+        r = sky_blender.ready("miami", WHEN, SKY, scene=sc, seed=3, north_deg=lap.NORTH, width=width, camera=cam, frame0=1 - f0)
     finally:
         sky_dome.pick = keep
     v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - Medium High Contrast"; v.exposure = EV_DAY
@@ -48,7 +48,7 @@ class Scene:
         off = {"loop": 0., "departure": 0., "arrival": float(np.interp(720, d["frame"], d["s"])) - float(np.interp(360, c["frame"], c["s"]))}[clip]
         import place, sky_blender
         ego = dict(s=d["s"][whole], frame=c["frame"], here=c["s"] + off, x=c["x"], y=c["y"])
-        self.sky = sky(sc, cam, sky_width)
+        self.sky = sky(sc, cam, sky_width, 360 if clip == "arrival" else 0)
         self.place = place.Place(clip, ego, quality, self.info["meta"]); self.s = np.interp(np.arange(int(c["frame"].max()) + 1), c["frame"], c["s"] + off); sky_blender.apply_haze()
         cam.data.dof.use_dof = True; cam.data.dof.focus_distance, cam.data.dof.aperture_fstop = 8.0, 5.6
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 7, 3, 4, 5, 24
