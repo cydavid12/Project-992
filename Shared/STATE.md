@@ -199,3 +199,10 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Hand over the full build in the repository with a clear guide, an honest list of what was never verified on a Mac, and nothing presented as finished that is not.
 - 21:02 UTC: lib/checks merged (validators, final_run.sh, README, install/remove guides). Open failures: no scene.py merged yet (location branches pending); Tools/prepare_scenes.py:81 check_track loops over KINDS including "event" so every track is refused: use the first three kinds (pipeline worker's file; fix after it hands back if still present); 150 events have no media yet.
 - Validator 'plate' still fails with 4 false positives (flags capitalised words such as CONFLICT on lines mentioning the plate; the old plate text itself is gone from the documents). Fix the heuristic in Tools/validate_repo.py plate() later.
+
+## 21:08 UTC review of shared sheets
+- Buildings: New York night street strong; chalet good; Miami and Amalfi good shapes but too clean and new; Dubai towers have a repeated, noisy window pattern: second pass needed (real floor plates, reflections, fewer random lit windows).
+- Traffic: fine beyond about 25 m; taxi and van look toy-like close up (thick plain panels, small wheels, simple faces): second pass for the near range. People look like mannequins: use only beyond about 30 m, in shade or blurred, until redone.
+- Skies: light and colour good; low-sun discs small and hard; aurora reads as vertical stripes: soften and curve the curtains.
+- App extras merged: core 37/37 and host 24/24 pass on Linux, re-run by the coordinator after regenerating cache/audio.
+- All nine loc/* branches have working scenes, no final stills yet.
