@@ -3,7 +3,7 @@ import hashlib, json, math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import road, tunnel, tunnel_theme as tt
+import road, tunnel, tunnel_mouth as tm, tunnel_theme as tt
 
 
 def seg(place, half, L=300.0, n=130.0):
@@ -53,6 +53,41 @@ def link(i):
     return log, bad
 
 
+def mouth(i):
+    """The surround leaves the road free, meets the location's land at its rim, and light and weather pass the mouth smoothly."""
+    p, log, bad = tt.ORDER[i], [], []
+    for half in ("out", "in"):
+        surf = seg(p, half)
+        t = surf.seg.tunnels[0]
+        k = tm.Mouth(surf, t, snow=1.0, sand=0.0 if p == "dubai" else 1.0, ground=lambda x, y: 7 + .02 * x + .01 * y)
+        g = k.mesh().merged()
+        v, loose = g["verts"], np.zeros(len(g["verts"]), bool)
+        for f, mat in g["faces"]:
+            loose[f] |= mat in ("TO_Snow", "TO_Sand") and "dune" not in k.kind.values() or mat == "TO_Snow"
+        s, u = surf.project(v[:, 0], v[:, 1])[:2]
+        h = v[:, 2] - surf.point(s, 0 * s)[:, 2]
+        # walls keep off the shoulder; drifted snow and sand may lie on it but not in a lane
+        l, r = [np.where(loose, surf.c.lerp(surf.side_t[q]["cum"][0], s), surf.c.lerp(surf.side_t[q]["cum"][1], s)) for q in ("left", "right")]
+        n = int(((u > -l) & (u < r) & (h > .05) & (h < 4.6) & (s > .5) & (s < surf.length - .5)).sum())
+        rim = k.hooks()["rim"]
+        soft = [q for q in ("left", "right") if k.kind[q] in ("rock_cut", "hillside", "dune")]
+        gap = 0.0
+        for q in soft:
+            o = np.linspace(-k.back, k.reach, 25)
+            P = k.xyz(q, o, k.width, k.land(q, o, k.width))
+            gap = max(gap, float(np.abs(P[:, 2] - (7 + .02 * P[:, 0] + .01 * P[:, 1])).max()))
+        x = np.arange(-60, 100, .25)
+        st = k.s0 - k.d * x
+        ev = tm.exposure(surf, t, st, 14.0, 6.0)
+        c = np.stack([*surf.plan(st, 0 * st)[:2], surf.point(st, 0 * st)[:, 2] + 1.5], -1)
+        rain = tm.precipitation(surf, t, c, wind=(0, 6))
+        ok = np.isfinite(v).all() and n == 0 and gap < .02 and np.abs(np.diff(ev)).max() < .06 and rain[x < -1].min() == 1 and rain[x > 12].max() == 0
+        log.append(f"mouth {p:9s} {half:3s} {k.kind['left']}/{k.kind['right']}: {n} points over the lanes, rim gap {gap:.3f} m")
+        if not ok:
+            bad.append(f"mouth {p} {half}: points {n}, rim {gap:.3f}, exposure step {np.abs(np.diff(ev)).max():.3f}, rain outside {rain[x < -1].min():.2f} inside {rain[x > 12].max():.2f}")
+    return log, bad
+
+
 def routes(slug):
     log, bad = [], []
     f = os.path.join(HERE, "..", "Locations", slug, "route.json")
@@ -82,7 +117,7 @@ def routes(slug):
 if __name__ == "__main__":
     from multiprocessing import Pool
     with Pool(min(4, os.cpu_count())) as pool:
-        jobs = pool.map_async(link, range(10), 1), pool.map_async(routes, ("norway", "iceland", "swiss-alps", "amalfi", "miami", "dubai", "elysium", "nocturne", "new-york", "tokyo"), 1)
+        jobs = pool.map_async(link, range(10), 1), pool.map_async(mouth, range(10), 1), pool.map_async(routes, ("norway", "iceland", "swiss-alps", "amalfi", "miami", "dubai", "elysium", "nocturne", "new-york", "tokyo"), 1)
         res = [r for j in jobs for r in j.get()]
     print("\n".join(x for log, _ in res for x in log))
     bad = [x for _, b in res for x in b]
