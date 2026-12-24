@@ -77,6 +77,22 @@ public struct PlaybackPlanner: Sendable {
     private var failed: Set<ClipKey> = []
 
     private struct BlockKey: Hashable, Sendable { let location: String, visit: Int, block: Int }
+    /// Everything a block's plan depends on besides what this planner was made with.
+    private struct PlanKey: Hashable { let block: BlockKey, loops: [String], pool: [String], policy: EventPolicy, cues: [Cue], civilStart: Double }
+    /// The last few plans. They are pure results, so copies of a planner may share them.
+    private final class PlanCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var entries: [(key: PlanKey, block: EventBlock, plan: [PlacedEvent])] = []
+        func value(_ key: PlanKey, make: () -> (EventBlock, [PlacedEvent])) -> (EventBlock, [PlacedEvent]) {
+            lock.lock()
+            defer { lock.unlock() }
+            if let e = entries.first(where: { $0.key == key }) { return (e.block, e.plan) }
+            let made = make()
+            entries = entries.suffix(3) + [(key, made.0, made.1)]
+            return made
+        }
+    }
+    private let cache = PlanCache()
     private struct Cue: Hashable, Sendable { let key: BlockKey, segment: String, frame: Int }
 
     private struct ClipKey: Hashable, Sendable { let location: String, segment: String }
@@ -207,10 +223,11 @@ public struct PlaybackPlanner: Sendable {
         }
 
         // Whole seconds, so the same event is judged by the same minute on every call.
+        let civilStart = (Double(position.civilDate.dayNumber) * 86_400 + position.secondOfDay + Double(number) * blockLength - time).rounded()
         func clock(_ block: Int, _ seconds: Double) -> EventBlock.Clock {
-            let s = (position.secondOfDay + Double(block) * blockLength + seconds - time).rounded()
+            let s = civilStart + (Double(block - number) * blockLength + seconds).rounded()
             let day = (s / 86_400).rounded(.down)
-            return .init(date: CivilDate(dayNumber: position.civilDate.dayNumber + Int(day)), hour: (s - day * 86_400) / 3600)
+            return .init(date: CivilDate(dayNumber: Int(day)), hour: (s - day * 86_400) / 3600)
         }
         func random(_ name: String, _ block: Int, _ salt: Int) -> StableRandom {
             var hash = StableHash()
@@ -220,13 +237,18 @@ public struct PlaybackPlanner: Sendable {
         func opener(_ block: Int) -> String? {
             EventBlock.opener(pool, loops: loops, at: { clock(block, $0) }, events, random("opener", block, 0))
         }
-        let order = (0...cycles).flatMap { playOrder(count: loops.count, cycle: number * cycles + $0, locationID: id, visit: seed) }
-        let block = EventBlock(rate: rate.value, loops: loops, passes: order,
+        let planKey = PlanKey(block: key, loops: loops.map(\.id), pool: pool.map(\.id), policy: events, cues: cues.filter { $0.key == key },
+                              civilStart: civilStart)
+        let (block, plan) = cache.value(planKey) {
+            let order = (0...cycles).flatMap { playOrder(count: loops.count, cycle: number * cycles + $0, locationID: id, visit: seed) }
+            let block = EventBlock(rate: rate.value, loops: loops, passes: order,
                                length: loops.reduce(0) { $0 + $1.frameCount } * cycles, pool: pool, policy: events,
                                clock: { clock(number, Double($0) / rate.value) }, random: { random($0, number, $1) },
                                opener: opener(number), nextOpener: opener(number + 1))
-        var plan = block.plan()
-        for cue in cues where cue.key == key { plan = block.plan(plan, cue: cue.segment, now: cue.frame) ?? plan }
+            var plan = block.plan()
+            for cue in cues where cue.key == key { plan = block.plan(plan, cue: cue.segment, now: cue.frame) ?? plan }
+            return (block, plan)
+        }
         return Track(loops: loops, weather: choice.weather, cycleLength: cycleLength, time: time, key: key, blockLength: blockLength,
                      block: block, plan: plan, frame: into)
     }
