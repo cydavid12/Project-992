@@ -6,7 +6,7 @@ State: tested on Linux with a plain test scene at tiny size, one patch and one b
 2. If the Mac has no command line tools: `xcode-select --install`.
 3. In the project folder, the one command: `Tools/setup-mac.sh`
 
-It checks the Mac, downloads two helper packages, builds and installs the wallpaper app, fetches the free assets, renders three real frames at 2560x1664, prints an estimate and asks
+It checks the Mac, downloads two helper packages, builds and installs the wallpaper app, fetches the free assets (the plant scans alone are about 1.9 GB, of which 257 MB stay), renders three real frames at 2560x1664, prints an estimate and asks
 once: everything, base only, or not now. Then it renders and installs. It needs 50 GB of free space.
 
 **Helper packages.** Pillow and SciPy prepare signs, textures and plants; Blender does not include them. They come from pypi.org in fixed versions, are refused if a checksum differs from
@@ -17,6 +17,7 @@ once: everything, base only, or not now. Then it renders and installs. It needs 
 - Base first, events on another day: `Tools/render_mac.sh run --base-only`, later `Tools/render_mac.sh run --events-only`. The base is not rendered again.
 - Without options `Tools/render_mac.sh` does the base of all places first, then the events. Leave single events out with `--skip-event ID`.
 - An event that does not fit the loop is named and left out; its place still works.
+- The hours include making the pictures between the rendered ones and encoding, from a picture timed on this Mac, later from finished clips.
 - Event times are estimates from the base frame time and picture area until an event has been timed.
 
 ## While it renders

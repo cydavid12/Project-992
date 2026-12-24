@@ -11,7 +11,7 @@ EMIT = {
     "P992_Lamp_IndL": ("indicator_l", 2.8), "P992_Lamp_IndR": ("indicator_r", 2.8), "P992_Lamp_BladeL": ("indicator_l", .8),
     "P992_Lamp_BladeR": ("indicator_r", .8), "P992_Lamp_Plate": ("plate", 5.0), "P992_Lamp_LowBeam": ("head", 40.0),
 }
-BEAM_W = 21000.0                # with the pattern below: about 1.7 kcd-equivalents per lamp in display units at night; a real low beam at EV 4
+BEAM_W = 50000.0                # peak intensity of the pattern below = this / (4 pi); lights a dark road at the exposure of the sky library's nights
 CUT = -.57                      # degrees: the dipped beam's horizontal cut-off
 RED, AMBER, WHITE = (1.0, .006, .022), (1.0, .215, .002), (.88, .945, 1.0)
 
@@ -202,7 +202,7 @@ def beam_pattern(light, pitch, gain=1.0):
     down = f("MAXIMUM", f("MULTIPLY", v, -1.0), 0.0)
     gauss = lambda w: f("EXPONENT", f("MULTIPLY", f("MULTIPLY", h, h), -1 / w ** 2))
     fall = lambda w: f("EXPONENT", f("MULTIPLY", down, -1 / w))
-    wide = f("ADD", f("MULTIPLY", gauss(9.0), .75), f("MULTIPLY", gauss(24.0), .25))
+    wide = f("ADD", f("MULTIPLY", gauss(11.0), .7), f("MULTIPLY", gauss(27.0), .3))
     tall = f("ADD", f("MULTIPLY", fall(1.9), .94), f("MULTIPLY", fall(7.0), .06))
     edge = N.new(SH + "MapRange"); edge.interpolation_type = "SMOOTHSTEP"; ln(v, edge.inputs[0])
     edge.inputs[1].default_value, edge.inputs[2].default_value, edge.inputs[3].default_value, edge.inputs[4].default_value = -.25, .25, 1.0, .006

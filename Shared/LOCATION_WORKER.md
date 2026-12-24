@@ -28,3 +28,4 @@ A city passes only if a still could be mistaken for a night or day photograph. C
 Deliver a second still at street detail (10 to 30 m from the camera) to prove the near range.
 - Tools/checkpoint.sh: set P992_COAUTHOR and P992_SESSION_URL to your own session's attribution.
 - Never leave tools, packages or downloads in the repository: `git status` before each checkpoint.
+- SCENE["weather"] words: broken-cloud clear dust heavy-rain mist overcast rain snow storm wet. SCENE["light"] words: day golden night twilight. Run `python3 Tools/prepare_scenes.py`: your place must say "ready". Events: Tools/SCENE_API.md (patch and branch); scenes with prepare() write spec.json for branch events.
