@@ -639,6 +639,8 @@ LIB = {
     # window interiors
     "TK_Room": lambda n: room(n),
     "TK_Curtain": lambda n: room(n, curtain=True),
+    "TK_WorkLamp": lambda n: glow(n, (1., .22, .02), 9., False),
+    "TK_Balloon": lambda n: glow(n, (1., .93, .80), 9., False),
     "TK_OfficeLamp": lambda n: glow(n, (.90, .96, 1.), 5., False),
     "TK_Screen": lambda n: glow(n, (.45, .68, 1.), .55, False),
     # printed and emissive

@@ -9,6 +9,7 @@ import ctypes, functools, gc, json, math, os, random, sys
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -41,8 +42,35 @@ def trim():
     for im in bpy.data.images:
         if im.source == "FILE" and im.has_data and not im.is_dirty and not im.packed_file:
             im.buffers_free()                             # Cycles holds its own copy while it renders
-    if sys.platform == "linux":
-        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    try:                                                   # Blender for Linux allocates through TBB, which keeps freed pages
+        ctypes.CDLL("libtbbmalloc.so.2").scalable_allocation_command(0, None)
+    except (OSError, AttributeError):
+        pass
+
+
+def share_slots():
+    """Cycles copies the whole mesh for every object that overrides a material on the object. Give each (mesh, materials) pair
+    one mesh of its own instead, so that thousands of window modules are instances again."""
+    made, n = {}, 0
+    for o in list(bpy.data.objects):
+        if o.type != "MESH" or not o.name.startswith("TK_") or not any(q.link == "OBJECT" for q in o.material_slots):
+            continue
+        mats = tuple(q.material for q in o.material_slots)
+        k = o.data.name, tuple(m.name if m else "" for m in mats)
+        if k not in made:
+            me = made[k] = o.data.copy()
+            for i, m in enumerate(mats):
+                me.materials[i] = m
+        for q in o.material_slots:
+            q.link = "DATA"
+        o.data = made[k]; n += 1
+    return n, len(made)
+
+
+def mem(label):
+    if os.environ.get("P992_MEM"):
+        q = {l.split(":")[0]: int(l.split()[1]) / 2**20 for l in open("/proc/self/status") if l.startswith(("VmRSS", "VmHWM"))}
+        print("MEM %-10s now %.2f GB, peak %.2f" % (label, q["VmRSS"], q["VmHWM"]), flush=True)
 
 
 class use:
@@ -165,6 +193,7 @@ def street_b(col, quality, y0=None):
             else:
                 kit.place("utility_box_02", col["props"], (street.FL + .35 if s == "L" else street.FR - .35, y, h(y)), r + math.pi / 2)
                 kit.place("potted_plant_01", col["props"], (street.FL + .45 if s == "L" else street.FR - .45, y + 1.4, h(y)), rnd.uniform(0, 6), scale=.8)
+        props.roadworks(col["props"], plan.WORKS[1] - 2. - B0, plan.WORKS[2] - 2. - B0)
     new = rec() - before
     for o in new:
         if o.parent is None:
@@ -358,11 +387,27 @@ def unkey(o):
 
 
 # ------------------------------------------------------------------------------------------------ rain shelter
+def roof_tree(objs):
+    """World-space tree of the static roofs. Triangles thinner than a hand cannot keep a drop off and are left out."""
+    V, T, n = [], [], 0
+    for o in objs:
+        me = o.data; me.calc_loop_triangles()
+        v = np.empty(len(me.vertices) * 3, "f"); me.vertices.foreach_get("co", v)
+        t = np.empty(len(me.loop_triangles) * 3, "i"); me.loop_triangles.foreach_get("vertices", t)
+        M = np.array(o.matrix_world, "f"); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = t.reshape(-1, 3)
+        a, b, c = (v[t[:, i]] for i in range(3))
+        t = t[np.linalg.norm(np.cross(b - a, c - a), axis=1) > .004]
+        used, t = np.unique(t, return_inverse=True)
+        V.append(v[used]); T.append(t.reshape(-1, 3) + n); n += len(used)
+    return BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(T).tolist(), all_triangles=True)
+
+
 class Shelter:
     """Roofs and ground of one lap plus the moving car, asked in world space at any lap."""
 
     def __init__(self, objs, car, ego):
-        self.set = surface.shelter_bvh(objs); self.car = surface.shelter_bvh(car)
+        """car: a ready tree of the car's outside in world space, standing where ego stands now."""
+        self.set, self.car = roof_tree(objs), car
         self.M0, self.ego = ego.matrix_world.copy(), ego
         self.sync()
 
@@ -426,10 +471,10 @@ class Lap:
             props.clutter(col["props"])
             rail.expressway(col["rail"])
             self.train = rail.train(col["train"])
-        lap_a = set(top.all_objects)
+        mem("street A"); lap_a = set(top.all_objects)
         tunnel(col["tunnel"], clip)
         if arr:                                            # of the loop's tunnel only the exit stands here, the rest is one lap on
-            lap_a |= {o for o in col["tunnel"].objects if not o.name.split(".")[0].endswith("_out")}
+            lap_a |= {o for o in col["tunnel"].objects if not o.name.rstrip("0123456789").rstrip(".").endswith("_out")}
         if not dep:
             street_b(col, quality, cut)
         self.ahead = {o.name for o in lap_a} if arr else set()
@@ -439,7 +484,7 @@ class Lap:
             c = bpy.data.collections.new("TK_link"); top.children.link(c)
             self.link = list(links.build(clip, c).values())
             self.opposing = links.Opposing(clip, surf)
-        rail.skyline(col["far"], quality)
+        rail.skyline(col["far"], quality); mem("set")
         self.actors = {}
         # ---- motion, car, camera
         zero = lambda q: int(np.argmin(np.abs(q["frame"])))
@@ -453,10 +498,12 @@ class Lap:
         self.cam.data.dof.use_dof = True; self.cam.data.dof.focus_distance, self.cam.data.dof.aperture_fstop = 6.6, 5.6
         shutter = sc.render.motion_blur_shutter
         sc.frame_set(1); bpy.context.view_layer.update()
+        mem("car")
         cars = [o for o in ccol.all_objects if o.type == "MESH"]
         self.signals()
         self.people()
         self.vehicles()
+        mem("actors")
         # ---- light rig
         self.lights(cars)
         # ---- weather
@@ -465,16 +512,20 @@ class Lap:
                                                  track_start=1, speed_track=tr, shutter_frames=shutter, loop_frames=plan.FRAMES, lap=P), quality)
         # shelter boxes in wrapped shader coordinates: bridge, tunnel to the wrap, tunnel after it
         weather_fx.SHELTER = ((-8., 12., 36., 45.), (-12., 16., 60., MID + 20.), (-12., 16., MID - P - 20., plan.EXIT - P))
-        roofs = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("TK_body_", "TK_Road", "TK_Pavement", "TK_Median", "TK_RailDeck", "TK_Tunnel", "TK_Portal", "TK_Plots", "TK_Expressway", "TK_LinkLip"))] + [o for o in self.link if o.type == "MESH" and "Lining" in o.name + o.data.name]
+        roofs = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("TK_body_", "TK_Road", "TK_Pavement", "TK_Median", "TK_RailDeck", "TK_Tunnel", "TK_Portal", "TK_Plots", "TK_Expressway", "TK_LinkLip"))] + [o for o in self.link if o.type == "MESH" and "_Tunnel_" in o.name]
         self.fx.setup(self.cam, body)
-        self.fx.shelter = self.shelter = Shelter(roofs, cars, self.ego)
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
         sc.frame_set(1)
         self.cw = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, clip), "tokyo", quality=quality,
                                          mouth=links.MOUTH_FRAME.get(clip, 180))
         sc.cycles.volume_bounces = 2
+        geo = car_weather.geo                              # its search tree of the car also keeps the rain out; the arrays behind it are done with
+        tree = geo.car_surface(body).bvh
+        geo._cache.clear(); trim(); mem("carweather")
+        self.fx.shelter = self.shelter = Shelter(roofs, tree, self.ego)
+        mem("shelter")
         wrap_materials()
-        self.register()
+        print("SHARED", *share_slots()); self.register(); mem("shaders")
 
     # -------------------------------------------------- schedules
     def signals(self):
@@ -498,7 +549,16 @@ class Lap:
             sig = n.startswith("TK_SigPed")
             o = bpy.data.objects[n]
             self.actors[n] = dict(o=o, act=act, dy=B0 if sig else 0., t0=self.stop[0] - 5.2 if sig else self.pass_time(0.) - 3., wrap=T)
+        if self.clip != "departure":                       # the guard beside the roadworks: rain cape, helmet, no umbrella
+            v = props.variant(1337, False); v["hat"] = "cap"
+            v["colours"].update(outer=[.42, .30, .02], top=[.42, .30, .02], bottom=[.03, .04, .08], accent=[.5, .5, .46])
+            y = plan.WORKS[1] - 6. - B0
+            with use(SEC_B, _e, _z):
+                act = props.motion.idle_actor(v, (-2.95, y, street.pave_h(y)), 2.9, "wait", .4)
+            self.actors["TK_Guard"] = dict(o=props.figure(c, "TK_Guard", act), act=act, dy=B0, t0=self.pass_time(plan.WORKS[1]), wrap=T)
         rnd = random.Random(88)
+        if self.clip == "departure":
+            return
         with use(SEC_B, _e, _z):
             for i, y in enumerate((-101., -82., -68., -49., -33., -19., -6., 1.5, 31., 38., 52., 66., 83., 97., 118., 131.)):
                 left = rnd.random() < .5
@@ -627,6 +687,7 @@ class Lap:
         for o, p, e in self.lamps:
             if o["p992_kind"] == "signal":
                 o.data.color = lighting.SIGNAL[a if p.y < 200. else b]
+        M("TK_WorkLamp").node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 12. if lf % 30 < 15 else .4
         # traffic
         z = lambda y: plan.profile(y)
         for veh, Y in self.oncoming:
@@ -662,24 +723,19 @@ class Lap:
         for n, q in self.actors.items():
             tl = wrap(t - q["t0"], q["wrap"])
             o = q["o"]
-            J = props.motion.evaluate(q["act"], [tl])["J"]
-            y = float(next(iter(J.values()))[0][1]) + q["dy"]
+            y = float(props.where(q["act"], tl)[1]) + q["dy"]
             d = math.ceil((cy - 8. - y) / P) * P
-            on = y + d - cy < AHEAD_PEOPLE; close = y + d - cy < 45.
+            on = y + d - cy < AHEAD_PEOPLE and not (dep and d > 0)
             o.hide_render = not on
             if on:
                 near += 1
                 o.location.y = q["dy"] + d
-                o.shape_key_clear()
-                o.data.vertices.foreach_set("co", props._posed(q["act"], tl).astype("f").ravel())
-                hold = dict(props.ACTORS); props.ACTORS.clear(); props.ACTORS[n] = q["act"]
-                if close:                                # farther limbs move under a pixel within the shutter
-                    props.soften(tl, bf, exposure=1 / plan.FPS, shutter=1.)
-                props.ACTORS.clear(); props.ACTORS.update(hold)
+                props.pose(o, tl)
         sc.frame_set(bf); bpy.context.view_layer.update()
         self.shelter.sync()
         self.fx.speed = float(self.c["v"][self.c0 + 2 * f])
         self.fx.air = weather_fx.fxs.smooth(62., 92., cy) if dep else 1 - weather_fx.fxs.smooth(172., 202., cy) if arr else 0.
         self.fx.update(lf + 1)
         self.cw.set(f)
+        trim()
         return dict(cam_y=round(cy, 3), car_y=round(car_y, 3), shown=shown, people=near, signal_a=a, signal_b=b)

@@ -89,9 +89,13 @@ def main():
     print("BUILT", round(time.time() - t0, 1), "s", len(bpy.data.objects), "objects", len(L.static), "static, peak", hwm(), "GB, after trim", trim(), "GB", flush=True)
     if os.environ.get("P992_MEM"):
         n = {}
-        for me in bpy.data.meshes:
-            k = me.name[:11]; q = n.setdefault(k, [0, 0]); q[0] += 1; q[1] += len(me.polygons)
-        print("MESHES", sorted(((v[1], v[0], k) for k, v in n.items()), reverse=True)[:22])
+        for me in bpy.data.meshes:                          # MB by first letters, as Blender holds them; Cycles needs about 100 bytes a triangle more
+            q = n.setdefault(me.name.split(".")[0][:14], [0, 0, 0]); q[0] += 1; q[1] += len(me.loops) - 2 * len(me.polygons)
+            q[2] += (sum(len(x.data) * {"FLOAT_VECTOR": 12, "FLOAT_COLOR": 16, "FLOAT2": 8}.get(x.data_type, 4) for x in me.attributes)) / 1e6
+        print("MESHES tris k, n, MB", sorted(((round(v[1] / 1e3), v[0], round(v[2]), k) for k, v in n.items()), reverse=True)[:26])
+        print("TOTAL", sum(v[1] for v in n.values()), round(sum(v[2] for v in n.values())), "MB")
+        im = sorted(((round(i.size[0] * i.size[1] * (16 if i.is_float else 4) / 1e6), i.name, tuple(i.size)) for i in bpy.data.images if i.users), reverse=True)
+        print("IMAGES", sum(q[0] for q in im), "MB", im[:30])
     if a.check:
         x = L.frame(0); s0 = state(L); print("FRAME 0", x)
         for f in todo:
