@@ -626,7 +626,7 @@ def taxi_sign(sh, y, col="Sign", w=.20):
         x = -.125
         for ch, adv in (("T", .075), ("A", .08), ("X", .075), ("I", .04)):
             for st in S[ch]:
-                pts = [(x + p[0] * .025, .0535 + .004 - .0135 * (p[1] * .03 + .075) / .13 * 1.0, .073 + p[1] * .030) for p in st]
+                pts = [(-x - p[0] * .025, .0535 + .004 - .0135 * (p[1] * .03 + .075) / .13 * 1.0, .073 + p[1] * .030) for p in st]
                 t = tube(pts, .0052, "Dash", 6, flat=1)
                 m.add(t.moved((0, y, z), rot("z", 0 if side > 0 else np.pi)))
             x += adv

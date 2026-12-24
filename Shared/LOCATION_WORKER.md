@@ -9,3 +9,21 @@ You build ONE location on your own machine and branch `loc/<slug>`. The coordina
 6. Budget: about 70 tool calls, short outputs, images 1200 px wide or less, no spawned agents, no other sessions. No paid services.
 7. Save often: `P992_SESSION_URL=<your session link> Tools/checkpoint.sh "message"` on your own branch. Never push to main, open a pull request or force-push. The repository is public: no personal data, no reference photos.
 8. Finish: write `Locations/<slug>/REPORT.md` (under 200 words): what works, what is still wrong or never rendered, measured loop closure, memory and seconds per frame. Save one hero still (1280x832, 40+ samples) and one loop-seam pair as JPEG under 600 kB each in `Handoff/renders/<slug>/`: JPEG passes the checkpoint scan there. Push, then stop. No placeholders presented as finished and no invented results.
+
+## In the base loop
+Vary the speed (accelerate, coast, brake; stop at a signal where it fits), add one lane change where the road has lanes, and show the one ordinary event named in your brief. Rare-event and acceleration clips come in the second pass: leave room for them on the route.
+
+## Tunnels must blend in (user, 2026-12-24)
+The tunnel mouth must look as if it was built in your place, not attached to it: set it into your own rock, hillside, building or embankment with local materials, retaining walls, wear, plants, snow, sand or wet; local signs, lamps and road markings continue into it. Light and exposure change gradually through the mouth (eyes adapting, no jump), weather stops naturally (rain or snow thins under the roof, wet tracks carry in, dry tracks carry out), sound and reflections follow. Inside, the lining changes step by step into the next place's style, meeting at one shared dark section. Use the tunnel library (World/tunnel*.py; merge main for updates from lib/tunnels) and add your own portal surround. Show the mouth in one of your delivered pictures.
+
+## Cities must be photoreal (user, 2026-12-24: "insane photorealistic cities")
+A city passes only if a still could be mistaken for a night or day photograph. Check your own render against this list and fix the worst item first:
+- Density and layering: no bare walls or empty lots; signs, awnings, pipes, cables, meters, vents, fire escapes, bins, poles, kerb clutter, parked vehicles, street furniture, all at real sizes.
+- Windows: real depth, frames and reveals, rooms behind them with furniture, blinds half drawn, curtains, different lamp colours and brightness, some dark. Never a flat lit panel.
+- Materials: wear, stains under sills, patched asphalt, oil marks, gum, puddles in real low spots, dirty glass with reflections of the opposite side, chipped paint, rust. Nothing uniformly clean or uniformly glossy.
+- Light: many small real sources with correct colour and falloff, shop light spilling on pavement, bounce light, haze around lamps in rain, a sky that is never pure black, no flat ambient fill.
+- Scale and depth: at least four layers from kerb to skyline, far towers softened by air, landmarks at believable sizes.
+- Life: traffic with lamps, people in groups at a distance, steam, flags or trees moving, lit vehicles interiors.
+- Camera: real lens look: slight depth of field, restrained bloom on bright signs, motion blur, mild grain; no over-sharp edges.
+Deliver a second still at street detail (10 to 30 m from the camera) to prove the near range.
+- Tools/checkpoint.sh: set P992_COAUTHOR and P992_SESSION_URL to your own session's attribution.

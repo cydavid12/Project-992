@@ -9,7 +9,7 @@ if [ -n "$bad$sec$big" ]; then git reset -q; printf 'REFUSED\nmedia: %s\nsecrets
 git diff --cached --quiet && { echo "nothing new"; exit 0; }
 git commit -qm "$1
 
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Co-Authored-By: ${P992_COAUTHOR:-Claude Fable 5.2} <noreply@anthropic.com>
 Claude-Session: ${P992_SESSION_URL:-https://claude.ai/code/session_01DqgjFZhmJwmc1csVTtW6n1}"
 git push -q origin "HEAD:$(git branch --show-current)" 2>/dev/null || { echo "committed, PUSH FAILED"; exit 1; }
 git log --oneline -1

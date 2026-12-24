@@ -39,6 +39,19 @@ class Body:
         c = m.V[m.F].mean(1) - [0, (self.y0 + self.y1) / 2, zm]
         if (m.fnormals() * c).sum() < 0:
             m.N, m.F = -m.N, m.F[:, ::-1]
+        # finite differences break down where the cap grid closes to a point: take the face normals there
+        near = (np.hypot(m.V[:, 0] / W, (m.V[:, 2] - zm) / hh) < .55) & (np.abs(m.V[:, 1] - (self.y0 + self.y1) / 2) > L / 2 - 1.0)
+        a, b, c = (m.V[m.F[:, i]] for i in range(3))
+        fn = np.cross(b - a, c - a); s_ = np.where(np.abs(fn[:, 1:2]) > 0, np.sign(fn[:, 1:2]) * np.sign(a[:, 1:2] - (self.y0 + self.y1) / 2), 1)
+        flip = (s_[:, 0] < 0) & near[m.F].all(1); m.F[flip] = m.F[flip][:, ::-1]; fn[flip] *= -1
+        acc = np.zeros_like(m.V)
+        key = np.unique(np.round(m.V, 5), axis=0, return_inverse=True)[1].reshape(-1)
+        for i in range(3):
+            np.add.at(acc, key[m.F[:, i]], fn)
+        m.N[near] = unit(acc[key][near])
+        # one shared vertex at each cap centre, so that recessed panes get no stray walls there
+        first = np.full(key.max() + 1, len(m.V)); np.minimum.at(first, key, np.arange(len(m.V)))
+        m.F = np.where(near[m.F], first[key[m.F]], m.F)
 
     def warp(self, P):
         s, P = self.s, P.copy()
