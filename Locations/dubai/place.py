@@ -140,9 +140,57 @@ def ground(col, M):
 def ribbon(col, M, surf):
     q = runs(5.); us = np.linspace(-10.4, 10.9, 11); g = Geo()
     P = np.stack([surf.point(q % L.LAP, np.full(len(q), u)) for u in us], 1); P[..., 2] += .012
-    P[-1] = P[0] + L.STEP
+    if PART[0] == 0.:
+        P[-1] = P[0] + L.STEP
+    else:
+        P[-1] = np.stack([surf.point(0., u) for u in us]) + L.STEP; P[-1, :, 2] += .012
     g.grid(P, "Ribbon", np.stack([np.stack([np.full(len(q), u + 10.4), q], -1) for u in us], 1))
     o = g.object("Ribbon", col, M); o.visible_shadow = False; return [o]
+
+
+def wear(col, M, surf):
+    """What years of heavy traffic leave on the asphalt: skid pairs, sealed joints, dug-up and refilled strips, sand in the gutters. Thin skins above the road,
+    placed one by one, so a lap repeats exactly. None under the roof, where the road is a joining segment in two of the clips."""
+    g, rng = Geo(), np.random.default_rng(23); sh = L.EXIT + 6
+    ok = lambda a, b: PART[0] <= a and b < PART[1] and (b < L.MOUTH - 30 or a > sh)
+
+    def skin(q, u0, u1, mat, z=.007, along=None):
+        """u0, u1 per station. UV: 0..1 across, metres along; the material fades the ends from the second UV value's fraction."""
+        n = len(q); U = np.stack([u0 * np.ones(n), u1 * np.ones(n)], 1); P = np.stack([surf.point(q, U[:, k]) for k in (0, 1)], 1); P[..., 2] += z
+        t = np.linspace(0, 1, n) if along is None else along; g.grid(P, mat, np.stack([np.stack([np.full(n, float(k)), t], -1) for k in (0, 1)], 1))
+    for i in range(46):                                                    # braking marks, most in pairs, some with a swerve
+        a = rng.uniform(0, L.LAP - 40); n = rng.uniform(7, 30); lane = (rng.integers(0, 5) - 2) * L.LANE + rng.uniform(-.35, .35); s = rng.normal(0, .35); two = rng.random() < .75; q = np.linspace(a, a + n, 14)
+        if ok(a, a + n):
+            mid = lane + s * np.linspace(0, 1, 14) ** 2
+            for d in ((-.78, .78) if two else (rng.choice((-.78, .78)),)):
+                skin(q, mid + d - .11, mid + d + .11, "Skid", .008)
+    for a in np.arange(14., L.LAP, 37.):                                   # sealed joints across all lanes
+        a += rng.uniform(-9, 9); us = np.linspace(-10.2, 11.6, 50); j = np.cumsum(rng.normal(0, .018, 50)); w = .035 + .02 * rng.random(50)
+        if ok(a - 1, a + 1):
+            P = np.stack([surf.point(a + j + s * w, us) for s in (-1, 1)], 0); P[..., 2] += .006
+            g.grid(P, "Tar", np.stack([np.stack([np.full(50, float(k)), np.full(50, .5)], -1) for k in (0, 1)], 0))
+    for i in range(30):                                                    # sealed cracks that wander along a wheel path or lane seam
+        a = rng.uniform(0, L.LAP - 70); n = rng.uniform(14, 60); m = int(n / .7); q = np.linspace(a, a + n, m); u = (rng.integers(-2, 3)) * L.LANE + rng.choice((-1.82, -.6, .5, 1.8)) + np.convolve(np.cumsum(rng.normal(0, .035, m + 4)), np.ones(5) / 5, "valid")
+        if ok(a, a + n) and np.all(np.abs(u) < 10):
+            skin(q, u - .028 - .012 * rng.random(m), u + .028 + .012 * rng.random(m), "Tar", .006, np.full(m, .5))
+    for i in range(15):                                                    # trenches cut and refilled: newer, finer, darker mix with a sealed edge
+        a = rng.uniform(0, L.LAP - 40); n = rng.choice((2.4, 5., 11., 24.)); u = (rng.integers(0, 5) - 2) * L.LANE + rng.uniform(-.5, .5); w = rng.uniform(.6, 1.65)
+        if ok(a, a + n):
+            q = np.linspace(a, a + n, max(2, int(n / 3) + 1)); full = np.full(len(q), .5); skin(q, u - w, u + w, "Refill", .004, full)
+            for e in (-w, w):
+                skin(q, u + e - .035, u + e + .035, "Tar", .006, full)
+            for e in (a, a + n):
+                skin(np.array([e - .035, e + .035]), u - w, u + w, "Tar", .006, np.full(2, .5))
+    q = runs(5.)
+    for lo, hi in ((9.7, 12.05), (-10.45, -9.2)):                          # blown sand gathers along both edges
+        for a, b in ((0., L.MOUTH - 25), (sh + 4, L.LAP)):
+            k = (q >= a) & (q <= b)
+            if k.sum() > 1:
+                e = [lo, hi] if lo > 0 else [hi, lo]; n = int(k.sum()); P = np.stack([surf.point(q[k] % L.LAP + 0., np.full(n, u)) for u in (min(e), max(e))], 1); P[..., 2] += .009
+                if q[k][-1] >= L.LAP:
+                    P[-1] = P[0] + L.STEP if q[k][0] == 0 else np.stack([surf.point(0., u) for u in (min(e), max(e))]) + L.STEP; P[-1, :, 2] = np.stack([surf.point(0., u)[2] for u in (min(e), max(e))]) + .009
+                g.grid(P, "Gutter", np.stack([np.stack([np.full(n, x), q[k]], -1) for x in ((0., 1.) if lo > 0 else (1., 0.))], 1))
+    o = g.object("Wear", col, M); o.visible_shadow = False; return [o]
 
 
 # ------------------------------------------------------------------------------------------------ elevated line
@@ -402,6 +450,24 @@ def portal(col, M, q, face):
     return [g.object(f"Portal_{q:.0f}", col, M, .6)]
 
 
+def cabinet(g, c, yaw, rng):
+    """Telecom or power cabinet as found on city pavements: concrete plinth, two doors, louvres, hinges, lock, rain cap, labels, a dented corner of dust."""
+    ca, sa = math.cos(yaw), math.sin(yaw); w, h, d = 1.24, rng.choice((1.18, 1.36)), .46
+    P = lambda x, y, z: c + np.array([x * ca - y * sa, x * sa + y * ca, z]); b = lambda x, y, z, sx, sy, sz, m: g.box(P(x, y, z), (sx, sy, sz), m, yaw)
+    b(0, 0, .06, d + .12, w + .14, .16, "Concrete"); b(0, 0, .15 + h / 2, d, w, h, "Cabinet"); b(0, 0, .15 + h + .025, d + .09, w + .09, .05, "Cabinet"); b(0, 0, .15 + h + .06, d - .06, w - .06, .025, "Cabinet")
+    for s in (-1, 1):                                                      # both long faces: door leaves proud of the frame, shadow gap between
+        x = s * (d / 2 + .009)
+        for e in (-1, 1):
+            b(x, e * w * .247, .15 + h / 2, .018, w * .47, h - .10, "Cabinet")
+            for k in range(7):
+                b(x + s * .013, e * w * .247, .30 + k * .032, .014, w * .30, .011, "Dark"); b(x + s * .013, e * w * .247, h - .18 + k * .032, .014, w * .30, .011, "Dark")
+            for z in (.34, h * .55 + .1, h - .02):
+                b(x + s * .008, e * w * .478, z, .022, .03, .07, "Steel")
+        b(x + s * .022, .055, .15 + h * .52, .030, .028, .15, "Steel"); b(x + s * .014, .055, .15 + h * .52, .012, .06, .21, "Dark")
+        b(x + s * .0105, -w * .25, .15 + h * .66, .002, .15, .13, "Yellow"); b(x + s * .0105, w * .30, .15 + h * .62, .002, .11, .16, "SignWhite")
+    g.tube([P(.0, w / 2 + .10, -.02), P(0, w / 2 + .10, .62), P(0, w / 2 - .02, .70)], .028, "Steel", 10)
+
+
 def street(col, M):
     """Service road and pavement on the right at eye level: bus shelter, bins, bollards, benches, cabinets, kerb signs, covers, patches."""
     g, rng = Geo(), random.Random(31); at = lambda q, u, h=0.: L.at(q, u, h + (.15 if u > 27 else .02))
@@ -424,7 +490,7 @@ def street(col, M):
         elif k < .68:
             g.tube([c, c + (0, 0, .92)], .24, "Dark", 16); g.tube([c + (0, 0, .92), c + (0, 0, 1.0)], .26, "Steel", 16)
         elif k < .80:
-            c = at(q, 33.6); g.box(c + (0, 0, .62), (.5, 1.2, 1.24), "Kerb", float(L.yaw(q)))
+            cabinet(g, at(q, 33.6), float(L.yaw(q)), rng)
         elif k < .9:
             g.tube([c, c + (0, 0, 2.7)], .035, "Steel", 8); g.box(c + (0, 0, 2.5), (.55, .03, .55), rng.choice(("SignBlue", "SignGreen")), float(L.yaw(q)))
         c = at(q + 3., rng.uniform(20.5, 25.5)); g.tube([c - (0, 0, .02), c + (0, 0, .006)], .34, "Dark", 20)
@@ -440,6 +506,11 @@ def crowd(col, clip):
     """People at the shelters and walking the pavement between lobby doors; only near the stretch where the car passes them."""
     import people
     A = people.plan_idle([(*L.at(q, u, .16), float(L.yaw(q)) + h) for q, u, h in PEOPLE], seed=5, season="spring", poses=("wait", "phone", "chat"))
+    W = lambda *k: [tuple(L.at(q, u, .16)) for q, u in k]
+    A += people.loop_groups(W((985, 52.), (985, 36.), (1062, 36.), (1062, 52.)), n=2, seed=21, season="spring") + people.loop_groups(W((925, 52.), (925, 31.6), (846, 31.6), (846, 52.)), n=2, seed=24, season="spring")
+    A += people.loop_walkers(W((1100, 52.), (1100, 32.), (1172, 32.), (1172, 52.)), width=2.4, per_100m=6, seed=33, season="spring") + people.loop_groups(W((60, 52.), (60, 33.), (150, 33.), (150, 52.)), n=2, seed=35, season="spring")
+    A += people.loop_walkers(W((170, 52.), (170, 32.), (262, 32.), (262, 52.)), width=2.4, per_100m=5, seed=37, season="spring")
+    A += people.chat_groups([(*L.at(q, u, .16), h, n) for q, u, h, n in ((897., 35.6, .4, 3), (1036., 31.4, 1.7, 3), (1118., 35.5, 2.2, 4), (212., 34.6, .9, 3))], seed=41, season="spring")
     for i, (a, b) in enumerate(((845, 925), (985, 1060))):                 # both ends of a path lie inside a tower lobby
         A += people.loop_walkers([tuple(L.at(q, u, .16)) for q, u in ((a, 52.), (a, 33.), (b, 33.), (b, 52.))], width=1.6, per_100m=5, seed=8 + i, season="spring")
     people.check(A)

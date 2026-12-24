@@ -134,11 +134,11 @@ def segment(which, clip="loop"):
                 ego_lane="R4" if ego else "L1", shoulder=dict(left=1.2, right=2.8) if ego else dict(left=2.8, right=1.2), bank=0., speed_limit=27.8, surface="asphalt_worn",
                 marking_style="uae", edges=dict(left=inn if ego else out, right=out if ego else inn), studs=True, drain_spacing=0, roughness=.7, seed=11 if ego else 12,
                 patches=dict(per_km=5), barriers=[dict(type="jersey", side="left" if ego else "right", s0=0, s1=LAP, offset=.45)] if ego else [],
-                tunnels=[dict(id=which + "_t", role="internal", s0=MOUTH, s1=EXIT, shape="box", portal="headwall", portal_material="Concrete", lamp="strip_cool", day_boost=2., fans=0)])
+                tunnels=[dict(id=which + "_t", role="internal", s0=MOUTH, s1=EXIT, style="themed", shape="box", portal="headwall", portal_material="Concrete", lamp="strip_cool", day_boost=2., fans=0)])
 
 
 def link(track_dir, clip):
-    """Road segments of a joining clip along the path the car really drives: (own segments, neighbour's dark half)."""
+    """Road segments of a joining clip along the path the car really drives, up to the shared dark section."""
     d = np.load(os.path.join(track_dir, clip + ".npz")); m = np.isclose(d["frame"] % 1, 0) & (d["frame"] >= 0) & (d["frame"] <= 360)
     P, a = np.column_stack([d["x"], d["y"], d["z"]])[m], d["yaw"][m]; S = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]
     mid = P - np.column_stack([np.cos(a), np.sin(a), 0 * a]) * EGO_U        # the ego lane keeps its own line
@@ -150,10 +150,7 @@ def link(track_dir, clip):
     own = dict(base, id="dxb_" + clip, control_points=pts.round(5).tolist(), loop=False, barriers=[], patches=[], tunnels=[dict(base["tunnels"][0], id=clip + "_t",
                role="link_out" if clip == "departure" else "link_in", s0=mouth - a0 if clip == "departure" else 0., s1=float(s[-1] - s[0]) if clip == "departure" else mouth,
                lamp="strip_cool" if clip == "departure" else "strip_warm")], lanes=lanes)
-    e, z = (P[-1], a[-1]) if clip == "departure" else (P[0], a[0]); f = np.array([-np.sin(z), np.cos(z), 0]); t = np.linspace(0, 160, 6) if clip == "departure" else np.linspace(-60, 0, 4)
-    other = dict(id="dxb_beyond", control_points=(e + t[:, None] * f).round(5).tolist(), traffic_side="right", location="new-york" if clip == "departure" else "miami",
-                 lanes=[dict(id="R1", width=4., dir=1)], ego_lane="R1", bank=0., surface="asphalt_worn", tunnels=[dict(id="beyond", role="link_in" if clip == "departure" else "link_out", s0=0., s1=float(abs(t).max()))])
-    return own, other
+    return own
 
 
 def tracks(out):
@@ -187,7 +184,7 @@ if __name__ == "__main__":
     import road
     out = sys.argv[1] if len(sys.argv) > 1 else None
     for n in ("departure", "arrival") if out else ():
-        for g in link(out, n):
+        for g in (link(out, n),):
             s = road.Surface(road.Segment(g)); print(n, g["id"], round(s.length, 1), road.validate(s))
     i = P + 4 * 360; d = c["arrival"]; e = P + 4 * 720
     print("arrival end minus loop 720 (m, rad):", [round(float(d[k][i] - lp[k][e]), 5) for k in ("x", "y", "z", "yaw", "v")])
