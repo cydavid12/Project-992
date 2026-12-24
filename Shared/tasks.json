@@ -86,8 +86,8 @@
    "files": "Vehicle/materials*",
    "acceptance": "All contract names; metallic not plastic; no moire",
    "owner": "fresh worker 2026-12-24 13:36",
-   "status": "running",
-   "evidence": ""
+   "status": "done",
+   "evidence": "look/final.png reviewed by coordinator: paint, glass, carbon, plate, floor accepted for approval stage; finals measured 483-525 s per view at 2560x1664"
   },
   {
    "id": "c01",

@@ -28,10 +28,11 @@
 
 ## Car defect list (coordinator review of first full assembly, 2026-12-24 12:46)
 1. Body: arch and nose/tail FIXED. Still open: highlight swirl on doors, soft ducktail ends, small local misfits -> second body pass after look and aero
-2. Paint reads as dark chrome; needs lighter frozen silver. Carbon lid and roof do not read as carbon. -> materials pass
-3. Windscreen reflects as a solid silver patch; check glass and studio light. 4. Plate CYRUS too dim. 5. Dark mass hanging under the rear bumper.
-6. Stray thin line near the wing in side view. 7. Studio floor looks brushed; want smooth satin. 8. Recheck aero, lights and details against the corrected cameras.
-Render timing, idle machine: 832x541 at 32 samples takes 27 s plus 100 s build, so finals should be well under the 85-110 min first estimated.
+2. Paint, carbon, glass, plate, floor: FIXED (14:27).
+3. Aero refit running (width, diffuser, grille, stray line by the wing).
+4. Next body pass: calm door and haunch highlights, crisp ducktail ends, misfits at handle and lid edge; PORSCHE rear letters are partly buried (lights/body); side graphic letters cross the door shut line, check against direct_side.
+5. Polish: brighten front wheels and cabin slightly in front34; carbon twill invisible at approval distance; faint floor blobs.
+Finals: 96 samples, about 9 min per view plus 3 min build.
 
 ## Next
 Assemble car -> compare with photos -> targeted fix rounds on the worst defects -> approval renders -> user.
