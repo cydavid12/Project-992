@@ -12,14 +12,14 @@ THREADS = int(os.environ.get("P992_TERRAIN_THREADS", min(4, os.cpu_count() or 1)
 # cut: strength of new side valleys. gully: relief of ribs and couloirs per metre of their width. crag: metres of broken rock. beds: (thickness, share, dip).
 # steep: general slope of the walls (rise/run). table: height quantile above which summits are planed flat. layer: how plainly thin beds show.
 # rock: slope (rise/run) where bare rock starts and is complete. hold: slope that still holds snow. veg: (upper limit m, band m, density). fan: talus at the foot of walls.
-_R = dict(cut=.30, gully=.17, crag=7., beds=((74, .55, .10), (24, .45, .10)), rock=(.72, 1.02), hold=1.02, veg=(900, 350, .7), fan=.7, tone=.22, wls=(190, 96, 48, 26), steep=1.12, table=None, layer=.8)
+_R = dict(cut=.30, gully=.17, crag=25., bend=.55, beds=((74, .55, .10), (24, .45, .10)), rock=(.72, 1.02), hold=1.18, veg=(900, 350, .7), fan=.7, dust=.42, tone=.22, wls=(190, 96, 48, 26), steep=1.12, table=None, layer=.8)
 REGIONS = {
     "alpine": dict(_R),
-    "norway": dict(_R, gully=.19, crag=10., beds=((150, .55, .05), (46, .30, .16)), rock=(.66, .95), hold=1.06, veg=(330, 200, .7), tone=.12, steep=1.22, layer=.15),
-    "granite": dict(_R, gully=.13, crag=11., beds=((230, .6, .03),), rock=(.7, 1.05), hold=.85, veg=(1500, 500, .8), tone=.10, steep=1.5, layer=.1),
-    "iceland": dict(_R, cut=.26, gully=.15, crag=3., beds=((58, 1.1, .02), (19, .75, .02)), rock=(.60, .85), hold=.85, veg=(420, 260, .95), fan=1., tone=.34, steep=.95, table=.8, layer=1.),
-    "limestone": dict(_R, cut=.24, gully=.14, crag=6., beds=((62, .85, .06), (19, .6, .06)), rock=(.70, .98), hold=.8, veg=(1150, 400, 1.15), tone=.20, steep=1.15, layer=.7),
-    "desert": dict(_R, cut=.42, gully=.24, crag=4., beds=((38, .55, .22), (13, .4, .22)), rock=(.38, .75), hold=.7, veg=(0, 1, 0.), fan=.8, tone=.38, steep=.78, layer=1.),
+    "norway": dict(_R, gully=.19, crag=30., beds=((150, .55, .05), (46, .30, .16)), rock=(.66, .95), hold=1.20, veg=(330, 200, .7), tone=.12, steep=1.22, layer=.15),
+    "granite": dict(_R, gully=.13, crag=28., beds=((230, .6, .03),), rock=(.7, 1.05), hold=.85, veg=(1500, 500, .8), tone=.10, steep=1.5, layer=.1),
+    "iceland": dict(_R, cut=.26, gully=.15, crag=10., bend=.12, beds=((58, 1.1, .02), (19, .75, .02)), rock=(.60, .85), hold=.85, veg=(420, 260, .95), fan=1., dust=.15, tone=.34, steep=.95, table=.8, layer=1.),
+    "limestone": dict(_R, cut=.24, gully=.14, crag=18., bend=.3, beds=((62, .85, .06), (19, .6, .06)), rock=(.70, .98), hold=.8, veg=(1150, 400, 1.15), tone=.20, steep=1.15, layer=.7),
+    "desert": dict(_R, cut=.42, gully=.24, crag=11., bend=.35, beds=((38, .55, .22), (13, .4, .22)), rock=(.38, .75), hold=.7, veg=(0, 1, 0.), fan=.8, tone=.38, steep=.78, layer=1.),
 }
 REGION_OF = {"alpine": "alpine", "norway": "norway", "iceland": "iceland", "lava": "iceland", "limestone": "limestone", "desert": "desert", "snow": "alpine",
              "tropical": "limestone", "floating": "limestone", "urban": "alpine"}
@@ -117,7 +117,7 @@ def side_valleys(z, c, sea, trunk, k, steps, seed):
 
 def ribs(z, c, wls, amp, mask, seed):
     """Ribs and couloirs that run down the fall line and branch from one octave to the next; sharp crests, sharper with every octave."""
-    ny, nx = z.shape
+    ny, nx = z.shape; patch = noise_tile(1024, 420 / c, seed + 90, 1.4)
     for o, wl in enumerate(wls):
         if wl < 3.2 * c:
             break
@@ -134,15 +134,16 @@ def ribs(z, c, wls, amp, mask, seed):
                     e = np.ix_(jy[b] + j, jx + i); px = wx[None] - i - R[0][e]; py = wy[b][:, None] - j - R[1][e]
                     g = np.maximum(0, 1 - (px * px + py * py) * F(1 / 1.35)) ** 3; ph = F(TAU * 1.3) * (px * SX + py * SY); C += g * np.cos(ph); Q += g * np.sin(ph); W += g; H += g * A[e]
             C /= W; Q /= W; M = np.sqrt(C * C + Q * Q) + F(1e-6); tri = 1 - F(2 / np.pi) * np.abs(np.arctan2(Q, C))
-            z[b] += F(amp * wl) * act[b] * (H / W) * np.minimum(M * F(1.5), 1) * (F(.6) * tri + F(.4) * C / M)
+            z[b] += F(amp * wl * (1., .85, .62, .45)[min(o, 3)]) * act[b] * var[b] * (H / W) * np.minimum(M * F(1.5), 1) * (F(.6) * tri + F(.4) * C / M)
+        var = (F(.72) + F(.42) * spread(patch, z.shape, (137 * o, 389 * o))).clip(.12, 1.5)
         with ThreadPoolExecutor(THREADS) as pool_:
             list(pool_.map(work, range(0, ny, 128)))
     return z
 
 
-def beds(z, c, spacing, share, dip, w, warp, seed):
+def beds(z, c, spacing, share, dip, w, warp, seed, bend=.55):
     """Hard layers stand as cliffs, soft ones lie back as ledges. Returns height and a tone per layer."""
-    ny, nx = z.shape; a = seed * 1.7; t = (z + F(dip * c) * (np.arange(nx, dtype=F) * F(np.cos(a)) + np.arange(ny, dtype=F)[:, None] * F(np.sin(a))) + F(.55 * spacing) * warp) / F(spacing)
+    ny, nx = z.shape; a = seed * 1.7; t = (z + F(dip * c) * (np.arange(nx, dtype=F) * F(np.cos(a)) + np.arange(ny, dtype=F)[:, None] * F(np.sin(a))) + F(bend * spacing) * warp) / F(spacing)
     i = np.floor(t); f = t - i; k = i.astype(int); k0 = k.min(); tab = lambda s: rand2(np.arange(k.max() - k0 + 2), 0 * np.arange(k.max() - k0 + 2), seed + s).astype(F)[k - k0]
     h = F(.22) + F(.2) * tab(1); v = F(.55) + F(.25) * tab(2); g = np.where(f < h, f / h * v, v + (f - h) * (1 - v) / (1 - h))
     return z + (g - f) * F(spacing * share) * w, tab(3)
@@ -168,10 +169,10 @@ def refine(field, region="alpine", seed=0, texels=4096, sea=None):
     Z = ribs(Z, c2, p["wls"], p["gully"], land * (1 - F(.75) * fan) * (1 + F(.22) * spread(T1, sh, (500, 211))).clip(.3, 1.7), seed + 10)
     tone = np.full(sh, .5, F); gx, gy = slopes(low(Z, 6), c2); s = np.hypot(gx, gy)
     for n, (sp, share, dip) in enumerate(p["beds"]):
-        w = sst(.38, .7, s) * land * (1 - fan) * (F(.75) + F(.25) * spread(T1, sh, (130 + 400 * n, 640)).clip(-1.5, 1)); Z, t = beds(Z, c2, sp, share, dip, w, spread(T1, sh, (700, 77 * n)) * F(.6) + fine * F(.12), seed + 20 + n); tone += (t - F(.5)) * F(.75 if n == 0 else .45)
+        w = sst(.38, .7, s) * land * (1 - fan) * (F(.75) + F(.25) * spread(T1, sh, (130 + 400 * n, 640)).clip(-1.5, 1)); Z, t = beds(Z, c2, sp, share, dip, w, spread(T1, sh, (700, 77 * n)) * F(.6) + fine * F(.12), seed + 20 + n, p["bend"]); tone += (t - F(.5)) * F(.75 if n == 0 else .45)
     gx, gy = slopes(soft(Z, 3), c2); s = np.hypot(gx, gy); rough = sst(.55, 1.05, s) * land * (1 - fan)
-    for n, wl in enumerate((90, 44, 24)):
-        k = max(2, int(1024 * c2 / wl)); Z += rough * F(p["crag"] * (1., .6, .33)[n]) * spread(facet_tile(1024, k, seed + 30 + n), sh, (171 * n, 455 * n))
+    for n, wl in enumerate((170, 84, 42, 24)):
+        k = max(2, int(1024 * c2 / wl)); Z += rough * F(p["crag"] * (1.9, 1., .6, .33)[n]) * spread(facet_tile(1024, k, seed + 30 + n), sh, (171 * n, 455 * n))
     return Z, c2, fan, tone, fine, warp
 
 
@@ -179,16 +180,16 @@ def cover(Z, c, fan, tone, fine, warp, region, snow=None, sea=None):
     """Snow, rock and plants by slope, hollow, wind and height. Snow fills and smooths what it covers. Returns Z, masks (ny, nx, 4) uint8."""
     sea = -1e6 if sea is None else sea
     p = {**REGIONS["alpine"], **(REGIONS[region] if isinstance(region, str) else region)}
-    Zs = soft(Z, 2); gx, gy = slopes(Zs, c); s1 = np.hypot(gx, gy); wide = low(Z, 5); hx, hy = slopes(wide, c); s2 = np.hypot(hx, hy); hollow = ((wide - Zs) / F(6.)).clip(-1.2, 1.2); big = ((low(Z, 20) - Z) / F(35.)).clip(-1, 1)
-    s = F(.6) * s1 + F(.4) * s2; rock = sst(p["rock"][0], p["rock"][1], s + F(.10) * fine - F(.12) * hollow + F(.05) * warp) * (1 - F(.8) * fan)
-    lim, band, dens = p["veg"]; veg = F(dens) * sst(lim + band * .5, lim - band * .5, Z + F(.28 * band) * (warp - fine) - F(.4 * band) * big) * sst(1.05, .6, s + F(.08) * fine) * (F(.62) + F(.38) * sst(-1.1, .5, warp + F(.6) * fine + F(.8) * big)) * (1 - F(.55) * fan) * sst(sea + 1, sea + 9, Z)
+    Zs = soft(Z, 1); gx, gy = slopes(Zs, c); s1 = np.hypot(gx, gy); wide = low(Z, 5); hx, hy = slopes(wide, c); s2 = np.hypot(hx, hy); hollow = ((wide - Zs) / F(6.)).clip(-1.2, 1.2); big = ((low(Z, 20) - Z) / F(35.)).clip(-1, 1)
+    s = F(.6) * s1 + F(.4) * s2; sl = F(.85) * s1 + F(.15) * s2; rock = sst(p["rock"][0], p["rock"][1], s + F(.10) * fine - F(.12) * hollow + F(.05) * warp) * (1 - F(.8) * fan)
+    lim, band, dens = p["veg"]; veg = F(dens) * sst(lim + band * .5, lim - band * .5, Z + F(.28 * band) * (warp - fine) - F(.4 * band) * big) * sst(1.0, .62, sl + F(.08) * fine) * (F(.62) + F(.38) * sst(-1.1, .5, warp + F(.6) * fine + F(.8) * big)) * (1 - F(.55) * fan) * sst(sea + 1, sea + 9, Z)
     sn = np.zeros(Z.shape, F)
     if snow:
         a = snow["a"]; wind = (hx * F(np.cos(a)) + hy * F(np.sin(a))).clip(-1.2, 1.2)                # > 0: the slope faces the wind
         have = sst(-.5, .5, (Z - F(snow["line"])) / F(snow["band"]) + F(.35) * warp + F(.3) * hollow + F(.2) * fine)
-        keep = F(p["hold"]) + F(.42) * hollow + F(.22) * big - F(.20) * wind + F(.07) * fine + F(.05) * warp; sn = have * sst(.13, -.13, s - keep) * sst(sea + .5, sea + 4, Z)
-        g = sn * F(.85); Z = Z * (1 - g) + soft(Z, 5) * g + sn * F(min(snow["depth"], 2.)) * (1 + F(.35) * fine)
-    Z = Z.astype(F); A = (tone + F(.11) * warp + F(.09) * fine + F(.12) * hollow).clip(0, 1)
+        keep = F(p["hold"]) + F(.42) * hollow + F(.22) * big - F(.20) * wind + F(.07) * fine + F(.05) * warp; sn = have * (F(1 - p["dust"]) * sst(.12, -.12, sl - keep) + F(p["dust"]) * sst(.75, -.1, sl - keep + F(.16) * fine)) * sst(sea + .5, sea + 4, Z)
+        g = sst(.5, .95, sn) * F(.85); Z = Z * (1 - g) + soft(Z, 5) * g + sn * F(min(snow["depth"], 2.)) * (1 + F(.35) * fine)
+    Z = Z.astype(F); A = (tone + F(.11) * warp + F(.09) * fine + F(-.22) * hollow).clip(0, 1)
     return Z, np.stack([(q.clip(0, 1) * 255 + .5).astype(np.uint8) for q in (rock, sn, veg, A)], -1)
 
 
@@ -281,8 +282,8 @@ def shade(nt, far, origin=(0, 0, 0)):
 
     def noise(scale, det, seed, rough=.6, d=0.0):
         v = nt("ShaderNodeVectorMath", 0, dict(operation="MULTIPLY_ADD"), _0=P, _1=scale, _2=(seed * 7.3, seed * 3.1, seed * 1.7)); return nt("ShaderNodeTexNoise", 0, None, Vector=v, Scale=1.0, Detail=det, Roughness=rough, Distortion=d)
-    n1 = noise((1 / 26, 1 / 26, 1 / 26), 4, 1, .65); n2 = noise((1 / 340, 1 / 340, 1 / 200), 3, 2); lay = noise((1 / 420, 1 / 420, 1 / 13), 3, 3, .65, .3); fall = noise((1 / 9, 1 / 9, 1 / 90), 3, 4, .6)
-    jit = nt.mul(nt.sub(n1, .5), 1.5); e = lambda a, w=1.0: nt.ramp(nt.add(a, nt.mul(jit, w)), .32, .68)
+    n1 = noise((1 / 26, 1 / 26, 1 / 20), 5, 1, .7); n2 = noise((1 / 340, 1 / 340, 1 / 200), 3, 2); lay = noise((1 / 420, 1 / 420, 1 / 13), 3, 3, .65, .3); fall = noise((1 / 9, 1 / 9, 1 / 90), 3, 4, .6)
+    jit = nt.mul(nt.sub(n1, .5), 2.0); e = lambda a, w=1.0: nt.ramp(nt.add(a, nt.mul(jit, w)), .32, .68)
     # rock: beds, water streaks, weathering
     lo, hi = 1 - tone * 1.5, 1 + tone * 1.5; warm = (hi * 1.05, hi, hi * .93); cool = (lo * .97, lo, lo * 1.05)
     rk = nt.v("MULTIPLY", tuple(alb["rock"]), nt.col(A, cool, warm)); rk = nt.scale(rk, nt.mul(nt.ramp(lay, .33, .67, 1 - tone * layer, 1 + tone * layer), nt.ramp(fall, .32, .66, .74, 1.14))); rk = nt.scale(rk, nt.ramp(n1, .3, .7, .82, 1.2))
@@ -294,7 +295,7 @@ def shade(nt, far, origin=(0, 0, 0)):
     vg = nt.col(nt.ramp(nt.add(nt.mul(n2, .6), nt.mul(n1, .4)), .38, .62), tuple(k * .62 for k in g), (mo[0] * 1.2, mo[1] * .95, mo[2] * 1.1)); vf = e(veg, .9); col = nt.col(vf, col, nt.scale(vg, nt.ramp(n1, .32, .68, .62, 1.25)))
     sf = e(snow, .75); sw = nt.v("MULTIPLY", tuple(alb["snow"]), nt.col(n2, (.93, .95, .98), (1.03, 1.02, 1.0))); col = nt.col(sf, col, sw)
     # finer than the maps: joints and beds on rock, wind crust and slides on snow
-    hr = nt.add(nt.mul(nt.sub(n1, .5), 7.0), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
+    hr = nt.add(nt.mul(nt.sub(n1, .5), 11.0), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
     H = nt.lerp(sf, nt.mul(hr, nt.add(rf, .25)), hs); B = nt("ShaderNodeBump", 0, None, Strength=nt.mul(near, .8), Distance=1.0, Height=H, Normal=N)
     return col, nt.lerp(sf, nt.lerp(vf, .88, .95), .62), B
 
