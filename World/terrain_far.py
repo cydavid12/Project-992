@@ -22,6 +22,11 @@ REGION_OF = {"alpine": "alpine", "norway": "norway", "iceland": "iceland", "lava
              "tropical": "limestone", "floating": "limestone", "urban": "alpine"}
 
 
+def sea_level(field, style, sea="auto"):
+    """Coastal styles whose field goes well below zero stand in the sea; everything else is dry land."""
+    return sea if sea != "auto" else 0. if style in ("norway", "iceland", "lava", "limestone", "tropical") and float(np.min(field.z)) < -15 else None
+
+
 def cache_dir():
     d = os.environ.get("P992_TERRAIN_CACHE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache", "terrain_far")
     os.makedirs(d, exist_ok=True); return os.path.abspath(d)
@@ -136,7 +141,7 @@ def beds(z, c, spacing, share, dip, w, warp, seed):
 
 def refine(field, region="alpine", seed=0, texels=4096, sea=None):
     """Returns Z (float32 raster, metres), its cell size, and rasters fan (talus 0..1) and tone (0..1). Cell centres start at the field corner."""
-    p = {**REGIONS["alpine"], **(REGIONS[region] if isinstance(region, str) else region)}; z = np.asarray(field.z, float); c = field.cell; sea = 0. if sea is None else sea
+    p = {**REGIONS["alpine"], **(REGIONS[region] if isinstance(region, str) else region)}; z = np.asarray(field.z, float); c = field.cell; sea = -1e6 if sea is None else sea
     ext = max(field.size); f = max(1, int(round(ext / c / 800)))
     if f > 1:
         z = z[::f, ::f]; c *= f
@@ -158,8 +163,9 @@ def refine(field, region="alpine", seed=0, texels=4096, sea=None):
     return Z, c2, fan, tone, fine, warp
 
 
-def cover(Z, c, fan, tone, fine, warp, region, snow=None, sea=0.):
+def cover(Z, c, fan, tone, fine, warp, region, snow=None, sea=None):
     """Snow, rock and plants by slope, hollow, wind and height. Snow fills and smooths what it covers. Returns Z, masks (ny, nx, 4) uint8."""
+    sea = -1e6 if sea is None else sea
     p = {**REGIONS["alpine"], **(REGIONS[region] if isinstance(region, str) else region)}
     Zs = soft(Z, 2); gx, gy = slopes(Zs, c); s1 = np.hypot(gx, gy); wide = low(Z, 5); hx, hy = slopes(wide, c); s2 = np.hypot(hx, hy); hollow = ((wide - Zs) / F(6.)).clip(-1.2, 1.2); big = ((low(Z, 20) - Z) / F(35.)).clip(-1, 1)
     s = F(.6) * s1 + F(.4) * s2; rock = sst(p["rock"][0], p["rock"][1], s + F(.10) * fine - F(.12) * hollow + F(.05) * warp) * (1 - F(.8) * fan)
@@ -219,7 +225,7 @@ def view_target(Z, c, x0, y0, eyes, inner=0., vis=.0026, sky=.0013, cmin=8., cma
     return fn
 
 
-def bake(field, style="alpine", region=None, seed=0, snow=None, sea=0., eyes=None, texels=4096, inside=None, edge=None, floor=None, key="", mesh=True):
+def bake(field, style="alpine", region=None, seed=0, snow=None, sea=None, eyes=None, texels=4096, inside=None, edge=None, floor=None, key="", mesh=True):
     """Erode, cover, mesh and store. inside(x, y) > 0 is far land (metres past the hole). edge(Z, X, Y) may bend the rim (called on a coarse grid; returns weight, height)."""
     region = region or REGION_OF[style]; p = REGIONS[region] if isinstance(region, str) else {**_R, **region}
     src = open(os.path.abspath(__file__), "rb").read() if VERSION else b""

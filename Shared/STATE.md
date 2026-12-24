@@ -250,3 +250,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 22:45 UTC: PLAN LIMIT WAS HIT at about 22:04 UTC (window 17:40-22:40). Every worker stopped mid-task; work on branches is saved.
 - Resumed at 22:45 by message in the same sessions: all location sessions, second passes, libraries in progress, and the local far-mountain worker. Next reset is about 03:40 UTC.
 - At full swarm the window lasted about two hours of the five. Expect the same again.
+- 22:50 UTC: lib/showpieces merged (27 events; weakest: forest pulse, floating rock, heat lightning, sandstorm). lib/craft session blocked: needs the user's yes in that session, or a fresh session if the user agrees.
