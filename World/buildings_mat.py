@@ -229,7 +229,7 @@ def _room_nodes(g, px, pz, W, H, D, seed, kind):
     goods = g.rnd(g.m("FLOOR", along / .17), g.m("FLOOR", hz / .38), seed, out="Color")
     gx, gz = (along / .17) % 1.0, (hz / .38) % 1.0
     filled = (gz < .72) * (gz > .06) * (gx > .07)
-    rack = g.mix(filled, (.10, .08, .06), g.mix(.45, goods, (.40, .30, .20)))
+    rack = g.mix(filled, (.10, .08, .06), g.mix(.76, goods, (.34, .26, .18)))
     col = g.mix(shop * (hz < 2.2), col, rack)
     col = g.mix(floor, col, g.mix(r3, (.20, .11, .06), (.17, .16, .15)))
     col = g.mix(ceil, col, (.68, .66, .62))
@@ -257,10 +257,11 @@ def _room_nodes(g, px, pz, W, H, D, seed, kind):
     folds = g.m("SINE", px * 52.0 + g.m("SINE", px * 19.0 + seed * 40)) * .5 + .5
     cur = (r1 < .5) * (off > g.lerp(q2, .02, .62)) * home
     roll = (r1 > .5) * (r1 < .8) * (pz > g.lerp(q3, .95, 2.5)) * home
-    roll = roll + office * (r2 > .45) * (pz > g.lerp(q3, 1.0, H))
+    roll = roll + office * (r2 > .72) * (pz > g.lerp(q3, 1.6, H))
     slat = (r1 > .8) * (r1 < .92) * home * (((pz / .05) % 1.0) < .62) * (pz > g.lerp(q3, .8, 1.7))
     front = g.m("MINIMUM", cur + roll + slat, 1.0)
     cloth = g.mix(r3, (.72, .66, .55), (.52, .46, .40))
+    cloth = g.mix(office, cloth, (.40, .40, .39))
     cloth = g.mix(cur * folds, cloth, g.v("SCALE", cloth, scale=.55))
     col = g.mix(front, col, cloth)
     light = g.lerp(front, light, .30 + .30 * r2)
@@ -475,11 +476,11 @@ def _pane(name):
     pos = S(g, geo.outputs["Position"])
     warp = g.noise(pos, 1.7, 2.0)
     tilt = g.v("SUBTRACT", g.rnd(seed, cell, 5.0, out="Color"), (.5, .5, .5))
-    nrm = g.v("NORMALIZE", g.v("ADD", _bump(g, warp * .010), g.v("SCALE", tilt, scale=.012)))
+    nrm = g.v("NORMALIZE", g.v("ADD", _bump(g, warp * .004), g.v("SCALE", tilt, scale=.012)))
     dust = g.step(g.noise(g.xyz(px * 3, pz * .6, seed * 9), 1.0, 5.0, .7), .42, .8) * e["grime"]
     base = g.mix(dust * .10, g.v("SCALE", col, scale=.22 + front * .33), (.30, .28, .25))
     glow = g.mix(1.0, col, g.node("ShaderNodeBlackbody", (kelvin,)), "MULTIPLY")
-    power = lit * light * e["gain"] * (1.9 if name == "pane_shop" else g.lerp(g.m("POWER", g.rnd(seed, 2.0), 2.6), .22, 2.4)) * (1 - dust * .3)
+    power = lit * light * e["gain"] * (1.0 if name == "pane_shop" else g.lerp(g.m("POWER", g.rnd(seed, 2.0), 2.6), .22, 2.4)) * (1 - dust * .3)
     return _finish(m, g, base, g.lerp(dust, .015, .10), 0.0, nrm, glow, power, ior=1.78)
 
 
@@ -517,7 +518,7 @@ def _far(name):
     wall = _vary(g, tint, g.noise(fr[2], .35, 5.0, .65), .8, 1.12)
     wall = _vary(g, wall, g.noise(fr[2], 9.0, 3.0), .88, 1.1)
     wall, wr = weather(g, wall, .75, fr, .8)
-    base = g.mix(curtain * vis, g.v("SCALE", rc, scale=.20), g.mix(1.0, g.v("SCALE", rc, scale=.30), tint, "MULTIPLY"))
+    base = g.mix(curtain * vis, g.v("SCALE", rc, scale=.14), g.mix(1.0, g.v("SCALE", rc, scale=.30), tint, "MULTIPLY"))
     base = g.mix(vis, g.mix(curtain, wall, g.v("SCALE", tint, scale=.16)), base)
     base = g.mix(metalwork, base, trim)
     # each unit sits a fraction of a degree off true and bows slightly: this breaks up tower reflections
@@ -525,9 +526,9 @@ def _far(name):
     bow = _bump(g, ((x / cw - .5) * (x / cw - .5) + (z / ch - .5) * (z / ch - .5)) * .006 * glass)
     nrm = g.v("NORMALIZE", g.v("ADD", bow, g.v("SCALE", tilt, scale=glass * .011)))
     glow = g.mix(1.0, rc, g.node("ShaderNodeBlackbody", (kelvin,)), "MULTIPLY")
-    power = lit * vis * light * e["gain"] * g.lerp(g.m("POWER", h3, 2.4), .22, 1.7)
+    power = lit * vis * light * e["gain"] * g.lerp(g.m("POWER", h3, 2.4), .12, g.lerp(curtain, 1.7, .95))
     return _finish(m, g, base, g.lerp(glass, wr, g.lerp(e["grime"], .015, .05)), metalwork * .7, nrm, glow, power,
-                   ior=g.lerp(glass, 1.45, g.lerp(curtain, 1.7, 2.3)))
+                   ior=g.lerp(glass, 1.45, g.lerp(curtain, 1.7, 2.45)))
 
 
 LAMPS = {"lamp_warm": (2700, 28.0), "lamp_dial": (3400, 3.0), "lamp_white": (4000, 14.0), "lamp_red": ((1, .03, .015), 20.0), "neon": (None, 11.0), "sign_lit": (None, 5.0)}

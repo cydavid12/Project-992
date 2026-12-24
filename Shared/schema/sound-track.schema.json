@@ -2,12 +2,10 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "p992:sound-track:1",
  "title": "Project 992 sound track, schema 1",
- "description": "Small JSON file named by layers.motionTrack (codec json). It tells the mixer what the car does in a clip. All arrays have the same length, one value every 1/rate s from the clip's first frame. Without it the app assumes a steady cruise.",
+ "description": "Small JSON file named by layers.motionTrack (codec json). It tells the mixer what the car does in a clip. All arrays have the same length. Values are spaced 1/rate s from the clip's first frame, or stand at the media seconds in time. Give rpm, or gear and the app derives rpm. Without the file the app assumes a steady cruise.",
  "type": "object",
  "required": [
   "schema",
-  "rate",
-  "rpm",
   "speed"
  ],
  "properties": {
@@ -28,7 +26,8 @@
   "speed": {
    "type": "array",
    "items": {
-    "type": "number"
+    "type": "number",
+    "minimum": 0
    },
    "description": "m/s"
   },
@@ -42,7 +41,9 @@
   "gear": {
    "type": "array",
    "items": {
-    "type": "integer"
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 7
    }
   },
   "tunnel": {
@@ -51,6 +52,37 @@
     "type": "number"
    },
    "description": "0 outside, 1 enclosed. Departure and arrival clips default to the 6 s portal."
+  },
+  "time": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "description": "Media seconds, increasing."
   }
- }
+ },
+ "oneOf": [
+  {
+   "required": [
+    "rate"
+   ]
+  },
+  {
+   "required": [
+    "time"
+   ]
+  }
+ ],
+ "anyOf": [
+  {
+   "required": [
+    "rpm"
+   ]
+  },
+  {
+   "required": [
+    "gear"
+   ]
+  }
+ ]
 }

@@ -10,7 +10,7 @@ def _s(kind, seasons, spacing, lods, far, variants=3, lean=0.02):
     return dict(kind=kind, seasons=seasons, spacing=spacing, lod_distances=lods, max_distance=far, variants=variants, lean=lean)
 
 
-_T, _B, _G = (45, 130, 380), (22, 60, 160), (9, 24, 48)
+_T, _B, _G = (26, 95, 300), (22, 60, 160), (9, 24, 48)
 SPECIES = {
     "palm_royal": _s("palm", _EVER, 4.0, _T, 4000, lean=0.012),
     "palm_coconut": _s("palm", _EVER, 4.0, _T, 4000, lean=0.03),
@@ -56,7 +56,49 @@ SPECIES = {
 }
 
 # height, crown_radius, canopy_base, trunk_radius at scale 1 (largest over all variants and states; canopy_base smallest)
-MEASURED = {}
+MEASURED = {
+    "palm_royal": (13.1, 3.77, 7.87, 0.22),
+    "palm_coconut": (10.97, 5.73, 4.08, 0.22),
+    "palm_date": (10.47, 3.68, 4.01, 0.22),
+    "palm_fan": (16.54, 2.3, 10.68, 0.22),
+    "spruce": (16.37, 2.91, 0.21, 0.22),
+    "larch": (14.78, 3.16, 1.21, 0.22),
+    "cedar_sugi": (22.25, 2.88, 7.8, 0.47),
+    "cedar_lebanon": (14.28, 7.68, 2.13, 0.55),
+    "cypress": (11.68, 1.5, 0.94, 0.2),
+    "stone_pine": (14.44, 6.59, 7.7, 0.35),
+    "fir": (18.62, 3.34, 4.04, 0.3),
+    "fir_young": (8.68, 2.67, 0.3, 0.06),
+    "pine": (20.05, 4.34, 4.6, 0.3),
+    "laurel": (4.96, 2.54, 0.88, 0.3),
+    "birch": (11.77, 4.45, 2.26, 0.12),
+    "birch_dwarf": (1.56, 1.42, 0.04, 0.03),
+    "lemon": (3.86, 2.6, 0.61, 0.1),
+    "olive": (5.14, 4.97, 0.54, 0.26),
+    "plane": (15.32, 6.96, 3.77, 0.31),
+    "ginkgo": (12.12, 4.34, 2.81, 0.22),
+    "cherry": (10.07, 6.29, 0.88, 0.25),
+    "maple": (8.76, 4.58, 1.36, 0.17),
+    "locust": (15.45, 6.19, 2.88, 0.22),
+    "bougainvillea": (1.86, 1.82, 0.02, 0.03),
+    "bougainvillea_wall": (3.33, 2.03, 0.44, 0.03),
+    "hedge": (0.99, 0.61, 0.09, 0.03),
+    "scrub_salt": (0.75, 0.7, 0.04, 0.03),
+    "scrub_thorn": (2.71, 2.42, 0.14, 0.03),
+    "fern": (0.43, 0.79, 0.0, 0.03),
+    "maquis": (1.64, 1.21, 0.0, 0.03),
+    "herb": (0.41, 0.44, 0.0, 0.03),
+    "grass_verge": (0.64, 0.77, 0.0, 0.03),
+    "grass_lawn": (0.04, 0.41, 0.0, 0.03),
+    "grass_meadow": (0.69, 0.68, 0.0, 0.03),
+    "grass_tussock": (0.37, 0.43, 0.0, 0.03),
+    "silver_grass": (2.12, 1.2, 0.0, 0.03),
+    "camel_grass": (0.65, 0.61, 0.0, 0.03),
+    "moss_carpet": (0.08, 0.72, 0.0, 0.03),
+    "moss_cushion": (0.16, 0.42, 0.0, 0.03),
+    "litter_broadleaf": (0.11, 0.91, 0.0, 0.03),
+    "litter_needle": (0.05, 0.85, 0.0, 0.03),
+}
 
 for _n, _d in SPECIES.items():
     _h, _c, _b, _r = MEASURED.get(_n, (5.0, 2.0, 0.0, 0.1))

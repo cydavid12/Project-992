@@ -20,7 +20,12 @@ SLOT_MINUTES = 144
 TUNNEL_HALF_SECONDS = 12      # RouteSchedule.tunnelHalfSeconds
 ARRIVAL_JOIN_SECONDS = 24     # the frame after an arrival's last one is this second of the loop
 MINIMUM_LOOP_SECONDS = 5
-KINDS = ("loop", "departure", "arrival")
+KINDS = ("loop", "departure", "arrival", "event")
+TUNNEL_KINDS = KINDS[1:3]
+EVENT_KINDS = ("ordinary", "spirited", "rare")
+RARITIES = ("common", "uncommon", "rare", "legendary")
+OCCASIONS = ("halloween", "holidays", "new-year", "meteors", "birthday")
+BRANCH_SECONDS = (4, 30)
 WEATHER = {"clear", "overcast", "mist", "rain", "storm", "snow", "dust", "broken-cloud", "heavy-rain", "wet"}
 LIGHT_BANDS = {"day", "golden", "twilight", "night"}
 CODECS = {"hevc", "prores", "exr", "png", "json", "csv", "npz", "aac", "alac", "pcm"}
@@ -196,6 +201,75 @@ def _check_media(m, at, video):
     return out
 
 
+def _number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def event_covered(e, loop_frames):
+    """Loop frames that pass while an event is shown. A branch keeps the schedule exactly when this equals its frameCount."""
+    if e["form"] == "patch":
+        return e["f1"] - e["f0"]
+    return (e["rejoinFrame"] - e["exitFrame"] - 1) % loop_frames + 1
+
+
+def _event_problem(s, loops):
+    """Same rules as EventSpec.problem in Sources/P992Core/Events.swift."""
+    e = s.get("event")
+    if not isinstance(e, dict):
+        return "missing"
+    for k, known in (("form", ("patch", "branch")), ("kind", EVENT_KINDS), ("rarity", RARITIES), ("occasion", OCCASIONS)):
+        if e.get(k) not in known and (k == "form" or e.get(k) is not None):
+            return f"unknown {k} {e.get(k)}"
+    loop, n = loops.get(e.get("loop")), s.get("frameCount")
+    if loop is None:
+        return f"no loop {e.get('loop')}"
+    r, size = s.get("frameRate"), loop.get("frameCount")
+    if not (isinstance(r, dict) and _whole(r.get("num")) and _whole(r.get("den")) and r["num"] > 0 and r["den"] > 0 and r == loop.get("frameRate")):
+        return "frame rate differs from the loop's"
+    if not (_whole(n) and _whole(size) and size > 0):
+        return "frame counts missing"
+    tags, h, months = e.get("tags") or [], e.get("hours"), e.get("months") or []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        return "tags are a list of words"
+    if h is not None and not (isinstance(h, dict) and all(_number(h.get(k)) and 0 <= h[k] <= 24 for k in ("from", "to")) and h["from"] != h["to"]):
+        return "hours must be two different values in 0...24"
+    if not isinstance(months, list) or not all(_whole(x) and 1 <= x <= 12 for x in months):
+        return "months are 1...12"
+    if e.get("minimumGap") is not None and not (_number(e["minimumGap"]) and 0 <= e["minimumGap"] < math.inf):
+        return "minimumGap must not be negative"
+    if e.get("chance") is not None and not (_number(e["chance"]) and 0 < e["chance"] <= 1):
+        return "chance must be above 0 and at most 1"
+    if e["form"] == "branch":
+        a, b = e.get("exitFrame"), e.get("rejoinFrame")
+        if not all(_whole(x) and 0 <= x < size for x in (a, b)):
+            return "a branch needs exitFrame and rejoinFrame inside the loop"
+        if not BRANCH_SECONDS[0] <= n * r["den"] / r["num"] <= BRANCH_SECONDS[1]:
+            return "a branch lasts {} to {} s".format(*BRANCH_SECONDS)
+        end = a + event_covered(e, size)
+        if any(a < q["end"] + t and q["start"] + t < end for q in _stops(loop) for t in (0, size)):
+            return "replaces a stop of the loop"
+        return None
+    if e.get("kind") == "spirited":
+        return "only a branch can be spirited"
+    f0, f1, rect, feather = (e.get(k) for k in ("f0", "f1", "rect", "feather"))
+    if not (_whole(f0) and _whole(f1) and 0 <= f0 < size and f0 < f1 <= f0 + size and n == f1 - f0):
+        return "f0..<f1 must start inside the loop, last at most one loop and match frameCount"
+    keys, media, own = ("x", "y", "width", "height"), loop.get("media") or {}, s.get("media") or {}
+    if not (isinstance(rect, dict) and all(_whole(rect.get(k)) and rect[k] >= 0 and rect[k] % 2 == 0 for k in keys) and rect["width"] and rect["height"]
+            and rect["x"] + rect["width"] <= media.get("width", math.inf) and rect["y"] + rect["height"] <= media.get("height", math.inf)):
+        return "rect must use even pixels inside the loop's picture"
+    if not (_whole(feather) and 0 <= 2 * feather <= min(rect["width"], rect["height"])):
+        return "feather must fit twice into rect"
+    if own.get("status") == "available" and any(own.get(k) != rect[k] for k in ("width", "height")):
+        return "media size differs from rect"
+    return None
+
+
+def _stops(s):
+    v = s.get("stops") or []
+    return [q for q in v if isinstance(q, dict) and _whole(q.get("start")) and _whole(q.get("end"))] if isinstance(v, list) else []
+
+
 def validate_manifest(m):
     """List of (field, problem). Empty means the app will accept it. Unlike the app, a bad side file is also a problem here."""
     if not isinstance(m, dict):
@@ -215,7 +289,7 @@ def validate_manifest(m):
     ids = [s.get("id") for s in segments]
     if len(set(map(str, ids))) != len(ids):
         out.append(("segments", "duplicate id"))
-    out += [("segments", f"more than one {k}") for k in KINDS[1:] if sum(s.get("kind") == k for s in segments) > 1]
+    out += [("segments", f"more than one {k}") for k in TUNNEL_KINDS if sum(s.get("kind") == k for s in segments) > 1]
     if m.get("fallbackSegmentID") is not None and not any(
             s.get("id") == m["fallbackSegmentID"] and s.get("kind") == "loop" for s in segments):
         out.append(("fallbackSegmentID", f"no loop {m['fallbackSegmentID']}"))
@@ -234,13 +308,21 @@ def validate_manifest(m):
             out.append((at + ".frameCount", "must be greater than zero"))
         elif s.get("kind") == "loop" and n * r["den"] < MINIMUM_LOOP_SECONDS * r["num"]:
             out.append((at + ".frameCount", f"a loop lasts at least {MINIMUM_LOOP_SECONDS} s"))
-        elif s.get("kind") in KINDS[1:] and abs(n - TUNNEL_HALF_SECONDS * r["num"] / r["den"]) > 0.5:
+        elif s.get("kind") in TUNNEL_KINDS and abs(n - TUNNEL_HALF_SECONDS * r["num"] / r["den"]) > 0.5:
             out.append((at + ".frameCount", f"a {s['kind']} lasts exactly {TUNNEL_HALF_SECONDS} s"))
         for k, known in (("weather", WEATHER), ("lightBands", LIGHT_BANDS)):
             v = s.get(k, [])
             if not isinstance(v, list) or any(x not in known for x in v):
                 out.append((f"{at}.{k}", "unknown value"))
         out += _check_media(s.get("media"), at + ".media", True)
+        if s.get("kind") == "event":
+            problem = _event_problem(s, {x.get("id"): x for x in segments if x.get("kind") == "loop"})
+            out += [(at + ".event", problem)] if problem else []
+        elif s.get("event") is not None:
+            out.append((at + ".event", "only for kind event"))
+        if s.get("stops") and (s.get("kind") != "loop" or not isinstance(s["stops"], list) or len(_stops(s)) != len(s["stops"])
+                               or any(not 0 <= q["start"] < q["end"] <= (n if _whole(n) else 0) for q in _stops(s))):
+            out.append((at + ".stops", "must lie inside a loop"))
         layers = s.get("layers") or {}
         for k in SIDE_FILES:
             if layers.get(k) is not None:
