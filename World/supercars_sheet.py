@@ -170,27 +170,35 @@ def shot(folder, spec):
 
 
 def measure(design):
-    r0, t = rss(), time.time()
     import supercars_designs as D
+    t = time.time()
     parts, meta = D.DESIGNS[design](0)
     t1 = time.time() - t
     del parts
-    sc, cam = stage(False, False, (480, 270), 8)
-    r0, t = rss(), time.time()
-    root, pose = supercars.build(design)
-    r1, t2 = rss(), time.time() - t
+    D.build(design, 0), D.build(design, 1)  # fill the disk cache so generation stays outside the measured window
+    sc, cam = stage(False, False, (640, 360), 8)
     aim(cam, meta, "rear")
-    sc.render.filepath = "/tmp/_sc_measure.png"
-    h0 = rss("VmHWM")
+    sc.render.filepath = os.path.join(ROOT, "cache", "supercars", "_measure.png")
+    print("MARK empty stage", flush=True)
     bpy.ops.render.render(write_still=False)
-    r2 = rss("VmHWM")
-    a, _ = supercars.build(design, seed=1)
-    a.location.x = 4
-    r3 = rss()
+    h0, r0, t = rss("VmHWM"), rss(), time.time()
+    root, pose = supercars.build(design)
+    t2, r1 = time.time() - t, rss()
+    print("MARK one car", flush=True)
+    bpy.ops.render.render(write_still=False)
+    h1 = rss("VmHWM")
+    for i in range(1, 4):
+        a, _ = supercars.build(design, seed=i)
+        a.location.x = 3. * i
+    print("MARK four cars", flush=True)
+    bpy.ops.render.render(write_still=False)
+    h2 = rss("VmHWM")
+    t = time.time()
     far, _ = supercars.build(design, lod=1)
-    print("MEASURE %s generate %.1fs, to Blender %.1fs, tris L0 %d L1 %d, Blender data +%.0f MB, render peak RSS %.0f MB (process %.0f before car), "
-          "second instance +%.1f MB" % (design, t1, t2, sum(meta["tris"].values()), sum(supercars.meshes(design, 1)[1]["tris"].values()),
-                                         r1 - r0, r2, r0, r3 - max(r2, r1)), flush=True)
+    print("MEASURE %s: generate %.1f s, load into Blender %.1f s (distant version %.1f s); triangles close %d, distant %d; "
+          "after build +%.0f MB resident; render peak +%.0f MB for the first car, +%.0f MB for three more instances"
+          % (design, t1, t2, time.time() - t, sum(meta["tris"].values()), sum(supercars.meshes(design, 1)[1]["tris"].values()),
+             r1 - r0, h1 - h0, h2 - h1), flush=True)
 
 
 if __name__ == "__main__":

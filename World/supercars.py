@@ -286,7 +286,7 @@ def _to_mesh(name, m):
     me.polygons.foreach_set("material_index", remap[m.M])
     me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
     me.update(calc_edges=True)
-    me.normals_split_custom_set_from_vertices(m.N.astype(np.float32).tolist())
+    me.normals_split_custom_set_from_vertices(m.N.astype(np.float32))
     return me
 
 

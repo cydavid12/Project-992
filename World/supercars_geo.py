@@ -143,7 +143,7 @@ def bisect(dist, lo, hi, n=28):
     return (lo + hi) * .5
 
 
-def project(dist, P, n=4, h=1e-3):
+def project(dist, P, n=8, h=1e-3):
     """Newton steps onto dist=0; returns points and unit normals."""
     P = np.array(P, float)
     for it in range(n + 1):
@@ -174,7 +174,11 @@ def refine(m, dist, L, iters=14):
             break
         mk = np.isin(key, np.unique(key[big, ln.argmax(1)[big]]))
         uk, inv = np.unique(key[mk], return_inverse=True)
-        P, N = project(dist, (V[uk // (len(V) + 1)] + V[uk % (len(V) + 1)]) / 2)
+        i0, i1 = uk // (len(V) + 1), uk % (len(V) + 1)
+        P0 = (V[i0] + V[i1]) / 2
+        P, N = project(dist, P0)
+        bad = (np.abs(dist(P)) > 2e-4) | (np.linalg.norm(P - P0, axis=1) > .6 * np.linalg.norm(V[i0] - V[i1], axis=1))
+        P[bad], N[bad] = P0[bad], unit(m.N[i0] + m.N[i1])[bad]  # never snap to another sheet of the surface
         mi = np.full(key.shape, -1, np.int64)
         mi[mk] = len(V) + inv
         m.V, m.N = np.vstack([V, P]), np.vstack([m.N, N])

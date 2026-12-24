@@ -40,18 +40,33 @@ def sym(half):
     return h + [(-x, y) for x, y in reversed(h)]
 
 
-def side_cut(d, p, Wf, zf, deg, k=.03):
-    """Plane along the body through (|x| = Wf(y), z = zf(y)), normal deg above horizontal: gives a crease line."""
+def side_f(p, Wf, zf, deg):
+    """Plane along the body through (|x| = Wf(y), z = zf(y)), normal deg above horizontal."""
     a, y = np.radians(deg), p[..., 1]
-    return smax(d, (np.abs(p[..., 0]) - G.ev(Wf, y)) * np.cos(a) + (p[..., 2] - G.ev(zf, y)) * np.sin(a), k)
+    return (np.abs(p[..., 0]) - G.ev(Wf, y)) * np.cos(a) + (p[..., 2] - G.ev(zf, y)) * np.sin(a)
 
 
-def tail_cut(d, p, y0, slope=.08, zref=.3, k=.015):
-    return smax(d, (y0 - slope * (p[..., 2] - zref)) - p[..., 1], k)
+def side_cut(d, p, Wf, zf, deg, k=.03):
+    """Cut the body with side_f: gives a crease line (shoulder or rocker)."""
+    return smax(d, side_f(p, Wf, zf, deg), k)
 
 
-def chin_cut(d, p, y0, zn, slope=.7, k=.02):
-    return smax(d, (p[..., 1] - y0) + slope * (zn - p[..., 2]), k)
+def cuts(pre, tail=None, chin=None, kt=.015, kc=.02, body=None, sides=()):
+    """Add a cut-off tail (y0, slope, zref) and an undercut chin (y0, z, slope) to a body field.
+    Returns (dist, crease fields) for Builder.shell, which puts mesh vertices exactly on those edges."""
+    fs = []
+    if tail:
+        fs.append((lambda p: (tail[0] - tail[1] * (p[..., 2] - tail[2])) - p[..., 1], kt))
+    if chin:
+        fs.append((lambda p: (p[..., 1] - chin[0]) + chin[2] * (chin[1] - p[..., 2]), kc))
+
+    def dist(p):
+        d = pre(p)
+        for f, k in fs:
+            d = smax(d, f(p), k)
+        return d
+    cr = [lambda p, f=f: f(p) - pre(p) for f, k in fs]
+    return dist, cr + [lambda p, c=c: side_f(p, *c) - body.d(p) for c in sides]
 
 
 def ellipse(cx, cy, rx, ry, n=48):
@@ -64,11 +79,19 @@ class Builder:
         self.sp, self.lod, self.x, self.ymid = sp, lod, Mesh(), sp["wb"] / 2
         self.meta = dict(name=sp["name"], heads=[], plate=None, wing=None)
 
-    def shell(self, dist):
+    def shell(self, dist, creases=()):
         sp = self.sp
         self.dist = dist
-        q = dict(nr=360, step=.0125, nf=72) if self.lod == 0 else dict(nr=168, step=.03, nf=30)
+        q = dict(nr=240, step=.02, nf=44) if self.lod == 0 else dict(nr=128, step=.04, nf=22)
         m = self.m = G.shell(dist, sp["tail"] + sp["spine"][0], sp["nose"] - sp["spine"][1], sp["zc"], **q)
+        for g in creases:  # vertices on the crease and 12 mm either side of it, so cut edges stay straight
+            n0 = len(m.V)
+            for iso in (-.012, 0., .012):
+                m.split(g(m.V), iso)
+            if len(m.V) > n0:
+                P, N = G.project(dist, m.V[n0:])
+                ok = np.linalg.norm(P - m.V[n0:], axis=1) < .006
+                m.V[n0:][ok], m.N[n0:][ok] = P[ok], N[ok]
         fn, fz = m.N[m.F].mean(1)[:, 2], m.V[m.F].mean(1)[:, 2]
         m.M[(fn < -.75) & (fz < sp["zfloor"] + .08)] = mid("Underbody")
 
@@ -300,14 +323,13 @@ def wedge(lod):
     cab = Loft(-.4, 2.8, Wc, roof, .60, .30, pt=2.8, pb=2., capf=(.55, 2.2), capr=(.5, 2.2))
     ff, rf = Blob((.80, 2.66, .50), (.20, .80, .25), e=2.6), Blob((.79, 0., .56), (.205, .82, .29), e=2.6)
     sc = Blob((1.06, 1.15, .50), (.10, .78, .15), e=3.)
+    S = [(lambda y: Wg(y) - .09, lambda y: zt(y) - .015, 38), (Wg, lambda y: zm(y) - .08, -10)]
 
     def dist(p):
-        d = side_cut(body.d(p), p, lambda y: Wg(y) - .09, lambda y: zt(y) - .015, 38)
-        d = side_cut(d, p, Wg, lambda y: zm(y) - .08, -10)
+        d = side_cut(side_cut(body.d(p), p, *S[0]), p, *S[1])
         d = smin(smin(smin(d, cab.d(p), .05), ff.d(p), .07), rf.d(p), .07)
-        d = smax(d, -sc.d(p), .04)
-        return chin_cut(tail_cut(d, p, -.845, .08, .3), p, 3.65, .37)
-    b.shell(dist)
+        return smax(d, -sc.d(p), .04)
+    b.shell(*cuts(dist, tail=(-.845, .08, .3), chin=(3.65, .37, .7), body=body, sides=S))
     b.lower(Guide([(-.95, .34), (-.4, .26), (1.0, .27), (2.0, .22), (3.0, .17), (3.68, .155)]))
     zl = lambda y: zt(y) + .035
     b.glazing([(.55, .86), (2.45, .74), (2.2, 1.02), (1.6, 1.25), (.75, 1.25)], [(1.70, 2.62, -.10, -.45)], zl, Wc)
@@ -320,7 +342,6 @@ def wedge(lod):
     b.opening([(.50, .40), (.98, .37), (1.20, .50), (1.02, .68), (.56, .62)], "side", depth=.06, axis=INWARD)
     b.opening(rrect(0, .56, 1.44, .15, .04), "rear", depth=.05, axis=(0, 1, 0), r=0)
     b.tail([(.34, .70), (.92, .70), (.95, .745), (.34, .745)], turn_x=.80)
-    b.m.region(b.fv(rrect(0, .815, .34, .014, .005), "rear", r=0), "BrakeEmit", only=PAINTS)
     _doors(b, 1.02, 2.20, .27, .80)
     b.gap(sym([(0, 3.30), (.50, 3.28), (.62, 2.95), (.64, 2.72), (0, 2.74)]), "top", r=.06)
     b.diffuser(1.40, .17, .31, depth=.14, fins=6)
@@ -348,14 +369,14 @@ def gt(lod):
     cab = Loft(-1.0, 1.85, Wc, roof, .64, .30, pt=3.0, pb=2., capf=(.45, 2.2), capr=(.5, 2.2))
     ff, rf = Blob((.785, 2.74, .52), (.195, .72, .315), e=2.5), Blob((.765, 0., .58), (.205, .78, .33), e=2.5)
     bulge = Blob((0, 2.45, .70), (.32, .85, .185), e=2.8, sym=False)
+    S = [(lambda y: Wg(y) - .06, lambda y: zt(y) - .012, 32), (Wg, lambda y: zm(y) - .10, -9)]
 
     def dist(p):
-        d = side_cut(body.d(p), p, lambda y: Wg(y) - .06, lambda y: zt(y) - .012, 32)
-        d = side_cut(d, p, Wg, lambda y: zm(y) - .10, -9)
+        d = side_cut(side_cut(body.d(p), p, *S[0]), p, *S[1])
         d = smin(smin(smin(d, cab.d(p), .05), ff.d(p), .07), rf.d(p), .07)
         d = smin(d, bulge.d(p), .08)
-        return chin_cut(tail_cut(d, p, -1.00, .12, .3), p, 3.62, .46, slope=.45)
-    b.shell(dist)
+        return d
+    b.shell(*cuts(dist, tail=(-1.00, .12, .3), chin=(3.62, .46, .45), body=body, sides=S))
     b.lower(Guide([(-1.12, .33), (-.5, .26), (3.1, .225), (3.64, .27)]))
     b.glazing([(-.42, .92), (1.50, .875), (1.30, 1.07), (1.0, 1.35), (.1, 1.35), (-.2, 1.2)],
               [(.95, 1.72, -.10, -.40), (-.85, -.05, .35, .10)], lambda y: zt(y) + .035, Wc, nxa=.36, nxb=.76)
@@ -391,12 +412,13 @@ def roadster(lod):
     body = Loft(-.92, 3.48, Wg, zt, zm, zb, pt=3.4, pb=4.5, capf=(.55, 2.5), capr=(.45, 2.6), sidef=(.25, 2.2), sider=(.2, 2.4))
     ff, rf = Blob((.78, 2.56, .50), (.20, .76, .30), e=2.4), Blob((.75, 0., .55), (.205, .74, .32), e=2.4)
     hump = Blob((.37, .22, .82), (.23, .62, .16))
+    S = [(Wg, lambda y: zm(y) - .10, -9)]
 
     def dist(p):
-        d = side_cut(body.d(p), p, Wg, lambda y: zm(y) - .10, -9)
+        d = side_cut(body.d(p), p, *S[0])
         d = smin(smin(d, ff.d(p), .08), rf.d(p), .08)
-        return chin_cut(smin(d, hump.d(p), .06), p, 3.46, .45, slope=.4)
-    b.shell(dist)
+        return smin(d, hump.d(p), .06)
+    b.shell(*cuts(dist, chin=(3.46, .45, .4), body=body, sides=S))
     b.lower(Guide([(-.92, .34), (-.45, .24), (3.0, .215), (3.48, .26)]))
     cock = b.fv(sym([(0, .68), (.60, .68), (.72, 1.0), (.70, 1.50), (0, 1.64)]), "top", r=.14)
     if lod == 0:
@@ -416,7 +438,7 @@ def roadster(lod):
     b.plate(.50)
     b.exhausts([(-.33, .29), (.33, .29)], .05)
     b.splitter(body, 2.7, ext=.02, z=(.09, .11))
-    b.cabin(.35, 1.0, .49, 1.52, .80, .60, "cap")
+    b.cabin(.35, 1.0, .43, 1.52, .80, .60, "cap")
     if lod == 0:
         for x, r in ((.78, .068), (.615, .056)):
             p = b.ysurf(x, .63, False)[0]
@@ -453,21 +475,21 @@ def hyper(lod):
     cab = Loft(-.94, 2.85, Wc, roof, .50, .25, pt=2.6, pb=2., capf=(.6, 2.1), capr=(.3, 2.))
     ff, rf = Blob((.85, 2.72, .47), (.195, .88, .29), e=3.), Blob((.815, 0., .50), (.21, 1.0, .345), e=3.)
     sc = Blob((1.08, 1.55, .42), (.12, .80, .17), e=3.)
+    S = [(lambda y: Wg(y) - .12, lambda y: zt(y) - .01, 45), (Wg, lambda y: zm(y) - .08, -10)]
 
     def dist(p):
-        d = side_cut(body.d(p), p, lambda y: Wg(y) - .12, lambda y: zt(y) - .01, 45)
-        d = side_cut(d, p, Wg, lambda y: zm(y) - .08, -10)
+        d = side_cut(side_cut(body.d(p), p, *S[0]), p, *S[1])
         d = smin(smin(smin(d, cab.d(p), .05), ff.d(p), .06), rf.d(p), .06)
         d = smax(d, -sc.d(p), .04)
-        return chin_cut(tail_cut(d, p, -.90, .06, .3), p, 3.77, .35)
-    b.shell(dist)
+        return d
+    b.shell(*cuts(dist, tail=(-.90, .06, .3), chin=(3.77, .35, .7), body=body, sides=S))
     b.lower(Guide([(-1.0, .37), (-.4, .29), (1.4, .30), (2.2, .25), (3.1, .16), (3.8, .14)]))
     zl = lambda y: zt(y) + .035
     b.glazing([(.72, .82), (2.48, .64), (2.3, .90), (1.75, 1.2), (.95, 1.2)], [(1.78, 2.70, -.10, -.50)], zl, Wc)
     b.pane(b.fv(rrect(0, .45, .50, .80, .10), "top", r=0))
     b.canopy(zl, Wc, -.5, 2.85)
-    b.lamp([(.46, 3.55), (.80, 3.45), (.91, 3.20), (.84, 3.18), (.74, 3.36), (.47, 3.47)], "top", depth=.03, axis=(0, -.5, -.85),
-           units=[(.57, 3.49, .015), (.66, 3.46, .015), (.75, 3.40, .015)], drl=(.003, .011), r=.008, drl_dir=(.2, 1))
+    b.lamp([(.50, 3.52), (.82, 3.42), (.86, 3.30), (.56, 3.42)], "top", depth=.03, axis=(0, -.5, -.85),
+           units=[(.60, 3.45, .014), (.68, 3.42, .014), (.76, 3.39, .014)], drl=(.003, .012), r=.01, drl_dir=(-.3, -1))
     b.opening([(.38, .15), (.88, .17), (.92, .33), (.44, .31)], "front", depth=.10)
     b.opening(rrect(0, .20, .62, .08, .03), "front", depth=.07, r=0)
     b.opening([(.42, .33), (.95, .30), (1.18, .46), (1.0, .64), (.50, .58)], "side", depth=.06, axis=INWARD)
@@ -508,8 +530,8 @@ def classic(lod):
 
     def dist(p):
         d = smin(smin(smin(body.d(p), cab.d(p), .05), ff.d(p), .12), rf.d(p), .12)
-        return tail_cut(d, p, -.86, .10, .3, k=.02)
-    b.shell(dist)
+        return d
+    b.shell(*cuts(dist, tail=(-.86, .10, .3), kt=.02))
     m = b.m
     m.region(lambda V, N: np.where(N[:, 2] > .15, np.minimum(np.abs(V[:, 0]) - .035, .17 - np.abs(V[:, 0])), -.05), "Paint2", only=("Paint",))
     yc, zc_, rr = 1.62, .50, .215
@@ -520,7 +542,7 @@ def classic(lod):
     m.region(lambda V, N: np.where(N[:, 2] > .3, .20 - np.hypot(V[:, 0], V[:, 1] - yh), -.05), "Roundel", only=("Paint", "Paint2"))
     m.region(lambda V, N: np.where(N[:, 2] > .3, G.sdf_poly(seven, np.stack([-V[:, 0], -(V[:, 1] - yh)], 1)), -.05), "RoundelNum", only=("Roundel",))
     b.glazing([(.12, .815), (1.30, .79), (1.2, .92), (.9, 1.12), (.25, 1.12)],
-              [(.80, 1.42, -.10, -.45), (-.55, .0, .40, .10)], lambda y: zt(y) + .035, Wc)
+              [(.80, 1.42, -.10, -.45), (-.55, .0, .40, .10)], lambda y: zt(y) + .035, Wc, nxa=.34, nxb=.50)
     b.lamp(ellipse(.60, .62, .085, .095), "front", depth=.07, units=[(.60, .62, .066)], drl=None, r=0)
     b.opening(ellipse(0, .42, .30, .085), "front", depth=.15, r=0)
     _doors(b, .30, 1.30, .22, .79, lean=.10)
