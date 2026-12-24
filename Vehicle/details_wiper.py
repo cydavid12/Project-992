@@ -6,15 +6,15 @@ from mathutils import Matrix, Vector
 import details_util as u
 
 # The production GT3 RS has no rear wiper (see direct_back); none is modelled unless the interface asks for it.
-BLADES = (("R", .015, .055, .640), ("L", -.560, -.520, .030))      # name, pivot x, blade x from..to (tips to +X)
+BLADES = (("R", .040, .075, .600), ("L", -.580, -.545, -.030))      # name, pivot x, blade x from..to (tips to +X)
 
 
 def screen(skin, x, y):
     p, n = skin.ray((x, y, 2.0), (0, 0, -1))
-    if p is None or p.z < .80 or n.z < .5:
-        base = 2.065 - .30 * x * x
+    if p is None or p.z < .78 or n.z < .5:
+        base = 2.125 - .28 * x * x
         n = Vector((x * .35, .46, .89)).normalized()
-        return Vector((x, y, .885 + (base - y) * .50)), n
+        return Vector((x, y, .862 + (base - y) * .50)), n
     return p, n
 
 
@@ -23,7 +23,7 @@ def wipers(ctx, skin, itf):
     skin = g if g.tree else skin
     out = {}
     w = itf.get("wiper", {}) if isinstance(itf.get("wiper"), dict) else {}
-    y0, curve = w.get("base_y", 2.035), w.get("base_curve", .30)     # parked blade line y = y0 - curve x^2
+    y0, curve = w.get("base_y", 2.125), w.get("base_curve", .28)     # parked blade line y = y0 - curve x^2
     line = lambda x, dy=0: screen(skin, x, y0 - curve * x * x + dy)
     for side, px, xa, xb in BLADES:
         K = 60
@@ -36,7 +36,7 @@ def wipers(ctx, skin, itf):
             pts = [pts[0]] + [(pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4 for i in range(1, K)] + [pts[-1]]
             nrm = [nrm[0]] + [((nrm[i - 1] + nrm[i] * 2 + nrm[i + 1]) / 4).normalized() for i in range(1, K)] + [nrm[-1]]
         # park frame: Z = screen normal at the pivot. Rotating the empty about local Z sweeps arm and blade.
-        pp, pn = line(px, .045)
+        pp, pn = line(px, .030)
         M = u.frame(pp, (1, 0, 0), Vector((0, -1, .5)))
         piv = u.empty(ctx, f"P992_Details_WiperPivot_{side}", M)
         out[piv.name] = piv
@@ -84,7 +84,7 @@ def wipers(ctx, skin, itf):
         out[nn] = u.add(ctx, nn, V, F, "TrimBlack", parent=piv, smooth=40)
     # washer jets on the cowl
     for i, x in enumerate((-.30, .30)):
-        p, n = line(x, .050)
+        p, n = line(x, .042)
         V, F = [], []
         O = [Vector((a, b, 0)) for a, b in u.rounded_rect(.020, .012, .004, 6)]
         rings = [[Vector((v.x * k, v.y * k + dy, h)) for v in O] for k, dy, h in ((1.1, 0, -.004), (1, 0, .003), (.92, -.0008, .0052), (.70, -.0016, .0064), (.35, -.002, .0068))]

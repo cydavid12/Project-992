@@ -47,6 +47,35 @@ def poly_sdf(pts, x, y):
     return out.reshape(shp)
 
 
+class Field2D:
+    """Polygon distance baked to a grid and read back with C1 cubic interpolation."""
+
+    def __init__(self, pts, lo, hi, h):
+        self.lo, self.h = np.asarray(lo, float) - 2 * h, h
+        n = [int(np.ceil((hi[i] - lo[i]) / h)) + 5 for i in (0, 1)]
+        gx, gy = [self.lo[i] + h * np.arange(n[i]) for i in (0, 1)]
+        self.n, self.T = n, poly_sdf(pts, gx[:, None], gy[None]).ravel()
+
+    @staticmethod
+    def _w(t):
+        t2, t3 = t * t, t * t * t
+        return (-.5 * t3 + t2 - .5 * t, 1.5 * t3 - 2.5 * t2 + 1, -1.5 * t3 + 2 * t2 + .5 * t, .5 * t3 - .5 * t2)
+
+    def __call__(self, x, y):
+        a = np.clip((x - self.lo[0]) / self.h, 1, self.n[0] - 2.001)
+        b = np.clip((y - self.lo[1]) / self.h, 1, self.n[1] - 2.001)
+        i, j = a.astype(np.int64), b.astype(np.int64)
+        wa, wb = self._w(a - i), self._w(b - j)
+        k = (i - 1) * self.n[1] + j - 1
+        out = 0.
+        for p in range(4):
+            row = 0.
+            for q in range(4):
+                row = row + wb[q] * self.T[k + p * self.n[1] + q]
+            out = out + wa[p] * row
+        return out
+
+
 def smooth_closed(pts, it=3):
     """Chaikin corner cutting, closed."""
     P = np.asarray(pts, float)

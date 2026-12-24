@@ -17,12 +17,12 @@ SPEC = {
               F=([0, .16, .205, .235, .30, .40, .55, .80, .95, 1.0],
                  [-44, -44, -43, -43, -33, -22.5, -12, -3.5, 0, 0]),
               B=([0, .28, .40, .52, .62, .90, 1.0], [-84, -82, -62, -53, -50, -52, -52]),
-              ring=-39.5, barrel_drop=.795),
+              ring=-39.5),
     'R': dict(R=.2870, x_in=-.318,
               F=([0, .16, .205, .235, .30, .40, .55, .80, .95, 1.0],
                  [-70, -70, -69, -68.5, -55, -38.5, -21.5, -6.5, 0, 0]),
               B=([0, .28, .40, .52, .62, .90, 1.0], [-112, -110, -84, -68, -62, -60, -60]),
-              ring=-65.0, barrel_drop=.80),
+              ring=-65.0),
 }
 
 _WIN = [(1.12, .3315), (.95, .2465), (.90, .2215), (.85, .1965), (.80, .1715), (.75, .1470), (.70, .1230),
@@ -50,6 +50,13 @@ def _window_poly():
 WIN = _window_poly()
 FORK = S.smooth_closed(_sym(_FORK), 2)
 TEAR = S.smooth_closed(_sym(_TEAR), 2)
+_FIELDS = []
+
+
+def _fields():
+    if not _FIELDS:
+        _FIELDS.extend(S.Field2D(q, (.10, 0.), (1.06, .47), .0022) for q in (WIN, FORK, TEAR))
+    return _FIELDS
 
 
 def rim_inner(sp):
@@ -68,6 +75,7 @@ def make_sdf(key):
     poly = S.rounded(inner, [0, 1.8 * MM, 3 * MM, 3 * MM, 5 * MM, 9 * MM, 0], 4)
     poly = np.concatenate([poly, [(-.100, .88 * R + .012), (-.030, R - .016), (-.0135, R - .0145), (-.0095, R - .0012),
                                   (-.004, R - .0012)]])
+    prof = S.Field2D(poly, (-.125, .10), (.006, .295), .0005)
 
     def f(p):
         x, y, z = p
@@ -75,7 +83,7 @@ def make_sdf(key):
         ph = np.arctan2(z, y)
         ph = np.abs(ph - 2 * BETA * np.round(ph / (2 * BETA)))
         u, v = r * np.cos(ph) / R, r * np.sin(ph) / R
-        dw, dv, dt = (S.poly_sdf(q, u, v) * R for q in (WIN, FORK, TEAR))
+        dw, dv, dt = (q(u, v) * R for q in _fields())
         lip = r - .955 * R
         W, V = S.rmax(dw, lip, 5.5 * MM), S.rmax(dv, lip, 5.5 * MM)
         fr, bk, t = F(r), B(r), r / R
@@ -83,10 +91,9 @@ def make_sdf(key):
         # upper layer: thin machined face
         s1 = np.maximum(np.maximum(-W, -V), -dt)
         s1 = np.maximum(s1, r - R)
-        top = S.rmax(s1 - .035 * dep, x - fr, 1.5 * MM)
+        top = S.rmax(s1 - .035 * dep, x - fr, 1.2 * MM)
         # lower layer: flange that sweeps out from the star and dies into the spokes
         off = (1.5 + 6.3 * (1 - S.sstep(.50, .70, t))) * MM
-        off = off * (1 - .55 * S.sstep(.40, .33, t) * 0)
         s2 = np.maximum(np.maximum(-(W + off), -(V + 1.2 * MM)), -(dt + .8 * MM)) - .06 * dep
         s2 = np.maximum(s2, r - .94 * R)
         step = (13.5 - 1.5 * S.sstep(.5, .8, t)) * MM
@@ -96,8 +103,7 @@ def make_sdf(key):
         cone = S.rmax((r - .2055 * R - .95 * np.maximum(dep - 9 * MM, 0)) * .72, x - fr, 3 * MM)
         spk = S.rmin(spk, cone, 3 * MM)
         spk = S.rmax(spk, bk - x, 4 * MM)
-        spk = S.rmax(spk, (-.012 - .55 * (R - r)) * 0 + (bk - x), 4 * MM)
-        rm = S.poly_sdf(poly, x, r) if np.ndim(x) == 1 else _poly_grid(poly, x, r)
+        rm = prof(x, r)
         d = S.rmin(spk, rm, 3.0 * MM)
         # raised hub ring with nut bore
         ring = S.rmax(r - RING_R, x - sp['ring'] * MM, 1.3 * MM)
@@ -105,19 +111,6 @@ def make_sdf(key):
         bore = S.rmax(r - NUT_R - .0004, sp['ring'] * MM - 7 * MM - x, .5 * MM)
         return S.rmax(d, -bore, .7 * MM)
     return f
-
-
-def _poly_grid(poly, x, r):
-    """(x, r) polygon distance on a broadcast grid via a dense lookup table."""
-    gx = np.arange(-.125, .0055, .0004)
-    gr = np.arange(0.0, .30, .0004)
-    T = S.poly_sdf(poly, gx[:, None], gr[None])
-    i = np.clip((x - gx[0]) / .0004, 0, len(gx) - 1.001)
-    j = np.clip(r / .0004, 0, len(gr) - 1.001)
-    a, b = i.astype(int), j.astype(int)
-    fa, fb = i - a, j - b
-    return (T[a, b] * (1 - fa) * (1 - fb) + T[a + 1, b] * fa * (1 - fb)
-            + T[a, b + 1] * (1 - fa) * fb + T[a + 1, b + 1] * fa * fb)
 
 
 def spokes(key, step):
@@ -159,7 +152,6 @@ def barrel(key, n):
     R, xi = sp['R'], sp['x_in']
     x0 = sp['B'][1][0] * MM - .001
     r0 = np.interp(-x0, [.038, .100], [.898 * R, .852 * R]) if -x0 < .1 else .852 * R
-    rd = sp['barrel_drop'] * R
     rd = .845 * R
     prof = [(x0, r0), (-.105, .8505 * R), (-.130, rd), (xi + .055, rd), (xi + .020, .895 * R),
             (xi + .006, .925 * R), (xi + .002, .950 * R), (xi, .985 * R), (xi + .004, R - .001),
@@ -183,7 +175,6 @@ def nut_sdf(p):
     plate = S.rmax(r - NUT_R, x + 1.2 * MM, .8 * MM)
     core = S.rmax(r - .0318, x - 10.5 * MM, 1.5 * MM)
     ty, tz = r * np.cos(a), r * np.sin(a)
-    lobe = np.maximum(np.abs(tz) - 5.1 * MM + .10 * (ty - .030), ty - .0362)
     lobe = S.rmax(S.rmax(np.abs(tz) - 5.0 * MM + .12 * (ty - .030), r - .0364, 1.6 * MM), x - 8.6 * MM, 1.6 * MM)
     lobe = np.maximum(lobe, .026 - r)
     d = S.rmin(S.rmin(plate, core, 1.2 * MM), lobe, .9 * MM)
@@ -209,8 +200,10 @@ def nut(step):
     N = S.normals(nut_sdf, P, 1e-4)
     m = len(P)
     F = np.concatenate([Q + m * ((k + W) % TEETH) for k in range(TEETH)])
-    return (np.concatenate([S.rot_x(P, th * k) for k in range(TEETH)]),
-            np.concatenate([S.rot_x(N, th * k) for k in range(TEETH)]), F)
+    body = (np.concatenate([S.rot_x(P, th * k) for k in range(TEETH)]),
+            np.concatenate([S.rot_x(N, th * k) for k in range(TEETH)]), F, 0)
+    disc = S.lathe([(13.31 * MM, 1e-6), (13.31 * MM, .0020)][::-1], 24)
+    return S.join([body, (*disc, 0)])[:3]
 
 
 def valve():

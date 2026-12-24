@@ -4,8 +4,8 @@ import bpy
 SH = "ShaderNode"
 # channel -> materials driven by it, with emission radiance at level 1 (scene-linear)
 EMIT = {
-    "P992_Lamp_DRL": ("running", 9.0), "P992_Lamp_DRLEdge": ("running", 1.5), "P992_Lamp_Curtain": ("running", 1.9),
-    "P992_Lamp_FrontBar": ("running", 1.2), "P992_Lamp_Line": ("running", 2.6), "P992_Lamp_Fog": ("fog", 0.0),
+    "P992_Lamp_DRL": ("running", 14.0), "P992_Lamp_DRLEdge": ("running", 3.0), "P992_Lamp_Curtain": ("running", 1.9),
+    "P992_Lamp_FrontBar": ("running", 1.2), "P992_Lamp_Line": ("running", 1.15), "P992_Lamp_Fog": ("fog", 0.0),
     "P992_Lamp_LineBrake": ("brake", 7.0), "P992_Lamp_Brake": ("brake", 6.5), "P992_Lamp_HighStop": ("high_stop", 8.0),
     "P992_Lamp_IndL": ("indicator_l", 7.0), "P992_Lamp_IndR": ("indicator_r", 7.0), "P992_Lamp_BladeL": ("indicator_l", 1.2),
     "P992_Lamp_BladeR": ("indicator_r", 1.2), "P992_Lamp_Plate": ("plate", 5.0), "P992_Lamp_LowBeam": ("head", 40.0),
@@ -130,7 +130,7 @@ def build_materials(ctx):
     M["red_lens"] = tinted_glass("P992_Lamp_RedCover", (.72, .030, .022))
     M["optic"] = surface("P992_Lamp_Optic", (.985, .99, 1.0), .012, Transmission_Weight=1.0, IOR=1.50)
     M["gloss"] = surface("P992_Lamp_GlossBlack", (.0045, .0047, .0052), .075, Coat_Weight=.4, Coat_Roughness=.03)
-    M["bezel"] = surface("P992_Lamp_Bezel", (.017, .018, .020), .24, Metallic=.55)
+    M["bezel"] = surface("P992_Lamp_Bezel", (.115, .12, .128), .30, Metallic=1.0)
     M["matte"] = shared("PlasticBlack", lambda: surface("P992_Lamp_Matte", (.010, .010, .011), .55))
     M["rubber"] = shared("Rubber", lambda: surface("P992_Lamp_Rubber", (.012, .012, .012), .7))
     M["trim"] = surface("P992_Lamp_Trim", (.42, .43, .45), .16, Metallic=1.0)

@@ -170,7 +170,26 @@ def sweep(profiles, path, normals):
 
 
 # --- flat vector art -------------------------------------------------------------------------------------------
-def triangulate(polys, grid, edge):
+def resample(ring, step):
+    """Subdivide the straight runs of a closed outline."""
+    out = []
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        m = max(1, math.ceil(math.dist(a, b) / step))
+        out += [(a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m) for k in range(m)]
+    return out
+
+
+def strip(line, half):
+    """Closed ring of the given half width around an open polyline."""
+    P = [Vector(p) for p in line]
+    N = []
+    for i in range(len(P)):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        N.append(Vector((-t.y, t.x)) * half)
+    return [tuple(p + n) for p, n in zip(P, N)] + [tuple(p - n) for p, n in reversed(list(zip(P, N)))]
+
+
+def triangulate(polys, grid, edge, cuts=()):
     """Triangulate [[outer, hole..]..] with interior grid points so that it can follow a curved surface."""
     P, E, segs = [], [], []
     for poly in polys:
@@ -184,8 +203,17 @@ def triangulate(polys, grid, edge):
             E += [(s + i, s + (i + 1) % len(pts)) for i in range(len(pts))]
     A = np.array(P)
     S = np.array([(*P[a], *P[b]) for a, b in E])
+    cutsegs = []
+    for ring in cuts:
+        ring = resample(ring, edge)
+        s = len(P)
+        P += ring
+        ce = [(s + i, s + (i + 1) % len(ring)) for i in range(len(ring))]
+        E += ce
+        cutsegs.append(np.array([(*P[a], *P[b]) for a, b in ce]))
+    A = np.array(P)
 
-    def inside(q):
+    def inside(q, S=S):
         x, y = q[:, 0:1], q[:, 1:2]
         x0, y0, x1, y1 = S.T
         c = (y0 > y) != (y1 > y)
@@ -203,6 +231,8 @@ def triangulate(polys, grid, edge):
     q = np.array([tuple(p) for p in v])
     T = np.array(f)
     keep = inside(q[T].mean(1))
+    for c in cutsegs:
+        keep &= ~inside(q[T].mean(1), c)
     used = sorted(set(T[keep].ravel().tolist()))
     idx = {k: i for i, k in enumerate(used)}
     return [tuple(q[k]) for k in used], [tuple(idx[k] for k in t) for t in T[keep].tolist()]

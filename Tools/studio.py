@@ -1,0 +1,289 @@
+"""Project 992 premium studio, overcast exterior and render settings (owner: w07).
+
+    import studio
+    studio.setup("studio", cam_obj, size=(2560, 1664), samples=512)   # or "overcast"
+    cam = studio.photo_camera("3-4tel_Heck", width=960)               # solved camera from Shared/ref_cameras.json
+    cam = studio.camera("name", pos, target, lens_mm)
+
+"studio" is a cove wall behind the car seen from the camera, a diagonal pool of light on it, a long overhead
+softbox, two side strips, black flags and a dark satin floor. Everything is oriented to the camera azimuth, so
+each view gets the same controlled highlights. Units metres; the car follows Shared/CONTRACT.md.
+"""
+import json, math, os
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CENTRE = Vector((0.0, 1.22, 0.0))
+
+
+# ---------------------------------------------------------------- cameras
+def solved(key):
+    d = json.load(open(os.path.join(ROOT, "Shared", "ref_cameras.json")))["cameras"]
+    for k, v in d.items():
+        if key in (k, v.get("alias")) or k.strip("_").lower().startswith(key.strip("_").lower()):
+            return k, v
+    raise SystemExit(f"unknown photo key {key!r}; choose from {list(d)}")
+
+
+def _link(ob):
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def photo_camera(key, width=960, alt=False):
+    """Camera matching a reference photo exactly. Also sets the scene resolution."""
+    name, c = solved(key)
+    s = c.get("alt_w01") if alt else c
+    if s is None:
+        raise SystemExit(f"{name} has no alternative solve")
+    (w, h), R, f, pp = c["size"], s["R"], s["f"], s["pp"]
+    cam = bpy.data.cameras.new("cam_" + name)
+    ob = _link(bpy.data.objects.new("cam_" + name, cam))
+    cam.sensor_fit, cam.sensor_width = "HORIZONTAL", 36.0
+    cam.lens = f / w * 36.0
+    cam.shift_x, cam.shift_y = (w / 2 - pp[0]) / w, (pp[1] - h / 2) / w
+    right, down, fwd = map(Vector, R)
+    m = Matrix((right, -down, -fwd)).transposed().to_4x4()
+    m.translation = s["pos"]
+    ob.matrix_world = m
+    cam.clip_start, cam.clip_end = 0.05, 400
+    sc = bpy.context.scene
+    sc.camera = ob
+    sc.render.resolution_x, sc.render.resolution_y = width, round(width * h / w)
+    return ob
+
+
+def camera(name, pos, target, lens, fstop=None, shift_y=0.0):
+    cam = bpy.data.cameras.new(name)
+    ob = _link(bpy.data.objects.new(name, cam))
+    cam.lens, cam.sensor_width, cam.shift_y = lens, 36.0, shift_y
+    cam.clip_start, cam.clip_end = 0.05, 400
+    d = Vector(target) - Vector(pos)
+    ob.matrix_world = Matrix.Translation(pos) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    if fstop:
+        cam.dof.use_dof, cam.dof.aperture_fstop, cam.dof.focus_distance = True, fstop, d.length
+    bpy.context.scene.camera = ob
+    return ob
+
+
+# ---------------------------------------------------------------- helpers
+def _nodes(name):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.node_tree.nodes.clear()
+    return m, m.node_tree
+
+
+def _node(t, kind, loc=(0, 0), **inputs):
+    n = t.nodes.new("ShaderNode" + kind)
+    for k, v in inputs.items():
+        n.inputs[k].default_value = v
+    return n
+
+
+def _mesh(name, verts, faces, mat, uvs=None, smooth=False):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    if uvs:
+        lay = me.uv_layers.new(name="UV")
+        for lp in me.loops:
+            lay.data[lp.index].uv = uvs[lp.vertex_index]
+    if smooth:
+        me.shade_smooth()
+    me.materials.append(mat)
+    return _link(bpy.data.objects.new(name, me))
+
+
+def softbox(name, centre, aim, sx, sy, strength, color=(1, 1, 1), edge=0.18, camera_visible=False, long=None):
+    """Emissive panel with feathered edges: reads as a real silk in paint and glass, never a hard white slab.
+    sy runs along `long` (default: horizontal), sx across it."""
+    m, t = _nodes(name)
+    uv = _node(t, "TexCoord")
+    sep = _node(t, "SeparateXYZ")
+    t.links.new(uv.outputs["UV"], sep.inputs[0])
+    prod = None
+    for ax, e in (("X", edge * min(1, sy / sx) * 1.0), ("Y", edge)):
+        for flip in (0, 1):
+            mr = _node(t, "MapRange")
+            mr.interpolation_type = "SMOOTHERSTEP"
+            mr.inputs["From Min"].default_value = 1.0 if flip else 0.0
+            mr.inputs["From Max"].default_value = 1.0 - e if flip else e
+            t.links.new(sep.outputs[ax], mr.inputs["Value"])
+            if prod is None:
+                prod = mr.outputs[0]
+            else:
+                mul = _node(t, "Math")
+                mul.operation = "MULTIPLY"
+                t.links.new(prod, mul.inputs[0])
+                t.links.new(mr.outputs[0], mul.inputs[1])
+                prod = mul.outputs[0]
+    geo, em, mix, blk = _node(t, "NewGeometry"), _node(t, "Emission"), _node(t, "MixShader"), _node(t, "Emission")
+    blk.inputs["Strength"].default_value = 0
+    em.inputs["Color"].default_value = (*color, 1)
+    st = _node(t, "Math")
+    st.operation, st.inputs[1].default_value = "MULTIPLY", strength
+    t.links.new(prod, st.inputs[0])
+    t.links.new(st.outputs[0], em.inputs["Strength"])
+    t.links.new(geo.outputs["Backfacing"], mix.inputs[0])
+    t.links.new(em.outputs[0], mix.inputs[1])
+    t.links.new(blk.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], _node(t, "OutputMaterial").inputs[0])
+    x, y = sx / 2, sy / 2
+    ob = _mesh(name, [(-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0)], [(0, 1, 2, 3)], m,
+               [(0, 0), (1, 0), (1, 1), (0, 1)])
+    z = (Vector(aim) - Vector(centre)).normalized()
+    y = Vector(long) if long else Vector((0, 0, 1)).cross(z)
+    y = (y - z * y.dot(z)).normalized()
+    ob.matrix_world = Matrix.Translation(centre) @ Matrix((y.cross(z), y, z)).transposed().to_4x4()
+    ob.visible_camera = camera_visible
+    return ob
+
+
+def _floor_material(kind):
+    m, t = _nodes("Studio_Floor" if kind == "studio" else "Asphalt")
+    tc, p, out = _node(t, "TexCoord"), _node(t, "BsdfPrincipled"), _node(t, "OutputMaterial")
+    t.links.new(p.outputs[0], out.inputs[0])
+
+    def noise(scale, detail):
+        n = _node(t, "TexNoise", Scale=scale, Detail=detail)
+        t.links.new(tc.outputs["Object"], n.inputs["Vector"])
+        return n.outputs[0]
+
+    def remap(src, a, b, lo=0.3, hi=0.7):
+        r = _node(t, "MapRange", **{"From Min": lo, "From Max": hi, "To Min": a, "To Max": b})
+        t.links.new(src, r.inputs[0])
+        return r.outputs[0]
+
+    bump = _node(t, "Bump")
+    if kind == "studio":  # sealed concrete: broad cloudy wear, fine trowel texture
+        col, ro, big, fine = (0.030, 0.034), (0.17, 0.30), noise(1.6, 8), noise(26, 4)
+        t.links.new(fine, bump.inputs["Height"])
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.10, 0.0012
+    else:
+        col, ro, big, fine = (0.035, 0.085), (0.65, 0.9), noise(110, 3), noise(190, 2)
+        t.links.new(fine, bump.inputs["Height"])
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.6, 0.003
+    t.links.new(remap(big, *ro), p.inputs["Roughness"])
+    c = _node(t, "CombineColor")
+    v = remap(big, *col)
+    for i in range(3):
+        t.links.new(v, c.inputs[i])
+    t.links.new(c.outputs[0], p.inputs["Base Color"])
+    t.links.new(bump.outputs[0], p.inputs["Normal"])
+    return m
+
+
+# ---------------------------------------------------------------- environments
+def _studio(cam):
+    view = CENTRE - cam.matrix_world.translation
+    view.z = 0
+    view.normalize()
+    side = Vector((view.y, -view.x, 0))      # camera right
+    def at(r, f, z):                         # right, forward (away from camera), up; relative to the car
+        return CENTRE + side * r + view * f + Vector((0, 0, z))
+
+    # one-piece cove: floor sweeps up into the wall so there is no hard horizon
+    prof, rad, back = [(-30, 0)], 2.2, 9.0
+    prof += [(back - rad + rad * math.sin(a), rad - rad * math.cos(a)) for a in [i / 24 * math.pi / 2 for i in range(25)]]
+    prof += [(back, 14)]
+    verts = [at(x, f, z) for f, z in prof for x in (-40, 40)]
+    faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(prof) - 1)]
+    cove = _mesh("Studio_Cove", verts, faces, _floor_material("studio"), smooth=True)
+    # floor and wall blend across the cove through height
+    fm = cove.data.materials[0].node_tree
+    mix, geo, sep, mr = _node(fm, "MixShader"), _node(fm, "NewGeometry"), _node(fm, "SeparateXYZ"), _node(fm, "MapRange")
+    fl = next(n for n in fm.nodes if n.type == "BSDF_PRINCIPLED")
+    w2 = _node(fm, "BsdfPrincipled", **{"Base Color": (0.30, 0.31, 0.325, 1), "Roughness": 0.85})
+    mr.interpolation_type = "SMOOTHSTEP"
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.0, 0.9
+    fm.links.new(geo.outputs["Position"], sep.inputs[0])
+    fm.links.new(sep.outputs["Z"], mr.inputs[0])
+    fm.links.new(mr.outputs[0], mix.inputs[0])
+    fm.links.new(fl.outputs[0], mix.inputs[1])
+    fm.links.new(w2.outputs[0], mix.inputs[2])
+    fm.links.new(mix.outputs[0], next(n for n in fm.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
+
+    cool, warm = (0.93, 0.97, 1.0), (1.0, 0.975, 0.94)
+    softbox("Key_Overhead", at(-0.5, 0.3, 4.2), at(0, 0.1, 0), 2.8, 6.6, 9.0, cool, 0.35, long=(0, 1, 0))
+    softbox("Strip_Left", at(-5.2, -1.6, 1.9), at(0, 0, 0.7), 1.1, 5.2, 9.0, warm, 0.25)
+    softbox("Strip_Right", at(5.6, 0.8, 2.1), at(0, 0, 0.7), 1.0, 5.0, 5.0, cool, 0.25)
+    # broad silk behind the camera: a clean bright band along the flank with a graded lower edge
+    softbox("Silk_Camera", at(-0.8, -10.5, 3.0), at(0, 0, 0.6), 3.6, 11.0, 4.2, (1, 1, 1), 0.45)
+    # black flags give the flanks a dark edge between the strips and the wall
+    blk, bt = _nodes("Flag")
+    bt.links.new(_node(bt, "BsdfDiffuse", Color=(0.004, 0.004, 0.004, 1)).outputs[0], _node(bt, "OutputMaterial").inputs[0])
+    for s in (-1, 1):
+        a = [at(s * 7.5, -5, 0.0), at(s * 7.5, 3, 0.0), at(s * 7.5, 3, 3.2), at(s * 7.5, -5, 3.2)]
+        _mesh(f"Flag_{'L' if s < 0 else 'R'}", a, [(0, 1, 2, 3)], blk).visible_camera = False
+    # diagonal pool of light on the wall, as in the factory studio pictures
+    for nm, pos, aim, power, size, blend in (("Wall_Pool", at(-7, 1.5, 7.5), at(-2.2, 9, 1.8), 17000, 54, 0.32),
+                                             ("Wall_Low", at(5, 4.5, 0.6), at(3.5, 9, 0.8), 500, 110, 1.0)):
+        li = bpy.data.lights.new(nm, "SPOT")
+        li.energy, li.spot_size, li.spot_blend, li.shadow_soft_size = power, math.radians(size), blend, 0.35
+        ob = _link(bpy.data.objects.new(nm, li))
+        ob.matrix_world = Matrix.Translation(pos) @ (aim - pos).to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    _world((0.012, 0.0125, 0.0135))
+
+
+def _world(color, strength=1.0):
+    w = bpy.data.worlds.new("World")
+    bpy.context.scene.world = w
+    w.use_nodes = True
+    bg = w.node_tree.nodes["Background"]
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (*color, 1), strength
+    return w
+
+
+def _overcast(cam):
+    _mesh("Ground", [(-150, -150, 0), (150, -150, 0), (150, 150, 0), (-150, 150, 0)], [(0, 1, 2, 3)],
+          _floor_material("asphalt"))
+    t = _world((1, 1, 1)).node_tree
+    tc, sep, ramp = _node(t, "TexCoord"), _node(t, "SeparateXYZ"), _node(t, "ValToRGB")
+    t.links.new(tc.outputs["Generated"], sep.inputs[0])
+    t.links.new(sep.outputs["Z"], ramp.inputs[0])
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.0, (0.055, 0.06, 0.065, 1)
+    e[1].position, e[1].color = 1.0, (0.95, 0.98, 1.0, 1)
+    for p, c in ((0.045, (0.09, 0.10, 0.105, 1)), (0.10, (0.46, 0.49, 0.53, 1)), (0.45, (0.68, 0.72, 0.77, 1))):
+        n = e.new(p)
+        n.color = c
+    n = _node(t, "TexNoise", Scale=2.4, Detail=7.0, Roughness=0.55)     # cloud structure for the reflections
+    t.links.new(tc.outputs["Generated"], n.inputs["Vector"])
+    mr = _node(t, "MapRange", **{"From Min": 0.3, "From Max": 0.7, "To Min": 0.62, "To Max": 1.45})
+    t.links.new(n.outputs[0], mr.inputs[0])
+    bg = t.nodes["Background"]
+    t.links.new(ramp.outputs[0], bg.inputs[0])
+    t.links.new(mr.outputs[0], bg.inputs[1])
+    li = bpy.data.lights.new("Veiled_Sun", "SUN")
+    li.energy, li.angle, li.color = 0.9, math.radians(28), (1, 0.97, 0.93)
+    _link(bpy.data.objects.new("Veiled_Sun", li)).rotation_euler = (math.radians(38), 0, math.radians(-50))
+
+
+# ---------------------------------------------------------------- render settings
+def render_settings(size=None, samples=256, threshold=0.012, exposure=0.0, transparent=False, look="AgX - Medium High Contrast"):
+    sc = bpy.context.scene
+    r, c = sc.render, sc.cycles
+    r.engine, c.device = "CYCLES", "CPU"
+    if size:
+        r.resolution_x, r.resolution_y = size
+    r.resolution_percentage = 100
+    c.samples, c.use_adaptive_sampling, c.adaptive_threshold, c.adaptive_min_samples = samples, True, threshold, min(32, samples)
+    c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
+    c.denoising_input_passes, c.denoising_prefilter = "RGB_ALBEDO_NORMAL", "ACCURATE"
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 16, 4, 8, 12, 24
+    c.caustics_reflective = c.caustics_refractive = False
+    c.sample_clamp_indirect, c.blur_glossy = 8.0, 0.4
+    c.use_auto_tile, c.tile_size = True, 1024
+    r.use_persistent_data, r.film_transparent, r.filter_size = True, transparent, 1.3
+    sc.view_settings.view_transform = "AgX"
+    sc.view_settings.look = look
+    sc.view_settings.exposure = exposure
+    r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA" if transparent else "RGB"
+    r.image_settings.color_depth = "16"
+    return sc
+
+
+def setup(kind, cam, **settings):
+    {"studio": _studio, "overcast": _overcast}[kind](cam)
+    return render_settings(**settings)

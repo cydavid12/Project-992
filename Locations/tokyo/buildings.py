@@ -1,0 +1,462 @@
+"""Zakkyo-building kit: window and balcony modules, furnished shopfronts, blade signs, rooftops.
+
+Local frame of every facade part: outward = +X, along the frontage = +Y, up = +Z, wall face at x = 0.
+"""
+import math, random
+from kit import B, M, inst, lamp, place, rects, Matrix, Vector
+
+FH = 3.05  # storey height
+BW = 2.0  # bay width
+
+
+def wall_hole(b, w, h, y0, y1, z0, z1, mat="TK_W_plaster", t=.2):
+    """Wall panel with one opening and true reveals."""
+    b.box((-t, 0, 0), (0, w, z0), mat, 0)
+    b.box((-t, 0, z1), (0, w, h), mat, 0)
+    b.box((-t, 0, z0), (0, y0, z1), mat, 0)
+    b.box((-t, y1, z0), (0, w, z1), mat, 0)
+
+
+def roombox(b, y0, y1, z0, z1, d=2.4, mat="TK_Room", x=-.2):
+    v = [(xx, y, z) for xx in (x - d, x) for y in (y0, y1) for z in (z0, z1)]
+    b.add(v, [(0, 1, 3, 2), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], mat)
+
+
+def sliding(b, y0, y1, z0, z1, x=-.09, frame="TK_Alu", panes=2, mid=None):
+    """Japanese sliding sash: outer frame, staggered leaves, optional mid rail."""
+    f = .045
+    b.box((x - .05, y0, z0), (x + .05, y1, z0 + f), frame)
+    b.box((x - .05, y0, z1 - f), (x + .05, y1, z1), frame)
+    b.box((x - .05, y0, z0), (x + .05, y0 + f, z1), frame)
+    b.box((x - .05, y1 - f, z0), (x + .05, y1, z1), frame)
+    w = (y1 - y0) / panes
+    for i in range(panes):
+        a, c, xx = y0 + i * w, y0 + (i + 1) * w, x + (.018 if i % 2 else -.018)
+        for y in (a + f, c - f):
+            b.box((xx - .014, y - .024, z0 + f), (xx + .014, y + .024, z1 - f), frame, .003)
+        for z in [z0 + f + .02, z1 - f - .02] + ([mid] if mid else []):
+            b.box((xx - .013, a + f, z - .022), (xx + .013, c - f, z + .022), frame, .003)
+        b.quad((xx, a + f, z0 + f), (xx, c - f, z0 + f), (xx, c - f, z1 - f), (xx, a + f, z1 - f), "TK_Glass")
+
+
+def curtain(b, y0, y1, z0, z1, x=-.24):
+    n = max(8, int((y1 - y0) * 26))
+    b.grid(n, 1, lambda u, v: (x + .022 * math.sin(u * n * 1.05), y0 + (y1 - y0) * u, z0 + (z1 - z0) * v), "TK_Curtain")
+
+
+def m_window(kind, w=BW):
+    b = B()
+    y0, y1, z0, z1 = {"ribbon": (.06, w - .06, .78, 2.3), "tall": (.3, w - .3, .35, 2.45),
+                      "small": (.55, 1.15, 1.2, 2.0)}.get(kind, (.22, w - .22, .82, 2.12))
+    wall_hole(b, w, FH, y0, y1, z0, z1)
+    if kind == "small":
+        sliding(b, y0, y1, z0, z1, panes=1)
+        b.quad((-.12, y0, z0), (-.12, y1, z0), (-.12, y1, z1), (-.12, y0, z1), "TK_GlassFrost")
+        roombox(b, y0, y1, z0, z1, .5, "TK_Curtain")
+        b.lathe([(.0, .1), (.085, .1), (.09, .02), (.09, 0)], "TK_Alu", (0, 1.55, 2.3), 16, "x")  # vent cowl
+        b.tube([(.05, 1.86, 0), (.05, 1.86, FH)], .035, "TK_Beige", 10, False)
+        for z in (.6, 2.1):
+            b.box((0, 1.81, z), (.06, 1.91, z + .03), "TK_Galv")
+        return b
+    sliding(b, y0, y1, z0, z1, panes=3 if kind == "ribbon" else 2, frame="TK_AluDark" if kind == "tall" else "TK_Alu")
+    b.box((-.03, y0 - .04, z0 - .05), (.05, y1 + .04, z0 - .005), "TK_Alu")  # drip sill
+    if kind == "curtain":
+        curtain(b, y0, y1, z0, z1)
+        roombox(b, y0, y1, z0, z1, .3, "TK_Curtain")
+    elif kind == "half":
+        curtain(b, y0, y0 + (y1 - y0) * .42, z0, z1)
+        roombox(b, y0 - .15, y1 + .15, .2, 2.6)
+    elif kind == "ribbon":
+        for i in range(9):  # part-lowered venetian blind
+            b.box((-.235, y0, z1 - .06 - i * .055), (-.215, y1, z1 - .045 - i * .055), "TK_White", 0)
+        roombox(b, 0, w, .1, 2.75, 4.)
+        b.box((-1.9, .5, 2.68), (-1.5, w - .5, 2.72), "TK_Room", 0)
+        b.box((-2.2, .2, .75), (-1.3, w - .4, .79), "TK_Inner", 0)
+        b.box((-1.8, .5, .8), (-1.76, 1.05, 1.15), "TK_Black", .003)
+    else:
+        roombox(b, 0, w, .1, 2.6)
+        b.box((-2.5, .3, .1), (-2.1, 1.1, 1.9), "TK_Inner", 0)
+    if kind == "grille":
+        for i in range(11):
+            y = y0 + (y1 - y0) * i / 10
+            b.box((.05, y - .006, z0 - .03), (.062, y + .006, z1 + .03), "TK_Alu", 0)
+        for z in (z0, z1):
+            b.box((0, y0 - .02, z - .015), (.064, y1 + .02, z + .015), "TK_Alu")
+    return b
+
+
+def m_balcony(kind, w=BW):
+    b = B()
+    wall_hole(b, w, FH, .15, w - .3, .12, 2.12)
+    sliding(b, .15, w - .3, .12, 2.12, mid=1.05 if kind == "bars" else None)
+    if kind == "panel":
+        curtain(b, .15, w - .3, .12, 2.12)
+        roombox(b, .15, w - .3, .12, 2.12, .3, "TK_Curtain")
+    else:
+        curtain(b, .15, .75, .12, 2.12)
+        roombox(b, 0, w, .1, 2.6)
+    b.box((0, 0, -.14), (1.05, w, .02), "TK_Concrete", .008)
+    b.box((1.0, 0, -.2), (1.08, w, -.1), "TK_Concrete", .008)
+    if kind == "panel":
+        b.box((.95, 0, 0), (1.05, w, 1.12), "TK_W_plaster", .008)
+        b.box((.92, 0, 1.12), (1.08, w, 1.17), "TK_Alu", .01)
+    elif kind == "frost":
+        for y in (.03, w / 2, w - .03):
+            b.box((.98, y - .02, 0), (1.03, y + .02, 1.1), "TK_Alu")
+        b.box((.97, 0, 1.1), (1.05, w, 1.15), "TK_Alu", .01)
+        for a, c in ((.05, w / 2 - .03), (w / 2 + .03, w - .05)):
+            b.box((.995, a, .1), (1.005, c, 1.02), "TK_GlassFrost", 0)
+    else:
+        for i in range(17):
+            y = w * (i + .5) / 17
+            b.box((.99, y - .009, .08), (1.01, y + .009, 1.1), "TK_AluDark", 0)
+        for z in (.06, 1.12):
+            b.box((.97, 0, z - .022), (1.03, w, z + .022), "TK_AluDark", .006)
+    b.tube([(.55, 0, 2.2), (.55, w, 2.2)], .016, "TK_Alu", 8, False)  # laundry pole
+    b.tube([(.08, w - .1, -.14), (.08, w - .1, FH - .14)], .038, "TK_Beige", 10, False)
+    return b
+
+
+# ---------------------------------------------------------------- shopfronts
+def goods_cell(rnd):
+    i, j = rnd.randrange(16), rnd.randrange(8)
+    return i / 16 + .003, j / 8 + .005, (i + 1) / 16 - .003, (j + 1) / 8 - .005
+
+
+def packs(b, rnd, x, y0, y1, z, d=.3, h=(.1, .24), lit=False, gap=.012):
+    """A shelf run of individually sized packets, bottles and cans facing +X."""
+    y, mat = y0, "TK_GoodsLit" if lit else "TK_Goods"
+    while y < y1 - .05:
+        w, hh, c = rnd.uniform(.05, .15), rnd.uniform(*h), goods_cell(rnd)
+        for _ in range(rnd.randint(1, 4)):
+            if y + w > y1:
+                break
+            if w < .085:
+                r = w * .46
+                b.lathe([(r, z), (r, z + hh * .8), (r * .5, z + hh * .93), (r * .5, z + hh)], mat, (x - r, y + r, 0), 10, uvrect=c)
+            else:
+                xx = x - rnd.uniform(0, .02)
+                b.box((xx - d, y, z), (xx - .001, y + w, z + hh), "TK_Inner", 0)
+                b.quad((xx, y, z), (xx, y + w, z), (xx, y + w, z + hh), (xx, y, z + hh), mat, c)
+            y += w + gap
+        y += .02
+
+
+def shelf_unit(b, rnd, x, y0, y1, z0=.1, n=5, dz=.36, d=.36, mat="TK_InnerWhite", **k):
+    b.box((x - d - .03, y0, 0), (x - d, y1, z0 + n * dz), mat, .003)
+    for y in (y0, y1):
+        b.box((x - d, y - .012, 0), (x, y + .012, z0 + n * dz), mat, .003)
+    for i in range(n):
+        z = z0 + i * dz
+        b.box((x - d, y0, z - .02), (x + .01, y1, z), mat, .003)
+        b.box((x + .01, y0, z - .028), (x + .016, y1, z + .008), "TK_White", 0)
+        packs(b, rnd, x - .02, y0 + .02, y1 - .02, z, d - .06, (.12, dz * .8), **k)
+
+
+def lantern(b, c, r=.17, h=.42, face="l0"):
+    n = 12
+    prof = [(r * (.55 + .45 * math.sin(math.pi * (.09 + .82 * i / n)) ** .6) + (.004 if i % 2 else 0), -h / 2 + h * i / n + c[2]) for i in range(n + 1)]
+    b.lathe(prof, "TK_Lantern", (c[0], c[1], 0), 28, uvrect=rects()[face])
+    for s in (-1, 1):
+        z = c[2] + s * h / 2
+        b.lathe([(r * .1, z - .02), (r * .62, z - .02), (r * .62, z + .02), (r * .1, z + .02)], "TK_Black", (c[0], c[1], 0), 20)
+    b.tube([(c[0], c[1], c[2] + h / 2), (c[0], c[1], c[2] + h / 2 + .16)], .005, "TK_Black", 6)
+
+
+def noren(b, y0, y1, ztop, face, x=.1, drop=.62):
+    R, n = rects()[face], 4
+    b.tube([(x, y0 - .08, ztop + .02), (x, y1 + .08, ztop + .02)], .014, "TK_WoodLight", 8)
+    w = (y1 - y0) / n
+    for i in range(n):
+        a, ph = y0 + i * w + .008, i * 1.7
+        u0, u1 = R[0] + (R[2] - R[0]) * i / n, R[0] + (R[2] - R[0]) * (i + 1) / n
+        b.grid(14, 8, lambda u, v: (x + (1 - v) * (.03 * math.sin(u * 7 + ph) + .025 * math.sin(ph)), a + u * (w - .016), ztop - drop + v * drop),
+               "TK_Noren", uv=(u0, R[1], u1, R[3]))
+
+
+def stool(b, x, y, top="TK_RedPaint"):
+    b.lathe([(.0, .66), (.15, .66), (.165, .69), (.16, .73), (.0, .74)], top, (x, y, 0), 20)
+    b.tube([(x, y, .02), (x, y, .66)], .022, "TK_Alu", 10)
+    b.lathe([(.17, 0), (.165, .02), (.02, .035)], "TK_Alu", (x, y, 0), 20)
+
+
+def fascia(b, w, z0, z1, face, d=.16, lit=True):
+    b.box((0, .06, z0), (d, w - .06, z1), "TK_AluDark", .008)
+    R = rects()[face]
+    cy, hw, x = w / 2, min(w / 2 - .1, (z1 - z0 - .06) * R[4] / 2), d + .004
+    hh = hw / R[4]
+    zc = (z0 + z1) / 2
+    b.quad((x, cy - hw, zc - hh), (x, cy + hw, zc - hh), (x, cy + hw, zc + hh), (x, cy - hw, zc + hh), "TK_Sign" if lit else "TK_Print", R)
+
+
+def poster(b, y, z, h, face, x=.012, mat="TK_Print"):
+    R = rects()[face]
+    w = h * R[4]
+    b.quad((x, y, z), (x, y + w, z), (x, y + w, z + h), (x, y, z + h), mat, R)
+
+
+def shop(kind, w, h, seed, sign):
+    """Ground-floor unit with a furnished 4.5 m deep interior."""
+    b, rnd = B(), random.Random(seed)
+    D, head = 4.5, min(2.45, h - .8)
+    lit = kind != "shutter"
+    b.box((-.25, 0, head + .12), (0, w, h), "TK_W_plaster", 0)
+    for y in (0, w - .12):
+        b.box((-.25, y, 0), (.02, y + .12, h), "TK_W_plaster", .006)
+    white = kind in ("drug", "flower")
+    inner = "TK_InnerWhite" if white else "TK_Inner"
+    if lit:
+        b.box((-D - .1, .1, 0), (-D, w - .1, h), inner, 0)
+        for y in (.08, w - .1):
+            b.box((-D, y, 0), (-.25, y + .02, h), inner, 0)
+        b.box((-D, .1, head + .35), (-.25, w - .1, head + .4), inner, 0)
+        b.box((-D, .1, -.02), (0, w - .1, .03), "TK_Paving2", 0)
+    tube = "TK_TubeCool" if white else "TK_TubeWarm"
+    rp = lambda: f"p{rnd.randrange(10)}"
+    if kind == "drug":
+        for i in range(int((w - .9) / 1.3) + 1):
+            y = .8 + i * 1.3
+            b.box((-D + .4, y - .06, head + .3), (-.5, y + .06, head + .345), tube, .004)
+        shelf_unit(b, rnd, -D + .45, .2, w - .2, n=6)
+        for y in (.15, w - .55):
+            shelf_unit(b, rnd, -.75, y, y + .4, n=5)
+        for x in (-1.35, -2.6):
+            shelf_unit(b, rnd, x, w * .3, w * .85, n=4, dz=.33)
+        for i in range(3):  # pavement dump bins under the eave
+            y = .25 + i * (w - .8) / 2.6
+            b.box((.15, y, .0), (.6, y + .62, .55), "TK_White", .01)
+            for q in range(3):
+                packs(b, rnd, .58 - q * .13, y + .03, y + .6, .55 + q * .02, .1, (.07, .16))
+        sliding(b, .14, w * .28, .04, head, -.12, "TK_Alu", 2)
+        for i in range(4):
+            poster(b, w * .3 + i * .5, 1.3 + (i % 2) * .3, .55, rp(), -.1)
+    elif kind in ("izakaya", "ramen", "bar"):
+        for i in range(3):
+            y = w * (i + .5) / 3
+            z = head + .12
+            b.lathe([(.02, z), (.13, z - .10), (.135, z - .12), (.12, z - .115), (.02, z - .02)], "TK_Black", (-1.4, y, 0), 20)
+            b.lathe([(.0, z - .13), (.05, z - .12), (.055, z - .09), (.02, z - .05)], "TK_LampWarm", (-1.4, y, 0), 14)
+            b.tube([(-1.4, y, z), (-1.4, y, head + .36)], .004, "TK_Black", 6)
+        b.box((-D + 1.0, .3, head + .28), (-D + 1.1, w - .3, head + .33), tube, .004)
+        b.box((-2.5, .25, 0), (-2.0, w - .5, 1.0), "TK_Wood", .01)
+        b.box((-2.6, .25, 1.0), (-1.9, w - .5, 1.05), "TK_WoodLight", .012)
+        for i in range(int((w - 1) / .62)):
+            stool(b, -1.6, .55 + i * .62)
+        shelf_unit(b, rnd, -D + .4, .3, w - .4, .95, 4, .36, .3, "TK_Wood")
+        packs(b, rnd, -2.15, .4, w - .7, 1.05, .1, (.09, .2))
+        for i in range(int((w - .6) / .24)):  # menu strips above the counter
+            poster(b, .3 + i * .24, head - .28, .3, rp(), -D + 1.05)
+        if kind == "izakaya":  # timber lattice doors either side of the noren
+            for i in range(int((w - .3) / .085)):
+                y = .16 + i * .085
+                if w * .36 < y < w * .64 or y > w - .16:
+                    continue
+                b.box((-.13, y, .5), (-.1, y + .024, head), "TK_Wood", .003)
+            for a, c in ((.14, w * .36), (w * .64, w - .14)):
+                b.box((-.14, a, .03), (-.09, c, .5), "TK_Wood", .006)
+                for z in (1.1, 1.75):
+                    b.box((-.135, a, z), (-.095, c, z + .035), "TK_Wood", .003)
+                b.quad((-.15, a, .5), (-.15, c, .5), (-.15, c, head), (-.15, a, head), "TK_GlassFrost")
+            noren(b, w * .36, w * .64, head - .02, "n1", .04, .7)
+        else:
+            sliding(b, .14, w * .6, .04, head, -.12, "TK_AluDark", 3, 1.0)
+            noren(b, w * .1, w * .72, head - .02, "n0" if kind == "ramen" else "n2", .05, .55)
+            b.box((-.14, w * .6, 0), (-.06, w - .12, head), "TK_Wood", .006)
+            for i in range(3):
+                poster(b, w * .63 + i * .32, 1.0, .5, rp(), -.05)
+        n = max(3, int(w / .75))
+        for i in range(n):
+            lantern(b, (.45, .45 + i * (w - .9) / (n - 1), head + .02), face={"izakaya": "l0", "bar": "l1"}.get(kind, "l3"))
+        b.box((.3, w - .75, 0), (.34, w - .3, .95), "TK_Wood", .008)  # menu board
+        poster(b, w - .72, .2, .56, f"p{rnd.randrange(0, 5) * 2 + 1}", .345)
+    elif kind in ("books", "cafe", "flower"):
+        for i in range(3):
+            y = w * (i + .5) / 3
+            b.box((-3.8, y - .05, head + .28), (-.6, y + .05, head + .34), tube, .004)
+        if kind == "books":
+            for x in (-.95, -2.3, -D + .4):
+                shelf_unit(b, rnd, x, .3 if x < -1 else w * .5, w - .3, n=6, dz=.33, mat="TK_Wood")
+        elif kind == "cafe":
+            for i in range(int(w / 1.3)):
+                y = .8 + i * 1.3
+                b.lathe([(.0, .72), (.33, .72), (.33, .75), (.0, .75)], "TK_WoodLight", (-1.1, y, 0), 24)
+                b.tube([(-1.1, y, 0), (-1.1, y, .72)], .025, "TK_Black", 8)
+                stool(b, -.6, y, "TK_Wood")
+                stool(b, -1.65, y, "TK_Wood")
+            shelf_unit(b, rnd, -D + .4, .4, w - .4, .95, 4, .36, .3, "TK_Wood")
+        else:
+            flowers(b, rnd, w)
+        sliding(b, .14, w * .3, .04, head, -.12, "TK_AluDark", 1, 1.0)
+        b.box((-.18, w * .3, 0), (-.02, w - .12, .45), "TK_Brick2", .006)
+        sliding(b, w * .3, w - .12, .45, head, -.12, "TK_AluDark", 2)
+        for i in range(2):
+            poster(b, w * .4 + i * .9, .9, .45, rp(), -.08)
+    elif kind == "shutter":
+        b.box((-.1, .12, 0), (-.07, w - .12, head + .12), "TK_Shutter", 0)
+        b.box((-.08, .12, 0), (-.03, w - .12, .07), "TK_Galv", .005)
+        b.box((-.15, .1, head - .1), (.14, w - .1, head + .2), "TK_Galv", .02)
+        for i in range(3):
+            poster(b, .5 + i * .42, 1.25 + rnd.uniform(-.1, .1), .45, rp(), -.066)
+    elif kind == "lobby":  # stair entrance to the tenants above
+        b.box((-.2, w * .5, 0), (-.02, w - .1, head + .15), "TK_W_mosaic", .006)
+        for i in range(12):
+            b.box((-.8 - i * .27, .12, 0), (-.5 - i * .27, w * .5, .19 * (i + 1)), "TK_Paving", .006)
+        b.tube([(-.4, .2, .95), (-3.6, .2, 3.2)], .02, "TK_Alu", 8)
+        b.box((-2.2, .12, head + .1), (-.4, .2, head + .16), "TK_TubeCool", .004)
+        for i in range(4):
+            for j in range(3):
+                y = w * .56 + j * .3
+                b.box((-.02, y, 1.0 + i * .17), (.01, y + .28, 1.155 + i * .17), "TK_Alu", .004)
+        poster(b, w * .62, 1.8, .75, "d1", .006, "TK_SignDim")
+    b.box((-.12, .1, -.01), (.1, w - .1, .035), "TK_Kerb", .008)
+    if kind in ("izakaya", "ramen", "bar", "flower", "books"):  # fabric awning
+        n, zt, dp = int(w * 6), head + .5, .95
+        b.grid(n, 1, lambda u, v: (.05 + dp * (1 - v), .1 + (w - .2) * u, zt - .33 * (1 - v)), "TK_Awning")
+        b.grid(n, 1, lambda u, v: (.05 + dp + .004 * math.sin(u * 40), .1 + (w - .2) * u, zt - .33 - .17 * (1 - v)), "TK_Awning")
+        for y in (.12, w / 2, w - .12):
+            b.tube([(.03, y, zt - .33), (.05 + dp, y, zt - .335)], .011, "TK_Alu", 6)
+        z0 = head + .52
+    else:  # flat eave with recessed downlights
+        b.box((0, 0, head + .13), (.85, w, head + .22), "TK_AluDark", .008)
+        n = max(2, int(w / 1.4))
+        for i in range(n if lit else 0):
+            b.lathe([(.0, head + .125), (.055, head + .1255), (.06, head + .13)], "TK_LampCool" if white else "TK_LampWarm", (.5, (i + .5) * w / n, 0), 14)
+        z0 = head + .24
+    if sign and h - z0 > .35:
+        fascia(b, w, z0, min(h - .04, z0 + .8), sign, lit=lit)
+    b.tube([(.05, w - .06, 0), (.05, w - .06, h)], .045, "TK_Beige", 10, False)
+    return b
+
+
+def flowers(b, rnd, w):
+    for _ in range(26):
+        x, y, r, hh = rnd.uniform(-1.8, .5), rnd.uniform(.3, w - .3), rnd.uniform(.08, .16), rnd.uniform(.2, .45)
+        b.lathe([(r * .75, 0), (r, hh), (r * .9, hh)], rnd.choice(["TK_White", "TK_Galv", "TK_Orange"]), (x, y, 0), 14)
+        for _ in range(16):
+            a, t = rnd.uniform(0, 6.28), rnd.uniform(.2, 1.)
+            p = Vector((x, y, hh))
+            q = p + Vector((math.cos(a) * t * .28, math.sin(a) * t * .28, rnd.uniform(.15, .5)))
+            s, mid = Vector((-math.sin(a), math.cos(a), 0)) * .035, p.lerp(q, .6) + Vector((0, 0, .06))
+            b.add([p, mid - s, q, mid + s], [(0, 1, 2, 3)], "TK_Leaf")
+            if t > .75:
+                b.lathe([(0, q.z - .03), (.04, q.z), (.03, q.z + .025), (0, q.z + .03)], rnd.choice(["TK_RedPaint", "TK_White", "TK_Tactile"]), (q.x, q.y, 0), 7)
+
+
+def blade(face, w=.72, t=.24, dim=False):
+    """Projecting illuminated sign: faces look up and down the street, bracket on the wall side."""
+    b, R = B(), rects()[face]
+    h, m = w / R[4], "TK_SignDim" if dim else "TK_Sign"
+    b.box((.22, -t / 2, 0), (.27 + w, t / 2, h + .05), "TK_AluDark", .012)
+    x0, x1, z0, z1, y = .245, .245 + w, .025, h + .025, t / 2 + .003
+    b.quad((x0, -y, z0), (x1, -y, z0), (x1, -y, z1), (x0, -y, z1), m, R)
+    b.quad((x1, y, z0), (x0, y, z0), (x0, y, z1), (x1, y, z1), m, R)
+    for z in (h * .15, h * .85):
+        b.box((0, -.03, z - .03), (.25, .03, z + .03), "TK_Galv")
+        b.box((-.01, -.09, z - .1), (.012, .09, z + .1), "TK_Galv")
+    b.tube([(.1, .02, h * .85), (.06, .05, h * .5), (.03, .06, h * .2)], .008, "TK_Rubber", 6)
+    return b, h
+
+
+def rooftop(b, rnd, w, d, z):
+    """Parapet, stair head, water tank and aerial (front face x=0, depth to -d)."""
+    for lo, hi in (((-.2, 0, z), (0, w, z + .9)), ((-d, 0, z), (-d + .2, w, z + .9)), ((-d, 0, z), (0, .2, z + .9)), ((-d, w - .2, z), (0, w, z + .9))):
+        b.box(lo, hi, "TK_W_plaster", 0)
+    b.box((-.26, -.03, z + .9), (.05, w + .03, z + .97), "TK_Alu", .01)
+    px, py = -d * .55, w * rnd.uniform(.25, .4)
+    b.box((px - 1.6, py - 1.2, z), (px + 1.0, py + 1.2, z + 2.4), "TK_W_plaster", .02)
+    if rnd.random() < .6:
+        cx, cy, q0 = -1.6, w * .72, z + 1.5
+        for sx in (-.7, .7):
+            for sy in (-.7, .7):
+                b.box((cx + sx - .04, cy + sy - .04, z), (cx + sx + .04, cy + sy + .04, q0), "TK_Galv")
+        prof = [(.0, q0), (.95, q0), (1., q0 + .05)]
+        for q in range(4):
+            u = q0 + .25 + q * .36
+            prof += [(1., u), (1.025, u + .02), (1.025, u + .06), (1., u + .08)]
+        b.lathe(prof + [(1., q0 + 1.6), (.9, q0 + 1.75), (.2, q0 + 1.95), (0, q0 + 1.97)], "TK_Beige", (cx, cy, 0), 28)
+    ax, ay = -rnd.uniform(1., 3.), w * .15
+    b.tube([(ax, ay, z), (ax, ay, z + 4.2)], .025, "TK_Galv", 6)
+    for i in range(7):
+        x = ax - .5 + i * .16
+        b.tube([(x, ay - .45 + i * .03, z + 3.8), (x, ay + .45 - i * .03, z + 3.8)], .007, "TK_Galv", 5)
+    b.tube([(ax - .6, ay, z + 3.8), (ax + .6, ay, z + 3.8)], .012, "TK_Galv", 5)
+
+
+MODS = {}
+
+
+def mod(kind):
+    if kind not in MODS:
+        MODS[kind] = (m_balcony(kind[4:]) if kind.startswith("bal_") else m_window(kind)).mesh("TK_mod_" + kind)
+    return MODS[kind]
+
+
+STYLES = {"office": ["ribbon"] * 4 + ["half"], "mansion": ["bal_panel", "bal_bars", "bal_frost"],
+          "zakkyo": ["window", "curtain", "half", "grille", "tall"], "old": ["grille", "curtain", "half", "small"]}
+SIGN_KIND = {"v00": "sign_crimson", "v01": "sign_warm", "v14": "sign_crimson", "v13": "sign_turquoise", "v05": "sign_turquoise", "v09": "sign_turquoise"}
+
+
+def rewall(o, wall):
+    for sl in o.material_slots:
+        if sl.material.name == "TK_W_plaster":
+            sl.link = "OBJECT"
+            sl.material = M(wall)
+
+
+def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", style="zakkyo", shops=(("izakaya", 1., "h00"),),
+             gf=3.7, blades=(), sides=(True, True), detail=True):
+    """One plot. at = ground point of the frontage's local origin; rot turns outward +X to the street.
+    shops = [(kind, width fraction, sign face)], blades = [(face, y, width)] stacked upward when they share y."""
+    T = Matrix.Translation(at) @ Matrix.Rotation(rot, 4, "Z")
+    P = lambda x, y, z: T @ Vector((x, y, z))
+    H = gf + floors * FH
+    y = 0.
+    for k, (kind, frac, sign) in enumerate(shops):
+        sw = w * frac
+        rewall(shop(kind, sw, gf, rnd.randrange(10 ** 6), sign).obj(f"TK_shop_{name}_{k}", coll, P(0, y, 0), rot), wall)
+        if kind not in ("shutter", "lobby"):
+            lamp(coll, f"shop_{name}_{k}", "shop", P(.1, y + sw / 2, 1.9), (sw * .8, 1.4), T.to_3x3() @ Vector((1, 0, -.75)))
+        y += sw
+    n, kinds = max(1, round(w / BW)), STYLES[style]
+    sy = w / (n * BW)
+    col_kind = [rnd.choice(kinds) for _ in range(n)]
+    for f in range(floors):
+        fk = rnd.choice(kinds)
+        for i in range(n):
+            kd = fk if style in ("office", "mansion") else (col_kind[i] if rnd.random() < .7 else rnd.choice(kinds))
+            if style == "zakkyo" and i == n - 1 and n > 2:
+                kd = "small"
+            inst(mod(kd), f"TK_w_{name}", coll, P(0, i * BW * sy, gf + f * FH), rot, (1, sy, 1), {0: wall})
+            if detail and rnd.random() < (.5 if style == "mansion" else .3):
+                bal = kd.startswith("bal_")
+                q = P(.38 if bal else .24, (i + .72) * BW * sy, gf + f * FH + (.03 if bal else .1))
+                place("exterior_aircon_unit", coll, q, rot + math.pi / 2, pick=[rnd.randrange(2)])
+    b = B()  # flanks, slab, back wall, string courses
+    for yy, t in ((0, .12), (w, -.12)):
+        b.box((-d, yy, 0), (-.2, yy + t, H), "TK_W_plaster", 0)
+    b.box((-d, .1, H - .1), (-.02, w - .1, H), "TK_W_plaster", 0)
+    b.box((-d, 0, 0), (-d + .1, w, H), "TK_W_plaster", 0)
+    for f in range(floors):
+        z = gf + f * FH
+        b.box((-.02, 0, z - .06), (.045, w, z + .06), "TK_W_plaster", .008)
+    rooftop(b, rnd, w, d, H)
+    b.tube([(.04, .1, 0), (.04, .1, H + .3)], .05, "TK_Beige", 10, False)
+    b.tube([(.04, .24, gf), (.04, .24, H - 1)], .018, "TK_Rubber", 6, False)
+    b.box((0, .3, gf - .5), (.16, .62, gf - .06), "TK_Beige", .012)
+    flank = "TK_W_plaster" if wall == "TK_W_tilebrown" else wall
+    rewall(b.obj(f"TK_body_{name}", coll, P(0, 0, 0), rot), flank)
+    for s in (0, 1):  # small windows, vents and risers on exposed flanks
+        r2 = rot + (math.pi / 2 if s else -math.pi / 2)
+        for f in range(floors if sides[s] else 0):
+            for i in range(int((d - 2) / 2.6)):
+                if rnd.random() < .55:
+                    x = -(i * 2.6 + 1.2)
+                    inst(mod("small"), f"TK_fw_{name}", coll, P(x, w + .012, gf + f * FH) if s else P(x - 2., -.012, gf + f * FH), r2, None, {0: flank})
+    top = {}
+    for face, yy, bw in blades:
+        z = top.get(yy, gf + .25)
+        s, h = blade(face, bw)
+        s.obj(f"TK_blade_{name}_{face}", coll, P(0, yy, z), rot)
+        lamp(coll, f"sign_{name}_{face}", SIGN_KIND.get(face, "sign_warm"), P(.22 + bw / 2, yy + (.2 if rot else -.2), z + h / 2), (bw, h), (0, -1, -.3))
+        top[yy] = z + h + .3
+    return H

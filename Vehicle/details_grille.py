@@ -8,8 +8,9 @@ from mathutils import Vector
 
 import details_util as u
 
-PROFILE = [(-.560, 1.036), (-.600, 1.020), (-.660, .992), (-.740, .950), (-.830, .8960), (-.875, .8660)]
-HALF = .462
+PROFILE = [(-.325, 1.0045), (-.400, .9810), (-.500, .9465), (-.600, .9080), (-.690, .8680), (-.760, .8320)]
+HALF = .468
+BOW = .70      # vents and slats bow forward towards the sides, which reads level from behind
 
 
 def smooth(a, b, x):
@@ -33,14 +34,14 @@ class Panel:
         g = itf.get("engine_panel", {}) if isinstance(itf.get("engine_panel"), dict) else {}
         self.P = [tuple(p) for p in g.get("profile", PROFILE)]
         self.half = g.get("half_width", HALF)
-        self.crown, self.sweep = g.get("crown", .15), g.get("sweep", .10)
+        self.crown, self.sweep = g.get("crown", .33), g.get("sweep", .0)
 
     def base(self, x, y):
-        return interp(self.P, y - self.sweep * x * x) - self.crown * x * x - .35 * max(0, abs(x) - .36) ** 2
+        return interp(self.P, y - self.sweep * x * x) - self.crown * x * x - 1.2 * max(0, abs(x) - .40) ** 2
 
     def recess(self, x, y):
         a = abs(x)
-        return .0155 * smooth(.064, .072, a) * (1 - smooth(.268, .284, a)) * (1 - smooth(-.682, -.655, y))
+        return .0155 * smooth(.066, .074, a) * (1 - smooth(.272, .288, a)) * (1 - smooth(-.432, -.402, y - BOW * x * x))
 
     def pt(self, x, y, h=0., floor=True):
         z = lambda a, b: self.base(a, b) - (self.recess(a, b) if floor else 0)
@@ -87,10 +88,10 @@ def engine_grille(ctx, skin, itf):
         out[n] = u.add(ctx, n, V, F, mat, smooth=smooth_)
         return out[n]
     # cover panel with thickness lip all round
-    xs = spaced(-S.half, S.half, .012, [s * v for s in (-1, 1) for v in (.064, .066, .068, .070, .072, .268, .272, .276, .280, .284)])
+    xs = spaced(-S.half, S.half, .012, [s * v for s in (-1, 1) for v in (.066, .068, .070, .072, .074, .272, .276, .280, .284, .288)])
     y0, y1 = S.P[-1][0], S.P[0][0]
     y0, y1 = min(y0, y1), max(y0, y1)
-    ys = spaced(y0, y1, .010, (-.655, -.660, -.665, -.670, -.676, -.682))
+    ys = spaced(y0, y1, .010, (-.402, -.407, -.412, -.417, -.422, -.427, -.432))
     V = [S.pt(x, y)[0] for y in ys for x in xs]
     nx = len(xs)
     F = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(len(ys) - 1) for i in range(nx - 1)]
@@ -99,10 +100,10 @@ def engine_grille(ctx, skin, itf):
     m.thickness, m.offset = .003, -1
     # honeycomb openings: dark backing plus lattice, sunk into each recess
     for s, side in ((-1, "L"), (1, "R")):
-        xc, w, yc, h = s * .171, .196, -.7225, .046
+        xc, w, yc, h = s * .1770, .196, -.5500, .066
 
         def f(a, b, d, xc=xc, yc=yc):
-            return S.pt(xc + a, yc + b, .0012 + d * .3)[0]
+            return S.pt(xc + a, yc + b + BOW * (xc + a) ** 2, .0012 + d * .3)[0]
         n = 24
         B = [f(-w/2 + w * i / n, -h/2 + h * j / 4, -.002) for j in range(5) for i in range(n + 1)]
         put(f"VentBack_{side}", B, [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(4) for i in range(n)], "UnderbodyBlack", 180)
@@ -113,15 +114,15 @@ def engine_grille(ctx, skin, itf):
         rings = []
         for ins, lift in ((0, -.001), (0, .0022), (.0008, .0030), (.0030, .0030), (.0037, .0022), (.0037, -.001)):
             k = [(x * (1 - 2 * ins / (w + .006)), y * (1 - 2 * ins / (h + .006))) for x, y in O]
-            rings.append([S.pt(xc + x, yc + y, lift)[0] for x, y in k])
+            rings.append([S.pt(xc + x, yc + y + BOW * (xc + x) ** 2, lift)[0] for x, y in k])
         V, F = u.loft(rings)
         put(f"VentFrame_{side}", V, F, "PlasticBlack", 50)
     # slats
-    for i, x in enumerate((-.2070, -.1310, .1310, .2070)):
+    for i, x in enumerate((-.2190, -.1410, .1410, .2190)):
         path, N, P = [], [], []
         for k in range(41):
             t = k / 40
-            y = -.664 - (.866 - .664) * t
+            y = -.450 + BOW * x * x - .300 * t
             p, _ = S.pt(x, y, 0, False)
             n = S.pt(x, y, 0, False)[1]
             hh = .0062 * min(1, (min(t, 1 - t) / .035) ** .5 if 0 < t < 1 else 0)
@@ -139,14 +140,14 @@ def engine_grille(ctx, skin, itf):
         for ins, lift in prof:
             rings.append([S.pt(x * (1 - ins / half), cy + (y - cy) * (1 - 2 * ins / abs(yb - ya)), lift, False)[0] for x, y in O])
         return u.loft(rings, caps=(False, close))
-    V, F = tub(.0620, -.645, -.872, .012, [(-.004, -.004), (0, .0045), (.0012, .0070), (.0035, .0082), (.0100, .0082), (.0125, .0074), (.0135, .0055), (.0135, -.006)], True)
+    V, F = tub(.0640, -.378, -.752, .014, [(-.004, -.004), (0, .0045), (.0012, .0070), (.0035, .0082), (.0100, .0082), (.0125, .0074), (.0135, .0055), (.0135, -.006)], True)
     put("LampHousing", V, F, "PlasticBlack", 60)
     for s, side in ((-1, "L"), (1, "R")):
-        for nm, wd, ht, mat, rib in (("Reflector", .0135, .0035, "Chrome", 0.), ("Lens", .0195, .0125, "GlassLamp", .0007)):
+        for nm, wd, ht, mat, rib in (("Reflector", .0135, .0035, "ExhaustTip", 0.), ("Lens", .0195, .0125, "GlassLamp", .0007)):
             path, N, P = [], [], []
             for k in range(49):
                 t = k / 48
-                y = -.6590 - .2000 * t
+                y = -.3960 - .2850 * t
                 p, n = S.pt(s * .0252, y, 0, False)
                 e = min(1, min(t, 1 - t) / .06)
                 e = math.sqrt(max(0, 1 - (1 - e) ** 2))
@@ -164,17 +165,17 @@ def engine_grille(ctx, skin, itf):
         path, N, P = [], [], []
         for k in range(21):
             t = k / 20
-            y = -.700 - .074 * t
-            p, n = S.pt(s * .392, y, 0, False)
+            y = -.428 - .104 * t
+            p, n = S.pt(s * .402, y, 0, False)
             path.append(p)
             N.append(n)
-            hh = .0030 + .0035 * smooth(0, .12, t) * (1 - smooth(.88, 1, t)) + (.0006 if .15 < t < .5 and k % 2 else 0) + .003 * smooth(.45, .30, t)
+            hh = .0030 + .0035 * smooth(0, .3, t) * (1 - smooth(.7, 1, t)) + .003 * smooth(.45, .30, t)
             w = .0085
-            P.append([(-w, -.003), (w, -.003), (w, hh - .0012), (w - .0012, hh), (-w + .0012, hh), (-w, hh - .0012)])
+            P.append([(-w, -.003), (w, -.003), (w, hh - .0022), (w * .86, hh - .0009), (w * .5, hh), (-w * .5, hh), (-w * .86, hh - .0009), (-w, hh - .0022)])
         V, F = u.sweep(P, path, N)
         put(f"Latch_{side}", V, F, "LampRedOff", 30)
-        O = [(s * .388 + x, -.782 + y) for x, y in u.rounded_rect(.112, .150, .012, 8)]
-        rings = [[S.pt(s * .388 + (x - s * .388) * k, -.782 + (y + .782) * k, .0003, False)[0] for x, y in O] for k in (1, 1 - .0022 / .06)]
+        O = [(s * .392 + x, -.560 + y) for x, y in u.resample(u.rounded_rect(.118, .190, .012, 8), .006)]
+        rings = [[S.pt(s * .392 + (x - s * .392) * k, -.560 + (y + .560) * k, .0009, False)[0] for x, y in O] for k in (1, 1 - .0022 / .06)]
         V, F = u.loft(rings)
         put(f"HatchLine_{side}", V, F, "UnderbodyBlack", 180)
     # honeycomb closing the well between the cover and the ducktail

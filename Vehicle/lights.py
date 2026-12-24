@@ -66,6 +66,12 @@ class HeadSurface:
             o = np.argsort(a)
             self.R = np.interp(th, a[o], np.hypot(u, v)[o], period=2 * math.pi)
             self.res = 0 * th
+        # Low-pass both rim functions: a sampled outline must not ripple the lens highlight
+        def lp(q, k):
+            F = np.fft.rfft(q)
+            F[k + 1:] = 0
+            return np.fft.irfft(F, len(q))
+        self.R, self.res = lp(self.R, 6), lp(self.res, 4)
         self.th = th
         self.bulge = HEAD["bulge"]
         self.a, self.b = self.R[[0, 72]].mean(), self.R[[36, 108]].mean()
@@ -107,13 +113,14 @@ class HeadSurface:
 
 # Module openings in the bezel, front view metres from the projector centre
 PROJ_C = (0.0, 0.007)
+MOD = (1.20, 1.06)  # opening scale solved against direkte_front
 _m = lambda *c: [(x / 1000, y / 1000, r / 1000) for x, y, r in c]
 MODULES = {
-    "DRL_UO": _m((33, 21, 2.5), (47, 13, 3), (64, 17, 3), (61, 47, 5), (52, 45, 5)),
-    "DRL_LO": _m((33, -20, 2.5), (47, -13, 3), (65, -13, 3), (62, -36, 5), (50, -38, 5)),
+    "DRL_UO": _m((32, 27, 2.5), (40, 19.5, 3), (71, 20.5, 4), (75, 34, 6), (62, 51, 4), (55, 48, 5)),
+    "DRL_LO": _m((33, -25, 2.5), (45, -15.5, 3), (73, -16.5, 4), (74, -31, 6), (62, -40, 4), (52, -38, 5)),
     "TOP": _m((-23, 36, 4), (23, 36, 4), (35, 56, 5), (32, 61, 3), (-32, 61, 3), (-35, 56, 5)),
     "LOW": _m((-29, -53, 5), (29, -53, 5), (20, -38, 4), (-20, -38, 4)),
-    "PROJ": _m((-37, -29, 17), (37, -29, 17), (37, 30, 17), (-37, 30, 17)),
+    "PROJ": _m((-35, -33, 21), (35, -33, 21), (35, 33, 21), (-35, 33, 21)),
 }
 for _k in ("UO", "LO"):
     MODULES["DRL_" + _k[0] + "I"] = [(-x, y, r) for x, y, r in MODULES["DRL_" + _k]][::-1]
@@ -126,7 +133,7 @@ def build_headlamp(ctx, S, side, M, out):
     C = np.array([PROJ_C[0], PROJ_C[1]]) * (kx, kz)
 
     def corners(name):
-        return [(x * kx + C[0], y * kz + C[1], r) for x, y, r in MODULES[name]]
+        return [(x * kx * MOD[0] + C[0], y * kz * MOD[1] + C[1], r * MOD[0]) for x, y, r in MODULES[name]]
 
     def depth(uv):
         """Bezel depth behind the lens: bowl walls at the rim, upright module plane, ribbed floor running forward."""
@@ -279,19 +286,22 @@ def build_headlamp(ctx, S, side, M, out):
     add("Barrel", m, [M["bezel"], M["trim"]], smooth=35)
 
     m = g.Mesh()
-    edge = g.fillet(pc, -.0068, 10)
-    ks = np.sin(np.linspace(math.pi / 2, 0.02, 18))
-    dome = [fr(C + (edge - C) * k, .0045 + .0135 * (1 - k ** 2) ** .85) for k in ks]
-    back = [fr(C + (edge - C) * k, -.0035 - .004 * (1 - k * k)) for k in ks[::-1]]
-    m.grid(np.array(dome + back), cv=True)
-    m.cap(dome[-1])
+    # Aspheric lens: sag depends only on the distance from the axis; the barrel crops it to its flat-sided outline
+    edge = g.fillet(pc, -.0066, 10)
+    sag = lambda q: (np.sum((q - C) ** 2, 1) / (2 * .052) * (1 + np.sum((q - C) ** 2, 1) / (4 * .052 ** 2)))
+    ks = np.linspace(1, 0, 25)[:-1] ** .8
+    lay = [C + (edge - C) * k for k in ks]
+    front = [fr(q, .0200 - sag(q)) for q in lay]
+    back = [fr(q, -.0060 + 0 * q[:, 0]) for q in lay[::-1]]
+    m.grid(np.array(front + back), cv=True)
+    m.cap(front[-1])
     m.cap(back[0], 0, True)
-    m.grid(np.array([back[-1], dome[0]]), cv=True)
+    m.grid(np.array([back[-1], front[0]]), cv=True)
     add("Projector", m, M["optic"], smooth=50)
 
     m = g.Mesh()
-    bowl = g.fillet(pc, -.0100, 10)
-    m.grid(np.array([fr(C + (bowl - C) * k, -.012 - .034 * math.sqrt(max(0, 1 - k ** 2))) for k in np.linspace(1, .05, 12)]), 0, cv=True)
+    bowl = g.fillet(pc, -.0082, 10)
+    m.grid(np.array([fr(q, -.052 + np.minimum(np.sum((q - C) ** 2, 1) / .040, .040)) for q in (C + (bowl - C) * k for k in np.linspace(1, .04, 24))]), 0, cv=True)
     add("ProjBowl", m, M["reflector"], smooth=60)
     m = g.Mesh()
     for row, zz in enumerate((-.0075, .0045)):
@@ -299,7 +309,7 @@ def build_headlamp(ctx, S, side, M, out):
             x = (i - 2.5) * .0058
             q = [(C[0] + x - .0022, C[1] + zz - .0022, .0004), (C[0] + x + .0022, C[1] + zz - .0022, .0004),
                  (C[0] + x + .0022, C[1] + zz + .0022, .0004), (C[0] + x - .0022, C[1] + zz + .0022, .0004)]
-            g.extrude(m, q, [], lambda p, h: fr(p, h - .034), .004, bevel=.0003, seg=2, bseg=2)
+            g.extrude(m, q, [], lambda p, h: fr(p, h - .046), .004, bevel=.0003, seg=2, bseg=2)
     add("LowBeam", m, M["low_beam"])
 
     # Ribbed light curtain on the bezel floor: staggered capsules fanning outward
@@ -391,6 +401,8 @@ class Bar:
         self.yf = lambda x: np.interp(x, k[:, 0], k[:, 1])
         self.top = lambda x: np.interp(np.abs(x), *top.T)
         self.bot = lambda x: np.interp(np.abs(x), *bot.T)
+        # LED line centre: 19 mm under the lid edge, following it more gently outboard
+        self.line = lambda x: float(self.top(0.0)) - .0190 + (self.top(x) - self.top(0.0)) * .62
 
     def n(self, x):
         x = np.asarray(x, float)
@@ -442,7 +454,7 @@ def build_bar(ctx, B, M, out):
     zt, zb = B.top(xf), B.bot(xf)
     side = g.smoothstep(.429, .433, abs(xf))
     h = zt - zb
-    shelf = np.minimum(.7355, zb + h * .62)
+    shelf = np.minimum(.7405, zb + h * .66)
     pinch = g.smoothstep(tip + .004, tip - .06, abs(xf))
     D = lambda c, s: (c * (1 - side) + s * side) * np.maximum(pinch, .12)
     rows = [(zt + .006, D(.004, .006)), (zt + .0004, D(.0006, .001)), (zt - .0004, D(.0012, .002)), (zt - .0012, D(.034, .040)),
@@ -457,12 +469,11 @@ def build_bar(ctx, B, M, out):
     # Continuous LED light guide: two diffusing bands with a fine groove, tapering at both ends
     xe = min(.716, tip - .11)
     xs = np.linspace(-xe, xe, 420)
-    zc = .7472 + (B.top(xs) - B.top(0.0)) * .72
-    zc = zc - .0
+    zc = B.line(xs)
     path = B.R(xs, zc, .0125)
     fade = np.clip((xe - abs(xs)) / .035, 0, 1)
     sc = .42 + .58 * np.sin(fade * math.pi / 2)
-    hw = .0063
+    hw = .0071
     sec = [(-hw, -.0080), (hw, -.0080), (hw, .0012), (hw - .0007, .0026), (hw - .0020, .0034), (.0014, .0040), (.0004, .0036),
            (.0002, .0014), (-.0006, .0014), (-.0008, .0036), (-.0018, .0040), (-hw + .0018, .0034), (-hw + .0006, .0026), (-hw, .0012)]
     mats = [1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1]
@@ -473,14 +484,14 @@ def build_bar(ctx, B, M, out):
     # Third function: narrow ribbed brake segments directly below the line, flanking centre
     m = g.Mesh()
     xs = np.linspace(-xe + .01, xe - .01, 360)
-    zz = .7376 + (B.top(xs) - B.top(0.0)) * .78
+    zz = B.line(xs) - .0106
     g.tube(m, B.R(xs, zz, .0150), B.n(xs), g.rrect(.0036, .006, .0010, 3))
     add("LineBrake", m, M["brake_line"], smooth=50)
 
     # Outer lenses: centre strip and the two clusters, split at the real joint
     m = g.Mesh()
     xs = np.linspace(-X_JOINT + .0015, X_JOINT - .0015, 180)
-    _slab(m, B, xs, .7350 + 0 * xs, B.top(xs) - .0022, .0006, .0028)
+    _slab(m, B, xs, .7402 + 0 * xs, B.top(xs) - .0022, .0006, .0028)
     add("LensCentre", m, M["lens"], smooth=60)
     for s, tag in ((1, "R"), (-1, "L")):
         m = g.Mesh()
@@ -492,7 +503,7 @@ def build_bar(ctx, B, M, out):
 
     # PORSCHE wordmark: deep satin-black extrusions standing off the fascia
     m = g.Mesh()
-    pitch, zl = .0826, .7185
+    pitch, zl = .0826, .7205
     for i, ch in enumerate("PORSCHE"):
         xc = (i - 3) * pitch - .0004
         c = B.R(xc, zl, 0.0)
@@ -549,9 +560,9 @@ def build_cluster(ctx, B, M, tag, s, add):
     m = g.Mesh()
     xe = min(.716, B.tip - .11)
     x = np.linspace(xe + .0008, xe + .020, 24)
-    z = .7472 + (B.top(x) - B.top(0.0)) * .72
+    z = B.line(x)
     sc = np.interp(x, [x[0], x[-1]], [.42, .25])
-    g.tube(m, B.R(x, z, .0125), B.n(x), g.rrect(.0126, .010, .003, 4), sc)
+    g.tube(m, B.R(x, z, .0125), B.n(x), g.rrect(.0142, .010, .003, 4), sc)
     add("LineEnd_" + tag, m, M["optic"], mirror=mir, smooth=50)
 
 
@@ -603,12 +614,14 @@ def _lens_slab(m, P, N, thick, crown=0.0, mat=0):
         m.grid(np.array([a, b]), mat)
 
 
+# Triangulated from direct_back + direct_side + 3-4tel_Heck, and direkte_front + direct_side
 FOG_DEFAULT = (
-    [(.748, -.708, .3775), (.735, -.738, .3785), (.705, -.785, .3815), (.665, -.840, .3860), (.62, -.888, .3905), (.578, -.922, .3950)],
-    [(.746, -.710, .3830), (.733, -.741, .3965), (.703, -.788, .4120), (.665, -.843, .4215), (.62, -.891, .4280), (.590, -.915, .4310)])
+    [(.770, -.711, .3800), (.735, -.760, .3815), (.69, -.818, .3850), (.64, -.868, .3895), (.600, -.905, .3945), (.570, -.926, .3985)],
+    [(.769, -.713, .3850), (.752, -.744, .4040), (.7316, -.7733, .4150), (.69, -.822, .4215), (.64, -.872, .4260), (.60, -.909, .4295),
+     (.562, -.9305, .4313)])
 FLB_DEFAULT = (
-    [(.706, 3.283, .4180), (.66, 3.317, .4155), (.61, 3.345, .4115), (.56, 3.367, .4070), (.510, 3.385, .4030)],
-    [(.706, 3.280, .4365), (.66, 3.314, .4340), (.61, 3.342, .4295), (.56, 3.364, .4245), (.524, 3.379, .4205)])
+    [(.710, 3.2755, .4060), (.66, 3.312, .4055), (.61, 3.345, .4050), (.56, 3.374, .4040), (.516, 3.396, .4032)],
+    [(.696, 3.282, .4334), (.65, 3.316, .4325), (.60, 3.349, .4300), (.56, 3.374, .4275), (.530, 3.390, .4244)])
 
 
 def build_fog(ctx, outline, M, side, add):
@@ -684,55 +697,29 @@ def build_front_lower(ctx, outline, M, side, add):
     add("FrontBarTub_" + side, m, M["gloss"], mirror=mir, smooth=30)
 
 
-def build_high_stop(ctx, spec, M, add):
-    """Twin vertical stop lamp blocks in the engine grille."""
-    c = Vector(spec.get("center", (0, -.500, .905)))
-    n = Vector(spec.get("normal", (0, -.74, .67))).normalized()
-    ex = Vector((1, 0, 0))
-    ey = n.cross(ex).normalized()
-    if ey.z < 0:
-        ey = -ey
-    A = lambda p, h: np.asarray(c) + np.outer(np.asarray(p)[:, 0], ex) + np.outer(np.asarray(p)[:, 1], ey) + np.outer(np.broadcast_to(h, len(p)), n)
-    lens, led, tub, dark = g.Mesh(), g.Mesh(), g.Mesh(), g.Mesh()
-    ys = np.linspace(-.066, .066, 60)
+# Engine-lid lamp: housing, reflector and ribbed lens belong to the details part; these LED guides sit between them.
+LID = [(-.560, 1.036), (-.600, 1.020), (-.660, .992), (-.740, .950), (-.830, .8960), (-.875, .8660)]
+
+
+def build_high_stop(ctx, I, M, add):
+    """Twin rib guides under each clear bulge of the grille lamp, lit over the clear upper two thirds."""
+    ep = I.get("engine_panel")
+    prof = np.array(ep.get("profile", LID) if isinstance(ep, dict) else LID, float)
+    prof = prof[np.argsort(prof[:, 0])]
+    z = np.poly1d(np.polyfit(prof[:, 0], prof[:, 1], 3))
+    y = np.linspace(-.6680, -.7900, 40)
+    n = np.c_[0 * y, -np.polyder(z)(y), 1 + 0 * y]
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    m = g.Mesh()
     for s in (-1, 1):
-        x0 = s * .0297
-        w = .0145
-        th = np.linspace(0, math.pi, 21)
-        # half-round lobe, end rolled over at the crown
-        def lobe(r, inset):
-            G = []
-            for y in ys:
-                e = min(1.0, (.066 - y) / .012)
-                q = math.sqrt(max(1 - (1 - e) ** 2, .0025))
-                G.append(A(np.c_[x0 + r * np.cos(th), np.full(21, y - inset * (y > 0))], (r * .95 * q - .004 * (1 - q)) * np.sin(th) ** .8 + .001))
-            return np.array(G)
-        fo, fi = lobe(w, 0), lobe(w - .0024, .0024)
-        k = 21
-        for G_, mm in ((slice(0, k + 1), dark), (slice(k, 60), lens)):
-            mm.grid(fo[G_])
-            mm.grid(fi[G_], flip=True)
-            for e in (0, -1):
-                a, b = fo[G_], fi[G_]
-                mm.grid(np.array([a[e], b[e]]))
-                mm.grid(np.array([a[:, e], b[:, e]]))
-        # LED column with twin rib guides
-        for dx in (-.0036, .0036):
-            p = A(np.c_[np.full(30, x0 + dx), np.linspace(-.014, .055, 30)], .0035)
-            g.tube(led, p, np.tile(n, (30, 1)), g.rrect(.0050, .0050, .0014, 4))
-        g.extrude(tub, [(x0 - .0135, -.066, .002), (x0 + .0135, -.066, .002), (x0 + .0135, .060, .008), (x0 - .0135, .060, .008)], [], A, .010, back=True)
-    g.extrude(dark, [(-.0145, -.064, .001), (.0145, -.064, .001), (.0145, -.022, .001), (-.0145, -.022, .001)], [], lambda p, h: A(p, h + .003), .006)
-    mid = g.Mesh()
-    g.extrude(mid, [(-.0145, -.0215, .001), (.0145, -.0215, .001), (.0145, .054, .003), (-.0145, .054, .003)], [], lambda p, h: A(p, h + .0025), .005)
-    add("HighStopLens", lens, M["lens"], smooth=50)
-    add("HighStopLED", led, M["high_stop"], smooth=50)
-    add("HighStopTub", tub, M["reflector_dark"], smooth=35)
-    add("HighStopMirror", mid, M["reflector"], smooth=35)
-    add("HighStopBase", dark, M["gloss"], smooth=50)
+        for dx in (-.0052, .0052):
+            p = np.c_[np.full(40, s * .0252 + dx), y, z(y) - .15 * .0252 ** 2] + n * .0072
+            g.tube(m, p, n, g.rrect(.0052, .0042, .0014, 4))
+    add("HighStopLED", m, M["high_stop"], smooth=50)
 
 
 def build_plate(ctx, spec, M, add):
-    c = np.array(spec.get("center", (0, -.945, .517)), float)
+    c = np.array(spec.get("center", (0, -1.010, .5405)), float)
     for s, tag in ((1, "R"), (-1, "L")):
         A = lambda p, h: np.c_[s * .118 + np.asarray(p)[:, 0], c[1] + np.asarray(p)[:, 1], np.full(len(p), c[2]) - h]
         r = lambda w, d, q: [(-w, -d, q), (w, -d, q), (w, d, q), (-w, d, q)]
@@ -772,8 +759,12 @@ def build(ctx):
         build_fog(ctx, _pick(I, "rear_reflector_outline_R"), M, side, add)
         build_front_lower(ctx, _pick(I, "front_lower_lamp_outline_R"), M, side, add)
     build_bar(ctx, B, M, out)
-    build_high_stop(ctx, I.get("high_stop") or {}, M, add)
-    build_plate(ctx, I.get("plate_lamp") or {}, M, add)
+    build_high_stop(ctx, I, M, add)
+    spec = dict(I.get("plate_lamp") or {})
+    if "center" not in spec and "plate_recess" in I:
+        q = I["plate_recess"]
+        spec["center"] = (0, q["plate_center"][1] - .012, q["z_top"] - .0045)
+    build_plate(ctx, spec, M, add)
     set_state(running=1, brake=0, high_stop=0, indicator_l=0, indicator_r=0, plate=1, head=0)
     return out
 

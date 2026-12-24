@@ -10,7 +10,7 @@ import bpy
 from materials_nodes import G, SH, build_residue, build_twill, set_residue  # noqa: F401
 
 SILVER = (0.552, 0.638, 0.708)  # sRGB #C4D1DB
-LAMP_ON = {"LampRed": 7.0, "LampRedOff": 0.0, "LampWhite": 10.0, "LampAmber": 0.0}
+LAMP_ON = {"LampRed": 2.4, "LampRedOff": 0.0, "LampWhite": 10.0, "LampAmber": 0.0}
 MATERIALS = {}
 
 
@@ -50,14 +50,14 @@ def Paint(g):
     near = g.near(0.7, 3.5)
     # Two flake populations. Each Voronoi cell is one flake with its own lean and brightness.
     lean, spark = None, 1.0
-    for sc, amt in ((2600.0, 0.34), (5200.0, 0.26)):
+    for sc, amt in ((3600.0, 0.30), (7000.0, 0.24)):
         c = g.node("TexVoronoi", {"Vector": g.co, "Scale": sc}, out=1)
         v = g.scale(g.v("SUBTRACT", c, (0.5, 0.5, 0.5)), amt)
         lean = v if lean is None else g.v("ADD", lean, v)
         spark = g.sep(c)[1]
     n = g.norm(g.v("ADD", g.n, g.scale(lean, near)))
     dens = g.noise(2.2, 4.0, 0.55)
-    fl = g.lerp(1.0, g.lerp(0.80, 1.16, spark), near)
+    fl = g.lerp(1.0, g.lerp(0.86, 1.12, spark), near)
     # Flop: flakes lie flat, so the base darkens and cools as the view moves off the normal.
     flop = g.m("POWER", g.one_minus(g.facing), 2.2)
     col = g.mix(SILVER, (0.405, 0.480, 0.555), flop)
@@ -277,7 +277,7 @@ def _glass(g, front, back, f_scale=1.0, inner=0.0, rough=0.0):
 
 @material((0.03, 0.035, 0.04), 0.0, 0.02)
 def GlassTint(g):
-    return _glass(g, (0.150, 0.162, 0.170), (0.62, 0.64, 0.65), inner=0.32)
+    return _glass(g, (0.225, 0.238, 0.246), (0.64, 0.655, 0.665), inner=0.32)
 
 
 @material((0.6, 0.62, 0.62), 0.0, 0.02)
@@ -308,12 +308,12 @@ def _lamp(g, name, body, glow, trans=0.0):
 
 @material((0.8, 0.02, 0.01), 0.0, 0.2)
 def LampRed(g):
-    return _lamp(g, "LampRed", (0.20, 0.004, 0.003), (1.0, 0.018, 0.006))
+    return _lamp(g, "LampRed", (0.20, 0.004, 0.003), (1.0, 0.006, 0.002))
 
 
 @material((0.12, 0.005, 0.005), 0.0, 0.2)
 def LampRedOff(g):
-    return _lamp(g, "LampRedOff", (0.115, 0.0035, 0.003), (1.0, 0.018, 0.006))
+    return _lamp(g, "LampRedOff", (0.115, 0.0035, 0.003), (1.0, 0.006, 0.002))
 
 
 @material((0.9, 0.93, 1.0), 0.0, 0.2)

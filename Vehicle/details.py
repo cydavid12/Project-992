@@ -15,9 +15,9 @@ Y, Z = Vector((0, 1, 0)), Vector((0, 0, 1))
 
 
 # --- graphics ------------------------------------------------------------------------------------------------
-def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", grid=.014, edge=.009, lift=.0003):
+def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", grid=.014, edge=.009, lift=.0003, cuts=()):
     """Wrap flat art on the body. place(u, v) gives a ray origin outside the body, fallback(o) a surface point."""
-    uv, tris = u.triangulate(polys, grid, edge)
+    uv, tris = u.triangulate(polys, grid, edge, cuts)
     d = Vector(direction).normalized()
     P, N, depth = [], [], []
     for a, b in uv:
@@ -33,7 +33,7 @@ def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", 
     for t in tris:
         q = [depth[i] for i in t]
         span = max((Vector(uv[t[i]]) - Vector(uv[t[i - 1]])).length for i in range(3))
-        if max(q) - min(q) < max(.0015, 1.2 * span) and min(N[i].dot(-d) for i in t) > .25:
+        if max(q) - min(q) < max(.0025, 1.2 * span) and min(N[i].dot(-d) for i in t) > .25:
             keep.append(t)
     e1, e2 = P[keep[0][1]] - P[keep[0][0]], P[keep[0][2]] - P[keep[0][0]]
     if e1.cross(e2).dot(d) > 0:
@@ -43,10 +43,15 @@ def decal(ctx, skin, name, polys, place, direction, fallback, mat="DecalBlack", 
     return ob
 
 
-def side_graphics(ctx, skin):
+def side_graphics(ctx, skin, itf):
     """Art origin is direct_side px (2000, 1425): y=1.207, z=0.325 on the door skin."""
     out = {}
+    line = [(p[1], p[2]) for p in (itf.get("door") or {}).get("rear_line_R", [])]
     for s, side in ((-1, "L"), (1, "R")):
+        # the film is slit along the door shut line
+        art = [(1.207 - y if s < 0 else ART_SPAN - 1.207 + y, z - .3245) for y, z in line if z < .52]
+        cuts = [u.strip(art, .0021)] if len(art) > 2 else []
+
         # On the left the text runs nose to tail, on the right tail to nose, so it reads correctly on both.
         def place(a, b, s=s):
             # The right-hand layout is the same art; its band is centred on the same door span.
@@ -56,7 +61,7 @@ def side_graphics(ctx, skin):
         def flat(o, s=s):
             return Vector((s * .90, o.y, o.z)), Vector((s, 0, 0))
         n = f"P992_Details_SideGraphic_{side}"
-        out[n] = decal(ctx, skin, n, gfx.SIDE, place, (-s, 0, 0), flat)
+        out[n] = decal(ctx, skin, n, gfx.SIDE, place, (-s, 0, 0), flat, cuts=cuts)
     return out
 
 
@@ -64,23 +69,23 @@ ART_SPAN = min(p[0] for r in gfx.SIDE for p in r[0]) + max(p[0] for r in gfx.SID
 
 
 def rear_badge(ctx, skin, itf):
-    z0, k = itf.get("rear_badge_z", .712), .2075
+    z0, k = itf.get("rear_badge_z", .676), .2075
 
     def place(a, b):
         return Vector((a * k, -1.6, z0 + b * k))
     n = "P992_Details_RearBadge"
     art = [[[(x, y) for x, y in r] for r in p] for p in gfx.BADGE]
-    return {n: decal(ctx, skin, n, art, place, (0, 1, 0), lambda o: (Vector((o.x, -1.0, o.z)), Vector((0, -1, 0))),
+    return {n: decal(ctx, skin, n, art, place, (0, 1, 0), lambda o: (Vector((o.x, -.93, o.z)), Vector((0, -1, 0))),
                      grid=.05, edge=.02, lift=.0004)}
 
 
 # --- plate ---------------------------------------------------------------------------------------------------
 def plate(ctx, skin, itf):
-    z, w, h = itf.get("plate_z", .475), .520, .112
+    z, w, h = itf.get("plate_z", .464), .520, .112
     hits = [skin.ray((x, -1.8, z + dz), Y) for x in (-.2, 0, .2) for dz in (-.045, .045)]
     lo = [p.y for (p, _), i in zip(hits, range(6)) if p and i % 2 == 0]
     hi = [p.y for (p, _), i in zip(hits, range(6)) if p and i % 2 == 1]
-    ylo, yhi = (min(lo), min(hi)) if lo and hi else (-1.012, -1.004)
+    ylo, yhi = (min(lo), min(hi)) if lo and hi else (-1.002, -.994)
     up = Vector((0, max(-.35, min(.35, (yhi - ylo) / .09)), 1))
     M = u.frame((0, (ylo + yhi) / 2 - .0065, z), (1, 0, 0), up)   # local Z points rearwards
     out = {}
@@ -125,7 +130,7 @@ def screw(r, h):
 # --- exhaust ---------------------------------------------------------------------------------------------------
 def exhaust(ctx, itf):
     e = itf.get("exhaust", {}) if isinstance(itf.get("exhaust"), dict) else {}
-    x0, ytip, z, R = e.get("x", .0625), e.get("y", -.985), e.get("z", .262), e.get("radius", .0475)
+    x0, ytip, z, R = e.get("x", .0600), e.get("y", -.985), e.get("z", .252), e.get("radius", .0475)
     out = {}
     t = .0024
     outer = [(R - .0085, .150), (R - .0045, .120), (R - .0015, .070), (R - .0004, .030), (R, .010), (R, .004)]
@@ -155,6 +160,7 @@ def groove_ring(ctx, skin, name, outline, origin, right, up, direction, depth=.0
     """Hairline shut line drawn on the body: a flush dark film just above the paint."""
     d = Vector(direction).normalized()
     rings, r, q = [], Vector(right), Vector(up)
+    outline = u.resample(list(outline), .006)
     n = len(outline)
     P = [Vector(p) for p in outline]
     for k in (-.5, .5):
@@ -187,11 +193,11 @@ def small_caps(ctx, skin, itf):
     out = {}
     rear = dict(right=(1, 0, 0), up=Z, direction=Y, default=lambda o: (Vector((o.x, -1.0, o.z)), -Y))
     front = dict(right=(-1, 0, 0), up=Z, direction=-Y, default=lambda o: (Vector((o.x, 3.42, o.z)), Y))
-    pz = itf.get("plate_z", .475)
-    out |= groove_ring(ctx, skin, "P992_Details_TowCapRear", circle(.0235), (.402, -1.8, pz - .005), **rear)
-    for i, x in enumerate((-.60, -.322, .322, .60)):
-        out |= groove_ring(ctx, skin, f"P992_Details_SensorRear_{i}", circle(.0085, 40), (x, -1.8, pz + .030), **rear, width=.0009)
-    out |= groove_ring(ctx, skin, "P992_Details_TowCapFront", circle(.0235), (.335, 4.2, itf.get("tow_front_z", .545)), **front, mat="Rubber")
+    pz = itf.get("plate_z", .464)
+    out |= groove_ring(ctx, skin, "P992_Details_TowCapRear", circle(.0235), (.396, -1.8, pz - .024), **rear)
+    for i, x in enumerate((-.600, -.319, .319, .600)):
+        out |= groove_ring(ctx, skin, f"P992_Details_SensorRear_{i}", circle(.0085, 40), (x, -1.8, pz + .017), **rear, width=.0009)
+    out |= groove_ring(ctx, skin, "P992_Details_TowCapFront", circle(.0235), (.341, 4.2, itf.get("tow_front_z", .440)), **front, mat="Rubber")
     # filler flap in the right front fender, between door and louvres
     fl = [(p[0], p[1]) for p in u.rounded_rect(.165, .150, .045, 12)]
     out |= groove_ring(ctx, skin, "P992_Details_FuelFlapLine", fl, (.86, itf.get("fuel_flap_y", 1.93), 1.6), (0, 1, 0), (-1, 0, .0),
@@ -201,10 +207,10 @@ def small_caps(ctx, skin, itf):
 
 def crest(ctx, skin, itf):
     """Small generic enamel shield (own drawing): bright rim, dark field, one diagonal band."""
-    y0 = itf.get("crest_y", 3.17)
+    y0 = itf.get("crest_y", 3.291)
     p, n = skin.ray((0, y0, 1.6), -Z)
     if p is None:
-        p, n = Vector((0, y0, .70)), Vector((0, .42, .91))
+        p, n = Vector((0, y0, .602)), Vector((0, .53, .85))
     M = u.frame(p, (-1, 0, 0), Z - n * n.z)  # seen from the front, text right = car -X
     W, H = .0225, .0285
 
@@ -256,15 +262,16 @@ def build(ctx):
     itf = u.interface()
     itf = {**itf, **(itf.get("details") or {})}
     skin = u.Skin(ctx)
+    rear = u.Skin(ctx, ("P992_Body_", "P992_Aero_"), skip=("wing", "glass"))
     paint = u.Skin(ctx, skip=("glass", "seal", "cavity", "inner"))
     out = {}
-    out |= plate(ctx, skin, itf)
-    out |= side_graphics(ctx, paint)
+    out |= plate(ctx, rear, itf)
+    out |= side_graphics(ctx, paint, itf)
     out |= rear_badge(ctx, paint, itf)
     out |= exhaust(ctx, itf)
     out |= mirrors(ctx, skin, itf)
     out |= wipers(ctx, skin, itf)
-    out |= small_caps(ctx, skin, itf)
+    out |= small_caps(ctx, rear, itf)
     out |= crest(ctx, paint, itf)
     out |= engine_grille(ctx, skin, itf)
     return out

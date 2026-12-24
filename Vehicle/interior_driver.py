@@ -204,7 +204,7 @@ def port(lon, grow=0.):
     q = np.clip(np.abs(lon) / (HALF + grow * .9), 0, 1)
     e = (1 - q ** 5) ** .42
     mid = .135 - .055 * (1 - np.cos(lon)) * .5 + .02 * q ** 2
-    up = (.395 - .02 * q * q + grow) * e; lo = (.40 - .10 * q ** 2 + grow) * e
+    up = (.335 - .02 * q * q + grow) * e; lo = (.365 - .08 * q ** 2 + grow) * e
     return mid - lo, mid + up
 
 

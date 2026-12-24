@@ -305,10 +305,11 @@ def airfoil(chord, thick, camber, n=40, te=0.0016, nose=1.0):
     """Closed section, LE at 0, +s aft, camber>0 means belly down (downforce). (s, h)."""
     b = (1 - np.cos(np.linspace(0, math.pi, n))) / 2
     yt = 5 * thick * (0.2969 * nose * np.sqrt(b) - 0.1260 * b - 0.3516 * b**2 + 0.2843 * b**3 - 0.1036 * b**4)
-    yt = np.maximum(yt, 0) + te / 2 * b
+    yt = np.maximum(yt, 0) + te / 2 / chord * b
     p = 0.42
     yc = np.where(b < p, camber / p**2 * (2 * p * b - b**2), camber / (1 - p)**2 * (1 - 2 * p + 2 * p * b - b**2))
     s = b * chord
+    yt, yc = yt * chord, yc * chord
     top = np.stack([s, -yc + yt], 1)
     bot = np.stack([s, -yc - yt], 1)
     # round the trailing edge with one extra point

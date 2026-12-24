@@ -14,8 +14,13 @@ import details_util as u
 # rim outline seen from behind, counter-clockwise from the inner upper corner (o, z)
 RIM = [(.846, .9775), (.829, .966), (.8215, .936), (.8215, .905), (.8255, .876), (.835, .853), (.856, .8405), (.905, .8405), (.968, .8520),
        (1.001, .8780), (1.0125, .9120), (1.0090, .9360), (.991, .9530), (.935, .9675), (.884, .9760)]
-Y_REAR, Y_CAP, DEPTH = 1.4320, 1.4475, .2245
+Y_REAR, Y_CAP, DEPTH = 1.4320, 1.4475, .1880
 SEAM = .8990
+YAW = .27      # rim plane turned towards the driver: inner edge sits forward of the tip
+
+
+def yaw(o):
+    return YAW * (1.0125 - o)
 
 
 def rim(n=120):
@@ -72,7 +77,7 @@ def housing(ctx, name, S):
             a, b = (p.x - oi) / (oo - oi), (p.y - zb) / (zt - zb)
             # the front leans back towards the tip in plan and the nose sits lower outboard
             o = inn + (out - inn) * a
-            y = Y_CAP + (DEPTH * w) * (1 - .10 * max(0, (o - .86) / .15) ** 2)
+            y = Y_CAP + (DEPTH * w) * (1 - .10 * max(0, (o - .86) / .15) ** 2) + yaw(o)
             ring.append(S(o, y, bot + (top - bot) * b))
         rings.append(ring)
     V, F = u.loft(rings, caps=(False, True))
@@ -145,12 +150,12 @@ def mirrors(ctx, skin, itf):
         # dark core closes every seam from the inside and carries the indicator field
         out[n("Core")] = shell(ctx, n("Core"), piece(V, F, []), "TrimBlack", 0, -.0026)
         field = [(seam_lo - up * .0004, up, False), (back + Vector((0, .004, 0)), Vector((0, 1, 0)), True), (a + wn * .0012, wn, True)]
-        out[n("Lens")] = shell(ctx, n("Lens"), piece(V, F, field), "GlassLamp", .0012, -.0008)
-        strip = [(Vector((0, 0, .8925)), up, False), (Vector((0, 0, .8895)), up, True), (Vector((0, 1.575, 0)), Vector((0, 1, 0)), True)]
-        out[n("Blinker")] = shell(ctx, n("Blinker"), piece(V, F, strip), "LampAmber", 0, -.0023)
+        out[n("Lens")] = shell(ctx, n("Lens"), piece(V, F, field), "GlassLamp", .0006, -.0006)
+        strip = [(Vector((0, 0, .8962)), up, False), (Vector((0, 0, .8898)), up, True), (Vector((0, 1.575, 0)), Vector((0, 1, 0)), True)]
+        out[n("Blinker")] = shell(ctx, n("Blinker"), piece(V, F, strip), "Chrome", 0, -.0020)
 
         # bezel
-        c2 = lambda d, y: [S(p.x, y, p.y) for p in inset(R, d)]
+        c2 = lambda d, y: [S(p.x, y + yaw(p.x), p.y) for p in inset(R, d)]
         prof = [(.0030, Y_CAP + .010), (.0012, Y_CAP + .0015), (.0004, Y_CAP - .0010), (0, 1.4425), (.0003, 1.4375), (.0014, 1.4342), (.0033, 1.4324),
                 (.0056, Y_REAR), (.0076, 1.4328), (.0090, 1.4346), (.0097, 1.4375), (.0100, 1.4480), (.0100, 1.4560)]
         BV, BF = u.loft([c2(*p) for p in prof])
@@ -165,19 +170,16 @@ def mirrors(ctx, skin, itf):
             for p in inner:
                 o, z = cx + (p.x - cx) * f, cz + (p.y - cz) * f
                 r2 = (o - cx) ** 2 + (z - cz) ** 2
-                ring.append(S(o, 1.4445 + r2 / 2.4 - (o - cx) * .030, z))
+                ring.append(S(o, 1.4445 + r2 / 2.4 + yaw(o), z))
             rings.append(ring)
         GV, GF = u.loft(rings, caps=(False, True))
         out[n("Glass")] = u.add(ctx, n("Glass"), GV, GF if s < 0 else [f[::-1] for f in GF], "MirrorGlass", smooth=180)
 
         # stalk from the door shoulder into the shell underside
-        zf, yf = .812, 1.622
-        p, nn = skin.ray((s * 1.4, yf, zf), (-s, 0, 0))
-        xb = abs(p.x) if p else .835
-        xb = min(xb, .885)
-        path = [(xb - .030, yf, zf - .001), (xb - .002, yf, zf), (xb + .014, yf - .001, zf + .003), (max(xb + .026, .868), yf - .003, zf + .019),
-                (max(xb + .034, .880), yf - .006, zf + .042), (max(xb + .040, .888), yf - .008, zf + .066), (max(xb + .046, .895), yf - .010, zf + .080)]
-        size = [(.066, .027), (.0655, .0265), (.063, .0245), (.058, .0215), (.054, .0190), (.052, .0180), (.050, .0170)]
+        yf = 1.626
+        path = [(.780, yf + .002, .7585), (.803, yf + .001, .7810), (.826, yf, .8040), (.8465, yf, .8270), (.8640, yf + .002, .8500),
+                (.8790, yf + .003, .8720), (.8930, yf + .003, .8950)]
+        size = [(.0600, .0220), (.0625, .0225), (.0640, .0225), (.0635, .0205), (.0610, .0190), (.0580, .0200), (.0540, .0220)]
         # subdivide with Catmull-Rom for a clean sweep
         def cr(q, t, i):
             a0, a1, a2, a3 = (q[max(0, min(len(q) - 1, j))] for j in (i - 1, i, i + 1, i + 2))
@@ -207,11 +209,4 @@ def mirrors(ctx, skin, itf):
         for f in SF:
             bm.faces.new([vs[i] for i in f])
         out[n("Stalk")] = u.add_bm(ctx, n("Stalk"), bm, "TrimBlack", smooth=60)
-        # rubber gasket where the stalk meets the door
-        k = 6
-        ring = rings[k]
-        c = sum(ring, Vector()) / len(ring)
-        gask = [[c + (p - c) * f + Vector((s * dx, 0, 0)) for p in ring] for f, dx in ((1.0, .004), (1.03, .004), (1.05, .002), (1.05, -.012))]
-        V2, F2 = u.loft(gask)
-        out[n("Gasket")] = u.add(ctx, n("Gasket"), V2, F2, "Rubber", smooth=50)
     return out

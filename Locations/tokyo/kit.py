@@ -574,11 +574,15 @@ LIB = {
     "TK_TunnelLamp": lambda n: glow(n, (1., .86, .66), 22.),
     "TK_TrainLight": lambda n: glow(n, (.93, .97, 1.), 9.),
     "TK_RedBeacon": lambda n: glow(n, (1., .02, .01), 30., False),
+    "TK_MastWhite": lambda n: glow(n, (1., .55, .3), .55, False),
+    "TK_MastDeck": lambda n: glow(n, (1., .8, .6), 1.4, False),
     "TK_SigRed": lambda n: glow(n, (1., .025, .012), 22.),
     "TK_SigAmber": lambda n: glow(n, (1., .4, .02), 0.),
     "TK_SigGreen": lambda n: glow(n, (.02, 1., .55), 0.),
     "TK_PedRed": lambda n: glow(n, (1., .04, .02), 0., False),
     "TK_PedGreen": lambda n: glow(n, (.03, 1., .6), 12., False),
+    "TK_PedRed2": lambda n: glow(n, (1., .04, .02), 14., False),
+    "TK_PedGreen2": lambda n: glow(n, (.03, 1., .6), 0., False),
 }
 for _i in range(5):  # skyline variants
     LIB[f"TK_Tower{_i}"] = lambda n, i=_i: tower(n, 11. * i, (.3, .22, .42, .3, .5)[i], ((1.6, 3.8), (3.2, 3.6), (.9, 4.1), (2.4, 3.2), (1.2, 3.9))[i], (.3, .75, .15, .6, .2)[i], (1.1, .9, 1., 1.2, .8)[i])
