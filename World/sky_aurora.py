@@ -8,7 +8,7 @@ import os
 
 import numpy as np
 
-EL, VERSION = 62.0, 3
+EL, VERSION = 62.0, 4
 # distance km, brightness, fold strength rad, fold length km, half length km
 CURTAINS = ((215, .80, 1.55, 95, 620), (390, 1.0, 1.75, 150, 1000), (700, .55, 1.5, 210, 1500))
 
@@ -58,7 +58,7 @@ def picture(seed, width=4096):
             dh = max(.5, d.min() * np.radians(EL) / H * .8) * (1 + h / 90); z = hem + h + dh * rng.uniform(0, 1, len(s)); up = z - hem
             low = np.exp(-up / (9 + 9 * ray)) * (.55 + .45 * ray)                               # the crisp bright border
             veil = np.exp(-up / (24 + 75 * ray ** 1.5)) * (.10 + .55 * ray ** 1.6)              # rays standing on it
-            e = _step(0, 5, up) * (low + veil) * glow; g = _step(150, 260, z)
+            e = _step(0, 5, up) * (low + veil) * glow * (1 - _step(90, 255, up)); g = _step(160, 300, z)
             el = np.degrees(np.arctan((z - d * d / 12742) / d)); r2 = d * d + z * z
             w = e * ds * dh / r2 / np.maximum(np.cos(np.radians(el)), .2); v = el / EL
             _splat(near, u, v, w * (1 - .8 * g)); _splat(red, u, v, w * (g + .012)); h += dh
@@ -69,7 +69,7 @@ def picture(seed, width=4096):
     return np.minimum(out, 3.0).astype(np.float32)
 
 
-def cooked(seed, folder, write_exr, width=8192):
+def cooked(seed, folder, write_exr, width=4096):
     """Path of the cached picture."""
     p = os.path.join(folder, "aurora_%s.exr" % hashlib.sha1(repr((VERSION, int(seed), width)).encode()).hexdigest()[:12])
     if not os.path.exists(p):
