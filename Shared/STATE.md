@@ -206,3 +206,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Skies: light and colour good; low-sun discs small and hard; aurora reads as vertical stripes: soften and curve the curtains.
 - App extras merged: core 37/37 and host 24/24 pass on Linux, re-run by the coordinator after regenerating cache/audio.
 - All nine loc/* branches have working scenes, no final stills yet.
+- 21:12 UTC: lib/incidents merged (8 crashes, 3 aftermath sets, celebrations, sky moments; sheet viewed). Not built: Tokyo wall tap, boat aground, villain roll. Untested with real supercars or inside a location. Crash cars are small in frame at first: time them so the key moment is close enough to read.
