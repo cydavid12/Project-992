@@ -34,3 +34,4 @@ Deliver a second still at street detail (10 to 30 m from the camera) to prove th
 - Headlamps now light the road (dipped beam, set_state head=1): remove own beam lamps; check exposure where head=1 was already used.
 - road.Surface.frame() is finite past segment ends; no slit where a lane closes; bridges no longer trench distant land; ground-cover tint is stable over laps; far mountains smoother (24 s build); aurora has folded curtains; setup fetches all skies and scanned plants.
 - Buildings second pass is on main (22:42): tower floor plates, dressed shops, wear, theatre, gothic, courthouse, station. Call set_env(pixel=36/lens_mm/picture_width); gain about .3 by day; clutter=False where people walk within 1.3 m of fronts. Re-check your stills. Rebuilt people (lib/people2) are on main too.
+- Traffic second pass is on main (22:55): 26 kinds incl. scooters, motorcycles, three-wheeler, ski bus; regional mixes changed, re-check your stills.
