@@ -1,4 +1,4 @@
-"""Five original supercar designs (numpy only). No real marque, badge or model is reproduced.
+"""The classic racer, drawing helpers and the mesh cache (numpy only). The modern designs are in supercars_modern.py.
 `build(design, lod)` -> (parts: dict name -> Mesh, meta: dict). Run this file to print sizes and timings."""
 import os, sys, time, json, hashlib
 import numpy as np
@@ -307,212 +307,6 @@ def _doors(b, y0, y1, zsill, zbelt, lean=.14):
           where=lambda V, N: V[:, 2] < zbelt)
 
 
-# =============================================================================================================
-def wedge(lod):
-    """Low mid-engine wedge: cab forward, short nose, black canopy, long deck with glass engine cover, side scoops."""
-    sp = dict(name="wedge", wb=2.66, nose=3.68, tail=-.89, half=.995, xf=.825, xr=.815, tyre_f=(.340, .245, .254),
-              tyre_r=(.364, .325, .267), zc=.40, zfloor=.10, spine=(.45, .5))
-    b = Builder(sp, lod)
-    Wg = Guide([(-.95, .93), (-.3, .985), (.3, .99), (1.0, .955), (1.6, .935), (2.3, .955), (2.9, .96), (3.3, .94), (3.68, .88)])
-    zt = Guide([(-.95, .87), (-.3, .90), (.4, .91), (1.2, .86), (2.0, .77), (2.66, .66), (3.2, .55), (3.68, .45)])
-    zm = Guide([(-.95, .58), (0, .56), (1.3, .50), (2.66, .45), (3.68, .36)])
-    zb = Guide([(-.95, .17), (-.35, .12), (.5, .10), (3.0, .10), (3.68, .15)])
-    body = Loft(-.95, 3.68, Wg, zt, zm, zb, pt=4.2, pb=5., capf=(.6, 2.6), capr=(.25, 4.), sidef=(.2, 2.2), sider=(.05, 2.))
-    Wc = Guide([(-.4, .50), (.2, .64), (.9, .75), (1.5, .78), (2.1, .74), (2.8, .62)])
-    roof = Guide([(-.4, .88), (.2, 1.0), (.8, 1.10), (1.35, 1.14), (1.75, 1.11), (2.2, .985), (2.8, .70)])
-    cab = Loft(-.4, 2.8, Wc, roof, .60, .30, pt=2.8, pb=2., capf=(.55, 2.2), capr=(.5, 2.2))
-    ff, rf = Blob((.80, 2.66, .50), (.20, .80, .25), e=2.6), Blob((.79, 0., .56), (.205, .82, .29), e=2.6)
-    sc = Blob((1.06, 1.15, .50), (.10, .78, .15), e=3.)
-    S = [(lambda y: Wg(y) - .09, lambda y: zt(y) - .015, 38), (Wg, lambda y: zm(y) - .08, -10)]
-
-    def dist(p):
-        d = side_cut(side_cut(body.d(p), p, *S[0]), p, *S[1])
-        d = smin(smin(smin(d, cab.d(p), .05), ff.d(p), .07), rf.d(p), .07)
-        return smax(d, -sc.d(p), .04)
-    b.shell(*cuts(dist, tail=(-.845, .08, .3), chin=(3.65, .37, .7), body=body, sides=S))
-    b.lower(Guide([(-.95, .34), (-.4, .26), (1.0, .27), (2.0, .22), (3.0, .17), (3.68, .155)]))
-    zl = lambda y: zt(y) + .035
-    b.glazing([(.55, .86), (2.45, .74), (2.2, 1.02), (1.6, 1.25), (.75, 1.25)], [(1.70, 2.62, -.10, -.45)], zl, Wc)
-    b.pane(b.fv(rrect(0, .24, .70, .74, .10), "top", r=0))
-    b.canopy(zl, Wc, -.2, 2.8)
-    b.lamp([(.60, 3.37), (.74, 3.31), (.88, 3.02), (.85, 2.92), (.70, 3.12), (.58, 3.28)], "top", depth=.04, axis=(0, -.5, -.85),
-           units=[(.77, 3.08, .022), (.68, 3.22, .022)], drl_dir=(-1, -.2))
-    b.opening([(.46, .17), (.88, .19), (.90, .34), (.50, .31)], "front", depth=.09)
-    b.opening(rrect(0, .215, .72, .09, .03), "front", depth=.07, r=0)
-    b.opening([(.50, .40), (.98, .37), (1.20, .50), (1.02, .68), (.56, .62)], "side", depth=.06, axis=INWARD)
-    b.opening(rrect(0, .56, 1.44, .15, .04), "rear", depth=.05, axis=(0, 1, 0), r=0)
-    b.tail([(.34, .70), (.92, .70), (.95, .745), (.34, .745)], turn_x=.80)
-    _doors(b, 1.02, 2.20, .27, .80)
-    b.gap(sym([(0, 3.30), (.50, 3.28), (.62, 2.95), (.64, 2.72), (0, 2.74)]), "top", r=.06)
-    b.diffuser(1.40, .17, .31, depth=.14, fins=6)
-    b.arches(.045)
-    b.plate(.41)
-    b.exhausts([(-.17, .56), (.17, .56)], .05, out=.02)
-    b.splitter(body, 2.75, ext=.04, z=(.075, .10))
-    b.cabin(.34, 1.22, .25, 2.05, .74, .62, "cap")
-    b.x.add(P.mirror((.92, 2.12, .90), (.80, 2.20, .845), "Carbon", (.07, .035, .042)))
-    return b.finish("twin5", "RimDark")
-
-
-def gt(lod):
-    """Long-nose front-engine GT: cabin set back, fastback tail, wide mouth, bonnet bulge and vents."""
-    sp = dict(name="gt", wb=2.74, nose=3.64, tail=-1.06, half=.98, xf=.81, xr=.80, tyre_f=(.345, .265, .254),
-              tyre_r=(.358, .305, .267), zc=.42, zfloor=.12, spine=(.5, .5))
-    b = Builder(sp, lod)
-    Wg = Guide([(-1.12, .88), (-.4, .965), (.1, .975), (.9, .93), (1.5, .905), (2.4, .945), (2.9, .955), (3.3, .93), (3.64, .86)])
-    zt = Guide([(-1.12, .82), (-.5, .90), (.2, .93), (1.0, .90), (1.6, .90), (2.2, .87), (2.74, .82), (3.2, .74), (3.64, .62)])
-    zm = Guide([(-1.12, .60), (0, .58), (1.4, .55), (2.74, .52), (3.64, .47)])
-    zb = Guide([(-1.12, .19), (-.5, .14), (.3, .12), (3.1, .12), (3.64, .19)])
-    body = Loft(-1.12, 3.64, Wg, zt, zm, zb, pt=3.8, pb=4.5, capf=(.6, 2.4), capr=(.45, 2.8), sidef=(.25, 2.2), sider=(.08, 2.))
-    Wc = Guide([(-1.0, .50), (-.4, .69), (.4, .78), (1.1, .77), (1.85, .66)])
-    roof = Guide([(-1.0, .84), (-.55, 1.03), (0, 1.21), (.5, 1.29), (.9, 1.27), (1.3, 1.15), (1.85, .86)])
-    cab = Loft(-1.0, 1.85, Wc, roof, .64, .30, pt=3.0, pb=2., capf=(.45, 2.2), capr=(.5, 2.2))
-    ff, rf = Blob((.785, 2.74, .52), (.195, .72, .315), e=2.5), Blob((.765, 0., .58), (.205, .78, .33), e=2.5)
-    bulge = Blob((0, 2.45, .70), (.32, .85, .185), e=2.8, sym=False)
-    S = [(lambda y: Wg(y) - .06, lambda y: zt(y) - .012, 32), (Wg, lambda y: zm(y) - .10, -9)]
-
-    def dist(p):
-        d = side_cut(side_cut(body.d(p), p, *S[0]), p, *S[1])
-        d = smin(smin(smin(d, cab.d(p), .05), ff.d(p), .07), rf.d(p), .07)
-        d = smin(d, bulge.d(p), .08)
-        return d
-    b.shell(*cuts(dist, tail=(-1.00, .12, .3), chin=(3.62, .46, .45), body=body, sides=S))
-    b.lower(Guide([(-1.12, .33), (-.5, .26), (3.1, .225), (3.64, .27)]))
-    b.glazing([(-.42, .92), (1.50, .875), (1.30, 1.07), (1.0, 1.35), (.1, 1.35), (-.2, 1.2)],
-              [(.95, 1.72, -.10, -.40), (-.85, -.05, .35, .10)], lambda y: zt(y) + .035, Wc, nxa=.36, nxb=.76)
-    b.lamp([(.56, 3.31), (.72, 3.28), (.87, 3.02), (.85, 2.86), (.74, 2.90), (.62, 3.10)], "top", depth=.045, axis=(0, -.5, -.85),
-           units=[(.68, 3.20, .028), (.78, 3.00, .022)], drl_dir=(-1, -.3))
-    b.opening(sym([(0, .51), (.50, .51), (.56, .40), (.44, .27), (0, .27)]), "front", depth=.10, r=.05)
-    b.opening([(.62, .24), (.86, .27), (.86, .36), (.66, .34)], "front", depth=.06, r=.02)
-    b.opening(rrect(.36, 2.05, .13, .34, .04), "top", depth=.03, axis=(0, 0, -1), r=0)
-    b.opening([(1.98, .46), (2.26, .46), (2.30, .66), (2.03, .62)], "side", depth=.03, axis=INWARD, r=.02)
-    b.tail([(.30, .72), (.84, .72), (.90, .745), (.84, .77), (.30, .77)], turn_x=.74)
-    _doors(b, .55, 1.80, .25, .885)
-    b.gap(sym([(0, 3.30), (.55, 3.26), (.70, 2.9), (.74, 1.95), (0, 1.88)]), "top", r=.08)
-    b.diffuser(1.30, .18, .31, depth=.12, fins=4)
-    b.arches(.048)
-    b.opening(rrect(0, .55, .56, .14, .02), "rear", depth=.012, axis=(0, 1, 0), mat="TrimBlack", r=0, wall=.008)
-    b.plate(.55)
-    b.exhausts([(-.50, .245), (-.37, .245), (.37, .245), (.50, .245)], .042, out=.0)
-    b.splitter(body, 2.8, ext=.02, z=(.10, .12))
-    b.cabin(.36, .50, .31, 1.25, .84, .66, "cap")
-    b.x.add(P.mirror((.93, 1.52, .99), (.80, 1.60, .915), "Paint", (.075, .04, .045)))
-    return b.finish("ten", "Rim")
-
-
-def roadster(lod):
-    """Open two-seater: front-mid engine, low screen, twin fairings behind the seats, round tail lamps."""
-    sp = dict(name="roadster", wb=2.56, nose=3.48, tail=-.92, half=.96, xf=.805, xr=.795, tyre_f=(.327, .245, .241),
-              tyre_r=(.343, .295, .254), zc=.40, zfloor=.11, spine=(.5, .5))
-    b = Builder(sp, lod)
-    Wg = Guide([(-.92, .86), (-.3, .95), (.1, .955), (.9, .915), (1.5, .895), (2.2, .93), (2.7, .935), (3.1, .915), (3.48, .85)])
-    zt = Guide([(-.92, .74), (-.4, .84), (.2, .87), (.9, .86), (1.5, .86), (2.0, .83), (2.56, .77), (3.0, .69), (3.48, .57)])
-    zm = Guide([(-.92, .58), (0, .56), (1.3, .52), (2.56, .50), (3.48, .46)])
-    zb = Guide([(-.92, .27), (-.45, .15), (.3, .11), (3.0, .11), (3.48, .18)])
-    body = Loft(-.92, 3.48, Wg, zt, zm, zb, pt=3.4, pb=4.5, capf=(.55, 2.5), capr=(.45, 2.6), sidef=(.25, 2.2), sider=(.2, 2.4))
-    ff, rf = Blob((.78, 2.56, .50), (.20, .76, .30), e=2.4), Blob((.75, 0., .55), (.205, .74, .32), e=2.4)
-    hump = Blob((.37, .22, .82), (.23, .62, .16))
-    S = [(Wg, lambda y: zm(y) - .10, -9)]
-
-    def dist(p):
-        d = side_cut(body.d(p), p, *S[0])
-        d = smin(smin(d, ff.d(p), .08), rf.d(p), .08)
-        return smin(d, hump.d(p), .06)
-    b.shell(*cuts(dist, chin=(3.46, .45, .4), body=body, sides=S))
-    b.lower(Guide([(-.92, .34), (-.45, .24), (3.0, .215), (3.48, .26)]))
-    cock = b.fv(sym([(0, .68), (.60, .68), (.72, 1.0), (.70, 1.50), (0, 1.64)]), "top", r=.14)
-    if lod == 0:
-        b.m.recess(cock, .50, (0, 0, -1), .02, "Interior", "Interior", only=("Paint",))
-    else:
-        b.m.region(cock, "Interior", only=("Paint",))
-    b.lamp([(.62, .52), (.80, .55), (.86, .66), (.76, .71), (.63, .63)], "front", depth=.055, units=[(.745, .62, .036), (.675, .58, .022)], r=.03, drl_dir=(-.3, 1))
-    b.opening(sym([(0, .45), (.46, .45), (.55, .36), (.46, .27), (0, .26)]), "front", depth=.10, r=.05)
-    b.opening([(.64, .23), (.84, .26), (.84, .33), (.66, .32)], "front", depth=.05, r=.02)
-    b.opening([(1.95, .44), (2.2, .44), (2.22, .62), (1.98, .58)], "side", depth=.03, axis=INWARD, r=.02)
-    b.tail(ellipse(.78, .63, .062, .062), r=0)
-    b.m.region(b.fv(ellipse(.615, .625, .05, .05), "rear", r=0), "TurnLens", only=PAINTS)
-    _doors(b, .72, 1.72, .24, .84)
-    b.gap(sym([(0, 3.16), (.52, 3.12), (.66, 2.8), (.70, 1.86), (0, 1.80)]), "top", r=.08)
-    b.arches(.048)
-    b.opening(rrect(0, .50, .56, .14, .02), "rear", depth=.012, axis=(0, 1, 0), mat="TrimBlack", r=0, wall=.008)
-    b.plate(.50)
-    b.exhausts([(-.33, .29), (.33, .29)], .05)
-    b.splitter(body, 2.7, ext=.02, z=(.09, .11))
-    b.cabin(.35, 1.0, .43, 1.52, .80, .60, "cap")
-    if lod == 0:
-        for x, r in ((.78, .068), (.615, .056)):
-            p = b.ysurf(x, .63, False)[0]
-            b.x.add(G.lathe([(p[1] + .01, r + .012), (p[1] - .006, r + .010), (p[1] - .008, r)], "Chrome", 28, "y").moved(t=(x, 0, .63 if x > .7 else .625)).both())
-    # windscreen: curved glass with a dark frame, leaning back
-    u = np.linspace(-1, 1, 25)[None]
-    v = np.linspace(0, 1, 7)[:, None]
-    xs = u * (.71 - .08 * v)
-    yb = 1.72 - .26 * u ** 2 - .36 * v
-    z0 = b.zsurf(np.abs(xs[0]) * .98, yb[0])[:, 2] - .01
-    Pw = np.stack([xs, yb + 0 * u, z0[None] + (.325 - .02 * u ** 2) * v], -1)
-    b.x.add(G.grid(Pw, "Glass", orient=False))
-    b.x.add(G.tube(np.concatenate([Pw[:, 0], Pw[-1], Pw[::-1, -1]]), .011, "TrimBlack", n=6))
-    b.x.add(G.tube(Pw[0], .012, "TrimBlack", n=6))
-    for sg in (-1, 1):
-        a = np.linspace(0, PI, 12)
-        b.x.add(G.tube(np.stack([sg * .35 + .16 * np.cos(a), np.full(12, .74), .86 + .15 * np.sin(a)], 1), .016, "Chrome", n=8))
-    b.x.add(P.mirror((.92, 1.58, .94), (.80, 1.62, .885), "Paint", (.07, .038, .042)))
-    return b.finish("ystar", "Rim")
-
-
-def hyper(lod):
-    """Hypercar: teardrop canopy between tall separate wings, full-width light bar, active rear wing on struts."""
-    sp = dict(name="hyper", wb=2.72, nose=3.80, tail=-.93, half=1.02, xf=.855, xr=.825, tyre_f=(.347, .265, .254),
-              tyre_r=(.367, .335, .267), zc=.33, zfloor=.09, spine=(.45, .5))
-    b = Builder(sp, lod)
-    Wg = Guide([(-1.0, .97), (-.3, 1.015), (.3, 1.02), (1.0, .97), (1.6, .95), (2.4, .985), (2.9, .99), (3.4, .96), (3.8, .90)])
-    zt = Guide([(-1.0, .70), (-.3, .74), (.5, .76), (1.3, .72), (2.0, .66), (2.72, .58), (3.3, .48), (3.8, .40)])
-    zm = Guide([(-1.0, .54), (0, .52), (1.3, .46), (2.72, .42), (3.8, .34)])
-    zb = Guide([(-1.0, .16), (-.35, .11), (.5, .09), (3.2, .09), (3.8, .13)])
-    body = Loft(-1.0, 3.80, Wg, zt, zm, zb, pt=4.2, pb=5., capf=(.65, 2.8), capr=(.2, 4.), sidef=(.2, 2.2), sider=(.05, 2.))
-    Wc = Guide([(-.9, .28), (-.3, .40), (.5, .58), (1.2, .68), (1.7, .69), (2.2, .65), (2.85, .52)])
-    roof = Guide([(-.94, .70), (-.5, .80), (.1, .95), (.8, 1.07), (1.4, 1.12), (1.8, 1.08), (2.3, .90), (2.85, .62)])
-    cab = Loft(-.94, 2.85, Wc, roof, .50, .25, pt=2.6, pb=2., capf=(.6, 2.1), capr=(.3, 2.))
-    ff, rf = Blob((.85, 2.72, .47), (.195, .88, .29), e=3.), Blob((.815, 0., .50), (.21, 1.0, .345), e=3.)
-    sc = Blob((1.08, 1.55, .42), (.12, .80, .17), e=3.)
-    S = [(lambda y: Wg(y) - .12, lambda y: zt(y) - .01, 45), (Wg, lambda y: zm(y) - .08, -10)]
-
-    def dist(p):
-        d = side_cut(side_cut(body.d(p), p, *S[0]), p, *S[1])
-        d = smin(smin(smin(d, cab.d(p), .05), ff.d(p), .06), rf.d(p), .06)
-        d = smax(d, -sc.d(p), .04)
-        return d
-    b.shell(*cuts(dist, tail=(-.90, .06, .3), chin=(3.77, .35, .7), body=body, sides=S))
-    b.lower(Guide([(-1.0, .37), (-.4, .29), (1.4, .30), (2.2, .25), (3.1, .16), (3.8, .14)]))
-    zl = lambda y: zt(y) + .035
-    b.glazing([(.72, .82), (2.48, .64), (2.3, .90), (1.75, 1.2), (.95, 1.2)], [(1.78, 2.70, -.10, -.50)], zl, Wc)
-    b.pane(b.fv(rrect(0, .45, .50, .80, .10), "top", r=0))
-    b.canopy(zl, Wc, -.5, 2.85)
-    b.lamp([(.50, 3.52), (.82, 3.42), (.86, 3.30), (.56, 3.42)], "top", depth=.03, axis=(0, -.5, -.85),
-           units=[(.60, 3.45, .014), (.68, 3.42, .014), (.76, 3.39, .014)], drl=(.003, .012), r=.01, drl_dir=(-.3, -1))
-    b.opening([(.38, .15), (.88, .17), (.92, .33), (.44, .31)], "front", depth=.10)
-    b.opening(rrect(0, .20, .62, .08, .03), "front", depth=.07, r=0)
-    b.opening([(.42, .33), (.95, .30), (1.18, .46), (1.0, .64), (.50, .58)], "side", depth=.06, axis=INWARD)
-    b.opening(rrect(0, .52, 1.56, .17, .04), "rear", depth=.06, axis=(0, 1, 0), r=0)
-    b.tail(sym([(0, .69), (.93, .69), (.955, .672), (.93, .655), (0, .655)]), turn_x=.80, r=.006)
-    _doors(b, 1.0, 2.25, .31, .72)
-    b.gap(sym([(0, 3.45), (.42, 3.42), (.56, 3.0), (.58, 2.78), (0, 2.80)]), "top", r=.06)
-    b.diffuser(1.60, .16, .36, depth=.18, fins=7)
-    b.arches(.045, lip="TrimBlack")
-    b.exhausts([(0, .545), (-.10, .50), (.10, .50)], .04, out=.01)
-    b.splitter(body, 2.8, ext=.05, z=(.055, .08))
-    b.cabin(.31, 1.25, .24, 2.05, .66, .52, "helmet")
-    b.x.add(P.mirror((.97, 2.10, .86), (.74, 2.2, .77), "Carbon", (.07, .035, .04)))
-    hy, hz = -.72, .93
-    for sg in (-1, 1):
-        b.x.add(G.tube([(sg * .40, hy, .60), (sg * .40, hy, hz - .05)], .026, "Carbon", n=10))
-    w = P.wing(1.90, .36, lod=lod, endplate=(.17, .07))
-    for sg in (-1, 1):
-        w.add(G.tube([(sg * .40, 0, -.30), (sg * .40, 0, -.01)], .015, "Chrome", n=8))
-    b.meta["wing"] = dict(hinge=[0., hy, hz], lift=.15, angle=[.06, .80])
-    return b.finish("turbine", "RimDark", wing=w)
-
-
 def classic(lod):
     """1960s-style endurance racer: voluptuous wings, oval mouth, faired-in yellow lamps, Kamm tail, wire wheels."""
     sp = dict(name="classic", wb=2.40, nose=3.26, tail=-.92, half=.85, xf=.70, xr=.705, tyre_f=(.315, .205, .19),
@@ -560,12 +354,12 @@ def classic(lod):
     return b.finish("wire", "Chrome", dish=(.02, .03))
 
 
-DESIGNS = dict(wedge=wedge, gt=gt, roadster=roadster, hyper=hyper, classic=classic)
+DESIGNS = dict(wedge=None, gt=None, roadster=None, hyper=None, classic=classic)     # None: see supercars_modern.MODERN
 
 
 def _stamp():
     h = hashlib.sha1()
-    for f in ("supercars_geo.py", "supercars_parts.py", "supercars_designs.py"):
+    for f in ("supercars_geo.py", "supercars_parts.py", "supercars_designs.py", "supercars_body.py", "supercars_modern.py", "supercars_trim.py"):
         h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), "rb").read())
     return h.hexdigest()[:10]
 
@@ -578,7 +372,8 @@ def build(design, lod=0, cache=None):
         z = np.load(f, allow_pickle=False)
         meta = json.loads(str(z["meta"]))
         return {k: Mesh(z[k + "_V"], z[k + "_N"], z[k + "_F"], z[k + "_M"]) for k in meta["tris"]}, meta
-    parts, meta = DESIGNS[design](lod)
+    import supercars_modern as M
+    parts, meta = (M.MODERN.get(design) or DESIGNS[design])(lod)
     try:
         os.makedirs(cache, exist_ok=True)
         d = dict(meta=json.dumps(meta))
@@ -594,6 +389,7 @@ if __name__ == "__main__":
     for name in (sys.argv[1:] or DESIGNS):
         for lod in (0, 1):
             t = time.time()
-            parts, meta = DESIGNS[name](lod)
+            import supercars_modern as M
+            parts, meta = (M.MODERN.get(name) or DESIGNS[name])(lod)
             print("%-8s L%d %5.1fs tris %7d  LxWxH %.2f x %.2f x %.2f  head clearance %.3f" % (
                 name, lod, time.time() - t, sum(meta["tris"].values()), *meta["size"], meta.get("head_clear", 0)), flush=True)
