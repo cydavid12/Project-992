@@ -15,7 +15,7 @@ LOOP, TAU, GROUP = 60., 2 * math.pi, "P992_CameraLook"
 
 # vibration: 1 = about 1 pixel rms at 20 m/s in the 2560 picture. fstop on a 36 mm wide sensor. bloom, halation: share of light above `knee` spread by glass and film.
 # vignette: light lost in the corner. chroma: red-blue shift in the corner, pixels at 2560. grain: rms in 8-bit steps at middle grey. shimmer: hot air, pixels at 2560
-NEUTRAL = dict(vibration=1., fstop=4., blades=9, bloom=.055, halation=.035, knee=1.6, vignette=.17, chroma=.9, grain=1.1, shimmer=0.)
+NEUTRAL = dict(vibration=1., fstop=5.6, blades=9, bloom=.055, halation=.035, knee=1.6, vignette=.17, chroma=.9, grain=1.1, shimmer=0.)
 OFF = dict(vibration=0., fstop=None, blades=0, bloom=0., halation=0., knee=1.6, vignette=0., chroma=0., grain=0., shimmer=0.)
 
 

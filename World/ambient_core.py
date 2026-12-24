@@ -277,3 +277,14 @@ def flow(mat, t, vel):
 def only_camera(o, shadow=False):
     """Cards and glows: seen by the camera (and mirrors), never part of the light of the scene."""
     o.visible_diffuse = o.visible_transmission = o.visible_volume_scatter = False; o.visible_shadow = shadow
+
+
+def puff_shader(t, color, alpha, sun, glow=0.):
+    """Thin smoke or powder on a camera-facing sheet, lit as if it were round: the shading normal looks towards the sun and the sky, not at the camera."""
+    n = np.asarray(sun, float) * .75 + (0, 0, .45); n = tuple(float(a) for a in n / np.linalg.norm(n)); m = tuple(-a for a in n); N = lambda v: node(t, "ShaderNodeCombineXYZ", (0, v[0]), (1, v[1]), (2, v[2])).outputs[0]
+    a, b = node(t, "ShaderNodeBsdfDiffuse", (0, color), ("Normal", N(n))).outputs[0], node(t, "ShaderNodeBsdfTranslucent", (0, color), ("Normal", N(m))).outputs[0]; surface(t, node(t, "ShaderNodeMixShader", (0, .5), (1, a), (2, b)).outputs[0], alpha)
+
+
+def face_camera(o, eye, full=False):
+    """Turn a sheet (local X right, Z up) to the point eye; only about the vertical unless full."""
+    d = np.asarray(eye, float) - np.array(o.location); o.rotation_mode = "XYZ"; o.rotation_euler = (-math.atan2(d[2], math.hypot(d[0], d[1])) if full else 0., 0., math.atan2(d[0], -d[1]))

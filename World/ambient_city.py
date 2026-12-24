@@ -213,7 +213,7 @@ class Signals:
             if arm: put_(tube([(0, 0, height + 1.9), (-arm, 0, height + 2.1)], .05, 10), r, 0); put_(tube([(0, 0, height), (0, 0, height + 1.9)], .055, 12), r, 0)
             z0 = height + (1.7 if arm else .52); put_(box((hx, -.13, z0), (.32, .18, .98)), r, 1); put_(box((hx, -.035, z0), (.56, .012, 1.22)), r, 1)
             for j, c in enumerate(("red", "amber", "green")):
-                z = z0 + (1 - j) * .31; an = np.linspace(-.35, math.pi + .35, 15); v = np.concatenate([np.stack([hx + .125 * np.cos(an), np.full(15, y), z + .125 * np.sin(an)], 1) for y in (-.22, -.42)]); put_((v, [(q, q + 1, q + 16, q + 15) for q in range(14)]), r, 1); L.append((*(np.array([hx, -.215, z]) @ rz(r[3]).T + r[:3]), r[3], .215, .215)); self.which.append((i, c))
+                z = z0 + (1 - j) * .31; an = np.linspace(-.35, math.pi + .35, 15); v = np.concatenate([np.stack([hx + .125 * np.cos(an), np.full(15, y), z + .125 * np.sin(an)], 1) for y in (-.22, -.42)]); put_((v, [(q, q + 1, q + 16, q + 15) for q in range(14)]), r, 1); L.append((*(np.array([hx, -.226, z]) @ rz(r[3]).T + r[:3]), r[3], .215, .215)); self.which.append((i, c))
             if walk:
                 for j, c in enumerate(("stop", "walk")): z = 2.35 + (1 - j) * .25; put_(box((.0, -.13, z), (.25, .16, .245)), (*r[:3], r[3] + math.pi / 2), 1); L.append((*(np.array([0, -.212, z]) @ rz(r[3] + math.pi / 2).T + r[:3]), r[3] + math.pi / 2, .17, .19)); self.which.append((i, c))
             h = np.array([hx, -.55, z0]) @ rz(r[3]).T + r[:3]; self.li.append(_point("SignalLight", A.col, h, (1, 0, 0), .10))

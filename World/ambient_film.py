@@ -19,7 +19,7 @@ r, q = sc.render, sc.cycles; r.engine = "CYCLES"; r.resolution_x, r.resolution_y
 
 
 def shot(tag):
-    for f in map(int, frames.split(",")):
+    for f in list(map(int, frames.split(",")))[:1 if tag == "off" and which == "both" else None]:                      # both: only the first frame without
         t = time.time(); s.frame(f); a = time.time() - t; r.filepath = os.path.join(out, f"{slug}_{f:04d}_{tag}.png"); t = time.time(); bpy.ops.render.render(write_still=True); print("FRAME", tag, f, "set %.1f s, render %.0f s, peak %.2f GB" % (a, time.time() - t, rss()), flush=True)
 
 

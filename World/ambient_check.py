@@ -1,4 +1,5 @@
-"""Numbers check: every effect builds, closes over 60 s and does not depend on the order of frames.  Tools/bl light World/ambient_check.py"""
+"""Numbers check: every effect builds, closes over 60 s and does not depend on the order of frames.  Tools/bl light World/ambient_check.py
+With "-- cost [out.json]": CPU seconds each effect adds to a 480 x 312 picture with 16 samples, and memory."""
 import math, os, sys, time
 import numpy as np, bpy
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "..", "Effects")]
@@ -27,6 +28,22 @@ def values(e):
     return out
 
 
+def cost(out=None):
+    import json, road_build, sky, sky_blender
+    sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name in ("Cube", "Light", "Camera")]; road_build.build_road(surf, "draft"); st = sky.sky_state("new-york", "2026-09-22T12:10", "clear", north_deg=232.); sky_blender.apply(sc, st, width=2048); root = bpy.data.objects.new("v", None); sc.collection.objects.link(root); root.location = (1.75, 90, 0); ARGS["vehicle_spray"]["roots"] = [root]
+    c = bpy.data.objects.new("C", bpy.data.cameras.new("C")); sc.collection.objects.link(c); sc.camera = c; p0 = 100 - 15 * 4; c.location, c.rotation_euler, c.data.angle = (1.75, 80, 1.6), (math.radians(91), 0, 0), .95; r, q = sc.render, sc.cycles; r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage, r.use_motion_blur, r.motion_blur_shutter = "CYCLES", 480, 312, 100, True, 1.; r.threads_mode, r.threads = "FIXED", 1
+    q.samples, q.use_adaptive_sampling, q.use_denoising, q.volume_bounces, q.transparent_max_bounces, q.max_bounces = 16, False, False, 2, 24, 6; r.filepath = "/tmp/amb_cost.png"
+    tm = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_utime; fixed = Track(np.tile([[1.75, 80, 1.6]], (900, 1)), np.zeros(900))
+    def one(f=None):
+        t = tm(); bpy.ops.render.render(); return tm() - t
+    sc.view_settings.view_transform = 'AgX'; one(); base = min(one(), one()); res = {"_base": round(base, 2)}; print("BASE %.1f" % base, flush=True); pick = {a for a in os.environ.get("AMB_ONLY", "").split(",") if a}
+    for n, k in ARGS.items():
+        if pick and n not in pick: continue
+        A = ambient.Ambient(sc.collection, wind=Wind(speed=4., heading=1.1, loop=60), sun=st["sun"]["dir"], track=tr, eye=fixed, surf=surf, gain=.3); e = A.add(n, **k); t = tm(); tp = 0; f = {"tree_snow": 230, "puddles": int(30 * tr.passes([[2.6, 100, 0]])[0][0]) + 9, "leaves": int(30 * tr.passes([[2, 100, 0]])[0][0]) + 15}.get(n, 600); A.set(f); tp = tm() - t; sc.frame_set(1); a = one(); [bpy.data.images["Render Result"].save_render(os.path.join(os.environ["AMB_OUT"], n + ".png")) if "AMB_OUT" in os.environ else None]; res[n] = [round(a - base, 2), round((a - base) / base * 100), round(tp, 3), sum(len(o.data.polygons) for o in e.obs[:1] if o.type == "MESH")]; print("COST %-14s %+6.2f s %+4.0f %%  pose %.3f s" % (n, *res[n][:3]), flush=True); [bpy.data.objects.remove(o) for o in e.obs]
+    if out: json.dump(res, open(out, "w"))
+
+
+if "cost" in sys.argv: import resource; cost(sys.argv[-1] if sys.argv[-1].endswith(".json") else None); sys.exit(0)
 col = bpy.context.scene.collection; bad = []
 for s in (3., 9.):
     A = ambient.Ambient(col, wind=Wind(speed=s, heading=.7, loop=60), sun=(.6, .5, .25), track=tr, eye=cam, surf=surf); miss = set(ambient.EFFECTS) - set(ARGS); assert not miss, miss

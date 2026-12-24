@@ -32,7 +32,7 @@ class Haze:
 class Shafts:
     """Beams of low sun. at = where each beam meets the ground; they lean towards the sun and turn round their axis to face the camera."""
 
-    def __init__(self, A, at, length=26., width=1.5, strength=.10, color=(1., .80, .55), seed=0):
+    def __init__(self, A, at, length=26., width=1.5, strength=.05, color=(1., .80, .55), seed=0):
         from nodes import xyz
         g = rng(seed, 31); self.A, self.p, self.w = A, np.atleast_2d(np.asarray(at, float)), None; n = len(self.p); self.w = width * g.uniform(.5, 1.6, n); self.l = length * g.uniform(.7, 1.15, n); self.s = np.asarray(A.sun, float)
         m, t = material("Shaft", True); ux, uy, _ = xyz(t, t.nodes.new("ShaderNodeUVMap").outputs[0]); q = attr(t, "seed")[0]; k = drift(t, _world(t), .35, 3., .6); x = (ux - .5) * 2.0
@@ -124,41 +124,34 @@ class Crystals(_Field):
 
 
 # ------------------------------------------------------------------ smoke, steam, breath
-def _plume_material(name, color, density, aniso, absorb=0.):
-    """Bounded volume in object space: x down-wind, z up. Object properties r0 grow bend top amount."""
+def _plume_material(name, color, density, sun):
+    """Sheet in object space: x across the picture, z up. Object properties r0 grow lean top amount."""
     from nodes import S, xyz, combine
-    m, t = material(name)
-    if not t: return m
-    P = {k: attr(t, k, "OBJECT")[0] for k in ("r0", "grow", "bend", "top", "amount")}; x, y, z = xyz(t, t.nodes.new("ShaderNodeTexCoord").outputs["Object"]); h = z.max(0.0); r = P["r0"] + P["grow"] * h; sd = S(t, t.nodes.new("ShaderNodeObjectInfo").outputs["Random"])
-    dx = x - P["bend"] * h * (h / P["top"] + .02) ** .25; k = r ** -1.0
-    n = drift(t, combine(t, sd * 37.0 + dx, z, y + sd * 91.0), 1.0, 4., .62)                               # carried up the plume
-    big = drift(t, combine(t, sd * 11.0 + dx * .3, z * 1.0, y * .3), .33, 1., .5)
-    wx, wy = dx + (big - .5) * (r - P["r0"] * .6) * 3.4, y + (n - .5) * r * 1.5; q = (wx * wx + wy * wy) * k * k; body = (-(q * 1.9)).exp() * n.smooth(.34, .74) * big.smooth(.22, .62)
-    life = (1.0 - (h / P["top"]).smooth(.10, .95)) * z.smooth(0., .05) * ((P["r0"] * k) ** 1.55)
-    v = node(t, "ShaderNodeVolumePrincipled", ("Color", color), ("Density", body * life * P["amount"] * density), ("Anisotropy", aniso)); out = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(v.outputs[0], out.inputs["Volume"]); return m
+    m, t = material(name, True); P = {k: attr(t, k, "OBJECT")[0] for k in ("r0", "grow", "lean", "top", "amount", "sd")}; x, _, z = xyz(t, t.nodes.new("ShaderNodeTexCoord").outputs["Object"]); h = z.max(0.0); r = P["r0"] + P["grow"] * h; sd = P["sd"]; k = r ** -1.0
+    dx = x - P["lean"] * h * (h / P["top"] + .02) ** .25; n = drift(t, combine(t, sd * 37.0 + dx * 1.2, z, sd * 91.0), 1.1, 5., .62); big = drift(t, combine(t, sd * 11.0 + dx * .3, z, sd * 5.0), .38, 2., .5)
+    wx = dx + ((big - .5) * 2.8 + (n - .5) * 1.1) * (r - P["r0"] * .7); body = (-(wx * wx * k * k * 1.7)).exp() * n.smooth(.33, .72) * big.smooth(.20, .60)
+    life = (1.0 - (h / P["top"]).smooth(.10, .95)) * z.smooth(0., .06) * ((P["r0"] * k) ** 1.05); puff_shader(t, color, (1.0 - (-(body * life * P["amount"] * density)).exp()).sat(), sun); return m
 
 
 class _Plumes:
-    LOOK = dict(smoke=((.80, .80, .82), 9., .25), steam=((.97, .98, 1.), 13., .35), breath=((.97, .98, 1.), 16., .4))
+    LOOK = dict(smoke=((.72, .72, .74), 3.2), steam=((.90, .91, .93), 3.2), breath=((.90, .91, .93), 1.6))
 
     def __init__(self, A, kind, at, r0, grow, top, rise, amount, pulse=None, seed=0):
-        import bpy
-        g = rng(seed, 51); c, d, an = self.LOOK[kind]; self.m = _plume_material(kind.capitalize(), c, d, an); self.A, self.rise, self.obs, self.mats, self.pulse = A, rise, [], [self.m], pulse; self.g = []
-        U = .62 * float(np.linalg.norm(A.air[:2])); bend = U / rise
+        g = rng(seed, 51); self.m = _plume_material(kind.capitalize(), *self.LOOK[kind], A.sun); self.A, self.rise, self.obs, self.mats, self.pulse = A, rise, [], [self.m], pulse; self.bend = bend = .62 * float(np.linalg.norm(A.air[:2])) / rise
         for p in np.atleast_2d(np.asarray(at, float)):
-            f = g.uniform(.8, 1.25); T, R = top * f, r0 * g.uniform(.85, 1.2); e = R + grow * T; lo, hi = np.array([-e * 1.5, -e * 1.5, 0]), np.array([bend * T * 1.02 + e * 1.5, e * 1.5, T]); v, q = box((lo + hi) / 2, hi - lo)
-            fx = Fixed(kind.capitalize(), v, q, A.col, [self.m]); o = fx.obs[0]; o.location = p; o.rotation_euler = (0, 0, A.wind.heading + g.uniform(-.12, .12)); ph = g.random()
-            for k, w in dict(r0=R, grow=grow, bend=bend, top=T, amount=amount).items(): o[k] = float(w)
-            o["_a"], o["_ph"] = float(amount), float(ph); self.obs.append(o)
+            f = g.uniform(.8, 1.25); T, R = top * f, r0 * g.uniform(.85, 1.2); e = bend * T * 1.02 + (R + grow * T) * 1.9; fx = Fixed(kind.capitalize(), [(-e, 0, 0), (e, 0, 0), (e, 0, T), (-e, 0, T)], np.array([[0, 1, 2, 3]]), A.col, [self.m]); o = fx.obs[0]; o.location = p; ph = g.random(); only_camera(o)
+            for k, w in dict(r0=R, grow=grow, lean=0., top=T, amount=amount, sd=ph).items(): o[k] = float(w)
+            o["_a"] = float(amount); self.obs.append(o)
             for cp in A.copies: b = o.copy(); b.location = p + cp; A.col.objects.link(b); self.obs.append(b)
 
     def pose(self, t):
-        flow(self.m, t, (0., self.rise * .8))
+        flow(self.m, t, (0., self.rise * .8)); eye = self.A.eye(np.array(t)) if self.A.eye else None; h = self.A.wind.heading
         for o in self.obs:
+            if eye is not None: face_camera(o, eye)
+            y = o.rotation_euler[2]; o["lean"] = self.bend * math.cos(h - y)
             if self.pulse:
-                q = (t * float(snap(1 / self.pulse)) + o["_ph"]) % 1.; o["amount"] = o["_a"] * float(smooth(0, .12, q) * (1 - smooth(.25, .62, q))); o.hide_render = o["amount"] < .01
-            else:
-                o["amount"] = o["_a"] * float(.85 + .15 * flutter(t, o["_ph"], .15))
+                q = (t * float(snap(1 / self.pulse)) + o["sd"]) % 1.; o["amount"] = o["_a"] * float(smooth(0, .12, q) * (1 - smooth(.25, .62, q))); o.hide_render = o["amount"] < .01
+            else: o["amount"] = o["_a"] * float(.85 + .15 * flutter(t, o["sd"], .15))
             o.update_tag()
 
 
