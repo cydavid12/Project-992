@@ -234,3 +234,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - w26 vegetation done (sheet viewed): spruce roadside, snowy forest, palms and cypress slope good; lawn patchy, close verge fair; memory 3.6 GB for a dense forest road, over target. Run World/vegetation_setup.sh once per machine (script not yet proven from empty).
 - All five shared library jobs are finished. Second passes running: buildings2, traffic2, supercars2, showpieces, craft; local: events in the render tool, shared faults.
 - 22:08 UTC: user: "create every feature". lib/appfeatures (cloud) owns MacApp (not build.sh), Sources/P992Core and tests: trip log, drive modes, photo mode, looks, lens effects, parallax, corner display, shortcuts, screen saver, second display, ambience timer. All live in the app, no extra footage.
+
+## 22:15 UTC
+- loc/dubai first version merged and viewed: best city so far; tunnel mouth and street stills also strong. Memory over budget: 6.6-7.0 GB loop, 8.9 GB arrival, 8.5 GB hero; the car itself is most of it (about 4 GB+): the car needs a lighter chase version. Added a stray profiler wheel to the repository root: removed, *.whl now ignored.
+- Second pass list for Dubai: memory, plain pale tower upper right, too-clean paving, plain cabinet, dust on car, spec events (metro is in; jet-wing flyer, fountain, sandstorm later), new tunnel mouths and themed links.
