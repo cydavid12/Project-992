@@ -271,3 +271,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Open: 5K displays and scaled macOS modes still resample; scenes should report the sun (scene.sun(f)); World/terrain* is mid-edit by the far-mountain worker and is left out of this commit.
 - 23:45 UTC: loc/norway (959b3ed) has a very good granite tunnel mouth; NOT merged because loc/norway2 is newer elsewhere. The norway2 session was asked to take the mouth over. Merge only loc/norway2. Rule: never leave two sessions on one location.
 - tunnel_build.build_link needs the neighbour's textures, which setup-worker.sh SLUG does not fetch: fetch both neighbours too.
+- 23:55 UTC: lib/stores merged and viewed: 34 hero stores, very convincing at 6-15 m (deli, diner, ramen, arcade, bookshop, showroom best); landmarks good (bridge, stepped tower, quay). Uneven: people in them plain by day; church and hill village flat. Signs not read by native speakers.
