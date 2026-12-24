@@ -269,3 +269,5 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 23:40 UTC
 - Render tool: renders at the main display's native pixels (4K cap, --size override), 120 Mb/s at 2560x1664 (233 at 4K; was 36) chosen by measurement (snow 50.4 dB, rain 52.0 dB), clip check with re-encode, motion/sun/depth data in packs. Short self-tests pass; `full` not re-run after these edits. Finished films now about 13 GB for loops and tunnels, 15-25 GB with events.
 - Open: 5K displays and scaled macOS modes still resample; scenes should report the sun (scene.sun(f)); World/terrain* is mid-edit by the far-mountain worker and is left out of this commit.
+- 23:45 UTC: loc/norway (959b3ed) has a very good granite tunnel mouth; NOT merged because loc/norway2 is newer elsewhere. The norway2 session was asked to take the mouth over. Merge only loc/norway2. Rule: never leave two sessions on one location.
+- tunnel_build.build_link needs the neighbour's textures, which setup-worker.sh SLUG does not fetch: fetch both neighbours too.
