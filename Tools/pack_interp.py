@@ -1,8 +1,9 @@
 """Makes the picture between two rendered ones from their depth, object index and exact camera and object positions.
 
 Every pixel of both neighbours is moved to where its surface is at the middle time, which gives the depth map of the missing frame; each of its
-pixels then fetches its colour from both neighbours and drops the one where the point was hidden. Reflections, shadows of movers and
-falling drops do not follow the surface they are seen on and are only cross-faded. numpy only.
+pixels then fetches its colour from both neighbours and drops the one where the point was hidden. Where the two then disagree, the light on
+the ground may belong to a vehicle instead (contact shadow, lamp glow, reflection of the car in a wet road): that is tried second and used where it
+fits better. Other reflections and falling drops follow neither and are only cross-faded. numpy only.
 """
 import numpy as np
 
@@ -97,12 +98,17 @@ def _cubic(im, u, v):
     wx, wy = weights(fx), weights(fy)
     flat, out = im.reshape(-1, 3), np.zeros(u.shape + (3,), np.float32)
     cols = [np.clip(i + a - 1, 0, w - 1) for a in range(4)]
+    wx, wy = ([t.astype(np.float32)[..., None] for t in q] for q in (wx, wy))
     for b in range(4):
         row = np.clip(j + b - 1, 0, h - 1) * w
-        line = np.zeros_like(out)
-        for a in range(4):
-            line += flat[row + cols[a]] * wx[a][..., None]
-        out += line * wy[b][..., None]
+        line = flat.take(row + cols[0], 0)
+        line *= wx[0]
+        for a in range(1, 4):
+            q = flat.take(row + cols[a], 0)
+            q *= wx[a]
+            line += q
+        line *= wy[b]
+        out += line
     return out
 
 
@@ -163,7 +169,7 @@ def between(A, B, rows=128):
     # 2. colours from both sides
     rx, ry = _rays(proj, w, h)
     cols, seen = [np.empty_like(A.rgb), np.empty_like(A.rgb)], [np.empty((h, w), np.float32) for _ in "ab"]
-    xs = np.arange(w) // 2
+    outside, xs = [np.empty((h, w), bool) for _ in "ab"], np.arange(w) // 2
     for y0 in range(0, h, rows):
         y1 = min(h, y0 + rows)
         z, k = zm[np.arange(y0, y1) // 2][:, xs], km[np.arange(y0, y1) // 2][:, xs]
@@ -175,8 +181,51 @@ def between(A, B, rows=128):
             there = f.z[j, i]
             seen[n][y0:y1] = inside & (fk[j, i] == k) & (np.abs(there - d) < .04 * d + .03)
             cols[n][y0:y1] = _cubic(f.rgb, u, v)
+            outside[n][y0:y1] = ~inside
+    for n in (0, 1):                                      # beyond the picture's edge there is nothing to compare or mix
+        only = outside[n] & ~outside[1 - n]
+        cols[n][only] = cols[1 - n][only]
     a, b = (_soft(s) + 1e-3 for s in seen)
     a *= seen[0] + 1e-2
     b *= seen[1] + 1e-2
     t = (b / (a + b))[..., None]
-    return np.clip(cols[0] * (1 - t) + cols[1] * t, 0, 1)
+    out = cols[0] * (1 - t) + cols[1] * t
+    if "P992_Body" in number:
+        _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj)
+    return np.clip(out, 0, 1)
+
+
+def _differ(a, b, r):
+    """How much two pictures differ once fine texture is averaged away."""
+    d = np.stack([_soft(a[..., c] - b[..., c], r) for c in range(3)], -1)
+    return _soft(np.abs(d).max(-1), r)
+
+
+def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj):
+    """Second guess, in place: light that travels with the nearest vehicle rather than with the ground it falls on."""
+    h, w, _ = out.shape
+    r = max(1, w // 480)
+    first = _differ(cols[0], cols[1], r)
+    y, x = np.nonzero(first > .004)
+    if not len(y):
+        return
+    near = km[::4, ::4].copy()                            # vehicle within about 6 % of the width, otherwise the own car
+    car = number["P992_Body"]
+    for n, i in number.items():
+        if n.startswith("P992_"):
+            near[near == i] = car
+    for _ in range(max(1, near.shape[1] // 16)):
+        for ax, s in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            m = np.roll(near, s, ax)
+            near = np.where(near == 0, m, near)
+    near[near == 0] = car
+    z, k = zm[y // 2, x // 2], near[y // 8, x // 8]
+    alt, ok = [out.copy(), out.copy()], np.ones(len(y), bool)
+    for f, T, dst in zip((A, B), to_src, alt):
+        u, v, _ = _move(rx[x], ry[y, 0], z, k, T, f.proj, w, h)
+        ok &= (u >= 0) & (u < w) & (v >= 0) & (v < h)
+        dst[y, x] = _cubic(f.rgb, np.clip(u, 0, w - .001), np.clip(v, 0, h - .001))
+    e1, e2 = first[y, x], _differ(alt[0], alt[1], r)[y, x]
+    step = lambda q, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((q - lo) / (hi - lo), 0, 1))
+    use = (step(e1 / (e1 + e2 + 1e-6), .55, .75) * step(e1, .004, .015) * ok)[:, None]
+    out[y, x] = out[y, x] * (1 - use) + (alt[0][y, x] + alt[1][y, x]) / 2 * use

@@ -239,7 +239,7 @@ def _light(slug, w, weather, snow=None):
         t = sky_atmosphere.transmittance_to_space({"fog": {"visibility_m": vis}, "alt_m": p["alt_m"], "weather": weather}, math.sin(alt * D2R))
         square = 1000 * sky_atmosphere.SUN_KLUX * WEATHER[weather]["direct"] * float(t @ np.array([.2126, .7152, .0722])) * (1 - max(0, math.sin(alt * D2R)))
     ev = camera_ev(lux + p["art_lux"] + .3 * square, p["night_ev"], snow)
-    return alt, lux, ev + (.9 if WEATHER[weather]["direct"] > .5 else .3) * smooth(-7, -2, alt) * smooth(16, 6, alt)  # expose a low-sun sky for its colour
+    return alt, lux, ev + (1.25 if WEATHER[weather]["direct"] > .5 else .3) * smooth(-7, -2, alt) * smooth(10, 3, alt)  # expose a low-sun sky for its colour
 
 
 def exposure_curve(slug, date, weather="clear", minutes=None):
@@ -275,7 +275,7 @@ def _aurora(slug, w, alt, cover, seed):
     if cover > .6:
         return {"allowed": False, "intensity": 0.0, "reason": "cloud"}
     level = rng("aurora", slug, w.date(), seed).betavariate(2.2, 2.0)  # activity varies night to night
-    return {"allowed": True, "intensity": round((.25 + .75 * level) * dark * (1 - cover), 3), "reason": "clear darkness"}
+    return {"allowed": True, "intensity": round((.5 + .5 * level) * dark * (1 - cover), 3), "reason": "clear darkness"}
 
 
 def sky_state(slug, when, weather="clear", seed=0, north_deg=0.0):
@@ -322,7 +322,7 @@ def sky_state(slug, when, weather="clear", seed=0, north_deg=0.0):
                klux=[float(t * toa * wx["direct"]) for t in trans])
     lit = smooth(-1, 4, moon["alt"] * R2D) * moon["illum"] ** 1.6
     tm = sky_atmosphere.transmittance_to_space(st, moon["dir"][2])
-    gain = min(8, 2 * 2 ** p["night_ev"])  # artistic: moonlight must read at 1/60 s
+    gain = min(10, 3.6 * 2 ** p["night_ev"])  # artistic: moonlight must read at 1/60 s
     moon.update(alt_deg=round(moon["alt"] * R2D, 3), az_deg=round(moon["az"] * R2D, 3), above=moon["alt"] > -.004, gain=gain, angular_radius=.00452,
                 klux=[float(t * c * .00032 * lit * gain * (wx["direct"] if wx["direct"] > .1 else 0) * smooth(-2, -9, alt)) for t, c in zip(tm, (.92, .97, 1.08))])
 

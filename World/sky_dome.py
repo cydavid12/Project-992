@@ -20,9 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PH = os.path.join(HERE, "..", "cache", "polyhaven")
 OUT = os.path.join(HERE, "..", "cache", "sky")
 LUM = np.array([.2126, .7152, .0722])
-VERSION = 7
+VERSION = 9
 # h0: treeline of the photograph in degrees, stretched out of view.
-PHOTO = {"approaching_storm": dict(h0=9.5), "belfast_sunset_puresky": dict(h0=.4), "kloofendal_overcast_puresky": dict(h0=.6), "qwantani_sunset_puresky": dict(h0=.4),
+PHOTO = {"approaching_storm": dict(h0=15), "belfast_sunset_puresky": dict(h0=.4), "kloofendal_overcast_puresky": dict(h0=.6), "qwantani_sunset_puresky": dict(h0=.4),
          "snow_field_2_puresky": dict(h0=7), "rogland_clear_night": dict(h0=15)}
 
 
@@ -148,7 +148,7 @@ def photo(pid, width=8192):
             # Stars and Milky Way: everything above a smooth floor, light pollution removed, thinning towards the horizon.
             d = out[s] / np.maximum(B @ LUM, 1e-6)[..., None]
             lum = d @ LUM
-            fine = np.maximum(lum - 1.12, 0)
+            fine = .3 * np.clip(lum - 1.1, 0, 1.5) + np.maximum(lum - 2.6, 0)
             tint = d / np.maximum(lum, 1e-3)[..., None]; tint = 1 + (tint / np.maximum(tint.max(-1, keepdims=True), 1e-3) - 1) * .5
             fade = np.clip(np.sin(np.radians(np.maximum(eld[s], 0))) * 2.2, 0, 1)[:, None, None] ** .7
             out[s] = np.minimum(fine[..., None] * tint, 60) * fade
@@ -176,7 +176,7 @@ def pick(state):
     alt = state["sun"]["alt_deg"] if state["sun"]["alt_deg"] > -7 else state["moon"]["alt_deg"]
     low = -7 < alt < 11
     if wx in ("clear", "haze", "dust"):
-        return dict(pid="qwantani_sunset_puresky", mode="air", detail={"clear": .8, "haze": .4, "dust": .15}[wx], warm=low)
+        return dict(pid="qwantani_sunset_puresky", mode="air", detail={"clear": 1.35, "haze": .7, "dust": .2}[wx], warm=low)
     if wx in ("broken", "recent_rain", "shower", "snow_shower"):
         return dict(pid="belfast_sunset_puresky" if low else "approaching_storm", mode="photo", detail=1.0)
     if wx == "cloudy":
@@ -184,7 +184,7 @@ def pick(state):
     if wx == "storm":
         return dict(pid="kloofendal_overcast_puresky", mode="photo", detail=1.5)
     return dict(pid="kloofendal_overcast_puresky" if wx in ("overcast", "rain", "drizzle", "heavy_rain") else "snow_field_2_puresky", mode="photo",
-                detail={"overcast": 1.1, "rain": .9, "drizzle": .9, "heavy_rain": .7, "snow": .55, "mist": .35}[wx])
+                detail={"overcast": 1.6, "rain": 1.2, "drizzle": 1.2, "heavy_rain": .7, "snow": .55, "mist": .35}[wx])
 
 
 def _lum(c):
@@ -216,7 +216,7 @@ def cook(state, width=8192):
         air += atm.sky_dome(state, moon["dir"], w, h) * (moon["klux_open"] / atm.SUN_KLUX) * np.array([.86, .97, 1.16])
     air *= wb
     if use_moon:
-        air = .55 * air + .45 * (air @ LUM)[..., None] * np.array([.88, 1.0, 1.2])
+        air = .55 * air + .45 * (air @ LUM)[..., None] * np.array([.9, 1.0, 1.15])
     if c["mode"] == "air":
         low = air
     else:
@@ -235,7 +235,7 @@ def cook(state, width=8192):
         blue = smooth(4, -3, sun["alt_deg"]) if not use_moon else 1.0
         low *= 1 + (.75 * blue + .1) * (tint / cast - 1)
         direct = _lum(sun["klux"]) * max(0, sun["dir"][2])
-        target = max(state["ambient_klux"] - direct, .4 * state["ambient_klux"]) + moon["klux_open"] * .22
+        target = max(state["ambient_klux"] - direct, .4 * state["ambient_klux"]) + moon["klux_open"] * .13
         low *= target / _lum(eph)
     low = np.maximum(low, 0) * k
 
@@ -243,7 +243,7 @@ def cook(state, width=8192):
     ng = 2 ** (state["exposure"]["night_ev"] - state["exposure"]["ev100"])
     dark = smooth(-3, -12, sun["alt_deg"])
     up = np.exp(-np.maximum(eld, 0) / 11)
-    low += dark * ng * (.0035 + .004 * np.exp(-np.maximum(eld, 0) / 18))[:, None, None] * np.array([.62, .85, 1.12])
+    low += dark * ng * (.015 + .017 * np.exp(-np.maximum(eld, 0) / 18))[:, None, None] * np.array([.55, .9, 1.4])
     for q in state["glow"]:
         d = (az - q["az"] + math.pi) % (2 * math.pi) - math.pi
         low += (q["strength"] * ng) * (up * .85 + .15 * state["cover"])[:, None, None] * np.exp(-.5 * (d / q["width"]) ** 2)[None, :, None] * np.array(q["color"])

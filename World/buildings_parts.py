@@ -383,9 +383,9 @@ def console(m, lod, x=0.0, z=0.0, s=1.0, mat="trim_stone"):
     n = len(prof)
     f = [(i, n + i, n + i + 1, i + 1) for i in range(n - 1)]
     b = m.add(v, f, mat)
-    side = [(x + sx * t, 0 if i in (0, n) else -prof[i][0] * s, z + (prof[i][1] if i < n else prof[-1][1]) * s) for sx in (-1, 1) for i in range(n + 1)]
-    m.add(side, [q for i in range(1, n) for q in ((n, i, i + 1) if i + 1 < n else (n, i, 0),)][:0]
-          + [tuple(range(0, n + 1))[::1], tuple(range(2 * n + 1, n, -1))], mat)
+    poly = [(0.0, prof[0][1])] + prof[1:] + [(0.0, prof[-1][1])]
+    k = len(poly)
+    m.add([(x + sx * t, -o * s, z + zz * s) for sx in (-1, 1) for o, zz in poly], [tuple(range(k - 1, -1, -1)), tuple(range(k, 2 * k))], mat)
 
 
 @part
@@ -674,6 +674,36 @@ def solar_thermal(m, lod):
 def parapet_urn(m, lod, h=.9):
     p = [(0, 0), (.2, 0), (.2, .1), (.08, .16), (.07, .24), (.2, .4), (.26, .55), (.25, .62), (.29, .66), (.29, .7), (.2, .72), (0, .74)]
     m.lathe([(r * h / .74, z * h / .74) for r, z in p], "trim_stone", 20 if lod == 0 else 10)
+
+
+def _leaves(m, rng, n, r, h, z, size, mat):
+    """Loose leaf blades in a rounded clump."""
+    a, u, q = rng.uniform(0, 6.283, n), rng.uniform(0, 1, n) ** .5, rng.uniform(0, 1, n)
+    c = np.stack([r * u * np.cos(a), r * u * np.sin(a), z + h * q * (1.1 - .5 * u)], 1)
+    d = rng.normal(size=(n, 3)) + np.stack([np.cos(a), np.sin(a), np.full(n, .5)], 1)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    s = np.cross(d, rng.normal(size=(n, 3)))
+    s /= np.linalg.norm(s, axis=1, keepdims=True)
+    k = size * rng.uniform(.6, 1.3, (n, 1))
+    v = np.stack([c, c + d * k * .5 + s * k * .28, c + d * k, c + d * k * .5 - s * k * .28], 1).reshape(-1, 3)
+    m.add(v, np.arange(4 * n).reshape(-1, 4), mat)
+
+
+@part
+def pot_plant(m, lod, size=.8, seed=1):
+    """Terracotta pot with a small shrub."""
+    r = .19 * size
+    m.lathe([(r * .7, 0), (r, .36 * size), (r * 1.12, .36 * size), (r * 1.12, .42 * size), (r * .9, .42 * size), (r * .85, .36 * size), (0, .36 * size)], "terracotta", 18 if lod == 0 else 9)
+    _leaves(m, np.random.default_rng(seed), 260 if lod == 0 else 60, r * 1.9, .75 * size, .4 * size, .09 * size * (1 if lod == 0 else 1.8), "plant")
+
+
+@part
+def flowers(m, lod, seed=0):
+    """0.45 m of balcony box planting."""
+    g = np.random.default_rng(seed)
+    m.box(-.22, .22, -.09, .09, -.16, 0, "timber_dark")
+    _leaves(m, g, 90 if lod == 0 else 25, .25, .22, -.08, .06 if lod == 0 else .1, "plant")
+    _leaves(m, g, 60 if lod == 0 else 18, .26, .26, -.06, .05 if lod == 0 else .09, "flower")
 
 
 @part

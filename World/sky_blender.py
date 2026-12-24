@@ -133,23 +133,26 @@ def _aurora(t, d, phase, st, gain, az0):
     total = None
     seed = st["seed"] * 7.3 + st["lst"]
     lobe = ((fx * math.sin(az0) + fy * math.cos(az0)) * .5 + .5).step(.35, .95) * .85 + .15
-    for i, (dist, vary, amp, f) in enumerate(((430, 620, 1.0, 1.7), (640, 700, .6, 2.3), (250, 420, .45, 1.3))):
+    for i, (dist, vary, amp, f) in enumerate(((470, 520, 1.0, 1.5), (680, 560, .55, 2.1), (270, 330, .5, 1.2))):
         c0 = seed + 31.7 * i
         # Time runs round a small circle in noise space, so frame N equals frame 0.
         base = _xyz(t, fx + cs * .05 + c0, fy + sn * .05, sn * .035 + c0 * .37)
-        bend = _noise(t, base, cs * .035 + c0, f, 3.0, .52)
-        dkm = ((bend - .5) * vary + dist).fn("MAXIMUM", 150.0)
+        sweep = _noise(t, base, cs * .035 + c0, f, 1.0, .5) - .5
+        fold = _noise(t, base, cs * .05 + c0 + 4, f * 5.5, 2.0, .55) - .5      # the curtain doubles back on itself in small folds
+        dkm = (sweep * vary + fold * vary * .42 + dist).fn("MAXIMUM", 150.0)
         h = tan * dkm + dkm * dkm / 12742
-        fine = _xyz(t, fx + cs * .012 + bend * .35, fy + sn * .012, sn * .06 + c0)
-        rays = _noise(t, fine, cs * .06, 26.0, 3.5, .62).step(.3, .74)
-        patch = _noise(t, base, cs * .09 + c0 + 9, 1.25, 1.5).step(.42, .66)
-        tall = rays * 58 + 16
-        hem = h.step(96.0, 107.0)
-        a = hem * ((h - 104).fn("MAXIMUM", 0.0) / tall * -1).exp() * (rays * .75 + .25) * patch * amp
-        red = h.step(150.0, 260.0)
-        pink = (1 - h.step(100.0, 108.0)) * hem * patch * rays * amp * .5
-        g = a * (1 - red * .75)
-        col = _xyz(t, a * .10 + a * red * .5 + pink * .9, g + pink * .25, a * .34 + a * red * .45 + pink * .75)
+        fine = _xyz(t, fx + cs * .012 + fold * .5, fy + sn * .012, sn * .06 + c0)
+        streak = _noise(t, fine, cs * .06, 11.0, 5.0, .68)
+        rays = streak.step(.28, .78)
+        patch = _noise(t, base, cs * .09 + c0 + 9, 1.25, 2.5, .55).step(.38, .68)
+        hem = h.step(84.0, 111.0)
+        up = (h - 100).fn("MAXIMUM", 0.0)
+        # A bright narrow band at the hem and a tall faint veil above it, taller where a ray stands.
+        body = (up / (rays * 26 + 12) * -1).exp() * .75 + (up / (rays * 95 + 45) * -1).exp() * .4
+        a = hem * body * (rays * .55 + .45) * (fold * 1.1 + 1.0) * patch * amp
+        red = h.step(150.0, 290.0)
+        g = a * (1 - red * .8)
+        col = _xyz(t, a * .13 + a * red * .55, g, a * .36 + a * red * .5)
         total = col if total is None else _v(t, "ADD", total, col)
     s = lobe * z.step(.0, .05) * gain
     return _mul_color(t, total, s)
@@ -211,6 +214,7 @@ def build_world(st, c, frames=1800, frame0=1, aurora_az=None):
     m = _v(t, "MAXIMUM", m, (.03, .03, .03))
     col = _v(t, "MULTIPLY", low.outputs["Color"], m)
 
+    plain = low.outputs["Color"]
     night_gain = 2 ** (st["exposure"]["night_ev"] - st["exposure"]["ev100"])
     hide = 1.0
     if st["moon"]["above"] and st["moon"]["klux_open"] > 0 and st["cover"] < .97 or st["moon"]["alt_deg"] > 3 and st["weather"] == "clear":
@@ -227,7 +231,10 @@ def build_world(st, c, frames=1800, frame0=1, aurora_az=None):
         col = _v(t, "ADD", col, _mul_color(t, s.outputs["Color"], hide * g if isinstance(hide, _N) else g))
     if st["aurora"]["intensity"] > 0:
         az = math.radians(-st["north_deg"]) if aurora_az is None else aurora_az
-        col = _v(t, "ADD", col, _aurora(t, d, phase, st, .75 * st["aurora"]["intensity"] * night_gain, az))
+        col = _v(t, "ADD", col, _aurora(t, d, phase, st, 1.3 * st["aurora"]["intensity"] * night_gain, az))
+        # Diffuse surfaces get the same light as a smooth green sky, which is cheaper and free of noise.
+        _, _, zz = _split(t, d)
+        plain = _v(t, "ADD", plain, _v(t, "SCALE", (.06, .30, .13), scale=zz.step(.05, .5) * (1.3 * st["aurora"]["intensity"] * night_gain)))
     sun = st["sun"]
     if sun["above"] and sun["direct"] >= .5:
         lamp = [k * st["exposure"]["multiplier"] * g for k, g in zip(sun["klux"], c["wb"])]
@@ -236,9 +243,16 @@ def build_world(st, c, frames=1800, frame0=1, aurora_az=None):
         edge = math.cos(sun["angular_radius"])
         lp = t.nodes.new("ShaderNodeLightPath")
         disc = ang.step(edge - 1.6e-6, edge + 1.6e-6) * z.step(-.004, .0) * _N(t, lp.outputs["Is Camera Ray"]) * min(60.0, top / 6.8e-5)
-        col = _v(t, "ADD", col, _v(t, "SCALE", tuple(k / top for k in lamp), scale=disc))
-    bg = t.nodes.new("ShaderNodeBackground"); ln(col, bg.inputs[0])
-    ln(bg.outputs[0], t.nodes.new("ShaderNodeOutputWorld").inputs[0])
+        off = ang.fn("MINIMUM", 1.0).fn("ARCCOSINE") * (180 / math.pi)
+        flare = ((off / -.55).exp() * .9 + (off / -2.2).exp() * .22) * z.step(-.004, .01) * _N(t, lp.outputs["Is Camera Ray"]) * min(5.0, 7 * top)
+        col = _v(t, "ADD", col, _v(t, "SCALE", tuple(k / top for k in lamp), scale=disc + flare))
+    # Camera and mirror rays see everything. Diffuse light only needs the smooth dome, so those rays skip the costly branch.
+    lp = t.nodes.new("ShaderNodeLightPath")
+    full, soft, pick = t.nodes.new("ShaderNodeBackground"), t.nodes.new("ShaderNodeBackground"), t.nodes.new("ShaderNodeMixShader")
+    ln(col, full.inputs[0]); ln(plain, soft.inputs[0])
+    ln((_N(t, lp.outputs["Is Camera Ray"]) + _N(t, lp.outputs["Is Glossy Ray"]) + _N(t, lp.outputs["Is Transmission Ray"])).clamp().s, pick.inputs[0])
+    ln(soft.outputs[0], pick.inputs[1]); ln(full.outputs[0], pick.inputs[2])
+    ln(pick.outputs[0], t.nodes.new("ShaderNodeOutputWorld").inputs[0])
     w.cycles.sampling_method = "MANUAL"; w.cycles.sample_map_resolution = 1024
     return w
 

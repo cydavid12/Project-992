@@ -143,10 +143,10 @@ class Building:
         off = lambda pr: [(a + (cx if axis == "y" else cy), zz) for a, zz in pr]
         for s in (-1, 1):
             q = [(0, z + rise), (s * e, z - over * k), (s * e, z - over * k + up), (0, z + rise + up)]
-            q = q if s < 0 else q[::-1]
+            q = q if s > 0 else q[::-1]
             self.extrude(off(q), y0, y1, edge, axis)
             c = [(0, z + rise + up), (s * (e + .05), z - (over + .05) * k + up), (s * (e + .05), z - (over + .05) * k + up + .05), (0, z + rise + up + .05)]
-            self.extrude(off(c if s < 0 else c[::-1]), y0 - .04, y1 + .04, mat, axis)
+            self.extrude(off(c if s > 0 else c[::-1]), y0 - .04, y1 + .04, mat, axis)
         if snow > 0:                                               # one drift over both slopes with a rounded, slightly hanging eave
             b, r = z + rise + up + .05, snow
             eave = [(e + .02, b - k * (e + .02)), (e + .10, b - k * e + r * .15), (e + .11, b - k * e + r * .5), (e + .02, b - k * e + r * .88), (e - .18, b - k * (e - .18) + r * nrm)]
@@ -203,6 +203,9 @@ class Kit:
         lod = self._lod(at, p["width"] / 2) if lod == "auto" else lod
         b = Building(self, style, at, yaw, p, rng, lod)
         fn(b)
+        if style not in ("glass_tower", "super_tower") and not p.get("stilts") and lod < 3:       # footing hides small ground errors
+            m = {"amalfi": "rubble_stone", "chalet": "rubble_stone", "alpine_hotel": "rubble_stone"}.get(style, "concrete")
+            b.shell.box(-b.width / 2 - .02, b.width / 2 + .02, -.02, b.depth + .02, -1.2, .015, m, 0, skip=("-z", "+z"))
         self.buildings.append(b)
         return b
 

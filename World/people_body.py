@@ -208,7 +208,7 @@ def fields(v, detail=True):
             d = K.smin(lg(p), K.smax(tr(p), p[:, 2]-zw, .01), .035*k)
             d = K.smax(d, zend-p[:, 2], .005)
             if detail:
-                d = d+cuffwrinkle(p, S["shin_R"][2], .07*k, .0022, .036)+cuffwrinkle(p, zend+.05*k, .05*k, .0030, .030)+wave(p, .0012, .16, 1.)
+                d = d+cuffwrinkle(p, S["shin_R"][2], .07*k, .0045, .046)+cuffwrinkle(p, zend+.05*k, .05*k, .0055, .036)+wave(p, .0032, .16, 1.+v["shape"])
             return d
         R["bottom"] = (bot, "Bottom", "bottom", (-.17*H, -.14*H, zend), (.17*H, .15*H, zw+.02))
     else:
@@ -312,8 +312,8 @@ def fields(v, detail=True):
             ex = np.abs(p[:, 0])-np.abs(S["farm_R"][0]); ez = z-S["farm_R"][2]
             al = (ex*np.sin(.61)-ez*np.cos(.61))
             arm = K.smoothstep(.13*H, .16*H, np.abs(p[:, 0]))
-            d = d+arm*.0028*np.exp(-(al/(.07*k))**2)*np.sin(al*2*np.pi/.032+p[:, 1]*30)
-            d = d+(1-arm)*cuffwrinkle(p, .635*H, .05*k, .0022, .045)+wave(p, .0015, .20, 2.+v["shape"])
+            d = d+arm*.0045*np.exp(-(al/(.09*k))**2)*np.sin(al*2*np.pi/.032+p[:, 1]*30)
+            d = d+(1-arm)*cuffwrinkle(p, .635*H, .05*k, .0022, .045)+wave(p, .0042, .21, 2.+v["shape"])+wave(p*[1.6, 1.6, .55], .0022, .10, 5.+v["shape"])
         return d
     hx = S["hand_R"][0]+.05*H
     R["top"] = (topf, "Outer" if has_outer else "Top", "top", (-hx, -.16*H, min(hem, S["hand_R"][2]-.04*H)), (hx, .17*H, zn+.05*H))

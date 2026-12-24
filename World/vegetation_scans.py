@@ -3,6 +3,7 @@
 python3 World/vegetation_scans.py fetch fir_tree_01     download (large files allowed) plus its alpha map
 python3 World/vegetation_scans.py split fir_tree_01     needles to single triangles, the rest to cache/vegetation/raw_*.npz (needs scipy)
 Tools/bl light World/vegetation_scans.py -- ID          simplify wood, build snow, write cache/vegetation/ID_<variant>.npz
+python3 World/vegetation_scans.py tex ID ...            texture copies; `parts ID` packs the small scans (grass, fern, shrubs, moss)
 python3 World/vegetation_scans.py clean ID              delete raw files and the large original geometry
 Loading: load(asset, variant, lod, snow) -> vegetation_mesh.Mesh (numpy only).
 """
@@ -118,15 +119,21 @@ def needles_of(v, f, uv):
     ax = w[B] - w[A]
     L = np.maximum(np.linalg.norm(ax, axis=1), 1e-6)
     ax = ax / L[:, None]
-    rel = w - w[A][lab]
-    off = rel - (rel * ax[lab]).sum(1)[:, None] * ax[lab]
-    W = _last(lab, np.linalg.norm(off, axis=1), n)
-    side = off[W]
-    tris = np.bincount(lab[F[:, 0]], minlength=n)
-    thin = (np.linalg.norm(side, axis=1) < 0.3 * L) & (tris <= 24)
-    s = (rel[W] * ax).sum(1) / L
-    duv = vuv[W] - (vuv[A] + (vuv[B] - vuv[A]) * s[:, None])
-    nd = dict(a=w[A][thin], b=w[B][thin], s=side[thin], uva=vuv[A][thin], uvb=vuv[B][thin], duv=duv[thin])
+    # Real blade width is area over length (needles are curved, so the bulge off the chord is not the width).
+    P, T, fl = w[F], vuv[F], lab[F[:, 0]]
+    nrm = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) / 2
+    area = np.bincount(fl, np.linalg.norm(nrm, axis=1), n)
+    big = _last(fl, np.linalg.norm(nrm, axis=1), n)
+    side = np.cross(nrm[big], ax)
+    side *= (area / L / np.maximum(np.linalg.norm(side, axis=1), 1e-12))[:, None]
+    tris = np.bincount(fl, minlength=n)
+    thin = (area / L < 0.3 * L) & (tris <= 24)
+    e1, e2 = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    ua = np.bincount(fl, np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2, n)
+    du = vuv[B] - vuv[A]
+    ul2 = np.maximum((du ** 2).sum(1), 1e-10)
+    duv = np.stack([-du[:, 1], du[:, 0]], 1) * (ua / ul2)[:, None]
+    nd = dict(a=w[A][thin], b=w[B][thin], s=side[thin].astype("f4"), uva=vuv[A][thin], uvb=vuv[B][thin], duv=duv[thin].astype("f4"))
     keep = ~thin[lab[F[:, 0]]]
     return nd, (w, F[keep], vuv[F[keep]])
 
@@ -161,6 +168,97 @@ def split(asset):
             wood.append((mat, len(F)))
         np.savez(os.path.join(OUT, f"raw_{asset}_{k}.npz"), **d)
         print(asset, k, name, wood, "needles kept", len(d.get("n_a", ())), flush=True)
+
+
+def textures(asset):
+    """Render copies: diffuse at 2k (trunks) or 1k, normal at 1k, cut-out mask for the parts that need one."""
+    from PIL import Image
+    os.makedirs(os.path.join(OUT, "tex"), exist_ok=True)
+    g = json.load(open(os.path.join(SRC, asset, asset + ".gltf")))
+    for m in g["materials"]:
+        part = m["name"][len(asset):].strip("_") or "body"
+        base = os.path.join(OUT, "tex", f"{asset}_{part}")
+        d, n = texture_for(asset, part)
+        size = 2048 if part.startswith("trunk") or (part == "body" and asset != "moss_01") else 1024
+        Image.open(d).convert("RGB").resize((size, size), Image.LANCZOS).save(base + "_d.jpg", quality=92)
+        Image.open(n).convert("RGB").resize((1024, 1024), Image.LANCZOS).save(base + "_n.jpg", quality=92)
+        if asset not in CONIFER and asset != "island_tree_01":
+            Image.open(os.path.join(OUT, asset + "_alpha.png")).convert("L").resize((size, size), Image.LANCZOS).save(base + "_a.png")
+
+
+def pieces(asset):
+    """Small scans as [(v, f, uv)], each standing on its own origin. Strips of variants are split at the gaps along x."""
+    out = []
+    for name, parts in gltf(asset):
+        for _, v, f, uv in parts:
+            if asset != "shrub_01":
+                out.append((name, v, f, uv))
+                continue
+            w, F = weld(v, f)
+            lab = island_order(len(w), F)
+            # ground contacts mark the plants: group every island by the nearest cluster of low points
+            low = np.sort(w[w[:, 2] < 0.02][:, 0])
+            c = np.split(low, np.flatnonzero(np.diff(low) > 0.10) + 1)
+            c = np.array([x.mean() for x in c])
+            who = np.abs(w[:, 0][:, None] - c[None]).argmin(1)
+            own = np.zeros(lab.max() + 1, int)
+            z = np.lexsort((w[:, 2], lab))
+            own[lab[z][::-1]] = who[z][::-1]
+            for k in range(len(c)):
+                s = own[lab[F[:, 0]]] == k
+                if s.sum() > 200:
+                    out.append((f"{name}_{k}", w - [c[k], 0, 0], F[s], uv[f[s]]))
+                    out[-1] = (out[-1][0], *_compact(out[-1][1], out[-1][2]), out[-1][3])
+    return [(n, v.astype("f4"), f, uv if uv.ndim == 3 else uv[f]) for n, v, f, uv in out]
+
+
+def _compact(v, f):
+    use, inv = np.unique(f, return_inverse=True)
+    return v[use], inv.reshape(-1, 3)
+
+
+def pack_pieces(asset):
+    """Cache pieces with their island labels, so builds do not repeat the search."""
+    d = {}
+    for k, (n, v, f, uv) in enumerate(pieces(asset)):
+        w, F = weld(v, f)
+        d[f"{k}_v"], d[f"{k}_f"], d[f"{k}_u"], d[f"{k}_l"], d[f"{k}_n"] = w, F, uv, island_order(len(w), F), np.array(n)
+        print(n, len(F), "islands", d[f"{k}_l"].max() + 1, w.min(0).round(2), w.max(0).round(2))
+    np.savez(os.path.join(OUT, f"parts_{asset}.npz"), **d)
+
+
+def parts(asset):
+    if asset not in _parts:
+        d = np.load(os.path.join(OUT, f"parts_{asset}.npz"))
+        _parts[asset] = [dict(name=str(d[f"{k}_n"]), v=d[f"{k}_v"], f=d[f"{k}_f"], u=d[f"{k}_u"], l=d[f"{k}_l"]) for k in range(len(d.files) // 5)]
+    return _parts[asset]
+
+
+_parts = {}
+
+
+def stamp_part(mesh, asset, k, pos, yaw, size, lod=0, tone=0.5, lean=(0.0, 0.0), seed=0, bend=0.10, keep=None):
+    """One scanned piece at pos. Lower LODs keep fewer blades or leaves and enlarge each about its own root."""
+    p = parts(asset)[k]
+    v, f, u, lab = p["v"], p["f"], p["u"], p["l"]
+    share = (1.0, 0.36, 0.11, 0.03)[lod] if keep is None else keep
+    n = lab.max() + 1
+    if share < 1 and n > 1:
+        m = max(1, int(round(n * share)))
+        s = np.zeros(n, bool)
+        s[np.random.default_rng(seed).permutation(n)[:m]] = True
+        c = np.stack([np.bincount(lab, v[:, q], n) for q in range(3)], 1) / np.bincount(lab, minlength=n)[:, None]
+        v = c[lab] + (v - c[lab]) * min((n / m) ** 0.5, 3.0) ** 0.8
+        ok = s[lab[f[:, 0]]]
+        use, inv = np.unique(f[ok], return_inverse=True)
+        v, f, u = v[use], inv.reshape(-1, 3), u[ok]
+    z = np.maximum(v[:, 2], 0) * size
+    c, s = math.cos(yaw), math.sin(yaw)
+    w = np.stack([v[:, 0] * c - v[:, 1] * s, v[:, 0] * s + v[:, 1] * c, v[:, 2]], 1) * size
+    w[:, 0] += z * lean[0]
+    w[:, 1] += z * lean[1]
+    wind = np.stack([bend * z ** 1.5 / max(z.max(), 0.05) ** 0.5, np.full(len(z), (seed * 0.618) % 1), 0.02 * z], 1)
+    mesh.add(w + pos, f, u, "card." + asset, tone, wind)
 
 
 def clean(asset):
@@ -239,12 +337,12 @@ def reduce(asset):
         k, d = p[:-4].rsplit("_", 1)[1], dict(np.load(p))
         out, (leafB, stemB, woodB) = {}, BUDGET[asset]
         mats = [m[2:] for m in d if m.startswith("f_")]
-        wood = [m for m in mats if not m.startswith(("twig", "lea")) and not (asset == "island_tree_01" and m == "branches")]
+        wood = [m for m in mats if m != "bark" and not m.startswith(("twig", "lea")) and not (asset == "island_tree_01" and m == "branches")]
         total = sum(len(d["f_" + m]) for m in wood)
         for lod in range(4):
             for m in mats:
                 v, f, u = d["v_" + m], d["f_" + m], d["u_" + m]
-                if m in wood:
+                if m in wood or m == "bark":
                     tgt = woodB[lod] * len(f) / total
                     if lod >= 2 and m.startswith("dead"):
                         continue
@@ -261,7 +359,13 @@ def reduce(asset):
                     c = np.stack([np.bincount(o, v[:, q]) for q in range(3)], 1) / np.bincount(o)[:, None]
                     v = c[o] + (v - c[o]) * min(math.sqrt(n / len(keep)), 7)
                     f, u = f[sel], u[sel]
-                v, f, u = simplify(v, f, u, tgt)
+                if m == "bark":         # upper boughs: already light, and simplifying them tears the surface
+                    if lod >= 2:
+                        lab = island_order(len(v), f)
+                        n = np.bincount(lab[f[:, 0]])[lab[f[:, 0]]]
+                        f, u = f[n > 60], u[n > 60]
+                else:
+                    v, f, u = simplify(v, f, u, tgt)
                 out[f"{lod}_v_{m}"], out[f"{lod}_f_{m}"], out[f"{lod}_u_{m}"] = v, f, np.asarray(u, "f4")
         pts = 0.5 * (d["n_a"] + d["n_b"]) if "n_a" in d else d["v_leaves"]
         cell = 0.20 if asset != "fir_sapling_medium" else 0.12
@@ -317,6 +421,8 @@ def load(asset, variant=0, lod=0, snow=0.0):
     for key in d.files:
         if key.startswith(f"{lod}_v_") and not key.endswith("_snow"):
             part = key[4:]
+            if lod == 3 and not part.startswith(("trunk", "lea", "branches", "body")) or part == "branches_dead" and lod > 1:
+                continue
             v, f, u = d[key], d[f"{lod}_f_{part}"], d[f"{lod}_u_{part}"]
             leaf = part.startswith("lea")
             wind = _wind(v)
@@ -328,7 +434,7 @@ def load(asset, variant=0, lod=0, snow=0.0):
     if "n_a" in d.files:
         n = len(d["n_a"])
         t = min(n, int(BUDGET[asset][0][lod]))
-        k = float(d["n_total"][0]) / t * NEEDLE_AREA
+        k = float(d["n_total"][0]) / t * NEEDLE_AREA[asset]
         s = slice(0, t)
         a, b, w = d["n_a"][s], d["n_b"][s], d["n_s"][s]
         grow_l = min(k ** 0.30, 6.0)
@@ -341,7 +447,7 @@ def load(asset, variant=0, lod=0, snow=0.0):
         uv = np.stack([d["n_uva"][s] - 0.4 * d["n_duv"][s], d["n_uva"][s] + 0.4 * d["n_duv"][s], d["n_uvb"][s]], 1)
         g = np.random.default_rng(variant)
         h = np.clip(np.hypot(a[:, 0], a[:, 1]) / 3.0, 0, 1)
-        tone = np.clip(0.28 + 0.35 * h + g.normal(0, 0.13, t), 0, 1)
+        tone = np.clip(0.30 + 0.35 * h + g.normal(0, 0.13, t), 0, 1)
         m.add(v, np.arange(3 * t).reshape(-1, 3), uv, f"needle.{asset}", np.repeat(tone, 3), _wind(np.repeat(a, 3, 0)), False)
     if snow > 0:
         v, f = d[f"{lod}_v_snow"], d[f"{lod}_f_snow"]
@@ -352,7 +458,8 @@ def load(asset, variant=0, lod=0, snow=0.0):
     return m
 
 
-NEEDLE_AREA = 1.5     # a triangle holds half the area of the strip it replaces; the rest is lost to overlap
+# a triangle holds half the area of the strip it replaces; the sapling is sparser than a roadside tree in the open
+NEEDLE_AREA = {"fir_tree_01": 1.6, "pine_tree_01": 1.5, "fir_sapling_medium": 2.6}
 
 if __name__ == "__main__":
     if "--" in sys.argv:
@@ -360,4 +467,4 @@ if __name__ == "__main__":
             reduce(a)
     else:
         for a in sys.argv[2:]:
-            dict(fetch=fetch, split=split, clean=clean)[sys.argv[1]](a)
+            dict(fetch=fetch, split=split, clean=clean, tex=textures, parts=pack_pieces)[sys.argv[1]](a)

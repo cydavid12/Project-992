@@ -1,6 +1,6 @@
 """Renders, assembles, checks and installs the location clips. Run it again after any interruption: finished work is kept.
 
-Tools/render_mac.sh [run|time|status|install|check] [--only SLUG ...] [--keep-frames | --fresh]
+Tools/render_mac.sh [run|time|status|install|check|fetch] [--only SLUG ...] [--keep-frames | --fresh]
 Needs numpy and OpenImageIO, so it runs with Blender's own Python. Everything lives in cache/render/<slug>/.
 """
 import argparse, collections, concurrent.futures as cf, fcntl, glob, json, os, re, shutil, signal, statistics, subprocess, sys, time
@@ -163,7 +163,7 @@ class Clip:
         job = dict(scene=os.path.join(scenes.LOCATIONS_ROOT, self.slug, "scene.py"), clip=self.name, track=os.path.join(self.home, "track"), quality=self.run.args.quality,
                    out=self.frames_dir, tmp=self.tmp, times=self.times, frames=todo, width=self.run.size[0], height=self.run.size[1], device=self.run.device,
                    samples=self.run.args.samples or scene.get("samples", s["samples_final"]), threshold=scene.get("threshold", s["adaptive_threshold_final"]),
-                   parent=os.getpid(), memory_gb=self.run.args.memory_gb)
+                   parent=os.getpid(), sources=os.path.join(self.home, "sources.json"), memory_gb=self.run.args.memory_gb)
         path = os.path.join(self.home, self.name, "job.json")
         pc.write_json(path, job)
         t0, high, told, start = time.time(), 0, time.time(), len(self.events())
@@ -348,14 +348,9 @@ class Run:
         if free < self.args.reserve_gb * 1e9:
             raise Blocked(f"only {human(free)} are free and {self.args.reserve_gb:g} GB must stay free. Make room, then run the same command again; nothing is lost.")
 
-    def digest(self, slug):
-        """What the pictures depend on. Changed sources must not be mixed into half a clip unnoticed."""
-        files = []
-        for d in (os.path.join(scenes.LOCATIONS_ROOT, slug), *(os.path.join(PROJECT, x) for x in ("World", "Vehicle", "Effects", "Motion"))):
-            for e in ("py", "json"):
-                files += glob.glob(os.path.join(glob.escape(d), "**", "*." + e), recursive=True)
-        return pc.digest([[os.path.basename(p), pc.sha256_file(p)] for p in sorted(files) if "examples" not in p]
-                         + [self.size, self.args.samples, self.args.quality])
+    def look(self):
+        """Settings that must stay the same within a clip."""
+        return dict(size=list(self.size), samples=self.args.samples, quality=self.args.quality)
 
     def clips(self, slug):
         """Checks for changed sources, then makes the track once."""
@@ -363,21 +358,25 @@ class Run:
             return self._clips[slug]
         home = os.path.join(WORK, slug)
         os.makedirs(home, exist_ok=True)
-        state, now = os.path.join(home, "sources.json"), self.digest(slug)
-        old = pc.read_json_or(state, None)
+        state, track = os.path.join(home, "sources.json"), os.path.join(home, "track")
+        old = pc.read_json_or(state, None)               # the files this place really used, noted by pack_render.py
         started = [k for k in pc.KINDS if glob.glob(os.path.join(glob.escape(home), k, "frames", "*.png")) or os.path.exists(os.path.join(home, k, "done.json"))]
-        if old and old["digest"] != now and started:
-            if self.args.fresh:
-                for k in (*pc.KINDS, "keep", "track"):
-                    shutil.rmtree(os.path.join(home, k), ignore_errors=True)
-            elif not self.args.keep_frames:
-                raise PrepError(f"{slug}: the scene files or picture settings changed since its frames were rendered. Add --fresh to render this place again, "
+        changed = [os.path.basename(p) for p, h in old["files"].items() if not os.path.isfile(p) or pc.sha256_file(p) != h] if old else []
+        if old and old["look"] != self.look():
+            changed.append("picture settings")
+        if changed and started and not self.args.fresh:
+            if not self.args.keep_frames:
+                raise PrepError(f"{slug}: changed since its frames were rendered: {', '.join(changed[:6])}. Add --fresh to render this place again, "
                                 "or --keep-frames to go on and accept a possible jump in the picture.")
-        track = os.path.join(home, "track")
-        if not old or old["digest"] != now or not os.path.exists(os.path.join(track, "track.json")):
+        if changed and (self.args.fresh or not started):
+            for k in (*pc.KINDS, "keep", "track"):
+                shutil.rmtree(os.path.join(home, k), ignore_errors=True)
+        if changed or not old or not os.path.exists(os.path.join(track, "track.json")):
             shutil.rmtree(track, ignore_errors=True)
             meta = scenes.make_track(slug, track, run_blender)
-            pc.write_json(state, dict(digest=now))
+            place, spec = os.path.join(scenes.LOCATIONS_ROOT, slug), self.scene(slug).get("track")
+            files = [os.path.join(place, "scene.py"), *([os.path.join(place, spec)] if spec else []), *glob.glob(os.path.join(PROJECT, "Motion", "*.py")), os.path.join(PROJECT, "Motion", "constants.json")]
+            pc.write_json(state, dict(look=self.look(), files={p: pc.sha256_file(p) for p in sorted(files)}))
         else:
             meta = scenes.check_track(track)
         self._clips[slug] = {k: Clip(self, slug, k).plan(meta, self.scene(slug)) for k in pc.KINDS}
@@ -435,7 +434,7 @@ class Run:
             seg = dict(id=k, kind=k, recipe=f"{k}.recipe.json", frameRate=dict(num=c.fps, den=1), frameCount=c.count, seam="day-lap", layers={},
                        media={"status": "missing"})
             if c.done():
-                pc.write_json(os.path.join(folder, seg["recipe"]), dict(sources=pc.read_json(os.path.join(home, "sources.json"))["digest"], blender=BLENDER,
+                pc.write_json(os.path.join(folder, seg["recipe"]), dict(sources=pc.digest(sorted(pc.read_json(os.path.join(home, "sources.json"))["files"].values())), blender=BLENDER,
                                                                       **{x: c.done()[x] for x in ("frames", "rendered", "interpolated")}))
                 pc.write_json(os.path.join(folder, k + ".sound.json"), sound_track(home, k, c.count, c.fps))
                 w, h = self.size
@@ -506,6 +505,38 @@ def check(run):
         raise PrepError("\n".join(bad))
 
 
+def fetch(run):
+    """Downloads the CC0 assets the scenes use, through the project's own checked fetchers. A fetcher that finished is not run again."""
+    note = os.path.join(WORK, "fetched.json")
+    done = pc.read_json_or(note, {})
+    shared = os.path.join(HERE, "fetch_polyhaven.py")
+    todo = [shared] + sorted(glob.glob(os.path.join(PROJECT, "World", "*fetch*.py"))) + [
+        p for s in run.ready if os.path.isfile(p := os.path.join(scenes.LOCATIONS_ROOT, s, "fetch_assets.py"))]
+    env = dict(os.environ)
+    if MAC and os.path.isfile("/etc/ssl/cert.pem"):       # Blender's Python has no certificates of its own
+        env.setdefault("SSL_CERT_FILE", "/etc/ssl/cert.pem")
+    bad = []
+    for p in todo:
+        name, mark = os.path.relpath(p, PROJECT), pc.sha256_file(p)
+        if done.get(name) == mark and (p != shared or not assets_missing()):
+            continue
+        say(f"fetching: {name}")
+        log = os.path.join(WORK, "fetch.log")
+        with open(log, "w") as f:
+            rc = subprocess.run([sys.executable, p], stdout=f, stderr=f, env=env).returncode
+        with open(log, errors="replace") as f:
+            lines = f.read().splitlines()
+        # The shared fetcher also ends with an error for the four trees that are left out on purpose for their size.
+        if (any("FAILED" in x for x in lines) or assets_missing()) if p == shared else rc:
+            bad.append(f"{name}: " + "; ".join([x for x in lines if "FAILED" in x or "Error" in x][-3:] or lines[-1:]))
+        else:
+            done[name] = mark
+            pc.write_json(note, done)
+    if bad:
+        raise PrepError("some assets could not be fetched; run this again to go on\n" + "\n".join(bad))
+    say("assets are complete")
+
+
 def assets_missing():
     out, root = [], os.path.join(PROJECT, "cache", "polyhaven")
     for rel, row in pc.read_json_or(os.path.join(PROJECT, "World", "assets_sources.json"), {}).items():
@@ -539,7 +570,7 @@ def render_all(run):
             failed[s] = str(e)
             say(f"{s}: {e}")
     if not good:
-        say("nothing to render: no place has a usable scene.py")
+        say("nothing to render: no place is ready, see above")
         return 1
     if not any(c.seconds() or c.done() for s in good for c in run.clips(s).values()):
         try:
@@ -569,8 +600,9 @@ def render_all(run):
 
 def main():
     a = argparse.ArgumentParser(prog="render_mac.sh", description="Run it again after any interruption; finished frames are kept.")
-    a.add_argument("command", nargs="?", default="run", choices=("run", "time", "status", "install", "check"))
+    a.add_argument("command", nargs="?", default="run", choices=("run", "time", "status", "install", "check", "fetch"))
     a.add_argument("--only", nargs="+", choices=pc.LOCATIONS, help="only these places")
+    a.add_argument("--first", action="store_true", help="with time: only the first place that is ready")
     a.add_argument("--fresh", action="store_true", help="render places again whose scene files changed")
     a.add_argument("--keep-frames", action="store_true", help="go on with old frames although scene files changed")
     a.add_argument("--save-frames", action="store_true", help="do not delete frames after encoding (20 GB per loop)")
@@ -594,13 +626,19 @@ def main():
         except OSError:
             raise PrepError("another run is active") from None
         stay_awake()
+        if args.command == "fetch":
+            return fetch(run) or 0
         if args.command == "install":
             for s in run.ready:
                 run.install(s)
             return 0
         if args.command == "time":
-            for s in run.ready:
+            if not run.ready:
+                raise PrepError("no place is ready to render yet: each needs Locations/<place>/scene.py")
+            for s in run.ready[:1] if args.first else run.ready:
                 run.time_one(s)
+            for s in run.ready:
+                run.clips(s)
             run.estimate()
             return 0
         return render_all(run)

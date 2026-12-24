@@ -239,7 +239,7 @@ def _room_nodes(g, px, pz, W, H, D, seed, kind):
     light = 1.9 / (.55 + dist * dist) + .16
     light = g.lerp(home, .75 + .25 / (.4 + dist * .5), light)
     panel = ceil * (1 - home) * (((hx + .3) % 1.8) < .55) * (((hy + .2) % 2.2) < 1.2)
-    light = light + panel * 7.0
+    light = light + panel * 2.6
     # furniture, people-height clutter and shop display stand on a plane in front of the back wall
     fy = g.lerp(shop, D * .42, .55)
     t2 = fy / dy
@@ -359,7 +359,7 @@ def _wall(name):
         c, nrm = _masonry(g, fr, .215, .075, .0055, tint, (.27, .245, .21) if name != "brick_brown" else (.13, .11, .095))
         if name == "brick_painted":
             c = g.mix(g.step(g.noise(p, 3.1, 5.0, .65), .36, .44), c, _vary(g, tint, g.noise(p, 2.0), .9, 1.1))
-    elif name in ("granite_dark", "limestone", "trim_stone", "precast_white", "concrete"):
+    elif name in ("granite_dark", "limestone", "trim_stone", "precast_white", "concrete", "brownstone"):
         base = trim if name == "trim_stone" else tint
         speck = g.noise(p, 70.0 if name == "granite_dark" else 24.0, 4.0, .72)
         cloud = g.noise(p, 1.1, 4.0)
@@ -377,14 +377,19 @@ def _wall(name):
         uv = g.xyz(u / sz, v / sz, 0)
         c = g.img(s + "_d", uv)
         lum = g.node("ShaderNodeRGBToBW", (c,))
-        c = g.mix(.62, c, g.v("SCALE", tint, scale=lum * (2.3 if name == "sandstone" else 4.6)))   # local stone hue, scanned relief
+        c = g.mix(.62 if name == "sandstone" else .8, c, g.v("SCALE", (.42, .38, .31) if name == "rubble_stone" else tint, scale=lum * (2.3 if name == "sandstone" else 3.4)))   # local stone hue, scanned relief
         nrm = g.node("ShaderNodeNormalMap", {"Color": g.img(s + "_n", uv, True)}, space="OBJECT") if False else _bump(g, lum * .03)
         rough = .88
-    elif name in ("stucco", "wall_tint"):
+    elif name in ("stucco", "wall_tint", "stucco_white"):
+        tint = (.60, .57, .50) if name == "stucco_white" else tint
         cloud, fine = g.noise(p, .8, 5.0, .6), g.noise(p, 46.0, 4.0, .7)
         c = _vary(g, _vary(g, tint, cloud, .84, 1.12), fine, .93, 1.07)
         age = g.noise(p, .55, 6.0, .68)
-        c = g.mix(g.step(age, .58, .70) * _env(g)["grime"] * .5, c, g.mix(.55, c, (.50, .46, .40)))
+        gr = _env(g)["grime"]
+        c = g.mix(g.step(age, .52, .66) * gr * .7, c, g.mix(.6, c, (.40, .36, .30)))
+        c = g.mix(g.step(g.noise(p, .9, 7.0, .74), .63, .66) * gr * .75, c, (.33, .29, .23))         # lost paint, render showing
+        run = g.step(g.noise(g.xyz(u * 5.5, v * .10, 3.0), 1.0, 5.0, .7), .54, .72)
+        c = g.mix(run * gr * .45, c, g.mix(.7, c, (.10, .09, .075)))
         nrm = _bump(g, fine * .0024 + cloud * .012)
     elif name.startswith("timber"):
         base = {"timber_red": tint, "timber_dark": (.105, .052, .024), "timber_log": tint, "timber_stave": (.12, .085, .055)}[name]
@@ -430,6 +435,12 @@ def _wall(name):
         nrm = _bump(g, weave * .012)
     elif name == "paint_hazard":
         c, rough, porous = g.mix(((v * 3.5) % 1.0) > .5, (.50, .33, .02), (.02, .02, .02)), .5, False
+    elif name == "majolica":                              # glazed scale tiles in two greens and ochre
+        r = g.rnd(g.m("FLOOR", u / .12), g.m("FLOOR", v / .12))
+        c = _vary(g, g.mix(((h / .9) % 1.0) > .7, accent, (.42, .30, .06)), r, .7, 1.3)
+        rough, porous, spec = .22, False, .6
+    elif name == "flower":
+        c, dirt = g.mix(g.rnd(g.m("FLOOR", g.sep(p)[0] * 2), 1.0), (.42, .012, .012), (.50, .06, .16)), 0.0
     elif name == "terracotta":
         c = _vary(g, (.33, .13, .065), g.noise(p, 8.0), .7, 1.25)
     elif name == "snow":
@@ -468,7 +479,7 @@ def _pane(name):
     dust = g.step(g.noise(g.xyz(px * 3, pz * .6, seed * 9), 1.0, 5.0, .7), .42, .8) * e["grime"]
     base = g.mix(dust * .10, g.v("SCALE", col, scale=.22 + front * .33), (.30, .28, .25))
     glow = g.mix(1.0, col, g.node("ShaderNodeBlackbody", (kelvin,)), "MULTIPLY")
-    power = lit * light * e["gain"] * (5.0 if name == "pane_shop" else g.lerp(g.rnd(seed, 2.0), 1.1, 4.2)) * (1 - dust * .3)
+    power = lit * light * e["gain"] * (1.9 if name == "pane_shop" else g.lerp(g.m("POWER", g.rnd(seed, 2.0), 2.6), .22, 2.4)) * (1 - dust * .3)
     return _finish(m, g, base, g.lerp(dust, .015, .10), 0.0, nrm, glow, power, ior=1.78)
 
 
@@ -494,7 +505,7 @@ def _far(name):
     kelvin = g.lerp(curtain, g.lerp(h2, 2600, 3500), g.lerp(h2, 3300, 4700))
     W = cw * span
     px = (u / W) % 1.0 * W
-    rc, light, front = room(g, px + (1 - curtain) * .9, z, W + (1 - curtain) * 1.8, ch, 6.5, h1 * 7.0 + h2, curtain)
+    rc, light, front = room(g, px + (1 - curtain) * .9, z, W + (1 - curtain) * 1.8, ch, 6.5, h1 * 7.0 + h2, g.m("MAXIMUM", curtain, ch > 4.2))
     # opening mask
     mull = g.m("MAXIMUM", x < .045, x > cw - .045)
     vis = (z > .95) * (z < ch - .12) * curtain * (1 - mull)
@@ -514,7 +525,7 @@ def _far(name):
     bow = _bump(g, ((x / cw - .5) * (x / cw - .5) + (z / ch - .5) * (z / ch - .5)) * .006 * glass)
     nrm = g.v("NORMALIZE", g.v("ADD", bow, g.v("SCALE", tilt, scale=glass * .011)))
     glow = g.mix(1.0, rc, g.node("ShaderNodeBlackbody", (kelvin,)), "MULTIPLY")
-    power = lit * vis * light * e["gain"] * g.lerp(h3, .8, 3.2)
+    power = lit * vis * light * e["gain"] * g.lerp(g.m("POWER", h3, 2.4), .22, 1.7)
     return _finish(m, g, base, g.lerp(glass, wr, g.lerp(e["grime"], .015, .05)), metalwork * .7, nrm, glow, power,
                    ior=g.lerp(glass, 1.45, g.lerp(curtain, 1.7, 2.3)))
 

@@ -142,3 +142,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 19:51 UTC: car rear pass accepted; the car is frozen as v1 (commit 701c934)
 - Exhaust depth, readable PORSCHE letters, clean door. Optional later: ducktail corner has a harder kink than the photo's smooth sweep; exhaust lips slightly too bright; strakes dim and slim; two or three faint dashes under the left bumper shoulder.
 - Old cached car blends predate this: rebuild caches before the location passes.
+
+## 20:10 UTC: FULL SWARM with cloud machines (user: "full swarm ... use that more usage to get it done quicker")
+- One cloud session per location, each on branch loc/<slug>, following Shared/LOCATION_WORKER.md. Batch 1: swiss-alps, norway, iceland, dubai. Batch 2, when the World libraries land: amalfi, miami, new-york, nocturne, elysium.
+- The coordinator merges the branches into main, reviews each hero still, and starts second passes. The plan's five-hour window resets at 22:40 UTC.

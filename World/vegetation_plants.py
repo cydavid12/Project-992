@@ -4,6 +4,7 @@ import math
 import zlib
 import numpy as np
 import vegetation_mesh as vm
+import vegetation_scans as scans
 from vegetation_mesh import Mesh, Z, TAU, shoot, spawn, tubes, stamp, frames, unit, blades, snow_pads
 
 rad = math.radians
@@ -38,9 +39,9 @@ SHAPES = {
 # and fraction of parent after, ang (base, top) degrees. twig: leaves per twig, size, droop.
 TREES = {
     "spruce": dict(H=16.6, r=0.17, wig=0.012, bark="spruce", stems=1, levels=[
-        dict(per_m=6.2, t=(0.035, 0.985), ang=(98, 52), L=2.75, shape="cone", trop=(-0.16, 0.25), wig=0.05, K=9, whorl=5),
-        dict(per_m=11.0, t=(0.14, 0.97), ang=(62, 48), L=0.34, trop=-0.30, wig=0.06, K=5, mode="planar", taper_l=0.72, max_l=0.72)],
-        needle=dict(kind="spruce", per_m=(24, 12), size=0.135, droop=0.35)),
+        dict(per_m=7.6, t=(0.035, 0.985), ang=(98, 52), L=2.75, shape="cone", trop=(-0.16, 0.25), wig=0.05, K=9, whorl=5),
+        dict(per_m=13.0, t=(0.14, 0.97), ang=(62, 48), L=0.38, trop=-0.75, wig=0.09, K=5, mode="planar", taper_l=0.6, max_l=0.80)],
+        needle=dict(kind="spruce", per_m=(36, 12), size=0.155, droop=0.45)),
     "larch": dict(H=15.6, r=0.17, wig=0.018, bark="larch", stems=1, levels=[
         dict(per_m=4.6, t=(0.12, 0.985), ang=(96, 55), L=2.7, shape="cone", trop=(0.10, 0.25), wig=0.08, K=8, whorl=0),
         dict(per_m=8.0, t=(0.12, 0.98), ang=(66, 50), L=0.30, trop=-0.7, wig=0.12, K=5, mode="planar", taper_l=0.6, max_l=0.75)],
@@ -140,7 +141,7 @@ def leaf_shape(kind, lod):
     if kind == "pinnate":
         return vm.leaf_pinnate(8) if lod == 0 else vm.leaf_pinnate(4, 0.55, 0.24) if lod == 1 else vm.leaf_card(0.34)
     if kind == "spruce":
-        return vm.needles(r, 21, 0.17, 0.040, 1.0) if lod == 0 else vm.needles(r, 8, 0.20, 0.085, 1.0) if lod == 1 else vm.leaf_card(0.30, 0.6)
+        return vm.needles(r, 13, 0.17, 0.062, 1.0) if lod == 0 else vm.needles(r, 8, 0.20, 0.085, 1.0) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "sugi":
         return vm.needles(r, 24, 0.13, 0.042, 2.0) if lod == 0 else vm.needles(r, 8, 0.17, 0.095, 1.9) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "scale":
@@ -841,7 +842,7 @@ def moss(species, variant, lod, state, snow):
             for u, v, r in zip(cx, cy, cr):
                 h = np.maximum(h, 0.78 * r * np.sqrt(np.clip(1 - ((x - u) ** 2 + (y - v) ** 2) / r ** 2, 0, 1)))
             return h * e ** 0.5 + 0.012 * e
-        lump = 0.5 + 0.5 * vm.noise2(x * 3.1, y * 3.1, variant + 40, 3)
+        lump = np.clip(0.5 + 0.5 * vm.noise2(x * 3.1, y * 3.1, variant + 40, 3), 0, 1)
         return e * (0.016 + 0.042 * lump ** 1.6)
     H = height(X, Y, edge) + 0.0035 * edge * vm.noise2(X * 28, Y * 28, variant + 60, 2) - 0.02 * (1 - edge)
     v = np.stack([X, Y, H], -1).reshape(-1, 3)
@@ -852,7 +853,7 @@ def moss(species, variant, lod, state, snow):
     tone = np.clip(0.25 + 0.5 * H.ravel() / max(H.max(), 1e-6) + 0.22 * vm.noise2(X * 2.3, Y * 2.3, variant + 80, 3).ravel(), 0, 1)
     mesh.add(v, f, v[:, :2][f], "moss.body", tone)
     if lod < 2:       # upright shoots break the outline and catch rim light
-        k = (13000, 3500)[lod]
+        k = (3400, 2600)[lod]
         qq, aa = np.sqrt(g.random(k)) * 0.985, g.uniform(0, TAU, k)
         rr = np.interp(aa, np.r_[a, TAU], np.r_[rim, rim[0]])
         x, y, e = np.cos(aa) * qq * rr, np.sin(aa) * qq * rr, np.clip(1 - qq ** 3.5, 0, 1) ** 0.6
@@ -863,7 +864,17 @@ def moss(species, variant, lod, state, snow):
         nrm = unit(np.stack([-nx, -ny, np.ones(k)], 1).clip(-2.5, 2.5))
         d = unit(nrm + g.normal(0, 0.32, (k, 3)))
         t = np.clip(0.42 + 0.5 * h / max(H.max(), 1e-6) + g.normal(0, 0.14, k), 0, 1)
-        stamp(mesh, vm.leaf_card(0.42, 0.4), np.stack([x, y, h - 0.002], 1), frames(d, g.normal(0, 1, (k, 3))), g.uniform(0.007, 0.015, k) * (1, 1.8)[lod], "moss.tip", t, flutter=0)
+        if lod == 0:      # scanned moss shoots
+            P = scans.parts("moss_01")
+            kind = g.integers(0, len(P), k)
+            for c, q in enumerate(P):
+                i = np.flatnonzero(kind == c)
+                R = frames(np.cross(d[i], g.normal(0, 1, (len(i), 3))), d[i])
+                V = np.einsum("nij,mj->nmi", R, q["v"]) * g.uniform(0.65, 1.15, len(i))[:, None, None] + np.stack([x, y, h - 0.004], 1)[i][:, None]
+                F = (q["f"][None] + np.arange(len(i))[:, None, None] * len(q["v"])).reshape(-1, 3)
+                mesh.add(V.reshape(-1, 3), F, np.tile(q["u"], (len(i), 1, 1)), "card.moss_01", np.repeat(t[i], len(q["v"])))
+        else:
+            stamp(mesh, vm.leaf_card(0.42, 0.4), np.stack([x, y, h - 0.002], 1), frames(d, g.normal(0, 1, (k, 3))), g.uniform(0.007, 0.015, k) * (1, 1.8)[lod], "moss.tip", t, flutter=0)
     if snow > 0.5 and lod < 3:
         mesh.add(v + [0, 0, 0.012], f, v[:, :2][f], "snow")
     return mesh
@@ -902,7 +913,67 @@ def litter(species, variant, lod, state, snow):
     return mesh
 
 
-BUILDERS = {**{s: tree for s in TREES}, **{s: palm for s in PALMS}, "palm_fan": palm_fan, "fern": fern, "hedge": hedge,
+def scan_tree(species, variant, lod, state, snow):
+    return scans.load(dict(fir="fir_tree_01", fir_young="fir_sapling_medium", pine="pine_tree_01", laurel="island_tree_01")[species], variant % 3 if species != "laurel" else 0, lod, snow)
+
+
+def scan_shrub(species, variant, lod, state, snow):
+    """maquis: a dense bush of scanned sprays; herb: single scanned broadleaf weeds; fern: scanned rosettes."""
+    g, mesh = rng_for(species, variant), Mesh()
+    if species == "maquis":
+        P = len(scans.parts("shrub_02"))
+        n = (11, 8, 9, 6)[variant]
+        for i in range(n):
+            a, q = vm.GOLDEN * i + g.random(), math.sqrt((i + 0.3) / n)
+            size = g.uniform(0.62, 0.95) * (1 - 0.25 * q)
+            r = 0.34 * q
+            scans.stamp_part(mesh, "shrub_02", (i + variant) % P, [math.cos(a) * r, math.sin(a) * r, -0.03], g.uniform(0, TAU), size, lod,
+                             g.uniform(0.3, 0.75), (0.35 * q * math.cos(a), 0.35 * q * math.sin(a)), i + 20 * variant, 0.06)
+    elif species == "herb":
+        P = 6          # pieces 3..8; the first three carry flowers and cost ten times more
+        for i in range(3):
+            scans.stamp_part(mesh, "shrub_01", 3 + (variant * 2 + i) % P, [*g.normal(0, 0.09, 2), -0.01], g.uniform(0, TAU), g.uniform(0.7, 1.1), lod, g.uniform(0.35, 0.7), seed=i + 9 * variant)
+    else:
+        for i in range((3, 2, 3)[variant % 3]):
+            scans.stamp_part(mesh, "fern_02", (variant + i) % 4, [*g.normal(0, 0.16 * (i > 0), 2), -0.02], g.uniform(0, TAU), g.uniform(1.0, 1.35), 0, g.uniform(0.35, 0.7), seed=i, keep=(1, 0.8, 0.5, 0.3)[lod])
+    return mesh
+
+
+def grass_verge(species, variant, lod, state, snow):
+    """1 m roadside patch: scanned clumps in uneven groups, runners, dead thatch, a few taller culms. Overlaps its neighbours."""
+    g, mesh = rng_for(species, variant), Mesh()
+    P = scans.parts("grass_medium_01")
+    by = lambda *w: [i for i, p in enumerate(P) if any(x in p["name"] for x in w)]
+    big, mid, tall, tiny = by("large"), by("mid", "small"), by("tall"), by("tiny")
+    dry, flat = state in ("autumn", "bare"), 0.5 * snow + (0.25 if state == "bare" else 0)
+    lush = (1.0, 0.72, 1.2, 0.85)[variant]
+    heart = g.uniform(-0.42, 0.42, (6, 2))
+    for group, n, sz in ((big, 17, (0.8, 1.35)), (mid, 24, (0.75, 1.3)), (tall, 15, (0.7, 1.15)), (tiny, 14, (0.8, 1.6))):
+        for i in range(int(n * lush)):
+            xy = heart[g.integers(6)] + g.normal(0, 0.15, 2) if g.random() < 0.62 else g.uniform(-0.56, 0.56, 2)
+            a, le = g.uniform(0, TAU), g.uniform(0, 0.35) + flat
+            tone = np.clip(g.normal(0.5, 0.2), 0.05, 1)
+            scans.stamp_part(mesh, "grass_medium_01", group[g.integers(len(group))], [*xy, -0.008], g.uniform(0, TAU), g.uniform(*sz) * (1 - 0.35 * flat), lod,
+                             tone, (le * math.cos(a), le * math.sin(a)), int(g.integers(1 << 30)), 0.12)
+    n = 420
+    b = np.c_[g.uniform(-0.6, 0.6, (n, 2)), g.uniform(0.0, 0.012, n)]
+    k, _ = thin(n, (1, 0.5, 0.15, 0.05)[lod], 6)      # flattened dead blades between the clumps
+    d = np.c_[g.normal(0, 1, (n, 2)), g.uniform(0.0, 0.35, n)]
+    blades(mesh, g, b[k], d[k], g.uniform(0.06, 0.20, n)[k], 0.0032 * (1, 1.5, 2.6, 4)[lod], g.uniform(0.2, 0.8, n)[k], max(1, 3 - lod), "leaf.seed", g.random(n)[k])
+    m = 9 if not dry else 16
+    st = shoot(g, np.c_[g.uniform(-0.5, 0.5, (m, 2)), np.zeros(m)], Z + g.normal(0, 0.13 + 0.3 * flat, (m, 3)), g.uniform(0.32, 0.62, m), 0.0010, 0.0006, 6, 0.04, -0.3, stiff=0.12)
+    if lod < 3:
+        st.rad *= (1, 1.6, 2.6)[lod]
+        tubes(mesh, st, 3, "leaf.seed", 0.6)
+        c = (12, 6, 3)[lod]
+        i = np.repeat(np.arange(m), c)
+        p, tan, _, sw = st.at(i, g.uniform(0.76, 1.0, len(i)))
+        stamp(mesh, vm.leaf_card(0.30), p, frames(tan + g.normal(0, 0.28, p.shape), g.normal(0, 1, p.shape)), 0.020 * (1, 1.3, 2)[lod], "leaf.seed", g.random(len(i)), sw, st.phase[i], 0.1)
+    return mesh
+
+
+BUILDERS = {**{s: tree for s in TREES}, **{s: palm for s in PALMS}, "palm_fan": palm_fan, "fern": scan_shrub, "maquis": scan_shrub, "herb": scan_shrub, "grass_verge": grass_verge,
+            **{s: scan_tree for s in ("fir", "fir_young", "pine", "laurel")}, "hedge": hedge,
             "bougainvillea_wall": bougainvillea_wall, **{s: grass for s in ("grass_lawn", "grass_meadow", "grass_tussock", "silver_grass", "camel_grass")},
             "moss_carpet": moss, "moss_cushion": moss, "litter_broadleaf": litter, "litter_needle": litter}
 
