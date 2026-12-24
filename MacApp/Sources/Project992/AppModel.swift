@@ -571,6 +571,7 @@ final class AppModel: NSObject, ObservableObject {
     func startSleepTimer(minutes: Int?) {
         act { if let minutes { sleepTimer.start(minutes: minutes, now: Stage.uptime()) } else { sleepTimer.cancel() } }
     }
+    var isAmbienceRunning: Bool { ambience.isRunning }
     func toggleAmbience() {
         act {
             if ambience.isRunning { ambience.stop() } else { ambience.start(work: preferences.workMinutes, rest: preferences.restMinutes, now: Stage.uptime()) }

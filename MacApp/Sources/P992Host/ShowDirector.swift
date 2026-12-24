@@ -65,6 +65,8 @@ public struct ShowState: Sendable {
     /// Place that was asked for and is not on screen yet.
     public var pendingLocationID: String?
     public var now: ShowClip? { clips.first }
+    public init() {}
+    init(clips: [ShowClip], media: Double, running: Bool) { self.clips = clips; self.media = media; self.running = running }
 }
 
 /// Turns the clock, the installed packs and the menu's requests into one gapless list of clips. No playback framework is

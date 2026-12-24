@@ -17,7 +17,7 @@ package final class SurfaceView: NSView {
         layer = metal                                       // set before wantsLayer: this view hosts its own layer
         wantsLayer = true
     }
-    required init?(coder: NSCoder) { nil }
+    package required init?(coder: NSCoder) { nil }
 
     package override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
