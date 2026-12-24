@@ -430,6 +430,8 @@ class Bar:
         X = np.linspace(0, P[-1, 0], 400)
         Q = np.vstack([P[::-1] * (-1, 1), P[P[:, 0] > 0]])
         k = g.smooth_path(Q, 900)
+        for _ in range(160):  # fair the plan curve so lens reflections stay unbroken (shift < 0.4 mm)
+            k[1:-1] = .5 * k[1:-1] + .25 * (k[:-2] + k[2:])
         self.yf = lambda x: np.interp(x, k[:, 0], k[:, 1])
         self.top = lambda x: np.interp(np.abs(x), *top.T)
         self.bot = lambda x: np.interp(np.abs(x), *bot.T)

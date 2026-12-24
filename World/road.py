@@ -59,6 +59,7 @@ class Segment:
 
     def __init__(self, d, route=None, index=None):
         self.raw, route = d, route or {}
+        d = self._adapt(dict(d), route)
         self.id = str(first(d, "id", default="segment"))
         self.location = first(d, "location", default=route.get("location", ""))
         cp = first(d, "control_points", "centreline", "centerline", "points")
@@ -110,6 +111,52 @@ class Segment:
         self.bridges = [dict(b) for b in first(d, "bridges", default=[])]
         self.tunnels = [dict(t) for t in first(d, "tunnels", default=[])]
         self._features(d, route, index)
+
+    @staticmethod
+    def _adapt(d, route):
+        """Flatten the nested station tables and lane dictionaries some packs use."""
+        for key in ("stations", "profile"):
+            p = d.get(key)
+            if isinstance(p, dict):
+                st = first(p, "s", "s_m")
+                b = first(p, "bank", "bank_rad")
+                if key == "stations":
+                    d.pop("stations")
+                if st is not None and b is not None and len(st) == len(b) and first(d, "bank", "bank_rad") is None:
+                    d["bank"] = [[x, y] for x, y in zip(st, b)]
+        ln = d.get("lanes")
+        if isinstance(ln, dict):
+            pr = ln.get("profile") or [{}]
+            d["lanes"], d["directions"] = int(ln.get("count", 2)), [1, -1][:int(ln.get("count", 2))]
+            d["lane_width_profile_m"] = [[q.get("s", 0), q.get("lane_width_m", 3.5)] for q in pr]
+            d["shoulder_profile_m"] = [[q.get("s", 0), q.get("shoulder_m", .5)] for q in pr]
+            d.setdefault("traffic_side", ln.get("traffic_side", "right"))
+        elif isinstance(ln, list):
+            conv = first(route, "conventions", "sign_conventions", default={})
+            neg = isinstance(conv, dict) and "positive is left" in str(conv.get("lane_offset_m", ""))
+            d["lanes"] = lanes = [dict(l) for l in ln]
+            for l in lanes:
+                v = first(l, "dir", "direction", default=1)
+                l["dir"] = v if isinstance(v, (int, float)) else (-1 if str(v)[:3] in ("opp", "onc", "rev", "bac") else 1)
+                k = next((k for k in ("offset", "offset_m", "centre_offset_m", "center_offset_m") if l.get(k) is not None), None)
+                if neg and k:
+                    l[k] = -l[k]
+                if l.get("ego") and "ego_lane" not in d:
+                    d["ego_lane"] = l["id"]
+        if d.get("right_shoulder_m") is not None and first(d, "shoulder", "shoulder_m") is None:
+            d["shoulder"] = [d.get("left_shoulder_m", d["right_shoulder_m"]), d["right_shoulder_m"]]
+        if d.get("structures") and not d.get("features"):
+            d["features"] = []
+            for q in d["structures"]:
+                k = q.get("type", "")
+                kind = "tunnel" if k in ("bore", "tunnel") else "bridge" if k.endswith("bridge") else k
+                d["features"].append(dict(q, kind=kind, s0=q["s"][0], s1=q["s"][1],
+                                          bridge_type="truss" if "truss" in k else "beam"))
+        s = d.get("surface")
+        if isinstance(s, str) and s not in ("asphalt_dark", "asphalt_worn", "asphalt_coarse", "concrete"):
+            d["surface"] = "concrete" if s.startswith("concrete") else "asphalt_coarse" if "coarse" in s else \
+                "asphalt_dark" if "dark" in s else "asphalt_worn"
+        return d
 
     def _profile(self, values):
         v = np.asarray(values, float)
@@ -196,13 +243,13 @@ class Segment:
                 if "role" not in t:
                     nxt = first(d, "next_location", "outgoing_destination")
                     end = float(first(d, "length_m", "length", default=0))
-                    t["role"] = "link_in" if index == 0 and f["s0"] <= 1 else \
+                    t["role"] = "link_in" if (index == 0 or d.get("route_group") == "entry") and f["s0"] <= 1 else \
                         "link_out" if nxt and end and f["s1"] >= end - 2 else "internal"
                     if nxt:
                         t.setdefault("to", nxt)
                 self.tunnels.append(t)
             elif types & {"bridge", "viaduct", "canal_bridge", "navigation_span"} and not d.get("bridges"):
-                self.bridges.append(dict(f, type="masonry" if f.get("side_arches") else
+                self.bridges.append(dict(f, type=f["bridge_type"] if "bridge_type" in f else "masonry" if f.get("side_arches") else
                                          "box" if types & {"viaduct", "navigation_span"} else "beam"))
             elif types & {"guardrail", "parapet"} and not d.get("barriers"):
                 for sd in sides:
@@ -358,7 +405,9 @@ class Surface:
         for t in seg.tunnels:
             if t["role"] != "internal":
                 d = L - S if t["role"] == "link_out" else S
-                self.link = np.maximum(self.link, smooth((LINK["dark"] + LINK["taper"] - d) / LINK["taper"]))
+                # a short bore compresses the taper so that nothing outside the mouth changes width
+                t["taper"] = tp = float(np.clip(t["s1"] - t["s0"] - LINK["dark"] - 5, 8, LINK["taper"]))
+                self.link = np.maximum(self.link, smooth((LINK["dark"] + tp - d) / tp))
                 self.dark |= d <= LINK["dark"]
         self.tunnel_w = np.zeros_like(S)                   # 1 inside a bore, 12 m ease outside the mouth
         for t in seg.tunnels:

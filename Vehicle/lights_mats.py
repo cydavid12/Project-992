@@ -4,7 +4,7 @@ import bpy
 SH = "ShaderNode"
 # channel -> materials driven by it, with emission radiance at level 1 (scene-linear)
 EMIT = {
-    "P992_Lamp_DRL": ("running", 14.0), "P992_Lamp_DRLEdge": ("running", 3.0), "P992_Lamp_Curtain": ("running", 1.9),
+    "P992_Lamp_DRL": ("running", 6.0), "P992_Lamp_DRLEdge": ("running", 1.3), "P992_Lamp_Curtain": ("running", 1.9),
     "P992_Lamp_LineGlow": ("running", .10), "P992_Lamp_FrontBar": ("running", .30), "P992_Lamp_Line": ("running", .95), "P992_Lamp_Fog": ("fog", 0.0),
     "P992_Lamp_LineBrake": ("brake", 3.0), "P992_Lamp_Brake": ("brake", 2.3), "P992_Lamp_HighStop": ("high_stop", 4.5),
     "P992_Lamp_IndL": ("indicator_l", 2.8), "P992_Lamp_IndR": ("indicator_r", 2.8), "P992_Lamp_BladeL": ("indicator_l", .8),
@@ -40,7 +40,7 @@ def surface(name, color, rough, view=None, **kw):
     return m
 
 
-def emitter(name, body, glow, rough=.22, ribs=0.0, trans=0.0, floor=.35):
+def emitter(name, body, glow, rough=.22, ribs=0.0, trans=0.0, floor=.35, depth=.05):
     """Moulded optic with an emission lobe that dims at grazing angles; ribs = flutes per metre along object X."""
     m, t = _new(name)
     N, L = t.nodes, t.links
@@ -71,7 +71,7 @@ def emitter(name, body, glow, rough=.22, ribs=0.0, trans=0.0, floor=.35):
         L.new(a.outputs[0], c.inputs[0])
         k = N.new(SH + "Math")
         k.operation = "MULTIPLY_ADD"
-        k.inputs[1].default_value, k.inputs[2].default_value = .05, .95
+        k.inputs[1].default_value, k.inputs[2].default_value = depth, 1 - depth
         L.new(c.outputs[0], k.inputs[0])
         q = N.new(SH + "Math")
         q.operation = "MULTIPLY"
@@ -142,7 +142,7 @@ def build_materials(ctx):
     M["script"] = surface("P992_Lamp_Script", (.021, .0212, .022), .36, Coat_Weight=.12, Coat_Roughness=.2)
     M["print"] = surface("P992_Lamp_Print", (.55, .56, .58), .5)
     clear = (.30, .31, .32)
-    M["drl"] = emitter("P992_Lamp_DRL", (.70, .72, .74), WHITE)
+    M["drl"] = emitter("P992_Lamp_DRL", (.70, .72, .74), WHITE, ribs=300.0, depth=.28)
     M["drl_edge"] = emitter("P992_Lamp_DRLEdge", (.55, .57, .59), (.80, .91, 1.0), .12)
     M["curtain"] = emitter("P992_Lamp_Curtain", (.40, .42, .45), (.80, .91, 1.0))
     M["front_bar"] = emitter("P992_Lamp_FrontBar", clear, WHITE, trans=.5)

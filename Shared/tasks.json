@@ -20,8 +20,8 @@
    "files": "Vehicle/wheels*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
    "owner": "a2d055a5835ce620b",
-   "status": "running",
-   "evidence": ""
+   "status": "done",
+   "evidence": "Coordinator side-by-side with direct_side crop: spokes, rim ratio, rotor, caliper match. Open for c01: arch and steering clearance, rubber slightly light grey, suspension stub above tyre must be hidden by body"
   },
   {
    "id": "w03",
@@ -128,7 +128,7 @@
    "files": "Effects Locations/tokyo/{lighting,weather_fx}.py",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "af22459c0572aa1a6",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
