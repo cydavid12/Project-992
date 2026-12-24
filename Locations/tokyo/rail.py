@@ -320,6 +320,23 @@ def tunnel(coll):
             for q in (-.5, .5):
                 b.box((x - .02, y + q - .02, z + .1), (x + .02, y + q + .02, z + .55), "TK_Galv", 0)
             lamp(coll, f"tunnel_{i}_{s}", "tunnel", (x, y, z - .03), (.22, 1.25), (-.25 * s, 0, -1))
+    cx, cz = 1.75, 4.0
+    for y in np.arange(TUN[0] + 3., TUN[1] + 40., 4.):  # lining joints: a proud rib with a dark seam each side
+        z = road_z(y)
+        for i in range(len(S) - 1):
+            p, q = S[i], S[i + 1]
+            o = lambda t, k: (cx + (t[0] - cx) * k, z + (cz + (t[1] - cz) * k if t[1] > 3. else t[1]))
+            P, Q, P2, Q2 = o(p, .972), o(q, .972), o(p, 1.), o(q, 1.)
+            V = [(P2[0], y - .16, P2[1]), (Q2[0], y - .16, Q2[1]), (Q[0], y - .13, Q[1]), (P[0], y - .13, P[1]),
+                 (P2[0], y + .16, P2[1]), (Q2[0], y + .16, Q2[1]), (Q[0], y + .13, Q[1]), (P[0], y + .13, P[1])]
+            b.add(V, [(3, 2, 1, 0), (7, 6, 2, 3), (4, 5, 6, 7)], "TK_ConcreteDark")
+    for s, xw in ((-1, S[0][0] + .10), (1, S[-1][0] - .10)):  # loose cable runs, hydrant and telephone cabinets
+        for j, h in enumerate((2.5, 2.62, 2.95, 3.15)):
+            P = [(xw - s * .02 * j, y, road_z(y) + h - (.05 if k % 2 else 0.)) for k, y in enumerate(np.arange(TUN[0] + .4, TUN[1] + 40., 2.))]
+            b.tube(P, (.03, .02, .035, .016)[j], ("TK_Rubber", "TK_Galv")[j % 2], 6, False)
+        for y in (TUN[0] + 5., TUN[0] + 17.):
+            z = road_z(y)
+            b.box((min(xw, xw - s * .22), y, z + .75), (max(xw, xw - s * .22), y + .9, z + 1.75), "TK_RedPaint" if s < 0 else "TK_Beige", .015)
     for y in (70., 78.):  # jet fans
         z = road_z(y) + 5.3
         b.lathe([(.36, -1.1), (.42, -1.0), (.42, 1.0), (.36, 1.1), (.33, 1.0), (.33, -1.0), (.36, -1.1)], "TK_Galv", (1.75, y, z), 32, "y")

@@ -3,7 +3,7 @@
 Local frame of every facade part: outward = +X, along the frontage = +Y, up = +Z, wall face at x = 0.
 """
 import math, random
-from kit import B, M, inst, lamp, place, rects, Matrix, Vector
+from kit import B, M, inst, lamp, place, rects, sag, Matrix, Vector
 
 FH = 3.05  # storey height
 BW = 2.0  # bay width
@@ -462,6 +462,16 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
     for f in range(floors):
         z = gf + f * FH
         b.box((-.02, 0, z - .06), (.045, w, z + .06), "TK_W_plaster", .008)
+    r3 = random.Random(name)  # own stream, so the plots themselves stay as designed
+    for f in range(floors):  # telephone and power drops looped along the courses, tapped by risers and junction boxes
+        z = gf + f * FH + r3.uniform(-.25, .12)
+        for q in range(r3.randint(1, 3)):
+            y0, y1 = sorted((r3.uniform(.1, w - .1), r3.uniform(.1, w - .1)))
+            if y1 - y0 > 1.:
+                b.tube(sag((.07 + .02 * q, y0, z), (.07 + .02 * q, y1, z + r3.uniform(-.1, .1)), r3.uniform(.04, .22)), .009, "TK_Rubber", 5, False)
+        yy = r3.uniform(.4, w - .5)
+        b.box((.0, yy, z - .42), (.1, yy + r3.uniform(.14, .3), z - .14), r3.choice(["TK_Beige", "TK_Galv"]), .006)
+        b.tube([(.03, yy + .06, z - .42), (.03, yy + .06, z - r3.uniform(.9, 2.6))], .014, "TK_Galv", 6, False)
     rooftop(b, rnd, w, d, H)
     b.tube([(.04, .1, 0), (.04, .1, H + .3)], .05, "TK_Beige", 10, False)
     b.tube([(.04, .24, gf), (.04, .24, H - 1)], .018, "TK_Rubber", 6, False)

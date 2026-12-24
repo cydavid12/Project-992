@@ -121,7 +121,7 @@ def variant(seed, umbrella, clear=False, near=False):
     c = v["colours"]  # a wet autumn night: dark coats and umbrellas, now and then a beige or grey one
     dim = lambda q, top: [k * min(1., top / max(max(q), 1e-4)) for k in np.asarray(q, float)]
     mute = lambda q, s: [k * s + (1 - s) * float(np.mean(q)) for k in q]
-    for part, top in (("outer", .07 if seed % 5 == 0 else .04), ("top", .10), ("bottom", .035), ("shoe", .03), ("umb", .05), ("accent", .12)):
+    for part, top in (("outer", .035 if seed % 5 == 0 else .018), ("top", .05), ("bottom", .014), ("shoe", .012), ("umb", .022), ("accent", .05), ("skin", .20)):
         c[part] = mute(dim(c[part], top), .45)
     v["bag"] = "none"  # the library's bag straps currently raise for some shapes
     return v
@@ -215,6 +215,25 @@ def animate(t):
         o = bpy.data.objects[n]
         o.data.vertices.foreach_set("co", _posed(a, t).astype("f").ravel())
         o.data.update()
+
+
+def soften(t, frame, exposure=.05, shutter=.5):
+    """Walkers and shifting bodies drawn with the drag of a night exposure (seconds). Real limb motion, through shape keys,
+    around one still frame; animate() owns the vertices when a sequence is rendered."""
+    dt = exposure / shutter
+    for n, a in ACTORS.items():
+        o = bpy.data.objects[n]
+        o.shape_key_clear()
+        o.shape_key_add(name="Basis")
+        for q in (-1, 1):
+            sk = o.shape_key_add(name="before" if q < 0 else "after")
+            sk.data.foreach_set("co", _posed(a, t + q * dt).astype("f").ravel())
+            for f, v in ((frame - 1, float(q < 0)), (frame, 0.), (frame + 1, float(q > 0))):
+                sk.value = v
+                sk.keyframe_insert("value", frame=f)
+        for c in o.data.shape_keys.animation_data.action.layers[0].strips[0].channelbags[0].fcurves:
+            for kp in c.keyframe_points:
+                kp.interpolation = "LINEAR"
 
 
 def clutter(coll):

@@ -97,3 +97,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Two fresh workers at a time, three only when jobs are short and in separate files. Target 18M weighted per 5-hour window, hard stop 22M. One narrow task each, about 2.5-3M.
 - Hand back before the limit: launch nothing that cannot finish under the cap, so that long renders are not lost. Still no swarms or workflows.
 - Started 17:33: Tokyo realism pass 2 (Locations/tokyo, Effects) and w11 Swift core (Sources, Package.swift, Tests).
+
+## 17:40 UTC
+- w11 Swift core done (18 unit tests pass on Linux, re-run by the coordinator). Open for others: write the manifest schema 2 from Sources/P992Core/API.md into Shared/schema; update Tools/pack_common.py from version 1; tunnel halves are 6 s, so `arrival` must end on the loop's 12 s frame; verify checksums at import; `p992-import` target has no sources, so the package's Mac target does not build.
+- Running: Tokyo pass 2, w23 roads/tunnels, w30 motion. Car finals rendering to scratch finals2/. Next: w12 Mac app/audio (fix the items above).

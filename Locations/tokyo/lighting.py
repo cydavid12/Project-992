@@ -140,6 +140,35 @@ def brake_glow(body, bar=(0.0, -.985, .905), width=1.55):
     return o
 
 
+def car_accents(body, cars, wheels):
+    """What the wet car mirrors from outside the frame: the sign faces behind and beside the camera, plus low road light that
+    finds the tyres. All of it is linked to the car (or to its wheels) only, so the street keeps its own exposure."""
+    link = {}
+    for key, objs in (("TK_CarReceivers", cars), ("TK_WheelReceivers", wheels)):
+        c = link[key] = bpy.data.collections.get(key) or bpy.data.collections.new(key)
+        for o in objs:
+            if o.name not in c.objects:
+                c.objects.link(o)
+    crimson, cyan, amber, white = (1.0, .06, .09), (.10, .78, .85), (1.0, .55, .22), (.80, .90, 1.0)
+    for name, col, watts, size, at, aim, key in (
+            ("SignL", crimson, 46., (.8, 3.4), (-5.4, -7.5, 3.0), (-.3, -.6, .8), "TK_CarReceivers"),
+            ("SignR", cyan, 34., (.8, 3.0), (6.6, -8.5, 3.4), (.3, -.6, .8), "TK_CarReceivers"),
+            ("ShopL", amber, 42., (3.4, 1.3), (-5.0, -1.2, 1.9), (-.9, .3, .7), "TK_CarReceivers"),
+            ("Magenta", (1.0, .10, .62), 20., (.7, 2.4), (-5.0, 6.0, 4.6), (-.6, .6, .9), "TK_CarReceivers"),
+            ("CafeR", amber, 26., (3.0, 1.2), (7.6, 2.5, 2.2), (.9, .2, .7), "TK_CarReceivers"),
+            ("TyreL", white, 7., (.10, .55), (-1.75, -1.7, .42), (-.80, -.2, .12), "TK_WheelReceivers"),
+            ("TyreR", white, 7., (.10, .55), (1.75, -1.7, .42), (.80, -.2, .12), "TK_WheelReceivers")):
+        n = "TK_Accent_" + name
+        d = bpy.data.lights.get(n) or bpy.data.lights.new(n, "AREA")
+        d.shape, d.size, d.size_y, d.color, d.energy = "RECTANGLE", size[0], size[1], col, watts
+        o = bpy.data.objects.get(n) or bpy.data.objects.new(n, d)
+        if o.name not in _collection().objects:
+            _collection().objects.link(o)
+        o.matrix_world = _aim(at, aim)
+        o.visible_camera = False
+        o.light_linking.receiver_collection = link[key]
+
+
 def update(tail=1.0, brake=0.0, signal="red"):
     """Per frame: lamp levels 0..1 and signal colour. Also drives the LampRed material when the car library is loaded."""
     level = .22 * tail + .78 * brake
@@ -152,7 +181,7 @@ def update(tail=1.0, brake=0.0, signal="red"):
         e.inputs["Strength"].default_value = 26.0 * level
     try:
         import lights_mats                          # the real lamp channels; stop lamps never exceed what the sensor holds
-        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.4 * brake, plate=1.0))
+        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.035 * brake, plate=1.0))
     except (ImportError, KeyError):
         pass
     for o in _collection().objects:

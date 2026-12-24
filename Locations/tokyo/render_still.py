@@ -67,7 +67,7 @@ def assemble(a, size):
     """Set, car, weather and lamps for one instant of the signature. Returns build seconds, framing and part errors."""
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    import set as tk, props, lighting, weather_fx, common
+    import set as tk, props, lighting, weather_fx, common, car_wet
     sc = bpy.context.scene
     tk.build(a.quality)
     set_objects = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -90,6 +90,7 @@ def assemble(a, size):
     sc.frame_set(frame)
     lighting.build()
     lighting.brake_glow(body)
+    lighting.car_accents(body, car, [o for o in car if "Tyre" in o.name or "Rim" in o.name])
     tk.set_signal(fx.row(frame, "car_signal", "red"))
     tk.anchors["train"].location.x = fx.row(frame, "train_front_x_m", -5.5)
     train = tk.anchors["train"]                  # 19 m/s: the one thing in frame fast enough to blur
@@ -102,10 +103,18 @@ def assemble(a, size):
             k.interpolation = "LINEAR"
     sc.frame_set(frame)
     props.animate(a.time)
+    props.soften(a.time, frame)
+    sc.frame_set(frame)
+    from bpy_extras.object_utils import world_to_camera_view as w2c
+    for n in props.ACTORS:
+        co = bpy.data.objects[n].data.vertices[0].co; q = w2c(sc, cam, co)
+        if q.z > 0 and -.1 < q.x < 1.1:
+            print("PED", n, "x", round(q.x * size[0]), "dist", round(q.z, 1), "at", [round(v, 1) for v in co])
     bpy.context.view_layer.update()
     fx.setup(car, set_objects, cam, body=body)
     fx.update(frame)
     lighting.drive(fx.track, frame)
+    print("FILM", car_wet.apply(body))
 
     build = dict(set=round(t1 - t0, 1), car=round(t2 - t1, 1), weather=round(time.time() - t2, 1))
     info = projected(cam, car)

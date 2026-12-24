@@ -282,9 +282,11 @@ def median(coll):
         y = a + .5
         while y < min(c, 58):  # reflective rubber delineators
             z = road_z(y) + .15
-            b.lathe([(.1, z), (.1, z + .02), (.045, z + .035), (.04, z + .62), (.03, z + .64), (0, z + .64)], "TK_Orange", (2.25, y, 0), 16)
+            q, r = B(), math.sin(y * 91.7)  # knocked about by passing traffic: every post leans its own way
+            q.lathe([(.1, 0), (.1, .02), (.045, .035), (.04, .62), (.03, .64), (0, .64)], "TK_Orange", (0, 0, 0), 16)
             for h in (.36, .5):
-                b.lathe([(.0415, z + h), (.0415, z + h + .07)], "TK_White", (2.25, y, 0), 16)
+                q.lathe([(.0415, h), (.0415, h + .07)], "TK_White", (0, 0, 0), 16)
+            b.merge(q, Matrix.Translation((2.25 + .02 * r, y, z)) @ Matrix.Rotation(.055 * r, 4, "Y") @ Matrix.Rotation(.05 * math.sin(y * 37.1), 4, "X"))
             y += 2.
     for yy in (6.2, 25.8):  # nose marker
         z = road_z(yy) + .0

@@ -167,8 +167,8 @@
    "files": "Sources/P992Core",
    "acceptance": "Compiles; tests written, unexecuted until final run",
    "owner": "aca0efe0ce32d0a08",
-   "status": "paused",
-   "evidence": ""
+   "status": "done",
+   "evidence": "Debug+release build and 18 unit tests pass on Linux; macOS build unverified"
   },
   {
    "id": "w12",
@@ -191,7 +191,7 @@
    "files": "World/road* World/tunnel*",
    "acceptance": "API documented; module builds; preview looks photographic at stated distance",
    "owner": "a9ec5903a0d69dc4d",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -268,7 +268,7 @@
    "files": "Motion",
    "acceptance": "Jerk-limited; framing 22-35%; Blender applier works",
    "owner": "a77ae1e4598f7ed6c",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
