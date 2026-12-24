@@ -23,8 +23,10 @@ def theatre(b):
         return _mass(b, H, 3.2)
     S = _sides(b, -w, w, 0, d)
     f = S["front"]
-    house = p["sign"] if isinstance(p["sign"], str) else rng.choice(HOUSES)
-    play, sub = rng.choice(PLAYS)
+    house = p["sign"] if isinstance(p["sign"], str) else b.fresh("house", HOUSES)
+    play, sub = b.fresh("play", PLAYS)
+    front = b.fresh("front", ("arches", "storeys", "fins"))
+    b.p["accent"] = b.fresh("neon", [(1.0, .16, .08), (1.0, .55, .16), (.20, .62, 1.0), (1.0, .28, .42), (.35, 1.0, .62)]) if "accent" not in b.given else p["accent"]
     n = max(2, round((b.width - 6) / 2.1))
     doors = [("door", (i - (n - 1) / 2) * 2.0, .02, 1.85, 2.9, dict(double=True, frame="metal_bronze", leaf="metal_bronze", use="shop")) for i in range(n) if abs((i - (n - 1) / 2) * 2.0) < w - 2.6]
     b.storey(f, 0, g, "granite_dark" if rng.random() < .5 else wall, doors)
@@ -32,7 +34,7 @@ def theatre(b):
     if b.lod < 3:
         for s in (-1, 1):
             if edge < w - .6:
-                b.put(f, "poster_case", s * edge, 1.1, n=rng.randrange(16), w=1.0, h=1.5)
+                b.put(f, "poster_case", s * edge, 1.1, n=b.fresh("bill", range(16)), w=1.0, h=1.5)
     mw = round(min(b.width - 2.2, 13.0), 1)
     b.put(f, "marquee", 0, 3.65, w=mw, d=2.9, h=1.25)
     if b.lod < 3 and p["sign"] is not False:
@@ -46,15 +48,41 @@ def theatre(b):
             o = np.array([math.sin(yaw), -math.cos(yaw)]) * .014
             for txt, z, size in ((house, 4.55, .44), ("TONIGHT 8 PM", 4.05, .30)):
                 b.place("sign", (m[0] + o[0], m[1] + o[1], z), yaw, text=txt, size=round(min(size, 2.6 / (len(txt) * .66)), 2), lit=False, face="bold", depth=.004, mat_name="shop_paint")
-    b.wall(f, -w, w, g, H + 1.6, wall, [(-w * .72, w * .72, g + 1.6, H - 1.2)])
-    k = 3 if b.width < 19 else 5                                  # great arched windows behind a shallow screen
-    ww = w * 1.44 / k
-    for i in range(k):
-        x = -w * .72 + ww * (i + .5)
-        b.storey(f, g + 1.6, H - 1.2, wall, [W(x, 0, round(ww - .7, 1), round(H - g - 3.4, 1), kind="arched", head="keystone", frame="metal_bronze", cols=3, rows=5, reveal=.4, use="hotel", room=(5, 4, 7), sill_h=.4)], x - ww / 2, x + ww / 2)
-    b.on(f, lambda m: [PARTS["pilaster"](m, b.lod, x=-w * .72 + ww * i, z0=g + 1.0, z1=H - .7) for i in range(k + 1)])
+    if front == "arches":                                         # great arched windows, spandrels at floor level
+        b.wall(f, -w, w, g, H, wall, [(-w * .72, w * .72, g + 1.6, H - 1.2)])
+        k = 3 if b.width < 19 else 5
+        ww, wh = w * 1.44 / k, round(H - g - 3.4, 1)
+        for i in range(k):
+            x = -w * .72 + ww * (i + .5)
+            b.storey(f, g + 1.6, H - 1.2, wall, [W(x, 0, round(ww - .7, 1), wh, kind="arched", head="keystone", frame="metal_bronze", cols=3, rows=7, reveal=.4, room=(ww + 1, wh + 1, 8), sill_h=.5, pane="pane_lobby", sill=False)], x - ww / 2, x + ww / 2)
+            for zz in np.arange(g + 1.6 + 3.4, H - 3.5, fh):
+                b.on(f, lambda m: (m.box(x - ww / 2 + .4, x + ww / 2 - .4, .22, .42, zz, zz + .9, "metal_bronze", .02), m.box(x - .5, x + .5, .17, .3, zz + .15, zz + .75, "trim_stone", .02)))
+        b.on(f, lambda m: [PARTS["pilaster"](m, b.lod, x=-w * .72 + ww * i, z0=g + 1.0, z1=H - .7) for i in range(k + 1)])
+    elif front == "storeys":                                      # palace front: paired windows, swags of ornament, a loggia on top
+        b.wall(f, -w, w, g, g + 1.5, wall)
+        xs = bays(f.length, 3.1, 1.0)
+        n_, z = p["floors"] - 1, g + 1.5
+        h = (H - 1.2 - z) / n_
+        for q in range(n_):
+            topf = q == n_ - 1
+            b.storey(f, z, z + h, wall, [W(x, .7, 1.5 if topf else 1.25, round(min(h - 1.1, 2.5), 1), kind="arched" if topf else "casement", head="keystone" if topf else ("pediment", "hood")[q % 2], frame="metal_bronze", rows=3, reveal=.35, use="hotel") for x in xs])
+            b.band(f, z - .05, "string")
+            z += h
+        b.wall(f, -w, w, z, H, wall)
+        for x in xs:
+            b.on(f, lambda m: [m.lathe([(0, -.16 * r0), (.16 * r0, 0), (0, .16 * r0)], "trim_stone", 8, (x + dx, -.05, H - .95 - abs(dx) * .3)) for dx, r0 in ((-.5, .8), (-.25, 1), (0, 1.3), (.25, 1), (.5, .8))])
+    else:                                                         # modern movement: blind wall, tall fins, stepped top, name in lights
+        b.wall(f, -w, w, g, H, wall)
+        for k in range(-5, 6):
+            x, top = k * w * .115, H + 2.2 - abs(k) * .55
+            b.on(f, lambda m: m.box(x - .17, x + .17, -.55 + abs(k) * .05, .04, g + 1.5, top, "trim_stone", .03))
+            if k % 2 == 0:
+                b.on(f, lambda m: m.tube([(x + .36, -.10, g + 1.8), (x + .36, -.10, H - 1.0)], .022, "neon", 6))
+        for s in (-1, 1):
+            for q in range(3):
+                b.on(f, lambda m: m.box(s * w * .82 - .9, s * w * .82 + .9, -.08, .04, g + 2.2 + q * 3.2, g + 4.4 + q * 3.2, "metal_bronze", .02) if g + 4.4 + q * 3.2 < H - 1.4 else None)
     b.band(f, g + .9, "simple")
-    b.band(f, H - .7, "classical", scale=1.25)
+    b.band(f, H - .7, "classical" if front != "fins" else "deco", scale=1.25)
     b.on(f, lambda m: m.box(-w * .4, w * .4, -.12, .3, H + 1.5, H + 2.5, "trim_stone", .03))
     for s in (-1, 1):
         b.place("parapet_urn", (s * (w - .7), .15, H + 1.6), 0, h=1.3)
@@ -72,7 +100,7 @@ def theatre(b):
     b.flat_roof(-w, w, 0, d, H, 1.5, "brick_brown", front_mat=wall)
     b.box(-w + 1, w - 1, d * .62, d - .3, H, H + 7.0, "brick_brown", 0)      # fly tower
     if rng.random() < .6:
-        b.place("billboard", (0, 2.2, H + 1.0), 0, w=round(b.width * .62, 1), h=4.2, n=rng.randrange(16))
+        b.place("billboard", (0, 2.2, H + 1.0), 0, w=round(b.width * .62, 1), h=4.2, n=b.fresh("bill", range(16)))
     _rooftop(b, -w, w, 5, d * .6, H, ["hvac", "hvac", "bulkhead", "vent"])
     b.height = H + 7
 

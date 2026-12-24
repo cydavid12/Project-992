@@ -36,6 +36,11 @@ if LODMIN:                                                                 # loo
 ROUTE = [(0, -40, 0), (0, 320, 0)]
 
 
+def _env_keys():
+    import buildings_mat
+    return buildings_mat.ENV
+
+
 def pick(d):
     """Only the styles this copy of the kit has."""
     return {k: v for k, v in d.items() if k in B.STYLES}
@@ -46,9 +51,9 @@ def city(name):
     r = random.Random(4)
     if name == "newyork":
         H = 13
-        k.street([(H, 0, 0), (H, 300, 0)], "right", pick({"tenement": 4, "prewar": 2, "theatre": .8, "glass_tower": .5}), floors=(4, 11), ground=None)
+        k.street([(H, 0, 0), (H, 300, 0)], "right", pick({"tenement": 4, "prewar": 2, "theatre": .8, "warehouse": .6}), floors=(4, 11), ground=None)
         k.street([(-H, 0, 0), (-H, 300, 0)], "left", pick({"prewar": 3, "tenement": 2, "theatre": .8, "deco_tower": .5}), floors=(5, 14))
-        k.skyline((0, 700), (60, 520), 46, {"deco_tower": 2, "glass_tower": 3, "prewar": 1}, (70, 300))
+        k.skyline((0, 960), (60, 580), 46, {"deco_tower": 2, "glass_tower": 3, "prewar": 1}, (70, 300))
     elif name == "dubai":
         H = 26
         for s in (1, -1):
@@ -57,13 +62,13 @@ def city(name):
                 w = r.uniform(28, 42)
                 k.add("condo" if r.random() < .2 else "glass_tower", at=(s * H, y + w / 2, 0), yaw=B.face(s * H, 0, 0, 0), width=w, depth=34, height=r.uniform(70, 230))
                 y += w + r.uniform(6, 14)
-        k.skyline((0, 800), (90, 620), 55, {"glass_tower": 5, "condo": 1}, (80, 330))
+        k.skyline((0, 1010), (90, 620), 55, {"glass_tower": 5, "condo": 1}, (80, 330))
         k.add("super_tower", at=(-150, 1500, 0))
     elif name == "miami":
         H = 14
         k.street([(H, 0, 0), (H, 300, 0)], "right", "deco_hotel", floors=(3, 5), gap=2.5)
         k.street([(-H, 0, 0), (-H, 300, 0)], "left", pick({"condo": 2, "glass_tower": 1, "deco_hotel": 1}), gap=6)
-        k.skyline((0, 800), (90, 600), 40, {"condo": 4, "glass_tower": 3}, (50, 200))
+        k.skyline((0, 1000), (90, 600), 40, {"condo": 4, "glass_tower": 3}, (50, 200))
     elif name == "amalfi":
         H = 6.5
         k.street([(H, 0, 0), (H, 300, 0)], "right", "amalfi", floors=(2, 4))
@@ -175,6 +180,8 @@ def main():
     if name == "nocturne":
         views["civic"] = ((3, 125, 2), (-19, 176, 15), 22)
         views["end"] = ((0, 238, 2), (0, 300, 9), 24)
+    for i in range(3):                                                        # flat elevation of the right side, to look for repeats
+        views[f"elev{i}"] = ((H - 6, 55 + 100 * i, 14), (H, 55 + 100 * i, 14), 35)
     show = next((b for b in kit.buildings if b.style == "theatre" and 20 < b.at[1] < 280), None)
     if show:
         k = 1 if show.at[0] > 0 else -1
@@ -189,9 +196,10 @@ def main():
         lit = []
         e, tgt, lens = views[view]
         cam.location, cam.data.lens = e, lens
+        cam.data.type, cam.data.ortho_scale = ("ORTHO", 118) if view.startswith("elev") else ("PERSP", 6)
         cam.rotation_euler = (Vector(tgt) - Vector(e)).to_track_quat("-Z", "Y").to_euler()
         is_n = tod == "night"
-        B.set_env(hour=21.2 if is_n else 15.5, wet=.8 if wet else 0, grime=.55, gain=1.0 if is_n else .3)
+        B.set_env(hour=21.2 if is_n else 15.5, wet=.8 if wet else 0, grime=.55, gain=1.0 if is_n else .3, **({"pixel": 36 / lens / SIZE} if "pixel" in _env_keys() else {}))
         for r in ramps:
             r.inputs[3].default_value, r.inputs[4].default_value = (.05, .4) if wet else (.7, .95)
         hdri = "rogland_clear_night.hdr" if is_n else "kloofendal_overcast_puresky.hdr" if wet else "snow_field_2_puresky.hdr"

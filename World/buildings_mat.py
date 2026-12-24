@@ -10,7 +10,7 @@ import os
 import bpy
 
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache", "polyhaven", "textures")
-ENV = {"hour": 14.0, "wet": 0.0, "snow": 0.0, "grime": 0.5, "gain": 1.0}
+ENV = {"hour": 14.0, "wet": 0.0, "snow": 0.0, "grime": 0.5, "gain": 1.0, "pixel": 0.00055}
 PRE = "BLD_"
 
 
@@ -166,7 +166,8 @@ def env_group():
 
 
 def set_env(frame=None, **kw):
-    """hour 0..24, wet 0..1, snow 0..1, grime 0..1, gain (brightness of all window and sign light). With frame, also keyframes."""
+    """hour 0..24, wet 0..1, snow 0..1, grime 0..1, gain (brightness of all window and sign light),
+    pixel (angle one picture pixel covers, radians: sensor width / lens / picture width; .00055 suits 2560 px at 25 mm). With frame, also keyframes."""
     nt = env_group()
     for k, v in kw.items():
         if k not in ENV:
@@ -254,6 +255,8 @@ def _room_nodes(g, px, pz, W, H, D, seed, kind):
     door = (g.m("ABSOLUTE", along - W * g.lerp(q2, .1, .9)) < .45) * (hz < 2.05) * back
     col = g.mix(door * (1 - shop), col, (.16, .10, .06))
     # shop walls carry painted shelves; the trade comes from the hashed seed (first digit of seed * 8)
+    deep = g.node("ShaderNodeCombineColor", (r3, g.lerp(r2, .15, .6), g.lerp(q2, .10, .42)), mode="HSV")
+    col = g.mix(shop, col, g.mix(.35, deep, (.24, .19, .14)))
     tile = g.m("FLOOR", (seed * 8.0) % 8.0)
     su, sv = ((along / 2.4 + r1 * 3) % 1.0) * .994 + .003, g.m("MINIMUM", hz / 2.4, .997)
     rack = g.tex("shelf", g.xyz((tile % 4.0 + su) / 4.0, (1.0 - g.m("FLOOR", tile / 4.0) + sv) / 2.0, 0))
@@ -611,7 +614,7 @@ def _far(name):
     level = g.m("SQRT", g.m("MAXIMUM", 1 - iz * iz, .01))
     face = g.m("MAXIMUM", g.m("ABSOLUTE", g.v("DOT_PRODUCT", N, I)) / level, .06)
     cam = g.node("ShaderNodeCameraData", (), 2)
-    px = g.m("MAXIMUM", cam * .00055, .004)
+    px = g.m("MAXIMUM", cam * e["pixel"], .004)
     pu, pv = px / face, px / level
     # ---- which system clads this tower: stick mullions, metal bands, full-height glass, stone or metal piers, framed grid
     t = g.m("FLOOR", g.rnd(bs, 3.3) * 4.999)
@@ -681,6 +684,9 @@ def _far(name):
     ior = g.lerp(glass, 1.45, g.lerp(curtain, 1.7, g.lerp(g.rnd(bs, 9.0), 1.95, 2.55)))
     rough = g.lerp(glass, g.lerp(curtain, wr, .34), g.lerp(near, .07, g.lerp(e["grime"], .012, .045)))
     level = lit * g.lerp(dwell, g.lerp(g.rnd(ten, bs, 9.0), .28, 1.0), g.lerp(g.m("POWER", h3, 2.2), .16, 1.5))
+    far_off = g.step(pv, ch * .55, ch * 1.7)                                         # floors thinner than a pixel merge into an even glow
+    level = g.lerp(far_off, level, chance * .22 * (hour > on) * (hour < off + 4.0))
+    level = level * g.lerp((hour > 5.0) * (hour < 18.8), .30, 1.0)                  # by day most lamps are off or drowned by the sky
     solid = g.mix(metal, g.mix(curtain, wall, sp), _vary(g, trim, g.rnd(i, j, 8.0), .93, 1.05))
     spec = g.mix(glass * curtain * .6, (1, 1, 1), g.v("SCALE", tint, scale=1.9))
     warm = g.node("ShaderNodeBlackbody", (kelvin,))
@@ -691,7 +697,7 @@ def _far(name):
         glow = g.mix(1.0, rc, warm, "MULTIPLY")
         glow = g.mix(curtain * .55, glow, g.mix(1.0, glow, g.v("SCALE", g.mix(.6, tint, (.5, .5, .5)), scale=2.0), "MULTIPLY"))
         power = level * light + (1 - lit) * curtain * (1 - dwell) * .010            # exit signs and lift lobbies deep inside
-        power = g.lerp(crown, power * vis, night * grad * (1 - grid) * 1.5) * e["gain"]
+        power = g.lerp(crown, power * vis, night * grad * (1 - grid) * .75) * e["gain"]
         glow = g.mix(crown, glow, g.mix(.35, accent, (1, .9, .75)))
         return g.node("ShaderNodeBsdfPrincipled", {"Base Color": g.mix(crown * (1 - grid), base, (.10, .105, .11)), "Roughness": rough, "Metallic": metal * .75, "IOR": ior,
                                                    "Normal": nrm, "Specular Tint": spec, "Emission Color": glow, "Emission Strength": power})

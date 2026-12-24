@@ -54,6 +54,8 @@ class Building:
         self.width, self.depth, self.height = p["width"], p["depth"], 0.0
         self.var = random.Random(f"{kit.name}/{kit.seed}/{len(kit.buildings)}/{style}/{p.get('seed')}")      # for surface detail only
         self.id, self.roofs = self.var.random(), []
+        light_, warm_ = self.var.uniform(.93, 1.07), self.var.uniform(-.035, .035)
+        self.shade = (light_ * (1 + warm_), light_, light_ * (1 - warm_))                 # no two paint pots match, even for the same listed colour
         if p.get("wear") is None:
             p["wear"] = DRESS.get(style, {}).get("wear", .5) * self.var.uniform(.7, 1.3)
 
@@ -128,7 +130,17 @@ class Building:
             ua, sd = (u, seed) if smooth else (0.0, seed + i)
             u += L
             uv = [(ua, 0, sd), (ua + L, 0, sd), (ua + L, rows * ch, sd), (ua, rows * ch, sd)]
-            self.shell.add([(*a, z0), (*b, z0), (*c, z1), (*d, z1)], [(0, 1, 2, 3)], mat, far_uv=uv, far_a=(w, ch, kind), far_b=(on, off, chance))
+            if top is None or abs(math.dist(c, d) - L) < .02 and abs((b[0] - a[0]) * (c[1] - d[1]) - (b[1] - a[1]) * (c[0] - d[0])) < .02 * L:
+                self.shell.add([(*a, z0), (*b, z0), (*c, z1), (*d, z1)], [(0, 1, 2, 3)], mat, far_uv=uv, far_a=(w, ch, kind), far_b=(on, off, chance))
+                continue
+            nx, nz = max(1, round(L / (3.0 if self.lod < 3 else 7.0))), max(1, round((z1 - z0) / 12.0))      # tapered or twisted: small pieces keep mullions straight
+            s, t = np.meshgrid(np.linspace(0, 1, nx + 1), np.linspace(0, 1, nz + 1))
+            s, t = s.ravel()[:, None], t.ravel()[:, None]
+            A, B2, C, D = (np.array(q2, float) for q2 in (a, b, c, d))
+            xy = (A * (1 - s) + B2 * s) * (1 - t) + (D * (1 - s) + C * s) * t
+            g = (np.arange(nx)[None] + np.arange(nz)[:, None] * (nx + 1)).ravel()
+            self.shell.add(np.concatenate([xy, z0 + (z1 - z0) * t], 1), np.stack([g, g + 1, g + nx + 2, g + nx + 1], 1), mat,
+                           far_uv=np.concatenate([ua + L * s, rows * ch * t, np.full_like(s, sd)], 1), far_a=(w, ch, kind), far_b=(on, off, chance))
 
     def flat_roof(self, x0, x1, y0, y1, z, parapet=.9, wall="brick_brown", coping="trim_stone", t=.3, floor="roof_felt", front_mat=None):
         self.shell.cap(rect(x0, x1, y0, y1), z, floor)
@@ -186,6 +198,13 @@ class Building:
                     m.box(-L / 2, L / 2, -.06, .02, z0, z0 + .12, frame, 0)
             self.on(f, fn)
 
+    def fresh(self, key, pool):
+        """A choice this kit has not made lately: used where a repeat would be noticed, such as posters and theatre fronts."""
+        seen = self.kit.__dict__.setdefault("fresh_" + key, [])
+        pool = [q for q in pool if q not in seen[-max(1, len(pool) - 1):]] or list(pool)
+        seen.append(self.var.choice(pool))
+        return seen[-1]
+
     def light(self, pos, **k):
         self.lights.append(dict(pos=pos, **k))
 
@@ -195,7 +214,7 @@ class Building:
         return (self.at[0] + x * c - y * s, self.at[1] + x * s + y * c, self.at[2] + z), self.yaw + yaw
 
     def attrs(self):
-        return dict(org=self.at, tint=self.p["tint"], trim=self.p["trim"], accent=self.p["accent"], bld=(self.id, self.p.get("wear", .5), 0.0))
+        return dict(org=self.at, tint=tuple(a * b for a, b in zip(self.p["tint"], self.shade)), trim=self.p["trim"], accent=self.p["accent"], bld=(self.id, self.p.get("wear", .5), 0.0))
 
 
 class Kit:
@@ -234,6 +253,7 @@ class Kit:
         lod = params.get("lod", "auto")
         lod = self._lod(at, p["width"] / 2) if lod == "auto" else lod
         b = Building(self, style, at, yaw, p, rng, lod)
+        b.given = {k for k, v in params.items() if v is not None}
         fn(b)
         dress(b)
         if style not in ("glass_tower", "super_tower") and not p.get("stilts") and lod < 3:       # footing hides small ground errors
