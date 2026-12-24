@@ -83,7 +83,15 @@ class Geo:
         return o
 
 
-def runs(step, a=0., b=L.LAP):
+PART = [0., L.LAP]                              # stations being built; the arrival clip builds the lap in two parts
+
+
+def inside(q):
+    return PART[0] <= q < PART[1]
+
+
+def runs(step, a=None, b=None):
+    a, b = max(PART[0], a or 0.), min(PART[1], b or L.LAP)
     return np.linspace(a, b, max(2, int(round((b - a) / step)) + 1))
 
 
@@ -99,24 +107,33 @@ def ground(col, M):
         g.sweep(q, [(u - .15, 0), (u - .15, .13), (u - .12, .16), (u + .12, .16), (u + .15, .13), (u + .15, 0)], "Kerb", closed=False)
     strip(q, (-62., -44., W - .3), (.0, .05, .0), "Gravel"); strip(q, (-110., -62.), (.1, .1), "Paving"); strip(q, (-5000., -700., -110.), (0, 0, .1), "Sand")
     fine = runs(5.); zr = L.z_at(fine)
-    low = lambda u: L.at(fine, u, zr - .08)
-    a, b = 9.125 + 2.8 + .4, 9.125 + 1.2 + .1
+    fall = lambda u: -.02 * min(abs(u), abs(u - L.OPP))                     # the carriageways drain outwards, so their edges lie lower
+    m0, m1 = (PART[0], L.BORE) if L.VARIANT[0] else (L.MOUTH, L.EXIT)       # covered stretch
+    e0, e1 = np.searchsorted(fine, m0, "right"), np.searchsorted(fine, m1, "left"); open_air = [(i, j) for i, j in ((0, e0), (max(e1 - 1, 0), len(fine))) if j - i > 1]
+    low = lambda u: L.at(fine, u, zr + fall(u) - .045)
+    a, b = 9.125 + 2.8 + .25, 9.125 + 1.2 - .05
     for u0, u1 in ((a, R), (L.OPP + b, -b), (W, L.OPP - a)):               # between the paved edges and the walls, and the median
-        g.grid(np.stack([low(u0), low(u1)], 1), "Gravel" if u1 != -b else "Concrete")
+        for i, j in open_air:
+            g.grid(np.stack([low(u0), low(u1)], 1)[i:j], "Gravel" if u1 != -b else "Concrete")
     for u, s in ((R, 1), (W, -1)):                                          # retaining walls, coping and parapet
         top = 1.0 * L.smooth((-zr - .02) / .5)
         P = lambda uu, zz: L.at(fine, uu, zz)
-        g.grid(np.stack([P(u, zr - .1), P(u, top)], 1), "Panel", flip=s > 0)
+        for i, j in open_air:
+            g.grid(np.stack([P(u, zr - .6), P(u, top)], 1)[i:j], "Panel", flip=s > 0)
         g.grid(np.stack([P(u, top), P(u + s * .3, top)], 1), "Concrete", flip=s < 0)
-        g.grid(np.stack([P(u + s * .3, top), P(u + s * .3, top * 0 - .05)], 1), "Wall", flip=s > 0)
-    lid = runs(5., L.MOUTH + .2, L.EXIT - .2)
-    strip(lid, (W, -22., 0., R), (0., .0, .0, .0), "Paving")
-    for e, s in ((L.MOUTH, -1), (L.EXIT, 1)):                               # parapet over each portal
+        g.grid(np.stack([P(u + s * .3, top), P(u + s * .3, top * 0 - .1)], 1), "Wall", flip=s > 0)
+    lid = runs(5., m0 + .2, m1 - .2)
+    if len(lid) > 1 and lid[-1] > lid[0]:
+        strip(lid, (W, -22., 0., R), (0., .0, .0, .0), "Paving")
+    for e, s in ((m0, -1), (m1, 1)):                               # parapet over each portal
+        if not PART[0] < e < PART[1]:
+            continue
         qq = np.array([e - .5, e + .5]); g.sweep(qq + s * -.6, [(W - .3, -.75), (W - .3, 1.05), (R + .3, 1.05), (R + .3, -.75)], "Wall")
     # drifted sand against the median barrier and the kerb foot
     rng = np.random.default_rng(4); w = np.convolve(rng.random(len(fine) + 8), np.ones(9) / 9, "valid"); w[-1] = w[0]; w = np.clip((w - .40) * 5, 0.05, 1.)
-    for u, s in ((-9.98, 1), (12.3, -1)):
-        g.grid(np.stack([L.at(fine, u, zr + .03 + .11 * w), L.at(fine, u + s * .16 * w, zr + .035 + .05 * w), L.at(fine, u + s * .75 * w, zr - .03)], 1), "Sand", flip=s < 0)
+    for u, s in ((-9.98, 1), (12.95, -1)):
+        for i, j in open_air:
+            g.grid(np.stack([L.at(fine, u, zr + fall(u) + .02 + .11 * w), L.at(fine, u + s * .16 * w, zr + fall(u) + .02 + .06 * w), L.at(fine, u + s * .8 * w, zr + fall(u) - .03)], 1)[i:j], "Sand", flip=s < 0)
     o = g.object("Ground", col, M); return [o]
 
 
@@ -138,7 +155,7 @@ def viaduct(col, M):
             g.sweep(q, [(u0 + t + r - .04, -.25), (u0 + t + r - .04, 0), (u0 + t + r + .04, 0), (u0 + t + r + .04, -.25)], "Steel", rail_z, closed=False)
     for i in range(40):                                                    # a pier every 30 m, flared head
         qq = 15. + 30 * i; p = L.at(qq, u0, 0.); h = float(rail_z(qq)) - 1.9; a = float(L.yaw(qq))
-        if 332 < qq < 358:
+        if 332 < qq < 358 or not inside(qq):
             continue
         t = np.linspace(0, 1, 9); ring = [(0, .95), (h - 2.6, .95)] + [(h - 2.6 + 2.6 * k, .95 + 1.15 * k ** 2.4) for k in t[1:]]
         th = np.linspace(0, 2 * math.pi, 25); c, s = math.cos(a), math.sin(a)
@@ -209,6 +226,7 @@ def flyover(col, M, name, pts, width, depth=1.55, piers=()):
             e = C + R * s * (w - .3); f = e.copy(); f[:, 2] = -.1; e[:, 2] = np.where(lows, e[:, 2] - .3, -.1)
             g.grid(np.stack([f, e], 1), "Panel", flip=s < 0)
     for q, u in piers:
+        assert min(abs(u + 11.5), abs(u - 14.) - 1.) < 1.2 or u > 13.5 or u < L.WALL_L + .5, (name, q, u)      # never in a lane
         p = L.at(q, u, 0.); i = int(np.argmin(((C[:, :2] - p[:2]) ** 2).sum(1))); top = C[i, 2] - depth; base = float(L.z_at(q)) - .2 if L.WALL_L < u < L.WALL_R else -.2
         a = math.atan2(R[i, 1], R[i, 0])
         g.tube([(p[0], p[1], base), (p[0], p[1], top - 1.7), (p[0], p[1], top - .9)], [.95, .95, 1.15], "Concrete", 24)
@@ -220,7 +238,7 @@ def flyover(col, M, name, pts, width, depth=1.55, piers=()):
 def furniture(col, M):
     g = Geo()
     for q in np.arange(20., L.LAP, 40.):
-        if abs(q - 345) < 14 or abs(q - 935) < 8 or L.MOUTH - 6 < q < L.EXIT + 6:
+        if abs(q - 345) < 14 or abs(q - 935) < 8 or not inside(q) or (PART[0] - 9 if L.VARIANT[0] else L.MOUTH - 6) < q < (L.BORE if L.VARIANT[0] else L.EXIT) + 6:
             continue
         z = float(L.z_at(q)); b = L.at(q, -11.5, z); a = float(L.yaw(q)); r = np.array([math.cos(a), math.sin(a), 0])
         g.box(b + (0, 0, .5), (.7, .7, 1.1), "Concrete", a); g.tube([b, b + (0, 0, 7), b + (0, 0, 14.2)], [.17, .13, .085], "Steel", 12)
@@ -228,7 +246,7 @@ def furniture(col, M):
             t = np.linspace(0, 1, 7); g.tube([b + r * s * 3.2 * k + (0, 0, 13.6 + .9 * math.sin(k * math.pi / 2)) for k in t], .05, "Steel", 8)
             c = b + r * s * 3.6 + (0, 0, 14.5); g.box(c, (1.0, .36, .13), "Alu", a); g.box(c - (0, 0, .075), (.72, .26, .03), "Lamp", a)
     for q in np.arange(8., L.LAP, 25.):                                    # low lamps on the pavement
-        if abs(q - 345) < 14:
+        if abs(q - 345) < 14 or not inside(q):
             continue
         b = L.at(q, 27.6, 0.); g.tube([b, b + (0, 0, 5.)], .06, "Dark", 8); g.box(b + (0, 0, 5.), (.5, .5, .10), "Dark", 0); g.box(b + (0, 0, 4.93), (.36, .36, .03), "Lamp", 0)
     return [g.object("Furniture", col, M, .6)]
@@ -268,21 +286,22 @@ def gantry(col, M, q, panels):
 
 
 # ------------------------------------------------------------------------------------------------ towers and plants
-def towers(col):
+def towers(col, name="dxb"):
     """Two rows on each side. The left side is lower and set back, so the tallest tower stays in view ahead."""
-    kit = B.Kit("dxb", seed=2917, route=[tuple(p) for p in L.at(np.arange(-60, L.LAP + 60, 30.), 4.)]); rng = random.Random(77)
+    kit = B.Kit(name, seed=2917, route=[tuple(p) for p in L.at(np.arange(-60, L.LAP + 60, 30.), 4.)]); rng = random.Random(77)
     forms = ["slab", "taper", "setback", "twist", "round", "chamfer", "lens", "soft"]
     TINT = [(.30, .42, .46), (.22, .34, .42), (.40, .42, .40), (.34, .29, .22), (.18, .22, .26), (.48, .53, .55), (.42, .34, .22)]
-    last = [None]
+    last, at_q = [None], []
 
     def put(q, u, w, h, side):
+        at_q.append(q)
         p = L.at(q, u, .15); yw = float(L.yaw(q)) + (-math.pi / 2 if side > 0 else math.pi / 2)
         r = rng.random(); d = rng.uniform(30, 44)
         if r < .74:
             f = rng.choice([x for x in forms if x != last[0]]); last[0] = f
-            kit.add("glass_tower", at=p, yaw=yw, width=w, depth=d, height=h, form=f, tint=rng.choice(TINT), trim=rng.choice([(.58, .58, .57), (.12, .12, .13), (.55, .42, .22), (.62, .58, .50)]), lit=rng.uniform(.5, 1.1))
+            kit.add("glass_tower", at=p, yaw=yw, width=w, depth=d, height=h, form=f, tint=rng.choice(TINT), trim=rng.choice([(.58, .58, .57), (.12, .12, .13), (.55, .42, .22), (.62, .58, .50)]), lit=rng.uniform(.25, .8))
         else:
-            kit.add("condo", at=p, yaw=yw, width=w, depth=d * .7, height=min(h, 190), lit=rng.uniform(.6, 1.1))
+            kit.add("condo", at=p, yaw=yw, width=w, depth=d * .7, height=min(h, 190), lit=rng.uniform(.4, .8))
     for side, u, lo, hi, gap, w0, w1, skip in ((1, 47, 95, 245, (5, 15), 28, 42, (322, 368)), (1, 108, 190, 320, (14, 40), 32, 46, (322, 368)),
                                                (-1, -92, 55, 135, (10, 30), 28, 44, (318, 462)), (-1, -165, 100, 190, (24, 60), 30, 46, (380, 470))):
         q = 6.
@@ -294,7 +313,13 @@ def towers(col):
                 break
             h = lo + (hi - lo) * rng.random() ** 1.5
             put(m, side * (abs(u) + rng.uniform(-4, 7)), w, h, side); q += w + rng.uniform(*gap)
-    objs = list(kit.build(col).values())
+    objs = []
+    for o in kit.build(col).values():                                       # the full lap is always planned, so both parts of it agree
+        k = o.name[len(f"BLD_{name}_"):][:3]
+        if "org" in o and not inside(at_q[int(k)]):
+            bpy.data.objects.remove(o)
+        else:
+            objs.append(o)
     return objs, kit
 
 
@@ -314,7 +339,7 @@ def far_city(col, ego_xy=(0., 0.)):
     return e, kit
 
 
-def plants(col, wind_loop=60.):
+def plants(col, name="Palms", wind_loop=60.):
     import vegetation as veg
     lib = veg.Library(quality="draft", season="winter", dust=.55, wind=veg.Wind(speed=2.5, heading=-.4, loop=wind_loop), seed=5, collection=col)
     q = np.arange(0, L.LAP + 1, 10.); keep = np.arange(L.START - 60, L.START + L.LAP + 1, 30.); cam = L.at(keep, L.EGO_U) + [0, 0, 1.4]; P = None
@@ -322,9 +347,9 @@ def plants(col, wind_loop=60.):
     for sp, step, off, side, sc, jit in (("palm_date", 12., 16., "right", (.8, 1.05), .4), ("palm_date", 15., 30.8, "right", (.7, .95), .4), ("palm_date", 15., 40.5, "left", (.75, 1.), .5),
                                          ("bougainvillea", 6., 17.6, "right", (.55, .85), .8), ("scrub_salt", 7., 42.5, "left", (.6, 1.), 1.5), ("bougainvillea", 11., 55.5, "left", (.6, .9), 1.5)):
         r = veg.scatter_row(line, sp, spacing=step, offset=off, side=side, jitter=jit, gap=.08, scale=sc, height_fn=H, seed=len(sp) + int(off))
-        s = r.pos[:, 1] + L.START; r = r.filter((np.abs(s - 345) > 13) & (np.abs(s - 935) > (8 if side == "right" else 62)))      # near enough to the station for these gaps
+        s = r.pos[:, 1] + L.START if not L.VARIANT[0] else r.pos[:, 1] - L.at(0., 0.)[1]; r = r.filter((s >= PART[0]) & (s < PART[1]) & (np.abs(s - 345) > 13) & (np.abs(s - 935) > (8 if side == "right" else 62)))      # near enough to the station for these gaps
         P = r if P is None else P + r
-    return lib.place(P, camera_path=cam, name="Palms", cull=False), lib
+    return lib.place(P, camera_path=cam, name=name, cull=False), lib
 
 
 def train(col, M, cars=5, ln=17.2):

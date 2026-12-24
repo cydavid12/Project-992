@@ -10,12 +10,14 @@ SCENE = {"api": 1, "weather": ["clear"], "light": ["dusk"],
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 AHEAD, BEHIND = 1150., 60.
-# same-direction traffic: lane offset, slow swing (m, phase) shared by the lane, then (gap to the car, kind) at rest
-LANES = [(-7.30, 46., .2, [(-52, "sedan"), (26, "suv"), (78, "sedan"), (131, "suv"), (204, "taxi_cream"), (262, "suv"), (355, "sedan"), (470, "suv"), (590, "van")]),
-         (-3.65, 30., 1.3, [(-34, "suv"), (33, "taxi_cream"), (92, "suv"), (150, "sedan"), (228, "suv"), (322, "sedan"), (430, "suv"), (560, "sedan")]),
-         (0., 20., 2.6, [(-45, "sedan"), (24, "sedan"), (70, "suv"), (142, "van"), (215, "sedan"), (300, "suv"), (395, "taxi_cream"), (530, "suv")]),
-         (3.65, 5., .6, [(-30, "suv"), (54, "suv"), (112, "taxi_cream"), (178, "suv"), (268, "sedan"), (372, "suv"), (500, "sedan")]),
-         (7.30, 38., 4.0, [(-58, "van"), (17, "sedan"), (64, "coach"), (128, "suv"), (196, "box_truck"), (290, "sedan"), (410, "coach"), (545, "suv")])]
+# same-direction traffic. Lane offset, swing (m), then (gap to the car at frame 0, kind). A lane moves as one: gap + swing * (1 - cos).
+# At frame 0 the next 180 m are empty, because the departure clip drives that stretch into a single-lane bore.
+LANES = [(-7.30, 66., [(-128, "suv"), (-84, "sedan"), (-26, "suv"), (205, "sedan"), (262, "suv"), (330, "taxi_cream"), (420, "suv"), (540, "sedan"), (660, "suv")]),
+         (-3.65, 48., [(-112, "sedan"), (-58, "taxi_cream"), (190, "suv"), (246, "sedan"), (318, "suv"), (402, "suv"), (505, "sedan"), (620, "suv")]),
+         (0., 58., [(-95, "suv"), (-36, "sedan"), (187, "sedan"), (232, "suv"), (300, "van"), (372, "sedan"), (455, "suv"), (560, "taxi_cream"), (690, "suv")]),
+         (3.65, -62., [(-30, "suv"), (186, "suv"), (243, "taxi_cream"), (310, "suv"), (392, "sedan"), (480, "suv"), (610, "sedan")]),
+         (7.30, -80., [(-46, "van"), (184, "sedan"), (226, "coach"), (292, "suv"), (352, "box_truck"), (440, "sedan"), (555, "coach"), (680, "suv")])]
+PALE = {"van": (.62, .62, .60), "box_truck": (.60, .59, .55), "coach": (.55, .56, .57)}
 OPP_KINDS = ("suv", "sedan", "suv", "taxi_cream", "sedan", "van", "suv", "coach", "sedan", "suv", "box_truck")
 
 
@@ -82,36 +84,60 @@ def build(clip, track_dir, quality):
         col[n] = bpy.data.collections.new("DXB_" + n); sc.collection.children.link(col[n])
     M = mats.build()
     # roads
+    road_build.TONES["AsphaltWorn"] = (.062, .28, .62, .0095)            # Gulf mix: denser binder, polished by heavy traffic
     S = {w: road.Surface(road.Segment(L.segment(w))) for w in ("ego", "opp")}
     q0 = L.START - 80; ends = (q0, L.START + L.LAP + AHEAD + 200)
     for w, s in S.items():
         road_build.build_road(s, quality=quality, s_range=ends, collection=col["Road"], state="dry")
+    if clip != "loop":                                              # swap the lap's own stretch for the joining bore
+        grid = np.arange(0, 3 * L.LAP, 5.); gy = L.at(grid, 0.)[:, 1]; bpy.context.view_layer.update()
+        for o in list(col["Road"].objects):
+            q = float(np.interp(o.matrix_world.translation.y, gy, grid))
+            if (clip == "departure" and "dxb_ego" in o.name and 400 < q < 601) or (clip == "arrival" and q < 800):
+                bpy.data.objects.remove(o)
+        extra = list(L.link(track_dir, clip))
+        if clip == "arrival":
+            with L.variant("arrival"):
+                o = L.segment("opp"); qs = np.linspace(545, 800, 14)
+                extra.append(dict(o, id="dxb_opp_in", loop=False, patches=[], control_points=L.at(qs, L.OPP).round(5).tolist(), tunnels=[dict(o["tunnels"][0], id="opp_in", s0=0., s1=L.BORE - 545.)]))
+        for g in extra:
+            g = road.Surface(road.Segment(g)); road_build.build_road(g, quality=quality, collection=col["Road"], state="dry")
+    mats.polish(["W992_AsphaltWorn", "W992_PaintWhite", "W992_PaintYellow", "W992_PatchAsphalt"], .5)
     # fixed set
-    P = place; objs = P.ground(col["Set"], M) + P.ribbon(col["Set"], M, S["ego"]) + P.viaduct(col["Set"], M) + P.station(col["Set"], M) + P.furniture(col["Set"], M)
+    P = place
+    strip = lambda: P.ground(col["Set"], M) + P.viaduct(col["Set"], M) + P.furniture(col["Set"], M) + P.towers(col["City"])[0] + P.plants(col["Plants"])[0]
+    objs = P.station(col["Set"], M)
     objs += P.flyover(col["Set"], M, "Flyover", [(345, 210, .1), (345, 150, 1.6), (345, 90, 5.2), (345, 50, 7.4), (345, 0, 8.3), (345, -50, 8.1), (345, -90, 6.2), (345, -150, 2.), (345, -210, .1)], 12.,
                       piers=[(345, u) for u in (62, 34, 15.4, -11.5, -38.5, -66)])
-    objs += P.flyover(col["Set"], M, "Ramp", [(-90, 30.6, .1), (-20, 30.6, 2.4), (90, 30.6, 9.), (190, 30.6, 15.4), (262, 27., 19.6), (318, 8., 21.6), (362, -26, 21.8), (396, -72, 20.), (416, -130, 16.), (424, -200, 11.), (424, -270, 6.)], 8.6, 1.7,
-                      piers=[(20, 30.6), (58, 30.6), (96, 30.6), (134, 30.6), (172, 30.6), (210, 30.6), (248, 28.2), (283, 22.), (326, 3.2), (358, -20.), (402, -84), (418, -140)])
+    objs += P.flyover(col["Set"], M, "Ramp", [(-90, 30.6, .1), (-20, 30.6, 2.4), (90, 30.6, 9.), (180, 30.6, 15.2), (236, 21., 19.), (290, -4., 21.4), (322, -29., 21.9), (352, -66, 21.), (376, -112, 18.), (390, -170, 14.), (394, -230, 10.), (394, -290, 6.)], 8.6, 1.7,
+                      piers=[(20, 30.6), (58, 30.6), (96, 30.6), (134, 30.6), (172, 30.6), (211, 27.8), (250, 15.8), (301, -11.5), (331, -38.2), (366, -90), (388, -150), (394, -210)])
     objs += P.gantry(col["Set"], M, 190., [(-4.6, 7.2, "Abu Dhabi", "E 11", "up", "SignBlue"), (6.2, 6.4, "Al Ain", "1 km", "right", "SignGreen")])
     objs += P.gantry(col["Set"], M, 1085., [(-3.0, 8.0, "Abu Dhabi", "E 11", "up", "SignBlue")])
-    ks = (-1, 1, 2)
-    _copies(objs, col["Set"], ks, L.STEP)
-    bl, kit = P.towers(col["City"]); _copies(bl, col["City"], ks, L.STEP)
-    pl, veg = P.plants(col["Plants"]); _copies(pl, col["Plants"], (1, 2), L.STEP)
+    lap = strip(); rib = P.ribbon(col["Set"], M, S["ego"])
+    for o in objs + lap + rib:
+        _copies([o], o.users_collection[0], (1, 2) if clip == "arrival" else (-1, 1, 2), L.STEP)
+    if clip == "arrival":                                           # lap 0 in two parts: straight out of the bore, then the usual road from frame 720 on
+        for o in lap + rib:
+            bpy.data.objects.remove(o)
+        P.PART[:] = [L.JOIN720, L.LAP]; strip()
+        P.PART[:] = [540., L.JOIN720]
+        with L.variant("arrival"):
+            strip()
+        P.PART[:] = [0., L.LAP]
     far, fkit = P.far_city(col["Far"])
     # car, motion, light
     _car(quality); mats.car_dust()
     info = apply.apply(track_dir, clip, frame0=1, running=1); cam = info["camera"]
     sky = sky_blender.ready("dubai", L.WHEN, L.WEATHER, sc, seed=3, north_deg=L.NORTH, camera=cam, width=4096)
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
-    B.set_env(hour=h, grime=.55, gain=.8); _late_lights()
-    sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .35
+    B.set_env(hour=h, grime=.55, gain=.6); _late_lights()
+    sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .65
     cam.data.dof.use_dof = False
     c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 16
     c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
     s = Scene(clip, track_dir, S, far, col, M, quality, traffic, L, cam)
-    sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and not m.name.startswith("P992_")])
-    s.sky, s.kits = sky, (kit, fkit); gc.collect()
+    sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and not m.name.startswith(("P992_", "W992_Lining", "W992_Lamp"))])
+    s.sky, s.kits = sky, (fkit,); gc.collect()
     return s
 
 
@@ -123,17 +149,17 @@ class Scene:
         lp = np.load(os.path.join(track_dir, "loop.npz")); self.lf, self.ls = lp["frame"], lp["s"]
         me = np.load(os.path.join(track_dir, clip + ".npz")); self.mf, self.my, self.mx = me["frame"], me["y"], me["x"]
         lib = traffic.Library(collection=col["Traffic"], region="dubai", quality=quality, gain=.55); self.cars = []; rng = random.Random(9)
-        for li, (u, amp, ph, row) in enumerate(LANES):
+        for li, (u, amp, row) in enumerate(LANES):
             for i, (gap, kind) in enumerate(row):
-                near = abs(gap) - amp if abs(gap) > amp else 0
-                v = lib.spawn(kind, f"S{li}{i}", seed=li * 20 + i + 3, lod=max(traffic.lod_for(max(4., near)), quality == "draft"))
-                self.cars.append((v, "same", u, gap, amp, ph, rng.uniform(1.5, 4.), rng.uniform(0, 6.28), rng.uniform(-.25, .25)))
+                far = gap + 2 * amp; near = 0 if gap * far < 0 else min(abs(gap), abs(far))
+                v = lib.spawn(kind, f"S{li}{i}", seed=li * 20 + i + 3, paint=PALE.get(kind), lod=max(traffic.lod_for(max(4., near)), quality == "draft"))
+                self.cars.append((v, "same", u, gap, amp, 0, rng.uniform(.8, 2.2), rng.uniform(0, 6.28), rng.uniform(-.25, .25)))
         n = 0
         for li in range(5):
             u = L.OPP + (li - 2) * L.LANE; q = rng.uniform(0, 40)
             while q < L.LAP - 24:
                 k = OPP_KINDS[(n * 7 + li) % len(OPP_KINDS)] if li < 4 else rng.choice(("suv", "sedan", "suv"))
-                v = lib.spawn(k, f"O{n:02d}", seed=200 + n, lod=1); self.cars.append((v, "opp", u, q, 0, 0, rng.uniform(1., 3.), rng.uniform(0, 6.28), rng.uniform(-.25, .25))); n += 1
+                v = lib.spawn(k, f"O{n:02d}", seed=200 + n, lod=1, paint=PALE.get(k)); self.cars.append((v, "opp", u, q, 0, 0, rng.uniform(1., 3.), rng.uniform(0, 6.28), rng.uniform(-.25, .25))); n += 1
                 q += rng.uniform(62, 128)
         for v, *_ in self.cars:
             v.set_lamps(drl=1., head=1., tail=1., sign=1., interior=.4)
@@ -151,16 +177,25 @@ class Scene:
     def _where(self, c, f):
         v, way, u, gap, amp, ph, wob, wp, du = c; w = 2 * math.pi * f / self.L.FRAMES; L = self.L
         if way == "same":
-            q = self.ego_q(f) + gap + amp * (math.sin(w + ph)) + wob * math.sin(2 * w + wp); s, sg, roll = self.S["ego"], 0., q
+            swing = 0. if self.clip == "departure" else amp * (1 - math.cos(w))
+            q = self.ego_q(f) + gap + swing + wob * math.sin(2 * w + wp); s, sg = self.S["ego"], 0.
+            if self.clip == "arrival":                              # whoever is ahead at the join has left the narrow part of the bore before us
+                k = min(max((f - 360) / 358., 0.), 1.); g = gap + amp * (1 - math.cos(.8 * math.pi)) + wob * math.sin(1.6 * math.pi + wp)
+                e = self.ego_q(f)
+                if k < 1. and g > -12:
+                    q = e + g + (q - e - g) * k * k + max(0., 122. - .5 * g) * (1 - k * k * (3 - 2 * k))
+            roll = q
         else:                                                       # one lap per loop, the other way
             q = gap - L.LAP * f / L.FRAMES + wob * math.sin(w + wp); s, sg, roll = self.S["opp"], math.pi, -q
         return q, u + du + .12 * math.sin(3 * w + wp), s, sg, roll
 
     def _pose(self, q, u, sg):
         L, np = self.L, self.np
-        p = L.at(q, u); g = (float(L.z_at(q + 1.3)) - float(L.z_at(q - 1.3))) / 2.6; local = u if sg == 0 else u - L.OPP
+        local = u if sg == 0 else u - L.OPP
+        with L.variant("arrival" if self.clip == "arrival" and q < L.JOIN720 else None):
+            p = L.at(q, u); g = (float(L.z_at(q + 1.3)) - float(L.z_at(q - 1.3))) / 2.6; h = float(L.yaw(q)) + sg
         p[2] += -.02 * abs(local) + self.crown0[sg]
-        return p, float(L.yaw(q)) + sg, math.atan(g) * (1 if sg == 0 else -1)
+        return p, h, math.atan(g) * (1 if sg == 0 else -1)
 
     @property
     def crown0(self):
@@ -176,7 +211,11 @@ class Scene:
             v = c[0]; q0 = self._where(c, t)[0]; base = 0.
             if c[1] == "opp":                                       # the copy inside the window around the car
                 base = math.ceil((eq - BEHIND - q0) / L.LAP) * L.LAP
-            on = -BEHIND - 40 < q0 + base - eq < AHEAD - 15; v.show(on)
+            on = -BEHIND - 40 < q0 + base - eq < AHEAD - 15
+            if c[1] == "same" and self.clip != "loop":              # never inside the narrowing part of a joining bore
+                on = on and (q0 < eq or f < 100 or q0 > L.LAP) if self.clip == "departure" else on and q0 > 650.
+                on = on and not (self.clip == "departure" and q0 < eq and eq > L.MOUTH - 40)
+            v.show(on)
             for o in (v.root, *v.wheels):
                 o.animation_data_clear()
             if not on:

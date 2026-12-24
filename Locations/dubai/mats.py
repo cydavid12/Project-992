@@ -174,3 +174,17 @@ def car_dust(prefix="P992_"):
         mx = g.n("ShaderNodeMixShader"); src = out.inputs[0].links[0].from_socket
         g.put(mx.inputs[0], k); t.links.new(src, mx.inputs[1]); t.links.new(d.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], out.inputs[0]); n += 1
     return n
+
+
+def polish(names, gain=.62):
+    """Traffic-polished dry asphalt: at the low angle of the chase camera it mirrors sky and towers as long soft streaks."""
+    for name in names:
+        m = bpy.data.materials.get(name)
+        for b in ([n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"] if m else ()):
+            r, t = b.inputs["Roughness"], m.node_tree
+            if r.links:
+                x = t.nodes.new("ShaderNodeMath"); x.operation = "MULTIPLY"; x.inputs[1].default_value = gain
+                src = r.links[0].from_socket; t.links.new(src, x.inputs[0]); t.links.new(x.outputs[0], r)
+            else:
+                r.default_value *= gain
+            b.inputs["Specular IOR Level"].default_value = .75
