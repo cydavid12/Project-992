@@ -9,8 +9,8 @@
    "files": "Vehicle/body*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean; outline error about 1% or less",
    "owner": "fresh worker 2026-12-24 12:47",
-   "status": "running",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Rear arch open, proportions match photos (coordinator view). Open: door highlight swirl, soft ducktail ends, local misfits 25-40 mm at handle, lid edge, front lower paint edge"
   },
   {
    "id": "w02",
@@ -30,8 +30,8 @@
    "deps": [],
    "files": "Vehicle/aero*",
    "acceptance": "Matches Porsche photo crops from the solved cameras; no primitive look; builds clean",
-   "owner": "a6ed14c9b2a63e9d5",
-   "status": "paused",
+   "owner": "fresh worker 2026-12-24 13:36",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -85,8 +85,8 @@
    "deps": [],
    "files": "Vehicle/materials*",
    "acceptance": "All contract names; metallic not plastic; no moire",
-   "owner": "acbe80fe8744f9af1",
-   "status": "paused",
+   "owner": "fresh worker 2026-12-24 13:36",
+   "status": "running",
    "evidence": ""
   },
   {

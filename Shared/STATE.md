@@ -27,7 +27,7 @@
 - Never message a stopped agent just to inform it: that wakes it and spends tokens.
 
 ## Car defect list (coordinator review of first full assembly, 2026-12-24 12:46)
-1. Body: rear arch covered by paint; wobbly highlights; nose/tail position -> body worker (running)
+1. Body: arch and nose/tail FIXED. Still open: highlight swirl on doors, soft ducktail ends, small local misfits -> second body pass after look and aero
 2. Paint reads as dark chrome; needs lighter frozen silver. Carbon lid and roof do not read as carbon. -> materials pass
 3. Windscreen reflects as a solid silver patch; check glass and studio light. 4. Plate CYRUS too dim. 5. Dark mass hanging under the rear bumper.
 6. Stray thin line near the wing in side view. 7. Studio floor looks brushed; want smooth satin. 8. Recheck aero, lights and details against the corrected cameras.
