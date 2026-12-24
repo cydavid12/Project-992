@@ -133,6 +133,8 @@ class Street:
 
     def over(self, kit, style, store, **kw):
         """Puts a building of a buildings.Kit on top of a store: same width, its footing hidden behind the sign band."""
+        import landmarks  # noqa: F401  registers deco_floors
+        style = {"deco_hotel": "deco_floors"}.get(style, style)            # the kit's hotel always has a street porch of its own
         x, y, z = store["at"]
         w, d, _ = store["size"]
         kw.setdefault("width", w)

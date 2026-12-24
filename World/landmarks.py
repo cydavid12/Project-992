@@ -181,6 +181,40 @@ def screen_tower(b):
     b.height = H + 3.3
 
 
+@style(width=12, depth=16, floors=3, floor_h=3.3, wall="stucco", tint=[(.62, .36, .33), (.30, .52, .50), (.66, .58, .40), (.62, .60, .55), (.40, .50, .62)], trim=[(.70, .69, .65)], accent=[(1.0, .16, .34), (.10, .75, .90), (.30, .95, .60)], use="hotel", rooftop=False)
+def deco_floors(b):
+    """Upper storeys of a seafront deco hotel without a porch, to stand on a shop: window bands under eyebrows, corner windows, stepped centre with three fins."""
+    p, w, d, fh, n = b.p, b.width / 2, b.depth, b.p["floor_h"], b.p["floors"]
+    H = fh * n
+    cw = min(2.6, w * .42)
+    for nm, s in _sides(b, -w, w, 0, d).items():
+        for i in range(n):
+            if nm == "front":
+                k = max(1, round((w - cw / 2 - .5) / 2.3))
+                xs = [sg * (cw / 2 + .35 + (j + .5) * (w - cw / 2 - .6) / k) for sg in (-1, 1) for j in range(k)]
+                ops = [W(x, .95, 1.55, 1.45, kind="casement", cols=2, frame="metal_alu", sill=False) for x in xs] + [W(0, .8, .9, 1.9, kind="fixed", frame="metal_alu", sill=False)]
+            else:
+                ops = [W(x, .95, 1.1, 1.4, kind="casement", frame="metal_alu") for x in bays(s.length, 3.6)] if nm == "back" else []
+            b.storey(s, i * fh, (i + 1) * fh, "stucco", ops)
+        if nm == "front":
+            for i in range(n):
+                z = i * fh + 2.62
+                for sg in (-1, 1):                                          # eyebrows run out to the corners
+                    a, c = sorted((sg * (cw / 2 + .1), sg * (w + .02)))
+                    b.on(s, lambda m: m.box(a, c, -.62, 0, z, z + .13, "trim_paint", .03))
+                    b.on(s, lambda m: [m.box(a, c, -.03, 0, z - 1.95 - q * .11, z - 1.90 - q * .11, "trim_paint", .006) for q in range(3)])
+        b.on(s, lambda m: (m.box(-s.length / 2, s.length / 2, 0, .25, H, H + .9, "stucco", 0), m.box(-s.length / 2 - .06, s.length / 2 + .06, -.08, .32, H + .9, H + 1.02, "trim_paint", .02)))
+    f = _sides(b, -w, w, 0, d)["front"]
+    for q, t, z1 in ((cw / 2, .22, H + 1.9), (cw / 2 - .35, .34, H + 2.8)):       # stepped centre bay
+        b.on(f, lambda m: [m.box(sg * q - (.30 if sg > 0 else 0), sg * q + (0 if sg > 0 else .30), -t, 0, 0, z1, "stucco", .03) for sg in (-1, 1)])
+        b.on(f, lambda m: m.box(-q, q, -t, .5, H + .3, z1, "stucco", .03))
+    for x in (-.32, 0, .32):
+        b.on(f, lambda m: m.box(x - .05, x + .05, -.62, -.2, H - .4, H + 3.9 - abs(x) * 2, "trim_paint", .02))
+    b.on(f, lambda m: [m.box(sg * (w - .05) - .02, sg * (w - .05) + .02, -.10, -.07, .1, H + .8, "neon", 0) for sg in (-1, 1)])
+    b.shell.cap(rect(-w, w, 0, d), H, "roof_felt")
+    b.height = H + 3.9
+
+
 @style(width=22, depth=34, wall="stucco", tint=[(.72, .66, .52)], trim=(.52, .48, .40), accent=(.05, .09, .07), use="vacant", rooftop=False)
 def dome_church(b):
     """Seaside parish church: ribbed dome with glazed scales on an eight-sided drum, lantern, side chapels with small domes, separate bell tower in three stages."""

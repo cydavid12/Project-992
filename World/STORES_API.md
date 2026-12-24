@@ -23,7 +23,7 @@ Front x depth in metres (`stores.SIZE` after importing `stores_shops`, `stores_p
 - **Alps** `bakery` 5.6x5.5, `ski` 7x6.5. **Norway** `grocery` 7x7, `harbourcafe` 6x5.5, `fuel` 16x15 (stands free, shop 9 m behind the canopy front)
 
 Things stand up to 1.3 m out on the pavement; `hotel` 3.6 m, `bar` 3.3 m, `dcafe` 3.6 m, `theatre` canopy 2.3 m, `metro` 1.9 m. Give each Street its own name.
-`over()` returns the Building; the wall band of the shop hides its footing. Without a building the roof is open from above. Needs `cycles.transparent_max_bounces >= 24`.
+`over()` returns the Building; it swaps `deco_hotel` for `deco_floors` (landmarks.py: the same look without a porch). Good on shops: `tenement prewar granite_block press_building amalfi alpine_hotel glass_tower condo`; the wall band of the shop hides its footing. Without a building the roof is open from above. Needs `cycles.transparent_max_bounces >= 24`.
 Lamps are created by `build()`: one to fifteen area lamps per shop, hidden from camera and reflections. Night `gain` 1; by day about .55.
 
 ## Own signs (local only)
