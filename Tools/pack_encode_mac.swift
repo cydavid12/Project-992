@@ -1,6 +1,7 @@
 // HEVC Main10 through VideoToolbox (AVAssetWriter). Built by pack_encode.py on the Mac; not compiled or run anywhere else.
 //   p992-hevc encode OUT.mp4 WIDTH HEIGHT FPS MBPS MAX_MBPS KEY_INTERVAL   < P010 pictures, rows packed
 //   p992-hevc check FILE.mp4                                               > JSON; decodes every picture
+//   p992-hevc decode FILE.mp4 FIRST COUNT                                  > P010 pictures, rows packed
 import AVFoundation
 import CoreMedia
 import CoreVideo
@@ -143,9 +144,44 @@ func check(_ path: String) async throws {
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: report))
 }
 
+func decode(_ path: String, _ first: Int, _ count: Int) async throws {
+    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { fail("no video track") }
+    let fps = Double(try await track.load(.nominalFrameRate)).rounded()
+    guard fps > 0 else { fail("no frame rate") }
+    let reader = try AVAssetReader(asset: asset)
+    let out = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange])
+    out.alwaysCopiesSampleData = false
+    reader.add(out)
+    // Half a frame early and late, so that rounding cannot drop a picture; each one is then picked by its own number.
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, (Double(first) - 0.5) / fps), preferredTimescale: 600_000),
+                                   duration: CMTime(seconds: Double(count + 1) / fps, preferredTimescale: 600_000))
+    guard reader.startReading() else { fail("cannot decode: \(reader.error.map { "\($0)" } ?? "?")") }
+    var next = first
+    while next < first + count, let s = out.copyNextSampleBuffer() {
+        guard let b = CMSampleBufferGetImageBuffer(s) else { continue }
+        let n = Int((CMSampleBufferGetPresentationTimeStamp(s).seconds * fps).rounded())
+        if n < next { continue }
+        guard n == next else { fail("picture \(next) is missing") }
+        CVPixelBufferLockBaseAddress(b, .readOnly)
+        for plane in 0..<2 {
+            let base = CVPixelBufferGetBaseAddressOfPlane(b, plane)!, stride = CVPixelBufferGetBytesPerRowOfPlane(b, plane)
+            let bytes = CVPixelBufferGetWidth(b) * 2
+            for y in 0..<CVPixelBufferGetHeightOfPlane(b, plane) { FileHandle.standardOutput.write(Data(bytes: base + y * stride, count: bytes)) }
+        }
+        CVPixelBufferUnlockBaseAddress(b, .readOnly)
+        next += 1
+    }
+    guard next == first + count else { fail("only \(next - first) of \(count) pictures decode") }
+}
+
 let args = Array(CommandLine.arguments.dropFirst())
 switch args.first {
 case "encode": encode(Array(args.dropFirst()))
 case "check" where args.count == 2: do { try await check(args[1]) } catch { fail("\(error)") }
-default: fail("usage: p992-hevc encode ... | check FILE")
+case "decode" where args.count == 4:
+    guard let first = Int(args[2]), let count = Int(args[3]), first >= 0, count > 0 else { fail("decode FILE FIRST COUNT") }
+    do { try await decode(args[1], first, count) } catch { fail("\(error)") }
+default: fail("usage: p992-hevc encode ... | check FILE | decode FILE FIRST COUNT")
 }

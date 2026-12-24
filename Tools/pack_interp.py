@@ -77,39 +77,48 @@ def _rays(proj, w, h, step=1):
 def _move(rx, ry, z, k, table, proj, w, h):
     """Pixel position and depth after the 4x4 of each pixel's index. Returns pixel centres in continuous pixels."""
     X, Y = rx * z, ry * z
-    T = table[k].astype(np.float32)                       # (..., 3, 4)
-    x = T[..., 0, 0] * X + T[..., 0, 1] * Y - T[..., 0, 2] * z + T[..., 0, 3]
-    y = T[..., 1, 0] * X + T[..., 1, 1] * Y - T[..., 1, 2] * z + T[..., 1, 3]
-    d = -(T[..., 2, 0] * X + T[..., 2, 1] * Y - T[..., 2, 2] * z + T[..., 2, 3])
+    table, one = table.astype(np.float32), k.size > 0 and k.min() == k.max()
+    T = lambda i, j: table[k.flat[0], i, j] if one else table[:, i, j].take(k)
+    x = T(0, 0) * X + T(0, 1) * Y - T(0, 2) * z + T(0, 3)
+    y = T(1, 0) * X + T(1, 1) * Y - T(1, 2) * z + T(1, 3)
+    d = -(T(2, 0) * X + T(2, 1) * Y - T(2, 2) * z + T(2, 3))
     d = np.where(d > NEAR, d, np.float32(1e-3))
     u = ((x * proj[0, 0] / d - proj[0, 2]) + 1) * w / 2
     v = (1 - (y * proj[1, 1] / d - proj[1, 2])) * h / 2
     return u, v, d
 
 
+def _texels(im):
+    """The picture as one 16-byte item per pixel, which numpy fetches much faster than three separate floats."""
+    a = np.zeros(im.shape[:2] + (4,), np.float32)
+    a[..., :3] = im
+    return a.view(np.complex128)[..., 0]
+
+
 def _cubic(im, u, v):
-    """Catmull-Rom lookup, clamped at the border: keeps in-between frames as sharp as rendered ones."""
-    h, w, _ = im.shape
+    """Catmull-Rom lookup in _texels(), clamped at the border: keeps in-between frames as sharp as rendered ones."""
+    h, w = im.shape
     x, y = u - .5, v - .5
     i, j = np.floor(x).astype(np.int32), np.floor(y).astype(np.int32)
     fx, fy = x - i, y - j
     def weights(t):
         return (((-.5 * t + 1) * t - .5) * t, (1.5 * t - 2.5) * t * t + 1, ((-1.5 * t + 2) * t + .5) * t, (.5 * t - .5) * t * t)
     wx, wy = weights(fx), weights(fy)
-    flat, out = im.reshape(-1, 3), np.zeros(u.shape + (3,), np.float32)
+    flat, out = im.reshape(-1), np.zeros(u.shape + (4,), np.float32)
+    fetch = lambda q: flat.take(q).view(np.float32).reshape(q.shape + (4,))
     cols = [np.clip(i + a - 1, 0, w - 1) for a in range(4)]
     wx, wy = ([t.astype(np.float32)[..., None] for t in q] for q in (wx, wy))
     for b in range(4):
         row = np.clip(j + b - 1, 0, h - 1) * w
-        line = flat.take(row + cols[0], 0)
+        line = fetch(row + cols[0])
         line *= wx[0]
         for a in range(1, 4):
-            q = flat.take(row + cols[a], 0)
+            q = fetch(row + cols[a])
             q *= wx[a]
             line += q
         line *= wy[b]
         out += line
-    return out
+    return out[..., :3]
 
 
 def _soft(m, r=2):
@@ -121,8 +130,8 @@ def _soft(m, r=2):
     return m
 
 
-def between(A, B, rows=128):
-    """Display-referred float32 picture halfway between A and B."""
+def between(A, B, rows=32, full=None):
+    """Display-referred float32 picture halfway between A and B. `full` is the width of the whole picture when A and B are cut-outs of it."""
     h, w, _ = A.rgb.shape
     _settle_wheels(A, B)
     cam, proj = middle(A.cam, B.cam), (A.proj + B.proj) / 2
@@ -169,6 +178,7 @@ def between(A, B, rows=128):
     # 2. colours from both sides
     rx, ry = _rays(proj, w, h)
     cols, seen = [np.empty_like(A.rgb), np.empty_like(A.rgb)], [np.empty((h, w), np.float32) for _ in "ab"]
+    texels = [_texels(f.rgb) for f in (A, B)]
     outside, xs = [np.empty((h, w), bool) for _ in "ab"], np.arange(w) // 2
     for y0 in range(0, h, rows):
         y1 = min(h, y0 + rows)
@@ -180,7 +190,7 @@ def between(A, B, rows=128):
             i, j = u.astype(np.int32), v.astype(np.int32)
             there = f.z[j, i]
             seen[n][y0:y1] = inside & (fk[j, i] == k) & (np.abs(there - d) < .04 * d + .03)
-            cols[n][y0:y1] = _cubic(f.rgb, u, v)
+            cols[n][y0:y1] = _cubic(texels[n], u, v)
             outside[n][y0:y1] = ~inside
     for n in (0, 1):                                      # beyond the picture's edge there is nothing to compare or mix
         only = outside[n] & ~outside[1 - n]
@@ -191,7 +201,7 @@ def between(A, B, rows=128):
     t = (b / (a + b))[..., None]
     out = cols[0] * (1 - t) + cols[1] * t
     if "P992_Body" in number:
-        _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj)
+        _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj, full or w, texels)
     return np.clip(out, 0, 1)
 
 
@@ -201,10 +211,10 @@ def _differ(a, b, r):
     return _soft(np.abs(d).max(-1), r)
 
 
-def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj):
+def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj, full, texels):
     """Second guess, in place: light that travels with the nearest vehicle rather than with the ground it falls on."""
     h, w, _ = out.shape
-    r = max(1, w // 480)
+    r = max(1, full // 480)
     first = _differ(cols[0], cols[1], r)
     y, x = np.nonzero(first > .004)
     if not len(y):
@@ -214,17 +224,19 @@ def _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj):
     for n, i in number.items():
         if n.startswith("P992_"):
             near[near == i] = car
-    for _ in range(max(1, near.shape[1] // 16)):
+    for _ in range(max(1, full // 64)):
         for ax, s in ((0, 1), (0, -1), (1, 1), (1, -1)):
             m = np.roll(near, s, ax)
             near = np.where(near == 0, m, near)
     near[near == 0] = car
     z, k = zm[y // 2, x // 2], near[y // 8, x // 8]
     alt, ok = [out.copy(), out.copy()], np.ones(len(y), bool)
-    for f, T, dst in zip((A, B), to_src, alt):
-        u, v, _ = _move(rx[x], ry[y, 0], z, k, T, f.proj, w, h)
-        ok &= (u >= 0) & (u < w) & (v >= 0) & (v < h)
-        dst[y, x] = _cubic(f.rgb, np.clip(u, 0, w - .001), np.clip(v, 0, h - .001))
+    for f, im, T, dst in zip((A, B), texels, to_src, alt):
+        for i in range(0, len(y), 1 << 15):               # small blocks stay in the processor's cache
+            q = slice(i, i + (1 << 15))
+            u, v, _ = _move(rx[x[q]], ry[y[q], 0], z[q], k[q], T, f.proj, w, h)
+            ok[q] &= (u >= 0) & (u < w) & (v >= 0) & (v < h)
+            dst[y[q], x[q]] = _cubic(im, np.clip(u, 0, w - .001), np.clip(v, 0, h - .001))
     e1, e2 = first[y, x], _differ(alt[0], alt[1], r)[y, x]
     step = lambda q, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((q - lo) / (hi - lo), 0, 1))
     use = (step(e1 / (e1 + e2 + 1e-6), .55, .75) * step(e1, .004, .015) * ok)[:, None]

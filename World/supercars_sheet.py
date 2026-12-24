@@ -1,0 +1,218 @@
+"""Previews, measurements and the hand-off sheet for World/supercars.py.
+
+  Tools/bl heavy World/supercars_sheet.py -- shots <out_dir> <spec> ...   spec = design:view:state[:colour[:finish[:WxH[:samples[:lod]]]]]
+        view = front | rear | side | blur (moving, motion blur) ; state = day | night ; "sheet" as the only spec renders all 15 panels
+  Tools/bl light World/supercars_sheet.py -- measure <design>
+  python3 World/supercars_sheet.py compose <dir> <out.jpg>
+"""
+import os, sys, time, math
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+SHEET = [  # design, colour, finish for (front day, rear day), night view, night colour, night finish
+    ("wedge", "orange", "clean", "lime", "wet", "rear", "purple", "wet"),
+    ("gt", "navy", "clean", "burgundy", "dusty", "front", "silver", "clean"),
+    ("roadster", "red", "clean", "sky", "clean", "rear", "yellow", "clean"),
+    ("hyper", "graphite", "clean", "gold", "dusty", "rear", "white", "wet"),
+    ("classic", "navy", "clean", "red", "wet", "front", "green", "clean"),
+]
+
+
+def sheet_specs(res="800x450", samples=72):
+    out = []
+    for d, c1, f1, c2, f2, nv, c3, f3 in SHEET:
+        out += ["%s:front:day:%s:%s:%s:%d" % (d, c1, f1, res, samples), "%s:rear:day:%s:%s:%s:%d" % (d, c2, f2, res, samples),
+                "%s:%s:night:%s:%s:%s:%d" % (d, nv, c3, f3, res, samples)]
+    return out
+
+
+def compose(folder, out):
+    from PIL import Image, ImageDraw, ImageFont
+    cells = []
+    for d, c1, f1, c2, f2, nv, c3, f3 in SHEET:
+        cells += [("%s_front_day.png" % d, "%s  front 3/4, day, %s %s" % (d, c1, f1)), ("%s_rear_day.png" % d, "rear 3/4, day, %s %s" % (c2, f2)),
+                  ("%s_%s_night.png" % (d, nv), "%s 3/4, night, %s %s" % (nv, c3, f3))]
+    ims = [Image.open(os.path.join(folder, f)).convert("RGB") for f, _ in cells]
+    w, h = ims[0].size
+    sh = Image.new("RGB", (3 * w, 5 * h))
+    dr = ImageDraw.Draw(sh)
+    try:
+        font = ImageFont.load_default(size=24)
+    except TypeError:
+        font = ImageFont.load_default()
+    for i, (im, (_, label)) in enumerate(zip(ims, cells)):
+        x, y = (i % 3) * w, (i // 3) * h
+        sh.paste(im, (x, y))
+        dr.text((x + 11, y + 9), label, fill=(0, 0, 0), font=font)
+        dr.text((x + 10, y + 8), label, fill=(255, 255, 255), font=font)
+    for q in range(90, 40, -4):
+        sh.save(out, quality=q, optimize=True)
+        if os.path.getsize(out) < 880_000:
+            break
+    print("sheet", out, sh.size, os.path.getsize(out), "bytes, quality", q)
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "compose":
+    compose(sys.argv[2], sys.argv[3])
+    sys.exit(0)
+
+import bpy
+from mathutils import Vector
+import supercars
+
+
+def rss(key="VmRSS"):
+    return int(open("/proc/self/status").read().split(key + ":")[1].split()[0]) / 1024.
+
+
+def stage(night=False, wet=False, res=(800, 450), samples=48):
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising = "CPU", samples, True
+    sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = 6, 16
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = res[0], res[1], 100
+    sc.render.image_settings.file_format = "PNG"
+    sc.view_settings.exposure = 1.3 if night else 0.
+    w = bpy.data.worlds.new("SC_World")
+    sc.world = w
+    try:
+        w.use_nodes = True
+    except Exception:
+        pass
+    nt = w.node_tree
+    nt.nodes.clear()
+    bg, out = nt.nodes.new("ShaderNodeBackground"), nt.nodes.new("ShaderNodeOutputWorld")
+    nt.links.new(bg.outputs[0], out.inputs[0])
+    hdr = os.path.join(ROOT, "cache", "polyhaven", "hdris", "modern_buildings_night.hdr" if night else "alps_field.hdr")
+    if os.path.exists(hdr):
+        env, mp, tc = nt.nodes.new("ShaderNodeTexEnvironment"), nt.nodes.new("ShaderNodeMapping"), nt.nodes.new("ShaderNodeTexCoord")
+        env.image = bpy.data.images.load(hdr, check_existing=True)
+        mp.inputs["Rotation"].default_value = (0, 0, math.radians(200 if night else 115))
+        nt.links.new(tc.outputs["Generated"], mp.inputs[0])
+        nt.links.new(mp.outputs[0], env.inputs[0])
+        nt.links.new(env.outputs[0], bg.inputs[0])
+        bg.inputs[1].default_value = .035 if night else 1.
+    else:
+        bg.inputs[0].default_value = (.002, .003, .006, 1) if night else (.5, .6, .8, 1)
+    # road
+    me = bpy.data.meshes.new("SC_Road")
+    me.from_pydata([(-40, -60, 0), (40, -60, 0), (40, 60, 0), (-40, 60, 0)], [], [(0, 1, 2, 3)])
+    road = bpy.data.objects.new("SC_Road", me)
+    sc.collection.objects.link(road)
+    m = bpy.data.materials.new("SC_Asphalt")
+    n = supercars._NT(m)
+    o = n.obj()
+    n1 = n.node("ShaderNodeTexNoise", Vector=o, Scale=60., Detail=6.).outputs[0]
+    n2 = n.node("ShaderNodeTexNoise", Vector=o, Scale=900., Detail=2.).outputs[0]
+    n3 = n.node("ShaderNodeTexNoise", Vector=o, Scale=.9, Detail=3.).outputs[0]
+    x = n.math("ABSOLUTE", n.xyz(o)[0])
+    line = n.math("MULTIPLY", n.math("GREATER_THAN", x, 1.85), n.math("LESS_THAN", x, 1.97))
+    col = n.mixc(line, n.mixc(n1, (.022, .022, .024), (.05, .05, .052)), (.55, .55, .52))
+    rough = n.lerp(n.ramp(n3, .35, .70), .30, .58) if wet else .72
+    bump = n.node("ShaderNodeBump", Strength=.6, Distance=.004, Height=n2).outputs[0]
+    n.out(n.node("ShaderNodeBsdfPrincipled", Base_Color=col, Roughness=rough, Normal=bump).outputs[0])
+    me.materials.append(m)
+    if night:
+        for p, e in (((-6, 6, 8), 700.), ((7, -9, 8), 700.)):
+            ld = bpy.data.lights.new("SC_Street", "POINT")
+            ld.energy, ld.color, ld.shadow_soft_size = e, (1., .62, .32), .3
+            ob = bpy.data.objects.new("SC_Street", ld)
+            sc.collection.objects.link(ob)
+            ob.location = p
+    cam = bpy.data.objects.new("SC_Cam", bpy.data.cameras.new("SC_Cam"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    return sc, cam
+
+
+def aim(cam, meta, view):
+    c = Vector((0, (meta["nose"] + meta["tail"]) / 2, .50))
+    off = dict(front=(-3.7, 5.7, .72), rear=(3.9, -5.5, .92), side=(-7.6, .3, .45), blur=(4.2, -5.2, .75), far=(22., -34., 3.5))[view]
+    cam.location = c + Vector(off)
+    cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = dict(side=62, far=150).get(view, 50)
+
+
+def shot(folder, spec):
+    f = spec.split(":") + [""] * 7
+    design, view, state = f[0], f[1], f[2] or "day"
+    colour, finish = f[3] or None, f[4] or "clean"
+    res = tuple(int(v) for v in (f[5] or "800x450").split("x"))
+    samples = int(f[6] or 48)
+    night = state == "night"
+    lod = int(f[7] or 0)
+    t = time.time()
+    sc, cam = stage(night, finish == "wet", res, samples)
+    root, pose = supercars.build(design, colour, finish, "night" if night else "day", beams=night, lod=lod)
+    meta = supercars.meshes(design, lod)[1]
+    aim(cam, meta, view)
+    tb = time.time() - t
+    if night:
+        pose(brake=1. if view in ("rear", "blur") else 0., turn_l=1., wing=.6 if view == "rear" else 0.)
+    elif view == "rear":
+        pose(wing=.25, steer=.12)
+    else:
+        pose(steer=-.22)
+    if view == "blur":
+        sc.render.use_motion_blur, sc.render.motion_blur_shutter = True, .5
+        hold = bpy.data.objects.new("SC_Rig", None)
+        sc.collection.objects.link(hold)
+        root.parent = cam.parent = hold
+        for fr, y in ((1, 0.), (2, 28. / 30.)):
+            hold.location.y = y
+            hold.keyframe_insert("location", index=1, frame=fr)
+            pose(distance=y, frame=fr)
+        sc.frame_set(1)
+    sc.render.filepath = os.path.join(folder, "%s_%s_%s%s.png" % (design, view, state, "_far" if lod else ""))
+    t = time.time()
+    bpy.ops.render.render(write_still=True)
+    print("SHOT %s build %.1fs render %.1fs peak %.0f MB" % (spec, tb, time.time() - t, rss("VmHWM")), flush=True)
+    supercars.remove(root)
+
+
+def measure(design):
+    import supercars_designs as D
+    t = time.time()
+    parts, meta = D.DESIGNS[design](0)
+    t1 = time.time() - t
+    del parts
+    D.build(design, 0), D.build(design, 1)  # fill the disk cache so generation stays outside the measured window
+    sc, cam = stage(False, False, (640, 360), 8)
+    aim(cam, meta, "rear")
+    sc.render.filepath = os.path.join(ROOT, "cache", "supercars", "_measure.png")
+    print("MARK empty stage", flush=True)
+    bpy.ops.render.render(write_still=False)
+    h0, r0, t = rss("VmHWM"), rss(), time.time()
+    root, pose = supercars.build(design)
+    t2, r1 = time.time() - t, rss()
+    print("MARK one car", flush=True)
+    bpy.ops.render.render(write_still=False)
+    h1 = rss("VmHWM")
+    for i in range(1, 4):
+        a, _ = supercars.build(design, seed=i)
+        a.location.x = 3. * i
+    print("MARK four cars", flush=True)
+    bpy.ops.render.render(write_still=False)
+    h2 = rss("VmHWM")
+    t = time.time()
+    far, _ = supercars.build(design, lod=1)
+    print("MEASURE %s: generate %.1f s, load into Blender %.1f s (distant version %.1f s); triangles close %d, distant %d; "
+          "after build +%.0f MB resident; render peak +%.0f MB for the first car, +%.0f MB for three more instances"
+          % (design, t1, t2, time.time() - t, sum(meta["tris"].values()), sum(supercars.meshes(design, 1)[1]["tris"].values()),
+             r1 - r0, h1 - h0, h2 - h1), flush=True)
+
+
+if __name__ == "__main__":
+    a = sys.argv[sys.argv.index("--") + 1:]
+    if a[0] == "measure":
+        measure(a[1])
+    else:
+        os.makedirs(a[1], exist_ok=True)
+        for s in (sheet_specs() if a[2] == "sheet" else a[2:]):
+            f = s.split(":")
+            if a[2] == "sheet" and os.path.exists(os.path.join(a[1], "%s_%s_%s.png" % (f[0], f[1], f[2]))):
+                continue
+            shot(a[1], s)

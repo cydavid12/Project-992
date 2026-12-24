@@ -49,7 +49,7 @@ TREES = {
     "cedar_sugi": dict(H=23.4, r=0.36, wig=0.008, bark="sugi", stems=1, flare=0.55, levels=[
         dict(per_m=5.6, t=(0.36, 0.99), ang=(92, 40), L=2.7, shape="narrow_cone", trop=(0.32, 0.40), wig=0.09, K=8),
         dict(per_m=8.5, t=(0.25, 0.98), ang=(58, 38), L=0.36, trop=0.20, wig=0.12, K=5, mode="spiral", taper_l=0.55, max_l=0.85)],
-        needle=dict(kind="sugi", per_m=(36, 9), size=0.21, droop=0.30)),
+        needle=dict(kind="sugi", per_m=(40, 9), size=0.26, droop=0.30)),
     "cedar_lebanon": dict(H=14.2, r=0.42, wig=0.03, bark="oak", stems=1, flare=0.4, levels=[
         dict(per_m=2.9, t=(0.16, 0.97), ang=(78, 58), L=6.0, shape="layered", trop=(-0.05, 0.15), wig=0.10, K=11, flat=0.6, whorl=4),
         dict(per_m=4.4, t=(0.18, 0.98), ang=(64, 44), L=0.34, trop=0.0, wig=0.11, K=6, mode="planar", taper_l=0.6, flat=0.7),
