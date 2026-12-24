@@ -153,7 +153,7 @@ def build_headlamp(ctx, S, side, M, out):
     def corners(name):
         return [(x * kx * MOD[0] + C[0], y * kz * MOD[1] + C[1], r * MOD[0]) for x, y, r in MODULES[name]]
 
-    def front(uv):
+    def face(uv):
         """Depth behind the lens where the module faces sit: near the lens at the crown, far behind it low down."""
         uv = np.asarray(uv, float)
         main = 0.070 - 0.55 * uv[:, 1] / kz - 0.26 * uv[:, 0] / kx
@@ -163,7 +163,7 @@ def build_headlamp(ctx, S, side, M, out):
         """Housing bowl: steep walls from the trim ring, a floor well behind the modules, a ramp carrying the light curtain."""
         uv = np.asarray(uv, float)
         t = g.smoothstep(-0.050, -0.104, uv[:, 1] / kz)
-        d = (front(uv) + .034) * (1 - t) + .036 * t
+        d = (face(uv) + .034) * (1 - t) + .036 * t
         return .0225 + (d - .0225) * g.smoothstep(.888, .790, S.rho(uv))
 
     def slope_normal(uv):
@@ -233,7 +233,7 @@ def build_headlamp(ctx, S, side, M, out):
     def plane(name):
         c = np.array([(p[0], p[1]) for p in corners(name)])
         o = c.mean(0)
-        y = S.P([o])[0, 1] - front([o])[0]
+        y = S.P([o])[0, 1] - face([o])[0]
         co = np.array([S.sx + .28, -.62])
         y -= max(0.0, float(np.max(y + (c - o) @ co - (S.P(c)[:, 1] - .0150))))
         return lambda uv, h=0.0: np.c_[S.x0 + np.asarray(uv)[:, 0], y + (np.asarray(uv) - o) @ co + h, S.z0 + np.asarray(uv)[:, 1]]
@@ -295,7 +295,7 @@ def build_headlamp(ctx, S, side, M, out):
 
     # Projector: barrel, retaining ring, thick aspheric lens, reflector bowl and LED chips
     pc = corners("PROJ")
-    fy = float((S.P([C])[:, 1] - front([C]))[0]) + .006
+    fy = float((S.P([C])[:, 1] - face([C]))[0]) + .006
     fr = lambda p, h=0.0: np.c_[S.x0 + np.asarray(p)[:, 0], np.full(len(p), fy) + h, S.z0 + np.asarray(p)[:, 1]]
     m = g.Mesh()
     pr = [(.0004, -.062, 0), (-.0016, .010, 0), (-.0020, .0112, 0), (-.0030, .0116, 0), (-.0040, .0112, 0), (-.0046, .0100, 1),
@@ -507,7 +507,10 @@ def build_bar(ctx, B, M, out):
     mats = [1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1]
     m = g.Mesh()
     g.tube(m, path, B.n(xs), sec, sc, mat=1, mats=mats)
-    add("LineLED", m, [M["line"], M["line_dark"]], smooth=60)
+    ob = add("LineLED", m, [M["line"], M["line_dark"], M["line_out"]], smooth=60)
+    for q in ob.data.polygons:      # the ends shine through the smoked cluster covers and are driven harder to match
+        if q.material_index == 0 and abs(q.center.x) > X_JOINT:
+            q.material_index = 2
 
     # Red scatter tray behind the guide: the glow the real lens block spreads across its recess
     m = g.Mesh()

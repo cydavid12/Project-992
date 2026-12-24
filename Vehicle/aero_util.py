@@ -217,12 +217,12 @@ def round_rim(r, t, seg=4):
     return f + b
 
 
-def panel(outline, fmap, t=0.004, r=None, holes=(), grid=0.02, rim=None, side=0.0, mats=(0, 0, 0), hole_rim=None):
+def panel(outline, fmap, t=0.004, r=None, holes=(), grid=0.02, rim=None, side=0.0, mats=(0, 0, 0), hole_rim=None, nfun=None):
     """Thin shell over a 2-D region mapped to 3-D by fmap(U)->(n,3).
 
     outline/holes: dense closed loops. rim: [(inset, offset along normal)] front to back.
     side: 0 centred, -1 front face lies on the surface, +1 back face lies on it.
-    mats: material index of (front, rim, back). Returns (verts, faces, face_mats)."""
+    mats: material index of (front, rim, back). nfun(U, N): optional edit of the offset directions. Returns (verts, faces, face_mats)."""
     r = t / 2 if r is None else r
     rim = rim or round_rim(r, t)
     hrim = hole_rim or rim
@@ -298,6 +298,8 @@ def panel(outline, fmap, t=0.004, r=None, holes=(), grid=0.02, rim=None, side=0.
     dv = fmap(U + [0, e]) - fmap(U - [0, e])
     N = np.cross(du, dv)
     N /= np.maximum(np.linalg.norm(N, axis=1), 1e-15)[:, None]
+    if nfun is not None:
+        N = nfun(U, N)
     return X + N * H[:, None], faces, fm
 
 

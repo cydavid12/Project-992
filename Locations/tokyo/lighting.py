@@ -117,7 +117,7 @@ def build(objects=None, scale=1.0, focus=(0.0, 0.0, 0.0)):
         if not fallback:
             m = m @ Matrix.Translation((0, 0, -.06))       # sit just in front of the lamp face
         # the lantern right behind the pursuit camera is an ageing one: at full output it bleaches the silver paint
-        old = .55 if k == "street" and -20 < m.translation.y < -5 else 1.0
+        old = .32 if k == "street" and -20 < m.translation.y < -5 else 1.0
         out.setdefault(k, []).append(_area(f"TK_Light_{k}_{n:02d}", k, m, sz, scale * old))
     out["_fallback"] = fallback
     return out

@@ -162,6 +162,25 @@ def fair_bumper(M, crease):
     M.displace(fn, 1e-3)
 
 
+def fair_door(M):
+    """Door and sill flank redrawn as one long, even sheet; it fades into the fender, haunch and beltline."""
+    def zone(P, N):
+        x, y, z = P.T
+        return smooth01((z - .13) / .14) * smooth01((.80 - z) / .22) * smooth01((2.08 - y) / .42) * smooth01((y - .36) / .42) * (x > .45)
+
+    def hold(V, N):
+        a = 1 + 60 * (1 - zone(V, N)) ** 2
+        for y, z in ((-.003, .325), (2.450, .309)):
+            a = a * (.05 + .95 * smooth01((np.hypot(V[:, 1] - y, V[:, 2] - z) - .33) / .05))
+        return a
+    f = bs.side_sheet(M, (-.85, 3.10, .10, .95), .8, .4, hold)
+
+    def fn(P, N):
+        w = zone(P, N); D = np.zeros_like(P); i = w > 0
+        D[i, 0] = w[i] * .014 * np.tanh((f(P[i, 1], P[i, 2]) - P[i, 0]) / .014); return D
+    M.displace(fn)
+
+
 def panels(quality="draft", log=None):
     d = _data(); C = d["curves"]
     M = bs.base_surface(d["verts"], d["quads"], 3)
@@ -177,7 +196,7 @@ def panels(quality="draft", log=None):
     for i in np.where((rp[:, 2] > .50) & (rp[:, 0] < .76))[0]:
         q = np.sum((M.V[k][:, [0, 2]] - rp[i, [0, 2]]) ** 2, 1); j = np.argsort(q)[:6]; w = 1 / (q[j] + 1e-7); rp[i, 1] = w @ M.V[k][j, 1] / w.sum()
     C = d["curves"] = {**C, "rpaint": rp.tolist()}
-    M.fair(zone, .07, .0025)
+    M.fair(zone, .07, .0025); fair_door(M)
     fine = 1.0 if quality == "final" else 1.4
     fc, rc = resample(C["fcrease"], .02), resample(C["rcrease"], .02)
 
@@ -374,7 +393,7 @@ def parts(quality="draft"):
     add("Hood", trimmed(P["hood"], [("nostril", .0025, .060)]), "Carbon", True)
     add("Roof", trimmed(P["roof"]), "Carbon", True)
     add("Bumper_Front", trimmed(P["bumper"], depth=.018), "Paint", True)
-    add("Fender", trimmed(P["fender"], [("lamp", R, .022), ("louvre", .0025, .040)], depth=.018), "Paint")
+    add("Fender", trimmed(P["fender"], [("lamp", R, .022), ("louvre", .0018, .007)], depth=.018), "Paint")
     add("Door", trimmed(P["door"], [("handle", R, .006)], depth=.018), "Paint")
     add("Side", trimmed(P["side"], [("intake", .0045, .016)], depth=.018), "Paint")
     seam = .540; ld = P["lid"]
@@ -452,22 +471,41 @@ def parts(quality="draft"):
     rim.displace(flap); add("Lid_Outlet", rim, "CarbonMatte")
     add("Lid_Outlet_Floor", floor.offset(-.085), "UnderbodyBlack")
     add("Lid_Outlet_Mesh", honeycomb(M, ni, no, -.044), "MeshGrille")
-    # wing-top louvres: sawtooth blades with a flush lower arm
-    lo = P["louvre"]
-    armz = lambda y: np.interp(y, [2.13, 2.17, 2.22, 2.27, 2.325, 2.40, 2.47, 2.54, 2.6], [.672, .700, .738, .766, .786, .789, .782, .764, .75])
-    key = [2.335, 2.349, 2.355, 2.366, 2.44, 2.462, 2.470, 2.477, 2.488]; dep = [-.050, -.044, .004, .0035, -.022, -.050, -.044, .0055, .0045]
-    YY = lambda V: V[:, 1] + .9 * (V[:, 2] - .78)
-    for lv in (0., .004, .008):
-        lo.split(lambda V, N: (V[:, 2] - armz(V[:, 1]) - lv, np.ones(len(V), bool), N * 0), snap=1e-5)
-    for c in key:
-        lo.split(lambda V, N: (YY(V) - c, np.ones(len(V), bool), N * 0), snap=1e-5)
-    lo.refine(lambda q: np.ones(len(q), bool), .005, 5)
+    # wing-top louvres: one satin insert, two ramped blades with proud rolled trailing edges, deep outlets behind them and a flush
+    # outer arm that runs down behind the wheel
+    lo, lc = P["louvre"], net["louvre"][0]
+    q_ = lambda V: (V[:, 0] - .83) * .77 - (V[:, 2] - .78) * .64      # across the insert, inboard to outboard
+    lead = lambda q: np.interp(q, [-.067, -.016, .037, .083], [2.482, 2.5315, 2.567, 2.596])
+    r1 = lambda q: np.interp(q, [-.078, .0297, .10], [2.392, 2.478, 2.515]); r2 = lambda q: np.interp(q, [-.078, .040, .10], [2.283, 2.364, 2.395])
+    end = lambda y: np.interp(y, [2.322, 2.362, 2.366, 2.432, 2.476, 2.482], [.064, .044, .050, .054, .032, .030])      # outboard end of the outlets
+    e1, e2, eq = (lambda V: V[:, 1] - r1(q_(V))), (lambda V: V[:, 1] - r2(q_(V))), (lambda V: q_(V) - end(V[:, 1]))
+    for fn, lv in ((e1, (.004, .0012, 0, -.0015, -.004, -.007)), (e2, (.004, .0012, 0, -.0015, -.004, -.007)), (eq, (0, -.003, -.006, -.009))):
+        for c in lv:
+            lo.split(lambda V, N: (fn(V) - c, np.ones(len(V), bool), N * 0), snap=1e-5)
+    lo.refine(lambda q: np.ones(len(q), bool), .0032 if quality == "final" else .0042, 6)
+    DEEP = .042
 
-    def saw(V, N):
-        k = smooth01((V[:, 2] - armz(V[:, 1])) / .008)
-        d = np.interp(YY(V), [2.20] + key + [2.60], [-.050] + dep + [-.0015])
-        return N * (k * d - .0015 * (1 - k))[:, None]
-    lo.displace(saw); add("Louvre", lo, "PlasticBlack")
+    def blades(V, N):
+        q, y = q_(V), V[:, 1]; a, b = e1(V), e2(V)
+        k = 1 - smooth01((eq(V) + .009) / .009); soft = 1 - smooth01((eq(V) + .030) / .045)
+        up1 = -.001 + .0085 * (1 - np.clip(a / np.maximum(lead(q) - r1(q), .02), 0, 1)) ** 1.5
+        f = np.clip((r1(q) - .007 - y) / np.maximum(r1(q) - .007 - r2(q), .02), 0, 1); up2 = -DEEP + (DEEP + .0065) * (1 - (1 - f) ** 1.9)
+        nose = lambda e: .0022 * (1 - np.sqrt(np.clip(1 - np.clip(1 - e / .0024, 0, 1) ** 2, 0, 1)))      # rolled trailing edge
+        drop = lambda e: smooth01(-e / .007)
+        h = np.where(a >= 0, up1 - nose(a), np.where(b >= 0, np.minimum(up2, 1.) - nose(b), 0))
+        h1 = .0053 * (1 - drop(a)) + np.where(b >= 0, up2 - nose(b), 0) * drop(a); h = np.where((a < 0) & (b >= 0), h1, h)
+        h = np.where(b < 0, .0043 * (1 - drop(b)) - DEEP * drop(b), h)
+        h = np.where(h > -.001, -.001 + (h + .001) * soft, h); h = -.001 * (1 - k) + h * k + (1 - k) * np.maximum(h + .001, 0)
+        d = np.nan_to_num(np.abs(closest(V, N, lc, True, .02)[0]), nan=.02) - .003; t = np.clip(1 - d / .0022, 0, 1)
+        return N * (h - .0020 * (1 - np.sqrt(np.clip(1 - t * t, 0, 1))))[:, None]
+    B0, N0 = lo.V.copy(), lo.N.copy(); lo.displace(blades); sk = [lo]
+    for L, cl in lo.loops():      # skirt under the rim, straight down along the body normal
+        i = np.array(L); sk.append(grid(lo.V[i][:, None] - N0[i][:, None] * np.linspace(0, .014, 4)[None, :, None], closed_u=cl))
+    add("Louvre", join(sk), "PlasticBlack")
+    c = resample(lc, .005, True); N, O = _frames(M, c, True)
+    if np.sum(O * (c.mean(0) - c)) > 0:
+        O = -O
+    add("Louvre_Well", grid(c[:, None] + O[:, None] * .0036 - N[:, None] * np.linspace(.0045, .052, 8)[None, :, None], closed_u=True), "UnderbodyBlack")
     # wheel arches and closing walls
     add("Liner_F", liner(2.450, .309, .403, .900, .585, -25, 205), "UnderbodyBlack")
     add("Liner_R", liner(-.003, .325, .421, .915, .545, -25, 205), "UnderbodyBlack")

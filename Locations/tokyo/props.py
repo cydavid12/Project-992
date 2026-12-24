@@ -121,7 +121,7 @@ def variant(seed, umbrella, clear=False, near=False):
     c = v["colours"]  # a wet autumn night: dark coats and umbrellas, now and then a beige or grey one
     dim = lambda q, top: [k * min(1., top / max(max(q), 1e-4)) for k in np.asarray(q, float)]
     mute = lambda q, s: [k * s + (1 - s) * float(np.mean(q)) for k in q]
-    for part, top in (("outer", .16 if seed % 5 == 0 else .045), ("top", .10), ("bottom", .035), ("shoe", .03), ("umb", .05), ("accent", .12)):
+    for part, top in (("outer", .07 if seed % 5 == 0 else .04), ("top", .10), ("bottom", .035), ("shoe", .03), ("umb", .05), ("accent", .12)):
         c[part] = mute(dim(c[part], top), .45)
     v["bag"] = "none"  # the library's bag straps currently raise for some shapes
     return v

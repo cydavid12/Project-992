@@ -148,6 +148,44 @@ def _named(*prefixes):
     return [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(tuple("P992_" + p for p in prefixes))]
 
 
+def silk(name, centre, aim, sx, sy, radiance, color=(1, 1, 1), edge=0.35):
+    """Feathered area light, sy horizontal. Unlike a softbox panel it never blocks or shadows the other lights,
+    so it is the right tool for a light linked to a few parts only."""
+    li = bpy.data.lights.new(name, "AREA")
+    li.shape, li.size, li.size_y, li.color = "RECTANGLE", sy, sx, color
+    li.energy = radiance * math.pi * sx * sy
+    li.use_nodes = True
+    t = li.node_tree
+    t.nodes.clear()
+    geo, sep, em, out = _node(t, "NewGeometry"), _node(t, "SeparateXYZ"), _node(t, "Emission"), _node(t, "OutputLight")
+    t.links.new(geo.outputs["Parametric"], sep.inputs[0])
+    prod = None
+    for ax in "XY":                              # 1 in the middle, smooth fall to 0 at each edge
+        a = _node(t, "Math")
+        a.operation, a.inputs[1].default_value = "SUBTRACT", 0.5
+        t.links.new(sep.outputs[ax], a.inputs[0])
+        b = _node(t, "Math")
+        b.operation = "ABSOLUTE"
+        t.links.new(a.outputs[0], b.inputs[0])
+        mr = _node(t, "MapRange", **{"From Min": 0.5, "From Max": 0.5 - edge, "To Min": 0.0, "To Max": 1.0})
+        mr.interpolation_type = "SMOOTHERSTEP"
+        t.links.new(b.outputs[0], mr.inputs["Value"])
+        if prod is None:
+            prod = mr.outputs[0]
+        else:
+            m = _node(t, "Math")
+            m.operation = "MULTIPLY"
+            t.links.new(prod, m.inputs[0])
+            t.links.new(mr.outputs[0], m.inputs[1])
+            prod = m.outputs[0]
+    t.links.new(prod, em.inputs["Strength"])
+    t.links.new(em.outputs[0], out.inputs[0])
+    ob = _link(bpy.data.objects.new(name, li))
+    ob.matrix_world = Matrix.Translation(centre) @ (Vector(aim) - Vector(centre)).to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    ob.visible_camera = False
+    return ob
+
+
 def _bounce(cam, p, n, dist):
     """Point `dist` along the camera ray mirrored at p: where a card must stand to show in a surface with normal n."""
     d, n = (Vector(p) - cam.matrix_world.translation).normalized(), Vector(n).normalized()
@@ -160,7 +198,7 @@ def _exclude(lights, name, objects, state="EXCLUDE"):
     if old:
         bpy.data.collections.remove(old)
     col = bpy.data.collections.new(name)
-    for o in objects:
+    for o in dict.fromkeys(objects):
         col.objects.link(o)
     for lk in col.collection_objects:
         lk.light_linking.link_state = state
@@ -228,15 +266,15 @@ def _detail_cards(cam):
         hub = Vector((s * 0.80, 1.22, 0.36))
         c = _bounce(cam, hub, (s, 0, 0.10), 3.6)
         c.z = 1.25
-        face = softbox("Wheel_Face", c, hub, 2.2, 5.0, 7.0, (0.96, 0.98, 1.0), 0.45)
+        face = silk("Wheel_Face", c, hub, 2.2, 5.0, 6.0, (0.96, 0.98, 1.0), 0.45)
         # a steeper strip from ahead of the mirror angle catches spoke edges, rim lip and the tyre shoulder
-        e = softbox("Wheel_Edge", (s * 3.2, hub.y, 3.0), hub, 0.8, 5.0, 9.0, (1, 1, 1), 0.35)
+        e = silk("Wheel_Edge", (s * 3.2, hub.y, 3.0), hub, 0.8, 5.0, 9.0, (1, 1, 1), 0.35)
         _exclude([face, e], "Studio_WheelOnly", wheels, "INCLUDE")
     tips = _named("Details_ExhaustTip", "Details_ExhaustInner", "Aero_ExhaustSurround")
     if tips and eye.y < -1.5:
         p = Vector((0, -0.95, 0.30))
         c = _bounce(cam, p, (0, -1, 0.15), 2.6)
-        _exclude([softbox("Tip_Card", c, p, 1.2, 2.6, 7.0, (1.0, 0.98, 0.95), 0.45)], "Studio_TipOnly", tips, "INCLUDE")
+        _exclude([silk("Tip_Card", c, p, 1.2, 2.6, 7.0, (1.0, 0.98, 0.95), 0.45)], "Studio_TipOnly", tips, "INCLUDE")
     lens = _named("Lights_HeadLens")
     near = [o for o in lens if o.name.endswith("_R" if s > 0 else "_L")]
     if near and eye.y > 3.5:
@@ -244,10 +282,14 @@ def _detail_cards(cam):
         pts = [o.matrix_world @ v.co for v in o.data.vertices]
         mid = (Vector(map(min, zip(*pts))) + Vector(map(max, zip(*pts)))) / 2
         # small silk mirrored high on the outer half of the lens: one crisp window-like highlight
-        i = min(range(len(pts)), key=lambda k: math.hypot(pts[k].x - mid.x - s * 0.035, pts[k].z - mid.z - 0.070) - 0.2 * pts[k].y)
+        i = min(range(len(pts)), key=lambda k: math.hypot(pts[k].x - mid.x - s * 0.035, pts[k].z - mid.z - 0.085) - 0.2 * pts[k].y)
         n = o.matrix_world.to_3x3() @ o.data.vertices[i].normal
         c = _bounce(cam, pts[i], n, 3.0)
-        _exclude([softbox("Lamp_Glint", c, pts[i], 0.35, 1.5, 9.0, (1, 1, 1), 0.35)], "Studio_LensOnly", lens, "INCLUDE")
+        _exclude([silk("Lamp_Glint", c, pts[i], 0.30, 0.9, 9.0, (1, 1, 1), 0.30)], "Studio_LensOnly", lens, "INCLUDE")
+        # broad dim silk inside the lamps only: draws the bowl, pod lips and trim ring so their depth shows
+        inner = _named(*("Lights_Head" + k for k in ("Trim", "Bezel", "Pods", "Barrel", "ProjBowl", "AuxReflector", "Projector", "Covers", "LowBeam")))
+        up = (mid + (eye - mid).normalized() * 2.2) + Vector((0, 0, 1.9))
+        _exclude([silk("Lamp_Fill", up, mid, 1.6, 3.2, 8.0, (0.95, 0.98, 1.0), 0.40)], "Studio_LampOnly", inner, "INCLUDE")
 
 
 def _studio(cam):
@@ -301,14 +343,15 @@ def _studio(cam):
     _detail_cards(cam)
     # low cabin fill keeps seats, cage and driver readable through the dark tint
     li = bpy.data.lights.new("Cabin_Fill", "AREA")
-    li.energy, li.shape, li.size, li.size_y = 16.0, "RECTANGLE", 0.7, 0.9
+    li.energy, li.shape, li.size, li.size_y = 40.0, "RECTANGLE", 0.7, 0.9
     ob = _link(bpy.data.objects.new("Cabin_Fill", li))
     ob.location, ob.visible_camera, ob.visible_glossy = (0, 0.95, 1.19), False, False
     cabin = {o.name: o for m in ("InteriorBlack", "InteriorAlcantara", "SeatCarbon", "Helmet", "HelmetVisor", "Suit", "Gloves") for o in _using(m)}
     _exclude([ob], "Studio_CabinOnly", list(cabin.values()), "INCLUDE")
-    strip = bpy.data.materials.get("P992_Lamp_Line")
-    if strip and "Level" in strip.node_tree.nodes:      # below the point where AgX bleaches red to orange
-        strip.node_tree.nodes["Level"].outputs[0].default_value = 0.40
+    for nm, level in (("P992_Lamp_Line", 0.40), ("P992_Lamp_LineOut", 0.92)):   # below the point where AgX bleaches red to orange
+        strip = bpy.data.materials.get(nm)
+        if strip and "Level" in strip.node_tree.nodes:
+            strip.node_tree.nodes["Level"].outputs[0].default_value = level
     _exclude(rim, "Studio_NoRim", panes + _using("GlassLamp") + tails + [cove])
     # diagonal pool of light on the wall, as in the factory studio pictures
     for nm, pos, aim, power, size, blend in (("Wall_Pool", at(-8, 0.5, 7.0), at(-3.0, 9, 0.9), 9500, 50, 0.95),

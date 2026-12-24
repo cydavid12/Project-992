@@ -118,11 +118,12 @@ for i in range(4):  # tenant directory
     n = 5 + i % 3
     w, h = 260, 110 * n
     im = Image.new("RGB", (w, h), (235, 235, 228)); d = ImageDraw.Draw(im); d._image = im
+    names = rnd.sample(FL, n)                      # no tenant twice in one building
     for j in range(n):
         bg, ink = rnd.choice([(W, N), (W, K), (N, W), (R, W), (CREAM, K), (G, W), ((40, 40, 44), W)])
         d.rectangle([5, j * 110 + 4, w - 5, j * 110 + 105], fill=bg)
         put(d, (8, j * 110 + 26, 76, j * 110 + 84), f"{n - j}F", "sans", ink)
-        put(d, (80, j * 110 + 10, w - 10, j * 110 + 100), rnd.choice(FL), rnd.choice(["sans", "mincho", "dela"]), ink)
+        put(d, (80, j * 110 + 10, w - 10, j * 110 + 100), names[j], rnd.choice(["sans", "mincho", "dela"]), ink)
     faces["d%d" % i] = lightbox(im, 3)
 for i, (c0, c1) in enumerate([(R, W), (T, W), (N, Y), ((230, 90, 40), W)]):  # abstract original graphics
     w, h = 640, 420
@@ -163,7 +164,9 @@ for i in range(10):  # menus and posters
             r = 120 - 22 * j
             P = [(R, CREAM, N), (N, W, T), (G, CREAM, Y), (K, W, R)][i // 2 % 4]  # restrained three-ink prints
             if i % 4 == 0:
-                d.ellipse([140 - r, 250 - r, 140 + r, 250 + r], fill=P[j % 3])
+                d.pieslice([140 - r + (j - 2) * 34, 390 - r * 2, 140 + r + (j - 2) * 34, 390 + r * 2], 180, 360, fill=P[j % 3])
+                if j == 4:
+                    d.ellipse([196, 120, 236, 160], fill=P[1])
             else:
                 d.polygon([(20 + j * 26, 385), (60 + j * 40, 130 + j * 34), (250 - j * 8, 385)], fill=P[j % 3])
     faces["p%d" % i] = im

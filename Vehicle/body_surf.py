@@ -70,6 +70,39 @@ def base_surface(verts, quads, levels):
     return Mesh(V2, nrm(N2), np.vstack([F2[:, [0, 1, 2]], F2[:, [0, 2, 3]]]))
 
 
+# ---------------------------------------------------------------- smoothing spline
+def bspline(x, k0, h, n, der=0):
+    """uniform cubic B-spline basis (or a derivative) as a dense matrix"""
+    t = (np.asarray(x) - k0) / h; i = np.clip(np.floor(t).astype(int), 0, n - 4); u = t - i; o = 0 * u + 1
+    P = {0: [(1 - u) ** 3 / 6, (3 * u ** 3 - 6 * u * u + 4) / 6, (-3 * u ** 3 + 3 * u * u + 3 * u + 1) / 6, u ** 3 / 6],
+         1: [-(1 - u) ** 2 / 2, (3 * u * u - 4 * u) / 2, (-3 * u * u + 2 * u + 1) / 2, u * u / 2],
+         2: [1 - u, 3 * u - 2, 1 - 3 * u, u], 3: [-o, 3 * o, -3 * o, o]}[der]
+    A = np.zeros((len(u), n)); r = np.arange(len(u))
+    for k in range(4):
+        A[r, i + k] = P[k] / h ** der
+    return A
+
+
+def side_sheet(M, box, Ly, Lz, weight):
+    """Flank as one smoothing spline x = f(y, z) that minimises the change of curvature: waves shorter than about Ly along the
+    car and Lz up it disappear. weight(V, N) says how firmly the sheet holds to the present surface."""
+    y0, y1, z0, z1 = box; hy, hz = .05, .035; ny, nz = int(round((y1 - y0) / hy)) + 3, int(np.ceil((z1 - z0) / hz)) + 3
+    V, F = M.V, M.F; y, z = V[:, 1], V[:, 2]
+    w = weight(V, M.N) * smooth01((M.N[:, 0] - .25) / .3) * ((y > y0) & (y < y1) & (z > z0) & (z < z1) & (V[:, 0] > .45))
+    f = .5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
+    w = w * sum(np.bincount(F[:, c], f / 3, len(V)) for c in range(3)); k = w > 1e-9
+    A = (bspline(y[k], y0, hy, ny)[:, :, None] * bspline(z[k], z0, hz, nz)[:, None, :]).reshape(k.sum(), -1)
+    H = A.T @ (A * w[k][:, None]); b = A.T @ (w[k] * V[k, 0])
+
+    def gram(a0, a1, h, n):
+        q = np.arange(a0, a1, h / 4) + h / 8
+        return [(lambda B: B.T @ B * h / 4)(bspline(q, a0, h, n, d)) for d in range(4)]
+    G, K = gram(y0, y1, hy, ny), gram(z0, z1, hz, nz); a, c = (Ly / 2 / np.pi) ** 2, (Lz / 2 / np.pi) ** 2
+    H += a ** 3 * np.kron(G[3], K[0]) + 3 * a * a * c * np.kron(G[2], K[1]) + 3 * a * c * c * np.kron(G[1], K[2]) + c ** 3 * np.kron(G[0], K[3])
+    C = np.linalg.solve(H + 1e-10 * np.eye(ny * nz), b).reshape(ny, nz)
+    return lambda y, z: np.einsum('ij,jk,ik->i', bspline(np.clip(y, y0, y1 - 1e-6), y0, hy, ny), C, bspline(np.clip(z, z0, z1 - 1e-6), z0, hz, nz))
+
+
 # ---------------------------------------------------------------- curves
 def resample(P, step, closed=False):
     P = np.asarray(P, float)

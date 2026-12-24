@@ -69,3 +69,14 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - COST RISK: this preview took 424 s (machine shared) and peaked at 8.98 GB. 8 s/frame at 2560x1664 on the Mac is UNPROVEN and may be optimistic. w31 must cut memory and cost (instancing, texture sizes, light count, denoise, lower internal resolution with upscaling) and time one frame on the Mac before any schedule is promised.
 
 - USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of CYRUS (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show CYRUS.
+
+## FULL BUILD ORDER (user: "Keep working create the full build"; no approvals to wait for)
+Two fresh workers at a time (three only if short and in separate files), about 18M weighted per window, each brief narrow, checkpoint after each hand-back.
+1. Car: accept front + lamp passes, render three new 2560x1664 finals (plate RXK 723).
+2. Tokyo realism pass 2: car paint picks up sign colour, water beads and spray; tyres readable; people; building and tunnel surfaces; red marks in the rear window. Then the full-size still.
+3. w23 roads/tunnels + w11 Swift core (separate files).
+4. w30 loopable 60 s motion + w22 Tokyo route. First moving test: short low-resolution clip, and the interpolation test on wheels and rain.
+5. w12 Mac app/audio + w24-w29 World libraries.
+6. w13-w21 other nine locations, two at a time, one hero still each, second pass where needed.
+7. w31 one-command resumable render pipeline + w32 validators/docs.
+8. c03 integration, the single final test run, then the Mac: build the app, time one frame, start the render.

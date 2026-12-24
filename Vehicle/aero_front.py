@@ -93,8 +93,22 @@ def build(ctx, itf, out):
     hole = A.rounded(hr + hl, .007)
     hole = A.densify(A.spline(hole[::2], len(hole), closed=True)[:-1], .007)
     rim = [(.007, .0), (.0035, -.0004), (.0012, -.0016), (0, -.0040), (0, -.012)]
-    hrim = [(.010, .0), (.0060, -.0006), (.0028, -.0024), (.0008, -.0056), (0, -.0100), (0, -.016)]
-    v, f, m = A.panel(ol, surf, t=1, rim=rim, hole_rim=hrim, holes=[hole], grid=(.0070, .0035) if hi else (.011, .0050))
+    hrim = [(.0085, .0), (.0058, -.0004), (.0034, -.0015), (.0015, -.0034), (.0004, -.0058), (0, -.0085), (0, -.012)]
+
+    def skin(U):
+        """the visible face: 12 mm proud of the fitted section, measured square to it"""
+        d = 4e-4
+        n = np.cross(surf(U + [d, 0]) - surf(U - [d, 0]), surf(U + [0, d]) - surf(U - [0, d]))
+        return surf(U) + .012 * n * np.sign(n[:, 1:2]) / np.linalg.norm(n, axis=1)[:, None]
+
+    def straight(U, N):
+        """Round the intake the edge rolls straight back into the duct: an even lip however steeply the face leans."""
+        N = N * np.where(N[:, 1:2] < 0, -1, 1)
+        w = 1 - A.smoothstep(.016, .034, A.seg_dist(hole, U))[:, None]
+        N = N * (1 - w) + np.array([0, 1., 0]) * w
+        return N / np.linalg.norm(N, axis=1)[:, None]
+    v, f, m = A.panel(ol, skin, t=1, rim=rim, hole_rim=hrim, holes=[hole], nfun=straight, grid=(.0070, .0035) if hi else (.011, .0050))
+    f = [q[::-1] for q in f]                                               # (x, z) runs clockwise seen from ahead
     fascia = A.mesh_obj(ctx, "P992_Aero_FrontFascia", v, f, "TrimBlack", sharp=48)
     out[fascia.name] = fascia
 
@@ -117,10 +131,7 @@ def build(ctx, itf, out):
     out["P992_Aero_SidebladeSlot"] = A.mesh_obj(ctx, "P992_Aero_SidebladeSlot", V, F, "PlasticBlack", sharp=50)
 
     # intake duct walls behind the opening
-    e = 4e-4
-    N = np.cross(surf(hole + [e, 0]) - surf(hole - [e, 0]), surf(hole + [0, e]) - surf(hole - [0, e]))
-    N /= np.linalg.norm(N, axis=1)[:, None]
-    base = surf(hole) - N * .0150 * np.sign(N[:, 1:2])                     # starts exactly on the back of the rolled edge
+    base = skin(hole) - np.array([0, .0115, 0])                            # starts exactly on the back of the rolled edge
     lo, up = lambda x: .1790 + .015 * (np.abs(x) / .45)**2, lambda x: .3345 - .003 * (np.abs(x) / .45)**4
     rows = []
     for d, k in ((0, 1.0), (.004, 1.0), (.012, .999), (.022, .997), (.034, .994), (.046, .990), (.10, .970), (.16, .955)):
