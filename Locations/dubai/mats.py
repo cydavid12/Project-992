@@ -137,9 +137,9 @@ def ribbons():
         x.inputs["Detail"].default_value = 5.; x.inputs["Roughness"].default_value = .6; x.inputs["Distortion"].default_value = .6
         return x.outputs[0]
     A, B = layer(.9, .06, .3, 1., 0), layer(.12, .02, .1, 0., 0)
-    f = g.math("MULTIPLY", g.ramp(A, .55, .72), g.ramp(B, .46, .64))
+    f = g.math("MULTIPLY", g.ramp(A, .50, .66), g.ramp(B, .42, .60))
     edge = g.math("MULTIPLY", g.ramp(u, 0., 1.2), g.ramp(u, 21., 19.8))
-    return g.done((.46, .35, .23), 1., 0., alpha=g.math("MULTIPLY", g.math("MULTIPLY", f, edge), .5))
+    return g.done((.46, .35, .23), 1., 0., alpha=g.math("MULTIPLY", g.math("MULTIPLY", f, edge), .7))
 
 
 def build():

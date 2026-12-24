@@ -5,7 +5,7 @@ Nothing here runs on import. The lap is built once and copied ahead; the tallest
 """
 import gc, math, os, sys
 
-SCENE = {"api": 1, "weather": ["clear"], "light": ["dusk"],
+SCENE = {"api": 1, "weather": ["clear"], "light": ["golden"],
          "movers_note": "traffic, one metro train and the far skyline, which keeps its distance from the car"}
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
