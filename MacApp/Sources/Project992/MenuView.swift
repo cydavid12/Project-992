@@ -91,6 +91,7 @@ extension AppModel {
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @State private var confirmsReset = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -149,6 +150,22 @@ struct SettingsView: View {
                 note("Kept only on this Mac.")
             }
             if let missing = model.menu.missingEvents { note(missing) }
+
+            if let collection = model.menu.collection {
+                heading("Collection")
+                Text(collection.title)
+                ForEach(collection.rows, id: \.self) { note($0) }
+                note(collection.secrets)
+                if confirmsReset {
+                    note("Every event counts as unseen again. Chains and secrets start over.")
+                    HStack {
+                        Button("Reset", role: .destructive) { model.resetCollection(); confirmsReset = false }
+                        Button("Cancel", role: .cancel) { confirmsReset = false }
+                    }
+                } else {
+                    Button("Reset Collection…") { confirmsReset = true }
+                }
+            }
 
             heading("Behavior")
             Toggle("Open at login", isOn: Binding(get: { model.preferences.launchAtLogin }, set: { model.launchAtLogin($0) }))

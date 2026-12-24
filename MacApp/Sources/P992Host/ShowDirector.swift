@@ -26,12 +26,19 @@ public struct ShowClip: Sendable, Equatable {
         let origin: Int
     }
 
-    /// 0 in the open, 1 enclosed, for tunnel acoustics. The portal is `openRoadSeconds` from the outer end of each half.
+    /// Seconds over which the open air gives way to the tunnel's sound, centred on the portal.
+    public static let portalFade = 1.6
+
+    /// 0 in the open, 1 enclosed, for tunnel acoustics. The portal is `openRoadSeconds` from the outer end of each half; the
+    /// change is a smooth crossfade around it, never a step, and both halves are fully enclosed where they meet.
     public func enclosure(atMedia media: Double) -> Double {
+        let half = Self.portalFade / 2
         switch segment.kind {
         case .loop, .event: return 0
-        case .departure: return media >= RouteSchedule.openRoadSeconds ? 1 : 0
-        case .arrival: return media < RouteSchedule.tunnelHalfSeconds - RouteSchedule.openRoadSeconds ? 1 : 0
+        case .departure: return SoundDirector.smooth(RouteSchedule.openRoadSeconds - half, RouteSchedule.openRoadSeconds + half, media)
+        case .arrival:
+            let portal = RouteSchedule.tunnelHalfSeconds - RouteSchedule.openRoadSeconds
+            return 1 - SoundDirector.smooth(portal - half, portal + half, media)
         }
     }
 }
@@ -112,9 +119,9 @@ public struct ShowDirector: Sendable {
 
     /// New packs were installed. The visible clip stays when its file is unchanged.
     public mutating func replaceLibrary(_ library: PackLibrary) {
-        let events = planner.events
+        let events = planner.events, memory = planner.memory
         planner = PlaybackPlanner(library: library, installationSeed: planner.installationSeed, weatherLock: planner.weatherLock)
-        planner.events = events
+        planner.events = events; planner.memory = memory
         route.playable = planner.playableLocationIDs
         if let first = shows.first {
             if library.manifest(first.locationID)?.segment(first.segment.id) == first.segment { keepOnly(first) } else { clear() }
@@ -127,6 +134,10 @@ public struct ShowDirector: Sendable {
         planner.events = policy
         if let first = shows.first { keepOnly(first) }
     }
+
+    /// What was seen so far, from the settings file and after each new sighting. It decides chains and secrets from the next
+    /// drive on; what is queued or on screen is not touched.
+    public mutating func remember(_ memory: EventMemory) { planner.memory = memory }
 
     /// Asks for a stronger acceleration at the next suitable exit. Forgotten when none comes within three minutes.
     public mutating func cueSpirited() { cueWanted = true }
