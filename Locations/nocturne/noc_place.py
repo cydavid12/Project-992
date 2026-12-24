@@ -80,7 +80,7 @@ def slips(col, inner, clip):
         seg = road.Segment({"id": "link_" + n, "control_points": [[x, y, 0.] for y in np.linspace(y0, y1, 6)], "lanes": lane, "shoulder": .75, "edges": end, "marking_style": "none", "tunnels": [t], **one})
         full = clip == {"out": "departure", "in": "arrival"}[n]; keep = 74.; surf = road.Surface(seg); LINKS[n] = (surf, seg.tunnels[0], y0)
         rng = None if full else ((0., keep) if n == "out" else (L - keep, L))
-        tunnel_build.build_link(surf, collection=inner, continuation=full, s_range=rng or (0., surf.length), quality="final", state="wet")
+        tunnel_build.build_link(surf, collection=inner, continuation=full, outside=((0., 0., 0.), 0.) if n == "out" else None, s_range=rng or (0., surf.length), quality="final", state="wet")
         if not full:
             q = B(); yy = y0 + keep if n == "out" else y1 - keep
             q.box((x - 4.2, yy - .05, -.1), (x + 4.2, yy + .05, 7.4), "NOC_Black", 0); q.obj("NOC_Plug_" + n, inner)
