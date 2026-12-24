@@ -102,7 +102,7 @@ def build_colossus(plan, ctx):
     if plan["flash"].max() > 0:                                                              # cloud lit from inside, far behind; a soft sheet with no visible edge
         n = 40; gx, gz = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing="ij"); V = np.stack([gx.ravel() * 6.5 * H, np.full(n * n, -4.0 * H), 1.35 * H + gz.ravel() * 3.4 * H], 1)
         me = bl_mesh(f"{ctx.name}_flash", V, [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1)]); bl_color(me, np.repeat((np.clip(1 - ((gx.ravel() / .72) ** 2 + (gz.ravel() / .8) ** 2), 0, 1) ** 1.9)[:, None], 3, 1))
-        m = bpy.data.materials.new(f"{ctx.name}_Flash"); m.use_nodes = True; N, L, mth = nodes_of(m); N.remove(N["Principled BSDF"]); at = N.new("ShaderNodeAttribute"); at.attribute_name = "Col"; tc = N.new("ShaderNodeNewGeometry"); a = N.new("ShaderNodeTexNoise"); a.inputs["Scale"].default_value = .75 / H; a.inputs["Detail"].default_value = 7; a.inputs["Roughness"].default_value = .58; a.inputs["Distortion"].default_value = .5
+        m = bpy.data.materials.new(f"{ctx.name}_Flash"); m.use_nodes = True; N, L, mth = nodes_of(m); N.remove(N["Principled BSDF"]); at = N.new("ShaderNodeAttribute"); at.attribute_name = "Col"; tc = N.new("ShaderNodeNewGeometry"); a = N.new("ShaderNodeTexNoise"); a.inputs["Scale"].default_value = .55 / H; a.inputs["Detail"].default_value = 5; a.inputs["Roughness"].default_value = .5; a.inputs["Distortion"].default_value = .12
         L.new(tc.outputs["Position"], a.inputs["Vector"]); v = N.new("ShaderNodeValue"); v.name = "Flash"; em = N.new("ShaderNodeEmission"); em.inputs[0].default_value = (.60, .68, 1.0, 1); tp = N.new("ShaderNodeBsdfTransparent"); ad = N.new("ShaderNodeAddShader")
         L.new(mth("MULTIPLY", mth("MULTIPLY", v.outputs[0], at.outputs["Fac"]), mth("POWER", mth("MULTIPLY", mth("SUBTRACT", a.outputs[0], .28, True), 2.3, True), 1.6)), em.inputs[1]); L.new(em.outputs[0], ad.inputs[0]); L.new(tp.outputs[0], ad.inputs[1]); L.new(ad.outputs[0], N["Material Output"].inputs[0])
         Anim(m.node_tree).key('nodes["Flash"].outputs[0].default_value', 0, ctx.frames, plan["flash"] * .55); me.materials.append(m); o = ctx.obj("flash", me); o.visible_shadow = False
@@ -140,14 +140,14 @@ def rocky(f, seed, scale, off=(0, 0, 0), chip=1.0):
     return g
 
 
-def plan_rockgiant(seed=1, fps=30, height=32.0, duration=14.0, turn=0.85, **_):
+def plan_rockgiant(seed=1, fps=30, height=32.0, duration=14.0, turn=0.85, snow=0.0, **_):
     """Origin: ground at the foot of a seated rock figure facing +Y, elbows on its knees. At rest it is a crag; it lifts its head, turns once, breathes,
     and settles back so the last frame equals the first. Dust and small stones fall while it moves."""
     t = np.arange(0, duration + 1e-6, 1.0 / fps); D, k = duration, height / 31.0; s = t / D
     lift = kf(s, [(0, 0), (.10, 0), (.24, 1), (.76, 1), (.93, 0), (1, 0)]); yaw = kf(s, [(0, 0), (.20, 0), (.46, 1), (.62, 1), (.86, 0), (1, 0)]); br = np.sin(np.pi * np.clip((s - .40) / .34, 0, 1)) ** 2
     mv = np.abs(np.gradient(yaw, t)) + np.abs(np.gradient(lift, t)); grind = .004 * noise(t * 5, seed, 1.0, 2) * sstep(mv, .02, .08); births = [float(x) for x in t[mv > .05][::int(fps * .33)]]
     neck = np.array([0, 2.6, 23.2]) * k
-    return dict(t=t, path=np.tile(neck + [0, 0, 1.5 * k], (len(t), 1)), duration=float(D), radius=7 * k, R=rz(turn * yaw + grind) @ rx(.30 * lift - .30 + grind), breath=br, k=k, neck=neck, births=births,
+    return dict(t=t, path=np.tile(neck + [0, 0, 1.5 * k], (len(t), 1)), duration=float(D), radius=7 * k, snow=snow, R=rz(turn * yaw + grind) @ rx(.30 * lift - .30 + grind), breath=br, k=k, neck=neck, births=births,
                 cues=[dict(t=float(.10 * D), id="rock_grind", pos=tuple(neck)), dict(t=float(.62 * D), id="rock_grind", pos=tuple(neck))], bounds=(np.array([-16, -12, 0]) * k, np.array([16, 20, 33]) * k))
 
 
@@ -159,7 +159,7 @@ def rock_mat(name, k):
     def nz(sc, det, ro=.62):
         n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = sc / k; n.inputs["Detail"].default_value = det; n.inputs["Roughness"].default_value = ro; L.new(tc.outputs["Object"], n.inputs["Vector"]); return n.outputs[0]
     a, b = nz(.35, 8), nz(3.0, 8, .7); vo = N.new("ShaderNodeTexVoronoi"); vo.feature = "DISTANCE_TO_EDGE"; vo.inputs["Scale"].default_value = .55 / k; L.new(tc.outputs["Object"], vo.inputs["Vector"])
-    v = mth("ADD", mth("MULTIPLY", a, 1.1), mth("MULTIPLY", b, .7)); mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = 1; L.new(at.outputs["Color"], mx.inputs[6]); L.new(v, mx.inputs[7]); L.new(mx.outputs[2], bs.inputs["Base Color"])
+    v = mth("ADD", mth("MULTIPLY", a, .9), mth("MULTIPLY", b, 1.0)); mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = 1; L.new(at.outputs["Color"], mx.inputs[6]); L.new(v, mx.inputs[7]); L.new(mx.outputs[2], bs.inputs["Base Color"])
     h = mth("ADD", mth("ADD", mth("MULTIPLY", a, 1.6), mth("MULTIPLY", b, .45)), mth("MULTIPLY", mth("MINIMUM", vo.outputs[0], .10), 4.0)); bp = N.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = .8; bp.inputs["Distance"].default_value = .55 * k; L.new(h, bp.inputs["Height"]); L.new(bp.outputs[0], bs.inputs["Normal"])
     return m
 
@@ -169,8 +169,10 @@ def build_rockgiant(plan, ctx):
     k = plan["k"]; body, face = giant_field(); mat = rock_mat("HX_Rock2", k); rng = np.random.RandomState(ctx.seed); parts = {}
     for nm, f, lo, hi, cell, off, chip in (("body", body, (-18, -10.5, -1.5), (18, 21.5, 27), .21, (0, 0, 0), 1.0), ("head", face, (-5.6, -4.6, -3.0), (5.6, 7.0, 8.6), .12, (3, 5, 23.2), .42)):
         V, Q = K.mesh_field(rocky(f, ctx.seed * 3 + 1, 1.0 if nm == "body" else .72, off, chip), lo, hi, cell, relax=0, slack=2.6); me = bl_mesh(f"{ctx.name}_{nm}", V * k, Q, smooth=False); n = np.empty(len(V) * 3); me.vertices.foreach_get("normal", n); n = n.reshape(-1, 3)
-        cav = sstep(V[:, 2] % 1.45, .0, .5); C = np.tile([.098, .092, .084], (len(V), 1)) * (.72 + .4 * cav)[:, None]; up = sstep(n[:, 2], .35, .85) * sstep(np.sin(V[:, 0] * .9) + np.sin(V[:, 1] * 1.1 + 2) + np.sin(V[:, 2] * .7), -.8, .8)
+        cav = sstep(V[:, 2] % 1.45, .0, .5); C = np.tile([.150, .142, .130], (len(V), 1)) * (.72 + .4 * cav)[:, None]; up = sstep(n[:, 2], .35, .85) * sstep(np.sin(V[:, 0] * .9) + np.sin(V[:, 1] * 1.1 + 2) + np.sin(V[:, 2] * .7), -.8, .8)
         C = C * (1 - .85 * up[:, None]) + np.array([.060, .068, .030]) * .85 * up[:, None]; st = sstep(-n[:, 2], .2, .8)[:, None]; C = C * (1 - .55 * st)
+        if plan["snow"]:                                                                       # settled snow on every ledge, clean edges
+            sn = plan["snow"] * sstep(n[:, 2] + .12 * np.sin(V[:, 0] * 1.7 + V[:, 1]), .42, .62); C = C * (1 - sn[:, None]) + np.array([.78, .81, .86]) * sn[:, None]
         if nm == "head": sock = (np.abs(np.abs(V[:, 0]) - 1.25) < .75) & (V[:, 1] > 2.6) & (np.abs(V[:, 2] - 3.25) < .5); C[sock] *= .35
         bl_color(me, C); me.materials.append(mat); ob = ctx.obj(nm, me)
         if nm == "head": bl_key_obj(ob, ctx.frames, loc=np.tile(plan["neck"], (len(plan["t"]), 1)), R=plan["R"])

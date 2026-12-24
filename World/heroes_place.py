@@ -19,9 +19,9 @@ SHOTS = dict(
     holo=dict(stage="avenue", city="tokyo", when=NIGHT, event="holo_fish", z=10.5, start=0, params=dict(size=13, length=85, speed=8), behind=50, v=8, crop=(1180, 760), n=5),
     colossus=dict(stage="skyline", when=("2026-10-24T18:50", "thunderstorm", 21.0), ev=.9, event="skyline_colossus", params=dict(height=290, walk=4.5), crop=(1500, 900), look=(0, 0, 0), times=(2.0, 5.5, 8.0, 10.0, 12.5, 15.0)),
     falcon=dict(stage="dubai", f0=20, event="falcon", place=(10.0, -1.6, 1.1), params=dict(pace="ego"), crop=(560, 440), times=(.7, 1.6, 2.3, 2.8, 3.4, 4.2, 5.2, 6.0)),
-    dragon=dict(stage="swiss-alps", f0=0, event="dragon", place=(300, 0, 46), turn=68, params=dict(length=210, speed=21), crop=(900, 560), n=6),
-    glider=dict(stage="swiss-alps", f0=0, event="giant_glider", place=(370, 0, 66), turn=70, params=dict(length=240, speed=24), crop=(900, 560), n=6),
-    rock=dict(stage="swiss-alps", f0=0, event="rock_giant", place=(170, 45, 0), turn=180, ground=True, params=dict(duration=9), crop=(640, 560), n=5),
+    dragon=dict(stage="swiss-alps", f0=800, fa=950, event="dragon", place=(235, 0, 50), turn=68, params=dict(length=210, speed=21), crop=(900, 560), n=6),
+    glider=dict(stage="swiss-alps", f0=800, fa=950, event="giant_glider", place=(320, 0, 72), turn=70, params=dict(length=240, speed=24), crop=(900, 560), n=6),
+    rock=dict(stage="swiss-alps", f0=820, fa=950, event="rock_giant", place=(165, 42, 0), turn=165, ground=True, params=dict(duration=9, snow=.9), crop=(640, 560), n=5),
 )
 
 
@@ -207,7 +207,7 @@ def main():
                 with bpy.data.libraries.load(os.environ["P992_CAR_CACHE"]) as (a, b): b.collections = ["P992"]
                 bpy.context.scene.collection.children.link(b.collections[0]); return None, {}, {}
             common.build_car = _car
-        scene.prepare(trk); S = scene.build("loop", trk, "draft"); sc = bpy.context.scene; f0 = int(opt.get("--f0", s["f0"])); setf = S.frame; setf(f0); bpy.context.view_layer.update(); cam = sc.camera
+        scene.prepare(trk); S = scene.build("loop", trk, "draft"); sc = bpy.context.scene; f0 = int(opt.get("--f0", s["f0"])); setf = S.frame; setf(int(opt.get("--fa", s.get("fa", f0)))); bpy.context.view_layer.update(); cam = sc.camera
         M = cam.matrix_world; p = M.translation; fw = M.to_3x3() @ Vector((0, 0, -1)); yaw = math.atan2(-fw.x, fw.y); a, r, u = s["place"] if "--place" not in opt else map(float, opt["--place"].split(","))
         q = np.array([p.x, p.y, 0]) + rz(yaw) @ np.array([r, a, 0]); z = p.z + u
         if s.get("ground"):
@@ -224,6 +224,8 @@ def main():
     r.use_motion_blur = True; r.motion_blur_shutter = .5; r.fps = fps; r.image_settings.file_format = "PNG"; c.transparent_max_bounces = max(c.transparent_max_bounces, 32)
     coll = bpy.data.collections.new("event"); sc.collection.children.link(coll); t1 = time.time()
     res = heroes.add_event(s["event"], coll, anchor=anc, t0=f0 / fps, fps=fps, frame_start=1, seed=seed, **prm)
+    if s["stage"] in ("swiss-alps", "norway", "dubai") and "--clay" not in opt:                      # the scene's own air lies in front of the visitor too
+        import sky_blender; sky_blender.apply_haze([m for m in bpy.data.materials if m.name in ("HX_Dragon", "HX_DragonSkin", "HX_GliderHide", "HX_GliderSail", "HX_Rock2")])
     dur = res["duration"]; mem0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     print(f"EVENT {name} dur {dur:.2f} objects {len(res['objects'])} build {time.time()-t1:.1f}s setup {time.time()-T0:.0f}s", res["plan"].get("marks"), [(round(q["t"], 1), q["id"]) for q in res["cues"]], flush=True)
     if "--blend" in opt:

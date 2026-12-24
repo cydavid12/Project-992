@@ -463,7 +463,7 @@ def build_watcher(plan, ctx):
     bl_baked(ctx, "cloak", cap, grid_f(nu, nv), fabric("HX_Cloak2", rough=.8, sheen=.5, spec=.2, translucent=.06), C, sub=1, solid=.006)
     scf, n = plan["scarf"]
     bl_baked(ctx, "scarf", scf, grid_f(3, n), fabric("HX_Scarf2", rough=.75, sheen=.6, translucent=.15), (.22, .035, .022), sub=1)
-    rim_lights(ctx, plan, plan["path"] * [0, 0, 1], plan["rim"] * .8, back=(.3, 1, 0))
+    rim_lights(ctx, plan, plan["path"] * [0, 0, 1], plan["rim"] * .4, back=(.3, 1, 0))
 
 
 register("ledge_watcher", plan_watcher, build_watcher, doc="hooded figure in a cloak: steps up, sits on the edge, watches with a slow head turn, leaves")
