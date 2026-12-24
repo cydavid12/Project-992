@@ -6,7 +6,8 @@ import bpy
 import numpy as np
 import scene
 a = sys.argv[sys.argv.index("--") + 1:]
-L = scene.build("loop", a[0], "draft", a[1] if len(a) > 1 else None)
+scene.CAR_LIB = a[1] if len(a) > 1 else None
+L = scene.build("loop", a[0], "draft")
 
 
 def state():

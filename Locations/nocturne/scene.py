@@ -23,9 +23,12 @@ def prepare(track_dir):
     track.export(clips, meta, track_dir)
 
 
-def build(clip, track_dir, quality, car=None):
+CAR_LIB = None                                      # previews may point this at a saved car library; production builds the car
+
+
+def build(clip, track_dir, quality):
     _paths()
-    return Place(clip, track_dir, quality, car)
+    return Place(clip, track_dir, quality, CAR_LIB)
 
 
 class Place:
@@ -98,7 +101,7 @@ class Place:
         # ---- weather
         fxs = weather_fx.fxs; whole = d["v"][self.i0::2]
         n = plan.FRAMES if clip == "loop" else 361
-        self.fx = Weather_(weather_fx)(fxs.FXState(air_temp=9., humidity=.95, wetness=.92, precip=6.5, fog=0., wind=(1.6, -.6), disabled=("exhaust", "fog"), seed=1902, track_start=1,
+        self.fx = Weather_(weather_fx)(fxs.FXState(air_temp=9., humidity=.95, wetness=.92, precip=10., fog=0., wind=(1.6, -.6), disabled=("exhaust", "fog"), seed=1902, track_start=1,
                            speed_track=tuple(float(q) for q in whole[:n]), shutter_frames=shutter, loop_frames=plan.FRAMES if clip == "loop" else 0, lap=self.P if clip == "loop" else 0.), quality)
         self.fx.film = self.film; a, b = plan.MOUTH_OUT, plan.MOUTH_IN
         weather_fx.SHELTER = ((-20.5, -11.5, a + 1, b + 130.), (-4.5, 4.5, noc_place.JOIN[1] - 60, b - 1)) if clip != "loop" else ((-20.5, -11.5, a + 1, 168.), (-4.5, 4.5, a + 1, b - 1))
@@ -109,6 +112,8 @@ class Place:
             if m.name.startswith(("W992_Asphalt", "W992_Patch")): m["p992_wet"] = "asphalt"
             elif m.name.startswith("W992_Paint"): m["p992_wet"] = "paint_line"
             elif m.name.startswith(("W992_Gutter", "W992_Kerb", "W992_Path")): m["p992_wet"] = "concrete"
+        import rain                                          # night rain is seen only against lamps: draw the lit streaks at full weight
+        for n_, g_ in (("rain_near", 4.), ("rain_mid", 8.), ("rain_far", 7.)): rain.LAYERS[n_] = dict(rain.LAYERS[n_], gain=g_)
         self.fx.setup(cars, [], self.cam, body=body); weather_fx.surface.shelter_bvh = keep
         self.fx.shelter = self.shelter = Shelter(surface.shelter_bvh(roofs), surface.shelter_bvh(cars), self.ego, self.P)
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
@@ -171,9 +176,9 @@ class Place:
         for i, (x, y, s) in enumerate(((self.plan.EMB, self.plan.MOUTH_OUT, -1), (0., self.plan.MOUTH_IN, 1))):
             for u in (-1, 1):
                 self.lamp(f"portal{i}{u}", "AREA", (x + u * (N.HALF + .97), y + s * .72, 3.8), amber, 75., .3, aim=(0, s * .3, -1), reach=170.)
-        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 320., 36.), 9000., (1., .80, .56)), ((-39., 668., 1.5), (-47., 690., 22.), 3600., (1., .80, .55)), ((-38.5, 684., 1.5), (-46., 691., 24.), 2600., (1., .76, .48)), ((-56., 672., 1.), (-48., 690., 26.), 2200., (.85, .92, 1.)),
+        for i, (p, a, w, c) in enumerate((((8., 296., 9.), (13.5, 320., 36.), 9000., (1., .80, .56)), ((-39., 668., 1.5), (-47., 690., 19.), 7500., (1., .80, .55)), ((-38.5, 684., 1.5), (-46., 691., 19.), 5000., (1., .76, .48)), ((-56., 672., 1.), (-48., 690., 19.), 4500., (.85, .92, 1.)),
                                        ((-50., 268., 4.), (-62., 312., 36.), 11000., (1., .74, .46)), ((-82., 272., 4.), (-68., 312., 50.), 9000., (1., .80, .54)), ((-36., 290., 10.), (-58., 312., 66.), 7000., (1., .70, .42)))):
-            o = self.lamp(f"flood_l{i}", "SPOT", p, c, w, .4, aim=[q - r for q, r in zip(a, p)], reach=620., cone=62, gloss=False)
+            o = self.lamp(f"flood_l{i}", "SPOT", p, c, w, .4, aim=[q - r for q, r in zip(a, p)], reach=620., cone=125 if 0 < i < 4 else 62, gloss=False)
         from mathutils import Matrix
         for i, p in enumerate(train_lamps):
             self.lamp(f"train{i}", "AREA", (p[0], p[1], p[2]), (1., .66, .34), 380., .35, aim=(-1, 0, -.55), parent=self.train)

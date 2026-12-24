@@ -336,7 +336,13 @@ def arches(col, k):
     b.add([(c - 2.1, yy, 0), (c + 2.1, yy, 0)] + [(q, yy, z) for q, z in arc], [tuple(range(17))], "NOC_Door")
     big = [(c + 2.6 * math.cos(t), 2.7 + 2.6 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]
     b.add([(q, yy - .16, z) for q, z in arc] + [(q, yy - .16, z) for q, z in big] + [(q, yy, z) for q, z in arc] + [(q, yy, z) for q, z in big], [f for i in range(14) for f in ((i, i + 1, 16 + i, 15 + i), (30 + i, 31 + i, i + 1, i), (15 + i, 16 + i, 46 + i, 45 + i))], "NOC_Trim")
-    b.box((c - 1.2, yy - .05, 3.0), (c + 1.2, yy - .02, 4.1), "NOC_WinWarm", 0)
+    b.box((c - .75, yy - .05, 3.1), (c + .75, yy - .02, 3.9), "NOC_WinDim", 0)
+    for i in range(6):
+        b.box((c - .78 + .3 * i, yy - .1, 3.05), (c - .75 + .3 * i, yy - .04, 3.95), "NOC_IronDark", 0)
+    for u in (-2.0, -.02, 1.94):
+        b.box((c + u, yy - .08, .02), (c + u + .07, yy - .02, 2.9), "NOC_IronDark", 0)
+    for z in (.5, 2.4):
+        b.box((c - 2.0, yy - .1, z), (c + 2.0, yy - .03, z + .09), "NOC_IronDark", .01)
     b.obj("NOC_Abutment", col)
     b = B(); track_bed(b, 0, 12.4, False); me = b.mesh("NOC_BallastBay")
     for i, y in enumerate(np.arange(622., P + plan.MOUTH_IN - 1, 12.4)):
@@ -353,7 +359,7 @@ def post(col):
         b.tube([(0, 0, 7.4), (s * .5, 0, 8.1), (s * 1.3, 0, 8.55), (s * 2.0, 0, 8.6), (s * 2.3, 0, 8.45)], .035, "NOC_IronDark", 8); b.tube([(0, 0, 7.9), (s * .55, 0, 7.95), (s * 1.1, 0, 8.45)], .018, "NOC_IronDark", 6)
         b.lathe([(.05, .22), (.12, .16), (.30, .03), (.31, 0)], "NOC_IronDark", (s * 2.3, 0, 8.25), 16); b.lathe([(.22, .01), (.21, -.07), (.12, -.14), (0, -.16)], "NOC_LampWarm", (s * 2.3, 0, 8.25), 14)
     me = b.mesh("NOC_Post"); out = []
-    for i, y in enumerate([y for y in np.arange(20., P, 40.) if not 240 < y < 590]):
+    for i, y in enumerate([y for y in np.arange(10., P, 40.) if not 240 < y < 590]):
         x, yy = off(y, -6.03); inst(me, f"NOC_Post_{i:02d}", col, (x, yy, .1))
         out += [(x - 2.3, yy, 8.2), (x + 2.3, yy, 8.2)]
     return out

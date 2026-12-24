@@ -11,7 +11,8 @@ hwm = lambda: round(int(next(l for l in open("/proc/self/status") if l.startswit
 if not os.path.exists(a.track + "/loop.npz"): scene.prepare(a.track)
 if os.environ.get("PROF"):
     import cProfile, pstats; pr = cProfile.Profile(); pr.enable()
-L = scene.build(a.clip, a.track, a.quality, a.car)
+scene.CAR_LIB = a.car or None
+L = scene.build(a.clip, a.track, a.quality)
 if os.environ.get("PROF"):
     pr.disable(); pstats.Stats(pr).sort_stats("cumtime").print_stats(38)
 sc = bpy.context.scene; r, cy = sc.render, sc.cycles
