@@ -1,0 +1,11 @@
+# heavy or third-party media never enters git
+*.blend
+*.blend1
+*.exr
+*.mov
+*.mp4
+*.hdr
+cache/
+.build/
+__pycache__/
+# the parent repo ignores build/ and out/; nothing here uses those names

@@ -1,0 +1,2885 @@
+{
+"note": "320 assignments written by the coordinator from the 16 roles in the master prompt; no earlier queue was available. A worker may own several related assignments so file ownership never overlaps.",
+"assignments": [
+{
+"id": "A001",
+"role": "02",
+"area": "Vehicle",
+"task": "reference camera solve",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A002",
+"role": "02",
+"area": "Vehicle",
+"task": "body side silhouette",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A003",
+"role": "02",
+"area": "Vehicle",
+"task": "front bumper and nose",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A004",
+"role": "02",
+"area": "Vehicle",
+"task": "front lid and nostrils",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A005",
+"role": "02",
+"area": "Vehicle",
+"task": "front wing louvres",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A006",
+"role": "02",
+"area": "Vehicle",
+"task": "front arch blades",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A007",
+"role": "02",
+"area": "Vehicle",
+"task": "doors and shut lines",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A008",
+"role": "02",
+"area": "Vehicle",
+"task": "rear haunches",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A009",
+"role": "02",
+"area": "Vehicle",
+"task": "rear side intake",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A010",
+"role": "02",
+"area": "Vehicle",
+"task": "engine lid and ducktail",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A011",
+"role": "02",
+"area": "Vehicle",
+"task": "roof contour and fins",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A012",
+"role": "02",
+"area": "Vehicle",
+"task": "greenhouse and glazing",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A013",
+"role": "02",
+"area": "Vehicle",
+"task": "front splitter",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A014",
+"role": "02",
+"area": "Vehicle",
+"task": "main wing element",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A015",
+"role": "02",
+"area": "Vehicle",
+"task": "movable upper blade",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A016",
+"role": "02",
+"area": "Vehicle",
+"task": "swan-neck mounts",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A017",
+"role": "02",
+"area": "Vehicle",
+"task": "wing end plates",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A018",
+"role": "02",
+"area": "Vehicle",
+"task": "rear bumper and valance",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A019",
+"role": "02",
+"area": "Vehicle",
+"task": "diffuser strakes",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A020",
+"role": "02",
+"area": "Vehicle",
+"task": "exhaust outlets",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A021",
+"role": "02",
+"area": "Vehicle",
+"task": "light strip and script",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A022",
+"role": "02",
+"area": "Vehicle",
+"task": "headlamps",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A023",
+"role": "02",
+"area": "Vehicle",
+"task": "side graphics",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A024",
+"role": "02",
+"area": "Vehicle",
+"task": "plate CYRUS",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A025",
+"role": "02",
+"area": "Vehicle",
+"task": "mirrors",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A026",
+"role": "02",
+"area": "Vehicle",
+"task": "front wheel design",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A027",
+"role": "02",
+"area": "Vehicle",
+"task": "rear wheel design",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A028",
+"role": "02",
+"area": "Vehicle",
+"task": "tyre tread and sidewall",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A029",
+"role": "02",
+"area": "Vehicle",
+"task": "rotors",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A030",
+"role": "02",
+"area": "Vehicle",
+"task": "calipers",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A031",
+"role": "02",
+"area": "Vehicle",
+"task": "hub and suspension",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A032",
+"role": "02",
+"area": "Vehicle",
+"task": "cabin and roll cage",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A033",
+"role": "02",
+"area": "Vehicle",
+"task": "driver",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A034",
+"role": "02",
+"area": "Vehicle",
+"task": "paint shader",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A035",
+"role": "02",
+"area": "Vehicle",
+"task": "carbon shader",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A036",
+"role": "02",
+"area": "Vehicle",
+"task": "glass and lamp shaders",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A037",
+"role": "02",
+"area": "Vehicle",
+"task": "rubber and trim shaders",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A038",
+"role": "02",
+"area": "Vehicle",
+"task": "dirt, snow and wetness UV masks",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A039",
+"role": "02",
+"area": "Vehicle",
+"task": "rig hierarchy",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A040",
+"role": "02",
+"area": "Vehicle",
+"task": "three-angle approval renders",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A041",
+"role": "03",
+"area": "Effects",
+"task": "rain far haze",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A042",
+"role": "03",
+"area": "Effects",
+"task": "rain mid streaks",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A043",
+"role": "03",
+"area": "Effects",
+"task": "tyre spray",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A044",
+"role": "03",
+"area": "Effects",
+"task": "panel water beads and streams",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A045",
+"role": "03",
+"area": "Effects",
+"task": "snow",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A046",
+"role": "03",
+"area": "Effects",
+"task": "fog and height haze",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A047",
+"role": "03",
+"area": "Effects",
+"task": "exhaust vapour",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A048",
+"role": "03",
+"area": "Effects",
+"task": "heat shimmer",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A049",
+"role": "03",
+"area": "Effects",
+"task": "motion blur settings",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A050",
+"role": "03",
+"area": "Effects",
+"task": "lightning",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A051",
+"role": "03",
+"area": "Effects",
+"task": "startup light sequence",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A052",
+"role": "03",
+"area": "Effects",
+"task": "compositor layer contract",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A053",
+"role": "03",
+"area": "Effects",
+"task": "render and encode settings",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A054",
+"role": "03",
+"area": "Effects",
+"task": "engine idle/low layers",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A055",
+"role": "03",
+"area": "Effects",
+"task": "engine mid/high layers",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A056",
+"role": "03",
+"area": "Effects",
+"task": "shift and overrun sound",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A057",
+"role": "03",
+"area": "Effects",
+"task": "road and tyre sound",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A058",
+"role": "03",
+"area": "Effects",
+"task": "rain and weather sound",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A059",
+"role": "03",
+"area": "Effects",
+"task": "tunnel acoustics",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A060",
+"role": "03",
+"area": "Effects",
+"task": "mixer buses and assertions",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A061",
+"role": "04",
+"area": "World",
+"task": "road mesh generator",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A062",
+"role": "04",
+"area": "World",
+"task": "collision surface",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A063",
+"role": "04",
+"area": "World",
+"task": "lane connectors",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A064",
+"role": "04",
+"area": "World",
+"task": "tunnel generator",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A065",
+"role": "04",
+"area": "World",
+"task": "surface material library",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A066",
+"role": "04",
+"area": "World",
+"task": "asset source register",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A067",
+"role": "04",
+"area": "World",
+"task": "seasonal light curve",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A068",
+"role": "04",
+"area": "World",
+"task": "climate state machine",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A069",
+"role": "04",
+"area": "World",
+"task": "weather blending",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A070",
+"role": "04",
+"area": "World",
+"task": "vehicle residue model",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A071",
+"role": "04",
+"area": "World",
+"task": "snow-to-melt sequence",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A072",
+"role": "04",
+"area": "World",
+"task": "calendar dressing rules",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A073",
+"role": "04",
+"area": "World",
+"task": "vegetation library",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A074",
+"role": "04",
+"area": "World",
+"task": "facade library",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A075",
+"role": "04",
+"area": "World",
+"task": "water surfaces",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A076",
+"role": "05",
+"area": "Motion",
+"task": "path sampling",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A077",
+"role": "05",
+"area": "Motion",
+"task": "speed planner",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A078",
+"role": "05",
+"area": "Motion",
+"task": "stopping model",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A079",
+"role": "05",
+"area": "Motion",
+"task": "signals and right of way",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A080",
+"role": "05",
+"area": "Motion",
+"task": "following model",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A081",
+"role": "05",
+"area": "Motion",
+"task": "lane change and overtaking",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A082",
+"role": "05",
+"area": "Motion",
+"task": "suspension model",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A083",
+"role": "05",
+"area": "Motion",
+"task": "wheel rotation and steering",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A084",
+"role": "05",
+"area": "Motion",
+"task": "gearbox and rpm",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A085",
+"role": "05",
+"area": "Motion",
+"task": "wing and wiper channels",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A086",
+"role": "05",
+"area": "Motion",
+"task": "camera rig",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A087",
+"role": "05",
+"area": "Motion",
+"task": "framing solver",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A088",
+"role": "05",
+"area": "Motion",
+"task": "crop protection",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A089",
+"role": "05",
+"area": "Motion",
+"task": "motion track export",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A090",
+"role": "05",
+"area": "Motion",
+"task": "motion assertions",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A091",
+"role": "06",
+"area": "MacApp",
+"task": "menu bar panel",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A092",
+"role": "06",
+"area": "MacApp",
+"task": "settings views",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A093",
+"role": "06",
+"area": "MacApp",
+"task": "desktop window host",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A094",
+"role": "06",
+"area": "MacApp",
+"task": "multi-display sync",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A095",
+"role": "06",
+"area": "MacApp",
+"task": "playback controller",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A096",
+"role": "06",
+"area": "MacApp",
+"task": "Metal compositor",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A097",
+"role": "06",
+"area": "MacApp",
+"task": "audio engine host",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A098",
+"role": "06",
+"area": "MacApp",
+"task": "power and thermal policy",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A099",
+"role": "06",
+"area": "MacApp",
+"task": "sleep/wake handling",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A100",
+"role": "06",
+"area": "MacApp",
+"task": "persistence",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A101",
+"role": "06",
+"area": "MacApp",
+"task": "accessibility",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A102",
+"role": "06",
+"area": "MacApp",
+"task": "launch at login",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A103",
+"role": "06",
+"area": "MacApp",
+"task": "pack importer",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A104",
+"role": "06",
+"area": "MacApp",
+"task": "preview and removal scripts",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A105",
+"role": "06",
+"area": "MacApp",
+"task": "failure and fallback behaviour",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A106",
+"role": "01",
+"area": "Shared",
+"task": "schema",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A107",
+"role": "01",
+"area": "Shared",
+"task": "catalog",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A108",
+"role": "01",
+"area": "Shared",
+"task": "scheduler",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A109",
+"role": "01",
+"area": "Shared",
+"task": "segment selector",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A110",
+"role": "01",
+"area": "Shared",
+"task": "event scheduler",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A111",
+"role": "01",
+"area": "Shared",
+"task": "seed streams",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A112",
+"role": "01",
+"area": "Shared",
+"task": "clock and DST",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A113",
+"role": "01",
+"area": "Shared",
+"task": "storage budget",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A114",
+"role": "01",
+"area": "Shared",
+"task": "pack validation",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A115",
+"role": "01",
+"area": "Shared",
+"task": "cloud setup script",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A116",
+"role": "01",
+"area": "Shared",
+"task": "portable test runner",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A117",
+"role": "01",
+"area": "Shared",
+"task": "run ledger",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A118",
+"role": "01",
+"area": "Shared",
+"task": "integration",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A119",
+"role": "01",
+"area": "Shared",
+"task": "Mac build and handoff",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A120",
+"role": "01",
+"area": "Shared",
+"task": "final summary",
+"gate": "none",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A121",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "route centreline and elevation, district A",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A122",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "route centreline and elevation, district B",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A123",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "route centreline and elevation, district C",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A124",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "alternate path",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A125",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "road surface, markings and drainage",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A126",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "near-field scenery (0-25 m)",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A127",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "mid-field architecture (25-150 m)",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A128",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "far skyline and terrain",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A129",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "hero landmark: elevated expressway, neon district, rail bridge",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A130",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "vegetation or street furniture",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A131",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "traffic paths and lane rules",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A132",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "signals, crossings, pedestrians",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A133",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "day and twilight lighting",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A134",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "night lighting",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A135",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "weather weights and wet/dry variants",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A136",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "ordinary event: local train",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A137",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "rare signature event",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A138",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "ambient audio cues",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A139",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "entry and outgoing tunnel",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A140",
+"role": "16",
+"area": "Locations/tokyo",
+"task": "manifest, credits, continuity review",
+"gate": "car-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A141",
+"role": "15",
+"area": "Locations/new-york",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A142",
+"role": "15",
+"area": "Locations/new-york",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A143",
+"role": "15",
+"area": "Locations/new-york",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A144",
+"role": "15",
+"area": "Locations/new-york",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A145",
+"role": "15",
+"area": "Locations/new-york",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A146",
+"role": "15",
+"area": "Locations/new-york",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A147",
+"role": "15",
+"area": "Locations/new-york",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A148",
+"role": "15",
+"area": "Locations/new-york",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A149",
+"role": "15",
+"area": "Locations/new-york",
+"task": "hero landmark: bridge approach, avenue, theater district",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A150",
+"role": "15",
+"area": "Locations/new-york",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A151",
+"role": "15",
+"area": "Locations/new-york",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A152",
+"role": "15",
+"area": "Locations/new-york",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A153",
+"role": "15",
+"area": "Locations/new-york",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A154",
+"role": "15",
+"area": "Locations/new-york",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A155",
+"role": "15",
+"area": "Locations/new-york",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A156",
+"role": "15",
+"area": "Locations/new-york",
+"task": "ordinary event: perpendicular cab",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A157",
+"role": "15",
+"area": "Locations/new-york",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A158",
+"role": "15",
+"area": "Locations/new-york",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A159",
+"role": "15",
+"area": "Locations/new-york",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A160",
+"role": "15",
+"area": "Locations/new-york",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A161",
+"role": "14",
+"area": "Locations/dubai",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A162",
+"role": "14",
+"area": "Locations/dubai",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A163",
+"role": "14",
+"area": "Locations/dubai",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A164",
+"role": "14",
+"area": "Locations/dubai",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A165",
+"role": "14",
+"area": "Locations/dubai",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A166",
+"role": "14",
+"area": "Locations/dubai",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A167",
+"role": "14",
+"area": "Locations/dubai",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A168",
+"role": "14",
+"area": "Locations/dubai",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A169",
+"role": "14",
+"area": "Locations/dubai",
+"task": "hero landmark: desert highway, towers, marina",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A170",
+"role": "14",
+"area": "Locations/dubai",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A171",
+"role": "14",
+"area": "Locations/dubai",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A172",
+"role": "14",
+"area": "Locations/dubai",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A173",
+"role": "14",
+"area": "Locations/dubai",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A174",
+"role": "14",
+"area": "Locations/dubai",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A175",
+"role": "14",
+"area": "Locations/dubai",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A176",
+"role": "14",
+"area": "Locations/dubai",
+"task": "ordinary event: metro train",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A177",
+"role": "14",
+"area": "Locations/dubai",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A178",
+"role": "14",
+"area": "Locations/dubai",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A179",
+"role": "14",
+"area": "Locations/dubai",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A180",
+"role": "14",
+"area": "Locations/dubai",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A181",
+"role": "13",
+"area": "Locations/miami",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A182",
+"role": "13",
+"area": "Locations/miami",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A183",
+"role": "13",
+"area": "Locations/miami",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A184",
+"role": "13",
+"area": "Locations/miami",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A185",
+"role": "13",
+"area": "Locations/miami",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A186",
+"role": "13",
+"area": "Locations/miami",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A187",
+"role": "13",
+"area": "Locations/miami",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A188",
+"role": "13",
+"area": "Locations/miami",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A189",
+"role": "13",
+"area": "Locations/miami",
+"task": "hero landmark: causeway, palms, Art Deco boulevard",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A190",
+"role": "13",
+"area": "Locations/miami",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A191",
+"role": "13",
+"area": "Locations/miami",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A192",
+"role": "13",
+"area": "Locations/miami",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A193",
+"role": "13",
+"area": "Locations/miami",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A194",
+"role": "13",
+"area": "Locations/miami",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A195",
+"role": "13",
+"area": "Locations/miami",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A196",
+"role": "13",
+"area": "Locations/miami",
+"task": "ordinary event: speedboat",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A197",
+"role": "13",
+"area": "Locations/miami",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A198",
+"role": "13",
+"area": "Locations/miami",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A199",
+"role": "13",
+"area": "Locations/miami",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A200",
+"role": "13",
+"area": "Locations/miami",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A201",
+"role": "12",
+"area": "Locations/elysium",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A202",
+"role": "12",
+"area": "Locations/elysium",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A203",
+"role": "12",
+"area": "Locations/elysium",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A204",
+"role": "12",
+"area": "Locations/elysium",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A205",
+"role": "12",
+"area": "Locations/elysium",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A206",
+"role": "12",
+"area": "Locations/elysium",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A207",
+"role": "12",
+"area": "Locations/elysium",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A208",
+"role": "12",
+"area": "Locations/elysium",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A209",
+"role": "12",
+"area": "Locations/elysium",
+"task": "hero landmark: floating peaks, stone bridges, waterfalls",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A210",
+"role": "12",
+"area": "Locations/elysium",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A211",
+"role": "12",
+"area": "Locations/elysium",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A212",
+"role": "12",
+"area": "Locations/elysium",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A213",
+"role": "12",
+"area": "Locations/elysium",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A214",
+"role": "12",
+"area": "Locations/elysium",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A215",
+"role": "12",
+"area": "Locations/elysium",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A216",
+"role": "12",
+"area": "Locations/elysium",
+"task": "ordinary event: peak flock",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A217",
+"role": "12",
+"area": "Locations/elysium",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A218",
+"role": "12",
+"area": "Locations/elysium",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A219",
+"role": "12",
+"area": "Locations/elysium",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A220",
+"role": "12",
+"area": "Locations/elysium",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A221",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A222",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A223",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A224",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A225",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A226",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A227",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A228",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A229",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "hero landmark: limestone tunnels, cliff villages, turquoise sea",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A230",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A231",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A232",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A233",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A234",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A235",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A236",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "ordinary event: ferry",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A237",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A238",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A239",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A240",
+"role": "11",
+"area": "Locations/amalfi",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A241",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A242",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A243",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A244",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A245",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A246",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A247",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A248",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A249",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "hero landmark: switchbacks, reservoir, cable cars",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A250",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A251",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A252",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A253",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A254",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A255",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A256",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "ordinary event: gondola",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A257",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A258",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A259",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A260",
+"role": "10",
+"area": "Locations/swiss-alps",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A261",
+"role": "09",
+"area": "Locations/iceland",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A262",
+"role": "09",
+"area": "Locations/iceland",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A263",
+"role": "09",
+"area": "Locations/iceland",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A264",
+"role": "09",
+"area": "Locations/iceland",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A265",
+"role": "09",
+"area": "Locations/iceland",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A266",
+"role": "09",
+"area": "Locations/iceland",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A267",
+"role": "09",
+"area": "Locations/iceland",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A268",
+"role": "09",
+"area": "Locations/iceland",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A269",
+"role": "09",
+"area": "Locations/iceland",
+"task": "hero landmark: basalt plains, black shore, glacier",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A270",
+"role": "09",
+"area": "Locations/iceland",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A271",
+"role": "09",
+"area": "Locations/iceland",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A272",
+"role": "09",
+"area": "Locations/iceland",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A273",
+"role": "09",
+"area": "Locations/iceland",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A274",
+"role": "09",
+"area": "Locations/iceland",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A275",
+"role": "09",
+"area": "Locations/iceland",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A276",
+"role": "09",
+"area": "Locations/iceland",
+"task": "ordinary event: seabirds",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A277",
+"role": "09",
+"area": "Locations/iceland",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A278",
+"role": "09",
+"area": "Locations/iceland",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A279",
+"role": "09",
+"area": "Locations/iceland",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A280",
+"role": "09",
+"area": "Locations/iceland",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A281",
+"role": "08",
+"area": "Locations/norway",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A282",
+"role": "08",
+"area": "Locations/norway",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A283",
+"role": "08",
+"area": "Locations/norway",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A284",
+"role": "08",
+"area": "Locations/norway",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A285",
+"role": "08",
+"area": "Locations/norway",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A286",
+"role": "08",
+"area": "Locations/norway",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A287",
+"role": "08",
+"area": "Locations/norway",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A288",
+"role": "08",
+"area": "Locations/norway",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A289",
+"role": "08",
+"area": "Locations/norway",
+"task": "hero landmark: fjord coast, red cabins, aurora",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A290",
+"role": "08",
+"area": "Locations/norway",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A291",
+"role": "08",
+"area": "Locations/norway",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A292",
+"role": "08",
+"area": "Locations/norway",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A293",
+"role": "08",
+"area": "Locations/norway",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A294",
+"role": "08",
+"area": "Locations/norway",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A295",
+"role": "08",
+"area": "Locations/norway",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A296",
+"role": "08",
+"area": "Locations/norway",
+"task": "ordinary event: fishing boat",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A297",
+"role": "08",
+"area": "Locations/norway",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A298",
+"role": "08",
+"area": "Locations/norway",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A299",
+"role": "08",
+"area": "Locations/norway",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A300",
+"role": "08",
+"area": "Locations/norway",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A301",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "route centreline and elevation, district A",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A302",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "route centreline and elevation, district B",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A303",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "route centreline and elevation, district C",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A304",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "alternate path",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A305",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "road surface, markings and drainage",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A306",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "near-field scenery (0-25 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A307",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "mid-field architecture (25-150 m)",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A308",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "far skyline and terrain",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A309",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "hero landmark: iron viaducts, split-spire courthouse, armored rider",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A310",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "vegetation or street furniture",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A311",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "traffic paths and lane rules",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A312",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "signals, crossings, pedestrians",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A313",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "day and twilight lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A314",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "night lighting",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A315",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "weather weights and wet/dry variants",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A316",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "ordinary event: freight train",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A317",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "rare signature event",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A318",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "ambient audio cues",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A319",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "entry and outgoing tunnel",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+},
+{
+"id": "A320",
+"role": "07",
+"area": "Locations/nocturne",
+"task": "manifest, credits, continuity review",
+"gate": "tokyo-approval",
+"status": "queued",
+"agent": null
+}
+]
+}
