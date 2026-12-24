@@ -55,10 +55,12 @@ def coarse(m, cell):
     return Mesh(V, unit(N), F[k], m.M[k])
 
 
-def seated(seed, hip, hands, feet, lean=0., lod=2, cloth=None, helmet=None, head_pitch=0., season="autumn", foot_pitch=0., knees=(.0, .3, 1.), gloves=False):
+def seated(seed, hip, hands, feet, lean=0., lod=2, cloth=None, helmet=None, head_pitch=0., season="autumn", foot_pitch=0., knees=(.0, .3, 1.), gloves=False, reach=False):
     """A person as a traffic Mesh. helmet: None, 'open' or 'full'."""
-    cell = {3: .030, 4: .05}.get(lod); lod = min(lod, 2)      # 3 and 4: thinned figures
+    cell = {3: .036, 4: .05}.get(lod); lod = min(lod, 2)      # 3 and 4: thinned figures
     v, M = _rest(int(seed), lod, season); J, R, S = pose(v, hip, hands, feet, lean, head_pitch, knees, foot_pitch)
+    while reach and lean < .85 and np.linalg.norm(J["hand_R"] - np.asarray(hands[0])) > .012:       # bend forward until the hands meet the grips
+        lean += .03; J, R, S = pose(v, hip, hands, feet, lean, head_pitch, knees, foot_pitch)
     V = pb.deform(M, R, J, S); Q = np.asarray(M["f"]); mat = np.asarray([M["mats"][i] for i in np.asarray(M["mat"])], object)
     fn = np.cross(V[Q[:, 2]] - V[Q[:, 0]], V[Q[:, 3]] - V[Q[:, 1]]); N = np.zeros_like(V)
     for i in range(4):

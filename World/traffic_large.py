@@ -135,7 +135,7 @@ def mirrors(sh, y, z, x, reach=.24, h=.20, hang=False):
 
 def seats(sh, y0, y1, floor, pitch=.80, people=.35, seed=1, w=.44):
     """Rows of seats with some passengers."""
-    m, r, W = sh.mesh, np.random.default_rng(seed), sh.s["W"] / 2; q = (8, 14) if sh.lod == 0 else (5, 8)
+    m, r, W = sh.mesh, np.random.default_rng(seed), sh.s["W"] / 2; q = (7, 10) if sh.lod == 0 else (5, 8)
     for y in np.arange(y0, y1, pitch):
         for x in (W - .36, W - .82, -W + .36, -W + .82):
             m.add(blob((x, y, floor + .42), (.21, .21, .06), "SeatBus", 4, q), blob((x, y - .22, floor + .82), (.205, .045, .38), "SeatBus", 4, q, R=rot("x", .16)))
@@ -378,7 +378,13 @@ def snowplough(lod=0):
     n = hop.fnormals(); hop = Mesh(hop.V[hop.F].reshape(-1, 3), np.repeat(n, 3, 0), np.arange(3 * len(hop.F)).reshape(-1, 3), hop.M)
     c = hop.V - [0, 1.2, 1.8]; hop.N = np.where((hop.N * c).sum(1, keepdims=True) < 0, -hop.N, hop.N); m.add(fix_out(hop))
     boxes(m, [((s * 1.12, y, 2.0), (.03, .03, .40), "Accent") for s in (1, -1) for y in np.arange(y0 + .5, y1 - 2.2, .75)])
-    boxes(m, [((0, (y0 + y1) / 2 - .9, 2.42), (1.06, 2.15, .03), "Tarp", .02), ((0, y0 + .30, 1.7), (1.0, .03, .72), "Accent"), ((0, y0 + .05, .72), (.45, .22, .16), "Trim")])
+    boxes(m, [((0, (y0 + y1) / 2 - .9, 2.42), (1.06, 2.15, .03), "Tarp", .02), ((0, y0 + .05, .72), (.30, .22, .16), "Trim")])
+    o = np.array([(x, z) for x, z in prof] + [(-x, z) for x, z in prof[::-1]])
+    for y, sg in ((y0 + .35, -1), (y1 - 2.14, 1)):           # end walls in the shape of the hopper
+        V = np.column_stack([o[:, 0], np.full(len(o), y), o[:, 1]]); m.add(fix_out(Mesh(V, np.tile([0., sg, 0], (len(V), 1)), np.array([(0, i, i + 1) for i in range(1, len(V) - 1)]), np.full(len(V) - 2, "Accent", object))))
+        boxes(m, [((0, y + sg * .02, z), (w, .02, .025), "Accent", .006) for z, w in ((1.10, .60), (1.72, 1.02), (2.30, 1.10))])
+    if lod < 2:                                              # gritting disc and its chute
+        m.add(blob((0, y0 - .02, .40), (.24, .24, .018), "Steel", 2, (6, 24)), box((0, y0 + .02, .56), (.11, .09, .14), "Accent", .02))
     _chassis(m, y0 + .1, y1 - .8, 2.3); _tail_bar(sh, y0 - .01, .90, 2.3)
     if lod < 2:                                              # working lamps above the blade
         for s in (1, -1):
@@ -394,10 +400,10 @@ LARGE = {"city_bus": bus, "coach": lambda lod=0: bus(lod, True), "ski_bus": lamb
 
 def truck_wheel(R, w, lod, twin, front):
     """Ten-hole steel wheel; outer face +x. Rear axles carry two tyres."""
-    m = wheel(R=R, w=w * (.98 if not twin else .9), rim=R * .58, style="steel", lod=lod, disc=False, col="Steel")
+    m = wheel(R=R, w=w * (.98 if not twin else .9), rim=R * .58, style="steel", lod=lod, disc=False, col="Steel", fine=False)
     if twin:
         m.V[:, 0] -= 0
-        m.add(wheel(R=R, w=w * .9, rim=R * .58, style="steel", lod=min(2, lod + 1), disc=False, col="Steel").moved((-w * 1.08, 0, 0)))
+        m.add(wheel(R=R, w=w * .9, rim=R * .58, style="steel", lod=2 if lod else 1, disc=False, col="Steel").moved((-w * 1.08, 0, 0)))
     if lod < 2:
         m.add(blob((w * .30 + (.05 if front else -.01), 0, 0), (.06 if front else .10, .075, .075), "Steel", 3, (10, 18)))
     return m

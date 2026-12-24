@@ -8,7 +8,7 @@ import numpy as np
 from traffic_geo import Guide, grid, unit, fix_out
 
 # stations per metre along the body, points on the half ring, steps in each end cap
-DENS = {0: (26, 104, 34), 1: (9, 34, 13), 2: (2.6, 11, 4)}
+DENS = {0: (30, 116, 40), 1: (9, 34, 13), 2: (2.6, 11, 4)}
 
 
 class Tab:
@@ -71,7 +71,7 @@ class CarBody:
         X = X + k * ramp(1 - np.abs(z - zl) / .085, .12) - s.get("tuck", .38) * ramp(self.fl(y) + s.get("tuck_z", .15) - z, .035)
         for yw, zw, Ra, f in s.get("arches", ()):
             r = np.hypot(y - yw, z - zw)
-            X = X + f * (1 - sstep(.0, s.get("flare_w", .085), r - Ra)) * sstep(zw - .32, zw - .05, z)
+            X = X + f * (1 - sstep(.0, s.get("flare_w", .115), r - Ra)) * sstep(zw - .32, zw - .05, z)
         return X
 
     def ytop(self, y):
@@ -115,7 +115,7 @@ class CarBody:
     def __call__(self, P):
         ax, y, z = np.sqrt(P[..., 0] ** 2 + 1e-10), P[..., 1], P[..., 2]
         d = self.lower(ax, y, z)
-        return smin(d, self.upper(ax, y, z), self.s.get("k_belt", .022)) if self.g else d
+        return smin(d, self.upper(ax, y, z), self.s.get("k_belt", .055)) if self.g else d
 
     def grad(self, P, h=.0025):
         return unit(np.stack([self(P + e) - self(P - e) for e in np.eye(3) * h], -1))
@@ -143,7 +143,7 @@ class Skin:
         self.s, self.lod, self.F, self.y0, self.y1 = s, lod, F, s["y0"], s["y1"]
         dn, nt, nc = DENS[lod]; L = self.y1 - self.y0
         if L > 8:
-            dn *= .55
+            dn *= .42; nt = int(nt * (.85 if lod == 0 else 1))
         zs, c0, c1 = s["spine"]                              # spine height, inset of its ends from tail and nose
         ya, yb = self.y0 + c0, self.y1 - c1; far = max(s["W"], s["H"]) * 1.5
         ph = np.linspace(0, np.pi / 2, 61 if lod == 0 else 31)

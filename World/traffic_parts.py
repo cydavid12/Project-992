@@ -64,7 +64,7 @@ def arches(sh, liner=True):
 
 
 
-def wheel(R=.33, w=.205, rim=.215, style="five", lod=0, disc=True, col="Rim", deep=.03):
+def wheel(R=.33, w=.205, rim=.215, style="five", lod=0, disc=True, col="Rim", deep=.03, fine=True):
     """Wheel with tyre, axis x, outer face +x, centred on its hub. Alloy styles: five ten twin turbine multi blade; steel."""
     m = Mesh(); steel = style == "steel"
     n = {0: 96, 1: 36, 2: 16}[lod]
@@ -87,11 +87,11 @@ def wheel(R=.33, w=.205, rim=.215, style="five", lod=0, disc=True, col="Rim", de
         d = [(0, .035), (.03, .034), (.055, .028), (.075, .006), (.55 * rim, -.004), (.72 * rim, .012), (.86 * rim, .004), (.93 * rim, .010), (rim, .016)]
     else:                                                   # dished: spokes run in towards the hub
         d = [(0, -deep * .75), (.030, -deep * .75), (.036, -deep * .95), (.062, -deep * .9), (.45 * rim, -deep * .62), (.80 * rim, -.006), (.93 * rim, .0), (rim, .003)]
-    rr = np.linspace(.004, rim - .003, {0: 30, 1: 10, 2: 4}[lod])
+    rr = np.linspace(.004, rim - .003, {0: 30 if fine else 18, 1: 10, 2: 4}[lod])
     dz = np.interp(rr, *np.array(d).T)
     if lod == 0:
         dz = np.convolve(np.pad(dz, 1, "edge"), [.25, .5, .25], "valid")
-    th = np.linspace(0, 2 * np.pi, int(n * (1.5 if lod == 0 else 1)), endpoint=False); nt = len(th)
+    th = np.linspace(0, 2 * np.pi, int(n * (1.5 if lod == 0 and fine else 1)), endpoint=False); nt = len(th)
     G = np.stack([np.broadcast_to((face + dz)[:, None], (len(rr), nt)), rr[:, None] * np.cos(th), rr[:, None] * np.sin(th)], 2)
     f = grid(G, col, closed_v=True)
     if f.N[:, 0].sum() < 0:
@@ -121,7 +121,9 @@ def wheel(R=.33, w=.205, rim=.215, style="five", lod=0, disc=True, col="Rim", de
                     return smax(smax(rim * .34 - r, r - rim * .86, .012), u - split * (.35 + .65 * q), .012)
                 f.recess(f.cut(slot), (-.022, 0, 0), "RimDark")
         else:
-            f.M[win(f.centres()) < 0] = "RimDark"
+            f.M[win(f.centres()) < 0] = "Gap"
+    elif not steel:
+        f.M[:] = "RimDark"                                   # spokes and gaps average to a dark disc
     m.add(f)
     m.add(_out(lathe([(face + .002, rim - .003), (face + .010, rim + .003), (face + .010, rim + .008), (face + .002, rim + .010), (sw * .74, rim - .002)], col, n)))
     if lod < 2:
@@ -362,7 +364,7 @@ def seat(x, y, floor, w=.25, h=.62, lod=0, mat="Seat"):
     return m
 
 
-def cabin(sh, floor, dash, seats, bench=None, lhd=True, driver=True, seed=1, guest=False, wheel_r=.180, W=None):
+def cabin(sh, floor, dash, seats, bench=None, lhd=True, driver=True, seed=1, guest=False, wheel_r=.180, W=None, hip=.33, seat_h=.62, lean=-.20):
     """Interior seen through the glass. dash (y, z): top rear edge of the dashboard. seats [(x, y)] front, bench (y) rear row."""
     if sh.lod == 2:
         return
@@ -375,7 +377,7 @@ def cabin(sh, floor, dash, seats, bench=None, lhd=True, driver=True, seed=1, gue
         ys = np.linspace(sh.y0 + .55, dy + .1, 7); P, N = sh.side(ys, np.full(7, dz - .06))
         m.add(tube(P - N * .085, .040, "Dash", 8, e=3).moved(scale=(s, 1, 1)))
     for x, y in seats:
-        m.add(seat(x, y, floor, lod=lod))
+        m.add(seat(x, y, floor, h=seat_h, lod=lod))
     if bench is not None:
         w = W - .03
         m.add(blob((0, bench + .16, floor + .23), (w, .26, .09), "Seat", 6, q, e2=2.6), blob((0, bench - .14, floor + .55), (w, .070, .33), "Seat", 6, q, R=rot("x", .28), e2=3.2))
@@ -388,11 +390,11 @@ def cabin(sh, floor, dash, seats, bench=None, lhd=True, driver=True, seed=1, gue
         ring = np.stack([wheel_r * np.cos(a), 0 * a, wheel_r * np.sin(a)], 1) @ T.T + c
         m.add(tube(ring, .0135, "Trim", 8, closed=True), blob(c + [0, .015, 0], (wheel_r * .9, .016, .028), "Trim", 3, q, R=T), blob(c + [0, .01, 0], (.058, .03, .050), "Trim", 2.6, q, R=T))
         m.add(blob((sx, dy + .02, dz + .010), (.155, .010, .058), "Screen", 6, (6, 16)), blob((0, dy - .01, dz + .015), (.125, .008, .070), "Screen", 8, (6, 16)), blob((sx, dy + .08, dz + .035), (.19, .10, .035), "Dash", 4, q))
-        hip = np.array([sx, sy + .05, floor + .33])
+        hip = np.array([sx, sy + .05, floor + hip])
         if driver:
-            m.add(tp.seated(seed, hip, hands=[c + T @ np.array([s * wheel_r * .97, -.01, .05]) for s in (1, -1)], feet=[hip + [s * .11, .74, -.24] for s in (1, -1)], lean=-.20, lod=4 if lod else 2))
+            m.add(tp.seated(seed, hip, hands=[c + T @ np.array([s * wheel_r * .97, -.01, .05]) for s in (1, -1)], feet=[hip + [s * .11, .74, -.24] for s in (1, -1)], lean=lean, lod=4 if lod else 2))
         if guest:
-            h2 = hip * [-1, 1, 1]; m.add(tp.seated(seed + 7, h2, hands=[h2 + [s * .12, .28, .10] for s in (1, -1)], feet=[h2 + [s * .11, .70, -.24] for s in (1, -1)], lean=-.20, lod=4 if lod else 2))
+            h2 = hip * [-1, 1, 1]; m.add(tp.seated(seed + 7, h2, hands=[h2 + [s * .12, .28, .10] for s in (1, -1)], feet=[h2 + [s * .11, .70, -.24] for s in (1, -1)], lean=lean, lod=4 if lod else 2))
     sh.mesh.add(m)
 
 

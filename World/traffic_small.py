@@ -48,7 +48,7 @@ def bike_wheel(R, w, rim, lod, disc=.12, spokes=5, wide=.018):
 
 def _rider(lod, seed, hip, hands, feet, lean, helmet="full", **k):
     import traffic_people as tp
-    return tp.seated(seed, hip, hands, feet, lean=lean, lod={0: 1, 1: 2, 2: 4}[lod], helmet=helmet, gloves=True, season="autumn", **k)
+    return tp.seated(seed, hip, hands, feet, lean=lean, lod={0: 1, 1: 2, 2: 4}[lod], helmet=helmet, gloves=True, reach=True, season="autumn", **k)
 
 
 class Frame:
@@ -99,14 +99,15 @@ def scooter(lod=0, box_=False):
     m.add(sweep([(.84, .330), (.925, .480), (.975, .690), (1.000, .870), (1.020, .955)], [.150, .205, .215, .170, .105], [.030, .060, .075, .070, .050], "Paint", 3., **P))                                   # leg shield
     m.add(sweep([(.855, .470), (.905, .680), (.930, .840)], [.150, .165, .120], [.030, .035, .030], "Trim", 3., **P))                                                                                   # inner shield
     m.add(sweep([(1.000, .945), (1.045, 1.015), (1.030, 1.075)], [.110, .125, .100], [.050, .070, .045], "Paint", 2.8, **P))                                                                              # headset
+    m.add(sweep([(1.045, .940), (1.105, .800), (1.140, .640), (1.150, .545)], [.070, .085, .078, .045], [.040, .055, .050, .025], "Paint", 2.6, **P))                                             # nose over the fork
     a = np.linspace(np.radians(18), np.radians(162), 9); m.add(sweep(np.stack([WB + .262 * np.cos(a), R + .262 * np.sin(a)], 1), [.040, .062, .070, .072, .072, .072, .070, .062, .040], .010, "Paint", 2.4, **P))   # front guard
     a = np.linspace(np.radians(60), np.radians(172), 7); m.add(sweep(np.stack([.265 * np.cos(a), R + .265 * np.sin(a)], 1), .060, .009, "Trim", 2.4, **P))
     if lod == 2:
-        m.add(blob((0, 1.12, .985), (.07, .03, .06), "Head2", 2, (6, 10)), blob((0, -.475, .735), (.05, .02, .02), "Tail", 2, (5, 8))); m.add(_rider(2, 5, (0, .02, .90), [(s_ * .29, .90, 1.05) for s_ in (1, -1)], [(s_ * .13, .62, .40) for s_ in (1, -1)], .06)); return o
-    _round_lamp(m, (0, 1.098, 1.000), .066, lod)
+        m.add(blob((0, 1.12, .985), (.07, .03, .06), "Head2", 2, (6, 10)), blob((0, -.475, .735), (.05, .02, .02), "Tail", 2, (5, 8))); m.add(_rider(2, 16, (0, .20, .90), [(s_ * .27, .81, 1.08) for s_ in (1, -1)], [(s_ * .13, .62, .40) for s_ in (1, -1)], .06)); return o
+    _round_lamp(m, (0, 1.128, .992), .066, lod)
     for sg in (1, -1):
         m.add(blob((sg * .135, .995, .800), (.030, .030, .018), "TurnR" if sg > 0 else "TurnL", 2.6, (8, 14)))
-    _bar_kit(m, lod, .985, 1.045, .335, .010, .055)
+    _bar_kit(m, lod, .985, 1.050, .310, .030, .170)
     m.add(tube([(.055, 1.02, .78), (.062, 1.16, .40), (.062, WB, R)], [.024, .024, .020], "Chrome2", 10, k=8).both(), blob((.062, WB, R), (.020, .030, .030), "Trim", 3, (8, 14)).both())
     m.add(blob((-.075, .10, R + .02), (.060, .20, .085), "Chrome2", 3.4, (12, 22)), blob((-.11, .02, R + .03), (.035, .235, .075), "Trim", 4, (12, 22)), tube([(-.09, -.03, R), (-.09, .30, R + .02)], .035, "Trim", 10))
     m.add(tube([(.095, .22, .20), (.115, .02, .245), (.120, -.12, .275), (.120, -.36, .335)], [.020, .036, .050, .046], "Trim", 14, k=18, flat=.85), tube([(.120, -.36, .335), (.120, -.385, .341)], .020, "Chrome", 10), blob((.158, -.17, .290), (.010, .14, .034), "Chrome2", 3.5, (8, 18)))
@@ -117,7 +118,7 @@ def scooter(lod=0, box_=False):
         m.add(box((0, -.40, 1.10), (.23, .22, .24), "Accent", .03)); boxes(m, [((0, -.40, 1.355), (.235, .225, .018), "Trim", .012)])
         for sg in (1, -1):
             Y, Z = np.meshgrid(np.linspace(-.58, -.22, 3), np.linspace(1.06, 1.15, 3), indexing="ij"); Q = np.stack([np.full(Y.shape, sg * .232), Y, Z], -1); N = np.zeros_like(Q); N[..., 0] = sg; m.add(fix_out(grid(Q, "LiveryBox" + ("R" if sg > 0 else "L"), N=N)))
-    m.add(_rider(lod, 5 if not box_ else 8, (0, .03, .905), [(sg * .285, .935, 1.075) for sg in (1, -1)], [(sg * .125, .64, .395) for sg in (1, -1)], .13, "open" if not box_ else "full", head_pitch=.0, knees=(.25, .4, 1.)))
+    m.add(_rider(lod, 16 if not box_ else 4, (0, .20, .905), [(sg * .265, .805, 1.090) for sg in (1, -1)], [(sg * .125, .64, .395) for sg in (1, -1)], .13, "open" if not box_ else "full", head_pitch=.0, knees=(.25, .4, 1.)))
     return o
 
 
@@ -129,9 +130,9 @@ def motorcycle(lod=0):
     m.add(sweep([(-.44, .905), (-.26, .885), (-.08, .850), (.12, .815), (.30, .815), (.42, .840)], [.050, .095, .115, .120, .095, .060], [.018, .030, .034, .036, .034, .020], "Seat", 3., **P))
     m.add(sweep([(-.52, .880), (-.32, .840), (-.05, .765), (.18, .725)], [.045, .085, .100, .090], [.018, .035, .045, .040], "Paint", 2.8, **P))
     a = np.linspace(np.radians(35), np.radians(165), 8); m.add(sweep(np.stack([WB + .330 * np.cos(a), R + .330 * np.sin(a)], 1), [.035, .060, .064, .066, .066, .064, .060, .040], .008, "Paint", 2.3, **P))
-    hip, hd, ft = (0, .06, .955), [(sg * .335, .905, 1.055) for sg in (1, -1)], [(sg * .165, .28, .445) for sg in (1, -1)]
+    hip, hd, ft = (0, .14, .955), [(sg * .325, .845, 1.075) for sg in (1, -1)], [(sg * .165, .28, .445) for sg in (1, -1)]
     if lod == 2:
-        m.add(blob((0, .55, .52), (.16, .26, .22), "Trim", 3, (6, 10)), blob((0, 1.20, .92), (.08, .05, .08), "Head2", 2, (6, 10)), blob((0, -.55, .86), (.05, .02, .02), "Tail", 2, (5, 8)), _rider(2, 9, hip, hd, ft, .30, knees=(.45, .5, .8))); return o
+        m.add(blob((0, .55, .52), (.16, .26, .22), "Trim", 3, (6, 10)), blob((0, 1.20, .92), (.08, .05, .08), "Head2", 2, (6, 10)), blob((0, -.55, .86), (.05, .02, .02), "Tail", 2, (5, 8)), _rider(2, 14, hip, hd, ft, .30, knees=(.45, .5, .8))); return o
     q = (12, 22) if lod == 0 else (8, 12)
     m.add(blob((0, .50, .435), (.155, .200, .130), "Chrome2", 4, q), blob((.150, .42, .430), (.040, .105, .100), "Trim", 2.6, q), blob((-.150, .46, .430), (.040, .090, .090), "Trim", 2.6, q))              # crankcase and covers
     for i in range(8):                                       # finned cylinders leaning forward
@@ -141,12 +142,12 @@ def motorcycle(lod=0):
     m.add(tube([(.120, .24, .405), (.115, 0, R)], [.030, .022], "Chrome2", 10, e=3, flat=.7).both(), tube([(0, .20, .70), (0, .06, .47)], .030, "Tape", 10), tube([(.13, .30, .39), (.13, 0, .37)], .006, "Steel", 6), tube([(.13, .30, .33), (.13, 0, .25)], .006, "Steel", 6))
     m.add(tube([(.105, 1.075, 1.010), (.105, 1.235, .690)], .027, "TrimGloss", 12).both(), tube([(.105, 1.235, .690), (.105, WB - .015, R)], .021, "Chrome", 12).both(), blob((.105, WB, R), (.022, .034, .040), "Trim", 3, q).both(), blob((.082, WB - .115, R + .105), (.026, .050, .036), "Trim", 3.5, q).both())
     boxes(m, [((0, 1.085, 1.000), (.135, .040, .014), "TrimGloss", .01), ((0, 1.150, .860), (.135, .036, .014), "TrimGloss", .01)])
-    _round_lamp(m, (0, 1.245, .925), .084, lod); _bar_kit(m, lod, 1.030, 1.040, .385, .030, .090); m.add(blob((0, 1.105, 1.075), (.062, .024, .040), "Trim", 3.5, q, R=rot("x", .7)), blob((0, 1.084, 1.083), (.050, .006, .030), "Screen", 5, q, R=rot("x", .7)))
+    _round_lamp(m, (0, 1.245, .925), .084, lod); _bar_kit(m, lod, 1.030, 1.040, .375, .045, .160); m.add(blob((0, 1.105, 1.075), (.062, .024, .040), "Trim", 3.5, q, R=rot("x", .7)), blob((0, 1.084, 1.083), (.050, .006, .030), "Screen", 5, q, R=rot("x", .7)))
     for sg in (1, -1):
         m.add(tube([(sg * .10, 1.17, .870), (sg * .185, 1.17, .870)], .007, "Trim", 6), blob((sg * .205, 1.17, .870), (.026, .014, .016), "TurnR" if sg > 0 else "TurnL", 2.6, (8, 12)))
         m.add(tube([(sg * .06, .80, .665), (sg * .08, .945, .52), (sg * .075, .84, .315), (sg * .07, .55, .275), (.09, .28, .285)], .021, "Chrome2", 10, k=26)); m.add(tube([(sg * .11, .26, .385), (sg * .215, .26, .385)], .012, "Rubber", 8))
     m.add(tube([(.09, .30, .285), (.150, .12, .315), (.175, -.06, .385), (.180, -.32, .500)], [.024, .040, .054, .050], "Trim", 16, k=20, e=2.4), tube([(.180, -.32, .500), (.180, -.345, .511)], .030, "Chrome", 12), blob((.225, -.12, .420), (.010, .13, .032), "Chrome2", 3, (8, 16), R=rot("x", -.40)))
-    _bike_tail(m, -.540, .868, -.600, .655, .040, .30); m.add(_rider(lod, 9, hip, hd, ft, .30, knees=(.45, .5, .8), head_pitch=.02))
+    _bike_tail(m, -.540, .868, -.600, .655, .040, .30); m.add(_rider(lod, 14, hip, hd, ft, .30, knees=(.45, .5, .8), head_pitch=.02))
     return o
 
 
@@ -170,9 +171,9 @@ def three_wheeler(lod=0):
         for sg in (1, -1):
             P, N = sh.side(np.array([1.02, 1.07, 1.17]), .90); m.add(tube((P + N * np.array([.004, .024, .020])[:, None]) * [sg, 1, 1], .010, "Chrome2", 7, k=8))
             q, _ = sh.side(1.66, 1.02); m.add(tube([(sg * (q[0, 0] - .02), 1.66, 1.02), (sg * (q[0, 0] + .13), 1.72, 1.10)], .008, "Trim", 6)); b = blob((0, 0, 0), (.055, .018, .075), "Trim", 3.4, (10, 18)); m.add(b.moved((sg * (q[0, 0] + .15), 1.72, 1.14)), _slab(.046, .064, .002, "Mirror").moved((sg * (q[0, 0] + .15), 1.701, 1.14), rot("z", np.pi)))
-        t = np.linspace(0, 1, 7); x = .02 + .34 * t; P, N = sh.front(np.abs(x), 1.02 + .10 * t); m.add(tube(P + N * .010, .006, "Trim", 6)); boxes(m, [((0, 1.60, .93), (.48, .10, .06), "Dash", .03), ((0, .98, .62), (.42, .20, .10), "Seat", .05), ((0, .90, .92), (.42, .05, .22), "Seat", .04)])
+        t = np.linspace(0, 1, 7); x = .02 + .34 * t; P, N = sh.front(np.abs(x), 1.02 + .10 * t); m.add(tube(P + N * .010, .006, "Trim", 6)); boxes(m, [((0, 1.60, .93), (.48, .10, .06), "Dash", .03), ((0, 1.00, .50), (.42, .20, .09), "Seat", .05), ((0, .865, .80), (.42, .04, .24), "Seat", .04)])
         import traffic_people as tp
-        m.add(tube([(-.21, 1.50, 1.03), (.21, 1.50, 1.03)], .012, "Trim", 7), tube([(0, 1.62, .55), (0, 1.52, 1.03)], .018, "Trim", 8), tp.seated(4, (0, 1.02, .80), [(sg * .19, 1.46, 1.05) for sg in (1, -1)], [(sg * .14, 1.42, .40) for sg in (1, -1)], lean=.02, lod=4 if lod else 2, cloth="Cloth2"))
+        m.add(tube([(-.21, 1.50, 1.03), (.21, 1.50, 1.03)], .012, "Trim", 7), tube([(0, 1.62, .55), (0, 1.52, 1.03)], .018, "Trim", 8), tp.seated(4, (0, 1.00, .665), [(sg * .19, 1.46, 1.05) for sg in (1, -1)], [(sg * .14, 1.42, .40) for sg in (1, -1)], lean=.02, lod=4 if lod else 2, cloth="Cloth2"))
     sh.y0 = y0; sh.s = s
     # bed
     b1 = .76; ym = (y0 + b1) / 2; hl = (b1 - y0) / 2; boxes(m, [((0, ym, .565), (.61, hl, .022), "Paint", .008), *[((sg * .32, ym, .48), (.035, hl, .055), "Under") for sg in (1, -1)], ((0, 0, R), (.46, .035, .035), "Under")])
