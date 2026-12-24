@@ -9,6 +9,11 @@ PI = math.pi
 LIME = C(238, 230, 212, rough=.85, k="out")                                # limewashed plaster
 
 
+def globe(z, r, wave=0.0, n=14):
+    """Smooth ball profile for lathe, optionally with soft ripples."""
+    return [(max(0.0, r * math.sin(t) * (1 + wave * math.sin(9 * t))) if 0 < i < n else 0, z - r * math.cos(t)) for i, t in enumerate([PI * k / n for k in range(n + 1)])]
+
+
 def terrace(f, spots, seat, frame, top=C(226, 224, 218, rough=.25), cloth=None, r=.34, square=False, kind="cafe", busy=2):
     """Tables with two or four chairs, half of them in use. spots: [(x, y, chairs)]."""
     g = f.rng
@@ -32,8 +37,7 @@ def hotel(f, w, d, h):
     front(f, w, h, [("glass", 3.4), ("door", 1.2), ("door", 1.2), ("glass", 3.4)], 2.9, C(236, 232, 224, rough=.35), .5, C(244, 206, 190, rough=.7, k="out"), .15, transom=2.4)
     pink, white = C(244, 206, 190, rough=.7, k="out"), C(244, 240, 232, rough=.6, k="out")
     f.box(-w / 2, w / 2, -3.2, 0, 0, .30, C(214, 190, 176, rough=.2, k="terrazzo"), .02)
-    for i in range(2):
-        f.box(-1.5, 1.5, -3.5 - .0 + i * .15, -3.1, 0, .15 + i * .0, C(214, 190, 176, rough=.2, k="terrazzo"), .01)
+    f.box(-1.5, 1.5, -3.55, -3.15, 0, .15, C(214, 190, 176, rough=.2, k="terrazzo"), .01)
     f.box(-w / 2, w / 2, -3.3, 0, 3.05, 3.30, white, .03)
     for z in (3.10, 3.18, 3.25):
         f.box(-w / 2 - .01, w / 2 + .01, -3.33, -3.29, z, z + .025, C(60, 180, 180, rough=.4, k="out"), .004)
@@ -257,6 +261,7 @@ def jewellery(f, w, d, h):
                 g = r.choice([(.90, .64, .24), (.90, .64, .24), (.84, .84, .86)])
                 f.put("necklace" if t else r.choice(["ringbox", "watch"]), x - .68 + i * (.34 if t else .17), .32 + t * .20, .87 + t * .20, r.uniform(-.15, .15), 0, g if t else g, 1.25)
         f.box(x - .9, x + .9, .82, .85, .85, 2.75, C(74, 58, 48, rough=.6), .004)
+        f.sign("jewel", x, .815, 2.10, 1.1)
         f.box(x - .85, x + .85, .16, .19, 2.70, 2.73, C(255, 224, 178, emit=18))
         f.lamp(x, .16, 2.68, 3000, 60, (1.6, .05), (0, .18, -1), 120)
     f.fit(cased(3.4, 1.05, .6, "jewel", 7, C(90, 66, 46, rough=.3, k="wood"), 10), -1.75 + .1, 3.2, .02, PI / 2)
@@ -488,7 +493,7 @@ def gelateria(f, w, d, h):
     f.lathe([(0, 0), (.20, 0), (.20, .05), (.04, .08), (.04, .7), (0, .7)], C(120, 118, 112), 18, (-2.2, -1.0, 0))
     f.lathe([(.02, .65), (.17, 1.32), (.16, 1.33), (0, 1.33)], C(214, 160, 92, rough=.8), 18, (-2.2, -1.0, 0))   # giant cone
     for i, (z, r, c) in enumerate(((1.44, .20, (244, 226, 170)), (1.66, .18, (240, 150, 160)), (1.86, .15, (246, 242, 232)))):
-        f.lathe([(0, z - r * .8), (r * .8, z - r * .55), (r, z), (r * .72, z + r * .7), (0, z + r)], C(*c, rough=.45), 20, (-2.2, -1.0, 0))
+        f.lathe(globe(z, r, .06), C(*c, rough=.45), 28, (-2.2, -1.0, 0))
     f.person(-.6, -1.1, PI, "wait")
     f.person(.1, -1.0, PI + .5, "chat")
     f.person(.2, -1.75, PI, "phone")
@@ -550,7 +555,9 @@ def tabacchi(f, w, d, h):
             for z in range(7):
                 f.sign(f"postcard{(a * 3 + z + k) % 8}", x + .15 * math.sin(t), -.45 - .15 * math.cos(t), .62 + z * .17, .15, t, 0, .12)
     for i in range(4):
-        f.lathe([(0, 1.55), (.10, 1.60), (.135, 1.70), (.10, 1.80), (0, 1.84)], C(*[(230, 60, 50), (60, 130, 200), (250, 200, 60), (70, 170, 100)][i], rough=.3), 16, (.55, -.22, .30 * (i % 4) - .45)) if i < 3 else None
+        f.lathe(globe(1.05 + i * .30, .135), C(*[(230, 60, 50), (60, 130, 200), (250, 200, 60), (70, 170, 100)][i], rough=.3), 22, (.55, -.22, 0))
+    f.tube([(.55, -.22, .95), (.55, -.22, 2.3)], .01, OAK, 5)
+    f.lamp(-.62, .12, 2.36, 4000, 34, (1.7, .05), (0, .16, -1), 160)
     f.fit(counter(2.6, 1.05, .55, OFF, C(90, 60, 40, k="wood")), .6, 2.7, .02)
     f.fit(shelves(3.6, 2.4, .28, (1.05, 1.3, 1.55, 1.8, 2.05), ("box",), 5, None), 0, d - .4, .02)
     f.fit(till(), .9, 2.8, 1.07)
@@ -598,7 +605,9 @@ def bookshop(f, w, d, h):
     f.person(1.3, 3.8, -PI / 2, "look", bag="none")
     pendants(f, (-1.3, 1.3), 1.6, 2.45, 2700, 22, C(20, 90, 60, rough=.25), .2, h)
     pendants(f, (-1.3, 1.3), 4.2, 2.45, 2700, 22, C(20, 90, 60, rough=.25), .2, h)
-    f.lamp(0, 3.5, h - .1, 2700, 120, (4.5, 5))
+    f.lamp(0, 3.5, h - .1, 2700, 260, (4.5, 5))
+    for i in range(3):
+        f.fit(shelves(1.7, 2.7, .30, (.12, .44, .76, 1.08, 1.40, 1.72, 2.04, 2.36), ("oldbook",), f"bk{i}", None, wood, wood, 1, wood=True), -1.75 + i * 1.75, d - .40, .02)
     for i in range(2):                                                        # bargain trolleys outside
         x = (-1, 1)[i] * 2.0
         f.fit(shelves(1.3, 1.0, .35, (.28, .62), ("book", "oldbook"), f"t{i}", None, wood, wood, 1, wood=True), x, -.55)
@@ -614,7 +623,7 @@ def pawnshop(f, w, d, h):
     f.sign("pawn", 0, -.075, 3.32, 4.8, emit=.7, back=.02)
     f.tube([(-2.4, -.05, 3.95), (-2.4, -.9, 3.95)], .02, BRASS, 8)                 # three golden balls
     for x, y, z in ((0, -.80, 3.62), (-.14, -.62, 3.80), (.14, -.62, 3.80)):
-        f.lathe([(0, z - .11), (.078, z - .078), (.11, z), (.078, z + .078), (0, z + .11)], C(230, 170, 60, rough=.15, metal=1), 22, (-2.4 + x, y, 0))
+        f.lathe(globe(z, .11), C(230, 170, 60, rough=.15, metal=1), 22, (-2.4 + x, y, 0))
         f.tube([(-2.4 + x, y, z + .1), (-2.4 + x * .2, y, 3.95)], .006, BRASS, 5)
     r = f.rng
     for s in (-1, 1):
@@ -688,7 +697,9 @@ def courier(f, w, d, h):
     pendants(f, (-2.8, 0, 2.8), 3.2, 2.7, 3000, 26, C(236, 232, 220, rough=.4), .22, h)
     neon(f, "n_press", -2.9, 2.68, 1.1)
     for i in range(4):
-        f.tile(208 + (1, 1, 0, 1)[i], -3.6 + i * .85, .10, 1.45, .42, .56)
+        f.tile(208 + (1, 1, 0, 1)[i], -3.6 + i * .85, .34, 1.45, .42, .56)
+    f.lamp(-2.3, .12, 2.9, 3000, 40, (3, .05), (0, .16, -1), 160)
+    f.lamp(0, 1.2, h - .15, 3000, 90, (7, .6))
     for i in range(7):                                                        # tied bundles waiting for the van
         f.put("paper", 2.7 + (i % 3) * .43, -.42, .14 * (i // 3), r.uniform(-.08, .08), 209, (1, 1, 1))
     f.person(2.9, -1.1, PI, "wait", hat="cap", bag="none")
@@ -714,7 +725,7 @@ def bakery(f, w, d, h):
         x = -2.22
         while x < .68:
             p = r.choice(("loaf", "loaf", "bun", "croissant"))
-            c = r.choice([(.44, .20, .06), (.34, .14, .04), (.56, .30, .11)])
+            c = r.choice([(.60, .30, .10), (.46, .21, .07), (.74, .46, .20)])
             if p == "loaf":
                 for q in range(2):
                     f.put("loaf", x + .14, .36 + t * .10 + q * .15, z, r.uniform(-.2, .2) + (PI / 2 if r.random() < .2 else 0), 0, c, r.uniform(.95, 1.2))
@@ -724,7 +735,7 @@ def bakery(f, w, d, h):
                     f.put(p, x + .06 + .115 * (q % 2), .32 + t * .10 + .12 * (q // 2), z + .01, r.uniform(-.4, .4), 0, c)
                 x += .27
             f.tile(224 + 10, x - .15, .235 + t * .10, z + .03, .09, .055, 0, .2)
-    f.lamp(-.8, .2, 2.35, 2700, 30, (2.8, .06), (0, .22, -1), 160)
+    f.lamp(-.8, .14, 2.35, 2700, 75, (2.8, .06), (0, .22, -1), 160)
     f.fit(shelves(4.6, 2.2, .45, (.75, 1.1, 1.45, 1.8), ("loaf", "loaf", "bun"), 5, None, wood=True, light=True, frame=wood, back=wood), -.2, d - .6, .02)
     f.fit(counter(1.6, 1.0, .6, wood, wood), -1.6, 3.0, .02)
     f.fit(cased(2.2, 1.28, .7, "cake", 3, wood, 9), .4, 2.95, .02)

@@ -29,7 +29,7 @@ def opt(k, d):
 OUT, SIZE, SPP, PEOPLE, LENS = opt("--out", "/tmp"), opt("--size", 640), opt("--spp", 32), opt("--people", 1), opt("--lens", 0)
 OVER = dict(konbini="precast", ramen="stucco", arcade="precast", drugstore="precast")
 STYLE = {}
-for k, st in dict(tokyo="konbini ramen arcade drugstore", newyork="deli diner pizza sneaker electronics pharmacy theatre", miami="hotel surf icecream ventanita", dubai="showroom jewellery dcafe",
+for k, st in dict(tokyo="konbini ramen arcade drugstore", newyork="deli diner pizza sneaker electronics pharmacy theatre", miami="hotel surf icecream ventanita", dubai="showroom jewellery dcafe metro",
                   amalfi="ceramics lemons gelateria bar tabacchi", nocturne="bookshop pawnshop courier nightpharmacy", alps="bakery ski", norway="grocery harbourcafe fuel").items():
     for q in st.split():
         STYLE[q] = k
@@ -152,7 +152,7 @@ def main():
         S = st.add(k, (0, 0, 0), 0.0, people=bool(PEOPLE))
         w = S["size"][0]
         cam.location = (0, -6, 1.6)
-        st.build(s.collection, camera=(0, -6, 1.6))
+        st.build(s.collection, camera=(0, -6, 1.6), season="summer" if city in ("miami", "dubai", "amalfi") else "winter" if city in ("alps", "norway") else "autumn")
         kit = B.Kit("bg", seed=5, route=[(-60, -8, 0), (60, -8, 0)])
         style, kw = UP[city]
         if k not in ("newsstand", "fuel", "metro"):

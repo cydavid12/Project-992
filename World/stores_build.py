@@ -1,5 +1,6 @@
 """Blender side of World/stores.py: materials, meshes, instancing, lamps, people. Uses the node helpers and switchboard of buildings_mat."""
 import math
+import os
 
 import bpy
 import numpy as np
@@ -173,27 +174,32 @@ def _steam(name):
 
 
 def _screen(name):
-    """Video wall with moving abstract content; tuv = (metres x, metres z, programme). Original shapes only; loops with 1800 frames."""
+    """Street screen. tuv = (u, v, programme): u, v pick the crop of a square picture. Six ten-second spots per minute with a wipe between them,
+    a slow push-in and a passing sheen; every screen runs its own order. Repeats after 1800 frames."""
     m, g = BM._mat("ST_" + name)
     e = BM._env(g)
-    x, z, s = g.sep(g.attr("tuv", "GEOMETRY"))
-    T = e["frame"] / 1800.0 * 2 * math.pi
-    slot = g.m("FLOOR", (e["frame"] / 300.0 + s) % 6.0)                   # a new picture every ten seconds, not all at once
-    r = lambda k: g.rnd(slot, s * 7.0 + k)
-    cs = lambda k: g.node("ShaderNodeCombineColor", (r(k), .55 + .4 * r(k + 1), .9), mode="HSV")
-    sx, cx = g.m("SINE", T * 5.0 + s), g.m("COSINE", T * 7.0 + s)
-    n = g.noise(g.xyz(x * .11 + sx * .7, z * .11 + cx * .7, slot * 5.0 + s), 1.0, 2.0)
-    bands = g.step(g.m("SINE", n * 28.0 + sx * 3.0), -.25, .25)
-    disc = g.step(g.v("LENGTH", g.xyz(x - s % 1.0 * 5.0 - sx * 2.0, z % 14.0 - 7.0 - cx * 2.0, 0)), 3.6, 3.3)
-    kind = r(9.0)
-    col = g.mix(kind > .5, g.mix(bands, cs(1.0), cs(3.0)), g.mix(disc, g.mix(g.step(n, .3, .7), cs(5.0), cs(7.0)), (1, .96, .88)))
-    bars = g.step((z + x * .3 + sx * 2.0) % 6.0, 2.9, 3.0) * (kind > .82)
-    col = g.mix(bars, col, (.95, .95, 1))
-    px = .04                                                               # visible lamp grid close up, averaged from afar
-    near = g.step(e["pixel"] * g.node("ShaderNodeCameraData", (), 1), px * .5, px * .15)
-    grid = g.step(g.m("ABSOLUTE", (x / px) % 1.0 - .5), .5, .34) * g.step(g.m("ABSOLUTE", (z / px) % 1.0 - .5), .5, .34)
-    seam = 1 - .35 * g.m("MAXIMUM", g.cover((x + 500.0) % 1.0, 0, .012, .02), g.cover((z + 500.0) % 1.0, 0, .012, .02))
-    BM._finish(m, g, (.01, .01, .012), .35, 0.0, None, col, g.lerp(near, .62, grid) * seam * 5.0 * e["gain"])
+    u, v, s = g.sep(g.attr("tuv", "GEOMETRY"))
+    p = BM.S(g, g.node("ShaderNodeNewGeometry", (), None).outputs["Position"])
+    x, y, z = g.sep(p)
+    path = os.path.join(stores.CACHE, "screen.png")
+    c = (e["frame"] % 1800.0) / 300.0 + s
+    k, t = g.m("FLOOR", c), c % 1.0
+
+    def spot(n, zoom):
+        i = g.m("FLOOR", g.rnd(n % 6.0, g.m("FLOOR", s * 97.0)) * 7.99)
+        a, b = (u - .5) * zoom + .5, (v - .5) * zoom + .5
+        a, b = g.m("MINIMUM", g.m("MAXIMUM", a, .004), .996), g.m("MINIMUM", g.m("MAXIMUM", b, .004), .996)
+        return _tex(g, path, g.xyz((i % 4.0 + a) / 4.0, (1.0 - g.m("FLOOR", i / 4.0) + b) / 2.0, 0))
+    cut = g.step(t * 14.0 - (u + v * .25), 1.15, 1.0)                      # 1 while the previous picture is still being wiped away
+    col = g.mix(cut, spot(k, 1.0 - t * .10), spot(k + 5.0, .90))
+    sheen = g.step(g.m("ABSOLUTE", (u + v * .5 - t * 2.2 + .3)), .10, .0) * .25
+    col = g.mix(sheen, col, (1, 1, 1))
+    px = .025                                                              # lamp grid close up, averaged from afar
+    near = g.step(e["pixel"] * g.node("ShaderNodeCameraData", (), 1), px * .6, px * .2)
+    w = x * .8 + y * .6
+    grid = g.step(g.m("ABSOLUTE", (w / px) % 1.0 - .5), .5, .30) * g.step(g.m("ABSOLUTE", (z / px) % 1.0 - .5), .5, .30)
+    cab = g.rnd(g.m("FLOOR", w), g.m("FLOOR", z), 3.0)                     # cabinets of one metre never match exactly
+    BM._finish(m, g, (.012, .012, .014), .30, 0.0, None, col, g.lerp(near, .70, grid) * g.lerp(cab, .93, 1.04) * 1.9 * e["gain"])
     m.cycles.emission_sampling = "NONE"
     return m
 

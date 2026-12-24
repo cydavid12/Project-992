@@ -19,6 +19,7 @@ def prepare():
     import bpy
     import buildings_mat as BM
     import stores_build as SB
+    stores.textures()
     SB.material("screen", dict(over={}), "", "")
     if not bpy.data.materials.get(BM.PRE + "LM_dome"):
         m, g = BM._mat("LM_dome")                                          # overlapping glazed scales in diamond bands; tuv = (scales round, rows up, tone)
@@ -129,12 +130,15 @@ def screen_tower(b):
         """Curved video wall following the facade from u0 to u1 (metres along the front from the left corner), with a real case behind it."""
         us = sorted({u0, u1, *[c for c in cum if u0 < c < u1], *np.arange(u0, u1, 1.0)})
         f, k = [], []
+        asp = (u1 - u0) / (z1 - z0)
+        au, av = min(1.0, asp), min(1.0, 1 / asp)
+        U, V = (lambda u: .5 + ((u - u0) / (u1 - u0) - .5) * au), (.5 - av / 2, .5 + av / 2)
         for u in us:
             q, nn = at(u)
             f.append(q + nn * out)
             k.append(q + nn * (out - .30))
         for a, c, ka, kc, ua, uc in zip(f, f[1:], k, k[1:], us, us[1:]):
-            b.shell.add([(*a, z0), (*c, z0), (*c, z1), (*a, z1)], [(0, 1, 2, 3)], "ST_screen", tuv=[(ua, z0, prog), (uc, z0, prog), (uc, z1, prog), (ua, z1, prog)])
+            b.shell.add([(*a, z0), (*c, z0), (*c, z1), (*a, z1)], [(0, 1, 2, 3)], "ST_screen", tuv=[(U(ua), V[0], prog), (U(uc), V[0], prog), (U(uc), V[1], prog), (U(ua), V[1], prog)])
             for zz, up in ((z0 - .15, False), (z1 + .15, True)):
                 b.shell.add([(*ka, zz), (*kc, zz), (*c, zz), (*a, zz)], [(3, 2, 1, 0) if not up else (3, 2, 1, 0)], "metal_dark")
                 lo, hi = sorted((zz, z0 if not up else z1))
@@ -143,7 +147,7 @@ def screen_tower(b):
             b.shell.add([(*kk, z0 - .15), (*q, z0 - .15), (*q, z1 + .15), (*kk, z1 + .15)], [(0, 1, 2, 3), (3, 2, 1, 0)], "metal_dark")
         (cx, cy), nn = at((u0 + u1) / 2)
         area = (u1 - u0) * (z1 - z0)
-        b.light((cx + nn[0] * (out + .3), cy + nn[1] * (out + .3), (z0 + z1) / 2), dir=(nn[0], nn[1], -.35), color=(.75, .85, 1.0), watts=9.0 * area, size=math.sqrt(area) * .7, kind="screen", on=4.0, off=19.8)
+        b.light((cx + nn[0] * (out + .3), cy + nn[1] * (out + .3), (z0 + z1) / 2), dir=(nn[0], nn[1], -.35), color=(.75, .85, 1.0), watts=3.0 * area, size=math.sqrt(area) * .7, kind="screen", on=4.0, off=19.8)
     F0, side = 2 * w - R, d - R
     arc = R * PI / 2
     form = p["form"]
@@ -343,17 +347,18 @@ def _tower(m, H, down, bw=43.0, bd=18.0, ah=35.7, aw=10.29):
     return dp
 
 
-def suspension_bridge(collection=None, at=(0, 0, 0), yaw=0.0, span=486.3, side=283.5, tower=84.3, clearance=38.7, deck=True, stays=True, lamps=True, width=25.9, name="LM_bridge"):
+def suspension_bridge(collection=None, at=(0, 0, 0), yaw=0.0, span=486.3, side=283.5, tower=84.3, clearance=38.7, deck=True, stays=True, lamps=True, width=25.9, flood=9000.0, name="LM_bridge"):
     """Suspension bridge with two stone towers and twin pointed arches. Runs along +Y; `at` = road surface at mid-span, centre line; ground level of the towers is `clearance` below it.
-    deck=False leaves the carriageway out where World/road.py supplies it (steel starts 0.45 m below the road). Lamps are small emissive beads on the cables, 12 m apart. -> dict of objects"""
+    deck=False leaves the carriageway out where World/road.py supplies it (steel starts 0.45 m below the road). Lamps: emissive beads on the cables 12 m apart (on from dusk to dawn) and eight tower floodlights of `flood` watts, which the caller hides by day. -> dict of objects"""
     import bpy
+    from mathutils import Vector
     import buildings_mat as BM
     import stores_build as SB
     col = collection or bpy.context.scene.collection
     tex = dict(pack="", sign="", rects={}, over={})
     H = tower - clearance
     half, W2 = span / 2, width / 2
-    mats = dict(org=at, tint=(.40, .345, .27), trim=(.40, .36, .3), accent=(.3, .3, .3), bld=(.4, 1.0, 0.0), win_a=(99.0, 99.0, 0), win_b=(99.0, 99.0, 3000.0))
+    mats = dict(org=at, tint=(.25, .205, .155), trim=(.40, .36, .3), accent=(.3, .3, .3), bld=(.4, 1.0, 0.0), win_a=(99.0, 99.0, 0), win_b=(99.0, 99.0, 3000.0))
     out = {}
 
     def link(n, me):
@@ -420,11 +425,29 @@ def suspension_bridge(collection=None, at=(0, 0, 0), yaw=0.0, span=486.3, side=2
         b = Mesh()
         for x in (xs[0], xs[3]):
             for y in np.arange(-half + 6, half, 12.0):
-                b.lathe([(0, -.16), (.15, -.06), (.15, .08), (0, .18)], C(235, 242, 255, emit=60), 8, (x, y, main(y) + .35))
+                b.lathe([(0, -.16), (.15, -.06), (.15, .08), (0, .18)], C(235, 242, 255, emit=9), 8, (x, y, main(y) + .35))
             for sg in (-1, 1):
                 for y in np.arange(6, side - 6, 12.0):
-                    b.lathe([(0, -.16), (.15, -.06), (.15, .08), (0, .18)], C(235, 242, 255, emit=60), 8, (x, sg * (half + y), back(y) + .35))
-        link("beads", SB.to_mesh(name + "_beads", b, tex))
+                    b.lathe([(0, -.16), (.15, -.06), (.15, .08), (0, .18)], C(235, 242, 255, emit=9), 8, (x, sg * (half + y), back(y) + .35))
+        o = link("beads", SB.to_mesh(name + "_beads", b, tex))
+        for a in ("hide_render",):                                            # off by day: the switchboard's hour is minutes-true, so a driver reads it
+            d = o.driver_add(a).driver
+            q = d.variables.new()
+            q.name = "h"
+            q.targets[0].id_type, q.targets[0].id = "NODETREE", BM.env_group()
+            q.targets[0].data_path = 'nodes["hour"].outputs[0].default_value'
+            d.expression = "h < 4.9 or h > 18.6"
+        for sg in (-1, 1):                                                    # floodlights on the steel light both faces of each tower
+            for dr in (-1, 1):
+                for x in (-W2 + 1, W2 - 1):
+                    l = bpy.data.lights.new(name + "_flood", "SPOT")
+                    l.energy, l.color, l.spot_size, l.shadow_soft_size = flood, (1, .74, .46), 1.5, .4
+                    f = bpy.data.objects.new(name + "_flood", l)
+                    p = Vector((x, sg * half + dr * 34, 1.0))
+                    f.rotation_euler = (Vector((x * .45, sg * half, H * .62)) - p).to_track_quat("-Z", "Y").to_euler()
+                    f.parent, f.location, f.visible_glossy = o, p, False
+                    col.objects.link(f)
+                    out[f.name] = f
     return out
 
 

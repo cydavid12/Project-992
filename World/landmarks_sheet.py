@@ -54,7 +54,10 @@ def main():
         LM.prepare()
         lights = []
         if v.startswith("bridge"):
-            LM.suspension_bridge(s.collection)
+            br = LM.suspension_bridge(s.collection)
+            lights += [o for o in br.values() if o.type == "LIGHT"]
+            for y in range(-330, -100, 32):                                  # road lamps of the test scene
+                lights.append(SS.light("POINT", (12.4, y, 8), (1, .72, .45), 1100, .2))
             water(-38.7)
             kit.skyline((60, 900), (0, 420), 46, {"deco_tower": 2, "glass_tower": 2, "prewar": 1}, (60, 230))
             for b in kit.buildings:

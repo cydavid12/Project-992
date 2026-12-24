@@ -313,6 +313,75 @@ def pack():
     return A.convert("RGB")
 
 
+def screens():
+    """Eight original films for street screens, as key pictures (4 x 2, 1024 px each). Words stay inside the middle 36 x 20 %, so every crop keeps them."""
+    rng, P = random.Random(77), 1024
+    A = img(4 * P, 2 * P)
+
+    def words(im, a, b, k1, k2, c1, c2, stroke=None):
+        text(im, (P * .32, P * .42, P * .68, P * .52), a, k1, c1, sw=4 if stroke else 0, stroke=stroke)
+        text(im, (P * .34, P * .535, P * .66, P * .575), b, k2, c2, sw=2 if stroke else 0, stroke=stroke)
+
+    def glow(im, x, y, r, c, a=170):
+        g = Image.new("L", im.size, 0)
+        ImageDraw.Draw(g).ellipse((x - r, y - r, x + r, y + r), fill=a)
+        im.paste(Image.new("RGBA", im.size, (*c, 255)), (0, 0), g.filter(ImageFilter.GaussianBlur(r * .45)))
+    for i in range(8):
+        if i in (0, 4):                                                    # beauty: face in soft light
+            im = portrait(random.Random(5 + i * 3), P, P, [(226, 120, 130), 0, 0, 0, (70, 110, 170)][i])
+            glow(im, P * .2, P * .15, P * .3, (255, 226, 200), 120)
+            words(im, ["LUMEA", "", "", "", "髪とひかり"][i], ["the light you keep", "", "", "", "冬の新しい香り"][i], "didone" if i == 0 else "brush", "geo" if i == 0 else "light", (255, 255, 255), (255, 255, 255), (90, 40, 50))
+        elif i == 1:                                                       # drink: bottle on ice blue
+            im = grad(P, P, (10, 60, 130), (120, 210, 240))
+            for _ in range(130):
+                x, y, r = rng.uniform(0, P), rng.uniform(0, P), rng.uniform(3, 20)
+                ImageDraw.Draw(im).ellipse((x - r, y - r, x + r, y + r), outline=(220, 244, 255), width=2)
+            d = ImageDraw.Draw(im)
+            for x, c in ((.17, (240, 150, 40)), (.83, (120, 200, 60))):
+                d.rounded_rectangle((P * (x - .07), P * .30, P * (x + .07), P * .86), 44, fill=c)
+                d.rounded_rectangle((P * (x - .028), P * .14, P * (x + .028), P * .34), 16, fill=c)
+                d.rectangle((P * (x - .07), P * .48, P * (x + .07), P * .70), fill=(250, 248, 240))
+                d.rectangle((P * (x - .05), P * .32, P * (x - .035), P * .84), fill=(255, 255, 255))
+            im = im.filter(ImageFilter.GaussianBlur(2))
+            words(im, "しゅわっと", "SPARKLING CITRUS", "dela", "cond", (255, 255, 255), (250, 240, 120), (10, 50, 110))
+        elif i in (2, 6):                                                  # stage show / film with a skyline
+            im = grad(P, P, [(30, 12, 60), (250, 120, 60)][i == 6], [(200, 40, 110), (60, 20, 80)][i == 6])
+            glow(im, P * .5, P * .30, P * .24, (255, 220, 150), 255)
+            d = ImageDraw.Draw(im)
+            for k in range(3):
+                x = -20
+                while x < P:
+                    w, h = rng.randint(30, 90), rng.uniform(.10, .30) * P * (1 - .2 * k)
+                    d.rectangle((x, P * (1 - .02) - h, x + w, P), fill=tuple(int(v * (.5 - .15 * k)) for v in (90, 40, 110)))
+                    x += w
+            words(im, ["", "", "SIX WEST", "", "", "", "NIGHT FERRY"][i], ["", "", "NOW ON STAGE", "", "", "", "IN CINEMAS FRIDAY"][i], "deco", "geo", (255, 236, 180), (255, 255, 255), (50, 10, 40))
+        elif i == 3:                                                       # travel: sea and mountains
+            im = grad(P, P, (250, 190, 130), (30, 90, 140))
+            d = ImageDraw.Draw(im)
+            for k in range(4):
+                pts = [(0, P)] + [(P * j / 40, P * (.34 + .15 * k + .07 * math.sin(j * (.33 + .11 * k) + k * 2) + rng.uniform(-.012, .012))) for j in range(41)] + [(P, P)]
+                d.polygon(pts, fill=(int(130 - 30 * k), int(110 - 18 * k), int(130 - 10 * k)))
+            d.rectangle((0, P * .84, P, P), fill=(24, 80, 110))
+            words(im, "GO NORTH", "winter fares from 89", "tall", "geo", (255, 255, 255), (255, 240, 200), (30, 40, 70))
+        elif i == 5:                                                       # bold type
+            im = img(P, P, (246, 210, 30))
+            d = ImageDraw.Draw(im)
+            for k in range(-10, 14):
+                d.polygon([(k * 100, 0), (k * 100 + 50, 0), (k * 100 + 50 + 300, P), (k * 100 + 300, P)], fill=(236, 60, 50))
+            d.rectangle((P * .26, P * .36, P * .74, P * .62), fill=(20, 20, 24))
+            words(im, "大売出し", "WINTER SALE", "dela", "tall", (246, 210, 30), (255, 255, 255))
+        else:                                                              # sport: runner's shoes as colour blocks
+            im = grad(P, P, (14, 16, 22), (40, 200, 190))
+            d = ImageDraw.Draw(im)
+            for k in range(22):
+                y = rng.uniform(.05, .95) * P
+                d.line((rng.uniform(0, .5) * P, y, rng.uniform(.5, 1) * P, y - 60), fill=(*rng.choice([(255, 90, 50), (240, 240, 240), (40, 220, 200)]),), width=rng.randint(3, 16))
+            im = im.filter(ImageFilter.GaussianBlur(5))
+            words(im, "FASTER HOME", "HALFCOURT DROP 12", "tall", "cond", (255, 255, 255), (255, 120, 60))
+        A.paste(im, (i % 4 * P, i // 4 * P))
+    return A.convert("RGB").resize((2 * P, P), Image.LANCZOS)
+
+
 def main(force=False):
     import stores_signs
     ver = os.path.join(CACHE, "version")
@@ -321,6 +390,7 @@ def main(force=False):
         return
     os.makedirs(CACHE, exist_ok=True)
     pack().save(os.path.join(CACHE, "pack.png"))
+    screens().save(os.path.join(CACHE, "screen.png"))
     items = []
     for name, (w, h, fn) in stores_signs.SIGNS.items():
         ppm = stores_signs.PPM.get(name, min(300, 1100 / max(w, h)))

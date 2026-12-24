@@ -151,7 +151,7 @@ class Street:
         for i, s in enumerate(self.stores):
             for j, (x, y, z, h, pose, kw) in enumerate(s["f"].folk if s["people"] else ()):
                 kw = dict(kw)
-                sd = kw.pop("seed", 7 + 31 * i + 7 * j)
+                sd = kw.pop("seed", sum(map(ord, s["kind"])) * 3 + 31 * i + 7 * j)
                 a = people.plan_idle([(*self.world(s, (x, y, z)), h + s["yaw"])], seed=sd, season=season, poses=(pose,))
                 if kw:
                     a[0]["variant"] = people.variant(sd * 977 + 5, season, kw.pop("kind", "adult"), **kw)
