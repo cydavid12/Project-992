@@ -390,14 +390,23 @@ def far_city(col, ego_xy=(0., 0.)):
 def plants(col, name="Palms", wind_loop=60.):
     import vegetation as veg
     lib = veg.Library(quality="draft", season="winter", dust=.55, wind=veg.Wind(speed=2.5, heading=-.4, loop=wind_loop), seed=5, collection=col)
-    q = np.arange(0, L.LAP + 1, 10.); keep = np.arange(L.START - 60, L.START + L.LAP + 1, 30.); cam = L.at(keep, L.EGO_U) + [0, 0, 1.4]; P = None
+    q = np.arange(0, L.LAP + 1, 10.); keep = np.arange(L.START - 60, L.START + L.LAP + 1, 30.); cam = L.at(keep, L.EGO_U) + [0, 0, 1.4]; P = None; beds = []
     line = L.at(q, 0., 0.); H = lambda x, y: np.zeros_like(np.asarray(x, float))
     for sp, step, off, side, sc, jit in (("palm_date", 12., 16., "right", (.8, 1.05), .4), ("palm_date", 15., 30.8, "right", (.7, .95), .4), ("palm_date", 15., 40.5, "left", (.75, 1.), .5),
                                          ("bougainvillea", 6., 17.6, "right", (.55, .85), .8), ("scrub_salt", 7., 42.5, "left", (.6, 1.), 1.5), ("bougainvillea", 11., 55.5, "left", (.6, .9), 1.5)):
         r = veg.scatter_row(line, sp, spacing=step, offset=off, side=side, jitter=jit, gap=.08, scale=sc, height_fn=H, seed=len(sp) + int(off))
         s = r.pos[:, 1] + L.START if not L.VARIANT[0] else r.pos[:, 1] - L.at(0., 0.)[1]; r = r.filter((s >= PART[0]) & (s < PART[1]) & (np.abs(s - 345) > 13) & (np.abs(s - 935) > (8 if side == "right" else 62)))      # near enough to the station for these gaps
         P = r if P is None else P + r
-    return lib.place(P, camera_path=cam, name=name, cull=False), lib
+        if off in (30.8, 40.5):
+            beds.append(r.pos)
+    g, yaw = Geo(), lambda p: float(L.yaw(p[1] + L.START))                 # palms in the pavement stand in sanded pits with a steel edge and two uplights
+    for p in np.concatenate(beds):
+        a = yaw(p); c, s = math.cos(a), math.sin(a); at = lambda x, y, z: np.array([p[0] + x * c - y * s, p[1] + x * s + y * c, z])
+        z = .17 if p[0] > 0 or True else .1; g.box(at(0, 0, z - .012), (1.7, 1.7, .03), "Sand", a)
+        for d in (-1, 1):
+            g.box(at(d * .87, 0, z), (.05, 1.79, .05), "Steel", a); g.box(at(0, d * .87, z), (1.79, .05, .05), "Steel", a); g.tube([at(d * .6, .55 * d, z), at(d * .6, .55 * d, z + .05)], .075, "Dark", 12)
+    pits = [g.object("Pits", col, {k: bpy.data.materials["DXB_" + k] for k in ("Sand", "Steel", "Dark")}, .6)] if beds and g.v else []
+    return lib.place(P, camera_path=cam, name=name, cull=False) + pits, lib
 
 
 def train(col, M, cars=5, ln=17.2):
@@ -471,6 +480,8 @@ def cabinet(g, c, yaw, rng):
 def street(col, M):
     """Service road and pavement on the right at eye level: bus shelter, bins, bollards, benches, cabinets, kerb signs, covers, patches."""
     g, rng = Geo(), random.Random(31); at = lambda q, u, h=0.: L.at(q, u, h + (.15 if u > 27 else .02))
+    for q0 in (859.6, 1022.):                                              # one near each bus stop
+        cabinet(g, at(q0, 32.9), float(L.yaw(q0)), rng)
     for q0 in (872., 1012.):                                               # shelter: posts, glass back, roof with light, bench
         a = float(L.yaw(q0))
         g.box(at(q0, 29.6, 2.75), (2.3, 11., .16), "Alu", a); g.box(at(q0, 29.6, 2.66), (.5, 10., .03), "Frost", a)

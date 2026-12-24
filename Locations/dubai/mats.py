@@ -101,8 +101,8 @@ def ground(name, a, b, tile=None, scale=.05, rough=.9):
         c = g.mix(g.math("MULTIPLY", g.ramp(r, .0, 1.), .34), c, (.20, .175, .14)); c = g.mix(g.math("MULTIPLY", g.math("GREATER_THAN", r, .965), .45), c, (.52, .48, .41))
         J = g.math("MAXIMUM", g.line(x, tile * 10, .035), g.line(y, tile * 10, .035)); c = g.mix(g.math("MULTIPLY", J, .8), c, (.05, .045, .04))
         vo = g.n("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 2.3; g.put(vo.inputs["Vector"], g.co); sp = g.n("ShaderNodeSeparateColor"); g.put(sp.inputs[0], vo.outputs["Color"])
-        gum = g.math("MULTIPLY", g.ramp(vo.outputs["Distance"], .06, .045), g.math("GREATER_THAN", sp.outputs[0], .60)); c = g.mix(g.math("MULTIPLY", gum, .55), c, (.055, .05, .045))
-        spill = g.math("MULTIPLY", g.ramp(g.noise(.9, 6, .7), .60, .68), g.ramp(g.noise(.17, 3), .48, .62)); c = g.mix(g.math("MULTIPLY", spill, .55), c, (.10, .085, .068))
+        gum = g.math("MULTIPLY", g.ramp(vo.outputs["Distance"], .06, .045), g.math("GREATER_THAN", sp.outputs[0], .45)); c = g.mix(g.math("MULTIPLY", gum, .55), c, (.055, .05, .045))
+        spill = g.math("MULTIPLY", g.ramp(g.noise(.9, 6, .7), .53, .63), g.ramp(g.noise(.17, 3), .42, .58)); c = g.mix(g.math("MULTIPLY", spill, .55), c, (.10, .085, .068))
         rough = g.math("SUBTRACT", g.math("ADD", rough, g.math("MULTIPLY", g.ramp(big, .3, .7), .16)), g.math("MULTIPLY", spill, .22)); h = g.math("SUBTRACT", h, g.math("MULTIPLY", r, .35))
     return g.done(c, rough, 0., h, .012)
 

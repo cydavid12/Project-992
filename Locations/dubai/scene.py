@@ -197,7 +197,7 @@ def build(clip, track_dir, quality, events=()):
     lp = np.load(os.path.join(track_dir, clip + ".npz")); qy = np.interp(np.arange(360), lp["frame"], lp["y"])
     gate = int(np.argmin(abs(qy - (L.at(L.MOUTH)[1] if clip == "departure" else L.at(L.JOIN720)[1] + L.BORE - L.JOIN720)))) if clip != "loop" else 180
     dust = car_weather.CarWeather(bpy.data.objects["P992_Body"], _drive(track_dir, clip, name), "dubai", quality=quality, mouth=gate,
-                                  layers=("film", "spray", "exhaust", "wing", "lamps", "discs")); _chase_only()
+                                  layers=("film", "wing", "lamps", "discs"))        # no "spray": its grit draws dark blotches on a lit tunnel floor and nearly doubles the render time; _chase_only()
     import sky as skies
     st = skies.sky_state("dubai", L.WHEN, L.WEATHER, seed=3, north_deg=L.NORTH); st["fog"]["density_per_m"] *= .5      # high haze: thin at street level, thick towards the skyline
     sky = sky_blender.apply(sc, st, camera=cam, width=4096)
@@ -339,8 +339,7 @@ class Scene:
         sc.view_settings.exposure = EV_OUT + (EV_IN - EV_OUT) * w
         st = self.dust.at(f)[0]                                 # the table's dust hides the silver; it thickens to the table's value in the dark, where New York takes over
         k = L.smooth((f - 250) / 90) if self.clip == "departure" else 0.
-        air = self.dust.at(f)[1].with_(road_dust=(.13 + .10 * math.sin(6 * math.pi * t / L.FRAMES)) * (1 - w))       # puffs where the wind has laid sand, none under the roof
-        self.dust.set(f, air=air, state=st.with_(dust=st.dust * (.58 + .42 * float(k))))
+        self.dust.set(f, state=st.with_(dust=st.dust * (.58 + .42 * float(k))))
         for e in self.extra:
             e.pose(f)
         self.phase.default_value = (t % L.FRAMES) / L.FRAMES

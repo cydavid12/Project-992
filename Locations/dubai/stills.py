@@ -5,7 +5,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import scene
 out, names, width, spp = sys.argv[sys.argv.index("--") + 1:]
-trk = os.path.join(out, "trk_stills"); os.makedirs(trk, exist_ok=True); scene.prepare(trk); s = scene.build("loop", trk, "final" if "hero" in names else "draft"); sc = bpy.context.scene; L = s.L
+trk = os.path.join(out, "trk_stills"); os.makedirs(trk, exist_ok=True); scene.prepare(trk); s = scene.build("loop", trk, "final" if os.environ.get("QUAL", "final") == "final" else "draft"); sc = bpy.context.scene; L = s.L
 r = sc.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = int(width), round(int(width) * .65); c = sc.cycles; c.samples, c.use_denoising, c.adaptive_threshold = int(spp), True, .02
 r.threads_mode, r.threads = "FIXED", 4; r.image_settings.file_format = "PNG"
 for n in names.split(","):
