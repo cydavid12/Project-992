@@ -9,7 +9,7 @@ from nodes import S, xyz, combine, noise
 FILM = {"Paint": (.60, .80, 1.0, 1.0), "Carbon": (1.0, 0, 1.0, .8), "CarbonMatte": (1.0, 0, .8, .8), "DecalBlack": (1.0, 0, .7, .7),
         "PlasticBlack": (1.0, 0, .75, .8), "TrimBlack": (1.0, 0, .75, .7), "UnderbodyBlack": (1.0, 0, .5, .6), "Tire": (1.0, 0, .85, .0),
         "Rubber": (1.0, 0, .5, .4)}
-DIRT = (.058, .052, .046)          # dried road film, slightly warm
+DIRT = (.050, .050, .052)          # wet road film
 
 
 def _in(t, sock):
@@ -50,11 +50,15 @@ def _wrap(m, body, dark, metal, coat, spray_k, wet):
     u = x * (1.0 - side) + y * side                                   # across the fall line on tail and flanks alike
     # runs: narrow, long, wandering a little and gathered in groups
     wob = (noise(t, combine(t, u, 0, z), 7.0, 2) - .5) * .05
-    runs = noise(t, combine(t, (u + wob) * 62.0, y * 3.0 * (1.0 - side), z * 2.6), 1.0, 2, .55).smooth(.60, .74)
-    runs = runs * noise(t, tc.outputs["Object"], 3.1, 2).smooth(.40, .58) * steep
+    runs = noise(t, combine(t, (u + wob) * 40.0, y * 3.0 * (1.0 - side), z * 2.2), 1.0, 3, .6).smooth(.51, .61)
+    runs = runs * noise(t, tc.outputs["Object"], 3.1, 2).smooth(.34, .52) * (.25 + .75 * steep)
     fine = noise(t, tc.outputs["Object"], 150.0, 1, .5).smooth(.56, .70)       # merged fine drops
+    vo = t.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 62.0      # standing drops, 5 to 10 mm
+    L(tc.outputs["Object"], vo.inputs["Vector"])
+    pick = xyz(t, vo.outputs["Color"])
+    drops = (1.0 - S(t, vo.outputs["Distance"]).smooth(.08, pick[0] * .22 + .14)) * pick[1].gt(.45)
     # --- spray thrown up by the tyres: heavy low on the tail and behind the wheels, cut through by the runs
-    low = 1.0 - z.smooth(.22, .98)
+    low = 1.0 - z.smooth(.25, 1.08)
     tail = 1.0 - y.smooth(-.55, .9)
     arch = 1.0 - ((x.abs() - .80).abs()).smooth(.10, .42)
     cloud = noise(t, tc.outputs["Object"], 5.0, 5, .65).smooth(.30, .72)
@@ -65,7 +69,7 @@ def _wrap(m, body, dark, metal, coat, spray_k, wet):
         c = c if c is not None else tuple(b.inputs["Base Color"].default_value)[:3]
         if dark < 1:
             c = _mix(t, S(t, _val(t, 1 - dark)), c, (.02, .024, .03))
-        L(_mix(t, spray * .72, c, DIRT), b.inputs["Base Color"])
+        L(_mix(t, spray * .62, S(t, _mix(t, (runs * .55).max(drops * .3), c, (.05, .055, .065))).s, DIRT), b.inputs["Base Color"])
         if metal:
             L((_float(t, b.inputs["Metallic"]).max(metal) * (1.0 - spray * .8)).s, b.inputs["Metallic"])
         L((_float(t, b.inputs["Roughness"]) + spray * .15).sat().s, b.inputs["Roughness"])
@@ -74,12 +78,12 @@ def _wrap(m, body, dark, metal, coat, spray_k, wet):
     base_n = "Coat Normal" if cw is not None or b.inputs["Coat Weight"].default_value > 0 else "Normal"
     src = _in(t, b.inputs[base_n])
     w0 = _float(t, b.inputs["Coat Weight"]).max(coat * wet)
-    L((w0 * (1.0 - spray * .55)).s, b.inputs["Coat Weight"])
+    L((w0 * (1.0 - spray * .25)).s, b.inputs["Coat Weight"])
     r0 = _float(t, b.inputs["Coat Roughness"]) if cw is not None or base_n == "Coat Normal" else S(t, _val(t, .16))
-    L((r0 * (1.0 - runs * .8) + spray * .30 + fine * .05).sat().s, b.inputs["Coat Roughness"])
+    L((r0 * (1.0 - runs * .8) + spray * .13 + fine * .05).sat().s, b.inputs["Coat Roughness"])
     bp = t.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = .9
-    bp.inputs["Distance"].default_value = .0011
-    L((runs + fine * .22 * (1.0 - runs)).s, bp.inputs["Height"])
+    bp.inputs["Distance"].default_value = .0024
+    L((runs.max(drops) + fine * .22 * (1.0 - runs)).s, bp.inputs["Height"])
     if src is not None:
         L(src, bp.inputs["Normal"])
     L(bp.outputs[0], b.inputs["Coat Normal"])

@@ -2,7 +2,7 @@
 import math, random
 import bpy
 import numpy as np
-from kit import B, M, inst, lamp, place, rects, sag, Vector
+from kit import B, M, inst, lamp, place, rects, sag, Matrix, Vector
 
 XL, XM0, XM1, XR = -2.4, 1.9, 2.6, 6.2  # kerb, median, median, kerb
 FL, FR = -5.2, 9.2  # building faces

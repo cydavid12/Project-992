@@ -1,187 +1,180 @@
-"""Continuous lane path sampled by travelled distance.
+"""Seamless driving path. `s` is plan distance in metres; yaw = Blender rotation_euler.z (0 faces +Y);
+left turns, uphill and "right side lower" are positive, as in World/ROAD_API.md.
 
-Curvature is positive for a left turn, bank positive with the right side lower, grade positive uphill.
-`station` is distance along the road centreline; `s` is distance along the path the rear axle travels.
+A loop is described by control points whose LAST point is the image of the FIRST one. Either they coincide (a real
+circuit) or the last is one period further on, and the world there must repeat (`yaw_step`, normally 0).
 """
-import json, os
+import json, math
 import numpy as np
-from constants import gauss
+from constants import smoothstep
 
 DS = 0.25
 
 
-def _spline(x, y):
-    """Natural cubic spline second derivatives (Thomas algorithm), y is (n, k)."""
+def ring_gauss(y, sigma):
+    """Periodic Gaussian filter, sigma in samples."""
+    w = np.fft.rfftfreq(len(y)) * 2 * np.pi
+    return np.fft.irfft(np.fft.rfft(y) * np.exp(-0.5 * (w * sigma) ** 2), len(y))
+
+
+def cubic(a, q):
+    """Catmull-Rom lookup in a padded uniform array at fractional index q."""
+    i = np.floor(q).astype(int)
+    if len(q) and (i.min() < 1 or i.max() > len(a) - 3):
+        raise ValueError("path sampled outside its range")
+    u = q - i
+    p0, p1, p2, p3 = a[i - 1], a[i], a[i + 1], a[i + 2]
+    return p1 + 0.5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)))
+
+
+def _spline(x, y, q):
+    """Natural cubic spline through (x, y[n,k]) evaluated at q."""
     n, h = len(x), np.diff(x)
-    m = np.zeros_like(y)
-    if n < 3:
-        return m
-    d = 6 * np.diff(np.diff(y, axis=0) / h[:, None], axis=0)
-    diag, up = 2 * (h[:-1] + h[1:]), h[1:-1]
-    c, r = np.zeros(n - 2), np.zeros_like(d)
-    for i in range(n - 2):
-        lo = h[i] if i else 0.0
-        den = diag[i] - lo * (c[i - 1] if i else 0)
-        c[i] = up[i] / den if i < n - 3 else 0
-        r[i] = (d[i] - lo * (r[i - 1] if i else 0)) / den
-    for i in range(n - 3, -1, -1):
-        m[i + 1] = r[i] - c[i] * m[i + 2]
-    return m
+    A, r = np.eye(n), np.zeros_like(y)
+    k = np.arange(1, n - 1)
+    A[k, k - 1], A[k, k], A[k, k + 1] = h[:-1], 2 * (h[:-1] + h[1:]), h[1:]
+    r[1:-1] = 6 * np.diff(np.diff(y, axis=0) / h[:, None], axis=0)
+    m = np.linalg.solve(A, r)
+    i = np.clip(np.searchsorted(x, q, "right") - 1, 0, n - 2)
+    H, a = h[i][:, None], (q - x[i])[:, None]
+    b = H - a
+    return (m[i] * b ** 3 + m[i + 1] * a ** 3) / (6 * H) + (y[i] / H - m[i] * H / 6) * b + (y[i + 1] / H - m[i + 1] * H / 6) * a
 
 
-def _spline_eval(x, y, m, q):
-    i = np.clip(np.searchsorted(x, q, "right") - 1, 0, len(x) - 2)
-    h, a = (x[i + 1] - x[i])[:, None], (q - x[i])[:, None]
-    b = h - a
-    return (m[i] * b ** 3 + m[i + 1] * a ** 3) / (6 * h) + (y[i] / h - m[i] * h / 6) * b + (y[i + 1] / h - m[i + 1] * h / 6) * a
+class LoopPath:
+    FIELDS = ("x", "y", "z", "yaw", "kappa", "grade", "bank")
+
+    def __init__(self, points, yaw_step=None, bank=0.0, smooth=4.0):
+        p = np.asarray(points, float)
+        circuit = np.linalg.norm(p[-1, :2] - p[0, :2]) < 0.05
+        p = np.column_stack([p, np.zeros(len(p))]) if p.shape[1] == 2 else p.copy()
+        if circuit and abs(p[-1, 2] - p[0, 2]) > 1e-6:
+            raise ValueError("a circuit must return to its starting height")
+        c = p[:, 0] + 1j * p[:, 1]
+        psi = 0.0 if yaw_step is None else float(yaw_step)
+        n = len(p) - 1
+        # One wrapped copy on each side, so the spline cannot tell where the loop starts.
+        r = np.exp(1j * psi)
+        img = lambda q: c[-1] + (q - c[0]) * r
+        inv = lambda q: c[0] + (q - c[-1]) / r
+        cc = np.concatenate([inv(c[:-1]), c, img(c[1:])])
+        rise = p[-1, 2] - p[0, 2]
+        zz = np.concatenate([p[:-1, 2] - rise, p[:, 2], p[1:, 2] + rise])
+        u = np.concatenate([[0], np.cumsum(np.abs(np.diff(cc)))])
+        q = np.linspace(u[n], u[2 * n], max(64, int((u[2 * n] - u[n]) / 0.02)) + 1)
+        d = _spline(u, np.column_stack([cc.real, cc.imag, zz]), q)
+        plan = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(d[:, :2], axis=0).T))])
+        self.length = float(plan[-1])
+        self.n = int(round(self.length / DS))
+        self.ds = self.length / self.n
+        s = np.arange(self.n) * self.ds
+        x, y, z = (np.interp(s, plan, d[:, k]) for k in range(3))
+        yaw = np.unwrap(np.arctan2(-np.gradient(d[:, 0], plan), np.gradient(d[:, 1], plan)))
+        if yaw_step is None:
+            psi = float(2 * np.pi * np.round((yaw[-1] - yaw[0]) / (2 * np.pi)))
+        self.seam_yaw_error = float(yaw[-1] - yaw[0] - psi)  # 0 when yaw_step describes the points correctly
+        self.yaw_step, self.rise = psi, float(rise)
+        t = s / self.length
+        sig = smooth / self.ds
+        yaw = ring_gauss(np.interp(s, plan, yaw) - psi * t, sig) + psi * t
+        # Rebuild position from the smoothed heading, then spread the tiny closing error over the whole loop.
+        dz = ring_gauss(z - rise * t, sig) + rise * t
+        mid = yaw + np.diff(np.append(yaw, yaw[0] + psi)) / 2
+        step = 1j * np.exp(1j * mid) * self.ds
+        goal = c[-1] - c[0]
+        pos = c[0] + np.concatenate([[0], np.cumsum(step)])
+        self.closing_fix = float(abs(pos[-1] - c[0] - goal))
+        pos = pos[:-1] + (goal - (pos[-1] - c[0])) * t
+        if psi % (2 * np.pi) and self.closing_fix > 1.0:
+            raise ValueError("smoothing cannot close this path; reduce `smooth`")
+        self.step = goal, np.exp(1j * psi), c[0]
+        f = dict(x=pos.real, y=pos.imag, z=dz, yaw=yaw)
+        ext = lambda a, jump: np.append(a, a[0] + jump)
+        f["kappa"] = (np.roll(ext(yaw, psi)[:-1], -1) + np.where(np.arange(self.n) == self.n - 1, psi, 0)
+                      - np.roll(yaw, 1) + np.where(np.arange(self.n) == 0, psi, 0)) / (2 * self.ds)
+        zt = dz - rise * t
+        f["grade"] = (np.roll(zt, -1) - np.roll(zt, 1)) / (2 * self.ds) + rise / self.length
+        f["bank"] = ring_gauss(self.profile(bank, s), 5 / self.ds)
+        self._pad = {}
+        for k, a in f.items():
+            if k in ("x", "y"):
+                continue
+            j = {"yaw": psi, "z": rise}.get(k, 0.0)
+            self._pad[k] = np.concatenate([a[-3:] - j, a, a[:4] + j])
+        z0 = pos - 0
+        self._pad["c"] = np.concatenate([self._shift(z0[-3:], -1), z0, self._shift(z0[:4], 1)])
+        self.f = f
+
+    def profile(self, value, s):
+        """Number, or [[s, value], ...] interpolated periodically."""
+        if np.ndim(value) == 0:
+            return np.full(len(s), float(value))
+        k = np.asarray(value, float)
+        return np.interp(s, k[:, 0], k[:, 1], period=self.length)
+
+    def _shift(self, c, k):
+        goal, r, c0 = self.step
+        for _ in range(abs(k)):
+            c = c0 + goal + (c - c0) * r if k > 0 else c0 + (c - c0 - goal) / r
+        return c
+
+    def at(self, s):
+        """All fields at unwrapped distance s."""
+        s = np.asarray(s, float)
+        lap = np.floor(s / self.length).astype(int)
+        q = (s - lap * self.length) / self.ds + 3
+        o = {k: cubic(a, q) for k, a in self._pad.items() if k != "c"}
+        c = cubic(self._pad["c"], q)
+        for k in np.unique(lap):
+            if k:
+                c = np.where(lap == k, self._shift(c, int(k)), c)
+        o["x"], o["y"] = c.real, c.imag
+        o["yaw"], o["z"] = o["yaw"] + lap * self.yaw_step, o["z"] + lap * self.rise
+        return o
 
 
-def _hermite5(x, p, d, dd, q):
-    """Quintic Hermite: position, first and second derivative at every knot."""
-    i = np.clip(np.searchsorted(x, q, "right") - 1, 0, len(x) - 2)
-    h = (x[i + 1] - x[i])[:, None]
-    u = (q - x[i])[:, None] / h
-    u3, u4, u5 = u ** 3, u ** 4, u ** 5
-    return ((1 - 10 * u3 + 15 * u4 - 6 * u5) * p[i] + (10 * u3 - 15 * u4 + 6 * u5) * p[i + 1]
-            + h * ((u - 6 * u3 + 8 * u4 - 3 * u5) * d[i] + (-4 * u3 + 7 * u4 - 3 * u5) * d[i + 1])
-            + h * h * ((u * u - 3 * u3 + 3 * u4 - u5) / 2 * dd[i] + (u3 - 2 * u4 + u5) / 2 * dd[i + 1]))
+class Branch:
+    """The loop with one end replaced by a tunnel lead: departure leaves at s_join, arrival enters there.
+
+    The branch starts on the loop's own curvature, grade and bank and fades them to straight and level over `blend`
+    metres. `kappa` and `grade` are optional extra profiles [[metres from the join, value], ...].
+    """
+
+    def __init__(self, loop, s_join, distance, side, blend=40.0, kappa=(), grade=()):
+        self.loop, self.s0, self.side = loop, s_join, side
+        reach, du = distance + 700.0, 0.05  # straight extension covers filter history and look-ahead
+        n = int(reach / du) + 1
+        u = np.arange(n) * du
+        w = 1 - smoothstep(0, blend, u)
+        near = loop.at(s_join + side * np.minimum(u, blend))
+        add = lambda k: np.interp(u, *np.asarray(k, float).T) if len(k) else 0 * u
+        kap, gr, bank = near["kappa"] * w + add(kappa), near["grade"] * w + add(grade), near["bank"] * w
+        cum = lambda a: np.concatenate([[0], np.cumsum((a[1:] + a[:-1]) / 2)]) * du * side
+        o = loop.at(np.array([s_join]))
+        yaw = o["yaw"][0] + cum(kap)
+        half = (yaw[1:] + yaw[:-1]) / 2
+        c = o["x"][0] + 1j * o["y"][0] + np.concatenate([[0], np.cumsum(1j * np.exp(1j * half))]) * du * side
+        self.u = u
+        self.f = dict(x=c.real, y=c.imag, z=o["z"][0] + cum(gr), yaw=yaw, kappa=kap, grade=gr, bank=bank)
+
+    def at(self, s):
+        s = np.asarray(s, float)
+        u = (s - self.s0) * self.side
+        a = self.loop.at(np.where(u > 0, self.s0, s))
+        return {k: np.where(u > 0, np.interp(u, self.u, self.f[k]), a[k]) for k in LoopPath.FIELDS}
 
 
-def _dense(points, seg=None):
-    """Centreline (n,3) sampled about every 5 cm, plus each sample's control-point coordinate."""
-    p = np.asarray(points, float)
-    if seg and all(k in seg for k in ("station_m", "heading_rad", "curvature")) and len(seg["station_m"]) == len(p):
-        x, th, k = (np.asarray(seg[n], float) for n in ("station_m", "heading_rad", "curvature"))
-        g = np.asarray(seg["grade"], float) if "grade" in seg else np.gradient(p[:, 2], x)
-        d = np.stack([-np.sin(th), np.cos(th), g], 1)
-        dd = np.stack([-np.cos(th) * k, -np.sin(th) * k, np.gradient(g, x)], 1)
-        q = np.linspace(x[0], x[-1], max(2, int((x[-1] - x[0]) / 0.05) + 1))
-        return _hermite5(x, p, d, dd, q), np.interp(q, x, np.arange(len(p)))
-    x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
-    q = np.linspace(0, x[-1], max(2, int(x[-1] / 0.05) + 1))
-    return _spline_eval(x, p, _spline(x, p), q), np.interp(q, x, np.arange(len(p)))
-
-
-def _profile(value, u, n, default):
-    """Scalar or one-value-per-control-point attribute, evaluated at control-point coordinate u."""
-    a = np.atleast_1d(np.asarray(default if value is None else value, float))
-    return np.interp(u, np.arange(n), a) if len(a) == n and n > 1 else np.full(len(u), a[0])
-
-
-def _first(seg, *names):
-    return next((seg[n] for n in names if seg.get(n) is not None), None)
-
-
-class Path:
-    """Centreline plus the ego path offset from it."""
-
-    def __init__(self, segments, ego_offset=None, traffic_side="right", manoeuvres=(), bank_sign=1.0):
-        parts, self.warnings, self.segment_spans, last = [], [], [], None
-        chain = len(segments) > 1 and all("heading_rad" not in s for s in segments)
-        if chain:  # one spline through every segment keeps curvature continuous at joins
-            pts, first = [], []
-            for i, s in enumerate(segments):
-                p = [list(map(float, q)) for q in s["control_points"]]
-                if pts:
-                    if np.linalg.norm(np.subtract(pts[-1], p[0])) < 0.05:
-                        p = p[1:]
-                    else:
-                        self.warnings.append("position gap before segment %s" % s.get("id", i))
-                first.append(max(0, len(pts) - 1))
-                pts += p
-            dense, u = _dense(pts)
-            own = np.searchsorted(np.array(first), u, "right") - 1
-        for i, s in enumerate(segments):
-            n = len(s["control_points"])
-            if chain:
-                xyz = dense[own == i]
-                uu = np.linspace(0, n - 1, len(xyz))
-            else:
-                xyz, uu = _dense(s["control_points"], s)
-                if last is not None:
-                    gap = float(np.linalg.norm(xyz[0] - last))
-                    if gap > 0.05:
-                        self.warnings.append("position gap %.3f m before segment %s" % (gap, s.get("id", i)))
-                    xyz, uu = xyz[1:], uu[1:]
-            last = xyz[-1]
-            parts.append((xyz, _profile(_first(s, "bank_rad", "bank"), uu, n, 0.0) * bank_sign,
-                          _profile(_first(s, "speed_limit_mps", "speed_limit"), uu, n, 22.0),
-                          _profile(_first(s, "lane_width_profile_m", "lane_width_m", "lane_widths", "lane_width"), uu, n, 3.5),
-                          np.full(len(xyz), i)))
-        xyz, bank, limit, lane, seg = (np.concatenate([p[k] for p in parts]) for k in range(5))
-        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(xyz[:, :2], axis=0), axis=1))])
-        keep = np.concatenate([[True], np.diff(d) > 1e-9])
-        d, xyz, bank, limit, lane, seg = (a[keep] for a in (d, xyz, bank, limit, lane, seg))
-        self.length = float(d[-1])
-        self.station = np.arange(0, self.length, DS)
-        f = lambda a: np.interp(self.station, d, a)
-        self.cx, self.cy, self.cz = f(xyz[:, 0]), f(xyz[:, 1]), gauss(f(xyz[:, 2]), 1 / DS)
-        self.bank, self.limit, self.lane = gauss(f(bank), 3 / DS), f(limit), gauss(f(lane), 5 / DS)
-        for i, s in enumerate(segments):
-            w = d[seg == i]
-            if len(w):
-                self.segment_spans.append({"id": s.get("id", str(i)), "station0": float(w[0]), "station1": float(w[-1])})
-        self.ctheta = np.unwrap(np.arctan2(-np.gradient(self.cx), np.gradient(self.cy)))
-        side = 1.0 if traffic_side == "right" else -1.0
-        base = side * self.lane / 2 if ego_offset is None else np.full(len(self.station), float(ego_offset))
-        self.offset, self.changes = self._offsets(base, manoeuvres)
-        self._ego()
-
-    def _offsets(self, base, manoeuvres):
-        off, changes = base.copy(), []
-        for m in sorted((m for m in manoeuvres if m["type"] == "lane_change"), key=lambda m: m["s"]):
-            u = np.clip((self.station - m["s"]) / m["length"], 0, 1)
-            w = u ** 4 * (35 - 84 * u + 70 * u ** 2 - 20 * u ** 3)  # C3 blend: curvature and steering stay smooth
-            before = float(np.interp(m["s"], self.station, off))
-            off = off + (m["to"] - off) * w
-            changes.append(dict(m, s1=m["s"] + m["length"], direction="right" if m["to"] > before else "left"))
-        return off, changes
-
-    def _ego(self):
-        nx, ny = np.cos(self.ctheta), np.sin(self.ctheta)  # right-hand normal
-        x, y = self.cx + nx * self.offset, self.cy + ny * self.offset
-        z = self.cz - self.offset * np.tan(self.bank)
-        step = np.diff(x) * -np.sin(self.ctheta[:-1]) + np.diff(y) * np.cos(self.ctheta[:-1])
-        if np.any(step < DS * 0.2):
-            raise ValueError("ego offset folds the path: bend radius is smaller than the lane offset")
-        s = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
-        self.s = np.arange(0, s[-1], DS)
-        f = lambda a: np.interp(self.s, s, a)
-        # A 1 m Gaussian removes resampling noise, far below the wheelbase scale.
-        self.x, self.y, self.z = gauss(f(x), 1 / DS), gauss(f(y), 1 / DS), gauss(f(z), 1 / DS)
-        self.st = f(self.station)
-        self.yaw = np.unwrap(np.arctan2(-np.gradient(self.x), np.gradient(self.y)))
-        self.kappa = gauss(np.gradient(self.yaw, DS), 1 / DS)
-        self.grade = np.arctan(np.gradient(self.z, DS))
-        self.ebank, self.elimit, self.eoffset = f(self.bank), f(self.limit), f(self.offset)
-
-    def to_s(self, station):
-        return np.interp(station, self.st, self.s)
-
-    def to_station(self, s):
-        return np.interp(s, self.s, self.st)
-
-    def at(self, name, s):
-        """Any ego array at distance s; positions extrapolate linearly off the ends."""
-        a = getattr(self, name)
-        r = np.interp(s, self.s, a)
-        if name in ("x", "y", "z", "st"):
-            s = np.asarray(s, float)
-            r = r + np.maximum(s - self.s[-1], 0) * (a[-1] - a[-2]) / DS + np.minimum(s - self.s[0], 0) * (a[1] - a[0]) / DS
-        return r
-
-
-def load_route(scn, base):
-    """Resolve a scenario's route block to (segments, traffic side, bank sign)."""
-    r = scn["route"]
-    if "points" in r:
-        seg = {k: v for k, v in r.items() if k != "points"}
-        return [dict(seg, id=r.get("id", "inline"), control_points=r["points"])], r.get("traffic_side", "right"), 1.0
-    with open(os.path.join(base, r["file"])) as f:
-        doc = json.load(f)
-    segs = {s["id"]: s for s in doc["segments"]}
-    # Contract sign (World/TERRAIN_API.md): positive lowers the right side. Some packs document the opposite.
-    text = str(doc.get("sign_conventions", {}).get("bank_rad", "")).lower()
-    flip = any(k in text for k in ("raises the right", "right edge higher", "right side higher"))
-    side = r.get("traffic_side", doc.get("traffic_side", scn.get("traffic_side", "right")))
-    return [segs[i] for i in r["segments"]], side, r.get("bank_sign", -1.0 if flip else 1.0)
+def load_points(spec, base):
+    """Control points from the spec, or chained from a p992.route/1 file: {"file", "segments": [ids]}."""
+    if "points" in spec:
+        return spec["points"]
+    import os
+    with open(os.path.join(base, spec["file"])) as f:
+        segs = {s["id"]: s for s in json.load(f)["segments"]}
+    pts = []
+    for i in spec["segments"]:
+        p = segs[i]["control_points"]
+        if pts and math.dist(pts[-1], p[0]) > 0.05:
+            raise ValueError("gap before segment " + i)
+        pts += p[1:] if pts else p
+    return pts

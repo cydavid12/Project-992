@@ -49,12 +49,15 @@
     "wing_max": 0.30, "wing_speed": [14.0, 30.0], "wing_rate": 0.35, "wing_airbrake": 0.15,
     "wiper_max": 1.65
   },
+  "tunnel": {"speed": 22.2, "clip_seconds": 6.0, "slot_seconds": 8640, "transit_seconds": 12, "settle": 3.0},
+  "render": {"fps": 30, "stride": 2, "shutter": 1.0, "spoke_symmetry": 7},
   "camera": {
-    "hfov_deg": 55.0, "aspect": [2560, 1664],
-    "height": [1.15, 1.45], "width_target": 0.29, "width_limits": [0.22, 0.35],
-    "width_soft_max": 0.335, "width_soft_min": 0.225,
-    "tyre_band": [0.80, 0.86], "horizon_target": 0.48,
-    "yaw_sigma": [4.0, 14.0], "look_ahead": 15.0, "look_max_deg": 2.0,
-    "float_max": 0.3, "distance_window": 60.0
-  }
+    "hfov_deg": 55.0, "aspect": [2560, 1664], "shift_y": 0.022,
+    "distance": 6.75, "height": 1.38, "width_limits": [0.22, 0.35], "tyre_band": [0.80, 0.86],
+    "drift": 0.02, "heading_lag": 0.36, "slow_lag": 0.9, "accel_stretch": 0.05,
+    "float_gain": 0.06, "float_max": 0.3, "look_ahead": 15.0, "look_gain": 0.35, "look_max_deg": 2.0
+  },
+  "silhouette_note": "[y, half width, z] of the built car's widest points, measured from the draft body, aero and wheels",
+  "silhouette": [[-0.951, 0.828, 1.226], [-0.699, 0.845, 1.130], [-0.551, 0.923, 0.282], [-0.396, 0.945, 0.558],
+    [0.008, 0.949, 0.037], [0.544, 0.932, 0.125], [1.264, 0.914, 0.125], [2.091, 0.948, 0.523], [2.850, 0.950, 0.167], [3.253, 0.745, 0.181]]
 }

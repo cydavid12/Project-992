@@ -101,3 +101,9 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 17:40 UTC
 - w11 Swift core done (18 unit tests pass on Linux, re-run by the coordinator). Open for others: write the manifest schema 2 from Sources/P992Core/API.md into Shared/schema; update Tools/pack_common.py from version 1; tunnel halves are 6 s, so `arrival` must end on the loop's 12 s frame; verify checksums at import; `p992-import` target has no sources, so the package's Mac target does not build.
 - Running: Tokyo pass 2, w23 roads/tunnels, w30 motion. Car finals rendering to scratch finals2/. Next: w12 Mac app/audio (fix the items above).
+
+## 17:56 UTC
+- finals2/front34 accepted: headlamps, wheels, cabin and intake read well. Low priority: front fender louvre is still a plain slab, not separate blades (not visible from the chase camera). rear34 and side still rendering.
+- w30 motion done as code. Loops render 900-1048 of 1800 frames.
+- DECISION: departure and arrival clips are 12 s each (6 s open road + 6 s in tunnel), not 6 s, so loop frame 0 never has to be inside a tunnel. The w12 worker changes the core. THEN Motion/ and World/ROAD_API.md must follow: 200 m mouth-to-join becomes about 130 m. Total to render: about 12,600-14,000 frames (28-31 h at the unproven 8 s/frame).
+- Running: Tokyo pass 2, w23 roads/tunnels, w12 Mac app/audio.

@@ -334,7 +334,7 @@ def _worldbox():
     return g
 
 
-def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.), grime=.5, streak=.5, wet=None, layer=None, coat=0., agg=0., panel=None, storey=False):
+def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.), grime=.5, streak=.5, wet=None, layer=None, coat=0., agg=0., panel=None, storey=False, runs=9.):
     """Scanned texture set in world space with procedural dirt. rough=(add, mul); layer=(tex, size, threshold).
     panel=(width, height, tone spread): cast or replaced panels with dark joints. storey: soot and drips under each floor course."""
     m, k, bs = new_mat(name)
@@ -363,7 +363,7 @@ def pbr(name, tex, size, tint=(1, 1, 1), sat=1., gain=1., nrm=1., rough=(0., 1.)
     if storey:
         z = k.n("ShaderNodeSeparateXYZ", i0=pos).outputs[2]
         fl = k.math("FRACT", k.math("DIVIDE", k.math("SUBTRACT", z, .72), 3.05))      # 1 just under a floor course
-        thin = k.noise(k.vm("MULTIPLY", pos, (9., 9., .12)), 1., 4., .62)
+        thin = k.noise(k.vm("MULTIPLY", pos, (runs, runs, .12)), 1., 4., .62)
         drip = k.math("MULTIPLY", k.ramp(fl, .25, .98), k.ramp(thin, .42, .66))
         foot = k.math("MULTIPLY", k.ramp(z, .15, 1.5, .9, 0.), k.ramp(k.noise(pos, 2.4, 5., .7), .3, .6))
         dirt = k.math("MAXIMUM", dirt, k.math("MAXIMUM", k.math("MULTIPLY", drip, .8), foot))
@@ -582,7 +582,8 @@ LIB = {
     "TK_ConcreteDark": lambda n: _T(n, "concrete_wall_006", 2.6, sat=.4, gain=1.0, grime=1., streak=1., panel=(3., 1.5, .3)),
     "TK_Brick": lambda n: _T(n, "red_brick_03", 1.5, sat=.85, gain=.75, nrm=1.4, grime=1., streak=.6),
     "TK_Brick2": lambda n: _T(n, "factory_brick", 1.7, sat=.7, gain=.6, nrm=1.3, grime=.9, streak=.55),
-    "TK_TunnelTile": lambda n: _T(n, "long_white_tiles", 1.3, sat=.6, gain=.7, rough=(-.12, .7), grime=1.2, streak=1., wet="tile", coat=.3, panel=(1.95, 1.3, .38)),
+    "TK_TunnelTile": lambda n: _T(n, "long_white_tiles", 1.3, sat=.6, gain=.55, rough=(-.12, .7), grime=1.4, streak=1., wet="tile", coat=.3, panel=(1.95, 1.3, .38)),
+    "TK_PortalTile": lambda n: _T(n, "long_white_tiles", 1.3, sat=.6, gain=.62, grime=1.3, streak=1., panel=(1.95, 1.3, .4), storey=True, runs=3.2),
     "TK_W_tilegrey": lambda n: _T(n, "rectangular_facade_tiles", 1.6, sat=.6, gain=2.0, grime=1., streak=.9, panel=(2.0, 3.05, .3), storey=True),
     "TK_W_tilebrown": lambda n: _T(n, "rectangular_facade_tiles_02", 1.9, sat=.8, gain=1.6, grime=1., streak=.85, panel=(1.9, 3.05, .32), storey=True),
     "TK_W_mosaic": lambda n: _T(n, "rounded_square_tiled_wall", 1.5, tint=(1, .97, .92), sat=.6, gain=1.35, grime=1., streak=.9, panel=(2.0, 3.05, .28), storey=True),
@@ -592,7 +593,7 @@ LIB = {
     "TK_W_sheet": lambda n: _T(n, "box_profile_metal_sheet", 2., tint=(.8, 1., 1.), sat=.12, gain=1.6, grime=.8, streak=.5),
     "TK_Shutter": lambda n: _T(n, "painted_metal_shutter", 1.6, sat=.5, gain=.7, grime=.9, streak=.65),
     # metal, plastic, cloth
-    "TK_Girder": lambda n: _P(n, (.075, .12, .115), .42, grime=.75, bump=.002),
+    "TK_Girder": lambda n: _P(n, (.075, .12, .115), .42, grime=1., bump=.002),
     "TK_Alu": lambda n: _P(n, (.42, .42, .41), .38, .85, grime=.45),
     "TK_AluDark": lambda n: _P(n, (.05, .045, .04), .4, .5, grime=.35),
     "TK_Galv": lambda n: _P(n, (.30, .31, .32), .5, .8, grime=.7, worn=.6),

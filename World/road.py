@@ -107,6 +107,7 @@ class Segment:
         self.marks = first(d, "marks", default=[])
         self.studs = first(d, "studs")
         self.posts = first(d, "posts")
+        self.loop = bool(first(d, "loop", default=False))
         self.barriers = [dict(b) for b in first(d, "barriers", default=[])]
         self.bridges = [dict(b) for b in first(d, "bridges", default=[])]
         self.tunnels = [dict(t) for t in first(d, "tunnels", default=[])]
@@ -330,6 +331,8 @@ def _end_slope(info, p, at_end):
 
 
 class Centreline:
+    loop = False
+
     def __init__(self, cp, entry=None, exit=None):
         cp = np.asarray(cp, float)
         t = np.r_[0, np.cumsum(np.hypot(*np.diff(cp[:, :2], axis=0).T))]
@@ -365,8 +368,32 @@ class Centreline:
         self.d3 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
         self.cp_s = np.interp(t, q, S)
 
+    def make_loop(self):
+        """Stations wrap: s and s + length are the same place, moved by the rigid step from start to end."""
+        self.loop = True
+        self.turn = float(self.yaw[-1] - self.yaw[0])
+        q = round(self.turn / (2 * np.pi)) * 2 * np.pi      # snap a rounding residue so tiles stay parallel
+        self.turn = q if abs(self.turn - q) < 1e-6 else self.turn
+        self.step = self.p[-1] - self._rot(self.p[0], 1)
+
+    def _rot(self, v, k):
+        a = np.asarray(k, float) * self.turn
+        c, s = np.cos(a), np.sin(a)
+        return np.stack([v[..., 0] * c - v[..., 1] * s, v[..., 0] * s + v[..., 1] * c, v[..., 2] + 0 * c], -1)
+
+    def _tile(self, s):
+        return np.floor(np.asarray(s, float) / self.length)
+
+    def matrix(self, k):
+        """4x4 that moves tile 0 of a loop to tile k."""
+        M = np.eye(4)
+        c, s = math.cos(self.turn), math.sin(self.turn)
+        M[:2, :2], M[:3, 3] = [[c, -s], [s, c]], self.step
+        return np.linalg.matrix_power(M if k >= 0 else np.linalg.inv(M), abs(int(k)))
+
     def _i(self, s):
-        s = np.clip(np.asarray(s, float), 0, self.length)
+        s = np.asarray(s, float)
+        s = np.clip(s - self._tile(s) * self.length if self.loop else s, 0, self.length)
         i = np.minimum((s / self.ds).astype(int), len(self.s) - 2)
         return i, s / self.ds - i
 
@@ -374,13 +401,27 @@ class Centreline:
         i, x = self._i(s)
         if np.ndim(table) > 1:
             x = x[..., None]
-        return table[i] * (1 - x) + table[i + 1] * x
+        v = table[i] * (1 - x) + table[i + 1] * x
+        if self.loop and table is self.t:
+            v = self._rot(v, self._tile(s))
+        elif self.loop and table is self.yaw:
+            v = v + self._tile(s) * self.turn
+        return v
 
     def pos(self, s):
         i, x = self._i(s)
         x, h = x[..., None], self.ds
-        return (self.p[i] * (1 + 2 * x) * (1 - x) ** 2 + self.t[i] * h * x * (1 - x) ** 2
-                + self.p[i + 1] * x * x * (3 - 2 * x) + self.t[i + 1] * h * x * x * (x - 1))
+        v = (self.p[i] * (1 + 2 * x) * (1 - x) ** 2 + self.t[i] * h * x * (1 - x) ** 2
+             + self.p[i + 1] * x * x * (3 - 2 * x) + self.t[i + 1] * h * x * x * (x - 1))
+        k = self._tile(s) if self.loop else np.zeros(1)
+        if np.any(k):
+            out = np.array(v)
+            for n in np.unique(k):
+                if n:
+                    M, m = self.matrix(n), np.broadcast_to(k == n, v.shape[:-1])
+                    out[m] = v[m] @ M[:3, :3].T + M[:3, 3]
+            v = out
+        return v
 
 
 # ------------------------------------------------------------------ surface
@@ -390,6 +431,8 @@ class Surface:
         self.c = c = Centreline(seg.cp, seg.entry, seg.exit)
         self.length = L = c.length
         S = c.s
+        if seg.loop:
+            c.make_loop()
         for t in seg.tunnels:
             t["s0"], t["s1"] = float(np.clip(t.get("s0", 0), 0, L)), float(np.clip(t.get("s1", L), 0, L))
             role = t.setdefault("role", "internal")
@@ -420,7 +463,9 @@ class Surface:
         lam = np.geomspace(2.6, 15, 7)
         self._und = [(2 * np.pi / l, rng.uniform(-.35, .35), rng.uniform(0, 6.28), .0008 * seg.roughness * (l / 6) ** .6)
                      for l in lam]
-        self.und_fade = smooth(np.minimum(S, L - S) / 6) * (1 - self.link)
+        if seg.loop:                                        # whole waves per lap, so no fade is needed
+            self._und = [(2 * np.pi * max(1, round(k * L / (2 * np.pi))) / L, q, p, a) for k, q, p, a in self._und]
+        self.und_fade = (np.ones_like(S) if seg.loop else smooth(np.minimum(S, L - S) / 6)) * (1 - self.link)
         self._low_points(S)
         self._patches(rng)
         self._coarse = np.arange(0, len(S), max(1, int(2 / c.ds)))
@@ -435,7 +480,13 @@ class Surface:
             b = -np.clip(v * v * c.kappa / G * 0.45, -.08, .08)
             k = max(3, int(12 / c.ds) | 1)                  # soften transitions
             ker = np.hanning(k + 2)[1:-1]
-            b = np.convolve(np.pad(b, k // 2, mode="edge"), ker / ker.sum(), "valid")
+            if seg.loop:
+                b[0] = b[-1] = (b[0] + b[-1]) / 2
+            pad = np.r_[b[-k // 2:-1], b, b[1:k // 2 + 1]] if seg.loop else np.pad(b, k // 2, mode="edge")
+            b = np.convolve(pad, ker / ker.sum(), "valid")
+            if seg.loop:
+                self.bank_t = b * (1 - self.link)
+                return
             a0, a1 = smooth(S / 30), smooth((L - S) / 30)
             b = b * a0 * a1 + e0 * (1 - a0) + e1 * (1 - a1)
         else:
@@ -532,9 +583,11 @@ class Surface:
         sag = (g[:-1] < 0) & (g[1:] >= 0)
         self.sags = S[1:][sag]
         flat = np.exp(-(g / .012) ** 2)
+        seg_loop = self.seg.loop
         near = np.zeros_like(S)
         for q in self.sags:
-            near = np.maximum(near, np.exp(-((S - q) / 14) ** 2))
+            d = np.abs(S - q)
+            near = np.maximum(near, np.exp(-((np.minimum(d, self.length - d) if seg_loop else d) / 14) ** 2))
         dry = 1 - .85 * self.tunnel_w
         self.wet_t = np.clip(.25 + .35 * flat + .6 * near, 0, 1) * dry
 
@@ -607,6 +660,8 @@ class Surface:
 
     def patch_step(self, s, u, ramp=0.0):
         z = np.zeros(np.broadcast(s, u).shape)
+        if self.seg.loop:
+            s = s - np.floor(np.asarray(s, float) / self.length) * self.length
         for p in self.patches:
             d = np.minimum(np.minimum(s - p["s0"], p["s1"] - s), np.minimum(u - p["u0"], p["u1"] - u))
             z = np.maximum(z, (smooth((d + ramp) / (2 * ramp)) if ramp else (d >= 0)) * PATCH_H)
@@ -653,10 +708,20 @@ class Surface:
         x, y, z = self.plan(s, u)
         return np.stack([x, y, z + self.rel_height(s, u, patches) + dz], -1)
 
+    def lim(self, s):
+        """Stations that may be evaluated: clamped to the segment, or free on a loop."""
+        return s if self.seg.loop else np.clip(s, 0, self.length)
+
+    def period(self, want, a=0.0, b=None):
+        """Spacing close to `want` that fits the lap a whole number of times when [a, b] is the full loop."""
+        b = self.length if b is None else b
+        if self.seg.loop and a <= 1e-6 and b >= self.length - 1e-6:
+            return self.length / max(1, round(self.length / want))
+        return want
+
     def normal_su(self, s, u, patches=True, es=.05, eu=.004):
         s, u = np.broadcast_arrays(np.asarray(s, float), np.asarray(u, float))
-        L = self.length
-        a = self.point(np.minimum(s + es, L), u, 0, patches) - self.point(np.maximum(s - es, 0), u, 0, patches)
+        a = self.point(self.lim(s + es), u, 0, patches) - self.point(self.lim(s - es), u, 0, patches)
         b = self.point(s, u + eu, 0, patches) - self.point(s, u - eu, 0, patches)
         n = np.cross(b, a)
         return n / np.linalg.norm(n, axis=-1, keepdims=True)
@@ -684,7 +749,7 @@ class Surface:
             dx, dy = P[:, 0] - p[:, 0], P[:, 1] - p[:, 1]
             along, u = dx * tx + dy * ty, dx * ty - dy * tx
             step = along / np.maximum(1 + self.c.lerp(self.c.kappa, s) * u, .3)
-            s = np.clip(s + np.clip(step, -4, 4), 0, self.length)
+            s = self.lim(s + np.clip(step, -4, 4))
             if np.abs(step).max() < 1e-7:
                 break
         p, t = self.c.pos(s), self.c.lerp(self.c.t, s)
@@ -741,7 +806,8 @@ class Surface:
                     kappa=lat(self.c.kappa, s), grade=lat(self.c.grade, s), bank=lat(self.bank_t, s))
 
     def dist(self, s):
-        return np.interp(s, self.c.s, self.c.d3)
+        k = np.floor(np.asarray(s, float) / self.length) if self.seg.loop else 0.0
+        return np.interp(s - k * self.length, self.c.s, self.c.d3) + k * self.c.d3[-1]
 
     def s_at_dist(self, d):
         return np.interp(d, self.c.d3, self.c.s)
@@ -761,8 +827,8 @@ class Surface:
         s = np.asarray(s, float)
         q = lane_id or self.seg.ego
         u = self.lane_center(q, s)
-        e = np.minimum(s + .5, self.length) - np.maximum(s - .5, 0)
-        du = (self.lane_center(q, np.minimum(s + .5, self.length)) - self.lane_center(q, np.maximum(s - .5, 0))) / e
+        s0, s1 = self.lim(s - .5), self.lim(s + .5)
+        du = (self.lane_center(q, s1) - self.lane_center(q, s0)) / (s1 - s0)
         k = 1 + self.c.lerp(self.c.kappa, s) * u
         yaw = self.c.lerp(self.c.yaw, s) - np.arctan2(du, k)
         n = self.normal_su(s, u)
@@ -821,6 +887,30 @@ def validate(surf):
                 out.append(f"{seg.id}: {kind} {b} has no length")
     if not np.isfinite(w).all():
         out.append(f"{seg.id}: nonfinite width")
+    return out + (check_loop(surf) if seg.loop else [])
+
+
+def check_loop(surf):
+    """Reasons why the end of a loop segment would not line up with its start."""
+    c, out, sid = surf.c, [], surf.seg.id
+    full = 2 * math.pi
+    if abs(c.turn - round(c.turn / full) * full) > 1e-3:
+        out.append(f"{sid}: loop turns {math.degrees(c.turn):.2f} deg in total; sun and sky will jump unless it is 0 or 360")
+    if abs(c.step[2]) > .01 and abs(c.turn) < 1e-3:
+        out.append(f"warning: {sid}: loop climbs {c.step[2]:.2f} m per lap; scenery and horizon must move with it")
+    for n, t, tol in (("grade", c.grade, .001), ("curvature", c.kappa, 5e-4), ("bank", surf.bank_t, 1e-3)):
+        if abs(t[-1] - t[0]) > tol:
+            out.append(f"{sid}: loop {n} step {t[-1] - t[0]:.5f}")
+    tabs = [q[k] for q in surf.strips for k in "LR"] + [x for q in surf.side_t.values() for x in [*q["cum"], q["kerb_h"]]]
+    e = max(abs(float(t[-1] - t[0])) for t in tabs)
+    if e > 1e-3:
+        out.append(f"{sid}: loop cross-section step {e:.3f} m")
+    if surf.link.max() > 0:
+        out.append(f"{sid}: a loop cannot contain a link tunnel")
+    for kind, items in (("tunnel", surf.seg.tunnels), ("bridge", surf.seg.bridges)):
+        for q in items:
+            if (q["s0"] < 14) != (q["s1"] > surf.length - 14):
+                out.append(f"{sid}: {kind} touches one end of the loop; keep 14 m clear or cover the whole lap")
     return out
 
 
@@ -828,7 +918,9 @@ def check_join(a, b, tol=0.02):
     """Problems where Surface a ends and Surface b begins (same coordinate frame)."""
     out = []
     fa, fb = a.frame(a.length), b.frame(0.0)
-    d = np.linalg.norm(a.c.p[-1] - b.c.p[0])
+    shared = a.link[-1] > .99 and b.link[0] > .99          # link tunnels meet on the ego line, whatever the lane count
+    pa, pb = (a.ego_pose(a.length)["pos"], b.ego_pose(0.0)["pos"]) if shared else (a.c.p[-1], b.c.p[0])
+    d = np.linalg.norm(pa - pb)
     if d > tol:
         out.append(f"position gap {d:.3f} m")
     dy = (float(fa["yaw"]) - float(fb["yaw"]) + math.pi) % (2 * math.pi) - math.pi
@@ -837,7 +929,9 @@ def check_join(a, b, tol=0.02):
     for k, t in (("grade", .002), ("kappa", .001), ("bank", .002)):
         if abs(float(fa[k]) - float(fb[k])) > t:
             out.append(f"{k} step {float(fa[k]) - float(fb[k]):.4f}")
-    if len(a.strips) == len(b.strips):
+    if shared:
+        pass                                                # both sides are the LINK section by construction
+    elif len(a.strips) == len(b.strips):
         e = max(max(abs(p[k][-1] - q[k][0]) for k in "LR") for p, q in zip(a.strips, b.strips))
         if e > tol:
             out.append(f"lane edge step {e:.3f} m")

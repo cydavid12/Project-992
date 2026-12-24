@@ -326,7 +326,7 @@ def tunnel(coll):
         for i in range(len(S) - 1):
             p, q = S[i], S[i + 1]
             o = lambda t, k: (cx + (t[0] - cx) * k, z + (cz + (t[1] - cz) * k if t[1] > 3. else t[1]))
-            P, Q, P2, Q2 = o(p, .972), o(q, .972), o(p, 1.), o(q, 1.)
+            P, Q, P2, Q2 = o(p, .94), o(q, .94), o(p, 1.), o(q, 1.)
             V = [(P2[0], y - .16, P2[1]), (Q2[0], y - .16, Q2[1]), (Q[0], y - .13, Q[1]), (P[0], y - .13, P[1]),
                  (P2[0], y + .16, P2[1]), (Q2[0], y + .16, Q2[1]), (Q[0], y + .13, Q[1]), (P[0], y + .13, P[1])]
             b.add(V, [(3, 2, 1, 0), (7, 6, 2, 3), (4, 5, 6, 7)], "TK_ConcreteDark")
@@ -374,9 +374,9 @@ def portal(coll, S):
         else:
             f = lambda x: lo + (hi - lo) * (x - pts[1][0]) / (pts[-2][0] - pts[1][0])
             V = [(p[0], y, p[1]), (q[0], y, q[1]), (f(q[0]), y, top), (f(p[0]), y, top)]
-        b.quad(*V, "TK_TunnelTile")
-    b.add([(lo, y, pts[1][1]), (pts[1][0], y, pts[1][1]), (lo, y, top)], [(0, 1, 2)], "TK_TunnelTile")
-    b.add([(pts[-2][0], y, pts[-2][1]), (hi, y, pts[-2][1]), (hi, y, top)], [(0, 1, 2)], "TK_TunnelTile")
+        b.quad(*V, "TK_PortalTile")
+    b.add([(lo, y, pts[1][1]), (pts[1][0], y, pts[1][1]), (lo, y, top)], [(0, 1, 2)], "TK_PortalTile")
+    b.add([(pts[-2][0], y, pts[-2][1]), (hi, y, pts[-2][1]), (hi, y, top)], [(0, 1, 2)], "TK_PortalTile")
     cx, cz = 1.75, z0 + 4.0
     for i in range(1, len(pts) - 2):  # cast concrete collar gives the mouth thickness
         p, q = pts[i], pts[i + 1]

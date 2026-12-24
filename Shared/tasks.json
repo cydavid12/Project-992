@@ -180,7 +180,7 @@
    "files": "MacApp Audio",
    "acceptance": "Complete sources; honestly marked uncompiled here",
    "owner": "a09dccdec3618ab72",
-   "status": "paused",
+   "status": "running",
    "evidence": ""
   },
   {
@@ -268,8 +268,8 @@
    "files": "Motion",
    "acceptance": "Jerk-limited; framing 22-35%; Blender applier works",
    "owner": "a77ae1e4598f7ed6c",
-   "status": "running",
-   "evidence": ""
+   "status": "review",
+   "evidence": "Motion/check.py exits 0 on two invented routes; full car, blur and interpolation untested"
   },
   {
    "id": "w31",

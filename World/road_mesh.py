@@ -243,6 +243,7 @@ def drain_list(surf):
     sp = surf.seg.drain_spacing
     if sp <= 0:
         return out
+    sp = surf.period(sp)
     pos = list(np.arange(sp * .5, L - 1, sp)) + [s for s in surf.sags if 2 < s < L - 2]
     for t in surf.seg.tunnels:
         if t["role"] != "internal":
@@ -268,6 +269,20 @@ def joint_list(surf):
 
 
 GRATE, JOINT = .50, .06
+
+
+def surface_attrs(surf, s, u):
+    """Vertex attributes read by the road materials. seam = distance to the nearest paving joint (lane edge)."""
+    s, u = np.broadcast_arrays(np.asarray(s, float), np.asarray(u, float))
+    at = surf.attributes(s, u)
+    at["cover"], at["link"] = surf.c.lerp(surf.tunnel_w, s), surf.c.lerp(surf.link, s)
+    seam = np.full(s.shape, 9.0)
+    for q in surf.strips[1:]:
+        l, r = surf.c.lerp(q["L"], s), surf.c.lerp(q["R"], s)   # sits on the first mesh column inside the lane
+        n = max(3, math.ceil(float((q["R"] - q["L"]).max()) / (.25 if q["kind"] == "lane" else .8)))
+        seam = np.minimum(seam, np.abs(u - l - (r - l) / n))
+    at["seam"] = seam
+    return at
 
 
 def road_chunk(surf, a, b, lod=0):
@@ -296,10 +311,12 @@ def road_chunk(surf, a, b, lod=0):
     hard = surf.bridge_mask(mid) | surf.tunnel_mask(mid)    # no soil on decks or in bores
     mats = np.array([mats] * len(mid), object)
     mats[np.ix_(hard, [j for j, z in enumerate(zone) if z == "verge"])] = "Path"
+    if base == "Concrete":                                  # the shared tunnel section is always asphalt
+        mats[(surf.c.lerp(surf.link, mid) > .02)[:, None] & (mats == "Concrete")] = "AsphaltDark"
     m = Mesh()
     N = surf.normal_su(S[:, None], U, patches=False)
     D = surf.dist(S)
-    m.grid(g.P, np.stack([U, np.broadcast_to(D[:, None], U.shape)], -1), mats, surf.attributes(S[:, None], U), N, mask)
+    m.grid(g.P, np.stack([U, np.broadcast_to(D[:, None], U.shape)], -1), mats, surface_attrs(surf, S[:, None], U), N, mask)
     for j, sg in ((0, -1), (-1, 1)):                        # hidden skirt into the terrain
         e = g.P[:, j]
         o = surf.point(S, U[:, j] + sg * SKIRT[0], patches=False)
@@ -389,7 +406,7 @@ def patches(surf, g, m):
         edge = (ms[:, None] - p["s0"] < seal) | (p["s1"] - ms[:, None] < seal) | (mu - p["u0"] < seal) | (p["u1"] - mu < seal)
         D = surf.dist(S)
         uv = np.stack(np.broadcast_arrays(U[None], D[:, None]), -1)
-        at = surf.attributes(S[:, None], U[None])
+        at = surface_attrs(surf, S[:, None], U[None])
         names = np.where(edge, "Bitumen", "PatchAsphalt")
         m.grid(P, uv, names, at)
         _skirts(m, P, uv, "Bitumen", PATCH_H + .004, a == p["s0"], b == p["s1"])
@@ -472,7 +489,7 @@ def stripe(surf, g, m, u_of, width, mat, runs, dash=0, gap=0, origin=0.0, holes=
                     UU = u_of(S)[:, None] + x
                     P = np.stack([g.pts(s, u, PAINT_H + (PATCH_H if on else 0)) for s, u in zip(S, UU)])
                     uv = np.stack([UU, np.broadcast_to(surf.dist(S)[:, None], UU.shape)], -1)
-                    m.grid(P, uv, mat, dict(paint_wear=_wear_paint(surf, S[:, None], UU)))
+                    m.grid(P, uv, mat, dict(surface_attrs(surf, S[:, None], UU), paint_wear=_wear_paint(surf, S[:, None], UU)))
                     _skirts(m, P, uv, mat, PAINT_H + (PATCH_H if on else 0) + .001)
 
 
@@ -519,7 +536,7 @@ def polygon(surf, g, m, pts, mat, holes=()):
             q = np.array(q)
             V = np.stack([g.pts(p[0], [p[1]], dz)[0] for p in q])
             m.add(V, np.stack([q[:, 1], surf.dist(q[:, 0])], -1), np.arange(len(q))[None], mat,
-                  dict(paint_wear=_wear_paint(surf, q[:, 0], q[:, 1])))
+                  dict(surface_attrs(surf, q[:, 0], q[:, 1]), paint_wear=_wear_paint(surf, q[:, 0], q[:, 1])))
     n = len(P0)                                             # edge thickness
     for i in range(n):
         p, q = P0[i], P0[(i + 1) % n]
@@ -552,6 +569,10 @@ def markings(surf, g, m, holes=()):
     Sg, link = S[sm], surf.link[sm]
     strips = surf.strips
     org = 0.0
+
+    def fit(d, gp):                                         # whole dashes per lap on a loop
+        k = surf.period(d + gp) / (d + gp) if d else 1.0
+        return d * k, gp * k
     if st:
         wd = {i: (q["R"] - q["L"])[sm] for i, q in enumerate(strips)}
         paved = [i for i, q in enumerate(strips)]
@@ -585,10 +606,10 @@ def markings(surf, g, m, holes=()):
             runs = _runs(both, Sg)
             if lf["dir"] * rt["dir"] < 0:
                 for o, w, mat, d, gp in st["centre"]:
-                    stripe(surf, g, m, lambda s, u=u_of, o=o: u(s) + o, w, mat, runs, d, gp, org, holes)
+                    stripe(surf, g, m, lambda s, u=u_of, o=o: u(s) + o, w, mat, runs, *fit(d, gp), org, holes)
             elif st["div"]:
                 w, mat, d, gp = st["div"]
-                stripe(surf, g, m, u_of, w, mat, runs, d, gp, org, holes)
+                stripe(surf, g, m, u_of, w, mat, runs, *fit(d, gp), org, holes)
         # ego lane keeps edge lines in the taper even when its neighbours have closed on it
         e = strips[surf.ego_i]
         sw, smat = STYLES["shared"]["edge"]
@@ -747,7 +768,8 @@ def barrier(surf, b, a0, a1, m, inst, lod=0):
         f = lambda s: .8 * (smooth(1 - (s - B0) / 7) * (B0 > 1) + smooth(1 - (B1 - s) / 7) * (B1 < surf.length - 1))
         S = np.unique(np.r_[S, [x for x in np.r_[B0 + np.arange(0, 8), B1 - np.arange(0, 8)] if s0 < x < s1]])
         drop = f(S)
-    ends = (abs(s0 - B0) < 1e-6, abs(s1 - B1) < 1e-6)
+    lap = surf.seg.loop and B0 <= 1e-6 and B1 >= surf.length - 1e-6
+    ends = (abs(s0 - B0) < 1e-6 and not lap, abs(s1 - B1) < 1e-6 and not lap)
     if "tubes" in sp:
         t = np.linspace(0, -2 * np.pi, 12, endpoint=False)
         for o, z, r in sp["tubes"]:
@@ -755,7 +777,8 @@ def barrier(surf, b, a0, a1, m, inst, lod=0):
     else:
         sweep(surf, S, u_of, sg, sp["prof"], sp["mat"], m, drop, any(ends))
     if sp.get("post"):
-        for s in np.arange(math.ceil((s0 - B0) / sp["pitch"]) * sp["pitch"] + B0, s1, sp["pitch"]):
+        pitch = surf.period(sp["pitch"], B0, B1)
+        for s in np.arange(math.ceil((s0 - B0) / pitch - 1e-9) * pitch + B0, s1 - 1e-6, pitch):
             d = 0.0 if drop is None else float(f(np.array(s)))
             if d < .7:
                 M = at_road(surf, s, float(u_of(np.array(s))), turn=0 if sg > 0 else math.pi, tilt=False)
@@ -772,7 +795,7 @@ def furniture(surf, a, b, inst):
             if l["kind"] != "lane" or r["kind"] != "lane":
                 continue
             st = STYLES.get(seg.style) or STYLES["eu"]
-            per = sum(st["div"][2:]) if st["div"] else 12.0
+            per = surf.period(sum(st["div"][2:]) if st["div"] else 12.0)
             for s in np.arange(math.ceil(a / per) * per - per * .25, b, per):
                 if a <= s < b and surf.c.lerp(surf.link, s) < .3:
                     inst.setdefault("Stud", []).append(at_road(surf, s, float(surf.c.lerp(l["R"], s))))
@@ -788,7 +811,9 @@ def furniture(surf, a, b, inst):
                     inst.setdefault("Stud", []).append(at_road(surf, s, float(surf.c.lerp(tab, s)) + o))
     p = seg.posts
     if p:
-        for s in np.arange(p.get("s0", 0) + p.get("spacing", 50) / 2, p.get("s1", surf.length), p.get("spacing", 50)):
+        P0, P1 = p.get("s0", 0), p.get("s1", surf.length)
+        gap = surf.period(p.get("spacing", 50), P0, P1)
+        for s in np.arange(P0 + gap / 2, P1, gap):
             if a <= s < b and surf.c.lerp(surf.tunnel_w, s) < .01 and not surf.bridge_mask(s):
                 for side, sg in (("left", -1), ("right", 1)):
                     q = surf.side(side, s)
