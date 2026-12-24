@@ -41,7 +41,7 @@ TREES = {
     "spruce": dict(H=16.6, r=0.17, wig=0.012, bark="spruce", stems=1, levels=[
         dict(per_m=7.6, t=(0.035, 0.985), ang=(98, 52), L=2.75, shape="cone", trop=(-0.16, 0.25), wig=0.05, K=9, whorl=5),
         dict(per_m=13.0, t=(0.14, 0.97), ang=(62, 48), L=0.38, trop=-0.75, wig=0.09, K=5, mode="planar", taper_l=0.6, max_l=0.80)],
-        needle=dict(kind="spruce", per_m=(36, 12), size=0.155, droop=0.45)),
+        needle=dict(kind="spruce", per_m=(29, 12), size=0.165, droop=0.45)),
     "larch": dict(H=15.6, r=0.17, wig=0.018, bark="larch", stems=1, levels=[
         dict(per_m=4.6, t=(0.12, 0.985), ang=(96, 55), L=2.7, shape="cone", trop=(0.10, 0.25), wig=0.08, K=8, whorl=0),
         dict(per_m=8.0, t=(0.12, 0.98), ang=(66, 50), L=0.30, trop=-0.7, wig=0.12, K=5, mode="planar", taper_l=0.6, max_l=0.75)],
@@ -58,7 +58,7 @@ TREES = {
     "cypress": dict(H=11.6, r=0.15, wig=0.012, bark="cypress", stems=1, levels=[
         dict(per_m=13.0, t=(0.035, 0.985), ang=(30, 14), L=1.85, shape="column", trop=(0.38, 0.1), wig=0.06, K=7),
         dict(per_m=11.0, t=(0.22, 0.98), ang=(36, 26), L=0.32, trop=0.35, wig=0.10, K=4, taper_l=0.5)],
-        needle=dict(kind="scale", per_m=(17, 10), size=0.20, droop=-0.35)),
+        needle=dict(kind="scale", per_m=(27, 10), size=0.24, droop=-0.35)),
     "stone_pine": dict(H=11.2, r=0.27, wig=0.035, bark="pine", stems=1, levels=[
         dict(per_m=5.6, t=(0.70, 0.99), ang=(62, 34), L=4.9, shape="umbrella", trop=(0.36, 0.3), wig=0.12, K=9),
         dict(per_m=2.4, t=(0.34, 0.98), ang=(52, 40), L=0.40, trop=0.60, wig=0.14, K=6, taper_l=0.45),
@@ -145,7 +145,7 @@ def leaf_shape(kind, lod):
     if kind == "sugi":
         return vm.needles(r, 24, 0.13, 0.042, 2.0) if lod == 0 else vm.needles(r, 8, 0.17, 0.095, 1.9) if lod == 1 else vm.leaf_card(0.30, 0.6)
     if kind == "scale":
-        return vm.needles(r, 22, 0.20, 0.050, 2.4, 0.45) if lod == 0 else vm.needles(r, 7, 0.26, 0.12, 2.2, 0.45) if lod == 1 else vm.leaf_card(0.34, 0.5)
+        return vm.needles(r, 14, 0.20, 0.075, 2.4, 0.5) if lod == 0 else vm.needles(r, 7, 0.26, 0.12, 2.2, 0.45) if lod == 1 else vm.leaf_card(0.34, 0.5)
     if kind == "tuft":
         return vm.needles(r, 16, 0.62, 0.050, 0.5, axis=False, tuft=True) if lod == 0 else vm.needles(r, 6, 0.66, 0.15, 0.5, axis=False, tuft=True) if lod == 1 else vm.leaf_card(0.8, 0.9)
     if kind == "long":
@@ -319,8 +319,9 @@ def _needles(mesh, g, nd, levels, lod, leafy, species):
     tuft = nd["kind"] in ("tuft", "long")
     for li, br in ((1, levels[-2]), (2, levels[-1])) if len(levels) > 2 else ((2, levels[-1]),):
         # Shoots on the parent only toward its tip, where the side twigs get short.
-        dens = nd["per_m"][0] * (0.45 if li == 1 else 1.0)
-        i, k, t = _along(g, br, dens, 0.55 if li == 1 else 0.06)
+        full = nd["kind"] == "spruce"       # its short top branches carry needles along their whole length
+        dens = nd["per_m"][0] * ((0.9 if full else 0.45) if li == 1 else 1.0)
+        i, k, t = _along(g, br, dens, (0.3 if full else 0.55) if li == 1 else 0.06)
         p, tan, r, sway = br.at(i, t)
         side, up = vm.side_up(tan)
         if tuft:
@@ -922,11 +923,11 @@ def scan_shrub(species, variant, lod, state, snow):
     g, mesh = rng_for(species, variant), Mesh()
     if species == "maquis":
         P = len(scans.parts("shrub_02"))
-        n = (11, 8, 9, 6)[variant]
+        n = (20, 15, 17, 12)[variant]
         for i in range(n):
             a, q = vm.GOLDEN * i + g.random(), math.sqrt((i + 0.3) / n)
             size = g.uniform(0.62, 0.95) * (1 - 0.25 * q)
-            r = 0.34 * q
+            r = 0.42 * q
             scans.stamp_part(mesh, "shrub_02", (i + variant) % P, [math.cos(a) * r, math.sin(a) * r, -0.03], g.uniform(0, TAU), size, lod,
                              g.uniform(0.3, 0.75), (0.35 * q * math.cos(a), 0.35 * q * math.sin(a)), i + 20 * variant, 0.06)
     elif species == "herb":

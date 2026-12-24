@@ -11,6 +11,10 @@ enum SystemSignals {
         return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9
     }
 
+    /// Calls back on the main thread when a charger is connected or removed. Nil when macOS offers no source; polling then remains.
+    @MainActor
+    static func observePower(_ body: @escaping @MainActor () -> Void) -> PowerObserver? { PowerObserver(body) }
+
     @MainActor
     static func update(_ c: inout HostConditions) {
         c.systemLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -34,5 +38,29 @@ enum SystemSignals {
             c.batteryFraction = Double(now) / Double(full)
             c.onExternalPower = d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
         }
+    }
+}
+
+@MainActor
+final class PowerObserver {
+    private let body: @MainActor () -> Void
+    private var source: CFRunLoopSource?
+
+    init?(_ body: @escaping @MainActor () -> Void) {
+        self.body = body
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        guard let source = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            let observer = Unmanaged<PowerObserver>.fromOpaque(context).takeUnretainedValue()
+            MainActor.assumeIsolated { observer.body() }
+        }, context)?.takeRetainedValue() else { return nil }
+        self.source = source
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
+    }
+
+    /// Must be called before the last reference goes away.
+    func stop() {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .defaultMode) }
+        source = nil
     }
 }

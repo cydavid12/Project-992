@@ -146,3 +146,49 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 20:10 UTC: FULL SWARM with cloud machines (user: "full swarm ... use that more usage to get it done quicker")
 - One cloud session per location, each on branch loc/<slug>, following Shared/LOCATION_WORKER.md. Batch 1: swiss-alps, norway, iceland, dubai. Batch 2, when the World libraries land: amalfi, miami, new-york, nocturne, elysium.
 - The coordinator merges the branches into main, reviews each hero still, and starts second passes. The plan's five-hour window resets at 22:40 UTC.
+
+## 20:12 UTC
+- Tokyo loop: three stills along the lap look strong with real motion blur (scratch motion/look.png). Moving test: 6 of 33 frames done at 640x416, 16 samples, 183-335 s per frame here while sharing the CPU; memory peak 6.1 GB.
+- Cloud batch 1 started 20:05: swiss-alps, norway, iceland, dubai (sessions titled "Project 992: ...").
+
+## 20:18 UTC DECISION: special features (the user asked; all are wanted)
+- IN THE BASE LOOP, no extra rendering: varied speed (accelerate, coast, brake, stop where it fits), one lane change where the road has lanes (draw it into Motion `points`), and one ordinary secondary event from the brief (train, boat, birds, gondola).
+- EXTRA CLIPS per location, 10-20 s, leaving and rejoining the loop at fixed frames: one "rare" event and one "spirited" acceleration. About 4,500 extra rendered frames for ten places: about 10 h at the unproven 8 s/frame.
+- Core, Mac reactions and menu: worker started 20:18. NEXT: Motion event-clip export and SCENE_API/pipeline support (after the Tokyo loop and pipeline workers hand back); locations add the clips in the second pass.
+- Weather, seasons and holidays need separate footage: start with one main weather per place; variants are optional extra loops later. Rain, light and grade extras in the app only where they look real.
+
+## 20:22 UTC: user wants many cool randomised events (New York web-style hero, supercars, more). Catalogue: Shared/EVENTS.md
+- New "patch" event form: only a rectangle of the loop's frames is re-rendered and overlaid, frame-locked. Sent to the core worker. Pipeline and Motion must support it (border render, same camera and seed).
+- NEXT shared builds: original supercars (four designs) and a flying/swinging figure rig, after the traffic+people worker hands back.
+
+## 20:25 UTC: user: "We need every single thing in the prompt and even more that you come up with"
+- Scope is the full brief plus Shared/EVENTS.md plus extra ideas. All about 65 events are in scope for the build, not half. An auditor is writing Shared/COVERAGE.md (status per requirement, conflicts, work packages). Plan the next workers from it.
+- Footage limits stay (nights, not weeks): conflicts are shown to the user, never hidden.
+- 20:14 UTC: second wave of events added to Shared/EVENTS.md (about 120 in total). Two more cloud sessions: World/supercars* (loc branch lib/supercars) and World/heroes* + World/creatures_fx* (lib/heroes).
+- 20:20 UTC: user asked for occasional crashes. Rule set in Shared/EVENTS.md: other vehicles only, Porsche reacts and is never damaged, no injuries. Supercars session told to add damage and spin states. Session model is now Fable 5.2: commits carry that attribution.
+
+## 20:16 UTC: coverage audit done (Shared/COVERAGE.md): 253 requirements: DONE 32, BUILT 51, PARTIAL 111, MISSING 47, CONFLICT 12
+- Dispatch order as workers hand back: P1 clip formats + pipeline (patch/branch events, wing and wiper channels), P6 core (running), P3 moving things (creatures, small traffic), then locations, P2 car weather (snow/dust/rain carried between places), P4 tunnel destination signs, P5 seasons, P7 app + sound (startup and wake cue), P12 checks + README, P13 Mac proof.
+- P13 needs the user's Mac: remote computer access is not available for this account (checked again 20:15), so the user must run the build and timing commands themselves when the pipeline worker hands back.
+- Local usage this window: 26.5M of the 40M working cap; cloud sessions are not counted. Launch nothing more locally until workers hand back.
+
+## 20:25 UTC: bigger swarm on cloud machines (user: "more swarm")
+- Locations, all nine: swiss-alps norway iceland dubai (20:05), new-york miami amalfi nocturne elysium (20:22). Branches loc/<slug>.
+- Libraries (rules: Shared/LIBRARY_WORKER.md, branches lib/<name>): supercars, heroes (20:13); tunnels (World/tunnel*), carweather (Effects/car_weather*), craft (World/craft*: rail, boats, aircraft), incidents (World/incidents*, World/celebrations*: crashes, fireworks, holidays), sound (Audio/).
+- Merge order when they finish: libraries, then locations. Then second passes with events.
+
+## USAGE RULES 20:32 UTC 2026-12-24 (user: "Dont cap it"). These replace every earlier cap.
+- No self-imposed cap. Only the plan's own limit applies: if it is reached, work pauses and resumes at the reset. Worker counts are limited only by separate files and by each machine's cores and memory. Tools/usage.py still reports the total, for information.
+- 20:36 UTC: user: tunnels must blend into every location. Rule added to Shared/LOCATION_WORKER.md; tunnels session and all nine location sessions told. Tokyo's portal needs the same check.
+- 20:40 UTC: user: cities must be truly photoreal. Checklist added to Shared/LOCATION_WORKER.md ("Cities must be photoreal"); city sessions told. Every city gets a dedicated second pass judged against that list; Tokyo too (blank cream windows, plain shutters, soft beads still open).
+- App extras workflow running (chains, secrets, collection, moon and calendar, sound cues), with an independent review stage. Core, host and tools tests re-run by the coordinator after the events work: pass.
+
+## USAGE RULES 20:45 UTC 2026-12-24 (user: "save usage a little not full swarm"). These replace the 20:32 rules.
+- No hard cap, but run fewer workers: finish what is running, start new ones only for work that blocks the build, at most about 12 at once across cloud and local.
+- PAUSED at 20:45, told to push work in progress and stop: lib/sound, lib/incidents, lib/craft, lib/heroes. Resume them (fresh session on the same branch) after the nine locations have delivered first versions.
+- Still running: nine location sessions, lib/supercars, lib/tunnels, lib/carweather; locally the library workflow (buildings, vegetation, traffic+people, sky, pipeline), Tokyo loop test, app extras workflow.
+- 20:50 UTC: lib/sound merged (fetch branches by name: git fetch origin BRANCH) (88 sounds, measured, never heard). Open: wire extra_layers into the app; the sound session reported MacApp ShowDirector.swift lacks a case for .event (check after the app extras workflow).
+
+## USAGE RULES 20:50 UTC 2026-12-24 (user: full swarm again, maximum quality, get it done). These replace the 20:45 rules.
+- Full swarm, no self-imposed cap; only the plan's limit applies. Limits: separate files per worker, four cores per machine.
+- Resumed in their existing sessions: lib/craft, lib/incidents, lib/heroes. New: lib/checks (validators, final run, README and guides). lib/sound is finished and merged.

@@ -80,7 +80,7 @@ PLAIN = {"Chrome": ((.62, .62, .62), .10, 1, .5), "Chrome2": ((.34, .35, .36), .
          "Skin": ((.36, .19, .12), .5, 0, 0), "Hair": ((.014, .010, .008), .6, 0, 0), "LampBowl": ((.55, .56, .57), .13, 1, 0), "Tarp": ((.06, .065, .06), .7, 0, .8), "Tape": ((.55, .10, .06), .25, .2, .6),
          "Marker": ((.45, .13, .01), .15, 0, .4)}
 # lamp material: channel, unlit colour, lit colour, strength
-GLOW = {"Head": ("head", (.62, .64, .66), (1., .93, .84), 230.), "Head2": ("head", (.60, .62, .64), (1., .93, .84), 60.), "Drl": ("drl", (.55, .56, .57), (.92, .96, 1.), 26.), "Tail": ("tail", (.16, .006, .005), (1., .020, .008), 9.),
+GLOW = {"Head": ("head", (.62, .64, .66), (1., .93, .84), 420.), "Head2": ("head", (.60, .62, .64), (1., .93, .84), 120.), "Drl": ("drl", (.55, .56, .57), (.92, .96, 1.), 26.), "Tail": ("tail", (.16, .006, .005), (1., .020, .008), 9.),
         "Brake": ("brake", (.16, .006, .005), (1., .022, .008), 42.), "TurnL": ("turn_l", (.42, .16, .03), (1., .27, .015), 40.), "TurnR": ("turn_r", (.42, .16, .03), (1., .27, .015), 40.),
         "Reverse": ("reverse", (.5, .5, .5), (1., .96, .9), 22.), "Sign": ("sign", (.72, .66, .48), (1., .80, .46), 3.2), "Interior": ("interior", (.7, .7, .68), (1., .92, .80), 9.), "Beacon": ("beacon", (.55, .20, .01), (1., .34, .01), 60.)}
 
@@ -263,6 +263,10 @@ class Library:
         if kind not in KINDS:
             raise ValueError(f"unknown vehicle kind {kind!r}; known: {sorted(KINDS)}")
         r = np.random.default_rng([int(seed), 5])
+        if paint is None and kind == "taxi_black":
+            paint = flow.PAINTS[str(r.choice(["graphite", "navy", "black"]))]
+        if paint is None and kind == "taxi_white":
+            paint = flow.PAINTS["white"]
         if paint is None:
             m = flow.MIXES[self.region]["paints"]
             paint = flow.PAINTS[flow.FIXED.get(kind) or str(r.choice(list(m), p=np.array(list(m.values())) / sum(m.values())))]
@@ -272,7 +276,7 @@ class Library:
         self.vehicles.append(v)
         return v
 
-    def play(self, units, near=None, wet=0., night=False, beams=0, beam_power=55., lod=None):
+    def play(self, units, near=None, wet=0., night=False, beams=0, beam_power=700., lod=None):
         """Create one vehicle per flow.Unit and return a Playback. near: f(t)->(x,y,z) of the camera, used to choose each LOD
         from the closest approach over the whole loop."""
         return Playback(self, units, near, wet, night, beams, beam_power, lod)
@@ -358,7 +362,7 @@ class Vehicle:
         for o in (self.root, *self.wheels):
             _linear(o)
 
-    def add_beams(self, power=55.):
+    def add_beams(self, power=700.):
         """Two dipped-beam spots (W). Use on the nearest few vehicles only."""
         import bpy
         if self.beams:

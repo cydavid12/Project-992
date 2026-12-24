@@ -73,6 +73,8 @@ def variant(seed, season="autumn", kind=None, umbrella=False):
                           outer=pick(str(c.choice(["dark", "mid", "accent" if kind in ("hiker", "child") else "light"], p=[.55, .27, .18]))),
                           shoe=pick(str(c.choice(["dark", "light"], p=[.72, .28]))), accent=pick("accent"),
                           bag=pick(str(c.choice(["dark", "mid"]))), umb=lin(str(c.choice(UMB)))))
+    if v["colours"]["skin"] in SKIN[3:7] and not age:      # dark complexions keep dark hair
+        v["colours"]["hair"] = HAIR[seed % 3 % 2]
     return v
 
 
