@@ -9,10 +9,10 @@ Dawn (sun 0.8 degrees up, cloudy). Lap 890 m, 60 s.
 
 **Never rendered:** any moving clip, frame interpolation, 2560x1664, the coach at close range.
 
-**Workaround:** a dark veil hides the arrival mouth for its first 2 s, because link tunnels must be straight.
+**Workaround:** a dark veil hides the arrival mouth for its first 2 s.
 
 **Left out:** truss bridge, braided river, waterfall, snow pass, Swiss concrete and snow markers, tunnel signs.
 
 **Shared-library notes:** tuft tint uses Object Info Random, which changes per lap. `terrain_fetch_assets.py` needs Pillow.
 
-`route.json`, `events.json`, `lighting.json` and `generate.py` are older drafts that this scene does not use.
+`route.json`, `events.json`, `lighting.json` and `generate.py` are unused older drafts.
