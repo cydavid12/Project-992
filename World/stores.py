@@ -41,7 +41,7 @@ KELVIN = {2400: (1, .54, .20), 2700: (1, .63, .30), 3000: (1, .70, .40), 3500: (
 class F:
     """A piece of a shop: mesh + instanced goods + lamps + people, in its own frame (front faces -Y, X right, Z up)."""
     def __init__(self, seed=0):
-        self.m, self.items, self.lamps, self.folk, self.extra = Mesh(), {}, [], [], []
+        self.m, self.items, self.lamps, self.folk, self.extra, self.band = Mesh(), {}, [], [], [], None
         self.rng = random.Random(seed)
 
     def __getattr__(self, k):                                             # box, tube, lathe ... straight on the mesh
@@ -139,6 +139,11 @@ class Street:
         kw.setdefault("depth", max(d, 12.0))
         kw.setdefault("ground", "plain")
         kw.setdefault("clutter", False)
+        plinth = {"amalfi": 1.15, "alpine_hotel": 1.15, "chalet": 2.9}.get(style)      # their rubble base belongs at street level: the shop's own wall covers it
+        if plinth and store["f"].band:
+            t = store["top"]
+            store["f"].box(-w / 2 - .01, w / 2 + .01, -.10, .2, t - .02, t + plinth, store["f"].band, .012)
+            store["f"].box(-w / 2 - .02, w / 2 + .02, -.17, .0, t + plinth, t + plinth + .10, C(214, 204, 186, rough=.8, k="out"), .015)
         return kit.add(style, at=(x, y, z + store["top"]), yaw=store["yaw"], **kw)
 
     def world(self, s, p):

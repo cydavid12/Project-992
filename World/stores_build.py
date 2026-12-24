@@ -165,7 +165,9 @@ def _steam(name):
     m, g = BM._mat("ST_" + name)
     a, h, s = g.sep(g.attr("tuv", "GEOMETRY"))
     t = BM._env(g)["frame"] / 1800.0
-    n = g.node("ShaderNodeTexNoise", {"Vector": g.xyz(a * 1.3 + s, (h - t * 48.0) % 64.0 * 1.4, s * 3.0), "Scale": 1.6, "Detail": 5.0, "Roughness": .62}, 0)
+    layer = lambda o: g.node("ShaderNodeTexNoise", {"Vector": g.xyz(a * 1.3 + s, (h - t * 48.0 + o) * 1.4, s * 3.0), "Scale": 1.6, "Detail": 5.0, "Roughness": .62}, 0)
+    t = t % 1.0
+    n = g.lerp(t, layer(0.0), layer(48.0))                                 # fades into its own start, so frame 1800 meets frame 0
     f = g.step(n + (.5 - g.m("ABSOLUTE", a)) * .5, .50, .92) * g.step(h, 0.0, .15) * g.step(h, 1.0, .35) * .42
     b = g.node("ShaderNodeBsdfDiffuse", ((.92, .92, .92, 1),))
     tl = g.node("ShaderNodeBsdfTranslucent", ((.92, .92, .92, 1),))

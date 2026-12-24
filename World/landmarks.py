@@ -462,8 +462,8 @@ def fish_racks(collection=None, at=(0, 0, 0), yaw=0.0, length=24.0, width=9.0, h
     rows = max(2, round(width / 3.0) + 1)
     j = lambda q=.05: r.uniform(-q, q)
     F = Mesh()
-    a = np.array([(0, 0, 0), (.035, .02, -.06), (.06, .035, -.22), (.05, .03, -.42), (.07, .02, -.58), (.0, .0, -.62)])
-    tan = [C(178, 150, 112, rough=.7, k="out"), C(150, 122, 88, rough=.7, k="out"), C(196, 172, 134, rough=.7, k="out")]
+    a = np.array([(0, 0, 0), (.014, .012, -.10), (.030, .026, -.30), (.040, .034, -.46), (.030, .026, -.58), (.012, .008, -.63)])
+    tan = [C(160, 134, 100, rough=.6, k="out"), C(120, 96, 68, rough=.6, k="out"), C(184, 162, 128, rough=.6, k="out"), C(138, 118, 92, rough=.6, k="out")]
     levels = [height - .25 - i * .95 for i in range(4) if height - .25 - i * .95 > 1.7]
     n = max(2, round(length / 3.2) + 1)
     for q in range(rows):
@@ -486,10 +486,10 @@ def fish_racks(collection=None, at=(0, 0, 0), yaw=0.0, length=24.0, width=9.0, h
             m.tube([(x + j(.03), -width / 2 - .3, z + .09), (x + j(.03), width / 2 + .3, z + .09 + j(.02))], .028, pole, 5, False)
             if fish:
                 for k in range(int(width / .30)):
-                    if r.random() < .10:
+                    if r.random() < .16:
                         continue
                     y = -width / 2 + .1 + k * .30 + j(.05)
-                    L, c, tw = r.uniform(.75, 1.15), r.choice(tan), r.uniform(-.5, .5)
+                    L, c, tw = r.uniform(.70, 1.2), r.choice(tan), r.uniform(-1.4, 1.4)
                     for s in (-1, 1):
                         w0 = np.array([math.cos(tw), math.sin(tw)])
                         base = np.array([x + s * .05, y])

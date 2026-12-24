@@ -147,16 +147,24 @@ def main():
     for k, shots in by.items():
         s, cam = setup()
         t0 = time.time()
-        city = STYLE.get(k, "newyork")
+        row = k[4:] if k.startswith("row_") else ""                         # row_CITY: its shops side by side
+        city = row or STYLE.get(k, "newyork")
         st = stores.Street(k, 3)
-        S = st.add(k, (0, 0, 0), 0.0, people=bool(PEOPLE))
-        w = S["size"][0]
+        import stores_places, stores_shops                                  # noqa: E401, F401
+        names = [q for q, c in STYLE.items() if c == row and q not in ("fuel", "metro")][:4] if row else [k]
+        w, S = sum(stores.SIZE[q][0] for q in names), None
+        x0, row_s = -w / 2, []
+        for q in names:
+            row_s.append(st.add(q, (x0 + stores.SIZE[q][0] / 2, 0, 0), 0.0, people=bool(PEOPLE)))
+            x0 += stores.SIZE[q][0]
+        S = row_s[0]
         cam.location = (0, -6, 1.6)
         st.build(s.collection, camera=(0, -6, 1.6), season="summer" if city in ("miami", "dubai", "amalfi") else "winter" if city in ("alps", "norway") else "autumn")
         kit = B.Kit("bg", seed=5, route=[(-60, -8, 0), (60, -8, 0)])
         style, kw = UP[city]
         if k not in ("newsstand", "fuel", "metro"):
-            st.over(kit, style, S, **kw)
+            for i, q in enumerate(row_s):
+                st.over(kit, style, q, seed=i + 1, **kw)
         for q, sd in ((-1, 11), (1, 12)):
             x = q * w / 2
             for i in range(3):
@@ -180,7 +188,7 @@ def main():
         print("BUILT", k, round(time.time() - t0, 1), "s goods", sum(len(v) for v in S["f"].items.values()), "shell tris", S["f"].m.tris(), flush=True)
         for dist, tod in shots:
             if dist == "street":
-                e, t, L = (-w / 2 - 9, -5.2, 1.7), (w * .1, .4, 1.9), 30
+                e, t, L = (-w / 2 - (0 if row else 9), -6.2, 1.7), (w * .1, .4, 1.9), 26 if row else 30
             else:
                 D = float(dist)
                 e, t, L = (-D * .32, -D, 1.55), (.1, 0, 1.75), max(16, min(40, 36 * D * 1.06 / (w + 1.2)))

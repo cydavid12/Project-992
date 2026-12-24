@@ -368,6 +368,7 @@ def cotto(rough=.45):
 
 def arch(f, w, h, head, clear, wall, z0=0.0, x=0.0, depth=.42, trim=None):
     """Thick plastered wall with one round-headed opening of width `clear`."""
+    f.band = wall
     r = clear / 2
     n = 18
     zc = head - r * .55

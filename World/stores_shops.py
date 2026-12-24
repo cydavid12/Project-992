@@ -20,6 +20,7 @@ def room(f, w, d, h, floor, wall, ceil=WHITE, outer=C(120, 116, 110, rough=.8, k
 
 def front(f, w, h, segs, head=2.65, frame=ALU, pier=.28, band=C(210, 208, 200, rough=.5, k="out"), riser=.12, base=None, y=.06, transom=None):
     """Shop front between two piers. segs: [(kind, width)] left to right as shares of the clear width; kind glass, door (hinged), auto (sliding pair), open, wall."""
+    f.band = band
     f.box(-w / 2, w / 2, -.07, .28, head, h + 1.25, band, .012)             # sign band: also hides the footing of the building above
     for s in (-1, 1):
         a, b = sorted((s * w / 2, s * (w / 2 - pier)))
