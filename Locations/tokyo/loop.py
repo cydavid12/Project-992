@@ -22,7 +22,7 @@ P, MID, B0, T = plan.LAP, plan.MID, plan.B0, plan.FRAMES / plan.FPS
 BEHIND, AHEAD_PEOPLE, SMALL = 25., 150., 130.
 DETAIL = ("TK_exterior", "TK_potted", "TK_security", "TK_plastic", "TK_cardboard", "TK_Bike", "TK_trash", "TK_utility", "TK_Vending", "TK_Tactile")
 wrap = lambda t, period: (t + period / 2) % period - period / 2
-SEC_A = dict(street.SEC, lap=P, road=[(-30, 1.), (-12, .5), (32, .2), (62, .5), (MID, 1.)], lines=((-75., 4.7), (25., MID)), median=((-75., 6.5), (25.5, MID)),
+SEC_A = dict(street.SEC, lap=P, flat=None, road=[(-30, 1.), (-12, .5), (32, .2), (62, .5), (MID, 1.)], lines=((-75., 4.7), (25., MID)), median=((-75., 6.5), (25.5, MID)),
              ground=False, ghost=())
 _e = MID - B0      # local start of stretch B: the tunnel centre; local x = plan.EXIT - B0 is the exit portal
 _x, _z = plan.EXIT - B0, P - 75. - B0
@@ -528,8 +528,6 @@ class Lap:
         for s in self.static:
             o, y0, lo, hi, small, was = s
             d = shift(hi)
-            if hi - lo > 100.:                           # long pieces may be needed at both ends: keep them while any part is near
-                d = max(0., d)
             on = lo + d < end and not (small and lo + d - cy > SMALL)
             if was != (d, on):
                 o.location.y, o.hide_render, s[5] = y0 + d, not on, (d, on)

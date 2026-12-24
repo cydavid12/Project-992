@@ -228,13 +228,14 @@ class Terrain:
             up = zr + .15 + hi
             dn = zr - .10 - np.maximum(o - .7 + .4 * soil * jag, 0) * R.fill
             zc = np.maximum(smin(z, up, .8), dn)
-            cutting = smooth(.3, 2.0, z - up); out["cut"] = np.maximum(out["cut"], np.where(o > 1.6, cutting * smooth(1.6, 3.2, o), 0) * ~(tun | bri))
+            under = bri * smooth(36 + 1.5 * R.drop, 10 + R.drop, o)            # 1 below and beside a deck, 0 for hills that merely share its stations
+            cutting = smooth(.3, 2.0, z - up); out["cut"] = np.maximum(out["cut"], np.where(o > 1.6, cutting * smooth(1.6, 3.2, o), 0) * ~tun * (1 - under))
             out["wall"] = np.maximum(out["wall"], np.where((o > 0) & (z - up > 25), 1.0, 0))
             bank = self.snow["depth"] * 1.3 * out["snow"] * np.exp(-((o - 1.5) / .75) ** 2) * (1 + .5 * (jag / 2 if full else 0)) if self.snow and self.snow["clear"] else 0
             prof = zr - .03 - R.ditch * smooth(.1, 1.1, o) * smooth(2.7, 1.5, o) * (0 if self.snow else 1) + bank + .03 * smooth(.1, .8, o) * (jag if full else 0)
             w = smooth(1.4, 3.0, o); zn = prof * (1 - w) + zc * w
             zn = np.where(o < 0, zr - .03 - (R.clear - .03) * smooth(-.05, -.45, o), zn)
-            zn = np.where(bri, np.minimum(z, zr - R.drop + .6 * np.maximum(o, 0)), zn)
+            zn = np.where(bri, np.minimum(z, zr - R.drop + .6 * np.maximum(o, 0)) * under + smin(z, up, .8) * (1 - under), zn)
             out["hole"] |= tun & (o < .6) & (z < zr + R.tall)
             z = np.where(tun, z, zn)
             if self.snow and self.snow["clear"]:
@@ -379,11 +380,15 @@ class Terrain:
 
         def inside(x, y):
             a, b = g.local(x, y); return np.maximum(np.maximum(a - laps[1] * self.lap, laps[0] * self.lap - a), np.abs(b) - band * .84)
-        tg = lambda x, y, r: np.where(inside(x, y) - r < 3000, 64.0, 128.0)
+        tg = lambda x, y, r: np.select([inside(x, y) - r < 2500, inside(x, y) - r < 9000], [32.0, 64.0], 128.0)
         root = 128.0; keep = lambda x, y, r: inside(x, y) > -300 - r
         a, b, size, F = adaptive_grid(Frame(), x0, y0, root, int((x1 - x0) // root), int((y1 - y0) // root), tg, 2, keep=keep)
-        e = T._eval(a, b); q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6
-        md = MeshData(np.c_[a, b, e["z"]], F, {}, np.c_[a, b]); md.attrs = T._masks(a, b, e, md.normals()[:, 2])
+        # Relief finer than a cell cannot be drawn, only aliased: every vertex takes the tent-weighted mean of the land and masks around it.
+        taps = [(i, j, (1 - abs(i)) * (1 - abs(j))) for i in (-.6, -.3, 0, .3, .6) for j in (-.6, -.3, 0, .3, .6)]; tot = sum(k[2] for k in taps)
+        near = [T._eval(a + i * size, b + j * size) for i, j, _ in taps]
+        e = {"z": sum(n["z"] * k[2] for n, k in zip(near, taps)) / tot}; q = inside(a, b); low = np.minimum(e["z"], self._macro(a, b) - 60); w = smooth(700, 50, q); e["z"] = e["z"] * (1 - w) + low * w - 6
+        md = MeshData(np.c_[a, b, e["z"]], F, {}, np.c_[a, b]); nz = md.normals()[:, 2]
+        md.attrs = {k: v / tot for k, v in _total({k: v * w for k, v in T._masks(a + i * size, b + j * size, n, nz).items()} for n, (i, j, w) in zip(near, taps)).items()}
         md.faces = [f[(inside(a, b)[f] > -300).any(1)] for f in md.faces]
         ob = md.build(collection, name, terrain_mat.material(self.style), origin)
         for i in range(2):                                            # rides along by exactly one lap per loop
@@ -459,6 +464,14 @@ class Terrain:
         """Scanned boulders, shoreline or rock faces; see terrain_scans.place."""
         import terrain_scans
         return terrain_scans.place(self, collection, name, ids, **k)
+
+
+def _total(dicts):
+    out = {}
+    for d in dicts:
+        for k, v in d.items():
+            out[k] = out[k] + v if k in out else v
+    return out
 
 
 def _put(a, k, v):

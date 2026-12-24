@@ -15,7 +15,10 @@ for p in (HERE, ROOT + "/Motion", ROOT + "/Vehicle", ROOT + "/World", ROOT + "/E
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from pack_common import fsync_path, read_json, sha256_file, write_json  # noqa: E402
+from pack_common import PACKAGES  # noqa: E402
 from pack_interp import encode_depth  # noqa: E402
+
+sys.path.append(PACKAGES)                                  # Pillow and SciPy, kept inside the project by Tools/setup-mac.sh
 
 WHEELS = ("FL", "FR", "RL", "RR")
 
@@ -82,6 +85,11 @@ def configure(job):
     r.resolution_x, r.resolution_y, r.resolution_percentage = job["width"], job["height"], 100
     r.pixel_aspect_x = r.pixel_aspect_y = 1
     r.use_border = r.use_persistent_data = r.film_transparent = False
+    if job.get("window"):                                 # the same pixels with the same noise pattern as in the whole picture, cut out
+        x, y, w, h = job["window"]
+        r.use_border = r.use_crop_to_border = True        # a quarter pixel in, because Blender rounds down
+        r.border_min_x, r.border_max_x = (x + .25) / job["width"], (x + w + .25) / job["width"]
+        r.border_min_y, r.border_max_y = (job["height"] - y - h + .25) / job["height"], (job["height"] - y + .25) / job["height"]
     r.use_file_extension, r.use_sequencer = False, False
     device = "CPU"
     if job["device"] == "METAL":
@@ -108,7 +116,8 @@ def configure(job):
 class Tracker:
     """Gives each rigid mover an index and reports where it is. Index 0 is the ground and everything fixed to it."""
 
-    def __init__(self, scene, track):
+    def __init__(self, scene, track, window=None):
+        self.window = window
         self.scene, self.index, self.tagged, self.track = scene, {}, set(), dict(np.load(track))
 
     def travel(self, f):
@@ -141,9 +150,15 @@ class Tracker:
         cam = bpy.context.scene.camera
         r = bpy.context.scene.render
         P = cam.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(), x=r.resolution_x, y=r.resolution_y)
+        P = np.array(P)
+        if self.window:                                   # a cut-out is a picture from an off-axis lens
+            x0, y0, w, h = self.window
+            W, H = r.resolution_x, r.resolution_y
+            P[0, 2], P[1, 2] = 1 - ((1 - P[0, 2]) * W - 2 * x0) / w, ((1 + P[1, 2]) * H - 2 * y0) / h - 1
+            P[0, 0], P[1, 1] = P[0, 0] * W / w, P[1, 1] * H / h
         now = {o.name: np.array(o.matrix_world) for o in self.roots()}
         names = [n for n in self.index if n in now]
-        return dict(cam=np.array(cam.matrix_world), proj=np.array(P), names=np.array(names or [""]),
+        return dict(cam=np.array(cam.matrix_world), proj=P, names=np.array(names or [""]),
                     ids=np.array([self.index[n] for n in names] or [0]), mats=np.array([now[n] for n in names] or [np.eye(4)]))
 
 
@@ -190,6 +205,7 @@ def true_depth(p, cam, proj, travel):
 
 
 def render(job, tracker, f, tmp, out):
+    """`f` numbers the file; a patch that runs over the loop's seam shows loop frame f - loop length."""
     sc = bpy.context.scene
     im = sc.render.image_settings
     exr, png, npz = (f"{tmp}/{os.getpid()}_{f:04d}.{e}" for e in ("exr", "png", "npz"))
@@ -200,10 +216,10 @@ def render(job, tracker, f, tmp, out):
     im.media_type = "IMAGE"
     im.file_format, im.color_mode, im.color_depth, im.compression = "PNG", "RGB", "16", 15
     bpy.data.images["Render Result"].save_render(png, scene=sc)
-    p, k = passes(exr, job["width"], job["height"])
+    p, k = passes(exr, *(job["window"][2:] if job.get("window") else (job["width"], job["height"])))
     os.remove(exr)
     rec = tracker.record()
-    z = true_depth(p, rec["cam"], rec["proj"], tracker.travel(f))
+    z = true_depth(p, rec["cam"], rec["proj"], tracker.travel(f % job["period"]))
     np.savez_compressed(npz, z=encode_depth(z), k=k.astype(np.uint8), **rec)
     for p in (npz, png):
         fsync_path(p)
@@ -218,11 +234,11 @@ def main():
     follow_parent(job["parent"])
     t0 = time.time()
     sys.addaudithook(_watch)
-    scene = load_scene(job["scene"]).build(job["clip"], job["track"], job["quality"])
+    scene = load_scene(job["scene"]).build(job["clip"], job["track"], job["quality"], **({"events": tuple(job["events"])} if job.get("events") else {}))
     if not hasattr(scene, "frame"):
         raise SystemExit("build() must return an object with frame(f)")
     device = configure(job)
-    tracker = Tracker(scene, os.path.join(job["track"], job["clip"] + ".npz"))
+    tracker = Tracker(scene, os.path.join(job["track"], job["clip"] + ".npz"), job.get("window"))
     built = time.time() - t0
     note_sources(job)
     out, tmp = job["out"], job["tmp"]
@@ -230,7 +246,7 @@ def main():
         log.write(json.dumps(dict(event="built", device=device, seconds=round(built, 1), peak_gb=round(peak_gb(), 2))) + "\n")
         for n, f in enumerate(job["frames"]):
             t = time.time()
-            scene.frame(f)
+            scene.frame(f % job["period"])
             tracker.tag()
             bpy.context.view_layer.update()
             t1 = time.time()
