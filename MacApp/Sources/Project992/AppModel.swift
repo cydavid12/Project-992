@@ -16,6 +16,8 @@ struct MenuState: Equatable {
     var playable: [String] = []
     var conditions: [WeatherKind] = []
     var hasFastScenes = false
+    /// What the event switches cannot show yet.
+    var missingEvents: String?
 }
 
 /// One controller for the schedule, the players, the sound and every display.
@@ -42,7 +44,13 @@ final class AppModel: NSObject, ObservableObject {
     /// Picture that stays up while the next one opens and blends in.
     private var held: FrameTextures?
     private var shown: FrameTextures?
-    private var drawn: (serial: Int, frame: Int, weight: Double, windows: Int)?
+    private var drawn: (serial: Int, frame: Int, weight: Double, windows: Int, patches: [Double])?
+    private struct PatchPicture { let frame: FrameTextures, place: PatchFrame, opacity: Double }
+    private var patchGate = PatchGate()
+    /// Patches over `shown` and over `held`.
+    private var overlays: [PatchPicture] = [], heldOverlays: [PatchPicture] = []
+    private var plug = PlugCue()
+    private var power: PowerObserver?
 
     private var conditions = HostConditions()
     private var policy = PowerPolicy()
@@ -92,7 +100,7 @@ final class AppModel: NSObject, ObservableObject {
 
     /// Closing the windows uncovers the ordinary desktop, which was never changed.
     func stop() {
-        timer?.invalidate(); link?.invalidate(); memory?.cancel()
+        timer?.invalidate(); link?.invalidate(); memory?.cancel(); power?.stop()
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         save()
@@ -122,10 +130,30 @@ final class AppModel: NSObject, ObservableObject {
         }
         source.resume()
         memory = source
+        power = SystemSignals.observePower { [weak self] in self?.readSignals() }
+    }
+
+    private func readSignals() {
+        SystemSignals.update(&conditions)
+        // Low Power Mode, heat, quiet mode and Reduce Motion are already part of the plan and win over a cue.
+        guard !asleep, plug.observe(conditions, now: CACurrentMediaTime()), preferences.macReactions, preferences.reactToPower,
+              policy.plan(conditions, choices, contentFPS: 30).calmDriving == false else { return }
+        director?.cueSpirited()
+    }
+
+    private var choices: HostChoices {
+        var c = HostChoices()
+        c.lowerPower = preferences.lowerPower; c.allow60 = preferences.allow60
+        c.pauseOnBattery = preferences.pauseOnBattery; c.quietMode = preferences.quietMode
+        c.macReactions = preferences.macReactions; c.reactToPower = preferences.reactToPower
+        c.reactToLowBattery = preferences.reactToLowBattery; c.reactToHeat = preferences.reactToHeat
+        c.occasionalEvents = preferences.occasionalEvents
+        return c
     }
 
     @objc private func willSleep() {
         asleep = true
+        plug.reset()
         save()
         sound?.close(); sound = nil
         director?.restart()
@@ -187,7 +215,7 @@ final class AppModel: NSObject, ObservableObject {
     /// Keeps time while no display link runs: covered, asleep or paused.
     @objc private func slow() {
         slowTick += 1
-        if slowTick % 10 == 0 { SystemSignals.update(&conditions) }
+        if slowTick % 10 == 0 { readSignals() }
         if slowTick % 40 == 0 { loadLibrary() }
         if slowTick % 10 == 0, needsSave { save() }
         step(host: CACurrentMediaTime())
@@ -200,9 +228,6 @@ final class AppModel: NSObject, ObservableObject {
         guard director != nil else { return }
         let now = CACurrentMediaTime()
         conditions.allDesktopsHidden = gate.isHidden(anyVisible: windows.contains { $0.isShowing }, now: now)
-        var choices = HostChoices()
-        choices.lowerPower = preferences.lowerPower; choices.allow60 = preferences.allow60
-        choices.pauseOnBattery = preferences.pauseOnBattery; choices.quietMode = preferences.quietMode
         let rate = state.now.map { Int($0.segment.frameRate.value.rounded()) } ?? 30
         let plan = policy.plan(conditions, choices, contentFPS: rate)
         if plan != self.plan {
@@ -211,6 +236,10 @@ final class AppModel: NSObject, ObservableObject {
             link?.preferredFrameRateRange = CAFrameRateRange(minimum: fps, maximum: fps, preferred: fps)
             director?.preloadLead = plan.preloadSuccessor ? 10 : 3
         }
+        var events = EventPolicy()
+        events.occasional = plan.secondaryEvents; events.spirited = !plan.calmDriving
+        events.calendar = preferences.calendarEvents; events.birthday = preferences.birthday
+        director?.allow(events)
 
         let active = plan.decode && !preferences.paused && !asleep
         link?.isPaused = !plan.decode || asleep
@@ -224,7 +253,7 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private func syncPlayers(host: Double, plan: RenderPlan) {
-        let wanted = Set(state.clips.map(\.clip.serial))
+        let wanted = Set(state.clips.map(\.clip.serial) + state.patches.map(\.clip.serial))
         for (serial, player) in players where !wanted.contains(serial) {
             player.close()
             players[serial] = nil
@@ -250,6 +279,31 @@ final class AppModel: NSObject, ObservableObject {
                 player.pause(media: serial == state.now?.clip.serial ? state.media : show.clip.mediaStart)
             }
         }
+        for patch in state.patches {
+            let serial = patch.clip.serial
+            if players[serial] == nil {
+                let folder = support.media.appendingPathComponent(patch.locationID, isDirectory: true)
+                guard let player = try? SegmentPlayer(clip: patch.clip, segment: patch.segment, folder: folder, wantSideData: false) else {
+                    director?.dropPatch(key: patch.key)
+                    continue
+                }
+                players[serial] = player
+                Task { await player.prepare() }
+            }
+            guard let player = players[serial] else { continue }
+            // Follow the loop's own frame, also when that loop joined late.
+            let media = Double(patch.frame ?? 0) * patch.clip.frameDuration
+            if state.running, player.state == .ready {
+                if patch.frame != nil {
+                    player.start(media: media + 0.05, host: host + 0.05)
+                } else if let begin = director?.hostTime(ofStart: patch) {
+                    let at = max(begin, host + 0.05)
+                    player.start(media: at - begin, host: at)
+                }
+            } else if !state.running, player.state == .playing {
+                player.pause(media: media)
+            }
+        }
     }
 
     private func drop(_ serial: Int) {
@@ -267,7 +321,7 @@ final class AppModel: NSObject, ObservableObject {
     // MARK: Picture
 
     private func liveRain(_ show: ShowClip) -> Double {
-        guard show.segment.kind == .loop, !show.segment.layers.bakedEffects.contains("rain") else { return 0 }
+        guard show.segment.kind == .loop || show.segment.kind == .event, !show.segment.layers.bakedEffects.contains("rain") else { return 0 }
         switch show.weather {
         case .rain?: return 0.5
         case .heavyRain?, .storm?: return 1
@@ -280,7 +334,7 @@ final class AppModel: NSObject, ObservableObject {
         guard let show = state.now else {
             // Nothing can play: uncover the ordinary desktop.
             if shown != nil || held != nil {
-                shown = nil; held = nil; drawn = nil
+                shown = nil; held = nil; drawn = nil; overlays = []; heldOverlays = []
                 for w in windows { _ = compositor.draw([], in: w.surface.metal, at: host) }
             }
             return
@@ -289,14 +343,19 @@ final class AppModel: NSObject, ObservableObject {
         guard let frame = players[show.clip.serial]?.textures(media: state.media, using: compositor) else { return }
         if let shown, shown.serial != frame.serial {
             held = show.entry == .crossfade ? shown : nil
+            heldOverlays = held == nil ? [] : overlays
             let transfer = show.segment.media.color?.transfer
             let space = CGColorSpace(name: transfer == "bt709" ? CGColorSpace.itur_709 : CGColorSpace.sRGB)
             for w in windows where w.surface.metal.colorspace != space { w.surface.metal.colorspace = space }
         }
         shown = frame
         let weight = fader.weight(for: show, host: host)
-        if weight >= 1 { held = nil }
-        if let drawn, drawn.serial == frame.serial, drawn.frame == frame.frameIndex, drawn.weight == weight, drawn.windows == windows.filter(\.isShowing).count { return }
+        if weight >= 1 { held = nil; heldOverlays = [] }
+        overlays = patchPictures(over: frame, using: compositor)
+        // Which patches and how strong; their frames follow from the loop's frame. A late first picture changes the list.
+        let look = overlays.flatMap { [Double($0.frame.serial), $0.opacity] }
+        if let drawn, drawn.serial == frame.serial, drawn.frame == frame.frameIndex, drawn.weight == weight,
+           drawn.windows == windows.filter(\.isShowing).count, drawn.patches == look { return }
 
         var done = true
         for (window, uniforms) in displayFramings where window.isShowing {
@@ -304,11 +363,37 @@ final class AppModel: NSObject, ObservableObject {
             u.opacity = Float(weight)
             u.time = Float(state.media)
             u.rainDensity = Float(liveRain(show) * plan.particleDensity)
-            var pictures = [(frame: frame, uniforms: u)]
-            if let held { pictures.insert((frame: held, uniforms: uniforms(held)), at: 0) }
+            func layered(_ base: FrameTextures, _ u: CompositorUniforms, _ patches: [PatchPicture]) -> [(frame: FrameTextures, uniforms: CompositorUniforms, under: FrameTextures?)] {
+                [(base, u, nil)] + patches.map { p in
+                    var v = u
+                    v.opacity = u.opacity * Float(p.opacity)
+                    v.patchOrigin = SIMD2(Float(p.place.x), Float(p.place.y)); v.patchSize = SIMD2(Float(p.place.width), Float(p.place.height))
+                    v.patchFeather = SIMD4(Float(p.place.left), Float(p.place.top), Float(p.place.right), Float(p.place.bottom))
+                    return (p.frame, v, base)
+                }
+            }
+            var pictures = layered(frame, u, overlays)
+            if let held { pictures = layered(held, uniforms(held), heldOverlays) + pictures }
             done = compositor.draw(pictures, in: window.surface.metal, at: host) && done
         }
-        drawn = done ? (frame.serial, frame.frameIndex, weight, windows.filter(\.isShowing).count) : nil
+        drawn = done ? (frame.serial, frame.frameIndex, weight, windows.filter(\.isShowing).count, look) : nil
+    }
+
+    /// Patches that belong to this very loop frame. One whose file is late is left out for good.
+    private func patchPictures(over loop: FrameTextures, using compositor: Compositor) -> [PatchPicture] {
+        patchGate.keep(Set(state.patches.map(\.key)))
+        return state.patches.compactMap { patch in
+            guard let frame = patch.frame else { return nil }
+            let player = players[patch.clip.serial]
+            let picture = player?.hasFailed == false
+                ? player?.textures(media: Double(frame) * patch.clip.frameDuration, using: compositor) : nil
+            guard let place = PatchFrame(patch.segment.event, sourceWidth: loop.size.width, sourceHeight: loop.size.height),
+                  let opacity = patchGate.opacity(key: patch.key, frame: frame, hasPicture: picture?.frameIndex == frame && player?.isOnTime(media: Double(frame) * patch.clip.frameDuration) == true) else {
+                director?.dropPatch(key: patch.key)
+                return nil
+            }
+            return picture.map { PatchPicture(frame: $0, place: place, opacity: opacity) }
+        }
     }
 
     // MARK: Sound
@@ -391,6 +476,7 @@ final class AppModel: NSObject, ObservableObject {
             }
         }
         m.notice = problem ?? library.statusLine
+        m.missingEvents = MenuText.missingEvents(in: library)
         if m != menu { menu = m }
     }
 

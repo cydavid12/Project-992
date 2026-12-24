@@ -14,6 +14,17 @@ public struct PlaybackTimeline: Sendable {
         public let mediaEnd: Double
         public let frameDuration: Double
         public var end: Double { start + (mediaEnd - mediaStart) }
+
+        init(serial: Int, segmentID: String, start: Double, mediaStart: Double, mediaEnd: Double, frameDuration: Double) {
+            self.serial = serial; self.segmentID = segmentID; self.start = start
+            self.mediaStart = mediaStart; self.mediaEnd = mediaEnd; self.frameDuration = frameDuration
+        }
+        /// A patch, which lies beside the row of clips and not in it.
+        init?(patch key: Int, segmentID: String, start: Double, frames: Int, frameDuration: Double) {
+            guard frames > 0, frameDuration > 0 else { return nil }
+            self.init(serial: -1 - key, segmentID: segmentID, start: start, mediaStart: 0, mediaEnd: Double(frames) * frameDuration,
+                      frameDuration: frameDuration)
+        }
     }
 
     public private(set) var clips: [Clip] = []

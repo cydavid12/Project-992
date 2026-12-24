@@ -12,8 +12,11 @@ import sky_blender  # noqa: E402
 
 # name, slug, local time, weather, camera bearing deg
 SHOTS = [("alpine_morning", "swiss-alps", "2027-02-10T08:50", "clear", 75), ("norway_overcast", "norway", "2027-04-20T07:30", "overcast", 60),
-         ("aurora_night", "norway", "2027-01-08T03:10", "clear", 0), ("amalfi_sunset", "amalfi", "2026-10-14T18:05", "clear", 240),
-         ("dubai_dawn", "dubai", "2027-01-10T07:22", "haze", 100), ("moonlit_night", "elysium", "2026-12-24T03:30", "broken", 275)]
+         ("aurora_night", "norway", "2027-01-08T03:10", "clear", 0), ("amalfi_sunset", "amalfi", "2026-10-14T18:05", "clear", 230),
+         ("dubai_dawn", "dubai", "2027-01-10T07:22", "haze", 91), ("moonlit_night", "elysium", "2026-12-24T03:30", "broken", 275),
+         # second sheet: the wet, white and city skies, and the moon itself
+         ("iceland_broken_day", "iceland", "2027-06-01T07:00", "broken", 130), ("alps_snowfall", "swiss-alps", "2027-01-20T09:10", "snow", 100), ("norway_rain", "norway", "2027-05-01T04:40", "rain", 60),
+         ("miami_broken_sunset", "miami", "2027-03-10T18:05", "broken", 250), ("tokyo_rain_night", "tokyo", "2027-04-20T22:30", "rain", 320), ("moon_in_frame", "elysium", "2026-12-24T05:45", "clear", 283)]
 
 
 def main():

@@ -23,8 +23,8 @@ CONIFER = ("fir_tree_01", "pine_tree_01", "fir_sapling_medium")
 ALPHA = dict(fern_02="Alpha", fir_sapling_medium="twigs_alpha", grass_medium_01="Alpha", grass_bermuda_01="Alpha", island_tree_01="leaves_alpha",
              moss_01="Alpha", shrub_01="Alpha", shrub_02="Alpha", fir_tree_01="twig_alpha", pine_tree_01="twig_alpha")
 # triangles per LOD: needles or leaves, twig stems, trunk and branches
-BUDGET = {"fir_tree_01": ((290e3, 62e3, 13e3, 2600), (70e3, 9e3, 0, 0), (32e3, 8e3, 2200, 420)),
-          "pine_tree_01": ((290e3, 62e3, 13e3, 2600), (70e3, 9e3, 0, 0), (32e3, 8e3, 2200, 420)),
+BUDGET = {"fir_tree_01": ((205e3, 48e3, 12e3, 2600), (70e3, 9e3, 0, 0), (32e3, 8e3, 2200, 420)),
+          "pine_tree_01": ((205e3, 48e3, 12e3, 2600), (70e3, 9e3, 0, 0), (32e3, 8e3, 2200, 420)),
           "fir_sapling_medium": ((70e3, 26e3, 6e3, 1500), (24e3, 4e3, 0, 0), (9e3, 3e3, 700, 160)),
           "island_tree_01": ((230e3, 52e3, 10e3, 2200), (60e3, 8e3, 0, 0), (26e3, 6e3, 1500, 300))}
 
@@ -150,7 +150,7 @@ def split(asset):
                 st = stem[0][np.unique(stem[1])]
                 tree = cKDTree(st)
                 total = len(nd["a"])
-                sub = np.random.default_rng(k).permutation(len(nd["a"]))[:int(BUDGET[asset][0][0]) + 1000]
+                sub = np.random.default_rng(k).permutation(len(nd["a"]))[:290000]
                 nd = {q: x[sub] for q, x in nd.items()}
                 flip = tree.query(nd["a"])[0] > tree.query(nd["b"])[0]
                 for p, q in (("a", "b"), ("uva", "uvb")):

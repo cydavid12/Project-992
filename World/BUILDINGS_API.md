@@ -23,7 +23,7 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
   extends to +Y (depth) and to +/-X (width/2). `yaw` is radians, counter-clockwise from above.
 - `B.face(x, y, tx, ty)` gives the yaw that turns the front at (x,y) towards point (tx,ty).
 - Parts use the same frame: origin on the wall plane, outward = -Y, X right as seen from the street, Z up.
-- Wall textures are projected from world position, so brick and stone courses run unbroken through separately built pieces.
+- Wall textures are laid out in metres from the building origin along each wall, so brick and stone courses run unbroken through separately built pieces.
 
 ## Kit
 | Call | Purpose |
@@ -42,7 +42,7 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 `width, depth, height, floors, floor_h, seed, lod ("auto"|0|1|2|3), wall, tint, trim, accent, use, lit, ground, rooftop, blank, form, stilts, sign, snow, roof`
 - `snow`: depth in metres of the drift on pitched roofs (`chalet alpine_hotel rorbu farmhouse barn shed amalfi roof="tile"`), real geometry. `set_env(snow=)` only whitens upward faces.
 - `sign`: text, `None` (invented generic word such as DELI or SOLANA) or `False` (none). `roof` (amalfi): `"terrace" "tile" "vault"`. `form` (glass_tower): `slab taper setback twist round chamfer lens soft`.
-- `height` sizes towers, `shed`, `clock_tower`, `condo`. `depth` of `rowhouse` 14, `prewar` LOD 3 keeps its setback.
+- `height` sizes towers, `shed`, `clock_tower`, `condo`.
 - `wall`: material name (table below). `tint`, `trim`, `accent`: linear RGB tuples for wall, stone/wood trim, shutters/doors/awnings.
 - `use`: `"home" "office" "hotel" "shop" "industry" "vacant"`: selects the lit-window timetable. `lit`: 0..1.5 multiplier on how many windows ever light.
 - `ground`: `"shop" "lobby" "door" "garage" "plain"`.
@@ -55,7 +55,7 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 | `granite_block` | Dark dressed-granite commercial block, arched ground floor, bronze cornice | 22 x 18 x 6 | Nocturne |
 | `press_building` | Older newspaper/office block, big triple windows, roof sign frame, no lettering | 26 x 20 x 7 | Nocturne |
 | `clock_tower` | Pale stone clock tower with belfry; `height=` | 9 x 9, 48 m | Nocturne, Alps (`height=22`) |
-| `rowhouse` | Brownstone/brick terrace house with stoop | 6.4 x 13 x 4 | Nocturne, New York |
+| `rowhouse` | Brownstone/brick terrace house with stoop | 6.4 x 14 x 4 | Nocturne, New York |
 | `tenement` | Brick walk-up with fire escape and pressed-metal cornice | 7.6 x 20 x 5 | New York |
 | `prewar` | Masonry apartment house with setbacks, awning, water tower | 24 x 22 x 14 | New York |
 | `deco_tower` | Stepped limestone skyscraper with vertical piers and crown | 36 x 36 x 38 | New York |
@@ -95,3 +95,15 @@ Hour is local solar-clock time, 0..24. Windows are not tied to the sun position;
 ## Limits
 Interiors are parallax-mapped in the pane shader, so they are correct from outside but are not rooms you can enter. Shop, hotel and inn signs carry invented generic words only.
 Building bases are flat, with a 1.2 m footing below ground (not on towers or stilts): on slopes set `at` z to the lowest front ground level and hide the uphill side in terrain.
+
+Not built: the earlier draft of this page listed `station`, `courthouse` and `gothic`; those styles do not exist and raise `KeyError`.
+
+## Lighting and exposure
+- `B.set_env(frame=None, hour, wet, snow, grime, gain)`; with `frame` it also keyframes. `gain` scales all windows, signs and lamps together.
+- Panes do not light the street (their emission is not sampled, to save noise). Place area lamps from the nearest 20-30 entries of `Kit.lights()`; about 0.8 x `watts` suited the New York night test.
+- Street lamps are not included.
+
+## Verified 2026-12-24 (Tools/bl light, 1 thread, machine shared)
+Peak is the whole process, including a 2k sky. New York avenue: 41 buildings, 4,600 instances, 0.28 M unique / 1.3 M instanced triangles, 10 s build, 1.0 GB,
+99 s at 768x432 and 16 samples. Miami, Amalfi, Dubai (63 buildings) and alpine scenes: 1-4 s build, 0.80-0.84 GB, 40-130 s at the same size.
+Rendered and looked at: every style, at LOD 0 or 1, and glass_tower/condo at LOD 3. LOD 2 and the other LOD 3 versions were only built. Moving shots were not tested.
