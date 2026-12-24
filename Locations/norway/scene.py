@@ -26,6 +26,7 @@ def build(clip, track_dir, quality):
 class Norway:
     def __init__(self, clip, track_dir, quality):
         import bpy, numpy as np
+        from mathutils import Vector
         import common, apply, lights, layout as P, land as shape, dress, terrain as T, water as W, road_build, sky, sky_blender, traffic, boat
         self.bpy, self.np, self.off, self.clip = bpy, np, OFFSET[clip], clip
         common.clear_scene(); sc = self.sc = bpy.context.scene
@@ -33,7 +34,7 @@ class Norway:
         if err:
             raise RuntimeError(f"car parts failed: {err}")
         self.info = apply.apply(track_dir, clip, frame0=1, running=1)
-        lights.set_state(head=1., plate=1.)
+        lights.set_state(head=0., plate=.12)              # the glowing elements behind the lens glass only make specks; the beams are added below
         cam = self.info["camera"]; cam.data.clip_end = 30000
         col = bpy.data.collections.new("Norway"); sc.collection.children.link(col)
         surf = self.surf = P.surface(); self.step = np.asarray(surf.c.step, float); f0 = 1 - self.off
@@ -43,8 +44,12 @@ class Norway:
         r = sky_blender.apply(sc, st, frames=FRAMES, frame0=f0, width=8192 if quality == "final" else 4096, camera=cam, aurora_az=math.radians(-24))
         gain = st["exposure"]["lamp_gain"] * 5.
         r["moon"].data.energy *= 2.0; r["moon"].data.color = (.80, .89, 1.)
-        for side in "LR":                                                  # dipped beams at the level this night exposure needs
-            bpy.data.objects["P992_Lights_HeadBeam_" + side].data.energy = 20000.
+        # The car's own beam lamps sit behind the lens glass, where Cycles cannot sample them (only stray rays escape: flicker). Same aim, just ahead of the lens.
+        for side, x in (("L", -1), ("R", 1)):
+            old = bpy.data.objects["P992_Lights_HeadBeam_" + side]; old.data.energy = 0.; old.hide_render = True
+            l = bpy.data.lights.new("NOR_Beam_" + side, "SPOT"); l.energy, l.color, l.spot_size, l.spot_blend, l.shadow_soft_size = 15000., (.93, .965, 1.), math.radians(66), .85, .05
+            o = bpy.data.objects.new("NOR_Beam_" + side, l); col.objects.link(o); o.parent = bpy.data.objects["P992_Body"]; o.location = (.70 * x, 3.62, .66); o.visible_camera = False
+            o.rotation_euler = Vector((x * .035, 1, -.075)).to_track_quat("-Z", "Y").to_euler()
         # land and sea
         land = self.land = T.Terrain(shape.near_field(surf), "norway", 5, loop=surf); shape.carve(land, surf)
         land.add_snow(depth=.16, line=-400, band=200, wind_deg=60); W.wetness(land, 0., 1.1)
@@ -74,6 +79,10 @@ class Norway:
         self.life(lib, dress, P, col, gain)
         self.far_lights(col, far, dress, gain)
         sky_blender.apply_haze([m for m in bpy.data.materials if m.name.startswith(("P992_T", "P992_W", "W992", "BLD", "NOR", "TV_"))])
+        # Windows, bulbs and lenses glow but are not sampled as lamps: real lights stand beside them. Measured: half the specks, a third less time.
+        for m in bpy.data.materials:
+            if m.name.startswith(("BLD", "NOR", "P992", "TV", "Traffic")):
+                m.cycles.emission_sampling = "NONE"
         vs = sc.view_settings; vs.view_transform, vs.look, vs.exposure, vs.gamma = "AgX", "AgX - Medium High Contrast", EXPOSURE, 1.
         c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces, c.volume_bounces = 8, 2, 4, 6, 16, 0
         c.sample_clamp_indirect, c.sample_clamp_direct, c.use_light_tree, c.caustics_reflective, c.caustics_refractive = 4., 0., True, False, False
@@ -134,6 +143,10 @@ class Norway:
         self.sea.update(self.sea_ob, t % 60.)
         if self.veil and self.clip == "arrival":
             k = min(max((f - 10) / 55., 0.), 1.); k = k * k * (3 - 2 * k); self.veil.default_value = (k, k, k, 1.); self.veil_ob.hide_render = k >= 1.
+        if self.clip != "loop":                                            # the beams ease down into the dark join that every place shares
+            k = min(max(((355 - f) if self.clip == "departure" else (f - 4)) / 60., 0.), 1.); k = k * k * (3 - 2 * k)
+            for side in "LR":
+                self.bpy.data.objects["NOR_Beam_" + side].data.energy = 15000. * (.03 + .97 * k)
         self.car.show(self.car_on[0] <= t < self.car_on[1])
         on = self.boat_on[0] <= t < self.boat_on[1]; self.boat.show(on); self.wake.hide_render = not on
 
