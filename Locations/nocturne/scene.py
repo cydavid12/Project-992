@@ -90,7 +90,7 @@ class Place:
         noc_mats.world(); self.lights(posts, bents, bay, arch, shops, tl, k)
         lighting.brake_glow(body); bpy.data.objects["P992_BrakeGlow"].light_linking.receiver_collection = col["road"]
         self.accents = []
-        for i, (c, w, size, at_, aim) in enumerate((((1., .70, .42), 55., (.5, .5), (-2.6, -7., 7.6), (0., -.4, .8)), ((1., .70, .42), 45., (.5, .5), (3.4, -5., 6.6), (.3, -.2, .8)),
+        for i, (c, w, size, at_, aim) in enumerate((((1., .70, .42), 30., (.5, .5), (-2.6, -7., 7.6), (0., -.4, .8)), ((1., .70, .42), 26., (.5, .5), (3.4, -5., 6.6), (.3, -.2, .8)),
                                                    ((.55, .74, 1.), 34., (7., 3.), (0., -8.5, 4.6), (0., -.6, .8)), ((1., .62, .32), 16., (.5, 2.4), (5.4, -2., 1.8), (.9, .2, .7)), ((.7, .85, 1.), 12., (.5, 2.6), (-5.6, -1., 2.2), (-.9, .2, .7)),
                                                    ((.8, .9, 1.), 20., (.12, .7), (-1.55, -1.9, .30), (-.8, -.2, .12)), ((.8, .9, 1.), 20., (.12, .7), (1.55, -1.9, .30), (.8, -.2, .12)))):
             o = self.lamp(f"car{i}", "AREA", at_, c, w, size, aim=[b - a for a, b in zip(at_, aim)], parent=self.ego, shape="RECTANGLE"); o.visible_glossy = True
@@ -156,7 +156,7 @@ class Place:
             if i % 2 == 0:                                       # pendants in the roadway bays
                 self.lamp(f"pend{i}", "AREA", (self.plan.x_road(y) - 1.7, y, 4.85), amber, 420., .34, reach=120.)
             if i % 2 == 1:                                       # yard floodlights over the open deck: their light falls through the sleepers in bars
-                self.lamp(f"flood{i}", "SPOT", (N.AX - 2.6, y + bay / 2, 14.2), cool, 26000., .03, aim=(.58, 0, -1), reach=115., cone=84)
+                self.lamp(f"flood{i}", "SPOT", (N.AX - 2.6, y + bay / 2, 14.2), cool, 19000., .03, aim=(.58, 0, -1), reach=115., cone=84)
         for i, p in enumerate(self.quay):
             self.lamp(f"quay{i}", "POINT", p, amber, 26., .13, reach=95.)
         for i, (x, y, z, v) in enumerate(arch):
