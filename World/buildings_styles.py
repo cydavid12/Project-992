@@ -477,7 +477,7 @@ def glass_tower(b):
     b.height = H + plant
 
 
-@style(width=100, depth=100, height=828.0, floors=163, floor_h=3.9, tint=[(.44, .50, .53)], trim=[(.55, .56, .58)], accent=[(1.0, .85, .62)], use="hotel")
+@style(width=100, depth=100, height=828.0, floors=163, floor_h=3.9, tint=[(.44, .50, .53)], trim=[(.55, .56, .58)], accent=[(1.0, .85, .62)], use="hotel", lit=.5)
 def super_tower(b):
     """Three-winged supertall; setbacks climb in a spiral, one wing at a time."""
     H, fh = b.p["height"], b.p["floor_h"]

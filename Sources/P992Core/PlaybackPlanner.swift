@@ -57,6 +57,15 @@ public struct PlaybackMoment: Hashable, Sendable {
     public var patches: [PatchCue] = []
     /// During a branch: the loop as it would look without it, for a host that did not come in through the exit frame.
     public var loopInstead: LoopPoint?
+
+    /// The same instant with the loop running on in place of the branch. Nil outside a branch.
+    public var withoutBranch: PlaybackMoment? {
+        loopInstead.map {
+            PlaybackMoment(locationID: locationID, segment: $0.segment, loopIndex: nil, loopCount: loopCount, phase: $0.phase,
+                           frame: $0.segment.frames.frame(at: $0.phase, rate: $0.segment.frameRate) ?? 0,
+                           secondsRemaining: $0.secondsRemaining, next: nil, weather: weather, lightBand: lightBand)
+        }
+    }
 }
 
 /// Maps schedule time to loop, order and phase. Pure: the same inputs always give the same frame, so relaunch, wake and a

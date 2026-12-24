@@ -63,4 +63,34 @@ class Packs(unittest.TestCase):
                 self.assertTrue(list(schema.iter_errors(bad)), field)
 
 
+class Events(unittest.TestCase):
+    def test_events(self):
+        schema = json.load(open(os.path.join(ROOT, "Shared", "schema", "manifest.schema.json")))
+        try:
+            import jsonschema
+        except ImportError:
+            jsonschema = None
+        with tempfile.TemporaryDirectory() as d:
+            m = pack(os.path.join(d, "miami"))
+            m["segments"][0]["stops"] = [{"start": 1000, "end": 1200}]
+            rate = {"num": 30, "den": 1}
+
+            def event(frames, **e):
+                return {"id": "x", "kind": "event", "recipe": "a.py", "frameRate": rate, "frameCount": frames, "media": {"status": "missing"},
+                        "event": {"loop": "loop.a", **e}}
+            rect = dict(x=0, y=200, width=400, height=300)
+            branch, patch = dict(form="branch", exitFrame=600, rejoinFrame=960), dict(form="patch", f0=1700, f1=2000, rect=rect, feather=20)
+            good = [event(360, **branch, kind="spirited", hours={"from": 22, "to": 5}, tags=["supercar"]), event(300, **patch, rarity="legendary", occasion="new-year")]
+            bad = [event(360, **{**branch, "rejoinFrame": 1001}), event(360, **{**branch, "loop": "y"}), event(60, **branch), event(299, **patch),
+                   event(300, **{**patch, "feather": 151}), event(300, **{**patch, "rect": {**rect, "x": 2200}})]
+            shape = [event(360, form="branch", exitFrame=600), event(300, **{**patch, "kind": "spirited"}), event(300, **{**patch, "months": [13]}),
+                     event(300, **{**patch, "chance": 0}), {**event(300, **patch), "event": None}]
+            for s, fine, formal in [(x, True, True) for x in good] + [(x, False, True) for x in bad] + [(x, False, False) for x in shape]:
+                doc = {**m, "segments": m["segments"] + [s]}
+                self.assertEqual(not pc.validate_manifest(doc), fine, (s, pc.validate_manifest(doc)))
+                if jsonschema:
+                    self.assertEqual(jsonschema.Draft202012Validator(schema).is_valid(doc), formal, s)
+            self.assertEqual(pc.event_covered(dict(form="branch", exitFrame=1700, rejoinFrame=200), 1800), 300)
+
+
 unittest.main()

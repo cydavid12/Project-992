@@ -65,7 +65,7 @@ public struct UserPreferences: Hashable, Codable, Sendable {
         reactToLowBattery = read(.reactToLowBattery, d.reactToLowBattery)
         reactToHeat = read(.reactToHeat, d.reactToHeat)
         calendarEvents = read(.calendarEvents, d.calendarEvents)
-        birthday = read(.birthday, d.birthday)
+        birthday = read(.birthday, d.birthday).flatMap { (1...12).contains($0.month) && (1...31).contains($0.day) ? $0 : nil }
         renderWhenIdle = read(.renderWhenIdle, d.renderWhenIdle)
     }
 }

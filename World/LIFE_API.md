@@ -13,7 +13,7 @@ crowd.pose(frame)                                                 # before EVERY
 ```
 * There are no keyframes: `pose` writes the skinned vertices, about 20 ms per nearby person. Limbs have no motion blur of their own.
 * `loop_crosswalk` raises `ValueError` if anyone would need more than 2 m/s to be clear by `t_clear`. `people.clear_time(A)` for signal logic.
-* LOD by closest approach: 0 under 16 m (51k faces' vertices), 1 under 45 m (13k), 2 beyond (4k). Each person is a separate mesh; about 45 near people took 1.9 GB peak with the test scene.
+* LOD by closest approach: 0 under 16 m (51k vertices), 1 under 45 m (13k), 2 beyond (4k). Each person is a separate mesh; about 45 near people took 1.9 GB peak with the test scene.
 * `people.variant(seed, season, kind, umbrella)`: season `spring summer autumn winter`; kind `adult senior child hiker`. 24 body shapes per season and kind; colours vary by person.
 * The older `plan_crosswalk`, `plan_sidewalk` and `plan_hikers` still exist for single shots; they do NOT close over the loop.
 

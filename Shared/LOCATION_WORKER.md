@@ -12,3 +12,6 @@ You build ONE location on your own machine and branch `loc/<slug>`. The coordina
 
 ## In the base loop
 Vary the speed (accelerate, coast, brake; stop at a signal where it fits), add one lane change where the road has lanes, and show the one ordinary event named in your brief. Rare-event and acceleration clips come in the second pass: leave room for them on the route.
+
+## Tunnels must blend in (user, 2026-12-24)
+The tunnel mouth must look as if it was built in your place, not attached to it: set it into your own rock, hillside, building or embankment with local materials, retaining walls, wear, plants, snow, sand or wet; local signs, lamps and road markings continue into it. Light and exposure change gradually through the mouth (eyes adapting, no jump), weather stops naturally (rain or snow thins under the roof, wet tracks carry in, dry tracks carry out), sound and reflections follow. Inside, the lining changes step by step into the next place's style, meeting at one shared dark section. Use the tunnel library (World/tunnel*.py; merge main for updates from lib/tunnels) and add your own portal surround. Show the mouth in one of your delivered pictures.
