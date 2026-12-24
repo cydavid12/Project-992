@@ -229,3 +229,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 21:52 UTC: lib/people2 merged. Verdict: convincing at night and in rain from about 10 m; in daylight use beyond about 15 m or in motion blur (stiff hands, spiky loose hair, plain faces close up). Seeds changed: scenes with hand-picked seeds need a look.
 - 21:55 UTC: Dubai first hero viewed (loc/dubai, session still working): the most photographic city so far; use it as the reference for light, haze, traffic density and motion blur. Minor: right tower base has large plain cream panels, road a little too smooth.
 - 21:58 UTC: tunnel mouths merged (World/tunnel_mouth.py): rock_cut, hillside, dune, street, sea_wall kits, exposure curve, weather thinning. Viewed: good; Alps, Dubai, Nocturne, New York best; Tokyo and Miami side walls plain. Every location's second pass must use them (TUNNEL_API.md, "Mouths") and render the exposure change, which was only checked by numbers.
+
+## 22:03 UTC
+- w26 vegetation done (sheet viewed): spruce roadside, snowy forest, palms and cypress slope good; lawn patchy, close verge fair; memory 3.6 GB for a dense forest road, over target. Run World/vegetation_setup.sh once per machine (script not yet proven from empty).
+- All five shared library jobs are finished. Second passes running: buildings2, traffic2, supercars2, showpieces, craft; local: events in the render tool, shared faults.
