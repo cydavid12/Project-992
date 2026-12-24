@@ -74,6 +74,9 @@ Planning (seeded, repeatable, per 144-minute block):
   rarer, whatever the pack wrote. A second patch may join a patch in another rectangle.
   A branch is always alone. Planned `spirited` clips only 05:00 to 20:00; no spirited clip on a wet road.
 - Nothing during departure, arrival or the 12 s before the tunnel; no branch over a loop's `stops`.
+- Clock changes: a visit shortened or lengthened by daylight saving begins part way into a block; nothing is placed before
+  `SchedulePosition.slotStartDate`, and event hours are dated with `SchedulePosition.timeZone`, so the plan never moves that night.
+  A 29 February birthday is kept on 28 February in other years.
 - A branch moves the loops by `frameCount - covered`. The planner only picks sets whose sum is zero or, with one loop, whole
   loops, so the tunnel still starts on the seam. A clip that nothing else balances is never shown.
 - `planner.events` (`EventPolicy`): what is allowed now. `planner.cueSpirited(at:...)`: next spirited exit within 3 min, or false.
