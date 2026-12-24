@@ -300,8 +300,26 @@ def haze_group(st, c):
     return g
 
 
+def _glows(tree, seen=None):
+    """True if the node tree, nested groups included, can emit light of its own."""
+    seen = set() if seen is None else seen
+    if tree is None or tree.name_full in seen:
+        return False
+    seen.add(tree.name_full)
+    for k in tree.nodes:
+        if k.type == "EMISSION" or (k.type == "GROUP" and _glows(k.node_tree, seen)):
+            return True
+        if k.type == "BSDF_PRINCIPLED" and (k.inputs["Emission Strength"].links or k.inputs["Emission Strength"].default_value > 0):
+            return True
+    return False
+
+
 def apply_haze(materials=None):
-    """Route surfaces through the haze group. Safe to call again. Call it once, after all materials exist."""
+    """Route surfaces through the haze group. Safe to call again. Call it once, after all materials exist.
+
+    The haze is an emission, so Cycles would put every hazed triangle into its light tree (several GB in a full scene, found in Dubai).
+    Materials without light of their own are therefore taken out of light sampling; real lamps and lit signs keep their setting.
+    """
     g = bpy.data.node_groups[P + "Haze"]; n = 0
     for m in (bpy.data.materials if materials is None else materials):
         t = m.node_tree if m else None
@@ -310,6 +328,8 @@ def apply_haze(materials=None):
         out = t.get_output_node("CYCLES") or t.get_output_node("ALL")
         if out is None or not out.inputs["Surface"].links:
             continue
+        if not _glows(t):
+            m.cycles.emission_sampling = "NONE"
         sock, src = out.inputs["Surface"], out.inputs["Surface"].links[0].from_node
         while src.type == "MIX_SHADER":     # cut-out leaves: haze the solid side only
             ins = [i for i in src.inputs[1:] if i.links]

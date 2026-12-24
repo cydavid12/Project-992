@@ -130,8 +130,9 @@ def _soft(m, r=2):
     return m
 
 
-def between(A, B, rows=32, full=None):
-    """Display-referred float32 picture halfway between A and B. `full` is the width of the whole picture when A and B are cut-outs of it."""
+def between(A, B, rows=32, full=None, depth=False):
+    """Display-referred float32 picture halfway between A and B. `full` is the width of the whole picture when A and B are cut-outs of it.
+    With `depth` also its depth in metres at half size."""
     h, w, _ = A.rgb.shape
     _settle_wheels(A, B)
     cam, proj = middle(A.cam, B.cam), (A.proj + B.proj) / 2
@@ -202,7 +203,8 @@ def between(A, B, rows=32, full=None):
     out = cols[0] * (1 - t) + cols[1] * t
     if "P992_Body" in number:
         _carried_light(out, cols, A, B, idx, to_src, number, zm, km, rx, ry, proj, full or w, texels)
-    return np.clip(out, 0, 1)
+    out = np.clip(out, 0, 1)
+    return (out, zm) if depth else out
 
 
 def _differ(a, b, r):

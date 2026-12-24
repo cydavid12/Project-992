@@ -41,7 +41,8 @@ public struct SoundTrack: Codable, Sendable, Equatable {
     static func gear(speed: Double) -> Int { (1...ratios.count).first { rpm(speed: speed, gear: $0) <= 3800 } ?? ratios.count }
 
     /// Stand-in pace of a loop that came without a track.
-    static let cruise = 14.0, braking = 3.5, pulling = 2.8
+    public static let cruise = 14.0
+    static let braking = 3.5, pulling = 2.8
 
     /// For a loop without a track file: the car slows for each of the loop's `stops`, waits and pulls away, so the engine idles
     /// and the tyres fall silent at a red light. Nil when the loop has no stops; a steady cruise is right then.
@@ -72,8 +73,12 @@ public struct SoundTrack: Codable, Sendable, Equatable {
 
     /// The clip's own track, or the stand-in for a loop with stops.
     public static func track(for segment: Segment, folder: URL) -> SoundTrack? {
-        let own = segment.layers.motionTrack?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.flatMap(load)
-        return own ?? standIn(for: segment)
+        own(for: segment, folder: folder) ?? standIn(for: segment)
+    }
+
+    /// Only the clip's own track file: real speeds, for the odometer and the corner display.
+    public static func own(for segment: Segment, folder: URL) -> SoundTrack? {
+        segment.layers.motionTrack?.path.flatMap { try? RelativePath.resolve($0, under: folder) }.flatMap(load)
     }
 
     /// Load from the change of speed, for a track that gives none: cruising at 0.22, lifted when slowing.
@@ -84,7 +89,7 @@ public struct SoundTrack: Codable, Sendable, Equatable {
     }
 
     /// Position in the arrays, with a fraction between two values.
-    private func place(_ seconds: Double) -> Double {
+    func place(_ seconds: Double) -> Double {
         guard let time else { return min(max(seconds * (rate ?? 1), 0), Double(speed.count - 1)) }
         guard let after = time.firstIndex(where: { $0 > seconds }) else { return Double(time.count - 1) }
         return after == 0 ? 0 : Double(after - 1) + (seconds - time[after - 1]) / (time[after] - time[after - 1])

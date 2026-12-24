@@ -534,6 +534,7 @@
        "const": "linear-metres-from-camera"
       },
       "depth": {
+      "description": "Small grey HEVC video of the same length: 10-bit video-range luma, black 0 m, white 100 m or more.",
        "$ref": "#/$defs/media"
       },
       "vehicleMask": {
@@ -591,6 +592,43 @@
         "type": "integer",
         "minimum": 1,
         "description": "First frame that moves again."
+       }
+      }
+     }
+    },
+    "sun": {
+     "type": "array",
+     "description": "Where the sun's disc is in view, for the live flare. Rising frames inside the clip; between marks everything is interpolated, before the first and after the last there is no sun. Absent: no flare.",
+     "items": {
+      "type": "object",
+      "required": [
+       "frame",
+       "x",
+       "y",
+       "strength"
+      ],
+      "properties": {
+       "frame": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "x": {
+        "type": "number",
+        "minimum": -0.2,
+        "maximum": 1.2,
+        "description": "0...1 from the left of the picture"
+       },
+       "y": {
+        "type": "number",
+        "minimum": -0.2,
+        "maximum": 1.2,
+        "description": "0...1 from the top"
+       },
+       "strength": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "1 for the free disc, 0 when hidden"
        }
       }
      }

@@ -4,13 +4,6 @@ import P992Host
 
 /// Reads public system state. Nothing here needs a permission.
 enum SystemSignals {
-    /// Seconds that keep counting while the Mac sleeps.
-    static func uptime() -> Double {
-        var t = timespec()
-        clock_gettime(CLOCK_MONOTONIC, &t)
-        return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9
-    }
-
     /// Calls back on the main thread when a charger is connected or removed. Nil when macOS offers no source; polling then remains.
     @MainActor
     static func observePower(_ body: @escaping @MainActor () -> Void) -> PowerObserver? { PowerObserver(body) }

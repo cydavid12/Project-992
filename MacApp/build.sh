@@ -4,6 +4,7 @@
 #   MacApp/build.sh --open        the same, then start it
 #   MacApp/build.sh --no-install  leave the app in cache/app
 #   MacApp/build.sh --uninstall   remove the app; scenes and settings stay
+# With Xcode installed the actions for the Shortcuts app are added; with the command line tools alone they are left out and this is said.
 # Installs no tools, changes no system setting and downloads nothing.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(dirname "$here")"
@@ -15,7 +16,7 @@ say() { printf '%s\n' "$*"; }
 install=1; start=0; remove=0
 for a in "$@"; do case "$a" in
   --open) start=1;; --no-install) install=0;; --uninstall) remove=1;;
-  -h|--help) sed -n '2,7p' "$0" | cut -c3-; exit 0;;
+  -h|--help) sed -n '2,8p' "$0" | cut -c3-; exit 0;;
   *) die "unknown option $a (try --help)";;
 esac; done
 
@@ -89,6 +90,40 @@ cat > "$app/Contents/Info.plist" <<'P'
 </dict></plist>
 P
 plutil -lint -s "$app/Contents/Info.plist" || die "Info.plist is damaged"
+
+# The Shortcuts app finds the actions through Metadata.appintents. Only Xcode has the tool that writes it. Whatever goes wrong here, the
+# app is finished without it. The sources are compiled once more on the side, so the app itself is not built any differently.
+shortcuts() (
+  set -e
+  xcode=""
+  for d in "$(xcode-select -p)" /Applications/Xcode.app/Contents/Developer; do
+    if [ -x "$d/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor" ]; then xcode="$d"; break; fi
+  done
+  [ -n "$xcode" ] || { echo "Xcode is not installed"; exit 3; }
+  export DEVELOPER_DIR="$xcode"
+  chain="$xcode/Toolchains/XcodeDefault.xctoolchain"; triple="arm64-apple-macos14.0"
+  [ "$(uname -m)" = arm64 ] || triple="x86_64-apple-macos14.0"
+  sdk="$(xcrun --sdk macosx --show-sdk-path)"; version="$(xcodebuild -version | awk '/Build version/ {print $3}')"
+  work="$root/cache/app/shortcuts"; rm -rf "$work"; mkdir -p "$work/out"; cd "$work"
+  echo '["AnyResolverProviding","AppEntity","AppEnum","AppExtension","AppIntent","AppIntentsPackage","AppShortcutProviding","AppShortcutsProvider","DynamicOptionsProvider","EntityQuery","ExtensionPointDefining","IntentValueQuery","Resolver","TransientEntity"]' > protocols.json
+  ls "$here"/Sources/Project992/*.swift > sources.txt
+  "$(dirname "$swift")/swiftc" -sdk "$sdk" -target "$triple" -parse-as-library -whole-module-optimization -module-name Project992 -swift-version 5 \
+    -I "$bin" -I "$bin/Modules" -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend protocols.json \
+    -c "$here"/Sources/Project992/*.swift -o Project992.o
+  ls "$work"/*.swiftconstvalues > values.txt
+  "$chain/usr/bin/appintentsmetadataprocessor" --output "$work/out" --toolchain-dir "$chain" --module-name Project992 --sdk-root "$sdk" \
+    --xcode-version "$version" --platform-family macOS --deployment-target 14.0 --bundle-identifier local.project992.wallpaper --target-triple "$triple" \
+    --binary-file "$app/Contents/MacOS/Project992" --source-file-list "$work/sources.txt" --swift-const-vals-list "$work/values.txt" --force
+  [ -s "$work/out/Metadata.appintents/extract.actionsdata" ] || { echo "Apple's tool wrote no actions"; exit 4; }
+  cp -R "$work/out/Metadata.appintents" "$app/Contents/Resources/"
+)
+set +e; shortcuts >"$root/cache/app/shortcuts.log" 2>&1; code=$?; set -e     # not `||`: that would switch off the stop at the first failure inside
+case $code in
+  0) say "Actions for the Shortcuts app added";;
+  3) say "Built without actions for the Shortcuts app: they need Xcode, which is not installed. Everything else works.";;
+  *) rm -rf "$app/Contents/Resources/Metadata.appintents"
+     say "Built without actions for the Shortcuts app: preparing them failed, see $root/cache/app/shortcuts.log. Everything else works.";;
+esac
 codesign --force --sign - "$app/Contents/MacOS/p992-import" 2>>"$log" && codesign --force --sign - "$app" 2>>"$log" \
   && codesign --verify --strict "$app" 2>>"$log" || die "signing failed; see $log"
 

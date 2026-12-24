@@ -1,6 +1,6 @@
 """Renders, assembles, checks and installs the location clips. Run it again after any interruption: finished work is kept.
 
-Tools/render_mac.sh [run|time|status|install|check|fetch|packages] [--only SLUG ...] [--base-only | --events-only] [--skip-event ID ...] [--keep-frames | --fresh]
+Tools/render_mac.sh [run|time|status|install|check|fetch|packages|size] [--only SLUG ...] [--base-only | --events-only] [--skip-event ID ...] [--keep-frames | --fresh]
 Needs numpy and OpenImageIO, so it runs with Blender's own Python. Everything lives in cache/render/<slug>/.
 """
 import argparse, collections, concurrent.futures as cf, fcntl, glob, json, os, re, shutil, signal, statistics, subprocess, sys, time
@@ -11,12 +11,15 @@ import numpy as np  # noqa: E402
 import pack_common as pc  # noqa: E402
 import pack_encode as enc  # noqa: E402
 import pack_interp as interp  # noqa: E402
+import pack_quality as quality  # noqa: E402
+import pack_size as sizes  # noqa: E402
 import prepare_scenes as scenes  # noqa: E402
 from pack_common import PROJECT, Blocked, PrepError, human  # noqa: E402
 
 BLENDER = "5.1.2"
 MAC = sys.platform == "darwin"
 WORK = os.path.abspath(os.environ.get("P992_WORK") or os.path.join(PROJECT, "cache", "render"))
+LOOKS = 10                                                 # pictures of each finished video that are compared with what went in
 TUNNELS = ("departure", "arrival")
 sys.path.append(pc.PACKAGES)                               # after Blender's own packages, which win
 PICKUP = 3                                                 # pictures at each end of a patch that must be the loop's own
@@ -253,42 +256,107 @@ class Clip:
         """What else to remember about the finished clip."""
         return {}
 
+    def resolve(self):
+        """Place for work on all rendered frames before they become a video, such as the temporal denoising and enlarging of Effects/render_cost*.
+        It must leave files() at the full size, with depth and transforms that fit, and be safe to repeat. Nothing to do yet."""
+
+    def sun(self):
+        """Marks for the manifest from the rendered frames, without those that a straight line between their neighbours gives anyway."""
+        marks, last = {}, None
+        for n, f in enumerate(self.wanted):
+            with np.load(self.files(f)[1]) as d:
+                here = d["sun"].tolist() if "sun" in d.files else []
+            if here:
+                if last is None and n:
+                    marks.setdefault(self.wanted[n - 1], [*here[:2], 0.])
+                marks[f] = here
+            elif last:
+                marks[f] = [*last[:2], 0.]
+            last = here or None
+        if last:                                          # the clip's last picture may be an interpolated one
+            marks.setdefault(self.count - 1, last)
+        return thinned([(f, *marks[f]) for f in sorted(marks)])
+
+    @property
+    def depth_video(self):
+        return self.video[:-4] + ".depth.mp4"
+
+    def with_depth(self):
+        return not self.run.args.no_depth
+
     def assemble(self):
-        """Interpolates, encodes and checks. Starts over if interrupted; the rendered frames stay until the video has been verified."""
-        jobs, settings, size = self.pictures(), self.encoding(), self.cut()[2:]
-        t0, part = time.time(), self.video[:-4] + ".part.mp4"
+        """Interpolates, encodes and checks. Starts over if interrupted; the rendered frames stay until the video has been verified.
+        A video in which the compression could be seen is made again with more bits, twice at most."""
+        self.resolve()
+        t0, settings, sun = time.time(), self.encoding(), self.sun()
+        for more in (1, 1.5, 1.5):
+            settings = dict(settings, encode=enc.rates(settings["encode"], more))
+            jobs, depth, seen = self.encode_once(settings)
+            bad = quality.problems(seen, settings["encode"]["quality_limits"])
+            if not bad:
+                break
+            say(f"{self.slug} {self.name}: at {settings['encode']['bitrate_mbps']:g} Mb/s the video " + "; ".join(bad))
+        if bad:
+            say(f"WARNING {self.slug} {self.name}: still so at the highest rate. The clip is kept; look at it closely.")
+        self.keep_video(jobs, t0, dict(depth=depth, sun=sun, quality=seen, mbps=settings["encode"]["bitrate_mbps"], visible=bad))
+
+    def encode_once(self, settings):
+        """Writes the video under a temporary name and the depth beside it. Returns the jobs, the depth file's size and the figures."""
+        jobs, size = self.pictures(), self.cut()[2:]
+        part, small = self.video[:-4] + ".part.mp4", enc.depth_size(*size) if self.with_depth() else None
+        looks, before = {self.frames * (2 * n + 1) // (2 * LOOKS) for n in range(LOOKS)}, {}
         self.run.check_disk()
         with open(os.path.join(self.home, self.name, "encode.log"), "w") as log:
             e = enc.Encoder(self.run.tools, settings, self.fps, *size, part, log)
+            deep, thin = None, dict(settings, encode=dict(settings["encode"], bitrate_mbps=3, maxrate_mbps=4, bufsize_mbit=6))
             try:
+                if small:
+                    deep = enc.Encoder(self.run.tools, thin, self.fps, *small, self.depth_video + ".part.mp4", log)
                 with cf.ProcessPoolExecutor(self.run.args.workers) as pool:
-                    queue, it = collections.deque(), iter(jobs)
+                    queue, it, n = collections.deque(), iter(jobs), -1
                     try:
                         while True:
                             while len(queue) < 2 * self.run.args.workers and (j := next(it, None)) is not None:
-                                queue.append((j, pool.submit(picture, j)))
+                                queue.append((n := n + 1, pool.submit(picture, j, n in looks, small)))
                             if not queue:
                                 break
-                            j, fut = queue.popleft()
-                            e.write(fut.result())
+                            at, fut = queue.popleft()
+                            data, luma, metres = fut.result()
+                            e.write(data)
+                            if luma is not None:
+                                before[at] = luma
+                            if deep:
+                                deep.write(metres)
                     except BadFrame as x:
                         pool.shutdown(cancel_futures=True)
                         raise x
                 e.finish()
+                if deep:
+                    deep.finish()
             finally:
                 e.abort()
+                if deep:
+                    deep.abort()
         enc.verify(self.run.tools, part, settings, self.fps, self.frames, *size)
-        os.replace(part, self.video)
+        if small:
+            enc.verify(self.run.tools, self.depth_video + ".part.mp4", settings, self.fps, self.frames, *small)
+        seen = quality.summary([quality.compare(a, next(enc.decode(self.run.tools, part, n, 1, *size))[0]) for n, a in sorted(before.items())])
+        return jobs, dict(bytes=os.path.getsize(self.depth_video + ".part.mp4"), size=list(small)) if small else None, seen
+
+    def keep_video(self, jobs, t0, more):
+        if more["depth"]:
+            os.replace(self.depth_video + ".part.mp4", self.depth_video)
+        os.replace(self.video[:-4] + ".part.mp4", self.video)
         pc.fsync_dir(os.path.dirname(self.video))
         if self.name == "loop":
             joins = {int(c["after_last"].rsplit(" ", 1)[1]) for c in self.meta["clips"].values() if c["after_last"]}
             self.save_joins([f for f in joins if f in self.wanted])
         times = [e for e in self.events() if e["event"] == "frame"]
-        pc.write_json(self.done_file, dict(bytes=os.path.getsize(self.video), size=list(self.run.size), frames=self.frames, rendered=len(self.wanted), interpolated=sum(len(j) > 3 for j in jobs), **self.result(), assemble_seconds=round(time.time() - t0, 1),
+        pc.write_json(self.done_file, dict(bytes=os.path.getsize(self.video), size=list(self.run.size), frames=self.frames, rendered=len(self.wanted), interpolated=sum(len(j) > 3 for j in jobs), **self.result(), **more, assemble_seconds=round(time.time() - t0, 1),
                                            frame_seconds=self.seconds(), peak_gb=max((x["peak_gb"] for x in times), default=None)))
         if not self.run.args.save_frames:
             shutil.rmtree(self.frames_dir)
-        say(f"{self.slug} {self.name}: {self.frames} pictures ({sum(len(j) <= 3 for j in jobs)} rendered, {sum(len(j) > 3 for j in jobs)} interpolated) assembled and checked in {time.time() - t0:.0f} s")
+        say(f"{self.slug} {self.name}: {self.frames} pictures ({sum(len(j) <= 3 for j in jobs)} rendered, {sum(len(j) > 3 for j in jobs)} interpolated) assembled and checked in {time.time() - t0:.0f} s; {more['mbps']:g} Mb/s, PSNR {more['quality']['psnr']:.1f} dB, fine structure {100 * more['quality']['detail']:.0f} %")
 
     def encoding(self):
         return self.run.settings
@@ -413,9 +481,7 @@ class Patch(Event):
         if a and a["event"] == self.want:
             self.rect, self.window, self.tries = a["rect"], a["window"], a["tries"]
         else:
-            k = self.run.size[0] / pc.PICTURE[0]
-            x, y, w, h = self.spec["rect"]
-            self.set_area([x * k, y * k, (x + w) * k, (y + h) * k], 0)
+            self.set_area(pc.picture_rect(self.spec["rect"], *self.run.size), 0)
 
     def set_area(self, box, tries):
         W, H = self.run.size
@@ -425,13 +491,13 @@ class Patch(Event):
             x0 = min(x0, W - 64); x1 = x0 + 64
         if y1 - y0 < 64:
             y0 = min(y0, H - 64); y1 = y0 + 64
-        m = 96 * W / pc.PICTURE[0]                        # surroundings: seen by the denoiser and by the pictures between, and used to notice what sticks out
+        m = 96 * self.run.scale                        # surroundings: seen by the denoiser and by the pictures between, and used to notice what sticks out
         u0, v0, u1, v1 = lo(x0 - m, 8), lo(y0 - m, 8), hi(x1 + m, 8, W), hi(y1 + m, 8, H)
         self.rect, self.window, self.tries = [x0, y0, x1 - x0, y1 - y0], [u0, v0, u1 - u0, v1 - v0], tries
 
     @property
     def feather(self):
-        return min(max(2, round(self.spec["feather"] * self.run.size[0] / pc.PICTURE[0])), min(self.rect[2:]) // 2)
+        return min(max(2, round(self.spec["feather"] * self.run.scale)), min(self.rect[2:]) // 2)
 
     @property
     def size(self):
@@ -453,8 +519,13 @@ class Patch(Event):
     def encoding(self):
         """The loop's quality for a smaller picture: bits by area, with a floor."""
         e, share = self.run.settings["encode"], self.rect[2] * self.rect[3] / (self.run.size[0] * self.run.size[1])
-        k = min(1, max(1.5 * share, .06))
-        return dict(self.run.settings, encode=dict(e, bitrate_mbps=round(e["bitrate_mbps"] * k, 2), maxrate_mbps=round(e["maxrate_mbps"] * k, 2), bufsize_mbit=round(e["bufsize_mbit"] * k, 2)))
+        return dict(self.run.settings, encode=enc.rates(e, min(1, max(1.5 * share, .06))))
+
+    def with_depth(self):
+        return False                                      # the app takes depth from the loop under it
+
+    def sun(self):
+        return []
 
     def job(self, f, cut=None):
         if f % self.count in self.have:
@@ -491,7 +562,7 @@ class Patch(Event):
         maps = self.differences([self.job(f) for f in frames], frames, self.window)
         rows, cols = next(iter(maps.values())).shape
         cx, cy = (np.arange(cols) + .5) * n + u, ((np.arange(rows) + .5) * n + v)[:, None]
-        near = max(n, 16 * self.run.size[0] / pc.PICTURE[0])   # right at the edge of what was rendered nothing can be compared
+        near = max(n, 16 * self.run.scale)   # right at the edge of what was rendered nothing can be compared
         W, H = self.run.size
         valid = (cx > (u + near if u else 0)) & (cx < (u + cols * n - near if u + cols * n < W else W)) & (cy > (v + near if v else 0)) & (cy < (v + rows * n - near if v + rows * n < H else H))
         inside = (cx > x) & (cx < x + w) & (cy > y) & (cy < y + h)
@@ -517,8 +588,8 @@ class Patch(Event):
         W, H = self.run.size
         if self.rect[2] * self.rect[3] > .7 * W * H:
             raise PrepError(f"{self.slug} {self.spec['id']}: would need {100 * self.rect[2] * self.rect[3] / W / H:.0f} % of the picture; declare it as a branch event")
-        k = W / pc.PICTURE[0]
-        say(f"{self.slug} {self.name}: reaches beyond its rectangle, widened to {[round(q / k) for q in self.rect]}")
+        k, (x, y, w, h) = self.run.scale, self.rect       # said in the scene's own pixels
+        say(f"{self.slug} {self.name}: reaches beyond its rectangle, widened to {[round(q) for q in ((x - W / 2) / k + pc.PICTURE[0] / 2, (y - H / 2) / k + pc.PICTURE[1] / 2, w / k, h / k)]}")
         if self.window != old:
             shutil.rmtree(self.frames_dir, ignore_errors=True)
         pc.write_json(os.path.join(self.folder, "area.json"), dict(event=self.want, rect=self.rect, window=self.window, tries=self.tries))
@@ -611,22 +682,39 @@ def load_frame(png, npz, shift=None):
     return interp.Frame(load_png(png), data, shift)
 
 
-def finished(job):
-    """One picture, read or interpolated: (png, cut, frame) or (png, npz, png, npz, shift, full width, cut, frame)."""
+def finished(job, depth=False):
+    """One picture, read or interpolated: (png, cut, frame) or (png, npz, png, npz, shift, full width, cut, frame). With `depth` also metres, uncut."""
+    metres = None
     if len(job) == 3:
         rgb = load_png(job[0])
+        if depth:
+            metres = load_frame(job[0], job[0][:-4] + ".npz").z
     else:
         a, an, b, bn, shift, full, _, _ = job
-        rgb = interp.between(load_frame(a, an), load_frame(b, bn, shift), full=full)
-    if job[-2] is None:
-        return rgb
-    x, y, w, h = job[-2]
-    return rgb[y:y + h, x:x + w]
+        rgb = interp.between(load_frame(a, an), load_frame(b, bn, shift), full=full, depth=depth)
+        if depth:
+            rgb, metres = rgb
+    if job[-2] is not None:
+        x, y, w, h = job[-2]
+        rgb = rgb[y:y + h, x:x + w]
+    return (rgb, metres) if depth else rgb
 
 
-def picture(job):
-    """In a worker process: one finished 10-bit picture."""
-    return enc.p010(finished(job), job[-1])
+def picture(job, look=False, small=None):
+    """In a worker process: one finished 10-bit picture, its exact luma if it will be compared later, and its depth picture of size `small`."""
+    rgb, metres = finished(job, True) if small else (finished(job), None)
+    return enc.p010(rgb, job[-1]), enc.luma(rgb) if look else None, enc.depth_p010(metres, *small) if small else None
+
+
+def thinned(marks):
+    """Drops sun marks that interpolation between the ones kept gives within a pixel or two and 2 % of strength."""
+    keep, i = marks[:1], 0
+    for j in range(2, len(marks)):
+        a, b = marks[i], marks[j]
+        if any(abs(a[c] + (b[c] - a[c]) * (q[0] - a[0]) / (b[0] - a[0]) - q[c]) > (.02 if c == 3 else .0006) for q in marks[i + 1:j] for c in (1, 2, 3)):
+            i = j - 1
+            keep.append(marks[i])
+    return [dict(frame=int(f), x=round(x, 4), y=round(y, 4), strength=round(s, 3)) for f, x, y, s in keep + marks[max(1, i + 1):][-1:]]
 
 
 def stops(track, count):
@@ -640,11 +728,9 @@ def stops(track, count):
 # ---------- the whole run ----------
 class Run:
     def __init__(self, args):
-        self.args, self.settings = args, enc.settings()
-        r = self.settings["render"]
-        self.size = tuple(map(int, args.size.split("x"))) if args.size else (r["width"], r["height"])
-        if len(self.size) != 2 or any(v % 2 for v in self.size):
-            raise PrepError("--size needs two even numbers, for example 1280x832")
+        self.args, s = args, enc.settings()
+        self.size = sizes.parse(args.size) if args.size else sizes.saved(WORK) or (s["render"]["width"], s["render"]["height"])
+        self.settings, self.scale = enc.sized(s, *self.size), pc.picture_scale(*self.size)
         self.device = args.device or ("METAL" if MAC else "CPU")
         self.tools, self._scenes, self._clips, self._events, self.refused = None, {}, {}, {}, {}
         self.slugs = [s for s in pc.LOCATIONS if not args.only or s in args.only]
@@ -682,6 +768,10 @@ class Run:
         changed = [os.path.basename(p) for p, h in old["files"].items() if not os.path.isfile(p) or pc.sha256_file(p) != h] if old else []
         if old and old["look"] != self.look():
             changed.append("picture settings")
+        if old and old["look"]["size"] != list(self.size) and started and not self.args.fresh:
+            a, b = ("x".join(map(str, q)) for q in (old["look"]["size"], self.size))
+            raise PrepError(f"{slug}: rendered at {a}, but the size is now {b}. Pictures of two sizes are never mixed. Add --fresh to render this place again at {b}, "
+                            f"or go back: Tools/render_mac.sh size --size {a}")
         if changed and started and not self.args.fresh:
             if not self.args.keep_frames:
                 raise PrepError(f"{slug}: changed since its frames were rendered: {', '.join(changed[:6])}. Add --fresh to render this place again, "
@@ -825,6 +915,7 @@ class Run:
                 w, h = self.size
                 seg["media"] = pc.media_entry(folder, k + ".mp4", codec="hevc", width=w, height=h, sourceWidth=w, sourceHeight=h, color=enc.colour_tags(self.settings))
                 seg["layers"]["motionTrack"] = pc.media_entry(folder, k + ".sound.json", codec="json")
+                self.extras(seg, c, folder)
             if k == "loop":
                 seg.update(weather=scene["weather"], lightBands=scene["light"])
                 still = stops(c.track, c.count)
@@ -844,6 +935,15 @@ class Run:
         pc.verify_pack(folder)
         return folder
 
+    def extras(self, seg, c, folder):
+        """Depth and sun marks, where the clip has them. Clips finished before these existed stay as they are."""
+        d = c.done()
+        if d.get("depth") and os.path.isfile(c.depth_video) and os.path.getsize(c.depth_video) == d["depth"]["bytes"]:
+            w, h = d["depth"]["size"]
+            seg["layers"].update(depthConvention="linear-metres-from-camera", depth=pc.media_entry(folder, os.path.relpath(c.depth_video, folder), codec="hevc", bitDepth=10, width=w, height=h))
+        if d.get("sun"):
+            seg["sun"] = d["sun"]
+
     def event_segment(self, slug, e, scene, loop, folder):
         d, k = e.done(), 1.
         patch = type(e) is Patch
@@ -856,6 +956,7 @@ class Run:
         if not patch:                                     # a patch leaves the car alone, so the loop's own track goes on
             pc.write_json(os.path.join(folder, e.name + ".sound.json"), sound_track(e.track, e.clip, e.count, e.fps))
             seg["layers"]["motionTrack"] = pc.media_entry(folder, e.name + ".sound.json", codec="json")
+            self.extras(seg, e, folder)
         return seg
 
     def install(self, slug):
@@ -999,6 +1100,7 @@ def assets_missing():
 
 
 def status(run):
+    print(f"picture size {run.size[0]}x{run.size[1]}, {run.settings['encode']['bitrate_mbps']:g} Mb/s")
     for s in run.ready:
         parts = []
         for k in pc.BASE_KINDS:
@@ -1010,8 +1112,23 @@ def status(run):
         if on:
             ready = sum(os.path.isfile(os.path.join(WORK, s, "events", e["id"], "done.json")) for e in on)
             parts.append(f"events {ready}/{len(on)} done")
-        v = pc.read_json_or(os.path.join(pc.support_dir(), "Media", s, "manifest.json"), {}).get("packVersion")
-        print(f"{s:12} {', '.join(parts)}; " + (f"installed, version {v}" if v else "not installed"))
+        m = pc.read_json_or(os.path.join(pc.support_dir(), "Media", s, "manifest.json"), {})
+        size = next((f" at {q['media'].get('width')}x{q['media'].get('height')}" for q in m.get("segments", []) if q["kind"] == "loop"), "")
+        print(f"{s:12} {', '.join(parts)}; " + (f"installed{size}, version {m['packVersion']}" if m else "not installed"))
+
+
+def set_size(args):
+    """Chooses the picture size and says what it means for space."""
+    size, lines = sizes.choose(WORK, args.size, lambda: sizes.displays(enc.find_tools(os.path.join(WORK, "bin"))[1]) if MAC else [])
+    s = enc.settings()
+    k, rate = size[0] * size[1] / (s["render"]["width"] * s["render"]["height"]), enc.sized(s, *size)["encode"]["bitrate_mbps"]
+    for x in lines:
+        print("  " + x)
+    say(f"the wallpaper is rendered at {size[0]}x{size[1]}: {k:.2f} times the pixels of a 13-inch MacBook Air, so about {k:.2f} times the rendering time")
+    space = 25 * k + args.reserve_gb
+    print(f"  Space: about {space:.0f} GB while rendering, then about {(60 + 24) * rate / 8000:.1f} GB for each finished place", flush=True)
+    if (free := shutil.disk_usage(PROJECT).free) < space * 1e9:
+        raise Blocked(f"only {human(free)} are free. Make room, then run the same command again.")
 
 
 def render_all(run):
@@ -1084,7 +1201,7 @@ def render_all(run):
 
 def arguments(argv=None):
     a = argparse.ArgumentParser(prog="render_mac.sh", description="Run it again after any interruption; finished frames are kept.")
-    a.add_argument("command", nargs="?", default="run", choices=("run", "time", "status", "install", "check", "fetch", "packages"))
+    a.add_argument("command", nargs="?", default="run", choices=("run", "time", "status", "install", "check", "fetch", "packages", "size"))
     a.add_argument("--only", nargs="+", choices=pc.LOCATIONS, help="only these places")
     a.add_argument("--first", action="store_true", help="with time: only the first place that is ready")
     a.add_argument("--base-only", action="store_true", help="loops and tunnel clips only; events can follow at any time")
@@ -1093,7 +1210,8 @@ def arguments(argv=None):
     a.add_argument("--fresh", action="store_true", help="render places again whose scene files changed")
     a.add_argument("--keep-frames", action="store_true", help="go on with old frames although scene files changed")
     a.add_argument("--save-frames", action="store_true", help="do not delete frames after encoding (20 GB per loop)")
-    a.add_argument("--size"); a.add_argument("--samples", type=int); a.add_argument("--device", choices=("CPU", "METAL"))
+    a.add_argument("--no-depth", action="store_true", help="leave out the small depth video (only the pointer shift needs it)")
+    a.add_argument("--size", help="WIDTHxHEIGHT; with the command size it is kept, and auto means the main display"); a.add_argument("--samples", type=int); a.add_argument("--device", choices=("CPU", "METAL"))
     a.add_argument("--quality", default="final", choices=("draft", "final"))
     a.add_argument("--reserve-gb", type=float, default=15); a.add_argument("--memory-gb", type=float, default=round(memory_total() * .7, 1), help="restart Blender above this")
     a.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2, int(memory_total() / 2.5)))); a.add_argument("--report", type=float, default=120, help="seconds between progress lines")
@@ -1107,6 +1225,8 @@ def main():
     try:
         if args.command == "packages":
             return packages() or 0
+        if args.command == "size":
+            return set_size(args) or 0
         run = Run(args)
         if args.command == "status":
             return status(run) or 0

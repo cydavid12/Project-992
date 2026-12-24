@@ -1,6 +1,7 @@
 import AppKit
 import P992Core
 import P992Host
+import P992Mac
 import QuartzCore
 import ServiceManagement
 
@@ -20,6 +21,11 @@ struct MenuState: Equatable {
     var missingEvents: String?
     /// Events seen so far, per place and in total. Nil while there is nothing to collect.
     var collection: MenuText.CollectionLines?
+    /// Sleep timer and ambience timer, when one runs.
+    var timers: [String] = []
+    var hasDisplays = false
+    var hasDepth = false
+    var canRestoreWallpaper = false
 }
 
 /// One controller for the schedule, the players, the sound and every display.
@@ -28,29 +34,24 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var menu = MenuState()
     @Published var showsSettings = false
     @Published private(set) var preferences = UserPreferences()
+    /// For App Intents, which macOS creates by itself.
+    static private(set) weak var current: AppModel?
 
     private let support = SupportFolder.standard()
     private let store: CheckpointStore
     private var saved = RuntimeCheckpoint(installationSeed: .random(in: .min ... .max))
     private var library = PackLibrary(locations: [:])
     private var libraryStamp: [Date?] = []
-    private var director: ShowDirector?
-    private var state = ShowState()
+    /// The main drive: every display unless each has its own place, and always the one that is heard and logged.
+    private var stage: Stage?
+    /// Drives of further displays, by position in `windows`.
+    private var companions: [Int: (stage: Stage, asked: String)] = [:]
+    private var state: ShowState { stage?.state ?? ShowState() }
 
     private var compositor: Compositor?
     private var windows: [WallpaperWindow] = []
     private var link: CADisplayLink?
     private var timer: Timer?
-    private var players: [Int: SegmentPlayer] = [:]
-    private var fader = CrossFader()
-    /// Picture that stays up while the next one opens and blends in.
-    private var held: FrameTextures?
-    private var shown: FrameTextures?
-    private var drawn: (serial: Int, frame: Int, weight: Double, windows: Int, patches: [Double])?
-    private struct PatchPicture { let frame: FrameTextures, place: PatchFrame, opacity: Double }
-    private var patchGate = PatchGate()
-    /// Patches over `shown` and over `held`.
-    private var overlays: [PatchPicture] = [], heldOverlays: [PatchPicture] = []
     private var plug = PlugCue()
     private var power: PowerObserver?
 
@@ -58,7 +59,7 @@ final class AppModel: NSObject, ObservableObject {
     private var policy = PowerPolicy()
     private var gate = VisibilityGate()
     private var plan: RenderPlan?
-    private var memory: DispatchSourceMemoryPressure?
+    private var pressure: DispatchSourceMemoryPressure?
     private var asleep = false
     private var slowTick = 0
     private var needsSave = false
@@ -73,14 +74,28 @@ final class AppModel: NSObject, ObservableObject {
     private var memory = EventMemory()
     private var lightCue = LightCue()
     private var cueFrame = LightCue.Frame()
-    private var lastExposure = 1.0
     private var eventSounds = EventSoundCues()
     /// One-shots asked for by the launch cue, started with the next sound update.
     private var startCues: [String] = []
 
+    private var trip = TripLog()
+    private var lastDrive: Double?
+    private var roadTrip = RoadTrip()
+    private var lastSlow: Double?
+    private var sleepTimer = SleepTimer()
+    private var ambience = AmbienceTimer()
+    /// Stay or a road trip was saved without a place: hold the first one that appears.
+    private var locksFirstPlace = false
+    private var photo = PhotoSession()
+    private var photoPanel: PhotoPanel?
+    private var corner: CornerWindow?
+    private var tripWindow: TripWindow?
+    private let hotKeys = HotKeys()
+
     override init() {
         store = CheckpointStore(url: support.state)
         super.init()
+        Self.current = self
     }
 
     // MARK: Lifecycle
@@ -93,16 +108,21 @@ final class AppModel: NSObject, ObservableObject {
         }
         preferences = saved.preferences
         memory = saved.eventMemory ?? EventMemory()
+        trip = saved.tripLog ?? TripLog()
+        let launch = DriveControl.atLaunch(preferences.driveMode, route: saved.mode)
+        preferences.driveMode = launch.mode; locksFirstPlace = launch.lockFirst
         lightCue.begin(.startup)
         preferences.launchAtLogin = SMAppService.mainApp.status == .enabled
-        do { compositor = try Compositor() } catch {
+        do { compositor = try Compositor(shader: Bundle.main.url(forResource: "Compositor", withExtension: "metal")) } catch {
             problem = "This Mac's graphics could not be started"
             publish()
             return
         }
         loadLibrary()
-        director?.remember(memory)
+        stage?.director.remember(memory)
         observe()
+        hotKeys.action = { [weak self] in self?.perform($0) }
+        updateHotKeys()
         SystemSignals.update(&conditions)
         rebuildWindows()
         let timer = Timer(timeInterval: 0.5, target: self, selector: #selector(slow), userInfo: nil, repeats: true)
@@ -114,12 +134,14 @@ final class AppModel: NSObject, ObservableObject {
 
     /// Closing the windows uncovers the ordinary desktop, which was never changed.
     func stop() {
-        timer?.invalidate(); link?.invalidate(); memory?.cancel(); power?.stop()
+        timer?.invalidate(); link?.invalidate(); pressure?.cancel(); power?.stop()
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         save()
         sound?.close(); sound = nil
-        closePlayers()
+        hotKeys.clear()
+        photoPanel?.close(); corner?.close(); tripWindow?.close()
+        closeStages()
         windows.forEach { $0.close() }
         windows = []
     }
@@ -143,7 +165,7 @@ final class AppModel: NSObject, ObservableObject {
             }
         }
         source.resume()
-        memory = source
+        pressure = source
         power = SystemSignals.observePower { [weak self] in self?.readSignals() }
     }
 
@@ -152,7 +174,8 @@ final class AppModel: NSObject, ObservableObject {
         // Low Power Mode, heat, quiet mode and Reduce Motion are already part of the plan and win over a cue.
         guard !asleep, plug.observe(conditions, now: CACurrentMediaTime()), preferences.macReactions, preferences.reactToPower,
               policy.plan(conditions, choices, contentFPS: 30).calmDriving == false else { return }
-        director?.cueSpirited()
+        guard preferences.driveMode != .calm else { return }
+        stage?.director.cueSpirited()
     }
 
     private var choices: HostChoices {
@@ -171,10 +194,10 @@ final class AppModel: NSObject, ObservableObject {
         save()
         sound?.close(); sound = nil
         eventSounds.reset(); startCues = []
-        director?.restart()
+        trip.interrupt(); lastDrive = nil; lastSlow = nil
+        stage?.director.restart()
         step(host: CACurrentMediaTime())
-        closePlayers()
-        held = nil; shown = nil
+        closeStages()
     }
     @objc private func didWake() {
         asleep = false
@@ -206,24 +229,9 @@ final class AppModel: NSObject, ObservableObject {
         link = windows.first?.surface.displayLink(target: self, selector: #selector(refresh(_:)))
         link?.add(to: .main, forMode: .common)
         plan = nil                                           // sets the frame rate again
-        drawn = nil
-    }
-
-    private var displayFramings: [(WallpaperWindow, (FrameTextures) -> CompositorUniforms)] {
-        windows.map { w in
-            let size = w.surface.metal.drawableSize
-            return (w, { frame in
-                let f = Framing(sourceWidth: frame.size.width, sourceHeight: frame.size.height,
-                                displayWidth: size.width, displayHeight: size.height)
-                var u = CompositorUniforms()
-                u.cropOrigin = SIMD2(Float(f.cropX), Float(f.cropY)); u.cropSize = SIMD2(Float(f.cropWidth), Float(f.cropHeight))
-                u.fitOrigin = SIMD2(Float(f.fitX), Float(f.fitY)); u.fitSize = SIMD2(Float(f.fitWidth), Float(f.fitHeight))
-                u.sourcePixels = SIMD2(Float(frame.size.width), Float(frame.size.height))
-                u.outputPixels = SIMD2(Float(size.width), Float(size.height))
-                u.frame = UInt32(truncatingIfNeeded: frame.frameIndex)
-                return u
-            })
-        }
+        for (i, c) in companions where i >= windows.count { c.stage.close(picture: true); companions[i] = nil }
+        stage?.redraw(); companions.values.forEach { $0.stage.redraw() }
+        placeCorner()
     }
 
     // MARK: Ticks
@@ -233,15 +241,28 @@ final class AppModel: NSObject, ObservableObject {
         slowTick += 1
         if slowTick % 10 == 0 { readSignals() }
         if slowTick % 40 == 0 { loadLibrary() }
+        if slowTick % 600 == 0, !trip.isEmpty { needsSave = true }   // the odometer moves all the time; five minutes at most are lost
         if slowTick % 10 == 0, needsSave { save() }
-        step(host: CACurrentMediaTime())
+        let host = CACurrentMediaTime()
+        step(host: host)
+        steer(host: host)
+        updateCorner()
         publish()
     }
 
     @objc private func refresh(_ link: CADisplayLink) { step(host: link.targetTimestamp) }
 
+    private var pictureChoices: PictureChoices {
+        var c = PictureChoices()
+        c.look = preferences.look
+        c.lookIntensity = preferences.look == .natural ? 0 : preferences.lookIntensity
+        c.lensEffects = preferences.lensEffects && !conditions.reduceMotion
+        c.parallax = preferences.pointerParallax && !conditions.reduceMotion && !(plan?.isSaving ?? false)
+        return c
+    }
+
     private func step(host: Double) {
-        guard director != nil else { return }
+        guard let stage, let compositor else { return }
         let now = CACurrentMediaTime()
         conditions.allDesktopsHidden = gate.isHidden(anyVisible: windows.contains { $0.isShowing }, now: now)
         let rate = state.now.map { Int($0.segment.frameRate.value.rounded()) } ?? 30
@@ -250,180 +271,142 @@ final class AppModel: NSObject, ObservableObject {
             self.plan = plan
             let fps = Float(plan.framesPerSecond)
             link?.preferredFrameRateRange = CAFrameRateRange(minimum: fps, maximum: fps, preferred: fps)
-            director?.preloadLead = plan.preloadSuccessor ? 10 : 3
         }
         var events = EventPolicy()
-        events.occasional = plan.secondaryEvents; events.spirited = !plan.calmDriving
+        events.occasional = plan.secondaryEvents; events.spirited = !plan.calmDriving && preferences.driveMode != .calm
         events.calendar = preferences.calendarEvents; events.birthday = preferences.birthday
-        director?.allow(events)
+        events.pace = preferences.driveMode.pace
 
         let active = plan.decode && !preferences.paused && !asleep
         link?.isPaused = !plan.decode || asleep
-        state = director!.tick(wall: Date().addingTimeInterval(host - now), zone: .current, uptime: SystemSignals.uptime(),
-                               host: host, active: active)
-        if !asleep {
-            // Every event that reaches the screen goes into the collection once; chains and secrets follow from it.
-            if memory.observe(state.eventShowings.map(\.showing), at: Date()) {
-                director?.remember(memory)
-                needsSave = true
-            }
-            syncPlayers(host: host, plan: plan)
-            draw(host: host, plan: plan)
+        func tick(_ s: Stage) {
+            s.director.preloadLead = plan.preloadSuccessor ? 10 : 3
+            s.director.allow(events)
+            s.tick(host: host, active: active)
         }
+        tick(stage)
+        if asleep { updateSound(host: host, active: active); return }
+        followMain(plan)
+        companions.values.forEach { tick($0.stage) }
+
+        // Every event that reaches a screen goes into the collection once; chains and secrets follow from it.
+        var showings = state.eventShowings.map(\.showing)
+        for (i, c) in companions {
+            showings += c.stage.state.eventShowings.map { .init(key: "display \(i) \($0.showing.key)", locationID: $0.showing.locationID, segment: $0.showing.segment) }
+        }
+        if memory.observe(showings, at: Date()) {
+            stage.director.remember(memory)
+            companions.values.forEach { $0.stage.director.remember(memory) }
+            needsSave = true
+        }
+
+        let picture = pictureChoices
+        for (i, w) in windows.enumerated() where !preferences.paused {
+            let own = companions[i]?.stage ?? stage
+            w.parallax.step(pointer: picture.parallax ? w.pointer : nil, allowed: picture.parallax && own.hasDepth, elapsed: 1 / Double(plan.framesPerSecond))
+        }
+        func show(_ s: Stage, on list: [WallpaperWindow], exposure: (Bool) -> Double) {
+            s.sync(host: host, plan: plan, choices: picture)
+            if s.skippedFile { s.skippedFile = false; problem = "A scene file could not be played and was skipped" }
+            s.draw(host: host, plan: plan, choices: picture,
+                   targets: list.filter(\.isShowing).map { .init(layer: $0.surface.metal, shift: SIMD2(Float($0.parallax.x), Float($0.parallax.y))) },
+                   everyLayer: list.map(\.surface.metal), compositor: compositor, exposure: exposure)
+        }
+        show(stage, on: windows.enumerated().filter { companions[$0.offset] == nil }.map(\.element)) { ready in
+            // Launch and wake: the light comes up on the picture that is already at the right place.
+            let cue = lightCue.step(host: host, pictureReady: ready, reduceMotion: conditions.reduceMotion)
+            cueFrame = cue
+            if let name = cue.trigger { startCues.append(name) }
+            return cue.exposure
+        }
+        for (i, c) in companions where i < windows.count { show(c.stage, on: [windows[i]]) { _ in 1 } }
+        log(host: host, active: active)
         updateSound(host: host, active: active)
     }
 
-    private func syncPlayers(host: Double, plan: RenderPlan) {
-        let wanted = Set(state.clips.map(\.clip.serial) + state.patches.map(\.clip.serial))
-        for (serial, player) in players where !wanted.contains(serial) {
-            player.close()
-            players[serial] = nil
-        }
-        for show in state.clips {
-            let serial = show.clip.serial
-            if players[serial] == nil {
-                let folder = support.media.appendingPathComponent(show.locationID, isDirectory: true)
-                let live = plan.particleDensity > 0 && liveRain(show) > 0
-                guard let player = try? SegmentPlayer(clip: show.clip, segment: show.segment, folder: folder, wantSideData: live) else {
-                    drop(serial); return
-                }
-                players[serial] = player
-                Task { await player.prepare() }
-            }
-            guard let player = players[serial] else { continue }
-            if player.hasFailed { drop(serial); return }
-            if state.running, player.state == .ready, let begin = director?.hostTime(ofStart: show) {
-                // A file that opened late joins the running timeline; the others start exactly on their first frame.
-                let at = max(begin, host + 0.05)
-                player.start(media: show.clip.mediaStart + at - begin, host: at)
-            } else if !state.running, player.state == .playing {
-                player.pause(media: serial == state.now?.clip.serial ? state.media : show.clip.mediaStart)
-            }
-        }
-        for patch in state.patches {
-            let serial = patch.clip.serial
-            if players[serial] == nil {
-                let folder = support.media.appendingPathComponent(patch.locationID, isDirectory: true)
-                guard let player = try? SegmentPlayer(clip: patch.clip, segment: patch.segment, folder: folder, wantSideData: false) else {
-                    director?.dropPatch(key: patch.key)
-                    continue
-                }
-                players[serial] = player
-                Task { await player.prepare() }
-            }
-            guard let player = players[serial] else { continue }
-            // Follow the loop's own frame, also when that loop joined late.
-            let media = Double(patch.frame ?? 0) * patch.clip.frameDuration
-            if state.running, player.state == .ready {
-                if patch.frame != nil {
-                    player.start(media: media + 0.05, host: host + 0.05)
-                } else if let begin = director?.hostTime(ofStart: patch) {
-                    let at = max(begin, host + 0.05)
-                    player.start(media: at - begin, host: at)
-                }
-            } else if !state.running, player.state == .playing {
-                player.pause(media: media)
-            }
-        }
+    private func closeStages() {
+        stage?.close(picture: true)
+        companions.values.forEach { $0.stage.close(picture: true) }
+        companions = [:]
     }
 
-    private func drop(_ serial: Int) {
-        players.removeValue(forKey: serial)?.close()
-        director?.fail(serial: serial)                       // the next tick chooses something else
-        problem = "A scene file could not be played and was skipped"
-    }
-
-    private func closePlayers() {
-        players.values.forEach { $0.close() }
-        players = [:]
-        drawn = nil
-    }
-
-    // MARK: Picture
-
-    private func liveRain(_ show: ShowClip) -> Double {
-        guard show.segment.kind == .loop || show.segment.kind == .event, !show.segment.layers.bakedEffects.contains("rain") else { return 0 }
-        switch show.weather {
-        case .rain?: return 0.5
-        case .heavyRain?, .storm?: return 1
-        default: return 0
-        }
-    }
-
-    private func draw(host: Double, plan: RenderPlan) {
-        guard let compositor else { return }
-        guard let show = state.now else {
-            // Nothing can play: uncover the ordinary desktop.
-            if shown != nil || held != nil {
-                shown = nil; held = nil; drawn = nil; overlays = []; heldOverlays = []
-                for w in windows { _ = compositor.draw([], in: w.surface.metal, at: host) }
+    /// Gives further displays their own places, a step ahead of the main one, or takes them back to the main picture.
+    private func followMain(_ plan: RenderPlan) {
+        guard let stage else { return }
+        let playable = playablePlaces
+        guard DisplayPlan.runsSeparately(preferences.displayContent, displays: windows.count, playable: playable.count, plan: plan),
+              let main = state.pendingLocationID ?? state.now?.locationID else {
+            if !companions.isEmpty {
+                companions.values.forEach { $0.stage.close(picture: true) }
+                companions = [:]
+                stage.redraw()
             }
             return
         }
-        // Until the new file delivers its first picture the previous one stays up.
-        guard let frame = players[show.clip.serial]?.textures(media: state.media, using: compositor) else {
-            cueFrame = lightCue.step(host: host, pictureReady: false, reduceMotion: conditions.reduceMotion)
-            return
-        }
-        // Launch and wake: the light comes up on the picture that is already at the right place.
-        let cue = lightCue.step(host: host, pictureReady: true, reduceMotion: conditions.reduceMotion)
-        cueFrame = cue
-        if let name = cue.trigger { startCues.append(name) }
-        if let shown, shown.serial != frame.serial {
-            held = show.entry == .crossfade ? shown : nil
-            heldOverlays = held == nil ? [] : overlays
-            let transfer = show.segment.media.color?.transfer
-            let space = CGColorSpace(name: transfer == "bt709" ? CGColorSpace.itur_709 : CGColorSpace.sRGB)
-            for w in windows where w.surface.metal.colorspace != space { w.surface.metal.colorspace = space }
-        }
-        shown = frame
-        let weight = fader.weight(for: show, host: host)
-        if weight >= 1 { held = nil; heldOverlays = [] }
-        overlays = patchPictures(over: frame, using: compositor)
-        // Which patches and how strong; their frames follow from the loop's frame. A late first picture changes the list.
-        let look = overlays.flatMap { [Double($0.frame.serial), $0.opacity] }
-        if cue.exposure == lastExposure, let drawn, drawn.serial == frame.serial, drawn.frame == frame.frameIndex, drawn.weight == weight,
-           drawn.windows == windows.filter(\.isShowing).count, drawn.patches == look { return }
-
-        var done = true
-        for (window, uniforms) in displayFramings where window.isShowing {
-            var u = uniforms(frame)
-            u.opacity = Float(weight)
-            u.exposure = Float(cue.exposure)
-            u.time = Float(state.media)
-            u.rainDensity = Float(liveRain(show) * plan.particleDensity)
-            func layered(_ base: FrameTextures, _ u: CompositorUniforms, _ patches: [PatchPicture]) -> [(frame: FrameTextures, uniforms: CompositorUniforms, under: FrameTextures?)] {
-                [(base, u, nil)] + patches.map { p in
-                    var v = u
-                    v.opacity = u.opacity * Float(p.opacity)
-                    v.patchOrigin = SIMD2(Float(p.place.x), Float(p.place.y)); v.patchSize = SIMD2(Float(p.place.width), Float(p.place.height))
-                    v.patchFeather = SIMD4(Float(p.place.left), Float(p.place.top), Float(p.place.right), Float(p.place.bottom))
-                    return (p.frame, v, base)
-                }
+        for i in 1..<windows.count {
+            let place = DisplayPlan.companion(i, of: main, playable: playable)
+            if let c = companions[i] {
+                if c.asked != place { c.stage.director.request(locationID: place); companions[i]!.asked = place }
+            } else {
+                let own = Stage(library: library, seed: saved.installationSeed &+ UInt64(i), mode: .manual(locationID: place),
+                                weatherLock: preferences.weatherLock, media: support.media)
+                own.director.remember(memory)
+                companions[i] = (own, place)
             }
-            var pictures = layered(frame, u, overlays)
-            if let held { pictures = layered(held, uniforms(held), heldOverlays) + pictures }
-            done = compositor.draw(pictures, in: window.surface.metal, at: host) && done
         }
-        drawn = done ? (frame.serial, frame.frameIndex, weight, windows.filter(\.isShowing).count, look) : nil
-        if done { lastExposure = cue.exposure }
     }
 
-    /// Patches that belong to this very loop frame. One whose file is late is left out for good.
-    private func patchPictures(over loop: FrameTextures, using compositor: Compositor) -> [PatchPicture] {
-        patchGate.keep(Set(state.patches.map(\.key)))
-        return state.patches.compactMap { patch in
-            guard let frame = patch.frame else { return nil }
-            let player = players[patch.clip.serial]
-            let picture = player?.hasFailed == false
-                ? player?.textures(media: Double(frame) * patch.clip.frameDuration, using: compositor) : nil
-            guard let place = PatchFrame(patch.segment.event, sourceWidth: loop.size.width, sourceHeight: loop.size.height),
-                  let opacity = patchGate.opacity(key: patch.key, frame: frame, hasPicture: picture?.frameIndex == frame && player?.isOnTime(media: Double(frame) * patch.clip.frameDuration) == true) else {
-                director?.dropPatch(key: patch.key)
-                return nil
-            }
-            return picture.map { PatchPicture(frame: $0, place: place, opacity: opacity) }
+    private var playablePlaces: [String] {
+        guard let ids = stage?.director.planner.playableLocationIDs else { return [] }
+        return library.order.filter(ids.contains)
+    }
+
+    // MARK: Trip log and timers
+
+    private func log(host: Double, active: Bool) {
+        guard active, state.running, let show = state.now, let stage, stage.hasPicture else { lastDrive = nil; return }
+        guard let last = lastDrive else { lastDrive = host; return }
+        guard host - last >= 0.5 else { return }
+        lastDrive = host
+        let own = stage.ownTrack, now = Date(), c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: now)
+        if trip.drive(speed: SoundTrack.pace(track: own ?? stage.soundTrack, media: state.media), measured: own != nil, elapsed: host - last,
+                      at: show.locationID, on: now, day: CivilDate(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1)) { needsSave = true }
+    }
+
+    /// Twice a second: whatever moves the drive on by itself.
+    private func steer(host: Double) {
+        guard let stage, !asleep else { return }
+        let now = Stage.uptime(), elapsed = host - (lastSlow ?? host)
+        lastSlow = host
+        if sleepTimer.step(now: now) { preferences.paused = true; needsSave = true }
+        guard let show = state.now else { return }
+        if locksFirstPlace { locksFirstPlace = false; stage.director.request(locationID: show.locationID); needsSave = true }
+        let playing = state.running
+        let travelling = state.pendingLocationID != nil || show.segment.kind == .departure || show.segment.kind == .arrival
+        if preferences.driveMode == .roadTrip,
+           roadTrip.step(place: show.locationID, travelling: travelling, playing: playing, elapsed: elapsed,
+                         minutes: preferences.roadTripMinutes, places: playablePlaces.count) {
+            stage.director.requestNext(); needsSave = true
         }
+        if ambience.wantsTunnel(now: now, clipEndsIn: show.clip.mediaEnd - state.media), playing { stage.director.enterTunnel() }
+    }
+
+    // MARK: Corner display
+
+    private func placeCorner() {
+        guard preferences.cornerDisplay, let screen = NSScreen.screens.first else { corner?.close(); corner = nil; return }
+        if corner == nil { corner = CornerWindow() }
+        corner?.place(preferences.corner, on: screen)
+        updateCorner()
+    }
+
+    private func updateCorner() {
+        guard let corner else { return }
+        guard let show = state.now, !photo.isOpen, !asleep else { corner.orderOut(nil); return }
+        let own = stage?.ownTrack?.reading(at: state.media)
+        corner.show(InstrumentReading(place: MenuText.place(show.locationID), metresPerSecond: own?.speed, gear: own?.gear,
+                                      unit: preferences.speedUnit, regionUsesMiles: Locale.current.measurementSystem != .metric))
+        if !corner.isVisible { corner.orderFrontRegardless() }
     }
 
     // MARK: Sound
@@ -447,14 +430,15 @@ final class AppModel: NSObject, ObservableObject {
         }
         guard host - lastSound >= 1.0 / 35 else { return }
         var scene = SoundScene()
-        if let show = state.now { scene = SoundTrack.scene(for: show, track: players[show.clip.serial]?.sound, media: state.media) }
+        if let show = state.now { scene = SoundTrack.scene(for: show, track: stage?.soundTrack, media: state.media) }
         // At launch the engine starts and idles before the sound joins the drive.
         scene = scene.settled(drive: cueFrame.drive)
         for name in startCues { sound?.cue(name, gain: 1) }
         startCues = []
         // Event sounds: each once, after its delay and the time the sound needs to arrive.
         for c in eventSounds.step(active ? state.eventShowings : [], host: host) { sound?.cue(c.name, gain: c.gain) }
-        sound?.update(scene, elapsed: host - lastSound, volume: preferences.masterVolume * (preferences.quietMode ? 0.5 : 1),
+        sound?.update(scene, elapsed: host - lastSound, volume: preferences.masterVolume * (preferences.quietMode ? 0.5 : 1) * preferences.driveMode.volume
+                          * sleepTimer.volume(now: Stage.uptime()),
                       levels: (preferences.engineLevel, preferences.weatherLevel, preferences.ambienceLevel),
                       audible: active && state.now != nil)
         lastSound = host
@@ -467,21 +451,21 @@ final class AppModel: NSObject, ObservableObject {
         let stamp = RouteSchedule.defaultOrder.map { id in
             (try? FileManager.default.attributesOfItem(atPath: support.media.appendingPathComponent("\(id)/manifest.json").path))?[.modificationDate] as? Date
         }
-        guard stamp != libraryStamp || director == nil else { return }
+        guard stamp != libraryStamp || stage == nil else { return }
         libraryStamp = stamp
-        if director != nil { problem = nil }
+        if stage != nil { problem = nil }
         library = PackLibrary.load(root: support.media)
-        if director == nil {
-            director = ShowDirector(library: library, installationSeed: saved.installationSeed, mode: saved.mode,
-                                    weatherLock: preferences.weatherLock)
+        if let stage {
+            stage.director.replaceLibrary(library)
+            companions.values.forEach { $0.stage.director.replaceLibrary(library) }
         } else {
-            director?.replaceLibrary(library)
+            stage = Stage(library: library, seed: saved.installationSeed, mode: saved.mode, weatherLock: preferences.weatherLock, media: support.media)
         }
     }
 
     private func save() {
         saved.preferences = preferences
-        if let director {
+        if let director = stage?.director {
             saved.mode = director.route.mode
             if let show = state.now {
                 saved.locationID = show.locationID
@@ -491,16 +475,17 @@ final class AppModel: NSObject, ObservableObject {
             }
         }
         saved.eventMemory = memory.isEmpty ? nil : memory
+        saved.tripLog = trip.isEmpty ? nil : trip
         saved.savedAt = Date()
         do { try store.save(saved); needsSave = false } catch { problem = "Settings could not be saved" }
     }
 
     private func publish() {
         var m = MenuState()
-        if let director {
+        if let director = stage?.director {
             let show = state.now
             if case .manual(let id) = director.route.mode { m.manualLocationID = id }
-            m.playable = library.order.filter(director.planner.playableLocationIDs.contains)
+            m.playable = playablePlaces
             if let show {
                 m.place = MenuText.place(show.locationID)
                 m.condition = MenuText.condition(show.weather, at: show.locationID)
@@ -516,7 +501,15 @@ final class AppModel: NSObject, ObservableObject {
         m.notice = problem ?? library.statusLine
         m.missingEvents = MenuText.missingEvents(in: library)
         m.collection = MenuText.collection(memory.collection(in: library))
+        let now = Stage.uptime()
+        func minutes(_ seconds: Double) -> String { "\(max(1, Int((seconds / 60).rounded(.up)))) min" }
+        if let left = sleepTimer.remaining(now: now) { m.timers.append("Sleep timer: \(minutes(left)) left") }
+        if let r = ambience.reading(now: now) { m.timers.append("\(r.phase == .work ? "Work" : "Rest"), round \(r.round): \(minutes(r.remaining)) left") }
+        m.hasDisplays = NSScreen.screens.count > 1
+        m.hasDepth = library.order.contains { id in library.manifest(id)?.playableLoops.contains { $0.layers.depth != nil } ?? false }
+        m.canRestoreWallpaper = saved.replacedWallpapers != nil
         if m != menu { menu = m }
+        if tripWindow?.isVisible == true { tripWindow?.show(tripPage) }
     }
 
     // MARK: Menu actions
@@ -528,37 +521,192 @@ final class AppModel: NSObject, ObservableObject {
         publish()
     }
 
-    func next() { act { director?.requestNext() } }
+    func next() { act { stage?.director.requestNext(); preferences.driveMode = DriveControl.afterPick(preferences.driveMode) } }
+    func previous() { act { stage?.director.requestPrevious(); preferences.driveMode = DriveControl.afterPick(preferences.driveMode) } }
     /// Every event counts as unseen again; chains and secrets start over.
-    func resetCollection() { act { memory.reset(); director?.remember(memory) } }
-    func previous() { act { director?.requestPrevious() } }
-    func togglePause() { act { preferences.paused.toggle() } }
-    func toggleMute() { act { preferences.muted.toggle(); soundFailed = false } }
+    func resetCollection() {
+        act { memory.reset(); stage?.director.remember(memory); companions.values.forEach { $0.stage.director.remember(memory) } }
+    }
+    func resetTripLog() { act { trip.reset() } }
+    /// Play from the menu or a shortcut also ends photo mode.
+    func togglePause() { if photo.isOpen { closePhoto(play: true) } else { act { preferences.paused.toggle() } } }
+    func toggleMute() { mute(!preferences.muted) }
+    func mute(_ on: Bool) { act { preferences.muted = on; soundFailed = false } }
 
     /// Nil follows the clock.
     func choose(location id: String?) {
-        act { if let id { director?.request(locationID: id) } else { director?.followClock() } }
-    }
-    func choose(weather kind: WeatherKind?) {
-        act { preferences.weatherLock = kind; director?.lockWeather(kind) }
-    }
-    /// Turning it on also releases the weather; turning it off keeps the place on screen.
-    func follow(clock: Bool) {
         act {
-            if clock {
-                preferences.weatherLock = nil
-                director?.lockWeather(nil)
-                director?.followClock()
-            } else if let id = state.now?.locationID {
-                director?.request(locationID: id)
+            if let id {
+                stage?.director.request(locationID: id)
+                preferences.driveMode = DriveControl.afterPick(preferences.driveMode)
+            } else {
+                stage?.director.followClock()
+                preferences.driveMode = DriveControl.afterFollow(preferences.driveMode)
             }
         }
     }
+    func choose(weather kind: WeatherKind?) {
+        act {
+            preferences.weatherLock = kind
+            stage?.director.lockWeather(kind)
+            companions.values.forEach { $0.stage.director.lockWeather(kind) }
+        }
+    }
+    func choose(mode: DriveMode) {
+        act {
+            let action = DriveControl.entering(mode, from: preferences.driveMode)
+            preferences.driveMode = mode
+            roadTrip.reset(); locksFirstPlace = false
+            switch action {
+            case .followClock?: stage?.director.followClock()
+            case .stayHere?:
+                if let id = state.pendingLocationID ?? state.now?.locationID { stage?.director.request(locationID: id) } else { locksFirstPlace = true }
+            case nil: break
+            }
+        }
+    }
+
+    // MARK: Timers
+
+    func startSleepTimer(minutes: Int?) {
+        act { if let minutes { sleepTimer.start(minutes: minutes, now: Stage.uptime()) } else { sleepTimer.cancel() } }
+    }
+    var isAmbienceRunning: Bool { ambience.isRunning }
+    func toggleAmbience() {
+        act {
+            if ambience.isRunning { ambience.stop() } else { ambience.start(work: preferences.workMinutes, rest: preferences.restMinutes, now: Stage.uptime()) }
+        }
+    }
+
+    // MARK: Shortcuts
+
+    func perform(_ action: AppAction) {
+        switch action {
+        case .next: next()
+        case .previous: previous()
+        case .pause: togglePause()
+        case .mute: toggleMute()
+        case .mode: choose(mode: DriveControl.next(after: preferences.driveMode))
+        case .photo: togglePhoto()
+        }
+    }
+    /// - Returns: why the keys cannot be used, or nil once they are.
+    func record(_ combo: KeyCombo?, for action: AppAction) -> String? {
+        if let combo, let problem = ShortcutBook.problem(combo, for: action, in: preferences.shortcuts) { return problem }
+        act { preferences.shortcuts[action.rawValue] = combo }
+        updateHotKeys()
+        return hotKeys.refused.contains(action) ? "Another app already uses \(combo?.text ?? "these keys")." : nil
+    }
+    /// While keys are being recorded the old shortcuts must not fire.
+    func suspendHotKeys(_ on: Bool) { if on { hotKeys.clear() } else { updateHotKeys() } }
+    private func updateHotKeys() { hotKeys.set(ShortcutBook.usable(preferences.shortcuts)) }
+
+    // MARK: Photo mode
+
+    func togglePhoto() { if photo.isOpen { closePhoto() } else { openPhoto() } }
+
+    @discardableResult
+    func openPhoto() -> Bool {
+        guard let show = state.now, stage?.hasPicture == true else { return false }
+        if photo.isOpen { return true }
+        photo.open(paused: preferences.paused)
+        act { preferences.paused = true }
+        updateCorner()
+        photoPanel = PhotoPanel(place: MenuText.place(show.locationID), save: { [weak self] in self?.savePhoto() },
+                                wallpaper: { [weak self] in self?.photoAsWallpaper() }, done: { [weak self] in self?.closePhoto() })
+        photoPanel?.present()
+        return true
+    }
+
+    func closePhoto(play: Bool = false) {
+        guard let paused = photo.close() else { return }
+        photoPanel?.close(); photoPanel = nil
+        act { preferences.paused = paused && !play }
+        updateCorner()
+    }
+
+    private func photoFile() -> (image: CGImage, name: String)? {
+        guard let stage, let compositor, let plan, let show = state.now,
+              let image = stage.photo(choices: pictureChoices, plan: plan, compositor: compositor) else {
+            photoPanel?.say("The picture could not be made.")
+            return nil
+        }
+        return (image, PhotoSession.name(locationID: show.locationID, date: Date(), zone: .current))
+    }
+
+    private func savePhoto() {
+        guard let photo = photoFile() else { return }
+        let panel = NSSavePanel()
+        panel.directoryURL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
+        panel.nameFieldStringValue = photo.name + ".png"
+        panel.allowedContentTypes = [.png]
+        panel.canCreateDirectories = true
+        NSApp.activate(ignoringOtherApps: true)
+        panel.begin { [weak self] answer in
+            MainActor.assumeIsolated {
+                guard answer == .OK, let url = panel.url else { return }
+                self?.photoPanel?.say(PhotoFile.write(photo.image, to: url) ? "Saved" : "The picture could not be saved there.")
+            }
+        }
+    }
+
+    /// The desktop picture under the live wallpaper. It is seen while the app is closed.
+    private func photoAsWallpaper() {
+        guard let photo = photoFile() else { return }
+        let folder = support.root.appendingPathComponent("Photos", isDirectory: true)
+        let url = folder.appendingPathComponent(photo.name + ".png")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard PhotoFile.write(photo.image, to: url) else { photoPanel?.say("The picture could not be saved."); return }
+        var done = true
+        for (screen, key) in displayKeys {
+            saved.replacedWallpapers = PhotoSession.remember(NSWorkspace.shared.desktopImageURL(for: screen)?.path, display: key,
+                                                             in: saved.replacedWallpapers, photos: folder.path)
+            do { try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:]) } catch { done = false }
+        }
+        save()
+        photoPanel?.say(done ? "Set. You see it when Project 992 is closed." : "macOS did not accept the picture.")
+    }
+
+    func restoreWallpaper() {
+        guard let old = saved.replacedWallpapers else { return }
+        var left = old
+        for (screen, key) in displayKeys {
+            guard let path = old[key] else { continue }
+            do {
+                try NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: path), for: screen, options: [:])
+                left[key] = nil
+            } catch { problem = "The earlier desktop picture is no longer available" }
+        }
+        act { saved.replacedWallpapers = left.isEmpty ? nil : left }
+    }
+
+    private var displayKeys: [(NSScreen, String)] {
+        NSScreen.screens.compactMap { s in (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { (s, $0.stringValue) } }
+    }
+
+    // MARK: Trip log window
+
+    private var tripPage: TripPage {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
+        return TripPage(log: trip, streak: trip.streak(on: CivilDate(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1)),
+                        album: memory.album(in: library), miles: usesMiles)
+    }
+    private var usesMiles: Bool {
+        preferences.speedUnit == .miles || (preferences.speedUnit == .automatic && Locale.current.measurementSystem != .metric)
+    }
+    func showTripLog() {
+        if tripWindow == nil { tripWindow = TripWindow(reset: { [weak self] in self?.resetTripLog() }) }
+        tripWindow?.show(tripPage)
+        NSApp.activate(ignoringOtherApps: true)
+        tripWindow?.makeKeyAndOrderFront(nil)
+    }
+
     func change(_ edit: (inout UserPreferences) -> Void) {
         act {
-            let displays = preferences.allDisplays
+            let old = preferences
             edit(&preferences)
-            if preferences.allDisplays != displays { rebuildWindows() }
+            if preferences.allDisplays != old.allDisplays { rebuildWindows() }
+            if preferences.cornerDisplay != old.cornerDisplay || preferences.corner != old.corner { placeCorner() }
         }
     }
     func launchAtLogin(_ on: Bool) {

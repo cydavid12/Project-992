@@ -2,8 +2,8 @@
 
 python3 Tools/pack_selftest.py WORK_DIR [PART ...]      (an empty or new folder; it is kept for inspection)
 Without a part the four short ones run at the same time, each in its own sub-folder, one light Blender slot each:
-  resume   runner killed outright, no Blender left over, cut-off frame file, polite stop, missing scenes reported, changed scene refused
-  seams    loop end to start, arrival end to loop frame 720, departure start, colour through encoding
+  resume   runner killed outright, no Blender left over, cut-off frame file, polite stop, missing scenes reported, changed scene and changed size refused
+  seams    sun, depth and motion in the pack, loop end to start, arrival end to loop frame 720, departure start, colour through encoding
   patch    event cut out of loop frames, too small rectangle widened, event that starts too early refused, pack, real p992-import, switching off
   branch   motion checked at both joins against the loop's file, video joins, sound track, pack, real p992-import
   full     (only when named, 15 to 30 minutes) every frame of all three base clips through the command line, stops included
@@ -205,6 +205,12 @@ def resume():
         text = f.read()
     expect("the place without a scene is named", "norway: skipped, no scene.py" in text)
     expect("the estimate lists base and events", "  base   " in text and "  events " in text)
+    have = {f: os.stat(f).st_mtime_ns for f in shots()}
+    other = [x if x != "192x128" else "256x144" for x in CMD]
+    codes = [subprocess.run(other + more, env=env, stdout=log, stderr=log).returncode for more in ([], ["--keep-frames"])]
+    with open(log.name) as f:
+        text = f.read()
+    expect("another picture size is refused, with --keep-frames too, and no frame is touched", codes == [1, 1] and text.count("two sizes are never mixed") == 2 and have == {f: os.stat(f).st_mtime_ns for f in shots()})
     with open(os.path.join(place, "scene.py"), "a") as f:
         f.write("# changed\n")
     expect("a changed scene is not mixed in silently", start().wait() == 1)
@@ -219,7 +225,16 @@ def seams():
     with_copies(cs["arrival"], [357, 358, 359])
     for k in ("departure", "arrival"):
         cs[k].assemble()
-    pr.pc.verify_pack(run.pack("nocturne"))
+    m = pr.pc.verify_pack(run.pack("nocturne"))
+    loop = m["segments"][0]
+    sun, t = loop["sun"], pc.read_json(os.path.join(folder, loop["layers"]["motionTrack"]["path"]))
+    want = .5 - np.tan(.3) / (2 * np.tan(np.radians(55) / 2))   # the test scene puts its sun 0.3 rad left of the first view, which is 55 degrees wide
+    expect(f"the sun is marked where the lens puts it: x {sun[0]['x']:.3f}, expected {want:.3f}", sun[0]["frame"] == 0 and abs(sun[0]["x"] - want) < .003 and sun[0]["strength"] == 1)
+    expect("speed, throttle and gear for all 60 seconds are in the pack", all(len(t[k]) == 600 for k in ("speed", "throttle", "gear")))
+    y = next(pr.enc.decode(run.tools, os.path.join(folder, loop["layers"]["depth"]["path"]), 720, 1, 192, 128))[0]
+    z = pr.load_frame(*cs["loop"].files(720)).z
+    got, true = (y.astype(float) - 64) / 8.76, np.clip(np.nan_to_num(z, posinf=1e9), 0, 100)
+    expect(f"the depth video gives the metres of the render: median error {np.median(np.abs(got - true)):.2f} m", np.median(np.abs(got - true)) < .3)
     L, A, D = decode("loop", [0, 1, 2, 719, 720, 721, 1797, 1798, 1799]), decode("arrival", [357, 358, 359]), decode("departure", [0, 1])
     usual = max(rms(L[0], L[1]), rms(L[1], L[2]), rms(L[6], L[7]), rms(L[4], L[5]))
     for what, a, b in (("loop end to loop start", L[8], L[0]), ("arrival end to loop frame 720", A[2], L[4]), ("last arrival step", A[1], A[2])):

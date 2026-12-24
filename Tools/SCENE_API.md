@@ -16,6 +16,7 @@ def build(clip, track_dir, quality, events=()):      # `events` only if the plac
 
 scene_object.frame(f)                                # required: set EVERYTHING for clip frame f (0-based). Blender frame = f + 1.
 scene_object.movers()                                # optional: root objects that move over the ground, apart from the car
+scene_object.sun(f)                                  # optional: where the sun stands at frame f, see "Sun"
 ```
 
 ## Rules
@@ -30,6 +31,9 @@ scene_object.movers()                                # optional: root objects th
 - The scene owns world, lights, colour management (view transform, look, exposure), depth of field, compositor and light bounces.
 - The pipeline owns engine, device, resolution, samples, denoiser, passes, file output, `pass_index` and the frame list. Do not set them.
   Motion blur comes from `apply.apply`; do not change the shutter, and leave `P992_ChaseCam` the active camera.
+- The picture has the size and shape of the owner's display, so never assume 2560x1664. Read `scene.render.resolution_x/y` in `frame()` if detail depends on it;
+  in `build` it is not set yet. Up to 16:9 the width of the view stays and only the height changes. A display wider than 16:9 shows more at both sides
+  (21:9: a third more), so nothing may end or pop up just outside the ordinary picture.
 - Budget on the 16 GB Mac: under 9 GB peak including textures. Instance meshes, drop detail by distance, release build-time data.
 
 ## Interpolated frames
@@ -42,6 +46,18 @@ snow and for swinging or walking shapes, which are then only cross-faded.
 - `--time` also compares an interpolated frame 1 with a rendered one and prints the difference. If the place fails by eye, set `"interpolate": False`:
   every frame is then rendered, which doubles the time.
 
+## Sun, depth, motion (used by the app's lens flare, pointer shift, sound and trip log)
+- **Sun**: `sun(f)` returns the direction *towards* the sun in world axes, `(x, y, z)` or `(x, y, z, strength)` with strength 0 to 1 behind haze, or None.
+  Return it whether or not it is in view: the pipeline works out the place in the picture and hides the mark where geometry nearer than 10 km covers the disc.
+  Clouds and haze are not geometry to it: put them into `strength`. Without `sun` there is no flare. A flare drawn by the scene itself must not be reported as well.
+- **Depth** (a small grey video, 0 to 100 m) and **motion** (speed, throttle, gear and engine speed, 10 values a second from the clip's start, so the time needs
+  no list of its own) are written by the pipeline for every loop, tunnel clip and branch. A scene does nothing for them.
+
+## Quality tiers (for the maintainers of the pipeline)
+Two places are kept for `Effects/render_cost*`: `cost_tier()` in pack_render.py (scene settings and per-frame jitter) and `Clip.resolve()` in pack_run.py (work on all
+rendered frames before the video). No tier is used yet. When one is, add its name to `Run.look()`, so that frames of two tiers are never mixed, and let
+`Clip.ready()` expect the tier's own picture size.
+
 ## Events (optional; can be added after the base is rendered)
 `SCENE["events"] = "render_events.json"`: a JSON list beside scene.py. **Name the file in SCENE from the start** (an empty list is fine) and keep event
 code in its own module, imported only when `events` is not empty: then adding or changing events never makes the finished base count as changed.
@@ -53,7 +69,7 @@ Do not open the JSON file in a base build either.
 ```
 Common keys: `id form kind rarity tags sound weather light note enabled` and the gates `hours months seasons moon occasion minimumGap chance secret unlocks requires
 requiresWithin` (meaning: Sources/P992Core/API.md). `"enabled": false` or `--skip-event ID` leaves one out of the next build of the pack.
-- **patch**: loop frames `f0..<f1` (may run over the end of the loop), `rect [x, y, width, height]` in pixels of the 2560x1664 picture from the top left, at least
+- **patch**: loop frames `f0..<f1` (may run over the end of the loop), `rect [x, y, width, height]` in pixels of the 2560x1664 picture from the top left (converted for other sizes and shapes), at least
   160x160, `feather` at least 16. The pipeline calls `build("loop", track_dir, quality, events=(id,))` and `frame(f)` with f in 0..1799; the event's own time is
   `(f - f0) % 1800`. Add the event to the unchanged loop: same seed, car, traffic and light. Include its shadow, glow and reflection in `rect`.
   Its first and last three frames must show nothing of it. `frame()` is also called one frame outside the range.

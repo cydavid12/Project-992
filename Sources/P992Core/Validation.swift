@@ -175,6 +175,11 @@ public enum ManifestValidator {
 
         check(s.media, at: "\(p).media", video: true, &c)
 
+        if !SunMark.usable(s.sun) || (s.sun.last?.frame ?? 0) > s.frameCount {
+            s.sun = []
+            c.issues.append(.init(.omitted, "\(p).sun", "marks need rising frames inside the clip, positions near 0...1 and strength 0...1"))
+        }
+
         // Side files are optional: a bad one is dropped, the picture stays usable.
         func keep(_ source: inout MediaSource?, _ name: String) {
             guard let value = source else { return }
