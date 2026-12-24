@@ -252,3 +252,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - At full swarm the window lasted about two hours of the five. Expect the same again.
 - 22:50 UTC: lib/showpieces merged (27 events; weakest: forest pulse, floating rock, heat lightning, sandstorm). lib/craft session blocked: needs the user's yes in that session, or a fresh session if the user agrees.
 - 22:55 UTC: lib/traffic2 merged (26 kinds, two-wheelers with riders; seeds give different mixes: locations re-check). Bug: World/people coat shows black patches at about 6 m under an umbrella.
+- 23:00 UTC: loc/miami first version merged (joins 0.11-0.47/255). Verdict: good composition, reads as a clean video game in full sun; memory 12.5 GB (must be under 6). Second pass on loc/miami2. Needs python3 Locations/miami/fetch_assets.py.
