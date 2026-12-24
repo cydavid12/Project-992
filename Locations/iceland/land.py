@@ -42,6 +42,9 @@ def near_field(surf, seed=11):
     plain = zr + np.clip(lob, -2.2, 3.4) * (.22 + .78 * smooth(8, 60, off)) - .8 * smooth(0, 30, u) + 2.6 * fbm(X / 210, Y / 210, 4, seed=seed + 3) * smooth(30, 200, off)
     left = np.maximum(-u, 0)
     plain = plain + 9 * smooth(200, 1300, left) + 12 * smooth(260, 900, left) * (.5 + fbm(X / 420, Y / 420, 4, seed=seed + 4))
+    # where the road runs above the beach the land falls away beside it, so the surf is in sight
+    open_ = np.interp(np.mod(s, L.LENGTH), [330, 420, 660, 790], [0, 1, 1, 0])
+    plain = plain * (1 - open_ * smooth(6.5, 17, u)) + open_ * smooth(6.5, 17, u) * (2.6 + .8 * fbm(X / 18, Y / 18, 3, seed=seed + 13))
     # low bluff of broken lava, black sand below it
     bluff = 1.9 + 1.0 * fbm(X / 40, Y / 40, 3, seed=seed + 5) + (plain - 1.9) * smooth(15, 32, e + 7 * fbm(X / 21, Y / 21, 3, seed=seed + 6))
     beach = np.minimum(e * .085, 3.0)
@@ -74,10 +77,12 @@ def far_field(seed=21):
     gx, gy, w = glacier_axis()
     d, t, _, _, _ = polyline_query(X.ravel(), Y.ravel(), np.c_[gx, gy]); d, t = d.reshape(X.shape), t.reshape(X.shape) / glacier_len()
     zi = ice_height(t)
-    k = smooth(1.55, .8, d / np.interp(t, np.linspace(0, 1, len(w)), w))
-    f.z = f.z * (1 - k) + np.minimum(f.z, zi - 60) * k
-    wall = smooth(3.4, 1.3, d / np.interp(t, np.linspace(0, 1, len(w)), w)) * (1 - k) * smooth(.12, .3, t)
-    f.z = f.z + wall * 330 * (.7 + fbm(X / 700, Y / 700, 4, seed=seed + 3))
+    q = d / np.interp(t, np.linspace(0, 1, len(w)), w)                                   # 0 on the ice axis, 1 at its edge
+    k = smooth(1.0, .7, q); f.z = f.z * (1 - k) + np.minimum(f.z, zi - 260) * k
+    # valley sides: they hold the ice edge everywhere, stand as broken ridges beside the lower tongue and pass into the ice cap above
+    crest = np.clip(.62 + .75 * fbm(X / 1100, Y / 1100, 5, seed=seed + 3, ridged=True), .15, 1.3)
+    side = zi - 120 + smooth(.80, 1.5, q) * (90 + 360 * crest * smooth(.02, .3, t) * smooth(1.0, .62, t)) - 900 * smooth(1.5, 3.6, q)
+    f.z = np.maximum(f.z, np.where((q > .74) & (t > .012), side * smooth(.0, .05, t) - 300 * smooth(.03, .0, t), -1e3))
     return f
 
 
@@ -85,7 +90,7 @@ def glacier_axis(n=60):
     (x0, y0), (x1, y1) = GLACIER["front"], GLACIER["head"]; t = np.linspace(0, 1, n)
     # the ice comes down ahead of the road, slightly to its left, and swings behind a ridge near the top
     x = -x0 + (-x1 + x0) * t - 420 * np.sin(np.pi * t) + 260 * np.sin(2 * np.pi * t); y = y0 + (y1 - y0) * t
-    w = 900 - 420 * smooth(0, .34, t) + 900 * smooth(.62, 1, t)
+    w = 1150 - 380 * smooth(0, .34, t) + 900 * smooth(.62, 1, t)
     return x, y, w
 
 

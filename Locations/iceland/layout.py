@@ -56,9 +56,9 @@ def lap_step():
     p = control_points(); return np.array(p[-1]) - np.array(p[0])
 
 
-COMMON = dict(traffic_side="right", shoulder={"left": .45, "right": .45}, speed_limit=20.0, surface="asphalt_worn", marking_style="is",
-              edges={"left": {"kerb": "none", "verge": 1.0}, "right": {"kerb": "none", "verge": 1.0}}, drain_spacing=0, studs=False,
-              patches={"per_km": 9})
+COMMON = dict(traffic_side="right", shoulder={"left": .25, "right": .25}, speed_limit=20.0, surface="asphalt_worn", marking_style="is",
+              edges={"left": {"kerb": "none", "verge": 0.7}, "right": {"kerb": "none", "verge": 0.7}}, drain_spacing=0, studs=False,
+              patches={"per_km": 16})
 LANES = [{"id": "L1", "width": 3.3, "dir": -1, "use": .7}, {"id": "R1", "width": 3.3, "dir": 1, "use": .8}]
 
 

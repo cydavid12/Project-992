@@ -53,15 +53,15 @@ def vapour_material(name, colour, kind, seed=0.0):
     n = N.m("DIVIDE", N.m("ADD", N.m("MULTIPLY", layers[0], w[0]), N.m("MULTIPLY", layers[1], w[1])), N.m("ADD", w[0], w[1]))
     if kind == "steam":
         # the column leaves the vent near x = .80 and bends down the wind (to the left on the card)
-        mid = N.m("SUBTRACT", .84, N.m("MULTIPLY", N.m("POWER", y, 1.35), .56)); half = N.m("ADD", .018, N.m("MULTIPLY", N.m("POWER", y, .8), .23))
+        mid = N.m("SUBTRACT", .84, N.m("MULTIPLY", N.m("POWER", y, 1.35), .56)); half = N.m("ADD", .03, N.m("MULTIPLY", N.m("POWER", y, .8), .30))
         d = N.m("ABSOLUTE", N.m("DIVIDE", N.m("SUBTRACT", x, mid), half))
         body = N.m("SUBTRACT", N.m("SUBTRACT", 1.18, d), N.m("MULTIPLY", N.m("SUBTRACT", 1.0, n), 1.35))
         a = N.m("MULTIPLY", N.step(-.12, .62, body), N.m("MULTIPLY", N.step(1.0, .30, y), N.step(.0, .02, y)))
-        a = N.m("MULTIPLY", a, .74)
+        a = N.m("MULTIPLY", a, .88)
     else:
         top = N.m("ADD", N.m("MULTIPLY", n, 1.1), -.08)
         a = N.m("MULTIPLY", N.step(.0, .5, N.m("SUBTRACT", top, y)), N.m("MULTIPLY", N.step(0, .16, x), N.step(1, .84, x)))
-        a = N.m("MULTIPLY", N.m("MULTIPLY", a, N.step(0, .22, y)), .62)
+        a = N.m("MULTIPLY", N.m("MULTIPLY", a, N.step(0, .22, y)), .85)
     em = N.new("Emission", 0, Color=(*colour, 1), Strength=1.0); tr = N.new("BsdfTransparent", 0)
     out = N.new("MixShader", 0, i0=a, i1=tr, i2=em)
     o = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(out, o.inputs[0])

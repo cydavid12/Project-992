@@ -61,7 +61,16 @@ def build(sc):
         land_gone = lambda c: (local(c)[0] < -1) & (local(c)[0] > -tube - 60) & (np.abs(local(c)[1]) < 14)
     _cut(list(sc.road_obs.values()), road_gone)
     _cut([o for o in sc.col.all_objects if o.name.startswith(("P992_Ice_Land", "P992_Ice_Cover", "P992_Ice_Rock", "P992_Ice_Columns"))], land_gone)
-    surf = road.Surface(road.Segment(spec)); new = road_build.build_road(surf, sc.quality, rng, collection=sc.col, state="damp"); road_build.set_state(wet=.62)
+    surf = road.Surface(road.Segment(spec)); new = road_build.build_road(surf, sc.quality, rng, collection=sc.col, state="damp"); road_build.set_state(wet=.8)
+    # the other half of the shared dark middle, closed off, so that no daylight ever shows at the join
+    if sc.clip == "departure":
+        more = _segment("link_in", mouth + d * tube, yaw, 180.0, 126.0); more["id"] += "-beyond"; r2 = (0.0, 70.0); end = mouth + d * (tube + 69)
+    else:
+        more = _segment("link_out", mouth - d * (tube + 180), yaw, 180.0, 54.0); more["id"] += "-beyond"; r2 = (110.0, 180.0); end = mouth - d * (tube + 69)
+    new.update({"beyond_" + k: o for k, o in road_build.build_road(road.Surface(road.Segment(more)), sc.quality, r2, collection=sc.col, state="damp").items()})
+    m = bpy.data.materials.new("P992_Ice_Dark"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0, 0, 0, 1)
+    me = bpy.data.meshes.new("P992_Ice_Dark"); me.from_pydata([tuple(end + r * a + np.array([0, 0, b])) for a, b in ((-14, -4), (14, -4), (14, 14), (-14, 14))], [], [(0, 1, 2, 3)]); me.materials.append(m)
+    sc.col.objects.link(bpy.data.objects.new("P992_Ice_Dark", me)); road_build.set_state(wet=.8)
     sc.link = new; sc.link_problems = road.validate(surf)
     import sky_blender
     sky_blender.apply_haze([m for o in new.values() if o.type == "MESH" for m in o.data.materials])

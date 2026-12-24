@@ -19,6 +19,11 @@ t = time.time(); s = stage.Scene(clip, track, quality, parts); print("BUILD %.0f
 sc = bpy.context.scene; r = sc.render; r.engine = "CYCLES"; w, h = map(int, size.split("x")); r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
 sc.cycles.samples = int(samples); sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .02; sc.cycles.use_denoising = True; sc.cycles.denoiser = "OPENIMAGEDENOISE"
 r.use_persistent_data = True; r.image_settings.file_format = "PNG"
+if os.environ.get("P992_DEBUG"):
+    from bpy_extras.object_utils import world_to_camera_view as W
+    s.frame(1080); print("HOOD", getattr(s, "hood", None), [n for n in s.road_obs][:30])
+    for v in list(s.flock.me.vertices)[::27]:
+        print("GULL", [round(q, 2) for q in s.flock.ob.matrix_world @ v.co], [round(q, 2) for q in W(sc, s.cam, s.flock.ob.matrix_world @ v.co)])
 for f in map(int, frames.split(",")):
     t = time.time(); s.frame(f); r.filepath = os.path.join(out, f"{clip}_{f:04d}.png"); bpy.ops.render.render(write_still=True)
     print("FRAME %d %.0f s, peak %.2f GB" % (f, time.time() - t, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20), flush=True)

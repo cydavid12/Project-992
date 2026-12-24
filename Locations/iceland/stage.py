@@ -44,7 +44,7 @@ class Scene:
         self.sky()
         mark = self.mark = _Clock(); mark("sky")
         self.road(); mark("road"); self.land(); mark("land")
-        for p in ("sea", "surf", "glacier", "columns", "rocks", "farm", "vapour", "stacks"):
+        for p in ("sea", "surf", "glacier", "columns", "film", "rocks", "farm", "vapour", "stacks"):
             if want(p):
                 getattr(self, p)(); mark(p)
         import sky_blender
@@ -57,7 +57,7 @@ class Scene:
         trim()
 
     # ------------------------------------------------------------ light
-    def sky(self, when=S.WHEN, weather=S.WEATHER, seed=S.SEED, vis=14000.0):
+    def sky(self, when=S.WHEN, weather=S.WEATHER, seed=S.SEED, vis=20000.0):
         import sky, sky_blender
         sc = self.sc; st = sky.sky_state("iceland", when, weather, seed, L.NORTH_DEG)
         st["fog"].update(visibility_m=vis, density_per_m=3.912 / vis, height_m=130)
@@ -65,7 +65,10 @@ class Scene:
             c["wind"] = [float(air.WIND[0]) * 1.4, float(air.WIND[1]) * 1.4]
         self.state = st
         self.sky_info = sky_blender.apply(sc, st, S.FRAMES, 1 - self.offset)
-        sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .35
+        # the haze group takes the colour of the low sky; the sea fog is a little cooler than that
+        t = self.sky_info["haze"]; em = next(n for n in t.nodes if n.type == "EMISSION"); src = em.inputs[0].links[0].from_socket
+        k = t.nodes.new("ShaderNodeVectorMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = (.84, .95, 1.10); t.links.new(src, k.inputs[0]); t.links.new(k.outputs[0], em.inputs[0])
+        sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .12
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 8, 2, 3, 6, 24
         cy.sample_clamp_indirect, cy.caustics_reflective, cy.caustics_refractive = 6, False, False
         cy.use_light_tree = True
@@ -74,7 +77,7 @@ class Scene:
     def road(self):
         import road_build
         self.road_obs = road_build.build_road(self.line, self.quality, (-120, self.line.length + 900), collection=self.col, state="damp")
-        road_build.set_state(wet=.62)
+        road_build.set_state(wet=.8)
 
     def land(self):
         import terrain as T, water as W
@@ -82,7 +85,7 @@ class Scene:
         self.near = T.Terrain(L_.near_field(self.line), "lava", 11, loop=self.line)
         import terrain_mat
         terrain_mat.LOOK["lava"].update(moss=(.205, .222, .098), rock=(.034, .034, .036), sand=(.020, .020, .022), grass=(.17, .155, .07))
-        self.near.p.update(moss=1.05, bare=.45, grass=.3)
+        self.near.p.update(moss=1.05, bare=.45, grass=.3, waves=(20, 9, 3, 1), fac=.2)
         self.near.fit_to_route(self.line, 55); self.near.carve_surface(self.line); self.near.add_snow(.9, 560, 160, 200)
         W.wetness(self.near, L.SEA, 1.7)
         self.near.build(self.col, "P992_Ice_Land", q, band=1500, laps=(-1, 2))
@@ -134,24 +137,60 @@ class Scene:
         for side in (-1, 1):
             s = np.linspace(m - 34, m + 4, 6); q = self.at(s, side * np.array([13.5, 12.2, 11, 10.2, 9.6, 9.2])); q = q if side < 0 else q[::-1]
             md.append(T.basalt_columns(q[:, :2], height=9.5, depth=5, radius=.48, base_z=float(q[:, 2].mean()) - 1.0, seed=20 + side, broken=.8))
-            u = np.linspace(8.0, 62, 5) * side; q = self.at(np.full(5, m + 2.0), np.sort(u))
-            md.append(T.basalt_columns(q[:, :2], height=21, depth=7, radius=.62, base_z=float(q[:, 2].mean()) - 1.5, seed=30 + side, broken=.6))
+            u = np.linspace(7.4, 62, 5) * side; q = self.at(np.full(5, m + 2.0), np.sort(u))
+            md.append(T.basalt_columns(q[:, :2], height=14, depth=7, radius=.62, base_z=float(q[:, 2].mean()) - 1.5, seed=30 + side, broken=.6))
+        self._headwall(m)
+        q = self.at(np.full(5, m + 3.2), np.linspace(-10, 10, 5)); c = T.basalt_columns(q[:, :2], height=6.5, depth=7, radius=.62, base_z=float(q[:, 2].mean()) + 8.4, seed=41, broken=.7); md.append(c)
         o = T.merge(md).build(self.col, "P992_Ice_Columns", T.material("lava")); self._lap(o)
+
+    def _headwall(self, m):
+        """Rough rock face behind the hood, cut to the hood's own outline, so that no sky shows between concrete and cliff."""
+        from terrain_core import fbm
+        import terrain as T
+        from scipy_free import hull
+        c = self.at(m, 0)[0]; f = self.line.frame(np.array([m])); yaw = float(np.ravel(f["yaw"])[0]); r = np.array([math.cos(yaw), math.sin(yaw), 0]); d = np.array([-math.sin(yaw), math.cos(yaw), 0]); pts = []
+        bpy.context.view_layer.update()
+        for n, o in self.road_obs.items():
+            if o.type == "MESH" and ("ortal" in n or "ood" in n):
+                v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3] - c
+                k = np.abs(v @ d) < 14; pts.append(np.c_[v[k] @ r, v[k, 2]])
+        P = hull(np.concatenate(pts)) if pts and sum(map(len, pts)) else np.array([(-5.5, -1), (5.5, -1), (5.5, 4), (3, 7.4), (-3, 7.4), (-5.5, 4)]); mid = P.mean(0); P = mid + (P - mid) * .955
+        self.hood = P; u = np.arange(-15, 15.1, .4); z = np.arange(-1.5, 15.1, .4); U, Z = np.meshgrid(u, z, indexing="ij"); a, b = P, np.roll(P, -1, 0)
+        inside = np.all([(b[i, 0] - a[i, 0]) * (Z - a[i, 1]) - (b[i, 1] - a[i, 1]) * (U - a[i, 0]) > 0 for i in range(len(P))], 0)
+        y = 3.0 + .9 * fbm(U / 2.2, Z / 5, 4, seed=5) + .5 * fbm(U / .7, Z / 2.5, 3, seed=6); V = c + U[..., None] * r + y[..., None] * d + Z[..., None] * np.array([0, 0, 1.0])
+        n = len(z); i, j = np.meshgrid(np.arange(len(u) - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); I = inside.ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]; F = F[~I[F].all(1)]
+        me = T.MeshData(V.reshape(-1, 3), [F], {"rock": np.ones(U.size)}); self._lap(me.build(self.col, "P992_Ice_Headwall", T.material("lava")))
+
+    def film(self):
+        """Thin standing water left in the wheel tracks and hollows of the old asphalt, over the damp road. Outside the tunnel only."""
+        n = 594; s = np.arange(n + 1) * (L.LENGTH / n); u = np.linspace(-3.25, 3.25, 14); m = len(u)
+        S_, U = np.repeat(s, m), np.tile(u, n + 1); P = np.array(self.line.point(S_, U)).reshape(-1, 3); P[:, 2] += .004
+        i = (np.arange(n)[:, None] * m + np.arange(m - 1)).ravel(); F = np.c_[i, i + 1, i + 1 + m, i + m]; mid = S_[F].mean(1); F = F[(mid < L.MOUTH - 1) | (mid > L.TUNNEL_END + 1)]
+        me = bpy.data.meshes.new("P992_Ice_Film"); me.from_pydata(P.tolist(), [], F.tolist()); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+        rut = sum(np.exp(-((np.abs(U - c) - .78) / .30) ** 2) for c in (-1.65, 1.65)); edge = np.clip((np.abs(U) - 2.7) / .5, 0, 1); me.attributes.new("low", "FLOAT", "POINT").data.foreach_set("value", (rut * .8 + edge * .75).astype("f"))
+        a = S_ / L.LENGTH * 2 * np.pi; R = L.LENGTH / (2 * np.pi); me.attributes.new("rc", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.c_[(R + U) * np.cos(a + .3), (R + U) * np.sin(a + .3), U * 0 + 3.3].astype("f").ravel())
+        mt = bpy.data.materials.new("P992_Ice_Film"); mt.use_nodes = True; t = mt.node_tree; N = air.Nodes(t); b = t.nodes["Principled BSDF"]
+        vec = N.new("Attribute", 1, props=dict(attribute_name="rc")); low = N.new("Attribute", 2, props=dict(attribute_name="low"))
+        big = N.new("TexNoise", 0, Vector=vec, Scale=.16, Detail=3.0, Roughness=.55); fine = N.new("TexNoise", 0, Vector=vec, Scale=2.6, Detail=5.0, Roughness=.65); grit = N.new("TexNoise", 0, Vector=vec, Scale=60.0, Detail=2.0)
+        lev = N.m("ADD", N.m("ADD", N.m("MULTIPLY", big, 1.7), N.m("MULTIPLY", fine, .55)), N.m("ADD", N.m("MULTIPLY", low, .30), N.m("MULTIPLY", grit, .22)))
+        al = N.m("MULTIPLY", N.step(1.30, 1.62, lev), .80); t.links.new(al, b.inputs["Alpha"]); b.inputs["Base Color"].default_value = (.012, .013, .015, 1); b.inputs["Roughness"].default_value = .06; b.inputs["IOR"].default_value = 1.33
+        t.links.new(N.new("Bump", 0, Height=N.new("TexNoise", 0, Vector=vec, Scale=5.0, Detail=2.0), Distance=.004, Strength=.25), b.inputs["Normal"])
+        me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Film", me); self.col.objects.link(o); o.visible_shadow = False; self._lap(o, (1,))
 
     def stacks(self):
         """Sea stacks off the headland and beyond the surf."""
         import terrain as T
         md = []
-        for i, (s, u, h, r) in enumerate(((760, 330, 46, 17), (800, 372, 31, 11), (700, 420, 22, 9), (1010, 290, 27, 13))):
+        for i, (s, u, h, r) in enumerate(((760, 330, 47, 21), (806, 385, 29, 17), (690, 440, 17, 13), (1010, 300, 25, 17))):
             c = self.at(s, u)[0]; a = np.linspace(0, 2 * np.pi, 13)[:-1]; rng = np.random.default_rng(60 + i); k = r * rng.uniform(.72, 1.2, 12)
             p = np.c_[c[0] + np.cos(a) * k * 1.25, c[1] + np.sin(a) * k]
-            md.append(T.cliff(p, height=h, base_z=-3.0, seed=70 + i, style="lava", cell=1.3, strata=.35, joints=.9, overhang=.1, lean_deg=13, closed=True, top_blend=9))
+            md.append(T.cliff(p, height=h, base_z=-3.0, seed=70 + i, style="lava", cell=1.3, strata=.2, joints=.8, overhang=.0, lean_deg=17, closed=True, top_blend=9))
         self._lap(T.merge(md).build(self.col, "P992_Ice_Stacks", T.material("lava")))
 
     def rocks(self):
         g = (.30, .29, .28)
-        self.near.scans(self.col, "P992_Ice_RockRoad", ["rock_moss_set_01", "rock_moss_set_02"], per_100m=16, gap=2.5, width=26, size=(.35, 1.0), gain=(.55, .55, .48), laps=(-1, 1))
-        self.near.scans(self.col, "P992_Ice_RockShore", ["coast_rocks_01", "boulder_01"], where="shore", per_100m=26, width=75, size=(.5, 1.5), gain=g, laps=(-1, 1))
+        self.near.scans(self.col, "P992_Ice_RockRoad", ["rock_moss_set_01", "rock_moss_set_02"], per_100m=20, gap=3.0, width=30, size=(.3, .85), gain=(.55, .55, .48), laps=(-1, 1))
+        self.near.scans(self.col, "P992_Ice_RockShore", ["coast_rocks_01", "boulder_01"], where="shore", per_100m=22, width=75, size=(.10, .34), gain=g, laps=(-1, 1))
 
     # ------------------------------------------------------------ life
     def farm(self):
@@ -177,12 +216,11 @@ class Scene:
         bm.to_mesh(me); bm.free(); me.materials.append(m); o = bpy.data.objects.new("P992_Ice_FarmLamps", me); self.col.objects.link(o); self._lap(o, (1, 2))
 
     def vapour(self):
-        h = np.array(self.sky_info["horizon_color"][:3], float); h = h / max(h.max(), 1e-6) * min(float(h.max()), .8)
-        steam = air.vapour_material("P992_Ice_Steam", tuple(np.clip(h * 1.12 + .02, 0, 1)), "steam"); bank = air.vapour_material("P992_Ice_Bank", tuple(np.clip(h * .95, 0, 1)), "bank", 4.0)
+        steam = air.vapour_material("P992_Ice_Steam", (.52, .50, .53), "steam"); bank = air.vapour_material("P992_Ice_Bank", (.40, .385, .41), "bank", 4.0)
         self.clocks += [steam, bank]; yaw = math.atan2(-self.step[0], self.step[1])
-        for i, (s, u, w, t) in enumerate(((520, -330, 75, 62), (575, -372, 52, 44), (300, -520, 95, 80), (905, -260, 46, 40))):
+        for i, (s, u, w, t) in enumerate(((800, -210, 60, 52), (846, -262, 44, 36), (560, -460, 110, 90), (380, -330, 70, 60))):
             p = self.at(s, u)[0]; p[2] = float(self.near.ground(p[0], p[1])) - .5; o = air.card(f"P992_Ice_Steam{i}", self.col, steam, w, t, p, yaw); self._lap(o)
-        for i, (s, u, w, t) in enumerate(((640, -560, 700, 26), (330, -760, 800, 34), (880, -900, 900, 40), (450, 420, 700, 20))):
+        for i, (s, u, w, t) in enumerate(((790, -330, 520, 15), (910, -420, 640, 24), (600, -560, 700, 20), (960, 40, 420, 9))):
             p = self.at(s, u)[0]; p[2] = max(0.0, float(self.near.ground(p[0], p[1]))) - 5; o = air.card(f"P992_Ice_Bank{i}", self.col, bank, w, t, p, yaw); self._lap(o)
         self.far_banks = []
         for i, (x, y, w, t) in enumerate(((-900, 2900, 3600, 60), (-300, 3300, 2600, 45))):

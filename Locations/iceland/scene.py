@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FRAMES = 1800
 ENTER = 720                       # the arrival joins the loop here
-WHEN, WEATHER, SEED = "2026-09-12T06:47", "cloudy", 4
+WHEN, WEATHER, SEED = "2026-09-12T06:42", "cloudy", 4
 
 
 def _paths():
