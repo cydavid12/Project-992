@@ -156,3 +156,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - EXTRA CLIPS per location, 10-20 s, leaving and rejoining the loop at fixed frames: one "rare" event and one "spirited" acceleration. About 4,500 extra rendered frames for ten places: about 10 h at the unproven 8 s/frame.
 - Core, Mac reactions and menu: worker started 20:18. NEXT: Motion event-clip export and SCENE_API/pipeline support (after the Tokyo loop and pipeline workers hand back); locations add the clips in the second pass.
 - Weather, seasons and holidays need separate footage: start with one main weather per place; variants are optional extra loops later. Rain, light and grade extras in the app only where they look real.
+
+## 20:22 UTC: user wants many cool randomised events (New York web-style hero, supercars, more). Catalogue: Shared/EVENTS.md
+- New "patch" event form: only a rectangle of the loop's frames is re-rendered and overlaid, frame-locked. Sent to the core worker. Pipeline and Motion must support it (border render, same camera and seed).
+- NEXT shared builds: original supercars (four designs) and a flying/swinging figure rig, after the traffic+people worker hands back.
