@@ -17,4 +17,4 @@ All characters, creatures and vehicles are ORIGINAL designs: no copied costumes,
 | iceland | seabirds, wind-lifted waterfall | distant fissure glow; geyser burst; giant troll-like rock that turns its head once |
 | elysium | bird flock, sun shaft | giant ribbed-wing glider; floating island drifting out of cloud; dragon-like creature far off, partly hidden by mist |
 
-Target: 6-8 per place, about 65 in total, roughly half built in the second pass and the rest after the first release is playing. Build shared pieces once: supercars, flying figure rig, boats, birds, aircraft.
+Target: 6-8 per place, about 65 in total, all in scope (user, 2026-12-24). Build shared pieces once: supercars, flying figure rig, boats, birds, aircraft.

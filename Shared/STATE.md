@@ -160,3 +160,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 20:22 UTC: user wants many cool randomised events (New York web-style hero, supercars, more). Catalogue: Shared/EVENTS.md
 - New "patch" event form: only a rectangle of the loop's frames is re-rendered and overlaid, frame-locked. Sent to the core worker. Pipeline and Motion must support it (border render, same camera and seed).
 - NEXT shared builds: original supercars (four designs) and a flying/swinging figure rig, after the traffic+people worker hands back.
+
+## 20:25 UTC: user: "We need every single thing in the prompt and even more that you come up with"
+- Scope is the full brief plus Shared/EVENTS.md plus extra ideas. All about 65 events are in scope for the build, not half. An auditor is writing Shared/COVERAGE.md (status per requirement, conflicts, work packages). Plan the next workers from it.
+- Footage limits stay (nights, not weeks): conflicts are shown to the user, never hidden.
