@@ -48,7 +48,7 @@ class Land:
             w = 1 / ((x - q[0]) ** 2 + (y - q[1]) ** 2 + 30.) ** 2; z += w * q[2]; W += w
         z /= W; zn = np.interp(s, np.r_[self.S, self.L], self.closed[:, 2]); z = zn + (z - zn) * smooth(12, 70, d)
         n1, n2, n3 = fbm(x / 95, y / 95, 4, seed=3), fbm(x / 34, y / 34, 4, seed=8), fbm(x / 210, y / 210, 3, seed=21)
-        z = z + 9. * smooth(14, 60, d) * (n1 + .35) + 2.2 * smooth(8, 26, d) * n2
+        z = z + 9. * smooth(24, 85, d) * (n1 + .35) * np.where(side > 0, .15, 1.) + 1.6 * smooth(8, 26, d) * n2 - 1.2 * smooth(6, 20, d)
         # rock mass over the passage and the cavern, open to the outside
         dt, st, sd, _, _ = polyline_query(x, y, self.seg(68, 162)); rt = dt * sd
         hill = 58 * smooth(78, 16, dt) * (1 + .5 * n1) + 34 * smooth(130, 30, dt) * (1 + .9 * fbm(x / 60, y / 60, 5, seed=5, ridged=True))
@@ -119,19 +119,21 @@ MASSES = [
     # beside the meadow (+x)
     (820, 160, 150, 2, 1.15, 5.5), (1750, -450, 330, 0, 2.5, 2.4), (3300, 700, 560, 1, 4.4, 1.0)]
 
+TONES = ((.62, .62, .63), (.85, .82, .78), (.50, .51, .54))      # basalt, granite, dark basalt
+
 
 def masses(col, land, quality):
-    mat = T.material("floating"); c = land.P[:, :2].mean(0); objs = []
+    from cave import tint
+    mat = tint(T.material("floating"), "ELY_MassRock", (1, 1, 1)); c = land.P[:, :2].mean(0); objs = []; t = mat.node_tree      # colour per object, so that all copies share one mesh in memory
+    x = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].links[0].from_node; t.links.new(t.nodes.new("ShaderNodeObjectInfo").outputs["Color"], x.inputs[1])
     n = dict(nu=460, nt=70, nb=230) if quality == "final" else dict(nu=300, nt=40, nb=150)
     data = [mass(100., u, d, sd, **n) for u, d, sd in ((46, 120, 11), (38, 95, 23), (62, 140, 37), (30, 150, 58))]
     meshes = []
     for i, md in enumerate(data):
         ob = md.build(col, f"ELY_mass{i}", mat, sharp_deg=32); meshes.append(ob.data); bpy.data.objects.remove(ob)
-    from cave import tint
-    tones = [tint(mat, "ELY_Rock_a", (.62, .62, .63)), tint(mat, "ELY_Rock_b", (.85, .82, .78)), tint(mat, "ELY_Rock_c", (.50, .51, .54))]      # basalt, granite, dark basalt
     for i, (x, y, z, k, sc, a) in enumerate(MASSES):
         ob = bpy.data.objects.new(f"ELY_Mass_{i:02d}", meshes[k]); ob.location = (c[0] + x, c[1] + y, z); ob.scale = (sc,) * 3; ob.rotation_euler.z = a
-        col.objects.link(ob); objs.append((ob, data[k])); ob.material_slots[0].link = "OBJECT"; ob.material_slots[0].material = tones[i % 3]
+        col.objects.link(ob); objs.append((ob, data[k])); ob.color = (*TONES[i % 3], 1)
     return objs
 
 
@@ -164,7 +166,7 @@ def cloud_height(x, y):
 
 
 def cloud_sea(col, land, quality):
-    c = land.P[:, :2].mean(0); na, nr = (1900, 1000) if quality == "final" else (1100, 560)
+    c = land.P[:, :2].mean(0); na, nr = (1360, 640) if quality == "final" else (1100, 560)
     a = np.arange(na) * TAU / na; r = 30 * np.exp(np.linspace(0, np.log(26000 / 30), nr)); A, Rr = np.meshgrid(a, r)
     x, y = c[0] + (Rr * np.cos(A)).ravel(), c[1] + (Rr * np.sin(A)).ravel(); rr = Rr.ravel()
     near = smooth(210, 700, rr); h = cloud_height(x, y); cell = rr * TAU / na
@@ -206,6 +208,39 @@ def cloud_material():
         bump = k
     ln(bump.outputs[0], b.inputs["Normal"])
     return m
+
+
+def cloud_fringe(col, sea):
+    """Thin torn layers just above the cloud surface take the hard edge off every head. They are instances of the sea itself;
+    its material tells them apart by their height."""
+    src = bpy.data.collections.new("ELY_CloudSource"); src.objects.link(sea); [c.objects.unlink(sea) for c in list(sea.users_collection) if c is not src]
+    for i, dz in enumerate((0., 3., 7., 12.5, 20.)):
+        o = bpy.data.objects.new(f"ELY_CloudLayer_{i}", None); o.instance_type = "COLLECTION"; o.instance_collection = src; o.location.z = dz; col.objects.link(o)
+        if i:
+            o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+    m = sea.data.materials[0]; t = m.node_tree; N, ln = t.nodes, t.links.new; solid = N["Principled BSDF"]; out = t.get_output_node("CYCLES"); g = N.new("ShaderNodeNewGeometry"); f = []
+
+    def ramp(x, a, b_, lo, hi, kind="LINEAR"):
+        r = N.new("ShaderNodeMapRange"); r.interpolation_type = kind
+        for k, q in zip(("Value", "From Min", "From Max", "To Min", "To Max"), (x, a, b_, lo, hi)):
+            if isinstance(q, (int, float)): r.inputs[k].default_value = q
+            else: ln(q, r.inputs[k])
+        return r.outputs[0]
+
+    def mth(op, a, b_):
+        r = N.new("ShaderNodeMath"); r.operation = op
+        for k, q in enumerate((a, b_)):
+            if isinstance(q, (int, float)): r.inputs[k].default_value = q
+            else: ln(q, r.inputs[k])
+        return r.outputs[0]
+    for sc, de in ((.0125, 5.), (.0032, 3.)):
+        q = N.new("ShaderNodeTexNoise"); q.inputs["Scale"].default_value = sc; q.inputs["Detail"].default_value = de; q.inputs["Roughness"].default_value = .62; q.inputs["Distortion"].default_value = .6; ln(g.outputs["Position"], q.inputs["Vector"]); f.append(q.outputs[0])
+    v = mth("ADD", mth("MULTIPLY", f[0], .65), mth("MULTIPLY", f[1], .35)); oi = N.new("ShaderNodeObjectInfo"); sp = N.new("ShaderNodeSeparateXYZ"); ln(oi.outputs["Location"], sp.inputs[0]); h = sp.outputs[2]
+    lo = ramp(h, 3., 20., .38, .55); a = ramp(v, lo, mth("ADD", lo, .22), 0., ramp(h, 3., 20., .60, .24), "SMOOTHSTEP")
+    d, l, e = N.new("ShaderNodeBsdfDiffuse"), N.new("ShaderNodeBsdfTranslucent"), N.new("ShaderNodeMixShader"); d.inputs[0].default_value = l.inputs[0].default_value = (.88, .89, .91, 1); e.inputs[0].default_value = .35; ln(d.outputs[0], e.inputs[1]); ln(l.outputs[0], e.inputs[2])
+    # opacity 1 at the sea itself, noise above it; solid shader only at the sea
+    is_sea = mth("LESS_THAN", h, 1.); body, x, tr = N.new("ShaderNodeMixShader"), N.new("ShaderNodeMixShader"), N.new("ShaderNodeBsdfTransparent"); ln(is_sea, body.inputs[0]); ln(e.outputs[0], body.inputs[1]); ln(solid.outputs[0], body.inputs[2])
+    cd = N.new("ShaderNodeCameraData"); a = mth("MULTIPLY", a, ramp(cd.outputs["View Distance"], 450., 1700., 1., 0., "SMOOTHSTEP")); ln(mth("MAXIMUM", a, is_sea), x.inputs[0])      # far off the layers would show as contour lines; ln(tr.outputs[0], x.inputs[1]); ln(body.outputs[0], x.inputs[2]); ln(x.outputs[0], out.inputs["Surface"])
 
 
 # ------------------------------------------------------------------------------------------------ moving cloud shadow
@@ -250,7 +285,7 @@ class Falls:
     def __init__(self, col):
         self.col = col; self.maps = []
         ny, nx = 1024, 256
-        a = tile_noise(ny, nx, 1.25, 41, lo=2, aspect=.16); b = tile_noise(ny, nx, 1.5, 42, lo=1, aspect=.35)
+        a = tile_noise(ny, nx, 1.25, 41, lo=2, aspect=5.); b = tile_noise(ny, nx, 1.5, 42, lo=1, aspect=2.6)
         self.im = image("ELY_water", np.clip(.5 + .22 * a, 0, 1)); self.im2 = image("ELY_veil", np.clip(.5 + .22 * b, 0, 1))
 
     def add(self, name, top, width, height, facing, wind, seed=0, speed=17., layers=3):

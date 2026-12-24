@@ -117,7 +117,7 @@ def roots(col, ax, s0, s1, seed=3, count=170, face=None):
     ob = bpy.data.objects.new("ELY_Roots", cu); col.objects.link(ob); cu.materials.append(bark()); return ob
 
 
-def parapets(col, S, s0, s1):
+def parapets(col, S, s0, s1, sides=(-1, 1), name="ELY_Parapet", pitch=3.2, gap=.27, high=.25):
     """Low barrier of the dark span: squat dressed posts with one thick stone beam, so the drop stays in view."""
     g = np.random.default_rng(8); V, F = [], []
 
@@ -128,11 +128,69 @@ def parapets(col, S, s0, s1):
                 p.append((a * (sx / 2 - k), b * (sy / 2 - k), z))
         p = np.array(p) + g.normal(0, .006, (12, 3)); c_, s_ = math.cos(yaw), math.sin(yaw); V.append(np.c_[p[:, 0] * c_ - p[:, 1] * s_, p[:, 0] * s_ + p[:, 1] * c_, p[:, 2]] + c)
         f = [(0, 3, 2, 1), (8, 9, 10, 11)]; f += [(r * 4 + i, r * 4 + (i + 1) % 4, r * 4 + 4 + (i + 1) % 4, r * 4 + 4 + i) for r in (0, 1) for i in range(4)]; F.append(np.array(f) + n)
-    for side in (-1, 1):
-        n = round((s1 - s0) / 3.2); q = np.linspace(s0, s1, n + 1)
+    for side in sides:
+        n = round((s1 - s0) / pitch); q = np.linspace(s0, s1, n + 1)
         for i, s in enumerate(q):
             e = S.side("left" if side < 0 else "right", float(s)); u = side * (float(e["shoulder"]) + .42); fr = S.frame(float(s)); p = np.array(S.point(float(s), u)); block(p - [0, 0, .5], float(fr["yaw"]), .34, .42, 1.12 + g.normal(0, .008))
             if i < n:
-                m = (s + q[i + 1]) / 2; p = np.array(S.point(float(m), u)); y = float(S.frame(float(m))["yaw"]); block(p + [0, 0, .27 + g.normal(0, .006)], y, .24, q[i + 1] - s - .30, .25)
+                m = (s + q[i + 1]) / 2; p = np.array(S.point(float(m), u)); y = float(S.frame(float(m))["yaw"]); block(p + [0, 0, gap + g.normal(0, .006)], y, .24, q[i + 1] - s - .30, high)
     md = T.MeshData(np.concatenate(V), np.concatenate(F)); o = np.ones(len(md.verts)); md.attrs = dict(rock=o, moss=0 * o, grass=0 * o, scree=0 * o, sand=0 * o, snow=0 * o, wet=.2 * o)
-    return md.build(col, "ELY_Parapet", tint(T.material("floating"), "ELY_Basalt", (.52, .53, .55)), smooth_shade=False)
+    return md.build(col, name, tint(T.material("floating"), "ELY_Basalt", (.52, .53, .55)), smooth_shade=False)
+
+
+def markers(col, S, runs):
+    """Rough granite edge stones on the drop side, 0.4 to 0.6 m high, as on old mountain roads."""
+    g = np.random.default_rng(12); src = [T.boulder(1., seed=70 + i, detail=4, angular=.95) for i in range(5)]; out = []; mat = tint(T.material("floating"), "ELY_Rock_b", (.85, .82, .78))
+    me = []
+    for i, m in enumerate(src):
+        v = m.verts / np.abs(m.verts).max(0); v = np.sign(v) * np.abs(v) ** .62 * [.17, .24, .5]; v[:, 2] = np.where(v[:, 2] > 0, v[:, 2] * 1.05, v[:, 2]); md = T.MeshData(v, m.faces); n = md.normals(); o = np.ones(len(v)); t = np.clip(n[:, 2], 0, 1) ** 4 * .7
+        md.attrs = dict(rock=o - t, moss=t, grass=0 * o, scree=0 * o, sand=0 * o, snow=0 * o, wet=0 * o); ob = md.build(col, f"ELY_Marker_src{i}", mat, sharp_deg=50); me.append(ob.data); bpy.data.objects.remove(ob)
+    for a, b in runs:
+        for i, s in enumerate(np.arange(a, b, 2.9)):
+            if g.random() < .06:
+                continue
+            e = S.side("right", float(s)); p = np.array(S.point(float(s), float(e["shoulder"]) + .55 + g.normal(0, .05))); ob = bpy.data.objects.new(f"ELY_Marker_{int(a)}_{i:03d}", me[g.integers(5)])
+            ob.location = p + [0, 0, .02 + g.normal(0, .04)]; ob.rotation_euler = (g.normal(0, .05), g.normal(0, .06), float(S.frame(float(s))["yaw"]) + g.normal(0, .15) + math.pi * g.integers(0, 2)); ob.scale = (g.uniform(.85, 1.2), g.uniform(.85, 1.2), g.uniform(.85, 1.1)); col.objects.link(ob)
+
+
+# ------------------------------------------------------------------------------------------------ leads of the departure and arrival clips
+INSIDE = 9.                                             # metres of our own rock between the open mouth and the built lining
+
+
+class Lead:
+    """The straight way on: road and shared tunnel under Motion's branch, joined to the lap at the same rock mouth."""
+
+    def __init__(self, S, track_dir, clip):
+        import json, os
+        import road
+        b = np.array(json.load(open(os.path.join(track_dir, "track.json")))["branches"][clip]); self.clip = clip; out = clip == "departure"
+        P, yaw = b[:, :3], np.unwrap(b[:, 3]); k = np.r_[True, np.hypot(*np.diff(P[:, :2], axis=0).T) > .05]; P, yaw = P[k], yaw[k]; m = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]
+        q = [S.sample(float(p[0]), float(p[1]), z=float(p[2])) for p in P]; st = np.array([float(a["s"]) for a in q]); u = np.array([float(a["u"]) for a in q]); st = np.where(st > S.length / 2 + 60, st - S.length, st)
+        near = np.abs(u) < 3.; g = m[near]; o = np.argsort(st[near]); at = lambda s: float(np.interp(s, st[near][o], g[o])); self.switch = layout.T_IN - 3. if out else layout.T_OUT + 3.
+        m0 = at(self.switch); u0 = float(np.interp(m0, m, u)); mouth = at(layout.T_IN if out else layout.T_OUT)
+        self.m, self.P, self.yaw = m, P, yaw; end = m[-1] if out else m[0]; W = layout.LANE
+        a, z = (m0, end) if out else (end, m0); L = z - a; tun = mouth + INSIDE if out else mouth - INSIDE
+        loc = lambda t: t - a                            # station of the lead's own segment
+        t0 = loc(tun); keys = [[0., W], [t0 + 4, W], [t0 + 44, 0.], [L, 0.]] if out else [[0., 0.], [t0 - 44, 0.], [t0 - 4, W], [L, W]]
+        lanes = [{"id": "L1", "width": keys, "dir": -1, "use": .4}, {"id": "R1", "width": W, "dir": 1, "use": .6}]
+        n = max(8, round(L / 9.)); t = np.linspace(a, z, n + 1); E = np.stack([np.interp(t, m, P[:, i]) for i in range(3)], 1); Y = np.interp(t, m, yaw); off = np.full(n + 1, W / 2); road_u = np.interp(np.abs(t - m0), [0, 25], [u0, W / 2])
+        role = "link_out" if out else "link_in"; T_ = {"id": "elysium-" + role, "role": role, "lining": "rock", "lamp": "strip_warm", "handrail": True, "cables": True, "portal": "headwall", "portal_material": "Stone"}; T_["s0" if out else "s1"] = t0
+        if not out:
+            T_["s0"] = 0.
+        for _ in range(4):
+            C = E - np.stack([np.cos(Y), np.sin(Y), 0 * Y], 1) * off[:, None]
+            seg = road.Segment({"id": "elysium-" + clip, "control_points": C.tolist(), "traffic_side": "right", "lanes": lanes, "ego_lane": "R1", "shoulder": layout.SHOULDER, "bank": 0., "speed_limit": 22.2, "surface": "asphalt_worn", "marking_style": "eu",
+                                "drain_spacing": 0, "studs": False, "seed": 18, "edges": {"left": {"kerb": "none", "verge": 1.}, "right": {"kerb": "none", "verge": 1.}}, "tunnels": [T_]})
+            self.surf = X = road.Surface(seg); ts = np.clip(t - a, 0, X.length); want = np.array([float(X.lane_center("R1", float(s))) for s in ts]); off = want + (road_u - W / 2) * (np.abs(want - W / 2) < .02)
+        err = [float(np.hypot(*(np.array(X.point(float(s), float(X.lane_center("R1", float(s)))))[:2] - e[:2]))) for s, e in zip(ts, E)]; self.error = max(err); self.tun = tun; self.out = out
+        print("LEAD", clip, "length %.1f, tunnel from %.1f, ego line off by at most %.3f m" % (L, t0, self.error), road.validate(X))
+
+    def cut(self, ob, half=5.4, top=7.4, start=0.):
+        """Take away what stands in the way of the bore."""
+        import bmesh
+        me = ob.data; v = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3) + np.array(ob.location)
+        keep = (self.m >= self.tun + start) if self.out else (self.m <= self.tun - start); p = self.P[keep]; c = p[:, :2] - np.stack([np.cos(self.yaw[keep]), np.sin(self.yaw[keep])], 1) * .9
+        d = np.full(len(v), 1e9); z = np.zeros(len(v)); dense = np.linspace(0, len(c) - 1, 4 * len(c)); cx, cy, cz = (np.interp(dense, np.arange(len(c)), q) for q in (c[:, 0], c[:, 1], p[:, 2])); box = np.flatnonzero((v[:, 0] > cx.min() - 9) & (v[:, 0] < cx.max() + 9) & (v[:, 1] > cy.min() - 9) & (v[:, 1] < cy.max() + 9))
+        for k in range(0, len(box), 20000):
+            i = box[k:k + 20000]; D = np.hypot(v[i, 0, None] - cx, v[i, 1, None] - cy); j = D.argmin(1); d[i] = D[np.arange(len(i)), j]; z[i] = v[i, 2] - cz[j]
+        hit = np.flatnonzero((d < half) & (z > -1.2) & (z < top)); bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in hit], context="VERTS"); bm.to_mesh(me); bm.free(); return len(hit)

@@ -3,9 +3,9 @@ import argparse, os, resource, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bpy
 a = argparse.ArgumentParser(); a.add_argument("out"); a.add_argument("frames"); a.add_argument("--w", type=int, default=640); a.add_argument("--spp", type=int, default=24)
-a.add_argument("--clip", default="loop"); a.add_argument("--q", default="draft"); a.add_argument("--skip", default=""); a.add_argument("--track", default="/tmp/ely_tr"); a.add_argument("--cam", default=""); a.add_argument("--jpg", type=int, default=0)
+a.add_argument("--clip", default="loop"); a.add_argument("--q", default="draft"); a.add_argument("--skip", default=""); a.add_argument("--track", default="/tmp/ely_tr"); a.add_argument("--cam", default=""); a.add_argument("--mem", action="store_true"); a.add_argument("--jpg", type=int, default=0)
 a = a.parse_args(sys.argv[sys.argv.index("--") + 1:]); os.makedirs(a.out, exist_ok=True); t = time.time()
-import scene
+import scene, functools; print = functools.partial(print, flush=True)
 scene._paths(); import common, world, terrain, plants, road_build, cave, sky_blender
 
 
@@ -31,15 +31,15 @@ def cached(quality="draft", *k, **w):
     bpy.context.scene.collection.children.link(dst.collections[0]); return None, None, {}
 
 
-import pickle, vegetation_plants                       # plant meshes kept the same way
+import pickle, vegetation_plants; plants.full_cedars()                       # plant meshes kept the same way
 _make = vegetation_plants.make
 
 
 def make(*k):
     q = "/tmp/p992_veg_%s.pkl" % "_".join(map(str, k))
     if not os.path.exists(q):
-        t0 = time.time(); pickle.dump(_make(*k), open(q + ".part", "wb")); os.replace(q + ".part", q); print("  plant", *k, "%.0f s" % (time.time() - t0))
-    return pickle.load(open(q, "rb"))
+        t0 = time.time(); m_ = _make(*k); m_.arrays = m_.arrays(); pickle.dump(m_, open(q + ".part", "wb")); os.replace(q + ".part", q); print("  plant", *k, "%.0f s" % (time.time() - t0))
+    m_ = pickle.load(open(q, "rb")); d_ = m_.arrays; m_.arrays = lambda: d_; return m_
 
 
 vegetation_plants.make = make
@@ -51,6 +51,16 @@ r.resolution_x, r.resolution_y, r.resolution_percentage = a.w, round(a.w * .65 /
 if a.jpg:
     r.image_settings.file_format = "JPEG"; r.image_settings.quality = a.jpg
 top = sorted(bpy.data.meshes, key=lambda m: -len(m.polygons))[:14]; print("BIG", [(m.name, len(m.polygons) // 1000) for m in top]); print("IMAGES", sorted([(i.size[0] * i.size[1] * i.channels * (4 if i.is_float else 1) // 10 ** 6, i.name) for i in bpy.data.images])[-10:])
+if a.mem:                                                # show one group after the other and note what each adds
+    def rss(): return int(open("/proc/self/statm").read().split()[1]) * 4096 / 1e9
+    r.resolution_x, r.resolution_y = 96, 62; sc.cycles.samples = 1; obs = [o for o in bpy.data.objects if not o.hide_render and o.type in ("MESH", "CURVE")]
+    key = lambda o: "car" if o.name.startswith("P992") else o.name[:9] if o.name.startswith("VEG") else "_".join(o.name.split("_")[:2])[:12] if not o.name.startswith("ELY_Rock_") else "scans"; gs = {}
+    [gs.setdefault(key(o), []).append(o) for o in obs]; [setattr(o, "hide_render", True) for o in obs]; s.sc.frame_set(1001); bpy.ops.render.render(); last = rss(); print("MEM none %.2f" % last)
+    for k, v in sorted(gs.items()):
+        [setattr(o, "hide_render", False) for o in v]; bpy.ops.render.render(); n = rss()
+        if abs(n - last) > .08: print("MEM %-14s %+.2f = %.2f (%d objects)" % (k, n - last, n, len(v)))
+        last = n
+    a.frames = "-"
 for f in a.frames.split(",") if a.frames != "-" else []:
     f = int(f); s.frame(f)
     if a.cam:                                    # x,y,z,tx,ty,tz,lens: look from anywhere

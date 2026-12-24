@@ -70,7 +70,7 @@ def segment(tunnel=True, **over):
          "shoulder": SHOULDER, "bank": "auto", "speed_limit": 16., "surface": "asphalt_worn", "marking_style": "eu", "drain_spacing": 0, "studs": False, "seed": 18,
          "patches": {"per_km": 5},
          "edges": {"left": {"kerb": "none", "verge": 1.0}, "right": {"kerb": "none", "verge": 1.0}},
-         "barriers": [{"type": "stone", "side": "right", "s0": 86., "s1": 146.}, {"type": "stone", "side": "right", "s0": 206., "s1": 326.}, {"type": "stone", "side": "right", "s0": 450., "s1": 560.}], "bridges": [{"type": "masonry", "s0": B_IN, "s1": B_OUT, "ground": -90., "rail": None}],
+         "barriers": [], "bridges": [{"type": "masonry", "s0": B_IN, "s1": B_OUT, "ground": -90., "rail": None}],
          "tunnels": []}
     d.update(over)
     return d

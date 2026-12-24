@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WHEN, NORTH, SHADE, SKY, HAZE = "2027-04-08T13:40", -28., .30, "clear", (15000., 900.)
 
-OUT_EV, IN_EV = .75, 2.5                               # exposure on the open road and inside the rock
+OUT_EV, IN_EV = .75, 3.0                               # exposure on the open road and inside the rock
 PHOTO = "kloofendal_48d_partly_cloudy_puresky"
 
 
@@ -39,23 +39,29 @@ class Scene:
             c = bpy.data.collections.new("ELY_" + n); sc.collection.children.link(c); setattr(self, n.lower(), c)
         S = self.surf = layout.surface(); L = self.L = world.Land(S); hooks = self.hooks = []; self.early = []; self.moving = []
         T = world.T; terr = self.terr = L.terrain()
-        road_range = {"loop": (0, S.length), "departure": (-160, layout.T_IN + 12), "arrival": (layout.T_OUT - 12, S.length + 40)}[clip]
+        lead = self.lead = None if clip == "loop" else cave.Lead(S, track_dir, clip)
+        road_range = {"loop": (0, S.length), "departure": (layout.T_OUT - S.length, layout.T_IN - 3.), "arrival": (layout.T_OUT + 3., S.length + layout.T_IN)}[clip]
         road_build.build_road(S, quality=quality, s_range=road_range, collection=self.road)
+        if lead:
+            road_build.build_road(lead.surf, quality=quality, collection=self.road)
         cave.parapets(self.road, S, layout.B_IN - 5, layout.B_OUT + 5)
+        cave.parapets(self.road, S, 86., 147., sides=(1,), name="ELY_Sill", pitch=2.6, gap=0., high=.34); cave.markers(self.road, S, ((172., 334.), (446., 566.)))
         path = np.array([S.point(a, 1.7) for a in np.arange(0, S.length, 4.)])
         if "land" not in skip:
             ob = terr.build(self.land, "ELY_Land", quality=quality, focus=path[:, :2].tolist())
-            if clip != "loop":
-                layout.clear_bore(ob, track_dir, clip)
+            ob = ob[0] if isinstance(ob, (list, tuple)) else ob
+            if lead:
+                lead.cut(ob)
         pale = cave.tint(T.material("limestone"), "ELY_Pale", (1.0, .98, .95)); dark = cave.tint(T.material("floating"), "ELY_Basalt", (.52, .53, .55)); mats = (pale, dark); ax = cave.Axis(S)
-        if clip == "loop":
-            cave.gallery(self.land, ax, layout.T_IN, layout.T_OUT, mats, step=.16 if quality == "final" else .3); cave.roots(self.land, ax, 124., layout.T_OUT + .6)
-        else:
-            layout.lead(clip, track_dir, self, mats, quality)
+        gal = cave.gallery(self.land, ax, layout.T_IN, layout.T_OUT, mats, step=.16 if quality == "final" else .3)
+        if lead:
+            lead.cut(gal)
+        if clip != "departure":
+            cave.roots(self.land, ax, 124. if clip == "loop" else layout.T_OUT - cave.INSIDE + .5, layout.T_OUT + .6)
         if "masses" not in skip:
             self.masses = world.masses(self.land, L, quality); world.far_peaks(self.land, L)
         if "cloud" not in skip:
-            sea = world.cloud_sea(self.air, L, quality); kb = sea.data.shape_keys.key_blocks
+            sea = world.cloud_sea(self.air, L, quality); world.cloud_fringe(self.air, sea); kb = sea.data.shape_keys.key_blocks
             hooks.append(lambda f: (setattr(kb["A"], "value", math.cos(f * math.tau / 1800)), setattr(kb["B"], "value", math.sin(f * math.tau / 1800))))
         hooks.append(world.shadow_layer(self.air, L, SHADE))
         self.falls = world.Falls(self.air); hooks.append(self.falls.at); layout.place_falls(self)
@@ -79,7 +85,7 @@ class Scene:
         sky_blender.apply_haze([m for m in bpy.data.materials if not m.get("no_haze")]); self.sky = r
         sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .75
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 8, 3, 4, 6, 24
-        cy.sample_clamp_indirect = 6; cy.caustics_reflective = cy.caustics_refractive = False
+        cy.debug_use_compact_bvh = True; cy.sample_clamp_indirect = 6; cy.caustics_reflective = cy.caustics_refractive = False
         for o in bpy.data.objects:                       # scenery stands still: no motion data for it, only the camera blurs it
             if o.name.startswith(("ELY_", "VEG_", "W992", "P992_Terrain")) and not o.name.startswith(("ELY_Bird", "ELY_T", "ELY_Onc")):
                 o.cycles.use_motion_blur = False
