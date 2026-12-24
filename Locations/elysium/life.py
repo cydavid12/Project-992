@@ -23,6 +23,8 @@ class Oncoming:
 
 
 class Flock:
+    t0 = 0                                              # loop frame of clip frame 0
+
     def __init__(self, col, centre, radii, z, n=9, seed=4, span=2.1, phase=0., turn=0.):
         g = np.random.default_rng(seed); m = bpy.data.materials.new("ELY_Bird"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.035, .032, .03, 1); b.inputs["Roughness"].default_value = .7
         h = span / 2; body = bpy.data.meshes.new("ELY_BirdBody"); k = 8; rings = [(-.42, .012), (-.30, .05), (-.05, .085), (.16, .07), (.27, .045), (.36, .012)]; V = [(r * math.cos(a) * h, y * h, r * .8 * math.sin(a) * h) for y, r in rings for a in np.arange(k) * math.tau / k]
@@ -44,7 +46,7 @@ class Flock:
     def at(self, f):
         for r, parts, back, side, up, ph, nf in self.birds:
             for q in (f - 1, f, f + 1):
-                a = math.tau * (q / 1800. + self.phase + back / self.len); p, p1 = self._pos(a), self._pos(a + .004); d = p1 - p; y = math.atan2(-d[0], d[1]); t = q / 1800.
+                a = math.tau * ((q + self.t0) / 1800. + self.phase + back / self.len); p, p1 = self._pos(a), self._pos(a + .004); d = p1 - p; y = math.atan2(-d[0], d[1]); t = (q + self.t0) / 1800.
                 w = math.sin(math.tau * (t * 3 + ph)); r.location = p + [math.cos(y) * (side + w * .7), math.sin(y) * (side + w * .7), up + .8 * math.sin(math.tau * (2 * t + ph))]
                 r.rotation_euler = (math.asin(max(-1, min(1, d[2] / np.linalg.norm(d)))), -.35 + .08 * w, y); k = q + 1; r.keyframe_insert("location", frame=k); r.keyframe_insert("rotation_euler", frame=k)
                 burst = max(0., math.sin(math.tau * (t * nf + ph)) - .45) / .55; fl = .10 + burst * .62 * math.sin(math.tau * (t * 170 + ph))     # mostly gliding, short bursts of wing beats

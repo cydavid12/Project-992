@@ -194,3 +194,28 @@ class Lead:
         for k in range(0, len(box), 20000):
             i = box[k:k + 20000]; D = np.hypot(v[i, 0, None] - cx, v[i, 1, None] - cy); j = D.argmin(1); d[i] = D[np.arange(len(i)), j]; z[i] = v[i, 2] - cz[j]
         hit = np.flatnonzero((d < half) & (z > -1.2) & (z < top)); bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in hit], context="VERTS"); bm.to_mesh(me); bm.free(); return len(hit)
+
+    def trim(self, S, obs, land):
+        """The lap's own road and sill end where the lead begins."""
+        import bmesh
+        from world import polyline_query
+        lo, hi = (layout.T_IN - 2.7, layout.T_OUT + 60.) if self.out else (layout.T_IN - 60., layout.T_OUT + 2.7)
+        for ob in obs:
+            if ob.type != "MESH" or not len(ob.data.vertices):
+                continue
+            me = ob.data; v = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); M = np.array(ob.matrix_world); w = v @ M[:3, :3].T + M[:3, 3]
+            d, st, _, _, _ = polyline_query(w[:, 0], w[:, 1], land.closed); st = st % S.length; hit = np.flatnonzero((st > lo) & (st < hi) & (d < 14))
+            if len(hit) and len(hit) == len(v):
+                ob.hide_render = True
+            elif len(hit):
+                if me.users > 1:
+                    me = ob.data = me.copy()
+                bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in hit], context="VERTS"); bm.to_mesh(me); bm.free()
+
+    def close(self, col, before=34., after=95.):
+        """Dark bore past the join, shut at its far end: no daylight may reach the middle that all places share."""
+        i = -1 if self.out else 0; p, y = self.P[i], self.yaw[i]; sg = 1. if self.out else -1.; a = np.linspace(0, np.pi, 25); u, z = 4.05 * np.cos(a), np.maximum(6.2 * np.sin(a) ** .55, -.02); u, z = np.r_[u, -4.05, 4.05], np.r_[z, -.06, -.06]; n = len(u)
+        L = after if self.out else before; t = np.linspace(0., L, 12) + .02; f, r = np.array([-np.sin(y), np.cos(y), 0]) * sg, np.array([np.cos(y), np.sin(y), 0]); V = np.concatenate([p + f * q + np.outer(u, r) + np.outer(z, [0, 0, 1]) for q in t])
+        V = np.r_[p + f * .02 + np.outer(u * 1.6, r) + np.outer(z * 1.5 - 1. * (z < 0), [0, 0, 1]), V]      # collar: covers the end ring of the lining
+        F = [(k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j) for k in range(12) for j in range(n)] + [tuple(12 * n + j for j in range(n))]
+        me = bpy.data.meshes.new("ELY_DarkEnd"); me.from_pydata(V.tolist(), [], F); ob = bpy.data.objects.new("ELY_DarkEnd", me); col.objects.link(ob); m = bpy.data.materials.new("ELY_DarkEnd"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.06, .06, .06, 1); b.inputs["Roughness"].default_value = .8; me.materials.append(m)

@@ -18,7 +18,7 @@ LANE, SHOULDER = 3.4, .55
 T_IN, T_OUT = 62., 168.            # mouths of the passage and the cavern
 B_IN, B_OUT = 338., 436.          # bridge ends
 START = -36.                       # road station of clip frame 0
-MEET = 640.                        # road station of the oncoming car at frame 0
+MEET = 303.                        # road station of the oncoming car at frame 0: passes in the cavern (about 430) and at the meadow (about 1320)
 JOIN = 256.                        # road station of loop frame 720, where the arrival joins
 CLOUD = -62.                       # mean top of the cloud sea
 # (length, turn in degrees, ease) : clothoid-like bends, solved below so that the lap closes

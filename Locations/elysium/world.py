@@ -50,8 +50,8 @@ class Land:
         n1, n2, n3 = fbm(x / 95, y / 95, 4, seed=3), fbm(x / 34, y / 34, 4, seed=8), fbm(x / 210, y / 210, 3, seed=21)
         z = z + 9. * smooth(24, 85, d) * (n1 + .35) * np.where(side > 0, .15, 1.) + 1.6 * smooth(8, 26, d) * n2 - 1.2 * smooth(6, 20, d)
         # rock mass over the passage and the cavern, open to the outside
-        dt, st, sd, _, _ = polyline_query(x, y, self.seg(68, 162)); rt = dt * sd
-        hill = 58 * smooth(78, 16, dt) * (1 + .5 * n1) + 34 * smooth(130, 30, dt) * (1 + .9 * fbm(x / 60, y / 60, 5, seed=5, ridged=True))
+        dt, st, sd, _, _ = polyline_query(x, y, self.seg(68, 162)); rt = np.where((s > 66) & (s < 175), dt * sd, r)
+        hill = 58 * smooth(78, 16, dt) * (1 + .5 * n1) + 34 * smooth(96, 30, dt) * (1 + .9 * fbm(x / 60, y / 60, 5, seed=5, ridged=True))
         z = z + hill * smooth(3., -8., rt)
         # how far the ground reaches on the outer side before it falls away
         ks = np.array([0, 44, 64, 80, 150, 168, 196, 220, 244, 280, 322, 336, 438, 446, 462, 500, 545, 590, 640, self.L])
@@ -161,7 +161,7 @@ def cloud_height(x, y):
     X, Y = x + wx, y + wy
     big, mid = fbm(X / 2600, Y / 2600, 4, seed=73), fbm(X / 700, Y / 700, 4, seed=74)
     lift = smooth(-.25, .55, mid + .5 * big)
-    h = 95 * big + 48 * mid + lift * (62 * billow(X / 330, Y / 330, 75) + 30 * billow(X / 135 + .3 * mid, Y / 135, 76)) + 15 * billow(X / 56, Y / 56, 77) * (.3 + .7 * lift)
+    h = 40 * big + 34 * mid + lift * (52 * billow(X / 330, Y / 330, 75) + 38 * billow(X / 135 + .3 * mid, Y / 135, 76)) + 25 * billow(X / 56, Y / 56, 77) * (.35 + .65 * lift) + 9 * billow(x / 21 + .4 * mid, y / 21, 82)
     return h - 46
 
 
@@ -173,7 +173,7 @@ def cloud_sea(col, land, quality):
     fine = 6.5 * fbm(x / 24, y / 24, 4, seed=78) * smooth(9, 4, cell) + 1.8 * fbm(x / 6, y / 6, 3, seed=79) * smooth(2.5, 1.2, cell)
     z = CLOUD + h * (.42 + .58 * near) - 5 * (1 - near) + fine
     # cap what could reach the road
-    z = np.minimum(z, CLOUD + 26 + 90 * smooth(500, 1500, rr))
+    top = CLOUD + 24 + 20 * smooth(500, 1500, rr); z = top - 9 * np.log1p(np.exp((top - z) / 9))
     z = z - rr ** 2 / (2 * 6.371e6)
     i = (np.arange(nr - 1)[:, None] * na + np.arange(na)[None]).ravel(); j = (np.arange(nr - 1)[:, None] * na + (np.arange(na)[None] + 1) % na).ravel()
     md = T.MeshData(np.c_[x, y, z], [np.stack([i, j, j + na, i + na], 1)]); n = md.normals()

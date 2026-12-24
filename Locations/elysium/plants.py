@@ -39,7 +39,7 @@ def build(sc, quality):
     import vegetation as veg
     full_cedars()
     L, terr, S = sc.land_ if hasattr(sc, "land_") else sc.L, sc.terr, sc.surf
-    wind = veg.Wind(speed=4.5, heading=2.4, loop=60.); hz = lambda x, y: terr.height(np.asarray(x, float), np.asarray(y, float))
+    wind = veg.Wind(speed=4.5, heading=2.4, loop=60., t0=12. if sc.clip == "arrival" else 0.); hz = lambda x, y: terr.height(np.asarray(x, float), np.asarray(y, float))
     dense = lambda a, b, st=2.: np.array([S.c.pos(q) for q in np.arange(a, b, st)]).reshape(-1, 3)
     full = dense(0, S.length); guard = veg.RoadGuard([(np.r_[full, full[:1]], 4.2)], clearance=1.1, headroom=4.8)
     low = lambda p: p[:, 2] > -40.
