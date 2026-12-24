@@ -9,7 +9,7 @@ Everything is procedural and driven by object space in metres, so parts need no 
 import bpy
 from materials_nodes import G, SH, build_residue, build_twill, set_residue  # noqa: F401
 
-SILVER = (0.562, 0.638, 0.698)  # sRGB #C6D1DA; the brief asks for "near #C4D1DB". Panel interreflection adds the rest
+SILVER = (0.552, 0.638, 0.708)  # sRGB #C4D1DB
 LAMP_ON = {"LampRed": 1.2, "LampRedOff": 0.0, "LampWhite": 10.0, "LampAmber": 0.0}
 MATERIALS = {}
 
@@ -60,15 +60,17 @@ def Paint(g):
     fl = g.lerp(1.0, g.lerp(0.86, 1.12, spark), near)
     # Flop: flakes lie flat, so the base darkens and cools as the view moves off the normal.
     flop = g.m("POWER", g.one_minus(g.facing), 2.2)
-    col = g.mix(SILVER, (0.400, 0.462, 0.518), flop)
+    col = g.mix(SILVER, (0.430, 0.505, 0.570), flop)
     col = g.v("SCALE", col, scale=g.mul(fl, g.lerp(0.975, 1.025, dens)))
     # Flakes that fade out hand their spread over to roughness, so tone does not jump with distance.
-    rough = g.lerp(0.345, 0.295, near)
+    rough = g.lerp(0.44, 0.40, near)
     peel = g.v("SUBTRACT", g.noise(210.0, 1.0, color=True), (0.5, 0.5, 0.5))
     wave = g.v("SUBTRACT", g.noise(45.0, 1.0, color=True), (0.5, 0.5, 0.5))
-    cn = g.norm(g.v("ADD", g.n, g.v("ADD", g.scale(peel, 0.012), g.scale(wave, 0.004))))
-    return bsdf(g, col, rough, metallic=0.95, coat=1.0, coat_rough=g.vary(0.13, 0.012, 9.0), normal=n, coat_normal=cn,
-                Coat_IOR=1.5)
+    cn = g.norm(g.v("ADD", g.n, g.v("ADD", g.scale(peel, 0.008), g.scale(wave, 0.003))))
+    # Fine silver flake scatters far more than it mirrors: half the energy is a broad diffuse lobe, half a soft metal lobe.
+    # A pure metal here only repeats a dark room and reads as brushed chrome. The crisp part belongs to the clearcoat.
+    return bsdf(g, col, rough, metallic=0.50, coat=1.0, coat_rough=g.vary(0.045, 0.008, 9.0), normal=n, coat_normal=cn,
+                Coat_IOR=1.5, Specular_IOR_Level=0.3)
 
 
 def _carbon(g, coat, coat_rough, tow=0.002, relief=0.24, gain=1.0):
@@ -77,6 +79,7 @@ def _carbon(g, coat, coat_rough, tow=0.002, relief=0.24, gain=1.0):
     tw.name = "Twill"
     tw.inputs["Tow"].default_value = tow
     tw.inputs["Relief"].default_value = relief
+    tw.inputs["Near"].default_value, tw.inputs["Far"].default_value = 3.0, 15.0
     o = tw.outputs
     lum = g.mul(g.mul(o["Tone"], 0.058 * gain), g.lerp(1.0, 0.30, o["Gap"]))
     col = g.v("SCALE", (0.95, 0.985, 1.03), scale=lum)
@@ -129,9 +132,9 @@ def Tire(g):
     rad = g.v("LENGTH", g.xyz(0.0, y, z), out=1)
     ring = g.noise(1.0, 2.0, vec=g.xyz(g.mul(rad, 700.0), g.mul(x, 500.0), 0.0))
     blot = g.noise(16.0, 5.0, 0.65)
-    tone = g.mul(g.lerp(0.0135, 0.0088, side), g.lerp(0.75, 1.3, blot))
+    tone = g.mul(g.lerp(0.0110, 0.0072, side), g.lerp(0.75, 1.3, blot))
     col = g.v("SCALE", (1.0, 0.985, 0.965), scale=tone)
-    rough = g.add(g.lerp(0.80, 0.53, side), g.add(g.mul(g.sub(blot, 0.5), 0.16),
+    rough = g.add(g.lerp(0.82, 0.60, side), g.add(g.mul(g.sub(blot, 0.5), 0.16),
                                                     g.mul(g.sub(ring, 0.5), g.mul(side, 0.12))))
     return bsdf(g, col, rough, normal=g.grain(950.0, 0.30, (0.7, 4.0), 3.0), porosity=0.8,
                 Sheen_Weight=0.02, Sheen_Roughness=0.45, Specular_IOR_Level=0.36)
@@ -211,7 +214,7 @@ def PlateBlack(g):
 
 @material((0.6, 0.61, 0.62), 0.9, 0.3)
 def PlateSilver(g):
-    return bsdf(g, (0.62, 0.63, 0.645), g.vary(0.30, 0.04, 30.0), metallic=1.0, normal=g.grain(1500.0, 0.05, (0.5, 3.0)))
+    return bsdf(g, (0.74, 0.75, 0.765), g.vary(0.36, 0.04, 30.0), metallic=0.35, normal=g.grain(1500.0, 0.05, (0.5, 3.0)))
 
 
 @material((0.7, 0.7, 0.7), 1.0, 0.06)
@@ -258,7 +261,7 @@ def _glass(g, front, back, f_scale=1.0, inner=0.0, rough=0.0):
     """
     backf = g.geo.outputs["Backfacing"]
     fr = g.mul(g.add(0.042, g.mul(0.958, g.m("POWER", g.one_minus(g.facing), 5.0))), f_scale)
-    fr = g.mul(fr, g.lerp(1.0, 0.45, backf), clamp=True)
+    fr = g.mul(fr, g.lerp(1.0, 0.30, backf), clamp=True)
     # Tint deepens at grazing angles because the path through the pane is longer.
     tint = g.mix(front, back, backf)
     deep = g.node("Gamma", {0: tint, 1: g.m("DIVIDE", 1.0, g.m("MAXIMUM", g.facing, 0.55))})
@@ -284,7 +287,7 @@ def _glass(g, front, back, f_scale=1.0, inner=0.0, rough=0.0):
 
 @material((0.03, 0.035, 0.04), 0.0, 0.02)
 def GlassTint(g):
-    return _glass(g, (0.275, 0.290, 0.298), (0.70, 0.715, 0.725), inner=0.32)
+    return _glass(g, (0.36, 0.377, 0.386), (0.70, 0.715, 0.725), inner=0.12)
 
 
 @material((0.6, 0.62, 0.62), 0.0, 0.02)

@@ -7,8 +7,8 @@ PAINT = [[0.7791, 3.2046, 0.1661], [0.7739, 3.2121, 0.194], [0.7643, 3.2267, 0.2
          [0.7337, 3.2543, 0.3682], [0.7158, 3.2607, 0.4045], [0.6938, 3.2759, 0.4257], [0.6664, 3.3035, 0.4289], [0.6277, 3.3298, 0.4254],
          [0.5771, 3.3471, 0.4227], [0.5259, 3.3671, 0.4151], [0.4775, 3.3924, 0.4025], [0.45, 3.405, 0.396], [0.3, 3.455, 0.378],
          [0.15, 3.475, 0.372], [0, 3.48, 0.37]]
-OPENING = [(0, .3375), (.25, .3355), (.40, .3325, .02), (.482, .322, .035), (.505, .285), (.5145, .235), (.5165, .199, .02), (.500, .174, .03),
-           (.44, .1615, .04), (.25, .159), (0, .160)]
+OPENING = [(0, .3375), (.25, .3355), (.40, .3325, .02), (.482, .322, .035), (.505, .285), (.5135, .235), (.5150, .199, .02), (.500, .1725, .03),
+           (.44, .1595, .04), (.25, .1555), (0, .1555)]
 
 
 def build(ctx, itf, out):
@@ -30,7 +30,11 @@ def build(ctx, itf, out):
         return np.interp(np.abs(x), gx, gy)
 
     lip = A.interp([.140, .150, .158, .164, .172, .181, .192, .205, .25, .30, .333, .346, .356, .366, .374, .43],
-                   [.004, .008, .013, .017, .0165, .006, -.012, -.022, -.022, -.006, .009, .0125, .0125, .008, .000, -.004])
+                   [.002, .004, .008, .0105, .0095, .000, -.014, -.022, -.022, -.008, .0015, .0040, .0045, .003, .000, -.004])
+
+    # beside the intake the face is a hollow channel standing on a forward-swept ledge (nose outline of direct_side)
+    lipo = A.interp([.140, .150, .159, .166, .175, .187, .200, .216, .240, .270, .314, .338, .348, .357, .366, .374, .43],
+                    [.002, .005, .0085, .0080, .0010, -.0130, -.0255, -.0325, -.0310, -.0230, -.0110, .0000, .0040, .0050, .0035, .000, -.004])
 
     zo = np.argsort(edge[:14, 2])
     ez, exx = edge[:14, 2][zo], edge[:14, 0][zo]
@@ -41,13 +45,14 @@ def build(ctx, itf, out):
         x = np.abs(x)
         floor = A.smoothstep(.172, .285, z)
         roof = 1 - .8 * A.smoothstep(.335, .41, z)
-        return -(.030 * A.smoothstep(.49, .72, x)) * floor * roof
+        return -(.030 * A.smoothstep(.55, .71, x)) * floor * roof
 
     def surf(U):
         x, z = U[:, 0], U[:, 1]
-        fade = 1 - .92 * A.smoothstep(.34, .60, np.abs(x))
+        w = A.smoothstep(.28, .53, np.abs(x))
+        fade = 1 - A.smoothstep(.55, .71, np.abs(x))
         drl = -.032 * A.smoothstep(.380, .412, z) * A.smoothstep(.36, .56, np.abs(x))      # tuck behind the light bar
-        return np.column_stack([x, plan(x) + lip(z) * fade + scoop(x, z) + drl, z])
+        return np.column_stack([x, plan(x) + (lip(z) * (1 - w) + lipo(z) * w) * fade - .009 * A.smoothstep(.10, .34, np.abs(x)) * (1 - A.smoothstep(.55, .70, np.abs(x))) * (1 - A.smoothstep(.335, .372, z)) * (1 + 1.2 * (1 - A.smoothstep(.165, .235, z))) + scoop(x, z) + drl, z])
 
     # outline in the front projection, a shut-line gap inside the painted edge
     zbot = A.interp([0, .22, .39, .50, .61, .69, .775], [.1485, .1485, .1495, .1545, .1615, .1655, .1665])
@@ -110,31 +115,38 @@ def build(ctx, itf, out):
     out["P992_Aero_SidebladeSlot"] = A.mesh_obj(ctx, "P992_Aero_SidebladeSlot", V, F, "PlasticBlack", sharp=50)
 
     # intake duct walls behind the opening
-    base = surf(hole)
+    e = 4e-4
+    N = np.cross(surf(hole + [e, 0]) - surf(hole - [e, 0]), surf(hole + [0, e]) - surf(hole - [0, e]))
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    base = surf(hole) - N * .0150 * np.sign(N[:, 1:2])                     # starts exactly on the back of the rolled edge
+    lo, up = lambda x: .1790 + .015 * (np.abs(x) / .45)**2, lambda x: .3345 - .003 * (np.abs(x) / .45)**4
     rows = []
-    for d, k in ((.007, 1.0), (.022, .997), (.045, .990), (.10, .970), (.16, .955)):
+    for d, k in ((0, 1.0), (.004, 1.0), (.012, .999), (.022, .997), (.034, .994), (.046, .990), (.10, .970), (.16, .955)):
         q = base.copy()
         q[:, 0] *= k
         q[:, 2] = .249 + (q[:, 2] - .249) * k
         q[:, 1] -= d
+        low = A.smoothstep(.21, .165, hole[:, 1])                           # floor ramps up from the lip to the foot of the mesh
+        q[:, 2] += low * (lo(np.clip(q[:, 0], -.46, .46)) - .0015 - q[:, 2]) * float(A.smoothstep(0, .046, d))
         rows.append(q)
     V, F = A.ring_wall(rows)
+    k = len(hole)
+    lit = [0 if (f[0] // k < 5 and hole[f[0] % k, 1] < .20) else 1 for f in F]
     n = "P992_Aero_FrontIntakeDuct"
-    out[n] = A.mesh_obj(ctx, n, V, F, "PlasticBlack", sharp=60)
+    out[n] = A.mesh_obj(ctx, n, V, F, ["TrimBlack", "PlasticBlack"], sharp=60, face_mats=lit)
     # honeycomb on a plane following the bumper curve
-    mesh_y = lambda x: plan(x * .93) - .034
-    lo, up = lambda x: .1655 + .012 * (np.abs(x) / .45)**4, lambda x: .3335 - .010 * (np.abs(x) / .45)**4
-    clip = lambda C: (np.abs(C[:, 0]) < .449) & (C[:, 1] > lo(C[:, 0]) - .002) & (C[:, 1] < up(C[:, 0]) + .002)
+    mesh_y = lambda x: plan(x * .93) - .034 - .034 * (np.abs(x) / .45)**4
+    clip = lambda C: (np.abs(C[:, 0]) < .449) & (C[:, 1] > lo(C[:, 0]) - .004) & (C[:, 1] < up(C[:, 0]) + .005)
     X, F = A.honeycomb(lambda U: np.column_stack([U[:, 0], mesh_y(U[:, 0]) + .10 * (.25 - U[:, 1]), U[:, 1]]),
-                       (-.449, .160, .449, .336), clip, .0078, .0014, (0, -.0035, 0))
+                       (-.449, .160, .449, .336), clip, .0084, .0019, (0, -.0045, 0))
     out["P992_Aero_FrontMesh"] = A.mesh_obj(ctx, "P992_Aero_FrontMesh", X, F, "MeshGrille", sharp=30, weighted=False)
     # slim mesh stiffeners, outer posts and a dark core
     parts = []
     for x0 in (-.154, .154):
-        parts.append(A.tube([(x0 * (1 + .02 * (z - .25) / .08), mesh_y(np.array([x0]))[0] + .10 * (.25 - z) + .0015, z) for z in np.linspace(.166, .335, 8)], .0014, 8))
+        parts.append(A.tube([(x0 * (1 + .02 * (z - .25) / .08), mesh_y(np.array([x0]))[0] + .10 * (.25 - z) + .0015, z) for z in np.linspace(.181, .335, 8)], .0018, 8))
     posts = []
     for s in (-1, 1):
-        o1 = A.rounded([(.168, 0, .0), (.332, 0, .0), (.332, .016, .004), (.168, .016, .004)], .006)
+        o1 = A.rounded([(.186, 0, .0), (.332, 0, .0), (.332, .013, .004), (.188, .013, .004)], .006)
         posts.append(A.panel(o1, lambda U, s=s: np.column_stack([s * (.4495 + U[:, 1]), mesh_y(.45 + U[:, 1]) + .012 + .10 * (.25 - U[:, 0]), U[:, 0]]), t=.004, grid=.01))
     V, F, _ = A.join_parts([(a, b, 0) for a, b in parts])
     out["P992_Aero_FrontMeshRibs"] = A.mesh_obj(ctx, "P992_Aero_FrontMeshRibs", V, F, "MeshGrille")
@@ -144,7 +156,7 @@ def build(ctx, itf, out):
     out["P992_Aero_FrontIntakeCore"] = A.mesh_obj(ctx, "P992_Aero_FrontIntakeCore", V, F, "UnderbodyBlack", weighted=False)
 
     # splitter: plan path of the lip edge, offset inward along its normal
-    c = float(plan(0)) + .040
+    c = 3.4980
     key = np.array([(0, c, .1500), (.15, c - .006, .1500), (.30, c - .030, .1497), (.43, c - .078, .1495), (.55, c - .142, .1500), (.66, c - .208, .1512),
                     (.75, c - .276, .1530), (.832, c - .352, .1545), (.893, c - .445, .1575), (.928, c - .545, .1615), (.940, c - .640, .1635), (.9435, 2.843, .1635)])
     half = A.spline(key, 130)

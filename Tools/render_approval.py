@@ -1,7 +1,7 @@
 """Approval pictures of the car (owner: w07).
 
     Tools/bl heavy Tools/render_approval.py -- [--shots rear34,side,front34,pursuit,rear] [--size 2560x1664]
-             [--samples 256] [--threshold 0.02] [--env studio|overcast] [--parts ...] [--quality final] [--out DIR] [--force]
+             [--samples 96] [--threshold 0.04] [--env studio|overcast] [--parts ...] [--quality final] [--out DIR] [--force]
 Resumable: a finished picture is skipped when its settings and every Vehicle/Tools source it depends on are unchanged;
 each picture is written to a temporary name first, so an interrupted render is never mistaken for a finished one.
 Previews (<= 960 px, <= 32 samples) may use the light lock. Writes <shot>.png and <shot>.json (settings, seconds).
@@ -36,8 +36,8 @@ def main():
     ap = argparse.ArgumentParser(prog="render_approval.py")
     ap.add_argument("--shots", default="rear34,side,front34,pursuit,rear")
     ap.add_argument("--size", default="2560x1664")
-    ap.add_argument("--samples", type=int, default=256)
-    ap.add_argument("--threshold", type=float, default=0.02)
+    ap.add_argument("--samples", type=int, default=96)
+    ap.add_argument("--threshold", type=float, default=0.04)
     ap.add_argument("--env", choices=("studio", "overcast"), default="studio")
     ap.add_argument("--parts", default=",".join(common.PARTS))
     ap.add_argument("--quality", default="final")

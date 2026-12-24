@@ -8,11 +8,20 @@ import numpy as np
 import aero_util as A
 
 XS = 0.315                      # support centre plane
+LIFT = 0.029                    # stations below were read 29 mm low; heights triangulated again from the joint camera solve
 HINGE = (0.0, -0.902, 1.262)    # upper blade pivot line (runs along X through both supports)
 ACT_ANGLE = 0.0
 
 # end plate lateral position as a function of height: vertical below, rolling inwards to the top edge
 _epx = A.interp([1.08, 1.12, 1.16, 1.20, 1.235, 1.262, 1.285], [0.8385, 0.8345, 0.8290, 0.8225, 0.8145, 0.8050, 0.7930])
+
+
+def lifted(V, top=0.003):
+    """Raise the wing to its true height: feet stay on the lid, everything above the necks' bend moves up rigidly."""
+    V = np.array(V, float)
+    z = V[:, 2]
+    V[:, 2] = z + LIFT * A.smoothstep(0.945, 1.105, z) + top * A.smoothstep(1.20, 1.285, z)
+    return V
 
 
 def plate_x(y, z):
@@ -76,7 +85,7 @@ def warp(P):
 
 
 NECK_TOP = [(-0.348, 0.905), (-0.358, 0.925), (-0.391, 0.985), (-0.425, 1.060), (-0.458, 1.127), (-0.490, 1.188), (-0.511, 1.221),
-            (-0.528, 1.241), (-0.548, 1.2555), (-0.573, 1.2655), (-0.610, 1.2735), (-0.660, 1.2805), (-0.720, 1.2865),
+            (-0.528, 1.2375), (-0.548, 1.2505), (-0.573, 1.2605), (-0.610, 1.2695), (-0.660, 1.2780), (-0.720, 1.2865),
             (-0.780, 1.2895), (-0.822, 1.2900), (-0.880, 1.2845), (-0.950, 1.2765)]
 NECK_BOT = [(-0.930, 1.2545), (-0.868, 1.2520), (-0.800, 1.2440), (-0.770, 1.2360)]
 LEG = [(-0.7545, 1.222), (-0.7475, 1.201), (-0.7355, 1.1965), (-0.7235, 1.200), (-0.7150, 1.218), (-0.7020, 1.2275), (-0.690, 1.2300)]
@@ -101,7 +110,7 @@ def yz(x0, dy=0.0):
     return f
 
 
-def support(ctx, side, out, sx):
+def support(ctx, side, out, sx, skin):
     """One swan neck, built at +XS and mirrored for the left."""
     parts = []
     xo = XS
@@ -125,17 +134,24 @@ def support(ctx, side, out, sx):
     br = [(-0.505, 1.105), (-0.560, 1.133), (-0.5685, 1.108, .02), (-0.584, 1.020), (-0.597, 0.930), (-0.605, 0.862), (-0.470, 0.905),
           (-0.500, 1.000)]
     br = warp(br)
-    hole = [(-0.533, 1.062, .0045), (-0.5405, 1.005), (-0.5465, 0.9275, .006), (-0.4895, 0.9475, .006)]
+    hole = [(-0.529, 1.055, .0045), (-0.5365, 1.005), (-0.5420, 0.9440, .006), (-0.4880, 0.9630, .006)]
     hole = warp(hole)
     parts.append(A.solid(A.rounded(br, .006), yz(xo), [(.004, .0078), (.0014, .0066), (0, .0040), (0, -.0040), (.0014, -.0066), (.004, -.0078)],
                          holes=[A.rounded(hole, .005)], grid=.012))
     # foot flange: thin plate lying on the lid
     def foot(U):
         y = U[:, 1]
-        return np.column_stack([U[:, 0], y, 0.952 + (y + 0.437) * 0.438 + 0.002])
-    fo = A.rounded([(xo - .030, -0.655, .012), (xo + .030, -0.655, .012), (xo + .034, -0.395, .014), (xo - .034, -0.395, .014)], .006)
+        return np.column_stack([U[:, 0], y, lid(y) + tilt * (U[:, 0] - xo) + 0.0012])
+    ys = np.linspace(-0.70, -0.34, 19)
+    base = 0.9767 + (ys + 0.4771) * 0.346
+    q = np.array([[skin.hit((xo + d, y, 1.12), (0, 0, -1), (xo + d, y, z), tol=.035)[2] for d in (-.02, 0, .02)] for y, z in zip(ys, base)])
+    lid = np.poly1d(np.polyfit(ys, q[:, 1], 3))
+    tilt = float(np.median((q[:, 2] - q[:, 0]) / .04))
+    fo = A.rounded([(xo - .024, -0.684, .012), (xo + .024, -0.684, .012), (xo + .034, -0.640, .02), (xo + .034, -0.430, .04), (xo + .010, -0.345, .008), (xo - .010, -0.345, .008), (xo - .034, -0.430, .04), (xo - .034, -0.640, .02)], .006)
     parts.append(A.panel(fo, foot, t=.005, r=.0018, grid=.02))
-    V, F, M = A.join_parts([(v, f, 0) for v, f, *_ in parts])
+    flange = parts.pop()
+    slim = lambda v: np.column_stack([xo + (v[:, 0] - xo) * (1 - .30 * A.smoothstep(-.66, -.80, v[:, 1])), v[:, 1:]])      # the hook narrows aft
+    V, F, M = A.join_parts([(lifted(slim(np.asarray(v))), f, 0) for v, f, *_ in parts] + [(flange[0], flange[1], 0)])
     if sx < 0:
         V, F, _ = A.mirror((V, F, 0))
     n = f"P992_Aero_WingSupport_{side}"
@@ -146,7 +162,7 @@ def support(ctx, side, out, sx):
     ax = (1, 0, 0)
     for y, z in warp([(-0.902, 1.262), (-0.782, 1.2500), (-0.590, 1.225), (-0.672, 1.2560)]):
         for s in (1, -1):
-            hw.append(A.bolt((xo + s * .0188, y, z), (s, 0, 0), r=.0072, h=.0028))
+            hw.append(A.bolt((xo + s * (.0188 if y > -.7 else .0135), y, z), (s, 0, 0), r=.0072, h=.0028))
     for y, z in warp([(-0.470, 1.100), (-0.425, 0.990), (-0.500, 1.110)]):
         hw.append(A.bolt((xo - .0186, y, z), (-1, 0, 0), r=.0048, h=.0022))
     # forked aluminium feet carrying the main plane
@@ -175,7 +191,7 @@ def support(ctx, side, out, sx):
             hw.append(A.bolt(q + side_v * .0118 * t + np.array([s * .0085, 0, 0]) - d * .0, d, r=.0034, h=.0026, n=20))
         hw.append(A.bolt(eye + np.array([s * .0055, 0, 0]), (s, 0, 0), r=.0060, h=.0026))
     for coll, nm, mat in ((lugs, "WingLugs", "CarbonMatte"), (hw, "WingFasteners", "BoltMetal"), (act, "WingActuator", "CaliperBlack"), (rod, "WingActuatorRod", "Chrome")):
-        P = [(v, f, 0) for v, f, *_ in coll]
+        P = [(lifted(v, 0), f, 0) for v, f, *_ in coll]
         V, F, _ = A.join_parts(P)
         if sx < 0:
             V, F, _ = A.mirror((V, F, 0))
@@ -185,11 +201,14 @@ def support(ctx, side, out, sx):
 
 def build(ctx, itf, out):
     hi = ctx.quality == "final"
+    skin = A.Skin(ctx)
     V, F = span(main_section, 0.826, 97 if hi else 61)
+    V = lifted(V, 0)
     out["P992_Aero_WingMain"] = A.mesh_obj(ctx, "P992_Aero_WingMain", V, F, "Carbon", sharp=50)
-    hinge = A.empty(ctx, "P992_WingHinge", HINGE)
+    hinge = A.empty(ctx, "P992_WingHinge", (HINGE[0], HINGE[1], HINGE[2] + LIFT))
     out["P992_WingHinge"] = hinge
     V, F = span(blade_section, 0.812, 97 if hi else 61)
+    V = lifted(V, 0)
     ob = A.mesh_obj(ctx, "P992_Aero_WingBlade", V, F, "Carbon", sharp=50)
     out[ob.name] = A.reparent(ob, hinge)
 
@@ -197,17 +216,18 @@ def build(ctx, itf, out):
     rim = [(.0062, .0050), (.0036, .0047), (.0016, .0038), (.0004, .0022), (0, 0), (.0004, -.0022), (.0016, -.0038), (.0036, -.0047), (.0062, -.0050)]
     v, f, m = A.solid(ep, lambda U: np.column_stack([plate_x(U[:, 0], U[:, 1]), U[:, 0], U[:, 1]]), rim, grid=.012)
     for s, side in ((1, "R"), (-1, "L")):
+        v = v if s < 0 else lifted(v)
         V, F, _ = (v, f, 0) if s > 0 else A.mirror((v, f, 0))
         n = f"P992_Aero_WingEndplate_{side}"
         out[n] = A.mesh_obj(ctx, n, V, F, "CarbonMatte", sharp=50)
-        support(ctx, side, out, s)
+        support(ctx, side, out, s, skin)
         # blade-side parts of the linkage, all moving with the hinge
         lug, pin = [], []
         zt = 1.2130
         pr = A.rounded([(-0.9145, 1.268, .011), (-0.927, zt - .004, .004), (-0.880, zt - .008, .004), (-0.8895, 1.268, .011)], .003)
         for q in (1, -1):
-            lug.append(A.panel(pr, yz(s * XS + q * .0235), t=.0060, r=.0020, grid=.008))
-            pin.append(A.bolt((s * XS + q * .0268, HINGE[1], HINGE[2]), (q, 0, 0), r=.0085, h=.0030))
+            lug.append(A.panel(pr, yz(s * XS + q * .0172), t=.0060, r=.0020, grid=.008))
+            pin.append(A.bolt((s * XS + q * .0205, HINGE[1], HINGE[2]), (q, 0, 0), r=.0085, h=.0030))
         # drive lever: from the actuator eye to the leading part of the blade
         lev = A.rounded([(-0.7560, 1.2080, .009), (-0.7580, 1.1890, .009), (-0.7770, 1.1900, .009), (-0.8000, 1.1985, .006), (-0.8250, 1.2045, .003), (-0.8230, 1.2100, .003), (-0.7860, 1.2180, .010)], .003)
         lug.append(A.panel(lev, yz(s * (XS - .034)), t=.0060, r=.0020, grid=.008))
@@ -216,7 +236,7 @@ def build(ctx, itf, out):
         o = np.argsort(P[:, 0])
         lug.append(A.panel(base, lambda U, P=P, o=o: np.column_stack([U[:, 0], U[:, 1], np.interp(U[:, 1], P[o, 0], P[o, 1]) + .0010]), t=.0032, r=.0014, grid=.012))
         for coll, nm, mat in ((lug, "WingBladeLugs", "TrimBlack"), (pin, "WingBladePins", "BoltMetal")):
-            V, F, _ = A.join_parts([(a, b, 0) for a, b, *_ in coll])
+            V, F, _ = A.join_parts([(lifted(a, 0), b, 0) for a, b, *_ in coll])
             n = f"P992_Aero_{nm}_{side}"
             out[n] = A.reparent(A.mesh_obj(ctx, n, V, F, mat, sharp=32), hinge)
     hinge["travel_rad"] = math.radians(-34)   # DRS open; positive rotation about X closes further

@@ -1,12 +1,12 @@
 """Project 992 premium studio, overcast exterior and render settings (owner: w07).
 
     import studio
-    studio.setup("studio", cam_obj, size=(2560, 1664), samples=512)   # or "overcast"
+    studio.setup("studio", cam_obj, size=(2560, 1664), samples=96)   # or "overcast"
     cam = studio.photo_camera("3-4tel_Heck", width=960)               # solved camera from Shared/ref_cameras.json
     cam = studio.camera("name", pos, target, lens_mm)
 
 "studio" is a cove wall behind the car seen from the camera, a diagonal pool of light on it, a long overhead
-softbox, two side strips, black flags and a dark satin floor. Everything is oriented to the camera azimuth, so
+softbox, two side strips and a dark satin floor. Everything is oriented to the camera azimuth, so
 each view gets the same controlled highlights. Units metres; the car follows Shared/CONTRACT.md.
 """
 import json, math, os
@@ -140,6 +140,24 @@ def softbox(name, centre, aim, sx, sy, strength, color=(1, 1, 1), edge=0.18, cam
     return ob
 
 
+def _using(material):
+    return [o for o in bpy.data.objects if o.type == "MESH" and any(m and m.name == material for m in o.data.materials)]
+
+
+def _exclude(lights, name, objects, state="EXCLUDE"):
+    """Light linking: these lights neither light nor reflect in the given objects (INCLUDE: only in them)."""
+    old = bpy.data.collections.get(name)
+    if old:
+        bpy.data.collections.remove(old)
+    col = bpy.data.collections.new(name)
+    for o in objects:
+        col.objects.link(o)
+    for lk in col.collection_objects:
+        lk.light_linking.link_state = state
+    for li in lights:
+        li.light_linking.receiver_collection = col
+
+
 def _floor_material(kind):
     m, t = _nodes("Studio_Floor" if kind == "studio" else "Asphalt")
     tc, p, out = _node(t, "TexCoord"), _node(t, "BsdfPrincipled"), _node(t, "OutputMaterial")
@@ -156,10 +174,25 @@ def _floor_material(kind):
         return r.outputs[0]
 
     bump = _node(t, "Bump")
-    if kind == "studio":  # sealed concrete: broad cloudy wear, fine trowel texture
-        col, ro, big, fine = (0.030, 0.034), (0.17, 0.30), noise(1.6, 8), noise(26, 4)
-        t.links.new(fine, bump.inputs["Height"])
-        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.10, 0.0012
+    if kind == "studio":
+        # Smooth dark satin. The gloss lobe has its own weak Fresnel curve, so a low camera sees a soft reflection
+        # instead of the lit wall smeared over the whole floor.
+        t.nodes.remove(p)
+        cloud = noise(0.55, 2)
+        lw = _node(t, "LayerWeight", Blend=0.5)
+        f = _node(t, "Math")
+        f.operation, f.inputs[1].default_value = "POWER", 4.0
+        t.links.new(lw.outputs["Facing"], f.inputs[0])
+        d = _node(t, "BsdfDiffuse", Color=(0.013, 0.0133, 0.014, 1))
+        gl = _node(t, "BsdfAnisotropic", Color=(1, 1, 1, 1))
+        t.links.new(remap(cloud, 0.23, 0.27), gl.inputs["Roughness"])
+        mx = _node(t, "MixShader")
+        t.links.new(remap(f.outputs[0], 0.025, 0.20, 0.0, 1.0), mx.inputs[0])
+        t.links.new(d.outputs[0], mx.inputs[1])
+        t.links.new(gl.outputs[0], mx.inputs[2])
+        mx.name = "Floor"
+        t.links.new(mx.outputs[0], out.inputs[0])
+        return m
     else:
         col, ro, big, fine = (0.018, 0.055), (0.55, 0.85), noise(110, 3), noise(190, 2)
         t.links.new(fine, bump.inputs["Height"])
@@ -184,7 +217,7 @@ def _studio(cam):
         return CENTRE + side * r + view * f + Vector((0, 0, z))
 
     # one-piece cove: floor sweeps up into the wall so there is no hard horizon
-    prof, rad, back = [(-30, 0)], 2.2, 9.0
+    prof, rad, back = [(-30, 0)], 1.4, 9.0
     prof += [(back - rad + rad * math.sin(a), rad - rad * math.cos(a)) for a in [i / 24 * math.pi / 2 for i in range(25)]]
     prof += [(back, 14)]
     verts = [at(x, f, z) for f, z in prof for x in (-40, 40)]
@@ -193,10 +226,10 @@ def _studio(cam):
     # floor and wall blend across the cove through height
     fm = cove.data.materials[0].node_tree
     mix, geo, sep, mr = _node(fm, "MixShader"), _node(fm, "NewGeometry"), _node(fm, "SeparateXYZ"), _node(fm, "MapRange")
-    fl = next(n for n in fm.nodes if n.type == "BSDF_PRINCIPLED")
-    w2 = _node(fm, "BsdfPrincipled", **{"Base Color": (0.30, 0.31, 0.325, 1), "Roughness": 0.85})
+    fl = fm.nodes["Floor"]
+    w2 = _node(fm, "BsdfPrincipled", **{"Base Color": (0.17, 0.175, 0.183, 1), "Roughness": 0.85})
     mr.interpolation_type = "SMOOTHSTEP"
-    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.0, 0.9
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.0, 0.16
     fm.links.new(geo.outputs["Position"], sep.inputs[0])
     fm.links.new(sep.outputs["Z"], mr.inputs[0])
     fm.links.new(mr.outputs[0], mix.inputs[0])
@@ -204,21 +237,36 @@ def _studio(cam):
     fm.links.new(w2.outputs[0], mix.inputs[2])
     fm.links.new(mix.outputs[0], next(n for n in fm.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
 
-    cool, warm = (0.93, 0.97, 1.0), (1.0, 0.975, 0.94)
-    softbox("Key_Overhead", at(-0.5, 0.3, 4.2), at(0, 0.1, 0), 2.8, 6.6, 9.0, cool, 0.35, long=(0, 1, 0))
-    softbox("Strip_Left", at(-5.2, -1.6, 1.9), at(0, 0, 0.7), 1.1, 5.2, 9.0, warm, 0.25)
-    softbox("Strip_Right", at(5.6, 0.8, 2.1), at(0, 0, 0.7), 1.0, 5.0, 5.0, cool, 0.25)
-    # broad silk behind the camera: a clean bright band along the flank with a graded lower edge
-    softbox("Silk_Camera", at(-0.8, -10.5, 3.0), at(0, 0, 0.6), 3.6, 11.0, 6.0, (1, 1, 1), 0.45)
-    # black flags give the flanks a dark edge between the strips and the wall
-    blk, bt = _nodes("Flag")
-    bt.links.new(_node(bt, "BsdfDiffuse", Color=(0.004, 0.004, 0.004, 1)).outputs[0], _node(bt, "OutputMaterial").inputs[0])
-    for s in (-1, 1):
-        a = [at(s * 7.5, -5, 0.0), at(s * 7.5, 3, 0.0), at(s * 7.5, 3, 3.2), at(s * 7.5, -5, 3.2)]
-        _mesh(f"Flag_{'L' if s < 0 else 'R'}", a, [(0, 1, 2, 3)], blk).visible_camera = False
+    cool, warm = (0.93, 0.97, 1.0), (1.0, 0.98, 0.95)
+    # Large sources at low radiance light the paint; glass and carbon mirror only a soft trace of them.
+    key = softbox("Key_Silk", at(-4.6, -6.6, 5.2), at(0, 0, 0.6), 5.0, 9.0, 9.2, (1, 1, 1), 0.40)
+    softbox("Fill_Low", at(3.8, -8.5, 1.5), at(0, 0, 0.4), 2.6, 7.0, 8.0, cool, 0.45)
+    top = softbox("Top_Silk", at(-0.3, 3.4, 5.4), at(0, 0.6, 0), 3.0, 8.5, 2.2, cool, 0.45)
+    # narrow strips draw the long highlight lines along shoulders, roof rail and hips
+    line = softbox("Line_Near", at(-1.6, -3.6, 3.9), at(0, 0, 0.8), 0.24, 8.5, 26.0, (1, 1, 1), 0.30)
+    rim = [softbox("Rim_Left", at(-5.6, 3.2, 2.6), at(0, 0, 0.8), 0.7, 5.0, 6.0, warm, 0.30),
+           softbox("Rim_Right", at(5.8, 2.6, 2.6), at(0, 0, 0.8), 0.7, 5.0, 5.0, cool, 0.30)]
+    # Flagged off as on a real set: panes would show these panels as solid silver patches, the floor as stray glows.
+    panes = _using("GlassTint")
+    _exclude([top], "Studio_NoTop", panes)
+    _exclude([line], "Studio_NoLine", _using("GlassLamp"))
+    # the rear lamp covers are angled to mirror the whole key, which would hide the red strip behind white glare
+    _exclude([key], "Studio_NoKey", [o for o in _using("GlassLamp") if o.name.startswith("P992_Lights_LensC")])
+    # one dim, heavily feathered silk that only the panes see: a soft partial reflection
+    pane = softbox("Pane_Silk", at(1.2, 0.2, 5.4), at(0, 0.2, 0), 5.0, 6.0, 1.3, cool, 0.50)
+    _exclude([pane], "Studio_PaneOnly", panes, "INCLUDE")
+    # low cabin fill keeps seats, cage and driver faintly readable through the dark tint
+    li = bpy.data.lights.new("Cabin_Fill", "AREA")
+    li.energy, li.shape, li.size, li.size_y = 5.0, "RECTANGLE", 0.7, 0.9
+    ob = _link(bpy.data.objects.new("Cabin_Fill", li))
+    ob.location, ob.visible_camera, ob.visible_glossy = (0, 0.95, 1.19), False, False
+    strip = bpy.data.materials.get("P992_Lamp_Line")
+    if strip and "Level" in strip.node_tree.nodes:      # below the point where AgX bleaches red to orange
+        strip.node_tree.nodes["Level"].outputs[0].default_value = 0.40
+    _exclude(rim, "Studio_NoRim", panes + _using("GlassLamp") + [cove])
     # diagonal pool of light on the wall, as in the factory studio pictures
-    for nm, pos, aim, power, size, blend in (("Wall_Pool", at(-7, 1.5, 7.5), at(-2.2, 9, 1.8), 17000, 54, 0.32),
-                                             ("Wall_Low", at(5, 4.5, 0.6), at(3.5, 9, 0.8), 500, 110, 1.0)):
+    for nm, pos, aim, power, size, blend in (("Wall_Pool", at(-8, 0.5, 7.0), at(-3.0, 9, 0.9), 9500, 50, 0.95),
+                                             ("Wall_Low", at(5, 4.5, 0.6), at(3.5, 9, 0.8), 90, 110, 1.0)):
         li = bpy.data.lights.new(nm, "SPOT")
         li.energy, li.spot_size, li.spot_blend, li.shadow_soft_size = power, math.radians(size), blend, 0.35
         ob = _link(bpy.data.objects.new(nm, li))
@@ -261,17 +309,17 @@ def _overcast(cam):
 
 
 # ---------------------------------------------------------------- render settings
-def render_settings(size=None, samples=256, threshold=0.02, exposure=0.3, transparent=False, look="AgX - Base Contrast"):
+def render_settings(size=None, samples=96, threshold=0.04, exposure=0.3, transparent=False, look="AgX - Medium High Contrast"):
     sc = bpy.context.scene
     r, c = sc.render, sc.cycles
     r.engine, c.device = "CYCLES", "CPU"
     if size:
         r.resolution_x, r.resolution_y = size
     r.resolution_percentage = 100
-    c.samples, c.use_adaptive_sampling, c.adaptive_threshold, c.adaptive_min_samples = samples, True, threshold, min(32, samples)
+    c.samples, c.use_adaptive_sampling, c.adaptive_threshold, c.adaptive_min_samples = samples, True, threshold, min(16, samples)
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
     c.denoising_input_passes, c.denoising_prefilter = "RGB_ALBEDO_NORMAL", "ACCURATE"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 16, 4, 8, 12, 24
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 6, 2, 4, 6, 16
     c.caustics_reflective = c.caustics_refractive = False
     c.sample_clamp_indirect, c.blur_glossy = 8.0, 0.4
     c.use_auto_tile, c.tile_size = True, 1024
@@ -280,7 +328,8 @@ def render_settings(size=None, samples=256, threshold=0.02, exposure=0.3, transp
     sc.view_settings.look = look
     sc.view_settings.exposure = exposure
     r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA" if transparent else "RGB"
-    r.image_settings.color_depth = "16"
+    r.image_settings.color_depth = "16"      # smooth wall gradients need more than 8 bits
+    r.dither_intensity = 1.0
     return sc
 
 
