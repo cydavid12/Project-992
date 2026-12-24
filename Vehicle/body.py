@@ -18,6 +18,11 @@ def _data():
 
 
 # ---------------------------------------------------------------- shape features
+def ridge(y):
+    """half width of the lid's fold line, outlet corner to screen corner (measured, fitted with a quadratic)"""
+    return np.polyval(np.polyfit([2.183, 2.29, 2.506, 2.615, 2.722, 2.931, 3.043], [0.554, 0.534, 0.494, 0.475, 0.454, 0.397, 0.361], 2), y)
+
+
 def make_displacement(C):
     fc = resample(C["fcrease"], .02); rc = np.asarray(C["rcrease"]); rc = resample(np.vstack([rc[:1] + [.02, .22, -.015], rc]), .02)
 
@@ -52,7 +57,7 @@ def make_displacement(C):
         # front lid: dished centre behind the nostrils, ridge running to the screen corners
         q = (y > 1.9) & (y < 3.05) & (z > .55) & (x < .62)
         if q.any():
-            xr = np.interp(y[q], [2.0, 2.3, 2.75, 3.05], [.545, .485, .405, .37])
+            xr = ridge(y[q])
             a = .011 * smooth01((y[q] - 2.12) / .28) * smooth01((3.02 - y[q]) / .35)
             a *= smooth01((xr - x[q]) / .030) * (1 - smooth01((xr - .05 - x[q]) / .26))
             D[q] -= a[:, None] * N[q]
@@ -71,7 +76,10 @@ def network(C):
     hr = c["hoodrear"][:34]
     ws = c["wside"]
     hr2 = np.vstack([hr, ws[-1:]])
-    hd = np.vstack([hood, hood[-1] + nrm(hood[-1] - hood[-3]) * .022])
+    # run the lid's side seam on until it meets the rear seam, wherever the measured line stops
+    e, dv = hood[-1], nrm(hood[-1] - hood[-6]); q = resample(hr2, .002)
+    w = (q - e)[:, :2]; ahead = w @ dv[:2]; k = np.argmin(np.abs(w[:, 0] * dv[1] - w[:, 1] * dv[0]) + 9. * (ahead < 0))
+    hd = np.vstack([hood, q[k], q[k] + dv * .004])
     top = c["wtop"].copy(); top[-1] = ws[0]
     roof = c["roofseam"].copy(); roof[0] = ws[0]; roof[-1] = c["rgtop"][-1]
     rg = c["rgside"].copy(); rg[0] = c["rgtop"][-1]
@@ -137,10 +145,15 @@ def panels(quality="draft", log=None):
     M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.2], rc[rc[:, 0] > .40]]), .05), .006 * fine)
     M.refine(lambda P: near(P, np.vstack([fc[fc[:, 1] > 1.2], rc[rc[:, 0] > .40]]), .011), .003 * fine)
     M.refine(lambda P: (P[:, 0] > .75) & (P[:, 1] > 2.14) & (P[:, 1] < 2.60) & (P[:, 2] > .64), .006 * fine)
+    M.refine(lambda P: (P[:, 1] > 2.05) & (P[:, 1] < 3.06) & (P[:, 2] > .55) & (np.abs(P[:, 0] - ridge(P[:, 1]) + .015) < .028), .005 * fine)
+    M.refine(lambda P: (P[:, 1] > .34) & (P[:, 1] < 1.5) & (P[:, 2] > 1.1) & (np.abs(P[:, 0] - .147) < .035), .007 * fine)
     disp = make_displacement({k: np.asarray(v) for k, v in C.items()})
     net = network(C); net2 = {}
     for k, (p, cl, w) in net.items():
-        i = np.array([np.argmin(np.sum((M.V - q) ** 2, 1)) for q in p])
+        for _ in range(2):   # cutting curves must lie on the surface: one that floats off it leaves gaps the panel leaks through
+            i = np.array([np.argmin(np.sum((M.V - q) ** 2, 1)) for q in np.c_[np.abs(p[:, 0]), p[:, 1:]]]); s = np.where(p[:, :1] < 0, -1., 1.)
+            q = p * np.c_[s, s * 0 + 1, s * 0 + 1]; h = np.sum((q - M.V[i]) * M.N[i], 1); h[(np.abs(h) > .04) | (np.abs(q[:, 0]) < 1e-9)] = 0
+            p = (q - h[:, None] * M.N[i]) * np.c_[s, s * 0 + 1, s * 0 + 1]
         net2[k] = (p + disp(np.c_[np.abs(p[:, 0]), p[:, 1:]], M.N[i]) * np.c_[np.sign(p[:, :1] + 1e-12), np.ones((len(p), 2))], cl, w)
     M.displace(disp)
     for k, (p, cl, w) in net2.items():
@@ -148,6 +161,10 @@ def panels(quality="draft", log=None):
         if log:
             log(k, len(M.F))
     P = M.pick(SEEDS)
+    for k in ("side", "rbumper", "fender", "bumper", "door"):   # an arch disc still joined to a panel is a cutting fault, not a shape
+        c = P[k].V[P[k].F].mean(1)
+        if any(((np.hypot(c[:, 1] - y, c[:, 2] - z) < .30) & (c[:, 0] > .6)).any() for y, z in ((-.003, .325), (2.450, .309))):
+            raise RuntimeError("wheel arch not cut free of " + k)
     if log:
         log("merged", M.merged, "rest", M.rest[:14])
     return P, net2, M
@@ -263,8 +280,10 @@ def ducktail(M, net, seam):
     k = smooth01((xs - seam + .05) / .05)[:, None, None]
     base[:, :, 1:] = fit * (1 - k) + base[:, :, 1:] * k
     b0 = base[0, :, 1:]
-    T = np.array([b0[0], (-.743, .8765), (-.804, .8868), (-.860, .8922), (-.897, .8925), (-.912, .8902), (-.9178, .8862), (-.9168, .8795),
-                  (-.910, .862), (-.901, .838), (-.8952, .818), (-.8948, .804), (-.8985, .790), b0[-1]])
+    lip = np.array([(-.743, .8765), (-.804, .8868), (-.860, .8922), (-.897, .8925), (-.912, .8902), (-.9178, .8862), (-.9168, .8795),
+                    (-.910, .862), (-.901, .838), (-.8952, .818), (-.8948, .804), (-.8985, .790)])
+    root = np.array([-.9012, .7780]); lip = lip + (b0[-1] - root) + smooth01((lip[:, 1:] - .80) / .08) * (np.array([-.958, .902]) - np.array([-.9178, .8862]) - b0[-1] + root)
+    T = np.vstack([b0[0], lip[lip[:, 0] < b0[0, 0] - .02], b0[-1]])
     T = relax(resample(np.c_[0 * T[:, :1], T], .0012), 22)[:, 1:]
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(T, axis=0), axis=1))]; s /= s[-1]
     # cluster rows round the lip
@@ -276,7 +295,7 @@ def ducktail(M, net, seam):
     for i in range(len(xs)):
         P[i] = np.stack([np.interp(q, sb, base[i, :, c]) for c in range(3)], 1)
     off = tgt - P[0, :, 1:]
-    bl = 1 - smooth01((xs - .30) / (seam - .302))
+    bl = 1 - smooth01((xs - .285) / (seam - .287))
     P[:, :, 1:] += bl[:, None, None] * off[None]
     g = grid(P)
     if g.N[:, 2].mean() < 0:
@@ -402,8 +421,8 @@ def parts(quality="draft"):
         return N * (k * d - .0015 * (1 - k))[:, None]
     lo.displace(saw); add("Louvre", lo, "PlasticBlack")
     # wheel arches and closing walls
-    add("Liner_F", liner(2.460, .313, .403, .900, .585, -25, 205), "UnderbodyBlack")
-    add("Liner_R", liner(0, .306, .414, .915, .545, -25, 205), "UnderbodyBlack")
+    add("Liner_F", liner(2.450, .309, .403, .900, .585, -25, 205), "UnderbodyBlack")
+    add("Liner_R", liner(-.003, .325, .421, .915, .545, -25, 205), "UnderbodyBlack")
     add("Wall_FR", curtain(net["fend_rear"][0], (-.30, 0, 0)), "UnderbodyBlack")
     add("Wall_FF", curtain(net["bumper_arch"][0], (-.28, 0, 0)), "UnderbodyBlack")
     add("Wall_RR", curtain(net["rtips"][0], (-.26, 0, 0)), "UnderbodyBlack")
