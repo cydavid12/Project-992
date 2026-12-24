@@ -24,10 +24,12 @@ def land(m):
     bump = b.inputs["Normal"].links[0].from_node; m.node_tree.links.new(nt.ramp(dist, 120, 1100, .85, .16), bump.inputs["Strength"])
 
 
-def road(m):
+def road(m, mouths=()):
     """Cleared winter road: grey salt film, darker tyre tracks, frozen slush by the edges and between the wheels. World-fixed, so it meets the leads."""
     b = _principled(m); nt = NT(m.node_tree); links = m.node_tree.links
     u = nt.m("ABSOLUTE", nt("ShaderNodeSeparateXYZ", 0, None, _0=nt("ShaderNodeUVMap", 0))); p = nt("ShaderNodeNewGeometry", 0); open_ = nt.sub(1.0, nt.attr("cover"))
+    for x, y, z in mouths:                                                # slush and wet tracks are carried some way under the roof and thin out
+        open_ = nt.m("MAXIMUM", open_, nt.ramp(nt("ShaderNodeVectorMath", 1, dict(operation="DISTANCE"), _0=p, _1=(x, y, z)), 3, 42, .85, 0))
     N = lambda s, d=4., r=.6: nt("ShaderNodeTexNoise", 0, None, Vector=p, Scale=s, Detail=d, Roughness=r)
     big, mid, fine = N(.09, 3.), N(.8, 5., .65), N(9., 4., .7)
     wander = nt.mul(nt.sub(big, .5), .5); v = nt.add(u, wander)
@@ -42,10 +44,10 @@ def road(m):
     r0 = b.inputs["Roughness"]; r = r0.links[0].from_socket if r0.links else r0.default_value; links.new(nt.lerp(f, nt.lerp(damp, r, .22), .75), r0)
 
 
-def apply():
+def apply(mouths=()):
     done = []
     for m in bpy.data.materials:
         if not m.node_tree or not _principled(m): continue
         if m.name.startswith("P992_Terrain_"): land(m); done.append(m.name)
-        elif m.name.startswith("W992_Asphalt") or m.name in ("W992_PaintWhite", "W992_PatchAsphalt"): road(m); done.append(m.name)
+        elif m.name.startswith("W992_Asphalt") or m.name in ("W992_PaintWhite", "W992_PatchAsphalt"): road(m, mouths); done.append(m.name)
     return done

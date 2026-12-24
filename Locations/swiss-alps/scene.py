@@ -69,7 +69,11 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
         cam = apply.apply(track_dir, clip, frame0=1, running=.35)["camera"]
     else:
         cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(55)
-    looks.apply()
+    mouths = [(surf, surf.seg.tunnels[0], P.MOUTH, -1), (surf, surf.seg.tunnels[0], P.EXIT, 1)]
+    if clip == "departure": mouths = [(lead, lead.seg.tunnels[0], info["mouth"][0], -1)]
+    if clip == "arrival": mouths = [mouths[0], (lead, lead.seg.tunnels[0], info["mouth"][1], 1)]
+    for i, (sf, t, s, dr) in enumerate(mouths): D.portal_surround(sf, t, s, dr, col, snow, f"P992_AlpsPortal{i}")
+    looks.apply([tuple(float(v) for v in sf.point(float(s), 0.0)) for sf, t, s, dr in mouths])
     st = sky.sky_state("swiss-alps", P.WHEN, P.WEATHER, seed=P.SEED, north_deg=0.0); st["fog"]["density_per_m"] *= 2.2     # thin valley haze for depth
     sky_blender.apply(sc, st, frames=1800, frame0=1 - off, width=8192 if quality == "final" else 4096, camera=cam); sky_blender.apply_haze([m for m in bpy.data.materials if not _car_material(m)])
     sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 8, 3, 3, 6, 12
@@ -79,9 +83,9 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
     def exposure(f):
         """The camera opens up in the tunnel. Both leads reach the shared dark middle at the plain daylight setting."""
         s = float(np.interp(f, f_ego, s_ego)) - float(np.interp(0, f_ego, s_ego)) - 5
-        if clip == "loop": return 1.7 * float(P.smooth(P.MOUTH + 2, P.MOUTH + 30, s) * P.smooth(P.EXIT + 14, P.EXIT - 14, s))
-        if clip == "departure": return 1.7 * float(P.smooth(P.MOUTH + 2, P.MOUTH + 30, s) * P.smooth(360, 290, f))
-        back = mouth["arrival"] - (float(np.interp(360, f_ego, s_ego)) - float(np.interp(f, f_ego, s_ego)) + 5); return 1.7 * float(P.smooth(0, 70, f) * P.smooth(14, -14, back))
+        if clip == "loop": return 1.7 * float(P.smooth(P.MOUTH - 12, P.MOUTH + 45, s) * P.smooth(P.EXIT + 22, P.EXIT - 28, s))
+        if clip == "departure": return 1.7 * float(P.smooth(P.MOUTH - 12, P.MOUTH + 45, s) * P.smooth(360, 290, f))
+        back = mouth["arrival"] - (float(np.interp(360, f_ego, s_ego)) - float(np.interp(f, f_ego, s_ego)) + 5); return 1.7 * float(P.smooth(0, 70, f) * P.smooth(22, -28, back))
 
     def frame(f):
         sc.frame_set(int(f) + 1)

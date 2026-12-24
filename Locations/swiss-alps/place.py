@@ -56,7 +56,7 @@ def segment(clip="loop"):
              shoulder=dict(left=.45, right=.45), bank="auto", speed_limit=13.0, surface="asphalt_worn", marking_style="ch",
              edges=dict(left=dict(kerb="none", verge=1.2), right=dict(kerb="none", verge=1.2)),
              patches=dict(per_km=7), posts=dict(type="snow_pole", spacing=26), seed=992,
-             tunnels=[dict(id="spur", role="internal", s0=MOUTH, s1=EXIT, lining="concrete", portal="headwall", portal_material="Concrete", lamp="strip_warm", handrail=False, cables=True)])
+             tunnels=[dict(id="spur", role="internal", s0=MOUTH, s1=EXIT, lining="concrete", portal="headwall", portal_material="Stone", lamp="strip_warm", day_boost=2.0, handrail=False, cables=True)])
     return d
 
 
@@ -101,6 +101,10 @@ def field(cell=24.0, half=6000.0):
     # spur over the tunnel, running from the slope above down to the lake
     t = np.array([tunnel_mid()[0], tunnel_mid()[1]]); d = np.array([.93, .37]); q = (X - t[0]) * -d[1] + (Y - t[1]) * d[0]; a = (X - t[0]) * d[0] + (Y - t[1]) * d[1]
     z = z + (27 + .03 * np.clip(a, 0, 400)) * np.exp(-(q / 34) ** 2) * smooth(-130, -10, a) * smooth(330, 120, a)
+    # the hillside closes over both mouths of the spur tunnel
+    c = centreline(2.0); st = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))])
+    for sm in (MOUTH + 34, EXIT - 34):
+        px, py = np.interp(sm, st, c[:, 0]), np.interp(sm, st, c[:, 1]); z = z + 21 * np.exp(-((X - px) ** 2 + (Y - py) ** 2) / (2 * 30.0 ** 2))
     # hill over the bore of the arrival clip (mouth and heading of Motion's arrival lead for this route)
     mx, my, nx_, ny_ = 82.0, 183.0, -.383, .924; a = (X - mx) * nx_ + (Y - my) * ny_; q = (X - mx) * ny_ - (Y - my) * nx_
     z = z + 30 * np.exp(-(q / 30) ** 2) * smooth(-12, 22, a) * smooth(260, 170, a)

@@ -46,7 +46,7 @@ def bank_height(side, s, L):
 def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank", shift=0., lap=None, ends=(1, 1)):
     """Both banks from s0 to s1 (stations may pass the lap end). Returns objects."""
     import terrain_core as C, terrain_mesh as M
-    L = surf.length if surf.seg.loop else 1e9; HL = lap or L; s0 = P.EXIT + 5 if s0 is None else s0; s1 = L + P.MOUTH - 5 if s1 is None else s1
+    L = surf.length if surf.seg.loop else 1e9; HL = lap or L; s0 = P.EXIT + .6 if s0 is None else s0; s1 = L + P.MOUTH - .6 if s1 is None else s1
     ds = .16 if quality == "final" else .3; out = []
     t = np.array([0, .03, .06, .10, .15, .21, .28, .36, .45, .55, .66, .80, 1.0, 1.25, 1.55, 1.9, 2.3, 2.8, 3.4, 4.1, 4.9, 5.8])
     prof = np.interp(t, [0, .06, .28, .55, .80, 1.9, 3.4, 4.9, 5.8], [-.06, .14, .66, .93, 1.0, .97, .62, .15, -.12])
@@ -312,3 +312,36 @@ def car_snow(root, seed=3):
 
 def _parents(o):
     while o.parent: o = o.parent; yield o
+
+
+# ---------------------------------------------------------------- tunnel mouths set into the hillside
+def portal_surround(surf, t, s, d, col, snow, name):
+    """Stone wing walls that hold back the slope beside a headwall, with settled snow on every ledge. d: +1 open air at larger stations."""
+    import tunnel, road_build, terrain_mesh as M, terrain_core as C
+    sp = tunnel.spec(surf, t); bore = tunnel.Bore(surf, sp); one = np.array([float(s)]); l, r, *_ = [float(np.asarray(x)[0]) for x in bore.dims(one)]
+    top = float(bore.outline(one)[1][0].max()); cu, W = (r - l) / 2, (l + r) / 2; X0, X1, Y1 = cu - W - 5.0, cu + W + 5.0, top + 2.0
+    stone = road_build.material("Stone", tunnel.slug_of(surf.seg.location)); out = []; n = 26; q = np.linspace(0, 1, n); run = 12.0 * q
+    f = surf.frame(np.clip(s + d * run, 0, surf.length - 1e-3) if not surf.seg.loop else (s + d * run) % surf.length); pos, right = np.asarray(f["pos"]), np.asarray(f["right"])
+    r2 = right[:, :2] / np.linalg.norm(right[:, :2], axis=1, keepdims=True); V, F, A, SV, SF, SA = [], [], [], [], [], []
+
+    UV = []
+
+    def strip(rings, closed, verts, faces, attrs, dirt):
+        o = sum(len(v) for v in verts); k = rings.shape[1]; verts.append(rings.reshape(-1, 3)); attrs.append(np.full(rings.shape[0] * k, dirt))
+        i, j = np.meshgrid(np.arange(rings.shape[0] - 1), np.arange(k if closed else k - 1), indexing="ij"); a = (i * k + j).ravel(); b = (i * k + (j + 1) % k).ravel()
+        faces.append(np.stack([a, b, b + k, a + k], 1) + o)
+    for e, u0 in ((-1, X0), (1, X1)):
+        u = u0 + e * (.25 + 1.4 * q); h = 1.5 + (Y1 + .2 - 1.5) * (1 - q) ** .85; th = .8
+        P3 = lambda uu, zz: np.c_[pos[:, :2] + r2 * np.asarray(uu)[:, None], pos[:, 2] + zz]
+        wall = np.stack([P3(u - e * th / 2, -1.6 + 0 * q), P3(u - e * th / 2, h), P3(u + e * th / 2, h), P3(u + e * th / 2, -1.6 + 0 * q)], 1)
+        strip(wall, True, V, F, A, 0.); UV.append(np.stack([np.stack([run, k * np.ones(n)], 1) for k in (-1.6 + 0 * q, h, h + th, -1.6 - th + 0 * q)], 1).reshape(-1, 2))
+        lump = .30 + .12 * C.fbm(run / 1.3 + 5 * e, 0 * run, 3, seed=5) ; w = th / 2 + .14
+        cap = np.stack([P3(u - e * w, h - .03), P3(u - e * w * 1.05, h + lump * .55), P3(u - e * w * .5, h + lump * .95), P3(u, h + lump), P3(u + e * w * .5, h + lump * .95), P3(u + e * w * 1.05, h + lump * .5), P3(u + e * w, h - .03)], 1)
+        strip(cap, False, SV, SF, SA, .06)
+    uu = np.linspace(X0 - .7, X1 + .7, 60); base = bore.world(one, uu[None], np.full((1, 60), Y1 + .25))[0]; tn = np.asarray(surf.frame(float(s))["tangent"]); tn = np.r_[tn[:2] / np.hypot(*tn[:2]), 0] * d
+    lump = .34 + .16 * C.fbm(uu / 1.7, 0 * uu, 3, seed=9)
+    cap = np.stack([base + tn * o + np.c_[0 * uu, 0 * uu, lump * k] for o, k in ((1.02, -.05), (1.10, .45), (.75, .92), (.2, 1.0), (-.3, .9), (-.42, 0.))], 1)
+    strip(cap, False, SV, SF, SA, .05)
+    out.append(M.MeshData(np.concatenate(V), [np.concatenate(F)], {}, np.concatenate(UV)).build(col, name + "_wings", stone, smooth_shade=False))
+    out.append(M.MeshData(np.concatenate(SV), [np.concatenate(SF)], {"dirt": np.concatenate(SA)}).build(col, name + "_snow", snow))
+    return out
