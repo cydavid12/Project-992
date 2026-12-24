@@ -85,7 +85,7 @@ def spec():
                 stops=[], indicators=[])
 
 
-SPUR = (176.0, 377.0, 60.0, 47.0)                  # x, y, radius at the water, height
+SPUR = (178.0, 415.0, 62.0, 50.0)                  # x, y, radius at the water, height
 
 
 # ------------------------------------------------------------------ shoreline and macro land
