@@ -246,16 +246,18 @@ class Place:
         for s0 in (MO, EX):
             for u in np.arange(-33, 16, 1.7):
                 put("bougainvillea" if rng.random() < .55 else "scrub_salt", s0 + (2.6 if s0 == MO else -2.6) + rng.uniform(-.5, .5), u + rng.uniform(-.5, .5), rng.uniform(.55, 1.0))
-        for q in np.arange(0, LAP, 1.02):
-            if dry(q) and not MO - 2 < q < EX + 2:
-                pass
-        P = veg.Placements() if hasattr(veg, "Placements") else None
         wind = veg.Wind(speed=4.2, heading=math.radians(160), t0=self.f0() / 30., loop=60.)
         lib = veg.Library(quality=self.q, season="summer", wind=wind, seed=4, collection=self.one)
         import vegetation_scatter as vs
         n = len(names); P = vs._finish(rng, np.array(names, dtype=object), np.array(pos), (1., 1.)); P.scale = np.array(scale)
         P.tilt = P.tilt * .6; low = np.isin(P.species, ("bougainvillea", "scrub_salt"))
         lib.place(P.filter(~low), camera_path=self.cam_path, name="Palms"); lib.place(P.filter(low), lod=1, name="Shrubs")
+        hang, yaw = [], []                                         # bougainvillea spilling out of the trough over the stone
+        for s0, d in ((MO, -1), (EX, 1)):
+            x, y, h = self.land.axis(s0)
+            for u in (-32.4, -28.6, -22.5, -20.1, -11.4, -8.2, -2.4, 6.9, 11.2, 13.4):
+                u += rng.uniform(-.5, .5); hang.append((x + u * math.cos(h) - d * .66 * math.sin(h), y + u * math.sin(h) + d * .66 * math.cos(h), float(lap.zc(s0)) + 6.05 + rng.uniform(.75, 1.25))); yaw.append(h + (0. if d < 0 else math.pi))
+        H = vs._finish(rng, np.array(["bougainvillea_wall"] * len(hang), dtype=object), np.array(hang), (.5, .8)); H.yaw = np.array(yaw); H.tilt = H.tilt * 0; lib.place(H, lod=1, name="Hanging")
         near = [];                                                # lawn tufts beside the lanes
         for lo, hi, dens in ((9.7, 13.5, 3.2), (13.5, 17, 1.2), (-11.4, -8.0, 3.0)):
             k = int((hi - lo) * LAP * dens); s = rng.uniform(0, LAP, k); u = rng.uniform(lo, hi, k); m = np.array([dry(a) and not MO - 1 < a < EX + 1 for a in s]); near.append(np.c_[s[m], u[m]])
@@ -278,13 +280,15 @@ class Place:
             for me, u, turn in (((one, -7.3, 0.), (one, -12.05, math.pi)) if br else ((two, -9.7, 0.),)):
                 x, y, h = self.land.axis(s); o = bpy.data.objects.new("MIA_Post_%02d" % i, me)
                 o.location = (x + u * math.cos(h), y + u * math.sin(h), float(lap.zc(s)) + (-.1 if br else 0.)); o.rotation_euler.z = h + turn; self.one.objects.link(o)
-        for s0, d in ((MO, -1), (EX, 1)):                          # concrete wings close the cut beside the portals
+        for s0, d in ((MO, -1), (EX, 1)):
+            x, y, h = self.land.axis(s0); o = bpy.data.objects.new("MIA_PortalFacing", geo.portal_facing(self.mats, d, 6.05, int(s0))); o.location = (x, y, float(lap.zc(s0)) + .05); o.rotation_euler.z = h; self.one.objects.link(o)
+        for s0, d in ((MO, -1), (EX, 1)):                          # stone wings close the cut beside the portals
             for a, b in ((13.4, 24.), (-43., -32.8)):
                 g = geo.Geo(); n = 12; us = np.linspace(a, b, n); hi = lap.Z0 + 7.75 - np.maximum(np.maximum(us - 15.5, -34.9 - us), 0) * .5
                 P = []
                 for dy, k in ((.55, 0), (.55, 1), (0., 1), (0., 0)):
                     P.append(np.c_[us, np.full(n, d * dy), np.where(k, hi, 0.)])
-                g.grid(P, "concrete", False, flip=d > 0); g.grid([np.c_[us, np.full(n, d * .65), hi], np.c_[us, np.full(n, d * .65), hi + .25], np.c_[us, np.full(n, -d * .15), hi + .25]], "concrete", flip=d > 0)
+                g.grid(P, "coral", False, flip=d > 0); g.grid([np.c_[us, np.full(n, d * .65), hi], np.c_[us, np.full(n, d * .65), hi + .25], np.c_[us, np.full(n, -d * .15), hi + .25]], "concrete", flip=d > 0)
                 x, y, h = self.land.axis(s0); o = bpy.data.objects.new("MIA_Wing", g.mesh("MIA_Wing", self.mats)); o.location = (x, y, 0); o.rotation_euler.z = h; self.one.objects.link(o)
 
     # ---------------------------------------------------------------- the port to the south

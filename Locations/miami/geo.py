@@ -80,7 +80,53 @@ def materials():
         mk("box%d" % i, c, .6, var=.25, scale=.3, streak=True)
     mk("crane", (.16, .30, .42), .5, var=.2, scale=.2, streak=True); mk("skin", (.42, .24, .15), .55); mk("shirt0", (.55, .10, .08), .8); mk("shirt1", (.62, .60, .55), .8); mk("shirt2", (.05, .17, .26), .8)
     mk("lens", (.6, .62, .62), .2); mk("asphalt", (.11, .11, .108), .9, var=.2, scale=.2); mk("soil", (.05, .075, .02), .95, var=.4, scale=.25)
+    # coral keystone: buff limestone full of shell pits, with dark run-off streaks from the coping
+    m = bpy.data.materials.new("MIA_coral"); m.use_nodes = True; t = m.node_tree; N, L = t.nodes, t.links; b = N["Principled BSDF"]; b.inputs["Roughness"].default_value = .86; tc = N.new("ShaderNodeTexCoord").outputs["Object"]
+
+    def tex(kind, scale, sc=(1, 1, 1), **k):
+        mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = sc; L.new(tc, mp.inputs[0]); n = N.new(kind); n.inputs["Scale"].default_value = scale; L.new(mp.outputs[0], n.inputs["Vector"])
+        for a, v in k.items():
+            n.inputs[a].default_value = v
+        return n.outputs[0]
+
+    def ramp(x, a, b_, lo, hi):
+        q = N.new("ShaderNodeMapRange"); q.interpolation_type = "SMOOTHSTEP"
+        for i, v in enumerate((a, b_, lo, hi)):
+            q.inputs[i + 1].default_value = v
+        L.new(x, q.inputs[0]); return q.outputs[0]
+
+    def mul(a, c):
+        q = N.new("ShaderNodeMath"); q.operation = "MULTIPLY"; L.new(a, q.inputs[0]); L.new(c, q.inputs[1]); return q.outputs[0]
+    pit = ramp(tex("ShaderNodeTexVoronoi", 17.), .05, .32, .45, 1.); tone = ramp(tex("ShaderNodeTexNoise", 1.1, Detail=6.), .3, .7, .72, 1.12); run = ramp(tex("ShaderNodeTexNoise", 1.6, (1, 1, .06), Detail=5.), .42, .66, 1., .52)
+    v = N.new("ShaderNodeVectorMath"); v.operation = "SCALE"; v.inputs[0].default_value = (.56, .46, .34); L.new(mul(mul(pit, tone), run), v.inputs["Scale"]); L.new(v.outputs[0], b.inputs["Base Color"])
+    bp = N.new("ShaderNodeBump"); bp.inputs["Distance"].default_value = .012; bp.inputs["Strength"].default_value = .8; L.new(pit, bp.inputs["Height"]); L.new(bp.outputs[0], b.inputs["Normal"]); out["coral"] = m
+    g = bpy.data.materials.new("MIA_signal"); g.use_nodes = True; q = g.node_tree.nodes["Principled BSDF"]; q.inputs["Base Color"].default_value = (0, .05, .02, 1); q.inputs["Emission Color"].default_value = (.04, 1, .28, 1); q.inputs["Emission Strength"].default_value = 1.6; out["signal"] = g
     return out
+
+
+def portal_facing(mats, d, crown=5.95, seed=0):
+    """Keystone blocks for the shared headwall over both tubes: piers between the arches, a frieze under the coping, a planting trough and one lane signal per lane.
+    Local x = offset to the right along the ego direction, y = out of the wall times d, z = 0 at the walkway."""
+    g = Geo(); r = np.random.default_rng(seed); face = .03
+
+    def block(x0, x1, z0, z1, deep):
+        j = .006; y0, y1 = sorted((d * face, d * (face + deep + r.uniform(-.008, .012)))); g.box(x0 + j, x1 - j, y0, y1, z0 + j, z1 - j, "coral", .012)
+    for x0, x1 in ((10.4, 14.1), (-11.3, -8.1), (-33.4, -29.7)):        # piers, broken-bond courses
+        for i, z in enumerate(np.arange(-.6, crown + .3, .62)):
+            e = [x0, x1] if x1 - x0 < 1 else sorted({x0, x1, *(x0 + (.8 if i % 2 else 1.5) + 1.5 * k for k in range(3) if x0 + (.8 if i % 2 else 1.5) + 1.5 * k < x1 - .3)})
+            for a, b in zip(e, e[1:]):
+                block(a, b, z, z + .62, .16)
+    e = np.linspace(-33.4, 14.1, 33)
+    for i, (a, b) in enumerate(zip(e, e[1:])):
+        block(a, b, crown + .42, crown + 1.02, .13); block(a, b, crown + 1.02, crown + 1.5, .20)
+    y0, y1 = sorted((d * face, d * .62)); g.box(-33.6, 14.3, y0, y1, crown + 1.5, crown + 1.68, "concrete", .02); y0, y1 = sorted((d * .52, d * .62)); g.box(-33.6, 14.3, y0, y1, crown + 1.68, crown + 2.02, "concrete", .02)
+    for c in (0., -19.35):
+        for x in (-3.65, 0., 3.65):
+            y0, y1 = sorted((d * .22, d * .46)); g.box(c + x - .34, c + x + .34, y0, y1, crown - .72, crown - .04, "black", .03); g.tube([[c + x, d * .3, crown - .05], [c + x, d * .3, crown + .45]], .035, "galv", 8)
+            if (d < 0) == (c == 0.):                                   # the approaching side shows a green arrow
+                yy = d * .475; P = [(-.05, .22), (.05, .22), (.05, -.02), (.17, -.02), (0, -.22), (-.17, -.02), (-.05, -.02)]
+                f = tuple(range(7)); g.add([[c + x + a, yy, crown - .38 + b] for a, b in P], [f if d > 0 else f[::-1]], "signal")
+    return g.mesh("MIA_PortalFacing", mats)
 
 
 def hull(g, L, B, free, draft, mat, mat2, deck, flare=.18, n=26, transom=.86, rake=.16, sheer=.35, stripe=.42, inset=0.):

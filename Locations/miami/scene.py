@@ -5,7 +5,7 @@ SCENE = {"api": 1, "weather": ["broken_clouds"], "light": ["day"], "samples": 64
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WHEN, SKY = "2027-02-10T15:20", "clear"                      # clear air and a hard sun; the broken cloud comes from the photograph below
 
-EV_DAY, EV_TUNNEL = 1.1, 3.0
+EV_DAY, EV_TUNNEL = 1.1, 2.6
 
 
 def _paths():
