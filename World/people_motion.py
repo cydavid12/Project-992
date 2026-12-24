@@ -208,7 +208,7 @@ def feet(actor, t, S):
             """Ankle, pitch and toe pitch at phase f_ (contact point fixed in the world)."""
             up = np.radians(19)*r["din"]*(1-np.clip((f_-r["strike"])/(.17*STANCE), 0, 1))**2 \
                 if r["strike"] > -np.inf else np.zeros_like(f_)
-            dn = np.radians(50)*r["dout"]*np.clip((f_-r["dn0"])/(r["off"]-r["dn0"]), 0, 1)**1.8 \
+            dn = np.radians(58)*r["dout"]*np.clip((f_-r["dn0"])/(r["off"]-r["dn0"]), 0, 1)**1.25 \
                 if r["off"] < np.inf else np.zeros_like(f_)
             pit = up-dn; piv = np.where(up > 0, heel, ball); h = r["h"]
             c, sn = np.cos(pit), np.sin(pit)
@@ -284,16 +284,14 @@ def evaluate(actor, t):
     hipoff = {n: S[f"thigh_{n}"]-S["pelvis"] for n, _ in SIDES}
     l1, l2 = S["thigh_R"][2]-S["shin_R"][2], S["shin_R"][2]-S["foot_R"][2]
     P = root + sway[:, None]*right + (-.012*H*wi)[:, None]*fwd
-    # Highest pelvis both legs allow, smoothed in time, gives the natural inverted-pendulum vault.
+    # Highest pelvis both legs allow, smoothed in time (a loaded foot may then miss its mark by a few mm), gives the natural inverted-pendulum vault.
     lim = []
     for n, _ in SIDES:
         d = ft[n][0]-(P + app(PR, hipoff[n]))
-        lim.append(ft[n][0][:, 2] + np.sqrt(np.maximum(((l1+l2)*.992)**2-d[:, 0]**2-d[:, 1]**2, 1e-4))
+        lim.append(ft[n][0][:, 2] + np.sqrt(np.maximum(((l1+l2)*(.9985*w+.9988*wi))**2-d[:, 0]**2-d[:, 1]**2, 1e-4))
                    - app(PR, hipoff[n])[:, 2])
     env = np.minimum(*lim)
-    z = smooth(env, .055/dt)
-    z = np.minimum(z, env)
-    z = smooth(z, .02/dt) - .004*H
+    z = smooth(env, .050/dt) - (.0030*w+.0006*wi)*H
     P = P.copy(); P[:, 2] = z
     J, R = {"pelvis": P}, {"pelvis": PR}
     reach = np.zeros(len(t))
@@ -351,7 +349,7 @@ def evaluate(actor, t):
         elif pose == "cane" and side == 1:
             target = np.array([.135*H, .080*H, .470*H])
         elif pose == "vendor":
-            a_ = 2*np.pi*(t/3.75+(.0 if side > 0 else .37))+seed; rr = K.smoothstep(-.6, .6, wander(t, seed+12+side, 6.)); target = np.stack([side*.10*H+.10*rr*np.sin(a_*.5*2), .20*H+.12*rr+.035*np.sin(a_), .565*H+.055*rr*(1+np.cos(a_))], 1)
+            a_ = 2*np.pi*(t/3.75+(.0 if side > 0 else .37))+seed; rr = K.smoothstep(-.6, .6, wander(t, seed+12+int(side), 6.)); target = np.stack([side*.10*H+.10*rr*np.sin(a_*.5*2), .20*H+.12*rr+.035*np.sin(a_), .565*H+.055*rr*(1+np.cos(a_))], 1)
         elif pose == "poles":                                           # the hand rides above a planted tip
             c_ = side*np.cos(2*np.pi*(phi-.04)); target = np.stack([np.full(len(t), side*.150*H), .140*H+.085*H*c_, .600*H+.030*H*c_], 1); roll = "grip"
         elif pose == "pockets" or (pose == "wait" and seed % 3 == 0):

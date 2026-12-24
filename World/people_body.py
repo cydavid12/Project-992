@@ -295,6 +295,8 @@ def fields(v, detail=True):
         xb = float(np.interp(zb-.03*H, zs, ax))+e+hb[0]*.9+(.012*H if ext is not None else 0); c = np.array([-xb, .012*H, zb-(.02 if cr else .05)*H]); bf = K.rbox(c, hb, .014*H, K.rot("y", .08))
         R["bag"] = (lambda p: bf(p)+(.0060*k*nz(p, 15., seed) if detail else 0), "Bag", "bag_hip", c-hb-.03*H, c+hb+.03*H)
     I = dict(body=lambda p: topf(p, False), trunk=ot, h=h, hc=hc, hem=hem, zn=zn, e=e, vz=vz, openf=opened, S=S, zw=zw, zend=zend, FD=FD, ridge=ridge, k=k, has_outer=has_outer, wideopen=wideopen, outer=outer, topk=topk, tucked=tucked, arm=arm_coords, ext=ext)
+    f0, _m, _t, lo_, hi_ = R["bottom"]; under = (.024 if v["bottom"] == "skirt" else .007)*k*(not tucked)
+    R["bottom"] = ((lambda p: f0(p)+under*K.smoothstep(hem+.02*H, hem+.06*H, p[:, 2])), _m, _t, lo_, hi_)      # slimmer where the top covers it
     return R, S, I
 
 
@@ -400,8 +402,8 @@ def skin(V, tag, S, H):
         r = K.smoothstep(-.075*H, .075*H, x)
         C = np.zeros_like(W)
         for n, m in (("R", r), ("L", 1-r)):
-            C[:, ix[f"thigh_{n}"]] = m*(.80-.35*lower); C[:, ix[f"shin_{n}"]] = m*.35*lower
-        C[:, ix["pelvis"]] = .20
+            C[:, ix[f"thigh_{n}"]] = m*(.74-.32*lower); C[:, ix[f"shin_{n}"]] = m*.32*lower
+        C[:, ix["pelvis"]] = .26
         W = W*(1-g[:, None])+C*g[:, None]
     o = np.argsort(-W, 1)[:, 4:]
     np.put_along_axis(W, o, 0, 1)
@@ -423,8 +425,8 @@ def strap(I, v, S, bag):
     if bag == "backpack":
         for s in (1, -1):
             a = np.linspace(-.34*np.pi, 1.05*np.pi, 26)
-            c = np.array([s*.058*H, -.005*H, .755*H]); d = np.stack([s*1.5*K.smoothstep(-.02*np.pi, -.34*np.pi, a), np.cos(a), np.sin(a)], 1)
-            out.append(("bag_chest", _wrap(body, np.tile(c, (len(a), 1)), d, .005, .22*H), .0125*H, d))
+            c = np.array([s*.058*H, -.005*H, .755*H]); d = np.stack([s*1.0*K.smoothstep(-.02*np.pi, -.34*np.pi, a), np.cos(a), np.sin(a)], 1)
+            out.append(("bag_chest", _wrap(body, np.tile(c, (len(a), 1)), d, .005, .22*H), .0098*H, d))
     else:
         zb = S["thigh_R"][2]+.03*H; sh = np.array([.062*H if bag == "cross" else -.085*H, -.010*H, S["uarm_R"][2]+.02*H])
         hip = np.array([-.10*H, 0, zb+.015*H]); u = hip-sh; m = .5*(sh+hip); n = K.unit(np.cross(u, (0, 1, 0)))
@@ -433,6 +435,8 @@ def strap(I, v, S, bag):
             a = np.linspace(-.5*np.pi+.15, 1.5*np.pi-.15, 44)
         d = np.stack([np.sin(a)*(-K.unit(u)[i])+np.cos(a)*(0, 1., 0)[i] for i in range(3)], 1)
         q = _wrap(f, np.tile(m, (len(a), 1)), d, .006, .40*H)
+        if bag == "cross":                                            # ride over bust, collar and folds, but never climb the arm
+            q2 = _wrap(body, np.tile(m, (len(a), 1)), d, .005, .40*H); far = np.linalg.norm(q2-m, axis=1)-np.linalg.norm(q-m, axis=1); q = q+K.unit(d)*np.convolve(np.pad(np.clip(far, 0, .035), 2, mode="edge"), np.ones(5)/5, "valid")[:, None]
         out.append(("strap", q, .0085*H if bag == "cross" else .0075*H, d))
     return out
 

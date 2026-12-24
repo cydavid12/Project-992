@@ -151,8 +151,10 @@ def main():
             v = people.variant(seed + i, season, kw.get("kind"), umbrella=bool(int(kw.get("umbrella", 0))))
             h = face + (.5 * (i % 3 - 1) if not kw.get("straight") else 0) + float(kw.get("turn", 0))
             A.append(people.motion.idle_actor(v, ((i - (n - 1) / 2) * gap, 0, 0), h, ("wait", "phone", "chat", "pockets", "look")[i % 5], .1 * i)); A[-1]["visible"] = (0., 60.)
+        if kw.get("dark"):
+            world((.05, .07, .12), .3); bpy.data.objects["l"].hide_render = True; light("POINT", (4, -5, 4), 420, (1., .72, .45), .2); A[0]["pose"] = A[-1]["pose"] = "phone"
         z = float(kw.get("z", .95)); camera((0, -d, z + .35), (0, 0, z), float(kw.get("lens", 40)))
-        crowd = people.add_actors(A, col, lod=int(kw.get("lod", 0)))
+        crowd = people.add_actors(A, col, lod=int(kw.get("lod", 0)), **(dict(lamps=12., wet=.7) if kw.get("dark") else {}))
     elif view == "walk":                                             # one walker, one stride, ten moments side by side
         setup(res, spp, 0.); sunny(az=-60.); box((-30, -20, -.2), (30, 40, 0), mat("g", (.25, .24, .23), .8, noise=20.)); v = people.variant(seed, season, "adult", bag="none"); A = []
         n = int(kw.get("n", 9)); sp = float(kw.get("v", 1.35)); L = motion_len(v, sp); gap = 1.0; pose = kw.get("pose", "walk")
@@ -188,7 +190,9 @@ def main():
         cam = (float(kw.get("cx", -1.2)), float(kw.get("cy", -6.5)), 1.5); camera(cam, (float(kw.get("lx", 3.)), 6, 1.15), float(kw.get("lens", 40)))
         crowd = people.add_actors(A, col, camera=cam, wet=.8 if night else 0., **(dict(lamps=12. if night else 0.) if hasattr(people, "loop_groups") else {}))
     print("BUILD", len(A), "actors", round(time.time() - t0, 1), "s, verts", sum(len(q["o"].data.vertices) for q in crowd.items), flush=True)
-    crowd.pose(frame); render(out, frame)
+    k = int(kw.get("strip", 0))                                    # strip=n: n pictures, step=frames apart
+    for i in range(max(k, 1)):
+        f = frame + i * int(kw.get("step", 6)); crowd.pose(f); render(out if not k else out.replace(".png", f"_{i}.png"), f)
 
 
 if __name__ == "__main__":

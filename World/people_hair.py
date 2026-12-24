@@ -2,7 +2,7 @@
 import numpy as np
 import people_core as K
 
-LOCK = {"crop": (.010, .3), "short": (.022, .6), "wavy": (.036, .9), "bald": (.010, .2), "curly": (.024, 1.), "bob": (.055, .6), "long": (.100, .6), "bun": (.026, .5), "pony": (.034, .5)}      # length m, looseness
+LOCK = {"crop": (.010, .3), "short": (.022, .6), "wavy": (.036, .9), "bald": (.010, .2), "curly": (.024, 1.), "bob": (.045, .30), "long": (.085, .30), "bun": (.026, .5), "pony": (.034, .5)}      # length m, looseness
 
 
 def hair_fields(v, H, h, hc, wide, zn, detail):
@@ -88,7 +88,7 @@ def locks(v, V, f, hc, h, lod):
     if v["hat"] in ("beanie", "hood", "helmet", "moto", "cap", "sunhat"):
         n //= 2; ln = min(ln, .09)
     r = np.random.default_rng([v["shape"], 91]); q = (V-hc)/h; g, _ = K.grad(f, V, .003); N = K.unit(g)
-    edge = (N[:, 2] < -.55)+(q[:, 1] > .15)*(np.abs(N[:, 1]) > .5); w = 1+3.*edge; w[N[:, 2] < -.9] = 0
+    edge = (N[:, 2] < -.55)+(q[:, 1] > .15)*(np.abs(N[:, 1]) > .5); w = 1+3.*edge if st not in ("long", "bob") else 1+2.*(N[:, 2] < -.45)-.93*(q[:, 1] > .12)*(q[:, 2] < .22); w[N[:, 2] < -.9] = 0
     if v["hat"] != "none":
         w = w*(q[:, 2] < .05)
     if w.sum() < 5:

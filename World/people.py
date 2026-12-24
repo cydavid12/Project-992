@@ -15,7 +15,7 @@ BLEND = .7                                      # seconds to settle from the arr
 
 
 def lod_for(d):
-    return 0 if d < 16 else 1 if d < 45 else 2
+    return 0 if d < 12 else 1 if d < 40 else 2
 
 
 # ------------------------------------------------------------------------------------------------ loop plans
@@ -143,9 +143,9 @@ def loop_crosswalk(a, b, width=4., n=8, t_green=20., t_clear=32., seed=0, season
 
 def _jr(act, t):
     """Joint positions and rotations at one instant (short window for the temporal smoothing inside evaluate)."""
-    w = t + np.arange(-8, 9) / 60.
+    w = t + np.arange(-18, 19) / 60.
     E = motion.evaluate(act, w)
-    return {k: v[8] for k, v in E["J"].items()}, {k: v[8] for k, v in E["R"].items()}
+    return {k: v[18] for k, v in E["J"].items()}, {k: v[18] for k, v in E["R"].items()}
 
 
 def _props(v, a, lod):
@@ -252,7 +252,7 @@ def material(name):
     if kind == "Umbrella":                                             # thin fabric lets lamps through
         t = n("BsdfTranslucent"); L(col, t.inputs[0]); q = n("MixShader"); q.inputs[0].default_value = .28; o = nt.nodes["Material Output"]; L(b.outputs[0], q.inputs[1]); L(t.outputs[0], q.inputs[2]); L(q.outputs[0], o.inputs[0])
     if kind in GLOW:
-        at, c = GLOW[kind]; b.inputs["Emission Color"].default_value = (*c, 1); L(n("Attribute", attribute_type="OBJECT", attribute_name=at).outputs["Fac"], b.inputs["Emission Strength"])
+        at, c = GLOW[kind]; b.inputs["Emission Color"].default_value = (*c, 1); L(math_("MULTIPLY", n("Attribute", attribute_type="OBJECT", attribute_name=at).outputs["Fac"], {"Bulb": 30., "HeadLamp": 3.}.get(kind, 1.)), b.inputs["Emission Strength"])
     return m
 
 
@@ -269,7 +269,8 @@ def _rest(v, lod):
 class Crowd:
     """Posed people. Call pose(frame) before rendering each frame; there are no keyframes to store."""
 
-    def __init__(self, actors, collection, camera=None, lod="auto", wet=0., only_visible=True, phone=3., lamps=0., blur=False):
+    def __init__(self, actors, collection, camera=None, lod="auto", wet=0., only_visible=True, phone=None, lamps=0., blur=False):
+        phone = 3. + 1.8 * lamps if phone is None else phone
         self.col, self.items, self.extra, self.glow, self.blur = collection, [], [], dict(phone=float(phone), lamps=float(lamps)), blur
         for i, a in enumerate(actors):
             if a.get("stall"):
@@ -356,8 +357,8 @@ class Crowd:
         self.items, self.extra = [], []
 
 
-def add_actors(actors, collection, camera=None, lod="auto", wet=0., phone=3., lamps=0., blur=False):
-    """phone: glow of phone screens; lamps: glow of bicycle, scooter and stall lamps (0 by day, about 12 at night); blur: motion blur of limbs and wheels."""
+def add_actors(actors, collection, camera=None, lod="auto", wet=0., phone=None, lamps=0., blur=False):
+    """phone: glow of phone screens (default follows lamps, so they light faces at night); lamps: glow of bicycle, scooter and stall lamps (0 by day, about 12 at night); blur: motion blur of limbs and wheels."""
     return Crowd(actors, collection, camera, lod, wet, phone=phone, lamps=lamps, blur=blur)
 
 
