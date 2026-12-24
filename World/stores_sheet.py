@@ -159,12 +159,12 @@ def main():
             x0 += stores.SIZE[q][0]
         S = row_s[0]
         cam.location = (0, -6, 1.6)
-        st.build(s.collection, camera=(0, -6, 1.6), season="summer" if city in ("miami", "dubai", "amalfi") else "winter" if city in ("alps", "norway") else "autumn")
         kit = B.Kit("bg", seed=5, route=[(-60, -8, 0), (60, -8, 0)])
         style, kw = UP[city]
         if k not in ("newsstand", "fuel", "metro"):
             for i, q in enumerate(row_s):
                 st.over(kit, style, q, seed=i + 1, **kw)
+        st.build(s.collection, camera=(0, -6, 1.6), season="summer" if city in ("miami", "dubai", "amalfi") else "winter" if city in ("alps", "norway") else "autumn")
         for q, sd in ((-1, 11), (1, 12)):
             x = q * w / 2
             for i in range(3):

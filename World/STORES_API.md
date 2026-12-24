@@ -23,7 +23,7 @@ Front x depth in metres (`stores.SIZE` after importing `stores_shops`, `stores_p
 - **Alps** `bakery` 5.6x5.5, `ski` 7x6.5. **Norway** `grocery` 7x7, `harbourcafe` 6x5.5, `fuel` 16x15 (stands free, shop 9 m behind the canopy front)
 
 Things stand up to 1.3 m out on the pavement; `hotel` 3.6 m, `bar` 3.3 m, `dcafe` 3.6 m, `theatre` canopy 2.3 m, `metro` 1.9 m. Give each Street its own name.
-`over()` returns the Building; it swaps `deco_hotel` for `deco_floors` (landmarks.py: the same look without a porch). Good on shops: `tenement prewar granite_block press_building amalfi alpine_hotel glass_tower condo`; the wall band of the shop hides its footing. Without a building the roof is open from above. Needs `cycles.transparent_max_bounces >= 24`.
+`over()` returns the Building; it swaps `deco_hotel` for `deco_floors` (landmarks.py: the same look without a porch). Good on shops: `tenement prewar granite_block press_building amalfi alpine_hotel glass_tower condo`; the wall band of the shop hides its footing. Call it before `st.build`. Without a building the roof is open from above. Needs `cycles.transparent_max_bounces >= 24`.
 Lamps are created by `build()`: one to fifteen area lamps per shop, hidden from camera and reflections. Night `gain` 1; by day about .55.
 
 ## Own signs (local only)
@@ -39,3 +39,12 @@ Drawn once into `cache/stores/` by the system Python with Pillow (`python3 World
 - `LM.suspension_bridge(col, at, yaw, span=486.3, side=283.5, tower=84.3, clearance=38.7, deck=True, flood=9000)`: runs along +Y, `at` = road surface at mid-span; `deck=False` when road.py brings the road. Hide the eight floodlights by day.
 - `LM.fish_racks(col, at, yaw, length=24, width=9, height=5.2, fish=True)`.
 - `landmarks_facts.json`: 37 facts with address and number of agreeing sources, and a list of what was not found.
+
+## Report (2026-12-24)
+Sheet: `Handoff/renders/stores/sheet.jpg`. Tests: `Tools/bl bg World/stores_check.py`.
+**Works.** 34 shops, each viewed at 6 or 15 m; six street rows and six landmark types viewed. Same seed, same shop; frame 1 equals 1801; sign override tested.
+**Measured.** Four shops with 19 people: 13 s to build, +173 MB. Test scenes peak at 0.9 to 1.45 GB with buildings; 800x450, 20 to 36 samples, one thread, three or four at once: 67 to 163 s.
+**Weak.** Sitting guests are standing figures sunk behind tables. People mostly stand still. Close up, magazine faces are simple, screen films soft, and blade signs on `screen_tower` blank. The jewellery window is sparse, the courier desks dark. Test streets have no parked cars or street furniture.
+**Unconfirmed sizes** (estimates): church, racks, bridge tower top, most tower setback depths; `landmarks_facts.json` lists them.
+**Not built.** Magazine-reading or seated poses, opening doors, a shutter closing, separate late versions, lamps and signals per city, viaduct of the metro, causeway bridges, Swiss, Icelandic and causeway landmarks.
+**Never checked.** Moving shots, flicker, 2560 px, inside a location, snow, Mac. Only some shops were seen both by day and night, or wet; the theatre's `th_*` posters and Arabic lettering were not read by a native speaker, nor was any other language.

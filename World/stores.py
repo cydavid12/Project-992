@@ -133,6 +133,8 @@ class Street:
 
     def over(self, kit, style, store, **kw):
         """Puts a building of a buildings.Kit on top of a store: same width, its footing hidden behind the sign band."""
+        if self.objects:
+            raise RuntimeError("stores: call over() before build()")       # it still adds wall to the shop
         import landmarks  # noqa: F401  registers deco_floors
         style = {"deco_hotel": "deco_floors"}.get(style, style)            # the kit's hotel always has a street porch of its own
         x, y, z = store["at"]
@@ -141,10 +143,10 @@ class Street:
         kw.setdefault("depth", max(d, 12.0))
         kw.setdefault("ground", "plain")
         kw.setdefault("clutter", False)
-        plinth = {"amalfi": 1.15, "alpine_hotel": 1.15, "chalet": 2.9}.get(style)      # their rubble base belongs at street level: the shop's own wall covers it
+        plinth = {"amalfi": 1.15, "alpine_hotel": 1.15}.get(style)      # their rubble base belongs at street level: the shop's own wall covers it
         if plinth and store["f"].band:
             t = store["top"]
-            store["f"].box(-w / 2 - .01, w / 2 + .01, -.10, .2, t - .02, t + plinth, store["f"].band, .012)
+            store["f"].box(-w / 2 - .01, w / 2 + .01, -.12, .2, t - .02, t + plinth, store["f"].band, .012)
             store["f"].box(-w / 2 - .02, w / 2 + .02, -.17, .0, t + plinth, t + plinth + .10, C(214, 204, 186, rough=.8, k="out"), .015)
         return kit.add(style, at=(x, y, z + store["top"]), yaw=store["yaw"], **kw)
 
