@@ -10,7 +10,8 @@ if CACHED and os.path.exists(CACHED):
     common.build_car = _car
 a = sys.argv[sys.argv.index("--") + 1:]; trk, out, clip, fr, w, spp, q = a[:7]; parts = a[7].split(",") if len(a) > 7 and a[7] != "-" else None; t = time.time()
 if not os.path.exists(os.path.join(trk, "track.json")): scene.prepare(trk)
-s = scene.build(clip, trk, q, **({"parts": parts} if parts else {})); sc = bpy.context.scene; print("BUILD %.0f s" % (time.time() - t), flush=True)
+ev = tuple(filter(None, os.environ.get("P992_EVENTS", "").split(",")))
+s = scene.build(clip, trk, q, events=ev, **({"parts": parts} if parts else {})); sc = bpy.context.scene; print("BUILD %.0f s" % (time.time() - t), flush=True)
 r = sc.render; r.engine = "CYCLES"; r.resolution_x = int(w); r.resolution_y = int(w) * 1664 // 2560; r.resolution_percentage = 100; c = sc.cycles; c.device = "CPU"; c.samples = int(spp); c.use_adaptive_sampling = True; c.adaptive_threshold = .02
 c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; r.image_settings.file_format = "PNG"; r.image_settings.color_depth = "8"; r.use_persistent_data = True
 for f in fr.split(","):

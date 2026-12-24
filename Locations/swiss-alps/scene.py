@@ -70,7 +70,7 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
     # --- life
     movers = []
     wind = veg.Wind(speed=3.0, heading=1.9, t0=off / 30, loop=60)
-    if "forest" in parts: D.forest(surf, g, quality, wind, cam_path, col, keep=[(x, y, 13) for x, y, _ in hs] + ([(*lead.point(s, 0)[:2], 12) for s in np.arange(0, lead.length, 8)] if lead else []))
+    if "forest" in parts: D.forest(surf, g, quality, wind, cam_path, col, keep=[(x, y, 13) for x, y, _ in hs] + ([(*lead.point(s, 0)[:2], 12) for s in np.arange(0, lead.length - 30, 8)] if lead else []))
     if "hamlet" in parts and hs: D.hamlet(g, col, hs)
     if "cable" in parts: movers += D.cable_car(g, col, n, off / 30)
     if "traffic" in parts: movers += D.traffic(surf, col, n, off / 30, hide=[(info["cut"] if clip == "departure" else 60, P.EXIT + 30 if clip == "departure" else info["cut"] + 10)] if lead else None)
