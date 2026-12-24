@@ -379,3 +379,81 @@ def train(col, M, cars=5, ln=17.2):
                 g.box((s * .55, y0 - .01, .82), (.30, .05, .10), "HeadLamp")
         o = g.object(f"TrainCar{c}", col, M, .7); o.parent = root
     return root
+
+
+def portal(col, M, q, face):
+    """Local surround of an underpass mouth: limestone cladding, lane signals, a height bar and planted parapet. face -1 looks back at the driver."""
+    g = Geo(); a = float(L.yaw(q)); z = float(L.z_at(q)); out = q + face * .75; at = lambda u, h, d=0.: L.at(out + face * d, u, h)
+    soffit = z + 5.35; top = .95
+    for u in np.arange(L.WALL_L + .6, L.WALL_R - .4, 1.2):                  # stone fins across the whole mouth, 30 mm joints
+        g.box(at(u, (soffit + top) / 2), (1.17, .16, top - soffit), "Stone", a)
+    g.box(at((L.WALL_L + L.WALL_R) / 2, top + .09), (L.WALL_R - L.WALL_L, .55, .18), "Concrete", a)
+    g.box(at((L.WALL_L + L.WALL_R) / 2, soffit - .04, .10), (L.WALL_R - L.WALL_L - .6, .10, .24), "Alu", a)
+    for i in range(5):                                                     # signals over the driver's lanes
+        c = at((i - 2) * L.LANE, soffit + .62, .22); g.box(c, (.86, .16, .86), "Black", a)
+        r = np.array([math.cos(a), math.sin(a), 0]); f = np.array([-math.sin(a), math.cos(a), 0]) * face
+        for pts in ([(-.07, .28), (.07, .28), (.07, -.05), (-.07, -.05)], [(-.25, -.02), (.25, -.02), (0, -.31)]):
+            g.poly([c + f * .09 + r * x + (0, 0, y) for x, y in pts], "Go")
+    for u in np.arange(-8.8, 12., .9):                                     # hanging height bar ahead of the mouth
+        g.box(at(u, soffit - .16, 14.), (.45, .05, .20), "Yellow", a); g.box(at(u + .45, soffit - .16, 14.), (.45, .05, .20), "Black", a)
+    for u in (-10.9, 12.9):
+        g.tube([at(u, z - .3, 14.), at(u, soffit + .3, 14.)], .10, "Steel", 10)
+    g.box(at(1., soffit + .3, 14.), (23.9, .16, .2), "Steel", a)
+    return [g.object(f"Portal_{q:.0f}", col, M, .6)]
+
+
+def street(col, M):
+    """Service road and pavement on the right at eye level: bus shelter, bins, bollards, benches, cabinets, kerb signs, covers, patches."""
+    g, rng = Geo(), random.Random(31); at = lambda q, u, h=0.: L.at(q, u, h + (.15 if u > 27 else .02))
+    for q0 in (872., 1012.):                                               # shelter: posts, glass back, roof with light, bench
+        a = float(L.yaw(q0))
+        g.box(at(q0, 29.6, 2.75), (2.3, 11., .16), "Alu", a); g.box(at(q0, 29.6, 2.66), (.5, 10., .03), "Frost", a)
+        for d in (-5.2, -1.8, 1.8, 5.2):
+            g.box(at(q0 + d, 30.5, 1.35), (.10, .10, 2.7), "Alu", a)
+        for d in (-3.5, 0, 3.5):
+            g.box(at(q0 + d, 30.55, 1.35), (.02, 3.3, 2.0), "Glass", a)
+        g.box(at(q0, 30.1, .46), (.42, 6., .06), "Steel", a); g.box(at(q0 + 5.1, 29.5, 1.35), (1.5, .14, 2.0), "Frost", a)
+        for d in (-2.6, 0, 2.6):
+            g.box(at(q0 + d, 30.1, .22), (.3, .07, .44), "Dark", a)
+    for q in np.arange(6., L.LAP, 9.):
+        if abs(q - 345) < 14 or not inside(q):
+            continue
+        k = rng.random(); c = at(q + rng.uniform(-1, 1), 27.45)
+        if k < .5:
+            g.tube([c, c + (0, 0, .85)], .075, "Alu", 12)
+        elif k < .68:
+            g.tube([c, c + (0, 0, .92)], .24, "Dark", 16); g.tube([c + (0, 0, .92), c + (0, 0, 1.0)], .26, "Steel", 16)
+        elif k < .80:
+            c = at(q, 33.6); g.box(c + (0, 0, .62), (.5, 1.2, 1.24), "Kerb", float(L.yaw(q)))
+        elif k < .9:
+            g.tube([c, c + (0, 0, 2.7)], .035, "Steel", 8); g.box(c + (0, 0, 2.5), (.55, .03, .55), rng.choice(("SignBlue", "SignGreen")), float(L.yaw(q)))
+        c = at(q + 3., rng.uniform(20.5, 25.5)); g.tube([c - (0, 0, .02), c + (0, 0, .006)], .34, "Dark", 20)
+        if rng.random() < .4:
+            c = at(q + 5., rng.uniform(20.6, 25)); g.box(c, (rng.uniform(.8, 2.2), rng.uniform(1.5, 5.), .008), "Black", float(L.yaw(q)))
+    return [g.object("Street", col, M, .6)]
+
+
+PEOPLE = [(866, 29.2, -1.6), (869, 29.4, -1.4), (870.2, 29.5, 1.7), (877, 29.1, -1.5), (1007, 29.3, -1.7), (1011, 29.2, 1.5), (1012.2, 29.3, -1.4), (948, 33., 2.6), (949.1, 33.2, -.6), (1064, 32.5, .3), (905, 33.4, 3.)]
+
+
+def crowd(col, clip):
+    """People at the shelters and walking the pavement between lobby doors; only near the stretch where the car passes them."""
+    import people
+    A = people.plan_idle([(*L.at(q, u, .16), float(L.yaw(q)) + h) for q, u, h in PEOPLE], seed=5, season="spring", poses=("wait", "phone", "chat"))
+    for i, (a, b) in enumerate(((845, 925), (985, 1060))):                 # both ends of a path lie inside a tower lobby
+        A += people.loop_walkers([tuple(L.at(q, u, .16)) for q, u in ((a, 52.), (a, 33.), (b, 33.), (b, 52.))], width=1.6, per_100m=5, seed=8 + i, season="spring")
+    people.check(A)
+    return people.add_actors(A, col, camera=lambda t: tuple(L.at(900., L.EGO_U, 1.4)), lod=2)
+
+
+def parked(lib, laps):
+    """Cars at the kerb of the service road, the same in every lap."""
+    kinds, rng, out = ("suv", "sedan", "suv", "taxi_cream", "van", "sedan"), random.Random(4), []
+    q = 24.
+    while q < L.LAP - 12:
+        k = rng.choice(kinds); seed = rng.randrange(900)
+        if abs(q - 345) > 18 and abs(q - 872) > 16 and abs(q - 1012) > 16 and rng.random() < .62:
+            for n in laps(q):
+                v = lib.spawn(k, f"P{int(q)}_{n}", seed=seed, lod=1 if n < 1 else 2); v.place(tuple(L.at(q + n * L.LAP, 25.55, .03)), float(L.yaw(q))); v.set_lamps(drl=0.); out.append(v)
+        q += rng.choice((6.6, 7.4, 13.5, 21.))
+    return out

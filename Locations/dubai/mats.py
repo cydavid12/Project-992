@@ -149,7 +149,8 @@ def build():
              Kerb=concrete("Kerb", (.42, .39, .33), .9), Steel=metal("Steel", (.52, .53, .54), .38), Alu=metal("Alu", (.60, .60, .60), .28, .12, True), Dark=metal("Dark", (.06, .06, .065), .45, .15),
              Shell=shell("Shell"), Glass=flat("Glass", (.07, .10, .11), .04, .0), Lamp=flat("Lamp", (.8, .8, .8), .4, emit=(1., .80, .56), power=9.), Warm=flat("Warm", (.7, .6, .45), .6, emit=(1., .66, .34), power=1.6),
              Line=flat("Line", (.7, .6, .45), .6, emit=(1., .70, .38), power=3.5), Red=flat("Red", (.3, .01, .01), .4, emit=(1., .03, .015), power=14.),
-             SignGreen=flat("SignGreen", (.004, .105, .045), .38), SignBlue=flat("SignBlue", (.008, .06, .24), .38), SignWhite=flat("SignWhite", (.68, .68, .66), .4, emit=(1, 1, 1), power=.10), Ribbon=ribbons())
+             SignGreen=flat("SignGreen", (.004, .105, .045), .38), SignBlue=flat("SignBlue", (.008, .06, .24), .38), SignWhite=flat("SignWhite", (.68, .68, .66), .4, emit=(1, 1, 1), power=.10), Ribbon=ribbons(), Stone=concrete("Stone", (.58, .52, .42), 1.2, .25), Go=flat("Go", (.02, .3, .08), .4, emit=(.05, 1., .28), power=7.), Black=flat("Black", (.012, .012, .013), .45),
+             Yellow=flat("Yellow", (.60, .36, .02), .5), Frost=flat("Frost", (.55, .60, .60), .35, emit=(1., .93, .82), power=.8))
     m.update(Window=flat("Window", (.10, .10, .10), .06, emit=(1., .82, .60), power=.85), Stripe=flat("Stripe", (.03, .16, .24), .3), HeadLamp=flat("HeadLamp", (.8, .8, .8), .3, emit=(.95, .97, 1.), power=60.))
     b = m["Glass"].node_tree.nodes["Principled BSDF"]; b.inputs["IOR"].default_value = 2.1
     return m

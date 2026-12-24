@@ -14,8 +14,8 @@ AHEAD, BEHIND = 1150., 60.
 # At frame 0 the next 180 m are empty, because the departure clip drives that stretch into a single-lane bore.
 LANES = [(-7.30, 66., [(-128, "suv"), (-84, "sedan"), (-26, "suv"), (205, "sedan"), (262, "suv"), (330, "taxi_cream"), (420, "suv"), (540, "sedan"), (660, "suv")]),
          (-3.65, 48., [(-112, "sedan"), (-58, "taxi_cream"), (190, "suv"), (246, "sedan"), (318, "suv"), (402, "suv"), (505, "sedan"), (620, "suv")]),
-         (0., 58., [(-95, "suv"), (-36, "sedan"), (187, "sedan"), (232, "suv"), (300, "van"), (372, "sedan"), (455, "suv"), (560, "taxi_cream"), (690, "suv")]),
-         (3.65, -62., [(-30, "suv"), (186, "suv"), (243, "taxi_cream"), (310, "suv"), (392, "sedan"), (480, "suv"), (610, "sedan")]),
+         (0., 58., [(-152, "suv"), (-58, "sedan"), (187, "sedan"), (232, "suv"), (300, "van"), (372, "sedan"), (455, "suv"), (560, "taxi_cream"), (690, "suv")]),
+         (3.65, -73., [(-30, "suv"), (186, "suv"), (243, "taxi_cream"), (310, "suv"), (392, "sedan"), (480, "suv"), (610, "sedan")]),
          (7.30, -80., [(-46, "van"), (184, "sedan"), (226, "coach"), (292, "suv"), (352, "box_truck"), (440, "sedan"), (555, "coach"), (680, "suv")])]
 PALE = {"van": (.62, .62, .60), "box_truck": (.60, .59, .55), "coach": (.55, .56, .57)}
 OPP_KINDS = ("suv", "sedan", "suv", "taxi_cream", "sedan", "van", "suv", "coach", "sedan", "suv", "box_truck")
@@ -98,14 +98,14 @@ def build(clip, track_dir, quality):
         extra = list(L.link(track_dir, clip))
         if clip == "arrival":
             with L.variant("arrival"):
-                o = L.segment("opp"); qs = np.linspace(545, 800, 14)
-                extra.append(dict(o, id="dxb_opp_in", loop=False, patches=[], control_points=L.at(qs, L.OPP).round(5).tolist(), tunnels=[dict(o["tunnels"][0], id="opp_in", s0=0., s1=L.BORE - 545.)]))
+                o = L.segment("opp"); qs = np.linspace(560, 800, 14)
+                extra.append(dict(o, id="dxb_opp_in", loop=False, patches=[], control_points=L.at(qs, L.OPP).round(5).tolist(), tunnels=[dict(o["tunnels"][0], id="opp_in", s0=0., s1=L.BORE - 560.)]))
         for g in extra:
             g = road.Surface(road.Segment(g)); road_build.build_road(g, quality=quality, collection=col["Road"], state="dry")
     mats.polish(["W992_AsphaltWorn", "W992_PaintWhite", "W992_PaintYellow", "W992_PatchAsphalt"], .5)
     # fixed set
     P = place
-    strip = lambda: P.ground(col["Set"], M) + P.viaduct(col["Set"], M) + P.furniture(col["Set"], M) + P.towers(col["City"])[0] + P.plants(col["Plants"])[0]
+    strip = lambda: P.ground(col["Set"], M) + P.viaduct(col["Set"], M) + P.furniture(col["Set"], M) + P.street(col["Set"], M) + P.towers(col["City"])[0] + P.plants(col["Plants"])[0]
     objs = P.station(col["Set"], M)
     objs += P.flyover(col["Set"], M, "Flyover", [(345, 210, .1), (345, 150, 1.6), (345, 90, 5.2), (345, 50, 7.4), (345, 0, 8.3), (345, -50, 8.1), (345, -90, 6.2), (345, -150, 2.), (345, -210, .1)], 12.,
                       piers=[(345, u) for u in (62, 34, 15.4, -11.5, -38.5, -66)])
@@ -113,6 +113,7 @@ def build(clip, track_dir, quality):
                       piers=[(20, 30.6), (58, 30.6), (96, 30.6), (134, 30.6), (172, 30.6), (211, 27.8), (250, 15.8), (301, -11.5), (331, -38.2), (366, -90), (388, -150), (394, -210)])
     objs += P.gantry(col["Set"], M, 190., [(-4.6, 7.2, "Abu Dhabi", "E 11", "up", "SignBlue"), (6.2, 6.4, "Al Ain", "1 km", "right", "SignGreen")])
     objs += P.gantry(col["Set"], M, 1085., [(-3.0, 8.0, "Abu Dhabi", "E 11", "up", "SignBlue")])
+    objs += P.portal(col["Set"], M, L.MOUTH, -1) + P.portal(col["Set"], M, L.EXIT, 1)
     lap = strip(); rib = P.ribbon(col["Set"], M, S["ego"])
     for o in objs + lap + rib:
         _copies([o], o.users_collection[0], (1, 2) if clip == "arrival" else (-1, 1, 2), L.STEP)
@@ -120,9 +121,9 @@ def build(clip, track_dir, quality):
         for o in lap + rib:
             bpy.data.objects.remove(o)
         P.PART[:] = [L.JOIN720, L.LAP]; strip()
-        P.PART[:] = [540., L.JOIN720]
+        P.PART[:] = [560., L.JOIN720]
         with L.variant("arrival"):
-            strip()
+            strip(); P.portal(col["Set"], M, L.BORE, 1)
         P.PART[:] = [0., L.LAP]
     far, fkit = P.far_city(col["Far"])
     # car, motion, light
@@ -132,7 +133,7 @@ def build(clip, track_dir, quality):
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
     B.set_env(hour=h, grime=.55, gain=.6); _late_lights()
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .65
-    cam.data.dof.use_dof = False
+    d = cam.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 6.2, 5.6
     c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 16
     c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
     s = Scene(clip, track_dir, S, far, col, M, quality, traffic, L, cam)
@@ -146,7 +147,7 @@ class Scene:
         import bpy, numpy as np, random, place
         self.bpy, self.np, self.clip, self.S, self.far, self.L, self.cam = bpy, np, clip, S, far, L, cam
         self.shift = {"loop": 0, "departure": 0, "arrival": 360}[clip]      # loop frame shown by clip frame 0
-        lp = np.load(os.path.join(track_dir, "loop.npz")); self.lf, self.ls = lp["frame"], lp["s"]
+        lp = np.load(os.path.join(track_dir, "loop.npz")); self.lf, self.lq = lp["frame"], L.station_of(lp["y"])
         me = np.load(os.path.join(track_dir, clip + ".npz")); self.mf, self.my, self.mx = me["frame"], me["y"], me["x"]
         lib = traffic.Library(collection=col["Traffic"], region="dubai", quality=quality, gain=.55); self.cars = []; rng = random.Random(9)
         for li, (u, amp, row) in enumerate(LANES):
@@ -163,6 +164,9 @@ class Scene:
                 q += rng.uniform(62, 128)
         for v, *_ in self.cars:
             v.set_lamps(drl=1., head=1., tail=1., sign=1., interior=.4)
+        first = L.JOIN720 if clip == "arrival" else 0.
+        self.parked = place.parked(lib, lambda q: [n for n in (0, 1) if not (n == 0 and q < max(first, L.START - 20))])
+        self.crowd = place.crowd(col["Traffic"], clip) if clip != "departure" else None
         self.train = place.train(col["Traffic"], M)
         self.blocks = [o for o in col["City"].objects if o.name.startswith("BLD_")]
         self.blocks = [(o, tuple(o["org"])[:2]) for o in self.blocks if "org" in o]
@@ -172,7 +176,7 @@ class Scene:
     # -- where things are at loop time f (frames, any real number) -------------------------------------
     def ego_q(self, f):
         k = math.floor(f / self.L.FRAMES)
-        return self.L.START + float(self.np.interp(f - k * self.L.FRAMES, self.lf, self.ls)) + k * self.L.LAP
+        return float(self.np.interp(f - k * self.L.FRAMES, self.lf, self.lq)) + k * self.L.LAP
 
     def _where(self, c, f):
         v, way, u, gap, amp, ph, wob, wp, du = c; w = 2 * math.pi * f / self.L.FRAMES; L = self.L
@@ -243,6 +247,10 @@ class Scene:
         ex, ey = (float(np.interp(f, self.mf, a)) for a in (self.mx, self.my))
         for o, (x, y) in self.blocks:                               # dark at a kilometre, evening by the time we pass
             r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -1.4 + 2.5 * r; o.update_tag()
+        if self.crowd:
+            self.crowd.pose(t % L.FRAMES + 1)
+        inside = L.smooth((eq - L.MOUTH + 25) / 60) * (1 - L.smooth((eq - L.EXIT + 45) / 60)) if self.clip == "loop" else 0.
+        sc.view_settings.exposure = .65 + .55 * float(inside)      # the eye adapts under the roof
         self.phase.default_value = (t % L.FRAMES) / L.FRAMES
         sc.frame_set(bf)
 

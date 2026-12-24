@@ -13,7 +13,7 @@ LAP, START, FRAMES, FPS = 1200., 300., 1800, 30
 MOUTH, EXIT, DEPTH = 425., 600., 7.0
 LANE, LANES = 3.65, 5
 HALF = LANE * LANES / 2                     # 9.125: lane edge
-EGO_U = LANE                                # fourth lane of five
+EGO_U = LANE                                # fourth lane of five; ego_u(q) adds the lane change
 OPP = -23.05                                # middle of the opposing carriageway
 WALL_R, WALL_L = 13.0, OPP - 13.0           # faces of the ramp retaining walls
 RAIL_U, RAIL_Z = -48.0, 10.6                # elevated line: middle of the deck, rail height
@@ -46,8 +46,10 @@ _x, _y, _yaw, _k = _curve()
 STEP = np.array([_x[-1] - _x[0], _y[-1] - _y[0], 0.])
 
 
+# m from frame 0, m/s: level into the tunnel, pull out of the ramp, coast, ease off in the denser traffic, pick up again
+SPEED = [(0, 21.), (250, 21.), (330, 24.), (430, 23.4), (520, 21.8), (640, 18.4), (780, 18.6), (900, 22.), (1040, 22.6), (1200, 21.)]
 VARIANT = [None]                            # "arrival": the last stretch before frame 720 runs straight, up out of the service bore
-BORE, JOIN720 = 657.9, 780.                 # mouth of that bore, and the station of loop frame 720
+BORE, JOIN720 = 675., 798.92                 # mouth of that bore, and the station of loop frame 720
 
 
 class variant:
@@ -61,8 +63,20 @@ class variant:
         VARIANT[0] = None
 
 
+def ego_u(q):
+    """Out into the middle lane before the footbridge, back again before the lap ends."""
+    r = np.asarray(q, float) % LAP
+    return EGO_U - LANE * smooth((r - 838) / 95) * (1 - smooth((r - 1072) / 95))
+
+
+def station_of(y):
+    """Station of the car from its world y, valid over the loop."""
+    q = np.arange(START - 40, START + LAP + 41, 1.)
+    return np.interp(y, at(q, ego_u(q))[:, 1], q)
+
+
 def z_arrival(q):
-    return -6.3 * (1 - smooth((np.asarray(q, float) - 636) / 141))
+    return -6.3 * (1 - smooth((np.asarray(q, float) - 655) / 142))
 
 
 def z_at(q):
@@ -104,8 +118,8 @@ def spec():
     d = np.arange(0, 301, 2.); w = 1 - smooth(d / 40); near = JOIN720 - np.minimum(d, 40)     # arrival, measured back from frame 720
     ga = np.gradient(z_arrival(JOIN720 - d), -d) - np.interp(near, _q, np.gradient(z_at(_q), _q)) * w
     ka = -np.interp(near, _q, _k) * w
-    return dict(id="dubai_loop", points=at(q, EGO_U).round(5).tolist(), yaw_step=0., smooth=.8, duration=FRAMES / FPS, speed_limit=22., surface="dry",
-                mood="flow", seed=971, stops=[], indicators=[],
+    return dict(id="dubai_loop", points=at(q, ego_u(q)).round(5).tolist(), yaw_step=0., smooth=.8, duration=FRAMES / FPS, speed_limit=[[v0, v1] for v0, v1 in SPEED], surface="dry",
+                mood="flow", seed=971, stops=[], indicators=[dict(side='l', s0=828 - START, s1=905 - START), dict(side='r', s0=1062 - START, s1=1138 - START)],
                 tunnel=dict(departure=dict(grade=np.column_stack([dep - START, g]).round(6).tolist(), kappa=np.column_stack([dep - START, k]).round(7).tolist()),
                             arrival=dict(grade=np.column_stack([d, ga]).round(6).tolist(), kappa=np.column_stack([d, ka]).round(7).tolist())))
 
@@ -129,7 +143,7 @@ def link(track_dir, clip):
     P, a = np.column_stack([d["x"], d["y"], d["z"]])[m], d["yaw"][m]; S = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]
     mid = P - np.column_stack([np.cos(a), np.sin(a), 0 * a]) * EGO_U        # the ego lane keeps its own line
     mouth = MOUTH - START if clip == "departure" else S[-1] - (JOIN720 - BORE)
-    a0, b0 = (100., S[-1]) if clip == "departure" else (0., S[-1] + 20.)     # chunks of the loop road start at stations 400 and 800
+    a0, b0 = (100., S[-1]) if clip == "departure" else (0., S[-1] + 800. - JOIN720)     # chunks of the loop road start at stations 400 and 800
     s = np.unique(np.r_[np.linspace(a0, b0, 14)])
     pts = np.column_stack([np.interp(s, np.r_[S, S[-1] + 40], np.r_[mid[:, i], mid[-1, i] + (40. if i == 1 else 0.)]) for i in range(3)])
     base = segment("ego"); lanes = [dict(l) for l in base["lanes"]]
@@ -155,7 +169,7 @@ if __name__ == "__main__":
     c, m, track = tracks(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp())
     P, lp = track.PRE, c["loop"]
     i = lambda f: P + 4 * f
-    print("lap %.2f  STEP %s  v0/720 %.1f %.1f  q720 %.1f  mouth_from_join %s" % (m["loop_length"], STEP.round(1), lp["v"][i(0)], lp["v"][i(720)], START + lp["s"][i(720)], m.get("mouth_from_join")))
+    print("speed min/max %.1f %.1f, strongest a %.2f %.2f" % (lp["v"].min(), lp["v"].max(), lp["a"].min(), lp["a"].max())); print("lap %.2f  STEP %s  v0/720 %.1f %.1f  q720 %.2f  mouth_from_join %s" % (m["loop_length"], STEP.round(1), lp["v"][i(0)], lp["v"][i(720)], station_of(lp["y"][i(720)]), m.get("mouth_from_join")))
     print("yaw max %.3f  lateral g max %.2f m/s2" % (abs(_yaw).max(), abs(lp["v"] ** 2 * np.interp((lp["s"] + START) % LAP, _q, _k)).max()))
     for n in ("departure", "arrival"):
         d = c[n]; print(n, [tuple(np.round([d["x"][i(f)], d["y"][i(f)], d["z"][i(f)], d["yaw"][i(f)]], 2)) for f in (0, 90, 180, 270, 359)])
@@ -178,6 +192,6 @@ if __name__ == "__main__":
     i = P + 4 * 360; d = c["arrival"]; e = P + 4 * 720
     print("arrival end minus loop 720 (m, rad):", [round(float(d[k][i] - lp[k][e]), 5) for k in ("x", "y", "z", "yaw", "v")])
     with variant("arrival"):
-        qs = np.arange(530, 780, 25.); w = at(qs, EGO_U); print("arrival path minus variant (m)", round(float(abs(np.column_stack([np.interp(qs, START + d["s"], d[k]) for k in "xyz"]) - w).max()), 3))
+        qs = np.arange(550, 797, 25.); w = at(qs, EGO_U); print("arrival path minus variant (m)", round(float(abs(np.column_stack([np.interp(qs, JOIN720 + d["y"] - lp["y"][e], d[k]) for k in "xyz"]) - w).max()), 3))
     for w in ("ego", "opp"):
         s = road.Surface(road.Segment(segment(w))); print(w, round(s.length, 2), road.validate(s)[:4], [s.side(k, 100.) for k in ("left", "right")][1])
