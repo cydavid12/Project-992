@@ -67,6 +67,7 @@ def main():
         ap.add_argument("--" + n, default=d)
     ap.add_argument("--samples", type=int, default=20); ap.add_argument("--threshold", type=float, default=.03)
     ap.add_argument("--minutes", type=float, default=24.); ap.add_argument("--check", action="store_true")
+    ap.add_argument("--border", default="", help="x0,x1,y0,y1 as fractions from the top left: render only this part")
     ap.add_argument("--cam", default="", help="x,y,z,aim x,y,z,hfov: a still from another place, relative to the car")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     t0 = time.time(); size = [int(v) for v in a.size.split("x")]
@@ -83,6 +84,10 @@ def main():
     trim = lambda: (loop.trim(), round(int(next(l for l in open("/proc/self/status") if l.startswith("VmRSS")).split()[1]) / 2**20, 2))[1]
     sc = bpy.context.scene; r, cy = sc.render, sc.cycles
     r.resolution_x, r.resolution_y, r.resolution_percentage = *size, 100
+    if a.border:
+        x0, x1, y0, y1 = (float(q) for q in a.border.split(","))
+        r.use_border = r.use_crop_to_border = True
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
     r.use_persistent_data = False; cy.debug_use_compact_bvh = True
     cy.samples, cy.adaptive_threshold = a.samples, a.threshold
     r.image_settings.file_format, r.image_settings.color_depth = "PNG", "8"

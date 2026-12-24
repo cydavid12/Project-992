@@ -518,6 +518,7 @@ class Lap:
         self.fx.setup(self.cam, body)
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
         sc.frame_set(1)
+        weather_fx.tail_beads(car_weather.geo, body)
         self.cw = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, clip), "tokyo", quality=quality,
                                          mouth=links.MOUTH_FRAME.get(clip, 180))
         sc.cycles.volume_bounces = 2
@@ -739,6 +740,7 @@ class Lap:
         self.fx.speed = float(self.c["v"][self.c0 + 2 * f])
         self.fx.air = weather_fx.fxs.smooth(62., 92., cy) if dep else 1 - weather_fx.fxs.smooth(172., 202., cy) if arr else 0.
         self.fx.update(lf + 1)
-        self.cw.set(f)
+        w, _ = self.cw.at(f)                               # steady heavy rain: more water runs than in the shared table
+        self.cw.set(f, state=w.with_(beads=min(1., w.beads * 1.15), flow=min(1., w.flow * 1.4)))
         trim()
         return dict(cam_y=round(cy, 3), car_y=round(car_y, 3), shown=shown, people=near, signal_a=a, signal_b=b)
