@@ -153,12 +153,12 @@ def material(style="alpine", step=None):
         hn = nt.mul(nt.sub(nt.lerp(pick, h1, h2), sd(a)["mean"][0]), nt.mul(near, amp[0])); hf = nt.mul(nt.sub(h3, sd(b)["mean"][0]), amp[1])
         h = nt.add(hn, hf); rel = nt.lerp(near, h3, nt.lerp(pick, h1, h2))
         if k == "rock":                                                              # beds, stains, lichen
-            bed = C.noise(34, 5, .62, squash=.045, seed=5); streak = C.noise(2.6, 5, .6, squash=16, seed=6); steep = nt.ramp(nz, .75, .35)
-            c = nt.v("MULTIPLY", c, nt("ShaderNodeMix", 1, dict(data_type="VECTOR"), _0=nt.ramp(bed, .30, .70), _4=(.62, .63, .67), _5=(1.38, 1.33, 1.25)))
+            bed = C.noise(300, 6, .68, squash=.10, seed=5, dist=.35); streak = C.noise(2.6, 5, .6, squash=16, seed=6); steep = nt.ramp(nz, .75, .35)
+            c = nt.v("MULTIPLY", c, nt("ShaderNodeMix", 1, dict(data_type="VECTOR"), _0=nt.ramp(bed, .32, .68), _4=(.70, .71, .75), _5=(1.28, 1.24, 1.17)))
             c = nt.scale(c, nt.lerp(steep, 1.0, nt.ramp(streak, .36, .60, .50, 1.12)))
             if style in ("alpine", "norway", "iceland", "floating"):
                 c = nt.col(nt.mul(nt.ramp(nt.add(nt.mul(n_fine, .5), nt.mul(n_mid, .5)), .52, .66), .45), c, (.115, .115, .062))
-            h = nt.add(h, nt.mul(nt.ramp(bed, .42, .55), .35 if style not in ("lava",) else .05))
+            h = nt.add(h, nt.mul(nt.ramp(bed, .42, .55), .6 if style not in ("lava",) else .05))
         elif k in ("grass", "moss"):
             dry = nt.ramp(nt.add(nt.mul(n_mid, .6), nt.mul(n_big, .4)), .36, .64); hue = tuple(alb[k][j] * f for j, f in enumerate((1.75, 1.12, 1.15)))
             c = nt.col(nt.mul(dry, .62), c, nt.v("MULTIPLY", nt.v("DIVIDE", c, alb[k]), hue)); c = nt.scale(c, nt.ramp(n_big, .3, .7, .78, 1.2))
@@ -213,7 +213,7 @@ def cover(kind, style):
     rnd = nt("ShaderNodeObjectInfo", "Random")
     if kind == "tuft":
         g = alb["grass"]; tip = nt.attr("tip")
-        c = nt.col(nt.ramp(rnd, .35, .95), tuple(q * 1.15 for q in g), (g[0] * 2.5, g[1] * 1.75, g[2] * 2.2)); c = nt.scale(c, nt.lerp(tip, .55, 1.35))
+        c = nt.col(nt.ramp(rnd, .35, .95), tuple(q * 1.7 for q in g), (g[0] * 3.6, g[1] * 2.5, g[2] * 2.9)); c = nt.scale(c, nt.lerp(tip, .75, 1.3))
         d = nt("ShaderNodeBsdfPrincipled", None, None, Base_Color=c, Roughness=.62); d.inputs["Specular IOR Level"].default_value = .25
         tr = nt("ShaderNodeBsdfTranslucent", 0, None, Color=c); s = nt("ShaderNodeMixShader", 0, None, _0=.35, _1=d.outputs[0], _2=tr)
     else:

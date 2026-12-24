@@ -151,7 +151,10 @@ class Segment:
             for q in d["structures"]:
                 k = q.get("type", "")
                 kind = "tunnel" if k in ("bore", "tunnel") else "bridge" if k.endswith("bridge") else k
-                d["features"].append(dict(q, kind=kind, s0=q["s"][0], s1=q["s"][1],
+                span = q.get("s") or [first(q, "s0", "from_s", default=0), first(q, "s1", "to_s")]
+                if span[1] is None:
+                    continue
+                d["features"].append(dict(q, kind=kind, s0=span[0], s1=span[1],
                                           bridge_type="truss" if "truss" in k else "beam"))
         s = d.get("surface")
         if isinstance(s, str) and s not in ("asphalt_dark", "asphalt_worn", "asphalt_coarse", "concrete"):
@@ -238,6 +241,9 @@ class Segment:
         fs = first(d, "features", default=[])
         for f in fs if isinstance(fs, list) else []:
             types = {str(f.get("type")), str(f.get("kind"))}
+            if f.get("s0") is None or f.get("s1") is None:   # point features belong to the location recipe
+                self.other_features.append(f)
+                continue
             sides = ["left", "right"] if f.get("side") == "both" else [f.get("side", "right")]
             if "tunnel" in types and not self.tunnels_given(d):
                 t = dict(f, lining_name=f.get("lining"))

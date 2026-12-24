@@ -2,7 +2,7 @@
 import numpy as np
 from terrain_core import (TAU, blur, facets, fbm, grad, gullies, perlin, polyline_query, rand2, resample, smax, smin, smooth)
 from terrain_forms import Field, coast, dunes, fjord, hills, lava_field, mountains, plain, snow_field
-from terrain_mesh import (Frame, MeshData, adaptive_grid, basalt_columns, boulder, boulder_set, cliff, floating_rock, instance,
+from terrain_mesh import (Frame, MeshData, adaptive_grid, basalt_columns, boulder, boulder_set, cliff, clump, floating_rock, instance,
                           merge, scatter_faces, tuft)
 
 MASKS = ("rock", "grass", "scree", "snow", "sand", "wet", "moss")
@@ -10,11 +10,11 @@ MASKS = ("rock", "grass", "scree", "snow", "sand", "wet", "moss")
 BANDS = {"final": ((7, .25), (18, .5), (45, 1), (150, 2), (500, 4), (1400, 8), (3500, 16), (1e9, 32)),
          "draft": ((7, .5), (18, 1), (60, 2), (200, 4), (700, 8), (2000, 16), (1e9, 32))}
 # rock_lo/hi: slope (rise/run) where bare rock starts and is complete. fac, soft: relief of rock joints and of soil, per metre of wavelength.
-_S = dict(rock_lo=.75, rock_hi=1.15, fac=.16, soft=.035, gully=.8, scree=.6, grass=1.0, moss=0.0, sand=0.0, bare=0.0, snowline=None, waves=(90, 30, 9, 3, 1))
+_S = dict(rock_lo=.75, rock_hi=1.15, fac=.16, soft=.035, gully=.8, scree=.6, grass=1.0, moss=0.0, sand=0.0, bare=0.0, snowline=None, crag=1.0, waves=(90, 30, 9, 3, 1))
 STYLES = {"alpine": dict(_S, treeline=2300), "norway": dict(_S, moss=.35, fac=.18), "iceland": dict(_S, moss=.75, grass=.55, bare=.35, soft=.045),
-          "lava": dict(_S, rock_lo=.12, rock_hi=.5, fac=.24, soft=.11, gully=0, scree=.4, grass=.15, moss=.6, bare=.75),
-          "limestone": dict(_S, rock_lo=.6, rock_hi=1.0, fac=.17, grass=.8, bare=.25), "desert": dict(_S, fac=.13, soft=.012, gully=.35, sand=1.0, grass=0, scree=.5),
-          "snow": dict(_S, soft=.015, snowline=-1e6), "tropical": dict(_S, sand=.35, soft=.02), "floating": dict(_S), "urban": dict(_S, soft=.01, gully=0)}
+          "lava": dict(_S, crag=0, rock_lo=.12, rock_hi=.5, fac=.24, soft=.11, gully=0, scree=.4, grass=.15, moss=.6, bare=.75),
+          "limestone": dict(_S, rock_lo=.6, rock_hi=1.0, fac=.17, grass=.8, bare=.25), "desert": dict(_S, crag=.5, fac=.13, soft=.012, gully=.35, sand=1.0, grass=0, scree=.5),
+          "snow": dict(_S, soft=.015, snowline=-1e6), "tropical": dict(_S, sand=.35, soft=.02), "floating": dict(_S), "urban": dict(_S, crag=0, soft=.01, gully=0)}
 
 
 class _Road:
@@ -74,6 +74,14 @@ class _Road:
                 w = smooth(24, 14, np.maximum(out[n], o))
                 out[n] = out[n] * (1 - w) + o * w; z[n] = z[n] * (1 - w) + e * w
         return out, z, st, sd, self._span(st, self.tunnels), self._span(st, self.bridges), d
+
+
+def lava_coast(shore, size=(5000, 5000), center=(0, 0), land_side="left", kind="rocky", cliff=14, relief=140, lava=5, lobe=45, age=.45, seed=0, cell=None):
+    """Lava flows over an eroded coastal plain, ending in a broken black shore."""
+    c = coast(shore, size, center, land_side, kind, cliff, relief, 40, cell, seed); X, Y = c.coords()
+    l = lava_field(size, center, lava, lobe, 0, age, None, c.cell, seed + 5); e = c.layers["shore"]
+    c.z = c.z + l.sample(X, Y) * smooth(-12, 45, e); c.layers["lobe_edge"] = l.sample_layer("lobe_edge", X, Y) * (e > 0); c.layers["age"] = np.full(c.z.shape, age)
+    return c
 
 
 def loop_axis(surf, laps=2, step=25):
@@ -162,6 +170,9 @@ class Terrain:
         sand = np.clip(self.f.sample_layer("sand", x, y), 0, 1); r = r * (1 - sand)
         if p["bare"]:
             r = np.maximum(r, p["bare"] * smooth(-.1, .25, fbm(x / 45, y / 45, 4, seed=sd + 4)) * (1 - sand))
+        if r.max() > .01 and p["crag"]:                                       # ridges and buttresses that the eroded grid is too coarse to hold
+            k = np.flatnonzero(r > .01); w = r[k] * p["crag"] * (und if np.isscalar(und) else und[k]) * smooth(30, 160, d[k])
+            z[k] += w * (30 * fbm(x[k] / 330, y[k] / 330, 5, .52, seed=sd + 30, ridged=True) + 26 * facets(x[k] / 150, y[k] / 150, sd + 31, .8))
         keep = 1.0 - (.8 * self._snowfall(x, y, z, sl) if self.snow else 0)
         for i, wl in enumerate(p["waves"]):
             w = W(wl) * keep; k = np.flatnonzero(w > .001)
@@ -170,7 +181,7 @@ class Terrain:
             X, Y, R = x[k], y[k], r[k]
             f = np.zeros(len(k)); m = R > .01
             if m.any():
-                f[m] = R[m] * p["fac"] * min(wl, 34) * facets(X[m] / wl + .3 * Y[m] / wl, Y[m] / wl - .2 * X[m] / wl, sd + 200 + i)
+                f[m] = R[m] * p["fac"] * min(wl, 70) * facets(X[m] / wl + .3 * Y[m] / wl, Y[m] / wl - .2 * X[m] / wl, sd + 200 + i)
             s = p["soft"] * wl ** .8 * (1 - R) * (1 - .8 * sand[k]) * perlin(X / wl, Y / wl, sd + 220 + i)
             z[k] += (f + s) * w[k] * (und if np.isscalar(und) else und[k])
         return z, sl, r, sand
@@ -402,29 +413,39 @@ class Terrain:
                 break
         return out[:count]
 
-    def ground_cover(self, collection, name, s_range=None, width=16, stones=5.0, grass=26.0, road=0, seed=0, laps=(-1, 2), origin=(0, 0, 0)):
+    def ground_cover(self, collection, name, s_range=None, width=16, stones=5.0, grass=26.0, road=0, seed=0, laps=(0, 1), origin=(0, 0, 0)):
         """Loose stones and short tufts beside the road, per square metre at the verge, thinning outwards. Face-instanced."""
         import terrain_mat
         r = self.roads[road]; a, b = s_range or (0, r.L); rng = np.random.default_rng(seed + 9); out = []
         off = self.tile_offsets(laps)
-        for kind, rho in (("stone", stones), ("tuft", grass)):
+        jobs = (("stone", stones * .16, None), ("pebble", stones / 20, 1), ("tuft", grass / 14, 1))
+        for kind, rho, _ in jobs:
             if rho <= 0:
                 continue
-            n = int((b - a) * 2 * width * rho * .5); s = rng.uniform(a, b, n); sg = rng.choice([-1, 1], n); o = width * rng.uniform(0, 1, n) ** 1.5 + .05
+            n = int((b - a) * 2 * width * rho); s = rng.uniform(a, b, n); sg = rng.choice([-1, 1], n); o = width * rng.uniform(0, 1, n) ** 1.7 + .05
             f = lambda q: np.interp(s, r.st, q)
             tx, ty = f(np.gradient(r.p[:, 0], r.st)), f(np.gradient(r.p[:, 1], r.st)); L = np.hypot(tx, ty)
             u = sg * (o + np.where(sg > 0, f(r.hw[:, 1]), f(r.hw[:, 0]))); x, y = f(r.p[:, 0]) + u * ty / L, f(r.p[:, 1]) - u * tx / L
-            e = self._eval(x, y); N = self.normal(x, y, .2); M = self._masks(x, y, e, N[:, 2]); live = (1 - 2 * M["wet"]) if kind == "tuft" else 1
-            clump = smooth(-.25, .35, self._wrap(lambda X, Y: fbm(X / 2.4, Y / 2.4, 3, seed=self.seed + 420), x, y))
-            pr = (np.clip(1.25 * M["grass"] + .25 * M["moss"], 0, 1) * (.25 + .75 * clump) if kind == "tuft" else np.clip(M["scree"] * 1.1 + .25 * M["rock"] + .04 * (M["grass"] + M["moss"]) + .05 * M["sand"], 0, 1)) * live
-            pr = pr * (1 if self.snow is None else 1 - M["snow"]) * ~e["hole"] * (e["d"] > .04) * (N[:, 2] > (.6 if kind == "tuft" else .75))
+            e = self._eval(x, y); h = .25; zx, zy = self._eval(x + h, y)["z"], self._eval(x, y + h)["z"]
+            N = np.stack([e["z"] - zx, e["z"] - zy, np.full(n, h)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True); M = self._masks(x, y, e, N[:, 2])
+            green = kind == "tuft"; q = 1 / np.maximum(1 - M["wet"], .5)
+            if green:
+                pr = np.clip(1.3 * M["grass"] + .25 * M["moss"], 0, 1) * smooth(-.35, .25, self._wrap(lambda X, Y: fbm(X / 2.4, Y / 2.4, 3, seed=self.seed + 420), x, y)) * (1 - 1.6 * M["wet"])
+                size = rng.uniform(.75, 1.35, n) * (1 + .4 * smooth(1, 5, o))
+            else:
+                pr = np.clip(M["scree"] * 1.1 + .3 * M["rock"] + .04 * (M["grass"] + M["moss"]) + .03 * M["sand"], 0, 1) * q
+                size = np.minimum(.04 * (1 - rng.uniform(0, .97, n)) ** -.62 * (1 + 1.1 * smooth(1.2, 5, o)), .5) if kind == "stone" else rng.uniform(.8, 1.25, n)
+            pr = pr * (1 - .9 * M["snow"]) * ~e["hole"] * (e["d"] > (.35 if kind != "stone" else .06)) * (N[:, 2] > (.6 if green else .78))
             k = rng.uniform(0, 1, n) < pr
-            size = (.55 + .9 * rng.uniform(0, 1, n) ** 1.6) * (1 + .5 * smooth(1, 5, o)) if kind == "tuft" else .012 * (1 - rng.uniform(0, .985, n)) ** -.62 * (1 + 1.2 * smooth(1.2, 5, o))
-            size = np.minimum(size, .45) if kind == "stone" else size
-            P = np.c_[x, y, e["z"]] - N * (size * (.12 if kind == "stone" else 0))[:, None]
-            proto = boulder_set(5, seed + 3, 2, .55) if kind == "stone" else [tuft(seed + i) for i in range(5)]
-            up = N if kind == "stone" else (N + [0, 0, 2]) / np.linalg.norm(N + [0, 0, 2], axis=1, keepdims=True)
-            out += scatter_faces(collection, f"{name}_{kind}", proto, P[k], up[k], size[k], seed, terrain_mat.cover(kind, self.style), off, origin)
+            up = (N + [0, 0, .6]) / np.linalg.norm(N + [0, 0, .6], axis=1, keepdims=True) if green else N
+            P = np.c_[x, y, e["z"]] - N * (size * .12 if kind == "stone" else 0 * size)[:, None]
+            if kind == "stone":
+                proto = boulder_set(6, seed + 3, 2, .55)
+            elif kind == "pebble":
+                peb = [b.transformed(1.0, 0, (0, 0, .12)) for b in boulder_set(5, seed + 5, 1, .4)]; proto = [clump(peb, 24, .26, seed + i, (.010, .034)) for i in range(4)]
+            else:
+                proto = [clump([tuft(seed + i) for i in range(5)], 14, .30, seed + i) for i in range(5)]
+            out += scatter_faces(collection, f"{name}_{kind}", proto, P[k], up[k], size[k], seed, terrain_mat.cover("tuft" if green else "stone", self.style), off, origin)
         return out
 
 

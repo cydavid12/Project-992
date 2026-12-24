@@ -41,7 +41,7 @@ def spec(surf, t):
                portal_material=loc[3], lamp_scale=1.0, day_boost=1.0, fans=0.0, handrail=True, cables=True)
     if t.get("shape") == "box":
         out.update(wall=4.7, crown=5.3, power=9.0)
-    alias = dict(wall_height="wall", crown_height="crown", height="crown", clear_height="crown")
+    alias = dict(wall_height="wall", crown_height="crown", height="crown", clear_height="crown", clear_height_m="crown")
     for a, v in t.items():
         a = alias.get(a, a)
         if a in out and a != "kind" and v is not None:

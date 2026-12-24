@@ -334,6 +334,15 @@ def tuft(seed=0, height=0.16, blades=26, spread=0.07):
     return MeshData(np.array(V), np.array(F), {"tip": np.array(T)})
 
 
+def clump(items, n, radius, seed=0, scale=(.7, 1.3)):
+    """Several small things merged into one patch, so that one instance covers more ground."""
+    rng = np.random.default_rng(seed); out = []
+    for _ in range(n):
+        a, r = rng.uniform(0, TAU), radius * rng.uniform(0, 1) ** .6
+        out.append(items[rng.integers(len(items))].transformed(rng.uniform(*scale) * (1 - .3 * r / radius), rng.uniform(0, TAU), (r * np.cos(a), r * np.sin(a), 0)))
+    return merge(out)
+
+
 def scatter_faces(collection, name, protos, pos, nor, size, seed=0, material=None, offsets=((0, 0, 0),), origin=(0, 0, 0)):
     """Face-instanced copies: cheap in memory and in object count. `size` scales a unit prototype."""
     import bpy

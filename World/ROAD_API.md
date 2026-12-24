@@ -1,4 +1,5 @@
 # Road and tunnel API v1 (owner w23)
+Status 2026-12-24: all modules exist and have been previewed at 480-800 px (dry, wet, snow, three linings, headwall portal, masonry and arch bridges). Built but not yet viewed: hood portal, box section, jet fans, beam, box, truss and suspension bridges, kerbs, drains.
 Pure numpy (no bpy): `road.py`, `road_mesh.py`, `road_bridge.py`, `tunnel.py`. Blender only: `road_build.py`. Put `World/` on `sys.path`.
 
 ## Conventions
@@ -36,18 +37,27 @@ Only `id` and `control_points` are required. Every other field has a default.
 * **barriers.type**: `wbeam jersey stone rail timber noise`. `offset` = metres outward from the kerb/gutter edge (default 0.35), `sink` = buried end terminals.
 * **bridges.type**: `beam box arch masonry suspension`. `ground` = z number, `[[s,z],...]`, or pass `ground=callable(x,y)->z` to `build_road`. Also `pier_spacing`, `depth`. Rails are added unless `"rail": null`.
 
+## Loops (60 s drives)
+Set `"loop": true` on a segment. The end must be the start moved by a rigid step (a straight run is fine): begin and end with 3 collinear points over 40 m or more, the same grade, heading and lane widths. **Total turn must be 0 or 360 degrees**, or the sun and sky jump. No link tunnel inside a loop; keep bridges and internal tunnels 14 m from the ends, or cover the whole lap with `s0: 0, s1: length`. `validate` reports every mismatch (`check_loop`).
+* Lap length: speed x 60 s, e.g. about 1,320 m at 22 m/s. Drive exactly `surf.length` per loop.
+* Dashes, posts, drains, studs, barrier posts, undulation and textures are fitted to a whole number per lap (spacing changes by a few percent at most).
+* `s` is free: `point`, `frame`, `ego_pose`, `lane_center`, `dist` accept `s < 0` and `s > length`. `surf.c.matrix(k)` is the 4x4 that moves lap 0 to lap k: **scenery must be repeated with it** so that the view over the seam matches.
+* `build_road(surf, s_range=(-200, surf.length + 600))` adds neighbouring laps as linked copies (same mesh data).
+* For your own seam-free textures use the `rc` attribute (below) instead of world position.
+
 ## Link tunnels and the shared dark middle
 Every location ends in a `link_out` tunnel and starts in a `link_in` tunnel. They meet at the JOIN, in the centre of the shared dark middle. Constants are in `tunnel.LINK`:
 | | |
 |---|---|
 | dark half | last 40 m of `link_out`, first 40 m of `link_in`; lamps off, reflectors only |
 | taper | the 80 m next to it: lanes, shoulders, kerbs, lining all ease to the shared section |
-| shared section | ONE 4.0 m lane, ego at **u=0**, straight, level, bank 0, 22.2 m/s; 0.75 m shoulder, 0.3 m gutter, 0.75 m walkway each side |
+| shared section | ONE 4.0 m lane, ego centred in it, straight, level, bank 0, 22.2 m/s; 0.75 m shoulder, 0.3 m gutter, 0.75 m walkway each side |
 | minimum tunnel | 200 m mouth to join; 300 m or more recommended |
+The ego lane keeps its own line, so the join is matched on the EGO lane centre: place the next segment so both ego lines meet there (`check_join` tests this).
 What you must supply: centreline straight and level for the 120 m next to the join. The module does the tapers. For `link_out` the join is the segment END, for `link_in` the segment START, and `s0`/`s1` is the mouth. The single symmetric lane is what hides a traffic-side change. Oncoming (`dir:-1`) lanes must reach width 0 before the mouth (use width keyframes behind a splitter or a separate tube); `validate` reports it if not.
 Camera and exposure at the join are not defined here; follow w11's schema.
 
-Tunnel fields: `role` `link_out|link_in|internal`, `s0`,`s1`, `from`,`to` (location slugs, choose the linings), `portal` `headwall|hood`, `portal_material`, `lamp_scale` (1), `day_boost` (1 = off, 2-3 by day). Links blend lining 0 to 0.5 outbound and 0.5 to 1 inbound, replacing whole panels one by one.
+Tunnel fields: `role` `link_out|link_in|internal`, `s0`,`s1`, `lining` `concrete|tiled|rock`, `shape` `box` (default arched), `wall`, `crown`, `power` (section in metres above the walkway), `portal` `headwall|hood`, `portal_material` `Concrete|Stone`, `lamp` `strip_cool|strip_warm|flood_sodium`, `lamp_scale` (1; one value per segment), `day_boost` (above 1 doubles the lamps for 60 m by the mouths), `fans` (spacing in m, 0 = none), `handrail`, `cables`. Defaults come from the location (`tunnel.LOCATIONS`). In a link each half changes from its own lining to the shared concrete lining ring by ring through the taper, so the dark section is identical on both sides whatever the two locations use. Keep `handrail` and `cables` on in links.
 
 ## Python
 ```python
@@ -55,9 +65,12 @@ import road, road_build, tunnel
 seg  = road.load_segment("route.json", "alps-a1")   # or road.Segment(dict)
 surf = road.Surface(seg)
 print(road.validate(surf))                          # list of problem strings, [] = ok
-objs = road_build.build_road(surf, quality="draft", s_range=(0,400), focus_s=120,
-                             ground=None, origin=(0,0,0), collection=None, materials=None)
+objs = road_build.build_road(surf, quality="draft", s_range=(0,400), focus_s=None,
+                             ground=None, origin=(0,0,0), collection=None, materials=None,
+                             state="dry", barriers=True)
+road_build.set_state("wet")                         # or dry|damp|snow, or wet=0..1, snow=0..1
 ```
+Weather: value nodes `W992_wet` and `W992_snow` in every ground material can be keyframed. Tunnels stay dry. Snow is shading only (no height). `quality` has no effect yet; leave `focus_s` at None for a moving camera.
 `build_road` builds road, markings, drains, patches, barriers, bridges and tunnels and returns `{name: object}`. `focus_s` picks chunk detail (within 25 m, 150 m, beyond). `origin` is subtracted from world positions: **rebase so the camera is within about 1 km of 0** for float32 precision. `materials` = `{name: bpy material}` overrides.
 
 Surface queries take scalars or arrays:
@@ -72,12 +85,13 @@ Surface queries take scalars or arrays:
 | `surf.side(side,s)` | distances from u=0 to `lane, shoulder, gutter, kerb, path, verge` outer edges |
 | `surf.corridor(x,y)` | dict `s,u,z,outside`; for terrain: `outside`<=0 is road, `z` is edge height. Keep terrain 0.3 m below z inside, blend outside |
 | `surf.bridge_mask(s)`, `surf.tunnel_mask(s)` | bool; terrain should not follow the road there |
-| `tunnel.layout(surf, spec)` | dict `lamps, signs, reflectors, fans` with positions and matrices |
+| `tunnel.layout(surf, t)` | dict `lamps, reflectors, brackets, rails, fans` of 4x4 matrices; t = an entry of `surf.seg.tunnels` |
 
-## Signage slots
-`tunnel.layout(...)["signs"]` gives `{id, kind: destination|exit|sos, matrix (4x4, local +X = reader's right, +Y = up, +Z = to the reader), size [w,h], hint}`. `build_road` makes a blank framed panel and an empty `W992_Slot_<id>`. Parent your text to the empty at local z = +0.002.
+## Signs
+Tunnels are sign-free. Locations add their own signs.
 
 ## Mesh attributes and materials
-UVMap is metres (u, 3D distance). Road point attributes: `wear` (tyre tracks), `oil`, `wet` (water potential), `dust`, `plow`, all 0..1. Paint: `paint_wear`. Lamps: `lamp_on`.
-Materials are named `W992_<name>`: AsphaltDark/Worn/Coarse, Concrete, PatchAsphalt, Bitumen, Gutter, Kerb, Path, Verge, PaintWhite, PaintYellow, Steel, CastIron, Rubber, Stone, Timber, Reflector, ReflectorAmber, Lining_<slug>, Lining_shared, LampHousing, Lamp_<slug>, SignBlank, Pit.
+UVMap is metres (u, 3D distance). Road point attributes: `wear` (tyre tracks), `oil`, `wet` (water potential), `dust`, `plow`, all 0..1. Also `cover` (1 inside a tunnel), `link` (1 in the shared section), `seam` (m to the paving joint). Paint: `paint_wear`. Lining: `hgt` (m up the wall), `rv` (ring number). Every mesh has `rc`: the metre UV wrapped on a cylinder, one turn per lap, so any 3D noise driven by it closes exactly; link halves count it from the join. Rotate it off the noise axes (see `N.rc`) or the surface shows bands.
+Materials are named `W992_<name>`: AsphaltDark/Worn/Coarse, Concrete, PatchAsphalt, Bitumen, Gutter, Kerb, Path, Verge, PaintWhite, PaintYellow, Steel, CastIron, Rubber, Stone, Timber, Reflector, ReflectorAmber, StoneDressed, LiningConcrete, LiningRock, LiningTile_<slug>, LampHousing, Lamp_<type>, PipeRed, Pit.
+Lamps are emissive meshes (no light objects). Reflectors have a faint constant glow because Cycles does not model retroreflection.
 Collision sampling and mesh vertices share one function. Between vertices the detailed mesh is designed to stay within about 1.5 mm vertically, except inside grate openings and expansion-joint gaps, which the sampler bridges over.

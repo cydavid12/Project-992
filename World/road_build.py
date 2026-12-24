@@ -92,10 +92,17 @@ class N:
 
     def rc(self, along=1.0, across=1.0):
         """Seam-free texture position in metres, scaled along and across the road."""
-        n = self.node("ShaderNodeVectorMath", operation="MULTIPLY")
-        self.put(n.inputs[0], self.attr("rc", True))
-        n.inputs[1].default_value = (along, along, across)
-        return n.outputs[0]
+        k = ("rc", along, across)
+        if k not in self.cache:
+            n = self.node("ShaderNodeVectorMath", operation="MULTIPLY")
+            self.put(n.inputs[0], self.attr("rc", True))
+            n.inputs[1].default_value = (along, along, across)
+            # stand the cylinder on the (1,1,1) diagonal: a surface parallel to the noise lattice shows bands
+            r = self.node("ShaderNodeVectorRotate", rotation_type="AXIS_ANGLE")
+            self.put(r.inputs["Vector"], n.outputs[0])
+            r.inputs["Axis"].default_value, r.inputs["Angle"].default_value = (-1, 1, 0), math.atan(math.sqrt(2))
+            self.cache[k] = r.outputs[0]
+        return self.cache[k]
 
     def noise(self, scale, detail=3.0, rough=.55, vec=None, dist=0.0, color=False):
         n = self.node("ShaderNodeTexNoise")
