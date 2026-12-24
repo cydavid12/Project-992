@@ -68,7 +68,7 @@ def segment(tunnel=True, **over):
     d = {"id": "elysium-lap", "loop": True, "control_points": P.round(4).tolist(), "traffic_side": "right",
          "lanes": [{"id": "L1", "width": LANE, "dir": -1, "use": .45}, {"id": "R1", "width": LANE, "dir": 1, "use": .6}], "ego_lane": "R1",
          "shoulder": SHOULDER, "bank": "auto", "speed_limit": 16., "surface": "asphalt_worn", "marking_style": "eu", "drain_spacing": 0, "studs": False, "seed": 18,
-         "patches": {"per_km": 5},
+         "patches": {"per_km": 14},
          "edges": {"left": {"kerb": "none", "verge": 1.0}, "right": {"kerb": "none", "verge": 1.0}},
          "barriers": [], "bridges": [{"type": "masonry", "s0": B_IN, "s1": B_OUT, "ground": -90., "rail": None}],
          "tunnels": []}

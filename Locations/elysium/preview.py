@@ -50,7 +50,7 @@ r.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = a.spp; sc.cyc
 r.resolution_x, r.resolution_y, r.resolution_percentage = a.w, round(a.w * .65 / 2) * 2, 100; r.use_persistent_data = a.q == "draft"
 if a.jpg:
     r.image_settings.file_format = "JPEG"; r.image_settings.quality = a.jpg
-top = sorted(bpy.data.meshes, key=lambda m: -len(m.polygons))[:14]; print("BIG", [(m.name, len(m.polygons) // 1000) for m in top]); print("IMAGES", sorted([(i.size[0] * i.size[1] * i.channels * (4 if i.is_float else 1) // 10 ** 6, i.name) for i in bpy.data.images])[-10:])
+top = sorted(bpy.data.meshes, key=lambda m: -len(m.polygons))[:14]; print("IMG_TOTAL", len(bpy.data.images), sum(i.size[0] * i.size[1] * i.channels * (4 if i.is_float else 1) for i in bpy.data.images) // 10 ** 6, "MB"); print("BIG", [(m.name, len(m.polygons) // 1000) for m in top]); print("IMAGES", sorted([(i.size[0] * i.size[1] * i.channels * (4 if i.is_float else 1) // 10 ** 6, i.name) for i in bpy.data.images])[-10:])
 if a.mem:                                                # show one group after the other and note what each adds
     def rss(): return int(open("/proc/self/statm").read().split()[1]) * 4096 / 1e9
     r.resolution_x, r.resolution_y = 96, 62; sc.cycles.samples = 1; obs = [o for o in bpy.data.objects if not o.hide_render and o.type in ("MESH", "CURVE")]
