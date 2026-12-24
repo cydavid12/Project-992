@@ -10,6 +10,9 @@ def segment(role, surf, length):
     m = a if role == "link_out" else length; w = [[0, 3.5], [m + 6, 3.5], [m + 44, 0.], [L, 0.]] if role == "link_out" else [[0, 0.], [m - 44, 0.], [m - 6, 3.5], [L, 3.5]]; q = P.segment(); [q.pop(k) for k in ("loop", "bridges", "barriers", "tunnels", "patches", "posts")]
     q.update(id="norway-" + role, control_points=[[float(v) for v in o + d * k] for k in np.linspace(0, L, 9)], lanes=[{"id": "L1", "width": w, "dir": -1, "use": .45}, {"id": "R1", "width": 3.5, "dir": 1, "use": .55}],
              tunnels=[dict({"from": "norway", "to": "iceland"} if role == "link_out" else {"from": "nocturne", "to": "norway"}, id="nor-" + role, role=role, s0=a if role == "link_out" else 0., s1=L if role == "link_out" else length, fans=0)])
+    # the road's middle line moves over as the oncoming lane closes, so that the car's own lane runs dead straight to the join
+    import road
+    lane = road.Surface(road.Segment(q)); S = np.arange(0, L + 1e-6, L / round(L / 5.)); r = np.array([d[1], -d[0], 0.]); q["control_points"] = [[float(v) for v in o + d * k + r * (P.EGO - float(lane.lane_center("R1", min(k, L - .01))))] for k in S]
     return q, a
 
 

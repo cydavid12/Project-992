@@ -69,7 +69,8 @@ class Norway:
         snowy = dress.mat("NOR_VergeSnow", (.50, .53, .58), .8, noise=.5); road_mat = dress.road_material(); mats = {"Verge": snowy, "AsphaltWorn": road_mat, "PatchAsphalt": road_mat}
         rng = {"loop": (-120, 2 * surf.length + 300), "departure": (-120, P.M0), "arrival": (P.M1, 2 * surf.length + 300)}[clip]
         plain, tunnel.portal = tunnel.portal, lambda *a: None              # the mouths are cut into the rock by cliff.portal
-        tunnel_build.build_link(surf, collection=col, materials=mats, s_range=rng, quality=quality, ground=None)
+        tubes = tunnel_build.build_link(surf, collection=col, materials=mats, s_range=rng, quality=quality, ground=None)
+        dress.repeat([o for o in tubes.values() if o.type == "LIGHT"], self.step, (0, 2))      # build_link lights the first lap only: without this the next lap's tunnel is black at the seam
         if clip != "loop":
             d = np.load(os.path.join(track_dir, clip + ".npz")); k = np.argmin(np.abs(d["frame"] - (360 if clip == "departure" else 0))); links.build(clip, surf, {**self.info, "join": (d["x"][k], d["y"][k])}, col, mats)
         tunnel.portal = plain; road_build.set_state(wet=.5, snow=.55)
