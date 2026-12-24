@@ -18,7 +18,7 @@ Read tool shows images scaled down; crop with PIL/ImageMagick to inspect detail.
 
 ## Our car differs from the photos
 Body frozen silver metallic (sRGB #C4D1DB under neutral light, subtle icy blue), Weissach exposed carbon (front lid, roof, wing parts, mirror caps),
-satin BLACK wheels, BLACK calipers, BLACK GT3 RS side graphics, dark tinted glass, black-helmet driver, black rear plate, silver raised text RXK 723 only (user asked for a random plate on 2026-12-24; replaces CYRUS).
+satin BLACK wheels, BLACK calipers, BLACK GT3 RS side graphics, dark tinted glass, black-helmet driver, black rear plate, silver raised text RXK 723 only (user asked for a random plate on 2026-12-24; replaces the earlier plate text).
 
 ## Python modules
 Blender 5.1 (/opt/blender/blender). Each part lives in Vehicle/<part>.py and exposes `build(ctx) -> dict[str, bpy.types.Object]`.

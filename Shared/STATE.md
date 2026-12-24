@@ -68,7 +68,7 @@ Everything. No part has been integrated or accepted; no tests have been run.
 - Fix next: car looks flat and pasted-in (needs sign-colour reflections, water beads, contact shadow); tyres hidden by black mudguards; rear window has bright red marks; pedestrians look like mannequins; buildings too plain/boxy; tunnel looks flat; bollards too clean; rain barely visible.
 - COST RISK: this preview took 424 s (machine shared) and peaked at 8.98 GB. 8 s/frame at 2560x1664 on the Mac is UNPROVEN and may be optimistic. w31 must cut memory and cost (instancing, texture sizes, light count, denoise, lower internal resolution with upscaling) and time one frame on the Mac before any schedule is promised.
 
-- USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of CYRUS (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show CYRUS.
+- USER CHANGE 16:35 UTC: rear plate text is now the random "RXK 723" instead of the earlier plate text (this overrides the master prompt). Source: PLATE_TEXT in Vehicle/details_gfx_author.py. Renders made before this still show the earlier plate text.
 
 ## FULL BUILD ORDER (user: "Keep working create the full build"; no approvals to wait for)
 Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoint after each hand-back.
@@ -197,3 +197,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Everything as close to the real world as possible: real light, materials, weather, physics, scale, behaviour. Judge every picture against "could this be a photograph or real footage".
 - Finish EVERYTHING that can be done without the user's Mac: all ten scenes, tunnels, events, sound, app, pipeline, checks, guides. The only things left to the user are the final rendering ("filming") and the Mac build/install, started with as few commands as possible (aim: one).
 - Hand over the full build in the repository with a clear guide, an honest list of what was never verified on a Mac, and nothing presented as finished that is not.
+- 21:02 UTC: lib/checks merged (validators, final_run.sh, README, install/remove guides). Open failures: no scene.py merged yet (location branches pending); Tools/prepare_scenes.py:81 check_track loops over KINDS including "event" so every track is refused: use the first three kinds (pipeline worker's file; fix after it hands back if still present); 150 events have no media yet.
