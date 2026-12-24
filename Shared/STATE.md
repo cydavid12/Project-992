@@ -244,3 +244,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 22:36 UTC
 - Shared faults fixed at source (list in Shared/LOCATION_WORKER.md); no location re-rendered with them yet. Far peaks still clay-like: needs rock structure in World/terrain (next shared job).
 - Render tool with events done: one command Tools/setup-mac.sh; the user was given `--check` as an optional trial (app build + timing).
+- 22:42 UTC: lib/buildings2 merged: clear gains (shops, theatre, station, Miami and Amalfi clutter); Alps and Miami wear still mild. Elysium first hero viewed (session still working): floating masses, waterfall and light very strong; weak: cloud sea too solid like snow, left verge flat, far layer banded, cascade foam streaks coarse.
