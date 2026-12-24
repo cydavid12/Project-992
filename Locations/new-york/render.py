@@ -40,6 +40,8 @@ def state():
         r = m[:3].ravel()
         if o.name.startswith("P992_") and ("Spin" in str(o.parent) or o.parent and o.parent.name.startswith("P992_Spin")):
             r = m[:3, 3]
+        if o.type == "LIGHT" and n.startswith("NY_L_"):  # numbered in build order, which differs between clips
+            n = "%s x%.1f y%.1f z%.1f" % (n.rsplit("_", 1)[0], m[0, 3], m[1, 3], m[2, 3])
         out.setdefault(n, np.r_[r, e])
     for k, m in bpy.data.materials.items():
         if k.startswith(("NY_Sig", "NY_Hand", "NY_Man")):

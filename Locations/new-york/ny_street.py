@@ -92,9 +92,13 @@ def markings(col):
         for s, x in ((1, 9.5), (-1, KL - 5.2)):
             strip(b, x - .3, x + .3, J - H + .2, J + H - .2, P)
     # utility cuts with sealed joints, steel plates, crack sealant
-    for _ in range(22):
+    done = [(-.8, 294., .9, 300.), (-4., 400., -2.3, 405.)]          # steel plates below
+    for _ in range(60):
         x0, y0 = R.uniform(KL + .5, 2.), R.uniform(UP + 2, DOWN - 12); w, l = R.choice(((1.1, 5.), (1.6, 3.2), (.7, 11.), (2.2, 2.6), (.9, 7.)))
         x1 = min(x0 + w, KR - .4); y1 = y0 + l
+        if len(done) > 24 or any(x0 < c + .15 and x1 > a - .15 and y0 < d + .15 and y1 > b_ - .15 for a, b_, c, d in done):
+            continue                                    # coplanar repairs would shade black where they overlap
+        done.append((x0, y0, x1, y1))
         strip(b, x0, x1, y0, y1, "NY_Patch", .0016)
         for a, c, d, e in ((x0 - .03, x0 + .03, y0, y1), (x1 - .03, x1 + .03, y0, y1), (x0, x1, y0 - .03, y0 + .03), (x0, x1, y1 - .03, y1 + .03)):
             strip(b, a, c, d, e, "TK_Seal", .0022)

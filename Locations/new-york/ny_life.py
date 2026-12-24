@@ -65,20 +65,24 @@ class Traffic:
 
     def clip_rules(self, clip, t0, cy0):
         """Keep the dark join of the two tunnel clips free of other lamps. Decided once per vehicle, so nothing switches in view."""
-        self.never = set(); self.after = -1e9 if clip != "arrival" else 122.
+        self.never, self.first = set(), set(); self.after = -1e9 if clip != "arrival" else 122.
         for v, fn, x, h in self.items:
             y = fn(t0); y += math.ceil((cy0 - 22. - y) / LAP) * LAP
-            if clip == "departure" and MID < y < MID + 330. or clip == "arrival" and y < 122. and h:
+            if clip == "departure" and MID < y < MID + 330.:
                 self.never.add(v.name)
+            if clip == "arrival" and h:                  # an oncoming car must not go out in front of the camera at the edge of the dark
+                y1 = fn(t0 + 2.); y1 += y - fn(t0)
+                if y > 122. > y1:
+                    self.first.add(v.name)               # shown again from its next lap on
 
     def pose(self, bf, t, cy):
         for v, fn, x, h in self.items:
             y0 = fn(t); k = math.ceil((cy - 22. - y0) / LAP) * LAP; s = 1 if h == 0. else -1
-            z = lambda y: nk.FLAT(y); n = round(LAP / (2 * math.pi * v.R)); roll = 2 * math.pi * n / LAP * v.R    # wheels close exactly
+            z = lambda y: nk.FLAT(y) if -40. < y < 300. else plan.profile(y); n = round(LAP / (2 * math.pi * v.R)); roll = 2 * math.pi * n / LAP * v.R    # wheels close exactly
             def at(q):
                 yy = fn(t + q / FPS) + k
                 return (x, yy, z(yy) - (.012 if h else 0.)), h, math.atan2(z(yy + s * 2.7) - z(yy), 2.7), s * (yy - k) * roll
-            y = y0 + k; on = y - cy < 420. and v.name not in self.never and y > self.after
+            y = y0 + k; on = y - cy < 420. and v.name not in self.never and y > self.after and not (v.name in self.first and y < 330.)
             v.show(on)
             if on:
                 a = s * (fn(t + .2) - 2 * fn(t) + fn(t - .2)) / .04; sp = abs(fn(t + .05) - fn(t - .05)) / .1
