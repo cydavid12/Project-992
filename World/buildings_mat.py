@@ -229,7 +229,7 @@ def _room_nodes(g, px, pz, W, H, D, seed, kind):
     goods = g.rnd(g.m("FLOOR", along / .17), g.m("FLOOR", hz / .38), seed, out="Color")
     gx, gz = (along / .17) % 1.0, (hz / .38) % 1.0
     filled = (gz < .72) * (gz > .06) * (gx > .07)
-    rack = g.mix(filled, (.10, .08, .06), g.mix(.45, goods, (.40, .30, .20)))
+    rack = g.mix(filled, (.10, .08, .06), g.mix(.76, goods, (.34, .26, .18)))
     col = g.mix(shop * (hz < 2.2), col, rack)
     col = g.mix(floor, col, g.mix(r3, (.20, .11, .06), (.17, .16, .15)))
     col = g.mix(ceil, col, (.68, .66, .62))
@@ -476,11 +476,11 @@ def _pane(name):
     pos = S(g, geo.outputs["Position"])
     warp = g.noise(pos, 1.7, 2.0)
     tilt = g.v("SUBTRACT", g.rnd(seed, cell, 5.0, out="Color"), (.5, .5, .5))
-    nrm = g.v("NORMALIZE", g.v("ADD", _bump(g, warp * .010), g.v("SCALE", tilt, scale=.012)))
+    nrm = g.v("NORMALIZE", g.v("ADD", _bump(g, warp * .004), g.v("SCALE", tilt, scale=.012)))
     dust = g.step(g.noise(g.xyz(px * 3, pz * .6, seed * 9), 1.0, 5.0, .7), .42, .8) * e["grime"]
     base = g.mix(dust * .10, g.v("SCALE", col, scale=.22 + front * .33), (.30, .28, .25))
     glow = g.mix(1.0, col, g.node("ShaderNodeBlackbody", (kelvin,)), "MULTIPLY")
-    power = lit * light * e["gain"] * (1.9 if name == "pane_shop" else g.lerp(g.m("POWER", g.rnd(seed, 2.0), 2.6), .22, 2.4)) * (1 - dust * .3)
+    power = lit * light * e["gain"] * (1.0 if name == "pane_shop" else g.lerp(g.m("POWER", g.rnd(seed, 2.0), 2.6), .22, 2.4)) * (1 - dust * .3)
     return _finish(m, g, base, g.lerp(dust, .015, .10), 0.0, nrm, glow, power, ior=1.78)
 
 

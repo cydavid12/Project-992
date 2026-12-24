@@ -1,29 +1,453 @@
 {
-  "schema": "p992.audio.recipe/1",
-  "generator": "p992_audio 1.0.0",
-  "sample_rate_hz": 48000,
-  "bit_depth": 24,
-  "true_peak_ceiling_dbtp": -3.0,
-  "seed": 992,
-  "engine": {
-    "note": "Original synthesis. Four-stroke flat-six: 3 firings per crank revolution, banks alternate. Animation values, not measured Porsche data.",
-    "firing_orders_per_rev": 3,
-    "banks": {"left": [0, 2, 4], "right": [1, 3, 5]},
-    "layers": [
-      {"id": "engine_idle", "rpm": 960,  "cycles": 56,  "load": 0.10, "jitter_time": 0.018, "jitter_amp": 0.16, "rms_db": -26, "blend_rpm": [0, 700, 1250, 2100],     "throttle": "any"},
-      {"id": "engine_low",  "rpm": 2400, "cycles": 140, "load": 0.55, "jitter_time": 0.007, "jitter_amp": 0.09, "rms_db": -22, "blend_rpm": [1250, 2100, 3000, 4200],  "throttle": "on"},
-      {"id": "engine_mid",  "rpm": 4800, "cycles": 280, "load": 0.80, "jitter_time": 0.004, "jitter_amp": 0.07, "rms_db": -20, "blend_rpm": [3000, 4200, 5600, 7000],  "throttle": "on"},
-      {"id": "engine_high", "rpm": 7800, "cycles": 455, "load": 1.00, "jitter_time": 0.003, "jitter_amp": 0.05, "rms_db": -18, "blend_rpm": [5600, 7000, 9000, 9600],  "throttle": "on"},
-      {"id": "engine_low_lift", "rpm": 2400, "cycles": 140, "load": 0.18, "jitter_time": 0.012, "jitter_amp": 0.18, "rms_db": -27, "blend_rpm": [1250, 2100, 3000, 4200], "throttle": "off"},
-      {"id": "engine_mid_lift", "rpm": 4800, "cycles": 280, "load": 0.22, "jitter_time": 0.009, "jitter_amp": 0.16, "rms_db": -25, "blend_rpm": [3000, 4200, 9000, 9600], "throttle": "off"}
-    ],
-    "runtime": {
-      "playback_rate": "current_rpm / layer.rpm",
-      "upshift": {"torque_cut_s": 0.09, "cut_db": -7, "pitch_glide_s": 0.12},
-      "downshift": {"blip_throttle": 0.35, "blip_s": 0.18},
-      "master_gain_ramp_s": 0.06,
-      "tunnel_wet_ramp_s": 0.5
-    }
+ "schema": "p992.audio.recipe/1",
+ "generator": "p992_audio 2.0.0",
+ "sample_rate_hz": 48000,
+ "bit_depth": 16,
+ "true_peak_ceiling_dbtp": -3.0,
+ "seed": 992,
+ "engine": {
+  "note": "Original synthesis. Four-stroke flat-six: 3 firings per crank revolution, banks alternate. Animation values, not measured Porsche data.",
+  "firing_orders_per_rev": 3,
+  "banks": {
+   "left": [
+    0,
+    2,
+    4
+   ],
+   "right": [
+    1,
+    3,
+    5
+   ]
   },
-  "loop_seconds": {"road": 14, "rain": 16, "ambience": 24}
+  "layers": [
+   {
+    "id": "engine_idle",
+    "rpm": 960,
+    "cycles": 56,
+    "load": 0.08,
+    "jitter_time": 0.016,
+    "jitter_amp": 0.13,
+    "hunt": 0.012,
+    "rms_db": -26,
+    "blend_rpm": [
+     0,
+     700,
+     960,
+     1500
+    ],
+    "throttle": "any",
+    "blend_throttle": [
+     0,
+     0,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_r1600",
+    "rpm": 1600,
+    "cycles": 54,
+    "load": 0.6,
+    "jitter_time": 0.006,
+    "jitter_amp": 0.06,
+    "hunt": 0.0015,
+    "rms_db": -24,
+    "blend_rpm": [
+     960,
+     1500,
+     1750,
+     2300
+    ],
+    "throttle": "on",
+    "blend_throttle": [
+     0.35,
+     0.75,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_low",
+    "rpm": 2400,
+    "cycles": 80,
+    "load": 0.65,
+    "jitter_time": 0.0055,
+    "jitter_amp": 0.054,
+    "hunt": 0.0015,
+    "rms_db": -22,
+    "blend_rpm": [
+     1750,
+     2300,
+     2600,
+     3300
+    ],
+    "throttle": "on",
+    "blend_throttle": [
+     0.35,
+     0.75,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_r3500",
+    "rpm": 3500,
+    "cycles": 119,
+    "load": 0.75,
+    "jitter_time": 0.005,
+    "jitter_amp": 0.048,
+    "hunt": 0.0015,
+    "rms_db": -21,
+    "blend_rpm": [
+     2600,
+     3300,
+     3800,
+     4600
+    ],
+    "throttle": "on",
+    "blend_throttle": [
+     0.35,
+     0.75,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_mid",
+    "rpm": 4800,
+    "cycles": 160,
+    "load": 0.85,
+    "jitter_time": 0.0045000000000000005,
+    "jitter_amp": 0.041999999999999996,
+    "hunt": 0.0015,
+    "rms_db": -20,
+    "blend_rpm": [
+     3800,
+     4600,
+     5100,
+     6000
+    ],
+    "throttle": "on",
+    "blend_throttle": [
+     0.35,
+     0.75,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_r6200",
+    "rpm": 6200,
+    "cycles": 217,
+    "load": 0.95,
+    "jitter_time": 0.004,
+    "jitter_amp": 0.036,
+    "hunt": 0.0015,
+    "rms_db": -19,
+    "blend_rpm": [
+     5100,
+     6000,
+     6500,
+     7500
+    ],
+    "throttle": "on",
+    "blend_throttle": [
+     0.35,
+     0.75,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_high",
+    "rpm": 7800,
+    "cycles": 260,
+    "load": 1.0,
+    "jitter_time": 0.0035,
+    "jitter_amp": 0.03,
+    "hunt": 0.0015,
+    "rms_db": -18,
+    "blend_rpm": [
+     6500,
+     7500,
+     9400,
+     9600
+    ],
+    "throttle": "on",
+    "blend_throttle": [
+     0.35,
+     0.75,
+     1.01,
+     1.02
+    ]
+   },
+   {
+    "id": "engine_r1600_lift",
+    "rpm": 1600,
+    "cycles": 54,
+    "load": 0.1,
+    "jitter_time": 0.011,
+    "jitter_amp": 0.17,
+    "hunt": 0.002,
+    "rms_db": -29,
+    "blend_rpm": [
+     960,
+     1500,
+     1750,
+     2300
+    ],
+    "throttle": "off",
+    "blend_throttle": [
+     0,
+     0,
+     0.02,
+     0.12
+    ]
+   },
+   {
+    "id": "engine_low_lift",
+    "rpm": 2400,
+    "cycles": 80,
+    "load": 0.12000000000000001,
+    "jitter_time": 0.010199999999999999,
+    "jitter_amp": 0.158,
+    "hunt": 0.002,
+    "rms_db": -27,
+    "blend_rpm": [
+     1750,
+     2300,
+     2600,
+     3300
+    ],
+    "throttle": "off",
+    "blend_throttle": [
+     0,
+     0,
+     0.02,
+     0.12
+    ]
+   },
+   {
+    "id": "engine_r3500_lift",
+    "rpm": 3500,
+    "cycles": 119,
+    "load": 0.14,
+    "jitter_time": 0.009399999999999999,
+    "jitter_amp": 0.14600000000000002,
+    "hunt": 0.002,
+    "rms_db": -26,
+    "blend_rpm": [
+     2600,
+     3300,
+     3800,
+     4600
+    ],
+    "throttle": "off",
+    "blend_throttle": [
+     0,
+     0,
+     0.02,
+     0.12
+    ]
+   },
+   {
+    "id": "engine_mid_lift",
+    "rpm": 4800,
+    "cycles": 160,
+    "load": 0.16,
+    "jitter_time": 0.0086,
+    "jitter_amp": 0.134,
+    "hunt": 0.002,
+    "rms_db": -25,
+    "blend_rpm": [
+     3800,
+     4600,
+     5100,
+     6000
+    ],
+    "throttle": "off",
+    "blend_throttle": [
+     0,
+     0,
+     0.02,
+     0.12
+    ]
+   },
+   {
+    "id": "engine_r6200_lift",
+    "rpm": 6200,
+    "cycles": 217,
+    "load": 0.18,
+    "jitter_time": 0.0078,
+    "jitter_amp": 0.12200000000000001,
+    "hunt": 0.002,
+    "rms_db": -24,
+    "blend_rpm": [
+     5100,
+     6000,
+     6500,
+     7500
+    ],
+    "throttle": "off",
+    "blend_throttle": [
+     0,
+     0,
+     0.02,
+     0.12
+    ]
+   },
+   {
+    "id": "engine_high_lift",
+    "rpm": 7800,
+    "cycles": 260,
+    "load": 0.2,
+    "jitter_time": 0.006999999999999999,
+    "jitter_amp": 0.11000000000000001,
+    "hunt": 0.002,
+    "rms_db": -23,
+    "blend_rpm": [
+     6500,
+     7500,
+     9400,
+     9600
+    ],
+    "throttle": "off",
+    "blend_throttle": [
+     0,
+     0,
+     0.02,
+     0.12
+    ]
+   },
+   {
+    "id": "engine_r1600_cruise",
+    "rpm": 1600,
+    "cycles": 54,
+    "load": 0.3,
+    "jitter_time": 0.008,
+    "jitter_amp": 0.085,
+    "hunt": 0.0015,
+    "rms_db": -27,
+    "blend_rpm": [
+     960,
+     1500,
+     1750,
+     2300
+    ],
+    "throttle": "part",
+    "blend_throttle": [
+     0.02,
+     0.12,
+     0.35,
+     0.75
+    ],
+    "kind": "engine_part"
+   },
+   {
+    "id": "engine_low_cruise",
+    "rpm": 2400,
+    "cycles": 80,
+    "load": 0.32999999999999996,
+    "jitter_time": 0.007,
+    "jitter_amp": 0.07500000000000001,
+    "hunt": 0.0015,
+    "rms_db": -25,
+    "blend_rpm": [
+     1750,
+     2300,
+     2600,
+     3300
+    ],
+    "throttle": "part",
+    "blend_throttle": [
+     0.02,
+     0.12,
+     0.35,
+     0.75
+    ],
+    "kind": "engine_part"
+   },
+   {
+    "id": "engine_r3500_cruise",
+    "rpm": 3500,
+    "cycles": 119,
+    "load": 0.36,
+    "jitter_time": 0.006,
+    "jitter_amp": 0.065,
+    "hunt": 0.0015,
+    "rms_db": -24,
+    "blend_rpm": [
+     2600,
+     3300,
+     3800,
+     4600
+    ],
+    "throttle": "part",
+    "blend_throttle": [
+     0.02,
+     0.12,
+     0.35,
+     0.75
+    ],
+    "kind": "engine_part"
+   },
+   {
+    "id": "engine_mid_cruise",
+    "rpm": 4800,
+    "cycles": 160,
+    "load": 0.39,
+    "jitter_time": 0.005,
+    "jitter_amp": 0.05500000000000001,
+    "hunt": 0.0015,
+    "rms_db": -23,
+    "blend_rpm": [
+     3800,
+     4600,
+     9400,
+     9600
+    ],
+    "throttle": "part",
+    "blend_throttle": [
+     0.02,
+     0.12,
+     0.35,
+     0.75
+    ],
+    "kind": "engine_part"
+   }
+  ],
+  "runtime": {
+   "playback_rate": "current_rpm / layer.rpm",
+   "upshift": {
+    "torque_cut_s": 0.09,
+    "cut_db": -7,
+    "pitch_glide_s": 0.12
+   },
+   "downshift": {
+    "blip_throttle": 0.35,
+    "blip_s": 0.18
+   },
+   "master_gain_ramp_s": 0.06,
+   "tunnel_wet_ramp_s": 0.5,
+   "follow_track": "gain = blend_rpm(rpm) * blend_throttle(throttle), equal-power shoulders; rate = rpm / layer.rpm",
+   "rpm_smoothing_s": 0.03,
+   "overrun_crackle": {
+    "after_throttle": 0.6,
+    "falls_below": 0.1,
+    "min_rpm": 3500,
+    "window_s": [
+     0.05,
+     0.4
+    ]
+   }
+  }
+ },
+ "loop_seconds": {
+  "road": 8,
+  "wind": 10,
+  "rain": 8,
+  "place": 60,
+  "tunnel": 10
+ }
 }
