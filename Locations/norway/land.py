@@ -32,7 +32,7 @@ def near_field(surf, half=1500., cell=6.):
     spit = smooth(P.VIL[0] + 4, P.VIL[0] + 44, q) * smooth(P.VIL[1] - 2, P.VIL[1] - 42, q)
     # sea side
     rise = np.clip(left - w, 0, None)
-    ground = np.minimum(hz + 1., 1.7 * rise) * (1 - spit) + spit * np.minimum(1.5 + .12 * rise * .3 + 1.1 * ruf, .5 * rise)
+    bay = smooth(P.M1 + 24, P.M1 + 70, q) * smooth(P.BR[0] + 4, P.BR[0] - 24, q) + smooth(806, 840, q) + smooth(P.M0 - 14, P.M0 - 40, q); ground = np.minimum(hz + 1. - 1.9 * np.clip(bay, 0, 1), (1.7 - .85 * np.clip(bay, 0, 1)) * rise) * (1 - spit) + spit * np.minimum(1.5 + .12 * rise * .3 + 1.1 * ruf, .5 * rise)
     hill = head * np.minimum(1.35 * rise, 58 + 26 * N(90, 3) + .35 * np.clip(u + 60, 0, 200))
     sea = -np.minimum(.42 * np.clip(w - left, 0, None), 34) - .2
     zl = np.where(w < left, np.maximum(ground, hill), sea)

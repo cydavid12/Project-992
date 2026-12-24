@@ -48,7 +48,7 @@ class Norway:
         r = sky_blender.apply(sc, st, frames=FRAMES, frame0=f0, width=8192 if quality == "final" else 4096, camera=cam)
         night.stars(sc.world, .16, None); self.aurora = night.Aurora(col, .30, quality); self.surge = 0.
         gain = st["exposure"]["lamp_gain"] * 5.
-        r["moon"].data.energy *= 3.2; r["moon"].data.color = (.80, .89, 1.)
+        r["moon"].data.energy *= 3.5; r["moon"].data.color = (.80, .89, 1.)
         # The car's own beam lamps sit behind the lens glass, where Cycles cannot sample them (only stray rays escape: flicker). Same aim, just ahead of the lens.
         for side, x in (("L", -1), ("R", 1)):
             old = bpy.data.objects["P992_Lights_HeadBeam_" + side]; old.data.energy = 0.; old.hide_render = True
@@ -104,7 +104,7 @@ class Norway:
         """Dipped-beam pattern on the lamp: a soft cut-off just under the horizon that climbs on the kerb side, a hot spot far out, a wide weak apron near the car."""
         import sky_blender as sb
         l.use_nodes = True; t = l.node_tree; e = next(n for n in t.nodes if n.type == "EMISSION"); x, y, z = sb._split(t, t.nodes.new("ShaderNodeTexCoord").outputs["Normal"]); z = z.fn("ABSOLUTE").fn("MAXIMUM", .05); az, el = x / z, y / z
-        cut = 1 - (el - az.fn("MAXIMUM", 0.) * .22).step(-.022, .012); hot = ((az * az) * -9. + (el + .035) * (el + .035) * -420.).exp(); mid = ((az * az) * -3.2 + (el + .06) * (el + .06) * -90.).exp() * .30; wide = ((az * az) * -1.1 + el * el * -14.).exp() * .050
+        cut = 1 - (el - az.fn("MAXIMUM", 0.) * .13).step(-.022, .012); hot = ((az * az) * -9. + (el + .035) * (el + .035) * -420.).exp(); mid = ((az * az) * -3.2 + (el + .06) * (el + .06) * -90.).exp() * .30; wide = ((az * az) * -1.1 + el * el * -14.).exp() * .065
         t.links.new((cut * (hot + mid + wide) + .0012).s, e.inputs["Strength"])
 
     def start(self, event):
@@ -119,7 +119,7 @@ class Norway:
     def life(self, lib, dress, P, col, gain):
         bpy, np = self.bpy, self.np
         # an oncoming car: leaves the next lap's tunnel, passes at 40 s, is gone into this lap's tunnel at 60 s
-        L, v = self.surf.length, 15.6; car = self.car = lib.spawn("estate", name="oncoming", seed=4, lod=0, dirt=.6, lamps=dict(head=1., tail=1., drl=1.)); car.add_beams(14000.)
+        L, v = self.surf.length, 15.6; car = self.car = lib.spawn("estate", name="oncoming", seed=4, lod=0, dirt=.6, lamps=dict(head=1., tail=1., drl=1.)); car.add_beams(9000.)
         self.car_on = (11.5, 60.)
         for f in range(int(11 * 30), 1802):
             s = 640. + v * (40. - f / 30); q = np.asarray(self.surf.point(s, -1.75)).ravel(); fr = self.surf.frame(s)
@@ -166,4 +166,4 @@ class Norway:
         return [self.car.root, self.boat.root]
 
 
-EXPOSURE, BEAM = .3, 90000.
+EXPOSURE, BEAM = .75, 80000.

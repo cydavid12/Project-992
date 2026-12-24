@@ -41,7 +41,7 @@ class Aurora:
                 m = len(Z); i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); a = (i * m + j).ravel() + V; faces.append(np.c_[a, a + m, a + m + 1, a + 1]); V += n * m
         f = np.concatenate(faces); me = bpy.data.meshes.new("NOR_Aurora"); me.vertices.add(V); me.loops.add(f.size); me.polygons.add(len(f)); me.loops.foreach_set("vertex_index", f.ravel().astype(np.int32)); me.polygons.foreach_set("loop_start", np.arange(0, f.size, 4, dtype=np.int32)); me.polygons.foreach_set("use_smooth", np.ones(len(f), bool)); me.attributes.new("glow", "FLOAT_COLOR", "POINT")
         m = bpy.data.materials.new("NOR_Aurora"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; at = N("ShaderNodeAttribute"); at.attribute_name = "glow"; g = N("ShaderNodeNewGeometry"); d = N("ShaderNodeVectorMath"); d.operation = "DOT_PRODUCT"
-        ab, mx, dv = (N("ShaderNodeMath") for _ in range(3)); ab.operation, mx.operation, dv.operation = "ABSOLUTE", "MAXIMUM", "DIVIDE"; mx.inputs[1].default_value = .36; dv.inputs[0].default_value = .62
+        ab, mx, dv = (N("ShaderNodeMath") for _ in range(3)); ab.operation, mx.operation, dv.operation = "ABSOLUTE", "MAXIMUM", "DIVIDE"; mx.inputs[1].default_value = .5; dv.inputs[0].default_value = .62
         e, tr, ad, o = N("ShaderNodeEmission"), N("ShaderNodeBsdfTransparent"), N("ShaderNodeAddShader"), N("ShaderNodeOutputMaterial"); L = t.links.new     # seen along the sheet there is more glowing air in the line of sight
         for a, b in ((g.outputs["Normal"], d.inputs[0]), (g.outputs["Incoming"], d.inputs[1]), (d.outputs["Value"], ab.inputs[0]), (ab.outputs[0], mx.inputs[0]), (mx.outputs[0], dv.inputs[1]), (at.outputs["Color"], e.inputs[0]), (dv.outputs[0], e.inputs[1]), (e.outputs[0], ad.inputs[0]), (tr.outputs[0], ad.inputs[1]), (ad.outputs[0], o.inputs[0])):
             L(a, b)
@@ -52,7 +52,7 @@ class Aurora:
         P, C = [], []
         for c in self.c:
             u = c["u"]; s1 = c["mid"](u, x); q = c["p"] + c["n"] * (c["fold"] * (15 * c["big"](u, x) + 7.5 * s1 + 1.0 * c["small"](u, x)))[:, None] + c["t"] * (7. * c["mid"](u + 31, x))[:, None]
-            patch = np.clip(.62 + .62 * c["patch"](u, x), 0, 1.6) ** 1.6 * np.sin(np.pi * np.clip(u / u[-1], 0, 1)) ** .5; hem = c["hem"] + 2.6 * c["low"](u, x); ray = np.exp(.30 * c["rays"](u, x) + .07 * c["fine"](u, x)) * .92; I = c["amp"] * patch * ray * (1 + 1.6 * surge)
+            patch = np.clip(.70 + .48 * c["patch"](u, x), 0, 1.6) ** 1.6 * np.sin(np.pi * np.clip(u / u[-1], 0, 1)) ** .5; hem = c["hem"] + 2.6 * c["low"](u, x); ray = np.exp(.30 * c["rays"](u, x) + .07 * c["fine"](u, x)) * .92; I = c["amp"] * patch * ray * (1 + 1.6 * surge)
             h = Z[None] - hem[:, None]; tall = (22 + 20 * np.clip(ray, .3, 2.4))[:, None]                # a tall ray stands where the hem is bright
             g = np.where(h < 0, np.exp(-(h / 3.6) ** 2), .62 * np.exp(-np.abs(h) / 11.) + .38 * np.exp(-np.abs(h) / tall)) * np.clip((300 - Z) / 60, 0, 1); green = g * I[:, None]
             pink = np.exp(-((h + 2.6) / 2.2) ** 2) * (np.clip(I - .75, 0, None) ** 1.3)[:, None] * .30; red = np.exp(-((Z[None] - 215) / 48) ** 2) * (I ** .7)[:, None] * .055
@@ -66,8 +66,8 @@ class Aurora:
 def stars(world, gain, moon_dir):
     """Adds two populations of points to the camera's and the mirrors' sky. Each star is a small ball in a jittered lattice cut by the unit sphere: sizes and gaps vary by themselves."""
     import sky_blender as sb
-    t = world.node_tree; bg = next(n for n in t.nodes if n.type == "BACKGROUND" and any(l.to_node.type == "MIX_SHADER" and l.to_socket == l.to_node.inputs[2] for l in n.outputs[0].links)); old = bg.inputs[0].links[0].from_socket; d = t.nodes.new("ShaderNodeTexCoord").outputs["Generated"]; _, _, z = sb._split(t, d); total = sb._v(t, "MULTIPLY", old, (.56, .76, .98))      # a clear winter night is blue, not grey
-    for scale, r, power, level in ((88., .040, 7., 34.), (165., .060, 3., 2.6), (31., .017, 2., 60.)):
+    t = world.node_tree; bg = next(n for n in t.nodes if n.type == "BACKGROUND" and any(l.to_node.type == "MIX_SHADER" and l.to_socket == l.to_node.inputs[2] for l in n.outputs[0].links)); old = bg.inputs[0].links[0].from_socket; d = t.nodes.new("ShaderNodeTexCoord").outputs["Generated"]; _, _, z = sb._split(t, d); total = sb._v(t, "MULTIPLY", old, (.50, .60, .72))      # a clear winter night is blue, not grey
+    for scale, r, power, level in ((88., .040, 6., 30.), (175., .075, 2.5, 7.), (330., .13, 1.6, 2.2), (31., .013, 1.5, 70.)):
         v = t.nodes.new("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = scale; t.links.new(d, v.inputs["Vector"]); a, b, c = sb._split(t, v.outputs["Color"]); q = sb._N(t, v.outputs["Distance"]) / r; dot = (1 - q * q).fn("MAXIMUM", 0.) ** 1.5 * (a ** power + .03)
         tint = t.nodes.new("ShaderNodeValToRGB"); e = tint.color_ramp.elements; e[0].color, e[1].color = (1., .72, .48, 1), (.66, .80, 1., 1); k = e.new(.45); k.color = (1., .97, .92, 1); t.links.new(b.s, tint.inputs[0])
         total = sb._v(t, "ADD", total, sb._v(t, "SCALE", tint.outputs[0], scale=dot * z.step(.015, .30) * (level * gain)))

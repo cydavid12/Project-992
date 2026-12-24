@@ -54,7 +54,7 @@ def surface():
 def shore(s):
     """(sea-side shore, land-side start of the wall) as distances from the middle line; the land side goes negative at the inlet."""
     s = np.mod(s, LAP); b = lambda a, c, e=30.: smooth(a - e, a + e, s) * smooth(c + e, c - e, s)
-    left = 14 + 97 * b(M0 + 22, M1 - 24, 26) + 4 * b(VIL[0] + 20, VIL[1] - 24, 16) + 30 * b(756, 782, 13) + 4 * fbm(s / 37, 0 * s, 3, seed=5) * (1 - b(BR[0], BR[1]))
+    left = 11 + 100 * b(M0 + 22, M1 - 24, 26) + 4 * b(VIL[0] + 20, VIL[1] - 24, 16) + 30 * b(756, 782, 13) + 4 * fbm(s / 37, 0 * s, 3, seed=5) * (1 - b(BR[0], BR[1]))
     inlet = b(BR[0] + 4, BR[1] - 4, 11)
     return left, inlet
 
