@@ -30,6 +30,7 @@ def crest(u, y, seed):
 
 def lean(u, y, z, seed):
     """Smooth sideways drift with height: columns fan out from a few centres and curve a little."""
+    z = np.minimum(z, 11 + .25 * np.maximum(z - 11, 0))
     a = .34 * np.sin(u / 7.5 + 1.8 * fbm(u / 24, y / 24, 2, seed=seed + 4) + .9) * smooth(3, 9, np.abs(u) + np.maximum(y, 0)); b = .20 * np.sin(y / 6.2 + 1.1 + np.sign(u))
     k = z + .035 * z * z
     return a * k * .62, b * k * .62
@@ -101,7 +102,7 @@ class Cut:
         rnd = rand2(np.round(c[:, 0] * 97).astype(np.int64), np.round(c[:, 1] * 89).astype(np.int64), sd + 6); clump = .5 + .75 * fbm(u / 2.6, y / 2.6, 3, seed=sd + 7)
         fr = smooth(3.4, 0, d); keep = 1 - fr * smooth(.42, .72, clump + .22 * (rnd - .5)) * (.35 + .6 * rnd); H = H * keep + (rnd - .5) * (.5 + 1.1 * fr)
         upper = (d >= face) & (d < face + 9) & (fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10) > .16)                          # a second tier here and there, set back in the turf
-        cap = self.top(u, y, headwall); H = np.where(upper, cap + 1.0 + 2.6 * rnd * smooth(.1, .5, fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10)) + .7, H); k |= upper
+        cap = self.top(u, y, headwall); q = fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10); H = np.where(upper, cap + .25 + 2.3 * smooth(.16, .42, q) * (.55 + .45 * rnd), H); k |= upper
         lo = np.where(upper, cap - 1.5, np.minimum(self.land(u, y), 0) - .8)
         over = (np.abs(u) < HALF + .9) & (y > 0); lo = np.where(over & ~upper, np.maximum(lo, np.interp(np.abs(u), [0, 2, 3.6, 4.8, HALF, 6.4], [CROWN, CROWN - .35, CROWN - 1.4, CROWN - 2.7, 1.5, -1.0])), lo)
         k &= H > lo + .3; P, F, tint, cp = prisms(c[k], v[k], lo[k], H[k], sd, lambda a, b, z: lean(a, b, z * smooth(.5, 5, np.maximum(np.abs(a) - HALF, z - CROWN)), sd))

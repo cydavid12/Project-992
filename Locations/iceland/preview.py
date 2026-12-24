@@ -16,7 +16,16 @@ os.makedirs(out, exist_ok=True)
 if not os.path.exists(os.path.join(track, "track.json")):
     scene.prepare(track)
 t = time.time(); s = stage.Scene(clip, track, quality, parts); print("BUILD %.0f s" % (time.time() - t), s.mark.log, getattr(s, "link_problems", ""), flush=True)
-sc = bpy.context.scene; r = sc.render; r.engine = "CYCLES"; w, h = map(int, size.split("x")); r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
+sc = bpy.context.scene
+if os.environ.get("P992_MEM"):
+    done = {}; tot = {}
+    for o in sc.objects:
+        if o.type == "MESH":
+            k = o.name[:16]; me = o.data; tot.setdefault(k, [0, 0]); tot[k][1] += 1
+            if me.name not in done:
+                done[me.name] = 1; tot[k][0] += len(me.loops)
+    print("MEM loops", sorted(((v[0] // 1000, v[1], k) for k, v in tot.items()), reverse=True)[:16]); print("MEM img", sum(i.size[0] * i.size[1] * i.channels * (2 if i.is_float else 1) for i in bpy.data.images if i.users) // 10**6, sorted(((i.size[0] * i.size[1] * i.channels // 10**6, i.name[:24], i.users) for i in bpy.data.images), reverse=True)[:22])
+r = sc.render; r.engine = "CYCLES"; w, h = map(int, size.split("x")); r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
 sc.cycles.samples = int(samples); sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .02; sc.cycles.use_denoising = True; sc.cycles.denoiser = "OPENIMAGEDENOISE"
 r.use_persistent_data = True; r.image_settings.file_format = "PNG"
 if os.environ.get("P992_DEBUG"):

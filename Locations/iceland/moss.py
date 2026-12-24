@@ -9,29 +9,40 @@ import terrain as T
 from terrain_core import facets, fbm, smooth, worley
 
 
-def mound(seed, half=2.6, cell=.062):
+def mound(seed, half=4.2, cell=.085):
     """One hummock: rock slabs tilted this way and that, cushions of moss swelling over them, open clefts between."""
     n = int(2 * half / cell) + 1; g = np.linspace(-half, half, n); X, Y = np.meshgrid(g, g, indexing="ij"); rr = np.hypot(X, Y) / half + .28 * fbm(X / 1.6, Y / 1.6, 3, seed=seed + 1); body = smooth(1.0, .30, rr)
-    rock = .78 * body * (1 + .55 * fbm(X / 1.4, Y / 1.4, 3, seed=seed + 2)) + .46 * body * facets(X / .85, Y / .85, seed + 3, .9) + .12 * facets(X / .3, Y / .3, seed + 4, .8) * body
+    rock = .50 * body * (1 + 1.0 * fbm(X / 1.9, Y / 1.9, 3, seed=seed + 2)) + .55 * body * facets(X / 1.5, Y / 1.5, seed + 3, .9) + .24 * body * facets(X / .6, Y / .6, seed + 6, .9) + .07 * facets(X / .25, Y / .25, seed + 4, .8) * body
     sm = rock.copy()
-    for _ in range(26):                                       # moss bridges the gaps: a heavily smoothed skin over the rock
+    for _ in range(22):                                       # moss bridges the gaps: a heavily smoothed skin over the rock
         sm = np.maximum(.25 * (np.roll(sm, 1, 0) + np.roll(sm, -1, 0) + np.roll(sm, 1, 1) + np.roll(sm, -1, 1)), rock - .16)
     dome = 0
-    for w, h, k in ((.95, .24, 5), (.42, .11, 6), (.19, .035, 7)):
+    for w, h, k in ((1.25, .30, 5), (.60, .16, 6), (.27, .05, 7)):
         f1 = worley(X / w + .3 * fbm(X, Y, 2, seed=seed + k), Y / w, seed + k)[0]; dome = dome + h * np.sqrt(np.clip(1 - (f1 / .78) ** 2, 0, 1))
-    moss = sm - .05 + dome * smooth(1.05, .7, rr) - .34 * smooth(.30, .62, fbm(X / 1.1 + 5, Y / 1.1, 3, seed=seed + 9) + .25)
+    moss = sm - .05 + dome * smooth(1.05, .7, rr) - .42 * smooth(.22, .50, fbm(X / 1.1 + 5, Y / 1.1, 3, seed=seed + 9) + .25)
     z = np.maximum(rock, moss); m = smooth(-.02, .05, moss - rock); z = z - .55 * smooth(.72, 1.08, rr) - .10
     i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]; F = F[(rr < 1.12).ravel()[F].any(1)]
     hue = fbm(X / 1.3, Y / 1.3, 3, seed=seed + 11); u, inv = np.unique(F, return_inverse=True); V = np.c_[X.ravel(), Y.ravel(), z.ravel()][u]
     return T.MeshData(V, [inv.reshape(-1, 4)], dict(moss=(m * (1 - .4 * smooth(.1, .4, hue))).ravel()[u], grass=(m * .4 * smooth(.1, .4, hue)).ravel()[u], rock=(1 - m).ravel()[u]))
 
 
+def material():
+    """Woolly fringe-moss, grey-green and dry on the crowns, darker and wetter in the clefts, over black rock with pale lichen."""
+    m = bpy.data.materials.new("P992_Ice_Moss"); m.use_nodes = True; t = m.node_tree; N = air.Nodes(t); b = t.nodes["Principled BSDF"]; geo = N.new("NewGeometry", 0); obj = N.new("TexCoord", 3); mix = lambda f, a, c: N.new("MixRGB", 0, i0=f, i1=a, i2=c); A = lambda k: N.new("Attribute", 2, props=dict(attribute_name=k))
+    big = N.new("TexNoise", 0, Vector=obj, Scale=.8, Detail=4.0); f = N.new("TexNoise", 0, Vector=obj, Scale=16.0, Detail=6.0, Roughness=.7); w = N.new("TexNoise", 0, Vector=obj, Scale=70.0, Detail=3.0); pt = N.new("NewGeometry", 7)
+    c = mix(N.step(.36, .62, big), (.215, .225, .085, 1), (.315, .305, .160, 1)); c = mix(A("grass"), c, (.155, .125, .050, 1)); c = mix(N.m("MULTIPLY", N.step(.52, .40, pt), .75), c, (.060, .068, .024, 1)); c = mix(N.step(.62, .38, f), c, mix(.45, c, (.09, .10, .035, 1)))
+    r = mix(N.step(.60, .67, N.m("ADD", N.m("MULTIPLY", big, .4), N.m("MULTIPLY", f, .6))), (.030, .030, .032, 1), (.22, .22, .19, 1)); k = N.m("ADD", A("moss"), A("grass"), clamp=True); k = N.step(.30, .62, N.m("ADD", N.m("MULTIPLY", k, .8), N.m("MULTIPLY", f, .2)))
+    t.links.new(mix(k, r, c), b.inputs["Base Color"]); t.links.new(N.m("ADD", .55, N.m("MULTIPLY", k, .42)), b.inputs["Roughness"]); t.links.new(N.m("MULTIPLY", k, .35), b.inputs["Sheen Weight"]); b.inputs["Specular IOR Level"].default_value = .3
+    t.links.new(N.new("Bump", 0, Height=N.m("ADD", f, N.m("MULTIPLY", w, .4)), Distance=.05, Strength=.9), b.inputs["Normal"]); return m
+
+
 def build(col, near, at, length, seed=12):
-    r = np.random.default_rng(seed); n = 2600; s = r.uniform(0, length, n); side = np.where(r.uniform(0, 1, n) < .72, -1, 1); u = side * (8.2 + 78 * r.uniform(0, 1, n) ** 1.7)
+    r = np.random.default_rng(seed); n = 5200; s = r.uniform(0, length, n); side = np.where(r.uniform(0, 1, n) < .72, -1, 1); u = side * (8.2 + 88 * r.uniform(0, 1, n) ** 1.5)
+    mat = material()
     # flows, not an even sprinkle: thick in some stretches, open moss and sand in others
-    p = at(s, u); dens = fbm(p[:, 0] / 38, p[:, 1] / 38, 3, seed=seed + 1); k = dens + .30 * r.uniform(-1, 1, n) > -.10; m = near.masks(p[:, 0], p[:, 1]); k &= (m["sand"] < .25) & (near.slope_deg(p[:, 0], p[:, 1]) < 34); k &= ~((s > 40) & (s < 236) & (np.abs(u) < 60))
-    p, s, u, d = p[k], s[k], u[k], dens[k]; p[:, 2] = near.height(p[:, 0], p[:, 1]); nm = near.normal(p[:, 0], p[:, 1]); size = np.clip(r.uniform(.35, 1.05, len(p)) * (.75 + 1.2 * np.clip(d + .1, 0, .6)), .22, 1.6)
-    size = np.minimum(size, (np.abs(u) - 6.9) / 2.7); src = [mound(seed + 20 * i).build(col, f"P992_Ice_Mound{i}", T.material("lava")) for i in range(8)]; out = []
+    p = at(s, u); dens = fbm(p[:, 0] / 38, p[:, 1] / 38, 3, seed=seed + 1); k = dens + .30 * r.uniform(-1, 1, n) > -.34; m = near.masks(p[:, 0], p[:, 1]); k &= (m["sand"] < .25) & (near.slope_deg(p[:, 0], p[:, 1]) < 34); k &= ~((s > 40) & (s < 236) & (np.abs(u) < 60))
+    p, s, u, d = p[k], s[k], u[k], dens[k]; p[:, 2] = near.height(p[:, 0], p[:, 1]); nm = near.normal(p[:, 0], p[:, 1]); size = np.clip(r.uniform(.45, 1.05, len(p)) * (.75 + 1.2 * np.clip(d + .1, 0, .6)), .22, 1.6)
+    size = np.minimum(size, (np.abs(u) - 6.9) / 4.1); src = [mound(seed + 20 * i).build(col, f"P992_Ice_Mound{i}", mat) for i in range(8)]; out = []
     from mathutils import Quaternion, Vector
     for i, (q, v, k) in enumerate(zip(p, nm, size)):
         o = bpy.data.objects.new("P992_Ice_Moss", src[r.integers(8)].data); o.location = q - [0, 0, .06]; o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector(v.tolist())) @ Quaternion((0, 0, 1), r.uniform(0, 6.283)); o.scale = (k, k, k * r.uniform(.75, 1.2)); col.objects.link(o); out.append(o)
