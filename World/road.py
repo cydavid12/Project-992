@@ -427,6 +427,11 @@ class Centreline:
                     M, m = self.matrix(n), np.broadcast_to(k == n, v.shape[:-1])
                     out[m] = v[m] @ M[:3, :3].T + M[:3, 3]
             v = out
+        elif not self.loop:                                 # past an end the path runs straight on with its last tangent
+            s = np.asarray(s, float)
+            over = s - np.clip(s, 0, self.length)
+            if np.any(over):
+                v = v + over[..., None] * np.where((over > 0)[..., None], self.t[-1], self.t[0])
         return v
 
 
@@ -727,6 +732,7 @@ class Surface:
 
     def normal_su(self, s, u, patches=True, es=.05, eu=.004):
         s, u = np.broadcast_arrays(np.asarray(s, float), np.asarray(u, float))
+        s = self.lim(s)                                     # beyond an end the surface keeps the end's normal
         a = self.point(self.lim(s + es), u, 0, patches) - self.point(self.lim(s - es), u, 0, patches)
         b = self.point(s, u + eu, 0, patches) - self.point(s, u - eu, 0, patches)
         n = np.cross(b, a)
@@ -809,11 +815,13 @@ class Surface:
         t = t / np.linalg.norm(t, axis=-1, keepdims=True)
         up = self.normal_su(s, np.zeros_like(s), patches=False)
         return dict(pos=self.point(s, 0 * s), yaw=lat(self.c.yaw, s), tangent=t, right=np.cross(t, up), up=up,
-                    kappa=lat(self.c.kappa, s), grade=lat(self.c.grade, s), bank=lat(self.bank_t, s))
+                    kappa=lat(self.c.kappa, s) * (s == self.lim(s)), grade=lat(self.c.grade, s), bank=lat(self.bank_t, s))
 
     def dist(self, s):
-        k = np.floor(np.asarray(s, float) / self.length) if self.seg.loop else 0.0
-        return np.interp(s - k * self.length, self.c.s, self.c.d3) + k * self.c.d3[-1]
+        s = np.asarray(s, float)
+        k = np.floor(s / self.length) if self.seg.loop else 0.0
+        over = 0.0 if self.seg.loop else s - self.lim(s)    # the straight run-on past an end
+        return np.interp(s - k * self.length, self.c.s, self.c.d3) + k * self.c.d3[-1] + over * np.hypot(1, self.c.lerp(self.c.grade, s))
 
     def s_at_dist(self, d):
         return np.interp(d, self.c.d3, self.c.s)
@@ -833,7 +841,7 @@ class Surface:
         s = np.asarray(s, float)
         q = lane_id or self.seg.ego
         u = self.lane_center(q, s)
-        s0, s1 = self.lim(s - .5), self.lim(s + .5)
+        s0, s1 = self.lim(self.lim(s) - .5), self.lim(self.lim(s) + .5)
         du = (self.lane_center(q, s1) - self.lane_center(q, s0)) / (s1 - s0)
         k = 1 + self.c.lerp(self.c.kappa, s) * u
         yaw = self.c.lerp(self.c.yaw, s) - np.arctan2(du, k)

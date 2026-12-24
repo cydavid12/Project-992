@@ -1,6 +1,6 @@
 """Renders, assembles, checks and installs the location clips. Run it again after any interruption: finished work is kept.
 
-Tools/render_mac.sh [run|time|status|install|check|fetch] [--only SLUG ...] [--keep-frames | --fresh]
+Tools/render_mac.sh [run|time|status|install|check|fetch|packages] [--only SLUG ...] [--base-only | --events-only] [--skip-event ID ...] [--keep-frames | --fresh]
 Needs numpy and OpenImageIO, so it runs with Blender's own Python. Everything lives in cache/render/<slug>/.
 """
 import argparse, collections, concurrent.futures as cf, fcntl, glob, json, os, re, shutil, signal, statistics, subprocess, sys, time
@@ -18,6 +18,8 @@ BLENDER = "5.1.2"
 MAC = sys.platform == "darwin"
 WORK = os.path.abspath(os.environ.get("P992_WORK") or os.path.join(PROJECT, "cache", "render"))
 TUNNELS = ("departure", "arrival")
+sys.path.append(pc.PACKAGES)                               # after Blender's own packages, which win
+PICKUP = 3                                                 # pictures at each end of a patch that must be the loop's own
 say = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
@@ -43,7 +45,7 @@ def start_blender(script, args, log):
         cmd = [find_blender(), "-b", "--factory-startup", "--python-exit-code", "1", "-P", script, "--", *args]
     else:
         cmd = [os.path.join(HERE, "bl"), "light", script, "--", *args]
-    return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env=helper_env() if MAC else None)
 
 
 def run_blender(script, args, log):
@@ -94,17 +96,24 @@ def stay_awake():
 class Clip:
     def __init__(self, run, slug, name):
         self.run, self.slug, self.name = run, slug, name
+        self.clip = os.path.basename(name)                # what the scene builds and Motion calls it
         self.home = os.path.join(WORK, slug)
         self.frames_dir, self.tmp = os.path.join(self.home, name, "frames"), os.path.join(self.home, name, "tmp")
         self.keep = os.path.join(self.home, "keep")
+        self.track, self.sources = os.path.join(self.home, "track"), os.path.join(self.home, "sources.json")
         self.times = os.path.join(self.home, name, "times.jsonl")
         self.video = os.path.join(self.home, "pack", name + ".mp4")
         self.done_file = os.path.join(self.home, name, "done.json")
 
+    @property
+    def size(self):
+        return self.run.size
+
     def plan(self, meta, scene):
         """Frames to render and the clip's length."""
-        c = meta["clips"][self.name]
+        c = meta["clips"][self.clip]
         self.count, self.fps, self.meta = c["frames"], meta["render"]["fps"], meta
+        self.frames = self.count
         self.wanted = c["render"] if scene.get("interpolate", True) else list(range(self.count))
         return self
 
@@ -117,7 +126,7 @@ class Clip:
 
     def ready(self, f):
         png, npz = self.files(f)
-        return enc.check_png(png, *self.run.size) and os.path.isfile(npz)
+        return enc.check_png(png, *self.size) and os.path.isfile(npz)
 
     def missing(self):
         return [] if self.done() else [f for f in self.wanted if not self.ready(f)]
@@ -158,12 +167,17 @@ class Clip:
         with open(os.path.join(self.home, self.name, "render.log"), errors="replace") as f:
             return "".join([x for x in f.readlines() if x.strip()][-12:])
 
+    def extra(self):
+        """What an event adds to the job."""
+        return {}
+
     def _child(self, todo):
         s, scene = self.run.settings["render"], self.run.scene(self.slug)
-        job = dict(scene=os.path.join(scenes.LOCATIONS_ROOT, self.slug, "scene.py"), clip=self.name, track=os.path.join(self.home, "track"), quality=self.run.args.quality,
+        job = dict(scene=os.path.join(scenes.LOCATIONS_ROOT, self.slug, "scene.py"), clip=self.clip, track=self.track, quality=self.run.args.quality,
                    out=self.frames_dir, tmp=self.tmp, times=self.times, frames=todo, width=self.run.size[0], height=self.run.size[1], device=self.run.device,
                    samples=self.run.args.samples or scene.get("samples", s["samples_final"]), threshold=scene.get("threshold", s["adaptive_threshold_final"]),
-                   parent=os.getpid(), sources=os.path.join(self.home, "sources.json"), memory_gb=self.run.args.memory_gb)
+                   parent=os.getpid(), sources=self.sources, memory_gb=self.run.args.memory_gb, period=self.count + 1)
+        job.update(self.extra())
         path = os.path.join(self.home, self.name, "job.json")
         pc.write_json(path, job)
         t0, high, told, start = time.time(), 0, time.time(), len(self.events())
@@ -183,7 +197,7 @@ class Clip:
                     if time.time() - told > self.run.args.report:
                         told = time.time()
                         n, sec = sum(e["event"] == "frame" for e in self.events()[start:]), self.seconds()
-                        say(f"{self.slug} {self.name}: {n} of {len(todo)} frames" + (f", {sec:.1f} s each, about {self.run.hours_left():.1f} h left in all" if sec else ", building the scene"))
+                        say(f"{self.slug} {self.name}: {n} of {len(todo)} frames" + (f", {sec:.1f} s each, about {self.run.hours_left() + (0 if self.run.args.base_only else self.run.event_hours()[1]):.1f} h of rendering left in all" if sec else ", building the scene"))
             finally:
                 stop(p)
         return {0: None, 75: "restarting to free memory"}.get(rc, f"Blender ended with code {rc} after {time.time() - t0:.0f} s")
@@ -191,7 +205,7 @@ class Clip:
     # ---------- pictures between, video ----------
     def after_last(self):
         """(png, npz, shift) of the picture that follows the clip, or None. Needed when the last frame is not rendered."""
-        text = self.meta["clips"][self.name]["after_last"]
+        text = self.meta["clips"][self.clip]["after_last"]
         if text is None:
             return None
         f = int(text.rsplit(" ", 1)[1])
@@ -200,14 +214,17 @@ class Clip:
             loop = Clip(self.run, self.slug, "loop").plan(self.meta, self.run.scene(self.slug))
             loop.render([f])
             loop.save_joins([f])
-        # The clip's own track says where its camera would be; that places the other picture's world.
-        last = max(f for f in self.wanted)
+        return png, npz, self.next_world(max(self.wanted), npz)
+
+    def next_world(self, last, npz):
+        """Moves the world of the picture after the clip's end to where this clip's own track says its camera would be."""
+        path = os.path.join(self.track, self.clip + ".npz")
         with np.load(self.files(last)[1]) as d:
-            origin = track_camera(self.home, self.name, last)[:3, 3] - d["cam"][:3, 3]
-        there = track_camera(self.home, self.name, self.count)
+            origin = track_camera(path, last)[:3, 3] - d["cam"][:3, 3]
+        there = track_camera(path, self.count)
         there[:3, 3] -= origin
         with np.load(npz) as d:
-            return png, npz, there @ np.linalg.inv(d["cam"])
+            return there @ np.linalg.inv(d["cam"])
 
     def save_joins(self, frames):
         """Loop frames that other clips need stay after the rest is deleted."""
@@ -217,23 +234,32 @@ class Clip:
                 shutil.copyfile(src, dst + ".new")
                 os.replace(dst + ".new", dst)
 
-    def assemble(self):
-        """Interpolates, encodes and checks. Starts over if interrupted; the rendered frames stay until the video has been verified."""
+    def pictures(self):
+        """Jobs for picture(), in order."""
         have = set(self.wanted)
         tail = self.after_last() if self.count - 1 not in have else None
         jobs = []
         for f in range(self.count):
             if f in have:
-                jobs.append((self.files(f)[0], f))
+                jobs.append((self.files(f)[0], None, f))
             else:
                 a, b = f - 1, f + 1
                 if a not in have or (b not in have and b != self.count):
                     raise PrepError(f"{self.name} frame {f} lacks a rendered neighbour")
-                jobs.append((*self.files(a), *(tail if b == self.count else (*self.files(b), None)), f))
+                jobs.append((*self.files(a), *(tail if b == self.count else (*self.files(b), None)), self.run.size[0], None, f))
+        return jobs
+
+    def result(self):
+        """What else to remember about the finished clip."""
+        return {}
+
+    def assemble(self):
+        """Interpolates, encodes and checks. Starts over if interrupted; the rendered frames stay until the video has been verified."""
+        jobs, settings, size = self.pictures(), self.encoding(), self.cut()[2:]
         t0, part = time.time(), self.video[:-4] + ".part.mp4"
         self.run.check_disk()
         with open(os.path.join(self.home, self.name, "encode.log"), "w") as log:
-            e = enc.Encoder(self.run.tools, self.run.settings, self.fps, *self.run.size, part, log)
+            e = enc.Encoder(self.run.tools, settings, self.fps, *size, part, log)
             try:
                 with cf.ProcessPoolExecutor(self.run.args.workers) as pool:
                     queue, it = collections.deque(), iter(jobs)
@@ -251,23 +277,30 @@ class Clip:
                 e.finish()
             finally:
                 e.abort()
-        enc.verify(self.run.tools, part, self.run.settings, self.fps, self.count, *self.run.size)
+        enc.verify(self.run.tools, part, settings, self.fps, self.frames, *size)
         os.replace(part, self.video)
         pc.fsync_dir(os.path.dirname(self.video))
         if self.name == "loop":
             joins = {int(c["after_last"].rsplit(" ", 1)[1]) for c in self.meta["clips"].values() if c["after_last"]}
-            self.save_joins([f for f in joins if f in have])
+            self.save_joins([f for f in joins if f in self.wanted])
         times = [e for e in self.events() if e["event"] == "frame"]
-        pc.write_json(self.done_file, dict(bytes=os.path.getsize(self.video), frames=self.count, rendered=len(have), interpolated=self.count - len(have), assemble_seconds=round(time.time() - t0, 1),
+        pc.write_json(self.done_file, dict(bytes=os.path.getsize(self.video), size=list(self.run.size), frames=self.frames, rendered=len(self.wanted), interpolated=sum(len(j) > 3 for j in jobs), **self.result(), assemble_seconds=round(time.time() - t0, 1),
                                            frame_seconds=self.seconds(), peak_gb=max((x["peak_gb"] for x in times), default=None)))
         if not self.run.args.save_frames:
             shutil.rmtree(self.frames_dir)
-        say(f"{self.slug} {self.name}: {self.count} pictures ({len(have)} rendered, {self.count - len(have)} interpolated) assembled and checked in {time.time() - t0:.0f} s")
+        say(f"{self.slug} {self.name}: {self.frames} pictures ({sum(len(j) <= 3 for j in jobs)} rendered, {sum(len(j) > 3 for j in jobs)} interpolated) assembled and checked in {time.time() - t0:.0f} s")
+
+    def encoding(self):
+        return self.run.settings
+
+    def cut(self):
+        """x, y, width and height of the part of the rendered picture that goes into the video."""
+        return (0, 0, *self.size)
 
     def finish(self):
         for _ in range(3):
-            self.render()
             try:
+                self.make()
                 return self.assemble()
             except BadFrame as x:
                 say(f"{self.slug} {self.name}: {x} is damaged and will be rendered again")
@@ -275,14 +308,281 @@ class Clip:
                     os.remove(p)
         raise PrepError(f"{self.slug} {self.name}: frames keep being damaged; check the disk")
 
+    def make(self):
+        self.render()
+
+
+class Event(Clip):
+    """Shared by both forms. An event is rendered after its base loop is finished and is compared with the loop's own video."""
+
+    def __init__(self, run, slug, spec, base):
+        super().__init__(run, slug, "events/" + spec["id"])
+        self.spec, self.base, self.why = spec, base, None
+        self.folder = os.path.join(self.home, self.name)
+        self.sources, self.lap = os.path.join(self.folder, "sources.json"), base["loop"].count
+        self.want = pc.digest(dict({k: spec.get(k) for k in pc.PICTURE_KEYS}, rect=spec.get("rect") if spec["form"] == "patch" else None, feather=spec.get("feather")))
+
+    def prepare(self):
+        """Drops old work that no longer fits the declaration and refuses files that changed under it. Cheap when nothing changed."""
+        os.makedirs(self.folder, exist_ok=True)
+        old = pc.read_json_or(self.sources, None)
+        gone = [os.path.basename(p) for p, h in (old or {}).get("files", {}).items() if not os.path.isfile(p) or pc.sha256_file(p) != h]
+        if old and gone and glob.glob(glob.escape(self.folder) + "/frames/*.png") + glob.glob(glob.escape(self.done_file)) and not self.run.args.fresh:
+            if not self.run.args.keep_frames:
+                raise PrepError(f"{self.slug} {self.name}: changed since it was rendered: {', '.join(gone[:6])}. Add --fresh to render it again or --keep-frames to keep it.")
+            old, gone = dict(old, files={p: pc.sha256_file(p) for p in old["files"] if os.path.isfile(p)}), []
+            pc.write_json(self.sources, old)
+        if not old or old["event"] != self.want or old["look"] != self.run.look() or gone:
+            shutil.rmtree(self.folder)
+            os.makedirs(self.folder)
+            files = [os.path.join(scenes.LOCATIONS_ROOT, self.slug, "scene.py")]
+            pc.write_json(self.sources, dict(event=self.want, look=self.run.look(), files={p: pc.sha256_file(p) for p in files}))
+
+    def loop_mark(self):
+        d = self.base["loop"].done()
+        return pc.digest(d) if d else None
+
+    def done(self):
+        d = super().done()
+        return d if d and d.get("event") == self.want and d.get("loop") == self.loop_mark() else None
+
+    def result(self):
+        return dict(event=self.want, loop=self.loop_mark(), look=self.checked)
+
+    def grid(self):
+        """Side of the squares in which pictures are compared: large enough to average render and video noise away."""
+        return 8 if self.run.size[0] >= 1000 else 4
+
+    def differences(self, jobs, loop_frames, window):
+        """{frame: map of squares that differ from the loop's video} for picture jobs and the loop frames beside them."""
+        want, mine = collections.defaultdict(list), {}
+        for j, f in zip(jobs, loop_frames):
+            want[f % self.lap].append(j[-1])
+        with cf.ProcessPoolExecutor(self.run.args.workers) as pool:
+            for j, a in zip(jobs, pool.map(measured, [(j, self.grid()) for j in jobs])):
+                mine[j[-1]] = a
+        out, todo = {}, sorted(want)
+        while todo:                                       # one decoder start for each run of consecutive frames
+            n = next((i for i in range(1, len(todo)) if todo[i] != todo[0] + i), len(todo))
+            for f, (y, c) in zip(todo[:n], enc.decode(self.run.tools, self.base["loop"].video, todo[0], n, *self.run.size)):
+                there = squares(y, c, window, self.grid())
+                for k in want[f]:
+                    out[k] = changed(mine[k], there)
+            todo = todo[n:]
+        return out
+
+
+def squares(y, c, window, n):
+    """Mean of luma and both chroma channels over n x n pixels of a cut-out, smoothed over 3 x 3 squares."""
+    x0, y0, w, h = window
+    y, c = y[y0:y0 + h, x0:x0 + w], c[y0 // 2:(y0 + h) // 2, x0 // 2:(x0 + w) // 2]
+    h, w = h // n, w // n
+    a = np.stack([y[:h * n, :w * n].reshape(h, n, w, n).mean((1, 3)), *(c[:h * n // 2, :w * n // 2, k].reshape(h, n // 2, w, n // 2).mean((1, 3)) for k in (0, 1))], -1)
+    a = np.pad(a, ((1, 1), (1, 1), (0, 0)), "edge")
+    return sum(a[i:i + h, j:j + w] for i in range(3) for j in range(3)) / 9
+
+
+def changed(a, b, limit=9.):
+    """Squares that differ by more than about 1 % of the brightness range (10-bit code values). Below that a feathered edge cannot be seen."""
+    return np.abs(a - b).max(-1) > limit
+
+
+def measured(job):
+    """In a worker process: the squares of one of the event's pictures as the encoder would get it."""
+    j, n = job
+    rgb = finished(j)
+    h, w, _ = rgb.shape
+    return squares(*enc.split(enc.p010(rgb, j[-1]), w, h), (0, 0, w, h), n)
+
+
+class Patch(Event):
+    """A rectangle of the loop's own frames, rendered again with the event in place."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        loop = self.base["loop"]
+        self.clip, self.track, self.meta, self.fps, self.count = "loop", loop.track, loop.meta, loop.fps, loop.count
+        self.f0, self.f1 = self.spec["f0"], self.spec["f1"]
+        self.frames, self.have = self.f1 - self.f0, set(loop.wanted)
+        self.wanted = self.needed(range(self.f0, self.f1))
+        self.load()
+
+    def load(self):
+        """The rectangle may have been widened by an earlier run."""
+        a = pc.read_json_or(os.path.join(self.folder, "area.json"), None)
+        if a and a["event"] == self.want:
+            self.rect, self.window, self.tries = a["rect"], a["window"], a["tries"]
+        else:
+            k = self.run.size[0] / pc.PICTURE[0]
+            x, y, w, h = self.spec["rect"]
+            self.set_area([x * k, y * k, (x + w) * k, (y + h) * k], 0)
+
+    def set_area(self, box, tries):
+        W, H = self.run.size
+        lo, hi = lambda v, n: max(0, int(v // n) * n), lambda v, n, top: min(top, int(-(-v // n)) * n)
+        x0, y0, x1, y1 = lo(box[0], 2), lo(box[1], 2), hi(box[2], 2, W), hi(box[3], 2, H)
+        if x1 - x0 < 64:                                  # x265 crashes on pictures smaller than one of its blocks; only tiny tests get here
+            x0 = min(x0, W - 64); x1 = x0 + 64
+        if y1 - y0 < 64:
+            y0 = min(y0, H - 64); y1 = y0 + 64
+        m = 96 * W / pc.PICTURE[0]                        # surroundings: seen by the denoiser and by the pictures between, and used to notice what sticks out
+        u0, v0, u1, v1 = lo(x0 - m, 8), lo(y0 - m, 8), hi(x1 + m, 8, W), hi(y1 + m, 8, H)
+        self.rect, self.window, self.tries = [x0, y0, x1 - x0, y1 - y0], [u0, v0, u1 - u0, v1 - v0], tries
+
+    @property
+    def feather(self):
+        return min(max(2, round(self.spec["feather"] * self.run.size[0] / pc.PICTURE[0])), min(self.rect[2:]) // 2)
+
+    @property
+    def size(self):
+        return tuple(self.window[2:])
+
+    def extra(self):
+        return dict(window=self.window, events=[self.spec["id"]], period=self.count)
+
+    def needed(self, frames):
+        """Rendered frames behind these pictures: the loop's own pattern, so that both are made the same way."""
+        out = set()
+        for f in frames:
+            out |= {f} if f % self.count in self.have else {f - 1, f + 1}
+        return sorted(out)
+
+    def cut(self):
+        return (self.rect[0] - self.window[0], self.rect[1] - self.window[1], *self.rect[2:])
+
+    def encoding(self):
+        """The loop's quality for a smaller picture: bits by area, with a floor."""
+        e, share = self.run.settings["encode"], self.rect[2] * self.rect[3] / (self.run.size[0] * self.run.size[1])
+        k = min(1, max(1.5 * share, .06))
+        return dict(self.run.settings, encode=dict(e, bitrate_mbps=round(e["bitrate_mbps"] * k, 2), maxrate_mbps=round(e["maxrate_mbps"] * k, 2), bufsize_mbit=round(e["bufsize_mbit"] * k, 2)))
+
+    def job(self, f, cut=None):
+        if f % self.count in self.have:
+            return (self.files(f)[0], cut, f)
+        a, b = f - 1, f + 1
+        shift = self.next_world(a, self.files(b)[1]) if a < self.count <= b else None
+        return (*self.files(a), *self.files(b), shift, self.run.size[0], cut, f)
+
+    def pictures(self):
+        return [self.job(f, self.cut()) for f in range(self.f0, self.f1)]
+
+    def make(self):
+        """Cheap test first (both ends and three frames in the middle), then the rest, then every frame is checked."""
+        middle = [self.f0 + self.frames * n // 4 for n in (1, 2, 3)]
+        probe = sorted({*range(self.f0, self.f0 + PICKUP), *middle, *range(self.f1 - PICKUP, self.f1)})
+        while True:
+            for frames in (probe, range(self.f0, self.f1)):
+                self.render(self.needed(frames))
+                box, ends, self.checked = self.compare(frames)
+                if ends:
+                    raise PrepError(f"{self.slug} {self.spec['id']}: loop frame {', '.join(map(str, ends))} already differs from the loop. The first and last {PICKUP} frames must show nothing of the event, "
+                                    "not even its light; start it later or end it sooner.")
+                if box:
+                    break
+            else:
+                if not self.checked["seen"]:
+                    raise PrepError(f"{self.slug} {self.spec['id']}: nothing differs from the loop in any frame, so the event is not visible in its rectangle")
+                return
+            self.widen(box)
+
+    def compare(self, frames):
+        """(box that would hold everything that differs, or None if the rectangle is enough; end frames that differ; figures)."""
+        n, (x, y, w, h), (u, v, _, _), k = self.grid(), self.rect, self.window, self.feather
+        maps = self.differences([self.job(f) for f in frames], frames, self.window)
+        rows, cols = next(iter(maps.values())).shape
+        cx, cy = (np.arange(cols) + .5) * n + u, ((np.arange(rows) + .5) * n + v)[:, None]
+        near = max(n, 16 * self.run.size[0] / pc.PICTURE[0])   # right at the edge of what was rendered nothing can be compared
+        W, H = self.run.size
+        valid = (cx > (u + near if u else 0)) & (cx < (u + cols * n - near if u + cols * n < W else W)) & (cy > (v + near if v else 0)) & (cy < (v + rows * n - near if v + rows * n < H else H))
+        inside = (cx > x) & (cx < x + w) & (cy > y) & (cy < y + h)
+        # At the picture's own border there is nothing to blend with, so no band either.
+        l, t, r, b = x + k if x else 0, y + k if y else 0, x + w - k if x + w < W else W, y + h - k if y + h < H else H
+        core = (cx > l) & (cx < r) & (cy > t) & (cy < b)
+        ends = [f for f in frames if (f < self.f0 + PICKUP or f >= self.f1 - PICKUP) and (maps[f] & inside).any()]
+        every = np.any(list(maps.values()), 0) & valid
+        figures = dict(seen=bool((every & core).any()), frames=len(maps), rect=self.rect, widened=self.tries)
+        if ends or not (every & ~core).any():
+            return None, ends, figures
+        j, i = np.nonzero(every)
+        pad = k + 2 * n
+        return [min(x, i.min() * n + u - pad), min(y, j.min() * n + v - pad), max(x + w, (i.max() + 1) * n + u + pad), max(y + h, (j.max() + 1) * n + v + pad)], [], figures
+
+    def widen(self, box):
+        """A larger rectangle. What was rendered is kept when it still covers the new surroundings, otherwise the frames are made again."""
+        old = self.window
+        if self.tries >= 3:
+            raise PrepError(f"{self.slug} {self.spec['id']}: still reaches the edge of its rectangle after widening it three times (now {self.rect}). Its light or shadow may fall on the whole picture: "
+                            "make it a branch event or weaken that light.")
+        self.set_area(box, self.tries + 1)
+        W, H = self.run.size
+        if self.rect[2] * self.rect[3] > .7 * W * H:
+            raise PrepError(f"{self.slug} {self.spec['id']}: would need {100 * self.rect[2] * self.rect[3] / W / H:.0f} % of the picture; declare it as a branch event")
+        k = W / pc.PICTURE[0]
+        say(f"{self.slug} {self.name}: reaches beyond its rectangle, widened to {[round(q / k) for q in self.rect]}")
+        if self.window != old:
+            shutil.rmtree(self.frames_dir, ignore_errors=True)
+        pc.write_json(os.path.join(self.folder, "area.json"), dict(event=self.want, rect=self.rect, window=self.window, tries=self.tries))
+
+    def cost(self):
+        """Share of a whole frame's time, before one has been measured: the area, plus building and denoising that do not shrink."""
+        return .15 + .85 * self.size[0] * self.size[1] / (self.run.size[0] * self.run.size[1])
+
+
+class Branch(Event):
+    """A whole-picture clip that leaves the loop at one frame and is back on it at another."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.track, self.count, self.fps = os.path.join(self.folder, "track"), self.spec["frames"], self.base["loop"].fps
+        self.frames = self.count
+
+    def prepare(self):
+        super().prepare()
+        base = self.base["loop"].track
+        meta = pc.read_json_or(os.path.join(self.track, "track.json"), None)
+        if not meta or self.clip not in meta["clips"] or not os.path.isfile(os.path.join(self.track, self.clip + ".npz")):
+            shutil.rmtree(self.track, ignore_errors=True)
+            meta = scenes.event_track(self.slug, dict(self.spec), base, self.track)
+        self.plan(meta, self.run.scene(self.slug))
+        a, n, still = self.spec["exitFrame"], self.count, stops(base, self.lap)
+        if any(a < q["end"] + t and q["start"] + t < a + n for q in still for t in (0, self.lap)):
+            raise PrepError(f"{self.slug} {self.spec['id']}: would replace a stop of the loop")
+
+    def extra(self):
+        return dict(events=[self.spec["id"]])
+
+    def make(self):
+        """Both joins first: the clip's first and last picture against the loop's, then the rest."""
+        ends = [0, self.count - 1]
+        need = {0, max(f for f in self.wanted), *(f for f in (self.count - 2, self.count - 1) if f in self.wanted)}
+        self.render(sorted(need))
+        have, tail = set(self.wanted), None
+        jobs = [(self.files(0)[0], None, 0)]
+        if ends[1] in have:
+            jobs.append((self.files(ends[1])[0], None, ends[1]))
+        else:
+            tail = self.after_last()
+            jobs.append((*self.files(ends[1] - 1), *tail, self.run.size[0], None, ends[1]))
+        a = self.spec["exitFrame"]
+        maps = self.differences(jobs, [a, a + ends[1]], (0, 0, *self.run.size))
+        self.checked = {name: round(float(maps[f].mean()), 4) for name, f in (("exit", 0), ("rejoin", ends[1]))}
+        for name, part in self.checked.items():
+            if part > .02:
+                raise PrepError(f"{self.slug} {self.spec['id']}: {100 * part:.0f} % of the picture at the {name} differs from the loop. Traffic, lights and weather must follow loop frame "
+                                f"exitFrame + f there, and nothing of the event may be in view.")
+        self.render()
+
+    def cost(self):
+        return 1.
+
 
 class BadFrame(Exception):
     pass
 
 
-def track_camera(home, clip, frame):
+def track_camera(path, frame):
     """World matrix of Motion's chase camera, as Motion/apply.py sets it."""
-    with np.load(os.path.join(home, "track", clip + ".npz")) as d:
+    with np.load(path) as d:
         i = int(np.argmin(np.abs(d["frame"] - frame)))
         p, y = np.pi / 2 + d["cam_pitch"][i], d["cam_yaw"][i]
         at = [d["cam_x"][i], d["cam_y"][i], d["cam_z"][i]]
@@ -311,12 +611,30 @@ def load_frame(png, npz, shift=None):
     return interp.Frame(load_png(png), data, shift)
 
 
+def finished(job):
+    """One picture, read or interpolated: (png, cut, frame) or (png, npz, png, npz, shift, full width, cut, frame)."""
+    if len(job) == 3:
+        rgb = load_png(job[0])
+    else:
+        a, an, b, bn, shift, full, _, _ = job
+        rgb = interp.between(load_frame(a, an), load_frame(b, bn, shift), full=full)
+    if job[-2] is None:
+        return rgb
+    x, y, w, h = job[-2]
+    return rgb[y:y + h, x:x + w]
+
+
 def picture(job):
-    """In a worker process: one finished 10-bit picture, read or interpolated."""
-    if len(job) == 2:
-        return enc.p010(load_png(job[0]), job[1])
-    a, an, b, bn, shift, f = job
-    return enc.p010(interp.between(load_frame(a, an), load_frame(b, bn, shift)), f)
+    """In a worker process: one finished 10-bit picture."""
+    return enc.p010(finished(job), job[-1])
+
+
+def stops(track, count):
+    """Stretches of the loop in which the car stands, from its track."""
+    with np.load(os.path.join(track, "loop.npz")) as d:
+        still = np.interp(np.arange(count), d["frame"], d["v"]) < .01
+    edge = np.flatnonzero(np.diff(np.concatenate([[False], still, [False]]).astype(int)))
+    return [dict(start=int(a), end=int(b)) for a, b in zip(edge[::2], edge[1::2])]
 
 
 # ---------- the whole run ----------
@@ -328,7 +646,7 @@ class Run:
         if len(self.size) != 2 or any(v % 2 for v in self.size):
             raise PrepError("--size needs two even numbers, for example 1280x832")
         self.device = args.device or ("METAL" if MAC else "CPU")
-        self.tools, self._scenes, self._clips = None, {}, {}
+        self.tools, self._scenes, self._clips, self._events, self.refused = None, {}, {}, {}, {}
         self.slugs = [s for s in pc.LOCATIONS if not args.only or s in args.only]
         self.ready = []
         for s in self.slugs:
@@ -369,18 +687,50 @@ class Run:
                 raise PrepError(f"{slug}: changed since its frames were rendered: {', '.join(changed[:6])}. Add --fresh to render this place again, "
                                 "or --keep-frames to go on and accept a possible jump in the picture.")
         if changed and (self.args.fresh or not started):
-            for k in (*pc.BASE_KINDS, "keep", "track"):
+            for k in (*pc.BASE_KINDS, "keep", "track", "events"):
                 shutil.rmtree(os.path.join(home, k), ignore_errors=True)
         if changed or not old or not os.path.exists(os.path.join(track, "track.json")):
             shutil.rmtree(track, ignore_errors=True)
             meta = scenes.make_track(slug, track, run_blender)
             place, spec = os.path.join(scenes.LOCATIONS_ROOT, slug), self.scene(slug).get("track")
-            files = [os.path.join(place, "scene.py"), *([os.path.join(place, spec)] if spec else []), *glob.glob(os.path.join(PROJECT, "Motion", "*.py")), os.path.join(PROJECT, "Motion", "constants.json")]
+            files = [os.path.join(place, "scene.py"), *([os.path.join(place, spec)] if spec else []), *(p for p in glob.glob(os.path.join(PROJECT, "Motion", "*.py")) if not p.endswith(os.sep + "events.py")), os.path.join(PROJECT, "Motion", "constants.json")]
             pc.write_json(state, dict(look=self.look(), files={p: pc.sha256_file(p) for p in sorted(files)}))
         else:
             meta = scenes.check_track(track)
         self._clips[slug] = {k: Clip(self, slug, k).plan(meta, self.scene(slug)) for k in pc.BASE_KINDS}
         return self._clips[slug]
+
+    def events(self, slug):
+        """The place's events that are switched on and can be made. One that cannot is reported once and left out."""
+        if slug not in self._events:
+            base, out = self.clips(slug), []
+            for spec in self.scene(slug).get("events", []):
+                if spec.get("enabled", True) and spec["id"] not in (self.args.skip_event or []):
+                    try:
+                        e = (Patch if spec["form"] == "patch" else Branch)(self, slug, spec, base)
+                        e.prepare()
+                        if spec["form"] == "patch":
+                            e.load()
+                        out.append(e)
+                    except PrepError as x:
+                        self.refused[f"{slug}/{spec['id']}"] = str(x)
+                        say(f"event left out: {x}")
+            self._events[slug] = out
+        return self._events[slug]
+
+    def event_hours(self):
+        """(frames, hours, events, whether any of it is measured) for the events that are still to be rendered."""
+        frames = hours = number = 0
+        base = [t for cs in self._clips.values() for c in cs.values() if (t := c.seconds())]
+        measured = {form: [t / e.cost() for es in self._events.values() for e in es if type(e) is form and (t := e.seconds())] for form in (Patch, Branch)}
+        for s, es in self._events.items():
+            here = [t for c in self._clips[s].values() if (t := c.seconds())]
+            for e in es:
+                if n := len(e.missing()):
+                    known = here or base
+                    whole = statistics.mean(measured[type(e)]) if measured[type(e)] else statistics.mean(known) if known else 0
+                    frames, number, hours = frames + n, number + 1, hours + n * (e.seconds() or whole * e.cost()) / 3600
+        return frames, hours, number, any(measured.values())
 
     def hours_left(self):
         """From measured frames: this clip's, else this place's, else the average of the places measured so far."""
@@ -393,12 +743,39 @@ class Run:
                     total += n * (c.seconds() or (statistics.mean(known[s]) if known[s] else statistics.mean(overall) if overall else 0))
         return total / 3600
 
+    def between_hours(self, clips):
+        """Making the pictures between and encoding, for clips not finished yet. From finished clips of this size, else from the timed picture; None if neither."""
+        every = [c for cs in self._clips.values() for c in cs.values()] + [e for es in self._events.values() for e in es]
+        done = [d for c in every if type(c) is not Patch and (d := c.done()) and d.get("size") == list(self.size) and d["interpolated"]]
+        one = pc.read_json_or(os.path.join(WORK, "between.json"), {})
+        if done:
+            each = sum(d["assemble_seconds"] for d in done) / sum(d["interpolated"] for d in done)
+        elif one.get("size") == list(self.size):
+            each = one["seconds"] / self.args.workers     # several at once, on processor cores that rendering no longer uses
+        else:
+            return None
+        total = 0
+        for c in clips:
+            if not c.done():
+                share = c.size[0] * c.size[1] / (self.size[0] * self.size[1])
+                have, first = (c.have, c.f0) if type(c) is Patch else (set(c.wanted), 0)
+                total += share * sum((first + f) % c.count not in have for f in range(c.frames)) * (2 if type(c) is Patch else 1)   # a patch is also compared
+        return total * each / 3600
+
     def estimate(self):
         measured = [s for s, cs in self._clips.items() if any(c.seconds() for c in cs.values())]
         left = sum(len(c.missing()) for cs in self._clips.values() for c in cs.values())
         say(f"estimate: {left} frames to render in {len(self._clips)} places, about {self.hours_left():.1f} h of rendering at {self.size[0]}x{self.size[1]}")
+        frames, hours, number, known = self.event_hours()
+        mix = [self.between_hours(cs) for cs in ([c for x in self._clips.values() for c in x.values()], [e for x in self._events.values() for e in x])]
+        base, events = self.hours_left() + (mix[0] or 0), hours + (mix[1] or 0)
+        both = base + events
+        print(f"  base   {left} frames, {base:.1f} h: the loops and tunnel clips; the wallpaper is complete with these\n"
+              f"  events {frames} frames, {events:.1f} h: {number} optional clips, can be added at any time ({'partly measured' if known else 'not measured: from the base frame time and the size of each picture part'})\n"
+              f"  both   {both:.1f} h, " + ("of which making and encoding the pictures between: base %.1f h, events %.1f h" % tuple(mix) if None not in mix else
+                                         "WITHOUT the pictures between, whose time has not been measured here yet"), flush=True)
         print(f"  Measured here: {', '.join(measured) or 'nothing'}. The other places are ASSUMED to cost the same; heavier ones take longer.\n"
-              "  Not included: building scenes, interpolation and encoding, and slowing down when the Mac gets hot (a MacBook Air has no fan).\n"
+              "  Not included: building scenes, and slowing down when the Mac gets hot (a MacBook Air has no fan).\n"
               "  The figure corrects itself while rendering.", flush=True)
 
     def time_one(self, slug):
@@ -409,6 +786,7 @@ class Run:
         t = time.time()
         made = interp.between(a, b)
         t = time.time() - t
+        pc.write_json(os.path.join(WORK, "between.json"), dict(size=list(self.size), seconds=round(t, 2)))
         err, mix = (float(np.sqrt(np.mean((x - true) ** 2))) for x in (made, (a.rgb + b.rgb) / 2))
         import OpenImageIO as oiio
         sheet = np.concatenate([true, made, np.clip(np.abs(made - true) * 4, 0, 1)], 0)
@@ -423,6 +801,13 @@ class Run:
         print(f"  interpolated frame 1 against the rendered one: PSNR {-20 * np.log10(max(err, 1e-6)):.1f} dB (plain mix {-20 * np.log10(max(mix, 1e-6)):.1f} dB), {t:.1f} s to make.\n"
               f"  Look at {out}: rendered, interpolated, difference x4.", flush=True)
 
+    def time_event(self, slug):
+        """Three frames of the first patch event; they are kept. A branch frame costs the same as a loop frame."""
+        e = next((e for e in self.events(slug) if type(e) is Patch), None)
+        if e:
+            e.render(e.wanted[:3])
+            say(f"{slug} {e.name}: {e.seconds() or 0:.1f} s for a cut-out of {e.size[0]}x{e.size[1]}")
+
     def pack(self, slug):
         """Writes the manifest for the clips that are finished. Returns the folder, or None without a loop."""
         cs, home = self.clips(slug), os.path.join(WORK, slug)
@@ -436,13 +821,19 @@ class Run:
             if c.done():
                 pc.write_json(os.path.join(folder, seg["recipe"]), dict(sources=pc.digest(sorted(pc.read_json(os.path.join(home, "sources.json"))["files"].values())), blender=BLENDER,
                                                                       **{x: c.done()[x] for x in ("frames", "rendered", "interpolated")}))
-                pc.write_json(os.path.join(folder, k + ".sound.json"), sound_track(home, k, c.count, c.fps))
+                pc.write_json(os.path.join(folder, k + ".sound.json"), sound_track(c.track, k, c.count, c.fps))
                 w, h = self.size
                 seg["media"] = pc.media_entry(folder, k + ".mp4", codec="hevc", width=w, height=h, sourceWidth=w, sourceHeight=h, color=enc.colour_tags(self.settings))
                 seg["layers"]["motionTrack"] = pc.media_entry(folder, k + ".sound.json", codec="json")
             if k == "loop":
                 seg.update(weather=scene["weather"], lightBands=scene["light"])
+                still = stops(c.track, c.count)
+                if still:
+                    seg["stops"] = still
             segments.append(seg)
+        for e in self.events(slug):
+            if e.done():
+                segments.append(self.event_segment(slug, e, scene, segments[0], folder))
         path = os.path.join(folder, "manifest.json")
         old = pc.read_json_or(path, {})
         installed = pc.read_json_or(os.path.join(pc.support_dir(), "Media", slug, "manifest.json"), {})
@@ -452,6 +843,20 @@ class Run:
         pc.write_json(path, m)
         pc.verify_pack(folder)
         return folder
+
+    def event_segment(self, slug, e, scene, loop, folder):
+        d, k = e.done(), 1.
+        patch = type(e) is Patch
+        seg = pc.event_segment(e.spec, loop, scene, e.frames, *((e.rect, e.feather) if patch else ()))
+        w, h = e.cut()[2:]
+        seg.update(recipe=e.name + ".recipe.json", seam="day-lap",
+                   media=pc.media_entry(folder, e.name + ".mp4", codec="hevc", width=w, height=h, sourceWidth=w, sourceHeight=h, color=enc.colour_tags(self.settings)))
+        pc.write_json(os.path.join(folder, seg["recipe"]), dict(sources=pc.digest(sorted(pc.read_json(e.sources)["files"].values())), blender=BLENDER, checked=d["look"],
+                                                              **{x: d[x] for x in ("frames", "rendered", "interpolated")}))
+        if not patch:                                     # a patch leaves the car alone, so the loop's own track goes on
+            pc.write_json(os.path.join(folder, e.name + ".sound.json"), sound_track(e.track, e.clip, e.count, e.fps))
+            seg["layers"]["motionTrack"] = pc.media_entry(folder, e.name + ".sound.json", codec="json")
+        return seg
 
     def install(self, slug):
         folder = self.pack(slug)
@@ -467,9 +872,9 @@ class Run:
         say(r.stdout.strip().splitlines()[-1])
 
 
-def sound_track(home, clip, count, fps):
+def sound_track(track, clip, count, fps):
     """Engine and speed for the mixer, at 10 values a second (Shared/schema/sound-track.schema.json)."""
-    with np.load(os.path.join(home, "track", clip + ".npz")) as d:
+    with np.load(os.path.join(track, clip + ".npz")) as d:
         at = np.arange(0, count, fps // 10)
         f = {k: np.interp(at, d["frame"], d[k]) for k in ("rpm", "v", "a")}
         gear = d["gear"][np.searchsorted(d["frame"], at)]
@@ -505,14 +910,59 @@ def check(run):
         raise PrepError("\n".join(bad))
 
 
+def packages():
+    """Pillow and SciPy for the preparation scripts, into cache/python only. Blender's own Python and the system stay untouched."""
+    lock = os.path.join(HERE, "pack_requirements.txt")
+    note, want = os.path.join(pc.PACKAGES, "installed.json"), pc.sha256_file(lock)
+    probe = "import sys; sys.path.append(sys.argv[1]); import PIL.Image, PIL.ImageFont, scipy.sparse.csgraph, scipy.spatial; print('Pillow', PIL.__version__ + ', SciPy', scipy.__version__)"
+    test = lambda folder: subprocess.run([sys.executable, "-B", "-c", probe, folder], capture_output=True, text=True)
+    if pc.read_json_or(note, {}).get("lock") != want or test(pc.PACKAGES).returncode:
+        new = pc.PACKAGES + ".new"
+        shutil.rmtree(new, ignore_errors=True)
+        os.makedirs(new)
+        # Only finished wheels whose SHA-256 is in the lock file; nothing is compiled and no setup code runs.
+        r = subprocess.run([sys.executable, "-B", "-m", "pip", "--isolated", "--disable-pip-version-check", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes",
+                            "--no-compile", "--index-url", "https://pypi.org/simple", "--target", new, "-r", lock], capture_output=True, text=True)
+        if r.returncode or (t := test(new)).returncode:
+            raise PrepError("the helper packages could not be installed; nothing was changed:\n" + (r.stderr if r.returncode else t.stderr).strip()[-900:])
+        pc.write_json(os.path.join(new, "installed.json"), dict(lock=want))
+        shutil.rmtree(pc.PACKAGES, ignore_errors=True)
+        os.replace(new, pc.PACKAGES)
+    say(f"helper packages in {pc.PACKAGES}: {test(pc.PACKAGES).stdout.strip()}")
+
+
+def helper_env():
+    """Environment for scripts that call `python3` or need Pillow and SciPy: this Python, with the project's packages."""
+    env = dict(os.environ, BLENDER=find_blender(), PYTHONPATH=os.pathsep.join(filter(None, [pc.PACKAGES, os.environ.get("PYTHONPATH")])))
+    if MAC:
+        folder = os.path.join(WORK, "bin")                # Apple's own python3 lacks numpy; scenes that call `python3` get Blender's instead
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "python3.new"), "w") as f:
+            f.write(f'#!/bin/bash\nexport PYTHONPATH="{pc.PACKAGES}${{PYTHONPATH:+:$PYTHONPATH}}"\nexec "{sys.executable}" "$@"\n')
+        os.chmod(f.name, 0o755)
+        os.replace(f.name, os.path.join(folder, "python3"))
+        env["PATH"] = folder + os.pathsep + env.get("PATH", "/usr/bin:/bin")
+    return env
+
+
+def make_plants(env, log):
+    """Prepares the scanned plants with World/vegetation_setup.sh; finished species are skipped there."""
+    say("preparing scanned plants: about 1.9 GB to download the first time, 257 MB stay")
+    with open(log, "w") as f:
+        rc = subprocess.run(["/bin/bash", os.path.join(PROJECT, "World", "vegetation_setup.sh"), sys.executable], stdout=f, stderr=f, env=env, stdin=subprocess.DEVNULL).returncode
+    if rc:
+        with open(log, errors="replace") as f:
+            return "scanned plants: " + "; ".join(f.read().strip().splitlines()[-3:] or ["no message"])
+
+
 def fetch(run):
     """Downloads the CC0 assets the scenes use, through the project's own checked fetchers. A fetcher that finished is not run again."""
     note = os.path.join(WORK, "fetched.json")
     done = pc.read_json_or(note, {})
     shared = os.path.join(HERE, "fetch_polyhaven.py")
     todo = [shared] + sorted(glob.glob(os.path.join(PROJECT, "World", "*fetch*.py"))) + [
-        p for s in run.ready if os.path.isfile(p := os.path.join(scenes.LOCATIONS_ROOT, s, "fetch_assets.py"))]
-    env = dict(os.environ)
+        p for s in run.slugs for n in ("fetch_assets.py", "gen_signs.py") if os.path.isfile(p := os.path.join(scenes.LOCATIONS_ROOT, s, n))]
+    env = helper_env()
     if MAC and os.path.isfile("/etc/ssl/cert.pem"):       # Blender's Python has no certificates of its own
         env.setdefault("SSL_CERT_FILE", "/etc/ssl/cert.pem")
     bad = []
@@ -532,6 +982,8 @@ def fetch(run):
         else:
             done[name] = mark
             pc.write_json(note, done)
+    if problem := make_plants(env, os.path.join(WORK, "fetch.log")):
+        bad.append(problem)
     if bad:
         raise PrepError("some assets could not be fetched; run this again to go on\n" + "\n".join(bad))
     say("assets are complete")
@@ -554,17 +1006,24 @@ def status(run):
             n = len(glob.glob(os.path.join(glob.escape(c.frames_dir), "f*.png")))
             meta = pc.read_json_or(os.path.join(c.home, "track", "track.json"), None)
             parts.append(f"{k} " + ("done" if c.done() else f"{n}/{len(c.plan(meta, run.scene(s)).wanted)}" if meta else "not started"))
+        on = [e for e in run.scene(s).get("events", []) if e.get("enabled", True)]
+        if on:
+            ready = sum(os.path.isfile(os.path.join(WORK, s, "events", e["id"], "done.json")) for e in on)
+            parts.append(f"events {ready}/{len(on)} done")
         v = pc.read_json_or(os.path.join(pc.support_dir(), "Media", s, "manifest.json"), {}).get("packVersion")
         print(f"{s:12} {', '.join(parts)}; " + (f"installed, version {v}" if v else "not installed"))
 
 
 def render_all(run):
-    """All loops first, so that every place can be shown early, then the tunnel clips. A place that fails does not stop the others."""
+    """All loops first, so that every place can be shown early, then the tunnel clips, then the events, installed place by place.
+    A place or an event that fails does not stop the others."""
     run.tools = enc.find_tools(os.path.join(WORK, "bin"))
     failed, good = {}, []
     for s in run.ready:
         try:
             run.clips(s)
+            if not run.args.base_only:
+                run.events(s)
             good.append(s)
         except PrepError as e:
             failed[s] = str(e)
@@ -580,7 +1039,7 @@ def render_all(run):
                 raise
             say(f"{good[0]}: timing failed: {e}")
     run.estimate()
-    for kinds in (("loop",), TUNNELS):
+    for kinds in () if run.args.events_only else (("loop",), TUNNELS):
         for s in good:
             if s in failed:
                 continue
@@ -593,27 +1052,61 @@ def render_all(run):
             except PrepError as e:
                 failed[s] = str(e)
                 say(f"FAILED {s}: {e}")
+    added, lost = 0, dict(run.refused)
+    for s in good:
+        todo = [] if run.args.base_only else [e for e in run.events(s) if not e.done()]
+        if todo and not run.clips(s)["loop"].done():
+            say(f"{s}: its {len(todo)} events wait for the base loop")
+            continue
+        for e in todo:
+            try:
+                e.finish()
+                added += 1
+            except Blocked:
+                raise
+            except PrepError as x:
+                lost[f"{s}/{e.spec['id']}"] = str(x)
+                say(f"FAILED event, the place goes on without it: {x}")
+        if not run.args.base_only and run.clips(s)["loop"].done():
+            there = pc.read_json_or(os.path.join(pc.support_dir(), "Media", s, "manifest.json"), {}).get("segments", [])
+            if todo or {x["id"] for x in there if x["kind"] == "event"} != {e.spec["id"] for e in run.events(s) if e.done()}:
+                try:
+                    run.install(s)
+                except PrepError as x:
+                    failed[s] = str(x)
+                    say(f"FAILED {s}: {x}")
+    if added or lost:
+        say(f"events added: {added}. Left out: {', '.join(lost) or 'none'}.")
     skipped = [s for s in run.slugs if s not in run.ready]
     say(f"finished: {len([s for s in good if s not in failed])} places. Failed: {', '.join(failed) or 'none'}. Without a scene: {', '.join(skipped) or 'none'}.")
-    return 1 if failed or not good else 0
+    return 1 if failed or lost or not good else 0
 
 
-def main():
+def arguments(argv=None):
     a = argparse.ArgumentParser(prog="render_mac.sh", description="Run it again after any interruption; finished frames are kept.")
-    a.add_argument("command", nargs="?", default="run", choices=("run", "time", "status", "install", "check", "fetch"))
+    a.add_argument("command", nargs="?", default="run", choices=("run", "time", "status", "install", "check", "fetch", "packages"))
     a.add_argument("--only", nargs="+", choices=pc.LOCATIONS, help="only these places")
     a.add_argument("--first", action="store_true", help="with time: only the first place that is ready")
+    a.add_argument("--base-only", action="store_true", help="loops and tunnel clips only; events can follow at any time")
+    a.add_argument("--events-only", action="store_true", help="add events to the places whose loop is finished")
+    a.add_argument("--skip-event", nargs="+", metavar="ID", help="leave these events out")
     a.add_argument("--fresh", action="store_true", help="render places again whose scene files changed")
     a.add_argument("--keep-frames", action="store_true", help="go on with old frames although scene files changed")
     a.add_argument("--save-frames", action="store_true", help="do not delete frames after encoding (20 GB per loop)")
     a.add_argument("--size"); a.add_argument("--samples", type=int); a.add_argument("--device", choices=("CPU", "METAL"))
     a.add_argument("--quality", default="final", choices=("draft", "final"))
     a.add_argument("--reserve-gb", type=float, default=15); a.add_argument("--memory-gb", type=float, default=round(memory_total() * .7, 1), help="restart Blender above this")
-    a.add_argument("--workers", type=int, default=max(1, min(4, (os.cpu_count() or 2) - 2))); a.add_argument("--report", type=float, default=120, help="seconds between progress lines")
-    args = a.parse_args()
+    a.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2, int(memory_total() / 2.5)))); a.add_argument("--report", type=float, default=120, help="seconds between progress lines")
+    return a.parse_args(argv)
+
+
+def main():
+    args = arguments()
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     signal.signal(signal.SIGHUP, signal.getsignal(signal.SIGTERM))
     try:
+        if args.command == "packages":
+            return packages() or 0
         run = Run(args)
         if args.command == "status":
             return status(run) or 0
@@ -637,8 +1130,12 @@ def main():
                 raise PrepError("no place is ready to render yet: each needs Locations/<place>/scene.py")
             for s in run.ready[:1] if args.first else run.ready:
                 run.time_one(s)
+                if not args.base_only:
+                    run.time_event(s)
             for s in run.ready:
                 run.clips(s)
+                if not args.base_only:
+                    run.events(s)
             run.estimate()
             return 0
         return render_all(run)
