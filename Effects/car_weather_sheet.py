@@ -1,5 +1,5 @@
 """Preview renders of the weather on the car. Run through Tools/bl:
-  Tools/bl heavy Effects/car_weather_sheet.py -- OUT_DIR shot[,shot..] [--car car.blend] [--size 800x520] [--samples 32] [--part film|all]
+  Tools/bl heavy Effects/car_weather_sheet.py -- OUT_DIR shot[,shot..] [--car car.blend] [--size 800x520] [--samples 32] [--layers film+beads] [--light day|grey|snow|night] [--vb 2]
 A shot is place:clip:frame:view[:speed], for example amalfi:arrival:230:chase or new-york:loop:0:rear34:0."""
 import math, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -10,7 +10,7 @@ from mathutils import Vector
 HDRI = {"night": ("modern_buildings_night.hdr", .35), "snow": ("snowy_hillside.hdr", .8), "day": ("alps_field.hdr", .8), "grey": ("kloofendal_overcast_puresky.hdr", 1)}
 VIEWS = {"chase": ((0, -6.75, 1.38), (0, 8.0, .55), 55), "rear34": ((3.35, -4.35, 1.30), (.05, .15, .58), 42),
          "tail": ((1.5, -2.9, .95), (.35, -.8, .55), 40), "side": ((5.6, .3, .9), (0, .75, .55), 44),
-         "glass": ((-.9, 4.2, 1.45), (0, 1.8, 1.02), 30), "wheel": ((2.7, -1.5, .60), (.8, -.35, .42), 40), "front34": ((-3.0, 6.6, 1.35), (0, 1.9, .6), 40)}
+         "glass": ((-.9, 4.2, 1.45), (0, 1.8, 1.02), 30), "close": ((1.05, -2.15, .95), (.55, -.95, .74), 36), "wheel": ((2.7, -1.5, .60), (.8, -.35, .42), 40), "front34": ((-3.0, 6.6, 1.35), (0, 1.9, .6), 40)}
 
 
 def scene(car, hdr, size, samples):
@@ -79,7 +79,7 @@ def main():
         t0 = time.time()
         loop = cd.Drive.steady(float(q[4])) if len(q) > 4 else cd.Drive.demo()
         drive = loop if clip == "loop" else cd.Drive([loop.speed(cs.JOIN[clip] + i) for i in range(360)], clip=clip, loop=loop)
-        w = car_weather.CarWeather(bpy.data.objects["P992_Body"], drive, place, layers=("film",) if opt.get("part") == "film" else car_weather.LAYERS)
+        w = car_weather.CarWeather(bpy.data.objects["P992_Body"], drive, place, layers=opt["layers"].split("+") if "layers" in opt else car_weather.LAYERS)
         t1 = time.time(); info = w.set(frame); t2 = time.time()
         ground(info["air"]); look(cam, view, size)
         sc.render.filepath = os.path.join(a[0], shot.replace(":", "_") + ".png")

@@ -110,7 +110,8 @@ def body_group(body):
     drop = (1.0 - d.smooth(.06, dsize)) * pick[1].gt(.42)
     d2, pk2 = _voronoi(t, p, 88.0); r2 = pk2[0] * .16 + .16
     ring = (1.0 - ((d2 - r2).abs()).smooth(.015, .075)) * pk2[1].gt(.55)                  # ring left by a dried drop
-    washed = 1.0 - runs * (V["flow"] * .85).max(V["dry"] * .75).max(V["melt"] * .7)
+    gully = rn.smooth(.45, .57) * (.25 + .75 * steep) * noise(t, p, 4.4, 2).smooth(.25, .5)            # water cuts wider paths through dirt
+    washed = 1.0 - gully * (V["flow"] * .95).max(V["dry"] * .75).max(V["melt"] * .7)
     # --- layers
     dust = V["dust"] * .72 * (zone * (.35 + .9 * cloud.smooth(.28, .72)) * (.62 + .55 * comb) + up * .07 + .03) * (.72 + .5 * grain) * washed
     crisp = noise(t, p, 34.0, 4, .7).smooth(.38, .70)
@@ -208,9 +209,9 @@ def _rotor(m):
     h = S(t, a.outputs["Fac"])
     tc = t.nodes.new("ShaderNodeTexCoord"); x, y, z = xyz(t, tc.outputs["Object"]); r = (y * y + z * z).sqrt()
     ring = r.smooth(.105, .135) * (1.0 - r.smooth(.185, .205) * .55) * (.8 + .4 * noise(t, tc.outputs["Object"], 14.0, 3))
-    bb = t.nodes.new("ShaderNodeBlackbody"); t.links.new((h * ring * 420.0 + 780.0).s, bb.inputs[0])
+    bb = t.nodes.new("ShaderNodeBlackbody"); t.links.new((h * ring * 260.0 + 800.0).s, bb.inputs[0])
     t.links.new(bb.outputs[0], b.inputs["Emission Color"])
-    t.links.new(((h * ring) ** 2.2 * 5.0).s, b.inputs["Emission Strength"])
+    t.links.new(((h * ring) ** 2.2 * .38).s, b.inputs["Emission Strength"])
 
 
 def apply(body):

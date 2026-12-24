@@ -110,7 +110,7 @@ def blender(car):
         cut[ang] = len(M.overlap(tree(bl))); q = np.array([bl.matrix_world @ p.co for p in bl.data.vertices]); z[ang] = float(q[q[:, 1] < q[:, 1].min() + .02][:, 2].max())
     ok("wing blade clears the main plane at every angle", not any(cut.values()), cut)
     ok("trailing edge rises under braking", z[cd.WING_AIR] > z[0] + .02, {k: round(v, 3) for k, v in z.items()})
-    ws = bpy.data.objects["P992_Body_Windscreen"]; worst = (9, -9); lip = []
+    ws = bpy.data.objects["P992_Body_Windscreen"]; worst = (9, -9); lip = []; where = []
     W = tree(ws)
     for u in np.linspace(0, 1, 9):
         cw.wipers.pose(1, (u, u, u)); bpy.context.scene.frame_set(1)
@@ -121,8 +121,8 @@ def blender(car):
                 w = o.matrix_world @ p.co; q = W.ray_cast(w + up * .15, -up, .35)[0]
                 if q is None or i % 8 or u == 0:                  # lip points on the glass; parked, the blade stays as modelled
                     continue
-                h = (w - q).dot(up) * 1e3; worst = min(worst[0], h), max(worst[1], h); lip.append(abs(h))
-    ok("wiper lip follows the glass", worst[0] > -3 and worst[1] < 3 and np.percentile(lip, 95) < 1.5, f"{worst[0]:.1f} .. {worst[1]:.1f} mm, 95 % within {np.percentile(lip, 95):.1f} mm")
+                h = (w - q).dot(up) * 1e3; worst = min(worst[0], h), max(worst[1], h); lip.append(abs(h)); where.append((round(h, 1), s, round(float(u), 2), i // 8))
+    ok("wiper lip follows the glass", worst[0] > -3 and worst[1] < 3 and np.percentile(lip, 95) < 1.5, f"{worst[0]:.1f} .. {worst[1]:.1f} mm, 95 % within {np.percentile(lip, 95):.1f} mm, lowest at {min(where)}")
     # memory and time of one call
     import time, resource
     t = time.time()

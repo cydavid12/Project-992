@@ -70,8 +70,8 @@ class _Wipers:
                 table.append(best or (0, 0, 0, np.zeros(1), np.zeros(1)))
             table[0] = (0.0, 0.0, 0.0, np.zeros(1), np.zeros(1))        # parked: exactly as modelled
             # a sprung blade flexes: what is still open between rubber and glass is bent away along the blade
-            grid = np.linspace(-.05, max(p.x for p in pts), 40)
-            flex = np.array([np.interp(grid, t[3], np.convolve(np.pad(t[4], 2, "edge"), np.ones(5) / 5, "valid")) if len(t[3]) > 5 else 0 * grid for t in table])
+            grid = np.linspace(-.05, max(p.x for p in pts), 80)
+            flex = np.array([np.interp(grid, t[3], t[4]) if len(t[3]) > 5 else 0 * grid for t in table])
             parts = []
             for o in piv.children:
                 if o.type == "MESH":
