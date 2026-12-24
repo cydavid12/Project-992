@@ -50,7 +50,7 @@ def build(ctx, itf, out):
         flute = A.smoothstep(.004, -.012, y - crease(z)) * A.smoothstep(.197, .203, z) * A.smoothstep(.490, .478, z)
         soft = .35 + .65 * A.smoothstep(.44, .22, z)
         return (.9430 - .0065 * A.smoothstep(.30, .52, z) - .052 * np.clip((y - 2.815) / .20, 0, 1.1)**1.7
-                - .0085 * flute * soft - .10 * flute * np.clip(crease(z) - y - .012, 0, .05) + .0095 * A.smoothstep(.192, .160, z)**2)
+                - .0085 * flute * soft - .10 * flute * np.clip(crease(z) - y - .012, 0, .05) + .0086 * A.smoothstep(.192, .160, z)**2)
     both(ctx, out, "FrontBladeOuter", "TrimBlack", [side_panel(f_poly, fx, res=.005, grid=.0065)])
     inner = [(2.816, .492, .01), (2.915, .490, .02), (2.968, .33), (2.998, .20), (3.005, .176, .01), (2.850, .176, .01), (2.853, .27), (2.848, .37), (2.834, .44)]
     parts = [side_panel(inner, lambda y, z: fx(y, z) - .024)]

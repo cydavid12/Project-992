@@ -43,9 +43,9 @@ def build(ctx, itf, out):
     def scoop(x, z):
         """The face falls away gently toward the sideblade slot; the floor sweeps up from the splitter."""
         x = np.abs(x)
-        floor = A.smoothstep(.172, .285, z)
+        floor = A.smoothstep(.172, .250, z)
         roof = 1 - .8 * A.smoothstep(.335, .41, z)
-        return -(.030 * A.smoothstep(.55, .71, x)) * floor * roof
+        return -(.042 * A.smoothstep(.55, .71, x)) * floor * roof
 
     def surf(U):
         x, z = U[:, 0], U[:, 1]

@@ -32,14 +32,14 @@ def build(ctx, itf, out):
     grow = A.interp([.20, .25, .288, .32, .345, .354, .372, .395, .43, .50, .56], [0, .30, .62, .85, .97, 1, .87, .58, .40, .23, 0])
     # the lip turns the corner and runs down beside the diffuser opening as a ridge (triangulated edge of the opening)
     edge_x = A.interp([.189, .2073, .234, .266, .292, .3151], [.652, .6377, .6227, .6036, .5870, .5587])
-    need = A.interp([.13, .17, .2073, .234, .266, .295, .318, .345], [.015, .044, .067, .073, .082, .082, .073, .055])
+    need = A.interp([.13, .17, .2073, .234, .266, .295, .318, .345, .356, .374], [.015, .044, .067, .073, .080, .081, .072, .054, .030, 0])
 
     def off(a, z):
         k = A.smoothstep(sx(.685), sx(.805), a)
         pk = A.smoothstep(sx(.47), sx(.55), a) * (1 - A.smoothstep(sx(.785), sx(.81), a)) * A.smoothstep(.368, .382, z) * (1 - A.smoothstep(.433, .450, z))      # reflector pocket
         o = prof(z) * (1 - k) + side(z) * k + flare(a) * grow(z) * (1 - .92 * pk)
         xa = np.interp(a, s, path[:, 0])
-        o = o + np.maximum(need(z) - flare(a) * grow(z), 0) * (1 - A.smoothstep(.022, .125, xa - edge_x(z))) * A.smoothstep(.48, .56, xa)
+        o = o + np.maximum(need(z) - flare(a) * grow(z), 0) * (1 - A.smoothstep(.015, .190, xa - edge_x(z))) * A.smoothstep(.48, .56, xa)
         # plate recess: vertical side walls, floor blends out over the lower lip
         o = o - (depth + o - .6 * prof(z)) * (1 - A.smoothstep(so - w / 2, so + w / 2, a)) * A.smoothstep(.366, .404, z)
         # reflector shelves running out of the corner
