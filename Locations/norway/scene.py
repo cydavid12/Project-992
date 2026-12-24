@@ -2,14 +2,10 @@
 import math, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-SCENE = {"api": 1, "weather": ["clear"], "light": ["night"], "samples": 96, "threshold": 0.012, "interpolate": True,
+SCENE = {"api": 1, "weather": ["clear"], "light": ["night"], "samples": 96, "threshold": 0.012, "interpolate": True, "events": "render_events.json",
          "movers_note": "one oncoming car, one fishing boat with its wake; the far range travels with the car"}
 OFFSET = {"loop": 0, "departure": 0, "arrival": 360}                  # clip frame 0 in loop frames
 FRAMES, LAND_LAPS, LIFE_LAPS = 1800, (-1, 4), (-1, 2)
-# Rare events as patches of the loop: f0 <= frame < f1, rect = x, y, width, height as fractions of the picture (origin top left). Build "loop", call start(id), render those frames.
-EVENTS = {"two-whales": {"form": "patch", "loop": "loop", "f0": 560, "f1": 1040, "rect": (0., .42, .40, .26), "rarity": "rare", "at": (440., 150.), "t0": 18.7},
-          "orca-pod": {"form": "patch", "loop": "loop", "f0": 580, "f1": 1000, "rect": (0., .42, .40, .26), "rarity": "rare", "at": (430., 95.), "t0": 19.4},
-          "fireball": {"form": "patch", "loop": "loop", "f0": 640, "f1": 1060, "rect": (0., 0., 1., 1.), "rarity": "legendary", "t0": 22.}}
 
 
 def _paths():
@@ -23,8 +19,12 @@ def prepare(track_dir):
     layout.tracks(track_dir)
 
 
-def build(clip, track_dir, quality):
-    _paths(); return Norway(clip, track_dir, quality)
+def build(clip, track_dir, quality, events=()):
+    _paths(); X = Norway(clip, track_dir, quality)
+    if events:
+        import rare
+        rare.add(X, events)
+    return X
 
 
 class Norway:
@@ -38,7 +38,7 @@ class Norway:
         if err:
             raise RuntimeError(f"car parts failed: {err}")
         self.info = apply.apply(track_dir, clip, frame0=1, running=1)
-        lights.set_state(head=0., plate=.12)              # the glowing elements behind the lens glass only make specks; the beams are added below
+        lights.set_state(head=1., plate=.12)
         cam = self.info["camera"]; cam.data.clip_end = 4e5
         col = bpy.data.collections.new("Norway"); sc.collection.children.link(col)
         surf = self.surf = P.surface(); self.step = np.asarray(surf.c.step, float); f0 = 1 - self.off
@@ -49,12 +49,6 @@ class Norway:
         night.stars(sc.world, .16, None); self.aurora = night.Aurora(col, .30, quality); self.surge = 0.
         gain = st["exposure"]["lamp_gain"] * 5.
         r["moon"].data.energy *= 3.5; r["moon"].data.color = (.80, .89, 1.)
-        # The car's own beam lamps sit behind the lens glass, where Cycles cannot sample them (only stray rays escape: flicker). Same aim, just ahead of the lens.
-        for side, x in (("L", -1), ("R", 1)):
-            old = bpy.data.objects["P992_Lights_HeadBeam_" + side]; old.data.energy = 0.; old.hide_render = True
-            l = bpy.data.lights.new("NOR_Beam_" + side, "SPOT"); l.energy, l.color, l.spot_size, l.spot_blend, l.shadow_soft_size = BEAM, (.93, .965, 1.), math.radians(100), .3, .06; self.beam(l)
-            o = bpy.data.objects.new("NOR_Beam_" + side, l); col.objects.link(o); o.parent = bpy.data.objects["P992_Body"]; o.location = (.70 * x, 3.62, .66); o.visible_camera = False
-            o.rotation_euler = Vector((x * .02, 1, 0.)).to_track_quat("-Z", "Y").to_euler()
         # land and sea
         land = self.land = T.Terrain(shape.near_field(surf), "norway", 5, loop=surf); shape.carve(land, surf)
         land.add_snow(depth=.16, line=-400, band=200, wind_deg=60); W.wetness(land, 0., 1.1)
@@ -88,7 +82,7 @@ class Norway:
         self.life(lib, dress, P, col, gain)
         self.far_lights(col, far, dress, gain)
         self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "norway", weather="clear", quality=quality, mouth=186 if clip == "departure" else 165)
-        self.fire = None; self.col = col
+        self.extra = []; self.col = col; self.lights = lights
         sky_blender.apply_haze([m for m in bpy.data.materials if m.name.startswith(("P992_T", "P992_W", "W992", "BLD", "NOR", "TV_")) and m.name not in ("NOR_Aurora",)])
         # Windows, bulbs and lenses glow but are not sampled as lamps: real lights stand beside them. Measured: half the specks, a third less time.
         for m in bpy.data.materials:
@@ -99,22 +93,6 @@ class Norway:
         c.sample_clamp_indirect, c.sample_clamp_direct, c.use_light_tree, c.caustics_reflective, c.caustics_refractive = 4., 0., True, False, False
         cam.data.dof.use_dof = False
         self.frame(0)
-
-    def beam(self, l):
-        """Dipped-beam pattern on the lamp: a soft cut-off just under the horizon that climbs on the kerb side, a hot spot far out, a wide weak apron near the car."""
-        import sky_blender as sb
-        l.use_nodes = True; t = l.node_tree; e = next(n for n in t.nodes if n.type == "EMISSION"); x, y, z = sb._split(t, t.nodes.new("ShaderNodeTexCoord").outputs["Normal"]); z = z.fn("ABSOLUTE").fn("MAXIMUM", .05); az, el = x / z, y / z
-        cut = 1 - (el - az.fn("MAXIMUM", 0.) * .13).step(-.022, .012); hot = ((az * az) * -9. + (el + .035) * (el + .035) * -420.).exp(); mid = ((az * az) * -3.2 + (el + .06) * (el + .06) * -90.).exp() * .30; wide = ((az * az) * -1.1 + el * el * -14.).exp() * .065
-        t.links.new((cut * (hot + mid + wide) + .0012).s, e.inputs["Strength"])
-
-    def start(self, event):
-        """Adds a rare event of EVENTS to the built loop."""
-        import dress, celebrations, heroes
-        q = EVENTS[event]
-        if event == "fireball":
-            self.fire = celebrations.SkyFire(self.sc, self.info["camera"], fireball=celebrations.Fireball((-.50, .80, .42), (-.12, .97, .15), t0=0., dur=4.2, seed=5), collection=self.col, brightness=1.1, light=.30, frame0=1 - self.off, t0=q["t0"]); return self.fire
-        s, w = q["at"]; x, y, yaw = dress.at(self.surf, s, w); names = {"two-whales": "two_whales", "orca-pod": "orca_pod"}
-        return heroes.add_event(names[event], self.col, anchor=dict(pos=(x, y, 0.), heading=yaw + .25), t0=q["t0"], fps=30, frame_start=1 - self.off, seed=1)
 
     def life(self, lib, dress, P, col, gain):
         bpy, np = self.bpy, self.np
@@ -153,12 +131,11 @@ class Norway:
         self.sc.frame_set(f + 1)
         self.sea.update(self.sea_ob, t % 60.)
         self.aurora.set((g % FRAMES) / FRAMES, self.surge); self.cw.set(f)
-        if self.fire:
-            self.fire.pose(f + 1)
+        for e in self.extra:
+            e(f)
         if self.clip != "loop":                                            # the beams ease down into the dark join that every place shares
             k = min(max(((355 - f) if self.clip == "departure" else (f - 4)) / 60., 0.), 1.); k = k * k * (3 - 2 * k)
-            for side in "LR":
-                self.bpy.data.objects["NOR_Beam_" + side].data.energy = BEAM * (.05 + .95 * k)
+            self.lights.set_state(head=.05 + .95 * k)
         self.car.show(self.car_on[0] <= t < self.car_on[1])
         on = self.boat_on[0] <= t < self.boat_on[1]; self.boat.show(on); self.wake.hide_render = not on
 
@@ -166,4 +143,4 @@ class Norway:
         return [self.car.root, self.boat.root]
 
 
-EXPOSURE, BEAM = .75, 80000.
+EXPOSURE = .75

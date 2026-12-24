@@ -41,7 +41,7 @@ class Aurora:
                 m = len(Z); i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); a = (i * m + j).ravel() + V; faces.append(np.c_[a, a + m, a + m + 1, a + 1]); V += n * m
         f = np.concatenate(faces); me = bpy.data.meshes.new("NOR_Aurora"); me.vertices.add(V); me.loops.add(f.size); me.polygons.add(len(f)); me.loops.foreach_set("vertex_index", f.ravel().astype(np.int32)); me.polygons.foreach_set("loop_start", np.arange(0, f.size, 4, dtype=np.int32)); me.polygons.foreach_set("use_smooth", np.ones(len(f), bool)); me.attributes.new("glow", "FLOAT_COLOR", "POINT")
         m = bpy.data.materials.new("NOR_Aurora"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; at = N("ShaderNodeAttribute"); at.attribute_name = "glow"; g = N("ShaderNodeNewGeometry"); d = N("ShaderNodeVectorMath"); d.operation = "DOT_PRODUCT"
-        ab, mx, dv = (N("ShaderNodeMath") for _ in range(3)); ab.operation, mx.operation, dv.operation = "ABSOLUTE", "MAXIMUM", "DIVIDE"; mx.inputs[1].default_value = .5; dv.inputs[0].default_value = .62
+        ab, mx, dv = (N("ShaderNodeMath") for _ in range(3)); ab.operation, mx.operation, dv.operation = "ABSOLUTE", "MAXIMUM", "DIVIDE"; mx.inputs[1].default_value = .75; dv.inputs[0].default_value = .78
         e, tr, ad, o = N("ShaderNodeEmission"), N("ShaderNodeBsdfTransparent"), N("ShaderNodeAddShader"), N("ShaderNodeOutputMaterial"); L = t.links.new     # seen along the sheet there is more glowing air in the line of sight
         for a, b in ((g.outputs["Normal"], d.inputs[0]), (g.outputs["Incoming"], d.inputs[1]), (d.outputs["Value"], ab.inputs[0]), (ab.outputs[0], mx.inputs[0]), (mx.outputs[0], dv.inputs[1]), (at.outputs["Color"], e.inputs[0]), (dv.outputs[0], e.inputs[1]), (e.outputs[0], ad.inputs[0]), (tr.outputs[0], ad.inputs[1]), (ad.outputs[0], o.inputs[0])):
             L(a, b)
@@ -74,6 +74,7 @@ def stars(world, gain, moon_dir):
     t.links.new(total, bg.inputs[0])
     soft = next(n for n in t.nodes if n.type == "BACKGROUND" and n != bg); src = soft.inputs[0].links[0].from_socket; x, y, _ = sb._split(t, d); lobe = (x * -.35 + y * .75 + .25).fn("MAXIMUM", 0.) * z.step(.02, .35)
     t.links.new(sb._v(t, "ADD", sb._v(t, "MULTIPLY", src, (.62, .80, 1.0)), sb._v(t, "SCALE", (.10, .62, .30), scale=lobe * GREEN)), soft.inputs[0])
+    band = z.step(.03, .22) * (1 - z.step(.35, .85)); t.links.new(sb._v(t, "ADD", total, sb._v(t, "SCALE", (.09, .62, .32), scale=lobe * band * (GREEN * .30))), bg.inputs[0])      # faint glow between the curtains
 
 
 GREEN = .085                                             # radiance of the smooth glow that lights snow, rock and paint from the aurora's side

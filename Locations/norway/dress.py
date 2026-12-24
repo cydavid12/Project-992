@@ -167,7 +167,7 @@ def village(surf, col, land, step, laps, gain):
     kit.add("farmhouse", at=(x, y, bz), yaw=B.face(x, y, tx, ty), width=8.4, depth=11, seed=21, lit=1.5, use="shop", wall="precast_white")
     d = Vector((tx - x, ty - y, 0)).normalized()
     x, y, yaw = at(surf, 694, 62); kit.part("dock_crane", at=(x, y, 1.75), yaw=yaw + 1.1, height=13.0, gauge=3.6)
-    objs = list(kit.build(col).values()); B.set_env(hour=P_HOUR, wet=.15, snow=.9, grime=.45, gain=.6 * gain)
+    objs = list(kit.build(col).values()); B.set_env(hour=P_HOUR, wet=.15, snow=.9, grime=.45, gain=.6 * gain, pixel=.0004)
     extra = []
     l = bpy.data.lights.new("NOR_Bakery", "AREA"); l.energy, l.color, l.shape, l.size, l.size_y = 130 * gain, WARMER, "RECTANGLE", 5., 1.6
     o = bpy.data.objects.new("NOR_Bakery", l); o.location = (*(Vector((*at(surf, *BAKERY)[:2], bz)) + d * .5)[:2], bz + 2.); o.rotation_euler = (d + Vector((0, 0, -.35))).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = o.visible_glossy = False

@@ -1,0 +1,5 @@
+[
+ {"id": "two-whales", "form": "patch", "rarity": "rare", "tags": ["wildlife", "whales"], "f0": 600, "f1": 1110, "rect": [0, 640, 1000, 480], "feather": 48},
+ {"id": "orca-pod", "form": "patch", "rarity": "rare", "tags": ["wildlife", "orca"], "f0": 600, "f1": 1050, "rect": [0, 640, 1000, 480], "feather": 48},
+ {"id": "fireball", "form": "patch", "rarity": "legendary", "tags": ["meteor", "fireball"], "f0": 640, "f1": 1060, "rect": [0, 64, 1200, 1000], "feather": 48}
+]

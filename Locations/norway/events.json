@@ -1,53 +1,19 @@
 {
  "schema_version": 1,
  "location": "norway",
- "note": "Patches of the 60 s loop. scene.py EVENTS holds the same frames; build('loop').start(id) adds the event.",
+ "note": "Descriptions. Frames and picture areas for the pipeline: render_events.json; code: rare.py.",
  "rare": [
   {
    "id": "two-whales",
-   "form": "patch",
-   "loop": "loop",
-   "f0": 560,
-   "f1": 1040,
-   "rect": [
-    0,
-    0.42,
-    0.4,
-    0.26
-   ],
-   "what": "two whales surface and blow in the fjord",
-   "module": "World/heroes two_whales",
-   "sound": "omit"
+   "what": "two whales surface and blow in the fjord"
   },
   {
    "id": "orca-pod",
-   "form": "patch",
-   "loop": "loop",
-   "f0": 580,
-   "f1": 1000,
-   "rect": [
-    0,
-    0.42,
-    0.4,
-    0.26
-   ],
-   "what": "orca pod passes close to the shore",
-   "module": "World/heroes orca_pod"
+   "what": "orca pod passes close to the shore"
   },
   {
    "id": "fireball",
-   "form": "patch",
-   "loop": "loop",
-   "f0": 640,
-   "f1": 1060,
-   "rect": [
-    0,
-    0,
-    1,
-    1
-   ],
-   "what": "meteor fireball reflected in the fjord",
-   "module": "World/celebrations SkyFire"
+   "what": "meteor fireball reflected in the fjord"
   }
  ]
 }
