@@ -8,15 +8,16 @@ from terrain_mesh import Frame, MeshData, adaptive_grid
 VERSION = 1
 F = np.float32
 # cut: strength of new side valleys. gully: relief of ribs and couloirs per metre of their width. crag: metres of broken rock. beds: (thickness, share, dip).
+# steep: general slope of the walls (rise/run). table: height quantile above which summits are planed flat. layer: how plainly thin beds show.
 # rock: slope (rise/run) where bare rock starts and is complete. hold: slope that still holds snow. veg: (upper limit m, band m, density). fan: talus at the foot of walls.
-_R = dict(cut=.30, gully=.17, crag=7., beds=((74, .55, .10), (24, .45, .10)), rock=(.72, 1.02), hold=1.02, veg=(900, 350, .7), fan=.7, tone=.22, wls=(190, 96, 48, 26))
+_R = dict(cut=.30, gully=.17, crag=7., beds=((74, .55, .10), (24, .45, .10)), rock=(.72, 1.02), hold=1.02, veg=(900, 350, .7), fan=.7, tone=.22, wls=(190, 96, 48, 26), steep=1.12, table=None, layer=.8)
 REGIONS = {
     "alpine": dict(_R),
-    "norway": dict(_R, gully=.19, crag=9., beds=((150, .55, .05), (46, .30, .16)), rock=(.66, .95), hold=.93, veg=(330, 200, .7), tone=.14),
-    "granite": dict(_R, gully=.13, crag=11., beds=((230, .6, .03),), rock=(.7, 1.05), hold=.85, veg=(1500, 500, .8), tone=.10),
-    "iceland": dict(_R, cut=.26, gully=.15, crag=3., beds=((46, .95, .02), (15, .6, .02)), rock=(.60, .85), hold=.85, veg=(420, 260, .95), fan=1., tone=.34),
-    "limestone": dict(_R, cut=.24, gully=.14, crag=6., beds=((62, .85, .06), (19, .6, .06)), rock=(.70, .98), hold=.8, veg=(1150, 400, 1.15), tone=.20),
-    "desert": dict(_R, cut=.42, gully=.24, crag=4., beds=((38, .55, .22), (13, .4, .22)), rock=(.38, .75), hold=.7, veg=(0, 1, 0.), fan=.8, tone=.38),
+    "norway": dict(_R, gully=.19, crag=10., beds=((150, .55, .05), (46, .30, .16)), rock=(.66, .95), hold=1.06, veg=(330, 200, .7), tone=.12, steep=1.22, layer=.15),
+    "granite": dict(_R, gully=.13, crag=11., beds=((230, .6, .03),), rock=(.7, 1.05), hold=.85, veg=(1500, 500, .8), tone=.10, steep=1.5, layer=.1),
+    "iceland": dict(_R, cut=.26, gully=.15, crag=3., beds=((58, 1.1, .02), (19, .75, .02)), rock=(.60, .85), hold=.85, veg=(420, 260, .95), fan=1., tone=.34, steep=.95, table=.8, layer=1.),
+    "limestone": dict(_R, cut=.24, gully=.14, crag=6., beds=((62, .85, .06), (19, .6, .06)), rock=(.70, .98), hold=.8, veg=(1150, 400, 1.15), tone=.20, steep=1.15, layer=.7),
+    "desert": dict(_R, cut=.42, gully=.24, crag=4., beds=((38, .55, .22), (13, .4, .22)), rock=(.38, .75), hold=.7, veg=(0, 1, 0.), fan=.8, tone=.38, steep=.78, layer=1.),
 }
 REGION_OF = {"alpine": "alpine", "norway": "norway", "iceland": "iceland", "lava": "iceland", "limestone": "limestone", "desert": "desert", "snow": "alpine",
              "tropical": "limestone", "floating": "limestone", "urban": "alpine"}
@@ -96,8 +97,9 @@ def spread(t, shape, roll=(0, 0)):
 
 
 # ------------------------------------------------------------------ erosion
-def side_valleys(z, c, sea, trunk, k, steps, seed):
+def side_valleys(z, c, sea, trunk, k, steps, seed, steep=9.):
     """River incision of the slopes between the main valleys. The main valleys (more than `trunk` m2 upstream) stay as the scene shaped them."""
+    cap = steep * (1 + .22 * np.tanh(noise_tile(1024, 1400 / c, seed + 9)))[:z.shape[0], :z.shape[1]].ravel() * 1.12 if max(z.shape) <= 1024 else steep * 1.12 + 0 * z.ravel()
     rng = np.random.default_rng(seed); out = z <= sea; out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True; fix = out
     for s in range(steps):
         d = Drainage(z, fix, c, rng)
@@ -106,7 +108,7 @@ def side_valleys(z, c, sea, trunk, k, steps, seed):
             d = Drainage(z, fix, c, rng)
         f = k * (d.area / 1e6) ** .5 / (d.dist / 1000); q = z.ravel().copy()
         for lv in d.levels:
-            r = d.rec[lv]; v = (q[lv] + f[lv] * q[r]) / (1 + f[lv]); q[lv] = np.minimum(q[lv], v)
+            r = d.rec[lv]; v = (q[lv] + f[lv] * q[r]) / (1 + f[lv]); q[lv] = np.minimum(np.minimum(q[lv], v), q[r] + cap[lv] * d.dist[lv])
         z = q.reshape(z.shape)
     return z
 
@@ -145,7 +147,9 @@ def refine(field, region="alpine", seed=0, texels=4096, sea=None):
     ext = max(field.size); f = max(1, int(round(ext / c / 800)))
     if f > 1:
         z = z[::f, ::f]; c *= f
-    z = side_valleys(z, c, sea, 2.5e6, p["cut"], 3, seed)
+    if p["table"]:
+        top = np.quantile(z[z > max(sea, z.min()) + 60], p["table"]); top = top + 60 * noise_tile(1024, 3000 / c, seed + 8)[:z.shape[0], :z.shape[1]]; z = np.where(z > top, top + .32 * (z - top), z)
+    z = side_valleys(z, c, sea, 2.5e6, p["cut"], 3, seed, p["steep"])
     for _ in range(3):                                             # single-cell notches of the flow tree
         z = z * .7 + soft(z.astype(F)) * .3
     # talus: concave feet of walls fill up to an even, gentler fan
@@ -204,7 +208,7 @@ class Far:
         return _bilin(z, (np.asarray(y, float) - y0) / c, (np.asarray(x, float) - x0) / c)
 
 
-def view_target(Z, c, x0, y0, eyes, inner=0., vis=.0026, sky=.0013, cmin=8., cmax=128.):
+def view_target(Z, c, x0, y0, eyes, inner=0., vis=.0034, sky=.0016, cmin=10., cmax=128.):
     """Cell size by what the viewer sees: about 8 pixels at 2560 px on visible slopes, half of that on skylines, coarse where hidden."""
     top = {}; q = Z
     for f in (4, 8, 16, 32):
@@ -257,7 +261,7 @@ def bake(field, style="alpine", region=None, seed=0, snow=None, sea=None, eyes=N
 def shade(nt, far, origin=(0, 0, 0)):
     """Adds the far look to a node tree (terrain_mat.NT). Returns colour, roughness and normal sockets."""
     import bpy, terrain_mat as TM
-    x0, y0, c, nx, ny = far.rect; st = far.style; alb = {**TM._A, **TM.LOOK[st]}; tone = far.region["tone"]; P = nt("ShaderNodeTexCoord", "Object")
+    x0, y0, c, nx, ny = far.rect; st = far.style; alb = {**TM._A, **TM.LOOK[st]}; tone, layer = far.region["tone"], far.region["layer"]; P = nt("ShaderNodeTexCoord", "Object")
     P = nt.v("ADD", P, tuple(float(q) for q in origin)); uv = nt("ShaderNodeVectorMath", 0, dict(operation="MULTIPLY_ADD"), _0=P, _1=(1 / (c * nx), 1 / (c * ny), 0), _2=(-x0 / (c * nx) + .5 / nx, -y0 / (c * ny) + .5 / ny, 0))
 
     def tex(k, interp="Linear"):
@@ -273,16 +277,16 @@ def shade(nt, far, origin=(0, 0, 0)):
     jit = nt.mul(nt.sub(n1, .5), 1.5); e = lambda a, w=1.0: nt.ramp(nt.add(a, nt.mul(jit, w)), .32, .68)
     # rock: beds, water streaks, weathering
     lo, hi = 1 - tone * 1.5, 1 + tone * 1.5; warm = (hi * 1.05, hi, hi * .93); cool = (lo * .97, lo, lo * 1.05)
-    rk = nt.v("MULTIPLY", tuple(alb["rock"]), nt.col(A, cool, warm)); rk = nt.scale(rk, nt.mul(nt.ramp(lay, .33, .67, 1 - tone, 1 + tone), nt.ramp(fall, .32, .66, .74, 1.14))); rk = nt.scale(rk, nt.ramp(n1, .3, .7, .82, 1.2))
+    rk = nt.v("MULTIPLY", tuple(alb["rock"]), nt.col(A, cool, warm)); rk = nt.scale(rk, nt.mul(nt.ramp(lay, .33, .67, 1 - tone * layer, 1 + tone * layer), nt.ramp(fall, .32, .66, .74, 1.14))); rk = nt.scale(rk, nt.ramp(n1, .3, .7, .82, 1.2))
     if st in ("iceland", "lava"):
         rk = nt.col(nt.mul(nt.ramp(A, .62, .80), .45), rk, tuple(alb["rock"][i] * k for i, k in enumerate((2.5, 1.55, 1.25))))      # baked red soil between lava flows
     sc = nt.scale(tuple(alb["scree"]), nt.mul(nt.ramp(n1, .3, .7, .84, 1.16), nt.ramp(n2, .3, .7, .85, 1.12))) if False else nt.v("MULTIPLY", tuple(alb["scree"]), nt.col(n2, (.62, .63, .66), (1.36, 1.33, 1.28)))
     sc = nt.scale(sc, nt.ramp(n1, .3, .7, .84, 1.16)); col = nt.col(e(rock, .8), sc, rk)
     g = tuple(alb["grass"]); mo = tuple(alb["moss"]) if st in ("norway", "iceland", "lava") else g
-    vg = nt.col(nt.ramp(nt.add(nt.mul(n2, .6), nt.mul(n1, .4)), .38, .62), tuple(k * .62 for k in g), (mo[0] * 1.5, mo[1] * 1.12, mo[2] * 1.2)); vf = e(veg, .9); col = nt.col(vf, col, nt.scale(vg, nt.ramp(n1, .32, .68, .62, 1.25)))
+    vg = nt.col(nt.ramp(nt.add(nt.mul(n2, .6), nt.mul(n1, .4)), .38, .62), tuple(k * .62 for k in g), (mo[0] * 1.2, mo[1] * .95, mo[2] * 1.1)); vf = e(veg, .9); col = nt.col(vf, col, nt.scale(vg, nt.ramp(n1, .32, .68, .62, 1.25)))
     sf = e(snow, .75); sw = nt.v("MULTIPLY", tuple(alb["snow"]), nt.col(n2, (.93, .95, .98), (1.03, 1.02, 1.0))); col = nt.col(sf, col, sw)
     # finer than the maps: joints and beds on rock, wind crust and slides on snow
-    hr = nt.add(nt.mul(nt.sub(n1, .5), 7.0), nt.add(nt.mul(lay, 2.4), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
+    hr = nt.add(nt.mul(nt.sub(n1, .5), 7.0), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
     H = nt.lerp(sf, nt.mul(hr, nt.add(rf, .25)), hs); B = nt("ShaderNodeBump", 0, None, Strength=nt.mul(near, .8), Distance=1.0, Height=H, Normal=N)
     return col, nt.lerp(sf, nt.lerp(vf, .88, .95), .62), B
 
