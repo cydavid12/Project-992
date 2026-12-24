@@ -3,7 +3,7 @@
 Nothing here runs on import. The lap is built once and copied ahead; the tallest tower and the far skyline ride with the car
 (they are 2.6 km and more away), tower lights come on floor by floor as each block draws nearer, traffic and train are functions of the frame.
 """
-import gc, math, os, sys
+import contextlib, gc, math, os, sys
 
 SCENE = {"api": 1, "weather": ["clear"], "light": ["golden"],
          "movers_note": "traffic, one metro train and the far skyline, which keeps its distance from the car"}
@@ -59,6 +59,16 @@ def _v(a):
     return Vector([float(x) for x in a])
 
 
+@contextlib.contextmanager
+def _dash_origin(rm, at):
+    keep = rm.stripe
+    rm.stripe = lambda surf, g, m, u_of, width, mat, runs, dash=0, gap=0, origin=0., holes=(): keep(surf, g, m, u_of, width, mat, runs, dash, gap, origin + at, holes)
+    try:
+        yield
+    finally:
+        rm.stripe = keep
+
+
 def _late_lights():
     """Give the tower facade shader a per-building time offset, so blocks light up as they come nearer."""
     import bpy
@@ -101,7 +111,9 @@ def build(clip, track_dir, quality):
                 o = L.segment("opp"); qs = np.linspace(560, 800, 14)
                 extra.append(dict(o, id="dxb_opp_in", loop=False, patches=[], control_points=L.at(qs, L.OPP).round(5).tolist(), tunnels=[dict(o["tunnels"][0], id="opp_in", s0=0., s1=L.BORE - 560.)]))
         for g in extra:
-            g = road.Surface(road.Segment(g)); road_build.build_road(g, quality=quality, collection=col["Road"], state="dry")
+            g = road.Surface(road.Segment(g)); start = {"dxb_departure": 400., "dxb_arrival": 800. - g.length, "dxb_opp_in": 560.}.get(g.seg.id, 0.)
+            with _dash_origin(road_build.rm, -start % 12.):         # lane dashes keep the lap's own rhythm across the join
+                road_build.build_road(g, quality=quality, collection=col["Road"], state="dry")
     mats.polish(["W992_AsphaltWorn", "W992_PatchAsphalt"], .38)
     # fixed set
     P = place
