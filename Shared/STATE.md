@@ -233,3 +233,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 22:03 UTC
 - w26 vegetation done (sheet viewed): spruce roadside, snowy forest, palms and cypress slope good; lawn patchy, close verge fair; memory 3.6 GB for a dense forest road, over target. Run World/vegetation_setup.sh once per machine (script not yet proven from empty).
 - All five shared library jobs are finished. Second passes running: buildings2, traffic2, supercars2, showpieces, craft; local: events in the render tool, shared faults.
+- 22:08 UTC: user: "create every feature". lib/appfeatures (cloud) owns MacApp (not build.sh), Sources/P992Core and tests: trip log, drive modes, photo mode, looks, lens effects, parallax, corner display, shortcuts, screen saver, second display, ambience timer. All live in the app, no extra footage.
