@@ -5,6 +5,7 @@ Material strings are resolved in buildings_mat. Pieces that emit light return [l
 """
 import inspect
 import math
+import random
 
 import numpy as np
 
@@ -30,7 +31,7 @@ def _bv(lod, b):
 # ---------------------------------------------------------------- openings
 @part
 def window(m, lod, w=1.0, h=1.6, kind="sash", wall="brick_red", frame="frame_white", reveal=0.16, sill=True,
-           head="none", trim="trim_stone", room=(3.6, 2.8, 4.5), sill_h=0.85, shutters=False, cols=None, rows=None, pane="pane"):
+           head="none", trim="trim_stone", room=(3.6, 2.8, 4.5), sill_h=0.85, shutters=False, cols=None, rows=None, pane="pane", swing=None, stained=True):
     """Origin at the bottom centre of a w x h rectangular opening cut in the wall."""
     shape = {"arched": "arched", "pointed": "pointed", "segmental": "segmental"}.get(kind, "rect")
     if kind == "shuttered":
@@ -83,7 +84,18 @@ def window(m, lod, w=1.0, h=1.6, kind="sash", wall="brick_red", frame="frame_whi
             for x in (-w / 2 + 0.05, w / 2 - 0.05):
                 m.box(x - 0.05, x + 0.05, -0.045, 0.0, -0.2, -0.075, trim, 0.012, skip=("+y",))
     _head(m, lod, head, w, h, pts, trim)
-    if shutters and lod < 2:
+    if stained and sill and lod < 2 and reveal < .5:           # rain carries dirt over the sill and down the wall
+        x, L, q = w / 2 + .07, 1.0, w + .14
+        m.wall_poly([(-x, -.075 - L), (x, -.075 - L), (x, -.075), (-x, -.075)], -.004, "stain_rust" if kind == "steel" else "stain", tuv=[(0, 1, q), (q, 1, q), (q, 0, q), (0, 0, q)])
+    if shutters and lod < 2 and swing:                         # leaves turned about their hinges: 0 flat on the wall, 180 shut
+        for s, a in zip((-1, 1), swing):
+            t = Mesh()
+            _shutter(t, lod, 0.0, w / 2 - .01, 0.0, h)
+            a = math.radians(a)
+            m.merge(t, (s * (w / 2 + .01), -.062 if s < 0 else 0.0, 0), -a if s > 0 else a - math.pi)
+            for z in (.18 * h, .82 * h):
+                m.box(s * w / 2 - .03, s * w / 2 + .05, -.045, 0, z - .02, z + .02, "metal_dark")
+    elif shutters and lod < 2:
         lw = w / 2
         for s in (-1, 1):
             a = s * (w / 2 + 0.02)
@@ -174,47 +186,80 @@ def door(m, lod, w=1.0, h=2.5, wall="brick_red", frame="frame_white", leaf="acce
 
 
 @part
-def shopfront(m, lod, w=5.0, h=3.4, wall="brick_red", frame="frame_dark", riser=0.45, fascia=0.65, awning_d=0.0, sign="accent_paint", lamps=True):
-    """Shop opening: stall riser, plate glass, recessed doorway, transom lights, blank fascia with downlights."""
+def shopfront(m, lod, w=5.0, h=3.4, wall="brick_red", frame="frame_dark", riser=0.45, fascia=0.65, awning_d=0.0, sign="shop_paint", lamps=True, trade="deli", seed=0):
+    """Shop opening: stall riser, plate glass over a dressed window, recessed doorway, transom lights, fascia with lamps, shutter box."""
+    from buildings_shops import TRADES, display, paint
+    k = random.Random(f"front{seed}{trade}{w}")
     top, y, room = h - fascia, 0.12, (max(w, 4.0), h, 7.0)
+    if trade in ("cafe", "eat", "fashion", "laundry") and riser > .3:
+        riser = .3
     org = (-room[0] / 2, 0)
+    cell = TRADES[trade][0]
     b = _bv(lod, 0.01)
     m.reveal(outline("rect", w, h), 0, y + 0.05, wall)
     m.box(-w / 2, w / 2, -0.10, y, top + 0.06, h - 0.05, sign, b)
-    m.box(-w / 2 - 0.05, w / 2 + 0.05, -0.2, y, h - 0.05, h + 0.06, "trim_paint", b)
-    m.box(-w / 2, w / 2, -0.13, y, top, top + 0.06, "trim_paint", b)
+    m.box(-w / 2 - 0.05, w / 2 + 0.05, -0.2, y, h - 0.05, h + 0.06, "trim_paint" if seed % 3 else sign, b)
+    m.box(-w / 2, w / 2, -0.13, y, top, top + 0.06, "trim_paint" if seed % 3 else "metal_dark", b)
+    if lod < 2:
+        if seed % 4 == 0:                                     # raised panel mould
+            m.ring([(-w / 2 + .12, top + .14), (w / 2 - .12, top + .14), (w / 2 - .12, h - .13), (-w / 2 + .12, h - .13)], .03, -.115, -.10, "metal_bronze")
+        if seed % 4 == 1:                                     # roller shutter housing, dented and dirty
+            m.box(-w / 2 + .02, w / 2 - .02, -.30, -.1, top + .03, top + .27, "metal_galv", b)
+        m.wall_poly([(-w / 2, top + .06), (w / 2, top + .06), (w / 2, h - .05), (-w / 2, h - .05)], -.104, "stain", tuv=[(0, 1, w), (w, 1, w), (w, 0, w), (0, 0, w)])
+        for x in (-w / 2 + .07, w / 2 - .07):                 # pilasters
+            m.box(x - .09, x + .09, -.08, y, 0, top, sign, b)
+            m.box(x - .11, x + .11, -.10, y, 0, .28, "trim_stone", b)
     dw, inset = 1.0, 0.9 if lod < 2 else 0.0
-    dx = 0.0 if w > 4.4 else w / 2 - 0.75
-    left, right = (-w / 2 + 0.08, dx - dw / 2 - 0.12), (dx + dw / 2 + 0.12, w / 2 - 0.08)
+    dx = (0.0 if seed % 3 else (w / 4 if seed % 2 else -w / 4)) if w > 4.4 else (w / 2 - 0.85) * (1 if seed % 2 else -1)
+    parts = (-w / 2 + 0.16, dx - dw / 2 - 0.12), (dx + dw / 2 + 0.12, w / 2 - 0.16)
     zt = top - 0.5
-    for x0, x1 in (left, right):
+    deep = .92
+    for x0, x1 in parts:
         if x1 - x0 < 0.3:
             continue
         m.box(x0, x1, y - 0.06, y + 0.08, 0, riser, sign, b)
+        if lod < 2 and riser > .32:
+            m.ring([(x0 + .08, .08), (x1 - .08, .08), (x1 - .08, riser - .06), (x0 + .08, riser - .06)], .025, y - .08, y - .06, sign)
         m.box(x0 - 0.02, x1 + 0.02, y - 0.1, y + 0.08, riser, riser + 0.05, frame, b)
-        n = max(1, round((x1 - x0) / 1.7))
+        n = max(1, round((x1 - x0) / 1.9))
         for i in range(n):
             a, c = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
             for z0, z1 in ((riser + 0.05, zt), (zt, top)):
-                q = m.ring([(a, z0), (c, z0), (c, z1), (a, z1)], 0.035, y - 0.02, y + 0.03, frame)
-                m.pane(q, y + 0.03, room, org, "pane_shop")
+                q = m.ring([(a, z0), (c, z0), (c, z1), (a, z1)], 0.032, y - 0.02, y + 0.03, frame)
+                if lod == 0:
+                    m.wall_poly(q, y + .03, "glass_shop")
+                else:
+                    m.pane(q, y + 0.03, room, org, "pane_shop", cell)
+        if lod == 0:                                          # real goods in the first metre, painted room behind
+            yb = y + deep
+            side = k.choice([(.46, .43, .37), (.30, .25, .19), (.10, .11, .12), (.34, .14, .09), (.16, .24, .22)])
+            paint(m, side, lambda t: (t.add([(x0, y + .04, 0), (x0, yb, 0), (x0, yb, top), (x0, y + .04, top)], [(0, 1, 2, 3)], "stock"), t.add([(x1, y + .04, 0), (x1, yb, 0), (x1, yb, top), (x1, y + .04, top)], [(3, 2, 1, 0)], "stock"),
+                                      t.add([(x0, y + .04, top), (x1, y + .04, top), (x1, yb, top), (x0, yb, top)], [(0, 1, 2, 3)], "stock")))
+            m.pane([(x0, riser * .2), (x1, riser * .2), (x1, top), (x0, top)], yb, (room[0], room[1], 6.0), org, "pane_back", cell)
+            display(m, trade, x0 + .02, x1 - .02, y + .07, yb - .02, riser + .05, top - .02, seed)
+            for x in np.arange(x0 + .4, x1 - .1, .8):         # track spots
+                m.lathe([(.02, top - .02), (.045, top - .16), (0, top - .16)][::-1], "metal_dark", 8, (x, y + .25, 0))
+                m.cyl(x, y + .25, top - .168, top - .163, .036, "lamp_warm", 8)
     x0, x1 = dx - dw / 2 - 0.12, dx + dw / 2 + 0.12          # recessed porch
     for xs, s in ((x0, 1), (x1, -1)):
         m.box(xs, xs + 0.05 * s, y - 0.02, y + inset + 0.05, 0, top, frame, b)
     if inset:
         m.box(x0, x1, y, y + inset, top - 0.03, top, "trim_paint")
         m.box(x0, x1, y, y + inset, -0.02, 0.012, "tile_dark")
+        m.cyl(dx, y + inset * .5, top - .05, top - .03, .07, "lamp_warm", 10)
     yd = y + inset
     q = m.ring([(x0 + 0.05, 0.02), (x1 - 0.05, 0.02), (x1 - 0.05, 2.25), (x0 + 0.05, 2.25)], 0.09, yd, yd + 0.04, frame)
-    m.pane(q, yd + 0.04, room, org, "pane_shop")
+    m.pane(q, yd + 0.04, room, org, "pane_shop", cell)
+    if lod < 2:
+        m.box(x0 + .14, x1 - .14, yd - .01, yd + .04, .1, .34, frame, b)
+        from buildings_shops import tile
+        tile(m, dx - .30, dx - .10, yd + .035, 1.25, 1.53, 2 if seed % 2 else 9)
     q = m.ring([(x0 + 0.05, 2.25), (x1 - 0.05, 2.25), (x1 - 0.05, top), (x0 + 0.05, top)], 0.04, yd, yd + 0.04, frame)
-    m.pane(q, yd + 0.04, room, org, "pane_shop")
+    m.pane(q, yd + 0.04, room, org, "pane_shop", cell)
     m.tube([(x1 - 0.22, yd - 0.06, 0.8), (x1 - 0.22, yd - 0.06, 1.5)], 0.013, "metal_bronze", 8 if lod == 0 else 5)
-    for px in (-w / 2, w / 2 - 0.08):
-        m.box(px, px + 0.08, y - 0.04, y + 0.05, 0, top, frame, b)
     out = [dict(pos=(0, -0.7, top * 0.6), dir=(0, -0.8, -0.6), color=(1.0, 0.72, 0.45), watts=60 * w / 5, size=w * 0.8, kind="shop_spill")]
-    if lamps and lod < 2:
-        n = max(2, round(w / 1.6))
+    if lamps and lod < 2 and seed % 4 != 1:
+        n = max(2, round(w / (1.6 if seed % 2 else 2.2)))
         for i in range(n):
             x = -w / 2 + w * (i + 0.5) / n
             m.tube([(x, -0.1, h - 0.12), (x, -0.32, h - 0.02), (x, -0.45, h - 0.1)], 0.012, "metal_dark", 6)
@@ -222,7 +267,7 @@ def shopfront(m, lod, w=5.0, h=3.4, wall="brick_red", frame="frame_dark", riser=
             m.cyl(x, -0.45, h - 0.185, h - 0.18, 0.045, "lamp_warm", 10)
         out.append(dict(pos=(0, -0.45, h - 0.2), dir=(0, 0.2, -1), color=(1.0, 0.66, 0.36), watts=8 * n, size=w * 0.8, kind="fascia"))
     if awning_d:
-        awning(m, lod, w=w - 0.1, d=awning_d, z=top + 0.02)
+        awning(m, lod, w=w - 0.1, d=awning_d, z=top + 0.02, stripes=seed % 3 == 0)
     return out
 
 
@@ -295,6 +340,11 @@ def balcony(m, lod, w=2.4, d=1.0, rail="iron", h=1.05, slab=0.14, brackets=True,
     m.box(-w / 2, w / 2, -d, 0, -slab, 0, mat, _bv(lod, 0.012), skip=("+y",))
     e = 0.06
     _rail(m, lod, [(-w / 2 + e, 0), (-w / 2 + e, -d + e), (w / 2 - e, -d + e), (w / 2 - e, 0)], 0, h, rail)
+    if lod < 2 and rail != "timber":
+        m.wall_poly([(-w / 2, -slab), (w / 2, -slab), (w / 2, -.01), (-w / 2, -.01)], -d - .003, "stain_rust" if rail == "iron" else "stain", tuv=[(0, .8, w), (w, .8, w), (w, 0, w), (0, 0, w)])
+        for s in (-1, 1):
+            q = .34
+            m.wall_poly([(s * w / 2 - q / 2, -slab - 1.0), (s * w / 2 + q / 2, -slab - 1.0), (s * w / 2 + q / 2, -slab), (s * w / 2 - q / 2, -slab)], -.0045, "stain", tuv=[(0, 1, q), (q, 1, q), (q, 0, q), (0, 0, q)])
     if brackets and lod < 2:
         n = max(2, round(w / 1.4) + 1)
         for i in range(n):
@@ -561,6 +611,8 @@ def ac_unit(m, lod, w=.62, h=.42):
     for i in range(7 if lod == 0 else 0):
         m.box(-w * .42, w * .42, -.368, -.36, .06 + i * .048, .078 + i * .048, "metal_dark")
     m.beam((0, 0, -.3), (0, -.3, .0), .03, .03, "metal_dark")
+    if lod < 2:
+        m.wall_poly([(-.2, -1.25), (.2, -1.25), (.2, -.07), (-.2, -.07)], -.0045, "stain", tuv=[(0, 1, .4), (.4, 1, .4), (.4, 0, .4), (0, 0, .4)])
 
 
 @part
@@ -583,6 +635,30 @@ def duct(m, lod, length=4.0, s=.5):
         m.box(x, x + .035, -s / 2 - .025, s / 2 + .025, .275, .325 + s, "metal_galv", _bv(lod, .004))
         m.box(x, x + .05, -s / 2, s / 2, 0, .3, "metal_dark")
     m.box(length / 2 - s, length / 2, -s / 2, s / 2, 0, .3, "metal_galv")
+
+
+@part
+def ac_rack(m, lod, n=3):
+    """Row of condensers on a steel frame."""
+    for i in range(n):
+        x = (i - (n - 1) / 2) * .78
+        m.box(x - .34, x + .34, -.34, .34, .35, 1.15, "metal_painted" if i % 2 else "metal_galv", _bv(lod, .012))
+        m.lathe([(.27, 1.15), (.28, 1.20), (.25, 1.20), (.25, 1.16), (0, 1.16)], "metal_dark", 14 if lod == 0 else 8, (x, 0, 0))
+        m.tube([(x + .2, .34, .5), (x + .2, .5, .5), (x + .2, .5, .08)], .02, "metal_painted", 5)
+    for y in (-.28, .28):
+        m.box(-n * .4, n * .4, y - .03, y + .03, .28, .35, "metal_dark")
+        for x in (-n * .36, n * .36):
+            m.box(x - .03, x + .03, y - .03, y + .03, 0, .28, "metal_dark")
+    m.tube([(-n * .4, .5, .08), (n * .4 + .6, .5, .08)], .03, "metal_painted", 5)
+
+
+@part
+def roof_pipe(m, lod, L=3.0):
+    """Pipes on sleepers with an elbow into the roof."""
+    for y, r in ((-.12, .05), (.03, .035), (.14, .025)):
+        m.tube([(-L / 2, y, -.05), (-L / 2, y, .2), (L / 2, y, .2), (L / 2, y, .75 if r > .04 else -.05)], r, "metal_galv", 8 if lod == 0 else 5)
+    for x in (-L / 2 + .3, 0, L / 2 - .3):
+        m.box(x - .05, x + .05, -.25, .25, 0, .13, "timber_dark")
 
 
 @part

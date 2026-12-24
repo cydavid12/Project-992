@@ -1,7 +1,8 @@
 # World/buildings.py API (owner w25)
 
 Status: signatures below are stable. The last section says what has been built and rendered.
-Files: `buildings.py` (Kit), `buildings_styles.py`, `buildings_parts.py`, `buildings_mesh.py`, `buildings_light.py` (no Blender); `buildings_mat.py`, `buildings_bpy.py` (Blender).
+Files: `buildings.py` (Kit), `buildings_styles.py`, `buildings_civic.py`, `buildings_parts.py`, `buildings_shops.py`, `buildings_dress.py`, `buildings_mesh.py`, `buildings_light.py`, `buildings_tex.py` (no Blender);
+`buildings_mat.py`, `buildings_bpy.py`, `buildings_sheet.py` = test scenes (Blender).
 Tokyo-specific architecture lives in w09's module, not here.
 
 ## Quick start
@@ -41,6 +42,8 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 ### Common `params`
 `width, depth, height, floors, floor_h, seed, lod ("auto"|0|1|2|3), wall, tint, trim, accent, use, lit, ground, rooftop, blank, form, stilts, sign, snow, roof`
 - `snow`: depth in metres of the drift on pitched roofs (`chalet alpine_hotel rorbu farmhouse barn shed amalfi roof="tile"`), real geometry. `set_env(snow=)` only whitens upward faces.
+- `wear`: 0 new .. 1.5 neglected; `None` = the style's usual age with some spread. Drives plaster repairs, cracks, damp, salt, stains and rust, together with `set_env(grime=)`.
+- `clutter`: `False` = none, a number scales it (1 = normal). Air conditioners, washing, cables, pots, roof plant, and goods on the pavement up to 1.3 m from the wall: use `clutter=False` where people walk close to the front.
 - `sign`: text, `None` (invented generic word such as DELI or SOLANA) or `False` (none). `roof` (amalfi): `"terrace" "tile" "vault"`. `form` (glass_tower): `slab taper setback twist round chamfer lens soft`.
 - `height` sizes towers, `shed`, `clock_tower`, `condo`.
 - `wall`: material name (table below). `tint`, `trim`, `accent`: linear RGB tuples for wall, stone/wood trim, shutters/doors/awnings.
@@ -54,6 +57,11 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 |---|---|---|---|
 | `granite_block` | Dark dressed-granite commercial block, arched ground floor, bronze cornice | 22 x 18 x 6 | Nocturne |
 | `press_building` | Older newspaper/office block, big triple windows, roof sign frame, no lettering | 26 x 20 x 7 | Nocturne |
+| `gothic` | Granite block with pointed windows, stepped buttresses, pinnacles, spouts and a steep slate roof with dormers | 24 x 20 x 6 | Nocturne |
+| `gothic_tower` | Stone skyscraper, two setbacks with pinnacles, lit lantern, crocketed spire; `height=` | 28 x 28 | Nocturne |
+| `courthouse` | Granite courthouse, portal steps, rose windows, one spire cloven in two; `height=78` | 46 x 34 | Nocturne |
+| `station` | Terminus: great arched window, two clock towers, iron canopy, glazed roof; `sign=` | 64 x 30, `height=24` | Nocturne, New York |
+| `theatre` | Bulb-lit marquee with lettering, tall blade sign, poster cases, three front designs; `sign=` is the house name | 17 x 30 x 4 | New York, Nocturne |
 | `clock_tower` | Pale stone clock tower with belfry; `height=` | 9 x 9, 48 m | Nocturne, Alps (`height=22`) |
 | `rowhouse` | Brownstone/brick terrace house with stoop | 6.4 x 14 x 4 | Nocturne, New York |
 | `tenement` | Brick walk-up with fire escape and pressed-metal cornice | 7.6 x 20 x 5 | New York |
@@ -80,6 +88,10 @@ Everything before `build()` is plain Python + numpy, so recipes can be loaded an
 `pot_plant(size)` `flowers()` `garage_door(w, h)` `canopy(w, d)` `ac_unit` `stoop` `clock_face(r)`. Main parameters: `window(w, h, kind="sash|casement|arched|pointed|steel|fixed|shuttered")`, `shopfront(w, h)`, `balcony(w, d, rail="iron|solid|glass|timber")`,
 `fire_escape(floors, floor_h, w)`, `cornice(length, kind="classical|metal|simple|deco")`, `awning(w)`, `dock_crane(height)`, `viaduct_bay(span, height, width)`.
 
+Shops and street: `shopfront(w, h, trade=, seed=)` with trades `deli grocer wine bakery books florist fashion tailor shoes hardware records cafe eat barber laundry pharmacy`;
+`pavement(kind=, seed=, w=)` with kinds `bags bins crates flowers tables board standpipe planter wood scooter`; `split_ac` `cables(w)` `laundry(w)` `meter_box` `blade_box` `marquee(w, d)` `blade_sign(h)` `poster_case(n)`
+`street_awning(w, d)` (hotel canopy to the kerb) `billboard(w, h, n)` `ac_rack` `roof_pipe` `pinnacle(h)` `gargoyle` `rose(r)` `glass_canopy(w, d)`. `window(..., swing=(left, right))` turns shutters: 0 flat on the wall, 180 shut.
+
 ## Wall materials
 `brick_red brick_brown brick_buff brick_painted granite_dark limestone sandstone rubble_stone stucco concrete timber_red timber_dark timber_log corrugated precast_white tile_dark`
 
@@ -96,14 +108,20 @@ Hour is local solar-clock time, 0..24. Windows are not tied to the sun position;
 Interiors are parallax-mapped in the pane shader, so they are correct from outside but are not rooms you can enter. Shop, hotel and inn signs carry invented generic words only.
 Building bases are flat, with a 1.2 m footing below ground (not on towers or stilts): on slopes set `at` z to the lowest front ground level and hide the uphill side in terrain.
 
-Not built: the earlier draft of this page listed `station`, `courthouse` and `gothic`; those styles do not exist and raise `KeyError`.
-
 ## Lighting and exposure
-- `B.set_env(frame=None, hour, wet, snow, grime, gain)`; with `frame` it also keyframes. `gain` scales all windows, signs and lamps together.
+- `pixel` in `set_env` is the angle of one picture pixel in radians, `36 / lens_mm / picture_width`. Default .00055 (2560 px, 25 mm). **Set it for other lenses or sizes**: facade lines and lit floors are filtered with it, which keeps far towers calm.
+- By day use `gain` about .3, so that rooms do not outshine the sky.
+- Theatre bulbs chase slowly by frame number (36-frame cycle, so 1800-frame loops close).
+- `B.set_env(frame=None, hour, wet, snow, grime, gain, pixel)`; with `frame` it also keyframes. `gain` scales all windows, signs and lamps together.
 - Panes do not light the street (their emission is not sampled, to save noise). Place area lamps from the nearest 20-30 entries of `Kit.lights()`; about 0.8 x `watts` suited the New York night test.
 - Street lamps are not included.
 
-## Verified 2026-12-24 (Tools/bl light, 1 thread, machine shared)
-Peak is the whole process, including a 2k sky. New York avenue: 41 buildings, 4,600 instances, 0.28 M unique / 1.3 M instanced triangles, 10 s build, 1.0 GB,
-99 s at 768x432 and 16 samples. Miami, Amalfi, Dubai (63 buildings) and alpine scenes: 1-4 s build, 0.80-0.84 GB, 40-130 s at the same size.
-Rendered and looked at: every style, at LOD 0 or 1, and glass_tower/condo at LOD 3. LOD 2 and the other LOD 3 versions were only built. Moving shots were not tested.
+
+## Report, second pass, 2026-12-24
+Sheet: `Handoff/renders/buildings2/sheet.jpg` (before and after per city). Repeat it with `World/buildings_sheet.py`.
+**Works.** Towers with floor plates, tenant lighting, five cladding systems, crowns and lobbies; 16 shop trades with real window goods; plaster and stain wear; theatre, gothic, courthouse, station.
+Of 53 New York shop windows none repeats (4 names do). Building code from the Dubai, Nocturne and New York branches ran unchanged; the calls of Miami and Amalfi were copied into a test and passed.
+**Measured** (640 px, 16 samples, 1 thread, 3 jobs at once): New York 300 m street 1.17 GB for one shot, 1.24 GB after a second one in the same process; Dubai 0.97, Miami 1.01, Amalfi 0.92, Alps 0.80, Nocturne 0.96 GB. Build 4-20 s, shot 24-105 s.
+Dubai skyline moving, 5 frames: flicker 33% lower at night, unchanged by day.
+**Weak.** New York is just over 1.2 GB with several shots. Mannequins and tables are simple at 8 m. Station hall behind its window is only panels. Alpine and Miami wear is mild. The courthouse spire reads as split only from the front; seen along its street it looks like one spire, so turn its front to the camera.
+**Never checked.** Renders inside a location, moving street shots, snow, 2560 px, level 1 on its own, wet views other than New York, Mac speed.

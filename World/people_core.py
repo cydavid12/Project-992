@@ -198,20 +198,23 @@ def rbox(c, half, r, R=None):
 
 
 # ---------- meshing ----------
-def mesh_field(f, lo, hi, cell, relax=2):
+def mesh_field(f, lo, hi, cell, relax=2, slack=1.9):
     """Surface nets with isosurface reprojection. Returns verts[N,3], quads[M,4] (outward)."""
     lo, hi = np.asarray(lo, float) - 2*cell, np.asarray(hi, float) + 2*cell
     n = np.ceil((hi - lo) / cell).astype(int) + 1
     axes = [lo[i] + cell * np.arange(n[i]) for i in range(3)]
-    # Coarse pass skips empty space; every field here is at most slightly over-Lipschitz.
-    D = np.empty(n, F)
-    X, Y = np.meshgrid(axes[0], axes[1], indexing="ij")
-    for z0 in range(0, n[2], 16):
-        zz = axes[2][z0:z0+16]
-        P = np.empty((X.size * len(zz), 3), F)
-        P[:, 0], P[:, 1] = np.repeat(X.ravel(), len(zz)), np.repeat(Y.ravel(), len(zz))
-        P[:, 2] = np.tile(zz, X.size)
-        D[:, :, z0:z0+16] = f(P).reshape(n[0], n[1], len(zz))
+    # Coarse pass: one sample per 4x4x4 block of nodes; blocks clearly inside or outside keep that sign.
+    B = 4; nb = -(-n // B); cen = [lo[i] + cell * (B * np.arange(nb[i]) + (B - 1) / 2) for i in range(3)]
+    G = np.stack(np.meshgrid(*cen, indexing="ij"), -1).reshape(-1, 3).astype(F)
+    C = np.asarray(f(G), F); near = np.abs(C) < cell * (B - 1) * .87 * slack
+    D = np.repeat(np.repeat(np.repeat(C.reshape(nb), B, 0), B, 1), B, 2)
+    if near.any():
+        o = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing="ij"), -1).reshape(-1, 3)
+        bi = np.stack(np.unravel_index(np.flatnonzero(near), nb), 1)
+        for q in range(0, len(bi), 4000):
+            I = (bi[q:q+4000, None] * B + o).reshape(-1, 3)
+            D[tuple(I.T)] = f((lo + I * cell).astype(F))
+    D = D[:n[0], :n[1], :n[2]]
     S = D < 0
     if not S.any():
         raise ValueError("empty field")
