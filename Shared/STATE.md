@@ -120,3 +120,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 18:43 UTC
 - w23 roads/tunnels: good base. Fix when first used: road slightly blue; wet road too uniformly glossy (needs dry patches, puddles, tyre tracks); snow has no height; headwall stones look like a flat pattern; kerbs, drains, fans, hood portal and other bridges were never viewed. Tunnels are the render-cost risk (442 s at 800x500, 24 samples, 1 thread).
 - Running: Tokyo pass 2, w24 terrain, car rear pass. Next: one worker for "Motion to 12 s tunnel halves (join at loop frame 720), ROAD_API 130 m, and a first short moving test in Tokyo including interpolation".
+
+## 18:51 UTC
+- Tokyo pass 2 accepted (scratch tokyo/hero2.png): paint, tyres, people and grime much better. Still: blank cream windows on the right, soft water beads, black shutters/doors plain at the far left.
+- Running: "Tokyo loop route and moving test" (owns Motion, Locations/tokyo, Effects, ROAD_API.md), w24 terrain, car rear pass. When they hand back and more than 3M remains: w31 render pipeline or the first alpine location.
