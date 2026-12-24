@@ -28,6 +28,14 @@ def bleach(m, a, b):
     return m
 
 
+def sunburnt(m):
+    """Real verges in June: olive and straw, not lawn green; the sand is grey shell grit."""
+    b = next(q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"); i = b.inputs["Base Color"]
+    if i.links and "MIA_burnt" not in m:
+        n = road_build.N(m.node_tree); old = i.links[0].from_socket; k = n.noise(.33, 5., .66); k2 = n.noise(2.7, 5., .7); m.node_tree.links.new(n.gain(n.gain(old, (1.22, .84, .80)) if False else n.mix(old, n.mix((.060, .062, .024), (.19, .155, .075), n.mul(n.step(.34, .66, k), n.lerp(.5, 1.2, k2))), .62), n.lerp(.72, 1.12, k2)), i); m["MIA_burnt"] = 1
+    return m
+
+
 def decal(name, col, rough, scale, lo, hi, stretch=1., gloss=.4):
     """Stain or film: the mesh attribute `a` times ragged noise is its cover."""
     m = bpy.data.materials.get("MIA_D_" + name)
@@ -194,6 +202,12 @@ def crowd(P):
 
 
 # ---------------------------------------------------------------- signal, signs, poles, cables
+def text(g, txt, x, z, size, mat, y):
+    import bpy as _b
+    c = _b.data.curves.new("t", "FONT"); c.body = txt; c.size = size; c.align_x = "CENTER"; c.align_y = "CENTER"; o = _b.data.objects.new("t", c); dg = _b.context.evaluated_depsgraph_get(); me = o.to_mesh(); v = np.array([q.co[:] for q in me.vertices]); f = [tuple(p.vertices) for p in me.polygons]
+    g.add(np.c_[v[:, 0] + x, np.full(len(v), y), v[:, 1] + z], f, mat); o.to_mesh_clear(); _b.data.objects.remove(o); _b.data.curves.remove(c)
+
+
 def signals(P):
     """Mast arms over both carriageways: three-lens heads, a camera, street-name blade, controller cabinet. Red and green lenses are separate objects switched by time."""
     glow = {}
@@ -208,7 +222,7 @@ def signals(P):
         for i in range(3):
             zz = h + .20 + .34 * i; q = np.linspace(-.35, math.pi + .35, 9); g.grid([[[x + .15 * math.cos(v), -.16, zz + .15 * math.sin(v)] for v in q], [[x + .15 * math.cos(v), -.36, zz + .15 * math.sin(v)] for v in q]], "yel"); g.tube([[x, -.155, zz], [x, -.165, zz]], .13, "screen", 14)
     g.box(-3.4, -1.1, -.03, .03, 6.75, 7.2, "gel_navy", .01); g.tube([[-8.2, 0, 6.8], [-8.2, 0, 7.35]], .02, "galv", 6); g.box(-8.29, -8.11, -.42, 0, 7.3, 7.44, "ship_white", .02); g.box(.6, 1.35, .3, .95, -.1, 1.55, "alu", .03)
-    g.box(-.12, .12, -.30, -.16, 1.0, 1.25, "yel", .02); mast = g.mesh("MIA_Mast", mats); lens = {}
+    g.box(-.12, .12, -.30, -.16, 1.0, 1.25, "yel", .02); text(g, "BAYFRONT DR", -2.25, 6.975, .30, "ship_white", -.032); mast = g.mesh("MIA_Mast", mats); lens = {}
     for i, k in ((0, "green"), (1, "amber"), (2, "red")):
         q = geo.Geo()
         for x in heads:
@@ -229,11 +243,6 @@ def signs(P):
     rng = np.random.default_rng(404); mats = dict(P.mats)
     for k, c in (("signgreen", (.01, .12, .055)), ("signwhite", (.66, .66, .62)), ("signblue", (.015, .08, .30)), ("signyellow", (.70, .42, .02)), ("signred", (.45, .02, .02)), ("cone", (.75, .13, .02)), ("card", (.35, .25, .15)), ("cup", (.70, .70, .67)), ("frond", (.23, .155, .08))):
         m = bpy.data.materials.new("MIA_" + k); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; n = road_build.N(m.node_tree); m.node_tree.links.new(n.gain(c, n.lerp(.72, 1.08, n.noise(3., 5., .7))), b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .55; mats[k] = m
-
-    def text(g, txt, x, z, size, mat, y):
-        import bpy as _b
-        c = _b.data.curves.new("t", "FONT"); c.body = txt; c.size = size; c.align_x = "CENTER"; c.align_y = "CENTER"; o = _b.data.objects.new("t", c); dg = _b.context.evaluated_depsgraph_get(); me = o.to_mesh(); v = np.array([q.co[:] for q in me.vertices]); f = [tuple(p.vertices) for p in me.polygons]
-        g.add(np.c_[v[:, 0] + x, np.full(len(v), y), v[:, 1] + z], f, mat); o.to_mesh_clear(); _b.data.objects.remove(o); _b.data.curves.remove(c)
 
     def stand(me, s, u, turn=0., z=None):
         p = P.at(s, u); o = bpy.data.objects.new(me.name, me); o.location = (p[0], p[1], p[2] if z is None else float(lap.zc(s)) + z); o.rotation_euler.z = float(P.land.axis(s)[2]) + turn; o.rotation_euler.x = rng.normal(0, .012); P.one.objects.link(o)
@@ -300,7 +309,7 @@ def signs(P):
             o.location = P.at(s, rng.choice([rng.uniform(10, 13.4), rng.uniform(-11, -8.4)])); o.location.z += .02
             if lap.BR0 - 6 < s < lap.BR1 + 6 or lap.BLV0 - 8 < s < lap.BLV1 + 26:
                 continue
-        o.rotation_euler = (math.pi / 2 if me is cup else 0, 0, rng.uniform(0, 6.28)); o.scale = (rng.uniform(.8, 1.3),) * 3; P.one.objects.link(o)
+        o.rotation_euler = (math.pi / 2 if me is cup else 0, 0, rng.uniform(0, 6.28)); o.scale = (rng.uniform(.8, 1.3),) * 3; P.near.objects.link(o)
     for i, s in enumerate(np.arange(786., 806., 4.)):
         o = bpy.data.objects.new("MIA_Cone", cone); o.location = np.asarray(sf.point(s, 6.1 + .35 * i)); o.rotation_euler.z = i; P.one.objects.link(o)
 

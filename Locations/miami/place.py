@@ -146,6 +146,7 @@ class Place:
         self.meta = meta; self.clip, self.q, self.land, self.mats = clip, quality, Land(), geo.materials()
         sc = bpy.context.scene; self.root = bpy.data.collections.new("MIA"); sc.collection.children.link(self.root)
         self.one = bpy.data.collections.new("MIA_Lap")            # one lap, shown through instances
+        self.near = bpy.data.collections.new("MIA_Near")          # its small things (lawn, people, litter), shown only for this lap and the next
         self.surf = lap.surfaces(); self.ego = ego; self.moving, self.kits = [], []
         s = np.arange(-LAP, 2 * LAP, 6.0); x, y, _ = self.land.axis(s); self.cam_path = np.c_[x, y, lap.zc(s) + 1.5]
         skip = set(filter(None, os.environ.get("MIA_SKIP", "").split(",")))   # review only: leave parts out to look at one thing quickly
@@ -159,42 +160,45 @@ class Place:
         for k in range(-1, 3):
             o = bpy.data.objects.new("MIA_Lap_%d" % k, None); o.instance_type = "COLLECTION"; o.instance_collection = self.one
             o.location = (*(self.land.step * k), 0); self.root.objects.link(o)
+        for k in (0, 1):
+            o = bpy.data.objects.new("MIA_Near_%d" % k, None); o.instance_type = "COLLECTION"; o.instance_collection = self.near; o.location = (*(self.land.step * k), 0); self.root.objects.link(o)
 
     # ---------------------------------------------------------------- road and land
     def roads(self):
         tone = (.128, .40, .84, .0095)                            # years of sun: grey binder, bright shell-stone aggregate; the bridge deck is concrete
         pales = [street.bleach(road_build.asphalt("W992_AsphaltSunBleached_%d" % i, tone), *((B0, B1) if i == 0 else (LAP - B1, LAP - B0))) for i in (0, 1)]; pale = pales[0]
+        import tunnel_build as TB, tunnel_theme as TT
+        from mathutils import Matrix
+        for i in (0, 1):
+            TB.SWAP["AsphaltSunBleached_%d" % i] = "TL_Road"
         for i, s in enumerate(self.surf):
-            road_build.build_road(s, quality=self.q, s_range=(-130, LAP * 2.1) if i == 0 else (-LAP * 1.1, LAP + 130), collection=self.root, materials={"AsphaltWorn": pales[i]})
-
+            t = s.seg.tunnels[0]; t["style"] = "themed"
+            out = road_build.build_road(s, quality=self.q, s_range=(-130, LAP * 2.1) if i == 0 else (-LAP * 1.1, LAP + 130), collection=self.root, materials=TB.Lookup({"AsphaltWorn": pales[i]}))
+            TB.light_road(s, out)
+            for k in (0, 1):                                      # lamps of this lap's tunnel and the next one's
+                if k == 0 and i == 0 and self.clip != "loop":
+                    continue                                      # the link tunnel brings its own
+                TB.add_lights(TT.lights(s, t, 0, s.length), "MIA_T%d%d" % (i, k), self.root, T=Matrix.Translation((self.land.step * k * (1 if i == 0 else 1)).tolist() + [0.]))
         if self.clip != "loop":
             self.link_tunnel(pale)
 
     def link_tunnel(self, pale):
-        """Swap the loop's short tunnel for the link tunnel under the car's branch, up to and a little past the dark join."""
-        dep = self.clip == "departure"
+        """Swap the loop's own tunnel for the themed link tunnel (Elysium in, Dubai out) under the car's branch."""
+        import tunnel_build as TB
+        dep = self.clip == "departure"; size = LAP / 9
         for o in [o for o in self.root.objects if o.name.startswith("W992_mia-ego_")]:
-            n = o.name[len("W992_mia-ego_"):]; lap0 = "_t" not in n
-            if n.startswith("Tunnel_") and lap0 and n[-5:] in ("00096", "00193"):
-                bpy.data.objects.remove(o); continue
-            if n.startswith("Tunnel") and not n.startswith("Tunnel_"):
-                s, _ = self.land.su(np.array([o.location.x]), np.array([o.location.y]))
-                if MO - 3 < s[0] < EX + 3:
+            n = o.name[len("W992_mia-ego_"):]; lap0 = "_t" not in n; tail = n.split("_")[-1]; a = float(tail) if tail.isdigit() else None
+            if n.startswith("Bridge"):
+                continue
+            if n.startswith("Tunnel") and (a is None or not n.startswith("Tunnel_")):
+                q, _ = self.land.su(np.array([o.matrix_world.translation.x]), np.array([o.matrix_world.translation.y]))
+                if MO - 3 < q[0] < EX + 3:
                     bpy.data.objects.remove(o)
-            elif lap0 and n[-5:] == ("00193" if dep else "00096") and not n.startswith("Bridge"):
-                bpy.data.objects.remove(o)
-        segs, e = lap.link(self.meta, self.clip)
-        for sf, rg in segs:
-            road_build.build_road(sf, quality=self.q, s_range=rg, collection=self.root, materials={"AsphaltWorn": pale}, origin=(0, 0, -.012))
-        dark = bpy.data.materials.new("MIA_Dark"); dark.use_nodes = True; b = dark.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0, 0, 0, 1); b.inputs["Specular IOR Level"].default_value = 0
-        g = geo.Geo(); q = 41. if dep else -41.; g.box(-12, 12, q - .1, q + .1, -3, 12, "d"); o = bpy.data.objects.new("MIA_TunnelEnd", g.mesh("MIA_TunnelEnd", {"d": dark})); o.location = e[:3]; o.rotation_euler.z = e[3]; self.root.objects.link(o)
-        if not dep:                                               # the clip starts on the same darkness the departure ends in; it thins out during the first second
-            v = bpy.data.materials.new("MIA_Curtain"); v.use_nodes = True; n = v.node_tree; tr, em, mx, out = (n.nodes.new("ShaderNode" + k) for k in ("BsdfTransparent", "Emission", "MixShader", "OutputMaterial"))
-            em.inputs[1].default_value = 0; n.links.new(em.outputs[0], mx.inputs[1]); n.links.new(tr.outputs[0], mx.inputs[2]); n.links.new(mx.outputs[0], out.inputs[0]); out.is_active_output = True
-            for f, k in ((0, 0.), (6, 0.), (14, .12), (24, .5), (36, 1.)):
-                mx.inputs[0].default_value = k; mx.inputs[0].keyframe_insert("default_value", frame=f + 1)
-            g = geo.Geo(); g.add([(-12, 41, -3), (12, 41, -3), (12, 41, 12), (-12, 41, 12)], [(0, 1, 2, 3)], "d"); c = bpy.data.objects.new("MIA_Curtain", g.mesh("MIA_Curtain", {"d": v})); c.location = e[:3]; c.rotation_euler.z = e[3]
-            self.root.objects.link(c); c.hide_render = False; c.keyframe_insert("hide_render", frame=36); c.hide_render = True; c.keyframe_insert("hide_render", frame=37)
+            elif lap0 and a is not None and a + size > MO + 1 and a < EX - 1:
+                if n.startswith("Tunnel_") or not a < (MO if dep else EX) < a + size:
+                    bpy.data.objects.remove(o)
+        segs, e = lap.link(self.meta, self.clip); sf = segs[0][0]
+        self.link = TB.build_link(sf, origin=(0, 0, .012), collection=self.root, materials={"AsphaltWorn": pale}, quality=self.q)
 
     def ground(self):
         L = self.land; e = 1e-3; s = np.r_[np.arange(0, MO - .5, 2.), MO - e, MO + e, np.arange(MO + 2, EX - .5, 2.), EX - e, EX + e, np.arange(EX + 2, LAP - .5, 2.), LAP]
@@ -209,7 +213,7 @@ class Place:
         at = dict(rock=rock, sand=sand, grass=(1 - rock) * (1 - sand), scree=0 * z, snow=0 * z, moss=0 * z, wet=.5 * E(.9, .1, z), retaining=0 * z, road_d=np.maximum(out, 0))
         for k in ("rock", "sand", "grass"):
             at[k] = at[k] * (1 - at["wet"])
-        MeshData(np.c_[X.ravel(), Y.ravel(), z.ravel()], F, {k: v.ravel() for k, v in at.items()}, np.c_[X.ravel(), Y.ravel()]).build(self.one, "MIA_Land", T.material("tropical", L.step))
+        MeshData(np.c_[X.ravel(), Y.ravel(), z.ravel()], F, {k: v.ravel() for k, v in at.items()}, np.c_[X.ravel(), Y.ravel()]).build(self.one, "MIA_Land", street.sunburnt(T.material("tropical", L.step)))
         # rip-rap along both shores
         rng = np.random.default_rng(12); protos = [T.boulder(1., 40 + k, 1, .8) for k in range(7)]; parts = []
         for side in (0, 1):
@@ -289,7 +293,7 @@ class Place:
         near = [];                                                # lawn tufts beside the lanes
         for lo, hi, dens in ((9.7, 13.5, 3.2), (13.5, 14.0, 1.6), (16.5, 18, 1.2), (-11.4, -8.0, 3.0)):
             k = int((hi - lo) * LAP * dens); s = rng.uniform(0, LAP, k); u = rng.uniform(lo, hi, k); m = np.array([dry(a) and not MO - 1 < a < EX + 1 and not (town(a) and b > 0) for a, b in zip(s, u)]) & (rng.random(k) < 1.15 - 1.05 * self.bare(s, u)); near.append(np.c_[s[m], u[m]])
-        near = np.concatenate(near); G = vs._finish(rng, np.array(["grass_lawn"] * len(near), dtype=object), self.at(near[:, 0], near[:, 1]), (.7, 1.2)); lib.place(G, camera_path=self.cam_path, name="Lawn")
+        near = np.concatenate(near); G = vs._finish(rng, np.array(["grass_lawn"] * len(near), dtype=object), self.at(near[:, 0], near[:, 1]), (.7, 1.2)); lib.col = self.near; lib.place(G, camera_path=self.cam_path, name="Lawn"); lib.col = self.one
         # houses' gardens
         F = self.land.fr; nm, ps = [], []
         for a0, a1, b0, b1, h in ISLES[:2]:
@@ -342,7 +346,7 @@ class Place:
                     stand(bench, s + 5, self.PATH + 1.75, math.pi / 2); stand(bin_, s + 7.2, self.PATH + 1.7)
         f0 = self.f0(); A = street.crowd(self)
         near = lambda t: (float(np.interp(t * 30 - f0, self.ego["frame"], self.ego["x"])), float(np.interp(t * 30 - f0, self.ego["frame"], self.ego["y"])), 5.)
-        self.crowd = people.add_actors(A, self.one, camera=near, lod=1)
+        self.crowd = people.add_actors(A, self.near, camera=near, lod=1)
 
     # ---------------------------------------------------------------- the port to the south
     def put(self, me, a, b, z, turn=0., name=None, col=None):
@@ -496,7 +500,7 @@ class Place:
             lane = lap.W if kd == "city_bus" else (-lap.W, 0., lap.W)[(i * 2 + 1) % 3]; s1 = LAP * (i + .4 * rng.random()) / len(kinds)
             S = lap.drive(lambda q: s1 + LAP * np.asarray(q) / 60 + 5 * np.sin(math.tau * np.asarray(q) / 60 + i), t + 60, LAP - lap.LINE - 7 - (8.6 if kd == "city_bus" else 4.8)) - LAP; rel = np.mod((LAP - S) - here + 40, LAP) - 40; world = here + rel; k = np.floor(world / LAP); S2 = LAP - (world - k * LAP); j = np.abs(np.diff(rel, prepend=rel[0])) > 100
             q = np.mod(S2, LAP); p = np.array(road2.point(q, lane + 0 * q)); fr = road2.frame(q); p[:, :2] += k[:, None] * self.land.step
-            v = lib.spawn(kd, seed=40 + i, lod=0 if i in (3, 6) else 1); key(v.root, p, "location"); key(v.root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"])], "rotation_euler")
+            v = lib.spawn(kd, seed=40 + i, lod=1); key(v.root, p, "location"); key(v.root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"])], "rotation_euler")
             for w in v.wheels:
                 key(w, np.c_[-S / v.R, 0 * S, 0 * S], "rotation_euler")
             keyhide(v.root, j | np.roll(j, -1) | np.roll(j, 1)); self.moving.append(v.root)

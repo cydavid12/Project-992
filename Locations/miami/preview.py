@@ -3,7 +3,7 @@ import os, sys, time, resource
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scene
-a = sys.argv[sys.argv.index("--") + 1:]; td, out, frames, w, spp = a[0], a[1], [int(q) for q in a[2].split(",")], int(a[3]), int(a[4]); clip = a[5] if len(a) > 5 else "loop"; q = a[6] if len(a) > 6 else "draft"
+a = [q for q in sys.argv[sys.argv.index("--") + 1:] if not q.startswith("--")]; td, out, frames, w, spp = a[0], a[1], [int(q) for q in a[2].split(",")], int(a[3]), int(a[4]); clip = a[5] if len(a) > 5 else "loop"; q = a[6] if len(a) > 6 else "draft"
 t = time.time(); S = scene.build(clip, td, q, sky_width=8192 if w > 1100 else 4096); print("BUILD %.0f s" % (time.time() - t), flush=True)
 sc = bpy.context.scene; r = sc.render; r.engine = "CYCLES"; sc.cycles.device = "CPU"; r.resolution_x, r.resolution_y, r.resolution_percentage = w, round(w * .65), 100
 sc.cycles.samples, sc.cycles.use_adaptive_sampling, sc.cycles.adaptive_threshold, sc.cycles.use_denoising = spp, True, .015, True; r.use_persistent_data = True

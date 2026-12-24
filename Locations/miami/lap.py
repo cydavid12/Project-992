@@ -20,7 +20,7 @@ OFF2 = -19.35                                # centre of the opposing carriagewa
 CHANGE = ((544., 616., W, 0.), (700., 775., 0., W))   # lane changes: from s, to s, u before, u after
 FRAMES, FPS = 1800, 30
 LAMP = 1.5                                   # daylight tunnels run their lamps high
-NORTH = 110.0                                # compass bearing of +Y: eastbound over the bay
+NORTH = 74.0                                 # compass bearing of +Y: eastbound over the bay, the late summer sun behind on the left
 
 BLV0, BLV1 = 316.0, 476.0                    # palm boulevard on the right
 LINE, STOP, HOLD = 480.0, 475.6, 2.4         # stop line, where our rear axle rests, seconds at rest
