@@ -19,7 +19,7 @@ import wg_state                                                            # noq
 
 T = 256
 BUDGET = {0: (450000, 32e6), 1: (90000, 8e6), 2: (60000, 5e6), 3: (40000, 4e6)}      # triangles, bytes
-GROUND = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool"}
+GROUND = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
 
 
 def read(path):

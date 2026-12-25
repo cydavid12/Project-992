@@ -2,10 +2,14 @@ layout(set = 0, binding = 4) uniform sampler3D shape;
 layout(set = 0, binding = 5) uniform sampler3D detail;
 float remap(float x, float a, float b) { return clamp((x - a) / max(b - a, 1e-4), 0.0, 1.0); }
 
+// Clouds live: the noise climbs through them, so lumps rise, spread and dissolve; whole fields fade and form over many minutes.
+// The clock is held at the start of a cloud cycle, like everything else in it.
+#define AGE p.capcam.w
+
 // Where clouds stand: broad fields and gaps between them. x = world metres in the plane.
 float field(vec2 x) {
 	float s = p.cl1.x;
-	float a = textureLod(shape, vec3(x / (s * 26.0), 0.13).xzy, 0.0).b, b = textureLod(shape, vec3(x / (s * 9.0) + 0.37, 0.71).xzy, 0.0).b;
+	float a = textureLod(shape, vec3(x / (s * 26.0), 0.13 + AGE * 0.9 / (s * 26.0)).xzy, 0.0).b, b = textureLod(shape, vec3(x / (s * 9.0) + 0.37, 0.71 - AGE * 0.7 / (s * 9.0)).xzy, 0.0).b;
 	return a * 0.45 + b * 0.55;
 }
 // Extinction per metre. q = world xz with wind removed, h = height, lod 0 full, 1 without fine detail.
@@ -19,7 +23,7 @@ float cloud(vec2 q, float h, float lod) {
 	float top = mix(0.25 + 0.75 * cov, 1.0, lay);
 	float prof = smoothstep(0.0, mix(0.07, 0.25, lay), hf) * (1.0 - smoothstep(top * mix(0.25, 0.6, lay), top, hf) * mix(0.85, 1.0, lay));
 	if (hf > top) return 0.0;
-	vec3 x = vec3(q.x, h * 1.15, q.y) / (s * 3.1);
+	vec3 x = vec3(q.x, h * 1.15 - AGE * mix(0.8, 0.3, lay), q.y) / (s * 3.1);
 	vec4 n = textureLod(shape, x, 0.0);
 	float d = remap(mix(n.r, n.r * 0.5 + n.b * 0.5, lay) * prof, 1.0 - cov * 0.93 - 0.02, 1.0);
 	d = max(d, lay * smoothstep(0.93, 1.0, p.cl0.z) * prof * (0.35 + 0.65 * n.b));   // a closed deck has no holes
@@ -29,7 +33,7 @@ float cloud(vec2 q, float h, float lod) {
 	d += (n.g - 0.62) * amp * 1.1;
 	if (d <= -0.12) return 0.0;
 	if (lod < 0.5) {
-		vec3 w = vec3(q.x, h, q.y) + (vec3(n.b, n.a, n.r) - 0.5) * s * 0.10;
+		vec3 w = vec3(q.x, h - AGE * mix(1.7, 0.5, lay), q.y) + (vec3(n.b, n.a, n.r) - 0.5) * s * 0.10;
 		float e1 = textureLod(detail, w / (s * 0.36), 0.0).r, e2 = textureLod(detail, w.zxy / (s * 0.088), 0.0).r;
 		d += (e1 - 0.60) * amp * 0.80 + (e2 - 0.60) * amp * 0.42;
 	} else d += -0.012;

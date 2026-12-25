@@ -2,7 +2,7 @@ extends SceneTree
 ## Facade pack: cache/facades/<slug>/*.glb + *.json -> <out>/<slug>/facades/*.scn, and each building added to worldgen's packed tile scenes
 ## as child "fx_<id8>" at every level of detail. Run after worldgen's pack; safe to run again.
 ##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> [cache/facades] [out, default user://worlds]
-var slug := ""; var src := ""; var out := ""; var here := ""; var scans := ""; var mats := {}; var objs := {}; var obj_bytes := {}
+var slug := ""; var src := ""; var out := ""; var here := ""; var scans := ""; var mats := {}; var objs := {}; var obj_bytes := {}; var _png := {}
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); slug = a[0]; here = (get_script() as Script).resource_path.get_base_dir()
@@ -10,11 +10,12 @@ func _init() -> void:
 	src = (a[1] if a.size() > 1 else top.path_join("cache/facades")).path_join(slug); out = (a[2] if a.size() > 2 else "user://worlds").path_join(slug)
 	scans = top.path_join("cache/scans/out"); DirAccess.make_dir_recursive_absolute(out.path_join("facades"))
 	_materials()
-	var wj := out.path_join("world.json"); var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(wj)); var n := 0
+	var wj := out.path_join("world.json"); var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(wj)); var n := 0; var infos: Array = []
 	for f in DirAccess.get_files_at(src):
 		if not f.ends_with(".json"): continue
 		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(f)))
-		var bytes := _building(info); _inject(info, bytes, world); n += 1
+		infos.append([info, _building(info)]); n += 1
+	_inject_all(infos, world)
 	var w := FileAccess.open(wj, FileAccess.WRITE); w.store_string(JSON.stringify(world)); w.close()
 	print("facades packed: ", n, " buildings, ", objs.size(), " kinds of scanned objects")
 	quit()
@@ -24,20 +25,21 @@ func _keep(r: Resource, n: String) -> void:
 
 func _materials() -> void:
 	var sh := {}
-	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp"]:
+	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp", "shade"]:
 		var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % n)); _keep(s, "s_" + n); sh[n] = s
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
-	var im := Image.load_from_file(src.path_join("signs.png")); im.generate_mipmaps(); var signs := ImageTexture.create_from_image(im); _keep(signs, "t_signs")
+	var im := Image.load_from_file(src.path_join("signs.png")); im.convert(Image.FORMAT_RG8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC); var signs := ImageTexture.create_from_image(im); _keep(signs, "t_signs")
 	var defs := {"stucco": ["stucco", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n"), "g_t": tex.call("grime_a")}], "window": ["window", {}],
 		"metal": ["solid", {"rough": 0.5, "metal": 0.0}], "chrome": ["solid", {"rough": 0.2, "metal": 1.0, "dirt": 0.1}], "solid_matt": ["solid", {"rough": 0.85, "metal": 0.0}],
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
-		"neon": ["neon", {"sign_t": signs}], "glow": ["glow", {}], "lamp": ["lamp", {}]}
+		"neon": ["neon", {"sign_t": signs}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}]}
 	for n: String in defs:
 		var m := ShaderMaterial.new(); m.shader = sh[defs[n][0]]; m.resource_name = n
-		if not defs[n][0] in ["neon", "glow", "lamp"]: m.set_shader_parameter("noise_t", noise)
+		if not defs[n][0] in ["neon", "glow", "lamp", "shade"]: m.set_shader_parameter("noise_t", noise)
 		for k: String in defs[n][1]: m.set_shader_parameter(k, defs[n][1][k])
 		if n == "glow": m.render_priority = 2
+		if n == "shade": m.render_priority = 1
 		_keep(m, "m_" + n); mats[n] = m
 
 func _glb(path: String) -> Array:
@@ -65,6 +67,13 @@ func _object(n: String) -> PackedScene:
 				var bm := mesh.surface_get_material(i) as BaseMaterial3D
 				if bm != null and bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 					bm.albedo_color = Color(1.5, 1.5, 1.4); bm.backlight_enabled = true; bm.backlight = Color(0.38, 0.45, 0.16); bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var png := scans.path_join(n).path_join("t_albedo_far.png" if k >= 2 else "t_albedo.png")      # KTX2 colour comes out of Godot 4.8 decoded twice (too dark): take the PNG
+		if FileAccess.file_exists(png):
+			if not _png.has(png):
+				var im := Image.load_from_file(png); im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB); _png[png] = ImageTexture.create_from_image(im)
+			for i in mesh.get_surface_count():
+				var sm := mesh.surface_get_material(i) as BaseMaterial3D
+				if sm != null: sm.albedo_texture = _png[png]
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; root.add_child(mi); mi.owner = root; bytes += mesh.get_faces().size() * 16
 	var ps := PackedScene.new(); ps.pack(root); var f := out.path_join("facades/o_%s.scn" % n); ResourceSaver.save(ps, f, ResourceSaver.FLAG_COMPRESS); root.free()
 	objs[n] = load(f); obj_bytes[n] = bytes + 6000000; return objs[n]
@@ -85,6 +94,9 @@ func _building(info: Dictionary) -> Array:
 			mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3]))
 			var cv: Array = info.get("cover", [0, 0, 0, 0]); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3]))
 			root.add_child(mi); mi.owner = root
+			if lod == 0 and mi.name == "b" and root.get_child_count() == 1:      # small parts: drawn only near the car (contract: full detail to 30 m, detailed to 100 m)
+				pass
+		if lod == 0: _near(root, info)
 		if lod <= 1:
 			for o: Array in info.objects:
 				if lod == 1 and not String(o[0]).begins_with("palm"): continue      # only trees are kept past the first level
@@ -94,19 +106,41 @@ func _building(info: Dictionary) -> Array:
 		var sc := PackedScene.new(); sc.pack(root); ResourceSaver.save(sc, out.path_join("facades/%s_lod%d.scn" % [id, lod]), ResourceSaver.FLAG_COMPRESS); root.free(); bytes.append(b)
 	return bytes
 
-func _inject(info: Dictionary, bytes: Array, world: Dictionary) -> void:
-	var tx := int(info.tile[0]); var ty := int(info.tile[1]); var ts := float(world.tile_size); var id: String = info.id; var nm := "fx_" + id.left(8)
-	for lod in 4:
-		var f := out.path_join("tile_%d_%d_lod%d.scn" % [tx, ty, lod])
-		if not FileAccess.file_exists(f): continue
-		var t: Node3D = (ResourceLoader.load(f, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
-		var old := t.get_node_or_null(nm)
-		if old != null: t.remove_child(old); old.free()
-		var b: Node3D = (ResourceLoader.load(out.path_join("facades/%s_lod%d.scn" % [id, lod]), "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
-		b.position = Vector3(info.origin[0] - tx * ts, info.origin[1], info.origin[2] - ty * ts); b.rotation.y = info.yaw; t.add_child(b); b.owner = t
-		var ps := PackedScene.new(); ps.pack(t); ResourceSaver.save(ps, f, ResourceSaver.FLAG_COMPRESS); t.free()
-		for k: Dictionary in world.tiles:
-			if int(k.x) == tx and int(k.y) == ty:
-				for l: Dictionary in k.lods:
-					if l.file == f.get_file():
-						var fx: Dictionary = l.get("fx", {}); l.bytes = int(l.bytes) - int(fx.get(nm, 0)) + int(bytes[lod]); fx[nm] = int(bytes[lod]); l["fx"] = fx
+func _near(root: Node3D, info: Dictionary) -> void:
+	for g: Array in _glb(src.path_join(String(info.id) + "_near.glb")):
+		var mesh: ArrayMesh = g[1]
+		for i in mesh.get_surface_count():
+			var nm := mesh.surface_get_material(i).resource_name
+			if mats.has(nm): mesh.surface_set_material(i, mats[nm])
+		var mi := MeshInstance3D.new(); mi.name = "near"; mi.mesh = mesh; mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+		mi.visibility_range_end = 85.0; mi.visibility_range_end_margin = 12.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		var fl: Array = info.flood; var fg: Array = info.flood_geo; var cv: Array = info.get("cover", [0, 0, 0, 0])
+		mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3])); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3]))
+		root.add_child(mi); mi.owner = root
+
+func _inject_all(infos: Array, world: Dictionary) -> void:
+	var by := {}; var ts := float(world.tile_size)
+	for e: Array in infos:
+		var k := Vector2i(int(e[0].tile[0]), int(e[0].tile[1]))
+		if not by.has(k): by[k] = []
+		by[k].append(e)
+	for k: Vector2i in by:
+		for lod in 4:
+			var f := out.path_join("tile_%d_%d_lod%d.scn" % [k.x, k.y, lod])
+			if not FileAccess.file_exists(f): continue
+			var t: Node3D = (ResourceLoader.load(f, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate(); var fx := {}
+			for c in t.get_children():
+				if String(c.name).begins_with("fx_"): t.remove_child(c); c.free()
+			for e: Array in by[k]:
+				var info: Dictionary = e[0]; var id: String = info.id
+				var b: Node3D = (ResourceLoader.load(out.path_join("facades/%s_lod%d.scn" % [id, lod]), "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
+				b.position = Vector3(info.origin[0] - k.x * ts, info.origin[1], info.origin[2] - k.y * ts); b.rotation.y = info.yaw; t.add_child(b); b.owner = t; fx["fx_" + id.left(8)] = int(e[1][lod])
+			var ps := PackedScene.new(); ps.pack(t); ResourceSaver.save(ps, f, ResourceSaver.FLAG_COMPRESS); t.free()
+			for w: Dictionary in world.tiles:
+				if int(w.x) == k.x and int(w.y) == k.y:
+					for l: Dictionary in w.lods:
+						if l.file == f.get_file():
+							var old := 0; var add := 0
+							for v in (l.get("fx", {}) as Dictionary).values(): old += int(v)
+							for v in fx.values(): add += int(v)
+							l.bytes = int(l.bytes) - old + add; l["fx"] = fx

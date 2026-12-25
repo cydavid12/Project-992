@@ -20,6 +20,11 @@ func _ready() -> void:
 			if not c.has_clip(b, clip): clip = "wait"
 			c.add(b, i % 16, Vector3((i - (n - 1) * 0.5) * 0.95, 0, 0), PI + 0.5 * sin(i * 2.1) + float(arg("spin", "0")), c.row(b, clip, i * 0.37 + at), 0, 0, lod, "umbrella" in clip)
 		c.flush()
+	if arg("sky") != "":                                     # --sky=drones:11:900
+		var v := arg("sky").split(":"); var n := CastSkyShow.new(); add_child(n); var c := {"x": 0.0, "y": 0.0, "z": 0.0, "fwd": Vector2(0, -1), "origin": [0.0, 0.0, 0.0], "eye": cam.position, "night": 1.0 if night else 0.0, "sun": Vector3(0.3, 0.3, 0.9)}
+		n.start({"f": v[0], "e": {"seed": 5, "distance": float(v[2]), "bearing": 0.0}}, Vector3.FORWARD, c); cam.fov = 54.0; cam.keep_aspect = Camera3D.KEEP_WIDTH
+		for i in 6: n.run(float(v[1]) + i * 0.02, 0.02, c, null); await RenderingServer.frame_post_draw
+		if n.pts: print("CAST first ", n.pts.multimesh.get_instance_transform(3), n.pts.multimesh.get_instance_color(3))
 	if arg("sheet") != "":                                  # name:seconds:distance:camera height:aim height:turn, ... -> one picture each, joined in rows of --cols
 		var shots: Array[Image] = []
 		for q in arg("sheet").split(","):

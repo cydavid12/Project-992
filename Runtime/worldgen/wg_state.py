@@ -15,8 +15,9 @@ def load(slug, fresh=False):
     h = hashlib.sha256()
     for f in ("wg_net.py", "wg_ground.py", "wg_buildings.py", os.path.join("districts", slug + ".json")):
         h.update(open(os.path.join(C.HERE, f), "rb").read())
-    if os.path.exists(C.place_file(slug, "style.py")):
-        h.update(open(C.place_file(slug, "style.py"), "rb").read())
+    for f in ("style.py", "marks.py"):
+        if os.path.exists(C.place_file(slug, f)):
+            h.update(open(C.place_file(slug, f), "rb").read())
     h.update(str(os.path.getsize(os.path.join(geo.CACHE, C.district(slug)["geo_slug"], "place.json"))).encode())
     p = C.out(slug, "state.pkl")
     if not fresh and os.path.exists(p):

@@ -143,7 +143,8 @@ class City:
         decks = ground.bridge_poly.buffer(.6)
         placed, geoms = [], []
         grid = {}
-        com = [(l.name, LineString(l.p)) for l in ground.links if l.name in self.D.get("commercial_streets", []) and l.kind != "service"]
+        zone = [Polygon(q) for q in self.D.get("commercial_zones", [])]      # every street in here has shops
+        com = [(l.name, LineString(l.p)) for l in ground.links if l.kind != "service" and (l.name in self.D.get("commercial_streets", []) or any(z.contains(Point(l.at(l.length / 2))) for z in zone))]
         self.ctree = STRtree([c[1] for c in com])
         self.com = com
         streets = [LineString(l.p) for l in ground.links if l.kind != "service"]
@@ -194,7 +195,7 @@ class City:
                 H = max(H, b["floors"] * 3.0)
             if b["height_from"] == "estimate":
                 H = float(h.r.choice([4.2, 7.2, 7.4, 10.3], p=[.25, .4, .25, .1])) if h.area > 60 else 3.6
-            h.H = max(H, 2.8)
+            h.H, h.floors = max(H, 2.8), b["floors"] if self.D.get("use_floors") else None
             q = np.asarray(p.exterior.coords)[:-1]
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
@@ -263,16 +264,18 @@ class City:
         h.trim = np.clip(S("f6f5f0") * r.uniform(.85, .97), 0, .86) if r.random() < .75 else h.wall * .8
         h.accent = S(ACCENT[int(r.integers(len(ACCENT)))])
         h.frame = S(FRAME[int(r.integers(len(FRAME)))]) if s != "glass" else S(["3b4146", "8b9196", "23282c"][int(r.integers(3))])
-        h.age = float(r.uniform(.15, 1.0)) if s not in ("glass", "condo") else float(r.uniform(.05, .45))
+        h.age = float(r.uniform(*q["age"])) if "age" in q else float(r.uniform(.15, 1.0)) if s not in ("glass", "condo") else float(r.uniform(.05, .45))
         h.glass = float(r.integers(0, 4)) if s == "glass" else 0.0
         par = q["par"] * r.uniform(.8, 1.25)
-        h.pitched = s == "villa" and r.random() < .6 or s == "apart" and h.area < 260 and h.H < 8 and r.random() < .3
+        h.pitched = r.random() < q["pitched"] if "pitched" in q else s == "villa" and r.random() < .6 or s == "apart" and h.area < 260 and h.H < 8 and r.random() < .3
         if h.pitched:
             par = 0
         h.par = par
         body = max(2.6, h.H - par - (1.4 if h.pitched else 0))
         gh = min(q["gh"], body) if body > q["gh"] + 2.4 else (body if body < 5.2 or s == "shed" else body / 2)
         n = max(0, int(round((body - gh) / q["fh"])))
+        if h.floors and h.floors > 1 and 2.6 < (body - gh) / (h.floors - 1) < 5.2:      # storeys counted by the survey
+            n = h.floors - 1
         if n:
             h.fh = (body - gh) / n
             if h.fh < 2.65:                                      # low storeys: take the height from the ground floor, else drop one
@@ -428,7 +431,7 @@ class City:
         while i + 1 < len(rows):
             i += 1
             f, a, b, n, cw, hw, kind, v0, fh = rows[i]
-            if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front):  # flat: the shader draws the windows on the same grid
+            if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front and self.D.get("flat_sides", True)):  # flat: the shader draws the windows on the same grid
                 if e is not None:
                     wallq(e[:-1], e[1:], v, max(v0, v))
                     e = None

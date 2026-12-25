@@ -129,16 +129,16 @@ TOK07,Exit to right-hand traffic on separated roadway,original brief,place-tokyo
 TOK08,Steady car at signal; midnight closes without restart,original brief,place-tokyo-dubai,open,
 TOK09,"26 s signature: stop, train, green, tunnel, midnight arches",original brief,place-tokyo-dubai,open,
 TOK10,Dry variant of the signature approach,original brief,place-tokyo-dubai,open,
-TUN01,Physical tunnel on all ten links,original brief,venue,open,
-TUN02,"Shared dark section matches speed, lane, camera, exposure",original brief,venue,open,
-TUN03,"Cuts at the dark join, last 24 s of slot",original brief,venue,open,
-TUN04,Next place revealed on the boundary,original brief,venue,open,
-TUN05,Destination signs inside the world,original brief,venue,open,
-TUN06,Lining gradually takes on next place character,original brief,venue,open,
-TUN07,"Thick mouth, markings, reflectors, drains, fans",original brief,venue,open,
-TUN08,Lamp pools sweep across car in order,original brief,venue,open,
-TUN09,Occasional supercar near tunnel,original brief,venue,open,
-TUN10,Rain stops at roof; wet tyre spray enters,original brief,venue,open,
+TUN01,Physical tunnel on all ten links,original brief,venue,open,all ten linings and mouths exported; only Miami to a second copy of Miami driven
+TUN02,"Shared dark section matches speed, lane, camera, exposure",original brief,venue,built,Handoff/renders/venue/tunnel_miami_to_second_place.jpg; Runtime/venue/tests/passage.gd
+TUN03,"Cuts at the dark join, last 24 s of slot",original brief,venue,open,"change happens at the dark join, but at the time the car reaches a tunnel; no exits near the set drives yet"
+TUN04,Next place revealed on the boundary,original brief,venue,open,works between two test worlds; needs real second places
+TUN05,Destination signs inside the world,original brief,venue,built,Handoff/renders/venue/tunnel_miami_to_second_place.jpg
+TUN06,Lining gradually takes on next place character,original brief,venue,built,Handoff/renders/venue/tunnel_miami_to_second_place.jpg
+TUN07,"Thick mouth, markings, reflectors, drains, fans",original brief,venue,built,Handoff/renders/venue/tunnel_miami_to_second_place.jpg
+TUN08,Lamp pools sweep across car in order,original brief,venue,built,Handoff/renders/venue/tunnel_miami_to_second_place.jpg
+TUN09,Occasional supercar near tunnel,original brief,venue,open,not wired
+TUN10,Rain stops at roof; wet tyre spray enters,original brief,venue,built,Runtime/venue/tests/passage.gd
 EVT01,"Secondary event each 1-3 minutes, seeded with jitter",original brief,cast,open,
 EVT02,"Rare chance per place, once per visit, 12 min gap",original brief,cast,open,
 EVT03,"Check hour, season, weather, visibility before event",original brief,cast,open,
@@ -172,18 +172,18 @@ TRA06,"Pedestrians: locked feet, seasonal clothes, umbrellas, clear in time",ori
 TRA07,"Traffic density follows hour, weekday, season",original brief,director,open,
 TRA08,"Supercars of original design, never named as real cars",original brief,director,open,
 TRA09,Correct side of road and markings per country,original brief,director,open,
-SND01,"Flat-six from layered idle, low, mid, high",original brief,venue,open,
-SND02,Pitch follows gear and rpm; shift dip and blip,original brief,venue,open,
-SND03,"Independent engine, weather, ambience buses plus master",original brief,venue,open,
-SND04,"Muted at first run, soft first unmute, no clicks",original brief,venue,open,
-SND05,"Tunnel echo builds in half a second, fades at mouth",original brief,venue,open,
-SND06,Road hiss changes on wet; silent at stop,original brief,venue,open,
-SND07,Startup sound on launch,original brief,venue,open,
-SND08,Cooling ticks after a hard run,original brief,venue,open,
-SND09,Passing vehicles and trains panned in place,original brief,venue,open,
-SND10,Distinct ambience for each place,original brief,venue,open,
-SND11,Peaks below about -2 dB true peak,original brief,venue,open,
-SND12,"One stereo master, never doubled by second display",original brief,venue,open,
+SND01,"Flat-six from layered idle, low, mid, high",original brief,venue,built,Runtime/venue/tests/mix.gd
+SND02,Pitch follows gear and rpm; shift dip and blip,original brief,venue,built,Runtime/venue/tests/mix.gd
+SND03,"Independent engine, weather, ambience buses plus master",original brief,venue,built,Runtime/venue/tests/mix.gd
+SND04,"Muted at first run, soft first unmute, no clicks",original brief,venue,built,Runtime/venue/tests/mix.gd
+SND05,"Tunnel echo builds in half a second, fades at mouth",original brief,venue,built,Runtime/venue/tests/mix.gd
+SND06,Road hiss changes on wet; silent at stop,original brief,venue,built,Runtime/venue/tests/mix.gd
+SND07,Startup sound on launch,original brief,venue,built,Runtime/venue/tests/mix.gd
+SND08,Cooling ticks after a hard run,original brief,venue,open,"wired, never observed in a run"
+SND09,Passing vehicles and trains panned in place,original brief,venue,open,nearest five cars panned; trains wait for drawn events
+SND10,Distinct ambience for each place,original brief,venue,built,Runtime/venue/tests/mix.gd
+SND11,Peaks below about -2 dB true peak,original brief,venue,built,Runtime/venue/tests/mix.gd
+SND12,"One stereo master, never doubled by second display",original brief,venue,built,Runtime/venue/tests/mix.gd
 APP01,"Native 992 menu bar item, no Dock icon",original brief,runtime,open,
 APP02,"Place, condition, time; hand sign when manual",original brief,runtime,open,
 APP03,"Previous, pause, next; exact freeze; clicks coalesced",original brief,runtime,open,
@@ -322,7 +322,7 @@ XTR02,Chains: the same black armoured car in Nocturne and Miami,special events,c
 XTR03,Chains: the fireball seen in Norway leaves a faint smoke trail at dawn in Iceland. Stored as local state only,special events,cast,open,
 XTR04,Once-only moments: one secret event per place that plays at most once a month,special events,cast,open,
 XTR05,Once-only moments: a total of ten completes the collection in the menu,special events,cast,open,
-XTR06,"World clock: real moon phase, meteor showers on their dates, solstice light, first snow, New Year's fireworks at local midnight, Halloween and holiday windows, optional local birthday sky-writing",special events,venue,open,
+XTR06,"World clock: real moon phase, meteor showers on their dates, solstice light, first snow, New Year's fireworks at local midnight, Halloween and holiday windows, optional local birthday sky-writing",special events,venue,open,"moon phase, showers and seasons in the Journal menu; skies and fireworks not done here"
 XTR07,Car touches: wing drops flat on open straights and rises under braking,special events,vehicle,open,
 XTR08,Car touches: exhaust crackle flash on lift-off,special events,vehicle,open,
 XTR09,Car touches: brake discs glow after hard braking at night,special events,vehicle,open,
@@ -399,8 +399,8 @@ OWN04,Real city data for every real place,owner requests,worldgen,open,
 OWN05,Real free 3D scans used in every place,owner requests,scans,open,
 OWN06,"City lights in every city: floodlit fronts, signs, lit rooms, street lamps, skyline",owner requests,light,open,
 OWN07,Manhattan loop of about 73 minutes through its best real parts,owner requests,place-new-york,open,
-OWN08,Real-looking stocked stores (invented names) in every city,owner requests,venue,open,
-OWN09,Tunnels blend seamlessly into both places on all ten links,owner requests,venue,open,
+OWN08,Real-looking stocked stores (invented names) in every city,owner requests,venue,open,62 stocked shops in Miami; other places need their tiles (rules written for eight places)
+OWN09,Tunnels blend seamlessly into both places on all ten links,owner requests,venue,open,see TUN01
 OWN10,"Iceland ocean with real wave physics, foam and shore break",owner requests,ocean,open,
 OWN11,Real ocean and water in every place with water,owner requests,ocean,open,
 OWN12,"Porsche changes lanes, reacts to traffic, weather and surroundings",owner requests,director,open,
@@ -423,16 +423,16 @@ LIV08,"Pedestrians, cyclists, boats, trains, wildlife, aircraft where they belon
 LIV09,Parked cars on the streets,Operation 48,streets,open,
 LIV10,"Location-aware weather: clear, cloud, rain, thunder, fog, snow, wind, haze",Operation 48,director,open,
 LIV11,"Rain changes road, reflections, car, visibility, speed, grip and sound",Operation 48,light,open,
-LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,open,
+LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,built,Handoff/renders/light/miami_day_low_dusk_night.jpg; Runtime/light/test/check_almanac.gd
 LIV13,Volumetric natural clouds that evolve,Operation 48,light,open,
-LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,open,
-LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,open,
-LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,
-LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,open,
-LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,
+LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,built,Runtime/light/test/check_smooth.gd; Handoff/renders/light/miami_day_low_dusk_night.jpg
+LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,built,Handoff/renders/light/miami_hotels_night_rain.jpg; Handoff/renders/light/miami_night_real_street.jpg
+LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,"partly, rt/facades: Art Deco, Mediterranean, mid-century slab and shop-row families with real openings and entrances on the Miami set path (Handoff/renders/runtime/facades/variants_and_night.jpg); other places are worldgen classes"
+LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,built,"rt/facades window shader on the Miami fronts (rooms, curtains, blinds, lamps; some lit at night, own colours): Handoff/renders/runtime/facades/ocean_drive_fronts.jpg; software rasteriser only"
+LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,"partly, rt/facades: balconies with rails, neon, blade, roof and shop signs on Miami fronts (Handoff/renders/runtime/facades/set_path_15th_to_5th.jpg); roof equipment is boxes only, no fire escapes"
 LIV19,"Roads with crossings, manholes, drains, repairs, bus stops, barriers, bridges",Operation 48,streets,open,
 LIV20,Traffic lights shown match traffic logic,Operation 48,streets,open,
-LIV21,Recognisable landmarks per place,Operation 48,venue,open,
+LIV21,Recognisable landmarks per place,Operation 48,venue,open,17 landmark assets ready; none placed
 LIV22,"Place-specific plants, furniture, traffic mix, light, sound",Operation 48,worldgen,open,
 LIV23,"Tile streaming ahead of the car, no pop-in, bounded memory",Operation 48,runtime,open,
 LIV24,Detail levels without visible steps,Operation 48,runtime,open,
@@ -449,3 +449,6 @@ LIV34,"Clean install and removal, no terminal or editor needed",Operation 48,run
 LIV35,Asset licence manifest complete,Operation 48,scans,open,
 LIV36,Shared physics ready for a later playable mode,Operation 48,director,open,
 LIV37,"No HUD, no cinematic modes",Operation 48,runtime,open,
+OWN21,"No visible pixels: at least 67% of display pixels per side in every preset, smooth edges on car, plants, railings, signs",owner requests,runtime,open,
+OWN22,"Textures near the car sharp: 512 px per metre within 10 m, mipmaps and anisotropic filtering everywhere",owner requests,worldgen,open,
+OWN23,"One set best path per place, about an hour, closed",owner requests,director,open,

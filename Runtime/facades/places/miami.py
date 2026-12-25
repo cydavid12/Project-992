@@ -2,10 +2,11 @@
 Sizes, heights and positions come from the map; storeys, massing and colour from the reference photographs (cache/refs/miami, for looking only).
 All names and signs are invented."""
 from .deco import deco_hotel
+from .mimo import mimo_slab, shop_row
 STREET = "Ocean Drive"
 REMOVE = ["598ae893"]      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
 def H(**k): return dict(make=deco_hotel, set_back=3.0, **k)
-W = "#f7f5ee"
+W = W_ = "#f7f5ee"
 BUILDINGS = {
     # ---- south of 7th Street
     "dbedd132": H(name="ORIOLE", posts="square", motif="bands", porch_floor=0.42, bars=1, win_h=1.5, flood_step=2.4, storeys=3, body="#f3e4a6", trim=W, accent="#e58a4e", accent2="#f6efd2", plinth="#b9a76a", centre="plain", balcony="all", neon="#ff9a3c", flood="#32d26a",
@@ -35,3 +36,81 @@ BUILDINGS = {
     "7c71136f": H(name="PALMETTO", motif="bands", porch_floor=0.45, win_h=1.5, storeys=3, body="#cfe8d5", trim=W, accent="#f08a6c", accent2="#f7f5ee", plinth="#8fae98", centre="fin", fin="#f08a6c", crown=1.6,
                   neon="#ff7a50", flood="#ff8a1e", font="Lobster-Regular", menu="PALMETTO", cafe=dict(awning=False, canvas="#f08a6c", canvas2="#f3f0e6")),
 }
+
+
+# ---- the rest of the set path's hotel side, 15th to 5th Street (Runtime/director/paths/miami.json runs south, hotels on the right):
+# sizes from the map, everything else drawn from the kit by the building's id, so it never changes between builds. Towers over seven storeys stay worldgen's.
+NAMES = ("MARISOL COQUINA ALBACORE SANDPIPER LAGUNITA ZEPHYR MARIGOLD PELAGIA SIROCCO TAMARIND NAUTILA CORALINE OLEANDER SUNDIAL MIRAMONTE ESPUMA KESTREL BRISA "
+         "CAYENNE DORADO ISLAVERA JACARANDA LANTANA MANGROVE NERINE ORQUIDEA PAPILLON QUETZAL RIVAGE SOLSTICE TOPAZ UMBRA VERBENA YARROW ZINNIA ALMADRA BELAMAR "
+         "CIRRUS DELMARA ESTRELLA FARO GALATEA JUNO LUCERNA NIMBUS OPALINE PRIMAVERA RIALTA SERENA VELA WISTERIA ANEMONE BARCAROLE CITRINE DAMASK ELAN").split()
+PAL = [  # body, accent, second accent, plinth, neon, flood
+    ("#f4f2ea", "#3f8fbf", "#f2c9a0", "#8f9aa0", "#4fd0ff", "#3c8cff"), ("#f6e9c8", "#d9743c", "#6fb7a8", "#a8946c", "#ffb04a", "#ff9a3c"), ("#f3d3cf", "#6fbfb6", "#f7f5ee", "#b79a98", "#ff6fb8", "#ff4fa8"),
+    ("#d6e9e4", "#e8876a", "#f7f5ee", "#8aa69e", "#5ff0d0", "#2fd6a8"), ("#eee9f3", "#7d6fc0", "#f1cf70", "#8e8aa2", "#c79cff", "#9a5cff"), ("#f7f5ee", "#d8453c", "#f2c230", "#a9a59a", "#ff5a48", "#ff6a3a"),
+    ("#f3ecd0", "#2f8f88", "#e9a85a", "#9c957a", "#48ffc0", "#35d67a"), ("#dfeaf3", "#f0a050", "#ffffff", "#8898a8", "#7fd0ff", "#4f9cff"), ("#f7dcc2", "#4f79b8", "#f7f1e3", "#b29680", "#ffd65a", "#ffb050"),
+    ("#f2f0e4", "#7fb069", "#e6c36a", "#93a088", "#9cff7a", "#5fe06a")]
+CANVAS = ["#f2efe6", "#7c2430", "#1f4fa8", "#2f6b3f", "#e3a82b", "#c8322c", "#2f8f88", "#f08a6c", "#27406e", "#f3c0c8"]
+
+
+def auto(B, street_of, taken):
+    import random, zlib
+    import numpy as np
+    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); return out
+
+
+def _ocean(B, street, taken, random, zlib, np):
+    def odx(y): return street[int(np.argmin(np.abs(street[:, 1] - y)))][0]
+    C = []
+    for b in B.values():
+        fp = np.array(b["footprint"]); cy = float(fp[:, 1].mean()); gap = odx(cy) - float(fp[:, 0].max())
+        if -935 < cy < 1085 and 0 < gap < 22: C.append((cy, gap, float(fp[:, 1].min()), float(fp[:, 1].max()), b))
+    out = {}; names = list(NAMES)
+    for cy, gap, y0, y1, b in sorted(C, key=lambda c: -c[0]):      # driving order: north to south
+        hgt = b["top"] - b["base"]
+        if any(b["id"].startswith(t) for t in taken) or b["storeys"] > 7 or b["style"] == "canopy" or y1 - y0 < 11 or hgt < 5.5 or not names: continue
+        if any(o[4] is not b and o[1] < gap - 6 and min(y1, o[3]) - max(y0, o[2]) > 0.5 * (y1 - y0) for o in C): continue      # stands behind another front
+        r = random.Random(zlib.crc32(b["id"].encode())); n = max(2, min(b["storeys"], int((hgt - 0.9 - 3.8) / 2.75) + 1)); W = y1 - y0
+        body, acc, acc2, plinth, neon, flood = r.choice(PAL)
+        if r.random() < 0.35: body = "#f5f3ec"
+        centre = "plain" if W < 12.5 else r.choice(["fin", "blade", "crown", "plain"] if n >= 3 else ["blade", "crown", "plain", "plain"])
+        porch = r.choice(["round", "round", "square", "piers", "none", "terrace", "terrace"]); mode = r.choice(["wash", "wash", "wash", "neon", "neon", "dark"])
+        c1, c2 = r.choice(CANVAS), r.choice(CANVAS)
+        s = H(name=names.pop(r.randrange(len(names))), storeys=n, body=body, trim=W_, accent=acc, accent2=acc2, plinth=plinth, neon=neon, flood=flood, centre=centre, flood_mode=mode,
+              posts=porch if porch != "terrace" else "round", porch="terrace" if porch == "terrace" else "porch", motif=r.choice(["rings", "bands"]), porch_floor=r.choice([0.42, 0.55, 0.7]),
+              bars=r.choice([1, 2, 3]), win_h=r.choice([1.25, 1.35, 1.5]), eyebrow=r.choice([0.5, 0.7, 0.9]), eyebrow_th=r.choice([0.09, 0.09, 0.16]), eyebrow_stepped=r.random() < 0.3,
+              stripes=r.random() < 0.7, frieze=r.random() < 0.4, flood_step=r.choice([2.4, 3.2, 4.2]), steps_w=3.4 if W > 13 else 2.6, font=r.choice(["Limelight-Regular", "BebasNeue-Regular", "Pacifico-Regular", "Lobster-Regular"]),
+              cafe=dict(awning=r.random() < 0.5, canvas=c1, canvas2=c2 if r.random() < 0.5 else "#f3f0e6", stripes=r.choice([0.0, 0.0, 1.4, 2.0])))
+        if n <= 4 and r.random() < 0.3: s["balcony"] = r.choice([True, "all"])
+        if r.random() < 0.22:      # Mediterranean revival, which Ocean Drive also has
+            s.update(style="med", centre="plain", posts="arches", porch="porch", body=r.choice(["#f1d9a8", "#f3c9b0", "#f4ead2", "#e9c48f"]), accent2="#f7f1e0", accent="#8a4a2c", plinth="#9a8468", flood_mode=r.choice(["dark", "wash"]), flood="#ffb36a", motif="bands", bars=3)
+            s.pop("balcony", None); s.pop("neon_lines", None)
+        if mode == "neon" or r.random() < 0.3: s["neon_lines"] = neon
+        if "fin" in centre or centre == "blade": s["fin"] = acc
+        if centre == "crown": s["crown"] = r.choice([1.6, 2.2])
+        out[b["id"]] = s
+    return out
+
+
+# ---- Collins Avenue along the set path, as far north as the district's map data goes (about 26th Street; 41st needs a larger district from worldgen).
+# Both sides. Five storeys and more: the mid-century slab; one and two: shop rows; three and four: the Ocean Drive kit. Over sixteen storeys stays worldgen's.
+MIMO = ("ATOLLA CARAVELA DELPHINE FLAMINGA GALAXIA HORIZONTE ISLANDIA JETSTREAM LAGOMAR MONACA NOVAMAR ORBITA PARASOL SATURNIA TROPICA ULTRAMAR VISTAMAR AQUALUNA "
+        "BELMARA COSTANERA DUNAMAR ELDORADA MARAZUL SOLARIS SKYLARK SUNLINER TRADEMAR PLAYAMAR COPAMAR CORALMAR PALMAIRE").split()
+MPAL = [("#f4f2ea", "#2f9fb0", "#f0e2c0"), ("#f6efe0", "#e0703c", "#cfe4e8"), ("#eef0ee", "#d8b02a", "#f2c9c0"), ("#f3ece6", "#3f6fb8", "#f7e39a"), ("#f7f5ee", "#e0558a", "#bfe3da"), ("#efe9dc", "#4fa86a", "#f3d8a8")]
+
+
+def _collins(B, street, taken, random, zlib, np):
+    out = {}; names = list(MIMO); dnames = [n for n in NAMES][::-1]
+    for b in B.values():
+        fp = np.array(b["footprint"]); c = fp.mean(0)
+        if not (1085 < c[1] < 2600) or any(b["id"].startswith(t) for t in taken): continue
+        k = int(np.argmin(np.linalg.norm(street - c, axis=1))); near = street[np.linalg.norm(street - street[k], axis=1) < 70.0]
+        if len(near) < 3: continue
+        t = np.linalg.svd(near - near.mean(0))[2][0]; nn = np.array([t[1], -t[0]]); d = np.abs((fp - street[k]) @ nn); front = float(d.min()); Wd = float(np.ptp(fp @ t)); hgt = b["top"] - b["base"]
+        if not (4.0 < front < 17.0) or Wd < 9.0 or hgt < 4.0 or b["storeys"] > 16 or b["style"] == "canopy": continue
+        r = random.Random(zlib.crc32(b["id"].encode())); n = b["storeys"]
+        if n >= 3 and names:
+            body, acc, acc2 = r.choice(MPAL)
+            out[b["id"]] = dict(make=mimo_slab, street="Collins Avenue", name=names.pop(r.randrange(len(names))), storeys=min(n, max(3, int((hgt - 5.0) / 2.95) + 1)), body=body, trim="#f7f5ee", accent=acc, accent2=acc2,
+                                neon=r.choice(["#ff5aa8", "#4fd0ff", "#ffd24a", "#7dffb0", "#ff7a3c"]), face=r.choice(["ribbon", "balcony", "balcony", "grid"]), roof_sign=r.random() < 0.6,
+                                font=r.choice(["BebasNeue-Regular", "Oswald", "Limelight-Regular"]), script=r.choice(["Yellowtail-Regular", "Pacifico-Regular", "Lobster-Regular"]))
+        elif n <= 2: out[b["id"]] = dict(make=shop_row, street="Collins Avenue", name="", storeys=n, body=r.choice(["#efe9dc", "#f4f2ea", "#e6dccb", "#f3e6d0", "#dfe7ea"]), trim="#f7f5ee")
+    return out

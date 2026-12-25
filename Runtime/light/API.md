@@ -64,12 +64,11 @@ VoxelGI and lightmaps were not tested: both must be baked per place and per sun 
 In the app its own presets decide SSR, SSIL and shadows; this table then only sets the clouds. Probes: one face a frame while a new one is drawn, about one probe every 30 m. Clouds: 1/64 of the panorama a frame.
 Metal: used are compute shaders with half-float storage images, 3D textures and one asynchronous read-back of 16 bytes; Godot's own passes use the same kinds. Untested on Metal: everything, and in particular the read-write half-float picture in `aerial.glsl`.
 
-## What still looks like a game (seen in `Handoff/renders/light/`)
-1. Wet road: puddle rims draw thin bright contour lines, and the asphalt does not darken enough when wet (shared with rt/streets).
-2. Neon colours unlit windows and walls too far from the sign: a probe has no sense of distance.
-3. Windows by day are even dark panes; no blinds or room depth to be seen in sunlight.
-4. Sky blue is weaker than in phone pictures; whether to follow phones or raw files is a matter of taste (now: raw files).
-5. Clouds at night are flat grey sheets. Lightning is only a hook (`flash`), rainbow and aurora are not drawn.
-6. Sun shadows end at the preset's distance; beyond it far towers have no cast shadows.
-7. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift in motion are unproven.
-8. Falling rain is the app's; street lamps in the stand-in city have light but no poles.
+## What still looks like a game (seen on the real Ocean Drive, `Handoff/renders/light/miami_day_low_dusk_night.jpg`)
+Photo judge there: 10:00 and 17:12 gaps of at most 0.3, dusk 0.6, night 0.6 (1 = clearly outside real photographs).
+1. Bright parts at night still lack colour (`miami_hotels_night_rain.jpg`): the windows of worldgen are lit at 110 nits and nearly white, about half of them at any hour. Asked: 25 to 45 nits, warm for homes, and `p992_lit_home` / `p992_lit_office` instead of the fixed share.
+2. The low-sun sky leans yellow-green.
+3. Rain at night: reflections of lamps, shops and signs are there (screen-space, preset `medium` and up), but the ripples of the road shader glitter as white dots. Without screen-space reflections (preset `low`) the wet road shows no signs.
+4. Night clouds are flat grey. Lightning is only a hook (`flash`); rainbow and aurora are not drawn.
+5. Sun shadows end at the preset's distance; far towers cast none.
+6. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift are unproven, and so is every cost on the Mac.

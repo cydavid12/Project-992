@@ -18,9 +18,10 @@ As in `Runtime/app/API.md`: `setup step ego traffic route_ahead weather save_sta
 |---|---|
 | `ego()` extra | `indicator` (-1 left, 0, 1), `indicator_l/_r` (blinking 0/1), `heave body_pitch body_roll` (springs, on top of `pitch`/`roll` of the road), `gear rpm wipers lateral` |
 | `signals(r)` | lamps within r: `at` (stop line, kerb lane), `dir` of travel, `lanes`, `through left right`: -1 none, 0 red, 1 yellow, 2 green giving way, 3 green. **Draw exactly these**: cars obey them |
-| `parked(r)` | cars at the kerb, stable ids; 2.25 m outside the middle of the kerb lane. Ask once a second |
+| `parked(r)` | cars at the kerb, stable ids; half a lane plus 1.12 m outside the middle of the kerb lane. Ask once a second |
 | `people()` | groups on crossings: `at dir count seed walking` |
 | `movers()` | trains, boats, aircraft, birds: `what kind xz dir`, `height` or `raised` |
+| `guests(list)` (you call it, before `step`) | vehicles and obstacles others draw: `{id x z yaw speed length width hazard}`, optional `y`. Traffic and the Porsche react |
 | `events()` | running special moments: `id t0 t1 distance bearing side seed tags` (list: `events.json`) |
 | `guidance()` | `to turn in onto ahead` |
 | signal `place_due(slug)` | the car is in the dark of a tunnel and the clock names another place: change the world now |

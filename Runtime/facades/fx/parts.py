@@ -67,14 +67,14 @@ def wall(m, plan, mat, s0, s1, h0, h1, holes, paint, drips=(), cuts_s=(), cuts_h
                     s, h = cs + c * rr, ch + s_ * rr; V.append(plan.P(s, h, d)); N.append(plan.V(s, (0, 0, 1))); UV.append((s, h)); U2.append((9.0, h - h0))
             for i in range(len(A) - 1): F += [(2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2)]
             m.add(mat, V, N, UV, F, col, U2)
-            lod = m.lod; m.lod = (lod[0], min(lod[1], 1)); V = []; N = []; UV = []; F = []
+            lod = m.lod; m.lod = (lod[0], min(lod[1], 1)) if lod[1] != 0.5 else lod; V = []; N = []; UV = []; F = []
             for i in range(33):
                 t = i * math.pi / 16; c, s_ = math.cos(t), math.sin(t)
                 for dd in (d, d - rev): V.append(plan.P(cs + c * r, ch + s_ * r, dd)); N.append(plan.V(cs, (-c, -s_, 0))); UV.append((t * r, dd))
             for i in range(32): F += [(2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2)]
             m.add(mat, V, N, UV, F, pc); m.lod = lod
         else:
-            lod = m.lod; m.lod = (lod[0], min(lod[1], 1))
+            lod = m.lod; m.lod = (lod[0], min(lod[1], 1)) if lod[1] != 0.5 else lod
             m.strip(plan, mat, (a, lo, d - rev), (a, lo, d), (a, hi, d - rev), (a, hi, d), pc, (1, 0, 0))
             m.strip(plan, mat, (b, lo, d - rev), (b, lo, d), (b, hi, d - rev), (b, hi, d), pc, (-1, 0, 0))
             m.strip(plan, mat, (a, hi, d - rev), (b, hi, d - rev), (a, hi, d), (b, hi, d), dark(pc, 0.8), (0, -1, 0))
@@ -187,8 +187,9 @@ class Front:
         m.tube("metal", [p.P(s + w / 2 - 0.06, h - hh, d + 0.2), p.P(s + w / 2 - 0.06, h - hh - 0.12, d + 0.22)], 0.008, lin("#d8d4c0"), 5)
         self.drips.append((s - w / 2, s + w / 2, h - hh, RUSTY)); m.lod = keep
 
-    def eyebrow(self, a, b, h, out=0.7, th=0.09, col=None, ends="e"):
+    def eyebrow(self, a, b, h, out=0.7, th=0.09, col=None, ends="e", stepped=False):
         m, p, d = self.m, self.plan, self.d; c = col or self.trim
+        if stepped: m.slab(p, self.mat, a, b, h + th, h + th + 0.07, d, d + out * 0.55, c, "ft" + ends)
         m.slab(p, self.mat, a, b, h, h + th, d, d + out, c, "ft" + ends); m.slab(p, self.mat, a, b, h, h + th, d, d + out, dark(c, 0.62), "b")
         self.drips.append((a, b, h))
 
@@ -209,10 +210,14 @@ class Front:
             self.drips.append((s - 0.12, s + 0.12, lo + 0.5, RUSTY))
         m.lod = keep
 
-    def build(self, s0, s1, h0, h1, paint, inside=None, fine=None):
+    def build(self, s0, s1, h0, h1, paint, inside=None, fine=None, split=None):
         """fine = (s from, s to): the part of the wall seen from close; everything else joins its sheets already at the nearest level."""
         keep = self.m.lod; hs = [o for o in self.holes if o["b"] > s0 and o["a"] < s1]
-        self.m.lod = (0, 0); wall(self.m, self.plan, self.mat, s0, s1, h0, h1, hs, paint, self.drips, self.cs, self.ch, self.d, inside, (lambda s: not (fine[0] < s < fine[1])) if fine else None)
+        self.m.lod = (0, 0.5); mg = (lambda s: not (fine[0] < s < fine[1])) if fine else None      # 0.5: wall of the nearest level, not one of its small parts
+        if split:      # above the ground floor the sheets join already at the nearest level
+            wall(self.m, self.plan, self.mat, s0, s1, h0, split, hs, paint, self.drips, self.cs, self.ch, self.d, inside, mg)
+            wall(self.m, self.plan, self.mat, s0, s1, split, h1, hs, paint, self.drips[:-0 or None] + [(s0, s1, h1)], self.cs, self.ch, self.d, inside, lambda s: True)
+        else: wall(self.m, self.plan, self.mat, s0, s1, h0, h1, hs, paint, self.drips, self.cs, self.ch, self.d, inside, mg)
         self.m.lod = (1, keep[1]); wall(self.m, self.plan, self.mat, s0, s1, h0, h1, hs, paint, self.drips, self.cs, self.ch, self.d, inside, lambda s: True); self.m.lod = keep
 
 

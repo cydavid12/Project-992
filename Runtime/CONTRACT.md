@@ -97,3 +97,10 @@ Each place gets ONE set scenic path, the best drive that place offers, about an 
 - No row is deleted, merged or weakened. `superseded` only when the owner decided something else, with that reason. If a feature cannot be done, it stays `open` and the coordinator is told.
 - What needs a Mac stays `built` with "needs Mac" in the evidence column until it has been seen on one.
 - `python3 Runtime/lab/features.py gate` must pass before the final delivery.
+
+## No pixels, ever (owner, 25 December: "a lot still looks fake, it's literally pixels")
+Cause found: review pictures were 800 to 960 pixels wide, drawn in the automatic preset at 67% scale (about 536 by 335 real pixels), and the governor may fall to 45%.
+- **Pictures:** every picture for review or for the owner is one view, 2560x1440 or larger, `--preset=ultra --scale=1`, automatic quality off, at least 48 frames of temporal history on a steady or slowly moving view, saved as PNG or JPEG quality 92 or better. No collages below that size per view. A picture that does not meet this is a private working picture and is not shown. Judge edges at 100%: car outline, wing, light bar, plate, railings, palm fronds, lane paint, lamp heads.
+- **App:** real pixels never fall below 67% of the display's own pixels per side in any preset, Battery Saver included (it saves with frame rate, distance, shadows, effects). The governor lowers effects first, resolution last and never below that floor. Preset High and Ultra aim at 77% to 100%. Text on plate and signs must be readable without stair steps.
+- **Causes besides resolution** are faults as well: thin geometry without coverage (use alpha-to-coverage or MSAA for plants and railings), textures without mipmaps or anisotropic filtering, low texture density near the car (at least 512 px per metre within 10 m), noisy shadows and reflections, ghosting behind the car.
+- The lab measures it: edge stair steps and shimmer over 60 frames at 2560x1440 are part of the temporal and material scores.
