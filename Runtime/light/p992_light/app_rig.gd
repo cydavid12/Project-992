@@ -22,7 +22,7 @@ func _init() -> void:
 	super()
 	manual = true
 	for g in GLOBALS:
-		if not g in RenderingServer.global_shader_parameter_get_list(): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+		if not ProjectSettings.has_setting("shader_globals/" + g): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	if OS.has_environment("P992_LIGHT"): quality = OS.get_environment("P992_LIGHT")   # test runs without a GPU: P992_LIGHT=test
 
 func shadow_distance(m: float) -> void:
@@ -132,9 +132,9 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 			if not _seen.has(n.get_instance_id()):
 				var at: Array[Transform3D] = []
 				for t in n.get_meta("lamps"): at.append(n.global_transform * t)
-				lamps.add_group(n.get_instance_id(), at, n.get_meta("kind", "led"))
-		if m_tiles():
-			for n in m_tiles().find_children("lamp_*", "MultiMeshInstance3D", true, false) + m_tiles().find_children("signal_mast_lamp*", "MultiMeshInstance3D", true, false):
+				lamps.add_group(n.get_instance_id(), at, _kind(n.get_meta("kind", "led")), n.get_meta("height", 0.0))
+		if m_tiles() and get_tree().get_nodes_in_group("p992_lamps").is_empty():   # the app registers the posts itself: then this search rests
+			for n in m_tiles().find_children("*lamp_*", "MultiMeshInstance3D", true, false) + m_tiles().find_children("*signal_mast_lamp*", "MultiMeshInstance3D", true, false):
 				if String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the same posts again, coarser
 				var id: int = n.get_instance_id()
 				if _seen.has(id) or lamps.adopt(n, city): now[id] = true
@@ -142,6 +142,10 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 		_seen = now
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self)
+
+## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
+func _kind(k: String) -> String:
+	return city.get("lamps", {}).get(k, k if P992StreetLamps.KIND.has(k) else "led")
 
 func m_tiles() -> Node:
 	var m := get_parent()
