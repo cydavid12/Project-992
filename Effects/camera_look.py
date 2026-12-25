@@ -18,9 +18,9 @@ LOOP, TAU, GROUP = 60., 2 * math.pi, "P992_CameraLook"
 # film: 1 = the response of real cameras (below) in front of AgX. veil: share of ALL light the glass spreads over the picture. knee and film work on exposed light.
 # warm: white balance, stops of red over blue (minus is cooler); snow is set for the blue shade that fills such pictures
 # shutter: part of a rendered frame (None leaves the scene's). distort: barrel (+) distortion at the corner, share of the radius; off, because the frame interpolation assumes a straight lens
-NEUTRAL = dict(vibration=1., fstop=5.6, blades=9, bloom=.055, halation=.035, knee=4., veil=.02, vignette=.17, chroma=.9, grain=.7, shimmer=0., film=1., warm=0., shutter=None, distort=0.)
+NEUTRAL = dict(vibration=1., fstop=11., blades=9, bloom=.055, halation=.035, knee=4., veil=.02, vignette=.17, chroma=.9, grain=.7, shimmer=0., film=1., warm=0., shutter=None, distort=0.)
 OFF = dict(vibration=0., fstop=None, blades=0, bloom=0., halation=0., knee=4., veil=0., vignette=0., chroma=0., grain=0., shimmer=0., film=0., warm=0., shutter=None, distort=0.)
-LIGHTS = dict(day={}, coast={}, overcast=dict(grain=.8), snow=dict(grain=.6, vignette=.12, warm=.25), golden=dict(grain=.9, veil=.03), twilight=dict(grain=1.3, veil=.025, fstop=4.), night=dict(grain=1.8, veil=.025, fstop=2.8, vignette=.2))
+LIGHTS = dict(day={}, coast={}, overcast=dict(grain=.8), snow=dict(grain=.6, vignette=.12, warm=.25), golden=dict(grain=.9, veil=.03, fstop=8.), twilight=dict(grain=1.3, veil=.025, fstop=5.6), night=dict(grain=1.8, veil=.025, fstop=5.6, vignette=.2))
 # Film response, fitted to 13 raw photographs with the camera's own picture beside them: at each brightness (stops from middle grey) the colour that AgX loses and the light it dulls (stops)
 FILM_AT, FILM_COLOUR, FILM_LIGHT, FILM_POWER = (-4., -2., 0., 1.5, 3., 5.), (-.3, .2, .15, .7, 1.3, 1.), (0., 0., 0., .1, .65, .6), .55
 # sensor noise by picture level (0..255), measured in smooth parts of real photographs: strong in the dark tones, nearly none in a bright sky

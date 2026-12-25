@@ -14,7 +14,7 @@ Neutral (day) is the default. Any value can be passed by name; `look=camera_look
 | `film` | 1 | response of real cameras in front of AgX, see "Film response"; 0 = bare AgX |
 | `warm` | 0 (snow 0.25) | white balance in stops of red over blue; minus is cooler |
 | `veil` | 0.02 (golden 0.03) | share of all light that glass spreads over the whole picture, without a threshold: lifts blacks beside a bright sky or lamp |
-| `fstop`, `blades` | 5.6 (twilight 4, night 2.8), 9 | focus on the car's tail with a slow 1 % drift; real aperture blur. `focus=` metres fixes it; `fstop=None` leaves the scene's own |
+| `fstop`, `blades` | 11 (golden 8, twilight and night 5.6), 9 | far things blur by about 14 / fstop pixels at 2560, so wider than 5.6 softens the whole distance; focus on the car's tail with a slow 1 % drift; real aperture blur. `focus=` metres fixes it; `fstop=None` leaves the scene's own |
 | `bloom`, `halation`, `knee` | 0.055, 0.035, 4 | glow of light above `knee`, counted in exposed light (0.18 = middle grey; v1 counted before exposure, so it differed by place); halation is the small orange rim of film |
 | `vignette` | 0.17 (snow 0.12, night 0.2) | light lost in the extreme corner |
 | `chroma` | 0.9 | red and blue shift in the corner, pixels at 2560; none in the middle |
