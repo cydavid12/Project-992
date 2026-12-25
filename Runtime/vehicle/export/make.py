@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Exports the Porsche: python3 Runtime/vehicle/export/make.py [final|draft] [--from STAGE]
+"""Exports the Porsche: python3 Runtime/vehicle/export/make.py [final|draft] [--from STAGE] [--done STAGE]
 Stages: dump join cull mesh atlas bake ao pack. A stage runs again only when its own code or an earlier stage changed (a change in Vehicle/ changes the first one),
-so after new work on the Blender car this one command is all that is needed. Output: cache/runtime/vehicle/."""
+--done accepts the files on disk up to and including that stage (for work on the later ones). So after new work on the Blender car this one command is all that is needed. Output: cache/runtime/vehicle/."""
 import hashlib, glob, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); BL = os.environ.get("BLENDER", "/opt/blender/blender")
@@ -29,7 +29,7 @@ def run(cmds, width, log):
 
 
 def main():
-    a = sys.argv[1:]; force = a[a.index("--from") + 1] if "--from" in a else None; q = "draft" if "draft" in a else "final"
+    a = sys.argv[1:]; force = a[a.index("--from") + 1] if "--from" in a else None; done = a[a.index("--done") + 1] if "--done" in a else None; q = "draft" if "draft" in a else "final"
     d = os.path.join(ROOT, "cache", "rtvehicle", q); log = os.path.join(d, "log"); os.makedirs(log, exist_ok=True); out = os.path.join(ROOT, "cache", "runtime", "vehicle")
     bl = lambda s, *x: [BL, "-b", "--factory-startup", "--python-exit-code", "1", "-t", "1", "-P", os.path.join(HERE, s), "--", *map(str, x)]
     py = lambda s, *x: [sys.executable, os.path.join(HERE, s), *map(str, x)]
@@ -41,6 +41,8 @@ def main():
     f = os.path.join(d, "stamp.json"); stamp = json.load(open(f)) if os.path.exists(f) else {}
     key = digest(glob.glob(os.path.join(ROOT, "Vehicle", "*.py")) + glob.glob(os.path.join(ROOT, "Vehicle", "*.json")), q); hit = False
     for name, code, cmds, width in stages:
+        if done:
+            key = digest([os.path.join(HERE, c) for c in code], key); stamp[name] = key; print(name, "taken as done"); done = None if name == done else done; continue
         key = digest([os.path.join(HERE, c) for c in code], key); hit = hit or name == force
         if not hit and stamp.get(name) == key:
             print(name, "unchanged"); continue

@@ -10,7 +10,7 @@ from streetmesh import *; from placement import Placer
 L = Leg(points, lanes, lines, sides, crown=.018)      # one carriageway between two junctions, ends already trimmed
 #  lanes: left to right along the points: {"w": 3.2, "use": 0..1 traffic wear, "kind": asphalt|bike|concrete}
 #  lines: len(lanes)+1 borders: none solid dash short double wide dash_solid tee, "y_" prefix = yellow; [left strip's half, right strip's half] if they differ
-#  sides: {"left"/"right": {gutter .45, kerb .15 (0 = none), bed 0, band 1.2, path 2.4, paint [[s0,s1,1 yellow|2 red|3 white|4 blue]], corner_paint, tint}}
+#  sides: {"left"/"right": {gutter .45, kerb .15 (0 = none), bed 0, band 1.2, path 2.4, paint [[s0,s1,1 yellow|2 red|3 white|4 blue|5 black]], corner_paint, tint}}
 R, K, P = Mesh(), Mesh(), Mesh()                      # road, marks, pave
 L.drops["right"].append((s, half_width))              # ramp: BEFORE pave() and placement
 L.mark(K, kind, s0, s1, u0, u1, variant, param, seed, flip=False)   # u is metres right of the centre line
