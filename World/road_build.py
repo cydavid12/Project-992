@@ -350,7 +350,7 @@ def concrete(name, albedo=(.33, .32, .30), lining=False, ground=False, tile=None
         crk = n.mul(n.step(.30, .60, n.add(crack_a, n.mul(n.m("SUBTRACT", cloud, .5), .8))), n.step(.0, .15, crack_a))
         col = n.mix(n.mix(col, (.026, .025, .024), n.mul(seal, .92)), (.016, .015, .013), n.mul(crk, .9))
         rough = n.lerp(n.lerp(rough, .62, track), .45, seal)
-        n.out(**_weather(n, col, rough, normal, n.attr("wet"), n.attr("plow"), wear, normal, .85))
+        n.out(**_weather(n, n.mix(col, (1.03, .985, .90), 1.0, "MULTIPLY"), rough, normal, n.attr("wet"), n.attr("plow"), wear, normal, .85), Specular_Tint=(1.0, .92, .80))
         return m
     run = n.noise(1.0, 5.0, .62, n.rc(3.4, .5))
     col = n.gain(col, n.lerp(1.0, .58, n.step(.50, .80, run)))

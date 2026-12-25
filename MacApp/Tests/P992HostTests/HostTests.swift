@@ -37,6 +37,7 @@ struct Rig {
         for _ in 0..<Int((seconds / step).rounded()) {
             last = director.tick(wall: wall, zone: zone, uptime: up, host: host, active: active)
             if let now = last.now, seen.last?.clip.serial != now.clip.serial { seen.append(now) }
+            else if let now = last.now { seen[seen.count - 1] = now }        // its end may move while it plays
             wall += step; up += step; host += step
         }
     }

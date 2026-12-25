@@ -58,11 +58,12 @@ def plan(surf, slug=""):
     def along(kind, s, u, n, w, amp, corr):
         k = max(8, int(n / .09))
         S = s + np.arange(k) * .09
-        line(kind, S, u + _wander(rng, k, .09, amp, corr), w)
+        main = u + _wander(rng, k, .09, amp, corr)
+        line(kind, S, main, w)
         for _ in range(rng.poisson(n / 14)):                # side branches leave at a flat angle and turn across
             i, m = int(rng.integers(k)), int(rng.integers(6, 26))
             t = np.arange(m) * .07
-            line(kind, S[i] + t * rng.uniform(-.7, .7), out[-1]["u"][min(i, len(out[-1]["u"]) - 1)] + rng.choice([-1, 1]) * t + _wander(rng, m, .07, .05, .7), w * .8)
+            line(kind, S[i] + t * rng.uniform(-.7, .7), main[i] + rng.choice([-1, 1]) * t + _wander(rng, m, .07, .05, .7), w * .8)
 
     def across(kind, s, w):
         a, b = float(lat(lo["L"], s)) - .2, float(lat(hi["R"], s)) + .2
@@ -233,7 +234,7 @@ def build(surf, g, m, slug=""):
         kind = q["kind"]
         if kind in ("tar", "crack", "rub"):
             s = q["s"] + off
-            ok = (s >= a) & (s <= b)
+            ok = (s >= a) & (s <= b) & (q["u"] < surf.c.lerp(surf.side_t["right"]["cum"][1], s) - .02) & (q["u"] > -surf.c.lerp(surf.side_t["left"]["cum"][1], s) + .02)
             # sealed or dug-up places hide what was there before
             for p in surf.patches:
                 ok &= ~((s > p["s0"] - .02) & (s < p["s1"] + .02) & (q["u"] > p["u0"] - .02) & (q["u"] < p["u1"] + .02))

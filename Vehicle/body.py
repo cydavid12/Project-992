@@ -9,7 +9,7 @@ if HERE not in sys.path:
 import body_surf as bs
 from body_surf import Mesh, closest, fillet, grid, join, nrm, relax, resample, smooth01
 
-GAP, R = .00175, .0013
+GAP, R = .00195, .0016
 W = GAP + R
 
 
