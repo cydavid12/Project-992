@@ -28,7 +28,8 @@ uniform float line_w = 0.15;
 uniform float double_gap = 0.15;
 group_uniforms;
 
-varying vec3 wpos; #ifdef WEAR_MAP
+varying vec3 wpos;
+#ifdef WEAR_MAP
 const vec4 code = vec4(0.);
 #else
 varying flat vec4 code;
