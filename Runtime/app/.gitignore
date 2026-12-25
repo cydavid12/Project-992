@@ -4,6 +4,7 @@ world/*
 !world/README.md
 *.import
 # put in place by tools/plug_in.sh from the other tracks
+/light
 /streets
 /nature
 /nature_assets

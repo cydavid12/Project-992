@@ -44,6 +44,9 @@ environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
+p992_lit_shop={"type": "float", "value": 0.0}
+p992_lit_office={"type": "float", "value": 0.0}
+p992_lit_home={"type": "float", "value": 0.0}
 p992_wetness={"type": "float", "value": 0.0}
 p992_rain={"type": "float", "value": 0.0}
 p992_snow={"type": "float", "value": 0.0}
