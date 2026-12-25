@@ -17,6 +17,7 @@ KINDS = {
     "sign_crimson":   ((1.00, .045, .06), 112.0, (.7, 1.6), 160, False),
     "sign_turquoise": ((.06, .80, .72), 12.0, (.7, 1.6), 160, False),
     "signal":         ((1.00, .03, .02), 5.5, (.28, .28), 120, False),
+    "works":          ((1.00, .92, .78), 150.0, (.8, .8), 175, False),
     "tunnel":         ((1.00, .93, .82), 130.0, (1.3, .18), 165, True),
 }
 SIGNAL = {"red": (1.0, .03, .02), "amber": (1.0, .42, .03), "green": (.04, 1.0, .55)}   # Japanese green leans blue
@@ -188,7 +189,7 @@ def facade_wash():
         o.light_linking.receiver_collection = c
 
 
-def update(tail=1.0, brake=0.0, signal="red"):
+def update(tail=1.0, brake=0.0, signal="red", left=0.0, right=0.0):
     """Per frame: lamp levels 0..1 and signal colour. Also drives the LampRed material when the car library is loaded."""
     level = .22 * tail + .78 * brake
     g = bpy.data.lights.get("P992_BrakeGlow")
@@ -200,7 +201,7 @@ def update(tail=1.0, brake=0.0, signal="red"):
         e.inputs["Strength"].default_value = 26.0 * level
     try:
         import lights_mats                          # the real lamp channels; stop lamps never exceed what the sensor holds
-        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.035 * brake, plate=1.0))
+        lights_mats.set_levels(dict(running=tail, brake=brake, high_stop=.035 * brake, plate=1.0, head=.3, indicator_l=left, indicator_r=right))
     except (ImportError, KeyError):
         pass
     for o in _collection().objects:

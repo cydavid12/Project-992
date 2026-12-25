@@ -2,7 +2,7 @@
 import json, math, os, random, sys
 import bpy
 import numpy as np
-from kit import B, HERE, M, inst, lamp, place, rects, sag, Vector
+from kit import B, HERE, M, inst, lamp, place, rects, sag, Matrix, Vector
 from street import FL, FR, XL, XR, pave_h, road_z
 import buildings as bl
 
@@ -102,83 +102,46 @@ def bicycle(kid=False):
 WORLD = os.path.join(HERE, "..", "..", "World")
 if WORLD not in sys.path:
     sys.path.append(WORLD)
+import people
 import people_body as body
 import people_motion as motion
 
-_REST = {}
-
-
-def _rest(v):
-    k = body.shape_key(v)
-    if k not in _REST:
-        _REST[k] = body.build(v, 0 if v["near"] else 1)
-    return _REST[k]
+FIGURES = {}                                               # object name -> what people.posed needs
 
 
 def variant(seed, umbrella, clear=False, near=False):
     v = body.variant(seed, "winter", umbrella=umbrella)
     v["clear_umbrella"], v["near"] = clear, near
-    c = v["colours"]  # a wet autumn night: dark coats and umbrellas, now and then a beige or grey one
+    c = v["colours"]  # a wet late-autumn night: mostly dark coats, now and then beige, grey, wine or navy
     dim = lambda q, top: [k * min(1., top / max(max(q), 1e-4)) for k in np.asarray(q, float)]
     mute = lambda q, s: [k * s + (1 - s) * float(np.mean(q)) for k in q]
-    for part, top in (("outer", .035 if seed % 5 == 0 else .018), ("top", .05), ("bottom", .014), ("shoe", .012), ("umb", .022), ("accent", .05), ("skin", .20)):
-        c[part] = mute(dim(c[part], top), .45)
-    v["bag"] = "none"  # the library's bag straps currently raise for some shapes
+    for part, top in (("outer", (.16, .03, .045, .02, .07)[seed % 5]), ("top", .09), ("bottom", (.03, .018, .05)[seed % 3]), ("shoe", .02), ("umb", .05), ("accent", .10), ("skin", .27)):
+        c[part] = mute(dim(c[part], top), .6)
     return v
 
 
-def _posed(actor, t):
-    """World-space vertices of body and umbrella at time t."""
-    v = actor["variant"]
-    E = motion.evaluate(actor, [t, t + 1 / 60])
-    J, R = {b: a[0] for b, a in E["J"].items()}, {b: a[0] for b, a in E["R"].items()}
-    M = _rest(v)
-    out = [body.deform(M, R, J, v["_skel"])]
-    if v["umbrella"]:
-        out.append(np.asarray(body.umbrella(0)["v"]) @ np.asarray(R["prop"]).T + J["prop"])
-    return np.vstack(out)
-
-
 def figure(coll, name, actor, t=0.):
-    """One posed person as a single mesh with per-vertex colours."""
+    """One person of World/people.py as an object of the set; pose() moves it."""
+    crowd = people.Crowd([], coll, blur=True, lamps=12.)
     v = actor["variant"]
-    M, c = _rest(v), v["colours"]
-    pal = dict(Skin=c["skin"], Hair=c["hair"], Bottom=c["bottom"], Shoe=c["shoe"], Bag=c["bag"], Top=c["outer"] if v["outer"] != "none" else c["top"], Umbrella=c["umb"])
-    parts = [(M, len(M["v"]))]
-    if v["umbrella"]:
-        U = body.umbrella(0)
-        parts.append((U, len(U["v"])))
-    names, faces, idx, col, off = [], [], [], [], 0
-    for P, n in parts:
-        tn = P.get("tint", np.ones((n, 3)))
-        vc = np.ones((n, 3)) * .5
-        for q, m in zip(P["f"], P["mat"]):
-            mn = P["mats"][m]
-            if mn not in names:
-                names.append(mn)
-            idx.append(names.index(mn))
-            vc[q] = pal.get(mn, c["accent"])
-        faces += (np.asarray(P["f"]) + off).tolist()
-        col.append(vc * tn)
-        off += n
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(_posed(actor, t).tolist(), [], faces)
-    me.polygons.foreach_set("material_index", idx)
-    me.polygons.foreach_set("use_smooth", [True] * len(faces))
-    a = me.color_attributes.new("col", "FLOAT_COLOR", "POINT")
-    a.data.foreach_set("color", np.hstack([np.vstack(col), np.ones((off, 1))]).ravel())
-    for mn in names:
-        me.materials.append(M_(mn, v))
+    q = crowd._figure(name, actor, 0, False, 0 if v["near"] else 1, .55)
+    FIGURES[q["o"].name] = q
+    pose(q["o"], t)
+    return q["o"]
+
+
+def pose(o, t):
+    """World-space shape and limb speed at actor time t (seconds)."""
+    q = FIGURES[o.name]; a, M, U = q["a"], q["M"], q["U"]
+    P = [people.posed(a, t + h, M, U) for h in (-1 / 60, 0., 1 / 60)]
+    me = o.data
+    me.vertices.foreach_set("co", P[1].astype("f").ravel())
+    me.attributes["velocity"].data.foreach_set("vector", ((P[2] - P[0]) * 30.).astype("f").ravel())
     me.update()
-    o = bpy.data.objects.new(name, me)
-    coll.objects.link(o)
-    return o
 
 
-def M_(mn, v):
-    if mn == "Umbrella":
-        return M("TK_Vinyl" if v["clear_umbrella"] else "TK_PUmbrella")
-    return M({"Skin": "TK_PSkin", "Hair": "TK_PHair", "Shoe": "TK_PShoe", "Metal": "TK_Alu", "Grip": "TK_Black"}.get(mn, "TK_PCloth"))
+def where(actor, t):
+    return people.Crowd._where(actor, t)
 
 
 # signature actors: position at rest frame, heading from signature.json paths
@@ -211,29 +174,8 @@ def pedestrians(coll, t=5.0):
 
 def animate(t):
     """Re-pose every pedestrian at signature time t (seconds). Call once per rendered frame."""
-    for n, a in ACTORS.items():
-        o = bpy.data.objects[n]
-        o.data.vertices.foreach_set("co", _posed(a, t).astype("f").ravel())
-        o.data.update()
-
-
-def soften(t, frame, exposure=.05, shutter=.5):
-    """Walkers and shifting bodies drawn with the drag of a night exposure (seconds). Real limb motion, through shape keys,
-    around one still frame; animate() owns the vertices when a sequence is rendered."""
-    dt = exposure / shutter
-    for n, a in ACTORS.items():
-        o = bpy.data.objects[n]
-        o.shape_key_clear()
-        o.shape_key_add(name="Basis")
-        for q in (-1, 1):
-            sk = o.shape_key_add(name="before" if q < 0 else "after")
-            sk.data.foreach_set("co", _posed(a, t + q * dt).astype("f").ravel())
-            for f, v in ((frame - 1, float(q < 0)), (frame, 0.), (frame + 1, float(q > 0))):
-                sk.value = v
-                sk.keyframe_insert("value", frame=f)
-        for c in o.data.shape_keys.animation_data.action.layers[0].strips[0].channelbags[0].fcurves:
-            for kp in c.keyframe_points:
-                kp.interpolation = "LINEAR"
+    for n in ACTORS:
+        pose(bpy.data.objects[n], t)
 
 
 def clutter(coll):
@@ -283,6 +225,58 @@ def clutter(coll):
     b.lathe([(0, -.05), (.15, -.045), (.29, -.02), (.3, 0)], "TK_Mirror", (x - .02, y - .1, z), 32, "y")
     b.lathe([(.3, 0), (.33, -.03), (.33, .03), (0, .06)], "TK_Orange", (x - .02, y - .1, z), 32, "y")
     b.obj("TK_Clutter", coll)
+
+
+def roadworks(coll, y0, y1):
+    """Night works on the kerb side of the ego lane (local y0..y1, x -2.35 .. -1.15): cones and bars, steel plates over the trench,
+    an arrow board at the head, a balloon light, a generator and a guard on the pavement."""
+    r = random.Random(3); b = B(); g = street_ground
+    xk, xl = -2.25, -1.2
+    def cone(x, y):
+        z = g(x, y); a = r.uniform(-.05, .05)
+        c = B()
+        c.box((-.18, -.18, 0), (.18, .18, .03), "TK_Black", .01)
+        c.lathe([(.13, .03), (.035, .68), (.03, .70), (0, .70)], "TK_Orange", (0, 0, 0), 18)
+        for h in (.26, .46):
+            c.lathe([(.133 - .147 * h + .004, h), (.133 - .147 * (h + .10) + .004, h + .10)], "TK_White", (0, 0, 0), 18)
+        b.merge(c, Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, "X") @ Matrix.Rotation(r.uniform(-.04, .04), 4, "Y"))
+        return Vector((x, y, z + .62))
+    row = [(xk + (xl - xk) * i / 4, y0 - 5. + 5. * i / 4) for i in range(5)] + [(xl, y0 + 2. * i) for i in range(1, int((y1 - y0) / 2) + 1)] + [(xk, y1 + 1.2)]
+    tips = [cone(*q) for q in row]
+    for i, (p, q) in enumerate(zip(tips[:-1], tips[1:])):     # striped bars from tip to tip
+        n = 8
+        for k in range(n):
+            u, v = p.lerp(q, k / n), p.lerp(q, (k + 1) / n)
+            b.tube([u, v], .017, "TK_Tactile" if k % 2 else "TK_Black", 8)
+        if i % 2 == 0:
+            b.lathe([(.045, .0), (.05, .03), (.045, .10), (.02, .13), (0, .13)], "TK_WorkLamp", tuple(p + Vector((0, 0, .08))), 14)
+    for i in range(5):                                        # plates, lapped, with lifting eyes
+        y = y0 + 3. + i * 2.45; z = g(-1.75, y)
+        b.box((-2.3, y, z), (-1.32, y + 2.4, z + .022), "TK_Iron", .004)
+        for x, d in ((-2.2, .15), (-1.42, 2.25)):
+            b.lathe([(.03, z + .022), (.03, z + .026), (0, z + .026)], "TK_Black", (x, y + d, 0), 12)
+    z = g(-1.75, y0 - 1.)                                     # board: three chevrons of lamps pointing right, seen by the traffic behind
+    y = y0 - 1.6
+    b.box((-2.28, y, z + .75), (-1.3, y + .06, z + 1.55), "TK_Black", .01)
+    b.box((-2.31, y + .01, z + .72), (-1.27, y + .05, z + 1.58), "TK_Orange", .01)
+    for x in (-2.2, -1.38):
+        b.tube([(x, y + .05, z + .75), (x, y + .5, z)], .02, "TK_Galv", 8); b.tube([(x, y + .02, z + .75), (x, y - .2, z)], .02, "TK_Galv", 8)
+    for c in range(3):
+        for k in range(-3, 4):
+            x, h = -2.08 + c * .27 + .16 * (1 - abs(k) / 3), z + 1.15 + k * .09
+            b.box((x - .02, y - .008, h - .02), (x + .02, y, h + .02), "TK_WorkLamp", .004)
+    x, yy = -2.0, y0 + 15.8; z = g(x, yy)                     # generator, mast and balloon
+    b.box((x - .3, yy, z + .08), (x + .3, yy + .95, z + .72), "TK_Orange", .03)
+    b.box((x - .31, yy + .1, z + .2), (x - .29, yy + .8, z + .6), "TK_Black", 0); b.box((x - .2, yy - .01, z + .3), (x + .2, yy, z + .6), "TK_Black", 0)
+    b.tube([(x, yy + 1.1, z), (x, yy + 1.1, z + 3.3)], .025, "TK_Galv", 10)
+    b.lathe([(0, 3.25), (.26, 3.33), (.40, 3.52), (.42, 3.66), (.36, 3.84), (.2, 3.97), (0, 4.0)], "TK_Balloon", (x, yy + 1.1, z), 28)
+    b.obj("TK_Roadworks", coll)
+    lamp(coll, "works", "works", (x, yy + 1.1, z + 3.2), (.8, .8), (.35, -.25, -1))
+
+
+def street_ground(x, y):
+    import street
+    return street.ground(x, y)
 
 
 def build(coll, people_coll, quality):
