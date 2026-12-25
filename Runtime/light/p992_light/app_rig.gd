@@ -14,10 +14,15 @@ var lamps := P992StreetLamps.new()
 var _origin := Vector3.INF
 var _seen := {}
 var _poll := 0
+var cities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_here("data/cities.json")))
+var city: Dictionary = cities.miami
+const GLOBALS := ["p992_lit_home", "p992_lit_office", "p992_lit_shop"]   # share of windows lit now; see API.md
 
 func _init() -> void:
 	super()
 	manual = true
+	for g in GLOBALS:
+		if not g in RenderingServer.global_shader_parameter_get_list(): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	if OS.has_environment("P992_LIGHT"): quality = OS.get_environment("P992_LIGHT")   # test runs without a GPU: P992_LIGHT=test
 
 func shadow_distance(m: float) -> void:
@@ -43,6 +48,7 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 			var gap := absf(q.lat - lat) + absf(q.lon - lon)
 			if gap < best: best = gap; slug = s
 		place = _tables.places[slug].duplicate()
+		city = cities.get(slug, cities.miami)
 		place.lat = lat; place.lon = lon
 		_w = {}
 		snap()
@@ -69,6 +75,11 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	rs.global_shader_parameter_set("p992_wind", _wind)
 	for k in ["wetness", "rain", "snow"]: rs.global_shader_parameter_set("p992_" + k, float(d.get(k, 0.0)))
 
+	var h := fposmod(unix_utc / 3600.0 + place.utc + P992Almanac.dst_hours(place.dst, date.year, floorf(unix_utc / 86400.0)), 24.0)
+	var dark := smoothstep(0.0, 0.5, lamp_level)
+	rs.global_shader_parameter_set("p992_lit_home", by_hour(city.windows.home, h) * dark)
+	rs.global_shader_parameter_set("p992_lit_office", by_hour(city.windows.office, h) * maxf(dark, 0.35))
+	rs.global_shader_parameter_set("p992_lit_shop", 1.0 if h > 8.0 and h < city.shop_close or h + 24.0 < city.shop_close else 0.12)
 	# The app's presets switch SDFGI on; it is replaced by the street probes. Fog in the volume is only for beams in thick air.
 	env.sdfgi_enabled = false
 	env.ssao_radius = 5.0; env.ssao_intensity = 2.6
@@ -86,6 +97,17 @@ func _follow(delta: float) -> void:
 	if m == null or not ("director" in m and "car" in m and "origin" in m) or m.director == null or m.car == null: return
 	travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
 	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
+
+static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, closed over midnight
+	var k := []
+	for x in t: k.append(float(x))
+	k.sort()
+	var get_v := func(x): for y in t: if is_equal_approx(float(y), x): return float(t[y])
+	for i in k.size():
+		var a: float = k[i]
+		var b: float = k[i + 1] if i + 1 < k.size() else k[0] + 24.0
+		if h >= a and h < b: return lerpf(get_v.call(a), get_v.call(k[(i + 1) % k.size()]), (h - a) / (b - a))
+	return get_v.call(k[0])
 
 ## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
 func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
@@ -109,10 +131,19 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 				var at: Array[Transform3D] = []
 				for t in n.get_meta("lamps"): at.append(n.global_transform * t)
 				lamps.add_group(n.get_instance_id(), at, n.get_meta("kind", "led"))
+		if m_tiles():
+			for n in m_tiles().find_children("lamp_*", "MultiMeshInstance3D", true, false) + m_tiles().find_children("signal_mast_lamp*", "MultiMeshInstance3D", true, false):
+				if String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the same posts again, coarser
+				var id: int = n.get_instance_id()
+				if _seen.has(id) or lamps.adopt(n, city): now[id] = true
 		for k in _seen: if not now.has(k): lamps.remove_group(k)
 		_seen = now
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self)
+
+func m_tiles() -> Node:
+	var m := get_parent()
+	return m.tiles if m and "tiles" in m and m.tiles is Node else null
 
 func cut() -> void: probes.cut()
 

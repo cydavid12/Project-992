@@ -7,6 +7,8 @@ extends Node3D
 const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn for, head size m
 	"led": {"lm": 11000.0, "k": 4000.0, "cone": 68.0, "height": 9.5, "head": Vector2(0.24, 0.55)},
 	"led_warm": {"lm": 9000.0, "k": 3000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
+	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
+	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 68.0, "height": 8.0, "head": Vector2(0.26, 0.45)},
 	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 66.0, "height": 9.5, "head": Vector2(0.28, 0.6)},
 	"path": {"lm": 3500.0, "k": 3000.0, "cone": 74.0, "height": 4.5, "head": Vector2(0.3, 0.3)},
 }
@@ -62,7 +64,25 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led") -> void:
 		n.material_override = m
 		g.add_child(n)
 	add_child(g)
-	_groups[id] = {"node": g, "at": lamps, "kind": k, "color": col}
+	# Every circuit has its own light sensor, so districts come on one after another at dusk.
+	var turn := 0.25 + 0.5 * (absi(hash(Vector3i(lamps[0].origin / 60.0))) % 1000) / 1000.0 if lamps.size() > 0 else 0.5
+	_groups[id] = {"node": g, "at": lamps, "kind": k, "color": col, "turn": turn, "on": -1.0}
+
+## Furniture of rt/streets with a lamp on it: where the light leaves the post (its own space, -Z over the road) and its glass.
+const POST := {"lamp_cobra": [Vector3(0, 9.55, -2.95)], "lamp_led": [Vector3(0, 9.0, -2.2)], "lamp_double": [Vector3(0, 11.1, -2.7), Vector3(0, 11.1, 2.7)], "lamp_black": [Vector3(0, 8.6, -2.15)],
+	"lamp_ny": [Vector3(0, 9.2, -2.75)], "signal_mast_lamp": [Vector3(0, 9.5, -2.7)], "lamp_acorn": [Vector3(0, 3.75, 0)], "lamp_lantern": [Vector3(0, 3.9, 0)]}
+
+## Finds the posts a tile brought along (MultiMeshInstance3D named after the asset) and lights them.
+func adopt(n: MultiMeshInstance3D, city: Dictionary) -> bool:
+	var key := ""
+	for k in POST: if String(n.name).begins_with(k) and key.length() < k.length(): key = k
+	if key == "" or String(n.name).contains("pane") or n.multimesh == null or not n.is_visible_in_tree(): return false
+	var at: Array[Transform3D] = []
+	for i in n.multimesh.instance_count:
+		var t := n.global_transform * n.multimesh.get_instance_transform(i)
+		for h: Vector3 in POST[key]: at.append(Transform3D(t.basis.orthonormalized().rotated(Vector3.UP, 0.0), t * h))
+	add_group(n.get_instance_id(), at, city.get("lamps", {}).get(key, "led"))
+	return true
 
 func remove_group(id: Variant) -> void:
 	if _groups.has(id):
@@ -78,12 +98,16 @@ func shift(d: Vector3) -> void:
 func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	level = lamp_level
 	_rig = rig
-	var far := level if rig.physical else level * rig.kcd_to_picture() / 1000.0   # nits, or picture values when the project has no physical units
+	var far := 1.0 if rig.physical else rig.kcd_to_picture() / 1000.0   # nits, or picture values when the project has no physical units
 	var eye := camera.global_position
 	var fwd := -camera.global_basis.z
+	var dt := minf(get_process_delta_time(), 0.1)
 	for id in _groups:
-		_groups[id].node.visible = level > 0.0
-		for n in _groups[id].node.get_children(): n.material_override.set_shader_parameter("level", far)
+		var g: Dictionary = _groups[id]
+		var want := 1.0 if level > g.turn else 0.0
+		g.on = want if g.on < 0.0 else move_toward(g.on, want, dt / (45.0 if g.kind.k < 2500.0 else 1.2))
+		g.node.visible = g.on > 0.0
+		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", far * g.on)
 	_tick -= 1
 	if _tick > 0 and level > 0.0:
 		for l in _pool: _fade(l, eye)
@@ -93,6 +117,7 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	if level > 0.0:
 		for id in _groups:
 			var g: Dictionary = _groups[id]
+			if g.on <= 0.0: continue
 			for t: Transform3D in g.at:
 				var d := t.origin.distance_to(eye)
 				if d > real_range: continue
@@ -108,7 +133,7 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		l.global_transform = near[i][1] * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO)
 		l.light_color = Color(g.color.r, g.color.g, g.color.b).linear_to_srgb()
 		l.spot_angle = g.kind.cone
-		l.set_meta("lm", g.kind.lm)
+		l.set_meta("lm", g.kind.lm * g.on)
 		_fade(l, eye)
 	# More lamps in range than lights: say so once instead of dropping them in silence.
 	if near.size() > _pool.size() and not has_meta("told"):
@@ -117,7 +142,7 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 
 func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	if not l.visible: return
-	var k := level * (1.0 - smoothstep(real_range * 0.75, real_range, l.global_position.distance_to(eye)))
+	var k := (1.0 - smoothstep(real_range * 0.75, real_range, l.global_position.distance_to(eye)))
 	_rig.set_candela(l, l.get_meta("lm") / PI * k)
 
 ## Linear colour of a glowing body, brightest channel 1.
