@@ -9,15 +9,15 @@ const GUESTS := 16                       # places for vehicles and obstacles tha
 const KINDS := {   # length, width, acceleration
 	"compact": [4.0, 1.75, 1.5], "hatch": [4.3, 1.8, 1.5], "sedan": [4.8, 1.85, 1.5], "estate": [4.8, 1.85, 1.4], "suv": [4.7, 1.9, 1.4], "suv_large": [5.1, 2.0, 1.4], "kei": [3.4, 1.48, 1.3], "kei_van": [3.4, 1.48, 1.2],
 	"taxi_yellow": [4.9, 1.85, 1.6], "taxi_suv": [4.8, 1.9, 1.6], "taxi_black": [4.5, 1.8, 1.4], "taxi_cream": [4.8, 1.85, 1.5], "van": [5.3, 2.0, 1.2], "delivery_van": [6.6, 2.2, 1.1], "box_truck": [8.0, 2.4, 0.9],
-	"city_bus": [12.0, 2.55, 0.9], "coach": [12.0, 2.55, 0.8], "scooter": [1.9, 0.75, 1.8], "motorcycle": [2.2, 0.8, 2.2], "exotic_mid": [4.5, 1.95, 2.5], "exotic_gt": [4.7, 1.95, 2.5]}
+	"city_bus": [12.0, 2.55, 0.9], "coach": [12.0, 2.55, 0.8], "scooter": [1.9, 0.75, 1.8], "motorcycle": [2.2, 0.8, 2.2], "exotic_mid": [4.5, 1.95, 2.5], "exotic_gt": [4.7, 1.95, 2.5], "classic": [5.5, 1.98, 1.2]}
 const REGION := {
-	"miami": {"sedan": 20, "suv": 26, "suv_large": 14, "compact": 7, "hatch": 5, "van": 6, "delivery_van": 5, "box_truck": 3, "city_bus": 3, "motorcycle": 3, "scooter": 3, "exotic_mid": 3, "exotic_gt": 3},
+	"miami": {"sedan": 20, "suv": 26, "suv_large": 14, "compact": 7, "hatch": 5, "van": 6, "delivery_van": 5, "box_truck": 3, "city_bus": 3, "motorcycle": 3, "scooter": 3, "exotic_mid": 0.5, "exotic_gt": 0.9, "classic": 0.3},
 	"new-york": {"taxi_yellow": 14, "taxi_suv": 12, "sedan": 18, "suv": 22, "suv_large": 9, "compact": 3, "van": 6, "delivery_van": 7, "box_truck": 5, "city_bus": 4, "motorcycle": 1, "scooter": 2, "exotic_mid": 0.5},
 	"tokyo": {"kei": 18, "kei_van": 12, "taxi_black": 16, "compact": 16, "sedan": 10, "van": 9, "delivery_van": 7, "box_truck": 5, "city_bus": 3, "scooter": 5, "motorcycle": 2, "exotic_mid": 0.5},
-	"dubai": {"suv_large": 26, "suv": 20, "sedan": 24, "taxi_cream": 10, "van": 5, "delivery_van": 4, "box_truck": 3, "city_bus": 3, "exotic_mid": 3, "exotic_gt": 3},
+	"dubai": {"suv_large": 26, "suv": 20, "sedan": 24, "taxi_cream": 10, "van": 5, "delivery_van": 4, "box_truck": 3, "city_bus": 3, "exotic_mid": 1.4, "exotic_gt": 1.6},
 	"amalfi": {"compact": 34, "hatch": 22, "scooter": 22, "motorcycle": 6, "van": 6, "suv": 6, "coach": 3, "exotic_gt": 1},
-	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4, "exotic_mid": 1, "exotic_gt": 1}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6, "exotic_mid": 1, "exotic_gt": 1},
-	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4, "exotic_mid": 2, "exotic_gt": 2}}
+	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4, "exotic_mid": 0.2, "exotic_gt": 0.4}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6, "exotic_mid": 0.2, "exotic_gt": 0.4},
+	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4, "exotic_mid": 0.4, "exotic_gt": 0.9}}
 const EGO_LEN := 4.57
 const TALL := {"suv_large": 1.86, "van": 1.95, "delivery_van": 2.52, "kei_van": 1.85, "box_truck": 3.1, "city_bus": 3.1, "coach": 3.5}      # higher than 1.8 m; heights of the models in World/traffic_cars.py and traffic_large.py, the last four rounded
 const PULL := 9.0               # metres driven while moving to or from the kerb
@@ -1817,7 +1817,7 @@ func parked_look(e: int, n: int) -> Array:
 	if k != null and k[0] and now - k[3] < 7200.0:
 		return [k[1], k[2]]
 	var t: Dictionary = REGION.get(g.slug, REGION["miami"])
-	var small := ["compact", "hatch", "sedan", "estate", "suv", "suv_large", "kei", "kei_van", "van", "exotic_gt"]
+	var small := ["compact", "hatch", "sedan", "estate", "suv", "suv_large", "kei", "kei_van", "van", "exotic_gt", "exotic_mid", "classic"]
 	var x := 0.0
 	for q in small:
 		x += t.get(q, 0.0)

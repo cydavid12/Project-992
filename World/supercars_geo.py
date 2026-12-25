@@ -10,7 +10,7 @@ import numpy as np
 MATS = ["Paint", "Paint2", "Carbon", "TrimBlack", "Gap", "Glass", "GlassFrit", "LampLens", "LampHousing", "Chrome",
         "HeadEmit", "DRLEmit", "TailLens", "TurnLens", "ReverseLens", "BrakeEmit", "Grille", "Underbody", "Tyre",
         "Rim", "RimDark", "Disc", "Caliper", "Interior", "Seat", "Skin", "Helmet", "Visor", "Suit", "Glove", "Cap",
-        "Exhaust", "ExhaustInner", "Roundel", "RoundelNum", "Plate", "TrimGloss", "Mesh", "TailGlass", "DiscCarbon", "TyreMark", "Marker", "Accent", "Hair", "Screen", "LensCracked", "Scuffed"]
+        "Exhaust", "ExhaustInner", "Roundel", "RoundelNum", "Plate", "TrimGloss", "Mesh", "TailGlass", "DiscCarbon", "TyreMark", "Marker", "Accent", "Hair", "Screen", "LensCracked", "Scuffed", "Vinyl", "Vinyl2", "Whitewall"]
 _ID = {n: i for i, n in enumerate(MATS)}
 PI = np.pi
 

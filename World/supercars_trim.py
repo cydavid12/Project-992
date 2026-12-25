@@ -177,6 +177,36 @@ def wheelset(R, w, Rr, style, mat, lod, dish, ang):
     return whole, caliper(Rd, ad, ang, lod), tyre(R, w, Rr, lod, flat=1.), r
 
 
+def whitewall(R, w, Rr, lod):
+    """Wheel of the cruiser: tall tyre with a white band, full bright cover over a painted rim, drum behind. Same parts as wheelset."""
+    n, hw = 64 if lod == 0 else 24, w / 2
+    def rubber(flat):
+        m = tyre(R, w, Rr, lod, flat)
+        q = m.V[m.F].mean(1); r = np.hypot(q[:, 1], q[:, 2]); out = q[:, 0] > hw * .86
+        m.M[out & (r > Rr + .012) & (r < Rr + .30 * (R - Rr) + .012)] = mid("Whitewall")
+        return m
+    r = G.lathe([(hw * .84, Rr + .010), (hw * .93, Rr + .008), (hw * .93, Rr + .008), (hw * .90, Rr - .010), (hw * .72, Rr - .020), (hw * .66, Rr - .040), (-hw * .86, Rr - .03), (-hw * .9, Rr + .010)], "Paint", n, "x")
+    c, k = hw * .70, Rr - .026
+    r.add(G.lathe([(c - .010, k), (c + .012, k - .004), (c + .014, k - .012), (c + .004, k * .80), (c + .002, k * .66), (c + .010, k * .60), (c + .010, k * .60), (c + .026, k * .50), (c + .040, k * .28), (c + .044, 0.)], "Chrome", n, "x"))
+    if lod == 0:
+        for i in range(24):
+            a = 2 * PI * i / 24
+            r.add(G.tube([(c + .008, k * .86 * np.cos(a), k * .86 * np.sin(a)), (c + .006, k * .68 * np.cos(a), k * .68 * np.sin(a))], .0055, "Chrome", n=6, flat=.6))
+    drum = G.lathe([(-hw * .55, .12), (-hw * .5, .145), (hw * .35, .145), (hw * .35, .145), (hw * .40, .05)], "Disc", n // 2, "x")
+    return rubber(0.).add(r), drum, rubber(1.), r
+
+
+def bench(ys, zs, w, lod=0, lean=.30):
+    """Sofa of an old car: two broad cushions with pleats and a bright rail behind."""
+    R = G.rot("x", lean)
+    up = lambda s, d=0.: np.array([0., ys - .13 - np.sin(lean) * s + np.cos(lean) * d, zs - .05 + np.cos(lean) * s + np.sin(lean) * d])
+    pleat = lambda Q: .004 * np.abs(np.sin(Q[:, 0] * PI / .075)) ** .5 * (np.abs(Q[:, 0]) < w - .09)
+    f = [(lambda Q: rbox(Q, (0, ys + .15, zs - .085), (w, .27, .075), .055, G.rot("x", .12)) - pleat(Q), "Vinyl"),
+         (lambda Q: rbox(Q, up(.24), (w, .060, .24), .05, R) - pleat(Q), "Vinyl"),
+         (lambda Q: rbox(Q, up(.45), (w, .052, .035), .034, R), "Vinyl2")]
+    return _sculpt(f, (-w - .04, ys - .50, zs - .24), (w + .04, ys + .48, zs + .50), .014 if lod == 0 else .04, k=.010, refine=False)
+
+
 def seat(x, ys, zs, lod=0, lean=.42):
     """Carbon-backed bucket seat; (ys, zs) = hip point."""
     h = .021 if lod == 0 else .04
@@ -248,26 +278,30 @@ def figure(x, ys, zs, hands, look="cap", lod=0, lean=.40):
     return m.add(g)
 
 
-def cabin(sx, ys, zs, yd, zd, wd, driver="cap", lod=0, passenger=None):
-    """Two bucket seats, dash with cowl and screen, console, steering wheel, driver on the left."""
+def cabin(sx, ys, zs, yd, zd, wd, driver="cap", lod=0, passenger=None, sofas=()):
+    """Two bucket seats, dash with cowl and screen, console, steering wheel, driver on the left. sofas: hip points (y, z) of old benches
+    in their place; then there is no console and no screen either."""
     m = Mesh()
-    for s in (-1, 1):
+    for y, z in sofas:
+        m.add(bench(y, z, wd, lod))
+    for s in () if sofas else (-1, 1):
         m.add(seat(s * sx, ys, zs, lod))
     f = [(lambda Q: rbox(Q, (0, yd + .10, zd - .05), (wd, .20, .07), .06, G.rot("x", .10)), "Interior"),
          (lambda Q: rbox(Q, (0, yd - .10, zd - .15), (wd - .04, .08, .07), .05), "Interior"),
          (lambda Q: ell(Q, (-sx, yd - .06, zd + .0), (.17, .13, .055)), "Interior"),
          (lambda Q: rbox(Q, (0, (ys + yd) / 2 - .08, zs - .04), (.085, (yd - ys) / 2 + .16, .10), .04, G.rot("x", .16)), "Interior")]
+    f = f[:3] if sofas else f
     m.add(_sculpt(f, (-wd - .05, ys - .3, zs - .30), (wd + .05, yd + .4, zd + .14), .018 if lod == 0 else .04, k=.04, refine=False))
     c = np.array([-sx, yd - .33, zd - .055])
     u, v = np.array([1., 0, 0]), np.array([0, np.sin(.38), np.cos(.38)])
     nrm = np.cross(u, v)
-    if lod == 0:
+    if lod == 0 and not sofas:
         m.add(G.blob((0, yd - .135, zd - .045), (.13, .006, .055), "Screen", e=8., n=(8, 16), R=G.rot("x", -.35)))
         m.add(G.blob((-sx, yd - .12, zd - .015), (.115, .005, .035), "Screen", e=6., n=(8, 16), R=G.rot("x", -.35)))
     a = np.linspace(0, 2 * PI, 32 if lod == 0 else 16, endpoint=False)[:, None]
     rs = .172
     ring = c + rs * (G.spow(np.cos(a), .9) * u + np.where(np.sin(a) < 0, .86, 1.) * np.sin(a) * v)
-    m.add(G.tube(ring, .0155, "Interior", n=8 if lod == 0 else 5, closed=True))
+    m.add(G.tube(ring, .011 if sofas else .0155, "Vinyl2" if sofas else "Interior", n=8 if lod == 0 else 5, closed=True))
     m.add(G.blob(c, (.055, .022, .045), "Interior", e=3., n=(8, 14), R=G.rot("x", -.38)))
     for e in ((-1, .02), (1, .02), (0, -.86)):
         m.add(G.tube([c, c + rs * (e[0] * u + e[1] * v)], .016, "RimDark", n=6, flat=.4))

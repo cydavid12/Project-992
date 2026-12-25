@@ -1,4 +1,4 @@
-"""The four modern designs (numpy only), built from feature lines with supercars_body. Original shapes, no marque.
+"""The four modern designs and the fifties cruiser (numpy only), built from feature lines with supercars_body. Original shapes, no marque.
 Each function returns (parts, meta) like supercars_designs.classic. `python3 World/supercars_modern.py wedge` prints sizes."""
 import os, sys, time
 import numpy as np
@@ -137,11 +137,24 @@ class Car(Builder):
         P_ = np.stack([np.stack([u, fas(np.abs(u)) + a, np.full(len(u), b_)], 1) for a, b_ in prof], 1)
         self.x.add(G.grid(P_, mat, closed_v=True).renormal() if self.lod else G.grid(P_, mat, closed_v=True))
 
-    def finish(self, rim="twin5", rim_mat="RimDark", dish=(.035, .06), wing=None):
+    def screen(self, w, y0, bow, rake, h, taper, mat, r):
+        """Framed windscreen: half width w and foot at y0, bent back by bow at the pillars, leaning back by rake, h high."""
+        n = 33 if self.lod == 0 else 11
+        u, v = np.linspace(-1, 1, n)[None], np.linspace(0, 1, 9)[:, None]
+        X, Y = u * (w - taper * v), y0 - bow * np.abs(u) ** 2.4 - rake * v
+        z0 = self.on(np.stack([np.abs(X[0]), Y[0]], 1), "top")[:, 2] - .008
+        W = np.stack([X, Y, z0[None] + (h + float(z0[n // 2]) - z0 - .022 * u[0] ** 2) * v], -1)
+        self.x.add(G.grid(W, "Glass", orient=False))
+        self.x.add(G.tube(np.concatenate([W[:, 0], W[-1], W[::-1, -1]]), r, mat, n=10), G.tube(W[0], r * .8, "TrimBlack", n=6))
+        if self.lod == 0:                       # inner mirror and its foot
+            p = W[-1, n // 2] + [0, -.045, -.055]
+            self.x.add(G.blob(p, (.105, .014, .030), "TrimBlack", e=3., n=(10, 18)), G.tube([p, W[-1, n // 2]], .006, "TrimBlack", n=6))
+
+    def finish(self, rim="twin5", rim_mat="RimDark", dish=(.035, .06), wing=None, wheels=None):
         sp = self.sp
         parts = {"body": self.m.both().add(self.x).compact(), "cabin": self.cab, "driver": self.man}
         for t, (R, w, Rr), ds, ang in (("f", sp["tyre_f"], dish[0], PI - .25), ("r", sp["tyre_r"], dish[1], .25)):
-            parts["wheel_" + t], parts["caliper_" + t], parts["flat_" + t], parts["rim_" + t] = T.wheelset(R, w, Rr, rim, rim_mat, self.lod, ds, ang)
+            parts["wheel_" + t], parts["caliper_" + t], parts["flat_" + t], parts["rim_" + t] = wheels(R, w, Rr, self.lod) if wheels else T.wheelset(R, w, Rr, rim, rim_mat, self.lod, ds, ang)
         if wing is not None:
             parts["wing"] = wing
         zf, zr = sp["tyre_f"][0] - .004, sp["tyre_r"][0] - .004
@@ -518,8 +531,9 @@ def gt(lod):
 
 
 def roadster(lod):
-    """Open two-seater: low wrapped screen, two fairings running back from the headrests, oval lamps, short tail."""
-    sp = dict(name="roadster", wb=2.56, nose=3.44, tail=-.90, half=.96, height=1.0, xf=.812, xr=.800, tyre_f=(.332, .240, .254),
+    """Open two-seater: framed screen of real height, roll hoops behind the seats, folded roof under a flat cover, oval lamps,
+    lamps drawn round the corners of a tail that is stepped into lid, lamp band and dark lower apron."""
+    sp = dict(name="roadster", wb=2.56, nose=3.44, tail=-.90, half=.96, height=.98, xf=.812, xr=.800, tyre_f=(.332, .240, .254),
               tyre_r=(.346, .290, .260), zc=.42, zfloor=.105)
     c = Car(sp, lod)
     zs = [.105, Guide([(-.9, .32), (0, .29), (.8, .24), (2.0, .225), (3.44, .235)]), Guide([(-.9, .48), (.2, .48), (1.2, .45), (2.2, .42), (3.44, .38)]),
@@ -534,9 +548,9 @@ def roadster(lod):
           Guide([(-.95, .735), (-.5, .840), (0, .898), (.7, .840), (1.3, .805), (1.9, .790), (2.56, .826), (3.0, .680), (3.44, .520)])]
     xt = [0., Guide([(-.9, .46), (1.6, .46), (2.56, .42), (3.44, .30)]), Guide([(-.9, .64), (1.6, .68), (2.56, .66), (3.44, .56)]), .98]
     sweep = Guide([(-.2, 0), (0, 0), (.3, .025), (.55, .095), (.72, .20), (.85, .38), (.94, .64), (1.1, 1.2)])
-    tsw = Guide([(-.2, 0), (0, 0), (.35, .015), (.62, .065), (.80, .155), (.92, .31), (1.1, .65)])
+    tsw = Guide([(-.2, 0), (0, 0), (.35, .022), (.62, .085), (.80, .190), (.92, .37), (1.1, .78)])
     front = lambda z: pl(z, [.05, .15, .32, .485, .75], [3.32, 3.395, 3.400, 3.445, 3.10], [.01, .008, .03, .014, .02])
-    rear = lambda z: pl(z, [.05, .33, .56, .74, .825, 1.1], [-.55, -.80, -.772, -.800, -.826, -.90], [.01, .008, .03, .02, .007, .02])
+    rear = lambda z: pl(z, [.05, .33, .47, .575, .735, .830, 1.1], [-.55, -.795, -.822, -.752, -.772, -.838, -.93], [.01, .008, .007, .012, .010, .006, .02])      # apron, bumper edge, lamp band, lip
 
     def side(V):
         return (V[:, 0] - lines(V[:, 2], V[:, 1], list(zip(zs, xs)), [0, .009, .045, .006, 0]) - flare(sp, V, .012)) * .93
@@ -547,19 +561,12 @@ def roadster(lod):
     def bottom(V):
         return .105 + .05 * G.smoothstep(3.0, 3.44, V[:, 1]) + (.03 + .12 * G.smoothstep(.70, .66, V[:, 0])) * G.smoothstep(-.35, -.9, V[:, 1]) - V[:, 2]
 
-    def hump(V):
-        x, y, z = V.T
-        u = np.clip((.62 - y) / 1.35, 0, 1)
-        w, hgt = .205 - .10 * u, pl(y, [-.80, .30, .56, .64], [.805, 1.005, 1.030, .92], [.05, .06, .012, .01])
-        sec = ((np.abs(x - .355 + .05 * u) / w) ** 2.4 + (np.maximum(z - .74, 0) / np.maximum(hgt - .74, .02)) ** 2.4) ** (1 / 2.4)
-        return np.maximum.reduce([(sec - 1) * .17, y - .625, .70 - z, -.80 - y])
     b = Solid(lambda V: np.maximum(side(V), bottom(V)))
     b.cut(top, .040)
-    b.add(hump, .030)
     b.cut(lambda V: (V[:, 1] - front(V[:, 2]) + sweep(V[:, 0])) * .85, .022)
     b.cut(lambda V: (rear(V[:, 2]) + tsw(V[:, 0]) - V[:, 1]) * .92, .010)
     b.cut(arch_cut(sp), .006, "Underbody")
-    b.pocket(poly(sym([(0, .60), (.52, .60), (.655, .70), (.690, 1.00), (.665, 1.38), (.56, 1.52), (0, 1.60)]), "top", .06, lim=lambda V: V[:, 2] - .22), .56, .012, "Interior", "Interior", draft=.02)
+    b.pocket(poly(sym([(0, .50), (.56, .50), (.680, .60), (.705, 1.00), (.690, 1.40), (.62, 1.56), (0, 1.66)]), "top", .06, lim=lambda V: V[:, 2] - .22), .56, .012, "Interior", "Interior", draft=.02)
     b.pocket(poly(sym([(0, .420), (.36, .420), (.47, .325), (.40, .195), (0, .195)]), "front", .045), .09, .006, "TrimGloss", "Grille", axis=(.05, 1, 0))
     b.pocket(poly([(.56, .190), (.735, .200), (.76, .30), (.66, .345)], "front", .02), .08, .005, "TrimGloss", "Grille", axis=(.42, .9, 0))
     b.pocket(poly([(.78, .60), (.42, .47), (.40, .585), (.50, .660), (.62, .672)], "side", .02), lambda V: .004 + .09 * G.smoothstep(.78, .44, V[:, 1]), .005, "Paint", "TrimBlack", draft=.05)
@@ -569,16 +576,19 @@ def roadster(lod):
     nl = len(b.ops)
     b.pocket(lamp, .050, .003, "TrimGloss", "TrimGloss", draft=.05, axis=(.26, .62, .74))
     nt = len(b.ops)
-    tail_ = lambda a, k=1.: np.stack([.600 + .150 * k * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .7, .690 + .034 * k * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .7], 1)
-    b.pocket(poly(tail_(q), "rear", 0), .045, .003, "TrimGloss", "TrimGloss", draft=.04, axis=(.3, -1, 0))
-    b.pocket(poly(sym([(0, .570), (.285, .570), (.30, .55), (.30, .425), (.285, .405), (0, .405)]), "rear", .012), .016, .004, "Paint", "Paint", draft=.05, axis=(0, -1, 0))
+    b.pocket(poly([(.375, .705), (.62, .722), (.90, .712), (.905, .640), (.62, .612), (.40, .625)], "rear", .012), .035, .003, "TrimGloss", "TrimGloss", draft=.04, axis=(.45, -.9, 0))
+    b.pocket(poly(sym([(0, .570), (.285, .570), (.30, .550), (.30, .400), (.285, .380), (0, .380)]), "rear", .012), .016, .004, "Paint", "Paint", draft=.05, axis=(0, -1, 0))
     b.pocket(poly(sym([(0, .345), (.54, .345), (.63, .29), (.66, .10), (0, .02)]), "rear", .02, lim=lambda V: .1 - V[:, 1]), .18, .005, "Carbon", "Underbody", draft=.02)
     c.body(b)
     c.house = lambda V: np.full(len(V), 1.)
-    c.region(lambda V: pl(V[:, 1], [-.9, -.4, .5, 2.2, 3.0, 3.44], [.36, .28, .195, .190, .17, .175], [.02] * 6) - V[:, 2], "Carbon")
+    c.region(lambda V: pl(V[:, 1], [-.9, -.4, .5, 2.2, 3.0, 3.44], [.36, .28, .195, .190, .17, .175], [.02] * 6) - V[:, 2], "TrimBlack")
+    c.region(poly(sym([(0, .335), (.70, .335), (.88, .30), (.88, .05), (0, .05)]), "rear", .02), "TrimBlack")
     c.line(poly([(.70, .205), (1.60, .205), (1.70, .40), (1.74, .80), (1.74, 1.5), (.66, 1.5), (.62, .70)], "side", .05), where=lambda V, N: V[:, 0] > .60)
     c.line(poly(sym([(0, 3.34), (.38, 3.27), (.57, 2.92), (.66, 2.50), (.66, 1.86), (.56, 1.76), (0, 1.88)]), "top", .06))
-    c.line(poly(sym([(0, .52), (.60, .48), (.64, .10), (.58, -.62), (0, -.72)]), "top", .06), where=lambda V, N: N[:, 2] > .3)
+    cover = poly(sym([(0, .485), (.56, .485), (.665, .52), (.650, .20), (.54, .10), (0, .06)]), "top", .05)      # the folded roof lies under it
+    c.line(cover, w=.007, where=lambda V, N: N[:, 2] > .3)
+    c.line(poly(sym([(0, .03), (.55, .07), (.635, -.04), (.60, -.66), (0, -.745)]), "top", .06), where=lambda V, N: N[:, 2] > .3)
+    c.line(poly([(.80, .520), (1.02, .515), (1.02, .490), (.80, .492)], "side", .010), w=.0035, depth=.004)       # flush handle
     if lod == 0:
         c.x.add(c.patch(b, lamp, nl, (.49, 2.88, .47), (.84, 3.46, .70)).both())
         c.projector(c.on([(.632, .572)], "front", nl, -.030)[0], .028)
@@ -589,32 +599,116 @@ def roadster(lod):
         c.region(lamp, "TrimGloss")
         c.region(lamp, "DRLEmit", only=("TrimGloss",), iso=.010)
     c.meta["heads"] = [.70, 3.2, .60]
-    o = np.linspace(0, 2 * PI, 48, endpoint=False)
-    c.rod(tail_(o, .88), "rear", .0062, "TailLens", nt, -.006, n=8, closed=True)
-    c.rod(np.stack([np.linspace(.50, .59, 7), np.full(7, .690)], 1), "rear", .0075, "TailLens", nt, -.014, n=8)
-    c.rod(np.stack([np.linspace(.62, .71, 7), np.full(7, .690)], 1), "rear", .0075, "TurnLens", nt, -.014, n=8)
-    c.rod(np.stack([np.linspace(0, .10, 7), np.full(7, .785)], 1), "rear", .0045, "BrakeEmit", None, .001, n=6)
+    c.rod(G.bspline([(.40, .695), (.62, .706), (.80, .702), (.872, .692), (.880, .664), (.80, .646), (.62, .632), (.42, .640)], 48), "rear", .0068, "TailLens", nt, -.004, n=8)
+    c.rod(np.stack([np.linspace(.44, .62, 9), np.full(9, .668)], 1), "rear", .0085, "BrakeEmit", nt, -.012, n=8)
+    c.rod(np.stack([np.linspace(.655, .80, 9), np.full(9, .672)], 1), "rear", .0085, "TurnLens", nt, -.012, n=8)
+    c.rod(np.stack([np.linspace(.405, .43, 3), np.full(3, .668)], 1), "rear", .0085, "ReverseLens", nt, -.012, n=8)
+    c.rod(np.stack([np.linspace(0, .15, 7), np.full(7, .806)], 1), "rear", .0045, "BrakeEmit", None, .001, n=6)
     c.rod(np.stack([np.linspace(0, .425, 13), np.full(13, .325)], 1), "front", .0075, "Chrome", 4, -.022, n=8)
     c.arches()
-    c.plate(.487)
-    c.exhausts([(-.085, .285), (.085, .285)], .048, out=.155)
-    c.fins((.22, .40), -.72, -.42, .15, .335)
+    c.plate(.468)
+    c.exhausts([(.42, .265), (.52, .265), (-.42, .265), (-.52, .265)], .040, out=.03)
+    c.fins((0., .16, .30), -.70, -.44, .15, .30)
     c.blade(lambda x: 3.375 - sweep(x), [(-.15, .108), (.020, .108), (.024, .114), (.020, .120), (-.15, .124)], .84)
-    c.seats(.355, .88, .345, 1.74, .735, .55, "cap")
-    # wrapped screen in a thin dark frame
-    n = 33 if lod == 0 else 11
-    u, v = np.linspace(-1, 1, n)[None], np.linspace(0, 1, 7)[:, None]
-    X = u * (.700 - .075 * v)
-    Y = 1.80 - .30 * np.abs(u) ** 2.2 - .40 * v
-    z0 = c.on(np.stack([np.abs(X[0]), Y[0]], 1), "top")[:, 2] - .008
-    W = np.stack([X, Y + 0 * u, z0[None] + (.262 - .018 * u ** 2) * v], -1)
-    c.x.add(G.grid(W, "LampLens", orient=False))
-    c.x.add(G.tube(np.concatenate([W[:, 0], W[-1], W[::-1, -1]]), .0095, "TrimGloss", n=8), G.tube(W[0], .009, "TrimBlack", n=6))
-    c.x.add(T.mirror((.925, 1.50, .925), (.775, 1.60, .820), "Paint", lod=lod))
+    c.seats(.355, .92, .375, 1.76, .765, .57, "cap")
+    c.screen(.700, 1.93, .30, .43, .335, .085, "TrimGloss", .0135)
+    for s_ in (-1, 1):                          # hoops and the draught glass between them
+        c.x.add(G.tube(G.bspline([(s_ * .355 - .165, .535, .80), (s_ * .355 - .150, .52, 1.02), (s_ * .355 - .09, .51, 1.075), (s_ * .355 + .09, .51, 1.075), (s_ * .355 + .150, .52, 1.02), (s_ * .355 + .165, .535, .80)], 26), .016, "Rim", n=10))
+    c.x.add(G.grid(np.array([[(-.185, .53, .84), (.185, .53, .84)], [(-.170, .52, 1.03), (.170, .52, 1.03)]]), "Glass", orient=False))
+    c.x.add(T.mirror((.940, 1.62, .945), (.790, 1.70, .830), "Paint", lod=lod))
     return c.finish(rim="ystar", rim_mat="Rim", dish=(.030, .050))
 
 
-MODERN = dict(wedge=wedge, hyper=hyper, gt=gt, roadster=roadster)
+def cruiser(lod):
+    """Open American cruiser as the fifties drew them, own design: long flat deck, shoulder that climbs into low fins, bright bumpers,
+    bar grille under four round lamps, wrapped screen, two benches, white-walled tyres. Parked before the old hotels."""
+    sp = dict(name="cruiser", wb=3.10, nose=4.06, tail=-1.42, half=.985, height=1.06, xf=.800, xr=.795, tyre_f=(.358, .190, .200),
+              tyre_r=(.358, .190, .200), zc=.52, zfloor=.20)
+    c = Car(sp, lod)
+    c.h *= 1.1
+    zs = [.20, .30, Guide([(-1.42, .72), (.2, .715), (2.2, .700), (4.06, .690)]), Guide([(-1.42, .950), (-.6, .925), (.3, .880), (1.4, .865), (2.6, .865), (3.4, .850), (4.06, .800)]), 1.30]
+    x3 = Guide([(-1.42, .885), (-.6, .925), (.3, .940), (1.6, .940), (2.9, .945), (3.5, .930), (4.06, .895)])
+    x2 = Guide([(-1.42, .925), (-.6, .965), (.3, .975), (1.6, .972), (2.9, .975), (3.5, .960), (4.06, .925)])
+    x1 = Guide([(-1.42, .895), (-.6, .940), (.3, .950), (1.6, .945), (2.9, .950), (3.5, .935), (4.06, .90)])
+    xs = [lambda y: x1(y) - .04, x1, x2, x3, lambda y: x3(y) - .30]
+    zt = [Guide([(-1.42, .835), (-.6, .885), (.3, .905), (2.0, .925), (2.7, .915), (3.4, .880), (4.06, .785)]),
+          Guide([(-1.42, .828), (-.6, .878), (.3, .900), (2.0, .918), (2.7, .908), (3.4, .872), (4.06, .775)]),
+          Guide([(-1.42, .822), (-.6, .868), (.3, .890), (2.0, .900), (2.7, .880), (3.4, .846), (4.06, .765)]),
+          Guide([(-1.42, 1.015), (-.8, .975), (-.1, .925), (.5, .908), (2.0, .902), (2.7, .895), (3.4, .876), (4.06, .815)])]
+    xt = [0., .46, Guide([(-1.42, .70), (0, .74), (4.06, .72)]), Guide([(-1.42, .865), (0, .90), (3.0, .90), (4.06, .86)])]
+    sweep = Guide([(-.2, 0), (0, 0), (.4, .02), (.7, .065), (.86, .13), (.95, .24), (1.1, .62)])
+    tsw = Guide([(-.2, 0), (0, 0), (.4, .012), (.7, .040), (.88, .10), (.96, .22), (1.1, .60)])
+    front = lambda z: pl(z, [.15, .34, .60, .82, 1.1], [3.90, 3.965, 3.975, 4.045, 3.85], [.01, .02, .02, .010, .02])
+    rear = lambda z: pl(z, [.15, .40, .70, .98, 1.3], [-1.18, -1.285, -1.265, -1.385, -1.45], [.01, .02, .03, .02, .02])
+
+    def side(V):
+        return (V[:, 0] - lines(V[:, 2], V[:, 1], list(zip(zs, xs)), [0, .016, .035, .018, 0]) - flare(sp, V, .006, .030, .03)) * .93
+
+    def top(V):
+        return (V[:, 2] - lines(V[:, 0], V[:, 1], list(zip(xt, zt)), [0, .02, .03, 0])) * .92
+    b = Solid(lambda V: np.maximum(side(V), .20 - V[:, 2]))
+    b.cut(top, .030)
+    b.cut(lambda V: (V[:, 1] - front(V[:, 2]) + sweep(V[:, 0])) * .85, .022)
+    b.cut(lambda V: (rear(V[:, 2]) + tsw(V[:, 0]) - V[:, 1]) * .90, .016)
+    b.cut(arch_cut(sp, .030), .008, "Underbody")
+    tub = [(0, -.02), (.54, -.02), (.665, .10), (.715, .60), (.725, 1.70), (.68, 1.98), (0, 2.12)]
+    nc = len(b.ops)
+    b.pocket(poly(sym(tub), "top", .06, lim=lambda V: V[:, 2] - .30), .52, .016, "Interior", "Interior", draft=.02)
+    ng = len(b.ops)
+    b.pocket(poly(sym([(0, .600), (.80, .600), (.845, .570), (.82, .475), (.76, .455), (0, .455)]), "front", .02), .07, .006, "TrimBlack", "TrimBlack", axis=(.05, 1, 0))
+    nt = len(b.ops)
+    b.pocket(poly(sym([(0, .695), (.60, .695), (.64, .665), (.64, .575), (0, .575)]), "rear", .02), .020, .005, "Paint", "Paint", draft=.05, axis=(0, -1, 0))
+    c.body(b)
+    c.house = lambda V: np.full(len(V), 1.)
+    c.line(poly([(.92, .315), (2.02, .315), (2.10, .40), (2.12, 1.5), (.84, 1.5), (.86, .40)], "side", .05), where=lambda V, N: V[:, 0] > .66)
+    c.line(poly(sym([(0, 3.985), (.62, 3.93), (.655, 3.0), (.60, 2.34), (0, 2.42)]), "top", .06), where=lambda V, N: N[:, 2] > .3)
+    c.line(poly(sym([(0, -.16), (.56, -.18), (.635, -.34), (.60, -1.24), (0, -1.36)]), "top", .06), where=lambda V, N: N[:, 2] > .2)
+    c.rod(rpoly(tub, .06, 6)[1:-1], "top", .0085, "Chrome", nc, .002, n=8)
+    # bright work: spear along the flank that dips towards the tail, handle, sill strip
+    c.rod(G.bspline([(3.86, .795), (3.0, .800), (1.8, .800), (.9, .796), (.2, .800), (-.6, .812), (-1.22, .830)], 60), "side", .012, "Chrome", None, .001, flat=.55, n=8)
+    c.rod(np.stack([np.linspace(.97, 1.11, 8), np.full(8, .745)], 1), "side", .010, "Chrome", None, .012, n=8)
+    c.rod(np.stack([np.linspace(.42, 2.68, 40), np.full(40, .335)], 1), "side", .015, "Chrome", None, .001, flat=.5, n=8)
+    for fas, sg, zc, back in ((lambda x: 3.985 - sweep(x), 1., .385, 3.62), (lambda x: -1.285 + tsw(x), -1., .425, -.70)):
+        q = np.linspace(0, .88, 24 if lod == 0 else 9)          # half the bar seen from above: along the fascia, round the corner, back to the wheel
+        e = float(fas(np.array([.88]))[0])
+        q = np.concatenate([np.column_stack([q, fas(q)]), G.bspline([(.915, e - sg * .035), (.930, e - sg * .10), (.934, (e + back) / 2), (.934, back)], 14 if lod == 0 else 5)])
+        q = np.concatenate([q[:0:-1] * [-1, 1], q])
+        t = np.gradient(q, axis=0)
+        nr = np.stack([-t[:, 1], t[:, 0]], 1) * sg
+        nr /= np.linalg.norm(nr, axis=1)[:, None]
+        prof = [(-.03, -.062), (.040, -.066), (.072, -.040), (.079, 0.), (.072, .040), (.040, .066), (-.03, .062)]
+        c.x.add(G.grid(np.stack([np.column_stack([q + nr * a, np.full(len(q), zc + z)]) for a, z in prof], 1), "Chrome"))
+        for x in (-.40, .40):
+            c.x.add(G.blob((x, fas(np.array([abs(x)]))[0] + sg * .070, zc + .025), (.048, .058, .098), "Chrome", e=2.4, n=(12, 18)))
+    if lod == 0:
+        for z in (.488, .528, .568):
+            c.rod(np.stack([np.linspace(0, .80, 25), np.full(25, z)], 1), "front", .0072, "Chrome", ng, -.018, n=8)
+        for x in np.arange(-10, 11) * .075:
+            c.box((x, 3.93 - float(sweep(np.array([abs(x)]))[0]), .528), (.0035, .012, .070), "Chrome", both=False, n=(6, 8))
+    c.rod(np.stack([np.linspace(0, .80, 25), np.full(25, .612)], 1), "front", .010, "Chrome", ng, .002, n=8)
+    for x, z in ((.590, .700), (.775, .702)):
+        y = float(c.on([(x, z)], "front")[0, 1])
+        c.x.add(P.lamp_unit((x, y + .006, z), .066, depth=.05).both())
+    c.meta["heads"] = [.68, 3.80, .70]
+    for z, r, emit in ((.845, .052, "TailLens"), (.722, .038, "TailLens")):       # two round lamps in each fin; the lower one also shows the turn
+        y = float(c.on([(.800, z)], "rear")[0, 1])
+        c.x.add(P.lamp_unit((.800, y - .004, z), r, front=False, emit=emit, depth=.05).both())
+    for z, emit in ((.722, "TurnLens"), (.845, "ReverseLens")):          # small lens in the middle of each
+        y = float(c.on([(.800, z)], "rear")[0, 1])
+        c.x.add(G.blob((.800, y - (.026 if z < .8 else .032), z), (.014, .010, .014), emit, n=(8, 12)).both())
+    c.rod(np.stack([np.linspace(0, .635, 21), np.full(21, .697)], 1), "rear", .0075, "Chrome", nt, .002, n=8)
+    c.arches(.030)
+    c.plate(.632)
+    c.exhausts([(.52, .270), (-.52, .270)], .030, out=.02)
+    c.cab, c.man = T.cabin(.36, 1.24, .53, 2.03, .850, .64, "hair", lod, sofas=[(1.24, .555), (.42, .575)])
+    c.screen(.745, 2.36, .30, .32, .350, .050, "Chrome", .0125)
+    f = [(lambda Q: T.rbox(Q, (0, .085, .935), (.60, .115, .050), .045), "Vinyl"), (lambda Q: T.rbox(Q, (0, .20, .915), (.62, .05, .035), .03), "Vinyl")]      # folded roof under its cover
+    c.x.add(T._sculpt(f, (-.70, -.10, .84), (.70, .32, 1.03), .016 if lod == 0 else .035, k=.03, refine=False))
+    c.x.add(T.mirror((.955, 2.10, .985), (.900, 2.16, .895), "Chrome", r=(.075, .035, .048), lod=lod))
+    return c.finish(wheels=T.whitewall)
+
+
+MODERN = dict(wedge=wedge, hyper=hyper, gt=gt, roadster=roadster, cruiser=cruiser)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or MODERN:

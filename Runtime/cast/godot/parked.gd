@@ -1,7 +1,8 @@
 class_name CastParked extends Node3D
 ## Cars at the kerb, in the bays the world has painted (cast.p9ca), with rt/vehicle's traffic scenes. The same bay holds the same car for hours.
 const REACH := 120.0
-const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van", "exotic_gt"]
+const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van"]
+const RARE := [["classic", 7], ["exotic_gt", 15], ["exotic_mid", 21]]      # below this many in a thousand bays: true to a rich beach town
 var fill := 0.78
 var most := 46                         # cars at once: the nearest bays win, car parks behind the houses wait
 var _p := PackedVector3Array(); var _yaw := PackedFloat32Array(); var _cells := {}
@@ -9,7 +10,7 @@ var _on := {}; var _spare := {}; var _wait := 0.0
 var _scenes := {}
 
 func _ready() -> void:
-	for k: String in KINDS: if not _scenes.has(k) and ResourceLoader.exists("res://vehicle/traffic/%s.tscn" % k): _scenes[k] = load("res://vehicle/traffic/%s.tscn" % k)
+	for k: String in KINDS + RARE.map(func(q: Array) -> String: return q[0]): if not _scenes.has(k) and ResourceLoader.exists("res://vehicle/traffic/%s.tscn" % k): _scenes[k] = load("res://vehicle/traffic/%s.tscn" % k)
 
 func open(dir: String) -> void:
 	for i: int in _on.keys(): _drop(i)
@@ -17,6 +18,11 @@ func open(dir: String) -> void:
 	if d.is_empty(): return
 	_p = CastStore.vec3(d.bay_p); _yaw = d.bay_yaw
 	for i in _p.size(): _cells.get_or_add(Vector2i(floori(_p[i].x / 64.0), floori(_p[i].z / 64.0)), []).append(i)
+
+static func look(h: int) -> String:
+	var u := (h >> 8) % 1000
+	for q: Array in RARE: if u < q[1]: return q[0]
+	return KINDS[(h >> 10) % KINDS.size()]
 
 func _drop(i: int) -> void:
 	var n: Node3D = _on[i]; n.hide(); _spare.get_or_add(n.get_meta("kind"), []).append(n); _on.erase(i)
@@ -53,7 +59,7 @@ func step(delta: float, ctx: Dictionary) -> void:
 		for q: Array in near:
 			var i: int = q[1]
 			if _on.has(i) or _on.size() >= most + 14: continue
-			var h := hash([i, int(ctx.hour / 5.0), 992]); var k: String = KINDS[(h >> 10) % KINDS.size()]
+			var h := hash([i, int(ctx.hour / 5.0), 992]); var k := look(h)
 			if not _scenes.has(k): continue
 			var free: Array = _spare.get_or_add(k, []); var n: Node3D
 			if not free.is_empty(): n = free.pop_back()

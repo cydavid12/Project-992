@@ -31,6 +31,7 @@ STYLE = dict(  # colour choices by seed, caliper/helmet accent, cabin trim, stri
     gt=dict(colours=("navy", "silver", "burgundy", "green", "graphite"), accent=(.45, .01, .01), interior=(.22, .10, .04)),
     roadster=dict(colours=("red", "sky", "yellow", "white", "silver"), accent=(.02, .02, .02), interior=(.30, .16, .07)),
     hyper=dict(colours=("graphite", "gold", "purple", "sky", "white"), accent=(.8, .22, .02), interior=(.02, .02, .022)),
+    cruiser=dict(colours=("red", "sky", "white", "green", "navy"), accent=(.55, .5, .4), interior=(.05, .04, .035)),
     classic=dict(colours=("navy", "red", "green", "white", "yellow"), accent=(.6, .6, .6), interior=(.03, .03, .03),
                  paint2=(.78, .78, .74), lampcol=(1., .62, .08)))
 _META = {}
@@ -247,7 +248,8 @@ def material(name):
     plain = dict(TrimBlack=((.012, .012, .013), .42), Gap=((.002, .002, .002), 1.), Underbody=((.008, .008, .008), .9),
                  Tyre=((.016, .016, .017), .80), Skin=((.50, .30, .22), .6), Suit=((.02, .02, .025), .85), Glove=((.015, .015, .015), .7),
                  Cap=((.03, .03, .035), .8), ExhaustInner=((.004, .004, .004), .9), Roundel=((.78, .78, .75), .35), RoundelNum=((.01, .01, .01), .4),
-                 GlassFrit=((.004, .004, .005), .06), TrimGloss=((.006, .006, .007), .10), Marker=((.10, .045, .004), .1), Hair=((.02, .014, .010), .7), Visor=((.01, .01, .012), .05))
+                 GlassFrit=((.004, .004, .005), .06), TrimGloss=((.006, .006, .007), .10), Marker=((.10, .045, .004), .1), Hair=((.02, .014, .010), .7), Visor=((.01, .01, .012), .05),
+                 Vinyl=((.52, .47, .38), .48), Vinyl2=((.22, .03, .025), .45), Whitewall=((.60, .59, .55), .7))
     metal = dict(Chrome=((.90, .90, .90), .06, 0.), Rim=((.58, .58, .60), .26, .5), RimDark=((.035, .035, .04), .32, .5),
                  Disc=((.42, .41, .40), .34, 0.), Exhaust=((.62, .55, .46), .22, 0.), LampHousing=((.42, .42, .44), .30, 0.))
     if name in ("Paint", "Paint2"):

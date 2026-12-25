@@ -227,7 +227,7 @@ class Builder:
         if turn_x is not None:
             self.m.region(lambda V, N: np.abs(V[:, 0]) - turn_x, "TurnLens", only=("TailLens",))
 
-    def plate(self, z, w=.52, h=.11):
+    def plate(self, z, w=.31, h=.155):
         y = self.ysurf(0., z, False)[0][1] - .008
         self.x.add(G.grid(np.array([[(-w / 2, y, z - h / 2), (w / 2, y, z - h / 2)], [(-w / 2, y, z + h / 2), (w / 2, y, z + h / 2)]]),
                           "Plate", N=np.tile([0., -1., 0.], (2, 2, 1)), orient=False))
@@ -346,6 +346,7 @@ def classic(lod):
     b.unit(.60, .46, .022, emit="TurnLens")
     b.unit(.62, .64, .05, front=False, emit="TailLens")
     b.unit(.49, .64, .038, front=False, emit="TurnLens")
+    b.plate(.50)
     b.exhausts([(-.24, .30), (-.12, .30), (.12, .30), (.24, .30)], .03, out=.07)
     p = b.zsurf(.50, -.42)[0]
     b.x.add(G.lathe([(p[2] - .01, .05), (p[2] + .012, .05), (p[2] + .016, .042), (p[2] + .016, 0.)], "Chrome", 24, "z").moved(t=(-.50, -.42, 0)))
@@ -354,7 +355,7 @@ def classic(lod):
     return b.finish("wire", "Chrome", dish=(.02, .03))
 
 
-DESIGNS = dict(wedge=None, gt=None, roadster=None, hyper=None, classic=classic)     # None: see supercars_modern.MODERN
+DESIGNS = dict(wedge=None, gt=None, roadster=None, hyper=None, cruiser=None, classic=classic)     # None: see supercars_modern.MODERN
 
 
 def _stamp():
