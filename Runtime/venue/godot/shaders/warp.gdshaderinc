@@ -1,6 +1,7 @@
 // Shape of one tunnel half. Pieces are built straight, level and three lanes wide; here they take the width and the slope of the road they stand on.
 // Local frame: mouth of the bore at z = 0, tunnel to -Z, join at z = -140. Same formulas in venue/link.gd (width_at, rise_at).
 instance uniform vec4 shape = vec4(6.0, 6.0, 0.0, 0.0);     // half width at the mouth, at the join; metres of rise per metre inwards; 1 = lamps on
+instance uniform vec2 clip = vec2(-1000.0, 1000.0);      // a neighbouring road keeps its side: nothing of the land around the mouth beyond these
 const float BASE = 6.0;
 const float BORE = 140.0;
 varying vec3 lpos;

@@ -49,6 +49,8 @@ func toward(near: String, sign_for := "") -> void:
 func reshape(join: float, on := 1.0) -> void:
 	join_width = join
 	for i: MeshInstance3D in _parts.values(): i.set_instance_shader_parameter("shape", Vector4(half_width, join, slope, on))
+func clip(lo: float, hi: float) -> void:
+	for k: String in ["mouth", "outer"]: _parts[k].set_instance_shader_parameter("clip", Vector2(lo, hi))
 func daylight(nits: Vector3) -> void:
 	for i: MeshInstance3D in _parts.values(): i.set_instance_shader_parameter("outside", nits)
 

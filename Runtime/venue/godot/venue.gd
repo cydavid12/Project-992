@@ -77,7 +77,7 @@ func in_passage() -> bool: return journey.x_now < INF
 func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0 and touring(): _wait = 1.0; _steer()
-	journey.frame(e, delta)
-	for p: Node in parts: p.frame(e, w, delta)
+	for p: Node in parts: p.frame(e, w, delta)       # before the tunnel takes the rain out of w
+	journey.frame(e, w, delta)
 
 func _exit_tree() -> void: journey.cancel()

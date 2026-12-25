@@ -12,10 +12,11 @@ func run() -> void:
 			for i in int(g.edge_len[e] / 4.0):
 				var p: Vector3 = g.pos(g.edge_lane0[e], i * 4.0); var d := Vector2(p.x - s.x, p.z - s.z).length()
 				if d < near: near = d; best = e; bs = i * 4.0
-		var st: Dictionary = main.director.save_state(); st.edge = best; st.s = clampf(bs - 14.0, 6.0, 1e4); main.director.load_state(st); main._rebase(main.director.ego(), true)
 		for h in o.text("hours", "13:00").split(","):
-			main._set_clock(h); main.rig.snap(); main.cam.cut(); main._frame(0.0, true)
-			for r in 60: main.venue.frame(main.director.ego(), main.weather_fixed, 0.001); await process_frame
+			main._set_clock(h); main.director.step(0.0, main._clock()); main.rig.snap()
+			var st: Dictionary = main.director.save_state(); st.edge = best; st.s = clampf(bs - 14.0, 6.0, 1e4); main.director.load_state(st); main._rebase(main.director.ego(), true); main.cam.cut(); main._frame(0.0, true)
+			var shop: Node = main.venue.part("shops"); var until := Time.get_ticks_msec() + 25000
+			while Time.get_ticks_msec() < until and not shop.shops.any(func(q: Dictionary) -> bool: return q.x == s.x and q.z == s.z and q.get("goods") != null): main.venue.frame(main.director.ego(), main.weather_fixed, 0.001); await process_frame
 			main._frame(0.05, false); var t: Transform3D = main.pose({"x": s.x, "y": s.y, "z": s.z, "yaw": s.yaw}); var eye := Camera3D.new(); eye.fov = 50; eye.near = 0.1; eye.far = 6000; root.add_child(eye)
 			eye.position = t * Vector3(o.num("side", 2.5), 1.6, o.num("far", 9.0)); eye.look_at(t * Vector3(0, 1.7, 0)); eye.current = true; RenderingServer.render_loop_enabled = true
 			for r in 12: main.rig.update(main._clock().utc, main.place.lat, main.place.lon, main.weather_fixed, 0.0); await RenderingServer.frame_post_draw

@@ -52,11 +52,18 @@ static func find_portals(g: Object, slug: String) -> Array:
 		for b: Dictionary in ins:
 			if used.has(b.e) or a.d.dot(b.d) < 0.985: continue
 			var r := Vector2(b.p0.x - a.p0.x, b.p0.z - a.p0.z); var side := Vector2(-a.d.y, a.d.x)
-			if absf(r.dot(a.d)) < 9.0 and absf(r.dot(side)) < 7.0 + 1.65 * (a.n + b.n) and absf(b.p0.y - a.p0.y) < 1.5: mate = b; used[b.e] = true; break
+			if absf(r.dot(a.d)) < 9.0 and absf(r.dot(side)) - 1.65 * (a.n + b.n - 2) < 5.2 and absf(b.p0.y - a.p0.y) < 1.5: mate = b; used[b.e] = true; break
 		out.append(_portal(slug, a, mate, g.left)); 
 	for b: Dictionary in ins:
 		if not used.has(b.e): singles.append(b)
 	for b: Dictionary in singles: out.append(_portal(slug, {}, b, g.left))
+	for p: Dictionary in out:                                # two bores side by side share the land between them
+		for q: Dictionary in out:
+			if is_same(p, q) or absf(cos(p.yaw - q.yaw)) < 0.9: continue
+			var l := local(p, q.x, q.z); if absf(l.x) > 260.0 or absf(l.y) > 45.0: continue
+			var edge: float = signf(l.y) * maxf(absf(l.y) * p.half / (p.half + q.half), minf(p.half + 0.4, absf(l.y) - q.half))
+			if l.y > 0.0: p.clip.y = minf(p.clip.y, edge)
+			else: p.clip.x = maxf(p.clip.x, edge)
 	return out
 
 static func _portal(slug: String, a: Dictionary, b: Dictionary, left: bool) -> Dictionary:
@@ -70,7 +77,7 @@ static func _portal(slug: String, a: Dictionary, b: Dictionary, left: bool) -> D
 	var y: float = m.p1.y; var rise: float = clampf((m.p1.y - m.p0.y) / Link.OPEN, -0.07, 0.07)
 	if not b.is_empty() and not a.is_empty(): y = (a.p1.y + b.p1.y) * 0.5; rise = clampf((y - (a.p0.y + b.p0.y) * 0.5) / Link.OPEN, -0.07, 0.07)
 	return {"slug": slug, "x": m.p1.x + side.x * c, "y": y, "z": m.p1.z + side.y * c, "yaw": atan2(-d.x, -d.y), "rise": rise, "half": n * w * 0.5 + 1.05,
-		"lanes": Vector3(nb, na, w) if left else Vector3(na, nb, w), "out": -1 if a.is_empty() else a.e, "in": -1 if b.is_empty() else b.e, "node": null}
+		"lanes": Vector3(nb, na, w) if left else Vector3(na, nb, w), "out": -1 if a.is_empty() else a.e, "in": -1 if b.is_empty() else b.e, "node": null, "clip": Vector2(-1000.0, 1000.0)}
 
 ## Metres inside the mouth, metres to the right of the axis (looking in).
 static func local(p: Dictionary, x: float, z: float) -> Vector2:
@@ -80,7 +87,7 @@ static func world(p: Dictionary, q: Vector2) -> Vector2:
 	var s := sin(p.yaw); var c := cos(p.yaw); return Vector2(p.x - s * q.x + c * q.y, p.z - c * q.x - s * q.y)
 
 func _build(p: Dictionary) -> Node3D:
-	var k: Node3D = Link.new(); add_child(k); k.setup(p.slug, p.half, p.rise, p.lanes, YELLOW.has(p.slug)); k.name = "tunnel_%s_%d_%d" % [p.slug, p.out, p.in]
+	var k: Node3D = Link.new(); add_child(k); k.setup(p.slug, p.half, p.rise, p.lanes, YELLOW.has(p.slug)); k.clip(p.clip.x, p.clip.y); k.name = "tunnel_%s_%d_%d" % [p.slug, p.out, p.in]
 	for i: Node in k.get_children(): (i as MeshInstance3D).layers = LAYER | 1; (i as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	return k
 
@@ -230,6 +237,7 @@ func _load_next() -> void:
 		var good: Array = next.portals.filter(func(p: Dictionary) -> bool: return p.in >= 0)
 		var deep := func(p: Dictionary) -> int: var q := world(p, Vector2(-Link.OPEN - 60.0, 0)); return next.source.depth(q.x, q.y)      # built ground before the mouth
 		good = good.filter(func(p: Dictionary) -> bool: return deep.call(p) > 0)
+		if main.opt.has("arrive"): good = good.filter(func(p: Dictionary) -> bool: return next.director.core.graph.names[next.director.core.graph.edge_name[p.in]] == main.opt.text("arrive"))
 		if good.is_empty(): log_line.append("%s has no tunnel mouth on built ground" % next.slug); next.dead = true; return
 		next.portal = good[hash([int(main.civil_unix() / 8640.0), main.opt.num("seed", 992)]) % good.size()]
 		var t := Streamer.new(); t.radius = minf(main.tiles.radius, 1000.0); t.budget_mb = main.tiles.budget_mb * 0.6; t.max_jobs = 2; t.start(next.source); next.tiles = t
@@ -302,7 +310,7 @@ func _joined() -> Transform3D:
 	if act.crossed: return act.nb.transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, Link.rise(act.b.rise, BORE), -BORE))
 	return act.na.transform * Transform3D(Basis(), Vector3(0, Link.rise(act.a.rise, BORE), -BORE))
 
-func frame(e: Dictionary, delta: float) -> void:
+func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	_dt = delta
 	if main.director == null: return
 	if _of != main.director: _list()
@@ -323,17 +331,17 @@ func frame(e: Dictionary, delta: float) -> void:
 	if act.get("na") != null: act.na.daylight(act.get("sky_a", sky) if act.crossed else sky)
 	if not act.is_empty() and not act.crossed: act.sky_a = sky
 	if act.has("b") and not act.b.is_empty() or act.is_empty() or act.crossed: _follow(delta)
-	_light(e, delta, sky)
+	_light(w, delta, sky)
 	for i in 2:
 		if not _arriving.is_empty(): var q: Array = _arriving.pop_front(); if is_instance_valid(q[1]): main.tiles.add_child(q[1])
 		if not _leaving_tiles.is_empty(): var n: Variant = _leaving_tiles.pop_front(); if is_instance_valid(n): n.queue_free()
 	_load_next()
 
-func _light(e: Dictionary, delta: float, sky: Vector3) -> void:
+func _light(w: Dictionary, delta: float, sky: Vector3) -> void:
 	var rig: Node = main.rig; var k := smoothstep(-6.0, 30.0, inside); rig.enclosed = k
 	if k > 0.0:                                                          # no daylight haze between the car and a tunnel wall
-		for n: String in ["esun", "esky"]: var c: Color = rig.air.get(n); var s := (1.0 - k) * (1.0 - k); rig.air.set(n, Color(c.r * s, c.g * s, c.b * s, c.a))
-	main.fall.visible = inside < 1.0
+		var c: Color = rig.air.esky; c.a *= (1.0 - k) * (1.0 - k); rig.air.esky = c
+		for n: String in ["rain", "snowfall"]: if w.has(n): w[n] = w[n] * (1.0 - smoothstep(-1.0, 4.0, inside))       # nor rain under the roof
 	_probe.visible = inside > -12.0
 	var lamps := []
 	if not act.is_empty() and inside > -30.0:

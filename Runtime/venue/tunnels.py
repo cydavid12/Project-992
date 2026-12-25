@@ -156,8 +156,10 @@ def skirt(k):
     fall = np.maximum(line[:, 2], 0) + 2.5; K = np.linspace(0, 1, 9)
     P = np.stack([np.concatenate([line[:, :2] + d * (x * (6 + fall * 1.8))[:, None], (line[:, 2] - fall * tt.smooth(x))[:, None]], 1) for x in K], 1)
     A = np.cumsum(np.linalg.norm(np.diff(P, axis=1, prepend=P[:, :1]), axis=2), 1); along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    keep = (np.abs(P[:-1, :-1, 0]) > max(el, er) + 2.6) | (P[:-1, :-1, 2] > k.top + 1.4)      # never across the bore behind the mouth
+    keep &= np.abs(P[1:, 1:, 0]) > max(el, er) + 2.6
     for fl in (True, False):
-        m.grid(P if fl else P - [0, 0, .03], np.stack(np.broadcast_arrays(A, along[:, None]), -1), k.P["top"], dict(hgt=np.full(A.shape, 3.0)), flip=fl)
+        m.grid(P if fl else P - [0, 0, .03], np.stack(np.broadcast_arrays(A, along[:, None]), -1), k.P["top"], dict(hgt=np.full(A.shape, 3.0)), mask=keep, flip=fl)
     return m.merged()
 
 
