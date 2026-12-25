@@ -24,6 +24,9 @@ var elapsed := 0.0
 var _traffic := {}
 var _kinds := {}
 var _spare := {}
+var _parked := []             # cars at the kerb, asked for once a second
+var _parked_age := 0.0
+var signals := StreetSignals.new()
 var _label: Label
 var fall := Fall.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
@@ -63,6 +66,7 @@ func _ready() -> void:
 		if not opt.has("preset"): set_quality(helper.settings.values.preset)
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
+	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
@@ -155,6 +159,7 @@ func open_world(s: String) -> void:
 func _start_inside(src: WorldSource) -> void:
 	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z)
 	if opt.has("at"): var q := opt.text("at").split(","); at = Vector2(float(q[0]), float(q[1]))
+	elif FileAccess.file_exists("res://director/paths/%s.json" % slug) and src.depth(at.x, at.y) > 0: return      # the director starts on its set path
 	elif src.depth(at.x, at.y) >= 2: return
 	else: at = src.middle()
 	var best := -1; var best_s := 9.0; var near := 1e9
@@ -205,6 +210,7 @@ func _frame(delta: float, eager: bool) -> void:
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	signals.update(director, origin, get_tree(), delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
@@ -238,9 +244,11 @@ func _traffic_car(kind: String, id: int) -> Node3D:
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
-	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
+	_parked_age += delta
+	if director.has_method("parked") and (_parked_age > 1.0 or delta <= 0.0): _parked_age = 0.0; _parked = director.parked(220.0)
+	for t: Dictionary in director.traffic() + _parked if not opt.has("no-traffic") else []:
 		seen[t.id] = true
-		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
+		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, hash(t.id))
 		if venue and venue.is_inside_tree(): venue.settle(t)
 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
 		if c.has_method("drive"): c.drive(t, delta)
