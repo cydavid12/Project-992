@@ -33,6 +33,7 @@ var ev_target := 15.0
 var ev_bias := 0.0                   ## stops, plus = brighter picture
 var day_lift := 0.7                  ## stops, by day only
 var night_lift := 1.2                ## stops, after dusk
+var vis := 30000.0                   ## visibility now, metres
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
 var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
@@ -48,6 +49,7 @@ var moon := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
 var air := P992AirEffect.new()
 var lens := P992LensEffect.new()
+var overlay := CanvasLayer.new()     ## vignette and grain; hide for measurements
 var finish := ShaderMaterial.new()
 var world_env := WorldEnvironment.new()
 
@@ -155,7 +157,7 @@ func _ready() -> void:
 		add_child(l)
 	sun.light_angular_distance = 0.53
 	moon.light_angular_distance = 0.52
-	var layer := CanvasLayer.new()
+	var layer := overlay
 	layer.layer = -1
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -233,7 +235,8 @@ func _update(dt: float) -> void:
 	var pos := cam.global_position if cam else Vector3.ZERO
 	var height := pos.y + altitude_offset
 	var month: int = date.month - 1
-	var vis := minf(place.vis[month], w.vis_km) * 1000.0
+	# The monthly table is an average; a dry clear day sees much farther.
+	vis = minf(place.vis[month] * (1.0 + 1.2 * w.direct * (1.0 - w.rain)), w.vis_km) * 1000.0
 	var a := _aerosol(vis, w.dust)
 	var fog := maxf(0.0, 3.912 / vis - a.ext - AIR_G)
 	var alt := rad_to_deg(state.sun_alt)
@@ -270,7 +273,7 @@ func _update(dt: float) -> void:
 	var ms: Vector3 = a.sca
 	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
 		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
-		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city, 0.0, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
+		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.5, 0.0, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, 0, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
 	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
@@ -304,7 +307,8 @@ func _update(dt: float) -> void:
 	_set_light(moon, md, tm * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
 	sun_klux = esun * shade
 	var esky_lum := clear * lerpf(1.0, w.trans, closed)
-	sky_klux = tone * maxf(esky_lum - esun.dot(LUMA) * maxf(sd.y, 0.0) * lerpf(1.0, 0.0, closed), 0.12 * esky_lum) + Vector3.ONE * (city + tm.dot(LUMA) * moon_top * 0.2) * 2.0
+	var sky_tone := Vector3(0.94, 1.0, 1.22).lerp(tone, closed)   # open sky as integrated from the table; under a deck the light of the deck
+	sky_klux = sky_tone / sky_tone.dot(LUMA) * maxf(esky_lum - esun.dot(LUMA) * maxf(sd.y, 0.0) * lerpf(1.0, 0.0, closed), 0.12 * esky_lum) + Vector3.ONE * (city + tm.dot(LUMA) * moon_top * 0.2) * 2.0
 
 	# Exposure: light on level ground and on upright things facing the sun, and never below what street lamps give at night.
 	var level := (sky_klux.dot(LUMA) + sun_klux.dot(LUMA) * maxf(sd.y, 0.0)) * 1000.0
@@ -324,7 +328,7 @@ func _update(dt: float) -> void:
 	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
 	var total := sky_klux + sun_klux * maxf(sd.y, 0.15)
 	total /= maxf(total.dot(LUMA), 1e-9)
-	var auto_k := 0.85 * smoothstep(2.0, 25.0, alt) + 0.3 * (1.0 - smoothstep(2.0, 25.0, alt))
+	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.3 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
