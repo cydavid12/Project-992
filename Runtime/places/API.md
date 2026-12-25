@@ -20,3 +20,7 @@
 - A 2560x1440 picture needs swap space on a 16 GB machine.
 
 **Not checked:** sign names against a company register; most of the corner house; tile budgets (many of the 28 tiles are over).
+
+**State, 25 December 08:20 UTC (paused by the coordinator):** `Handoff/renders/runtime/tokyo_shinjuku_2000_rain_2560.jpg` (real app, 2560x1440, ultra, scale 1, 48 frames, 27 minutes on the software rasteriser). Command: `play.sh 2560x1440 -- --world=tokyo --at=-307,-101 --time=2026-11-14T20:00 --weather=rain --preset=ultra --scale=1 --frames=48 --step=0.02 --shot=...`
+**Next, worst first:** white signs still burn out; windows and curtains are flat beige panes, ground-floor glass shows blank panels instead of rooms; the same fascia stands twice on one front; hardly any traffic; people wear summer clothes in November; bus shelter poster in Latin letters; fence modules have one leg. Then on along the path, then Dubai.
+**Shared fixes made here:** `people.gdshader` wrote SSS_STRENGTH (0), which made the engine blur signs, windows and plate over the whole picture; `light_rig.gd` see above.
