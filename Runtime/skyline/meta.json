@@ -1,13 +1,13 @@
 {
  "buildings": 600,
- "triangles": 28245,
+ "triangles": 37790,
  "sectors": 4,
  "draws": 4,
  "texture_reads": 2,
  "passes_added": 0,
- "gpu_bytes": 8958980,
- "pack_bytes": 3395024,
- "png_bytes": 623455,
+ "gpu_bytes": 10161344,
+ "pack_bytes": 4597388,
+ "png_bytes": 617296,
  "scanned": 216,
  "landmarks": 6,
  "tile": [

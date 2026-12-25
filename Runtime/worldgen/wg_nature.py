@@ -46,6 +46,22 @@ def view_strips(G):
     return shapely.union_all(out)
 
 
+def lanes(slug):
+    """Mark of the roads the plants were placed for (they already give way to the set path; wg_clear.py looks at the path itself)."""
+    import hashlib
+    import wg_state
+    G, _ = wg_state.load(slug)
+    h = hashlib.md5(shapely.to_wkb(shapely.set_precision(G.car, .05).normalize()))
+    return h.hexdigest()
+
+
+def fresh(slug):
+    f = C.out(slug, "plants.for")
+    if not (os.path.exists(f) and os.path.exists(C.out(slug, "plants.json")) and open(f).read() == lanes(slug)):
+        print("plants: the roads have changed, they are placed again")
+        sys.exit(1)
+
+
 def place(slug):
     import wg_state
     raw = C.out(slug, "nature_raw", "x")[:-2]
@@ -152,6 +168,7 @@ def place(slug):
     print("added:", palms, "palms in medians (%d places left as scanned)," % known, len(new) - palms, "sea grape beside the causeways")
     R += new
     json.dump(R, open(C.out(slug, "plants.json"), "w"))
+    open(C.out(slug, "plants.for"), "w").write(lanes(slug))
     return R
 
 
@@ -203,4 +220,4 @@ def write(slug):
 
 if __name__ == "__main__":
     for step in sys.argv[2:] or ["place", "write"]:
-        {"place": place, "write": write}[step](sys.argv[1])
+        {"place": place, "write": write, "fresh": fresh}[step](sys.argv[1])

@@ -59,7 +59,7 @@ func _init() -> void:
 		sky.visible = false
 		await _warm(rig, sky, 2)
 		await _save(out.path_join("%s-%s-before.jpg" % [job[0], job[1]]))
-		print("shot", job[0], job[1], "lamp", snappedf(rig.lamp_level, 0.01), "sun_y", snappedf(rig.state.sun_dir.y, 0.001))
+		print("shot", job[0], job[1], "lamp", snappedf(rig.lamp_level, 0.01), "sun_y", snappedf(rig.state.sun_dir.y, 0.001), "ev", snappedf(rig.ev, 0.01))
 	quit()
 
 func _warm(rig: P992Light, sky: Node3D, n: int) -> void:
@@ -67,6 +67,7 @@ func _warm(rig: P992Light, sky: Node3D, n: int) -> void:
 		var home := 0.22 if rig.hour < 17.0 else 0.62
 		var office := 0.35 if rig.hour < 17.0 else (0.28 if rig.hour > 19.0 else 0.58)
 		RenderingServer.global_shader_parameter_set("p992_night", rig.lamp_level)
+		RenderingServer.global_shader_parameter_set("p992_time", 4.0 + float(i) * 0.05)
 		RenderingServer.global_shader_parameter_set("p992_lit_home", home)
 		RenderingServer.global_shader_parameter_set("p992_lit_office", office)
 		# state is filled by the rig's own frame, so the first pass may not have a sun yet

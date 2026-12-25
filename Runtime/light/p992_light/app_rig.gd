@@ -92,7 +92,7 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	rs.global_shader_parameter_set("p992_lit_shop", 1.0 if h > 8.0 and h < city.shop_close or h + 24.0 < city.shop_close else 0.12)
 	# The app's presets switch SDFGI on; it is replaced by the street probes. Fog in the volume is only for beams in thick air.
 	env.sdfgi_enabled = false
-	env.ssao_radius = 5.0; env.ssao_intensity = 2.6
+	P992Presets.ssao(env)   # every frame, or the wide radius would come back; same numbers as presets.gd
 	var murk: float = 3.912 / (weather.vis_km * 1000.0)
 	env.volumetric_fog_enabled = murk > 0.0008
 	env.volumetric_fog_density = murk * 0.3

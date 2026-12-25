@@ -5,6 +5,7 @@ global uniform float p992_lit_home;
 global uniform float p992_lit_office;
 global uniform float p992_lit_shop;
 global uniform float p992_time;
+global uniform float p992_once;      // 1: nothing is worked out whose share is exactly 0 (same picture); 0: always, to measure the difference
 global uniform vec2 p992_wind;
 global uniform vec3 p992_origin;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;

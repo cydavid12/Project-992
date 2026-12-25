@@ -1,0 +1,16 @@
+You improve the road and pavement surfaces of a Godot 4.8 real-time city (Forward+, runs on an Apple M5 with 16 GB; target 30 frames per second, so GPU time is precious). Work only inside this folder. No git commands, no pushing, no paid services, never print or read credentials.
+
+THE OWNER SAYS: "everything is very pixelated ... I should be able to see the asphalt depths and the texture and shadows in every sidewalk". Today asphalt and pavements have relief by normals only and look flat, like clay.
+
+READ FIRST: Runtime/LOOK.md, Runtime/streets/API.md, Runtime/streets/HANDOVER.md, Runtime/streets/godot/streets/road.gdshaderinc, pave.gdshader, pave_wg.gdshader, paint_wg.gdshader, Runtime/streets/shot.sh, prepare.sh, godot/bench.gd, test_shaders.gd.
+
+DO, in this order:
+1. Make the test bench work here (prepare.sh; there is no `gdr`: make a small wrapper script in this folder that runs `xvfb-run -a -s "-screen 0 2560x1440x24" godot "$@"` on the software Vulkan renderer, and put it on PATH). Take BEFORE pictures at 1920x1080: driver's chase view (camera about 2.2 m high, looking along the road) by low sun, at noon, and at night under street lamps, plus one close pavement and kerb view.
+2. Real depth for asphalt within about 15 m of the camera: parallax occlusion from the height data the scans already carry (stones, cracks, patch edges, joints, manhole rims), with self-shade toward the sun or strongest lamp, faded out smoothly by distance and by pixel size so nothing swims, shimmers or steps. Few steps, adaptive, early out; a uniform to switch it off completely at compile cost near zero (`#ifdef` or a const-like uniform branch).
+3. The same for pavements: slab joints and kerb edge read as real depth, dirt and dark moisture in the joints, worn slab edges.
+4. Keep road paint attached to the stones (paint lies on the raised parts, is missing in the cracks). Keep the wet-weather look working (water fills the low parts first).
+5. Contact darkness helper only if cheap. Do not change colours the calibration set unless you show why.
+
+RULES: compact shader style of the existing files, comments say why. Do not break the uniforms or the UV meaning other files use. All shader tests in test_shaders.gd must pass; never weaken a test. Judge by looking at your own pictures at full size, compare with real photographs in cache/reference if present. No blur, no noise that looks like sand everywhere: real asphalt in Miami is worn, pale, with visible stone.
+
+HAND IN: AFTER pictures with identical camera and light, side-by-side sheets as JPG under 1.5 MB each in Handoff/renders/streets/depth_*.jpg, texture reads per pixel before and after at near and far, the test output, and Runtime/streets/DEPTH.md (max 40 lines: what changed, how to switch off, what still looks wrong). Be honest: say what you did not check. Finish with a short summary.
