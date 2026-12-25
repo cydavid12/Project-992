@@ -9,6 +9,7 @@ import os
 import sys
 
 import numpy as np
+import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                     # noqa: E402
@@ -108,18 +109,23 @@ def profile(way, L, urban, dual, room):
     return {"lanes": lanes, "ul": -tot / 2 - pl - sl, "ur": tot / 2 + pr + sr, "pl": pl, "pr": pr, "w": w, "n": n}
 
 
-def bed_of(P):
+def bed_of(P, clip=None):
     """Surveyed carriageway of a place (place.json: extra.roadbed), or None."""
     r = (getattr(P, "extra", None) or {}).get("roadbed")
-    return unary_union([Polygon(q[0], [h for h in q[1:] if len(h) > 3]).buffer(.01) for q in r]) if r else None
+    if not r:
+        return None
+    g = [Polygon(q[0], [h for h in q[1:] if len(h) > 3]) for q in r]
+    g = unary_union([(q.intersection(clip) if clip is not None else q).buffer(.01) for q in g if clip is None or q.intersects(clip)])
+    shapely.prepare(g)
+    return g
 
 
 def fit(l, bed):
     """Edges of a link from the surveyed kerb line; lanes centred between them, the spare width is parking. Returns False where the survey has no road."""
-    B = bed.intersection(LineString(l.p).buffer(24)).boundary
     mid = l.p[1:-1] if len(l.p) > 3 else l.p
-    if B.is_empty or np.mean([bed.contains(Point(q)) for q in mid]) < .7:
+    if shapely.contains_xy(bed, mid[:, 0], mid[:, 1]).mean() < .7:
         return False
+    B = bed.intersection(LineString(l.p).buffer(24)).boundary
     e = np.full((2, len(l.s)), np.nan)
     for i, (q, r) in enumerate(zip(l.p, l.r)):
         for k, sg in ((0, -1), (1, 1)):
@@ -163,7 +169,7 @@ def build(slug):
     X = box(*D["detail_box"])
     urb = Polygon(D["urban"]) if "urban" in D else X
     roads = {r["id"]: r for r in P.roads if (r["kind"] in MAIN or r["kind"] == "service") and not r["tunnel"] and LineString(r["xy"]).intersects(X)}
-    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3]
+    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3 and (b.get("min_height") or 0) < 3]      # raised parts leave the ground whole
     btree = STRtree(blds)
     key = lambda p: (round(p[0], 1), round(p[1], 1))
     deg, use = {}, {}
@@ -253,7 +259,7 @@ def build(slug):
                     s = LineString(o.p).project(Point(l.at(l.length / 2)))
                     if o.heading(s) @ l.heading(l.length / 2) < -.8:
                         l.dual = True
-    bed = bed_of(P)
+    bed = bed_of(P, X.buffer(400))
     for l in links:
         if l.bridge or l.kind == "service":
             room = None

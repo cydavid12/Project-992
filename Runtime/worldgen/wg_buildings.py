@@ -120,6 +120,9 @@ class City:
         P = ground.P
         seed = self.D["seed"]
         raw = [b for b in P.buildings if len(b["rings"][0]) > 3]
+        if "skyline" in self.D:                                      # [metres from the detail box, height]: farther away only what rises above the roofs is kept
+            q, x = self.D["skyline"], self.D["detail_box"]
+            raw = [b for b in raw if b["height"] >= q[1] or max(x[0] - b["rings"][0][0][0], b["rings"][0][0][0] - x[2], x[1] - b["rings"][0][0][1], b["rings"][0][0][1] - x[3]) < q[0]]
         parts = {}
         for b in raw:
             if b.get("part_of"):
@@ -291,9 +294,13 @@ class City:
         if h.z_min:
             h.gh, h.n = 0.0, max(1, int(round((h.H - h.z_min) / q["fh"])))
             h.fh = (h.H - h.z_min) / h.n
+            low = h.H - h.z_min < 2.3                             # a ledge or a roof edge, not a storey: no windows
+            rise = h.H - h.z_min
+            if low:
+                h.n = 0
             h.base += h.z_min
             h.foot = h.base
-            h.roof_z = h.base + h.n * h.fh
+            h.roof_z = h.base + rise
         if o and hasattr(o, "finish"):
             o.finish(self, h)
 
@@ -310,6 +317,8 @@ class City:
             w.hide = 0.0
             probes = [w.a + w.t * w.L * f + w.n * d for f in (.12, .5, .88) for d in (.12, 1.3)]
             for o in near:
+                if o.z_min > h.z_min + 2:                         # it hangs over this wall, it does not stand against it
+                    continue
                 hits = sum(o.poly.contains(Point(p)) for p in probes)
                 if hits >= 3:
                     w.hide = max(w.hide, o.roof_z - h.base)
@@ -317,7 +326,7 @@ class City:
             m = w.a + w.t * w.L / 2
             w.front = w.shop = False
             if h.near and w.hide <= 0 and w.L > 3:
-                ray = LineString([m + w.n * .3, m + w.n * 24])
+                ray = LineString([m + w.n * .3, m + w.n * self.D.get("front_reach", 24)])
                 k = self.stree.query(ray, predicate="intersects")
                 if len(k):
                     s = min(self.streets[i].intersection(ray).distance(Point(m)) for i in k)
@@ -412,7 +421,10 @@ class City:
                 m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, 0, 0), uv2=(top, 0))
         limit = self.D.get("real_openings_to", 1e9)               # tall cities: real openings only near the street, the shader's windows above
         v, e = lo, None
-        for f, a, b, n, cw, hw, kind, v0, fh in rows:
+        i = -1
+        while i + 1 < len(rows):
+            i += 1
+            f, a, b, n, cw, hw, kind, v0, fh = rows[i]
             if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front):  # flat: the shader draws the windows on the same grid
                 if e is not None:
                     wallq(e[:-1], e[1:], v, max(v0, v))
@@ -425,9 +437,15 @@ class City:
                 wallq(0, u0, s0, v0 + fh)
                 wallq(u1, L, s0, v0 + fh)
                 t0 = (s0 - v0) / fh
-                m.quads(h.st.get("far", "facade"), w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
+                k = 1
+                while limit < 1e9 and i + 1 < len(rows) and rows[i + 1][3] == n and rows[i + 1][6] == kind and abs(rows[i + 1][8] - fh) < 1e-6 and abs(rows[i + 1][1] - rows[i + 1][7] - a + v0) < 1e-6:
+                    i, k = i + 1, k + 1                           # equal floors in one piece: the shader counts them
+                if k > 1:
+                    wallq(0, u0, v0 + fh, v0 + k * fh)
+                    wallq(u1, L, v0 + fh, v0 + k * fh)
+                m.quads(h.st.get("far", "facade"), w.rect(u0, u1, s0, v0 + k * fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + k], [0, f + k]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
                         c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
-                v = v0 + fh
+                v = v0 + k * fh
             else:
                 a = max(a, lo)
                 c = w.off + cw * (np.arange(n) + .5)
