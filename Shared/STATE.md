@@ -348,3 +348,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - NYC open data: the answer was not explicit; stays on hold.
 - New world tracks: rt/streets (roads and street furniture), rt/nature (vegetation, ground, rock), rt/light (atmosphere, light, reflections in Godot). rt/vehicle: export and rig, then small improvements only.
 - 02:05 UTC, user: live but 'not totally endless': finite, well-built corridor networks per place (30-75 min of real roads), variation inside them.
+
+## 02:10 UTC USER DECISIONS
+- City open data (NYC Open Data and other official city data): approved for everything. Manhattan data copied from loc/new-york3 to Runtime/data/new-york/ (its scene.py is unfinished film work and is not merged).
+- Use free 3D scan libraries for the visuals: new track rt/scans.
