@@ -1,4 +1,4 @@
-"""Proves wg_check.py: plants one fault of every kind in a copy of a built tile and expects it to be reported. python3 Runtime/worldgen/test_check.py miami 11,-2"""
+"""Proves wg_check.py: plants one fault of every kind in a copy of a built tile and expects it to be reported. python3 Runtime/worldgen/test_check.py miami 11,-2 (one with a flyover, -15,1, for the low deck)"""
 import json
 import os
 import shutil
@@ -20,7 +20,7 @@ name = f"tile_{i}_{j}_lod0"
 
 
 def run():
-    subprocess.run([sys.executable, os.path.join(C.HERE, "wg_check.py"), slug, "--only", f"{i},{j},{i},{j}"], env={**os.environ, "P992_WORLDGEN": tmp}, capture_output=True, text=True)
+    subprocess.run([sys.executable, os.path.join(C.HERE, "wg_check.py"), slug, f"--only={i},{j},{i},{j}"], env={**os.environ, "P992_WORLDGEN": tmp}, capture_output=True, text=True)
     return json.load(open(os.path.join(tmp, slug, "validation.json")))["counts"]
 
 

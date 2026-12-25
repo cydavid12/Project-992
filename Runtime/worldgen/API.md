@@ -24,7 +24,7 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
   Upper volumes of a house with setbacks are entries of their own, id `<house>#1`, with `part_of`.
 - `network.json`: links with height, lanes (`u` right of the line, `dir`), junctions with outline, arms, signal or stop.
 
-**Laser heights:** `districts/<slug>_measured.json` (bridges by OSM way, raised approaches "ramps", causeway "walls") and `Runtime/data/lidar/roofs_<slug>.json.gz`; a place without these files is built as before. Decks over roads keep 4.95 m to their underside: thinner girders first, then a longer hump (`Ground.lift`).
+**Laser heights:** `districts/<slug>_measured.json` (bridges by OSM way, raised approaches "ramps", causeway "walls") and `Runtime/data/lidar/roofs_<slug>.json.gz`; a place without these files is built as before. Decks over roads keep 5.05 m (checked: 4.9 m) to their underside: thinner girders first, then a longer hump (`Ground.lift`).
 
 **Scenery tiles:** far tiles without roads or ground carry `"scenery": true` in `world.json`. The app must not start the car on them.
 

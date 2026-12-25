@@ -167,9 +167,9 @@ def main():
                     x, y, z = X[k], Y[k], Z[k]
                     d = (y[:, 1] - y[:, 2]) * (x[:, 0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (y[:, 0] - y[:, 2])
                     d = np.where(np.abs(d) < 1e-9, 1e-9, d)
-                    bary = ((y[:, 1] - y[:, 2]) * (p[0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (p[1] - y[:, 2])) / d
-                    b = ((y[:, 2] - y[:, 0]) * (p[0] - x[:, 2]) + (x[:, 0] - x[:, 2]) * (p[1] - y[:, 2])) / d
-                    h = (bary * z[:, 0] + b * z[:, 1] + (1 - bary - b) * z[:, 2])[(bary > -1e-6) & (b > -1e-6) & (bary + b < 1 + 1e-6)] - zr
+                    wa = ((y[:, 1] - y[:, 2]) * (p[0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (p[1] - y[:, 2])) / d
+                    wb = ((y[:, 2] - y[:, 0]) * (p[0] - x[:, 2]) + (x[:, 0] - x[:, 2]) * (p[1] - y[:, 2])) / d
+                    h = (wa * z[:, 0] + wb * z[:, 1] + (1 - wa - wb) * z[:, 2])[(wa > -1e-6) & (wb > -1e-6) & (wa + wb < 1 + 1e-6)] - zr
                     h = h[h > .3]
                     if len(h):
                         tested += 1
@@ -186,6 +186,8 @@ def main():
             q = A[(A[:, 0] >= B2[0, 0]) & (A[:, 0] <= B2[-1, 0])]
             d = np.abs(np.interp(q[:, 0], B2[:, 0], B2[:, 1]) - q[:, 1])
             near = np.min(np.abs(q[:, :1] - B2[None, :, 0]), 1) < .02 if len(q) else np.zeros(0, bool)
+            w = np.c_[np.full(len(q), k[1] * T), -q[:, 0]] if k[0] == "x" else np.c_[q[:, 0], np.full(len(q), -k[1] * T)]
+            near &= ~shapely.contains_xy(G.low.buffer(.1), w[:, 0], w[:, 1])      # lowered ground under a deck
             pts += int(near.sum())
             if near.any() and d[near].max() > .01:
                 fault("step at a tile border", f"{k} {mat}", f"{d[near].max():.3f} m")
