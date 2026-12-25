@@ -6,10 +6,12 @@ G,K=wg_state.load('miami')
 L=np.array(json.load(open('Runtime/director/paths/miami.json'))['line']); xy=np.c_[L[:,0],-L[:,2]]
 br=STRtree([l.poly for l in G.bridges]); z=[]
 on=[]
-for p in xy:
-    q=br.query(Point(p),predicate='within')
-    if len(q): l=G.bridges[q[0]]; z.append(float(np.interp(LineString(l.p).project(Point(p)),l.s,l.z))); on.append(l)
-    else: z.append(float(G.H(p))); on.append(None)
+prev=None
+for p in xy:                                              # of the ground and all decks here, the one that continues the drive: not the flyover above it
+    c=[(float(G.H(p)),None)]+[(float(np.interp(LineString(G.bridges[i].p).project(Point(p)),G.bridges[i].s,G.bridges[i].z)),G.bridges[i]) for i in br.query(Point(p),predicate='within')]
+    if prev is None: prev=c[0][0]
+    d=[q for q in c if q[1] is not None and abs(q[0]-prev)<1.2] or [min(c,key=lambda q:abs(q[0]-prev))]
+    q=min(d,key=lambda q:abs(q[0]-prev)); z.append(q[0]); on.append(q[1]); prev=q[0]
 z=np.array(z); s=np.arange(len(z))*5; g=np.array([(z[min(i+4,len(z)-1)]-z[max(i-4,0)])/40 for i in range(len(z))])
 raw=geo._sample(G.P.terrain[0],xy)
 i=0

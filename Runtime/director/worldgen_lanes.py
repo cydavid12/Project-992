@@ -8,16 +8,17 @@ class Built:
     def __init__(self, slug):
         from scipy.spatial import cKDTree
         self.ok = os.path.exists(f := os.path.join(ROOT, "cache", "worldgen", slug, "network.json"))
+        self.file = f
         if not self.ok: return
-        P, H, Z, B, N = [], [], [], [], []; self.ways = []; self.sec = []
+        P, H, Z, S, B, N = [], [], [], [], [], []; self.ways = []; self.sec = []
         for l in json.load(open(f))["links"]:
             if l["kind"] == "service": continue
-            self.ways.append({int(str(w).lstrip("w")) for w in l["osm"]}); q = np.array(l["xyz"]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]; t = np.linspace(0, s[-1], max(int(s[-1] / 2), 1) + 1); p = np.stack([np.interp(t, s, q[:, k]) for k in range(3)], -1); h = np.gradient(p[:, :2], axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]
+            self.ways.append({int(str(w).lstrip("w")) for w in l["osm"]}); q = np.array(l["xyz"]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]; t = np.linspace(0, s[-1], max(int(s[-1] / 2), 1) + 1); p = np.stack([np.interp(t, s, q[:, k]) for k in range(3)], -1); sl = np.gradient(p[:, 2], t) if len(t) > 1 and s[-1] > 0.1 else np.zeros(len(t)); h = np.gradient(p[:, :2], axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]
             for w in (1, -1):                                 # one cross-section per direction of travel, lanes from the kerb inwards
                 for i, x in enumerate(t):
                     u = sorted({r["u"] * w for r in l["lanes"] if r["dir"] in (w, 0) and r["s0"] - .2 <= x * l["length"] / max(s[-1], 1e-6) <= r["s1"] + .2}, reverse=True)
-                    if u: N.append(len(self.ways) - 1); B.append(bool(l.get("bridge"))); P.append(p[i, :2]); H.append(h[i] * w); Z.append(p[i, 2]); self.sec.append(u)
-        self.P, self.H, self.Z = np.array(P), np.array(H), np.array(Z); self.B = np.array(B); self.N = np.array(N); self.T = cKDTree(self.P)
+                    if u: N.append(len(self.ways) - 1); B.append(bool(l.get("bridge"))); P.append(p[i, :2]); H.append(h[i] * w); Z.append(p[i, 2]); S.append(sl[i] * w); self.sec.append(u)
+        self.P, self.H, self.Z = np.array(P), np.array(H), np.array(Z); self.S = np.array(S); self.B = np.array(B); self.N = np.array(N); self.T = cKDTree(self.P)
 
     def snap(self, lanes, left=False):
         """Moves the lanes of one road sideways onto the built ones. Returns (lanes, share of the length that was matched)."""
@@ -46,8 +47,12 @@ class Built:
             c = np.array(c, int)
             if len(c): c = c[np.abs(self.H[c] @ h[i]) > 0.9]
             if len(c): same = np.array([bool(ways & self.ways[n]) for n in self.N[c]]); c = c[same] if same.any() else c if np.ptp(self.Z[c]) < 1.0 else c[self.B[c] == bridge]      # its own street first; then the only one there; else the one on the same level
-            if len(c): out[i] = self.Z[c[np.argmin(np.hypot(*(self.P[c] - xy[i]).T))]]
+            if len(c): out[i] = self.at(c[np.argmin(np.hypot(*(self.P[c] - xy[i]).T))], xy[i])
         return out
+
+    def at(self, c, xy):
+        """Height of the built road at cross-section(s) c, carried along its slope to the point xy."""
+        d = xy - self.P[c]; h = self.H[c]; return self.Z[c] + self.S[c] * np.clip(d[..., 0] * h[..., 0] + d[..., 1] * h[..., 1], -2.5, 2.5)
 
     def miss(self, q):
         """Distance from each point to the nearest built lane going the same way."""

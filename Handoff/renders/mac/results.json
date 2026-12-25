@@ -1,0 +1,211 @@
+[
+ {
+  "id": "ocean_day",
+  "ok": true,
+  "seconds": 21.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_low_sun",
+  "ok": true,
+  "seconds": 24.0,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_dusk",
+  "ok": true,
+  "seconds": 28.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_night",
+  "ok": true,
+  "seconds": 33.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_rain",
+  "ok": true,
+  "seconds": 27.9,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "route_km02_2",
+  "ok": true,
+  "seconds": 17.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km04_6",
+  "ok": true,
+  "seconds": 17.0,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km06_5",
+  "ok": true,
+  "seconds": 20.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km08_8",
+  "ok": true,
+  "seconds": 20.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km10_2",
+  "ok": true,
+  "seconds": 20.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km11_8",
+  "ok": true,
+  "seconds": 20.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km13_4",
+  "ok": true,
+  "seconds": 16.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km15_6",
+  "ok": true,
+  "seconds": 15.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km18_2",
+  "ok": true,
+  "seconds": 18.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km20_4",
+  "ok": true,
+  "seconds": 16.7,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km22_8",
+  "ok": true,
+  "seconds": 15.1,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km24_6",
+  "ok": true,
+  "seconds": 17.9,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km26_4",
+  "ok": true,
+  "seconds": 18.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ },
+ {
+  "id": "route_km28_2",
+  "ok": true,
+  "seconds": 15.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "b31cc1f"
+ }
+]

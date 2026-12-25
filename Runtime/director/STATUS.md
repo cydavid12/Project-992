@@ -1,4 +1,4 @@
-# Director: where it stands (25 December, 10:00 UTC)
+# Director: where it stands (25 December, 10:45 UTC)
 Resume here. How things work: `API.md`. Owner's order: version one = the present 29.8 km Miami route (CONTRACT, "Version one"). Other places and the long Miami route wait.
 
 **Done**
@@ -9,12 +9,16 @@ Resume here. How things work: `API.md`. Owner's order: version one = the present
 - Miami's sunshine matched to records (`sunshine.py`).
 - Grimsel winter drive, painted parking bays.
 
+- Miami on the measured bridge heights (25 December, 11:40): `tests/check_height.py miami` 99.9 % within 5 cm, worst 10 cm, no point without a street; `tests/low_decks.py miami` finds nothing. Julia Tuttle deck 14.4 m at km 21.2.
+- Graph, drive and world are tied by checksums; anything that does not belong together is refused and nothing drives (`tests/mixups.gd`). Likely cause of the floating car on the Mac: a graph built without the city's `network.json`, or one from before 09:31 UTC on 25 December. Both put km 20.4 at 7.8 m and km 22.8 at 17.0 m, where the city has 1.4 and 2.4 m.
+- `built.py pack|install miami` is ready and tested, but the finished set itself is NOT in git: `Tools/checkpoint.sh` refuses files over 5 MB (`miami.p9g.xz`, 7.6 MB). Waits for the coordinator's decision.
+
 **Tests:** `tests/laps.gd` (one lap, speed per stretch), `tests/longrun.gd` (days), `tests/guests.gd`, `tests/close_lanes.py`.
 
 **Open**
 - Brake jolts up to 9.5 m/s2 (`reports/miami_laps.md`). Do not soften the guard: that led to contacts.
-- Height: 3.2 % of the drive is more than 5 cm off the built road, worst 35 cm.
-- 7-day and 30-day runs have to be repeated on the final code; no valid result yet.
+- For others to add, so that a wrong graph can be told from a right one: `network_md5` in `tiles.json` (`Runtime/worldgen/wg_tiles.py`) and `world.json` (`Runtime/worldgen/godot/pack.gd`); `Runtime/app/main.gd` must look at the answer of `director.setup()`. Until then a world without the entry is only warned about.
+- Miami, four 7-day runs on f6fc590 (`reports/miami_4x7_days.md`): 67 h, 1,594 km, 0 contacts, 0 red lights, never off the drive, 2 stands over 4 min, both at the light on SE 2nd Avenue (km 10.8): still to fix. No 30-day run finished yet; the other nine places not repeated on this code.
 - Other vehicles sometimes touch each other in Miami, mostly NW 1st Place under I-395: that deck is only about 2.3 m above the street in the built network.
 - `guests()`: one trial of eight brakes at 4.0 m/s2 (wanted 3.5).
 - Long Miami route (first version 125 km, too long) and branches chosen per lap: code is in, planning stopped by order. `miami-long` in `points.json`, `places.json`.

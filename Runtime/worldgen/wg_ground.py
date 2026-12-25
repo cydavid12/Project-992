@@ -231,6 +231,7 @@ class Ground:
         z, best = np.full(len(l.p), np.nan), np.full(len(l.p), 6.0)
         l.rail = [None, None]
         l.pier = None
+        l.guess = any("note" in r for r in R)                   # partly or wholly estimated
         for r in R:
             q = np.array(r["line"], float)
             s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]
@@ -245,8 +246,8 @@ class Ground:
         ok = np.isfinite(z)
         return np.interp(l.s, l.s[ok], z[ok]) if ok.mean() > .6 else None
 
-    CLEAR = 4.95                                                 # metres kept free under a deck over a road
-    THIN = .75                                                   # least depth of a deck over a road
+    CLEAR = 5.05                                                 # metres kept free under a deck over a road
+    THIN = .55                                                   # least depth of a deck over a road
 
     def deck_heights(self):
         """Heights of all links. Deck ends meet the ground or each other without a step; decks over roads keep their clearance."""
@@ -324,11 +325,16 @@ class Ground:
             need = [(s, d) for s, d in need if .01 < d < 3.6]    # more than that: the other deck lies above this one, or this one is on the ground
             if not need:
                 continue
+            up = max(d for _, d in need)
+            l.wanted = getattr(l, "wanted", None) or up
+            l.lifted = getattr(l, "lifted", 0.0)
+            if l.lifted > 1.3 * l.wanted + .05:                  # held down by its end on the ground: more lift elsewhere does not help
+                continue
             moved = True
-            l.lifted = max(d for _, d in need)
+            l.lifted += up
             c = float(np.mean([s for s, _ in need]))
             flat = max(abs(s - c) for s, _ in need) + 4
-            reach = flat + max(20.0, 52 * l.lifted)
+            reach = flat + max(20.0, 52 * up)
             todo, seen = [(l, c, 0.0)], {}
             while todo:                                          # along the bridge and on into the decks that join it
                 m, s, far = todo.pop(0)
@@ -339,13 +345,12 @@ class Ground:
                     k, e = key(m.p[i]), float(x[i])
                     if e < reach and k not in ground:
                         todo += [(n, float(n.s[j]), e) for n, j in at[k] if id(n) not in seen]
-            hold = {}
             for m, g in seen.values():                           # towards the ground the lift has to end
-                w = g * l.lifted
+                w = g * up
                 for i in (0, -1):
                     if key(m.p[i]) in ground:
                         x = m.s if i == 0 else m.length - m.s
-                        w = np.minimum(w, np.interp(x, [0, 6, 6 + max(20.0, 30 * l.lifted)], [0, .02, l.lifted]))
+                        w = np.minimum(w, np.interp(x, [0, 6, 6 + max(20.0, 30 * up)], [0, .02, up]))
                 m.z = m.z + w
         return moved
 
@@ -355,7 +360,7 @@ class Ground:
         for s, o, q, beside in l.over:
             d = float(np.interp(s, l.s, l.z)) - float(np.interp(q, o.s, o.z))
             if d > 1.5:
-                k = np.abs(l.s - s) < 9
+                k = np.abs(l.s - s) < 13
                 T[k] = np.minimum(T[k], max(.5, d - self.CLEAR))
         l.depth = T
 
@@ -660,6 +665,9 @@ class Ground:
                 k = shapely.contains_xy(poly, *((a + b) / 2).T) if not poly.is_empty else np.zeros(len(a), bool)
                 hgt[k] = top
             shift[on] = .33
+        if self.wall_top:                                        # at tight inner corners the outer face would fold over itself
+            k = (((a + na * .67) - (b + nb * .67)) * (a - b)).sum(1) > 0
+            a, b, na, nb, hgt, shift, s = a[k], b[k], na[k], nb[k], hgt[k], shift[k], np.r_[s[:-1][k], s[-1]]
         prof = [(.35, -.15), (.35, .08), (.52, .33), (.58, 1.0), (.76, 1.0), (.99, .33), (1.0, -.3)] if lod == 0 else [(.35, -.15), (.56, 1.0), (.78, 1.0), (1.0, -.3)]
         za, zb = self.H(a), self.H(b)
         run = 0.0
@@ -964,6 +972,11 @@ class Ground:
                     uv = np.stack([np.c_[u0[:-1] if mat == "road_concrete" else 0 * st[:-1], st[:-1]], np.c_[u0[1:] if mat == "road_concrete" else 0 * st[1:], st[1:]], np.c_[u1[1:] if mat == "road_concrete" else 0 * st[1:] + w, st[1:]], np.c_[u1[:-1] if mat == "road_concrete" else 0 * st[:-1] + w, st[:-1]]], 1)[own]
                     n = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
                     m.quads(mat, q if True else q, n=None, uv=uv)
+            if self.by_scan:                                     # closed ends of the parapets
+                for k, on in ((0, own[0]), (-1, own[-1])):
+                    for (mat, pts) in prof[4:] if on else ():
+                        q = np.array([[*l.at(st[k], float(np.broadcast_to(u, st.shape)[k])), z[k] + v] for u, v in pts])
+                        m.quads(mat, np.stack([q, q[::-1]]), uv=np.array([[0, 0], [0, 1], [.3, 1], [.4, 0]], float))
             step = l.pier if getattr(l, "pier", None) else 24.0
             for p in np.arange(min(18, step * .75) if not getattr(l, "pier", None) else l.pier0 % step + (step if l.pier0 % step < 4 else 0), l.length - min(12, step / 2), step):         # piers down into the water, never in a road
                 for o in (0,) if not self.by_scan else (0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10):

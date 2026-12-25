@@ -191,7 +191,7 @@ def raise_part(roads, q):
     del roads[q["way"]]
     for k, (u, v) in enumerate(((0.0, a), (a, b), (b, l.length))):
         if v - u > .3:
-            roads["%s/%d" % (q["way"], k)] = {**r, "xy": [list(c[:2]) for c in substring(l, u, v).coords], **({"bridge": True, "ramp": True} if k == 1 else {})}
+            roads["%s/%d" % (q["way"], k)] = {**r, "xy": [list(c[:2]) for c in substring(l, u, v).coords], "part": [u / l.length, v / l.length], **({"bridge": True, "ramp": True} if k == 1 else {})}
 
 
 def build(slug):

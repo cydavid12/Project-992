@@ -6,16 +6,16 @@ const N := 256; const M := 512; const F := 1024; const WK := 512; const SHORE_DX
 const LOOKS := {
 	"atlantic": {"deep": Vector3(.010, .026, .031), "surf": Vector3(.050, .068, .066), "k": Vector3(.42, .16, .14), "bed": Vector3(.016, .016, .017), "sand": Vector3(.020, .020, .021), "silt": .8},
 	"miami": {"deep": Vector3(.006, .060, .095), "surf": Vector3(.09, .20, .21), "k": Vector3(.36, .045, .032), "bed": Vector3(.50, .46, .37), "sand": Vector3(.46, .41, .33), "silt": .12,
-		"deep_in": Vector3(.010, .052, .056), "k_in": Vector3(.52, .125, .150), "surf_in": Vector3(.055, .125, .120)},
+		"deep_in": Vector3(.025, .077, .065), "inlet_in": Vector3(.017, .088, .108), "k_in": Vector3(.55, .19, .22), "surf_in": Vector3(.050, .100, .092)},
 	"amalfi": {"deep": Vector3(.003, .024, .052), "surf": Vector3(.06, .14, .15), "k": Vector3(.36, .050, .028), "bed": Vector3(.22, .21, .18), "sand": Vector3(.24, .22, .19), "silt": .05},
 	"fjord": {"deep": Vector3(.0035, .0085, .0085), "surf": Vector3(.02, .035, .032), "k": Vector3(.55, .30, .38), "bed": Vector3(.05, .05, .045), "sand": Vector3(.06, .058, .052), "silt": .1}}
 ## Sea state. The wind follows the director (slowly, as a real sea does); the rest is set per place with configure().
-const BASE := {"look": "atlantic", "fetch": 300000.0, "depth": 8.0, "chop": 1.0, "gain": 1.0, "swell": Vector4(0, 10, 0, .22), "swell2": Vector4(0, 10, 0, .3), "seed": 6.0, "wind_scale": 1.0, "fetch_in": 5000.0}
+const BASE := {"look": "atlantic", "fetch": 300000.0, "depth": 8.0, "chop": 1.0, "gain": 1.0, "swell": Vector4(0, 10, 0, .22), "swell2": Vector4(0, 10, 0, .3), "seed": 6.0, "wind_scale": 1.0, "fetch_in": 5000.0, "wake_sim": true}
 var sea := BASE.duplicate()
 ## Sea per place: what the open coast there usually looks like. Swell directions are atan2(z, x) of travel, x east, z south.
 const PLACES := {
 	"iceland": {"look": "atlantic", "fetch": 350000.0, "depth": 8.0, "swell": Vector4(2.1, 11.5, -1.35, .21), "swell2": Vector4(.6, 8, -.8, .35)},
-	"miami": {"look": "miami", "fetch": 90000.0, "fetch_in": 4500.0, "depth": 5.0, "swell": Vector4(.75, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
+	"miami": {"look": "miami", "fetch": 90000.0, "fetch_in": 4500.0, "wake_sim": false, "depth": 5.0, "swell": Vector4(.75, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
 	"dubai": {"look": "miami", "fetch": 120000.0, "depth": 5.0, "swell": Vector4(.35, 6, .8, .3)},
 	"amalfi": {"look": "amalfi", "fetch": 90000.0, "depth": 14.0, "swell": Vector4(.45, 6, -1.4, .35)},
 	"norway": {"look": "fjord", "fetch": 5000.0, "depth": 40.0, "swell": Vector4(0, 10, 0, .2)},
@@ -28,16 +28,17 @@ var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9
 
 func _ready() -> void:
 	var dir := (get_script() as Script).resource_path.get_base_dir(); mat.shader = load(dir + "/ocean.gdshader"); mesh_node.mesh = _clipmap(64, 10, .5); mesh_node.material_override = mat; mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mesh_node.custom_aabb = AABB(Vector3(-17000, -60, -17000), Vector3(34000, 120, 34000)); mesh_node.visible = false; mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(mesh_node); configure({})
+	mesh_node.custom_aabb = AABB(Vector3(-17000, -60, -17000), Vector3(34000, 120, 34000)); mesh_node.visible = false; mesh_node.layers = LAYER; mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(mesh_node); configure({})
 	if RenderingServer.get_rendering_device() == null: push_warning("Ocean: no rendering device (headless): still water, buoyancy at the mean level"); return
 	_gpu = OceanGpu992.new(); _gpu.dir = dir; RenderingServer.call_on_render_thread(_gpu.setup)
 
 ## Place settings: any key of `sea`. swell = Vector4(height m, period s, direction it runs to (radians, atan2(z, x)), spread radians).
 func configure(d: Dictionary) -> void:
 	sea.merge(d, true); var k: Dictionary = LOOKS[sea.look]
+	mat.set_shader_parameter("inlet_in", k.get("inlet_in", k.deep))
 	for c in ["deep", "surf", "k"]: mat.set_shader_parameter(c + "_in", k.get(c + "_in", k[c]))
 	for c in k: if not c.ends_with("_in"): mat.set_shader_parameter(c + ("_c" if k[c] is Vector3 else ""), k[c])
-	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); _spec_wind = Vector2(1e9, 0)
+	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
 func set_bed(img: Image, rect: Rect2) -> void:
@@ -53,7 +54,8 @@ func set_state(s: Dictionary) -> void:
 	for k in {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}.keys(): mat.set_shader_parameter(k, {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}[k])
 	var all := _all_boats(s); _tell_boats(all)
 	if _gpu == null: return
-	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGH else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
+	_look_far(c)
+	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": [] if not sea.wake_sim else all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGH else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
 	if (_spec_wind - wind).length() > .15: _spec_wind = wind; job.spectrum = true; _bay_waves()
 	if job.shore != _shore_on: _shore_on = job.shore; _corner = Vector2(1e9, 0); mat.set_shader_parameter("shore_on", _shore_on)
 	if job.shore:
@@ -87,6 +89,28 @@ func _near_surf() -> bool:
 	_shore_at = eye; _surf = false
 	for j in range(-4, 5): for i in range(-4, 5): _surf = _surf or _bed_px(eye + Vector2(i, j) * 70.0).g > .03
 	return _surf
+
+## Night: what the water mirrors. Screen-space reflections march 64 pixels at most, so of a lit skyline only a stub showed under the shore, and nothing of what is off the
+## screen. After dark a small wide picture of everything beyond 25 m (768 x 304, 90 degrees wide, 3 degrees below to 41 above the horizon, ocean and cars left out) is taken from the eye every sixth frame, and every pixel
+## of the water looks into it along its own facets. By day it does not run.
+const MIRROR := Vector2i(768, 304); const LAYER := 1 << 14                 ## the sea's own render layer, left out of the mirror picture
+var _mirror: SubViewport; var _mcam: Camera3D; var _mwait := 0
+func _look_far(c: Vector3) -> void:
+	var up := get_parent(); var rig: Variant = up.get("rig") if up else null
+	if rig == null or not rig is Object or not rig.has_method("kcd_to_picture"): return
+	var dark: float = smoothstep(.25, .8, float(rig.get("night"))); mat.set_shader_parameter("mirror_on", dark if _mirror else 0.0)
+	if dark <= 0.0: _mwait = 0; return
+	if _mirror == null:
+		_mirror = SubViewport.new(); _mirror.size = MIRROR; _mirror.use_hdr_2d = true; _mirror.msaa_3d = Viewport.MSAA_DISABLED; _mirror.positional_shadow_atlas_size = 0; _mirror.mesh_lod_threshold = 4.0; _mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_mcam = Camera3D.new(); _mirror.add_child(_mcam); add_child(_mirror); _mirror.world_3d = get_world_3d(); var e := Environment.new(); var m: Environment = rig.env
+		e.background_mode = Environment.BG_SKY; e.sky = m.sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; _mcam.environment = e; _mcam.compositor = Compositor.new()
+		_mcam.keep_aspect = Camera3D.KEEP_WIDTH; _mcam.set_perspective(90.0, 25.0, 12000.0); _mcam.cull_mask = 0xFFFFF & ~LAYER & ~2 & ~(1 << 17)
+		mat.set_shader_parameter("mirror", _mirror.get_texture())
+	_mcam.environment.background_intensity = rig.env.background_intensity; mat.set_shader_parameter("mirror_gain", 1000.0 / rig.kcd_to_picture())
+	_mwait -= 1
+	if _mwait > 0: return
+	_mwait = 6; var cam := get_viewport().get_camera_3d(); var f := -cam.global_basis.z if cam else Vector3.FORWARD; var yaw := atan2(-f.x, -f.z)
+	_mcam.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, .333), c); _mirror.render_target_update_mode = SubViewport.UPDATE_ONCE; mat.set_shader_parameter("mirror_view", _mcam.global_basis.inverse())
 
 ## Boats set by others (`boats`) and those the director moves; both leave wakes.
 const HULL := {"yacht": [20.0, 5.2], "motorboat": [9.0, 2.8], "speedboat": [9.0, 2.6], "sailboat": [11.0, 3.2], "ferry": [32.0, 9.0], "cruise": [290.0, 32.0]}

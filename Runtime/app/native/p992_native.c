@@ -9,7 +9,7 @@
 enum { OP_VERSION = 0, OP_ACCESSORY = 1, OP_DESKTOP_WINDOW = 2, OP_WINDOW_VISIBLE = 3, OP_THERMAL = 4, OP_LOW_POWER = 5, OP_ON_BATTERY = 6,
 	OP_FOOTPRINT_MB = 7, OP_GPU_PERCENT = 8, OP_DISPLAY_ASLEEP = 9, OP_LOGIN_STATUS = 10, OP_LOGIN_ON = 11, OP_LOGIN_OFF = 12,
 	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15,
-	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17 };
+	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17, OP_REOPENED = 18 };
 
 #ifdef __APPLE__
 #if !defined(__aarch64__)
@@ -88,6 +88,23 @@ static double desktop_window(id w, int64_t screen) {
 
 static double window_alpha(id w, int64_t percent) { if (!w) return -1; MSG(void, double)(w, sel("setAlphaValue:"), (double)percent / 100.0); return 1; }
 
+// Opening the running app again (Finder, Dock, Spotlight) starts no second copy: macOS asks the delegate instead. The answer to that
+// question is put into Godot's delegate class once; every later question only counts.
+static int64_t reopened;
+static unsigned char on_reopen(id self, SEL op, id app, unsigned char any_visible) { (void)self; (void)op; (void)app; (void)any_visible; reopened++; return 0; }
+static double take_reopened(void) {
+	static int placed;
+	if (!placed) {
+		id d = MSG(id)(MSG(id)(cls("NSApplication"), sel("sharedApplication")), sel("delegate"));
+		id (*class_of)(id) = dlsym(ANY, "object_getClass"); void *(*place)(id, SEL, void *, const char *) = dlsym(ANY, "class_replaceMethod");
+		if (!d || !class_of || !place) return -1;
+		place(class_of(d), sel("applicationShouldHandleReopen:hasVisibleWindows:"), (void *)on_reopen, "B@:@B"); placed = 1;
+	}
+	int64_t n = reopened; reopened = 0;
+	if (n) MSG(void, unsigned char)(MSG(id)(cls("NSApplication"), sel("sharedApplication")), sel("activateIgnoringOtherApps:"), 1);     // the panel comes to the front
+	return (double)n;
+}
+
 static id activity;
 static double run(int64_t op, int64_t a) {
 	if (op == OP_VERSION) return 1;
@@ -104,6 +121,7 @@ static double run(int64_t op, int64_t a) {
 			uint64_t b[64] = { 0 }; return usage && pid && usage(pid(), 0, b) == 0 ? (double)b[9] / 1048576.0 : -1; } /* rusage_info_v0.ri_phys_footprint */
 		case OP_CPU_SECONDS: { int (*usage)(int, void *) = dlsym(ANY, "getrusage"); int64_t b[32] = { 0 }; /* user then system: seconds, microseconds (32 bits) */
 			return usage && usage(0, b) == 0 ? (double)(b[0] + b[2]) + ((int32_t)b[1] + (int32_t)b[3]) / 1e6 : -1; }
+		case OP_REOPENED: return take_reopened();
 		case OP_GPU_PERCENT: return gpu_percent();
 		case OP_DISPLAY_ASLEEP: { uint32_t (*asleep)(uint32_t) = lib(CG, "CGDisplayIsAsleep"), (*first)(void) = lib(CG, "CGMainDisplayID"); return asleep && first ? asleep(first()) : -1; }
 		case OP_SCREEN_LOCKED: return session_flag("CGSSessionScreenIsLocked");

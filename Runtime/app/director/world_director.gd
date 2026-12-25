@@ -57,6 +57,9 @@ var sim_brisk := {}
 var _act := "ease"              # what the Porsche is doing on an open stretch, and until when
 var _act_t := 0.0
 var speed_choice := 1.0         # 0.6 calm .. 1.0 as made .. 1.2 lively
+var refused := ""                # why the files on disk do not belong together; nothing drives then
+var _last := {}
+var worlds := {}                 # place -> folder of the built world that is shown (world.json); empty: none is shown, nothing to compare
 var branches: Array = []        # {name, leaves, joins (places in path), edges}: other short ways, chosen anew every lap
 var lap := 0
 var lap_set: Array = []         # those of this lap
@@ -81,7 +84,7 @@ func begin(data_dir: String, state := "user://director.json", local_time := 0.0,
 	weather = Weather.new(seeds.of("weather"))
 	events = Events.new(seeds.of("events"))
 	resume(_load_state())
-	return true
+	return refused == ""
 
 
 func resume(d) -> void:
@@ -124,10 +127,17 @@ func _enter(p: String, how: String, d = null) -> void:
 	if graph == null or graph.slug != p:
 		graph = Graph.new()
 		var file: String = files.get(p, data.path_join(p + ".p9g"))
-		graph.load_file(file)
-		ambient.load_file(file.get_basename() + ".ambient.json", p)
+		refused = "" if graph.load_file(file) else "director: %s is not a road graph; run Runtime/director/build_all.sh %s" % [file, p]
+		if refused == "":
+			ambient.load_file(file.get_basename() + ".ambient.json", p)
+			refused = _other_world(p, file)
 	place = p
-	path = _load_path(p)
+	path = PackedInt32Array()
+	if refused == "":
+		path = _load_path(p)
+	if refused != "":                                          # better no drive than one through the air
+		push_error(refused)
+		return
 	_detour = PackedInt32Array()
 	lap = int(places[p].get("lap", 0)) if places.has(p) else 0
 	lap_past = places[p].get("laps", []).map(func(x): return (x as Array).map(func(y): return int(y))) if places.has(p) else []
@@ -222,6 +232,8 @@ func _conditions() -> void:
 
 ## One tenth of a second of world time.
 func tick() -> void:
+	if refused != "":
+		return
 	local += Sim.DT
 	_pace(Sim.DT)
 	sim.step()
@@ -254,7 +266,7 @@ func tick() -> void:
 			report.max_wait = sim.still[0]
 		if absf(sim.still[0] - 240.0) < 0.55:
 			report.stuck += 1
-			sim.needs_route = true
+			sim.needs_route = path.is_empty()                  # on a set drive it waits: there is no other way
 	if local - _saved_at > 60.0:
 		_saved_at = local
 		save()
@@ -311,6 +323,22 @@ func _guide() -> void:
 
 
 ## The set drive of a place, when there is one and it was made for exactly this road graph.
+## The road graph lies on the roads of one build of the world. Another build has other heights and lanes: cars would float or sink.
+func _other_world(p: String, file: String) -> String:
+	var dir: String = worlds.get(p, "")
+	if dir == "" or not FileAccess.file_exists(dir.path_join("world.json")):
+		return ""
+	var w = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	var there := String(w.get("network_md5", "")) if w is Dictionary else ""
+	var here := String(graph.meta.get("network", {}).get("md5", ""))
+	if there == "":
+		push_warning("director: the world in %s does not say which roads it was built from; whether %s fits cannot be checked" % [dir, file])
+		return ""
+	if there == here:
+		return ""
+	return "director: %s was built %s, the world in %s from roads %s; run Runtime/director/build_all.sh %s and Runtime/app/tools/plug_in.sh" % [file, "without the city's roads" if here == "" else "on roads " + here.left(8), dir, there.left(8), p]
+
+
 func _load_path(p: String) -> PackedInt32Array:
 	if path_dir == "-":
 		return PackedInt32Array()
@@ -331,10 +359,13 @@ func _load_path(p: String) -> PackedInt32Array:
 		if j.is_empty() and FileAccess.file_exists(named):
 			j = JSON.parse_string(FileAccess.get_file_as_string(named))
 	if j.is_empty():
-		return PackedInt32Array()
+		return PackedInt32Array()                               # a place without a set drive
 	var file: String = files.get(p, data.path_join(p + ".p9g"))      # road numbers mean nothing in another graph: the very same file, or no set drive at all
 	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl or String(j.graph.get("md5", "")) != FileAccess.get_md5(file):
-		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)
+		refused = "director: the drive for %s belongs to another road graph than %s; run Runtime/director/build_all.sh %s" % [p, file, p]
+		return PackedInt32Array()
+	if String(j.graph.get("network_md5", "")) != String(graph.meta.get("network", {}).get("md5", "")):
+		refused = "director: the drive for %s was made on other built roads than its road graph; run Runtime/director/build_all.sh %s" % [p, p]
 		return PackedInt32Array()
 	for k in j.get("signal_offsets", {}):
 		graph.tls_offset[int(k)] = float(j.signal_offsets[k])
@@ -580,6 +611,8 @@ func frame(delta: float, live := true) -> Dictionary:
 	while _acc >= Sim.DT:
 		_acc -= Sim.DT
 		tick()
+	if refused != "" and not _last.is_empty():
+		return _last
 	var u := _acc / Sim.DT
 	var me := car.frame(u, delta)
 	var out := []
@@ -594,6 +627,7 @@ func frame(delta: float, live := true) -> Dictionary:
 		"tunnel": f & Graph.TUNNEL > 0, "portal": f & (Graph.PORTAL_IN | Graph.PORTAL_OUT) > 0, "ambient": ambient.at_time(local, Vector2(me.pose.origin.x, me.pose.origin.z), 6000.0, sky.hour, weather.wind, weather.visibility)}
 	news = []
 	fade = false
+	_last = r
 	return r
 
 
