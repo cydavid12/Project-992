@@ -40,6 +40,7 @@ var fixed_place := ""            # not empty: stay here
 var available: Array = []
 var travel := true                # false: the host changes the place; `wants` then names the next one from inside the tunnel
 var wants := ""
+var host := {}                     # Runtime/venue decides instead of the clock: {place: now, next, left: seconds until next}
 var opened := ""                  # what the clock named when a host without travel opened this place
 var files := {}                  # place -> graph file, when it is not data/<place>.p9g
 var fade := false                # true for one frame after a cut that was not hidden by a tunnel
@@ -80,7 +81,12 @@ func resume(d) -> void:
 		_enter(_first(), "start")
 
 
+func _left() -> float: return Clock.seconds_left(local) if host.is_empty() else float(host.left)
+
+
 func _due(t := 0.0) -> String:
+	if not host.is_empty():
+		return host.next if t > 0.0 and t >= float(host.left) else host.place
 	if not travel:
 		var c: String = Clock.ORDER[Clock.slot(local + t)]
 		return place if c == opened or place == "" else c
@@ -126,7 +132,10 @@ func _enter(p: String, how: String, d = null) -> void:
 	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local) - 2.0:
 		e = int(d.edge)
 		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 6.0, 6.0))
-	if not path.is_empty():
+	var by_tunnel := e >= 0 and graph.edge_flags[e] & Graph.PORTAL_IN > 0
+	if not path.is_empty() and by_tunnel:                      # out of a tunnel: from here to the set drive, where it was left or where it passes nearest
+		path_i = int(m.path_i) if m != null and m.has("path_i") and int(m.edges) == graph.ne else _ring_near(e)
+	elif not path.is_empty():
 		var i := 0
 		if e >= 0 and path.has(e):
 			i = path.find(e, int(d.get("path_i", 0))) if path.find(e, int(d.get("path_i", 0))) >= 0 else path.find(e)
@@ -155,6 +164,8 @@ func _enter(p: String, how: String, d = null) -> void:
 	events.arrive(local)
 	if path.is_empty():
 		planner.choose(e, local)
+	elif by_tunnel:
+		sim.needs_route = true
 	else:
 		_feed()
 	report.places += 1
@@ -223,8 +234,9 @@ func _ahead_m() -> float:
 
 
 func _guide() -> void:
-	var left := Clock.seconds_left(local)
-	if not path.is_empty():
+	var left := _left()
+	var by_tunnel := not host.is_empty() and not graph.portals_out.is_empty()      # Runtime/venue only names another place when a tunnel can bring it
+	if not path.is_empty() and not by_tunnel:
 		if _due() != place:
 			if travel and fixed_place == "":
 				_enter(_due(), "fade")
@@ -242,16 +254,20 @@ func _guide() -> void:
 		var bt := 1e18
 		var e := sim.route[mini(sim.ridx + 2, sim.route.size() - 1)]
 		for k in graph.flow_goal.size():
-			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and graph.flow_time[k * graph.ne + e] < bt:
+			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and (not host.has("portals") or graph.flow_goal[k] in host.portals) and graph.flow_time[k * graph.ne + e] < bt:
 				bt = graph.flow_time[k * graph.ne + e]
 				best = graph.flow_goal[k]
 		if (left < bt * _slow * 1.1 + 45.0 and _due(left + 1.0) != place) or _due() != place:
 			leaving = true
+			path = PackedInt32Array()                          # the set drive ends here; the next place has its own
 			_cut()
 			planner.goal_name = "tunnel"
 			planner.start(sim.route[sim.route.size() - 1], best, local)
 			news.append({"what": "leaving", "to": _due(left + 1.0) if _due() == place else _due()})
 			return
+	if not path.is_empty():
+		_follow()
+		return
 	if sim.needs_route or _ahead_m() < (1100.0 if graph.urban else 2500.0) and not (leaving and graph.edge_flags[sim.route[sim.route.size() - 1]] & Graph.PORTAL_OUT):
 		sim.needs_route = false
 		if leaving:
@@ -275,6 +291,17 @@ func _load_path(p: String) -> PackedInt32Array:
 	for i in j.edges.size():
 		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
 	return PackedInt32Array(j.edges)
+
+
+## The road of the set drive that starts nearest to the open end of a portal.
+func _ring_near(e: int) -> int:
+	var l := graph.edge_lane0[e]
+	var a := graph.pos(l, graph.lane_len[l])
+	var best := 0
+	for i in path.size():
+		if graph.pos(graph.edge_lane0[path[i]], 0.0).distance_squared_to(a) < graph.pos(graph.edge_lane0[path[best]], 0.0).distance_squared_to(a):
+			best = i
+	return best
 
 
 func _feed() -> void:
@@ -326,7 +353,7 @@ func _join(r: PackedInt32Array) -> void:
 
 
 func _tunnel() -> void:
-	var left := Clock.seconds_left(local)
+	var left := _left()
 	var to := _due()
 	if to == place and left < EARLY:
 		to = _due(left + 1.0)
@@ -340,6 +367,7 @@ func _tunnel() -> void:
 		_enter(to, "tunnel")
 	else:
 		report.loops += 1
+		path = _load_path(place)
 		sim.needs_route = true
 		sim.route = PackedInt32Array([graph.edge_of(sim.lane_of(0))])
 		sim.ridx = 0
