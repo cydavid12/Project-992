@@ -352,3 +352,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 02:10 UTC USER DECISIONS
 - City open data (NYC Open Data and other official city data): approved for everything. Manhattan data copied from loc/new-york3 to Runtime/data/new-york/ (its scene.py is unfinished film work and is not merged).
 - Use free 3D scan libraries for the visuals: new track rt/scans.
+- 02:15 UTC: chapters worker finished cleanly (film path stays as fallback: core 55, host 44 Swift tests, 5/5 pipeline parts, on Linux). Reuse for real time: RouteSchedule.visitStart, Motion/route.py (RoutePath, traffic, drive).
