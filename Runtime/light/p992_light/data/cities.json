@@ -36,7 +36,7 @@
 "23": 0.12
 }
 },
-"balance_k": 3700,
+"balance_k": 3000,
 "city_glow": 0.25,
 "shop_close": 22.5,
 "flood": {
@@ -86,7 +86,7 @@
 "23": 0.12
 }
 },
-"balance_k": 4400,
+"balance_k": 3800,
 "city_glow": 1.4,
 "shop_close": 25,
 "flood": {
@@ -147,7 +147,7 @@
 "23": 0.12
 }
 },
-"balance_k": 3900,
+"balance_k": 3500,
 "city_glow": 0.02,
 "shop_close": 22.5,
 "flood": {
@@ -197,7 +197,7 @@
 "23": 0.12
 }
 },
-"balance_k": 3900,
+"balance_k": 3500,
 "city_glow": 0.05,
 "shop_close": 22.5,
 "flood": {
@@ -247,7 +247,7 @@
 "23": 0.12
 }
 },
-"balance_k": 4100,
+"balance_k": 3500,
 "city_glow": 1.0,
 "shop_close": 26,
 "flood": {
@@ -323,7 +323,7 @@
 "23": 0.12
 }
 },
-"balance_k": 4300,
+"balance_k": 3900,
 "city_glow": 1.6,
 "shop_close": 25,
 "flood": {
@@ -373,7 +373,7 @@
 "23": 0.12
 }
 },
-"balance_k": 3300,
+"balance_k": 2900,
 "city_glow": 0.5,
 "shop_close": 22.5,
 "flood": {
@@ -423,7 +423,7 @@
 "23": 0.12
 }
 },
-"balance_k": 3900,
+"balance_k": 3500,
 "city_glow": 0.12,
 "shop_close": 22.5,
 "flood": {
@@ -473,7 +473,7 @@
 "23": 0.12
 }
 },
-"balance_k": 3900,
+"balance_k": 3500,
 "city_glow": 0.08,
 "shop_close": 22.5,
 "flood": {
@@ -523,7 +523,7 @@
 "23": 0.12
 }
 },
-"balance_k": 4600,
+"balance_k": 4200,
 "city_glow": 1.6,
 "shop_close": 25,
 "flood": {

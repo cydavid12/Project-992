@@ -6,7 +6,7 @@ extends Node3D
 
 const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn for, head size m
 	"led": {"lm": 11000.0, "k": 4000.0, "cone": 68.0, "height": 9.5, "head": Vector2(0.24, 0.55)},
-	"led_warm": {"lm": 9000.0, "k": 3000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
+	"led_warm": {"lm": 6500.0, "k": 3000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
 	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
 	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 68.0, "height": 8.0, "head": Vector2(0.26, 0.45)},
 	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 66.0, "height": 9.5, "head": Vector2(0.28, 0.6)},

@@ -49,6 +49,8 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 			if gap < best: best = gap; slug = s
 		place = _tables.places[slug].duplicate()
 		city = cities.get(slug, cities.miami)
+		night_k = city.balance_k
+		city_glow = city.city_glow
 		place.lat = lat; place.lon = lon
 		_w = {}
 		snap()

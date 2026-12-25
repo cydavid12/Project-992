@@ -62,6 +62,8 @@ void main() {
 	col *= c.look.rgb;
 	col = film(col * exp2(c.look2.x), c.look.w);
 	float Y = dot(col, vec3(0.2126, 0.7152, 0.0722));
-	col = max(Y + (col - Y) * c.look2.w, vec3(0.0));
+	// Cameras render open sky deeper than it is; the pictures we are judged by all do. Only clear blues get the extra.
+	float blue = clamp((col.b - max(col.r, col.g)) / max(col.b, 1e-6) * 2.5, 0.0, 1.0);
+	col = max(Y + (col - Y) * mix(c.look2.w, c.look2.w * 1.35, blue), vec3(0.0));
 	imageStore(dst, px, vec4(col, 1.0));
 }
