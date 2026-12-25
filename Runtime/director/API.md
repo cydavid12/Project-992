@@ -1,4 +1,5 @@
 # World Director (rt/director)
+Open faults and what has and has not been tested: `STATUS.md`.
 Drives the Porsche and everything around it: routes, traffic, people, signals, weather, sky clock, events, memory. GDScript only, engine-independent logic, headless.
 ```
 Runtime/director/build_all.sh miami-core miami      # road graphs into cache/director/ (all places without arguments, about 10 min)
