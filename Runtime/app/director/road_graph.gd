@@ -61,6 +61,9 @@ var foe: PackedInt32Array
 var foe_a: PackedFloat32Array
 var foe_b: PackedFloat32Array
 var foe_yield: PackedInt32Array
+var sib0: PackedInt32Array
+var sib: PackedInt32Array
+var sib_d: PackedFloat32Array
 var tls_state0: PackedInt32Array
 var tls_phase0: PackedInt32Array
 var tls_phases: PackedInt32Array
@@ -167,6 +170,21 @@ func dir(l: int, s: float) -> Vector2:
 func comfort(l: int, s: float) -> float:
 	var n := lane_pn[l] - 1
 	return pv[lane_p0[l] + clampi(int(s / maxf(lane_len[l], 0.001) * n), 0, n)]
+
+
+## The place on lane t beside place s of lane l (its ends may be cut differently). -1 when t does not reach there.
+func beside(l: int, s: float, t: int) -> float:
+	var q := pos(l, s)
+	var x := clampf(s * lane_len[t] / maxf(lane_len[l], 0.1), 0.0, lane_len[t])
+	var d := 0.0
+	for k in 6:
+		var p := pos(t, x)
+		var h := dir(t, x)
+		d = (q.x - p.x) * h.x + (q.z - p.z) * h.y
+		if absf(d) < 0.2:
+			break
+		x = clampf(x + d, 0.0, lane_len[t])
+	return x if absf(d) < 1.0 else -1.0
 
 
 ## Edge of a lane; for a turn, the edge it leads to.
