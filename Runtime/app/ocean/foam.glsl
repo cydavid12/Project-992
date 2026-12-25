@@ -13,7 +13,7 @@ void main() {
 	if (pc.reset > .5) { vec4 s = textureLod(state, u, 0.0); imageStore(foam1, p, vec4(0, 0, s.x > .003 ? 0.0 : 400.0, 0)); imageStore(drift1, p, vec4(0)); return; }
 	vec2 v = flow(u), m = flow(u - .5 * pc.dt * v / W), q = u - pc.dt * m / W + pc.shift; vec4 s = textureLod(state, u, 0.0); vec4 f = textureLod(foam0, q, 0.0), d = textureLod(drift0, q, 0.0); float dry = textureLod(foam0, u + pc.shift, 0.0).z;
 	vec2 qq = u + pc.shift; if (any(lessThan(qq, vec2(0))) || any(greaterThan(qq, vec2(1)))) { f = vec4(0); d = vec4(0); dry = 400.0; }
-	vec2 w = pc.corner + u * W; float air = max(1.15 + .9 * (vn(w * 1.7 + pc.t * .4) + vn(w * .45 - pc.t * .2) - 1.0), .15), src = clamp(max(s.w - .12, 0.0) * air, 0.0, 1.3); bool wet = s.x > .004; float k = exp(-pc.dt / (wet ? 3.2 : 5.0));
-	float fresh = min(f.x * k + src * pc.dt * 3.0, 1.0), lace = min(f.y * exp(-pc.dt / (wet ? 26.0 : 5.0)) + f.x * (1.0 - k) * .55 + src * pc.dt * .5, 1.0); imageStore(foam1, p, vec4(fresh, lace, wet ? 0.0 : min(dry + pc.dt, 400.0), 0));
+	vec2 w = pc.corner + u * W; float air = max(1.15 + .9 * (vn(w * 1.7 + pc.t * .4) + vn(w * .45 - pc.t * .2) - 1.0), .15), src = clamp(max(s.w - .12, 0.0) * air, 0.0, 1.3); bool wet = s.x > .004; float k = exp(-pc.dt / (wet ? 2.4 : 5.0));
+	float fresh = min(f.x * k + src * pc.dt * 3.0, 1.0), lace = min(f.y * exp(-pc.dt / (wet ? 20.0 : 5.0)) + f.x * (1.0 - k) * .34 + src * pc.dt * .22, .85); imageStore(foam1, p, vec4(fresh, lace, wet ? 0.0 : min(dry + pc.dt, 400.0), 0));
 	d += vec4(m, m) * pc.dt; for (int c = 0; c < 2; c++) { float a = (pc.t + float(c) * pc.period * .5) / pc.period, b = (pc.t - pc.dt + float(c) * pc.period * .5) / pc.period; if (floor(a) != floor(b)) { if (c == 0) d.xy = vec2(0); else d.zw = vec2(0); } } imageStore(drift1, p, d);
 }

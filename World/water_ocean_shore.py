@@ -137,7 +137,7 @@ def _whiten(F, B, h, air, r, dt, k, ks, kd):
         for i in range(nx):
             x = min(max((i + .5) / r - .5, 0.0), mx - 1.001); i0 = int(x); a = x - i0; q = (B[j0, i0] * (1 - a) + B[j0, i0 + 1] * a) * (1 - b) + (B[j1, i0] * (1 - a) + B[j1, i0 + 1] * a) * b
             q = min(max(q - .12, 0.0) * max(1.15 + .55 * air[j, i], .15), 1.3); f = F[0, j, i]; w = h[j // r, i // r] > .004
-            F[1, j, i] = min(F[1, j, i] * (ks if w else kd) + f * (1 - k) * .55 + q * dt * .5, 1.0); F[0, j, i] = min(f * (k if w else kd) + q * dt * 3.0, 1.0)
+            F[1, j, i] = min(F[1, j, i] * (ks if w else kd) + f * (1 - k) * .34 + q * dt * .22, .85); F[0, j, i] = min(f * (k if w else kd) + q * dt * 3.0, 1.0)
 
 
 @njit(parallel=True, fastmath=True, cache=True)
@@ -249,7 +249,7 @@ class Shore:
 
     FOAM = 4                                                       # fresh (thick, white), lace (thin, lingering), two pattern clocks' phase is in t
 
-    def __init__(self, zb, dx, sea, origin=(0, 0), angle=0.0, periodic=False, zone=45.0, fine=3, seed=2, dt=None, swash_friction=.018, foam_life=(3.2, 26.0), drain=(7.0, 80.0), on=.42, off=.12):
+    def __init__(self, zb, dx, sea, origin=(0, 0), angle=0.0, periodic=False, zone=45.0, fine=3, seed=2, dt=None, swash_friction=.018, foam_life=(2.4, 20.0), drain=(7.0, 80.0), on=.42, off=.12):
         self.zb = zb.astype("f8"); self.dx, self.per, self.sea, self.origin, self.angle, self.fine = dx, periodic, sea, np.array(origin, float), angle, fine; ny, nx = zb.shape; self.ny, self.nx = ny, nx; self.nman, self.life, self.drain, self.on, self.off = swash_friction, foam_life, drain, on, off
         self.nz = nz = int(zone / dx); d0 = -float(np.median(zb[:, :nz])); self.d0 = d0; s = np.clip((np.arange(nx) - nz) / (.8 * nz), 0, 1); s = s * s * (3 - 2 * s); self.zb = -d0 * (1 - s) + self.zb * s; self.d = np.maximum(-self.zb, 0)
         f = lambda *k: np.zeros(k + (ny, nx), "f4"); self.h = np.maximum(-self.zb, 0).astype("f4"); self.t = -1e9; self.zb, self.d = self.zb.astype("f4"), self.d.astype("f4")
