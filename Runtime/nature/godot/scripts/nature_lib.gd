@@ -28,7 +28,7 @@ static func material(mat: String, sp: String, lod: int, bake := 0, shadow := fal
 	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
 	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
-	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2(0., r[0]) if shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
+	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
 	_mats[key] = m; return m
 
 static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false) -> Mesh:

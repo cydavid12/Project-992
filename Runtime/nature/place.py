@@ -41,9 +41,10 @@ class Tile:
                     if run <= 0: run = int(g.integers(2, 9)); q += g.choice([0, 0, 9, 22]); k = list(mix); w = np.array([mix[a] for a in k], float); sp = k[int(g.choice(len(k), p=w / w.sum()))]
                     st = {"liveoak": 11, "palm_royal": 9}.get(sp, 7.5) * g.uniform(.7, 1.45); q += st; run -= 1
                     if q >= l.length - 5 or g.random() < .10: continue
-                    u = float(np.interp(q, l.s, l.ul if side < 0 else l.ur)); p = np.asarray(l.at(q, u + side * (.95 + abs(g.normal(0, .18))))).ravel()[:2]
+                    u = float(np.interp(q, l.s, l.ul if side < 0 else l.ur)); p = np.asarray(l.at(q, u + side * (1.05 + abs(g.normal(0, .12))))).ravel()[:2]
                     if not s.B.contains(Point(p)) or G.car.contains(Point(p)) or s.bl.distance(Point(p)) < (1.5 if sp.startswith("palm") else 3.2) or any(j["area"].distance(Point(p)) < 5 for j in s.junc): continue
-                    s.put(sp, *p, scale=float(g.uniform(.78, 1.18)), r=2.4, crown=2.5 if sp != "liveoak" else 4, raised=.12)
+                    kh = float(np.ravel(G.kerb_h(p[None]))[0])
+                    if s.put(sp, *p, v=int(g.choice(4, p=[.42, .36, .0, .22])), scale=float(g.uniform(.84, 1.2)), r=2.4, crown=2.5 if sp != "liveoak" else 4, raised=kh) and s.cl.get("pave", shapely.Polygon()).union(s.cl.get("plaza", shapely.Polygon())).contains(Point(p)): s.put("tree_pit", *p, scale=1., r=.1, yaw=float(math.atan2(*(np.asarray(l.at(min(q + 1, l.length), u)).ravel()[:2] - np.asarray(l.at(q, u)).ravel()[:2])[::-1])), check=False, raised=kh + .03, dry=0)
     def tufts(s):       # hedges and shrubs against houses, sea grape along open edges
         E = shapely.Polygon(); yard = unary_union([s.cl.get("lawn", E), s.cl.get("grass", E)]).buffer(-.35)
         for h in s.houses:
