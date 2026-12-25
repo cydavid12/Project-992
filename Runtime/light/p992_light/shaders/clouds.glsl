@@ -13,14 +13,14 @@ float shell(float r0, float mu, float h) { float R = RG + h, q = r0 * r0 * (mu *
 float phase_cloud(float c, float k) { return 0.72 * hg(c, 0.82 * k) + 0.28 * hg(c, -0.22 * k); }
 
 float to_light(vec3 P, vec2 off, vec3 S) {
-	float t = 0.0, od = 0.0, len = (p.cl0.y - p.cl0.x) * 0.045 + 25.0;
-	for (int i = 0; i < 6; i++) {
+	float t = 0.0, od = 0.0, len = (p.cl0.y - p.cl0.x) * 0.012 + 12.0;
+	for (int i = 0; i < 7; i++) {
 		vec3 q = P + S * (t + len * 0.5);
 		float h = length(q) - RG;
 		if (h > p.cl0.y) break;
-		od += cloud(q.xz - off, h, i > 2 ? 1.0 : 0.0) * len;
+		od += cloud(q.xz - off, h, i > 3 ? 1.0 : 0.0) * len;
 		t += len;
-		len *= 1.75;
+		len *= 1.95;
 	}
 	return od;
 }
@@ -36,7 +36,7 @@ void main() {
 	float r0 = RG + max(p.capcam.y, 1.0);
 	vec3 O = vec3(p.capcam.x, r0, p.capcam.z);
 	vec3 S = p.sun.w * p.sun.y >= p.moon.w * p.moon.y || p.sun.y > -0.02 ? p.sun.xyz : p.moon.xyz;
-	float Sw = S == p.sun.xyz ? p.sun.w : p.moon.w;
+	vec3 Sw = SUNC * (S == p.sun.xyz ? p.sun.w : p.moon.w);
 	vec2 st = vec2(textureSize(t_lut, 0));
 	float c = dot(V, S);
 	vec3 amb = (sky_at(0.0, 1.2) * 2.0 + sky_at(1.0, 0.45) + sky_at(3.1, 0.45) + sky_at(5.2, 0.45)) / 5.0;
@@ -69,10 +69,10 @@ void main() {
 			float od = to_light(vec3(P.x, P.y, P.z), p.capwind.xy, S);
 			// Many bounces inside the cloud: each order travels further and forgets direction (Wrenninge 2013).
 			float sca = 0.0, wa = 1.0, wb = 1.0, wc = 1.0;
-			for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.62; wb *= 0.32; wc *= 0.55; }
+			for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.52; wb *= 0.28; wc *= 0.5; }
 			float up_od = p.cl0.w * (1.0 - hf) * (p.cl0.y - p.cl0.x);
-			vec3 J = Tl * sca * 1.15;
-			J += amb * mix(0.28, 1.0, hf) * exp(-up_od * 0.02 * p.cl1.y);
+			vec3 J = Tl * sca * 2.1;
+			J += amb * mix(0.62, 1.0, hf) * (0.45 + 0.55 * exp(-od * 0.05)) * exp(-up_od * 0.02 * p.cl1.y);
 			J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y);
 			vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
 			J += (below * 0.55 + vec3(1.0, 0.74, 0.5) * p.ci2.z) * (1.0 - hf) ;

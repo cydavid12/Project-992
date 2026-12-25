@@ -20,6 +20,7 @@ func _init():
 	root.add_child(rig)
 	rig.env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	rig.env.ssao_enabled = false
+	rig.lens.enabled = false
 	for i in 8: await process_frame
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()

@@ -9,8 +9,10 @@ signal lamps_changed(level: float)   ## 0 day .. 1 night, for street lamps and w
 const TOA := 128.0
 const RG := 6360e3
 const RT := 6460e3
-const RAY := Vector3(5.802e-6, 13.558e-6, 33.1e-6)
-const OZ := Vector3(0.650e-6, 1.881e-6, 0.085e-6)
+const RAY := Vector3(7.326e-6, 14.262e-6, 33.1e-6)   # fitted to a spectral sky, see tools/fit_spectrum.py
+const OZ := Vector3(2.567e-6, 1.716e-6, 0.085e-6)
+const SUNC := Vector3(1.1084, 0.9762, 0.9174)        # sunlight above the air
+const AIR_G := 13.558e-6
 const LUMA := Vector3(0.2126, 0.7152, 0.0722)
 
 @export_enum("test", "low", "medium", "high", "photo") var quality := "high"
@@ -157,7 +159,7 @@ func _exit_tree() -> void:
 
 static func _aerosol(vis: float, dust: float) -> Dictionary:
 	var v := maxf(11000.0, 1.6 * vis if vis < 20000.0 else vis)
-	var ext := maxf(3.912 / v - RAY.y, 3e-6)
+	var ext := maxf(3.912 / v - AIR_G, 3e-6)
 	var tint := Vector3(0.97, 1.0, 1.04).lerp(Vector3(1.0, 0.86, 0.62), dust)
 	return {"ext": ext, "sca": tint * ext * 0.93, "h": lerpf(750.0, 1300.0, smoothstep(18000.0, 32000.0, v)), "g": lerpf(0.70, 0.76, smoothstep(18000.0, 24000.0, v))}
 
@@ -173,7 +175,7 @@ func _to_space(h: float, mu: float, a: Dictionary, fog: float, fog_h: float) -> 
 		var e: float = a.ext * exp(-y / a.h) + fog * exp(-y / fog_h)
 		od += (RAY * exp(-y / 8000.0) + Vector3(e, e, e) + OZ * maxf(0.0, 1.0 - absf(y - 25000.0) / 15000.0)) * (2 * i + 1) / 1600.0 * d
 	var mh := -sqrt(maxf(0.0, 1.0 - RG * RG / (r * r)))
-	return Vector3(exp(-od.x), exp(-od.y), exp(-od.z)) * smoothstep(-0.0046, 0.0046, mu - mh)
+	return SUNC * Vector3(exp(-od.x), exp(-od.y), exp(-od.z)) * smoothstep(-0.0046, 0.0046, mu - mh)
 
 const _LUX := [[20, 3.74, 3.97, -4.07, 1.47], [5, 3.05, 13.28, -45.98, 64.33], [-0.8, 2.88, 22.26, -207.64, 1034.30], [-5, 2.88, 21.81, -258.11, -858.36], [-12, 2.70, 12.17, -431.69, -1899.83], [-18, 13.84, 262.72, 1447.42, 2797.93]]
 ## Clear-sky light on level ground in lux (Explanatory Supplement fit), as in World/sky.py
@@ -204,7 +206,7 @@ func _update(dt: float) -> void:
 	var month: int = date.month - 1
 	var vis := minf(place.vis[month], w.vis_km) * 1000.0
 	var a := _aerosol(vis, w.dust)
-	var fog := maxf(0.0, 3.912 / vis - a.ext - RAY.y)
+	var fog := maxf(0.0, 3.912 / vis - a.ext - AIR_G)
 	var alt := rad_to_deg(state.sun_alt)
 	var closed: float = w.cover * w.layered
 	# Light under a closed deck: the share of clear daylight that the table lets through, spread evenly over the deck.
@@ -228,6 +230,7 @@ func _update(dt: float) -> void:
 	var c: Dictionary = P992Presets.TABLE[quality]
 	var ground := Vector3(place.albedo[0], place.albedo[1], place.albedo[2]).lerp(Vector3(0.78, 0.8, 0.82), place.snow[month])
 
+	var ground_m: float = place.get("alt_m", 0.0)   # table heights are above the road
 	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
 	var heading := 0.0
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
@@ -239,8 +242,8 @@ func _update(dt: float) -> void:
 	var md: Vector3 = state.moon_dir
 	var ms: Vector3 = a.sca
 	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
-		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base, w.top, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
-		w.ci_cover, w.ci_od, w.ci_scale, 9000.0, _high_wind.x, _high_wind.y, city, 0.0, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
+		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
+		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city, 0.0, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, 0, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
 	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
@@ -288,7 +291,13 @@ func _update(dt: float) -> void:
 	attributes.exposure_sensitivity = 100.0 * 16.0 * 60.0 / pow(2.0, ev)
 	white_k = 5500.0 + 700.0 * w.cover + 500.0 * smoothstep(12.0, 4.0, alt) * (1.0 - w.cover)
 	white_k = lerpf(white_k, 4400.0 if place.night_ev >= 2.0 else 5000.0, maxf(smoothstep(-4.0, -10.0, alt), enclosed))
-	lens.balance = white_gains(white_k)
+	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
+	var total := sky_klux + sun_klux * maxf(sd.y, 0.15)
+	total /= maxf(total.dot(LUMA), 1e-9)
+	var auto_k := 0.85 * smoothstep(2.0, 25.0, alt) + 0.3 * (1.0 - smoothstep(2.0, 25.0, alt))
+	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
+	day /= day.dot(LUMA * total)
+	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
 		lamp_level = lamps
@@ -328,7 +337,7 @@ func _set_light(l: DirectionalLight3D, d: Vector3, e: Vector3, on: bool) -> void
 func _shift(m: Dictionary, pos: Vector3, height: float) -> Vector4:
 	if m.is_empty(): return Vector4(0, 0, 0, 1000)
 	var moved: Vector2 = Vector2(pos.x - m.cam.x, pos.z - m.cam.z) - (_low_wind - m.low if weather.cover > 0.02 else _high_wind - m.high)
-	var h: float = lerpf(weather.base, weather.top, 0.3) if weather.cover > 0.02 else 9000.0
+	var h: float = (lerpf(weather.base, weather.top, 0.3) if weather.cover > 0.02 else 9000.0) + place.get("alt_m", 0.0)
 	return Vector4(moved.x, moved.y, m.az, maxf(h - height, 100.0))
 
 func _sky_uniforms(sd: Vector3, md: Vector3, moon_top: float, height: float, any_cloud: bool, pos: Vector3) -> void:

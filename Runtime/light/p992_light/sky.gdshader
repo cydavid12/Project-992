@@ -72,7 +72,7 @@ void sky() {
 	float el = asin(clamp(d.y, -1.0, 1.0)), az = atan(d.x, -d.z);
 	vec3 L = sky_at(az, el);
 	if (!AT_CUBEMAP_PASS) {
-		vec3 T = to_space(d.y);
+		vec3 T = to_space(d.y) * vec3(1.1084, 0.9762, 0.9174);
 		float r = acos(clamp(dot(d, sun_dir), -1.0, 1.0)) / 0.00465;
 		if (r < 1.1 && sun_klux > 0.0) {
 			float mu = sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)));

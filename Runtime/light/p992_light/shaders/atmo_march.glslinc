@@ -11,7 +11,7 @@ vec3 source(float h, vec3 up, vec3 V, vec3 sr, vec3 sm) {
 		if (S.w <= 0.0) continue;
 		float c = dot(V, S.xyz), mu = dot(up, S.xyz);
 		vec3 T = textureLod(t_lut, lut_uv(h, mu, st), 0.0).rgb, M = textureLod(m_lut, lut_uv(h, mu, sm_), 0.0).rgb;
-		L += S.w * under * (T * (sr * ph_ray(c) + sm * ph_mie(c)) + M * (sr + sm));
+		L += S.w * SUNC * under * (T * (sr * ph_ray(c) + sm * ph_mie(c)) + M * (sr + sm));
 	}
 	return L + p.deck.rgb * (sr + sm) * (1.0 - smoothstep(p.cl0.x, p.cl0.y, h));
 }
