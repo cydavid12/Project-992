@@ -319,6 +319,17 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C:                                               # tighter than a car can steer (about 4 m at the middle of the car)
         q = turn(c)
         if not c["jump"] and c["dir"] and clen(q)[-1] > 4 and np.quantile(np.abs(kappa(q)), .8) > 1 / 3.6: tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
+    ol = np.concatenate([np.full(len(resample(q, 2.0)), n) for n, (_, _, q) in enumerate(LP)]); TL = cKDTree(PX); over = []       # a turn that passes over any lane but its own two
+    for n, c in enumerate(C):
+        if c["jump"]: continue
+        q = resample(turn(c), 1.0); hit = collections.Counter(int(ol[y]) for x in TL.query_ball_point(q, 1.9) for y in x if abs(PZ[y] - cz(c)) < 3.0)
+        if any(k >= 2 and (LP[m][0], LP[m][1]) not in ((c["a"], c["la"]), (c["b"], c["lb"])) for m, k in hit.items()): over.append(n)
+    gone_c = set(); lane_n = collections.Counter((c["a"], c["la"]) for c in C); pair_n = collections.Counter((c["a"], c["b"]) for c in C)
+    for n in over:
+        c = C[n]
+        if lane_n[c["a"], c["la"]] > 1 and pair_n[c["a"], c["b"]] > 1: gone_c.add(n); lane_n[c["a"], c["la"]] -= 1; pair_n[c["a"], c["b"]] -= 1
+        else: tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
+    C = [c for n, c in enumerate(C) if n not in gone_c]; stats["turns_over_other_lanes_dropped"] = len(gone_c)
     if (more - ban or tb - turn_ban) and len(ban) < 400 and depth < 6:
         return build(slug, ban | more, turn_ban | tb, depth + 1)
     stats.update(overlapping_roads_left_out=len(ban), impossible_turns_left_out=len(turn_ban), overlaps_left=len(bad))
@@ -395,8 +406,12 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for i, c in enumerate(C):
         for k in same[c["a"], c["la"]]:
             if k == i or c["jump"] or C[k]["jump"]: continue
-            q, t = resample(C[k]["p"], 1.0), cKDTree(resample(c["p"], 0.5)); far = np.flatnonzero(t.query(q)[0] > 2.3); sj.append(k); sd.append(float(far[0]) if len(far) else C[k]["len"] + 6.0)
+            q, t = resample(C[k]["p"], 1.0), cKDTree(resample(c["p"], 0.5)); far = np.flatnonzero(t.query(q)[0] > 2.6); sj.append(k); sd.append(float(far[0]) + 0.8 if len(far) else C[k]["len"] + 6.0)
         s0.append(len(sj))
+    stub = {c["b"] for c in C if c["tls"] and clen(E[c["b"]]["lanes"][0])[-1] < 12}; inner = 0     # one stop line per crossing: no second lamp on the stub in its middle
+    for c in C:
+        if c["a"] in stub and c["tls"]: c["tls"], c["link"] = None, -1; inner += 1
+    stats["inner_lamps_removed"] = inner
     # ---- signals: one shared cycle; the main approach's green starts travel together along its direction (green wave)
     cyc = float(P["cycle"]); to, tp, tn, toff, pdur, st = [], [], [], [], [], bytearray()
     for i, c in enumerate(C):
