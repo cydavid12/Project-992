@@ -89,3 +89,11 @@ Each place gets ONE set scenic path, the best drive that place offers, about an 
 - Everyone builds only what is seen from the path: tiles within sight of it at full detail, everything beyond as skyline. Side streets are built one block deep and carry cross traffic that comes and goes; the Porsche never enters them.
 - Order of work follows the path from its start, so finished stretches join up. The lab judges views taken along the path, every 200 m, both day and night.
 - Later, when a place passes, one or two side branches may be added for variety.
+
+## Feature register: not one feature may be missing (owner, 25 December)
+`Runtime/FEATURES.csv` lists every feature discussed: the original brief, Operation 48, all special events, crashes and the owner's requests. It is binding.
+- Every track works through its rows: `python3 Runtime/lab/features.py open <owner>`. A new wish from the owner becomes a new row at once.
+- `open` = not in the live world (code in the old film pipeline does not count); `built` = runs in the live app; `proven` = seen or measured in the live app, with the picture, capture or test file as evidence (paths in the repository, separated by `;`), confirmed by somebody other than its maker.
+- No row is deleted, merged or weakened. `superseded` only when the owner decided something else, with that reason. If a feature cannot be done, it stays `open` and the coordinator is told.
+- What needs a Mac stays `built` with "needs Mac" in the evidence column until it has been seen on one.
+- `python3 Runtime/lab/features.py gate` must pass before the final delivery.
