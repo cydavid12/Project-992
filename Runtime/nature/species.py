@@ -21,7 +21,7 @@ for sp, tris in T.items():
     if sp == "hedge": lod = [14, 40, 160, 0]
     if sp.startswith("palm"): lod = [40 if sp != "palm_date" else 28, 100, 230, 0]
     INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod)
-p = f"{C}/built/imp.json"
+p = f"{C}/imp/imp.json"
 if os.path.exists(p):
     for k, v in json.load(open(p)).items(): INFO.get(k, {})["imp"] = v
 json.dump(INFO, open(f"{C}/built/species.json", "w"), indent=0); print(len(INFO) - 2, "species")
