@@ -470,3 +470,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 08:50: OWNER: quality only for what the camera sees; NO MENU: install and it runs; the loop differs every lap. CONTRACT section added, menu rows superseded, panel (Sound, Pause, Quit) on second opening. NVIDIA job m_menu replaced by m_panel.
 - 09:05: cast merged and paused: crashes never touch the Porsche in 10 scenes, contact pictured; drone show and hologram fish repaired; 19 missing scenes coded, mostly unseen; for Miami still unreadable: dolphins, speedboat, airboat, flamingos, seaplane, villain chase. Causeway side walls too high: hide the water (real about 1 m): worldgen.
 - 08:35 UTC: OWNER ASLEEP; work through the night, no messages except full-size pictures, blockers, morning summary about 13:00 UTC. Hourly check updated for version one.
+- 08:36 UTC: real.json rebuilt from 210 real drives and photographs.
