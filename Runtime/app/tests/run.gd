@@ -75,7 +75,7 @@ func _speed() -> void:
 	ok(FileAccess.get_file_as_string("res://ocean/ocean_gpu.gd").count("texture_get_data_async(") == 1, "one guarded place reads the sea back")
 
 ## Camera: the Porsche (as measured in the Mac pictures: 1.62 m wide, 2.2 m behind its middle) takes about a third of the picture. Motion record: mended only after a free that came late.
-class FakeMain extends Node:
+class FakeMain extends Node3D:
 	var car: Node3D
 	var _traffic := {}
 func _motion() -> void:
