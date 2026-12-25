@@ -50,11 +50,16 @@ def wear():
     sp *= np.clip(.75 + .35 * fbm(rng, N, .7), 0, 1)
     Image.fromarray((np.dstack([cr, ts, st, sp]) * 255).astype(np.uint8), "RGBA").save(os.path.join(P, "wear.png"))
 
+def _sign_font():
+    """DejaVu Sans Bold where the system has it (Linux); on macOS, the project's own Overpass 800 (SIL OFL), which prepare.sh fetches."""
+    try: ImageFont.truetype("DejaVuSans-Bold.ttf", 10); return "DejaVuSans-Bold.ttf"
+    except OSError: return os.path.join(ROOT, "cache", "streets", "fonts", "Overpass-800.ttf")
+
 GLYPHS = ["straight", "left", "right", "straight_left", "straight_right", "uturn", "bike", "yield", "ONLY", "STOP", "SLOW", "BUS", "30", "50", "止", "diamond"]
 def glyph():
     """Cell = 5 m along travel (up) x 5 m across; shapes drawn from their published proportions, simplified."""
     C, S = 512, 4; out = np.zeros((4 * C, 4 * C), np.uint8); k = C * S / 5.
-    font = lambda z, f="DejaVuSans-Bold.ttf": ImageFont.truetype(f, z)
+    font = lambda z, f=_sign_font(): ImageFont.truetype(f, z)
     for i, g in enumerate(GLYPHS):
         im = Image.new("L", (C * S, C * S)); d = ImageDraw.Draw(im); P2 = lambda q: [((x + 2.5) * k, (5 - y) * k) for x, y in q]
         shaft = lambda x0, x1, y0, y1: d.polygon(P2([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), fill=255)
