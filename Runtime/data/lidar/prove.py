@@ -48,6 +48,7 @@ def main():
             a, b = roof_error(K0, base, ids, src), roof_error(K1, base, ids, src); k = sorted(set(a) & set(b)); kn = [i for i in k if i in near]
             for t, q in (('all', k), ('300 m from the path', kn)):
                 if q: print('roofs', name, t, '\n   before', stats([a[i][0] for i in q]), '\n   after ', stats([b[i][0] for i in q]), '| weighted by area', *(round(float(np.average([d[i][0] for i in q], weights=[d[i][1] for i in q])), 2) for d in (a, b)))
+    if 'errors' in what or 'decks' in what:
         for t, L in (('all decks', G1.bridges), ('decks within 30 m of the path', [l for l in G1.bridges if P.distance(l.poly) < 30])):
             A, B, N, n = [], [], [], 0
             for l in L:

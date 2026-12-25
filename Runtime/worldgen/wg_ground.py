@@ -972,6 +972,11 @@ class Ground:
                     uv = np.stack([np.c_[u0[:-1] if mat == "road_concrete" else 0 * st[:-1], st[:-1]], np.c_[u0[1:] if mat == "road_concrete" else 0 * st[1:], st[1:]], np.c_[u1[1:] if mat == "road_concrete" else 0 * st[1:] + w, st[1:]], np.c_[u1[:-1] if mat == "road_concrete" else 0 * st[:-1] + w, st[:-1]]], 1)[own]
                     n = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
                     m.quads(mat, q if True else q, n=None, uv=uv)
+            if self.by_scan:                                     # closed ends of the parapets
+                for k, on in ((0, own[0]), (-1, own[-1])):
+                    for (mat, pts) in prof[4:] if on else ():
+                        q = np.array([[*l.at(st[k], float(np.broadcast_to(u, st.shape)[k])), z[k] + v] for u, v in pts])
+                        m.quads(mat, np.stack([q, q[::-1]]), uv=np.array([[0, 0], [0, 1], [.3, 1], [.4, 0]], float))
             step = l.pier if getattr(l, "pier", None) else 24.0
             for p in np.arange(min(18, step * .75) if not getattr(l, "pier", None) else l.pier0 % step + (step if l.pier0 % step < 4 else 0), l.length - min(12, step / 2), step):         # piers down into the water, never in a road
                 for o in (0,) if not self.by_scan else (0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10):
