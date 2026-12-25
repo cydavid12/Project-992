@@ -104,7 +104,7 @@ def source(kind):
     import more                                                  # noqa: F401  adds the pickup and the older saloon, American plates
     if kind in SUPER:
         import supercars_designs as D, supercars_geo as G
-        D.Builder.plate.__defaults__ = (.305, .152); parts, m = D.build(kind, 0); names = np.array(G.MATS)
+        D.Builder.plate.__defaults__ = (.305, .152); import supercars_modern as MO; parts, m = (MO.MODERN.get(kind) or D.DESIGNS[kind])(0); names = np.array(G.MATS)
         def get(k):
             q = parts[k]; M = np.char.add("S:", names[q.M].astype(str)); x = q.V[q.F][:, :, 0].mean(1); M = np.where(M == "S:TurnLens", np.where(x > 0, "S:TurnLensR", "S:TurnLensL"), M); return np.asarray(q.V, float), np.asarray(q.N, float), np.asarray(q.F), M
         B = [get(k) for k in ("body", "cabin", "driver") if k in parts]
@@ -160,7 +160,10 @@ def lines_key(kind, sheet):
 def make(kind):
     import cull, ao, mesh, lines
     from pack import Glb
-    t0 = time.time(); pal = list(palette()); idx = {n: i for i, n in enumerate(pal)}; parts, sheet = lines.hooked(lambda: source(kind), lambda f: None); lines_key(kind, sheet); lines.maps(kind, lambda: source(kind), sheet, parts["body"]); glass = np.array([palette()[n]["glass"] > 0 for n in pal]); W = {}
+    t0 = time.time(); pal = list(palette()); idx = {n: i for i, n in enumerate(pal)}; seams = []; parts, sheet = lines.hooked(lambda: source(kind), seams.append); lines_key(kind, sheet)
+    if sheet["group"] != "bike":
+        lines.maps(kind, (lambda: source(kind)) if kind not in SUPER else seams, sheet, parts["body"])
+    glass = np.array([palette()[n]["glass"] > 0 for n in pal]); W = {}
     for n, (V, N, F, M) in parts.items():
         miss = set(np.unique(M)) - set(idx); assert not miss, f"{kind}: no look for {miss}"
         cull.init(V[F].astype(np.float32)); bad = turned(V, F, n == "body")         # wheel barrels and some trim came inside out

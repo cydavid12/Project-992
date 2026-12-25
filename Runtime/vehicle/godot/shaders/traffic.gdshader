@@ -23,7 +23,7 @@ void fragment() {
 			vec2 w = (nz.ba * 2.0 - 1.0) * 0.03 * mix(0.55, 1.3, age); lean += side ? vec3(0.0, w.y, -w.x) : top ? vec3(w.y, 0.0, -w.x) : vec3(w, 0.0);
 			// The sun of many years: roof, bonnet and boot lid go chalky first, then the clear coat comes off in patches with a pale rim.
 			float worn = smoothstep(0.80, 1.0, age) * smoothstep(0.35, 0.85, n.y); if (worn > 0.0) { float bare = smoothstep(0.02, 0.06, nz.r - 0.5 - (0.24 - 0.30 * worn)); float rim = bare * (1.0 - smoothstep(0.06, 0.12, nz.r - 0.5 - (0.24 - 0.30 * worn))); c = mix(c, c * 0.8 + 0.055, worn * 0.7); c = mix(c, vec3(0.42), rim * 0.5); coat *= (1.0 - bare) * (1.0 - 0.6 * worn); metal *= 1.0 - bare; rough = mix(rough, 0.62, max(bare, worn * 0.5)); }
-			if (!side && !top && px < 0.004) {           // emblem and name in chrome
+			if (more.x >= 0.0 && !side && !top && px < 0.004) {           // emblem and name in chrome
 				float m = 0.0; float s = floor(more.z * 7.999); vec2 a = vec2(p.x, p.y - (p.z > 0.0 ? mk.x : mark_too[l].x)) / 0.036; if (abs(a.x) < 1.0 && abs(a.y) < 1.0 && (p.z > 0.0 ? mk.x : mark_too[l].x) > 0.0) m = ink2(vec2(s * 128.0, 352.0), vec2(128.0), vec2(a.x, -a.y) * 0.5 + 0.5);
 				if (p.z > 0.0 && mk.w > 0.0) { a = vec2(p.x - mk.y, p.y - mk.z) / (mk.w * vec2(3.3, 0.5)); if (abs(a.x) < 1.0 && abs(a.y) < 1.0) m = ink2(vec2(mod(s, 4.0) * 256.0, 496.0 + 64.0 * floor(s / 4.0)), vec2(256.0, 64.0), vec2(a.x, -a.y) * 0.5 + 0.5); }
 				if (mk.w > 0.05) { c *= 1.0 - 0.45 * m; rough = mix(rough, 0.5, m); coat *= 1.0 - m; } else { c = mix(c, vec3(0.72), m); metal = mix(metal, 1.0, m); rough = mix(rough, 0.14, m); } } }

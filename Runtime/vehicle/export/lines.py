@@ -19,6 +19,8 @@ def hooked(build, seam):
     a, b = tg.Mesh.groove, sg.Mesh.groove
     tg.Mesh.groove = lambda self, field, w=.0025, depth=.007, mat="Gap", only=None: seam(lambda P, N: field(P))
     def g(self, fn, w=.004, depth=.004, mat="Gap", only=("Paint",), where=None, flat=False):
+        if "Helmet" in only:
+            return
         seam(fn if where is None else lambda P, N: np.where(where(P, N), fn(P, N), .3))
     sg.Mesh.groove = g
     try:
@@ -67,7 +69,11 @@ def maps(kind, build, sheet, body):
     def seam(field):
         for n, p in pts.items():
             d = np.abs(field(p[0], p[1])); p[3] = np.minimum(p[3], d)
-    hooked(build, seam)
+    if isinstance(build, list):                                  # the supercars' fields hold their own numbers: ask them now. The other cars' fields change with the loop that made them, so those are built once more
+        for f in build:
+            seam(f)
+    else:
+        hooked(build, seam)
     for n, (P, N, ok, d, a, b, (cx, cy, w, h)) in pts.items():
         d = np.where(ok, d, 1.).reshape(h, w); ok = ok.reshape(h, w); da, db = a[0, 1] - a[0, 0], b[0, 0] - b[1, 0]
         z = relief(kind, n, a, b, sheet) - .0026 * np.exp(-(d / .0062) ** 2); z = cv2.GaussianBlur(z, (0, 0), .7); gb, ga = np.gradient(z); shade = 1 - .45 * np.exp(-(d / .008) ** 2) - np.clip(-relief(kind, n, a, b, sheet) * 22, 0, .25)
