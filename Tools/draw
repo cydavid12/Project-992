@@ -1,0 +1,10 @@
+#!/bin/bash
+# Godot with the real renderer on the processor (Xvfb, lavapipe), two at a time on the whole machine, so that many workers do not choke it.
+#   Tools/draw [--solo] [--limit=600] godot arguments ...      --solo: alone (the whole city needs 11 GB)
+L=${P992_LOCKS:-/tmp/p992-locks}; mkdir -p "$L"; T=600; solo=
+while :; do case "${1:-}" in --solo) solo=1; shift;; --limit=*) T=${1#*=}; shift;; *) break;; esac; done
+export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}
+run() { nice -n 5 timeout "$T" xvfb-run -a -s "-screen 0 2560x1600x24" godot --audio-driver Dummy "$@"; }
+exec 7>"$L/draw_a" 8>"$L/draw_b"
+if [ -n "$solo" ]; then flock 7; flock 8; run "$@" 7>&- 8>&-; exit; fi
+while :; do flock -n 7 && { run "$@" 7>&- 8>&-; exit; }; flock -n 8 && { run "$@" 7>&- 8>&-; exit; }; sleep 1; done
