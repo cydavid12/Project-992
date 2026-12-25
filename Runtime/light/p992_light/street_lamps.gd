@@ -54,6 +54,7 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.layers = P992Light.LAYER_EYE   # not in probes: the lamp's light is already counted
 		var m := ShaderMaterial.new()
 		m.shader = _shader
 		m.set_shader_parameter("head", part == 1)
@@ -77,8 +78,9 @@ const POST := {"lamp_cobra": [Vector3(0, 9.55, -2.95)], "lamp_led": [Vector3(0, 
 ## Finds the posts a tile brought along (MultiMeshInstance3D named after the asset) and lights them.
 func adopt(n: MultiMeshInstance3D, city: Dictionary) -> bool:
 	var key := ""
-	for k in POST: if String(n.name).trim_prefix("st_").begins_with(k) and key.length() < k.length(): key = k
-	if key == "" or String(n.name).contains("pane") or n.multimesh == null or not n.is_visible_in_tree(): return false
+	var called := String(n.name).trim_prefix("st_").trim_prefix("f_")   # tiles of worldgen: f_lamp_led_0_1_0, street kit: lamp_led_..., packed: st_lamp_led_...
+	for k in POST: if called.begins_with(k) and key.length() < k.length(): key = k
+	if key == "" or String(n.name).contains("pane") or n.multimesh == null: return false
 	var at: Array[Transform3D] = []
 	for i in n.multimesh.instance_count:
 		var t := n.global_transform * n.multimesh.get_instance_transform(i)
