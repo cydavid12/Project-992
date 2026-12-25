@@ -643,7 +643,8 @@ func _drive(i: int, dt: float) -> void:
 							wall = st[q] - f
 							break
 						has = false
-			if not has and (lamp or g.conn_foe0[c + 1] > g.conn_foe0[c]):
+			var stub: bool = m + 2 < p.size() and g.lane_len[p[m + 1]] < ln[i] + 2.0 and (g.conn_foe0[p[m + 2] - g.nl + 1] > g.conn_foe0[p[m + 2] - g.nl] or g.conn_tls[p[m + 2] - g.nl] >= 0)      # nowhere to wait behind this turn
+			if not has and (lamp or stub or g.conn_foe0[c + 1] > g.conn_foe0[c]):
 				if lamp and g.signal_of(c, now) == Graph.RED:
 					if g.until_green(c, now) > off / maxf(vi, 1.0) - 1.5 or off < decide:
 						wall = off
@@ -697,7 +698,7 @@ func _drive(i: int, dt: float) -> void:
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < look:
-		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - 24.0, 0.03) if end > 17.0 + vi * vi / 3.0 else end - 0.5))
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - 24.0, 0.03) if end > 17.0 + vi * vi / 3.0 and latq[0] >= 1.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -770,8 +771,9 @@ func _sweeps(i: int, vi: float) -> bool:
 		var now_b := _box(i, odo[i])
 		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
 			return false
+		var spare := 1.0 if still[i] < 4.0 or still[0] < 4.0 else 0.15      # both standing: squeeze past slowly rather than wait for each other for ever
 		for x in [0.7, 1.6 + vi * 0.5, 2.6 + vi * 1.1]:
-			if _meet(_box(i, odo[i] + x), ln[i], wd[i] + 0.3, me, ln[0] + 0.5, wd[0] + 0.3):
+			if _meet(_box(i, odo[i] + x), ln[i], wd[i] + 0.3 * spare, me, ln[0] + 0.5 * spare, wd[0] + 0.3 * spare):
 				return not _meet(now_b, ln[i], wd[i], me, ln[0], wd[0])
 		return false
 	for j in range(1, CAP):
@@ -780,8 +782,12 @@ func _sweeps(i: int, vi: float) -> bool:
 		var b := _box(j, odo[j])
 		if (b[0] - me[0]).length_squared() > 500.0 or (b[0] - me[0]).dot(me[1]) < -1.0:
 			continue
-		for x in [0.6, 1.4 + vi * 0.5]:
-			if _meet(_box(0, odo[0] + x), ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) and not _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15):
+		var close := _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15)
+		var m := 0.0 if close else 0.15
+		if close and _meet(me, ln[0], wd[0], b, ln[j], wd[j]):
+			continue
+		for x in [0.5, 1.4 + vi * 0.5, 1.6 + vi * 0.95]:
+			if _meet(_box(0, odo[0] + x), ln[0], wd[0] + m, b, ln[j], wd[j] + m):
 				return true
 	return false
 
