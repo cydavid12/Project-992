@@ -8,6 +8,7 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 	if a.begins_with("scan_"): return _scan(root, a.substr(5), rows)
 	var f: Dictionary = info[a]; var size: float = Vector3(f.max[0] - f.min[0], f.max[1] - f.min[1], f.max[2] - f.min[2]).length(); var bytes := 0
 	if level < 2 and f.get("lamps", []).size() > 0: _lamps(root, a, rows)
+	var tall: bool = f.max[2] > 0.3                                  # studs, glue rounds, leaves and humps throw no shadow that can be seen
 	var bins := {}
 	if level > 0: bins[Vector2i.ZERO] = rows
 	else:
@@ -23,7 +24,7 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 				if l == 2: _batch(root, a, m[0], bins[c], 0.0, 0.0, false, pane if m[1] else mat); bytes += bins[c].size() * 64
 				continue
 			if size < 0.4 and l > 0: continue
-			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and (l < 2 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
+			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and tall and (l < 2 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
 	return bytes
 ## Names start with f_ so that rt/light does not adopt these lamps a second time: it gets them from the group.
 static func _batch(root: Node3D, n: String, mesh: Mesh, rows: Array, from: float, to: float, shadow: bool, mat: Material) -> void:
