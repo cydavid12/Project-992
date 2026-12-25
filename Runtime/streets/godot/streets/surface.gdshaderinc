@@ -5,6 +5,7 @@ uniform sampler2DArray macro_ah : source_color, filter_linear_mipmap, repeat_ena
 uniform sampler2D wear_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 
 global uniform vec3 p992_origin; global uniform float p992_wetness; global uniform float p992_rain; global uniform float p992_snow; global uniform float p992_night; global uniform float p992_time;
+global uniform float p992_once;       // 1: textures whose share is exactly 0 are not read (same picture); 0: always read, to measure the difference
 // The app's globals and the material's own values are both honoured: the larger one counts.
 #define WORLD_POS ((MODEL_MATRIX * vec4(VERTEX, 1.)).xyz + p992_origin)
 #define WET max(wetness, p992_wetness)
@@ -31,6 +32,8 @@ struct Scan { vec3 c; float h; vec2 n; float r; float ao; };
 Scan scan(sampler2DArray ah, sampler2DArray nra, float layer, vec2 uv, float pick) {
 	float k = pick * 8., i = floor(k), f = fract(k), e = 2. * floor((i + 1.) * .5), o = 2. * floor(i * .5) + 1.; if (o < i + .5 && e > i) f = 1. - f;
 	vec3 ua = vec3(uv + h22(vec2(e, 7.)), layer), ub = vec3(uv + h22(vec2(o, 7.)), layer);
+	float sure = (f - .5) * 3.4 + .5;      // the heights below move this by .35 at most, so beyond -.25 and 1.25 one copy alone is seen: two reads instead of four
+	if (p992_once > .5 && (sure <= -.25 || sure >= 1.25)) { vec3 u1 = sure < .5 ? ua : ub; vec4 a1 = texture(ah, u1), n1 = texture(nra, u1); return Scan(a1.rgb / .18, a1.a, n1.rg * 2. - 1., n1.b, n1.a); }
 	vec4 a = texture(ah, ua), b = texture(ah, ub);
 	f = smoothstep(.1, .9, (f - .5) * 3.4 + .5 + .35 * (b.a - a.a));
 	vec4 c = mix(a, b, f), n = mix(texture(nra, ua), texture(nra, ub), f);

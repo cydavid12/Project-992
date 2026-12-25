@@ -13,7 +13,7 @@ static func globals() -> void:
 	if _g: return
 	_g = true
 	var V := RenderingServer
-	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
+	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_plain", V.GLOBAL_VAR_TYPE_FLOAT, 1e6], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
 		if not ProjectSettings.has_setting("shader_globals/" + g[0]): V.global_shader_parameter_add(g[0], g[1], g[2])
 
 static var _cut := {}; static var _aa := false          # materials with a cut-out edge
