@@ -19,9 +19,8 @@ if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shar
 # rt/streets may have got new scans since its textures were baked: a missing one does not fail, it shows as brown concrete on every road and bridge
 if [ -f Runtime/streets/godot/streets/gen/road_ah.res ] && ! python3 - <<'P'
 import glob, json, os, sys
-if not os.path.exists("cache/streets/pack/pave_00_ah.mip"): sys.exit(1)      # pavements got their own mipmaps
 n = sum(k.startswith("road/") for k in json.load(open("Runtime/streets/sources.json"))); f = glob.glob("cache/streets/pack/road_??_ah.png")
-sys.exit(len(f) < n or max(map(os.path.getmtime, f)) > os.path.getmtime("Runtime/streets/godot/streets/gen/road_ah.res"))
+sys.exit(len(f) < n or max(map(os.path.getmtime, f + ["Runtime/streets/godot/streets/bake.gd"])) > os.path.getmtime("Runtime/streets/godot/streets/gen/road_ah.res"))
 P
 then
   (cd Runtime/streets && python3 -I fetch.py | tail -1 && GODOT="$W/godot/draw.sh" ./prepare.sh bptc 2048) || echo "note: the scans of rt/streets could not be renewed"; mats=(--mats)

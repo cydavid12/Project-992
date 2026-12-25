@@ -1,7 +1,7 @@
 #!/bin/bash
 # Everything from nothing: scans, masks, signs, furniture, GPU arrays. Usage: prepare.sh [bptc|raw] [road size] [sets]; bptc is the shipped quality, raw only for quick tests (8 times the memory). Then copy or link godot/streets into Runtime/app/streets.
 set -e; cd "$(dirname "$0")"; C=$(cd ../.. && pwd)/cache/streets; G=godot/streets/gen; mkdir -p $C/pack $C/fonts $G/furniture
-[ -f $C/pack/decal_04_ah.png ] && [ -f $C/pack/pave_00_ah.mip ] || python3 -I fetch.py
+[ -f $C/pack/decal_04_ah.png ] || python3 -I fetch.py
 if [ ! -f $C/fonts/Overpass-800.ttf ]; then (cd $C/fonts; u=$(curl -s https://registry.npmjs.org/@fontsource/overpass/latest | python3 -c "import json,sys;print(json.load(sys.stdin)['dist']['tarball'])"); curl -sL "$u" | tar xz package
  python3 -c "
 from fontTools.ttLib import TTFont
