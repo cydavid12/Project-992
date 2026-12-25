@@ -11,6 +11,10 @@ geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug']
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
+if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then                   # rooms behind the shop windows, photographed once in Blender
+  B=${BLENDER:-/opt/blender/blender}; [ -x "$B" ] || { echo "needs Blender: Tools/setup-worker.sh"; exit 1; }
+  "$B" -b --factory-startup -P "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats)
+fi
 only=(); reg=()
 if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=(--only "$r"); reg=("$r"); fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"

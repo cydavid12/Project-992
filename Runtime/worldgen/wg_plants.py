@@ -13,7 +13,7 @@ import wg_common as C
 from wg_ground import polys
 
 T = 256
-WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_sabal": .4, "palm_date": .5, "liveoak": .6, "seagrape": 1.4, "hedge": .8}
+WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_sabal": .4, "palm_date": .5, "liveoak": .6, "seagrape": 1.4, "hedge": .8, "plane": .5, "locust": .35, "ginkgo": .3, "zelkova": .4}
 
 
 class Plants:
@@ -29,6 +29,11 @@ class Plants:
         for it in (props.items if props else []):
             self.items.setdefault((int(it[1][0] // 4), int(it[1][1] // 4)), []).append((it[1][0], it[1][1]))
         P = G.P
+        from wg_buildings import own
+        place = own(G.D["slug"])
+        if place and hasattr(place, "plants"):                             # the place knows its own trees (city survey, own species)
+            place.plants(self, props)
+            return
         for q in P.points:
             if q["tags"].get("natural") == "tree":
                 g = q["tags"].get("leaf_type", "") + q["tags"].get("genus", "") + q["tags"].get("species", "")

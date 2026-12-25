@@ -271,6 +271,19 @@ def roof(city, m, h, deck, lod):
     drum(m, "trim", c, z + leg - .25, z + leg, R * 1.05, R * 1.05, IRON)
 
 
+def plants(pl, props):
+    """Street trees of the city's tree survey: true position and trunk size, nearest of our four street species."""
+    x0, y0, x1, y1 = pl.G.D["detail_box"]
+    for t in pl.G.P.extra["trees"]:
+        x, y = t["xy"]
+        if not (x0 < x < x1 and y0 < y < y1):
+            continue
+        r = C.rng(pl.G.seed, "tree", x, y)
+        g = t["species"]
+        sp = "plane" if "Platanus" in g else "locust" if "Gleditsia" in g or "Styphnolobium" in g else "ginkgo" if "Ginkgo" in g else "zelkova" if "Zelkova" in g or "Ulmus" in g else str(r.choice(["locust", "zelkova", "plane"]))
+        pl.put(sp, (x, y), r, near=1.5, scale=float(np.clip(.38 + 1.5 * t["dbh"], .4, 1.15)), wall=.5, road=.3)
+
+
 # ---------------------------------------------------------------- Times Square
 ADS = ["sprint", "dozen", "voltaro", "marquis", "nova", "fizzbee", "saltb", "lumow", "orbit", "dozent", "ternt", "okapi", "farther", "hush", "bloom", "aurelique", "harbor", "lumo", "hushred", "rougeline", "kinsley", "meridian", "prism",
        "tern", "tick3", "orbitc", "noirange", "mono", "watchc", "tick2", "lanterns", "tick1"]                                   # order of the cells in screens_a.png (screens.py)
