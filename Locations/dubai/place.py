@@ -343,6 +343,8 @@ def towers(col, name="dxb"):
 
     def put(q, u, w, h, side):
         at_q.append(q)
+        if side > 0 and u < 60 and any(abs(q - s) < 20 for s in (891, 988)):      # these two stand back behind the shops
+            u += 13
         p = L.at(q, u, .15); yw = float(L.yaw(q)) + (-math.pi / 2 if side > 0 else math.pi / 2)
         r = rng.random(); d = rng.uniform(30, 44)
         if r < .74:
@@ -369,6 +371,29 @@ def towers(col, name="dxb"):
         else:
             objs.append(o)
     return objs, kit
+
+
+SHOPS = (("jewellery", 878.2, 38.6, {}), ("showroom", 892.6, 38.6, dict(cars=(("hyper", "silver"), ("gt", "burgundy")))), ("dcafe", 990., 40.2, {}), ("metro", 951., 37.6, {}))
+
+
+def shops(col, M, laps):
+    """Stocked shops with staff in low pavilions before two of the towers, and the metro entrance at the foot of the footbridge. Lap 0 is real, the others are instances."""
+    import stores
+    own = bpy.data.collections.new("DXB_ShopsLap0"); col.children.link(own); st = stores.Street("dxb_row", seed=5); g = Geo()
+    for k, q, u, kw in SHOPS:
+        s = st.add(k, tuple(L.at(q, u, .16)), float(L.yaw(q)) - math.pi / 2, **kw)
+        if k == "metro":
+            continue
+        w, d, top, a = *s["size"][:2], s["top"], float(L.yaw(q)); at = lambda dq, du, z: L.at(q + dq, u + du, .16 + z)      # stone-clad pavilion: fins on the sides, deep eaves with a lit reveal, parapet, plant
+        g.box(at(0, d / 2 - .35, top + .22), (d + 1.9, w + 1.5, .44), "Stone", a); g.box(at(0, d / 2 - .35, top - .03), (d + 1.5, w + 1.1, .05), "Alu", a); g.box(at(0, -.95, top - .075), (.05, w + .7, .035), "Line", a)
+        for e in (-1, 1):
+            for i in range(int(d / .6)):
+                g.box(at(e * (w / 2 + .09), .32 + i * .6, top / 2), (.565, .14, top), "Stone", a)
+        g.box(at(0, d * .62, top + .44 + .55), (2.6, min(w * .6, 5.), 1.1), "Alu", a); g.box(at(w * .28, d * .5, top + .44 + .3), (1.1, 1.1, .6), "Dark", a)
+    g.object("Pavilions", own, M, .6); st.build(own, camera=tuple(L.at(890., L.EGO_U, 1.4)), season="spring")
+    for n in laps:
+        e = bpy.data.objects.new(f"DXB_Shops_{n}", None); e.instance_type, e.instance_collection, e.location = "COLLECTION", own, Vector([float(x) for x in L.STEP * n]); col.objects.link(e)
+    return st
 
 
 def far_city(col, ego_xy=(0., 0.)):

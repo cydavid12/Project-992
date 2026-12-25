@@ -1,8 +1,8 @@
 """Rare events of the Dubai lap (render_events.json). Imported only when an event is being rendered; the base loop never opens this file.
 
-convoy     patch   three 1960s racers overtake in the free second lane and vanish over the crest of the ramp. Nothing else changes.
+convoy     patch   a hypercar, a wedge and a 1960s racer overtake in the free second lane and vanish over the crest of the ramp. Nothing else changes.
 fireworks  patch   a show behind the tallest tower, New Year only. The sky here is still bright: colours are thin, as in real dusk shows.
-dust-spin  branch  a 1960s racer overtakes, cuts in on blown sand, spins and stops against the median. The Porsche keeps its lane 6.8 m away and brakes.
+dust-spin  branch  a wedge supercar overtakes, cuts in on blown sand, spins and stops against the median. The Porsche keeps its lane 6.8 m away and brakes.
 
 Kept free for later events (loop frames): sky right of the tallest tower 600-860 (jet-wing flyer); right pavement and plaza at q 1090-1180, frames 1380-1500
 (fountain show); lamp posts on the median from frame 830 on (falcon); the whole horizon while the road runs straight, 780-1700 (sandstorm wall).
@@ -27,13 +27,13 @@ def linear(o):
 
 class Convoy:
     """Overtakes in the second lane, which is empty from the Porsche to 190 m ahead during these frames, and drops out of sight over the crest of the ramp."""
-    CARS = (("red", 5), ("navy", 8), ("cream", 11)); SPACING, FIRST, LAST = 23., -14., 178.     # m; root of the leader against the Porsche's at both ends
+    CARS = (("hyper", "white", 5), ("wedge", "orange", 8), ("classic", "navy", 11)); SPACING, FIRST, LAST = 23., -14., 178.     # m; root of the leader against the Porsche's at both ends
 
     def __init__(self, s, e, col):
         import supercars
         self.s, self.e, self.rows = s, e, []
-        for i, (c, seed) in enumerate(self.CARS):
-            self.rows.append(supercars.build("classic", colour=c, finish=(0., .35), lamps="day", lod=0, seed=seed, name=f"DXB_Convoy{i}", collection=col))
+        for i, (k, c, seed) in enumerate(self.CARS):
+            self.rows.append(supercars.build(k, colour=c, finish=(0., .35), lamps="day", lod=0, seed=seed, name=f"DXB_Convoy{i}", collection=col))
 
     def lead(self, f, i):
         k = (f - self.e["f0"]) / (self.e["f1"] - self.e["f0"]); k = .8 * k + .2 * float(self.s.L.smooth(k))
@@ -84,15 +84,16 @@ class Show:
 
 
 class DustSpin:
-    """World/incidents spin_dust with the library's 1960s racer. Clip frames count from the branch exit."""
+    """World/incidents spin_dust with the library's wedge supercar and its own damage. Clip frames count from the branch exit."""
 
     def __init__(self, s, e, col):
         import incidents, supercars
-        L, S = s.L, s.S["ego"]; self.s, self.ev, k = s, incidents.plan("spin_dust", side=-1), SPIN; self.t0 = k["t0"]
+        L, S = s.L, s.S["ego"]; self.s, self.ev, k = s, incidents.plan("spin_dust", side=-1), SPIN; self.ev.cars["car"]["damage"] = False; self.t0 = k["t0"]
         self.q0 = self.origin(s, e); w = S.point(self.q0 % L.LAP, k["axis"]) + L.STEP * math.floor(self.q0 / L.LAP); self.at, self.h = w, float(L.yaw(self.q0))
         z = lambda y, u: float(L.z_at(self.q0 + y)) - .02 * abs(u); g = lambda x, y: z(y, k["axis"] + x) - z(0., k["axis"])
-        self.root, self.car = supercars.build("classic", colour="red", finish=(0., .55), lamps="day", lod=0, seed=5, name="DXB_Racer", collection=col)
-        self.inc = incidents.build(self.ev, at=tuple(w), heading=self.h, cars={"car": self.root}, collection=col, ground=g, furniture=False, t0=self.t0, on_lamps=lambda r, q: self.car(**{a: b for a, b in q.items() if a in ("drl", "head", "tail", "brake", "turn_l", "turn_r")}))
+        self.root, self.car = supercars.build("wedge", colour="yellow", finish=(0., .55), lamps="day", lod=0, seed=5, name="DXB_Racer", collection=col)
+        self.inc = incidents.build(self.ev, at=tuple(w), heading=self.h, cars={"car": self.root}, collection=col, ground=g, furniture=False, t0=self.t0, on_lamps=supercars.on_lamps)
+        self.spin = supercars.SpinOut(self.root, self.ev, place=False, t0=self.t0)
         self.ground = g
 
     @staticmethod
@@ -106,7 +107,7 @@ class DustSpin:
         return x, -62. + 25. * t - 1.0 * t * t
 
     def pose(self, f):
-        t = f / 30 - self.t0; self.inc.pose(f + 1)
+        t = f / 30 - self.t0; self.inc.pose(f + 1); self.spin.pose(f + 1)
         if t < .02:
             o = self.root; o.animation_data_clear()
             for d in (-1, 0, 1):

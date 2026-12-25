@@ -137,7 +137,7 @@ def skins():
         g = N(name); return g, *g.sep(g.n("ShaderNodeTexCoord").outputs["UV"])[:2]
     side = lambda g, u, k: g.math("MULTIPLY", g.ramp(u, 0., k), g.ramp(u, 1., 1 - k))
     g, u, v = start("Skid"); grain = g.noise(14., 5, .7)
-    out["Skid"] = g.done((.012, .011, .011), .52, alpha=g.math("MULTIPLY", g.math("MULTIPLY", side(g, u, .22), side(g, v, .3)), g.ramp(grain, .30, .75, .15, .72)))
+    out["Skid"] = g.done((.012, .011, .011), .52, alpha=g.math("MULTIPLY", g.math("MULTIPLY", side(g, u, .22), side(g, v, .3)), g.ramp(grain, .30, .75, .06, .40)))
     g, u, v = start("Tar"); out["Tar"] = g.done((.013, .0125, .0125), .34, alpha=g.math("MULTIPLY", side(g, u, .12), g.ramp(g.noise(3., 5, .65), .32, .46, .1, .95)))
     g, u, v = start("Refill"); f = g.noise(60., 4); c = g.mix(f, (.022, .021, .021), (.058, .055, .051)); c = g.mix(g.math("MULTIPLY", g.ramp(g.noise(.8, 5), .45, .75), .45), c, (.11, .09, .066))
     out["Refill"] = g.done(c, .66, height=f, dist=.002, alpha=.82)

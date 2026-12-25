@@ -102,17 +102,6 @@ def _chase_only():
             o.hide_render = True
 
 
-SAMPLED = ("DXB_Lamp", "DXB_Warm", "DXB_Line", "DXB_Frost", "DXB_HeadLamp", "LampRed", "Traffic_Tail", "Traffic_Head")
-
-
-def _few_lamps():
-    """Haze adds a faint glow to every material, and Cycles then files every face in the scene (12 million) as a lamp: 3 GB and much noise.
-    Only real lamps are aimed at; everything else still glows where a ray meets it."""
-    import bpy
-    for m in bpy.data.materials:
-        m.cycles.emission_sampling = "AUTO" if m.name.split(".")[0] in SAMPLED else "NONE"
-
-
 @contextlib.contextmanager
 def _phase_of(rb, loop, start):
     """Anchor the asphalt and wear textures of a joining segment to the lap's own, so that stone, cracks and paint continue across the join."""
@@ -190,7 +179,7 @@ def build(clip, track_dir, quality, events=()):
         with L.variant("arrival"):
             strip(); P.portal(col["Set"], M, L.BORE, 1)
         P.PART[:] = [0., L.LAP]
-    far, fkit = P.far_city(col["Far"])
+    far, fkit = P.far_city(col["Far"]); shops = P.shops(col["Set"], M, {"loop": (1, 2), "departure": (1,), "arrival": (1,)}[clip])
     # car, motion, light
     _car(quality)
     info = apply.apply(track_dir, name, frame0=1, running=1); cam = info["camera"]
@@ -202,15 +191,14 @@ def build(clip, track_dir, quality, events=()):
     st = skies.sky_state("dubai", L.WHEN, L.WEATHER, seed=3, north_deg=L.NORTH); st["fog"]["density_per_m"] *= .5      # high haze: thin at street level, thick towards the skyline
     sky = sky_blender.apply(sc, st, camera=cam, width=4096)
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
-    B.set_env(hour=h, grime=.55, gain=.6, pixel=36 / cam.data.lens / 2560); _late_lights()
+    B.set_env(hour=h, grime=.55, gain=.6, pixel=36 / cam.data.lens / 2560); _late_lights(); shops.set_env(gain=.6)
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .8
     d = cam.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 6.2, 5.6
-    c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 16
+    c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 24
     c.volume_bounces = 2; c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
     s = Scene(name, track_dir, S, far, col, M, quality, traffic, L, cam)
     sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and not m.name.startswith(("P992_", "W992_Lining", "W992_Lamp"))])
-    _few_lamps()
-    s.sky, s.kits, s.dust, s.extra = sky, (fkit,), dust, []
+    s.sky, s.kits, s.dust, s.extra, s.shops = sky, (fkit,), dust, [], shops
     if events:
         import dubai_events as ev; s.extra = ev.add(s, tuple(events), quality)
     gc.collect()
@@ -334,6 +322,7 @@ class Scene:
         ex, ey = (float(np.interp(f, self.mf, a)) for a in (self.mx, self.my))
         for o, (x, y) in self.blocks:                               # dark at a kilometre, evening by the time we pass
             r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -.9 + 2.7 * r; o.update_tag()
+        self.shops.pose(t % L.FRAMES + 1)
         if self.crowd:
             self.crowd.pose(t % L.FRAMES + 1)
         import tunnel_mouth as tm                               # the eye adapts through each mouth

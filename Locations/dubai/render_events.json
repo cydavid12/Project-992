@@ -1,6 +1,6 @@
 [
  {"id": "convoy", "form": "patch", "rarity": "uncommon", "tags": ["traffic", "supercar"], "f0": 1386, "f1": 1716, "rect": [0, 780, 1400, 700], "feather": 40, "minimumGap": 5400,
-  "note": "three original 1960s-style racers overtaking; modern designs wait for lib/supercars2"},
+  "note": "three original designs from World/supercars overtaking"},
  {"id": "fireworks", "form": "patch", "rarity": "rare", "tags": ["celebration", "sky"], "f0": 500, "f1": 890, "rect": [540, 60, 960, 700], "feather": 48, "occasion": "new-year-fireworks",
   "note": "hand-planned shells: the season schedule allows none at this sun height"},
  {"id": "dust-spin", "form": "branch", "kind": "rare", "rarity": "rare", "tags": ["crash"], "exitFrame": 1500, "frames": 420, "minimumGap": 21600,
