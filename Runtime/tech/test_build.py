@@ -31,4 +31,7 @@ check("a failed step is not taken as done", go()[1] == "a")
 F = {**S, "q": {**S["q"], "run": "true"}}; os.remove(f"{R}/q.out"); r = go("q", F); check("ending well without writing the output is a failure", not r[0] and "did not write q.out" in r[2])
 F = {**S, "p": {**S["p"], "run": "echo SCRIPT ERROR here", "fail_on": "SCRIPT ERROR"}}; check("an error line in the log is a failure", not go("p", F)[0])
 F = {**S, "p": {**S["p"], "run": "sleep 9", "minutes": .01}}; t = time.time(); check("a hanging step is stopped", not go("p", F)[0] and time.time() - t < 4)
+J = __import__("json").load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "steps.json")))["steps"]; B.ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+dead = [(n, p) for n, s in J.items() for p in s.get("inputs", []) if p[0] != "!" and "{place}" not in p and not p.endswith("steps.json") and not B.files([p] + [q for q in s["inputs"] if q[0] == "!"], "miami")]
+check(f"every input in steps.json names real files {dead or ''}", not dead); check("steps only need earlier steps", all(d in list(J)[:i] for i, s in enumerate(J.values()) for d in s.get("needs", [])))
 shutil.rmtree(R); print("RUNNER", "PASSED" if not bad else f"FAILED ({bad})"); sys.exit(bool(bad))
