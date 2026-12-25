@@ -36,18 +36,23 @@ func _init() -> void:
 	print("packed ", tiles.size(), " tiles, this run ", total / 1048576, " MB in memory, shared textures ", tex_bytes / 1048576, " MB")
 	quit()
 
+## File of the place's own folder, Runtime/places/<slug>/.
+func _place(f: String) -> String: return here.get_base_dir().get_base_dir().path_join("places").path_join(slug).path_join(f)
+
 func _shader(n: String) -> Shader:
 	var p := out.path_join("shared/%s.gdshader" % n)
 	var dir := here.path_join("shaders")
+	if FileAccess.file_exists(_place("shaders/%s.gdshader" % n)): dir = _place("shaders")
 	var s := FileAccess.get_file_as_string(dir.path_join(n + ".gdshader"))
-	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(dir.path_join(i + ".inc")))
+	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(here.path_join("shaders").path_join(i + ".inc")))
 	var sh := Shader.new(); sh.code = s
 	p = out.path_join("shared/%s_shader.res" % n)
 	ResourceSaver.save(sh, p); sh.take_over_path(p); return sh
 
 func _texture(n: String) -> Texture2D:
 	var p := out.path_join("shared/%s.res" % n)
-	var im := Image.load_from_file(src.path_join("shared/tex").path_join(n + ".png"))
+	var own := src.path_join(slug).path_join("tex").path_join(n + ".png")
+	var im := Image.load_from_file(own if FileAccess.file_exists(own) else src.path_join("shared/tex").path_join(n + ".png"))
 	var normal := n.ends_with("_n")
 	im.generate_mipmaps(normal)
 	# BC7 for colour with roughness, BC5 for normals: both are read directly by Apple silicon and by desktop graphics.
@@ -67,7 +72,9 @@ func _materials(fresh: bool) -> void:
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
 	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
-	var names := ground.keys() + plain.keys()
+	var extra: Dictionary = {}
+	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
+	var names := ground.keys() + plain.keys() + extra.keys()
 	if not fresh:
 		for n: String in names: mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
@@ -92,6 +99,15 @@ func _materials(fresh: bool) -> void:
 		if n == "roller": m.set_shader_parameter("kind", 1)
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
 		if n == "paint": m.render_priority = 1
+		_keep(n, m)
+	for n: String in extra:                                        # {shader, tex (colour + normal set), maps {uniform: texture}, params {uniform: number, or [r, g, b] in sRGB}}
+		var g: Dictionary = extra[n]; var m := ShaderMaterial.new()
+		if not sh.has(g.shader): sh[g.shader] = _shader(g.shader)
+		m.shader = sh[g.shader]; m.set_shader_parameter("noise_t", noise); m.set_shader_parameter("g_t", get_t.call("grime_a"))
+		if g.has("tex"): m.set_shader_parameter("a_t", get_t.call(g.tex + "_a")); m.set_shader_parameter("n_t", get_t.call(g.tex + "_n"))
+		for u: String in g.get("maps", {}): m.set_shader_parameter(u, get_t.call(g.maps[u]))
+		for u: String in g.get("params", {}):
+			var v: Variant = g.params[u]; m.set_shader_parameter(u, Color(v[0], v[1], v[2]) if v is Array else v)
 		_keep(n, m)
 	for h: String in [here.path_join("pack_props.gd"), here.get_base_dir().get_base_dir().path_join("streets/pack_props.gd")]:
 		if FileAccess.file_exists(h): (load(h) as GDScript).new().materials(self)

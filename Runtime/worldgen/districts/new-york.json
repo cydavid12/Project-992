@@ -76,5 +76,8 @@
   "West 44th Street",
   "West 43rd Street",
   "West 48th Street"
- ]
+ ],
+ "real_openings_to": 24,
+ "rest": "plaza",
+ "pavement": 6.5
 }

@@ -9,6 +9,7 @@ geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug']
 [ -f "cache/geo/$geo/place.npz" ] || python3 "$W/wg_import.py" "$slug"
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
+if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
 only=(); reg=()
 if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=(--only "$r"); reg=("$r"); fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"

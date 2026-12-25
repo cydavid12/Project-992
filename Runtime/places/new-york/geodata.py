@@ -76,6 +76,17 @@ def tall(t):
     return h, m or 0.
 
 
+def stacked(t):
+    """Volumes drawn inside each other from the ground up become volumes that stand on each other."""
+    out = []
+    for p, h, z, k in t:
+        for q, h2, z2, _ in t:
+            if q is not p and h2 < h - .3 and h2 > z and z2 <= z + .3 and p.intersection(q).area > .8 * p.area and q.area > p.area:
+                z = h2
+        out.append((p, h, z, k))
+    return out
+
+
 def buildings(fr, bx, where, areas):
     """Every building one record, or one record per step of its volume (part_of = the city's building number)."""
     sys.path.insert(0, DATA)
@@ -128,7 +139,22 @@ def buildings(fr, bx, where, areas):
             if m and low and sum(p[0].area for p in low) > .6 * foot.area and max(p[2] for p in m) > .7 * (h0 or 0):
                 tiers = [(p, h, z, {"mat": a["tags"].get("building:material", ""), "roof": a["tags"].get("roof:shape", ""), "col": a["tags"].get("building:colour", "")}) for p, a, h, z in m]
                 how["map parts"] = how.get("map parts", 0) + 1
+        if len(tiers) < 2 and h0 and h0 > 44 and foot.area > 380 and 1915 < x["year"] < 1962:      # zoning law of 1916: the tower steps back. Heights of the steps are ours
+            z, p = 0., tiers[0][0] if tiers else foot
+            x["steps"] = "estimated"
+            tiers = []
+            for f, d in ((min(.62, max(.4, 38 / h0)), 3.2), (.8, 3.4), (1., 0)):
+                tiers.append((p, h0 * f, z, {}))
+                z = h0 * f
+                q = max(polys(p.buffer(-d, join_style=2)), key=lambda q: q.area, default=None)
+                if q is None or q.area < 170:
+                    tiers[-1] = (p, h0, tiers[-1][2], {})
+                    break
+                p = q
+            how["steps estimated"] = how.get("steps estimated", 0) + 1
         if len(tiers) > 1:
+            x["top"] = max(t[1] for t in tiers)
+            tiers = stacked(tiers)
             for n, (p, h, z, t) in enumerate(sorted(tiers, key=lambda q: -q[1])):
                 out.append(rec(f"{i}.{n}", p, h, z, part_of=i))
         else:
