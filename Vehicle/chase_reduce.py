@@ -12,8 +12,8 @@ from mathutils.kdtree import KDTree
 
 # Largest movement of the surface in metres (99 % of points). One pixel of the finished picture is 2.1 mm at the tail.
 SEEN, WHEEL, INSIDE, OUTSIDE = .00005, .0001, .0006, .0010
-# used by name for exact contact (wipers on the glass) or for legible text, or shaded by their own bounding box: left as built
-EXACT = ("P992_Body_Windscreen", "P992_Details_Wiper", "P992_Plate", "P992_Details_Plate")
+# used by name for exact contact (wipers on the glass), legible text, shaded by their own bounding box, or mirrors in which a lamp's reflection would shift: left as built
+EXACT = ("P992_Body_Windscreen", "P992_Body_RearGlass", "P992_Body_DoorGlass", "P992_Body_QuarterGlass", "P992_Details_EnginePanel", "P992_Details_Wiper", "P992_Plate", "P992_Details_Plate")
 EXACT_MATERIALS = {"ExhaustTip", "ExhaustInner", "PlateBlack", "PlateSilver"}
 LIVE = {"NODES", "HOOK"}                          # modifiers that work while driving; all others are applied
 CLEAR = {"BSDF_TRANSPARENT", "BSDF_REFRACTION", "BSDF_GLASS"}
@@ -164,7 +164,7 @@ def main(quality, out):
     keep = os.environ.get("P992_CHASE_SEEN")                      # work on the reducer only: keeps the result of the views in a file
     vw = None if keep and os.path.exists(keep) else chase_view.Views(items, pose)
     seen = vw and vw.collect(chase_view.CHASE, (False, True), 1800); log("chase views")
-    outer = vw and vw.collect(chase_view.ROUND + chase_view.UNDER, (False, True), 1000); log("views all round")
+    outer = vw and vw.collect(chase_view.ROUND + chase_view.UNDER, (False,), 1000); log("views all round")
     pose(0); hinge.rotation_euler.x = 0
     for w in spins:
         w.rotation_euler.x = 0
@@ -183,7 +183,15 @@ def main(quality, out):
         exact = any(q.name.startswith(EXACT) for q in obs) or any(m and m.name in EXACT_MATERIALS for m in mats)
         exact = exact or o.name.startswith("P992_Lights_") and (a.mean() > .05 or s.V[:, 1].mean() < 1.0)       # rear lamps and lenses: glints and glow show any change
         a = near(a, s.V, s.T, turns); b = near(b, s.V, s.T, turns) | clear | lamp
-        a, b = (np.ones(len(a), bool),) * 2 if exact else (a, b | a)
+        b |= a
+        if exact:                                                # its own mesh, point for point: the wiper code counts on the order of the points
+            for q in obs:
+                fixed = [m for m in q.modifiers if m.type not in LIVE]
+                if fixed:
+                    q.data = bpy.data.meshes.new_from_object(q.evaluated_get(bpy.context.evaluated_depsgraph_get()), preserve_all_data_layers=True, depsgraph=bpy.context.evaluated_depsgraph_get())
+                    for m in fixed:
+                        q.modifiers.remove(m)
+            rows.append((o.name, len(obs), len(s.T), len(s.T), 0, len(s.T), 0.0)); continue
         PV, PT, PN, PM, base, far = [], [], [], [], 0, 0.0
         for kind, sel in (("seen", a), ("open", b & ~a)):
             lim = OUTSIDE if kind == "open" else INSIDE if o.name in inside else WHEEL if turns else SEEN
@@ -191,7 +199,7 @@ def main(quality, out):
                 V0, T0, N0 = s.take(sel & (s.M == k))
                 if not len(T0):
                     continue
-                V, T, d = (V0, T0, 0.0) if exact else simplify(V0, T0, lim)
+                V, T, d = simplify(V0, T0, lim)
                 N = N0 if T is T0 else shade(V, T, V0, T0, N0); far = max(far, d if kind == "seen" else 0)
                 PV.append(V); PT.append(T + base); PN.append(N); PM.append(np.full(len(T), k)); base += len(V)
         if not PV:                                               # nothing of it can ever be seen: the object stays, as an empty mesh, so that names still work
@@ -215,7 +223,7 @@ def main(quality, out):
     log("reduced", sum(r[2] for r in rows), "->", sum(r[5] for r in rows), "different triangles;", sum(r[1] * r[2] for r in rows), "->", sum(r[1] * r[5] for r in rows), "with repeats")
     if "CHASE_T" in bpy.data.scenes:
         bpy.data.scenes.remove(bpy.data.scenes["CHASE_T"])
-    with open(os.path.splitext(os.path.realpath(out))[0] + ".json", "w") as f:       # name, users, triangles before, seen, open, triangles after, movement in mm
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(out))), f"chase_{quality}_parts.json"), "w") as f:       # name, users, triangles before, seen, open, triangles after, movement in mm
         json.dump(rows, f)
     bpy.data.orphans_purge(do_recursive=True)
     for m in bpy.data.materials:                                 # haze or dust added later must not turn a million triangles into lamps

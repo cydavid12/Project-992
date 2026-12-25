@@ -99,6 +99,51 @@ def compare(out):
         e = Image.fromarray(np.clip(d * 4, 0, 255).astype("uint8")).convert("RGB"); w = Image.new("RGB", (a.width, a.height * 3)); [w.paste(i, (0, j * a.height)) for j, i in enumerate((a, b, e))]; w.save(f"{out}/{n}_trio.png"); rows.append(w)
 
 
+def rig(quality, out, a):
+    """Same numbers from the finished and the reduced car (--car: a saved finished car, else it is built)."""
+    import bpy, numpy as np, resource
+    from mathutils.bvhtree import BVHTree
+    res = {}
+    for kind in ("chase", "car"):                              # the smaller one first, so that the memory peak of each can be read
+        load(kind, quality, opt(a, "--car")); ob = bpy.data.objects; sc = bpy.context.scene; r = res[kind] = {}
+        r["names"] = sorted(o.name for o in ob); r["parents"] = sorted((o.name, o.parent.name if o.parent else "") for o in ob)
+        r["materials"] = sorted(m.name for m in bpy.data.materials); r["lamps"] = sorted((o.name, round(o.data.energy, 3)) for o in ob if o.type == "LIGHT")
+        r["material_of"] = sorted((o.name, tuple(sorted({s.material.name for s in o.material_slots if s.material}))) for o in ob if o.type == "MESH")
+
+        def box(n):
+            e = bpy.data.objects[n].evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); c = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", c)
+            M = np.array(e.matrix_world); c = c.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; m.calc_loop_triangles(); t = np.empty(len(m.loop_triangles) * 3, np.int32); m.loop_triangles.foreach_get('vertices', t); e.to_mesh_clear(); return c, t.reshape(-1, 3)
+        trk = opt(a, "--track")
+        if trk:
+            import apply
+            r["drive"] = {}; r["lamps_keyed"] = [bool(apply.apply(trk, "loop", running=.5)["lamps"])]
+            for f in (1, 200, 431):
+                sc.frame_set(f)
+                r["drive"][f] = {n: box("P992_" + n) for n in ("Wheels_Tyre_FL", "Wheels_Rim_FR", "Wheels_Rim_RL", "Wheels_Caliper_RL", "Wheel_Rim", "Glove_L", "Driver_Suit", "Body_Door_R", "Aero_WingMain")}
+            ob["P992_WingHinge"].rotation_euler.x = -.3; r["drive"]["wing up"] = {n: box("P992_" + n) for n in ("Aero_WingMain", "Aero_WingBlade", "Aero_WingEndplate_R", "Aero_WingSupport_R")}
+        load(kind, quality, opt(a, "--car")); ob = bpy.data.objects
+        import car_weather
+        t = time.time(); m = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss; cw = car_weather.CarWeather(ob["P992_Body"], drive(), "new-york"); i = cw.set(400)
+        r["weather"] = [round(time.time() - t), i.get("beads"), i.get("runs"), round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 20, 2)]
+        r["wiper_fit"] = sorted((k, str(v)) for k, v in i["wiper_fit"].items()); r["wrapped"] = sorted(cw.done); r["wing_wipers"] = {}
+        for f in (400, 415, 430):
+            i = cw.set(f); bpy.context.scene.frame_set(f + 1); w = r["wing_wipers"][f] = {n: box("P992_" + n) for n in ("Aero_WingBlade", "Aero_WingEndplate_L", "Details_WiperRubber_L", "Details_WiperBlade_R")}
+            w["state"] = np.array([i["wiper"], i["wing_deg"]])
+    x, y = res["car"], res["chase"]; bad = 0
+    for k in ("names", "parents", "materials", "lamps", "material_of", "lamps_keyed", "wiper_fit", "wrapped"):
+        p, q = x.get(k, []), y.get(k, []); bad += p != q; print("RIG", "ok  " if p == q else "DIFF", k, len(p), "" if p == q else f"only car {[v for v in p if v not in q][:6]} only chase {[v for v in q if v not in p][:6]}")
+    for k in ("drive", "wing_wipers"):
+        for f in x.get(k, {}):
+            for n in x[k][f]:
+                if n == "state":
+                    d = float(np.abs(x[k][f][n] - y[k][f][n]).max())
+                else:                                        # how far the reduced part lies from the finished one, in the same frame
+                    v, q = y[k][f][n][0], x[k][f][n]; tree = BVHTree.FromPolygons(q[0].tolist(), q[1].tolist()); d = max((tree.find_nearest(p)[3] for p in v.tolist()), default=0)
+                lim = .005                                   # worst single point; chase_reduce allows it on parts nobody sees, seen ones stay 20 times closer
+                bad += d > lim; print("RIG", "ok  " if d <= lim else "DIFF", k, f, n, f"{d * 1e3:.2f} mm", x[k][f][n].round(3).tolist() if n == "state" else "")
+    print("RIG weather [seconds, beads, runs, process peak GB]: car", x["weather"], "chase", y["weather"], "|", "ALL OK" if not bad else f"{bad} DIFFERENCES")
+
+
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if a[0] == "compare":
