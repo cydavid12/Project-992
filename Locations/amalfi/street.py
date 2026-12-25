@@ -10,9 +10,10 @@ INSET = dict(bar=2.7)
 
 
 class Mute:
-    """Swallows a kit call, so that the seeded draws behind it stay as they were."""
-    def add(self, *a, **k): return None
-    def part(self, *a, **k): return None
+    """Swallows a kit call but keeps its place in the kit's count, so that every seeded draw behind it stays as it was."""
+    def __init__(self, kit): self.kit = kit
+    def add(self, *a, **k): return None                                   # the house over the shop takes this number
+    def part(self, *a, **k): self.kit._n += 1
 
 
 def shop_at(A, side, n, w):
@@ -130,8 +131,8 @@ smooth_ = layout.smooth
 def runabouts(A):
     """Three motor boats that circle in the bay, one lap a minute, each with its own curved wake."""
     hull = bpy.data.meshes["AM_Gozzo"]; surf = A.surf
-    for i, (s, u, R, ph, sc) in enumerate(((352.0, 175.0, 62.0, .3, 1.25), (300.0, 260.0, 95.0, 2.9, 1.5), (560.0, 210.0, 70.0, 4.4, 1.2))):
-        c = np.asarray(surf.point(s, 0.0)); y = float(surf.frame(s)["yaw"]); c = c + [math.cos(y) * u, math.sin(y) * u, 0]; e = bpy.data.objects.new(f"AM_Runabout{i}", None); o = bpy.data.objects.new(f"AM_RunHull{i}", hull); w = bpy.data.objects.new(f"AM_RunWake{i}", wake(f"AM_RunWake{i}", 2.2, -2.9 * sc, 62, .26, 2.0, 24, R))
+    for i, (x, y, R, ph, sc) in enumerate(((272.0, 318.0, 46.0, 1.2, 1.25), (415.0, 372.0, 85.0, 4.0, 1.6), (300.0, 640.0, 60.0, 4.4, 1.2))):
+        c = np.array([x, y, 0.0]); e = bpy.data.objects.new(f"AM_Runabout{i}", None); o = bpy.data.objects.new(f"AM_RunHull{i}", hull); w = bpy.data.objects.new(f"AM_RunWake{i}", wake(f"AM_RunWake{i}", 2.2, -2.9 * sc, 62, .26, 2.0, 24, R))
         for q in (e, o, w):
             A.lap.objects.link(q)
         o.parent = w.parent = e; o.scale = (sc,) * 3; o.rotation_euler = (.07, -.05, 0); o.location = (0, 0, .12)
@@ -160,3 +161,22 @@ def gulls(A):
             b = -d * .42; x, z = v[:, 0] * math.cos(b) + v[:, 2] * math.sin(b), -v[:, 0] * math.sin(b) + v[:, 2] * math.cos(b); h = a + (0 if d > 0 else math.pi); O.append(np.c_[x * math.cos(h) - v[:, 1] * math.sin(h), x * math.sin(h) + v[:, 1] * math.cos(h), z] + c + [R * math.cos(a), R * math.sin(a), 1.4 * math.sin(w * 2 * t + p2)])
         me.vertices.foreach_set("co", np.concatenate(O).astype("f").ravel()); me.update()
     A.hooks.append(pose)
+
+
+def clouds(A):
+    """A few thin streaks of cirrus and a faint bank of far cumulus over the sea: a painted band 24 km out that travels with the car."""
+    from terrain_mat import NT
+    m = bpy.data.materials.new("AM_CloudVeil"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); nt = NT(t); sp = nt("ShaderNodeSeparateXYZ", None, None, _0=nt("ShaderNodeUVMap", 0)); a, e = sp.outputs[0], sp.outputs[1]      # degrees round the horizon and above it
+    P = lambda x, y, z=0.0: nt("ShaderNodeCombineXYZ", 0, None, _0=nt.mul(a, x), _1=nt.mul(e, y), _2=z); n = lambda v, d, r, w=0.0: nt("ShaderNodeTexNoise", 0, None, Vector=v, Scale=1.0, Detail=d, Roughness=r, Distortion=w)
+    tilt = nt("ShaderNodeVectorRotate", 0, dict(rotation_type="Z_AXIS"), Vector=nt("ShaderNodeCombineXYZ", 0, None, _0=a, _1=nt.mul(e, 1.6)), Angle=.22); streak = n(nt.v("MULTIPLY", tilt, (.045, .42, 1)), 8.0, .62, .9); patch = n(P(.035, .07, 3.0), 3.0, .5); fibre = n(nt.v("MULTIPLY", tilt, (.16, 2.6, 1)), 5.0, .6, .5)
+    ci = nt.mul(nt.mul(nt.ramp(streak, .46, .74), nt.ramp(patch, .44, .62)), nt.mul(nt.ramp(fibre, .25, .75, .55, 1.0), nt.mul(nt.ramp(e, 3.5, 9.0), nt.ramp(e, 38.0, 24.0))))
+    top = nt.add(1.0, nt.mul(nt.ramp(n(P(.11, 0.0, 9.0), 3.0, .5), .42, .72), 2.6)); puff = n(P(.55, 1.3, 5.0), 6.0, .55); cu = nt.mul(nt.ramp(nt.sub(nt.add(e, nt.mul(nt.sub(puff, .5), 2.6)), top), .25, -.55), nt.mul(nt.ramp(e, .5, 1.6), nt.ramp(top, 1.25, 1.9)))
+    al = nt.m("MAXIMUM", nt.mul(ci, .50), nt.mul(cu, .30)); em = nt("ShaderNodeEmission", 0, None, Color=nt.col(nt.ramp(cu, 0, .5), (.93, .95, 1.0), (.88, .89, .93)), Strength=CLOUD); nt("ShaderNodeOutputMaterial", None, None, Surface=nt("ShaderNodeMixShader", 0, None, _0=al, _1=nt("ShaderNodeBsdfTransparent", 0), _2=em)); m.cycles.emission_sampling = "NONE"
+    I, J = 121, 16; az = np.linspace(0, 360, I); el = np.linspace(.2, 40, J); V, U = [], []
+    for q in el:
+        for w in az:
+            V.append((24000 * math.cos(math.radians(q)) * math.sin(math.radians(w)), 24000 * math.cos(math.radians(q)) * math.cos(math.radians(w)), 24000 * math.sin(math.radians(q)))); U.append((w, q))
+    o = mesh("AM_CloudVeil", V, [(j * I + i, j * I + i + 1, (j + 1) * I + i + 1, (j + 1) * I + i) for j in range(J - 1) for i in range(I - 1)], m, A.far, U, True); o.visible_shadow = o.visible_diffuse = False
+
+
+CLOUD = .62

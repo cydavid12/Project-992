@@ -57,6 +57,7 @@ class Amalfi:
             mouth = {"departure": self.meta["mouth_from_join"]["departure"], "arrival": self.meta["clips"]["arrival"]["distance"] - self.meta["mouth_from_join"]["arrival"]}.get(clip); o = np.argsort(self.d["frame"]); q = self.d["s"][o] - np.interp(0, self.d["frame"][o], self.d["s"][o])
             self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "amalfi", quality=quality, **({} if mouth is None else {"mouth": int(np.interp(mouth, q, self.d["frame"][o]))})); log("car weather")
         self.cam = motion.apply(track_dir, clip, frame0=1, running=1)["camera"]
+        self.cam.data.clip_end = 60000                                        # the open sea, the next capes and the cloud band
         log("car")
         # light
         self.sky = sky_blender.ready("amalfi", _when(), "haze", scene=sc, seed=3, north_deg=_north(), frames=FRAMES, frame0=1,
@@ -102,7 +103,7 @@ class Amalfi:
         self.tiles = [(inst(self.lap, "AM_Tile", k), k) for k in range(-1, 3)]
         self.tiles += [(inst(self.green, "AM_GreenTile", k), k) for k in range(-1, 2)]          # plants, houses: not on the farthest copy, over 1 km away
         self.seas = [(inst(self.sea, "AM_SeaTile", k), k) for k in range(-3, 13)]
-        dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "TL_", "AM_Black", "AM_Damp", "AM_Wake", "W992_Pipe"))]); dress.after_haze(self)
+        dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "TL_", "AM_Black", "AM_Damp", "AM_Wake", "AM_CloudVeil", "W992_Pipe"))]); dress.after_haze(self)
         import camera_look
         self.look = camera_look.CameraLook(sc, self.cam, os.path.join(track_dir, clip + ".npz"), t0=360 if clip == "arrival" else self.f0)
         log("built", len(bpy.data.objects), "objects")

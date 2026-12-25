@@ -152,7 +152,7 @@ def village(A, quality):
             x, y, z = np.asarray(surf.point(m, sg * o)); yaw = f["yaw"] + (-math.pi / 2 if sg > 0 else math.pi / 2)
             x, y = x + sg * math.cos(f["yaw"]) * bow, y + sg * math.sin(f["yaw"]) * bow
             if _fits(rects, x, y, yaw, w - .3, 7.5, -.25):
-                shop = street.shop_at(A, side, front, w); front += 1; mute[0] = street.Mute() if shop else kit
+                shop = street.shop_at(A, side, front, w); front += 1; mute[0] = street.Mute(kit) if shop else kit
                 house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace", clutter=.8, wear=1.15)
                 if shop:
                     street.open_shop(A, kit, shop, x, y, z - .02, yaw, look["tint"], look["accent"], 2 if sg < 0 else 1)
@@ -370,7 +370,7 @@ class Classic:
 def life(A, quality):
     import street, traffic
     A.hooks, A._movers = [], []; surf = A.surf; L = surf.length; step = A.step; col = bpy.data.collections.new("AM_Life"); bpy.context.scene.collection.children.link(col)
-    fo = bpy.data.objects.new("AM_FerryBoat", ferry()); wk = bpy.data.objects.new("AM_FerryWake", street.wake("AM_FerryWake", 12.0, -11.0, 420, .34, 5.6, 150)); col.objects.link(fo); col.objects.link(wk); wk.parent = fo; A._movers.append(fo); w = 2 * math.pi / 60
+    fo = bpy.data.objects.new("AM_FerryBoat", ferry()); wk = bpy.data.objects.new("AM_FerryWake", street.wake("AM_FerryWake", 12.0, -11.0, 520, .34, 9.5, 230)); col.objects.link(fo); col.objects.link(wk); wk.parent = fo; A._movers.append(fo); w = 2 * math.pi / 60
     def sail(t, s, f):
         p = np.array([*FERRY, 0.0]) + step * t / 60; n = np.array([step[1], -step[0], 0]) / np.hypot(*step[:2]); lat = 22 * math.sin(w * t); dl = 22 * w * math.cos(w * t); p = p + n * lat; v = step / 60 + n * dl
         fo.location = (p[0], p[1], .06 * math.sin(w * 11 * t)); fo.rotation_euler = (.006 * math.sin(w * 13 * t), .012 * math.sin(w * 9 * t + 1), math.atan2(-v[0], v[1]))
@@ -431,6 +431,8 @@ def far(A, quality):
         U, W_ = np.meshgrid(np.linspace(0, 1, 90), np.linspace(-1, 1, 40)); ridge = h * (1 - U) ** .8 * (.75 + .5 * fbm(U * 5, U * 0 + j, 4, seed=j)) ; zz = ridge * np.maximum(1 - np.abs(W_) ** 1.15, 0) * (1 + .5 * fbm(U * 14, W_ * 5, 5, seed=60 + j, ridged=True)) - 8
         p = al * a + n * b * 0; P = p + (U[..., None] * (n * len_ + al * 500) - n * 2600) + al * (W_ * (900 + 500 * (1 - U)))[..., None]; P[..., 2] = zz; I = np.arange(90 * 40).reshape(40, 90)
         f = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4); c = mesh(f"AM_Cape{j}", P.reshape(-1, 3), f.tolist(), simple("AM_FarRock", (.115, .125, .080), .95), A.far, smooth_=True); capes.append(c)
+    import street
+    street.clouds(A)
     A.hooks = getattr(A, "hooks", []) + getattr(A, "fades", []); base = [(o, o.location.copy()) for o in A.far.objects]; run = lambda t, s, f: [setattr(o, "location", b + Vector(A.step * (t / 60))) for o, b in base]
     A.hooks = getattr(A, "hooks", []) + [run]
 
