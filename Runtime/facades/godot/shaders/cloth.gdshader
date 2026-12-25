@@ -3,8 +3,8 @@ shader_type spatial;
 render_mode cull_disabled;
 global uniform float p992_night; global uniform float p992_time; global uniform vec2 p992_wind;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
-instance uniform vec4 flood = vec4(0.0);
-instance uniform vec4 flood_geo = vec4(3.6, 3.2, 5.0, 0.0);
+instance uniform vec4 flood : instance_index(0) = vec4(0.0);
+instance uniform vec4 flood_geo : instance_index(1) = vec4(3.6, 3.2, 5.0, 0.0);
 varying vec3 lp;
 void vertex() {
 	lp = VERTEX; float free = COLOR.a < 0.99 ? 1.0 - COLOR.a : 0.0;      // loose edges (valances) move in the wind

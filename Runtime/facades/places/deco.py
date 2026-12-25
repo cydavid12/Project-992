@@ -81,6 +81,8 @@ def deco_hotel(S, P):
         x0, x1 = (max(R, 0.6) + 0.4, cx - 1.9) if side < 0 else (cx + 1.9, W - max(R, 0.6) - 0.4); k = max(1, round((x1 - x0) / 4.2))
         for j in range(k):
             c = x0 + (x1 - x0) * (j + 0.5) / k; hw = (x1 - x0) / k / 2 - 0.35; F.win(c - hw, c + hw, pf + 0.5, pf + 2.55, cols=max(2, round(hw * 2 / 0.95)), bars=0, kind=0.5, sill=True, open_=False)
+    for x in (cx - 1.36, cx + 1.36): F.rib(x, pf, pf + 2.95, 0.24, 0.09, acc)      # stepped door surround
+    F.band(cx - 1.5, cx + 1.5, pf + 2.95, 0.18, 0.11, acc); F.band(cx - 1.25, cx + 1.25, pf + 3.13, 0.1, 0.07, trim)
     for x in (cx - 1.75, cx + 1.75):      # sconces beside the door
         c = plan.P(x, pf + 2.0, 0.06); m.lod = (0, 1); m.box("metal", c, (0.12, 0.34, 0.08), CHROME, plan.yaw(x)); m.box("lamp", c + plan.V(x, (0, 0, 0.05)), (0.09, 0.28, 0.05), lin("#ffd9a8"), plan.yaw(x), uv2=(0.7, 0))
         m.lod = (0, 2); q = [plan.P(x - 1.2, pf + 0.6, 0.02), plan.P(x + 1.2, pf + 0.6, 0.02), plan.P(x + 1.2, pf + 3.2, 0.02), plan.P(x - 1.2, pf + 3.2, 0.02)]; m.quad("glow", q, lin("#ffd9a8"), ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(0.9, 0))
@@ -112,9 +114,10 @@ def deco_hotel(S, P):
         c = plan.P(W * (0.2 + 0.2 * i) + r.uniform(-1, 1), top + 0.55, -6 - r.uniform(0, 14)); m.box("metal", c, (1.2, 1.0, 0.9), lin("#a9a79f"), r.uniform(0, 0.3))
     m.box("stucco", plan.P(W * 0.7, top + 1.4, -9.0), (3.2, 2.8, 4.2), body, 0.0)
     # ---- porch or terrace, and the cafe on the pavement in front of it
-    m.lod = (0, 3); pa, pb = max(rad[0] * 0.6, 0.4), W - max(rad[1] * 0.6, 0.4); sw = P.get("steps_w", 3.4)
+    plan = S.flat; m.lod = (0, 3); pa, pb = max(rad[0] * 0.6, 0.4), W - max(rad[1] * 0.6, 0.4); sw = P.get("steps_w", 3.4)
     st.porch(m, plan, pa, pb, dep, pf, roof_h, body, trim, S.key, steps=(cx, sw), posts=P.get("posts", "round"), tint=lin(P.get("terrazzo", "#c9b9a3")), motif=P.get("motif", "rings"),
              lamp_col=lin(P.get("porch_lamp", "#ffd6a0")), roofed=roofed)
+    S.cover = [roof_h - 0.28 if roofed else 0.0, dep, pa, pb]
     kerb = S.gap - P.get("half_road", 6.3); cafe = P.get("cafe", {}); cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
     for x0, x1 in ((pa, cx - sw / 2 - 0.5), (cx + sw / 2 + 0.5, pb)):
         k = max(1, int((x1 - x0) / 1.75))
@@ -173,4 +176,4 @@ def deco_hotel(S, P):
     else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0)]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 6.0), 0.0]
     st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, pa - 1.0, pb + 1.0, dep, kerb, fl, 1.5, 0.12); st.pavement_light(m, plan, pa - 1.0, pb + 1.0, kerb, kerb + 2.5, fl, 0.7, 0.0)
+    st.pavement_light(m, plan, pa - 1.0, pb + 1.0, dep, kerb, fl, 1.5, 0.12); st.pavement_light(m, plan, pa - 1.0, pb + 1.0, kerb, kerb + 2.5, fl, 0.75, 0.13)
