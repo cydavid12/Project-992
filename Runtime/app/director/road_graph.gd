@@ -58,6 +58,9 @@ var conn_state: PackedInt32Array
 var conn_jump: PackedInt32Array
 var conn_foe0: PackedInt32Array
 var foe: PackedInt32Array
+var wide0: PackedInt32Array               # turns that a long vehicle cannot share with another vehicle
+var wide: PackedInt32Array
+var wide_b: PackedFloat32Array
 var foe_a: PackedFloat32Array
 var foe_b: PackedFloat32Array
 var foe_yield: PackedInt32Array
