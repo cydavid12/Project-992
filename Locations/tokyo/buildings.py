@@ -58,15 +58,18 @@ def cloth(b, y0, y1, z0, z1, x=-.24, seed=0):
         roombox(b, y0 - .15, y1 + .15, .2, 2.6)
         lived_in(b, y0 + w * .55, y1, z0, z1, f"cloth{seed}")
     elif k == 2:                                           # shoji
-        b.quad((x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1), "TK_Curtain")
-        n, m = max(4, int(w / .2)), max(3, int((z1 - z0) / .3))
-        for i in range(n + 1):
-            y, t = y0 + w * i / n, .02 if i in (0, n // 2, n) else .006
-            b.box((x + .004, y - t, z0), (x + .02, y + t, z1), "TK_WoodLight", 0)
-        for j in range(m + 1):
-            z = z0 + (z1 - z0) * j / m
-            b.box((x + .004, y0, z - .006), (x + .02, y1, z + .006), "TK_WoodLight", 0)
-        roombox(b, y0, y1, z0, z1, .3, "TK_Curtain")
+        for a, c, dx in ((y0, y0 + w * .47, 0.), (y0 + w * .16, y0 + w * .63, -.035)):   # two leaves, one slid most of the way behind the other
+            X = x + dx
+            b.quad((X, a, z0), (X, c, z0), (X, c, z1), (X, a, z1), "TK_Curtain")
+            n, m = max(3, int((c - a) / .2)), max(3, int((z1 - z0) / .3))
+            for i in range(n + 1):
+                y, t = a + (c - a) * i / n, .02 if i in (0, n) else .006
+                b.box((X + .004, y - t, z0), (X + .02, y + t, z1), "TK_WoodLight", 0)
+            for j in range(m + 1):
+                z = z0 + (z1 - z0) * j / m
+                b.box((X + .004, a, z - .006), (X + .02, c, z + .006), "TK_WoodLight", 0)
+        roombox(b, y0 - .15, y1 + .15, .2, 2.6)
+        lived_in(b, y0 + w * .6, y1, z0, z1, f"shoji{seed}")
     else:                                                  # roller blind with the room showing below it
         z = z0 + (z1 - z0) * .38
         b.quad((x, y0 + .02, z), (x, y1 - .02, z), (x, y1 - .02, z1), (x, y0 + .02, z1), "TK_Curtain")
@@ -83,8 +86,24 @@ def m_window(kind, w=BW, v=0):
     wall_hole(b, w, FH, y0, y1, z0, z1)
     if kind in ("small", "pipes"):
         sliding(b, y0, y1, z0, z1, panes=1)
-        b.quad((-.12, y0, z0), (-.12, y1, z0), (-.12, y1, z1), (-.12, y0, z1), "TK_GlassFrost")
-        roombox(b, y0, y1, z0, z1, .5, "TK_Curtain")
+        q = random.Random(f"small{v}")
+        if v == 1:                                          # kitchen: clear pane, pans on a rail, a lit room
+            roombox(b, y0 - .5, y1 + .5, .2, 2.6)
+            lived_in(b, y0, y1, z0, z1, "kitchen")
+        elif v == 2:                                        # tilted glass louvres of a bathroom, the fan stays dark behind
+            for i in range(int((z1 - z0 - .1) / .085)):
+                z = z0 + .07 + i * .085
+                b.quad((-.17, y0 + .05, z), (-.17, y1 - .05, z), (-.10, y1 - .05, z + .07), (-.10, y0 + .05, z + .07), "TK_GlassFrost")
+            roombox(b, y0 - .4, y1 + .4, .2, 2.6, 1.5)
+        else:                                               # frosted lower pane, bottles and brushes as shapes right behind it
+            zz = z0 + (z1 - z0) * (.62 if v == 0 else 1.)
+            b.quad((-.12, y0, z0), (-.12, y1, z0), (-.12, y1, zz), (-.12, y0, zz), "TK_GlassFrost")
+            roombox(b, y0 - .4, y1 + .4, .2, 2.6, 1.7)
+        y = y0 + .08
+        while y < y1 - .08 and kind == "small":
+            h = q.uniform(.1, .24)
+            b.lathe([(.032, z0), (.034, z0 + h * .7), (.012, z0 + h * .8), (.012, z0 + h), (0, z0 + h)], q.choice(("TK_White", "TK_RedPaint", "TK_Leaf", "TK_Beige")), (-.165, y, 0), 10)
+            y += q.uniform(.08, .2)
         b.lathe([(.0, .1), (.085, .1), (.09, .02), (.09, 0)], "TK_Alu", (0, 1.55, 2.3), 16, "x")  # vent cowl
         b.tube([(.05, 1.86, 0), (.05, 1.86, FH)], .035, "TK_Beige", 10, False)
         for z in (.6, 2.1):
@@ -558,7 +577,7 @@ def rooftop(b, rnd, w, d, z):
 MODS = {}
 
 
-VARIED = ("curtain", "half", "ribbon", "window", "tall", "grille")
+VARIED = ("curtain", "half", "small", "ribbon", "window", "tall", "grille")
 
 
 def mod(kind, key=""):
@@ -582,18 +601,25 @@ def rewall(o, wall):
 
 
 def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", style="zakkyo", shops=(("izakaya", 1., "h00"),),
-             gf=3.7, blades=(), sides=(None, None), detail=True, corner=None):
+             gf=3.7, blades=(), sides=(None, None), detail=True, corner=None, D=4.5):
     """One plot. at = ground point of the frontage's local origin; rot turns outward +X to the street.
     sides = first exposed storey of the y=0 and y=w flanks (None = hidden by a neighbour).
     corner = (flank index, [(kind, width m, sign)], [(graphic face, width, storey)]): shopfronts and wall signs on a side-road flank.
     shops = [(kind, width fraction, sign face)], blades = [(face, y, width)] stacked upward when they share y."""
     T = Matrix.Translation(at) @ Matrix.Rotation(rot, 4, "Z")
     P = lambda x, y, z: T @ Vector((x, y, z))
+    heroes = [k[5:] for k, *_ in (*shops, *(corner[1] if corner else ())) if k.startswith("hero:")]    # stocked shops of World/stores.py
+    if heroes:
+        import hero
+        gf = max(hero.top(k) for k in heroes)
     H = gf + floors * FH
     y = 0.
     for k, (kind, frac, sign) in enumerate(shops):
         sw = w * frac
-        rewall(shop(kind, sw, gf, rnd.randrange(10 ** 6), sign).obj(f"TK_shop_{name}_{k}", coll, P(0, y, 0), rot), wall)
+        if kind.startswith("hero:"):
+            hero.store(kind[5:], P(0, y + sw / 2, 0), rot); y += sw
+            continue
+        rewall(shop(kind, sw, gf, rnd.randrange(10 ** 6), sign, D).obj(f"TK_shop_{name}_{k}", coll, P(0, y, 0), rot), wall)
         if kind not in ("shutter", "lobby"):
             lamp(coll, f"shop_{name}_{k}", "shop", P(.1, y + sw / 2, 1.9), (sw * .8, 1.4), T.to_3x3() @ Vector((1, 0, -.75)))
         y += sw
@@ -616,6 +642,8 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
         b.box((-d, yy, gf if corner and corner[0] == (yy > 0) else 0), (-.2, yy + t, H if ex is None else gf + ex * FH), "TK_W_plaster", 0)
     b.box((-d, .1, H - .1), (-.02, w - .1, H), "TK_W_plaster", 0)
     b.box((-d, 0, 0), (-d + .1, w, H), "TK_W_plaster", 0)
+    if heroes:
+        b.box((-d, .1, gf - .06), (-.02, w - .1, gf), "TK_W_plaster", 0)
     for f in range(floors):
         z = gf + f * FH
         b.box((-.02, 0, z - .06), (.045, w, z + .06), "TK_W_plaster", .008)
@@ -643,11 +671,14 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
         r2 = rot + (math.pi / 2 if s else -math.pi / 2)
         cr = corner and corner[0] == s
         if cr:
-            x, out = -1.5, T.to_3x3() @ Vector((0, 1 if s else -1, 0))
+            x, out = -D - .25 if heroes else -1.5, T.to_3x3() @ Vector((0, 1 if s else -1, 0))
             yf = w if s else 0.
             c = B()
             c.box((x, yf - .12 if s else 0, 0), (-.2, yf if s else .12, gf), "TK_W_plaster", 0)
             for k, (kind, sw, sign) in enumerate(corner[1]):
+                if kind.startswith("hero:"):
+                    hero.store(kind[5:], P(x - sw / 2, yf, 0), r2); x -= sw
+                    continue
                 rewall(shop(kind, sw, gf, 77 + k, sign, 2.1).obj(f"TK_corner_{name}_{k}", coll, P(x if s else x - sw, yf, 0), r2), flank)
                 lamp(coll, f"corner_{name}_{k}", "shop", P(x - sw / 2, yf, 1.9) + out * .15, (sw * .8, 1.4), out + Vector((0, 0, -.6)))
                 x -= sw

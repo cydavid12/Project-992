@@ -1,15 +1,17 @@
-# Tokyo report
-**Works.** `scene.py`: 60 s loop, departure, arrival; links use `build_link` behind Tokyo's own mouth. Loop: red light, umbrellas crossing, train, and a 0.5 m lane shift round night roadworks (one lane each way, so no true lane change). Car rain is `car_weather`.
+# Tokyo report (Cycles pass stopped 25 December for the real-time change)
+**Reuse**
+- Layout: `lap.py` (565 m lap, signals, stop), `set.py` PLOTS, `loop.py` street_b.
+- Shops: `hero.py` puts World/stores rooms under Tokyo floors; store beside the stop, arcade and screen corner facing the camera.
+- Films: `gen_screens.py`, eight original loops plus moving layers. `films()` gives the mean colour for each screen's lamp.
+- Materials: `kit.py` (wet, worn, grime). Lights: `lighting.py` KINDS.
+- Assets: `fetch_assets.py`, `gen_signs.py`, `sources.json`.
 
-**Measured.** Pictures, mean difference (per pixel) of 255: loop 0/1800 0.04 (1.0); departure 0/loop 0 0.05 (2.8); arrival 360/loop 720 0.05 (2.9, before final tuning). 1280x832: 442 s at 44 samples, peak 5.84 GB; street still 309 s, 5.86 GB. Arrival 5.63 GB, only at 640x416.
+**Most real, and why:** coloured screens mirrored in wet road; deep stocked shops; umbrellas against bright glass; wires; rain crossing lamps.
 
-**Wrong or unverified.**
-- Hero stores and landmarks not placed. Traffic library's second pass not adopted.
-- Memory at full size, and in loop frames 500-900 or the arrival at 1280x832, not measured: may pass 6 GB.
-- Drops hardly show on the flat tail; pale trousers of the near walker too bright.
-- Never viewed: opposing cars in the links, train, indicators, moving footage of this version. Mac not run.
-- `render_still.py` keeps the old car rain; not run since the people change.
+**Looks fake:** plain tower lobby, clean rails and posts, dark far windows.
 
-**Room for rare events.** Sky over the street axis; side streets at lap Y 16.5 and 366.5.
+**Measured** (1280x832, 2 samples): loop frame 1090 6.36 GB, 700 6.81; departure 5.70. At 2560x1664, 1 sample: 8.35. The 6 GB target is missed. 960x624, 24 samples: 220 s.
 
-Pictures: `Handoff/renders/tokyo/`.
+**Never viewed:** small-window rooms, litter, kerbs, lobby posters, brighter shops, merged new road (it builds). Flicker, seams, arrival memory, tunnel mouth not re-checked. `stores_draft_960.jpg` predates these; other stills predate this pass. No events built.
+
+**Shared bug:** `traffic_people.seated(gloves=True)` needs weights `w`, which people_body no longer keeps; `loop.dense_weights` works around it.
