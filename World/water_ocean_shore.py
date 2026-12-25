@@ -35,59 +35,53 @@ def _hll(hl, ul, vl, hr, ur, vr):
     return m, (sr * (ql * ul + .5 * G * hl * hl) - sl * (qr * ur + .5 * G * hr * hr) + sl * sr * (qr - ql)) * i, m * (vl if m > 0 else vr)
 
 
+@njit(inline="always")
+def _face(hA, zA, uA, vA, hB, zB, uB, vB, hC, zC, uC, vC, hD, zD, uD, vD):
+    """Flux through the face between cells B and C: (mass, momentum for the B side, for the C side, transverse), bed terms included."""
+    if hB <= DRY and hC <= DRY:
+        return 0.0, 0.0, 0.0, 0.0
+    wB, wC = hB + zB, hC + zC; hl, wl, hr, wr = hB, wB, hC, wC; m = hB > DRY and hC > DRY
+    if m and hA > DRY:
+        hl += .5 * _lim(hB - hA, hC - hB); wl += .5 * _lim(wB - hA - zA, wC - wB)
+    if m and hD > DRY:
+        hr -= .5 * _lim(hC - hB, hD - hC); wr -= .5 * _lim(wC - wB, hD + zD - wC)
+    zl, zr = wl - hl, wr - hr; zs = max(zl, zr); a, b = max(0.0, wl - zs), max(0.0, wr - zs)
+    f1, f2, f3 = _hll(a, uB + .5 * _lim(uB - uA, uC - uB), vB + .5 * _lim(vB - vA, vC - vB), b, uC - .5 * _lim(uC - uB, uD - uC), vC - .5 * _lim(vC - vB, vD - vC))
+    return f1, -f2 - .5 * G * (hl * hl - a * a) - .5 * G * (hl + hB) * (zl - zB), f2 + .5 * G * (hr * hr - b * b) + .5 * G * (hr + hC) * (zr - zC), f3
+
+
 @njit(parallel=True, fastmath=True, cache=True)
-def _rhs(h, P, Q, zb, dx, per, dh, dP, dQ, u, v):
-    ny, nx = h.shape
-    for j_ in prange(ny):
-        j = np.int64(j_)
+def _rhs(h, P, Q, zb, dx, per, dh, dP, dQ, u, v, W):
+    """W: work space [4, ny + 1, nx] for the fluxes along y."""
+    ny, nx = h.shape; r = 1 / dx
+    for j in prange(ny):
         for i in range(nx):
-            q = h[j, i]; f = math.sqrt(2.0) * q / math.sqrt(q ** 4 + max(q ** 4, 1e-7)) if q > DRY else 0.0; u[j, i] = P[j, i] * f; v[j, i] = Q[j, i] * f
-    for ax in range(2):
-        for j_ in prange(ny):
-            j = np.int64(j_)
-            for i in range(nx):
-                hc = h[j, i]
-                if ax == 0:
-                    dh[j, i] = 0.0; dP[j, i] = 0.0; dQ[j, i] = 0.0
-                a1 = 0.0; a2 = 0.0; a3 = 0.0
-                for side in (0, 1):                                # each cell computes both of its faces: twice the work, no races
-                    # cells m1 c p1 p2 along the axis, with the face between c and p1
-                    k = side - 1
-                    if ax == 0:
-                        i0, i1, i2, i3 = max(i + k - 1, 0), max(i + k, 0), min(i + k + 1, nx - 1), min(i + k + 2, nx - 1)
-                        A = (j, i0); B = (j, i1); C = (j, i2); D = (j, i3)
-                    else:
-                        if per:
-                            A = ((j + k - 1) % ny, i); B = ((j + k) % ny, i); C = ((j + k + 1) % ny, i); D = ((j + k + 2) % ny, i)
-                        else:
-                            A = (max(j + k - 1, 0), i); B = (max(j + k, 0), i); C = (min(j + k + 1, ny - 1), i); D = (min(j + k + 2, ny - 1), i)
-                    hB, hC = h[B], h[C]
-                    if hB <= DRY and hC <= DRY:
-                        continue
-                    wB, wC = hB + zb[B], hC + zb[C]
-                    if h[A] > DRY and hC > DRY and hB > DRY:
-                        hl = hB + .5 * _lim(hB - h[A], hC - hB); wl = wB + .5 * _lim(wB - h[A] - zb[A], wC - wB)
-                    else:
-                        hl = hB; wl = wB
-                    if h[D] > DRY and hB > DRY and hC > DRY:
-                        hr = hC - .5 * _lim(hC - hB, h[D] - hC); wr = wC - .5 * _lim(wC - wB, h[D] + zb[D] - wC)
-                    else:
-                        hr = hC; wr = wC
-                    zl, zr = wl - hl, wr - hr; zs = max(zl, zr); hls, hrs = max(0.0, wl - zs), max(0.0, wr - zs)
-                    if ax == 0:
-                        ul = u[B] + .5 * _lim(u[B] - u[A], u[C] - u[B]); vl = v[B] + .5 * _lim(v[B] - v[A], v[C] - v[B]); ur = u[C] - .5 * _lim(u[C] - u[B], u[D] - u[C]); vr = v[C] - .5 * _lim(v[C] - v[B], v[D] - v[C])
-                    else:
-                        ul = v[B] + .5 * _lim(v[B] - v[A], v[C] - v[B]); vl = u[B] + .5 * _lim(u[B] - u[A], u[C] - u[B]); ur = v[C] - .5 * _lim(v[C] - v[B], v[D] - v[C]); vr = u[C] - .5 * _lim(u[C] - u[B], u[D] - u[C])
-                    f1, f2, f3 = _hll(hls, ul, vl, hrs, ur, vr)
-                    if side == 1:                                  # outflow face: this cell is on the left; the last part is its centred bed term
-                        a1 -= f1; a2 -= f2 + .5 * G * (hl * hl - hls * hls) + .5 * G * (hl + hc) * (zl - zb[j, i]); a3 -= f3
-                    else:
-                        a1 += f1; a2 += f2 + .5 * G * (hr * hr - hrs * hrs) + .5 * G * (hr + hc) * (zr - zb[j, i]); a3 += f3
-                dh[j, i] += a1 / dx
-                if ax == 0:
-                    dP[j, i] += a2 / dx; dQ[j, i] += a3 / dx
-                else:
-                    dQ[j, i] += a2 / dx; dP[j, i] += a3 / dx
+            q = h[j, i]
+            if q > DRY:
+                q4 = q * q * q * q; f = 1.4142135 * q / math.sqrt(q4 + max(q4, 1e-7)); u[j, i] = P[j, i] * f; v[j, i] = Q[j, i] * f
+            else:
+                u[j, i] = 0; v[j, i] = 0
+    for j_ in prange(ny):                                          # face j lies between rows j - 1 and j
+        j = np.int64(j_)
+        if per:
+            A, B, C, D = (j - 2) % ny, (j - 1) % ny, j, (j + 1) % ny
+        else:
+            A, B, C, D = max(j - 2, 0), max(j - 1, 0), j, min(j + 1, ny - 1)
+        for i in range(nx):
+            W[0, j, i], W[1, j, i], W[2, j, i], W[3, j, i] = _face(h[A, i], zb[A, i], v[A, i], u[A, i], h[B, i], zb[B, i], v[B, i], u[B, i], h[C, i], zb[C, i], v[C, i], u[C, i], h[D, i], zb[D, i], v[D, i], u[D, i])
+    if per:
+        W[:, ny] = W[:, 0]
+    else:
+        for i in range(nx):
+            k = ny - 1; q = .5 * G * h[k, i] ** 2; W[0, ny, i] = 0; W[1, ny, i] = -q; W[2, ny, i] = q; W[3, ny, i] = 0; q = .5 * G * h[0, i] ** 2; W[0, 0, i] = 0; W[1, 0, i] = -q; W[2, 0, i] = q; W[3, 0, i] = 0
+    for j_ in prange(ny):
+        j = np.int64(j_); q = .5 * G * h[j, 0] ** 2; m0, c0, t0 = 0.0, q, 0.0
+        for i in range(nx):
+            if i < nx - 1:
+                a, d = max(i - 1, 0), min(i + 2, nx - 1); m1, b1, c1, t1 = _face(h[j, a], zb[j, a], u[j, a], v[j, a], h[j, i], zb[j, i], u[j, i], v[j, i], h[j, i + 1], zb[j, i + 1], u[j, i + 1], v[j, i + 1], h[j, d], zb[j, d], u[j, d], v[j, d])
+            else:
+                m1, b1, c1, t1 = 0.0, -.5 * G * h[j, i] ** 2, 0.0, 0.0
+            dh[j, i] = (m0 - m1 + W[0, j, i] - W[0, j + 1, i]) * r; dP[j, i] = (c0 + b1 + W[3, j, i] - W[3, j + 1, i]) * r; dQ[j, i] = (t0 - t1 + W[2, j, i] + W[1, j + 1, i]) * r; m0, c0, t0 = m1, c1, t1
 
 
 @njit(parallel=True, fastmath=True, cache=True)
@@ -261,7 +255,7 @@ class Shore:
         f = lambda *k: np.zeros(k + (ny, nx), "f4"); self.h = np.maximum(-self.zb, 0).astype("f4"); self.t = -1e9; self.zb, self.d = self.zb.astype("f4"), self.d.astype("f4")
         for q in "P Q B Pt Qt h1 P1 Q1 R1 R2 u v br k s s0 c1 c2".split():
             setattr(self, q, f())
-        self.age, self.A, self.C = f() + 99, f(3), f(3)
+        self.age, self.A, self.C, self.W = f() + 99, f(3), f(3), np.zeros((4, ny + 1, nx), "f4")
         self.F = np.zeros((2, ny * fine, nx * fine), "f4"); self.D = np.zeros((4, ny, nx), "f4"); self.dry = np.full((ny, nx), 1e3, "f4"); self.stain = np.zeros((ny, nx), "f4")
         self.dt = dt or .42 * dx / (math.sqrt(G * (self.d.max() + 1.5)) + 1.5); r = np.random.default_rng(seed)
         # patchy air supply: breakers do not whiten evenly along the crest
@@ -284,7 +278,7 @@ class Shore:
         e = self.a * np.exp(-1j * self.w * n * .16); return np.stack([np.real((self.Ey * (e * m).astype("c8")[:, None]).T @ self.Ex) for m in (1, self.cx, self.cy)]).astype("f4")
 
     def _deriv(self, h, P, Q, o):
-        _rhs(h, P, Q, self.zb, self.dx, self.per, o[0], self.R1, self.R2, self.u, self.v); _coef(h, self.d, self.B, self.dx, self.br, self.k, self.s)
+        _rhs(h, P, Q, self.zb, self.dx, self.per, o[0], self.R1, self.R2, self.u, self.v, self.W); _coef(h, self.d, self.B, self.dx, self.br, self.k, self.s)
         _cross(self.Qt, self.d, self.br, self.dx, self.per, self.c1); _cross(self.Pt, self.d, self.br, self.dx, self.per, self.c2); _add(self.R1, self.c1); _add(self.R2, self.c2)
         _solve_x(self.R1, self.k, self.s, o[1]); _solve_y(self.R2, self.k, self.s0, o[2], self.per); _copy(o[1], self.Pt); _copy(o[2], self.Qt)
 
@@ -320,6 +314,16 @@ class Shore:
             if each and self.t >= nxt - .5 * self.dt:
                 each(self); nxt += every
         return self
+
+    def refine(self, coarse):
+        """Take over a run on a grid twice as coarse: the long spin-up costs an eighth there."""
+        from scipy import ndimage as ND
+        def up(a, r=2):
+            q = np.pad(a, 2, mode="wrap" if self.per else "edge"); q[:, :2] = q[:, 2:3]; q[:, -2:] = q[:, -3:-2]; y, x = [(np.arange(n * r) + .5) / r - .5 + 2 for n in a.shape]; o = ND.map_coordinates(q, np.meshgrid(y, x, indexing="ij"), order=1, output="f4"); return o[:Y, :X]
+        Y, X = self.ny, self.nx; wet = up((coarse.h > .01).astype("f4")); z = up(np.where(coarse.h > .003, coarse.h + coarse.zb, np.minimum(coarse.zb, 1e9))); self.h = np.where(wet > .5, np.maximum(z - self.zb, 0), 0).astype("f4"); w = self.h > .02
+        for k in ("P", "Q", "B", "Pt", "Qt"):
+            setattr(self, k, np.ascontiguousarray((up(getattr(coarse, k)) * w).astype("f4")))
+        self.D = np.stack([up(q) for q in coarse.D]); self.dry = np.where(self.h > .003, 0, up(coarse.dry)).astype("f4"); Y, X = Y * self.fine, X * self.fine; self.F = np.stack([up(q) for q in coarse.F]); self.t = coarse.t; return self
 
     def state(self):
         """What the picture needs, half precision, [iy, ix]: surface z (bed where dry), depth, breaking, flow, foam (fine grid), seconds since dry, pattern clocks."""
