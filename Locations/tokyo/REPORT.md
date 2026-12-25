@@ -1,15 +1,15 @@
 # Tokyo report
-**Works.** `scene.py`: 60 s loop, departure and arrival. Both links use `tunnel_build.build_link` behind Tokyo's own mouth; the opposing carriageway parts behind a wall. Loop: red-light stop, umbrellas crossing, train, and a 0.5 m lane shift with indicators round night roadworks (each direction has one lane, so there is no true lane change).
+**Works.** `scene.py`: 60 s loop, departure, arrival; links use `build_link` behind Tokyo's own mouth. Loop: red light, umbrellas crossing, train, and a 0.5 m lane shift round night roadworks (one lane each way, so no true lane change). Car rain is `car_weather`.
 
-**Measured (draft; final pictures still rendering).** Loop state at frame 1800 equals frame 0 for camera, car, people, traffic, lamps, rain and ripples. Arrival frame 360 against loop frame 720 as pictures: mean difference under 0.1/255, 2.9/255 per pixel (render noise and small tuning between the two). Peak memory 5.3 to 5.6 GB at 640x416.
+**Measured.** Pictures, mean difference (per pixel) of 255: loop 0/1800 0.04 (1.0); departure 0/loop 0 0.05 (2.8); arrival 360/loop 720 0.05 (2.9, before final tuning). 1280x832: 442 s at 44 samples, peak 5.84 GB; street still 309 s, 5.86 GB. Arrival 5.63 GB, only at 640x416.
 
 **Wrong or unverified.**
-- Hero stores (`World/stores`) and landmarks: not placed yet.
-- Traffic is still the first, simple set-up; far-left upper walls are plain.
-- Drops show on roof, glass and haunches; hardly on the flat tail.
-- Opposing cars inside the links, the train in the finished picture, moving footage, 2560x1664, the Mac: never viewed or run.
-- `render_still.py` still uses the old car rain and was not run after the people change.
+- Hero stores and landmarks not placed. Traffic library's second pass not adopted.
+- Memory at full size, and in loop frames 500-900 or the arrival at 1280x832, not measured: may pass 6 GB.
+- Drops hardly show on the flat tail; pale trousers of the near walker too bright.
+- Never viewed: opposing cars in the links, train, indicators, moving footage of this version. Mac not run.
+- `render_still.py` keeps the old car rain; not run since the people change.
 
-**Room for rare events.** Sky above the street axis; side streets at lap Y 16.5 and 366.5; roofs at Y 230-330.
+**Room for rare events.** Sky over the street axis; side streets at lap Y 16.5 and 366.5.
 
 Pictures: `Handoff/renders/tokyo/`.
