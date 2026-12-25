@@ -940,10 +940,37 @@ class Ground:
         a, b, d, out, mid = a[keep], b[keep], d[keep], out[keep], mid[keep]
         if not len(a):
             return
+        under = np.full(len(a), 1e9)                             # where a deck crosses the shore the wall ends below it: its rim must not stand across the lanes
+        L = shapely.linestrings(np.stack([a, b], 1))
+        new = []
+        for l in self.bridge_runs(B):
+            deck = l.poly.buffer(.6)
+            for k in np.nonzero(shapely.intersects(L, deck))[0]:
+                new.append((int(k), l, deck))
+        if new:
+            seg = {}
+            for k, l, deck in new:
+                out2 = []
+                for q, u in seg.get(k, [(L[k], 1e9)]):
+                    for g, on in ((q.intersection(deck), True), (q.difference(deck), False)):
+                        for w in getattr(g, "geoms", [g]):
+                            if w.geom_type != "LineString" or w.length < .01:
+                                continue
+                            m2 = float(LineString(l.p).project(w.interpolate(.5, normalized=True)))
+                            out2.append((w, min(u, float(np.interp(m2, l.s, l.z) - np.interp(m2, l.s, l.depth)) - .05) if on else u))
+                seg[k] = out2
+            A, B2, D2, O2, M2, U = [], [], [], [], [], []
+            for k in range(len(a)):
+                for w, u in seg.get(k, [(L[k], 1e9)]):
+                    c = np.asarray(w.coords)[[0, -1]]
+                    c = c if (c[1] - c[0]) @ d[k] > 0 else c[::-1]
+                    A.append(c[0]), B2.append(c[1]), D2.append(d[k]), O2.append(out[k]), M2.append(c.mean(0)), U.append(u)
+            a, b, d, out, mid, under = (np.array(x) for x in (A, B2, D2, O2, M2, U))
         za, zb = self.H(a) + self.kerb_h(a), self.H(b) + self.kerb_h(b)
         if self.by_scan:                                         # outside the town the scan shows a bank that falls to the water, no wall rising above the ground
             lip = np.where(shapely.contains_xy(self.kerbed(), mid[:, 0], mid[:, 1]), 0, .24)
             za, zb = za - lip, zb - lip
+        za, zb = np.minimum(za, under - .25), np.minimum(zb, under - .25)
         s = np.r_[0, np.cumsum(np.hypot(*(b - a).T))]
         L = lambda v0, v1: np.stack([np.c_[s[:-1], np.full(len(a), v0)], np.c_[s[1:], np.full(len(a), v0)], np.c_[s[1:], np.full(len(a), v1)], np.c_[s[:-1], np.full(len(a), v1)]], 1)
         P = lambda q, z: np.c_[q, z]
