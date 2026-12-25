@@ -342,3 +342,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 01:40 UTC: lib/realplaces long drives merged: 120 legal, continuous chapters in seven places (31 to 77 min each); use them as destination and scenic-route material for the planner. DECISION: Swiss Alps follow the real calendar: Grimsel pass only June to September; October to May the drive stays in the valley up to Guttannen (snow there).
 - 01:50 UTC: quality enforcement section (user's part 26) added to Runtime/CONTRACT.md; new track rt/recon (photogrammetry and Gaussian splat feasibility, photographic reference library). Independent reviews at milestones run as fresh agents started by the coordinator.
 - 01:55 UTC: loc/new-york3 handed over real Manhattan data (18 chapters, 37.8 km, about 73 min; Times Square with 243 buildings, 207 screens). ON HOLD, not merged: much of it derives from NYC Open Data, whose FAQ says 'There are no restrictions on the use of Open Data' but which carries no named licence; the user was asked to accept that. If declined: rebuild from Overture and OSM.
+
+## 2026-12-25 02:00 UTC USER DECISIONS
+- Live, endless world: yes, at a quality of at least a current top open-world game (the user names GTA 6 as the level). Target machine: Apple M5 PRO (memory not stated). Plate stays RXK 723. No paid car model: the user likes the car as it is; make it more real with little effort. PRIORITY IS THE WORLD: it must look like real life.
+- NYC open data: the answer was not explicit; stays on hold.
+- New world tracks: rt/streets (roads and street furniture), rt/nature (vegetation, ground, rock), rt/light (atmosphere, light, reflections in Godot). rt/vehicle: export and rig, then small improvements only.
