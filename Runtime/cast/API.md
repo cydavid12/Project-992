@@ -27,9 +27,14 @@ A new actor: one line in `export/actors.py` (`capture.py` plays the library's ow
 `Runtime/app/tools/play.sh res://cast/run.tscn 640x384 -- --world=miami --at=2850,-550 --time=16:00 --frames=30 --step=0.2 --shot=/abs/a.png --event=supercar_pass:60 --cast-stats` (`--event=all` with `--headless`: every scene at once, prints what played and why others did not).
 Close look: `res://cast/view.tscn -- --out=/abs/a.png --people=summer` or `--sheet=dragon:9:90:5:5:1.4:-60,...`.
 
-## State, 25 December 05:30 UTC (software rasteriser only, Miami only)
-132 announced ids. **Seen in the Miami street:** supercar pass and convoy, convertible alongside, recovery truck with police and cones, helicopter, airship, balloons, bird flock, steam, roof-edge figure, fireworks, holiday light strings, searchlight.
-**Start and run without errors, not judged by eye:** all other rows of `SCENES`, among them every scene of the other nine places; the crash scenes ran, but the contact itself was never caught in a picture.
-**Off:** drone show and hologram fish (nothing visible), villain chase (dark blob). **Wait for `director.guests()`:** supercar spin, ticker parade. **Never found a place in Miami:** acrobat and both gliders (need tall houses on both sides); dolphins (no water near enough at the test spots).
-**No scene:** elevated_sparks cab_gridlock_parts neon_flicker drift_coupe_idles drift_meet airboat neon_wave gondola ice_climbers alpenglow ibex aurora_surge aurora_corona wind_lifted_fall running_horses glacier_calves forest_pulse whale_cloud upward_fall.
-Not built from the ambient library yet: flags, litter, awnings, laundry, insects. Cyclists (`people_ride.py`) are not exported.
+## Where and when events play
+`spots/<place>.json` (made by `run.tscn -- --scan=<file>`, again after each new path): stretches of the set path by kind: `lane` traffic towards us, `two` two such lanes, `road` a lane beside ours, `spin` 96 m as straight as a ruler with one, `cross`, `tall` houses of 16 m on both sides, `sea`, `water`.
+`NEEDS` in `events.gd` says which kind a scene wants, `SPOTS` names exact metres. An announced event waits for its stretch (up to 25 minutes), otherwise it is dropped with the reason in `missed`.
+Crashes report the real position and angle of each wreck to `director.guests()`; people and parked cars keep out of the area. `--headless --trial=<id>:<seconds> --from=<metre> --seed=N` measures the smallest gap to the Porsche.
+`--reel=<id>:<distance>@<seconds>,... --from=<metre>` photographs scenes; the time between is simulated without drawing. On this renderer the app needs 9 to 14 GB: add swap, one run at a time.
+
+## State, 25 December 08:20 UTC (software rasteriser; Miami and Manhattan tiles; never on a Mac)
+**Gap to the Porsche** in the trials after the last correction of the staging: 1.6 m or more to every wreck; the parade 1.3 to 1.6 m. Earlier versions overlapped on a slight bend; such stretches are now refused. Hard braking (5 to 9.5 m/s2) appears only in the last metre before a standstill.
+**Seen and good:** supercar pass and convoy, convertible, spin at the barrier, two cars touching, shed load, lemon truck, recovery truck, cab gridlock, acrobat (New York), pigeons, fireworks, light strings, searchlight, helicopter, airship and balloons (Miami), people, cyclists (viewer only), hologram fish (viewer only).
+**Runs, but does not read in the picture yet:** dolphins, speedboat, airboat (the causeway's side walls are higher than the camera), flamingos and seaplane (specks), drone show, villain chase, steam in New York, seated figure, caped partner.
+**Not judged:** all scenes of the other eight places; they need those places. `wind_lifted_fall` and `upward_fall` need a waterfall marked in `SPOTS`.

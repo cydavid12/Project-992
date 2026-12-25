@@ -14,8 +14,8 @@ const SCENES := {
 	"seaplane": {"do": "fly", "a": "seaplane", "v": 42.0, "h": 90.0}, "seaplane_lands": {"do": "fly", "a": "seaplane", "v": 33.0, "h": 40.0, "sink": 1.6}, "helicopter_rooftops": {"do": "fly", "a": "helicopter", "v": 28.0, "h": 110.0}, "avalanche_helicopter": {"do": "fly", "a": "helicopter", "v": 24.0, "h": 180.0}, "airship": {"do": "fly", "a": "airship", "v": 9.0, "h": 190.0}, "aircraft_lights": {"do": "fly", "a": "airliner", "v": 95.0, "h": 900.0}, "aircraft_low": {"do": "fly", "a": "airliner", "v": 80.0, "h": 380.0},
 	"hot_air_balloon": {"do": "fly", "a": "balloon", "v": 2.5, "h": 170.0, "drift": true}, "balloons": {"do": "fly", "a": "balloon", "v": 2.0, "h": 200.0, "drift": true, "n": 5}, "delivery_drones": {"do": "fly", "a": "drone", "v": 11.0, "h": 24.0, "n": 5, "gap": 5.0},
 	"bird_flock": {"do": "pass", "a": "seabird_flock", "h": 11.0, "most": 75}, "seabirds": {"do": "pass", "a": "seabird_flock", "h": 10.0, "most": 75}, "elysium_birds": {"do": "pass", "a": "seabird_flock", "h": 30.0}, "bats_moon": {"do": "pass", "a": "bats", "h": 11.0, "most": 70}, "falcon": {"do": "pass", "a": "falcon", "h": 1.0, "along": true}, "pigeons_burst": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
-	"dragon": {"do": "pass", "a": "dragon", "h": 55.0, "most": 420}, "giant_glider": {"do": "pass", "a": "giant_glider", "h": 58.0, "most": 420}, "wingsuit": {"do": "pass", "a": "wingsuit", "h": 200.0, "most": 420}, "gliding_hero": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0}, "cape_partner": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0},
-	"acrobat_lines": {"do": "pass", "a": "acrobat", "h": 25.0, "along": true, "most": 100, "tall": 18.0}, "acrobat_silhouette": {"do": "ledge", "a": "ledge_watcher"}, "ledge_figure": {"do": "ledge", "a": "ledge_watcher"}, "gargoyle_figure": {"do": "ledge", "a": "ledge_watcher"},
+	"dragon": {"do": "pass", "a": "dragon", "h": 55.0, "most": 420}, "giant_glider": {"do": "pass", "a": "giant_glider", "h": 58.0, "most": 420}, "wingsuit": {"do": "pass", "a": "wingsuit", "h": 200.0, "most": 420}, "gliding_hero": {"do": "pass", "a": "glide_partner", "h": 31.0, "along": true, "most": 90, "tall": 16.0}, "cape_partner": {"do": "pass", "a": "glide_partner", "h": 31.0, "along": true, "most": 90, "tall": 16.0},
+	"acrobat_lines": {"do": "pass", "a": "acrobat", "h": 20.5, "along": true, "most": 100, "tall": 18.0}, "acrobat_silhouette": {"do": "ledge", "a": "ledge_watcher"}, "ledge_figure": {"do": "ledge", "a": "ledge_watcher"}, "gargoyle_figure": {"do": "ledge", "a": "ledge_watcher"},
 	"hologram_fish": {"do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
 	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
 	"steam_burst": {"do": "steam"}, "geyser": {"do": "geyser"}, "petals": {"do": "petals"}, "holiday_lights": {"do": "strings"}, "halloween_lights": {"do": "strings", "warm": true},
@@ -41,6 +41,7 @@ var _trail := PackedVector3Array()     # where the Porsche has been, newest last
 var _ahead := PackedVector3Array()
 var ctx := {}
 var parked: CastParked
+var people: CastPeople
 var _pending := {}                     # announced, still looking for its place: key -> [event, until]
 var _line := PackedVector2Array()      # the Porsche's set path, every 5 m, and where on it the car is
 var at_m := -1.0
@@ -106,7 +107,7 @@ func _where_on_path() -> void:
 	at_m = hit * 5.0 if best < 2500.0 else -3.0
 
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
-const NEEDS := {"junction_bump": "lane", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "spin", "ticker_parade": "lane", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+const NEEDS := {"junction_bump": "two", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "spin", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
 	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
@@ -114,11 +115,11 @@ var _found := {}
 
 ## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
 func scan(slug: String) -> Dictionary:
-	var out := {"lane": [], "road": [], "spin": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
+	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
 	for m in range(0, n, 4):
 		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
-		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
+		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
 		for k: String in ok:
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
@@ -135,8 +136,10 @@ var _height := PackedFloat32Array()
 func _on_spot(id: String) -> bool:
 	if _found.get("place", "") != ctx.slug:
 		var f := "res://cast/spots/%s.json" % ctx.slug; _found = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else {"place": ctx.slug, "stretches": {}}
-	if at_m >= 0.0 and NEEDS.has(id) and _found.stretches.has(NEEDS[id]):
-		if not _found.stretches[NEEDS[id]].any(func(q: Array) -> bool: return at_m >= q[0] and at_m <= q[1]): return false
+	if at_m >= 0.0 and NEEDS.has(id) and not _found.stretches.is_empty():
+		var fits := false
+		for k: String in String(NEEDS[id]).split("|"): if _found.stretches.get(k, []).any(func(q: Array) -> bool: return at_m >= q[0] and at_m <= q[1]): fits = true
+		if not fits: return false
 	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
 	return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: return at_m >= q[0] and at_m <= q[1])
 
@@ -197,18 +200,28 @@ func ruler(from: float, length: float, off := 0.6) -> float:
 
 ## Sideways distance (left is negative) of the lane coming towards us at s metres ahead, 0 if there is none.
 func oncoming(s: float) -> float:
-	var g: Object = ctx.graph
-	if g == null: return 0.0
-	var q := way(s); var p: Vector3 = q[0]; var d: Vector3 = q[1]; var right := Vector2(-d.z, d.x); var best := 0.0
-	for e: int in g.edges_near(p.x, p.z, 16.0):
+	var l := lanes_towards(s); return l[0] if not l.is_empty() else 0.0
+
+## All lanes towards us there, the nearest first (sideways distances).
+func lanes_towards(s: float) -> Array:
+	var g: Object = ctx.graph; var out := []
+	if g == null: return out
+	var q := way(s); var p: Vector3 = q[0]; var d: Vector3 = q[1]; var right := Vector2(-d.z, d.x)
+	for e: int in g.edges_near(p.x, p.z, 18.0):
 		var l0: int = g.edge_lane0[e]
 		for l in range(l0, l0 + g.edge_lanes[e]):
+			var hit := 0.0
 			for u in range(0, int(g.lane_len[l]) + 1, 6):
 				var x: Vector3 = g.pos(l, u); var v := Vector2(x.x - p.x, x.z - p.z)
 				if absf(v.x * d.x + v.y * d.z) > 4.0 or absf(x.y - p.y) > 2.0: continue
 				var h: Vector2 = g.dir(l, u); var side := v.dot(right)
-				if h.x * d.x + h.y * d.z < -0.95 and absf(side) > 2.4 and absf(side) < 14.0 and (best == 0.0 or absf(side) < absf(best)): best = side
-	return best
+				if h.x * d.x + h.y * d.z < -0.95 and absf(side) > 2.4 and absf(side) < 17.0: hit = side
+			if hit != 0.0 and not out.any(func(o: float) -> bool: return absf(o - hit) < 1.0): out.append(hit)
+	out.sort_custom(func(x: float, y: float) -> bool: return absf(x) < absf(y)); return out
+
+## Two lanes side by side coming towards us, for cars that touch while changing lanes. Without them one car would stand on the pavement.
+func two_towards(s: float) -> bool:
+	var l := lanes_towards(s); return l.size() > 1 and signf(l[0]) == signf(l[1]) and absf(l[1] - l[0]) > 2.6 and absf(l[1] - l[0]) < 4.3
 
 func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
@@ -333,16 +346,23 @@ func _open_crash(s: Dictionary) -> String:
 		if side == 0.0: return "no second lane"
 		mirror = signf(side); var rest: Vector3 = way(at + 55.0)[0] + (way(at + 55.0)[1] as Vector3) * 31.0 + Vector3(-(way(at + 55.0)[1] as Vector3).z, 0, (way(at + 55.0)[1] as Vector3).x) * 4.1 * mirror
 		for u in range(int(at) + 20, 336, 5): if (way(u)[0] as Vector3).distance_to(rest) < 3.9: return "our own way goes through there"
-		var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side; s.mirror = mirror; s.actor.rotation.x = asin(clampf((q[1] as Vector3).y, -0.12, 0.12))
+		var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side
+		if people: people.keep_out(q[0], 60.0, q[1], side)
+		s.mirror = mirror; s.actor.rotation.x = asin(clampf((q[1] as Vector3).y, -0.12, 0.12))
 		var c := _car("wedge", 3); s.nodes.append(c); s.guest = {"n": c, "s": -34.0, "v": ctx.speed + 5.0}; s.wait = true; return ""
 	var at := ruler(clampf(float(s.e.distance), 60.0, 95.0) - 24.0, 88.0)
 	if at > 0.0: at += 32.0                                             # the ruler begins where the recording does
 	if at < 0.0 or not in_view(at): return "wait"
 	var side := oncoming(at + 10.0)
+	if s.a in ["hydrant", "aftermath", "snowbank"] and side != 0.0: side = lanes_towards(at + 10.0)[-1]      # these happen at the kerb
+	var same := false
+	if side == 0.0 and s.a == "hydrant": side = beside(at + 10.0); same = side != 0.0                     # a one-way avenue: the cab ahead of us in the kerb lane
 	if side == 0.0 or absf(side) < 2.9 or not _clear(14.0, at + 70.0, side, traffic): return "wait"
-	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 1.0, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
-	var q := way(at + 8.0, side); var d: Vector3 = -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); s.actor.rotation.x = asin(clampf(d.y, -0.12, 0.12))
+	if s.a == "merge_touch" and not (two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0)): return "no two lanes"
+	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 0.35, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
+	var q := way(at + 8.0, side); var d: Vector3 = q[1] if same else -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); s.actor.scale.x = -1.0 if same and side < 0.0 else 1.0; s.actor.rotation.x = asin(clampf(d.y, -0.12, 0.12))
 	if parked: parked.keep_out(q[0], 48.0, q[1], side)
+	if people: people.keep_out(q[0], 46.0, q[1], side)
 	return ""
 
 func _run_crash(s: Dictionary, delta: float, traffic: Array) -> bool:
@@ -426,6 +446,8 @@ func _run_boat(s: Dictionary, delta: float, _t: Array) -> bool:
 func _open_fly(s: Dictionary) -> String:
 	# The chase camera sees 27 degrees to each side and about 13 up; houses close the sides. So: near the middle, low above the roofs, on a slanting course.
 	var least := 45.0 if s.a == "drone" else 170.0 if s.a == "seaplane" else 260.0; var r := clampf(float(s.e.distance), least, 5000.0); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.22); var h := clampf(r * 0.17, minf(float(s.h), 24.0), maxf(float(s.h), r * 0.13)); var turn := (0.75 + 0.35 * sin(float(int(s.e.seed) % 100))) * float(s.e.side); var course := out.rotated(Vector3.UP, turn)
+	if s.a != "drone" and (_walled(way(60.0)[0], 20.0) or _walled(way(110.0)[0], 20.0)):           # between towers only the slot over the avenue is open
+		var d: Vector3 = way(150.0)[1]; out = Vector3(d.x, 0, d.z).normalized().rotated(Vector3.UP, -float(s.e.bearing) * 0.05); course = out.rotated(Vector3.UP, PI - 0.10 * float(s.e.side)) if int(s.e.seed) % 2 else out.rotated(Vector3.UP, 0.08 * float(s.e.side)); r = clampf(r, 260.0, 520.0); h = r * 0.165
 	var way_ := float(s.v) * (float(s.e.t1) - float(s.e.t0)); var mid := Vector3(ctx.x, ctx.y + h, ctx.z) + out * r; s.fleet = []; s.d = course
 	for k in int(s.get("n", 1)):
 		var g := float(s.get("gap", 130.0)); var q := mid - course * (minf(way_ * 0.3, r * 0.35) if not s.get("drift", false) else 0.0) - course * g * k + Vector3(0, sin(k * 2.4) * g * 0.25, 0) + out * cos(k * 1.7) * g * 0.8; var a := _actor(s, q, yaw_of(course)); a.far_level = 1200.0; s.fleet.append([a, q])
@@ -458,7 +480,13 @@ func _open_pass(s: Dictionary) -> String:
 	return ""
 
 func _run_pass(s: Dictionary, _d: float, _t: Array) -> bool:
-	var a: CastActor = s.actor; a.at(s.t); a.position = rel(s.p); return s.t < a.seconds
+	var a: CastActor = s.actor; a.at(s.t); a.position = rel(s.p); _rim(s); return s.t < a.seconds
+
+## A soft edge of city light on a lone figure at night: a small lamp above and behind it, seen from us.
+func _rim(s: Dictionary) -> void:
+	if ctx.night < 0.2 or not s.a in ["acrobat", "glide_partner", "ledge_watcher"]: return
+	if not s.has("rim"): var l := OmniLight3D.new(); l.omni_range = 6.5; l.light_color = Color(0.72, 0.84, 1.0); l.shadow_enabled = false; add_child(l); s.nodes.append(l); s.rim = l
+	var a: CastActor = s.actor; var w: Vector3 = a.transform * a.where(0, minf(s.t, a.seconds)); s.rim.position = w + (w - (ctx.eye as Vector3)).normalized() * 1.7 + Vector3(0, 1.9, 0); s.rim.light_energy = 2.6 * ctx.night
 
 func _near_walk(r: float) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
@@ -490,7 +518,7 @@ func _open_ledge(s: Dictionary) -> String:
 	s.actor = _actor(s, _ledges[best], _ledge_a[best * 2]); return ""
 
 func _run_ledge(s: Dictionary, _d: float, _t: Array) -> bool:
-	var a: CastActor = s.actor; a.at(minf(s.t, a.seconds)); a.position = rel(s.p); return s.t < a.seconds and along(s.p) > -30.0
+	var a: CastActor = s.actor; a.at(minf(s.t, a.seconds)); a.position = rel(s.p); _rim(s); return s.t < a.seconds and along(s.p) > -30.0
 
 ## Stands somewhere beyond the road: only where the ground is known not to be a street or a house is left to the place; far ones stand on the horizon.
 func _open_stand(s: Dictionary) -> String:
@@ -504,8 +532,8 @@ func _run_stand(s: Dictionary, _d: float, _t: Array) -> bool:
 
 # ---------------------------------------------------------------- effects
 func _open_steam(s: Dictionary) -> String:
-	var at := clampf(float(s.e.distance), 26.0, 80.0); var q := way(at, 1.9 * float(s.e.side)); s.p = q[0]
-	var f = CastFx.cloud({"color": Color(0.93, 0.93, 0.92), "size": 3.0, "grow": 5.0, "life": 4.2, "n": 60, "speed": Vector3(0, 2.6, 0), "spread": 10.0, "gravity": Vector3(ctx.wind.x * 0.10, 0.25, ctx.wind.y * 0.10), "drag": 0.3, "alpha": 0.42}); add_child(f); s.nodes.append(f); s.f = f; return ""
+	var at := clampf(float(s.e.distance), 24.0, 48.0); var q := way(at, 1.9 * float(s.e.side)); s.p = q[0]
+	var f = CastFx.cloud({"color": Color(0.93, 0.93, 0.92), "size": 3.6, "grow": 5.0, "life": 4.6, "n": 110, "speed": Vector3(0, 2.6, 0), "spread": 10.0, "gravity": Vector3(ctx.wind.x * 0.10, 0.25, ctx.wind.y * 0.10), "drag": 0.3, "alpha": 0.62}); add_child(f); s.nodes.append(f); s.f = f; return ""
 func _run_steam(s: Dictionary, _d: float, _t: Array) -> bool: s.f.position = rel(s.p); s.f.emitting = s.t < 12.0; return s.t < 17.0 and along(s.p) > -30.0
 
 func _open_geyser(s: Dictionary) -> String:
