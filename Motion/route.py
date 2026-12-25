@@ -378,19 +378,20 @@ def build(spec, base="."):
     fps, clips, ch = REN["fps"], {}, spec["chapters"]
     meta = dict(id=spec["id"], schema="p992.motion-track/2", route_length=path.length, closed=path.closed, pace=1., clips={}, window=sp["window"], drawn_line_error=path.drift)
     frames = []
-    for n, c in enumerate(ch):
+    for n, c in enumerate(ch + spec.get("bridges", [])):
         f0, f1 = frame_at(c["s0"]), frame_at(c["s1"])
-        joins = n + 1 < len(ch) and abs(ch[n + 1]["s0"] - c["s1"]) < .01 or path.closed and n + 1 == len(ch) and abs(c["s1"] - path.drawn) < .01 and ch[0]["s0"] == 0
+        joins = n < len(ch) and (n + 1 < len(ch) and abs(ch[n + 1]["s0"] - c["s1"]) < .01 or path.closed and n + 1 == len(ch) and abs(c["s1"] - path.drawn) < .01 and ch[0]["s0"] == 0)
         frames.append((f0, f1))
         sim = clips[c["id"]] = cut(f0, f1 - f0)
         at = zero + np.arange(f0, f1 + 1) * PER
         still = intervals((v[at[:-1]] < .01) & (v[at[1:]] < .01))
         meta["clips"][c["id"]] = dict(
             frames=f1 - f0, render=track.render_plan(sim, f1 - f0, True), after_last=None, route_frame=f0, s0=float(s[at[0]]), s1=float(s[at[-1]]),
-            order=c.get("order", n + 1), title=c["title"], priority=c.get("priority", 50), joins_next=bool(joins),
+            kind="chapter" if n < len(ch) else "bridge", order=c.get("order", n + 1), title=c.get("title", c["id"]), priority=c.get("priority", 50), joins_next=bool(joins),
             calm=intervals(calm[at[:-1]], 3 * fps), stops=[dict(start=x, end=y) for x, y in still], distance=float(s[at[-1]] - s[at[0]]))
         meta["clips"][c["id"]]["rendered"] = len(meta["clips"][c["id"]]["render"])
         if tunnels[at].any():
+            meta["clips"][c["id"]]["inside"] = intervals(tunnels[at[:-1]] > 0)
             meta["clips"][c["id"]]["tunnel"] = [round(float(x), 2) for x in np.convolve(np.pad(tunnels[at[:-1]], 24, "edge"), np.ones(49) / 49, "valid")[::fps // 10]]
 
     radius = [ROLL_R[i] / trim[w] for i, w in enumerate(WHEELS)]

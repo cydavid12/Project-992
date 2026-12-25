@@ -157,7 +157,7 @@ def _exhaust_mats(ctx):
         return m, t, p
 
     m, t, p = new("P992_ExhaustLip")
-    p.inputs["Base Color"].default_value = (.36, .345, .33, 1)
+    p.inputs["Base Color"].default_value = (.441, .400, .361, 1)
     p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, .36
     m.diffuse_color = (.56, .54, .515, 1)
 

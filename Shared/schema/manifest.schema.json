@@ -109,6 +109,22 @@
      "maxContains": 1
     }
    ]
+  },
+  "route": {
+   "type": "object",
+   "required": [
+    "chapters"
+   ],
+   "properties": {
+    "chapters": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "description": "The whole route as planned, filmed or not."
   }
  },
  "oneOf": [
@@ -463,7 +479,9 @@
       "loop",
       "departure",
       "arrival",
-      "event"
+      "event",
+      "chapter",
+      "bridge"
      ]
     },
     "recipe": {
@@ -534,7 +552,7 @@
        "const": "linear-metres-from-camera"
       },
       "depth": {
-      "description": "Small grey HEVC video of the same length: 10-bit video-range luma, black 0 m, white 100 m or more.",
+       "description": "Small grey HEVC video of the same length: 10-bit video-range luma, black 0 m, white 100 m or more.",
        "$ref": "#/$defs/media"
       },
       "vehicleMask": {
@@ -576,7 +594,7 @@
     },
     "stops": {
      "type": "array",
-     "description": "Loop only: frames in which the car waits, for example at a red light. No branch may replace them.",
+     "description": "Loop or chapter: frames in which the car waits, for example at a red light. No branch may replace them.",
      "items": {
       "type": "object",
       "required": [
@@ -678,6 +696,90 @@
        ]
       }
      }
+    },
+    "chapter": {
+     "type": "object",
+     "description": "Kind chapter only: one stretch of the place's route. It does not repeat.",
+     "required": [
+      "order",
+      "title"
+     ],
+     "properties": {
+      "order": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "title": {
+       "type": "string",
+       "minLength": 1
+      },
+      "priority": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Filming order, 1 first."
+      },
+      "joinsNext": {
+       "type": "boolean",
+       "description": "The frame after the last one is the first frame of the chapter with the next number."
+      },
+      "joinsDeparture": {
+       "type": "boolean"
+      },
+      "arrivalFrame": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "calm": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "start",
+         "end"
+        ],
+        "properties": {
+         "start": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "end": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       },
+       "description": "Straight, even stretches where a dissolve shows least."
+      }
+     }
+    },
+    "bridge": {
+     "type": "object",
+     "description": "Kind bridge only: a tunnel or underpass that stands in for a stretch that is not filmed.",
+     "properties": {
+      "after": {
+       "$ref": "#/$defs/identifier"
+      },
+      "before": {
+       "$ref": "#/$defs/identifier"
+      },
+      "inside": {
+       "type": "object",
+       "required": [
+        "start",
+        "end"
+       ],
+       "properties": {
+        "start": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "end": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     }
     }
    },
    "if": {
@@ -698,7 +800,51 @@
       "event"
      ]
     }
-   }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "chapter"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "chapter"
+      ]
+     },
+     "else": {
+      "not": {
+       "required": [
+        "chapter"
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "bridge"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "bridge"
+      ]
+     },
+     "else": {
+      "not": {
+       "required": [
+        "bridge"
+       ]
+      }
+     }
+    }
+   ]
   },
   "event": {
    "type": "object",

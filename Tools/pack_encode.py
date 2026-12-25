@@ -188,6 +188,24 @@ class Encoder:
         self.p.wait()
 
 
+def join(tools, parts, out, fps, log):
+    """Puts finished pieces of one film behind each other without encoding them again. Each piece begins with a key frame."""
+    if tools[0] == "apple":
+        cmd = [tools[1], "join", out, str(fps), *parts]
+    else:
+        names = out + ".txt"
+        with open(names, "w") as f:
+            f.writelines("file '" + p.replace("'", "'\\''") + "'\n" for p in parts)
+        cmd = [tools[1], "-hide_banner", "-nostdin", "-loglevel", "warning", "-y", "-f", "concat", "-safe", "0", "-i", names, "-c", "copy", "-tag:v", "hvc1",
+               "-video_track_timescale", str(fps * 1000), "-movflags", "+faststart", "-f", "mp4", out]
+    rc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log).returncode
+    if tools[0] != "apple":
+        os.remove(names)
+    if rc:
+        raise PrepError(f"joining the pieces failed; see {log.name}")
+    fsync_path(out)
+
+
 def _inspect(tools, path):
     """The same facts from either tool; decodes every picture."""
     if tools[0] == "apple":

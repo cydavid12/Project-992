@@ -2,6 +2,7 @@
 //   p992-hevc encode OUT.mp4 WIDTH HEIGHT FPS MBPS MAX_MBPS KEY_INTERVAL   < P010 pictures, rows packed
 //   p992-hevc check FILE.mp4                                               > JSON; decodes every picture
 //   p992-hevc decode FILE.mp4 FIRST COUNT                                  > P010 pictures, rows packed
+//   p992-hevc join OUT.mp4 FPS PART.mp4 ...                               pieces of one film behind each other, not encoded again
 //   p992-hevc displays                                                     > JSON; true pixels of every display
 import AVFoundation
 import CoreGraphics
@@ -146,6 +147,54 @@ func check(_ path: String) async throws {
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: report))
 }
 
+/// Copies the compressed pictures of each piece, with their times moved behind the piece before.
+func join(_ out: String, _ fps: Int32, _ parts: [String]) async throws {
+    let url = URL(fileURLWithPath: out)
+    try? FileManager.default.removeItem(at: url)
+    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+    writer.shouldOptimizeForNetworkUse = true
+    writer.movieTimeScale = fps * 1000
+    var input: AVAssetWriterInput?, total: Int64 = 0
+    for part in parts {
+        let asset = AVURLAsset(url: URL(fileURLWithPath: part))
+        guard let track = try await asset.loadTracks(withMediaType: .video).first, let format = try await track.load(.formatDescriptions).first
+        else { fail("no video track in \(part)") }
+        if input == nil {
+            let made = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
+            made.expectsMediaDataInRealTime = false
+            made.mediaTimeScale = fps * 1000
+            writer.add(made)
+            guard writer.startWriting() else { fail("cannot write \(out): \(writer.error.map { "\($0)" } ?? "?")") }
+            writer.startSession(atSourceTime: .zero)
+            input = made
+        }
+        let reader = try AVAssetReader(asset: asset), from = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(from)
+        guard reader.startReading() else { fail("cannot read \(part): \(reader.error.map { "\($0)" } ?? "?")") }
+        while let s = from.copyNextSampleBuffer() {
+            guard CMSampleBufferGetNumSamples(s) > 0 else { continue }
+            // Pictures are stored in the order they are shown, so counting them gives exact times.
+            var timing = CMSampleTimingInfo(duration: CMTime(value: 1000, timescale: fps * 1000),
+                                            presentationTimeStamp: CMTime(value: total * 1000, timescale: fps * 1000), decodeTimeStamp: .invalid)
+            var moved: CMSampleBuffer?
+            guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: s, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+                                                        sampleBufferOut: &moved) == noErr, let moved else { fail("picture \(total) cannot be copied") }
+            while !input!.isReadyForMoreMediaData {
+                if writer.status != .writing { fail("joining stopped: \(writer.error.map { "\($0)" } ?? "?")") }
+                usleep(2000)
+            }
+            guard input!.append(moved) else { fail("picture \(total) was refused: \(writer.error.map { "\($0)" } ?? "?")") }
+            total += 1
+        }
+        guard reader.status == .completed else { fail("reading \(part) failed") }
+    }
+    guard let input else { fail("no pieces") }
+    input.markAsFinished()
+    writer.endSession(atSourceTime: CMTime(value: total * 1000, timescale: fps * 1000))
+    await writer.finishWriting()
+    guard writer.status == .completed else { fail("finishing failed: \(writer.error.map { "\($0)" } ?? "?")") }
+}
+
 func decode(_ path: String, _ first: Int, _ count: Int) async throws {
     let asset = AVURLAsset(url: URL(fileURLWithPath: path))
     guard let track = try await asset.loadTracks(withMediaType: .video).first else { fail("no video track") }
@@ -201,6 +250,9 @@ case "check" where args.count == 2: do { try await check(args[1]) } catch { fail
 case "decode" where args.count == 4:
     guard let first = Int(args[2]), let count = Int(args[3]), first >= 0, count > 0 else { fail("decode FILE FIRST COUNT") }
     do { try await decode(args[1], first, count) } catch { fail("\(error)") }
+case "join" where args.count >= 4:
+    guard let fps = Int32(args[2]), fps > 0 else { fail("join OUT FPS PART ...") }
+    do { try await join(args[1], fps, Array(args.dropFirst(3))) } catch { fail("\(error)") }
 case "displays" where args.count == 1: do { try displays() } catch { fail("\(error)") }
-default: fail("usage: p992-hevc encode ... | check FILE | decode FILE FIRST COUNT | displays")
+default: fail("usage: p992-hevc encode ... | check FILE | decode FILE FIRST COUNT | join OUT FPS PART ... | displays")
 }

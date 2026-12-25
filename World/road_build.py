@@ -1,5 +1,6 @@
 """Blender side of the road generator: materials and objects for roads, bridges and tunnels. See ROAD_API.md."""
 import math
+import os
 import bpy
 import numpy as np
 from mathutils import Matrix
@@ -199,6 +200,26 @@ REGIONS = dict(
     tokyo=(.80, (1.03, 0.97, 0.883), (1.03, 0.965, 0.856), (0.927, 0.896, 0.828), (0.175, 0.158, 0.129), .06))
 
 
+SCAN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cache", "ambientcg", "road_detail.png")   # road_fetch.py
+
+
+def _scan(n, macro):
+    """(stones 0..1 around .5, second reading, relief) from photographed asphalt: two copies swapped by a noise, or None without the file."""
+    if not os.path.exists(SCAN):
+        return None
+    im = bpy.data.images.load(SCAN, check_existing=True)
+    im.colorspace_settings.name = "Non-Color"
+    sw, out = n.step(.47, .53, macro), []
+    for k, off in ((1, (0, 0, 0)), (-1, (.37, .61, 0))):    # second copy mirrored and shifted; whole tiles per lap in both
+        v = n.node("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+        n.put(v.inputs[0], n.attr("tile", True))
+        v.inputs[1].default_value, v.inputs[2].default_value = (k, 1, 0), off
+        t = n.node("ShaderNodeTexImage", image=im)
+        n.put(t.inputs[0], v.outputs[0])
+        out.append(t.outputs[0])
+    return n.split(n.mix(*out, sw))
+
+
 def asphalt(name, tone, paint=None, patch=False, slug=""):
     m, n = _new(name)
     gain, warm, sa, sb, dustc, sand = REGIONS.get(slug, PLAIN)
@@ -216,16 +237,27 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
     c_ = lambda x: n.m("SUBTRACT", x, .5)
     track = n.step(.06, .72, n.add(wear, n.mul(c_(lane), .95), n.mul(c_(macro), .55), n.mul(c_(streak), .55)))
     track = n.mul(track, n.step(.02, .16, wear))
-    # aggregate: two stone sizes set in binder
-    v1, v2 = n.voronoi(1 / tone[3]), n.voronoi(2.7 / tone[3])
-    r1, r2 = n.split(v1.outputs["Color"]), n.split(v2.outputs["Color"])
-    s1 = n.mul(n.step(.60, .40, v1.outputs["Distance"]), n.step(.30, .36, r1[2]))
-    s2 = n.mul(n.step(.58, .36, v2.outputs["Distance"]), n.step(.35, .45, r2[2]))
-    expose = n.m("MULTIPLY", expo, n.lerp(.62, 1.30, macro), clamp=True)
-    val = n.mul(bright, n.lerp(.36, 1.55, n.m("POWER", r1[0], 1.6)))
-    tint = n.mix(n.mix(sa, sb, r1[1]), (1.03, .98, .90), link)
-    col = n.mix(n.gain(warm, n.mul(binder, n.lerp(.7, 1.3, r2[1]))), n.gain((1, .98, .95), n.mul(bright, n.lerp(.25, 1.0, r2[0]))), n.mul(s2, expose, .75))
-    col = n.mix(col, n.gain(tint, val), n.mul(s1, expose))
+    scan = _scan(n, macro)
+    tint = lambda f: n.mix(n.mix(sa, sb, f), (1.03, .98, .90), link)
+    if scan:                                                # photographed stones carry the measured tone of this mix
+        r1 = r2 = scan
+        lum = n.lerp(scan[0], scan[1], n.step(.40, .62, batch))
+        mean = n.add(n.mul(binder, .60), n.mul(bright, expo, .42))
+        s1 = n.step(.52, .72, lum)
+        s2 = scan[2]
+        dev = n.m("POWER", n.m("MULTIPLY", lum, 2.0), n.lerp(1.5, 2.3, macro))
+        col = n.gain(n.mix(warm, tint(lane), s1), n.mul(mean, dev))
+    else:
+        # aggregate: two stone sizes set in binder
+        v1, v2 = n.voronoi(1 / tone[3]), n.voronoi(2.7 / tone[3])
+        r1, r2 = n.split(v1.outputs["Color"]), n.split(v2.outputs["Color"])
+        s1 = n.mul(n.step(.60, .40, v1.outputs["Distance"]), n.step(.30, .36, r1[2]))
+        s2 = n.mul(n.step(.58, .36, v2.outputs["Distance"]), n.step(.35, .45, r2[2]))
+        expose = n.m("MULTIPLY", expo, n.lerp(.62, 1.30, macro), clamp=True)
+        val = n.mul(bright, n.lerp(.36, 1.55, n.m("POWER", r1[0], 1.6)))
+        hue = tint(r1[1])
+        col = n.mix(n.gain(warm, n.mul(binder, n.lerp(.7, 1.3, r2[1]))), n.gain((1, .98, .95), n.mul(bright, n.lerp(.25, 1.0, r2[0]))), n.mul(s2, expose, .75))
+        col = n.mix(col, n.gain(hue, val), n.mul(s1, expose))
     col = n.gain(col, n.lerp(gain, 1.0, link))
     # slow variation, polished wheel tracks, oil between them, bleached and dusty rims
     col = n.gain(col, n.mul(n.lerp(.62, 1.38, batch), n.lerp(.70, 1.30, lane), n.lerp(.72, 1.28, macro), n.lerp(.80, 1.20, streak), n.add(1.0, tone_a)))
@@ -245,7 +277,7 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
     crk = n.mul(n.step(.30, .60, n.add(crack_a, n.mul(c_(edge), 1.1))), n.step(.0, .15, crack_a))
     col = n.mix(col, n.gain((.021, .020, .019), n.lerp(.6, 2.4, macro)), n.mul(seal, .94))
     col = n.mix(col, (.011, .010, .009), n.mul(crk, .93))
-    height = n.add(n.mul(s1, n.lerp(.55, 1.0, r1[1])), n.mul(s2, .35), n.mul(n.noise(260, 1.0), .25))
+    height = n.mul(scan[2], 1.7) if scan else n.add(n.mul(s1, n.lerp(.55, 1.0, r1[1])), n.mul(s2, .35), n.mul(n.noise(260, 1.0), .25))
     height = n.mul(height, n.lerp(1.0, .55, track), n.lerp(1.0, .15, seal))
     rough = n.add(n.lerp(.86, .64, track), n.mul(c_(macro), .16), n.mul(oil, -.10), n.mul(skid, -.12), n.mul(dirt, .18))
     rough = n.lerp(rough, n.lerp(.46, .74, edge), seal)
@@ -517,6 +549,9 @@ def to_mesh(name, m, phase, origin, mats, smooth_deg=35.0):
     a = (uv[:, 1] - off) / R
     rc = np.stack([R * np.cos(a), R * np.sin(a), uv[:, 0]], -1).astype(np.float32)
     me.attributes.new("rc", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", rc.ravel())
+    lap = 2 * math.pi * R                                   # photographed detail: tiles of about 1.15 m, a whole number per lap
+    tile = np.stack([uv[:, 0] / 1.15, (uv[:, 1] - off) * round(lap / 1.15) / lap, 0 * a], -1).astype(np.float32)
+    me.attributes.new("tile", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", tile.ravel())
     for k, v in d["attrs"].items():
         me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", v.astype(np.float32))
     me.polygons.foreach_set("use_smooth", np.ones(len(size), bool))

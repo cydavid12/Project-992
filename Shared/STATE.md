@@ -324,3 +324,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 01:30 UTC, user: "don't worry about rendering". Render time, memory and filming cost are no longer constraints or topics: choose the settings and detail that look most real. lib/speed told to hand in and stop. Do not raise render time with the user again unless asked.
 - 01:35 UTC: lib/speed merged. Final-quality setting: RC.apply(scene, "best") (native size, 160 samples, no adaptive sampling, denoiser with albedo+normal, no steadying, no upscaling); only seen as a crop. TO DO: wire into Tools/pack_render.py after configure() (owned by the chapters worker now).
 - 01:40 UTC: tool research done: Shared/TOOLS.md (ranked plan) and Shared/tools_findings.json. Passed to car, road, photolook, realplaces workers. Needs the user's decision: BlenderKit 992 Carrera body (free, royalty-free licence, terms assume a free account) as base for the car; NYC planimetric data with a 'no restrictions' statement but no named licence.
+
+## 2026-12-25 01:45 UTC: user again: "most of these photos still look like games; they should look like real life"
+- Change of method: lib/goldframe (cloud) makes ONE daylight frame that cannot be told from a photograph, starting from a real photographed environment and replacing it by 3D step by step, and writes Shared/GOLD_RECIPE.md. All places then follow that recipe.
+- Stop sending the user pictures that the coordinator itself can tell from a photograph at a glance. Next pictures to show: the gold frame and the reworked car.
