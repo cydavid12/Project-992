@@ -8,7 +8,9 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 	if a.begins_with("scan_"): return _scan(root, a.substr(5), rows)
 	var f: Dictionary = info[a]; var size: float = Vector3(f.max[0] - f.min[0], f.max[1] - f.min[1], f.max[2] - f.min[2]).length(); var bytes := 0
 	if level < 2 and f.get("lamps", []).size() > 0: _lamps(root, a, rows)
-	var tall: bool = f.max[2] > 0.3                                  # studs, glue rounds, leaves and humps throw no shadow that can be seen
+	var tall: bool = f.max[2] > 0.3 and not a.begins_with("wbeam")   # studs, glue rounds, leaves, humps and the thin steel rail throw no shadow that can be seen
+	var plain: Mesh = null
+	for m: Array in meshes: if m[2] == 1 and not m[1]: plain = m[0]
 	var bins := {}
 	if level > 0: bins[Vector2i.ZERO] = rows
 	else:
@@ -24,7 +26,9 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 				if l == 2: _batch(root, a, m[0], bins[c], 0.0, 0.0, false, pane if m[1] else mat); bytes += bins[c].size() * 64
 				continue
 			if size < 0.4 and l > 0: continue
-			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and tall and (l < 2 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
+			var near_shadow: bool = l == 0 and tall and not m[1] and plain != null      # beside the car the simpler second level throws the shadow: same outline, about half the triangles; not named after a lamp, or rt/light would light it
+			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and tall and not near_shadow and (l == 0 or l == 1 and size > 2.0 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
+			if near_shadow: _batch(root, "%s_%d_%d_s" % [a.replace("lamp_", "post-"), c.x, c.y], plain, bins[c], from[0], to[0], true, mat); (root.get_child(-1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; bytes += bins[c].size() * 64
 	return bytes
 ## Names start with f_ so that rt/light does not adopt these lamps a second time: it gets them from the group.
 static func _batch(root: Node3D, n: String, mesh: Mesh, rows: Array, from: float, to: float, shadow: bool, mat: Material) -> void:

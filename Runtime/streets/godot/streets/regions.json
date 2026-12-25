@@ -49,11 +49,11 @@
    ],
    "streaks": 1.0,
    "relief": 1.4,
-   "night_grain": 0.9,
+   "night_grain": 0.5,
    "night_tint": [
-    0.66,
     0.72,
-    0.76
+    0.84,
+    0.95
    ],
    "lane_tone": 0.3
   },

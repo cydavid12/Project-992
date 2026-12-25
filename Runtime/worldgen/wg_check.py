@@ -214,6 +214,11 @@ def main():
             if P:
                 xy = np.array([p[1:] for p in P])
                 on = shapely.contains_xy(car, xy[:, 0], xy[:, 1])
+                hump = np.array(["hump" in p[0] for p in P])             # rubber separators belong on the road, but beside the lanes, never in one
+                if (on & hump).any():
+                    near = [l for l in G.links if l.kind != "service" and l.poly.intersects(shapely.MultiPoint(xy[hump]))]
+                    lane = shapely.union_all([l.strip((-u if r else u) - w / 2 + .1, (-u if r else u) + w / 2 - .1, a, b) for l in near for a, b, f, r in l.prof for u, w, _ in f["lanes"]])
+                    on &= ~hump | shapely.contains_xy(lane, xy[:, 0], xy[:, 1])
                 for m in np.nonzero(on)[0]:
                     fault("object on the road", xy[m].round().tolist(), P[m][0])
                 for m, x in enumerate(xy):

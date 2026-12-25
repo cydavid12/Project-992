@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); INFO = json.load(open(os.path
 _S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}; REACH = {"bike_rack": .95, "trash_bags": .8}   # half length along the kerb of what may stand in
 if os.path.exists(_S):
     for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q, math.radians(q["turn"]))) for f in q["for"]]
+sys.path.insert(0, HERE); import steady
 yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
@@ -91,10 +92,11 @@ class Props:
         for sd in (1, -1):
             e = l.ur if sd > 0 else -l.ul; m = l.at(l.length / 2, sd * (float(np.interp(l.length / 2, l.s, e)) + 1.))
             if self.car.contains(Point(m)): continue
-            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd * self.kl                      # travel direction of the traffic beside this kerb
+            quiet = steady.flag(G.D["slug"], l, "no_parking"); onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd * self.kl                      # travel direction of the traffic beside this kerb
             for q in K:
                 A = q["asset"] if isinstance(q["asset"], list) else [q["asset"]]; lamp = A[0].startswith("lamp")
                 if onmed and not (lamp and sd < 0): continue
+                if sd * self.kl < 0 and quiet and not lamp and A[0] not in ("pay_station", "hydrant"): continue        # paved median of a boulevard: lamps, meters, a hydrant, nothing else in the photographs
                 if q.get("side") == "drive" and (sd * self.kl < 0) != (l.oneway == -1) and l.oneway: continue
                 if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]; S = [s for i, s in enumerate(S) if all(abs(s - t) > 25 for t in S[:i])]
                 else: ev = q["every"]; n = max(1, round(l.length / ev)); S = [(i + (.25 if sd > 0 else .75) if q.get("stagger") else i + rng.uniform(.3, .7)) * l.length / n for i in range(n) if rng.random() < q.get("p", 1)]

@@ -92,7 +92,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 		tr = clamp(tr * (1. + streaks * (z - .5) * 2.6), 0., 1.6); oil *= 1. + streaks * (z - .5) * 1.2; }
 #endif
 	c *= 1. + tr * polish * (polish > 0. ? .28 : .36); R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
-	c *= 1. - oil * oil_line * .55; R.rough -= oil * oil_line * .12;
+	c *= max(.35, 1. - oil * oil_line * .55); R.rough -= oil * oil_line * .12;
 #ifdef WEAR_MAP
 	if (wear_px.a > .05) {   // repairs: fresh ones are dark and close-grained, old ones have bleached; a thin tar seal along the cut
 		vec2 px = dFdx(p), py = dFdy(p); float dt = px.x * py.y - px.y * py.x; vec2 ga = vec2(dFdx(wear_px.a), dFdy(wear_px.a)); ga = vec2(ga.x * py.y - ga.y * px.y, ga.y * px.x - ga.x * py.x) / (abs(dt) < 1e-9 ? 1e-9 : dt);
