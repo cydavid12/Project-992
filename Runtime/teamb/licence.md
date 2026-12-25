@@ -16,6 +16,8 @@ All 18 faults of `Runtime/tech/LICENCES.md` are cleared; the check passes with 0
 
 **Tests**: `check_assets: PASSED (0)`; `test_assets.py`: `ASSETS CHECK PASSED` (24); `test_build.py`: `RUNNER PASSED`; app: `P992 tests: 151 checks, 0 failed` (142 before).
 
+A test pack exported for macOS holds `CREDITS.txt` (21 kB); the whole `package_mac.sh` with signing was not run.
+
 **Not checked**: the built city; model and data pages were not reachable, so `--online` was not run again; the nature writer (needs its cache) was only read, not run.
 
 **Switch off**: take the `check_assets.py` line out of `package_mac.sh` and the call out of `validate.py`; the credits file stays.
