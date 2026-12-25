@@ -16,7 +16,11 @@ func _reel(list: PackedStringArray) -> void:
 	for i in 45: _tick(1.0 / 30.0)
 	var no := 0
 	for q in list:
-		no += 1; var v := q.get_slice("@", 0).split(":"); _c.forced = [{"id": v[0], "t0": _c.ctx.now, "t1": _c.ctx.now + 60.0, "distance": float(v[1]) if v.size() > 1 else 90.0, "bearing": float(v[2]) if v.size() > 2 else 0.0, "side": int(v[3]) if v.size() > 3 else 1, "seed": 5, "tags": []}]
+		no += 1
+		if no > 1:
+			_from()
+			for i in 30: _tick(1.0 / 30.0)
+		var v := q.get_slice("@", 0).split(":"); _c.forced = [{"id": v[0], "t0": _c.ctx.now, "t1": _c.ctx.now + 60.0, "distance": float(v[1]) if v.size() > 1 else 90.0, "bearing": float(v[2]) if v.size() > 2 else 0.0, "side": int(v[3]) if v.size() > 3 else 1, "seed": 5, "tags": []}]
 		RenderingServer.render_loop_enabled = false; _c.quiet = true; var sea: Node3D = m.ocean; m.ocean = Node3D.new(); var tries := 0; var most := int((float(v[4]) if v.size() > 4 else 120.0) * 30.0); var here := func() -> Dictionary:
 			for k: String in ev._on: if k.begins_with(v[0] + "@") and not ev._on[k].get("wait", false): return ev._on[k]
 			return {}
