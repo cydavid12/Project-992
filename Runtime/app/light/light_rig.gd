@@ -31,7 +31,7 @@ var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
 var ev_bias := 0.0                   ## stops, plus = brighter picture
-var day_lift := 0.7                  ## stops, by day only
+var day_lift := 0.9                  ## stops, by day only
 var night_lift := 1.2                ## stops, after dusk
 var vis := 30000.0                   ## visibility now, metres
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
@@ -46,6 +46,10 @@ var env := Environment.new()
 var attributes := CameraAttributesPhysical.new()
 var sun := DirectionalLight3D.new()
 var moon := DirectionalLight3D.new()
+## A twin of the sun that only reflection probes see, without highlights: one window glinting in a probe would light the whole street.
+var sun_for_probes := DirectionalLight3D.new()
+const LAYER_EYE := 1 << 18           ## the real sun: cameras yes, probes no
+const LAYER_PROBE := 1 << 17         ## its twin: probes yes, cameras no
 var sky_mat := ShaderMaterial.new()
 var air := P992AirEffect.new()
 var lens := P992LensEffect.new()
@@ -151,11 +155,17 @@ func _ready() -> void:
 	world_env.compositor = Compositor.new()
 	world_env.compositor.compositor_effects = [air, lens]
 	add_child(world_env)
-	for l in [sun, moon]:
+	for l in [sun, moon, sun_for_probes]:
 		l.shadow_enabled = true
 		l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		add_child(l)
 	sun.light_angular_distance = 0.53
+	sun.layers = LAYER_EYE
+	sun_for_probes.layers = LAYER_PROBE
+	sun_for_probes.light_specular = 0.0
+	sun_for_probes.shadow_contact_shadows_allow = false
+	sun_for_probes.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun_for_probes.directional_shadow_max_distance = 160.0
 	moon.light_angular_distance = 0.52
 	var layer := overlay
 	layer.layer = -1
@@ -303,6 +313,8 @@ func _update(dt: float) -> void:
 	shade = lerpf(shade, 0.0, smoothstep(0.75, 1.0, closed) * (1.0 - w.direct))
 	var esun := ts * TOA
 	_set_light(sun, sd, esun * maxf(shade, 0.02), alt > -1.0)
+	_set_light(sun_for_probes, sd, esun * maxf(shade, 0.02), alt > -1.0)
+	if cam: cam.cull_mask &= ~LAYER_PROBE
 	var tm := _to_space(height, md.y, a, fog, w.fog_h)
 	_set_light(moon, md, tm * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
 	sun_klux = esun * shade

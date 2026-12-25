@@ -7,6 +7,7 @@ var shutter := 0.5            ## share of the frame gap the shutter stays open; 
 var samples := 12
 var film := 1.0
 var film_stops := 0.0
+var colour := 1.15            ## colour strength of the finished picture; 1 = raw file, phones about 1.3
 var balance := Vector3.ONE
 var _rd: RenderingDevice
 var _s := {}
@@ -62,7 +63,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	_last = now; _has_last = true; _n += 1
 	var pc := PackedFloat32Array()
 	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
-	pc.append_array([size.x, size.y, shutter if _n > 2 else 0.0, 0, balance.x, balance.y, balance.z, film, film_stops, _n % 64, samples, 0])
+	pc.append_array([size.x, size.y, shutter if _n > 2 else 0.0, 0, balance.x, balance.y, balance.z, film, film_stops, _n % 64, samples, colour])
 	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	var IM := RenderingDevice.UNIFORM_TYPE_IMAGE
 	var vel := b.get_velocity_texture()
@@ -73,5 +74,5 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var base := [_u(ST, 0, [_near, vel]), _u(ST, 1, [_near, b.get_depth_layer(0)])]
 	_run("lens_tiles", base + [_u(IM, 2, [tt])], pc, tiles)
 	_run("lens", base + [_u(ST, 2, [_near, tt]), _u(ST, 3, [_near, col]), _u(IM, 4, [tmp])], pc, size)
-	pc[27] = 1.0
+	pc[27] = -1.0
 	_run("lens", base + [_u(ST, 2, [_near, tt]), _u(ST, 3, [_near, tmp]), _u(IM, 4, [col])], pc, size)

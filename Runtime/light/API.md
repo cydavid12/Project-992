@@ -16,6 +16,7 @@ Fields: `sun_dir moon_dir night env sun moon ev lamp_level enclosed` (set `enclo
 - **Windows:** `facade_glass.gdshader`, or include `windows.gdshaderinc` and call `p992_room(...)`: rooms with depth, curtains, floors that switch together. UV in metres.
 - **Head lamps:** `P992Headlamp.fit(spot)` then `rig.set_candela(spot, P992Headlamp.PEAK)`: low-beam cut-off as a projector picture.
 - **Real brightness (nits):** office window 100 to 400, home 30 to 150, shop window 300 to 1500, neon 500 to 3000, LED screen 1500 to 5000 at night, tail lamp 300 to 1000. In materials multiply by `rig.kcd_to_picture() / 1000` while the project runs without physical units.
+- **Reflection probes:** leave out the real sun with `cull_mask = ... & ~P992Light.LAYER_EYE`; probes see a twin sun without highlights. Otherwise one glinting window lights the whole street (seen at 09:00).
 - **Albedo:** asphalt .06 to .12, concrete .3 to .45, white paint .7 to .8. No baked light, no blue-tinted shade.
 
 ## Stand-alone
@@ -32,14 +33,36 @@ Fields: `sun_dir moon_dir night env sun moon ev lamp_level enclosed` (set `enclo
 | Test | Result |
 |---|---|
 | `check_almanac` against World/sky.py | 0.0000 degrees |
-| `check_numbers` sky against the independent numpy sky, Miami 13:00 and 17:18 | 2 to 7 %, spread 0.04 stops |
-| same, grey card through the whole renderer | 93 to 99 % of the expected light at 13:00, 79 to 90 % at 17:18 |
+| `check_numbers` sky against the independent numpy sky, Miami 13:00 and 17:18 | 0 to 6 %, spread 0.01 to 0.03 stops |
+| same, grey card through the whole renderer | 96 to 101 % of the expected light at 13:00, 88 to 104 % at 17:18 (blue weakest) |
 | `photo_sky` sun in three CC0 panoramas against the almanac | 0.3 to 0.5 degrees |
+| `check_smooth` day by minutes, sudden storm by seconds, three places | fastest change 1 stop a minute (sunrise); storm 0.07 stops of exposure a second |
+| `Runtime/app/tests/run.gd` with this light | 66 checks, 0 failed |
 
 **Global light**, street canyon against a path tracer (`gi_truth.py`), error in shade in stops rms / colour:
 | Method | 13:00 | 16:42 | Seen |
 |---|---|---|---|
 | sky light only | 0.44 / 0.22 | 0.78 / 0.83 | cold blue street at low sun |
-| SDFGI | 0.75 / 0.13 | 1.27 / 0.37 | blotches, near-black wall feet |
-| **probe chain** | **0.42 / 0.12** | **0.54 / 0.25** | warm bounce, no seams |
+| SDFGI (13:00 with fine cells) | 0.64 / 0.13 | 1.27 / 0.37 | blotches, near-black wall feet |
+| **probe chain** | **0.34 / 0.12** | **0.53 / 0.27** | warm bounce, no seams; shade still 0.1 to 0.25 stops too bright |
 VoxelGI and lightmaps were not tested: both must be baked per place and per sun position, which streamed tiles under a moving sun do not allow.
+
+## Presets (`presets.gd`) and what costs what: expected order, dearest first, NOT measured
+| Preset | Cloud panorama, steps | SSR steps | SSIL | Sun shadow |
+|---|---|---|---|---|
+| low | 2048 x 512, 32 | off | off | 2 splits, 120 m |
+| medium | 3072 x 768, 40 | 48 | off | 4 splits, 220 m |
+| high (default) | 4096 x 1024, 48 | 64 | on | 4 splits, 320 m |
+| photo (stills) | 6144 x 1536, 72 | 128 | on | 4 splits, 400 m |
+In the app its own presets decide SSR, SSIL and shadows; this table then only sets the clouds. Probes: one face a frame while a new one is drawn, about one probe every 30 m. Clouds: 1/64 of the panorama a frame.
+Metal: used are compute shaders with half-float storage images, 3D textures and one asynchronous read-back of 16 bytes; Godot's own passes use the same kinds. Untested on Metal: everything, and in particular the read-write half-float picture in `aerial.glsl`.
+
+## What still looks like a game (seen in `Handoff/renders/light/`)
+1. Wet road: puddle rims draw thin bright contour lines, and the asphalt does not darken enough when wet (shared with rt/streets).
+2. Neon colours unlit windows and walls too far from the sign: a probe has no sense of distance.
+3. Windows by day are even dark panes; no blinds or room depth to be seen in sunlight.
+4. Sky blue is weaker than in phone pictures; whether to follow phones or raw files is a matter of taste (now: raw files).
+5. Clouds at night are flat grey sheets. Lightning is only a hook (`flash`), rainbow and aurora are not drawn.
+6. Sun shadows end at the preset's distance; beyond it far towers have no cast shadows.
+7. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift in motion are unproven.
+8. Falling rain is the app's; street lamps in the stand-in city have light but no poles.

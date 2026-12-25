@@ -10,6 +10,7 @@ uniform float frame = 0.05;        // metres
 uniform vec3 frame_color : source_color = vec3(0.16);
 uniform vec4 pane = vec4(0.0, 0.0, 1.0, 1.0);   // window inside each room cell, as shares: left, bottom, right, top. The whole cell = curtain wall
 uniform vec3 wall_color : source_color = vec3(0.86, 0.82, 0.74);
+uniform float glass_rough = 0.03;
 uniform float waviness = 0.004;    // panes are never flat: bends the reflection of each one a little
 void fragment() {
 	vec3 T = normalize(TANGENT), B = normalize(BINORMAL), N = normalize(NORMAL), v = -VIEW;
@@ -29,6 +30,6 @@ void fragment() {
 	ALBEDO = mix(mix(vec3(0.02) * glass_tint, frame_color, fr), wall_color * (0.95 - grime) * sill, wall);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.75, 0.5, fr);  // coated glass reflects about 6 % head on
-	ROUGHNESS = mix(mix(0.03, 0.55, fr), 0.88, wall);
+	ROUGHNESS = mix(mix(glass_rough, 0.55, fr), 0.88, wall);
 	EMISSION = inside * glass_tint * (1.0 - fr);
 }
