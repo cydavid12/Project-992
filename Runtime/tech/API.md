@@ -21,3 +21,8 @@ Results: `Runtime/app/build/Project-992-mac.zip`, `cache/tech/<place>/Project-99
 ## rt/streets: `python3 Runtime/tech/fuzz_junctions.py [examples]`
 Invents junctions and prints the smallest one that `streetmesh.junction` builds wrongly. Start with a right-angled crossing at 3 m radius: the pavement (3.76 m) is wider than the radius and folds over itself.
 Tried from outside: the exact trim `(half_b + half_a cos t + r (1 + cos t)) / sin t` with r at least the pavement width. It cut pavement folds at 3 m from 282 to 23 of 290 but raised them at 9 m from 141 to 185 of 309, so it is **not** a finished repair.
+
+## Faults the clean-machine run found (owners please)
+- **nature**: `textures.py` and `species.py` need `cache/nature/tex` and `cache/nature/built`, which nobody creates on a new machine; `build.sh` ends with success although `species.py` failed. The pipeline makes the folders for now.
+- **scans**: `Runtime/ASSETS.csv` holds two tables with different columns (second header at line 19), so half of the rows are unreadable to a normal CSV reader and credits can get lost. Use the first header.
+- **worldgen**: tile 12,-5 has 412,553 triangles at level 0; its own budget is 350,000.
