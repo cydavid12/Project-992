@@ -2,6 +2,7 @@
 # Build a district from nothing (or only what is missing) and install it where the app looks (user://worlds).
 #   Runtime/worldgen/build.sh miami [first|all]      first = Ocean Drive, Collins and 5th Street (about 4 minutes); all = the whole district
 # Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool.
+# Also apt: osmium-tool (without it the first import works, but slower).
 set -euo pipefail
 cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Runtime/worldgen
 python3 -c "import numpy, scipy, shapely, pyproj, rasterio, osmium, pyarrow, lxml, mapbox_earcut, PIL" || { echo "python3 -m pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow"; exit 1; }
