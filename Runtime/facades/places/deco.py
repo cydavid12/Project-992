@@ -102,10 +102,10 @@ def deco_hotel(S, P):
             h = g + fh * (i - 1)
             F.port(front_end + sgn * 2.6, h + 1.55, 0.3, kind=1.0)
             for j in range(k):
-                c = front_end + sgn * (4.6 + j * (L - 6.0) / max(k - 1, 1)); F.win(c - 0.6, c + 0.6, h + sill + 0.05, h + sill + wh - 0.05, cols=2, bars=1, ac=r.random() < 0.45)
+                c = front_end + sgn * (4.6 + j * (L - 6.0) / max(k - 1, 1)); F.win(c - 0.6, c + 0.6, h + sill + 0.05, h + sill + wh - 0.05, cols=2, bars=1, ac=r.random() < 0.45, simple=abs(c - front_end) > 12.0)
         F.pipe(front_end + sgn * 3.5, 0.0, par - 0.2); F.pipe(front_end + sgn * (L * 0.6), 0.0, par - 0.2)
         F.pipe(front_end + sgn * 3.75, 0.4, top + 0.3, 0.012, lin("#2a2a2a"))
-        for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0)
+        for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0, simple=j > 0)
     def paint(s, h):
         if h < 0.42: return plinth
         if 0 <= s <= W and h > g:
@@ -114,7 +114,7 @@ def deco_hotel(S, P):
         return body
     F.cs += [cx - cw / 2, cx + cw / 2] + [x + sg * vw / 2 for x in vx for sg in (-1, 1)]; F.ch += [0.42, g, top + 0.15, top + 0.55]
     if not roofed: F.eyebrow(0.0, W, g - 0.2, 0.9, 0.11)
-    sb = (e[2][0] + e[2][1]) / 2; m.lod = (0, 3); F.build(sb - per, sb, 0.0, par, paint)
+    sb = (e[2][0] + e[2][1]) / 2; m.lod = (0, 3); F.build(sb - per, sb, 0.0, par, paint, fine=(-6.0, W + 6.0))
     coping(m, plan, "stucco", sb - per, sb, par, trim)
     m.strip(plan, "stucco", (sb - per, top, -0.22), (sb, top, -0.22), (sb - per, par, -0.22), (sb, par, -0.22), dark(body, 0.9), (0, 0, -1))
     roof(m, plan, top + 0.02, lin("#8f8b82")); m.lod = (0, 2)
