@@ -1,6 +1,6 @@
 # Hand-finished fronts (rt/facades)
 Ocean Drive, South Beach: 49 front buildings on the hotel side of the set path, 15th to 5th Street; twelve around 7th to 8th Street are specified by hand, the others are drawn from the kit by building id (`places/miami.py: auto`) (footprint, height and place from the map; storeys, massing and colour from the
-reference photographs, which are looked at only). Names and signs are invented. Status: **working, shown, not yet beside a photograph** (see the end).
+reference photographs, which are looked at only). Names and signs are invented. Status: **working, shown, one view set beside a photograph** (see the end).
 
 ```
 Runtime/facades/install.sh miami            # build.py (meshes, sign sheet) + godot/pack.gd (scenes into worldgen's packed tiles); run after worldgen's pack
@@ -50,11 +50,20 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
 - Known faults: where the ground rises along a front (bridge approach on Collins) the base stays level and the pavement cuts into the ground floor; the 28 Collins
   fronts follow the map's size only; worldgen's `build.sh miami all` stops with exit 1 if `build.py` fails, so run `build.py` first after changing lettering.
 
+## Beside a photograph (25 December): Ocean Drive at 12th Street, by day, heading south
+- One view (`Handoff/renders/calibration/facades_12th_before.jpg`, `_after.jpg`: 2560x1440, preset ultra, scale 1, 48 frames, full light preset, 66 minutes each on the software
+  renderer) beside a Mapillary panorama of the spot cut to the same view (kept outside the repo). Checks: `Runtime/reference/reports/2026-12-25_facades_12th_*.json`.
+- Changed after it: (1) the nine-storey block south of the corner is ours now (`mimo_slab` with `side_front=True`: the wall on the side street gets ribbon windows, ledges
+  and shops) and the near front is white streamline (`places/miami.py: OVER`, changes to a kit-drawn front by id); (2) `cafe=dict(rows=2, ...)`: `fx/street.py: cafe_rows`,
+  square umbrellas edge to edge from the porch to the kerb with the tables below, porch shade deeper (0.8), unlit bulbs grey by day; (3) `window`: upper floors mirror
+  the sky (the far skyline sinks with the window's height), rooms darker by day, fewer panes fully behind blinds.
+- Working pictures: `P992_LIGHT=test`, 1280x720, 6 frames take 2.5 minutes; never shown.
+
 ## Not done, not checked
 - No people and no parked cars: not this track's (each hotel has its own one to three scanned palms, the city's rows are worldgen's), and the main reason the pictures still read as computer-made. The generated pavement is wider than
   the real one (kerb about 10 m from the wall instead of 6 to 7).
 - The 37 kit-drawn fronts follow the map's size and height only; their storeys, colour and ornament are not taken from photographs. Towers over seven storeys are still worldgen's. Rear walls have no windows. Shop goods exist only in the window shader.
 - Seen through the app's project, light rig and tile scenes (`shot.gd`), not in the app's own drive: the director's road graph cannot be built here (`netconvert` missing).
 - Lettering uses the open fonts that `World/stores_tex.py` fetches (SIL OFL, Google Fonts), only as pixels in the sign sheet; they have no row in `Runtime/ASSETS.csv` yet.
-- Never run on a Mac. Pictures here come from a software rasteriser with the light rig's cheap level (`P992_LIGHT=test`); the full preset fails in `shot.gd`.
+- Never run on a Mac. Pictures here come from a software rasteriser; the full light preset works in `shot.gd` when `P992_LIGHT` is unset (set but empty breaks the rig).
 - Not scored by the lab.

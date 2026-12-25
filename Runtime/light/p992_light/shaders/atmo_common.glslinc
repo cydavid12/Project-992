@@ -15,10 +15,10 @@ layout(set = 0, binding = 0, std140) uniform P {
 	vec4 cl0;        // cloud base m, top m, cover 0..1, extinction per metre
 	vec4 cl1;        // feature size m, 0 heaped .. 1 layered, wind offset x, z (metres travelled)
 	vec4 ci;         // high cloud: cover, optical depth, feature size m, height m
-	vec4 ci2;        // high cloud wind offset x, z; city light under the clouds (kcd/m2), unused
+	vec4 ci2;        // high cloud wind offset x, z; city light under the clouds (kcd/m2), its green against red
 	vec4 cyc;        // cloud map: pixel phase, phases, heading rad, jitter seed
 	vec4 dim;        // map width, height, ray steps, shadow map half width m
-	vec4 ground;     // ground albedo rgb, unused
+	vec4 ground;     // ground albedo rgb, blue against red of the city light
 	vec4 capcam;     // camera at the start of this cloud cycle, clock at the start
 	vec4 capwind;    // cloud wind offsets at the start of this cycle: low x,z, high x,z
 } p;

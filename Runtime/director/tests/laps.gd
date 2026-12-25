@@ -10,6 +10,7 @@ func _init() -> void:
 	var D := World.new()
 	D.travel = false
 	D.fixed_place = A.place
+	D.next_traffic = A.get("traffic", "") == "next"
 	D.begin(A.data, "", Time.get_unix_time_from_datetime_string(A.day + "T00:00:00") + float(A.hour) * 3600.0, int(A.seed))
 	var S = D.sim
 	var by := {}

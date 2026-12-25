@@ -86,13 +86,13 @@ def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valan
             m.tube("metal", [plan.P(s, h - drop - 0.5, d + 0.03), plan.P(s, h - drop - 0.02, d + out)], 0.014, fc, 5)
         m.tube("metal", [plan.P(s, h - drop - 0.02, d + out) for s in plan.breaks(a, b)], 0.016, fc, 5)
         nbulb = int((b - a) / 0.45); m.lod = (0, 0)
-        for k in range(nbulb): s = a + (k + 0.5) * (b - a) / nbulb; m.box("lamp", plan.P(s, h - drop - 0.07 - 0.02 * math.sin(k * 1.3), d + out - 0.03), (0.045, 0.06, 0.045), lin("#ffcf8a"), uv2=(0.5, 0))
+        for k in range(nbulb): s = a + (k + 0.5) * (b - a) / nbulb; m.box("lamp", plan.P(s, h - drop - 0.07 - 0.02 * math.sin(k * 1.3), d + out - 0.03), (0.03, 0.04, 0.03), lin("#ffcf8a"), uv2=(0.5, 0))
     m.lod = keep
 
 
-def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp=True):
+def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp=True, rot=None):
     """Market umbrella: canopy with straight edges between ribs, a little sag, loose valance, pole, ribs, base."""
-    rr = rnd(key, "umb"); c = np.asarray(c, float); rot = rr.uniform(0, 2 * math.pi) if n > 4 else math.pi / 4 + rr.uniform(-0.1, 0.1)
+    rr = rnd(key, "umb"); c = np.asarray(c, float); rot = (rr.uniform(0, 2 * math.pi) if n > 4 else math.pi / 4 + rr.uniform(-0.1, 0.1)) if rot is None else rot + math.pi / n + rr.uniform(-0.03, 0.03)
     per = 4; cols = n * per + 1; rows = 5; rise = 0.33 * r if n > 4 else 0.28 * r; tilt = np.array([rr.uniform(-0.03, 0.03), 0, rr.uniform(-0.03, 0.03)])
     P = np.zeros((rows + 2, cols, 3)); C = np.zeros((rows + 2, cols, 4)); UV = np.zeros((rows + 2, cols, 2))
     for j in range(cols):
@@ -110,6 +110,25 @@ def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp
     if lamp and rr.random() < 0.6:
         for k in range(4): t = k * math.pi / 2 + rot; m.box("lamp", c + (math.cos(t) * 0.25, h - rise - 0.38, math.sin(t) * 0.25), (0.06, 0.06, 0.06), lin("#ffd9a0"), uv2=(0.6, 0))
     m.lod = keep
+
+
+def cafe_rows(m, S, plan, x0, x1, d0, d1, cols, key, half=1.5, cloth=None):
+    """The pavement cafe of the real street: square market umbrellas edge to edge, in rows from the front out towards the kerb, the tables in their shade."""
+    rr = rnd(key, "rows"); nrow = max(1, round((d1 - d0) / (2 * half))); ncol = max(1, round((x1 - x0) / (2 * half))); ps = (x1 - x0) / ncol; pd = (d1 - d0) / nrow
+    v = plan.V((x0 + x1) / 2, (1, 0, 0)); yaw = math.atan2(v[2], v[0]); keep = m.lod
+    for i in range(nrow):
+        for j in range(ncol):
+            s = x0 + (j + 0.5) * ps; d = d0 + (i + 0.5) * pd; c = plan.P(s, 0.0, d); col = cols[(j // 3 + i) % len(cols)] if len(cols) > 2 else cols[i % len(cols)]
+            m.lod = (0, 3); umbrella(m, c, min(half, ps / 2 - 0.04, pd / 2 - 0.04) / math.cos(math.pi / 4), 2.95 + rr.uniform(-0.12, 0.12), col, (key, i, j), n=4, lamp=False, pole=lin("#d8d6cf"), rot=yaw)
+            for sg in (-1, 1):       # two tables under each canopy, clear of its pole
+                ts = s + sg * ps * 0.25 + rr.uniform(-0.1, 0.1); td = d + rr.uniform(-0.35, 0.35); p = plan.P(ts, 0.0, td); m.lod = (0, 1)
+                if rr.random() < 0.3: S.obj("ph_cafe_set", p, plan.yaw(ts) + rr.uniform(-0.2, 0.2)); continue
+                table(m, p, (key, "rt", i, j, sg), cloth if rr.random() < 0.6 else None)
+                for q in (-1, 1):
+                    cp = plan.P(ts + rr.uniform(-0.08, 0.08), 0.0, td + q * 0.6); cy = plan.yaw(ts) + (math.pi if q > 0 else 0) + rr.uniform(-0.4, 0.4)
+                    if rr.random() < 0.5: S.obj("chair_wood", cp, cy)
+                    else: chair(m, cp, cy, key=(key, i, j, sg, q))
+    m.lod = keep; return d0 + nrow * pd
 
 
 def hedge(m, plan, a, b, d0, d1, h0, h1, col=None, key=0):

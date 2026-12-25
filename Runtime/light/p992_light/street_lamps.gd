@@ -4,31 +4,37 @@ extends Node3D
 ## ground and its glowing head, two instanced meshes. The two cross-fade by distance, so nothing pops.
 ## add_group(id, transforms, kind): one call per world tile. A transform sits at the lamp head, -Y down, local +Z towards the road.
 
+# Every lumen of the fitting reaches the street: beam() turns lumens into candela for the shape 1 - rim^flat inside the cone. `flat` 2.4 is close to
+# an even glowing panel (LED heads, class II or III optics); 4 to 8 with a wide cone is a post-top globe, which throws its light sideways.
 const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn for, head size m
-	"led": {"lm": 11000.0, "k": 4000.0, "cone": 68.0, "height": 9.5, "head": Vector2(0.24, 0.55)},
-	"led_warm": {"lm": 6500.0, "k": 3000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
-	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
-	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 68.0, "height": 8.0, "head": Vector2(0.26, 0.45)},
-	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 66.0, "height": 9.5, "head": Vector2(0.28, 0.6)},
-	"path": {"lm": 1300.0, "k": 3000.0, "cone": 74.0, "height": 4.5, "head": Vector2(0.3, 0.3)},
+	"led": {"lm": 11000.0, "k": 4000.0, "cone": 72.0, "flat": 2.4, "height": 9.5, "head": Vector2(0.24, 0.55)},
+	"led_warm": {"lm": 6500.0, "k": 3000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "head": Vector2(0.24, 0.55)},
+	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "head": Vector2(0.24, 0.55)},
+	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 72.0, "flat": 2.4, "height": 8.0, "head": Vector2(0.26, 0.45)},
+	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 70.0, "flat": 2.4, "height": 9.5, "head": Vector2(0.28, 0.6)},
+	"post_top": {"lm": 4500.0, "k": 3000.0, "cone": 82.0, "flat": 8.0, "height": 3.75, "head": Vector2(0.3, 0.3)},   # 45 W LED globe of a town street, about 100 lm/W
+	"path": {"lm": 1300.0, "k": 3000.0, "cone": 80.0, "flat": 4.0, "height": 4.5, "head": Vector2(0.3, 0.3)},
 }
 @export var real_lights := 28          ## spot lights in use at most
 @export var shadowed := 2              ## of these, with shadows (nearest first)
 @export var real_range := 170.0        ## metres; real lights fade out here and pools fade in
 @export var far_range := 1400.0
 @export var road_albedo := 0.11        ## of the ground the pools are drawn on
+const POOL := 7.0                      ## width of a drawn pool in lamp heights
 var level := 1.0                       ## 0 off .. 1 on (P992Light.lamp_level)
 
 var _groups := {}
 var _pool: Array[SpotLight3D] = []
 var _shader: Shader = preload("lamp_far.gdshader")
 var _tick := 0
+var _reach := 0.0                     # metres the real lights cover now: real_range, or less where the lamps are more than the lights
+var _reach_to := 0.0
 var _rig: P992Light
 
 func _ready() -> void:
 	for i in real_lights:
 		var l := SpotLight3D.new()
-		l.spot_range = 42.0; l.spot_attenuation = 2.0; l.spot_angle_attenuation = 0.55; l.light_size = 0.0   # a size here makes grainy soft shadows; shadow_blur softens them quietly
+		l.spot_range = 42.0; l.spot_attenuation = 2.0; l.light_size = 0.0   # a size here makes grainy soft shadows; shadow_blur softens them quietly
 		l.shadow_enabled = i < shadowed; l.shadow_blur = 1.4; l.visible = false
 		l.light_volumetric_fog_energy = 1.0
 		add_child(l); _pool.append(l)
@@ -45,7 +51,7 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var q := QuadMesh.new()
 		q.orientation = PlaneMesh.FACE_Y
-		q.size = Vector2(k.height * 5.0, k.height * 4.2) if part == 0 else Vector2.ONE * 2.6
+		q.size = Vector2.ONE * k.height * POOL if part == 0 else Vector2.ONE * 2.6
 		mm.mesh = q
 		mm.instance_count = lamps.size()
 		for i in lamps.size():
@@ -60,10 +66,11 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 		m.set_shader_parameter("head", part == 1)
 		m.set_shader_parameter("color", Vector3(col.r, col.g, col.b))
 		# Pool: luminance right under the lamp = albedo / pi * candela / height^2. Head: the halo that air and lens put round the glass; the glass itself belongs to the post.
-		m.set_shader_parameter("nits", road_albedo / PI * (k.lm / PI) / (k.height * k.height) if part == 0 else clampf(k.lm * 0.012, 12.0, 90.0))
+		m.set_shader_parameter("nits", road_albedo / PI * beam(k) / (k.height * k.height) if part == 0 else clampf(k.lm * 0.012, 12.0, 90.0))
 		m.set_shader_parameter("near_m", real_range * 0.75 if part == 0 else 0.0)
 		m.set_shader_parameter("near_full_m", real_range if part == 0 else 0.1)
 		m.set_shader_parameter("far_m", far_range)
+		m.set_shader_parameter("beam", Vector3(cos(deg_to_rad(k.cone)), k.flat, POOL * 0.5))
 		n.material_override = m
 		g.add_child(n)
 	add_child(g)
@@ -88,6 +95,12 @@ func adopt(n: MultiMeshInstance3D, city: Dictionary) -> bool:
 	add_group(n.get_instance_id(), at, city.get("lamps", {}).get(key, "led"), POST[key][0].y)
 	return true
 
+## The app announces lamps by a fixed kind, with the post's name (lamp_acorn_heads) or the height of its heads. Both tell the post, and the city's
+## table then decides the lamp in it. "" = unknown post.
+static func post_of(called: String, height: float) -> String:
+	for k: String in POST: if called.begins_with(k + "_") or absf(POST[k][0].y - height) < 0.03: return k
+	return ""
+
 func remove_group(id: Variant) -> void:
 	if _groups.has(id):
 		_groups[id].node.queue_free()
@@ -106,12 +119,15 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	var eye := camera.global_position
 	var fwd := -camera.global_basis.z
 	var dt := minf(get_process_delta_time(), 0.1)
+	_reach = _reach_to if _reach == 0.0 else move_toward(_reach, _reach_to, 25.0 * dt)
 	for id in _groups:
 		var g: Dictionary = _groups[id]
 		var want := 1.0 if level > g.turn else 0.0
 		g.on = want if g.on < 0.0 else move_toward(g.on, want, dt / (45.0 if g.kind.k < 2500.0 else 1.2))
 		g.node.visible = g.on > 0.0
 		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", far * g.on)
+		var pool: ShaderMaterial = g.node.get_child(0).material_override
+		pool.set_shader_parameter("near_m", _reach * 0.75); pool.set_shader_parameter("near_full_m", maxf(_reach, 0.1))
 	_tick -= 1
 	if _tick > 0 and level > 0.0:
 		for l in _pool: _fade(l, eye)
@@ -129,6 +145,9 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 				if d > 45.0 and (t.origin - eye).dot(fwd) < 0.0: continue
 				near.append([d, t, g])
 	near.sort_custom(func(a, b): return a[0] < b[0])
+	# More lamps in range than lights: the drawn pools take over nearer, so no lamp is left without its light.
+	_reach_to = real_range if near.size() <= _pool.size() else maxf(near[_pool.size()][0], 40.0)
+	if _reach == 0.0: _reach = _reach_to
 	for i in _pool.size():
 		var l := _pool[i]
 		l.visible = i < near.size()
@@ -137,17 +156,18 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		l.global_transform = near[i][1] * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.DOWN * 0.35)   # under the fitting, which would otherwise ring the road with its own shadow
 		l.light_color = Color(g.color.r, g.color.g, g.color.b).linear_to_srgb()
 		l.spot_angle = g.kind.cone
-		l.set_meta("lm", g.kind.lm * g.on)
+		l.spot_angle_attenuation = 1.0 / g.kind.flat   # the engine uses the inverse as its exponent
+		l.set_meta("cd", beam(g.kind) * g.on)
 		_fade(l, eye)
-	# More lamps in range than lights: say so once instead of dropping them in silence.
-	if near.size() > _pool.size() and not has_meta("told"):
-		set_meta("told", true)
-		push_warning("P992StreetLamps: %d lamps within %d m but only %d lights; lower real_range or raise real_lights" % [near.size(), int(real_range), _pool.size()])
 
 func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	if not l.visible: return
-	var k := (1.0 - smoothstep(real_range * 0.75, real_range, l.global_position.distance_to(eye)))
-	_rig.set_candela(l, l.get_meta("lm") / PI * k)
+	var k := (1.0 - smoothstep(_reach * 0.75, _reach, l.global_position.distance_to(eye)))
+	_rig.set_candela(l, l.get_meta("cd") * k)
+
+## Candela straight down of a lamp whose whole light leaves through its cone.
+static func beam(k: Dictionary) -> float:
+	return k.lm / (TAU * (1.0 - cos(deg_to_rad(k.cone))) * k.flat / (k.flat + 1.0))
 
 ## Brightness of the lamp's own glass, from its light and its size: frosted globes give their light off all round, LED heads through a small flat window.
 static func glass_nits(post: String, kind: String) -> float:

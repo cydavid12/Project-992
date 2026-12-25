@@ -47,5 +47,5 @@ void main() {
 	vec3 ts = vec3(textureSize(air_t, 0)), t = vec3(atan(V.x, -V.z) / (2.0 * PI), (sign(el) * sqrt(abs(el)) + 1.0) * 0.5, sqrt(min(d / AP_FAR, 1.0)));
 	t.yz = (t.yz * (ts.yz - 1.0) + 0.5) / ts.yz;
 	vec3 L = textureLod(air_t, t, 0.0).rgb;
-	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w, 1.0));
+	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w, imageLoad(img, px).a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
 }
