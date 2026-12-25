@@ -12,7 +12,7 @@ uniform sampler2D row_t : filter_nearest, repeat_disable;      // 8 texels a row
 varying flat vec4 r0; varying flat vec4 r1; varying flat vec4 r2; varying flat vec4 r3; varying flat vec4 r4; varying flat vec4 r5; varying flat vec4 r6; varying flat vec4 r7;
 varying vec3 vt; varying vec3 wp; varying flat vec3 wn; varying flat vec2 fl;      // fl: far level, seed
 void vertex() {
-	int k = int(UV2.x + 0.01); fl = vec2(step(0.25, fract(UV2.x)), COLOR.a * 255.0);
+	int k = int(UV2.x + 0.12); fl = vec2(step(0.25, fract(UV2.x + 0.12)), COLOR.a * 255.0);      // stored in 16 bits: room for its rounding
 	r0 = texelFetch(row_t, ivec2(0, k), 0); r1 = texelFetch(row_t, ivec2(1, k), 0); r2 = texelFetch(row_t, ivec2(2, k), 0); r3 = texelFetch(row_t, ivec2(3, k), 0);
 	r4 = texelFetch(row_t, ivec2(4, k), 0); r5 = texelFetch(row_t, ivec2(5, k), 0); r6 = texelFetch(row_t, ivec2(6, k), 0); r7 = texelFetch(row_t, ivec2(7, k), 0);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -82,7 +82,7 @@ void fragment() {
 	vec3 dif = day * through; float rough = mix(r3.w, 0.16, big.y);
 	// spandrel: glass with nothing behind it, a shade off the panes above
 	vec3 spf = F * 0.8; vec3 spd = r7.rgb * 0.55; float spk = r7.w > 0.5 ? 1.0 : 0.0; if (spk > 0.5) { spf = vec3(0.04); spd = r7.rgb; }
-	F = mix(F, spf, sp); dif = mix(dif, spd, sp); float gl = lamp.x; vec3 glowc = lamp * power * (1.0 - sp);
+	F = mix(F, spf, sp); dif = mix(dif, spd, sp); vec3 glowc = lamp * power * (1.0 - sp);
 	if (use == 4) { float sl = lines(o.y, floor(om.y / 0.16), 0.052 / om.y, ow.y); dif = mix(vec3(0.02), r4.rgb * 0.9, sl); F = vec3(0.03); glowc = vec3(0.0); rough = 0.55; fr = 0.0; }
 	if (use == 3) F = vec3(0.0);
 	// the wall: paint or stone in panels, soot that runs from the sills, dirt at the foot
@@ -96,12 +96,12 @@ void fragment() {
 	// shade in the depth of the openings and under the balconies
 	float up = (1.0 - f.y) * bay.y; float vis = D > 0.05 ? mix(0.4, 1.0, up / sqrt(up * up + D * D)) : 1.0; vec3 side = wall * mix(0.8, 0.5, smoothstep(0.0, 0.02, 0.5 * op.y + r1.z - qf.y < 0.0 ? 1.0 - iy : 0.0));
 	float G = glass * (1.0 - fr), M = glass * fr, W = 1.0 - open;
-	vec3 A = wall * W + side * reveal + r4.rgb * M + dif * G; vec3 E = glowc * G; vec3 Fs = F * G; float rr = mix(mix(0.86, 0.45, joint * 0.0 + r5.z), 0.42, M); rr = mix(rr, rough, clamp(G / max(1.0 - reveal, 0.05), 0.0, 1.0));
+	vec3 A = wall * W + side * reveal + r4.rgb * M + dif * G; vec3 Em = glowc * G; vec3 Fs = F * G; float rr = mix(mix(0.86, 0.45, joint * 0.0 + r5.z), 0.42, M); rr = mix(rr, rough, clamp(G / max(1.0 - reveal, 0.05), 0.0, 1.0));
 	if (far && r5.y > 0.0) {      // far level: balcony slabs, rails and the shade behind them as shares of the storey
 		float slab = part(f.y, 1.0 - r5.x / bay.y, 1.0, fw.y), rail = part(f.y, 0.0, 1.05 / bay.y, fw.y); vec3 rc = r5.y < 1.5 ? r3.rgb * 0.5 + 0.05 : COLOR.rgb * 0.9; float k = r5.y < 1.5 ? 0.45 : r5.y < 2.5 ? 1.0 : 0.3;
-		A *= vis; Fs *= vis; A = mix(A, rc, rail * k); Fs *= 1.0 - rail * k * 0.4; A = mix(A, COLOR.rgb * 0.95, slab); Fs *= 1.0 - slab; E *= (1.0 - slab) * (1.0 - rail * k * 0.5); rr = mix(rr, 0.8, slab);
+		A *= vis; Fs *= vis; A = mix(A, rc, rail * k); Fs *= 1.0 - rail * k * 0.4; A = mix(A, COLOR.rgb * 0.95, slab); Fs *= 1.0 - slab; Em *= (1.0 - slab) * (1.0 - rail * k * 0.5); rr = mix(rr, 0.8, slab);
 	}
 	vec3 S = A + Fs; float metal = clamp(dot(Fs, vec3(0.33)) / max(dot(S, vec3(0.33)), 1e-3), 0.0, 1.0);      // F0 and the light from behind, as the engine's one colour and its share of metal
-	ALBEDO = S; METALLIC = metal; SPECULAR = 0.35; ROUGHNESS = mix(rr, rr * 0.75, p992_wetness); EMISSION = E * p992_night; AO = vis * (1.0 - 0.35 * reveal); AO_LIGHT_AFFECT = 0.25;
+	ALBEDO = S; METALLIC = metal; SPECULAR = 0.35; ROUGHNESS = mix(rr, rr * 0.75, p992_wetness); EMISSION = Em * p992_night; AO = vis * (1.0 - 0.35 * reveal); AO_LIGHT_AFFECT = 0.25;
 	vec3 n = normalize(wn + (T * tilt.x + vec3(0.0, tilt.y, 0.0)) * G); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
