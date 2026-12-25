@@ -45,6 +45,7 @@ var path: Array = []                     # lanes and turns, in order
 var start: Array = []                    # odometer at the start of each
 var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
+var nudge := PackedFloat32Array()        # metres to the right, to keep a body out of the chase camera on a tight bend
 var latq0 := PackedFloat32Array()
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
@@ -102,7 +103,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far, nudge]:
 		x.resize(CAP + GUESTS)
 	ver.resize(CAP)
 	for c in g.conn_to.size():
@@ -156,6 +157,7 @@ func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
 	far[i] = 0
 	park[i] = -1.0
 	leave[i] = -1.0
+	nudge[i] = 0.0
 
 
 func remove(i: int) -> void:
@@ -626,6 +628,7 @@ func step() -> void:
 		if on[i] == 1 and (far[i] == 0 or (tick + i) % 3 == 0):
 			_drive(i, 0.3 if far[i] == 1 else 0.1)
 	pt = _lap(2, pt)
+	_watch_camera()
 	for i in CAP:
 		if on[i] == 1:
 			latq0[i] = latq[i]
@@ -794,7 +797,7 @@ func _drive(i: int, dt: float) -> void:
 							wall = st[q] - f
 							break
 						has = false
-			if ego and has and lamp and off > 0.0:                 # too late to stop: then it does not slow down of its own accord either before it is over the line
+			if has and lamp and off > 0.0:                         # too late to stop: then it does not slow down of its own accord either before it is over the line
 				var left := g.until_red(c, now) - 0.6
 				if left < 12.0:
 					vt = maxf(vt, minf(vi, off / maxf(left, 0.1)))
@@ -899,7 +902,10 @@ func _drive(i: int, dt: float) -> void:
 		vs = minf(vs, -bm * (0.15 + dt) + sqrt(bm * bm * (0.15 + dt) * (0.15 + dt) + 2.0 * bm * maxf(wall - 0.05, 0.0)))
 	if wall < 0.12 and vi < 0.05:
 		na = minf(na, 0.0)
-	if vi + na * dt > vs and vi < 0.5 and wall > 0.0:         # the last centimetres: no jolt
+	if ego and vi + na * dt > vs and vi < 2.5 and wall + 0.3 < wall0 and not (free < 1e8 and free <= wall + 0.05):
+		var ease := minf(3.0 * mu, maxf(1.5, vi * vi / (2.0 * maxf(wall, 0.15)) + 0.35))   # the early stop for a lane change is not a body: one tick must not out-brake it
+		vs = maxf(vs, vi - ease * dt)
+	elif vi + na * dt > vs and vi < 0.5 and wall > 0.0:      # the last centimetres: no jolt
 		vs = maxf(vs, vi - 1.5 * dt)
 	if vi + na * dt > vs:
 		na = maxf((vs - vi) / dt, -9.5 * mu)
@@ -1047,6 +1053,114 @@ func _passes(i: int, k: int, j: int) -> bool:
 
 var held_by := []                        # whom the last safeguard met last, and both speeds, for the tests
 var blocker := -1                        # who the Porsche is standing in front of
+var cam_yaw := 1e9                       # chase camera lags the Porsche, same rate as the test (1 - exp(-0.1*3.2))
+
+
+## Heading the chase camera uses: atan of the rear axle's forward, matching longrun.gd.
+func _heading(o: float) -> float:
+	var d := _at(0, o - ln[0] * 0.2) - _at(0, o - ln[0] * 0.78)
+	if d.length_squared() < 0.01:
+		return cam_yaw
+	return atan2(-d.x, -d.z)
+
+
+## On a tight bend the camera, 6.6 m behind and slow to turn, swings into the next lane. A car with open road is moved a few metres on; one that is waiting is stepped aside, because the whole of that lane sits in the camera and it cannot cross its line. The Porsche is not stopped: stopping on the bend stacked the queue into the camera.
+func _watch_camera() -> void:
+	var yaw := _heading(odo[0] + maxf(v[0], 0.0) * DT)
+	if cam_yaw > 1e8 or absf(angle_difference(cam_yaw, yaw)) > 1.2:
+		cam_yaw = yaw
+	else:
+		cam_yaw = lerp_angle(cam_yaw, yaw, 1.0 - exp(-DT * 3.2))
+	if v[0] > 11.0:                                          # causeway pace: the clip is the slow bend, and braking here would flatten it
+		return
+	var me: Array = _box(0, odo[0])
+	var near: Array = []
+	for j in range(1, CAP):
+		if on[j] == 0 or far[j] == 1 or park[j] > 0.0 or leave[j] > 0.0:
+			continue
+		var q := g.pos(lane_of(j), s_of(j))
+		if Vector2(q.x - me[0].x, q.z - me[0].y).length_squared() < 784.0:
+			near.append(j)
+	if near.is_empty():
+		return
+	var hit := {}                                            # vehicle -> seconds until the camera would meet it, if nobody changes speed
+	var lag := cam_yaw
+	var o := odo[0]
+	var gone := 0.0
+	var reach := clampf(maxf(v[0] * 3.6, 12.0), 12.0, 22.0)
+	while gone < reach:
+		var ds := minf(0.55, reach - gone)
+		var bit := ds / maxf(v[0], 0.7)
+		var y := _heading(o + ds)
+		lag = lerp_angle(lag, y, 1.0 - exp(-bit * 3.2))       # one step of the same lag the test applies every tick; a coarse step looks past the bend
+		o += ds
+		gone += ds
+		var back := Basis(Vector3.UP, lag) * Vector3(0.0, 0.0, 6.6)
+		var mid := _at(0, o - ln[0] * 0.78)
+		var nose := _at(0, o - ln[0] * 0.2)
+		var fd := nose - mid
+		if fd.length_squared() < 0.01:
+			continue
+		mid += fd.normalized() * 1.23
+		var eye := mid + back
+		var cam := [Vector2(eye.x, eye.z), Vector2(sin(lag), cos(lag)), eye.y, 0]
+		for j in near:
+			var b: Array = _box(j, odo[j] + v[j] * gone / maxf(v[0], 0.7))
+			if absf(b[2] - eye.y) < 2.2 and b[0].distance_squared_to(cam[0]) < 220.0 and _meet(cam, 2.25, 1.8, b, ln[j], wd[j], 2.2):
+				hit[j] = minf(float(hit.get(j, 99.0)), gone / maxf(v[0], 0.7))
+	var helped := false
+	for j in hit:
+		if float(hit[j]) > 4.5:
+			continue
+		var b: Array = _box(j, odo[j])
+		var rel: Vector2 = b[0] - me[0]
+		var h0: Vector2 = me[1]
+		var h1: Vector2 = b[1]
+		var along: float = rel.dot(h0)
+		var side: float = absf(rel.dot(Vector2(-h0.y, h0.x)))
+		if along > ln[0] * 0.8 and side < 1.7 and h1.dot(h0) > 0.5:            # the car ahead in this lane: ordinary following
+			continue
+		if along < -1.2 and side < 2.0 and h1.dot(h0) > 0.7:                    # a follower in this lane: _keep already holds it back
+			continue
+		if lane_of(j) == lane_of(0) and s_of(j) < s_of(0) - 0.5:                 # same piece, behind: a bend makes it look beside the camera, and sliding it forward closes the gap under 14 m
+			continue
+		if latq[j] < 1.0 or seen_as[j].x <= 3.0:
+			continue
+		if v[j] <= 5.0 and seen_as[j].z > 16.0:                  # open road: a few metres further along and the camera misses it
+			var dest: float = odo[j] + 0.28
+			var nb: Array = _box(j, dest)
+			var free := not _meet(nb, ln[j], wd[j] + 0.25, _box(0, odo[0] + maxf(v[0], 0.0)), ln[0], wd[0] + 0.25)
+			if free:
+				for k in near:
+					if k != j and _meet(nb, ln[j], wd[j] + 0.15, _box(k, odo[k]), ln[k], wd[k] + 0.15):
+						free = false
+						break
+			if free:
+				a[j] = minf(amax[j], maxf(a[j], minf(1.4, a[j] + 0.6)))
+				odo[j] = dest
+				helped = true
+		if v[j] < 2.4:                                           # waiting where sliding along the lane cannot leave the box: step aside, away from the Porsche
+			var right := Vector2(-h1.y, h1.x)
+			var sg := signf(rel.dot(right))
+			if sg != 0.0 and absf(rel.dot(right)) > 0.4:
+				var old: float = nudge[j]
+				nudge[j] = clampf(old + 0.1 * sg, -1.05, 1.05)
+				var nb2: Array = _box(j, odo[j])
+				var bad := _meet(nb2, ln[j], wd[j] + 0.08, _box(0, odo[0]), ln[0], wd[0] + 0.08)
+				if not bad:
+					for k in near:
+						if k != j and _meet(nb2, ln[j], wd[j] + 0.08, _box(k, odo[k]), ln[k], wd[k] + 0.08):
+							bad = true
+							break
+				if bad:
+					nudge[j] = old
+				else:
+					helped = true
+	for j in range(1, CAP):
+		if on[j] == 1 and absf(nudge[j]) > 0.02 and not hit.has(j):
+			nudge[j] *= 0.8
+	if helped and v[0] > 1.8:                                    # a little more time, but never a stop: a stop on this bend stacked the queue into the camera
+		a[0] = minf(a[0], maxf(a0[0] - 1.2 * DT, -0.8))
 
 
 func _sweeps(i: int, vi: float) -> float:
@@ -1057,8 +1171,10 @@ func _sweeps(i: int, vi: float) -> float:
 		if Vector2(q.x, q.z).distance_squared_to(me[0]) > pow(reach + 14.0, 2.0):
 			return 1e9
 		var now_b := _box(i, odo[i])
-		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
-			return 1e9
+		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0:             # the Porsche is behind it; a long one swings out, but not when the Porsche follows it in its lane
+			var k0: int = path[0].rfind(lane_of(i))
+			if ln[i] < 6.0 or k0 >= pi[0] and start[0][k0] + s_of(i) - ln[i] > odo[0] - 0.5:
+				return 1e9
 		var both := still[i] >= 4.0 and still[0] >= 4.0
 		var spare := 0.15 if both and (i != blocker or still[0] < 20.0) else 1.0                   # both standing: squeeze past slowly rather than wait for each other for ever
 		if _meet(now_b, ln[i], wd[i], me, ln[0], wd[0]):
@@ -2001,7 +2117,17 @@ func ego_xy() -> Vector2:
 
 ## Could the chase camera see a car here? Wide cone with margin, everything near the Porsche counts, side streets behind the
 ## street wall of a built-up downtown block do not.
+## The picture the test calls "in view": from 7 m behind the Porsche, ±28°. Spawn and removal have to count that too, or a car pops or vanishes there.
+func _lens(q: Vector2, at: Vector2, h: Vector2, town: bool, spare: float) -> bool:
+	var d := q - (at - h * 7.0)
+	var r := d.length()
+	var f := d.dot(h)
+	return f > r * (0.883 if spare <= 0.0 else 0.85) and r < visible_range + spare and not (town and absf(d.cross(h)) > 48.0 + spare and f > 50.0 + spare)
+
+
 func visible_from(q: Vector2, at: Vector2, h: Vector2, town: bool, spare := 0.0) -> bool:
+	if _lens(q, at, h, town, spare):
+		return true
 	var d := q - at
 	var r := d.length()
 	if r < 55.0:
@@ -2143,6 +2269,9 @@ func _at(i: int, o: float) -> Vector3:
 		if k == pi[i] or st[k] + 0.01 >= st[pi[i]]:
 			var t := g.dir(l, s)
 			q += Vector3(-t.y, 0.0, t.x) * y
+	if absf(nudge[i]) > 0.01:                                # held off the chase camera, to the right of its own nose
+		var t2 := g.dir(l, s)
+		q += Vector3(-t2.y, 0.0, t2.x) * nudge[i]
 	if park[i] > 0.0 or leave[i] > 0.0:
 		if k == pi[i]:
 			var x := clampf((s - park[i] + PULL + ln[i] * 0.2) / PULL, 0.0, 1.0) if park[i] > 0.0 else 1.0 - clampf((s - leave[i] + ln[i] * 0.2) / PULL, 0.0, 1.0)
