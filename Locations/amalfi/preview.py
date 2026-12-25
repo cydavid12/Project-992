@@ -27,13 +27,16 @@ gb = lambda k: round(int(next(l for l in open("/proc/self/status") if l.startswi
 gc.collect(); ctypes.CDLL("libc.so.6").malloc_trim(0)
 print("BUILD %.0f s, peak %.2f GB, now %.2f GB" % (time.time() - t0, gb("VmHWM"), gb("VmRSS")), flush=True)
 home = sc.camera
-for item in a.frames.split(","):                                                  # frame[@WxH[@samples[@x:y:z:tx:ty:tz:lens]]]
+for item in a.frames.split(","):                                                  # frame[@WxH[@samples[@x:y:z:tx:ty:tz:lens]]] or frame@WxH@samples@crop:x:y:w:h (pixels from the top left)
     f, *more = item.split("@"); t = time.time(); r.resolution_x, r.resolution_y = (int(v) for v in (more[0] if more else a.size).split("x")); cy.samples = int(more[1] if len(more) > 1 else a.samples)
+    crop = [int(q) for q in more.pop().split(":")[1:]] if more and more[-1].startswith("crop") else None; r.use_border = r.use_crop_to_border = bool(crop)
+    if crop:
+        x, y, w, h = crop; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x / r.resolution_x, (x + w) / r.resolution_x, 1 - (y + h) / r.resolution_y, 1 - y / r.resolution_y
     S.frame(int(f)); view = [float(q) for q in (more[2].split(":") if len(more) > 2 else a.cam.split(",") if a.cam else ())]; sc.camera = home
     if view:
         c = bpy.data.objects.get("AM_Look") or bpy.data.objects.new("AM_Look", bpy.data.cameras.new("AM_Look"))
         if not c.users_collection:
             sc.collection.objects.link(c)
         c.data.clip_end = 60000; c.data.lens = view[6] if len(view) > 6 else 28; c.location = view[:3]; c.rotation_euler = (Vector(view[3:6]) - Vector(view[:3])).to_track_quat("-Z", "Y").to_euler(); sc.camera = c
-    r.filepath = f"{a.out}/{a.pre}{a.clip[0]}{int(f):04d}{'_view' if view else ''}.{a.ext}"; bpy.ops.render.render(write_still=True)
+    r.filepath = f"{a.out}/{a.pre}{a.clip[0]}{int(f):04d}{'_view' if view else ''}{'_x%d_y%d' % tuple(crop[:2]) if crop else ''}.{a.ext}"; bpy.ops.render.render(write_still=True)
     print("FRAME", f, "%.0f s, peak %.2f GB" % (time.time() - t, gb("VmHWM")), flush=True)
