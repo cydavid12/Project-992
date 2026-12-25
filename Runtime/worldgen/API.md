@@ -1,7 +1,7 @@
 # City factory (rt/worldgen)
 Real geodata in, streamed Miami out. Status: **working version, not yet at the standard; no independent reviewer has scored it**; what is missing is listed at the end.
 ```
-Runtime/worldgen/build.sh miami first     # Ocean Drive, Collins, 5th Street; `all` for the causeway and the rest
+Runtime/worldgen/build.sh miami first     # Ocean Drive, Collins, 5th Street; `all` = everything seen from the set path, about 25 minutes
 Runtime/app/tools/play.sh 1280x832 -- --world=miami --shot=/abs/a.png --time=10:00
 ```
 Built tiles are never committed (contract): run the script. It fetches geodata and scans once, writes `cache/worldgen/<slug>/`, and packs into `user://worlds/<slug>/`
@@ -31,12 +31,16 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Rooms:** shop windows show twelve rooms of `World/stores.py`, photographed once by `bake_shops.py` and looked up along the view ray, so they shift correctly as the car passes. Homes use an invented room with curtains or blinds.
 **Stable:** every random choice comes from `wg_common.rng(place seed, object id, purpose)`.
 
+**Full detail** is built only within one tile of `Runtime/director/paths/<slug>.json`; other tiles start at level 1. Houses listed in `Runtime/facades/replace_<slug>.json` are left out for rt/facades. Any step that re-saves packed tiles must run through `godot/draw.sh`.
+
 ## Checks
 - `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses. `test_check.py miami 11,-2` plants faults and expects them to be found.
 - `check_lanes.py miami miami-core`: our lanes against the director's (median distance 0.31 m).
 - `godot/pack.gd` must not run with `--headless`: that renderer drops the positions of all instances without a word.
 
 ## Not done or not checked
+- Last full check of the set path: 21 overlapping houses (one of 1,276 m2 in Brickell), 26 roads that stop, 10 tile levels over budget, all downtown or north.
+- Roads do not yet reach the director's tunnel portals in the north. Scenery flags need a filter in the app's start code.
 - Landmarks are ordinary houses. Heights marked `estimate` are guesses. The rise of the causeway bridge (9 m) is an estimate; the port tunnel is missing.
 - No collision data and no texel-density check. Windows are placed on the storey grid by construction, but no check measures them in the finished mesh.
 - No people, no parked cars. Night: windows, shops and signs glow at real luminances (nits), but the street lamps throw no light on the road yet. Never run on a Mac; pictures come from a software rasteriser, so nothing is known about speed.
