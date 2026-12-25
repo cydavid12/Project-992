@@ -169,6 +169,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	weather.arrive(p, local, m.weather if m != null else null)
 	_slow = m.slow if m != null else 2.0
 	leaving = false
+	_edge = -1                       # the road we left must not name this place for the first second
 	_conditions()
 	var e := -1
 	var s := 9.0
@@ -224,18 +225,42 @@ func _enter(p: String, how: String, d = null) -> void:
 	news.append({"what": "place", "place": p, "how": how})
 
 
+func _road_name() -> String:
+	if graph == null or _edge < 0 or _edge >= graph.ne:
+		return ""
+	var k := graph.edge_name[_edge]
+	if k < 0 or k >= graph.names.size():
+		return ""
+	return String(graph.names[k])
+
+
 func _conditions() -> void:
 	var h := fposmod(local, 86400.0) / 3600.0
 	sky = {"sun": Clock.sun(place, local), "moon": Clock.moon(place, local), "hour": h}
 	sim.mu = weather.grip()
 	sim.pace = weather.pace()
 	sim.hour = h
-	sim.fill = lerpf(0.86, 0.68, clampf((h - 7.0) / 3.0, 0.0, 1.0)) if h < 17.0 else lerpf(0.68, 0.86, clampf((h - 17.0) / 4.0, 0.0, 1.0))
 	var i := int(h)
 	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
-	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
-	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
-	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
+	var snow := 0.8 if weather.snow_road > 0.4 else 1.0
+	var road := _road_name()
+	var klass := Busy.street_class(road)
+	# fill is one knob for the whole city, so a causeway must not empty Ocean Drive.
+	if Busy.life and place == "miami":
+		var park_road := "Ocean Drive" if road == "" or klass == "causeway" or klass == "other" else road
+		sim.fill = Busy.sim_fill(Busy.park_fill(place, h, park_road))
+		var near := Busy.cars_near(klass, h) * density_scale * busy.factor(place, local) * snow
+		if road != "" and klass == "causeway" and h >= 7.0 and h < 19.0 and snow > 0.9 and density_scale >= 0.95:
+			near = clampf(near, 8.0, 14.0)
+		sim.target = Busy.moving_target(near, klass)
+		var vis := minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
+		sim.visible_range = minf(vis, Busy.span_m(klass) + 40.0)   # pack the kept cars into the stretch the camera sees
+	else:
+		sim.fill = Busy.old_fill(h)
+		sim.target = clampi(roundi(DENSITY[place] * x * density_scale * busy.factor(place, local) * snow), 2, 118)
+		sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
+	var foot := Busy.foot_scale(klass, h) if Busy.life and place == "miami" else 1.0
+	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0) * foot
 
 
 ## One tenth of a second of world time.

@@ -1,5 +1,6 @@
 class_name CastPeople extends Node3D
 ## The people of a place: walkers on the pavements, couples and groups, standing and sitting people, crossings of the director. Built around the car, in front first.
+const Busy = preload("res://director/busy.gd")
 const NEAR := 135.0; const BEHIND := 55.0; const CELL := 48.0; const MOST := 230
 const HOURS := [.35, .25, .16, .08, .06, .10, .25, .45, .65, .80, .90, .95, 1.0, 1.0, .95, .95, 1.0, 1.0, 1.0, 1.0, .95, .85, .70, .50]
 var crowd := CastCrowd.new()
@@ -12,6 +13,7 @@ var _spots := {}; var _spot_p := PackedVector3Array(); var _spot_a := PackedFloa
 var _seat_p := PackedVector3Array(); var _seat_yaw := PackedFloat32Array()
 var walkers: Array = []
 var still: Array = []
+var _roll := {}                      # this street's crowd(), empty when street life is off
 var _r := RandomNumberGenerator.new()
 var _t := 0.0; var _ask := 0.0; var _fresh := true; var _last := Vector3.ZERO
 
@@ -73,7 +75,15 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 	var keep := func(p: Vector3) -> bool:
 		var d := Vector2(p.x - car.x, p.z - car.z); return d.length() < NEAR + 12.0 and d.dot(fwd) > -BEHIND
 	walkers = walkers.filter(func(w: Dictionary) -> bool: return keep.call(w.p)); still = still.filter(func(s: Dictionary) -> bool: return keep.call(s.p))
-	var hour: float = ctx.hour; var busy := lerpf(HOURS[int(hour) % 24], HOURS[(int(hour) + 1) % 24], fposmod(hour, 1.0)) * density * (0.45 if ctx.rain > 0.12 else 1.0); var have := {}; var c0 := _cell(car); var reach := ceili(NEAR / CELL)
+	var hour: float = ctx.hour
+	_roll = {}
+	var boost := 1.0
+	var wet_m := 0.45 if ctx.rain > 0.12 else 1.0
+	if Busy.life:
+		_roll = Busy.crowd(String(ctx.get("klass", "other")), hour, float(ctx.rain))
+		boost = clampf(float(_roll.walkers) / 4.5, 0.45, 1.45)
+		wet_m = 1.0                    # crowd() already thins rain; ped_rate has the other cut
+	var busy := lerpf(HOURS[int(hour) % 24], HOURS[(int(hour) + 1) % 24], fposmod(hour, 1.0)) * density * wet_m; var have := {}; var c0 := _cell(car); var reach := ceili(NEAR / CELL)
 	for w: Dictionary in walkers: var k := Vector2i(w.walk, int(w.s / 16.0)); have[k] = int(have.get(k, 0)) + 1
 	var held := {}
 	for s: Dictionary in still: held[s.key] = true
@@ -85,30 +95,44 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 				if far > NEAR or along < -BEHIND + 8.0 or walkers.size() >= MOST or have.has(Vector2i(q.x, q.y / 8)): continue
 				if not everywhere and far < NEAR - 22.0 and along > -12.0: continue          # nobody appears in view
 				have[Vector2i(q.x, q.y / 8)] = 1
-				if _r.randf() < 0.62 * busy * _busy[q.x]: _spawn(q.x, q.y * 2.0 + _r.randf() * 14.0)
+				if _r.randf() < 0.62 * busy * _busy[q.x] * boost: _spawn(q.x, q.y * 2.0 + _r.randf() * 14.0)
 			for i: int in _spots.get(c, []):
 				if held.has(i): continue
 				var p := _spot_p[i]; var d := Vector2(p.x - car.x, p.z - car.z); var u := _spot_a[i * 3 + 2]; var shop := _spot_a[i * 3 + 1]; var far := d.length()
 				if u > (0.17 if shop > 0.0 else 0.035) * busy or far > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and far < NEAR - 22.0: continue
 				if not _blocked(p): _group(i, p, _spot_a[i * 3], fposmod(u * 7919.0, 1.0))
+	var seat_p := 0.55
+	if Busy.life:
+		var seated := float(_roll.get("seated", 0.0))
+		seat_p = 0.15 if seated < 0.2 else clampf(seated / 3.2, 0.35, 0.92)
 	for i in _seat_p.size():
 		var p := _seat_p[i]; var d := Vector2(p.x - car.x, p.z - car.z)
 		if held.has(-1 - i) or d.length() > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and d.length() < NEAR - 22.0 or ctx.rain > 0.12: continue
 		var u := fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
-		if u > 0.55 * busy: held[-1 - i] = true; continue
+		if u > seat_p * busy: held[-1 - i] = true; continue
 		var two := fposmod(u * 97.0, 1.0) < 0.45; var side := Vector3(cos(_seat_yaw[i]), 0.0, -sin(_seat_yaw[i])); var clips := ["sit_sit", "sit_phone", "sit_chat"]
 		for k in (2 if two else 1): var b := _body(); still.append({"key": -1 - i, "p": p + side * ((0.38 if k == 0 else -0.38) if two else 0.15), "yaw": _seat_yaw[i], "body": b.x, "col": b.y, "clip": clips[2] if two else clips[_r.randi() % 2], "phase": _r.randf() * 15.0, "sit": true, "umb": false})
+		var wk := -100000 - i
+		if Busy.life and not held.has(wk) and float(_roll.get("waiters", 0.0)) > 0.4 and fposmod(u * 13.0, 1.0) < float(_roll.waiters):
+			held[wk] = true; var wb := _body(); var wc := "coffee" if crowd.has_clip(wb.x, "coffee") else "wait"
+			still.append({"key": wk, "p": p - side * 0.9, "yaw": _seat_yaw[i] + PI, "body": wb.x, "col": wb.y, "clip": wc, "phase": _r.randf() * 15.0, "sit": false, "umb": false})
 
 func _spawn(walk: int, s: float) -> void:
 	var n := 1; var u := _r.randf()
-	if u < 0.34: n = 2
+	var town := Busy.life and float(_roll.get("groups", 0.0)) > 1.2
+	if town:
+		if u < 0.42: n = 2
+		elif u < 0.55: n = 3
+	elif u < 0.34: n = 2
 	elif u < 0.40: n = 3
 	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.2, 0.2)
+	var dog := Busy.life and _r.randf() < clampf(float(_roll.get("dogs", 0.0)) / 6.0, 0.0, 0.4)
 	for k in n:
 		var b := _body(); var clips: Dictionary = crowd.bodies[b.x].clips; var c: String = "walk_talk" if n > 1 else ["walk_walk", "walk_walk", "walk_walk", "walk_phone", "walk_strap", "walk_coffee", "walk_pockets"][_r.randi() % 7]
+		if n == 1 and float(_roll.get("beach", 0.0)) > 0.5 and _r.randf() < 0.6: c = "walk_strap"   # a bag, the clip the crowd already has
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = float(clips[c].speed) * _r.randf_range(0.92, 1.08)
-		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.66, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}
+		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.66, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true, "dog": dog and k == 0}
 		_where(w)
 		if not _blocked(w.p): walkers.append(w)
 
