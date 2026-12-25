@@ -137,8 +137,8 @@ func _lamps(dt: float) -> void:
 func _gears(dt: float) -> void:
 	gear_t += dt
 	var base := maxf(speed, 0.0) / R_R * 60.0 / TAU * FINAL
-	if gear_t > 1.6:
-		var hi := 3400.0 + 900.0 * clampf(accel, 0.0, 2.0)
+	if gear_t > (0.6 if accel > 2.5 else 1.6):
+		var hi := 3400.0 + 900.0 * clampf(accel, 0.0, 5.3)
 		if base * RATIOS[gear - 1] > hi and gear < 7:
 			gear += 1
 			gear_t = 0.0

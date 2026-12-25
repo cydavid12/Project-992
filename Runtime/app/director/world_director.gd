@@ -49,6 +49,14 @@ var fade := false                # true for one frame after a cut that was not h
 var news: Array = []             # what happened since the last frame: events, new place, new destination
 var _acc := 0.0
 var _edge := -1
+const PACE := {"cruise": 0.72, "city": 0.95, "flow": 1.08, "pull": 1.28}      # share of the usual speed of the road
+var _stretch := PackedStringArray()   # road -> how it is driven
+var sim_show := PackedFloat32Array()
+var sim_room := {}
+var sim_brisk := {}
+var _act := "ease"              # what the Porsche is doing on an open stretch, and until when
+var _act_t := 0.0
+var speed_choice := 1.0         # 0.6 calm .. 1.0 as made .. 1.2 lively
 var branches: Array = []        # {name, leaves, joins (places in path), edges}: other short ways, chosen anew every lap
 var lap := 0
 var lap_set: Array = []         # those of this lap
@@ -134,6 +142,9 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.strict = not path.is_empty()
 	sim.plan = plan
 	sim.bays = ambient.bays
+	sim.show = sim_show
+	sim.room = sim_room
+	sim.brisk = sim_brisk
 	var m = places.get(p)
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)
@@ -212,6 +223,7 @@ func _conditions() -> void:
 ## One tenth of a second of world time.
 func tick() -> void:
 	local += Sim.DT
+	_pace(Sim.DT)
 	sim.step()
 	if sim.jumped:
 		_tunnel()
@@ -311,16 +323,17 @@ func _load_path(p: String) -> PackedInt32Array:
 			j = w
 	else:
 		var dir: String = path_dir if path_dir != "" else get_script().resource_path.get_base_dir() + "/paths"
-		var file := dir.path_join(p + ".json")
+		var named := dir.path_join(p + ".json")
 		if FileAccess.file_exists(dir.path_join(p + ".winter.json")):
 			var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(p + ".winter.json")))
 			if (w.months as Array).any(func(m): return int(m) == month):
 				j = w
-		if j.is_empty() and FileAccess.file_exists(file):
-			j = JSON.parse_string(FileAccess.get_file_as_string(file))
+		if j.is_empty() and FileAccess.file_exists(named):
+			j = JSON.parse_string(FileAccess.get_file_as_string(named))
 	if j.is_empty():
 		return PackedInt32Array()
-	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl:
+	var file: String = files.get(p, data.path_join(p + ".p9g"))      # road numbers mean nothing in another graph: the very same file, or no set drive at all
+	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl or String(j.graph.get("md5", "")) != FileAccess.get_md5(file):
 		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)
 		return PackedInt32Array()
 	for k in j.get("signal_offsets", {}):
@@ -328,6 +341,25 @@ func _load_path(p: String) -> PackedInt32Array:
 	plan = {}
 	for i in j.edges.size():
 		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
+	_stretch = PackedStringArray()
+	sim_show = PackedFloat32Array()
+	sim_room = {}
+	sim_brisk = {}
+	if j.has("stretches"):
+		_stretch.resize(graph.ne)
+		sim_show.resize(graph.ne)
+		sim_show.fill(1.0)
+		var S: Array = j.stretches
+		for k in S.size():
+			for i in range(int(S[k].first), int(S[k + 1].first) if k + 1 < S.size() else j.edges.size()):
+				_stretch[int(j.edges[i])] = S[k].style
+				var usual: float = graph.edge_speed[int(j.edges[i])]
+				sim_show[int(j.edges[i])] = PACE.get(S[k].style, 1.0) if S[k].style != "pull" else clampf(30.5 / usual, 1.0, 1.75)
+				if S[k].style == "pull" and usual < 21.0:
+					sim_brisk[int(j.edges[i])] = clampf(21.0 / usual, 1.0, 1.35)
+		for i in j.edges.size():
+			for q in j.lane_room[i].size():
+				sim_room[graph.edge_lane0[int(j.edges[i])] + q] = float(j.lane_room[i][q])
 	branches = []
 	for b in j.get("branches", []):
 		var way := PackedInt32Array([int(j.edges[int(b.leaves)])])
@@ -375,6 +407,44 @@ func _branch_at(i: int) -> int:
 		if branches[b].leaves == i and lap_set.has(b):
 			return b
 	return -1
+
+
+## How this stretch is driven: cruise, city, flow, pull.
+func stretch_style() -> String:
+	return _stretch[_edge] if _edge >= 0 and _edge < _stretch.size() and _stretch[_edge] != "" else "city"
+
+
+## Speed as part of the show: easy going, then a pull through the gears; from a green light on the wide streets with some spirit; Ocean Drive slowly.
+func _pace(dt: float) -> void:
+	if _stretch.is_empty():
+		return
+	var style: String = _stretch[_edge] if _edge >= 0 and _edge < _stretch.size() else "city"
+	var v: float = sim.v[0]
+	var gap: float = sim.lead0.x
+	var dry: bool = weather.wet < 0.25 and weather.snow_road < 0.05 and weather.visibility > 800.0
+	var r := seeds.of("route")
+	_act_t -= dt
+	if style in ["pull", "flow"] and v < 1.0:                  # the next green light
+		_act = "pull"
+		_act_t = 9.0 if style == "flow" else 25.0
+	elif _act_t <= 0.0 or (_act == "pull" and style not in ["pull", "flow"]):
+		if style == "pull" and _act != "pull" and gap > 60.0 and dry:
+			_act = "pull"
+			_act_t = r.randf_range(16.0, 38.0)
+		else:
+			_act = "ease"
+			_act_t = r.randf_range(9.0, 24.0)
+	var aim := 1.0
+	var hard := 0.0
+	if _act == "pull" and style in ["pull", "flow"]:
+		hard = (1.0 if style == "pull" else 0.5) * (1.0 if dry else 0.25) * speed_choice
+	elif style == "pull":
+		aim = 0.74
+	elif style == "cruise":
+		aim = 0.92 + 0.16 * sin(local * 0.021) * sin(local * 0.0083)
+	aim *= lerpf(1.0, speed_choice, 0.5)
+	sim.swing = lerpf(sim.swing, aim, 1.0 - exp(-dt / (0.8 if _act == "pull" else 4.0)))
+	sim.push = move_toward(sim.push, clampf(hard, 0.0, 1.0), dt * 2.0)
 
 
 ## Which branches the next lap takes: two or more, never the same choice as in the last laps.
