@@ -36,3 +36,5 @@ Same names, parents, materials, lamps and return value, so `Motion/apply.py`, `C
 **Works as before:** names, parents, materials, lamp keys, wheels, wing raised, wiper sweep.
 **Differs:** beads, water runs and the Alps' snow clumps are strewn over triangles, so they land elsewhere.
 **Not checked:** a moving clip, the Mac, final quality in a location or in rain, the bead layer side by side, other locations, departure and arrival clips.
+**Baseline:** all figures predate the haze fix now on main (`apply_haze` sets emission sampling itself), so the finished car's Dubai figure will be lower today. Not measured again.
+**After the car is reworked:** nothing to do, the changed sources trigger a new reduction at the next call. Renamed glass, wiper or plate parts must also be renamed in `EXACT` in `chase_reduce.py`. Run the pairs in `chase_check.py` again: the pictures above show the earlier car. Where quality alone counts, `common.build_car` stays the reference.
