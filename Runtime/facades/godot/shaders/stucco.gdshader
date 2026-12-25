@@ -15,7 +15,7 @@ float cover_ao(vec3 p, vec4 cv) {
 	float inx = smoothstep(cv.z - 0.3, cv.z + 0.3, p.x) * smoothstep(cv.w + 0.3, cv.w - 0.3, p.x);
 	float porch = smoothstep(cv.x + 0.05, cv.x - 0.25, p.y) * smoothstep(cv.y + 0.6, cv.y - 2.0, p.z) * step(-0.3, p.z) * inx;
 	float awn = smoothstep(cv.x - 0.7, cv.x - 1.1, p.y) * smoothstep(cv.y + 3.0, cv.y + 1.5, p.z) * step(cv.y, p.z) * inx * 0.35;
-	return 1.0 - 0.62 * porch - awn;
+	return 1.0 - 0.8 * porch - awn;
 }
 varying vec3 lp; varying vec3 ln;
 void vertex() { lp = VERTEX; ln = NORMAL; }
