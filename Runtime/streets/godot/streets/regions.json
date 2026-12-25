@@ -16,11 +16,11 @@
     0.57
    ],
    "age": 0.35,
-   "oil_line": 0.75,
+   "oil_line": 0.85,
    "polish": 0.1,
    "spots": 0.95,
    "cracks": 0.35,
-   "tar": 0.12,
+   "tar": 0.05,
    "stud_scars": 1.0,
    "concrete": [
     0.53,

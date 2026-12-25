@@ -3,10 +3,11 @@ extends RefCounted
 ## Reads res files made by Runtime/streets/prepare.sh; writes <out>/shared/st_*.res, prop_st_<asset>_<lod>.res and replaces asphalt, paint, pavement, kerb, gutter.
 var src := ""; var pack
 func materials(p) -> void:
-	pack = p; src = OS.get_environment("P992_STREETS"); if src == "": src = String(p.here).get_base_dir().get_base_dir().path_join("streets/godot/streets")
+	pack = p; src = OS.get_environment("P992_STREETS"); if src == "": src = (get_script() as Script).resource_path.get_base_dir().path_join("godot/streets")
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join("regions.json"))); var R: Dictionary = cfg.get(p.slug, cfg["miami"]); var tex := {}
 	for t in ["road_ah", "road_nra", "pave_ah", "pave_nra", "macro_ah", "wear", "signs"]:
-		var r: Texture = ResourceLoader.load(src.path_join("gen/%s.res" % t), "", ResourceLoader.CACHE_MODE_IGNORE); var q: String = p.out.path_join("shared/st_%s.res" % t); ResourceSaver.save(r, q, ResourceSaver.FLAG_COMPRESS); r.take_over_path(q); tex[t + ("_tex" if t in ["wear", "signs"] else "")] = r
+		var q: String = p.out.path_join("shared/st_%s.res" % t); DirAccess.copy_absolute(ProjectSettings.globalize_path(src.path_join("gen/%s.res" % t)), ProjectSettings.globalize_path(q)); var r: Texture = load(q) # copied, never re-saved: --headless would write empty arrays
+		tex[t + ("_tex" if t in ["wear", "signs"] else "")] = r
 	var old := {}
 	for n in ["asphalt", "paint", "pavement", "kerb", "gutter"]: old[n] = p.mats.get(n)
 	_mat("asphalt", "road_wg", tex, R.road, {}); _mat("paint", "paint_wg", tex, R.road, {}); p.mats.paint.render_priority = 1; p._keep("paint", p.mats.paint)
