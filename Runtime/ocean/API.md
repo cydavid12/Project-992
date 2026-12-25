@@ -48,3 +48,9 @@ If it is too slow, first halve `F` (foam) and `M` (shore) in both scripts.
 - At grazing angles over shallow sand the bed is a pattern, not the real bottom. Whitecap coverage is set by eye, not calibrated.
 - Miami's depths, bar and seagrass are assumed. No depth map yet for the real Iceland, Amalfi, Dubai or Norway: they need a land outline like Miami's.
 - Never seen in the app next to real tiles, nor on a Mac; TAA or MetalFX smearing of foam is untested.
+
+## Status, 2026-12-25 04:20 UTC (paused by the coordinator)
+Pictures: `Handoff/renders/ocean/` (software renderer, before the last fixes; `iceland_surf_6s` is one frame per second and older than `iceland_surf`; land is a bare depth-map mesh).
+**Fixed but not yet looked at:** solver steps in deep places (Amalfi blew up at depth 14 before this), damp-sand fringe (speckled in `miami_beach`), V waves behind boats.
+**Next:** view those three; run `tests/run.gd`; merge rt/runtime, build Miami (`Runtime/worldgen/build.sh miami`), `plug_in.sh`, and look at the sea beside real tiles.
+Blender: only first crops of Iceland exist (`iceland_blender_reference_crop`); no full hero, no side by side with the old water, no Miami, Amalfi or fjord. Dropped by the coordinator.
