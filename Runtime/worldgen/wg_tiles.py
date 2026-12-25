@@ -230,7 +230,7 @@ def main():
         own(a.slug).props(G, K, PR)
     from scipy.spatial import cKDTree
     causeway_lamps()
-    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
+    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants
         PL = wg_plants.Plants(G, K, PR)

@@ -25,6 +25,7 @@ var before := {}
 var pair_seen := {}
 var pair_near := {}
 var held_n := 0
+var _dump := []
 var trail := []
 var pw := {}
 var pj := 0.0
@@ -208,6 +209,22 @@ func check(t: int) -> void:
 	if t % 3 == 0:
 		_overlap(s, t % 9 == 0)
 	_camera(s, t)
+	if A.has("dump") and t % int(A.get("every", "20")) == 0:      # dump=2026-12-27T16:18:30,2026-12-27T16:20:00 near=x,z: everybody within 45 m of a place, for finding causes
+		if _dump.is_empty():
+			for x in A.dump.split(","): _dump.append(Time.get_unix_time_from_datetime_string(x) * 1.0)
+			for x in (A.near.split(",") if A.has("near") else ["0", "0"]): _dump.append(float(x))
+		if not A.has("near"):                                  # without near: round the Porsche
+			_dump[2] = s.ego_xy().x
+			_dump[3] = s.ego_xy().y
+		if D.local > _dump[1]:
+			quit()
+		elif D.local > _dump[0]:
+			print("== ", Time.get_datetime_string_from_unix_time(int(D.local)))
+			for i in s.CAP:
+				if s.on[i] == 1:
+					var q: Vector3 = s.pose(i, 1.0).origin
+					if Vector2(q.x - _dump[2], q.z - _dump[3]).length() < 45.0:
+						print(i, " ", _who(s, i).slice(0, 5), " at ", roundi(q.x), ",", roundi(q.z), " still ", roundi(s.still[i]), " ", s.why[i], " held ", s.held[i], " side ", (s.side.get(i, []) as Array).map(func(w): return [snappedf(w[0] - s.odo[i], 0.1), snappedf(w[1], 0.1), w[2]]) if s.get("side") != null else [], " wall ", snappedf(s.seen_as[i].z, 0.1) if s.seen_as[i].z < 1e8 else "-", " gap ", snappedf(s.seen_as[i].x, 0.1) if s.seen_as[i].x < 1e8 else "-", " pause ", s.pause.has(i))
 	if t % 5 == 0:
 		_crowd(s, g)
 	if t % 10 == 0:
@@ -284,6 +301,7 @@ func _overlap(s, all: bool) -> void:
 ## 6.6 m behind the middle of the Porsche, turning after it with the same delay. And who is nearer behind its tail than 11 m (14 m above 1.8 m of height),
 ## measured along the way the Porsche itself has come, so in its own lane also round a bend.
 const HIGH := ["suv_large", "van", "delivery_van", "kei_van", "box_truck", "city_bus", "coach"]
+var close_at := {}
 var cam_yaw := 1e9
 var cam_in := {}
 var close_in := {}
@@ -321,6 +339,10 @@ func _camera(s, t: int) -> void:
 		var d := _behind(nose, -q.basis.z, mid)
 		if d >= 0.0 and d < (14.0 if s.kind[i] in HIGH else 11.0) and s.park[i] < 0.0 and s.leave[i] < 0.0:
 			near = true
+			var kk := "%s %s" % ["high" if s.kind[i] in HIGH else "low", "standing" if stand and s.v[i] < 0.1 else "driving"]
+			var bin: Array = close_at.get_or_add(kk, [0.0, 0.0, 0.0, 0.0])      # seconds: less than 0.5 m short of it, 0.5 to 2 m, 2 to 5 m, more
+			var short: float = (14.0 if s.kind[i] in HIGH else 11.0) - d
+			bin[0 if short < 0.5 else 1 if short < 2.0 else 2 if short < 5.0 else 3] += 0.2
 			if s.now - close_in.get(id, -1e9) > 3.0:
 				note("close_times", [snappedf(d, 0.1), _who(s, i), _who(s, 0), "standing" if stand else "driving", s.why[i]])
 			close_in[id] = s.now
@@ -572,7 +594,7 @@ func finish(part := false) -> void:
 	if part:
 		for k in D.report:
 			if not c.has(k): c[k] = D.report[k]
-	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits,
+	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits, "seconds_too_close": close_at,
 		"routes": {"road_pieces_driven": road_n, "driven_again_within_30min": road_30, "km_stretches": grams_n, "same_km_in_same_visit": gram_visit, "same_km_as_the_day_before": gram_day, "different_km_stretches": grams.size()},
 		"events": ev, "event_ids": ids, "weather_seconds": states, "memory_mb": mem, "notes": notes}
 	if A.out != "":

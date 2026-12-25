@@ -28,7 +28,7 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
   Level 0 of tile 11,-1 (nine fronts in one tile) is over both budgets; the megabytes are an estimate for meshes at 56 bytes a vertex (the engine packs them smaller), scan textures not counted.
 - Materials (shared, `godot/shaders/`): `stucco` (worldgen's scanned plaster and grime; paint fade, patches, cracks, streaks under every edge, rust under metal,
   algae at the foot, dirt on ledges), `window` (rooms drawn in the shader: curtains, blinds, lamps, shops; street reflected; some lit at night),
-  `solid`, `terrazzo`, `cloth`, `leaf`, `neon`, `glow`, `lamp`. Vertex colour carries the paint; no texture per building.
+  `solid`, `terrazzo`, `cloth`, `leaf`, `neon`, `glow`, `lamp`, `bulb` (string lights: a point with a halo turned to the camera, night only). Vertex colour carries the paint; no texture per building.
 - Per building (instance values, slots 0 to 2): `flood` colour of the night light, `flood_geo` lamp height, spacing, reach, `cover` porch roof (shade under it).
 - Night is in cd/m2 (project uses physical light units; night exposure puts white near 14): stucco pools 9, windows up to 9, neon 70, lamps 160.
   The flood stays on the street front and reaches the pavement and the parking lane by two added sheets; the carriageway gets nothing.
@@ -46,9 +46,25 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
 - Collins Avenue (`places/mimo.py`): `mimo_slab` (mid-century hotel: ribbon windows, stacked balconies with coloured panels or an egg-crate front, name pylon, angular
   canopy on thin legs, glass shops, roof sign) and `shop_row` (glass fronts, sign bands, awnings, stepped parapets). A spec may name its `street`; `auto()` gets
   `street_of(name)`. Now 97 fronts: Ocean Drive 15th to South Pointe, Collins 15th to about 26th Street (the end of the district's map data), both sides.
-- The sign sheet is 4096 x 2048, two channels, compressed.
+- The sign sheet is 4096 px wide and grows downwards with the lettering (`fx/street.py: Signs`, shelves; same texels per metre), in steps of 512 rows up to 8192; V is stored against
+  8192 and `neon` scales it (`v_scale`, set by `pack.gd` from the sheet's height). Now 2560 rows for 98 fronts (199 pieces); `build.py` prints fronts, sheet size and limit.
 - Known faults: where the ground rises along a front (bridge approach on Collins) the base stays level and the pavement cuts into the ground floor; the 28 Collins
   fronts follow the map's size only; worldgen's `build.sh miami all` stops with exit 1 if `build.py` fails, so run `build.py` first after changing lettering.
+
+## Dusk faults of 25 December (Ocean Drive south of 12th Street heading south, 21 March 18:55 local)
+- Pictures: `Handoff/renders/runtime/facades/dusk_12th.jpg` is the full picture (2560x1440, ultra, scale 1, 48 frames, full light, 88 minutes) of the state of commit f8ef678: kerb, pools,
+  windows and signs as now, but the bulbs still circle 0.3 m wide of the leaning trunk and show double (bead beside point). `dusk_12th_cheap_test_shot.jpg` is a working picture
+  (test light, 6 frames, not a review picture) of the present state: bulbs on the trunk, single points. The full picture of the present state was stopped half way (stop order) and is owed.
+- String lights (palms, awning edges, under umbrellas): `fx/street.py: bulb`, a grey 9 mm bead by day and at night a warm round point with a soft halo (`bulb` shader, never under
+  two pixels, dims instead); 30 per palm instead of 70. There is no wire. Before: white boxes at 56 cd/m2.
+- Pavement light: `pavement_light` is one soft pool per hotel (strongest in the middle, nothing at its rim), in the flood colour only for `flood_mode` wash, ending 0.4 m before the kerb;
+  the warm ground-floor pool ends 0.9 m before it (weak for dark fronts). Nothing lies on the kerb, the gutter or the parking lane any more. Collins: a band from the wall, gone before the kerb.
+- `build.py` deletes fronts of an earlier build that the map no longer has, and `pack.gd` clears tiles that hold only such fronts.
+- Windows at dusk checked in the picture: some panes lit warm, the others dark, no regular pattern; shader unchanged.
+- Known faults: with worldgen as merged from main on 25 December (laser-scan heights, houses split into parts `#1`, `#2`) `buildings.json` changes: `auto()` then draws 103 fronts instead of 98
+  (tested, no error, sheet 2560 rows) and 13 hand specifications meet other heights or a part of the house (HALCYON 15.0 -> 9.5 m, ALCIONA 31 -> 16 m plus two parts). The specs and
+  `replace_miami.json` are still those of the 98-front state; they need a pass against the new map before worldgen is rebuilt. The picture was made in the 98-front world.
+  18:40 local is before the lamps come on in the light rig (they follow the sky's brightness), so the picture is at 18:55.
 
 ## Beside a photograph (25 December): Ocean Drive at 12th Street, by day, heading south
 - One view (`Handoff/renders/calibration/facades_12th_before.jpg`, `_after.jpg`: 2560x1440, preset ultra, scale 1, 48 frames, full light preset, 66 minutes each on the software

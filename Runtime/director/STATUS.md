@@ -1,5 +1,5 @@
-# Director: where it stands (25 December, 10:45 UTC)
-Resume here. How things work: `API.md`. Owner's order: version one = the present 29.8 km Miami route (CONTRACT, "Version one"). Other places and the long Miami route wait.
+# Director: where it stands (25 December, 16:50 UTC)
+Resume here; the traffic work is handed over in **`HANDOVER.md`**. How things work: `API.md`. Owner's order: version one = the present 29.8 km Miami route (CONTRACT, "Version one"). Other places and the long Miami route wait.
 
 **Done**
 - Path and graph travel together: the drive sits in `<place>.ambient.json` beside its `.p9g`, with the graph's MD5. One changed byte and the drive is refused with an error (tested). `build_all.sh` always makes both.
@@ -18,7 +18,7 @@ Resume here. How things work: `API.md`. Owner's order: version one = the present
 **Tests:** `tests/laps.gd` (one lap, speed per stretch), `tests/longrun.gd` (days), `tests/guests.gd`, `tests/close_lanes.py`.
 
 **Open**
-- Brake jolts up to 9.5 m/s2 (`reports/miami_laps.md`). Do not soften the guard: that led to contacts.
+- Default traffic: brake jolts up to 9.5 m/s2, stands over 4 minutes now and then, and a rare red light (1 in 4,500 approaches of `tests/lamps.gd`, seed 22). All three are the reason for the new version: `HANDOVER.md`.
 - For others to add, so that a wrong graph can be told from a right one: `network_md5` in `tiles.json` (`Runtime/worldgen/wg_tiles.py`) and `world.json` (`Runtime/worldgen/godot/pack.gd`); `Runtime/app/main.gd` must look at the answer of `director.setup()`. Until then a world without the entry is only warned about.
 - Miami, four 7-day runs on f6fc590 (`reports/miami_4x7_days.md`): 67 h, 1,594 km, 0 contacts, 0 red lights, never off the drive, 2 stands over 4 min, both at the light on SE 2nd Avenue (km 10.8): still to fix. No 30-day run finished yet; the other nine places not repeated on this code.
 - Other vehicles sometimes touch each other in Miami, mostly NW 1st Place under I-395: that deck is only about 2.3 m above the street in the built network.

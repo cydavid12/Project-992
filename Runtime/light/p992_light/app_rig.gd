@@ -16,6 +16,7 @@ var _seen := {}
 var _posts := {}                     # lamp posts found in the tiles, by instance id
 var _tiles_seen: Node
 var _poll := 0
+var _called := false                 # the app calls travel() itself
 var cities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_here("data/cities.json")))
 var city: Dictionary = cities.miami
 const GLOBALS := ["p992_lit_home", "p992_lit_office", "p992_lit_shop"]   # share of windows lit now; see API.md
@@ -106,7 +107,7 @@ func _follow(delta: float) -> void:
 		_tiles_seen = m.tiles
 		if _tiles_seen.has_signal("entered"): _tiles_seen.entered.connect(func(n, _t = null, _l = null): _tile_in(n))
 		for n in _tiles_seen.get_children(): _tile_in(n)
-	travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
+	if not _called: _travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
 	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
 
 static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, closed over midnight
@@ -135,7 +136,13 @@ func _tile_in(tile: Node) -> void:
 		if lamps.adopt(n, city): _posts[n.get_instance_id()] = true
 
 ## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
+## From the first call on the rig no longer calls it by itself: twice a frame halved the time a probe has to be drawn (six faces in five frames) and,
+## with the car's place of the frame before, moved all probe stations by 120 m whenever the origin moved.
 func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
+	_called = true
+	_travel(car, route, origin, dt)
+
+func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
 	if probes.get_parent() == null:
 		if quality in ["test", "low"]: probes.ahead = 2; lamps.real_lights = 14
 		add_child(probes); add_child(lamps)
