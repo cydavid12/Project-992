@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _shadows(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _stream_memory(); _stream_disk()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _scripts() -> void:
@@ -88,30 +88,6 @@ func _profile() -> void:
 	ok(P.LABEL.keys().all(func(k: String) -> bool: return FileAccess.get_file_as_string("res://core/profile.gd").contains("\"%s\":" % k)), "every switch is written"); h._still.free(); h.free(); node.free()
 	var im := ImageTexture.create_from_image(Image.create(64, 32, false, Image.FORMAT_RGBA8)); ok(P.texture_bytes(im) == 8192, "texture bytes")
 	var home := OS.get_environment("HOME"); ok(home.length() < 4 or not P.scrub("at %s/x" % home).contains(home), "no home path in the output")
-
-## The plan for shadows (core/shadow_plan.gd, core/lamp_shadows.gd).
-func _shadows() -> void:
-	var L: GDScript = load("res://core/lamp_shadows.gd"); var S: GDScript = load("res://core/shadow_plan.gd"); var held := {}; var most := 0; var jump := 0.0; var swaps := 0; var last := ""
-	for i in 600:                                      # ten lamps 30 m apart, driven past at 14 m/s, 30 pictures a second
-		var far := {}
-		for k in 10: far[k] = absf(k * 30.0 - i * 14.0 / 30.0)
-		var next: Dictionary = L.choose(held, far, 2, 1.0 / 30.0 / 0.5); most = maxi(most, next.size())
-		if i > 0: for k: int in range(10): jump = maxf(jump, absf(next.get(k, 0.0) - held.get(k, 0.0)))
-		held = next; var now := str(held.keys()); swaps += int(now != last); last = now
-	ok(most == 2 and jump < 0.07 and swaps > 8 and swaps < 30, "lamp shadows: at most two, no jump when the nearest changes (%d lamps, %.3f a picture, %d changes)" % [most, jump, swaps])
-	ok(L.choose({}, {"a": 5.0, "b": 9.0, "c": 7.0}, 2, 0.1) == {"a": 1.0, "c": 1.0}, "lamp shadows: the first ones are there at once")
-	ok(L.choose({"a": 1.0}, {"a": 10.0, "b": 9.0}, 1, 0.1) == {"a": 1.0} and L.choose({"a": 1.0}, {"a": 10.0, "b": 5.0}, 1, 0.1) == {"a": 0.9}, "lamp shadows: a lamp keeps its shadow until another is clearly nearer")
-	ok(L.choose({"a": 1.0}, {"b": 5.0}, 1, 0.1).keys() == ["b"], "lamp shadows: a lamp out of reach gives its place away")
-	var box: Array = [Plane(Vector3.BACK, 0.0), Plane(Vector3.FORWARD, 100.0), Plane(Vector3.LEFT, 5.0), Plane(Vector3.UP, 5.0), Plane(Vector3.RIGHT, 5.0), Plane(Vector3.DOWN, 5.0)]      # looks to -Z, 10 m wide
-	ok(S.in_view(box, Vector3(0, 0, -9), Vector3(0, 2, -9), 1.0) and not S.in_view(box, Vector3(0, 0, 9), Vector3(0, 2, 9), 1.0) and S.in_view(box, Vector3(0, 0, 9), Vector3(0, 0, -3), 1.0) and not S.in_view(box, Vector3(9, 0, -9), Vector3(9, 0, -20), 1.0), "a shadow counts when it can reach the picture")
-	var q := PackedFloat32Array(); q.resize(16); for i in 16: q[i] = 1.0
-	var into := PackedFloat32Array(); S._put(into, q, 0, 0.5); S._put(into, q, 0, 0.0); ok(into.size() == 16 and into[0] == 0.5 and into[3] == 1.0 and into[7] == 1.0 and into[10] == 0.5 and into[15] == 1.0, "a person at the edge of the reach: smaller, same place")
-	var tile := Node3D.new(); var fx := Node3D.new(); fx.name = "fx_12"; tile.add_child(fx); var groups := []
-	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
-		var n := MeshInstance3D.new(); n.name = r[0]; (r[1] as Node).add_child(n); groups.append(S.group(n, r[2]))
-	ok(groups == [S.SUN_ONLY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
-	var moon: float = S.in_picture(0.17, 1000.0 / (1.2 * pow(2.0, 3.0))); var sun: float = S.in_picture(80000.0, 1000.0 / (1.2 * pow(2.0, 15.0))); ok(moon < 0.008 and sun > 0.3, "a full moon over a lit street is too weak for a shadow, the sun is not (%.4f, %.2f)" % [moon, sun])
-	for k: String in Presets.ORDER: ok(S.TABLE.has(k) and S.TABLE[k].lamps + 1 <= 4, "at most four lamps with a shadow: " + k)
 
 func _drive(source: Object, frames: int, what: String) -> Streamer:
 	var t := Streamer.new(); root.add_child(t); t.radius = 900.0; t.budget_mb = 60.0; t.start(source)
