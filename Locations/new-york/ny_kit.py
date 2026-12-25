@@ -92,16 +92,23 @@ LIB = {
     "NY_LetterPink": lambda n: _G(n, (1., .10, .38), 4.5, False),
     "NY_LetterAmber": lambda n: _G(n, (1., .48, .06), 4.5, False),
     "NY_LetterDark": lambda n: _P(n, (.01, .01, .012), .5, grime=0.),
-    "NY_Panel": lambda n: _G(n, (1., .90, .74), 1.5, False),
+    "NY_Panel": lambda n: _G(n, (1., .90, .74), 4., False),
     "NY_Soffit": lambda n: _G(n, (1., .70, .38), .45, False),
     "NY_LampHead": lambda n: _G(n, (.88, .95, 1.), 60., False),
     "NY_TunnelLamp": lambda n: _G(n, (.93, .98, 1.), 16., False),
     "NY_TunnelLampCool": lambda n: _G(n, (.72, .90, 1.), 16., False),
     "NY_Reflector": lambda n: _G(n, (1., .45, .08), .5, False),
     "NY_Beacon": lambda n: _G(n, (1., .02, .01), 40., False),
+    "NY_Frame": lambda n: _P(n, (.030, .031, .034), .38, .6, grime=.4),
+    "NY_Roof": lambda n: _P(n, (.035, .034, .033), .85, grime=.9),
+    "NY_Plaza": lambda n: _T(n, "concrete_pavement", 2.1, tint=(.62, .66, .74), sat=.2, gain=.42, grime=.9, streak=0., wet="concrete", panel=(.91, .46, .25), agg=.003),
+    "NY_RedStep": lambda n: _G(n, (1., .025, .015), 7., False),
+    "NY_StepSide": lambda n: _P(n, (.20, .004, .006), .2, grime=.2, coat=.5),
+    "NY_Ball": lambda n: _G(n, (.75, .86, 1.), 16., False),
+    "NY_Shed": lambda n: _P(n, (.015, .075, .045), .6, grime=.9, worn=.4),
     "NY_Hazard": lambda n: _G(n, (1., .35, .02), 0., False),
 }
-for j in range(3):
+for j in range(41, 49):
     LIB[f"NY_SigR{j}"] = lambda n: _G(n, (1., .025, .012), 22., False)
     LIB[f"NY_SigA{j}"] = lambda n: _G(n, (1., .38, .02), .02, False)
     LIB[f"NY_SigG{j}"] = lambda n: _G(n, (.03, 1., .42), .02, False)
