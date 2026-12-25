@@ -6,7 +6,8 @@
   "shot": "drive",
   "stamp": "2026-12-25",
   "pic": "Handoff/renders/lab/trial_light.jpg",
-  "text": "DO NOT MERGE YET: app_rig.gd in place of core/environment.gd (light 574c9bb, app 66f3577) gives brown murk at noon and near-black at sunrise, sunset and night. Distance from real photographs, app then trial: day 15.1 / 24.7, night 10.2 / 14.5, sunrise 9.1 / 22.5, sunset 7.8 / 19.6. Same with test/app_shot.sh, at quality test and high. Left: app now, right: trial"
+  "text": "DO NOT MERGE YET: app_rig.gd in place of core/environment.gd (light 574c9bb, app 66f3577) gives brown murk at noon and near-black at sunrise, sunset and night. Distance from real photographs, app then trial: day 15.1 / 24.7, night 10.2 / 14.5, sunrise 9.1 / 22.5, sunset 7.8 / 19.6. Same with test/app_shot.sh, at quality test and high. Left: app now, right: trial",
+  "fixed": "outdated: the light rig has since been reworked and is in main"
  },
  {
   "owner": "runtime",
@@ -106,5 +107,145 @@
   "text": "At sunrise the camera looks north, yet the north-west horizon, away from the sun, glows yellow-orange; expected there: dull blue-pink. To be checked against a real sky",
   "stamp": "2026-12-25",
   "fixed": "66f3577, seen in ba_app_sunrise_drive.jpg"
+ },
+ {
+  "owner": "light",
+  "severity": 10,
+  "run": "judge_1000",
+  "shot": "north_night",
+  "box": [
+   0,
+   480,
+   1100,
+   1080
+  ],
+  "text": "Walls, lamp posts, palms, people and wing ends are see-through and smeared into shifted copies. Proven cause: light shaders/aerial.glsl, last line, writes alpha 1.0; the engine keeps its skin-scattering strength there and blurs the whole street as if it were skin. Proven fix: write imageLoad(img, px).a instead",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "streets",
+  "severity": 9.8,
+  "run": "judge_1000",
+  "shot": "north_night",
+  "box": [
+   1400,
+   840,
+   2560,
+   1440
+  ],
+  "text": "This is not Ocean Drive's road: the green two-way cycle lane, its black-and-white rubber humps and the yellow kerbs are missing. The road is one clean pale sheet (#a9a49e in sun; photographs: #85837c, criss-crossed by patches, seams and removed paint)",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "nature",
+  "severity": 9.6,
+  "run": "judge_1000",
+  "shot": "drive",
+  "box": [
+   0,
+   380,
+   1300,
+   720
+  ],
+  "text": "The park side is a flat green sheet and a bare sand plain up to the horizon with a few thin palms. In the photographs a dense dark wall of palms and trees closes that side of the street",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "facades",
+  "severity": 9.4,
+  "run": "judge_1000",
+  "shot": "north_night",
+  "box": [
+   0,
+   0,
+   1000,
+   760
+  ],
+  "text": "Hotel windows are pale, flat panes without reflection or depth; in the photographs they are the darkest thing on a white wall. The ground floor behind the terrace is a row of flat dark rectangles; nobody sits there",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "vehicle",
+  "severity": 9.2,
+  "run": "judge_1000",
+  "shot": "drive",
+  "box": [
+   560,
+   740,
+   2100,
+   1440
+  ],
+  "text": "The car looks like polished chrome, not paint: hard white and blue bands, no paint colour of its own, a flat grey patch across the tail. The roof weave breaks into a moire pattern",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "nature",
+  "severity": 9.0,
+  "run": "judge_1000",
+  "shot": "north_night",
+  "box": [
+   240,
+   600,
+   460,
+   980
+  ],
+  "text": "Loose white and grey squares hang in the air in front of the hotel and the hedge; farther off a whole palm is drawn as dots. Most likely plants half way between two levels of detail (not proven)",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "vehicle",
+  "severity": 8.8,
+  "run": "judge_1000",
+  "shot": "drive",
+  "box": [
+   760,
+   860,
+   960,
+   980
+  ],
+  "text": "Both mirrors are hollow outlines and the road shows through them. The lab finds faces turned away from the camera there; look again once the smearing is repaired",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "vehicle",
+  "severity": 8.6,
+  "run": "judge_1000",
+  "shot": "drive",
+  "box": [
+   640,
+   1280,
+   1300,
+   1440
+  ],
+  "text": "The light bar and its frame end in broken, dotted stair steps, the closest object in the whole picture",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "light",
+  "severity": 8.4,
+  "run": "judge_1000",
+  "shot": "north_night",
+  "box": [
+   1540,
+   0,
+   2560,
+   320
+  ],
+  "text": "Clouds are smooth grey lumps with cut-out edges, like cotton wool; real ones over Miami have bright, finely broken tops",
+  "stamp": "1225-091736_judge_1000"
+ },
+ {
+  "owner": "cast",
+  "severity": 8.2,
+  "run": "judge_1000",
+  "shot": "north_night",
+  "box": [
+   900,
+   840,
+   1500,
+   1040
+  ],
+  "text": "Empty street at 10:00: not one car parked or driving within sight in this view; the photographs show a row of parked cars and people on the terraces. A grey, blurred rectangle lies on the road without anything that casts it",
+  "stamp": "1225-091736_judge_1000"
  }
 ]

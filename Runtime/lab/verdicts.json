@@ -1,0 +1,30 @@
+{
+ "judge_1000": {
+  "stamp": "1225-091736_judge_1000",
+  "reviewer": "lab session, by eye at 100 % and beside two photographs; a human has not reviewed it",
+  "scores": {
+   "architecture": 7,
+   "lighting": 6,
+   "materials": 4,
+   "geography": 6,
+   "vehicle": 4,
+   "movement": 0,
+   "detail": 1,
+   "stability": 0
+  },
+  "views": {
+   "architecture": "Hotels have ledges, awnings and a believable rhythm, the best part of the picture. Windows are flat and pale, the side walls of 21 inspected houses start 0.1 to 1.6 m above the ground (measured, mostly out of sight here), one house is 23.8 m high instead of 6.0 m.",
+   "materials": "Road, lawn, sand and pavement are single clean colours. Car paint reads as chrome. Walls carry the same vertical streaks everywhere.",
+   "light": "Sun direction, sky colour and shadow colour are right for the hour. All of it is ruined by the smearing over the whole street.",
+   "glass": "Hotel windows do not reflect the sky and have no depth. Parked cars' glass is better.",
+   "geography": "Buildings on one side, park on the other, promenade lamps: the place can be recognised. The cycle lane, its humps, the yellow kerbs and the wall of palms, which make it Ocean Drive, are missing.",
+   "car": "Correct car and good engine lid. Chrome paint, hollow mirrors, broken light bar, moire on the roof.",
+   "detail": "Parking meters, bins, umbrellas and menus are there. Loose squares, dotted palms and an empty road give it away.",
+   "traffic": "Not judged: the lab froze the street. Parked cars look acceptable in the car view; the street view is empty.",
+   "weather": "Not judged: clear weather only.",
+   "stability": "Edges jump between frames in every measured group (1.5 to 4.6 % of their contrast, limit 1 %; a picture without any smoothing has 2 %). Measured with the smearing in place, so it must be measured again.",
+   "performance": "Not measured: software rasteriser.",
+   "photograph": "Beside a real photograph nobody would hesitate for a second."
+  }
+ }
+}
