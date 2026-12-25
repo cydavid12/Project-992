@@ -48,6 +48,7 @@ func _ready() -> void:
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
 	_load_traffic(); car.add_to_group("agents")
+	_link_worlds()
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
@@ -101,6 +102,17 @@ func _set_clock(at := opt.text("time")) -> void:
 func civil_unix() -> float:
 	if clock_frozen >= 0.0: return clock_frozen + elapsed
 	return Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0 + clock_offset
+
+## The Mac app carries its worlds inside the bundle. Their files name each other as user://worlds/..., so that folder points into the bundle.
+## Renewed at every start, because the app may have moved. A world the user put there (a real folder) is left alone.
+func _link_worlds() -> void:
+	if OS.get_name() != "macOS": return
+	var inside := OS.get_executable_path().get_base_dir().path_join("../Resources/worlds").simplify_path(); var d := DirAccess.open(inside)
+	if d == null: return
+	DirAccess.make_dir_recursive_absolute("user://worlds"); var u := DirAccess.open("user://worlds")
+	for w in d.get_directories():
+		if u.is_link(w): u.remove(w)
+		if not u.dir_exists(w): u.create_link(inside.path_join(w), w)
 
 func open_world(s: String) -> void:
 	slug = s
