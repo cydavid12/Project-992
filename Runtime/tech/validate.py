@@ -25,11 +25,16 @@ def world():
 
 
 def assets():
-    f = f"{ROOT}/Runtime/ASSETS.csv"; R = list(csv.DictReader(open(f))) if os.path.exists(f) else []
-    ok = ("cc0", "cc by 4", "cc-by-4", "cc by 3", "cc-by-3", "public domain", "mit", "ofl", "odbl", "apache", "own", "bsd", "cc_by", "attribution 4", "sil open font", "royalty free")
+    f = f"{ROOT}/Runtime/ASSETS.csv"; R, head = [], None
+    for n, c in enumerate(csv.reader(open(f)) if os.path.exists(f) else [], 1):
+        if "licence" in c:
+            if head and c != head: print(f"WARN  ASSETS.csv line {n}: a second table with other columns; one layout is needed (last writer: rt/scans catalog.py)")
+            head = c
+        elif c: R.append(dict(zip(head, c)))
+    ok = ("copernicus dem", "cc0", "cc by 4", "cc-by-4", "cc by 3", "cc-by-3", "public domain", "mit", "ofl", "odbl", "apache", "own", "bsd", "cc_by", "attribution 4", "sil open font", "royalty free")
     for r in R:
         l = (r.get("licence") or "").lower()
-        if not l or not any(k in l for k in ok) or any(k in l for k in ("-nc", " nc", "noncommercial", "non-commercial", "-nd")): bad.append(f"ASSETS.csv: {r.get('id')}: licence '{r.get('licence')}' is missing or not allowed")
+        if not l or not any(k in l for k in ok) or any(k in l for k in ("-nc", " nc", "noncommercial", "non-commercial", "-nd")): bad.append(f"ASSETS.csv: {r.get('id') or r.get('asset')}: licence '{r.get('licence')}' is missing or not allowed")
     print(f"assets: {len(R)} rows with a licence")
 
 
@@ -50,5 +55,6 @@ def pack():
 
 if "--pack" in sys.argv: pack()
 else: world(); assets(); logic()
+if len(bad) > 40: print(len(bad), "faults, the first 40:")
 for b in bad[:40]: print("BAD ", b)
 sys.exit(bool(bad))
