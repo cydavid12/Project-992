@@ -35,6 +35,7 @@ func shadow_distance(m: float) -> void:
 static func from_director(d: Dictionary) -> Dictionary:
 	var cloud: float = d.get("cloud", 0.3)
 	var wet := maxf(d.get("rain", 0.0), 0.8 * float(d.get("snowfall", d.get("snowing", 0.0))))
+	var wetness := float(d.get("wetness", d.get("wet", 0.0)))
 	var fog: float = d.get("fog", 0.0)
 	var dust: float = d.get("dust", 0.0)
 	var lay := maxf(smoothstep(0.62, 0.95, cloud), smoothstep(0.1, 0.5, wet) * cloud)
@@ -42,7 +43,8 @@ static func from_director(d: Dictionary) -> Dictionary:
 	if d.get("visibility_m", 0.0) > 0.0: vis = maxf(d.visibility_m / 1000.0 * lerpf(1.0, 1.0 if fog > 0.05 or wet > 0.05 else 2.0, 1.0 - lay), 0.05)   # the director knows; a dry clear day sees farther than its table
 	return {"base": lerpf(1300.0, 700.0, maxf(wet, 0.5 * lay)), "top": lerpf(lerpf(2500.0, 1900.0, lay), 4200.0, wet * lay), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(1600.0, 2500.0, lay),
 		"layered": lay, "ci_cover": 0.12 + 0.3 * cloud, "ci_od": 0.28, "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
-		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet))}
+		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet)),
+		"wet": maxf(wet, wetness), "temp_c": float(d.temperature) if d.has("temperature") else -100.0}
 
 func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float) -> void:
 	if Vector2(lat, lon) != _at:
@@ -171,6 +173,24 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 		for k in _posts.keys(): if not now.has(k): _posts.erase(k)
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self)
+	_plumes()
+
+## Rear plume of the driven car, world space. Front is -Z, so the tips sit on +Z. Traffic has no tailpipes here.
+func _plumes() -> void:
+	lens.plume_on = false
+	var m := get_parent()
+	if m == null or not ("car" in m) or m.car == null: return
+	var speed := 0.0
+	if "director" in m and m.director != null and m.director.has_method("ego"): speed = float(m.director.ego().get("speed", 0.0))
+	var idle := smoothstep(8.0, 0.4, speed)
+	lens.idle = idle
+	if idle < 0.05: return
+	var body := m.car as Node3D
+	var b := body.global_basis
+	var tip := body.global_position + b * Vector3(0.0, 0.34, 1.05)
+	lens.plume_a = tip
+	lens.plume_b = tip + b.z * 1.55 + b.y * 1.75
+	lens.plume_on = true
 
 ## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
 func _kind(k: String) -> String:
