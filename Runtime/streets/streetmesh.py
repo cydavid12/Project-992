@@ -155,3 +155,8 @@ def junction(MR, MP, legs, radius=6., narc=12, seed=0):
 def trim(half_a, half_b, radius, angle=np.pi / 2):
     """Distance from the crossing of two centre lines to the end of the leg with half width half_a's neighbour half_b."""
     return (half_b + radius) / max(np.sin(angle), .3)
+
+def pave_pos(L, side, s, x):
+    """Point on the pavement of leg L: station s, x metres behind the kerb face. Same formula as sweep_side, so nothing floats or sinks."""
+    q = L.sides[side]; e = L.edge(side); sg = -1 if side == "left" else 1; p = L.pos(np.array([float(s)]), np.array([e + sg * x]))[0]; h = float(L.hk(side, np.array([float(s)]))[0]); k = np.clip((x - .16) / 1.5, 0, 1)
+    p[2] = L.at(np.array([float(s)]))[0][0, 2] + L.z(e) + h * (1 - k) + q["kerb"] * k + .015 * x; return p
