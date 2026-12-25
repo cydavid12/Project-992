@@ -4,6 +4,7 @@ render_mode cull_disabled;
 global uniform float p992_night; global uniform float p992_time; global uniform vec2 p992_wind;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood = vec4(0.0);
+instance uniform vec4 flood_geo = vec4(3.6, 3.2, 5.0, 0.0);
 varying vec3 lp;
 void vertex() {
 	lp = VERTEX; float free = COLOR.a < 0.99 ? 1.0 - COLOR.a : 0.0;      // loose edges (valances) move in the wind
@@ -16,5 +17,6 @@ void fragment() {
 	float weave = 0.94 + 0.06 * sin(lp.x * 900.0) * sin((lp.z + lp.y) * 900.0);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= 0.8; }
 	ALBEDO = c * weave; ROUGHNESS = 0.85; SPECULAR = 0.2; BACKLIGHT = c * 0.55;
-	EMISSION = c * flood.rgb * flood.a * p992_night * 4.0;
+	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);      // above the porch: the flood colour; below: warm cafe light
+	EMISSION = c * mix(vec3(1.0, 0.74, 0.46) * 0.55 * step(0.01, flood.a), flood.rgb * flood.a, low) * p992_night * 4.0;
 }

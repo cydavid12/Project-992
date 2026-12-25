@@ -37,7 +37,7 @@ void fragment() {
 	else if (t == tA.z) {
 		col = wallc; vec2 b = hit.xy / vec2(rw, rh);
 		if (shop) { vec2 g = fract(b * vec2(rw * 1.1, 4.0)); float row = floor(b.y * 4.0); vec3 goods = h31(floor(b.x * rw * 4.4) + row * 13.0 + seed);
-			col = mix(vec3(0.25, 0.2, 0.16), mix(goods, vec3(0.8), 0.3), step(0.12, g.y) * step(g.y, 0.8) * step(0.1, g.x) * step(row, 2.5) * step(0.5, row)); }
+			col = mix(vec3(0.25, 0.2, 0.16), mix(goods, vec3(0.75, 0.7, 0.6), 0.65), step(0.12, g.y) * step(g.y, 0.8) * step(0.1, g.x) * step(row, 2.5) * step(0.5, row)); }
 		else {
 			float door = step(abs(b.x - 0.2 - 0.6 * rs.x), 0.45 / rw) * step(b.y, 2.05 / rh); col = mix(col, vec3(0.42, 0.3, 0.2), door);
 			vec2 pc = abs(b - vec2(0.75 - 0.5 * rs.x, 0.62)) * vec2(rw, rh); col = mix(col, h31(seed + 9.0) * 0.6 + 0.1, step(pc.x, 0.35) * step(pc.y, 0.25) * step(0.3, rs2.x));

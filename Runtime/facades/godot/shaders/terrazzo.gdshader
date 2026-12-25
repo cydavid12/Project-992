@@ -3,6 +3,7 @@ shader_type spatial;
 global uniform float p992_night; global uniform float p992_wetness;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood = vec4(0.0);
+instance uniform vec4 flood_geo = vec4(3.6, 3.2, 5.0, 0.0);
 varying vec3 lp; varying vec3 ln;
 void vertex() { lp = VERTEX; ln = NORMAL; }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -17,5 +18,6 @@ void fragment() {
 	vec2 s = abs(fract(m / 1.2) - 0.5) * 1.2; float brass = step(min(s.x, s.y), 0.004) * step(0.5, abs(ln.y));
 	float wear = texture(noise_t, m * 0.11).r; c *= 0.8 + 0.25 * wear; c = mix(c, vec3(0.55, 0.42, 0.18), brass);
 	ALBEDO = c; ROUGHNESS = mix(0.32, 0.6, wear) * (1.0 - 0.5 * p992_wetness); METALLIC = brass * 0.8; SPECULAR = 0.5;
-	EMISSION = c * flood.rgb * flood.a * p992_night * 3.5;
+	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);      // above the porch: the flood colour; below: warm cafe light
+	EMISSION = c * mix(vec3(1.0, 0.74, 0.46) * 0.55 * step(0.01, flood.a), flood.rgb * flood.a, low) * p992_night * 3.5;
 }

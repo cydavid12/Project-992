@@ -9,7 +9,7 @@ func _run() -> void:
 	var world := Node3D.new(); root.add_child(world); var tiles := {}
 	var rig := SkyRig.new(); root.add_child(rig); var cam := Camera3D.new(); root.add_child(cam); cam.current = true; cam.near = 0.15; cam.far = 14000.0; cam.keep_aspect = Camera3D.KEEP_WIDTH
 	Presets.apply("high", root, rig, Streamer.new(), "taa")
-	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0; root.use_taa = false; root.msaa_3d = Viewport.MSAA_4X
+	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0; root.use_taa = false; root.msaa_3d = Viewport.MSAA_2X
 	rig.env.sdfgi_enabled = false; rig.env.volumetric_fog_enabled = false; Engine.max_fps = 0
 	for s: Dictionary in shots:
 		var e: Array = s.eye; var eye := Vector3(e[0], e[2], -e[1]); var t: Array = s.at; var ts := float(info.tile_size)
@@ -24,7 +24,8 @@ func _run() -> void:
 		cam.fov = s.get("fov", 54.0); cam.look_at_from_position(eye, Vector3(t[0], t[2], -t[1]))
 		var utc := Time.get_unix_time_from_datetime_string(s.get("time", "2026-06-21T18:00") + ":00") - float(info.utc_offset_hours) * 3600.0
 		var w: Dictionary = s.get("weather", {"cloud": 0.3})
-		for i in 14: rig.update(utc, info.lat, info.lon, w, 6.0 if i < 9 else 0.03); await RenderingServer.frame_post_draw
+		for i in 10: rig.update(utc, info.lat, info.lon, w, 6.0)      # let the exposure settle without drawing
+		for i in 4: rig.update(utc, info.lat, info.lon, w, 0.03); await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(a[1] + s.name + ".png")
 		print(s.name, " tiles ", tiles.size(), " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " ev ", snappedf(rig.ev, 0.1))
 	quit()

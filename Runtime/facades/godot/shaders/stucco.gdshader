@@ -48,8 +48,11 @@ void fragment() {
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.7 * (1.0 - rect * 0.5);
 	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
 	float dh = lp.y - flood_geo.x; float sp = flood_geo.y; float dx = (fract(m.x / sp) - 0.5) * sp;
-	float pool = exp(-dx * dx / pow(0.45 + 0.42 * max(dh, 0.0), 2.0)) / (1.0 + pow(max(dh, 0.0) / flood_geo.z, 2.0)) * smoothstep(-0.3, 0.25, dh);
-	float amb = 0.16 * exp(-abs(dh) / (flood_geo.z * 1.6));
+	float pool = exp(-dx * dx / pow(0.32 + 0.3 * max(dh, 0.0), 2.0)) / (1.0 + pow(max(dh, 0.0) / flood_geo.z, 2.0)) * smoothstep(-0.3, 0.25, dh);
+	float amb = 0.07 * exp(-abs(dh) / (flood_geo.z * 1.6));
+	float front = clamp(smoothstep(0.15, 0.75, ln.z) + smoothstep(-0.3, -0.8, up) * 0.6, 0.0, 1.0);      // only the street front is flooded
+	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);
+	vec3 warm = vec3(1.0, 0.74, 0.46) * (1.0 - low) * 0.2 * (0.5 + 1.0 * nz2.r) * smoothstep(-0.6, 0.3, ln.z) * step(0.01, flood.a);      // porch and cafe lamps below
 	float under = mix(1.0, 2.2, smoothstep(-0.3, -0.8, up)) * mix(1.0, 0.25, topd);
-	EMISSION = c * flood.rgb * flood.a * p992_night * (pool * under + amb) * NIGHT;
+	EMISSION = c * (flood.rgb * flood.a * (pool * under + amb) * front * low + warm) * p992_night * NIGHT;
 }

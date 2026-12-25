@@ -153,6 +153,16 @@ def deco_hotel(S, P):
     m.lod = (0, 1); st.menu_stand(m, S.signs, plan.P(cx - sw / 2 - 0.75, 0.0, dep + 1.9), plan.yaw(cx) + 0.5, S.key, P.get("menu", "MENU"))
     S.obj("board_aframe", plan.P(cx + sw / 2 + 0.9, 0.0, dep + 2.3), plan.yaw(cx) - 0.6)
     for sg in (-1, 1): S.obj("planter_urn", plan.P(cx + sg * (sw / 2 + 0.2), pf + 0.87 + 0.22, dep - 0.09), r.uniform(0, 6), 0.7)
+    # small things: pot plants on the porch wall, cactus by the door, a bin and a big planter at the ends
+    for x0, x1 in ((pa, cx - sw / 2 - 0.5), (cx + sw / 2 + 0.5, pb)):
+        x = x0 + r.uniform(0.6, 1.5)
+        while x < x1 - 0.3:
+            if r.random() < 0.6: S.obj("plant_red", plan.P(x, pf + 0.87, dep - 0.09), r.uniform(0, 6), r.uniform(0.9, 1.3))
+            x += r.uniform(1.6, 2.8)
+    for sg in (-1, 1):
+        if r.random() < 0.7: S.obj("cactus_tree", plan.P(cx + sg * 1.55, pf, 0.45), r.uniform(0, 6), r.uniform(1.4, 1.9))
+    if r.random() < 0.7: S.obj("bin_metal_can", plan.P(pa + r.uniform(0.2, 1.0), 0.0, min(kerb - 0.5, dep + 3.4)), r.uniform(0, 6))
+    if r.random() < 0.6: S.obj("planter_hexagon_double", plan.P(pb - r.uniform(0.2, 0.8), 0.0, dep + 3.1), r.uniform(0, 6))
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
@@ -163,4 +173,4 @@ def deco_hotel(S, P):
     else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0)]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 6.0), 0.0]
     st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, pa - 1.0, pb + 1.0, dep, kerb, fl, 0.45, 0.04); st.pavement_light(m, plan, pa - 1.0, pb + 1.0, kerb, kerb + 2.5, fl, 0.2, -0.1)
+    st.pavement_light(m, plan, pa - 1.0, pb + 1.0, dep, kerb, fl, 1.5, 0.12); st.pavement_light(m, plan, pa - 1.0, pb + 1.0, kerb, kerb + 2.5, fl, 0.7, 0.0)
