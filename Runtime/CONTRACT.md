@@ -40,7 +40,7 @@ Each place is a finite, connected area along its best real roads (the long drive
 - World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.
 
 ## Technology acquisition (binding)
-- Track `rt/tech` (`Runtime/tech/`) evaluates tools and owns the reproducible build pipeline. Before building any major feature, check `Runtime/tech/VERDICTS.md` and spend a few minutes on whether a mature free solution exists.
+- Track `rt/tech` (`Runtime/tech/`) evaluates tools and owns the reproducible build pipeline. Before building any major feature, check `Runtime/tech/VERDICTS.md` for a ready tool. Do not search for further tools: use only the user's lists and what the project already has (user, 25 December).
 - Adopt only for a real gain in visible quality or time. Isolated environment, pinned version, checksum, licence recorded, third-party code read before it runs. Purchases, subscriptions, paid computing, accounts and raised system permissions go through the coordinator to the user.
 - The engine stays Godot unless measured evidence shows that a switch is necessary and beneficial.
 - Cache expensive results; never repeat an expensive step whose inputs have not changed.

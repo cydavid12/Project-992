@@ -368,3 +368,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - The local film-road worker was not restarted: rt/streets owns roads now.
 - 03:50 UTC: user's section 27 (technology acquisition): new track rt/tech; rules in Runtime/CONTRACT.md. No engine switch without measured evidence.
 - 04:00 UTC, user: preserve some usage without ruining quality. Rules in Runtime/CONTRACT.md. rt/scans merged (first batch). rt/recon ends after its open items; rt/lab sleeps until Miami tiles exist.
+- 04:05 UTC, user: no search for further tools; use the listed 40 plus the earlier ones.
