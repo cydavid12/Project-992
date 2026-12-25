@@ -1,4 +1,7 @@
 #include common
+#ifndef P992_KIND
+#define P992_KIND -1
+#endif
 render_mode diffuse_burley, specular_schlick_ggx;
 // All surfaces of the ground. kind: 0 plain, 1 asphalt with the wear map of its tile, 2 pavement slabs, 3 vegetation, 4 sand
 uniform int kind = 0;
@@ -18,17 +21,22 @@ void fragment() {
 	vec2 uv = UV / size;
 	float big = texture(noise_t, w.xz / 61.0).r, mid = texture(noise_t, w.xz / 17.3).g, fine = texture(noise_t, w.xz / 3.1).g;
 	vec4 a = texture(a_t, uv);
-	// a second reading, turned and at another scale, takes over in patches: hides the repeat
+	// a second reading, turned and at another scale, takes over in patches: hides the repeat. Slabs (kind 2) never take it, so that variant does not even compile the taps.
+#if P992_KIND != 2
 	vec2 uv2 = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829)) * uv * 0.83 + 0.37;
 	float q = smoothstep(0.42, 0.58, mid);
 	if (kind != 2) a = mix(a, texture(a_t, uv2), q);
+#endif
 	vec3 c = a.rgb / 0.4;
 	float r = clamp(a.a + rough, 0.05, 1.0);
 	vec3 nm = texture(n_t, uv).xyz;
+#if P992_KIND != 2
 	if (kind != 2) nm = mix(nm, texture(n_t, uv2).xyz, q);
+#endif
 	float nk = bumpiness;
 	vec3 t = tint;
 	float wet = p992_wetness;
+#if P992_KIND < 0 || P992_KIND == 1
 	if (kind == 1) {
 		vec4 m = texture(wear_t, tl.xz / 256.0);                    // r wheel paths, g oil line, b distance to the kerb, a repairs
 		c = mix(vec3(1.0), c, 0.85);
@@ -42,7 +50,10 @@ void fragment() {
 		float crack = (1.0 - smoothstep(0.0025, 0.0025 + max(cw, 0.002), k)) * smoothstep(0.52, 0.75, texture(noise_t, w.xz / 97.0 + 0.3).r) * clamp(0.006 / max(cw, 0.0001), 0.0, 1.0);
 		t *= 1.0 - 0.55 * crack;
 		r = clamp(r - 0.10 * m.r - 0.22 * m.g + 0.05, 0.3, 1.0);
-	} else if (kind == 2) {
+	}
+#endif
+#if P992_KIND < 0 || P992_KIND == 2
+	if (kind == 2) {
 		vec2 g = UV / slab, id = floor(g), f = fract(g);
 		vec2 aa = fwidth(g);
 		vec2 e = min(f, 1.0 - f) * slab;
@@ -54,18 +65,28 @@ void fragment() {
 		t *= 1.0 - 0.20 * smoothstep(0.62, 0.95, mid) - 0.12 * (1.0 - smoothstep(0.0, 0.10, min(e.x, e.y)));
 		float gum = smoothstep(0.965, 0.985, texture(noise_t, w.xz / 1.7).b) ;
 		t *= 1.0 - 0.28 * gum * smoothstep(0.4, 0.7, big);
-	} else if (kind == 3) {
+	}
+#endif
+#if P992_KIND < 0 || P992_KIND == 3
+	if (kind == 3) {
 		t = mix(tint, tint2, smoothstep(0.35, 0.85, mix(big, mid, 0.5)));
 		t *= mix(0.80, 1.15, fine);
 		r = 0.92;
-	} else if (kind == 4) {
+	}
+#endif
+#if P992_KIND < 0 || P992_KIND == 4
+	if (kind == 4) {
 		t *= mix(0.86, 1.08, mid) * mix(0.9, 1.06, big);
 		float low = 1.0 - smoothstep(0.25, 0.75, w.y + 0.25 * (big - 0.5));     // wet band at the water
 		t *= mix(1.0, 0.45, low);
 		r = mix(r, 0.22, low * 0.8);
-	} else {
+	}
+#endif
+#if P992_KIND < 0 || P992_KIND == 0
+	if (kind != 1 && kind != 2 && kind != 3 && kind != 4) {
 		t *= mix(0.80, 1.12, big) * mix(0.90, 1.08, mid);
 	}
+#endif
 	vec3 col = clamp(c, 0.0, 2.2) * t;
 	float pud = wet * smoothstep(0.62 - 0.35 * wet, 0.72, mix(big, mid, 0.55)) * float(kind == 1 || kind == 2 || kind == 0);
 	col *= mix(1.0, 0.52, wet * float(kind != 3) * (1.0 - 0.3 * float(kind == 4)));

@@ -1,6 +1,16 @@
+#ifndef P992_LOD
+#define P992_LOD 0
+#endif
 // Interior mapping: the view ray is followed into a box behind the pane. p metres from the lower left inner corner, d ray (right, up, inwards), R room size
 vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
 	glow = vec3(0.0);          // an `out` value is undefined on entry: Metal really fills it with rubbish (green windows on the Mac)
+#if P992_LOD >= 2
+	// This lod is on from 620 m, where a chair is under a pixel. A flat lit wall is the same picture and skips the ray.
+	float s1 = hash(vec2(seed, 1.7));
+	vec3 c = mix(vec3(0.50, 0.46, 0.40), vec3(0.62, 0.56, 0.46), s1);
+	glow = vec3(1.0, 0.72, 0.44) * lit * 0.55;
+	return c * ((kind > 1.5 && kind < 3.5) ? 0.42 : 0.30);
+#else
 	d.z = max(d.z, 0.02);
 	vec3 o = vec3(p, 0.0);
 	vec3 k = (step(vec3(0.0), d) * R - o) / (abs(d) + 1e-4) * (sign(d) + step(abs(sign(d)), vec3(0.0)));
@@ -58,6 +68,7 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	float level = mix(0.45, 1.0, hash(vec2(seed, 13.0)));
 	glow = clamp((c * tint * fall2 * level + tint * shade * 3.0 + (office ? glow * 0.5 : vec3(0.0))) * lit, vec3(0.0), vec3(6.0));
 	return c * day;
+#endif
 }
 // Photographs of real rooms (bake_shops.py): the ray's end point in the room is looked up in the picture taken from 4 m in front of the shop
 uniform sampler2D shops_t : source_color, filter_linear_mipmap, repeat_disable;
@@ -76,6 +87,7 @@ vec3 shop_room(vec2 p, vec3 d, float wide, int k, float px) {
 }
 vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
 	vec3 c = room(p, d, R, seed, kind, curtain, lit, glow);
+#if P992_LOD < 2
 	if (kind < 1.5 || kind >= 4.0) {                                 // curtains, blinds
 		vec2 q = p + d.xy / max(d.z, 0.05) * 0.10;
 		float s = hash(vec2(seed, 21.0)), a = hash(vec2(seed, 33.0)), x = (q.x - w0) / max(w1 - w0, 0.1);
@@ -88,6 +100,7 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, 
 		c = mix(c, cc * 0.62, on);
 		glow = mix(glow, curtain * vec3(1.0, 0.64, 0.34) * 0.42 * lit, on);
 	}
+#endif
 	return c;
 }
 // How much sky a pane can mirror: a low ray meets the houses opposite instead

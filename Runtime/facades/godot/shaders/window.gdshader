@@ -65,7 +65,7 @@ void fragment() {
 	if (kind > 0.75) { inside = vec3(0.6, 0.62, 0.6); glow = lc * power * 0.5; }
 	// the street in the glass: sky comes from the engine's own reflection, the far side (trees, fronts, ground) is drawn here
 	vec3 V = normalize(wv); vec3 N = normalize(wn); vec3 R = reflect(V, N); float ndv = clamp(dot(-V, N), 0.0, 1.0);
-	float fr = 0.07 + 0.93 * pow(1.0 - ndv, 5.0); float az = atan(R.x, R.z);
+	float fc = 1.0 - ndv; fc = fc * fc; fc = fc * fc * (1.0 - ndv); float fr = 0.07 + 0.93 * fc; float az = atan(R.x, R.z);   // same as pow 5, without the exp
 	float far_h = 4.0 + 11.0 * texture(noise_t, vec2(az * 0.9, 0.3)).r * smoothstep(0.25, 0.6, texture(noise_t, vec2(az * 0.23, 0.7)).g) + 2.0 * texture(noise_t, vec2(az * 4.0, 0.1)).b;
 	float sky_h = (far_h - lp.y) / 38.0;
 	float occ = smoothstep(sky_h + 0.03, sky_h - 0.03, R.y);

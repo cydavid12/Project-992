@@ -1,4 +1,7 @@
 #include common
+#ifndef P992_LOD
+#define P992_LOD 0
+#endif
 render_mode diffuse_burley;
 uniform float room_nits = 36.0;   // lit homes and offices
 uniform float shop_nits = 130.0;
@@ -22,7 +25,11 @@ void fragment() {
 	ALBEDO = c * 0.88;
 	EMISSION = kind > 1.5 && kind < 3.5 ? glow : glow * room_nits;
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
-	vec2 wob = (vec2(texture(noise_t, UV / 2.7 + seed * 0.13).r, texture(noise_t, UV / 2.7 + seed * 0.29 + 0.5).r) - 0.5) * (tower ? 0.012 : 0.022);
+#if P992_LOD < 2
+	vec2 wob = (vec2(texture(noise_t, UV / 2.7 + seed * 0.13).r, texture(noise_t, UV / 2.7 + seed * 0.29 + 0.5).r) - 0.5) * (tower ? 0.012 : 0.022);   // a 2 cm warp is gone by 620 m
+#else
+	vec2 wob = vec2(0.0);
+#endif
 	vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = 0.03 + 0.05 * p992_wetness;
