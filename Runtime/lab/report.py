@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 import photo_judge as J
 LAB, REF, PIC = ROOT + "/cache/lab", ROOT + "/cache/photoref/lab", ROOT + "/Handoff/renders/lab"
 RUBRIC = dict(geometry=20, materials=20, lighting=20, environment=15, vehicle=10, motion=10, consistency=5)
-PART = {**dict.fromkeys("hole floating intersect zfight roadstep camera".split(), "geometry"), **dict.fromkeys("material stretch blurry repeat flat".split(), "materials"), **dict.fromkeys("blown crushed banding tone".split(), "lighting"), **dict.fromkeys("pop flicker shimmer collision stuck teleport".split(), "motion")}
+PART = {**dict.fromkeys("hole floating intersect zfight roadstep camera".split(), "geometry"), **dict.fromkeys("material stretch blurry repeat flat".split(), "materials"), **dict.fromkeys("blown crushed banding jagged tone".split(), "lighting"), **dict.fromkeys("pop flicker shimmer collision stuck teleport".split(), "motion")}
 TONE = "p1 p5 p50 p95 p99 chroma_dark chroma_mid chroma_bright sky_ground shadow_warm".split(); TEX = "far1 far2 far4 far8 road1 road2 road4 road8 empty floor edge local mirror".split()
 WHAT = {**J.WHAT, "local": "local contrast (32 px pieces)", "mirror": "reflection: how much the lower part mirrors the upper part"}
 
@@ -49,8 +49,8 @@ def main():
     D = newest(); R = ranges(); V = json.load(open(HERE + "/verdicts.json")) if os.path.exists(HERE + "/verdicts.json") else {}; os.makedirs(PIC, exist_ok=True); G = {}; L = []; soft = None; notes = set(); score = []
     for f in glob.glob(PIC + "/d_*.jpg"): os.remove(f)
     for i, o in D.items():
-        run = json.load(open(o + "/run.json")); job = run["job"]; soft = run["adapter"]; notes |= {n.split(": ", 1)[-1] for n in run["notes"]}; rows = json.load(open(o + "/defects.json"))
-        for d in rows: k = (d["owner"], d["kind"], re.sub(r"\d+", "#", d["object"]) if d["kind"] not in ("blown", "crushed", "banding", "camera", "shimmer") else ""); G.setdefault(k, []).append((d, i, o, job))
+        run = json.load(open(o + "/run.json")); job = run["job"]; soft = run["adapter"]; notes |= {n.split(": ", 1)[-1] for n in run["notes"]}; every = json.load(open(o + "/defects.json")); rows = [d for d in every if not d.get("standin")]; left = getattr(main, "left", 0) + len(every) - len(rows); main.left = left
+        for d in rows: k = (d["owner"], d["kind"], re.sub(r"\d+", "#", d["object"]) if d["kind"] not in ("blown", "crushed", "banding", "camera", "shimmer", "jagged") else ""); G.setdefault(k, []).append((d, i, o, job))
         cap = dict(RUBRIC); seen = {}
         for d in rows: k = PART.get(d["kind"]); seen.setdefault((k, d["kind"], re.sub(r"\d+", "#", d["object"])), []).append(d["severity"])
         for (k, _, _), s in seen.items():
@@ -63,7 +63,7 @@ def main():
             Image.open(p).convert("RGB").save(f"{PIC}/{s['id']}.jpg", quality=88); c = compare(p, s["light"], job["refs"], R) if job.get("refs") in R else []; L.append(f"- `{s['id']}`: {len(c)} of {len(TONE + TEX)} numbers outside the range of real photographs; worst: " + "; ".join(f"{n} {v:g} (real {a:g} to {b:g})" for g, n, v, a, _, b in c[:4]))
         score.append([job["stamp"], job["commit"], i, len(rows), round(sum(d["severity"] for d in rows), 1), round(sum(sc.values()), 1) if sc else "", *[sum(d["kind"] == k for d in rows) for k in PART]])
     q = sorted(G.items(), key=lambda kv: -(max(d["severity"] for d, *_ in kv[1]) + min(2, .5 * np.log2(len(kv[1])))))
-    T = ["# What is still wrong", f"{len(q)} kinds of fault, {sum(map(len, G.values()))} places, from {len(D)} runs. Rendered by: {soft}." + (" **This is a software rasteriser: the picture is what the engine draws, but frame times mean nothing.**" if soft and "llvmpipe" in soft else ""), "Reproduce: the command in the row. Coordinates: x east, y up, z = -north, metres. How the checks work and what they cannot see: `API.md`.", *(["\nLimits of these captures: " + "; ".join(sorted(notes)) + "."] if notes else []), "", "| # | Track | Sev. | Fault (worst example) | Places | Where | Picture | Reproduce |", "|---|---|---|---|---|---|---|---|"]
+    T = ["# What is still wrong", f"{len(q)} kinds of fault, {sum(map(len, G.values()))} places, from {len(D)} runs. Rendered by: {soft}." + (" **This is a software rasteriser: the picture is what the engine draws, but frame times mean nothing.**" if soft and "llvmpipe" in soft else ""), *([f"{main.left} faults on declared stand-ins (box cars, box city, made-up traffic) are left out: they will be replaced."] if main.left else []), "Reproduce: the command in the row. Coordinates: x east, y up, z = -north, metres. How the checks work and what they cannot see: `API.md`.", *(["\nLimits of these captures: " + "; ".join(sorted(notes)) + "."] if notes else []), "", "| # | Track | Sev. | Fault (worst example) | Places | Where | Picture | Reproduce |", "|---|---|---|---|---|---|---|---|"]
     for n, (k, L2) in enumerate(q[:60], 1):
         d, i, o, job = max(L2, key=lambda r: (r[0].get("crop") is not None, r[0]["severity"])); pic = ""
         if d.get("crop") and n <= 30: pic = f"d_{n:02d}_{d['kind']}.jpg"; Image.open(f"{o}/{d['crop']}").save(f"{PIC}/{pic}", quality=85); pic = f"[{d['kind']}](../../Handoff/renders/lab/{pic})"

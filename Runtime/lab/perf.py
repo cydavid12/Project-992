@@ -25,7 +25,9 @@ def report(p, target):
     th = col(R, "thermal"); q = np.isfinite(th); L.append("\nThermal: " + (", ".join(f"{n} {100 * (th[q] == i).mean():.0f} %" for i, n in enumerate(("nominal", "fair", "serious", "critical"))) if q.any() else "not measured") + ".")
     if span > 600: a, b = F[T < T[0] + 130][-200:], F[T > T[-1] - 120]; L.append(f"Slow-down from heat: median {np.median(a):.1f} ms in minute 2, {np.median(b):.1f} ms at the end.")
     w = np.argsort(-F)[:8]; L += ["", "Worst frames: " + "; ".join(f"{F[i]:.0f} ms at {T[i]:.1f} s" + (f" ({R[i]['event']})" if R[i].get("event") else "") for i in sorted(w)) + "."]
-    good = np.percentile(W, 99) <= lim * 1.05 and (not q.any() or np.nanmax(th) < 2); L.append(f"\n**{'Meets' if good else 'Misses'} {target} fps** (rule: 99 % of frames within {lim * 1.05:.1f} ms, thermal state never serious" + (")." if q.any() else "; thermal state unknown).")); return "\n".join(L)
+    good = np.percentile(W, 99) <= lim * 1.05 and (not q.any() or np.nanmax(th) < 2)
+    if span > 600 and np.isfinite(col(R, "ram_mb")).sum() > 10 and np.polyfit(T / 3600, np.nan_to_num(col(R, "ram_mb"), nan=np.nanmean(col(R, "ram_mb"))), 1)[0] > 200: L.append("\n**Memory grows by more than 200 MB per hour: it will not last as a wallpaper.**")
+    L.append(f"\n**{'Meets' if good else 'Misses'} {target} fps** (rule: 99 % of frames within {lim * 1.05:.1f} ms, thermal state never serious" + (")." if q.any() else "; thermal state unknown).")); return "\n".join(L)
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(); a.add_argument("logs", nargs="+"); a.add_argument("--out"); a.add_argument("--target", type=float, default=30); a = a.parse_args(); t = "# Performance\n\n" + "\n\n".join(report(p, a.target) for p in a.logs) + "\n"; print(t) if not a.out else open(a.out, "w").write(t)

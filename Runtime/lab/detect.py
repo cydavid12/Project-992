@@ -2,7 +2,7 @@
 
     python3 Runtime/lab/detect.py cache/lab/<run>          # writes <run>/defects.json and <run>/crops/*.jpg
 Every check here is proved on the planted faults of selftest/ (python3 Runtime/lab/lab.py selftest)."""
-import json, os, sys
+import json, os, re, sys
 import numpy as np
 np.seterr(invalid="ignore", divide="ignore")
 from PIL import Image, ImageDraw
@@ -11,6 +11,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 UP = np.array([0, 1, 0.])
+JAG = .21            # px; measured: 4x multisampling on textured walls 0.17, one sample per pixel 0.29
 
 
 class Scene:
@@ -44,8 +45,12 @@ class Scene:
                     if np.linalg.det(x[:, :3]) < 0: p, u2 = p[:, ::-1], u2[:, ::-1]
                     P.append(p); U.append(u2); I.append(np.full(len(p), j)); M.append(np.full(len(p), m)); C.append(c2 + comp)
                 comp += k0
+        ag = {}
+        for j, g in enumerate(s.inst):
+            if g.get("agent"): ag[j] = g["agent"]
         cat = lambda a, d: np.concatenate(a) if a else np.zeros(d)
         s.P, s.U, s.I, s.M, s.C = cat(P, (0, 3, 3)), cat(U, (0, 3, 2)), cat(I, 0).astype(int), cat(M, 0).astype(int), cat(C, 0).astype(int)
+        for k, a in enumerate(sorted(set(ag.values()))): s.C[np.isin(s.I, [j for j in ag if ag[j] == a])] = comp + k          # a vehicle is one piece
         n = np.cross(s.P[:, 2] - s.P[:, 0], s.P[:, 1] - s.P[:, 0]); s.area = np.linalg.norm(n, axis=1) / 2; s.N = n / np.maximum(2 * s.area, 1e-12)[:, None]        # the engine's front faces wind clockwise
         s.double = np.array([m.get("cull", 0) == 2 or m.get("alpha", 0) > 0 for m in s.mats] or [False])
         from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
@@ -56,7 +61,7 @@ class Scene:
         """distance (inf = nothing), triangle, barycentric uv"""
         o, d = np.broadcast_arrays(np.asarray(o, float), np.asarray(d, float)); r = s.rt.run((o - s.o).astype(np.float32), d.astype(np.float32), output=True); k = r["primID"]; t = np.where(k >= 0, r["tfar"], np.inf); return t, k, np.stack([r["u"], r["v"]], -1)
 
-    def name(s, i): return s.inst[i]["path"].removeprefix("/root/")
+    def name(s, i): return re.sub(r"@(\w+?)(3D)?@(\d+)", r"\1", s.inst[i]["path"].removeprefix("/root/"))
 
 
 def cam_rays(f, w=640):
@@ -71,15 +76,15 @@ def project(f, p):
 def owner(kind, name=""):
     n = name.lower()
     if any(k in n for k in ("ocean", "water", "sea", "wave", "foam")): return "ocean"
-    if any(k in n for k in ("porsche", "hero", "vehicle", "wheel", "car")): return "vehicle"
+    if any(k in n for k in ("porsche", "hero", "vehicle", "wheel", "hero_car", "car_", "traffic_")): return "vehicle"
     if any(k in n for k in ("traffic", "agent", "director")): return "director"
-    return {"collision": "director", "stuck": "director", "teleport": "director", "crushed": "runtime", "blown": "runtime", "banding": "runtime", "flicker": "runtime", "pop": "runtime", "camera": "runtime", "tone": "runtime"}.get(kind, "worldgen")
+    return {"collision": "director", "stuck": "director", "teleport": "director", "crushed": "runtime", "blown": "runtime", "banding": "runtime", "flicker": "runtime", "pop": "runtime", "jagged": "runtime", "camera": "runtime", "tone": "runtime"}.get(kind, "worldgen")
 
 
 class Report:
-    def __init__(s, run, meta): s.run, s.meta, s.rows = run, meta, []; os.makedirs(run + "/crops", exist_ok=True)
+    def __init__(s, run, meta): s.run, s.meta, s.rows, s.origin, s.numbers = run, meta, [], np.zeros(3), {}; os.makedirs(run + "/crops", exist_ok=True)
     def add(s, shot, kind, text, sev, pos=None, box=None, obj="", img=None, value=None):
-        r = dict(shot=shot, kind=kind, severity=round(float(min(10, sev)), 1), text=text, object=obj, pos=[round(float(v), 2) for v in pos] if pos is not None else None, box=[int(v) for v in box] if box is not None else None, value=value, owner=owner(kind, obj))
+        r = dict(shot=shot, kind=kind, severity=round(float(min(10, sev)), 1), text=text, object=obj, pos=[round(float(v), 2) for v in np.asarray(pos) + s.origin] if pos is not None else None, box=[int(v) for v in box] if box is not None else None, value=value, owner=owner(kind, obj))
         if img is not None:
             a = Image.open(f"{s.run}/{img}").convert("RGB"); f = f"crops/{shot}_{kind}_{len(s.rows):03d}.jpg"
             if box is not None:
@@ -210,7 +215,7 @@ def road(R, sh, S, f, img):
     else: x = np.array(f["camera"]).reshape(3, 4); d = -x[:, 2] * [1, 0, 1]; d /= max(np.linalg.norm(d), 1e-6); c = o + d * np.arange(0, 60, .1)[:, None]; t = np.broadcast_to(d, c.shape)
     side = np.cross(t, UP); side /= np.maximum(np.linalg.norm(side, axis=1), 1e-9)[:, None]; bad = {}
     for u in (-.8, 0, .8):
-        p = c + side * u; y0 = p[:, 1] + (1.0 if path else 0); q = p.copy(); q[:, 1] = y0; tt, kk, _ = S.ray(q, np.broadcast_to(-UP, q.shape)); agent = np.array(["agents" in S.inst[i].get("groups", []) for i in S.I[kk]]) & (kk >= 0) if len(S.I) else np.zeros(len(tt), bool); y = np.where(agent, np.nan, y0 - tt); dy = np.diff(y)
+        p = c + side * u; y0 = p[:, 1] + (1.0 if path else 0); q = p.copy(); q[:, 1] = y0; tt, kk, _ = S.ray(q, np.broadcast_to(-UP, q.shape)); agent = np.array([bool(S.inst[i].get("agent")) for i in S.I[kk]]) & (kk >= 0) if len(S.I) else np.zeros(len(tt), bool); y = np.where(agent, np.nan, y0 - tt); dy = np.diff(y)
         if not path:                                      # stop at the first wall
             e = np.flatnonzero(dy > 1.); y = y[:e[0] + 1] if len(e) else y; dy = np.diff(y)
         base = y[np.isfinite(y)]
@@ -249,12 +254,35 @@ def warp_checks(R, sh, S, F, kind, run):
     return share
 
 
-def picture(R, sh, f, img, H, light):
+def jagged(Y, on=None, n=36):
+    """Fine wobble of long straight slanted edges around their own line, in pixels (median), and how many edges were found. `on`: only where the model itself has an edge, which is exactly straight, so all wobble is the renderer's."""
+    out = []
+    for A, B in ((Y, on), (Y.T, on.T if on is not None else None)):
+        A = np.pad(A, ((0, 0), (8, 8)), "edge"); d = np.diff(A, axis=1); m = np.abs(d); pk = (m[:, 1:-1] > 12) & (m[:, 1:-1] >= m[:, :-2]) & (m[:, 1:-1] >= m[:, 2:])
+        for r in range(0, A.shape[0] - n, 6):
+            x = np.flatnonzero(pk[r, 6:-6]) + 7; x = x[(np.abs(A[r, np.minimum(x + 4, A.shape[1] - 1)] - A[r, x - 3]) > 35)].astype(float)
+            if not len(x): continue
+            sg = np.sign(d[r, x.astype(int)]); pos = np.empty((n, len(x))); ok = np.ones(len(x), bool); pr = x.copy()
+            for q in range(n):                              # centre of the brightness step near the last place, row by row
+                c = np.clip(np.round(pr).astype(int), 5, d.shape[1] - 6); off = np.arange(-4, 5); w = np.maximum(d[r + q][c[:, None] + off] * sg[:, None], 0); t = w.sum(1); new = c + (w * off).sum(1) / np.maximum(t, 1e-6); ok &= (t > 30) & (np.abs(new - pr) < 1.6); pos[q] = new; pr = np.where(ok, new, pr)
+                if B is not None: ok &= B[r + q, np.clip(c - 8, 0, B.shape[1] - 1)]
+            if not ok.any(): continue
+            P = pos[:, ok]; t = np.arange(n) - (n - 1) / 2; P0 = P - P.mean(0); k = (t[:, None] * P0).sum(0) / (t ** 2).sum(); res = P0 - k * t[:, None]; lowp = ndi.uniform_filter1d(res, 9, axis=0)
+            g = (np.abs(k) > .06) & (np.abs(k) < .95) & (lowp.std(0) < .25) & (np.abs(res).max(0) < 1.6); out += (res - lowp)[:, g].std(0).tolist()
+    return (float(np.median(out)), len(out)) if len(out) >= 25 else (0., len(out))
+
+
+def picture(R, sh, f, img, S, light):
     """Exposure and banding."""
     sid = sh["id"]; a = np.asarray(Image.open(f"{R.run}/{img}").convert("RGB"), np.float32); Y = a @ np.array([.2126, .7152, .0722], np.float32); h, w = Y.shape
     white, black = (a.max(-1) >= 252).mean(), (Y <= 5).mean(); lim_w, lim_b = (.06, .03) if light != "night" else (.015, .04)
     if white > lim_w: m = a.max(-1) >= 252; R.add(sid, "blown", f"{100 * white:.1f} % of the picture is burnt out to white", 3 + 20 * (white - lim_w), box=boxof(ndi.find_objects(m.astype(int))[0], 1), img=img, value=float(white))
     if black > lim_b: m = Y <= 5; R.add(sid, "crushed", f"{100 * black:.1f} % of the picture is black without detail", 3 + 12 * (black - lim_b), box=boxof(ndi.find_objects(m.astype(int))[0], 1), img=img, value=float(black))
+    j = cnt = 0
+    if S is not None and len(S.I):
+        o, D = cam_rays(f, w); t, k, _ = S.ray(np.broadcast_to(o, D.shape).reshape(-1, 3), D.reshape(-1, 3)); k = k.reshape(h, w); q = np.where(k >= 0, S.M[k] * 64 + (np.abs(S.N[k]) * [3, 3, 3]).round().astype(int) @ [16, 4, 1], -1); on = np.zeros((h, w), bool); on[:, 1:] |= q[:, 1:] != q[:, :-1]; on[1:] |= q[1:] != q[:-1]; on = ndi.binary_dilation(on, iterations=2)
+        j, cnt = jagged(Y, on); R.numbers[sid] = {"edge_wobble": round(j, 3), "edges": cnt}
+    if j > JAG: R.add(sid, "jagged", f"jagged edges: long straight lines wobble by {j:.2f} px along the model's exactly straight edges (4x multisampling 0.17, no smoothing at all 0.29); {cnt} edges measured", 4 + min(5, 20 * (j - JAG)), img=img, value=float(j))
     # banding: wide steps of constant tone with sharp borders, across a smooth area
     for ax in (0, 1):
         d = np.diff(Y, axis=ax); z = np.abs(d) < .05; run = ndi.uniform_filter1d(z.astype(float), 15, axis=ax) > .86; step = (np.abs(d) >= .6) & (np.abs(d) < 14) & (ndi.uniform_filter1d(z.astype(float), 15, axis=ax) > .8); area = ndi.uniform_filter((run | step).astype(float), 41) > .85; s = area.mean()
@@ -291,12 +319,16 @@ def analyse(run):
     for s in meta["job"]["shots"]:
         sh = next((x for x in meta["shots"] if x["id"] == s["id"]), None)
         if not sh or sh.get("skipped"): continue
-        sh = {**s, **sh}; F = sh["frames"]["still"]; f = F[0]; img = f["file"]; o = np.array(f["camera"]).reshape(3, 4)[:, 3]; S = Scene(run, sh["geometry"], (o, sh.get("radius", 600)))
+        R.origin = np.array(sh.get("origin", [0, 0, 0]), float); sh = {**s, **sh}; F = sh["frames"]["still"]; f = F[0]; img = f["file"]; o = np.array(f["camera"]).reshape(3, 4)[:, 3]; S = Scene(run, sh["geometry"], (o, sh.get("radius", 600)))
         if not len(S.I): R.add(s["id"], "hole", "the scene around this camera is empty: nothing was loaded here", 10, o, img=img); continue
         P, H, I = geometry(R, sh, S, f, img); objects(R, sh, S, f, img)
         if not s.get("no_road"): road(R, sh, S, f, img)
-        warp_checks(R, sh, S, F, "still", run); warp_checks(R, sh, S, sh["frames"].get("drive", []), "drive", run); picture(R, sh, f, img, H, lights[s["id"]]); simulation(R, sh)
-    R.rows.sort(key=lambda r: -r["severity"]); json.dump(R.rows, open(run + "/defects.json", "w"), indent=1); return R.rows
+        warp_checks(R, sh, S, F, "still", run); warp_checks(R, sh, S, sh["frames"].get("drive", []), "drive", run); picture(R, sh, f, img, S, lights[s["id"]]); R.origin = np.zeros(3); simulation(R, sh)
+    # stand-ins announced by the runtime are not faults of anybody
+    for r in R.rows:
+        st = next(((F[0].get("state") or {}).get("standins", []) for x in meta["shots"] if x["id"] == r["shot"] for F in [x["frames"]["still"]]), []); o = r["object"]
+        r["standin"] = bool(("hero_car" in o and "car" in st) or ("traffic_" in o and "traffic cars" in st) or ("ocean" in o and "ocean" in st) or ("agent" in o and "director" in st) or ("world" in st and o and "hero_car" not in o and "traffic_" not in o and "ocean" not in o and "agent" not in o and r["kind"] not in ("flicker", "pop", "shimmer")) or ("world" in st and r["kind"] in ("hole", "roadstep")))
+    R.rows.sort(key=lambda r: -r["severity"]); json.dump(R.rows, open(run + "/defects.json", "w"), indent=1); json.dump(R.numbers, open(run + "/numbers.json", "w")); return R.rows
 
 
 if __name__ == "__main__":

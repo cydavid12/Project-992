@@ -20,8 +20,8 @@ def commit(): return subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", 
 
 def capture(project, run, size="1280x720", out=None, timeout=3000):
     """One Godot process: one place, one condition, one seed, several cameras."""
-    out = out or f"{OUT}/{time.strftime('%m%d-%H%M%S')}_{run['id']}"; os.makedirs(out, exist_ok=True); job = {**run, "out": out, "commit": commit(), "stamp": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}; json.dump(job, open(out + "/job.json", "w"), indent=1)
-    c = [godot(), "--path", os.path.abspath(project), "-s", HERE + "/capture.gd", "--resolution", size, "--fixed-fps", "30", "--audio-driver", "Dummy", "--", "--lab-job=" + out + "/job.json"] + run.get("args", [])
+    out = out or f"{OUT}/{time.strftime('%m%d-%H%M%S')}_{run['id']}"; os.makedirs(out, exist_ok=True); job = {**run, "out": out, "lab_dir": HERE, "commit": commit(), "stamp": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}; json.dump(job, open(out + "/job.json", "w"), indent=1)
+    c = [godot(), "--path", os.path.abspath(project), "-s", HERE + "/capture.gd", "--resolution", size, "--fixed-fps", "30", "--audio-driver", "Dummy", "--", "--lab-job=" + out + "/job.json"] + ([f"--world={run['world']}", f"--time={int(run['hour']):02d}:{int(run['hour'] % 1 * 60):02d}", f"--seed={run['seed']}", "--step=0.0333333", "--no-label"] if "world" in run else []) + run.get("args", [])
     if platform.system() == "Linux": c = ["xvfb-run", "-a", "-s", f"-screen 0 {size}x24"] + c
     t = time.time(); r = subprocess.run(c, capture_output=True, text=True, timeout=timeout); log = r.stdout + r.stderr; open(out + "/log.txt", "w").write(" ".join(c) + "\n" + log); ok = os.path.exists(out + "/run.json"); errs = [l for l in log.splitlines() if "ERROR" in l]
     print(f"{run['id']}: {'captured' if ok else 'FAILED'} in {time.time() - t:.0f} s, {len(errs)} engine errors" + ("" if ok else "\n" + "\n".join(log.splitlines()[-15:]))); return out if ok else None
@@ -40,6 +40,10 @@ def selftest():
     g = np.linspace(60, 90, 1280)[None] + np.linspace(0, 12, 720)[:, None]; rng = np.random.default_rng(0)
     for nm, a in (("bands", np.round(g / 3) * 3), ("smooth", g + rng.normal(0, .6, g.shape))):
         os.makedirs(f"{base}/{nm}", exist_ok=True); Image.fromarray(np.repeat(a[..., None], 3, 2).round().astype(np.uint8)).save(f"{base}/{nm}/a.png"); R = detect.Report(f"{base}/{nm}", {}); detect.picture(R, dict(id=nm), None, "a.png", None, "day"); ok = bool([r for r in R.rows if r["kind"] == "banding"]) == (nm == "bands"); bad += not ok; print("  " + ("right " if ok else "WRONG ") + " banding on " + nm)
+    from PIL import ImageDraw
+    big = Image.new("L", (5120, 2880), 60); dr = ImageDraw.Draw(big); rg = np.random.default_rng(1)
+    for _ in range(40): x, y, t = rg.uniform(0, 5120), rg.uniform(0, 2880), rg.uniform(0, 6.28); dr.line((x, y, x + 3000 * np.cos(t), y + 3000 * np.sin(t)), fill=200, width=60)
+    js = [detect.jagged(np.asarray(big.resize((1280, 720), f), np.float32))[0] for f in (Image.NEAREST, Image.BOX)]; ok = js[0] > detect.JAG > js[1]; bad += not ok; print(f"  {'right ' if ok else 'WRONG '} jagged on lines without ({js[0]:.2f} px) and with smoothing ({js[1]:.2f} px)")
     false = [r for r in D["clean"] if r["kind"] != "repeat"]; bad += len(false); print(f"  {len(false)} false alarms on the clean street (its paving really does repeat; that is not counted)"); [print("    ", r["kind"], r["object"], r["pos"], r["text"]) for r in false]
     print("SELF-TEST", "PASSED" if not bad else f"FAILED ({bad})"); return bad
 

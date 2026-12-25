@@ -191,6 +191,17 @@
    "step": 5,
    "radius": 2500,
    "still": 2
+  },
+  "drive": {
+   "camera": "app",
+   "after": 45
+  },
+  "drive_later": {
+   "camera": "app",
+   "after": 600,
+   "still": 0,
+   "drive": 0,
+   "sim": 0
   }
  },
  "runs": [
@@ -210,7 +221,8 @@
     "roofs"
    ],
    "weather": "clear",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
   },
   {
    "id": "ocean_night",
@@ -226,7 +238,8 @@
     "pavement"
    ],
    "weather": "clear",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
   },
   {
    "id": "ocean_rain",
@@ -240,7 +253,8 @@
     "hotels"
    ],
    "weather": "rain",
-   "wetness": 1
+   "wetness": 1,
+   "world": "miami"
   },
   {
    "id": "ocean_sunrise",
@@ -254,7 +268,8 @@
     "ocean_drive"
    ],
    "weather": "clear",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
   },
   {
    "id": "bay_day",
@@ -272,7 +287,8 @@
     "over_bay"
    ],
    "weather": "clear",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
   },
   {
    "id": "bay_highway",
@@ -286,7 +302,8 @@
     "asphalt"
    ],
    "weather": "clear",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
   },
   {
    "id": "bay_sunset",
@@ -299,7 +316,8 @@
     "skyline"
    ],
    "weather": "clear",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
   },
   {
    "id": "bay_fog",
@@ -313,7 +331,64 @@
     "skyline"
    ],
    "weather": "fog",
-   "wetness": 0
+   "wetness": 0,
+   "world": "miami"
+  },
+  {
+   "id": "app_day",
+   "slug": "miami",
+   "condition": "the app's own drive, day",
+   "hour": 13,
+   "light": "day",
+   "refs": "highway",
+   "shots": [
+    "drive"
+   ],
+   "weather": "clear",
+   "wetness": 0,
+   "world": "miami"
+  },
+  {
+   "id": "app_night",
+   "slug": "miami",
+   "condition": "the app's own drive, night",
+   "hour": 21.5,
+   "light": "night",
+   "refs": "downtown_night",
+   "shots": [
+    "drive"
+   ],
+   "weather": "clear",
+   "wetness": 0,
+   "world": "miami"
+  },
+  {
+   "id": "app_sunrise",
+   "slug": "miami",
+   "condition": "the app's own drive, sunrise",
+   "hour": 7.3,
+   "light": "golden",
+   "refs": "low_sun",
+   "shots": [
+    "drive"
+   ],
+   "weather": "clear",
+   "wetness": 0,
+   "world": "miami"
+  },
+  {
+   "id": "app_sunset",
+   "slug": "miami",
+   "condition": "the app's own drive, sunset",
+   "hour": 17.4,
+   "light": "golden",
+   "refs": "low_sun",
+   "shots": [
+    "drive"
+   ],
+   "weather": "clear",
+   "wetness": 0,
+   "world": "miami"
   }
  ],
  "not_yet": [

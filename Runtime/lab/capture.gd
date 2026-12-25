@@ -17,6 +17,12 @@ func _initialize() -> void:
 	if job.is_empty(): printerr("LAB no job"); quit(2); return
 	out = job.out; _run()
 
+## Logic only, nothing drawn: warm-up and traffic logs do not need pictures. The last frames before a picture are always drawn.
+func blind(n: int) -> void:
+	RenderingServer.render_loop_enabled = false
+	for i in n: await process_frame
+	RenderingServer.render_loop_enabled = true
+
 func say(s: String) -> void: print("LAB ", s)
 
 func _run() -> void:
@@ -31,6 +37,8 @@ func _run() -> void:
 	await process_frame
 	if hook == null:
 		for n in get_nodes_in_group("lab"): hook = n
+	var p992: GDScript = load(job.lab_dir + "/p992.gd")
+	if hook == null and p992.fits(main): hook = p992.new(); hook.main = main; root.add_child(hook)
 	if hook and hook.has_method("lab_setup"): await hook.lab_setup(job)
 	else: notes.append("no lab_setup hook: place, condition and seed could not be requested")
 	var t0 := Time.get_ticks_msec(); var limit: float = job.get("ready_timeout", 600)
@@ -39,7 +47,7 @@ func _run() -> void:
 			await process_frame
 			if (Time.get_ticks_msec() - t0) / 1000.0 > limit: notes.append("lab_ready stayed false for %d s" % limit); break
 	else: notes.append("no lab_ready hook: waited a fixed number of frames")
-	for i in int(job.get("warmup", 30)): await process_frame
+	await blind(int(job.get("warmup", 30)))
 	say("ready after %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	meshes_file = FileAccess.open(out + "/meshes.bin", FileAccess.WRITE)
 	var shots := []
@@ -61,7 +69,7 @@ func vec(a) -> Vector3: return Vector3(a[0], a[1], a[2])
 func ground_y(x: float, z: float, top := 4000.0) -> float:
 	var best := -INF
 	for mi in visuals(root):
-		if not mi is MeshInstance3D or mi.mesh == null or mi.is_in_group("agents"): continue
+		if not mi is MeshInstance3D or mi.mesh == null or agent_of(mi) != "": continue
 		var bb: AABB = mi.global_transform * mi.mesh.get_aabb()
 		if x < bb.position.x or x > bb.end.x or z < bb.position.z or z > bb.end.z or bb.end.y < best or bb.position.y > top: continue
 		var tm: TriangleMesh = tri_cache.get(mi.mesh)
@@ -77,9 +85,16 @@ func visuals(n: Node, acc := []) -> Array:
 	for c in n.get_children(): visuals(c, acc)
 	return acc
 
+func main_camera() -> void:
+	if hook.main.get("cam") is Camera3D: hook.main.cam.make_current()
+
 func place_camera(s: Dictionary) -> void:
 	var fov: float = s.get("fov", 58.0)                      # horizontal, as in the offline scenes
+	var app: bool = hook != null and hook.has_method("go")
 	if s.get("camera", "") == "app":
+		if app:
+			hook.follow(); main_camera()
+			await blind(int(s.get("after", 30)))                 # so many frames of the app's own drive
 		var a := root.get_camera_3d()
 		if a == null: notes.append(s.id + ": the app has no current camera"); own_camera(); return
 		if a != cam:
@@ -94,7 +109,9 @@ func place_camera(s: Dictionary) -> void:
 			var x: Transform3D = hook.lab_route(float(s.route)); p = x * Vector3(s.get("side", 0.0), s.get("height", 1.4), s.get("back", 0.0)); d = (x.basis * Vector3(sin(deg_to_rad(s.get("turn", 0.0))), 0, -cos(deg_to_rad(s.get("turn", 0.0))))).normalized()
 		else: notes.append(s.id + ": needs lab_route, not offered; shot skipped"); s["skip"] = true; return
 	else:
-		p = vec(s.pos); var yaw := deg_to_rad(s.get("heading", 0.0)); d = Vector3(sin(yaw), 0, -cos(yaw))        # heading clockwise from north = -Z
+		p = vec(s.pos)
+		if app: hook.go(p.x, p.z); await process_frame; p -= vec(hook.lab_origin())
+		var yaw := deg_to_rad(s.get("heading", 0.0)); d = Vector3(sin(yaw), 0, -cos(yaw))        # heading clockwise from north = -Z
 	if s.get("above_ground", false):
 		var g := ground_y(p.x, p.z, p.y + 2000)
 		if g == -INF: notes.append(s.id + ": no ground under the camera"); s["no_ground"] = true
@@ -112,7 +129,7 @@ func snap(file: String) -> Dictionary:
 func freeze(on: bool) -> void: paused = on; Engine.time_scale = 0.0 if on else 1.0
 
 func shot(s: Dictionary) -> Dictionary:
-	place_camera(s); var r := {"id": s.id, "frames": {}}
+	await place_camera(s); var r := {"id": s.id, "frames": {}}
 	if s.get("skip", false): r["skipped"] = true; return r
 	for i in int(s.get("settle", 12)): await process_frame                     # streaming, exposure and temporal effects settle on the new view
 	if hook and hook.has_method("lab_ready"):
@@ -123,17 +140,26 @@ func shot(s: Dictionary) -> Dictionary:
 		for i in 21: var q: Vector3 = hook.lab_route(float(s.route) + 3.0 * i).origin; line.append([q.x, q.y, q.z])
 		r["path"] = line
 	if s.has("exposure_wait"): await create_timer(s.exposure_wait).timeout
-	freeze(true); await process_frame; await process_frame
+	if s.get("camera", "") == "app": await place_camera({"id": s.id, "camera": "app", "after": 0})
+	freeze(true)
+	for i in int(s.get("still_settle", 12)): await process_frame               # the upscaler builds its history up again after the change of camera
+	r["origin"] = hook.lab_origin() if hook and hook.has_method("lab_origin") else [0, 0, 0]
+	if hook and hook.has_method("tag"): hook.tag()
 	r["geometry"] = dump_geometry(s)
 	r.frames["still"] = [await snap(s.id + "_still0.png")]
 	for i in range(1, int(s.get("still", 0))): await process_frame; r.frames.still.append(await snap("%s_still%d.png" % [s.id, i]))
 	var base := cam.global_transform; r.frames["drive"] = []
 	for i in int(s.get("drive", 0)):
-		cam.global_transform = base.translated_local(Vector3(0, 0, -float(s.get("step", .5)) * i)); cam.global_position.y = base.origin.y; await process_frame; r.frames.drive.append(await snap("%s_drive%02d.png" % [s.id, i]))
+		cam.global_transform = base.translated_local(Vector3(0, 0, -float(s.get("step", .5)) * i)); cam.global_position.y = base.origin.y
+		if hook and hook.has_method("lab_frozen_step"): hook.lab_frozen_step(cam)
+		await process_frame; r.frames.drive.append(await snap("%s_drive%02d.png" % [s.id, i]))
 	cam.global_transform = base; freeze(false); r["sim"] = []
+	if s.get("camera", "") == "app" and hook and hook.has_method("go"): main_camera()
+	RenderingServer.render_loop_enabled = false
 	for i in int(s.get("sim", 0)):
 		await process_frame
 		if hook and hook.has_method("lab_state"): r.sim.append(hook.lab_state())
+	RenderingServer.render_loop_enabled = true
 	say("shot " + s.id); return r
 
 func tex_info(t: Texture2D) -> Dictionary: return {} if t == null else {"path": t.resource_path, "w": t.get_width(), "h": t.get_height()}
@@ -165,6 +191,12 @@ func mesh_id(m: Mesh) -> int:
 		surf.append(e)
 	mesh_index.append({"id": mesh_index.size(), "name": m.resource_name, "path": m.resource_path, "surfaces": surf}); mesh_ids[m] = mesh_index.size() - 1; return mesh_index.size() - 1
 
+func agent_of(n: Node) -> String:
+	while n and n != root:
+		if n.is_in_group("agents"): return str(n.name)
+		n = n.get_parent()
+	return ""
+
 func dump_geometry(s: Dictionary) -> String:
 	var radius: float = s.get("radius", 600.0); var c := cam.global_position; var inst := []
 	for n in visuals(root):
@@ -182,5 +214,5 @@ func dump_geometry(s: Dictionary) -> String:
 				if tt.origin.distance_to(c) < radius: x.append(xf(tt))
 		var ms := []
 		for i in m.get_surface_count(): ms.append(mat_info(n.get_active_material(i) if n is MeshInstance3D else (n.material_override if n.material_override else m.surface_get_material(i))))
-		inst.append({"path": str(n.get_path()), "groups": n.get_groups().map(func(g): return str(g)), "mesh": mesh_id(m), "xf": x, "mats": ms, "shown": shown, "range": [n.visibility_range_begin, n.visibility_range_end], "layers": n.layers})
+		inst.append({"path": str(n.get_path()), "agent": agent_of(n), "mesh": mesh_id(m), "xf": x, "mats": ms, "shown": shown, "range": [n.visibility_range_begin, n.visibility_range_end], "layers": n.layers})
 	write_json(s.id + "_geometry.json", inst); return s.id + "_geometry.json"
