@@ -658,6 +658,9121 @@
    "licence": "kartverket",
    "sha256": "79a5dc959073bd0f50aa17cf3f1237d828dd28869939375140caf8539a72adc8",
    "bytes": 7343215
+  },
+  "usgs_x57y286": {
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/FL_MiamiDade_D23/TIFF/USGS_1M_17_x57y286_FL_MiamiDade_D23.tif",
+   "as": "usgs_x57y286.tif",
+   "licence": "usgs"
+  },
+  "usgs_x57y285": {
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/FL_MiamiDade_D23/TIFF/USGS_1M_17_x57y285_FL_MiamiDade_D23.tif",
+   "as": "usgs_x57y285.tif",
+   "licence": "usgs"
+  },
+  "usgs_x58y285": {
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/FL_MiamiDade_D23/TIFF/USGS_1M_17_x58y285_FL_MiamiDade_D23.tif",
+   "as": "usgs_x58y285.tif",
+   "licence": "usgs"
+  }
+ },
+ "tours": {
+  "dubai": {
+   "average_speed_factor": 0.8,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Marina towers to Mall of the Emirates",
+     "priority": 2,
+     "km": 6.16,
+     "minutes": 4.6,
+     "direction": "north-east",
+     "streets": [
+      "Sheikh Zayed Road (north)"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.0849831,
+      55.1531239
+     ],
+     "via": [
+      [
+       25.0868828,
+       55.1553623
+      ],
+      [
+       25.0905692,
+       55.1596624
+      ],
+      [
+       25.0928292,
+       55.162324
+      ],
+      [
+       25.0947285,
+       55.1645492
+      ],
+      [
+       25.0975816,
+       55.1678467
+      ],
+      [
+       25.0992369,
+       55.169821
+      ],
+      [
+       25.1018269,
+       55.1729046
+      ],
+      [
+       25.1047647,
+       55.1763196
+      ],
+      [
+       25.106849,
+       55.1791133
+      ],
+      [
+       25.1106883,
+       55.1845676
+      ],
+      [
+       25.1130729,
+       55.1879426
+      ],
+      [
+       25.1147059,
+       55.1902927
+      ],
+      [
+       25.1162963,
+       55.19262
+      ],
+      [
+       25.1187585,
+       55.1961515
+      ]
+     ],
+     "end": [
+      25.1211054,
+      55.199487
+     ],
+     "seen": [
+      {
+       "name": "Al Fardan Exchange",
+       "side": "R",
+       "at_m": 670
+      },
+      {
+       "name": "Dubai Internet City",
+       "side": "R",
+       "at_m": 2830
+      },
+      {
+       "name": "Novotel Al Barsha",
+       "side": "R",
+       "at_m": 4710
+      },
+      {
+       "name": "InsuranceMarket",
+       "side": "R",
+       "at_m": 5050
+      },
+      {
+       "name": "Skylark Hotel Apartments",
+       "side": "R",
+       "at_m": 5090
+      },
+      {
+       "name": "Holiday Inn Dubai - Al Barsha",
+       "side": "R",
+       "at_m": 5390
+      },
+      {
+       "name": "The View Al Barsha Hotel Apartments",
+       "side": "R",
+       "at_m": 5440
+      }
+     ]
+    },
+    {
+     "chapter": 2,
+     "title": "Al Quoz to Safa (1 of 2)",
+     "priority": 3,
+     "km": 4.64,
+     "minutes": 3.5,
+     "direction": "north-east",
+     "streets": [
+      "Sheikh Zayed Road (North)"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1211054,
+      55.199487
+     ],
+     "via": [
+      [
+       25.1236211,
+       55.203052
+      ],
+      [
+       25.1267023,
+       55.2074218
+      ],
+      [
+       25.1281405,
+       55.2094857
+      ],
+      [
+       25.1298206,
+       55.2114279
+      ],
+      [
+       25.1318413,
+       55.2131736
+      ],
+      [
+       25.137805,
+       55.2169996
+      ],
+      [
+       25.1412953,
+       55.2191613
+      ],
+      [
+       25.1445643,
+       55.2211853
+      ],
+      [
+       25.1494158,
+       55.2242179
+      ]
+     ],
+     "end": [
+      25.1538176,
+      55.2269626
+     ],
+     "seen": [
+      {
+       "name": "Mall of the Emirates",
+       "side": "R",
+       "at_m": 80
+      },
+      {
+       "name": "Equiti",
+       "side": "R",
+       "at_m": 1050
+      },
+      {
+       "name": "Metropolitan Hotel Dubai",
+       "side": "L",
+       "at_m": 1920
+      }
+     ]
+    },
+    {
+     "chapter": 3,
+     "title": "Al Quoz to Safa (2 of 2)",
+     "priority": 3,
+     "km": 4.07,
+     "minutes": 3.1,
+     "direction": "north-east",
+     "streets": [
+      "Sheikh Zayed Road (North)",
+      "Sheikh Zayed Road (north)"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1538176,
+      55.2269626
+     ],
+     "via": [
+      [
+       25.1568165,
+       55.2288508
+      ],
+      [
+       25.1598562,
+       55.231044
+      ],
+      [
+       25.1625806,
+       55.2334797
+      ],
+      [
+       25.1678892,
+       55.2383307
+      ],
+      [
+       25.1698537,
+       55.2401552
+      ],
+      [
+       25.1722096,
+       55.2423383
+      ],
+      [
+       25.1764613,
+       55.2462622
+      ],
+      [
+       25.1800493,
+       55.2495371
+      ]
+     ],
+     "end": [
+      25.1826114,
+      55.2519249
+     ],
+     "seen": [
+      {
+       "name": "Garmin",
+       "side": "R",
+       "at_m": 250
+      }
+     ]
+    },
+    {
+     "chapter": 4,
+     "title": "Business Bay with the Burj Khalifa",
+     "priority": 1,
+     "km": 3.65,
+     "minutes": 4.8,
+     "direction": "north-east",
+     "streets": [
+      "Sheikh Zayed Road (north)",
+      "Al Khaleej Al Tejari 1 Street",
+      "Marasi Drive",
+      "AL Alam Street",
+      "Sheikh Mohammed bin Rashid Boulevard"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1826114,
+      55.2519249
+     ],
+     "via": [
+      [
+       25.1862854,
+       55.2553605
+      ],
+      [
+       25.1886446,
+       55.2575272
+      ],
+      [
+       25.1902586,
+       55.2593001
+      ],
+      [
+       25.1889795,
+       55.2614019
+      ],
+      [
+       25.187395,
+       55.2634914
+      ],
+      [
+       25.1866981,
+       55.2654152
+      ],
+      [
+       25.1879938,
+       55.2674345
+      ],
+      [
+       25.1881202,
+       55.2700311
+      ],
+      [
+       25.1880932,
+       55.2720932
+      ],
+      [
+       25.1898265,
+       55.2736443
+      ],
+      [
+       25.1907626,
+       55.2756157
+      ],
+      [
+       25.1918702,
+       55.2777631
+      ]
+     ],
+     "end": [
+      25.192923,
+      55.2791231
+     ],
+     "seen": [
+      {
+       "name": "V Hotel Dubai, Curio Collection by Hilton",
+       "side": "R",
+       "at_m": 320
+      },
+      {
+       "name": "Hilton Dubai Al Habtoor City",
+       "side": "R",
+       "at_m": 360
+      },
+      {
+       "name": "Vision Tower",
+       "side": "L",
+       "at_m": 1620
+      },
+      {
+       "name": "DAMAC Maison Cour Jardin",
+       "side": "R",
+       "at_m": 2100
+      },
+      {
+       "name": "Prime Tower",
+       "side": "L",
+       "at_m": 2530
+      },
+      {
+       "name": "Hotel Boulevard, Autograph Collection",
+       "side": "R",
+       "at_m": 2920
+      },
+      {
+       "name": "The Heritage Hotel, Autograph Collection",
+       "side": "R",
+       "at_m": 3250
+      }
+     ]
+    },
+    {
+     "chapter": 5,
+     "title": "Downtown boulevard round the Burj Khalifa",
+     "priority": 1,
+     "km": 1.14,
+     "minutes": 2.1,
+     "direction": "west",
+     "streets": [
+      "Sheikh Mohammed bin Rashid Boulevard"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.192923,
+      55.2791231
+     ],
+     "via": [
+      [
+       25.1930588,
+       55.2789881
+      ],
+      [
+       25.1915322,
+       55.2769939
+      ],
+      [
+       25.1908326,
+       55.2745508
+      ],
+      [
+       25.1913823,
+       55.2721556
+      ]
+     ],
+     "end": [
+      25.1918209,
+      55.2714479
+     ],
+     "seen": [
+      {
+       "name": "The Address - Downtown Dubai",
+       "side": "R",
+       "at_m": 20
+      },
+      {
+       "name": "The Heritage Hotel, Autograph Collection",
+       "side": "L",
+       "at_m": 260
+      },
+      {
+       "name": "Hotel Boulevard, Autograph Collection",
+       "side": "L",
+       "at_m": 550
+      }
+     ]
+    },
+    {
+     "chapter": 6,
+     "title": "Back to Sheikh Zayed Road",
+     "priority": 2,
+     "km": 2.79,
+     "minutes": 4.2,
+     "direction": "north",
+     "streets": [
+      "Sheikh Mohammed bin Rashid Boulevard",
+      "Financial Center Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1918209,
+      55.2714479
+     ],
+     "via": [
+      [
+       25.1936961,
+       55.2700868
+      ],
+      [
+       25.1959964,
+       55.270001
+      ],
+      [
+       25.1980563,
+       55.2713545
+      ],
+      [
+       25.1991037,
+       55.2737242
+      ],
+      [
+       25.1996668,
+       55.2763511
+      ],
+      [
+       25.2014628,
+       55.2772658
+      ],
+      [
+       25.2026981,
+       55.2749031
+      ],
+      [
+       25.204244,
+       55.2729228
+      ],
+      [
+       25.206262,
+       55.2721701
+      ],
+      [
+       25.2084354,
+       55.273584
+      ]
+     ],
+     "end": [
+      25.2094914,
+      55.2741322
+     ],
+     "seen": [
+      {
+       "name": "Kempinski - Central Avenue",
+       "side": "R",
+       "at_m": 1350
+      },
+      {
+       "name": "Kempinski The Boulevard Dubai",
+       "side": "L",
+       "at_m": 1420
+      },
+      {
+       "name": "Dusit Thani",
+       "side": "R",
+       "at_m": 2330
+      },
+      {
+       "name": "Shangri La",
+       "side": "L",
+       "at_m": 2460
+      },
+      {
+       "name": "Aspin Tower",
+       "side": "L",
+       "at_m": 2600
+      }
+     ]
+    },
+    {
+     "chapter": 7,
+     "title": "Financial centre and Museum of the Future",
+     "priority": 1,
+     "km": 2.32,
+     "minutes": 2.0,
+     "direction": "north-east",
+     "streets": [
+      "Sheikh Zayed Road (north)"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2094914,
+      55.2741322
+     ],
+     "via": [
+      [
+       25.2124402,
+       55.2761819
+      ],
+      [
+       25.216115,
+       55.2786594
+      ],
+      [
+       25.2184176,
+       55.2802328
+      ],
+      [
+       25.2208279,
+       55.2818635
+      ],
+      [
+       25.2247343,
+       55.2845751
+      ],
+      [
+       25.2267773,
+       55.286242
+      ]
+     ],
+     "end": [
+      25.2270045,
+      55.2865753
+     ],
+     "seen": [
+      {
+       "name": "Financial Centre",
+       "side": "R",
+       "at_m": 200
+      },
+      {
+       "name": "21st Century Tower",
+       "side": "R",
+       "at_m": 230
+      },
+      {
+       "name": "Al Attar Business Tower",
+       "side": "R",
+       "at_m": 630
+      },
+      {
+       "name": "Capricorn Tower",
+       "side": "R",
+       "at_m": 900
+      },
+      {
+       "name": "The Tower",
+       "side": "R",
+       "at_m": 990
+      },
+      {
+       "name": "Emirates Towers",
+       "side": "R",
+       "at_m": 1030
+      },
+      {
+       "name": "World Trade Centre",
+       "side": "R",
+       "at_m": 2030
+      }
+     ]
+    },
+    {
+     "chapter": 8,
+     "title": "Zabeel and Karama to the old town (1 of 2)",
+     "priority": 3,
+     "km": 2.29,
+     "minutes": 3.0,
+     "direction": "north-east",
+     "streets": [
+      "Sheikh Khalifa Bin Zayed Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2270045,
+      55.2865753
+     ],
+     "via": [
+      [
+       25.2284999,
+       55.2879177
+      ],
+      [
+       25.2299266,
+       55.2895583
+      ],
+      [
+       25.2319963,
+       55.2911184
+      ],
+      [
+       25.2341004,
+       55.2922201
+      ],
+      [
+       25.2364913,
+       55.2935623
+      ],
+      [
+       25.2388291,
+       55.2948723
+      ],
+      [
+       25.2409046,
+       55.2960635
+      ],
+      [
+       25.2431127,
+       55.2975017
+      ]
+     ],
+     "end": [
+      25.2437172,
+      55.2978863
+     ],
+     "seen": [
+      {
+       "name": "max",
+       "side": "R",
+       "at_m": 930
+      },
+      {
+       "name": "Fortune Karama",
+       "side": "R",
+       "at_m": 2070
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Zabeel and Karama to the old town (2 of 2)",
+     "priority": 3,
+     "km": 2.43,
+     "minutes": 2.9,
+     "direction": "north",
+     "streets": [
+      "Sheikh Khalifa Bin Zayed Street",
+      "Khalid Bin Waleed Road",
+      "Sabah Al Ahmed Al Jaber Al Sabah Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2437172,
+      55.2978863
+     ],
+     "via": [
+      [
+       25.2457657,
+       55.2990784
+      ],
+      [
+       25.2484933,
+       55.300712
+      ],
+      [
+       25.2506163,
+       55.3019218
+      ],
+      [
+       25.2533664,
+       55.303674
+      ],
+      [
+       25.2551538,
+       55.3038083
+      ],
+      [
+       25.2565273,
+       55.3011044
+      ],
+      [
+       25.2578722,
+       55.2984811
+      ],
+      [
+       25.2601299,
+       55.2989526
+      ]
+     ],
+     "end": [
+      25.260246,
+      55.2990349
+     ],
+     "seen": [
+      {
+       "name": "ADCB",
+       "side": "L",
+       "at_m": 90
+      },
+      {
+       "name": "Park Regis Kris Kin Hotel Dubai",
+       "side": "R",
+       "at_m": 700
+      },
+      {
+       "name": "City Seasons Towers Hotel",
+       "side": "L",
+       "at_m": 1110
+      },
+      {
+       "name": "The Regent Palace Hotel",
+       "side": "R",
+       "at_m": 1220
+      },
+      {
+       "name": "Bur Juman",
+       "side": "R",
+       "at_m": 1330
+      },
+      {
+       "name": "BurJuman",
+       "side": "R",
+       "at_m": 1400
+      },
+      {
+       "name": "Four Points By Sheraton Bur Dubai",
+       "side": "R",
+       "at_m": 1920
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Al Fahidi and Bur Dubai (1 of 2)",
+     "priority": 2,
+     "km": 2.47,
+     "minutes": 4.1,
+     "direction": "north-west",
+     "streets": [
+      "Sabah Al Ahmed Al Jaber Al Sabah Street",
+      "Ali bin Abi Talib Street",
+      "3a Street",
+      "Al Nahda (26th) Street",
+      "Al Khaleej Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.260246,
+      55.2990349
+     ],
+     "via": [
+      [
+       25.2622799,
+       55.3003322
+      ],
+      [
+       25.2630681,
+       55.2992492
+      ],
+      [
+       25.2629654,
+       55.2968813
+      ],
+      [
+       25.2638892,
+       55.295569
+      ],
+      [
+       25.2641003,
+       55.2935601
+      ],
+      [
+       25.2643657,
+       55.2913088
+      ],
+      [
+       25.2642507,
+       55.2889421
+      ],
+      [
+       25.2658928,
+       55.2874588
+      ],
+      [
+       25.2682153,
+       55.2887217
+      ]
+     ],
+     "end": [
+      25.2689152,
+      55.2895023
+     ],
+     "seen": [
+      {
+       "name": "Coffee Museum",
+       "side": "R",
+       "at_m": 380
+      },
+      {
+       "name": "Arabian Courtyard Hotel & Spa",
+       "side": "L",
+       "at_m": 580
+      },
+      {
+       "name": "Al Fahidi Fort",
+       "side": "R",
+       "at_m": 600
+      },
+      {
+       "name": "Dubai Grand Mosque",
+       "side": "R",
+       "at_m": 750
+      },
+      {
+       "name": "Dubai Textile Souk",
+       "side": "R",
+       "at_m": 770
+      },
+      {
+       "name": "Ali ibn Abi Talib Iranian Mosque",
+       "side": "R",
+       "at_m": 890
+      },
+      {
+       "name": "Al Ghubaiba",
+       "side": "R",
+       "at_m": 1540
+      }
+     ]
+    },
+    {
+     "chapter": 11,
+     "title": "Al Fahidi and Bur Dubai (2 of 2)",
+     "priority": 2,
+     "km": 3.2,
+     "minutes": 4.0,
+     "direction": "east",
+     "streets": [
+      "Al Khaleej Street",
+      "Al Shindagha Tunnel",
+      "Al Mussalla Road",
+      "Al Maktoum Street"
+     ],
+     "tunnel_m": 606,
+     "timed_rules": [],
+     "start": [
+      25.2689152,
+      55.2895023
+     ],
+     "via": [
+      [
+       25.270923,
+       55.2909186
+      ],
+      [
+       25.2736068,
+       55.2976241
+      ],
+      [
+       25.274538,
+       55.3001062
+      ],
+      [
+       25.275501,
+       55.302554
+      ],
+      [
+       25.2765384,
+       55.3048105
+      ],
+      [
+       25.2746196,
+       55.3060548
+      ],
+      [
+       25.2724143,
+       55.3070481
+      ],
+      [
+       25.2701554,
+       55.3075455
+      ],
+      [
+       25.2679491,
+       55.308077
+      ],
+      [
+       25.266363,
+       55.3098394
+      ]
+     ],
+     "end": [
+      25.265593,
+      55.3093085
+     ],
+     "seen": [
+      {
+       "name": "Sheikh Obaid bin Thani House",
+       "side": "R",
+       "at_m": 20
+      },
+      {
+       "name": "Gold Souq",
+       "side": "L",
+       "at_m": 1490
+      },
+      {
+       "name": "Aparthotel Adagio Dubai Deira",
+       "side": "L",
+       "at_m": 1700
+      },
+      {
+       "name": "Al Rabia Hotel",
+       "side": "L",
+       "at_m": 2010
+      },
+      {
+       "name": "Al Zarooni Mosque",
+       "side": "R",
+       "at_m": 2160
+      },
+      {
+       "name": "Baniyas Square",
+       "side": "R",
+       "at_m": 2670
+      },
+      {
+       "name": "Carlton Tower Hotel",
+       "side": "R",
+       "at_m": 2810
+      }
+     ]
+    },
+    {
+     "chapter": 12,
+     "title": "Deira creek front",
+     "priority": 1,
+     "km": 1.0,
+     "minutes": 1.3,
+     "direction": "west",
+     "streets": [
+      "Baniyas Road"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.265593,
+      55.3093085
+     ],
+     "via": [
+      [
+       25.2669958,
+       55.3071493
+      ],
+      [
+       25.2676418,
+       55.3046577
+      ],
+      [
+       25.2675951,
+       55.3016124
+      ]
+     ],
+     "end": [
+      25.2675569,
+      55.2999867
+     ],
+     "seen": [
+      {
+       "name": "Carlton Tower Hotel",
+       "side": "R",
+       "at_m": 290
+      },
+      {
+       "name": "Riviera Hotel",
+       "side": "R",
+       "at_m": 330
+      },
+      {
+       "name": "Best Western Plus Pearl Creek Hotel",
+       "side": "R",
+       "at_m": 520
+      }
+     ]
+    },
+    {
+     "chapter": 13,
+     "title": "Shindagha crossing (1 of 3)",
+     "priority": 2,
+     "km": 2.77,
+     "minutes": 3.8,
+     "direction": "north",
+     "streets": [
+      "Baniyas Road",
+      "Al Sabkha Road",
+      "Al Khaleej Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2675569,
+      55.2999867
+     ],
+     "via": [
+      [
+       25.2674481,
+       55.2986789
+      ],
+      [
+       25.2675088,
+       55.3013563
+      ],
+      [
+       25.2680585,
+       55.3033945
+      ],
+      [
+       25.2702314,
+       55.3028124
+      ],
+      [
+       25.2724751,
+       55.3022534
+      ],
+      [
+       25.2747707,
+       55.3017669
+      ],
+      [
+       25.2762317,
+       55.303909
+      ],
+      [
+       25.2764033,
+       55.303778
+      ],
+      [
+       25.275205,
+       55.3015758
+      ]
+     ],
+     "end": [
+      25.2738324,
+      55.2979193
+     ],
+     "seen": [
+      {
+       "name": "Dubai Municipality Museum",
+       "side": "R",
+       "at_m": 130
+      },
+      {
+       "name": "Aparthotel Adagio Dubai Deira",
+       "side": "R",
+       "at_m": 1680
+      },
+      {
+       "name": "Gold Souq",
+       "side": "R",
+       "at_m": 1870
+      }
+     ]
+    },
+    {
+     "chapter": 14,
+     "title": "Shindagha crossing (2 of 3)",
+     "priority": 2,
+     "km": 2.68,
+     "minutes": 3.7,
+     "direction": "south-west",
+     "streets": [
+      "Al Shindagha Tunnel",
+      "Al Khaleej Street"
+     ],
+     "tunnel_m": 599,
+     "timed_rules": [],
+     "start": [
+      25.2738324,
+      55.2979193
+     ],
+     "via": [
+      [
+       25.2717687,
+       55.2924176
+      ],
+      [
+       25.2706773,
+       55.290138
+      ],
+      [
+       25.2690868,
+       55.2883279
+      ],
+      [
+       25.2670217,
+       55.2870109
+      ],
+      [
+       25.264904,
+       55.2859381
+      ],
+      [
+       25.2629503,
+       55.2846583
+      ],
+      [
+       25.2607869,
+       55.2839503
+      ],
+      [
+       25.2586181,
+       55.2842786
+      ]
+     ],
+     "end": [
+      25.2562282,
+      55.2843372
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 15,
+     "title": "Shindagha crossing (3 of 3)",
+     "priority": 2,
+     "km": 3.3,
+     "minutes": 3.7,
+     "direction": "south-west",
+     "streets": [
+      "Al Mina Street",
+      "Jumeira Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2562282,
+      55.2843372
+     ],
+     "via": [
+      [
+       25.2542684,
+       55.2830055
+      ],
+      [
+       25.2522419,
+       55.2814488
+      ],
+      [
+       25.2503909,
+       55.2800336
+      ],
+      [
+       25.2508119,
+       55.2779031
+      ],
+      [
+       25.2493707,
+       55.2759362
+      ],
+      [
+       25.2467888,
+       55.2740319
+      ],
+      [
+       25.2445958,
+       55.2725043
+      ],
+      [
+       25.2426203,
+       55.2710456
+      ],
+      [
+       25.2406914,
+       55.2696738
+      ],
+      [
+       25.2382353,
+       55.2679321
+      ],
+      [
+       25.2357067,
+       55.2661272
+      ]
+     ],
+     "end": [
+      25.2342842,
+      55.2651083
+     ],
+     "seen": [
+      {
+       "name": "Seaview Hotel, Dubai",
+       "side": "L",
+       "at_m": 50
+      },
+      {
+       "name": "Etihad Museum",
+       "side": "R",
+       "at_m": 2350
+      }
+     ]
+    },
+    {
+     "chapter": 16,
+     "title": "Jumeira Street, villas and mosque (1 of 2)",
+     "priority": 2,
+     "km": 2.67,
+     "minutes": 2.9,
+     "direction": "south-west",
+     "streets": [
+      "Jumeira Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2342842,
+      55.2651083
+     ],
+     "via": [
+      [
+       25.232362,
+       55.2636187
+      ],
+      [
+       25.2303306,
+       55.2621237
+      ],
+      [
+       25.2284249,
+       55.2606409
+      ],
+      [
+       25.2262398,
+       55.2589968
+      ],
+      [
+       25.2241477,
+       55.2574007
+      ],
+      [
+       25.222008,
+       55.2557406
+      ],
+      [
+       25.2200996,
+       55.2542795
+      ],
+      [
+       25.2174406,
+       55.2522344
+      ],
+      [
+       25.2155871,
+       55.2507943
+      ]
+     ],
+     "end": [
+      25.2144974,
+      55.2499604
+     ],
+     "seen": [
+      {
+       "name": "Mercato Shopping Mall",
+       "side": "L",
+       "at_m": 2330
+      },
+      {
+       "name": "Mandarin Oriental Jumeira",
+       "side": "R",
+       "at_m": 2400
+      }
+     ]
+    },
+    {
+     "chapter": 17,
+     "title": "Jumeira Street, villas and mosque (2 of 2)",
+     "priority": 2,
+     "km": 2.66,
+     "minutes": 2.9,
+     "direction": "south-west",
+     "streets": [
+      "Jumeira Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.2144974,
+      55.2499604
+     ],
+     "via": [
+      [
+       25.2124391,
+       55.248413
+      ],
+      [
+       25.2102249,
+       55.2467593
+      ],
+      [
+       25.2075206,
+       55.2447554
+      ],
+      [
+       25.2054259,
+       55.2431584
+      ],
+      [
+       25.203134,
+       55.2414628
+      ],
+      [
+       25.2006354,
+       55.2395761
+      ],
+      [
+       25.1980991,
+       55.2375841
+      ],
+      [
+       25.1959556,
+       55.2360175
+      ]
+     ],
+     "end": [
+      25.1946476,
+      55.235083
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 18,
+     "title": "Jumeira beach road (1 of 2)",
+     "priority": 3,
+     "km": 3.5,
+     "minutes": 3.7,
+     "direction": "south-west",
+     "streets": [
+      "Jumeira Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1946476,
+      55.235083
+     ],
+     "via": [
+      [
+       25.192196,
+       55.2332725
+      ],
+      [
+       25.1894566,
+       55.2312395
+      ],
+      [
+       25.1874218,
+       55.2295987
+      ],
+      [
+       25.1855273,
+       55.2281187
+      ],
+      [
+       25.1835437,
+       55.2265847
+      ],
+      [
+       25.1813953,
+       55.224898
+      ],
+      [
+       25.1792683,
+       55.2233002
+      ],
+      [
+       25.1764483,
+       55.2211213
+      ],
+      [
+       25.1741999,
+       55.2193676
+      ],
+      [
+       25.1722015,
+       55.2178208
+      ],
+      [
+       25.1703322,
+       55.2163593
+      ]
+     ],
+     "end": [
+      25.1688162,
+      55.2151585
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 19,
+     "title": "Jumeira beach road (2 of 2)",
+     "priority": 3,
+     "km": 3.46,
+     "minutes": 3.7,
+     "direction": "south-west",
+     "streets": [
+      "Jumeira Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1688162,
+      55.2151585
+     ],
+     "via": [
+      [
+       25.1668606,
+       55.2136362
+      ],
+      [
+       25.1645991,
+       55.2118473
+      ],
+      [
+       25.1623655,
+       55.2099238
+      ],
+      [
+       25.1605123,
+       55.2083074
+      ],
+      [
+       25.1585601,
+       55.2066136
+      ],
+      [
+       25.156071,
+       55.2044977
+      ],
+      [
+       25.1539794,
+       55.2026651
+      ],
+      [
+       25.1520986,
+       55.2010464
+      ],
+      [
+       25.1500671,
+       55.199321
+      ],
+      [
+       25.1482568,
+       55.1977437
+      ],
+      [
+       25.1463751,
+       55.1961501
+      ]
+     ],
+     "end": [
+      25.1441335,
+      55.1942325
+     ],
+     "seen": [
+      {
+       "name": "Umm Suqeim Park",
+       "side": "R",
+       "at_m": 3080
+      }
+     ]
+    },
+    {
+     "chapter": 20,
+     "title": "Burj Al Arab (1 of 3)",
+     "priority": 1,
+     "km": 3.1,
+     "minutes": 3.6,
+     "direction": "south-west",
+     "streets": [
+      "Jumeira Street",
+      "King Salman bin Abdulaziz Al Saud Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1441335,
+      55.1942325
+     ],
+     "via": [
+      [
+       25.1423646,
+       55.1926643
+      ],
+      [
+       25.1392974,
+       55.190074
+      ],
+      [
+       25.1375249,
+       55.1884542
+      ],
+      [
+       25.135265,
+       55.1879602
+      ],
+      [
+       25.1329917,
+       55.1881116
+      ],
+      [
+       25.1304294,
+       55.1862169
+      ],
+      [
+       25.1284298,
+       55.1843055
+      ],
+      [
+       25.1266763,
+       55.1825932
+      ],
+      [
+       25.1248678,
+       55.180847
+      ]
+     ],
+     "end": [
+      25.1216001,
+      55.1776883
+     ],
+     "seen": [
+      {
+       "name": "Jumeirah Beach Hotel",
+       "side": "R",
+       "at_m": 430
+      },
+      {
+       "name": "Jumeirah Al Naseem",
+       "side": "R",
+       "at_m": 1050
+      }
+     ]
+    },
+    {
+     "chapter": 21,
+     "title": "Burj Al Arab (2 of 3)",
+     "priority": 1,
+     "km": 2.78,
+     "minutes": 3.5,
+     "direction": "south-west",
+     "streets": [
+      "King Salman bin Abdulaziz Al Saud Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1216001,
+      55.1776883
+     ],
+     "via": [
+      [
+       25.119508,
+       55.1756745
+      ],
+      [
+       25.1175925,
+       55.1738093
+      ],
+      [
+       25.1144342,
+       55.1707615
+      ],
+      [
+       25.1124338,
+       55.1687153
+      ],
+      [
+       25.110305,
+       55.1666566
+      ],
+      [
+       25.1079791,
+       55.1644968
+      ],
+      [
+       25.1044703,
+       55.1611219
+      ]
+     ],
+     "end": [
+      25.1027316,
+      55.1594741
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 22,
+     "title": "Burj Al Arab (3 of 3)",
+     "priority": 1,
+     "km": 2.25,
+     "minutes": 3.3,
+     "direction": "north-west",
+     "streets": [
+      "Palm Jumeirah Road"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.1027316,
+      55.1594741
+     ],
+     "via": [
+      [
+       25.1009264,
+       55.1575817
+      ],
+      [
+       25.1017992,
+       55.1553299
+      ],
+      [
+       25.1037535,
+       55.1529269
+      ],
+      [
+       25.1048614,
+       55.1508149
+      ],
+      [
+       25.1056366,
+       55.1482244
+      ],
+      [
+       25.1072967,
+       55.1460152
+      ],
+      [
+       25.1090011,
+       55.1437493
+      ]
+     ],
+     "end": [
+      25.1103078,
+      55.1420172
+     ],
+     "seen": [
+      {
+       "name": "Tumbi Hotel Dubai The Palm, Tapestry Collection by Hilton",
+       "side": "L",
+       "at_m": 1880
+      },
+      {
+       "name": "Adagio Premium The Palm",
+       "side": "L",
+       "at_m": 1980
+      }
+     ]
+    },
+    {
+     "chapter": 23,
+     "title": "Palm Jumeirah to Atlantis",
+     "priority": 1,
+     "km": 2.15,
+     "minutes": 3.0,
+     "direction": "north-west",
+     "streets": [
+      "Palm Jumeirah Road",
+      "Shoreline Street"
+     ],
+     "tunnel_m": 163,
+     "timed_rules": [],
+     "start": [
+      25.1103078,
+      55.1420172
+     ],
+     "via": [
+      [
+       25.1120105,
+       55.139762
+      ],
+      [
+       25.1132555,
+       55.1376666
+      ],
+      [
+       25.1152891,
+       55.1371667
+      ],
+      [
+       25.1168642,
+       55.1351203
+      ],
+      [
+       25.1183326,
+       55.1331618
+      ],
+      [
+       25.120291,
+       55.1305445
+      ],
+      [
+       25.1223671,
+       55.1278054
+      ]
+     ],
+     "end": [
+      25.1230568,
+      55.1268997
+     ],
+     "seen": [
+      {
+       "name": "Fairmont The Palm",
+       "side": "L",
+       "at_m": 100
+      },
+      {
+       "name": "Dukes Hotel The Palm",
+       "side": "L",
+       "at_m": 480
+      }
+     ]
+    }
+   ],
+   "build_first": {
+    "chapter": 4,
+    "slug": "dubai",
+    "range": "all"
+   }
+  },
+  "miami": {
+   "average_speed_factor": 0.75,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Collins Avenue, Mid-Beach hotels (1 of 2)",
+     "priority": 2,
+     "km": 1.83,
+     "minutes": 2.8,
+     "direction": "south",
+     "streets": [
+      "Collins Avenue",
+      "Indian Creek Drive"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.8441108,
+      -80.1207072
+     ],
+     "via": [
+      [
+       25.8434111,
+       -80.1214914
+      ],
+      [
+       25.841141,
+       -80.1214882
+      ],
+      [
+       25.8388672,
+       -80.1211145
+      ],
+      [
+       25.8363485,
+       -80.1208945
+      ],
+      [
+       25.8340666,
+       -80.1210433
+      ],
+      [
+       25.83195,
+       -80.1219215
+      ],
+      [
+       25.8296433,
+       -80.1222322
+      ]
+     ],
+     "end": [
+      25.8294999,
+      -80.122224
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 2,
+     "title": "Collins Avenue, Mid-Beach hotels (2 of 2)",
+     "priority": 2,
+     "km": 1.92,
+     "minutes": 2.7,
+     "direction": "south",
+     "streets": [
+      "Collins Avenue",
+      "Indian Creek Drive"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.8294999,
+      -80.122224
+     ],
+     "via": [
+      [
+       25.8271577,
+       -80.1218747
+      ],
+      [
+       25.824882,
+       -80.1222161
+      ],
+      [
+       25.8224933,
+       -80.1226371
+      ],
+      [
+       25.8200342,
+       -80.1228801
+      ],
+      [
+       25.8176273,
+       -80.1233425
+      ],
+      [
+       25.8152611,
+       -80.1236388
+      ],
+      [
+       25.8131966,
+       -80.1236233
+      ]
+     ],
+     "end": [
+      25.813105,
+      -80.1230053
+     ],
+     "seen": [
+      {
+       "name": "Grand Beach Hotel",
+       "side": "L",
+       "at_m": 540
+      },
+      {
+       "name": "Miami Beach Resort Spa",
+       "side": "L",
+       "at_m": 610
+      },
+      {
+       "name": "Blue Diamond Condominium",
+       "side": "L",
+       "at_m": 680
+      },
+      {
+       "name": "Green Diamond Condominium",
+       "side": "L",
+       "at_m": 770
+      },
+      {
+       "name": "Eden Roc Resort Miami Beach",
+       "side": "L",
+       "at_m": 1110
+      },
+      {
+       "name": "Fontainebleau",
+       "side": "L",
+       "at_m": 1280
+      },
+      {
+       "name": "Ocean Spray Hotel",
+       "side": "L",
+       "at_m": 1770
+      }
+     ]
+    },
+    {
+     "chapter": 3,
+     "title": "Collins Avenue to South Beach (1 of 2)",
+     "priority": 2,
+     "km": 1.94,
+     "minutes": 2.9,
+     "direction": "south",
+     "streets": [
+      "Collins Avenue",
+      "Indian Creek Drive"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.813105,
+      -80.1230053
+     ],
+     "via": [
+      [
+       25.8143628,
+       -80.123742
+      ],
+      [
+       25.8121121,
+       -80.1243714
+      ],
+      [
+       25.8098306,
+       -80.1246247
+      ],
+      [
+       25.8076097,
+       -80.1248536
+      ],
+      [
+       25.8055413,
+       -80.1262951
+      ],
+      [
+       25.8028655,
+       -80.1268281
+      ],
+      [
+       25.8008536,
+       -80.126484
+      ]
+     ],
+     "end": [
+      25.8004336,
+      -80.1268998
+     ],
+     "seen": [
+      {
+       "name": "Ocean Spray Hotel",
+       "side": "R",
+       "at_m": 70
+      },
+      {
+       "name": "Hotel Croydon",
+       "side": "L",
+       "at_m": 550
+      },
+      {
+       "name": "Casa Faena",
+       "side": "L",
+       "at_m": 730
+      },
+      {
+       "name": "Palihouse Miami Beach",
+       "side": "L",
+       "at_m": 990
+      },
+      {
+       "name": "Red South Beach Hotel",
+       "side": "L",
+       "at_m": 1050
+      },
+      {
+       "name": "AC Hotel by Marriott Miami Beach",
+       "side": "L",
+       "at_m": 1150
+      },
+      {
+       "name": "Freehand Miami",
+       "side": "L",
+       "at_m": 1300
+      }
+     ]
+    },
+    {
+     "chapter": 4,
+     "title": "Collins Avenue to South Beach (2 of 2)",
+     "priority": 2,
+     "km": 1.69,
+     "minutes": 2.9,
+     "direction": "south",
+     "streets": [
+      "Collins Avenue",
+      "Ocean Drive"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.8004336,
+      -80.1268998
+     ],
+     "via": [
+      [
+       25.7983489,
+       -80.1280075
+      ],
+      [
+       25.7961352,
+       -80.1289115
+      ],
+      [
+       25.7939185,
+       -80.1294943
+      ],
+      [
+       25.7916663,
+       -80.1298447
+      ],
+      [
+       25.7892741,
+       -80.1302148
+      ],
+      [
+       25.7876398,
+       -80.1296224
+      ]
+     ],
+     "end": [
+      25.7865773,
+      -80.129539
+     ],
+     "seen": [
+      {
+       "name": "1 Hotel South Beach",
+       "side": "L",
+       "at_m": 150
+      },
+      {
+       "name": "Collins Park",
+       "side": "R",
+       "at_m": 430
+      },
+      {
+       "name": "Boulan South Beach",
+       "side": "R",
+       "at_m": 500
+      },
+      {
+       "name": "The Setai Miami Beach",
+       "side": "L",
+       "at_m": 530
+      },
+      {
+       "name": "Greystone Hotel",
+       "side": "R",
+       "at_m": 590
+      },
+      {
+       "name": "The Redbury South Beach",
+       "side": "R",
+       "at_m": 800
+      },
+      {
+       "name": "Delano South Beach",
+       "side": "L",
+       "at_m": 970
+      }
+     ]
+    },
+    {
+     "chapter": 5,
+     "title": "Ocean Drive",
+     "priority": 1,
+     "km": 1.3,
+     "minutes": 3.2,
+     "direction": "south",
+     "streets": [
+      "Ocean Drive"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7865773,
+      -80.129539
+     ],
+     "via": [
+      [
+       25.7839904,
+       -80.1299398
+      ],
+      [
+       25.7816629,
+       -80.1303651
+      ],
+      [
+       25.7792371,
+       -80.1308942
+      ],
+      [
+       25.7767947,
+       -80.1314296
+      ]
+     ],
+     "end": [
+      25.7750411,
+      -80.1318812
+     ],
+     "seen": [
+      {
+       "name": "The Carlyle",
+       "side": "R",
+       "at_m": 320
+      },
+      {
+       "name": "Leslie Hotel",
+       "side": "R",
+       "at_m": 340
+      },
+      {
+       "name": "Hotel Victor",
+       "side": "R",
+       "at_m": 480
+      },
+      {
+       "name": "Art Deco Museum",
+       "side": "L",
+       "at_m": 700
+      },
+      {
+       "name": "Art Deco Welcome Center",
+       "side": "L",
+       "at_m": 700
+      },
+      {
+       "name": "Beach Park Hotel",
+       "side": "R",
+       "at_m": 1220
+      },
+      {
+       "name": "The Barbizon",
+       "side": "R",
+       "at_m": 1270
+      }
+     ]
+    },
+    {
+     "chapter": 6,
+     "title": "Fifth Street to the causeway",
+     "priority": 2,
+     "km": 1.71,
+     "minutes": 2.4,
+     "direction": "west",
+     "streets": [
+      "5th Street",
+      "MacArthur Causeway"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7750411,
+      -80.1318812
+     ],
+     "via": [
+      [
+       25.7746089,
+       -80.1342027
+      ],
+      [
+       25.7745372,
+       -80.1367573
+      ],
+      [
+       25.774451,
+       -80.1393769
+      ],
+      [
+       25.7744898,
+       -80.1419246
+      ],
+      [
+       25.7723011,
+       -80.1479449
+      ]
+     ],
+     "end": [
+      25.7722372,
+      -80.1481175
+     ],
+     "seen": [
+      {
+       "name": "The Barbizon",
+       "side": "R",
+       "at_m": 20
+      },
+      {
+       "name": "Bentley South Beach",
+       "side": "L",
+       "at_m": 30
+      },
+      {
+       "name": "South Beach",
+       "side": "L",
+       "at_m": 150
+      },
+      {
+       "name": "Harrison Hotel",
+       "side": "L",
+       "at_m": 230
+      },
+      {
+       "name": "Urbanica The Meridian Hotel",
+       "side": "L",
+       "at_m": 460
+      }
+     ]
+    },
+    {
+     "chapter": 7,
+     "title": "MacArthur Causeway to downtown (1 of 2)",
+     "priority": 1,
+     "km": 2.65,
+     "minutes": 3.0,
+     "direction": "north-west",
+     "streets": [
+      "MacArthur Causeway"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7722372,
+      -80.1481175
+     ],
+     "via": [
+      [
+       25.7720779,
+       -80.1505737
+      ],
+      [
+       25.7731657,
+       -80.1536183
+      ],
+      [
+       25.7766934,
+       -80.1617925
+      ],
+      [
+       25.7776871,
+       -80.1641089
+      ],
+      [
+       25.7808278,
+       -80.1713878
+      ]
+     ],
+     "end": [
+      25.7812845,
+      -80.1722505
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 8,
+     "title": "MacArthur Causeway to downtown (2 of 2)",
+     "priority": 1,
+     "km": 2.57,
+     "minutes": 3.0,
+     "direction": "west",
+     "streets": [
+      "MacArthur Causeway",
+      "Biscayne Boulevard"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7812845,
+      -80.1722505
+     ],
+     "via": [
+      [
+       25.7831021,
+       -80.1740003
+      ],
+      [
+       25.7852452,
+       -80.1753335
+      ],
+      [
+       25.7870022,
+       -80.1769605
+      ],
+      [
+       25.7875452,
+       -80.1793715
+      ],
+      [
+       25.7874871,
+       -80.1820207
+      ],
+      [
+       25.7872812,
+       -80.1856563
+      ],
+      [
+       25.7870615,
+       -80.1881627
+      ],
+      [
+       25.7855591,
+       -80.1892627
+      ],
+      [
+       25.7831163,
+       -80.1895681
+      ]
+     ],
+     "end": [
+      25.7821905,
+      -80.1895526
+     ],
+     "seen": [
+      {
+       "name": "Jungle Island",
+       "side": "R",
+       "at_m": 630
+      },
+      {
+       "name": "Museum Park",
+       "side": "L",
+       "at_m": 2020
+      },
+      {
+       "name": "The Gabriel Miami Downtown, Curio Collection by Hilton",
+       "side": "R",
+       "at_m": 2170
+      },
+      {
+       "name": "Ten Museum Park",
+       "side": "R",
+       "at_m": 2230
+      },
+      {
+       "name": "One Thousand Museum",
+       "side": "R",
+       "at_m": 2280
+      },
+      {
+       "name": "900 Biscayne Bay",
+       "side": "R",
+       "at_m": 2350
+      },
+      {
+       "name": "MarinaBlue",
+       "side": "R",
+       "at_m": 2470
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Biscayne Boulevard and the arena",
+     "priority": 1,
+     "km": 1.09,
+     "minutes": 1.8,
+     "direction": "south",
+     "streets": [
+      "Biscayne Boulevard"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7821905,
+      -80.1895526
+     ],
+     "via": [
+      [
+       25.7792908,
+       -80.1889106
+      ],
+      [
+       25.7763231,
+       -80.1879972
+      ],
+      [
+       25.7736544,
+       -80.1875446
+      ]
+     ],
+     "end": [
+      25.7726553,
+      -80.1876278
+     ],
+     "seen": [
+      {
+       "name": "Freedom Tower at Miami Dade College",
+       "side": "R",
+       "at_m": 200
+      },
+      {
+       "name": "The Guild Downtown X Miami",
+       "side": "R",
+       "at_m": 480
+      },
+      {
+       "name": "The Torch of Friendship",
+       "side": "L",
+       "at_m": 540
+      },
+      {
+       "name": "100 Biscayne",
+       "side": "R",
+       "at_m": 750
+      },
+      {
+       "name": "50 Biscayne",
+       "side": "R",
+       "at_m": 830
+      },
+      {
+       "name": "One Biscayne Tower",
+       "side": "R",
+       "at_m": 920
+      },
+      {
+       "name": "Bayfront Park",
+       "side": "L",
+       "at_m": 1020
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Brickell Avenue canyon (1 of 2)",
+     "priority": 1,
+     "km": 1.61,
+     "minutes": 2.7,
+     "direction": "south",
+     "streets": [
+      "Southeast 2nd Street",
+      "Southeast 2nd Avenue",
+      "Brickell Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7726553,
+      -80.1876278
+     ],
+     "via": [
+      [
+       25.7724568,
+       -80.1900893
+      ],
+      [
+       25.7701992,
+       -80.1901067
+      ],
+      [
+       25.7678825,
+       -80.1903531
+      ],
+      [
+       25.7654692,
+       -80.1909596
+      ],
+      [
+       25.7631641,
+       -80.1915689
+      ],
+      [
+       25.7608962,
+       -80.1921549
+      ]
+     ],
+     "end": [
+      25.760436,
+      -80.1922735
+     ],
+     "seen": [
+      {
+       "name": "Southeast Financial Center",
+       "side": "L",
+       "at_m": 10
+      },
+      {
+       "name": "Met 3",
+       "side": "L",
+       "at_m": 210
+      },
+      {
+       "name": "Wells Fargo Center",
+       "side": "L",
+       "at_m": 380
+      },
+      {
+       "name": "Hyatt Regency Miami",
+       "side": "R",
+       "at_m": 470
+      },
+      {
+       "name": "Brickell Avenue Bridge",
+       "side": "L",
+       "at_m": 520
+      },
+      {
+       "name": "Plaza on Brickell Tower II",
+       "side": "L",
+       "at_m": 1110
+      },
+      {
+       "name": "Espirito Santo Plaza",
+       "side": "L",
+       "at_m": 1560
+      }
+     ]
+    },
+    {
+     "chapter": 11,
+     "title": "Brickell Avenue canyon (2 of 2)",
+     "priority": 1,
+     "km": 1.62,
+     "minutes": 2.7,
+     "direction": "south-west",
+     "streets": [
+      "Brickell Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.760436,
+      -80.1922735
+     ],
+     "via": [
+      [
+       25.7581713,
+       -80.1928648
+      ],
+      [
+       25.7564032,
+       -80.1952302
+      ],
+      [
+       25.7550213,
+       -80.1972443
+      ],
+      [
+       25.7532401,
+       -80.1998445
+      ],
+      [
+       25.751423,
+       -80.2024756
+      ]
+     ],
+     "end": [
+      25.7506813,
+      -80.2035894
+     ],
+     "seen": [
+      {
+       "name": "Financial District",
+       "side": "R",
+       "at_m": 20
+      },
+      {
+       "name": "Four Seasons Hotel Miami",
+       "side": "L",
+       "at_m": 150
+      },
+      {
+       "name": "One Broadway",
+       "side": "R",
+       "at_m": 170
+      },
+      {
+       "name": "1450 Brickell",
+       "side": "R",
+       "at_m": 220
+      },
+      {
+       "name": "Echo Brickell",
+       "side": "L",
+       "at_m": 260
+      },
+      {
+       "name": "Saint Jude Melkite Greek Catholic Church",
+       "side": "L",
+       "at_m": 290
+      },
+      {
+       "name": "Santa Maria",
+       "side": "L",
+       "at_m": 610
+      }
+     ]
+    },
+    {
+     "chapter": 12,
+     "title": "Bayshore Drive to Coconut Grove (1 of 2)",
+     "priority": 2,
+     "km": 2.53,
+     "minutes": 3.7,
+     "direction": "south-west",
+     "streets": [
+      "Brickell Avenue",
+      "South Miami Avenue",
+      "South Bayshore Drive"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7506813,
+      -80.2035894
+     ],
+     "via": [
+      [
+       25.7502422,
+       -80.2061626
+      ],
+      [
+       25.7488694,
+       -80.2082358
+      ],
+      [
+       25.7472725,
+       -80.2105787
+      ],
+      [
+       25.7458709,
+       -80.2126265
+      ],
+      [
+       25.7439215,
+       -80.2154542
+      ],
+      [
+       25.7418942,
+       -80.2183736
+      ],
+      [
+       25.740554,
+       -80.2203884
+      ],
+      [
+       25.7392897,
+       -80.2227191
+      ]
+     ],
+     "end": [
+      25.7384037,
+      -80.2244912
+     ],
+     "seen": [
+      {
+       "name": "Steele Mini Park",
+       "side": "L",
+       "at_m": 1970
+      }
+     ]
+    },
+    {
+     "chapter": 13,
+     "title": "Bayshore Drive to Coconut Grove (2 of 2)",
+     "priority": 2,
+     "km": 2.12,
+     "minutes": 3.5,
+     "direction": "south-west",
+     "streets": [
+      "South Bayshore Drive",
+      "Grand Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7384037,
+      -80.2244912
+     ],
+     "via": [
+      [
+       25.7372285,
+       -80.2267509
+      ],
+      [
+       25.7356717,
+       -80.2290116
+      ],
+      [
+       25.7339825,
+       -80.2313721
+      ],
+      [
+       25.7324201,
+       -80.2335129
+      ],
+      [
+       25.7309092,
+       -80.2355596
+      ],
+      [
+       25.7290132,
+       -80.2371167
+      ],
+      [
+       25.7279212,
+       -80.2390412
+      ]
+     ],
+     "end": [
+      25.728172,
+      -80.2408647
+     ],
+     "seen": [
+      {
+       "name": "Myres Bayside Park",
+       "side": "L",
+       "at_m": 1870
+      },
+      {
+       "name": "The Mutiny Hotel",
+       "side": "L",
+       "at_m": 1960
+      },
+      {
+       "name": "Hotel Arya, BW Premier Collection",
+       "side": "L",
+       "at_m": 2030
+      }
+     ]
+    },
+    {
+     "chapter": 14,
+     "title": "Coconut Grove village (1 of 2)",
+     "priority": 2,
+     "km": 2.17,
+     "minutes": 4.2,
+     "direction": "north-east",
+     "streets": [
+      "Virginia Street",
+      "Oak Avenue",
+      "Tigertail Avenue",
+      "Southwest 22nd Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.728172,
+      -80.2408647
+     ],
+     "via": [
+      [
+       25.7299638,
+       -80.2415472
+      ],
+      [
+       25.7304719,
+       -80.2389044
+      ],
+      [
+       25.731869,
+       -80.2372527
+      ],
+      [
+       25.7334139,
+       -80.2353085
+      ],
+      [
+       25.7349294,
+       -80.2330613
+      ],
+      [
+       25.736876,
+       -80.2305425
+      ],
+      [
+       25.7395023,
+       -80.229722
+      ]
+     ],
+     "end": [
+      25.7410469,
+      -80.2297699
+     ],
+     "seen": [
+      {
+       "name": "CocoWalk",
+       "side": "L",
+       "at_m": 90
+      },
+      {
+       "name": "The Ritz-Carlton Coconut Grove, Miami",
+       "side": "R",
+       "at_m": 520
+      },
+      {
+       "name": "Douglas Mini Park",
+       "side": "R",
+       "at_m": 1860
+      }
+     ]
+    },
+    {
+     "chapter": 15,
+     "title": "Coconut Grove village (2 of 2)",
+     "priority": 2,
+     "km": 2.78,
+     "minutes": 4.1,
+     "direction": "north",
+     "streets": [
+      "Southwest 22nd Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7410469,
+      -80.2297699
+     ],
+     "via": [
+      [
+       25.7435443,
+       -80.2297961
+      ],
+      [
+       25.7464819,
+       -80.229904
+      ],
+      [
+       25.74898,
+       -80.2300077
+      ],
+      [
+       25.7514204,
+       -80.2300996
+      ],
+      [
+       25.7542495,
+       -80.2302104
+      ],
+      [
+       25.7566559,
+       -80.2303025
+      ],
+      [
+       25.759035,
+       -80.2303807
+      ],
+      [
+       25.7613165,
+       -80.230468
+      ],
+      [
+       25.7636442,
+       -80.2305592
+      ]
+     ],
+     "end": [
+      25.7654393,
+      -80.2298708
+     ],
+     "seen": [
+      {
+       "name": "Shenandoah Park",
+       "side": "R",
+       "at_m": 1600
+      }
+     ]
+    },
+    {
+     "chapter": 16,
+     "title": "Calle Ocho, Little Havana",
+     "priority": 1,
+     "km": 2.82,
+     "minutes": 4.7,
+     "direction": "east",
+     "streets": [
+      "Southwest 8th Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7654393,
+      -80.2298708
+     ],
+     "via": [
+      [
+       25.7655201,
+       -80.2267442
+      ],
+      [
+       25.7655864,
+       -80.2241749
+      ],
+      [
+       25.7656564,
+       -80.2215196
+      ],
+      [
+       25.765742,
+       -80.2185322
+      ],
+      [
+       25.7658173,
+       -80.2159497
+      ],
+      [
+       25.7658889,
+       -80.2134128
+      ],
+      [
+       25.7659492,
+       -80.2108671
+      ],
+      [
+       25.765975,
+       -80.2083075
+      ],
+      [
+       25.7660498,
+       -80.2057807
+      ],
+      [
+       25.7661264,
+       -80.2031136
+      ]
+     ],
+     "end": [
+      25.7661691,
+      -80.2017232
+     ],
+     "seen": [
+      {
+       "name": "Bay of Pigs Museum",
+       "side": "R",
+       "at_m": 480
+      },
+      {
+       "name": "Tower Theater",
+       "side": "R",
+       "at_m": 1020
+      },
+      {
+       "name": "Máximo Gómez Park",
+       "side": "R",
+       "at_m": 1050
+      }
+     ]
+    },
+    {
+     "chapter": 17,
+     "title": "Under the expressway to Wynwood (1 of 2)",
+     "priority": 3,
+     "km": 2.41,
+     "minutes": 3.4,
+     "direction": "north",
+     "streets": [
+      "Southwest 8th Street",
+      "I 95;US 1",
+      "I 95",
+      "Northwest 3rd Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7661691,
+      -80.2017232
+     ],
+     "via": [
+      [
+       25.7658401,
+       -80.1994062
+      ],
+      [
+       25.7667458,
+       -80.2003101
+      ],
+      [
+       25.7692482,
+       -80.1997762
+      ],
+      [
+       25.7715273,
+       -80.198793
+      ],
+      [
+       25.7738117,
+       -80.1986691
+      ],
+      [
+       25.7759826,
+       -80.1994609
+      ],
+      [
+       25.7786698,
+       -80.1995648
+      ],
+      [
+       25.7810694,
+       -80.1996583
+      ],
+      [
+       25.7833447,
+       -80.1997246
+      ]
+     ],
+     "end": [
+      25.7835427,
+      -80.1997327
+     ],
+     "seen": [
+      {
+       "name": "Jose Marti Riverfront Park",
+       "side": "L",
+       "at_m": 770
+      }
+     ]
+    },
+    {
+     "chapter": 18,
+     "title": "Under the expressway to Wynwood (2 of 2)",
+     "priority": 3,
+     "km": 1.75,
+     "minutes": 3.3,
+     "direction": "north",
+     "streets": [
+      "Northwest 3rd Avenue",
+      "Northwest 20th Street",
+      "Northwest 2nd Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.7835427,
+      -80.1997327
+     ],
+     "via": [
+      [
+       25.7858187,
+       -80.1998272
+      ],
+      [
+       25.7880874,
+       -80.199936
+      ],
+      [
+       25.7909503,
+       -80.2000151
+      ],
+      [
+       25.793261,
+       -80.2002959
+      ],
+      [
+       25.795372,
+       -80.1999157
+      ],
+      [
+       25.7968269,
+       -80.1989384
+      ]
+     ],
+     "end": [
+      25.798008,
+      -80.1989881
+     ],
+     "seen": [
+      {
+       "name": "Gibson Park",
+       "side": "L",
+       "at_m": 400
+      }
+     ]
+    },
+    {
+     "chapter": 19,
+     "title": "Wynwood murals",
+     "priority": 1,
+     "km": 2.14,
+     "minutes": 3.7,
+     "direction": "north",
+     "streets": [
+      "Northwest 2nd Avenue",
+      "Northwest 29th Street",
+      "North Miami Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.798008,
+      -80.1989881
+     ],
+     "via": [
+      [
+       25.8005696,
+       -80.1990857
+      ],
+      [
+       25.8029171,
+       -80.199171
+      ],
+      [
+       25.8039016,
+       -80.1972008
+      ],
+      [
+       25.8049215,
+       -80.1950886
+      ],
+      [
+       25.8074686,
+       -80.195174
+      ],
+      [
+       25.8097676,
+       -80.1952935
+      ],
+      [
+       25.8121991,
+       -80.1954037
+      ]
+     ],
+     "end": [
+      25.8126922,
+      -80.1942619
+     ],
+     "seen": [
+      {
+       "name": "Wynwood Walls",
+       "side": "L",
+       "at_m": 350
+      }
+     ]
+    },
+    {
+     "chapter": 20,
+     "title": "Design District to Julia Tuttle Causeway",
+     "priority": 2,
+     "km": 2.64,
+     "minutes": 3.3,
+     "direction": "east",
+     "streets": [
+      "Northeast 39th Street",
+      "Northeast 2nd Avenue",
+      "Northeast 36th Street",
+      "Julia Tuttle Causeway"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.8126922,
+      -80.1942619
+     ],
+     "via": [
+      [
+       25.8127927,
+       -80.1914981
+      ],
+      [
+       25.8106918,
+       -80.1911624
+      ],
+      [
+       25.810628,
+       -80.1884446
+      ],
+      [
+       25.8107716,
+       -80.1859334
+      ],
+      [
+       25.8107006,
+       -80.1832553
+      ],
+      [
+       25.810668,
+       -80.1797982
+      ],
+      [
+       25.8106054,
+       -80.1732632
+      ],
+      [
+       25.8105526,
+       -80.1704995
+      ]
+     ],
+     "end": [
+      25.8105438,
+      -80.1701394
+     ],
+     "seen": [
+      {
+       "name": "Blue on the Bay",
+       "side": "L",
+       "at_m": 980
+      },
+      {
+       "name": "Martell Park",
+       "side": "L",
+       "at_m": 1060
+      }
+     ]
+    },
+    {
+     "chapter": 21,
+     "title": "Julia Tuttle Causeway over the bay",
+     "priority": 1,
+     "km": 4.14,
+     "minutes": 4.6,
+     "direction": "east",
+     "streets": [
+      "Julia Tuttle Causeway",
+      "41st Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      25.8105438,
+      -80.1701394
+     ],
+     "via": [
+      [
+       25.8103892,
+       -80.1537555
+      ],
+      [
+       25.8103902,
+       -80.1504622
+      ],
+      [
+       25.8103576,
+       -80.1470056
+      ],
+      [
+       25.8103322,
+       -80.1442805
+      ],
+      [
+       25.8106675,
+       -80.1416235
+      ],
+      [
+       25.8115898,
+       -80.1389254
+      ],
+      [
+       25.812809,
+       -80.1360512
+      ],
+      [
+       25.8138128,
+       -80.1337435
+      ],
+      [
+       25.8138524,
+       -80.1309177
+      ]
+     ],
+     "end": [
+      25.8138391,
+      -80.129616
+     ],
+     "seen": []
+    }
+   ],
+   "build_first": {
+    "chapter": 7,
+    "slug": "miami",
+    "range": "all"
+   }
+  },
+  "norway": {
+   "average_speed_factor": 0.85,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Flakstad beach and church",
+     "priority": 2,
+     "km": 3.1,
+     "minutes": 3.0,
+     "direction": "west",
+     "streets": [
+      "Flakstadveien"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      68.1027112,
+      13.2998994
+     ],
+     "via": [
+      [
+       68.1025883,
+       13.2921666
+      ],
+      [
+       68.103083,
+       13.2859457
+      ],
+      [
+       68.1038232,
+       13.280181
+      ],
+      [
+       68.1041693,
+       13.2740167
+      ],
+      [
+       68.1035844,
+       13.2670846
+      ],
+      [
+       68.1035555,
+       13.2601526
+      ],
+      [
+       68.1027415,
+       13.253998
+      ],
+      [
+       68.1012289,
+       13.249075
+      ],
+      [
+       68.0992364,
+       13.2465133
+      ],
+      [
+       68.0968243,
+       13.2454206
+      ],
+      [
+       68.0946404,
+       13.2423946
+      ]
+     ],
+     "end": [
+      68.0941912,
+      13.2415685
+     ],
+     "seen": [
+      {
+       "name": "Flakstadtinden",
+       "side": "L",
+       "at_m": 320
+      }
+     ]
+    },
+    {
+     "chapter": 2,
+     "title": "Ramberg white sand",
+     "priority": 1,
+     "km": 3.48,
+     "minutes": 3.8,
+     "direction": "south-west",
+     "streets": [
+      "Flakstadveien"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      68.0941912,
+      13.2415685
+     ],
+     "via": [
+      [
+       68.0924564,
+       13.2372895
+      ],
+      [
+       68.0910927,
+       13.2318363
+      ],
+      [
+       68.0891263,
+       13.2290987
+      ],
+      [
+       68.0869031,
+       13.2291479
+      ],
+      [
+       68.0847181,
+       13.231482
+      ],
+      [
+       68.0825235,
+       13.2329196
+      ],
+      [
+       68.0802671,
+       13.235785
+      ],
+      [
+       68.0780886,
+       13.238467
+      ],
+      [
+       68.0758074,
+       13.2396913
+      ],
+      [
+       68.0735399,
+       13.2387225
+      ],
+      [
+       68.0734607,
+       13.2294598
+      ],
+      [
+       68.0739097,
+       13.2216002
+      ]
+     ],
+     "end": [
+      68.0740826,
+      13.2185314
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 3,
+     "title": "Selfjord mouth to Molnarodden",
+     "priority": 2,
+     "km": 3.45,
+     "minutes": 3.0,
+     "direction": "south-west",
+     "streets": [
+      "Flakstadveien"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      68.0740826,
+      13.2185314
+     ],
+     "via": [
+      [
+       68.0746732,
+       13.2125947
+      ],
+      [
+       68.0744178,
+       13.2062586
+      ],
+      [
+       68.0737539,
+       13.200574
+      ],
+      [
+       68.0712965,
+       13.1988257
+      ],
+      [
+       68.0686146,
+       13.1973036
+      ],
+      [
+       68.0656991,
+       13.1956537
+      ],
+      [
+       68.063467,
+       13.1933307
+      ],
+      [
+       68.0612865,
+       13.1912381
+      ],
+      [
+       68.0591571,
+       13.1876011
+      ],
+      [
+       68.0569933,
+       13.1849353
+      ],
+      [
+       68.0548325,
+       13.1834184
+      ],
+      [
+       68.0528315,
+       13.1805396
+      ]
+     ],
+     "end": [
+      68.0516072,
+      13.1791246
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 4,
+     "title": "Under the cliffs to Hamnoy (1 of 3)",
+     "priority": 2,
+     "km": 4.26,
+     "minutes": 4.0,
+     "direction": "south",
+     "streets": [
+      "Flakstadveien",
+      "Kåkernbrua"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      68.0516072,
+      13.1791246
+     ],
+     "via": [
+      [
+       68.0485276,
+       13.1757425
+      ],
+      [
+       68.0464022,
+       13.17287
+      ],
+      [
+       68.0435341,
+       13.1709458
+      ],
+      [
+       68.0406096,
+       13.1706912
+      ],
+      [
+       68.0382322,
+       13.1716104
+      ],
+      [
+       68.0361006,
+       13.1738938
+      ],
+      [
+       68.0340362,
+       13.1769783
+      ],
+      [
+       68.0319598,
+       13.1795994
+      ],
+      [
+       68.029783,
+       13.1775762
+      ],
+      [
+       68.0275715,
+       13.1784704
+      ],
+      [
+       68.0256538,
+       13.1815543
+      ],
+      [
+       68.0235622,
+       13.1822258
+      ],
+      [
+       68.0215948,
+       13.1849501
+      ],
+      [
+       68.0194267,
+       13.1833383
+      ]
+     ],
+     "end": [
+      68.0173949,
+      13.1766163
+     ],
+     "seen": [
+      {
+       "name": "Kåkernbrua",
+       "side": "L",
+       "at_m": 4060
+      }
+     ]
+    },
+    {
+     "chapter": 5,
+     "title": "Under the cliffs to Hamnoy (2 of 3)",
+     "priority": 2,
+     "km": 3.82,
+     "minutes": 3.7,
+     "direction": "south",
+     "streets": [
+      "Flakstadveien",
+      "Fjøsdalen tunnel"
+     ],
+     "tunnel_m": 458,
+     "timed_rules": [],
+     "start": [
+      68.0173949,
+      13.1766163
+     ],
+     "via": [
+      [
+       68.0154078,
+       13.1732946
+      ],
+      [
+       68.0134004,
+       13.1700794
+      ],
+      [
+       68.0111129,
+       13.1674349
+      ],
+      [
+       68.0089445,
+       13.1678062
+      ],
+      [
+       68.0066238,
+       13.1697985
+      ],
+      [
+       68.0058828,
+       13.1751099
+      ],
+      [
+       68.0015399,
+       13.1757662
+      ],
+      [
+       67.9992794,
+       13.1749712
+      ],
+      [
+       67.9972602,
+       13.1716087
+      ],
+      [
+       67.9951298,
+       13.1692772
+      ],
+      [
+       67.9929573,
+       13.1674741
+      ],
+      [
+       67.9907191,
+       13.1657461
+      ],
+      [
+       67.9882957,
+       13.1665112
+      ]
+     ],
+     "end": [
+      67.9867445,
+      13.1680748
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 6,
+     "title": "Under the cliffs to Hamnoy (3 of 3)",
+     "priority": 2,
+     "km": 4.29,
+     "minutes": 3.8,
+     "direction": "south",
+     "streets": [
+      "Fjøsdalen tunnel",
+      "E 10",
+      "Moskenesveien",
+      "Akkarvika skredoverbygg",
+      "Hamnøytunnelen"
+     ],
+     "tunnel_m": 2642,
+     "timed_rules": [],
+     "start": [
+      67.9867445,
+      13.1680748
+     ],
+     "via": [
+      [
+       67.9844333,
+       13.1709738
+      ],
+      [
+       67.9821984,
+       13.1745089
+      ],
+      [
+       67.9803468,
+       13.1780794
+      ],
+      [
+       67.9784399,
+       13.1820518
+      ],
+      [
+       67.9764838,
+       13.1854433
+      ],
+      [
+       67.9746289,
+       13.1827328
+      ],
+      [
+       67.9728061,
+       13.1788032
+      ],
+      [
+       67.970952,
+       13.17514
+      ],
+      [
+       67.9687201,
+       13.1734874
+      ],
+      [
+       67.9664498,
+       13.1698102
+      ],
+      [
+       67.9647099,
+       13.166243
+      ],
+      [
+       67.963731,
+       13.159917
+      ],
+      [
+       67.9626453,
+       13.1543316
+      ],
+      [
+       67.9620614,
+       13.1481357
+      ],
+      [
+       67.9612949,
+       13.1424325
+      ]
+     ],
+     "end": [
+      67.9595452,
+      13.1384282
+     ],
+     "seen": [
+      {
+       "name": "Lilandstinden",
+       "side": "R",
+       "at_m": 3980
+      }
+     ]
+    },
+    {
+     "chapter": 7,
+     "title": "Hamnoy bridges and Sakrisoy",
+     "priority": 1,
+     "km": 2.93,
+     "minutes": 3.4,
+     "direction": "south-west",
+     "streets": [
+      "Hamnøytunnelen",
+      "Moskenesveien",
+      "Breisundet bru"
+     ],
+     "tunnel_m": 990,
+     "timed_rules": [],
+     "start": [
+      67.9595452,
+      13.1384282
+     ],
+     "via": [
+      [
+       67.9551149,
+       13.1346533
+      ],
+      [
+       67.9528115,
+       13.1344383
+      ],
+      [
+       67.9506567,
+       13.1371366
+      ],
+      [
+       67.9483346,
+       13.1370256
+      ],
+      [
+       67.946118,
+       13.137102
+      ],
+      [
+       67.9453246,
+       13.1316847
+      ],
+      [
+       67.9452551,
+       13.1256827
+      ],
+      [
+       67.9438532,
+       13.121301
+      ],
+      [
+       67.9417221,
+       13.1192891
+      ],
+      [
+       67.9415388,
+       13.113879
+      ]
+     ],
+     "end": [
+      67.9416946,
+      13.1113791
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 8,
+     "title": "Reine",
+     "priority": 1,
+     "km": 2.54,
+     "minutes": 3.6,
+     "direction": "south-west",
+     "streets": [
+      "Moskenesveien",
+      "Storvalen bru"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      67.9416946,
+      13.1113791
+     ],
+     "via": [
+      [
+       67.9420319,
+       13.1052941
+      ],
+      [
+       67.9423735,
+       13.0998555
+      ],
+      [
+       67.9408758,
+       13.0954844
+      ],
+      [
+       67.9392063,
+       13.0914108
+      ],
+      [
+       67.939411,
+       13.0856838
+      ],
+      [
+       67.9391205,
+       13.0801676
+      ],
+      [
+       67.9389699,
+       13.0744747
+      ],
+      [
+       67.9369293,
+       13.0720595
+      ],
+      [
+       67.9347999,
+       13.0739327
+      ]
+     ],
+     "end": [
+      67.9329826,
+      13.0744923
+     ],
+     "seen": [
+      {
+       "name": "Olstinden",
+       "side": "R",
+       "at_m": 490
+      },
+      {
+       "name": "Reinevågen",
+       "side": "L",
+       "at_m": 1470
+      },
+      {
+       "name": "Navaren",
+       "side": "R",
+       "at_m": 1950
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Reine to Moskenes",
+     "priority": 2,
+     "km": 4.18,
+     "minutes": 4.2,
+     "direction": "south",
+     "streets": [
+      "Moskenesveien",
+      "Ramsviktunnelen",
+      "Djupfjordbrua",
+      "Seljelitunnelen"
+     ],
+     "tunnel_m": 1446,
+     "timed_rules": [],
+     "start": [
+      67.9329826,
+      13.0744923
+     ],
+     "via": [
+      [
+       67.931073,
+       13.0776044
+      ],
+      [
+       67.9293528,
+       13.0821035
+      ],
+      [
+       67.9268568,
+       13.083261
+      ],
+      [
+       67.9238072,
+       13.0788806
+      ],
+      [
+       67.9215866,
+       13.078484
+      ],
+      [
+       67.9194386,
+       13.0797997
+      ],
+      [
+       67.9173543,
+       13.0817361
+      ],
+      [
+       67.9151036,
+       13.0804921
+      ],
+      [
+       67.9125312,
+       13.0750722
+      ],
+      [
+       67.9106911,
+       13.0711713
+      ],
+      [
+       67.9107988,
+       13.0655729
+      ],
+      [
+       67.9087083,
+       13.0515543
+      ],
+      [
+       67.9066678,
+       13.0484646
+      ]
+     ],
+     "end": [
+      67.9056859,
+      13.047346
+     ],
+     "seen": [
+      {
+       "name": "Reine kirke",
+       "side": "L",
+       "at_m": 360
+      },
+      {
+       "name": "Gravdalsbukta",
+       "side": "L",
+       "at_m": 460
+      },
+      {
+       "name": "Ramsvika",
+       "side": "L",
+       "at_m": 810
+      },
+      {
+       "name": "Gylttinden",
+       "side": "R",
+       "at_m": 3680
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Sorvagen to A, the end of the road (1 of 2)",
+     "priority": 2,
+     "km": 2.13,
+     "minutes": 2.7,
+     "direction": "south-west",
+     "streets": [
+      "Moskenesveien"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      67.9056859,
+      13.047346
+     ],
+     "via": [
+      [
+       67.903768,
+       13.0442145
+      ],
+      [
+       67.901984,
+       13.04036
+      ],
+      [
+       67.9019055,
+       13.0342383
+      ],
+      [
+       67.9003109,
+       13.0289327
+      ],
+      [
+       67.8982025,
+       13.030157
+      ],
+      [
+       67.8964186,
+       13.0329343
+      ],
+      [
+       67.8943029,
+       13.0310634
+      ],
+      [
+       67.8922917,
+       13.0283497
+      ]
+     ],
+     "end": [
+      67.8921238,
+      13.0280788
+     ],
+     "seen": [
+      {
+       "name": "Moskenes Fiskeindustri kraftverk",
+       "side": "L",
+       "at_m": 400
+      },
+      {
+       "name": "Moskenes kirke",
+       "side": "L",
+       "at_m": 460
+      }
+     ]
+    },
+    {
+     "chapter": 11,
+     "title": "Sorvagen to A, the end of the road (2 of 2)",
+     "priority": 2,
+     "km": 1.9,
+     "minutes": 2.7,
+     "direction": "south-west",
+     "streets": [
+      "Moskenesveien"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      67.8921238,
+      13.0280788
+     ],
+     "via": [
+      [
+       67.8903193,
+       13.0238665
+      ],
+      [
+       67.8896881,
+       13.0176921
+      ],
+      [
+       67.8891962,
+       13.0117928
+      ],
+      [
+       67.8888428,
+       13.0070371
+      ],
+      [
+       67.8884606,
+       13.0021978
+      ],
+      [
+       67.8868528,
+       12.999272
+      ],
+      [
+       67.8846911,
+       12.9976071
+      ]
+     ],
+     "end": [
+      67.8841125,
+      12.9967551
+     ],
+     "seen": [
+      {
+       "name": "Tinddalstinden",
+       "side": "R",
+       "at_m": 1420
+      },
+      {
+       "name": "Tindstinden",
+       "side": "R",
+       "at_m": 1460
+      }
+     ]
+    }
+   ],
+   "build_first": {
+    "chapter": 7,
+    "slug": "norway",
+    "range": "all"
+   }
+  },
+  "iceland": {
+   "average_speed_factor": 0.95,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Black sand plain of Myrdalssandur (1 of 2)",
+     "priority": 2,
+     "km": 6.22,
+     "minutes": 4.4,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4398223,
+      -18.7663225
+     ],
+     "via": [
+      [
+       63.4391328,
+       -18.7722028
+      ],
+      [
+       63.438415,
+       -18.7794729
+      ],
+      [
+       63.4379981,
+       -18.7847607
+      ],
+      [
+       63.4376067,
+       -18.7908368
+      ],
+      [
+       63.4373347,
+       -18.7968861
+      ],
+      [
+       63.437167,
+       -18.8026005
+      ],
+      [
+       63.4370898,
+       -18.8094122
+      ],
+      [
+       63.4371447,
+       -18.8167508
+      ],
+      [
+       63.4373391,
+       -18.8239485
+      ],
+      [
+       63.4375919,
+       -18.8311656
+      ],
+      [
+       63.4377317,
+       -18.8362574
+      ],
+      [
+       63.4377838,
+       -18.841888
+      ],
+      [
+       63.4376915,
+       -18.8496611
+      ],
+      [
+       63.4375049,
+       -18.8548271
+      ],
+      [
+       63.4369542,
+       -18.8600739
+      ],
+      [
+       63.4359796,
+       -18.8645991
+      ],
+      [
+       63.4345873,
+       -18.8688094
+      ]
+     ],
+     "end": [
+      63.4290066,
+      -18.8847463
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 2,
+     "title": "Black sand plain of Myrdalssandur (2 of 2)",
+     "priority": 2,
+     "km": 4.33,
+     "minutes": 3.1,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4290066,
+      -18.8847463
+     ],
+     "via": [
+      [
+       63.4273312,
+       -18.889563
+      ],
+      [
+       63.4257864,
+       -18.8944011
+      ],
+      [
+       63.4247118,
+       -18.9004566
+      ],
+      [
+       63.4234357,
+       -18.9087665
+      ],
+      [
+       63.4213618,
+       -18.9227188
+      ],
+      [
+       63.4207954,
+       -18.9276492
+      ],
+      [
+       63.4193883,
+       -18.9466896
+      ],
+      [
+       63.4189706,
+       -18.9532973
+      ],
+      [
+       63.418741,
+       -18.9583721
+      ],
+      [
+       63.4185895,
+       -18.9635548
+      ]
+     ],
+     "end": [
+      63.4184929,
+      -18.9670012
+     ],
+     "seen": [
+      {
+       "name": "Grábækfoss",
+       "side": "R",
+       "at_m": 2850
+      },
+      {
+       "name": "Krzæþáfoss",
+       "side": "R",
+       "at_m": 2910
+      },
+      {
+       "name": "Biniöfoss",
+       "side": "R",
+       "at_m": 3360
+      },
+      {
+       "name": "Uxafótafoss",
+       "side": "R",
+       "at_m": 3370
+      }
+     ]
+    },
+    {
+     "chapter": 3,
+     "title": "Into Vik",
+     "priority": 1,
+     "km": 1.73,
+     "minutes": 1.9,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur",
+      "Austurvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4184929,
+      -18.9670012
+     ],
+     "via": [
+      [
+       63.4181959,
+       -18.9774744
+      ],
+      [
+       63.4179076,
+       -18.987726
+      ],
+      [
+       63.4177406,
+       -18.9932232
+      ],
+      [
+       63.4176714,
+       -18.9982206
+      ]
+     ],
+     "end": [
+      63.4180124,
+      -19.0015022
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 4,
+     "title": "Over the Reynisfjall ridge",
+     "priority": 1,
+     "km": 5.55,
+     "minutes": 4.3,
+     "direction": "north-west",
+     "streets": [
+      "Austurvegur",
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4180124,
+      -19.0015022
+     ],
+     "via": [
+      [
+       63.4192512,
+       -19.0060146
+      ],
+      [
+       63.4208219,
+       -19.0104839
+      ],
+      [
+       63.4223073,
+       -19.0143336
+      ],
+      [
+       63.4240856,
+       -19.0175008
+      ],
+      [
+       63.4263106,
+       -19.0196729
+      ],
+      [
+       63.4288452,
+       -19.020257
+      ],
+      [
+       63.431101,
+       -19.0197509
+      ],
+      [
+       63.4333233,
+       -19.0216131
+      ],
+      [
+       63.4350588,
+       -19.0250157
+      ],
+      [
+       63.4385048,
+       -19.0300233
+      ],
+      [
+       63.4404946,
+       -19.0328765
+      ],
+      [
+       63.4426388,
+       -19.0354604
+      ],
+      [
+       63.4452577,
+       -19.0368015
+      ],
+      [
+       63.4483657,
+       -19.0362456
+      ],
+      [
+       63.4509328,
+       -19.0366107
+      ],
+      [
+       63.4531102,
+       -19.0392571
+      ],
+      [
+       63.4543934,
+       -19.0433876
+      ],
+      [
+       63.4545837,
+       -19.0484675
+      ],
+      [
+       63.4539741,
+       -19.0533208
+      ]
+     ],
+     "end": [
+      63.4540816,
+      -19.0570506
+     ],
+     "seen": [
+      {
+       "name": "Víkurfjara",
+       "side": "L",
+       "at_m": 260
+      },
+      {
+       "name": "Hatta",
+       "side": "R",
+       "at_m": 2290
+      },
+      {
+       "name": "Reynisfjall",
+       "side": "L",
+       "at_m": 2670
+      }
+     ]
+    },
+    {
+     "chapter": 5,
+     "title": "Dyrholaey valley (1 of 3)",
+     "priority": 2,
+     "km": 5.59,
+     "minutes": 3.9,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4540816,
+      -19.0570506
+     ],
+     "via": [
+      [
+       63.4527764,
+       -19.0613014
+      ],
+      [
+       63.4544963,
+       -19.0640486
+      ],
+      [
+       63.455002,
+       -19.0690706
+      ],
+      [
+       63.455359,
+       -19.0742992
+      ],
+      [
+       63.4547553,
+       -19.0797406
+      ],
+      [
+       63.4539115,
+       -19.0865277
+      ],
+      [
+       63.4529325,
+       -19.0914923
+      ],
+      [
+       63.4515034,
+       -19.0958911
+      ],
+      [
+       63.4506144,
+       -19.1033964
+      ],
+      [
+       63.4494473,
+       -19.1090022
+      ],
+      [
+       63.4482295,
+       -19.1133174
+      ],
+      [
+       63.4475701,
+       -19.1182813
+      ],
+      [
+       63.4474383,
+       -19.1234425
+      ],
+      [
+       63.4473362,
+       -19.1297913
+      ],
+      [
+       63.4469681,
+       -19.1349408
+      ],
+      [
+       63.4453013,
+       -19.139505
+      ],
+      [
+       63.4424354,
+       -19.1431378
+      ],
+      [
+       63.4407213,
+       -19.1468778
+      ],
+      [
+       63.4394755,
+       -19.1512411
+      ]
+     ],
+     "end": [
+      63.4388087,
+      -19.1536533
+     ],
+     "seen": [
+      {
+       "name": "Reynisfjall",
+       "side": "L",
+       "at_m": 150
+      }
+     ]
+    },
+    {
+     "chapter": 6,
+     "title": "Dyrholaey valley (2 of 3)",
+     "priority": 2,
+     "km": 5.46,
+     "minutes": 3.8,
+     "direction": "north-west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4388087,
+      -19.1536533
+     ],
+     "via": [
+      [
+       63.4369771,
+       -19.1589683
+      ],
+      [
+       63.4355095,
+       -19.1628964
+      ],
+      [
+       63.4332574,
+       -19.1700456
+      ],
+      [
+       63.4319589,
+       -19.1746863
+      ],
+      [
+       63.4314325,
+       -19.1798862
+      ],
+      [
+       63.4318988,
+       -19.1849077
+      ],
+      [
+       63.4332844,
+       -19.1894235
+      ],
+      [
+       63.4353851,
+       -19.1924314
+      ],
+      [
+       63.4489508,
+       -19.2051008
+      ],
+      [
+       63.4512717,
+       -19.2073753
+      ],
+      [
+       63.458705,
+       -19.2207793
+      ]
+     ],
+     "end": [
+      63.4594344,
+      -19.2222257
+     ],
+     "seen": [
+      {
+       "name": "Geitafjall",
+       "side": "L",
+       "at_m": 640
+      },
+      {
+       "name": "Dyrhólaey",
+       "side": "L",
+       "at_m": 1030
+      },
+      {
+       "name": "Dyrhólafjara",
+       "side": "L",
+       "at_m": 1410
+      }
+     ]
+    },
+    {
+     "chapter": 7,
+     "title": "Dyrholaey valley (3 of 3)",
+     "priority": 2,
+     "km": 5.5,
+     "minutes": 3.9,
+     "direction": "north-west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4594344,
+      -19.2222257
+     ],
+     "via": [
+      [
+       63.4611172,
+       -19.2269558
+      ],
+      [
+       63.462674,
+       -19.2320177
+      ],
+      [
+       63.4641494,
+       -19.2361267
+      ],
+      [
+       63.469828,
+       -19.2499537
+      ],
+      [
+       63.471805,
+       -19.2547968
+      ],
+      [
+       63.473035,
+       -19.260567
+      ],
+      [
+       63.476595,
+       -19.2842914
+      ],
+      [
+       63.4784399,
+       -19.2965974
+      ],
+      [
+       63.4799883,
+       -19.3070106
+      ],
+      [
+       63.4811825,
+       -19.3150165
+      ]
+     ],
+     "end": [
+      63.4816901,
+      -19.3188854
+     ],
+     "seen": [
+      {
+       "name": "Pétursey",
+       "side": "L",
+       "at_m": 2770
+      },
+      {
+       "name": "Sjónarhólar",
+       "side": "R",
+       "at_m": 5140
+      }
+     ]
+    },
+    {
+     "chapter": 8,
+     "title": "Below Solheimajokull (1 of 2)",
+     "priority": 2,
+     "km": 5.23,
+     "minutes": 3.7,
+     "direction": "north-west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.4816901,
+      -19.3188854
+     ],
+     "via": [
+      [
+       63.4820351,
+       -19.3244289
+      ],
+      [
+       63.4828503,
+       -19.3295122
+      ],
+      [
+       63.4847285,
+       -19.3354633
+      ],
+      [
+       63.4860991,
+       -19.3395707
+      ],
+      [
+       63.4875305,
+       -19.3448027
+      ],
+      [
+       63.4886493,
+       -19.3502218
+      ],
+      [
+       63.4905798,
+       -19.3600147
+      ],
+      [
+       63.4977515,
+       -19.3960233
+      ],
+      [
+       63.4989812,
+       -19.4022373
+      ],
+      [
+       63.5002513,
+       -19.4085527
+      ]
+     ],
+     "end": [
+      63.5015777,
+      -19.4136285
+     ],
+     "seen": [
+      {
+       "name": "Jökulhaus",
+       "side": "R",
+       "at_m": 3910
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Below Solheimajokull (2 of 2)",
+     "priority": 2,
+     "km": 5.09,
+     "minutes": 3.6,
+     "direction": "north-west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.5015777,
+      -19.4136285
+     ],
+     "via": [
+      [
+       63.5060875,
+       -19.4299542
+      ],
+      [
+       63.5083752,
+       -19.4381511
+      ],
+      [
+       63.5096865,
+       -19.4429363
+      ],
+      [
+       63.5115336,
+       -19.4495453
+      ],
+      [
+       63.513061,
+       -19.4551013
+      ],
+      [
+       63.5145397,
+       -19.4604789
+      ],
+      [
+       63.5155412,
+       -19.4649866
+      ]
+     ],
+     "end": [
+      63.5197437,
+      -19.5062679
+     ],
+     "seen": [
+      {
+       "name": "Selfoss",
+       "side": "R",
+       "at_m": 3030
+      },
+      {
+       "name": "Kvernufoss",
+       "side": "R",
+       "at_m": 4070
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Skogafoss",
+     "priority": 1,
+     "km": 5.07,
+     "minutes": 3.6,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.5197437,
+      -19.5062679
+     ],
+     "via": [
+      [
+       63.5203162,
+       -19.5118215
+      ],
+      [
+       63.5209344,
+       -19.5183724
+      ],
+      [
+       63.5214519,
+       -19.523531
+      ],
+      [
+       63.5219684,
+       -19.5289172
+      ],
+      [
+       63.5230535,
+       -19.5375942
+      ],
+      [
+       63.5234999,
+       -19.5428682
+      ],
+      [
+       63.5233732,
+       -19.5512505
+      ],
+      [
+       63.5231171,
+       -19.5612507
+      ],
+      [
+       63.5225648,
+       -19.5679901
+      ],
+      [
+       63.5222251,
+       -19.5733572
+      ],
+      [
+       63.5237525,
+       -19.5822341
+      ],
+      [
+       63.5257973,
+       -19.5920831
+      ],
+      [
+       63.5268203,
+       -19.5969507
+      ],
+      [
+       63.5278009,
+       -19.6017847
+      ]
+     ],
+     "end": [
+      63.5283417,
+      -19.6043551
+     ],
+     "seen": [
+      {
+       "name": "Fosstorfufoss",
+       "side": "R",
+       "at_m": 210
+      },
+      {
+       "name": "Steinbogafoss",
+       "side": "R",
+       "at_m": 250
+      },
+      {
+       "name": "Hestavaðsfoss",
+       "side": "R",
+       "at_m": 380
+      },
+      {
+       "name": "Skógafoss",
+       "side": "R",
+       "at_m": 530
+      },
+      {
+       "name": "Drangshlíðarfjall",
+       "side": "R",
+       "at_m": 1620
+      }
+     ]
+    },
+    {
+     "chapter": 11,
+     "title": "Under Eyjafjallajokull (1 of 4)",
+     "priority": 1,
+     "km": 5.11,
+     "minutes": 3.9,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.5283417,
+      -19.6043551
+     ],
+     "via": [
+      [
+       63.5293727,
+       -19.6093571
+      ],
+      [
+       63.5304714,
+       -19.6147152
+      ],
+      [
+       63.5320963,
+       -19.6226905
+      ],
+      [
+       63.5338273,
+       -19.6311076
+      ],
+      [
+       63.5349799,
+       -19.6364978
+      ],
+      [
+       63.5362961,
+       -19.6416296
+      ],
+      [
+       63.5377173,
+       -19.6460155
+      ],
+      [
+       63.5393828,
+       -19.6504898
+      ],
+      [
+       63.5414732,
+       -19.6561597
+      ],
+      [
+       63.5426314,
+       -19.6609446
+      ],
+      [
+       63.5432067,
+       -19.6677381
+      ],
+      [
+       63.5434287,
+       -19.6730634
+      ],
+      [
+       63.5429475,
+       -19.6794451
+      ],
+      [
+       63.5426348,
+       -19.6844556
+      ],
+      [
+       63.5427487,
+       -19.690369
+      ],
+      [
+       63.5429594,
+       -19.695564
+      ]
+     ],
+     "end": [
+      63.54315,
+      -19.6980617
+     ],
+     "seen": [
+      {
+       "name": "Skjannanípa",
+       "side": "R",
+       "at_m": 110
+      },
+      {
+       "name": "Raufarfell",
+       "side": "R",
+       "at_m": 560
+      },
+      {
+       "name": "Lambafell",
+       "side": "R",
+       "at_m": 2790
+      }
+     ]
+    },
+    {
+     "chapter": 12,
+     "title": "Under Eyjafjallajokull (2 of 4)",
+     "priority": 1,
+     "km": 4.59,
+     "minutes": 4.1,
+     "direction": "west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.54315,
+      -19.6980617
+     ],
+     "via": [
+      [
+       63.5433178,
+       -19.7036593
+      ],
+      [
+       63.5440979,
+       -19.7090017
+      ],
+      [
+       63.544581,
+       -19.716066
+      ],
+      [
+       63.5444321,
+       -19.7211106
+      ],
+      [
+       63.5452303,
+       -19.7273299
+      ],
+      [
+       63.5460503,
+       -19.7326678
+      ],
+      [
+       63.5467804,
+       -19.7410638
+      ],
+      [
+       63.5474363,
+       -19.746252
+      ],
+      [
+       63.5487443,
+       -19.7511213
+      ],
+      [
+       63.5495835,
+       -19.7620986
+      ],
+      [
+       63.550256,
+       -19.7693526
+      ],
+      [
+       63.5508497,
+       -19.7752408
+      ]
+     ],
+     "end": [
+      63.553679,
+      -19.7861466
+     ],
+     "seen": [
+      {
+       "name": "Blóðrefafoss",
+       "side": "R",
+       "at_m": 2140
+      },
+      {
+       "name": "Holtsnúpur",
+       "side": "R",
+       "at_m": 2740
+      }
+     ]
+    },
+    {
+     "chapter": 13,
+     "title": "Under Eyjafjallajokull (3 of 4)",
+     "priority": 1,
+     "km": 5.16,
+     "minutes": 3.6,
+     "direction": "north-west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.553679,
+      -19.7861466
+     ],
+     "via": [
+      [
+       63.5552925,
+       -19.7918694
+      ],
+      [
+       63.5565653,
+       -19.7963128
+      ],
+      [
+       63.5584985,
+       -19.8031286
+      ],
+      [
+       63.5600717,
+       -19.8085734
+      ],
+      [
+       63.5614716,
+       -19.8142025
+      ],
+      [
+       63.5624444,
+       -19.8196124
+      ],
+      [
+       63.5628714,
+       -19.8263235
+      ],
+      [
+       63.5633087,
+       -19.8324658
+      ],
+      [
+       63.563955,
+       -19.8381717
+      ],
+      [
+       63.564805,
+       -19.8440678
+      ],
+      [
+       63.5659362,
+       -19.8495827
+      ],
+      [
+       63.5673117,
+       -19.8553184
+      ],
+      [
+       63.5692688,
+       -19.8634549
+      ],
+      [
+       63.5712329,
+       -19.8717472
+      ],
+      [
+       63.5723728,
+       -19.8765366
+      ]
+     ],
+     "end": [
+      63.5730937,
+      -19.879601
+     ],
+     "seen": [
+      {
+       "name": "Þríhyrningur",
+       "side": "R",
+       "at_m": 1930
+      },
+      {
+       "name": "Írárfoss",
+       "side": "R",
+       "at_m": 2730
+      }
+     ]
+    },
+    {
+     "chapter": 14,
+     "title": "Under Eyjafjallajokull (4 of 4)",
+     "priority": 1,
+     "km": 5.35,
+     "minutes": 3.8,
+     "direction": "north-west",
+     "streets": [
+      "Suðurlandsvegur"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      63.5730937,
+      -19.879601
+     ],
+     "via": [
+      [
+       63.5782717,
+       -19.902508
+      ],
+      [
+       63.5813057,
+       -19.9158344
+      ],
+      [
+       63.5822371,
+       -19.9214014
+      ],
+      [
+       63.5828754,
+       -19.9268932
+      ],
+      [
+       63.5839805,
+       -19.9329853
+      ],
+      [
+       63.5891493,
+       -19.9507163
+      ],
+      [
+       63.5916549,
+       -19.9593091
+      ],
+      [
+       63.5934347,
+       -19.9654458
+      ],
+      [
+       63.595005,
+       -19.9707884
+      ]
+     ],
+     "end": [
+      63.5961699,
+      -19.9738681
+     ],
+     "seen": [
+      {
+       "name": "Stórhöfði",
+       "side": "R",
+       "at_m": 3690
+      }
+     ]
+    }
+   ],
+   "build_first": {
+    "chapter": 3,
+    "slug": "iceland",
+    "range": "all"
+   }
+  },
+  "swiss-alps": {
+   "average_speed_factor": 0.65,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Innertkirchen valley floor (1 of 3)",
+     "priority": 3,
+     "km": 2.97,
+     "minutes": 3.7,
+     "direction": "south-east",
+     "streets": [
+      "Grimselstrasse",
+      "6"
+     ],
+     "tunnel_m": 97,
+     "timed_rules": [],
+     "start": [
+      46.7020851,
+      8.2314913
+     ],
+     "via": [
+      [
+       46.7000361,
+       8.2334683
+      ],
+      [
+       46.698365,
+       8.235878
+      ],
+      [
+       46.6966125,
+       8.238315
+      ],
+      [
+       46.694822,
+       8.2401367
+      ],
+      [
+       46.6925969,
+       8.2397473
+      ],
+      [
+       46.6906614,
+       8.2412738
+      ],
+      [
+       46.6887004,
+       8.2428306
+      ],
+      [
+       46.6869163,
+       8.2435401
+      ],
+      [
+       46.6851109,
+       8.2430143
+      ],
+      [
+       46.683893,
+       8.2462402
+      ]
+     ],
+     "end": [
+      46.6817239,
+      8.2487608
+     ],
+     "seen": [
+      {
+       "name": "Innertkirchen Kraftwerk",
+       "side": "L",
+       "at_m": 20
+      },
+      {
+       "name": "Wylerdümen",
+       "side": "L",
+       "at_m": 1040
+      },
+      {
+       "name": "Pfaffenchopf",
+       "side": "L",
+       "at_m": 1050
+      },
+      {
+       "name": "Stiergrind",
+       "side": "L",
+       "at_m": 1790
+      },
+      {
+       "name": "Loibstock",
+       "side": "R",
+       "at_m": 2200
+      }
+     ]
+    },
+    {
+     "chapter": 2,
+     "title": "Innertkirchen valley floor (2 of 3)",
+     "priority": 3,
+     "km": 2.71,
+     "minutes": 3.6,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 246,
+     "timed_rules": [],
+     "start": [
+      46.6817239,
+      8.2487608
+     ],
+     "via": [
+      [
+       46.6797961,
+       8.2506785
+      ],
+      [
+       46.6782663,
+       8.2530802
+      ],
+      [
+       46.6757058,
+       8.2554376
+      ],
+      [
+       46.6740368,
+       8.2577264
+      ],
+      [
+       46.6729642,
+       8.2607038
+      ],
+      [
+       46.6712594,
+       8.2631749
+      ],
+      [
+       46.670303,
+       8.266278
+      ],
+      [
+       46.6689537,
+       8.2688704
+      ],
+      [
+       46.6681164,
+       8.2677599
+      ]
+     ],
+     "end": [
+      46.6668056,
+      8.2702303
+     ],
+     "seen": [
+      {
+       "name": "Glogghüs",
+       "side": "R",
+       "at_m": 210
+      },
+      {
+       "name": "Bättlerhorn",
+       "side": "R",
+       "at_m": 850
+      },
+      {
+       "name": "Birglistock",
+       "side": "R",
+       "at_m": 2470
+      }
+     ]
+    },
+    {
+     "chapter": 3,
+     "title": "Innertkirchen valley floor (3 of 3)",
+     "priority": 3,
+     "km": 1.87,
+     "minutes": 3.5,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 189,
+     "timed_rules": [],
+     "start": [
+      46.6668056,
+      8.2702303
+     ],
+     "via": [
+      [
+       46.6653178,
+       8.2737047
+      ],
+      [
+       46.6641683,
+       8.2730851
+      ],
+      [
+       46.6628416,
+       8.2751324
+      ],
+      [
+       46.6608373,
+       8.276444
+      ],
+      [
+       46.6603579,
+       8.279521
+      ],
+      [
+       46.6592072,
+       8.2823399
+      ]
+     ],
+     "end": [
+      46.6589398,
+      8.2853031
+     ],
+     "seen": [
+      {
+       "name": "Birglistock",
+       "side": "R",
+       "at_m": 450
+      }
+     ]
+    },
+    {
+     "chapter": 4,
+     "title": "Guttannen village and gorge (1 of 2)",
+     "priority": 2,
+     "km": 2.19,
+     "minutes": 3.6,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      46.6589398,
+      8.2853031
+     ],
+     "via": [
+      [
+       46.6568778,
+       8.2866877
+      ],
+      [
+       46.6553059,
+       8.2889802
+      ],
+      [
+       46.6536798,
+       8.2912808
+      ],
+      [
+       46.6517615,
+       8.29328
+      ],
+      [
+       46.6500348,
+       8.2949622
+      ],
+      [
+       46.6486638,
+       8.2974745
+      ],
+      [
+       46.6467986,
+       8.2996909
+      ],
+      [
+       46.6450887,
+       8.3017834
+      ]
+     ],
+     "end": [
+      46.6440175,
+      8.3016447
+     ],
+     "seen": [
+      {
+       "name": "Ofenhoren",
+       "side": "L",
+       "at_m": 2010
+      }
+     ]
+    },
+    {
+     "chapter": 5,
+     "title": "Guttannen village and gorge (2 of 2)",
+     "priority": 2,
+     "km": 3.08,
+     "minutes": 3.5,
+     "direction": "south",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 425,
+     "timed_rules": [],
+     "start": [
+      46.6440175,
+      8.3016447
+     ],
+     "via": [
+      [
+       46.6416575,
+       8.3018284
+      ],
+      [
+       46.6394699,
+       8.3024712
+      ],
+      [
+       46.6372765,
+       8.3033244
+      ],
+      [
+       46.6350085,
+       8.3040025
+      ],
+      [
+       46.6327155,
+       8.3045338
+      ],
+      [
+       46.6304106,
+       8.304309
+      ],
+      [
+       46.6281758,
+       8.3040717
+      ],
+      [
+       46.6260648,
+       8.3036351
+      ],
+      [
+       46.6243576,
+       8.3060057
+      ],
+      [
+       46.6216177,
+       8.3063494
+      ],
+      [
+       46.6193671,
+       8.3055332
+      ]
+     ],
+     "end": [
+      46.6178568,
+      8.3054502
+     ],
+     "seen": [
+      {
+       "name": "Grosses Gelmerhorn",
+       "side": "L",
+       "at_m": 2280
+      },
+      {
+       "name": "Burg",
+       "side": "L",
+       "at_m": 2360
+      }
+     ]
+    },
+    {
+     "chapter": 6,
+     "title": "Handegg hairpins (1 of 2)",
+     "priority": 1,
+     "km": 2.95,
+     "minutes": 3.6,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 152,
+     "timed_rules": [
+      "access:conditional=no @ (Oct-May)"
+     ],
+     "start": [
+      46.6178568,
+      8.3054502
+     ],
+     "via": [
+      [
+       46.6158048,
+       8.3054234
+      ],
+      [
+       46.615233,
+       8.3058005
+      ],
+      [
+       46.6147535,
+       8.3051655
+      ],
+      [
+       46.613863,
+       8.3073941
+      ],
+      [
+       46.6120236,
+       8.3088003
+      ],
+      [
+       46.6099235,
+       8.3083945
+      ],
+      [
+       46.6078928,
+       8.3101187
+      ],
+      [
+       46.6057927,
+       8.3119047
+      ],
+      [
+       46.6053046,
+       8.3149356
+      ],
+      [
+       46.6067865,
+       8.3165752
+      ],
+      [
+       46.6069942,
+       8.31676
+      ]
+     ],
+     "end": [
+      46.6061978,
+      8.3175292
+     ],
+     "seen": [
+      {
+       "name": "Ärlenhoren",
+       "side": "R",
+       "at_m": 1030
+      },
+      {
+       "name": "Alplistock",
+       "side": "R",
+       "at_m": 1430
+      },
+      {
+       "name": "Juchlistock",
+       "side": "R",
+       "at_m": 1800
+      },
+      {
+       "name": "Burg",
+       "side": "L",
+       "at_m": 2040
+      },
+      {
+       "name": "Gelmersee",
+       "side": "L",
+       "at_m": 2040
+      }
+     ]
+    },
+    {
+     "chapter": 7,
+     "title": "Handegg hairpins (2 of 2)",
+     "priority": 1,
+     "km": 3.05,
+     "minutes": 3.5,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 874,
+     "timed_rules": [
+      "access:conditional=no @ (Oct-May)"
+     ],
+     "start": [
+      46.6061978,
+      8.3175292
+     ],
+     "via": [
+      [
+       46.5997978,
+       8.3213132
+      ],
+      [
+       46.5985809,
+       8.3239468
+      ],
+      [
+       46.596765,
+       8.3255649
+      ],
+      [
+       46.595441,
+       8.3227255
+      ],
+      [
+       46.5934099,
+       8.3236066
+      ],
+      [
+       46.5912217,
+       8.3246041
+      ],
+      [
+       46.5929689,
+       8.3244134
+      ],
+      [
+       46.5939948,
+       8.3261612
+      ],
+      [
+       46.5921422,
+       8.3251372
+      ]
+     ],
+     "end": [
+      46.5908104,
+      8.3272895
+     ],
+     "seen": [
+      {
+       "name": "Alplistock",
+       "side": "R",
+       "at_m": 120
+      },
+      {
+       "name": "Hinter Gärstenhorn",
+       "side": "L",
+       "at_m": 1240
+      },
+      {
+       "name": "Juchlistock",
+       "side": "R",
+       "at_m": 2000
+      }
+     ]
+    },
+    {
+     "chapter": 8,
+     "title": "Raeterichsbodensee",
+     "priority": 1,
+     "km": 1.3,
+     "minutes": 1.5,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 98,
+     "timed_rules": [
+      "access:conditional=no @ (Oct-May)"
+     ],
+     "start": [
+      46.5908104,
+      8.3272895
+     ],
+     "via": [
+      [
+       46.5896,
+       8.3299454
+      ],
+      [
+       46.5878462,
+       8.3311994
+      ],
+      [
+       46.5858823,
+       8.3327267
+      ],
+      [
+       46.5836786,
+       8.3332085
+      ],
+      [
+       46.5813915,
+       8.3330844
+      ]
+     ],
+     "end": [
+      46.5812236,
+      8.3331185
+     ],
+     "seen": [
+      {
+       "name": "Hinter Gärstenhorn",
+       "side": "L",
+       "at_m": 250
+      },
+      {
+       "name": "Mittler Gärstenhorn",
+       "side": "L",
+       "at_m": 550
+      },
+      {
+       "name": "Vorder Gärstenhorn",
+       "side": "L",
+       "at_m": 710
+      },
+      {
+       "name": "Räterichsbodensee",
+       "side": "R",
+       "at_m": 810
+      },
+      {
+       "name": "Hohhoren",
+       "side": "L",
+       "at_m": 1110
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Summerloch tunnel and Grimsel hairpins",
+     "priority": 1,
+     "km": 0.96,
+     "minutes": 1.1,
+     "direction": "south-east",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [
+      "access:conditional=no @ (Oct-May)"
+     ],
+     "start": [
+      46.5812236,
+      8.3331185
+     ],
+     "via": [
+      [
+       46.5793441,
+       8.3349451
+      ],
+      [
+       46.5778483,
+       8.3373518
+      ],
+      [
+       46.5758553,
+       8.3378458
+      ]
+     ],
+     "end": [
+      46.5741577,
+      8.3376012
+     ],
+     "seen": [
+      {
+       "name": "Hohhoren",
+       "side": "L",
+       "at_m": 500
+      },
+      {
+       "name": "Vorder Gärstenhorn",
+       "side": "L",
+       "at_m": 500
+      },
+      {
+       "name": "Kraftwerk Grimsel 1",
+       "side": "R",
+       "at_m": 790
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Grimselsee and the pass",
+     "priority": 1,
+     "km": 3.18,
+     "minutes": 3.8,
+     "direction": "south",
+     "streets": [
+      "6"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [
+      "access:conditional=no @ (Oct-May)"
+     ],
+     "start": [
+      46.5741577,
+      8.3376012
+     ],
+     "via": [
+      [
+       46.5736769,
+       8.3377251
+      ],
+      [
+       46.5754655,
+       8.3395555
+      ],
+      [
+       46.5753619,
+       8.3398661
+      ],
+      [
+       46.5730932,
+       8.3402049
+      ],
+      [
+       46.5707889,
+       8.3395714
+      ],
+      [
+       46.5693937,
+       8.3369789
+      ],
+      [
+       46.5677442,
+       8.3340581
+      ],
+      [
+       46.5668203,
+       8.3311046
+      ],
+      [
+       46.566677,
+       8.3327221
+      ],
+      [
+       46.5674186,
+       8.3358148
+      ],
+      [
+       46.5678568,
+       8.3385921
+      ],
+      [
+       46.5665092,
+       8.3359012
+      ]
+     ],
+     "end": [
+      46.5658639,
+      8.3357587
+     ],
+     "seen": [
+      {
+       "name": "Spitallamm",
+       "side": "R",
+       "at_m": 50
+      },
+      {
+       "name": "Räterichsbodensee",
+       "side": "L",
+       "at_m": 290
+      },
+      {
+       "name": "Hohhoren",
+       "side": "L",
+       "at_m": 320
+      },
+      {
+       "name": "Sattelegg",
+       "side": "L",
+       "at_m": 580
+      },
+      {
+       "name": "Alte Spitallamm",
+       "side": "R",
+       "at_m": 1300
+      },
+      {
+       "name": "Juchlistock",
+       "side": "R",
+       "at_m": 1630
+      },
+      {
+       "name": "Sidelhorn",
+       "side": "R",
+       "at_m": 1630
+      }
+     ]
+    }
+   ],
+   "build_first": {
+    "chapter": 8,
+    "slug": "swiss-alps",
+    "range": "all"
+   }
+  },
+  "amalfi": {
+   "average_speed_factor": 0.85,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Vietri sul Mare, the ceramics town",
+     "priority": 3,
+     "km": 1.31,
+     "minutes": 1.8,
+     "direction": "south-west",
+     "streets": [
+      "Via Costiera Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6711572,
+      14.7248873
+     ],
+     "via": [
+      [
+       40.6711929,
+       14.7225032
+      ],
+      [
+       40.6700988,
+       14.7217171
+      ],
+      [
+       40.6687635,
+       14.719733
+      ],
+      [
+       40.6670265,
+       14.7182191
+      ],
+      [
+       40.6649183,
+       14.7165428
+      ]
+     ],
+     "end": [
+      40.6648075,
+      14.7164537
+     ],
+     "seen": [
+      {
+       "name": "Museo provinciale della ceramica",
+       "side": "R",
+       "at_m": 490
+      }
+     ]
+    },
+    {
+     "chapter": 2,
+     "title": "Vietri to Cetara cliffs",
+     "priority": 3,
+     "km": 2.52,
+     "minutes": 3.6,
+     "direction": "south-west",
+     "streets": [
+      "Via Costiera Amalfitana",
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6648075,
+      14.7164537
+     ],
+     "via": [
+      [
+       40.6655589,
+       14.7135942
+      ],
+      [
+       40.6643207,
+       14.7133138
+      ],
+      [
+       40.6623881,
+       14.7132438
+      ],
+      [
+       40.6610826,
+       14.7122611
+      ],
+      [
+       40.6589936,
+       14.7112463
+      ],
+      [
+       40.6575562,
+       14.7098765
+      ],
+      [
+       40.6558175,
+       14.7082865
+      ],
+      [
+       40.6538188,
+       14.7072546
+      ],
+      [
+       40.6519436,
+       14.7060038
+      ]
+     ],
+     "end": [
+      40.6506449,
+      14.7045645
+     ],
+     "seen": [
+      {
+       "name": "Torre di Albori",
+       "side": "L",
+       "at_m": 20
+      }
+     ]
+    },
+    {
+     "chapter": 3,
+     "title": "Cetara, tuna-fishing harbour and tower",
+     "priority": 2,
+     "km": 1.87,
+     "minutes": 2.6,
+     "direction": "south-west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6506449,
+      14.7045645
+     ],
+     "via": [
+      [
+       40.6489381,
+       14.7039442
+      ],
+      [
+       40.647111,
+       14.703358
+      ],
+      [
+       40.6476808,
+       14.7006294
+      ],
+      [
+       40.6458343,
+       14.7013688
+      ],
+      [
+       40.6445543,
+       14.6989323
+      ],
+      [
+       40.6428057,
+       14.6982309
+      ],
+      [
+       40.6411748,
+       14.6972241
+      ]
+     ],
+     "end": [
+      40.6403875,
+      14.6976273
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 4,
+     "title": "Capo d'Orso (1 of 3)",
+     "priority": 1,
+     "km": 2.69,
+     "minutes": 3.8,
+     "direction": "south-west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6403875,
+      14.6976273
+     ],
+     "via": [
+      [
+       40.6406984,
+       14.6954384
+      ],
+      [
+       40.6388692,
+       14.6953588
+      ],
+      [
+       40.6396001,
+       14.6930605
+      ],
+      [
+       40.6404819,
+       14.6906146
+      ],
+      [
+       40.6409789,
+       14.6881634
+      ],
+      [
+       40.639202,
+       14.6893894
+      ],
+      [
+       40.6372289,
+       14.690286
+      ],
+      [
+       40.6356402,
+       14.6913763
+      ],
+      [
+       40.634602,
+       14.6888366
+      ],
+      [
+       40.6346484,
+       14.6864342
+      ]
+     ],
+     "end": [
+      40.6348174,
+      14.6847993
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 5,
+     "title": "Capo d'Orso (2 of 3)",
+     "priority": 1,
+     "km": 2.72,
+     "minutes": 3.8,
+     "direction": "west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 107,
+     "timed_rules": [],
+     "start": [
+      40.6348174,
+      14.6847993
+     ],
+     "via": [
+      [
+       40.6348477,
+       14.682004
+      ],
+      [
+       40.6348298,
+       14.679513
+      ],
+      [
+       40.6362572,
+       14.6785077
+      ],
+      [
+       40.6373207,
+       14.6762431
+      ],
+      [
+       40.6377214,
+       14.6737052
+      ],
+      [
+       40.6389057,
+       14.6720516
+      ],
+      [
+       40.6388493,
+       14.6694131
+      ],
+      [
+       40.6405461,
+       14.6677459
+      ],
+      [
+       40.6421104,
+       14.6672841
+      ],
+      [
+       40.6404312,
+       14.6658612
+      ]
+     ],
+     "end": [
+      40.6403588,
+      14.6647489
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 6,
+     "title": "Capo d'Orso (3 of 3)",
+     "priority": 1,
+     "km": 2.66,
+     "minutes": 3.8,
+     "direction": "north-west",
+     "streets": [
+      "Strada Statale Amalfitana",
+      "Via Giovanni Amendola"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6403588,
+      14.6647489
+     ],
+     "via": [
+      [
+       40.6417325,
+       14.6637034
+      ],
+      [
+       40.6430018,
+       14.6614057
+      ],
+      [
+       40.6431122,
+       14.659546
+      ],
+      [
+       40.6425901,
+       14.6569408
+      ],
+      [
+       40.6431072,
+       14.6543534
+      ],
+      [
+       40.6433401,
+       14.6518478
+      ],
+      [
+       40.644957,
+       14.6516645
+      ],
+      [
+       40.6456452,
+       14.6500566
+      ],
+      [
+       40.6442068,
+       14.6484316
+      ],
+      [
+       40.6458074,
+       14.6460524
+      ]
+     ],
+     "end": [
+      40.6463506,
+      14.645865
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 7,
+     "title": "Maiori sea front",
+     "priority": 2,
+     "km": 1.73,
+     "minutes": 2.4,
+     "direction": "west",
+     "streets": [
+      "Via Giovanni Amendola"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6463506,
+      14.645865
+     ],
+     "via": [
+      [
+       40.6470965,
+       14.6436684
+      ],
+      [
+       40.648129,
+       14.6409908
+      ],
+      [
+       40.6490131,
+       14.6380814
+      ],
+      [
+       40.6494702,
+       14.6350551
+      ],
+      [
+       40.647958,
+       14.6335964
+      ],
+      [
+       40.6483244,
+       14.6307494
+      ]
+     ],
+     "end": [
+      40.6494259,
+      14.6292773
+     ],
+     "seen": [
+      {
+       "name": "Giardini Palazzo Mezzacapo",
+       "side": "R",
+       "at_m": 480
+      },
+      {
+       "name": "Collegiata di Santa Maria a Mare",
+       "side": "R",
+       "at_m": 540
+      },
+      {
+       "name": "San Francesco",
+       "side": "R",
+       "at_m": 860
+      },
+      {
+       "name": "Chiesa di San Francesco",
+       "side": "R",
+       "at_m": 980
+      }
+     ]
+    },
+    {
+     "chapter": 8,
+     "title": "Minori and the climb to Castiglione",
+     "priority": 2,
+     "km": 2.93,
+     "minutes": 4.1,
+     "direction": "south-west",
+     "streets": [
+      "Via Giovanni Amendola",
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6494259,
+      14.6292773
+     ],
+     "via": [
+      [
+       40.6493234,
+       14.6263731
+      ],
+      [
+       40.6506217,
+       14.6253226
+      ],
+      [
+       40.6484371,
+       14.6255648
+      ],
+      [
+       40.6478893,
+       14.6231317
+      ],
+      [
+       40.6464603,
+       14.6211385
+      ],
+      [
+       40.6461053,
+       14.6186805
+      ],
+      [
+       40.6440837,
+       14.6182137
+      ],
+      [
+       40.6422509,
+       14.6180711
+      ],
+      [
+       40.6407457,
+       14.6154964
+      ],
+      [
+       40.6394698,
+       14.613322
+      ],
+      [
+       40.6374871,
+       14.6122773
+      ]
+     ],
+     "end": [
+      40.637157,
+      14.6117688
+     ],
+     "seen": [
+      {
+       "name": "Basilica di Santa Trofimena",
+       "side": "R",
+       "at_m": 110
+      },
+      {
+       "name": "Villa Marittima Romana",
+       "side": "R",
+       "at_m": 360
+      },
+      {
+       "name": "Torre Maggiore",
+       "side": "R",
+       "at_m": 1320
+      },
+      {
+       "name": "Terrazza dell'Infinito",
+       "side": "R",
+       "at_m": 2250
+      },
+      {
+       "name": "Santi Filippo e Giacomo",
+       "side": "R",
+       "at_m": 2460
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Atrani: road on arches above the square",
+     "priority": 1,
+     "km": 0.98,
+     "minutes": 1.4,
+     "direction": "south-west",
+     "streets": [
+      "Strada Statale Amalfitana",
+      "Via Pantaleone Comite"
+     ],
+     "tunnel_m": 92,
+     "timed_rules": [],
+     "start": [
+      40.637157,
+      14.6117688
+     ],
+     "via": [
+      [
+       40.6360875,
+       14.6103026
+      ],
+      [
+       40.6351284,
+       14.6082752
+      ],
+      [
+       40.6331614,
+       14.6069808
+      ]
+     ],
+     "end": [
+      40.6335787,
+      14.6049054
+     ],
+     "seen": [
+      {
+       "name": "Collegiata di Santa Maria Maddalena",
+       "side": "R",
+       "at_m": 210
+      },
+      {
+       "name": "Maria Santissima del Carmelo",
+       "side": "R",
+       "at_m": 250
+      },
+      {
+       "name": "Chiesa del Santissimo Salvatore de' Birecto",
+       "side": "R",
+       "at_m": 260
+      },
+      {
+       "name": "San Salvatore de Birecto",
+       "side": "R",
+       "at_m": 270
+      },
+      {
+       "name": "Torre dello Ziro",
+       "side": "R",
+       "at_m": 390
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Amalfi harbour",
+     "priority": 1,
+     "km": 2.05,
+     "minutes": 2.9,
+     "direction": "south-west",
+     "streets": [
+      "Strada Statale Amalfitana",
+      "Via Matteo Camera",
+      "Via Salvatore Quasimodo"
+     ],
+     "tunnel_m": 208,
+     "timed_rules": [],
+     "start": [
+      40.6335787,
+      14.6049054
+     ],
+     "via": [
+      [
+       40.6338614,
+       14.6022547
+      ],
+      [
+       40.6335652,
+       14.5993146
+      ],
+      [
+       40.6325642,
+       14.5967664
+      ],
+      [
+       40.6310989,
+       14.5949891
+      ],
+      [
+       40.6298282,
+       14.592845
+      ],
+      [
+       40.6278536,
+       14.5912017
+      ],
+      [
+       40.6266781,
+       14.5887119
+      ],
+      [
+       40.6254922,
+       14.5862835
+      ]
+     ],
+     "end": [
+      40.6254606,
+      14.5861558
+     ],
+     "seen": [
+      {
+       "name": "Palazzo San Benedetto",
+       "side": "R",
+       "at_m": 90
+      },
+      {
+       "name": "Duomo di Amalfi",
+       "side": "R",
+       "at_m": 130
+      },
+      {
+       "name": "Basilica del Crocifisso",
+       "side": "R",
+       "at_m": 150
+      },
+      {
+       "name": "Basilica del Crocifisso - Museo Diocesiano",
+       "side": "R",
+       "at_m": 170
+      },
+      {
+       "name": "Museo Diocesano",
+       "side": "R",
+       "at_m": 170
+      },
+      {
+       "name": "Arsenale di Amalfi",
+       "side": "L",
+       "at_m": 240
+      },
+      {
+       "name": "Porto di Amalfi Marina Coppola",
+       "side": "L",
+       "at_m": 770
+      }
+     ]
+    },
+    {
+     "chapter": 11,
+     "title": "Conca dei Marini (1 of 2)",
+     "priority": 2,
+     "km": 1.5,
+     "minutes": 3.2,
+     "direction": "south-west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6254606,
+      14.5861558
+     ],
+     "via": [
+      [
+       40.6267718,
+       14.5841212
+      ],
+      [
+       40.6254503,
+       14.583954
+      ],
+      [
+       40.6236921,
+       14.5824543
+      ],
+      [
+       40.6222241,
+       14.5799035
+      ],
+      [
+       40.6204194,
+       14.5784106
+      ]
+     ],
+     "end": [
+      40.6194706,
+      14.5768064
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 12,
+     "title": "Conca dei Marini (2 of 2)",
+     "priority": 2,
+     "km": 2.22,
+     "minutes": 3.1,
+     "direction": "west",
+     "streets": [
+      "Strada Statale Amalfitana",
+      "Via Smeraldo"
+     ],
+     "tunnel_m": 34,
+     "timed_rules": [],
+     "start": [
+      40.6194706,
+      14.5768064
+     ],
+     "via": [
+      [
+       40.6181292,
+       14.5750802
+      ],
+      [
+       40.616097,
+       14.5753181
+      ],
+      [
+       40.6143166,
+       14.5744146
+      ],
+      [
+       40.6154423,
+       14.5724003
+      ],
+      [
+       40.6161358,
+       14.5696648
+      ],
+      [
+       40.6155807,
+       14.5673518
+      ],
+      [
+       40.615609,
+       14.5653729
+      ],
+      [
+       40.6156119,
+       14.5627867
+      ]
+     ],
+     "end": [
+      40.6149109,
+      14.5617923
+     ],
+     "seen": [
+      {
+       "name": "Grotta dello Smeraldo",
+       "side": "L",
+       "at_m": 1310
+      }
+     ]
+    },
+    {
+     "chapter": 13,
+     "title": "Furore fjord bridge",
+     "priority": 1,
+     "km": 3.26,
+     "minutes": 4.6,
+     "direction": "west",
+     "streets": [
+      "Via Smeraldo",
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 163,
+     "timed_rules": [],
+     "start": [
+      40.6149109,
+      14.5617923
+     ],
+     "via": [
+      [
+       40.6151172,
+       14.5585976
+      ],
+      [
+       40.6139502,
+       14.5557305
+      ],
+      [
+       40.6139332,
+       14.5529885
+      ],
+      [
+       40.6143535,
+       14.5503227
+      ],
+      [
+       40.6146306,
+       14.5476165
+      ],
+      [
+       40.6147251,
+       14.5448843
+      ],
+      [
+       40.6146305,
+       14.5425994
+      ],
+      [
+       40.6136531,
+       14.5401966
+      ],
+      [
+       40.614758,
+       14.5385778
+      ],
+      [
+       40.6126157,
+       14.5379234
+      ],
+      [
+       40.6114294,
+       14.5356628
+      ],
+      [
+       40.6103131,
+       14.533142
+      ]
+     ],
+     "end": [
+      40.6096846,
+      14.5316648
+     ],
+     "seen": [
+      {
+       "name": "Chiesa di San Giovanni Battista",
+       "side": "R",
+       "at_m": 2670
+      }
+     ]
+    },
+    {
+     "chapter": 14,
+     "title": "Praiano",
+     "priority": 2,
+     "km": 2.87,
+     "minutes": 5.0,
+     "direction": "north-west",
+     "streets": [
+      "Strada Statale Amalfitana",
+      "Via G. Capriglione"
+     ],
+     "tunnel_m": 113,
+     "timed_rules": [],
+     "start": [
+      40.6096846,
+      14.5316648
+     ],
+     "via": [
+      [
+       40.6080438,
+       14.5294596
+      ],
+      [
+       40.6085831,
+       14.5267544
+      ],
+      [
+       40.6104188,
+       14.5249472
+      ],
+      [
+       40.612232,
+       14.5230606
+      ],
+      [
+       40.6144109,
+       14.5222957
+      ],
+      [
+       40.6163228,
+       14.523028
+      ],
+      [
+       40.6162716,
+       14.5204578
+      ],
+      [
+       40.6184721,
+       14.5201701
+      ],
+      [
+       40.6182275,
+       14.5181118
+      ],
+      [
+       40.6185089,
+       14.5161194
+      ],
+      [
+       40.6193428,
+       14.5144654
+      ]
+     ],
+     "end": [
+      40.619222,
+      14.514213
+     ],
+     "seen": [
+      {
+       "name": "Chiesa di San Gennaro",
+       "side": "L",
+       "at_m": 1010
+      }
+     ]
+    },
+    {
+     "chapter": 15,
+     "title": "Cliffs to Arienzo",
+     "priority": 2,
+     "km": 1.68,
+     "minutes": 2.4,
+     "direction": "north-west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.619222,
+      14.514213
+     ],
+     "via": [
+      [
+       40.6205487,
+       14.5119035
+      ],
+      [
+       40.622219,
+       14.5099347
+      ],
+      [
+       40.6237154,
+       14.5095529
+      ],
+      [
+       40.6251276,
+       14.5092405
+      ],
+      [
+       40.6242313,
+       14.5080054
+      ],
+      [
+       40.6237372,
+       14.5052254
+      ]
+     ],
+     "end": [
+      40.6237388,
+      14.5037997
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 16,
+     "title": "Into Positano",
+     "priority": 1,
+     "km": 1.61,
+     "minutes": 3.0,
+     "direction": "north-west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6237388,
+      14.5037997
+     ],
+     "via": [
+      [
+       40.6240292,
+       14.5022708
+      ],
+      [
+       40.6251874,
+       14.4998634
+      ],
+      [
+       40.6262822,
+       14.4976038
+      ],
+      [
+       40.6282452,
+       14.4970022
+      ],
+      [
+       40.6278329,
+       14.4948738
+      ],
+      [
+       40.6279207,
+       14.4928104
+      ]
+     ],
+     "end": [
+      40.6281904,
+      14.4920629
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 17,
+     "title": "Through upper Positano",
+     "priority": 1,
+     "km": 2.15,
+     "minutes": 4.3,
+     "direction": "west",
+     "streets": [
+      "Strada Statale Amalfitana",
+      "Via Guglielmo Marconi"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6281904,
+      14.4920629
+     ],
+     "via": [
+      [
+       40.6281944,
+       14.4897165
+      ],
+      [
+       40.6298087,
+       14.487687
+      ],
+      [
+       40.6311705,
+       14.4865647
+      ],
+      [
+       40.6320437,
+       14.4850472
+      ],
+      [
+       40.6340918,
+       14.4852138
+      ],
+      [
+       40.6330423,
+       14.483118
+      ],
+      [
+       40.6317476,
+       14.4824129
+      ],
+      [
+       40.6300011,
+       14.4819874
+      ]
+     ],
+     "end": [
+      40.6294103,
+      14.4817502
+     ],
+     "seen": []
+    },
+    {
+     "chapter": 18,
+     "title": "Belvedere and the road west (1 of 2)",
+     "priority": 2,
+     "km": 1.71,
+     "minutes": 2.8,
+     "direction": "south-west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6294103,
+      14.4817502
+     ],
+     "via": [
+      [
+       40.629805,
+       14.4790145
+      ],
+      [
+       40.6290265,
+       14.4775806
+      ],
+      [
+       40.6272849,
+       14.479025
+      ],
+      [
+       40.6256586,
+       14.4770886
+      ],
+      [
+       40.6255279,
+       14.4744202
+      ],
+      [
+       40.6248407,
+       14.4721043
+      ]
+     ],
+     "end": [
+      40.6239508,
+      14.4710541
+     ],
+     "seen": [
+      {
+       "name": "Spiaggia Fornillo",
+       "side": "L",
+       "at_m": 620
+      }
+     ]
+    },
+    {
+     "chapter": 19,
+     "title": "Belvedere and the road west (2 of 2)",
+     "priority": 2,
+     "km": 2.01,
+     "minutes": 2.8,
+     "direction": "west",
+     "streets": [
+      "Strada Statale Amalfitana"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      40.6239508,
+      14.4710541
+     ],
+     "via": [
+      [
+       40.6223705,
+       14.4703125
+      ],
+      [
+       40.6219272,
+       14.4679966
+      ],
+      [
+       40.6214782,
+       14.4655165
+      ],
+      [
+       40.6196421,
+       14.4662181
+      ],
+      [
+       40.6192438,
+       14.4635482
+      ],
+      [
+       40.6188174,
+       14.4613465
+      ],
+      [
+       40.6210596,
+       14.4582009
+      ]
+     ],
+     "end": [
+      40.6214855,
+      14.4575573
+     ],
+     "seen": []
+    }
+   ],
+   "build_first": {
+    "chapter": 16,
+    "slug": "amalfi",
+    "range": "700 to 1500 m"
+   }
+  },
+  "tokyo": {
+   "average_speed_factor": 0.6,
+   "chapters": [
+    {
+     "chapter": 1,
+     "title": "Kabukicho and the rail bridge",
+     "priority": 1,
+     "km": 1.36,
+     "minutes": 2.4,
+     "direction": "west",
+     "streets": [
+      "Yasukuni Street",
+      "4;5;302",
+      "Ōme Kaidō",
+      "Ome-Kaido Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6919616,
+      139.7073496
+     ],
+     "via": [
+      [
+       35.6927081,
+       139.7045328
+      ],
+      [
+       35.6934533,
+       139.7016726
+      ],
+      [
+       35.6935617,
+       139.698948
+      ],
+      [
+       35.6934149,
+       139.6960537
+      ],
+      [
+       35.6941846,
+       139.6933357
+      ]
+     ],
+     "end": [
+      35.6943103,
+      139.6929456
+     ],
+     "seen": [
+      {
+       "name": "Shinjuku Piccadilly",
+       "side": "L",
+       "at_m": 330
+      },
+      {
+       "name": "新宿ピカデリー",
+       "side": "L",
+       "at_m": 340
+      },
+      {
+       "name": "B&V Kabukicho Building",
+       "side": "R",
+       "at_m": 420
+      },
+      {
+       "name": "Shinjuku Subnade",
+       "side": "R",
+       "at_m": 560
+      },
+      {
+       "name": "Shinjuku Big Girder Bridge",
+       "side": "R",
+       "at_m": 710
+      },
+      {
+       "name": "Kawaijuku",
+       "side": "R",
+       "at_m": 980
+      },
+      {
+       "name": "Shinjuku Police Station",
+       "side": "L",
+       "at_m": 1190
+      }
+     ]
+    },
+    {
+     "chapter": 2,
+     "title": "Nishi-Shinjuku towers",
+     "priority": 1,
+     "km": 0.98,
+     "minutes": 2.3,
+     "direction": "south",
+     "streets": [
+      "Ome-Kaido Avenue",
+      "Kita-dori Ave.",
+      "Gijido-dori Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6943103,
+      139.6929456
+     ],
+     "via": [
+      [
+       35.6937259,
+       139.6910157
+      ],
+      [
+       35.6924101,
+       139.6928485
+      ],
+      [
+       35.6901874,
+       139.6936404
+      ]
+     ],
+     "end": [
+      35.6888188,
+      139.6939741
+     ],
+     "seen": [
+      {
+       "name": "Nishi-shinjuku",
+       "side": "R",
+       "at_m": 10
+      },
+      {
+       "name": "Tokyo Medical University Hospital",
+       "side": "L",
+       "at_m": 80
+      },
+      {
+       "name": "Shinjuku Oak Tower",
+       "side": "R",
+       "at_m": 190
+      },
+      {
+       "name": "Memorial Museum for Soldiers, Detainees in Siberia, and Postwar Repatriates",
+       "side": "R",
+       "at_m": 520
+      },
+      {
+       "name": "Shinjuku Sumitomo Building",
+       "side": "R",
+       "at_m": 520
+      },
+      {
+       "name": "Tochomae",
+       "side": "R",
+       "at_m": 600
+      },
+      {
+       "name": "Keio Plaza Hotel",
+       "side": "L",
+       "at_m": 700
+      }
+     ]
+    },
+    {
+     "chapter": 3,
+     "title": "Under the city hall to Koshu-kaido",
+     "priority": 1,
+     "km": 0.98,
+     "minutes": 1.7,
+     "direction": "east",
+     "streets": [
+      "Gijido-dori Avenue",
+      "Koshu-kaido Avenue",
+      "Kōshū Kaidō"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6888188,
+      139.6939741
+     ],
+     "via": [
+      [
+       35.6871827,
+       139.6952517
+      ],
+      [
+       35.6882412,
+       139.6978604
+      ],
+      [
+       35.6892509,
+       139.7011442
+      ]
+     ],
+     "end": [
+      35.6895534,
+      139.7024261
+     ],
+     "seen": [
+      {
+       "name": "Shinjuku Monolith Building",
+       "side": "L",
+       "at_m": 50
+      },
+      {
+       "name": "KDDI Building",
+       "side": "L",
+       "at_m": 120
+      },
+      {
+       "name": "Keio Mall Annex",
+       "side": "R",
+       "at_m": 460
+      },
+      {
+       "name": "Shinsen-Shinjuku",
+       "side": "R",
+       "at_m": 610
+      },
+      {
+       "name": "LUMINE1",
+       "side": "L",
+       "at_m": 640
+      },
+      {
+       "name": "新宿跨線橋",
+       "side": "R",
+       "at_m": 840
+      },
+      {
+       "name": "JR Shinjuku Miraina Tower",
+       "side": "R",
+       "at_m": 850
+      }
+     ]
+    },
+    {
+     "chapter": 4,
+     "title": "Shinjuku station south side to Meiji-dori",
+     "priority": 2,
+     "km": 1.38,
+     "minutes": 2.7,
+     "direction": "south",
+     "streets": [
+      "Koshu-kaido Avenue",
+      "Meiji-dori Avenue",
+      "Meiji-dori Ave."
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6895534,
+      139.7024261
+     ],
+     "via": [
+      [
+       35.6886417,
+       139.7034233
+      ],
+      [
+       35.6862945,
+       139.7033677
+      ],
+      [
+       35.6838873,
+       139.7044033
+      ],
+      [
+       35.681598,
+       139.7046145
+      ]
+     ],
+     "end": [
+      35.6794682,
+      139.7047717
+     ],
+     "seen": [
+      {
+       "name": "JR Shinjuku Miraina Tower",
+       "side": "R",
+       "at_m": 20
+      },
+      {
+       "name": "Tenryuji Temple",
+       "side": "L",
+       "at_m": 140
+      },
+      {
+       "name": "Takashimaya Times Square",
+       "side": "R",
+       "at_m": 260
+      },
+      {
+       "name": "NTT Docomo Yoyogi Building",
+       "side": "R",
+       "at_m": 590
+      },
+      {
+       "name": "裏参道公衆便所",
+       "side": "R",
+       "at_m": 1060
+      }
+     ]
+    },
+    {
+     "chapter": 5,
+     "title": "Meiji-dori to Harajuku",
+     "priority": 2,
+     "km": 1.32,
+     "minutes": 2.6,
+     "direction": "south",
+     "streets": [
+      "Meiji-dori Ave.",
+      "Meiji Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6794682,
+      139.7047717
+     ],
+     "via": [
+      [
+       35.6773422,
+       139.7062535
+      ],
+      [
+       35.6750145,
+       139.7068818
+      ],
+      [
+       35.6727725,
+       139.7081056
+      ],
+      [
+       35.6706745,
+       139.7070896
+      ]
+     ],
+     "end": [
+      35.6687492,
+      139.705623
+     ],
+     "seen": [
+      {
+       "name": "Kita-sando",
+       "side": "R",
+       "at_m": 120
+      },
+      {
+       "name": "Sumitomo Fudosan Harajuku Bldg.",
+       "side": "L",
+       "at_m": 670
+      },
+      {
+       "name": "Embassy of Turkey",
+       "side": "L",
+       "at_m": 780
+      },
+      {
+       "name": "Harajuku Police Station",
+       "side": "R",
+       "at_m": 930
+      },
+      {
+       "name": "神宮前タワービルディング",
+       "side": "R",
+       "at_m": 1090
+      },
+      {
+       "name": "Laforet Harajuku",
+       "side": "R",
+       "at_m": 1290
+      },
+      {
+       "name": "Ota Memorial Museum of Art",
+       "side": "R",
+       "at_m": 1290
+      }
+     ]
+    },
+    {
+     "chapter": 6,
+     "title": "Omotesando zelkova avenue",
+     "priority": 1,
+     "km": 0.78,
+     "minutes": 1.6,
+     "direction": "south-east",
+     "streets": [
+      "Omotesandō"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6687492,
+      139.705623
+     ],
+     "via": [
+      [
+       35.6675378,
+       139.7075709
+      ],
+      [
+       35.666373,
+       139.710087
+      ],
+      [
+       35.665253,
+       139.7125087
+      ]
+     ],
+     "end": [
+      35.6651167,
+      139.7126014
+     ],
+     "seen": [
+      {
+       "name": "Cat Street",
+       "side": "R",
+       "at_m": 170
+      },
+      {
+       "name": "gyre",
+       "side": "R",
+       "at_m": 190
+      },
+      {
+       "name": "Omotesando Hills",
+       "side": "L",
+       "at_m": 320
+      },
+      {
+       "name": "Zenkoji",
+       "side": "L",
+       "at_m": 660
+      },
+      {
+       "name": "Omote-sando",
+       "side": "R",
+       "at_m": 730
+      }
+     ]
+    },
+    {
+     "chapter": 7,
+     "title": "Aoyama to Shibuya",
+     "priority": 2,
+     "km": 1.32,
+     "minutes": 2.6,
+     "direction": "south-west",
+     "streets": [
+      "Aoyama-dōri",
+      "Aoyama-dori",
+      "Miyamasu-zaka Street",
+      "旧大山街道"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6651167,
+      139.7126014
+     ],
+     "via": [
+      [
+       35.6631393,
+       139.7107283
+      ],
+      [
+       35.6615799,
+       139.7083183
+      ],
+      [
+       35.6601376,
+       139.7060675
+      ],
+      [
+       35.659672,
+       139.7031871
+      ]
+     ],
+     "end": [
+      35.6594821,
+      139.7005723
+     ],
+     "seen": [
+      {
+       "name": "Spiral",
+       "side": "L",
+       "at_m": 180
+      },
+      {
+       "name": "Ao",
+       "side": "R",
+       "at_m": 230
+      },
+      {
+       "name": "SHIBUYA AXSH",
+       "side": "L",
+       "at_m": 970
+      },
+      {
+       "name": "Miyamasuzaka Building",
+       "side": "L",
+       "at_m": 1040
+      },
+      {
+       "name": "Shibuya",
+       "side": "L",
+       "at_m": 1160
+      },
+      {
+       "name": "Shibuya Toei Plaza",
+       "side": "R",
+       "at_m": 1200
+      },
+      {
+       "name": "MAGNET SHIBUYA",
+       "side": "R",
+       "at_m": 1280
+      }
+     ]
+    },
+    {
+     "chapter": 8,
+     "title": "Shibuya scramble crossing",
+     "priority": 1,
+     "km": 0.64,
+     "minutes": 1.3,
+     "direction": "east",
+     "streets": [
+      "Jingu-dori Street",
+      "Tamagawa Street",
+      "Roppongi Street",
+      "Roppongi-dori Avenue"
+     ],
+     "tunnel_m": 45,
+     "timed_rules": [],
+     "start": [
+      35.6594821,
+      139.7005723
+     ],
+     "via": [
+      [
+       35.657703,
+       139.701651
+      ],
+      [
+       35.6582641,
+       139.704407
+      ]
+     ],
+     "end": [
+      35.6583803,
+      139.7051192
+     ],
+     "seen": [
+      {
+       "name": "Shibuya",
+       "side": "L",
+       "at_m": 190
+      },
+      {
+       "name": "Shibuya Scramble Square",
+       "side": "L",
+       "at_m": 280
+      },
+      {
+       "name": "Shibuya Sky",
+       "side": "L",
+       "at_m": 290
+      },
+      {
+       "name": "Shibuya Stream",
+       "side": "R",
+       "at_m": 320
+      },
+      {
+       "name": "Shibuya Hikarie",
+       "side": "L",
+       "at_m": 420
+      },
+      {
+       "name": "Shibuya Police Station",
+       "side": "R",
+       "at_m": 420
+      },
+      {
+       "name": "SHIBUYA AXSH",
+       "side": "L",
+       "at_m": 510
+      }
+     ]
+    },
+    {
+     "chapter": 9,
+     "title": "Roppongi-dori under the expressway",
+     "priority": 2,
+     "km": 2.47,
+     "minutes": 4.7,
+     "direction": "east",
+     "streets": [
+      "Roppongi-dori Avenue",
+      "Roppongi-dori"
+     ],
+     "tunnel_m": 112,
+     "timed_rules": [],
+     "start": [
+      35.6583803,
+      139.7051192
+     ],
+     "via": [
+      [
+       35.6584798,
+       139.708279
+      ],
+      [
+       35.6587613,
+       139.7113347
+      ],
+      [
+       35.6590544,
+       139.7145989
+      ],
+      [
+       35.6593711,
+       139.7178878
+      ],
+      [
+       35.6596845,
+       139.7207423
+      ],
+      [
+       35.6598918,
+       139.7235792
+      ],
+      [
+       35.6606911,
+       139.7262454
+      ],
+      [
+       35.6621122,
+       139.7295966
+      ]
+     ],
+     "end": [
+      35.662934,
+      139.7313883
+     ],
+     "seen": [
+      {
+       "name": "Shibuya Cross Tower",
+       "side": "L",
+       "at_m": 20
+      },
+      {
+       "name": "東福寺",
+       "side": "R",
+       "at_m": 130
+      },
+      {
+       "name": "Kurenai Museum",
+       "side": "L",
+       "at_m": 1180
+      },
+      {
+       "name": "EXタワー",
+       "side": "L",
+       "at_m": 2030
+      },
+      {
+       "name": "EX THEATER ROPPONGI",
+       "side": "L",
+       "at_m": 2040
+      },
+      {
+       "name": "Izumo Taisha Shrine Tokyo Branch",
+       "side": "L",
+       "at_m": 2220
+      },
+      {
+       "name": "Roppongi",
+       "side": "R",
+       "at_m": 2450
+      }
+     ]
+    },
+    {
+     "chapter": 10,
+     "title": "Roppongi crossing to Tokyo Tower",
+     "priority": 1,
+     "km": 1.48,
+     "minutes": 3.1,
+     "direction": "east",
+     "streets": [
+      "Roppongi dori",
+      "Gaien Higashi-dori",
+      "Gaien-Higashi Street",
+      "Tokyo Tower Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.662934,
+      139.7313883
+     ],
+     "via": [
+      [
+       35.662471,
+       139.7339722
+      ],
+      [
+       35.6616289,
+       139.7366384
+      ],
+      [
+       35.6606181,
+       139.7394896
+      ],
+      [
+       35.659568,
+       139.7420979
+      ],
+      [
+       35.6593615,
+       139.7449926
+      ]
+     ],
+     "end": [
+      35.6587757,
+      139.7461653
+     ],
+     "seen": [
+      {
+       "name": "カンデオホテルズ東京六本木",
+       "side": "R",
+       "at_m": 130
+      },
+      {
+       "name": "Embassy of Kazakhstan",
+       "side": "L",
+       "at_m": 970
+      },
+      {
+       "name": "Embassy of Russia",
+       "side": "R",
+       "at_m": 990
+      },
+      {
+       "name": "NOA",
+       "side": "R",
+       "at_m": 1090
+      },
+      {
+       "name": "Saint Alban's church",
+       "side": "L",
+       "at_m": 1200
+      },
+      {
+       "name": "機械振興会館",
+       "side": "L",
+       "at_m": 1310
+      },
+      {
+       "name": "Tokyo Tower",
+       "side": "R",
+       "at_m": 1390
+      }
+     ]
+    },
+    {
+     "chapter": 11,
+     "title": "Tokyo Tower to Hibiya",
+     "priority": 2,
+     "km": 2.51,
+     "minutes": 4.8,
+     "direction": "north-east",
+     "streets": [
+      "Iwaida Street",
+      "Hibiya-dori",
+      "Hibiya Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6587757,
+      139.7461653
+     ],
+     "via": [
+      [
+       35.6598332,
+       139.7477849
+      ],
+      [
+       35.6596009,
+       139.7505266
+      ],
+      [
+       35.6617018,
+       139.751718
+      ],
+      [
+       35.6641828,
+       139.752898
+      ],
+      [
+       35.666529,
+       139.7539672
+      ],
+      [
+       35.6687227,
+       139.7549663
+      ],
+      [
+       35.6708041,
+       139.7560761
+      ],
+      [
+       35.6730459,
+       139.7574796
+      ],
+      [
+       35.6748331,
+       139.7592542
+      ]
+     ],
+     "end": [
+      35.6746728,
+      139.760088
+     ],
+     "seen": [
+      {
+       "name": "Onarimon Gate",
+       "side": "R",
+       "at_m": 380
+      },
+      {
+       "name": "Onarimon",
+       "side": "R",
+       "at_m": 590
+      },
+      {
+       "name": "Antinous as Vertumnus",
+       "side": "R",
+       "at_m": 950
+      },
+      {
+       "name": "航空神社",
+       "side": "R",
+       "at_m": 1580
+      },
+      {
+       "name": "Uchisaiwaicho",
+       "side": "R",
+       "at_m": 1620
+      },
+      {
+       "name": "Nissay Theatre",
+       "side": "R",
+       "at_m": 2140
+      },
+      {
+       "name": "Hibiya",
+       "side": "R",
+       "at_m": 2170
+      }
+     ]
+    },
+    {
+     "chapter": 12,
+     "title": "Hibiya to Ginza",
+     "priority": 2,
+     "km": 0.54,
+     "minutes": 1.1,
+     "direction": "south-east",
+     "streets": [
+      "Harumi Street",
+      "Harumi-dori Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6746728,
+      139.760088
+     ],
+     "via": [
+      [
+       35.6730032,
+       139.7626364
+      ]
+     ],
+     "end": [
+      35.6716436,
+      139.7647372
+     ],
+     "seen": [
+      {
+       "name": "The Peninsula Tokyo",
+       "side": "L",
+       "at_m": 20
+      },
+      {
+       "name": "Hankyu Men's Tokyo",
+       "side": "L",
+       "at_m": 230
+      },
+      {
+       "name": "ザ・ゲートホテル東京 by HULIC",
+       "side": "R",
+       "at_m": 240
+      },
+      {
+       "name": "Yurakucho Marion",
+       "side": "L",
+       "at_m": 280
+      },
+      {
+       "name": "Lumine Yurakucho",
+       "side": "L",
+       "at_m": 290
+      },
+      {
+       "name": "Ginza",
+       "side": "L",
+       "at_m": 340
+      },
+      {
+       "name": "Ginza Sony Park",
+       "side": "R",
+       "at_m": 390
+      }
+     ]
+    },
+    {
+     "chapter": 13,
+     "title": "Ginza Chuo-dori",
+     "priority": 1,
+     "km": 1.7,
+     "minutes": 3.5,
+     "direction": "north-east",
+     "streets": [
+      "Ginza Gasutou-dori Street",
+      "Chūō Street",
+      "Chuo-dori Avenue",
+      "Chūō-dōri Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [
+      "vehicle:conditional=no @ (Apr-Sep: Sa-Su,PH 12:00-18:00; Oct-Mar: Sa-Su,PH 12:00-17:00)"
+     ],
+     "start": [
+      35.6716436,
+      139.7647372
+     ],
+     "via": [
+      [
+       35.6728609,
+       139.7667097
+      ],
+      [
+       35.6746412,
+       139.7686091
+      ],
+      [
+       35.6767364,
+       139.7700323
+      ],
+      [
+       35.6788342,
+       139.7713399
+      ],
+      [
+       35.6808813,
+       139.7726078
+      ],
+      [
+       35.6829613,
+       139.7739146
+      ]
+     ],
+     "end": [
+      35.6840643,
+      139.7744454
+     ],
+     "seen": [
+      {
+       "name": "WAKO",
+       "side": "R",
+       "at_m": 20
+      },
+      {
+       "name": "Ginza",
+       "side": "R",
+       "at_m": 30
+      },
+      {
+       "name": "Itoya",
+       "side": "R",
+       "at_m": 280
+      },
+      {
+       "name": "Police Museum",
+       "side": "R",
+       "at_m": 570
+      },
+      {
+       "name": "Kyobashi",
+       "side": "R",
+       "at_m": 750
+      },
+      {
+       "name": "日本橋丸善東急ビル",
+       "side": "L",
+       "at_m": 1290
+      },
+      {
+       "name": "Nihombashi",
+       "side": "R",
+       "at_m": 1420
+      }
+     ]
+    },
+    {
+     "chapter": 14,
+     "title": "Nihonbashi to Akihabara",
+     "priority": 1,
+     "km": 1.83,
+     "minutes": 3.4,
+     "direction": "north",
+     "streets": [
+      "Chūō Street",
+      "Chuo-dori Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [
+      "vehicle:conditional=no @ (Apr-Sep: Su 13:00-18:00; Oct-Mar: Su 13:00-17:00)"
+     ],
+     "start": [
+      35.6840643,
+      139.7744454
+     ],
+     "via": [
+      [
+       35.6862735,
+       139.7739742
+      ],
+      [
+       35.6884229,
+       139.7730591
+      ],
+      [
+       35.690702,
+       139.7720582
+      ],
+      [
+       35.692909,
+       139.771166
+      ],
+      [
+       35.6950682,
+       139.7702887
+      ],
+      [
+       35.6972695,
+       139.770968
+      ],
+      [
+       35.6995448,
+       139.7713123
+      ]
+     ],
+     "end": [
+      35.6998181,
+      139.7713443
+     ],
+     "seen": [
+      {
+       "name": "Nihonbashi Mitsukoshi Main Store",
+       "side": "L",
+       "at_m": 140
+      },
+      {
+       "name": "Coredo Muromachi 3 [Muromachi Chibagin Mitsui building]",
+       "side": "R",
+       "at_m": 240
+      },
+      {
+       "name": "COREDO Muromachi 1 [Muromachii-Higashi Mitsui building]",
+       "side": "R",
+       "at_m": 290
+      },
+      {
+       "name": "Radio Garden",
+       "side": "L",
+       "at_m": 1480
+      },
+      {
+       "name": "Mansei Bridge",
+       "side": "R",
+       "at_m": 1520
+      },
+      {
+       "name": "Handa Building",
+       "side": "R",
+       "at_m": 1590
+      },
+      {
+       "name": "Radio Center",
+       "side": "R",
+       "at_m": 1680
+      }
+     ]
+    },
+    {
+     "chapter": 15,
+     "title": "Akihabara to Ueno",
+     "priority": 1,
+     "km": 1.24,
+     "minutes": 2.5,
+     "direction": "north",
+     "streets": [
+      "Chūō Street",
+      "Chuo-dori Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [
+      "vehicle:conditional=no @ (Apr-Sep: Su 13:00-18:00; Oct-Mar: Su 13:00-17:00)"
+     ],
+     "start": [
+      35.6998181,
+      139.7713443
+     ],
+     "via": [
+      [
+       35.7021585,
+       139.7716066
+      ],
+      [
+       35.704425,
+       139.7718734
+      ],
+      [
+       35.7067629,
+       139.7725407
+      ],
+      [
+       35.7091621,
+       139.7732615
+      ]
+     ],
+     "end": [
+      35.7106771,
+      139.7738317
+     ],
+     "seen": [
+      {
+       "name": "AKB48 Theater",
+       "side": "R",
+       "at_m": 110
+      },
+      {
+       "name": "Hanabusa Inari Shrine",
+       "side": "R",
+       "at_m": 170
+      },
+      {
+       "name": "Suehirocho",
+       "side": "L",
+       "at_m": 350
+      },
+      {
+       "name": "Site of Japan's first cafe, \"Kahisa-kan\"",
+       "side": "L",
+       "at_m": 650
+      },
+      {
+       "name": "Ueno-hirokoji",
+       "side": "R",
+       "at_m": 910
+      },
+      {
+       "name": "Ueno-okachimachi",
+       "side": "R",
+       "at_m": 930
+      },
+      {
+       "name": "Suzumoto Entertainment Hall",
+       "side": "L",
+       "at_m": 1050
+      }
+     ]
+    },
+    {
+     "chapter": 16,
+     "title": "Ueno to Asakusa",
+     "priority": 2,
+     "km": 2.3,
+     "minutes": 4.8,
+     "direction": "east",
+     "streets": [
+      "Chuo-dori Avenue",
+      "Asakusa-dori Avenue",
+      "Kokusai-dori",
+      "Kaminarimon-dori"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.7106771,
+      139.7738317
+     ],
+     "via": [
+      [
+       35.7115108,
+       139.7762228
+      ],
+      [
+       35.7120575,
+       139.7788094
+      ],
+      [
+       35.7115494,
+       139.781616
+      ],
+      [
+       35.7110269,
+       139.7845642
+      ],
+      [
+       35.7104887,
+       139.78759
+      ],
+      [
+       35.7099037,
+       139.7904725
+      ],
+      [
+       35.7111992,
+       139.7918552
+      ],
+      [
+       35.7111513,
+       139.7945475
+      ]
+     ],
+     "end": [
+      35.7109299,
+      139.7963051
+     ],
+     "seen": [
+      {
+       "name": "Ueno",
+       "side": "L",
+       "at_m": 240
+      },
+      {
+       "name": "Mitsui Garden Hotel Ueno",
+       "side": "R",
+       "at_m": 420
+      },
+      {
+       "name": "徳雲禅院",
+       "side": "L",
+       "at_m": 610
+      },
+      {
+       "name": "Shitaya Building",
+       "side": "L",
+       "at_m": 670
+      },
+      {
+       "name": "Inaricho",
+       "side": "L",
+       "at_m": 830
+      },
+      {
+       "name": "Niimi Jumbo Cook",
+       "side": "L",
+       "at_m": 1330
+      },
+      {
+       "name": "Tawaramachi",
+       "side": "R",
+       "at_m": 1570
+      }
+     ]
+    },
+    {
+     "chapter": 17,
+     "title": "Kaminarimon and Sumida river view",
+     "priority": 1,
+     "km": 1.83,
+     "minutes": 3.4,
+     "direction": "south-west",
+     "streets": [
+      "Namiki Street",
+      "Edo Street",
+      "Edo-dori Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.7109299,
+      139.7963051
+     ],
+     "via": [
+      [
+       35.7086628,
+       139.796056
+      ],
+      [
+       35.7065168,
+       139.7946106
+      ],
+      [
+       35.7045896,
+       139.7926463
+      ],
+      [
+       35.7027783,
+       139.7904666
+      ],
+      [
+       35.7006989,
+       139.7885874
+      ],
+      [
+       35.6986053,
+       139.7871612
+      ]
+     ],
+     "end": [
+      35.6970726,
+      139.7861961
+     ],
+     "seen": [
+      {
+       "name": "Asakusa Culture and Tourism Center",
+       "side": "L",
+       "at_m": 30
+      },
+      {
+       "name": "GLA",
+       "side": "L",
+       "at_m": 110
+      },
+      {
+       "name": "Hotel Amanek Asakusa Ekimae",
+       "side": "L",
+       "at_m": 340
+      },
+      {
+       "name": "Asakusa Hotel Hatago",
+       "side": "L",
+       "at_m": 380
+      },
+      {
+       "name": "Kuramae",
+       "side": "R",
+       "at_m": 1020
+      },
+      {
+       "name": "Mercury",
+       "side": "R",
+       "at_m": 1620
+      },
+      {
+       "name": "Asakusabashi",
+       "side": "R",
+       "at_m": 1790
+      }
+     ]
+    },
+    {
+     "chapter": 18,
+     "title": "Asakusabashi to Jimbocho (1 of 2)",
+     "priority": 3,
+     "km": 1.35,
+     "minutes": 2.5,
+     "direction": "west",
+     "streets": [
+      "Edo-dori Avenue",
+      "Yasukuni-dori",
+      "Yasukuni-dori Avenue"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6970726,
+      139.7861961
+     ],
+     "via": [
+      [
+       35.6948429,
+       139.785355
+      ],
+      [
+       35.6951125,
+       139.7825891
+      ],
+      [
+       35.6953143,
+       139.7798143
+      ],
+      [
+       35.695448,
+       139.7767057
+      ],
+      [
+       35.6955744,
+       139.7738247
+      ]
+     ],
+     "end": [
+      35.6955856,
+      139.7735356
+     ],
+     "seen": [
+      {
+       "name": "Asakusa-bashi (Asakusa Bridge)",
+       "side": "R",
+       "at_m": 150
+      },
+      {
+       "name": "Comfort Hotel Tokyo Higashi Nihombashi",
+       "side": "L",
+       "at_m": 460
+      },
+      {
+       "name": "Toyoko Inn Kanda Akihabara",
+       "side": "R",
+       "at_m": 460
+      },
+      {
+       "name": "Sakura Garden Hotel Higashikanda",
+       "side": "R",
+       "at_m": 760
+      },
+      {
+       "name": "Ryukakusan Building",
+       "side": "R",
+       "at_m": 770
+      },
+      {
+       "name": "Iwamotocho",
+       "side": "R",
+       "at_m": 1170
+      },
+      {
+       "name": "The Site of Genbukandojo Gym",
+       "side": "L",
+       "at_m": 1250
+      }
+     ]
+    },
+    {
+     "chapter": 19,
+     "title": "Asakusabashi to Jimbocho (2 of 2)",
+     "priority": 3,
+     "km": 1.49,
+     "minutes": 2.5,
+     "direction": "west",
+     "streets": [
+      "Yasukuni-dori",
+      "Yasukuni-dori Avenue",
+      "Yasukuni Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6955856,
+      139.7735356
+     ],
+     "via": [
+      [
+       35.695711,
+       139.770703
+      ],
+      [
+       35.6955313,
+       139.7679729
+      ],
+      [
+       35.6945383,
+       139.7653577
+      ],
+      [
+       35.6945282,
+       139.7625558
+      ],
+      [
+       35.6959538,
+       139.7604206
+      ]
+     ],
+     "end": [
+      35.695905,
+      139.7581241
+     ],
+     "seen": [
+      {
+       "name": "出世稲荷神社",
+       "side": "R",
+       "at_m": 380
+      },
+      {
+       "name": "Belken Hotel Kanda",
+       "side": "L",
+       "at_m": 550
+      },
+      {
+       "name": "Awajicho",
+       "side": "L",
+       "at_m": 570
+      },
+      {
+       "name": "The B Ochanomizu",
+       "side": "R",
+       "at_m": 620
+      },
+      {
+       "name": "Ogawamachi",
+       "side": "R",
+       "at_m": 670
+      },
+      {
+       "name": "Goto Inari shrine",
+       "side": "L",
+       "at_m": 1030
+      },
+      {
+       "name": "Kanda Book Town",
+       "side": "L",
+       "at_m": 1440
+      }
+     ]
+    },
+    {
+     "chapter": 20,
+     "title": "Jimbocho book street to Yasukuni shrine",
+     "priority": 2,
+     "km": 1.52,
+     "minutes": 2.9,
+     "direction": "west",
+     "streets": [
+      "Yasukuni Street",
+      "Yasukuni-dori"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [
+      "oneway:conditional=no @ 20:00-08:00"
+     ],
+     "start": [
+      35.695905,
+      139.7581241
+     ],
+     "via": [
+      [
+       35.6958281,
+       139.7551865
+      ],
+      [
+       35.6955217,
+       139.7523006
+      ],
+      [
+       35.6951221,
+       139.7494097
+      ],
+      [
+       35.694358,
+       139.74674
+      ],
+      [
+       35.693443,
+       139.7440453
+      ]
+     ],
+     "end": [
+      35.6927648,
+      139.7419524
+     ],
+     "seen": [
+      {
+       "name": "Jimbocho",
+       "side": "R",
+       "at_m": 80
+      },
+      {
+       "name": "Shueisha",
+       "side": "L",
+       "at_m": 270
+      },
+      {
+       "name": "爼橋",
+       "side": "R",
+       "at_m": 490
+      },
+      {
+       "name": "Kudanshita",
+       "side": "R",
+       "at_m": 610
+      },
+      {
+       "name": "National Showa Memorial Museum",
+       "side": "L",
+       "at_m": 660
+      },
+      {
+       "name": "High Lantern",
+       "side": "L",
+       "at_m": 860
+      },
+      {
+       "name": "Kudan Building",
+       "side": "L",
+       "at_m": 1060
+      }
+     ]
+    },
+    {
+     "chapter": 21,
+     "title": "Ichigaya moat to Akebonobashi",
+     "priority": 3,
+     "km": 2.36,
+     "minutes": 4.6,
+     "direction": "west",
+     "streets": [
+      "Yasukuni Street",
+      "Yasukuni-dori"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6927648,
+      139.7419524
+     ],
+     "via": [
+      [
+       35.691948,
+       139.7392351
+      ],
+      [
+       35.6911505,
+       139.736396
+      ],
+      [
+       35.6917443,
+       139.7343424
+      ],
+      [
+       35.6910896,
+       139.7314214
+      ],
+      [
+       35.6911816,
+       139.7283153
+      ],
+      [
+       35.6921081,
+       139.7257945
+      ],
+      [
+       35.692351,
+       139.7225414
+      ],
+      [
+       35.6917007,
+       139.7192531
+      ]
+     ],
+     "end": [
+      35.6913003,
+      139.7176438
+     ],
+     "seen": [
+      {
+       "name": "Nihon University Head Office",
+       "side": "L",
+       "at_m": 450
+      },
+      {
+       "name": "Ichigaya",
+       "side": "L",
+       "at_m": 610
+      },
+      {
+       "name": "曙橋",
+       "side": "R",
+       "at_m": 1730
+      },
+      {
+       "name": "Akebonobashi",
+       "side": "R",
+       "at_m": 1800
+      },
+      {
+       "name": "Yokokuji Temple",
+       "side": "L",
+       "at_m": 2060
+      },
+      {
+       "name": "全長寺",
+       "side": "L",
+       "at_m": 2120
+      },
+      {
+       "name": "善慶寺",
+       "side": "R",
+       "at_m": 2240
+      }
+     ]
+    },
+    {
+     "chapter": 22,
+     "title": "Back into Shinjuku",
+     "priority": 2,
+     "km": 0.78,
+     "minutes": 1.3,
+     "direction": "west",
+     "streets": [
+      "Yasukuni Street"
+     ],
+     "tunnel_m": 0,
+     "timed_rules": [],
+     "start": [
+      35.6913003,
+      139.7176438
+     ],
+     "via": [
+      [
+       35.6913403,
+       139.7148816
+      ],
+      [
+       35.691383,
+       139.7114191
+      ]
+     ],
+     "end": [
+      35.6916515,
+      139.7090839
+     ],
+     "seen": [
+      {
+       "name": "源慶寺",
+       "side": "L",
+       "at_m": 160
+      },
+      {
+       "name": "東長寺",
+       "side": "L",
+       "at_m": 210
+      },
+      {
+       "name": "Shōjuin",
+       "side": "L",
+       "at_m": 730
+      },
+      {
+       "name": "Jokakuji",
+       "side": "L",
+       "at_m": 750
+      }
+     ]
+    }
+   ],
+   "build_first": {
+    "chapter": 1,
+    "slug": "tokyo",
+    "range": "300 to 1300 m"
+   }
   }
  }
 }
