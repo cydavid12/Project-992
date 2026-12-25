@@ -18,6 +18,17 @@ def district(slug):
     return json.load(open(os.path.join(HERE, "districts", slug + ".json")))
 
 
+def measured(slug):
+    """Laser measurements of a district, made by Runtime/data/lidar: (bridges and raised approaches from districts/<slug>_measured.json, houses by id from roofs_<slug>.json.gz). Empty where a place has none."""
+    import gzip
+    a, b = measured_files(slug)
+    return json.load(open(a)) if os.path.exists(a) else {}, json.loads(gzip.open(b).read())["houses"] if os.path.exists(b) else {}
+
+
+def measured_files(slug):
+    return os.path.join(HERE, "districts", slug + "_measured.json"), os.path.join(ROOT, "Runtime", "data", "lidar", "roofs_%s.json.gz" % slug)
+
+
 def place_file(slug, name):
     return os.path.join(ROOT, "Runtime", "places", slug, name)
 
