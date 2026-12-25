@@ -1,0 +1,100 @@
+[
+ {
+  "owner": "runtime",
+  "severity": 7,
+  "run": "app_day",
+  "shot": "drive",
+  "box": [
+   960,
+   0,
+   1280,
+   300
+  ],
+  "text": "Shadow edge on the curved tower breaks into a dotted pattern several metres wide; reads as a game at a glance",
+  "stamp": "2026-12-25"
+ },
+ {
+  "owner": "runtime",
+  "severity": 8,
+  "run": "app_day",
+  "shot": "drive",
+  "box": [
+   0,
+   430,
+   260,
+   600
+  ],
+  "text": "Lane lines and kerbs are sawtoothed. Measured on the app's own --shot: balanced (FSR2 at 0.58 scale) 0.23 px, FSR2 at 1.0 0.13, FSR1 at 0.77 0.12, TAA at 1.0 0.09. The Mac uses MetalFX instead: not tested",
+  "stamp": "2026-12-25"
+ },
+ {
+  "owner": "light",
+  "severity": 7,
+  "run": "app_night",
+  "shot": "drive",
+  "box": [
+   560,
+   220,
+   700,
+   320
+  ],
+  "text": "Head lamps burn the car ahead to pure white while the road just in front of our own car stays black",
+  "stamp": "2026-12-25"
+ },
+ {
+  "owner": "light",
+  "severity": 7,
+  "run": "app_night",
+  "shot": "drive",
+  "box": [
+   0,
+   0,
+   860,
+   340
+  ],
+  "text": "Night: the sky is brown and brighter than the buildings, with no street lamps, no lit windows and no light on the ground to explain it",
+  "stamp": "2026-12-25"
+ },
+ {
+  "owner": "light",
+  "severity": 6,
+  "run": "app_day",
+  "shot": "drive",
+  "box": [
+   840,
+   60,
+   1280,
+   300
+  ],
+  "text": "Shaded walls are strongly blue at noon; bounce light from the sunlit sand and road is missing",
+  "stamp": "2026-12-25"
+ },
+ {
+  "owner": "light",
+  "severity": 5,
+  "run": "app_sunset",
+  "shot": "drive",
+  "box": [
+   640,
+   0,
+   1280,
+   300
+  ],
+  "text": "Low sun paints every wall the same flat orange; no fall-off, no haze between near and far towers",
+  "stamp": "2026-12-25"
+ },
+ {
+  "owner": "light",
+  "severity": 4,
+  "run": "app_sunrise",
+  "shot": "drive",
+  "box": [
+   0,
+   0,
+   480,
+   260
+  ],
+  "text": "At sunrise the camera looks north, yet the north-west horizon, away from the sun, glows yellow-orange; expected there: dull blue-pink. To be checked against a real sky",
+  "stamp": "2026-12-25"
+ }
+]

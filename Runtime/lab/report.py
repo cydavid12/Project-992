@@ -92,7 +92,7 @@ def main():
         for (k, _, _), s in seen.items():
             if k: cap[k] -= max(s) / 10 * RUBRIC[k] * .25
         cap = {k: max(0, round(v, 1)) for k, v in cap.items()}; v = V.get(i, {}); v = v if v.get("stamp") == os.path.basename(o) else {}; sc = {k: min(cap[k], v["scores"][k]) for k in RUBRIC} if v else None
-        L.append(f"\n### {i}: {job['condition']}, seed {job['seed']}, hour {job['hour']}, commit {job['commit']}\n" + (f"**{sum(sc.values()):.0f} / 100** (" + ", ".join(f"{k} {sc[k]:g}/{RUBRIC[k]}" for k in RUBRIC) + f"), goal {GOAL}. Reviewer: {v['reviewer']}\n\n" + "\n".join(f"- **{k}**: {v['views'].get(k, 'not reviewed')}" for k in VIEWS) if v else f"Not scored: nobody has written a verdict for this capture. Upper limit from the faults found: {sum(cap.values()):.0f}.") + "\n")
+        L.append(f"\n### {i}: {job['condition']}, seed {job['seed']}, hour {job['hour']}, commit {job['commit']}\n" + (f"**{sum(sc.values()):.0f} / 100** (" + ", ".join(f"{k} {sc[k]:g}/{RUBRIC[k]}" for k in RUBRIC) + f"), goal {GOAL}. Reviewer: {v['reviewer']}\n\n" + "\n".join(f"- **{k}**: {v['views'].get(k, 'not reviewed')}" for k in VIEWS) if v else "Not scored: the world is a stand-in (boxes), there is nothing to judge yet beyond light and rendering." if any("world" in ((x["frames"]["still"][0].get("state") or {}).get("standins") or []) for x in run["shots"] if not x.get("skipped")) else f"Not scored: nobody has written a verdict for this capture. Upper limit from the faults found: {sum(cap.values()):.0f}.") + "\n")
         for s in job["shots"]:
             p = f"{o}/{s['id']}_still0.png"
             if not os.path.exists(p): continue
