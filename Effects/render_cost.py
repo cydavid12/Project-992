@@ -3,14 +3,15 @@
     import render_cost as RC
     plan = RC.apply(bpy.context.scene, "standard")      # after build() and pack_render.configure()
     RC.jitter(bpy.context.scene, plan, frame)           # after scene.frame(f), before the render
-Then, outside Blender: render_cost_temporal.resolve(...) on the written frames.
+Then, outside Blender and only if plan["spread"]: render_cost_temporal.steady(...) on the written frames.
 """
 W, H = 2560, 1664
 
-TIERS = {                                                # samples per pixel at `scale` times the output size; spread: neighbours gathered on each side
+TIERS = {                                                # samples per pixel at `scale` times the output size; spread: neighbours for steady(), 0 = do not
     "preview": dict(scale=.5, samples=4, spread=1),
     "standard": dict(scale=1., samples=4, spread=1),
     "high": dict(scale=1., samples=8, spread=1),
+    "best": dict(scale=1., samples=160, spread=0),       # picture first: native size, no temporal step
 }
 
 
@@ -23,7 +24,7 @@ def apply(sc, tier, out=(W, H), **override):
     if p.get("light_tree") is not None: c.use_light_tree = p["light_tree"]
     c.caustics_reflective = c.caustics_refractive = False
     c.sample_clamp_indirect = min(c.sample_clamp_indirect or 6, 6)
-    c.sampling_pattern = "BLUE_NOISE"
+    if p["samples"] <= 16: c.sampling_pattern = "BLUE_NOISE"
     c.seed, c.use_animated_seed = 0, True
     c.use_denoising, c.denoiser, c.denoising_input_passes, c.denoising_prefilter = True, "OPENIMAGEDENOISE", "RGB_ALBEDO_NORMAL", "ACCURATE"
     return dict(p, tier=tier, size=size, out=tuple(out))
