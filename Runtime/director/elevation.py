@@ -80,7 +80,7 @@ def solve(edges, terrain, peaks, step=12.0):
     joined = {}
     for e in edges:
         for x in e["ids"]: joined.setdefault(x, set()).update((J[e["a"]], J[e["b"]]))
-    pr = np.array([p for p in pr if not joined[p[0]] & joined[p[1]]]).reshape(-1, 2); up = np.where(lev[pr[:, 0]] > lev[pr[:, 1]], pr[:, 0], pr[:, 1]); dn = pr.sum(1) - up
+    pr = np.array([p for p in pr if not joined[p[0]] & joined[p[1]]], int).reshape(-1, 2); up = np.where(lev[pr[:, 0]] > lev[pr[:, 1]], pr[:, 0], pr[:, 1]); dn = pr.sum(1) - up
     D = coo_matrix((W * W + 1e-6, (range(n), range(n))), shape=(n, n)).tocsr(); A = coo_matrix((v, (r, c)), shape=(q, n)).tocsr(); M = (A.T @ A * 0.12 + D).tocsc(); b = (W * W + 1e-6) * T
     z = spsolve(M, b); wgt = np.zeros(len(up)); s0, s1, sl = (np.concatenate([x for x in q]) for q in zip(*[(e["ids"][:-1], e["ids"][1:], np.diff(e["zs"])) for e in edges])); sg = np.zeros(len(s0)); lim = np.where(sl < 3, 0.10, 0.12)
     for it in range(24):                                 # also: no steeper than about 13 %

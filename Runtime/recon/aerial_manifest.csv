@@ -1,0 +1,19 @@
+place,layer,metres_per_pixel,pixels,km,credit,licence,kB,scenes
+amalfi,far,10,3000,30.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",1833,S2A_33TVE_20250908_0_L2A S2B_33TVF_20260715_0_L2A S2B_33TVE_20260715_0_L2A
+amalfi,near,5,1600,8.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",427,S2B_33TVE_20260715_0_L2A S2B_33TVE_20260923_0_L2A S2B_33TVE_20250809_0_L2A S2A_33TVE_20250607_0_L2A S2B_33TVE_20260725_0_L2A S2B_33TVE_20260824_0_L2A
+dubai,far,10,5000,50.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",7032,S2C_39RZJ_20250412_0_L2A S2B_40RBP_20250127_0_L2A S2C_40RCP_20250412_0_L2A S2B_40RCN_20250318_0_L2A S2A_39RZH_20260221_0_L2A S2A_40RBN_20260221_0_L2A
+dubai,near,5,2400,12.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",1622,S2C_40RCP_20250412_0_L2A S2C_40RCP_20250422_0_L2A S2C_40RCP_20250402_0_L2A S2B_40RCP_20250127_0_L2A S2B_40RCN_20250318_0_L2A
+iceland,far,10,6000,60.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",4660,S2C_27VXL_20250706_0_L2A S2C_28VCR_20250706_0_L2A S2A_27VWL_20250813_2_L2A
+iceland,near,5,2400,12.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",633,S2C_27VXL_20260717_0_L2A S2C_28VCR_20260717_0_L2A S2C_27VWL_20250706_0_L2A
+miami-ocean,far,10,4000,40.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",4140,S2A_17RNJ_20250104_0_L2A
+miami-ocean,near,0.5,7200,3.6,"USGS, USDA, The National Map: Orthoimagery",US public domain,13267,
+miami,far,10,4000,40.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",4485,S2A_17RNJ_20250104_0_L2A
+miami,near,0.6,8333,5.0,"USGS, USDA, The National Map: Orthoimagery",US public domain,17096,
+new-york,far,10,4000,40.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",6392,S2C_18TXL_20250822_0_L2A S2C_18TWL_20250822_0_L2A S2C_18TWK_20250822_0_L2A S2B_18TXK_20250625_0_L2A S2A_18TXL_20260829_1_L2A S2B_18TWL_20260812_0_L2A
+new-york,near,0.5,8000,4.0,"USGS, USDA, The National Map: Orthoimagery",US public domain,16083,
+norway,far,10,5000,50.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",2342,S2C_32WPA_20250716_1_L2A
+norway,near,5,2000,10.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",461,S2C_32WPA_20250716_1_L2A
+swiss-alps,far,2,5000,10.0,©swisstopo,swisstopo free geodata (attribution),9399,
+swiss-alps,near,0.5,6000,3.0,©swisstopo,swisstopo free geodata (attribution),12821,
+tokyo,far,10,5000,50.0,Contains modified Copernicus Sentinel data 2025-2026,"Copernicus open licence (free, attribution)",9641,S2C_54SVE_20261127_0_L2A S2C_54SUE_20261127_0_L2A
+tokyo,near,0.6,5000,3.0,"Geospatial Information Authority of Japan, seamlessphoto tiles, processed",GSI content terms (attribution),10231,

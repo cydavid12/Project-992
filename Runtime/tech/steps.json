@@ -1,0 +1,25 @@
+{
+"note": "One row per step. run: from the repository root, {place} = slug. inputs: files whose content decides whether it runs again (folder = everything in it, !x = drop paths with x). needs: earlier steps; their outputs count as inputs too. cores: how much of the machine it takes. fail_on: a line in the log that means failure although the program ended well.",
+"steps": {
+"geo": {"owner": "worldgen", "run": "python3 Runtime/worldgen/wg_import.py {place}", "places": ["miami"], "cores": 1, "minutes": 40,
+  "inputs": ["Runtime/worldgen/wg_import.py", "Runtime/worldgen/wg_common.py", "Runtime/worldgen/districts/{place}.json", "World/geo_fetch.py", "World/geo_places.py", "World/geo_sources.json"], "outputs": ["cache/geo/wg-{place}"]},
+"textures": {"owner": "worldgen", "run": "[ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py; python3 Runtime/worldgen/wg_textures.py", "cores": 2, "minutes": 20,
+  "inputs": ["Runtime/worldgen/wg_textures.py", "Runtime/worldgen/wg_common.py", "World/stores_tex.py", "Tools/fetch_polyhaven.py"], "outputs": ["cache/worldgen/shared/tex"]},
+"world": {"owner": "worldgen", "run": "rm -f cache/worlds/{place}/shared/wall.res cache/worlds/shared/wall.res; Runtime/worldgen/build.sh {place} ${P992_PART:-first}", "places": ["miami"], "needs": ["geo", "textures"], "cores": 4, "minutes": 60,
+  "inputs": ["Runtime/worldgen", "!wg_import.py", "!wg_textures.py"], "outputs": ["cache/worlds/{place}", "cache/worldgen/{place}/network.json", "cache/worldgen/{place}/buildings.json"], "fail_on": "SCRIPT ERROR|SHADER ERROR|no material"},
+"director": {"owner": "director", "run": "Runtime/director/build_all.sh {place} $([ {place} = miami ] && echo miami-core); test -s cache/director/{place}.p9g", "needs": ["geo"], "cores": 1, "minutes": 40,
+  "inputs": ["Runtime/director"], "outputs": ["cache/director/{place}.p9g", "cache/director/{place}.ambient.json"], "fail_on": "^Traceback|netconvert: not found"},
+"streets": {"owner": "streets", "run": "GODOT=gdr Runtime/streets/prepare.sh bptc 2048", "cores": 2, "minutes": 40,
+  "inputs": ["Runtime/streets", "!/gen/", "!demo", "!test_", "!shot.sh", "!regions.sh", "!compare.py"], "outputs": ["Runtime/streets/godot/streets/gen/road_ah.res", "Runtime/streets/godot/streets/gen", "!.import"], "fail_on": "SCRIPT ERROR|^Traceback"},
+"nature": {"owner": "nature", "run": "mkdir -p cache/nature/tex cache/nature/built; python3 Runtime/nature/fetch.py; python3 Runtime/nature/twigs.py; python3 Runtime/nature/textures.py; Runtime/nature/build.sh; for k in tex ground; do godot --headless --path Runtime/nature/test --script res://nature/tools/import_plants.gd -- $k; done", "cores": 2, "minutes": 60,
+  "inputs": ["Runtime/nature/fetch.py", "Runtime/nature/twigs.py", "Runtime/nature/textures.py", "Runtime/nature/plants.py", "Runtime/nature/species.py", "Runtime/nature/build.sh", "Runtime/nature/godot/tools"], "outputs": ["cache/nature/built/mesh", "cache/nature/built/tex"], "fail_on": "SCRIPT ERROR|^Traceback|^ERROR"},
+"car": {"owner": "vehicle", "run": "python3 Runtime/vehicle/export/make.py final", "cores": 4, "minutes": 240,
+  "inputs": ["Runtime/vehicle/export", "Vehicle", "!.md"], "outputs": ["cache/runtime/vehicle"]},
+"install": {"owner": "runtime", "run": "Runtime/app/tools/plug_in.sh", "needs": ["world", "director", "streets", "nature", "car"], "cores": 4, "minutes": 40,
+  "inputs": ["Runtime/app", "!Runtime/app/light/", "!Runtime/app/streets/", "!Runtime/app/nature/", "!Runtime/app/nature_assets/", "!Runtime/app/vehicle/", "!Runtime/app/director/graphs/", "!Runtime/app/build/", "Runtime/light/p992_light", "Runtime/nature/godot", "Runtime/vehicle/godot", "Runtime/vehicle/install.sh", "!.import"], "outputs": ["Runtime/app/light", "Runtime/app/streets", "Runtime/app/nature", "Runtime/app/nature_assets", "Runtime/app/vehicle", "Runtime/app/director/graphs", "!.import"], "fail_on": "MISSING|SCRIPT ERROR|SHADER ERROR|Parse Error"},
+"validate": {"owner": "tech", "run": "python3 Runtime/tech/validate.py {place}", "needs": ["install"], "cores": 1, "minutes": 10, "inputs": ["Runtime/tech/validate.py", "Runtime/app/tests/run.gd"]},
+"capture": {"owner": "lab", "run": "python3 Runtime/tech/compare.py {place} --capture", "needs": ["install", "validate"], "cores": 4, "minutes": 240,
+  "inputs": ["Runtime/lab", "!.md", "!trend.csv", "!verdicts.json", "!eye.json", "Runtime/tech/compare.py"], "outputs": ["cache/tech/{place}/lab/runs.json"]},
+"compare": {"owner": "tech", "run": "python3 Runtime/tech/compare.py {place}", "needs": ["capture"], "cores": 1, "minutes": 10, "inputs": ["Runtime/tech/compare.py", "Runtime/tech/accepted/{place}.json"]},
+"package": {"owner": "runtime", "run": "Runtime/app/tools/package_mac.sh; python3 Runtime/tech/validate.py {place} --pack", "needs": ["install", "validate"], "cores": 1, "minutes": 40, "inputs": ["Runtime/app/tools/package_mac.sh", "Runtime/tech/validate.py"], "outputs": ["Runtime/app/build/Project-992-mac.zip", "cache/tech/{place}/Project-992-world-{place}.zip"]}
+}}

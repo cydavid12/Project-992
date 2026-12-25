@@ -58,7 +58,7 @@ def find(slug, cfg):
         for p in sorted(got, key=lambda q: q.get("index", 0)):
             ii = (p.get("imageinfo") or [None])[0]
             if not ii or p["title"] in seen or ii["mime"] != "image/jpeg" or ii["width"] < 1600: continue
-            m = {k: text(v.get("value")) for k, v in ii.get("extmetadata", {}).items()}
+            m = {k: text(v.get("value")) for k, v in (ii.get("extmetadata") or {}).items()}
             if not OK.match(m.get("LicenseShortName", "")): continue
             ex = {e["name"]: e["value"] for e in ii.get("metadata") or [] if e["name"] in ("GPSImgDirection", "FocalLengthIn35mmFilm")}
             c = (p.get("coordinates") or [{}])[0]

@@ -1,0 +1,320 @@
+extends SceneTree
+## Long unattended drive at high speed with checks that do not trust the simulation's own counters.
+##   godot --headless --path Runtime/app --script <repo>/Runtime/director/tests/longrun.gd -- out=<file.json> days=1 [place=miami] [seed=1] [start=2026-12-25] [data=<dir>] [every_day_only_slot=1]
+## Without place: the whole tour on the clock. With place: only its 144 minutes of each day, state written and read back in between.
+var D
+var A := {"days": "1", "seed": "1", "start": "2026-12-25", "place": "", "out": ""}
+var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
+	"seconds": 0, "ticks": 0, "ego_max_lateral": 0.0, "ego_max_brake": 0.0, "ego_max_jerk": 0.0, "ego_off_lane_max": 0.0, "speeding_s": 0}
+var notes := []
+var mem := []
+var states := {}
+var ev := {}
+var ids := {}
+var grams := {}
+var grams_n := 0
+var gram_day := 0
+var gram_visit := 0
+var road_n := 0
+var road_30 := 0
+var last_road := {}
+var chain := []
+var visits := 0
+var spawn_ok := {}
+var before := {}
+var pair_seen := {}
+var pw := {}
+var pj := 0.0
+var saved := {}
+var per := {}
+var t_real := 0
+
+
+func note(k: String, x) -> void:
+	R[k] += 1
+	if notes.size() < 60:
+		notes.append([k, D.place, Time.get_datetime_string_from_unix_time(int(D.local)), x])
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if "=" in a:
+			A[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	var repo: String = get_script().resource_path.get_base_dir()
+	repo = ProjectSettings.globalize_path(repo).path_join("../../..").simplify_path()
+	var data: String = A.get("data", repo.path_join("cache/director"))
+	var W = load("res://director/world_director.gd")
+	var st: String = A.out + ".state"
+	DirAccess.remove_absolute(st)
+	var t0 := Time.get_unix_time_from_datetime_string(A.start + "T00:00:00") * 1.0
+	t_real = Time.get_ticks_msec()
+	if A.place == "":
+		D = W.new()
+		if not D.begin(data, st, t0 + 1.0, int(A.seed)):
+			quit(1)
+			return
+		_fresh()
+		run(int(float(A.days) * 864000.0) - 10)
+	else:
+		var slot: int = W.Clock.ORDER.find(A.place)
+		for d in int(A.days):
+			D = W.new()
+			D.fixed_place = A.place
+			if A.has("graph"):
+				D.files = {A.place: data.path_join(A.graph + ".p9g")}
+			if not D.begin(data, st, t0 + d * 86400.0 + slot * 8640.0 + 1.0, int(A.seed)):
+				quit(1)
+				return
+			if d > 0 and D.planner.last_t.is_empty():
+				note("bad_weather_steps", "state was not restored")
+			_fresh()
+			run(int(A.get("ticks", "86380")))
+			D.save()
+			_collect()
+	if A.place == "":
+		_collect()
+	finish()
+	quit()
+
+
+func _collect() -> void:
+	for k in D.sim.stat:
+		if D.sim.stat[k] is int:
+			per[k] = per.get(k, 0) + D.sim.stat[k]
+	for k in ["routes", "km", "stuck", "loops"]:
+		per[k] = per.get(k, 0) + D.report[k]
+	per["handover"] = per.get("handover", []) + D.report.handover
+
+
+var _sim
+var _lane := -1
+func _fresh() -> void:
+	visits += 1
+	_sim = D.sim
+	chain = []
+	before = {}
+	spawn_ok = {}
+	pair_seen = {}
+	pw = {}
+	_lane = -1
+
+
+func run(n: int) -> void:
+	for t in n:
+		var news0: int = D.news.size()
+		var old = _sim
+		D.tick()
+		if D.sim != old:
+			for k in old.stat:
+				if old.stat[k] is int:
+					per[k] = per.get(k, 0) + old.stat[k]
+			_fresh()
+		check(t)
+		for i in range(news0, D.news.size()):
+			if D.news[i].what == "event":
+				ev[D.news[i].event.rarity] = ev.get(D.news[i].event.rarity, 0) + 1
+				ids[D.news[i].event.id] = ids.get(D.news[i].event.id, 0) + 1
+		D.news.clear()
+		if t % 36000 == 0:
+			mem.append([roundi(R.seconds / 3600.0), OS.get_static_memory_usage() / 1048576.0])
+			if A.out != "" and t > 0:
+				finish(true)
+
+
+func check(t: int) -> void:
+	var s = D.sim
+	var g = D.graph
+	R.ticks += 1
+	if s.jumped:
+		before = {}
+	# own look at red lamps: what the lamp shows as the nose passes the line
+	var l: int = s.lane_of(0)
+	if l != _lane:
+		if l >= g.nl and g.conn_tls[l - g.nl] >= 0 and g.signal_of(l - g.nl, s.now) == 0:
+			note("red_ego", [l - g.nl])
+		if l < g.nl:
+			_road(g.lane_edge[l])
+		_lane = l
+	R.ego_max_brake = maxf(R.ego_max_brake, -s.a[0])
+	if s.a[0] < -4.5 and pj >= -4.5:
+		var ah: Vector2 = s._ahead(l, s.s_of(0), 0)
+		var who := []
+		for i in range(1, s.CAP):
+			if s.on[i] == 1 and s.pose(i, 1.0).origin.distance_to(s.pose(0, 1.0).origin) < 25.0:
+				who.append(_who(s, i))
+		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, who.slice(0, 5)])
+	if not s.jumped:
+		R.ego_max_jerk = maxf(R.ego_max_jerk, absf(s.a[0] - pj) * 10.0)
+	pj = s.a[0]
+	if s.still[0] > R.max_ego_stand_s:
+		R.max_ego_stand_s = s.still[0]
+	if absf(s.still[0] - 240.0) < 0.05:
+		note("ego_stood_4min", [l, s.why[0], s.wait[0]])
+	if t % 3 == 0:
+		_overlap(s, t % 9 == 0)
+	if t % 5 == 0:
+		_crowd(s, g)
+	if t % 10 == 0:
+		R.seconds += 1
+		_sky()
+		if s.v[0] > g.lane_speed[l] * 1.03 + 0.3:
+			R.speeding_s += 1
+
+
+func _road(e: int) -> void:
+	var L: float = D.graph.edge_len[e]
+	road_n += 1
+	if D.local - float(last_road.get([D.place, e], -1e9)) < 1800.0:
+		road_30 += 1
+	last_road[[D.place, e]] = D.local
+	chain.append(e)
+	var m := 0.0                                      # stretches of about 1 km: driven before in the same order?
+	var i := chain.size() - 1
+	while i >= 0 and m < 1000.0:
+		m += D.graph.edge_len[chain[i]]
+		i -= 1
+	if m >= 1000.0:
+		var h := hash([D.place, chain.slice(i + 1)])
+		grams_n += 1
+		if grams.has(h):
+			if D.local - grams[h] < 8640.0:
+				gram_visit += 1
+			elif D.local - grams[h] < 100000.0:
+				gram_day += 1
+		grams[h] = D.local
+	if chain.size() > 300:
+		chain = chain.slice(200)
+
+
+func _overlap(s, all: bool) -> void:
+	var P := []
+	for i in s.CAP:
+		if s.on[i] == 1 and (all or i == 0 or s.far[i] == 0):
+			P.append([i, s.pose(i, 1.0)])
+	var c := {}
+	for p in P:
+		var o: Vector3 = p[1].origin - p[1].basis.z * s.ln[p[0]] * 0.28
+		var k := Vector2i(floori(o.x / 14.0), floori(o.z / 14.0))
+		if not c.has(k):
+			c[k] = []
+		c[k].append([p[0], p[1], o])
+	for k in c:
+		for dx in [0, 1]:
+			for dz in ([0, 1] if dx == 0 else [-1, 0, 1]):
+				var q = c.get(k + Vector2i(dx, dz))
+				if q == null:
+					continue
+				for a in c[k]:
+					for b in q:
+						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > 3.0 or a[2].distance_squared_to(b[2]) > 200.0:
+							continue
+						if _hit(s, a, b):
+							var id := [mini(s.seed_of[a[0]], s.seed_of[b[0]]), maxi(s.seed_of[a[0]], s.seed_of[b[0]])]
+							if not pair_seen.has(id):
+								pair_seen[id] = 1
+								note("overlaps_ego" if a[0] == 0 or b[0] == 0 else "overlaps_npc", [_who(s, a[0]), _who(s, b[0])])
+
+
+func _who(s, i: int) -> Array:
+	return [s.kind[i], s.lane_of(i) - s.g.nl, snappedf(s.s_of(i), 0.1), snappedf(s.v[i], 0.1), snappedf(s.latq[i], 0.01), snappedf(s.park[i], 0.1), snappedf(s.leave[i], 0.1)]
+
+
+func _hit(s, a: Array, b: Array) -> bool:
+	var d: Vector3 = b[2] - a[2]
+	for u in [a[1].basis.z, a[1].basis.x, b[1].basis.z, b[1].basis.x]:
+		var ra: float = absf(a[1].basis.z.dot(u)) * s.ln[a[0]] * 0.5 + absf(a[1].basis.x.dot(u)) * s.wd[a[0]] * 0.5
+		var rb: float = absf(b[1].basis.z.dot(u)) * s.ln[b[0]] * 0.5 + absf(b[1].basis.x.dot(u)) * s.wd[b[0]] * 0.5
+		if absf(d.dot(u)) > ra + rb - 0.15:
+			return false
+	return true
+
+
+## Cars that appear or vanish where the camera looks. The lens covers +-28 degrees; the street-wall rule of the simulation is taken as given.
+func _crowd(s, g) -> void:
+	var at: Vector2 = s.ego_xy()
+	var h: Vector2 = g.dir(s.lane_of(0), s.s_of(0))
+	var town: bool = g.urban and (g.edge_flags[g.edge_of(s.lane_of(0))] & 64) > 0
+	var now := {}
+	for i in range(1, s.CAP):
+		if s.on[i] == 0:
+			continue
+		var q: Vector3 = g.pos(s.lane_of(i), s.s_of(i))
+		now[s.seed_of[i]] = Vector2(q.x, q.z)
+		if s.still[i] > 239.75 and s.still[i] <= 240.25:
+			note("npc_stood_4min", [_who(s, i), s.why[i], s.held[i].size(), snappedf(at.distance_to(Vector2(q.x, q.z)), 1.0)])
+		var l: int = s.lane_of(i)
+		if l >= g.nl and s.ped.has(g.lane_edge[g.conn_to[l - g.nl]] * 2):
+			var z: float = s.s_of(i) - (g.lane_len[l] - 4.4)
+			if z > 0.0 and z < 1.0 and s.v[i] > 0.5 and s.ped[g.lane_edge[g.conn_to[l - g.nl]] * 2].t0 < s.now - 1.0:
+				note("in_front_of_people", _who(s, i))
+	if not before.is_empty() and not s.jumped and D.local - _cut_t > 1.0:
+		for k in now:
+			if not before.has(k) and _seen(now[k], at, h, town, s.visible_range) and not _from_kerb(s, k):
+				note("popped_into_view", [k, snappedf(at.distance_to(now[k]), 1.0)])
+		for k in before:
+			if not now.has(k) and _seen(before[k], at, h, town, s.visible_range) and not _parked(s, k) and not _portal(g, before[k]):
+				note("vanished_in_view", [k, snappedf(at.distance_to(before[k]), 1.0)])
+	if s.jumped or before.is_empty():
+		_cut_t = D.local
+	before = now
+
+
+var _cut_t := 0.0
+func _seen(q: Vector2, at: Vector2, h: Vector2, town: bool, far: float) -> bool:
+	var d := q - (at - h * 7.0)
+	var f := d.dot(h)
+	return f > d.length() * 0.883 and d.length() < far and not (town and absf(d.cross(h)) > 48.0 and f > 50.0)
+
+
+func _from_kerb(s, k: int) -> bool:
+	for i in range(1, s.CAP):
+		if s.on[i] == 1 and s.seed_of[i] == k:
+			return s.leave[i] > 0.0
+	return false
+
+
+func _parked(s, k: int) -> bool:
+	for x in s.kerb.values():
+		if x[2] == k and x[0]:
+			return true
+	return false
+
+
+func _portal(g, q: Vector2) -> bool:
+	for e in g.portals_out:
+		var x: Vector3 = g.pos(g.edge_lane0[e], g.edge_len[e])
+		if Vector2(x.x, x.z).distance_to(q) < 30.0:
+			return true
+	return false
+
+
+func _sky() -> void:
+	var w = D.weather
+	states[D.place] = states.get(D.place, {})
+	var n: String = w.STATES[w.state]
+	states[D.place][n] = states[D.place].get(n, 0) + 1
+	if (w.rain > 0.3 or w.snowfall > 0.3) and w.cloud < 0.55:
+		R.rain_without_cloud += 1
+	if w.snowfall > 0.1 and w.temp > 4.0:
+		R.snow_when_warm += 1
+	if not pw.is_empty():
+		if absf(w.cloud - pw.cloud) > 0.02 or absf(w.wet - pw.wet) > 0.02 or absf(w.rain - pw.rain) > 1.0 or absf(w.wind - pw.wind) > 0.6 or absf(log(w.visibility / pw.vis)) > 0.05:
+			R.sudden_weather += 1
+		if w.state != pw.state and not (w.state in w.NEXT[pw.state]):
+			note("bad_weather_steps", [pw.state, w.state])
+	pw = {"cloud": w.cloud, "wet": w.wet, "rain": w.rain, "wind": w.wind, "vis": w.visibility, "state": w.state}
+
+
+func finish(part := false) -> void:
+	var c := per.duplicate(true)
+	if part:
+		for k in D.report:
+			if not c.has(k): c[k] = D.report[k]
+	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits,
+		"routes": {"road_pieces_driven": road_n, "driven_again_within_30min": road_30, "km_stretches": grams_n, "same_km_in_same_visit": gram_visit, "same_km_as_the_day_before": gram_day, "different_km_stretches": grams.size()},
+		"events": ev, "event_ids": ids, "weather_seconds": states, "memory_mb": mem, "notes": notes}
+	if A.out != "":
+		var f := FileAccess.open(A.out, FileAccess.WRITE)
+		f.store_string(JSON.stringify(out, " "))
+	if not part:
+		print(JSON.stringify({"args": A, "h": out.simulated_hours, "min": out.real_minutes, "checks": R, "sim": c, "routes": out.routes, "ev": ev}))

@@ -17,7 +17,7 @@ import wg_state                                                            # noq
 from shapely.geometry import LineString, Point, box                        # noqa: E402
 
 T = 256
-G = K = PR = None
+G = K = PR = PL = None
 
 
 def wear(i, j, n=512):
@@ -112,8 +112,12 @@ def tile(ij):
             continue
         f = f"tile_{i}_{j}_lod{lod}"
         n = C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
+        if detail and lod < 3:
+            q = PL.tile(i, j)
+            if q:
+                inst["plants"] = q
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, "triangles": n, "instances": {k: len(v) for k, v in inst.items()}})
+        rec["lods"].append({"file": f, "level": lod, "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail:
         w = wear(i, j)
         if w is not None:
@@ -124,7 +128,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR
+    global G, K, PR, PL
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -134,11 +138,12 @@ def main():
     a = p.parse_args()
     t = time.time()
     G, K = wg_state.load(a.slug)
-    try:
-        import wg_props
-        PR = wg_props.Props(G, K)
-    except ImportError:
-        PR = None
+    sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+    import wg_plants
+    import wg_props                                                        # rt/streets: furniture, signals, lamps
+    PR = wg_props.Props(G, K)
+    PL = wg_plants.Plants(G, K, PR)
+    print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
     D = G.D
     b = D["box"]
     todo = set()
@@ -160,6 +165,9 @@ def main():
         R += [r for r in json.load(open(f))["tiles"] if (r["x"], r["y"]) not in k]
     R.sort(key=lambda r: (r["x"], r["y"]))
     json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
+    json.dump({"schema": "p992.buildings/1", "frame": "x east, y north, metres; Godot = (x, z, -y)", "buildings": [
+        {"id": h.id, "footprint": np.asarray(h.poly.exterior.coords)[:, :2].round(2).tolist(), "base": round(h.base, 2), "roof": round(h.roof_z, 2), "top": round(h.roof_z + h.par, 2), "storeys": h.n + (h.gh > 0),
+         "ground_storey": round(h.gh, 2), "storey": round(h.fh, 2), "style": h.style, "height_from": h.src, "tile": [math.floor(h.c[0] / T), math.floor(-h.c[1] / T)]} for h in K.houses if h.near]}, open(C.out(a.slug, "buildings.json"), "w"))
     import wg_net
     json.dump(wg_net.network_json(G.links, G.juncs), open(C.out(a.slug, "network.json"), "w"))
     print(len(R), "tiles written,", round(time.time() - t, 1), "s; most triangles", sorted(((l["triangles"], l["file"]) for r in R for l in r["lods"]), reverse=True)[:4])

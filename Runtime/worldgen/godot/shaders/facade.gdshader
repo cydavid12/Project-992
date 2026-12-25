@@ -63,3 +63,4 @@ void fragment() {
 	SPECULAR = mix(0.5, (tower ? 1.0 : 0.62) * mirror(reflect(v, n), w), glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;
 }
+#include bounce

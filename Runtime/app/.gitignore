@@ -9,5 +9,4 @@ world/*
 /nature
 /nature_assets
 /vehicle
-/ocean
-/director_data
+/director/graphs

@@ -18,7 +18,7 @@ bicycle_racked	sf:92171230	bicycle	w 1.75	miami new-york	bicycle locked rack
 scooter_pink	sf:21ac9b58	scooter	w 1.75	miami amalfi	scooter pink
 scooter_orange	sf:32f1cf6a	scooter	w 1.75	miami amalfi	scooter orange
 moped_dark	sf:5e3ba095	scooter	w 1.7	miami amalfi	moped scooter
-planter_hexagon	sf:e408169d	planter	z .6	miami new-york	concrete planter hexagon
+planter_hexagon	sf:e408169d	planter	z .6	miami new-york	concrete planter hexagon	{"strip":0.2}
 planter_hexagon_double	sf:200bbe23	planter	z .75	miami new-york	concrete planter grass
 planter_urn	sf:ffe462ec	planter	z .8	miami amalfi	urn planter stone
 planter_flowers	sf:9333ca4a	planter	z .9	miami amalfi	urn geranium red flowers
@@ -28,8 +28,8 @@ cone_b	sf:d6c77b5f	cone	z .7	all	traffic cone stripes worn
 utilbox_grey	sf:8d7774bc	cabinet	z 1.35	all	utility box electric cabinet
 utilbox_tall	sf:d3782e5d	cabinet	z 1.7	all	utility box electric cabinet
 utilbox_stickers	sf:9cb90b6e	cabinet	z 1.6	miami new-york	utility box stickers graffiti
-wall_meters	sf:c6bf065e	wallpart	w 2.6	miami new-york	electric meters boxes conduit alley brick	{"wall":1,"open":1}
-wall_meter_panel	sf:ec17e89b	wallpart	w 3.0	miami dubai	electric meters panel wall	{"wall":1,"open":1}
+wall_meters	sf:c6bf065e	wallpart	w 2.6	miami new-york	electric meters boxes conduit alley brick	{"wall":1,"open":1,"level":0}
+wall_meter_panel	sf:ec17e89b	wallpart	w 3.0	miami dubai	electric meters panel wall	{"wall":1,"open":1,"level":0}
 mailbox_us	sf:c6ed2ba2	mailbox	z 1.3	miami new-york	mailbox street graffiti
 ac_condenser	sf:03aadd0a	aircon	z .85	miami	air conditioner condenser yard
 kerb_pavement_8m	sf:e80922f5	ground	w 8	miami new-york	sidewalk kerb concrete	{"open":1}
@@ -72,18 +72,18 @@ ph_manhole	ph:water_manhole_cover	manhole	unit 1	all	manhole cover water
 ph_planter_a	ph:planter_box_02	planter	unit 1	miami all	planter box
 ph_planter_b	ph:planter_box_03	planter	unit 1	miami all	planter box
 ph_lifebuoy	ph:lifebuoy	small	unit 1	miami amalfi norway	lifebuoy ring
-ph_crate_a	ph:plastic_crate_01	box	unit 1	all	plastic crate
+ph_crate_a	ph:plastic_crate_01	box	unit 1	all	plastic crate	{"far":[0.7,0.4]}
 ph_crate_b	ph:plastic_crate_02	box	unit 1	all	plastic crate
 ph_payphone	ph:korean_public_payphone_01	payphone	unit 1	tokyo new-york	payphone
 ph_chalkboard	ph:standing_chalkboard_01	sign	unit 1	miami amalfi	chalkboard a-frame
 parking_meter	sf:a1932b57	meter	z 1.45	miami new-york	parking meter
 parking_meter_ny	sf:9c91b51d	meter	z 1.6	new-york miami	parking pay station
-signal_3_head	sf:bad8aa49	signal	z 1.0	new-york miami	traffic light head yellow housing
-signal_heads_black	sf:f337235e	signal	z .75	miami new-york	traffic light heads red amber green
+signal_3_head	sf:bad8aa49	signal	z 1.0	new-york miami	traffic light head yellow housing	{"modelled":1,"far":[0.5,0.25]}
+signal_heads_black	sf:f337235e	signal	z .75	miami new-york	traffic light heads red amber green	{"modelled":1,"far":[0.4,0.2]}
 signal_stickers	sf:95a52360	signal	z 2.2	miami new-york	traffic light pedestrian stickers
-parasol_cantilever	sf:280a65bc	parasol	z 2.6	miami dubai	parasol cafe sunshade	{"open":1}
-deckchair_blue	sf:30ae401a	furniture	z .95	miami amalfi	deck chair striped beach
-deckchair_stripes	sf:57e94770	furniture	z .95	miami amalfi	deck chair striped beach
+parasol_cantilever	sf:280a65bc	parasol	z 2.6	miami dubai	parasol cafe sunshade	{"open":1,"modelled":1}
+deckchair_blue	sf:30ae401a	furniture	z .95	miami amalfi	deck chair striped beach	{"modelled":1,"minpart":0}
+deckchair_stripes	sf:57e94770	furniture	z .95	miami amalfi	deck chair striped beach	{"modelled":1,"minpart":0}
 bollard_concrete	sf:f475b795	bollard	z .95	all	bollard concrete
 broken_barrier	sf:cc69ab60	rock	z .8	miami all	broken concrete rubble
 excavator_small	sf:1a84cf92	machine	w 4.6	miami new-york dubai	excavator construction
@@ -109,7 +109,7 @@ cliff_columbia	sf:61b7b5d6	cliff	w 25	iceland	basalt cliff grass	{"open":1}
 basalt_outcrop	sf:7cfd1e21	cliff	w 7	iceland	basalt outcrop beach	{"open":1}
 lava_casts	sf:381a2ce6	rock	w 6	iceland	lava formation	{"open":1}
 fence_mossy	sf:868b5de4	wall	w 3.2	norway swiss-alps	wood rail fence moss	{"open":1}
-wall_concrete_panels	sf:cc898a24	wall	w 9	miami new-york	concrete panel fence wall	{"open":1}
+wall_concrete_panels	sf:cc898a24	wall	w 9	miami new-york	concrete panel fence wall	{"open":1,"level":0}
 wall_brick_grungy	sf:9534ee78	wall	w 3	new-york	brick wall	{"open":1,"wall":1}
 wall_brick_old	sf:8a460331	wall	w 1.6	new-york	brick wall close	{"open":1,"wall":1}
 wall_stone_dry	sf:db78ea96	wall	w 4	amalfi swiss-alps	stone wall	{"open":1,"wall":1}
@@ -127,9 +127,9 @@ window_ornate	sf:10e8f025	door	z 2.8	amalfi new-york	window stone frame	{"open":
 window_bricked	sf:29d4b4cd	door	w 2.5	new-york miami	sealed window painted brick	{"open":1,"wall":1}
 awning_shutter	sf:e798a9bf	door	w 5	new-york miami	shop shutter awning brick	{"open":1,"wall":1}
 shop_arcade	sf:337c2696	facade	w 11	new-york	corner shop front building	{"open":1}
-stairs_old	sf:ab944a74	wallpart	w 2.2	amalfi new-york	stone steps	{"open":1}
+stairs_old	sf:ab944a74	wallpart	w 2.2	amalfi new-york	stone steps	{"open":1,"level":0}
 column_old	sf:3095ba43	statue	z 2.6	amalfi miami	masonry pillar
-tree_trunk_forest	sf:b7763f8c	trunk	z 3.2	all	tree trunk beech	{"open":1}
+tree_trunk_forest	sf:b7763f8c	trunk	z 3.2	all	tree trunk beech	{"open":1,"level":0}
 tree_plane	sf:3bb1c544	tree	z 7	amalfi new-york	plane tree bare trunk	{"open":1}
 tree_roots_city	sf:3af2e070	trunk	w 2.4	miami new-york	street tree roots pavement	{"open":1}
 tree_roots_big	sf:4ecef3b8	trunk	w 3.0	miami	banyan roots trunk	{"open":1}
@@ -138,7 +138,7 @@ stump_roots	sf:bd60213e	trunk	w 2.5	norway swiss-alps	stump roots moss	{"open":1
 log_dead	sf:5eadffab	driftwood	w 5	norway swiss-alps	dead log	{"open":1}
 statue_eagle	sf:811daf3a	statue	z 1.4	new-york	eagle stone
 statue_spirit	sf:91fd1397	statue	z 3	new-york	bronze figure
-sculpture_stone	sf:fb6e253b	statue	z 2.2	dubai miami	modern stone sculpture
+sculpture_stone	sf:fb6e253b	statue	z 2.2	dubai miami	modern stone sculpture	{"minpart":0.06}
 fountain_putti	sf:430b9e53	statue	w 3	amalfi	fountain stone figures
 fountain_artemis	sf:b9985a30	statue	w 2.8	new-york	bronze artemis deer
 kerb_stone_b	sf:68572933	ground	w 3	new-york	kerb pavement asphalt	{"open":1}
@@ -166,11 +166,11 @@ payphone_us	sf:16b20684	payphone	z 1.9	miami new-york	payphone street
 graffiti_wall	sf:ecdce375	wall	w 16	miami new-york	graffiti mural wall	{"open":1}
 billboard_old	sf:06b7951d	sign	w 4.0	dubai	billboard torn	{"open":1}
 wet_floor_sign	sf:d340f904	sign	z .65	all	wet floor sign yellow
-concrete_block	sf:1c6a31d2	barrier	w 1.6	all	concrete block barrier
+concrete_block	sf:1c6a31d2	barrier	w 1.6	all	concrete block barrier	{"strip":0.35}
 concrete_cracked	sf:d2b69c58	rock	w 1.4	all	broken concrete
 paving_slabs	sf:da0bf33a	ground	w 2.4	miami new-york	concrete paving slabs	{"open":1}
 gas_cabinet	sf:c47c7182	cabinet	z 1.6	all	gas meter cabinet
-gas_pipes	sf:175cad3d	wallbox	w .9	all	gas pipes valves box	{"open":1}
+gas_pipes	sf:175cad3d	wallbox	w .9	all	gas pipes valves box	{"open":1,"level":0}
 roadworks	sf:6829dd64	ground	w 9	new-york tokyo	roadworks barriers construction	{"open":1}
 hose_reel	sf:6ba7a8ca	machine	z 1.2	miami	hose reel cart
 wheelbarrow_wood	sf:6e64f868	machine	w 1.9	amalfi	wheelbarrow wooden
@@ -181,17 +181,17 @@ chair_wood	sf:77afa26a	furniture	z .9	amalfi miami	chair wood cafe
 plant_red	sf:3fca50eb	plant	z .45	miami amalfi	coleus red pot plant
 burger_plate	sf:017a12c2	food	w .27	miami new-york	burger plate cafe
 box_burger	sf:3b0493f7	litter	w .23	miami new-york	takeaway box litter
-truck_farm	sf:1cd8895e	machine	w 5.2	miami	pickup old
+truck_farm	sf:1cd8895e	machine	w 5.2	miami	pickup old	{"level":0}
 van_step	sf:37552782	machine	w 6.0	new-york	step van rusty
 vending_kyoto	sf:bfc1239e	machine	z 1.85	tokyo	vending machine
 coral_wall_rock	sf:68fb5b91	rock	z .5	miami	fossil limestone slab
 gso_pot_terracotta	gso:Ecoforms_Plant_Pot_GP9_SAND	pot	unit 1	miami amalfi	plant pot
 gso_pot_turquoise	gso:Ecoforms_Garden_Pot_GP16ATurquois	pot	unit 1	miami amalfi	plant pot turquoise
 gso_pot_orchid	gso:Down_To_Earth_Orchid_Pot_Ceramic_Lime	pot	unit 1	miami	plant pot lime
-gso_basket	gso:Threshold_Basket_Natural_Finish_Fabric_Liner_Small	goods	unit 1	all	basket shop
-gso_basket_target	gso:Target_Basket_Medium	goods	unit 1	all	basket shop
-gso_teapot	gso:Threshold_Porcelain_Teapot_White	goods	unit 1	all	teapot white cafe
-gso_pitcher	gso:Threshold_Porcelain_Pitcher_White	goods	unit 1	all	pitcher white cafe
+gso_basket	gso:Threshold_Basket_Natural_Finish_Fabric_Liner_Small	goods	unit 1	all	basket shop	{"gain":0.88}
+gso_basket_target	gso:Target_Basket_Medium	goods	unit 1	all	basket shop	{"gain":0.88}
+gso_teapot	gso:Threshold_Porcelain_Teapot_White	goods	unit 1	all	teapot white cafe	{"gain":0.88}
+gso_pitcher	gso:Threshold_Porcelain_Pitcher_White	goods	unit 1	all	pitcher white cafe	{"gain":0.85}
 gso_mug	gso:Room_Essentials_Mug_White_Yellow	goods	unit 1	all	mug cafe
 gso_plate	gso:Threshold_Bistro_Ceramic_Dinner_Plate_Ruby_Ring	goods	unit 1	all	plate cafe
 gso_bowl	gso:Cole_Hardware_Bowl_Scirocco_YellowBlue	goods	unit 1	amalfi	bowl
@@ -206,3 +206,45 @@ ph_crate_wood	ph:wooden_crate_01	box	unit 1	all	wood crate
 ph_security_cam	ph:security_camera_01	small	unit 1	all	security camera wall
 ph_bananas	ph:bananas	food	unit 1	all	bananas fruit
 ph_croissant	ph:croissant	food	unit 1	all	croissant bakery
+cafe_table_steel	abo:9/B082VSYX39.glb	furniture	unit 1	miami dubai	coffee table steel outdoor
+cafe_table_side	abo:J/B082VT4GGJ.glb	furniture	unit 1	miami dubai	side table steel outdoor
+terrace_table_dining	abo:3/B082VSXML3.glb	furniture	unit 1	miami dubai	dining table steel outdoor terrace
+terrace_chairs	abo:K/B082VFZD5K.glb	furniture	unit 1	miami dubai	chairs steel outdoor terrace
+cafe_chair_metal	abo:L/B07GNF6Q9L.glb	furniture	unit 1	miami new-york	chair metal white cafe
+cafe_chair_plastic	abo:H/B0856FQQKH.glb	furniture	unit 1	miami amalfi	chair white plastic bistro
+folding_chair_white	abo:V/B07SPY6R7V.glb	furniture	unit 1	miami all	chair folding white
+lounger_wicker	abo:K/B07YNGHH6K.glb	furniture	unit 1	miami dubai amalfi	sun lounger wicker pool
+lounger_folding	abo:N/B071NHHWCN.glb	furniture	unit 1	miami	lounge chair folding beach blue
+rattan_lounge	abo:3/B07ZT3QBG3.glb	furniture	unit 1	miami dubai	rattan sofa terrace hotel
+canopy_white	abo:3/B07YLZS7P3.glb	parasol	unit 1	miami	canopy tent market white	{"open":1}
+patio_heater	abo:L/B0753P16BL.glb	lamp	unit 1	new-york amalfi	patio heater
+window_ac_large	abo:3/B07Y2BTPJ3.glb	aircon	unit 1	new-york miami	air conditioner window
+window_ac_small	abo:Q/B07Y2CND3Q.glb	aircon	unit 1	new-york miami	air conditioner window
+trash_can_slim	abo:V/B07YPTDRLV.glb	bin	unit 1	all	trash can plastic slim
+utility_cart	abo:W/B07YPLQ7KW.glb	machine	unit 1	all	utility cart plastic shop
+step_ladder	abo:W/B07WJWRDFW.glb	furniture	unit 1	all	ladder aluminium
+firepit_table	abo:Z/B082VGJ58Z.glb	furniture	unit 1	miami dubai	fire pit table terrace
+planter_trellis	abo:H/B07ZVM8FJH.glb	planter	unit 1	miami amalfi	wicker planter trellis
+planter_footed	abo:6/B07HSGGNF6.glb	planter	unit 1	miami amalfi	raised planter
+bar_stool_metal	abo:L/B07DVTX61L.glb	furniture	unit 1	miami new-york	bar stool metal
+security_light	abo:N/B0853PFDPN.glb	small	unit 1	all	security light wall
+garden_stool	abo:2/B07MBFDJT2.glb	furniture	unit 1	miami dubai	ceramic garden stool navy
+bougainvillea_bins	sf:83fa4bf4	plant	z 3.0	miami	bougainvillea wheelie bins house corner	{"open":1}
+bromeliad_pot	sf:9b51f046	plant	z .6	miami	bromeliad pot tropical
+palm_trunk_section	sf:c903c093	trunk	z .7	miami dubai	palm trunk section	{"open":1}
+horseshoe_crab	sf:83d671d2	small	max .4	miami	horseshoe crab beach
+coral_okinawa	sf:e1704884	rock	w .5	miami	coral
+bottles_recycling	sf:dbcc332d	trashpile	w 3.2	new-york miami	recycling container bottles	{"open":1}
+flowers_tropical	sf:4534e0b8	plant	z .5	miami	tropical flowers pot
+palm_coconut_tall	sf:2b959f88	tree	z 14	miami	palm coconut tree	{"leaf":1,"modelled":1}
+palm_date	sf:11acf710	tree	z 9	miami dubai	palm date tree	{"leaf":1,"modelled":1}
+palm_coconut_pair	sf:26e787f2	tree	z 8	miami	palm coconut trees pair	{"leaf":1,"modelled":1}
+palm_pair	sf:20f8a8d5	tree	z 9	miami dubai	palm trees pair	{"leaf":1,"modelled":1}
+palm_leaning	sf:c2511a90	tree	z 9	miami	palm tree leaning	{"leaf":1,"modelled":1}
+palm_bent	sf:0501d2de	tree	z 10	miami	palm coconut bent wind	{"leaf":1,"modelled":1}
+palm_fan	sf:50c30851	tree	z 6	miami dubai	palm fan tree	{"leaf":1,"modelled":1}
+signal_us_mast	sf:93f2afaf	signal	w 3	miami new-york	traffic light worn mast arm US	{"modelled":1}
+signal_us_post	sf:525722b7	signal	z 4	miami new-york	traffic light post US	{"modelled":1}
+signal_4way	sf:9076ce8b	signal	z 1.1	miami new-york	traffic light four way hanging US	{"modelled":1}
+streetlamp_classic	sf:f6561199	lamp	z 4	all	street lamp classic	{"modelled":1}
+streetlamp_ornate	sf:e50a861d	lamp	z 6	new-york	street lamp ornate	{}

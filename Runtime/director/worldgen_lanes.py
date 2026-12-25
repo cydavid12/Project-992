@@ -1,0 +1,51 @@
+"""Puts the driving lanes on the lanes the city factory has built: reads cache/worldgen/<place>/network.json (rt/worldgen, wg_net.network_json)."""
+import json, os
+import numpy as np
+from osm_prep import ROOT
+
+
+class Built:
+    def __init__(self, slug):
+        from scipy.spatial import cKDTree
+        self.ok = os.path.exists(f := os.path.join(ROOT, "cache", "worldgen", slug, "network.json"))
+        if not self.ok: return
+        P, H, Z, G = [], [], [], []; self.sec = []
+        for l in json.load(open(f))["links"]:
+            if l["kind"] == "service": continue
+            q = np.array(l["xyz"]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]; t = np.linspace(0, s[-1], max(int(s[-1] / 2), 1) + 1); p = np.stack([np.interp(t, s, q[:, k]) for k in range(3)], -1); h = np.gradient(p[:, :2], axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]
+            for w in (1, -1):                                 # one cross-section per direction of travel, lanes from the kerb inwards
+                for i, x in enumerate(t):
+                    u = sorted({r["u"] * w for r in l["lanes"] if r["dir"] in (w, 0) and r["s0"] - .2 <= x * l["length"] / max(s[-1], 1e-6) <= r["s1"] + .2}, reverse=True)
+                    if u: P.append(p[i, :2]); H.append(h[i] * w); Z.append(p[i, 2]); self.sec.append(u)
+        self.P, self.H, self.Z = np.array(P), np.array(H), np.array(Z); self.T = cKDTree(self.P)
+
+    def snap(self, lanes, left=False):
+        """Moves the lanes of one road sideways onto the built ones. Returns (lanes, share of the length that was matched)."""
+        from scipy.ndimage import gaussian_filter1d, median_filter
+        out, hit, n = [], 0, 0
+        for l, q in enumerate(lanes):
+            h = np.gradient(q, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; r = np.stack([h[:, 1], -h[:, 0]], -1); d = np.full(len(q), np.nan)
+            for i, c in enumerate(self.T.query_ball_point(q, 14.0)):
+                c = np.array(c, int)
+                if not len(c): continue
+                v = q[i] - self.P[c]; a = np.abs((v * self.H[c]).sum(1)); k = (self.H[c] @ h[i] > 0.93) & (a < 2.5)
+                if not k.any(): continue
+                c = c[k]; m = [np.abs(np.array(self.sec[x]) - (q[i] - self.P[x]) @ np.array([self.H[x][1], -self.H[x][0]])).min() for x in c]; x = c[int(np.argmin(m))]; R = np.array([self.H[x][1], -self.H[x][0]]); u = self.sec[x]
+                w = u[l] if l < len(u) else u[-1] - 3.0 * (l - len(u) + 1); s = w - (q[i] - self.P[x]) @ R
+                if abs(s) < 5.5: d[i] = s
+            g = np.isfinite(d); hit += g.sum(); n += len(d)
+            if g.mean() > 0.4:
+                f = np.interp(np.arange(len(d)), np.flatnonzero(g), d[g]); k = min(7, len(f)) | 1; f = gaussian_filter1d(median_filter(f, k, mode="nearest"), 2.0, mode="nearest"); q = q + r * f[:, None]
+            out.append(q)
+        return out, hit / max(n, 1)
+
+    def height(self, xy):
+        d, k = self.T.query(xy); return np.where(d < 7.0, self.Z[k], np.nan)
+
+    def miss(self, q):
+        """Distance from each point to the nearest built lane going the same way."""
+        h = np.gradient(q, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; r = []
+        for p, t, c in zip(q, h, self.T.query_ball_point(q, 14.0)):
+            v = [np.abs(np.array(self.sec[x]) - (p - self.P[x]) @ np.array([self.H[x][1], -self.H[x][0]])).min() for x in c if self.H[x] @ t > .93 and abs((p - self.P[x]) @ self.H[x]) < 2.5]
+            if v: r.append(min(v))
+        return r

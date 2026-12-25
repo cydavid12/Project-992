@@ -59,6 +59,7 @@ var leave := PackedFloat32Array()        # > 0: pulls out from the kerb, nose st
 var parked_at := PackedInt32Array()      # the parking space concerned (edge * 256 + number)
 var kerb := {}                           # spaces that differ from their usual state: key -> [taken, kind, seed, time]
 var hour := 12.0
+var wall0 := 1e9                         # line the Porsche is braking for
 var fill := 0.7                          # share of kerb spaces taken
 var far := PackedByteArray()             # decides only every third tick
 
@@ -228,7 +229,7 @@ func _extend(i: int, horizon: float) -> void:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
-				if m == pi[i] and room > 14.0 + v[i] * 2.6 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
+				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return
 		elif i == 0:
 			needs_route = true
@@ -502,7 +503,7 @@ func _drive(i: int, dt: float) -> void:
 					if o != null:
 						for w in range(0, o.size(), 3):
 							var j: int = o[w]
-							if j != i and o[w + 2] < 9.0 and (m > k or o[w + 1] > s):
+							if j != i and o[w + 2] < 9.0 and (m > k or o[w + 2] > s - 0.5):
 								var d: float = off + o[w + 2]
 								if d < foe_gap:
 									foe_gap = d
@@ -542,7 +543,8 @@ func _drive(i: int, dt: float) -> void:
 			var has: bool = held[i].has(c)
 			if has and lamp and off > 0.0:
 				var ur := g.until_red(c, now)
-				if ur < off / maxf(vi, 1.0) + 0.1 and off > vi * vi / (6.4 * mu) + 0.4:
+				var eta := off / maxf(vi, 1.0)
+				if (ur < eta + 0.1 and off > vi * vi / (6.4 * mu) + 0.4) or (ur < eta + 0.8 and off > vi * vi / (4.0 * mu) + 1.0):
 					var q := m                                     # never stop on a stub between two halves of a junction
 					while q - 2 > k and g.lane_len[p[q - 1]] < ln[i] + 2.0:
 						q -= 2
@@ -595,6 +597,8 @@ func _drive(i: int, dt: float) -> void:
 				wall = minf(wall, stop)
 	elif g.lane_xing.has(l):
 		wall = minf(wall, _xing_wall(l, -s, s, vi))
+	if ego:
+		wall0 = wall
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < look:
@@ -654,6 +658,12 @@ func _advance(i: int) -> void:
 	odo[i] += (v[i] + nv) * 0.5 * DT
 	v[i] = nv
 	still[i] = still[i] + DT if nv < 0.1 else 0.0
+	if still[i] > 8.0 and (tick + i) % 20 == 0 and not held[i].is_empty():
+		for c in held[i].duplicate():
+			var m: int = path[i].find(c + g.nl)
+			if m > pi[i] and (path[i][pi[i]] < g.nl or pi[i] == 0) and s_of(i) > ln[i]:
+				_drop(i, c)
+				stat.gave_way += 1
 	var p: PackedInt32Array = path[i]
 	var st: PackedFloat64Array = start[i]
 	while pi[i] < p.size() - 1 and odo[i] >= st[pi[i] + 1]:
@@ -783,7 +793,7 @@ func _think_lane(i: int) -> void:
 	lc_wait[i] += 0.5
 	if lc_wait[i] < (2.0 if i == 0 else 1.0) and rem > 40.0:
 		return                                                # indicator first
-	if s < 6.0 or rem < 9.0 + v[i] * 1.5 or not held[i].is_empty():
+	if s < 6.0 or rem < 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09 or not held[i].is_empty():
 		return
 	if _ahead(l, s, i).x < 5.0 + v[i] * 0.5:
 		return
@@ -897,8 +907,15 @@ func _think_leave() -> void:
 			if o[w + 1] > s - 12.0 - v[o[w]] * 5.0 and o[w + 2] < s + 14.0:
 				return
 	for j in CAP:
-		if on[j] == 1 and (path[j].has(l) and s < 60.0 and lane_of(j) != l or parked_at[j] / 256 == e and park[j] > 0.0):
+		if on[j] == 0:
+			continue
+		if parked_at[j] / 256 == e and park[j] > 0.0:
 			return
+		var m: int = path[j].find(l)
+		if m >= pi[j]:
+			var d: float = start[j][m] + s - odo[j]
+			if d > -14.0 and d < 14.0 + v[j] * (8.0 if j == 0 else 6.0):
+				return
 	var i := 1
 	while i < CAP and on[i] == 1:
 		i += 1
@@ -1122,6 +1139,12 @@ func _populate() -> void:
 	var at := ego_xy()
 	var h := g.dir(lane_of(0), s_of(0))
 	var town := g.urban and (g.edge_flags[g.edge_of(lane_of(0))] & Graph.DOWNTOWN) > 0
+	var h2 := h                                               # where the camera will look in two seconds
+	for m in range(pi[0], path[0].size()):
+		var d: float = odo[0] + v[0] * 2.0 + 12.0 - start[0][m]
+		if d >= 0.0 and d < g.lane_len[path[0][m]]:
+			h2 = g.dir(path[0][m], d)
+	town = town and h.dot(h2) > 0.985
 	var count := 0
 	var rim := visible_range + 150.0
 	for i in range(1, CAP):
@@ -1134,7 +1157,7 @@ func _populate() -> void:
 		far[i] = 1 if r > 140.0 else 0
 		if r < 60.0:
 			continue
-		var seen := visible_from(xy, at, h, town)
+		var seen := visible_from(xy, at, h, town) or visible_from(xy, at, h2, town)
 		if not seen and (r > rim or (r > 260.0 and count > target) or still[i] > 150.0 or (r > 380.0 and (xy - at).dot(h) < 0.0)):
 			if still[i] > 150.0:
 				stat.towed += 1
@@ -1162,7 +1185,7 @@ func _populate() -> void:
 		var s := rng.randf_range(8.5, g.lane_len[l] - 2.0)
 		var q := g.pos(l, s)
 		var xy := Vector2(q.x, q.z)
-		if xy.distance_to(at) > rim or (visible_from(xy, at, h, town) and not (hidden_fill and xy.distance_to(at) > 60.0)):
+		if xy.distance_to(at) > rim or ((visible_from(xy, at, h, town) or visible_from(xy, at, h2, town)) and not (hidden_fill and xy.distance_to(at) > 60.0)):
 			continue
 		var i := 1
 		while i < CAP and on[i] == 1:
