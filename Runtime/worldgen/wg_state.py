@@ -1,0 +1,32 @@
+"""Ground and houses of a district, prepared once and kept in cache/worldgen/<slug>/state.pkl (rebuilt when the sources change)."""
+import hashlib
+import os
+import pickle
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wg_common as C                                                      # noqa: E402
+
+
+def load(slug, fresh=False):
+    import geo
+    import wg_buildings
+    import wg_ground
+    h = hashlib.sha256()
+    for f in ("wg_net.py", "wg_ground.py", "wg_buildings.py", os.path.join("districts", slug + ".json")):
+        h.update(open(os.path.join(C.HERE, f), "rb").read())
+    h.update(str(os.path.getsize(os.path.join(geo.CACHE, C.district(slug)["geo_slug"], "place.json"))).encode())
+    p = C.out(slug, "state.pkl")
+    if not fresh and os.path.exists(p):
+        k, g, c = pickle.load(open(p, "rb"))
+        if k == h.hexdigest():
+            return g, c
+    g = wg_ground.Ground(slug)
+    npz, g.P._npz = g.P._npz, None
+    import shapely
+    from shapely.geometry import box
+    g.markings(C.Mesh(), box(0, 0, 1, 1), 0)                              # plans all paint and parking bays
+    c = wg_buildings.City(g)
+    pickle.dump((h.hexdigest(), g, c), open(p + ".part", "wb"))
+    os.replace(p + ".part", p)
+    return g, c
