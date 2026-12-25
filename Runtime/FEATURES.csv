@@ -278,7 +278,7 @@ SPE23,nocturne: searchlight,special events,cast,open,
 SPE24,nocturne: armoured motorcyclist,special events,cast,open,
 SPE25,nocturne: masked vigilante silhouette on a gargoyle in lightning,special events,cast,open,
 SPE26,nocturne: an unmarked black armoured car passes the other way,special events,cast,open,
-SPE27,miami: speedboat,special events,cast,open,
+SPE27,miami: speedboat,special events,cast,built,Handoff/renders/runtime/cast/miami_events_after.jpg; Runtime/director/tests/miami_show.gd
 SPE28,miami: convertible alongside,special events,cast,built,Runtime/cast/API.md
 SPE29,miami: seaplane,special events,cast,built,Runtime/cast/API.md
 SPE30,miami: partial rainbow,special events,cast,open,

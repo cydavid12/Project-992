@@ -41,3 +41,4 @@ static func choose(held_: Dictionary, far: Dictionary, n: int, step: float) -> D
 func _shade(l: SpotLight3D, s: float) -> void:
 	if l.get_meta("shade", -1.0) != s: l.set_meta("shade", s); l.shadow_enabled = s > 0.0; l.shadow_opacity = maxf(s, 0.001)
 	if l.shadow_caster_mask != caster_mask: l.shadow_caster_mask = caster_mask
+	_fit(l)   # the frame a shadow fades in, before the next lamp tick

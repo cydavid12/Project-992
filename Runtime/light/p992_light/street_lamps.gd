@@ -31,6 +31,9 @@ var _reach := 0.0                     # metres the real lights cover now: real_r
 var _reach_to := 0.0
 var _shadow_reach := 1.0              # distance of the nearest lamp without a shadow: shadows fade out up to there, so none switches on or off in sight
 var _rig: P992Light
+var soft_quality := 2                 # positional filter, the app preset's "soft". Balanced is 2. The engine widens the kernel by this, and the bias below is divided back out.
+const _FILTER_R := [1.0, 1.5, 2.0, 2.0, 3.0, 4.0]   # shadow filter quality 0..5, same radii the renderer uses
+const _SUB_N := [0, 1, 4, 16, 64, 256, 1024]         # Viewport quadrant subdiv enum -> how many shadows share that quadrant
 
 func _ready() -> void:
 	for i in real_lights:
@@ -171,6 +174,36 @@ func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	var k := (1.0 - smoothstep(_reach * 0.75, _reach, l.global_position.distance_to(eye)))
 	_rig.set_candela(l, l.get_meta("group").cd * k)   # every frame: taken at the tick only, a street that comes on brightened in steps
 	if l.shadow_enabled: l.shadow_opacity = 1.0 - smoothstep(_shadow_reach * 0.7, _shadow_reach, l.global_position.distance_to(eye))
+	_fit(l)
+
+## Largest shadow slot in pixels. few_lamps sets every quadrant to one shadow, so this is atlas/2. The nearest lamp is given the largest slot.
+static func slot_px(vp: Viewport) -> int:
+	var best := 1; var atlas := vp.positional_shadow_atlas_size
+	for q in 4:
+		var s: int = _SUB_N[clampi(vp.get_positional_shadow_atlas_quadrant_subdiv(q), 0, 6)]
+		best = maxi(best, int(float(atlas) / 2.0 / float(maxi(s, 1))))
+	return best
+
+## shadow_bias, shadow_normal_bias. Depth bias is not scaled by the slot inside the engine, and the positional map is 16-bit, so a smaller slot bands on paint unless the bias rises. Normal bias is already multiplied by 1/px.
+## Anchor: an LED at 9.5 m, 72°, 1024 px, blur 1.4, filter 2. light_size stays 0 (a size here is grainy; blur softens instead).
+static func shadow_fit(cone: float, height: float, px: int, blur: float, quality: int) -> Vector2:
+	var dist := clampf(height, 2.2, 18.0); var ang := deg_to_rad(clampf(cone, 20.0, 80.0))
+	var texel := 2.0 * dist * tan(ang) / float(maxi(px, 32))
+	var ref := 2.0 * 9.5 * tan(deg_to_rad(72.0)) / 1024.0
+	var soft := maxf(blur * _FILTER_R[clampi(quality, 0, 5)], 1.0)
+	var bias := clampf(0.10 * (texel / ref) * (2.8 / soft), 0.03, 0.8)
+	var normal := clampf(1.0 * sqrt(float(maxi(px, 32)) / 1024.0) * tan(ang) / tan(deg_to_rad(72.0)), 0.45, 3.0)
+	return Vector2(bias, normal)
+
+func _fit(l: SpotLight3D) -> void:
+	if not l.visible or not l.has_meta("group"): return
+	var k: Dictionary = l.get_meta("group").kind
+	var f := shadow_fit(float(k.cone), float(k.height), slot_px(get_viewport()), l.shadow_blur, soft_quality)
+	if not is_equal_approx(l.shadow_bias, f.x): l.shadow_bias = f.x
+	if not is_equal_approx(l.shadow_normal_bias, f.y): l.shadow_normal_bias = f.y
+
+func _fit_all() -> void:
+	for l in _pool: _fit(l)
 
 ## Candela straight down of a lamp whose whole light leaves through its cone.
 static func beam(k: Dictionary) -> float:

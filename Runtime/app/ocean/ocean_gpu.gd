@@ -103,12 +103,21 @@ func _flow(l: int, j: Dictionary) -> void:
 func _show(a: RID, b: RID, w: int) -> void: rd.texture_copy(a, b, Vector3.ZERO, Vector3.ZERO, Vector3(w, w, 1), 0, 0, 0, 0)
 func _copy(l: int, a: int, b: int, st: Callable, sp: Callable, g: int) -> void:   # state a to b with the shift pass (no shift)
 	var other := 3 - a - b; _run(l, "shore", st.call(other, a, b), sp.call(0, 0.0, Vector2i.ZERO), g, g)
+## Wave heights for the CPU. Crash of 25 December (index 1896 out of 64): `frame` can run many times without a drawn picture (loading, window not drawn), and every
+## request then joined the same engine frame. Twenty of them (6.4 MB each) filled the engine's 128 MB for downloads; when that happens at the first piece of
+## a request, Godot 4.8 empties its list but keeps the request's old place in it (rendering_device.cpp, texture_get_data_async: flush_frames asks for frame_local_count > 0).
+## So: only when somebody asks (ocean.gd, height_at), and never before the last request has come back. At most 6.4 of 128 MB can then be waiting, drawn or not.
+var waiting := 0; var asked_n := 0; var held_n := 0; var came_n := 0
 func _readback(j: Dictionary) -> void:
+	if waiting > 0: held_n += 1; return
 	if cpu.is_empty(): cpu = [Image.create_empty(N, N, false, Image.FORMAT_RGBAH), Image.create_empty(N, N, false, Image.FORMAT_RGBAH), null]
-	var at: float = j.t
-	for c in 2: rd.texture_get_data_async(disp, c, func(d: PackedByteArray) -> void: cpu[c] = Image.create_from_data(N, N, false, Image.FORMAT_RGBAH, d.slice(0, N * N * 8)); cpu_t[c] = at)
+	var at: float = j.t; asked_n += 1
+	for c in 2: _fetch(disp, c, func(d: PackedByteArray) -> void: cpu[c] = Image.create_from_data(N, N, false, Image.FORMAT_RGBAH, d.slice(0, N * N * 8)); cpu_t[c] = at)
 	if not j.shore: cpu[2] = null; return
-	var k: Vector2 = j.corner; rd.texture_get_data_async(state[0], 0, func(d: PackedByteArray) -> void: cpu[2] = Image.create_from_data(M, M, false, Image.FORMAT_RGBAF, d); cpu_corner = k)
+	var k: Vector2 = j.corner; _fetch(state[0], 0, func(d: PackedByteArray) -> void: cpu[2] = Image.create_from_data(M, M, false, Image.FORMAT_RGBAF, d); cpu_corner = k)
+func _fetch(t: RID, layer: int, then: Callable) -> void:
+	waiting += 1
+	if rd.texture_get_data_async(t, layer, func(d: PackedByteArray) -> void: waiting -= 1; came_n += 1; then.call(d)) != OK: waiting -= 1
 func free_all() -> void:
 	for r in slope_v: rd.free_rid(r)
 	for r in own: rd.free_rid(r)
