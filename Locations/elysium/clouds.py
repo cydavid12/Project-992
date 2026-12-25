@@ -6,7 +6,7 @@ import numpy as np
 import world
 from world import T, CLOUD, TAU, billow, fbm, image, smooth, tile_noise
 
-R_VOL = 3000.          # the volume reaches this far from the middle of the lap
+R_VOL = 5200.          # the volume reaches this far from the middle of the lap
 LIFT, SINK = 10., 24.  # the fuzzy top lies about this far above the nominal surface; the core this far below
 H0, H1 = -260., 420.   # range of the height picture
 RHO = .04              # extinction per metre inside the cloud
@@ -19,7 +19,8 @@ def surface(x, y, c):
     big = fbm(x / 5200, y / 5200, 3, seed=91); mid = fbm(x / 1700, y / 1700, 3, seed=95)
     b1, b2, b3, b4 = billow(x / 560 + .5 * mid, y / 560, 92), billow(x / 210, y / 210 + .3 * mid, 93), billow(x / 78, y / 78, 94), billow(x / 30, y / 30, 96)
     # turrets about as tall as they are wide, each carrying smaller heads: cumulus tops, not dunes
-    tower = smooth(-.10, .40, big + .6 * mid) * smooth(1100, 2800, rr) * (250 * b1 ** 1.2 + (95 * b2 + 40 * b3 + 16 * b4) * (.25 + .75 * b1)) + smooth(450, 1300, rr) * (22 * b2 + 12 * b3 + 6 * b4)
+    tower = smooth(-.10, .40, big + .6 * mid) * smooth(1100, 2800, rr) * smooth(R_VOL * 1.02, R_VOL * .8, rr) * (250 * b1 ** 1.2 + (95 * b2 + 40 * b3 + 16 * b4) * (.25 + .75 * b1)) +      # towers only where the volume can soften them: as bare mesh they read as snow peaks
+            smooth(450, 1300, rr) * (22 * b2 + 12 * b3 + 6 * b4)
     valley = 85 * smooth(.05, -.45, big) * smooth(500, 2400, rr) * (1 - .5 * b2)
     z = CLOUD + h * (.42 + .58 * near) - 5 * (1 - near) + tower - valley
     top = CLOUD + 24 + 22 * smooth(300, 650, rr) + 900 * smooth(700, 2000, rr)      # only what could reach the road is held down; z = top - 9 * np.log1p(np.exp(np.clip((top - z) / 9, -60, 60)))
@@ -84,7 +85,7 @@ def _scatter(N, ln, mth, rho, glow):
 
 def shell(col, c, quality):
     """The volume: a slab that hugs the nominal surface. Its density reads the surface height from a picture."""
-    n = 1536 if quality == "final" else 1024; g = (np.arange(n) + .5) / n * 2 * R_VOL - R_VOL; X, Y = np.meshgrid(c[0] + g, c[1] + g)
+    n = 2048 if quality == "final" else 1024; g = (np.arange(n) + .5) / n * 2 * R_VOL - R_VOL; X, Y = np.meshgrid(c[0] + g, c[1] + g)
     Hm = surface(X.ravel(), Y.ravel(), c)[0].reshape(n, n); q = (Hm - H0) / (H1 - H0) + np.random.default_rng(3).uniform(-.5, .5, Hm.shape) / 255.
     im = image("ELY_cloud_h", np.clip(q, 0, 1)); n1, n2 = _noise_images()
     # slab between the lowest and the highest surface of each 16 x 16 block and its neighbours
