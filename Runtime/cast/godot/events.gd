@@ -480,7 +480,13 @@ func _open_pass(s: Dictionary) -> String:
 	return ""
 
 func _run_pass(s: Dictionary, _d: float, _t: Array) -> bool:
-	var a: CastActor = s.actor; a.at(s.t); a.position = rel(s.p); return s.t < a.seconds
+	var a: CastActor = s.actor; a.at(s.t); a.position = rel(s.p); _rim(s); return s.t < a.seconds
+
+## A soft edge of city light on a lone figure at night: a small lamp above and behind it, seen from us.
+func _rim(s: Dictionary) -> void:
+	if ctx.night < 0.2 or not s.a in ["acrobat", "glide_partner", "ledge_watcher"]: return
+	if not s.has("rim"): var l := OmniLight3D.new(); l.omni_range = 6.5; l.light_color = Color(0.72, 0.84, 1.0); l.shadow_enabled = false; add_child(l); s.nodes.append(l); s.rim = l
+	var a: CastActor = s.actor; var w: Vector3 = a.transform * a.where(0, minf(s.t, a.seconds)); s.rim.position = w + (w - (ctx.eye as Vector3)).normalized() * 1.7 + Vector3(0, 1.9, 0); s.rim.light_energy = 2.6 * ctx.night
 
 func _near_walk(r: float) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
@@ -512,7 +518,7 @@ func _open_ledge(s: Dictionary) -> String:
 	s.actor = _actor(s, _ledges[best], _ledge_a[best * 2]); return ""
 
 func _run_ledge(s: Dictionary, _d: float, _t: Array) -> bool:
-	var a: CastActor = s.actor; a.at(minf(s.t, a.seconds)); a.position = rel(s.p); return s.t < a.seconds and along(s.p) > -30.0
+	var a: CastActor = s.actor; a.at(minf(s.t, a.seconds)); a.position = rel(s.p); _rim(s); return s.t < a.seconds and along(s.p) > -30.0
 
 ## Stands somewhere beyond the road: only where the ground is known not to be a street or a house is left to the place; far ones stand on the horizon.
 func _open_stand(s: Dictionary) -> String:
