@@ -23,6 +23,9 @@ Photographs: KartaView contributors, CC BY-SA 4.0. The sheets that contain them 
 6. Signs never vary in wear pattern, stickers or bent plates. Nine scanned objects are in (hydrants, bench, bicycle, cabinets, planter, cone, bag); lamps, signals, signs, bins, shelters and meters are modelled.
 7. Nocturne and Elysium presets have never been rendered. Iceland, Norway and Amalfi were rendered but compared with no photograph.
 
+## Widths against aerial photographs (`aerial_widths.jpg`: red = kerbs before the change; USGS NAIP, US public domain)
+Two places looked at per street. Ocean Drive: carriageway 11.3 m, was 8.4; corrected. Collins Avenue: within about 1 m, left alone. Washington Avenue: one-lane map pieces have two lanes; corrected. All other streets: not checked.
+
 ## Not done
 - Parallax on paving, projected decals (overlays do that work on the road; walls and pavements have none), graffiti, leaves.
 - Tokyo's red junction surfaces, vertical text on the road beyond one sign, Swiss yellow lines.

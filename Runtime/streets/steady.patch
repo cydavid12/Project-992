@@ -17,7 +17,7 @@ index 763cc75..0f9dd9b 100644
              else:
                  room = None
          l.prof = [(a, b, profile(w, b - a if len(l.seg) == 1 else l.length, l.urban, l.dual, room), rev) for a, b, w, rev in l.seg]
-+        l.prof = steady.hold(l.prof)                             # rt/streets: the centre line stays put when the lane count changes
++        l.prof = steady.hold(l.prof, name=l.name, oneway=l.oneway, slug=slug)   # rt/streets: the centre line stays put when the lane count changes
          if l.bridge:                                             # a bridge keeps shoulders but never parking
              pass
          ul, ur = np.zeros(len(l.s)), np.zeros(len(l.s))
