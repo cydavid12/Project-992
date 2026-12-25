@@ -112,7 +112,7 @@ class Ground:
         self.bridge_poly = unary_union([l.poly for l in self.bridges])
         self.car = car.difference(self.median).intersection(self.shore.buffer(1.5)).buffer(0)
         self.median = self.median.intersection(self.shore)
-        self.urban = Polygon(D["urban"]) if "urban" in D else X
+        self.urban = C.region(D["urban"]) if "urban" in D else X
         self.slab = unary_union([l.poly.buffer(14) for l in self.links if not l.bridge and (l.name in D.get("concrete_streets", []) or (l.kind.endswith("_link") and l.name is None and not l.urban and any(l.poly.distance(o.poly) < 1 for o in self.links if o.name in D.get("concrete_streets", []))))] or [EMPTY]).difference(self.urban)
         self._heights()
         self._layers()

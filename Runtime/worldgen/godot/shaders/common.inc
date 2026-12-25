@@ -1,6 +1,9 @@
 shader_type spatial;
 global uniform float p992_wetness;
 global uniform float p992_night;
+global uniform float p992_lit_home;
+global uniform float p992_lit_office;
+global uniform float p992_lit_shop;
 global uniform float p992_time;
 global uniform vec2 p992_wind;
 global uniform vec3 p992_origin;
