@@ -16,5 +16,6 @@ Work in this order for EVERY surface the camera sees: real shape, then base colo
 | Particles | rain, spray, exhaust, events | dust, leaves, steam from covers, insects at lamps |
 | Colour grading | tone curve and film passes | one grade per hour checked against Runtime/reference |
 | Real clouds, sky light | volume clouds since 25 December | low sun colour, prove on the Mac |
+| Nothing passes through anything (owner, 17:10 UTC: the car phased through a tree) | trees and posts have no body; the Porsche follows a path | 1. nothing solid stands on the path or in a lane (check in build.sh, rt/worldgen); 2. solid bodies for trunks, posts, walls, rails, parked cars; 3. a car that leaves the road in a crash event hits them, stops, bends and shakes the tree, drops leaves and parts. The Porsche itself brakes or steers round and is never hit (CRS06) |
 
 Proof for each row: same view before and after ON THE MAC at balanced, beside a real photograph, cost in milliseconds. 30 pictures per second stays the limit: every addition names what it replaces.

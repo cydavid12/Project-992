@@ -465,3 +465,4 @@ OWN33,"Opening the app a second time shows one small panel: Sound, Pause, Quit; 
 OWN34,Everything the camera sees along the route is at full quality; what it cannot see is not built,owner requests,worldgen,open,
 OWN35,"The same route every lap, never the same lap: light, weather, hour, traffic, people, events, lanes and speed differ",owner requests,director,open,
 OWN36,"Biscayne Bay from the causeways: real depth colours, short waves, boat wakes, skyline reflections; rain on the water",owner requests,ocean,open,day and night built: Handoff/renders/ocean/miami_tuttle_day_after.jpg; Handoff/renders/ocean/miami_tuttle_night_after.jpg; rain not good enough
+OWN37,"Real physics: no car passes through trees, posts, walls or cars; crash events hit them, stop, bend and scatter",owner requests,director,open,
