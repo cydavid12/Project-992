@@ -15,8 +15,10 @@ void fragment() {
 	vec2 p = UV;
 	vec3 c = vec3(0.0); float r = 1.0; 
 	wall_colour(p, wn, w, UV2.x, CUSTOM0_v.y, COLOR, c, r);
+	float px = max(length(fwidth(p)), 1e-4), top = UV2.x - p.y;
+	if (UV2.x > 0.01 && top > 0.0) wall_wear(top, p, COLOR.a, px, c, r);
 	ALBEDO = c;
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;
-	NORMAL = bump(normalize(NORMAL), VERTEX, p / size, texture(n_t, p / size).xyz, bumpiness);
+	NORMAL = bump(wall_waves(normalize(NORMAL), VERTEX, p, px, COLOR.a), VERTEX, p / size, texture(n_t, p / size).xyz, bumpiness);
 }
 #include bounce

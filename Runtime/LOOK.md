@@ -19,3 +19,13 @@ Work in this order for EVERY surface the camera sees: real shape, then base colo
 | Nothing passes through anything (owner, 17:10 UTC: the car phased through a tree) | trees and posts have no body; the Porsche follows a path | 1. nothing solid stands on the path or in a lane (check in build.sh, rt/worldgen); 2. solid bodies for trunks, posts, walls, rails, parked cars; 3. a car that leaves the road in a crash event hits them, stops, bends and shakes the tree, drops leaves and parts. The Porsche itself brakes or steers round and is never hit (CRS06) |
 
 Proof for each row: same view before and after ON THE MAC at balanced, beside a real photograph, cost in milliseconds. 30 pictures per second stays the limit: every addition names what it replaces.
+
+## Done
+- 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners have no edge wear yet: the mesh does not say where they are.
+
+## Seen in the night picture the owner called the best yet (Ocean Drive, 21:00, new city, balanced, 960x540)
+1. Fine horizontal stripes on the van and on the Porsche's paint: suspect lamp shadow bias in the smaller atlas (shadow cut 0785464) or the low picture size. First.
+2. Parked cars: hardly any shade under them, blank van, plain dark lamps.
+3. Red haze shoots straight up from the vertical neon sign (glow or a flood light without a wall).
+4. Headlamp pool hardly visible. By numbers partly true to life (about 2 lux at 20 m against 10 to 20 lux of the lamps), but photographs show some: compare with real night drives, then the road's night_tint and the beam.
+5. Crowns of trees are a dark net; far street lamps melt into one bright line; road grain coarse and equal everywhere.
