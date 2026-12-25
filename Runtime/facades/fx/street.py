@@ -11,7 +11,7 @@ class Signs:
     """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font)."""
     def __init__(self, root, size=2048):
         from PIL import Image
-        self.root = root; self.size = size; self.im = Image.new("L", (size, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8
+        self.root = root; self.size = size; self.im = Image.new("L", (size, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
 
     def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
         from PIL import Image, ImageDraw, ImageFont
@@ -31,16 +31,17 @@ class Signs:
             else: d.text((pad - b[0], pad - b[1]), txt, 255, f)
         S = float(self.size)
         if vertical:        # tall pieces stand side by side in the lower band of the sheet
-            if self.vx + w > self.size - 8 or h > 880: raise SystemExit("sign sheet is full (tall)")
-            self.im.paste(g, (self.vx, 1160)); r = (self.vx / S, (1160 + h) / S, (self.vx + w) / S, 1160 / S, w / h); self.vx += w + 8; self.done[k] = r; return r
+            if self.vx + w > self.size - 8 and self.vy == 1130: self.vx = 8; self.vy = 1590
+            if self.vx + w > self.size - 8 or h > 455: raise SystemExit("sign sheet is full (tall)")
+            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / S, (self.vx + w) / S, self.vy / S, w / h); self.vx += w + 6; self.done[k] = r; return r
         if self.x + w > self.size - 8: self.x = 8; self.y += self.rowh + 8; self.rowh = 0
-        if self.y + h > 1150: raise SystemExit("sign sheet is full")
+        if self.y + h > 1125: raise SystemExit("sign sheet is full")
         self.im.paste(g, (self.x, self.y))
         r = (self.x / S, (self.y + h) / S, (self.x + w) / S, self.y / S, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
 
     def save(self, path):
         from PIL import Image, ImageFilter
-        halo = self.im.filter(ImageFilter.GaussianBlur(11)).point(lambda v: min(255, int(v * 1.5)))
+        halo = self.im.filter(ImageFilter.GaussianBlur(8)).point(lambda v: min(255, int(v * 1.5)))
         Image.merge("RGB", (self.im.filter(ImageFilter.GaussianBlur(1.2)), halo, Image.new("L", self.im.size, 0))).save(path)
 
 
@@ -79,12 +80,12 @@ def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valan
         e = [plan.P(s, h, d + 0.03), plan.P(s, h - drop, d + 0.03 + out), plan.P(s, h - drop, d + 0.03)]
         m.add("cloth", e, [plan.V(s, (1, 0, 0))], [(s, 0), (s, 1), (s, 1)], [(0, 1, 2)], col, [(0.0, 0.0)] * 3)
     if frame:
-        m.lod = (0, 1); fc = lin("#d7d4cc")
+        m.lod = (0, 0); fc = lin("#d7d4cc")
         for k in range(nb + 1):
             s = a + (b - a) * k / nb; m.tube("metal", [plan.P(s, h - 0.03, d + 0.03), plan.P(s, h - drop - 0.02, d + out)], 0.016, fc, 5)
             m.tube("metal", [plan.P(s, h - drop - 0.5, d + 0.03), plan.P(s, h - drop - 0.02, d + out)], 0.014, fc, 5)
         m.tube("metal", [plan.P(s, h - drop - 0.02, d + out) for s in plan.breaks(a, b)], 0.016, fc, 5)
-        nbulb = int((b - a) / 0.45); m.lod = (0, 1)
+        nbulb = int((b - a) / 0.45); m.lod = (0, 0)
         for k in range(nbulb): s = a + (k + 0.5) * (b - a) / nbulb; m.box("lamp", plan.P(s, h - drop - 0.07 - 0.02 * math.sin(k * 1.3), d + out - 0.03), (0.045, 0.06, 0.045), lin("#ffcf8a"), uv2=(0.5, 0))
     m.lod = keep
 
@@ -122,16 +123,16 @@ def hedge(m, plan, a, b, d0, d1, h0, h1, col=None, key=0):
 def bush(m, c, r, h, col=None, key=0):
     """Rounded pot plant or shrub in shells."""
     col = col or lin("#3f6a25"); c = np.asarray(c, float); keep = m.lod
-    for i, (k, al) in enumerate(((1.0, 1.0), (0.9, 0.7), (0.78, 0.45))):
-        m.lod = (0, 1 if i else 2); prof = [(r * k * math.sin(math.pi * t / 8) * (0.75 + 0.25 * (t < 6)), h * (1 - k) / 2 + h * k * (1 - math.cos(math.pi * t / 8)) / 2) for t in range(1, 9)]
-        m.lathe("leaf", c, [(r * 0.3 * k, 0.0)] + prof, list(col[:3]) + [al], 10)
+    for i, (k, al) in enumerate(((1.0, 1.0), (0.86, 0.6))):
+        m.lod = (0, 0 if i else 1); prof = [(r * k * math.sin(math.pi * t / 6) * (0.75 + 0.25 * (t < 5)), h * (1 - k) / 2 + h * k * (1 - math.cos(math.pi * t / 6)) / 2) for t in range(1, 7)]
+        m.lathe("leaf", c, [(r * 0.3 * k, 0.0)] + prof, list(col[:3]) + [al], 8)
     m.lod = keep
 
 
 def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
     """Stucco or terracotta trough with a shrub."""
-    c = np.asarray(c, float); keep = m.lod; m.lod = (0, 2); m.box("stucco", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
-    m.lod = (0, 1); m.box("stucco", c + (0, h + 0.02, 0), (w + 0.06, 0.05, dpt + 0.06), dark(col, 1.08), yaw)
+    c = np.asarray(c, float); keep = m.lod; m.lod = (0, 1); m.box("stucco", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
+    m.lod = (0, 0); m.box("stucco", c + (0, h + 0.02, 0), (w + 0.06, 0.05, dpt + 0.06), dark(col, 1.08), yaw)
     n = max(1, round(w / 0.55)); ex = np.array([math.cos(yaw), 0, -math.sin(yaw)])
     for i in range(n): bush(m, c + ex * ((i + 0.5) / n - 0.5) * (w - 0.1) + (0, h, 0), min(dpt, w / n) * 0.62, plant * rnd(key, i).uniform(0.8, 1.25), plant_col)
     m.lod = keep
@@ -139,7 +140,7 @@ def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
 
 def table(m, c, key, cloth=None, r=0.4):
     """Bistro table: pedestal, top and, when cloth is given, a tablecloth hanging in folds with a menu card and a candle glass."""
-    c = np.asarray(c, float); rr = rnd(key, "tab"); keep = m.lod; m.lod = (0, 1)
+    c = np.asarray(c, float); rr = rnd(key, "tab"); keep = m.lod; m.lod = (0, 0)
     m.lathe("metal", c, [(0.22, 0.0), (0.22, 0.02), (0.03, 0.05), (0.03, 0.71)], lin("#2c2c2c"), 10)
     if cloth is None:
         m.lathe("metal", c, [(0.0, 0.74), (r, 0.74)], lin("#d8d6cf"), 16, uv2=(0.3, 0)); m.lathe("metal", c, [(r, 0.71), (r, 0.74)], lin("#8a8a86"), 16)
@@ -157,7 +158,7 @@ def table(m, c, key, cloth=None, r=0.4):
 
 def chair(m, c, yaw, col=None, key=0):
     """Light cafe chair: frame of tube, seat and back slats (stand-in where no scanned chair is placed)."""
-    c = np.asarray(c, float); col = col or lin("#c9c5b8"); cs, sn = math.cos(yaw), math.sin(yaw); keep = m.lod; m.lod = (0, 1)
+    c = np.asarray(c, float); col = col or lin("#c9c5b8"); cs, sn = math.cos(yaw), math.sin(yaw); keep = m.lod; m.lod = (0, 0)
     def L(x, y, z): return c + (x * cs + z * sn, y, -x * sn + z * cs)
     for x in (-0.2, 0.2):
         m.tube("metal", [L(x, 0, 0.2), L(x, 0.45, 0.18)], 0.012, col, 4); m.tube("metal", [L(x, 0, -0.22), L(x, 0.45, -0.2), L(x, 0.88, -0.26)], 0.012, col, 4)
@@ -222,7 +223,12 @@ def porch(m, plan, a, b, depth, floor, roof_h, col, trim, key, steps=(None, 3.0)
         base = plan.P(x, floor + wall_h, depth - 0.11); top = roof_h - roof_th
         if abs(x - sc) < sw / 2 - 0.05: base = plan.P(x, floor, depth - 0.11)
         m.lod = (0, 3)
+        if posts == "none": continue      # cantilevered canopy
         if posts == "round": m.cyl("stucco", base, plan.P(x, top, depth - 0.11), 0.15, 0.15, trim, 12, (0, 0))
+        elif posts == "piers":      # heavy piers with a stepped head
+            m.box("stucco", (base + plan.P(x, top, depth - 0.11)) / 2, (0.62, top - base[1], 0.5), col, plan.yaw(x)); m.lod = (0, 1)
+            for q in range(3): m.box("stucco", plan.P(x, top - 0.12 - q * 0.16, depth - 0.11), (0.7 + 0.0 * q, 0.06, 0.58), trim, plan.yaw(x))
+            continue
         else: m.box("stucco", (base + plan.P(x, top, depth - 0.11)) / 2, (0.32, top - base[1], 0.32), trim, plan.yaw(x))
         m.lod = (0, 1); m.cyl("stucco", plan.P(x, top - 0.1, depth - 0.11), plan.P(x, top, depth - 0.11), 0.2, 0.2, trim, 12, (1, 0))
     R = rad; e = 0.45; poly = [(a - 0.1, 0.0)]
@@ -248,7 +254,7 @@ def flood_lamps(m, plan, a, b, h, spacing, col, d=0.6):
     while (k + 0.5) * spacing < b:
         s = (k + 0.5) * spacing; k += 1
         if s < a: continue
-        m.lod = (0, 1); m.box("metal", plan.P(s, h + 0.05, d), (0.22, 0.1, 0.14), lin("#3b3b3b"), plan.yaw(s))
+        m.lod = (0, 0); m.box("metal", plan.P(s, h + 0.05, d), (0.22, 0.1, 0.14), lin("#3b3b3b"), plan.yaw(s))
         m.lod = (0, 2); m.box("lamp", plan.P(s, h + 0.105, d - 0.01), (0.18, 0.012, 0.1), col, plan.yaw(s), uv2=(1.4, 0))
     m.lod = keep
 

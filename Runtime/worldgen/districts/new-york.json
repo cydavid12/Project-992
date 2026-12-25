@@ -79,5 +79,10 @@
  ],
  "real_openings_to": 24,
  "rest": "plaza",
- "pavement": 6.5
+ "pavement": 6.5,
+ "skyline": [
+  700,
+  38
+ ],
+ "front_reach": 46
 }

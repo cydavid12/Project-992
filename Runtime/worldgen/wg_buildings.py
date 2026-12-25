@@ -42,7 +42,7 @@ OWN = {}
 
 def own(slug):
     """Building rules of a place, Runtime/places/<slug>/style.py, or None. Hooks, all optional: STYLES, classify(city, h) -> (family, style key) or None, finish(city, h),
-    dress(city, m, h, w, rows, lod, rk, wc, top), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
+    dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
     if slug not in OWN:
         OWN[slug] = C.place_module(slug, "style")
     return OWN[slug]
@@ -120,6 +120,9 @@ class City:
         P = ground.P
         seed = self.D["seed"]
         raw = [b for b in P.buildings if len(b["rings"][0]) > 3]
+        if "skyline" in self.D:                                      # [metres from the detail box, height]: farther away only what rises above the roofs is kept
+            q, x = self.D["skyline"], self.D["detail_box"]
+            raw = [b for b in raw if b["height"] >= q[1] or max(x[0] - b["rings"][0][0][0], b["rings"][0][0][0] - x[2], x[1] - b["rings"][0][0][1], b["rings"][0][0][1] - x[3]) < q[0]]
         parts = {}
         for b in raw:
             if b.get("part_of"):
@@ -211,6 +214,7 @@ class City:
         x, y = h.c
         urban = g.urban.contains(Point(h.c))
         paved = g.paved.contains(Point(h.c))
+        city = "glass_zone" in self.D and C.region(self.D["glass_zone"]).contains(Point(h.c))
         i = self.ctree.nearest(h.poly) if len(self.com) else None
         h.street, d = (self.com[i][0], self.com[i][1].distance(h.poly)) if i is not None else (None, 1e9)
         h.on_shop_street = d < 17
@@ -225,7 +229,7 @@ class City:
         elif paved:
             s = "shed" if h.H < 25 else "condo"
         elif h.H > 26:
-            s = "glass" if (not urban and r.random() < (.62 if h.area > 900 else .3)) else "condo"
+            s = "glass" if ((not urban or city) and r.random() < (.62 if h.area > 900 else .3)) else "condo"
         elif not urban:
             s = "villa" if x > -2100 and h.H < 14 else ("shop" if h.H < 16 else "condo")
         elif h.area < 45:
@@ -234,6 +238,8 @@ class City:
             s = "deco"
         elif h.on_shop_street:
             s = "shop" if h.H < 20 else "condo"
+        elif city and h.H < 17:
+            s = "shop" if r.random() < .6 else "apart"
         elif h.H < 17:
             s = "apart" if r.random() < .62 else "deco"
         else:
@@ -291,9 +297,13 @@ class City:
         if h.z_min:
             h.gh, h.n = 0.0, max(1, int(round((h.H - h.z_min) / q["fh"])))
             h.fh = (h.H - h.z_min) / h.n
+            low = h.H - h.z_min < 2.3                             # a ledge or a roof edge, not a storey: no windows
+            rise = h.H - h.z_min
+            if low:
+                h.n = 0
             h.base += h.z_min
             h.foot = h.base
-            h.roof_z = h.base + h.n * h.fh
+            h.roof_z = h.base + rise
         if o and hasattr(o, "finish"):
             o.finish(self, h)
 
@@ -310,6 +320,8 @@ class City:
             w.hide = 0.0
             probes = [w.a + w.t * w.L * f + w.n * d for f in (.12, .5, .88) for d in (.12, 1.3)]
             for o in near:
+                if o.z_min > h.z_min + 2:                         # it hangs over this wall, it does not stand against it
+                    continue
                 hits = sum(o.poly.contains(Point(p)) for p in probes)
                 if hits >= 3:
                     w.hide = max(w.hide, o.roof_z - h.base)
@@ -317,7 +329,7 @@ class City:
             m = w.a + w.t * w.L / 2
             w.front = w.shop = False
             if h.near and w.hide <= 0 and w.L > 3:
-                ray = LineString([m + w.n * .3, m + w.n * 24])
+                ray = LineString([m + w.n * .3, m + w.n * self.D.get("front_reach", 24)])
                 k = self.stree.query(ray, predicate="intersects")
                 if len(k):
                     s = min(self.streets[i].intersection(ray).distance(Point(m)) for i in k)
@@ -412,8 +424,11 @@ class City:
                 m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, 0, 0), uv2=(top, 0))
         limit = self.D.get("real_openings_to", 1e9)               # tall cities: real openings only near the street, the shader's windows above
         v, e = lo, None
-        for f, a, b, n, cw, hw, kind, v0, fh in rows:
-            if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front):  # flat: the shader draws the windows on the same grid
+        i = -1
+        while i + 1 < len(rows):
+            i += 1
+            f, a, b, n, cw, hw, kind, v0, fh = rows[i]
+            if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front and self.D.get("flat_sides", True)):  # flat: the shader draws the windows on the same grid
                 if e is not None:
                     wallq(e[:-1], e[1:], v, max(v0, v))
                     e = None
@@ -425,9 +440,15 @@ class City:
                 wallq(0, u0, s0, v0 + fh)
                 wallq(u1, L, s0, v0 + fh)
                 t0 = (s0 - v0) / fh
-                m.quads(h.st.get("far", "facade"), w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
+                k = 1
+                while limit < 1e9 and i + 1 < len(rows) and rows[i + 1][3] == n and rows[i + 1][6] == kind and abs(rows[i + 1][8] - fh) < 1e-6 and abs(rows[i + 1][1] - rows[i + 1][7] - a + v0) < 1e-6:
+                    i, k = i + 1, k + 1                           # equal floors in one piece: the shader counts them
+                if k > 1:
+                    wallq(0, u0, v0 + fh, v0 + k * fh)
+                    wallq(u1, L, v0 + fh, v0 + k * fh)
+                m.quads(h.st.get("far", "facade"), w.rect(u0, u1, s0, v0 + k * fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + k], [0, f + k]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
                         c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
-                v = v0 + fh
+                v = v0 + k * fh
             else:
                 a = max(a, lo)
                 c = w.off + cw * (np.arange(n) + .5)
@@ -652,6 +673,9 @@ class City:
                 w.box(m, "trim", x - .02, x + .02, z, z + 1.02, D - .05, D - .01, t, "flr")
 
     def shop_dress(self, m, h, w, row, lod, rk):
+        o = own(self.D["slug"])
+        if o and hasattr(o, "shop_dress"):                        # the place dresses its own shops: awnings, signs, shutters
+            return o.shop_dress(self, m, h, w, row, lod, rk)
         f, a, b, n, cw, hw, kind, v0, fh = row
         c = w.off + cw * (np.arange(n) + .5)
         for i, k, room, col, awn, sig, name, D, stripe in self.tenants(h, w, n):
@@ -682,7 +706,9 @@ class City:
     def terrace(self, m, h, w, lod):
         """Tables, chairs and umbrellas on the pavement in front of a restaurant. A walking line and the furniture of rt/streets stay free."""
         r = C.rng(self.D["seed"], h.id, "terrace", round(float(w.a[0]), 1))
-        car, fur = self.g.car, getattr(self, "furniture", None)
+        if not hasattr(self, "near_road"):
+            self.near_road = C.Local(self.g.car)
+        car, fur = self.near_road, getattr(self, "furniture", None)
         col = S(CANVAS[int(r.integers(len(CANVAS)))]) if r.random() < .5 else S("f2efe6") * .9
         x = 1.6
         while x < w.L - 1.4:

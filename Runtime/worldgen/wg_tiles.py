@@ -17,7 +17,7 @@ import wg_state                                                            # noq
 from shapely.geometry import LineString, Point, box                        # noqa: E402
 
 T = 256
-G = K = PR = PL = None
+G = K = PR = PL = NEAR = None
 
 
 def wear(i, j, n=512):
@@ -106,10 +106,13 @@ def tile(ij):
     detail = B.intersection(box(*G.D["detail_box"])).area > 1
     hs = [K.houses[k] for k in K.tree.query(B)]
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
+    try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
+    except OSError: skip = set()
+    hs = [h for h in hs if h.id not in skip]
     o = (i * T, -j * T, 0)
     rec = {"x": i, "y": j, "houses": len(hs), "lods": []}
     for lod in range(4):
-        if not detail and lod < 2:
+        if not detail and lod < 2 or lod == 0 and NEAR is not None and ij not in NEAR:      # full detail only beside the set path
             continue
         nodes = {}
         if detail:
@@ -150,7 +153,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR, PL
+    global G, K, PR, PL, NEAR
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -170,6 +173,7 @@ def main():
     PL = wg_plants.Plants(G, K, PR)
     print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
     D = G.D
+    NEAR = C.path_tiles(D)
     b = D["box"]
     todo = set()
     d = D["detail_box"]

@@ -258,6 +258,7 @@ func _update(dt: float) -> void:
 	var clear := daylight_lux(alt) / 1000.0
 	var tone := (ts * maxf(state.sun_dir.y, 0.0) * TOA + Vector3(0.55, 0.85, 1.35) * clear * 0.25)
 	tone = tone / maxf(tone.dot(LUMA), 1e-9)
+	tone = tone.lerp(Vector3(0.97, 1.0, 1.05), 0.8 * smoothstep(-4.0, 6.0, alt) * closed)   # a closed deck mixes sun and sky to neutral grey
 	var deck: Vector3 = tone * clear * w.trans * closed / PI
 	var under := lerpf(1.0, w.direct, smoothstep(0.3, 1.0, w.cover))
 	var moon_top: float = 0.00032 * pow(state.moon_illum, 1.6) * smoothstep(-0.02, 0.05, state.moon_dir.y)
@@ -346,7 +347,7 @@ func _update(dt: float) -> void:
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
-	finish.set_shader_parameter("grain", lerpf(0.7, 1.8, lamp_level))
+	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):

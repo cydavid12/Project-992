@@ -24,6 +24,7 @@ var elapsed := 0.0
 var _traffic := {}
 var _kinds := {}
 var _spare := {}
+var signals := StreetSignals.new()
 var _label: Label
 var fall := Fall.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
@@ -32,6 +33,7 @@ var off_map := 0
 var weather_fixed := {}       # the lab's weather; empty: the director's
 var _script_ms := 0.0
 var worst_ms := 0.0
+var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
 var _cam_last := Vector3.ZERO
 
 func _ready() -> void:
@@ -41,18 +43,20 @@ func _ready() -> void:
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
+	if ResourceLoader.exists("res://venue/venue.gd") and not opt.has("no-venue"): venue = load("res://venue/venue.gd").new(); venue.main = self
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	fixed_step = opt.num("step", 0.0)
 	_set_clock()
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
+	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
+	if venue: add_child(venue)
 	var helper: Node = load("res://core/capture.gd" if capture else "res://core/wallpaper.gd").new(); helper.set("main", self)
 	if not capture:
 		if opt.has("world"): helper.settings.values.place = slug
@@ -60,6 +64,7 @@ func _ready() -> void:
 		if not opt.has("preset"): set_quality(helper.settings.values.preset)
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
+	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
@@ -152,6 +157,7 @@ func open_world(s: String) -> void:
 func _start_inside(src: WorldSource) -> void:
 	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z)
 	if opt.has("at"): var q := opt.text("at").split(","); at = Vector2(float(q[0]), float(q[1]))
+	elif FileAccess.file_exists("res://director/paths/%s.json" % slug) and src.depth(at.x, at.y) > 0: return      # the director starts on its set path
 	elif src.depth(at.x, at.y) >= 2: return
 	else: at = src.middle()
 	var best := -1; var best_s := 9.0; var near := 1e9
@@ -186,8 +192,10 @@ func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
 	elapsed += delta
 	director.step(delta, _clock())
-	var e: Dictionary = director.ego(); var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
-	if not eager and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+	var e: Dictionary = director.ego()
+	if venue and venue.is_inside_tree(): venue.place_ego(e)
+	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
+	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
@@ -196,15 +204,16 @@ func _frame(delta: float, eager: bool) -> void:
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
+	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	signals.update(director, origin, get_tree(), delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
-		# The sea has no textures until its first pass on the graphics chip; drawing it before that fails and can crash.
-		if ocean.get("_gpu"): ocean.visible = ocean._gpu.ready and ocean._disp.texture_rd_rid.is_valid()
+		_guard_sea()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
 	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
@@ -234,7 +243,8 @@ func _place_traffic(delta: float) -> void:
 	var seen := {}
 	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
 		seen[t.id] = true
-		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
+		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, hash(t.id))
+		if venue and venue.is_inside_tree(): venue.settle(t)
 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
 		if c.has_method("drive"): c.drive(t, delta)
 	for id: Variant in _traffic.keys():
@@ -262,6 +272,17 @@ func _govern(delta: float) -> void:
 	var vp := get_viewport(); var r := governor.observe(work, delta, vp.scaling_3d_scale, 0.45, minf(1.0, float(preset.scale) * 1.25))
 	if r.has("scale"): vp.scaling_3d_scale = Presets.clamped(r.scale, vp.scaling_3d_mode)
 	if r.has("tier"): preset_name = Presets.ORDER[r.tier]; preset = Presets.apply(preset_name, vp, rig, tiles, opt.text("upscaler", "auto"))
+
+## The sea's textures exist only after its first pass on the graphics chip. A material given one before that cannot be drawn and can crash
+## the engine, so it gets them, and becomes visible, when all of them are real.
+var _sea := {}
+func _guard_sea() -> void:
+	if ocean.get("_gpu") == null: return
+	var mat: ShaderMaterial = ocean.mat; var names := {"disp": ocean._disp, "slope": ocean._slope, "shore": ocean._state, "foam": ocean._foam, "drift": ocean._drift, "wake": ocean._wake}
+	var ready: bool = ocean._gpu.ready and names.values().all(func(t: Texture) -> bool: return t.texture_rd_rid.is_valid())
+	if ready and _sea.get("on", false): return
+	for n: String in names: mat.set_shader_parameter(n, names[n] if ready else null)
+	_sea.on = ready; ocean.visible = ready
 
 func _show_label() -> void:
 	if standins.is_empty() or opt.has("no-label"):

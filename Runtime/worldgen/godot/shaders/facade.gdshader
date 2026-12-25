@@ -38,11 +38,11 @@ void fragment() {
 	float s1 = hash(vec2(seed, 2.0));
 	float evening = smoothstep(0.05, 0.6, p992_night);
 	bool shop = k0 == 2.0;
-	float lit = shop ? evening : step(s1, 0.46) * evening;
+	float lit = step(s1, shop ? p992_lit_shop : tower ? p992_lit_office : p992_lit_home);
 	vec3 cur = mix(vec3(0.80, 0.76, 0.66), vec3(0.62, 0.66, 0.68), hash(vec2(seed, 8.0)));
 	if (open) { g = vec3(0.035); glow = vec3(1.0, 0.85, 0.6) * 0.05 * evening; }
 	else if (k0 == 3.0) { g = vec3(0.55) * (0.85 + 0.15 * step(0.5, fract(p.y * 5.0))); }
-	else if (shop) { float n = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + n * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), max(aa.x * cw, aa.y * fh)); g = q * 0.36; glow = q * vec3(1.0, 0.76, 0.50) * 300.0 / 110.0; }
+	else if (shop) { float n = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + n * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), max(aa.x * cw, aa.y * fh)); g = q * 0.36; glow = q * vec3(1.0, 0.76, 0.50) * 300.0 / 110.0 * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
 	else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : shop ? 6.0 : 4.2), side, side + ws.x, seed, shop ? 2.0 : 1.0, cur, lit, glow);
 	if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); g *= q < 0.5 ? vec3(0.45, 0.62, 0.66) : q < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	// frame and one mullion

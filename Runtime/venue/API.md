@@ -5,7 +5,7 @@ Runtime/venue/install.sh --build                 # once: assets (about 5 minutes
 python3 Runtime/venue/shops.py <slug>            # after rt/worldgen's build: choose house fronts (rules: shops_rules.json)
 godot --headless --path Runtime/app -s <abs>/Runtime/venue/pack/cut_tiles.gd -- <slug> <abs>/cache/venue      # open the walls in the packed tiles, after EVERY pack
 ```
-**App hooks:** `app_hooks.patch` (main.gd, core/wallpaper.gd, director/world_director.gd). `main.venue` is null when nothing is installed; `--no-venue` turns it off, `--no-sound --no-shops --no-collection` single parts.
+**App hooks** are in main.gd, core/wallpaper.gd and director/world_director.gd. `main.venue` is null when nothing is installed; `--no-venue` turns it off, `--no-sound --no-shops --no-collection` single parts.
 
 | Call or field | Use |
 |---|---|

@@ -21,9 +21,7 @@ class Plants:
         self.G, self.K = G, K
         self.rows, self.count, self.grid = [], {}, {}
         self.r = C.rng(G.seed, "plants")
-        self.hard = G.car
-        shapely.prepare(self.hard)
-        self.decks = G.bridge_poly
+        self.hard, self.decks, self.land, self.town = C.Local(G.car), C.Local(G.bridge_poly), C.Local(G.land), C.Local(G.urban)
         self.paint = STRtree([l.strip(-40, 40, max(0, s - 3), min(l.length, s + 3)).intersection(l.poly.buffer(3)) for l, s, _ in G.cross] or [Point(1e9, 1e9)])
         self.items = {}
         for it in (props.items if props else []):
@@ -60,7 +58,7 @@ class Plants:
             return False
         w = WIDE[sp]
         q = Point(p)
-        if not self.G.land.contains(q) or self.hard.distance(q) < min(road, w) + .15 or self.decks.distance(q) < 3:
+        if not self.land.contains(q) or self.hard.distance(q) < min(road, w) + .15 or self.decks.distance(q) < 3:
             return False
         if len(self.paint.query(q.buffer(.8), predicate="intersects")):
             return False
@@ -76,7 +74,7 @@ class Plants:
                 if any(math.hypot(x - p[0], y - p[1]) < w + .5 for x, y in self.items.get((c[0] + a, c[1] + b), ())):
                     return False
         self.grid.setdefault(c, []).append((p[0], p[1]))
-        z = float(self.G.H(np.array([p]))[0] + self.G.kerb_h(np.array([p]))[0] * float(self.G.urban.contains(q))) - .04
+        z = float(self.G.H(np.array([p]))[0] + self.G.kerb_h(np.array([p]))[0] * float(self.town.contains(q))) - .04
         s = scale if scale is not None else float(np.clip(r.normal(1.0, .17), .62, 1.4))
         self.rows.append((sp, int(r.integers(4)), p[0], p[1], z, float(r.uniform(0, math.tau)), s, float(r.uniform(0, 1)), float(r.beta(1.6, 5))))
         self.count[sp] = self.count.get(sp, 0) + 1
@@ -156,6 +154,9 @@ class Plants:
     def tile(self, i, j):
         if not hasattr(self, "by"):
             self.by = {}
+            xy = np.array([q[2:4] for q in self.rows]).reshape(-1, 2)
+            on = shapely.contains_xy(self.G.car, xy[:, 0], xy[:, 1])          # last word: nothing stands on the road
+            self.rows = [q for q, o in zip(self.rows, on) if not o]
             for q in self.rows:
                 self.by.setdefault((math.floor(q[2] / T), math.floor(-q[3] / T)), []).append(q)
         o = {}

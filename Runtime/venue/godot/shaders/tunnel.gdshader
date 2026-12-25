@@ -54,7 +54,7 @@ void fragment() {
 		float n = lanes.x + lanes.y; float edge = n * lanes.z * 0.5; float lx = (real_x + edge) / lanes.z;
 		float inlane = abs(fract(lx) - 0.5) * lanes.z; float on = step(0.0, lx) * step(lx, n);
 		float wear = on * smoothstep(0.55, 0.0, abs(inlane - 0.78)); float oil = on * smoothstep(0.5, 0.0, inlane) * 0.6;
-		col = texture(a_t, q / size).rgb * mix(0.42, 0.62, mac.r) * mix(1.12, 0.72, wear) * mix(1.0, 0.62, oil) * mix(0.8, 1.2, along);
+		col = mix(vec3(0.150, 0.147, 0.142), texture(a_t, q / size).rgb, 0.55) * mix(0.44, 0.58, mac.r) * mix(1.12, 0.72, wear) * mix(1.0, 0.62, oil) * mix(0.8, 1.2, along);
 		ro = mix(d.r, 0.52, wear) - 0.10 * oil - 0.10 * along; slope = vec3(d.b - 0.5, d.a - 0.5, 0.0) * 80.0 * 0.004;
 		// Paint: edge lines all the way; lane lines and the double line between directions stop where the two roads join.
 		float lost = smoothstep(0.62, 0.40, 0.5 * wear + (mac.g - 0.5) * 0.8 + d.g * 0.25);
@@ -93,8 +93,9 @@ void fragment() {
 	vec3 e = COLOR.rgb * COLOR.rgb * 6.0 * lux * shape.w;
 	if (open < 0.5) {
 		// Light that falls in at the mouth, by the share of the view it fills from here.
-		float x = max(at.y, 0.0); e += outside * 3.14159 * 0.5 * (1.0 - x / sqrt(x * x + 34.0));
-		AO = 0.0; AO_LIGHT_AFFECT = 0.0;
+		float x = max(at.y, 0.0); e *= 1.0 + 14.0 * smoothstep(300.0, 5000.0, outside.g) * exp(-x / 22.0);       // brighter lamps at the mouth by day, as eyes need them
+		e += outside * 3.14159 * 0.5 * (1.0 - x / sqrt(x * x + 34.0));
+		AO = 0.0; AO_LIGHT_AFFECT = 0.0; METALLIC = 0.0; SPECULAR = 0.0;        // no sky to mirror under the hill; lamps and beams are handled in light()
 	}
 	EMISSION = glowing + (ALBEDO * (1.0 - 0.6 * me)) * e / 3.14159;
 }
@@ -104,6 +105,6 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL && !outdoor) shade *= smoothstep(22.0, 10.0, at.y);          // the sun never shines through the hill
 	float a = ROUGHNESS * ROUGHNESS; float q = n_h * n_h * (a * a - 1.0) + 1.0; float n_v = max(dot(NORMAL, VIEW), 0.02);
 	float ggx = a * a / (3.14159 * q * q) * 0.25 / mix(n_l * n_v, 1.0, 0.25 + a * 0.5);
-	DIFFUSE_LIGHT += LIGHT_COLOR * shade * n_l * (1.0 - METALLIC) / 3.14159;
-	SPECULAR_LIGHT += LIGHT_COLOR * shade * n_l * min(ggx, 24.0) * mix(vec3(0.04), ALBEDO, METALLIC) * SPECULAR_AMOUNT;
+	DIFFUSE_LIGHT += LIGHT_COLOR * shade * n_l / 3.14159;
+	SPECULAR_LIGHT += LIGHT_COLOR * shade * n_l * min(ggx, 24.0) * vec3(0.04) * SPECULAR_AMOUNT;
 }
