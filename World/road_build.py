@@ -245,7 +245,7 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
         mean = n.add(n.mul(binder, .60), n.mul(bright, expo, .42))
         s1 = n.step(.52, .72, lum)
         s2 = scan[2]
-        dev = n.m("POWER", n.m("MULTIPLY", lum, 2.0), n.lerp(1.5, 2.3, macro))
+        dev = n.m("POWER", n.m("MULTIPLY", lum, 2.0), n.lerp(2.0, 3.0, macro))
         col = n.gain(n.mix(warm, tint(lane), s1), n.mul(mean, dev))
     else:
         # aggregate: two stone sizes set in binder
@@ -263,7 +263,7 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
     col = n.gain(col, n.mul(n.lerp(.62, 1.38, batch), n.lerp(.70, 1.30, lane), n.lerp(.72, 1.28, macro), n.lerp(.64, 1.36, streak), n.add(1.0, tone_a)))
     col = n.gain(col, n.lerp(1.08, n.lerp(.50, .84, streak), track))
     col = n.gain(col, n.lerp(1.0, .56, n.mul(oil, n.step(.34, .62, n.add(n.mul(lane, .5), n.mul(macro, .5))))))
-    col = n.mix(col, (1.10, .985, .80), track, "MULTIPLY")   # what is polished also mirrors the blue sky: keeps the sum neutral
+    col = n.mix(col, (1.045, .99, .90), track, "MULTIPLY")   # what is polished also mirrors the blue sky: keeps the sum neutral
     grit = n.noise(2.3, 4.0, .68)
     dirt = n.m("MULTIPLY", n.add(n.mul(dust, n.step(.25, .62, grit)), n.mul(sand, n.step(.40, .72, n.add(n.mul(lane, .6), n.mul(grit, .4))), n.inv(track), open_)),
                1.0, clamp=True)

@@ -353,3 +353,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - City open data (NYC Open Data and other official city data): approved for everything. Manhattan data copied from loc/new-york3 to Runtime/data/new-york/ (its scene.py is unfinished film work and is not merged).
 - Use free 3D scan libraries for the visuals: new track rt/scans.
 - 02:15 UTC: chapters worker finished cleanly (film path stays as fallback: core 55, host 44 Swift tests, 5/5 pipeline parts, on Linux). Reuse for real time: RouteSchedule.visitStart, Motion/route.py (RoutePath, traffic, drive).
+- 02:20 UTC: lib/chasecar merged: automatic light copy of the car (0.46-0.69 GB, 2-10 s to load; first build 11-14 min). Input for rt/vehicle's detail levels.
