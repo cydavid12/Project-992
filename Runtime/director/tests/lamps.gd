@@ -72,7 +72,7 @@ func _init() -> void:
 			s.step()
 			k0 += 1
 		G.conn_tls[c] = tls
-		var left := k0 * 0.1 + (r.randf_range(-0.4, 2.4) if r.randf() < 0.8 else r.randf_range(-k0 * 0.1, 3.0))      # red falls close to that moment, or anywhere on the way
+		var left := k0 * 0.1 + (r.randf_range(-0.3, 0.1) if r.randf() < 0.6 else r.randf_range(-0.4, 2.4) if r.randf() < 0.7 else r.randf_range(-k0 * 0.1, 3.0))      # red falls close to that moment, or anywhere on the way
 		set_up.call(maxf(left, 0.3))
 		var hard := 0.0
 		for k in 500:
