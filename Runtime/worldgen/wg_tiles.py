@@ -80,7 +80,8 @@ def wear(i, j, n=512):
     dist = ndimage.distance_transform_edt(a[2] > 127) / s
     a[2] = np.clip(dist / 1.6, 0, 1) * 255
     m = np.dstack(a)[pad:-pad, pad:-pad]
-    return Image.fromarray(m.clip(0, 255).astype(np.uint8), "RGBA").resize((n, n), Image.BOX)
+    m = m.clip(0, 255).astype(np.uint8)                                   # one channel at a time: a resized RGBA picture is multiplied by its alpha, which erased all wear
+    return Image.merge("RGBA", [Image.fromarray(m[..., c].copy()).resize((n, n), Image.BOX) for c in range(4)])
 
 
 def causeway_lamps():

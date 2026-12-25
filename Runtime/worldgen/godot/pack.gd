@@ -200,13 +200,7 @@ func _asset(a: String) -> Array:
 	_meshes[a] = out_l; return out_l
 
 func _instances(root: Node3D, k: String, rows: Array, level: int) -> int:
-	var p := out.path_join("shared/prop_%s.res" % k)
-	if not FileAccess.file_exists(p): return 0
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = (rows[0] as Array).size() > 5; mm.mesh = load(p); mm.instance_count = rows.size()
-	for i in rows.size():
-		var r: Array = rows[i]; var full := r.size() > 10
-		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9] if full else 0.0, r[3], r[10] if full else 0.0)).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2])))
-		if mm.use_custom_data: mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
-	var n := MultiMeshInstance3D.new(); n.name = k; n.multimesh = mm; root.add_child(n); n.owner = root
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return rows.size() * 48
+	if not k.begins_with("st_"): return 0
+	var a := k.substr(3, k.length() - 5); var bytes := 0
+	bytes = (load("res://streets/street_tile.gd") as GDScript).add(root, a, rows, level, [] if a.begins_with("scan_") else _asset(a), mats.furniture, mats.furniture_pane)   # rt/streets: 64 m cells, three detail levels, lamp heads for rt/light
+	return bytes
