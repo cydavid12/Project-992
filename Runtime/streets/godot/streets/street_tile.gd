@@ -44,6 +44,12 @@ static func _lamps(root: Node3D, a: String, rows: Array) -> void:
 
 ## Scanned objects of rt/scans: own textures, four detail levels. Meshes are saved once beside the tiles' shared files.
 static var scans := {}
+## Godot 4.8 hands KTX2 colour out already decoded to linear and the material decodes it again: far too dark. The colour is taken from the scan's PNG instead.
+static func _colour(q: BaseMaterial3D, id: String) -> void:
+	for f: String in ["", "_far"]:
+		var p := "res://streets/gen/scans/%s_albedo%s.png" % [id, f]; var im := Image.load_from_file(ProjectSettings.globalize_path(p))
+		if im and q.albedo_texture and im.get_width() == q.albedo_texture.get_width(): im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB); q.albedo_texture = ImageTexture.create_from_image(im); return
+	push_error("no colour picture for scan " + id)
 static func _scan(root: Node3D, id: String, rows: Array) -> int:
 	if not scans.has(id):
 		var d := GLTFDocument.new(); var st := GLTFState.new(); var L := {}
@@ -53,7 +59,7 @@ static func _scan(root: Node3D, id: String, rows: Array) -> int:
 			var m: Mesh = n.mesh
 			for i in m.get_surface_count():
 				var q := m.surface_get_material(i)
-				if q and not mats.has(q): var mp := dir.path_join("scan_%s_m%d.res" % [id, mats.size()]); ResourceSaver.save(q, mp, ResourceSaver.FLAG_COMPRESS); q.take_over_path(mp); mats[q] = true
+				if q and not mats.has(q): _colour(q, id); var mp := dir.path_join("scan_%s_m%d.res" % [id, mats.size()]); ResourceSaver.save(q, mp, ResourceSaver.FLAG_COMPRESS); q.take_over_path(mp); mats[q] = true
 			var p := dir.path_join("scan_%s_%s.res" % [id, n.name]); ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS); m.take_over_path(p); L[int(String(n.name).substr(3))] = m
 		r.free(); scans[id] = L
 	var bins := {}

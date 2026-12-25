@@ -395,12 +395,16 @@ class Ground:
         uv = lambda v0, v1: np.stack([np.c_[s[:-1], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v1)], np.c_[s[:-1], np.full(len(L), v1)]], 1)
         nr = np.c_[-out, np.zeros(len(out))]
         # face towards the road, seen from the road: from b to a
-        m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15))
-        if not lod:                                              # 15 cm kerb stone on top, 4 mm proud of the pavement, corners mitred by their overlap
-            e = .004
-            w = out * .15
-            m.quads("kerb", np.stack([P(b, zb + hb + e), P(a, za + ha + e), P(a + w, za + ha + e), P(b + w, zb + hb + e)], 1)[:, ::-1][:, [3, 0, 1, 2]] if False else
-                    np.stack([P(a, za + ha + e), P(b, zb + hb + e), P(b + w, zb + hb + e), P(a + w, za + ha + e)], 1)[:, ::-1], n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(.15, .3))
+        if lod:
+            m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15))
+        else:                                                    # battered face, rounded nose, 15 cm stone on top, 4 mm proud of the pavement; corners mitred by their overlap
+            K = np.array([[0, 0], [.012, .55], [.03, .86], [.06, .98], [.09, 1.], [.15, 1.]])
+            A = np.r_[0, np.cumsum(np.hypot(np.diff(K[:, 0]), np.diff(K[:, 1]) * .15))]
+            for k in range(len(K) - 1):
+                (x0, h0), (x1, h1) = K[k], K[k + 1]
+                g = np.array([(h1 - h0) * .15, x1 - x0]) / np.hypot((h1 - h0) * .15, x1 - x0)
+                m.quads("kerb", np.stack([P(b + out * x0, zb + hb * h0 + .004 * h0), P(a + out * x0, za + ha * h0 + .004 * h0), P(a + out * x1, za + ha * h1 + .004 * h1), P(b + out * x1, zb + hb * h1 + .004 * h1)], 1),
+                        n=np.c_[-out * g[0], np.full(len(out), g[1])], uv=uv(A[k], A[k + 1])[:, [1, 0, 3, 2]])
             # concrete gutter pan, 45 cm, on the road side
             w = -out * .45
             m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45))

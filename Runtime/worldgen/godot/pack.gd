@@ -200,5 +200,5 @@ func _asset(a: String) -> Array:
 func _instances(root: Node3D, k: String, rows: Array, level: int) -> int:
 	if not k.begins_with("st_"): return 0
 	var a := k.substr(3, k.length() - 5); var bytes := 0
-	bytes = (load("res://streets/street_tile.gd") as GDScript).add(root, a, rows, level, _asset(a), mats.furniture, mats.furniture_pane)   # rt/streets: 64 m cells, three detail levels, lamp heads for rt/light
+	bytes = (load("res://streets/street_tile.gd") as GDScript).add(root, a, rows, level, [] if a.begins_with("scan_") else _asset(a), mats.furniture, mats.furniture_pane)   # rt/streets: 64 m cells, three detail levels, lamp heads for rt/light
 	return bytes

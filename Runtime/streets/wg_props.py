@@ -5,9 +5,9 @@ import numpy as np, shapely
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); INFO = json.load(open(os.path.join(HERE, "furniture.json"))); RULES = json.load(open(os.path.join(HERE, "placement_rules.json"))); T = 256
-_S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}
+_S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}; REACH = {"bike_rack": .95, "trash_bags": .8}   # half length along the kerb of what may stand in
 if os.path.exists(_S):
-    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append("scan_" + i) for f in q["for"]]
+    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q["mix"], math.radians(q["turn"]))) for f in q["for"]]
 yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
@@ -86,7 +86,7 @@ class Props:
                 if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]
                 else: ev = q["every"]; n = max(1, round(l.length / ev)); S = [(i + (.25 if sd > 0 else .75) if q.get("stagger") else i + rng.uniform(.3, .7)) * l.length / n for i in range(n) if rng.random() < q.get("p", 1)]
                 for s in S:
-                    a = A[rng.integers(len(A))]; m = INFO[a]; tall = m["max"][2] > 4; w = .25 if tall else max(abs(v) for v in (*m["min"][:2], *m["max"][:2])); long = not tall and w > .5
+                    a = A[rng.integers(len(A))]; m = INFO[a]; tall = m["max"][2] > 4; w = .25 if tall else max(abs(v) for v in (*m["min"][:2], *m["max"][:2])); w = max(w, REACH.get(a, 0)); long = not tall and w > .5
                     for t in (0, 1.7, -1.7, 3.6, -3.6, 6):
                         s1 = s + t + rng.normal(0, .15 if lamp else q.get("jitter", .6) * .5)
                         if not 1 < s1 < l.length - 1: continue
@@ -120,6 +120,8 @@ class Props:
         if lod > 2: return out
         for a, (x, y, z), yaw, c in self.by.get((i, j), []):
             if lod and INFO[a]["max"][2] < (0, 1.4, 2.6)[lod]: continue
-            if lod == 0 and a in SCANS: a = SCANS[a][int(c[1] * 997) % len(SCANS[a])]                # a scanned object stands in for the modelled one near the road
+            if lod == 0 and a in SCANS:                                                    # a scanned object for a part of the modelled ones (mix)
+                i_, mix, turn = SCANS[a][int(c[1] * 997) % len(SCANS[a])]
+                if (c[1] * 31) % 1 < mix: a, yaw = i_, yaw + turn
             out.setdefault(f"st_{a}_{lod}", []).append([round(x - i * T, 3), round(z, 3), round(-y - j * T, 3), round(yaw, 4), 1.0, *c])
         return out
