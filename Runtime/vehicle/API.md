@@ -37,13 +37,14 @@ The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (
 Counted by the renderer: `count.tscn` (command at the top of `godot/count.gd`). Triangles, without shadows; before = 25 December, morning.
 | level | used from | Porsche (before) | sedan (before) | supercar (before) | city bus (before) |
 |---|---|---|---|---|---|
-| 0 | tests, traffic 0 m | 802 k | 32.9 k (64.1) | 58.9 k (92.7) | 39.7 k (77.2) |
-| 1 | 0 m, traffic 12 m | 300 k (384) | 12.8 k (20.6) | 15.1 k (28.1) | 11.6 k (22.1) |
-| 2 | 16 m, 32 m | 93 k (93) | 3.4 k (5.5) | 4.5 k (7.6) | 4.6 k (7.9) |
-| 3 | 55 m, 85 m | 14 k (14) | 0.8 k (1.4) | 1.0 k (1.6) | 1.1 k (2.0) |
+| 0 | tests, traffic 0 m | 802 k | 32.9 k (64.1) | 58.9 k (92.7) | 53.5 k (77.2) |
+| 1 | 0 m, traffic 12 m | 300 k (384) | 15.8 k (20.6) | 19.3 k (28.1) | 19.3 k (22.1) |
+| 2 | 16 m, 32 m | 93 k (93) | 4.6 k (5.5) | 6.4 k (7.6) | 6.8 k (7.9) |
+| 3 | 55 m, 85 m | 14 k (14) | 1.0 k (1.4) | 1.6 k (1.6) | 1.6 k (2.0) |
 
 Draw calls: Porsche 25 (23), its shadow 8 (31). A traffic car 2 at levels 0 to 2 (4, 4, 2) and 1 at level 3 (1 to 2); its shadow 1 (3 to 4 near, 1 far). Nodes per traffic car 7 (22).
-Twenty traffic cars from 6 to 150 m before the chase camera: 70 k triangles (136 k) in 29 draws (36), shadows 64 k (214 k) in 26 draws (38), 146 nodes (453).
+Twenty traffic cars from 6 to 150 m before the chase camera: 93 k triangles (136 k, and then some bodies were missing) in 30 draws (36), shadows 89 k (214 k) in 28 draws (38), 146 nodes (453).
+Levels switch without margins: with them a car that appeared inside a margin showed its wheels and no body.
 The camera shows level 1 of the Porsche, now made with a third of the former tolerance (0.5 mm); its shadow comes from level 2. Textures: 4096 for the body at level 1 (2.6 mm per texel, occlusion too; before 3.5 and 7), 2048 per wheel type.
 
 ## Checks

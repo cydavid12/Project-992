@@ -129,7 +129,6 @@ func set_lod(lod: int) -> void:
 		var l: int = m.get_meta("lod", 0); m.visible = lod < 0 or l == lod
 		if String(m.name).begins_with("Shade_"): continue
 		m.visibility_range_begin = 0.0 if lod >= 0 or l <= 1 else REACH[l - 1]; m.visibility_range_end = 0.0 if lod >= 0 else REACH[l]
-		m.visibility_range_begin_margin = 0.0 if l <= 1 else REACH[l - 1] * 0.06; m.visibility_range_end_margin = REACH[l] * 0.06
 
 	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
 

@@ -48,14 +48,14 @@ func _build(k: String) -> Dictionary:
 	src.free()
 	for l in 4: if mesh.has("body_L%d" % l): _part(mesh["body_L%d" % l], l, root, car)
 	if mesh.has("body_L2"):
-		var sh := CarShade.make(mesh["body_L2"], 0.012); sh.name = "Shade"; sh.visibility_range_end = _reach[2]; sh.visibility_range_end_margin = _reach[2] * 0.05; root.add_child(sh); car.shade = sh
+		var sh := CarShade.make(mesh["body_L2"], 0.012); sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh
 	return car
 
 func _part(mesh: Mesh, l: int, up: Node3D, car: Dictionary) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); m.mesh = mesh; m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.name = "L%d" % l; up.add_child(m)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in mesh.get_surface_count(): m.set_surface_override_material(i, _glass if mesh.surface_get_material(i).resource_name.begins_with("glass") else _solid)
-	m.visibility_range_begin = 0.0 if l == 0 else _reach[l - 1]; m.visibility_range_end = _reach[l]; m.visibility_range_begin_margin = 0.0 if l == 0 else _reach[l - 1] * 0.05; m.visibility_range_end_margin = _reach[l] * 0.05
+	m.visibility_range_begin = 0.0 if l == 0 else _reach[l - 1]; m.visibility_range_end = _reach[l]       # no margins: a car that appears inside one would show no level at all
 	m.set_meta("lod", l); car.parts.append(m); return m
 
 func set_lod(l: int) -> void:
