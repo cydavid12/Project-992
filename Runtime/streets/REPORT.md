@@ -18,7 +18,7 @@ Photographs: KartaView contributors, CC BY-SA 4.0. The sheets that contain them 
 3. In the city tiles the centre line swings where the map changes the lane count (up to 1.6 m within 20 m). Real tapers are longer.
 4. Glue scars of lost lane studs, a strong Miami feature, show on the bench only, not in the city tiles.
 5. Kerbs in the city tiles have square edges and no rounded nose; the bench kerbs do.
-6. Lamps glow but do not light the ground. That needs rt/light.
+6. Lamps light the ground through rt/light's rig only when the new patch is applied in rt/worldgen.
 7. Signal lenses are faint in full daylight. Pedestrian signals show no symbol.
 8. Signs never vary in wear pattern, stickers or bent plates; the furniture is modelled, not scanned.
 9. Nocturne and Elysium presets have never been rendered. Iceland, Norway and Amalfi were rendered but compared with no photograph.
