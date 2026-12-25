@@ -8,7 +8,7 @@ LAB, REF, PIC = ROOT + "/cache/lab", ROOT + "/cache/photoref/lab", ROOT + "/Hand
 RUBRIC = dict(architecture=20, lighting=20, materials=15, geography=15, vehicle=10, movement=10, detail=5, stability=5); GOAL = 95        # Runtime/CONTRACT.md; per place, never averaged
 VIEWS = "architecture materials light glass geography car detail traffic weather stability performance photograph".split()       # each reviewed on its own, in words
 BUILD = {"building " + k: v for k, v in dict(missing="geography", proportions="architecture", foundation="architecture", material="materials", windows="architecture", floors="architecture", glass="materials", stretched="materials", clone="materials", **{"flat facade": "architecture"}).items()}
-PART = {**dict.fromkeys("hole floating intersect zfight roadstep camera".split(), "architecture"), **dict.fromkeys("material stretch blurry repeat".split(), "materials"), "flat": "detail", **dict.fromkeys("blown crushed banding tone".split(), "lighting"), **dict.fromkeys("jagged pop flicker shimmer".split(), "stability"), **dict.fromkeys("collision stuck teleport".split(), "movement"), **BUILD}
+PART = {**dict.fromkeys("hole floating intersect zfight roadstep camera".split(), "architecture"), **dict.fromkeys("material stretch blurry repeat".split(), "materials"), "flat": "detail", **dict.fromkeys("blown crushed banding tone".split(), "lighting"), **dict.fromkeys(["jagged", "pop", "flicker", "shimmer", "stairs", "edge shimmer"], "stability"), **dict.fromkeys("collision stuck teleport".split(), "movement"), **BUILD}
 TONE = "p1 p5 p50 p95 p99 chroma_dark chroma_mid chroma_bright sky_ground shadow_warm".split(); TEX = "far1 far2 far4 far8 road1 road2 road4 road8 empty floor edge local mirror".split()
 WHAT = {**J.WHAT, "local": "local contrast (32 px pieces)", "mirror": "reflection: how much the lower part mirrors the upper part"}
 
@@ -32,11 +32,11 @@ def photos(s):
 def pairs(rows, out):
     """Sheet: our capture on the left, the real place on the right. rows: [(capture, photograph, title)]"""
     from PIL import ImageDraw, ImageOps
-    S = Image.new("RGB", (1604, 474 * len(rows)), (20, 20, 20))
+    S = Image.new("RGB", (5124, 1464 * len(rows)), (20, 20, 20))
     for i, (a, b, t) in enumerate(rows):
-        for k, p in enumerate((a, b)): S.paste(ImageOps.fit(Image.open(p).convert("RGB"), (800, 450), Image.LANCZOS, centering=(.5, .6)), (k * 804, i * 474 + 22))
-        ImageDraw.Draw(S).text((6, i * 474 + 5), t, fill=(240, 240, 240))
-    S.save(out, quality=88)
+        for k, p in enumerate((a, b)): S.paste(ImageOps.fit(Image.open(p).convert("RGB"), (2560, 1440), Image.LANCZOS, centering=(.5, .6)), (k * 2564, i * 1464 + 22))
+        ImageDraw.Draw(S).text((6, i * 1464 + 5), t, fill=(240, 240, 240))
+    S.save(out, quality=92)
 
 
 def ranges():
@@ -60,10 +60,24 @@ def compare(png, light, refs, R):
     return sorted(out, key=lambda r: -abs(r[0]))
 
 
+def unfit(run):
+    """Why a capture may not be scored or shown ("No pixels, ever", Runtime/CONTRACT.md); empty = it may."""
+    why = [] if run["size"][0] >= 2560 and run["size"][1] >= 1440 else [f"only {run['size'][0]}x{run['size'][1]}"]
+    for s in run["shots"]:
+        q = s.get("quality")
+        if s.get("skipped"): continue
+        if not q: why.append("quality not recorded"); continue
+        why += ["automatic quality on"] * bool(q["automatic"]) + [f"preset {q['preset']}"] * (q["preset"] != "ultra") + [f"3D scale {q['scale']:.2f}"] * (q["scale"] < .999) + [f"{s.get('history', 0)} frames of history"] * (s.get("history", 0) < 48)
+    return list(dict.fromkeys(why))
+
+
+def fit(o): return not unfit(json.load(open(o + "/run.json")))
+
+
 def newest():
     D = {}
     for o in sorted(glob.glob(LAB + "/[0-9]*_*")):
-        if os.path.exists(o + "/defects.json"): D[json.load(open(o + "/job.json"))["id"]] = o
+        if os.path.exists(o + "/defects.json") and fit(o): D[json.load(open(o + "/job.json"))["id"]] = o
     return D
 
 
@@ -71,7 +85,7 @@ def history():
     """All captures per run, oldest first."""
     H = {}
     for o in sorted(glob.glob(LAB + "/[0-9]*_*")):
-        if os.path.exists(o + "/defects.json"): H.setdefault(json.load(open(o + "/job.json"))["id"], []).append(o)
+        if os.path.exists(o + "/defects.json") and fit(o): H.setdefault(json.load(open(o + "/job.json"))["id"], []).append(o)
     return H
 
 
@@ -91,7 +105,7 @@ def regressions(R):
         if ra["size"] != rb["size"]: L.append(f"- {i}: picture sizes differ, not compared"); continue
         for k in sorted(set(a) | set(b)): x, y = a.get(k, 0), b.get(k, 0); (w if y > x * 1.15 + 2 else g if x > y * 1.15 + 2 else []).append(f"{k} {x:.0f} to {y:.0f}")
         for s in nb:
-            if s in na and abs(nb[s]["edge_wobble"] - na[s]["edge_wobble"]) > .03: (w if nb[s]["edge_wobble"] > na[s]["edge_wobble"] else g).append(f"{s} edge wobble {na[s]['edge_wobble']} to {nb[s]['edge_wobble']} px")
+            if s in na and abs(nb[s].get("edge_wobble", 0) - na[s].get("edge_wobble", 0)) > .03: (w if nb[s]["edge_wobble"] > na[s]["edge_wobble"] else g).append(f"{s} edge wobble {na[s]['edge_wobble']} to {nb[s]['edge_wobble']} px")
         for s in rb["job"]["shots"]:                      # fewer faults do not count as better when murk or darkness hides them
             P = [f"{o}/{s['id']}_still0.png" for o in h[-2:]]
             if rb["job"].get("refs") in R and all(map(os.path.exists, P)):
@@ -102,12 +116,14 @@ def regressions(R):
             p, q = (f"{o}/{s['id']}_still0.png" for o in h[-2:])
             if not (os.path.exists(p) and os.path.exists(q)): continue
             if rb["job"].get("refs") in R: t = [sum(abs(c[0]) for c in compare(x, s["light"], rb["job"]["refs"], R)) for x in (p, q)]; L.append(f"- `{s['id']}` distance from real photographs {t[0]:.1f} to {t[1]:.1f}" + (" **worse**" if t[1] > t[0] * 1.1 + 1 else "") + f" ([pair](../../Handoff/renders/lab/ba_{s['id']}.jpg))")
-            A, B = Image.open(p).convert("RGB"), Image.open(q).convert("RGB"); S = Image.new("RGB", (A.width + B.width + 6, A.height)); S.paste(A, (0, 0)); S.paste(B, (A.width + 6, 0)); S.thumbnail((1920, 900)); S.save(f"{PIC}/ba_{s['id']}.jpg", quality=85)
+            A, B = Image.open(p).convert("RGB"), Image.open(q).convert("RGB"); S = Image.new("RGB", (A.width + B.width + 6, A.height)); S.paste(A, (0, 0)); S.paste(B, (A.width + 6, 0)); S.save(f"{PIC}/ba_{s['id']}.jpg", quality=92)
     open(HERE + "/REGRESSIONS.md", "w").write("\n".join(L) + "\n")
 
 
 def main():
     D = newest(); R = ranges(); V = json.load(open(HERE + "/verdicts.json")) if os.path.exists(HERE + "/verdicts.json") else {}; os.makedirs(PIC, exist_ok=True); G = {}; L = []; soft = None; notes = set(); score = []
+    out = {os.path.basename(o): unfit(json.load(open(o + "/run.json"))) for o in glob.glob(LAB + "/[0-9]*_*") if os.path.exists(o + "/run.json")}; out = {k: v for k, v in sorted(out.items()) if v}
+    if out: notes.add(f"{len(out)} older captures are private working pictures and are neither scored nor shown (" + "; ".join(sorted({w for v in out.values() for w in v})) + ")")
     for f in glob.glob(PIC + "/d_*.jpg"): os.remove(f)
     for i, o in D.items():
         run = json.load(open(o + "/run.json")); job = run["job"]; soft = run["adapter"]; notes |= {n.split(": ", 1)[-1] for n in run["notes"]}; every = json.load(open(o + "/defects.json")); rows = [d for d in every if not d.get("standin")]; left = getattr(main, "left", 0) + len(every) - len(rows); main.left = left
@@ -121,7 +137,8 @@ def main():
         for s in job["shots"]:
             p = f"{o}/{s['id']}_still0.png"
             if not os.path.exists(p): continue
-            Image.open(p).convert("RGB").save(f"{PIC}/{s['id']}.jpg", quality=88); c = compare(p, s["light"], job["refs"], R) if job.get("refs") in R else []; L.append(f"- `{s['id']}`: {len(c)} of {len(TONE + TEX)} numbers outside the range of real photographs; worst: " + "; ".join(f"{n} {v:g} (real {a:g} to {b:g})" for g, n, v, a, _, b in c[:4]))
+            Image.open(p).convert("RGB").save(f"{PIC}/{s['id']}.jpg", quality=92); c = compare(p, s["light"], job["refs"], R) if job.get("refs") in R else []; L.append(f"- `{s['id']}`: {len(c)} of {len(TONE + TEX)} numbers outside the range of real photographs; worst: " + "; ".join(f"{n} {v:g} (real {a:g} to {b:g})" for g, n, v, a, _, b in c[:4])); N = (json.load(open(o + "/numbers.json")).get(s["id"]) or {}).get("kinds") if os.path.exists(o + "/numbers.json") else None
+            if N: L.append(f"\n  Edges at {run['size'][0]}x{run['size'][1]} (limits: one-pixel edges 55 %, wobble 0.21 px, shimmer 1 % of contrast)\n\n  | thing | one-pixel edges | wobble px | shimmer % | frames |\n  |---|---|---|---|---|\n" + "\n".join(f"  | {k} | {100 * v['one_pixel_edges']:.0f} % | {v['wobble_px'] if v['wobble_px'] is not None else 'too few straight edges'} | {100 * v['shimmer']:.2f} | {v['frames'] + 2} |" if v["shimmer"] is not None else f"  | {k} | {100 * v['one_pixel_edges']:.0f} % | {v['wobble_px']} | not measured | |" for k, v in N.items()) + "\n")
         score.append([job["stamp"], job["commit"], i, len(rows), round(sum(d["severity"] for d in rows), 1), round(sum(sc.values()), 1) if sc else "", *[sum(d["kind"] == k for d in rows) for k in PART]])
     # faults seen by eye: eye.json, {owner, severity, text, run, shot, stamp, pos?, box?, fixed?}; they stay until someone looks again and sets "fixed"
     for e in json.load(open(HERE + "/eye.json")) if os.path.exists(HERE + "/eye.json") else []:
