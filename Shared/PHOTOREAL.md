@@ -17,7 +17,7 @@ Not faults, checked: tone curve of AgX up to +1 stop; sun against shade (2.3 sto
 
 ## Render settings
 Render time no longer counts (user, 25 December), so choose what looks most real:
-- **Shutter 0.5** of a 30 fps frame, not 1.0. The largest gain in sharpness we have: in an Amalfi crop at 2560 px, rock joints and leaves return, while going from 16 to 48 samples changed nothing visible. The smear is motion blur, not the denoiser. It must come with **every frame rendered, none interpolated**, set in `Motion/constants.json` by Motion's owner; `camera_look` leaves it alone.
+- **Shutter 0.5** of a 30 fps frame, not 1.0. The largest gain in sharpness we have: in an Amalfi crop at 2560 px, rock joints and leaves return, with 53 % more 1 px detail at 48 samples. Going from 16 to 48 samples adds 7 % and looks the same; the denoiser keeps all detail from 4 px up and loses part of the finest (match with an undenoised 256-sample picture at 1 px: 0.51, then 0.62), so more samples still help. It must come with **every frame rendered, none interpolated**, set in `Motion/constants.json` by Motion's owner; `camera_look` leaves it alone.
 - **`render_cost.apply(scene, "best")`**: native size, 160 samples, no adaptive sampling, Open Image Denoise with albedo and normal, prefilter accurate. Never half size and upscaling.
 - **Bounces:** keep the scene's (diffuse 2 to 3, glossy 3 to 4); indirect clamp 6. Fewer save nothing. More were not tested here.
 - **Lights:** sun angle 0.53 degrees; lamps and signs at their real size, never points.
