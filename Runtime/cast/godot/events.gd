@@ -16,10 +16,10 @@ const SCENES := {
 	"bird_flock": {"do": "pass", "a": "seabird_flock", "h": 11.0, "most": 75}, "seabirds": {"do": "pass", "a": "seabird_flock", "h": 10.0, "most": 75}, "elysium_birds": {"do": "pass", "a": "seabird_flock", "h": 30.0}, "bats_moon": {"do": "pass", "a": "bats", "h": 11.0, "most": 70}, "falcon": {"do": "pass", "a": "falcon", "h": 1.0, "along": true}, "pigeons_burst": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
 	"dragon": {"do": "pass", "a": "dragon", "h": 55.0, "most": 420}, "giant_glider": {"do": "pass", "a": "giant_glider", "h": 58.0, "most": 420}, "wingsuit": {"do": "pass", "a": "wingsuit", "h": 200.0, "most": 420}, "gliding_hero": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0}, "cape_partner": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0},
 	"acrobat_lines": {"do": "pass", "a": "acrobat", "h": 25.0, "along": true, "most": 100, "tall": 18.0}, "acrobat_silhouette": {"do": "ledge", "a": "ledge_watcher"}, "ledge_figure": {"do": "ledge", "a": "ledge_watcher"}, "gargoyle_figure": {"do": "ledge", "a": "ledge_watcher"},
-	"hologram_fish": {"do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
-	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
+	"hologram_fish": {"off": "not visible in the picture yet", "do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
+	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones", "off": "not visible in the picture yet"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
 	"steam_burst": {"do": "steam"}, "geyser": {"do": "geyser"}, "petals": {"do": "petals"}, "holiday_lights": {"do": "strings"}, "halloween_lights": {"do": "strings", "warm": true},
-	"villain_chase": {"do": "cross", "a": "villain_chase"}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
+	"villain_chase": {"do": "cross", "a": "villain_chase", "off": "reads as a dark blob"}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
 	"train_passes": {"do": "mover"}, "metro": {"do": "mover"}, "freight_train": {"do": "mover"}, "steam_train": {"do": "mover"},
 	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 60, "side": -3.6, "rows": 5, "confetti": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
 	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 160, "wash": [1.0, 0.42, 0.40], "scale": 1.7}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
@@ -35,6 +35,19 @@ var _water := {}; var _ledges := PackedVector3Array(); var _ledge_a := PackedFlo
 var _trail := PackedVector3Array()     # where the Porsche has been, newest last, 2 m apart
 var _ahead := PackedVector3Array()
 var ctx := {}
+
+func _init() -> void: add_to_group("event_player")
+
+## What stands in the picture now: [{id, t0}]. For the collection and the sound.
+func showing() -> Array:
+	var cam := get_viewport().get_camera_3d(); var out := []
+	if cam == null: return out
+	for s: Dictionary in _on.values():
+		if s.do == "mover" or s.do == "strings" and (ctx.night < 0.05 or s.lines.is_empty()): continue
+		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.t0}); continue
+		var at: Array = s.nodes.filter(func(n: Node) -> bool: return n is Node3D and n.is_visible_in_tree() and cam.is_position_in_frustum((n as Node3D).global_position))
+		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.t0})
+	return out
 
 func open(dir: String) -> void:
 	for k: String in _on.keys(): _end(k)
@@ -61,6 +74,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 func _offer(e: Dictionary) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
 	if _done.has(k): return
+	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; return
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e; s.t = 0.0; s.nodes = []
 	if s.has("a"):
