@@ -170,7 +170,10 @@ func _traffic(_dt: float) -> void:
 
 func _events(_e: Dictionary) -> void:
 	if not main.director.has_method("events"): return
+	var shown := {}                                           # an event is heard only when somebody really draws it (group event_player, rt/cast)
+	for n: Node in get_tree().get_nodes_in_group("event_player"): if n.has_method("showing"): for x: Dictionary in n.showing(): shown[x.id] = true
 	for x: Dictionary in main.director.events():
+		if not shown.has(x.id): continue
 		var key := "%s %s" % [x.id, x.t0]
 		if _heard.has(key): continue
 		_heard[key] = true; if _heard.size() > 60: _heard.erase(_heard.keys()[0])
