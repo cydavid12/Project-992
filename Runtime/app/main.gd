@@ -38,6 +38,7 @@ var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
+var under := Under.new()       # bridges over the drive: shade, eye, lamps, dry road, echo for the sound
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
@@ -58,7 +59,8 @@ func _ready() -> void:
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
-	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	under.main = self
+	for n: Node in [rig, tiles, cam, fall, under]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
@@ -162,6 +164,7 @@ func open_world(s: String) -> void:
 	var cars: GDScript = load("res://vehicle/traffic.gd") if ResourceLoader.exists("res://vehicle/traffic.gd") else null
 	if cars and cars.get("plate_style") != null: cars.set("plate_style", {"norway": 1, "iceland": 1, "swiss-alps": 1, "amalfi": 1, "elysium": 1, "tokyo": 2, "dubai": 3}.get(slug, 0))
 	tiles.start(src)
+	under.open(slug if src is WorldSource and not opt.has("no-under") else "", src.dir if src is WorldSource else "")
 	if director: director.queue_free()
 	director = null
 	# The real director needs only a road graph; it can drive on the stand-in ground while tiles are being built.
@@ -269,6 +272,7 @@ func _frame(delta: float, eager: bool) -> void:
 	_place_traffic(delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
 	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
+	w = under.frame(e, w, origin, cam, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)

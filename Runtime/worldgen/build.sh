@@ -39,6 +39,7 @@ if [ "$own" = 0 ]; then
   if [ -n "$new" ] || [ ! -f "cache/worldgen/$slug/seen_plants.npz" ]; then python3 "$W/wg_seen.py" "$slug" --plants || [ -n "${ALLOW_MISSING:-}" ] || { echo "STOP: the plants could not be tested for visibility"; exit 1; }; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
+[ -f cache/worldgen/shared/tex/under_a.png ] || { python3 "$W/wg_under_art.py"; mats=(--mats); }      # painted columns
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
 # the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
 if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
@@ -60,6 +61,7 @@ fronts() { GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug" || [
 # nothing on the Porsche's path, no trunk or post in a lane, no branch under 2.6 m: offenders are turned, moved or dropped before the pack
 clear_() { [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_clear.py" "$slug" || { echo "STOP: something stands on the path of the Porsche: cache/worldgen/$slug/clear.json"; exit 1; }; }
 clear_
+python3 "$W/wg_under.py" "$slug" || echo "note: no table of the underpasses; the app falls back to the laser scan (no lamps)"
 pack ${reg[@]+"${reg[@]}"} ${mats[@]+"${mats[@]}"}
 
 if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts. Installing them can change the list of houses they replace: then those tiles are built once more

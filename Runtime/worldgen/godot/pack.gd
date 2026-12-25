@@ -79,7 +79,7 @@ func _materials(fresh: bool) -> void:
 		"pitch": ["grass", 1.8, 3, Color(0.085, 0.155, 0.045), Color(0.12, 0.17, 0.06), 0.8, 0.0, 1.5], "dune": ["grass", 3.1, 3, Color(0.16, 0.18, 0.07), Color(0.42, 0.38, 0.27), 1.4, 0.0, 1.5],
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
 	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "barrier": ["wall", "cwall"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
-		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
+		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "under": ["under", "cwall"], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
 	var extra: Dictionary = {}
 	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
 	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"] + extra.keys()
@@ -87,7 +87,7 @@ func _materials(fresh: bool) -> void:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
 	var sh := {}; var tx := {}
-	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool"]: sh[n] = _shader(n)
+	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool", "under"]: sh[n] = _shader(n)
 	var noise := _texture("noise_a")
 	var get_t := func(s: String) -> Texture2D:
 		if not tx.has(s): tx[s] = _texture(s)
@@ -103,7 +103,8 @@ func _materials(fresh: bool) -> void:
 			m.set_shader_parameter("a_t", get_t.call(g[1] + "_a"))
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))
 		if g[0] in ["pane", "facade"]: m.set_shader_parameter("shops_t", get_t.call("shops_a"))
-		if g[0] in ["wall", "facade"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
+		if g[0] in ["wall", "facade", "under"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
+		if n == "under" and FileAccess.file_exists(src.path_join("shared/tex/under_a.png")): m.set_shader_parameter("art_t", get_t.call("under_a"))
 		if n == "roof_tile": m.set_shader_parameter("size", 2.0); m.set_shader_parameter("bumpiness", 1.4)
 		if n == "roller": m.set_shader_parameter("kind", 1)
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
@@ -186,6 +187,7 @@ func read_glb(path: String, own := {}) -> Dictionary:
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
 			var use: Variant = own.get(name, mats.get(name)) if not (n.name == "bridges" and name == "road_concrete") else _deck()
+			if n.name == "bridges" and name == "concrete" and mats.has("under"): use = mats.under      # seen from below: wg_under.py, shaders/under.gdshader
 			if use == null: push_error("no material " + name + " in " + path)
 			else: m.surface_set_material(k, use)
 			var vf := RenderingServer.mesh_surface_get_format_vertex_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_attribute_stride(m.surface_get_format(k), 1)

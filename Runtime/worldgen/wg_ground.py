@@ -17,6 +17,7 @@ from shapely.strtree import STRtree
 
 import wg_common as C
 import wg_decks
+import wg_under
 import wg_net as N
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
@@ -1077,7 +1078,7 @@ class Ground:
             self.deck.mesh(m, B, lod)
         for l in self.bridge_runs(B):
             if self.deck:
-                self.piers(m, l, B, None, None)
+                self.piers(m, l, B, None, None)      # wg_under.dress() below knows a column by its own small part of the mesh
                 continue
             st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
             c = l.at((st[:-1] + st[1:]) / 2)
@@ -1125,6 +1126,7 @@ class Ground:
                         q = np.array([[*l.at(st[k], float(np.broadcast_to(u, st.shape)[k])), z[k] + v] for u, v in pts])
                         m.quads(mat, np.stack([q, q[::-1]]), uv=np.array([[0, 0], [0, 1], [.3, 1], [.4, 0]], float))
             self.piers(m, l, B, st, wall)
+        wg_under.dress(self, m, B, lod)
 
     def piers(self, m, l, B, st, wall):
         x0, y0, x1, y1 = B.bounds
