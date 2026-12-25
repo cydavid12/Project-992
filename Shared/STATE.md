@@ -313,3 +313,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Dubai and Miami keep their light and texture (liked) but get real routes and more finish.
 - Local worker: chapters in core, app, Motion and render tool.
 - 01:05 UTC: loc/elysium2 d16887a merged: far cloud no longer reads as snow peaks. Session stopped at its budget. Next Elysium pass (after car, road and look land): left rail and rock slope plain and soft, vines like scribbles, sunlit cloud near white, far peaks against terrain_far.build.
+
+## 2026-12-25 01:10 UTC
+- Target machine: Apple M5 Pro (screen size not stated: likely a 14 or 16 inch MacBook Pro, 3024x1964 or 3456x2234; the pipeline reads it at setup). Memory not stated.
+- Instruction: NO filming and no trial runs on the Mac yet. Finish the full build, then report. Do not ask for a Mac trial again before the build is handed over.
+- Interpretation: keep working through all packages; message the user for the finished build, for real decisions, or for a picture that is worth judging, not for every hand-back.
