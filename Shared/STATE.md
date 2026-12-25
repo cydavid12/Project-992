@@ -279,3 +279,24 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Haze light-tree fault independently confirmed by Dubai, Miami and chasecar; Dubai draft frame 6.82 to 3.17 GB and 52 to 11 s at 1 sample.
 - 23:50 UTC (clock corrected: earlier "00:00" entry was 23:44): loc/swiss-alps second pass merged and ACCEPTED as the first location at release look. Hero frame 713 s / 5.74 GB on 4 cores at 1280x832 (1187 s / 7.28 GB before the haze fix; pass 1 667 s / 6.33 GB). Third pass later: exhaust tips buried in snow (brief: none on hot exhausts), wingsuit not visible, snowbank slide not built, far snow slightly soft, arrival join 2.0%.
 - 23:58 UTC: loc/new-york first version merged (4.7-5.0 GB, hero 349 s at 1280x832, joins to neighbours not yet shared). Second pass on loc/new-york2 (only session there). Shared fault: Effects/wet_road 'paint_line' tag turns lane paint into a mirror. Full render self-test: 21/21 pass.
+
+## 2026-12-25 00:15 UTC
+- loc/norway2 merged and ACCEPTED (hero 401 s, 4.61 GB; seam 0.54/255): village on stilts, harbour reflections and granite mouth excellent. Third pass later: aurora has hard vertical edges, orange specks under the car near the exhaust, orcas barely visible, distant mouth pops at departure frame 0.
+- Local worker on the second round of shared faults (tunnel lamps per lap, outside light table, CarWeather crust, wet_road paint_line, coat patches, crumple, aurora edges, cedar needles).
+- 00:25 UTC: loc/tokyo merged (all three clips, joins 0.05/255, 5.84 GB, hero 442 s). 8 of 10 places can be rendered. Next pass on loc/tokyo2 (stores, screens, events).
+- 00:30 UTC: lib/ambient merged (39 effects, shared camera look). Zero-length bars in World/buildings_mesh.py fixed. TO DO in the pipeline: call camera_look.grain(picture, f) after interpolation and before encoding (then re-check bitrate). About a third of the effects were never viewed properly (AMBIENT_API.md).
+- 00:35 UTC: loc/amalfi first version merged (4.06 GB, seam 0.13%); 9 of 10 places can be rendered; second pass on loc/amalfi2. World/vegetation_setup.sh rewrites World/vegetation_sources.json (308 lines): make it stable.
+- 00:40 UTC: lib/heroes2 merged and viewed: acrobat, hologram fish, colossus, dragon and stone giant convincing at their distances. Weak: cape partner from behind, glider edge-on, falcon dark. Never seen moving or in the real New York and Tokyo scenes.
+- 00:50 UTC: far mountains (World/terrain_far.py) in: clear gain for Norway and Iceland ranges; Alps version too busy (small even snow patches), so far_detail is OFF by default and the accepted Alps look is unchanged. Never rendered in a full scene; shimmer untested.
+
+## 2026-12-25 00:45 UTC: ALL TEN PLACES HAVE A FIRST VERSION ON MAIN (prepare_scenes: 10 of 10 can be rendered)
+- Accepted second passes: swiss-alps, norway. Second or next passes running: iceland2, dubai2, miami2, elysium2, new-york2, tokyo2, amalfi2, nocturne2. Nocturne: about 30 min per frame (too slow), up to 6.45 GB, seam 3.5/255 at 16 samples unexplained, soft textures.
+- Other work running: lib/chasecar, lib/speed, local shared faults round 2. Waiting for the user: lib/craft.
+
+## 2026-12-25 00:48 UTC: THE USER SAYS THE PICTURES ARE NOT PHOTOREALISTIC. CORRECT. THE BAR IS RAISED.
+- The coordinator's earlier approvals (swiss-alps, norway "accepted") are WITHDRAWN as photoreal; they stand only as working versions.
+- Common giveaways found at full size: rear tyres invisible (car floats), detached-looking black side panels, flat plastic paint in daylight, no shut lines, flat dark diffuser, road a featureless grey sheet, denoiser smear, everything too clean and even.
+- Running: local "Porsche real in chase view" (Vehicle/), local "road surfaces" (World/road*), cloud lib/photolook (reference comparison, camera look, blind test tool, Shared/PHOTOREAL.md).
+- New acceptance: blind sheet of real photographs and our crops at equal size. A place passes only if its near ground, car, mid distance and sky each survive that; the coordinator states the giveaways that remain, never just "looks good".
+- All extras (new events, features) rank below this.
+- 00:50 UTC, user: "you're not done until they look like real life, so lock in". This is the definition of done for all ten places. Events and extras are on hold in every location session.
