@@ -9,7 +9,7 @@ import os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_M = None
+_M = _B = None
 
 STYLES = {
     # tiny windows are skipped by the grid (width under 0.25 m), so the wall stays one plaster quad
@@ -17,6 +17,21 @@ STYLES = {
                       mat="wall", age=(0.4, 0.95), fam="masonry",
                       wall=["d9d4c8", "cfc8b8", "e4d5c4", "c8c2b4", "ddd6c8"]),
 }
+
+
+def beach():
+    """South Beach, km 0 to 3.5 (beach.py). Its styles are entries of ours, so the module is loaded once, here."""
+    global _B
+    if _B is None:
+        spec = importlib.util.spec_from_file_location("p992_beach", os.path.join(HERE, "beach.py"))
+        _B = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_B)
+        STYLES.update(_B.STYLES)
+    return _B
+
+
+def finish(city, h):
+    beach().finish(city, h)
 
 
 def murals():
@@ -30,6 +45,9 @@ def murals():
 
 
 def classify(city, h):
+    q = beach().classify(city, h)
+    if q:
+        return q
     if h.kind in ("roof", "shelter", "carport") or getattr(h, "z_min", None):
         return None
     if not (3.2 < h.H < 14):
@@ -56,6 +74,7 @@ def _quad(m, w, rect, uv, wc, c0, proud):
 
 
 def dress(city, m, h, w, rows, lod, rk, wc, top):
+    beach().dress(city, m, h, w, rows, lod, rk, wc, top)
     if lod > 2 or getattr(h, "z_min", None):
         return
     hit = murals().plan_for(city).get((h.id, int(w.k)))

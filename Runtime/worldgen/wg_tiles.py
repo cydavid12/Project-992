@@ -152,9 +152,11 @@ def tile(ij):
     detail = B.intersection(box(*G.D["detail_box"])).area > 1
     hs = [K.houses[k] for k in K.tree.query(B)]
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
-    try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
-    except OSError: skip = set()
-    hs = [h for h in hs if h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    try: skip = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))); keep, skip = set(skip.get("keep", [])), set(skip["skip"])
+    except OSError: skip = keep = set()
+    hs = [h for h in hs if h.id in keep or h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    for h in hs:                                                  # tower or set-back floors behind a hand-finished front: down into its roof, which is not at the scan's height to the centimetre
+        if h.id in keep: h.foot = h.base - 2.5
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
