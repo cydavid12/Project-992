@@ -1,7 +1,7 @@
 extends Node
 ## --profile [--out=<folder>]: where does the time of a frame go? The Porsche stands at fixed kilometres of the Miami drive; everything is held still,
 ## then one thing at a time is switched off or lowered, measured and put back. Writes report.json and profile.md and quits with code 0.
-## --profile=passes   only the baselines; with Godot's own --gpu-profile in front of the "--" also the milliseconds of every render pass
+## --profile=passes   only the baselines (run it with and without --gpu-profile to see what the marks themselves cost); with Godot's own --gpu-profile in front of the "--" also the milliseconds of every render pass
 ## --pictures   also keeps the picture of every switch
 ## --limit=330        seconds from the start of the program after which it writes what it has      --spots=ocean-day,brickell      --switches=ssr,glow
 ## --frames=N --settle=N --warm=N    fixed numbers of frames instead of those worked out from the time left (software renderer)
@@ -21,8 +21,11 @@ const LABEL := {
 	"sun_shadows": "all sun and moon shadows off", "city_shadows": "city in the shadow passes: off", "small_shadows": "small street and facade parts: shadows only off", "lod": "mesh detail threshold doubled",
 	"mirror": "sea mirror off (night)", "film": "air, blur and film passes off", "upscaler": "temporal upscaler off (plain scaling)", "cut_people": "shadow cut undone: whole people in sun and moon light", "cut_near": "shadow cut undone: all people in lamp light", "cut_lamps": "shadow cut undone: fixed lamps, large atlas", "cut_parts": "shadow cut undone: ground, houses, small parts, distant cars in lamp light",
 	"cut_cars": "shadow cut undone: finest car models", "cut_faint": "shadow cut undone: moon or sun too weak to see", "cut_all": "all shadow cuts undone (as before them)",
-	"probe_draw": "while a reflection probe is being redrawn"}
+	"cut_dof": "speed cut turned round: no depth of field", "cut_finish": "speed cut turned round: vignette and grain without reading the screen (day)", "cut_glow": "speed cut turned round: glare enlarged simply", "cut_contact": "speed cut turned round: no contact shadows (SSCS)",
+	"cut_ssr": "speed cut turned round: SSR on wet streets only", "cut_lamp_count": "speed cut turned round: 20 real lamps, not 28", "cut_far": "speed cut turned round: plain shaders beyond 25 m", "cut_once": "speed cut turned round: nothing read whose share is 0", "cut_leaves": "speed cut turned round: coarser plants a quarter nearer", "cut_speed": "all speed cuts that are on: undone",
+	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn"}
 const CUTS := {"cut_people": "light_people", "cut_near": "near_people", "cut_lamps": "few_lamps", "cut_parts": "lamp_parts", "cut_cars": "light_cars", "cut_faint": "faint_light"}
+const SPEED := {"cut_dof": "no_dof", "cut_finish": "light_finish", "cut_glow": "plain_glow", "cut_contact": "no_contact", "cut_ssr": "dry_ssr", "cut_lamp_count": "fewer_lamps", "cut_far": "far_plain", "cut_once": "once", "cut_leaves": "fewer_leaves"}      # core/speed_plan.gd; on ones are taken off, off ones put on
 const PARTS := ["plants", "cast", "parked", "traffic", "facade_parts", "street_parts", "ocean"]
 const COMPILED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
@@ -37,6 +40,14 @@ class Cloudless extends P992AtmoGPU:
 	var real: P992AtmoGPU
 	func _init(r: P992AtmoGPU) -> void: real = r; ready = r.ready; map_size = r.map_size; cloud_tex = r.cloud_tex; sky_tex = r.sky_tex; trans_tex = r.trans_tex; shadow_tex = r.shadow_tex; aerial_tex = r.aerial_tex; shade_at_camera = r.shade_at_camera
 	func frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, _target: int) -> void: real.frame(params, air, sky, shadow, -1)
+
+## The engine marks no time between our own lens pass and its MetalFX upscaler: "Process Post Transparent Compositor Effects" held both. This empty effect
+## comes last and sets the missing mark, only when time marks are being taken (--gpu-profile).
+class Mark extends CompositorEffect:
+	func _init() -> void: effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+	func _render_callback(_t: int, _r: RenderData) -> void:
+		var rd := RenderingServer.get_rendering_device()
+		if rd and rd.get_captured_timestamps_count() >= 8: rd.capture_timestamp("Temporal upscaler MetalFX (own mark)")
 
 var main: Node3D
 var limit := 330.0
@@ -82,11 +93,14 @@ func _run() -> void:
 	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position()
 	Mac.ask(Mac.ACTIVITY_BEGIN); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; main.automatic = false
 	dir = main.opt.text("out", OS.get_user_data_dir().path_join("benchmarks/profile-" + Time.get_datetime_string_from_system().replace(":", "").replace("T", "-"))); DirAccess.make_dir_recursive_absolute(dir)
-	await RenderingServer.frame_post_draw
+	var comp: Compositor = main.rig.world_env.compositor
+	if comp: comp.compositor_effects = comp.compositor_effects + [Mark.new()]
+	for i in 3: await RenderingServer.frame_post_draw
 	var vp := get_viewport(); var spots := chosen(main.opt)
 	report = {"schema": "p992.profile/1", "complete": false, "app": ProjectSettings.get_setting("application/config/version"), "engine": Engine.get_version_info().string, "os": OS.get_name() + " " + OS.get_version(),
 		"cpu": OS.get_processor_name(), "cores": OS.get_processor_count(), "memory_mb": roundi(OS.get_memory_info().physical / 1048576.0), "gpu": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"software_renderer": RenderingServer.get_video_adapter_name().contains("llvmpipe"), "preset": main.preset_name, "picture": [vp.get_visible_rect().size.x, vp.get_visible_rect().size.y], "scale": snappedf(vp.scaling_3d_scale, 0.001), "upscaler": vp.scaling_3d_mode,
+		"time_marks": RenderingServer.get_rendering_device() != null and RenderingServer.get_rendering_device().get_captured_timestamps_count() >= 8, "speed_cuts": SPEED.values().filter(func(k: String) -> bool: return main.speed.get(k)),
 		"world": main.slug, "stand_ins": Array(main.standins), "seed": 992, "limit_s": limit, "start_s": snappedf(now(), 0.1), "spots": []}
 	for i in spots.size():
 		var s: Dictionary = spots[i]; var left := limit - RESERVE - now()
@@ -204,7 +218,7 @@ func _keep_base(b: Dictionary, id: String, n: int) -> void:
 	b.erase("full")
 
 func _row(r: Dictionary, bases: Array, shimmer: PackedByteArray) -> Dictionary:
-	var out := {"id": r.id, "what": LABEL[r.id], "status": r.status if r.has("status") else ""}
+	var out := {"id": r.id, "what": LABEL[r.id] + (" (now %s)" % ("on" if SPEED[r.id] in main.speed.ON[main.preset_name] else "off") if SPEED.has(r.id) else ""), "status": r.status if r.has("status") else ""}
 	if r.has("status"): return out
 	var a: Dictionary = r.against if not r.against.is_empty() else bases[r.base]; var b: Dictionary = r.against if not r.against.is_empty() else bases[mini(r.base + 1, bases.size() - 1)]; var m: Dictionary = r.m
 	out.gpu_ms = snappedf(m.gpu, 0.01); out.frame_ms = snappedf(m.frame, 0.01); out.saved_gpu_ms = snappedf((a.gpu + b.gpu) * 0.5 - m.gpu, 0.01); out.saved_frame_ms = snappedf((a.frame + b.frame) * 0.5 - m.frame, 0.01)
@@ -222,7 +236,7 @@ func _plain(m: Dictionary) -> Dictionary:
 func _seen() -> Dictionary:
 	var c := main.get_node_or_null("Cast"); var l := _lamps()
 	return {"tiles": main.tiles.loaded.size(), "traffic": main._traffic.size(), "parked": c.parked._on.size() if c else 0, "people": c.people.walkers.size() + c.people.still.size() if c else 0,
-		"lamps_lit": l.size(), "lamps_with_shadow": l.filter(func(q: Light3D) -> bool: return q.shadow_enabled).size(), "probes": _probes().size(), "sun_or_moon": main.rig.sun.visible or main.rig.moon.visible}
+		"lamps_lit": l.size(), "lamps_with_shadow": l.filter(func(q: Light3D) -> bool: return q.shadow_enabled).size(), "probes": _probes().size(), "ev": snappedf(main.rig.ev, 0.01), "sun_klux": snappedf(main.rig.sun_klux.y, 0.1), "sky_klux": snappedf(main.rig.sky_klux.y, 0.01), "cloud_shade": snappedf(main.rig._shade, 0.01), "enclosed": snappedf(main.rig.enclosed, 0.01), "sun_or_moon": main.rig.sun.visible or main.rig.moon.visible}
 
 # ------------------------------------------------------------------ switches
 ## Sets (mode 2), counts what is not as wanted (0), or puts back (3). Entry: [object, property, wanted, before] or [Callable, null, wanted, before].
@@ -331,6 +345,12 @@ func _entries(id: String) -> Array:
 			for k: String in CUTS: out.append_array(_sets([main.shadows], CUTS[k], false))
 			return out
 		"cut_people", "cut_near", "cut_lamps", "cut_parts", "cut_cars", "cut_faint": return _sets([main.shadows], CUTS[id], false)
+		"cut_speed":
+			var out := []
+			for k: String in SPEED: out.append_array(_sets([main.speed], SPEED[k], false))
+			return out
+		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
+		"brighter": return _sets([rig], "ev_bias", rig.ev_bias + 1.5)
 		"probe_draw": return [] if _probes().is_empty() else [[self, "_redraw", true, false]]
 	return []
 
@@ -470,6 +490,7 @@ static func _k(n: float) -> String: return "%.0f k" % (n / 1000.0) if absf(n) < 
 static func markdown(r: Dictionary) -> String:
 	var o := PackedStringArray(["# Frame profile", "", "%s, %s, %s, Godot %s, %s. Preset %s, picture %d x %d, render scale %s, upscaler %s. World %s, seed %s. %s s, %s." % [r.gpu, "%d MB" % r.memory_mb, r.os, r.engine, r.driver, r.preset, r.picture[0], r.picture[1], r.scale, r.upscaler, r.world, r.seed, r.get("seconds", 0), "complete" if r.complete else "not complete"], ""])
 	if r.software_renderer: o.append("**Software renderer: the milliseconds here say nothing about a real graphics chip.** Triangles and draw calls are valid.\n")
+	if r.has("time_marks"): o.append("%s Speed cuts that were on: %s.\n" % ["Started WITH --gpu-profile: a time mark at every render pass, which can itself cost time. Compare the total with a run without it." if r.time_marks else "Started without --gpu-profile: only the beginning and the end of the picture are timed. This is the figure that counts.", ", ".join(PackedStringArray(r.speed_cuts)) if not r.speed_cuts.is_empty() else "none"])
 	if not r.stand_ins.is_empty(): o.append("**Stand-ins in the picture: %s.**\n" % ", ".join(PackedStringArray(r.stand_ins)))
 	o.append_array(["GPU ms: the main picture (median). Frame ms: from picture to picture, so it also holds what is computed outside the main picture (sky, sea, mirror, probes). Saved = neighbouring baselines minus the variant; negative = costs more. ± = noise. Triangles and draw calls: what the switch removes per frame, seen by the camera / in the shadow passes. The engine keeps a lamp's shadow picture until something in its reach moves; the walkers count as moving also while they stand still here, so hiding them can save all lamp shadows at once.", ""])
 	for s: Dictionary in r.spots:

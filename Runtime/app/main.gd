@@ -37,6 +37,7 @@ var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, soun
 var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
+var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
 func _ready() -> void:
@@ -74,7 +75,7 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
-	shadows.main = self; add_child(shadows)
+	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
@@ -319,7 +320,7 @@ func set_quality(n: String) -> void:
 	# A wallpaper should stay cool and quiet: Automatic never goes past High by itself.
 	if automatic: n = "balanced"; governor.ceiling = 2
 	if not Presets.TABLE.has(n): n = "balanced"
-	preset_name = n; governor.tier = Presets.ORDER.find(n)
+	preset_name = n; governor.tier = Presets.ORDER.find(n); speed.set("_for", "")
 	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
 	if nature: nature.set_quality(Presets.nature_detail(n))
 	_street_plants()

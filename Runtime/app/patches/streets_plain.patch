@@ -1,0 +1,78 @@
+Speed, rt/streets. (1) p992_once: scan() reads one copy instead of two where the other has a share of exactly 0 (same picture, two of four reads less on 56 % of the area).
+(2) p992_plain (metres): beyond it the road drops its second and third scan, smooth repairs and specks. Both globals are set by Runtime/app/core/speed_plan.gd.
+--- a/Runtime/streets/godot/streets/surface.gdshaderinc
++++ b/Runtime/streets/godot/streets/surface.gdshaderinc
+@@ -5,6 +5,7 @@
+ uniform sampler2D wear_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+ 
+ global uniform vec3 p992_origin; global uniform float p992_wetness; global uniform float p992_rain; global uniform float p992_snow; global uniform float p992_night; global uniform float p992_time;
++global uniform float p992_once;       // 1: textures whose share is exactly 0 are not read (same picture); 0: always read, to measure the difference
+ // The app's globals and the material's own values are both honoured: the larger one counts.
+ #define WORLD_POS ((MODEL_MATRIX * vec4(VERTEX, 1.)).xyz + p992_origin)
+ #define WET max(wetness, p992_wetness)
+@@ -31,6 +32,8 @@
+ Scan scan(sampler2DArray ah, sampler2DArray nra, float layer, vec2 uv, float pick) {
+ 	float k = pick * 8., i = floor(k), f = fract(k), e = 2. * floor((i + 1.) * .5), o = 2. * floor(i * .5) + 1.; if (o < i + .5 && e > i) f = 1. - f;
+ 	vec3 ua = vec3(uv + h22(vec2(e, 7.)), layer), ub = vec3(uv + h22(vec2(o, 7.)), layer);
++	float sure = (f - .5) * 3.4 + .5;      // the heights below move this by .35 at most, so beyond -.25 and 1.25 one copy alone is seen: two reads instead of four
++	if (p992_once > .5 && (sure <= -.25 || sure >= 1.25)) { vec3 u1 = sure < .5 ? ua : ub; vec4 a1 = texture(ah, u1), n1 = texture(nra, u1); return Scan(a1.rgb / .18, a1.a, n1.rg * 2. - 1., n1.b, n1.a); }
+ 	vec4 a = texture(ah, ua), b = texture(ah, ub);
+ 	f = smoothstep(.1, .9, (f - .5) * 3.4 + .5 + .35 * (b.a - a.a));
+ 	vec4 c = mix(a, b, f), n = mix(texture(nra, ua), texture(nra, ub), f);
+--- a/Runtime/streets/godot/streets/road.gdshaderinc
++++ b/Runtime/streets/godot/streets/road.gdshaderinc
+@@ -2,6 +2,7 @@
+ //   UV = (s along, x from the left border of the lane strip)  UV2 = (strip width, distance to kerb or road edge)
+ //   COLOR = (left line style / 255, right line style / 255, traffic use 0..1, surface code / 255)
+ #include "surface.gdshaderinc"
++global uniform float p992_plain;      // metres beyond which the road does without its second and third scan, repairs read smoothly, and specks
+ group_uniforms asphalt;
+ uniform int layer_a = 2;  uniform int layer_b = 4;  uniform int layer_old = 6;
+ uniform vec4 layer_size = vec4(4.0, 1.6, 2.4, 2.5);  // metres per tile of a, b, old, concrete
+@@ -63,13 +64,13 @@
+ 	Scan S; Road R; R.porous = 1.; R.spec = .5; R.cleared = 0.;
+ 	if (viewd > 80.) { S = Scan(vec3(1.), .5, vec2(0.), .85, 1.); } else {
+ 	Scan A = scan(road_ah, road_nra, float(layer_a), p / layer_size.x, pick);
+-	S = A; if (layer_b != layer_a) {
++	S = A; if (layer_b != layer_a && viewd < p992_plain) {
+ 	Scan B = scan(road_ah, road_nra, float(layer_b), p / layer_size.y, 1. - pick);
+ 	S = blend(A, B, .5 + (mid - .5) * mottle); } }
+ 	bool conc = sc == 1 || sc == 3;
+ 	vec3 base = albedo;
+ 	if (conc) { S = scan(road_ah, road_nra, 7., (sc == 1 ? vec2(s, x) : p.yx) / layer_size.w, pick); base = concrete; R.porous = .7; }
+-	else if (age > .3 && viewd < 80. && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8; if (ow > .02) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, ow); } }
++	else if (age > .3 && viewd < min(80., p992_plain) && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8; if (ow > .02) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, ow); } }
+ 	vec3 mac = texture(macro_ah, vec3(p / 30., 0.)).rgb / .18, mac2 = texture(macro_ah, vec3(p.yx / 83. + .37, 0.)).rgb / .18;
+ 	float M = dot(mac * mac2, vec3(.333));
+ 	S.c = pow(max(S.c, vec3(.01)), vec3(grain * (1. + night_grain * p992_night)));
+@@ -115,7 +116,7 @@
+ 	c = mix(c, vec3(.028) + .02 * S.c * .18, ts * .93); R.rough = mix(R.rough, .5, ts); R.n *= 1. - .75 * ts;
+ 	c *= 1. - smoothstep(.55, .95, W2.b) * .15 * spots;
+ 	float sp = max(W.a, W2.a * .8) * spots; c *= 1. - sp * .62; R.rough -= sp * .1;
+-	for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
++	if (viewd < min(60., p992_plain)) for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
+ 		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.38, .85, vnoise(p * .45 + 3.) * .6 + .25 * vnoise(p * 1.9 + 8.) + .25 * slow) && viewd < 60.) { float rr = (k == 0 ? .008 + .026 * o.y * o.y * o.y : .016 + .060 * o.y * o.y * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
+ 			c = mix(c, c * .22, (1. - smoothstep(rr - .006 - fx, rr + .004 + fx, d)) * min(1., rr * 1.5 / fx) * (.45 + .5 * h21(i + 9.))); } }
+ 	if (stud_scars > 0. && drive) for (int k = 0; k < 2; k++) {
+--- a/Runtime/streets/godot/streets/road_wg.gdshader
++++ b/Runtime/streets/godot/streets/road_wg.gdshader
+@@ -12,7 +12,7 @@
+ float cut(vec2 uv) { vec2 z = vec2(textureSize(wear_t, 0)), q = uv * z - .5, i = floor(q), f = q - i, g = 1. - f, a = g * g * g / 6., b = (4. - 3. * f * f * (2. - f)) / 6., d = f * f * f / 6., c = 1. - a - b - d, u = a + b, v = c + d;
+ 	vec4 k = vec4(i - .5 + b / u, i + 1.5 + d / v) / z.xyxy; return mix(mix(textureLod(wear_t, k.zw, 0.).a, textureLod(wear_t, k.xw, 0.).a, u.x), mix(textureLod(wear_t, k.zy, 0.).a, textureLod(wear_t, k.xy, 0.).a, u.x), u.y); }
+ void fragment() {
+-	vec4 m = texture(wear_t, tl.xz / 256.); if (m.a > .004 && length(VERTEX) < 60.) m.a = cut(tl.xz / 256.); float e = m.b * 1.6; if (m.b > .98) e = 2.;
++	vec4 m = texture(wear_t, tl.xz / 256.); if (m.a > .004 && length(VERTEX) < min(60., p992_plain)) m.a = cut(tl.xz / 256.); float e = m.b * 1.6; if (m.b > .98) e = 2.;
+ 	Road R = road_surface(UV, vec2(2., e), traffic, 0., vec3(1.), 1., length(VERTEX), m);
+ 	if (lane_tone > 0.) { vec4 w = textureLod(wear_t, tl.xz / 256., 2.); R.alb *= 1. - lane_tone * smoothstep(.03, .15, w.r + w.g) * (.65 + .7 * vnoise(wpos.xz * .05 + 9.)); }
+ 	weather(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, p992_time, R.cleared);
+--- a/Runtime/streets/godot/project.godot
++++ b/Runtime/streets/godot/project.godot
+@@ -7,6 +7,8 @@
+ textures/default_filters/anisotropic_filtering_level=4
+ anti_aliasing/quality/msaa_3d=0
+ [shader_globals]
++p992_once={"type": "float", "value": 1.0}
++p992_plain={"type": "float", "value": 1000000.0}
+ p992_wetness={"type": "float", "value": 0.0}
+ p992_rain={"type": "float", "value": 0.0}
+ p992_snow={"type": "float", "value": 0.0}

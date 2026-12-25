@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _scripts() -> void:
@@ -40,6 +40,24 @@ func _governor() -> void:
 	var faster := _run_governor(5.0, 900.0); ok(faster.tier == 3 and faster.scale > 0.97, "very fast machine reaches native size %s" % faster)
 	for c: float in [30.0, 45.0, 60.0, 75.0, 85.0]:
 		var r := _run_governor(c, 1800.0); ok(r.over < 0.05 and r.changes < 60, "cost %s stays calm %s" % [c, r])
+
+class FakeLamps extends Node3D:
+	var _pool: Array[SpotLight3D] = []; var _tick := 0
+## Speed cuts: each has its own profile switch, every preset names known ones only, and the cheap finish takes the values the light rig sets.
+func _speed() -> void:
+	var plan: GDScript = load("res://core/speed_plan.gd"); var prof: GDScript = load("res://core/profile.gd"); var all: Array = plan.CUTS; var by: Dictionary = prof.SPEED; var node: Node = plan.new()
+	ok(all.all(func(k: String) -> bool: return k in by.values() and k in node) and by.size() == all.size() and by.keys().all(func(k: String) -> bool: return prof.LABEL.has(k)), "every speed cut has its own switch")
+	ok(Presets.ORDER.all(func(p: String) -> bool: return plan.ON.has(p) and plan.ON[p].all(func(k: String) -> bool: return k in all)), "speed cuts of every preset are known")
+	node.choose("balanced"); ok(node.no_dof and node.light_finish and not node._new("x", false) == false and not node._new("x", false), "a preset sets its cuts, and a setting is written once"); node.free()
+	node = plan.new(); var fake := FakeLamps.new(); for i in 28: fake._pool.append(SpotLight3D.new())
+	var first: Object = fake._pool[0]; node._lamps(fake, true); var few: int = fake._pool.size(); node._lamps(fake, false); ok(few == plan.LAMPS and fake._pool.size() == 28 and fake._pool[0] == first, "20 lamps and back to 28, the nearest untouched")
+	for l: Node in fake._pool: l.free()
+	fake.free(); node.free()
+	var full := FileAccess.get_file_as_string("res://light/finish.gdshader"); var cheap := FileAccess.get_file_as_string("res://shaders/finish_light.gdshader")
+	ok(["vignette", "grain", "seed"].all(func(u: String) -> bool: return full.contains("uniform float " + u) and cheap.contains("uniform float " + u)) and not cheap.contains("hint_screen_texture"), "the cheap finish has the same values and does not read the screen")
+	var g := OceanGpu992.new(); g.waiting = 3; for i in 500: g._readback({"t": 0.0, "shore": true, "corner": Vector2.ZERO})
+	ok(g.asked_n == 0 and g.held_n == 500 and g.waiting == 3, "the sea asks for no new heights before the last have come")
+	ok(FileAccess.get_file_as_string("res://ocean/ocean_gpu.gd").count("texture_get_data_async(") == 1, "one guarded place reads the sea back")
 
 func _places() -> void:
 	ok(Places.scheduled(0.0, []) == "nocturne" and Places.scheduled(6 * 8640.0, []) == "miami" and Places.scheduled(86399.0, []) == "tokyo", "clock order")

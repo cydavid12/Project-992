@@ -45,6 +45,8 @@ environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
+p992_once={"type": "float", "value": 1.0}
+p992_plain={"type": "float", "value": 1000000.0}
 p992_lit_shop={"type": "float", "value": 0.0}
 p992_lit_office={"type": "float", "value": 0.0}
 p992_lit_home={"type": "float", "value": 0.0}
@@ -56,3 +58,6 @@ p992_time={"type": "float", "value": 0.0}
 p992_wind={"type": "vec2", "value": Vector2(0, 0)}
 nature_lod={"type": "float", "value": 1.0}
 p992_origin={"type": "vec3", "value": Vector3(0, 0, 0)}
+
+[debug]
+settings/profiler/max_timestamp_query_elements=1024
