@@ -39,3 +39,8 @@ Crashes report the real position and angle of each wreck to `director.guests()`;
 **Runs, but does not read in the picture yet:** dolphins, speedboat, airboat (the causeway's side walls are higher than the camera), flamingos and seaplane (specks), villain chase, steam in New York, seated figure, caped partner.
 **Off:** neon wave (needs the roof edges of the fronts from rt/facades; its first version turned the picture black, repaired).
 **Not judged:** all scenes of the other eight places; they need those places. `wind_lifted_fall` and `upward_fall` need a waterfall marked in `SPOTS`.
+
+## Resume here
+1. `Runtime/cast/install.sh <built places>` (captures are cached), then `run.tscn -- --scan=...` for every place whose path or world changed: `spots/` of Miami and New York belong to the world of 25 December, 08:30 UTC.
+2. Next in order: the roof edges of rt/facades' hotels for the neon wave; dolphins and boats again once the causeway walls are low; edge light on the seated figure and the caped partner (built, not looked at); villain chase; flags and litter in a picture; then the other eight places.
+3. Never seen moving: watch each kind as a sequence before calling it proven.
