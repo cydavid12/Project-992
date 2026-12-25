@@ -226,7 +226,7 @@ func _new(k: String, v: Variant) -> bool:
 
 func _push(night := 0.0) -> void:
 	if _glow.is_empty(): _glow.resize(96)
-	var i := 0; var dim := lerpf(1.0, 0.10, night)          # tail and running lamps are far weaker at night than the brake lamps
+	var i := 0; var dim := lerpf(1.0, 0.05, clampf(night * 1.6, 0.0, 1.0))          # tail and running lamps are far weaker at night than the brake lamps
 	for m: Dictionary in _info.materials:
 		if m.glow:
 			var lv := float(channels.get(m.channel, 0.0)) * float(m.power); _glow[i] = Vector4(m.glow[0], m.glow[1], m.glow[2], lv * (dim if m.channel == "running" else lerpf(1.0, 0.6, night)))

@@ -35,6 +35,16 @@ def cast(a):
     return out
 
 
+def turned(V, F, whole):
+    """Triangles of pieces whose faces look inward (see turn.py)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from turn import side
+    A = V[F]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); L = np.linalg.norm(g, axis=1); g /= np.maximum(L, 1e-20)[:, None]; P = A.mean(1); e = np.r_[F[:, :2], F[:, 1:]]
+    _, c = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(V),) * 2), False); c = c[F[:, 0]]; a, b = np.bincount(c, side((P, g, 1)) * L), np.bincount(c, side((P, -g, 2)) * L); n = np.bincount(c, L)
+    return ((b > a * 1.6) & (b > (.05 if whole else .02) * n) & (n > .002))[c]
+
+
 def thinner(r, L, k, inside):
     """Simplified: the cabin with more tolerance than the rest."""
     import mesh
@@ -127,6 +137,9 @@ def make(kind):
     t0 = time.time(); pal = list(palette()); idx = {n: i for i, n in enumerate(pal)}; parts, sheet = source(kind); glass = np.array([palette()[n]["glass"] > 0 for n in pal]); W = {}
     for n, (V, N, F, M) in parts.items():
         miss = set(np.unique(M)) - set(idx); assert not miss, f"{kind}: no look for {miss}"
+        cull.init(V[F].astype(np.float32)); bad = turned(V, F, n == "body")         # wheel barrels and some trim came inside out
+        if bad.any():
+            own = np.zeros(len(V), bool); own[F[bad].ravel()] = True; N = np.where(own[:, None], -N, N); F = np.where(bad[:, None], F[:, ::-1], F)
         W[n] = (V, N, F, np.array([idx[x] for x in M], np.int32))
     place = [("body", np.zeros(3), 1)] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
     whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~glass[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
@@ -137,7 +150,7 @@ def make(kind):
         for p, a in at:
             R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); A = (V @ R.T + p)[F]; f = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); f /= np.maximum(np.linalg.norm(f, axis=1), 1e-20)[:, None]
             cull.init((whole if n == "body" else np.concatenate([A, solid])).astype(np.float32))
-            for step, k in enumerate((8, 24)):
+            for step, k in enumerate((8, 24, 120)):
                 i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
     inside = np.array([n in INSIDE for n in pal]); people = np.array([n in PEOPLE for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")

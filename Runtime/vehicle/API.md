@@ -10,7 +10,8 @@ First build about 6 minutes on 4 cores (needs Blender 5.1.2 from `Tools/setup-wo
 `Runtime/app/vehicle/` is generated and ignores itself in git: edit `Runtime/vehicle/godot/`, never the copy. Assets lie in `cache/runtime/vehicle/`.
 
 ## Porsche: `res://vehicle/car.tscn`
-Origin on the road between the axles, front -Z. Meshes on render layer 2; sets the meta `own_beams` (it brings its head-lamp beams). Detail levels switch by distance: 4.6, 16, 55 m.
+Origin on the road between the axles, front -Z. Meshes on render layer 2; sets the meta `own_beams` (it brings its head-lamp beams). The app uses levels 1 to 3 (switch at 16 and 55 m). Level 0 is not loaded; `set_lod(0)` fetches it for close test pictures.
+**Level 1 is made for the chase camera only:** it leaves out what an eye behind the car (30 degrees to either side, 0.9 to 3.2 m up) never sees, the nose above all. A new camera that shows the front needs `set_lod(0)`.
 `drive(state, delta)` once per frame. Fields, all optional: `speed` m/s, `accel` m/s2, `steer` rad (+ left), `brake` (0..1 or bool), `night` 0..1, `lights` bool, `wetness` 0..1, `indicator` (-1 left, 1 right, 2 both), `indicator_lit`, `wipers` 0..1,
 `dirt` 0..1, `snow` 0..1, `loose` 0..1 (dust on the road), `wing` 0..1 (drag reduction), `travel` {FL,FR,RL,RR} road height under each wheel in m, `lamps` (any of `running head brake indicator_l indicator_r plate fog`, 0..1, overrides).
 The car adds itself: wheel spin without slip (each wheel on its own circle), Ackermann steering, body roll, pitch and heave on springs, steering wheel, disc glow, tyre flattening, spray, snow or dust at the tyres. **Pass the road's own pitch and roll in the transform, not the body's**, or it leans twice.
@@ -19,41 +20,46 @@ Hooks for sound: read `_heat`, `channels`, `spins`; nothing plays here (engine s
 
 ## Traffic: `res://vehicle/traffic/<kind>.tscn`
 All kinds of `World/TRAFFIC_API.md`. `exotic_mid` and `exotic_gt` show our own supercars (wedge, hyper; gt, roadster). `drive(state, delta)`: `id` and `seed` choose paint, plate, dirt and variant (a node may become another car at any time); `speed steer brake indicator night lights wetness dirt` as above.
-Equal kinds share meshes and two materials, differences are instance uniforms, so they are drawn together. Four levels (13, 38, 100 m); wheels turn on the two near ones. Real head-lamp light only within `TrafficCar.beams_near` (45 m).
+A car is empty until it has moved or its state has the key `brake` (every car of the director has it); a third of the others carry a passenger. `occupied` (bool) in the state decides otherwise. Riders of two-wheelers and people in buses always stay.
+Equal kinds share meshes and two materials, differences are instance uniforms, so they are drawn together. Four levels (12, 32, 85 m), **one mesh each, wheels included**: the shader turns and steers them at every level, there are no wheel nodes. Shadows come from one coarse mesh without glass (`shade.gd`). Instance uniforms are sent only when they change; set one with `_put(name, value)`.
+Real head-lamp light only within `TrafficCar.beams_near` (45 m). There is no pickup.
 Set `TrafficCar.plate_style` once per place: 0 American, 1 European, 2 Japanese, 3 Gulf.
 
 ## How the export works (`export/`)
-`make.py` runs: dump (Blender, the six parts at once) > join > cull (rays: what no light from outside reaches goes) > mesh (meshoptimizer, bound to the finished car's normals) > atlas > bake (Blender: colour, roughness, metal, wheel normals from the Cycles materials) > ao (rays) > pack (glTF).
+`make.py` runs: dump (Blender, the six parts at once) > join > turn (parts whose faces look inward are turned: Blender draws both sides, the app does not) > cull (rays: what no light from outside reaches goes) > mesh (first `chase.py`: what the chase camera can see, 4 minutes; then meshoptimizer, bound to the finished car's normals) > atlas > bake (Blender: colour, roughness, metal, wheel normals from the Cycles materials) > ao (rays) > pack (glTF).
 No panel or part is named anywhere, so a changed car needs only a new run. `check_shading.py DIR` measures how far the reduced normals are from the finished car's.
 Grain finer than a texel (flakes, carbon weave, rubber, drops) is computed in `godot/shaders/`, and fades out before it can flicker.
 
 ## Light units
-The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a tenth of that at night), brake about 9 000, daytime lamps about 60 000, dipped beam 25 000 candela at its brightest point. If the project setting is off, the same lamps fall back to picture units.
+The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 25 000 candela at its brightest point. If the project setting is off, the same lamps fall back to picture units.
 
-## Triangles
-| level | used from | Porsche | sedan | supercar | bus |
+## What it costs
+Counted by the renderer: `count.tscn` (command at the top of `godot/count.gd`). Triangles, without shadows; before = 25 December, morning.
+| level | used from | Porsche (before) | sedan (before) | supercar (before) | city bus (before) |
 |---|---|---|---|---|---|
-| 0 | 0 m | 802 k (limit 900 k) | 64 k | 84-117 k | 77 k |
-| 1 | 4.6 m, traffic 13 m | 384 k (420 k) | 21 k | 28-35 k | 22 k |
-| 2 | 16 m, 38 m | 93 k (100 k) | 5.5 k | 7-8 k | 8 k |
-| 3 | 55 m, 100 m | 14 k (16 k) | 1.4 k | 1.5-1.8 k | 2 k |
+| 0 | tests, traffic 0 m | 802 k | 32.9 k (64.1) | 58.9 k (92.7) | 39.7 k (77.2) |
+| 1 | 0 m, traffic 12 m | 300 k (384) | 12.8 k (20.6) | 15.1 k (28.1) | 11.6 k (22.1) |
+| 2 | 16 m, 32 m | 93 k (93) | 3.4 k (5.5) | 4.5 k (7.6) | 4.6 k (7.9) |
+| 3 | 55 m, 85 m | 14 k (14) | 0.8 k (1.4) | 1.0 k (1.6) | 1.1 k (2.0) |
 
-The chase camera shows level 1; shadows of levels 0 and 1 are cast by level 2. Textures: 4096 for the body at levels 0 and 1, 2048 per wheel type.
+Draw calls: Porsche 25 (23), its shadow 8 (31). A traffic car 2 at levels 0 to 2 (4, 4, 2) and 1 at level 3 (1 to 2); its shadow 1 (3 to 4 near, 1 far). Nodes per traffic car 7 (22).
+Twenty traffic cars from 6 to 150 m before the chase camera: 70 k triangles (136 k) in 29 draws (36), shadows 64 k (214 k) in 26 draws (38), 146 nodes (453).
+The camera shows level 1 of the Porsche, now made with a third of the former tolerance (0.5 mm); its shadow comes from level 2. Textures: 4096 for the body at level 1 (2.6 mm per texel, occlusion too; before 3.5 and 7), 2048 per wheel type.
 
 ## Checks
 `godot --headless --path Runtime/app --script res://vehicle/check.gd`: wheel spin, steering, springs, lamps, sizes of the Porsche and all 26 traffic kinds. Pictures: `Handoff/renders/vehicle_rt/`.
 
 ## What still gives the car away
-1. Small bright or dark specks along panel edges and shut lines (reduced surfaces and occlusion texels meeting there).
-2. Wing carbon turns almost black against the light; Cycles keeps a sheen.
-3. Red reflectors in the bumper and the red latches are too dull.
-4. Reflections come from the app's probe and the sky: the car does not mirror itself (wing in the rear glass, sills in the blades).
-5. Mirror glass looks see-through from behind when it reflects plain road.
+1. Reflections from the screen have a ragged border on the haunches when a bright sky and a pale road meet there (screen-space reflection of the app; the material cannot switch it off).
+2. Sign lamps leave small sharp dots in the clear coat; weaker than before, not gone.
+3. A thin line in the colour of the horizon runs along the roof edge: a real reflection at a flat angle, weaker than before.
+4. Short pale dashes on the lid's shut lines.
+5. The car does not mirror itself (wing in the rear glass, sills in the blades). The door mirrors show the sky and the surroundings from the probe, not the traffic behind.
 6. The clear coat shares its normal with the base (engine limit), so raindrops look softer than in Cycles. Dirt hardly shows on the silver panels.
 7. Snow is a coating without thickness.
-8. Traffic: tyres have no tread, wheel arches are plain, far wheels do not turn beyond 38 m.
+8. Traffic: tyres have no tread, wheel arches are plain; a turning wheel gives no motion vector of its own, so spokes may smear a little under temporal upscaling.
 
-**Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, more than about ten traffic cars at once.
+**Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, the real Miami world (pictures here come from the stand-in world and the test stage).
 
 ## Test pictures
 `godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,chase34,wheel --hdri=/abs/sky.hdr` (options at the top of `godot/view.gd`); the Cycles picture with the same camera and light: `test/reference.py`.
