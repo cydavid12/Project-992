@@ -362,7 +362,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
 		var f := g.foe[q]
 		var cl = claims.get(f - g.nl)
-		if cl != null and cl[0] != i and now - cl[1] < 0.6 and on[cl[0]] == 1 and maxf(wait[i], still[i]) < maxf(wait[cl[0]], still[cl[0]]) and g.lane_len[path[i][k - 1]] > 3.0 and d > v[i] * v[i] / (5.0 * mu):
+		if cl != null and cl[0] != i and now - cl[1] < 0.6 and on[cl[0]] == 1 and maxf(wait[i], still[i]) < maxf(wait[cl[0]], still[cl[0]]) and (g.lane_len[path[i][k - 1]] > 3.0 or start[i][k - 1] > odo[i]) and d > v[i] * v[i] / (5.0 * mu):
 			why[i] = "lets in" + str([cl[0], f])
 			return false
 		var h = resv.get(f - g.nl)
