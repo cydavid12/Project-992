@@ -40,7 +40,7 @@ def fetch(day=60, each=6):
             u = (K.ask(f"https://graph.mapillary.com/{a['id']}?fields=thumb_2048_url", tries=3) or {}).get('thumb_2048_url'); b = u and K.ask(u, tries=3, raw=True)
             if not b: return None
             im = Image.open(io.BytesIO(b)).convert('RGB')
-            if a['ball']: im = Image.fromarray(np.clip(J.view(np.asarray(im, np.float32), a['yaw'], pitch=-2., fov=58., size=(1280, 832)), 0, 255).astype(np.uint8))
+            if a['ball']: im = Image.fromarray(np.clip(J.view(np.asarray(im, np.float32), a['yaw'] + 180, pitch=-2., fov=58., size=(1280, 832)), 0, 255).astype(np.uint8))
             f.parent.mkdir(parents=True, exist_ok=True); im.save(f, quality=92)
         im = Image.open(f); st = ImageStat.Stat(im.crop((0, 0, im.width, im.height // 3))).mean; up = sum(st) / 3; sun = a['sun']
         return {'sequence': s, 'file': str(f.relative_to(R)), 'light': 'night' if up < 45 and sun < 0 else 'dusk' if sun < 9 else 'day' if st[2] - st[0] > 14 else 'overcast', 'width': im.width}
