@@ -13,12 +13,12 @@ Result: `cache/nature/built`, used as `res://nature_assets`; code `Runtime/natur
 
 ## Data per place
 ```
-python3 Runtime/nature/trees_lidar.py miami     # first: real trees from the public laser scan (needs laspy[lazrs] pyproj scikit-image) -> cache/nature/trees/miami.json, within 200 m of the driven path; about 25 min, repeatable
+python3 Runtime/nature/trees_lidar.py miami     # first: real trees from the public laser scans (needs laspy[lazrs] pyproj scikit-image; first python3 Runtime/data/lidar/county.py for the 2024 scan) -> cache/nature/trees/miami.json, within 200 m of the driven path
 python3 Runtime/nature/place.py miami [--grass] [--only x0,y0,x1,y1]    # cities: worldgen's state -> cache/worlds/miami/nature. --grass: masks and heights only, when the tiles bring their own plants (wg_plants.py)
 python3 Runtime/nature/terrain.py swiss-alps                             # landscapes: World/geo_fetch.py data -> cache/worlds/<slug>/terrain (45 s, about 240 MB)
 python3 Runtime/nature/place_land.py swiss-alps                          # then trees, shrubs, loose rocks and wild grass by aerial colour, slope and height
 ```
-Where the scan covers, place.py puts trees at their measured place, height and crown width and drops its own rules for trees; elsewhere, or without that file, the rules stay. The scan does not name species: they are chosen by kind (palm or broad-leaved), height and street. Poles in back alleys are sometimes taken for trees. With `--grass` no trees are written, so measured trees appear only in a run without it.
+Where the scan covers, place.py puts trees at their measured place, height and crown width and drops its own rules for trees; elsewhere, or without that file, the rules stay. The scan does not name species: they are chosen by kind (palm or broad-leaved), height and street, which is a guess (royal palms along Biscayne Boulevard: read off photographs of 2015 and 2019). `hue` also carries the crown width: whole part = 100 x width / height scale, 1 when below 20. Poles in back alleys are sometimes taken for trees. With `--grass` no trees are written, so measured trees appear only in a run without it.
 Files: `<x>_<y>.json` plants, `.png` mask, `.h` heights, `index.json`. Run again when roads, houses or ground classes change. Unknown plant names are replaced by the nearest kind (`NatureField.ALIAS`) or left out with a warning.
 
 ## In the app
@@ -83,3 +83,45 @@ Overdraw of leaf cards within 30 m and the terrain shader (up to 16 texture read
 - Colour of Norway, Iceland and Amalfi comes from 10 m satellite pictures: soft patterns in the middle distance; Alps are much better (aerial photographs).
 - Lawn is one grass kind; hedge, shrub and dune plants are few kinds; no flowers, no fallen fronds.
 - Cliffs steeper than the 2 to 3 m height grid are smooth ramps with rock texture, without overhangs.
+
+## Left to do (Miami tree rows)
+Work stopped on 25 December before it was finished. **Not finished: the full rebuild, Brickell's triangle budget, the final pictures.** Everything below was seen in software rendering only.
+
+**Found**
+- The 19,932 trees reported before had none on the mainland: that machine had an old `cache/geo/wg-miami` without that land. `wg_import.py` run again cures it; `Runtime/worldgen/districts/trees_miami.json.gz` (36,229 trees, on main) already has the mainland. trees_lidar.py now warns.
+- With that file, scan trees within 40 m of the path against placed ones (km 0 to 13): 4,605 and 4,783, 4,430 of the scan's with a plant within 2.5 m. So positions are right there. Km 14 only 66 % and km 28 46 % scanned; **km 15 to 27: no 2019 scan at all, every tree invented by the rules**.
+- 75 % of those scan trees were called palms, because smooth closed crowns looked like palms to the old test: the main reason for thin palms instead of closed rows. All crowns had a standard width for their height.
+- Lummus Park: the closed wall in the photograph is of 2015; the 2019 scan has clumps with gaps there. The scan was followed.
+
+**Done** (checked on parts of the city only)
+- `trees_lidar.py`: palm or closed crown by pulses that get through and by roughness of the top (97 % and 95 % right on 133 trees in Lummus Park, the same trees it was fitted to); shoulders of one crown joined; low planting per square metre (`low`); the 2024 county scan where 2019 has none. Run for 151 of about 300 tiles: 24,527 trees, 13,179 palms (54 %).
+- `place.py`: measured crown width, hedges and shrubs from `low`, royal palms on Biscayne Boulevard, much faster on trees near a road. `cover_mask.py` faster. `nature_field.gd`, `impostor_body.gdshaderinc`: crown width; `under.gdshader`: one soft dark card below each crown.
+- `count.py` (scan against placed, per km), `test/miami_measure.json`, `test/miami_views.json`.
+
+**Triangles measured, ultra, main + shadow, draws.** Before = main's data with the old code; after = new data for these tiles from place.py alone, without worldgen's visibility filter:
+| View | before | after | after, high |
+|---|---|---|---|
+| Ocean Drive (m_ocean) | 1.10 M, 346 | 1.09 M, 378 | 0.90 M |
+| densest (m_densest) | 1.45 M, 408 | 0.95 M, 399 | 0.74 M |
+| Collins (m_collins) | 0.32 M, 189 | 0.37 M, 276 | 0.24 M |
+| **Brickell km 11.8 (m_brickell): over budget** | 1.31 M, 472 | **1.56 M, 579** | 1.35 M |
+| downtown km 10.2 (m_downtown) | 0.94 M, 359 | 0.62 M, 359 | 0.47 M |
+
+**Unfinished**
+- Date palms on Brickell Avenue: `DATE_ROWS = False` in place.py. With them 1.78 M (68,000 triangles each up close), and they also stood on the pavement, where the photograph has shade trees; they belong in the median only.
+- `trees_miami.json.gz` is still the old list (owner: worldgen). Until it is replaced, a build shows the old palms and no measured low planting.
+- No 2560x1440 before/after pictures. Small ones (960x540) of Ocean Drive, downtown and Brickell were looked at: the park edge is now a dark closed clump, downtown a row of royal palms; Brickell was only seen with the date palms.
+
+**Next steps, in order**
+1. `python3 Runtime/data/lidar/county.py` (2.2 GB, about an hour), then `python3 Runtime/worldgen/wg_import.py miami` if the cache is old, then `python3 Runtime/nature/trees_lidar.py miami --fresh`.
+2. Km 21.0 to 24.3 (Julia Tuttle, with the view at km 22.8) is in neither scan: its trees stay rules (`scatter(cause...)` in place.py, sea grape in wg_nature.py). Fit them to the photographs of 2023 and 2026: a dense dark belt, not palms.
+3. Lower Brickell to 1.2 M. Guesses: a shadow mesh instead of level 2 within 26 m for palms and hedges, no shadow for hedges, a shorter distance for level 0 where crowns overlap, a lighter date palm in plants.py. Then DATE_ROWS on, median only.
+4. `python3 Runtime/worldgen/wg_nature.py miami place && python3 Runtime/worldgen/wg_seen.py miami --plants && python3 Runtime/worldgen/wg_nature.py miami write` (10 minutes; changes `seen_miami.json`, worldgen's file), then `python3 Runtime/nature/count.py miami`. Give worldgen the new tree list (gzip of cache/nature/trees/miami.json).
+5. World tiles for the views: `Runtime/worldgen/build.sh miami`, or wg_tiles.py `--only=` 11,-5,13,1 / -13,-2,-9,3 / -13,4,-11,9 / -2,-16,3,-14 / 5,-16,10,-14 and pack.gd for the same areas. `cache/worlds` must be linked as `worlds` in Godot's user folder first (build.sh does it).
+6. Measure and take pictures (absolute paths for the files; about 2 minutes per picture at 960x540):
+```
+D=Runtime/worldgen/godot/draw.sh; W=$PWD/cache/worlds/miami; V=$PWD/Runtime/nature/test
+bash $D --path Runtime/app --script res://nature/tools/measure.gd -- $W $V/miami_measure.json preset=ultra parts
+bash $D --path Runtime/app --script res://nature/tools/city_view.gd -- $W /tmp/after_ $V/miami_views.json 2560x1440
+```
+**Never checked:** the whole route with the new trees; km 14 to 28 in pictures with them; hedges up close; the dark cards on slopes, at night and in rain; `approach.gd` with stretched crowns; `build_all.sh` from an empty cache; anything on a Mac.
