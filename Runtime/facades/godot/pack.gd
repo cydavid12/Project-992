@@ -25,7 +25,7 @@ func _keep(r: Resource, n: String) -> void:
 
 func _materials() -> void:
 	var sh := {}
-	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp", "shade", "bulb"]:
+	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp", "shade", "bulb", "coast", "vitrine", "rail"]:
 		var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % n)); _keep(s, "s_" + n); sh[n] = s
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
@@ -33,10 +33,10 @@ func _materials() -> void:
 	var defs := {"stucco": ["stucco", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n"), "g_t": tex.call("grime_a")}], "window": ["window", {}],
 		"metal": ["solid", {"rough": 0.5, "metal": 0.0}], "chrome": ["solid", {"rough": 0.2, "metal": 1.0, "dirt": 0.1}], "solid_matt": ["solid", {"rough": 0.85, "metal": 0.0}],
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
-		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}]}
+		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "bulb": ["bulb", {}], "coast": ["coast", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}], "vitrine": ["vitrine", {}], "rail": ["rail", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}]}
 	for n: String in defs:
 		var m := ShaderMaterial.new(); m.shader = sh[defs[n][0]]; m.resource_name = n
-		if not defs[n][0] in ["neon", "glow", "lamp", "shade", "bulb"]: m.set_shader_parameter("noise_t", noise)
+		if not defs[n][0] in ["neon", "glow", "lamp", "shade", "bulb", "rail"]: m.set_shader_parameter("noise_t", noise)
 		for k: String in defs[n][1]: m.set_shader_parameter(k, defs[n][1][k])
 		if n == "glow": m.render_priority = 2
 		if n == "bulb": m.render_priority = 3

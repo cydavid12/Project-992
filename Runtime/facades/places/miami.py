@@ -63,7 +63,8 @@ OVER = {"e5edafa1": dict(style="deco", body="#f3f1ea", accent="#b9c7cc", accent2
 def auto(B, street_of, taken):
     import random, zlib
     import numpy as np
-    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); return out
+    from . import collins      # 41st Street, Indian Creek Drive, Collins Avenue
+    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(collins.auto(B, street_of, set(taken) | set(out))); return out
 
 
 def _ocean(B, street, taken, random, zlib, np):
@@ -101,27 +102,3 @@ def _ocean(B, street, taken, random, zlib, np):
     return out
 
 
-# ---- Collins Avenue along the set path, as far north as the district's map data goes (about 26th Street; 41st needs a larger district from worldgen).
-# Both sides. Five storeys and more: the mid-century slab; one and two: shop rows; three and four: the Ocean Drive kit. Over sixteen storeys stays worldgen's.
-MIMO = ("ATOLLA CARAVELA DELPHINE FLAMINGA GALAXIA HORIZONTE ISLANDIA JETSTREAM LAGOMAR MONACA NOVAMAR ORBITA PARASOL SATURNIA TROPICA ULTRAMAR VISTAMAR AQUALUNA "
-        "BELMARA COSTANERA DUNAMAR ELDORADA MARAZUL SOLARIS SKYLARK SUNLINER TRADEMAR PLAYAMAR COPAMAR CORALMAR PALMAIRE").split()
-MPAL = [("#f4f2ea", "#2f9fb0", "#f0e2c0"), ("#f6efe0", "#e0703c", "#cfe4e8"), ("#eef0ee", "#d8b02a", "#f2c9c0"), ("#f3ece6", "#3f6fb8", "#f7e39a"), ("#f7f5ee", "#e0558a", "#bfe3da"), ("#efe9dc", "#4fa86a", "#f3d8a8")]
-
-
-def _collins(B, street, taken, random, zlib, np):
-    out = {}; names = list(MIMO); dnames = [n for n in NAMES][::-1]
-    for b in B.values():
-        fp = np.array(b["footprint"]); c = fp.mean(0)
-        if not (1085 < c[1] < 2600) or any(b["id"].startswith(t) for t in taken): continue
-        k = int(np.argmin(np.linalg.norm(street - c, axis=1))); near = street[np.linalg.norm(street - street[k], axis=1) < 70.0]
-        if len(near) < 3: continue
-        t = np.linalg.svd(near - near.mean(0))[2][0]; nn = np.array([t[1], -t[0]]); d = np.abs((fp - street[k]) @ nn); front = float(d.min()); Wd = float(np.ptp(fp @ t)); hgt = b["top"] - b["base"]
-        if not (4.0 < front < 17.0) or Wd < 9.0 or hgt < 4.0 or b["storeys"] > 16 or b["style"] == "canopy": continue
-        r = random.Random(zlib.crc32(b["id"].encode())); n = b["storeys"]
-        if n >= 3 and names:
-            body, acc, acc2 = r.choice(MPAL)
-            out[b["id"]] = dict(make=mimo_slab, street="Collins Avenue", name=names.pop(r.randrange(len(names))), storeys=min(n, max(3, int((hgt - 5.0) / 2.95) + 1)), body=body, trim="#f7f5ee", accent=acc, accent2=acc2,
-                                neon=r.choice(["#ff5aa8", "#4fd0ff", "#ffd24a", "#7dffb0", "#ff7a3c"]), face=r.choice(["ribbon", "balcony", "balcony", "grid"]), roof_sign=r.random() < 0.6,
-                                font=r.choice(["BebasNeue-Regular", "Oswald", "Limelight-Regular"]), script=r.choice(["Yellowtail-Regular", "Pacifico-Regular", "Lobster-Regular"]))
-        elif n <= 2: out[b["id"]] = dict(make=shop_row, street="Collins Avenue", name="", storeys=n, body=r.choice(["#efe9dc", "#f4f2ea", "#e6dccb", "#f3e6d0", "#dfe7ea"]), trim="#f7f5ee")
-    return out

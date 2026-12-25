@@ -9,6 +9,9 @@ from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
 
 
+def _ring(q): q = np.array(q, float); return q[:-1] if np.allclose(q[0], q[-1]) else q
+
+
 class Site:
     """One building's place: local frame on its front wall (x along the front, z out to the street), sizes from the map."""
     def __init__(self, b, street, spec, signs):
@@ -22,6 +25,7 @@ class Site:
         self.W = float(u.max() - u.min()); self.D = float(v.max() - v.min()); self.set_back = float(spec.get("set_back", 0.0))
         o = c + t * u.min() + n * (v.max() - self.set_back)
         self.gap = float((street[k] - c) @ n - v.max()) + self.set_back     # wall to the middle of the road
+        self.base = float(b["base"]); self.local = lambda q: [(float((p - c) @ t - u.min()), float(v.max() - (p - c) @ n) * -1.0 + self.set_back) for p in _ring(q)]; self.fp = self.local(fp)      # true outline in the front's frame, used by fx/coast.py
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
         self.H = float(b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
         self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
