@@ -39,6 +39,7 @@ void vertex() {
 float line(float x, float w) { float a = fwidth(x) + 1e-4; return clamp((w * 0.5 - abs(x)) / a + 0.5, 0.0, 1.0); }
 
 void fragment() {
+	if (lpos.x < clip.x || lpos.x > clip.y) discard;
 	vec3 col; float ro = rough; float me = metal; vec3 slope = vec3(0.0); float open = outdoor ? 1.0 : 0.0;
 	vec3 mac = texture(macro_t, vec2(UV.x / 40.0, UV.y / 10.0)).rgb;
 	vec3 glowing = glow;
