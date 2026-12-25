@@ -96,24 +96,11 @@ class Scene:
         W.wetness(self.near, L.SEA, 1.7)
         self.near.build(self.col, "P992_Ice_Land", q, band=1500, laps=(-1, 2))
         self.near.ground_cover(self.col, "P992_Ice_Cover", width=17, stones=5, grass=16, laps=(-1, 1))
-        self._steady_random()
         self.far = self.near.far_ring(self.col, "P992_Ice_Far", L_.far_field(), 1500, (-1, 2))
         self.far.animation_data_clear()
         import bmesh                                              # the ring travels with the car, whose heading stays within 30 degrees: what lies behind is never seen
         bm = bmesh.new(); bm.from_mesh(self.far.data); M = self.far.matrix_world
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if (lambda c: c.y < 250 or abs(c.x) > 2.4 * (c.y + 400))(M @ f.calc_center_median())], context="FACES"); bm.to_mesh(self.far.data); bm.free()
-
-    def _steady_random(self):
-        """Plants and stones take their tint from Object Info > Random, which differs between lap copies. Use a hash of the place in the lap."""
-        st = self.step[:2]; lap = float(np.hypot(*st)); e = st / lap
-        for m in bpy.data.materials:
-            t = m.node_tree
-            for n in [n for n in (t.nodes if t else []) if n.type == "OBJECT_INFO" and n.outputs["Random"].links]:
-                N = air.Nodes(t); loc = n.outputs["Location"]
-                a = N.m("FRACT", N.new("VectorMath", 1, props=dict(operation="DOT_PRODUCT"), i0=loc, i1=(e[0] / lap, e[1] / lap, 0))); b = N.new("VectorMath", 1, props=dict(operation="DOT_PRODUCT"), i0=loc, i1=(-e[1], e[0], 0))
-                r = N.new("TexWhiteNoise", 0, Vector=N.new("CombineXYZ", 0, i0=N.m("ROUND", N.m("MULTIPLY", a, lap * 4)), i1=N.m("ROUND", N.m("MULTIPLY", b, 4.0)), i2=0.0))
-                for l in list(n.outputs["Random"].links):
-                    t.links.new(r, l.to_socket)
 
     def sea(self):
         import water as W
