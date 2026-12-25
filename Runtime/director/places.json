@@ -29,7 +29,7 @@
   "corridor": 900,
   "speeds": {"motorway": 90, "motorway_link": 60, "trunk": 90, "primary": 90, "secondary": 80, "tertiary": 60, "residential": 40, "unclassified": 60, "living_street": 20},
   "peak": {}, "cycle": 80, "urban": 0, "minor": false},
- "swiss-alps": {"pbf": "bern", "origin": [46.59081, 8.32729], "tz": "Europe/Zurich",
+ "swiss-alps": {"pbf": "bern", "also": [171173100, 171173102, 171173104, 183001388, 183001390, 293753172, 293846893, 293846921, 1033594110, 1033594111, 1033600935, 1033630313, 1227590915], "origin": [46.59081, 8.32729], "tz": "Europe/Zurich",
   "corridor": 700,
   "speeds": {"motorway": 120, "motorway_link": 60, "trunk": 80, "primary": 80, "secondary": 80, "tertiary": 60, "residential": 50, "unclassified": 60, "living_street": 20},
   "peak": {}, "cycle": 80, "urban": 0, "minor": false},

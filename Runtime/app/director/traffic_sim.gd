@@ -16,8 +16,8 @@ const REGION := {
 	"tokyo": {"kei": 18, "kei_van": 12, "taxi_black": 16, "compact": 16, "sedan": 10, "van": 9, "delivery_van": 7, "box_truck": 5, "city_bus": 3, "scooter": 5, "motorcycle": 2, "exotic_mid": 0.5},
 	"dubai": {"suv_large": 26, "suv": 20, "sedan": 24, "taxi_cream": 10, "van": 5, "delivery_van": 4, "box_truck": 3, "city_bus": 3, "exotic_mid": 3, "exotic_gt": 3},
 	"amalfi": {"compact": 34, "hatch": 22, "scooter": 22, "motorcycle": 6, "van": 6, "suv": 6, "coach": 3, "exotic_gt": 1},
-	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6},
-	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4}}
+	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4, "exotic_mid": 1, "exotic_gt": 1}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6, "exotic_mid": 1, "exotic_gt": 1},
+	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4, "exotic_mid": 2, "exotic_gt": 2}}
 const EGO_LEN := 4.57
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
@@ -57,6 +57,8 @@ var seed_of := PackedInt32Array()
 var born := PackedFloat64Array()
 var park := PackedFloat32Array()         # > 0: pulls in at the kerb with its nose here
 var leave := PackedFloat32Array()        # > 0: pulls out from the kerb, nose started here
+var beside := PackedFloat32Array()       # how far from its lane that space is
+var bays := {}                           # road -> [metres along, metres beside, ..]: the painted bays of a built city; empty = the rule in spaces()
 var parked_at := PackedInt32Array()      # the parking space concerned (edge * 256 + number)
 var kerb := {}                           # spaces that differ from their usual state: key -> [taken, kind, seed, time]
 var hour := 12.0
@@ -98,7 +100,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
 		x.resize(CAP + GUESTS)
 	for i in CAP:
 		kind.append("")
@@ -150,6 +152,7 @@ func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
 
 func remove(i: int) -> void:
 	_drop_all(i)
+	halt.erase(i)
 	on[i] = 0
 	path[i] = PackedInt32Array()
 	stat.despawn += 1
@@ -359,16 +362,24 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 			for j in h.duplicate():
 				if j == i:
 					continue
+				if j == 0 and i == blocker and still[0] > 6.0:       # it stands in the Porsche's way: goes first, as far as it does not touch
+					continue
 				var m := _elem(j, f)
 				if m < 0:
 					why[i] = "elem" + str([c, depth])
 					return false
 				var rear: float = odo[j] - ln[j] - start[j][m]
 				var clear := 1e9
+				var enter := -1e9
 				for w in range(g.conn_foe0[f - g.nl], g.conn_foe0[f - g.nl + 1]):
 					if g.foe[w] == L:
 						clear = g.foe_b[w]
+						enter = g.foe_a[w]
 						break
+				if wait[i] > 6.0 and still[j] > 6.0 and odo[j] - start[j][m] < enter - 0.4:       # it stands in its turn short of the place where they cross, often behind this one: it waits there
+					halt[j] = [f, enter, i, c]
+					stat.gave_way += 1
+					continue
 				if rear < clear + 0.6 and wait[i] > 6.0 and still[j] > 4.0 and odo[j] < start[j][m] and pi[j] < m:
 					_release_from(j, m)                           # it is not using its turn
 					stat.gave_way += 1
@@ -424,7 +435,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 		return false
 	got.append(c)
 	var mine := got.size()                                   # standing on a stub it blocks the way anyway: after a while it moves up as far as it can
-	var stuck := depth == 0 and wait[i] > 8.0 and k > 1 and g.lane_len[path[i][k - 1]] < ln[i]
+	var stuck := depth == 0 and wait[i] > 8.0 and k > 1 and g.lane_len[path[i][k - 1]] < ln[i] and g.conn_foe0[c + 1] - g.conn_foe0[c] < 3      # only round a ring: in an open junction it would shut everybody else in
 	var need_len := ln[i] + 2.0
 	var acc := 0.0
 	var p: PackedInt32Array = path[i]
@@ -711,11 +722,21 @@ func _drive(i: int, dt: float) -> void:
 				wall = minf(wall, stop)
 	elif g.lane_xing.has(l):
 		wall = minf(wall, _xing_wall(l, -s, s, vi))
+	if halt.has(i):
+		var h: Array = halt[i]
+		var at := _elem(i, h[0])
+		var who: int = h[2]
+		var there := _elem(who, h[3] + g.nl) if on[who] == 1 and held[who].has(h[3]) and still[who] < 20.0 else -1
+		if at < 0 or there < 0 or f - st[at] > h[1]:
+			halt.erase(i)
+		else:
+			wall = minf(wall, maxf(st[at] + h[1] - 0.3 - f, 0.0))
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
+	var free := 1e9
 	if _guard[0] == tick:
-		var free := _sweeps(i, vi)
+		free = _sweeps(i, vi)
 		if free < 1e8:
 			wall = minf(wall, maxf(free, 0.0))
 			if free < 0.6 and vi < 0.05:                      # stands until there is really room
@@ -723,7 +744,7 @@ func _drive(i: int, dt: float) -> void:
 	seen_as[i] = Vector4(foe_gap, gv, wall, vt)
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
-	if end < look:
+	if end < maxf(look, 32.0 if ego else 0.0):                # waits for its lane 24 m before the line: seen in good time, also from standing
 		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - 24.0, 0.03) if end > 17.0 + vi * vi / 3.0 and latq[0] >= 1.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
@@ -761,6 +782,8 @@ func _drive(i: int, dt: float) -> void:
 		vs = maxf(vs, vi - 1.5 * dt)
 	if vi + na * dt > vs:
 		na = maxf((vs - vi) / dt, -9.5 * mu)
+		if ego and free < 1e8 and wall0 > wall and gap > 2.0:       # the guard keeps 0.4 m in hand: rather use some of that than jolt
+			na = maxf(na, -vi * vi / (2.0 * maxf(free + 0.25, 0.04)) - 0.6)
 		if na < -4.5:
 			stat["hard_ego" if ego else "hard_npc"] += 1
 	if vi + na * dt < 0.0:
@@ -781,7 +804,7 @@ func _box(i: int, o: float) -> Array:
 
 
 static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
-	if absf(a[2] - b[2]) > 3.0:
+	if absf(a[2] - b[2]) > 2.2:                               # one drives over the other (the Porsche is 1.3 m high)
 		return false
 	var d: Vector2 = b[0] - a[0]
 	for u in [a[1], Vector2(-a[1].y, a[1].x), b[1], Vector2(-b[1].y, b[1].x)]:
@@ -790,6 +813,10 @@ static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float
 		if absf(d.dot(u)) > (absf(a[1].dot(u)) * la + absf(c.dot(u)) * wa + absf(b[1].dot(u)) * lb + absf(e.dot(u)) * wb) * 0.5:
 			return false
 	return true
+
+
+var halt := {}                           # vehicle -> [turn it stands in, metres along it, who crosses first, by which turn]
+var blocker := -1                        # who the Porsche is standing in front of
 
 
 func _sweeps(i: int, vi: float) -> float:
@@ -819,6 +846,7 @@ func _sweeps(i: int, vi: float) -> float:
 			x += 0.6 if x < 4.0 else 1.2
 		return 1e9
 	var best := 1e9
+	blocker = -1
 	for j in range(1, CAP):
 		if on[j] == 0:
 			continue
@@ -827,15 +855,22 @@ func _sweeps(i: int, vi: float) -> float:
 			continue
 		if _meet(me, ln[0], wd[0], b, ln[j], wd[j]):
 			continue
-		var m := 0.0 if _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) else 0.15
+		var m := 0.0 if (still[0] > 4.0 and v[j] < 0.1) or _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) else 0.15
+		var same: bool = v[j] > 1.0 and b[1].dot(me[1]) > 0.7
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
-			var t := minf(x / maxf(vi, 1.0), 1.5)             # it moves too, but not past the line it is stopping at
+			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
 			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, maxf(seen_as[j].z, 0.0)) if v[j] > 0.5 else 0.0
 			var mine := _box(0, odo[0] + x)
-			if _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m) or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
-				if not (go > 0.3 and v[j] > vi - 0.5 and _box(j, odo[j])[1].dot(me[1]) > 0.9):        # going the same way ahead of it: ordinary following distance
-					best = minf(best, x - 0.35 - 0.4)
+			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
+			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
+				if here or not (same and v[j] > vi - 0.5):         # going the same way ahead of it: ordinary following distance
+					var free := x - 0.75
+					if not here and x > vi * 0.5:                  # both still moving: brake firmly, not in panic
+						free = maxf(free, vi * vi / 6.4 + 0.1)
+					if free < best:
+						best = free
+						blocker = j
 					break
 			x += 0.6 if x < 4.0 else 1.2
 	return best
@@ -1131,6 +1166,8 @@ func _blocked(l: int, s: float) -> float:
 # ------------------------------------------------------------------ the kerb
 ## Spaces along a road where cars may stand: number of them (first one starts 14 m from the corner, 6.6 m each).
 func spaces(e: int) -> int:
+	if not bays.is_empty():
+		return bays[e].size() / 2 if bays.has(e) else 0
 	if not g.urban or g.edge_class[e] < 6 or g.edge_flags[e] & (Graph.HIGHWAY | Graph.TUNNEL | Graph.BRIDGE | Graph.PORTAL_IN | Graph.PORTAL_OUT) or g.edge_speed[e] > 15.0:
 		return 0
 	return clampi(int((g.edge_len[e] - 30.0) / 6.6), 0, 250)
@@ -1144,11 +1181,14 @@ func taken(e: int, n: int) -> bool:
 	return Seeds.at(e, n, 31) < 0.93 and Seeds.at(e, n, 32 + int(hour / 3.0)) < fill
 
 
-func _kerb_off(l: int) -> float:
-	return g.lane_width[l] * 0.5 + KERB
+## Metres from the middle of the kerb lane to the middle of the space (negative: on the other side of a one-way street).
+func kerb_off(e: int, n: int) -> float:
+	return bays[e][n * 2 + 1] if bays.has(e) else g.lane_width[g.edge_lane0[e]] * 0.5 + KERB
 
 
-func space_s(n: int) -> float:
+func space_s(e: int, n: int) -> float:
+	if bays.has(e):
+		return bays[e][n * 2] + 2.4
 	return 14.0 + 6.6 * n + 5.4
 
 
@@ -1158,13 +1198,17 @@ func _think_park(i: int) -> void:
 	if l != g.edge_lane0[e] or ln[i] > 5.6 or ln[i] < 3.0 or lc_dir[i] != 0 or not held[i].is_empty():
 		return
 	var s := s_of(i)
-	for n in range(maxi(1, int((s + v[i] * v[i] / 2.4 + PULL - 8.0) / 6.6)), mini(spaces(e), int((s + 70.0) / 6.6))):
-		if taken(e, n) or taken(e, n - 1) or space_s(n) < s + v[i] * v[i] / 2.4 + PULL + 2.0:
+	for n in range(1, spaces(e)):
+		var at := space_s(e, n)
+		if at > s + 70.0 or at > g.lane_len[l] - 3.0:
+			break
+		if at < s + v[i] * v[i] / 2.4 + PULL + 2.0 or taken(e, n) or (taken(e, n - 1) and at - space_s(e, n - 1) < 9.0) or kerb_off(e, n) < 0.0 or kerb_off(e, n) > 4.0:
 			continue
 		for j in CAP:                                         # somebody else is already heading for it
 			if on[j] == 1 and park[j] > 0.0 and absi(parked_at[j] - (e * 256 + n)) < 2:
 				return
-		park[i] = space_s(n)
+		park[i] = space_s(e, n)
+		beside[i] = kerb_off(e, n)
 		parked_at[i] = e * 256 + n
 		var p: PackedInt32Array = path[i].slice(0, pi[i] + 1)
 		path[i] = p
@@ -1181,10 +1225,12 @@ func _think_leave() -> void:
 	if c < 2:
 		return
 	var n := rng.randi() % c
-	if not taken(e, n) or taken(e, mini(n + 1, c - 1)) and n < c - 1:
+	if not taken(e, n) or n < c - 1 and taken(e, n + 1) and space_s(e, n + 1) - space_s(e, n) < 9.0:
 		return
 	var l := g.edge_lane0[e]
-	var s := space_s(n)
+	var s := space_s(e, n)
+	if kerb_off(e, n) < 0.0 or kerb_off(e, n) > 4.0:
+		return
 	if s + PULL + 12.0 > g.lane_len[l]:
 		return
 	var o = occ.get(l)
@@ -1211,6 +1257,7 @@ func _think_leave() -> void:
 	place(i, q[0], l, s, 0.0)
 	seed_of[i] = q[1]
 	leave[i] = s
+	beside[i] = kerb_off(e, n)
 	kerb[e * 256 + n] = [false, "", 0, now, -1]
 	stat.left_parking += 1
 	if kerb.size() > 1500:
@@ -1246,12 +1293,12 @@ func parked_near(at: Vector2, r: float) -> Array:
 			var l := g.edge_lane0[e]
 			var k := parked_look(e, n)
 			var len_: float = KINDS[k[0]][0]
-			var s := space_s(n) - len_ * 0.78
+			var s := clampf(space_s(e, n) - len_ * 0.78, 0.0, g.lane_len[l])
 			var q := g.pos(l, s)
 			if Vector2(q.x, q.z).distance_to(at) > r:
 				continue
 			var t := g.dir(l, s)
-			q += Vector3(-t.y, 0.0, t.x) * _kerb_off(l) * (-1.0 if g.left else 1.0)
+			q += Vector3(-t.y, 0.0, t.x) * kerb_off(e, n) * (-1.0 if g.left else 1.0)
 			out.append([e * 256 + n, k[0], k[1], Transform3D(Basis.looking_at(Vector3(t.x, 0, t.y), Vector3.UP), q)])
 	return out
 
@@ -1545,7 +1592,7 @@ func _at(i: int, o: float) -> Vector3:
 		if k == pi[i]:
 			var x := clampf((s - park[i] + PULL + ln[i] * 0.2) / PULL, 0.0, 1.0) if park[i] > 0.0 else 1.0 - clampf((s - leave[i] + ln[i] * 0.2) / PULL, 0.0, 1.0)
 			var t := g.dir(l, s)
-			q += Vector3(-t.y, 0.0, t.x) * _kerb_off(l) * x * x * (3.0 - 2.0 * x) * (-1.0 if g.left else 1.0)
+			q += Vector3(-t.y, 0.0, t.x) * beside[i] * x * x * (3.0 - 2.0 * x) * (-1.0 if g.left else 1.0)
 	return q
 
 

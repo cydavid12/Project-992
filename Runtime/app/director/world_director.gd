@@ -118,6 +118,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.now = local
 	sim.strict = not path.is_empty()
 	sim.plan = plan
+	sim.bays = ambient.bays
 	var m = places.get(p)
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)
@@ -286,6 +287,13 @@ func _load_path(p: String) -> PackedInt32Array:
 		file = dir.path_join(p + ".json")
 	if not FileAccess.file_exists(file):
 		return PackedInt32Array()
+	var month: int = Time.get_datetime_dict_from_unix_time(int(local)).month
+	for other in [file.trim_suffix(".path.json").trim_suffix(".json") + ".winter" + (".path.json" if file.ends_with(".path.json") else ".json"), dir.path_join(p + ".winter.json")]:      # a drive for the months when the summer road is shut
+		if FileAccess.file_exists(other):
+			var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(other))
+			if (w.months as Array).any(func(m): return int(m) == month):
+				file = other
+			break
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl:
 		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)

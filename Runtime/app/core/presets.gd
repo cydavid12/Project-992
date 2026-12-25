@@ -43,5 +43,5 @@ static func clamped(s: float, mode: int) -> float:
 		if rd:
 			# The limits come as fixed point in millionths.
 			var lo := rd.limit_get(RenderingDevice.LIMIT_METALFX_TEMPORAL_SCALER_MIN_SCALE) / 1e6
-			if lo > 0.0 and lo < 1.0: return clampf(s, lo, 1.0)
-	return clampf(s, 0.33, 1.0)     # below FLOOR only for tests with --scale
+			if lo > 0.0 and lo < 1.0: return clampf(s, maxf(lo, FLOOR), 1.0)
+	return clampf(s, FLOOR, 1.0)

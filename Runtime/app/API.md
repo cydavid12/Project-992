@@ -22,7 +22,8 @@ Benchmark: `tools/play.sh 480x312 -- --bench=5 --out=/abs/folder --sections=batt
 ## Put everything together (milestone M1)
 `Runtime/worldgen/build.sh miami first`, `Runtime/director/build_all.sh miami-core miami`, `Runtime/streets/prepare.sh bptc 2048`, then `tools/plug_in.sh` (`--status` lists what is missing).
 Street surfaces new or changed: run the world build with `P992_MATS=1`. `--at=x,z` starts at a point, `--warm=seconds` lets drive and traffic run that long before the first picture, `--weather=clear|overcast|fog|rain|snow` fixes the weather, `--no-ocean` and `--no-traffic` leave a part out.
-The packed world needs a drawing Godot, not `--headless` (texture arrays would be saved empty). One picture takes 1 to 2 minutes and up to 8.5 GB here: run one at a time.
+The packed world needs a drawing Godot, not `--headless` (texture arrays would be saved empty). Here a picture of the full city needs 11 GB or more: run one at a time, with swap (`fallocate -l 24G /swap992; chmod 600 /swap992; mkswap /swap992; swapon /swap992`).
+That is the software driver, not the app: the same scene takes 1.1 GB without a renderer, plus the graphics data that the shot line prints (city alone 1.2 GB).
 `Runtime/light` replaces the former sky of the app; the project uses physical light units (lux, nits).
 
 ## Coordinates

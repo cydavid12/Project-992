@@ -76,8 +76,15 @@ def main():
             o = K.houses[k]
             if o.id < h.id and not (o.z_min or h.z_min):
                 i = h.poly.intersection(o.poly).area
-                if i > .5:
+                if i > .5 and i < .95 * min(h.area, o.area, h.poly.area, o.poly.area):      # a tower wholly inside a lower house stands on its podium
                     fault("houses overlap", h.c.round().tolist(), f"{h.id} and {o.id}: {i:.1f} m2")
+    # ---- steep roads: a wrong terrain source shows here first
+    for l in G.links:
+        if l.kind not in ("service", "residential") and not l.bridge and l.length > 60 and area.contains(Point(l.at(l.length / 2))):
+            z = G.H(l.at(np.arange(0, l.length, 20.0)))
+            g = np.abs(np.diff(z)) / 20
+            if g.max() > G.D.get("max_grade", .08):
+                fault("steep road", l.at(20.0 * int(g.argmax())).round().tolist(), f"{l.name or l.id}: {100 * g.max():.0f} %")
     # ---- roads that stop
     ends = {}
     for l in G.links:
