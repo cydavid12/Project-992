@@ -189,6 +189,15 @@ def occlusion(p, area, nrm):
         w = .35 + d[2]; tot += w * np.exp(-.42 * t); ws += w
     return tot / ws
 
+def sides(p, uv, idx):
+    """Per vertex: direction in which UV.x grows and half the blade's width, so the shader can keep far blades one pixel wide. int8 x 4: unit direction, sqrt(half width / .25 m)."""
+    d, k = np.zeros((len(p), 3)), np.zeros(len(p)); T_ = idx.reshape(-1, 3)
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        i, j = T_[:, a], T_[:, b]; du = uv[j, 0] - uv[i, 0]; f = (abs(uv[i, 1] - uv[j, 1]) < 1e-4) & (abs(du) > .2); i, j = i[f], j[f]; h = (p[j] - p[i]) / du[f][:, None] / 2; o = T_[f, 3 - a - b]
+        for q in (i, j): np.add.at(d, q, h); np.add.at(k, q, 1)
+        e = k[o] == 0; np.add.at(d, o[e], h[e] * 1e-6)          # a tip has the direction of its blade and no width
+    d[k > 0] /= k[k > 0, None]; n = np.linalg.norm(d, axis=1); w = np.where(k > 0, n, 0); return np.round(np.c_[d / np.maximum(n, 1e-12)[:, None], np.sqrt(np.clip(w / .25, 0, 1))] * 127).astype(np.int8)
+
 def export(job):
     name, var, lod = job; A = BUILD[name](name, var, lod).arrays(); v = A["v"]; fi = np.repeat(np.arange(len(A["sizes"])), A["sizes"]); st = np.r_[0, np.cumsum(A["sizes"])[:-1]]
     tri, tm = [], []; k0 = st; quad = A["sizes"] == 4; lp = np.arange(len(A["loops"]))
@@ -207,7 +216,7 @@ def export(job):
         if not len(tt): continue
         cr = tt.ravel(); key = np.stack([L_[cr], *np.round(A["uv"][cr] * 4096).astype(int).T], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); c = cr[first]; vi = L_[c]; idx = inv.reshape(-1, 3)[:, ::-1]
         col = np.stack([A["tone"][vi], ao[vi], np.clip(A["wind"][vi, 2] / .2, 0, 1), np.full(len(vi), 1. if nm.startswith("twig") else 0.)], 1); uv = A["uv"][c]; uv = np.stack([uv[:, 0], uv[:, 1] if nm.startswith("twig") else uv[:, 1]], 1)
-        arr = [perm(v[vi]), perm(vn[vi]), uv.astype("<f4"), np.stack([A["wind"][vi, 0], A["wind"][vi, 1]], 1).astype("<f4"), col.astype("<f4"), idx.ravel().astype("<i4")]; blob += b"".join(a.tobytes() for a in arr); parts.append(dict(mat=nm, nv=len(vi), ni=idx.size))
+        arr = [perm(v[vi]), perm(vn[vi]), uv.astype("<f4"), np.stack([A["wind"][vi, 0], A["wind"][vi, 1]], 1).astype("<f4"), col.astype("<f4"), idx.ravel().astype("<i4")]; side = nm.startswith("leaf.") and nm != "leaf.opuntia"; arr += [sides(arr[0], uv, idx)] if side else []; blob += b"".join(a.tobytes() for a in arr); parts.append(dict(mat=nm, nv=len(vi), ni=idx.size, side=side))
     H = json.dumps(dict(name=name, var=var, lod=lod, parts=parts, lo=perm(v.min(0)[None])[0].tolist(), hi=perm(v.max(0)[None])[0].tolist())).encode(); H += b" " * (-len(H) % 4)
     open(f"{OUT}/{name}_{var}_{lod}.bin", "wb").write(np.array([len(H)], "<i4").tobytes() + H + blob); return name, var, lod, int(len(t)), v.max(0).round(1).tolist(), round(float(ao[twig].mean() if twig.any() else ao.mean()), 2)
 

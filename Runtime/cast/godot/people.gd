@@ -51,11 +51,23 @@ func step(delta: float, ctx: Dictionary) -> void:
 	_last = car
 	if _ask <= 0.0 or _fresh: _ask = 0.5; _fill(car, ctx.fwd, ctx, _fresh); _fresh = false
 	var eye: Vector3 = ctx.eye; var wet: bool = ctx.rain > 0.12
+	if not _out.is_empty():
+		if Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 200.0: _out = []
+		for w: Dictionary in walkers: if _blocked(w.p + (Vector3(_p[_from[w.walk] + 1].x - _p[_from[w.walk]].x, 0, _p[_from[w.walk] + 1].z - _p[_from[w.walk]].z)).normalized() * w.dir * 2.0): w.dir = -w.dir      # they turn round before it
 	for w: Dictionary in walkers: _walk(w, delta, o, eye, wet)
 	for s: Dictionary in still:
 		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella")
 	_crossings(ctx.get("crossings", []), o, eye, wet)
 	crowd.flush()
+
+## Nobody stands or walks where a crash is about to play: on that side of the way, r metres along it, until we have passed.
+var _out: Array = []
+func keep_out(p: Vector3, r: float, d: Vector3, side: float) -> void:
+	_out = [p, r, d, signf(side)]; walkers = walkers.filter(func(w: Dictionary) -> bool: return not _blocked(w.p)); still = still.filter(func(s: Dictionary) -> bool: return not _blocked(s.p))
+func _blocked(p: Vector3) -> bool:
+	if _out.is_empty(): return false
+	var v := p - (_out[0] as Vector3); var d: Vector3 = _out[2]; var across: float = (v.x * -d.z + v.z * d.x) * _out[3]
+	return absf(v.x * d.x + v.z * d.z) < _out[1] and across > -2.5 and across < 9.0
 
 func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> void:
 	var keep := func(p: Vector3) -> bool:
@@ -78,7 +90,7 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 				if held.has(i): continue
 				var p := _spot_p[i]; var d := Vector2(p.x - car.x, p.z - car.z); var u := _spot_a[i * 3 + 2]; var shop := _spot_a[i * 3 + 1]; var far := d.length()
 				if u > (0.17 if shop > 0.0 else 0.035) * busy or far > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and far < NEAR - 22.0: continue
-				_group(i, p, _spot_a[i * 3], fposmod(u * 7919.0, 1.0))
+				if not _blocked(p): _group(i, p, _spot_a[i * 3], fposmod(u * 7919.0, 1.0))
 	for i in _seat_p.size():
 		var p := _seat_p[i]; var d := Vector2(p.x - car.x, p.z - car.z)
 		if held.has(-1 - i) or d.length() > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and d.length() < NEAR - 22.0 or ctx.rain > 0.12: continue
@@ -97,7 +109,8 @@ func _spawn(walk: int, s: float) -> void:
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = float(clips[c].speed) * _r.randf_range(0.92, 1.08)
 		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.66, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}
-		_where(w); walkers.append(w)
+		_where(w)
+		if not _blocked(w.p): walkers.append(w)
 
 func _where(w: Dictionary) -> Vector3:
 	var f: float = w.s * 0.5; var last: int = _len[w.walk] - 1; var i := clampi(int(f), 0, last - 1); var a := _p[_from[w.walk] + i]; var b := _p[_from[w.walk] + i + 1]; var d: Vector3 = (b - a) * float(w.dir); var h := Vector3(d.x, 0.0, d.z).normalized()
