@@ -12,14 +12,14 @@ THREADS = int(os.environ.get("P992_TERRAIN_THREADS", min(4, os.cpu_count() or 1)
 # cut: strength of new side valleys. gully: relief of ribs and couloirs per metre of their width. crag: metres of broken rock. beds: (thickness, share, dip).
 # steep: general slope of the walls (rise/run). table: height quantile above which summits are planed flat. layer: how plainly thin beds show.
 # rock: slope (rise/run) where bare rock starts and is complete. hold: slope that still holds snow. veg: (upper limit m, band m, density). fan: talus at the foot of walls.
-_R = dict(cut=.30, gully=.17, crag=25., bend=.55, beds=((74, .55, .10), (24, .45, .10)), rock=(.72, 1.02), hold=1.18, veg=(900, 350, .7), fan=.7, dust=.42, tone=.22, wls=(190, 96, 48, 26), steep=1.12, table=None, layer=.8)
+_R = dict(cut=.30, gully=.17, crag=25., bend=.55, beds=((74, .55, .10), (24, .45, .10)), rock=(.72, 1.02), hold=1.28, veg=(900, 350, .7), fan=.7, dust=.58, tone=.22, wls=(190, 96, 48, 26, 13), steep=1.12, table=None, layer=.8, horn=22.)
 REGIONS = {
     "alpine": dict(_R),
-    "norway": dict(_R, gully=.19, crag=30., beds=((150, .55, .05), (46, .30, .16)), rock=(.66, .95), hold=1.20, veg=(330, 200, .7), tone=.12, steep=1.22, layer=.15),
+    "norway": dict(_R, gully=.19, crag=30., beds=((150, .55, .05), (46, .30, .16)), rock=(.66, .95), hold=1.30, veg=(330, 200, .7), tone=.12, steep=1.22, layer=.15),
     "granite": dict(_R, gully=.13, crag=28., beds=((230, .6, .03),), rock=(.7, 1.05), hold=.85, veg=(1500, 500, .8), tone=.10, steep=1.5, layer=.1),
-    "iceland": dict(_R, cut=.26, gully=.15, crag=10., bend=.12, beds=((58, 1.1, .02), (19, .75, .02)), rock=(.60, .85), hold=.85, veg=(420, 260, .95), fan=1., dust=.15, tone=.34, steep=.95, table=.8, layer=1.),
-    "limestone": dict(_R, cut=.24, gully=.14, crag=18., bend=.3, beds=((62, .85, .06), (19, .6, .06)), rock=(.70, .98), hold=.8, veg=(1150, 400, 1.15), tone=.20, steep=1.15, layer=.7),
-    "desert": dict(_R, cut=.42, gully=.24, crag=11., bend=.35, beds=((38, .55, .22), (13, .4, .22)), rock=(.38, .75), hold=.7, veg=(0, 1, 0.), fan=.8, tone=.38, steep=.78, layer=1.),
+    "iceland": dict(_R, cut=.26, gully=.15, crag=17., bend=.12, beds=((58, 1.1, .02), (19, .75, .02)), rock=(.60, .85), hold=.85, veg=(420, 260, .95), fan=1., dust=.15, tone=.34, steep=.95, table=.8, layer=1., horn=6.),
+    "limestone": dict(_R, cut=.24, gully=.14, crag=18., bend=.3, beds=((62, .85, .06), (19, .6, .06)), rock=(.70, .98), hold=.8, veg=(1150, 400, 1.5), tone=.20, steep=1.15, layer=.7),
+    "desert": dict(_R, cut=.42, gully=.24, crag=11., bend=.35, beds=((38, .55, .22), (13, .4, .22)), rock=(.38, .75), hold=.7, veg=(0, 1, 0.), fan=.8, tone=.38, steep=.78, layer=1., horn=10.),
 }
 REGION_OF = {"alpine": "alpine", "norway": "norway", "iceland": "iceland", "lava": "iceland", "limestone": "limestone", "desert": "desert", "snow": "alpine",
              "tropical": "limestone", "floating": "limestone", "urban": "alpine"}
@@ -115,13 +115,13 @@ def side_valleys(z, c, sea, trunk, k, steps, seed):
     return z
 
 
-def ribs(z, c, wls, amp, mask, seed):
+def ribs(z, c, wls, amp, mask, seed, steep=1.1):
     """Ribs and couloirs that run down the fall line and branch from one octave to the next; sharp crests, sharper with every octave."""
     ny, nx = z.shape; patch = noise_tile(1024, 420 / c, seed + 90, 1.4)
     for o, wl in enumerate(wls):
         if wl < 3.2 * c:
             break
-        gx, gy = slopes(low(z, max(2, int(wl / 5 / c))), c); s = np.hypot(gx, gy) + F(1e-6); act = np.minimum(s, 1.5) * sst(.18, .55, s) * mask; sx, sy = -gy / s, gx / s
+        gx, gy = slopes(low(z, max(2, int(wl / 5 / c))), c); s = np.hypot(gx, gy) + F(1e-6); act = np.minimum(s, 1.5) * sst(.26 * steep, .74 * steep, s) * mask; sx, sy = -gy / s, gx / s
         S = wl * 1.3 / c; m = int(max(ny, nx) / S) + 4; R = np.random.default_rng(seed + o).random((2, m, m)).astype(F) * F(.7) + F(.15); A = np.random.default_rng(seed + 50 + o).random((m, m)).astype(F) * F(.7) + F(.65)
         uy, ux = ((np.arange(n) / S + 1).astype(F) for n in (ny, nx)); jy, jx = uy.astype(int), ux.astype(int); wy, wx = uy - jy, ux - jx
 
@@ -134,7 +134,7 @@ def ribs(z, c, wls, amp, mask, seed):
                     e = np.ix_(jy[b] + j, jx + i); px = wx[None] - i - R[0][e]; py = wy[b][:, None] - j - R[1][e]
                     g = np.maximum(0, 1 - (px * px + py * py) * F(1 / 1.35)) ** 3; ph = F(TAU * 1.3) * (px * SX + py * SY); C += g * np.cos(ph); Q += g * np.sin(ph); W += g; H += g * A[e]
             C /= W; Q /= W; M = np.sqrt(C * C + Q * Q) + F(1e-6); tri = 1 - F(2 / np.pi) * np.abs(np.arctan2(Q, C))
-            z[b] += F(amp * wl * (1., .85, .62, .45)[min(o, 3)]) * act[b] * var[b] * (H / W) * np.minimum(M * F(1.5), 1) * (F(.6) * tri + F(.4) * C / M)
+            z[b] += F(amp * wl * (1., .85, .62, .45, .4)[min(o, 4)]) * act[b] * var[b] * (H / W) * np.minimum(M * F(1.5), 1) * (F(.6) * tri + F(.4) * C / M)
         var = (F(.72) + F(.42) * spread(patch, z.shape, (137 * o, 389 * o))).clip(.12, 1.5)
         with ThreadPoolExecutor(THREADS) as pool_:
             list(pool_.map(work, range(0, ny, 128)))
@@ -157,22 +157,24 @@ def refine(field, region="alpine", seed=0, texels=4096, sea=None):
         z = z[::f, ::f]; c *= f
     if p["table"]:
         top = np.quantile(z[z > max(sea, z.min()) + 60], p["table"]); top = top + 60 * noise_tile(1024, 3000 / c, seed + 8)[:z.shape[0], :z.shape[1]]; z = np.where(z > top, top + .32 * (z - top), z)
-    cap = p["steep"] * (1 + .25 * np.tanh(spread(noise_tile(1024, 1400 / c, seed + 9), z.shape))); z = relax(z, c, cap, 70)[0]       # rock falls until the walls stand at their general slope
+    cap = p["steep"] * (1 + .25 * np.tanh(spread(noise_tile(1024, 1400 / c, seed + 9), z.shape))); z = relax(z, c, cap, 70)[0]; z = np.minimum(z, soft(z, 4) + F(p["horn"]))       # rock falls until the walls stand at their general slope
     z = side_valleys(z, c, sea, 2.5e6, p["cut"], 3, seed)
     for _ in range(3):                                             # single-cell notches of the flow tree
         z = z * .7 + soft(z.astype(F)) * .3
     # talus: concave feet of walls fill up to an even, gentler fan
     z = z.astype(F); wide = soft(z, 14); gx, gy = slopes(wide, c); s = np.hypot(gx, gy); fan = sst(.02, .16, (wide - z) / c) * sst(.22, .45, s) * sst(1.15, .75, s) * F(p["fan"]); z = z + fan * F(.75) * np.maximum(wide - z, 0)
     c2 = ext / texels; sh = tuple(int(round(k / c2)) + 1 for k in field.size)[::-1]; Z = upsample(z, sh).astype(F); fan = upsample(fan, sh).astype(F).clip(0, 1); land = sst(sea - 2, sea + 25, Z)
-    T1 = noise_tile(1024, 300 / c2, seed + 1); T2 = noise_tile(1024, 60 / c2, seed + 2); warp = spread(T1, sh); fine = spread(T2, sh, (311, 97))
+    nt = 2048 if c2 < 4 else 1024; T1 = noise_tile(nt, 300 / c2, seed + 1); T2 = noise_tile(nt, 60 / c2, seed + 2); warp = spread(T1, sh); fine = spread(T2, sh, (311, 97))
     Z += F(9) * warp * land * (1 - fan)
-    Z = ribs(Z, c2, p["wls"], p["gully"], land * (1 - F(.75) * fan) * (1 + F(.22) * spread(T1, sh, (500, 211))).clip(.3, 1.7), seed + 10)
+    Z = ribs(Z, c2, p["wls"], p["gully"], land * (1 - F(.75) * fan) * (1 + F(.22) * spread(T1, sh, (500, 211))).clip(.3, 1.7), seed + 10, p["steep"])
     tone = np.full(sh, .5, F); gx, gy = slopes(low(Z, 6), c2); s = np.hypot(gx, gy)
     for n, (sp, share, dip) in enumerate(p["beds"]):
         w = sst(.38, .7, s) * land * (1 - fan) * (F(.75) + F(.25) * spread(T1, sh, (130 + 400 * n, 640)).clip(-1.5, 1)); Z, t = beds(Z, c2, sp, share, dip, w, spread(T1, sh, (700, 77 * n)) * F(.6) + fine * F(.12), seed + 20 + n, p["bend"]); tone += (t - F(.5)) * F(.75 if n == 0 else .45)
-    gx, gy = slopes(soft(Z, 3), c2); s = np.hypot(gx, gy); rough = sst(.55, 1.05, s) * land * (1 - fan)
-    for n, wl in enumerate((170, 84, 42, 24)):
-        k = max(2, int(1024 * c2 / wl)); Z += rough * F(p["crag"] * (1.9, 1., .6, .33)[n]) * spread(facet_tile(1024, k, seed + 30 + n), sh, (171 * n, 455 * n))
+    gx, gy = slopes(soft(Z, 3), c2); s = np.hypot(gx, gy); rough = sst(.58 * p["steep"], .98 * p["steep"], s) * land * (1 - fan)
+    for n, wl in enumerate((170, 84, 42, 24, 12)):
+        if wl < 3.2 * c2:
+            continue
+        k = max(2, int(1024 * c2 / wl)); Z += rough * F(p["crag"] * (1.9, 1., .6, .33, .17)[n]) * spread(facet_tile(1024, k, seed + 30 + n), sh, (171 * n, 455 * n))
     return Z, c2, fan, tone, fine, warp
 
 
@@ -183,11 +185,11 @@ def cover(Z, c, fan, tone, fine, warp, region, snow=None, sea=None):
     Zs = soft(Z, 1); gx, gy = slopes(Zs, c); s1 = np.hypot(gx, gy); wide = low(Z, 5); hx, hy = slopes(wide, c); s2 = np.hypot(hx, hy); hollow = ((wide - Zs) / F(6.)).clip(-1.2, 1.2); big = ((low(Z, 20) - Z) / F(35.)).clip(-1, 1)
     s = F(.6) * s1 + F(.4) * s2; sl = F(.85) * s1 + F(.15) * s2; rock = sst(p["rock"][0], p["rock"][1], s + F(.10) * fine - F(.12) * hollow + F(.05) * warp) * (1 - F(.8) * fan)
     lim, band, dens = p["veg"]; veg = F(dens) * sst(lim + band * .5, lim - band * .5, Z + F(.28 * band) * (warp - fine) - F(.4 * band) * big) * sst(1.0, .62, sl + F(.08) * fine) * (F(.62) + F(.38) * sst(-1.1, .5, warp + F(.6) * fine + F(.8) * big)) * (1 - F(.55) * fan) * sst(sea + 1, sea + 9, Z)
-    sn = np.zeros(Z.shape, F)
+    sn = np.zeros(Z.shape, F); sn_s = F(.5) * s1 + F(.5) * s2; field_ = low(noise_tile(1024, 900 / c, 77)[np.ix_(np.arange(Z.shape[0]) % 1024, np.arange(Z.shape[1]) % 1024)], 4).clip(-1.6, 1.6)          # whole faces swept bare or plastered
     if snow:
         a = snow["a"]; wind = (hx * F(np.cos(a)) + hy * F(np.sin(a))).clip(-1.2, 1.2)                # > 0: the slope faces the wind
         have = sst(-.5, .5, (Z - F(snow["line"])) / F(snow["band"]) + F(.35) * warp + F(.3) * hollow + F(.2) * fine)
-        keep = F(p["hold"]) + F(.42) * hollow + F(.22) * big - F(.20) * wind + F(.07) * fine + F(.05) * warp; sn = have * (F(1 - p["dust"]) * sst(.12, -.12, sl - keep) + F(p["dust"]) * sst(.75, -.1, sl - keep + F(.16) * fine)) * sst(sea + .5, sea + 4, Z)
+        keep = F(p["hold"] + .40 * smooth(.2, 1., snow["depth"])) + F(.34) * hollow + F(.26) * big - F(.20) * wind + F(.07) * fine + F(.05) * warp + F(.20) * field_; sn = have * (F(1 - p["dust"]) * sst(.12, -.12, sn_s - keep) + F(p["dust"]) * sst(.75, -.1, sn_s - keep + F(.16) * fine)) * sst(sea + .5, sea + 4, Z)
         g = sst(.5, .95, sn) * F(.85); Z = Z * (1 - g) + soft(Z, 5) * g + sn * F(min(snow["depth"], 2.)) * (1 + F(.35) * fine)
     Z = Z.astype(F); A = (tone + F(.11) * warp + F(.09) * fine + F(-.22) * hollow).clip(0, 1)
     return Z, np.stack([(q.clip(0, 1) * 255 + .5).astype(np.uint8) for q in (rock, sn, veg, A)], -1)
@@ -204,16 +206,19 @@ def write_png(path, a):
     os.replace(tmp, path)
 
 
+FACES = 520000                                                      # mesh budget: keeps the ring near 400 MB in a render
 SPAN = 5.0                                                          # stored slope range, +- rise/run
 
 
 class Far:
     """Baked far land: verts, faces, map file paths and the ground rectangle they cover."""
     def __init__(self, verts, faces, maps, rect, style, region):
-        self.verts, self.faces, self.maps, self.rect, self.style, self.region = verts, faces, maps, rect, style, region
+        self.verts, self.faces, self.maps, self.rect, self.style, self.region = verts, faces, maps, rect, style, region; self._z = None
 
     def height(self, x, y):
-        z = np.load(self.maps["z"], mmap_mode="r"); x0, y0, c = self.rect[:3]
+        if self._z is None:
+            self._z = np.load(self.maps["z"], mmap_mode="r")
+        z = self._z; x0, y0, c = self.rect[:3]
         return _bilin(z, (np.asarray(y, float) - y0) / c, (np.asarray(x, float) - x0) / c)
 
 
@@ -251,9 +256,16 @@ def bake(field, style="alpine", region=None, seed=0, snow=None, sea=None, eyes=N
         gx, gy = slopes(Z, c); enc = lambda g: ((g / F(2 * SPAN) + F(.5)).clip(0, 1) * 65535 + F(.5)).astype(np.uint16)
         write_png(maps["gx"], enc(gx)); write_png(maps["gy"], enc(gy)); write_png(maps["m"], M); np.save(maps["z"], Z); V = np.zeros((0, 3), F); A = [np.zeros((0, 4), int), np.zeros((0, 3), int)]
         if mesh:
-            eyes = np.asarray(eyes if eyes is not None else [[x0 + nx * c / 2, y0 + ny * c / 2, float(_bilin(Z, np.array([ny / 2.]), np.array([nx / 2.]))[0]) + 3]], float); hole = inside or (lambda x, y: np.full(np.shape(x), 1e6)); tg = view_target(Z, c, x0, y0, eyes, 900. if inside else 200.); root = 128.
+            eyes = np.asarray(eyes if eyes is not None else [[x0 + nx * c / 2, y0 + ny * c / 2, float(_bilin(Z, np.array([ny / 2.]), np.array([nx / 2.]))[0]) + 3]], float); hole = inside or (lambda x, y: np.full(np.shape(x), 1e6)); tgs = lambda k: view_target(Z, c, x0, y0, eyes, 900. if inside else 200., .0034 * k, .0016 * min(k, 1.5), 10. * k); root = 128.
             fl = -1e9 if floor is None else floor; Zt = pool(Z, 16, "max"); up = lambda x, y, r: Zt[((y - y0) / (16 * c)).astype(int).clip(0, Zt.shape[0] - 1), ((x - x0) / (16 * c)).astype(int).clip(0, Zt.shape[1] - 1)] > fl
-            u, v, size, A = adaptive_grid(Frame(), x0, y0, root, int((nx - 1) * c // root), int((ny - 1) * c // root), lambda x, y, r: np.where(hole(x, y) > -300 - r, tg(x, y, r), root), 5, keep=lambda x, y, r: (hole(x, y) > -300 - r) & up(x, y, r))
+            k = 1.0
+            for _ in range(3):                                      # keep to the face budget: coarser visible slopes first, skylines last
+                tg = tgs(k)
+                u, v, size, A = adaptive_grid(Frame(), x0, y0, root, int((nx - 1) * c // root), int((ny - 1) * c // root), lambda x, y, r: np.where(hole(x, y) > -300 - r, tg(x, y, r), root), 5, keep=lambda x, y, r: (hole(x, y) > -300 - r) & up(x, y, r))
+                n = sum(map(len, A))
+                if n < 1.1 * FACES:
+                    break
+                k *= 1.04 * (n / FACES) ** .6
             z = np.zeros(len(u)); lv = np.clip(np.round(np.log2(np.maximum(size / c, 1)) - .3), 0, 5).astype(int); q = Z
             for l in range(6):                                      # each vertex takes the mean of the ground it stands for
                 k = lv == l; z[k] = _bilin(q, (v[k] - y0) / (c * 2 ** l) - .5 * (1 - .5 ** l), (u[k] - x0) / (c * 2 ** l) - .5 * (1 - .5 ** l)); q = pool(q, 2)
@@ -300,7 +312,7 @@ def shade(nt, far, origin=(0, 0, 0)):
     vg = nt.col(nt.ramp(nt.add(nt.mul(n2, .6), nt.mul(n1, .4)), .38, .62), tuple(k * .62 for k in g), (mo[0] * 1.2, mo[1] * .95, mo[2] * 1.1)); vf = e(veg, .9); col = nt.col(vf, col, nt.scale(vg, nt.ramp(n1, .32, .68, .62, 1.25)))
     sf = e(snow, .75); sw = nt.v("MULTIPLY", tuple(alb["snow"]), nt.col(n2, (.93, .95, .98), (1.03, 1.02, 1.0))); col = nt.col(sf, col, sw)
     # finer than the maps: joints and beds on rock, wind crust and slides on snow
-    hr = nt.add(nt.add(nt.mul(nt.sub(n1, .5), 4.0), nt.add(nt.mul(I[0][0], 11.0), nt.mul(I[1][0], 34.0))), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.mul(nt.sub(n1, .5), 1.1), nt.mul(fall, .7)); rf = nt.mul(e(rock, .8), .75)
+    hr = nt.add(nt.add(nt.mul(nt.sub(n1, .5), 4.0), nt.add(nt.mul(I[0][0], 11.0), nt.mul(I[1][0], 34.0))), nt.add(nt.mul(lay, 2.4 * layer), nt.mul(fall, 2.2))); hs = nt.add(nt.add(nt.mul(nt.sub(n1, .5), 1.6), nt.mul(fall, .9)), nt.mul(I[1][0], 7.0)); rf = nt.mul(e(rock, .8), .75)
     H = nt.lerp(sf, nt.mul(hr, nt.add(rf, .25)), hs); B = nt("ShaderNodeBump", 0, None, Strength=nt.mul(near, .9), Distance=1.0, Height=H, Normal=N)
     return col, nt.lerp(sf, nt.lerp(vf, .88, .95), .62), B
 
@@ -317,3 +329,21 @@ def material(far, origin=(0, 0, 0)):
 def build(collection, name, field, style="alpine", origin=(0, 0, 0), **k):
     """One standing object of far mountains around the eyes. For places whose far land does not ride with the car."""
     f = bake(field, style, **k); return MeshData(f.verts, f.faces).build(collection, name, material(f, origin), origin)
+
+
+def add_haze(materials, visibility=30000., color=(.55, .66, .80), strength=1.0, height=1500.):
+    """Distance haze for the far land, once only. When World/sky_blender has set up the scene's air, that haze is used and the other arguments are ignored;
+    otherwise surfaces fade into `color` (scene-linear, times strength). Call it after the sky. A world with fog volume needs neither: pass nothing here."""
+    import bpy, math, terrain_mat as TM
+    if bpy.data.node_groups.get("P992_Sky_Haze"):
+        import sky_blender
+        return sky_blender.apply_haze(materials)                      # skips materials that already have it
+    n = 0
+    for m in materials:
+        t = m.node_tree; out = t.get_output_node("ALL"); lk = out.inputs["Surface"].links
+        if m.get("P992_far_haze") or not lk:
+            continue
+        nt = TM.NT(t); src = lk[0].from_socket; zz = nt("ShaderNodeSeparateXYZ", 2, None, _0=nt("ShaderNodeNewGeometry", 0)); thin = nt.m("EXPONENT", nt.mul(nt.m("MAXIMUM", zz, 0.), -.5 / height))
+        f = nt.sub(1.0, nt.m("EXPONENT", nt.mul(nt.mul(nt("ShaderNodeCameraData", 2), thin), -math.log(50) / visibility))); f = nt.mul(f, nt("ShaderNodeLightPath", "Is Camera Ray"))
+        t.links.new(nt("ShaderNodeMixShader", 0, None, _0=f, _1=src, _2=nt("ShaderNodeEmission", 0, None, Color=tuple(color), Strength=strength)), out.inputs["Surface"]); m["P992_far_haze"] = True; n += 1
+    return n

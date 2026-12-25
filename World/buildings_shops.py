@@ -14,7 +14,7 @@ from buildings_parts import _bv, _leaves, part
 TRADES = {
     "deli": (0, ["DELI", "MARLOW DELI", "THE GOOD PICKLE", "TWO BROTHERS DELI"]), "grocer": (0, ["GROCERY", "CORNER MARKET", "GREENLEAF PRODUCE", "FRUIT & VEG"]),
     "wine": (1, ["WINE & SPIRITS", "THE CELLAR", "VINTNER"]), "bakery": (4, ["BAKERY", "MORNING LOAF", "PATISSERIE", "BREAD & SALT"]),
-    "books": (2, ["BOOKS", "KESTREL BOOKS", "SECOND STORY BOOKS", "USED & RARE"]), "florist": (0, ["FLOWERS", "WILD FERN", "THE STEM"]),
+    "books": (2, ["BOOKS", "KESTREL BOOKS", "QUILL AND LANTERN BOOKS", "USED & RARE"]), "florist": (0, ["FLOWERS", "WILD FERN", "THE STEM"]),
     "fashion": (3, ["ATELIER", "HALCYON", "OUTFITTERS", "VINTAGE"]), "tailor": (3, ["TAILOR", "ALTERATIONS", "BESPOKE"]),
     "shoes": (7, ["SHOE REPAIR", "COBBLER", "BOOTMAKER"]), "hardware": (6, ["HARDWARE", "KEYS & LOCKS", "PAINT & TOOLS"]),
     "records": (5, ["RECORDS", "SLOW GROOVE", "WAX & WIRE"]), "cafe": (1, ["CORNER CAFE", "COFFEE", "ESPRESSO", "THE BLUE CUP"]),

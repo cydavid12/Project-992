@@ -48,3 +48,18 @@ sky_blender.apply_haze now takes surfaces without light of their own out of Cycl
 ## Living-world details and camera look on main since 00:30 UTC 25 December
 World/ambient*.py (39 effects: cloud shadows, drifting snow and sand, leaves, litter, steam, pigeons, flags, washing, window lights that change, blue light on facades, road wear) and Effects/camera_look.py. Add `ambient_places.dress(s, slug, clip, track_dir)` after building; sets exist for swiss-alps and dubai, so write a small set for your place in your own folder: 4 to 8 effects that belong there, subtle, viewed in place. Use the shared camera look so that all ten places feel shot with one camera; do not add your own grain (the pipeline adds it after interpolation).
 - Tunnels: a straight link can leave its hill and run through open ground or be blocked by rock, which looks like an ordinary dark tunnel. Render a few frames between mouth and join in both clips and check that tail light and lamps stay visible.
+- Heroes and creatures second pass on main since 00:40 UTC 25 December (World/HEROES_API.md has staging distances): acrobat, cape partner, watcher, hologram fish, colossus, dragon-like creature, giant glider, stone giant, falcon. Haze the event materials named there; transparent_max_bounces >= 32.
+- Far mountains rebuilt on main since 00:50 UTC 25 December (World/TERRAIN_API.md section 5): `far_ring(...)` now erodes real ridges, gullies, beds and snow (Norway and Iceland looks are best). For a fixed Terrain it is opt in: `land.far_detail = True`. First bake 1 to 2 minutes and 2 to 2.4 GB, then cached. Compare with your present look before switching; `terrain_far.build` makes standing peaks above a cloud sea.
+- Headlamps: every place uses head=1.0 at night and in tunnels, so that the shared dark tunnel sections match (Nocturne's first version used 0.3).
+
+## FIRST PRIORITY since 00:50 UTC 25 December: REAL LIFE (user: "you're not done until they look like real life")
+Events, extra stores and extra features wait. Work only on what makes your place look computer-made, worst first, until a stranger would take a crop for a photograph.
+1. Look at your own hero at full size, in crops: near road, car, roadside, middle distance, far distance, sky. For each, name what gives it away and fix the worst. Compare with real photographs (Poly Haven panoramas are real photographs), not with your last version.
+2. Usual suspects: flat grey road; even light without bounce and contact shadow; everything clean, new, straight and equally spaced; repeated plants, windows and people; soft smeared texture from too few samples or a strong denoiser; plain walls; flat lit windows; missing small clutter; wrong scale; over-strong blur.
+3. Render your check crops at final sampling and 2560 px scale (use a border render), not small previews.
+4. The car, the road surface and the camera look are being fixed centrally right now: merge main when they land; do not redo them.
+5. In REPORT.md list the giveaways that remain. Never call a place finished because it looks good; say what still looks fake.
+
+## Shared fixes, round 2, on main since 01:20 UTC 25 December (remove your workarounds)
+- Link lamps exist for every lap (do not repeat them yourself: they would double); `build_link(match=loop_surf)` and per-frame `reveal()` keep a distant mouth the same in loop and link; `OUTSIDE` light of norway, new-york, iceland, dubai corrected.
+- CarWeather works on a turned car; snow stays off the exhaust tips. Wet lane paint is no longer a mirror. Open coats no longer show black patches (8 of 52 cases remain). Cedars are dense; Elysium's full_cedars can go.

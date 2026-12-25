@@ -141,7 +141,7 @@ def _aurora(t, d, phase, st, gain, az0):
         im.append(_split(t, _image(t, path, _xyz(t, u0 + slow * sway + quick * sway * .22, v, 0.0)).outputs["Color"]))
     (near, _, red), (_, far, _) = im
     surge = _noise(t, *at(83.1, .22), 2.6, 2.0).step(.30, .66) * .8 + .3
-    rays = _noise(t, *at(29.7, .02), 38.0, 3.0, .6).step(.25, .75) * .55 + .72
+    rays = _noise(t, *at(29.7, .02), 38.0, 3.0, .6).step(.15, .85) * .30 + .85
     g = (near + far) * surge * rays * z.step(.0, .05) * (.62 * gain)
     crown = red * surge * rays * z.step(.0, .05) * (.62 * gain)
     return _xyz(t, g * .13 + crown * .42, g + crown * .10, g * .36 + crown * .36)
