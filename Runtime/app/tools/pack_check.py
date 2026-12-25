@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """What the Mac package may contain. Miami only, and only when the road graph and the city belong together.
 A home-directory path or a symlink is refused: the zip must not carry this machine.
-Usage: pack_check.py plan SRC DEST | scan ROOT | sizes ROOT | selftest
+Usage: pack_check.py plan SRC DEST [--local] | pck FILE [--strict] | scan ROOT | sizes ROOT | selftest
+--local: an app that stays on this Mac. Paths and links are only noted then (links are copied as files). --strict: for a zip that leaves it.
 """
 import hashlib, json, os, shutil, struct, sys
 NEEDLES = (b"/Users/", b"/home/", b"/root/", b"PRIVATE KEY", b"BEGIN OPENSSH PRIVATE")
-SKIP_SUFFIX = (".pck", ".dylib", ".so")  # the engine binary, not our data; it can contain path strings of its own
+SKIP_SUFFIX = (".pck", ".metallib", ".dylib", ".so")  # the engine binary, not our data; it can contain path strings of its own
 SKIP_NAME = {"Project 992"}
 
 
@@ -41,10 +42,10 @@ def _links(root):
     return bad
 
 
-def check_miami(d):
+def check_miami(d, local=False):
     """Errors (must stop) and warnings (cannot be checked)."""
     err, warn = [], []
-    if _links(d): err.append("miami contains a symlink")
+    if _links(d): (warn if local else err).append("miami contains a symlink")
     wj = os.path.join(d, "world.json")
     if not os.path.isfile(wj) or os.path.islink(wj): return err + ["miami has no world.json"], warn
     try: world = json.load(open(wj))
@@ -77,23 +78,56 @@ def check_miami(d):
             if int(g.get("edges", -1)) != int(meta.get("edges", -2)) or int(g.get("lanes", -1)) != int(meta.get("lanes", -2)):
                 err.append("the drive %s does not match the graph's roads" % (k or name))
     files = [os.path.join(d, n) for n in os.listdir(d) if os.path.isfile(os.path.join(d, n)) and not os.path.islink(os.path.join(d, n))]
-    if any(_needles(p) for p in files): err.append("miami carries a home-directory path or key material")
+    if any(_needles(p) for p in files): (warn if local else err).append("miami carries a home-directory path or key material")
     return err, warn
 
 
-def plan(src, dest):
+def plan(src, dest, local=False):
     """Copy only miami into dest. Returns (errors, warnings, skipped)."""
     if not os.path.isdir(src): return ["no worlds directory"], [], []
     names = sorted(n for n in os.listdir(src) if os.path.isdir(os.path.join(src, n)) and not n.startswith("."))
     skipped = [n for n in names if n != "miami"]
     if "miami" not in names: return [], ["no Miami city"], skipped
-    err, warn = check_miami(os.path.join(src, "miami"))
+    err, warn = check_miami(os.path.join(src, "miami"), local)
     if err: return err, warn, skipped
     os.makedirs(dest, exist_ok=True)
     out = os.path.join(dest, "miami")
     if os.path.isdir(out): shutil.rmtree(out)
     shutil.copytree(os.path.join(src, "miami"), out, symlinks=False, ignore=shutil.ignore_patterns("*.uid", ".DS_Store", "*.import"))
     return [], warn, skipped
+
+
+MUST = ("skyline/pack.bin", "skyline/facade.gdshader", "director/climate.json", "director/events.json", "director/paths/miami.json", "native/bin/p992.gdextension", "light/data/stars.bin")
+OTHERS = ("nocturne", "norway", "iceland", "swiss-alps", "amalfi", "elysium", "dubai", "new-york", "tokyo", "miami-long")
+
+
+def pck_files(path):
+    """{name: size} of a Godot 4 pack (format 2 and later)."""
+    with open(path, "rb") as f:
+        magic, ver, _, _, _ = struct.unpack("<4sIIII", f.read(20))
+        if magic != b"GDPC" or ver < 2: raise ValueError("not a Godot 4 pack")
+        f.read(12)
+        if ver >= 3: f.seek(struct.unpack("<Q", f.read(8))[0])
+        else: f.read(64)
+        out = {}
+        for _ in range(struct.unpack("<I", f.read(4))[0]):
+            n = f.read(struct.unpack("<I", f.read(4))[0]).rstrip(b"\0").decode()
+            out[n.replace("res://", "")] = struct.unpack("<QQ16sI", f.read(36))[1]
+        return out
+
+
+def check_pck(path, strict=False):
+    """(errors, notes): what the app needs is inside, what only other places need is not, and in a strict check no private path."""
+    try: files = pck_files(path)
+    except (OSError, ValueError, struct.error) as e: return ["the pack cannot be read: %s" % e], []
+    err = ["%s is not in the pack" % m for m in MUST if m not in files]
+    err += ["%s belongs to another place" % n for n in sorted(files) if n.startswith(("director/paths/", "director/graphs/")) and os.path.basename(n).startswith(OTHERS)]
+    err += ["%s does not belong in the pack" % n for n in sorted(files) if n.startswith(("tests/", "tools/", "build/", "world/"))]
+    group = {}
+    for n, z in files.items(): k = n.split("/")[0] if "/" in n else "."; group[k] = group.get(k, 0) + z
+    notes = ["%d files" % len(files)] + ["%s %d bytes" % (k, group[k]) for k in sorted(group, key=group.get, reverse=True)]
+    if _needles(path): (err if strict else notes).append("the pack holds a home-directory path or key material")
+    return err, notes
 
 
 def scan(root):
@@ -178,10 +212,23 @@ def selftest():
         json.dump({"schema": 1, "network_md5": net, "note": "/Users/someone/city"}, open(os.path.join(miami, "world.json"), "w"))
         err, _, _ = plan(src, os.path.join(t, "out6"))
         ok(any("home-directory" in e for e in err) and all("/Users/" not in e for e in err), "a home path stops the pack and is not repeated")
-        os.symlink("/tmp", os.path.join(miami, "alias"))
+        os.symlink(os.path.join(src, "norway"), os.path.join(miami, "alias"))
         json.dump({"schema": 1, "network_md5": net}, open(os.path.join(miami, "world.json"), "w"))
         err, _, _ = plan(src, os.path.join(t, "out7"))
         ok(any("symlink" in e for e in err), "a symlink stops the pack")
+        json.dump({"graph": {"edges": 4, "lanes": 6, "md5": digest, "network_md5": net}}, open(os.path.join(miami, "director.path.json"), "w"))
+        err, warn, _ = plan(src, os.path.join(t, "out8"), True)
+        ok(err == [] and any("symlink" in w for w in warn), "a link is only noted for an app that stays here: %s" % err)
+        def pack(names, body=b""):
+            head = struct.pack("<4sIIIIIQQ", b"GDPC", 3, 4, 8, 0, 0, 0, 104) + b"\0" * 64
+            d = struct.pack("<I", len(names))
+            for x in names: b = x.encode(); b += b"\0" * (-len(b) % 4); d += struct.pack("<I", len(b)) + b + struct.pack("<QQ16sI", 0, 7, b"", 0)
+            p = os.path.join(t, "x.pck"); open(p, "wb").write(head + d + body); return p
+        ok(check_pck(pack(MUST))[0] == [], "a full pack is good: %s" % (check_pck(pack(MUST)),))
+        ok(any("skyline" in e for e in check_pck(pack(MUST[1:]))[0]), "a pack without the skyline stops")
+        ok(any("another place" in e for e in check_pck(pack(MUST + ("director/paths/tokyo.json",)))[0]), "another place's drive stops the pack")
+        ok(any("home-directory" in e for e in check_pck(pack(MUST, b"/Users/someone"), True)[0]) and check_pck(pack(MUST, b"/Users/someone"))[0] == [], "a private path in the pack stops a zip, not a local app")
+        ok(check_pck(os.path.join(miami, "world.json"))[0] != [], "a broken pack is reported")
         stage = os.path.join(t, "stage"); os.makedirs(stage, exist_ok=True)
         open(os.path.join(stage, "Project 992"), "wb").write(b"engine /Users/not-ours ")
         open(os.path.join(stage, "note.txt"), "w").write("built at /home/someone\n")
@@ -202,8 +249,8 @@ def main(argv):
     if len(argv) < 2: return sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "selftest": return selftest()
-    if cmd == "plan" and len(argv) == 4:
-        err, warn, skip = plan(argv[2], argv[3])
+    if cmd == "plan" and len(argv) >= 4:
+        err, warn, skip = plan(argv[2], argv[3], "--local" in argv)
         for w in warn: print("warning:", w)
         for s in skip: print("not packed:", s)
         if err:
@@ -212,6 +259,11 @@ def main(argv):
         miami = os.path.join(argv[3], "miami")
         print("miami %d bytes" % (sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(miami) for f in fs) if os.path.isdir(miami) else 0))
         return 0
+    if cmd == "pck" and len(argv) >= 3:
+        err, notes = check_pck(argv[2], "--strict" in argv)
+        for n in notes: print("note:", n)
+        for e in err: print("error:", e)
+        return 1 if err else 0
     if cmd == "scan" and len(argv) == 3:
         bad = scan(argv[2])
         for b in bad: print("error:", b)

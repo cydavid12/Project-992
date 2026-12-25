@@ -9,7 +9,8 @@
 enum { OP_VERSION = 0, OP_ACCESSORY = 1, OP_DESKTOP_WINDOW = 2, OP_WINDOW_VISIBLE = 3, OP_THERMAL = 4, OP_LOW_POWER = 5, OP_ON_BATTERY = 6,
 	OP_FOOTPRINT_MB = 7, OP_GPU_PERCENT = 8, OP_DISPLAY_ASLEEP = 9, OP_LOGIN_STATUS = 10, OP_LOGIN_ON = 11, OP_LOGIN_OFF = 12,
 	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15,
-	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17, OP_REOPENED = 18, OP_FOCUS = 19, OP_MEMORY = 20 };
+	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17, OP_REOPENED = 18, OP_FOCUS = 19, OP_MEMORY = 20,
+	OP_WINDOW_ALPHA_NOW = 21, OP_WINDOW_LEVEL_OFF = 22, OP_WINDOW_FRONT = 23, OP_WINDOW_SHOWN = 24 };
 
 #ifdef __APPLE__
 #if !defined(__aarch64__)
@@ -88,6 +89,10 @@ static double desktop_window(id w, int64_t screen) {
 
 static double window_alpha(id w, int64_t percent) { if (!w) return -1; MSG(void, double)(w, sel("setAlphaValue:"), (double)percent / 100.0); return 1; }
 
+// Only for the self test after a build: is the window on the desktop level (0: exactly there), and, when other windows cover it, put it in front for the test.
+static double level_off(id w) { int32_t (*level_for)(int32_t) = lib(CG, "CGWindowLevelForKey"); return w && level_for ? (double)(MSG(int64_t)(w, sel("level")) - level_for(2)) : -1; }
+static double window_front(id w) { if (!w) return -1; MSG(void, int64_t)(w, sel("setLevel:"), 3); MSG(void)(w, sel("orderFrontRegardless")); return 1; }
+
 // Focus is readable only after the person allows it. Anything else stays unknown: a wallpaper must not guess, and must not ask (that would put a dialog on the desktop).
 static double focus_on(void) {
 	dlopen("/System/Library/Frameworks/Intents.framework/Intents", 1);
@@ -95,10 +100,10 @@ static double focus_on(void) {
 	id center = MSG(id)(c, sel("defaultCenter")); if (!center) return -1;
 	if (MSG(int64_t)(center, sel("authorizationStatus")) != 3) return -1; /* authorized */
 	id st = MSG(id)(center, sel("focusStatus")); if (!st) return -1;
-	return MSG(unsigned char)(st, sel("isFocused")) ? 1 : 0;
+	id on = MSG(id)(st, sel("isFocused")); return on ? MSG(unsigned char)(on, sel("boolValue")) != 0 : -1; /* an NSNumber, or nil */
 }
 
-// Raw kern.memorystatus_vm_pressure_level. wallpaper.gd maps it: the numbering changed between xnu releases.
+// 1 normal, 2 warning, 4 critical; wallpaper.gd maps it.
 static double memory_level(void) {
 	int (*byname)(const char *, void *, size_t *, void *, size_t) = dlsym(ANY, "sysctlbyname");
 	int level = 0; size_t n = sizeof(level);
@@ -143,6 +148,10 @@ static double run(int64_t op, int64_t a) {
 		case OP_GPU_PERCENT: return gpu_percent();
 		case OP_FOCUS: return focus_on();
 		case OP_MEMORY: return memory_level();
+		case OP_WINDOW_ALPHA_NOW: return a ? MSG(double)((id)a, sel("alphaValue")) : -1;
+		case OP_WINDOW_SHOWN: return a ? MSG(unsigned char)((id)a, sel("isVisible")) : -1;
+		case OP_WINDOW_LEVEL_OFF: return level_off((id)a);
+		case OP_WINDOW_FRONT: return window_front((id)a);
 		case OP_DISPLAY_ASLEEP: { uint32_t (*asleep)(uint32_t) = lib(CG, "CGDisplayIsAsleep"), (*first)(void) = lib(CG, "CGMainDisplayID"); return asleep && first ? asleep(first()) : -1; }
 		case OP_SCREEN_LOCKED: return session_flag("CGSSessionScreenIsLocked");
 		case OP_LOGIN_STATUS: case OP_LOGIN_ON: case OP_LOGIN_OFF: {
@@ -166,9 +175,12 @@ static double query(int64_t op, int64_t a, int64_t b) {
 #include <stdio.h>
 #include <stdlib.h>
 static double query(int64_t op, int64_t a, int64_t b) {
-	(void)a; (void)b; const char *path = getenv("P992_FAKE"); FILE *f = path ? fopen(path, "r") : 0; long k; double v, r = op == OP_VERSION ? 1 : -1;
+	(void)a; static int64_t alpha = 100; if (op == OP_WINDOW_ALPHA) alpha = b;
+	const char *path = getenv("P992_FAKE"); FILE *f = path ? fopen(path, "r") : 0; long k; double v, r = op == OP_VERSION ? 1 : -1;
 	while (f && fscanf(f, "%ld %lf", &k, &v) == 2) if (k == op) r = v;
 	if (f) fclose(f);
+	if (op == OP_WINDOW_VISIBLE && alpha == 0) return 0; /* as macOS does: a window at alpha 0 counts as covered */
+	if (op == OP_WINDOW_ALPHA_NOW) return alpha / 100.0;
 	return r;
 }
 #endif

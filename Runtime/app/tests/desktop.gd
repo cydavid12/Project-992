@@ -14,10 +14,12 @@ func until(c: Callable, what: String, limit := 12.0) -> void:
 	while not c.call() and Time.get_ticks_msec() - t < limit * 1000.0: await get_tree().process_frame
 	ok(c.call(), what)
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS; mac({}); main = load("res://main.tscn").instantiate(); add_child(main)
+	process_mode = Node.PROCESS_MODE_ALWAYS; mac({3: 0}); main = load("res://main.tscn").instantiate(); add_child(main)
 	for c in main.get_children(): if c.get_script() == load("res://core/wallpaper.gd"): w = c
 	var M := PowerPolicy.Mode
-	await until(func() -> bool: return w.desktop and w.revealed, "revealed", 40.0); ok(w.settled, "revealed because shaders were ready, not because time ran out")
+	ok(main.still != null and main.still.up(), "the first still is up before the city"); await secs(3.0)
+	ok(w.mode == M.PAUSED and not w.revealed, "covered while it loads: waits"); mac({})
+	await until(func() -> bool: return w.desktop and w.revealed, "revealed once the desktop is seen", 60.0); ok(Mac.ask(Mac.WINDOW_ALPHA_NOW) == 1.0, "alpha 1"); ok(w.settled, "revealed because shaders were ready, not because time ran out")
 	await until(func() -> bool: return w._copies.size() == int(main.opt.num("fake-displays", 1)) - 1, "one window per display")
 	ok(w.mode == M.RUN and main.is_processing(), "running"); mac({3: 0})
 	await until(func() -> bool: return w.mode == M.PAUSED, "covered: pauses"); var held: float = main.elapsed; await secs(1.5); ok(main.elapsed == held, "covered: nothing moves")
@@ -31,4 +33,5 @@ func _ready() -> void:
 	await until(func() -> bool: return main.slug == "norway", "place by hand: arrives, at once or through a tunnel", 60.0)
 	var at: Dictionary = main.director.save_state(); w.save(); var again := Settings.new()
 	ok(again.values.place == "norway" and absf(float(again.state.norway.z) - float(at.z)) < 5.0, "choices and position survive a restart")
+	await until(func() -> bool: return main.still == null, "the still is gone", 20.0)
 	print("P992 desktop: %d displays, %d checks, %d failed" % [int(main.opt.num("fake-displays", 1)), n, bad]); get_tree().quit(1 if bad else 0)
