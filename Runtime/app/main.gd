@@ -39,6 +39,8 @@ var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; 
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
+var occasions: Occasions        # the calendar in the city (core/occasions.gd)
+var extras := 1.0              # what the Mac leaves for people and traffic, 1 = all (core/reactions.gd)
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
 ## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
@@ -87,6 +89,8 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
+	occasions = Occasions.new(); occasions.main = self; add_child(occasions)
+	if not capture: occasions.use(helper.settings)
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
@@ -281,6 +285,7 @@ func _frame(delta: float, eager: bool) -> void:
 		_guard_sea()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
+	if occasions: occasions.frame(e, w, delta)
 	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
 	if automatic: _govern(delta)
 	_script_ms = (Time.get_ticks_usec() - started) / 1000.0

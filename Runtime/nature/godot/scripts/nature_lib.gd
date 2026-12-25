@@ -13,7 +13,7 @@ static func globals() -> void:
 	if _g: return
 	_g = true
 	var V := RenderingServer
-	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_plain", V.GLOBAL_VAR_TYPE_FLOAT, 1e6], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
+	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_plain", V.GLOBAL_VAR_TYPE_FLOAT, 1e6], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_night", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_festive", V.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO], ["p992_festive_b", V.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO]]:
 		if not ProjectSettings.has_setting("shader_globals/" + g[0]): V.global_shader_parameter_add(g[0], g[1], g[2])
 
 static var _cut := {}; static var _aa := false          # materials with a cut-out edge
@@ -42,7 +42,7 @@ static func material(mat: String, sp: String, lod: int, bake := 0, shadow := fal
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
 	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[mini(lod, 3)]) if bake == 0 and not shadow and lod < 3 else Vector2.ZERO)
 	if lod == 2 and info().has(sp): m.set_shader_parameter("lod_least", Vector2(0., info()[sp].get("least", 0.))); m.set_shader_parameter("ends", bake == 0 and not shadow and not info()[sp].has("imp"))
-	m.set_shader_parameter("bake", bake)
+	m.set_shader_parameter("bake", bake); if d["shader"] == "bark" and sp.begins_with("palm") and mat.begins_with("bark.") and bake == 0: m.set_shader_parameter("wrapped", true)      # palms carry the lights of the holidays
 	if d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow: _cut[m] = kind
 	_mats[key] = m; return m
 
@@ -76,7 +76,7 @@ static func impostor_mesh(sp: String, v: int) -> Mesh:
 		var d: Dictionary = info()[sp]["imp"][v]; var q := _card(d.get("bands", [[0., 1., .5]])); var m := ShaderMaterial.new(); m.shader = _shader("impostor", true)
 		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("tex_s", load(HOME + "tex/imp_%s_%d_s.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"]))
 		var far: ArrayMesh = load(HOME + "mesh/%s_%d_2.res" % [sp, v]); for s in far.get_surface_count(): var mat: Dictionary = info()["_materials"].get(far.surface_get_name(s), {}); if mat.get("shader") == "leaf": m.set_shader_parameter("through", mat.p.get("through", .5)); break
-		m; m.set_shader_parameter("mid", d["y"])
+		m; m.set_shader_parameter("mid", d["y"]); m.set_shader_parameter("wrapped", sp.begins_with("palm"))
 		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); m.set_shader_parameter("lod_least", Vector2(info()[sp].get("least", 0.), 0.)); m.set_shader_parameter("rows", float(d.get("rows", 4))); m.set_shader_parameter("turn_mix", .3 if d.get("rows", 4) == 4 else .12); q.surface_set_material(0, m); _cut[m] = "impostor"; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
 

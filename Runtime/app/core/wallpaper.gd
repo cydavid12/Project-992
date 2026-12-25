@@ -14,6 +14,7 @@ var why := ""
 var _copies: Array[Window] = []
 var _panel: PanelWindow
 var _reactions := Reactions.new()
+var senses := Senses.new()
 var _show := StartShow.new()
 var _show_t := -1.0      # seconds into the start show; below 0: none
 var _waking := false
@@ -44,7 +45,7 @@ func _ready() -> void:
 		var boot := boot_begin(DIR, app_version())
 		_boot_on = true
 		_safe = safe_light(boot.safe, main.opt.has("safe"), main.opt.has("no-safe"))
-		var calm := not main.opt.has("no-calm")
+		var calm: bool = not main.opt.has("no-calm")
 		Mac.ask(Mac.ACCESSORY)
 		var w := get_window(); w.borderless = true; w.unfocusable = true; w.title = "Project 992"
 		Mac.ask(Mac.ACTIVITY_BEGIN)
@@ -206,7 +207,7 @@ func _process(delta: float) -> void:
 		if not PanelWindow.beat(DIR, wall): _quit(); return
 		if PanelWindow.take_open(DIR) or Mac.ask(Mac.REOPENED) > 0.0: _panel.open(); _draw_for_panel()       # a second copy, or the running app opened again
 	_displays(); _signals(minf(stall, 1.5)); _follow_clock()
-	_saved += stall
+	if mode != PowerPolicy.Mode.PAUSED: _saved += stall      # a pause was saved once when it began; nothing moves, so nothing is written again
 	if _saved > 60.0: _saved = 0.0; save()
 	if desktop and revealed and not _booted_ok:
 		_ran += stall
@@ -218,11 +219,18 @@ func _displays() -> void:
 	while _copies.size() > n - 1: (_copies.pop_back() as Window).queue_free()
 	while _copies.size() < n - 1:
 		var w := Window.new(); w.visible = false; w.borderless = true; w.unfocusable = true; w.force_native = true; w.title = "Project 992"; w.disable_3d = true
-		var r := TextureRect.new(); r.texture = get_viewport().get_texture(); r.set_anchors_preset(Control.PRESET_FULL_RECT)
-		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		var r := TextureRect.new(); r.texture = get_viewport().get_texture(); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_SCALE
+		var place := func() -> void: var c := crop(get_viewport().get_visible_rect().size, Vector2(w.size)); r.position = c.position; r.size = c.size
+		w.size_changed.connect(place); get_window().size_changed.connect(place); w.tree_exiting.connect(func() -> void: get_window().size_changed.disconnect(place)); place.call_deferred()
 		w.add_child(r); add_child(w); w.show(); _copies.append(w)
 	Mac.ask(Mac.DESKTOP_WINDOW, Mac.window_handle(get_window().get_window_id()), 0)
 	for i in _copies.size(): Mac.ask(Mac.DESKTOP_WINDOW, Mac.window_handle(_copies[i].get_window_id()), i + 1)
+
+## Where the picture lies on another display: never stretched, no bars. What does not fit goes away mostly at the top, because the car stands low.
+const KEEP_LOW := 0.68       # height in the picture that stays at the same height on the display: the Porsche
+static func crop(picture: Vector2, display: Vector2) -> Rect2:
+	if picture.x <= 0.0 or picture.y <= 0.0: return Rect2(Vector2.ZERO, display)
+	var s := picture * maxf(display.x / picture.x, display.y / picture.y); return Rect2(Vector2((display.x - s.x) * 0.5, (display.y - s.y) * KEEP_LOW), s)
 
 func _visible() -> bool:
 	if not desktop: return true
@@ -237,7 +245,7 @@ func _signals(delta := 0.0) -> void:
 	var mem := Mac.ask(Mac.MEMORY)
 	var d := PowerPolicy.decide({"visible": _hidden_for < 2.0, "asleep": Mac.ask(Mac.DISPLAY_ASLEEP) == 1.0, "locked": Mac.ask(Mac.SCREEN_LOCKED) == 1.0,
 		"user_paused": settings.values.paused, "on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "low_power": Mac.ask(Mac.LOW_POWER) == 1.0,
-		"thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "pause_on_battery": settings.values.pause_on_battery})
+		"thermal": senses.heat_for_picture(int(maxf(0.0, Mac.ask(Mac.THERMAL))), delta), "pause_on_battery": settings.values.pause_on_battery})
 	var pm := pressure_mode(d.mode, int(mem))
 	if pm != d.mode:
 		d.mode = pm; d.why = "Paused: the Mac is short of memory" if pm == PowerPolicy.Mode.PAUSED else "Reduced: the Mac is short of memory"
@@ -258,13 +266,12 @@ func _draw_for_panel() -> void:
 	RenderingServer.render_loop_enabled = _panel.visible; Engine.max_fps = 30 if _panel.visible else 4
 
 ## How the drive answers to the Mac (core/reactions.gd). Pace goes to the director's own choice of speed (it counts half there), sound to the
-## venue's buses. "extras" has no place to go yet. Focus, when the helper can see it, is quiet. Battery level, music and light stay neutral.
+## venue's buses, extras to the traffic and the people. What is asked, and of whom: core/senses.gd.
 func _react(delta: float) -> void:
 	var core: Object = main.director.get("core")
-	var r := _reactions.observe({"on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))),
-		"load": maxf(0.0, Mac.ask(Mac.GPU_PERCENT)) / 100.0, "quiet": focus_quiet(Mac.ask(Mac.FOCUS)),
-		"road": "city" if main.director.ego().get("stretch", "") == "city" else "open"}, delta)
-	if core: core.speed_choice = clampf(2.0 * r.pace - 1.0, 0.5, 1.25)
+	var r := _reactions.observe(senses.read(main, main._clock().second_of_day / 3600.0, delta), delta)
+	main.extras = Reactions.crowd(r.extras)
+	if core: core.speed_choice = clampf(2.0 * r.pace - 1.0, 0.5, 1.25); core.density_scale = main.extras * Calendar.cars(main.occasions.days)
 	_quiet = r.sound; _mix()
 
 func _sound() -> Node: return main.venue.part("sound") if main.venue else null
@@ -279,10 +286,9 @@ func _mix() -> void:
 
 # ---- start show (core/start_show.gd) ------------------------------------------------------------------------------------------
 ## At the first reveal: black cover, tail and head lamps, engine start, car held. After sleep (wake): the tail lamps dip once.
-## Its body shake and reduced motion have no hook here.
 func _start_show(wake: bool) -> void:
 	if not desktop or (_show_t >= 0.0 and not _waking): return
-	_waking = wake; _show_t = 0.0
+	_waking = wake; _show_t = 0.0; _show.reduced_motion = Mac.ask(Mac.REDUCE_MOTION) == 1.0
 	if not wake:
 		_cover = CanvasLayer.new(); _cover.layer = 100; add_child(_cover)
 		var c := ColorRect.new(); c.color = Color.BLACK; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; _cover.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -295,7 +301,14 @@ func _play(delta: float) -> void:
 	if _show_t < 0.0 or not revealed or not main.is_processing(): return
 	var was := _show_t; _show_t += minf(delta, 0.1)
 	if not _waking and was < StartShow.CRANK_START and _show_t >= StartShow.CRANK_START and _sound(): _sound().once("engine_startup", 0.55)
+	if not _waking and was < StartShow.CATCH and _show_t >= StartShow.CATCH and not _show.reduced_motion: _rock()
 	_dress()
+
+## The engine catches: the body rocks once about its long axis, some 4 mm at the shoulder, and its own springs calm it. (The idle's 0.8 mm would
+## be a third of a pixel: it could only shimmer, so nothing draws it.)
+func _rock() -> void:
+	var car: Object = main.get("car"); var springs: Variant = car.get("_spring") if car else null
+	if springs is Dictionary and springs.get("roll") is Vector2: springs.roll += Vector2(0.0, 0.06)
 
 func _dress() -> void:
 	var q: Dictionary = _show.wake(_show_t) if _waking else _show.at(_show_t)

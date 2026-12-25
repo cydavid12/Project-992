@@ -35,7 +35,7 @@ func _process(_d: float) -> void:
 	ctx.sun = main.rig.sun_dir; ctx.night = maxf(ctx.night, smoothstep(0.0, -0.10, main.rig.sun_dir.y))      # by the sun: the rig counts city light too
 	ctx.season = people.season
 	ctx.left_hand = ctx.graph.left if ctx.graph != null and "left" in ctx.graph else false
-	people.density = density.get(main.preset_name, 0.8); people.dress(ctx.temperature); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
+	people.density = density.get(main.preset_name, 0.8) * (float(main.extras) * Calendar.people(main.occasions.days) if main.get("occasions") else 1.0); people.dress(ctx.temperature); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
 	if not quiet: life.step(delta, ctx, events, people, people.density)

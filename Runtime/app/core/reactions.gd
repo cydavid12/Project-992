@@ -11,9 +11,13 @@ const LOW_BATTERY_PACE := 0.88
 const CALM_EXTRAS := 0.6
 const LOW_BATTERY_EXTRAS := 0.3
 const THERMAL_EXTRAS := 0.3
+const LOW_POWER_EXTRAS := 0.45
 const LOAD_EXTRAS := 0.5
 const QUIET_EXTRAS := 0.2
 const QUIET_SOUND := 0.35
+const UNDER_MUSIC := 0.5         # our sound while another app plays
+const NIGHT_SOUND := 0.6
+const NIGHT := [23.0, 7.0]       # local hours
 const PLUG_RISE := 2.0   # s to reach full push
 const PLUG_HOLD := 4.0   # s at full push
 const PLUG_FADE := 4.0   # s to fade back to 1.0
@@ -35,14 +39,18 @@ var _had_battery: bool = false
 var _load_high_timer: float = 0.0
 var _load_low_timer: float = 0.0
 
-## {on_battery, battery, thermal, load, quiet, music, light_red, light_m, road, enabled}
+## What the drive itself gets for `extras`: the city thins out but never empties, whatever comes together (people, traffic).
+static func crowd(extras: float) -> float: return lerpf(0.55, 1.0, clampf(extras, 0.0, 1.0))
+
+## {on_battery, battery (0..1, below 0 unknown), low_power, thermal, load (of OTHER programs), quiet, music (0..1), hour (below 0 unknown), light_red, light_m, road, enabled}
 func observe(s: Dictionary, delta: float) -> Dictionary:
 	var enabled := bool(s.get("enabled", true))
 	if not enabled:
 		return {"pace": 1.0, "extras": 1.0, "sound": 1.0, "note": ""}
 
 	var on_battery := bool(s.get("on_battery", false))
-	var battery := float(s.get("battery", 1.0))
+	var battery := float(s.get("battery", 1.0)); if battery < 0.0: battery = 1.0      # unknown is not empty
+	var low_power := bool(s.get("low_power", false)); var hour := float(s.get("hour", -1.0))
 	var thermal := int(s.get("thermal", 0))
 	var load := float(s.get("load", 0.0))
 	var quiet := bool(s.get("quiet", false))
@@ -103,6 +111,12 @@ func observe(s: Dictionary, delta: float) -> Dictionary:
 			target_extras = minf(target_extras, CALM_EXTRAS)
 			note = "On battery - calm"
 
+	# Low Power Mode, also with the plug in: the person asked for less.
+	if low_power:
+		target_pace = minf(target_pace, CALM_PACE)
+		target_extras = minf(target_extras, LOW_POWER_EXTRAS)
+		if note == "": note = "Low Power Mode - calm"
+
 	# Heat reduces extras only; pace is unchanged.
 	if thermal >= 2:
 		target_extras = minf(target_extras, THERMAL_EXTRAS)
@@ -117,6 +131,10 @@ func observe(s: Dictionary, delta: float) -> Dictionary:
 			_load_high_timer = 0.0
 	if _load_high_timer >= LOAD_HIGH_FOR:
 		target_extras = minf(target_extras, LOAD_EXTRAS)
+
+	# Late in the evening and under somebody else's sound ours steps back.
+	if hour >= NIGHT[0] or (hour >= 0.0 and hour < NIGHT[1]): target_sound = NIGHT_SOUND
+	if music > 0.0: target_sound = minf(target_sound, UNDER_MUSIC)
 
 	# Quiet: cancel push, reduce extras and sound.
 	if quiet:

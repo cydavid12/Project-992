@@ -17,7 +17,7 @@ var _second := 0              # stable second-of-day within [START, END)
 func _init(p_settings: Settings = null) -> void:
 	settings = p_settings
 	if settings: set_date(str(settings.values.get("birthday", "")))      # a damaged value clears itself
-	if settings: name = settings.values.get("birthday_name", "")
+	if settings: set_name(str(settings.values.get("birthday_name", ""))); _played = int(settings.values.get("birthday_seen", -1))
 
 ## Store "MM-DD". 29 February is accepted and plays on 28 February in other years.
 func set_date(value: String) -> void:
@@ -44,6 +44,14 @@ func set_name(value: String) -> void:
 func sky_text() -> String:
 	if name == "": return "Happy Birthday"
 	return "Happy Birthday %s" % [name]
+
+## The same in lines for the sky, capitals only.
+func lines() -> PackedStringArray: return PackedStringArray(["HAPPY BIRTHDAY"] if name == "" else ["HAPPY BIRTHDAY", name.to_upper()])
+
+## Shown to the end of this year: a restart on the same evening does not bring it again.
+func shown(year: int) -> void:
+	_played = year
+	if settings: settings.values["birthday_seen"] = year
 
 ## True when the locally-typed date dictionary matches the stored birthday.
 ## 29 February also matches 28 February in non-leap years.
