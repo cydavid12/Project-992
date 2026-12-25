@@ -1,0 +1,57 @@
+[
+ {
+  "id": "ocean_day",
+  "ok": true,
+  "seconds": 21.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_low_sun",
+  "ok": true,
+  "seconds": 24.0,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_dusk",
+  "ok": true,
+  "seconds": 28.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_night",
+  "ok": true,
+  "seconds": 33.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ },
+ {
+  "id": "ocean_rain",
+  "ok": true,
+  "seconds": 27.9,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "5b0ac3d"
+ }
+]
