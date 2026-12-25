@@ -44,6 +44,7 @@ var path: Array = []                     # lanes and turns, in order
 var start: Array = []                    # odometer at the start of each
 var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
+var latq0 := PackedFloat32Array()
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
 var lc_old := PackedInt32Array()         # lane being left
@@ -100,7 +101,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
 		x.resize(CAP + GUESTS)
 	for i in CAP:
 		kind.append("")
@@ -369,7 +370,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 			for j in h.duplicate():
 				if j == i:
 					continue
-				if i == 0 and still[0] > 20.0 and v[j] < 0.6 and _passes(0, k, j):      # they all stand and there is room: the Porsche goes; whoever starts now sees it
+				if i == 0 and still[0] > 20.0 and v[j] < 0.6 and still[j] > 8.0 and _passes(0, k, j) and _gives_up(j, f):      # they all stand and there is room: the Porsche goes and the other loses its turn, or two would start together at a green light
 					continue
 				if j == 0 and i == blocker and still[0] > 6.0 and _passes(i, k, 0):       # it stands in the Porsche's way: goes first, as far as it does not touch
 					continue
@@ -429,7 +430,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 			for j in h.duplicate():
 				if j == i or maxf(ln[i], ln[j]) < 7.5:
 					continue
-				if i == 0 and still[0] > 20.0 and v[j] < 0.6 and _passes(0, k, j):
+				if i == 0 and still[0] > 20.0 and v[j] < 0.6 and still[j] > 8.0 and _passes(0, k, j) and _gives_up(j, g.wide[q]):
 					continue
 				var m := _elem(j, g.wide[q])
 				if m < 0 or odo[j] - ln[j] - start[j][m] > g.wide_b[q] + 0.6:
@@ -556,9 +557,12 @@ func step() -> void:
 	pt = _lap(2, pt)
 	for i in CAP:
 		if on[i] == 1:
+			latq0[i] = latq[i]
 			_advance(i)
 	if blocker > 0 and still[0] > 25.0 and v[blocker] < 0.4:
 		_back_off(blocker, 0)
+	if not jumped:
+		_never_touch()
 	pt = _lap(3, pt)
 	if tick % 5 == 0:
 		if g.urban and tick % 20 == 0 and rng.randf() < 0.35:
@@ -861,7 +865,7 @@ func _back_off(j: int, depth: int) -> bool:
 		return false
 	var b := _box(j, odo[j] - 0.5)
 	for k in CAP:
-		if on[k] == 0 or k == j or _meet(_box(j, odo[j]), ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
+		if on[k] == 0 or k == j or k > 0 and _meet(_box(j, odo[j]), ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
 			continue
 		if _meet(b, ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
 			if k == 0 or depth > 4 or not _back_off(k, depth + 1):
@@ -871,6 +875,46 @@ func _back_off(j: int, depth: int) -> bool:
 	while pi[j] > 0 and odo[j] < start[j][pi[j]]:
 		pi[j] -= 1
 	stat["backed_m"] = stat.get("backed_m", 0.0) + 0.07
+	return true
+
+
+## The last word on every tick: a step that would bring anything against the Porsche is taken back, first the other's, then the Porsche's own.
+func _never_touch() -> void:
+	var me := _box(0, odo[0])
+	for j in range(1, CAP):
+		if on[j] == 0:
+			continue
+		var b := _box(j, odo[j])
+		if (b[0] - me[0]).length_squared() > 400.0 or not _meet(me, ln[0] + 0.04, wd[0] + 0.04, b, ln[j] + 0.04, wd[j] + 0.04):
+			continue
+		var fast_ := maxf(v[0], v[j])
+		_undo(j)
+		if _meet(me, ln[0] + 0.02, wd[0] + 0.02, _box(j, odo[j]), ln[j] + 0.02, wd[j] + 0.02):
+			_undo(0)
+			me = _box(0, odo[0])
+		stat["held_off"] = stat.get("held_off", 0) + 1
+		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
+
+
+func _undo(i: int) -> void:
+	if odo0[i] > odo[i] + 0.2 or odo[i] - odo0[i] > 6.0:       # not a plain step: a tunnel, or it has only just appeared
+		return
+	odo[i] = odo0[i]
+	latq[i] = latq0[i]
+	v[i] = 0.0
+	a[i] = 0.0
+	while pi[i] > 0 and odo[i] < start[i][pi[i]]:
+		pi[i] -= 1
+
+
+## A standing driver hands its turn over: before the line it has to ask again, inside the crossing it stays put for a while.
+func _gives_up(j: int, turn: int) -> bool:
+	var m := _elem(j, turn)
+	if m > pi[j]:
+		_release_from(j, m)
+	else:
+		pause[j] = now + 10.0
+	stat.gave_way += 1
 	return true
 
 
@@ -927,6 +971,7 @@ func _sweeps(i: int, vi: float) -> float:
 		if _meet(me, ln[0], wd[0], b, ln[j], wd[j]):
 			continue
 		var m := 0.0 if (still[0] > 4.0 and v[j] < 0.1) or _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) else 0.15
+		var in_front: bool = (b[0] - me[0]).dot(me[1]) > (ln[0] + ln[j]) * 0.48
 		var same: bool = v[j] > 1.0 and b[1].dot(me[1]) > 0.7
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
@@ -935,7 +980,7 @@ func _sweeps(i: int, vi: float) -> float:
 			var mine := _box(0, odo[0] + x)
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
 			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
-				if here or not (same and v[j] > vi - 0.5):         # going the same way ahead of it: ordinary following distance
+				if here or not (same and v[j] > vi - 0.5 and in_front):         # going the same way ahead of it: ordinary following distance; beside it: two lines that run together
 					var free := x - 0.75
 					if not here and x > vi * 0.5:                  # both still moving: brake firmly, not in panic
 						free = maxf(free, vi * vi / 6.4 + 0.1)
