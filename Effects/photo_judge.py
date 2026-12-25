@@ -162,6 +162,11 @@ def judge(p, light, car=True):
     return sorted(rows, key=lambda r: -abs(r[0]) if r[0] == r[0] else 1)
 
 
+def exposure(p, light):
+    """Stops to add so that middle, bright parts and highlights sit where photographers put them (read back through the camera response). Between -0.3 and 0.3: leave it. At night the lamps do not count: signs may burn out."""
+    R, Y = json.load(open(REAL))[light], load(p) @ np.array([.2126, .7152, .0722], np.float32) * 255; e = lambda v: np.interp(v, CAMERA[1], CAMERA[0]); return sum(w * (e(R[k][1]) - e(np.percentile(Y, int(k[1:])))) for k, w in ((("p50", .3), ("p95", .4), ("p99", .3)) if light != "night" else (("p50", .7), ("p95", .3))))
+
+
 def crops(p, n, g, px=420, width=2560, car=False):
     a = Image.open(p).convert("RGB"); w = min(width, a.width); a = a.resize((w, round(a.height * w / a.width)), Image.LANCZOS) if a.width > w else a; out = []; tries = 0
     while len(out) < n and tries < 200:
@@ -175,7 +180,7 @@ def crops(p, n, g, px=420, width=2560, car=False):
 def sheet(stills, light, out, each=8, seed=1):
     """Shuffled crops, as many real as rendered, at the same pixel size. Judge them before opening the key."""
     g = np.random.default_rng(seed); R = refs(light); assert R, "run --fetch first"; w = min(Image.open(p).width for p in stills); w = 2560 if w >= 2560 else 1280; px = 420 if w == 2560 else 300
-    a = [(c, "render " + os.path.basename(p)) for p in stills for c in crops(p, -(-each // len(stills)), g, px, w, True)][:each]; b = [(crops(R[i], 1, g, px, w)[0], "real " + os.path.basename(R[i])) for i in g.permutation(len(R))[:len(a)]]
+    a = [(c, "render " + "/".join(p.split(os.sep)[-2:])) for p in stills for c in crops(p, -(-each // len(stills)), g, px, w, True)][:each]; b = [(crops(R[i], 1, g, px, w)[0], "real " + os.path.basename(R[i])) for i in g.permutation(len(R))[:len(a)]]
     k = a + b; k = [k[i] for i in g.permutation(len(k))]; n = 4; S = Image.new("RGB", (n * (px + 8), -(-len(k) // n) * (px + 8)), (128, 128, 128))
     for i, (c, _) in enumerate(k): S.paste(c, (i % n * (px + 8) + 4, i // n * (px + 8) + 4))
     S.save(out, quality=93); json.dump({str(i + 1): t for i, (_, t) in enumerate(k)}, open(os.path.splitext(out)[0] + ".key.json", "w"), indent=1)
@@ -186,6 +191,6 @@ if __name__ == "__main__":
     if a.fetch: fetch([a.light] if "--light" in sys.argv else None); print(*(f"{l}: {len(refs(l))}" for l in (*SETS, "snow")))
     if a.build: print({k: v["photographs"] for k, v in build().items()})
     for p in a.stills:
-        rows = judge(p, a.light, not a.no_car); out = [r for r in rows if abs(r[0]) > .05]; print(f"\n{p} against real {a.light} photographs: {len(out)} of {len(rows)} numbers outside the real range (10 to 90 %)")
+        rows = judge(p, a.light, not a.no_car); out = [r for r in rows if abs(r[0]) > .05]; print(f"\n{p} against real {a.light} photographs: {len(out)} of {len(rows)} numbers outside the real range (10 to 90 %); exposure for a typical photograph {exposure(p, a.light):+.1f} stops")
         for g, k, v, lo, mid, hi in out: print(f"  {'too high' if g > 0 else 'too low ':8s} {abs(g):5.1f}  {WHAT[k]:40s} {v:7.1f}   real {lo:.1f} .. {mid:.1f} .. {hi:.1f}")
     if a.sheet: sheet(a.stills, a.light, a.sheet); print("blind sheet", a.sheet)
