@@ -9,7 +9,7 @@
   {"key": "fine",      "src": "ac:Asphalt025A",         "size": 1.8},
   {"key": "crazed",    "src": "ac:Asphalt026A",         "size": 2.4},
   {"key": "concrete",  "src": "ph:concrete_floor_03",   "size": 2.5},
-  {"key": "limestone", "src": "ph:asphalt_02",          "size": 3.0, "heal": 1, "flat": 0.55, "keep": 0.10}
+  {"key": "limestone", "src": "ph:asphalt_02",          "size": 3.0, "heal": 1, "grey": 0.92, "flat": 0.85, "keep": 0.06}
  ],
  "pave": [
   {"key": "broom",     "src": "ph:scuffed_cement",      "size": 1.6, "grey": 0.75, "flat": 0.6},
