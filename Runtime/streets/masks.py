@@ -32,13 +32,13 @@ def lines(items, ss=2):
 def wear():
     rng = np.random.default_rng(992); H = np.pi / 2; c, t = [], []
     for _ in range(26):   # transverse (u) and longitudinal (s) cracks with side branches; texture x runs along the road
-        x, y = rng.uniform(0, 16, 2); a = rng.choice([H, 0], p=[.6, .4]) + rng.normal(0, .15); L = rng.uniform(1.2, 5)
-        p = walk(rng, x, y, a, L, .05, .55); w = .004 + .007 * rng.random() * np.sin(np.linspace(.2, 3, len(p) - 1)); c.append((p, w, 255))
+        x, y = rng.uniform(0, 16, 2); a = rng.choice([H, 0], p=[.6, .4]) + rng.normal(0, .10); L = rng.uniform(1.5, 7)
+        p = walk(rng, x, y, a, L, .05, .34); w = .004 + .007 * rng.random() * np.sin(np.linspace(.2, 3, len(p) - 1)); c.append((p, w, 255))
         for _ in range(rng.integers(0, 4)):
             q = p[rng.integers(len(p))]; c.append((walk(rng, *q, a + rng.choice([-1, 1]) * rng.uniform(.5, 1.3), rng.uniform(.2, 1.0), .04, .6), .004, 200))
     for _ in range(9):
-        x, y = rng.uniform(0, 16, 2); a = rng.choice([H, 0], p=[.55, .45]) + rng.normal(0, .1); p = walk(rng, x, y, a, rng.uniform(2, 6), .06, .33)
-        t.append((p, .05 + .022 * np.convolve(rng.standard_normal(len(p) - 1), np.ones(7) / 4, "same"), 255))
+        x, y = rng.uniform(0, 16, 2); a = rng.choice([H, 0], p=[.4, .6]) + rng.normal(0, .04); p = walk(rng, x, y, a, rng.uniform(4, 13), .08, .10)
+        t.append((p, .045 + .012 * np.convolve(rng.standard_normal(len(p) - 1), np.ones(7) / 4, "same"), 255))
     cr = np.asarray(lines(c), np.float32) / 255; ts = np.asarray(lines(t).filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255
     st = np.clip(fbm(rng, N, 1.9, 3) * .22 + .5, 0, 1)
     im = Image.new("L", (N * 2, N * 2)); d = ImageDraw.Draw(im)
