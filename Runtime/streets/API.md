@@ -43,9 +43,9 @@ Signals: custom data r = 0 red, .25 amber, .5 green, .75 dark. Set with `multime
 road: UV = (s, x from the left border of the lane strip), UV2 = (strip width, distance to kerb, capped at 2), COLOR8 = (left line style, right line style, use*255, surface 0 asphalt 1 gutter 2 bike 3 concrete 4 no lanes). marks add CUSTOM0 = (across, along, width, length), CUSTOM1 = (kind, variant, param, seed). pave: UV = (s, across), UV2 = (distance to kerb, seed), COLOR8 = (surface, tint, paint, 0).
 
 ## City factory tiles (rt/worldgen): what plugs in where
-`git apply Runtime/streets/worldgen.patch` (46 changed lines in their files), then `prepare.sh`, then their `build.sh` with `--mats` once:
+`git apply Runtime/streets/worldgen.patch` (about 90 changed lines in their files), then `prepare.sh`, then their `build.sh` with `--mats` once:
 - `wg_props.py` is found by `wg_tiles.py`: furniture on the real network, tested against carriageway, house walls, ramps and other items (30 s for the Miami box; about 8,000 items). Free tree gaps: `Props.trees`.
 - `pack_props.gd` is found by `pack.gd`: replaces the materials `asphalt`, `paint`, `pavement`, `kerb`, `gutter` with `road_wg`, `paint_wg`, `pave_wg` and writes `shared/prop_st_<asset>_<lod>.res`. The per-tile wear map keeps its meaning.
-- The patch also carries the centre line and lane borders through lane-count changes (they stopped 10 m either side), and lets instance rows hold signal state, seed, street name, wear and lean.
+- The patch also fixes the wear maps (resizing an RGBA picture multiplied them by alpha and erased wheel paths, oil and kerb distance), makes the pack refuse --headless (it saves every MultiMesh empty) and gives furniture three detail levels in 64 m cells. It carries the centre line and lane borders through lane-count changes (they stopped 10 m either side), and lets instance rows hold signal state, seed, street name, wear and lean.
 `pave_wg.gdshader` is generated from `pave.gdshader`; change both.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.

@@ -105,7 +105,6 @@ class Props:
         out = {}
         if lod > 2: return out
         for a, (x, y, z), yaw, c in self.by.get((i, j), []):
-            if a.startswith("stud") and lod > 0: continue
-            if lod == 2 and INFO[a]["max"][2] < 2.6: continue
+            if lod and INFO[a]["max"][2] < (0, 1.4, 2.6)[lod]: continue
             out.setdefault(f"st_{a}_{lod}", []).append([round(x - i * T, 3), round(z, 3), round(-y - j * T, 3), round(yaw, 4), 1.0, *c])
         return out
