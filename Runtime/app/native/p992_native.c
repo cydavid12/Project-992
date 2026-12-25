@@ -9,7 +9,7 @@
 enum { OP_VERSION = 0, OP_ACCESSORY = 1, OP_DESKTOP_WINDOW = 2, OP_WINDOW_VISIBLE = 3, OP_THERMAL = 4, OP_LOW_POWER = 5, OP_ON_BATTERY = 6,
 	OP_FOOTPRINT_MB = 7, OP_GPU_PERCENT = 8, OP_DISPLAY_ASLEEP = 9, OP_LOGIN_STATUS = 10, OP_LOGIN_ON = 11, OP_LOGIN_OFF = 12,
 	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15,
-	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17, OP_REOPENED = 18 };
+	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17, OP_REOPENED = 18, OP_FOCUS = 19, OP_MEMORY = 20 };
 
 #ifdef __APPLE__
 #if !defined(__aarch64__)
@@ -88,6 +88,24 @@ static double desktop_window(id w, int64_t screen) {
 
 static double window_alpha(id w, int64_t percent) { if (!w) return -1; MSG(void, double)(w, sel("setAlphaValue:"), (double)percent / 100.0); return 1; }
 
+// Focus is readable only after the person allows it. Anything else stays unknown: a wallpaper must not guess, and must not ask (that would put a dialog on the desktop).
+static double focus_on(void) {
+	dlopen("/System/Library/Frameworks/Intents.framework/Intents", 1);
+	id c = cls("INFocusStatusCenter"); if (!c) return -1;
+	id center = MSG(id)(c, sel("defaultCenter")); if (!center) return -1;
+	if (MSG(int64_t)(center, sel("authorizationStatus")) != 3) return -1; /* authorized */
+	id st = MSG(id)(center, sel("focusStatus")); if (!st) return -1;
+	return MSG(unsigned char)(st, sel("isFocused")) ? 1 : 0;
+}
+
+// Raw kern.memorystatus_vm_pressure_level. wallpaper.gd maps it: the numbering changed between xnu releases.
+static double memory_level(void) {
+	int (*byname)(const char *, void *, size_t *, void *, size_t) = dlsym(ANY, "sysctlbyname");
+	int level = 0; size_t n = sizeof(level);
+	if (!byname || byname("kern.memorystatus_vm_pressure_level", &level, &n, 0, 0) != 0) return -1;
+	return (double)level;
+}
+
 // Opening the running app again (Finder, Dock, Spotlight) starts no second copy: macOS asks the delegate instead. The answer to that
 // question is put into Godot's delegate class once; every later question only counts.
 static int64_t reopened;
@@ -123,6 +141,8 @@ static double run(int64_t op, int64_t a) {
 			return usage && usage(0, b) == 0 ? (double)(b[0] + b[2]) + ((int32_t)b[1] + (int32_t)b[3]) / 1e6 : -1; }
 		case OP_REOPENED: return take_reopened();
 		case OP_GPU_PERCENT: return gpu_percent();
+		case OP_FOCUS: return focus_on();
+		case OP_MEMORY: return memory_level();
 		case OP_DISPLAY_ASLEEP: { uint32_t (*asleep)(uint32_t) = lib(CG, "CGDisplayIsAsleep"), (*first)(void) = lib(CG, "CGMainDisplayID"); return asleep && first ? asleep(first()) : -1; }
 		case OP_SCREEN_LOCKED: return session_flag("CGSSessionScreenIsLocked");
 		case OP_LOGIN_STATUS: case OP_LOGIN_ON: case OP_LOGIN_OFF: {
