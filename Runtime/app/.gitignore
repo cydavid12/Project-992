@@ -1,0 +1,5 @@
+.godot/
+build/
+world/*
+!world/README.md
+*.import

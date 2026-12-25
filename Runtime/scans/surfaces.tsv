@@ -1,0 +1,70 @@
+# source	kind	places	tags
+ph:asphalt_01	road	all	asphalt worn
+ph:asphalt_02	road	all	asphalt
+ph:asphalt_04	road	all	asphalt
+ph:asphalt_06	road	all	asphalt
+ph:clean_asphalt	road	miami dubai	asphalt fresh
+ph:worn_asphalt	road	new-york miami	asphalt worn cracks
+ph:concrete_pavement	pavement	miami new-york	concrete sidewalk
+ph:concrete_pavement_02	pavement	miami new-york	concrete sidewalk
+ph:concrete_pavement_03	pavement	miami new-york	concrete sidewalk
+ph:cracked_concrete	pavement	miami new-york	concrete cracked
+ph:hexagonal_concrete_paving	pavement	miami dubai	hexagon paving
+ph:patterned_paving	pavement	miami dubai	paving
+ph:pavement_03	pavement	all	paving
+ph:herringbone_pavement	pavement	miami amalfi	paving herringbone
+ph:grass_concrete_pavement	pavement	miami	paving grass gaps
+ph:pebble_embedded_pavement	pavement	miami	pebble washed concrete
+ph:brick_crosswalk	pavement	miami new-york	crosswalk brick
+ph:coral_stone_wall	wall	miami	coral stone keystone
+ph:coral_fort_wall_01	wall	miami	coral stone blocks
+ph:coral_fort_wall_02	wall	miami	coral stone blocks
+ph:coral_fort_wall_03	wall	miami	coral stone blocks
+ph:coral_gravel	ground	miami	coral gravel shells
+ph:coral_ground_02	ground	miami	coral ground
+ph:shell_floor_01	ground	miami	shells
+ph:stadium_limestone_gravel_floor	ground	miami	limestone gravel
+ph:palm_bark	bark	miami dubai	palm bark
+ph:palm_tree_bark	bark	miami dubai	palm bark
+ph:coast_sand_01	sand	miami dubai	beach sand
+ph:coast_sand_03	sand	miami	beach sand
+ph:damp_beach_sand	sand	miami	wet beach sand
+ph:sand_01	sand	dubai miami	sand
+ph:sand_03	sand	dubai miami	sand ripples
+ph:playground_sand	sand	miami	sand footprints
+ph:white_plaster_rough_01	facade	miami amalfi	stucco white
+ph:white_plaster_02	facade	miami amalfi	stucco white
+ph:painted_plaster_wall	facade	miami amalfi	stucco painted
+ph:blue_plaster_weathered	facade	miami	stucco blue pastel weathered
+ph:red_plaster_weathered	facade	miami amalfi	stucco red weathered
+ph:peeling_painted_wall	facade	miami new-york	paint peeling
+ph:damaged_plaster	facade	amalfi	stucco damaged
+ph:painted_concrete	facade	miami new-york	painted concrete
+ph:concrete_wall_006	facade	miami new-york dubai	concrete wall
+ph:concrete_wall_008	facade	miami new-york dubai	concrete wall
+ph:concrete_slab_wall	facade	all	concrete slabs
+ph:concrete_block_wall	wall	miami new-york	concrete block
+ph:brick_wall_006	facade	new-york	brick
+ph:brick_wall_10	facade	new-york	brick
+ph:red_brick_03	facade	new-york	brick
+ph:painted_brick	facade	new-york miami	painted brick
+ph:clay_roof_tiles	roof	miami amalfi	clay roof tiles barrel
+ph:clay_roof_tiles_02	roof	miami amalfi	clay roof tiles
+ph:painted_metal_shutter	metal	miami new-york	shop shutter
+ph:rusted_shutter	metal	new-york miami	shop shutter rust
+ph:rusty_painted_metal	metal	all	painted metal rust
+ph:metal_plate	metal	all	metal plate
+ph:leafy_grass	ground	miami new-york	lawn leaves
+ph:sparse_grass	ground	miami	sparse grass
+ph:grass_ground	ground	miami	grass
+ph:brown_mud_leaves_01	ground	miami	soil leaves
+ph:gravelly_sand	ground	miami dubai	gravel sand
+ph:seaworn_sandstone_brick	wall	miami amalfi	sea wall
+ph:marble_cliff_01	rock	amalfi	cliff limestone
+ph:rock_face_03	rock	swiss-alps norway	cliff
+ph:dark_rock	rock	iceland	basalt
+ph:mossy_rock	rock	iceland norway	moss rock
+ph:large_sandstone_blocks	wall	amalfi new-york	stone blocks
+ph:cobblestone_pavement	pavement	amalfi new-york	cobbles
+ph:bark_platanus	bark	new-york amalfi	plane bark
+ph:forest_leaves_03	ground	new-york	leaves

@@ -1,0 +1,69 @@
+shader_type spatial;
+// Every opaque part. KIND: 0 plain (textures decide), 1 paint, 2 exposed carbon, 3 tyre, 4 ceramic disc.
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#include "surface.gdshaderinc"
+uniform int kind = 0;
+uniform sampler2D t_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool has_normal = false;
+uniform vec3 paint_face : source_color = vec3(0.785, 0.834, 0.871);
+uniform float contact_y = -10.0;       // height of the road in the hub's space; a loaded tyre flattens there
+uniform float disc_heat = 0.0;
+varying float v_px;
+
+void vertex() {
+	v_pos = VERTEX; v_nrm = NORMAL;
+	if (kind == 3) {
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float low = contact_y + 0.0005 - w.y;
+		if (low > 0.0 && low < 0.05) { w.y += low; float side = sign(VERTEX.x); vec3 ax = normalize(MODEL_MATRIX[0].xyz); w += ax * side * low * 0.35 * smoothstep(0.06, 0.13, abs(VERTEX.x)); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz; }
+	}
+}
+
+// 2x2 twill, tows 2 mm wide, laid from above on level parts and from the side on upright ones. Returns lean (xyz) and tone (w).
+vec4 twill(vec3 p, vec3 n, float px, vec3 view, out float show, out vec3 along_dir) {
+	vec3 a = abs(n); vec2 uv; vec3 U, V;
+	if (a.y > 0.42) { uv = p.xz; U = vec3(1, 0, 0); V = vec3(0, 0, 1); } else if (a.x > a.z) { uv = p.zy; U = vec3(0, 0, 1); V = vec3(0, 1, 0); } else { uv = p.xy; U = vec3(1, 0, 0); V = vec3(0, 1, 0); }
+	uv += (vec2(vnoise(p * 5.0), vnoise(p * 5.0 + 9.0)) - 0.5) * 0.003; uv /= 0.002; vec2 c = floor(uv); show = shows(0.004, px);
+	float pp = mod(uv.y + c.x, 4.0), qq = mod(uv.x + c.y, 4.0); bool warp = pp < 2.0;
+	float cross_ = (warp ? uv.x - c.x : uv.y - c.y) - 0.5; float along = warp ? pp - 1.0 : qq - 3.0; vec3 F = warp ? V : U, X = warp ? U : V; along_dir = F;
+	float d = dot(normalize(F - n * dot(F, n)), view); float gap = max(smoothstep(0.34, 0.52, abs(cross_)), 0.8 * smoothstep(0.7, 1.0, abs(along)));
+	float tone = (1.0 - 1.6 * d * d) * mix(1.0, mix(0.6, 1.4, vnoise(vec3(cross_ * 11.0, along * 0.3, c.x * 7.3 + c.y * 3.1))), shows(0.0004, px)) * mix(1.0, 0.30, gap);
+	return vec4((X * cross_ + F * pow(abs(along), 3.0) * sign(along) * 0.8) * 0.24 * show, mix(0.78 * 0.9, tone, show));
+}
+
+void fragment() {
+	vec3 view = normalize((inverse(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX)) * VIEW); vec3 n = normalize(v_nrm); float px = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
+	vec4 orm = texture(t_orm, UV); Skin s; s.color = texture(t_color, UV).rgb; s.ao = orm.r; s.rough = orm.g; s.metal = orm.b; s.coat = 0.0; s.coat_rough = 0.1; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0;
+	float facing = clamp(abs(dot(n, view)), 0.0, 1.0); float spec = 0.5; float aniso = 0.0; vec3 adir = vec3(1, 0, 0);
+	if (kind == 1) {
+		// Flakes lie flat: the base darkens and cools as the view leaves the normal. Two sizes of flake lean and sparkle while they are larger than a pixel;
+		// beyond that their spread is roughness, so tone does not jump with distance.
+		float f1 = shows(0.00055, px), f2 = shows(0.0003, px); vec3 a = h33(floor(v_pos * 1800.0)) - 0.5, b = h33(floor(v_pos * 3300.0) + 17.0) - 0.5;
+		float cloud_on = shows(0.006, px); vec3 cl = vec3(vnoise(v_pos * 330.0), vnoise(v_pos * 330.0 + 5.0), vnoise(v_pos * 330.0 + 11.0)) - 0.5;
+		s.lean = a * 0.20 * f1 + b * 0.15 * f2 + cl * 0.045 * cloud_on;
+		s.color *= mix(vec3(1.0), vec3(0.573, 0.602, 0.630), pow(1.0 - facing, 1.7)) * mix(1.0, mix(0.82, 1.16, a.y + 0.5), f1);
+		s.rough = mix(0.37, 0.34, f1); s.metal = 0.84; s.coat = 1.0; s.coat_rough = 0.02; spec = 0.4;
+		// Sprayed lacquer is never flat: shallow waves (0.2 m), and orange peel (5 mm) near by.
+		s.coat_lean = (vec3(vnoise(v_pos * 5.5), vnoise(v_pos * 5.5 + 3.0), vnoise(v_pos * 5.5 + 8.0)) - 0.5) * 0.010 + (vec3(vnoise(v_pos * 190.0), vnoise(v_pos * 190.0 + 3.0), vnoise(v_pos * 190.0 + 8.0)) - 0.5) * 0.012 * shows(0.010, px);
+	} else if (kind == 2) {
+		float show; vec4 t = twill(v_pos, n, px, view, show, adir); bool matte = s.rough > 0.0 && int(COLOR.r * 255.0 + 0.5) == 1;
+		s.color = vec3(0.95, 0.985, 1.03) * 0.058 * t.w; s.lean = t.xyz; s.rough = mix(0.50, 0.40, show); s.metal = 0.82; s.coat = matte ? 0.75 : 1.0; s.coat_rough = matte ? 0.33 : 0.045; aniso = 0.7 * show;
+	} else if (kind == 3) {
+		float g = shows(0.0015, px); s.lean = (h33(floor(v_pos * 900.0)) - 0.5) * 0.22 * g; spec = 0.36;
+	} else if (kind == 4) {
+		float r = length(v_pos.yz); float ring = vnoise(vec3(r * 900.0, 0.0, 0.0)); s.lean = vec3(0.0, v_pos.yz / max(r, 1e-4)) * (ring - 0.5) * 0.10 * shows(0.002, px); s.metal = 0.65; adir = normalize(vec3(0.0, -v_pos.z, v_pos.y)); aniso = 0.5;
+	} else {
+		s.lean = (h33(floor(v_pos * 1000.0)) - 0.5) * 0.10 * shows(0.0012, px) * smoothstep(0.25, 0.5, s.rough);
+		if (s.rough < 0.40 && s.metal < 0.5) { s.coat = 0.5; s.coat_rough = max(s.rough * 0.7, 0.06); }
+	}
+	weather(s, COLOR, v_pos, n, px);
+	mat3 to_view = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX); vec3 base = NORMAL;
+	if (has_normal) { vec3 t = texture(t_normal, UV).xyz * 2.0 - 1.0; base = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z); }
+	vec3 bent = normalize(base + normalize(to_view * vec3(1, 1, 1)) * 0.0 + to_view * s.lean);
+	NORMAL = bent;
+	// The engine takes the coat's normal from the mesh, so drops and waves must act through the base as well where the coat carries them.
+	if (s.coat > 0.01 && kind != 2) NORMAL = normalize(bent + to_view * s.coat_lean);
+	if (aniso > 0.0) { vec3 t = to_view * adir; t = normalize(t - NORMAL * dot(t, NORMAL)); TANGENT = t; BINORMAL = cross(NORMAL, t); ANISOTROPY = aniso; }
+	ALBEDO = s.color; ROUGHNESS = clamp(s.rough, 0.03, 1.0); METALLIC = s.metal; SPECULAR = spec; AO = s.ao; AO_LIGHT_AFFECT = 0.15;
+	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = s.coat_rough;
+	if (kind == 4) EMISSION = vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0;
+}
