@@ -23,7 +23,7 @@ const LABEL := {
 	"cut_cars": "shadow cut undone: finest car models", "cut_faint": "shadow cut undone: moon or sun too weak to see", "cut_all": "all shadow cuts undone (as before them)",
 	"cut_dof": "speed cut turned round: no depth of field", "cut_finish": "speed cut turned round: vignette and grain without reading the screen (day)", "cut_glow": "speed cut turned round: glare enlarged simply", "cut_contact": "speed cut turned round: no contact shadows (SSCS)",
 	"cut_ssr": "speed cut turned round: SSR on wet streets only", "cut_lamp_count": "speed cut turned round: 20 real lamps, not 28", "cut_far": "speed cut turned round: plain shaders beyond 25 m", "cut_once": "speed cut turned round: nothing read whose share is 0", "cut_leaves": "speed cut turned round: coarser plants a quarter nearer", "cut_speed": "all speed cuts that are on: undone",
-	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn", "skyline": "far skyline hidden"}
+	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn", "skyline": "far skyline hidden", "beach": "wall, walks, towers and grass of the beach hidden"}
 const CUTS := {"cut_people": "light_people", "cut_near": "near_people", "cut_lamps": "few_lamps", "cut_parts": "lamp_parts", "cut_cars": "light_cars", "cut_faint": "faint_light"}
 const SPEED := {"cut_dof": "no_dof", "cut_finish": "light_finish", "cut_glow": "plain_glow", "cut_contact": "no_contact", "cut_ssr": "dry_ssr", "cut_lamp_count": "fewer_lamps", "cut_far": "far_plain", "cut_once": "once", "cut_leaves": "fewer_leaves"}      # core/speed_plan.gd; on ones are taken off, off ones put on
 const PARTS := ["plants", "cast", "parked", "traffic", "facade_parts", "street_parts", "ocean"]
@@ -352,6 +352,7 @@ func _entries(id: String) -> Array:
 		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
 		"brighter": return _sets([rig], "ev_bias", rig.ev_bias + 1.5)
 		"probe_draw": return [] if _probes().is_empty() else [[self, "_redraw", true, false]]
+		"beach": var b := main.get_node_or_null("Beach"); return [] if b == null else _sets([b], "visible", false)
 		"skyline": var far := main.get_node_or_null("Skyline"); return [] if far == null else _sets([far], "visible", false)
 	return []
 

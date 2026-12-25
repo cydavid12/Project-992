@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _beach()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -23,6 +23,24 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## The beach on an invented ground: loads, stands on the ground, hides with its tile, umbrellas only by dry day.
+func _beach() -> void:
+	if not ResourceLoader.exists("res://beach/beach.gd"): ok(false, "beach plugged in (tools/plug_in.sh)"); return
+	var dir := "user://test_beach"; DirAccess.make_dir_recursive_absolute(dir + "/nature"); var tiles := {}; var flat := PackedFloat32Array(); flat.resize(129 * 129); flat.fill(3.0)
+	for i in range(11, 15):
+		for j in range(-6, 2):
+			tiles[Vector2i(i, j)] = true
+			var f := FileAccess.open("%s/nature/%d_%d.h" % [dir, i, j], FileAccess.WRITE); f.store_buffer(flat.to_byte_array()); f.close()
+	var b: Node3D = load("res://beach/beach.gd").new(); root.add_child(b); var o := PackedFloat64Array([3072.0, 0.0, -512.0]); var noon := {"hour": 12.0, "rain": 0.0, "wind": 4.0}
+	ok(b.setup(dir), "beach finds its file and the ground"); b.follow(o, tiles, noon, true); var why: String = b.prove(); ok(why == "", "beach whole " + why)
+	ok(b.position == Vector3(-3072, 0, 512), "beach follows the origin")
+	var seen := func(layer: String) -> int: return b._nodes.filter(func(q: Dictionary) -> bool: return q.layer == layer and q.node.visible).size()
+	var low := 99.0; var high := -99.0
+	for q: Dictionary in b._nodes: var a: AABB = q.node.mesh.get_aabb(); low = minf(low, a.position.y); high = maxf(high, a.end.y)
+	ok(low > 2.0 and high > 8.0 and high < 11.0, "beach stands on its ground (%.1f to %.1f m)" % [low, high])
+	ok(seen.call("day") > 0 and seen.call("late") == 0, "umbrellas out at noon"); b.follow(o, tiles, {"hour": 21.0, "rain": 0.0, "wind": 4.0}, true); ok(seen.call("day") == 0 and seen.call("late") > 0, "umbrellas away at night")
+	b.follow(o, tiles, {"hour": 12.0, "rain": 0.5, "wind": 4.0}, true); ok(seen.call("day") == 0, "umbrellas away in rain"); b.follow(o, {}, noon, true); ok(b.shown == 0, "no beach without its tiles"); b.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
