@@ -149,6 +149,9 @@ func open_world(s: String) -> void:
 	add_child(director)
 	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("lab")), "state_dir": "user://state"})
 	if src is WorldSource and director.get("core"): _start_inside(src)
+	# --warm=seconds: let the drive and its traffic run this long before the first picture, for a view that only comes up on the way.
+	if opt.has("warm") and director.get("core"):
+		for i in int(opt.num("warm") * 30.0): elapsed += 1.0 / 30.0; director.step(1.0 / 30.0, _clock())      # the clock must move too, or the traffic thins out
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
 	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
