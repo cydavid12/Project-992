@@ -1,5 +1,5 @@
 """Step 2: lane network -> one compact binary per place for Runtime/app/director (format: API.md).  python3 build_graph.py miami new-york"""
-import collections, json, math, os, re, struct, sys
+import collections, hashlib, json, math, os, re, struct, sys
 import xml.etree.ElementTree as ET
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -392,10 +392,15 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     def add(p, z):
         s = clen(p); lp0.append(len(ps)); lpn.append(len(p)); llen.append(s[-1]); k = kappa(p)
         px.extend(p[:, 0]); py.extend(z); pz.extend(-p[:, 1]); ps.extend(s); pk.extend(k); pv.extend(comfort(s, k))
+    zend = {}
     for i, e in enumerate(E):
         el0.append(len(ledge)); eln.append(len(e["lanes"]))
         for l, q in enumerate(e["lanes"]):
-            s = clen(q); add(q, np.interp(s / max(s[-1], 1e-6), e["zs"] / e["zs"][-1], e["zv"])); ledge.append(i); lidx.append(l); lspd.append(e["speed"]); lwid.append(e["width"][l])
+            s = clen(q); zl = np.interp(s / max(s[-1], 1e-6), e["zs"] / e["zs"][-1], e["zv"])
+            if e.get("built_z"):                              # every point of the lane on the surface that is there, not only the road's few heights
+                hz = bl.height(q, bool(e["bridge"]), e.get("ways", {e["way"]})) - zl; ok = np.isfinite(hz) & (np.abs(hz) < 1.5)
+                if ok.any(): zl = zl + np.interp(s, s[ok], hz[ok])
+            zend[i, l] = float(zl[0]), float(zl[-1]); add(q, zl); ledge.append(i); lidx.append(l); lspd.append(e["speed"]); lwid.append(e["width"][l])
     NL = len(ledge); W = []
     J = {}; jid = lambda k: J.setdefault(k, len(J))
     tls = {}; prog = {t.get("id"): t for t in R.findall("tlLogic")}
@@ -403,7 +408,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C:
         a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
         c["p"] = np.stack([a[-1], a[-1] + tangent(a, 1) * 0.02]) if c["jump"] else bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))
-        za = E[c["a"]]["zv"][-1]; zb = za if c["jump"] else E[c["b"]]["zv"][0]; s = clen(c["p"]); u = s / max(s[-1], 1e-6); zt = za + (zb - za) * u * u * (3 - 2 * u)
+        za = zend[c["a"], c["la"]][1]; zb = za if c["jump"] else zend[c["b"], c["lb"]][0]; s = clen(c["p"]); u = s / max(s[-1], 1e-6); zt = za + (zb - za) * u * u * (3 - 2 * u)
         if bl.ok and not c["jump"] and s[-1] > 6 and (E[c["a"]].get("built_z") or E[c["b"]].get("built_z")):           # through a long junction as well on the surface that is there
             hz = bl.height(c["p"], bool(E[c["a"]]["bridge"] and E[c["b"]]["bridge"]), E[c["a"]].get("ways", set()) | E[c["b"]].get("ways", set())) - zt; ok = np.isfinite(hz) & (np.abs(hz) < 1.5)
             if ok.any(): k = np.flatnonzero(ok); zt = zt + np.interp(s, np.r_[-1e-6, s[k], s[-1] + 1e-6], np.r_[0.0, hz[k], 0.0])
@@ -567,6 +572,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         lay.append([k, {"float32": "f", "int32": "i", "uint8": "b"}[a.dtype.name], len(a), off]); off += a.nbytes
     meta = dict(schema="p992.road-graph/1", place=P.get("base", slug), area=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
                 credit="Invented place, own road map. Lane network derived with Eclipse SUMO netconvert (EPL-2.0)." if P.get("invented") else "Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
+    if bl.ok: meta["network"] = {"md5": hashlib.md5(open(bl.file, "rb").read()).hexdigest(), "what": "cache/worldgen/<place>/network.json: the built roads this graph lies on"}
+    json.dump(dict(edges=len(E), lanes=NL, ways=[sorted(int(w) for w in e.get("ways", {e["way"]})) for e in E]), open(f"{folder}/edge_ways.json", "w"))
     js = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode(); js += b" " * (-len(js) % 4)
     f = f"{OUT}/{slug}.p9g"
     with open(f, "wb") as h:

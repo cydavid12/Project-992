@@ -5,6 +5,7 @@ signal place_due(slug: String)       ## the car is in the dark of a tunnel and t
 var core: World
 var now := {}
 var _slug := ""
+var failed := ""                     ## why setup() gave up; "" = all is well
 var _u := 0.0
 
 
@@ -17,20 +18,29 @@ static func graph_file(slug: String, world_dir: String) -> String:
 	return ""
 
 
-func setup(ctx: Dictionary) -> void:
+## False: the files do not belong together or are missing (`failed` says it in one line, also in the log). Nothing drives then; the app must stop or say so.
+func setup(ctx: Dictionary) -> bool:
+	failed = ""
+	now = {}
 	_slug = ctx.slug
 	core = World.new()
 	core.travel = false
 	core.fixed_place = _slug
 	var f: String = graph_file(_slug, ctx.get("world_dir", ""))
 	if f == "":
-		push_error("director: no road graph for " + _slug + "; run Runtime/director/build_all.sh " + _slug)
+		failed = "director: no road graph for " + _slug + "; run Runtime/director/build_all.sh " + _slug
+		push_error(failed)
 		core = null
-		return
+		return false
 	core.files[_slug] = f
+	core.worlds[_slug] = ctx.get("world_dir", "")
 	var t: float = Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0
-	core.begin("", "", float(ctx.get("civil_unix", t)), int(ctx.get("seed", 992)))
+	if not core.begin("", "", float(ctx.get("civil_unix", t)), int(ctx.get("seed", 992))):
+		failed = core.refused if core.refused != "" else "director: no road graph for " + _slug
+		core = null
+		return false
 	now = core.frame(0.0, false)
+	return true
 
 
 func step(delta: float, clock: Dictionary) -> void:
@@ -53,6 +63,8 @@ static func _mid(pose: Transform3D, wheelbase: float) -> Dictionary:
 
 
 func ego() -> Dictionary:
+	if core == null:                                           # setup() failed: a standing car, so that an app that has not looked does not crash
+		return {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "pitch": 0.0, "roll": 0.0, "speed": 0.0, "accel": 0.0, "steer": 0.0, "brake": 1.0, "lamps": 0.0, "indicator": 0, "indicator_l": 0.0, "indicator_r": 0.0, "heave": 0.0, "body_pitch": 0.0, "body_roll": 0.0, "gear": 1, "rpm": 0.0, "wipers": 0.0, "lateral": 0.0, "throttle": 0.0, "stretch": "", "pull": 0.0}
 	var c: Dictionary = now.car
 	var r := _mid(c.pose, 2.457)
 	r.merge({"speed": c.speed, "accel": c.accel, "steer": c.steer, "brake": 1.0 if c.brake else 0.0, "lamps": c.lights, "indicator": c.indicator, "indicator_l": 1.0 if c.indicator < 0 and c.indicator_lit else 0.0, "indicator_r": 1.0 if c.indicator > 0 and c.indicator_lit else 0.0,
@@ -62,7 +74,7 @@ func ego() -> Dictionary:
 
 func traffic() -> Array:
 	var out := []
-	for t in now.traffic:
+	for t in now.get("traffic", []):
 		var r := _mid(t.pose, World.Sim.KINDS[t.kind][0] * 0.58)
 		r.merge({"id": t.seed, "kind": t.kind, "seed": t.seed, "speed": t.speed, "steer": 0.0, "brake": 1.0 if t.brake else 0.0, "indicator": t.indicator, "lamps": t.lights})
 		out.append(r)
@@ -71,6 +83,8 @@ func traffic() -> Array:
 
 ## Cars standing at the kerb: same fields as traffic(), ids that stay with the spot. Ask about once a second.
 func parked(radius: float) -> Array:
+	if core == null:
+		return []
 	var p: Vector3 = now.car.pose.origin
 	var out := []
 	for q in core.sim.parked_near(Vector2(p.x, p.z), radius):
@@ -87,18 +101,22 @@ func guests(list: Array) -> void:
 
 
 func signals(radius: float) -> Array:
+	if core == null:
+		return []
 	var p: Vector3 = now.car.pose.origin
 	return core.signals_near(Vector2(p.x, p.z), radius)
 
 
-func people() -> Array: return now.people
-func movers() -> Array: return now.ambient
-func events() -> Array: return now.events
-func guidance() -> Dictionary: return core.guidance()
-func route_ahead(metres: float, step_m: float) -> PackedFloat64Array: return core.way_ahead(metres, step_m)
+func people() -> Array: return now.get("people", [])
+func movers() -> Array: return now.get("ambient", [])
+func events() -> Array: return now.get("events", [])
+func guidance() -> Dictionary: return core.guidance() if core != null else {}
+func route_ahead(metres: float, step_m: float) -> PackedFloat64Array: return core.way_ahead(metres, step_m) if core != null else PackedFloat64Array()
 
 
 func weather() -> Dictionary:
+	if core == null:
+		return {}
 	var w: Dictionary = now.weather
 	var a := deg_to_rad(w.wind_from + 180.0)
 	return {"cloud": w.cloud, "rain": clampf(sqrt(w.rain / 14.0), 0.0, 1.0), "snowfall": clampf(sqrt(w.snowfall / 3.0), 0.0, 1.0), "wetness": w.wet, "snow": w.snow_land, "snow_road": w.snow_road, "fog": clampf((log(30000.0) - log(w.visibility)) / (log(30000.0) - log(150.0)), 0.0, 1.0),
