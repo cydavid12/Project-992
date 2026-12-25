@@ -38,4 +38,15 @@ Motion renders with shutter 1.0 of a 30 fps frame (1/30 s), twice the 180 degree
 Lens part, 2560 x 1664, 4 Linux cores: 1.2 s a frame; with `shimmer` 9.9 s. Grain: 0.34 s for one 2560 x 1664 frame on one Linux core; at equal quality (x265, CRF 18, moving still) the file grew by 18 %.
 
 ## Report
-Works: vibration closes over the loop (checked as numbers) and joins the clips; the lens part was viewed in the test street, Swiss Alps and Dubai. Never checked: full-size pictures, moving footage at full rate, the interpolation step, event patches, the Mac. Shimmer was viewed only in still frames.
+Before and after, 1:1 crops of 2560 px at 24 to 32 samples: `Handoff/renders/photolook/photolook.jpg`. Exposures used: Alps 1.25 (was 0.75), Amalfi 1.95 (was 1.55), Tokyo unchanged.
+
+| | bright parts 95 % | highlights 99 % | fine detail, noise left out |
+|---|---|---|---|
+| Alps | 196 to 220 | 205 to 229 | +17 % |
+| Amalfi | 195 to 214 | 203 to 223 | +7 % (near slope +29 %) |
+| Tokyo | unchanged | unchanged | -2 %, though signs and shutters read better |
+
+Works: film response, veil, white balance, noise. Fixed: v1's lateral colour blurred red and blue over the whole picture (two thirds of the 1 px detail lost).
+**Cannot be fixed here:** waxy snow and comb-like far forest, shrubs as separate balls, plastic bollards and pipes, flat windows, blue shade in the Alps (too strong a colour even after white balance: scene sky). The pictures are closer to photographs; none would pass as one yet.
+To do by others: call CameraLook in the ten places; grain in pack_encode; shutter 0.5 and no interpolation in Motion.
+Never checked: full-frame 2560 pictures or moving footage with this look, the other seven places, golden, twilight and overcast presets, event patches, the Mac, Display P3. No outside person judged a blind sheet. Lens cost and file growth above were measured with v1.

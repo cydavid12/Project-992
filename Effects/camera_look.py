@@ -106,7 +106,7 @@ class CameraLook:
         cx, cy = x - V("W") * .5, y - V("H") * .5; r2 = (cx * cx + cy * cy) / ((V("W") * V("W") + V("H") * V("H")) * .25)
 
         def shift(sock, dx, dy):
-            n = N.new("CompositorNodeDisplace"); n.inputs["Interpolation"].default_value = "Bicubic"
+            n = N.new("CompositorNodeDisplace"); n.inputs["Interpolation"].default_value = "Bilinear"
             for e in ("Extension X", "Extension Y"): n.inputs[e].default_value = "Extend"
             L(sock, n.inputs["Image"]); L(combine(g, dx, dy, 0.), n.inputs["Displacement"]); return n.outputs[0]
         if k["shimmer"] > 0:
