@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _neon()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -23,6 +23,24 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## Light of the signs: a picture made here is found, copied to the right place, follows the car, goes out by day, and the wave runs once. The shader text is the same in every track.
+func _neon() -> void:
+	var top := ProjectSettings.globalize_path("res://").path_join("../facades/godot/neon"); var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(top.path_join("neon_city.gd"))
+	ok(code.reload() == OK, "neon city compiles")
+	var text := FileAccess.get_file_as_string(top.path_join("neon_light.gdshaderinc"))
+	for f: String in ["streets/godot/streets", "vehicle/godot/shaders", "cast/godot/shaders"]: ok(text != "" and text == FileAccess.get_file_as_string(top.path_join("../../..").path_join(f).path_join("neon_light.gdshaderinc")), "neon light is the same in " + f)
+	var d := OS.get_user_data_dir().path_join("neon_test/facades/neon"); DirAccess.make_dir_recursive_absolute(d)
+	var im := Image.create_empty(512, 256, false, Image.FORMAT_RGB8); im.set_pixel(200, 100, Color(1, 0, 0)); im.set_pixel(456, 100, Color(0, 1, 0)); im.save_png(d.path_join("-1_2.png"))
+	var j := FileAccess.open(d.path_join("neon.json"), FileAccess.WRITE); j.store_string('{"schema":"p992.neon/1","tile":256,"top":8.0,"tiles":[[-1,2]]}'); j.close()
+	var n: Node = code.new(); root.add_child(n); ok(n.open("user://nothing_here") == 0, "no signs, no light"); ok(n.open(OS.get_user_data_dir().path_join("neon_test")) == 1, "one picture found")
+	var o := PackedFloat64Array([-256.0, 0.0, 512.0]); n.follow(Vector3(200, 2, 100), Vector3.FORWARD, o, 0.0, 0.03); ok(n._at == Vector2.INF, "by day nothing is copied")
+	n.follow(Vector3(200, 2, 100), Vector3.FORWARD, o, 1.0, 0.03); var p := Vector2i(Vector2(-56, 612) - n._at)      # the red pixel lies at x -56, z 612 on the map
+	ok(n._pic.get_pixel(p.x, p.y).r > 0.9 and n._pic.get_pixel(p.x + 256, p.y).g > 0.9, "colour and direction at the right place")
+	var before: Vector2 = n._at; n.follow(Vector3(203, 2, 100), Vector3.FORWARD, o, 1.0, 0.03); ok(n._at == before, "standing still copies nothing"); n.follow(Vector3(200, 2, 20), Vector3.FORWARD, o, 1.0, 0.03); ok(n._at != before, "driving on moves the picture")
+	ok(not n.wave(Vector2(9000, 9000)) and n.wave(Vector2(-56, 612)), "the wave runs only where there are signs")
+	for i in 400: n.follow(Vector3(200, 2, 20), Vector3.FORWARD, o, 1.0, 0.03)
+	ok(n._wave == 0.0, "the wave ends"); n.close(); n.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
