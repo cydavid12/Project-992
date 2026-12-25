@@ -355,3 +355,9 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 02:15 UTC: chapters worker finished cleanly (film path stays as fallback: core 55, host 44 Swift tests, 5/5 pipeline parts, on Linux). Reuse for real time: RouteSchedule.visitStart, Motion/route.py (RoutePath, traffic, drive).
 - 02:20 UTC: lib/chasecar merged: automatic light copy of the car (0.46-0.69 GB, 2-10 s to load; first build 11-14 min). Input for rt/vehicle's detail levels.
 - 02:35 UTC: Porsche rear pass merged (d325585) and shown to the user: panels joined, tyres visible, better paint. Vehicle/ is now frozen for the real-time export. Asked: brighter or darker silver.
+
+## 02:10 UTC (clock) INTEGRATION 1
+- All eleven rt/* branches merged into main (0a24098) without conflicts. Merged only: the parts have NOT been run together yet.
+- Next milestone M1: one real Miami stretch (rt/worldgen tiles, rt/streets, rt/nature, rt/light, the Porsche, rt/director driving) running in Runtime/app. rt/runtime integrates; rt/worldgen delivers tiles first, because every score waits for them.
+- Missing API.md: worldgen, vehicle, light, director, ocean, nature, scans, recon.
+- Lab: 11 faults on the stand-in world, nothing scored yet (Runtime/lab/DEFECTS.md).
