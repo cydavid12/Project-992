@@ -5,7 +5,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform int kind = 0;
 uniform sampler2D t_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool has_normal = false;
-uniform vec3 paint_face : source_color = vec3(0.785, 0.834, 0.871);
+uniform float silver = 1.0;
 uniform float contact_y = -10.0;       // height of the road in the hub's space; a loaded tyre flattens there
 uniform float disc_heat = 0.0;
 varying float v_px;
@@ -41,9 +41,7 @@ void fragment() {
 		float cloud_on = shows(0.006, px); vec3 cl = vec3(vnoise(v_pos * 330.0), vnoise(v_pos * 330.0 + 5.0), vnoise(v_pos * 330.0 + 11.0)) - 0.5;
 		s.lean = a * 0.20 * f1 + b * 0.15 * f2 + cl * 0.045 * cloud_on;
 		s.color *= mix(vec3(1.0), vec3(0.573, 0.602, 0.630), pow(1.0 - facing, 1.7)) * mix(1.0, mix(0.82, 1.16, a.y + 0.5), f1);
-		s.rough = mix(0.37, 0.34, f1); s.metal = 0.84; s.coat = 1.0; s.coat_rough = 0.02; spec = 0.4;
-		// Sprayed lacquer is never flat: shallow waves (0.2 m), and orange peel (5 mm) near by.
-		s.coat_lean = (vec3(vnoise(v_pos * 5.5), vnoise(v_pos * 5.5 + 3.0), vnoise(v_pos * 5.5 + 8.0)) - 0.5) * 0.010 + (vec3(vnoise(v_pos * 190.0), vnoise(v_pos * 190.0 + 3.0), vnoise(v_pos * 190.0 + 8.0)) - 0.5) * 0.012 * shows(0.010, px);
+		s.color *= silver; s.rough = mix(0.37, 0.34, f1); s.metal = 0.84; s.coat = 1.0; s.coat_rough = 0.02; spec = 0.4;
 	} else if (kind == 2) {
 		float show; vec4 t = twill(v_pos, n, px, view, show, adir); bool matte = s.rough > 0.0 && int(COLOR.r * 255.0 + 0.5) == 1;
 		s.color = vec3(0.95, 0.985, 1.03) * 0.058 * t.w; s.lean = t.xyz; s.rough = mix(0.50, 0.40, show); s.metal = 0.82; s.coat = matte ? 0.75 : 1.0; s.coat_rough = matte ? 0.33 : 0.045; aniso = 0.7 * show;
