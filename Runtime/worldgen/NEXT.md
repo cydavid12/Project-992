@@ -50,7 +50,7 @@ From the pictures of this stretch also: a slanted glass block and a low stone ha
 
 ## 4. Smaller faults, not started
 - A dark band across road, grass and walls at km 6.5 and 24.6; suspected: the step between two shadow ranges at 110 m (rt/light), untested. The sand-coloured mounds at km 26.4 are probably gone with the old parapets; no picture was taken.
-- Parapet open at km 25.72, 21.6 m left of the path. Eight decks with 4.70 to 4.90 m instead of 4.9 m. `wg_check` lists 9 objects on the road, on lanes `wg_clear.py` does not know (service roads, turning areas).
+- Parapet open at km 25.72, 21.6 m left of the path. Eight decks with 4.70 to 4.90 m instead of 4.9 m. `wg_check` lists 9 objects on the road that `wg_clear.py` does not (probably service roads and turning areas, not looked into).
 - Ocean Drive, south end: a plain slab where stepped Art Deco hotels and trees stand.
 - MacArthur: photographs show a wide grass strip, hedge, steel rail and ships behind it; ours has walls close by.
 - 21 houses begin 0.1 to 1.6 m above ground, and `wg_check.py` does not catch it.
