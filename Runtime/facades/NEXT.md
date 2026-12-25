@@ -44,3 +44,13 @@ See "Known faults" in `API.md` for what was finished and what was only seen in a
 string lights on palms, light pools per hotel on the pavement, sign sheet that grows, night check of the glass.
 Also open: the block across the street with a chessboard of lit panes is worldgen's house; who gives it
 rooms was to be agreed with rt/worldgen and has not been.
+
+## Do first: fronts against the merged worldgen
+Main's worldgen now has laser heights and splits houses into `#1`/`#2` parts. That changes 13 hand-specified
+fronts (for example HALCYON 15 to 9.5 m, ALCIONA 31 to 16 m plus parts). The specs in `places/miami.py` and
+`replace_miami.json` are still the 98-front state from before that merge, and all pictures are from that world.
+With the new `buildings.json`, `build.py miami` builds 103 fronts without error, but heights, storeys and
+the parts were not looked at and the tiles were not rebuilt. Rebuild worldgen's buildings, check each hand
+spec against its new height, then install and look.
+The full-light dusk picture of the present state is owed too: `dusk_12th.jpg` is one commit behind
+(bulbs still circle off the leaning palm trunks there; fixed since, seen only in the cheap test shot).
