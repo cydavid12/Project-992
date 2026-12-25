@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -73,6 +73,17 @@ func _speed() -> void:
 	var g := OceanGpu992.new(); g.waiting = 3; for i in 500: g._readback({"t": 0.0, "shore": true, "corner": Vector2.ZERO})
 	ok(g.asked_n == 0 and g.held_n == 500 and g.waiting == 3, "the sea asks for no new heights before the last have come")
 	ok(FileAccess.get_file_as_string("res://ocean/ocean_gpu.gd").count("texture_get_data_async(") == 1, "one guarded place reads the sea back")
+
+## Camera: the Porsche (as measured in the Mac pictures: 1.62 m wide, 2.2 m behind its middle) takes about a third of the picture. Motion record: mended only after a free that came late.
+class FakeMain extends Node:
+	var car: Node3D
+	var _traffic := {}
+func _motion() -> void:
+	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height > 1.9, "the car takes a third of the picture (%.2f)" % share); c.free()
+	var m := FakeMain.new(); m.car = Node3D.new(); var body := MeshInstance3D.new(); body.mesh = BoxMesh.new(); m.car.add_child(body); m.add_child(m.car); var other := Node3D.new(); m.add_child(other); m._traffic = {1: other}; root.add_child(m)
+	var st: Node = load("res://core/steady_motion.gd").new(); st.main = m; st._process(0.1); m.car.position.z = -1.0; st._process(0.1)
+	st._mend(); ok(st.mended == 0, "nothing freed, nothing mended")
+	st._freed = true; st._mend(); st._mend(); ok(st.mended == 1 and st._parts_was.size() == 1, "a late free is mended once"); st.free(); m.free()
 
 func _places() -> void:
 	ok(Places.scheduled(0.0, []) == "nocturne" and Places.scheduled(6 * 8640.0, []) == "miami" and Places.scheduled(86399.0, []) == "tokyo", "clock order")

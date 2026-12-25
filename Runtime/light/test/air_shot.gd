@@ -1,8 +1,14 @@
 extends SceneTree
-## air_shot.gd out.png low|noon|night|off 0|1
+## air_shot.gd out.png low|noon|night|off 0|1 [out2.png kind 0|1 ...]
 ## Lane paint, a car-sized box, and (low sun) trees across the sun. Clouds stay off so a software frame stays short.
 func _init() -> void:
-	var a := OS.get_cmdline_user_args()
+	var all := OS.get_cmdline_user_args()
+	for i in range(0, all.size() - 2, 3):
+		await _one(all.slice(i, i + 3))
+		for c in root.get_children(): c.free()
+	quit()
+
+func _one(a: PackedStringArray) -> void:
 	var kind := a[1]
 	var fx := a[2] == "1"
 	var wh := (OS.get_environment("AIR_SIZE") if OS.has_environment("AIR_SIZE") else "1280x720").split("x")
@@ -57,7 +63,6 @@ func _init() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a[0])
 	print("AIR kind=%s fx=%s alt=%.2f gain=%.3f n=%d haze=%.3f sun=%s temp=%.1f size=%s" % [kind, int(fx), rad_to_deg(rig.state.sun_alt), rig.lens.shaft_gain, rig.lens.shaft_samples, rig.lens.haze_road, rig.lens.sun_uv, rig._temp_c(), root.size])
-	quit()
 
 func _box(at: Vector3, size: Vector3, col: Color) -> void:
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; m.position = at

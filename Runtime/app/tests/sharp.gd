@@ -6,7 +6,9 @@ extends SceneTree
 const DT := 1.0 / 30.0; const N := 14; const LINE := 0.10; const GAP := 4.0
 var a := {"out": "", "size": "960x540", "up": "", "only": "", "shutter": "0.5"}
 var cam := ChaseCamera.new(); var lens := P992LensEffect.new(); var car: Node3D; var plate: MeshInstance3D; var litter: Node3D; var bad := 0
-class Main: extends Node3D; var car: Node3D; var _traffic := {}
+class Main extends Node3D:
+	var car: Node3D
+	var _traffic := {}
 var main := Main.new(); var steady: Node = preload("res://core/steady_motion.gd").new()
 
 func _init() -> void:
