@@ -17,8 +17,14 @@ def proj(slug):
 def fetch_overpass(slug, bb, dst):
     b = f"{bb[1]},{bb[0]},{bb[3]},{bb[2]}"
     q = f"[out:xml][timeout:120];(way[highway]({b});relation[type=restriction]({b});way[natural~'water|coastline|beach|glacier']({b});way[waterway~'river|riverbank']({b});node[highway]({b});node[tourism]({b});node[place]({b});node[natural]({b});node[historic]({b}););(._;>;);out;"
-    r = urllib.request.Request("https://overpass.kumi.systems/api/interpreter", urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": "road-graph-builder/1"})
-    open(dst, "wb").write(urllib.request.urlopen(r, timeout=180).read())
+    import time
+    for k, u in enumerate(["https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"] * 2):
+        try:
+            b = urllib.request.urlopen(urllib.request.Request(u, urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": "road-graph-builder/1"}), timeout=170).read()
+            if b"</osm>" in b[-200:]: open(dst, "wb").write(b); return
+        except OSError as x: print("  overpass:", x)
+        time.sleep(20)
+    raise SystemExit("no Overpass server answered")
 
 
 def extract(slug):

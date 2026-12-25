@@ -18,7 +18,8 @@ const REGION := {
 	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6},
 	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4}}
 const EGO_LEN := 4.57
-const NOSE := 3.51 - 2.457      # front axle to nose
+const PULL := 9.0               # metres driven while moving to or from the kerb
+const KERB := 2.25              # from the middle of the outer lane to the middle of a parked car
 
 var g: Graph
 var rng: RandomNumberGenerator
@@ -53,8 +54,12 @@ var still := PackedFloat32Array()
 var goal := PackedInt32Array()           # row in the travel time table
 var seed_of := PackedInt32Array()
 var born := PackedFloat64Array()
-var park := PackedFloat32Array()         # > 0: stops at this place on its lane and parks
-var parked_at := PackedInt32Array()
+var park := PackedFloat32Array()         # > 0: pulls in at the kerb with its nose here
+var leave := PackedFloat32Array()        # > 0: pulls out from the kerb, nose started here
+var parked_at := PackedInt32Array()      # the parking space concerned (edge * 256 + number)
+var kerb := {}                           # spaces that differ from their usual state: key -> [taken, kind, seed, time]
+var hour := 12.0
+var fill := 0.7                          # share of kerb spaces taken
 var far := PackedByteArray()             # decides only every third tick
 
 var occ := {}
@@ -86,7 +91,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, parked_at, far]:
 		x.resize(CAP)
 	for i in CAP:
 		kind.append("")
@@ -132,6 +137,7 @@ func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
 	born[i] = now
 	far[i] = 0
 	park[i] = -1.0
+	leave[i] = -1.0
 
 
 func remove(i: int) -> void:
@@ -390,6 +396,8 @@ func step() -> void:
 		var k := pi[i]
 		var f := odo[i]
 		var r: float = f - ln[i]
+		if park[i] > 0.0 and f - st[k] > park[i] - 1.0:
+			continue
 		while k >= 0:
 			var l := p[k]
 			if not occ.has(l):
@@ -431,6 +439,8 @@ func step() -> void:
 			_advance(i)
 	pt = _lap(3, pt)
 	if tick % 5 == 0:
+		if g.urban and tick % 20 == 0 and rng.randf() < 0.35:
+			_think_leave()
 		_populate()
 		pt = _lap(4, pt)
 
@@ -589,8 +599,11 @@ func _drive(i: int, dt: float) -> void:
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < look:
 		wall = minf(wall, end - 0.5)
-	if park[i] > 0.0 and k == 0:
-		wall = minf(wall, maxf(park[i] - s, 0.02))
+	if park[i] > 0.0:
+		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
+		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
+	elif leave[i] > 0.0:
+		vt = minf(vt, 3.5)
 	if wall < 1e8:
 		acc = minf(acc, _wall(wall, vi, am))
 		if vi < 0.6:
@@ -661,6 +674,15 @@ func _advance(i: int) -> void:
 			elif g.lane_edge[l] == g.flow_goal[goal[i]]:
 				stat.goals += 1
 				goal[i] = rng.randi() % g.flow_goal.size()
+	if park[i] > 0.0 and nv < 0.1 and s_of(i) > park[i] - 1.2:
+		kerb[parked_at[i]] = [true, kind[i], seed_of[i], now, i]
+		stat.parked += 1
+		park[i] = -1.0
+		remove(i)
+		stat.despawn -= 1
+		return
+	if leave[i] > 0.0 and s_of(i) > leave[i] + PULL:
+		leave[i] = -1.0
 	if odo[i] > st[pi[i]] + g.lane_len[p[pi[i]]] + 0.01:
 		odo[i] = st[pi[i]] + g.lane_len[p[pi[i]]]
 		v[i] = 0.0
@@ -683,7 +705,10 @@ func _advance(i: int) -> void:
 		if latq[i] > 0.88:
 			lc_old[i] = -1
 	elif (tick + i) % 5 == 0 and p[pi[i]] < g.nl:
-		_think_lane(i)
+		if i > 0 and park[i] < 0.0 and leave[i] < 0.0 and rng.randf() < 0.012:
+			_think_park(i)
+		if leave[i] < 0.0:
+			_think_lane(i)
 
 
 func _through_tunnel(i: int, c: int) -> void:
@@ -809,6 +834,123 @@ func _ahead(l: int, s: float, i: int) -> Vector2:
 			if o[w] != i and o[w + 1] > s and o[w + 2] - s < r.x:
 				r = Vector2(o[w + 2] - s, v[o[w]])
 	return r
+
+
+# ------------------------------------------------------------------ the kerb
+## Spaces along a road where cars may stand: number of them (first one starts 14 m from the corner, 6.6 m each).
+func spaces(e: int) -> int:
+	if not g.urban or g.edge_class[e] < 6 or g.edge_flags[e] & (Graph.HIGHWAY | Graph.TUNNEL | Graph.BRIDGE | Graph.PORTAL_IN | Graph.PORTAL_OUT) or g.edge_speed[e] > 15.0:
+		return 0
+	return clampi(int((g.edge_len[e] - 30.0) / 6.6), 0, 250)
+
+
+## A space is taken or free by a rule fixed to the spot and the hour, unless a driver has changed it since.
+func taken(e: int, n: int) -> bool:
+	var k = kerb.get(e * 256 + n)
+	if k != null and now - k[3] < 7200.0:
+		return k[0]
+	return Seeds.at(e, n, 31) < 0.93 and Seeds.at(e, n, 32 + int(hour / 3.0)) < fill
+
+
+func space_s(n: int) -> float:
+	return 14.0 + 6.6 * n + 5.4
+
+
+func _think_park(i: int) -> void:
+	var l := lane_of(i)
+	var e := g.lane_edge[l]
+	if l != g.edge_lane0[e] or ln[i] > 5.6 or ln[i] < 3.0 or lc_dir[i] != 0 or not held[i].is_empty():
+		return
+	var s := s_of(i)
+	for n in range(maxi(1, int((s + v[i] * v[i] / 2.4 + PULL - 8.0) / 6.6)), mini(spaces(e), int((s + 70.0) / 6.6))):
+		if taken(e, n) or taken(e, n - 1) or space_s(n) < s + v[i] * v[i] / 2.4 + PULL + 2.0:
+			continue
+		for j in CAP:                                         # somebody else is already heading for it
+			if on[j] == 1 and park[j] > 0.0 and absi(parked_at[j] - (e * 256 + n)) < 2:
+				return
+		park[i] = space_s(n)
+		parked_at[i] = e * 256 + n
+		var p: PackedInt32Array = path[i].slice(0, pi[i] + 1)
+		path[i] = p
+		start[i] = start[i].slice(0, pi[i] + 1)
+		return
+
+
+## One parked car near the Porsche drives off when the lane is clear.
+func _think_leave() -> void:
+	if _near.is_empty():
+		return
+	var e := _near[rng.randi() % _near.size()]
+	var c := spaces(e)
+	if c < 2:
+		return
+	var n := rng.randi() % c
+	if not taken(e, n) or taken(e, mini(n + 1, c - 1)) and n < c - 1:
+		return
+	var l := g.edge_lane0[e]
+	var s := space_s(n)
+	if s + PULL + 12.0 > g.lane_len[l]:
+		return
+	var o = occ.get(l)
+	if o != null:
+		for w in range(0, o.size(), 3):
+			if o[w + 1] > s - 12.0 - v[o[w]] * 5.0 and o[w + 2] < s + 14.0:
+				return
+	for j in CAP:
+		if on[j] == 1 and (path[j].has(l) and s < 60.0 and lane_of(j) != l or parked_at[j] / 256 == e and park[j] > 0.0):
+			return
+	var i := 1
+	while i < CAP and on[i] == 1:
+		i += 1
+	if i == CAP:
+		return
+	var q := parked_look(e, n)
+	place(i, q[0], l, s, 0.0)
+	seed_of[i] = q[1]
+	leave[i] = s
+	kerb[e * 256 + n] = [false, "", 0, now, -1]
+	stat.left_parking += 1
+	if kerb.size() > 1500:
+		for k in kerb.keys():
+			if now - kerb[k][3] > 7200.0:
+				kerb.erase(k)
+
+
+func parked_look(e: int, n: int) -> Array:
+	var k = kerb.get(e * 256 + n)
+	if k != null and k[0] and now - k[3] < 7200.0:
+		return [k[1], k[2]]
+	var t: Dictionary = REGION.get(g.slug, REGION["miami"])
+	var small := ["compact", "hatch", "sedan", "estate", "suv", "suv_large", "kei", "kei_van", "van", "exotic_gt"]
+	var x := 0.0
+	for q in small:
+		x += t.get(q, 0.0)
+	var u := Seeds.at(e, n, 33 + int(hour / 3.0)) * x
+	for q in small:
+		u -= t.get(q, 0.0)
+		if u <= 0.0 and t.has(q):
+			return [q, int(Seeds.at(e, n, 60 + int(hour / 3.0)) * 2147483000.0)]
+	return ["sedan", 1]
+
+
+## Parked cars within r metres: [stable id, kind, seed, Transform3D]. Ask about once a second.
+func parked_near(at: Vector2, r: float) -> Array:
+	var out := []
+	for e in g.edges_near(at.x, at.y, r):
+		for n in spaces(e):
+			if not taken(e, n):
+				continue
+			var l := g.edge_lane0[e]
+			var k := parked_look(e, n)
+			var len_: float = KINDS[k[0]][0]
+			var s := space_s(n) - len_ * 0.78
+			var q := g.pos(l, s)
+			if Vector2(q.x, q.z).distance_to(at) > r:
+				continue
+			var t := g.dir(l, s)
+			q += Vector3(-t.y, 0.0, t.x) * KERB * (-1.0 if g.left else 1.0)
+			out.append([e * 256 + n, k[0], k[1], Transform3D(Basis.looking_at(Vector3(t.x, 0, t.y), Vector3.UP), q)])
+	return out
 
 
 # ------------------------------------------------------------------ people on foot
@@ -1089,6 +1231,11 @@ func _at(i: int, o: float) -> Vector3:
 		if k == pi[i] or st[k] + 0.01 >= st[pi[i]]:
 			var t := g.dir(l, s)
 			q += Vector3(-t.y, 0.0, t.x) * y
+	if park[i] > 0.0 or leave[i] > 0.0:
+		if k == pi[i]:
+			var x := clampf((s - park[i] + PULL + ln[i] * 0.2) / PULL, 0.0, 1.0) if park[i] > 0.0 else 1.0 - clampf((s - leave[i] + ln[i] * 0.2) / PULL, 0.0, 1.0)
+			var t := g.dir(l, s)
+			q += Vector3(-t.y, 0.0, t.x) * KERB * x * x * (3.0 - 2.0 * x) * (-1.0 if g.left else 1.0)
 	return q
 
 
