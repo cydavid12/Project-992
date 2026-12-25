@@ -77,7 +77,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
 	float oil = 0.;
 #ifdef WEAR_MAP
-	tr = wear_px.r * use; oil = wear_px.g * use * 2. * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
+	tr = smoothstep(.05, .75, wear_px.r) * use; oil = smoothstep(.03, .34, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
 #else
 	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
 #endif
