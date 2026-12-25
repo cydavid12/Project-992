@@ -76,7 +76,7 @@ def main(slug):
             if L < 6:
                 continue
             n = np.array([(b - a)[1], -(b - a)[0]]) / L * (1 if ccw else -1); m = (a + b) / 2; g = float(roads.distance(Point(m + n * 2)))
-            if g < 16 and h.poly.distance(Point(m + n * 3)) > 2 and (best is None or g < best[0]):
+            if g < 26 and h.poly.distance(Point(m + n * 3)) > 2 and (best is None or g < best[0]):
                 best = (g, m, n)
         if best:
             g, m, n = best; ledges.append([*m, float(h.roof_z + h.par), math.atan2(-n[0], n[1]), float(h.base)])

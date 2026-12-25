@@ -23,6 +23,7 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 | `windows.home`, `.office` | `{"hour": share lit}`, straight lines between, closed over midnight | published, waits for worldgen |
 | `shop_close` | hour, may pass 24 | published, waits for worldgen |
 | `balance_k`, `city_glow` | white balance after dark; share of the sky glow | yes |
+| `day_lift` | stops added to the day exposure where streets lie in the shade of towers (New York 1.3); absent = 0 | yes |
 | `flood` (`share`, `colors`, `nits`), `signs` (`density`, `nits`) | facades flooded in one colour; signs | **not yet** |
 
 ## Stand-alone
@@ -30,7 +31,7 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 
 ## How it works
 - **Sky:** tables after Hillaire 2020 in compute shaders, three-channel numbers fitted to a spectral sky (`tools/fit_spectrum.py`). **Air:** the same tables applied by depth after the sky is drawn, so far things fade into the exact horizon behind them. **Clouds:** ray-marched into a panorama that is densest ahead, one 64th of it per frame, two finished maps cross-faded and moved with wind and car. **Cloud shade:** the sun dims by the shade measured at the camera; distant ground is corrected for its own shade.
-- **Global light:** `P992StreetProbes`. **Lens:** shutter blur per object (0.5 of the frame), white balance that follows the light, film response, a 3.5 % veil, grain.
+- **Global light:** `P992StreetProbes`. **Lens:** shutter blur per object (0.5 of the frame), white balance that follows the light, film response, a 3.5 % veil, grain, a shoulder above 3 x display white (ends at 12) so that lamp outlines can be anti-aliased, single dark pixels taken out (`finish.gdshader`). Lamp glass: `P992StreetLamps.glass_nits()`, light over glass area.
 - **Engine fault worked around (4.8):** with camera attributes on, the sky's reflection map is multiplied by the exposure twice (`sky.cpp`, `baked_exposure`), so skylight all but vanishes. The rig applies the exposure itself.
 
 ## Tests

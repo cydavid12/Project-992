@@ -55,6 +55,7 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 		city = cities.get(slug, cities.miami)
 		night_k = city.balance_k
 		city_glow = city.city_glow
+		day_lift = 1.05 + float(city.get("day_lift", 0.0))      # streets between towers lie in shade: a camera there opens up
 		place.lat = lat; place.lon = lon
 		_w = {}
 		snap()
@@ -129,7 +130,7 @@ func _tile_in(tile: Node) -> void:
 		var glass := P992StreetLamps.kelvin(P992StreetLamps.KIND[kind].k)
 		if n.material_override is ShaderMaterial:   # a camera sees a lamp's glass warm at the rim, not as a white disc
 			n.material_override.set_shader_parameter("lamp_color", Color(glass.r, glass.g * 0.86, glass.b * 0.62).linear_to_srgb())
-			n.material_override.set_shader_parameter("lamp_energy", 55.0)
+			n.material_override.set_shader_parameter("lamp_nits", P992StreetLamps.glass_nits(String(n.name), kind))
 		if announced or String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the app lit it, or the same posts again, coarser
 		if lamps.adopt(n, city): _posts[n.get_instance_id()] = true
 

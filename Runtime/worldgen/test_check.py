@@ -51,7 +51,7 @@ def save(p, M):
 base = run() if fresh() else {}
 print("clean tile:", base)
 ok = True
-for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house"):
+for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house", "low deck"):
     p = fresh()
     if kind.startswith("object"):
         import wg_state
@@ -66,7 +66,12 @@ for kind in ("hole or double ground", "inside out", "ground off the surface", "o
         json.dump(I, open(p + ".json", "w"))
     else:
         M = meshes(p)
-        if kind.startswith("hole"):
+        if kind == "low deck" and ("bridges", "concrete") not in M:
+            print("not tested: low deck (no deck over a road in this tile; use one with a flyover)")
+            continue
+        if kind == "low deck":                                   # the deck sinks two and a half metres
+            M[("bridges", "concrete")][0][:, 1] -= 2.5
+        elif kind.startswith("hole"):
             k = ("ground", "asphalt")
             M[k][1] = M[k][1][:-60]
         elif kind == "inside out":

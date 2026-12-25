@@ -296,6 +296,15 @@
   "size_m": 2.0,
   "src": "ph:asphalt_track"
  },
+ "road/limestone": {
+  "author": "Rob Tuytel",
+  "mean_albedo": 0.1138,
+  "page": "https://polyhaven.com/a/asphalt_02",
+  "rough": 0.768,
+  "sha256": "28f5ba8690553f192c0e5e1a5ff40f34765b4b93f4cc7059b1a3e9c795b6c28c",
+  "size_m": 3.0,
+  "src": "ph:asphalt_02"
+ },
  "road/worn": {
   "author": "Jenelle van Heerden, Sergej Majboroda",
   "mean_albedo": 0.23,
