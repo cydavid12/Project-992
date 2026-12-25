@@ -7,6 +7,8 @@
 
 **Wrong:** rain restarts at both joins; far end of the departure bore is slightly blue; a lamp crosses the clock dial; courthouse windows are flat panels; headlamps run at 0.3, so dark tunnel sections may not match neighbours. One early draft render of frame 640 hung; not reproduced.
 
+The street still is heavily motion-blurred near the camera; the sign gain changed after the seam pair.
+
 **Never checked:** moving video, interpolation, 2560x1664, Mac.
 
 **Left out:** driving over the bridge, tram, searchlight, ring-shaped freight line, traffic signal, hero stores, landmarks library, events.
