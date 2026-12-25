@@ -85,7 +85,7 @@ var _near_w := PackedFloat32Array()
 var _near_at := Vector2(1e9, 1e9)
 var perf := PackedInt64Array([0, 0, 0, 0, 0])   # microseconds: tables, people, drive, move, populate
 var why := []                            # last reason a turn was refused, for the tests
-var stat := {"spawn": 0, "despawn": 0, "red_npc": 0, "red_ego": 0, "hard_ego": 0, "hard_npc": 0, "towed": 0, "missed": 0, "lane_changes": 0, "parked": 0, "left_parking": 0, "ped_groups": 0, "ped_hit": 0, "ego_stuck": 0, "overlap": 0, "ego_wait_max": 0.0, "goals": 0, "gave_way": 0}
+var stat := {"spawn": 0, "despawn": 0, "red_npc": 0, "red_ego": 0, "hard_ego": 0, "hard_npc": 0, "towed": 0, "missed": 0, "lane_changes": 0, "parked": 0, "left_parking": 0, "ped_groups": 0, "ped_hit": 0, "ego_stuck": 0, "overlap": 0, "ego_wait_max": 0.0, "goals": 0, "gave_way": 0, "held_at_line_ego": 0, "held_at_line_npc": 0}
 
 
 func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) -> void:
@@ -167,7 +167,7 @@ func _next_edge(i: int, e: int) -> int:
 	var b := -1
 	var bt := 1e18
 	for k in range(g.eadj0[e], g.eadj0[e + 1]):
-		var q := g.flow_time[row + g.eadj[k]] + g.edge_len[g.eadj[k]] / g.edge_speed[g.eadj[k]]
+		var q := g.flow_time[row + g.eadj[k]] + g.edge_len[g.eadj[k]] / g.edge_speed[g.eadj[k]] + (90.0 if ln[i] > 7.0 and g.eadj_turn[k] in [1, 2] else 0.0)   # long vehicles keep straight on
 		if q < bt:
 			bt = q
 			b = g.eadj[k]
@@ -297,7 +297,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 		var f := g.foe[q]
 		var h = resv.get(f - g.nl)
 		if h != null:
-			for j in h:
+			for j in h.duplicate():
 				if j == i:
 					continue
 				var m := _elem(j, f)
@@ -310,6 +310,10 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 					if g.foe[w] == L:
 						clear = g.foe_b[w]
 						break
+				if rear < clear + 0.6 and wait[i] > 6.0 and still[j] > 4.0 and odo[j] < start[j][m] and pi[j] < m:
+					_release_from(j, m)                           # it is not using its turn
+					stat.gave_way += 1
+					continue
 				if rear < clear + 0.6:
 					why[i] = "held" + str([j, f])
 					return false
@@ -409,10 +413,13 @@ func step() -> void:
 			k -= 1
 		if lc_old[i] >= 0:
 			var l := lc_old[i]
-			var q := g.lane_len[l] / maxf(g.lane_len[p[pi[i]]], 0.1) if p[pi[i]] < nlv else 1.0
 			if not occ.has(l):
 				occ[l] = []
-			var sf: float = (f - st[pi[i]]) * q
+			var sf: float = f - st[pi[i]]
+			if p[pi[i]] < nlv:
+				sf = g.beside(p[pi[i]], sf, l)
+				if sf < 0.0:
+					sf = g.lane_len[l]
 			occ[l].append_array([i, sf, sf - ln[i]])
 		var seen := 0
 		for m in range(pi[i] + 1, p.size()):
@@ -455,7 +462,9 @@ func _lap(k: int, t: int) -> int:
 func _wall(d: float, vi: float, am: float) -> float:
 	var g0 := maxf(d, 0.05)
 	var ss := 0.9 + vi * 0.9 + vi * vi / (2.0 * sqrt(am * 2.0))
-	return am * (1.0 - (ss / (g0 + 0.9)) * (ss / (g0 + 0.9))) if d > 0.0 else -9.0
+	if d <= 0.0:
+		return -9.0
+	return maxf(am * (1.0 - (ss / (g0 + 0.9)) * (ss / (g0 + 0.9))), -0.3 - 1.35 * vi * vi / (2.0 * maxf(d - 0.3, 0.1)))
 
 
 func _drive(i: int, dt: float) -> void:
@@ -494,20 +503,18 @@ func _drive(i: int, dt: float) -> void:
 				if d < foe_gap:
 					foe_gap = d
 					gv = v[j]
-		if p[m] >= g.nl and off > -12.0:                     # others leaving the same lane by another turn, still side by side
+		if p[m] >= g.nl:                     # others leaving the same lane by another turn, still side by side
 			var c := p[m] - g.nl
-			var fr := g.conn_from[c]
-			for c2 in range(g.lane_conn0[fr], g.lane_conn0[fr + 1]):
-				if c2 != c:
-					o = occ.get(c2 + g.nl)
-					if o != null:
-						for w in range(0, o.size(), 3):
-							var j: int = o[w]
-							if j != i and o[w + 2] < 9.0 and (m > k or o[w + 2] > s - 0.5):
-								var d: float = off + o[w + 2]
-								if d < foe_gap:
-									foe_gap = d
-									gv = v[j]
+			for x in range(g.sib0[c], g.sib0[c + 1]):
+				o = occ.get(g.sib[x] + g.nl)
+				if o != null:
+					for w in range(0, o.size(), 3):
+						var j: int = o[w]
+						if j != i and o[w + 2] < g.sib_d[x] and (m > k or o[w + 2] > s - 0.5 or (o[w + 1] > s and s < g.sib_d[x] and v[j] >= vi)):
+							var d: float = maxf(off + o[w + 2], 0.4 if v[j] >= vi else -9.0)
+							if d < foe_gap:
+								foe_gap = d
+								gv = v[j]
 		if foe_gap < 1e8:
 			break
 		if m > k and off > 0.0:
@@ -515,7 +522,7 @@ func _drive(i: int, dt: float) -> void:
 			vt = minf(vt, sqrt(vn * vn + 2.0 * 1.2 * mu * off))
 		m += 1
 	if lc_old[i] >= 0 and l < g.nl:                          # still partly on the lane it is leaving
-		var so := s * g.lane_len[lc_old[i]] / g.lane_len[l]
+		var so := g.beside(l, s, lc_old[i])
 		var o = occ.get(lc_old[i])
 		if o != null:
 			for w in range(0, o.size(), 3):
@@ -525,7 +532,7 @@ func _drive(i: int, dt: float) -> void:
 	if foe_gap < 1e8:
 		gap = foe_gap
 		var T := (1.7 if ego else 1.25) / (0.4 + 0.6 * mu)
-		var ss := (2.6 if ego else 2.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
+		var ss := (2.6 if ego else 2.0) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
 		var q := ss / maxf(gap, 0.3)
 		acc = am * (1.0 - q * q)
 	# --- lines it may not cross yet
@@ -667,6 +674,14 @@ func _advance(i: int) -> void:
 	var p: PackedInt32Array = path[i]
 	var st: PackedFloat64Array = start[i]
 	while pi[i] < p.size() - 1 and odo[i] >= st[pi[i] + 1]:
+		var x := p[pi[i] + 1] - g.nl
+		if x >= 0 and g.conn_jump[x] == 0 and (g.conn_tls[x] >= 0 or g.conn_foe0[x + 1] > g.conn_foe0[x]) and not held[i].has(x):
+			odo[i] = st[pi[i] + 1] - 0.02                  # nobody crosses a line without having the turn
+			if v[i] > 1.5:
+				stat["held_at_line_ego" if i == 0 else "held_at_line_npc"] += 1
+			v[i] = 0.0
+			a[i] = 0.0
+			break
 		pi[i] += 1
 		var l := p[pi[i]]
 		if l >= g.nl:
@@ -779,7 +794,7 @@ func _think_lane(i: int) -> void:
 					var t: int = l + q
 					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0):
 						continue
-					var there := _ahead(t, s, i)
+					var there := _ahead(t, maxf(g.beside(l, s, t), 0.0), i)
 					if there.x > here.x + 18.0 or (there.x > here.x and there.y > here.y + 3.0):
 						dirn = q
 						break
@@ -800,7 +815,9 @@ func _think_lane(i: int) -> void:
 	var t := l + dirn
 	if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e]:
 		return
-	var s2 := s * g.lane_len[t] / g.lane_len[l]
+	var s2 := g.beside(l, s, t)
+	if s2 < 6.0 or g.lane_len[t] - s2 < 9.0 + v[i] * 1.5:
+		return
 	var o = occ.get(t)
 	var push := clampf(lc_wait[i] / 12.0, 0.0, 1.0)
 	if o != null:
