@@ -60,6 +60,11 @@ func _object(n: String) -> PackedScene:
 		if k == 0: size = maxf(mesh.get_aabb().get_longest_axis_size(), 0.7)
 		var mi := MeshInstance3D.new(); mi.name = nm; mi.mesh = mesh; mi.transform = g[2]
 		mi.visibility_range_begin = 0.0 if k == 0 else far[k - 1] * size; mi.visibility_range_end = far[k] * size
+		if n.begins_with("palm"):      # scanned fronds come out near black beside white stucco: let light through them and lift them a little
+			for i in mesh.get_surface_count():
+				var bm := mesh.surface_get_material(i) as BaseMaterial3D
+				if bm != null and bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					bm.albedo_color = Color(1.5, 1.5, 1.4); bm.backlight_enabled = true; bm.backlight = Color(0.38, 0.45, 0.16); bm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; root.add_child(mi); mi.owner = root; bytes += mesh.get_faces().size() * 16
 	var ps := PackedScene.new(); ps.pack(root); var f := out.path_join("facades/o_%s.scn" % n); ResourceSaver.save(ps, f, ResourceSaver.FLAG_COMPRESS); root.free()
 	objs[n] = load(f); obj_bytes[n] = bytes + 6000000; return objs[n]

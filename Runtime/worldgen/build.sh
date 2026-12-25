@@ -26,4 +26,6 @@ bash Runtime/app/tools/plug_in.sh || true
 run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
 "${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
 
+if [ -f "Runtime/facades/replace_$slug.json" ]; then GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"; fi      # hand-finished fronts
+if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
 python3 "$W/wg_check.py" "$slug" "${only[@]}" || echo "the check found faults: cache/worldgen/$slug/validation.json"

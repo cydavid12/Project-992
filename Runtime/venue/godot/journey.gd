@@ -73,7 +73,8 @@ static func find_portals(g: Object, slug: String) -> Array:
 		for q: Dictionary in out:
 			if is_same(p, q) or absf(cos(p.yaw - q.yaw)) < 0.9: continue
 			var l := local(p, q.x, q.z); if absf(l.x) > 260.0 or absf(l.y) > 45.0: continue
-			var edge: float = signf(l.y) * maxf(absf(l.y) * p.half / (p.half + q.half), minf(p.half + 0.4, absf(l.y) - q.half))
+			var edge: float = signf(l.y) * absf(l.y) * p.wide / (p.wide + q.wide)
+			p.half = minf(p.half, absf(edge) - 0.3)            # close neighbours: the shoulder gives way, the wall stays
 			if l.y > 0.0: p.clip.y = minf(p.clip.y, edge)
 			else: p.clip.x = maxf(p.clip.x, edge)
 	return out
@@ -89,7 +90,7 @@ static func _portal(slug: String, a: Dictionary, b: Dictionary, left: bool) -> D
 	var y: float = m.p1.y; var rise: float = clampf((m.p1.y - m.p0.y) / Link.OPEN, -0.07, 0.07)
 	if not b.is_empty() and not a.is_empty(): y = (a.p1.y + b.p1.y) * 0.5; rise = clampf((y - (a.p0.y + b.p0.y) * 0.5) / Link.OPEN, -0.07, 0.07)
 	return {"slug": slug, "x": m.p1.x + side.x * c, "y": y, "z": m.p1.z + side.y * c, "yaw": atan2(-d.x, -d.y), "rise": rise, "half": n * w * 0.5 + 1.05,
-		"lanes": Vector3(nb, na, w) if left else Vector3(na, nb, w), "out": -1 if a.is_empty() else a.e, "in": -1 if b.is_empty() else b.e, "node": null, "clip": Vector2(-1000.0, 1000.0)}
+		"lanes": Vector3(nb, na, w) if left else Vector3(na, nb, w), "out": -1 if a.is_empty() else a.e, "wide": n * w * 0.5 + 1.05, "in": -1 if b.is_empty() else b.e, "node": null, "clip": Vector2(-1000.0, 1000.0)}
 
 ## Metres inside the mouth, metres to the right of the axis (looking in).
 static func local(p: Dictionary, x: float, z: float) -> Vector2:
@@ -387,6 +388,8 @@ func _light(w: Dictionary, delta: float, sky: Vector3) -> void:
 				var at: Vector3 = n.transform * v; var d := at.distance_to(main.car.position)
 				if d < 30.0: lamps.append([d, at, l[1], l[2]]); tone += l[1] * (30.0 - d); sum += 30.0 - d
 		lamps.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+		if sum > 0.0 and k > 0.0:                                # the camera balances for the lamps it is under, though never fully
+			var t := Vector3(tone.r, tone.g, tone.b) / sum; var g := Vector3(pow(t.x, -0.6), pow(t.y, -0.6), pow(t.z, -0.6)); g /= g.dot(Vector3(0.2126, 0.7152, 0.0722)); rig.lens.balance = rig.lens.balance.lerp(g, k)
 		_probe.ambient_color = (tone / sum if sum > 0.0 else Color(1, 1, 1)); _probe.ambient_color_energy = 14.0 * clampf(sum / 60.0, 0.06, 1.0)
 	for i in _pool.size():
 		var l := _pool[i]; l.visible = i < lamps.size()

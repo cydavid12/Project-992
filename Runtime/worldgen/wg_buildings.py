@@ -214,6 +214,7 @@ class City:
         x, y = h.c
         urban = g.urban.contains(Point(h.c))
         paved = g.paved.contains(Point(h.c))
+        city = "glass_zone" in self.D and C.region(self.D["glass_zone"]).contains(Point(h.c))
         i = self.ctree.nearest(h.poly) if len(self.com) else None
         h.street, d = (self.com[i][0], self.com[i][1].distance(h.poly)) if i is not None else (None, 1e9)
         h.on_shop_street = d < 17
@@ -228,7 +229,7 @@ class City:
         elif paved:
             s = "shed" if h.H < 25 else "condo"
         elif h.H > 26:
-            s = "glass" if (not urban and r.random() < (.62 if h.area > 900 else .3)) else "condo"
+            s = "glass" if ((not urban or city) and r.random() < (.62 if h.area > 900 else .3)) else "condo"
         elif not urban:
             s = "villa" if x > -2100 and h.H < 14 else ("shop" if h.H < 16 else "condo")
         elif h.area < 45:
@@ -237,6 +238,8 @@ class City:
             s = "deco"
         elif h.on_shop_street:
             s = "shop" if h.H < 20 else "condo"
+        elif city and h.H < 17:
+            s = "shop" if r.random() < .6 else "apart"
         elif h.H < 17:
             s = "apart" if r.random() < .62 else "deco"
         else:
@@ -703,7 +706,9 @@ class City:
     def terrace(self, m, h, w, lod):
         """Tables, chairs and umbrellas on the pavement in front of a restaurant. A walking line and the furniture of rt/streets stay free."""
         r = C.rng(self.D["seed"], h.id, "terrace", round(float(w.a[0]), 1))
-        car, fur = self.g.car, getattr(self, "furniture", None)
+        if not hasattr(self, "near_road"):
+            self.near_road = C.Local(self.g.car)
+        car, fur = self.near_road, getattr(self, "furniture", None)
         col = S(CANVAS[int(r.integers(len(CANVAS)))]) if r.random() < .5 else S("f2efe6") * .9
         x = 1.6
         while x < w.L - 1.4:
