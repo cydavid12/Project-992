@@ -21,7 +21,7 @@ func _init(r: RandomNumberGenerator, path := "") -> void:
 
 
 func arrive(now: float) -> void:
-	visit = {"start": now, "major": -1e9, "crash": false, "ids": {}}
+	visit = {"start": now, "major": -1e9, "crash_at": -1e9, "ids": {}}
 	active = []
 	next_t = now + rng.randf_range(60.0, 180.0)
 
@@ -53,8 +53,10 @@ func _open(e: Dictionary, c: Dictionary) -> bool:
 		return false
 	if e.has("requires") and c.now - float(unlocked.get(e.requires, -1e18)) > 36.0 * 3600.0:
 		return false
+	if not _metres(e, c):
+		return false
 	var crash: bool = "crash" in e.get("tags", [])
-	if crash and visit.crash:
+	if crash and c.now - float(visit.get("crash_at", -1e9)) < 2400.0: ## another wreck of someone else, not a second one on the same lap
 		return false
 	var major: bool = e.rarity in ["rare", "legendary"]
 	if major and (visit.ids.has(e.id) or c.now - visit.major < 720.0 or c.now - visit.start < 360.0 or c.left < 360.0):
@@ -89,8 +91,23 @@ func step(c: Dictionary):
 		if fit.is_empty():
 			continue
 		var must := fit.filter(func(e): return e.get("always", false))
-		var e: Dictionary = must[0] if not must.is_empty() else fit[rng.randi() % fit.size()]
-		var x := {"id": e.id, "rarity": e.rarity, "t0": c.now, "t1": c.now + e.seconds, "distance": exp(rng.randf_range(log(e.near), log(maxf(e.far, e.near + 1.0)))), "bearing": rng.randf_range(-0.6, 0.6), "side": -1 if rng.randf() < 0.5 else 1, "seed": rng.randi(), "tags": e.get("tags", [])}
+		var pool: Array = must if not must.is_empty() else fit
+		if _big_on():                                         # one rare, legendary or crash at a time; the rest of the tier can still run
+			var small := pool.filter(func(e): return not _is_big(e))
+			if small.is_empty():
+				continue
+			pool = small
+		var e: Dictionary = pool[0] if not must.is_empty() else pool[rng.randi() % pool.size()]
+		if must.is_empty() and not _is_big(e):
+			var wrecks := pool.filter(func(q): return "crash" in q.get("tags", []))
+			if not wrecks.is_empty() and rng.randf() < 0.18: ## occasional; 2400 s already separates them
+				e = wrecks[rng.randi() % wrecks.size()]
+		if c.place == "miami" and "crash" in e.get("tags", []) and rng.randf() < 0.55:
+			var calm: Array = pool.filter(func(q): return not ("crash" in q.get("tags", []))) ## rare slots were mostly wrecks, so a Miami lap saw one almost every time
+			if calm.is_empty():
+				continue
+			e = calm[rng.randi() % calm.size()]
+		var x := {"id": e.id, "rarity": e.rarity, "t0": c.now, "t1": c.now + e.seconds, "distance": exp(rng.randf_range(log(e.near), log(maxf(e.far, e.near + 1.0)))), "bearing": rng.randf_range(-0.38, 0.38), "side": -1 if rng.randf() < 0.5 else 1, "seed": rng.randi(), "tags": e.get("tags", []), "big": _is_big(e)}
 		active.append(x)
 		last.append(e.id)
 		if last.size() > 3:
@@ -101,12 +118,36 @@ func step(c: Dictionary):
 		if e.rarity in ["rare", "legendary"]:
 			visit.major = c.now
 		if "crash" in e.get("tags", []):
-			visit.crash = true
+			visit.crash_at = c.now
 		if e.has("unlocks"):
 			unlocked[e.unlocks] = c.now
 		return x
 	empty += 1
 	return null
+
+
+func _is_big(e: Dictionary) -> bool:
+	return e.rarity in ["rare", "legendary"] or "crash" in e.get("tags", [])
+
+
+func _big_on() -> bool:
+	for x in active:
+		if x.get("big", false) or x.rarity in ["rare", "legendary"] or "crash" in x.get("tags", []):
+			return true
+	return false
+
+
+## Metres along the driven loop (context key "km"). Missing or -1 does not block, so a tool with no graph still runs.
+func _metres(e: Dictionary, c: Dictionary) -> bool:
+	if not e.has("metres"):
+		return true
+	var km := float(c.get("km", -1.0))
+	if km < 0.0:
+		return true
+	for w in e.metres:
+		if km >= float(w[0]) - 400.0 and km <= float(w[1]):
+			return true
+	return false
 
 
 func save() -> Dictionary:

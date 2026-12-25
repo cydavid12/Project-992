@@ -27,7 +27,7 @@ func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 		"rocket": pts = CastFx.Points.new(60); add_child(pts)
 		"lightning":
 			flash = DirectionalLight3D.new(); flash.light_energy = 0.0; flash.light_color = Color(0.72, 0.80, 1.0); flash.shadow_enabled = false; flash.rotation.y = atan2(-out.x, -out.z) + PI; flash.rotation.x = -0.35; add_child(flash); pts = CastFx.Points.new(26); add_child(pts); var t := 0.6
-			while t < 60.0: strikes.append([t, rng.randf_range(-0.5, 0.5), rng.randf_range(0.5, 1.0)]); t += rng.randf_range(1.4, 7.0)
+			while t < 60.0: strikes.append([t, rng.randf_range(-0.2, 0.2), rng.randf_range(0.5, 1.0)]); t += rng.randf_range(1.4, 7.0)
 
 func run(t: float, _delta: float, c: Dictionary, _ev: Node3D) -> bool:
 	var o := Vector3(c.origin[0], c.origin[1], c.origin[2]); return call("_" + kind, t, c, o)
@@ -80,13 +80,13 @@ func _rocket(t: float, c: Dictionary, _o: Vector3) -> bool:
 	return t < 110.0
 
 func _lightning(t: float, c: Dictionary, _o: Vector3) -> bool:
-	var e := 0.0; var az := 0.0
+	var e := 0.0; var az := 0.0; var last := 0.0
 	for s: Array in strikes:
-		var a: float = t - s[0]
+		last = maxf(last, float(s[0])); var a: float = t - s[0]
 		if a > 0.0 and a < 0.9: var q: float = s[2] * (exp(-a * 9.0) + 0.7 * exp(-absf(a - 0.22) * 16.0)); if q > e: e = q; az = s[1]
-	flash.light_energy = 0.10 * e; var d := out.rotated(Vector3.UP, az)
-	for k in 26: var u := k / 26.0; pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 1700.0) + Vector3(0, 500.0 + 500.0 * fposmod(sin(k * 7.7) * 91.0, 1.0), 0), 1500.0, Color(0.62, 0.70, 1.0) * 0.09 * e * (0.5 + 0.5 * sin(k * 1.3)))
-	return true
+	flash.light_energy = 0.10 * e; var d := out.rotated(Vector3.UP, clampf(az, -0.2, 0.2)) ## keep the bolt inside the chase slot; height stays under about 11 deg
+	for k in 26: var h := 500.0 + 480.0 * fposmod(sin(k * 7.7) * 91.0, 1.0); pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 180.0) + Vector3(0, h, 0), 140.0, Color(0.62, 0.70, 1.0) * 0.16 * e * (0.5 + 0.5 * sin(k * 1.3)))
+	return t < last + 1.1
 
 func _moon(_t: float, c: Dictionary, _o: Vector3) -> bool: beams[0].position = Vector3(c.eye) + out.rotated(Vector3.UP, 0.12) * 8800.0 + Vector3(0, 1450.0, 0); return true
 

@@ -580,6 +580,21 @@ func _tunnel() -> void:
 		car.ready = false
 
 
+func _km() -> float:
+	if path.is_empty(): ## the fed path runs up to 3 km ahead of the car; measure the car's own edge
+		return -1.0
+	var e := graph.edge_of(sim.lane_of(0))
+	var i := path.find(e)
+	if i < 0:
+		return -1.0
+	var m := 0.0
+	for k in i:
+		m += float(graph.edge_len[path[k]])
+	if sim.has_method("s_of"):
+		m += clampf(float(sim.s_of(0)), 0.0, float(graph.edge_len[e]))
+	return m
+
+
 func _events() -> void:
 	var e := graph.edge_of(sim.lane_of(0))
 	var f := graph.edge_flags[e]
@@ -589,7 +604,7 @@ func _events() -> void:
 		if f & int(graph.meta.flags[k]):
 			road.append(k)
 	var x = events.step({"place": place, "now": local, "hour": sky.hour, "month": d.month, "date": "%02d-%02d" % [d.month, d.day], "weather": Weather.STATES[weather.state], "wind": weather.wind, "wet": weather.wet, "rain": weather.rain, "cloud": weather.cloud,
-		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": Clock.seconds_left(local)})
+		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": Clock.seconds_left(local), "km": _km()})
 	if x != null:
 		news.append({"what": "event", "event": x})
 
