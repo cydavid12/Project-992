@@ -26,7 +26,16 @@ Not supported: lane changes as an option (draw them into `points`), traffic simu
 - The world at departure frame 0 must look like the loop's at frame 0: hide the far end of a short tunnel (sag, bend or smoke curtain).
 - Vehicle ahead that also loops: `s_lead(t) = s_ego(t + tau) + gap`, periodic, with tau about 2 s.
 
+## Long routes in chapters (`Motion/route.py`)
+`python3 Motion/route.py route.json out_dir [--check]` drives the whole route once and cuts it into chapters on whole frames, so neighbours match in every channel. Exit code 1 if a joint or limit fails. See `examples/grid_route.json`, `ring_route.json`.
+- `points` in metres; with `turn_radius` a coarse street plan is enough. `chapters [{id, title, priority, s0, s1}]` in metres on that line, last `s1` may be `"end"`.
+- `stops [{s, hold}]`, `lanes [{s0, s1, side, metres}]`, `indicators` `"auto"` or a list, `traffic {density, seed}`, `slow [{s0, s1, speed}]`, `tunnels [{s0, s1}]`, `bridges [{id, s0, s1, after?, before?}]`.
+- `departure_after: id`, `arrival_into: {chapter, seconds}`: straight road, 5 m/s or more, no turn signal.
+- track.json: `clips.<id>` (`route_frame, calm, stops, joins_next`) and `line` (s, x, y, z, yaw, v every 0.5 s). `RoutePath`, `traffic`, `plan` and `drive` can also be used alone.
+- Road added at the end of an open route leaves what comes before exactly as it was.
+
 ## Rendering every second frame
+Only with `--interpolate`; otherwise every frame is rendered.
 - `clips.<name>.render` is the list. Even frames always; odd ones too where interpolation would show false wheel rotation.
 - Shutter is 1.0 frame at 30 fps (1/30 s, centred) for ALL frames: 180 degrees at the rendered 15 fps, and the same blur on every frame.
 - Aliasing: the 7-spoke wheel repeats every 51.4 degrees. Below about 2.3 m/s it turns less than half of that between rendered frames, so
