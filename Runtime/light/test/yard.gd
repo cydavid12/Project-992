@@ -1,7 +1,9 @@
 extends SceneTree
 ## Reference street: the streets track's Miami junction (Alton Road at 12th Street) with plain buildings of this track, under this light.
 ## args: key=value  out= hour= weather= date= place= wet=0..1 puddles= size=WxH q=test|low|high cam=x,y,z,yaw,pitch,fov (north = -z) frames= lamps=0/1 dump=file(linear)
-var a := {"hour": "13", "weather": "clear", "date": "2026-12-25", "place": "miami", "wet": "0", "puddles": "0", "size": "960x540", "q": "low", "cam": "4.9,1.55,62,0,1.5,46", "frames": "6", "lamps": "1"}
+## Flicker: grab=60 writes out_000.png ... after `frames` settling frames, with the picture settings of the app: up=fsr2|taa scale=0.67. step=0.0005 seconds of
+## simulated time a frame, grain=0/1, off=ssr,halfssr,ssil,ssao,fog,probes,shadow,lampshadow,far,near,clouds,specks,glow,lens,contact,moon (one cause at a time). ssr_steps= ssr_tol= try other reflections. refresh=5: the probes are drawn anew from that picture on (use step=0.0333). Then flicker.py.
+var a := {"hour": "13", "weather": "clear", "date": "2026-12-25", "place": "miami", "wet": "0", "puddles": "0", "size": "960x540", "q": "low", "cam": "4.9,1.55,62,0,1.5,46", "frames": "6", "lamps": "1", "grab": "0", "step": "0.0005", "up": "", "scale": "0.67", "grain": "0", "off": "", "refresh": "-1"}
 func _init():
 	for s in OS.get_cmdline_user_args(): var k := s.split("=", true, 1); a[k[0]] = k[1]
 	var sz: PackedStringArray = a.size.split("x")
@@ -43,11 +45,53 @@ func _init():
 		await process_frame; n += 1
 		if OS.has_environment("TIMES"): print("frame ", n, " ", Time.get_ticks_msec(), " ms")
 	root.size = Vector2i(int(sz[0]), int(sz[1]))
+	if a.grab != "0": await _grab(rig, probes, lamps, cam, way); quit(); return
 	for i in int(a.frames): lamps.update(cam, rig.lamp_level, rig); await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a.out)
 	print("%s EV %.2f lamps %.2f, %d frames, %d ms" % [a.out.get_file(), rig.ev, rig.lamp_level, n, Time.get_ticks_msec()])
 	quit()
+## Consecutive pictures with the camera at rest.
+func _grab(rig, probes, lamps, cam, way) -> void:
+	var dt := float(a.step); var off: PackedStringArray = a.off.split(",", false)
+	rig.manual = true
+	if a.up != "":   # as Runtime/app/core/presets.gd sets it
+		root.msaa_3d = Viewport.MSAA_DISABLED
+		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if a.up == "fsr2" else Viewport.SCALING_3D_MODE_BILINEAR
+		root.scaling_3d_scale = float(a.scale); root.use_taa = a.up == "taa"
+		RenderingServer.environment_set_ssr_half_size(a.q != "photo"); RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW if a.q != "high" else RenderingServer.ENV_SSAO_QUALITY_MEDIUM, a.q != "photo", 0.5, 2, 50.0, 300.0)
+		RenderingServer.directional_soft_shadow_filter_set_quality(2 if a.q != "high" else 3); RenderingServer.positional_soft_shadow_filter_set_quality(2 if a.q != "high" else 3)
+		rig.env.ssr_max_steps = maxi(P992Presets.TABLE[a.q].ssr, 8); rig.env.ssr_enabled = P992Presets.TABLE[a.q].ssr > 0
+	var murk: float = 3.912 / rig.vis   # app_rig.gd: fog in the volume in thick air
+	rig.env.volumetric_fog_enabled = murk > 0.0008; rig.env.volumetric_fog_density = murk * 0.3; rig.env.volumetric_fog_sky_affect = 0.0
+	if a.has("ssr_steps"): rig.env.ssr_max_steps = int(a.ssr_steps)
+	if a.has("ssr_tol"): rig.env.ssr_depth_tolerance = float(a.ssr_tol)
+	if "ssr" in off: rig.env.ssr_enabled = false
+	if "halfssr" in off: RenderingServer.environment_set_ssr_half_size(false)
+	if "ssil" in off: rig.env.ssil_enabled = false
+	if "ssao" in off: rig.env.ssao_enabled = false
+	if "glow" in off: rig.env.glow_enabled = false
+	if "fog" in off: rig.env.volumetric_fog_enabled = false
+	if "shadow" in off: rig.sun.shadow_enabled = false; rig.moon.shadow_enabled = false
+	if "moon" in off: rig.moon.light_energy = 0.0; rig.moon.light_color = Color.BLACK
+	if "contact" in off: rig.sun.shadow_contact_shadows_allow = false; rig.moon.shadow_contact_shadows_allow = false
+	if "lampshadow" in off: for l in lamps._pool: l.shadow_enabled = false
+	if "near" in off: for l in lamps._pool: l.light_color = Color.BLACK; l.light_cull_mask = 0
+	if "far" in off: for id in lamps._groups: for n in lamps._groups[id].node.get_children(): n.layers = 0
+	if "clouds" in off: rig.weather.cover = 0.0; rig.weather.ci_cover = 0.0; rig._to = rig.weather.duplicate(); rig._from = rig._to.duplicate()
+	if "lens" in off: rig.lens.enabled = false
+	if "probes" in off: probes.visible = false
+	if "specks" in off:
+		var sh := Shader.new(); sh.code = rig.finish.shader.code.replace("vec3 c = no_specks(SCREEN_UV, SCREEN_PIXEL_SIZE);", "vec3 c = textureLod(screen, SCREEN_UV, 0.0).rgb;"); rig.finish.shader = sh
+	var t0 := Time.get_ticks_msec()
+	for i in int(a.frames) + int(a.grab):
+		rig.step(dt)
+		if i - int(a.frames) == int(a.refresh): for st in probes._live: probes._live[st].age = 1e6
+		if a.grain == "0": rig.finish.set_shader_parameter("grain", 0.0)
+		probes.update(cam.position + Vector3.DOWN * 1.5, way, dt); lamps.update(cam, rig.lamp_level, rig)
+		await RenderingServer.frame_post_draw
+		if i >= int(a.frames): root.get_texture().get_image().save_png("%s_%03d.png" % [a.out.get_basename(), i - int(a.frames)])
+	print("%s: %d settling + %d frames, EV %.3f, lamps %.2f, ssr %s ssil %s fog %s, %.1f s a frame here" % [a.out.get_file(), int(a.frames), int(a.grab), rig.ev, rig.lamp_level, rig.env.ssr_enabled, rig.env.ssil_enabled, rig.env.volumetric_fog_enabled, (Time.get_ticks_msec() - t0) / 1000.0 / (int(a.frames) + int(a.grab))])
 var _glass: Array[ShaderMaterial] = []
 var _signs: Array[ShaderMaterial] = []
 func _wall(p: Vector3, u: Vector3, w: float, h: float, m: Material) -> void:   # quad with UV in metres; u = direction of the wall seen from the street, left to right
