@@ -3,9 +3,18 @@
 shader_type spatial;
 global uniform float p992_night; global uniform float p992_time;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
-instance uniform vec4 flood = vec4(0.0);
-varying vec3 vt; varying vec3 wn; varying vec3 wv;
+instance uniform vec4 flood : instance_index(0) = vec4(0.0);
+instance uniform vec4 cover : instance_index(2) = vec4(0.0);          // porch roof height, porch depth, its two ends along the front: what lies under it gets less sky
+float cover_ao(vec3 p, vec4 cv) {
+	if (cv.x <= 0.0) return 1.0;
+	float inx = smoothstep(cv.z - 0.3, cv.z + 0.3, p.x) * smoothstep(cv.w + 0.3, cv.w - 0.3, p.x);
+	float porch = smoothstep(cv.x + 0.05, cv.x - 0.25, p.y) * smoothstep(cv.y + 0.6, cv.y - 2.0, p.z) * step(-0.3, p.z) * inx;
+	float awn = smoothstep(cv.x - 0.7, cv.x - 1.1, p.y) * smoothstep(cv.y + 3.0, cv.y + 1.5, p.z) * step(cv.y, p.z) * inx * 0.35;
+	return 1.0 - 0.62 * porch - awn;
+}
+varying vec3 vt; varying vec3 wn; varying vec3 wv; varying vec3 lp;
 void vertex() {
+	lp = VERTEX;
 	vec3 cam = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vec3 d = VERTEX - cam;
 	vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)); vt = vec3(dot(d, t), d.y, dot(d, NORMAL));
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; wv = (MODEL_MATRIX * vec4(d, 0.0)).xyz;
@@ -57,12 +66,12 @@ void fragment() {
 	// the street in the glass: sky comes from the engine's own reflection, the far side (trees, fronts, ground) is drawn here
 	vec3 V = normalize(wv); vec3 N = normalize(wn); vec3 R = reflect(V, N); float ndv = clamp(dot(-V, N), 0.0, 1.0);
 	float fr = 0.07 + 0.93 * pow(1.0 - ndv, 5.0); float az = atan(R.x, R.z);
-	float sky_h = 0.06 + 0.3 * texture(noise_t, vec2(az * 0.9, 0.3)).r * smoothstep(0.25, 0.6, texture(noise_t, vec2(az * 0.23, 0.7)).g) + 0.05 * texture(noise_t, vec2(az * 4.0, 0.1)).b;
+	float sky_h = 0.03 + 0.24 * texture(noise_t, vec2(az * 0.9, 0.3)).r * smoothstep(0.25, 0.6, texture(noise_t, vec2(az * 0.23, 0.7)).g) + 0.05 * texture(noise_t, vec2(az * 4.0, 0.1)).b;
 	float occ = smoothstep(sky_h + 0.03, sky_h - 0.03, R.y);
-	vec3 far = R.y < 0.0 ? mix(vec3(0.42, 0.40, 0.36), vec3(0.2, 0.2, 0.19), smoothstep(0.0, -0.3, R.y)) : mix(vec3(0.07, 0.11, 0.04), vec3(0.17, 0.21, 0.09), texture(noise_t, vec2(az * 6.0, R.y * 5.0)).r);
+	vec3 far = R.y < 0.0 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.3, 0.3, 0.28), smoothstep(0.0, -0.3, R.y)) : mix(vec3(0.10, 0.16, 0.05), vec3(0.30, 0.36, 0.14), texture(noise_t, vec2(az * 6.0, R.y * 5.0)).r);
 	if (COLOR.a < 0.5) { inside = vec3(0.03); glow = vec3(0.0); }
 	float mirror = clamp(fr * 2.2 + 0.12, 0.0, 1.0);
 	ALBEDO = mix(inside, far * (1.0 - 0.8 * p992_night), occ * mirror);
-	SPECULAR = 0.5 * (1.0 - occ * 0.9); ROUGHNESS = 0.05; METALLIC = 0.0;
+	float cvr = cover_ao(lp, cover); AO = cvr; AO_LIGHT_AFFECT = 0.5; SPECULAR = 0.5 * (1.0 - occ * 0.9) * cvr; ROUGHNESS = 0.05; METALLIC = 0.0;
 	EMISSION = glow * p992_night * (1.0 - occ * mirror * 0.5) * 9.0 + far * flood.rgb * flood.a * 1.0 * occ * p992_night;
 }

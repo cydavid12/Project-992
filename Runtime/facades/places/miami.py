@@ -3,6 +3,7 @@ Sizes, heights and positions come from the map; storeys, massing and colour from
 All names and signs are invented."""
 from .deco import deco_hotel
 STREET = "Ocean Drive"
+REMOVE = ["598ae893"]      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
 def H(**k): return dict(make=deco_hotel, set_back=3.0, **k)
 W = "#f7f5ee"
 BUILDINGS = {
