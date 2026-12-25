@@ -26,3 +26,8 @@ func _process(_d: float) -> void:
 	ctx = {"slug": _slug, "x": e.x, "y": e.y, "z": e.z, "yaw": e.yaw, "speed": e.speed, "fwd": Vector2(-sin(e.yaw), -cos(e.yaw)), "origin": main.origin, "eye": main.cam.global_position, "hour": float(c.second_of_day) / 3600.0, "rain": float(w.get("rain", 0.0)), "wetness": float(w.get("wetness", 0.0)),
 		"night": float(c.night), "temperature": float(w.get("temperature", 22.0)), "cut": cut, "crossings": main.director.people() if main.director.has_method("people") else []}
 	people.density = density.get(main.preset_name, 0.8); people.dress(ctx.temperature); people.step(delta, ctx); parked.step(delta, ctx)
+
+func stats() -> Dictionary:
+	var near := 1e9
+	for i: int in parked._on: near = minf(near, (parked._on[i] as Node3D).position.distance_to(main.cam.global_position))
+	return {"walkers": people.walkers.size(), "still": people.still.size(), "season": people.season, "parked": parked._on.size(), "nearest_parked": snappedf(near, 0.1), "x": snappedf(ctx.x, 1.0), "z": snappedf(ctx.z, 1.0), "traffic": main._traffic.size()}
