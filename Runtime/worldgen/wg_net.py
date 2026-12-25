@@ -105,6 +105,54 @@ def profile(way, L, urban, dual, room):
     return {"lanes": lanes, "ul": -tot / 2 - pl - sl, "ur": tot / 2 + pr + sr, "pl": pl, "pr": pr, "w": w, "n": n}
 
 
+def bed_of(P):
+    """Surveyed carriageway of a place (place.json: extra.roadbed), or None."""
+    r = (getattr(P, "extra", None) or {}).get("roadbed")
+    return unary_union([Polygon(q[0], [h for h in q[1:] if len(h) > 3]).buffer(.01) for q in r]) if r else None
+
+
+def fit(l, bed):
+    """Edges of a link from the surveyed kerb line; lanes centred between them, the spare width is parking. Returns False where the survey has no road."""
+    B = bed.intersection(LineString(l.p).buffer(24)).boundary
+    mid = l.p[1:-1] if len(l.p) > 3 else l.p
+    if B.is_empty or np.mean([bed.contains(Point(q)) for q in mid]) < .7:
+        return False
+    e = np.full((2, len(l.s)), np.nan)
+    for i, (q, r) in enumerate(zip(l.p, l.r)):
+        for k, sg in ((0, -1), (1, 1)):
+            h = LineString([q, q + sg * r * 22]).intersection(B)
+            if not h.is_empty:
+                e[k, i] = h.distance(Point(q))
+    m = np.nanmedian(e, 1)
+    if not np.isfinite(m).all() or m.min() < 1.2:
+        return False
+    from scipy.ndimage import median_filter, uniform_filter1d
+    x = np.arange(len(l.s))
+    for k in (0, 1):                                             # at crossings the ray runs into the side street: carry the edge across
+        ok = np.isfinite(e[k]) & (np.abs(e[k] - m[k]) < np.maximum(1.6, .35 * m[k]))
+        e[k] = uniform_filter1d(median_filter(np.interp(x, x[ok], e[k][ok]), 7, mode="nearest"), 5, mode="nearest") if ok.any() else m[k]
+    l.ul, l.ur = -e[0], e[1]
+    out = []
+    for a, b, p, rev in l.prof:
+        k = (l.s >= a - 1) & (l.s <= b + 1)
+        ul, ur = float(np.median(l.ul[k])), float(np.median(l.ur[k]))
+        n, g, pk = p["n"], RULES["gutter"], RULES["parking"]
+        room = ur - ul - 2 * g
+        spare = room - n * 2.9
+        both = 2 if spare >= 2 * pk else 1 if spare >= pk else 0
+        w = min(3.7, max(2.6, (room - both * pk) / n))
+        side = room - n * w                                      # what is left beside the lanes
+        pl = side / 2 if both == 2 or not both else 0.0
+        c = (ul + ur) / 2 + (pl - (side - pl)) / 2
+        o = sorted(p["lanes"])
+        if rev:
+            c, pl = -c, side - pl
+        ln = [(c + (i + .5) * w - n * w / 2, w, d) for i, (_, _, d) in enumerate(o)]
+        out.append((a, b, {**p, "lanes": ln, "w": w, "ul": -ur if rev else ul, "ur": -ul if rev else ur, "pl": pl if pl > 1.9 else 0.0, "pr": side - pl if side - pl > 1.9 else 0.0}, rev))
+    l.prof = out
+    return True
+
+
 def build(slug):
     import geo
     D = C.district(slug)
@@ -202,6 +250,7 @@ def build(slug):
                     s = LineString(o.p).project(Point(l.at(l.length / 2)))
                     if o.heading(s) @ l.heading(l.length / 2) < -.8:
                         l.dual = True
+    bed = bed_of(P)
     for l in links:
         if l.bridge or l.kind == "service":
             room = None
@@ -222,7 +271,8 @@ def build(slug):
             ker = np.ones(2 * n + 1) / (2 * n + 1)
             ul, ur = (np.convolve(np.pad(a, n, mode="edge"), ker, "valid") for a in (ul, ur))
         l.ul, l.ur = ul, ur
-        l.poly = l.strip(ul, ur)
+        l.surveyed = bool(bed is not None and not l.bridge and l.kind != "service" and fit(l, bed))
+        l.poly = l.strip(l.ul, l.ur)
     # service lanes: cut where they run through houses
     for l in links:
         if l.kind == "service":
@@ -309,8 +359,17 @@ def build(slug):
     return D, P, links, juncs, blds, btree
 
 
-def carriageways(links, juncs, r=5.0):
-    """Union of all ground-level carriageways with rounded kerb returns at the corners."""
+def carriageways(links, juncs, r=5.0, bed=None):
+    """Union of all ground-level carriageways with rounded kerb returns at the corners. bed = surveyed kerb line, used wherever it exists."""
+    if bed is not None and links:
+        X = box(*unary_union([l.poly for l in links]).buffer(30).bounds)
+        bed = bed.intersection(X).buffer(0)
+        extra = [l.poly.buffer(.02) for l in links if not l.bridge and l.kind != "service" and not l.surveyed]
+        main = unary_union([bed, *extra]) if extra else bed
+        main = main.buffer(.4, quad_segs=3).buffer(-.4, quad_segs=3)
+        svc = unary_union([l.poly.buffer(.02) for l in links if not l.bridge and l.kind == "service"])
+        allr = unary_union([main, svc]).buffer(-.3).buffer(.3, quad_segs=2)
+        return main.simplify(.05), allr.simplify(.05)
     g = [l.poly for l in links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in juncs]
     main = unary_union([x.buffer(.02) for x in g])
     main = main.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
@@ -338,7 +397,7 @@ def network_json(links, juncs, H=None):
 if __name__ == "__main__":
     slug = sys.argv[1]
     D, P, links, juncs, blds, _ = build(slug)
-    m, a = carriageways(links, juncs)
+    m, a = carriageways(links, juncs, bed=bed_of(P))
     print(len(links), "links", sum(l.length for l in links if l.kind != "service") / 1000, "km", len(juncs), "junctions", sum(j["signal"] for j in juncs), "signalled")
     if "--plot" in sys.argv:
         from PIL import Image, ImageDraw

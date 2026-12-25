@@ -93,7 +93,8 @@ func _materials(fresh: bool) -> void:
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
 		if n == "paint": m.render_priority = 1
 		_keep(n, m)
-	if FileAccess.file_exists(here.path_join("pack_props.gd")): (load(here.path_join("pack_props.gd")) as GDScript).new().materials(self)
+	for h: String in [here.path_join("pack_props.gd"), here.get_base_dir().get_base_dir().path_join("streets/pack_props.gd")]:
+		if FileAccess.file_exists(h): (load(h) as GDScript).new().materials(self)
 
 func _keep(n: String, m: Material) -> void:
 	var p := out.path_join("shared/%s.res" % n); m.resource_name = n
@@ -155,10 +156,12 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 func _instances(root: Node3D, k: String, rows: Array, level: int) -> int:
 	var p := out.path_join("shared/prop_%s.res" % k)
 	if not FileAccess.file_exists(p): return 0
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load(p); mm.instance_count = rows.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = (rows[0] as Array).size() > 5; mm.mesh = load(p); mm.instance_count = rows.size()
 	for i in rows.size():
 		var r: Array = rows[i]
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r[3]).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2])))
+		var full := r.size() > 10                                  # street furniture: state, seed, blade, wear, pitch, roll follow
+		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9] if full else 0.0, r[3], r[10] if full else 0.0)).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2])))
+		if mm.use_custom_data: mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
 	var n := MultiMeshInstance3D.new(); n.name = k; n.multimesh = mm; root.add_child(n); n.owner = root
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return rows.size() * 48

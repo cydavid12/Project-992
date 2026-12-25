@@ -135,6 +135,7 @@ def main():
     t = time.time()
     G, K = wg_state.load(a.slug)
     try:
+        sys.path.append(os.path.join(C.HERE, "..", "streets"))
         import wg_props
         PR = wg_props.Props(G, K)
     except ImportError:
