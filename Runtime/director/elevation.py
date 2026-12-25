@@ -82,12 +82,14 @@ def solve(edges, terrain, peaks, step=12.0):
         for x in e["ids"]: joined.setdefault(x, set()).update((J[e["a"]], J[e["b"]]))
     pr = np.array([p for p in pr if not joined[p[0]] & joined[p[1]]]).reshape(-1, 2); up = np.where(lev[pr[:, 0]] > lev[pr[:, 1]], pr[:, 0], pr[:, 1]); dn = pr.sum(1) - up
     D = coo_matrix((W * W + 1e-6, (range(n), range(n))), shape=(n, n)).tocsr(); A = coo_matrix((v, (r, c)), shape=(q, n)).tocsr(); M = (A.T @ A * 0.12 + D).tocsc(); b = (W * W + 1e-6) * T
-    z = spsolve(M, b); wgt = np.zeros(len(up))
-    for it in range(6):
-        low = z[up] - z[dn] < 5.6; wgt[low] = np.maximum(wgt[low] * 3, 0.5)
-        if not low.any(): break
-        k = wgt > 0; B = coo_matrix((np.r_[np.ones(k.sum()), -np.ones(k.sum())], (np.r_[range(k.sum()), range(k.sum())], np.r_[up[k], dn[k]])), shape=(k.sum(), n)).tocsr(); w2 = coo_matrix((wgt[k], (range(k.sum()),) * 2)).tocsr()
-        z = spsolve((M + B.T @ w2 @ B).tocsc(), b + B.T @ (wgt[k] * 6.2))
+    z = spsolve(M, b); wgt = np.zeros(len(up)); s0, s1, sl = (np.concatenate([x for x in q]) for q in zip(*[(e["ids"][:-1], e["ids"][1:], np.diff(e["zs"])) for e in edges])); sg = np.zeros(len(s0)); lim = np.where(sl < 3, 0.10, 0.12)
+    for it in range(24):                                 # also: no steeper than about 13 %
+        low = z[up] - z[dn] < 5.6; wgt[low] = np.maximum(wgt[low] * 3, 0.5); gr = (z[s1] - z[s0]) / np.maximum(sl, 0.2); st = np.abs(gr) > lim + 0.01; sg[st] = np.minimum(np.maximum(sg[st] * 6, 40.0), 1e6)
+        if not low.any() and not st.any(): break
+        k, g = wgt > 0, sg > 0; a1, a2, nk, ng = np.r_[up[k], s1[g]], np.r_[dn[k], s0[g]], int(k.sum()), int(g.sum()); m = nk + ng; w = np.r_[wgt[k], sg[g] / np.maximum(sl[g], 0.5)]; t = np.r_[np.full(nk, 6.2), np.sign(gr[g]) * np.minimum(np.abs(gr[g]), lim[g]) * sl[g]]
+        B = coo_matrix((np.r_[np.ones(m), -np.ones(m)], (np.r_[range(m), range(m)], np.r_[a1, a2])), shape=(m, n)).tocsr(); w2 = coo_matrix((w, (range(m),) * 2)).tocsr()
+        z = spsolve((M + B.T @ w2 @ B).tocsc(), b + B.T @ (w * t))
+    gr = np.abs(z[s1] - z[s0]) / np.maximum(sl, 0.2); print("   steeper than 15 %:", int((gr[sl > 3] > 0.15).sum()), "of", len(gr), "pieces; steepest", round(float(gr[sl > 3].max()), 2))
     print("   crossings of roads on different levels:", len(up), "too low after solving:", int((z[up] - z[dn] < 4.2).sum()))
     for e in edges:
         e["zv"] = z[e["ids"]]
