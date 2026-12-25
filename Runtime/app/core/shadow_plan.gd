@@ -20,13 +20,18 @@ var few_lamps := true
 var lamp_parts := true
 var light_cars := true
 var faint_light := true
+var contact := true                 # soft shade on the ground under cars and street objects; false hides it. The foot blob stays for when the script is missing.
 var _crowd: Node3D; var _first: Variant = null; var _body := 0
+var _pad: Object = null             # res://light/contact.gd, absent until the light track is copied in
+var _feet: Array = []               # street meshes a shade can sit under
+var _cover := 0.0                   # 0..1, how much a real sun or moon shadow already covers the ground
 var _sun_mm: Array[MultiMeshInstance3D] = []; var _lamp_mm: Array[MultiMeshInstance3D] = []; var _blob: MultiMeshInstance3D
 var _parts := []                     # [node, its own layers, group] of the tiles
 var _beam: Array = []; var _frame := 0; var _wait := 0; var _atlas := ""; var _origin := Vector3.INF
 
 func _ready() -> void:
 	process_priority = 60            # after the cast has placed its people
+	if ResourceLoader.exists("res://light/contact.gd"): _pad = load("res://light/contact.gd").new(); add_child(_pad)
 	main.tiles.entered.connect(func(n: Node3D, _t: Vector2i, lod: int) -> void: if lod == 0: _tile(n))
 	for t: Vector2i in main.tiles.loaded: if main.tiles.loaded[t].lod == 0: _tile(main.tiles.loaded[t].node)      # the first tiles came before this node
 	_beam = main.car.find_children("*", "SpotLight3D", true, false)
@@ -34,7 +39,12 @@ func _ready() -> void:
 func _process(_d: float) -> void:
 	if main.get("director") == null: return
 	var p: Dictionary = TABLE[main.preset_name]; _frame += 1
-	_lights(p); _people(p)
+	_lights(p)
+	var use_pad := _pad != null and contact
+	if _pad: _pad.set("visible", use_pad)
+	if use_pad: _cover = float(_pad.call("sun_cover_of", main.rig)); _pad.call("open")
+	_people(p)
+	if use_pad: _feet_now(); _cars_feet(); _pad.call("close")
 	_wait -= 1
 	if _wait <= 0: _wait = 6; _cars()
 
@@ -56,9 +66,15 @@ func _lights(p: Dictionary) -> void:
 		var m: int = ALL & ~(SUN_ONLY | CITY | CAR if lamp_parts else 0) & ~(PEOPLE if near_people else 0)
 		if l.shadow_caster_mask != m: l.shadow_caster_mask = m
 	var a := "%d" % p.atlas if few_lamps else "old"
-	if a != _atlas:
+	var fit := a != _atlas
+	if fit:
 		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096
 		for q in 4: vp.set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1 if few_lamps else [Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64][q])
+	# Bias depends on the slot and on the filter. High and balanced share an atlas size, so this is not only inside the atlas change above.
+	if lamps.get("soft_quality") != null and Presets.TABLE.has(main.preset_name):
+		var soft := int(Presets.TABLE[main.preset_name].soft)
+		if int(lamps.soft_quality) != soft: lamps.soft_quality = soft; fit = true
+		if fit and lamps.has_method("_fit_all"): lamps._fit_all()
 
 # ------------------------------------------------------------------ people
 func _open(c: Node3D, level: int) -> void:
@@ -99,7 +115,7 @@ func _people(p: Dictionary) -> void:
 	var lamplit: bool = near_people and night > 0.0
 	var cam: Camera3D = main.cam; var planes := cam.get_frustum(); var eye := cam.global_position; var to: Vector3 = main.car.global_position - main.car.global_basis.z * 6.0
 	var d := sun.global_basis.z; var fall := -d * minf(2.0 / maxf(d.y, 0.02), 60.0)          # from the feet to the end of a two metre shadow, seen from the head
-	var blobs := PackedFloat32Array()
+	var blobs := PackedFloat32Array(); var use_pad := _pad != null and contact
 	for b: int in c.bodies.size():
 		var s_buf := PackedFloat32Array(); var l_buf := PackedFloat32Array()
 		for l in 3:
@@ -112,7 +128,9 @@ func _people(p: Dictionary) -> void:
 				if not lamplit: continue
 				var near := Geometry2D.get_closest_point_to_segment(Vector2(x.x, x.z), Vector2(eye.x, eye.z), Vector2(to.x, to.z)).distance_to(Vector2(x.x, x.z)); var s := 1.0 - smoothstep(float(p.people) - 3.0, float(p.people), near)
 				if s > 0.0 and again: _put(l_buf, q, at, s)
-				if s < 1.0 and gone < BLOB_M and in_view(planes, x, x, 0.8): blobs.append_array([1.0, 0.0, 0.0, x.x, 0.0, 1.0, 0.0, x.y + 0.025, 0.0, 0.0, 1.0, x.z, (1.0 - s) * night * (1.0 - smoothstep(BLOB_M - 8.0, BLOB_M, gone)), 0.0, 0.0, 0.0])
+				var edge := s < 1.0 and gone < BLOB_M and in_view(planes, x, x, 0.8)
+				if edge and use_pad: _pad.call("put", Vector3(x.x, x.y + 0.03, x.z), Vector2(1.15, 1.15), 0.0, (1.0 - maxf(_cover, s)) * night * (1.0 - smoothstep(BLOB_M - 8.0, BLOB_M, gone)), 0.0, Vector2(0.45, 0.45))
+				elif edge: blobs.append_array([1.0, 0.0, 0.0, x.x, 0.0, 1.0, 0.0, x.y + 0.025, 0.0, 0.0, 1.0, x.z, (1.0 - s) * night * (1.0 - smoothstep(BLOB_M - 8.0, BLOB_M, gone)), 0.0, 0.0, 0.0])
 		_send(_sun_mm[b], s_buf)
 		_sun_mm[b].layers = PEOPLE | (0 if near_people else PEOPLE_LAMP)
 		if again or not lamplit: _send(_lamp_mm[b], l_buf)
@@ -145,6 +163,7 @@ func _tile(t: Node3D) -> void:
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or n.layers != 1: continue
 		var mesh: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null
 		if mesh == null: continue
+		if _foot_ok(n, mesh) and not _feet.has(n): _feet.append(n)
 		var g := group(n, mesh.get_aabb().get_longest_axis_size())
 		if g == 0: continue
 		_parts.append([n, 1, g])
@@ -181,3 +200,63 @@ func _shades(n: Node3D) -> void:
 		for i in next.get_surface_override_material_count(): s.set_surface_override_material(i, next.get_surface_override_material(i))
 		m.get_parent().add_child(s); out.append([m, s]); all.append(s)
 	n.set_meta("shades", out); n.set_meta("bodies", all)
+
+# ------------------------------------------------------------------ contact shade
+func _foot_ok(n: GeometryInstance3D, mesh: Mesh) -> bool:
+	var s := String(n.name)
+	if s == "ground" or s == "houses" or s == "b" or "lamp_" in s or s.begins_with("bridge"): return false
+	if n.get_parent() and String(n.get_parent().name).begins_with("fx_"): return false
+	if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return false
+	var a := mesh.get_aabb().size
+	var h := maxf(a.x, a.z)
+	return h >= 0.12 and h <= 8.0 and a.y <= 12.0
+
+func _feet_now() -> void:
+	_feet = _feet.filter(func(n): return is_instance_valid(n))
+	var eye: Vector3 = main.cam.global_position; var lamps: Node = main.rig.lamps; var nput: int = _pad.call("count")
+	for n in _feet:
+		if nput >= 900: return
+		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
+			var mm: MultiMesh = n.multimesh; var ab: AABB = mm.mesh.get_aabb()
+			for i in mm.visible_instance_count:
+				if nput >= 900: return
+				if _put_foot(n.global_transform * mm.get_instance_transform(i), ab, eye, lamps, n): nput += 1
+		elif n is MeshInstance3D and n.mesh:
+			if _put_foot(n.global_transform, n.mesh.get_aabb(), eye, lamps, n): nput += 1
+
+func _put_foot(it: Transform3D, ab: AABB, eye: Vector3, lamps: Node, n: GeometryInstance3D) -> bool:
+	var center: Vector3 = it * ab.get_center()
+	if Vector2(center.x - eye.x, center.z - eye.z).length() > 55.0: return false
+	var sz := Vector2(ab.size.x, ab.size.z); var yaw := it.basis.get_euler().y
+	var quad := sz + Vector2(0.9, 0.9); var bottom := (it * ab).position.y + 0.03
+	var casts := (n.layers & 1) != 0 and (int(lamps.caster_mask) & 1) != 0
+	var wide: float = 1.0 - maxf(_cover, float(_pad.call("lamp_on", Vector3(center.x, bottom, center.z), lamps, casts)))
+	var kind := 0.0   # tyre spots are only for cars (_cars_feet). A bench would get four dots.
+	_pad.call("put", Vector3(center.x, bottom, center.z), quad, yaw, wide, kind, Vector2(sz.x / quad.x, sz.y / quad.y))
+	return true
+
+func _cars_feet() -> void:
+	var eye: Vector3 = main.cam.global_position; var lamps: Node = main.rig.lamps
+	var cast: Node = main.get_node_or_null("Cast"); var list: Array = [main.car]
+	if main.get("_traffic"):
+		for n in main._traffic.values(): list.append(n)
+	if cast and cast.get("parked"):
+		for n in cast.parked._on.values(): list.append(n)
+	for n in list:
+		if not is_instance_valid(n) or _pad.call("count") >= 1100: continue
+		var at: Vector3 = n.global_position
+		if Vector2(at.x - eye.x, at.z - eye.z).length() > 60.0: continue
+		var sz: Vector3 = n.get_meta("foot", Vector3.ZERO)
+		if sz.x < 0.2: sz = _span(n); n.set_meta("foot", sz)
+		var quad := Vector2(sz.x + 1.15, sz.z + 1.25)
+		var in_lamps := true if n == main.car else bool(n.get_meta("in_lamps", true))
+		var wide: float = 1.0 - maxf(_cover, float(_pad.call("lamp_on", at + Vector3(0, 0.03, 0), lamps, in_lamps)))
+		_pad.call("put", Vector3(at.x, at.y + 0.03, at.z), quad, n.global_rotation.y, wide, 1.0, Vector2(sz.x / quad.x, sz.z / quad.y))
+
+func _span(n: Node3D) -> Vector3:
+	var box := AABB(); var any := false
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		var local: AABB = n.global_transform.affine_inverse() * m.global_transform * m.mesh.get_aabb()
+		box = local if not any else box.merge(local); any = true
+	return box.size if any else Vector3(1.8, 1.5, 4.5)
