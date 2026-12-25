@@ -1,0 +1,48 @@
+class_name NatureField
+extends Node3D
+## All trees, shrubs and hedges near the camera. Every plant has its own level of detail; levels cross-fade by dither.
+## add_tile(key, corner, file or Dictionary) when a tile streams in; remove_tile(key); follow(camera, origin) every frame (the work is done about 6 times a second).
+const NEAR := 45.                 # closer than this a plant stays loaded behind the camera too: it throws shadows into the picture
+var tiles := {}                   # key -> {species|variant : PackedFloat32Array of x, y, z (relative to the corner), yaw, scale, hue, dry, seed}
+var sets := {}                    # species|variant|lod -> MultiMeshInstance3D
+var _t := 0.; var _pos := Vector3.INF; var _dir := Vector3.ZERO
+var far_shadow := 90.
+## plants: {"palm_coconut|0": [x, y, z, yaw, scale, hue, dry, ...], ...}, 7 numbers per plant, as written by Runtime/nature/place.py
+func add_tile(key, corner: Array, plants: Dictionary) -> void: tiles[key] = {c = corner, p = _pack(plants)}; _pos = Vector3.INF
+func remove_tile(key) -> void: tiles.erase(key); _pos = Vector3.INF
+static func _pack(d: Dictionary) -> Dictionary:
+	var o := {}
+	for k in d: o[k] = PackedFloat32Array(d[k])
+	return o
+func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
+	var p := cam.global_position; var d := -cam.global_basis.z; var now := Time.get_ticks_msec() * .001
+	if not force and _pos != Vector3.INF and (now - _t < .16 or (p.distance_to(_pos) < .5 and d.dot(_dir) > .9995)): return
+	_t = now; _pos = p; _dir = d; var q := _lod(); var vs := get_viewport().get_visible_rect().size; var half := atan(tan(deg_to_rad(cam.fov) * .5) * sqrt(1. + pow(vs.x / vs.y, 2.))) + .12; var cc := cos(minf(half, 1.5)); var out := {}
+	for t in tiles.values():
+		var ox: float = t.c[0] - origin.x; var oy: float = t.c[1] - origin.y; var oz: float = t.c[2] - origin.z
+		for k: String in t.p:
+			var a: PackedFloat32Array = t.p[k]; var sp := k.get_slice("|", 0); var I: Dictionary = Nature.info()[sp]; var r: Array = I.lod; var rad: float = I.radius + I.height * .5; var last: float = (r[3] if r[3] > 0. else r[2]) * q * 1.05
+			for i in range(0, a.size(), 7):
+				var x := a[i] + ox; var y := a[i + 1] + oy; var z := a[i + 2] + oz; var v := Vector3(x - p.x, y + I.height * .5 * a[i + 4] - p.y, z - p.z); var dist := v.length()
+				if dist > last and I.has("imp") == false: continue
+				if dist > NEAR and v.dot(d) + rad < dist * cc: continue
+				var s := a[i + 4]; var sn := sin(a[i + 3]) * s; var cs := cos(a[i + 3]) * s; var row := PackedFloat32Array([cs, 0., sn, x, 0., s, 0., y, -sn, 0., cs, z, a[i + 5], a[i + 6], fposmod(x * .713 + z * .371 + origin.x * .713 + origin.z * .371, 1.), 0.]); var root := Vector3(x, y, z).distance_to(p) / q
+				for l in 3:
+					if root >= (0. if l == 0 else r[l - 1] * .9) and root <= r[l] * 1.06: _push(out, k + "|%d" % l, row)
+				if root <= r[0] * 1.06 and dist < far_shadow: _push(out, k + "|s", row)
+	for k in sets: if not out.has(k): sets[k].visible = false
+	for k in out: _show(k, out[k])
+func _lod() -> float: return _q
+var _q := 1.
+func set_lod(q: float) -> void: _q = q; RenderingServer.global_shader_parameter_set("nature_lod", q); _pos = Vector3.INF      # keep in step with the preset's nature_lod
+func _push(out: Dictionary, k: String, row: PackedFloat32Array) -> void:
+	if not out.has(k): out[k] = [row]
+	else: out[k].append(row)
+func _show(k: String, rows: Array) -> void:
+	var g: MultiMeshInstance3D = sets.get(k)
+	if g == null:
+		var f := k.split("|"); g = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var sh := f[2] == "s"; mm.mesh = Nature.mesh(f[0], int(f[1]), 1 if sh else int(f[2]), 0, sh); g.multimesh = mm; g.name = k.replace("|", "_"); g.extra_cull_margin = 4.
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if f[2] == "0" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(g); sets[k] = g
+	var b := PackedFloat32Array(); for r in rows: b.append_array(r)
+	var mm := g.multimesh; if mm.instance_count < rows.size() or mm.instance_count > rows.size() * 3 + 16: mm.instance_count = rows.size() + 8
+	var full := mm.instance_count * 16; b.resize(full); mm.buffer = b; mm.visible_instance_count = rows.size(); g.visible = true

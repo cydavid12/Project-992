@@ -21,22 +21,22 @@ static func info() -> Dictionary:
 static func ranges(sp: String) -> Array:         # far limits of LOD 0, 1, 2 and of the impostor, metres
 	return info()[sp]["lod"]
 
-static func material(mat: String, sp: String, lod: int, bake := 0) -> ShaderMaterial:
-	var key := "%s|%s|%d|%d" % [mat, sp, lod, bake]
+static func material(mat: String, sp: String, lod: int, bake := 0, shadow := false) -> ShaderMaterial:
+	var key := "%s|%s|%d|%d|%s" % [mat, sp, lod, bake, shadow]
 	if _mats.has(key): return _mats[key]
 	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/%s.gdshader" % d["shader"])
 	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
 	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
-	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 else Vector2.ZERO); m.set_shader_parameter("bake", bake)
+	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2(0., r[0]) if shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
 	_mats[key] = m; return m
 
-static func mesh(sp: String, variant: int, lod: int, bake := 0) -> Mesh:
-	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "")
+static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false) -> Mesh:
+	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "") + ("s" if shadow else "")
 	if not _mesh.has(k2):
 		var m: ArrayMesh = load(HOME + "mesh/%s.res" % key)
-		if bake: m = m.duplicate()
-		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake))
+		if bake or shadow: m = m.duplicate()
+		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake, shadow))
 		_mesh[k2] = m
 	return _mesh[k2]
 
