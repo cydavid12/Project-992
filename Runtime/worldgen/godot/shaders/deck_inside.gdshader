@@ -11,5 +11,5 @@ void fragment() {
 	vec3 c = (d.y > 0.0 ? vec3(0.30) : vec3(0.20)) * k * 0.6 + 0.012;
 	if (d.y <= 0.0 && h.z > 1.5 && h.z < 6.5) { float id = floor(h.x / 2.6); if (fract(h.x / 2.6) > 0.16 && hash(vec2(id, floor(w.x))) > 0.3) c = mix(vec3(0.05), vec3(0.35), hash(vec2(id, 3.0))) * k; }
 	ALBEDO = c; ROUGHNESS = 1.0; SPECULAR = 0.0;
-	EMISSION = vec3(1.0, 0.95, 0.85) * c * 2.0 * smoothstep(0.05, 0.6, p992_night);
+	EMISSION = vec3(1.0, 0.95, 0.85) * c * 160.0 * smoothstep(0.05, 0.6, p992_night);
 }

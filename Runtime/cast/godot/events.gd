@@ -155,6 +155,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			for t: Dictionary in traffic:
 				var u = Vector2(t.x - ctx.x, t.z - ctx.z); var f = u.dot(ctx.fwd); var r: float = u.dot(Vector2(-ctx.fwd.y, ctx.fwd.x))
 				if absf(r - c.off) < 1.9 and f > c.s + 2.0 and f < c.s + 9.0 + c.v * 0.9: want = minf(want, float(t.speed) * (0.9 if f < c.s + 8.0 else 1.0))
+			if me < 1.5 and c.s < 6.0: want = 0.0 if c.s > -14.0 else minf(want, 4.0)          # it waits at the same red lamp
 			if before - c.s < 11.0: want = minf(want, c.v - 0.5)
 			before = c.s; c.v = move_toward(c.v, want, (3.2 if want > c.v else 5.0) * delta); c.s += (c.v - me) * delta
 			var free: bool = c.s > 26.0 and s.way == "pass"
@@ -228,7 +229,7 @@ func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
 
 func _open_boat(s: Dictionary) -> String:
 	var n := int(s.get("n", 1)); var p := water_near(maxf(float(s.e.distance), 75.0))
-	if p == Vector3.INF or far(p) > maxf(float(s.e.distance) * 2.5, 500.0): return "no water in view"
+	if p == Vector3.INF or far(p) > maxf(float(s.e.distance) * 2.5, 1100.0): return "no water in view"
 	var best := Vector3.ZERO; var score := -1.0; var length := maxf(float(s.v) * (float(s.e.t1) - float(s.e.t0)), 60.0)
 	for k in 16:                                                   # the longest open course, rather across our view
 		var h := TAU * k / 16.0; var d := Vector3(sin(h), 0, cos(h)); var m := 0.0

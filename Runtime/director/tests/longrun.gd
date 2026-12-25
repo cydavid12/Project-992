@@ -83,6 +83,7 @@ func _collect() -> void:
 			per[k] = per.get(k, 0) + D.sim.stat[k]
 	for k in ["routes", "km", "stuck", "loops"]:
 		per[k] = per.get(k, 0) + D.report[k]
+	per["off_path"] = per.get("off_path", 0) + D.off_path
 	per["handover"] = per.get("handover", []) + D.report.handover
 
 
