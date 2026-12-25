@@ -68,20 +68,18 @@ void fragment() {
 	float px = ppm;
 	vec2 pin = p + d.xy / max(d.z, 0.05) * max(rd, 0.02);
 	float ins = step(0.0, pin.x) * step(pin.x, ws.x) * step(0.0, pin.y) * step(pin.y, ws.y);
-	float side = 0.7, s1 = hash(vec2(seed, 2.0)), evening = smoothstep(0.05, 0.6, p992_night);
-	float lit = step(s1, shop ? p992_lit_shop : tower ? p992_lit_office : p992_lit_home);
-	float ch = hash(vec2(seed, 8.0));   // cream, rust, blue-grey, white: widened here so the real pane keeps its own palette
-	vec3 cur = mix(mix(vec3(0.86, 0.82, 0.72), vec3(0.55, 0.28, 0.22), smoothstep(0.22, 0.42, ch)), mix(vec3(0.42, 0.50, 0.56), vec3(0.93, 0.92, 0.88), smoothstep(0.72, 0.90, ch)), smoothstep(0.42, 0.68, ch));
+	float side = 0.7, evening = smoothstep(0.05, 0.6, p992_night);
+	float house = floor(cu.z), wall_no = mod(house, 20.0) * 100.0 + floor(fract(cu.z) * 100.0 + 0.5);   // same numbers as the panes of the near level
+	vec2 at = vec2(mod(id.x, 128.0), mod(id.y, 64.0));
 	if (m > 0.0 || p992_once < 0.5) {      // plain wall between the windows: no room is worked out behind it
 	if (open) { g = vec3(0.035); glow = vec3(1.0, 0.85, 0.6) * 0.05 * evening; }
 	else if (k0 == 3.0) { g = vec3(0.55) * (0.85 + 0.15 * step(0.5, fract(p.y * 5.0))); }
-	else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * vec3(1.0, 0.76, 0.50) * 130.0 / 110.0 * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
-	else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : 4.2), side, side + ws.x, seed, tower ? 4.0 : 1.0, cur, lit, glow);
+	else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * vec3(1.28, 0.69, 0.32) * 130.0 / 110.0 * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
+	else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : 4.2), side, side + ws.x, at, wall_no, wall_no * 13.0 + at.x * 3.0 + at.y * 57.0, tower ? 4.0 : 1.0, tower ? p992_lit_office : p992_lit_home, px, glow);
 	}
-	if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); g *= q < 0.5 ? vec3(0.45, 0.62, 0.66) : q < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
+	if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); g *= q < 0.5 ? vec3(0.55, 0.78, 0.80) : q < 1.5 ? vec3(0.52, 0.68, 0.86) : vec3(0.62); }
 	float sky = mirror(reflect(v, n), w), day = 1.0 - evening;
-	vec3 skycol = mix(vec3(0.38, 0.48, 0.58), vec3(0.74, 0.80, 0.86), sky);
-	if (fancy) g = mix(g * mix(1.0, 0.42, day), skycol, day * sky * 0.34);   // dark by day, still enough curtain to read; night stays the room
+	if (fancy) g += opposite(reflect(v, n), w, n, sky, d.z, px) * day;   // dark by day: the room is dim, the glass shows the other side of the street; the sky comes with SPECULAR
 	float rev = 0.0, lip = 0.0, gap = 0.0, mull = 0.0, fw = tower ? 0.045 : 0.062;
 	vec3 hn = n;
 	if (fancy && rd > 0.01) {
@@ -111,7 +109,7 @@ void fragment() {
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);
-	METALLIC = tower ? 0.25 * glass : 0.0;
+	METALLIC = 0.0;
 	vec3 view_hole = normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz);
 	if (m < 0.99) {
 		vec3 sm = normalize(NORMAL);

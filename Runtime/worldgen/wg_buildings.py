@@ -486,6 +486,8 @@ class City:
         rows = self.grid(h, w) if lod < 9 else []
         lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
         rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
+        wall_no = int(C.rng(self.D["seed"], h.id, "wall", round(float(w.a[0]), 1), round(float(w.a[1]), 1)).integers(1, 99))   # the windows of both levels are lit by house, wall, floor and bay
+        w.no = math.floor(seed * 97) % 20 * 100 + wall_no
 
         def wallq(u0, u1, v0, v1, d=0.0, ledge=0.0):
             u0, u1, v0, v1 = [np.atleast_1d(np.asarray(x, float)) for x in np.broadcast_arrays(u0, u1, v0, v1)]
@@ -521,7 +523,7 @@ class City:
                     wallq(0, u0, v0 + fh, v0 + k * fh)
                     wallq(u1, L, v0 + fh, v0 + k * fh)
                 m.quads(h.st.get("far", "facade"), w.rect(u0, u1, s0, v0 + k * fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + k], [0, f + k]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
-                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
+                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + wall_no / 100, cw + math.floor(fh * 10) * 100))
                 v = v0 + k * fh
             else:
                 sill = float(a)
@@ -618,7 +620,7 @@ class City:
         depth = {1.0: 4.2, 2.0: 6.0, 3.0: 7.0}.get(k, 8.0)
         uv = np.array([[side, sill], [side + W, sill], [side + W, sill + ht], [side, sill + ht]])
         cur = np.array([S(["e9e4d8", "f2f0ea", "cdc4b2", "b9c0c2", "ded2bf"][int(i)]) for i in rk.integers(0, 5, n)])
-        uv, uv2, c0 = np.tile(uv, (n, 1, 1)), np.tile([W + 2 * side, fh - .3], (n, 1)).astype(float), np.c_[np.floor(sd * 997), np.full(n, k), np.full(n, depth), rk.random(n)]
+        uv, uv2, c0 = np.tile(uv, (n, 1, 1)), np.tile([W + 2 * side, fh - .3], (n, 1)).astype(float), np.c_[np.floor(sd * 997), np.full(n, k), np.full(n, depth), 1 + w.no * 8192 + f % 64 * 128 + np.arange(n) % 128]      # wall, floor and bay: who has light (pane.gdshader)
         if shop:                                                 # one room runs through all bays of a tenant
             cw = (c[1] - c[0]) if n > 1 else W + .4
             for i0, nb, room, *_ in (self.tenants(h, w, n) if kind == "shopfront" else [(i, min(3, n - i), 11) for i in range(0, n, 3)]):
