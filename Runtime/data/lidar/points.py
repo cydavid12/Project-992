@@ -32,9 +32,9 @@ def nodes(x, y, w, depth=14):
         use.append(k)
         if d < depth: todo += [f'{d+1}-{2*i+a}-{2*j+c}-{2*l+e}' for a in (0, 1) for c in (0, 1) for e in (0, 1)]
     return use
-def around(lon, lat, half, depth=14, raw=False):
-    """True metres on the ellipsoid; raw=True keeps mercator times cos(latitude), which is 0.5 percent too long northward (found by rt/nature)."""
-    x, y = merc(lon, lat); f = math.radians(lat); e = .00669438; g = 1 - e * math.sin(f) ** 2; kx, ky = math.cos(f) / g ** .5, math.cos(f) * (1 - e) / g ** 1.5; kx, ky = (math.cos(f),) * 2 if raw else (kx, ky); w = half / ky
+def around(lon, lat, half, depth=14, raw=False):       # raw: mercator times cos(latitude), as trees_lidar.py turns back itself
+    x, y = merc(lon, lat); f = math.radians(lat); e = .00669438; g = 1 - e * math.sin(f) ** 2; kx, ky = math.cos(f) / g ** .5, math.cos(f) * (1 - e) / g ** 1.5; w = half / ky
+    if raw: kx = ky = math.cos(f)
     def read(k):
         q = laspy.read(io.BytesIO(get(f'ept-data/{k}.laz'))); X, Y, Z, K = (np.asarray(v) for v in (q.x, q.y, q.z, q.classification))
         f = (abs(X - x) * kx < half) & (abs(Y - y) * ky < half) & (K != 7) & (K != 18); return np.c_[(X[f] - x) * kx, (Y[f] - y) * ky, Z[f], K[f]]

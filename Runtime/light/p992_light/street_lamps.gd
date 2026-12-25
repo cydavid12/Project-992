@@ -149,6 +149,11 @@ func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	var k := (1.0 - smoothstep(real_range * 0.75, real_range, l.global_position.distance_to(eye)))
 	_rig.set_candela(l, l.get_meta("lm") / PI * k)
 
+## Brightness of the lamp's own glass, from its light and its size: frosted globes give their light off all round, LED heads through a small flat window.
+static func glass_nits(post: String, kind: String) -> float:
+	var k: Dictionary = KIND[kind]; var globe := post.contains("lamp_acorn") or post.contains("lamp_lantern")
+	return k.lm / (PI * (0.5 if globe else k.head.x * k.head.y))
+
 ## Linear colour of a glowing body, brightest channel 1.
 static func kelvin(k: float) -> Color:
 	var g := P992Light.white_gains(k)

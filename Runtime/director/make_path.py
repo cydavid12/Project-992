@@ -1,6 +1,6 @@
 """One set path per place: way points (paths/points.json) -> shortest legal drive through them -> paths/<slug>.json.  python3 make_path.py miami
 A way point is [lat, lon, street name part, heading in degrees or null, landmark or ""]. Weights keep it off dull roads and off roads it has already used."""
-import collections, html, json, math, os, struct, sys
+import collections, hashlib, html, json, math, os, struct, sys
 import numpy as np
 from osm_prep import OUT, PLACES, proj, tour_line
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +66,28 @@ def match(G, pt, T, mul=None):
         v = q[-1] - q[0]; h = math.degrees(math.atan2(v[0], -v[2])) % 360; off = abs((h - pt[3] + 180) % 360 - 180) if pt[3] is not None else 0
         if off < 60: best = min(best, (d[i] + off * .2, e))
     return best
+
+
+def lane_room(G, route):
+    """For every lane along the closed drive: metres (up to 4000) one can stay in it, going straight on, before the drive needs another lane."""
+    n = len(route); R = [None] * n; nxt = np.zeros(int(G.edge_lanes[route[0]]))
+    for k in range(3 * n - 1, -1, -1):
+        e, nx = route[k % n], route[(k + 1) % n]; l0 = int(G.edge_lane0[e]); out = []
+        for l in range(l0, l0 + int(G.edge_lanes[e])):
+            c = [float(nxt[int(G.conn_to[q] - G.edge_lane0[nx])]) for q in range(G.lane_conn0[l], G.lane_conn0[l + 1]) if G.lane_edge[G.conn_to[q]] == nx]; out.append(min(4000.0, float(G.lane_len[l]) + (max(c) if c else 0.0)))
+        nxt = np.array(out); R[k % n] = [round(x) for x in out]
+    return R
+
+
+def stretches(G, spec, route, L, s):
+    """How each part of the drive is driven: "cruise" slow and looking around, "city" as the traffic goes, "flow" brisk, "pull" open road with hard acceleration."""
+    out = []
+    for k, e in enumerate(route):
+        nm = G.name(e) or (out[-1]["street"] if out else ""); style = next((st for st, names in spec.get("pace", {}).items() if any(x in nm for x in names)), "city")
+        if style == "pull" and (G.edge_class[e] >= 6 or G.edge_speed[e] < 14): style = "flow"
+        if not out or out[-1]["style"] != style or out[-1]["street"] != nm: out.append({"from_m": L[k], "street": nm, "style": style, "first": k})
+        out[-1]["to_m"] = L[k + 1] if k + 1 < len(L) else round(s, 1)
+    return out
 
 
 def drive_line(G, route, turns, before=None):
@@ -223,9 +245,9 @@ def build(slug, spec, pen=None, tries=0):
             v = A[min(i + 2, len(A) - 1)] - A[max(i - 2, 0)]; w = np.array([x, -y]) - A[i][[0, 2]]; marks.append({"name": nm, "at_m": round(float(cum[i])), "side": "right" if v[0] * w[1] - v[2] * w[0] > 0 else "left", "distance_m": round(float(d[i])), "x": round(x, 1), "z": round(-y, 1)})
     marks.sort(key=lambda m: m["at_m"]); tiles = list(dict.fromkeys((int(x // 256), int(z // 256)) for x, _, z in pts)); stops = sum(sig[e] for e in route); twice = sum(G.edge_len[e] for e, n in collections.Counter(route).items() if n > 1)
     drive = sum(float(G.edge_len[e] / G.edge_speed[e]) for e in route) * s / sum(float(G.edge_len[e]) for e in route); mins = (drive * 1.25 + stops * 17) / 60
-    r = dict(schema="p992.path/1", place=PLACES[base_slug].get("base", base_slug), months=spec.get("months"), closed=True, frame="Godot metres: x east, y up, z south; origin as in the road graph", direction=spec["title"], length_m=round(s), minutes_estimated=round(mins), signals=int(stops), driven_twice_m=round(float(twice)), graph={"edges": G.ne, "lanes": G.m["lanes"]}, edges=route, turns=turns, tunnel_joins_m=joins, signal_offsets={str(k): v for k, v in wave.items()}, osm_ways=[int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route], edge_from_m=L, streets=st, landmarks=marks, tile_size=256, tiles=tiles, step_m=5, line=pts, branches=branches(G, T, spec, route, turns, L, s), credit=G.m["credit"])
+    r = dict(schema="p992.path/1", place=PLACES[base_slug].get("base", base_slug), months=spec.get("months"), closed=True, frame="Godot metres: x east, y up, z south; origin as in the road graph", direction=spec["title"], length_m=round(s), minutes_estimated=round(mins), signals=int(stops), driven_twice_m=round(float(twice)), graph={"edges": G.ne, "lanes": G.m["lanes"], "md5": hashlib.md5(open(f"{OUT}/{base_slug}.p9g", "rb").read()).hexdigest()}, edges=route, turns=turns, tunnel_joins_m=joins, signal_offsets={str(k): v for k, v in wave.items()}, osm_ways=[int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route], edge_from_m=L, streets=st, landmarks=marks, tile_size=256, tiles=tiles, step_m=5, line=pts, branches=branches(G, T, spec, route, turns, L, s), stretches=stretches(G, spec, route, L, s), lane_room=lane_room(G, route), credit=G.m["credit"])
     os.makedirs(f"{HERE}/paths", exist_ok=True); json.dump(r, open(f"{HERE}/paths/{slug}.json", "w"), separators=(",", ":"), ensure_ascii=False); assert all(0 <= m["at_m"] <= s for m in marks)
-    small = {k: r[k] for k in ("schema", "place", "months", "graph", "edges", "turns", "signal_offsets", "length_m", "landmarks")}; small["branches"] = [{k: b[k] for k in ("name", "leaves", "joins", "edges", "turns", "length_m")} for b in r["branches"]]
+    small = {k: r[k] for k in ("schema", "place", "months", "graph", "edges", "turns", "signal_offsets", "length_m", "landmarks", "stretches", "lane_room")}; small["branches"] = [{k: b[k] for k in ("name", "leaves", "joins", "edges", "turns", "length_m")} for b in r["branches"]]
     json.dump(small, open(f"{OUT}/{slug}.path.json", "w"), ensure_ascii=False)      # beside the graph it belongs to
     f = f"{OUT}/{base_slug}.ambient.json"                     # and inside the file that always travels with the graph, so that the two can never come apart
     if os.path.exists(f): D = json.load(open(f)); D.setdefault("drives", {})[slug[len(base_slug) + 1:]] = small; json.dump(D, open(f, "w"), separators=(",", ":"), ensure_ascii=False)

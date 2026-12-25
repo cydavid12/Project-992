@@ -212,7 +212,7 @@ func _overlap(s, all: bool) -> void:
 					continue
 				for a in c[k]:
 					for b in q:
-						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > (2.2 if a[0] == 0 or b[0] == 0 else 3.0) or a[2].distance_squared_to(b[2]) > 200.0:
+						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > (1.0 if s.storey(s.lane_of(a[0])) != s.storey(s.lane_of(b[0])) else 2.2 if a[0] == 0 or b[0] == 0 else 3.0) or a[2].distance_squared_to(b[2]) > 200.0:
 							continue
 						if _hit(s, a, b):
 							var id := [mini(s.seed_of[a[0]], s.seed_of[b[0]]), maxi(s.seed_of[a[0]], s.seed_of[b[0]])]
