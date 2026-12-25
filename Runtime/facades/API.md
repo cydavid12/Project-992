@@ -51,7 +51,10 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
 - Known faults: where the ground rises along a front (bridge approach on Collins) the base stays level and the pavement cuts into the ground floor; the 28 Collins
   fronts follow the map's size only; worldgen's `build.sh miami all` stops with exit 1 if `build.py` fails, so run `build.py` first after changing lettering.
 
-## Dusk faults of 25 December (picture: `Handoff/renders/runtime/facades/dusk_12th.jpg`, Ocean Drive south of 12th Street heading south, 21 March 18:55 local, full light, 48 frames)
+## Dusk faults of 25 December (Ocean Drive south of 12th Street heading south, 21 March 18:55 local)
+- Pictures: `Handoff/renders/runtime/facades/dusk_12th.jpg` is the full picture (2560x1440, ultra, scale 1, 48 frames, full light, 88 minutes) of the state of commit f8ef678: kerb, pools,
+  windows and signs as now, but the bulbs still circle 0.3 m wide of the leaning trunk and show double (bead beside point). `dusk_12th_cheap_test_shot.jpg` is a working picture
+  (test light, 6 frames, not a review picture) of the present state: bulbs on the trunk, single points. The full picture of the present state was stopped half way (stop order) and is owed.
 - String lights (palms, awning edges, under umbrellas): `fx/street.py: bulb`, a grey 9 mm bead by day and at night a warm round point with a soft halo (`bulb` shader, never under
   two pixels, dims instead); 30 per palm instead of 70. There is no wire. Before: white boxes at 56 cd/m2.
 - Pavement light: `pavement_light` is one soft pool per hotel (strongest in the middle, nothing at its rim), in the flood colour only for `flood_mode` wash, ending 0.4 m before the kerb;
