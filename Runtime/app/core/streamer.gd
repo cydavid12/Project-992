@@ -15,9 +15,10 @@ var used_mb := 0.0
 var added := 0
 var late := 0         # tiles missing inside 150 m of the car
 var pending_mb := 0.0 # of the tiles being loaded now
-var patience_s := 30.0 # loading at once ends when nothing has arrived for so long
+var patience_s := 60.0 # loading at once ends when nothing has arrived for so long
 var _tick := 0
 var _at_once := false
+var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
 func start(src: Object) -> void:
 	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
@@ -118,9 +119,15 @@ func _collect(limit: int) -> void:
 		var n: Node3D = source.take(t, lod) if state == 1 else null
 		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
 		if loaded.has(t): _drop(t)
-		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); entered.emit(n, t, lod)
+		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); _keep_shaders(n); entered.emit(n, t, lod)
 		var mb := _mb(t, lod)
 		loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1; done += 1
+
+func _keep_shaders(tile: Node3D) -> void:
+	for g: GeometryInstance3D in tile.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null; var m := g.material_override
+		if m is ShaderMaterial: _shaders[m.shader] = true
+		if mesh: for i in mesh.get_surface_count(): m = mesh.surface_get_material(i); if m is ShaderMaterial: _shaders[m.shader] = true
 
 func _drop(t: Vector2i) -> void:
 	used_mb -= loaded[t].bytes; var n: Node3D = loaded[t].node; loaded.erase(t)

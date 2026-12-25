@@ -351,6 +351,7 @@ func _memory() -> Dictionary:
 			if owner[r] == 1: own += by[part][r]
 		out[part] = {"used": snappedf(all / 1048576.0, 0.1), "only_here": snappedf(own / 1048576.0, 0.1)}
 	for q: Array in [["textures", RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED], ["buffers", RenderingServer.RENDERING_INFO_BUFFER_MEM_USED], ["all", RenderingServer.RENDERING_INFO_VIDEO_MEM_USED]]: out[q[0]] = snappedf(RenderingServer.get_rendering_info(q[1]) / 1048576.0, 0.1)
+	_tex_of.clear()          # it holds the textures of tiles that are gone
 	return out
 
 var _tex_of := {}      # material -> its textures
