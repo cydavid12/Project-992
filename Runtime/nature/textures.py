@@ -3,6 +3,7 @@ Writes raw RGBA8 with its own mip chain (cutout textures keep the share of cover
 to cache/nature/tex/<name>.rgba (int32 width, height, levels, then pixels), and materials.json."""
 import concurrent.futures as cf, json, os, sys
 import cv2, numpy as np
+import palm_bark
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); C = os.path.join(ROOT, "cache", "nature"); SRC, OUT = f"{C}/src", f"{C}/tex"
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 0) ** (1 / 2.4) - .055)
 def src(i, k, gray=False):
@@ -30,7 +31,7 @@ BARK = {   # material: scan, mean colour (daylight photographs), contrast kept, 
     "palm_ring": ("palm_tree_bark", "a39c90", .8, 1.1), "palm_royal": ("palm_tree_bark", "bab5aa", .45, 1.6), "palm_date": ("palm_bark", "6f5c45", 1, .8), "palm_boot": ("palm_bark", "8a765c", .9, .6), "pit": ("forest_ground_04", "5d4c3b", 1, 1.0)}
 def bark(k):
     i, hue, con, _ = BARK[k]; c = lin(cv2.resize(src(i, "Color"), (1024, 1024), interpolation=cv2.INTER_AREA)); t = lin(np.array([int(hue[j:j + 2], 16) for j in (0, 2, 4)]) / 255.); m = c.mean((0, 1)); c = t * np.exp(con * np.log(np.maximum(c, .003) / m).clip(-2.5, 2)); c *= t / c.mean((0, 1))
-    n = cv2.resize(src(i, "NormalGL"), (1024, 1024), interpolation=cv2.INTER_AREA); r = src(i, "Roughness", True); r = cv2.resize(r, (1024, 1024)) if r is not None else np.full((1024, 1024), .85, np.float32); write(f"bark_{k}", np.dstack([srgb(np.clip(c, 0, 1)), r])); return write(f"bark_{k}_n", np.dstack([n, np.ones((1024, 1024))]), False)
+    n = cv2.resize(src(i, "NormalGL"), (1024, 1024), interpolation=cv2.INTER_AREA); r = src(i, "Roughness", True); r = cv2.resize(r, (1024, 1024)) if r is not None else np.full((1024, 1024), .85, np.float32); c, n, r = palm_bark.dress(k, c, n, r); write(f"bark_{k}", np.dstack([srgb(np.clip(c, 0, 1)), r])); return write(f"bark_{k}_n", np.dstack([n, np.ones((1024, 1024))]), False)
 GROUND = {  # layer: scan, mean colour in daylight, contrast kept, metres per tile. The order is the index in the texture array.
     "lawn": ("Grass004", "5f7c36", .9, 1.6), "lawn_dry": ("withered_grass", "a3925f", .8, 2.0), "soil": ("forest_ground_04", "77654c", .9, 1.8), "sand": ("coast_sand_01", "bfae8c", .7, 2.4), "beach": ("aerial_beach_01", "d2c3a4", 1, 6.0),
     "gravel": ("gravel_ground_01", "968c7b", .9, 2.0), "stones": ("Gravel022", "8b857b", .8, 1.2), "litter": ("forrest_sand_01", "705a45", .9, 2.0), "meadow": ("Grass001", "66763a", .8, 2.0), "moss": ("Moss002", "69732f", .9, 2.6), "heath": ("aerial_grass_rock", "77703c", .8, 9.0),

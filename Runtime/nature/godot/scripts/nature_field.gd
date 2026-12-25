@@ -33,11 +33,16 @@ func _far(d: Dictionary) -> Node3D:          # impostors never change, so they a
 	for k: String in d:
 		var sp := k.get_slice("|", 0); if not Nature.info()[sp].has("imp"): continue
 		var a = d[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Nature.impostor_mesh(sp, int(k.get_slice("|", 1))); mm.instance_count = a.size() / 7; var b := PackedFloat32Array(); b.resize(mm.instance_count * 16)
-		for i in mm.instance_count: var j := i * 7; var o := i * 16; var wide: float = a[j + 4] * _wide(a[j + 5]); var sn: float = sin(a[j + 3]) * wide; var cs: float = cos(a[j + 3]) * wide; b[o] = cs; b[o + 2] = sn; b[o + 3] = a[j]; b[o + 5] = a[j + 4]; b[o + 7] = a[j + 1]; b[o + 8] = -sn; b[o + 10] = cs; b[o + 11] = a[j + 2]; b[o + 12] = _hue(a[j + 5]); b[o + 13] = a[j + 6]
+		for i in mm.instance_count: var j := i * 7; var o := i * 16; var wide: float = a[j + 4] * _wide(a[j + 5]); var sn: float = sin(a[j + 3]) * wide; var cs: float = cos(a[j + 3]) * wide; var le := _lean(sp, a[j], a[j + 2]) * a[j + 4]; b[o] = cs; b[o + 1] = le.x; b[o + 9] = le.y; b[o + 2] = sn; b[o + 3] = a[j]; b[o + 5] = a[j + 4]; b[o + 7] = a[j + 1]; b[o + 8] = -sn; b[o + 10] = cs; b[o + 11] = a[j + 2]; b[o + 12] = _hue(a[j + 5]); b[o + 13] = a[j + 6]
 		mm.buffer = b; var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.extra_cull_margin = 12.; g.set_instance_shader_parameter("field_q", _q); g.set_meta("kind", "card"); n.add_child(g)
 	return n
 ## Crown width over height scale, carried in the whole part of the hue (place.py): 135.4 = 1.35 times as wide, hue .4
 static func _wide(h: float) -> float: return floorf(h) * .01 if h >= 20. else 1.
+## No two palms stand alike: each leans a little its own way (metres per metre of height), taken from its place in the tile, so that every level and the card agree
+const LEAN := {"palm_coconut": .10, "palm_sabal": .05, "palm_date": .022, "palm_royal": .014}
+static func _lean(sp: String, x: float, z: float) -> Vector2:
+	if not LEAN.has(sp): return Vector2.ZERO
+	var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.); return Vector2.from_angle(fposmod(h * 57.31, 1.) * TAU) * float(LEAN[sp]) * pow(h, 1.4)
 static func _hue(h: float) -> float: return fposmod(h, 1.) if h >= 20. else h
 static func _pack(d: Dictionary) -> Dictionary:
 	var o := {}
@@ -51,7 +56,7 @@ static func _pack(d: Dictionary) -> Dictionary:
 var _lim := {}
 func _limits(k: String) -> Array:
 	if not _lim.has(k):
-		var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var r: Array = I.lod; _lim[k] = [r[0] * _q, r[1] * _q, maxf(r[2] * _q, I.get("least", 0.)), I.radius + I.height * .5, I.height, I.height > .3, 0, I.has("imp"), I.radius, k.begins_with("palm")]
+		var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var r: Array = I.lod; _lim[k] = [r[0] * _q, r[1] * _q, maxf(r[2] * _q, I.get("least", 0.)), I.radius + I.height * .5, I.height, I.height > .3, 0, I.has("imp"), I.radius, k.begins_with("palm"), k.get_slice("|", 0)]
 	return _lim[k]
 func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 	var p := cam.global_position; var d := -cam.global_basis.z
@@ -72,7 +77,7 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 					var s := a[i + 4]; var ws := s * _wide(a[i + 5]); var x := a[i] + ox; var y := a[i + 1] + oy; var z := a[i + 2] + oz; var v := Vector3(x - p.x, y - p.y, z - p.z); var root := v.length(); if root > last and root > far_shadow: continue
 					v.y += L[4] * .5 * s; var dist := v.length(); var along := v.dot(d); var seen := root < last and along + rad * maxf(s, ws) >= dist * cc; var shade: bool = L[5] and root < far_shadow
 					if not seen and not shade: continue
-					var sn := sin(a[i + 3]) * ws; var cs := cos(a[i + 3]) * ws; var row := PackedFloat32Array([cs, 0., sn, x, 0., s, 0., y, -sn, 0., cs, z, _hue(a[i + 5]), a[i + 6], fposmod(x * .713 + z * .371 + origin.x * .713 + origin.z * .371, 1.), _q])
+					var sn := sin(a[i + 3]) * ws; var cs := cos(a[i + 3]) * ws; var le := _lean(L[10], a[i], a[i + 2]) * s; var row := PackedFloat32Array([cs, le.x, sn, x, 0., s, 0., y, -sn, le.y, cs, z, _hue(a[i + 5]), a[i + 6], fposmod(x * .713 + z * .371 + origin.x * .713 + origin.z * .371, 1.), _q])
 					if seen:
 						for l in 3:
 							var lo: float = 0. if l == 0 else L[l - 1]; var hi: float = L[l]; if root < lo * .955 - m or root > hi * 1.005 + m: continue

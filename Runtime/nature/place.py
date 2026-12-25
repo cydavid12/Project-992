@@ -8,8 +8,8 @@ import numpy as np, shapely
 from shapely.geometry import box, Point, LineString
 from shapely.ops import unary_union
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path[:0] = [os.path.join(ROOT, "Runtime", "worldgen"), os.path.join(ROOT, "World"), os.path.dirname(os.path.abspath(__file__))]
-import cover_mask as cm
-T = 256; G = K = LAMPS = OCEAN = ROYAL = DATE = LINE = None; SCAN, VAR = {}, {}; DATE_ROWS = False          # off: date palms cost 68,000 triangles each up close, and with them Brickell needs 1.78 M; first a lighter mesh (API.md, Left to do)
+import cover_mask as cm, palm_rules          # palm_rules.py: which palm in which street
+T = 256; G = K = LAMPS = ROADS = LINE = None; SCAN, VAR = {}, {}
 TALL = ('palm_coconut', 'palm_royal', 'palm_sabal', 'palm_date', 'liveoak')
 def noise(x, y, s, seed=0):
     x, y = np.asarray(x) / s + seed * 17.3, np.asarray(y) / s - seed * 9.1; i, j = np.floor(x), np.floor(y); f, g = x - i, y - j; f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g); h = lambda a, b: (np.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453) % 1; return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g
@@ -41,11 +41,8 @@ class Tile:
             if G.car.contains(p) or wall < .8: continue
             g, n = s.g, float(noise(x, y, 45, 5)) + s.g.normal(0, .10)
             if kind == "broad": sp = "seagrape" if h < 4.6 else "liveoak"
-            elif OCEAN.contains(p): sp = "palm_coconut" if g.random() < (.93 if h > 6 else .75) else "palm_sabal"
-            elif ROYAL.contains(p) and h > 7: sp = "palm_royal"          # Biscayne Boulevard: rows of royal palms in the photographs of 2015 and 2019
-            elif DATE_ROWS and DATE.contains(p) and w > 4: sp = "palm_date" if n < .62 else "palm_sabal"          # Brickell Avenue's median: date palms among the trees (photograph of 2019)
-            else: sp = ("palm_sabal" if n > .42 else "palm_coconut") if h < 7.5 else "palm_royal" if n > .60 and h > 8.5 else "palm_sabal" if n > .40 and h < 12 else "palm_coconut"
-            V = VAR[sp]; sc = np.array([h / v[0] for v in V]); f = np.exp(-(np.log(sc) / .16) ** 2 - (np.log(np.clip(sc, .6, 1.45) * [v[1] for v in V] / max(w, 1)) / (.35 if kind == "broad" else .6)) ** 2) * ([1, 1, .3 if h > 6.5 else 1, .8]) + 1e-9      # nearest in height, then in crown width; the same model rarely twice side by side
+            else: road, link, off = ROADS.at(p); sp = palm_rules.pick(g, road, link, h, w, s.cl.get("median", shapely.Polygon()).buffer(.5).contains(p), off < 12)
+            V = VAR[sp]; sc = np.array([h / v[0] for v in V]); f = np.exp(-(np.log(sc) / .16) ** 2 - (np.log(np.clip(sc, .6, 1.45) * [v[1] for v in V] / max(w, 1)) / (.35 if kind == "broad" else .6)) ** 2) * ([1, 1, .3 if h > 6.5 else 1, .8]) * palm_rules.care(sp, flat) + 1e-9      # nearest in height, then in crown width; the same model rarely twice side by side
             for a, b, v, q in last[-40:]: f[v] *= .3 if q == sp and math.hypot(a - x, b - y) < 11 else 1
             v = int(g.choice(4, p=f / f.sum())); k = float(np.clip(sc[v], .5, 1.8 if kind == "broad" else 1.5)); room = min(w, 2 * wall + (2. if kind == "broad" else 3.5)); wide = float(np.clip(room / (V[v][1] * k), *((.55, 1.7) if kind == "broad" else (.8, 1.25)))); last.append((x, y, v, sp)); kh = float(np.ravel(G.kerb_h(np.array([[x, y]])))[0])
             if s.put(sp, x, y, v=v, scale=k, wide=wide, r=1.4 if kind == "palm" else 2.2, crown=min(6., w / 2), raised=kh, check=False, yaw=g.normal(0, .7) if sp == "palm_coconut" else None, dry=max(0., g.normal(.06, .16)), real=True): s.pit(x, y, s.heading(p), kh)
@@ -71,7 +68,7 @@ class Tile:
         for l in G.links:
             if l.kind == "service" or getattr(l, "bridge", False) or not l.poly.intersects(s.B): continue
             nm = l.name or ""; ocean = "Ocean" in nm; g = np.random.default_rng([abs(hash_(l.id)), 7]); urban = getattr(l, "urban", True)
-            mix = {"palm_coconut": 6, "palm_sabal": 1.2, "palm_royal": .3} if ocean else {"palm_royal": 3, "palm_coconut": 2, "liveoak": 1} if "5th" in nm or "Washington" in nm else {"palm_coconut": 2, "palm_sabal": 1.6, "liveoak": 2.2, "palm_royal": .8}
+            mix = palm_rules.mix(nm, {} if ocean else {"liveoak": .17 if "5th" in nm or "Washington" in nm else .33})
             for side in (-1, 1):
                 q = 4 + g.uniform(0, 8); run = 0; sp = s.pick(mix)
                 while q < l.length - 5:
@@ -126,10 +123,10 @@ def one(a):
     if not n and not m[..., 0].any() and not m[..., 2].any(): return None
     cm.save(f"{out}/{i}_{j}.png", m); z.tofile(f"{out}/{i}_{j}.h"); json.dump(dict(corner=[i * T, 0, j * T], plants=P, wild="g_dune"), open(f"{out}/{i}_{j}.json", "w")); return [i, j, n]
 def scan(slug):              # measured trees, sizes of the plant models and the lamps that stand already; each may be missing
-    global SCAN, VAR, LAMPS, OCEAN, ROYAL, DATE, LINE
+    global SCAN, VAR, LAMPS, ROADS, LINE
     import trees_lidar; f = f"{ROOT}/cache/nature/built/species.json"; VAR = {k: v["var"] for k, v in json.load(open(f)).items() if "var" in v} if os.path.exists(f) else {}; SCAN = trees_lidar.load(slug) if VAR else {}
     print(sum(len(q["trees"]) for q in SCAN.values()), "trees from the laser scan" if SCAN else "no laser scan trees: python3 Runtime/nature/trees_lidar.py " + slug)
-    along = lambda name, r: unary_union([l.poly for l in G.links if name in (l.name or "")] or [shapely.Polygon()]).buffer(r); OCEAN, ROYAL, DATE = along("Ocean Drive", 150), along("Biscayne Boulevard", 16), along("Brickell Avenue", 9); [shapely.prepare(q) for q in (OCEAN, ROYAL, DATE)]
+    ROADS = palm_rules.Roads(G.links)
     f = f"{ROOT}/{G.D.get('path', '')}"; LINE = LineString([(v[0], -v[2]) for v in json.load(open(f))["line"]]) if os.path.isfile(f) else None; shapely.prepare(G.car)
     if os.path.exists(f"{ROOT}/cache/worldgen/{slug}/props.pkl"):      # planned once by the street track; not worth a minute when it is not there
         sys.path.append(f"{ROOT}/Runtime/streets"); import wg_props; from scipy.spatial import cKDTree

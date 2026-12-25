@@ -69,6 +69,7 @@ def place(slug):
     sys.path.append(os.path.join(C.ROOT, "Runtime", "nature"))
     import multiprocessing as mp
 
+    import palm_rules
     import place as planter
     planter.G, planter.K = G, K
     sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
@@ -140,7 +141,7 @@ def place(slug):
                 if covered(p):                                             # the scan has seen this median: its palms are already there, its gaps are real
                     known += 1
                 elif tall.query(p)[0] > 9:
-                    put(str(r.choice(["palm_coconut", "palm_royal", "palm_sabal"], p=[.55, .3, .15])), p, r, np.clip(r.normal(1, .17), .62, 1.4))
+                    put(palm_rules.KINDS[palm_rules.stretch(l.name, l.id) if r.random() < .75 else int(r.choice(4, p=palm_rules.share(l.name)))], p, r, np.clip(r.normal(1, .17), .62, 1.4))
     palms = len(new)
     # the dark mass of sea grape and mangrove behind the causeway barrier (Runtime/recon/FACTS_miami.md)
     L = [l for l in G.links if l.kind in ("trunk", "motorway", "trunk_link", "motorway_link") and not l.urban and not l.bridge]

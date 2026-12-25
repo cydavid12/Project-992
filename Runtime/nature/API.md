@@ -18,7 +18,7 @@ python3 Runtime/nature/place.py miami [--grass] [--only x0,y0,x1,y1]    # cities
 python3 Runtime/nature/terrain.py swiss-alps                             # landscapes: World/geo_fetch.py data -> cache/worlds/<slug>/terrain (45 s, about 240 MB)
 python3 Runtime/nature/place_land.py swiss-alps                          # then trees, shrubs, loose rocks and wild grass by aerial colour, slope and height
 ```
-Where the scan covers, place.py puts trees at their measured place, height and crown width and drops its own rules for trees; elsewhere, or without that file, the rules stay. The scan does not name species: they are chosen by kind (palm or broad-leaved), height and street, which is a guess (royal palms along Biscayne Boulevard: read off photographs of 2015 and 2019). `hue` also carries the crown width: whole part = 100 x width / height scale, 1 when below 20. Poles in back alleys are sometimes taken for trees. With `--grass` no trees are written, so measured trees appear only in a run without it.
+Where the scan covers, place.py puts trees at their measured place, height and crown width and drops its own rules for trees; elsewhere, or without that file, the rules stay. The scan does not name species: they are chosen by kind (palm or broad-leaved); palms by street, height and crown width in `palm_rules.py`, one kind per stretch of road (photographs only for Ocean Drive, Biscayne Boulevard and Brickell, the rest is general knowledge). `hue` also carries the crown width: whole part = 100 x width / height scale, 1 when below 20. Poles in back alleys are sometimes taken for trees. With `--grass` no trees are written, so measured trees appear only in a run without it.
 Files: `<x>_<y>.json` plants, `.png` mask, `.h` heights, `index.json`. Run again when roads, houses or ground classes change. Unknown plant names are replaced by the nearest kind (`NatureField.ALIAS`) or left out with a warning.
 
 ## In the app
@@ -44,13 +44,14 @@ Mask (cover_mask.py): R lawn, G metres to the next hard edge / 4, B wild growth,
 Miami: palm_coconut, palm_royal, palm_sabal, palm_date, seagrape, liveoak, hedge (1 m module along X), bougainvillea. Streets: plane, locust, ginkgo, zelkova. South: lemon, olive, cypress, stone_pine, maquis, opuntia. North and Alps: birch, birch_dwarf, heath, spruce, larch. Elysium: cedar_lebanon.
 Tufts: g_lawn, g_rough, g_dune, g_dry, g_tussock, g_leaf. Also tree_pit and rock (loose boulders, wear the rock of the place). Variants: 0 and 1 full grown, 2 young, 3 old or stressed. Per plant also yaw, scale, hue 0..1, dry 0..1 (0 healthy, 1 dead).
 Coconut crowns are combed toward local +X: turn them so that +X points down the trade wind.
+**Palms** (`palms.py`, colours in its `LEAF`, trunk pictures in `palm_bark.py`): coconut 0 kept without nuts, 1 natural with nuts, 2 young, 3 old and ragged; royal 0, 1, 2 young, 3 very tall; sabal 0 clad in leaf bases, 1 bare, 2 young, 3 cut hard; date 0, 1 with fruit, 2 short, 3 tall. Leaf, stalk and brown frond are one material: tone 0 is dead, .25 yellowing, .42 to 1 alive. `NatureField.LEAN` tilts each palm by its place in the tile (also cards and shadows). `palm_rules.py` says which palm stands in which street (`python3 Runtime/nature/palm_rules.py` lists the result per street); `test/palm_check.py` checks triangles and that all levels cover the same area; `test/palms.gd` takes pictures of palms alone.
 Ground layers: lawn, lawn_dry, soil, sand, beach, gravel, stones, litter, meadow, moss, heath, alpine, rock_alps, rock_lime, rock_lava, rock_gneiss, scree, strata, snow, snow_crust.
 
 ## Levels
 Distances in metres at detail 1, times the detail factor (`set_quality`: 0.6 battery, 1 balanced, 1.3 high, 1.8 ultra), from `species.json` (`lod`, `least`):
 | Plant | full mesh to | lighter mesh to | light mesh to, then card |
 |---|---|---|---|
-| coconut, royal, sabal (date) | 12 (9) | 30 | 72, but never nearer than 100 |
+| palms | 12 | 30 | 72, but never nearer than 100 |
 | liveoak | 17 | 41 | 98, never nearer than 137 |
 | other trees by height, about | 16 to 23 | 40 to 58 | city kinds 95 to 130, mountain kinds 180 to 260 |
 - **Change of level:** both levels are drawn, one of them always whole: the new one comes in from .955 to .98 of the limit, then the old one goes out until 1.005. All levels of a palm have the same fronds and leaf area. Plants without a card (hedge, tree_pit, rock) sink into the ground over the last fifth.
@@ -108,7 +109,7 @@ Work stopped on 25 December before it was finished. **Not finished: the full reb
 | downtown km 10.2 (m_downtown) | 0.94 M, 359 | 0.62 M, 359 | 0.47 M |
 
 **Unfinished**
-- Date palms on Brickell Avenue: `DATE_ROWS = False` in place.py. With them 1.78 M (68,000 triangles each up close), and they also stood on the pavement, where the photograph has shade trees; they belong in the median only.
+- Date palms on Brickell Avenue are back (27,000 instead of 68,000 triangles up close), nearly only in medians; Brickell's budget must be measured again.
 - `trees_miami.json.gz` is still the old list (owner: worldgen). Until it is replaced, a build shows the old palms and no measured low planting.
 - No 2560x1440 before/after pictures. Small ones (960x540) of Ocean Drive, downtown and Brickell were looked at: the park edge is now a dark closed clump, downtown a row of royal palms; Brickell was only seen with the date palms.
 

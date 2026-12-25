@@ -6,7 +6,7 @@ varying flat float v_fade; varying flat vec2 v_fr; varying flat vec4 v_i; varyin
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); vec3 c = root + vec3(0., mid * s, 0.); vec3 d = cam - c; float el = clamp(atan(d.y, length(d.xz)), 0., 1.2217 / 3. * (rows - 1.)); float yaw = atan(MODEL_MATRIX[0].z, MODEL_MATRIX[0].x);
 	float az = atan(d.x, d.z) + yaw; v_fr = vec2(az / TAU * 16., el / 1.2217 * 3.); v_turn = vec2(cos(yaw), sin(yaw)); v_i = INSTANCE_CUSTOM; v_fade = n_fade(root, cam, lod_range, field_q, lod_least);
-	vec3 f = normalize(d), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); float g = n_gust(root.xz), v = length(p992_wind) / 6.; vec3 p = c + (r * VERTEX.x * size.x * length(MODEL_MATRIX[0].xyz) / s + u * VERTEX.y * size.y) * s; p.xz += p992_wind / 6. * g * v * .0011 * pow(max(p.y - root.y, 0.), 2.);
+	vec3 f = normalize(d), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); float g = n_gust(root.xz), v = length(p992_wind) / 6.; vec3 p = c + (r * VERTEX.x * size.x * length(MODEL_MATRIX[0].xyz) / s + u * VERTEX.y * size.y) * s; p.xz += MODEL_MATRIX[1].xz / s * (p.y - root.y); p.xz += p992_wind / 6. * g * v * .0011 * pow(max(p.y - root.y, 0.), 2.);
 	VERTEX = v_fade == 0. ? vec3(0.) : (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz; v_uv = vec2(VERTEX.x * 0., 0.) + UV;
 }
 vec2 cell(vec2 uv, float a, float e) { return (vec2(mod(a, 16.), e) + clamp(uv, .012, .988)) / vec2(16., rows); }
@@ -27,6 +27,7 @@ void fragment() {
 	vec3 n = normalize(t.xyz * 2. - 1.); n = vec3(v_turn.x * n.x - v_turn.y * n.z, n.y, v_turn.y * n.x + v_turn.x * n.z);
 	vec3 c = a.rgb * mix(vec3(1.), vec3(1.13, 1.05, .98) / vec3(.88, .95, .90), v_i.x); c = mix(c, vec3(dot(c, vec3(.45, .5, .05))) * vec3(1.35, 1.08, .62), clamp(v_i.y * 1.3 - .3, 0., .85)); float sn = p992_snow * smoothstep(.15, .7, n.y + t.a * .35) * smoothstep(.25, .7, t.a); c = mix(c, vec3(.82, .86, .92), sn);
 	o.xyz = vec3(v_turn.x * o.x - v_turn.y * o.z, o.y, v_turn.y * o.x + v_turn.x * o.z); v_open = vec4((VIEW_MATRIX * vec4(o.xyz, 0.)).xyz, o.w);
-	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = mix(.6, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(t.a, 2.4); AO_LIGHT_AFFECT = 0.; BACKLIGHT = vec3(1., .98, .62) * through * (1. - sn);
+	float hi = max(a.r, max(a.g, a.b)), lo = min(a.r, min(a.g, a.b)), leafy = max(smoothstep(.92, 1., a.g / max(a.r, .001)), smoothstep(.6, .75, 1. - lo / max(hi, .001)));      // grey wood in the same picture lets no light through; with it far palm trunks shone yellow
+	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = mix(.6, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(t.a, 2.4); AO_LIGHT_AFFECT = 0.; BACKLIGHT = vec3(1., .98, .62) * through * leafy * (1. - sn);
 }
 #include "leaf_light.gdshaderinc"

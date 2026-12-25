@@ -22,19 +22,19 @@ do_bake() {       # one Godot run per kind, so a stopped run goes on where it wa
   local X="" s L d; L=$(mktemp); [ -f test/.godot/global_script_class_cache.cfg ] || (cd test && "$G" --headless --path . --import >/dev/null 2>&1) || true
   if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}" ]; then d=$((300 + $$ % 600)); Xvfb :$d -screen 0 1280x800x24 >/dev/null 2>&1 & X=$!; sleep 1; export DISPLAY=:$d; fi
   for s in $(python3 species.py imp); do
-    [ -f "$S/bake_$s" ] && [ "$S/bake_$s" -nt plants.py ] && [ "$S/bake_$s" -nt test/bake.gd ] && [ "$S/bake_$s" -nt godot/shaders/leaf_body.gdshaderinc ] && [ "$S/bake_$s" -nt species.py ] && continue
+    [ -f "$S/bake_$s" ] && [ "$S/bake_$s" -nt plants.py ] && { [ "${s#palm}" = "$s" ] || [ "$S/bake_$s" -nt palms.py ]; } && [ "$S/bake_$s" -nt test/bake.gd ] && [ "$S/bake_$s" -nt godot/shaders/leaf_body.gdshaderinc ] && [ "$S/bake_$s" -nt species.py ] && continue
     (cd test && "$G" --path . --audio-driver Dummy res://bake.tscn -- "$s") > "$L" 2>&1 & local P=$! i=0; while kill -0 $P 2>/dev/null && [ $i -lt 600 ] && ! grep -q 'SCRIPT ERROR' "$L"; do sleep 1; i=$((i + 1)); done
     if kill -0 $P 2>/dev/null || ! grep -q "$s 3" "$L"; then pkill -P $P 2>/dev/null; kill $P 2>/dev/null; grep -m3 ERROR "$L"; [ -n "$X" ] && kill $X; return 1; fi; touch "$S/bake_$s"; done
   [ -n "$X" ] && kill $X; rm -f "$L"; }
 do_impostors() { python3 textures.py imp && python3 species.py && engine tex imp_; }
-RAW=${NATURE_RAW:-}; V="../../World/vegetation_plants.py ../../World/vegetation_mesh.py"
+RAW=${NATURE_RAW:-}; V="palms.py ../../World/vegetation_plants.py ../../World/vegetation_mesh.py"
 step sources fetch.py
 step twigs "fetch.py twigs.py"
-step textures "twigs.py textures.py"
+step textures "twigs.py textures.py palm_bark.py"
 step plants "plants.py twigs.py $V"
 step species "plants.py twigs.py textures.py species.py $V"
 step import_mesh "plants.py twigs.py godot/tools/import_plants.gd $V"
-step import_tex "twigs.py textures.py godot/tools/import_plants.gd" "$RAW"
+step import_tex "twigs.py textures.py palm_bark.py godot/tools/import_plants.gd" "$RAW"
 step bake "plants.py twigs.py textures.py species.py test/bake.gd godot/shaders/leaf_body.gdshaderinc godot/shaders/bark_body.gdshaderinc $V"
 step impostors "plants.py twigs.py textures.py species.py test/bake.gd godot/shaders/leaf_body.gdshaderinc godot/shaders/bark_body.gdshaderinc godot/tools/import_plants.gd $V" "$RAW"
 do_species >/dev/null; python3 species.py check
