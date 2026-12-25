@@ -285,3 +285,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Local worker on the second round of shared faults (tunnel lamps per lap, outside light table, CarWeather crust, wet_road paint_line, coat patches, crumple, aurora edges, cedar needles).
 - 00:25 UTC: loc/tokyo merged (all three clips, joins 0.05/255, 5.84 GB, hero 442 s). 8 of 10 places can be rendered. Next pass on loc/tokyo2 (stores, screens, events).
 - 00:30 UTC: lib/ambient merged (39 effects, shared camera look). Zero-length bars in World/buildings_mesh.py fixed. TO DO in the pipeline: call camera_look.grain(picture, f) after interpolation and before encoding (then re-check bitrate). About a third of the effects were never viewed properly (AMBIENT_API.md).
+- 00:35 UTC: loc/amalfi first version merged (4.06 GB, seam 0.13%); 9 of 10 places can be rendered; second pass on loc/amalfi2. World/vegetation_setup.sh rewrites World/vegetation_sources.json (308 lines): make it stable.
