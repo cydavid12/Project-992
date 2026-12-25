@@ -6,24 +6,35 @@ func _ready() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate(); add_child(m); _c = m.get_node_or_null("Cast")
 	if _c == null: _c = Cast.new(); _c.main = m; m.add_child(_c)
 
-## --reel=<id>[:distance[:bearing[:side]]]@<seconds>,... plays one event after the other and puts a picture of each into --shot (give --frames=9999)
+## --reel=<id>[:distance[:bearing[:side[:wait]]]]@<seconds>,... plays one event after the other and saves a picture of each (<shot>_1.png ...) and all in one sheet.
+## The time between is simulated without drawing. wait: seconds an event may look for its place (120). --zoom=2 narrows the view (say so with the picture).
+func _tick(dt: float) -> void: _c.main._frame(dt, false); _c._process(0.0)
+
 func _reel(list: PackedStringArray) -> void:
-	_from()
-	for i in 12: await RenderingServer.frame_post_draw
-	var shots: Array[Image] = []; var m: Node = _c.main
+	_from(); var m: Node = _c.main; m.set_process(false); _c.set_process(false); var shots: Array[Image] = []; var ev: CastEvents = _c.events
+	for n in m.get_children(): if n.has_method("_shot"): n.free(); break
+	for i in 45: _tick(1.0 / 30.0)
+	var no := 0
 	for q in list:
-		var v := q.get_slice("@", 0).split(":"); var ev: CastEvents = _c.events; _c.forced = [{"id": v[0], "t0": _c.ctx.now, "t1": _c.ctx.now + 60.0, "distance": float(v[1]) if v.size() > 1 else 90.0, "bearing": float(v[2]) if v.size() > 2 else 0.0, "side": int(v[3]) if v.size() > 3 else 1, "seed": 5, "tags": []}]
-		var tries := 0
-		while not ev._on.keys().any(func(k: String) -> bool: return k.begins_with(v[0] + "@")) and tries < 60 and not ev.missed.has(v[0]): tries += 1; await RenderingServer.frame_post_draw
-		var t0: float = m.elapsed
-		while m.elapsed - t0 < float(q.get_slice("@", 1)): await RenderingServer.frame_post_draw
-		m.fixed_step = 0.02
-		for i in 5: await RenderingServer.frame_post_draw
-		m.fixed_step = m.opt.num("step", 0.2); shots.append(get_viewport().get_texture().get_image()); print("CAST reel ", v[0], " ", "missed " + str(ev.missed[v[0]]) if ev.missed.has(v[0]) else "played", " tries ", tries)
-		_c.forced = [{"id": "none", "t0": 0.0}]
+		no += 1; var v := q.get_slice("@", 0).split(":"); _c.forced = [{"id": v[0], "t0": _c.ctx.now, "t1": _c.ctx.now + 60.0, "distance": float(v[1]) if v.size() > 1 else 90.0, "bearing": float(v[2]) if v.size() > 2 else 0.0, "side": int(v[3]) if v.size() > 3 else 1, "seed": 5, "tags": []}]
+		RenderingServer.render_loop_enabled = false; _c.quiet = true; var sea: Node3D = m.ocean; m.ocean = Node3D.new(); var tries := 0; var most := int((float(v[4]) if v.size() > 4 else 120.0) * 30.0); var here := func() -> Dictionary:
+			for k: String in ev._on: if k.begins_with(v[0] + "@") and not ev._on[k].get("wait", false): return ev._on[k]
+			return {}
+		while here.call().is_empty() and tries < most:
+			_tick(1.0 / 30.0); tries += 1
+			if tries % 150 == 0: RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false
+		var sc: Dictionary = here.call(); var at := float(q.get_slice("@", 1)); var last: Dictionary = sc
+		while not sc.is_empty() and float(sc.t) < at - 0.28: _tick(1.0 / 30.0); last = sc; sc = here.call()
+		RenderingServer.render_loop_enabled = true; m.ocean.free(); m.ocean = sea; _c.quiet = false; _c.people._fresh = true; var cam: Camera3D = m.cam; var fov := cam.fov; cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / m.opt.num("zoom", 1.0)))
+		for i in 9:
+			_tick(1.0 / 30.0)
+			await RenderingServer.frame_post_draw
+		cam.fov = fov; var im := get_viewport().get_texture().get_image(); shots.append(im); im.save_png(m.opt.text("shot").get_basename() + "_%d.png" % no)
+		print("CAST reel ", v[0], " ", "played" if not last.is_empty() else "MISSED " + str(ev.missed.get(v[0], "")), " after ", snappedf(tries / 30.0, 0.1), " s, path ", ev.at_m, ", showing ", ev.showing().map(func(x: Dictionary) -> String: return x.id))
+		_c.forced = [{"id": "none", "t0": 0.0}]; ev._pending = {}; ev._done = {}
 		for k: String in ev._on.keys(): ev._end(k)
-	var w := shots[0].get_width(); var h := shots[0].get_height(); var all := Image.create_empty(w * 3, h * ceili(shots.size() / 3.0), false, shots[0].get_format())
-	for i in shots.size(): all.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i(i % 3 * w, i / 3 * h))
+	var cols := mini(shots.size(), 3); var w := shots[0].get_width(); var h := shots[0].get_height(); var all := Image.create_empty(w * cols, h * ceili(shots.size() / float(cols)), false, shots[0].get_format())
+	for i in shots.size(): all.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i(i % cols * w, i / cols * h))
 	all.save_png(m.opt.text("shot")); get_tree().quit()
 
 ## --from=<metres>: start there on the set path
