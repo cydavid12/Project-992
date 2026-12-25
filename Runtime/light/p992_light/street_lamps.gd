@@ -29,6 +29,7 @@ var _shader: Shader = preload("lamp_far.gdshader")
 var _tick := 0
 var _reach := 0.0                     # metres the real lights cover now: real_range, or less where the lamps are more than the lights
 var _reach_to := 0.0
+var _shadow_reach := 1.0              # distance of the nearest lamp without a shadow: shadows fade out up to there, so none switches on or off in sight
 var _rig: P992Light
 
 func _ready() -> void:
@@ -125,10 +126,14 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		var want := 1.0 if level > g.turn else 0.0
 		g.on = want if g.on < 0.0 else move_toward(g.on, want, dt / (45.0 if g.kind.k < 2500.0 else 1.2))
 		g.node.visible = g.on > 0.0
+		g.cd = beam(g.kind) * g.on
 		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", far * g.on)
 		var pool: ShaderMaterial = g.node.get_child(0).material_override
 		pool.set_shader_parameter("near_m", _reach * 0.75); pool.set_shader_parameter("near_full_m", maxf(_reach, 0.1))
 	_tick -= 1
+	_shadow_reach = real_range
+	for i in range(shadowed, _pool.size()): if _pool[i].visible: _shadow_reach = minf(_shadow_reach, _pool[i].global_position.distance_to(eye))
+	for i in mini(shadowed, _pool.size()): if _pool[i].visible and _pool[i].global_position.distance_to(eye) > _shadow_reach: _tick = 0   # another lamp is nearer now: the shadows move on while they are faded out
 	if _tick > 0 and level > 0.0:
 		for l in _pool: _fade(l, eye)
 		return
@@ -148,6 +153,7 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	# More lamps in range than lights: the drawn pools take over nearer, so no lamp is left without its light.
 	_reach_to = real_range if near.size() <= _pool.size() else maxf(near[_pool.size()][0], 40.0)
 	if _reach == 0.0: _reach = _reach_to
+	_shadow_reach = maxf(near[shadowed][1].origin.distance_to(eye + Vector3.UP * 0.35), 1.0) if near.size() > shadowed else real_range   # the light hangs 0.35 m under its head
 	for i in _pool.size():
 		var l := _pool[i]
 		l.visible = i < near.size()
@@ -157,13 +163,14 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		l.light_color = Color(g.color.r, g.color.g, g.color.b).linear_to_srgb()
 		l.spot_angle = g.kind.cone
 		l.spot_angle_attenuation = 1.0 / g.kind.flat   # the engine uses the inverse as its exponent
-		l.set_meta("cd", beam(g.kind) * g.on)
+		l.set_meta("group", g)
 		_fade(l, eye)
 
 func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	if not l.visible: return
 	var k := (1.0 - smoothstep(_reach * 0.75, _reach, l.global_position.distance_to(eye)))
-	_rig.set_candela(l, l.get_meta("cd") * k)
+	_rig.set_candela(l, l.get_meta("group").cd * k)   # every frame: taken at the tick only, a street that comes on brightened in steps
+	if l.shadow_enabled: l.shadow_opacity = 1.0 - smoothstep(_shadow_reach * 0.7, _shadow_reach, l.global_position.distance_to(eye))
 
 ## Candela straight down of a lamp whose whole light leaves through its cone.
 static func beam(k: Dictionary) -> float:

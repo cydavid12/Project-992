@@ -32,8 +32,9 @@ vec3 film(vec3 x, float k) {
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy), N = ivec2(c.size.xy);
 	if (px.x >= N.x || px.y >= N.y) return;
-	vec3 col = texelFetch(src, px, 0).rgb;
-	if (c.look2.w < 0.0) { imageStore(dst, px, vec4(col, 1.0)); return; }
+	vec4 was = texelFetch(src, px, 0);   // alpha is the engine's mask for FSR 2 and MetalFX: 1 means "ignore the past here". Writing 1 switched their anti-aliasing off everywhere.
+	vec3 col = was.rgb;
+	if (c.look2.w < 0.0) { imageStore(dst, px, was); return; }
 	if (c.size.z > 0.0) {
 		vec2 m = vec2(0.0);
 		ivec2 t = px / 16, tn = textureSize(tile_t, 0) - 1;
@@ -69,5 +70,5 @@ void main() {
 	// their outline comes out as stairs. 12 still clips to white and still feeds the glare.
 	float hi = max(col.r, max(col.g, col.b));
 	if (hi > 3.0) col *= (3.0 + 9.0 * (1.0 - exp((3.0 - hi) / 9.0))) / hi;
-	imageStore(dst, px, vec4(col, 1.0));
+	imageStore(dst, px, vec4(col, was.a));
 }

@@ -3,7 +3,7 @@ Source: `Runtime/light/p992_light/`; `Runtime/app/tools/plug_in.sh` copies it to
 
 ## In the app
 `core/sky_rig.gd` extends `res://light/app_rig.gd`. The app calls only `rig.update(utc, lat, lon, weather, delta)`; the rig reads `car`, `director`, `origin`, `tiles` and `standins` from its parent node for probes and lamps. `weather` = the director's dictionary (`cloud rain snowfall fog humidity wind_x wind_z`, optional `dust`), eased over 15 s; a clock jump over 4 min rebuilds the sky at once.
-Useful: `rig.cut()` after a jump of the car, `rig.set_candela(light, cd)` for any lamp of real strength, fields `sun_dir moon_dir night ev lamp_level enclosed` (0..1, set it in tunnels) `ev_bias` (stops) `sun_klux sky_klux vis`. `night` follows measured light, not the clock.
+`rig.travel()` belongs to the app: once it has been called the rig no longer calls it by itself. Useful: `rig.cut()` after a jump of the car, `rig.set_candela(light, cd)` for any lamp of real strength, fields `sun_dir moon_dir night ev lamp_level enclosed` (0..1, set it in tunnels) `ev_bias` (stops) `sun_klux sky_klux vis`. `night` follows measured light, not the clock.
 The rig sets fog itself. Do not enable volumetric fog without a density: Godot's default of 0.05 is thick murk (the lab's fault 1).
 
 ## For the other tracks
@@ -13,6 +13,7 @@ The rig sets fog itself. Do not enable volumetric fog without a density: Godot's
 - **Head lamps:** `P992Headlamp.fit(spot)` then `rig.set_candela(spot, P992Headlamp.PEAK)`: low-beam cut-off as a projector picture.
 - **Real brightness (nits):** office window 100 to 400, home 30 to 150, shop window 300 to 1500, neon 500 to 3000, LED screen 1500 to 5000 at night, tail lamp 300 to 1000. In materials multiply by `rig.kcd_to_picture() / 1000` while the project runs without physical units.
 - **Reflection probes:** leave out the real sun with `cull_mask = ... & ~P992Light.LAYER_EYE`; probes see a twin sun without highlights. Otherwise one glinting window lights the whole street (seen at 09:00).
+- **ALPHA of anything drawn as transparent** also piles up in the picture's alpha, which FSR 2 and MetalFX read as "ignore the past here". A layer with ALPHA = 1 (road paint, glow quads) switches the anti-aliasing off where it lies, and its edges and everything seen through it jitter with the camera's sub-pixel offset. Additive light: write `EMISSION = light / a; ALPHA = a` with a = 1/64 (still) to 1/4 (moving), as `lamp_far.gdshader` does. Opaque paint: draw it opaque or as part of the road. Compositor effects must hand the alpha on unchanged.
 - **Albedo:** asphalt .06 to .12, concrete .3 to .45, white paint .7 to .8. No baked light, no blue-tinted shade.
 
 ## City data: `Runtime/places/<slug>/light.json`
@@ -44,7 +45,9 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 | same, grey card through the whole renderer | 96 to 101 % of the expected light at 13:00, 88 to 104 % at 17:18 (blue weakest) |
 | `photo_sky` sun in three CC0 panoramas against the almanac | 0.3 to 0.5 degrees |
 | `sky_match` against five measured clear skies (CC0) at their own sun height, about 70 km visibility | sun/sky ratio 8.5 to 8.9 (measured 5.0 to 15.5, the two street skies 8.3 and 9.9); sky brightness -0.2 to +0.9 stops, blue/red -0.7 to +0.4 stops, both signs, so no tint was added |
-| `check_smooth` day by minutes, sudden storm by seconds, three places | fastest change 1 stop a minute (sunrise); storm in Miami 0.06 stops of exposure a second. **Open since before 25 December 2026:** Norway 0.58 and Dubai 1.45 stops a second (both dark at that hour), and the estimate of sky light there gives NaN |
+| `check_smooth` day by minutes, sudden storm by seconds, three places | fastest change 1 stop a minute (sunrise); storm: exposure 0.06 (Miami), 0.02 (Norway), 0.05 (Dubai) stops a second. Before 25 December 2026 (evening) the hue of a closed deck was 0 / 0 once the sun stood below -18 degrees: exposure jumped, lamps went out and the picture turned black. The test now also runs all places through a day, clear and closed: 0 lost numbers of 2880 moments (before: 743) |
+| `flicker.sh`, `flicker.py`: resting yard, 60 frames, clock frozen, FSR 2 at 0.67, `medium`, grain off; share of pixels that jump and return by more than 1 / more than 6 levels a frame | night 12.98 / 1.46 % before, 0.60 / 0.04 % after; wet night 10.0 / 1.33, 0.74 / 0.05; day 15.7 / 2.18, 0.41 / 0.01. `high`, night: 11.2 / 1.27, 0.70 / 0.05. Cause: alpha 1 in the picture told FSR 2 to ignore the past. Left: screen-space reflections of a neon sign in a window |
+| `steady_light.gd` sources at 14 m/s, largest step in one frame | sun under broken cloud 0.25 stops before, 0.019 after (`low`); shadow of a lamp 1.0 (on or off) before, 0.16 after |
 | `clouds.gd mode=shape` t = 0, 2, 5, 10 min without wind | 5, 10 and 16 % of the sky turned from cloud to clear or back since t = 0 (`Handoff/renders/light/clouds_shape_*.jpg`) |
 | `clouds.gd mode=fade` and `cloud_fade.py`, two real changes of maps, 30 pictures a second, 14 m/s | largest frame-to-frame change 1.07 x the median (`medium`), no pixel jumps and returns; with the quality switched twice on the way 1.17 x |
 | `cloud_shade.gd` sky towards the sun against the shade on the ground, 60 places, broken cloud | 0.79 against 0.77, same side of one half in 58 places, as before the change |
@@ -76,4 +79,4 @@ Photo judge there: 10:00 and 17:12 gaps of at most 0.3, dusk 0.6, night 0.6 (1 =
 3. Rain at night: reflections of lamps, shops and signs are there (screen-space, preset `medium` and up), but the ripples of the road shader glitter as white dots. Without screen-space reflections (preset `low`) the wet road shows no signs.
 4. Night clouds are flat grey. Lightning is only a hook (`flash`); rainbow and aurora are not drawn.
 5. Sun shadows end at the preset's distance; far towers cast none.
-6. Motion: only single frames were looked at. Ghosting, shimmer and probe fades are unproven, and so is every cost on the Mac. Clouds were checked over 270 frames (see Tests). High thin cloud (cirrus) drifts but keeps its shape.
+6. Motion: flicker was measured with the camera at rest, in the yard only. Ghosting, shimmer while driving, probe fades in the app, MetalFX and every cost on the Mac are unproven. Clouds were checked over 270 frames (see Tests). High thin cloud (cirrus) drifts but keeps its shape.

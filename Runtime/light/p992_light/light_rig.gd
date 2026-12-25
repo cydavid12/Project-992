@@ -73,6 +73,8 @@ var _meta := [{}, {}, {}]
 var _low_wind := Vector2.ZERO
 var _high_wind := Vector2.ZERO
 var _snap := 3
+var _shade := 1.0                    # cloud shade at the camera now in use
+var _shade_direct := 0               # frames left in which the measured shade is taken as it is (after a jump)
 var _steps := 48
 var _glow_uniform := []
 var _sky: Sky
@@ -255,8 +257,8 @@ func _update(dt: float) -> void:
 	# Light under a closed deck: the share of clear daylight that the table lets through, spread evenly over the deck.
 	var ts := _to_space(height, state.sun_dir.y, a, fog, w.fog_h)
 	var clear := daylight_lux(alt) / 1000.0
-	var tone := (ts * maxf(state.sun_dir.y, 0.0) * TOA + Vector3(0.55, 0.85, 1.35) * clear * 0.25)
-	tone = tone / maxf(tone.dot(LUMA), 1e-9)
+	var tone := (ts * maxf(state.sun_dir.y, 0.0) * TOA + Vector3(0.55, 0.85, 1.35) * maxf(clear, 1e-8) * 0.25)   # never 0: with the sun below -18 degrees and the deck fully closed, sky_tone below was 0 / 0
+	tone = tone / tone.dot(LUMA)
 	tone = tone.lerp(Vector3(0.97, 1.0, 1.05), 0.8 * smoothstep(-4.0, 6.0, alt) * closed)   # a closed deck mixes sun and sky to neutral grey
 	var deck: Vector3 = tone * clear * w.trans * closed / PI
 	var under := lerpf(1.0, w.direct, smoothstep(0.3, 1.0, w.cover))
@@ -296,6 +298,7 @@ func _update(dt: float) -> void:
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
 	if burst:
 		_snap -= 1
+		_shade_direct = 2 * c.shadow_every + 8
 		_air_key = key
 		gpu.frame(p, true, true, true, -1)
 		if any_cloud:
@@ -316,7 +319,10 @@ func _update(dt: float) -> void:
 			_maps = [_maps[1], _maps[2], 3 - _maps[1] - _maps[2]]
 
 	# Direct light. The cloud shade at the camera is measured on the GPU and followed softly.
-	var shade := gpu.shade_at_camera if any_cloud else 1.0
+	var measured := gpu.shade_at_camera if any_cloud else 1.0   # new only every `shadow_every` frames: used raw, the sun moved in steps
+	_shade = measured if dt <= 0.0 or _shade_direct > 0 else lerpf(measured, _shade, exp(-dt / 0.5))
+	_shade_direct = maxi(_shade_direct - 1, 0)
+	var shade := _shade
 	shade = lerpf(shade, 0.0, smoothstep(0.75, 1.0, closed) * (1.0 - w.direct))
 	var esun := ts * TOA
 	_set_light(sun, sd, esun * maxf(shade, 0.02), alt > -1.0)
@@ -328,6 +334,10 @@ func _update(dt: float) -> void:
 	var esky_lum := clear * lerpf(1.0, w.trans, closed)
 	var sky_tone := Vector3(0.94, 1.0, 1.22).lerp(tone, closed)   # open sky as integrated from the table; under a deck the light of the deck
 	sky_klux = sky_tone / sky_tone.dot(LUMA) * maxf(esky_lum - esun.dot(LUMA) * maxf(sd.y, 0.0) * lerpf(1.0, 0.0, closed), 0.12 * esky_lum) + Vector3.ONE * (city + tm.dot(LUMA) * moon_top * 0.2) * 2.0
+
+	if not sky_klux.is_finite():   # guard: exposure, white balance and air all start from this value
+		push_error("P992 light: sky light is not a number")
+		sky_klux = Vector3.ONE * 1e-7
 
 	# Exposure: light on level ground and on upright things facing the sun, and never below what street lamps give at night.
 	var level := (sky_klux.dot(LUMA) + sun_klux.dot(LUMA) * maxf(sd.y, 0.0)) * 1000.0
@@ -345,8 +355,8 @@ func _update(dt: float) -> void:
 	white_k = 5500.0 + 700.0 * w.cover + 500.0 * smoothstep(12.0, 4.0, alt) * (1.0 - w.cover)
 	white_k = lerpf(white_k, night_k if night_k > 0.0 else 4400.0 if place.night_ev >= 2.0 else 5000.0, maxf(smoothstep(-4.0, -10.0, alt), enclosed))
 	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
-	var total := sky_klux + sun_klux * maxf(sd.y, 0.15)
-	total /= maxf(total.dot(LUMA), 1e-9)
+	var total := sky_klux + sun_klux * maxf(sd.y, 0.15) + Vector3.ONE * 1e-9   # a place without city glow has no light at all on a moonless night
+	total /= total.dot(LUMA)
 	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day.y *= 1.0 - 0.045 * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun

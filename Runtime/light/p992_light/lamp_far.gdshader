@@ -30,6 +30,9 @@ void fragment() {
 	}
 	ALBEDO = vec3(0.0);
 	SPECULAR = 0.0;
-	EMISSION = color * nits * level * fade * shape;
-	ALPHA = 1.0;
+	// What is added is EMISSION * ALPHA. ALPHA itself stays small on purpose: it also piles up in the mask that tells FSR 2 and MetalFX to ignore the past.
+	// At 1.0 a pool of 66 m switched the anti-aliasing off on the whole street under it. A pool lies still on the road; a halo stands in front of what moves behind it.
+	float a = head ? 0.25 : 0.015625;
+	EMISSION = color * nits * level * fade * shape / a;
+	ALPHA = a;
 }
