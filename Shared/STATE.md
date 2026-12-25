@@ -272,3 +272,10 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 23:45 UTC: loc/norway (959b3ed) has a very good granite tunnel mouth; NOT merged because loc/norway2 is newer elsewhere. The norway2 session was asked to take the mouth over. Merge only loc/norway2. Rule: never leave two sessions on one location.
 - tunnel_build.build_link needs the neighbour's textures, which setup-worker.sh SLUG does not fetch: fetch both neighbours too.
 - 23:55 UTC: lib/stores merged and viewed: 34 hero stores, very convincing at 6-15 m (deli, diner, ramen, arcade, bookshop, showroom best); landmarks good (bridge, stepped tower, quay). Uneven: people in them plain by day; church and hill village flat. Signs not read by native speakers.
+
+## 00:00 UTC 2026-12-25
+- New York first pictures viewed on loc/new-york (session still working): the most impressive scene so far; wet avenue, billboards, taxis, bridge towers. To fix: billboard word "TIDE" is a brand (session told; the brand check in Tools/validate_repo.py did not know it), flat clothes in the vintage shop, flat orange windows at the right.
+- Swiss Alps second-pass tunnel mouth viewed: bedded into the slope with icicles and drifts: accepted.
+- Haze light-tree fault independently confirmed by Dubai, Miami and chasecar; Dubai draft frame 6.82 to 3.17 GB and 52 to 11 s at 1 sample.
+- 23:50 UTC (clock corrected: earlier "00:00" entry was 23:44): loc/swiss-alps second pass merged and ACCEPTED as the first location at release look. Hero frame 713 s / 5.74 GB on 4 cores at 1280x832 (1187 s / 7.28 GB before the haze fix; pass 1 667 s / 6.33 GB). Third pass later: exhaust tips buried in snow (brief: none on hot exhausts), wingsuit not visible, snowbank slide not built, far snow slightly soft, arrival join 2.0%.
+- 23:58 UTC: loc/new-york first version merged (4.7-5.0 GB, hero 349 s at 1280x832, joins to neighbours not yet shared). Second pass on loc/new-york2 (only session there). Shared fault: Effects/wet_road 'paint_line' tag turns lane paint into a mirror. Full render self-test: 21/21 pass.

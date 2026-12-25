@@ -1,0 +1,25 @@
+[
+ {
+  "id": "wingsuit",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "flyer"
+  ],
+  "f0": 780,
+  "f1": 1230,
+  "rect": [
+   0,
+   0,
+   2560,
+   830
+  ],
+  "feather": 48,
+  "hours": {
+   "from": 8,
+   "to": 10
+  },
+  "enabled": false,
+  "note": "World/heroes wingsuit over the reservoir. Built and rendered once at frame 960 without the flyer being found in the picture: path and rectangle are unverified, so it is switched off."
+ }
+]
