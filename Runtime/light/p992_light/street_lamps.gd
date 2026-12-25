@@ -33,9 +33,11 @@ func _ready() -> void:
 		l.light_volumetric_fog_energy = 1.0
 		add_child(l); _pool.append(l)
 
-func add_group(id: Variant, lamps: Array[Transform3D], kind := "led") -> void:
+## height: of the lamp heads above the ground, metres; 0 = usual for the kind.
+func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 0.0) -> void:
 	remove_group(id)
-	var k: Dictionary = KIND[kind]
+	var k: Dictionary = KIND[kind].duplicate()
+	if height > 0.5: k.height = height
 	var g := Node3D.new()
 	var col := kelvin(k.k)
 	for part in 2:
@@ -81,7 +83,7 @@ func adopt(n: MultiMeshInstance3D, city: Dictionary) -> bool:
 	for i in n.multimesh.instance_count:
 		var t := n.global_transform * n.multimesh.get_instance_transform(i)
 		for h: Vector3 in POST[key]: at.append(Transform3D(t.basis.orthonormalized().rotated(Vector3.UP, 0.0), t * h))
-	add_group(n.get_instance_id(), at, city.get("lamps", {}).get(key, "led"))
+	add_group(n.get_instance_id(), at, city.get("lamps", {}).get(key, "led"), POST[key][0].y)
 	return true
 
 func remove_group(id: Variant) -> void:
@@ -130,7 +132,7 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		l.visible = i < near.size()
 		if not l.visible: continue
 		var g: Dictionary = near[i][2]
-		l.global_transform = near[i][1] * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO)
+		l.global_transform = near[i][1] * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.DOWN * 0.35)   # under the fitting, which would otherwise ring the road with its own shadow
 		l.light_color = Color(g.color.r, g.color.g, g.color.b).linear_to_srgb()
 		l.spot_angle = g.kind.cone
 		l.set_meta("lm", g.kind.lm * g.on)

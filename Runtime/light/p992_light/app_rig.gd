@@ -132,8 +132,8 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 			if not _seen.has(n.get_instance_id()):
 				var at: Array[Transform3D] = []
 				for t in n.get_meta("lamps"): at.append(n.global_transform * t)
-				lamps.add_group(n.get_instance_id(), at, n.get_meta("kind", "led"))
-		if m_tiles():
+				lamps.add_group(n.get_instance_id(), at, n.get_meta("kind", "led"), n.get_meta("height", 0.0))
+		if m_tiles() and get_tree().get_nodes_in_group("p992_lamps").is_empty():   # the app registers the posts itself: then this search rests
 			for n in m_tiles().find_children("lamp_*", "MultiMeshInstance3D", true, false) + m_tiles().find_children("signal_mast_lamp*", "MultiMeshInstance3D", true, false):
 				if String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the same posts again, coarser
 				var id: int = n.get_instance_id()
