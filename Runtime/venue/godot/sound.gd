@@ -87,6 +87,7 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 			for v: Dictionary in _voice.values(): v.node.queue_free()
 			_voice.clear(); _stream.clear()
 			for q: Dictionary in _passing: q.node.stop(); q.id = null
+			if _rare: _rare.stop()
 		return
 	quiet_start = minf(1.0, quiet_start + delta / 4.0); _want = {}; var dt := minf(delta, 0.1)
 	AudioServer.set_bus_volume_linear(0, volume * volume * 1.6 * (0.2 + 0.8 * quiet_start))
@@ -135,7 +136,7 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 		var mid: float = rt.get("mid", 1.9); var fb := pow(10.0, -3.0 * 0.0311 / mid)                 # Godot's reverb: comb feedback 0.7 + 0.28 room
 		_reverb.room_size = lerpf(_reverb.room_size, clampf((fb - 0.7) / 0.28, 0.1, 0.95), minf(1.0, dt * 2.0)); _reverb.damping = clampf(1.0 - float(rt.get("high", mid * 0.7)) / mid * 0.8, 0.1, 0.9); _reverb.predelay_msec = 22.0
 	_reverb.wet = 0.33 * _tunnel; _reverb.dry = 1.0 - 0.15 * _tunnel; _reverb.hipass = 0.15
-	_traffic(dt); _events(e); _mix(dt)
+	_traffic(dt); _rare_engine(dt); _events(e); _mix(dt)
 	scene.merge({"rpm": _rpm, "load": _load, "speed": v, "tunnel": _tunnel, "voices": _voice.size(), "wet": wet, "rain": rain, "busy": busy, "place": slug}, true)
 
 func _every(what: String, seconds: float) -> bool:
@@ -173,6 +174,23 @@ func _traffic(_dt: float) -> void:
 			slot.id = q[1]; slot.at = q[2].global_position; p = slot.node; p.stream = _get_stream("road_dry"); p.volume_linear = 0.0; p.global_position = slot.at; p.play(_rng.randf() * 7.0)
 		p = slot.node; var v: float = (q[2].global_position - Vector3(slot.at)).length() / maxf(_dt, 0.001); slot.at = q[2].global_position; slot.v = lerpf(slot.get("v", 0.0), minf(v, 45.0), 0.2)
 		p.global_position = q[2].global_position; p.volume_linear = lerpf(p.volume_linear, clampf(pow(slot.v / 22.0, 1.5), 0.02, 1.2), 0.2); p.pitch_scale = clampf(0.8 + 0.2 * slot.v / 22.0, 0.7, 1.3)
+
+## The nearest supercar or classic is heard by its engine too (TrafficCar.engine): one steady loop bent to its firing rate, so nothing jumps between layers.
+var _rare: AudioStreamPlayer3D
+func _rare_engine(dt: float) -> void:
+	var c: Vector3 = main.cam.global_position; var best := 55.0; var e := {}; var at := Vector3.ZERO
+	for id: Variant in main._traffic:
+		var n: Node3D = main._traffic[id]; var d := n.global_position.distance_to(c)
+		if d < best and n.has_method("engine"): var q: Dictionary = n.engine(); if not q.is_empty(): best = d; e = q; at = n.global_position
+	if _rare == null:
+		if e.is_empty() or not has("engine_r3500"): return
+		_rare = AudioStreamPlayer3D.new(); _rare.bus = "venue_road"; _rare.unit_size = 5.0; _rare.max_distance = 90.0; _rare.max_db = 0.0; _rare.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP; add_child(_rare); _rare.stream = _get_stream("engine_r3500"); _rare.volume_linear = 0.0
+	var gain: float = 0.0 if e.is_empty() else 0.7 * float(e.gain) * (0.35 + 0.65 * float(e.load)); _rare.volume_linear = lerpf(_rare.volume_linear, gain, 1.0 - exp(-dt / 0.3))
+	if e.is_empty():
+		if _rare.playing and _rare.volume_linear < 0.003: _rare.stop()
+		return
+	if not _rare.playing: _rare.global_position = at; _rare.play(_rng.randf())
+	_rare.global_position = at; _rare.pitch_scale = lerpf(_rare.pitch_scale, clampf(float(e.rpm) * float(e.cylinders) / 6.0 / 3500.0, 0.25, 2.6), 1.0 - exp(-dt / 0.15))
 
 func _events(_e: Dictionary) -> void:
 	if not main.director.has_method("events"): return
