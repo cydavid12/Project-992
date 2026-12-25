@@ -8,11 +8,19 @@ All pictures come from a software rasteriser (lavapipe). Nothing here has run on
 - The combined setup was built for tiles 11,-2 to 12,-1 only, not for the whole district. The shop windows in `app_scans.jpg` are a dark stand-in: the factory's baked rooms were not built here.
 - Junctions: of 800 random ones 10 still fold a pavement, by at most 0.2 square metres, all at 3 m radius (before: 525 of 867), and 2 fold the asphalt.
 - Checked by `test_streets.py` on the bench junction: no pinholes, nothing floating, overlapping or on the carriageway. `test_shaders.gd`: all shaders compile.
-- Texture memory, compressed: about 170 MB for everything, shared by all tiles.
+- Texture memory, compressed: about 180 MB for everything, shared by all tiles.
 
 ## Sheets (Handoff/renders/streets/)
 `miami.jpg`, `regions.jpg` photograph beside capture; `app_before_after.jpg` the same three app views before and after; `app_noon_night.jpg` Collins Avenue in the app's light, lamps lit by rt/light's rig; `app_scans.jpg` scanned objects and rounded kerbs; `miami_wet_night.jpg`, `furniture.jpg`.
 Photographs: KartaView contributors, CC BY-SA 4.0. The sheets that contain them are therefore CC BY-SA 4.0 too.
+
+## Road against real photographs (`Handoff/renders/calibration/road_before.jpg`, `road_after.jpg`, Ocean Drive, day)
+Tool values, all against the same ranges from 113 drives: grain 0.78 -> 1.09 (real 0.99), patches and cracks 0.76 -> 0.85 (real 1.72), large wear 0.82 -> 0.90 (real 2.55), spread of brightness 10 -> 23 (real 51), warmth 5.9 -> 4.2 (real 2.1).
+- The tool's road zone in the photographs also holds cars, kerbs, paint and hard shadows. The same 60 day sequences with only clean asphalt kept (own mask): patches 0.54, large wear 1.08. Ours, same mask: 0.63 and 0.58. So patches are right and large wear is about half; the rest of the tool's gap is an empty street.
+- Two faults hid the surface: (1) decimals from JSON were lost when a material was saved, so every packed city showed the shader's default scans, not those in regions.json; (2) our pictures without a GPU had no anisotropic filter on the road.
+- Not the surface: the tone curve (AgX) gives a sunlit road about half the contrast of a plain sRGB curve (0.51 at L 74, 0.61 at L 67), and phone photographs are sharpened (dark rims about 20 percent of the step beside white paint).
+- Reads per pixel near the car, Miami: 17 before, 10 now, 4 more on a repair. Other places at most 17, as before. Street textures about 180 MB compressed.
+- Still false: repairs are blobs with round corners (the wear map has half-metre pixels), no paver joints and no real lane direction in the shader, worn paint breaks in crosswise cuts, sandy strip at the kerb too even.
 
 ## What still looks like a game, worst first
 1. The street is empty in these pictures. Parked cars: the director's `parked()` exists, but no script in the app calls it.
