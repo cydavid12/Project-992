@@ -1,0 +1,48 @@
+// Shared by every compute pass. Units: metres, klux, kcd/m2, linear Rec.709. Axes: +X east, +Y up, -Z north.
+// Method after Hillaire 2020; constants fitted to a spectral sky by tools/fit_spectrum.py; World/sky_atmosphere.py (with these numbers) is the reference.
+#define PI 3.14159265
+const float RG = 6360e3, RT = 6460e3, HR = 8000.0;
+const vec3 RAY = vec3(7.326, 14.262, 33.1) * 1e-6, OZ = vec3(2.567, 1.716, 0.085) * 1e-6, SUNC = vec3(1.1084, 0.9762, 0.9174);   // SUNC: colour of sunlight above the air
+const float AP_FAR = 60000.0, EL_LO = 0.4;   // sky table rows start at -90*EL_LO^2 degrees
+
+layout(set = 0, binding = 0, std140) uniform P {
+	vec4 sun;        // direction to the sun, klux above the air
+	vec4 moon;       // direction to the moon, klux above the air
+	vec4 cam;        // camera, world metres (y = height above the sea), w = clock seconds
+	vec4 mie;        // scattering per metre rgb, scale height
+	vec4 mie2;       // extinction per metre, g, ground fog extinction per metre, ground fog scale height
+	vec4 deck;       // light that comes through a closed cloud deck (kcd/m2 rgb), share of direct sun under the deck
+	vec4 cl0;        // cloud base m, top m, cover 0..1, extinction per metre
+	vec4 cl1;        // feature size m, 0 heaped .. 1 layered, wind offset x, z (metres travelled)
+	vec4 ci;         // high cloud: cover, optical depth, feature size m, height m
+	vec4 ci2;        // high cloud wind offset x, z; city light under the clouds (kcd/m2), unused
+	vec4 cyc;        // cloud map: pixel phase, phases, heading rad, jitter seed
+	vec4 dim;        // map width, height, ray steps, shadow map half width m
+	vec4 ground;     // ground albedo rgb, unused
+	vec4 capcam;     // camera at the start of this cloud cycle, clock at the start
+	vec4 capwind;    // cloud wind offsets at the start of this cycle: low x,z, high x,z
+} p;
+
+float exit_top(float r, float mu) { return -r * mu + sqrt(max(0.0, r * r * (mu * mu - 1.0) + RT * RT)); }
+bool hits(float r, float mu) { return mu < 0.0 && r * r * (mu * mu - 1.0) + RG * RG > 0.0; }
+float to_ground(float r, float mu) { return -r * mu - sqrt(max(0.0, r * r * (mu * mu - 1.0) + RG * RG)); }
+
+void air(float h, out vec3 sr, out vec3 sm, out vec3 ext) {
+	h = max(h, 0.0);
+	float r = exp(-h / HR), m = exp(-h / p.mie.w), f = exp(-h / p.mie2.w), o = max(0.0, 1.0 - abs(h - 25000.0) / 15000.0);
+	sr = RAY * r;
+	vec3 fog = vec3(p.mie2.z * f);
+	sm = p.mie.rgb * m + fog * 0.995;
+	ext = sr + p.mie2.x * m + fog + OZ * o;
+}
+vec2 lut_uv(float h, float mu, vec2 size) {
+	vec2 u = vec2((sign(mu) * sqrt(abs(mu)) + 1.0) * 0.5, sqrt(clamp(h / (RT - RG), 0.0, 1.0)));
+	return (u * (size - 1.0) + 0.5) / size;
+}
+float hg(float c, float g) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
+float ph_ray(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
+float ph_mie(float c) { return 0.92 * hg(c, p.mie2.y) + 0.08 * hg(c, -0.3); }
+
+vec3 dir_ae(float az, float el) { return vec3(cos(el) * sin(az), sin(el), -cos(el) * cos(az)); }
+float row_to_el(float v) { float x = mix(-EL_LO, 1.0, v); return sign(x) * x * x * PI * 0.5; }
+float el_to_row(float el) { float x = sign(el) * sqrt(abs(el) / (PI * 0.5)); return (x + EL_LO) / (1.0 + EL_LO); }

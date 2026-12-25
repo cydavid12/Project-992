@@ -9,45 +9,61 @@ var why := ""
 var _copies: Array[Window] = []
 var _item: StatusIndicator
 var _menus := {}
-var _tick := 0.0
 var _saved := 0.0
 var _wall := 0.0
 var _mono := 0
 var _hidden_for := 0.0
 var desktop := false
+var revealed := false
+var settled := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	desktop = Mac.present() and OS.get_name() == "macOS" and not main.opt.has("window")
+	desktop = Mac.present() and (OS.get_name() == "macOS" or main.opt.has("fake-mac")) and not main.opt.has("window")
 	if desktop:
 		Mac.ask(Mac.ACCESSORY)
 		var w := get_window(); w.borderless = true; w.unfocusable = true; w.title = "Project 992"
 		Mac.ask(Mac.ACTIVITY_BEGIN)
+		# The user's own picture stays visible until the first frames are ready.
+		Mac.ask(Mac.WINDOW_ALPHA, Mac.window_handle(w.get_window_id()), 0); _reveal()
 	get_tree().auto_accept_quit = false
 	_wall = Time.get_unix_time_from_system(); _mono = Time.get_ticks_msec()
 	_displays(); _make_menu(); _follow_clock(); _signals()
 
+func _reveal() -> void:
+	# First launch: Metal compiles the shaders now (they cannot be prepared on Linux). Wait until five frames in a row need nothing new.
+	var calm := 0; var seen := -1; var began := Time.get_ticks_msec()
+	while calm < 5 and Time.get_ticks_msec() - began < 30000:
+		await RenderingServer.frame_post_draw
+		var c := 0
+		for k: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+			c += RenderingServer.get_rendering_info(k)
+		calm = calm + 1 if c == seen else 0; seen = c
+	revealed = true; settled = calm >= 5
+	Mac.ask(Mac.WINDOW_ALPHA, Mac.window_handle(get_window().get_window_id()), 100)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit()
 
-func _process(delta: float) -> void:
-	_tick += delta; _saved += delta
-	if _tick < 1.0: return
-	_tick = 0.0
+func _process(_delta: float) -> void:
+	# Real time, not the frame's delta: Godot shortens delta when frames are slow.
+	if Time.get_ticks_msec() - _mono < 1000: return
 	# A jump between the wall clock and the running clock means sleep or a changed clock: cut to the present instead of racing to it.
 	var wall := Time.get_unix_time_from_system(); var mono := Time.get_ticks_msec()
 	var gap := absf((wall - _wall) - (mono - _mono) / 1000.0); var stall := (mono - _mono) / 1000.0
 	_wall = wall; _mono = mono
 	if gap > 5.0 or stall > 20.0: main.resume_after_gap()
+	_hidden_for += stall
 	_displays(); _signals(); _follow_clock()
+	_saved += stall
 	if _saved > 60.0: _saved = 0.0; save()
 
 func _displays() -> void:
 	if not desktop: return
-	var n := DisplayServer.get_screen_count() if settings.values.all_displays else 1
+	var n := (int(main.opt.num("fake-displays")) if main.opt.has("fake-displays") else DisplayServer.get_screen_count()) if settings.values.all_displays and revealed else 1
 	while _copies.size() > n - 1: (_copies.pop_back() as Window).queue_free()
 	while _copies.size() < n - 1:
-		var w := Window.new(); w.borderless = true; w.unfocusable = true; w.force_native = true; w.title = "Project 992"; w.disable_3d = true
+		var w := Window.new(); w.visible = false; w.borderless = true; w.unfocusable = true; w.force_native = true; w.title = "Project 992"; w.disable_3d = true
 		var r := TextureRect.new(); r.texture = get_viewport().get_texture(); r.set_anchors_preset(Control.PRESET_FULL_RECT)
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		w.add_child(r); add_child(w); w.show(); _copies.append(w)
@@ -62,7 +78,7 @@ func _visible() -> bool:
 	return false
 
 func _signals() -> void:
-	_hidden_for = 0.0 if _visible() else _hidden_for + 1.0
+	if _visible(): _hidden_for = 0.0
 	var d := PowerPolicy.decide({"visible": _hidden_for < 2.0, "asleep": Mac.ask(Mac.DISPLAY_ASLEEP) == 1.0, "locked": Mac.ask(Mac.SCREEN_LOCKED) == 1.0,
 		"user_paused": settings.values.paused, "on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "low_power": Mac.ask(Mac.LOW_POWER) == 1.0,
 		"thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "pause_on_battery": settings.values.pause_on_battery})
@@ -96,29 +112,30 @@ func _make_menu() -> void:
 	var p := PopupMenu.new(); m.add_child(p); _menus.place = p
 	p.add_radio_check_item("Automatic (by the clock)", 0); p.add_separator()
 	for i in Places.ORDER.size(): p.add_radio_check_item(Places.label(Places.ORDER[i]), i + 1)
-	p.id_pressed.connect(func(id: int) -> void: _set("place", "auto" if id == 0 else Places.ORDER[id - 1]); _follow_clock())
+	p.id_pressed.connect(func(id: int) -> void: _choose("place", "auto" if id == 0 else Places.ORDER[id - 1]); _follow_clock())
 	m.add_submenu_node_item("Location", p)
 	var g := PopupMenu.new(); m.add_child(g); _menus.preset = g
 	var keys := Presets.LABEL.keys()
 	for i in keys.size(): g.add_radio_check_item(Presets.LABEL[keys[i]], i)
-	g.id_pressed.connect(func(id: int) -> void: _set("preset", keys[id]); _apply_preset())
+	g.id_pressed.connect(func(id: int) -> void: _choose("preset", keys[id]); _apply_preset())
 	m.add_submenu_node_item("Graphics", g)
 	m.add_check_item("Sound", 10); m.add_check_item("Show on all displays", 11); m.add_check_item("Pause on battery", 12); m.add_check_item("Start at login", 13)
-	m.add_separator(); m.add_item("Pause", 14); m.add_item("Quit Project 992", 15)
+	m.add_separator(); m.add_item("Pause", 14); m.add_item("Run benchmark (3 minutes)", 16); m.add_item("Quit Project 992", 15)
 	m.id_pressed.connect(_pressed)
 	_item = StatusIndicator.new(); _item.icon = load("res://menubar.svg"); _item.tooltip = "Project 992"; add_child(_item); _item.menu = _item.get_path_to(m)
 	_status()
 
-func _set(k: String, v: Variant) -> void: settings.values[k] = v; save(); _status()
+func _choose(k: String, v: Variant) -> void: settings.values[k] = v; save(); _status()
 
 func _pressed(id: int) -> void:
 	match id:
-		10: _set("audio", not settings.values.audio); AudioServer.set_bus_mute(0, not settings.values.audio)
-		11: _set("all_displays", not settings.values.all_displays); _displays()
-		12: _set("pause_on_battery", not settings.values.pause_on_battery); _signals()
+		10: _choose("audio", not settings.values.audio); AudioServer.set_bus_mute(0, not settings.values.audio)
+		11: _choose("all_displays", not settings.values.all_displays); _displays()
+		12: _choose("pause_on_battery", not settings.values.pause_on_battery); _signals()
 		13: Mac.ask(Mac.LOGIN_OFF if Mac.ask(Mac.LOGIN_STATUS) == 1.0 else Mac.LOGIN_ON); _status()
-		14: _set("paused", not settings.values.paused); _signals()
+		14: _choose("paused", not settings.values.paused); _signals()
 		15: _quit()
+		16: OS.set_restart_on_exit(true, PackedStringArray(["--", "--bench"])); _quit()
 
 func _status() -> void:
 	if not _menus.has("root"): return

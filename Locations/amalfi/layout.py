@@ -59,7 +59,7 @@ def segment():
             "lanes": [{"id": "L1", "width": 3.0, "dir": -1, "use": .7}, {"id": "R1", "width": 3.0, "dir": 1, "use": .8}], "ego_lane": "R1",
             "shoulder": {"left": .3, "right": .3}, "speed_limit": 13.9, "surface": "asphalt_worn", "marking_style": "it", "seed": SEED, "crown": .015,
             "edges": {"left": {"gutter": .3, "kerb": "none", "verge": .5}, "right": {"gutter": .25, "kerb": "none", "verge": .4}},
-            "barriers": [], "drain_spacing": 32, "roughness": 1.0, "patches": {"per_km": 11},
+            "barriers": [], "drain_spacing": 32, "roughness": 1.0, "patches": {"per_km": 26},
             "bridges": [{"type": "arch", "s0": b0, "s1": b1, "ground": -3.0, "rail": None}],
             "tunnels": [{"id": "head", "role": "internal", "s0": MOUTH, "s1": EXIT, "lining": "rock", "portal": "headwall", "portal_material": "Stone",
                          "lamp": "strip_cool", "lamp_scale": 1.0, "handrail": False}]}, (v0, v1), (b0, b1)

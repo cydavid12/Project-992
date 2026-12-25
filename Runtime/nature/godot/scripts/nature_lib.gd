@@ -1,0 +1,64 @@
+class_name Nature
+extends RefCounted
+## Loads plants and builds instanced groups. See Runtime/nature/API.md.
+const HOME := "res://nature_assets/"            # link or copy of cache/nature/built
+const VARIANTS := 4
+static var _mats := {}
+static var _mesh := {}
+static var _info := {}
+static var _g := false
+
+static func globals() -> void:
+	if _g: return
+	_g = true
+	var V := RenderingServer
+	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
+		if not ProjectSettings.has_setting("shader_globals/" + g[0]): V.global_shader_parameter_add(g[0], g[1], g[2])
+
+static func info() -> Dictionary:
+	if _info.is_empty(): _info = JSON.parse_string(FileAccess.get_file_as_string(HOME + "species.json"))
+	return _info
+static func ranges(sp: String) -> Array:         # far limits of LOD 0, 1, 2 and of the impostor, metres
+	return info()[sp]["lod"]
+
+static func material(mat: String, sp: String, lod: int, bake := 0) -> ShaderMaterial:
+	var key := "%s|%s|%d|%d" % [mat, sp, lod, bake]
+	if _mats.has(key): return _mats[key]
+	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/%s.gdshader" % d["shader"])
+	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
+	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
+	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
+	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 else Vector2.ZERO); m.set_shader_parameter("bake", bake)
+	_mats[key] = m; return m
+
+static func mesh(sp: String, variant: int, lod: int, bake := 0) -> Mesh:
+	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "")
+	if not _mesh.has(k2):
+		var m: ArrayMesh = load(HOME + "mesh/%s.res" % key)
+		if bake: m = m.duplicate()
+		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake))
+		_mesh[k2] = m
+	return _mesh[k2]
+
+## Instanced plants. items: Array of {v:int, x:Transform3D, hue:0..1, dry:0..1}. Group items into cells of about 48 m (trees) before calling, one call per cell and species.
+static func group(sp: String, items: Array, impostor := true, shadows := true) -> Node3D:
+	var root := Node3D.new(); root.name = sp; var by := {}; var box := AABB(items[0].x.origin, Vector3.ZERO)
+	for i in items: by.get_or_add(int(i.v), []).append(i); box = box.expand(i.x.origin)
+	root.position = box.get_center(); var r := ranges(sp); var rad: float = box.size.length() * .5 + info()[sp]["height"]
+	for v in by:
+		for lod in range(4 if impostor else 3):
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh(sp, v, lod) if lod < 3 else impostor_mesh(sp, v); mm.instance_count = by[v].size()
+			for n in by[v].size(): var i = by[v][n]; mm.set_instance_transform(n, i.x.translated(-root.position)); mm.set_instance_custom_data(n, Color(i.get("hue", .5), i.get("dry", 0.), fposmod(i.x.origin.x * 7.13 + i.x.origin.z * 3.71, 1.), 0.))
+			var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.name = "v%d_lod%d" % [v, lod]; root.add_child(g)
+			var last := lod == 3 or (not impostor and lod == 2); g.visibility_range_begin = 0. if lod == 0 else maxf(0., r[lod - 1] * .9 - rad); g.visibility_range_end = 0. if last and r[lod] <= 0 else r[lod] * 1.06 + rad
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows and lod < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.extra_cull_margin = 1.5; if lod == 0: g.set_meta("near", true)
+	return root
+
+static func impostor_mesh(sp: String, v: int) -> Mesh:
+	var key := "%s_%d_imp" % [sp, v]
+	if not _mesh.has(key):
+		var d: Dictionary = info()[sp]["imp"][v]; var q := QuadMesh.new(); q.size = Vector2(1, 1); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/impostor.gdshader")
+		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"])); m.set_shader_parameter("mid", d["y"])
+		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], ranges(sp)[3])); q.material = m; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
+	return _mesh[key]

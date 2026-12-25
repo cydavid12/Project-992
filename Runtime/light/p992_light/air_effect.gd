@@ -1,0 +1,60 @@
+@tool
+class_name P992AirEffect
+extends CompositorEffect
+## Aerial perspective and cloud shade on everything already drawn. Owned by P992Light; do not add it by hand.
+var gpu: P992AtmoGPU
+var esun := Color(0, 0, 0, 1)   # klux on a square surface, a = shade at the camera in use
+var esky := Color(0, 0, 0, 1)   # klux on level ground, a = kcd/m2 to picture value
+var shade := 1.0
+var sun_dir := Vector3.UP
+var _rd: RenderingDevice
+var _shader: RID
+var _pipe: RID
+var _near: RID
+
+func _init() -> void:
+	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_SKY
+	needs_normal_roughness = true
+	access_resolved_color = true
+	access_resolved_depth = true
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _rd:
+		for r in [_shader, _near]: if r.is_valid(): _rd.free_rid(r)
+
+func _u(type: int, b: int, ids: Array) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = type; u.binding = b
+	for i in ids: u.add_id(i)
+	return u
+
+func _render_callback(_t: int, data: RenderData) -> void:
+	if gpu == null or not gpu.ready: return
+	if not _pipe.is_valid():
+		_rd = RenderingServer.get_rendering_device()
+		var f: RDShaderFile = load((get_script() as Script).resource_path.get_base_dir().path_join("shaders/aerial.glsl"))
+		_shader = _rd.shader_create_from_spirv(f.get_spirv(), "p992_aerial")
+		_pipe = _rd.compute_pipeline_create(_shader)
+		_near = _rd.sampler_create(RDSamplerState.new())
+	var b: RenderSceneBuffersRD = data.get_render_scene_buffers()
+	var s: RenderSceneDataRD = data.get_render_scene_data()
+	var size := b.get_internal_size()
+	if size.x == 0 or not b.has_texture("forward_clustered", "normal_roughness"): return
+	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	var set0 := UniformSetCacheRD.get_cache(_shader, 0, [_u(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [gpu._ubo])])
+	var set1 := UniformSetCacheRD.get_cache(_shader, 1, [_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(ST, 1, [_near, b.get_depth_layer(0)]),
+		_u(ST, 2, [_near, b.get_texture("forward_clustered", "normal_roughness")]), _u(ST, 3, [gpu._samp_c, gpu._rid.shadow]), _u(ST, 4, [gpu._samp_w, gpu._rid.ap])])
+	var cam := s.get_cam_transform()
+	var inv := s.get_view_projection(0).inverse()
+	var m := Projection(Transform3D(cam.basis, Vector3.ZERO)) * inv
+	var sv := cam.basis.inverse() * sun_dir
+	var pc := PackedFloat32Array()
+	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
+	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 0, sv.x, sv.y, sv.z, 0])
+	var cl := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(cl, _pipe)
+	_rd.compute_list_bind_uniform_set(cl, set0, 0)
+	_rd.compute_list_bind_uniform_set(cl, set1, 1)
+	_rd.compute_list_set_push_constant(cl, pc.to_byte_array(), pc.size() * 4)
+	_rd.compute_list_dispatch(cl, ceili(size.x / 8.0), ceili(size.y / 8.0), 1)
+	_rd.compute_list_end()

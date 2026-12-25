@@ -1,15 +1,17 @@
-# Amalfi report
-**Works (rendered, viewed):** 60 s lap, 656 m: headland tunnel, cliff bend over turquoise water with a stacked village ahead, bridge, village street. Ferry with wake (the loop event), three oncoming vehicles, people, damp patches in the tunnel. Departure and arrival through themed links.
+# Amalfi: hand-over to the real-time team
+Second film pass, stopped unfinished. Pictures: `Handoff/renders/amalfi/pass2_*`; the older files there are pass 1.
 
-**Measured** (640x416, 24 samples, mean picture difference): frame 1800 against 0: 0.13 %; arrival 360 against loop 720: 0.04 %; departure 0 against loop 0: 0.22 %, mostly the tunnel mouth, where the straight link replaces the bent tunnel. Peak 4.06 GB. Hero (1280x832, 48 samples): 615 s with other jobs running; 640x416: 126-268 s, two jobs at once. Build 70-105 s with a cached car, 330 s without.
+**Reuse**
+- `layout.py`: route, coast, bridge, village (invented, not SS163).
+- `detail.py`: bleached road with wheel tracks and gutter dust, lichen parapets, turf over stones, prickly pear, agave, dry grass, lemon terraces.
+- `street.py`: shops, washing, cables, gulls, boat wakes, cloud band.
+- Light: 18 September 11:05, north 35, haze, AgX Medium High Contrast, exposure 1.55; tunnel 1.35 down to 0.3.
+- Scans: `fetch_assets.py`, `World/assets.json`.
 
-**Wrong or never checked**
-- No moving clip was watched; interpolated frames are untested.
-- Links are 113 m, below the library's 200 m advice.
-- The departure join also needs `mossy_rock`, which `--use amalfi` does not fetch.
-- The bridge is hardly noticeable from the car.
-- Street people look simple close up.
+**Looked most real:** half-shaded street with goods and washing; hazy stacked village; varied dry plants on broken slopes; snow-covered car leaving the dark tunnel.
 
-**Left out:** turning scooters, buses, lemon terraces as a feature, deepening arches, snow on the arriving car, rare events.
+**Looked fake:** plank-like grime on plaster, creamy limestone, fat prickly pears, flat sea, smudged low cloud, overbright departure frame 230. Fixes are in the code but were never rendered.
 
-`build_route.py`, `landform.py` and `route.json` are unused drafts.
+**Measured:** peak 4.80 GB; 640x416 at 12 samples 84-134 s, two jobs at once.
+
+**Never done:** new hero, sea still, flicker check, seam pair. Nets hardly show. Events: yachts seen with the car; lemons in one test without it; dolphins never identified; coach (motion numbers only) and vintage line never rendered.

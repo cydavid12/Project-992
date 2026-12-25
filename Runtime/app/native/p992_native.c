@@ -1,14 +1,15 @@
 // Small GDExtension for what Godot cannot do on macOS: desktop window level, visibility, heat, power, GPU load, start at login.
 // Plain C. Apple functions are looked up at run time, so it cross-builds on Linux without an Apple SDK. arm64 only: the
 // objc_msgSend casts below rely on the arm64 calling convention for NSRect.
-// GDScript: P992Native.query(op: int, a: int) -> float. Unknown or failed: -1.
+// GDScript: P992Native.query(op: int, a: int, b: int) -> float. Unknown or failed: -1.
 #include "gdextension_interface.h"
 #include <stdint.h>
 #include <stddef.h>
 
 enum { OP_VERSION = 0, OP_ACCESSORY = 1, OP_DESKTOP_WINDOW = 2, OP_WINDOW_VISIBLE = 3, OP_THERMAL = 4, OP_LOW_POWER = 5, OP_ON_BATTERY = 6,
 	OP_FOOTPRINT_MB = 7, OP_GPU_PERCENT = 8, OP_DISPLAY_ASLEEP = 9, OP_LOGIN_STATUS = 10, OP_LOGIN_ON = 11, OP_LOGIN_OFF = 12,
-	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15 };
+	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15,
+	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17 };
 
 #ifdef __APPLE__
 #if !defined(__aarch64__)
@@ -85,6 +86,8 @@ static double desktop_window(id w, int64_t screen) {
 	return 1;
 }
 
+static double window_alpha(id w, int64_t percent) { if (!w) return -1; MSG(void, double)(w, sel("setAlphaValue:"), (double)percent / 100.0); return 1; }
+
 static id activity;
 static double run(int64_t op, int64_t a) {
 	if (op == OP_VERSION) return 1;
@@ -99,6 +102,8 @@ static double run(int64_t op, int64_t a) {
 		case OP_ON_BATTERY: { double (*left)(void) = lib(IOKIT, "IOPSGetTimeRemainingEstimate"); return left ? left() != -2.0 : -1; } /* -2: unlimited, on mains */
 		case OP_FOOTPRINT_MB: { int (*usage)(int, int, void *) = dlsym(ANY, "proc_pid_rusage"); int (*pid)(void) = dlsym(ANY, "getpid");
 			uint64_t b[64] = { 0 }; return usage && pid && usage(pid(), 0, b) == 0 ? (double)b[9] / 1048576.0 : -1; } /* rusage_info_v0.ri_phys_footprint */
+		case OP_CPU_SECONDS: { int (*usage)(int, void *) = dlsym(ANY, "getrusage"); int64_t b[32] = { 0 }; /* user then system: seconds, microseconds (32 bits) */
+			return usage && usage(0, b) == 0 ? (double)(b[0] + b[2]) + ((int32_t)b[1] + (int32_t)b[3]) / 1e6 : -1; }
 		case OP_GPU_PERCENT: return gpu_percent();
 		case OP_DISPLAY_ASLEEP: { uint32_t (*asleep)(uint32_t) = lib(CG, "CGDisplayIsAsleep"), (*first)(void) = lib(CG, "CGMainDisplayID"); return asleep && first ? asleep(first()) : -1; }
 		case OP_SCREEN_LOCKED: return session_flag("CGSSessionScreenIsLocked");
@@ -116,10 +121,18 @@ static double run(int64_t op, int64_t a) {
 }
 static double query(int64_t op, int64_t a, int64_t b) {
 	if (!ready()) return -1;
-	void *p = pool_push(); double r = op == OP_DESKTOP_WINDOW ? desktop_window((id)a, b) : run(op, a); pool_pop(p); return r;
+	void *p = pool_push(); double r = op == OP_DESKTOP_WINDOW ? desktop_window((id)a, b) : op == OP_WINDOW_ALPHA ? window_alpha((id)a, b) : run(op, a); pool_pop(p); return r;
 }
 #else // Linux: lets the registration and the GDScript side be tested. Knows nothing about a Mac.
-static double query(int64_t op, int64_t a, int64_t b) { (void)a; (void)b; return op == OP_VERSION ? 1 : -1; }
+// P992_FAKE names a file with "<op> <answer>" lines, so tests can play a Mac that sleeps, heats up or covers the desktop.
+#include <stdio.h>
+#include <stdlib.h>
+static double query(int64_t op, int64_t a, int64_t b) {
+	(void)a; (void)b; const char *path = getenv("P992_FAKE"); FILE *f = path ? fopen(path, "r") : 0; long k; double v, r = op == OP_VERSION ? 1 : -1;
+	while (f && fscanf(f, "%ld %lf", &k, &v) == 2) if (k == op) r = v;
+	if (f) fclose(f);
+	return r;
+}
 #endif
 
 // ---- Godot side: one class, one static method -------------------------------------------------------------------------------

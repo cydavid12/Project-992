@@ -37,6 +37,16 @@ Only `id` and `control_points` are required. Every other field has a default.
 * **barriers.type**: `wbeam jersey stone rail timber noise`. `offset` = metres outward from the kerb/gutter edge (default 0.35), `sink` = buried end terminals.
 * **bridges.type**: `beam box arch masonry suspension`. `ground` = z number, `[[s,z],...]`, or pass `ground=callable(x,y)->z` to `build_road`. Also `pier_spacing`, `depth`. Rails are added unless `"rail": null`.
 
+* **wear** (optional, default 1): `0` = new road, number = amount, or `{"level":1,"tar_long":..,"tar_cross":..,"crack_long":..,"crack_cross":..,"net":..,"cut":..,"panel":..,"cover":..,"skid":..,"spot":..,"stones":..,"leaves":..,"weeds":..,"spill":..}` (pieces per 100 m; stones, leaves, weeds per metre of edge). Defaults per place: `road_decals.DENSITY`.
+
+## Wear, litter and the photographed surface
+* `python3 World/road_fetch.py` once per machine: two CC0 asphalt scans (59 MB download, 23 MB kept) become `cache/ambientcg/road_detail.png`. Without it the stones are procedural and the picture differs: every machine that renders one film needs the same state.
+* `build_road` also returns `W992_<id>_Wear_<s>` (sealed and open cracks, crazing, resurfaced lanes, trenches, covers, oil drops, tyre marks) and `W992_<id>_Litter_<s>` (soil over the broken edge, stones, leaves, weeds). They follow `seed`, fit the lap, and stay out of the shared link section. `surf.point` does not know them (at most 5 mm high, stones and plants more).
+* Wear uses the road's own material with feathered attributes `tar crack rub tone`; a material of your own that ignores them shows none of it. Copies of `AsphaltWorn` keep working.
+* Colour comes from `road_build.REGIONS[slug]` (stone, binder, dust, sand film). Do not tint or polish the road again in the location; pass `slug=` when calling `road_build.asphalt` yourself.
+* A carriageway with `surface: concrete` now uses `W992_RoadConcrete` (sawn joints about every 4.6 m). `W992_Concrete` is for structures only.
+* Vertex attribute `tile`: scan coordinates, whole tiles per lap.
+
 ## Loops (60 s drives)
 Set `"loop": true` on a segment. The end must be the start moved by a rigid step (a straight run is fine): begin and end with 3 collinear points over 40 m or more, the same grade, heading and lane widths. **Total turn must be 0 or 360 degrees**, or the sun and sky jump. No link tunnel inside a loop; keep bridges and internal tunnels 14 m from the ends, or cover the whole lap with `s0: 0, s1: length`. `validate` reports every mismatch (`check_loop`).
 * Lap length: speed x 60 s, e.g. about 1,320 m at 22 m/s. Drive exactly `surf.length` per loop.

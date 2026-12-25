@@ -1,11 +1,12 @@
-# Miami report
-**Works:** 60 s eastbound bay causeway: palms, tunnel under a planted island, channel bridge, lane change round a slow truck and back, speedboat with wake, port, walkers, beach skyline. Departure ends dark; arrival starts dark. First run `python3 Locations/miami/fetch_assets.py` (CC0 sky).
+# Miami report (Cycles pass stopped for Operation 48; for the real-time team)
+**Reuse**
+- `lap.py`: 850 m layout, signal stop, `drive()` (stateful car following and red lights); `traffic_check.py`: clearances.
+- `street.py`: hotel row, worn asphalt, concrete deck, bus lane, stains, signals, signs, litter, cloud shadows, cruise ship.
+- Assets: World palms (4 kinds), `deco_hotel`, shops icecream/surf/ventanita, roadster, people.
+- Light: 20 June 17:00, sun 41 degrees behind left; AgX, exposure 1.3, white balance 7600.
 
-**Measured (mean difference /255, 800 px):** loop 0 vs 1800: 0.40 (0.47 at 640 px after the last merge); arrival 360 vs loop 720: 0.11; departure 0 vs loop 0: 0.41; dark joins: 0.44.
-**Cost (4 CPU cores, final quality, 1280x832, 48 samples):** 232-296 s per frame, build 269 s, peak 12.5 GB. **Over the 6 GB and 9 GB limits;** the car alone adds about 3 GB. Not timed on a Mac.
+**Looked most real:** `boulevard.jpg`. Why: grazing sun on pastel fronts, moving cloud shade, palm shadows, olive-straw grass, uneven palms, stained road, layers from kerb to hazy skyline.
 
-**Wrong or weak:** far towers have no rooms; walkers are simple; the arrival's dark start is a fading black curtain; the skyline travels with the car (no parallax).
-**Never checked:** moving playback, interpolation, most frames between stills, the newest car headlamps (the post-merge check used a saved older car).
-**Left out:** palm boulevard and hotel canopies, curved ramp, traffic signals, bus lane, cyclists, convertible, warm ventilation chamber, Elysium stone transition, rare-event clips.
+**Measured, 1280x832, 48 samples:** peak 12.5 to 7.2 GB (**target 6 missed**; 5.5 GB, 1 sample, with the unmerged chase car); 232-296 s before, 369-383 s now. Haze as emission was sampled as lamps: 6 GB. Loop seam 0.67/255. Twelve frames (1300-1311): no flicker. Traffic check passes in all clips.
 
-Stills in `Handoff/renders/miami/` predate the last merge.
+**Unfinished:** tunnel interiors too bright from outside; `tunnel_mouth.jpg` shows the inside; library mouth kit unused; dolphins and racer never seen in a render (disabled), seabirds only specks; hotel wave, rainbow, heat lightning not built. `street_detail` and `tunnel_mouth` are smaller, earlier previews. Arrival and departure joins not remeasured.

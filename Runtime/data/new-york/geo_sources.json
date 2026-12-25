@@ -1,0 +1,100 @@
+{
+ "buildings": {
+  "url": "https://data.cityofnewyork.us/resource/5zhs-2jue.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 802742,
+  "sha256": "f4fdc38664c0d021f15521b745261c2b76ae9c646ccd0f00582f82c440529f96",
+  "fetched": "2026-12-25"
+ },
+ "curbs": {
+  "url": "https://data.cityofnewyork.us/resource/5xvt-8cbk.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 849707,
+  "sha256": "a0ca711a6b74add28797ecfd063ff3d769fd9cef80150e6a1de8f92df91c7b40",
+  "fetched": "2026-12-25"
+ },
+ "sidewalks": {
+  "url": "https://data.cityofnewyork.us/resource/52n9-sdep.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 1052036,
+  "sha256": "45db24667d135406350204f2211343441528f4891a2c160a3d20eb1db6257e09",
+  "fetched": "2026-12-25"
+ },
+ "plazas": {
+  "url": "https://data.cityofnewyork.us/resource/ue2e-9jm2.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 57613,
+  "sha256": "c4d3c91975c12801b0017ce460869c5436dd63aa42427fd3e0bed174742c55b2",
+  "fetched": "2026-12-25"
+ },
+ "roadbed": {
+  "url": "https://data.cityofnewyork.us/resource/i36f-5ih7.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 932404,
+  "sha256": "a793d09bfb6a9067e779d23fd6c3160a0dc4a58cb03a49bc320912226ac700f3",
+  "fetched": "2026-12-25"
+ },
+ "centerline": {
+  "url": "https://data.cityofnewyork.us/resource/inkn-q76z.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 164708,
+  "sha256": "1dbfb3311406d447e2dfd04e247b60e3feb85edd83ad523f676110c0477972b0",
+  "fetched": "2026-12-25"
+ },
+ "trees": {
+  "url": "https://data.cityofnewyork.us/resource/hn5i-inap.json?%24limit=50000&%24where=intersects%28location%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 512184,
+  "sha256": "61652f4906320a635237b5d1b0d1f7ea2be9a3c2ef6fb1661507899f93289d48",
+  "fetched": "2026-12-25"
+ },
+ "hydrants": {
+  "url": "https://data.cityofnewyork.us/resource/5bgh-vtsn.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 72257,
+  "sha256": "fe91c5afd6e77c35c2461a2348e37121cdf3fb2e42201ec98e8b0dd4aaac0305",
+  "fetched": "2026-12-25"
+ },
+ "dot_plazas": {
+  "url": "https://data.cityofnewyork.us/resource/k5k6-6jex.json?%24limit=50000&%24where=intersects%28the_geom%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 66871,
+  "sha256": "94d573b5eae92444df62692fb5a2b2cb0e5d4c1181f99a1533a2b3019dc17d97",
+  "fetched": "2026-12-25"
+ },
+ "shelters": {
+  "url": "https://data.cityofnewyork.us/resource/t4f2-8md7.json?%24limit=50000&%24where=intersects%28location1%2C%27MULTIPOLYGON%28%28%28-73.9905+40.7525%2C-73.9795+40.7525%2C-73.9795+40.7635%2C-73.9905+40.7635%2C-73.9905+40.7525%29%29%29%27%29",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "bytes": 7151,
+  "sha256": "bd757e8249b70a839b1b8b42845c345bf0ec0742f6c255d8f9ba5810e876a008",
+  "fetched": "2026-12-25"
+ },
+ "osm": {
+  "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-73.9905,40.7525,-73.9795,40.7635",
+  "licence": "ODbL 1.0",
+  "credit": "(c) OpenStreetMap contributors",
+  "terms": "https://www.openstreetmap.org/copyright",
+  "bytes": 8831854,
+  "sha256": "27d45182e7386c4199a07da5873880ec50608184390c7783df420c091c5c5a9f",
+  "fetched": "2026-12-25"
+ },
+ "model": {
+  "url": "https://maps.nyc.gov/download/3dmodel/DA_WISE_GML.zip",
+  "licence": "NYC Open Data, free public use",
+  "terms": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+  "note": "3-D Building Model tnru-abg2, Midtown members, roof, wall and ground polygons",
+  "bytes": 8158936,
+  "sha256": "2c62eb23970a7c781ad6c6d469b863eb14e73a857bc8f0f1389d85a17fdc8687",
+  "fetched": "2026-12-25"
+ }
+}

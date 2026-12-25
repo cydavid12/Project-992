@@ -1,0 +1,33 @@
+layout(set = 0, binding = 2) uniform sampler2D t_lut;
+layout(set = 0, binding = 3) uniform sampler2D m_lut;
+
+// Light per metre scattered towards the viewer at height h; c = cosine between view and light.
+vec3 source(float h, vec3 up, vec3 V, vec3 sr, vec3 sm) {
+	vec3 L = vec3(0.0);
+	float under = mix(p.deck.w, 1.0, smoothstep(p.cl0.x, p.cl0.y, h));
+	vec2 st = vec2(textureSize(t_lut, 0)), sm_ = vec2(textureSize(m_lut, 0));
+	for (int k = 0; k < 2; k++) {
+		vec4 S = k == 0 ? p.sun : p.moon;
+		if (S.w <= 0.0) continue;
+		float c = dot(V, S.xyz), mu = dot(up, S.xyz);
+		vec3 T = textureLod(t_lut, lut_uv(h, mu, st), 0.0).rgb, M = textureLod(m_lut, lut_uv(h, mu, sm_), 0.0).rgb;
+		L += S.w * SUNC * under * (T * (sr * ph_ray(c) + sm * ph_mie(c)) + M * (sr + sm));
+	}
+	return L + p.deck.rgb * (sr + sm) * (1.0 - smoothstep(p.cl0.x, p.cl0.y, h));
+}
+// Marches from height h0 along V to distance D. Returns light added; T is what is left of the far end.
+vec3 march(float h0, vec3 V, float D, float n, float power, out vec3 T) {
+	float r0 = RG + max(h0, 1.0);
+	vec3 L = vec3(0.0);
+	T = vec3(1.0);
+	for (float q = 0.0; q < n; q++) {
+		float a = pow(q / n, power) * D, b = pow((q + 1.0) / n, power) * D;
+		vec3 P = V * (a + b) * 0.5 + vec3(0.0, r0, 0.0), sr, sm, e;
+		float rr = length(P);
+		air(rr - RG, sr, sm, e);
+		vec3 st = exp(-e * (b - a));
+		L += T * source(rr - RG, P / rr, V, sr, sm) * (1.0 - st) / max(e, vec3(1e-12));
+		T *= st;
+	}
+	return L;
+}

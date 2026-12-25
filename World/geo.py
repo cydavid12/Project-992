@@ -27,10 +27,12 @@ class Place:
     water     mapped water areas; lines, areas, points: all other mapped things with their OpenStreetMap tags
     """
 
-    def __init__(self, slug):
-        d = os.path.join(CACHE, slug)
+    def __init__(self, slug, chapter=None):
+        if chapter is None and ":" in slug:
+            slug, chapter = slug.split(":")
+        d = os.path.join(CACHE, slug, *([f"ch{int(chapter):02d}"] if chapter else []))
         if not os.path.exists(os.path.join(d, "place.json")):
-            raise FileNotFoundError(f"no data for {slug}: run python3 World/geo_fetch.py {slug}")
+            raise FileNotFoundError(f"no data for {slug}: run python3 World/geo_fetch.py {slug}{':' + str(chapter) if chapter else ''}")
         self.slug = slug
         self.__dict__.update({k: v for k, v in json.load(open(os.path.join(d, "place.json"))).items()})
         self._npz = np.load(os.path.join(d, "place.npz"))
