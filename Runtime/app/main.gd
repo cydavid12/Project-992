@@ -40,6 +40,7 @@ func _ready() -> void:
 	opt = Options.new()
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
+		_street_plants(n)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
@@ -251,6 +252,19 @@ func _place_traffic(delta: float) -> void:
 		if seen.has(id): continue
 		var c: Node3D = _traffic[id]; c.hide(); _spare.get_or_add(c.get_meta("kind"), []).append(c); _traffic.erase(id)
 
+## Trees that belong to a tile stand in a plant field of their own (worldgen's tile.gd). It must choose levels with the same detail factor that
+## the plant shaders fade with (nature_lod), or a level fades to a cloud of dots with no other level behind it.
+var _tile_field: Node3D
+func _street_plants(tile: Node3D = null) -> void:
+	var known := is_instance_valid(_tile_field)
+	if tile:
+		if known: return
+		var f: Variant = tile.get("field")
+		if not is_instance_valid(f) or not (f as Object).has_method("set_lod"): return
+		_tile_field = f
+	elif not known: return
+	_tile_field.call("set_lod", Presets.nature_detail(preset_name))
+
 func set_quality(n: String) -> void:
 	automatic = n == "auto"
 	# A wallpaper should stay cool and quiet: Automatic never goes past High by itself.
@@ -259,6 +273,7 @@ func set_quality(n: String) -> void:
 	preset_name = n; governor.tier = Presets.ORDER.find(n)
 	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
 	if nature: nature.set_quality(Presets.nature_detail(n))
+	_street_plants()
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
@@ -274,6 +289,7 @@ func _govern(delta: float) -> void:
 	if r.has("scale"): vp.scaling_3d_scale = Presets.clamped(r.scale, vp.scaling_3d_mode)
 	if r.has("tier"): preset_name = Presets.ORDER[r.tier]; preset = Presets.apply(preset_name, vp, rig, tiles, opt.text("upscaler", "auto"), true)
 	if r.has("tier") and nature: nature.set_quality(Presets.nature_detail(preset_name))
+	if r.has("tier"): _street_plants()
 
 ## The sea's textures exist only after its first pass on the graphics chip. A material given one before that cannot be drawn and can crash
 ## the engine, so it gets them, and becomes visible, when all of them are real.
