@@ -63,9 +63,11 @@ def run(a):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("what", choices=["selftest", "run", "report", "analyse"]); p.add_argument("runs", nargs="*"); p.add_argument("--project", default=ROOT + "/Runtime/app"); p.add_argument("--only"); p.add_argument("--shots"); p.add_argument("--size", default="1280x720"); p.add_argument("--quick", action="store_true"); p.add_argument("--show", type=int, default=12); a = p.parse_args()
+    p = argparse.ArgumentParser(); p.add_argument("what", choices=["selftest", "run", "report", "analyse"]); p.add_argument("runs", nargs="*"); p.add_argument("--project", default=ROOT + "/Runtime/app"); p.add_argument("--only"); p.add_argument("--shots"); p.add_argument("--size", default="1280x720"); p.add_argument("--trial", help="name: results go to cache/lab_trial/<name>/ and stay out of the reports"); p.add_argument("--quick", action="store_true"); p.add_argument("--show", type=int, default=12); a = p.parse_args()
     if a.what == "selftest": import buildings; sys.exit(bool(selftest()) | bool(buildings.selftest()))
-    if a.what == "run": run(a)
+    if a.what == "run":
+        if a.trial: OUT = f"{ROOT}/cache/lab_trial/{a.trial}"
+        run(a)
     if a.what == "analyse":
         import detect; [print(o, len(detect.analyse(o))) for o in a.runs]
     if a.what == "report": import report; report.main()

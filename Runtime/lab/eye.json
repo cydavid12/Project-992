@@ -52,7 +52,7 @@
    860,
    340
   ],
-  "text": "Night: the sky is brown and brighter than the buildings, with no street lamps, no lit windows and no light on the ground to explain it",
+  "text": "Night: no street lamps, no lit windows and no city glow on the ground; the whole picture is too dark (the brown sky is gone since 66f3577, but nothing lights the scene now)",
   "stamp": "2026-12-25"
  },
  {
@@ -80,7 +80,7 @@
    1280,
    300
   ],
-  "text": "Low sun paints every wall the same flat orange; no fall-off, no haze between near and far towers",
+  "text": "Low sun: walls are still one flat tone each, with no haze between near and far towers (the exaggerated orange is gone since 66f3577)",
   "stamp": "2026-12-25"
  },
  {
@@ -95,6 +95,7 @@
    260
   ],
   "text": "At sunrise the camera looks north, yet the north-west horizon, away from the sun, glows yellow-orange; expected there: dull blue-pink. To be checked against a real sky",
-  "stamp": "2026-12-25"
+  "stamp": "2026-12-25",
+  "fixed": "66f3577, seen in ba_app_sunrise_drive.jpg"
  }
 ]

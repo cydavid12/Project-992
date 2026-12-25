@@ -72,7 +72,7 @@ def seated(seed, hip, hands, feet, lean=0., lod=2, cloth=None, helmet=None, head
         keep &= mat != "Hair"
     mm = np.array([names.get(q, "ClothDark") for q in mat], object)
     if gloves:
-        ax = np.asarray(M["w"])[:, [pb.BONES.index("hand_R"), pb.BONES.index("hand_L")]].sum(1) > .5; mm[ax[Q].all(1)] = "Rubber"
+        ax = (np.asarray(M["ww"]) * np.isin(M["wi"], [pb.BONES.index("hand_R"), pb.BONES.index("hand_L")])).sum(1) > .5; mm[ax[Q].all(1)] = "Rubber"
     m = Mesh(V, unit(N), np.vstack([Q[keep][:, [0, 1, 2]], Q[keep][:, [0, 2, 3]]]), np.r_[mm[keep], mm[keep]]); m = fix_out(m)
     if helmet:
         n = (30, 44) if lod < 2 else (12, 18); H = v["height"]; c = J["head"] + R["head"] @ np.array([0, .012, .062 * H])

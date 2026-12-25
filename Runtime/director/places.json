@@ -32,5 +32,8 @@
  "swiss-alps": {"pbf": "bern", "origin": [46.59081, 8.32729], "tz": "Europe/Zurich",
   "poly": [[8.05,46.52],[8.48,46.52],[8.48,46.80],[8.05,46.80]],
   "speeds": {"motorway": 120, "motorway_link": 60, "trunk": 80, "primary": 80, "secondary": 80, "tertiary": 60, "residential": 50, "unclassified": 60, "living_street": 20},
-  "peak": {}, "cycle": 80, "urban": 0, "minor": false}
+  "peak": {}, "cycle": 80, "urban": 0, "minor": false},
+ "nocturne": {"invented": true, "origin": [55.95, -3.19], "tz": "Europe/London", "poly": [[-3.2207,55.9335],[-3.1593,55.9335],[-3.1593,55.9665],[-3.2207,55.9665]], "speeds": {"motorway": 80, "primary": 50}, "peak": {}, "cycle": 80, "urban": 1},
+ "elysium": {"invented": true, "origin": [36.42, 25.43], "tz": "Europe/Athens", "poly": [[25.383,36.387],[25.481,36.387],[25.481,36.453],[25.383,36.453]], "speeds": {"motorway": 80, "primary": 60}, "peak": {}, "cycle": 80, "urban": 0},
+ "miami-core": {"base": "miami", "box": [-2300, -1150, 3900, 1650], "note": "The part of Miami that rt/worldgen builds first (districts/miami.json): MacArthur Causeway and South Beach."}
 }

@@ -3,6 +3,7 @@ Finds what is still wrong with the pictures. Start: `Runtime/lab/DEFECTS.md` (wo
 ```
 python3 Runtime/lab/lab.py run [--only miami_day] [--shots skyline] [--quick]   # capture + find faults; same command on the Mac
 python3 Runtime/lab/lab.py report                                              # DEFECTS.md, trend, blind sheets
+python3 Runtime/lab/lab.py run --project <copy of the app> --trial NAME      # try a change without touching the reports
 python3 Runtime/lab/lab.py selftest                                            # the detectors on planted faults, about 50 s
 ```
 Needs `pip install numpy pillow scipy opencv-python-headless trimesh embreex`, Godot (`$GODOT` or `cache/godot/`); on Linux also `mesa-vulkan-drivers xvfb`. Results: `cache/lab/<stamp>_<run>/` (pictures, `run.json`, `defects.json`, `crops/`).

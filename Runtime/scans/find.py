@@ -22,7 +22,11 @@ def build():
     with cf.ThreadPoolExecutor(8) as ex, open(OBJ + ".part", "w") as f:
         for o in ex.map(job, range(160)):
             f.writelines(json.dumps(r) + "\n" for r in o)
-    os.replace(OBJ + ".part", OBJ)
+    os.replace(OBJ + ".part", OBJ); A = []
+    for o in range(0, 20000, 250):
+        d = json.loads(get(f"https://ambientcg.com/api/v2/full_json?limit=250&offset={o}&include=tagData,displayData,dimensionsData"))["foundAssets"]; A += d
+        if len(d) < 250: break
+    json.dump(A, open(os.path.join(INDEX, "ambientcg.json"), "w"))
 
 
 def rows(scans_only=True):

@@ -38,3 +38,30 @@ Each place is a finite, connected area along its best real roads (the long drive
 - How each track plugs in, how to run and take pictures here: `Runtime/app/API.md`. State of the Mac app: `Runtime/app/MAC.md`.
 - Pictures here come from Mesa lavapipe under Xvfb (real Forward+ renderer on the processor). `--headless` runs logic only.
 - World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.
+
+## Technology acquisition (binding)
+- Track `rt/tech` (`Runtime/tech/`) evaluates tools and owns the reproducible build pipeline. Before building any major feature, check `Runtime/tech/VERDICTS.md` for a ready tool. Do not search for further tools: use only the user's lists and what the project already has (user, 25 December).
+- Adopt only for a real gain in visible quality or time. Isolated environment, pinned version, checksum, licence recorded, third-party code read before it runs. Purchases, subscriptions, paid computing, accounts and raised system permissions go through the coordinator to the user.
+- The engine stays Godot unless measured evidence shows that a switch is necessary and beneficial.
+- Cache expensive results; never repeat an expensive step whose inputs have not changed.
+
+## Saving usage without losing quality (user, 25 December)
+Quality checks, tests and the number of repair rounds stay. Cut only waste:
+- No subagents or workflows of your own unless a job truly splits into independent parts.
+- Look at pictures small first (up to 1000 px, one sheet instead of many files); full size only for a crop that decides something. Never look at an unchanged picture twice.
+- Keep command output short (tail, counts, filters); read parts of files, not whole ones; do not re-read what you know.
+- Collect several edits before each render; one long job in the background and one wait, no polling. Waiting for another track: end your turn, the coordinator wakes you.
+- No reports, documents or messages beyond the short API.md and the hand-in.
+- Work that no visible picture or required function needs is dropped.
+
+## Copy how the best games do it (user, 25 December)
+Match the look and the publicly known techniques of the best open-world and driving games. Never take their files: no ripped models, textures, sounds or code, no logos or recognisable characters.
+- **Streets are never empty:** parked cars along most kerbs, awnings, tables, bins, signs, cables, people in groups, different at every door. Density near the car, cheap copies farther off.
+- **Windows:** interior mapping (rooms drawn in the shader), varied curtains, lamps and depth, with the street reflected over it.
+- **Surfaces:** a few shared, scanned tiling materials, plus vertex or mask blending, trim sheets and decals for dirt, leaks, cracks and posters; a macro variation layer so that nothing repeats.
+- **Wetness:** porous surfaces darken first, then puddles fill low spots, then streaks of reflected light; drying runs backwards, slower under cover.
+- **Light:** one consistent sun and sky, probes relit by time of day, strong contact shadows under cars and at walls, haze that separates near, middle and far.
+- **Night:** many cheap lights, each lamp with a visible source, pool and reflection; the far city as small warm and cold points, never a uniform grid.
+- **Far view:** merged distant buildings and tree impostors keep the skyline full to the horizon.
+- **Motion:** suspension, weight transfer, small steering corrections, camera with slight delay, shake and speed-dependent field of view; traffic brakes, hesitates and changes lanes for reasons.
+- **Life:** wind in every plant, cloud shadows, birds, steam, litter, flags, blinking signals: something small always moves.

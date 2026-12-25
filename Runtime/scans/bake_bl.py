@@ -83,7 +83,7 @@ def ground():
     top = a[:, 2].max(); cut = top * J["strip"] if J.get("strip") else tol * .9; delverts(me, a[:, 2] < cut); rep["ground_cut"] = round(float(cut / top), 3)
 
 
-if J.get("level", 1): ground()
+if J.get("level", J["source"][:3] == "sf:" and not J.get("modelled")): ground()  # ready-made models have no ground sheet
 lab = components(me); cnt = np.bincount(lab); keep = cnt >= max(cnt.max() * J.get("minpart", .008), 12)
 rep["loose_parts_removed"] = int((~keep).sum())
 if (~keep).any(): delverts(me, ~keep[lab])

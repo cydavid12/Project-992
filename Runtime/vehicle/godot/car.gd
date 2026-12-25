@@ -1,13 +1,15 @@
 class_name PorscheCar extends Node3D
 ## The Porsche: detail levels, wheels, steering, springs, lamps, weather states and spray. Interface: Runtime/vehicle/API.md.
 ## Origin on the road between the axles, front to -Z. drive(state, delta) once per frame with the director's ego dictionary plus night and wetness.
+const CAR := 2                    # render layer of the car: the app's reflection probe leaves it out
 const DIR := "res://vehicle/assets/"
 const WB := 2.457
 const RADIUS := {"F": 0.342, "R": 0.359}          # rolling radius: wheel turns = road covered / this
 const KINDS := {"solid": 0, "paint": 1, "carbon": 2, "tyre": 3, "rotor": 4}
 const REACH := [4.6, 16.0, 55.0, 0.0]              # a detail level is used up to this distance (metres)
 ## Channels 0..1 that a caller may set; NAN leaves the choice to drive().
-@export var probe := true
+@export var probe := false          # own reflection probe; the app brings one, the test stage does not
+@export var silver := 1.0           # the one knob for the paint: below 1 darker, above 1 lighter (0.7 to 1.3 is sensible)
 @export var emitters := true
 var force_lod := -1
 var lamp_gain := 1.0
@@ -41,6 +43,8 @@ var _wipe := 0.0
 var _wiping := false
 var _travel := {"FL": 0.0, "FR": 0.0, "RL": 0.0, "RR": 0.0}
 
+func _init() -> void: set_meta("own_beams", true)
+
 func _ready() -> void:
 	_info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "car.json"))
 	var tree: Node3D = (load(DIR + "car_L0.glb") as PackedScene).instantiate(); add_child(tree)
@@ -67,7 +71,7 @@ func _ready() -> void:
 	set_lod(force_lod); _push()
 
 func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
-	m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.layers = 1 | 1 << 19; m.set_meta("lod", lod)
+	m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.layers = CAR; m.set_meta("lod", lod)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if lod == 2:          # shadows of the near levels come from this one: a third of the triangles, same outline to 3 mm
 		var sh := MeshInstance3D.new(); sh.mesh = m.mesh; sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)
@@ -123,7 +127,7 @@ func _lights() -> void:
 	for side: float in [1.0, -1.0]:
 		var b := SpotLight3D.new(); b.position = Vector3(0.70 * side, 0.685, -(3.02 - WB / 2)); b.rotation = Vector3(deg_to_rad(-1.6), deg_to_rad(-1.5 * side), 0)
 		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 1.3; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = _beam(); b.shadow_enabled = side > 0
-		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~(1 << 19); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
+		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~CAR; body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
 	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 4.0], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.95, 0.88), 0.5]]:
 		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.3; body.add_child(o); _small[d[0]] = o
 
@@ -137,16 +141,16 @@ static func _beam() -> ImageTexture:
 	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
 
 func _shadow() -> void:
-	var d := Decal.new(); d.texture_albedo = load(DIR + "ground.png"); d.size = Vector3(3.4, 0.5, 6.4); d.position = Vector3(0, 0.0, 0); d.cull_mask = 0xFFFFFFFF & ~(1 << 19); d.upper_fade = 0.01; d.lower_fade = 0.01; d.albedo_mix = 0.92; d.name = "GroundShade"; add_child(d)
+	var d := Decal.new(); d.texture_albedo = load(DIR + "ground.png"); d.size = Vector3(3.4, 0.5, 6.4); d.position = Vector3(0, 0.0, 0); d.cull_mask = 0xFFFFFFFF & ~CAR; d.upper_fade = 0.01; d.lower_fade = 0.01; d.albedo_mix = 0.92; d.name = "GroundShade"; add_child(d)
 
 func _make_probe() -> void:
-	_probe = ReflectionProbe.new(); _probe.size = Vector3(120, 60, 120); _probe.origin_offset = Vector3(0, 1.0, 0); _probe.position = Vector3(0, 0.0, 0); _probe.cull_mask = 0xFFFFFFFF & ~(1 << 19); _probe.reflection_mask = 1 << 19
+	_probe = ReflectionProbe.new(); _probe.size = Vector3(120, 60, 120); _probe.origin_offset = Vector3(0, 1.0, 0); _probe.position = Vector3(0, 0.0, 0); _probe.cull_mask = 0xFFFFFFFF & ~CAR; _probe.reflection_mask = CAR
 	_probe.max_distance = 300.0; _probe.enable_shadows = false; _probe.blend_distance = 1.0; _probe.update_mode = ReflectionProbe.UPDATE_ONCE; _probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
 	add_child(_probe)          # its ambient light: the road, not the lower half of the sky, lights the car from below
 
 func _make_spray() -> void:
 	for w: String in ["FL", "FR", "RL", "RR"]:
-		var p := GPUParticles3D.new(); p.amount = 90 if w[0] == "R" else 45; p.lifetime = 0.9; p.fixed_fps = 0; p.local_coords = false; p.emitting = false; p.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 5, 16)); p.layers = 1 << 19
+		var p := GPUParticles3D.new(); p.amount = 90 if w[0] == "R" else 45; p.lifetime = 0.9; p.fixed_fps = 0; p.local_coords = false; p.emitting = false; p.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 5, 16)); p.layers = CAR
 		var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.13, 0.03, 0.05); m.direction = Vector3(0, 0.45, 1); m.spread = 14.0; m.gravity = Vector3(0, -3.5, 0); m.damping_min = 1.0; m.damping_max = 3.0
 		m.scale_min = 0.5; m.scale_max = 1.3; var c := CurveTexture.new(); var k := Curve.new(); k.add_point(Vector2(0, 0.2)); k.add_point(Vector2(1, 1)); c.curve = k; m.scale_curve = c
 		var a := GradientTexture1D.new(); var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.add_point(0.12, Color(1, 1, 1, 0.55)); g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0)); a.gradient = g; m.color_ramp = a; p.process_material = m
@@ -180,8 +184,8 @@ func drive(s: Dictionary, delta: float) -> void:
 		var home: Transform3D = _rest[w]; hub.transform = back * Transform3D(Basis(Vector3.UP, a) * home.basis, home.origin + Vector3(0, up, 0)); (spins[w] as Node3D).rotation = Vector3(-_angle[w], 0, 0); _travel[w] = up
 	_pose("P992_SteeringWheel", Vector3.UP, steer * 13.0); _pose("P992_WingHinge", Vector3.RIGHT, float(s.get("wing", 0.0)) * 0.30)
 	wet = float(s.get("wetness", wet)); dirt = float(s.get("dirt", dirt)); snow = float(s.get("snow", snow)); _wipers(float(s.get("wipers", 0.0)), delta)
-	var night := float(s.get("night", 0.0)); var given: Variant = s.get("lamps"); var blink := 1.0 if fposmod(_clock * 1.5, 1.0) < 0.5 else 0.0; var ind := int(s.get("indicator", 0))
-	channels.running = 1.0 if not given is Dictionary else float(given.get("running", 1.0)); channels.head = clampf(night * 2.0, 0.0, 1.0); channels.plate = channels.head
+	var night := float(s.get("night", 0.0)); var given: Variant = s.get("lamps"); var blink := 1.0 if fposmod(_clock * 1.5, 1.0) < 0.5 else 0.0; var ind := int(s.get("indicator", 0)); if s.has("indicator_lit"): blink = 1.0 if s.indicator_lit else 0.0
+	channels.running = 1.0 if not given is Dictionary else float(given.get("running", 1.0)); channels.head = maxf(clampf(night * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0); channels.plate = channels.head
 	channels.brake = 1.0 if brake > 0.05 else 0.0; channels.indicator_l = blink if ind == -1 or ind == 2 else 0.0; channels.indicator_r = blink if ind == 1 or ind == 2 else 0.0
 	if given is Dictionary: channels.merge(given, true)
 	channels.high_stop = channels.brake
@@ -211,7 +215,7 @@ func _push(night := 0.0) -> void:
 		i += 1
 	for l in _lamp: l.set_shader_parameter("glow", _glow); l.set_shader_parameter("gain", lamp_gain)
 	var up := global_basis if is_inside_tree() else Basis()
-	for s in _mats: s.set_shader_parameter("car_wet", wet); s.set_shader_parameter("car_dirt", dirt); s.set_shader_parameter("car_snow", snow); s.set_shader_parameter("body_up", up)
+	for s in _mats: s.set_shader_parameter("silver", silver); s.set_shader_parameter("car_wet", wet); s.set_shader_parameter("car_dirt", dirt); s.set_shader_parameter("car_snow", snow); s.set_shader_parameter("body_up", up)
 	for t in _tyres: t.set_shader_parameter("contact_y", global_position.y if is_inside_tree() else 0.0)
 	for d in _discs: d.set_shader_parameter("disc_heat", _heat)
 	for b in _beams: b.light_energy = 14.0 * channels.head * lamp_gain; b.visible = channels.head > 0.01
