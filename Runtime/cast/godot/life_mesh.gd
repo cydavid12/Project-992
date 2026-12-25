@@ -1,800 +1,475 @@
 extends RefCounted
-## Local-space prototypes. UV.x is the material kind, UV.y the phase (filled when instanced).
-## CUSTOM0 wing (side, span, chord, anim), CUSTOM1 hinge, CUSTOM2 axis. No textures.
-## Kinds: 0 feather, 1 wet skin, 2 paint, 3 glass, 4 cloth, 5 rubber, 6 lamp, 7 window, 8 soft.
-const KINDS := ["gull", "pelican", "frigate", "pigeon", "dolphin", "speedboat", "sail", "yacht", "taxi", "ski", "cruise", "plane", "banner", "heli", "kite", "scooter", "bike", "jogger", "police", "performer", "flamingo", "umbrella", "bolt", "leaf", "paper", "steam", "moth"]
-const AIR := {"gull": true, "pelican": true, "frigate": true, "pigeon": true, "plane": true, "banner": true, "heli": true, "kite": true, "bolt": true, "cruise": true, "moth": true}
+## True shapes for the small life of Miami, made by code: birds, dolphin, boats, ships, aircraft, kite, scooter with rider, litter. Model space: metres, -Z ahead, +Y up; boats float with the water at y = 0.
+## Every vertex: COLOR = colour, alpha = baked shade; UV2 = (slot, material); CUSTOM0 = (moving part, a, b, c); CUSTOM1 = its hinge. The meaning of the numbers is in shaders/life_slots.gdshaderinc and life.gdshader.
+## fleet() joins many models into one mesh, each with its own slot, so that all of them are one draw.
+enum {DULL, FEATHER, PAINT, GLASS, METAL, SHIP, CABIN, RUBBER, LAMP, CLOTH, SKIN, TINT, SAIL}
 
-var cur := 0
-var P: Array
-var N: Array
-var C: Array
-var UV: Array
-var W: Array
-var H: Array
-var A: Array
-var ACC: Array
-var LK: Array
-var IX: Array
+class Shape:
+	var p := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var a := PackedFloat32Array(); var h := PackedFloat32Array(); var v := PackedFloat32Array(); var ix := PackedInt32Array()
+	var part := Vector4.ZERO; var hinge := Vector3.ZERO; var mat := 0; var row := 0.0                     # pen: what the next faces are
+	var at := Transform3D.IDENTITY                                                                      # and where
+	func tris() -> int: return ix.size() / 3
+	func vert(q: Vector3, m: Vector3, col: Color, t := Vector2.ZERO) -> int:
+		p.append(at * q); n.append((at.basis * m).normalized()); c.append(col); uv.append(Vector2(t.x, row) if mat == SHIP or mat == CABIN else t); u2.append(Vector2(0, mat)); a.append_array([part.x, part.y, part.z, part.w]); var g := at * hinge; h.append_array([g.x, g.y, g.z, 0.0]); v.append_array([0.0, 0.0, 0.0, 0.0]); return p.size() - 1
+	func face(i: int, j: int, k: int) -> void: ix.append_array([i, j, k])
+	## Rows of points joined into a smooth skin. ring: each row is a closed loop. colour: one Color, or a function (point, normal, row, column) -> Color. each: function (row, column, point) that may set the pen for one vertex.
+	func skin(rows: Array, ring: bool, colour: Variant, each := Callable(), flip := false) -> void:
+		var w: int = rows[0].size(); var m: Array = []; var far := w if ring else w - 1
+		for r: PackedVector3Array in rows: var l := PackedVector3Array(); l.resize(w); m.append(l)
+		for i in rows.size() - 1:
+			for j in far:
+				var k := (j + 1) % w; var q: Vector3 = (rows[i + 1][k] - rows[i][j]).cross(rows[i + 1][j] - rows[i][k])
+				if flip: q = -q
+				m[i][j] += q; m[i][k] += q; m[i + 1][j] += q; m[i + 1][k] += q
+		var first := p.size()
+		for i in rows.size():
+			for j in w:
+				var nn: Vector3 = m[i][j].normalized() if m[i][j].length_squared() > 1e-14 else Vector3.UP
+				if each.is_valid(): each.call(i, j, rows[i][j])
+				vert(rows[i][j], nn, colour.call(rows[i][j], nn, i, j) if colour is Callable else colour, Vector2(float(j) / maxf(w - 1, 1), float(i) / maxf(rows.size() - 1, 1)))
+		for i in rows.size() - 1:
+			for j in far:
+				var k := (j + 1) % w; var x := first + i * w; var y := x + w
+				for t: Array in ([[x + j, x + k, y + k], [x + j, y + k, y + j]] if not flip else [[x + j, y + k, x + k], [x + j, y + j, y + k]]):
+					if (p[t[1]] - p[t[0]]).cross(p[t[2]] - p[t[0]]).length_squared() > 1e-12: face(t[0], t[1], t[2])
+	## A round body along z. s: [z, height of the middle, half width, half height above, half height below (or the same)]
+	func body(s: Array, sides: int, colour: Variant, each := Callable()) -> void:
+		var rows := []
+		for q: Array in s:
+			var l := PackedVector3Array()
+			for j in sides: var t := TAU * (j + 0.5) / sides; var up: float = q[3] if sin(t) > 0.0 else (q[4] if q.size() > 4 else q[3]); l.append(Vector3(cos(t) * q[2], q[1] + sin(t) * up, q[0]))
+			rows.append(l)
+		skin(rows, true, colour, each)
+	## A round limb through points. s: [[point, radius], ...]
+	func limb(s: Array, sides: int, colour: Variant) -> void:
+		var rows := []
+		for i in s.size():
+			var d: Vector3 = (s[mini(i + 1, s.size() - 1)][0] - s[maxi(i - 1, 0)][0]).normalized(); var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.UP).normalized(); var y := x.cross(d); var l := PackedVector3Array()
+			for j in sides: var t := TAU * j / sides; l.append(s[i][0] + (x * cos(t) + y * sin(t)) * s[i][1])
+			rows.append(l)
+		skin(rows, true, colour)
+	## Hard edged block; top: share of the length and width that the upper face keeps, and how far it slides back.
+	func block(centre: Vector3, size: Vector3, colour: Color, top := Vector3(1, 1, 0), base := false) -> void:
+		var b := size * 0.5; var q := PackedVector3Array()
+		for y in 2:
+			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: q.append(centre + Vector3(s.x * b.x * (top.y if y else 1.0), -b.y if y == 0 else b.y, s.y * b.z * (top.x if y else 1.0) + (top.z if y else 0.0)))
+		var f := [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]
+		if base: f.append([3, 2, 1, 0])
+		for l: Array in f:
+			var m := (q[l[2]] - q[l[0]]).cross(q[l[1]] - q[l[3]]); if m.dot((q[l[0]] + q[l[2]]) * 0.5 - centre) < 0.0: m = -m
+			var i := p.size(); for k: int in l: vert(q[k], m, Color(colour.r, colour.g, colour.b, colour.a * (0.8 if q[k].y < centre.y else 1.0)))
+			face(i, i + 2, i + 1); face(i, i + 3, i + 2)
+	## Flat quad (four corners in order).
+	func quad(a_: Vector3, b_: Vector3, c_: Vector3, d_: Vector3, colour: Color) -> void:
+		var m := (c_ - a_).cross(b_ - d_); var i := p.size(); vert(a_, m, colour, Vector2(0, 0)); vert(b_, m, colour, Vector2(1, 0)); vert(c_, m, colour, Vector2(1, 1)); vert(d_, m, colour, Vector2(0, 1)); face(i, i + 2, i + 1); face(i, i + 3, i + 2)
+	## A sprite of the soft mesh: always faces the eye. kind 1 puff, 2 lamp, 4 moth.
+	func puff(kind: int, q: Vector3, size: float, colour: Color, phase := 0.0, life := 1.0, speed := Vector3.ZERO, fall := 0.0) -> void:
+		var i := p.size(); var was := part; var b := hinge; part = Vector4(kind, phase, life, size); hinge = q
+		for t: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			vert(q, Vector3.UP, colour, t); var k := v.size() - 4; v[k] = speed.x; v[k + 1] = speed.y; v[k + 2] = speed.z; v[k + 3] = fall
+		face(i, i + 1, i + 2); face(i, i + 2, i + 3); part = was; hinge = b
 
-func _reset() -> void:
-	cur = 0
-	P = [PackedVector3Array(), PackedVector3Array()]
-	N = [PackedVector3Array(), PackedVector3Array()]
-	C = [PackedColorArray(), PackedColorArray()]
-	UV = [PackedVector2Array(), PackedVector2Array()]
-	W = [PackedFloat32Array(), PackedFloat32Array()]
-	H = [PackedFloat32Array(), PackedFloat32Array()]
-	A = [PackedFloat32Array(), PackedFloat32Array()]
-	ACC = [PackedVector3Array(), PackedVector3Array()]
-	LK = [PackedInt32Array(), PackedInt32Array()]
-	IX = [PackedInt32Array(), PackedInt32Array()]
+static func shade(c: Color, k: float) -> Color: return Color(c.r * k, c.g * k, c.b * k, c.a)
+static func grey(v: float, warm := 0.0) -> Color: return Color(v * (1.0 + warm), v, v * (1.0 - warm))
 
-func vert(at: Vector3, col: Color, kind: float, wing := Vector4.ZERO, nlock := Vector3.ZERO, hinge := Vector3.ZERO, axis := Vector3(0, 0, 1)) -> int:
-	var s := cur
-	var i: int = P[s].size()
-	P[s].append(at)
-	var locked := nlock.length_squared() > 0.04
-	N[s].append(nlock if locked else Vector3.ZERO)
-	LK[s].append(1 if locked else 0)
-	C[s].append(col)
-	UV[s].append(Vector2(kind, 0.0))
-	W[s].append(wing.x); W[s].append(wing.y); W[s].append(wing.z); W[s].append(wing.w)
-	H[s].append(hinge.x); H[s].append(hinge.y); H[s].append(hinge.z); H[s].append(0.0)
-	A[s].append(axis.x); A[s].append(axis.y); A[s].append(axis.z); A[s].append(0.0)
-	ACC[s].append(Vector3.ZERO)
-	return i
+# ---------------------------------------------------------------- birds
+## wing: [span from the shoulder, front edge z, back edge z, lift] from shoulder to tip; wrist: metres from the shoulder; top, under: functions (span share, chord share) -> Color
+static func _wings(b: Shape, shoulder: Vector3, wing: Array, wrist: float, top: Callable) -> void:
+	var span: float = wing[-1][0]
+	for side: float in [1.0, -1.0]:
+		var rows := []
+		for w: Array in wing:
+			var l := PackedVector3Array(); var chord: float = w[2] - w[1]
+			for k in 3: var u: float = [0.0, 0.35, 1.0][k]; l.append(Vector3(side * (shoulder.x + w[0]), shoulder.y + w[3] + chord * [0.0, 0.10, 0.0][k], shoulder.z + w[1] + chord * u))
+			rows.append(l)
+		b.mat = FEATHER; b.hinge = Vector3(shoulder.x, shoulder.y, shoulder.z)
+		b.skin(rows, false, func(_p: Vector3, _n: Vector3, i: int, j: int) -> Color: return top.call(float(wing[i][0]) / span, [0.0, 0.35, 1.0][j]), func(i: int, _j: int, _q: Vector3) -> void: var s: float = wing[i][0]; b.part = Vector4(1, s, smoothstep(wrist * 0.8, wrist * 1.25, s), wrist), side > 0.0)
+		b.part = Vector4.ZERO
 
-func tri(a: int, b: int, c: int) -> void:
-	var s := cur
-	IX[s].append(a); IX[s].append(b); IX[s].append(c)
-	var fn: Vector3 = (P[s][b] - P[s][a]).cross(P[s][c] - P[s][a])
-	if LK[s][a] == 0: ACC[s][a] += fn
-	if LK[s][b] == 0: ACC[s][b] += fn
-	if LK[s][c] == 0: ACC[s][c] += fn
+## Laughing gull: 1.05 m from tip to tip, slate back, black hand, white tail and belly, dark hood
+static func gull() -> Shape:
+	var b := Shape.new(); b.mat = FEATHER; var white := grey(0.72); var slate := Color(0.17, 0.18, 0.20); var hood := grey(0.035)
+	b.body([[-0.205, 0.012, 0.004, 0.004], [-0.165, 0.014, 0.012, 0.012], [-0.125, 0.016, 0.028, 0.030], [-0.075, 0.008, 0.038, 0.034], [0.00, 0.0, 0.050, 0.044, 0.050], [0.09, 0.004, 0.036, 0.030, 0.030], [0.16, 0.008, 0.012, 0.008]], 6, func(q: Vector3, m: Vector3, i: int, _j: int) -> Color:
+		if i == 0: return Color(0.20, 0.03, 0.025)
+		if i < 3: return hood
+		return shade(white, 0.82) if m.y < 0.25 or i >= 5 or i == 3 else slate)
+	b.quad(Vector3(-0.012, 0.010, 0.13), Vector3(0.012, 0.010, 0.13), Vector3(0.062, 0.006, 0.245), Vector3(-0.062, 0.006, 0.245), white)
+	_wings(b, Vector3(0.036, 0.022, -0.02), [[0.0, -0.075, 0.075, 0.0], [0.10, -0.095, 0.062, 0.012], [0.20, -0.108, 0.040, 0.016], [0.30, -0.080, 0.036, 0.010], [0.40, -0.028, 0.050, 0.002], [0.485, 0.040, 0.062, -0.004]], 0.19, func(s: float, u: float) -> Color:
+		if s > 0.72: return grey(0.03)
+		return white if u > 0.9 else slate)
+	return b
 
-func squad(a: int, b: int, c: int, d: int) -> void:
-	tri(a, b, c); tri(a, c, d)
+## Brown pelican: 2.0 m across, 1.3 m long, neck drawn back in flight, long bill with the pouch, silver-brown back, pale head
+static func pelican() -> Shape:
+	var b := Shape.new(); b.mat = FEATHER; var brown := Color(0.115, 0.095, 0.078); var silver := Color(0.24, 0.22, 0.20); var dark := Color(0.045, 0.038, 0.034); var pale := Color(0.62, 0.55, 0.36)
+	b.body([[-0.40, 0.055, 0.030, 0.045, 0.060], [-0.30, 0.04, 0.085, 0.085, 0.10], [-0.10, 0.02, 0.125, 0.10, 0.12], [0.12, 0.02, 0.115, 0.085, 0.10], [0.32, 0.03, 0.055, 0.045, 0.045], [0.40, 0.03, 0.02, 0.012]], 7, func(_q: Vector3, m: Vector3, i: int, _j: int) -> Color: return shade(silver, 0.8) if m.y > 0.3 and i > 0 else dark if i > 0 else brown)
+	b.body([[-0.60, 0.115, 0.012, 0.016], [-0.555, 0.12, 0.042, 0.045], [-0.47, 0.12, 0.048, 0.050], [-0.38, 0.09, 0.050, 0.060], [-0.28, 0.05, 0.045, 0.060]], 6, func(_q: Vector3, m: Vector3, i: int, _j: int) -> Color: return pale if i < 3 else Color(0.40, 0.36, 0.30) if m.y > 0.0 else brown)
+	b.mat = SKIN; b.body([[-0.955, 0.055, 0.006, 0.006], [-0.80, 0.075, 0.017, 0.010, 0.022], [-0.68, 0.095, 0.022, 0.012, 0.040], [-0.575, 0.115, 0.022, 0.014, 0.045]], 5, func(_q: Vector3, m: Vector3, _i: int, _j: int) -> Color: return Color(0.30, 0.25, 0.17) if m.y > 0.0 else Color(0.10, 0.075, 0.05))
+	b.mat = FEATHER; b.quad(Vector3(-0.03, 0.03, 0.34), Vector3(0.03, 0.03, 0.34), Vector3(0.085, 0.02, 0.52), Vector3(-0.085, 0.02, 0.52), dark)
+	var tone := func(s: float, u: float) -> Color: return dark if s > 0.62 or u > 0.9 else silver if u < 0.3 else brown
+	_wings(b, Vector3(0.085, 0.07, -0.05), [[0.0, -0.17, 0.16, 0.0], [0.16, -0.215, 0.15, 0.022], [0.36, -0.255, 0.115, 0.038], [0.52, -0.235, 0.095, 0.036], [0.68, -0.175, 0.10, 0.026], [0.80, -0.11, 0.075, 0.016]], 0.40, tone)
+	for side: float in [1.0, -1.0]:                       # open fingers at the end of the hand
+		for k in 4:
+			var z := -0.11 + k * 0.05; var s := 0.795 - k * 0.022; var e := 0.945 - k * 0.030; var q := Vector3(side * (0.085 + s), 0.086, -0.05 + z); var i := b.p.size(); b.hinge = Vector3(0.085, 0.07, -0.05)
+			b.part = Vector4(1, s, 1, 0.40); b.vert(q, Vector3.UP, dark); b.vert(q + Vector3(0, 0, 0.046), Vector3.UP, dark); b.part = Vector4(1, e, 1, 0.40); b.vert(Vector3(side * (0.085 + e), 0.10 - k * 0.006, -0.05 + z + 0.055 + k * 0.018), Vector3.UP, dark); b.face(i, i + 1, i + 2)
+	b.part = Vector4.ZERO; return b
 
-func fquad(pts: Array, col: Color, kind: float, wing := Vector4.ZERO, hinge := Vector3.ZERO, axis := Vector3(0, 0, 1)) -> void:
-	if pts.size() < 3: return
-	var fn: Vector3 = (pts[1] - pts[0]).cross(pts[min(2, pts.size() - 1)] - pts[0])
-	if fn.length_squared() < 1e-12: return
-	fn = fn.normalized()
-	var ids: Array = []
-	for pt in pts:
-		ids.append(vert(pt, col, kind, wing, fn, hinge, axis))
-	for i in range(1, ids.size() - 1):
-		tri(ids[0], ids[i], ids[i + 1])
+## Magnificent frigatebird: 2.3 m across, black, hands bent like a bow, tail like open scissors
+static func frigate() -> Shape:
+	var b := Shape.new(); b.mat = FEATHER; var black := grey(0.018); b.body([[-0.48, -0.01, 0.006, 0.006], [-0.36, 0.0, 0.013, 0.013], [-0.32, 0.01, 0.030, 0.030], [-0.20, 0.0, 0.055, 0.050], [0.02, 0.0, 0.065, 0.050, 0.060], [0.26, 0.0, 0.026, 0.02], [0.34, 0.0, 0.01, 0.008]], 6, func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return grey(0.30) if i < 2 else black)
+	for s: float in [1.0, -1.0]: b.quad(Vector3(0, 0.005, 0.24), Vector3(s * 0.03, 0.005, 0.24), Vector3(s * 0.15, 0.0, 0.66), Vector3(s * 0.045, 0.0, 0.46), black)
+	_wings(b, Vector3(0.045, 0.03, -0.10), [[0.0, -0.08, 0.13, 0.0], [0.22, -0.17, 0.05, 0.03], [0.44, -0.245, -0.055, 0.045], [0.66, -0.17, -0.035, 0.03], [0.90, -0.005, 0.085, 0.0], [1.11, 0.165, 0.19, -0.03]], 0.44, func(_s: float, _u: float) -> Color: return black)
+	return b
 
-func box(c: Vector3, s: Vector3, col: Color, kind: float) -> void:
-	var x := s.x * 0.5; var y := s.y * 0.5; var z := s.z * 0.5
-	var q := [c + Vector3(-x, -y, -z), c + Vector3(x, -y, -z), c + Vector3(x, y, -z), c + Vector3(-x, y, -z), c + Vector3(-x, -y, z), c + Vector3(x, -y, z), c + Vector3(x, y, z), c + Vector3(-x, y, z)]
-	fquad([q[0], q[1], q[2], q[3]], col, kind)
-	fquad([q[5], q[4], q[7], q[6]], col, kind)
-	fquad([q[1], q[5], q[6], q[2]], col, kind)
-	fquad([q[4], q[0], q[3], q[7]], col, kind)
-	fquad([q[3], q[2], q[6], q[7]], col, kind)
-	fquad([q[4], q[5], q[1], q[0]], col, kind)
+## Pigeon: 0.65 m across, two dark bars, pale rump
+static func pigeon() -> Shape:
+	var b := Shape.new(); b.mat = FEATHER; var g := Color(0.21, 0.23, 0.27); var neck := Color(0.07, 0.10, 0.11)
+	b.body([[-0.165, 0.075, 0.003, 0.004], [-0.145, 0.078, 0.013, 0.014], [-0.115, 0.078, 0.021, 0.022], [-0.08, 0.045, 0.030, 0.036], [-0.01, 0.0, 0.050, 0.044], [0.08, -0.008, 0.026, 0.020], [0.10, -0.01, 0.022, 0.006]], 5, func(_q: Vector3, m: Vector3, i: int, _j: int) -> Color: return grey(0.10) if i < 1 else neck if i < 4 else g if m.y > -0.2 else shade(g, 0.7))
+	b.quad(Vector3(-0.022, -0.01, 0.085), Vector3(0.022, -0.01, 0.085), Vector3(0.050, -0.018, 0.185), Vector3(-0.050, -0.018, 0.185), shade(g, 0.55))
+	_wings(b, Vector3(0.036, 0.020, -0.03), [[0.0, -0.06, 0.07, 0.0], [0.09, -0.080, 0.050, 0.006], [0.18, -0.055, 0.045, 0.004], [0.285, 0.020, 0.052, 0.0]], 0.095, func(s: float, u: float) -> Color: return shade(g, 0.35) if u > 0.9 or s > 0.9 else shade(g, 1.35))
+	b.mat = SKIN
+	for s: float in [1.0, -1.0]: b.part = Vector4.ZERO; b.quad(Vector3(s * 0.016, -0.03, 0.0), Vector3(s * 0.022, -0.03, 0.0), Vector3(s * 0.022, -0.105, -0.012), Vector3(s * 0.016, -0.105, -0.012), Color(0.35, 0.08, 0.06))
+	return b
 
-func wing(side: float, stations: Array, c0: Color, c1: Color, anim: float, kind := 0.0) -> void:
-	var prev: Array = []
-	var nst := stations.size()
-	for s in nst:
-		var st: Array = stations[s]
-		var span := float(s) / float(nst - 1)
-		var col: Color = c0.lerp(c1, span)
-		var x := float(st[0]) * side
-		var y := float(st[1])
-		## kind 0 is a feather. The airliner passes paint so a metal wing is not a bird.
-		var lead := vert(Vector3(x, y, float(st[2])), col, kind, Vector4(side, span, -1.0, anim))
-		var trail := vert(Vector3(x, y - 0.006, float(st[3])), col.lerp(Color(0.94, 0.93, 0.9, col.a), 0.3), kind, Vector4(side, span, 1.0, anim))
-		if prev.size() == 2:
-			if side > 0.0: squad(prev[0], lead, trail, prev[1])
-			else: squad(prev[1], trail, lead, prev[0])
-		prev = [lead, trail]
+## Bottlenose dolphin, 2.6 m: grey back, pale belly, beak, sickle fin, level flukes. Bends in the shader (part 6).
+static func dolphin() -> Shape:
+	var b := Shape.new(); b.mat = SKIN; var top := Color(0.075, 0.088, 0.10); var low := Color(0.42, 0.42, 0.41)
+	var bend := func(_i: int, _j: int, q: Vector3) -> void: var t := maxf(q.z, 0.0) / 1.3; var f := maxf(-q.z, 0.0) / 1.3; b.part = Vector4(6, t * t, f * f, 0)
+	b.body([[-1.30, -0.055, 0.012, 0.010], [-1.24, -0.05, 0.040, 0.026, 0.030], [-1.12, -0.045, 0.052, 0.034, 0.038], [-1.06, -0.02, 0.085, 0.10, 0.075], [-0.92, 0.0, 0.140, 0.155, 0.125], [-0.62, 0.0, 0.195, 0.20, 0.195], [-0.20, 0.0, 0.225, 0.215, 0.235], [0.22, 0.01, 0.190, 0.185, 0.200], [0.62, 0.03, 0.105, 0.125, 0.125], [0.95, 0.04, 0.045, 0.070, 0.070], [1.18, 0.045, 0.022, 0.030], [1.30, 0.045, 0.010, 0.010]], 9, func(_q: Vector3, m: Vector3, _i: int, _j: int) -> Color: return top.lerp(low, smoothstep(0.05, -0.75, m.y)), bend)
+	var fin := func(rows: Array, c: Color) -> void: b.skin(rows, false, c, bend)
+	fin.call([PackedVector3Array([Vector3(0, 0.20, -0.16), Vector3(0.012, 0.20, 0.0), Vector3(0, 0.185, 0.17)]), PackedVector3Array([Vector3(0, 0.33, -0.01), Vector3(0.008, 0.33, 0.07), Vector3(0, 0.31, 0.15)]), PackedVector3Array([Vector3(0, 0.425, 0.15), Vector3(0.003, 0.425, 0.17), Vector3(0, 0.42, 0.185)])], shade(top, 0.9))
+	for s: float in [1.0, -1.0]:
+		fin.call([PackedVector3Array([Vector3(s * 0.12, -0.13, -0.72), Vector3(s * 0.13, -0.15, -0.52)]), PackedVector3Array([Vector3(s * 0.28, -0.24, -0.58), Vector3(s * 0.27, -0.24, -0.42)]), PackedVector3Array([Vector3(s * 0.38, -0.31, -0.38), Vector3(s * 0.37, -0.31, -0.34)])], shade(top, 0.8))
+		fin.call([PackedVector3Array([Vector3(0, 0.05, 1.10), Vector3(0, 0.045, 1.28)]), PackedVector3Array([Vector3(s * 0.17, 0.05, 1.18), Vector3(s * 0.14, 0.045, 1.33)]), PackedVector3Array([Vector3(s * 0.32, 0.045, 1.36), Vector3(s * 0.31, 0.045, 1.40)])], shade(top, 0.8))
+	b.part = Vector4.ZERO; return b
 
-func prism(a: Vector3, b: Vector3, ra: float, rb: float, col: Color, kind: float) -> void:
-	var d := b - a
-	var ax := d.cross(Vector3.UP)
-	if ax.length_squared() < 1e-8: ax = d.cross(Vector3.RIGHT)
-	ax = ax.normalized()
-	var ay := d.cross(ax).normalized()
-	var ra_ := [a + ax * ra, a + (-ax * 0.5 + ay * 0.866) * ra, a + (-ax * 0.5 - ay * 0.866) * ra]
-	var rb_ := [b + ax * rb, b + (-ax * 0.5 + ay * 0.866) * rb, b + (-ax * 0.5 - ay * 0.866) * rb]
-	for i in 3:
-		var j := (i + 1) % 3
-		fquad([ra_[i], ra_[j], rb_[j], rb_[i]], col, kind)
-
-func bone(a: Vector3, b: Vector3, ra: float, rb: float, col: Color, kind: float) -> void:
-	prism(a, b, ra, rb, col, kind)
-
-func wheel(c: Vector3, r: float, axle: Vector3, col: Color, slices := 8) -> void:
-	## A disc in the plane normal to the axle. Eight slices: a tyre reads, and it stays cheap.
-	var n := axle.normalized()
-	var u := n.cross(Vector3.UP)
-	if u.length_squared() < 1e-6: u = n.cross(Vector3.FORWARD)
-	u = u.normalized()
-	var v := n.cross(u).normalized()
-	var hub := vert(c, Color(0.55, 0.55, 0.52, 0.4), 2.0, Vector4.ZERO, n)
-	var rim: Array = []
-	for i in slices:
-		var a := float(i) / float(slices) * TAU
-		rim.append(vert(c + (u * cos(a) + v * sin(a)) * r, col, 5.0, Vector4.ZERO, n))
-	for i in slices:
-		tri(hub, rim[i], rim[(i + 1) % slices])
-
-func loft(rings: Array, cols: Array, kind: float) -> void:
-	var ids: Array = []
-	for ring in rings:
-		var row: Array = []
-		for j in ring.size():
-			var col: Color = cols[j] if cols.size() == ring.size() else cols[0]
-			row.append(vert(ring[j], col, kind))
-		ids.append(row)
-	for i in ids.size() - 1:
-		var n: int = ids[i].size()
-		for j in n:
-			var j2: int = (j + 1) % n
-			squad(ids[i][j], ids[i][j2], ids[i + 1][j2], ids[i + 1][j])
-
-func finish() -> Dictionary:
+# ---------------------------------------------------------------- people on boats and scooters: whole bodies with joints where they belong, seen from 20 m and more
+## j: hips, chest (base of the neck), head, then [knee, foot] and [elbow, hand] for left and right
+static func person(b: Shape, j: Dictionary, skin_: Color, shirt: Color, short_: Color, hair: Color, detail := 6) -> void:
+	var up: Vector3 = (j.chest - j.hips).normalized(); var right: Vector3 = j.get("right", Vector3.RIGHT); var back := right.cross(up); var rows := []
+	for s: Array in [[-0.09, 0.115, 0.085], [0.0, 0.165, 0.115], [0.16, 0.140, 0.095], [0.34, 0.175, 0.115], [0.47, 0.190, 0.095], [0.54, 0.095, 0.065], [0.60, 0.052, 0.055]]:
+		var l := PackedVector3Array(); var c: Vector3 = j.hips + (j.chest - j.hips) * (s[0] / 0.54)
+		for k in detail + 1: var t := TAU * k / (detail + 1); l.append(c + right * cos(t) * s[1] - back * sin(t) * s[2])
+		rows.append(l)
+	b.mat = DULL; b.skin(rows, true, func(_q: Vector3, _m: Vector3, i: int, _k: int) -> Color: return short_ if i < 2 else shirt if i < 6 else skin_)
+	var h: Vector3 = j.head; rows = []
+	for s: Array in [[-0.135, 0.045, 0.050, 0.0], [-0.10, 0.058, 0.068, -0.02], [-0.03, 0.074, 0.092, -0.012], [0.04, 0.080, 0.100, 0.0], [0.09, 0.064, 0.080, 0.006], [0.122, 0.012, 0.016, 0.008]]:
+		var l := PackedVector3Array()
+		for k in detail + 1: var t := TAU * k / (detail + 1) + PI * 0.5; l.append(h + up * s[0] + right * cos(t) * s[1] + back * (-sin(t) * s[2] + s[3]))
+		rows.append(l)
+	b.skin(rows, true, func(q: Vector3, _m: Vector3, i: int, _k: int) -> Color: return hair if i >= 4 or (q - h).dot(back) > 0.015 and i > 0 else skin_)
 	for s in 2:
-		for i in P[s].size():
-			if LK[s][i] == 0:
-				var acc: Vector3 = ACC[s][i]
-				N[s][i] = acc.normalized() if acc.length_squared() > 1e-12 else Vector3.UP
-	var d := {}
-	var name := ["solid", "soft"]
-	var tris := 0
-	for s in 2:
-		var k: String = name[s]
-		d[k + "_p"] = P[s]; d[k + "_n"] = N[s]; d[k + "_c"] = C[s]; d[k + "_uv"] = UV[s]
-		d[k + "_w"] = W[s]; d[k + "_h"] = H[s]; d[k + "_a"] = A[s]; d[k + "_i"] = IX[s]
-		tris += IX[s].size() / 3
-	d["tris"] = tris
-	return d
+		var e := 1.0 if s else -1.0; var hip: Vector3 = j.hips + right * e * 0.085 - up * 0.04; var knee: Vector3 = j.knee[s]; var foot: Vector3 = j.foot[s]; var mid := hip.lerp(knee, 0.62)
+		b.limb([[hip, 0.088], [mid, 0.082]], detail - 1, short_); b.limb([[hip.lerp(knee, 0.55), 0.062], [knee, 0.050], [knee.lerp(foot, 0.35), 0.052], [foot, 0.034]], detail - 1, skin_)
+		var toe := foot - back * 0.13 - up * 0.04; b.limb([[foot + back * 0.07 - up * 0.03, 0.030], [foot - up * 0.02, 0.044], [toe, 0.030]], detail - 2, grey(0.42) if s else grey(0.44))
+		var sh: Vector3 = j.chest + right * e * 0.170 - up * 0.075; var elbow: Vector3 = j.elbow[s]; var hand: Vector3 = j.hand[s]
+		b.limb([[sh, 0.052], [sh.lerp(elbow, 0.6), 0.050]], detail - 1, shirt); b.limb([[sh.lerp(elbow, 0.5), 0.040], [elbow, 0.034], [hand, 0.024], [hand + (hand - elbow).normalized() * 0.09, 0.026]], detail - 2, skin_)
 
-func build(kind: String) -> Dictionary:
-	_reset()
+static func _standing(at_: Vector3, reach: Vector3) -> Dictionary:             # at the wheel: feet, then hands forward
+	return {"hips": at_ + Vector3(0, 0.95, 0.02), "chest": at_ + Vector3(0, 1.45, -0.03), "head": at_ + Vector3(0, 1.66, -0.07), "knee": [at_ + Vector3(-0.12, 0.50, -0.05), at_ + Vector3(0.12, 0.50, -0.03)], "foot": [at_ + Vector3(-0.13, 0.08, 0.02), at_ + Vector3(0.14, 0.08, 0.06)], "elbow": [at_ + Vector3(-0.28, 1.13, -0.10), at_ + Vector3(0.28, 1.13, -0.10)], "hand": [at_ + reach + Vector3(-0.16, 0, 0), at_ + reach + Vector3(0.16, 0, 0)]}
+
+# ---------------------------------------------------------------- boats
+## Hull by stations from the stern to the stem: [z, half width at the rail, at the chine, height of rail, chine, keel]. Gives the outside, the rail and the inside down to `floor_`.
+static func _hull(b: Shape, st: Array, lip: float, floor_: float, colour: Variant, inside: Color) -> void:
+	var out := []; var cap := []; var ins := []
+	for s: Array in st:
+		var z: float = s[0]; var w: float = s[1]; var k: float = s[2]; var mid := lerpf(w, k, 0.5) + 0.02 * w
+		out.append(PackedVector3Array([Vector3(-w, s[3], z), Vector3(-mid, lerpf(s[3], s[4], 0.5), z), Vector3(-k, s[4], z), Vector3(0, s[5], z), Vector3(k, s[4], z), Vector3(mid, lerpf(s[3], s[4], 0.5), z), Vector3(w, s[3], z)]))
+		var i := maxf(w - lip, 0.0); cap.append([PackedVector3Array([Vector3(-w, s[3], z), Vector3(-i, s[3] + 0.02, z)]), PackedVector3Array([Vector3(i, s[3] + 0.02, z), Vector3(w, s[3], z)])])
+		var f := minf(floor_, s[3] - 0.05); ins.append(PackedVector3Array([Vector3(-i, s[3] + 0.02, z), Vector3(-i * 0.94, f, z), Vector3(i * 0.94, f, z), Vector3(i, s[3] + 0.02, z)]))
+	b.skin(out, false, colour, Callable(), true)
+	var white := grey(0.72); var was := b.mat; b.mat = PAINT
+	for side in 2: b.skin(cap.map(func(x: Array) -> PackedVector3Array: return x[side]), false, white, Callable(), true)
+	b.skin(ins, false, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(inside.r, inside.g, inside.b, 0.55 if q.y < float(st[0][3]) - 0.1 else 0.9), Callable(), false)
+	var a: Array = st[0]; b.mat = was; var i0 := b.p.size(); var z0: float = a[0]; var t := [Vector3(-a[1], a[3], z0), Vector3(a[1], a[3], z0), Vector3(a[2], a[4], z0), Vector3(0, a[5], z0), Vector3(-a[2], a[4], z0)]
+	for q: Vector3 in t: b.vert(q, Vector3.BACK, colour.call(q, Vector3.BACK, 0, 0) if colour is Callable else colour)
+	for k in 3: b.face(i0, i0 + k + 1, i0 + k + 2)
+
+static func _outboard(b: Shape, at_: Vector3, c: Color) -> void:
+	b.mat = PAINT; b.body([[at_.z - 0.22, at_.y + 0.42, 0.13, 0.12, 0.30], [at_.z - 0.10, at_.y + 0.44, 0.19, 0.22, 0.36], [at_.z + 0.22, at_.y + 0.44, 0.17, 0.18, 0.34], [at_.z + 0.36, at_.y + 0.42, 0.08, 0.08, 0.18]], 6, c); b.block(at_ + Vector3(0, -0.15, 0.02), Vector3(0.12, 0.75, 0.30), shade(c, 0.8))
+
+## Centre console, 8.6 m, planing: deep V, flared bow, console with screen, hard top on pipes, two outboards, two people
+static func speedboat() -> Shape:
+	var b := Shape.new(); b.mat = TINT
+	var st := [[4.0, 1.22, 1.12, 0.92, 0.18, -0.30], [2.0, 1.32, 1.16, 0.95, 0.20, -0.32], [0.0, 1.35, 1.12, 1.02, 0.26, -0.28], [-1.8, 1.28, 0.90, 1.14, 0.40, -0.16], [-3.0, 1.02, 0.55, 1.26, 0.62, 0.08], [-3.9, 0.55, 0.20, 1.36, 0.92, 0.50], [-4.4, 0.05, 0.02, 1.42, 1.25, 1.05]]
+	_hull(b, st, 0.16, 0.45, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(1, 1, 1) if q.y > 0.35 else Color(0.35, 0.35, 0.36), grey(0.62, 0.03))
+	b.mat = PAINT; var white := grey(0.70); b.block(Vector3(0, 1.0, -0.05), Vector3(0.95, 1.10, 1.0), white, Vector3(0.72, 0.86, 0.06)); b.block(Vector3(0, 0.75, -0.85), Vector3(0.80, 0.55, 0.55), grey(0.60), Vector3(0.9, 0.95, 0.02)); b.block(Vector3(0, 0.85, 1.55), Vector3(1.05, 0.85, 0.55), white); b.block(Vector3(0, 1.33, 1.50), Vector3(1.05, 0.12, 0.50), Color(0.55, 0.52, 0.46))
+	b.mat = GLASS; b.quad(Vector3(-0.42, 1.52, -0.36), Vector3(0.42, 1.52, -0.36), Vector3(0.36, 2.02, -0.10), Vector3(-0.36, 2.02, -0.10), Color(0.05, 0.06, 0.065))
+	b.mat = METAL
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 0.50, 0.45, -0.30), 0.028], [Vector3(s * 0.62, 2.50, 0.05), 0.028]], 4, grey(0.6)); b.limb([[Vector3(s * 0.50, 0.45, 0.95), 0.028], [Vector3(s * 0.62, 2.50, 0.95), 0.028]], 4, grey(0.6)); b.limb([[Vector3(s * 0.62, 2.62, 1.10), 0.014], [Vector3(s * 1.10, 4.3, 2.0), 0.008]], 3, grey(0.7))
+	b.mat = PAINT; var top := []
+	for z: float in [-0.75, -0.2, 0.7, 1.35]: var e := 0.0 if absf(z - 0.3) < 0.6 else -0.05; top.append(PackedVector3Array([Vector3(-0.88, 2.50 + e, z), Vector3(-0.5, 2.60 + e, z), Vector3(0.5, 2.60 + e, z), Vector3(0.88, 2.50 + e, z)]))
+	b.skin(top, false, white); b.quad(Vector3(-0.88, 2.44, -0.75), Vector3(0.88, 2.44, -0.75), Vector3(0.88, 2.44, 1.35), Vector3(-0.88, 2.44, 1.35), Color(0.45, 0.46, 0.46, 0.7))
+	for s: float in [1.0, -1.0]: _outboard(b, Vector3(s * 0.42, 0.62, 4.25), grey(0.62) if s > 0 else grey(0.60))
+	person(b, _standing(Vector3(-0.12, 0.45, 0.95), Vector3(0, 1.08, -0.42)), Color(0.36, 0.20, 0.13), Color(0.55, 0.57, 0.58), Color(0.05, 0.07, 0.12), Color(0.04, 0.03, 0.02), 5)
+	return b
+
+## Sloop, 11 m, reaching: both sails full, crew of one at the wheel
+static func sail() -> Shape:
+	var b := Shape.new(); b.mat = PAINT; var white := grey(0.72)
+	_hull(b, [[5.2, 1.25, 0.85, 1.05, 0.15, -0.05], [3.0, 1.68, 1.25, 1.03, 0.0, -0.35], [0.5, 1.80, 1.30, 1.08, -0.1, -0.5], [-2.0, 1.45, 0.85, 1.18, 0.0, -0.45], [-4.0, 0.72, 0.30, 1.32, 0.2, -0.25], [-5.5, 0.04, 0.02, 1.45, 0.8, 0.45]], 0.12, 0.95, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(0.04, 0.10, 0.22) if q.y < 0.18 else white, grey(0.55, 0.05))
+	b.block(Vector3(0, 1.30, -0.9), Vector3(1.9, 0.55, 4.2), white, Vector3(0.80, 0.72, 0.25)); b.mat = GLASS
+	for s: float in [1.0, -1.0]: b.quad(Vector3(s * 0.90, 1.24, -2.0), Vector3(s * 0.90, 1.24, 0.5), Vector3(s * 0.79, 1.45, 0.5), Vector3(s * 0.79, 1.45, -1.7), Color(0.03, 0.035, 0.04))
+	b.mat = METAL; b.limb([[Vector3(0, 1.4, -1.1), 0.085], [Vector3(0, 9.0, -0.95), 0.075], [Vector3(0, 15.3, -0.75), 0.045]], 5, grey(0.62)); b.limb([[Vector3(0, 2.35, -1.0), 0.07], [Vector3(0.95, 2.45, 3.5), 0.055]], 5, grey(0.62))
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 1.6, 1.1, -0.6), 0.012], [Vector3(s * 0.75, 8.6, -0.85), 0.012], [Vector3(0, 14.9, -0.76), 0.010]], 3, grey(0.5))
+	b.mat = CLOTH; var sheet := func(foot: Vector3, clew: Vector3, head: Vector3, belly: float, roach: float) -> Array:
+		var rows := []
+		for i in 7:
+			var t := i / 6.0; var luff := foot.lerp(head, t); var leech := clew.lerp(head, t) + (clew - foot).normalized() * sin(t * PI) * roach; var l := PackedVector3Array()
+			for k in 5: var u := k / 4.0; l.append(luff.lerp(leech, u) + Vector3(1, 0, 0.15) * sin(minf(u * 1.25, 1.0) * PI) * belly * (1.0 - t * 0.75) * leech.distance_to(luff) * 0.25)
+			rows.append(l)
+		return rows
+	var cloth := func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return Color(0.78, 0.77, 0.73, 1.0) if i % 2 else Color(0.74, 0.73, 0.69, 1.0)
+	b.skin(sheet.call(Vector3(0, 2.55, -0.92), Vector3(0.95, 2.6, 3.45), Vector3(0, 15.0, -0.72), 0.55, 0.65), false, cloth); b.skin(sheet.call(Vector3(0, 1.75, -5.3), Vector3(1.25, 2.2, -0.35), Vector3(0, 13.6, -0.9), 0.75, 0.05), false, cloth)
+	person(b, _standing(Vector3(-0.3, 0.95, 3.6), Vector3(0, 0.98, -0.40)), Color(0.42, 0.25, 0.17), Color(0.50, 0.08, 0.06), Color(0.35, 0.33, 0.28), Color(0.20, 0.13, 0.06), 5); return b
+
+## Motor yacht, 27 m: raked decks set back one over the other, dark bands of glass, open bridge with arch, tender crane left out
+static func yacht() -> Shape:
+	var b := Shape.new(); b.mat = PAINT; var white := grey(0.74)
+	_hull(b, [[13.2, 2.9, 2.6, 1.9, 0.2, -0.9], [8.0, 3.15, 2.8, 2.2, 0.2, -1.2], [1.0, 3.2, 2.7, 2.7, 0.2, -1.4], [-6.0, 2.8, 1.9, 3.2, 0.35, -1.1], [-10.0, 1.75, 0.8, 3.6, 0.8, -0.6], [-13.5, 0.06, 0.03, 3.95, 2.2, 1.4]], 0.25, 1.7, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(0.03, 0.035, 0.05) if q.y < 0.45 else white, grey(0.45, 0.08))
+	var deck := func(z0: float, z1: float, w: float, y: float, h_: float, rake: float, dark: float) -> void:       # walls lean in; the band of glass is a skin a hand's width outside them
+		b.mat = PAINT; var c := Vector3(0, y + h_ * 0.5, (z0 + z1) * 0.5); b.block(c, Vector3(w * 2.0, h_, z1 - z0), white, Vector3(1.0 - rake * 0.55 / (z1 - z0), 0.88, rake * 0.25)); b.mat = GLASS
+		var o := 0.03; var q := func(s: float, z: float, t: float) -> Vector3: var k := 1.0 - rake * 0.55 / (z1 - z0); return Vector3(s * (w * lerpf(1.0, 0.88, t) + o), y + h_ * t, c.z + (z - c.z) * lerpf(1.0, k, t) + rake * 0.25 * t)
+		for s: float in [1.0, -1.0]: b.quad(q.call(s, z0 + 0.4, 0.32), q.call(s, z1 - dark, 0.32), q.call(s, z1 - dark, 0.74), q.call(s, z0 + 0.4, 0.74), Color(0.02, 0.025, 0.03))
+		b.quad(q.call(-0.95, z0 - o, 0.32), q.call(0.95, z0 - o, 0.32), q.call(0.92, z0 - o, 0.80), q.call(-0.92, z0 - o, 0.80), Color(0.02, 0.025, 0.03)); b.mat = PAINT; b.block(Vector3(0, y + h_ + 0.07, c.z + 0.7), Vector3(w * 1.95, 0.14, z1 - z0 + 0.9), white)
+	deck.call(-6.4, 8.0, 2.65, 2.6, 2.3, 3.2, 1.2); deck.call(-2.6, 6.2, 2.25, 5.0, 2.1, 2.6, 0.9); b.block(Vector3(0, 7.45, 0.4), Vector3(3.7, 0.5, 5.2), white, Vector3(0.9, 0.95, 0.1)); b.mat = GLASS; b.quad(Vector3(-1.6, 7.7, -2.1), Vector3(1.6, 7.7, -2.1), Vector3(1.5, 8.2, -1.7), Vector3(-1.5, 8.2, -1.7), Color(0.03, 0.035, 0.04))
+	b.mat = PAINT
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 1.75, 7.2, 3.1), 0.22], [Vector3(s * 1.55, 9.0, 2.4), 0.16]], 5, white)
+	b.block(Vector3(0, 9.15, 2.5), Vector3(3.9, 0.18, 1.7), white); b.body([[2.2, 9.6, 0.05, 0.28, 0.3], [2.4, 9.6, 0.34, 0.34], [2.8, 9.6, 0.34, 0.34], [3.0, 9.6, 0.05, 0.28, 0.3]], 6, white); b.limb([[Vector3(0, 9.2, 2.2), 0.05], [Vector3(0, 11.6, 2.6), 0.02]], 3, grey(0.6)); b.block(Vector3(0, 1.62, 11.0), Vector3(5.2, 0.12, 4.2), Color(0.34, 0.22, 0.12))
+	b.mat = METAL
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 0.4, 4.75, -12.9), 0.03], [Vector3(s * 2.0, 4.25, -9.8), 0.03], [Vector3(s * 2.75, 3.9, -6.2), 0.03]], 3, grey(0.6))
+	return b
+
+## Water taxi, 14 m: two floats, long roof on posts, benches, open sides, passengers as rows of heads and shoulders
+static func taxi() -> Shape:
+	var b := Shape.new(); b.mat = PAINT; var yellow := Color(0.62, 0.36, 0.03); var white := grey(0.70)
+	b.body([[-7.2, 0.45, 0.04, 0.25, 0.1], [-6.2, 0.25, 0.42, 0.40, 0.45], [0.0, 0.2, 0.50, 0.45, 0.5], [6.6, 0.2, 0.50, 0.45, 0.5], [6.9, 0.2, 0.2, 0.3]], 6, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(0.05, 0.06, 0.08) if q.y < 0.2 else white)
+	var half := b.p.size(); var tris_ := b.ix.size()                         # the pair of floats: move the first one out, copy it over
+	for i in half: b.p[i] += Vector3(1.45, 0, 0)
+	for i in half: b.vert(Vector3(-b.p[i].x, b.p[i].y, b.p[i].z), Vector3(-b.n[i].x, b.n[i].y, b.n[i].z), b.c[i])
+	for i in range(0, tris_, 3): b.face(b.ix[i] + half, b.ix[i + 2] + half, b.ix[i + 1] + half)
+	b.block(Vector3(0, 0.78, 0), Vector3(4.1, 0.25, 13.6), yellow, Vector3(1, 1, 0), true); b.block(Vector3(0, 1.30, 0.3), Vector3(4.05, 0.80, 11.6), white); b.block(Vector3(0, 3.12, 0.4), Vector3(4.4, 0.16, 12.4), yellow, Vector3(0.98, 0.96, 0), true); b.block(Vector3(0, 3.24, 0.4), Vector3(4.1, 0.10, 12.0), white, Vector3(0.97, 0.94, 0))
+	b.mat = METAL
+	for z: float in [-5.2, -2.4, 0.4, 3.2, 6.0]:
+		for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 1.95, 1.6, z), 0.045], [Vector3(s * 1.95, 3.1, z), 0.045]], 4, white)
+	b.mat = GLASS; b.quad(Vector3(-1.9, 1.7, -5.45), Vector3(1.9, 1.7, -5.45), Vector3(1.85, 3.0, -5.0), Vector3(-1.85, 3.0, -5.0), Color(0.05, 0.06, 0.065)); b.mat = DULL
+	var shirts := [Color(0.5, 0.5, 0.5), Color(0.10, 0.16, 0.30), Color(0.45, 0.10, 0.08), Color(0.55, 0.48, 0.30), Color(0.12, 0.28, 0.24)]
+	for k in 11: var x: float = [-1.2, 1.25, -0.45, 0.6][k % 4]; var q := Vector3(x, 1.65, -3.6 + k * 0.86); b.body([[q.z - 0.13, q.y + 0.10, 0.12, 0.10, 0.3], [q.z + 0.13, q.y + 0.10, 0.20, 0.16, 0.3]], 5, shirts[(k * 3) % 5]); b.body([[q.z - 0.10, q.y + 0.46, 0.06, 0.08], [q.z + 0.10, q.y + 0.47, 0.08, 0.10]], 5, Color(0.30, 0.18, 0.12) if k % 3 else Color(0.06, 0.045, 0.035))
+	_outboard(b, Vector3(0.9, 0.55, 7.05), grey(0.05)); return b
+
+## Jet ski with rider, 3.2 m, nose up
+static func ski() -> Shape:
+	var b := Shape.new(); b.mat = TINT
+	b.body([[-1.70, 0.62, 0.05, 0.06], [-1.35, 0.48, 0.36, 0.18, 0.25], [-0.7, 0.36, 0.55, 0.24, 0.42], [0.4, 0.30, 0.60, 0.20, 0.45], [1.45, 0.28, 0.55, 0.16, 0.40], [1.55, 0.28, 0.35, 0.10, 0.25]], 8, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(1, 1, 1) if q.y > 0.22 else Color(0.10, 0.10, 0.11))
+	b.mat = PAINT; b.body([[-1.05, 0.52, 0.10, 0.08], [-0.75, 0.62, 0.26, 0.28, 0.2], [-0.42, 0.66, 0.24, 0.38, 0.2], [-0.25, 0.62, 0.17, 0.28, 0.2]], 6, grey(0.05)); b.mat = RUBBER; b.body([[-0.15, 0.58, 0.14, 0.18], [0.3, 0.60, 0.20, 0.22], [1.1, 0.56, 0.18, 0.22], [1.3, 0.50, 0.10, 0.10]], 6, grey(0.035)); b.limb([[Vector3(-0.42, 1.06, -0.36), 0.022], [Vector3(0, 1.02, -0.44), 0.03], [Vector3(0.42, 1.06, -0.36), 0.022]], 4, grey(0.03))
+	person(b, {"hips": Vector3(0, 0.92, 0.38), "chest": Vector3(0, 1.40, 0.12), "head": Vector3(0, 1.62, 0.02), "knee": [Vector3(-0.34, 0.82, -0.02), Vector3(0.34, 0.82, -0.02)], "foot": [Vector3(-0.40, 0.42, 0.22), Vector3(0.40, 0.42, 0.22)], "elbow": [Vector3(-0.36, 1.10, -0.02), Vector3(0.36, 1.10, -0.02)], "hand": [Vector3(-0.38, 1.08, -0.32), Vector3(0.38, 1.08, -0.32)]}, Color(0.33, 0.18, 0.12), Color(0.50, 0.12, 0.03), Color(0.03, 0.04, 0.06), Color(0.03, 0.022, 0.02), 6); return b
+
+## Cruise ship, 316 m, 62 m high, moored: sheer white bow, balconies in the shader, boats slung under them, bridge wings, funnel, pools and slides on top
+static func cruise() -> Shape:
+	var b := Shape.new(); b.mat = PAINT; var white := grey(0.70); var blue := Color(0.018, 0.045, 0.12)
+	var tone := func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(0.18, 0.03, 0.025) if q.y < 0.6 else blue if q.y < 5.0 else white
+	var st := []
+	for s: Array in [[156.0, 15.0], [150.0, 19.0], [80.0, 20.0], [-70.0, 20.0], [-105.0, 17.5], [-130.0, 11.0], [-146.0, 4.8], [-157.0, 0.3]]:
+		var rows := PackedVector3Array(); var bow := smoothstep(-90.0, -157.0, s[0])
+		for side: float in [-1.0, 1.0]:
+			var l := [Vector3(side * s[1], 19.0 + bow * 5.0, s[0] - bow * 4.0), Vector3(side * s[1] * lerpf(1.0, 0.80, bow), 11.0, s[0] + bow * 1.0), Vector3(side * s[1] * lerpf(1.0, 0.62, bow), 5.0, s[0] + bow * 5.0), Vector3(side * s[1] * lerpf(1.0, 0.45, bow), 0.5, s[0] + bow * 9.0), Vector3(side * s[1] * lerpf(1.0, 0.4, bow), -1.0, s[0] + bow * 9.0)]
+			if side > 0.0: l.reverse()
+			for q: Vector3 in l: rows.append(q)
+		st.append(rows)
+	b.skin(st, false, tone, Callable(), true); b.quad(Vector3(-15, 19, 156), Vector3(15, 19, 156), Vector3(15, 0, 156), Vector3(-15, 0, 156), white)
+	b.quad(Vector3(-19, 19, 150), Vector3(19, 19, 150), Vector3(17, 21, -108), Vector3(-17, 21, -108), Color(0.25, 0.30, 0.27)); b.quad(Vector3(-17, 21, -108), Vector3(17, 21, -108), Vector3(1, 24, -156), Vector3(-1, 24, -156), Color(0.22, 0.34, 0.30))
+	var wall := func(z0: float, z1: float, w: float, y0: float, y1: float, m: int) -> void:            # both long sides, on the grid of the cabins
+		b.mat = m; b.row = y0
+		for s: float in [1.0, -1.0]: b.quad(Vector3(s * w, y0, z0), Vector3(s * w, y0, z1), Vector3(s * w, y1, z1), Vector3(s * w, y1, z0), white)
+	wall.call(-92.0, 146.0, 20.3, 24.7, 24.7 + 2.85 * 8.0, SHIP); wall.call(-98.0, 148.0, 18.4, 19.0, 24.7, PAINT)                                  # the recessed promenade below the cabins
+	b.mat = PAINT
+	for r: Array in [[24.7, 28.0, -98.0, -92.0], [28.0, 36.1, -96.0, -90.0], [36.1, 47.5, -93.5, -87.0]]: b.quad(Vector3(-20.3, r[0], r[2]), Vector3(20.3, r[0], r[2]), Vector3(20.3, r[1], r[3]), Vector3(-20.3, r[1], r[3]), white); b.quad(Vector3(-20.3, r[1], r[3]), Vector3(20.3, r[1], r[3]), Vector3(20.3, r[1], r[3] + 9.0), Vector3(-20.3, r[1], r[3] + 9.0), Color(0.3, 0.3, 0.28))
+	b.quad(Vector3(-20.3, 24.7, 146), Vector3(20.3, 24.7, 146), Vector3(20.3, 47.5, 146), Vector3(-20.3, 47.5, 146), white); b.block(Vector3(0, 48.0, 28.0), Vector3(41.6, 1.0, 238.0), white, Vector3(1, 1, 0), true)
+	b.mat = GLASS                                                                                       # bridge and lounge fronts
+	for r: Array in [[33.2, 35.2, -97.5, 22.6], [44.0, 46.6, -91.5, 17.0], [29.5, 31.2, -98.5, 15.0]]: b.quad(Vector3(-r[3], r[0], r[2]), Vector3(r[3], r[0], r[2]), Vector3(r[3], r[1], r[2] - 0.9), Vector3(-r[3], r[1], r[2] - 0.9), Color(0.018, 0.022, 0.026))
+	b.mat = PAINT; b.block(Vector3(0, 35.6, -96.0), Vector3(46.0, 0.8, 4.5), white, Vector3(1, 1, 0), true); b.block(Vector3(0, 32.4, -95.5), Vector3(45.6, 1.4, 4.0), white, Vector3(1, 1, 0), true)
+	for r: Array in [[-66.0, 34.0, 17.0, 6.0], [-20.0, 46.0, 15.0, 3.2], [40.0, 50.0, 16.0, 4.0], [112.0, 46.0, 17.5, 6.5]]: b.mat = PAINT; b.block(Vector3(0, 48.5 + r[3] * 0.5, r[0]), Vector3(r[2] * 2.0, r[3], r[1]), white, Vector3(0.94, 0.95, 0)); b.mat = GLASS; b.quad(Vector3(r[2] + 0.1, 49.2, r[0] - r[1] * 0.45), Vector3(r[2] + 0.1, 49.2, r[0] + r[1] * 0.45), Vector3(r[2] * 0.96 + 0.1, 47.8 + r[3], r[0] + r[1] * 0.44), Vector3(r[2] * 0.96 + 0.1, 47.8 + r[3], r[0] - r[1] * 0.44), Color(0.02, 0.03, 0.035)); b.quad(Vector3(-r[2] - 0.1, 49.2, r[0] - r[1] * 0.45), Vector3(-r[2] - 0.1, 49.2, r[0] + r[1] * 0.45), Vector3(-r[2] * 0.96 - 0.1, 47.8 + r[3], r[0] + r[1] * 0.44), Vector3(-r[2] * 0.96 - 0.1, 47.8 + r[3], r[0] - r[1] * 0.44), Color(0.02, 0.03, 0.035))
+	b.mat = PAINT; var stack := []                                                                      # funnel: swept back, two tones, black pipes
+	for s: Array in [[54.0, 9.0, 5.2, 78.0], [62.0, 8.2, 4.6, 81.0], [68.5, 7.0, 4.0, 84.0], [70.0, 6.6, 3.8, 84.8]]: var l := PackedVector3Array(); for k in 10: var t := TAU * k / 10; l.append(Vector3(cos(t) * s[2], s[0], s[3] + sin(t) * s[1])); stack.append(l)
+	b.skin(stack, true, func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return blue if i < 3 else grey(0.03), Callable(), true)
+	for k in 3: b.limb([[Vector3(-1.8 + k * 1.8, 68.0, 85.0), 0.6], [Vector3(-1.8 + k * 1.8, 72.5, 87.0), 0.55]], 5, grey(0.04))
+	b.limb([[Vector3(0, 54, -60), 1.2], [Vector3(0, 66, -56), 0.4]], 5, white); b.body([[-54.0, 57.5, 0.4, 2.0], [-52.5, 57.5, 2.2, 2.4], [-49.5, 57.5, 2.2, 2.4], [-48.0, 57.5, 0.4, 2.0]], 7, white)
+	var slide := []; for k in 15: var t := k / 14.0; slide.append([Vector3(cos(t * 15.0) * (7.0 + t * 3.0), 64.0 - t * 13.0, 18.0 + sin(t * 15.0) * 7.0 + t * 8.0), 0.85])
+	b.limb(slide, 4, Color(0.55, 0.22, 0.02))
+	for k in 9:                                                                                         # lifeboats in a row under the balconies, on the starboard side: the other one is never seen from the causeway
+		var z := -72.0 + k * 21.0 + (4.0 if k > 4 else 0.0); b.body([[z - 6.2, 21.6, 0.3, 0.8, 0.4], [z - 4.8, 21.7, 1.7, 1.5, 1.6], [z + 4.8, 21.7, 1.7, 1.5, 1.6], [z + 6.2, 21.6, 0.3, 0.8, 0.4]], 6, func(q: Vector3, _m: Vector3, _i: int, _j: int) -> Color: return Color(0.62, 0.16, 0.02) if q.y > 21.7 else white)
+		for i in 24: b.p[b.p.size() - 1 - i].x += 19.6
+	return b
+
+# ---------------------------------------------------------------- aircraft
+static func _plate(b: Shape, root: Array, tip: Array, thick: float, c: Variant) -> void:          # a wing or fin: [leading point, trailing point] at both ends, with a true section
+	var rows := []
+	for e: Array in [root, tip]:
+		var f: Vector3 = e[0]; var r: Vector3 = e[1]; var up: Vector3 = ((tip[0] - root[0]) as Vector3).cross(r - f).normalized(); var t := thick * f.distance_to(r); var l := PackedVector3Array(); l.append(f); l.append(f.lerp(r, 0.3) + up * t); l.append(r); l.append(f.lerp(r, 0.3) - up * t); rows.append(l)
+	b.skin(rows, true, c)
+
+## Two-engined airliner, 38 m, wheels and flaps down, landing lamps lit
+static func airliner() -> Shape:
+	var b := Shape.new(); b.mat = CABIN; b.row = 0.35; var white := grey(0.72); var teal := Color(0.015, 0.16, 0.20)
+	b.body([[-19.0, -0.55, 0.05, 0.05], [-18.3, -0.42, 0.75, 0.70, 0.65], [-16.6, -0.12, 1.55, 1.55, 1.45], [-14.0, 0.0, 1.95, 2.0, 1.95], [10.0, 0.0, 1.95, 2.0, 1.95], [15.0, 0.75, 1.15, 1.35, 1.25], [19.4, 1.35, 0.25, 0.35]], 12, func(q: Vector3, m: Vector3, _i: int, _j: int) -> Color: return teal if q.z > 11.5 and q.y > -0.4 else shade(white, 0.75) if m.y < -0.6 else white)
+	b.mat = GLASS; b.quad(Vector3(-0.95, 0.62, -17.15), Vector3(0.95, 0.62, -17.15), Vector3(0.95, 1.12, -16.45), Vector3(-0.95, 1.12, -16.45), Color(0.02, 0.022, 0.025)); b.mat = PAINT; var g := Color(0.42, 0.43, 0.44)
+	for s: float in [1.0, -1.0]:
+		_plate(b, [Vector3(s * 1.6, -0.9, -4.6), Vector3(s * 1.6, -1.0, 3.2)], [Vector3(s * 6.0, -0.45, -1.4), Vector3(s * 6.0, -0.6, 3.4)], 0.06, g); _plate(b, [Vector3(s * 6.0, -0.45, -1.4), Vector3(s * 6.0, -0.6, 3.4)], [Vector3(s * 17.0, 0.75, 4.8), Vector3(s * 17.0, 0.72, 6.3)], 0.05, g); _plate(b, [Vector3(s * 17.0, 0.75, 4.8), Vector3(s * 17.0, 0.72, 6.3)], [Vector3(s * 17.8, 2.9, 6.6), Vector3(s * 17.8, 2.9, 7.3)], 0.05, teal)
+		b.quad(Vector3(s * 2.0, -1.05, 3.1), Vector3(s * 12.0, 0.15, 4.95), Vector3(s * 12.0, -0.30, 5.8), Vector3(s * 2.0, -1.75, 4.3), shade(g, 0.8)); b.quad(Vector3(s * 2.0, -1.0, -4.9), Vector3(s * 15.5, 0.58, 3.7), Vector3(s * 15.5, 0.38, 3.3), Vector3(s * 2.0, -1.35, -5.3), shade(g, 0.9))
+		b.body([[-4.9, -2.05, 0.95, 0.98], [-4.6, -2.05, 1.12, 1.12], [-2.6, -2.05, 1.15, 1.15], [-0.6, -2.0, 0.75, 0.75], [0.2, -1.95, 0.3, 0.3]], 9, func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return grey(0.55) if i == 0 else teal if i < 3 else grey(0.25))
+		for i in range(b.p.size() - 45, b.p.size()): b.p[i].x += s * 5.75
+		var hub := b.p.size(); b.vert(Vector3(s * 5.75, -2.05, -4.6), Vector3.FORWARD, grey(0.02)); for k in 9: b.vert(Vector3(s * 5.75 + cos(TAU * (k + 0.5) / 9) * 0.95, -2.05 + sin(TAU * (k + 0.5) / 9) * 0.98, -4.88), Vector3.FORWARD, grey(0.04))
+		for k in 9: b.face(hub, hub + 1 + k, hub + 1 + (k + 1) % 9)
+		_plate(b, [Vector3(s * 0.7, 1.35, 15.2), Vector3(s * 0.7, 1.35, 18.6)], [Vector3(s * 6.2, 1.9, 18.0), Vector3(s * 6.2, 1.9, 19.4)], 0.05, g); b.limb([[Vector3(s * 3.0, -1.2, 1.4), 0.14], [Vector3(s * 3.0, -3.6, 1.6), 0.12]], 4, grey(0.4))
+		b.mat = RUBBER; b.body([[1.0, -3.7, 0.42, 0.1], [1.25, -3.7, 0.42, 0.5], [1.95, -3.7, 0.42, 0.5], [2.2, -3.7, 0.42, 0.1]], 6, grey(0.03)); for i in range(b.p.size() - 24, b.p.size()): b.p[i].x += s * 3.0
+		b.mat = PAINT
+	b.limb([[Vector3(0, -1.6, -13.4), 0.1], [Vector3(0, -3.5, -13.5), 0.1]], 4, grey(0.4)); b.mat = RUBBER; b.body([[-13.9, -3.55, 0.25, 0.1], [-13.7, -3.55, 0.25, 0.36], [-13.3, -3.55, 0.25, 0.36], [-13.1, -3.55, 0.25, 0.1]], 6, grey(0.03)); b.mat = PAINT
+	_plate(b, [Vector3(0, 1.6, 12.0), Vector3(0, 1.6, 18.2)], [Vector3(0, 8.0, 17.4), Vector3(0, 8.0, 19.8)], 0.045, teal); return b
+
+## The letters of a towed banner, as strokes of ripstop between two rods: [x0, y0, x1, y1] in a box 0.6 wide and 1 high
+const GLYPH := {"H": [[0, 0, 0, 1], [.5, 0, .5, 1], [0, .5, .5, .5]], "A": [[0, 0, .25, 1], [.5, 0, .25, 1], [.1, .35, .4, .35]], "P": [[0, 0, 0, 1], [0, 1, .45, 1], [.45, 1, .45, .5], [0, .5, .45, .5]], "Y": [[.25, 0, .25, .5], [.25, .5, 0, 1], [.25, .5, .5, 1]], "O": [[0, 0, 0, 1], [.5, 0, .5, 1], [0, 1, .5, 1], [0, 0, .5, 0]], "U": [[0, 0, 0, 1], [.5, 0, .5, 1], [0, 0, .5, 0]], "R": [[0, 0, 0, 1], [0, 1, .45, 1], [.45, 1, .45, .5], [0, .5, .45, .5], [.2, .5, .5, 0]], "4": [[.4, 0, .4, 1], [.4, 1, 0, .35], [0, .35, .5, .35]], "T": [[.25, 0, .25, 1], [0, 1, .5, 1]], "7": [[0, 1, .5, 1], [.5, 1, .15, 0]]}
+## High-winged tail-dragger, 10.7 m across, with its rope and the banner
+static func banner() -> Shape:
+	var b := Shape.new(); b.mat = PAINT; var y := Color(0.66, 0.36, 0.015)
+	b.body([[-2.75, 0.0, 0.18, 0.2], [-2.5, 0.0, 0.38, 0.40], [-1.5, 0.05, 0.42, 0.50, 0.55], [-1.0, 0.15, 0.40, 0.62, 0.65], [0.7, 0.15, 0.38, 0.60, 0.62], [2.0, 0.1, 0.24, 0.36], [4.1, 0.15, 0.05, 0.16]], 8, func(q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return grey(0.03) if (i == 3 or i == 4) and q.y > 0.35 else y)
+	for s: float in [1.0, -1.0]:
+		_plate(b, [Vector3(0, 0.82, -1.15), Vector3(0, 0.82, 0.45)], [Vector3(s * 5.35, 0.98, -1.10), Vector3(s * 5.35, 0.98, 0.42)], 0.055, y); _plate(b, [Vector3(0, 0.15, 3.1), Vector3(0, 0.15, 4.0)], [Vector3(s * 1.45, 0.15, 3.4), Vector3(s * 1.4, 0.15, 4.1)], 0.03, y); b.mat = METAL; b.limb([[Vector3(s * 0.38, -0.35, -0.7), 0.035], [Vector3(s * 2.6, 0.85, -0.6), 0.03]], 3, grey(0.3)); b.limb([[Vector3(s * 0.35, -0.4, -1.0), 0.05], [Vector3(s * 0.95, -1.15, -1.1), 0.04]], 4, y); b.mat = RUBBER; b.body([[-1.42, -1.18, 0.09, 0.05], [-1.28, -1.18, 0.09, 0.24], [-0.92, -1.18, 0.09, 0.24], [-0.78, -1.18, 0.09, 0.05]], 6, grey(0.03)); for i in range(b.p.size() - 24, b.p.size()): b.p[i].x += s * 1.0
+		b.mat = PAINT
+	_plate(b, [Vector3(0, 0.25, 3.0), Vector3(0, 0.25, 4.1)], [Vector3(0, 1.35, 3.75), Vector3(0, 1.35, 4.4)], 0.03, y); b.mat = CLOTH
+	var x := 58.0; var red := Color(0.45, 0.012, 0.015); var high := 2.1; b.hinge = Vector3(1, 0.12, 0)
+	for ch: String in "HAPPY HOUR 4 TO 7":
+		if ch == " ": x += 1.5; continue
+		for s: Array in GLYPH[ch]:
+			var p0 := Vector2(x + s[0] * 1.9, s[1] * high - 1.2); var p1 := Vector2(x + s[2] * 1.9, s[3] * high - 1.2); var d := (p1 - p0).normalized(); var o := d.orthogonal() * 0.17; p0 -= d * 0.17; p1 += d * 0.17; var i := b.p.size()
+			for q: Vector2 in [p0 - o, p1 - o, p1 + o, p0 + o]: b.part = Vector4(5, q.x * 0.22, 0.9, 0.0); b.vert(Vector3(0, q.y - 1.5, q.x), Vector3.RIGHT, red)
+			b.face(i, i + 1, i + 2); b.face(i, i + 2, i + 3)
+		x += 1.62
+	b.mat = DULL; for h_: float in [-2.75, -0.55]:
+		for k in 3: var z0 := 57.4 + k * (x - 57.0) / 3.0; var z1 := z0 + (x - 57.0) / 3.0; var i := b.p.size(); for q: Vector2 in [Vector2(z0, h_ - 0.02), Vector2(z1, h_ - 0.02), Vector2(z1, h_ + 0.02), Vector2(z0, h_ + 0.02)]: b.part = Vector4(5, q.x * 0.22, 0.9, 0.0); b.vert(Vector3(0, q.y, q.x), Vector3.RIGHT, grey(0.05))
+	for i in range(b.p.size() - 24, b.p.size(), 4): b.face(i, i + 1, i + 2); b.face(i, i + 2, i + 3)
+	b.part = Vector4.ZERO; b.hinge = Vector3.ZERO; b.limb([[Vector3(0, 0.0, 4.2), 0.02], [Vector3(0, -2.2, 30.0), 0.02], [Vector3(0, -1.65, 57.4), 0.02]], 3, grey(0.2)); return b
+
+## Light helicopter, 11 m: glazed nose, tail boom, skids; the disc of the rotor is in the soft mesh, two blades here
+static func heli() -> Shape:
+	var b := Shape.new(); b.mat = TINT
+	b.body([[-2.35, -0.15, 0.10, 0.12], [-2.1, -0.1, 0.50, 0.45, 0.42], [-1.35, 0.0, 0.78, 0.82, 0.70], [-0.3, 0.05, 0.85, 0.92, 0.80], [0.9, 0.15, 0.78, 0.88, 0.75], [1.8, 0.45, 0.40, 0.50, 0.42], [2.6, 0.62, 0.19, 0.22], [6.6, 0.85, 0.10, 0.12]], 10, func(q: Vector3, m: Vector3, i: int, _j: int) -> Color: return Color(0.03, 0.035, 0.04) if i in [1, 2, 3] and q.y > -0.25 and (absf(m.x) > 0.35 or m.z < -0.2) else Color(1, 1, 1))
+	b.mat = PAINT; _plate(b, [Vector3(0, 0.55, 6.0), Vector3(0, 0.55, 7.0)], [Vector3(0, 2.0, 6.9), Vector3(0, 2.0, 7.6)], 0.05, grey(0.6)); _plate(b, [Vector3(0, 0.8, 6.1), Vector3(0, 0.8, 6.9)], [Vector3(0, -0.2, 6.7), Vector3(0, -0.2, 7.2)], 0.05, grey(0.6)); _plate(b, [Vector3(-1.0, 0.85, 5.0), Vector3(-1.0, 0.85, 5.5)], [Vector3(1.0, 0.85, 5.0), Vector3(1.0, 0.85, 5.5)], 0.04, grey(0.6)); b.block(Vector3(0, 1.15, 0.6), Vector3(0.7, 0.55, 1.7), grey(0.55), Vector3(0.6, 0.6, 0.1))
+	b.mat = METAL; b.limb([[Vector3(0, 1.1, 0.1), 0.08], [Vector3(0, 1.85, 0.1), 0.07]], 5, grey(0.2))
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 0.95, -1.25, -2.2), 0.04], [Vector3(s * 0.95, -1.42, -1.8), 0.045], [Vector3(s * 0.95, -1.42, 1.5), 0.045]], 4, grey(0.12)); b.limb([[Vector3(s * 0.5, -0.6, -0.9), 0.04], [Vector3(s * 0.95, -1.4, -0.9), 0.04]], 3, grey(0.12)); b.limb([[Vector3(s * 0.5, -0.6, 0.8), 0.04], [Vector3(s * 0.95, -1.4, 0.8), 0.04]], 3, grey(0.12))
+	return b
+
+## Delta kite, 2.4 m, two tails that wave
+static func kite() -> Shape:
+	var b := Shape.new(); b.mat = CLOTH; var c := [Color(0.62, 0.04, 0.03), Color(0.70, 0.42, 0.02), Color(0.03, 0.12, 0.42)]
+	for s: float in [1.0, -1.0]:
+		var rows := [PackedVector3Array([Vector3(0, 0.75, 0), Vector3(0, 0.1, 0), Vector3(0, -0.55, 0)]), PackedVector3Array([Vector3(s * 0.6, 0.32, 0.18), Vector3(s * 0.55, -0.1, 0.20), Vector3(s * 0.5, -0.42, 0.14)]), PackedVector3Array([Vector3(s * 1.2, -0.28, 0.26), Vector3(s * 1.12, -0.36, 0.26), Vector3(s * 1.0, -0.40, 0.24)])]
+		b.skin(rows, false, func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return c[i])
+	b.hinge = Vector3(0.35, 0.1, 0.5)
+	for s: float in [1.0, -1.0]:
+		var rows := []; for k in 9: var y := -0.4 - k * 0.42; rows.append(PackedVector3Array([Vector3(s * 0.32 - 0.05, y, 0.1), Vector3(s * 0.32 + 0.05, y, 0.1)]))
+		b.skin(rows, false, func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return c[i % 3], func(i: int, _j: int, q: Vector3) -> void: b.part = Vector4(5, q.y * -2.4 + s, i / 8.0, 0.0))
+	b.part = Vector4.ZERO; b.hinge = Vector3.ZERO; return b
+
+# ---------------------------------------------------------------- street
+## Kick scooter of a hire firm (none named), rider with backpack or without
+static func scooter(which: int) -> Shape:
+	var b := Shape.new(); b.mat = RUBBER; var body_: Color = [Color(0.06, 0.30, 0.22), Color(0.58, 0.24, 0.015)][which % 2]
+	for z: float in [-0.52, 0.52]:                                       # wheels as true rounds: rim, then hub
+		var rows := []
+		for r: Array in [[0.03, 0.04], [0.13, 0.024], [0.13, -0.024], [0.03, -0.04]]: var l := PackedVector3Array(); for k in 10: var t := TAU * k / 10; l.append(Vector3(r[1], 0.13 + cos(t) * r[0], z + sin(t) * r[0])); rows.append(l)
+		b.skin(rows, true, func(_q: Vector3, _m: Vector3, i: int, _j: int) -> Color: return grey(0.025) if i in [1, 2] else grey(0.25))
+	b.mat = PAINT; b.block(Vector3(0, 0.17, 0.05), Vector3(0.17, 0.07, 0.78), grey(0.04), Vector3(1, 0.9, 0), true); b.limb([[Vector3(0, 0.20, -0.33), 0.045], [Vector3(0, 0.36, -0.46), 0.045], [Vector3(0, 1.10, -0.36), 0.030]], 6, body_); b.block(Vector3(0, 0.26, 0.52), Vector3(0.10, 0.04, 0.26), body_); b.mat = RUBBER; b.limb([[Vector3(-0.27, 1.12, -0.33), 0.018], [Vector3(0, 1.12, -0.37), 0.022], [Vector3(0.27, 1.12, -0.33), 0.018]], 5, grey(0.03))
+	b.mat = LAMP; b.block(Vector3(0, 0.98, -0.42), Vector3(0.05, 0.05, 0.03), Color(1.0, 0.93, 0.8)); b.block(Vector3(0, 0.30, 0.66), Vector3(0.05, 0.03, 0.02), Color(0.5, 0.01, 0.005))
+	var skin_: Color = [Color(0.42, 0.25, 0.17), Color(0.16, 0.085, 0.055)][which % 2]; var shirt: Color = [Color(0.62, 0.61, 0.58), Color(0.07, 0.15, 0.28)][which % 2]
+	person(b, {"hips": Vector3(0, 1.12, 0.16), "chest": Vector3(0, 1.63, 0.06), "head": Vector3(0, 1.85, 0.02), "knee": [Vector3(-0.09, 0.70, -0.02), Vector3(0.10, 0.70, 0.18)], "foot": [Vector3(-0.04, 0.28, -0.12), Vector3(0.05, 0.28, 0.26)], "elbow": [Vector3(-0.33, 1.32, 0.0), Vector3(0.33, 1.32, 0.0)], "hand": [Vector3(-0.24, 1.15, -0.27), Vector3(0.24, 1.15, -0.27)]}, skin_, shirt, [Color(0.10, 0.12, 0.17), Color(0.40, 0.36, 0.28)][which % 2], [Color(0.10, 0.06, 0.03), Color(0.02, 0.015, 0.012)][which % 2], 8)
+	if which % 2 == 0: b.mat = DULL; b.body([[0.13, 1.42, 0.11, 0.19, 0.17], [0.20, 1.42, 0.15, 0.22, 0.20], [0.30, 1.40, 0.13, 0.18, 0.18], [0.34, 1.39, 0.05, 0.08]], 6, Color(0.05, 0.05, 0.055))
+	return b
+
+## A man at the open window of a stopped car: dark uniform, cap, belt
+static func officer() -> Shape:
+	var b := Shape.new(); var navy := Color(0.018, 0.022, 0.035); person(b, {"hips": Vector3(0, 0.98, 0), "chest": Vector3(0, 1.50, -0.03), "head": Vector3(0, 1.71, -0.09), "knee": [Vector3(-0.11, 0.52, -0.02), Vector3(0.12, 0.52, 0.03)], "foot": [Vector3(-0.13, 0.08, 0.02), Vector3(0.15, 0.08, 0.07)], "elbow": [Vector3(-0.27, 1.17, 0.04), Vector3(0.25, 1.17, -0.06)], "hand": [Vector3(-0.20, 0.99, -0.16), Vector3(0.12, 1.20, -0.28)]}, Color(0.36, 0.21, 0.14), navy, navy, Color(0.05, 0.035, 0.02), 7)
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 0.12, 0.62, 0.01), 0.070], [Vector3(s * 0.14, 0.10, 0.05), 0.062]], 6, navy)
+	b.block(Vector3(0, 0.99, 0), Vector3(0.36, 0.06, 0.26), grey(0.012)); b.block(Vector3(0.19, 0.93, 0.02), Vector3(0.05, 0.16, 0.12), grey(0.015)); b.limb([[Vector3(0, 1.77, -0.08), 0.095], [Vector3(0, 1.84, -0.08), 0.112], [Vector3(0, 1.855, -0.08), 0.02]], 8, navy); return b
+
+## Guitar player on the beach side of Ocean Drive: hat, guitar, amplifier, open case
+static func busker() -> Shape:
+	var b := Shape.new(); var wood := Color(0.36, 0.15, 0.04); person(b, {"hips": Vector3(0, 0.96, 0), "chest": Vector3(0, 1.47, 0.0), "head": Vector3(0.02, 1.67, -0.07), "knee": [Vector3(-0.13, 0.50, -0.05), Vector3(0.12, 0.50, 0.02)], "foot": [Vector3(-0.17, 0.08, -0.03), Vector3(0.15, 0.08, 0.08)], "elbow": [Vector3(-0.32, 1.18, -0.10), Vector3(0.30, 1.16, 0.0)], "hand": [Vector3(-0.42, 1.24, -0.27), Vector3(0.10, 1.10, -0.25)]}, Color(0.20, 0.105, 0.065), Color(0.50, 0.46, 0.36), Color(0.05, 0.055, 0.075), Color(0.02, 0.015, 0.012), 8)
+	b.mat = PAINT; var front := []; for z: float in [-0.265, -0.175]:
+		var l := PackedVector3Array(); for k in 12: var t := TAU * k / 12; var r := 0.175 + 0.035 * cos(2.0 * t) - 0.02 * cos(t); l.append(Vector3(0.12 + cos(t) * r * 1.15, 1.07 + sin(t) * r * 0.85 - cos(t) * 0.05, z)); front.append(l)
+	b.skin(front, true, shade(wood, 0.6)); var c := b.p.size(); b.vert(Vector3(0.12, 1.07, -0.268), Vector3.FORWARD, wood); for k in 12: b.vert(front[0][k], Vector3.FORWARD, wood)
+	for k in 12: b.face(c, c + 1 + (k + 1) % 12, c + 1 + k)
+	b.limb([[Vector3(0.0, 1.09, -0.25), 0.028], [Vector3(-0.52, 1.28, -0.25), 0.024], [Vector3(-0.62, 1.32, -0.25), 0.036]], 4, grey(0.03)); b.mat = DULL; b.limb([[Vector3(0.02, 1.735, -0.05), 0.185], [Vector3(0.02, 1.745, -0.05), 0.095], [Vector3(0.02, 1.83, -0.05), 0.085], [Vector3(0.02, 1.84, -0.05), 0.01]], 9, Color(0.42, 0.34, 0.20))
+	for s: float in [1.0, -1.0]: b.limb([[Vector3(s * 0.12, 0.60, 0.0), 0.075], [Vector3(s * 0.16, 0.10, 0.02), 0.062]], 6, Color(0.05, 0.055, 0.075))
+	b.block(Vector3(0.75, 0.22, 0.35), Vector3(0.42, 0.44, 0.26), grey(0.02)); b.block(Vector3(-0.35, 0.05, -0.95), Vector3(0.42, 0.10, 1.05), grey(0.025)); b.quad(Vector3(-0.54, 0.105, -1.45), Vector3(-0.16, 0.105, -1.45), Vector3(-0.16, 0.105, -0.45), Vector3(-0.54, 0.105, -0.45), Color(0.20, 0.02, 0.03)); return b
+
+## What the wind rolls over the road: 0 leaflet of a palm, 1 dry frond, 2 paper, 3 sea grape leaf
+static func litter(which: int) -> Shape:
+	var b := Shape.new(); b.mat = CLOTH
+	if which == 1:
+		b.limb([[Vector3(0, 0, 0.55), 0.016], [Vector3(0, 0.05, 0), 0.011], [Vector3(0, 0, -0.55), 0.005]], 3, Color(0.22, 0.14, 0.06))
+		for k in 7:
+			for s: float in [1.0, -1.0]: var z := 0.35 - k * 0.13; var l := 0.30 * sin((k + 1.2) / 8.4 * PI) + 0.05; var i := b.p.size(); b.vert(Vector3(0, 0.03, z), Vector3.UP, Color(0.26, 0.17, 0.07)); b.vert(Vector3(0, 0.03, z - 0.035), Vector3.UP, Color(0.30, 0.20, 0.08)); b.vert(Vector3(s * l, -0.03, z - 0.17), Vector3.UP, Color(0.36, 0.25, 0.11)); b.face(i, i + 1, i + 2)
+		return b
+	var size: Vector2 = [Vector2(0.035, 0.42), Vector2.ZERO, Vector2(0.21, 0.28), Vector2(0.17, 0.16)][which]; var c: Color = [Color(0.27, 0.18, 0.07), Color(), Color(0.66, 0.64, 0.58), Color(0.24, 0.10, 0.035)][which]; var rows := []
+	for i in 3: var v_ := i / 2.0 - 0.5; var w: float = size.x * (0.5 if which == 2 else [0.12, 0.5, 0.16][i]); rows.append(PackedVector3Array([Vector3(-w, 0.03 * absf(v_) * 2.0, v_ * size.y), Vector3(0.01, -0.02 + 0.035 * i, v_ * size.y), Vector3(w, 0.035 * (1 - absf(v_)), v_ * size.y)]))
+	b.skin(rows, false, c); return b
+
+# ---------------------------------------------------------------- soft things
+static func soft(kind: String) -> Shape:
+	var b := Shape.new(); var foam := Color(0.80, 0.84, 0.86, 0.62)
 	match kind:
-		"gull": _gull()
-		"pelican": _pelican()
-		"frigate": _frigate()
-		"pigeon": _pigeon()
-		"dolphin": _dolphin()
-		"speedboat": _speedboat()
-		"sail": _sail()
-		"yacht": _yacht()
-		"taxi": _taxi()
-		"ski": _ski()
-		"cruise": _cruise()
-		"plane": _plane()
-		"banner": _banner()
-		"heli": _heli()
-		"kite": _kite()
-		"scooter": _scooter()
-		"bike": _bike()
-		"jogger": _jogger()
-		"police": _police()
-		"performer": _performer()
-		"flamingo": _flamingo()
-		"umbrella": _umbrella()
-		"bolt": _bolt()
-		"leaf": _leaf()
-		"paper": _paper()
-		"steam": _steam()
-		"moth": _moth()
-		_: push_error("life mesh " + kind)
-	return finish()
+		"speedboat", "ski", "taxi":                                       # sheets of spray from the chines, plume behind the screws, churned water
+			var big: float = {"speedboat": 1.0, "ski": 0.62, "taxi": 0.5}[kind]; var stern: float = {"speedboat": 4.6, "ski": 1.7, "taxi": 7.4}[kind]; var half_: float = {"speedboat": 1.2, "ski": 0.6, "taxi": 1.9}[kind]
+			if kind != "taxi":
+				for k in 5: for s: float in [1.0, -1.0]: b.puff(1, Vector3(s * half_, 0.18, stern * (0.05 + 0.10 * k)), 0.95 * big, foam, k * 0.21 + s * 0.05, 0.75, Vector3(s * 3.2, 1.7, 2.0) * big, 6.5)
+			for k in 7: b.puff(1, Vector3((k % 3 - 1) * 0.4 * half_, 0.1, stern + 0.3), 1.15 * big, foam, k * 0.143, 1.2 if kind != "ski" else 0.9, Vector3((k % 3 - 1) * 0.7, (4.4 if kind == "ski" else 2.6) * big, 5.5 * big), 6.0)
+			for k in 4: var z := stern + k * 5.0 * big; b.part = Vector4(5, k * 3.7, 0, 0); b.quad(Vector3(-half_ * (1.0 + k * 0.28), 0.10, z), Vector3(half_ * (1.0 + k * 0.28), 0.10, z), Vector3(half_ * (1.28 + k * 0.28), 0.10, z + 5.0 * big), Vector3(-half_ * (1.28 + k * 0.28), 0.10, z + 5.0 * big), Color(0.78, 0.83, 0.85, 0.55 * (1.0 - k * 0.24)))
+		"splash":                                                         # drops torn off at the leap and at the entry; the script turns them on
+			for k in 7: var a := k * 0.9; b.puff(1, Vector3(cos(a) * 0.25, 0.0, sin(a) * 0.35), 0.55, foam, k * 0.03, 0.9, Vector3(cos(a) * 1.3, 2.4 + (k % 3) * 0.7, sin(a) * 1.3), 9.0)
+		"heli":
+			b.part = Vector4(3, 0, 0, 0); b.quad(Vector3(-5.2, 1.86, -5.1), Vector3(5.2, 1.86, -5.1), Vector3(5.2, 1.86, 5.3), Vector3(-5.2, 1.86, 5.3), Color(0.045, 0.045, 0.05, 0.30)); b.quad(Vector3(0.16, 1.75, 6.35), Vector3(0.16, 1.75, 8.05), Vector3(0.16, 0.05, 8.05), Vector3(0.16, 0.05, 6.35), Color(0.05, 0.05, 0.05, 0.28)); b.puff(2, Vector3(0, -0.72, -1.4), 1.6, Color(1, 0.95, 0.85)); b.puff(2, Vector3(0, 2.1, 7.4), 0.9, Color(0.8, 0.02, 0.01), 0.3)
+		"banner": b.part = Vector4(3, 0, 0, 0); b.quad(Vector3(-0.95, -0.95, -2.85), Vector3(0.95, -0.95, -2.85), Vector3(0.95, 0.95, -2.85), Vector3(-0.95, 0.95, -2.85), Color(0.05, 0.05, 0.05, 0.22))
+		"airliner":
+			for s: float in [1.0, -1.0]: b.puff(2, Vector3(s * 2.0, -0.95, -5.2), 9.0, Color(1.0, 0.96, 0.88)); b.puff(2, Vector3(s * 17.8, 1.0, 4.6), 2.2, Color(1, 1, 1), 0.2)
+			b.puff(2, Vector3(0, -3.0, -13.7), 6.0, Color(1.0, 0.96, 0.88)); b.puff(2, Vector3(0, 2.3, 0), 2.0, Color(0.8, 0.02, 0.01), 0.5)
+		"cruise":
+			for k in 12: b.puff(2, Vector3(0, 0, 0) + [Vector3(20.8, 23.6, -80 + k * 38.0), Vector3(-20.8, 23.6, -80 + (k - 6) * 38.0)][k / 6], 5.0, Color(0.02, 0.014, 0.008))
+		"steam":                                                          # a slow leak, not a geyser
+			for k in 10: b.puff(1, Vector3(sin(k * 2.4) * 0.16, 0.05, cos(k * 2.4) * 0.16), 0.95, Color(0.62, 0.63, 0.64, 0.20), k * 0.1, 3.4, Vector3(sin(k * 1.7) * 0.10, 0.85, cos(k * 1.3) * 0.10), -1.0)
+		"moths":
+			for k in 9: b.puff(4, Vector3(0, -0.12, 0), 0.014 + 0.004 * (k % 3), Color(0.60, 0.54, 0.42, 0.9), k * 0.117 + 0.03)
+	return b
 
-func _gull() -> void:
-	## Laughing gull, winter: white head, grey mantle, black tips, about 1.12 m across.
-	var white := Color(0.90, 0.89, 0.85, 0.55)
-	var grey := Color(0.52, 0.55, 0.58, 0.62)
-	var belly := Color(0.86, 0.86, 0.84, 0.6)
-	var rings := [
-		[Vector3(0, 0.045, -0.16), Vector3(0.035, 0.02, -0.16), Vector3(0, -0.01, -0.16), Vector3(-0.035, 0.02, -0.16)],
-		[Vector3(0, 0.062, -0.10), Vector3(0.048, 0.022, -0.10), Vector3(0, -0.022, -0.10), Vector3(-0.048, 0.022, -0.10)],
-		[Vector3(0, 0.07, -0.04), Vector3(0.055, 0.02, -0.04), Vector3(0, -0.03, -0.04), Vector3(-0.055, 0.02, -0.04)],
-		[Vector3(0, 0.055, 0.08), Vector3(0.04, 0.015, 0.08), Vector3(0, -0.025, 0.08), Vector3(-0.04, 0.015, 0.08)],
-		[Vector3(0, 0.03, 0.18), Vector3(0.018, 0.01, 0.18), Vector3(0, -0.01, 0.18), Vector3(-0.018, 0.01, 0.18)]]
-	loft(rings, [grey, white, belly, white], 0.0)
-	_head(Vector3(0, 0.045, -0.2), 0.028, 0.026, 0.032, white, Color(0.35, 0.36, 0.38, 0.5))
-	fquad([Vector3(0, 0.04, -0.23), Vector3(0.012, 0.03, -0.23), Vector3(0.004, 0.02, -0.34), Vector3(-0.004, 0.02, -0.34)], Color(0.62, 0.28, 0.22, 0.45), 0.0)
-	fquad([Vector3(0, 0.02, 0.18), Vector3(0.08, 0.01, 0.30), Vector3(0, 0.0, 0.26)], white, 0.0)
-	fquad([Vector3(0, 0.02, 0.18), Vector3(0, 0.0, 0.26), Vector3(-0.08, 0.01, 0.30)], white, 0.0)
-	var st := [[0.02, 0.04, -0.02, 0.10], [0.16, 0.07, -0.10, 0.12], [0.34, 0.08, -0.07, 0.08], [0.44, 0.065, -0.03, 0.06], [0.52, 0.045, 0.0, 0.045], [0.58, 0.03, 0.03, 0.05]]
-	wing(1.0, st, grey, Color(0.08, 0.08, 0.09, 0.7), 1.0)
-	wing(-1.0, st, grey, Color(0.08, 0.08, 0.09, 0.7), 1.0)
+static func make(kind: String, k := 0) -> Shape:
+	match kind:
+		"gull": return gull()
+		"pelican": return pelican()
+		"frigate": return frigate()
+		"pigeon": return pigeon()
+		"dolphin": return dolphin()
+		"speedboat": return speedboat()
+		"sail": return sail()
+		"yacht": return yacht()
+		"taxi": return taxi()
+		"ski": return ski()
+		"cruise": return cruise()
+		"airliner": return airliner()
+		"banner": return banner()
+		"heli": return heli()
+		"kite": return kite()
+		"scooter": return scooter(k)
+		"officer": return officer()
+		"busker": return busker()
+		"litter": return litter([0, 3, 2, 0, 1, 3, 0, 2][k % 8])
+	return Shape.new()
 
-func _pelican() -> void:
-	## Brown pelican. The bill and the pouch are the silhouette; wings about 2.1 m.
-	var body := Color(0.40, 0.36, 0.30, 0.7)
-	var pale := Color(0.78, 0.74, 0.64, 0.62)
-	var belly := Color(0.55, 0.48, 0.38, 0.68)
-	var rings := [
-		[Vector3(0, 0.08, -0.22), Vector3(0.07, 0.04, -0.22), Vector3(0, -0.02, -0.22), Vector3(-0.07, 0.04, -0.22)],
-		[Vector3(0, 0.12, -0.10), Vector3(0.09, 0.05, -0.10), Vector3(0, -0.045, -0.10), Vector3(-0.09, 0.05, -0.10)],
-		[Vector3(0, 0.14, 0.0), Vector3(0.11, 0.05, 0.0), Vector3(0, -0.06, 0.0), Vector3(-0.11, 0.05, 0.0)],
-		[Vector3(0, 0.10, 0.22), Vector3(0.08, 0.03, 0.22), Vector3(0, -0.04, 0.22), Vector3(-0.08, 0.03, 0.22)],
-		[Vector3(0, 0.04, 0.38), Vector3(0.03, 0.02, 0.38), Vector3(0, -0.01, 0.38), Vector3(-0.03, 0.02, 0.38)]]
-	loft(rings, [body, pale, belly, pale], 0.0)
-	_head(Vector3(0, 0.09, -0.30), 0.04, 0.035, 0.045, pale, Color(0.25, 0.24, 0.22, 0.5))
-	var bill := Color(0.72, 0.62, 0.40, 0.48)
-	var pouch := Color(0.72, 0.42, 0.30, 0.55)
-	fquad([Vector3(0, 0.10, -0.34), Vector3(0.02, 0.08, -0.34), Vector3(0.012, 0.04, -0.62), Vector3(0, 0.045, -0.66)], bill, 0.0)
-	fquad([Vector3(0, 0.10, -0.34), Vector3(0, 0.045, -0.66), Vector3(-0.012, 0.04, -0.62), Vector3(-0.02, 0.08, -0.34)], bill, 0.0)
-	fquad([Vector3(0.02, 0.06, -0.36), Vector3(-0.02, 0.06, -0.36), Vector3(-0.015, -0.02, -0.48), Vector3(0.015, -0.02, -0.48)], pouch, 0.0)
-	fquad([Vector3(0.015, -0.02, -0.48), Vector3(-0.015, -0.02, -0.48), Vector3(0, 0.03, -0.60)], pouch, 0.0)
-	fquad([Vector3(0, 0.03, 0.36), Vector3(0.06, 0.02, 0.48), Vector3(0, 0.0, 0.42)], pale, 0.0)
-	var st := [[0.05, 0.08, -0.04, 0.18], [0.28, 0.11, -0.14, 0.20], [0.48, 0.10, -0.10, 0.15], [0.70, 0.06, -0.04, 0.09], [0.90, 0.03, 0.0, 0.06], [1.06, 0.01, 0.03, 0.055]]
-	wing(1.0, st, body, Color(0.12, 0.11, 0.10, 0.75), 2.0)
-	wing(-1.0, st, body, Color(0.12, 0.11, 0.10, 0.75), 2.0)
-
-func _frigate() -> void:
-	## Magnificent frigatebird: a kinked wing and a deep fork, black, about 2.3 m across.
-	var blk := Color(0.07, 0.07, 0.08, 0.72)
-	var rings := [
-		[Vector3(0, 0.04, -0.10), Vector3(0.03, 0.02, -0.10), Vector3(0, -0.01, -0.10), Vector3(-0.03, 0.02, -0.10)],
-		[Vector3(0, 0.055, 0.02), Vector3(0.04, 0.02, 0.02), Vector3(0, -0.02, 0.02), Vector3(-0.04, 0.02, 0.02)],
-		[Vector3(0, 0.03, 0.14), Vector3(0.02, 0.01, 0.14), Vector3(0, -0.01, 0.14), Vector3(-0.02, 0.01, 0.14)]]
-	loft(rings, [blk], 0.0)
-	_head(Vector3(0, 0.045, -0.14), 0.022, 0.02, 0.026, blk, blk)
-	fquad([Vector3(0, 0.05, -0.16), Vector3(0.008, 0.04, -0.16), Vector3(0, 0.02, -0.26)], Color(0.2, 0.08, 0.08, 0.5), 0.0)
-	fquad([Vector3(0, 0.02, 0.12), Vector3(0.04, 0.0, 0.34), Vector3(0, 0.01, 0.16)], blk, 0.0)
-	fquad([Vector3(0, 0.02, 0.12), Vector3(0, 0.01, 0.16), Vector3(-0.04, 0.0, 0.34)], blk, 0.0)
-	var st := [[0.02, 0.03, -0.01, 0.05], [0.22, 0.07, -0.04, 0.04], [0.42, 0.13, -0.02, 0.035], [0.68, 0.05, 0.02, 0.05], [0.92, -0.01, 0.06, 0.08], [1.14, -0.07, 0.10, 0.12]]
-	wing(1.0, st, blk, blk, 3.0)
-	wing(-1.0, st, blk, blk, 3.0)
-
-func _pigeon() -> void:
-	var grey := Color(0.46, 0.47, 0.49, 0.65)
-	var dark := Color(0.28, 0.29, 0.31, 0.7)
-	var neck := Color(0.38, 0.42, 0.40, 0.45)
-	var rings := [
-		[Vector3(0, 0.04, -0.06), Vector3(0.035, 0.02, -0.06), Vector3(0, -0.01, -0.06), Vector3(-0.035, 0.02, -0.06)],
-		[Vector3(0, 0.06, 0.02), Vector3(0.05, 0.025, 0.02), Vector3(0, -0.02, 0.02), Vector3(-0.05, 0.025, 0.02)],
-		[Vector3(0, 0.035, 0.09), Vector3(0.03, 0.015, 0.09), Vector3(0, -0.01, 0.09), Vector3(-0.03, 0.015, 0.09)]]
-	loft(rings, [neck, grey, Color(0.7, 0.7, 0.68, 0.6), grey], 0.0)
-	_head(Vector3(0, 0.05, -0.09), 0.02, 0.018, 0.022, dark, dark)
-	fquad([Vector3(0, 0.045, -0.11), Vector3(0.006, 0.04, -0.11), Vector3(0, 0.035, -0.15)], Color(0.55, 0.42, 0.28, 0.5), 0.0)
-	fquad([Vector3(-0.04, 0.02, 0.08), Vector3(0.04, 0.02, 0.08), Vector3(0.05, 0.01, 0.15), Vector3(-0.05, 0.01, 0.15)], grey, 0.0)
-	var st := [[0.02, 0.035, -0.01, 0.06], [0.12, 0.04, -0.03, 0.07], [0.24, 0.03, 0.0, 0.05], [0.32, 0.02, 0.02, 0.04]]
-	var bar := Color(0.12, 0.12, 0.13, 0.75)
-	wing(1.0, st, grey, bar, 4.0)
-	wing(-1.0, st, grey, bar, 4.0)
-
-func _dolphin() -> void:
-	## Bottlenose, 2.5 m. Horizontal flukes, not a shark's tail. Roughness is lowest on the back.
-	var back := Color(0.14, 0.22, 0.28, 0.06)
-	var side := Color(0.40, 0.50, 0.55, 0.16)
-	var belly := Color(0.78, 0.80, 0.78, 0.26)
-	var rings := []
-	var zs := [-1.05, -0.25, 0.55, 1.15]
-	var hs := [0.08, 0.22, 0.15, 0.05]
-	var ws := [0.05, 0.17, 0.12, 0.04]
-	var ys := [0.02, 0.03, -0.01, 0.02]
-	for i in zs.size():
-		var z: float = zs[i]; var y: float = ys[i]; var h: float = hs[i]; var w: float = ws[i]
-		rings.append([Vector3(0, y + h, z), Vector3(w, y + h * 0.15, z), Vector3(w * 0.55, y - h * 0.55, z), Vector3(0, y - h * 0.9, z), Vector3(-w * 0.55, y - h * 0.55, z), Vector3(-w, y + h * 0.15, z)])
-	loft(rings, [back, side, side.lerp(belly, 0.5), belly, side.lerp(belly, 0.5), side], 1.0)
-	var nose := vert(Vector3(0, 0.04, -1.32), side, 1.0)
-	var ring0: Array = rings[0]
-	var base: Array = []
-	for p in ring0:
-		base.append(vert(p, side, 1.0))
-	for j in base.size():
-		tri(nose, base[j], base[(j + 1) % base.size()])
-	var fl := Color(0.20, 0.28, 0.32, 0.1)
-	fquad([Vector3(0, 0.02, 1.12), Vector3(0.42, -0.02, 1.28), Vector3(0.08, 0.0, 1.18), Vector3(0, 0.01, 1.12)], fl, 1.0)
-	fquad([Vector3(0, 0.02, 1.12), Vector3(0, 0.01, 1.12), Vector3(-0.08, 0.0, 1.18), Vector3(-0.42, -0.02, 1.28)], fl, 1.0)
-	fquad([Vector3(0, 0.2, -0.05), Vector3(0.015, 0.22, 0.08), Vector3(0, 0.08, 0.16), Vector3(-0.015, 0.22, 0.08)], back, 1.0)
-	fquad([Vector3(0.02, -0.02, -0.25), Vector3(0.22, -0.08, -0.05), Vector3(0.16, -0.02, -0.28)], side, 1.0)
-	fquad([Vector3(-0.02, -0.02, -0.25), Vector3(-0.16, -0.02, -0.28), Vector3(-0.22, -0.08, -0.05)], side, 1.0)
-
-func _speedboat() -> void:
-	## Centre-console, about 7 m, on plane: flared bow, twin outboards, a T-top. Wake is soft.
-	var gel := Color(0.90, 0.89, 0.84, 0.32)
-	var boot := Color(0.28, 0.10, 0.08, 0.7)
-	var deck := Color(0.40, 0.38, 0.34, 0.82)
-	var sheer := Color(0.82, 0.81, 0.76, 0.38)
-	var zs := [-2.7, -1.1, 0.9, 2.6, 3.45]
-	var hb := [0.42, 0.95, 1.15, 1.02, 0.92]
-	var keel := [0.35, -0.22, -0.28, -0.16, -0.02]
-	var chine := [0.42, 0.02, -0.04, 0.02, 0.1]
-	var shy := [0.62, 0.78, 0.74, 0.66, 0.58]
-	var rings := []
-	for i in zs.size():
-		var z: float = zs[i]
-		rings.append([Vector3(0, keel[i], z), Vector3(hb[i], chine[i], z), Vector3(hb[i] * 0.98, shy[i], z), Vector3(-hb[i] * 0.98, shy[i], z), Vector3(-hb[i], chine[i], z)])
-	loft(rings, [boot, boot.lerp(gel, 0.4), sheer, sheer, boot.lerp(gel, 0.4)], 2.0)
-	var bow := vert(Vector3(0, 0.7, -3.55), gel, 2.0)
-	var b0: Array = []
-	for p in rings[0]:
-		b0.append(vert(p, gel, 2.0))
-	for j in b0.size():
-		tri(bow, b0[(j + 1) % b0.size()], b0[j])
-	for i in rings.size() - 1:
-		squad(vert(rings[i][2], deck, 2.0), vert(rings[i + 1][2], deck, 2.0), vert(rings[i + 1][3], deck, 2.0), vert(rings[i][3], deck, 2.0))
-	fquad(rings[rings.size() - 1], gel, 2.0)
-	var con := Color(0.86, 0.85, 0.80, 0.4)
-	box(Vector3(0, 1.15, 0.15), Vector3(0.72, 0.85, 1.15), con, 2.0)
-	fquad([Vector3(-0.34, 0.85, -0.4), Vector3(0.34, 0.85, -0.4), Vector3(0.30, 1.55, -0.05), Vector3(-0.30, 1.55, -0.05)], Color(0.12, 0.18, 0.20, 0.05), 3.0)
-	var cloth := Color(0.20, 0.38, 0.40, 0.72)
-	## Flat posts, not prisms: a tube would spend the whole chase budget on four poles.
-	var post := Color(0.75, 0.75, 0.72, 0.45)
-	fquad([Vector3(-0.40, 0.9, -0.16), Vector3(-0.30, 0.9, -0.24), Vector3(-0.36, 2.28, -0.18), Vector3(-0.46, 2.28, -0.10)], post, 2.0)
-	fquad([Vector3(0.30, 0.9, -0.24), Vector3(0.40, 0.9, -0.16), Vector3(0.46, 2.28, -0.10), Vector3(0.36, 2.28, -0.18)], post, 2.0)
-	fquad([Vector3(-0.40, 0.9, 0.66), Vector3(-0.30, 0.9, 0.74), Vector3(-0.36, 2.28, 0.58), Vector3(-0.46, 2.28, 0.50)], post, 2.0)
-	fquad([Vector3(0.30, 0.9, 0.74), Vector3(0.40, 0.9, 0.66), Vector3(0.46, 2.28, 0.50), Vector3(0.36, 2.28, 0.58)], post, 2.0)
-	fquad([Vector3(-0.55, 2.26, -0.35), Vector3(0.55, 2.26, -0.35), Vector3(0.5, 2.32, 0.7), Vector3(-0.5, 2.32, 0.7)], cloth, 4.0)
-	fquad([Vector3(-0.55, 2.22, -0.35), Vector3(-0.5, 2.22, 0.7), Vector3(0.5, 2.22, 0.7), Vector3(0.55, 2.22, -0.35)], cloth.darkened(0.15), 4.0)
-	_outboard(0.34); _outboard(-0.34)
-	prism(Vector3(0, 2.3, -0.1), Vector3(0, 3.55, -0.05), 0.008, 0.006, Color(0.7, 0.7, 0.68, 0.4), 2.0)
-	cur = 1
-	var foam := Color(0.95, 0.96, 0.97, 0.55)
-	var mist := Color(0.92, 0.94, 0.96, 0.22)
-	fquad([Vector3(0.3, 0.35, 3.3), Vector3(1.3, 0.15, 6.4), Vector3(0.15, 0.1, 6.6), Vector3(0.05, 0.4, 3.4)], foam, 8.0)
-	fquad([Vector3(-0.3, 0.35, 3.3), Vector3(-0.05, 0.4, 3.4), Vector3(-0.15, 0.1, 6.6), Vector3(-1.3, 0.15, 6.4)], foam, 8.0)
-	fquad([Vector3(-0.2, 0.6, 3.5), Vector3(0.2, 0.6, 3.5), Vector3(0.08, 3.7, 4.3), Vector3(-0.08, 3.7, 4.3)], mist, 8.0)
-	fquad([Vector3(-0.15, 1.2, 3.8), Vector3(0.15, 1.2, 3.8), Vector3(0.05, 3.9, 5.0), Vector3(-0.05, 3.9, 5.0)], Color(0.96, 0.97, 0.98, 0.35), 8.0)
-
-func _outboard(x: float) -> void:
-	var dark := Color(0.12, 0.12, 0.13, 0.4)
-	var low := Color(0.08, 0.08, 0.09, 0.55)
-	prism(Vector3(x, 0.15, 3.35), Vector3(x, 0.85, 3.45), 0.11, 0.13, dark, 2.0)
-	prism(Vector3(x, 0.15, 3.4), Vector3(x, -0.35, 3.55), 0.06, 0.04, low, 2.0)
-	fquad([Vector3(x - 0.08, -0.32, 3.4), Vector3(x + 0.08, -0.32, 3.4), Vector3(x + 0.08, -0.32, 3.7), Vector3(x - 0.08, -0.32, 3.7)], Color(0.2, 0.2, 0.18, 0.35), 2.0)
-
-func _sail() -> void:
-	var hull := Color(0.82, 0.78, 0.70, 0.45)
-	var boot := Color(0.18, 0.16, 0.14, 0.7)
-	var deck := Color(0.55, 0.40, 0.28, 0.75)
-	var zs := [-3.2, -1.4, 0.8, 2.6]
-	var rings := []
-	for i in zs.size():
-		var z: float = zs[i]
-		var w: float = [0.25, 0.85, 1.05, 0.7][i]
-		var k: float = [0.4, -0.15, -0.2, 0.05][i]
-		var s: float = [0.55, 0.7, 0.62, 0.5][i]
-		rings.append([Vector3(0, k, z), Vector3(w, k + 0.15, z), Vector3(w, s, z), Vector3(-w, s, z), Vector3(-w, k + 0.15, z)])
-	loft(rings, [boot, hull, hull, hull, hull], 2.0)
-	var bow := vert(Vector3(0, 0.7, -4.3), hull, 2.0)
-	var b0: Array = []
-	for p in rings[0]: b0.append(vert(p, hull, 2.0))
-	for j in b0.size(): tri(bow, b0[(j + 1) % b0.size()], b0[j])
-	box(Vector3(0, 1.05, 0.4), Vector3(1.1, 0.7, 1.6), Color(0.86, 0.84, 0.78, 0.5), 2.0)
-	fquad([Vector3(-0.4, 1.15, -0.3), Vector3(0.4, 1.15, -0.3), Vector3(0.35, 1.45, 0.2), Vector3(-0.35, 1.45, 0.2)], Color(0.1, 0.14, 0.16, 0.06), 3.0)
-	prism(Vector3(0, 0.7, -0.4), Vector3(0, 11.2, -0.35), 0.04, 0.02, Color(0.82, 0.82, 0.8, 0.5), 2.0)
-	var sail := Color(0.90, 0.88, 0.80, 0.62)
-	var shade := Color(0.72, 0.70, 0.62, 0.7)
-	fquad([Vector3(0, 10.6, -0.35), Vector3(0, 1.3, -0.3), Vector3(0.15, 1.35, 2.4), Vector3(0.35, 6.5, 0.4)], sail, 4.0)
-	fquad([Vector3(0, 10.6, -0.35), Vector3(0.35, 6.5, 0.4), Vector3(0.15, 1.35, 2.4), Vector3(0, 1.3, -0.3)], shade, 4.0)
-	fquad([Vector3(0, 9.4, -0.4), Vector3(0, 1.5, -0.5), Vector3(-1.6, 1.2, -2.6)], sail, 4.0)
-	prism(Vector3(0, 1.4, -0.2), Vector3(2.3, 1.45, 2.5), 0.02, 0.015, Color(0.45, 0.32, 0.18, 0.7), 2.0)
-
-func _yacht() -> void:
-	var white := Color(0.92, 0.91, 0.88, 0.28)
-	var boot := Color(0.10, 0.12, 0.14, 0.65)
-	var win := Color(0.10, 0.14, 0.18, 0.08)
-	var zs := [-6.5, -3.0, 1.5, 5.5]
-	var rings := []
-	for i in zs.size():
-		var z: float = zs[i]
-		var w: float = [0.6, 1.7, 2.05, 1.7][i]
-		var k: float = [0.4, -0.55, -0.7, -0.2][i]
-		var s: float = [0.9, 1.35, 1.25, 1.05][i]
-		rings.append([Vector3(0, k, z), Vector3(w, k + 0.25, z), Vector3(w, s, z), Vector3(-w, s, z), Vector3(-w, k + 0.25, z)])
-	loft(rings, [boot, white, white, white, white], 2.0)
-	var bow := vert(Vector3(0, 1.3, -8.4), white, 2.0)
-	var b0: Array = []
-	for p in rings[0]: b0.append(vert(p, white, 2.0))
-	for j in b0.size(): tri(bow, b0[(j + 1) % b0.size()], b0[j])
-	box(Vector3(0, 2.15, 0.2), Vector3(3.2, 1.5, 7.5), white, 2.0)
-	fquad([Vector3(-1.5, 2.3, -3.2), Vector3(1.5, 2.3, -3.2), Vector3(1.45, 2.85, 2.8), Vector3(-1.45, 2.85, 2.8)], win, 3.0)
-	box(Vector3(0, 3.35, -0.6), Vector3(2.4, 0.9, 3.2), white, 2.0)
-	fquad([Vector3(-1.0, 3.5, -2.0), Vector3(1.0, 3.5, -2.0), Vector3(0.9, 3.85, -0.2), Vector3(-0.9, 3.85, -0.2)], win, 3.0)
-	box(Vector3(0, 4.15, -0.8), Vector3(2.6, 0.12, 3.6), Color(0.75, 0.75, 0.72, 0.5), 2.0)
-	prism(Vector3(0, 4.2, -0.4), Vector3(0, 5.6, -0.4), 0.03, 0.02, Color(0.7, 0.7, 0.68, 0.45), 2.0)
-
-func _taxi() -> void:
-	var white := Color(0.88, 0.88, 0.84, 0.35)
-	var band := Color(0.15, 0.38, 0.42, 0.4)
-	var win := Color(0.12, 0.16, 0.18, 0.07)
-	var zs := [-4.2, -1.5, 1.8, 4.0]
-	var rings := []
-	for i in zs.size():
-		var z: float = zs[i]
-		var w: float = [0.5, 1.35, 1.5, 1.25][i]
-		var k: float = [0.35, -0.25, -0.3, 0.05][i]
-		var s: float = [0.7, 0.95, 0.9, 0.75][i]
-		rings.append([Vector3(0, k, z), Vector3(w, (k + s) * 0.5, z), Vector3(w, s, z), Vector3(-w, s, z), Vector3(-w, (k + s) * 0.5, z)])
-	loft(rings, [Color(0.2, 0.12, 0.1, 0.7), band, white, white, band], 2.0)
-	var bow := vert(Vector3(0, 0.85, -5.3), white, 2.0)
-	var b0: Array = []
-	for p in rings[0]: b0.append(vert(p, white, 2.0))
-	for j in b0.size(): tri(bow, b0[(j + 1) % b0.size()], b0[j])
-	box(Vector3(0, 1.85, 0.2), Vector3(2.5, 1.35, 5.2), white, 2.0)
-	fquad([Vector3(-1.2, 1.7, -2.2), Vector3(1.2, 1.7, -2.2), Vector3(1.15, 2.35, 2.2), Vector3(-1.15, 2.35, 2.2)], win, 3.0)
-	fquad([Vector3(-1.35, 2.55, -2.0), Vector3(1.35, 2.55, -2.0), Vector3(1.3, 2.62, 2.4), Vector3(-1.3, 2.62, 2.4)], Color(0.45, 0.48, 0.46, 0.6), 4.0)
-	## The cabin roof sits under the causeway sightline. A short whip is what the chase camera can clear.
-	prism(Vector3(0, 2.62, -0.3), Vector3(0, 4.15, -0.22), 0.02, 0.012, Color(0.72, 0.72, 0.7, 0.45), 2.0)
-
-func _ski() -> void:
-	var body := Color(0.18, 0.45, 0.52, 0.32)
-	var dark := Color(0.08, 0.1, 0.12, 0.55)
-	var rings := [
-		[Vector3(0, 0.18, -1.15), Vector3(0.12, 0.16, -1.15), Vector3(0, 0.05, -1.15), Vector3(-0.12, 0.16, -1.15)],
-		[Vector3(0, 0.32, -0.2), Vector3(0.32, 0.22, -0.2), Vector3(0, 0.02, -0.2), Vector3(-0.32, 0.22, -0.2)],
-		[Vector3(0, 0.28, 0.7), Vector3(0.22, 0.18, 0.7), Vector3(0, 0.06, 0.7), Vector3(-0.22, 0.18, 0.7)]]
-	loft(rings, [body, body, dark, body], 2.0)
-	var nose := vert(Vector3(0, 0.28, -1.45), body, 2.0)
-	var b0: Array = []
-	for p in rings[0]: b0.append(vert(p, body, 2.0))
-	for j in b0.size(): tri(nose, b0[(j + 1) % b0.size()], b0[j])
-	prism(Vector3(0, 0.55, -0.15), Vector3(0, 0.85, -0.45), 0.02, 0.015, dark, 2.0)
-	fquad([Vector3(-0.22, 0.84, -0.5), Vector3(0.22, 0.84, -0.5), Vector3(0.18, 0.86, -0.15), Vector3(-0.18, 0.86, -0.15)], dark, 2.0)
-	_rider(Vector3(0, 0.42, 0.05), "ski")
-	cur = 1
-	fquad([Vector3(-0.05, 0.3, 0.6), Vector3(0.05, 0.3, 0.6), Vector3(0.04, 3.65, 1.6), Vector3(-0.04, 3.65, 1.6)], Color(0.95, 0.96, 0.97, 0.4), 8.0)
-	fquad([Vector3(-0.2, 0.15, 0.5), Vector3(0.2, 0.15, 0.5), Vector3(0.55, 0.08, 2.4), Vector3(-0.55, 0.08, 2.4)], Color(0.94, 0.95, 0.96, 0.28), 8.0)
-
-func _cruise() -> void:
-	## About 240 m. A raked bow and stepped decks, so the distance silhouette is a ship and not a slab.
-	var hull := Color(0.16, 0.18, 0.22, 0.55)
-	var white := Color(0.90, 0.89, 0.86, 0.4)
-	var boot := Color(0.28, 0.08, 0.07, 0.7)
-	var win := Color(0.95, 0.85, 0.55, 0.3)
-	var zs := [-90.0, -40.0, 20.0, 90.0, 115.0]
-	var rings := []
-	for i in zs.size():
-		var z: float = zs[i]
-		var w: float = [4.0, 16.0, 18.0, 16.0, 14.0][i]
-		var k: float = [6.0, -2.0, -4.0, -1.0, 2.0][i]
-		var s: float = [12.0, 16.0, 16.5, 15.0, 13.0][i]
-		rings.append([Vector3(0, k, z), Vector3(w, (k + s) * 0.35, z), Vector3(w, s, z), Vector3(-w, s, z), Vector3(-w, (k + s) * 0.35, z)])
-	loft(rings, [boot, hull, white, white, hull], 2.0)
-	var bow := vert(Vector3(0, 14.0, -120.0), white, 2.0)
-	var b0: Array = []
-	for p in rings[0]: b0.append(vert(p, white, 2.0))
-	for j in b0.size(): tri(bow, b0[(j + 1) % b0.size()], b0[j])
-	box(Vector3(0, 24.0, 10.0), Vector3(28.0, 10.0, 130.0), white, 2.0)
-	box(Vector3(0, 32.0, 5.0), Vector3(22.0, 8.0, 90.0), white, 2.0)
-	box(Vector3(0, 39.0, -5.0), Vector3(16.0, 6.0, 40.0), white, 2.0)
-	fquad([Vector3(-13.5, 20.5, -50.0), Vector3(13.5, 20.5, -50.0), Vector3(13.0, 27.5, 70.0), Vector3(-13.0, 27.5, 70.0)], win, 7.0)
-	fquad([Vector3(-10.5, 29.5, -35.0), Vector3(10.5, 29.5, -35.0), Vector3(10.0, 35.0, 45.0), Vector3(-10.0, 35.0, 45.0)], win, 7.0)
-	prism(Vector3(6.0, 42.0, 25.0), Vector3(6.0, 56.0, 28.0), 3.2, 2.4, Color(0.72, 0.22, 0.16, 0.5), 2.0)
-	fquad([Vector3(3.2, 54.0, 26.0), Vector3(8.8, 54.0, 26.0), Vector3(8.2, 52.0, 36.0), Vector3(3.6, 52.0, 36.0)], Color(0.15, 0.15, 0.16, 0.8), 2.0)
-
-func _plane() -> void:
-	## Narrow-body on approach: gear down, nose up is applied by the row, lights at the wing roots.
-	var white := Color(0.90, 0.90, 0.88, 0.35)
-	var belly := Color(0.75, 0.76, 0.78, 0.4)
-	var metal := Color(0.62, 0.64, 0.66, 0.32)
-	var rings := []
-	var zs := [-16.0, -5.0, 8.0, 16.5]
-	var rs := [0.9, 2.05, 1.95, 0.75]
-	for i in zs.size():
-		var z: float = zs[i]; var r: float = rs[i]
-		rings.append([Vector3(0, r, z), Vector3(r, 0.15 * r, z), Vector3(0, -r * 0.9, z), Vector3(-r, 0.15 * r, z)])
-	loft(rings, [white, white, belly, white], 2.0)
-	var nose := vert(Vector3(0, 0.1, -19.5), white, 2.0)
-	var b0: Array = []
-	for p in rings[0]: b0.append(vert(p, white, 2.0))
-	for j in b0.size(): tri(nose, b0[(j + 1) % b0.size()], b0[j])
-	fquad([Vector3(-0.7, 0.55, -17.5), Vector3(0.7, 0.55, -17.5), Vector3(0.55, 1.15, -15.2), Vector3(-0.55, 1.15, -15.2)], Color(0.08, 0.1, 0.12, 0.05), 3.0)
-	var st := [[1.6, 0.15, -1.2, 2.4], [6.0, 0.35, -3.4, 1.2], [12.0, 0.55, -2.2, 0.4], [17.2, 0.85, -0.4, 0.5]]
-	wing(1.0, st, metal, metal, 0.0, 2.0)
-	wing(-1.0, st, metal, metal, 0.0, 2.0)
-	fquad([Vector3(0, 1.7, 15.5), Vector3(0, 6.4, 14.2), Vector3(0, 1.9, 12.8)], metal, 2.0)
-	fquad([Vector3(0, 1.6, 16.2), Vector3(5.2, 1.7, 15.0), Vector3(0, 1.55, 14.6)], metal, 2.0)
-	fquad([Vector3(0, 1.6, 16.2), Vector3(0, 1.55, 14.6), Vector3(-5.2, 1.7, 15.0)], metal, 2.0)
-	_engine(6.2); _engine(-6.2)
-	var gear := Color(0.18, 0.18, 0.18, 0.7)
-	fquad([Vector3(-0.05, -1.4, -16.2), Vector3(0.05, -1.4, -16.2), Vector3(0.06, -3.05, -15.6), Vector3(-0.06, -3.05, -15.6)], gear, 5.0)
-	fquad([Vector3(2.3, -1.5, 0.9), Vector3(2.5, -1.5, 0.9), Vector3(2.55, -3.25, 1.25), Vector3(2.25, -3.25, 1.25)], gear, 5.0)
-	fquad([Vector3(-2.5, -1.5, 0.9), Vector3(-2.3, -1.5, 0.9), Vector3(-2.25, -3.25, 1.25), Vector3(-2.55, -3.25, 1.25)], gear, 5.0)
-	fquad([Vector3(-0.16, -3.05, -15.75), Vector3(0.16, -3.05, -15.75), Vector3(0.14, -3.2, -15.4)], gear, 5.0)
-	fquad([Vector3(2.15, -3.2, 1.05), Vector3(2.65, -3.2, 1.05), Vector3(2.6, -3.35, 1.4)], gear, 5.0)
-	fquad([Vector3(-2.65, -3.2, 1.05), Vector3(-2.15, -3.2, 1.05), Vector3(-2.2, -3.35, 1.4)], gear, 5.0)
-	var lamp := Color(1.0, 0.97, 0.9, 0.2)
-	fquad([Vector3(-0.15, -0.2, -19.2), Vector3(0.15, -0.2, -19.2), Vector3(0.12, 0.05, -19.3), Vector3(-0.12, 0.05, -19.3)], lamp, 6.0)
-	fquad([Vector3(2.2, -0.3, -1.5), Vector3(3.0, -0.3, -1.5), Vector3(2.9, 0.05, -1.7), Vector3(2.3, 0.05, -1.7)], lamp, 6.0)
-	fquad([Vector3(-3.0, -0.3, -1.5), Vector3(-2.2, -0.3, -1.5), Vector3(-2.3, 0.05, -1.7), Vector3(-2.9, 0.05, -1.7)], lamp, 6.0)
-	fquad([Vector3(-0.15, 2.2, 17.6), Vector3(0.15, 2.2, 17.6), Vector3(0.1, 2.5, 17.8)], Color(0.95, 0.95, 0.9, 0.2), 6.0)
-
-func _engine(x: float) -> void:
-	var nac := Color(0.55, 0.56, 0.58, 0.3)
-	var mouth := Color(0.08, 0.08, 0.09, 0.5)
-	prism(Vector3(x, -0.55, -1.6), Vector3(x, -0.45, 1.8), 0.55, 0.48, nac, 2.0)
-	fquad([Vector3(x - 0.4, -0.95, -1.7), Vector3(x + 0.4, -0.15, -1.7), Vector3(x + 0.35, -0.1, -1.5), Vector3(x - 0.35, -0.9, -1.5)], mouth, 2.0)
-
-func _banner() -> void:
-	var cream := Color(0.82, 0.78, 0.68, 0.45)
-	var dark := Color(0.25, 0.27, 0.3, 0.4)
-	prism(Vector3(0, 0.15, -1.6), Vector3(0, 0.2, 1.3), 0.18, 0.14, cream, 2.0)
-	_head(Vector3(0, 0.22, -1.75), 0.12, 0.1, 0.16, cream, dark, 2.0)
-	var st := [[0.15, 0.35, -0.15, 0.25], [1.6, 0.4, -0.05, 0.2], [3.6, 0.48, 0.1, 0.22]]
-	wing(1.0, st, cream, cream, 0.0, 2.0)
-	wing(-1.0, st, cream, cream, 0.0, 2.0)
-	fquad([Vector3(0, 0.55, 1.15), Vector3(0, 1.35, 0.85), Vector3(0, 0.4, 0.7)], dark, 2.0)
-	prism(Vector3(0, -0.15, -1.2), Vector3(0, -0.7, -1.1), 0.03, 0.04, dark, 5.0)
-	prism(Vector3(0, -0.1, 0.4), Vector3(0, -0.65, 0.5), 0.03, 0.04, dark, 5.0)
-	var cloth := Color(0.93, 0.9, 0.78, 0.7)
-	var red := Color(0.55, 0.16, 0.14, 0.65)
-	## Stripes, not letters: a banner reads as cloth, and there is no brand.
-	for i in 4:
-		var z0 := 1.6 + float(i) * 1.5
-		var col := red if i % 2 == 0 else cloth
-		fquad([Vector3(-1.3, 0.55, z0), Vector3(1.3, 0.55, z0), Vector3(1.3, -0.35, z0 + 1.45), Vector3(-1.3, -0.35, z0 + 1.45)], col, 4.0, Vector4(1, float(i) / 3.0, 0, 6.4), Vector3(0, 0, z0), Vector3(0, 0, 1))
-
-func _heli() -> void:
-	var white := Color(0.9, 0.9, 0.88, 0.35)
-	var dark := Color(0.12, 0.14, 0.16, 0.4)
-	var win := Color(0.15, 0.2, 0.24, 0.06)
-	prism(Vector3(0, 0.4, -1.3), Vector3(0, 0.45, 0.8), 0.55, 0.42, white, 2.0)
-	fquad([Vector3(-0.4, 0.55, -1.35), Vector3(0.4, 0.55, -1.35), Vector3(0.25, 0.95, -0.4), Vector3(-0.25, 0.95, -0.4)], win, 3.0)
-	prism(Vector3(0, 0.4, 0.7), Vector3(0, 0.42, 4.3), 0.12, 0.06, white, 2.0)
-	fquad([Vector3(0, 0.45, 4.1), Vector3(0, 1.15, 3.7), Vector3(0, 0.4, 3.5)], dark, 2.0)
-	fquad([Vector3(-0.7, 0.15, 0.1), Vector3(0.7, 0.15, 0.1), Vector3(0.7, -0.35, 0.5), Vector3(-0.7, -0.35, 0.5)], dark, 5.0)
-	prism(Vector3(-0.55, 0.15, -0.3), Vector3(-0.7, -0.35, 0.2), 0.02, 0.02, dark, 5.0)
-	prism(Vector3(0.55, 0.15, -0.3), Vector3(0.7, -0.35, 0.2), 0.02, 0.02, dark, 5.0)
-	var hub := Vector3(0, 1.15, -0.3)
-	for i in 4:
-		var a := float(i) * TAU / 4.0
-		var dir := Vector3(cos(a), 0, sin(a))
-		var side := Vector3(-sin(a), 0, cos(a))
-		fquad([hub + side * 0.06, hub - side * 0.06, hub + dir * 5.1 - side * 0.04, hub + dir * 5.1 + side * 0.04], Color(0.25, 0.25, 0.26, 0.45), 2.0, Vector4(1, 1, 0, 5.0), hub, Vector3.UP)
-	fquad([Vector3(-0.35, 0.42, 4.25), Vector3(0.35, 0.42, 4.25), Vector3(0.3, 0.42, 4.7), Vector3(-0.3, 0.42, 4.7)], dark, 2.0, Vector4(1, 1, 0, 5.0), Vector3(0, 0.42, 4.45), Vector3(1, 0, 0))
-
-func _kite() -> void:
-	var red := Color(0.62, 0.16, 0.14, 0.62)
-	var cream := Color(0.9, 0.82, 0.55, 0.6)
-	fquad([Vector3(0, 0.7, 0), Vector3(0.55, 0, 0), Vector3(0, -0.7, 0), Vector3(-0.55, 0, 0)], red, 4.0, Vector4(1, 0.5, 0, 6.0))
-	fquad([Vector3(0, 0.15, 0.01), Vector3(0.12, -0.05, 0.01), Vector3(0, -0.2, 0.01)], cream, 4.0, Vector4(1, 0.2, 0, 6.0))
-	for i in 3:
-		var y0 := -0.7 - float(i) * 0.45
-		fquad([Vector3(-0.06, y0, 0), Vector3(0.06, y0, 0), Vector3(0.03, y0 - 0.42, 0.02), Vector3(-0.03, y0 - 0.42, 0.02)], cream if i % 2 == 0 else red, 4.0, Vector4(1, float(i) / 3.0, 0, 6.0))
-
-func _scooter() -> void:
-	var body := Color(0.16, 0.32, 0.34, 0.4)
-	var dark := Color(0.1, 0.1, 0.11, 0.55)
-	box(Vector3(0, 0.22, 0.05), Vector3(0.16, 0.06, 0.85), body, 2.0)
-	prism(Vector3(0, 0.24, -0.28), Vector3(0, 1.05, -0.38), 0.018, 0.016, dark, 2.0)
-	fquad([Vector3(-0.18, 1.04, -0.42), Vector3(0.18, 1.04, -0.42), Vector3(0.16, 1.08, -0.28), Vector3(-0.16, 1.08, -0.28)], dark, 2.0)
-	wheel(Vector3(0, 0.16, -0.42), 0.16, Vector3.RIGHT, Color(0.08, 0.08, 0.08, 0.9))
-	wheel(Vector3(0, 0.16, 0.42), 0.16, Vector3.RIGHT, Color(0.08, 0.08, 0.08, 0.9))
-	_rider(Vector3(0, 0.28, 0.02), "scooter")
-
-func _bike() -> void:
-	var frame := Color(0.45, 0.18, 0.14, 0.4)
-	var dark := Color(0.1, 0.1, 0.11, 0.6)
-	prism(Vector3(0, 0.55, -0.15), Vector3(0, 0.32, 0.45), 0.016, 0.016, frame, 2.0)
-	prism(Vector3(0, 0.32, 0.45), Vector3(0, 0.78, 0.05), 0.016, 0.016, frame, 2.0)
-	prism(Vector3(0, 0.78, 0.05), Vector3(0, 0.55, -0.15), 0.015, 0.015, frame, 2.0)
-	prism(Vector3(0, 0.32, 0.45), Vector3(0, 0.32, -0.42), 0.014, 0.014, frame, 2.0)
-	prism(Vector3(0, 0.55, -0.15), Vector3(0, 0.95, -0.32), 0.014, 0.012, dark, 2.0)
-	fquad([Vector3(-0.16, 0.96, -0.38), Vector3(0.16, 0.96, -0.38), Vector3(0.14, 1.0, -0.22)], dark, 2.0)
-	fquad([Vector3(-0.06, 0.8, 0.08), Vector3(0.06, 0.8, 0.08), Vector3(0.05, 0.84, 0.2), Vector3(-0.05, 0.84, 0.2)], dark, 2.0)
-	wheel(Vector3(0, 0.34, -0.55), 0.34, Vector3.RIGHT, Color(0.07, 0.07, 0.07, 0.9))
-	wheel(Vector3(0, 0.34, 0.5), 0.34, Vector3.RIGHT, Color(0.07, 0.07, 0.07, 0.9))
-	_rider(Vector3(0, 0.78, 0.02), "bike")
-
-func _jogger() -> void:
-	_person_jog(Vector3.ZERO, Color(0.55, 0.22, 0.2, 0.75), Color(0.16, 0.18, 0.28, 0.8))
-
-func _police() -> void:
-	## Steady red and blue. No department name, and the bar does not strobe.
-	var white := Color(0.84, 0.84, 0.80, 0.42)
-	var glass := Color(0.08, 0.10, 0.12, 0.06)
-	var dark := Color(0.1, 0.1, 0.11, 0.7)
-	box(Vector3(0, 0.48, 0.05), Vector3(1.65, 0.52, 4.15), white, 2.0)
-	box(Vector3(0, 1.02, -0.2), Vector3(1.48, 0.48, 1.85), white, 2.0)
-	fquad([Vector3(-0.7, 0.82, -1.05), Vector3(0.7, 0.82, -1.05), Vector3(0.66, 1.22, 0.65), Vector3(-0.66, 1.22, 0.65)], glass, 3.0)
-	fquad([Vector3(-0.32, 1.3, -0.2), Vector3(-0.1, 1.3, -0.2), Vector3(-0.1, 1.4, 0.12), Vector3(-0.32, 1.4, 0.12)], Color(0.75, 0.1, 0.08, 0.2), 6.0)
-	fquad([Vector3(0.1, 1.3, -0.2), Vector3(0.32, 1.3, -0.2), Vector3(0.32, 1.4, 0.12), Vector3(0.1, 1.4, 0.12)], Color(0.12, 0.24, 0.82, 0.2), 6.0)
-	wheel(Vector3(-0.7, 0.28, -1.3), 0.28, Vector3.RIGHT, dark, 6)
-	wheel(Vector3(0.7, 0.28, -1.3), 0.28, Vector3.RIGHT, dark, 6)
-	wheel(Vector3(-0.7, 0.28, 1.25), 0.28, Vector3.RIGHT, dark, 6)
-	wheel(Vector3(0.7, 0.28, 1.25), 0.28, Vector3.RIGHT, dark, 6)
-
-func _performer() -> void:
-	_person_stand(Vector3.ZERO, Color(0.48, 0.16, 0.22, 0.7), Color(0.12, 0.1, 0.1, 0.8), true)
-
-## No shipped person mesh (no glb or res in this project). Riders are sculpted here, one warm skin tone.
-func _rider(at: Vector3, pose: String) -> void:
-	var skin := Color(0.55, 0.38, 0.28, 0.62)
-	var shirt := Color(0.2, 0.28, 0.38, 0.7)
-	var vest := Color(0.85, 0.62, 0.12, 0.55)
-	if pose == "bike":
-		bone(at + Vector3(0, 0.0, 0), at + Vector3(0, 0.28, -0.02), 0.09, 0.1, shirt, 4.0)
-		bone(at + Vector3(0, 0.28, -0.02), at + Vector3(0, 0.48, -0.04), 0.1, 0.08, shirt, 4.0)
-		_head(at + Vector3(0, 0.60, -0.05), 0.09, 0.11, 0.1, skin, Color(0.15, 0.12, 0.1, 0.7), 2.0)
-		bone(at + Vector3(0.08, 0.0, 0.02), at + Vector3(0.1, -0.22, 0.16), 0.045, 0.04, skin, 4.0)
-		bone(at + Vector3(0.1, -0.22, 0.16), at + Vector3(0.08, -0.42, 0.28), 0.04, 0.035, skin, 4.0)
-		bone(at + Vector3(-0.08, 0.0, 0.0), at + Vector3(-0.1, -0.2, -0.12), 0.045, 0.04, skin, 4.0)
-		bone(at + Vector3(-0.1, -0.2, -0.12), at + Vector3(-0.06, -0.4, -0.02), 0.04, 0.035, skin, 4.0)
-		bone(at + Vector3(0.1, 0.4, -0.02), at + Vector3(0.14, 0.22, -0.22), 0.035, 0.03, skin, 4.0)
-		bone(at + Vector3(-0.1, 0.4, -0.02), at + Vector3(-0.14, 0.22, -0.22), 0.035, 0.03, skin, 4.0)
-	else:
-		bone(at + Vector3(0, 0.15, 0), at + Vector3(0, 0.55, -0.02), 0.11, 0.12, vest, 4.0)
-		bone(at + Vector3(0, 0.55, -0.02), at + Vector3(0, 0.78, -0.04), 0.1, 0.08, shirt, 4.0)
-		_head(at + Vector3(0, 0.92, -0.05), 0.09, 0.11, 0.1, skin, Color(0.12, 0.12, 0.13, 0.6), 2.0)
-		bone(at + Vector3(0.08, 0.15, 0), at + Vector3(0.1, -0.15, 0.05), 0.05, 0.045, Color(0.15, 0.16, 0.2, 0.8), 4.0)
-		bone(at + Vector3(-0.08, 0.15, 0), at + Vector3(-0.1, -0.15, 0.05), 0.05, 0.045, Color(0.15, 0.16, 0.2, 0.8), 4.0)
-		bone(at + Vector3(0.12, 0.62, -0.02), at + Vector3(0.16, 0.85, -0.28), 0.035, 0.03, skin, 4.0)
-		bone(at + Vector3(-0.12, 0.62, -0.02), at + Vector3(-0.16, 0.85, -0.28), 0.035, 0.03, skin, 4.0)
-
-func _person_jog(at: Vector3, shirt: Color, pants: Color) -> void:
-	var skin := Color(0.48, 0.32, 0.24, 0.6)
-	bone(at + Vector3(0, 0.85, 0), at + Vector3(0, 1.25, -0.08), 0.1, 0.12, shirt, 4.0)
-	bone(at + Vector3(0, 1.25, -0.08), at + Vector3(0, 1.48, -0.1), 0.08, 0.07, shirt, 4.0)
-	_head(at + Vector3(0, 1.62, -0.1), 0.09, 0.11, 0.1, skin, Color(0.18, 0.12, 0.1, 0.75), 2.0)
-	bone(at + Vector3(0.06, 0.82, 0), at + Vector3(0.08, 0.45, -0.22), 0.055, 0.045, pants, 4.0)
-	bone(at + Vector3(0.08, 0.45, -0.22), at + Vector3(0.06, 0.02, -0.34), 0.045, 0.035, skin, 4.0)
-	bone(at + Vector3(-0.06, 0.82, 0), at + Vector3(-0.07, 0.48, 0.16), 0.055, 0.045, pants, 4.0)
-	bone(at + Vector3(-0.07, 0.48, 0.16), at + Vector3(-0.04, 0.02, 0.32), 0.045, 0.035, skin, 4.0)
-	bone(at + Vector3(0.12, 1.35, -0.08), at + Vector3(0.16, 1.05, 0.08), 0.035, 0.03, skin, 4.0)
-	bone(at + Vector3(-0.12, 1.35, -0.08), at + Vector3(-0.18, 1.08, -0.22), 0.035, 0.03, skin, 4.0)
-
-func _person_stand(at: Vector3, shirt: Color, pants: Color, guitar: bool) -> void:
-	var skin := Color(0.62, 0.44, 0.32, 0.58)
-	bone(at + Vector3(0, 0.85, 0), at + Vector3(0, 1.28, 0), 0.11, 0.13, shirt, 4.0)
-	bone(at + Vector3(0, 1.28, 0), at + Vector3(0, 1.5, 0), 0.08, 0.07, shirt, 4.0)
-	_head(at + Vector3(0, 1.66, 0), 0.095, 0.12, 0.1, skin, Color(0.2, 0.14, 0.1, 0.7), 2.0)
-	bone(at + Vector3(0.07, 0.85, 0), at + Vector3(0.08, 0.42, 0.02), 0.055, 0.045, pants, 4.0)
-	bone(at + Vector3(0.08, 0.42, 0.02), at + Vector3(0.07, 0.02, 0.04), 0.04, 0.035, skin, 4.0)
-	bone(at + Vector3(-0.07, 0.85, 0), at + Vector3(-0.08, 0.42, -0.02), 0.055, 0.045, pants, 4.0)
-	bone(at + Vector3(-0.08, 0.42, -0.02), at + Vector3(-0.07, 0.02, 0.0), 0.04, 0.035, skin, 4.0)
-	bone(at + Vector3(-0.14, 1.3, 0), at + Vector3(-0.28, 1.05, 0.1), 0.035, 0.03, skin, 4.0)
-	bone(at + Vector3(0.14, 1.3, 0), at + Vector3(0.22, 1.0, 0.16), 0.035, 0.03, skin, 4.0)
-	if guitar:
-		var wood := Color(0.42, 0.26, 0.14, 0.55)
-		fquad([Vector3(0.05, 0.85, 0.12), Vector3(0.22, 0.7, 0.18), Vector3(0.16, 1.05, 0.2), Vector3(-0.02, 1.15, 0.14)], wood, 2.0)
-		prism(Vector3(0.02, 1.12, 0.14), Vector3(-0.08, 1.55, 0.1), 0.015, 0.012, Color(0.3, 0.22, 0.14, 0.5), 2.0)
-
-func _flamingo() -> void:
-	var pink := Color(0.82, 0.45, 0.5, 0.6)
-	var pale := Color(0.9, 0.7, 0.68, 0.58)
-	var beak := Color(0.85, 0.75, 0.7, 0.5)
-	bone(Vector3(0, 0.02, 0.05), Vector3(0.02, 0.55, -0.02), 0.012, 0.014, pink, 4.0)
-	bone(Vector3(0.02, 0.55, -0.02), Vector3(0, 0.85, 0.02), 0.02, 0.045, pink, 4.0)
-	## An S: up, forward, then the head drops.
-	bone(Vector3(0, 0.88, 0.04), Vector3(0.0, 1.15, -0.06), 0.02, 0.018, pale, 4.0)
-	bone(Vector3(0, 1.15, -0.06), Vector3(0, 1.28, 0.02), 0.016, 0.018, pale, 4.0)
-	_head(Vector3(0, 1.32, 0.04), 0.03, 0.028, 0.04, pale, pale)
-	fquad([Vector3(0, 1.33, 0.07), Vector3(0.012, 1.3, 0.08), Vector3(0, 1.22, 0.16)], beak, 2.0)
-	fquad([Vector3(0, 1.24, 0.14), Vector3(0.008, 1.22, 0.15), Vector3(0, 1.2, 0.2)], Color(0.08, 0.08, 0.08, 0.6), 2.0)
-	fquad([Vector3(-0.04, 0.9, -0.02), Vector3(0.08, 0.95, -0.08), Vector3(0.02, 0.8, 0.12)], pink.darkened(0.15), 0.0)
-
-func _umbrella() -> void:
-	var a := Color(0.55, 0.16, 0.14, 0.75)
-	var b := Color(0.78, 0.72, 0.58, 0.7)
-	var pole := Color(0.7, 0.7, 0.66, 0.45)
-	for i in 8:
-		var t0 := float(i) / 8.0 * TAU
-		var t1 := float(i + 1) / 8.0 * TAU
-		var col := a if i % 2 == 0 else b
-		fquad([Vector3(0, 1.15, 0), Vector3(cos(t0) * 0.95, 0.92, sin(t0) * 0.95), Vector3(cos(t1) * 0.95, 0.92, sin(t1) * 0.95)], col, 4.0)
-	prism(Vector3(0, 0.02, 0), Vector3(0, 1.12, 0), 0.02, 0.018, pole, 2.0)
-
-func _bolt() -> void:
-	var c := Color(0.82, 0.88, 1.0, 0.15)
-	var pts := [Vector2(0, 70), Vector2(6, 40), Vector2(-4, 18), Vector2(8, -10), Vector2(-2, -35), Vector2(3, -70)]
-	for i in pts.size() - 1:
-		var p: Vector2 = pts[i]; var q: Vector2 = pts[i + 1]
-		fquad([Vector3(p.x - 1.5, p.y, 0), Vector3(p.x + 1.5, p.y, 0), Vector3(q.x + 1.2, q.y, 0), Vector3(q.x - 1.2, q.y, 0)], c, 6.0)
-	fquad([Vector3(6, 40, 0), Vector3(8, 38, 0), Vector3(22, 8, 4), Vector3(16, 4, 3)], c, 6.0)
-
-func _leaf() -> void:
-	cur = 1
-	var dry := Color(0.36, 0.34, 0.16, 0.92)
-	var tip := Color(0.42, 0.28, 0.12, 0.85)
-	var ax := Vector3(0.15, 1.0, 0.2).normalized()
-	for i in 5:
-		var s := float(i) / 4.0
-		var x := (float(i) - 2.0) * 0.07
-		fquad([Vector3(x, 0, 0), Vector3(x + 0.05, 0.01, 0.12 + s * 0.15), Vector3(x - 0.01, 0, 0.28 + s * 0.12)], dry.lerp(tip, s), 8.0, Vector4(1, s, 0, 7.0), Vector3.ZERO, ax)
-
-func _paper() -> void:
-	cur = 1
-	var ax := Vector3(1, 0.4, 0.2).normalized()
-	fquad([Vector3(-0.08, 0, -0.06), Vector3(0.08, 0.01, -0.05), Vector3(0.07, 0, 0.06), Vector3(-0.06, -0.01, 0.05)], Color(0.82, 0.8, 0.72, 0.9), 8.0, Vector4(1, 0.4, 0, 7.0), Vector3.ZERO, ax)
-	fquad([Vector3(-0.02, 0.005, -0.04), Vector3(0.05, 0.01, -0.02), Vector3(0.04, 0.005, 0.04)], Color(0.55, 0.54, 0.5, 0.85), 8.0, Vector4(1, 0.7, 0, 7.0), Vector3.ZERO, ax)
-
-func _steam() -> void:
-	cur = 1
-	var c := Color(0.85, 0.86, 0.88, 0.35)
-	for i in 3:
-		var a := float(i) * TAU / 3.0
-		var x := cos(a); var z := sin(a)
-		fquad([Vector3(-0.18 * z, 0, -0.18 * x), Vector3(0.18 * z, 0, 0.18 * x), Vector3(0.28 * z, 0.7, 0.28 * x), Vector3(-0.28 * z, 0.7, -0.28 * x)], c, 8.0, Vector4(0, float(i) * 0.33, 0, 8.0))
-
-func _moth() -> void:
-	var dust := Color(0.72, 0.68, 0.52, 0.7)
-	fquad([Vector3(-0.03, 0, 0), Vector3(0, 0.02, 0), Vector3(0.03, 0, 0), Vector3(0, -0.015, 0)], dust, 4.0, Vector4(1, 0.5, 0, 9.0))
-
-func _head(c: Vector3, rx: float, ry: float, rz: float, col: Color, eye: Color, kind := 0.0) -> void:
-	var u := c + Vector3(0, ry, 0); var d := c + Vector3(0, -ry * 0.6, 0)
-	var r := c + Vector3(rx, 0, 0); var l := c + Vector3(-rx, 0, 0)
-	var f := c + Vector3(0, 0, -rz); var b := c + Vector3(0, 0, rz * 0.7)
-	var iu := vert(u, col, kind); var id := vert(d, col, kind)
-	var ir := vert(r, eye, kind); var il := vert(l, eye, kind)
-	var ifr := vert(f, col, kind); var ib := vert(b, col, kind)
-	tri(iu, ifr, ir); tri(iu, ir, ib); tri(iu, ib, il); tri(iu, il, ifr)
-	tri(id, ir, ifr); tri(id, ib, ir); tri(id, il, ib); tri(id, ifr, il)
-
-static func make_mesh(d: Dictionary, soft: bool) -> ArrayMesh:
-	var k := "soft" if soft else "solid"
-	var p: PackedVector3Array = d[k + "_p"]
-	if p.is_empty(): return null
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = p
-	arrays[Mesh.ARRAY_NORMAL] = d[k + "_n"]
-	arrays[Mesh.ARRAY_COLOR] = d[k + "_c"]
-	arrays[Mesh.ARRAY_TEX_UV] = d[k + "_uv"]
-	arrays[Mesh.ARRAY_CUSTOM0] = d[k + "_w"]
-	arrays[Mesh.ARRAY_CUSTOM1] = d[k + "_h"]
-	arrays[Mesh.ARRAY_CUSTOM2] = d[k + "_a"]
-	arrays[Mesh.ARRAY_INDEX] = d[k + "_i"]
-	var fl := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, fl)
-	var box := m.get_aabb().grow(5.0)
-	m.custom_aabb = box
-	return m
-
-static func compose(items: Array, protos: Dictionary) -> Array:
-	var outp: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-	var outn: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-	var outc: Array = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
-	var outu: Array = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
-	var outw: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
-	var outh: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
-	var outa: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
-	var outi: Array = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
-	for item in items:
-		var row: Dictionary = item.row
-		var xf: Transform3D = item.xf
-		var src: Dictionary = protos[row.kind]
-		var flap := float(row.get("flap", -1.0))
-		var phase := float(row.get("phase", 0.0))
-		for soft_i in 2:
-			var key := "soft" if soft_i == 1 else "solid"
-			var p: PackedVector3Array = src[key + "_p"]
-			var count := p.size()
-			if count == 0: continue
-			var bucket := 2 if soft_i == 1 else (1 if AIR.has(String(row.kind)) else 0)
-			var base: int = outp[bucket].size()
-			var n: PackedVector3Array = src[key + "_n"]
-			var uv: PackedVector2Array = src[key + "_uv"]
-			var w: PackedFloat32Array = src[key + "_w"]
-			var h: PackedFloat32Array = src[key + "_h"]
-			var a: PackedFloat32Array = src[key + "_a"]
-			var ix: PackedInt32Array = src[key + "_i"]
-			var cols: PackedColorArray = src[key + "_c"]
-			for i in count:
-				outp[bucket].append(xf * p[i])
-				var nn: Vector3 = xf.basis * n[i]
-				outn[bucket].append(nn.normalized() if nn.length_squared() > 1e-8 else Vector3.UP)
-				outc[bucket].append(cols[i])
-				outu[bucket].append(Vector2(uv[i].x, phase))
-				var anim := w[i * 4 + 3]
-				if flap >= 0.0 and anim > 0.5 and anim < 5.0: anim = flap
-				outw[bucket].append(w[i * 4]); outw[bucket].append(w[i * 4 + 1]); outw[bucket].append(w[i * 4 + 2]); outw[bucket].append(anim)
-				var hinge: Vector3 = xf * Vector3(h[i * 4], h[i * 4 + 1], h[i * 4 + 2])
-				outh[bucket].append(hinge.x); outh[bucket].append(hinge.y); outh[bucket].append(hinge.z); outh[bucket].append(0.0)
-				var axis: Vector3 = xf.basis * Vector3(a[i * 4], a[i * 4 + 1], a[i * 4 + 2])
-				outa[bucket].append(axis.x); outa[bucket].append(axis.y); outa[bucket].append(axis.z); outa[bucket].append(0.0)
-			for t in ix.size():
-				outi[bucket].append(base + int(ix[t]))
-	var meshes: Array = []
-	for b in 3:
-		if outp[b].is_empty():
-			meshes.append(null)
-			continue
-		var d := {"solid_p": outp[b], "solid_n": outn[b], "solid_c": outc[b], "solid_uv": outu[b], "solid_w": outw[b], "solid_h": outh[b], "solid_a": outa[b], "solid_i": outi[b]}
-		meshes.append(make_mesh(d, false))
-	return meshes
+## slots: [[slot number, Shape], ...] -> one mesh
+static func fleet(slots: Array) -> ArrayMesh:
+	var all := Shape.new(); var v := PackedFloat32Array()
+	for e: Array in slots:
+		var s: Shape = e[1]; var from := all.p.size(); all.p.append_array(s.p); all.n.append_array(s.n); all.c.append_array(s.c); all.uv.append_array(s.uv); all.a.append_array(s.a); all.h.append_array(s.h); v.append_array(s.v)
+		for u: Vector2 in s.u2: all.u2.append(Vector2(e[0], u.y))
+		for i: int in s.ix: all.ix.append(i + from)
+	if all.ix.is_empty(): return null
+	var d := []; d.resize(Mesh.ARRAY_MAX); d[Mesh.ARRAY_VERTEX] = all.p; d[Mesh.ARRAY_NORMAL] = all.n; d[Mesh.ARRAY_COLOR] = all.c; d[Mesh.ARRAY_TEX_UV] = all.uv; d[Mesh.ARRAY_TEX_UV2] = all.u2; d[Mesh.ARRAY_CUSTOM0] = all.a; d[Mesh.ARRAY_CUSTOM1] = all.h; d[Mesh.ARRAY_CUSTOM2] = v; d[Mesh.ARRAY_INDEX] = all.ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)); return m
