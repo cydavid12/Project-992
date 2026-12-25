@@ -7,6 +7,8 @@ Paused 25 December 2026. Nothing below has been started. Read `CLAUDE.md`, then 
 3. A few tiles only: `python3 Runtime/worldgen/wg_tiles.py miami --only=x0,y0,x1,y1`, then `Runtime/worldgen/tools/pack_miami.sh`. Tile = 256 m, `x = floor(X/256)`, `y = floor(Z/256)` in Godot metres.
 4. Picture in the app: `Runtime/worldgen/tools/shot.sh name x,z HH:MM` writes `/tmp/z_name.png`. Same spot beside a photograph: `Runtime/lab/same_spot.py`.
 
+**State of the last full build** (2d4f723, 640 tiles, pictures `Handoff/renders/worldgen/miami_final_six.jpg`): bridges, lanes of 25 December and the clear path are in. Million triangles, `ultra`, 960x624: Ocean Drive km 0.6 2.49, MacArthur km 4.6 1.09, km 8.0 0.87, Biscayne km 9.6 1.37, Brickell km 11.7 2.91, Julia Tuttle km 22.8 2.59. The first two and Brickell are not the exact spots measured before.
+
 **Traps**
 - A Godot step that saves tiles must run through `godot/draw.sh`, never `--headless`: that saves every instance without its position and says nothing.
 - `Runtime/director`, `streets`, `facades`, `nature`, `venue` and `app` belong to other tracks. Street-level photographs never go into git; the repo is public.
@@ -47,6 +49,8 @@ From the pictures of this stretch also: a slanted glass block and a low stone ha
 **Done when:** the outline matches a photograph from km 3.95 and km 8.0, the grid does not shimmer while driving, and the triangle goal of item 1 still holds.
 
 ## 4. Smaller faults, not started
+- A dark band across road, grass and walls at km 6.5 and 24.6; suspected: the step between two shadow ranges at 110 m (rt/light), untested. The sand-coloured mounds at km 26.4 are probably gone with the old parapets; no picture was taken.
+- Parapet open at km 25.72, 21.6 m left of the path. Eight decks with 4.70 to 4.90 m instead of 4.9 m. `wg_check` lists 9 objects on the road, on lanes `wg_clear.py` does not know (service roads, turning areas).
 - Ocean Drive, south end: a plain slab where stepped Art Deco hotels and trees stand.
 - MacArthur: photographs show a wide grass strip, hedge, steel rail and ships behind it; ours has walls close by.
 - 21 houses begin 0.1 to 1.6 m above ground, and `wg_check.py` does not catch it.
