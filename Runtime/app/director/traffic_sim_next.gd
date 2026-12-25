@@ -545,7 +545,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 
 ## The chase camera is 6.6 m behind the middle of the Porsche and 1.75 m up (Runtime/app/core/chase_camera.gd): metres that a vehicle standing behind keeps to its tail.
 func _keep(i: int) -> float:
-	return 16.4 if TALL.has(kind[i]) else 13.2
+	return 18.8 if TALL.has(kind[i]) else 13.9      # 11 and 14 m are wanted; they come to rest up to 4 m (high ones) or 2.5 m inside this
 
 
 ## Is it still standing across a junction where others want to pass?
@@ -756,6 +756,8 @@ func _drive(i: int, dt: float) -> void:
 			var keep := 6.5 if vi < 3.0 and _in_crossing(i) else _keep(i)
 			var y := (keep + maxf(0.0, vi * 1.5 + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))) / maxf(gap, 0.5)
 			acc = minf(acc, maxf(am * (1.0 - y * y), -0.9 if gap < keep - 4.0 else -1.7 if gap < keep - 0.6 else -2.4))
+			if gap < keep and vi < 3.0:                          # the last metres: comes to rest rather than creep on
+				acc = minf(acc, -0.9)
 	for w in side.get(i, []):                                 # somebody beside it goes first where there is no room for two
 		acc = minf(acc, maxf(w[1], -2.4 if ego else -3.0))
 		if w[0] - f < 0.5 and vi < 0.1:
@@ -792,6 +794,10 @@ func _drive(i: int, dt: float) -> void:
 							wall = st[q] - f
 							break
 						has = false
+			if ego and has and lamp and off > 0.0:                 # too late to stop: then it does not slow down of its own accord either before it is over the line
+				var left := g.until_red(c, now) - 0.6
+				if left < 12.0:
+					vt = maxf(vt, minf(vi, off / maxf(left, 0.1)))
 			var stub: bool = m + 2 < p.size() and g.lane_len[p[m + 1]] < ln[i] + 2.0 and (g.conn_foe0[p[m + 2] - g.nl + 1] > g.conn_foe0[p[m + 2] - g.nl] or g.conn_tls[p[m + 2] - g.nl] >= 0)      # nowhere to wait behind this turn
 			if not has and (lamp or stub or g.conn_foe0[c + 1] > g.conn_foe0[c]):
 				if lamp and g.signal_of(c, now) == Graph.RED:

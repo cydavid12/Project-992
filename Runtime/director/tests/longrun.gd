@@ -301,6 +301,7 @@ func _overlap(s, all: bool) -> void:
 ## 6.6 m behind the middle of the Porsche, turning after it with the same delay. And who is nearer behind its tail than 11 m (14 m above 1.8 m of height),
 ## measured along the way the Porsche itself has come, so in its own lane also round a bend.
 const HIGH := ["suv_large", "van", "delivery_van", "kei_van", "box_truck", "city_bus", "coach"]
+var close_at := {}
 var cam_yaw := 1e9
 var cam_in := {}
 var close_in := {}
@@ -338,6 +339,10 @@ func _camera(s, t: int) -> void:
 		var d := _behind(nose, -q.basis.z, mid)
 		if d >= 0.0 and d < (14.0 if s.kind[i] in HIGH else 11.0) and s.park[i] < 0.0 and s.leave[i] < 0.0:
 			near = true
+			var kk := "%s %s" % ["high" if s.kind[i] in HIGH else "low", "standing" if stand and s.v[i] < 0.1 else "driving"]
+			var bin: Array = close_at.get_or_add(kk, [0.0, 0.0, 0.0, 0.0])      # seconds: less than 0.5 m short of it, 0.5 to 2 m, 2 to 5 m, more
+			var short: float = (14.0 if s.kind[i] in HIGH else 11.0) - d
+			bin[0 if short < 0.5 else 1 if short < 2.0 else 2 if short < 5.0 else 3] += 0.2
 			if s.now - close_in.get(id, -1e9) > 3.0:
 				note("close_times", [snappedf(d, 0.1), _who(s, i), _who(s, 0), "standing" if stand else "driving", s.why[i]])
 			close_in[id] = s.now
@@ -589,7 +594,7 @@ func finish(part := false) -> void:
 	if part:
 		for k in D.report:
 			if not c.has(k): c[k] = D.report[k]
-	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits,
+	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits, "seconds_too_close": close_at,
 		"routes": {"road_pieces_driven": road_n, "driven_again_within_30min": road_30, "km_stretches": grams_n, "same_km_in_same_visit": gram_visit, "same_km_as_the_day_before": gram_day, "different_km_stretches": grams.size()},
 		"events": ev, "event_ids": ids, "weather_seconds": states, "memory_mb": mem, "notes": notes}
 	if A.out != "":
