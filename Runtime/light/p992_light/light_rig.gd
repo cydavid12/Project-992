@@ -24,6 +24,9 @@ var slug := "miami"
 var date := {"year": 2026, "month": 12, "day": 25}
 var hour := 13.0
 var weather := {}                    ## the blended weather now shown
+var utc := -1.0                      ## unix time; when set it replaces date and hour for the sky
+var physical := true                 ## follows the project setting use_physical_light_units
+var manual := false                  ## true: the owner calls step(dt) itself
 var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
@@ -70,7 +73,7 @@ func _init() -> void:
 	set_weather("clear", 0.0)
 
 func _here(f: String) -> String:
-	return (get_script() as Script).resource_path.get_base_dir().path_join(f)
+	return (P992Presets as Script).resource_path.get_base_dir().path_join(f)   # not get_script(): app_rig.gd may be extended from elsewhere
 
 func set_place(s: String) -> void:
 	slug = s
@@ -138,7 +141,8 @@ func _ready() -> void:
 	attributes.exposure_shutter_speed = 60.0
 	attributes.frustum_far = 60000.0
 	world_env.environment = env
-	world_env.camera_attributes = attributes
+	physical = ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units")
+	if physical: world_env.camera_attributes = attributes   # otherwise the rig exposes its own lights and lamps keep picture units
 	world_env.compositor = Compositor.new()
 	world_env.compositor.compositor_effects = [air, lens]
 	add_child(world_env)
@@ -187,7 +191,19 @@ static func daylight_lux(alt_deg: float) -> float:
 	return 0.0
 
 func _process(dt: float) -> void:
-	_update(dt)
+	if not manual: _update(dt)
+
+func step(dt: float) -> void:
+	if is_node_ready(): _update(dt)
+
+var wind := Vector2.ZERO             ## m/s towards +X, +Z; zero = the place's usual wind
+var _wind := Vector2.ZERO
+func _ease_winds(dt: float) -> void:
+	var want := wind
+	if want == Vector2.ZERO:
+		var to := deg_to_rad(place.wind_from + 180.0)
+		want = Vector2(sin(to), -cos(to)) * maxf(1.0, place.wind + weather.wind)
+	_wind = want if _wind == Vector2.ZERO else _wind.lerp(want, 1.0 - exp(-dt / 60.0))
 
 func _update(dt: float) -> void:
 	_frame += 1
@@ -198,7 +214,8 @@ func _update(dt: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + dt / _blend_s)
 		_mix_weather()
-	state = P992Almanac.at(place, date, hour)
+	state = P992Almanac.at_days(place, utc / 86400.0 - 10957.5) if utc >= 0.0 else P992Almanac.at(place, date, hour)
+	_ease_winds(dt)
 	var w := weather
 	var cam := get_viewport().get_camera_3d()
 	var pos := cam.global_position if cam else Vector3.ZERO
@@ -223,10 +240,8 @@ func _update(dt: float) -> void:
 		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.004   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
 		_glow_uniform.append([deg_to_rad(g[0]), deg_to_rad(g[1]), k, Vector3(g[3][0], g[3][1], g[3][2])])
 		city += k * 2.0
-	var to := deg_to_rad(place.wind_from + 180.0)
-	var speed := maxf(1.0, place.wind + w.wind)
-	_low_wind += Vector2(sin(to), -cos(to)) * speed * (1.0 + w.base / 3500.0) * dt
-	_high_wind += Vector2(sin(to + 0.3), -cos(to + 0.3)) * speed * 3.2 * dt
+	_low_wind += _wind * (1.0 + w.base / 3500.0) * dt
+	_high_wind += _wind.rotated(0.3) * 3.2 * dt
 	var c: Dictionary = P992Presets.TABLE[quality]
 	var ground := Vector3(place.albedo[0], place.albedo[1], place.albedo[2]).lerp(Vector3(0.78, 0.8, 0.82), place.snow[month])
 
@@ -306,7 +321,7 @@ func _update(dt: float) -> void:
 	# Godot 4.8 bakes the exposure into the sky's reflection map and multiplies by it again (sky.cpp: baked_exposure holds only the
 	# luminance multiplier). So the engine's factor is held at exactly 1 and the sky shader applies the exposure itself.
 	var norm := kcd_to_picture() / 1000.0
-	env.background_intensity = 1.0 / norm
+	env.background_intensity = 1.0 / norm if physical else 1.0
 	sky_mat.set_shader_parameter("exposure", kcd_to_picture())
 	air.esun = Color(esun.x, esun.y, esun.z, maxf(shade, 0.02))
 	air.esky = Color(maxf(sky_klux.x, 1e-7), maxf(sky_klux.y, 1e-7), maxf(sky_klux.z, 1e-7), kcd_to_picture())
@@ -331,7 +346,8 @@ func _set_light(l: DirectionalLight3D, d: Vector3, e: Vector3, on: bool) -> void
 	l.visible = on and top > 1e-7
 	if not l.visible: return
 	l.light_color = Color(e.x / top, e.y / top, e.z / top).linear_to_srgb()
-	l.light_intensity_lux = top * 1000.0
+	if physical: l.light_intensity_lux = top * 1000.0
+	else: l.light_energy = top * kcd_to_picture() / PI
 	l.global_basis = Basis.looking_at(-d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT)
 
 func _shift(m: Dictionary, pos: Vector3, height: float) -> Vector4:
