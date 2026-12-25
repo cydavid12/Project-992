@@ -13,12 +13,13 @@ static func read(base: String) -> Dictionary:
 			var q: PackedByteArray = cut.call("col"); var c := PackedColorArray(); c.resize(q.size() / 4)
 			for i in c.size(): c[i] = Color8(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3])
 			a[Mesh.ARRAY_COLOR] = c
+		if at.has("base"): a[Mesh.ARRAY_CUSTOM0] = cut.call("base")
 		out[s.material] = a
 	return out
 
 static func mesh(surfaces: Dictionary, mats: Dictionary, lods := true) -> ArrayMesh:
 	var m := ImporterMesh.new()
-	for n: String in surfaces: m.add_surface(Mesh.PRIMITIVE_TRIANGLES, surfaces[n], [], {}, mats.get(n), n)
+	for n: String in surfaces: m.add_surface(Mesh.PRIMITIVE_TRIANGLES, surfaces[n], [], {}, mats.get(n), n, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if surfaces[n][Mesh.ARRAY_CUSTOM0] != null else 0)
 	if lods: m.generate_lods(25.0, 60.0, [])
 	return m.get_mesh()
 
