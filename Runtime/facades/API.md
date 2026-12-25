@@ -40,6 +40,9 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
 - `install.sh` must draw (not `--headless`): it takes `GODOT` or worldgen's `draw.sh`. Scan colour comes from the PNG (KTX2 is decoded twice).
 - Worldgen's check after the build with all tracks: tile_11_-3 and tile_12_-5 are over its 32 MB limit at level 0 (`cache/worldgen/miami/validation.json`).
 
+- Mediterranean variant (`style="med"`): arcade of shallow arches on piers, blind arches over the windows, tile eave on brackets, no eyebrows or stripes.
+- Contact shade (`shade` material, multiplies the ground) under umbrellas, planters, tables and awnings; one soft light pool per ground floor at night; neon is one-sided.
+
 ## Not done, not checked
 - No people and no parked cars: not this track's (each hotel has its own one to three scanned palms, the city's rows are worldgen's), and the main reason the pictures still read as computer-made. The generated pavement is wider than
   the real one (kerb about 10 m from the wall instead of 6 to 7).
