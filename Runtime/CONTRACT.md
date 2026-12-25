@@ -104,3 +104,11 @@ Cause found: review pictures were 800 to 960 pixels wide, drawn in the automatic
 - **App:** real pixels never fall below 67% of the display's own pixels per side in any preset, Battery Saver included (it saves with frame rate, distance, shadows, effects). The governor lowers effects first, resolution last and never below that floor. Preset High and Ultra aim at 77% to 100%. Text on plate and signs must be readable without stair steps.
 - **Causes besides resolution** are faults as well: thin geometry without coverage (use alpha-to-coverage or MSAA for plants and railings), textures without mipmaps or anisotropic filtering, low texture density near the car (at least 512 px per metre within 10 m), noisy shadows and reflections, ghosting behind the car.
 - The lab measures it: edge stair steps and shimmer over 60 frames at 2560x1440 are part of the temporal and material scores.
+
+## Section 28: acceleration (owner, 25 December, 07:20 UTC)
+- Milestone at the existing deadline, 27 December 01:30 UTC, never moved: the strongest verified Mac test package (Miami's set path), with its open faults named. Work goes on after it until every place meets the standard.
+- Reuse first: `Runtime/tech/VERDICTS.md`, then a mature free library, then own code. New tools only when a named bottleneck needs one: licence, security and version pinned before use; paid ones need the owner.
+- Closed loop for every visible change: build, start the app, take a full-size picture, inspect, fix, take it again. Reading code never proves a picture. Keep the before and after pair.
+- Workers: Claude for look, architecture, integration; NVIDIA-hosted models (`Tools/nv/queue.py`, `run.sh`, the role the directive gives to Qwen) for features, tests, audits, repairs. Measured: 16 short calls or about 6 to 8 long jobs at once; the service answers 503 when full.
+- Independent inspection: `Tools/nv/inspect.py` names faults in any full-size picture; the lab measures; a second reviewer decides. No maker passes its own work, no inspector score is a pass by itself.
+- Order of work: what the eye sees first around the Porsche, then what blocks a release, then the rest.
