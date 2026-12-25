@@ -14,7 +14,7 @@ var sea := BASE.duplicate()
 ## Sea per place: what the open coast there usually looks like. Swell directions are atan2(z, x) of travel, x east, z south.
 const PLACES := {
 	"iceland": {"look": "atlantic", "fetch": 350000.0, "depth": 8.0, "swell": Vector4(2.1, 11.5, -1.35, .21), "swell2": Vector4(.6, 8, -.8, .35)},
-	"miami": {"look": "miami", "fetch": 90000.0, "depth": 5.0, "swell": Vector4(.55, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
+	"miami": {"look": "miami", "fetch": 90000.0, "depth": 5.0, "swell": Vector4(.75, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
 	"dubai": {"look": "miami", "fetch": 120000.0, "depth": 5.0, "swell": Vector4(.35, 6, .8, .3)},
 	"amalfi": {"look": "amalfi", "fetch": 90000.0, "depth": 14.0, "swell": Vector4(.45, 6, -1.4, .35)},
 	"norway": {"look": "fjord", "fetch": 5000.0, "depth": 40.0, "swell": Vector4(0, 10, 0, .2)},
@@ -36,7 +36,7 @@ func _ready() -> void:
 func configure(d: Dictionary) -> void:
 	sea.merge(d, true); var k: Dictionary = LOOKS[sea.look]
 	for c in k: mat.set_shader_parameter(c + ("_c" if k[c] is Vector3 else ""), k[c])
-	_spec_wind = Vector2(1e9, 0)
+	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
 func set_bed(img: Image, rect: Rect2) -> void:
@@ -88,7 +88,7 @@ func height_at(x: float, z: float) -> float:
 	if _gpu.cpu.size() > 2 and _gpu.cpu[2] is Image:
 		var u := (p - _gpu.cpu_corner) / (M * SHORE_DX)
 		if u.x > .01 and u.y > .01 and u.x < .99 and u.y < .99:
-			var i := Vector2i(u * M); var s: Color = _gpu.cpu[2].get_pixelv(i); var b: float = _bed(p); var deep := smoothstep(.72 * float(sea.depth), float(sea.depth), level - b); h = lerpf(maxf(s.r + b - level, b - level), h, deep); short *= smoothstep(.12, 2.4, s.r)
+			var i := Vector2i(u * M); var s: Color = _gpu.cpu[2].get_pixelv(i); var b: float = _bed(p); var sd := minf(sea.depth, 14.0); var deep := smoothstep(.72 * sd, sd, level - b); h = lerpf(maxf(s.r + maxf(b - level, -1.25 * sd), b - level), h, deep); short *= smoothstep(.12, 2.4, s.r)
 	return level + h + short
 ## Share of the ocean swell that reaches a point
 func _open(p: Vector2) -> float:

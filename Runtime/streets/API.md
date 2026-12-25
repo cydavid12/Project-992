@@ -42,10 +42,13 @@ Signals: custom data r = 0 red, .25 amber, .5 green, .75 dark. Set with `multime
 ## Mesh channels, if you build your own road mesh
 road: UV = (s, x from the left border of the lane strip), UV2 = (strip width, distance to kerb, capped at 2), COLOR8 = (left line style, right line style, use*255, surface 0 asphalt 1 gutter 2 bike 3 concrete 4 no lanes). marks add CUSTOM0 = (across, along, width, length), CUSTOM1 = (kind, variant, param, seed). pave: UV = (s, across), UV2 = (distance to kerb, seed), COLOR8 = (surface, tint, paint, 0).
 
-## City factory tiles (rt/worldgen): what plugs in where
-`git apply Runtime/streets/worldgen.patch` (46 changed lines in their files), then `prepare.sh`, then their `build.sh` with `--mats` once:
-- `wg_props.py` is found by `wg_tiles.py`: furniture on the real network, tested against carriageway, house walls, ramps and other items (30 s for the Miami box; about 8,000 items). Free tree gaps: `Props.trees`.
-- `pack_props.gd` is found by `pack.gd`: replaces the materials `asphalt`, `paint`, `pavement`, `kerb`, `gutter` with `road_wg`, `paint_wg`, `pave_wg` and writes `shared/prop_st_<asset>_<lod>.res`. The per-tile wear map keeps its meaning.
-- The patch also carries the centre line and lane borders through lane-count changes (they stopped 10 m either side), and lets instance rows hold signal state, seed, street name, wear and lean.
+## City factory tiles (rt/worldgen)
+Wired in by rt/worldgen itself: `wg_tiles.py` calls `wg_props.Props(G, K)` (furniture on the real network, tested against carriageway, house walls, ramps and other items; free tree spots in `.trees`), `pack.gd` uses `road_wg`, `paint_wg`, `pave_wg` and the furniture GLBs from `res://streets`.
+`Runtime/streets/worldgen.patch` holds four further changes to their files (`git apply`, then rebuild with `--mats`):
+1. `wg_tiles.py`: wear maps. Resizing an RGBA picture multiplied them by alpha, so wheel paths, oil and kerb distance were zero outside the repair patches.
+2. `wg_ground.py`: centre line and lane borders run through lane-count changes (they stopped 10 m either side).
+3. `pack.gd`: furniture through `res://streets/street_tile.gd`: 64 m cells, three detail levels, lamp heads in group `p992_lamps` for rt/light.
+4. `build.sh`, `pack.gd`: pack with a renderer. `--headless` saves every MultiMesh empty, without an error.
+**Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and a fifth at night. In a scene without physical units set `nits` to about 0.0004.
 `pave_wg.gdshader` is generated from `pave.gdshader`; change both.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.

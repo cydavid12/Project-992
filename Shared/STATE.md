@@ -377,3 +377,27 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 04:00 UTC (clock): lab measured rt/light's rig worse than the runtime's own light at every hour; runtime light stays default until the lab measures an improvement. Rule for every swap: measured by the lab first.
 - 04:06 UTC (clock): rt/vehicle delivered the Porsche and 26 traffic kinds for the app (install.sh); night, wet, snow and Mac unchecked. Paint brightness: car.silver.
 - 04:12 UTC (clock), user: same rules for every city, use the given tools, do not build from scratch. rt/place-new-york and rt/place-tokyo-dubai started on the shared factory.
+- 04:14 UTC (clock), user: city lights matter. Assigned to rt/light for all cities, after its murk fault; per-city data in Runtime/places/<slug>/.
+- user: keep going, maximum quality for everything.
+- 04:15 UTC (clock), user: keep using everything built before, in all cities. Tracks rt/cast and rt/venue port the earlier libraries, events, stores, tunnels, schedule and sound into the live app.
+
+## 04:20 UTC (clock) USER: DO NOT DISTURB UNTIL DONE
+"Dont bother me just tell me when its done ... when u alert me it should be done and ready to put on my mac ... best quality with no mistakes."
+- No progress messages, no pictures, no questions. The coordinator decides everything itself with free, licensed means (silver: keep as built; no purchases; no Mac test requests).
+- One message at the end (target 27 December 01:40 UTC at the latest, earlier only if truly finished): the app package, install steps, honest list per place of what meets the standard and what does not, what was never tested on a Mac.
+- Only exception: something that only the user can do and that blocks the whole delivery.
+- USER (after quiet mode): "just make it perfect, take longer if u need". The 27 December deadline is no longer a cut-off: QUALITY DECIDES. Deliver when every place passes the lab's rubric with independent review and all functions are verified, or report honestly if progress stops. No feature freeze by date; no corners cut for time. Still quiet: one message at delivery.
+
+## USAGE PACING (user: never hit the limit, but use each 5-hour window fully)
+Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessions at once empty a window in about 2 hours, so a window holds roughly 30 session-hours: about SIX sessions working at once for the full 5 hours. There is no meter here, so steer by feedback:
+- Run 5 to 6 working sessions at once (waves). Others end their turn at a save point and are woken in order of the biggest quality bottleneck.
+- If the limit is hit before a window's last 20 minutes: next window one session fewer. If a window ends without a limit: one more.
+- Last 40 minutes of a window: wake short jobs to use what is left.
+- Window 03:40 to 08:40: 17 sessions ran for 40 minutes first. Wave A now: runtime, worldgen, light, streets, facades (+ lab finishing its first score). Paused at 04:20: director, vehicle, nature, scans, ocean, tech, place-new-york, place-tokyo-dubai, cast, venue, goldframe.
+- Wave order after A: vehicle (night, wet), place-new-york, cast, venue, place-tokyo-dubai, nature, director, tech, ocean, scans.
+- 04:21: rt/tech paused. Pipeline (Runtime/tech/build.py) runs Miami from nothing up to checks; lab capture and Mac packaging steps fail (Godot aborts on --import). Junction folding in streetmesh unresolved.
+- 04:22: rt/ocean paused; real-time ocean loads in the app. Seen by coordinator: Miami water colour and Iceland breaker lines are convincing; faults for its next turn: Iceland foam is drawn as fine parallel streaks and swirls (reads as brush strokes), dotted speckle band on Miami's wet sand, no spray or curling lips, never seen beside real tiles. rt/light now also conflicts in car_probe.gd (runtime resolves).
+- 04:23: rt/nature paused (c0604dd): 19 species with impostors, triangle cut, pits; terrain module started (Alps viewed, Norway built unviewed). Open: palm colour, trunks, variation, camera clearance.
+- 04:23: rt/place-new-york paused, NOT to be merged yet (changed the shared factory; Miami not rebuilt with it). Has Manhattan south of 75th Street in Python: 51,714 building volumes, kerbs, lanes, route, screens. Next on waking: build.sh new-york first, rebuild Miami to prove nothing broke, first picture.
+- 04:31: lib/goldframe closed and merged (Shared/GOLD_RECIPE.md). Lessons for real time: photographed panorama light gave the biggest gain; road albedo 0.06-0.08 with dust, rubber, stains, worn grey paint; car corrections (no per-flake normals, neutral silver, trim darker x0.45, dust); generated buildings fail beside photographed ones beyond 100 m.
+- 04:32: rt/vehicle DONE (side-by-side with offline car: close match; weak: wing carbon too black, panel-edge specks, no self-reflection). rt/runtime and rt/light branches conflict with main in other tracks' files: both told to merge main and keep out of foreign folders. Wave now: runtime, worldgen, light, streets, facades, place-new-york (+ lab finishing).

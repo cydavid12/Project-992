@@ -77,7 +77,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
 	float oil = 0.;
 #ifdef WEAR_MAP
-	tr = smoothstep(.05, .75, wear_px.r) * use; oil = smoothstep(.03, .34, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
+	tr = smoothstep(.03, .40, wear_px.r) * use; oil = smoothstep(.02, .30, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
 #else
 	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
 #endif
@@ -103,7 +103,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	c *= 1. - smoothstep(.55, .95, W2.b) * .15 * spots;
 	float sp = max(W.a, W2.a * .8) * spots; c *= 1. - sp * .62; R.rough -= sp * .1;
 	for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
-		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.25, .8, vnoise(p * .8 + 3.) * .7 + .3 * slow) && viewd < 60.) { float rr = (k == 0 ? .012 + .030 * o.y * o.y : .03 + .05 * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
+		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.25, .8, vnoise(p * .8 + 3.) * .7 + .3 * slow) && viewd < 60.) { float rr = (k == 0 ? .008 + .026 * o.y * o.y * o.y : .016 + .060 * o.y * o.y * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
 			c = mix(c, c * .22, (1. - smoothstep(rr - .006 - fx, rr + .004 + fx, d)) * min(1., rr * 1.5 / fx) * (.45 + .5 * h21(i + 9.))); } }
 	if (stud_scars > 0. && drive) for (int k = 0; k < 2; k++) {
 		int st = int(k == 0 ? code.x : code.y) & 15; if (st == 0) continue; float dx = k == 0 ? x : w - x, per = dash_a.y;

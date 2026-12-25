@@ -176,6 +176,8 @@ def objects(R, sh, S, f, img, reach=90):
         tr = order[start[c]:start[c + 1]]; tr = tr[g.permutation(len(tr))[:24]] if len(tr) > 24 else tr; b = np.r_[g.dirichlet([.35] * 3, len(tr)), np.full((len(tr), 3), 1 / 3)]; tr = np.r_[tr, tr]; PT.append((S.P[tr] * b[..., None]).sum(1)); NR.append(S.N[tr]); CI.append(np.full(len(tr), c))
     if not PT: return
     PT, NR, CI = map(np.concatenate, (PT, NR, CI)); touch = np.zeros(n, bool); gap = np.full(n, np.inf)
+    # parts of one merged mesh (a tile of houses): the maker sets panes back and lets parts run into each other, so they only float when nothing of the mesh is within 0.6 m, and overlaps inside it do not count
+    ilo, ihi = np.full((len(S.inst), 3), np.inf), np.full((len(S.inst), 3), -np.inf); np.minimum.at(ilo, S.I, S.P.min(1)); np.maximum.at(ihi, S.I, S.P.max(1)); merged = (ihi - ilo).max(1) > 30; ci = np.zeros(n, int); ci[S.C] = S.I; near_ = np.where(merged[ci[CI]], .6, .06)
     def other(o_, d_, reach_):
         """nearest hit on another piece, starting 1 cm inside so that exact contact counts"""
         d_ = np.broadcast_to(d_, o_.shape); cur = np.full(len(o_), -.01); best = np.full(len(o_), np.inf); open_ = np.ones(len(o_), bool)
@@ -183,9 +185,9 @@ def objects(R, sh, S, f, img, reach=90):
             t, k, _b = S.ray(o_ + d_ * cur[:, None], d_); ab = cur + t; new = open_ & (k >= 0) & (S.C[k] != CI); best[new] = ab[new]; open_ &= (k >= 0) & ~new; cur = np.where(open_, ab + 2e-5, cur)
             if not open_.any(): break
         return best
-    for sgn in (1, -1): np.logical_or.at(touch, CI, other(PT, NR * sgn, .06) < .06)       # something else within 6 cm along the surface normal, either way
+    for sgn in (1, -1): np.logical_or.at(touch, CI, other(PT, NR * sgn, .6) < near_)       # something else within 6 cm along the surface normal, either way
     for d in (-UP, UP, *np.eye(3)[[0, 2]], *-np.eye(3)[[0, 2]]):
-        t = other(PT, d, .06); np.logical_or.at(touch, CI, t < .06)
+        t = other(PT, d, .6); np.logical_or.at(touch, CI, t < near_)
         if d[1] < 0: np.minimum.at(gap, CI, np.where(t > .06, t, 0))
     bury = np.zeros((n, 2))                              # share of points inside another closed piece (sideways rays, so the ground does not count)
     ins = np.zeros(len(PT), int); who = np.full(len(PT), -1)
@@ -193,7 +195,7 @@ def objects(R, sh, S, f, img, reach=90):
         cur = PT - NR * 1e-3; t, k, _ = S.ray(cur, np.broadcast_to(d, cur.shape))
         for _ in range(2):
             same = (k >= 0) & (S.C[k] == CI); tn, kn, _ = S.ray(cur + d * (np.where(same, t, 0) + 1e-3)[:, None], np.broadcast_to(d, cur.shape)); k = np.where(same, kn, k); t = np.where(same, t + tn + 1e-3, t)
-        b = (k >= 0) & (S.C[k] != CI) & ((S.N[k] @ d) > .05) & ~S.double[S.M[k]]; ins += b; who = np.where(b, S.C[k], who)
+        b = (k >= 0) & (S.C[k] != CI) & ~((S.I[k] == ci[CI]) & merged[ci[CI]]) & ((S.N[k] @ d) > .05) & ~S.double[S.M[k]]; ins += b; who = np.where(b, S.C[k], who)
     inside = ins >= 3; np.add.at(bury[:, 0], CI, inside); np.add.at(bury[:, 1], CI, 1)
     first = {}
     for c in ids:
@@ -202,6 +204,8 @@ def objects(R, sh, S, f, img, reach=90):
         if vis: q = ctr[c] - o; L = np.linalg.norm(q); vis = S.ray(o[None], q[None] / L)[0][0] > L - s_
         bx = np.r_[pp.min(0).clip(0), np.minimum(pp.max(0), (W, H_))] if vis else None
         share = bury[c, 0] / max(bury[c, 1], 1)
+        if merged[j] and 'ground' in nm.lower(): continue                       # sheets of ground are the ground
+        if merged[j] and not touch[c] and ((lo < hi[c] + .06) & (hi > lo[c] - .06)).all(1).sum() > 1: continue       # thin rails and posts that the probes miss
         if not touch[c] and gap[c] > .06: first.setdefault(("floating", nm), []).append((s_, c, bx, f"{nm}: touches nothing, " + (f"{gap[c]:.2f} m above what is below it" if np.isfinite(gap[c]) else "nothing at all below it")))
         elif .15 < share < .97 and size[c].min() > .1: first.setdefault(("intersect", nm), []).append((s_, c, bx, f"{nm}: {100 * share:.0f} % of its surface is inside {S.name(S.I[order[start[np.bincount(who[(CI == c) & inside]).argmax()]]])}"))
     for (kind, nm), L in first.items():

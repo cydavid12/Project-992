@@ -1,12 +1,15 @@
 extends SceneTree
 ## Engine pack: cache/worldgen/<slug>/tiles/*.glb -> <out>/<slug>/world.json, tile scenes and shared materials (binary, ready for the streamer).
 ## Files name each other by full path, so <out> must be the place they are used from: user://worlds (default of the app) or res://world.
-##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
+## Not with --headless: that renderer drops the positions of all instances.
+##   godot --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
 const FAR := [170.0, 620.0, 1500.0, 9000.0]
 var slug := ""; var src := ""; var out := ""; var here := ""
-var mats := {}; var props := {}; var tex_bytes := 0
+var mats := {}; var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GDScript
 
-func _init() -> void:
+func _init() -> void: _run.call_deferred()
+func _run() -> void:
+	if DisplayServer.get_name() == "headless": push_error("pack.gd needs a renderer, not --headless"); quit(1); return
 	var a := OS.get_cmdline_user_args(); slug = a[0]; src = a[1]; out = a[2].path_join(a[0]); here = (get_script() as Script).resource_path.get_base_dir()
 	DirAccess.make_dir_recursive_absolute(out.path_join("shared"))
 	var part: Array = []
@@ -14,7 +17,7 @@ func _init() -> void:
 		if "," in s: part = Array(s.split(",")).map(func(v: String) -> int: return int(v))
 	var fresh := "--mats" in a or not FileAccess.file_exists(out.path_join("shared/wall.res"))
 	_materials(fresh)
-	if part.is_empty() or "--mats" in a: _props()
+	var tp := out.path_join("shared/tile.gd"); DirAccess.copy_absolute(here.path_join("tile.gd"), tp); _tile_script = load(tp)
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(slug).path_join("tiles.json")))
 	var old := {}
 	var wj := out.path_join("world.json")
@@ -74,9 +77,9 @@ func _materials(fresh: bool) -> void:
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
 	var extra: Dictionary = {}
 	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
-	var names := ground.keys() + plain.keys() + extra.keys()
+	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"] + extra.keys()
 	if not fresh:
-		for n: String in names: mats[n] = load(out.path_join("shared/%s.res" % n))
+		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
 	var sh := {}; var tx := {}
 	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool"]: sh[n] = _shader(n)
@@ -94,6 +97,7 @@ func _materials(fresh: bool) -> void:
 		if g[1] != "":
 			m.set_shader_parameter("a_t", get_t.call(g[1] + "_a"))
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))
+		if g[0] in ["pane", "facade"]: m.set_shader_parameter("shops_t", get_t.call("shops_a"))
 		if g[0] in ["wall", "facade"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
 		if n == "roof_tile": m.set_shader_parameter("size", 2.0); m.set_shader_parameter("bumpiness", 1.4)
 		if n == "roller": m.set_shader_parameter("kind", 1)
@@ -109,8 +113,28 @@ func _materials(fresh: bool) -> void:
 		for u: String in g.get("params", {}):
 			var v: Variant = g.params[u]; m.set_shader_parameter(u, Color(v[0], v[1], v[2]) if v is Array else v)
 		_keep(n, m)
-	for h: String in [here.path_join("pack_props.gd"), here.get_base_dir().get_base_dir().path_join("streets/pack_props.gd")]:
-		if FileAccess.file_exists(h): (load(h) as GDScript).new().materials(self)
+	_streets()
+
+## Surfaces and furniture of rt/streets, used straight from res://streets when that part is plugged in. Without it the plain ones above stay.
+func _streets() -> void:
+	if not ResourceLoader.exists("res://streets/gen/road_ah.res"): push_warning("rt/streets is not plugged in: plain road surfaces"); return
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).get(slug, {})
+	var kit: GDScript = load("res://streets/street_kit.gd")
+	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
+			["gutter", "pave_wg", "pave", {"surface": 4}], ["concrete", "pave_wg", "pave", {"surface": 4}], ["seawall", "pave_wg", "pave", {"surface": 4}]]:
+		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % row[1])
+		var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+		for t in ["road_ah", "road_nra", "pave_ah", "pave_nra", "macro_ah", "decal_ah", "decal_nra", "wear"]:
+			var k: String = t + ("_tex" if t == "wear" else "")
+			if k in names: m.set_shader_parameter(k, load("res://streets/gen/%s.res" % t))
+		var p: Dictionary = cfg.get(row[2], {}).duplicate(); p.merge(row[3], true)
+		if row[2] == "pave" and slug == "miami": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60]}, true)     # FACTS_miami.md: pale pink-beige, not red
+		for k: String in p:
+			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
+		if row[0] == "paint": m.render_priority = 1
+		_keep(row[0], m)
+	var sk: Object = kit.new(slug)
+	_keep("furniture", sk.mats.furniture); _keep("furniture_pane", sk.mats.pane)
 
 func _keep(n: String, m: Material) -> void:
 	var p := out.path_join("shared/%s.res" % n); m.resource_name = n
@@ -144,8 +168,6 @@ func read_glb(path: String, own := {}) -> Dictionary:
 		r[String(n.name)] = [m, bytes]
 	root.free(); return r
 
-func _props() -> void: pass
-
 func _tile(t: Dictionary, l: Dictionary) -> int:
 	var root := Node3D.new(); root.name = l.file; var bytes := 0; var own := {}; var level := int(l.level)
 	var d := src.path_join(slug).path_join("tiles")
@@ -162,22 +184,45 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		root.add_child(mi); mi.owner = root
 	var ij := FileAccess.get_file_as_string(d.path_join(l.file + ".json"))
 	var inst: Dictionary = JSON.parse_string(ij) if ij != "" else {}
+	if inst.has("plants"):
+		var pl := {}; var np := 0
+		for k: String in inst.plants: pl[k] = PackedFloat32Array(inst.plants[k]); np += pl[k].size()
+		root.set_script(_tile_script); root.set("corner", [float(t.x) * info_tile, 0.0, float(t.y) * info_tile]); root.set("plants", pl); inst.erase("plants"); bytes += np * 4
 	for k: String in inst: bytes += _instances(root, k, inst[k], level)
 	if root.get_child_count() == 0: root.free(); return 0
 	var ps := PackedScene.new(); ps.pack(root)
 	ResourceSaver.save(ps, out.path_join(l.file + ".scn"), ResourceSaver.FLAG_COMPRESS)
 	root.free(); return maxi(bytes, 1)
 
-## rows of x, y, z, yaw, scale (engine axes, from the tile corner)
+## rows of x, y, z, yaw, scale, then custom data r g b a, pitch, roll (engine axes, from the tile corner)
+var _meshes := {}
+func _asset(a: String) -> Array:
+	if _meshes.has(a): return _meshes[a]
+	var out_l := []; var d := GLTFDocument.new(); var st := GLTFState.new()
+	if d.append_from_file("res://streets/gen/furniture/%s.glb" % a, st) == OK:
+		var r := d.generate_scene(st)
+		for n in r.get_children():
+			var pane := String(n.name).ends_with("_pane"); var lod := int(String(n.name).get_slice("_LOD", 1).left(1)); var p := out.path_join("shared/%s_%d%s.res" % [a, lod, "p" if pane else ""])
+			var src_m: ArrayMesh = n.mesh; var m := ArrayMesh.new()
+			for i in src_m.get_surface_count():
+				var arr := src_m.surface_get_arrays(i); var fl := 0
+				for c in 4:
+					if arr[Mesh.ARRAY_CUSTOM0 + c] != null: fl |= ((src_m.surface_get_format(i) >> (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)) & Mesh.ARRAY_FORMAT_CUSTOM_MASK) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
+			ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS); m.take_over_path(p); out_l.append([m, pane, lod])
+		r.free()
+	_meshes[a] = out_l; return out_l
+
 func _instances(root: Node3D, k: String, rows: Array, level: int) -> int:
-	var p := out.path_join("shared/prop_%s.res" % k)
-	if not FileAccess.file_exists(p): return 0
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = (rows[0] as Array).size() > 5; mm.mesh = load(p); mm.instance_count = rows.size()
-	for i in rows.size():
-		var r: Array = rows[i]
-		var full := r.size() > 10                                  # street furniture: state, seed, blade, wear, pitch, roll follow
-		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9] if full else 0.0, r[3], r[10] if full else 0.0)).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2])))
-		if mm.use_custom_data: mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
-	var n := MultiMeshInstance3D.new(); n.name = k; n.multimesh = mm; root.add_child(n); n.owner = root
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return rows.size() * 48
+	if not k.begins_with("st_"): return 0
+	var a := k.substr(3, k.length() - 5); var bytes := 0
+	for q: Array in _asset(a):
+		if q[2] != level: continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q[0]; mm.instance_count = rows.size()
+		for i in rows.size():
+			var r: Array = rows[i]
+			mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2]))); mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
+		var n := MultiMeshInstance3D.new(); n.name = a + ("_pane" if q[1] else ""); n.multimesh = mm; n.material_override = mats["furniture_pane" if q[1] else "furniture"]; root.add_child(n); n.owner = root
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level <= 1 and not q[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bytes += rows.size() * 64
+	return bytes

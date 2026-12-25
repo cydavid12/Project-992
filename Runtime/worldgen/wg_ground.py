@@ -25,6 +25,14 @@ def polys(g):
     return [p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > 1e-4] if not g.is_empty else []
 
 
+def robust(op, a, b):
+    """intersection, difference or union; overlay on a 0.1 mm grid when the exact one fails on nearly touching edges."""
+    try:
+        return op(a, b)
+    except shapely.errors.GEOSException:
+        return op(shapely.make_valid(a), shapely.make_valid(b), grid_size=1e-4)
+
+
 def ear(p):
     import mapbox_earcut as me
     rings = [np.asarray(p.exterior.coords)[:-1, :2]] + [np.asarray(h.coords)[:-1, :2] for h in p.interiors]
@@ -227,11 +235,11 @@ class Ground:
     def classes(self, B, pad=20):
         """Ground classes inside box B: disjoint polygons that together cover the land."""
         M = B.buffer(pad, join_style=2)
-        cut = lambda g: g.intersection(M)
+        cut = lambda g: robust(shapely.intersection, g, M)
         shore, car, med = cut(self.shore), cut(self.car), cut(self.median)
         out = {}
         rest = shore.difference(car)
-        take = lambda g: (rest.intersection(g), rest.difference(g))
+        take = lambda g: (robust(shapely.intersection, rest, g), robust(shapely.difference, rest, g))
         out["median"], rest = take(med)
         near = [self.blds[i] for i in self.btree.query(M)]
         bl = unary_union(near) if near else EMPTY
@@ -264,7 +272,7 @@ class Ground:
         r = {}
         for k, g in out.items():
             g = shapely.set_precision(g, 1e-4) if not g.is_empty else g
-            g = g.intersection(B)
+            g = robust(shapely.intersection, g, B)
             if not g.is_empty:
                 r[k] = g
         return r

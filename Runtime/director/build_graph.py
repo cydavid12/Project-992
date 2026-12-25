@@ -93,10 +93,10 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     from pyproj import Transformer
     from scipy.spatial import cKDTree
     from shapely.geometry import Polygon, Point
-    P = PLACES[slug]; d = os.path.join(OUT, slug)
-    if not os.path.exists(f"{d}/net.xml"): prep(slug); net(slug)
+    P = PLACES[slug]; folder = os.path.join(OUT, slug)
+    if not os.path.exists(f"{folder}/net.xml"): prep(slug); net(slug)
     left = -1 if P.get("left") else 1
-    R = ET.parse(f"{d}/net.xml").getroot(); fe = json.load(open(f"{d}/features.json"))
+    R = ET.parse(f"{folder}/net.xml").getroot(); fe = json.load(open(f"{folder}/features.json"))
     fw, inv = Transformer.from_crs(4326, proj(slug), always_xy=True), Transformer.from_crs(proj(slug), 4326, always_xy=True)
     poly = Polygon(np.stack(fw.transform(*np.array(P["poly"], float).T), -1))
     E, EI, inter = [], {}, {}
@@ -218,6 +218,14 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
                     x = np.stack([np.interp(t, tt, mm[:, c]) for c in (0, 1)], -1); m = np.where(np.abs(x) > np.abs(m), x, m)
                 m = gaussian_filter1d(m, 3, axis=0, mode="nearest") * 1.1 * np.minimum(np.minimum(u, u[-1] - u) / 15.0, 1.0)[:, None]; E[i]["lanes"][l] = q + m; moved += it == 0
     stats["lanes_moved_apart"] = moved
+    # ---- lanes of one road keep their distance
+    spread = 0
+    for e in E:
+        for l in range(1, len(e["lanes"])):
+            a, b = e["lanes"][l - 1], e["lanes"][l]; gapd = cKDTree(resample(a, 0.5)).query(b)[0]
+            if gapd.min() >= 2.85: continue
+            h = np.gradient(b, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; m = np.where(gapd < 3.0, 3.0 - gapd, 0); e["lanes"][l] = b + np.stack([-h[:, 1], h[:, 0]], -1) * np.maximum.reduce([np.roll(np.abs(m), x) for x in (-2, -1, 0, 1, 2)])[:, None] * left; spread += 1
+    stats["lanes_spread"] = spread
     # ---- lanes of different roads that run into each other before the stop line: pull both ends back, so the shared part belongs to the junction
     ends = collections.defaultdict(list); trimmed = 0
     for i, e in enumerate(E):
@@ -266,7 +274,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
             if clen(q)[-1] < 2: continue
             t = cKDTree(resample(q, 1.0))
             for i, l, z, lq, lt in lk.get(c["j"], []):
-                if i in (c["a"], c["b"]) or lt.query(q)[0].min() > 2.6: continue
+                if (i, l) in ((c["a"], c["la"]), (c["b"], c["lb"])) or (i in (c["a"], c["b"]) and c["dir"] in (0, 5)) or lt.query(q)[0].min() > 2.6: continue
                 w = lq[::-1] if z else lq; h = np.flatnonzero(t.query(w[:22])[0] < 2.6)
                 if len(h) and h[0] < 10: need[i, l, z] = max(need[i, l, z], h[-1] + 1.0)
         if not need: break
@@ -302,6 +310,12 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         if c["jump"]: continue
         q = turn(c)
         if clen(q)[-1] >= 2 and any(i not in (c["a"], c["b"]) and t.query(resample(q, 1.0))[0].min() < 1.9 for i, l, t in lk.get(c["j"], [])): tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
+    cz = lambda c: (E[c["a"]]["zv"][-1] + E[c["b"]]["zv"][0]) / 2
+    QA = [(i, resample(turn(c), 1.0)) for i, c in enumerate(C) if not c["jump"]]; QP = np.concatenate([q for _, q in QA]); QO = np.concatenate([np.full(len(q), i) for i, q in QA]); pr = cKDTree(QP).query_pairs(2.2, output_type="ndarray"); a, b = QO[pr[:, 0]], QO[pr[:, 1]]
+    for (i, k), n in collections.Counter(zip(a.tolist(), b.tolist())).items():       # turns of two junctions lying on top of each other: the lesser one goes
+        c, o = C[i], C[k]
+        if c["j"] == o["j"] or c["b"] == o["a"] or o["b"] == c["a"] or n < 2 or abs(cz(c) - cz(o)) > 3.4: continue
+        w = max((c, o), key=lambda x: (rank(E[x["a"]]) + rank(E[x["b"]]), x["dir"] != 0, len(turn(x)))); tb.add((E[w["a"]]["id"], E[w["b"]]["id"]))
     if (more - ban or tb - turn_ban) and len(ban) < 400 and depth < 6:
         return build(slug, ban | more, turn_ban | tb, depth + 1)
     stats.update(overlapping_roads_left_out=len(ban), impossible_turns_left_out=len(turn_ban), overlaps_left=len(bad))
@@ -364,13 +378,6 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
                     st = C[i]["len"] / max(len(qi) - 1, 1); y = 0
                     if C[i]["req"] and C[k]["req"] and C[k]["req"][0] < len(C[i]["req"][1]): y = int(C[i]["req"][1][C[k]["req"][0]])
                     found[i].append((k, h[0] * st, h[-1] * st, y))
-    QA = [(i, resample(c["p"], 1.0)) for i, c in enumerate(C) if not c["jump"]]; QP = np.concatenate([q for _, q in QA]); QO = np.concatenate([np.full(len(q), i) for i, q in QA]); QS = np.concatenate([np.linspace(0, C[i]["len"], len(q)) for i, q in QA])
-    zc = np.array([(E[c["a"]]["zv"][-1] + (0 if c["jump"] else E[c["b"]]["zv"][0])) / (1 if c["jump"] else 2) for c in C]); jn = np.array([jid(c["j"]) for c in C]); pr = cKDTree(QP).query_pairs(2.6, output_type="ndarray"); a, b = QO[pr[:, 0]], QO[pr[:, 1]]
-    ea_, eb_ = np.array([c["a"] for c in C]), np.array([c["b"] for c in C]); k = (jn[a] != jn[b]) & (np.abs(zc[a] - zc[b]) < 3.4) & (eb_[a] != ea_[b]) & (eb_[b] != ea_[a]); pr, a, b = pr[k], a[k], b[k]; ov = {}     # turns of two junctions that lie on top of each other
-    for i, m, x, y in np.r_[np.c_[a, b, pr], np.c_[b, a, pr[:, ::-1]]].tolist():
-        lo, hi = ov.get((i, m), (1e9, -1e9)); ov[i, m] = (min(lo, QS[x]), max(hi, QS[x]))
-    for (i, m), (lo, hi) in ov.items(): found[i].append((m, lo, hi, 0))
-    stats["conflicts_between_junctions"] = len(ov) // 2
     # yields must not be mutual: the smaller class, then the higher index, waits
     Y = {(i, k): y for i, f in enumerate(found) for k, _, _, y in f}
     for (i, k), y in list(Y.items()):
@@ -380,6 +387,13 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for i, f in enumerate(found):
         for k, a, b, _ in f: fj.append(NL + k); fa.append(a); fb.append(b); fy.append(Y[i, k])
         fo.append(len(fj))
+    s0, sj, sd = [0], [], []; same = collections.defaultdict(list)     # turns that leave the same lane: how far along they are clear of each other
+    for i, c in enumerate(C): same[c["a"], c["la"]].append(i)
+    for i, c in enumerate(C):
+        for k in same[c["a"], c["la"]]:
+            if k == i or c["jump"] or C[k]["jump"]: continue
+            q, t = resample(C[k]["p"], 1.0), cKDTree(resample(c["p"], 0.5)); far = np.flatnonzero(t.query(q)[0] > 2.3); sj.append(k); sd.append(float(far[0]) if len(far) else C[k]["len"] + 6.0)
+        s0.append(len(sj))
     # ---- signals: one shared cycle; the main approach's green starts travel together along its direction (green wave)
     cyc = float(P["cycle"]); to, tp, tn, toff, pdur, st = [], [], [], [], [], bytearray()
     for i, c in enumerate(C):
@@ -441,7 +455,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C: co[el0[c["a"]] + c["la"] + 1] += 1
     arr = dict(px=Fl(px), py=Fl(py), pz=Fl(pz), ps=Fl(ps), pk=Fl(pk), pv=Fl(pv), lane_p0=I(lp0), lane_pn=I(lpn), lane_len=Fl(llen), lane_edge=I(ledge), lane_idx=I(lidx), lane_speed=Fl(lspd), lane_width=Fl(lwid), lane_conn0=I(np.cumsum(co)),
                edge_lane0=I(el0), edge_lanes=I(eln), edge_len=Fl([clen(e["lanes"][0])[-1] for e in E]), edge_speed=Fl([e["speed"] for e in E]), edge_class=I([rank(e) for e in E]), edge_flags=I([e["flags"] for e in E]), edge_name=I([nid(e["name"]) for e in E]), edge_way_hi=I([e["way"] >> 24 for e in E]), edge_way_lo=I([e["way"] & 0xffffff for e in E]), edge_cell=I(cell), edge_j=I([jid(e["b"]) for e in E]),
-               conn_from=I([el0[c["a"]] + c["la"] for c in C]), conn_to=I([el0[c["b"]] + c["lb"] for c in C]), conn_dir=I([c["dir"] for c in C]), conn_tls=I([tls.get(c["tls"], -1) for c in C]), conn_link=I([c["link"] for c in C]), conn_state=I([dict(M=3, m=2, o=2, O=3, s=1, w=1).get(c["state"], 2 if c["state"] == "=" else 3) for c in C]), conn_jump=I([c["jump"] for c in C]), conn_foe0=I(fo), foe=I(fj), foe_a=Fl(fa), foe_b=Fl(fb), foe_yield=I(fy),
+               conn_from=I([el0[c["a"]] + c["la"] for c in C]), conn_to=I([el0[c["b"]] + c["lb"] for c in C]), conn_dir=I([c["dir"] for c in C]), conn_tls=I([tls.get(c["tls"], -1) for c in C]), conn_link=I([c["link"] for c in C]), conn_state=I([dict(M=3, m=2, o=2, O=3, s=1, w=1).get(c["state"], 2 if c["state"] == "=" else 3) for c in C]), conn_jump=I([c["jump"] for c in C]), conn_foe0=I(fo), foe=I(fj), foe_a=Fl(fa), foe_b=Fl(fb), foe_yield=I(fy), sib0=I(s0), sib=I(sj), sib_d=Fl(sd),
                tls_state0=I(to), tls_phase0=I(tp), tls_phases=I(tn), tls_links=I(W), tls_offset=Fl(toff), phase_dur=Fl(pdur), cell_time=tab.ravel(), eadj0=I(ea0), eadj=I(ea), eadj_turn=I(et), flow_goal=I(goals), flow_time=flow.ravel(), xing_x=Fl([p[0] for p in xp]), xing_y=Fl(xz), xing_z=Fl([-p[1] for p in xp]), xing0=I(x0), xing_lane=I(xl), xing_s=Fl(xs))
     arr["tls_states"] = np.frombuffer(bytes(st) + b"\0" * (-len(st) % 4), np.uint8)
     rails = [r for r in fe["rail"] if clen(np.array(r["xy"]))[-1] > 40]
@@ -456,7 +470,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     with open(f, "wb") as h:
         h.write(b"P9DG" + struct.pack("<II", 1, len(js)) + js)
         for a in arr.values(): h.write(a.tobytes())
-    json.dump(dict(rails=rails, **{k: fe[k] for k in ("coast", "water", "beach")}), open(f"{d}/ambient_src.json", "w"))
+    json.dump(dict(rails=rails, **{k: fe[k] for k in ("coast", "water", "beach")}), open(f"{folder}/ambient_src.json", "w"))
     print(slug, os.path.getsize(f) // 1024, "KB", json.dumps(stats)); print("  dest", collections.Counter(CATS[q["cat"]] for q in dest), [q["name"] for q in dest[:200:13]])
     return stats
 

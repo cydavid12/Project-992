@@ -2,6 +2,7 @@
 # Build a district from nothing (or only what is missing) and install it where the app looks (user://worlds).
 #   Runtime/worldgen/build.sh miami [first|all]      first = Ocean Drive, Collins and 5th Street (about 4 minutes); all = the whole district
 # Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool.
+# Also apt: osmium-tool (without it the first import works, but slower).
 set -euo pipefail
 cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Runtime/worldgen
 python3 -c "import numpy, scipy, shapely, pyproj, rasterio, osmium, pyarrow, lxml, mapbox_earcut, PIL" || { echo "python3 -m pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow"; exit 1; }
@@ -17,4 +18,6 @@ case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"
 # always: classes added by other tracks are unknown until the project has been scanned again
 "${GODOT:-godot}" --headless --path Runtime/app --import > /dev/null 2>&1 || true
-"${GODOT:-godot}" --headless --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
+# The pack needs a real renderer: with --headless Godot silently drops the positions of all instances.
+run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
+"${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
