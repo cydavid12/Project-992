@@ -12,13 +12,14 @@ python3 "$W/wg_inputs.py" "$slug" --geo || python3 "$W/wg_import.py" "$slug"    
 # trees measured in the laser scan (Runtime/nature/trees_lidar.py; NOAA and USGS, public domain), kept with the district because reading the scan again takes 3 GB
 [ ! -f "$W/districts/trees_$slug.json.gz" ] || [ -f "cache/nature/trees/$slug.json" ] || { mkdir -p cache/nature/trees; python3 -c "import gzip,sys;open(sys.argv[2],'wb').write(gzip.open(sys.argv[1]).read())" "$W/districts/trees_$slug.json.gz" "cache/nature/trees/$slug.json"; }
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
-mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
+mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ cache/worldgen/shared/tex/signs_a.png -nt "$W/wg_textures.py" ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
 # rt/streets may have got new scans since its textures were baked: a missing one does not fail, it shows as brown concrete on every road and bridge
 if [ -f Runtime/streets/godot/streets/gen/road_ah.res ] && ! python3 - <<'P'
 import glob, json, os, sys
+if not os.path.exists("cache/streets/pack/pave_00_ah.mip"): sys.exit(1)      # pavements got their own mipmaps
 n = sum(k.startswith("road/") for k in json.load(open("Runtime/streets/sources.json"))); f = glob.glob("cache/streets/pack/road_??_ah.png")
 sys.exit(len(f) < n or max(map(os.path.getmtime, f)) > os.path.getmtime("Runtime/streets/godot/streets/gen/road_ah.res"))
 P

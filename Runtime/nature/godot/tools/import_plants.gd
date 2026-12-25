@@ -29,6 +29,6 @@ func mesh(p: String, o: String):
 	ResourceSaver.save(m, o, ResourceSaver.FLAG_COMPRESS)
 func image(p: String) -> Image:
 	var b := FileAccess.get_file_as_bytes(p); var im := Image.create_from_data(b.decode_s32(0), b.decode_s32(4), b.decode_s32(8) > 1, Image.FORMAT_RGBA8, b.slice(12))
-	if OS.get_environment("NATURE_RAW") == "": im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC if p.ends_with("_n.rgba") or p.ends_with("_s.rgba") else Image.COMPRESS_SOURCE_SRGB)
+	if OS.get_environment("NATURE_RAW") == "": im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RG if p.ends_with("_n.rgba") or p.ends_with("_s.rgba") else Image.USED_CHANNELS_RGBA)      # RG: all channels of the data maps count the same
 	return im
 func tex(p: String, o: String): ResourceSaver.save(ImageTexture.create_from_image(image(p)), o, ResourceSaver.FLAG_COMPRESS if OS.get_environment("NATURE_RAW") == "" else 0)

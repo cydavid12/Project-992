@@ -26,7 +26,9 @@ void fragment() {
 	vec3 c = a.rgb / 0.4;
 	float r = clamp(a.a + rough, 0.05, 1.0);
 	vec3 nm = two ? texture(n_t, uv2).xyz : texture(n_t, uv).xyz;
-	if (!one && !two) nm = mix(nm, texture(n_t, uv2).xyz, q);
+	vec3 n2 = two ? nm : one ? nm : texture(n_t, uv2).xyz;
+	n2.xy = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829)) * (n2.xy - 0.5) + 0.5;      // the turned reading's slopes turned back, else its stones are lit from the wrong side (green counts against v, hence this matrix and not its inverse)
+	if (two) nm = n2; else if (!one) nm = mix(nm, n2, q);
 	float nk = bumpiness;
 	vec3 t = tint;
 	float wet = p992_wetness;

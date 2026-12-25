@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _textures()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -23,6 +23,36 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## Texture detail near the camera (Runtime/teamb/textures.md): filters with mipmaps, 512 pixels per metre on what stands within 10 m, data maps that survive compression.
+func _textures() -> void:
+	var top := ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); var rx := RegEx.create_from_string("uniform\\s+sampler2D(?:Array)?\\s+(\\w+)\\s*:([^;]*);")
+	var plain := ["mask", "hide_map", "mirror_tex", "wear_t"]      # looked up at one level on purpose
+	for d: String in ["worldgen/godot/shaders", "places/miami/shaders", "facades/godot/shaders", "streets/godot/streets", "vehicle/godot/shaders", "venue/godot/shaders", "skyline"]:
+		for f in DirAccess.get_files_at(top.path_join(d)):
+			if not f.get_extension() in ["gdshader", "gdshaderinc", "inc"]: continue
+			for m in rx.search_all(FileAccess.get_file_as_string(top.path_join(d).path_join(f))):
+				if "hint_depth" in m.get_string(2) or "hint_screen" in m.get_string(2) or m.get_string(1) in plain: continue
+				ok("_mipmap" in m.get_string(2), "%s/%s: %s is read without mipmaps" % [d, f, m.get_string(1)])
+	var px := {}; for m in RegEx.create_from_string("\"(\\w+)\": \\(\"\\w+\", (\\d+), ").search_all(FileAccess.get_file_as_string(top.path_join("worldgen/wg_textures.py"))): px[m.get_string(1)] = float(m.get_string(2))
+	var pack := FileAccess.get_file_as_string(top.path_join("worldgen/godot/pack.gd")); var seen := 0
+	for m in RegEx.create_from_string("\"(\\w+)\": \\[\"(\\w+)\", ([\\d.]+), \\d, Color").search_all(pack):
+		seen += 1; var got: float = px.get(m.get_string(2), 0.0) / float(m.get_string(3)); ok(got >= 512.0, "%s has %d pixels per metre, 512 are needed" % [m.get_string(1), got])
+	ok(seen >= 12 and px.get("plaster", 0.0) / (2.4 * 1.66) >= 512.0, "ground materials found, and walls at their coarsest grain")
+	# four channels without a common pattern, as in the normal, roughness and occlusion maps
+	var a := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for c in 4:
+		var n := FastNoiseLite.new(); n.seed = c; n.frequency = 0.09
+		for y in 64: for x in 64: var q := a.get_pixel(x, y); q[c] = 0.5 + 0.5 * n.get_noise_2d(x, y); a.set_pixel(x, y, q)
+	var x := a.get_data(); var worst := []
+	for how: int in [Image.USED_CHANNELS_RGBA, Image.USED_CHANNELS_RG]:
+		var b := a.duplicate() as Image; b.compress_from_channels(Image.COMPRESS_BPTC, how); b.decompress(); b.convert(Image.FORMAT_RGBA8); var y := b.get_data(); var w := 0.0
+		for c in 4:
+			var e := 0.0; for i in range(c, x.size(), 4): e += (x[i] - y[i]) ** 2
+			w = maxf(w, sqrt(e / 4096.0))
+		worst.append(w)
+	ok(worst[1] < 0.7 * worst[0], "equal weights keep the worst channel of a data map: %.1f of 255 lost, %.1f with the weights of the eye" % [worst[1], worst[0]])
+	for f: String in ["streets/godot/streets/bake.gd", "nature/godot/tools/import_plants.gd", "venue/pack/mesh_io.gd", "worldgen/godot/pack.gd"]: ok("USED_CHANNELS_RG if" in FileAccess.get_file_as_string(top.path_join(f)) or "USED_CHANNELS_RGBA if srgb else Image.USED_CHANNELS_RG" in FileAccess.get_file_as_string(top.path_join(f)) or "BPTC, Image.USED_CHANNELS_RG)" in FileAccess.get_file_as_string(top.path_join(f)), f + " compresses data maps with equal weights")
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:

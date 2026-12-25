@@ -65,7 +65,7 @@ func _texture(n: String) -> Texture2D:
 	# BC7 for colour with roughness, BC5 for normals: both are read directly by Apple silicon and by desktop graphics.
 	if normal: im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL)
 	elif im.get_width() >= 8192 and im.detect_alpha() == Image.ALPHA_NONE: im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)      # large opaque sign atlas: half the memory
-	else: im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB if not n.begins_with("noise") else Image.COMPRESS_SOURCE_GENERIC)
+	elif not n.begins_with("noise"): im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB)      # the noise stays as it is (1.3 MB): its four channels have nothing in common, and BC7 threw the fine one away (60 of 255 off, 4 x 4 blocks in every crack and stain)
 	tex_bytes += im.get_data_size()
 	var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
 
@@ -198,7 +198,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 	var d := src.path_join(slug).path_join("tiles")
 	var wp := d.path_join("wear_%d_%d.png" % [int(t.x), int(t.y)])
 	if t.has("wear") and level <= 1:
-		var im := Image.load_from_file(wp); im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC)
+		var im := Image.load_from_file(wp); im.generate_mipmaps(); im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RG)      # BC7 weighs red, green and blue as the eye sees them unless told "RG": then all four channels count the same, which data needs (measured: worst channel of normals 11 of 255 off, now 5)
 		var m: ShaderMaterial = (mats.asphalt as ShaderMaterial).duplicate(); m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); m.resource_path = ""
 		if t.has("tone"): m.set_shader_parameter("lane_tone", float(t.tone))      # rt/streets: worn downtown streets
 		var m2: ShaderMaterial = (mats.road_concrete as ShaderMaterial).duplicate(); m2.set_shader_parameter("wear_t", m.get_shader_parameter("wear_t")); m2.resource_path = ""; own["road_concrete"] = m2

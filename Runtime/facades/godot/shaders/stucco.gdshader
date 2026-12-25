@@ -25,7 +25,7 @@ void fragment() {
 	vec4 nz = texture(noise_t, m * 0.021 + lp.zz * 0.013); vec4 nz2 = texture(noise_t, m * 0.137 + 0.37);
 	vec3 t1 = texture(a_t, m * 0.5).rgb, t2 = texture(a_t, m.yx * 0.31 + 0.4).rgb;
 	float sw = smoothstep(0.42, 0.58, nz.g); vec3 tex = mix(t1, t2, sw) / 0.40;
-	vec3 nm = mix(texture(n_t, m * 0.5).rgb, texture(n_t, m.yx * 0.31 + 0.4).rgb, sw);
+	vec3 nm = mix(texture(n_t, m * 0.5).rgb, 1.0 - texture(n_t, m.yx * 0.31 + 0.4).grb, sw);
 	vec3 c = COLOR.rgb;
 	float lum = dot(c, vec3(0.3, 0.6, 0.1));
 	// paint chalks and fades in large uneven fields, stronger high up

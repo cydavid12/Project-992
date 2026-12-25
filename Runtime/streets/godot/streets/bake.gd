@@ -26,5 +26,6 @@ func _img(p: String, size: int, bptc: bool) -> Image:
 		im = Image.load_from_file(p)
 		if size > 0 and im.get_width() != size: im.resize(size, size, Image.INTERPOLATE_LANCZOS)
 		im.generate_mipmaps()
-	if bptc: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA)
+	# BC7 weighs red, green and blue as the eye sees them unless told "RG": then all four channels count the same, which data needs (measured: worst channel of normals 11 of 255 off, now 5)
+	if bptc: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RG if p.ends_with("_nra.png") or p.ends_with("wear.png") else Image.USED_CHANNELS_RGBA)
 	return im

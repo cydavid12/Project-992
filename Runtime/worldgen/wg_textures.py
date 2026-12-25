@@ -16,9 +16,9 @@ import wg_common as C                                                      # noq
 
 SRC = os.path.join(C.ROOT, "cache", "polyhaven", "textures")
 OUT = os.path.join(C.CACHE, "shared", "tex")
-#        scan (Poly Haven id), pixels, amount of large-scale colour kept
-SETS = {"asphalt": ("asphalt_04", 2048, .35), "concrete": ("concrete_floor_worn_001", 1024, .5), "cwall": ("concrete_wall_008", 1024, .5), "plaster": ("painted_plaster_wall", 1024, .3),
-        "grime": ("white_plaster_02", 1024, 1.0), "grass": ("leafy_grass", 1024, .5), "dry": ("sparse_grass", 1024, .5), "sand": ("coast_sand_01", 1024, .4), "tiles": ("clay_roof_tiles_02", 1024, .8),
+#        scan (Poly Haven id), pixels, amount of large-scale colour kept. Pixels / metres per tile in godot/pack.gd must stay above 512 for all that stands within 10 m of the car (tests/run.gd checks it)
+SETS = {"asphalt": ("asphalt_04", 2048, .35), "concrete": ("concrete_floor_worn_001", 2048, .5), "cwall": ("concrete_wall_008", 2048, .5), "plaster": ("painted_plaster_wall", 2048, .3),
+        "grime": ("white_plaster_02", 1024, 1.0), "grass": ("leafy_grass", 2048, .5), "dry": ("sparse_grass", 1024, .5), "sand": ("coast_sand_01", 2048, .4), "tiles": ("clay_roof_tiles_02", 1024, .8),
         "gravel": ("tarred_gravel", 1024, .4), "plaza": ("rectangular_paving", 1024, .7), "bark": ("palm_tree_bark", 1024, .6)}
 
 
@@ -69,7 +69,7 @@ BOARD = [("f4f1e8", "1d2a33"), ("1c2b36", "f2efe6"), ("9d2f2a", "fff4e2"), ("0f5
 
 
 def signs(names=None, out=None):
-    W, H = 768, 128
+    W, H = 1536, 256                                                       # a board is about 6 m x 1 m: 256 px per metre
     S = Image.new("RGB", (4 * W, 8 * H))
     d = ImageDraw.Draw(S)
     for k, n in enumerate(names or NAMES):
@@ -77,15 +77,15 @@ def signs(names=None, out=None):
         bg, fg = BOARD[(k * 5 + k // 8) % 8]
         d.rectangle([x, y, x + W, y + H], fill="#" + bg)
         p = os.path.join(C.ROOT, "cache", "stores", "font", FONT[(k * 3 + k // 5) % 8] + ".ttf")
-        z = 92
+        z = 184
         while True:
             f = ImageFont.truetype(p, z)
             b = d.textbbox((0, 0), n, font=f)
             if b[2] - b[0] < W * .86 and b[3] - b[1] < H * .66:
                 break
-            z -= 2
+            z -= 4
         d.text((x + W / 2, y + H / 2), n, font=f, fill="#" + fg, anchor="mm")
-        d.rectangle([x + 5, y + 5, x + W - 6, y + H - 6], outline="#" + fg, width=2)
+        d.rectangle([x + 10, y + 10, x + W - 12, y + H - 12], outline="#" + fg, width=4)
     S.save(os.path.join(out or OUT, "signs_a.png"))
 
 

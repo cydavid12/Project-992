@@ -6,7 +6,7 @@ float wall_fresh() { return step(hash(vec2(wall_house(), 2.2)), 0.18); }   // ab
 float wall_sheen() { return hash(vec2(wall_house(), 8.2)); }
 // House walls put their length in UV2.y. A facade puts the window height share there: both sit above 0.04. Barriers, sills and roofs leave 0, so they keep one shared scale.
 float wall_vary() { return step(0.04, wall_span); }
-float wall_grain() { return mix(1.0, mix(0.55, 1.90, hash(vec2(wall_house(), 5.5))), wall_vary()); }
+float wall_grain() { return mix(1.0, mix(0.55, 1.66, hash(vec2(wall_house(), 5.5))), wall_vary()); }
 
 // edge: metres to the house corner, metres below a sill or head, metres to a downpipe. 1e4 means the mesh did not say.
 void wall_colour(vec2 p, vec3 wn, vec3 wp, float top, float base, vec4 col, vec3 edge, out vec3 c, out float r) {

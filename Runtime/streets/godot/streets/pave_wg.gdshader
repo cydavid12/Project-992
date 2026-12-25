@@ -46,6 +46,7 @@ void fragment() {
 	float spec = .45, low = clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid, 0., 1.) * step(.9, up);
 	weather(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0.);
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = .3;
-	vec3 t1 = up > .6 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), wn0)), t2 = up > .6 ? vec3(0., 0., -1.) : vec3(0., 1., 0.);
+	vec3 t1 = up > .6 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), wn0)), t2 = up > .6 ? vec3(0., 0., -1.) : vec3(0., -1., 0.);      // on upright faces v grows upwards, and green counts against v
+	float along = dot(dFdx(wpos), t1) * dFdx(s) + dot(dFdy(wpos), t1) * dFdy(s); if (up <= .6 && along < 0.) t1 = -t1;      // s runs either way along a wall
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn * 1.6 + t1 * n.x + t2 * n.y), 0.)).xyz);
 }

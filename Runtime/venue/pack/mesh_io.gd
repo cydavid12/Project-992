@@ -26,5 +26,5 @@ static func mesh(surfaces: Dictionary, mats: Dictionary, lods := true) -> ArrayM
 static func texture(path: String, out: String, srgb: bool) -> Texture2D:
 	if ResourceLoader.exists(out): return load(out)
 	var im := Image.load_from_file(path); im.generate_mipmaps()
-	im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB if srgb else Image.COMPRESS_SOURCE_GENERIC)
+	im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA if srgb else Image.USED_CHANNELS_RG)      # RG: all channels of a data map count the same
 	var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, out, ResourceSaver.FLAG_COMPRESS); t.take_over_path(out); return t

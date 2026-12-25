@@ -1,6 +1,6 @@
 """Fetch the CC0 scans in assets.json and pack them for the shaders.  python3 -I Runtime/streets/fetch.py [--res 2k]
 raw -> cache/streets/raw, packed PNG -> cache/streets/pack:  <set>_<nn>_ah.png  rgb = albedo (mean linear luminance 0.18, hue softened), a = height
-                                                             <set>_<nn>_nra.png r,g = normal (OpenGL), b = roughness, a = occlusion;  road also as .mip: the same with its own mipmaps
+                                                             <set>_<nn>_nra.png r,g = normal (OpenGL), b = roughness, a = occlusion;  road and pave also as .mip: the same with its own mipmaps
 The shader multiplies by the regional albedo / 0.18, so every scan can stand for a dark or a pale road. Writes sources.json (sha256)."""
 import argparse, concurrent.futures as cf, hashlib, io, json, os, urllib.request, zipfile
 import numpy as np
@@ -80,7 +80,7 @@ def pack(sett, i, a, d, n, keep):
     b = os.path.join(PACK, f"{sett}_{i:02d}")
     Image.fromarray((ah * 255 + .5).astype(np.uint8), "RGBA").save(b + "_ah.png", compress_level=1)
     Image.fromarray((np.dstack([nm[..., 0], nm[..., 1], r, ao]) * 255 + .5).astype(np.uint8), "RGBA").save(b + "_nra.png", compress_level=1)
-    if sett == "road": chain(b, ah, np.dstack([nm[..., 0], nm[..., 1], r, ao]))
+    if sett in ("road", "pave"): chain(b, ah, np.dstack([nm[..., 0], nm[..., 1], r, ao]), 1 / 1.6 if sett == "road" else .5)
     return dict(mean_albedo=round(mean, 4), rough=round(float(r.mean()), 3))
 
 def model(n, res):
