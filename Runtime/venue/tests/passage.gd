@@ -9,7 +9,8 @@ func ok(c: bool, what: String) -> void:
 func _init() -> void: run.call_deferred()
 func run() -> void:
 	main = load("res://main.tscn").instantiate(); var o := Options.new(); var step := o.num("step", 1.0 / 30.0); OS.set_environment("P992_KEEP", "1")
-	root.add_child(main); main.set_process(false); main.fixed_step = step; main.clock_frozen = main.civil_unix() - main.elapsed
+	root.add_child(main); main.set_process(false); for c: Node in main.get_children(): if c.get_script() and (c.get_script() as Script).resource_path.ends_with("wallpaper.gd"): c.set_process(false)      # no sleep rules here: this renderer stalls for longer than a sleep
+	main.fixed_step = step; main.clock_frozen = main.civil_unix() - main.elapsed
 	var g: Object = main.director.core.graph; var goal := -1; var start := -1
 	for c in g.conn_to.size():
 		var e: int = g.lane_edge[g.conn_to[c]]
@@ -41,8 +42,8 @@ func run() -> void:
 			was = {"c": c, "q": q, "y": y}; crossed = crossed or j.act.crossed
 			if drawn and k < shots.size() and j.x_now >= shots[k]:
 				RenderingServer.render_loop_enabled = true
-				for r in 10: main._frame(0.0, false); await RenderingServer.frame_post_draw
-				root.get_texture().get_image().save_png(o.text("shots") + "_%d.png" % k); print("shot ", k, " X ", snappedf(j.x_now, 0.1), " ev ", snappedf(main.rig.ev, 0.01), " in ", main.slug, " traffic ", main._traffic.size(), " ghosts ", j._ghosts.size()); k += 1; RenderingServer.render_loop_enabled = false
+				for r in 22: main._frame(0.0, false); await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(o.text("shots") + "_%d.png" % k); print("shot ", k, " X ", snappedf(j.x_now, 0.1), " ev ", snappedf(main.rig.ev, 0.01), " in ", main.slug, " traffic ", main._traffic.size(), " ghosts ", j._ghosts.size(), " pitch ", snappedf(rad_to_deg(main.director.ego().pitch), 0.1), " car ", main.car.rotation_degrees.snappedf(0.1), " cam above ", snappedf(main.cam.position.y - main.car.position.y, 0.01)); k += 1; RenderingServer.render_loop_enabled = false
 		elif crossed: break
 		if i % 8 == 0: await process_frame
 	print("worst per frame ", worst); print(j.log_line)

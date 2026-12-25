@@ -31,7 +31,7 @@ func _run() -> void:
 		else: print("no material: ", n); m.set_shader_parameter("kind", 1)
 		ResourceSaver.save(m, OUT + n + ".material.res"); m.take_over_path(OUT + n + ".material.res"); mats[n] = m
 	for f in DirAccess.get_files_at(dir):
-		if not f.ends_with(".json") or f == "materials.json": continue
+		if not f.ends_with(".json") or f == "materials.json" or (OS.get_cmdline_user_args().size() > 1 and not f.begins_with(OS.get_cmdline_user_args()[1])): continue
 		if not "_" in f: DirAccess.copy_absolute(dir + f, ProjectSettings.globalize_path(OUT + f)); continue
 		var b := f.get_basename(); var a := IO.read(dir + b); var m := IO.mesh(a, mats, not b.begins_with("sign"))
 		ResourceSaver.save(m, OUT + b + ".res", ResourceSaver.FLAG_COMPRESS); bytes += FileAccess.get_file_as_bytes(OUT + b + ".res").size()

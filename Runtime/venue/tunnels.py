@@ -229,7 +229,7 @@ def signs():
             t = dict(id="t", role="internal", s0=OPEN, s1=OPEN + BORE, style="themed", to=b); L = OPEN + BORE + .5
             surf = road.Surface(road.Segment(dict(id=a, location=a, control_points=[[0, y, 0] for y in np.linspace(0, L, 9)], shoulder=SH,
                 lanes=[dict(id=f"L{i}", width=LW, dir=1) for i in range(LANES)], ego_lane="L1", tunnels=[t])))
-            t = surf.seg.tunnels[0]; t["role"] = "link_out"; surf.link = np.zeros_like(np.asarray(surf.link))
+            t = surf.seg.tunnels[0]; t["role"], t["to"] = "link_out", b; surf.link = np.zeros_like(np.asarray(surf.link))
             c = tt.context(surf, t, OPEN, OPEN + BORE); tt.signs(c); g = c.m.merged()
             v = g["verts"]; g["verts"] = np.stack([-v[:, 0], OPEN + BORE - (v[:, 1] - OPEN) - OPEN, v[:, 2]], 1)   # same frame as the others: BORE - y is the way in
             s = finish(g, [], CUT, 1e9, 1)
@@ -245,7 +245,7 @@ if __name__ == "__main__":
     else: res = [build(p) for p in want]
     mats = set()
     for p, (m, n) in zip(want, res): print(p, n); mats |= set(m)
-    if not sys.argv[1:]: signs()
+    if not sys.argv[1:] or "signs" in sys.argv: signs()
     mats = {m.removesuffix("_OUT") for m in mats}
     textures({tb.SURF[m][0] for m in mats if m in tb.SURF} | {"road"})
     spec = {m: dict(set=tb.SURF[m][0], size=list(tb.SETS[tb.SURF[m][0]][1:]), **tb.SURF[m][1]) for m in tb.SURF}
