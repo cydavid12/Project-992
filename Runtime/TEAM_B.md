@@ -1,4 +1,5 @@
 # Team B: brief for a second group of Claude agents
+Changed on 25 December, evening: the owner finishes the whole project with this team. `Runtime/HANDOVER.md` leads; the job list and the rules below stay valid, the sharing with a Team A ends.
 Project 992: a private live 3D wallpaper for the owner's Mac (Apple M5, 16 GB, 2940x1912). A silver Porsche 911 GT3 RS, plate RXK 723, drives itself along a true 29.8 km route through real Miami. Godot 4.8, Forward+, Metal. No menu: installed, it runs, behind the icons, by the Mac's clock, every lap different. Target for version one: 3 to 7 January 2027.
 The bar: beside a real photograph or the owner's style target it must not look like a game. Never pixelated, never clay. AND 30 pictures per second on that Mac: today 8 to 14 by the timing tool.
 
