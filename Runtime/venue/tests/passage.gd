@@ -17,7 +17,7 @@ func run() -> void:
 			var name: String = g.names[g.edge_name[e]]
 			if name == o.text("road", "Collins Avenue"): goal = e
 	for l in g.nl:
-		for c in range(g.lane_conn0[l], g.lane_conn0[l + 1]): if g.lane_edge[g.conn_to[c]] == goal: start = g.lane_edge[l]
+		for c in range(g.lane_conn0[l], g.lane_conn0[l + 1]): if g.lane_edge[g.conn_to[c]] == goal and g.conn_dir[c] == 0 and (start < 0 or g.edge_len[g.lane_edge[l]] > g.edge_len[start]): start = g.lane_edge[l]
 	print("portal ", goal, " from ", start, " len ", g.edge_len[start]); var st: Dictionary = main.director.save_state(); st.edge = start; st.s = maxf(g.edge_len[start] - 60.0, 6.0); main.director.load_state(st)
 	var core: Object = main.director.core; core.leaving = true; core.sim.route = PackedInt32Array([start, goal]); core.sim.ridx = 0
 	main._rebase(main.director.ego(), true); main.cam.cut(); main._frame(0.0, true)
@@ -30,11 +30,12 @@ func run() -> void:
 	print(main.venue.plan, main.venue.built); print("waited ", Time.get_ticks_msec() - t0, " ms: ", j.log_line, " next ", j.next.keys())
 	for i in 1400:
 		var m0 := Time.get_ticks_usec(); main._frame(step, false); var ms := (Time.get_ticks_usec() - m0) / 1000.0; seconds += step
+		if o.has("talk") and i % 15 == 0: print("   %4d edge %d s %.1f X %.1f speed %.1f act %s" % [i, j._edge(), j._core().sim.s_of(0), j.x_now, main.director.ego().speed, j.act.get("crossed", "-")])
 		if j.x_now < INF and not j.act.is_empty() and j.act.b:
 			var join: Transform3D = j._joined().affine_inverse(); var c: Vector3 = join * main.car.position; var q: Vector3 = join * main.cam.position; var y: float = (join.basis * main.car.basis).get_euler().y
 			if not was.is_empty() and absf(j.x_now) < 139.0:
 				worst.side = maxf(worst.side, absf(c.x - was.c.x)); worst.along = maxf(worst.along, absf((c.z - was.c.z) + main.director.ego().speed * step)); worst.up = maxf(worst.up, absf(c.y - was.c.y)); worst.cam = maxf(worst.cam, ((q - c) - (was.q - was.c)).length()); worst.yaw = maxf(worst.yaw, absf(angle_difference(y, was.y)))
-				if absf(c.x - was.c.x) > 0.12 or ((q - c) - (was.q - was.c)).length() > 0.12 or absf((c.z - was.c.z) + main.director.ego().speed * step) > 0.25: print("   jump at X ", snappedf(j.x_now, 0.1), " car ", (c - was.c).snappedf(0.01), " camera ", ((q - c) - (was.q - was.c)).snappedf(0.01), " speed ", snappedf(main.director.ego().speed, 0.1), " crossed ", j.act.crossed)
+				if o.has("talk") and absf(c.x - was.c.x) > 0.12 or ((q - c) - (was.q - was.c)).length() > 0.12 or absf((c.z - was.c.z) + main.director.ego().speed * step) > 0.25: print("   jump at X ", snappedf(j.x_now, 0.1), " car ", (c - was.c).snappedf(0.01), " camera ", ((q - c) - (was.q - was.c)).snappedf(0.01), " speed ", snappedf(main.director.ego().speed, 0.1), " crossed ", j.act.crossed)
 				if absf(j.x_now) > 8.0: worst.ms = maxf(worst.ms, ms)
 				elif ms > 20.0: print("   crossing frame took ", snappedf(ms, 0.1), " ms")
 			was = {"c": c, "q": q, "y": y}; crossed = crossed or j.act.crossed
