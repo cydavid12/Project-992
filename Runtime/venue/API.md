@@ -22,6 +22,9 @@ godot --headless --path Runtime/app -s <abs>/Runtime/venue/pack/cut_tiles.gd -- 
 The next place (road graph and tiles) loads hidden while the car drives to the tunnel; at the join, in the unlit middle, the app changes world. When it is not ready in time the car comes out in the same place and tries again.
 **Shops.** `cache/venue/build/stores/catalogue.json` (34 kinds: size, reach on the pavement, light, places, staff positions), placed list `<world>/<slug>/shops.json` `{kind,x,y,z,yaw}`.
 **Sound.** Buses `venue_engine road weather place events`; off until the menu's Sound is on. `sounds.py` measures the library, `tests/mix.gd` records the app's real output.
+Bus `sea` is panned toward the shore. Miami: decks overhead and under the tyres from `godot/sound_decks_miami.json` (made by `sound_decks.py` from the laser scan), surf from the sea's own depth map (`ocean._bed_px`), crowd and music by street and hour (`STREETS`), gulls near water by day, crickets on warm nights, engines for the five nearest cars.
+**Thunder.** `weather().lightning` is a running count. `sound.gd` `strike(n)` gives distance, bearing and delay of strike number n, always the same: whoever draws the flash should ask it for the place.
+`tests/listen.gd` records set situations without a city, `tests/listen.py` measures them; logic: `Runtime/app/tests/sound.gd`. `install.sh` makes the sounds again by itself when their recipe changed.
 
 **Landmarks.** `assets/landmarks/<kind>.scn` (17: stepped tower, screen towers, theatre, suspension bridge; dome church, amalfi church; quay house, fish racks; gothic block and tower, courthouse, station, clock tower, press building; super tower), three levels by distance, sizes in `catalogue.json`.
 A place track sets them down in `<world>/<slug>/landmarks.json` `{"landmarks": [{kind, x, y, z, yaw, scale}]}` (Godot metres of the place, middle of the front) and removes the ordinary house there. Nothing is placed yet.

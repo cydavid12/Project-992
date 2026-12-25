@@ -108,7 +108,8 @@ def nocturne(r):
 def miami(r):
     g = gusts(r, N, .3)
     palm = rain_of(r, N, 260, .012, 1800, 6500, .0016, .9, .9) * np.roll(g, 9000) ** 2   # dry fronds clatter
-    return surf(r, 6.5, .75, 3200) + .45 * wash(r, 900, .5) + passes(r, 6, 4, 8, 1100, .4) + breeze(r, g, .3, .18) + .10 * palm + leaves(r, g, 1800, 5000, .10), -35
+    # No surf in here: the bed also plays downtown. The sea has its own loops (snd_miami), heard where it is near.
+    return .75 * wash(r, 900, .6) + passes(r, 7, 4, 8, 1100, .5) + breeze(r, g, .35, .22) + .12 * palm + leaves(r, g, 1800, 5000, .14), -36
 
 
 def dubai(r):
