@@ -25,6 +25,7 @@ var _label: Label
 var probe := CarProbe.new()
 var fall := Fall.new()
 var beams: Array[SpotLight3D] = []
+var resumes := 0
 var _script_ms := 0.0
 var _cam_last := Vector3.ZERO
 
@@ -58,6 +59,7 @@ func set_running(on: bool) -> void:
 
 ## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
 func resume_after_gap() -> void:
+	resumes += 1
 	if director == null: return
 	_rebase(director.ego()); cam.cut(); probe.cut(); _frame(0.0, true)
 

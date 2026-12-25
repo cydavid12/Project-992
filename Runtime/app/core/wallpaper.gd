@@ -9,16 +9,17 @@ var why := ""
 var _copies: Array[Window] = []
 var _item: StatusIndicator
 var _menus := {}
-var _tick := 0.0
 var _saved := 0.0
 var _wall := 0.0
 var _mono := 0
 var _hidden_for := 0.0
 var desktop := false
+var revealed := false
+var settled := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	desktop = Mac.present() and OS.get_name() == "macOS" and not main.opt.has("window")
+	desktop = Mac.present() and (OS.get_name() == "macOS" or main.opt.has("fake-mac")) and not main.opt.has("window")
 	if desktop:
 		Mac.ask(Mac.ACCESSORY)
 		var w := get_window(); w.borderless = true; w.unfocusable = true; w.title = "Project 992"
@@ -30,27 +31,36 @@ func _ready() -> void:
 	_displays(); _make_menu(); _follow_clock(); _signals()
 
 func _reveal() -> void:
-	for i in 8: await RenderingServer.frame_post_draw
+	# First launch: Metal compiles the shaders now (they cannot be prepared on Linux). Wait until five frames in a row need nothing new.
+	var calm := 0; var seen := -1; var began := Time.get_ticks_msec()
+	while calm < 5 and Time.get_ticks_msec() - began < 30000:
+		await RenderingServer.frame_post_draw
+		var c := 0
+		for k: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+			c += RenderingServer.get_rendering_info(k)
+		calm = calm + 1 if c == seen else 0; seen = c
+	revealed = true; settled = calm >= 5
 	Mac.ask(Mac.WINDOW_ALPHA, Mac.window_handle(get_window().get_window_id()), 100)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit()
 
-func _process(delta: float) -> void:
-	_tick += delta; _saved += delta
-	if _tick < 1.0: return
-	_tick = 0.0
+func _process(_delta: float) -> void:
+	# Real time, not the frame's delta: Godot shortens delta when frames are slow.
+	if Time.get_ticks_msec() - _mono < 1000: return
 	# A jump between the wall clock and the running clock means sleep or a changed clock: cut to the present instead of racing to it.
 	var wall := Time.get_unix_time_from_system(); var mono := Time.get_ticks_msec()
 	var gap := absf((wall - _wall) - (mono - _mono) / 1000.0); var stall := (mono - _mono) / 1000.0
 	_wall = wall; _mono = mono
 	if gap > 5.0 or stall > 20.0: main.resume_after_gap()
+	_hidden_for += stall
 	_displays(); _signals(); _follow_clock()
+	_saved += stall
 	if _saved > 60.0: _saved = 0.0; save()
 
 func _displays() -> void:
 	if not desktop: return
-	var n := DisplayServer.get_screen_count() if settings.values.all_displays else 1
+	var n := (int(main.opt.num("fake-displays")) if main.opt.has("fake-displays") else DisplayServer.get_screen_count()) if settings.values.all_displays else 1
 	while _copies.size() > n - 1: (_copies.pop_back() as Window).queue_free()
 	while _copies.size() < n - 1:
 		var w := Window.new(); w.borderless = true; w.unfocusable = true; w.force_native = true; w.title = "Project 992"; w.disable_3d = true
@@ -68,7 +78,7 @@ func _visible() -> bool:
 	return false
 
 func _signals() -> void:
-	_hidden_for = 0.0 if _visible() else _hidden_for + 1.0
+	if _visible(): _hidden_for = 0.0
 	var d := PowerPolicy.decide({"visible": _hidden_for < 2.0, "asleep": Mac.ask(Mac.DISPLAY_ASLEEP) == 1.0, "locked": Mac.ask(Mac.SCREEN_LOCKED) == 1.0,
 		"user_paused": settings.values.paused, "on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "low_power": Mac.ask(Mac.LOW_POWER) == 1.0,
 		"thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "pause_on_battery": settings.values.pause_on_battery})

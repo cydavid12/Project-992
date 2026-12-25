@@ -48,7 +48,7 @@ func _bench() -> void:
 		if n.ends_with(".zip"): continue
 		z.start_file(n); z.write_file(FileAccess.get_file_as_bytes(dir.path_join(n))); z.close_file()
 	z.close(); print("P992 benchmark ", zip)
-	if mac: OS.shell_show_in_file_manager(zip)
+	if mac: OS.shell_show_in_file_manager(zip); OS.set_restart_on_exit(true, PackedStringArray())   # back to being the wallpaper
 	get_tree().quit()
 
 func _section(name: String, length: float, dir: String, csv: FileAccess) -> Dictionary:
