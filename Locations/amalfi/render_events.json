@@ -1,0 +1,8 @@
+[
+ {"id": "three-sails", "form": "patch", "rarity": "uncommon", "tags": ["boats", "sea"], "f0": 390, "f1": 1000, "rect": [0, 400, 2560, 700], "feather": 32, "hours": {"from": 8, "to": 19}},
+ {"id": "bay-dolphins", "form": "patch", "rarity": "rare", "tags": ["wildlife", "dolphins"], "f0": 470, "f1": 790, "rect": [1200, 560, 1360, 520], "feather": 32},
+ {"id": "vintage-line", "form": "patch", "rarity": "rare", "tags": ["cars", "convoy"], "f0": 390, "f1": 930, "rect": [0, 500, 2560, 1164], "feather": 32, "sound": {"name": "vintage_convoy_pass", "distance": 4}},
+ {"id": "lemon-spill", "form": "patch", "rarity": "rare", "tags": ["incident", "lemons"], "f0": 390, "f1": 930, "rect": [0, 500, 2560, 1164], "feather": 32},
+ {"id": "coach-squeeze", "form": "branch", "kind": "rare", "rarity": "uncommon", "tags": ["traffic", "coach"], "exitFrame": 440, "frames": 540,
+  "motion": [{"type": "brake", "decel": 3.4, "at": 11.0, "seconds": 2.6}, {"type": "steer", "side": "r", "metres": 0.3, "from": 10.1, "to": 14.1, "ramp": 1.8, "indicate": false}]}
+]

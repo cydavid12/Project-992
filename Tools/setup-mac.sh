@@ -27,7 +27,7 @@ major="$(sw_vers -productVersion | cut -d. -f1)"
 memory=$(( $(sysctl -n hw.memsize) / 1073741824 ))
 [ "$memory" -ge 16 ] || echo "warning: $memory GB of memory; the scenes were planned for 16 GB and may fail"
 free=$(( $(df -Pk "$root" | awk 'NR==2 {print $4}') / 1000000 ))
-[ "$free" -ge 50 ] || die "$free GB are free and 50 GB are needed (assets, about 25 GB of frames at a time, finished clips, 15 GB reserve)"
+[ "$free" -ge 70 ] || die "$free GB are free and 70 GB are needed (assets, up to 45 GB of frames at a time, finished clips, 15 GB reserve)"
 xcode-select -p >/dev/null 2>&1 || die "Apple's command line tools are missing. Install them with: xcode-select --install"
 xcrun --find swiftc >/dev/null 2>&1 || die "Swift is missing from the command line tools. Reinstall them with: xcode-select --install"
 blender=""

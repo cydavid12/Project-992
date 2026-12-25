@@ -1,0 +1,308 @@
+{
+ "decal/grate": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.1854,
+  "page": "https://ambientcg.com/view?id=Grate002",
+  "rough": 0.499,
+  "sha256": "efb503d006ee48fc005b2135265e74b87cadd6cb7de059cebecc06a64a27a81b",
+  "size_m": 0.7,
+  "src": "ac:Grate002"
+ },
+ "decal/manhole_a": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.1797,
+  "page": "https://ambientcg.com/view?id=ManholeCover005",
+  "rough": 0.514,
+  "sha256": "703ce2988891e133322067f786c703b9f5dea64bd685ef74dd00d245df06619f",
+  "size_m": 0.8,
+  "src": "ac:ManholeCover005"
+ },
+ "decal/manhole_b": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.0351,
+  "page": "https://ambientcg.com/view?id=ManholeCover006",
+  "rough": 0.656,
+  "sha256": "9ef4e07011aad7f091b712b78d78c14bedcd6a6eaa787b54b05fdeb7f5c781e9",
+  "size_m": 0.8,
+  "src": "ac:ManholeCover006"
+ },
+ "decal/manhole_c": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.1932,
+  "page": "https://ambientcg.com/view?id=ManholeCover009",
+  "rough": 0.638,
+  "sha256": "6f8e25d486ae8912660aa5904f3bc2d0a28178ea93c62412f51366159ed41ca7",
+  "size_m": 0.8,
+  "src": "ac:ManholeCover009"
+ },
+ "decal/manhole_sq": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.1771,
+  "page": "https://ambientcg.com/view?id=ManholeCover011",
+  "rough": 0.61,
+  "sha256": "954fb6d306cdf69ed1802709ee307b38f3bfb30f4ef0bb3dffe7043d87e7184e",
+  "size_m": 0.9,
+  "src": "ac:ManholeCover011"
+ },
+ "macro/aerial": {
+  "author": "Rob Tuytel",
+  "mean_albedo": 0.1339,
+  "page": "https://polyhaven.com/a/aerial_asphalt_01",
+  "rough": 0.775,
+  "sha256": "a85ce28b8e6ed90acb0234832969b27f5b73fe055a0d5b94f34fc2943d319fb5",
+  "size_m": 30.0,
+  "src": "ph:aerial_asphalt_01"
+ },
+ "model/cardboard_box_01": {
+  "author": "Rahul Chaudhary",
+  "page": "https://polyhaven.com/a/cardboard_box_01",
+  "src": "phm:cardboard_box_01"
+ },
+ "model/concrete_road_barrier": {
+  "author": "Amal Kumar",
+  "page": "https://polyhaven.com/a/concrete_road_barrier",
+  "src": "phm:concrete_road_barrier"
+ },
+ "model/concrete_road_barrier_02": {
+  "author": "Amal Kumar",
+  "page": "https://polyhaven.com/a/concrete_road_barrier_02",
+  "src": "phm:concrete_road_barrier_02"
+ },
+ "model/fire_hydrant": {
+  "author": "Gon\u00e7alo Fel\u00edcio",
+  "page": "https://polyhaven.com/a/fire_hydrant",
+  "src": "phm:fire_hydrant"
+ },
+ "model/korean_public_payphone_01": {
+  "author": "UM JOORIN",
+  "page": "https://polyhaven.com/a/korean_public_payphone_01",
+  "src": "phm:korean_public_payphone_01"
+ },
+ "model/metal_trash_can": {
+  "author": "GurJas Studios",
+  "page": "https://polyhaven.com/a/metal_trash_can",
+  "src": "phm:metal_trash_can"
+ },
+ "model/modular_chainlink_fence": {
+  "author": "James Ray Cock, Amal Kumar",
+  "page": "https://polyhaven.com/a/modular_chainlink_fence",
+  "src": "phm:modular_chainlink_fence"
+ },
+ "model/modular_electricity_poles": {
+  "author": "James Ray Cock",
+  "page": "https://polyhaven.com/a/modular_electricity_poles",
+  "src": "phm:modular_electricity_poles"
+ },
+ "model/modular_street_seating": {
+  "author": "Stuart Attenborrow",
+  "page": "https://polyhaven.com/a/modular_street_seating",
+  "src": "phm:modular_street_seating"
+ },
+ "model/planter_box_01": {
+  "author": "James Ray Cock",
+  "page": "https://polyhaven.com/a/planter_box_01",
+  "src": "phm:planter_box_01"
+ },
+ "model/planter_box_02": {
+  "author": "James Ray Cock",
+  "page": "https://polyhaven.com/a/planter_box_02",
+  "src": "phm:planter_box_02"
+ },
+ "model/power_box_01": {
+  "author": "Rico Cilliers, Yann Kervran",
+  "page": "https://polyhaven.com/a/power_box_01",
+  "src": "phm:power_box_01"
+ },
+ "model/street_lamp_01": {
+  "author": "Josh Dean",
+  "page": "https://polyhaven.com/a/street_lamp_01",
+  "src": "phm:street_lamp_01"
+ },
+ "model/street_lamp_02": {
+  "author": "Josh Dean",
+  "page": "https://polyhaven.com/a/street_lamp_02",
+  "src": "phm:street_lamp_02"
+ },
+ "model/trashbag": {
+  "author": "Benny Weimer",
+  "page": "https://polyhaven.com/a/trashbag",
+  "src": "phm:trashbag"
+ },
+ "model/utility_box_01": {
+  "author": "James Ray Cock",
+  "page": "https://polyhaven.com/a/utility_box_01",
+  "src": "phm:utility_box_01"
+ },
+ "model/utility_box_02": {
+  "author": "James Ray Cock",
+  "page": "https://polyhaven.com/a/utility_box_02",
+  "src": "phm:utility_box_02"
+ },
+ "model/water_manhole_cover": {
+  "author": "Raunox",
+  "page": "https://polyhaven.com/a/water_manhole_cover",
+  "src": "phm:water_manhole_cover"
+ },
+ "pave/aggregate": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.187,
+  "page": "https://ambientcg.com/view?id=Concrete049",
+  "rough": 0.663,
+  "sha256": "42d98767a1c34136c77df6a080c46323f76f3c5bc187c3b70acaf5ca22a23e4c",
+  "size_m": 1.4,
+  "src": "ac:Concrete049"
+ },
+ "pave/bands": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.3385,
+  "page": "https://ambientcg.com/view?id=PavingStones128",
+  "rough": 0.527,
+  "sha256": "27c78d83a9fa0f8c7cf466c27d49a68a21eae79721699ccd7bc572f8aa5a2936",
+  "size_m": 2.4,
+  "src": "ac:PavingStones128"
+ },
+ "pave/broom": {
+  "author": "Dario Barresi, Dimitrios Savva",
+  "mean_albedo": 0.1496,
+  "page": "https://polyhaven.com/a/scuffed_cement",
+  "rough": 0.751,
+  "sha256": "cda460c775a29e86014ee8066db126f175053d9543965292cb46bcb95bb25e92",
+  "size_m": 1.6,
+  "src": "ph:scuffed_cement"
+ },
+ "pave/granite": {
+  "author": "Amal Kumar",
+  "mean_albedo": 0.138,
+  "page": "https://polyhaven.com/a/granite_tile_04",
+  "rough": 0.77,
+  "sha256": "e8fb34e086e1d2c2128dd4a8fbe38e1ffdb1658175de2e48cd6bbac7a0de362e",
+  "size_m": 2.0,
+  "src": "ph:granite_tile_04"
+ },
+ "pave/herring": {
+  "author": "Rob Tuytel",
+  "mean_albedo": 0.0525,
+  "page": "https://polyhaven.com/a/herringbone_brick",
+  "rough": 0.879,
+  "sha256": "3872561d19083dea949277ad77324b1b786a883970d7875e24a835a89b17e51b",
+  "size_m": 1.8,
+  "src": "ph:herringbone_brick"
+ },
+ "pave/interlock": {
+  "author": "Amal Kumar",
+  "mean_albedo": 0.1192,
+  "page": "https://polyhaven.com/a/concrete_pavers",
+  "rough": 0.89,
+  "sha256": "ac772172824543ce53a9ad60e0b7a00c02fcaf875ec6a65ae49806f6ae25539a",
+  "size_m": 1.9,
+  "src": "ph:concrete_pavers"
+ },
+ "pave/setts": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.2726,
+  "page": "https://ambientcg.com/view?id=PavingStones070",
+  "rough": 0.517,
+  "sha256": "88eb9ff046729f424a524b72f72d1c6b3f8d40dce63f1dcef657682d6a4d7742",
+  "size_m": 1.6,
+  "src": "ac:PavingStones070"
+ },
+ "pave/slabs": {
+  "author": "Charlotte Baglioni",
+  "mean_albedo": 0.1841,
+  "page": "https://polyhaven.com/a/concrete_pavement",
+  "rough": 0.862,
+  "sha256": "e5a1cecfe7765cc0b24a6ab0abf492bd21c9e7af64e97fc46ef6021d0645fbd3",
+  "size_m": 1.8,
+  "src": "ph:concrete_pavement"
+ },
+ "pave/slabs_sq": {
+  "author": "Charlotte Baglioni",
+  "mean_albedo": 0.2097,
+  "page": "https://polyhaven.com/a/concrete_pavement_02",
+  "rough": 0.784,
+  "sha256": "a634f169ef1bb928585340f7feac69375b2bbbdfc0448e316dbaebe03bd5bf89",
+  "size_m": 1.8,
+  "src": "ph:concrete_pavement_02"
+ },
+ "pave/tactile": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.4906,
+  "page": "https://ambientcg.com/view?id=TactilePaving002",
+  "rough": 0.56,
+  "sha256": "8444793aeaeba40815a3e9a9ab06d51050c98877b21fbb049de2d64267dee96b",
+  "size_m": 0.6,
+  "src": "ac:TactilePaving002"
+ },
+ "road/bleached": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.1991,
+  "page": "https://ambientcg.com/view?id=Asphalt031",
+  "rough": 0.524,
+  "sha256": "ec3f0f9e82f851ef93611d1215aefa77b486b87e04d1fc3897a1eadb6305dcfa",
+  "size_m": 1.6,
+  "src": "ac:Asphalt031"
+ },
+ "road/coarse": {
+  "author": "Dimitrios Savva",
+  "mean_albedo": 0.0495,
+  "page": "https://polyhaven.com/a/asphalt_pit_lane",
+  "rough": 0.832,
+  "sha256": "35f41f618a4342454b9a46d136b5086e8f1872a866aa1a7db2f813be3c6059d3",
+  "size_m": 2.0,
+  "src": "ph:asphalt_pit_lane"
+ },
+ "road/concrete": {
+  "author": "Rob Tuytel, Matterfield",
+  "mean_albedo": 0.2155,
+  "page": "https://polyhaven.com/a/concrete_floor_03",
+  "rough": 0.671,
+  "sha256": "43b304e9dc3a0426b9501c2d6f4971c186e3a98ffe6b40ac91fe418074f8f73e",
+  "size_m": 2.5,
+  "src": "ph:concrete_floor_03"
+ },
+ "road/cracked": {
+  "author": "Rob Tuytel",
+  "mean_albedo": 0.1138,
+  "page": "https://polyhaven.com/a/asphalt_02",
+  "rough": 0.77,
+  "sha256": "28f5ba8690553f192c0e5e1a5ff40f34765b4b93f4cc7059b1a3e9c795b6c28c",
+  "size_m": 3.0,
+  "src": "ph:asphalt_02"
+ },
+ "road/crazed": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.0798,
+  "page": "https://ambientcg.com/view?id=Asphalt026A",
+  "rough": 0.67,
+  "sha256": "0b3d766c41eb46fac3bdc6add51af4327e232ac311045e75e2e226dabc848830",
+  "size_m": 2.4,
+  "src": "ac:Asphalt026A"
+ },
+ "road/fine": {
+  "author": "Lennart Demes",
+  "mean_albedo": 0.0634,
+  "page": "https://ambientcg.com/view?id=Asphalt025A",
+  "rough": 0.671,
+  "sha256": "e3fa1bc29aeac6331353bfaa811a94a96cfe3a51800a4a69c07e952752bb7570",
+  "size_m": 1.8,
+  "src": "ac:Asphalt025A"
+ },
+ "road/fresh": {
+  "author": "Dimitrios Savva",
+  "mean_albedo": 0.015,
+  "page": "https://polyhaven.com/a/asphalt_track",
+  "rough": 0.831,
+  "sha256": "742d1d79560bd661d5871afc857e981e25dcd563bfd24385cbd063ebcaeef06c",
+  "size_m": 2.0,
+  "src": "ph:asphalt_track"
+ },
+ "road/worn": {
+  "author": "Jenelle van Heerden, Sergej Majboroda",
+  "mean_albedo": 0.23,
+  "page": "https://polyhaven.com/a/asphalt_04",
+  "rough": 0.931,
+  "sha256": "e02ac16d23ea97008c2507cf58bfad7c18a3b5933b5bdea14f7f90f33a784976",
+  "size_m": 4.0,
+  "src": "ph:asphalt_04"
+ }
+}

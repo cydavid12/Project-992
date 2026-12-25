@@ -9,17 +9,21 @@ func _ready() -> void:
 	_shot()
 func _shot() -> void:
 	var blind := DisplayServer.get_name() == "headless"; var out: String = main.opt.text("shot", "user://shot.png"); var bad := 0
+	if blind: main.set_process(false); Engine.max_fps = 0
 	var times: PackedStringArray = main.opt.text("times", main.opt.text("time")).split(",")
 	for n in times.size():
-		if main.opt.has("times"): main._set_clock(times[n])
+		if main.opt.has("times"): main._set_clock(times[n]); main.resume_after_gap()
 		for i in int(main.opt.num("frames", 24)):
-			if blind: await get_tree().process_frame
+			if blind:
+				main._frame(1.0 / 30.0, false)     # headless runs the drive as fast as it can: ten steps to one engine frame
+				if i % 10 == 0: await get_tree().process_frame
 			else: await RenderingServer.frame_post_draw
 		var p := out if times.size() == 1 else out.get_basename() + "_%d.png" % (n + 1)
 		if not blind:
 			var img := get_viewport().get_texture().get_image()
 			if img.save_png(p) != OK: bad += 1
-		print("P992 shot ", "none (headless)" if blind else p, " sun ", snappedf(rad_to_deg(asin(main.rig.sun_dir.y)), 0.1), " tiles ", main.tiles.loaded.size(), " stand-ins ", main.standins)
+		print("P992 shot ", "none (headless)" if blind else p, " sun ", snappedf(rad_to_deg(asin(main.rig.sun_dir.y)), 0.1), " tiles ", main.tiles.loaded.size(), " stand-ins ", main.standins, " z ", snappedf(main.director.ego().z, 1.0), " rebased to ", main.origin[2], " nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " objects ", Performance.get_monitor(Performance.OBJECT_COUNT), " memory MB ", snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), " worst script ms ", snappedf(main.worst_ms, 0.1))
+		main.worst_ms = 0.0
 	get_tree().quit(1 if bad else 0)
 
 ## --bench[=seconds per section] [--out=<folder>] [--sections=a,b]: drives the same seeded route with each preset, by day and by night, with the
@@ -48,7 +52,7 @@ func _bench() -> void:
 		if n.ends_with(".zip"): continue
 		z.start_file(n); z.write_file(FileAccess.get_file_as_bytes(dir.path_join(n))); z.close_file()
 	z.close(); print("P992 benchmark ", zip)
-	if mac: OS.shell_show_in_file_manager(zip)
+	if mac: OS.shell_show_in_file_manager(zip); OS.set_restart_on_exit(true, PackedStringArray())   # back to being the wallpaper
 	get_tree().quit()
 
 func _section(name: String, length: float, dir: String, csv: FileAccess) -> Dictionary:

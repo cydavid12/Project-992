@@ -1,0 +1,199 @@
+{
+ "downtown_day": {
+  "canary_wharf": [
+   0
+  ],
+  "wide_street_02": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "urban_street_04": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "modern_buildings_2": [
+   0,
+   90,
+   270
+  ],
+  "german_town_street": [
+   0,
+   270
+  ],
+  "potsdamer_platz": [
+   0,
+   90,
+   180,
+   270
+  ]
+ },
+ "downtown_night": {
+  "shanghai_bund": [
+   90,
+   180,
+   270
+  ],
+  "hansaplatz": [
+   0,
+   90
+  ],
+  "neuer_zollhof": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "cobblestone_street_night": [
+   0,
+   270
+  ],
+  "vignaioli_night": [
+   0,
+   90,
+   180
+  ]
+ },
+ "residential": {
+  "buikslotermeerplein": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "suburban_parking_area": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "urban_street_01": [
+   0,
+   90,
+   180,
+   270
+  ]
+ },
+ "highway": {
+  "derelict_overpass": [
+   0,
+   90,
+   270
+  ],
+  "rural_asphalt_road": [
+   0,
+   180
+  ],
+  "goegap_road": [
+   0,
+   90
+  ],
+  "victoria_curve_01": [
+   0,
+   90,
+   180
+  ]
+ },
+ "waterfront": {
+  "shanghai_riverside": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "spiaggia_di_mondello": [
+   0,
+   90,
+   270
+  ],
+  "simons_town_harbour": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "blue_lagoon": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "docklands_02": [
+   0,
+   90,
+   180,
+   270
+  ]
+ },
+ "mountain": {
+  "table_mountain_1": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "simons_town_road": [
+   0,
+   90,
+   270
+  ]
+ },
+ "fog": {
+  "misty_farm_road": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "misty_pines": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "kloofendal_misty_morning": [
+   0,
+   90,
+   270
+  ]
+ },
+ "low_sun": {
+  "umhlanga_sunrise": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "venice_sunset": [
+   0,
+   90,
+   180,
+   270
+  ],
+  "sunset_jhbcentral": [
+   90,
+   180,
+   270
+  ],
+  "small_harbour_sunset": [
+   0,
+   90,
+   180,
+   270
+  ]
+ },
+ "wet_night": {
+  "vignaioli_night": [
+   0,
+   90,
+   180
+  ],
+  "shanghai_bund": [
+   180,
+   270
+  ]
+ }
+}

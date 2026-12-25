@@ -124,7 +124,15 @@ static double query(int64_t op, int64_t a, int64_t b) {
 	void *p = pool_push(); double r = op == OP_DESKTOP_WINDOW ? desktop_window((id)a, b) : op == OP_WINDOW_ALPHA ? window_alpha((id)a, b) : run(op, a); pool_pop(p); return r;
 }
 #else // Linux: lets the registration and the GDScript side be tested. Knows nothing about a Mac.
-static double query(int64_t op, int64_t a, int64_t b) { (void)a; (void)b; return op == OP_VERSION ? 1 : -1; }
+// P992_FAKE names a file with "<op> <answer>" lines, so tests can play a Mac that sleeps, heats up or covers the desktop.
+#include <stdio.h>
+#include <stdlib.h>
+static double query(int64_t op, int64_t a, int64_t b) {
+	(void)a; (void)b; const char *path = getenv("P992_FAKE"); FILE *f = path ? fopen(path, "r") : 0; long k; double v, r = op == OP_VERSION ? 1 : -1;
+	while (f && fscanf(f, "%ld %lf", &k, &v) == 2) if (k == op) r = v;
+	if (f) fclose(f);
+	return r;
+}
 #endif
 
 // ---- Godot side: one class, one static method -------------------------------------------------------------------------------

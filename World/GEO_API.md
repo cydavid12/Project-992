@@ -23,8 +23,17 @@ v = p.to_drive(v)                                # pack coordinates: start on th
 - **Credit:** `p.credits` must appear in the app's credits. OpenStreetMap and Overture data are ODbL: a published *database* made from them must stay ODbL; pictures only need the credit.
 - **OpenStreetMap extracts are re-made daily**, so their checksum may differ from ours (a note is printed). All other files must match. Overture deletes old releases after some weeks; the fetcher then takes the newest and says so.
 
+## Chapters of the long drives
+```
+python3 World/geo_fetch.py tokyo:8        # chapter 8 -> cache/geo/tokyo/ch08/
+```
+`geo.Place("tokyo", 8)` or `geo.Place("tokyo:8")` has the same interface; its origin is the start of that chapter. Without a number you get the first stretch to build. Chapter list: `geo_sources.json`, `tours`. To change a route, edit the stops in `World/geo_tours.py` and run `python3 World/geo_tours.py tokyo` (this rewrites the chapters without their `seen` lists).
+- Terrain and city-model tiles for chapters are chosen at run time, so they have **no checksum in advance**. Miami's western tiles are large (up to 451 MB).
+- **Buildings over the road:** structures above a street are drawn down to the ground and then block it: Tokyo chapter 8 at 79 to 354 m, Amalfi chapter 9 at 539 to 564 m. All eight first stretches were tested and are clear. Test every other chapter before use.
+
 ## Report
 **Works:** eight stretches in seven places are fetched, load in Blender and were viewed as clay from the chase camera (`Handoff/renders/realplaces/`). Tokyo is by far the richest (real shapes, paint, lamps, signals); a photograph confirms the corner building at 560 m.
 **Wrong or weak:** see "Weak in the data" on each page. Main ones: Amalfi, Norway and Iceland house heights are estimates; Dubai ground level is modelled; no source here has facades, colours or railings. Tunnels are not cut into the terrain. In the clay views the ground hides some road at sharp bends.
+**Chapters:** 120 planned; one later chapter per place was fetched (all seven worked, route lengths as planned) and three were viewed. The other 113 were never fetched.
 **Never checked:** fetching on a Mac; the slow fallback without `osmium-tool` since its last change; a second machine getting identical results.
 **Measured (4 cores):** fetch 80 s for Tokyo, under 60 s for each other place once downloaded; about 1.9 GB of downloads; result 0.5 to 15 MB per place. Memory was not measured.

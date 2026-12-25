@@ -1,14 +1,22 @@
 # Rendering the places on the Mac
 State: tested on Linux with a plain test scene at tiny size, one patch and one branch event included. No real place has rendered an event yet. **Nothing here has run on a Mac yet.** The first run there may need a fix.
 
+Films are the fallback now that the wallpaper is becoming a real-time simulation.
+
 ## Once
 1. Download Blender **5.1.2** for Apple Silicon from https://download.blender.org/release/Blender5.1/, drag it to Applications, open it once and quit it.
 2. If the Mac has no command line tools: `xcode-select --install`.
 3. In the project folder, the one command: `Tools/setup-mac.sh`
 
 It checks the Mac, downloads two helper packages, builds and installs the wallpaper app, reads the size of your main display, builds the screen saver, fetches the free assets (the plant scans alone are about 1.9 GB, of which 257 MB stay), renders three real frames at your display's size, prints an estimate and asks
-once: everything, base only, or not now. Then it renders and installs. It needs 50 GB of free space, more for a 4K display; it says how much. The screen saver is optional: if it cannot be built, everything
+once: everything, base only, or not now. Then it renders and installs. It needs 70 GB of free space, more for a 4K display; it says how much. The screen saver is optional: if it cannot be built, everything
 else goes on. `--no-saver` leaves it out.
+
+## Chapters
+A place with a route is filmed in stretches of 1 to 5 minutes, the most important first. One is enough to start; each further one makes the drive longer and appears without restarting the app. Missing stretches are bridged by a slow blend.
+- `Tools/render_mac.sh plan` shows what is left and, once a frame has been timed, the hours. `run --hours 8` stops by itself. `run --chapter new-york/ch03` makes only that one.
+- An hour of film is 108,000 pictures. The time for one on your Mac is **not known until it is timed**; at one minute each, an hour of route would take 75 days. Finished films take about 54 GB an hour at 2560x1664.
+- `--interpolate` renders only every second picture and works out the rest. That is an approximation and therefore off.
 
 ## Picture size: why nothing looks pixelated
 The films are made with exactly as many pixels as your **main display** has (the one with the menu bar, built-in or external). The script prints which display
@@ -55,6 +63,7 @@ line. The rate was chosen with the Linux encoder on stills of five places with a
 | only ... are free | Make room, run the same command again. |
 | rendered at ..., but the size is now ... | `--fresh` renders that place again in the new size, or set the old size back with the command shown. |
 | WARNING ... still so at the highest rate | Look at that film closely: rain, night sky, smooth walls. It is installed all the same. |
+| are not cut together, a slow dissolve is used | Two chapters do not fit exactly. Nothing is broken. |
 | changed since its frames were rendered | `--fresh` renders that place again; `--keep-frames` goes on with the old frames. |
 | helper packages could not be installed | Check the internet connection, run the same command again. |
 | event left out / FAILED event | The line says why; the place works without it. |
@@ -65,6 +74,6 @@ Check by eye on the Mac: `cache/render/<place>/interpolation-check.png` (rendere
 tunnel cuts in the running wallpaper. If interpolation shows in a place, set `"interpolate": False` in its scene.py; it then renders every frame, twice as long.
 
 ## Never run so far (Mac only)
-Metal rendering and its speed and memory; the Metal denoiser; `Tools/pack_encode_mac.swift` (VideoToolbox; syntax-checked, never compiled); caffeinate; memory-pressure
-stop; battery warning; its `decode` mode, which every event check and the check of each film needs; its `displays` mode, which reads the display size;
+Metal rendering and its speed and memory; joining the pieces of a chapter (`join`); the moving blend between chapters; the Metal denoiser; `Tools/pack_encode_mac.swift` (VideoToolbox; syntax-checked, never compiled); caffeinate; memory-pressure
+warning; battery warning; its `decode` mode, which every event check and the check of each film needs; its `displays` mode, which reads the display size;
 the making of the Shortcuts actions with Xcode; the screen saver build; `Tools/setup-mac.sh` after its first check, including the Apple-chip packages; Blender's Python started directly from the app; p992-import built on macOS.
