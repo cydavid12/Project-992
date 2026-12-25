@@ -37,14 +37,16 @@
    "shader": "facade",
    "tex": "jp_tile",
    "params": {
-    "size": 1.5
+    "size": 1.5,
+    "room_nits": 36
    }
   },
   "jp_panel_far": {
    "shader": "facade",
    "tex": "jp_panel",
    "params": {
-    "size": 2.6
+    "size": 2.6,
+    "room_nits": 36
    }
   },
   "jp_sign": {
@@ -101,6 +103,13 @@
     0.622,
     0.601
    ]
+  },
+  "pane": {
+   "room_nits": 36,
+   "shop_nits": 130
+  },
+  "facade": {
+   "room_nits": 36
   }
  }
 }

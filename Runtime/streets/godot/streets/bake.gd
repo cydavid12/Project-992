@@ -17,8 +17,14 @@ func _initialize():
 		ResourceSaver.save(ImageTexture.create_from_image(_img("%s/%s.png" % [dir, n], 0, bptc)), "res://streets/gen/%s.res" % n, ResourceSaver.FLAG_COMPRESS)
 	quit()
 func _img(p: String, size: int, bptc: bool) -> Image:
-	var im := Image.load_from_file(p)
-	if size > 0 and im.get_width() != size: im.resize(size, size, Image.INTERPOLATE_LANCZOS)
-	im.generate_mipmaps()
+	var im: Image; var own := p.replace(".png", ".mip")
+	if size > 0 and FileAccess.file_exists(own):          # 2048 px and down, made by fetch.py; a smaller size starts further down the chain
+		var b := FileAccess.get_file_as_bytes(own); var n := 2048; var o := 0
+		while n > size: o += n * n * 4; n /= 2
+		im = Image.create_from_data(n, n, true, Image.FORMAT_RGBA8, b.slice(o))
+	else:
+		im = Image.load_from_file(p)
+		if size > 0 and im.get_width() != size: im.resize(size, size, Image.INTERPOLATE_LANCZOS)
+		im.generate_mipmaps()
 	if bptc: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA)
 	return im
