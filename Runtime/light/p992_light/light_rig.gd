@@ -343,8 +343,9 @@ func _update(dt: float) -> void:
 	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
 	var total := sky_klux + sun_klux * maxf(sd.y, 0.15)
 	total /= maxf(total.dot(LUMA), 1e-9)
-	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.12 * (1.0 - smoothstep(2.0, 25.0, alt))
+	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
+	day.y *= 1.0 - 0.045 * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))

@@ -40,6 +40,16 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
 - `install.sh` must draw (not `--headless`): it takes `GODOT` or worldgen's `draw.sh`. Scan colour comes from the PNG (KTX2 is decoded twice).
 - Worldgen's check after the build with all tracks: tile_11_-3 and tile_12_-5 are over its 32 MB limit at level 0 (`cache/worldgen/miami/validation.json`).
 
+- Mediterranean variant (`style="med"`): arcade of shallow arches on piers, blind arches over the windows, tile eave on brackets, no eyebrows or stripes.
+- Contact shade (`shade` material, multiplies the ground) under umbrellas, planters, tables and awnings; one soft light pool per ground floor at night; neon is one-sided.
+
+- Collins Avenue (`places/mimo.py`): `mimo_slab` (mid-century hotel: ribbon windows, stacked balconies with coloured panels or an egg-crate front, name pylon, angular
+  canopy on thin legs, glass shops, roof sign) and `shop_row` (glass fronts, sign bands, awnings, stepped parapets). A spec may name its `street`; `auto()` gets
+  `street_of(name)`. Now 97 fronts: Ocean Drive 15th to South Pointe, Collins 15th to about 26th Street (the end of the district's map data), both sides.
+- The sign sheet is 4096 x 2048, two channels, compressed.
+- Known faults: where the ground rises along a front (bridge approach on Collins) the base stays level and the pavement cuts into the ground floor; the 28 Collins
+  fronts follow the map's size only; worldgen's `build.sh miami all` stops with exit 1 if `build.py` fails, so run `build.py` first after changing lettering.
+
 ## Not done, not checked
 - No people and no parked cars: not this track's (each hotel has its own one to three scanned palms, the city's rows are worldgen's), and the main reason the pictures still read as computer-made. The generated pavement is wider than
   the real one (kerb about 10 m from the wall instead of 6 to 7).

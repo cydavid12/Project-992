@@ -66,9 +66,9 @@ Metal: used are compute shaders with half-float storage images, 3D textures and 
 
 ## What still looks like a game (seen on the real Ocean Drive, `Handoff/renders/light/miami_day_low_dusk_night.jpg`)
 Photo judge there: 10:00 and 17:12 gaps of at most 0.3, dusk 0.6, night 0.6 (1 = clearly outside real photographs).
-1. Lamp globes read as white discs, bright parts at night lack colour, dotted grain on the night road (changes made, not yet seen).
+1. Bright parts at night still lack colour (`miami_hotels_night_rain.jpg`): the windows of worldgen are lit at 110 nits and nearly white, about half of them at any hour. Asked: 25 to 45 nits, warm for homes, and `p992_lit_home` / `p992_lit_office` instead of the fixed share.
 2. The low-sun sky leans yellow-green.
-3. Wet road at night: not yet judged on the real street; on the test street puddle rims drew thin bright lines.
+3. Rain at night: reflections of lamps, shops and signs are there (screen-space, preset `medium` and up), but the ripples of the road shader glitter as white dots. Without screen-space reflections (preset `low`) the wet road shows no signs.
 4. Night clouds are flat grey. Lightning is only a hook (`flash`); rainbow and aurora are not drawn.
 5. Sun shadows end at the preset's distance; far towers cast none.
 6. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift are unproven, and so is every cost on the Mac.

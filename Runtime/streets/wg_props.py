@@ -7,12 +7,12 @@ from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); INFO = json.load(open(os.path.join(HERE, "furniture.json"))); RULES = json.load(open(os.path.join(HERE, "placement_rules.json"))); T = 256
 _S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}; REACH = {"bike_rack": .95, "trash_bags": .8}   # half length along the kerb of what may stand in
 if os.path.exists(_S):
-    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q["mix"], math.radians(q["turn"]))) for f in q["for"]]
+    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q, math.radians(q["turn"]))) for f in q["for"]]
 yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
     def __init__(self, G, K=None, region=None):
-        self.G, self.R = G, RULES[region or G.D["slug"]]; self.items, self.pts, self.rad, self.trees, self.why = [], [], [], [], {}
+        self.G, self.R = G, RULES[region or G.D["slug"]]; self.kl = -1 if self.R.get("drive") == "left" else 1; self.items, self.pts, self.rad, self.trees, self.why = [], [], [], [], {}
         import wg_common as C; from scipy.spatial import cKDTree; self.houses = STRtree(G.blds); self.car, self.land, self.med = C.Local(G.car), C.Local(G.land), C.Local(G.median); self.car_tree = STRtree(self.car.parts); self.keep = shapely.unary_union([l.poly for l in G.bridges]) if G.bridges else shapely.Polygon(); self.ramps = np.asarray(G.ramps).reshape(-1, 2); self.rk = cKDTree(self.ramps) if len(self.ramps) else None; self.jt = STRtree([j["area"] for j in G.juncs]); self.grid = {}
         # the same district with the same rules gives the same result: kept in cache/worldgen/<slug>/props.pkl (30 to 80 s saved per build)
         import hashlib, pickle
@@ -55,6 +55,7 @@ class Props:
             rng = self.rng(j["id"]); ax = None
             for a in j["arms"]:
                 l = G.link(a["link"]); h = np.array(a["heading"]); rt = np.array([h[1], -h[0]]); sg = 1 if a["end"] else -1; uR = float(np.interp(a["s_edge"], l.s, l.ur if a["end"] else -l.ul)); uL = float(np.interp(a["s_edge"], l.s, l.ul if a["end"] else -l.ur)); c0 = l.at(a["s_edge"], 0.)
+                if self.kl < 0: rt, uR, uL = -rt, -uL, -uR                 # traffic keeps left: the near kerb is on the left
                 if not l.urban or l.bridge: continue
                 if a["control"] == "stop" and a["incoming"]:
                     for back in (1.2, 2.4, 3.6, 5.):
@@ -80,11 +81,11 @@ class Props:
         for sd in (1, -1):
             e = l.ur if sd > 0 else -l.ul; m = l.at(l.length / 2, sd * (float(np.interp(l.length / 2, l.s, e)) + 1.))
             if self.car.contains(Point(m)): continue
-            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd                      # travel direction of the traffic beside this kerb
+            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd * self.kl                      # travel direction of the traffic beside this kerb
             for q in K:
                 A = q["asset"] if isinstance(q["asset"], list) else [q["asset"]]; lamp = A[0].startswith("lamp")
                 if onmed and not (lamp and sd < 0): continue
-                if q.get("side") == "drive" and (sd < 0) != (l.oneway == -1) and l.oneway: continue
+                if q.get("side") == "drive" and (sd * self.kl < 0) != (l.oneway == -1) and l.oneway: continue
                 if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]
                 else: ev = q["every"]; n = max(1, round(l.length / ev)); S = [(i + (.25 if sd > 0 else .75) if q.get("stagger") else i + rng.uniform(.3, .7)) * l.length / n for i in range(n) if rng.random() < q.get("p", 1)]
                 for s in S:
@@ -123,7 +124,11 @@ class Props:
         for a, (x, y, z), yaw, c in self.by.get((i, j), []):
             if lod and INFO[a]["max"][2] < (0, 1.4, 2.6)[lod]: continue
             if lod == 0 and a in SCANS:                                                    # a scanned object for a part of the modelled ones (mix)
-                i_, mix, turn = SCANS[a][int(c[1] * 997) % len(SCANS[a])]
-                if (c[1] * 31) % 1 < mix: a, yaw = i_, yaw + turn
+                i_, q_, turn = SCANS[a][int(c[1] * 997) % len(SCANS[a])]
+                if (c[1] * 31) % 1 < q_.get("mix_by_place", {}).get(self.G.D["slug"], q_["mix"]):
+                    a, yaw = i_, yaw + turn
+                    if "pile" in q_:                                                       # one scanned bag: a heap of several, turned and sized differently, inside the footprint of the model
+                        r = np.random.default_rng(int(c[1] * 1e6)); n = int(r.integers(q_["pile"][0], q_["pile"][1] + 1)); h = (math.cos(yaw), math.sin(yaw))
+                        for k in range(1, n): u, v = (k % 4 - 1.5) * .42 + r.normal(0, .05), r.uniform(-.14, .14); out.setdefault(f"st_{a}_{lod}", []).append([round(x + h[0] * u - h[1] * v - i * T, 3), round(z + (.24 if k >= 4 else 0.), 3), round(-(y + h[1] * u + h[0] * v) - j * T, 3), round(float(r.uniform(0, 6.28)), 3), round(float(r.uniform(.85, 1.2)), 3), *c])
             out.setdefault(f"st_{a}_{lod}", []).append([round(x - i * T, 3), round(z, 3), round(-y - j * T, 3), round(yaw, 4), 1.0, *c])
         return out

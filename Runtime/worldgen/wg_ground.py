@@ -112,10 +112,16 @@ class Ground:
         self.bridge_poly = unary_union([l.poly for l in self.bridges])
         self.car = car.difference(self.median).intersection(self.shore.buffer(1.5)).buffer(0)
         self.median = self.median.intersection(self.shore)
+        isl = (getattr(P, "extra", None) or {}).get("islands")
+        if isl:                                                  # planted islands of the survey
+            self.median = unary_union([self.median, *[Polygon(q[0], [h for h in q[1:] if len(h) > 3]).buffer(-.02) for q in isl]]).buffer(0).difference(self.car).intersection(self.shore)
         self.urban = C.region(D["urban"]) if "urban" in D else X
+        if D.get("rural_kinds"):
+            self.urban = self.urban.difference(unary_union([l.poly.buffer(D.get("rural_edge", 6.0)) for l in self.links if l.kind in D["rural_kinds"]])).buffer(0)
         self.slab = unary_union([l.poly.buffer(14) for l in self.links if not l.bridge and (l.name in D.get("concrete_streets", []) or (l.kind.endswith("_link") and l.name is None and not l.urban and any(l.poly.distance(o.poly) < 1 for o in self.links if o.name in D.get("concrete_streets", []))))] or [EMPTY]).difference(self.urban)
         self._heights()
         self._layers()
+        self.joints = self.bridge_joints()
         for l in self.links:
             l.z = self.link_z(l)
 
@@ -152,6 +158,24 @@ class Ground:
         k = int(G / st)
         self.H = Height(x0, y0, ndimage.gaussian_filter(h, .8)[::k, ::k].astype(np.float64))
 
+    def bridge_joints(self):
+        """Heights where bridge pieces meet each other in the air: an even slope between the points where the bridge touches the ground."""
+        key = lambda p: (round(float(p[0]), 1), round(float(p[1]), 1))
+        ground = {key(l.p[i]) for l in self.links if not l.bridge and l.kind != "service" for i in (0, -1)}
+        near, use = {}, {}
+        for l in self.bridges:
+            a, b = key(l.p[0]), key(l.p[-1])
+            near.setdefault(a, []).append((b, l.length))
+            near.setdefault(b, []).append((a, l.length))
+            use[a], use[b] = l.p[0], l.p[-1]
+        z = {k: float(self.H(p)) for k, p in use.items()}
+        air = [k for k in near if k not in ground and len(near[k]) > 1]
+        for _ in range(400):
+            for k in air:
+                w = [1 / max(d, 1.0) for _, d in near[k]]
+                z[k] = sum(z[o] * v for (o, _), v in zip(near[k], w)) / sum(w)
+        return z
+
     def link_z(self, l):
         z = self.H(l.p)
         if not l.bridge:
@@ -170,7 +194,8 @@ class Ground:
                 w = 7
                 return np.convolve(np.pad(q, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid") if len(q) > 20 else q
         t = l.s / l.length
-        return z[0] * (1 - t) + z[-1] * t + min(3.2, l.length * .018) * np.sin(np.pi * t) ** 2
+        a, b = (self.joints.get((round(float(p[0]), 1), round(float(p[1]), 1)), h) for p, h in ((l.p[0], z[0]), (l.p[-1], z[-1])))
+        return a * (1 - t) + b * t + min(3.2, l.length * .018) * np.sin(np.pi * t) ** 2
 
     # ------------------------------------------------------------ land use
     def _layers(self):
@@ -180,7 +205,7 @@ class Ground:
         self.lay = {"pool": U([p for p in tag(("leisure", "swimming_pool")) if p.area < 3000]), "sand": U([self.beach, self.surf, *tag(("natural", "sand"), ("golf", "bunker"))]),
                     "dune": U(tag(("natural", "heath"), ("natural", "dune"), ("landuse", "dune"))), "pitch": U(tag(("leisure", "pitch"))), "playground": U(tag(("leisure", "playground"))),
                     "parking": U(tag(("amenity", "parking"))), "grass": U(tag(("landuse", "grass"), ("leisure", "park"), ("leisure", "garden"), ("natural", "scrub"), ("natural", "wood"), ("leisure", "golf_course"), ("landuse", "recreation_ground"))),
-                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square")))}
+                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square"))), "ballast": U(tag(("landuse", "railway")))}
         self.paths = [(LineString(r["xy"]), r["width"] or (2.4 if r["kind"] in ("cycleway", "pedestrian") else 1.9)) for r in P.roads if r["kind"] in ("footway", "cycleway", "pedestrian", "path") and not r["tunnel"] and not r["bridge"] and len(r["xy"]) > 1]
         self.ptree = STRtree([p[0] for p in self.paths])
         self.paved = U([Polygon(q) for q in self.D.get("paved_zones", [])])
@@ -194,9 +219,10 @@ class Ground:
             for a in j["arms"]:
                 if a["crossing"]:
                     l = self.link(a["link"])
-                    s = a["s_edge"] + (-2.6 if a["end"] else 2.6)
+                    cl = self.D.get("marks", {}).get("cross_len", 3.0)
+                    s = a["s_edge"] + (-1.1 - cl / 2 if a["end"] else 1.1 + cl / 2)
                     if 0 < s < l.length:
-                        self.cross.append((l, s, 3.0))
+                        self.cross.append((l, s, self.D.get("marks", {}).get("cross_len", 3.0)))
         zeb = [q["xy"] for q in P.points if q["tags"].get("highway") == "crossing" and q["tags"].get("crossing") not in ("unmarked", "no") and q["tags"].get("crossing:markings") != "no"]
         for q in zeb:
             i = int(self.mtree.nearest(Point(q)))
@@ -205,7 +231,7 @@ class Ground:
             if l.kind != "service" and ln.distance(Point(q)) < 2 and l.urban:
                 s = ln.project(Point(q))
                 if all(l2 is not l or abs(s2 - s) > 12 for l2, s2, _ in self.cross) and all(j["area"].distance(Point(q)) > 9 for j in self.juncs):
-                    self.cross.append((l, s, 3.0))
+                    self.cross.append((l, s, self.D.get("marks", {}).get("cross_len", 3.0)))
         for l, s, w in self.cross:
             for u in (float(np.interp(s, l.s, l.ul)), float(np.interp(s, l.s, l.ur))):
                 self.ramps.append(l.at(s, u))
@@ -278,6 +304,8 @@ class Ground:
         out["grass"], rest = take(cut(self.lay["grass"]))
         out["plaza"], rest = take(unary_union([cut(self.lay["plaza"]), com, bl.buffer(1.4, join_style=2).intersection(self.urban)]))
         out["concrete"], rest = take(cut(self.paved))
+        if self.D.get("ballast"):                                # railway land
+            out["ballast"], rest = take(cut(self.lay["ballast"]))
         k = self.D.get("rest", "lawn")                            # what covers the ground where the map says nothing: gardens, or paving in a dense city
         out[k] = unary_union([out[k], rest]) if k in out else rest
         out["road"] = car
@@ -314,7 +342,7 @@ class Ground:
             return np.zeros((0, 2)), np.zeros((0, 3), int)
         return np.concatenate(V), np.concatenate(F)
 
-    MAT = {"slab": "road_concrete", "road": "asphalt", "median": "grass", "pave": "pavement", "pooldeck": "plaza", "parking": "asphalt_lot", "pitch": "pitch", "sand": "sand", "dune": "dune", "grass": "grass", "plaza": "plaza", "concrete": "concrete_lot", "lawn": "grass", "pond": "pool", "pool": "pool"}
+    MAT = {"ballast": "ballast", "slab": "road_concrete", "road": "asphalt", "median": "grass", "pave": "pavement", "pooldeck": "plaza", "parking": "asphalt_lot", "pitch": "pitch", "sand": "sand", "dune": "dune", "grass": "grass", "plaza": "plaza", "concrete": "concrete_lot", "lawn": "grass", "pond": "pool", "pool": "pool"}
     RAISED = ("median", "pave", "pooldeck", "grass", "plaza", "lawn", "pitch", "dune", "sand")
 
     def offset(self, k, xy):
@@ -500,16 +528,19 @@ class Ground:
 
     def plan_marks(self):
         """All paint of the district once: list of (polygon, colour, wear, link)."""
-        W, Y = (.78, .78, .74), (.80, .52, .06)
+        M = {"white": (.78, .78, .74), "yellow": (.80, .52, .06), "dash": None, "lane_w": .12, "solid_before_stop": 22.0, "stop_w": .55, "centre": "double_yellow", "centre_wide": "double_yellow",
+             "edge": ["trunk", "motorway", "trunk_link", "motorway_link"], "edge_names": ["5th Street"], "edge_left": "yellow", "no_centre": [], "cross_bar": .6, "cross_gap": .6, "cross_len": 3.0, **self.D.get("marks", {})}
+        W, Y = tuple(M["white"]), tuple(M["yellow"])
         R = []
         arm = {}
+        inner = {i for j in self.juncs for i in j["inner"]} if M.get("clear_junctions") else ()      # no lane lines on the short pieces inside a crossing
         for j in self.juncs:
             for a in j["arms"]:
                 arm[(a["link"], a["end"])] = (a, j)
         for l in self.links:
-            if l.kind == "service":
+            if l.kind == "service" or l.id in inner:
                 continue
-            dash = (3.05, 12.2) if l.kind in ("trunk", "motorway") else (3.0, 9.0)
+            dash = tuple(M["dash"]) if M["dash"] else (3.05, 12.2) if l.kind in ("trunk", "motorway") else (3.0, 9.0)
             lo, hi = 0.0, l.length
             solid = [0.0, l.length]
             for e in (0, 1):
@@ -517,21 +548,21 @@ class Ground:
                 if not k:
                     continue
                 a, _ = k
-                back = 5.4 if a["crossing"] else 1.2
+                back = 2.4 + M["cross_len"] if a["crossing"] else 1.2
                 sg = -1 if e else 1
                 q = a["s_edge"] + sg * back
                 if e:
                     hi = min(hi, q)
-                    solid[1] = q - 22
+                    solid[1] = q - M["solid_before_stop"]
                 else:
                     lo = max(lo, q)
-                    solid[0] = q + 22
+                    solid[0] = q + M["solid_before_stop"]
                 if a["incoming"] and a["control"] != "none":
                     pf = l.prof[-1 if e else 0]
                     d = 1 if e else -1
                     us = [(-u if pf[3] else u, w) for u, w, dr in pf[2]["lanes"] if (-dr if pf[3] else dr) == d]
                     if us and 0 < q < l.length:
-                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * .55), max(q, q - sg * .55)), W, .1, l))
+                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * M["stop_w"]), max(q, q - sg * M["stop_w"])), W, .1, l))
             for a, b, p, rev in l.prof:
                 x0, x1 = max(lo, a), min(hi, b)
                 if x1 - x0 < 1:
@@ -552,21 +583,25 @@ class Ground:
                             on = arm.get((l.id, k))
                             if on and on[0]["incoming"] and on[0]["control"] == "signal" and l.length > 60:
                                 if k == 1 and s1 > g and (d == 1):
-                                    R += [(q, W, .15, l) for q in self.line(l, e, max(g, s0), s1)]
+                                    R += [(q, W, .15, l) for q in self.line(l, e, max(g, s0), s1, M["lane_w"])]
                                     s1 = max(g, s0)
                                 if k == 0 and s0 < g and (d == -1):
-                                    R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1))]
+                                    R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1), M["lane_w"])]
                                     s0 = min(g, s1)
-                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, dash=dash)]
+                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, M["lane_w"], dash=dash)]
                     elif d == -d2:
-                        for o in (-.13, .13):
-                            R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                        c = "none" if l.kind in M["no_centre"] else M["centre_wide" if len(ln) > 2 else "centre"]
+                        if c == "double_yellow":
+                            for o in (-.13, .13):
+                                R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                        elif c != "none":                        # one line: "solid_white", "dash_white", "solid_yellow"
+                            R += [(q, Y if "yellow" in c else W, .15, l) for q in self.line(l, e, x0, x1, .15, dash=(5.0, 10.0) if "dash" in c else None)]
                     else:
                         o = .13 if d2 == 0 else -.13
                         R += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
-                if l.kind in ("trunk", "motorway", "trunk_link", "motorway_link") or (l.name == "5th Street"):
+                if l.kind in M["edge"] or l.name in M["edge_names"]:
                     eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
-                    R += [(q, Y if l.oneway else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
+                    R += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
                     R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
                 for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
                     R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else None)]
@@ -584,12 +619,15 @@ class Ground:
             R += self._across(l, lo, hi, dash, W, Y)
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
-            n = max(2, int(round((u1 - u0) / 1.2)))
+            n = max(2, int(round((u1 - u0) / (M["cross_bar"] + M["cross_gap"]))))
             st = (u1 - u0) / n
             for k in range(n):
                 c = u0 + (k + .5) * st
-                R.append((l.strip(c - .3, c + .3, max(0, s - w / 2), min(l.length, s + w / 2)), W, .2, l))
+                R.append((l.strip(c - M["cross_bar"] / 2, c + M["cross_bar"] / 2, max(0, s - w / 2), min(l.length, s + w / 2)), W, .2, l))
         self._arrows(R, arm, W)
+        own = C.place_module(self.D["slug"], "marks")
+        if own:                                                  # paint that only this country has: extra(ground, list, arms, white, yellow)
+            own.extra(self, R, arm, W, Y)
         return [(g, c, w, l) for g, c, w, l in R if not g.is_empty]
 
     ARROW = {"through": [[(-.08, 0), (.08, 0), (.08, 1.9), (.32, 1.75), (0, 3.0), (-.32, 1.75), (-.08, 1.9)]],

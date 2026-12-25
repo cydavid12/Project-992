@@ -97,3 +97,25 @@ Each place gets ONE set scenic path, the best drive that place offers, about an 
 - No row is deleted, merged or weakened. `superseded` only when the owner decided something else, with that reason. If a feature cannot be done, it stays `open` and the coordinator is told.
 - What needs a Mac stays `built` with "needs Mac" in the evidence column until it has been seen on one.
 - `python3 Runtime/lab/features.py gate` must pass before the final delivery.
+
+## No pixels, ever (owner, 25 December: "a lot still looks fake, it's literally pixels")
+Cause found: review pictures were 800 to 960 pixels wide, drawn in the automatic preset at 67% scale (about 536 by 335 real pixels), and the governor may fall to 45%.
+- **Pictures:** every picture for review or for the owner is one view, 2560x1440 or larger, `--preset=ultra --scale=1`, automatic quality off, at least 48 frames of temporal history on a steady or slowly moving view, saved as PNG or JPEG quality 92 or better. No collages below that size per view. A picture that does not meet this is a private working picture and is not shown. Judge edges at 100%: car outline, wing, light bar, plate, railings, palm fronds, lane paint, lamp heads.
+- **App:** real pixels never fall below 67% of the display's own pixels per side in any preset, Battery Saver included (it saves with frame rate, distance, shadows, effects). The governor lowers effects first, resolution last and never below that floor. Preset High and Ultra aim at 77% to 100%. Text on plate and signs must be readable without stair steps.
+- **Causes besides resolution** are faults as well: thin geometry without coverage (use alpha-to-coverage or MSAA for plants and railings), textures without mipmaps or anisotropic filtering, low texture density near the car (at least 512 px per metre within 10 m), noisy shadows and reflections, ghosting behind the car.
+- The lab measures it: edge stair steps and shimmer over 60 frames at 2560x1440 are part of the temporal and material scores.
+
+## Section 28: acceleration (owner, 25 December, 07:20 UTC)
+- Milestone at the existing deadline, 27 December 01:30 UTC: an internal package of the present Miami path, checked here. The owner wants no test app: only the finished Miami app is handed over (target 10 January). Work goes on after it until every place meets the standard.
+- Reuse first: `Runtime/tech/VERDICTS.md`, then a mature free library, then own code. New tools only when a named bottleneck needs one: licence, security and version pinned before use; paid ones need the owner.
+- Closed loop for every visible change: build, start the app, take a full-size picture, inspect, fix, take it again. Reading code never proves a picture. Keep the before and after pair.
+- Workers: Claude for look, architecture, integration; NVIDIA-hosted models (`Tools/nv/queue.py`, `run.sh`, the role the directive gives to Qwen) for features, tests, audits, repairs. Measured: 16 short calls or about 6 to 8 long jobs at once; pictures: NVIDIA's own safety screening of images was down on 25 December (503, "temporarily unavailable"), so try again later and never work round it.
+- Independent inspection: `Tools/nv/inspect.py` names faults in any full-size picture; the lab measures; a second reviewer decides. No maker passes its own work, no inspector score is a pass by itself.
+- Order of work: what the eye sees first around the Porsche, then what blocks a release, then the rest.
+
+## Miami first, whole and long (owner, 25 December, 07:50 UTC)
+Until Miami meets the standard, every session, helper and tool works on Miami. The other nine places keep their paths and finished parts and wait; none is dropped.
+- One long set path through all of Greater Miami, about 90 to 110 km and 2 to 2.5 hours, closed: the present 30 km (Ocean Drive, South Pointe, both causeways, downtown, Brickell, Wynwood, Collins) plus highways (I-95, the Palmetto or Dolphin Expressway, long elevated ramps), Little Havana, Coral Gables, Coconut Grove, Key Biscayne over the Rickenbacker Causeway, Little Haiti and the Design District, Miami Beach north to Surfside and Bal Harbour, a harbour view, calm residential streets with old trees. Order for variety: city, water, highway, town.
+- More random: the main path stays set, but six to ten short alternate branches (2 to 5 km, built to the same standard, rejoining the path) are chosen by the director per lap; lanes, speed, traffic, weather, light, people, events and stops differ every lap. No two laps alike, no jump.
+- Every feature that can happen in Miami is in: weather and storms, sea and boats, supercars, events and crashes, people, stocked stores, city lights, sound, tunnel (PortMiami), Mac reactions, menu. Features that belong to other places stay open in the register.
+- Build order: finish and prove the present 30 km first (first Mac test), then add districts in driving order; each new district must pass the same picture check before the next one starts.

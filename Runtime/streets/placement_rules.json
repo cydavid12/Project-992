@@ -395,7 +395,7 @@
   "avenue": [
    {
     "asset": "lamp_ny",
-    "every": 30,
+    "every": 26,
     "stagger": true,
     "x": 0.5
    },
@@ -406,20 +406,45 @@
     "face": "driver"
    },
    {
-    "asset": "cabinet",
-    "every": 60,
-    "p": 0.5
-   },
-   {
-    "asset": "vending",
-    "every": 48,
-    "back": true,
-    "p": 0.6
-   },
-   {
     "asset": "bus_shelter",
     "near": -30,
     "side": "drive",
+    "p": 0.4
+   },
+   {
+    "asset": "cabinet",
+    "every": 45,
+    "p": 0.6
+   },
+   {
+    "asset": "guard_pipe",
+    "every": 2.12,
+    "x": 0.32,
+    "p": 0.8,
+    "jitter": 0,
+    "clear": 1.0
+   },
+   {
+    "asset": "vending",
+    "every": 60,
+    "back": true,
+    "p": 0.4
+   },
+   {
+    "asset": "bike_rack",
+    "every": 38,
+    "p": 0.6
+   },
+   {
+    "asset": "sandwich_board",
+    "every": 16,
+    "back": true,
+    "p": 0.5,
+    "clear": 1.0
+   },
+   {
+    "asset": "cone",
+    "every": 60,
     "p": 0.4
    }
   ],
@@ -451,16 +476,24 @@
     "clear": 0.8
    },
    {
-    "asset": "bollard",
-    "every": 6,
-    "p": 0.3,
-    "clear": 0.8
-   },
-   {
     "asset": "cone",
     "every": 25,
     "p": 0.3,
     "clear": 0.8
+   },
+   {
+    "asset": "sandwich_board",
+    "every": 14,
+    "back": true,
+    "p": 0.6,
+    "clear": 0.7
+   },
+   {
+    "asset": "planter",
+    "every": 24,
+    "back": true,
+    "p": 0.4,
+    "clear": 0.7
    }
   ]
  },

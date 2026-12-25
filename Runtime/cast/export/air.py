@@ -103,3 +103,32 @@ def drone(col):
     def pose(f):
         t = (f - 1) / 30; [setattr(h, "rotation_euler", (0, 0, t * 47 * (1 if k % 2 else -1))) for k, h in enumerate(hubs)]; r.rotation_euler = (-.12, .03 * math.sin(t * 2.1), 0); r.location = (0, 0, .06 * math.sin(t * math.pi)); g.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 30.
     return pose
+
+
+def airboat(col):
+    r = bpy.data.objects.new("root", None); col.objects.link(r); h = mat("hull", (.55, .56, .55), .3, .5); d = mat("dark", (.03, .03, .035), .6); s = mat("seat", (.30, .05, .03), .7); g = mat("cage", (.35, .36, .37), .35, .8); k = mat("skin", (.30, .18, .12), .6); c = mat("shirt", (.10, .22, .32), .8)
+    add(col, "hull", *loft([(2.5, 0, .62, 1.0, .03), (2.0, 0, .40, 1.12, .16), (1.2, 0, .30, 1.18, .26), (-2.2, 0, .30, 1.18, .28), (-2.4, 0, .32, 1.12, .24)], 20, 7.), h, r); add(col, "deck", *loft([(1.7, 0, .57, .95, .02), (-2.0, 0, .59, .98, .02)], 12, 9.), d, r)
+    for y, z in ((.3, .85), (-.7, 1.45)):
+        add(col, f"bench{y}", *loft([(y + .22, 0, z, .75, .05), (y - .22, 0, z, .75, .05)], 12, 8.), s, r); [add(col, f"p{y}{x}", *loft([(y + .14, x, z + .36, .19, .30), (y - .14, x, z + .36, .20, .32)], 12, 2.6), c, r) for x in (-.36, .36)[: 2 if y > 0 else 1]]; [add(col, f"q{y}{x}", *loft([(y + .11, x, z + .82, .06, .08), (y, x, z + .84, .10, .13), (y - .11, x, z + .84, .06, .08)], 12), k, r) for x in (-.36, .36)[: 2 if y > 0 else 1]]
+    add(col, "stand", *loft([(-.5, 0, .95, .5, .40), (-.9, 0, .95, .5, .40)], 8, 8.), d, r); add(col, "engine", *loft([(-1.1, 0, 1.55, .3, .24), (-1.85, 0, 1.55, .26, .22)], 14), d, r); hub = bpy.data.objects.new("hub", None); hub.parent = r; hub.location = (0, -2.0, 1.55); col.objects.link(hub); [add(col, f"blade{i}", *wing((-.95 if i else .95, .04, 0), (0, .04, 0), .13, .16), d, hub) for i in (0, 1)]
+    a = np.arange(28) / 28 * 2 * np.pi
+    for n, y, R in (("c1", -1.75, 1.08), ("c2", -2.3, 1.08), ("c3", -2.3, .55)):
+        V = [((R + w) * math.cos(q), y + e, 1.55 + (R + w) * math.sin(q)) for w, e in ((-.018, -.018), (.018, -.018), (.018, .018), (-.018, .018)) for q in a]; F = [(j * 28 + i, j * 28 + (i + 1) % 28, (j + 1) % 4 * 28 + (i + 1) % 28, (j + 1) % 4 * 28 + i) for j in range(4) for i in range(28)]; add(col, n, V, F, g, r)
+    for i in range(10):
+        q = i / 10 * 2 * math.pi; add(col, f"spoke{i}", *loft([(-1.75, 1.08 * math.cos(q), 1.55 + 1.08 * math.sin(q), .012, .012), (-2.3, 1.08 * math.cos(q), 1.55 + 1.08 * math.sin(q), .012, .012), (-2.32, .1 * math.cos(q), 1.55 + .1 * math.sin(q), .012, .012)], 5), g, r)
+    [add(col, f"rud{x}", *wing((x, -2.4, .75), (x + .01, -2.4, 2.35), .55, .55, .05), h, r) for x in (-.4, .4)]
+    def pose(f):
+        t = (f - 1) / 30; hub.rotation_euler = (0, t * 31., 0); r.rotation_euler = (.045 + .012 * math.sin(t * math.pi), .02 * math.sin(t * math.pi / 2), 0); r.location = (0, 0, .04 * math.sin(t * math.pi))
+    return pose
+
+
+def gondola(col):
+    """two cabins meeting on their cables; the cables run on along Y"""
+    r = bpy.data.objects.new("root", None); col.objects.link(r); red = mat("cabin", (.42, .03, .025), .3); gl = mat("glassdark", (.02, .025, .03), .06); d = mat("steel", (.12, .12, .13), .4, .7); wl = mat("warm", (.8, .7, .5), .4, glow=(1, .8, .5)); C = []
+    for s in (-1, 1):
+        o = bpy.data.objects.new(f"car{s}", None); o.parent = r; col.objects.link(o); add(col, f"box{s}", *loft([(2.3, 0, -4.6, .95, .95), (2.0, 0, -4.6, 1.25, 1.2), (-2.0, 0, -4.6, 1.25, 1.2), (-2.3, 0, -4.6, .95, .95)], 28, 5.), red, o); add(col, f"win{s}", *loft([(2.12, 0, -4.25, 1.2, .48), (-2.12, 0, -4.25, 1.2, .48)], 28, 7.), gl, o); add(col, f"win2{s}", *loft([(1.85, 0, -4.25, 1.275, .46), (-1.85, 0, -4.25, 1.275, .46)], 28, 9.), gl, o); add(col, f"arm{s}", *loft([(.14, 0, -1.8, .06, 1.8), (-.14, 0, -1.8, .06, 1.8)], 8, 8.), d, o); add(col, f"carriage{s}", *loft([(1.3, 0, .12, .12, .16), (-1.3, 0, .12, .12, .16)], 8, 5.), d, o); add(col, f"cable{s}", *loft([(900, s * 5., .02, .035, .035), (-900, s * 5., .02, .035, .035)], 6), d, r); C.append((o, s))
+    def pose(f):
+        t = (f - 1) / 30
+        for o, s in C:
+            o.location = (s * 5., s * (t - 4) * 7., 0); o.rotation_euler = (.02 * math.sin(t * .785 * 2 + s), 0, 0)
+    return pose

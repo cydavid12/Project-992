@@ -11,7 +11,7 @@ class Signs:
     """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font)."""
     def __init__(self, root, size=2048):
         from PIL import Image
-        self.root = root; self.size = size; self.im = Image.new("L", (size, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
+        self.root = root; self.size = size * 2; self.hsize = size; self.im = Image.new("L", (size * 2, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
 
     def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
         from PIL import Image, ImageDraw, ImageFont
@@ -29,15 +29,15 @@ class Signs:
                 x = pad - b[0]
                 for c in txt: d.text((x, pad - b[1]), c, 255, f); x += f.getlength(c) + spacing
             else: d.text((pad - b[0], pad - b[1]), txt, 255, f)
-        S = float(self.size)
+        S = float(self.size); T = float(self.hsize)
         if vertical:        # tall pieces stand side by side in the lower band of the sheet
             if self.vx + w > self.size - 8 and self.vy == 1130: self.vx = 8; self.vy = 1590
             if self.vx + w > self.size - 8 or h > 455: raise SystemExit("sign sheet is full (tall)")
-            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / S, (self.vx + w) / S, self.vy / S, w / h); self.vx += w + 6; self.done[k] = r; return r
+            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / T, (self.vx + w) / S, self.vy / T, w / h); self.vx += w + 6; self.done[k] = r; return r
         if self.x + w > self.size - 8: self.x = 8; self.y += self.rowh + 8; self.rowh = 0
         if self.y + h > 1125: raise SystemExit("sign sheet is full")
         self.im.paste(g, (self.x, self.y))
-        r = (self.x / S, (self.y + h) / S, (self.x + w) / S, self.y / S, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
+        r = (self.x / S, (self.y + h) / T, (self.x + w) / S, self.y / T, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
 
     def save(self, path):
         from PIL import Image, ImageFilter
@@ -101,7 +101,8 @@ def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp
             f = min(i, rows - 1) / (rows - 1); q = edge * f; y = h - rise * f ** 1.15 - 0.035 * mid * math.sin(math.pi * f); dv = (i - rows + 1) * 0.11 if i >= rows else 0.0
             P[i, j] = c + (math.cos(t + rot) * q, y - dv, math.sin(t + rot) * q) + tilt * q * math.cos(t); C[i, j] = list(col[:3]) + [1.0 if i < rows else (0.4 if i == rows else 0.0)]; UV[i, j] = (j / (cols - 1) * n, f)
     keep = m.lod; m.lod = (0, 2); m.grid("cloth", P, C, UV, uv2=(stripes, second))
-    pc = pole or lin("#6b4a2f"); m.cyl("metal", c, c + (0, h + 0.12, 0), 0.028, 0.028, pc, 7, (0, 1)); m.lod = (0, 1)
+    shade(m, c, r * 1.05, r * 1.05, 0.3); shade(m, c, 0.5, 0.5, 0.5)
+    pc = pole or lin("#6b4a2f"); m.lod = (0, 2); m.cyl("metal", c, c + (0, h + 0.12, 0), 0.028, 0.028, pc, 7, (0, 1)); m.lod = (0, 1)
     m.lathe("metal", c, [(0.3, 0.0), (0.3, 0.05), (0.07, 0.09), (0.05, 0.4)], lin("#3a3a3a"), 12); m.lod = (0, 0)
     for k in range(n):
         t = 2 * math.pi * k / n + rot; tip = c + (math.cos(t) * r, h - rise, math.sin(t) * r)
@@ -131,7 +132,7 @@ def bush(m, c, r, h, col=None, key=0):
 
 def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
     """Stucco or terracotta trough with a shrub."""
-    c = np.asarray(c, float); keep = m.lod; m.lod = (0, 1); m.box("stucco", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
+    c = np.asarray(c, float); keep = m.lod; shade(m, c, w / 2 + 0.22, dpt / 2 + 0.22, 0.55, yaw, True); m.lod = (0, 1); m.box("stucco", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
     m.lod = (0, 0); m.box("stucco", c + (0, h + 0.02, 0), (w + 0.06, 0.05, dpt + 0.06), dark(col, 1.08), yaw)
     n = max(1, round(w / 0.55)); ex = np.array([math.cos(yaw), 0, -math.sin(yaw)])
     for i in range(n): bush(m, c + ex * ((i + 0.5) / n - 0.5) * (w - 0.1) + (0, h, 0), min(dpt, w / n) * 0.62, plant * rnd(key, i).uniform(0.8, 1.25), plant_col)
@@ -140,7 +141,7 @@ def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
 
 def table(m, c, key, cloth=None, r=0.4):
     """Bistro table: pedestal, top and, when cloth is given, a tablecloth hanging in folds with a menu card and a candle glass."""
-    c = np.asarray(c, float); rr = rnd(key, "tab"); keep = m.lod; m.lod = (0, 0)
+    c = np.asarray(c, float); rr = rnd(key, "tab"); keep = m.lod; shade(m, c, 0.75, 0.75, 0.38); m.lod = (0, 0)
     m.lathe("metal", c, [(0.22, 0.0), (0.22, 0.02), (0.03, 0.05), (0.03, 0.71)], lin("#2c2c2c"), 10)
     if cloth is None:
         m.lathe("metal", c, [(0.0, 0.74), (r, 0.74)], lin("#d8d6cf"), 16, uv2=(0.3, 0)); m.lathe("metal", c, [(r, 0.71), (r, 0.74)], lin("#8a8a86"), 16)
@@ -225,12 +226,18 @@ def porch(m, plan, a, b, depth, floor, roof_h, col, trim, key, steps=(None, 3.0)
         m.lod = (0, 3)
         if posts == "none": continue      # cantilevered canopy
         if posts == "round": m.cyl("stucco", base, plan.P(x, top, depth - 0.11), 0.15, 0.15, trim, 12, (0, 0))
-        elif posts == "piers":      # heavy piers with a stepped head
+        elif posts in ("piers", "arches"):      # heavy piers with a stepped head
             m.box("stucco", (base + plan.P(x, top, depth - 0.11)) / 2, (0.62, top - base[1], 0.5), col, plan.yaw(x)); m.lod = (0, 1)
             for q in range(3): m.box("stucco", plan.P(x, top - 0.12 - q * 0.16, depth - 0.11), (0.7 + 0.0 * q, 0.06, 0.58), trim, plan.yaw(x))
             continue
         else: m.box("stucco", (base + plan.P(x, top, depth - 0.11)) / 2, (0.32, top - base[1], 0.32), trim, plan.yaw(x))
         m.lod = (0, 1); m.cyl("stucco", plan.P(x, top - 0.1, depth - 0.11), plan.P(x, top, depth - 0.11), 0.2, 0.2, trim, 12, (1, 0))
+    if posts == "arches":      # shallow arches spring from pier to pier
+        top = roof_h - roof_th; m.lod = (0, 3)
+        for xa, xb in zip(xs[:-1], xs[1:]):
+            xa, xb = xa + 0.3, xb - 0.3; hw = (xb - xa) / 2; rise = min(0.7, hw * 0.45)
+            poly = [(xa, top), (xa, top - 0.1 - rise)] + [((xa + xb) / 2 + hw * math.sin(u), top - 0.1 - rise * (1 - math.cos(u))) for u in np.linspace(-math.pi / 2, math.pi / 2, 13)][1:-1] + [(xb, top - 0.1 - rise), (xb, top)]
+            m.prism(plan, "stucco", poly, depth - 0.34, depth + 0.12, col, "fs")
     R = rad; e = 0.45; poly = [(a - 0.1, 0.0)]
     for cx, cz, t0 in ((a - 0.1 + R, depth + e - R, math.pi), (b + 0.1 - R, depth + e - R, math.pi / 2)):
         for k in range(7): t = t0 - k * math.pi / 12; poly.append((cx + math.cos(t) * R, cz + math.sin(t) * R))
@@ -257,6 +264,12 @@ def flood_lamps(m, plan, a, b, h, spacing, col, d=0.6):
         m.lod = (0, 0); m.box("metal", plan.P(s, h + 0.05, d), (0.22, 0.1, 0.14), lin("#3b3b3b"), plan.yaw(s))
         m.lod = (0, 2); m.box("lamp", plan.P(s, h + 0.105, d - 0.01), (0.18, 0.012, 0.1), col, plan.yaw(s), uv2=(1.4, 0))
     m.lod = keep
+
+
+def shade(m, c, rx, rz, depth=0.45, yaw=0.0, band=False, h=0.025):
+    """Contact shade on the ground under something: a soft dark patch, c = its middle on the ground."""
+    c = np.asarray(c, float); cs, sn = math.cos(yaw), math.sin(yaw); ex = np.array([cs, 0, -sn]) * rx; ez = np.array([sn, 0, cs]) * rz; keep = m.lod; m.lod = (0, 1)
+    m.quad("shade", [c - ex - ez + (0, h, 0), c + ex - ez + (0, h, 0), c + ex + ez + (0, h, 0), c - ex + ez + (0, h, 0)], [1, 1, 1, 1], ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(depth, 1.0 if band else 0.0)); m.lod = keep
 
 
 def pavement_light(m, plan, a, b, d0, d1, col, strength=0.5, h=0.03):

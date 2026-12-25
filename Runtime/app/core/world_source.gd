@@ -6,6 +6,7 @@ var tile_size := 256.0
 var _tiles := {}
 var _bad := {}
 var _scenery := {}      # far tiles without ground: drawn, never driven on
+const SafePath := preload("res://core/safe_path.gd")
 
 static func roots() -> Array[String]:
 	return ["user://worlds", "res://world"]
@@ -27,6 +28,10 @@ func _open(d: String) -> bool:
 	if not j is Dictionary or int(j.get("schema", 0)) != 1: push_error("bad world.json in " + d); return false
 	info = j; dir = d; tile_size = float(j.tile_size)
 	for t: Dictionary in j.tiles:
+		var fine: bool = t.get("lods") is Array
+		if fine:
+			for l: Variant in t.lods: fine = fine and l is Dictionary and SafePath.inside(dir, str(l.get("file", ""))) != ""
+		if not fine: push_error("bad world.json in " + d); _tiles.clear(); _scenery.clear(); return false
 		_tiles[Vector2i(int(t.x), int(t.y))] = t.lods
 		if t.get("scenery", false): _scenery[Vector2i(int(t.x), int(t.y))] = true
 	return not _tiles.is_empty()
@@ -55,19 +60,25 @@ func middle() -> Vector2:
 	return best
 
 func lods(t: Vector2i) -> Array: return _tiles.get(t, [])
-func _path(t: Vector2i, lod: int) -> String: return dir.path_join(_tiles[t][lod].file)
+func _path(t: Vector2i, lod: int) -> String: return SafePath.inside(dir, _tiles[t][lod].file)
 
 func begin(t: Vector2i, lod: int) -> bool:
-	var ok := ResourceLoader.load_threaded_request(_path(t, lod), "PackedScene", false, ResourceLoader.CACHE_MODE_REUSE) == OK
+	var p := _path(t, lod)
+	if p == "": _bad[t] = true; return false
+	var ok := ResourceLoader.load_threaded_request(p, "PackedScene", false, ResourceLoader.CACHE_MODE_REUSE) == OK
 	if not ok: _bad[t] = true
 	return ok
 
 func poll(t: Vector2i, lod: int) -> int:
-	match ResourceLoader.load_threaded_get_status(_path(t, lod)):
+	var p := _path(t, lod)
+	if p == "": _bad[t] = true; return -1
+	match ResourceLoader.load_threaded_get_status(p):
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS: return 0
 		ResourceLoader.THREAD_LOAD_LOADED: return 1
 	_bad[t] = true; return -1
 
 func take(t: Vector2i, lod: int) -> Node3D:
-	var s := ResourceLoader.load_threaded_get(_path(t, lod)) as PackedScene
+	var p := _path(t, lod)
+	if p == "": return null
+	var s := ResourceLoader.load_threaded_get(p) as PackedScene
 	return s.instantiate() as Node3D if s else null
