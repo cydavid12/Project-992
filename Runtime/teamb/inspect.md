@@ -38,3 +38,4 @@ seen 9 (still pictures only), part 70, fault 28, code 124 (written, never seen o
 - **Nobody has heard the sound**, no moving picture exists: movement, blinking, events, crashes, wipers, spray and laps rest on code and simulation alone.
 - **No daylight rain, overcast or storm** picture from the Mac. Speed measured there: 9.6 per second. `package/INSTALL.txt` still describes the removed menu.
 **Ask the Mac first for**: one filmed lap (30 s pieces) by day, night and rain; a sound recording; stills of km 9.2 to 9.7, daylight rain, one of each Miami event.
+READY 8bc72c0
