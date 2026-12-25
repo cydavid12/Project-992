@@ -22,13 +22,8 @@ static func _shader(n: String, cut := false) -> Shader: return load("res://natur
 static func msaa(on: bool) -> void:
 	if on == _aa: return
 	_aa = on
-	for m: ShaderMaterial in _cut:
-		if _cut[m] != "": m.shader = _shader(_cut[m], true)
-		else: m.set_shader_parameter("blade_px", BLADE)
-static var BLADE: float:
-	get: return -.6 if _aa else 1.1
+	for m: ShaderMaterial in _cut: m.shader = _shader(_cut[m], true)
 
-static func blades(m: ShaderMaterial) -> void: _cut[m] = ""; m.set_shader_parameter("blade_px", BLADE)      # solid leaves
 static func info() -> Dictionary:
 	if _info.is_empty(): _info = JSON.parse_string(FileAccess.get_file_as_string(HOME + "species.json"))
 	return _info
@@ -47,7 +42,6 @@ static func material(mat: String, sp: String, lod: int, bake := 0, shadow := fal
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
 	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
 	if d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow: _cut[m] = "leaf"
-	elif d["shader"] == "leaf": blades(m)
 	_mats[key] = m; return m
 
 static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false) -> Mesh:
