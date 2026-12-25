@@ -40,6 +40,11 @@ def read(path):
     return out, len(b)
 
 
+def in_the_air(id, z_min, foot, low):
+    """A house whose walls begin up to 2 m over the lowest ground (low). Upper volumes ("<id>#1") stand on a roof, and what begins higher is a bridge between houses or a storey on columns."""
+    return bool(z_min) and "#" not in id and .05 < foot - low < 2.0
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("slug")
@@ -67,6 +72,8 @@ def main():
         z = G.H(q)
         if not h.z_min and h.foot > z.min() - .3:
             fault("floating house", h.c.round().tolist(), f"{h.id}: foot {h.foot:.2f} m, ground {z.min():.2f} m")
+        if in_the_air(h.id, h.z_min, h.foot, z.min()):
+            fault("floating house", h.c.round().tolist(), f"{h.id}: walls begin {h.foot - z.min():.2f} m above the ground")
         if not h.z_min and h.base - z.min() > 1.3:
             fault("high door sill", h.c.round().tolist(), f"{h.id}: floor is {h.base - z.min():.2f} m above the lowest ground")
         i = h.poly.intersection(car).area

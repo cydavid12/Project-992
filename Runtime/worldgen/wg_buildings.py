@@ -112,6 +112,12 @@ def clean(ring, tol=.12):
     return p if p.is_valid and p.area > 8 else None
 
 
+def lifted(b):
+    """Height above the ground at which a mapped building begins. Under 2 m nobody walks below it: the map means a plinth or a step, and the house would hang over a dark slit. It stands on the ground then."""
+    z = float(b.get("min_height") or 0.0)
+    return z if z >= 2.0 else 0.0
+
+
 class City:
     """All houses of a district, classified, with neighbours known."""
 
@@ -171,7 +177,7 @@ class City:
             bad = False
             for k in sorted(hit):
                 o = self.houses[k]
-                if o.poly.intersects(p) and not (b.get("min_height") or o.z_min):
+                if o.poly.intersects(p) and not (lifted(b) or o.z_min):
                     i = o.poly.intersection(p).area
                     if i > .5 * p.area:
                         bad = True
@@ -190,7 +196,7 @@ class City:
             h.r = C.rng(seed, h.id, "house")
             h.near = near
             h.area = p.area
-            h.z_min = b.get("min_height") or 0.0
+            h.z_min = lifted(b)
             H = float(b["height"])
             if b["floors"] and b["height_from"] == "height":
                 H = max(H, b["floors"] * 3.0)

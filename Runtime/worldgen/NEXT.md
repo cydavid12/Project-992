@@ -53,7 +53,8 @@ From the pictures of this stretch also: a slanted glass block and a low stone ha
 - Parapet open at km 25.72, 21.6 m left of the path. Eight decks with 4.70 to 4.90 m instead of 4.9 m. `wg_check` lists 9 objects on the road that `wg_clear.py` does not (probably service roads and turning areas, not looked into).
 - Ocean Drive, south end: a plain slab where stepped Art Deco hotels and trees stand.
 - MacArthur: photographs show a wide grass strip, hedge, steel rail and ships behind it; ours has walls close by.
-- 21 houses begin 0.1 to 1.6 m above ground, and `wg_check.py` does not catch it.
+- 21 houses began 0.1 to 1.6 m above ground: `wg_buildings.lifted` now sets what the map lifts less than 2 m on the ground, and `wg_check.py` reports the rest. Proven with planted values (`test_route.py`), not yet on a built city.
+- Whole lap by kilometre, seen and from data: `ROUTE_KM.md`, made with `route_audit.py`.
 - Roads do not reach the director's tunnel portals in the north.
 - Rain ripples on the road do not fade with distance (shader of rt/streets).
 - No collision data, no texel-density check.
