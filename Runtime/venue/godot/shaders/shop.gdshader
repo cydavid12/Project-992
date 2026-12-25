@@ -8,6 +8,7 @@ instance uniform float lux = 450.0;
 global uniform float p992_time;
 global uniform float p992_wetness;
 global uniform float p992_night;
+#include "film.gdshaderinc"
 varying vec3 at; varying vec3 up;
 varying vec4 own; varying flat int kind;
 float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -34,7 +35,7 @@ void fragment() {
 		c = mix(c, vec3(0.06, 0.05, 0.04), smoothstep(0.55, 0.85, n) * 0.12 * (1.0 - me));
 	} else if (mode == 1) { c = mix(texture(sheet_t, UV).rgb, vec3(0.30, 0.29, 0.27), 0.14); ro = 0.36; me = 0.0; }
 	else if (mode == 2) { vec4 s = texture(sheet_t, UV); if (s.a < 0.5) discard; c = s.rgb; me = 0.0; }
-	else if (mode == 4) { vec2 g = UV + vec2(sin(p992_time * 0.23 + UV2.x * 5.0), cos(p992_time * 0.17)) * 0.2; float t = floor(p992_time / 6.0) + UV2.x * 3.0; c = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + t * 1.7 + g.x * 3.0 + noise(g * 4.0) * 2.0); c *= smoothstep(0.75, 0.2, length(g - 0.5)) + 0.1; ro = 0.15; me = 0.0; }
+	else if (mode == 4) { c = film(UV, p992_time, UV2.x); ro = 0.15; me = 0.0; }
 	float depth = max(-at.z, 0.0); float out_ = at.z > 0.02 ? 1.0 : 0.0;
 	vec3 e = COLOR.rgb * COLOR.rgb * 8.0 * lux * lit;
 	ALBEDO = c * (mode == 2 && glow > 0.01 ? 0.5 : 1.0); ROUGHNESS = clamp(ro, 0.06, 1.0); METALLIC = me; SPECULAR = 0.5;

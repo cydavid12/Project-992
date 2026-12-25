@@ -61,7 +61,7 @@ def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, **
 def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valance=0.24, bay=1.3, frame=True, d=0.0):
     """Canvas awning from the wall at h out to h - drop: sagging panels between ribs, scalloped loose valance, steel frame."""
     r = rnd(key, "awn"); nb = max(1, round((b - a) / bay)); per = 6; cols = nb * per + 1; rows = 7; P = np.zeros((rows, cols, 3)); C = np.zeros((rows, cols, 4)); UV = np.zeros((rows, cols, 2))
-    sagv = [r.uniform(0.02, 0.07) for _ in range(nb)]
+    sagv = [r.uniform(0.05, 0.13) for _ in range(nb)]
     for j in range(cols):
         s = a + (b - a) * j / (cols - 1); fb = (j % per) / per if j < cols - 1 else 0.0; sag = sagv[min(j // per, nb - 1)] * math.sin(math.pi * fb)
         for i in range(rows):
@@ -130,8 +130,8 @@ def bush(m, c, r, h, col=None, key=0):
 
 def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
     """Stucco or terracotta trough with a shrub."""
-    c = np.asarray(c, float); keep = m.lod; m.lod = (0, 2); m.box("solid_matt", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
-    m.lod = (0, 1); m.box("solid_matt", c + (0, h + 0.02, 0), (w + 0.06, 0.05, dpt + 0.06), dark(col, 1.08), yaw)
+    c = np.asarray(c, float); keep = m.lod; m.lod = (0, 2); m.box("stucco", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
+    m.lod = (0, 1); m.box("stucco", c + (0, h + 0.02, 0), (w + 0.06, 0.05, dpt + 0.06), dark(col, 1.08), yaw)
     n = max(1, round(w / 0.55)); ex = np.array([math.cos(yaw), 0, -math.sin(yaw)])
     for i in range(n): bush(m, c + ex * ((i + 0.5) / n - 0.5) * (w - 0.1) + (0, h, 0), min(dpt, w / n) * 0.62, plant * rnd(key, i).uniform(0.8, 1.25), plant_col)
     m.lod = keep

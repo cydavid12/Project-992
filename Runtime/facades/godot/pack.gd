@@ -78,9 +78,11 @@ func _building(info: Dictionary) -> Array:
 			var mi := MeshInstance3D.new(); mi.name = "b"; mi.mesh = mesh; mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 			var fl: Array = info.flood; var fg: Array = info.flood_geo
 			mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3]))
+			var cv: Array = info.get("cover", [0, 0, 0, 0]); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3]))
 			root.add_child(mi); mi.owner = root
-		if lod == 0:
+		if lod <= 1:
 			for o: Array in info.objects:
+				if lod == 1 and not String(o[0]).begins_with("palm"): continue      # only trees are kept past the first level
 				var ps := _object(o[0])
 				if ps == null: continue
 				var n: Node3D = ps.instantiate(); n.position = Vector3(o[1], o[2], o[3]); n.rotation.y = o[4]; n.scale = Vector3.ONE * float(o[5]); root.add_child(n); n.owner = root

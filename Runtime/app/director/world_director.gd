@@ -30,10 +30,17 @@ var places := {}                 # what is remembered of each place
 var leaving := false
 var sky := {}
 var density_scale := 1.0         # set by the performance preset, 0.3 to 1.5
+var path := PackedInt32Array()   # the set drive of this place, a closed ring of roads; empty: free choice
+var path_i := 0                  # place in the ring of the last road handed to the car
+var path_dir := ""               # where <place>.json of the set drives lies; "-" switches them off
+var off_path := 0
+var plan := {}                   # (road, next road) -> turn to take
+var _back := -1
 var fixed_place := ""            # not empty: stay here
 var available: Array = []
 var travel := true                # false: the host changes the place; `wants` then names the next one from inside the tunnel
 var wants := ""
+var host := {}                     # Runtime/venue decides instead of the clock: {place: now, next, left: seconds until next}
 var opened := ""                  # what the clock named when a host without travel opened this place
 var files := {}                  # place -> graph file, when it is not data/<place>.p9g
 var fade := false                # true for one frame after a cut that was not hidden by a tunnel
@@ -74,7 +81,12 @@ func resume(d) -> void:
 		_enter(_first(), "start")
 
 
+func _left() -> float: return Clock.seconds_left(local) if host.is_empty() else float(host.left)
+
+
 func _due(t := 0.0) -> String:
+	if not host.is_empty():
+		return host.next if t > 0.0 and t >= float(host.left) else host.place
 	if not travel:
 		var c: String = Clock.ORDER[Clock.slot(local + t)]
 		return place if c == opened or place == "" else c
@@ -100,9 +112,12 @@ func _enter(p: String, how: String, d = null) -> void:
 		graph.load_file(file)
 		ambient.load_file(file.get_basename() + ".ambient.json", p)
 	place = p
+	path = _load_path(p)
 	planner = Planner.new(graph, seeds.of("route"))
 	sim = Sim.new(graph, seeds.of("traffic"), seeds.of("people"))
 	sim.now = local
+	sim.strict = not path.is_empty()
+	sim.plan = plan
 	var m = places.get(p)
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)
@@ -117,7 +132,21 @@ func _enter(p: String, how: String, d = null) -> void:
 	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local) - 2.0:
 		e = int(d.edge)
 		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 6.0, 6.0))
-	if e < 0 or graph.edge_len[e] < 13.0:
+	var by_tunnel := e >= 0 and graph.edge_flags[e] & Graph.PORTAL_IN > 0
+	if not path.is_empty() and by_tunnel:                      # out of a tunnel: from here to the set drive, where it was left or where it passes nearest
+		path_i = int(m.path_i) if m != null and m.has("path_i") and int(m.edges) == graph.ne else _ring_near(e)
+	elif not path.is_empty():
+		var i := 0
+		if e >= 0 and path.has(e):
+			i = path.find(e, int(d.get("path_i", 0))) if path.find(e, int(d.get("path_i", 0))) >= 0 else path.find(e)
+		else:
+			s = 9.0
+			i = int(m.path_i) if m != null and m.has("path_i") and int(m.edges) == graph.ne else 0
+			while graph.edge_len[path[i % path.size()]] < 40.0:
+				i += 1
+		path_i = i % path.size()
+		e = path[path_i]
+	elif e < 0 or graph.edge_len[e] < 13.0:
 		var r := seeds.of("route")
 		for k in 200:
 			e = r.randi() % graph.ne
@@ -133,7 +162,12 @@ func _enter(p: String, how: String, d = null) -> void:
 	car = Porsche.new(sim)
 	opened = Clock.place_at(local)
 	events.arrive(local)
-	planner.choose(e, local)
+	if path.is_empty():
+		planner.choose(e, local)
+	elif by_tunnel:
+		sim.needs_route = true
+	else:
+		_feed()
 	report.places += 1
 	fade = how != "tunnel"
 	news.append({"what": "place", "place": p, "how": how})
@@ -200,7 +234,18 @@ func _ahead_m() -> float:
 
 
 func _guide() -> void:
-	var left := Clock.seconds_left(local)
+	var left := _left()
+	var by_tunnel := not host.is_empty() and not graph.portals_out.is_empty()      # Runtime/venue only names another place when a tunnel can bring it
+	if not path.is_empty() and not by_tunnel:
+		if _due() != place:
+			if travel and fixed_place == "":
+				_enter(_due(), "fade")
+				return
+			if not travel and wants == "":
+				wants = _due()
+				opened = wants
+		_follow()
+		return
 	if travel and fixed_place == "" and graph.portals_out.is_empty() and _due() != place:
 		_enter(_due(), "fade")                             # a place without a tunnel out: change with a fade
 		return
@@ -209,22 +254,78 @@ func _guide() -> void:
 		var bt := 1e18
 		var e := sim.route[mini(sim.ridx + 2, sim.route.size() - 1)]
 		for k in graph.flow_goal.size():
-			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and graph.flow_time[k * graph.ne + e] < bt:
+			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and (not host.has("portals") or graph.flow_goal[k] in host.portals) and graph.flow_time[k * graph.ne + e] < bt:
 				bt = graph.flow_time[k * graph.ne + e]
 				best = graph.flow_goal[k]
 		if (left < bt * _slow * 1.1 + 45.0 and _due(left + 1.0) != place) or _due() != place:
 			leaving = true
+			path = PackedInt32Array()                          # the set drive ends here; the next place has its own
 			_cut()
 			planner.goal_name = "tunnel"
 			planner.start(sim.route[sim.route.size() - 1], best, local)
 			news.append({"what": "leaving", "to": _due(left + 1.0) if _due() == place else _due()})
 			return
+	if not path.is_empty():
+		_follow()
+		return
 	if sim.needs_route or _ahead_m() < (1100.0 if graph.urban else 2500.0) and not (leaving and graph.edge_flags[sim.route[sim.route.size() - 1]] & Graph.PORTAL_OUT):
 		sim.needs_route = false
 		if leaving:
 			leaving = false
 			return
 		planner.choose(sim.route[sim.route.size() - 1], local)
+
+
+## The set drive of a place, when there is one and it was made for exactly this road graph.
+func _load_path(p: String) -> PackedInt32Array:
+	if path_dir == "-":
+		return PackedInt32Array()
+	var dir: String = path_dir if path_dir != "" else get_script().resource_path.get_base_dir() + "/paths"
+	if not FileAccess.file_exists(dir.path_join(p + ".json")):
+		return PackedInt32Array()
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(p + ".json")))
+	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl:
+		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)
+		return PackedInt32Array()
+	plan = {}
+	for i in j.edges.size():
+		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
+	return PackedInt32Array(j.edges)
+
+
+## The road of the set drive that starts nearest to the open end of a portal.
+func _ring_near(e: int) -> int:
+	var l := graph.edge_lane0[e]
+	var a := graph.pos(l, graph.lane_len[l])
+	var best := 0
+	for i in path.size():
+		if graph.pos(graph.edge_lane0[path[i]], 0.0).distance_squared_to(a) < graph.pos(graph.edge_lane0[path[best]], 0.0).distance_squared_to(a):
+			best = i
+	return best
+
+
+func _feed() -> void:
+	while _ahead_m() < 3000.0:
+		path_i = (path_i + 1) % path.size()
+		sim.route.append(path[path_i])
+
+
+## Keeps the car on the set drive. Only when a turn was missed is a way back looked for: to the ring a little further on.
+func _follow() -> void:
+	if sim.needs_route:
+		sim.needs_route = false
+		off_path += 1
+		var from := sim.route[sim.route.size() - 1]
+		var near := maxi(path.find(_edge), 0)
+		_back = (near + 4) % path.size()
+		if _edge >= 0 and not path.has(_edge):
+			_back = (path_i + 1) % path.size()
+		planner.start(from, path[_back], local)
+	elif not planner.busy:
+		_feed()
+	if sim.ridx > 40:
+		sim.route = sim.route.slice(sim.ridx - 2)
+		sim.ridx = 2
 
 
 ## Forget the route beyond what the car is already committed to.
@@ -244,12 +345,15 @@ func _join(r: PackedInt32Array) -> void:
 	sim.ridx = mini(sim.ridx, 1)
 	sim.route.append_array(r.slice(1))
 	report.routes += 1
-	if not leaving:
+	if not path.is_empty():
+		path_i = _back
+		_feed()
+	elif not leaving:
 		news.append({"what": "destination", "name": planner.goal_name, "kind": graph.meta.categories[planner.goal_cat]})
 
 
 func _tunnel() -> void:
-	var left := Clock.seconds_left(local)
+	var left := _left()
 	var to := _due()
 	if to == place and left < EARLY:
 		to = _due(left + 1.0)
@@ -263,6 +367,7 @@ func _tunnel() -> void:
 		_enter(to, "tunnel")
 	else:
 		report.loops += 1
+		path = _load_path(place)
 		sim.needs_route = true
 		sim.route = PackedInt32Array([graph.edge_of(sim.lane_of(0))])
 		sim.ridx = 0
@@ -431,7 +536,7 @@ func way_ahead(metres: float, step: float) -> PackedFloat64Array:
 
 # ------------------------------------------------------------------ memory
 func _remember() -> void:
-	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": weather.save(local), "slow": _slow}
+	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": weather.save(local), "slow": _slow, "path_i": path.find(_edge) if path.has(_edge) else path_i}
 
 
 func state() -> Dictionary:
@@ -443,7 +548,7 @@ func state() -> Dictionary:
 			break
 		at = sim.route[i]
 		s = 6.0
-	return {"schema": "p992.director-state/1", "local": local, "place": place, "edges": graph.ne, "edge": at, "s": s, "seeds": seeds.save(), "places": places, "events": events.save()}
+	return {"schema": "p992.director-state/1", "local": local, "place": place, "edges": graph.ne, "edge": at, "s": s, "path_i": maxi(path.find(_edge), 0), "seeds": seeds.save(), "places": places, "events": events.save()}
 
 
 func save() -> void:

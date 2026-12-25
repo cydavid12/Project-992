@@ -1,0 +1,4 @@
+{"_": "Kerbs and lanes read from USGS NAIP aerial photographs (US public domain), 25 December 2026, about half a metre accurate. Offsets in metres in the driving direction, + = right. Ocean Drive: two blocks looked at (y 73 and 603), parked cars only on the hotel side, an open strip on the park side; that this strip is a two-way cycle track is our reading, not stated in the map.",
+ "Ocean Drive": {"oneway": true, "lanes": [[1.4, 3.3, 1]], "ul": -5.5, "ur": 5.8, "pl": 0.0, "pr": 2.3, "lines": [[-1.75, "white"], [-1.15, "white"], [-3.4, "yellow_dash"]]},
+ "Washington Avenue": {"oneway": true, "min_lanes": 2, "w": 3.2},
+ "Alton Road": {"oneway": true, "no_parking": true}}

@@ -52,7 +52,7 @@ func lit(s: Dictionary, hour: float) -> float:
 func frame(e: Dictionary, _w: Dictionary, _delta: float) -> void:
 	if _slug != main.slug or (shops.is_empty() and _tick % 60 == 0): _list()
 	_tick += 1; if shops.is_empty(): return
-	var hour: float = main._clock().second_of_day / 3600.0; var added := false; var near := []
+	var hour: float = main._clock().second_of_day / 3600.0; var added := false; var near := []; var dim := snappedf(lerpf(1.0, 0.45, main.rig.night), 0.05)      # shops turn down after dark, and the camera opens up
 	for s: Dictionary in shops:
 		var d := Vector2(s.x - e.x, s.z - e.z).length()
 		if d < ROOM and s.get("room") == null and not added: added = _put(s, "room")
@@ -61,8 +61,8 @@ func frame(e: Dictionary, _w: Dictionary, _delta: float) -> void:
 		elif d > GOODS * 1.25 and s.get("goods") != null: s.goods.queue_free(); s.goods = null
 		if s.get("room") == null: continue
 		var t: Transform3D = main.pose({"x": s.x, "y": s.y, "z": s.z, "yaw": s.yaw}); var k := lit(s, hour); s.lit = k
-		for part: String in ["room", "goods"]: if s.get(part) != null: s[part].transform = t; if s.get("_l") != k: s[part].set_instance_shader_parameter("lit", k)
-		s._l = k if s.get("goods") != null or cat[s.kind].goods_tris == 0 else -1.0
+		for part: String in ["room", "goods"]: if s.get(part) != null: s[part].transform = t; if s.get("_l") != k * dim: s[part].set_instance_shader_parameter("lit", k * dim)
+		s._l = k * dim if s.get("goods") != null or cat[s.kind].goods_tris == 0 else -1.0
 		if d < 60.0: near.append([d, s, t])
 	# Light that falls out on the pavement, for the six nearest open shops; it only shows once the street is dark.
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

@@ -42,7 +42,7 @@ void fragment() {
 	vec3 cur = mix(vec3(0.80, 0.76, 0.66), vec3(0.62, 0.66, 0.68), hash(vec2(seed, 8.0)));
 	if (open) { g = vec3(0.035); glow = vec3(1.0, 0.85, 0.6) * 0.05 * evening; }
 	else if (k0 == 3.0) { g = vec3(0.55) * (0.85 + 0.15 * step(0.5, fract(p.y * 5.0))); }
-	else if (shop) { float n = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + n * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), max(aa.x * cw, aa.y * fh)); g = q * 0.36; glow = q * (0.05 + 1.1 * evening); }
+	else if (shop) { float n = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + n * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), max(aa.x * cw, aa.y * fh)); g = q * 0.36; glow = q * vec3(1.0, 0.76, 0.50) * 300.0 / 110.0; }
 	else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : shop ? 6.0 : 4.2), side, side + ws.x, seed, shop ? 2.0 : 1.0, cur, lit, glow);
 	if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); g *= q < 0.5 ? vec3(0.45, 0.62, 0.66) : q < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	// frame and one mullion
@@ -59,7 +59,7 @@ void fragment() {
 	g = mix(c * 0.55, g, max(ins, far));
 	float glass = m * max(ins, far) * (1.0 - fr) * float(!open && k0 != 3.0);
 	ALBEDO = mix(c, g, m);
-	EMISSION = glow * m * 1.4;
+	EMISSION = glow * m * 110.0;
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(0.5, (tower ? 1.0 : 0.62) * mirror(reflect(v, n), w), glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;

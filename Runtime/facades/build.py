@@ -25,6 +25,7 @@ class Site:
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
         self.H = float(b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
         self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
+        self.flat = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))])      # the same without rounded corners: for what stands in front
         self.plan = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))], spec.get("corners", [0, 0, 0, 0]))
 
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
@@ -42,10 +43,11 @@ def main():
             if os.path.exists(os.path.join(out, bid + ".json")): continue
         s = Site(B[bid], street, spec, signs); spec["make"](s, spec); tr = []
         for lod in range(4): g = s.m.collect(lod); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
-        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "objects": s.objects,
+        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
                    "triangles": tr, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
     signs.save(os.path.join(out, "signs.png"))
+    ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 
 

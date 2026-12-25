@@ -25,6 +25,7 @@ var _probe := ReflectionProbe.new()
 var _pool: Array[OmniLight3D] = []
 var _card := MeshInstance3D.new()
 var _card_level := 0.0
+var _deep := false
 var _threads: Array = []
 
 func _ready() -> void:
@@ -39,11 +40,22 @@ func _ready() -> void:
 static func _lanes(g: Object, e: int, at: float) -> Array:
 	var a: Vector3 = g.pos(g.edge_lane0[e], at); var b: Vector3 = g.pos(g.edge_lane0[e] + g.edge_lanes[e] - 1, at); return [a, b]
 
+static func _road_height(g: Object, e: int, entering: bool) -> float:
+	var l: int = g.edge_lane0[e]
+	if not entering: return g.pos(g.conn_to[g.lane_conn0[l]], 0.0).y if g.lane_conn0[l] < g.lane_conn0[l + 1] else NAN
+	for c in g.conn_to.size():
+		if g.conn_to[c] == l and g.conn_jump[c] == 0:
+			for q in g.nl: if g.lane_conn0[q] <= c and c < g.lane_conn0[q + 1]: return g.pos(q, g.lane_len[q]).y
+	return NAN
+
 static func find_portals(g: Object, slug: String) -> Array:
 	var out := []; var used := {}
 	var one := func(e: int, entering: bool) -> Dictionary:
 		var L: float = g.lane_len[g.edge_lane0[e]]; var s0 := 0.0 if entering else L; var s1 := Link.OPEN if entering else L - Link.OPEN
 		var p0: Array = _lanes(g, e, s0); var p1: Array = _lanes(g, e, s1); var d: Vector2 = g.dir(g.edge_lane0[e], s0) * (1.0 if entering else -1.0)
+		var road := _road_height(g, e, entering); var y0: float = (p0[0].y + p0[1].y) * 0.5
+		if not is_nan(road) and absf(road - y0) > 0.3:            # the graph may give the portal another height than the road it belongs to: the road counts
+			for q: Array in [p0, p1]: for i in 2: q[i].y = road
 		return {"p0": (p0[0] + p0[1]) * 0.5, "p1": (p1[0] + p1[1]) * 0.5, "d": d, "ends": p1, "n": g.edge_lanes[e], "e": e}
 	var ins: Array = Array(g.portals_in).map(func(e: int) -> Dictionary: return one.call(e, false))
 	var singles := []
@@ -98,11 +110,26 @@ func _list() -> void:
 	if act.has("b") and act.crossed and act.b.slug == main.slug: portals = act.list
 	elif _of.get("core") and Link.have(main.slug): portals = find_portals(_of.core.graph, main.slug)
 
+## Edges of the ways out whose mouth stands on built ground.
+func usable() -> Array:
+	if _of != main.director: _list()
+	if _use_of != main.tiles.source or _use_n != portals.size():
+		_use_of = main.tiles.source; _use_n = portals.size(); _use = []
+		for p: Dictionary in portals:
+			var q := world(p, Vector2(-Link.OPEN - 60.0, 0)); if p.out >= 0 and _use_of is WorldSource and _use_of.depth(q.x, q.y) > 0: _use.append(p.out)
+	return _use
+var _use: Array = []
+var _use_of: Object = null
+var _use_n := -1
+
 # ---------------------------------------------------------------- the car
 func _core() -> Object: return main.director.get("core") if main.director else null
 
 func _edge() -> int:
-	var c := _core(); return c.graph.edge_of(c.sim.lane_of(0)) if c else -1
+	var c := _core(); if c == null: return -1
+	var l: int = c.sim.lane_of(0)
+	if not c.graph.jumps(l): _last_edge = c.graph.edge_of(l)      # on the leap itself the car still belongs to the road it leaves
+	return _last_edge
 
 ## Called with the director's pose before anything is placed: keeps the car on the road of the passage.
 func place_ego(e: Dictionary) -> void:
@@ -112,6 +139,8 @@ func place_ego(e: Dictionary) -> void:
 	for q: Dictionary in portals:
 		if q.out == k: p = q; break
 		if q.in == k: p = q; going_in = false; break
+	if absf(e.get("pitch", 0.0)) > 0.3 and _level.size() == 2: e.y = _level[0]; e.pitch = _level[1]          # a step in the graph's heights, no slope a road could have
+	_level = [e.y, e.get("pitch", 0.0)]
 	if p.is_empty():
 		x_now = INF
 		if not act.is_empty(): _end()
@@ -123,24 +152,25 @@ func place_ego(e: Dictionary) -> void:
 	if act.is_empty(): x_now = X; return
 	# The simulation leaps from one road to the other here: around the join the car simply rolls on at its speed.
 	if going_in:
-		if X > -14.0: X = act.X + e.speed * _dt; u = act.u_in; e.yaw = p.yaw
+		if X > -14.0 or act.X > -14.0: X = act.X + e.speed * _dt; u = act.u_in; e.yaw = p.yaw
 		act.u_in = u
-		if act.has("u_out"): u = lerpf(u, act.u_out, smoothstep(-BORE * 0.8, BORE * 0.8, X))
 	else:
 		if act.get("hold", 0.0) > 0.0: act.hold -= _dt; act.dx = act.X + e.speed * _dt - X; act.dx0 = act.dx; e.yaw = p.yaw + PI; u = act.u_out
 		act.dx = move_toward(act.dx, 0.0, absf(act.dx0) * _dt / 6.0); X += act.dx; act.u_out = u
-		u = lerpf(act.u_in, u, smoothstep(-BORE * 0.8, BORE * 0.8, X))
-	var du: float = (act.get("u_out", u) - act.u_in) * _dsmooth(-BORE * 0.8, BORE * 0.8, X)
+		u = lerpf(act.u_in, u, smoothstep(act.X0, BORE * 0.85, X))            # an unhurried lane change after the join
+	var du: float = (act.u_out - act.u_in) * _dsmooth(act.X0, BORE * 0.85, X) if not going_in else 0.0
 	x_now = X; act.speed = e.speed; act.X = X
 	var x_in := X + BORE if going_in else BORE - X; var w := world(p, Vector2(x_in, u if going_in else -u)); e.x = w.x; e.z = w.y
 	_height(p, e, x_in, going_in); e.yaw = p.yaw + (0.0 if going_in else PI) + (e.yaw - p.yaw - (0.0 if going_in else PI)) - atan(du)
 
 var _dt := 0.033
+var _level := []
+var _last_edge := -1
 static func _dsmooth(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0); return 6.0 * t * (1.0 - t) / (b - a)
 
 func _height(p: Dictionary, e: Dictionary, x_in: float, going_in: bool) -> void:
-	var k := smoothstep(-Link.OPEN, -Link.OPEN + 14.0, x_in); var g := Link.grade(p.rise, x_in)
+	var k := 1.0 if absf(e.y - p.y) > 1.5 else smoothstep(-Link.OPEN, -Link.OPEN + 14.0, x_in); var g := Link.grade(p.rise, x_in)
 	e.y = lerpf(e.y, p.y + Link.rise(p.rise, x_in), k); e.pitch = lerpf(e.get("pitch", 0.0), atan(g) * (1.0 if going_in else -1.0), k); e.roll = lerpf(e.get("roll", 0.0), 0.0, k)
 
 ## Other cars inside a tunnel drawn now: the same road height as ours.
@@ -180,12 +210,12 @@ func _far(b: Dictionary) -> void:
 
 func _cross(p: Dictionary, e: Dictionary, l: Vector2) -> void:
 	if act.is_empty() or act.crossed:
-		act = {"a": {}, "b": p, "crossed": true, "dx": 0.0, "dx0": 0.0, "u_in": -l.y, "u_out": -l.y, "to": main.slug, "speed": e.speed, "X": BORE - l.x, "t0": 0, "list": portals}
+		act = {"a": {}, "b": p, "crossed": true, "dx": 0.0, "dx0": 0.0, "u_in": -l.y, "u_out": -l.y, "to": main.slug, "speed": e.speed, "X0": -1.0, "X": BORE - l.x, "t0": 0, "list": portals}
 		if p.node == null: p.node = _build(p)
 		act.nb = p.node; return
 	if not is_same(act.b, p): _far(p)
 	if is_same(act.a, p): act.na = act.extra; act.nb = p.node; act.na.toward(p.slug, p.slug)
-	act.crossed = true; act.u_out = -l.y; act.hold = 0.6
+	act.crossed = true; act.u_out = -l.y; act.hold = 0.6; act.X0 = act.X
 	main.cam._yaw = wrapf(main.cam._yaw + p.yaw + PI - act.a.yaw, -PI, PI)
 	_card_level = 1.0; _inject(p)
 	log_line.append("crossed into %s, X %.1f, lanes %.1f to %.1f" % [main.slug, act.X, act.u_in, act.u_out])
@@ -339,12 +369,16 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 
 func _light(w: Dictionary, delta: float, sky: Vector3) -> void:
 	var rig: Node = main.rig; var k := smoothstep(-6.0, 30.0, inside); rig.enclosed = k
+	var veil := 1.0 - smoothstep(-10.0, 5.0, inside)
+	if veil < 1.0: var c: Color = rig.air.esky; c.a *= veil; rig.air.esky = c
+	# Far from both mouths nothing may mirror or fill from the sky; nearer, the probe below does it.
+	var deep: bool = inside > 45.0; var env: Environment = rig.env
+	if deep != _deep: _deep = deep; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_SKY; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED if deep else Environment.AMBIENT_SOURCE_SKY
 	if k > 0.0:                                                          # no daylight haze between the car and a tunnel wall
-		var c: Color = rig.air.esky; c.a *= (1.0 - k) * (1.0 - k); rig.air.esky = c
 		for n: String in ["rain", "snowfall"]: if w.has(n): w[n] = w[n] * (1.0 - smoothstep(-1.0, 4.0, inside))       # nor rain under the roof
-	_probe.visible = inside > -12.0
+	_probe.visible = inside > -45.0
 	var lamps := []
-	if not act.is_empty() and inside > -30.0:
+	if not act.is_empty() and inside > -50.0:
 		var j := _joined(); _probe.transform = j; _probe.origin_offset = Vector3(0, 2.2, clampf(-x_now - 9.0, -BORE + 6.0, BORE - 6.0)); var tone := Color(0, 0, 0); var sum := 0.0
 		for n: Node3D in [act.get("na"), act.get("nb")]:
 			if n == null: continue

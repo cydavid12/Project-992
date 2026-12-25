@@ -5,6 +5,7 @@ var dir := ""
 var tile_size := 256.0
 var _tiles := {}
 var _bad := {}
+var _scenery := {}      # far tiles without ground: drawn, never driven on
 
 static func roots() -> Array[String]:
 	return ["user://worlds", "res://world"]
@@ -25,7 +26,9 @@ func _open(d: String) -> bool:
 	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("world.json")))
 	if not j is Dictionary or int(j.get("schema", 0)) != 1: push_error("bad world.json in " + d); return false
 	info = j; dir = d; tile_size = float(j.tile_size)
-	for t: Dictionary in j.tiles: _tiles[Vector2i(int(t.x), int(t.y))] = t.lods
+	for t: Dictionary in j.tiles:
+		_tiles[Vector2i(int(t.x), int(t.y))] = t.lods
+		if t.get("scenery", false): _scenery[Vector2i(int(t.x), int(t.y))] = true
 	return not _tiles.is_empty()
 
 func wanted(x: float, z: float, r: float) -> Array[Vector2i]:
@@ -41,7 +44,7 @@ func depth(x: float, z: float) -> int:
 	for r in 6:
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
-				if not _tiles.has(t + Vector2i(i, j)): return r
+				if not _tiles.has(t + Vector2i(i, j)) or _scenery.has(t + Vector2i(i, j)): return r
 	return 6
 
 func middle() -> Vector2:

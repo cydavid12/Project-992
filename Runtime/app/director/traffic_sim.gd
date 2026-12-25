@@ -75,6 +75,8 @@ var xwait := {}
 var route := PackedInt32Array()
 var ridx := 0
 var needs_route := false
+var plan := {}
+var strict := false                      # the Porsche keeps to its route: it waits for a gap rather than take another turn
 var jumped := false
 var mu := 1.0
 var pace := 1.0
@@ -86,6 +88,7 @@ var _near := PackedInt32Array()
 var _near_w := PackedFloat32Array()
 var _near_at := Vector2(1e9, 1e9)
 var perf := PackedInt64Array([0, 0, 0, 0, 0])   # microseconds: tables, people, drive, move, populate
+var seen_as := []                        # gap, speed ahead, line, wanted speed, for the tests
 var why := []                            # last reason a turn was refused, for the tests
 var stat := {"spawn": 0, "despawn": 0, "red_npc": 0, "red_ego": 0, "hard_ego": 0, "hard_npc": 0, "towed": 0, "missed": 0, "lane_changes": 0, "parked": 0, "left_parking": 0, "ped_groups": 0, "ped_hit": 0, "ego_stuck": 0, "overlap": 0, "ego_wait_max": 0.0, "goals": 0, "gave_way": 0, "held_at_line_ego": 0, "held_at_line_npc": 0}
 
@@ -102,6 +105,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 		start.append(PackedFloat64Array())
 		held.append([])
 		why.append("")
+		seen_as.append(Vector4())
 
 
 func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
@@ -169,7 +173,7 @@ func _next_edge(i: int, e: int) -> int:
 	var b := -1
 	var bt := 1e18
 	for k in range(g.eadj0[e], g.eadj0[e + 1]):
-		var q := g.flow_time[row + g.eadj[k]] + g.edge_len[g.eadj[k]] / g.edge_speed[g.eadj[k]] + (500.0 if ln[i] > 6.0 and g.eadj_turn[k] in [1, 2] else 0.0)   # long vehicles keep straight on
+		var q := g.flow_time[row + g.eadj[k]] + g.edge_len[g.eadj[k]] / g.edge_speed[g.eadj[k]] + (120.0 if ln[i] > 6.0 and g.edge_len[e] > 45.0 and g.eadj_turn[k] in [1, 2] else 0.0)   # long vehicles keep straight on
 		if q < bt:
 			bt = q
 			b = g.eadj[k]
@@ -208,6 +212,10 @@ func _outlook(i: int, lane: int, depth: int) -> float:
 
 
 func _choose_turn(i: int, lane: int, n: int) -> int:
+	if i == 0 and strict:
+		var t: int = plan.get(Vector2i(g.lane_edge[lane], n), -1)
+		if t >= 0 and g.conn_from[t] == lane:
+			return t
 	var b := -1
 	var bs := 1e9
 	for c in range(g.lane_conn0[lane], g.lane_conn0[lane + 1]):
@@ -225,6 +233,10 @@ func _choose_turn(i: int, lane: int, n: int) -> int:
 func _wish(i: int, lane: int, n: int) -> int:
 	var e := g.lane_edge[lane]
 	var l0 := g.edge_lane0[e]
+	if i == 0 and strict:
+		var t: int = plan.get(Vector2i(e, n), -1)
+		if t >= 0:
+			return g.conn_from[t] - lane
 	var best := 99
 	var bs := 1e9
 	for l in range(l0, l0 + g.edge_lanes[e]):
@@ -259,12 +271,18 @@ func _extend(i: int, horizon: float) -> void:
 		var e := g.lane_edge[l]
 		var n := _next_edge(i, e)
 		var c := -1
+		if i == 0 and strict and n >= 0 and m == pi[0]:      # first onto the planned lane, then on
+			var t: int = plan.get(Vector2i(e, n), -1)
+			if t >= 0 and g.conn_from[t] != l and (end - odo[0] > 12.0 or still[0] < 12.0):
+				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
 			if c < 0:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
+				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 15.0):
+					return
 				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return
 		elif i == 0:
@@ -326,7 +344,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 			if wait[i] < 10.0: why[i] = "ends" + str([c, depth])
 			return false
 		if s == Graph.YELLOW and d > v[i] * v[i] / (6.0 * mu):
-			why[i] = "yellow" + str([c, depth])
+			if wait[i] < 10.0: why[i] = "yellow" + str([c, depth])
 			return false
 	var slow_wait := wait[i]
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
@@ -526,6 +544,8 @@ func _drive(i: int, dt: float) -> void:
 	var grip := sqrt(mu) * (1.0 if ego else minf(fast[i], 1.08))
 	var limit := g.lane_speed[l] * (fast[i] if not ego else 1.0) * pace
 	var vt := minf(limit, g.comfort(l, s + vi * 0.7) * grip)
+	if ego and strict and lc_dir[0] != 0 and l < g.nl and g.lane_len[l] - s < 90.0:      # short block, lane still to change: gently
+		vt = minf(vt, 6.5)
 	var look := vi * vi / 2.6 + vi * 3.0 + 20.0
 	var acc := 9.0
 	var gap := 1e9
@@ -565,6 +585,11 @@ func _drive(i: int, dt: float) -> void:
 			var vn := minf(g.lane_speed[p[m]] * (fast[i] if not ego else 1.0) * pace, g.comfort(p[m], 0.0) * grip)
 			vt = minf(vt, sqrt(vn * vn + 2.0 * 1.2 * mu * off))
 		m += 1
+	if not ego and l < g.nl and lc_dir[0] != 0 and lc_wait[0] > 2.5 and path[0][pi[0]] == l - lc_dir[0]:      # lets the Porsche in
+		var b := g.beside(path[0][pi[0]], s_of(0), l) - ln[0]
+		if b > s + 3.0 + vi * 0.5 and b - s < 45.0 and b - s < foe_gap:
+			foe_gap = b - s
+			gv = maxf(v[0], 1.0)
 	if lc_old[i] >= 0 and l < g.nl:                          # still partly on the lane it is leaving
 		var so := g.beside(l, s, lc_old[i])
 		var o = occ.get(lc_old[i])
@@ -630,7 +655,7 @@ func _drive(i: int, dt: float) -> void:
 						wait[i] = 0.0
 					else:
 						wall = off
-						if wait[i] > 25.0 and off < 4.0:
+						if wait[i] > 25.0 and off < 4.0 and fmod(wait[i], 30.0) > 18.0 and (why[i].begins_with("held") or why[i].begins_with("yield")):   # 12 s in 30, only when it helps
 							for m2 in range(m, mini(m + 6, p.size())):
 								if p[m2] >= g.nl:
 									claims[p[m2] - g.nl] = [i, now]
@@ -658,10 +683,11 @@ func _drive(i: int, dt: float) -> void:
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
+	seen_as[i] = Vector4(foe_gap, gv, wall, vt)
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < look:
-		wall = minf(wall, end - 0.5)
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (end - 24.0 if end > 24.0 + vi * vi / 3.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -746,8 +772,10 @@ func _advance(i: int) -> void:
 		else:
 			lc_wait[i] = 0.0
 			if i == 0:
-				while ridx < route.size() - 1 and route[ridx] != g.lane_edge[l]:
-					ridx += 1
+				for q in range(ridx, mini(route.size(), ridx + 8)):
+					if route[q] == g.lane_edge[l]:
+						ridx = q
+						break
 			elif now - born[i] > 900.0 and rng.randf() < 0.02:
 				goal[i] = rng.randi() % g.flow_goal.size()
 			elif g.lane_edge[l] == g.flow_goal[goal[i]]:
@@ -831,7 +859,7 @@ func _think_lane(i: int) -> void:
 	var s := s_of(i)
 	var rem := g.lane_len[l] - s
 	var n := _next_edge(i, e)
-	var sh := (_wish(i, l, n) if rem < 320.0 else _shift(l, n)) if n >= 0 else 0
+	var sh := (_wish(i, l, n) if rem < 320.0 or i == 0 else _shift(l, n)) if n >= 0 else 0
 	var must := sh != 0 and sh != 99
 	if n >= 0 and sh == 99:
 		must = false
@@ -860,9 +888,9 @@ func _think_lane(i: int) -> void:
 		lc_wait[i] = 0.0
 		born[i] = born[i]
 	lc_wait[i] += 0.5
-	if lc_wait[i] < (2.0 if i == 0 else 1.0) and rem > 40.0:
+	if lc_wait[i] < (1.0 if i == 0 and rem < 90.0 else 2.0 if i == 0 else 1.0) and rem > 40.0:
 		return                                                # indicator first
-	if s < 6.0 or rem < 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09 or not held[i].is_empty():
+	if s < 6.0 or rem < (12.0 + v[i] * 2.4 if i == 0 and strict else 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09) or not held[i].is_empty():
 		return
 	var fore := _ahead(l, s, i)
 	if fore.x < 5.0 + v[i] * 0.5 + maxf(0.0, v[i] - fore.y) * 3.0:
@@ -888,10 +916,14 @@ func _think_lane(i: int) -> void:
 					return
 			else:
 				return
-	if s2 < 45.0 + v[i]:                                      # somebody may be turning into that lane
-		for j in CAP:
-			if on[j] == 1 and j != i and path[j][pi[j]] >= g.nl and g.conn_to[path[j][pi[j]] - g.nl] == t:
-				return
+	for j in CAP:                                             # where everybody is right now, also those just turning in
+		if on[j] == 1 and j != i:
+			var m: int = path[j].find(t)
+			if m >= pi[j]:
+				var d: float = start[j][m] + s2 - ln[i] - odo[j]
+				if d > -ln[i] - ln[j] and d < 1.6 + v[j] * 0.8 + maxf(0.0, v[j] - v[i]) * 2.4:
+					if odo[j] - start[j][m] < s2 + ln[j] + 2.0:
+						return
 	if not occ.has(t):
 		occ[t] = []
 	occ[t].append_array([i, s2, s2 - ln[i]])

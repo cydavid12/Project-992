@@ -31,7 +31,7 @@ var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
 var ev_bias := 0.0                   ## stops, plus = brighter picture
-var day_lift := 0.9                  ## stops, by day only
+var day_lift := 1.05                  ## stops, by day only
 var night_k := 0.0                   ## white balance after dark in kelvin, 0 = by place
 var city_glow := 1.0                 ## share of the sky glow in places.json
 var night_lift := 1.0                ## stops, after dusk

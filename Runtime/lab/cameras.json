@@ -1,5 +1,9 @@
 {
  "defaults": {
+  "args": [
+   "--upscaler=fsr2",
+   "--scale=1"
+  ],
   "seed": 992,
   "warmup": 20,
   "ready_timeout": 300

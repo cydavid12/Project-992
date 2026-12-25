@@ -4,6 +4,8 @@ Heights are one triangulated surface (8 m lattice, shared by every class of grou
 and paint can never cross or leave cracks. Frame x east, y north, z up.
 """
 import math
+import os
+import sys
 
 import numpy as np
 import shapely
@@ -14,6 +16,9 @@ from shapely.strtree import STRtree
 
 import wg_common as C
 import wg_net as N
+
+sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+import steady                                                              # noqa: E402  rt/streets
 
 G = 8.0                                   # lattice, metres; 256 / 8 = 32 cells per tile
 KERB = 0.15
@@ -534,8 +539,8 @@ class Ground:
                 if len(l.prof) > 1:                              # keep clear of the widening
                     same = lambda q: q is not None and q[2]["n"] == p["n"]
                     i = [q[0] for q in l.prof].index(a)
-                    x0 += 0 if a <= 0 or same(l.prof[i - 1]) else 1.5
-                    x1 -= 0 if b >= l.length - .1 or same(l.prof[i + 1] if i + 1 < len(l.prof) else None) else 1.5
+                    x0 += 0 if a <= 0 or same(l.prof[i - 1]) else steady.pad(l.prof, i - 1)
+                    x1 -= 0 if b >= l.length - .1 or same(l.prof[i + 1] if i + 1 < len(l.prof) else None) else steady.pad(l.prof, i)
                     if x1 - x0 < 3:
                         continue
                 ln = sorted([(-u if rev else u, w, -d if rev else d) for u, w, d in p["lanes"]])
@@ -563,6 +568,8 @@ class Ground:
                     eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
                     R += [(q, Y if l.oneway else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
                     R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
+                for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
+                    R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else None)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
                     if on:
                         e = ln[0][0] - ln[0][1] / 2 if side < 0 else ln[-1][0] + ln[-1][1] / 2
@@ -591,12 +598,9 @@ class Ground:
     def _across(self, l, lo, hi, dash, W, Y):
         """Lines through the places where the lane count changes: the centre line runs on in a smooth curve, lane borders that continue do too."""
         R = []
-        for (a, m, p, r0), (_, b, q, r1) in zip(l.prof, l.prof[1:]):
-            s0, s1 = max(lo, m - 10, a + (10 if a > 0 else 0)), min(hi, m + 10, b - (10 if b < l.length - .1 else 0))
-            if m - a < 26:                                       # a short piece draws nothing itself: start in its middle
-                s0 = max(lo, a if a == 0 else (a + m) / 2)
-            if b - m < 26:
-                s1 = min(hi, b if b > l.length - .1 else (m + b) / 2)
+        for i, ((a, m, p, r0), (_, b, q, r1)) in enumerate(zip(l.prof, l.prof[1:])):
+            g = steady.pad(l.prof, i) + .1
+            s0, s1 = max(lo, a, m - g), min(hi, b, m + g)        # what plan_marks() leaves free on both sides
             if s1 - s0 < 1:
                 continue
             bd = []
@@ -613,7 +617,7 @@ class Ground:
                 if c0:
                     for o in (-.13, .13):
                         R += [(g, Y, .2, l) for g in self.line(l, e0 + (e1 - e0) * k + o, s0, s1)]
-                elif abs(e1 - e0) < 1.7:
+                elif abs(e1 - e0) < .5:
                     R += [(g, W, .15, l) for g in self.line(l, e0 + (e1 - e0) * k, s0, s1, dash=dash)]
         return R
 
