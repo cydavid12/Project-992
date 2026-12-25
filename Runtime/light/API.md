@@ -64,12 +64,11 @@ VoxelGI and lightmaps were not tested: both must be baked per place and per sun 
 In the app its own presets decide SSR, SSIL and shadows; this table then only sets the clouds. Probes: one face a frame while a new one is drawn, about one probe every 30 m. Clouds: 1/64 of the panorama a frame.
 Metal: used are compute shaders with half-float storage images, 3D textures and one asynchronous read-back of 16 bytes; Godot's own passes use the same kinds. Untested on Metal: everything, and in particular the read-write half-float picture in `aerial.glsl`.
 
-## What still looks like a game (seen in `Handoff/renders/light/`)
-1. Wet road: puddle rims draw thin bright contour lines, and the asphalt does not darken enough when wet (shared with rt/streets).
-2. Neon colours unlit windows and walls too far from the sign: a probe has no sense of distance.
-3. Windows by day are even dark panes; no blinds or room depth to be seen in sunlight.
-4. Sky blue is weaker than in phone pictures; whether to follow phones or raw files is a matter of taste (now: raw files).
-5. Clouds at night are flat grey sheets. Lightning is only a hook (`flash`), rainbow and aurora are not drawn.
-6. Sun shadows end at the preset's distance; beyond it far towers have no cast shadows.
-7. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift in motion are unproven.
-8. Falling rain is the app's; street lamps in the stand-in city have light but no poles.
+## What still looks like a game (seen on the real Ocean Drive, `Handoff/renders/light/miami_day_low_dusk_night.jpg`)
+Photo judge there: 10:00 and 17:12 gaps of at most 0.3, dusk 0.6, night 0.6 (1 = clearly outside real photographs).
+1. Lamp globes read as white discs, bright parts at night lack colour, dotted grain on the night road (changes made, not yet seen).
+2. The low-sun sky leans yellow-green.
+3. Wet road at night: not yet judged on the real street; on the test street puddle rims drew thin bright lines.
+4. Night clouds are flat grey. Lightning is only a hook (`flash`); rainbow and aurora are not drawn.
+5. Sun shadows end at the preset's distance; far towers cast none.
+6. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift are unproven, and so is every cost on the Mac.
