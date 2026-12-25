@@ -169,7 +169,7 @@ def build(slug):
     X = box(*D["detail_box"])
     urb = Polygon(D["urban"]) if "urban" in D else X
     roads = {r["id"]: r for r in P.roads if (r["kind"] in MAIN or r["kind"] == "service") and not r["tunnel"] and LineString(r["xy"]).intersects(X)}
-    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3]
+    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3 and (b.get("min_height") or 0) < 3]      # raised parts leave the ground whole
     btree = STRtree(blds)
     key = lambda p: (round(p[0], 1), round(p[1], 1))
     deg, use = {}, {}

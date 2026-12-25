@@ -313,6 +313,8 @@ class City:
             w.hide = 0.0
             probes = [w.a + w.t * w.L * f + w.n * d for f in (.12, .5, .88) for d in (.12, 1.3)]
             for o in near:
+                if o.z_min > h.z_min + 2:                         # it hangs over this wall, it does not stand against it
+                    continue
                 hits = sum(o.poly.contains(Point(p)) for p in probes)
                 if hits >= 3:
                     w.hide = max(w.hide, o.roof_z - h.base)
