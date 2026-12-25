@@ -8,8 +8,8 @@
 - Links are 113 m, below the library's 200 m advice.
 - The departure join also needs `mossy_rock`, which `--use amalfi` does not fetch.
 - The bridge is hardly noticeable from the car.
-- Street people and some shrubs look simple close up.
+- Street people look simple close up.
 
 **Left out:** turning scooters, buses, lemon terraces as a feature, deepening arches, snow on the arriving car, rare events.
 
-`build_route.py`, `landform.py` and `route.json` are earlier drafts; the scene does not use them.
+`build_route.py`, `landform.py` and `route.json` are unused drafts.
