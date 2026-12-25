@@ -94,7 +94,7 @@ def body_group(body):
     tail = (1.0 - y.smooth(-.80, -.30)) * (1.0 - z.smooth(.55, 1.12) * .62) * (.35 + .65 * back)
     lee = (tail * (.62 + .38 * ax.smooth(.25, .8))).max(fan)
     zone = (lee.max(low * .62)).max(up * .24)
-    hot = (1.0 - ax.smooth(.10, .24)) * (1.0 - (z - .28).abs().smooth(.06, .20)) * (1.0 - y.smooth(-.95, -.75))      # around the exhaust
+    hot = (1.0 - ax.smooth(.17, .33)) * (1.0 - (z - .30).abs().smooth(.12, .27)) * (1.0 - y.smooth(-.95, -.75))      # around the exhaust
     # --- texture: soft clouds, streaks combed back by the air, grain
     cloud = noise(t, p, 4.2, 5, .62)
     comb = noise(t, combine(t, y * 1.1 * side + x * 13.0 * (1.0 - side), z * 17.0 * side + y * 1.3 * (1.0 - side), x * 2.0), 1.0, 3, .6)

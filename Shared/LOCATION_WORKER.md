@@ -59,3 +59,7 @@ Events, extra stores and extra features wait. Work only on what makes your place
 3. Render your check crops at final sampling and 2560 px scale (use a border render), not small previews.
 4. The car, the road surface and the camera look are being fixed centrally right now: merge main when they land; do not redo them.
 5. In REPORT.md list the giveaways that remain. Never call a place finished because it looks good; say what still looks fake.
+
+## Shared fixes, round 2, on main since 01:20 UTC 25 December (remove your workarounds)
+- Link lamps exist for every lap (do not repeat them yourself: they would double); `build_link(match=loop_surf)` and per-frame `reveal()` keep a distant mouth the same in loop and link; `OUTSIDE` light of norway, new-york, iceland, dubai corrected.
+- CarWeather works on a turned car; snow stays off the exhaust tips. Wet lane paint is no longer a mirror. Open coats no longer show black patches (8 of 52 cases remain). Cedars are dense; Elysium's full_cedars can go.

@@ -5,9 +5,10 @@ import bpy
 from nodes import S, value, set_values, xyz, combine, noise
 import ripples
 
-# porosity darkens when soaked; fill = how far a film hides the texture; hold = how much standing water it keeps
-TAGS = {"asphalt": (1.0, .48, 1.0), "concrete": (.8, .55, .7), "paint_line": (.25, .7, .8), "tile": (.10, .85, .5),
-        "tunnel": (.5, .6, 0.0)}
+# porosity darkens when soaked; fill = how far a film hides the texture; hold = how much standing water it keeps; grit = what stands
+# out of the film. Road paint is raised and full of glass beads: water runs off it and the wet film stays broken, never a mirror.
+TAGS = {"asphalt": (1.0, .48, 1.0, 0.0), "concrete": (.8, .55, .7, 0.0), "paint_line": (.25, .30, 0.0, 1.0), "tile": (.10, .85, .5, 0.0),
+        "tunnel": (.5, .6, 0.0, 0.0)}
 GROUP = "P992_FX_Weather"
 
 
@@ -60,7 +61,7 @@ def apply(mat, tag=None, shelter_boxes=()):
     b = next((n for n in t.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if b is None:
         return False
-    por, fill, hold = TAGS.get(tag or mat.get("p992_wet", "asphalt"), TAGS["asphalt"])
+    por, fill, hold, grit = TAGS.get(tag or mat.get("p992_wet", "asphalt"), TAGS["asphalt"])
     g = t.nodes.new("ShaderNodeGroup"); g.node_tree = globals_group()
     wet, rain, travel = (S(t, g.outputs[n]) for n in ("Wetness", "Rain", "Travel"))
     geo = t.nodes.new("ShaderNodeNewGeometry")
@@ -95,6 +96,8 @@ def apply(mat, tag=None, shelter_boxes=()):
     b.inputs["Coat IOR"].default_value = 1.333
     patch = noise(t, p, 1.7, 3, .6)
     rough = .30 - film * .19 + (patch - .5) * .20                      # reflections break over worn and coarse patches
+    if grit:
+        rough = rough + .13 * grit
     t.links.new((rough * (1.0 - pud) + pud * .012).max(.01).s, b.inputs["Coat Roughness"])
     # film normal: aggregate shows through a thin film, disappears under a puddle
     base_n = b.inputs["Normal"]
@@ -107,8 +110,11 @@ def apply(mat, tag=None, shelter_boxes=()):
     amt = rain * (pud + film * .40 * (1.0 - pud)) * nz
     # wind and drainage keep even a calm puddle from being a perfect mirror
     wa = (noise(t, p, 9.0, 1) - .5) * .012 * pud
+    bx = by = 0.0
+    if grit:
+        bx, by = ((noise(t, combine(t, x + o, y, z), 330.0, 1) - .5) * (.22 * grit) * film for o in (0.0, 7.3))
     add = t.nodes.new("ShaderNodeVectorMath"); add.operation = "ADD"
-    t.links.new(vo, add.inputs[0]); t.links.new(combine(t, wa - sx * amt, wa - sy * amt, 0.0), add.inputs[1])
+    t.links.new(vo, add.inputs[0]); t.links.new(combine(t, wa - sx * amt + bx, wa - sy * amt + by, 0.0), add.inputs[1])
     nm = t.nodes.new("ShaderNodeVectorMath"); nm.operation = "NORMALIZE"
     t.links.new(add.outputs[0], nm.inputs[0]); t.links.new(nm.outputs[0], b.inputs["Coat Normal"])
     mat["p992_wet_applied"] = 1

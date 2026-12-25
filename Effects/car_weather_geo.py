@@ -18,8 +18,17 @@ def car_surface(body):
     k = body.as_pointer()
     if k not in _cache:
         obs = [o for o in body.children_recursive if o.type == "MESH" and o.name.startswith(OUTSIDE)]
-        _cache.clear(); _cache[k] = surface.Surface(obs, HOLDS)
+        _cache.clear(); _cache[k] = _own_frame(surface.Surface(obs, HOLDS), body)
     return _cache[k]
+
+
+def _own_frame(surf, body):
+    """The same surface in P992_Body's space, so that the layers come out alike wherever the car stands and however it is turned."""
+    R, t = surface.anchor_transform(body)
+    if not (np.allclose(R, np.eye(3), atol=1e-7) and np.allclose(t, 0, atol=1e-7)):
+        surf.v = surf.v @ R.T + t; surf.n = surf.n @ np.linalg.inv(R); surf.n /= np.maximum(np.linalg.norm(surf.n, axis=1), 1e-12)[:, None]
+        surf.bvh = surface.BVHTree.FromPolygons(surf.v.tolist(), surf.t.tolist(), all_triangles=True)
+    return surf
 
 
 def _sm(a, b, x):
@@ -41,7 +50,8 @@ def snow_zone(p):
     sill = .45 * (1 - _sm(.14, .26, z))
     out = np.maximum(out, np.maximum(tail, sill))
     d = np.min([np.hypot(p[:, 0] - a, z - b) for a, b in PIPES], 0)
-    return out * np.where(y < -.7, _sm(.11, .24, d), 1)
+    up = np.where(z > PIPES[0][1], .8, 1.0)                       # warm gas rises, so it stays bare a little further above the pipes
+    return out * np.where(y < -.7, _sm(.17, .33, d * up), 1)
 
 
 # ---------------------------------------------------------------- packed snow
@@ -107,7 +117,6 @@ class Crust:
         lump = np.array([mnoise.fractal(Vector(q) * 7.0, 1.0, 2.1, 4) for q in self.p])
         fine = np.array([mnoise.noise(Vector(q) * 38.0) for q in self.p])
         self.lump = lump / max(np.abs(lump).max(), 1e-9); self.fine = fine
-        self.R, self.t = surface.anchor_transform(body)
         self.body, self.last = body, None
 
     def update(self, amount):
@@ -120,7 +129,7 @@ class Crust:
         f = a * self.z * 1.18 + .46 * self.lump + .05 * self.fine - .55
         h = np.where(f > 0, .034 * np.clip(f, 0, 1.2) ** .85, -.004)
         h = np.where(f > -.03, np.maximum(h, -.004 + .004 * (f + .03) / .03), h)
-        v = (self.p + self.n * h[:, None]) @ self.R.T + self.t
+        v = self.p + self.n * h[:, None]
         if len(o.data.vertices) != len(v):
             set_mesh(o.data, v, self.f)
             if not o.data.materials:
@@ -134,10 +143,10 @@ class Crust:
 class Beads:
     def __init__(self, surf, body, speed, quality, seed=992, region=None):
         st = FXState(wetness=1, precip=8, speed=speed, seed=seed)
-        self.o = o = beads.build(st, surf, body, quality, name="P992_FX_cw_beads", region=region)
+        self.o = o = beads.build(st, surf, None, quality, name="P992_FX_cw_beads", region=region)
         me = o.data; n = len(me.vertices); self.n, self.last = n, None
         co = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", co)
-        M = np.array(body.matrix_world)
+        o.parent = body; o.matrix_parent_inverse.identity()
         self.size = np.empty(n * 3, np.float32)
         if n:
             me.attributes["size"].data.foreach_get("vector", self.size)
@@ -165,13 +174,9 @@ class Runs(streams.Streams):
     """Rain runs over the whole car plus melt water that starts in the snow. Closes over the loop."""
 
     def __init__(self, surf, body, speed, seed=992, count=240, loop_frames=1800, fps=30):
-        super().__init__(FXState(wetness=1, precip=8, speed=speed, seed=seed), surf, body, count=count, design_speed=speed)
+        super().__init__(FXState(wetness=1, precip=8, speed=speed, seed=seed), surf, None, count=count, design_speed=speed); self.anchor = body
         self.T, self.fps = loop_frames / fps, fps
-        self.near = [float(max(snow_zone(P[:1] - self._o(body)).max(), snow_zone(P[:1] - self._o(body) + [[0, 0, .08]]).max())) for P, *_ in self.paths]
-
-    @staticmethod
-    def _o(body):
-        return np.array(body.matrix_world.translation)
+        self.near = [float(max(snow_zone(P[:1]).max(), snow_zone(P[:1] + [[0, 0, .08]]).max())) for P, *_ in self.paths]
 
     def update(self, flow, melt, loop_frame):
         o = object_for("P992_FX_cw_runs", "streams", self.anchor)
