@@ -10,7 +10,8 @@ def measured(prof, name, oneway, slug):
     out = []
     for a, b, p, r in prof:
         if "lanes" in m: p = {**p, "lanes": [((-u if r else u), w, (-d if r else d)) for u, w, d in m["lanes"]], "n": len(m["lanes"]), "w": m["lanes"][0][1], **{k: m[k] for k in ("ul", "ur", "pl", "pr", "lines") if k in m}}
-        elif len(p["lanes"]) < m["min_lanes"]:
+        elif m.get("no_parking"): p = {**p, "ul": p["ul"] + p["pl"], "ur": p["ur"] - p["pr"], "pl": 0., "pr": 0.}
+        elif len(p["lanes"]) < m.get("min_lanes", 0):
             n, w, d = m["min_lanes"], m["w"], p["lanes"][0][2]; g = n * w / 2 - (max(u + v / 2 for u, v, _ in p["lanes"]) - min(u - v / 2 for u, v, _ in p["lanes"])) / 2; p = {**p, "lanes": [((i + .5) * w - n * w / 2, w, d) for i in range(n)], "n": n, "w": w, "ul": p["ul"] - g, "ur": p["ur"] + g}
         out.append((a, b, p, r))
     return out

@@ -24,7 +24,7 @@ Photographs: KartaView contributors, CC BY-SA 4.0. The sheets that contain them 
 7. Nocturne and Elysium presets have never been rendered. Iceland, Norway and Amalfi were rendered but compared with no photograph.
 
 ## Widths against aerial photographs (`aerial_widths.jpg`: red = kerbs before the change; USGS NAIP, US public domain)
-Two places looked at per street. Ocean Drive: carriageway 11.3 m, was 8.4; corrected. Collins Avenue: within about 1 m, left alone. Washington Avenue: one-lane map pieces have two lanes; corrected. All other streets: not checked.
+Two places looked at per street. Ocean Drive: carriageway 11.3 m, was 8.4; corrected. Collins Avenue: within about 1 m, left alone. Washington Avenue: one-lane map pieces have two lanes; corrected. Along the set path (`aerial_path.jpg`, 12 places): MacArthur Causeway 14 to 16 m per direction, ours 14 to 17.6: right, it only looks too wide because it is empty. Alton Road south has no parking lane: corrected, was about 2.4 m too wide. Ocean Drive south of 5th Street and the South Pointe crossings: within about 1.5 m. Biscayne, Brickell, Wynwood, Julia Tuttle: not measured, no tiles exist there yet.
 
 ## Not done
 - Parallax on paving, projected decals (overlays do that work on the road; walls and pavements have none), graffiti, leaves.
