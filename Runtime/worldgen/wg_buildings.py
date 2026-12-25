@@ -416,7 +416,7 @@ class City:
         limit = self.D.get("real_openings_to", 1e9)               # tall cities: real openings only near the street, the shader's windows above
         v, e = lo, None
         for f, a, b, n, cw, hw, kind, v0, fh in rows:
-            if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front):  # flat: the shader draws the windows on the same grid
+            if lod >= 1 or v0 + h.z_min > limit or (limit < 1e9 and not w.front and self.D.get("flat_sides", True)):  # flat: the shader draws the windows on the same grid
                 if e is not None:
                     wallq(e[:-1], e[1:], v, max(v0, v))
                     e = None

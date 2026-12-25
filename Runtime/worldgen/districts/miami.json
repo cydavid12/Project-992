@@ -311,5 +311,7 @@
    4750
   ]
  ],
- "path": "Runtime/director/paths/miami.json"
+ "path": "Runtime/director/paths/miami.json",
+ "real_openings_to": 24,
+ "flat_sides": false
 }

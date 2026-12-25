@@ -154,6 +154,9 @@ class Plants:
     def tile(self, i, j):
         if not hasattr(self, "by"):
             self.by = {}
+            xy = np.array([q[2:4] for q in self.rows]).reshape(-1, 2)
+            on = shapely.contains_xy(self.G.car, xy[:, 0], xy[:, 1])          # last word: nothing stands on the road
+            self.rows = [q for q, o in zip(self.rows, on) if not o]
             for q in self.rows:
                 self.by.setdefault((math.floor(q[2] / T), math.floor(-q[3] / T)), []).append(q)
         o = {}
