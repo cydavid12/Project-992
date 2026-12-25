@@ -5,6 +5,7 @@ class_name CrashPlan extends RefCounted
 ## Frame: x metres across, z metres along; the crashing cars drive towards -z with yaw 0. x = 0 is the middle of the Porsche's way, the lanes of the crash lie on one side of it.
 ## Yaw as everywhere in the app: 0 looks along -z, positive turns left.
 const G := 9.81
+const MOST := 6                          # cars in one course
 const RATE := 60.0                       # samples per second in the record
 const WIDTH := 12                        # numbers per sample: x z yaw speed steer brake pitch roll slip_front slip_rear heave trouble
 const LONGEST := 24.0
@@ -36,12 +37,14 @@ var solids = null                # a private copy of the solid things near by, o
 var line = null                  # CrashLine: turns this frame into the world, for the solid things
 var hits: Array = []                     # {t, x, z, y, nx, nz, dv, a, b, kind}: b = -1 for a solid thing
 var t := 0.0
+var wait := 0.0                          # seconds of ordinary driving before anything may go wrong
 var t0 := -1.0                           # the mistake happens
 var first := -1.0                        # first contact, or the moment the tail is lost
 var rest := -1.0                         # everybody stands
 var refused := ""
 var debris := {}                         # story "shed": where the load leaves the lorry: {t, x, z, v}
 var _pairs := {}
+var _by := {}
 var _r := RandomNumberGenerator.new()
 var _side := 1.0
 var _late := 1.2
@@ -52,7 +55,7 @@ var _held := 0.0
 static func make(d: Dictionary, seed_: int, tries := 14, ms := 900) -> CrashPlan:
 	var began := Time.get_ticks_msec(); var last: CrashPlan = null
 	for k in (tries * 3 if d.story == "spin" else tries):
-		var p := CrashPlan.new(); p._r.seed = hash([seed_, k]); p.story = d.story; p.grip = d.get("grip", 0.85); p.outer = d.get("outer", 99.0); p.solids = d.get("solids"); p.line = d.get("line")
+		var p := CrashPlan.new(); p._r.seed = hash([seed_, k]); p.story = d.story; p.grip = d.get("grip", 0.85); p.outer = d.get("outer", 99.0); p.solids = d.get("solids"); p.line = d.get("line"); p.wait = d.get("wait", 0.0)
 		for c: Dictionary in d.cars: var q := Car.new(); q.put(c, p._r); p.cars.append(q)
 		p._work(); last = p
 		if p.refused == "" or Time.get_ticks_msec() - began > ms: break
@@ -61,11 +64,11 @@ static func make(d: Dictionary, seed_: int, tries := 14, ms := 900) -> CrashPlan
 func _work() -> void:
 	_side = signf(cars[0].x) if cars[0].x != 0.0 else 1.0; _late = _r.randf_range(0.95, 1.5); _aim = _r.randf_range(-0.6, 1.6)
 	var samples := 0
-	while t < LONGEST:
+	while t < LONGEST + wait:
 		if t >= samples / RATE - 1e-6:
 			_think(); _note(); samples += 1
 			refused = _bad()
-			if refused == "" and t0 < 0.0 and t > 13.0: refused = "no opportunity"
+			if refused == "" and t0 < 0.0 and t > 13.0 + wait: refused = "no opportunity"
 			if refused == "" and t0 >= 0.0 and first < 0.0 and t > t0 + 6.0: refused = "nothing happened"
 			if refused != "": return
 			if rest >= 0.0 and t > rest + 0.4 and _quiet(): break
@@ -117,7 +120,8 @@ func _think() -> void:
 			var gap := (a.z - a.hl) - (b.z + b.hl); var va := a.speed(); var vb := b.speed()
 			if t0 < 0.0:
 				a.brake = 0.0; a.push = clampf((vb + 3.0 - va) * 0.8, -1.0, 2.4)
-				if gap < va * 0.62 + 1.5: t0 = t
+				if t < wait: a.push = clampf((vb - va + (gap - va * 0.62 - 4.0) * 0.2) * 0.8, -1.5, 2.0)
+				elif gap < va * 0.62 + 1.5: t0 = t
 			if t0 >= 0.0:
 				b.brake = 0.92; b.push = 0.0; b.trouble = true
 				if t < t0 + _late: a.brake = 0.0; a.push = 0.0
@@ -127,17 +131,17 @@ func _think() -> void:
 			if t0 < 0.0:
 				a.brake = 0.0; b.brake = 0.0; b.push = clampf((b.want - b.speed()) * 0.8, -1.0, 1.2); a.push = clampf(off * 0.55 + (b.speed() - a.speed()) * 1.3, -4.0, 2.4)
 				if a.push < -1.0: a.brake = -a.push / G; a.push = 0.0
-				_held = _held + 1.0 / RATE if absf(off) < 0.9 else 0.0
+				_held = _held + 1.0 / RATE if absf(off) < 0.9 and t > wait else 0.0
 				if _held > 0.35: t0 = t
 			if t0 >= 0.0:
 				if a.hit_t < 0.0 and b.hit_t < 0.0: a.lane = b.x; a.brake = 0.0; a.steer = clampf(a.steer, -0.075, 0.075) + 0.018 * signf(a.x - b.x)
 				elif t < maxf(a.hit_t, b.hit_t) + 0.45: a.steer = signf(b.x - a.x) * 0.05; b.steer = signf(b.x - a.x) * -0.09 * (0.6 + _late * 0.4)      # both wrench the wheel
 		"spin":                          # standing water under the driven wheels while it pulls out
-			if t0 < 0.0 and t > 0.5: t0 = t
+			if t0 < 0.0 and t > 0.5 + wait: t0 = t
 			if t0 >= 0.0 and t < t0 + 0.75 + 0.15 * _aim: a.rear_grip = 0.30; a.push = 4.0; a.steer = lerpf(0.004, 0.05, (_late - 0.95) / 0.55) * _side * (-1.0 if _aim > -0.2 else 1.0); a.brake = 0.0
 			elif t0 >= 0.0: a.rear_grip = minf(1.0, a.rear_grip + 0.02); a.trouble = true
 		"shed":                          # brakes for a bump, the load goes on without it
-			if t0 < 0.0 and t > 0.7: t0 = t; debris = {"t": t, "x": a.x, "z": a.z + a.hl, "v": a.speed()}; first = t
+			if t0 < 0.0 and t > 0.7 + wait: t0 = t; debris = {"t": t, "x": a.x, "z": a.z + a.hl, "v": a.speed()}; first = t
 			if t0 >= 0.0: a.brake = 0.0 if t < t0 + 0.9 else 0.38; a.trouble = t > t0 + 0.9
 	for c in cars:
 		if c.trouble or c.hit_t >= 0.0:
@@ -292,8 +296,11 @@ func _overlap(a: Car, b: Car) -> PackedVector2Array:
 ## Trunks, posts, walls, rails, parked cars: solids.gd says how deep a box sits in each and which way is out.
 func _solid(i: int, c: Car, dt: float) -> void:
 	var w: Array = line.world(c.x, c.z); var turn: float = w[1]; var box := {"x": w[0].x, "z": w[0].z, "yaw": c.yaw + turn, "length": c.hl * 2.0, "width": c.hw * 2.0}
-	for id: int in int(solids._ax.size()):
-		if absf(solids._ax[id] - box.x) + absf(solids._az[id] - box.z) > 9.0 and solids._sh[id] != 1: continue
+	if not _by.has(i) or t - float(_by[i][0]) > 0.25:                 # who is near is asked four times a second
+		var l := PackedInt32Array()
+		for id: int in int(solids._ax.size()): if absf(solids._ax[id] - box.x) + absf(solids._az[id] - box.z) < 26.0 or solids._sh[id] == 1: l.append(id)
+		_by[i] = [t, l]
+	for id: int in _by[i][1]:
 		var q: Vector3 = solids._pen_vec(box, id)
 		if q.z <= 0.0: continue
 		var out := Vector2(q.x, q.y).normalized().rotated(turn); var n := -out; var key := 1000 + i * 4096 + id; var mem: Dictionary = _pairs.get(key, {})      # yaw turns against Vector2.rotated: x, z is a left-handed plane

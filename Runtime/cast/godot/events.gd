@@ -8,7 +8,7 @@ const SCENES := {
 	"black_car": {"do": "car", "cars": ["suv_large"], "way": "oncoming", "paint": [0.004, 0.004, 0.005, 0.2]}, "black_car_again": {"do": "car", "cars": ["suv_large"], "way": "oncoming", "paint": [0.004, 0.004, 0.005, 0.2]}, "headlamp_flash": {"do": "car", "cars": ["exotic"], "way": "oncoming", "flash": true}, "cab_crosses": {"do": "car", "cars": ["taxi_yellow"], "way": "oncoming"},
 	"police_passes_on_call": {"do": "car", "cars": ["suv"], "way": "pass", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0]}, "motorcyclist": {"do": "car", "cars": ["motorcycle"], "way": "pass", "paint": [0.01, 0.01, 0.012, 0.3]}, "light_trail_rider": {"do": "car", "cars": ["motorcycle"], "way": "pass", "trail": true}, "scooters": {"do": "car", "cars": ["scooter", "scooter"], "way": "oncoming"},
 	"ski_bus": {"do": "car", "cars": ["ski_bus"], "way": "oncoming"}, "snowplough": {"do": "car", "cars": ["snowplough"], "way": "oncoming"},
-	"junction_bump": {"do": "crash", "a": "merge_touch", "at": "lane"}, "load_shed": {"do": "crash", "a": "spill_boxes", "at": "lane"}, "lemon_truck": {"do": "crash", "a": "spill_lemons", "at": "lane"}, "supercar_spin": {"do": "crash", "a": "spin_wet", "at": "road", "guests": true}, "hydrant_jet": {"do": "crash", "a": "hydrant", "at": "lane", "water": true}, "snowbank_slide": {"do": "crash", "a": "snowbank", "at": "lane"}, "recovery_truck": {"do": "crash", "a": "aftermath", "at": "lane", "loop": true},
+	"junction_bump": {"do": "wreck", "story": "rear|touch"}, "load_shed": {"do": "wreck", "story": "shed"}, "lemon_truck": {"do": "crash", "a": "spill_lemons", "at": "lane"}, "supercar_spin": {"do": "wreck", "story": "spin"}, "hydrant_jet": {"do": "crash", "a": "hydrant", "at": "lane", "water": true}, "snowbank_slide": {"do": "crash", "a": "snowbank", "at": "lane"}, "recovery_truck": {"do": "wreck", "story": "rear", "after": true},
 	"dolphins": {"do": "sea", "a": "dolphins", "most": 260}, "dolphins_bay": {"do": "sea", "a": "dolphins", "most": 400}, "two_whales": {"do": "sea", "a": "two_whales", "most": 900}, "orca_pod": {"do": "sea", "a": "orca_pod", "most": 700},
 	"speedboat": {"do": "boat", "a": "boat_speed", "v": 15.0}, "airboat": {"do": "boat", "a": "airboat", "v": 14.0}, "ferry": {"do": "boat", "a": "boat_ferry", "v": 7.0}, "distant_ferry": {"do": "boat", "a": "boat_big_ferry", "v": 9.0}, "fishing_boat": {"do": "boat", "a": "boat_fishing", "v": 4.0}, "sailboats": {"do": "boat", "a": "boat_yacht", "v": 3.0, "n": 3}, "longship": {"do": "boat", "a": "boat_longship", "v": 3.5}, "boat_aground": {"do": "boat", "a": "boat_speed", "v": 0.0, "shore": true},
 	"seaplane": {"do": "fly", "a": "seaplane", "v": 42.0, "h": 90.0}, "seaplane_lands": {"do": "fly", "a": "seaplane", "v": 33.0, "h": 40.0, "sink": 1.6}, "helicopter_rooftops": {"do": "fly", "a": "helicopter", "v": 28.0, "h": 110.0}, "avalanche_helicopter": {"do": "fly", "a": "helicopter", "v": 24.0, "h": 180.0}, "airship": {"do": "fly", "a": "airship", "v": 9.0, "h": 190.0}, "aircraft_lights": {"do": "fly", "a": "airliner", "v": 95.0, "h": 900.0}, "aircraft_low": {"do": "fly", "a": "airliner", "v": 80.0, "h": 380.0},
@@ -108,7 +108,7 @@ func _where_on_path() -> void:
 	at_m = hit * 5.0 if best < 2500.0 else -3.0
 
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
-const NEEDS := {"junction_bump": "two", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "spin", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+const NEEDS := {"lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
 	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
@@ -152,7 +152,7 @@ func _offer(e: Dictionary) -> void:
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e.duplicate(); s.t = 0.0; s.nodes = []; var spot: bool = SPOTS.get(ctx.slug, {}).has(e.id) or NEEDS.has(e.id)
 	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + (2600.0 if spot else PATIENCE.get(s.do, 40.0))]
 	if not _on_spot(e.id): missed[e.id] = "waits for its stretch"; return
-	if not _on.is_empty() and s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"]): return      # one at a time on the road
+	if not _on.is_empty() and s.do in ["crash", "wreck", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "wreck", "folk"] and not q.get("wait", false)): return      # one at a time on the road
 	if s.has("a"):
 		if not CastActor.exists(s.a): _done[k] = true; _pending.erase(k); missed[e.id] = "not built"; return
 		if not CastActor.ready_to_open(s.a): CastActor.prepare(s.a); return                  # comes a moment later, without a hitch
@@ -312,6 +312,16 @@ func _ribbon(s: Dictionary, p: Vector3) -> void:
 	for i in 90: s.ribbon.put(i, (past[i] as Vector3) - w if i < past.size() else Vector3(0, -99, 0), 0.7, Color(0.1, 1.6, 2.6) * pow(float(i) / maxf(past.size(), 1.0), 1.6))
 
 # ---------------------------------------------------------------- crashes
+## Accidents out of the real traffic, worked out live (crash.gd). The older recorded ones follow below.
+func _open_wreck(s: Dictionary) -> String:
+	if not ctx.reacts or ctx.graph == null or not ResourceLoader.exists("res://vehicle/traffic/sedan.tscn"): return "traffic cannot react yet"
+	var c := CastCrash.new(); add_child(c); c.setup(self, s); s.nodes.append(c); s.scene = c; s.wait = true; s.e.t1 = float(s.e.t0) + 1800.0; s.p = Vector3(ctx.x, ctx.y, ctx.z); return ""
+func _run_wreck(s: Dictionary, delta: float, traffic: Array) -> bool:
+	var on: bool = s.scene.run(delta, traffic)
+	if s.wait and s.scene.state == "play": s.wait = false; s.t = 0.0
+	if not on and s.wait: missed[s.id] = s.scene.why
+	return on
+
 ## A lane beside ours in our direction at s metres ahead: its sideways distance, 0 if none.
 func beside(s: float) -> float:
 	var g: Object = ctx.graph

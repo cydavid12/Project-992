@@ -100,6 +100,17 @@ func guests(list: Array) -> void:
 		core.sim.guests = list
 
 
+## The cast takes a car of the traffic over (an accident): it leaves the simulation this moment. False if it is not there any more.
+func take(id: int) -> bool:
+	if core == null:
+		return false
+	for i in range(1, World.Sim.CAP):
+		if core.sim.on[i] == 1 and core.sim.seed_of[i] == id:
+			core.sim.remove(i)
+			return true
+	return false
+
+
 func signals(radius: float) -> Array:
 	if core == null:
 		return []

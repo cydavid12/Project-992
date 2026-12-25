@@ -597,7 +597,7 @@ func _bounce(b: Dictionary) -> void:
 	var rx : float = _hpx - b.x
 	var rz : float = _hpz - b.z
 	var inertia : float = mass * (b.length * b.length + b.width * b.width) / 12.0
-	b.w = clampf(b.w + (rx * Jz - rz * Jx) / maxf(inertia, 1.0), -6.0, 6.0)
+	b.w = clampf(b.w + (rz * Jx - rx * Jz) / maxf(inertia, 1.0), -6.0, 6.0)
 	b.vx = nvx
 	b.vz = nvz
 	var energy : float = 0.5 * reduced * vn * vn
