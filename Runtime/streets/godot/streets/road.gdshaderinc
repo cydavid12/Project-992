@@ -16,6 +16,8 @@ uniform float stud_scars : hint_range(0, 1) = 0.0;   // black glue rounds beside
 uniform float relief = 1.0;                            // height of the stones
 uniform float streaks : hint_range(0, 1) = 0.0;        // rubber and dust drawn out along the lane
 uniform float grain = 1.0;                             // contrast of the stone grain
+uniform float night_grain = 0.0;                       // under lamps: more contrast and relief of the stones, and night_tint on the colour; chosen beside night photographs
+uniform vec3 night_tint = vec3(1.0);
 uniform float mottle : hint_range(0, 1) = 0.35;         // large blotches from the 30 m aerial scan
 uniform float seam : hint_range(0, 1) = 0.5;
 uniform vec3 concrete : source_color = vec3(0.60, 0.58, 0.53);
@@ -70,7 +72,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	else if (age > .3 && viewd < 80. && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8; if (ow > .02) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, ow); } }
 	vec3 mac = texture(macro_ah, vec3(p / 30., 0.)).rgb / .18, mac2 = texture(macro_ah, vec3(p.yx / 83. + .37, 0.)).rgb / .18;
 	float M = dot(mac * mac2, vec3(.333));
-	S.c = pow(max(S.c, vec3(.01)), vec3(grain));
+	S.c = pow(max(S.c, vec3(.01)), vec3(grain * (1. + night_grain * p992_night)));
 	vec3 c = base * mix(vec3(1.), S.c, .85) * mix(1., M, .6 * mottle) * (1. - .22 * mottle + .44 * mottle * slow);
 	vec4 W = texture(wear_tex, vec2(s + h21(vec2(floor(w * 7.), 1.)) * 9., x + floor(code.x) * 3.1) / 16.);
 	vec4 W2 = texture(wear_tex, p.yx / 21.7 + .31);
@@ -137,6 +139,6 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 		float k = lm * keep; c = mix(c, lc * dirt, k); R.rough = mix(R.rough, .62, k); R.n *= 1. - .55 * k; R.porous *= 1. - .8 * k;
 	}
 	R.low = clamp(.50 * vnoise(p * .28 + 77.) + .25 * mid + tr * .22 + smoothstep(1.4, .1, e) * .42 * step(0., e), 0., 1.);
-	R.n *= relief;
+	R.n *= relief * (1. + night_grain * p992_night); c *= mix(vec3(1.), night_tint, p992_night);
 	R.cleared = clamp(tr * 1.1 + .35 * use, 0., 1.); R.alb = c; return R;
 }

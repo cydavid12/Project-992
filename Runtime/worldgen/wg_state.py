@@ -18,6 +18,10 @@ def load(slug, fresh=False):
     for f in ("style.py", "marks.py"):
         if os.path.exists(C.place_file(slug, f)):
             h.update(open(C.place_file(slug, f), "rb").read())
+    for f in ("steady.py", "street_paint.py", "measured_%s.json" % slug):                       # rt/streets: lanes, kerbs and paint
+        f = os.path.join(C.ROOT, "Runtime", "streets", f)
+        if os.path.exists(f):
+            h.update(open(f, "rb").read())
     for f in C.measured_files(slug):
         if os.path.exists(f):
             h.update(open(f, "rb").read())
