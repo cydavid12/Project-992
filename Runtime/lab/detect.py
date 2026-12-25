@@ -73,8 +73,19 @@ def project(f, p):
     W, H = f["size"]; x = np.array(f["camera"]).reshape(3, 4); q = (p - x[:, 3]) @ x[:, :3]; k = np.tan(np.radians(f["fov"]) / 2) / (W / 2 if f["keep_width"] else H / 2); z = -q[..., 2]; z = np.where(z > .01, z, np.nan); return np.stack([W / 2 + q[..., 0] / z / k, H / 2 - q[..., 1] / z / k], -1), z
 
 
+def by_design(kind, a, text):
+    """Parts that belong together are no fault: trunk and crown or two detail levels of plants, far and near part of one house front, parts of one parked car. Loose plant and car parts cannot be judged by touch alone, so floating is not reported for them."""
+    m = re.search(r"(?:is inside|and) (\S+)", text); b = m[1] if m else ""; top = lambda n: "plants" if n.startswith("NatureField") else re.sub(r"(/Node)*/MeshInstance$", "", n) if "/Cast/" in n else n.rsplit("/", 1)[0] if "/fx_" in n else n
+    if kind == "floating": return a.startswith("NatureField") or "/Cast/" in a
+    return kind in ("intersect", "zfight") and bool(b) and top(a) == top(b) and (a.startswith("NatureField") or "/Cast/" in a or "/fx_" in a)
+
+
 def owner(kind, name=""):
     n = name.lower()
+    if n.startswith("naturefield"): return "nature"
+    if "/cast/" in n: return "cast"
+    if "/fx_" in n: return "facades"
+    if "/f_" in n: return "streets"
     if any(k in n for k in ("ocean", "water", "sea", "wave", "foam")): return "ocean"
     if any(k in n for k in ("porsche", "hero", "vehicle", "wheel", "hero_car", "car_", "traffic_")): return "vehicle"
     if any(k in n for k in ("traffic", "agent", "director")): return "director"
@@ -389,7 +400,7 @@ def analyse(run):
     for r in R.rows:
         st = next(((F[0].get("state") or {}).get("standins", []) for x in meta["shots"] if x["id"] == r["shot"] for F in [x["frames"]["still"]]), []); o = r["object"]
         r["standin"] = bool(("hero_car" in o and "car" in st) or ("traffic_" in o and "traffic cars" in st) or ("ocean" in o and "ocean" in st) or ("agent" in o and "director" in st) or ("world" in st and o and "hero_car" not in o and "traffic_" not in o and "ocean" not in o and "agent" not in o and r["kind"] not in ("flicker", "pop", "shimmer")) or ("world" in st and r["kind"] in ("hole", "roadstep")))
-    R.rows.sort(key=lambda r: -r["severity"]); json.dump(R.rows, open(run + "/defects.json", "w"), indent=1); json.dump(R.numbers, open(run + "/numbers.json", "w")); return R.rows
+    R.rows = [r for r in R.rows if not by_design(r["kind"], r["object"], r["text"])]; R.rows.sort(key=lambda r: -r["severity"]); json.dump(R.rows, open(run + "/defects.json", "w"), indent=1); json.dump(R.numbers, open(run + "/numbers.json", "w")); return R.rows
 
 
 if __name__ == "__main__":

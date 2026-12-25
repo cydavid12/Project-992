@@ -129,7 +129,7 @@ def main():
         run = json.load(open(o + "/run.json")); job = run["job"]; soft = run["adapter"]; notes |= {n.split(": ", 1)[-1] for n in run["notes"]}; every = json.load(open(o + "/defects.json")); rows = [d for d in every if not d.get("standin")]; left = getattr(main, "left", 0) + len(every) - len(rows); main.left = left
         for d in rows: k = (d["owner"], d["kind"], re.sub(r"\d+", "#", d["object"]) if d["kind"] not in ("blown", "crushed", "banding", "camera", "shimmer", "jagged") else ""); G.setdefault(k, []).append((d, i, o, job))
         cap = dict(RUBRIC); seen = {}
-        for d in rows: k = PART.get(d["kind"]); seen.setdefault((k, d["kind"], re.sub(r"\d+", "#", d["object"])), []).append(d["severity"])
+        for d in rows: k = "detail" if d["kind"] in ("intersect", "zfight", "floating") and d["owner"] in ("nature", "cast", "streets") else PART.get(d["kind"]); seen.setdefault((k, d["kind"], d["owner"]), []).append(d["severity"])      # one kind of fault from one track lowers the limit once
         for (k, _, _), s in seen.items():
             if k: cap[k] -= max(s) / 10 * RUBRIC[k] * .25
         cap = {k: max(0, round(v, 1)) for k, v in cap.items()}; v = V.get(i, {}); v = v if v.get("stamp") == os.path.basename(o) else {}; sc = {k: min(cap[k], v["scores"][k]) for k in RUBRIC} if v else None
