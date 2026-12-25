@@ -1,0 +1,967 @@
+{
+  "app": "0.1.0",
+  "complete": true,
+  "cores": 10,
+  "cpu": "Apple M5",
+  "driver": "metal",
+  "engine": "4.8-stable (official)",
+  "gpu": "Apple M5 (Apple9)",
+  "limit_s": 330.0,
+  "memory_mb": 16384,
+  "os": "macOS 27.2.1",
+  "picture": [
+    2940.0,
+    1912.0
+  ],
+  "preset": "balanced",
+  "scale": 0.67,
+  "schema": "p992.profile/1",
+  "seconds": 105.8,
+  "seed": 992,
+  "software_renderer": false,
+  "spots": [
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.81,
+          "frame": 104.39,
+          "frame_spread": 2.9,
+          "frames": 30,
+          "gpu": 91.15,
+          "passes": {
+            "Bake 3D Cluster": 0.282,
+            "Copy Depth Texture": 0.004,
+            "Copy Final Framebuffer (SSIL/SSR)": 0.17,
+            "Cull 2D Lights": 0.003,
+            "Cull 3D Scene": 0.004,
+            "Cull CanvasItem Tree": 0.007,
+            "Cull DirectionalLight3D, Split 0": 0.003,
+            "Cull DirectionalLight3D, Split 1": 0.004,
+            "Cull DirectionalLight3D, Split 2": 0.003,
+            "Cull DirectionalLight3D, Split 3": 0.003,
+            "Depth of Field": 9.268,
+            "Frame Begin": 0.004,
+            "Glow": 1.171,
+            "Pack 3D Cluster Elements": 0.035,
+            "Post-Process ReflectionProbe, Step 1": 0.641,
+            "Post-Process ReflectionProbe, Step 2": 0.356,
+            "Post-Process ReflectionProbe, Step 3": 0.183,
+            "Post-Process ReflectionProbe, Step 4": 0.043,
+            "Post-Process ReflectionProbe, Step 5": 0.032,
+            "Post-Process ReflectionProbe, Step 6": 0.034,
+            "Post-Process ReflectionProbe, Step 7": 0.039,
+            "Pre Opaque Render": 0.008,
+            "Prepare 3D Scene": 0.003,
+            "Prepare Depth for SSAO/SSIL": 0.101,
+            "Prepare Render Frame": 0.026,
+            "Process Post Opaque Compositor Effects": 0.004,
+            "Process Post Sky Compositor Effects": 0.777,
+            "Process Post Transparent Compositor Effects": 9.252,
+            "Process Pre Opaque Compositor Effects": 0.004,
+            "Process Pre Transparent Compositor Effects": 0.004,
+            "Process SSAO": 0.883,
+            "Process SSCS": 4.913,
+            "Process SSR": 4.055,
+            "Render 3D Cluster Elements": 1.42,
+            "Render 3D Scene": 0.007,
+            "Render 3D Transparent Pass": 1.638,
+            "Render Canvas 0": 0.004,
+            "Render Canvas 1": 0.004,
+            "Render CanvasItems": 2.263,
+            "Render Depth Pre-Pass": 13.043,
+            "Render Directional/SpotLight Shadows": 3.47,
+            "Render Motion Pass": 2.094,
+            "Render Opaque Pass": 28.574,
+            "Render ReflectionProbe, Face 0": 0.004,
+            "Render ReflectionProbe, Face 1": 0.003,
+            "Render ReflectionProbe, Face 2": 0.004,
+            "Render ReflectionProbe, Face 3": 0.005,
+            "Render ReflectionProbe, Face 4": 0.003,
+            "Render ReflectionProbe, Face 5": 0.004,
+            "Render ReflectionProbes": 0.003,
+            "Render Sky": 0.369,
+            "Render Viewport 0": 0.004,
+            "Render Viewports": 0.004,
+            "Setup 3D Scene": 0.007,
+            "Setup Shadows": 0.064,
+            "Setup Sky": 1.54,
+            "Tonemap": 6.093,
+            "Update Occlusion Buffer": 0.003,
+            "Update Visibility Dependencies": 0.003,
+            "Update Volumetric Fog": 0.004
+          },
+          "shadow": {
+            "draws": 679,
+            "objects": 684,
+            "triangles": 1374009
+          },
+          "spread": 2.56,
+          "visible": {
+            "draws": 1211,
+            "objects": 1231,
+            "triangles": 1900575
+          }
+        }
+      ],
+      "camera": [
+        3127.18,
+        3.63,
+        -428.98
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 104.39,
+      "gpu_ms": 91.15,
+      "id": "ocean-day",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2656.3,
+        "buffers": 219.8,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 270.2,
+          "used": 274.8
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 1.6,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 144.9,
+          "used": 144.9
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1674.9,
+        "traffic": {
+          "only_here": 11.8,
+          "used": 26.9
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "lamps_lit": 1,
+        "lamps_with_shadow": 0,
+        "parked": 18,
+        "people": 207,
+        "probes": 7,
+        "sun_or_moon": true,
+        "tiles": 76,
+        "traffic": 63
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.7
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 14.62,
+          "frame": 90.92,
+          "frame_spread": 3.72,
+          "frames": 30,
+          "gpu": 81.82,
+          "passes": {
+            "Bake 3D Cluster": 0.296,
+            "Copy Depth Texture": 0.154,
+            "Copy Final Framebuffer (SSIL/SSR)": 0.27,
+            "Cull 2D Lights": 0.003,
+            "Cull 3D Scene": 0.003,
+            "Cull CanvasItem Tree": 0.006,
+            "Cull SpotLight3D Shadow": 0.009,
+            "Depth of Field": 7.319,
+            "Frame Begin": 0.003,
+            "Glow": 0.935,
+            "Pack 3D Cluster Elements": 0.077,
+            "Post-Process ReflectionProbe, Step 1": 0.47,
+            "Post-Process ReflectionProbe, Step 2": 0.258,
+            "Post-Process ReflectionProbe, Step 3": 0.131,
+            "Post-Process ReflectionProbe, Step 4": 0.036,
+            "Post-Process ReflectionProbe, Step 5": 0.029,
+            "Post-Process ReflectionProbe, Step 6": 0.025,
+            "Post-Process ReflectionProbe, Step 7": 0.037,
+            "Pre Opaque Render": 0.007,
+            "Prepare 3D Scene": 0.003,
+            "Prepare Depth for SSAO/SSIL": 0.099,
+            "Prepare Render Frame": 0.025,
+            "Process Post Opaque Compositor Effects": 0.003,
+            "Process Post Sky Compositor Effects": 0.652,
+            "Process Post Transparent Compositor Effects": 7.726,
+            "Process Pre Opaque Compositor Effects": 0.003,
+            "Process Pre Transparent Compositor Effects": 0.003,
+            "Process SSAO": 0.811,
+            "Process SSCS": 0.003,
+            "Process SSR": 3.334,
+            "Render 3D Cluster Elements": 3.526,
+            "Render 3D Scene": 0.006,
+            "Render 3D Transparent Pass": 7.15,
+            "Render Canvas 0": 0.003,
+            "Render Canvas 1": 0.003,
+            "Render CanvasItems": 2.111,
+            "Render Depth Pre-Pass": 10.805,
+            "Render Directional/SpotLight Shadows": 2.335,
+            "Render Light3D 20": 0.003,
+            "Render Light3D 21": 0.003,
+            "Render Light3D 3": 0.003,
+            "Render Motion Pass": 2.399,
+            "Render Opaque Pass": 31.986,
+            "Render ReflectionProbes": 0.003,
+            "Render Sky": 0.455,
+            "Render Viewport 0": 0.003,
+            "Render Viewport 1": 0.003,
+            "Render Viewports": 0.003,
+            "Setup 3D Scene": 0.007,
+            "Setup Shadows": 0.003,
+            "Setup Sky": 1.429,
+            "Tonemap": 4.341,
+            "Update GPUParticles": 0.064,
+            "Update Occlusion Buffer": 0.003,
+            "Update Visibility Dependencies": 0.003,
+            "Update Volumetric Fog": 0.003
+          },
+          "shadow": {
+            "draws": 657,
+            "objects": 678,
+            "triangles": 1716738
+          },
+          "spread": 3.38,
+          "visible": {
+            "draws": 1284,
+            "objects": 1308,
+            "triangles": 1976914
+          }
+        }
+      ],
+      "camera": [
+        3127.17,
+        3.63,
+        -428.92
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 90.92,
+      "gpu_ms": 81.82,
+      "id": "ocean-dusk",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2656.3,
+        "buffers": 226.1,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 270.2,
+          "used": 274.8
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 6.2,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 145.7,
+          "used": 145.7
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1716.8,
+        "traffic": {
+          "only_here": 9.6,
+          "used": 20.2
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "lamps_lit": 28,
+        "lamps_with_shadow": 3,
+        "parked": 20,
+        "people": 245,
+        "probes": 7,
+        "sun_or_moon": false,
+        "tiles": 76,
+        "traffic": 76
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -4.2,
+      "time": "17:50",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 12.14,
+          "frame": 127.09,
+          "frame_spread": 3.19,
+          "frames": 30,
+          "gpu": 118.12,
+          "passes": {
+            "Bake 3D Cluster": 0.516,
+            "Copy Depth Texture": 0.004,
+            "Copy Final Framebuffer (SSIL/SSR)": 0.322,
+            "Cull 2D Lights": 0.003,
+            "Cull 3D Scene": 0.004,
+            "Cull CanvasItem Tree": 0.007,
+            "Cull DirectionalLight3D, Split 0": 0.004,
+            "Cull DirectionalLight3D, Split 1": 0.004,
+            "Cull DirectionalLight3D, Split 2": 0.004,
+            "Cull DirectionalLight3D, Split 3": 0.004,
+            "Cull SpotLight3D Shadow": 0.011,
+            "Depth of Field": 9.675,
+            "Frame Begin": 0.004,
+            "Glow": 1.171,
+            "Pack 3D Cluster Elements": 0.086,
+            "Post-Process ReflectionProbe, Step 3": 0.187,
+            "Post-Process ReflectionProbe, Step 4": 0.045,
+            "Post-Process ReflectionProbe, Step 5": 0.04,
+            "Post-Process ReflectionProbe, Step 6": 0.045,
+            "Post-Process ReflectionProbe, Step 7": 0.046,
+            "Pre Opaque Render": 0.009,
+            "Prepare 3D Scene": 0.004,
+            "Prepare Depth for SSAO/SSIL": 0.133,
+            "Prepare Render Frame": 0.03,
+            "Process Post Opaque Compositor Effects": 0.004,
+            "Process Post Sky Compositor Effects": 0.783,
+            "Process Post Transparent Compositor Effects": 8.385,
+            "Process Pre Opaque Compositor Effects": 0.004,
+            "Process Pre Transparent Compositor Effects": 0.003,
+            "Process SSAO": 0.914,
+            "Process SSCS": 4.842,
+            "Process SSR": 4.18,
+            "Render 3D Cluster Elements": 4.471,
+            "Render 3D Scene": 0.007,
+            "Render 3D Transparent Pass": 8.295,
+            "Render Canvas 0": 0.004,
+            "Render Canvas 1": 0.004,
+            "Render CanvasItems": 2.393,
+            "Render Depth Pre-Pass": 13.589,
+            "Render Directional/SpotLight Shadows": 5.185,
+            "Render Light3D 11": 0.004,
+            "Render Light3D 3": 0.004,
+            "Render Light3D 4": 0.004,
+            "Render Motion Pass": 2.048,
+            "Render Opaque Pass": 44.683,
+            "Render ReflectionProbes": 0.004,
+            "Render Sky": 0.529,
+            "Render Viewport 0": 0.004,
+            "Render Viewport 1": 0.004,
+            "Render Viewports": 0.004,
+            "Setup 3D Scene": 0.008,
+            "Setup Shadows": 0.068,
+            "Setup Sky": 1.483,
+            "Tonemap": 4.966,
+            "Update Occlusion Buffer": 0.004,
+            "Update Visibility Dependencies": 0.004,
+            "Update Volumetric Fog": 0.004
+          },
+          "shadow": {
+            "draws": 1232,
+            "objects": 1258,
+            "triangles": 2795073
+          },
+          "spread": 2.38,
+          "visible": {
+            "draws": 1270,
+            "objects": 1283,
+            "triangles": 1918796
+          }
+        }
+      ],
+      "camera": [
+        3127.16,
+        3.63,
+        -428.87
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 127.09,
+      "gpu_ms": 118.12,
+      "id": "ocean-night",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2656.6,
+        "buffers": 227.5,
+        "cast": {
+          "only_here": 26.3,
+          "used": 26.3
+        },
+        "city": {
+          "only_here": 270.2,
+          "used": 274.8
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 6.2,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 146.5,
+          "used": 146.5
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1720.0,
+        "traffic": {
+          "only_here": 12.6,
+          "used": 23.2
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "lamps_lit": 28,
+        "lamps_with_shadow": 3,
+        "parked": 19,
+        "people": 187,
+        "probes": 7,
+        "sun_or_moon": true,
+        "tiles": 76,
+        "traffic": 53
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -45.3,
+      "time": "21:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 7.88,
+          "frame": 100.81,
+          "frame_spread": 0.98,
+          "frames": 30,
+          "gpu": 83.39,
+          "passes": {
+            "Bake 3D Cluster": 0.377,
+            "Copy Depth Texture": 0.003,
+            "Copy Final Framebuffer (SSIL/SSR)": 0.253,
+            "Cull 2D Lights": 0.003,
+            "Cull 3D Scene": 0.003,
+            "Cull CanvasItem Tree": 0.007,
+            "Cull SpotLight3D Shadow": 0.009,
+            "Depth of Field": 7.593,
+            "Filter Fog": 0.176,
+            "Frame Begin": 0.003,
+            "Glow": 0.937,
+            "Integrate Fog": 0.045,
+            "Pack 3D Cluster Elements": 0.08,
+            "Post-Process ReflectionProbe, Step 1": 0.595,
+            "Post-Process ReflectionProbe, Step 2": 0.294,
+            "Post-Process ReflectionProbe, Step 3": 0.152,
+            "Post-Process ReflectionProbe, Step 4": 0.037,
+            "Post-Process ReflectionProbe, Step 5": 0.032,
+            "Post-Process ReflectionProbe, Step 6": 0.03,
+            "Post-Process ReflectionProbe, Step 7": 0.032,
+            "Pre Opaque Render": 0.007,
+            "Prepare 3D Scene": 0.003,
+            "Prepare Depth for SSAO/SSIL": 0.107,
+            "Prepare Render Frame": 0.026,
+            "Process Post Opaque Compositor Effects": 0.003,
+            "Process Post Sky Compositor Effects": 0.64,
+            "Process Post Transparent Compositor Effects": 2.621,
+            "Process Pre Opaque Compositor Effects": 0.004,
+            "Process Pre Transparent Compositor Effects": 0.003,
+            "Process SSAO": 0.705,
+            "Process SSCS": 0.003,
+            "Process SSR": 3.555,
+            "Render 3D Cluster Elements": 3.533,
+            "Render 3D Scene": 0.006,
+            "Render 3D Transparent Pass": 6.062,
+            "Render Canvas 0": 0.003,
+            "Render Canvas 1": 0.003,
+            "Render CanvasItems": 2.002,
+            "Render Depth Pre-Pass": 10.493,
+            "Render Directional/SpotLight Shadows": 1.996,
+            "Render Fog": 0.545,
+            "Render Light3D 11": 0.003,
+            "Render Light3D 3": 0.003,
+            "Render Light3D 4": 0.003,
+            "Render Motion Pass": 1.646,
+            "Render Opaque Pass": 28.641,
+            "Render ReflectionProbes": 0.003,
+            "Render Sky": 0.445,
+            "Render Viewport 0": 0.003,
+            "Render Viewport 1": 0.003,
+            "Render Viewports": 0.003,
+            "Setup 3D Scene": 0.007,
+            "Setup Shadows": 0.003,
+            "Setup Sky": 1.234,
+            "Tonemap": 8.73,
+            "Update GPUParticles": 0.065,
+            "Update Occlusion Buffer": 0.003,
+            "Update Visibility Dependencies": 0.003,
+            "Update Volumetric Fog": 0.003,
+            "Volumetric Fog": 0.003
+          },
+          "shadow": {
+            "draws": 637,
+            "objects": 658,
+            "triangles": 1552249
+          },
+          "spread": 0.65,
+          "visible": {
+            "draws": 1269,
+            "objects": 1283,
+            "triangles": 1871818
+          }
+        }
+      ],
+      "camera": [
+        3127.18,
+        3.63,
+        -428.98
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 100.81,
+      "gpu_ms": 83.39,
+      "id": "ocean-rain",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2656.6,
+        "buffers": 227.6,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 270.2,
+          "used": 274.8
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 1.6,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 146.5,
+          "used": 146.5
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1734.9,
+        "traffic": {
+          "only_here": 12.6,
+          "used": 27.8
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "lamps_lit": 28,
+        "lamps_with_shadow": 3,
+        "parked": 20,
+        "people": 121,
+        "probes": 7,
+        "sun_or_moon": false,
+        "tiles": 76,
+        "traffic": 61
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -25.5,
+      "time": "19:30",
+      "weather": "rain",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.7
+      }
+    },
+    {
+      "asked_km": 5.5,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.76,
+          "frame": 73.08,
+          "frame_spread": 2.35,
+          "frames": 30,
+          "gpu": 67.88,
+          "passes": {
+            "Bake 3D Cluster": 0.33,
+            "Copy Depth Texture": 0.003,
+            "Copy Final Framebuffer (SSIL/SSR)": 0.146,
+            "Cull 2D Lights": 0.003,
+            "Cull 3D Scene": 0.003,
+            "Cull CanvasItem Tree": 0.006,
+            "Cull DirectionalLight3D, Split 0": 0.003,
+            "Cull DirectionalLight3D, Split 1": 0.003,
+            "Cull DirectionalLight3D, Split 2": 0.003,
+            "Cull DirectionalLight3D, Split 3": 0.003,
+            "Depth of Field": 8.295,
+            "Frame Begin": 0.003,
+            "Glow": 0.941,
+            "Pack 3D Cluster Elements": 0.025,
+            "Post-Process ReflectionProbe, Step 5": 0.032,
+            "Post-Process ReflectionProbe, Step 6": 0.035,
+            "Post-Process ReflectionProbe, Step 7": 0.036,
+            "Pre Opaque Render": 0.007,
+            "Prepare 3D Scene": 0.003,
+            "Prepare Depth for SSAO/SSIL": 0.089,
+            "Prepare Render Frame": 0.014,
+            "Process Post Opaque Compositor Effects": 0.004,
+            "Process Post Sky Compositor Effects": 0.631,
+            "Process Post Transparent Compositor Effects": 8.695,
+            "Process Pre Opaque Compositor Effects": 0.004,
+            "Process Pre Transparent Compositor Effects": 0.003,
+            "Process SSAO": 0.728,
+            "Process SSCS": 4.405,
+            "Process SSR": 3.231,
+            "Render 3D Cluster Elements": 0.98,
+            "Render 3D Scene": 0.006,
+            "Render 3D Transparent Pass": 0.446,
+            "Render Canvas 0": 0.003,
+            "Render Canvas 1": 0.004,
+            "Render CanvasItems": 2.047,
+            "Render Depth Pre-Pass": 10.511,
+            "Render Directional/SpotLight Shadows": 1.358,
+            "Render Motion Pass": 1.33,
+            "Render Opaque Pass": 17.712,
+            "Render ReflectionProbes": 0.003,
+            "Render Sky": 0.664,
+            "Render Viewport 1": 0.003,
+            "Render Viewports": 0.003,
+            "Setup 3D Scene": 0.007,
+            "Setup Shadows": 0.055,
+            "Setup Sky": 1.361,
+            "Tonemap": 5.041,
+            "Update Occlusion Buffer": 0.003,
+            "Update Visibility Dependencies": 0.003,
+            "Update Volumetric Fog": 0.003
+          },
+          "shadow": {
+            "draws": 250,
+            "objects": 255,
+            "triangles": 648461
+          },
+          "spread": 2.05,
+          "visible": {
+            "draws": 469,
+            "objects": 480,
+            "triangles": 1267468
+          }
+        }
+      ],
+      "camera": [
+        171.48,
+        3.41,
+        81.38
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 73.08,
+      "gpu_ms": 67.88,
+      "id": "causeway",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2816.6,
+        "buffers": 207.0,
+        "cast": {
+          "only_here": 26.8,
+          "used": 26.8
+        },
+        "city": {
+          "only_here": 246.3,
+          "used": 247.6
+        },
+        "facade_parts": {
+          "only_here": 0.0,
+          "used": 0.0
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 0.0,
+          "used": 0.0
+        },
+        "plants": {
+          "only_here": 173.6,
+          "used": 173.6
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 16.2,
+          "used": 17.5
+        },
+        "textures": 1816.9,
+        "traffic": {
+          "only_here": 17.8,
+          "used": 17.8
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 0,
+        "people": 0,
+        "probes": 7,
+        "sun_or_moon": true,
+        "tiles": 93,
+        "traffic": 27
+      },
+      "street_expected": "MacArthur Causeway",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.0,
+        "km": 5.51,
+        "street": "MacArthur Causeway",
+        "x": 165.5,
+        "y": 1.66,
+        "z": 78.5
+      }
+    },
+    {
+      "asked_km": 11.6,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 7.89,
+          "frame": 101.23,
+          "frame_spread": 8.02,
+          "frames": 30,
+          "gpu": 98.18,
+          "passes": {
+            "Bake 3D Cluster": 0.447,
+            "Copy Depth Texture": 0.003,
+            "Copy Final Framebuffer (SSIL/SSR)": 0.166,
+            "Cull 2D Lights": 0.003,
+            "Cull 3D Scene": 0.003,
+            "Cull CanvasItem Tree": 0.006,
+            "Cull DirectionalLight3D, Split 0": 0.003,
+            "Cull DirectionalLight3D, Split 1": 0.003,
+            "Cull DirectionalLight3D, Split 2": 0.003,
+            "Cull DirectionalLight3D, Split 3": 0.003,
+            "Depth of Field": 7.84,
+            "Frame Begin": 0.003,
+            "Glow": 0.905,
+            "Pack 3D Cluster Elements": 0.026,
+            "Post-Process ReflectionProbe, Step 5": 0.039,
+            "Post-Process ReflectionProbe, Step 6": 0.034,
+            "Post-Process ReflectionProbe, Step 7": 0.058,
+            "Pre Opaque Render": 0.006,
+            "Prepare 3D Scene": 0.003,
+            "Prepare Depth for SSAO/SSIL": 0.119,
+            "Prepare Render Frame": 0.04,
+            "Process Post Opaque Compositor Effects": 0.003,
+            "Process Post Sky Compositor Effects": 0.721,
+            "Process Post Transparent Compositor Effects": 7.893,
+            "Process Pre Opaque Compositor Effects": 0.003,
+            "Process Pre Transparent Compositor Effects": 0.003,
+            "Process SSAO": 0.89,
+            "Process SSCS": 4.752,
+            "Process SSR": 4.833,
+            "Render 3D Cluster Elements": 0.97,
+            "Render 3D Scene": 0.006,
+            "Render 3D Transparent Pass": 0.778,
+            "Render Canvas 0": 0.003,
+            "Render Canvas 1": 0.003,
+            "Render CanvasItems": 2.109,
+            "Render Depth Pre-Pass": 19.703,
+            "Render Directional/SpotLight Shadows": 2.843,
+            "Render Motion Pass": 1.349,
+            "Render Opaque Pass": 32.953,
+            "Render ReflectionProbes": 0.004,
+            "Render Sky": 0.232,
+            "Render Viewport 1": 0.003,
+            "Render Viewports": 0.003,
+            "Setup 3D Scene": 0.007,
+            "Setup Shadows": 0.055,
+            "Setup Sky": 1.279,
+            "Tonemap": 4.772,
+            "Update Occlusion Buffer": 0.003,
+            "Update Visibility Dependencies": 0.003,
+            "Update Volumetric Fog": 0.003
+          },
+          "shadow": {
+            "draws": 511,
+            "objects": 514,
+            "triangles": 1892059
+          },
+          "spread": 7.71,
+          "visible": {
+            "draws": 771,
+            "objects": 786,
+            "triangles": 2373947
+          }
+        }
+      ],
+      "camera": [
+        -2938.34,
+        4.07,
+        1301.85
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 101.23,
+      "gpu_ms": 98.18,
+      "id": "brickell",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2976.6,
+        "buffers": 281.6,
+        "cast": {
+          "only_here": 26.3,
+          "used": 26.3
+        },
+        "city": {
+          "only_here": 308.1,
+          "used": 309.4
+        },
+        "facade_parts": {
+          "only_here": 0.0,
+          "used": 0.0
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 0.0,
+          "used": 5.0
+        },
+        "plants": {
+          "only_here": 198.0,
+          "used": 198.0
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 18.1,
+          "used": 19.4
+        },
+        "textures": 1887.2,
+        "traffic": {
+          "only_here": 22.7,
+          "used": 27.8
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 1,
+        "people": 120,
+        "probes": 7,
+        "sun_or_moon": true,
+        "tiles": 82,
+        "traffic": 63
+      },
+      "street_expected": "Brickell Avenue",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.04,
+        "km": 11.61,
+        "street": "Brickell Avenue",
+        "x": -2939.9,
+        "y": 2.32,
+        "z": 1308.3
+      }
+    }
+  ],
+  "stand_ins": [],
+  "start_s": 5.1,
+  "upscaler": 4,
+  "world": "miami"
+}
