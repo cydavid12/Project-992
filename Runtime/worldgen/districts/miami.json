@@ -1,0 +1,16 @@
+{
+ "slug": "miami", "geo_slug": "wg-miami", "seed": 992,
+ "origin": [25.776693, -80.161792],
+ "start": [25.785560, -80.177200],
+ "via": [[25.774050, -80.139200], [25.774160, -80.132200], [25.775200, -80.131300], [25.785900, -80.130700], [25.786100, -80.129560]],
+ "end": [25.774753, -80.132169],
+ "direction": "east over the MacArthur Causeway, 5th Street, north on Collins Avenue, south on Ocean Drive",
+ "traffic_side": "right",
+ "credits": ["usgs", "copernicus", "osm", "overture"],
+ "near_box": [-2200, -1200, 3900, 1600], "near_step": 2, "near_files": ["usgs_miami"],
+ "far_box": [-9000, -7000, 8000, 7000], "far_step": 30, "far_files": ["cop_miami"],
+ "osm": "osm_miami", "box": [-4500, -2500, 3900, 2600],
+ "detail_box": [-1900, -900, 3700, 1500],
+ "default_height": 7.0,
+ "tile": 200
+}
