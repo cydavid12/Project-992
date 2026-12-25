@@ -5,6 +5,7 @@ This machine = Linux, 4 cores, no GPU.
 ## Fits: used or being used
 | Tool | Verdict | What it gives, for whom | Hours | Licence, cost | Here without a GPU | Version seen | Not verified |
 |---|---|---|---|---|---|---|---|
+| Hypothesis | ADOPT | Invents awkward road junctions and finds those that build wrongly (`fuzz_junctions.py`; proof below). For streets, later worldgen and director | 1, done | MPL-2.0 (record read), free | yes | 6.x, pinned in `deps.lock` | |
 | Copernicus GLO-30 | ALREADY HAVE | Terrain, `World/geo_fetch.py`, `Runtime/director/elevation.py` (worldgen, director) | 0 | free with notice (Shared/tools_findings.json) | yes | | |
 | MetalFX | ALREADY HAVE | Upscaler option in `Runtime/app` (`--upscaler=metalfx`), built into Godot | 0 | part of macOS and Godot | no, Mac only | Godot 4.8 | its picture and speed: never run on a Mac |
 | Recast Navigation | ALREADY HAVE | Built into Godot as its navigation server; cars follow the road graph, so only walkers off the pavement could need it | 0 | zlib (not read) | yes | in Godot | |
@@ -12,6 +13,8 @@ This machine = Linux, 4 cores, no GPU.
 | Basis Universal, KTX2 | ALREADY HAVE | `Runtime/scans/encode.mjs` (UASTC + zstd). Tiles use BC7 inside `.scn`, which needs no transcoding at load, so KTX2 for tiles would be a step back | 0 | Apache 2.0 (record read) | yes | ktx2-encoder 0.6.0 | |
 | OpenCV | ALREADY HAVE | Lab detectors, recon | 0 | Apache 2.0 (read) | yes | 5.1.0 | |
 | OpenEXR, OpenColorIO | ALREADY HAVE | Inside Blender for the reference renders. Godot does its own tone mapping (`Runtime/light`); an OCIO table on top would only fight it | 0 | BSD-3 (OpenColorIO record says "Copyright Contributors", OpenEXR record empty) | yes | 2.6.0, 3.5.5 | |
+
+**Proof for Hypothesis.** `Runtime/streets/test_streets.py` checks the junctions of the Miami bench only. 100 invented cases, 5 seconds, found faults outside that bench. Counted on 867 random junctions of 3 or 4 arms (45 degrees or more apart, `trim()` used as documented): the pavement folds over itself in 525 (3 m kerb radius: 282 of 290; 6 m: 102 of 268; 9 m: 141 of 309), the asphalt in 153. Smallest case: a plain right-angled crossing, one lane each way, 3 m radius: 4.9 of 26 square metres face down, which shows as holes and flicker. At 6 and 9 m the same plain crossing is clean. Not yet known: how many real corners in the ten places are affected.
 
 ## Later
 | Tool | Reason in one line |
@@ -42,6 +45,8 @@ This machine = Linux, 4 cores, no GPU.
 | CARLA, Project Chrono | CARLA 1.0 needs Unreal Engine 5.8 (its documentation read) and its cars are Unreal files. Chrono is car physics nobody can see at cruising speed. |
 | Lanelet2, Valhalla, OSRM | `Runtime/director/build_graph.py` already makes the lane graph and legal routes for finite corridors. No visible gain. |
 | Simplygon | 42,000 USD per title and year (its page, via search). Godot's meshoptimizer levels are in `bake_tile.gd`. |
+| LPIPS, DINOv2 | They tell how alike two pictures are, not what is wrong. The lab already names faults and compares 23 measured numbers with photographs, and an AI score alone proves nothing (contract). LPIPS BSD (record read), DINOv2 small Apache 2.0 (model page read). |
+| pytest | MIT (read). Our tests are plain scripts with an exit code, which the pipeline already runs; rewriting them shows nothing new. |
 | Snakemake | MIT, 9.27.2 (read). Good, but judges freshness mostly by file time, which every fresh clone resets, and it handles folders badly. 14 steps need about 150 lines of plain Python (`build.py`). |
 | DVC | Apache 2.0, 3.67.1 (read). Caches by content, but runs steps one after the other and wants a storage server to be useful. |
 
