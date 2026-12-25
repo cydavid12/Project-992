@@ -8,6 +8,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE, os.path.join(ROOT, "World"), os.path.join(ROOT, "Runtime", "vehicle", "export")]
 import people_body as B, people_core as K, people_motion as M, people_props as X, people_wear as W  # noqa: E402
 import store  # noqa: E402
+import acts  # noqa: E402
 OUT = os.path.join(ROOT, "cache", "runtime", "cast", "raw"); C = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])
 BONES = list(M.BONES) + ["phone", "cup"]; COLOURS = 16
 SLOTS = ["Skin", "Hair", "Top", "Bottom", "Outer", "Shoe", "Sole", "Knit", "Bag", "Eye", "Umbrella", "Metal", "Grip", "Accent", "Accent2", "Screen", "Paper"]
@@ -118,6 +119,10 @@ def person(a):
         put(p, still(v, p), fps=FPS)
     for p in SITS:
         put("sit_" + p, still(v, p, True), fps=FPS)
+    if kind in ("adult", "senior"):                                         # what they do at events (street.gd)
+        for p, (T_, _, *x) in acts.ACTS.items():
+            if kind == "adult" or p in ("clap", "film", "vows"):
+                A, fps, grip = acts.act(v, p, table); put("act_" + p, A, **(dict(stride=x[1], speed=x[1] / T_) if len(x) > 1 else dict(fps=fps, once=bool(x and x[0]), **(dict(grip=grip) if p in acts.HOLD else {}))))
     u = W.variant(seed, season, kind=kind, umbrella=True) if kind != "child" else None
     if u is not None:
         v2 = dict(v, umbrella=True); A, stride, speed = walk(v2, "walk"); put("walk_umbrella", A, stride=stride, speed=speed); put("umbrella", still(v2, "wait"), fps=FPS)

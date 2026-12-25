@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 import shapely  # noqa: E402
 from shapely.geometry import LineString, Point, box  # noqa: E402
 from shapely.ops import linemerge, unary_union  # noqa: E402
+import stages  # noqa: E402
 import store  # noqa: E402
 SIZE = dict(bus_shelter=2.2, bench=1.0, planter=.8, cabinet=.9, mailbox=.6, news_boxes=.9, trash_bags=.9, bike_rack=1.0, sandwich_board=.6)
 FLAT = ("stud", "stud_white")
@@ -80,9 +81,13 @@ def main(slug):
                 best = (g, m, n)
         if best:
             g, m, n = best; ledges.append([*m, float(h.roof_z + h.par), math.atan2(-n[0], n[1]), float(h.base)])
+    way = stages.route(slug, ROOT); SP, SA = np.zeros((0, 3)), np.zeros((0, 4), np.float32)                # open places for street.gd: only where a set route is
+    if way is not None:
+        SP, SA = stages.find(G.classes, way, np.vstack([O.reshape(-1, 3), stages.plants(slug, ROOT)]), np.concatenate(walks)[:, :2] if walks else np.zeros((0, 2)), [h.poly for h in houses], lambda k, q: G.H(q) + G.offset(k, q))
+        print(slug, "stages:", {n: int((SA[:, 0] == k).sum()) for n, k in stages.KIND.items()})
     W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 4)
     E_ = np.array(ledges).reshape(-1, 5); out = os.path.join(ROOT, "cache", "worlds", slug, "cast.p9ca")
-    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32)))
+    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32), stage_p=g3(SP), stage_a=SA.reshape(-1).astype(np.float32)))
     print(slug, len(walks), "walks,", round(len(W) * 2 / 1000, 1), "km;", len(S), "spots;", len(A), "seats;", len(Y), "bays;", len(wet), "water points;", len(E_), "ledges;", round(time.time() - t0), "s")
 
 

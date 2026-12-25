@@ -17,7 +17,7 @@ func load_season(season: String) -> bool:
 	_mm = []; _buf = []; walkers = []; hikers = []
 	var r: Resource = load(p); info = r.get_meta("info"); bodies = info.bodies; var mat := ShaderMaterial.new(); mat.shader = load("res://cast/shaders/people.gdshader")
 	var t := Texture2DArray.new(); t.create_from_images(r.get_meta("poses"))      # images, not textures: a bake without a display cannot save arrays
-	mat.set_shader_parameter("poses", t); mat.set_shader_parameter("palette", ImageTexture.create_from_image(r.get_meta("palette"))); mat.set_shader_parameter("colours", float(info.colours))
+	mat.set_shader_parameter("poses", t); mat.set_shader_parameter("palette", ImageTexture.create_from_image(_dressed(r.get_meta("palette")))); mat.set_shader_parameter("colours", float(int(info.colours) + DRESS.size()))
 	for i in bodies.size():
 		(hikers if bodies[i].kind == "hiker" else walkers).append(i)
 		for l in 4: _mm.append(_multi(r.get_meta("meshes")[i][l], mat, l)); _buf.append(PackedFloat32Array())
@@ -26,6 +26,26 @@ func load_season(season: String) -> bool:
 func _multi(m: Mesh, mat: Material, l: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); mm.set_meta("node", n); return mm
+
+## Clothes with a meaning, after the 16 mixed sets of every body: set number = info.colours + place in this list. Skin and hair stay the person's own.
+const DRESS := [{"Top": Color(0.010, 0.014, 0.032), "Bottom": Color(0.010, 0.013, 0.026), "Shoe": Color(0.01, 0.01, 0.01), "Accent": Color(0.4, 0.3, 0.05)}, {"Top": Color(0.74, 0.72, 0.68), "Bottom": Color(0.76, 0.74, 0.70), "Shoe": Color(0.7, 0.68, 0.64)}, {"Top": Color(0.022, 0.026, 0.040), "Bottom": Color(0.022, 0.026, 0.040), "Shoe": Color(0.015, 0.01, 0.008)}, {"Top": Color(0.012, 0.012, 0.013), "Bottom": Color(0.045, 0.045, 0.05), "Shoe": Color(0.02, 0.02, 0.02)}, {"Top": Color(0.62, 0.62, 0.60), "Bottom": Color(0.03, 0.03, 0.035), "Shoe": Color(0.02, 0.02, 0.02)}]
+enum {POLICE, BRIDE, SUIT, CREW, COOK}
+func dress(which: int) -> int: return int(info.colours) + which
+func _dressed(pal: Image) -> Image:
+	var n := int(info.colours); var m := n + DRESS.size(); var out := Image.create_empty(pal.get_width(), bodies.size() * m, false, pal.get_format())
+	for b in bodies.size():
+		out.blit_rect(pal, Rect2i(0, b * n, pal.get_width(), n), Vector2i(0, b * m))
+		for d in DRESS.size():
+			out.blit_rect(pal, Rect2i(0, b * n + d * 3, pal.get_width(), 1), Vector2i(0, b * m + n + d))
+			for k: String in DRESS[d]: var x := (info.slots as Array).find(k); if x >= 0: var c: Color = DRESS[d][k]; c.a = pal.get_pixel(x, b * n).a; out.set_pixel(x, b * m + n + d, c)
+	return out
+
+## Where both wrists are in a clip that holds something: [left, right], relative to the person, front -Z.
+func grip(body: int, clip: String, at: float) -> Array:
+	var c: Dictionary = bodies[body].clips.get(clip, {})
+	if not c.has("grip"): return []
+	var f := fposmod(at * float(c.fps), float(c.frames)); var a: Array = c.grip[int(f)]; var b: Array = c.grip[(int(f) + 1) % int(c.frames)]; var u := f - int(f)
+	return [Vector3(a[0], a[1], a[2]).lerp(Vector3(b[0], b[1], b[2]), u), Vector3(a[3], a[4], a[5]).lerp(Vector3(b[3], b[4], b[5]), u)]
 
 func has_clip(body: int, clip: String) -> bool: return bodies[body].clips.has(clip)
 
