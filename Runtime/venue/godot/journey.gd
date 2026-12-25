@@ -140,7 +140,7 @@ func place_ego(e: Dictionary) -> void:
 	for q: Dictionary in portals:
 		if q.out == k: p = q; break
 		if q.in == k: p = q; going_in = false; break
-	if absf(e.get("pitch", 0.0)) > 0.3 and _level.size() == 2: e.y = _level[0]; e.pitch = _level[1]          # a step in the graph's heights, no slope a road could have
+	if absf(e.get("pitch", 0.0)) > 0.17 and _level.size() == 2: e.y = _level[0]; e.pitch = _level[1]          # a step in the graph's heights, no slope a road could have
 	_level = [e.y, e.get("pitch", 0.0)]
 	if p.is_empty():
 		x_now = INF
