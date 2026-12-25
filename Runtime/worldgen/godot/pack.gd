@@ -60,6 +60,7 @@ func _texture(n: String) -> Texture2D:
 	im.generate_mipmaps(normal)
 	# BC7 for colour with roughness, BC5 for normals: both are read directly by Apple silicon and by desktop graphics.
 	if normal: im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL)
+	elif im.get_width() >= 8192 and im.detect_alpha() == Image.ALPHA_NONE: im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)      # large opaque sign atlas: half the memory
 	else: im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB if not n.begins_with("noise") else Image.COMPRESS_SOURCE_GENERIC)
 	tex_bytes += im.get_data_size()
 	var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
@@ -120,7 +121,7 @@ func _streets() -> void:
 	if not ResourceLoader.exists("res://streets/gen/road_ah.res"): push_warning("rt/streets is not plugged in: plain road surfaces"); return
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).get(slug, {})
 	var kit: GDScript = load("res://streets/street_kit.gd")
-	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.70, 0.695, 0.645], "polish": -0.2, "spots": 0.4, "tar": 0.25, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
+	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.70, 0.695, 0.645], "polish": -0.2, "spots": 0.4, "tar": 0.05, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
 			["gutter", "pave_wg", "pave", {"surface": 4}], ["concrete", "pave_wg", "pave", {"surface": 4}], ["seawall", "pave_wg", "pave", {"surface": 4}]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % row[1])
 		var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
@@ -134,11 +135,24 @@ func _streets() -> void:
 		if row[0] == "paint": m.render_priority = 1
 		_keep(row[0], m)
 	var sk: Object = kit.new(slug)
+	if FileAccess.file_exists(_place("materials.json")):            # changes of a place to the common materials: {"change": {material: {uniform: number or [r, g, b] in sRGB}}}
+		var ch: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("change", {})
+		for n: String in ch:
+			for u: String in ch[n]: mats[n].set_shader_parameter(u, kit.conv(u, ch[n][u], mats[n].shader))
+			ResourceSaver.save(mats[n], mats[n].resource_path)
 	_keep("furniture", sk.mats.furniture); _keep("furniture_pane", sk.mats.pane)
 
 func _keep(n: String, m: Material) -> void:
 	var p := out.path_join("shared/%s.res" % n); m.resource_name = n
 	ResourceSaver.save(m, p); m.take_over_path(p); mats[n] = m
+
+## Bridge decks are not in the wear map of their tile. A black map would read as "right beside the kerb": dirt everywhere. This one says: far from any kerb.
+var _deck_m: ShaderMaterial
+func _deck() -> Material:
+	if _deck_m == null:
+		var im := Image.create(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(0.35, 0.1, 1.0, 0.0))
+		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _keep("road_deck", _deck_m)
+	return _deck_m
 
 ## Meshes of a .glb by node name, with the shared materials. Positions keep full precision for the ground, half size for the rest.
 func read_glb(path: String, own := {}) -> Dictionary:
@@ -161,7 +175,7 @@ func read_glb(path: String, own := {}) -> Dictionary:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
-			var use: Variant = own.get(name, mats.get(name))
+			var use: Variant = own.get(name, mats.get(name)) if not (n.name == "bridges" and name == "road_concrete") else _deck()
 			if use == null: push_error("no material " + name + " in " + path)
 			else: m.surface_set_material(k, use)
 			var vf := RenderingServer.mesh_surface_get_format_vertex_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_attribute_stride(m.surface_get_format(k), 1)

@@ -30,3 +30,20 @@ bool n_hidden(float fade, vec2 frag) { float t = n_dither(frag); return fade < 0
 // Where a lawn is worn through (0 healthy .. 1 bare). Ground and blades call the same function, so no grass stands on bare soil. edge = metres to the nearest hard edge
 float n_bare(vec2 w, float edge) { float a = n_noise(w / 5.3) * .55 + n_noise(w / 1.7 + 9.) * .30 + n_noise(w / .43 + 3.) * .15; return smoothstep(.60, .74, a + .22 * exp(-edge / .22) + .06 * exp(-edge / 1.2)); }
 float n_dry(vec2 w) { return smoothstep(.35, .75, n_noise(w / 13. + 40.) * .55 + n_noise(w / 3.1 + 21.) * .3 + n_noise(w / .8) * .15); }
+
+// ---- edges without steps
+// Threshold noise that changes every frame: only for what a temporal filter (FSR 2, MetalFX, TAA) averages
+float n_noise_t(vec2 frag, float time) { return n_dither(frag + 5.588238 * float(int(time * 60.) % 64)); }
+// Cut-out alpha as cover of this pixel: the texture's edge (.5 at every mip level, textures.py keeps the covered share) becomes exactly one pixel wide
+float n_cover(float a, float slope) { return clamp((a - .5) / max(slope, .004) + .5, 0., 1.); }
+// Blades thinner than a pixel break into dots. When a blade's full width falls below a pixel it grows across the line of sight to n pixels, and the fragment keeps only the true share of them.
+// Nearer blades stay as they are, also when seen edge-on: otherwise near crowns turn to grain. side: CUSTOM0, xyz = direction of growing UV.x (model), w = sqrt(half width / .25 m); u = UV.x.
+// Returns the offset in world space, w = (true, drawn) half width in pixels
+vec3 n_widen(vec4 side, float u, float n, vec3 wpos, vec3 nrm, mat4 model, vec3 eye, float px_per_m, out vec2 w) {
+	float hw = side.w * side.w * .25 * length(model[1].xyz); w = vec2(1.); if (dot(side.xyz, side.xyz) < .1) return vec3(0.);
+	if (hw <= 0.) { w = vec2(0.); return vec3(0.); }      // the tip
+	vec3 v = eye - wpos; float d = max(length(v), .05), px = px_per_m / d, far = 1. - smoothstep(.25, .5, hw * px); if (far <= 0.) return vec3(0.);
+	vec3 s = normalize(mat3(model) * side.xyz), across = cross(cross(s, normalize(nrm)), v / d); float l = length(across); if (l < .001) return vec3(0.); across *= sign(dot(across, s) + 1e-6) / l;
+	float real = hw * abs(dot(s, across)) * px, want = mix(real, max(real, n * .5), far); w = vec2(real, want); return across * (want - real) / px * (u - .5) * 2.;
+}
+float n_share(vec2 w) { return w.y <= 0. ? 1. : clamp(w.x / w.y, .45, 1.); }

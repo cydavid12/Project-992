@@ -8,7 +8,7 @@ uniform sampler2D g_t : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood : instance_index(0) = vec4(0.0);          // colour of the night flood light, alpha = strength
 instance uniform vec4 flood_geo : instance_index(1) = vec4(3.6, 3.2, 5.0, 0.0);   // lamp height, spacing, reach
-const float NIGHT = 6.5;      // cd/m2 on white stucco at the middle of a pool; the rig's night exposure puts white near 14
+const float NIGHT = 10.0;      // cd/m2 on white stucco at the middle of a pool; the rig's night exposure puts white near 14
 instance uniform vec4 cover : instance_index(2) = vec4(0.0);          // porch roof height, porch depth, its two ends along the front: what lies under it gets less sky
 float cover_ao(vec3 p, vec4 cv) {
 	if (cv.x <= 0.0) return 1.0;
@@ -37,7 +37,7 @@ void fragment() {
 	float rect = step(0.9, ph) * smoothstep(0.0, 0.04, min(min(pf.x - 0.12 * ph, 0.95 - pf.x), min(pf.y - 0.2, 0.9 - 0.3 * ph - pf.y)));
 	c = mix(c, c * (0.9 + 0.2 * h21(pi)) + (h21(pi + 2.0) - 0.5) * 0.03, rect);
 	float chipn = texture(noise_t, m * 0.47 + 0.21).a * 0.6 + texture(noise_t, m * 1.9).r * 0.4;
-	float chip = smoothstep(0.69, 0.71, chipn) * clamp(smoothstep(1.4, 0.0, foot) + exp(-drip / 0.12) + 0.06, 0.0, 1.0) * (1.0 - rect);      // render knocked off: foot of the wall and edges first tex = mix(tex, vec3(1.0), rect * 0.5);
+	float chip = smoothstep(0.75, 0.77, chipn) * clamp(smoothstep(1.4, 0.0, foot) + exp(-drip / 0.12) + 0.06, 0.0, 1.0) * (1.0 - rect);      // render knocked off: foot of the wall and edges first tex = mix(tex, vec3(1.0), rect * 0.5);
 	// hairline cracks
 	float cr = texture(noise_t, m * 0.09 + 0.11).b; float cwid = max(fwidth(cr) * 1.5, 0.006); float crack = smoothstep(cwid, 0.0, abs(cr - 0.5)) * (0.006 / cwid) * step(0.55, nz.b) * (1.0 - rect);      // fades with distance instead of sparkling
 	c *= tex; c *= 1.0 - crack * 0.45; c = mix(c, vec3(0.36, 0.34, 0.3) * tex * tex, chip);
@@ -64,7 +64,7 @@ void fragment() {
 	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);
 	vec3 warm = vec3(1.0, 0.74, 0.46) * (1.0 - low) * 0.2 * (0.5 + 1.0 * nz2.r) * smoothstep(-0.6, 0.3, ln.z) * step(0.01, flood.a);      // porch and cafe lamps below
 	float under = mix(1.0, 2.2, smoothstep(-0.3, -0.8, up)) * mix(1.0, 0.25, topd);
-	vec3 fcol = mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.22), 0.45);      // paler than the lamp's gel
+	vec3 fcol = mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.22), 0.32);      // paler than the lamp's gel
 	float ledge = 1.0 - 0.7 * smoothstep(1.5, 2.2, drip) * step(drip, 8.5) * step(up, 0.3);      // the wall just above a ledge lies in its shadow
 	EMISSION = c * (fcol * flood.a * (pool * under * ledge + amb) * front * low + warm * 1.5) * p992_night * NIGHT;
 }

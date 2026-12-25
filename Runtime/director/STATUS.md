@@ -1,19 +1,33 @@
-# Director: where it stands (25 December)
-Resume here. How things work: `API.md`. Owner's decision: one set path per place; the Porsche follows it, everything else stays live.
+# Director: where it stands (25 December, second wave)
+Resume here. How things work: `API.md`. One set path per place; the Porsche follows it, everything else stays live.
 
-| Place | Path | State |
-|---|---|---|
-| Miami | `paths/miami.json`, 22.7 km loop, about 60 min driven (47 min estimated in the file), 124 tiles | **works**: last two trials (4.8 simulated hours, 90 km): never left the path, no contact, no red light, hardest braking 2.7 m/s2 |
-| New York | `paths/new-york.json`, 31.3 km, **about 2 hours** with its 278 signals, not 73 minutes | drives whole laps, no gridlock in two trials of 2.1 h; still leaves the path about 5 times a lap around 6th Avenue and West Houston Street, and one bus touched the Porsche. **Do not build tiles between Carmine and Houston Street from it yet** |
-| Tokyo | none | graph for the whole long drive is being built; then `make_path.py tokyo` |
-| Dubai | none | first attempt was 109 km of detours: lanes or roads near Jumeira Street and Sheikh Zayed Road are missing from the graph; find out which |
-| Other six | none | open lines, not loops: need a tunnel join from end to start |
+| Place | km | minutes (estimate) | signals | tiles | ends join by |
+|---|---|---|---|---|---|
+| miami | 29.8 | 60 | 67 | 127 | loop |
+| new-york | 38.7 | 140 | 257 | 170 | loop |
+| tokyo | 31.4 | 81 | 119 | 145 | loop |
+| dubai | 44.6 | 56 | 20 | 208 | loop |
+| amalfi | 28.7 | 48 | 0 | 131 | tunnel |
+| norway | 47.8 | 53 | 0 | 194 | tunnel |
+| iceland | 93.0 | 85 | 0 | 433 | tunnel |
+| swiss-alps | 27.9 | 29 | 0 | 120 | tunnel |
+| nocturne | 15.5 | 35 | 29 | 51 | loop |
+| elysium | 20.8 | 19 | 0 | 106 | loop |
 
-Without a path a place is driven freely, as before.
-Miami's start: Ocean Drive is one-way south above 5th Street (OpenStreetMap), so the path runs from 15th Street south, not from 5th north.
+`paths/<place>.json`. **Correction:** the first short trials were clean, but more seeds and the first hours of the 7-day tour were not: the Porsche stood for up to two hours in Norway and Tokyo, touched a car once in Norway and a motorcycle once in Miami. Causes found and repaired: oncoming lanes drawn on top of each other (a fault of our own builder), ramps crossing motorways at the same height, a halt in the middle of a lane change, waiting on road stubs, stand-offs with the contact guard. Norway since then: 15 simulated hours on two seeds, no contact, longest stand 0.6 s. The cities are being rebuilt and rechecked.
 
-**Tools:** way points in `paths/points.json` -> `make_path.py <place>` (also copies to `Runtime/app/director/paths/`). A path belongs to one exact graph: `build_all.sh` makes both. `tests/longrun.gd` checks; `tests/report.py` tabulates.
+**Open faults**
+1. Dubai: a roundabout jam (6 minutes once) in an earlier build.
+2. Other vehicles sometimes touch each other in the cities, mostly long ones in turns. `tests/close_lanes.py <place>` lists lanes that lie too close.
+3. A car now and then appears in view by the test's rule (0 to 2 in two hours).
+4. `guests()`: one trial of eight braked at 5.6 m/s2 instead of 3.5 (`tests/guests.gd`).
+5. Not modelled: Grimsel closed October to May (needs a second, valley path), Tokyo weekend closures, full stops at stop signs.
 
-**Open faults:** New York as above; Norway's graph lost its through road (331 of 469 km) and tunnel mouths; the one red light crossed by 0.1 s in Miami on a slow approach has not come back, but its cause is not fixed; long vehicles sometimes touch neighbours in turns; about one car in two hours appears in view.
-**Not done:** 7-day and 30-day runs. One 24-hour tour ran before the paths existed: 873 km, no contact, no red light, but the Porsche stood 24 minutes once and places changed up to 65 minutes late; to be repeated.
-**Requests waiting:** rt/cast `guests(list)` (cars and obstacles the cast draws; signature fine, not answered yet); lamps following `signals(r)` with rt/runtime (message sent); parked cars with rt/streets (message sent); Swiss Grimsel only June to September; Tokyo weekend closures; rebuild with eclipse-sumo 1.29.0.1.
+**Long runs: no result yet**; restarted after the repairs.
+
+**Next**
+- Read the long runs, commit the tables to `reports/`.
+- rt/venue: tunnel pairs beside the city paths (Miami: the real PortMiami Tunnel) and a look at `Runtime/venue/app_hooks.patch`; not answered yet. Paths also lie beside the graph (`<place>.path.json`), so a build on another machine always fits. `plug_in.sh` should stop copying `*-core.p9g`.
+- rt/streets: kerb offset is now half a lane + 1.12 m; still to do: take the bays from `cache/worldgen/miami/bays.json`, and rebuild Miami after `steady.patch`.
+- rt/runtime: lamps from `signals(r)`.
+- `python3 Runtime/lab/features.py open director`: go through the rows. Names of real businesses are data only, never on signs. SUMO 1.29.0.1 rebuild.

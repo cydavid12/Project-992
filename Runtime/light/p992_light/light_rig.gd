@@ -343,13 +343,15 @@ func _update(dt: float) -> void:
 	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
 	var total := sky_klux + sun_klux * maxf(sd.y, 0.15)
 	total /= maxf(total.dot(LUMA), 1e-9)
-	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.12 * (1.0 - smoothstep(2.0, 25.0, alt))
+	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
+	day.y *= 1.0 - 0.045 * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
-	finish.set_shader_parameter("grain", lerpf(0.7, 1.8, lamp_level))
+	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
-	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
+	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud
+	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, natural), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
 		lamp_level = lamps
 		lamps_changed.emit(lamps)

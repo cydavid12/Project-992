@@ -78,7 +78,7 @@ def owner(kind, name=""):
     if any(k in n for k in ("ocean", "water", "sea", "wave", "foam")): return "ocean"
     if any(k in n for k in ("porsche", "hero", "vehicle", "wheel", "hero_car", "car_", "traffic_")): return "vehicle"
     if any(k in n for k in ("traffic", "agent", "director")): return "director"
-    return {"collision": "director", "stuck": "director", "teleport": "director", "crushed": "runtime", "blown": "runtime", "banding": "runtime", "flicker": "runtime", "pop": "runtime", "jagged": "runtime", "camera": "runtime", "tone": "runtime"}.get(kind, "worldgen")
+    return {"collision": "director", "stuck": "director", "teleport": "director", "crushed": "runtime", "blown": "runtime", "banding": "runtime", "flicker": "runtime", "pop": "runtime", "jagged": "runtime", "stairs": "runtime", "edge shimmer": "runtime", "camera": "runtime", "tone": "runtime"}.get(kind, "worldgen")
 
 
 class Report:
@@ -276,6 +276,63 @@ def jagged(Y, on=None, n=36):
     return (float(np.median(out)), len(out)) if len(out) >= 25 else (0., len(out))
 
 
+# ---- "No pixels, ever": stair steps and shimmer, per kind of thing, at full size
+KINDS = [("wing", r"WingHinge", ""), ("car lamps", r"Porsche|hero_car", r"^lamp"), ("car", r"Porsche|hero_car", ""), ("street lamps", r"f_lamp", ""), ("railings", r"rail|fence|balus", ""), ("railings", "", r"rail"), ("palms and leaves", r"NatureField", ""), ("lane paint", r"ground", r"^paint"), ("signs", r"f_sign|f_street_names|f_signal", ""), ("traffic", r"traffic_", ""), ("buildings", r"houses", "")]
+HARD, SHIMMER = .55, .01      # share of edges that jump within one pixel; one-frame jumps as a share of the local contrast. Both lie between the drawn-with and drawn-without-smoothing cases of the self-test
+
+
+def classes(S):
+    """Number into KINDS for every material entry of the scene (-1: none)."""
+    out = []
+    for m in S.mats:
+        n = S.name(m["inst"]) + " " + str(S.inst[m["inst"]].get("agent", "")); q = m.get("name") or os.path.basename(m.get("path") or "") or os.path.basename(m.get("shader") or "")
+        out.append(next((i for i, (_, a, b) in enumerate(KINDS) if re.search(a, n) and re.search(b, q)), -1))
+    return np.array(out or [-1])
+
+
+def hard(Y, on):
+    """Share of strong brightness edges that jump within a single pixel (1 = no smoothing), and how many were found."""
+    n = k = 0
+    for A, B in ((Y, on), (Y.T, on.T)):
+        d = np.abs(np.diff(A, axis=1)); full = ndi.maximum_filter1d(A, 6, axis=1)[:, 1:] - ndi.minimum_filter1d(A, 6, axis=1)[:, 1:]; e = B[:, 1:] & (d >= ndi.maximum_filter1d(d, 5, axis=1)) & (full > 45); n += int(e.sum()); k += int((d[e] > .88 * full[e]).sum())
+    return k / max(n, 1), n
+
+
+def spike(a, b, c):
+    """What is in one frame only: b lies outside both neighbours, by how many levels."""
+    u, v = b - a, b - c; return np.where(u * v > 0, np.minimum(np.abs(u), np.abs(v)), 0)
+
+
+def soft(Y): return ndi.spline_filter(ndi.gaussian_filter(Y, .8), 3, output=np.float32)
+def at(C, x, y): return ndi.map_coordinates(C, [y, x], order=3, prefilter=False, mode="nearest")
+
+
+def edges(R, sh, S, F, run, most=40000):
+    """Stair steps on the last frame, shimmer over all frames of the slow travel, for each kind of thing on its own."""
+    if len(F) < 3: return
+    sid = sh["id"]; K = classes(S); rg = np.random.default_rng(0); W, H = F[0]["size"]; lum = lambda f: np.asarray(Image.open(f"{run}/{f['file']}").convert("RGB"), np.float32) @ np.array([.2126, .7152, .0722], np.float32); Ys = [lum(f) for f in F[:2]]; Cs = [soft(y) for y in Ys]; sums = {}; heat = {}
+    for i in range(1, len(F) - 1):
+        Ys.append(lum(F[i + 1])); Cs.append(soft(Ys[-1])); f = F[i]; w = W // 2; o, D = cam_rays(f, w); t, k, _ = S.ray(np.broadcast_to(o, D.shape).reshape(-1, 3), D.reshape(-1, 3)); h = D.shape[0]; t = np.where(np.isfinite(t), t, 5e4).reshape(h, w); kind = np.where(k >= 0, K[S.M[k]], -1).reshape(h, w)
+        Y = Ys[1]; con = (ndi.maximum_filter(Y, 5) - ndi.minimum_filter(Y, 5))[::2, ::2][:h, :w]
+        for c in np.unique(kind[kind >= 0]):
+            m = ndi.binary_dilation(kind == c) & (con > 30); m[:4] = m[-4:] = False; m[:, :4] = m[:, -4:] = False; ys, xs = np.nonzero(m)
+            if len(ys) < 150: continue
+            q = rg.permutation(len(ys))[:most]; ys, xs = ys[q], xs[q]; p = o + D[ys, xs] * t[ys, xs][:, None]; b = at(Cs[1], xs * W / w + (W / w - 1) / 2, ys * H / h + (H / h - 1) / 2); n = []
+            for g, C in ((F[i - 1], Cs[0]), (F[i + 1], Cs[2])): uv, _ = project(g, p); n.append(at(C, np.nan_to_num(uv[:, 0], nan=0) - .5, np.nan_to_num(uv[:, 1], nan=0) - .5))
+            e = spike(n[0], b, n[1]); nm = KINDS[c][0]; sums.setdefault(nm, []).append(float(e.mean() / con[ys, xs].mean())); j = int(np.argmax(e))
+            if e[j] > heat.get(nm, (0,))[0]: heat[nm] = (float(e[j]), i, xs[j] * W // w, ys[j] * H // h, p[j])
+        Ys.pop(0); Cs.pop(0)
+    f = F[-1]; Y = lum(f); o, D = cam_rays(f, W); t, k, _ = S.ray(np.broadcast_to(o, D.shape).reshape(-1, 3), D.reshape(-1, 3)); h, w = Y.shape; k = k.reshape(D.shape[:2])[:h]; kind = np.where(k >= 0, K[S.M[k]], -1); q = np.where(k >= 0, S.M[k] * 64 + (np.abs(S.N[k]) * [3, 3, 3]).round().astype(int) @ [16, 4, 1], -1); line = np.zeros((h, w), bool); line[:, 1:] |= q[:, 1:] != q[:, :-1]; line[1:] |= q[1:] != q[:-1]; out = {}
+    for nm in dict.fromkeys(n for n, *_ in KINDS):
+        m = ndi.binary_dilation(np.isin(kind, [i for i, r in enumerate(KINDS) if r[0] == nm]), iterations=2)
+        if m.sum() < 400: continue
+        hd, cn = hard(Y, m); wob, wn = jagged(Y, ndi.binary_dilation(line, iterations=2) & m); sm = float(np.mean(sums[nm])) if nm in sums else None; out[nm] = {"one_pixel_edges": round(hd, 3), "edges": cn, "wobble_px": round(wob, 3) if wn >= 25 else None, "straight_edges": wn, "shimmer": round(sm, 4) if sm is not None else None, "frames": len(sums.get(nm, []))}
+        bad = (cn >= 200 and hd > HARD) or (wn >= 25 and wob > JAG)
+        if bad: ys, xs = np.nonzero(m); y, x = int(np.median(ys)), int(np.median(xs)); r = min(((xs - x) ** 2 + (ys - y) ** 2).argmin(), len(xs) - 1); x, y = int(xs[r]), int(ys[r]); R.add(sid, "stairs", f"stair steps on {nm}: {100 * hd:.0f} % of its edges jump within one pixel" + (f", straight edges wobble by {wob:.2f} px" if wn >= 25 else "") + f" ({w}x{h})", 5 + min(4, 8 * max(0, hd - HARD) + 15 * max(0, (wob if wn >= 25 else 0) - JAG)), box=(x - 160, y - 100, x + 160, y + 100), obj=nm, img=f["file"], value=hd)
+        if sm is not None and sm > SHIMMER: v, i, x, y, p = heat[nm]; R.add(sid, "edge shimmer", f"{nm} shimmer: edges jump for single frames by {100 * sm:.1f} % of their contrast on average (no smoothing at all 2 %, 4 samples 0.5 %), {v:.0f} levels at the worst place, over {len(sums[nm]) + 2} frames of slow travel ({w}x{h})", 4 + min(5, (sm - SHIMMER) * 250), p, (x - 60, y - 60, x + 60, y + 60), nm, F[i]["file"], sm)
+    R.numbers.setdefault(sid, {})["kinds"] = out
+
+
 def picture(R, sh, f, img, S, light):
     """Exposure and banding."""
     sid = sh["id"]; a = np.asarray(Image.open(f"{R.run}/{img}").convert("RGB"), np.float32); Y = a @ np.array([.2126, .7152, .0722], np.float32); h, w = Y.shape
@@ -285,7 +342,7 @@ def picture(R, sh, f, img, S, light):
     j = cnt = 0
     if S is not None and len(S.I):
         o, D = cam_rays(f, w); t, k, _ = S.ray(np.broadcast_to(o, D.shape).reshape(-1, 3), D.reshape(-1, 3)); k = k.reshape(h, w); q = np.where(k >= 0, S.M[k] * 64 + (np.abs(S.N[k]) * [3, 3, 3]).round().astype(int) @ [16, 4, 1], -1); on = np.zeros((h, w), bool); on[:, 1:] |= q[:, 1:] != q[:, :-1]; on[1:] |= q[1:] != q[:-1]; on = ndi.binary_dilation(on, iterations=2)
-        j, cnt = jagged(Y, on); R.numbers[sid] = {"edge_wobble": round(j, 3), "edges": cnt}
+        j, cnt = jagged(Y, on); R.numbers.setdefault(sid, {}).update(edge_wobble=round(j, 3), edges=cnt)
     if j > JAG: R.add(sid, "jagged", f"jagged edges: long straight lines wobble by {j:.2f} px along the model's exactly straight edges (4x multisampling 0.17, no smoothing at all 0.29); {cnt} edges measured", 4 + min(5, 20 * (j - JAG)), img=img, value=float(j))
     # banding: wide steps of constant tone with sharp borders, across a smooth area
     for ax in (0, 1):
@@ -327,7 +384,7 @@ def analyse(run):
         if not len(S.I): R.add(s["id"], "hole", "the scene around this camera is empty: nothing was loaded here", 10, o, img=img); continue
         P, H, I = geometry(R, sh, S, f, img); objects(R, sh, S, f, img)
         if not s.get("no_road"): road(R, sh, S, f, img)
-        warp_checks(R, sh, S, F, "still", run); warp_checks(R, sh, S, sh["frames"].get("drive", []), "drive", run); picture(R, sh, f, img, S, lights[s["id"]]); R.origin = np.zeros(3); simulation(R, sh)
+        warp_checks(R, sh, S, F, "still", run); warp_checks(R, sh, S, sh["frames"].get("drive", []), "drive", run); T = sh["frames"].get("track", []); warp_checks(R, sh, S, T[-13:], "drive", run); edges(R, sh, S, T, run); picture(R, sh, f, img, S, lights[s["id"]]); R.origin = np.zeros(3); simulation(R, sh)
     # stand-ins announced by the runtime are not faults of anybody
     for r in R.rows:
         st = next(((F[0].get("state") or {}).get("standins", []) for x in meta["shots"] if x["id"] == r["shot"] for F in [x["frames"]["still"]]), []); o = r["object"]

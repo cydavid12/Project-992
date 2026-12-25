@@ -37,6 +37,7 @@ def scan(name, tint, sat=1.0, gamma=1.0):
 
 
 tb.p_scan = scan
+tb.SURF["TO_Turf"][1]["tint"] = 1.5
 tb.SETS["turf"] = (lambda: scan("aerial_grass_rock", (.050, .092, .032), 1.0, .95), 7, 7)       # the film tint was mustard under a high sun
 
 

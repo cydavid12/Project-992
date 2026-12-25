@@ -35,14 +35,17 @@ def main():
     slug = sys.argv[1]; only = sys.argv[2:]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
-    street = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in json.load(open(os.path.join(src, "network.json")))["links"] if l["name"] == place.STREET for p in l["xyz"]}, key=lambda p: p[1]))
+    links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
+    def street_of(name):       # points of a street's centre line, x east, y north
+        if name not in _st: _st[name] = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in links if l["name"] == name for p in l["xyz"]}, key=lambda p: p[1]))
+        return _st[name]
     signs = Signs(ROOT); ids = []; specs = dict(place.BUILDINGS)
-    if hasattr(place, "auto"): specs.update(place.auto(B, street, set(specs) | set(getattr(place, "REMOVE", []))))
+    if hasattr(place, "auto"): specs.update(place.auto(B, street_of, set(specs) | set(getattr(place, "REMOVE", []))))
     for pre, spec in specs.items():
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
-        s = Site(B[bid], street, spec, signs); spec["make"](s, spec); tr = []
+        s = Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
         for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
         g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
         json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,

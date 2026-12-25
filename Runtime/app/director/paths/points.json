@@ -1,6 +1,6 @@
 {
  "miami": {
-  "title": "Ocean Drive south from 15th Street, South Pointe, MacArthur Causeway west, Biscayne Boulevard, Brickell and back, Wynwood, Julia Tuttle Causeway east, Collins Avenue south to Ocean Drive",
+  "extra_turns": [[1240960994, 1593266364, 1], [1313145618, 11156195, 1]], "title": "Ocean Drive south from 15th Street, South Pointe, MacArthur Causeway west, Biscayne Boulevard, Brickell and back, Wynwood, Julia Tuttle Causeway east, Collins Avenue south to Ocean Drive",
   "points": [
    [
     25.7858,
@@ -186,6 +186,7 @@
   ]
  },
  "new-york": {
+  "extra_turns": [[420899373, 1022822153, 1], [1329583840, 413212450, 1], [1088325195, 989793293, 1], [321993367, 194923810, 2]],
   "tour": 900,
   "title": "The 73-minute Manhattan loop of Runtime/data/new-york/route_real.json, closed",
   "landmarks": [
@@ -236,6 +237,7 @@
   ]
  },
  "tokyo": {
+  "extra_turns": [[956159235, 199311795, 2]],
   "tour": 700,
   "title": "Shinjuku, Omotesando, Shibuya, Roppongi, Tokyo Tower, Ginza, Akihabara, Ueno, Asakusa and back along Yasukuni-dori",
   "landmarks": [
@@ -277,6 +279,7 @@
   ]
  },
  "dubai": {
+  "extra_turns": [[176079099, 484081095, 2]],
   "title": "Sheikh Zayed Road north-east past Business Bay, round the Burj Khalifa on the Downtown boulevard, the financial centre and the Museum of the Future, then Jumeira Street south-west along the coast to the Burj Al Arab, and back to Sheikh Zayed Road",
   "landmarks": [
    [
@@ -384,5 +387,220 @@
     ""
    ]
   ]
- }
+ },
+ "amalfi": {
+  "tour": 1500,
+  "tunnel": true,
+  "title": "The Amalfi coast road from Vietri sul Mare westwards; the ends join in a tunnel",
+  "landmarks": [
+   [
+    40.634,
+    14.6027,
+    "Amalfi cathedral"
+   ],
+   [
+    40.6281,
+    14.485,
+    "Positano, Santa Maria Assunta"
+   ],
+   [
+    40.6489,
+    14.6117,
+    "Ravello, Villa Rufolo"
+   ]
+  ]
+ },
+ "norway": {
+  "tour": 2500,
+  "tunnel": true,
+  "title": "Lofoten, E10 from Flakstad to Reine; the ends join in a tunnel",
+  "landmarks": [
+   [
+    67.9335,
+    13.0886,
+    "Reine"
+   ],
+   [
+    67.9471,
+    13.1376,
+    "Hamnoy"
+   ],
+   [
+    68.1027,
+    13.2999,
+    "Flakstad church"
+   ]
+  ]
+ },
+ "iceland": {
+  "tour": 3000,
+  "tunnel": true,
+  "title": "Ring Road from Myrdalssandur past Vik to the west; the ends join in a tunnel",
+  "landmarks": [
+   [
+    63.4194,
+    -19.006,
+    "Vik church"
+   ],
+   [
+    63.5321,
+    -19.5114,
+    "Skogafoss"
+   ],
+   [
+    63.6156,
+    -19.9886,
+    "Seljalandsfoss"
+   ]
+  ]
+ },
+ "swiss-alps": {
+  "tour": 1500,
+  "tunnel": true,
+  "title": "Innertkirchen up the Haslital to the Grimsel lakes; the ends join in a tunnel. June to September only above Guttannen",
+  "landmarks": [
+   [
+    46.5721,
+    8.3325,
+    "Grimsel Hospiz"
+   ],
+   [
+    46.656,
+    8.29,
+    "Guttannen"
+   ]
+  ]
+ },
+ "nocturne": {
+  "title": "Along the quays, over the river, round the old town and the cathedral",
+  "points": [
+   [
+    55.948652,
+    -3.207607,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.948653,
+    -3.194802,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.948653,
+    -3.181997,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.952693,
+    -3.173992,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.958082,
+    -3.17399,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.958981,
+    -3.183596,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.958083,
+    -3.196404,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.956286,
+    -3.20761,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.951796,
+    -3.199605,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.952694,
+    -3.188399,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.943713,
+    -3.181998,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.94012,
+    -3.19,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.941916,
+    -3.201202,
+    "",
+    null,
+    ""
+   ]
+  ],
+  "landmarks": []
+ },
+ "elysium": {
+  "title": "The high road round the massif",
+  "points": [
+   [
+    36.429683,
+    25.473955,
+    "",
+    337.0048376685918,
+    ""
+   ],
+   [
+    36.444043,
+    25.42025,
+    "",
+    277.1643615652516,
+    ""
+   ],
+   [
+    36.413041,
+    25.391738,
+    "",
+    168.78779707240454,
+    ""
+   ],
+   [
+    36.393012,
+    25.426539,
+    "",
+    69.7210974145836,
+    ""
+   ]
+  ],
+  "landmarks": []
+ },
+ "swiss-alps.winter": {"tunnel": true, "months": [10, 11, 12, 1, 2, 3, 4, 5], "title": "Winter: the Grimsel pass is shut. Innertkirchen up the Haslital, through the village of Guttannen and down again; the ends join in a tunnel", "points": [[46.70016, 8.23331, "Grimselstrasse", 142, ""], [46.68577, 8.24236, "6", 152, ""], [46.65918, 8.28461, "6", 126, ""], [46.65643, 8.29097, "", 359, ""], [46.65577, 8.29184, "", 267, ""], [46.65922, 8.28457, "6", 306, ""], [46.68577, 8.24236, "6", 332, ""]], "landmarks": [[46.656, 8.29, "Guttannen"]]}
 }

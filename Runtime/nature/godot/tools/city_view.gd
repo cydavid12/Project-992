@@ -1,15 +1,18 @@
 extends SceneTree
-## Real tiles with plants under the app's own sky: godot --path Runtime/app --script res://nature/tools/city_view.gd -- <world dir> <out prefix> <shots.json>
+## Real tiles with plants under the app's own sky: godot --path Runtime/app --script res://nature/tools/city_view.gd -- <world dir> <out prefix> <shots.json> [2560x1440] [msaa|taa]
 ## shots: [{"name", "eye": [x, y, z], "at": [x, y, z], "time", "fov", "weather"}] in Godot axes; y counts from the ground when "ground" is true
 var tiles := {}
 func _init() -> void: _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var dir := a[0]; var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json"))); var shots: Array = JSON.parse_string(FileAccess.get_file_as_string(a[2]))
 	var world := Node3D.new(); root.add_child(world); var rig := SkyRig.new(); root.add_child(rig); rig.place(info.slug); var cam := Camera3D.new(); root.add_child(cam); cam.current = true; cam.near = .15; cam.far = 14000.; rig.quality("high", true); if false: Presets.apply("high", root, rig, Streamer.new(), "taa")
-	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.; root.use_taa = true; root.msaa_3d = Viewport.MSAA_DISABLED; rig.env.sdfgi_enabled = false; rig.env.volumetric_fog_enabled = false; Engine.max_fps = 0
+	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.; root.use_taa = false; root.msaa_3d = Viewport.MSAA_4X if "msaa" in a else Viewport.MSAA_DISABLED; if "taa" in a: root.use_taa = true
+	elif not "msaa" in a: root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2          # as the app draws
+	if a.size() > 3 and "x" in a[3]: root.size = Vector2i(int(a[3].get_slice("x", 0)), int(a[3].get_slice("x", 1)))
+	root.anisotropic_filtering_level = Viewport.ANISOTROPY_16X; rig.env.sdfgi_enabled = false; rig.env.volumetric_fog_enabled = false; Engine.max_fps = 0
 	var sea := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(24000, 24000); sea.mesh = pm; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(.03, .10, .11); sm.roughness = .12; sea.material_override = sm; root.add_child(sea)
 	var nat = load("res://nature/nature_world.gd").new(); root.add_child(nat); if not nat.setup(dir.path_join("nature")): print("no nature data in ", dir)
-	RenderingServer.global_shader_parameter_set("p992_wind", Vector2(-4., .8)); RenderingServer.global_shader_parameter_set("p992_time", 11.); nat.set_quality(1.)
+	RenderingServer.global_shader_parameter_set("p992_wind", Vector2(-4., .8)); RenderingServer.global_shader_parameter_set("p992_time", 11.); nat.set_quality(1.8)
 	for s: Dictionary in shots:
 		var eye := Vector3(s.eye[0], s.eye[1], s.eye[2]); var ts: float = info.tile_size
 		for k: Dictionary in info.tiles:
