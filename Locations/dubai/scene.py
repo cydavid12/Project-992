@@ -10,7 +10,7 @@ SCENE = {"api": 1, "weather": ["clear"], "light": ["golden"], "events": "render_
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 AHEAD, BEHIND = 1150., 60.
-EV_OUT, EV_IN, LAMPS = .8, 1.35, .75        # exposure in the open and under a roof; strength of the tunnel lamps at that exposure
+EV_OUT, EV_IN, LAMPS = 1.05, 1.5, .75        # exposure in the open and under a roof; strength of the tunnel lamps at that exposure
 # same-direction traffic. Lane offset, swing (m), then (gap to the car at frame 0, kind). A lane moves as one: gap + swing * (1 - cos).
 # At frame 0 the next 180 m are empty, because the departure clip drives that stretch into a single-lane bore.
 LANES = [(-7.30, 66., [(-128, "suv"), (-84, "sedan"), (-26, "suv"), (205, "sedan"), (262, "suv"), (330, "taxi_cream"), (420, "suv"), (540, "sedan"), (660, "suv")]),
@@ -102,6 +102,18 @@ def _chase_only():
             o.hide_render = True
 
 
+def _calm_near_haze():
+    """The haze takes its colour from the sky behind a surface. Beside the low sun that is so bright that 150 m of air painted dark glass solid orange.
+    Close by it now takes a third of it, greyer; from 900 m on, where the golden skyline is, nothing changes."""
+    import bpy
+    t = bpy.data.node_groups["P992_Sky_Haze"]; em = next(n for n in t.nodes if n.type == "EMISSION"); src = em.inputs[0].links[0].from_socket; new = t.nodes.new
+    cam = new("ShaderNodeCameraData"); k = new("ShaderNodeMapRange"); k.interpolation_type = "SMOOTHSTEP"; t.links.new(cam.outputs["View Distance"], k.inputs[0])
+    for i, v in zip(k.inputs[1:5], (120., 900., 0., 1.)):
+        i.default_value = v
+    h = new("ShaderNodeHueSaturation"); h.inputs["Saturation"].default_value, h.inputs["Value"].default_value = .45, .34; t.links.new(src, h.inputs["Color"])
+    m = new("ShaderNodeMix"); m.data_type = "RGBA"; t.links.new(k.outputs[0], m.inputs[0]); t.links.new(h.outputs[0], m.inputs[6]); t.links.new(src, m.inputs[7]); t.links.new(m.outputs[2], em.inputs[0])
+
+
 @contextlib.contextmanager
 def _phase_of(rb, loop, start):
     """Anchor the asphalt and wear textures of a joining segment to the lap's own, so that stone, cracks and paint continue across the join."""
@@ -170,7 +182,7 @@ def build(clip, track_dir, quality, events=()):
     objs += P.portal(col["Set"], M, L.MOUTH, -1) + P.portal(col["Set"], M, L.EXIT, 1)
     lap = strip(); rib = P.ribbon(col["Set"], M, S["ego"]) + P.wear(col["Set"], M, S["ego"])
     for o in objs + lap + rib:
-        _copies([o], o.users_collection[0], (1, 2, 3) if clip == "arrival" else (-1, 1, 2, 3), L.STEP)
+        _copies([o], o.users_collection[0], (1, 2) if clip == "arrival" else (-1, 1, 2, 3), L.STEP)
     if clip == "arrival":                                           # lap 0 in two parts: straight out of the bore, then the usual road from frame 720 on
         for o in lap + rib:
             bpy.data.objects.remove(o)
@@ -191,17 +203,21 @@ def build(clip, track_dir, quality, events=()):
     st = skies.sky_state("dubai", L.WHEN, L.WEATHER, seed=3, north_deg=L.NORTH); st["fog"]["density_per_m"] *= .5      # high haze: thin at street level, thick towards the skyline
     sky = sky_blender.apply(sc, st, camera=cam, width=4096)
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
-    B.set_env(hour=h, grime=.55, gain=.6, pixel=36 / cam.data.lens / 2560); _late_lights(); shops.set_env(gain=.6)
+    B.set_env(hour=min(h, 16.93), grime=.8, gain=.3, pixel=36 / cam.data.lens / 2560); _late_lights(); shops.set_env(gain=.4)
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .8
     d = cam.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 6.2, 5.6
     c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 24
     c.volume_bounces = 2; c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
+    _calm_near_haze()
     s = Scene(name, track_dir, S, far, col, M, quality, traffic, L, cam)
     sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and not m.name.startswith(("P992_", "W992_Lining", "W992_Lamp"))])
     s.sky, s.kits, s.dust, s.extra, s.shops = sky, (fkit,), dust, [], shops
     if events:
         import dubai_events as ev; s.extra = ev.add(s, tuple(events), quality)
-    gc.collect()
+    bpy.data.orphans_purge(do_recursive=True); gc.collect()       # meshes of the stretches that a joining clip replaced
+    if clip == name:
+        import ambient_places
+        ambient_places.dress(s, "dubai", clip, track_dir, off=("skids", "seams", "covers", "oil"))      # place.wear() already lays these
     return s
 
 
@@ -320,8 +336,8 @@ class Scene:
                 for kp in cu.keyframe_points:
                     kp.interpolation = "LINEAR"
         ex, ey = (float(np.interp(f, self.mf, a)) for a in (self.mx, self.my))
-        for o, (x, y) in self.blocks:                               # dark at a kilometre, evening by the time we pass
-            r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -.9 + 2.7 * r; o.update_tag()
+        for o, (x, y) in self.blocks:                               # a few more offices light up as each block draws near. Never past 17:00: the sun is still up, and the shader brightens every lamp there in one step
+            r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -.75 + .6 * r; o.update_tag()
         self.shops.pose(t % L.FRAMES + 1)
         if self.crowd:
             self.crowd.pose(t % L.FRAMES + 1)
@@ -330,7 +346,7 @@ class Scene:
         sc.view_settings.exposure = EV_OUT + (EV_IN - EV_OUT) * w
         st = self.dust.at(f)[0]                                 # the table's dust hides the silver; it thickens to the table's value in the dark, where New York takes over
         k = L.smooth((f - 250) / 90) if self.clip == "departure" else 0.
-        self.dust.set(f, state=st.with_(dust=st.dust * (.58 + .42 * float(k))))
+        self.dust.set(f, state=st.with_(dust=st.dust * (.28 + .72 * float(k))))
         for e in self.extra:
             e.pose(f)
         self.phase.default_value = (t % L.FRAMES) / L.FRAMES

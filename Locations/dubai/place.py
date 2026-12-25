@@ -338,7 +338,7 @@ def towers(col, name="dxb"):
     """Two rows on each side. The left side is lower and set back, so the tallest tower stays in view ahead."""
     kit = B.Kit(name, seed=2917, route=[tuple(p) for p in L.at(np.arange(-60, L.LAP + 60, 30.), 4.)]); rng = random.Random(77)
     forms = ["slab", "taper", "setback", "twist", "round", "chamfer", "lens", "soft"]
-    TINT = [(.30, .42, .46), (.22, .34, .42), (.40, .42, .40), (.34, .29, .22), (.18, .22, .26), (.48, .53, .55), (.42, .34, .22)]
+    TINT = [(.30, .42, .46), (.22, .34, .42), (.40, .42, .40), (.29, .32, .33), (.18, .22, .26), (.48, .53, .55), (.33, .37, .37)]
     last, at_q = [None], []
 
     def put(q, u, w, h, side):
@@ -417,9 +417,9 @@ def plants(col, name="Palms", wind_loop=60.):
     lib = veg.Library(quality="draft", season="winter", dust=.55, wind=veg.Wind(speed=2.5, heading=-.4, loop=wind_loop), seed=5, collection=col)
     q = np.arange(0, L.LAP + 1, 10.); keep = np.arange(L.START - 60, L.START + L.LAP + 1, 30.); cam = L.at(keep, L.EGO_U) + [0, 0, 1.4]; P = None; beds = []
     line = L.at(q, 0., 0.); H = lambda x, y: np.zeros_like(np.asarray(x, float))
-    for sp, step, off, side, sc, jit in (("palm_date", 12., 16., "right", (.8, 1.05), .4), ("palm_date", 15., 30.8, "right", (.7, .95), .4), ("palm_date", 15., 40.5, "left", (.75, 1.), .5),
+    for sp, step, off, side, sc, jit in (("palm_date", 12., 16., "right", (.70, 1.10), 1.1), ("palm_date", 15., 30.8, "right", (.58, .98), .7), ("palm_date", 15., 40.5, "left", (.62, 1.04), 1.1), ("scrub_salt", 3.6, 14.6, "right", (.45, .95), 1.6),
                                          ("bougainvillea", 6., 17.6, "right", (.55, .85), .8), ("scrub_salt", 7., 42.5, "left", (.6, 1.), 1.5), ("bougainvillea", 11., 55.5, "left", (.6, .9), 1.5)):
-        r = veg.scatter_row(line, sp, spacing=step, offset=off, side=side, jitter=jit, gap=.08, scale=sc, height_fn=H, seed=len(sp) + int(off))
+        r = veg.scatter_row(line, sp, spacing=step, offset=off, side=side, jitter=jit, gap=.13, scale=sc, height_fn=H, seed=len(sp) + int(off))
         s = r.pos[:, 1] + L.START if not L.VARIANT[0] else r.pos[:, 1] - L.at(0., 0.)[1]; r = r.filter((s >= PART[0]) & (s < PART[1]) & (np.abs(s - 345) > 13) & (np.abs(s - 935) > (8 if side == "right" else 62)))      # near enough to the station for these gaps
         P = r if P is None else P + r
         if off in (30.8, 40.5):

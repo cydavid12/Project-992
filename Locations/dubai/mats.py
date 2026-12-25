@@ -119,6 +119,14 @@ def flat(name, col, rough=.5, metal=0., emit=None, power=0., alpha=None):
     return g.done(col, rough, metal, emit=emit, power=power, alpha=alpha)
 
 
+def lit_bays(name="Warm"):
+    """Station glazing with a hall behind it: bays of unequal light, bright ceiling, dark lower half with counters and people as broken shapes, mullions."""
+    g = N(name); x, y, z = g.sep()[:3]; bay = g.math("FLOOR", g.math("DIVIDE", y, 2.4)); cell = g.n("ShaderNodeTexWhiteNoise", noise_dimensions="1D"); g.put(cell.inputs["W"], bay); r = cell.outputs["Value"]
+    h = g.math("FRACT", g.math("DIVIDE", g.math("SUBTRACT", z, 11.6), 3.1)); top = g.ramp(h, .15, .95, .10, 1.); shapes = g.ramp(g.noise(1.5, 3, .5, (1, 1, .55)), .44, .60, .25, 1.)
+    k = g.math("MULTIPLY", g.math("MULTIPLY", top, shapes), g.ramp(r, 0., 1., .25, 1.)); m = g.math("SUBTRACT", 1., g.math("MAXIMUM", g.line(y, 1.2, .07), g.line(z, 1.05, .06)))
+    return g.done((.05, .055, .055), .08, emit=(1., .72, .44), power=g.math("MULTIPLY", g.math("MULTIPLY", k, m), .75))
+
+
 def shell(name):
     """Overlapping brushed metal shingles of the station roof, in the roof's own UV (metres)."""
     g = N(name); uv = g.n("ShaderNodeTexCoord").outputs["UV"]
@@ -173,7 +181,7 @@ def build():
              Sand=ground("Sand", (.36, .275, .18), (.45, .35, .24)), Gravel=ground("Gravel", (.27, .215, .15), (.36, .29, .20), scale=.3),
              Paving=ground("Paving", (.36, .32, .26), (.42, .38, .31), tile=.6, rough=.62), Service=ground("Service", (.055, .050, .044), (.075, .068, .058), scale=.2, rough=.6),
              Kerb=concrete("Kerb", (.42, .39, .33), .9), Steel=metal("Steel", (.52, .53, .54), .38), Alu=metal("Alu", (.60, .60, .60), .28, .12, True), Dark=metal("Dark", (.06, .06, .065), .45, .15),
-             Shell=shell("Shell"), Glass=flat("Glass", (.07, .10, .11), .04, .0), Lamp=flat("Lamp", (.8, .8, .8), .4, emit=(1., .80, .56), power=9.), Warm=flat("Warm", (.7, .6, .45), .6, emit=(1., .66, .34), power=1.6),
+             Shell=shell("Shell"), Glass=flat("Glass", (.07, .10, .11), .04, .0), Lamp=flat("Lamp", (.8, .8, .8), .4, emit=(1., .80, .56), power=9.), Warm=lit_bays(),
              Line=flat("Line", (.7, .6, .45), .6, emit=(1., .70, .38), power=3.5), Red=flat("Red", (.3, .01, .01), .4, emit=(1., .03, .015), power=14.),
              SignGreen=flat("SignGreen", (.004, .105, .045), .38), SignBlue=flat("SignBlue", (.008, .06, .24), .38), SignWhite=flat("SignWhite", (.68, .68, .66), .4, emit=(1, 1, 1), power=.10), Ribbon=ribbons(), Stone=concrete("Stone", (.58, .52, .42), 1.2, .25), Go=flat("Go", (.02, .3, .08), .4, emit=(.05, 1., .28), power=7.), Black=flat("Black", (.012, .012, .013), .45),
              Yellow=flat("Yellow", (.60, .36, .02), .5), Frost=flat("Frost", (.55, .60, .60), .35, emit=(1., .93, .82), power=.8))
