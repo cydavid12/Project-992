@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "location": "norway",
+ "note": "Descriptions. Frames and picture areas for the pipeline: render_events.json; code: rare.py.",
+ "rare": [
+  {
+   "id": "two-whales",
+   "what": "two whales surface and blow in the fjord"
+  },
+  {
+   "id": "orca-pod",
+   "what": "orca pod passes close to the shore"
+  },
+  {
+   "id": "fireball",
+   "what": "meteor fireball reflected in the fjord"
+  }
+ ]
+}

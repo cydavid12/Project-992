@@ -7,27 +7,42 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 for _p in (HERE, *(os.path.join(ROOT, d) for d in ("World", "Motion", "Vehicle", "Effects"))):
     if _p not in sys.path: sys.path.append(_p)
 
-SCENE = {"api": 1, "weather": ["clear"], "light": ["day"], "interpolate": True,
+SCENE = {"api": 1, "weather": ["clear"], "light": ["day"], "interpolate": True, "events": "render_events.json",
          "movers_note": "cable cabins, one car and one coach; the world itself stands still"}
 OFFSET = {"loop": 0, "departure": 0, "arrival": 360}      # loop frame shown at clip frame 0
 LENGTH = {"loop": 1800, "departure": 360, "arrival": 360}
 DAY = .75                                                  # stops above the sky library's snow exposure
+TUNNEL = .3                                                # exposure the themed tunnel lamps were set for
+CW_LAYERS = None                                           # previews may switch car-weather layers off to measure their cost
 _S = {}
 
 
 def prepare(track_dir):
     import place as P, track
     os.makedirs(track_dir, exist_ok=True); clips, meta = track.build(P.spec(P.surface()), HERE); track.export(clips, meta, track_dir)
+    json.dump(P.spec(P.surface()), open(os.path.join(track_dir, "spec.json"), "w"))
 
 
-def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic", "lake", "car")):
-    import place as P, dress as D, leads, looks, road_build, water as W, vegetation as veg, sky, sky_blender, terrain_mat
+def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic", "lake", "car"), events=()):
+    import place as P, dress as D, leads, looks, road_build, tunnel_build, water as W, vegetation as veg, sky, sky_blender, terrain_mat
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; off, n = OFFSET[clip], LENGTH[clip]; D._yaw.clear(); _S.clear()
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"
     surf = P.surface(); L = surf.length; col = bpy.data.collections.new("P992_Alps"); sc.collection.children.link(col)
     d = np.load(os.path.join(track_dir, clip + ".npz")); cam_path = np.stack([d["cam_x"], d["cam_y"], d["cam_z"]], 1)[::20]
     lead = info = None
     if clip != "loop": lead, info = leads.lead(surf, track_dir, clip)
+    # --- car and camera first: the car-weather library measures the body, which must stand in the open
+    if "car" in parts:
+        import common
+        _, _, err = common.build_car(quality); assert not err, err
+        import apply, car_weather, car_weather_drive
+        fr = d["frame"]; k = np.argsort(fr)                                # CarWeather before Motion: it fails on a body that stands turned (arrival)
+        on = (lead or surf).project(d["x"][k], d["y"][k])[0]; m0 = info["mouth"][0 if clip == "departure" else 1] if lead else P.MOUTH
+        hit = np.flatnonzero((np.diff(np.sign(on - m0)) != 0) & (fr[k][1:] >= 0)); mouth_f = int(fr[k][hit[0]]) if len(hit) else 180
+        _S["cw"] = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "swiss-alps", mouth=mouth_f, quality=quality, **({"layers": CW_LAYERS} if CW_LAYERS else {}))
+        cam = apply.apply(track_dir, clip, frame0=1, running=.35)["camera"]
+    else:
+        cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(55)
     # --- land
     import terrain as T
     g = P.land(surf, quality, extra=lead); hs = D.hamlet_sites(g)
@@ -38,15 +53,12 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
     # --- road
     rm = road_build.rm; plain = rm.chunks; edges = leads.chunk_edges(surf, [info["cut"]] if lead else [])
     rm.chunks = lambda sf, *a, **k: edges if sf is surf else plain(sf, *a, **k)
-    try: obs = road_build.build_road(surf, quality, (0, L), collection=col)
+    try: obs = tunnel_build.build_link(surf, collection=col, quality=quality, s_range=(0, L))
     finally: rm.chunks = plain
     if clip == "departure": _drop(obs, surf, info["cut"] - .5, P.EXIT + 30)
     if clip == "arrival": _drop(obs, surf, P.MOUTH + 12, info["cut"] - .5)
     if lead:
-        road_build.build_road(lead, quality, None, collection=col)
-        e = lead.frame(lead.length if clip == "departure" else 0.0); t = np.asarray(e["tangent"]) * (1 if clip == "departure" else -1); r = np.asarray(e["right"]); c = np.asarray(e["pos"]) + .3 * t
-        me = bpy.data.meshes.new("P992_AlpsVoid"); me.from_pydata([(c + r * a + np.array([0, 0, h])).tolist() for a, h in ((-13, -3), (13, -3), (13, 13), (-13, 13))], [], [(0, 1, 2, 3)])
-        me.materials.append(D._mat("P992_AlpsVoid", (0, 0, 0), 1.0, Specular_IOR_Level=0.0)); col.objects.link(bpy.data.objects.new("P992_AlpsVoid", me))
+        tunnel_build.build_link(lead, collection=col, quality=quality)
     road_build.set_state(wet=.25, snow=.30)
     snow = D.snow_material()
     if "banks" in parts:
@@ -56,41 +68,38 @@ def build(clip, track_dir, quality, parts=("banks", "forest", "cable", "traffic"
     # --- life
     movers = []
     wind = veg.Wind(speed=3.0, heading=1.9, t0=off / 30, loop=60)
-    if "forest" in parts: D.forest(surf, g, quality, wind, cam_path, col, keep=[(x, y, 13) for x, y, _ in hs] + ([(*lead.point(s, 0)[:2], 12) for s in np.arange(0, lead.length, 8)] if lead else []))
+    if "forest" in parts: D.forest(surf, g, quality, wind, cam_path, col, keep=[(x, y, 13) for x, y, _ in hs] + ([(*lead.point(s, 0)[:2], 12) for s in np.arange(0, lead.length - 30, 8)] if lead else []))
     if "hamlet" in parts and hs: D.hamlet(g, col, hs)
     if "cable" in parts: movers += D.cable_car(g, col, n, off / 30)
     if "traffic" in parts: movers += D.traffic(surf, col, n, off / 30, hide=[(info["cut"] if clip == "departure" else 60, P.EXIT + 30 if clip == "departure" else info["cut"] + 10)] if lead else None)
-    # --- car, camera, sky
-    if "car" in parts:
-        import common
-        _, _, err = common.build_car(quality); assert not err, err
-        bpy.context.view_layer.update(); D.car_snow(bpy.data.objects["P992_Body"])
-        import apply
-        cam = apply.apply(track_dir, clip, frame0=1, running=.35)["camera"]
-    else:
-        cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(55)
     mouths = [(surf, surf.seg.tunnels[0], P.MOUTH, -1), (surf, surf.seg.tunnels[0], P.EXIT, 1)]
     if clip == "departure": mouths = [(lead, lead.seg.tunnels[0], info["mouth"][0], -1)]
     if clip == "arrival": mouths = [mouths[0], (lead, lead.seg.tunnels[0], info["mouth"][1], 1)]
     for i, (sf, t, s, dr) in enumerate(mouths): D.portal_surround(sf, t, s, dr, col, snow, f"P992_AlpsPortal{i}")
     looks.apply([tuple(float(v) for v in sf.point(float(s), 0.0)) for sf, t, s, dr in mouths])
     st = sky.sky_state("swiss-alps", P.WHEN, P.WEATHER, seed=P.SEED, north_deg=0.0); st["fog"]["density_per_m"] *= 2.2     # thin valley haze for depth
-    sky_blender.apply(sc, st, frames=1800, frame0=1 - off, width=8192 if quality == "final" else 4096, camera=cam); sky_blender.apply_haze([m for m in bpy.data.materials if not _car_material(m)])
-    sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 8, 3, 3, 6, 12
+    sky_blender.apply(sc, st, frames=1800, frame0=1 - off, width=4096, camera=cam); sky_blender.apply_haze([m for m in bpy.data.materials if not _car_material(m)])
+    sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 6, 2, 3, 4, 32 if events else 16
+    sc.cycles.volume_step_rate, sc.cycles.volume_max_steps = 2.5, 96      # coarser marching through the thin powder: no visible change
+    sc.render.use_simplify = True; sc.cycles.texture_limit_render = "2048"
+    sc.cycles.volume_bounces = 2                                          # car_weather: powder would render as dark smoke otherwise
+    if events:
+        import alps_events; movers += alps_events.add(events, col, off)
     sc.cycles.sample_clamp_indirect = 6; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
-    s_ego = d["s"][np.argsort(d["frame"])]; f_ego = np.sort(d["frame"]); mouth = json.load(open(os.path.join(track_dir, "track.json")))["mouth_from_join"]
+    fr = d["frame"]; k = np.argsort(fr); f_ego = fr[k]; on = (lead or surf).project(d["x"][k], d["y"][k])[0]
+    if clip == "loop": dark = P.smooth(P.MOUTH - 12, P.MOUTH + 40, on) * P.smooth(P.EXIT + 25, P.EXIT - 30, on)
+    elif clip == "departure": dark = P.smooth(info["mouth"][0] - 12, info["mouth"][0] + 40, on) * (d["y"][k] > 40)
+    else: dark = P.smooth(info["mouth"][1] + 25, info["mouth"][1] - 30, on) * (f_ego < 330)
 
     def exposure(f):
-        """The camera opens up in the tunnel. Both leads reach the shared dark middle at the plain daylight setting."""
-        s = float(np.interp(f, f_ego, s_ego)) - float(np.interp(0, f_ego, s_ego)) - 5
-        if clip == "loop": return 1.7 * float(P.smooth(P.MOUTH - 12, P.MOUTH + 45, s) * P.smooth(P.EXIT + 22, P.EXIT - 28, s))
-        if clip == "departure": return 1.7 * float(P.smooth(P.MOUTH - 12, P.MOUTH + 45, s) * P.smooth(360, 290, f))
-        back = mouth["arrival"] - (float(np.interp(360, f_ego, s_ego)) - float(np.interp(f, f_ego, s_ego)) + 5); return 1.7 * float(P.smooth(0, 70, f) * P.smooth(22, -28, back))
+        """Eyes adapting: the day setting outside, the tunnel library's own setting (0.3) under the roof, eased over some 50 m."""
+        return DAY + (TUNNEL - DAY) * float(np.interp(f, f_ego, dark))
 
     def frame(f):
         sc.frame_set(int(f) + 1)
         if "lake" in _S: _S["lake"][0].update(_S["lake"][1], ((off + f) / 30) % 60)
-        sc.view_settings.exposure = DAY + exposure(f)
+        if "cw" in _S: _S["cw"].set(int(f))
+        sc.view_settings.exposure = exposure(f)
 
     class Scene:                                                          # the pipeline asks for attributes on the returned object
         pass

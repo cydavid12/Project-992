@@ -6,8 +6,29 @@ State: tested on Linux with a plain test scene at tiny size, one patch and one b
 2. If the Mac has no command line tools: `xcode-select --install`.
 3. In the project folder, the one command: `Tools/setup-mac.sh`
 
-It checks the Mac, downloads two helper packages, builds and installs the wallpaper app, fetches the free assets (the plant scans alone are about 1.9 GB, of which 257 MB stay), renders three real frames at 2560x1664, prints an estimate and asks
-once: everything, base only, or not now. Then it renders and installs. It needs 50 GB of free space.
+It checks the Mac, downloads two helper packages, builds and installs the wallpaper app, reads the size of your main display, builds the screen saver, fetches the free assets (the plant scans alone are about 1.9 GB, of which 257 MB stay), renders three real frames at your display's size, prints an estimate and asks
+once: everything, base only, or not now. Then it renders and installs. It needs 50 GB of free space, more for a 4K display; it says how much. The screen saver is optional: if it cannot be built, everything
+else goes on. `--no-saver` leaves it out.
+
+## Picture size: why nothing looks pixelated
+The films are made with exactly as many pixels as your **main display** has (the one with the menu bar, built-in or external). The script prints which display
+it chose. The app then shows one film pixel on one display pixel.
+
+- **Another size**: `Tools/setup-mac.sh --size 3840x2160`, or `Tools/render_mac.sh size --size 3840x2160`. `--size auto` goes back to the display.
+- **What 4K would change**: 3840x2160 has 1.95 times the pixels of a 13-inch MacBook Air (2560x1664). Rendering takes about twice as long, the finished films
+  about twice the space (2.5 GB instead of 1.3 GB per place), and more memory is needed. On the Air's own screen you would see no gain. It is worth it only if
+  a 4K display is the one you look at.
+- **Displays above 4K** (5K, 6K): the films are made at 4K size and enlarged smoothly, 1.33 times on a 5K display. That is a little softer than the display
+  could be, without visible squares. The script says so. This limit keeps the rendering possible.
+- **Two displays**: one set of films serves both. The one it was not made for shows it enlarged or reduced.
+- **macOS scaling**: many MacBooks are set to draw more pixels than the display has and shrink the result. The script tells you, and names the setting for exact pixels.
+- **Changing the size later**: a place is rendered in one size only. After a change each finished or half-finished place stops with a message until you add
+  `--fresh`, which renders it again from the start.
+
+## Compression
+The films use 120 megabits a second at 2560x1664, in proportion for other sizes (4K: 233). After each film ten pictures are compared with what was rendered.
+If blocks, steps in the sky or smeared rain are found, the film is made again with half as many bits more, twice at most; if that is not enough you get a WARNING
+line. The rate was chosen with the Linux encoder on stills of five places with artificial motion, rain and snow (`Tools/pack_quality.py`; there 60 failed the limits in rain and in snow, 120 passed everywhere). **Apple's own encoder has not been measured**; the check after each film is there for that reason.
 
 **Helper packages.** Pillow and SciPy prepare signs, textures and plants; Blender does not include them. They come from pypi.org in fixed versions, are refused if a checksum differs from
 `Tools/pack_requirements.txt`, and go into `cache/python` in the project folder only. Nothing is added to macOS or Blender. To remove them, delete that folder.
@@ -32,6 +53,8 @@ once: everything, base only, or not now. Then it renders and installs. It needs 
 | Message | What to do |
 |---|---|
 | only ... are free | Make room, run the same command again. |
+| rendered at ..., but the size is now ... | `--fresh` renders that place again in the new size, or set the old size back with the command shown. |
+| WARNING ... still so at the highest rate | Look at that film closely: rain, night sky, smooth walls. It is installed all the same. |
 | changed since its frames were rendered | `--fresh` renders that place again; `--keep-frames` goes on with the old frames. |
 | helper packages could not be installed | Check the internet connection, run the same command again. |
 | event left out / FAILED event | The line says why; the place works without it. |
@@ -43,4 +66,5 @@ tunnel cuts in the running wallpaper. If interpolation shows in a place, set `"i
 
 ## Never run so far (Mac only)
 Metal rendering and its speed and memory; the Metal denoiser; `Tools/pack_encode_mac.swift` (VideoToolbox; syntax-checked, never compiled); caffeinate; memory-pressure
-stop; battery warning; its new `decode` mode, which every event check needs; `Tools/setup-mac.sh` after its first check, including the Apple-chip packages; Blender's Python started directly from the app; p992-import built on macOS.
+stop; battery warning; its `decode` mode, which every event check and the check of each film needs; its `displays` mode, which reads the display size;
+the making of the Shortcuts actions with Xcode; the screen saver build; `Tools/setup-mac.sh` after its first check, including the Apple-chip packages; Blender's Python started directly from the app; p992-import built on macOS.

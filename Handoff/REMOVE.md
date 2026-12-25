@@ -23,6 +23,7 @@ or, from anywhere:
 
 ```
 rm -rf ~/Applications/"Project 992.app"
+rm -rf ~/Library/"Screen Savers"/"Project 992.saver"
 ```
 
 ## 3. Remove the films and settings
@@ -58,7 +59,7 @@ Building the app can also leave files in `~/Library/Caches/org.swift.swiftpm` an
 ## 7. Check that nothing is left
 
 ```
-ls -d ~/Applications/"Project 992.app" ~/Library/"Application Support"/Project992 ~/Library/Caches/local.project992.wallpaper ~/Library/HTTPStorages/local.project992.wallpaper ~/Library/"Saved Application State"/local.project992.wallpaper.savedState ~/Library/Preferences/local.project992.wallpaper.plist 2>/dev/null
+ls -d ~/Applications/"Project 992.app" ~/Library/"Screen Savers"/"Project 992.saver" ~/Library/"Application Support"/Project992 ~/Library/Caches/local.project992.wallpaper ~/Library/HTTPStorages/local.project992.wallpaper ~/Library/"Saved Application State"/local.project992.wallpaper.savedState ~/Library/Preferences/local.project992.wallpaper.plist 2>/dev/null
 ```
 
 It should print nothing. Every line it prints is a folder or file that is still there.

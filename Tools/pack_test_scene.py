@@ -109,5 +109,10 @@ class Scene:
             ob.location, ob.rotation_euler = (x - side * math.cos(a), y - side * math.sin(a), z + 1.5), (0, 0, a)
             ob.hide_render = not (on or 5 <= n < self.show["f1"] - self.show["f0"] - 5)
 
+    def sun(self, f):
+        """High on the left ahead of the camera at the start; the road turns it out of the picture and back."""
+        a = float(self.loop["cam_yaw"][0]) + .3
+        return -math.sin(a), math.cos(a), .12
+
     def movers(self):
         return [self.lead] + ([self.show["ob"]] if self.show else [])

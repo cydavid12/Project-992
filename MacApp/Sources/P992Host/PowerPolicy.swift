@@ -45,6 +45,8 @@ public struct RenderPlan: Sendable, Equatable {
     public var calmDriving: Bool
     /// Occasional events of any kind.
     public var secondaryEvents: Bool
+    /// Battery, heat or Lower power: no second film, no pointer parallax.
+    public var isSaving = false
 }
 
 /// Protects battery and responsiveness first, then trims live extras. Clarity is the last thing to go,
@@ -84,7 +86,8 @@ public struct PowerPolicy: Sendable {
             preloadSuccessor: !c.memoryPressure,
             decode: !(c.allDesktopsHidden || c.displaysAsleep || (u.pauseOnBattery && (onBattery || c.systemLowPower))),
             calmDriving: saving || hot || u.quietMode || c.reduceMotion,
-            secondaryEvents: u.occasionalEvents && !(low || hot || lowPowerMode || u.quietMode || c.reduceMotion || c.memoryPressure))
+            secondaryEvents: u.occasionalEvents && !(low || hot || lowPowerMode || u.quietMode || c.reduceMotion || c.memoryPressure),
+            isSaving: saving || hot)
     }
 }
 

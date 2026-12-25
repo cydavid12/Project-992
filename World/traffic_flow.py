@@ -29,11 +29,30 @@ MIXES = {
     "nocturne": dict(side="right", dirt=.10, kinds=dict(taxi_white=.20, sedan=.34, suv=.18, compact=.10, van=.08, city_bus=.05, box_truck=.05), paints=dict(COMMON, black=.34, graphite=.2, white=.10)),
 }
 MIXES["new-york"], MIXES["swiss-alps"] = MIXES["newyork"], MIXES["alps"]
-FIXED = {"taxi_yellow": "taxi_yellow", "taxi_cream": "cream", "snowplough": "orange"}
+FIXED = {"taxi_yellow": "taxi_yellow", "taxi_cream": "cream", "snowplough": "orange", "taxi_suv": "taxi_yellow"}
 LENGTH = dict(sedan=4.72, compact=4.08, estate=4.74, suv=4.64, kei=3.4, van=5.95, exotic_mid=4.55, exotic_gt=4.7, taxi_yellow=4.72, taxi_white=4.74, taxi_cream=4.72,
-              taxi_black=4.4, box_truck=7.5, city_bus=12., coach=12., snowplough=8.4)
-FRONT = dict(city_bus=8.7, coach=8.8, box_truck=5.6, snowplough=7.1, van=4.8, kei=3.1)     # rear axle to nose
-HEAVY = ("city_bus", "coach", "box_truck", "snowplough")
+              taxi_black=4.4, box_truck=7.5, city_bus=12., coach=12., snowplough=8.4, hatch=4.08, suv_large=4.72, kei_van=3.4, delivery_van=5.95, taxi_suv=4.64, ski_bus=12.5, three_wheeler=2.75, scooter=1.95, scooter_box=1.95, motorcycle=2.15)
+FRONT = dict(city_bus=8.7, coach=8.8, box_truck=5.6, snowplough=7.1, van=4.8, kei=3.1, kei_van=3.1, delivery_van=4.8, ski_bus=8.8, three_wheeler=2.1, scooter=1.55, scooter_box=1.55, motorcycle=1.8)     # rear axle to nose
+HEAVY = ("city_bus", "coach", "box_truck", "snowplough", "ski_bus")
+
+
+# Regional variants drawn after the main choice, from the vehicle's own seed, so older plans keep their timing: kind -> ((variant, share), ...)
+VARIANTS = {"": {"compact": (("hatch", .5),), "van": (("delivery_van", .5),)},
+            "tokyo": {"kei": (("kei_van", .35),), "compact": (("hatch", .3), ("scooter_box", .15)), "van": (("delivery_van", .5),)},
+            "newyork": {"taxi_yellow": (("taxi_suv", .5),), "van": (("delivery_van", .65),), "compact": (("hatch", .3), ("scooter_box", .3))},
+            "amalfi": {"compact": (("hatch", .30), ("scooter", .18), ("three_wheeler", .10), ("motorcycle", .06)), "van": (("delivery_van", .4),)},
+            "dubai": {"suv": (("suv_large", .45),), "van": (("delivery_van", .5),)}, "iceland": {"suv": (("suv_large", .40),), "compact": (("hatch", .5),)},
+            "alps": {"coach": (("ski_bus", .7),), "compact": (("hatch", .5),), "suv": (("suv_large", .12),)}, "elysium": {}}
+VARIANTS["new-york"], VARIANTS["swiss-alps"] = VARIANTS["newyork"], VARIANTS["alps"]
+
+
+def variant(region, kind, seed):
+    q = np.random.default_rng([int(seed), 6]).random()
+    for k, p in VARIANTS.get(region, VARIANTS[""]).get(kind, ()):
+        if q < p:
+            return k
+        q -= p
+    return kind
 
 
 def look(region, r, light_only=False):
@@ -51,7 +70,8 @@ def look(region, r, light_only=False):
         name = str(r.choice(["white", "blue", "silver", "teal"], p=[.6, .15, .15, .1]))
     if kind in ("city_bus", "coach"):
         name = str(r.choice(["bus_blue", "bus_green", "white", "silver"] if kind == "city_bus" else ["white", "silver", "maroon", "graphite"]))
-    return dict(kind=kind, paint=PAINTS[name], seed=int(r.integers(1 << 30)), dirt=float(np.clip(m["dirt"] * r.uniform(.5, 1.6), 0, 1)))
+    seed = int(r.integers(1 << 30)); kind = variant(region, kind, seed)
+    return dict(kind=kind, paint=PAINTS[name], seed=seed, dirt=float(np.clip(m["dirt"] * r.uniform(.5, 1.6), 0, 1)))
 
 
 class Path:

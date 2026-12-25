@@ -1,12 +1,10 @@
-# Norway: report
-**Works:** 960 m lap, 60 s, 24 December 02:50, real full moon and aurora (sun 35 degrees down). Granite cutting, 178 m bend tunnel, bay with edge stones, low bridge, cabins, crane, bakery, racks, harbour lights reflected in the water, fishing boat with wake, one oncoming car. Departure and arrival use the same tunnel.
+# Norway: report, second pass
+**New:** folded aurora sheets, stars, eroded Lofoten-type peaks, jointed granite cut with icefalls, granite tunnel arch (first session's), village on poles, salted road, car weather, themed links, eye adaptation. Clock moved to 05:20 for side moonlight.
 
-**Measured** (640 px, 40 samples, full car build): frame 0 against 1800 differs by 0.68/255 mean, max 85 (sampling noise). Arrival 360 against loop 720: 0.42. Join frames: under 1/255. Hero 1280x832, 48 samples: 387 s on 4 busy cores, 4.66 GB. Build 269 s.
+**Measured** (4 cores, saved draft car; another render often ran): loop build 64-80 s; hero 1280x832, 48 samples, 401 s, 4.61 GB; arrival 4.81 GB. Mean difference of 255 / worst 24 px block: frame 0 to 1800 0.54 / 11.8; arrival 360 to loop 720 0.21 / 6.3; departure 0 to loop 0 0.52 / 25.9. Car within 2 cm of its lane in both links.
 
-**Still wrong:** far peaks too smooth, stepped shading; cabins and boat small; wake barely visible; faint specks in the headlight pool; flat portal; road snow patches repeat each lap.
+**Wrong:** inside of the distant mouth pops at departure frame 0 and differs slightly at the seam; rock face has a visible left edge; some aurora folds stay crisp; headlamp pool weak under full moon; whales small, orcas barely visible; road pattern repeats each lap; cabins and boat clean.
 
-**Unseen:** moving video, interpolation, Mac, final quality except the hero, village and bakery close up, moored boats.
+**Unseen:** moving video, interpolation, Mac, final quality, boat wake close up, orcas after their last move, events through the pipeline. Fireball casts no light on land.
 
-**Left out:** waterfall and climb, basalt change towards Iceland, tighter reflector spacing. The shared LINK tunnel section is not used: the join is only dark.
-
-**Shared faults:** car beam lamps sit behind the lens glass; `carve_surface` bridges trench distant hills; `far_ring` aliases; clear sky also needs `qwantani_sunset_puresky` (run `World/sky_fetch.py`).
+**Shared:** `build_link` lights only the first lap (copied here); its rock needs Iceland's `dark_rock`; `OUTSIDE["norway"]` is daylight, this place is night: use about ((.10,.16,.22), .15).

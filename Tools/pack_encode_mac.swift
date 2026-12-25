@@ -2,7 +2,9 @@
 //   p992-hevc encode OUT.mp4 WIDTH HEIGHT FPS MBPS MAX_MBPS KEY_INTERVAL   < P010 pictures, rows packed
 //   p992-hevc check FILE.mp4                                               > JSON; decodes every picture
 //   p992-hevc decode FILE.mp4 FIRST COUNT                                  > P010 pictures, rows packed
+//   p992-hevc displays                                                     > JSON; true pixels of every display
 import AVFoundation
+import CoreGraphics
 import CoreMedia
 import CoreVideo
 import Foundation
@@ -176,6 +178,22 @@ func decode(_ path: String, _ first: Int, _ count: Int) async throws {
     guard next == first + count else { fail("only \(next - first) of \(count) pictures decode") }
 }
 
+/// The panel's own pixels, not the size macOS is set to draw. The native mode carries IOKit's kDisplayModeNativeFlag.
+func displays() throws {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+    guard CGGetActiveDisplayList(16, &ids, &count) == .success else { fail("macOS did not list the displays") }
+    let all = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
+    let found: [[String: Any]] = ids.prefix(Int(count)).compactMap { id in
+        guard let now = CGDisplayCopyDisplayMode(id) else { return nil }
+        let modes = CGDisplayCopyAllDisplayModes(id, all) as? [CGDisplayMode] ?? []
+        let native = modes.filter { $0.ioFlags & 0x0200_0000 != 0 }.max { $0.pixelWidth < $1.pixelWidth }
+            ?? modes.filter { $0.width == $0.pixelWidth }.max { $0.pixelWidth < $1.pixelWidth } ?? now
+        return ["builtin": CGDisplayIsBuiltin(id) != 0, "main": id == CGMainDisplayID(), "native": [native.pixelWidth, native.pixelHeight],
+                "drawn": [now.pixelWidth, now.pixelHeight]]
+    }
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: found))
+}
+
 let args = Array(CommandLine.arguments.dropFirst())
 switch args.first {
 case "encode": encode(Array(args.dropFirst()))
@@ -183,5 +201,6 @@ case "check" where args.count == 2: do { try await check(args[1]) } catch { fail
 case "decode" where args.count == 4:
     guard let first = Int(args[2]), let count = Int(args[3]), first >= 0, count > 0 else { fail("decode FILE FIRST COUNT") }
     do { try await decode(args[1], first, count) } catch { fail("\(error)") }
-default: fail("usage: p992-hevc encode ... | check FILE | decode FILE FIRST COUNT")
+case "displays" where args.count == 1: do { try displays() } catch { fail("\(error)") }
+default: fail("usage: p992-hevc encode ... | check FILE | decode FILE FIRST COUNT | displays")
 }
