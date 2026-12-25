@@ -1,21 +1,869 @@
 {
- "miami": {"drive": "right", "masts": [["signal_mast_short", 7.0], ["signal_mast", 11.8], ["signal_mast_long", 99]], "ped_post": "signal_ped_post", "trees": {"avenue": 9, "ocean": 7, "side": 8},
+ "miami": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_mast_short",
+    7.0
+   ],
+   [
+    "signal_mast",
+    11.8
+   ],
+   [
+    "signal_mast_long",
+    99
+   ]
+  ],
+  "ped_post": "signal_ped_post",
+  "trees": {
+   "avenue": 9,
+   "ocean": 7,
+   "side": 8
+  },
   "avenue": [
-   {"asset": "lamp_led", "every": 36, "stagger": true, "x": 0.62}, {"asset": "hydrant", "near": [12, -95], "x": 0.6},
-   {"asset": ["sign_us_speed_30", "sign_us_speed_35"], "near": 38, "side": "drive", "face": "driver", "x": 0.6}, {"asset": "bus_shelter", "near": -34, "side": "drive", "back": true, "p": 0.8}, {"asset": "sign_us_bus", "near": -29, "side": "drive", "face": "driver", "x": 0.55},
-   {"asset": "cabinet", "near": 8.5, "back": true, "face": "shops", "p": 0.5}, {"asset": "bin_slat", "near": [9.5, -9.5], "p": 0.9}, {"asset": "news_boxes", "near": 14, "p": 0.35},
-   {"asset": "pay_station", "every": 52, "jitter": 3}, {"asset": ["sign_us_one_hour", "sign_us_no_parking"], "every": 24, "face": "driver", "x": 0.5, "jitter": 2}, {"asset": "bench", "every": 44, "face": "shops", "p": 0.6, "jitter": 4}, {"asset": "bike_rack", "every": 38, "p": 0.5, "jitter": 4, "face": "driver"}, {"asset": "cabinet_small", "every": 110, "back": true, "p": 0.5}, {"asset": "mailbox", "near": 17, "p": 0.3}, {"asset": "bollard_yellow", "every": 90, "back": true, "p": 0.25}, {"asset": ["cone", "sandwich_board"], "every": 60, "back": true, "p": 0.35, "face": "driver", "jitter": 8}],
-  "side": [{"asset": "lamp_acorn", "every": 27, "stagger": true, "x": 0.6}, {"asset": ["street_names_0", "street_names_2", "street_names_4"], "near": 9, "side": "off", "face": "driver", "p": 0.0}, {"asset": "hydrant", "near": 22, "p": 0.5, "x": 0.6}, {"asset": "sign_us_one_hour", "every": 30, "face": "driver", "x": 0.5, "jitter": 3}, {"asset": "bin_slat", "near": 11, "p": 0.5}, {"asset": "bike_rack", "every": 60, "p": 0.4, "face": "driver"}, {"asset": "trash_bags", "every": 90, "back": true, "p": 0.2}],
-  "ocean": [{"asset": "lamp_acorn", "every": 22, "x": 0.6}, {"asset": "bollard", "every": 9, "p": 0.5}, {"asset": "bench", "every": 30, "face": "road", "back": true, "p": 0.8}, {"asset": "bin_slat", "every": 48}, {"asset": "planter", "every": 26, "back": true, "p": 0.7}, {"asset": "pay_station", "every": 60}, {"asset": "bike_rack", "every": 45, "face": "driver", "p": 0.6}, {"asset": "sign_us_no_parking", "every": 40, "face": "driver", "x": 0.5}]},
- "new-york": {"drive": "right", "masts": [["signal_ny", 99]], "ped_post": "none", "trees": {"avenue": 11, "side": 9},
-  "avenue": [{"asset": "lamp_ny", "every": 34, "stagger": true, "x": 0.6}, {"asset": "hydrant_ny", "near": [16, -40], "x": 0.6}, {"asset": "bus_shelter", "near": -30, "side": "drive", "p": 0.6, "clear": 2.2}, {"asset": "bin_mesh", "near": [8, -8]}, {"asset": "shed_newsstand", "near": 20, "p": 0.35, "face": "shops", "clear": 2.4}, {"asset": "news_boxes", "near": 11, "p": 0.6}, {"asset": "kiosk_screen", "every": 85, "p": 0.6, "face": "road"}, {"asset": "mailbox", "near": -12, "p": 0.6}, {"asset": "pay_station", "every": 45, "jitter": 4}, {"asset": "sign_us_no_parking", "every": 21, "face": "driver", "x": 0.5, "jitter": 2}, {"asset": "bike_rack", "every": 28, "p": 0.55, "face": "driver", "jitter": 3}, {"asset": "trash_bags", "every": 19, "p": 0.55, "jitter": 4}, {"asset": "planter", "every": 40, "back": true, "p": 0.4}, {"asset": "sandwich_board", "every": 38, "back": true, "face": "driver", "p": 0.5}, {"asset": "cone", "every": 55, "p": 0.3, "jitter": 9}],
-  "side": [{"asset": "lamp_ny", "every": 38, "stagger": true, "x": 0.6}, {"asset": "hydrant_ny", "near": 24, "x": 0.6}, {"asset": "bin_mesh", "near": 8, "p": 0.8}, {"asset": "trash_bags", "every": 14, "p": 0.6, "jitter": 3}, {"asset": "sign_us_no_parking", "every": 24, "face": "driver", "x": 0.5}, {"asset": "bike_rack", "every": 30, "p": 0.4, "face": "driver"}]},
- "tokyo": {"drive": "left", "masts": [["signal_mast_jp", 99]], "ped_post": "none", "trees": {"avenue": 8},
-  "avenue": [{"asset": "lamp_ny", "every": 30, "stagger": true, "x": 0.5}, {"asset": "sign_jp_speed_40", "near": 30, "side": "drive", "face": "driver"}, {"asset": "cabinet", "every": 60, "p": 0.5}, {"asset": "vending", "every": 48, "back": true, "p": 0.6}, {"asset": "bus_shelter", "near": -30, "side": "drive", "p": 0.4}],
-  "side": [{"asset": "pole_concrete", "every": 28, "x": 0.35, "clear": 0.8}, {"asset": "sign_jp_stop", "near": -7, "side": "drive", "face": "driver", "clear": 0.8}, {"asset": "mirror_convex", "near": 7, "p": 0.6, "clear": 0.8}, {"asset": "vending", "every": 30, "back": true, "p": 0.6, "clear": 0.8}, {"asset": "bollard", "every": 6, "p": 0.3, "clear": 0.8}, {"asset": "cone", "every": 25, "p": 0.3, "clear": 0.8}]},
- "dubai": {"drive": "right", "masts": [["signal_mast_eu", 99]], "ped_post": "signal_post", "trees": {"avenue": 12},
-  "avenue": [{"asset": "lamp_double", "every": 40, "x": 0.8}, {"asset": "sign_eu_speed_80", "near": 40, "side": "drive", "face": "driver"}, {"asset": "bench_concrete", "every": 40, "back": true, "face": "road", "p": 0.6}, {"asset": "planter", "every": 18, "back": true, "p": 0.7}, {"asset": "bollard_steel", "every": 5, "p": 0.7}, {"asset": "bus_shelter", "near": -40, "side": "drive", "p": 0.6}, {"asset": "cabinet", "every": 120, "back": true}],
-  "side": [{"asset": "lamp_led", "every": 30, "stagger": true}, {"asset": "sign_eu_no_parking", "every": 40, "face": "driver"}, {"asset": "bollard_steel", "every": 9, "p": 0.5}]},
- "amalfi": {"drive": "right", "masts": [["signal_post_yellow", 99]], "ped_post": "none", "avenue": [{"asset": "lamp_lantern", "every": 24, "clear": 0.7}, {"asset": "sign_eu_speed_30", "near": 20, "side": "drive", "face": "driver", "clear": 0.7}, {"asset": "mirror_convex", "every": 90, "clear": 0.7}, {"asset": "planter", "every": 17, "p": 0.5, "clear": 0.7}, {"asset": "bench", "every": 45, "p": 0.5, "clear": 0.7}], "side": [{"asset": "lamp_lantern", "every": 20, "clear": 0.7}, {"asset": "planter", "every": 9, "p": 0.6, "back": true, "clear": 0.7}]},
- "alpine": {"drive": "right", "masts": [["signal_post", 99]], "ped_post": "none", "avenue": [{"asset": "lamp_led", "every": 42}, {"asset": "sign_eu_speed_50", "near": 15, "side": "drive", "face": "driver"}, {"asset": "bench", "every": 80, "p": 0.6}], "side": [{"asset": "lamp_led", "every": 45, "stagger": true}]}
+   {
+    "asset": "lamp_led",
+    "every": 36,
+    "stagger": true,
+    "x": 0.62
+   },
+   {
+    "asset": "hydrant",
+    "near": [
+     12,
+     -95
+    ],
+    "x": 0.6
+   },
+   {
+    "asset": [
+     "sign_us_speed_30",
+     "sign_us_speed_35"
+    ],
+    "near": 38,
+    "side": "drive",
+    "face": "driver",
+    "x": 0.6
+   },
+   {
+    "asset": "bus_shelter",
+    "near": -34,
+    "side": "drive",
+    "back": true,
+    "p": 0.8
+   },
+   {
+    "asset": "sign_us_bus",
+    "near": -29,
+    "side": "drive",
+    "face": "driver",
+    "x": 0.55
+   },
+   {
+    "asset": "cabinet",
+    "near": 8.5,
+    "back": true,
+    "face": "shops",
+    "p": 0.5
+   },
+   {
+    "asset": "bin_slat",
+    "near": [
+     9.5,
+     -9.5
+    ],
+    "p": 0.9
+   },
+   {
+    "asset": "news_boxes",
+    "near": 14,
+    "p": 0.35
+   },
+   {
+    "asset": "pay_station",
+    "every": 52,
+    "jitter": 3
+   },
+   {
+    "asset": [
+     "sign_us_one_hour",
+     "sign_us_no_parking"
+    ],
+    "every": 24,
+    "face": "driver",
+    "x": 0.5,
+    "jitter": 2
+   },
+   {
+    "asset": "bench",
+    "every": 44,
+    "face": "shops",
+    "p": 0.6,
+    "jitter": 4
+   },
+   {
+    "asset": "bike_rack",
+    "every": 38,
+    "p": 0.5,
+    "jitter": 4,
+    "face": "driver"
+   },
+   {
+    "asset": "cabinet_small",
+    "every": 110,
+    "back": true,
+    "p": 0.5
+   },
+   {
+    "asset": "mailbox",
+    "near": 17,
+    "p": 0.3
+   },
+   {
+    "asset": "bollard_yellow",
+    "every": 90,
+    "back": true,
+    "p": 0.25
+   },
+   {
+    "asset": [
+     "cone",
+     "sandwich_board"
+    ],
+    "every": 60,
+    "back": true,
+    "p": 0.35,
+    "face": "driver",
+    "jitter": 8
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_acorn",
+    "every": 27,
+    "stagger": true,
+    "x": 0.6
+   },
+   {
+    "asset": [
+     "street_names_0",
+     "street_names_2",
+     "street_names_4"
+    ],
+    "near": 9,
+    "side": "off",
+    "face": "driver",
+    "p": 0.0
+   },
+   {
+    "asset": "hydrant",
+    "near": 22,
+    "p": 0.5,
+    "x": 0.6
+   },
+   {
+    "asset": "sign_us_one_hour",
+    "every": 30,
+    "face": "driver",
+    "x": 0.5,
+    "jitter": 3
+   },
+   {
+    "asset": "bin_slat",
+    "near": 11,
+    "p": 0.5
+   },
+   {
+    "asset": "bike_rack",
+    "every": 60,
+    "p": 0.4,
+    "face": "driver"
+   },
+   {
+    "asset": "trash_bags",
+    "every": 90,
+    "back": true,
+    "p": 0.2
+   }
+  ],
+  "ocean": [
+   {
+    "asset": "lamp_acorn",
+    "every": 22,
+    "x": 0.6
+   },
+   {
+    "asset": "bollard",
+    "every": 9,
+    "p": 0.5
+   },
+   {
+    "asset": "bench",
+    "every": 30,
+    "face": "road",
+    "back": true,
+    "p": 0.8
+   },
+   {
+    "asset": "bin_slat",
+    "every": 48
+   },
+   {
+    "asset": "planter",
+    "every": 26,
+    "back": true,
+    "p": 0.7
+   },
+   {
+    "asset": "pay_station",
+    "every": 60
+   },
+   {
+    "asset": "bike_rack",
+    "every": 45,
+    "face": "driver",
+    "p": 0.6
+   },
+   {
+    "asset": "sign_us_no_parking",
+    "every": 40,
+    "face": "driver",
+    "x": 0.5
+   }
+  ]
+ },
+ "new-york": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_ny",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "trees": {
+   "avenue": 11,
+   "side": 9
+  },
+  "avenue": [
+   {
+    "asset": "lamp_ny",
+    "every": 34,
+    "stagger": true,
+    "x": 0.6
+   },
+   {
+    "asset": "hydrant_ny",
+    "near": [
+     16,
+     -40
+    ],
+    "x": 0.6
+   },
+   {
+    "asset": "bus_shelter",
+    "near": -30,
+    "side": "drive",
+    "p": 0.6,
+    "clear": 2.2
+   },
+   {
+    "asset": "bin_mesh",
+    "near": [
+     8,
+     -8
+    ]
+   },
+   {
+    "asset": "shed_newsstand",
+    "near": 20,
+    "p": 0.35,
+    "face": "shops",
+    "clear": 2.4
+   },
+   {
+    "asset": "news_boxes",
+    "near": 11,
+    "p": 0.6
+   },
+   {
+    "asset": "kiosk_screen",
+    "every": 85,
+    "p": 0.6,
+    "face": "road"
+   },
+   {
+    "asset": "mailbox",
+    "near": -12,
+    "p": 0.6
+   },
+   {
+    "asset": "pay_station",
+    "every": 45,
+    "jitter": 4
+   },
+   {
+    "asset": "sign_us_no_parking",
+    "every": 21,
+    "face": "driver",
+    "x": 0.5,
+    "jitter": 2
+   },
+   {
+    "asset": "bike_rack",
+    "every": 28,
+    "p": 0.55,
+    "face": "driver",
+    "jitter": 3
+   },
+   {
+    "asset": "trash_bags",
+    "every": 19,
+    "p": 0.55,
+    "jitter": 4
+   },
+   {
+    "asset": "planter",
+    "every": 40,
+    "back": true,
+    "p": 0.4
+   },
+   {
+    "asset": "sandwich_board",
+    "every": 38,
+    "back": true,
+    "face": "driver",
+    "p": 0.5
+   },
+   {
+    "asset": "cone",
+    "every": 55,
+    "p": 0.3,
+    "jitter": 9
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_ny",
+    "every": 38,
+    "stagger": true,
+    "x": 0.6
+   },
+   {
+    "asset": "hydrant_ny",
+    "near": 24,
+    "x": 0.6
+   },
+   {
+    "asset": "bin_mesh",
+    "near": 8,
+    "p": 0.8
+   },
+   {
+    "asset": "trash_bags",
+    "every": 14,
+    "p": 0.6,
+    "jitter": 3
+   },
+   {
+    "asset": "sign_us_no_parking",
+    "every": 24,
+    "face": "driver",
+    "x": 0.5
+   },
+   {
+    "asset": "bike_rack",
+    "every": 30,
+    "p": 0.4,
+    "face": "driver"
+   }
+  ]
+ },
+ "tokyo": {
+  "drive": "left",
+  "masts": [
+   [
+    "signal_mast_jp",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "trees": {
+   "avenue": 8
+  },
+  "avenue": [
+   {
+    "asset": "lamp_ny",
+    "every": 30,
+    "stagger": true,
+    "x": 0.5
+   },
+   {
+    "asset": "sign_jp_speed_40",
+    "near": 30,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "cabinet",
+    "every": 60,
+    "p": 0.5
+   },
+   {
+    "asset": "vending",
+    "every": 48,
+    "back": true,
+    "p": 0.6
+   },
+   {
+    "asset": "bus_shelter",
+    "near": -30,
+    "side": "drive",
+    "p": 0.4
+   }
+  ],
+  "side": [
+   {
+    "asset": "pole_concrete",
+    "every": 28,
+    "x": 0.35,
+    "clear": 0.8
+   },
+   {
+    "asset": "sign_jp_stop",
+    "near": -7,
+    "side": "drive",
+    "face": "driver",
+    "clear": 0.8
+   },
+   {
+    "asset": "mirror_convex",
+    "near": 7,
+    "p": 0.6,
+    "clear": 0.8
+   },
+   {
+    "asset": "vending",
+    "every": 30,
+    "back": true,
+    "p": 0.6,
+    "clear": 0.8
+   },
+   {
+    "asset": "bollard",
+    "every": 6,
+    "p": 0.3,
+    "clear": 0.8
+   },
+   {
+    "asset": "cone",
+    "every": 25,
+    "p": 0.3,
+    "clear": 0.8
+   }
+  ]
+ },
+ "dubai": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_mast_eu",
+    99
+   ]
+  ],
+  "ped_post": "signal_post",
+  "trees": {
+   "avenue": 12
+  },
+  "avenue": [
+   {
+    "asset": "lamp_double",
+    "every": 40,
+    "x": 0.8
+   },
+   {
+    "asset": "sign_eu_speed_80",
+    "near": 40,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "bench_concrete",
+    "every": 40,
+    "back": true,
+    "face": "road",
+    "p": 0.6
+   },
+   {
+    "asset": "planter",
+    "every": 18,
+    "back": true,
+    "p": 0.7
+   },
+   {
+    "asset": "bollard_steel",
+    "every": 5,
+    "p": 0.7
+   },
+   {
+    "asset": "bus_shelter",
+    "near": -40,
+    "side": "drive",
+    "p": 0.6
+   },
+   {
+    "asset": "cabinet",
+    "every": 120,
+    "back": true
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_led",
+    "every": 30,
+    "stagger": true
+   },
+   {
+    "asset": "sign_eu_no_parking",
+    "every": 40,
+    "face": "driver"
+   },
+   {
+    "asset": "bollard_steel",
+    "every": 9,
+    "p": 0.5
+   }
+  ]
+ },
+ "amalfi": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_post_yellow",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "avenue": [
+   {
+    "asset": "lamp_lantern",
+    "every": 24,
+    "clear": 0.7
+   },
+   {
+    "asset": "sign_eu_speed_30",
+    "near": 20,
+    "side": "drive",
+    "face": "driver",
+    "clear": 0.7
+   },
+   {
+    "asset": "mirror_convex",
+    "every": 90,
+    "clear": 0.7
+   },
+   {
+    "asset": "planter",
+    "every": 17,
+    "p": 0.5,
+    "clear": 0.7
+   },
+   {
+    "asset": "bench",
+    "every": 45,
+    "p": 0.5,
+    "clear": 0.7
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_lantern",
+    "every": 20,
+    "clear": 0.7
+   },
+   {
+    "asset": "planter",
+    "every": 9,
+    "p": 0.6,
+    "back": true,
+    "clear": 0.7
+   }
+  ]
+ },
+ "alpine": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_post",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "avenue": [
+   {
+    "asset": "lamp_led",
+    "every": 42
+   },
+   {
+    "asset": "sign_eu_speed_50",
+    "near": 15,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "bench",
+    "every": 80,
+    "p": 0.6
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_led",
+    "every": 45,
+    "stagger": true
+   }
+  ]
+ },
+ "swiss-alps": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_post",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "avenue": [
+   {
+    "asset": "lamp_led",
+    "every": 42
+   },
+   {
+    "asset": "sign_eu_speed_50",
+    "near": 15,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "bench",
+    "every": 80,
+    "p": 0.6
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_led",
+    "every": 45,
+    "stagger": true
+   }
+  ]
+ },
+ "norway": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_post",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "avenue": [
+   {
+    "asset": "lamp_led",
+    "every": 42
+   },
+   {
+    "asset": "sign_eu_speed_50",
+    "near": 15,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "bench",
+    "every": 80,
+    "p": 0.6
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_led",
+    "every": 45,
+    "stagger": true
+   }
+  ]
+ },
+ "iceland": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_post",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "avenue": [
+   {
+    "asset": "lamp_led",
+    "every": 42
+   },
+   {
+    "asset": "sign_eu_speed_50",
+    "near": 15,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "bench",
+    "every": 80,
+    "p": 0.6
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_led",
+    "every": 45,
+    "stagger": true
+   }
+  ]
+ },
+ "nocturne": {
+  "drive": "left",
+  "masts": [
+   [
+    "signal_mast_jp",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "trees": {
+   "avenue": 8
+  },
+  "avenue": [
+   {
+    "asset": "lamp_ny",
+    "every": 30,
+    "stagger": true,
+    "x": 0.5
+   },
+   {
+    "asset": "sign_jp_speed_40",
+    "near": 30,
+    "side": "drive",
+    "face": "driver"
+   },
+   {
+    "asset": "cabinet",
+    "every": 60,
+    "p": 0.5
+   },
+   {
+    "asset": "vending",
+    "every": 48,
+    "back": true,
+    "p": 0.6
+   },
+   {
+    "asset": "bus_shelter",
+    "near": -30,
+    "side": "drive",
+    "p": 0.4
+   }
+  ],
+  "side": [
+   {
+    "asset": "pole_concrete",
+    "every": 28,
+    "x": 0.35,
+    "clear": 0.8
+   },
+   {
+    "asset": "sign_jp_stop",
+    "near": -7,
+    "side": "drive",
+    "face": "driver",
+    "clear": 0.8
+   },
+   {
+    "asset": "mirror_convex",
+    "near": 7,
+    "p": 0.6,
+    "clear": 0.8
+   },
+   {
+    "asset": "vending",
+    "every": 30,
+    "back": true,
+    "p": 0.6,
+    "clear": 0.8
+   },
+   {
+    "asset": "bollard",
+    "every": 6,
+    "p": 0.3,
+    "clear": 0.8
+   },
+   {
+    "asset": "cone",
+    "every": 25,
+    "p": 0.3,
+    "clear": 0.8
+   }
+  ]
+ },
+ "elysium": {
+  "drive": "right",
+  "masts": [
+   [
+    "signal_post_yellow",
+    99
+   ]
+  ],
+  "ped_post": "none",
+  "avenue": [
+   {
+    "asset": "lamp_lantern",
+    "every": 24,
+    "clear": 0.7
+   },
+   {
+    "asset": "sign_eu_speed_30",
+    "near": 20,
+    "side": "drive",
+    "face": "driver",
+    "clear": 0.7
+   },
+   {
+    "asset": "mirror_convex",
+    "every": 90,
+    "clear": 0.7
+   },
+   {
+    "asset": "planter",
+    "every": 17,
+    "p": 0.5,
+    "clear": 0.7
+   },
+   {
+    "asset": "bench",
+    "every": 45,
+    "p": 0.5,
+    "clear": 0.7
+   }
+  ],
+  "side": [
+   {
+    "asset": "lamp_lantern",
+    "every": 20,
+    "clear": 0.7
+   },
+   {
+    "asset": "planter",
+    "every": 9,
+    "p": 0.6,
+    "back": true,
+    "clear": 0.7
+   }
+  ]
+ }
 }
