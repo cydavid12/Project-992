@@ -108,8 +108,11 @@ def place(slug):
     H = sizes()
     high = np.array([H.get(q[0].split("|")[0], (2, 1))[0] * q[5] > .8 for q in R])
     on, deck, open_ = [shapely.contains_xy(g, xy[:, 0], xy[:, 1]) for g in (car, decks, view)]
-    drop = on & ~pit | deck | open_ & high
-    print("placed by rt/nature:", n0, "| on a road:", int((on & ~pit).sum()), "| on or under a deck:", int(deck.sum()), "| in the open views of the water:", int((open_ & high).sum()))
+    sys.path.append(os.path.join(C.ROOT, "Runtime", "mover"))              # the people mover's guideway: the scan took it for trees
+    import clear as mover
+    track = mover.blocked(slug, xy, np.array([q[3] + H.get(q[0].split("|")[0], (2, 1))[0] * q[5] for q in R]))
+    drop = on & ~pit | deck | open_ & high | track
+    print("placed by rt/nature:", n0, "| on a road:", int((on & ~pit).sum()), "| on or under a deck:", int(deck.sum()), "| in the open views of the water:", int((open_ & high).sum()), "| in the elevated railway:", int(track.sum()))
     R = [q for q, d in zip(R, drop) if not d]
     # ---- what rt/nature does not know
     from scipy.spatial import cKDTree

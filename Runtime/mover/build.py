@@ -3,7 +3,7 @@ In:  source_miami.json (the county's own transit feed), the set drive, the laser
      houses and ground. Out: godot/miami.json (kept in git), or cache/mover/miami.json when the built city was used. Godot metres: x east, y up, z south.
 True: plan position (feed rounds to 1 m), station places, what crosses the drive and where. Heights: the tree finder of rt/nature took the guideway in the laser scan for a row of trees
 (trees_miami.json.gz: five times as many on the line as beside it), so its "tree heights" there are the top of the real structure; a robust fit follows them. Between them: street and decks
-5.1 m free, 9 % slope for the mover, 4 % for the railway, level stations. These false trees stand IN the track: they are listed in the result as `not_trees` (index in the tile's list)."""
+5.1 m free, 9 % slope for the mover, 4 % for the railway, level stations. Those false trees would stand IN the track: clear.py takes them out."""
 import gzip, json, os, sys
 import numpy as np
 from pyproj import Transformer
@@ -294,14 +294,6 @@ def stops(T, stations):
         t["stops"] = sorted(o)
 
 
-def not_trees(T, P, S):
-    """Scan "trees" that would stand in the track: trunk or crown within the car's width."""
-    by = {t["name"]: t for t in T}; Q = np.concatenate([np.c_[by[p["track"]]["q"], by[p["track"]]["z"], by[p["track"]]["g"]][p["a"]:p["b"] + 1] for p in P]); r, i = cKDTree(Q[:, :2]).query(np.array([t[2:4] for t in S.trees])); out = {}
-    for (k, n, x, y, h), d, j in zip(S.trees, r, i):
-        if d < 2.9 and h + Q[j, 3] > Q[j, 2] - 2.2: out.setdefault(k, []).append(n)
-    print("trees of the scan that are the guideway itself or grow into it:", sum(map(len, out.values()))); return out
-
-
 def crossings(T, S):
     from shapely.geometry import LineString
     out = []; seen = []
@@ -315,7 +307,7 @@ def crossings(T, S):
 
 
 def main():
-    S = Site(); T = tracks(); st = stations_of(T); heights(T, S, st); visible(T, S); P = pieces(T); print("trains under the high ramps, metres short of clearance: %.2f" % clash(T)); C = columns(T, P, S, st); stops(T, st); X = crossings(T, S); N = not_trees(T, P, S)
+    S = Site(); T = tracks(); st = stations_of(T); heights(T, S, st); visible(T, S); P = pieces(T); print("trains under the high ramps, metres short of clearance: %.2f" % clash(T)); C = columns(T, P, S, st); stops(T, st); X = crossings(T, S)
     st = [s for s in st if S.pt.query(s["at"])[0] < 520]
     for s in st:
         q = np.concatenate([t["q"] for t in T if t["kind"] == s["kind"]]); z = np.concatenate([t["z"] for t in T if t["kind"] == s["kind"]]); s["z"] = float(z[np.argmin(np.hypot(*(q - s["at"]).T))]); s["g"] = float(S.ground(s["at"][None])[0]); s["near"] = float(S.pt.query(s["at"])[0])
@@ -324,7 +316,7 @@ def main():
                tracks=[dict(name=t["name"], kind=t["kind"], closed=t["closed"], stops=t["stops"], line=[[r(a), r(z), r(-b)] for (a, b), z in zip(t["q"], t["z"])]) for t in T],
                pieces=[dict(track=p["track"], a=p["a"], b=p["b"], ring=p["ring"]) for p in P],
                columns=[[c["kind"][0:5] == "metro", r(c["x"]), r(c["top"]), r(-c["y"]), r(c["g"]), r(c["yaw"], 4), r(c["w"]), c["r"], [r(f) for f in c["feet"]]] for c in C],
-               stations=[dict(name=s["name"], kind=s["kind"], x=r(s["at"][0]), y=r(s["z"]), z=r(-s["at"][1]), ground=r(s["g"]), yaw=r(np.arctan2(s["dir"][1], s["dir"][0]), 4), w=r(s["w"]), half=s["half"], near=r(s["near"], 0)) for s in st], crossings=X, not_trees=N)
+               stations=[dict(name=s["name"], kind=s["kind"], x=r(s["at"][0]), y=r(s["z"]), z=r(-s["at"][1]), ground=r(s["g"]), yaw=r(np.arctan2(s["dir"][1], s["dir"][0]), 4), w=r(s["w"]), half=s["half"], near=r(s["near"], 0)) for s in st], crossings=X)
     f = f"{R}/cache/mover/miami.json" if S.used else f"{H}/godot/miami.json"; os.makedirs(os.path.dirname(f), exist_ok=True); json.dump(out, open(f, "w"), separators=(",", ":"))
     for t in T: dz = np.abs(np.diff(t["z"])) / STEP; print(f"{t['name']:11s} {len(t['q']) * STEP / 1000:5.2f} km  y {t['z'].min():5.1f} to {t['z'].max():5.1f}  steepest {dz.max() * 100:4.1f} %  worst below its limit {max(0, (t['low'] - t['z']).max()):.2f} m  stops {len(t['stops'])}")
     print(len(P), "pieces", round(sum((p["b"] - p["a"]) * STEP for p in P)), "m;", len(C), "columns,", sum(len(c["feet"]) > 1 for c in C), "portals; stations", len(st), "; used", S.used or "no built city"); [print("  crosses the drive", x) for x in X]
