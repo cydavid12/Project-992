@@ -12,6 +12,7 @@ Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 2
   - `Runtime/streets/` road surfaces, markings, decals, kerbs, pavements and street furniture as assets and generators used by worldgen.
   - `Runtime/nature/` vegetation, ground cover, rock, sand, snow and wind, used by worldgen.
   - `Runtime/light/` sky, atmosphere, sun, clouds, night light, reflections, tone mapping: Godot environment and shaders used by runtime.
+  - `Runtime/facades/` hand-finished front buildings of the reference stretch (Ocean Drive first), their windows, ground floors, signs and awnings, as replacements for worldgen's generated houses.
   - `Runtime/recon/` photographic references and reconstruction.
   - `Runtime/lab/` visual quality lab: fixed cameras and seeds, captures, defect detection, scoring, comparison with photographs.
 - Interfaces between tracks are plain files documented in `Runtime/<name>/API.md` (keep them short). If you need something from another track, write a stand-in behind the same interface and say so.

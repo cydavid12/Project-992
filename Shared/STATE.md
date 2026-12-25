@@ -373,3 +373,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 04:20 UTC: real Miami tiles on main (863acb3). rt/streets wires road and furniture into them (owns wg_ground.py, wg_tiles.py now); rt/worldgen: plants, then building fronts.
 - 04:30 UTC, user: 'copy it' (how the best games look and work). Technique checklist in Runtime/CONTRACT.md; techniques and look only, never files.
 - 03:58 UTC (clock): M1 first drive: real Porsche, real South Beach tiles (21), director and light together (Handoff/renders/runtime/m1_first_drive.jpg). Looks like an early game: dull light, soft, empty streets, black asphalt, weak car materials. Stand-ins left: traffic, ocean. Lab woken for the first real score.
+- 04:05 UTC (clock): user judged the first drive 'bad, lock in'. New track rt/facades: Ocean Drive's real front buildings to photograph level; rt/worldgen keeps plants placement, ordinary houses, skyline.
