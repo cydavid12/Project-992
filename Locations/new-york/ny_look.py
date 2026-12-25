@@ -22,6 +22,9 @@ def rough_up(name, amount=1.):
     k.set(bs.inputs["Coat Weight"], w)
     h = k.math("MULTIPLY", dry, k.math("ADD", k.math("MULTIPLY", mid, .011), k.math("MULTIPLY", fine, .0026)))
     k.set(bs.inputs["Coat Normal"], k.n("ShaderNodeBump", Strength=.75 * amount, Distance=1., Height=h, Normal=src(bs.inputs["Coat Normal"])).outputs[0])
+    still = k.n("ShaderNodeMix", {"data_type": "VECTOR"}); g = k.n("ShaderNodeNewGeometry").outputs["Normal"]      # sheltered kerb water: 11 cm ripples would look like cobbles
+    vi = [q for q in still.inputs if q.type == "VECTOR"]; t.links.new(k.math("MULTIPLY", k.ramp(pud, .55, .8), .9), still.inputs[0]); t.links.new(bs.inputs["Coat Normal"].links[0].from_socket, vi[0]); t.links.new(g, vi[1])
+    t.links.new(next(q for q in still.outputs if q.type == "VECTOR"), bs.inputs["Coat Normal"])
     c = src(bs.inputs["Base Color"]); tone = k.math("MULTIPLY", k.ramp(big, .3, .7, .62, 1.35), k.ramp(mid, .3, .7, .7, 1.3))
     if not isinstance(c, bpy.types.NodeSocket):
         c = tuple(c)[:3]

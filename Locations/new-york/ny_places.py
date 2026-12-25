@@ -64,6 +64,8 @@ def hero_stores(col):
         w = stores.SIZE[kind][0] if stores.SIZE else {"deli": 7., "electronics": 6.4, "sneaker": 7.6}[kind]
         c.add(kind, (x + w / 2, y0, .15), 0.); x += w + .04
     wide = x - FR; k.add("tenement", (FR + wide / 2, y0 - .02, .15 + 4.65), 0., width=round(wide, 2), depth=12., floors=7, lod=0, ground="plain", blank=("back", "right"), lit=1.25, clutter=.7, rooftop=["water_tower", "bulkhead", "vent"])
+    for dx in (5.6, 15.8):
+        k.part("fire_escape", at=(FR + dx, y0 - .02, .15 + 4.65 + .4), yaw=0., floors=6, w=3.4)
     c.add("newsstand", (plan.KERB_R + 2.35, 390.2, .15), q)
     p = s.add("pharmacy", (FR, 294.9, .15), -q); s.over(k, "tenement", p, floors=5, lod=1, blank=("back", "left", "right"), lit=1.1)
     p = s.add("pizza", (FR, 354.45, .15), -q); s.over(k, "tenement", p, floors=5, lod=1, blank=("back", "left"), lit=1.2, rooftop=["water_tower", "chimney"])
@@ -92,6 +94,9 @@ def flank(col, y0, depth):
         b.quad(*[(f - .156, y - e * w, z) for e, z in ((-1, 1.12), (1, 1.12), (1, 2.98), (-1, 2.98))], m, (0., 0., .62 if i < 2 else 1., 1.))
         b.tube([(f - .1, y, 3.75), (f - .5, y, 3.95), (f - .62, y, 3.72)], .018, "NY_PoleDark", 6); b.lathe([(.03, .1), (.14, .0), (.13, -.01)], "NY_PoleDark", (f - .62, y, 3.62), 14); b.lathe([(.12, .0), (0, .012)], "NY_CartGlow", (f - .62, y, 3.61), 12)
         light("shop", (f - .62, y, 3.55), (f - .1, y, 1.6), (1., .78, .5), 34., (.2, .2), 130, False, 85.)
+    for i in range(6):                                   # goosenecks along the band: they wash the brick above the shops
+        x = FR + 1.6 + i * 3.55; b.tube([(x, y0 - .05, 5.05), (x, y0 - .75, 5.2), (x, y0 - .85, 5.45)], .02, "NY_PoleDark", 6); b.lathe([(.03, -.12), (.13, .02), (.12, .04)], "NY_PoleDark", (x, y0 - .85, 5.5), 12)
+        light("shop", (x, y0 - .85, 5.6), (x, y0 + .6, 9.4), (1., .74, .46), 46., (.25, .25), 140, False, 85.)
     text(b, "TONIGHT ON MERIDIAN", "Oswald", (f - .17, y0 + 6.4, 3.16), .17, "NY_Letter", q, 2.7)
     for i in range(24):                                  # roller gate of the service entrance
         slab(.0, .06 + .02 * (i % 2), y0 + 8.8, y1 - .6, .2 + i * .115, .31 + i * .115, "TK_Galv", 0)
@@ -140,6 +145,9 @@ def trees(col):
 
 
 def streets(col):
+    import buildings_shops                               # names of the shared list that belong to real shops
+    for n in buildings_shops.TRADES.values():
+        n[1][:] = [{"SECOND STORY BOOKS": "BOOKS UPSTAIRS", "HALCYON": "LINDEN & WREN"}.get(q, q) for q in n[1]]
     r = random.Random(47); kits = []; PLAIN.clear()
     c = SIDEWALK + H
     for tag, y0, y1, pool in (("A0", 208., J0 - c, "A"), ("A1", J0 + c, J1 - c, "A"), ("T1", J1 + c, J2 - c, "T"), ("T2", J2 + c, PORTAL - .4, "T")):
@@ -356,7 +364,7 @@ def theatre(col):
             ("a", "R", 387., 13.5, 9., 12., "dunes", 0, (("SOFT HORIZONS", "Pacifico", .10, .86, W_), ("THE DESERT ALBUM", "Oswald", .05, .10, W_))),
             ("b", "L", 392., 15., 13., 9., "waves", 2, (("QUILLANE", "Bungee", .26, .52, W_),)),
             ("c", "R", 421., 17., 10., 14., "city", 0, (("NIGHT", "Limelight", .12, .92, A), ("EDITION", "Limelight", .10, .80, A))),
-            ("d", "L", 440., 20., 12., 16., "petals", 0, (("WINTER ROSES", "Limelight", .13, .50, W_), ("THE FLOWER MARKET, OPEN ALL NIGHT", "Oswald", .06, .40, W_))),
+            ("d", "L", 440., 20., 12., 16., "petals", 0, (("WINTER ROSES", "Limelight", .13, .50, "NY_LetterDark"), ("THE FLOWER MARKET, OPEN ALL NIGHT", "Oswald", .06, .40, "NY_LetterDark"))),
             ("e", "R", 465., 13., 11., 8., "bands", -3, (("OPEN LATE", "Bungee", .24, .56, W_),)),
             ("f", "L", 462., 11.5, 9., 6.5, "pulse", 4, (("LIVE JAZZ", "Monoton", .24, .82, W_),)),
             ("g", "R", 486., 21., 9., 18., "deep", 0, (("UNDER", "Bungee", .07, .90, W_), ("OCEAN HALL", "Oswald", .06, .16, W_))),
