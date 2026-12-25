@@ -35,6 +35,14 @@ Owner's second list (25 December, 17:35 UTC), read from the code, nothing of it 
 | God rays | only lamps in fog | sun shafts through palms and between houses; under way |
 | Motion blur per object | in lens.glsl, by velocity | prove that wheels and passing cars blur and our car stays sharp |
 
+## The bar for the overall look (owner, 25 December): as rich as the best modern open-world Miami
+Only as a yardstick from publicly shown pictures; nothing is copied: no files, models, textures, map, signs, characters or shop names. Real Miami photographs decide when both differ.
+- Light: warm hazy low sun, humid air that lifts the distance, soft shade, bright sky bounce; deep but readable night, neon that colours walls, cars and wet road.
+- Streets are full: rows of parked cars of many kinds and ages, busy pavements, scooters, wires, bins, posters, menus, plants, awnings, stickers, leaves and stains. Nothing evenly spaced, nothing brand new everywhere.
+- Colour: rich pastel walls against dark glass and green; skin, paint and sky never grey or neon by accident.
+- Camera: gentle life, true blur, no game sharpness.
+Next job from this: street life along the camera's side (cast, streets, vehicle), within the speed budget.
+
 ## Done
 - 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners have no edge wear yet: the mesh does not say where they are.
 
