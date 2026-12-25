@@ -9,7 +9,12 @@ func _init():
 			if f.ends_with(".bin") and f.begins_with(pre): mesh(raw + "/mesh/" + f, out + "mesh/" + f.replace(".bin", ".res")); n += 1
 	if "tex" in a:
 		for f in DirAccess.get_files_at(raw + "/tex"):
+			if f.begins_with("ground_"): continue
 			if f.ends_with(".rgba") and f.begins_with(pre): tex(raw + "/tex/" + f, out + "tex/" + f.replace(".rgba", ".res")); n += 1
+	if "ground" in a:
+		var G: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(raw + "/tex/ground.json"))
+		for k in ["a", "n"]:     # single images: a saved Texture2DArray comes back empty when it was made headless, so Nature.layers() joins them at load
+			for g in G: ResourceSaver.save(image(raw + "/tex/ground_%s_%s.rgba" % [g, k]), out + "tex/ground_%s_%s.res" % [g, k], ResourceSaver.FLAG_COMPRESS if OS.get_environment("NATURE_RAW") == "" else 0); n += 1
 	print("imported ", n); quit()
 func mesh(p: String, o: String):
 	var b := FileAccess.get_file_as_bytes(p); var h := b.decode_s32(0); var H: Dictionary = JSON.parse_string(b.slice(4, 4 + h).get_string_from_utf8()); var at := 4 + h; var m := ArrayMesh.new()
@@ -20,7 +25,8 @@ func mesh(p: String, o: String):
 		s = b.slice(at, at + nv * 16); at += nv * 16; A[Mesh.ARRAY_COLOR] = s.to_color_array(); s = b.slice(at, at + ni * 4); at += ni * 4; A[Mesh.ARRAY_INDEX] = s.to_int32_array()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); m.surface_set_name(m.get_surface_count() - 1, q.mat)
 	ResourceSaver.save(m, o, ResourceSaver.FLAG_COMPRESS)
-func tex(p: String, o: String):
+func image(p: String) -> Image:
 	var b := FileAccess.get_file_as_bytes(p); var im := Image.create_from_data(b.decode_s32(0), b.decode_s32(4), b.decode_s32(8) > 1, Image.FORMAT_RGBA8, b.slice(12))
-	if OS.get_environment("NATURE_RAW") == "": im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC if "_n" in p.get_file() else Image.COMPRESS_SOURCE_SRGB)
-	ResourceSaver.save(ImageTexture.create_from_image(im), o, ResourceSaver.FLAG_COMPRESS if OS.get_environment("NATURE_RAW") == "" else 0)
+	if OS.get_environment("NATURE_RAW") == "": im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC if p.ends_with("_n.rgba") else Image.COMPRESS_SOURCE_SRGB)
+	return im
+func tex(p: String, o: String): ResourceSaver.save(ImageTexture.create_from_image(image(p)), o, ResourceSaver.FLAG_COMPRESS if OS.get_environment("NATURE_RAW") == "" else 0)

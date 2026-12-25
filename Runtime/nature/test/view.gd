@@ -11,8 +11,8 @@ func _ready():
 	var s := DirectionalLight3D.new(); var d := Vector3(sk[name].sun[0], sk[name].sun[1], sk[name].sun[2]).rotated(Vector3.UP, env.sky_rotation.y); add_child(s); s.look_at_from_position(d * 10, Vector3.ZERO, Vector3.UP if abs(d.y) < .99 else Vector3.RIGHT); s.light_energy = J.get("sun_e", 2.4); s.light_color = Color(1., .95, .87); s.light_angular_distance = .5; s.shadow_enabled = J.get("sun_e", 2.4) > 0; s.directional_shadow_max_distance = J.get("shadow", 90.); s.shadow_blur = 1.
 	var w = J.get("wind", [1, .4, 4.]); for g in [["p992_wind", Vector2(w[0], w[1]).normalized() * w[2]], ["p992_snow", J.get("snow", 0.)], ["p992_wetness", J.get("wet", 0.)]]: RenderingServer.global_shader_parameter_set(g[0], g[1])
 	for g in J.get("groups", []): place(g)
-	if ResourceLoader.exists("res://nature/scripts/nature_ground.gd") and J.has("ground"): load("res://nature/scripts/nature_ground.gd").build(self, J.ground)
-	elif not J.has("ground"):
+	if J.has("ground"): ground(J.ground)
+	else:
 		var p := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(3000, 3000); var m := StandardMaterial3D.new(); m.albedo_color = Color(.30, .31, .26); m.roughness = 1.; q.material = m; p.mesh = q; add_child(p)
 	for b in J.get("scenes", []): var n: Node3D = load(b[0]).instantiate(); add_child(n); n.transform = xf(b[1])
 	get_viewport().use_taa = J.get("taa", true)
@@ -30,3 +30,12 @@ func place(g: Dictionary):      # items: [x, y, z, yaw, scale, variant, hue, dry
 	var cells := {}; var c: float = g.get("cell", 48.)
 	for i in g.items: cells.get_or_add(Vector2i(floori(i[0] / c), floori(i[2] / c)), []).append({v = int(i[5]), x = xf(i), hue = i[6] if i.size() > 6 else .5, dry = i[7] if i.size() > 7 else 0.})
 	for k in cells: add_child(Nature.group(g.sp, cells[k], g.get("impostor", false)))
+
+func ground(g: Dictionary):     # {size, mask: png, wild, base, worn, soil, wear, litter}, corner at (0, 0, 0)
+	var im := Image.load_from_file(g.mask); var mt := ImageTexture.create_from_image(im); var n := 129; var h := Image.create(n, n, false, Image.FORMAT_RF); var ht := ImageTexture.create_from_image(h); var z: float = g.size
+	var p := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(z, z); q.center_offset = Vector3(z / 2, 0, z / 2); p.mesh = q; add_child(p)
+	p.material_override = NatureCover.ground(g.get("base", "lawn"), g.get("worn", "lawn_dry"), g.get("soil", "soil"), g.get("wear", 1.), g.get("litter", .25), mt, Vector4(0, 0, z, z))
+	var c := NatureCover.new(); add_child(c); c.add_to_group("nature_follow"); c.add_tile("t", 0., 0., 0., z, mt, ht, z / (n - 1), g.get("wild", "g_dune"), g.get("wear", 1.))
+	for b in J.get("boxes", []):
+		var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = v3(b.s); m.mesh = bx; m.position = v3(b.p); var mt2 := StandardMaterial3D.new(); mt2.albedo_color = Color(b.c); mt2.roughness = .9; if b.has("t"): mt2.albedo_texture = ImageTexture.create_from_image(Image.load_from_file(b.t)); mt2.uv1_triplanar = true; mt2.uv1_world_triplanar = true; mt2.uv1_scale = Vector3.ONE * b.get("ts", .4)
+		m.material_override = mt2; add_child(m)

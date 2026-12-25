@@ -62,3 +62,10 @@ static func impostor_mesh(sp: String, v: int) -> Mesh:
 		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"])); m.set_shader_parameter("mid", d["y"])
 		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], ranges(sp)[3])); q.material = m; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
+
+## The ground layers as one texture array ("a": colour + height, "n": normal, roughness, occlusion)
+static func layers(k: String) -> Texture2DArray:
+	if not _mats.has("layers" + k):
+		var L: Array[Image] = []; for g in info()["_ground"]: L.append(load(HOME + "tex/ground_%s_%s.res" % [g, k]))
+		var t := Texture2DArray.new(); t.create_from_images(L); _mats["layers" + k] = t
+	return _mats["layers" + k]
