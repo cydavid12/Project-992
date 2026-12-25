@@ -34,7 +34,7 @@ static func apply(rig, c: Dictionary) -> void:
 	e.glow_bloom = 1.0
 	e.glow_intensity = 1.0
 	e.glow_normalized = true
-	e.glow_hdr_luminance_cap = 60.0
+	e.glow_hdr_luminance_cap = 16.0
 	for i in 7: e.set("glow_levels/%d" % (i + 1), [0.0, 0.6, 0.8, 1.0, 1.0, 0.8, 0.6][i])
 	rig.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if c.splits == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	shadows(rig, c.shadow_far)
