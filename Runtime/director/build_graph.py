@@ -196,7 +196,10 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone
     bl = Built(P.get("base", slug)); share = {}
-    f = f"{HERE}/paths/{P.get('base', slug)}.json"; onpath = set(json.load(open(f))["osm_ways"]) if os.path.exists(f) else set()          # the published drive never loses a road
+    onpath = set()
+    for f in (f"{HERE}/paths/{P.get('base', slug)}.json", f"{HERE}/paths/{slug}.json"):
+        if os.path.exists(f): D = json.load(open(f)); onpath |= set(D["osm_ways"]) | {w for b in D.get("branches", []) for w in b["osm_ways"]}
+          # the published drive never loses a road
     if bl.ok:
         first = [e["lanes"] for e in E]; back = set()
         for i, e in enumerate(E):

@@ -276,7 +276,7 @@ func _extend(i: int, horizon: float) -> void:
 		var c := -1
 		if i == 0 and strict and n >= 0:                      # first onto the planned lane, then on
 			var t: int = plan.get(Vector2i(e, n), -1)
-			if t >= 0 and g.conn_from[t] != l and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 90.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
+			if t >= 0 and g.conn_from[t] != l and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 230.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
 				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
@@ -284,7 +284,7 @@ func _extend(i: int, horizon: float) -> void:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
-				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 90.0):
+				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 230.0):
 					return
 				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return
@@ -545,7 +545,7 @@ func step() -> void:
 	for i in CAP:
 		if on[i] == 1:
 			_advance(i)
-	if blocker > 0 and still[0] > 25.0 and still[blocker] > 10.0:
+	if blocker > 0 and still[0] > 25.0 and v[blocker] < 0.4:
 		_back_off(blocker, 0)
 	pt = _lap(3, pt)
 	if tick % 5 == 0:
@@ -743,7 +743,7 @@ func _drive(i: int, dt: float) -> void:
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < maxf(look, 32.0 + 16.0 * (lanes_off - 1) if ego else 0.0):                # waits for its lane 24 m before the line: seen in good time, also from standing
-		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), 0.03) if end > 17.0 + vi * vi / 3.0 and latq[0] >= 1.0 else end - 0.5))
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (minf(maxf(maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), vi * vi / 7.0), 0.03), end - 13.0) if end > 13.0 + vi * vi / 12.0 and latq[0] >= 1.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -790,6 +790,7 @@ func _drive(i: int, dt: float) -> void:
 	a[i] = na
 
 
+var lc_why := 0                          # which check held up its last lane change, for the tests
 var lanes_off := 1                       # how many lanes the Porsche still has to move over on this block
 
 
@@ -818,7 +819,7 @@ static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float
 
 ## Two cars face each other in a crossing and neither gets past: the other driver rolls back a little, and whoever stands behind makes room.
 func _back_off(j: int, depth: int) -> bool:
-	if on[j] == 0 or v[j] > 0.05 or odo[j] - ln[j] - 0.6 < start[j][0] or latq[j] < 1.0:
+	if on[j] == 0 or v[j] > 0.4 or odo[j] - ln[j] - 0.6 < start[j][0] or latq[j] < 1.0:
 		return false
 	var b := _box(j, odo[j] - 0.5)
 	for k in CAP:
@@ -861,7 +862,7 @@ func _sweeps(i: int, vi: float) -> float:
 		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
 			return 1e9
 		var both := still[i] >= 4.0 and still[0] >= 4.0
-		var spare := 0.15 if both else 1.0                   # both standing: squeeze past slowly rather than wait for each other for ever
+		var spare := 0.15 if both and (i != blocker or still[0] < 20.0) else 1.0                   # both standing: squeeze past slowly rather than wait for each other for ever
 		if _meet(now_b, ln[i], wd[i], me, ln[0], wd[0]):
 			return 1e9
 		var ways := [me]
@@ -1084,15 +1085,19 @@ func _think_lane(i: int) -> void:
 	if lc_wait[i] < (1.0 if i == 0 and rem < 90.0 else 2.0 if i == 0 else 1.0) and rem > 40.0:
 		return                                                # indicator first
 	if s < 6.0 or rem < (12.0 + v[i] * 2.4 if i == 0 and strict else 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09) or not held[i].is_empty():
+		if i == 0: lc_why = 1
 		return
 	var fore := _ahead(l, s, i)
 	if fore.x < 5.0 + v[i] * 0.5 + maxf(0.0, v[i] - fore.y) * 3.0:
+		if i == 0: lc_why = 2
 		return
 	var t := l + dirn
 	if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e]:
+		if i == 0: lc_why = 3
 		return
 	var s2 := g.beside(l, s, t)
 	if s2 < 6.0 or g.lane_len[t] - s2 < 9.0 + v[i] * 1.5:
+		if i == 0: lc_why = 4
 		return
 	var o = occ.get(t)
 	var push := clampf(lc_wait[i] / 12.0, 0.0, 1.0)
@@ -1103,11 +1108,14 @@ func _think_lane(i: int) -> void:
 				continue
 			if o[w + 2] > s2:
 				if o[w + 2] - s2 < 2.0 + v[i] * 0.45 + maxf(0.0, v[i] - v[j]) * 2.0:
+					if i == 0: lc_why = 5
 					return
 			elif o[w + 1] < s2 - ln[i]:
 				if s2 - ln[i] - o[w + 1] < 1.6 + v[j] * (1.2 if j == 0 else lerpf(0.9, 0.35, push)) + maxf(0.0, v[j] - v[i]) * 2.4:
+					if i == 0: lc_why = 6
 					return
 			else:
+				if i == 0: lc_why = 7
 				return
 	for j in CAP:                                             # where everybody is right now, also those just turning in
 		if on[j] == 1 and j != i:
@@ -1116,6 +1124,7 @@ func _think_lane(i: int) -> void:
 				var d: float = start[j][m] + s2 - ln[i] - odo[j]
 				if d > -ln[i] - ln[j] and d < 1.6 + v[j] * 0.8 + maxf(0.0, v[j] - v[i]) * 2.4:
 					if odo[j] - start[j][m] < s2 + ln[j] + 2.0:
+						if i == 0: lc_why = 8
 						return
 	if not occ.has(t):
 		occ[t] = []
