@@ -1,0 +1,108 @@
+class_name Streamer extends Node3D
+## Loads world tiles ahead of the route on worker threads, swaps levels of detail, and frees what is behind. One finished tile enters
+## the scene per frame at most. `source` is either a TileSet3D folder (world.json) or a stand-in with the same three methods:
+##   wanted(x, z, radius) -> Array[Vector2i]    lods(tile) -> Array of {max_distance, bytes}    begin/poll/take(tile, lod)
+var source: Object
+var tile_size := 256.0
+var radius := 1400.0
+var budget_mb := 2500.0
+var max_jobs := 3
+var origin := PackedFloat64Array([0.0, 0.0, 0.0])
+var loaded := {}      # Vector2i -> {lod, node, bytes}
+var jobs := {}        # Vector2i -> lod
+var used_mb := 0.0
+var added := 0
+var late := 0         # tiles missing inside 150 m of the car
+var _tick := 0
+
+func start(src: Object) -> void:
+	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
+	loaded.clear(); jobs.clear(); used_mb = 0.0; source = src; tile_size = src.tile_size
+
+func rebase(o: PackedFloat64Array) -> void:
+	origin = o
+	for t: Vector2i in loaded: _place(loaded[t].node, t)
+
+func _place(n: Node3D, t: Vector2i) -> void: n.position = Vector3(t.x * tile_size - origin[0], -origin[1], t.y * tile_size - origin[2])
+
+func _distance(t: Vector2i, x: float, z: float) -> float:
+	var dx := maxf(maxf(t.x * tile_size - x, x - (t.x + 1) * tile_size), 0.0)
+	var dz := maxf(maxf(t.y * tile_size - z, z - (t.y + 1) * tile_size), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+func _lod(t: Vector2i, d: float) -> int:
+	var l: Array = source.lods(t)
+	var held: int = loaded[t].lod if loaded.has(t) else -1
+	for i in l.size():
+		if d <= float(l[i].max_distance) * (1.12 if i == held else 1.0): return i
+	return -1
+
+## `ahead`: x, y, z triplets along the coming route, nearest first. `eager` finishes everything near before returning (start, screenshots).
+func update(x: float, z: float, ahead: PackedFloat64Array, eager := false) -> void:
+	if source == null: return
+	_tick += 1
+	if eager:
+		for i in 4000:
+			_plan(x, z, ahead); _collect(8)
+			if jobs.is_empty() and _missing(x, z, ahead) == 0: return
+			OS.delay_msec(5)
+		push_warning("streamer: eager load gave up"); return
+	if _tick % 6 == 0: _plan(x, z, ahead)
+	_collect(1)
+
+func _need(x: float, z: float, ahead: PackedFloat64Array) -> Dictionary:
+	var need := {}   # tile -> [priority, distance]
+	for t: Vector2i in source.wanted(x, z, radius):
+		var d := _distance(t, x, z); need[t] = [d, d]
+	var n := ahead.size() / 3
+	for i in n:
+		var ax := ahead[i * 3]; var az := ahead[i * 3 + 2]
+		for t: Vector2i in source.wanted(ax, az, tile_size * 0.6):
+			var d := _distance(t, x, z)
+			if not need.has(t): need[t] = [d * 0.5, d]
+			else: need[t][0] = minf(need[t][0], d * 0.5)
+	return need
+
+func _missing(x: float, z: float, ahead: PackedFloat64Array) -> int:
+	var n := 0; var need := _need(x, z, ahead)
+	for t: Vector2i in need:
+		if not loaded.has(t) and _lod(t, need[t][1]) >= 0 and used_mb < budget_mb: n += 1
+	return n
+
+func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
+	var need := _need(x, z, ahead); var order := need.keys()
+	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return need[a][0] < need[b][0])
+	for t: Vector2i in loaded.keys():
+		if not need.has(t) and _distance(t, x, z) > radius * 1.1: _drop(t)
+	# Over budget: the farthest tiles go first, never those the car can reach.
+	if used_mb > budget_mb:
+		for i in range(order.size() - 1, -1, -1):
+			var t: Vector2i = order[i]
+			if used_mb <= budget_mb * 0.95 or need[t][1] < 200.0: break
+			if loaded.has(t): _drop(t)
+	late = 0
+	for t: Vector2i in order:
+		if need[t][1] < 150.0 and not loaded.has(t): late += 1
+		if jobs.size() >= max_jobs: continue
+		if jobs.has(t): continue
+		var lod := _lod(t, need[t][1])
+		if lod < 0 or (loaded.has(t) and loaded[t].lod == lod): continue
+		if not loaded.has(t) and need[t][1] > 200.0 and used_mb + float(source.lods(t)[lod].bytes) / 1048576.0 > budget_mb: continue
+		if source.begin(t, lod): jobs[t] = lod
+
+func _collect(limit: int) -> void:
+	var done := 0
+	for t: Vector2i in jobs.keys():
+		if done >= limit: return
+		var state: int = source.poll(t, jobs[t])
+		if state == 0: continue
+		var lod: int = jobs[t]; jobs.erase(t)
+		var n: Node3D = source.take(t, lod) if state == 1 else null
+		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
+		if loaded.has(t): _drop(t)
+		_place(n, t); add_child(n)
+		var mb := float(source.lods(t)[lod].bytes) / 1048576.0
+		loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1; done += 1
+
+func _drop(t: Vector2i) -> void:
+	used_mb -= loaded[t].bytes; (loaded[t].node as Node3D).queue_free(); loaded.erase(t)

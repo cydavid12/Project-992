@@ -1,0 +1,175 @@
+// Small GDExtension for what Godot cannot do on macOS: desktop window level, visibility, heat, power, GPU load, start at login.
+// Plain C. Apple functions are looked up at run time, so it cross-builds on Linux without an Apple SDK. arm64 only: the
+// objc_msgSend casts below rely on the arm64 calling convention for NSRect.
+// GDScript: P992Native.query(op: int, a: int) -> float. Unknown or failed: -1.
+#include "gdextension_interface.h"
+#include <stdint.h>
+#include <stddef.h>
+
+enum { OP_VERSION = 0, OP_ACCESSORY = 1, OP_DESKTOP_WINDOW = 2, OP_WINDOW_VISIBLE = 3, OP_THERMAL = 4, OP_LOW_POWER = 5, OP_ON_BATTERY = 6,
+	OP_FOOTPRINT_MB = 7, OP_GPU_PERCENT = 8, OP_DISPLAY_ASLEEP = 9, OP_LOGIN_STATUS = 10, OP_LOGIN_ON = 11, OP_LOGIN_OFF = 12,
+	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15 };
+
+#ifdef __APPLE__
+#if !defined(__aarch64__)
+#error "arm64 only"
+#endif
+extern void *dlopen(const char *, int);
+extern void *dlsym(void *, const char *);
+#define ANY ((void *)-2) /* RTLD_DEFAULT on macOS */
+typedef void *id; typedef void *SEL; typedef struct { double x, y, w, h; } Rect;
+static id (*cls)(const char *); static SEL (*sel)(const char *); static void *send_;
+static void *(*pool_push)(void); static void (*pool_pop)(void *);
+#define MSG(R, ...) ((R (*)(id, SEL, ##__VA_ARGS__))send_)
+
+static int ready(void) {
+	if (send_) return 1;
+	cls = dlsym(ANY, "objc_getClass"); sel = dlsym(ANY, "sel_registerName");
+	pool_push = dlsym(ANY, "objc_autoreleasePoolPush"); pool_pop = dlsym(ANY, "objc_autoreleasePoolPop");
+	if (!cls || !sel || !pool_push || !pool_pop) return 0;
+	send_ = dlsym(ANY, "objc_msgSend"); return send_ != 0;
+}
+static void *lib(const char *path, const char *name) { void *h = dlopen(path, 1); return h ? dlsym(h, name) : 0; }
+#define IOKIT "/System/Library/Frameworks/IOKit.framework/IOKit"
+#define CF "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+#define CG "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+
+static void *cfstr(const char *s) {
+	void *(*make)(void *, const char *, uint32_t) = lib(CF, "CFStringCreateWithCString"); return make ? make(0, s, 0x08000100) : 0;
+}
+static void cfrelease(void *o) { void (*r)(void *) = lib(CF, "CFRelease"); if (r && o) r(o); }
+
+static double gpu_percent(void) {
+	void *(*matching)(const char *) = lib(IOKIT, "IOServiceMatching");
+	int (*services)(uint32_t, void *, uint32_t *) = lib(IOKIT, "IOServiceGetMatchingServices");
+	uint32_t (*next)(uint32_t) = lib(IOKIT, "IOIteratorNext");
+	int (*release)(uint32_t) = lib(IOKIT, "IOObjectRelease");
+	void *(*property)(uint32_t, void *, void *, uint32_t) = lib(IOKIT, "IORegistryEntryCreateCFProperty");
+	const void *(*value)(void *, const void *) = lib(CF, "CFDictionaryGetValue");
+	unsigned char (*number)(const void *, long, void *) = lib(CF, "CFNumberGetValue");
+	if (!matching || !services || !next || !release || !property || !value || !number) return -1;
+	uint32_t it = 0, e; double best = -1;
+	if (services(0, matching("IOAccelerator"), &it) != 0) return -1;
+	void *stats = cfstr("PerformanceStatistics"), *key = cfstr("Device Utilization %");
+	while (stats && key && (e = next(it))) {
+		void *d = property(e, stats, 0, 0);
+		if (d) { const void *n = value(d, key); double v; if (n && number(n, 13, &v) && v > best) best = v; cfrelease(d); }
+		release(e);
+	}
+	release(it); cfrelease(stats); cfrelease(key); return best;
+}
+
+static double session_flag(const char *name) {
+	void *(*copy)(void) = lib(CG, "CGSessionCopyCurrentDictionary"); const void *(*value)(void *, const void *) = lib(CF, "CFDictionaryGetValue");
+	unsigned char (*truth)(const void *) = lib(CF, "CFBooleanGetValue"); if (!copy || !value || !truth) return -1;
+	void *d = copy(); if (!d) return -1; void *k = cfstr(name); const void *b = k ? value(d, k) : 0; double r = b && truth(b) ? 1 : 0; cfrelease(k); cfrelease(d); return r;
+}
+
+static double desktop_window(id w, int64_t screen) {
+	int32_t (*level_for)(int32_t) = lib(CG, "CGWindowLevelForKey"); if (!w || !level_for) return -1;
+	int64_t level = level_for(2); /* kCGDesktopWindowLevelKey: above the picture, below the icons */
+	id screens = MSG(id)(cls("NSScreen"), sel("screens")); uint64_t n = MSG(uint64_t)(screens, sel("count"));
+	if ((uint64_t)screen >= n) return -1;
+	Rect f = MSG(Rect)(MSG(id, uint64_t)(screens, sel("objectAtIndex:"), (uint64_t)screen), sel("frame")), g = MSG(Rect)(w, sel("frame"));
+	int moved = f.x != g.x || f.y != g.y || f.w != g.w || f.h != g.h;
+	if (!moved && MSG(int64_t)(w, sel("level")) == level && MSG(unsigned char)(w, sel("isVisible"))) return 0;
+	MSG(void, uint64_t)(w, sel("setCollectionBehavior:"), 1u | 16u | 64u | 512u); /* all Spaces, stationary, not in the window cycle, no full screen */
+	MSG(void, unsigned char)(w, sel("setIgnoresMouseEvents:"), 1);
+	MSG(void, unsigned char)(w, sel("setHasShadow:"), 0);
+	MSG(void, unsigned char)(w, sel("setHidesOnDeactivate:"), 0);
+	MSG(void, unsigned char)(w, sel("setCanHide:"), 0);
+	MSG(void, unsigned char)(w, sel("setMovable:"), 0);
+	MSG(void, int64_t)(w, sel("setLevel:"), level);
+	if (moved) MSG(void, Rect, unsigned char)(w, sel("setFrame:display:"), f, 1);
+	MSG(void)(w, sel("orderFrontRegardless"));
+	return 1;
+}
+
+static id activity;
+static double run(int64_t op, int64_t a) {
+	if (op == OP_VERSION) return 1;
+	if (!ready()) return -1;
+	id info = MSG(id)(cls("NSProcessInfo"), sel("processInfo"));
+	switch (op) {
+		case OP_ACCESSORY: { id app = MSG(id)(cls("NSApplication"), sel("sharedApplication")); return MSG(unsigned char, int64_t)(app, sel("setActivationPolicy:"), 1); }
+		case OP_DESKTOP_WINDOW: return -1; /* two values needed: see query() */
+		case OP_WINDOW_VISIBLE: return a ? ((MSG(uint64_t)((id)a, sel("occlusionState")) & 2u) != 0) : -1;
+		case OP_THERMAL: return (double)MSG(int64_t)(info, sel("thermalState"));
+		case OP_LOW_POWER: return MSG(unsigned char)(info, sel("isLowPowerModeEnabled"));
+		case OP_ON_BATTERY: { double (*left)(void) = lib(IOKIT, "IOPSGetTimeRemainingEstimate"); return left ? left() != -2.0 : -1; } /* -2: unlimited, on mains */
+		case OP_FOOTPRINT_MB: { int (*usage)(int, int, void *) = dlsym(ANY, "proc_pid_rusage"); int (*pid)(void) = dlsym(ANY, "getpid");
+			uint64_t b[64] = { 0 }; return usage && pid && usage(pid(), 0, b) == 0 ? (double)b[9] / 1048576.0 : -1; } /* rusage_info_v0.ri_phys_footprint */
+		case OP_GPU_PERCENT: return gpu_percent();
+		case OP_DISPLAY_ASLEEP: { uint32_t (*asleep)(uint32_t) = lib(CG, "CGDisplayIsAsleep"), (*first)(void) = lib(CG, "CGMainDisplayID"); return asleep && first ? asleep(first()) : -1; }
+		case OP_SCREEN_LOCKED: return session_flag("CGSSessionScreenIsLocked");
+		case OP_LOGIN_STATUS: case OP_LOGIN_ON: case OP_LOGIN_OFF: {
+			dlopen("/System/Library/Frameworks/ServiceManagement.framework/ServiceManagement", 1);
+			id c = cls("SMAppService"); if (!c) return -1; id s = MSG(id)(c, sel("mainAppService")); if (!s) return -1;
+			if (op == OP_LOGIN_ON && !MSG(unsigned char, id *)(s, sel("registerAndReturnError:"), 0)) return -1;
+			if (op == OP_LOGIN_OFF && !MSG(unsigned char, id *)(s, sel("unregisterAndReturnError:"), 0)) return -1;
+			return (double)MSG(int64_t)(s, sel("status")); } /* 0 off, 1 on, 2 needs approval in System Settings, 3 not found */
+		case OP_ACTIVITY_BEGIN: if (!activity) { id why = cfstr("Moving desktop picture");
+				activity = MSG(id, uint64_t, id)(info, sel("beginActivityWithOptions:reason:"), 0x00EFFFFFu, why); cfrelease(why); MSG(id)(activity, sel("retain")); } return 1;
+		case OP_ACTIVITY_END: if (activity) { MSG(void, id)(info, sel("endActivity:"), activity); MSG(void)(activity, sel("release")); activity = 0; } return 0;
+	}
+	return -1;
+}
+static double query(int64_t op, int64_t a, int64_t b) {
+	if (!ready()) return -1;
+	void *p = pool_push(); double r = op == OP_DESKTOP_WINDOW ? desktop_window((id)a, b) : run(op, a); pool_pop(p); return r;
+}
+#else // Linux: lets the registration and the GDScript side be tested. Knows nothing about a Mac.
+static double query(int64_t op, int64_t a, int64_t b) { (void)a; (void)b; return op == OP_VERSION ? 1 : -1; }
+#endif
+
+// ---- Godot side: one class, one static method -------------------------------------------------------------------------------
+static GDExtensionClassLibraryPtr library;
+static GDExtensionInterfaceStringNameNewWithLatin1Chars name_new;
+static GDExtensionInterfaceStringNewWithUtf8Chars string_new;
+static GDExtensionInterfaceClassdbRegisterExtensionClass4 class_register;
+static GDExtensionInterfaceClassdbRegisterExtensionClassMethod method_register;
+static GDExtensionInterfaceClassdbUnregisterExtensionClass class_unregister;
+static GDExtensionInterfaceClassdbConstructObject2 object_new;
+static GDExtensionInterfaceObjectSetInstance object_bind;
+static GDExtensionVariantFromTypeConstructorFunc variant_from_float;
+static GDExtensionTypeFromVariantConstructorFunc int_from_variant;
+static uint64_t n_class, n_parent, n_method, n_op, n_a, n_b, n_empty, s_empty;
+static char token;
+
+static GDExtensionObjectPtr make(void *u, GDExtensionBool notify) { (void)u; (void)notify; GDExtensionObjectPtr o = object_new(&n_parent); object_bind(o, &n_class, &token); return o; }
+static void drop(void *u, GDExtensionClassInstancePtr i) { (void)u; (void)i; }
+static void on_call(void *u, GDExtensionClassInstancePtr self, const GDExtensionConstVariantPtr *args, GDExtensionInt n, GDExtensionVariantPtr ret, GDExtensionCallError *err) {
+	(void)u; (void)self; int64_t v[3] = { 0, 0, 0 };
+	if (n != 3) { err->error = n < 3 ? GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS : GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS; err->expected = 3; return; }
+	for (int i = 0; i < 3; i++) int_from_variant(&v[i], (GDExtensionVariantPtr)args[i]);
+	double r = query(v[0], v[1], v[2]); variant_from_float(ret, &r); err->error = GDEXTENSION_CALL_OK;
+}
+static void on_ptrcall(void *u, GDExtensionClassInstancePtr self, const GDExtensionConstTypePtr *args, GDExtensionTypePtr ret) {
+	(void)u; (void)self; *(double *)ret = query(*(const int64_t *)args[0], *(const int64_t *)args[1], *(const int64_t *)args[2]);
+}
+static GDExtensionPropertyInfo prop(GDExtensionVariantType t, void *name) { GDExtensionPropertyInfo p = { t, name, &n_empty, 0, &s_empty, 6 }; return p; }
+
+static void initialize(void *u, GDExtensionInitializationLevel level) {
+	(void)u; if (level != GDEXTENSION_INITIALIZATION_SCENE) return;
+	name_new(&n_class, "P992Native", 0); name_new(&n_parent, "Object", 0); name_new(&n_method, "query", 0); name_new(&n_op, "op", 0);
+	name_new(&n_a, "a", 0); name_new(&n_b, "b", 0); name_new(&n_empty, "", 0); string_new(&s_empty, "");
+	static GDExtensionClassCreationInfo4 c; c.is_exposed = 1; c.create_instance_func = make; c.free_instance_func = drop;
+	class_register(library, &n_class, &n_parent, &c);
+	GDExtensionPropertyInfo args[3] = { prop(GDEXTENSION_VARIANT_TYPE_INT, &n_op), prop(GDEXTENSION_VARIANT_TYPE_INT, &n_a), prop(GDEXTENSION_VARIANT_TYPE_INT, &n_b) };
+	GDExtensionClassMethodArgumentMetadata meta[3] = { 0, 0, 0 }; GDExtensionPropertyInfo ret = prop(GDEXTENSION_VARIANT_TYPE_FLOAT, &n_empty);
+	GDExtensionClassMethodInfo m = { &n_method, 0, on_call, on_ptrcall, GDEXTENSION_METHOD_FLAG_NORMAL | GDEXTENSION_METHOD_FLAG_STATIC, 1, &ret, 0, 3, args, meta, 0, 0 };
+	method_register(library, &n_class, &m);
+}
+static void deinitialize(void *u, GDExtensionInitializationLevel level) { (void)u; if (level == GDEXTENSION_INITIALIZATION_SCENE) class_unregister(library, &n_class); }
+
+__attribute__((visibility("default"))) GDExtensionBool p992_init(GDExtensionInterfaceGetProcAddress get, GDExtensionClassLibraryPtr lib_, GDExtensionInitialization *out) {
+	library = lib_;
+	name_new = (void *)get("string_name_new_with_latin1_chars"); string_new = (void *)get("string_new_with_utf8_chars");
+	class_register = (void *)get("classdb_register_extension_class4"); method_register = (void *)get("classdb_register_extension_class_method");
+	class_unregister = (void *)get("classdb_unregister_extension_class"); object_new = (void *)get("classdb_construct_object2"); object_bind = (void *)get("object_set_instance");
+	GDExtensionInterfaceGetVariantFromTypeConstructor from = (void *)get("get_variant_from_type_constructor");
+	GDExtensionInterfaceGetVariantToTypeConstructor to = (void *)get("get_variant_to_type_constructor");
+	if (!name_new || !string_new || !class_register || !method_register || !class_unregister || !object_new || !object_bind || !from || !to) return 0;
+	variant_from_float = from(GDEXTENSION_VARIANT_TYPE_FLOAT); int_from_variant = to(GDEXTENSION_VARIANT_TYPE_INT);
+	out->minimum_initialization_level = GDEXTENSION_INITIALIZATION_SCENE; out->initialize = initialize; out->deinitialize = deinitialize; return 1;
+}
