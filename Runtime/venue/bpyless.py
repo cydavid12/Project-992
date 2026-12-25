@@ -16,11 +16,11 @@ def write_mesh(path, surfaces, meta=None):
     with open(path + ".bin", "wb") as f:
         for name, s in surfaces.items():
             h = dict(material=name, vertices=len(s["v"]), indices=len(s["i"]), at={})
-            for k, t in (("v", "<f4"), ("n", "<f4"), ("uv", "<f4"), ("uv2", "<f4"), ("col", "u1"), ("i", "<i4")):
+            for k, t in (("v", "<f4"), ("n", "<f4"), ("uv", "<f4"), ("uv2", "<f4"), ("col", "u1"), ("base", "u1"), ("i", "<i4")):
                 if s.get(k) is None:
                     continue
                 a = np.asarray(s[k])
-                a = np.round(np.clip(a, 0, 1) * 255) if k == "col" else a
+                a = np.round(np.clip(a, 0, 1) * 255) if k in ("col", "base") else a
                 b = np.ascontiguousarray(a, t).tobytes()
                 f.write(b); h["at"][k] = [off, len(b)]; off += len(b)
             head.append(h)
