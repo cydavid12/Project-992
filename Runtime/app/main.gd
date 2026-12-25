@@ -48,7 +48,7 @@ func _ready() -> void:
 	fixed_step = opt.num("step", 0.0)
 	_set_clock()
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
-	set_quality(opt.text("preset", "balanced"))
+	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
@@ -259,6 +259,7 @@ func set_quality(n: String) -> void:
 	preset_name = n; governor.tier = Presets.ORDER.find(n)
 	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
 	if nature: nature.set_quality(Presets.nature_detail(n))
+	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.
@@ -269,9 +270,10 @@ func cpu_ms() -> float:
 func _govern(delta: float) -> void:
 	var work := maxf(gpu_ms(), cpu_ms())
 	if gpu_ms() <= 0.0: work = maxf(work, delta * 1000.0 * (0.8 if delta * 1000.0 < governor.target_ms * 1.1 else 1.0))
-	var vp := get_viewport(); var r := governor.observe(work, delta, vp.scaling_3d_scale, 0.45, minf(1.0, float(preset.scale) * 1.25))
+	var vp := get_viewport(); var r := governor.observe(work, delta, vp.scaling_3d_scale, Presets.FLOOR, 1.0)
 	if r.has("scale"): vp.scaling_3d_scale = Presets.clamped(r.scale, vp.scaling_3d_mode)
-	if r.has("tier"): preset_name = Presets.ORDER[r.tier]; preset = Presets.apply(preset_name, vp, rig, tiles, opt.text("upscaler", "auto"))
+	if r.has("tier"): preset_name = Presets.ORDER[r.tier]; preset = Presets.apply(preset_name, vp, rig, tiles, opt.text("upscaler", "auto"), true)
+	if r.has("tier") and nature: nature.set_quality(Presets.nature_detail(preset_name))
 
 ## The sea's textures exist only after its first pass on the graphics chip. A material given one before that cannot be drawn and can crash
 ## the engine, so it gets them, and becomes visible, when all of them are real.

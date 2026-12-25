@@ -13,7 +13,7 @@ func _shot() -> void:
 	var times: PackedStringArray = main.opt.text("times", main.opt.text("time")).split(",")
 	for n in times.size():
 		if main.opt.has("times"): main._set_clock(times[n]); main.resume_after_gap()
-		for i in int(main.opt.num("frames", 24)):
+		for i in int(main.opt.num("frames", 48)):
 			if blind:
 				main._frame(1.0 / 30.0, false)     # headless runs the drive as fast as it can: ten steps to one engine frame
 				if i % 10 == 0: await get_tree().process_frame
@@ -22,7 +22,7 @@ func _shot() -> void:
 		if not blind:
 			var img := get_viewport().get_texture().get_image()
 			if img.save_png(p) != OK: bad += 1
-		print("P992 shot ", "none (headless)" if blind else p, " sun ", snappedf(rad_to_deg(asin(main.rig.sun_dir.y)), 0.1), " tiles ", main.tiles.loaded.size(), " stand-ins ", main.standins, " z ", snappedf(main.director.ego().z, 1.0), " rebased to ", main.origin[2], " nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " objects ", Performance.get_monitor(Performance.OBJECT_COUNT), " memory MB ", snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), " worst script ms ", snappedf(main.worst_ms, 0.1))
+		print("P992 shot ", "none (headless)" if blind else p, " ", get_viewport().size, " x", snappedf(get_viewport().scaling_3d_scale, 0.01), " ", main.preset_name, " sun ", snappedf(rad_to_deg(asin(main.rig.sun_dir.y)), 0.1), " tiles ", main.tiles.loaded.size(), " stand-ins ", main.standins, " z ", snappedf(main.director.ego().z, 1.0), " rebased to ", main.origin[2], " nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " objects ", Performance.get_monitor(Performance.OBJECT_COUNT), " memory MB ", snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), " worst script ms ", snappedf(main.worst_ms, 0.1))
 		main.worst_ms = 0.0
 	get_tree().quit(1 if bad else 0)
 
@@ -41,7 +41,7 @@ func _bench() -> void:
 	var report := {"app": ProjectSettings.get_setting("application/config/version"), "engine": Engine.get_version_info().string, "os": OS.get_name() + " " + OS.get_version(),
 		"cpu": OS.get_processor_name(), "cores": OS.get_processor_count(), "memory_mb": roundi(OS.get_memory_info().physical / 1048576.0),
 		"gpu": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(), "helper": Mac.present(),
-		"software_renderer": RenderingServer.get_video_adapter_name().contains("llvmpipe"), "window": [get_window().size.x, get_window().size.y],
+		"software_renderer": RenderingServer.get_video_adapter_name().contains("llvmpipe"), "window": [get_window().size.x, get_window().size.y], "picture": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y], "screen_pixels": [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], "screen_scale": DisplayServer.screen_get_scale(),
 		"world": main.slug, "stand_ins": Array(main.standins), "seconds_per_section": length, "on_battery": Mac.ask(Mac.ON_BATTERY), "sections": []}
 	for name: String in main.opt.text("sections", ",".join(SECTIONS)).split(","): report.sections.append(await _section(name, length, dir, csv))
 	csv.close(); report.thermal_end = Mac.ask(Mac.THERMAL)
