@@ -281,12 +281,17 @@ func _load_path(p: String) -> PackedInt32Array:
 	if path_dir == "-":
 		return PackedInt32Array()
 	var dir: String = path_dir if path_dir != "" else get_script().resource_path.get_base_dir() + "/paths"
-	if not FileAccess.file_exists(dir.path_join(p + ".json")):
+	var file: String = files.get(p, data.path_join(p + ".p9g")).get_basename() + ".path.json"      # made together with this graph
+	if not FileAccess.file_exists(file):
+		file = dir.path_join(p + ".json")
+	if not FileAccess.file_exists(file):
 		return PackedInt32Array()
-	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(p + ".json")))
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl:
 		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)
 		return PackedInt32Array()
+	for k in j.get("signal_offsets", {}):
+		graph.tls_offset[int(k)] = float(j.signal_offsets[k])
 	plan = {}
 	for i in j.edges.size():
 		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
