@@ -21,4 +21,4 @@ def world(p):
     return [round(float(e[0]), 2), round(float(e[1]), 2), round(float(P.height(e[None])[0]) + p[2], 2)]
 
 
-json.dump([{"name": n, "eye": world(VIEW[n][0]), "at": world(VIEW[n][1]), "fov": VIEW[n][2], "time": t, "weather": {"cloud": .8, "rain": .5, "wetness": 1.0} if "--wet" in sys.argv else {"cloud": .25}} for n in a], open(sys.argv[1], "w"))
+json.dump([{"name": n, "eye": world(VIEW[n][0]), "at": world(VIEW[n][1]), "fov": VIEW[n][2], "time": t, "ev": 0.0 if int(t[11:13]) > 19 else 1.6, "weather": {"cloud": .8, "rain": .5, "wetness": 1.0} if "--wet" in sys.argv else {"cloud": .25}} for n in a], open(sys.argv[1], "w"))

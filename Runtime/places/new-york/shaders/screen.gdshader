@@ -2,8 +2,8 @@
 render_mode diffuse_burley;
 // Advertising screens. UV 0..1 across the whole screen (v down), UV2 size in metres, CUSTOM0 (three picture numbers, phase, changes per minute, id)
 uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float day = 2.6;
-uniform float dark = 3.4;
+uniform float day = 6500.0;    // nits of a white picture: these walls run near full power in daylight and are dimmed after dark
+uniform float dark = 420.0;
 varying flat vec4 cu;
 void vertex() { cu = CUSTOM0; }
 vec3 pic(float k, vec2 uv, float t, float id) {

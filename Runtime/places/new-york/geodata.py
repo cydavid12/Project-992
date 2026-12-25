@@ -14,6 +14,7 @@ import urllib.request
 import numpy as np
 from shapely import make_valid
 from shapely.geometry import Polygon, box
+from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -154,6 +155,12 @@ def buildings(fr, bx, where, areas):
             how["steps estimated"] = how.get("steps estimated", 0) + 1
         if len(tiers) > 1:
             x["top"] = max(t[1] for t in tiers)
+            gap = foot.difference(unary_union([t[0].buffer(.05) for t in tiers if t[2] < 6]))
+            for p in polys(gap.buffer(-.8).buffer(.8)):                  # the map draws only raised parts here: the house still stands on the ground
+                if p.area > 25:
+                    z = [t[2] for t in tiers if t[2] >= 6 and t[0].intersection(p).area > 2]
+                    tiers.append((p, min(z) if z else min(t[1] for t in tiers), 0., {}))
+                    how["ground floors closed"] = how.get("ground floors closed", 0) + 1
             tiers = stacked(tiers)
             for n, (p, h, z, t) in enumerate(sorted(tiers, key=lambda q: -q[1])):
                 out.append(rec(f"{i}.{n}", p, h, z, part_of=i))
