@@ -100,7 +100,7 @@ func _collect(limit: int) -> void:
 		var n: Node3D = source.take(t, lod) if state == 1 else null
 		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
 		if loaded.has(t): _drop(t)
-		_place(n, t); add_child(n)
+		StreetLights.announce(n); _place(n, t); add_child(n)
 		var mb := float(source.lods(t)[lod].bytes) / 1048576.0
 		loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1; done += 1
 
