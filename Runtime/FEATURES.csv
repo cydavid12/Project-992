@@ -423,10 +423,10 @@ LIV08,"Pedestrians, cyclists, boats, trains, wildlife, aircraft where they belon
 LIV09,Parked cars on the streets,Operation 48,streets,open,
 LIV10,"Location-aware weather: clear, cloud, rain, thunder, fog, snow, wind, haze",Operation 48,director,open,
 LIV11,"Rain changes road, reflections, car, visibility, speed, grip and sound",Operation 48,light,open,
-LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,open,
+LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,built,Handoff/renders/light/miami_day_low_dusk_night.jpg; Runtime/light/test/check_almanac.gd
 LIV13,Volumetric natural clouds that evolve,Operation 48,light,open,
-LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,open,
-LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,open,
+LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,built,Runtime/light/test/check_smooth.gd; Handoff/renders/light/miami_day_low_dusk_night.jpg
+LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,built,Handoff/renders/light/miami_hotels_night_rain.jpg; Handoff/renders/light/miami_night_real_street.jpg
 LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,"partly, rt/facades: Art Deco, Mediterranean, mid-century slab and shop-row families with real openings and entrances on the Miami set path (Handoff/renders/runtime/facades/variants_and_night.jpg); other places are worldgen classes"
 LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,built,"rt/facades window shader on the Miami fronts (rooms, curtains, blinds, lamps; some lit at night, own colours): Handoff/renders/runtime/facades/ocean_drive_fronts.jpg; software rasteriser only"
 LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,"partly, rt/facades: balconies with rails, neon, blade, roof and shop signs on Miami fronts (Handoff/renders/runtime/facades/set_path_15th_to_5th.jpg); roof equipment is boxes only, no fire escapes"
