@@ -1,0 +1,296 @@
+{
+ "_note": "category = Commons category|topic (used first); near = lat,lon,radius_m and search = full-text (both often answer 'too busy'; use: find --search). Fictional places use real analogues.",
+ "miami": {
+  "near": [
+   "25.7801,-80.1323,500",
+   "25.7772,-80.1700,900",
+   "25.7845,-80.1300,500",
+   "25.7830,-80.1880,500"
+  ],
+  "search": [
+   "MacArthur Causeway Miami|road",
+   "Ocean Drive Miami Beach street|architecture",
+   "Ocean Drive Miami Beach night neon|night",
+   "Collins Avenue Miami Beach street|street",
+   "Miami skyline from causeway Biscayne Bay|skyline",
+   "Miami skyline night Biscayne Bay|night",
+   "Brickell Avenue Miami street|street",
+   "Miami Beach street rain wet|wet",
+   "Miami palm trees street road|vegetation",
+   "Miami traffic highway cars|traffic",
+   "Port of Miami cruise ships causeway|skyline",
+   "Miami thunderstorm clouds skyline|weather",
+   "Interstate 395 Miami|road"
+  ],
+  "category": [
+   "MacArthur Causeway|road",
+   "Ocean Drive (Miami Beach, Florida)|architecture",
+   "Night in Miami Beach, Florida|night",
+   "Streets in Miami Beach, Florida|street",
+   "Brickell Avenue|street",
+   "Biscayne Boulevard|street",
+   "Miami Beach Architectural District|architecture",
+   "Interstate 395 (Florida)|road"
+  ]
+ },
+ "iceland": {
+  "near": [
+   "63.4186,-19.0060,1500"
+  ],
+  "search": [
+   "Hringvegur Vík í Mýrdal|road",
+   "Iceland ring road Route 1 Mýrdalur|road",
+   "Reynisdrangar Vik|skyline",
+   "Vík í Mýrdal village church|architecture",
+   "Mýrdalssandur road|road",
+   "Iceland Route 1 rain fog|weather",
+   "Reynisfjall|vegetation",
+   "Reynisfjara waves|weather",
+   "Iceland ring road winter snow|weather",
+   "Iceland lupins Vik|vegetation",
+   "Iceland aurora road|night",
+   "Iceland road markers yellow posts asphalt|road",
+   "Skógafoss road|road"
+  ],
+  "category": [
+   "Hringvegur|road",
+   "Víkurkirkja|architecture",
+   "Vík í Mýrdal|architecture",
+   "Mýrdalssandur|road",
+   "Reynisdrangar|skyline",
+   "Reynisfjall|vegetation",
+   "Reynisfjara|weather",
+   "Roads in Iceland|road"
+  ]
+ },
+ "new-york": {
+  "near": [
+   "40.7580,-73.9855,250",
+   "40.7614,-73.9820,250"
+  ],
+  "search": [
+   "Seventh Avenue Manhattan street traffic|street",
+   "Times Square night traffic|night",
+   "Times Square rain wet street reflections|wet",
+   "Times Square taxi street level daytime|street",
+   "Manhattan street steam manhole|air",
+   "New York City street pavement asphalt crosswalk|road",
+   "Sixth Avenue Manhattan street view cars|traffic",
+   "West Side Highway Manhattan|road",
+   "Brooklyn Bridge roadway cars|road",
+   "Broadway SoHo Manhattan street|architecture",
+   "Manhattan avenue canyon street view|street",
+   "New York City snow street taxi|weather",
+   "FDR Drive Manhattan|road"
+  ],
+  "category": [
+   "Times Square at night|night",
+   "7th Avenue (Manhattan)|street",
+   "Taxis in New York City|traffic",
+   "Streets in Manhattan|street",
+   "Snow in New York City|weather",
+   "42nd Street (Manhattan)|street",
+   "West Side Highway|road",
+   "Rain in New York City|wet",
+   "Broadway (Manhattan)|street"
+  ]
+ },
+ "dubai": {
+  "near": [
+   "25.2095,55.2741,500",
+   "25.1929,55.2750,500"
+  ],
+  "search": [
+   "Sheikh Zayed Road Dubai|road",
+   "Sheikh Zayed Road night|night",
+   "Dubai skyline haze|air",
+   "Dubai Marina street road|street",
+   "Downtown Dubai boulevard street|street",
+   "Museum of the Future Sheikh Zayed Road|architecture",
+   "Dubai traffic highway cars|traffic",
+   "Dubai metro viaduct Sheikh Zayed Road|road",
+   "Burj Khalifa from road|skyline",
+   "Dubai fog skyscrapers|weather",
+   "Dubai sandstorm dust|weather",
+   "Dubai rain flooded road|wet",
+   "Dubai palm trees road median|vegetation"
+  ],
+  "category": [
+   "Sheikh Zayed Road|road",
+   "Museum of the Future|architecture",
+   "Skylines of Dubai|skyline",
+   "Night in Dubai|night",
+   "Streets in Dubai|street",
+   "Road transport in Dubai|traffic",
+   "Dubai Marina|architecture"
+  ]
+ },
+ "tokyo": {
+  "near": [
+   "35.6938,139.7010,300",
+   "35.6922,139.6965,300"
+  ],
+  "search": [
+   "Yasukuni-dori Shinjuku|street",
+   "Kabukicho night neon street|night",
+   "Shinjuku night rain wet street|wet",
+   "Shinjuku street traffic taxi|traffic",
+   "Nishi-Shinjuku skyscrapers street|architecture",
+   "Shinjuku Ome-kaido|road",
+   "Shinjuku O-guard|street",
+   "Shibuya crossing night|night",
+   "Shuto expressway Tokyo driving|road",
+   "Tokyo utility poles street wires|street",
+   "Shinjuku skyline|skyline",
+   "Ginza Chuo-dori street|street",
+   "Tokyo road markings asphalt|road"
+  ],
+  "category": [
+   "Night in Shinjuku|night",
+   "Nishi-Shinjuku|architecture",
+   "Skyscrapers in Nishi-Shinjuku|skyline",
+   "Rain in Tokyo|wet",
+   "Taxis in Tokyo|traffic"
+  ]
+ },
+ "amalfi": {
+  "near": [
+   "40.6281,14.4870,900",
+   "40.6262,14.4960,700"
+  ],
+  "search": [
+   "Strada statale 163 Amalfitana|road",
+   "SS163 Positano road|road",
+   "Positano panorama|architecture",
+   "Positano houses cliff street|architecture",
+   "Amalfi Coast road cars bend|traffic",
+   "Costiera Amalfitana strada|road",
+   "Positano night|night",
+   "Amalfi Coast road wall sea|road",
+   "Amalfi coast limestone cliffs vegetation|vegetation",
+   "Praiano road|street",
+   "Positano clouds weather|weather",
+   "Furore Amalfi coast road bridge|road"
+  ],
+  "category": [
+   "Strada Statale 163 Amalfitana|road",
+   "Views of Positano|architecture",
+   "Positano|architecture",
+   "Praiano|street",
+   "Amalfi Coast|vegetation",
+   "Buildings in Positano|architecture",
+   "Furore|road"
+  ]
+ },
+ "norway": {
+  "near": [
+   "67.9460,13.1320,1500",
+   "67.9330,13.0890,1500"
+  ],
+  "search": [
+   "E10 Lofoten road|road",
+   "Hamnøy bridge Lofoten|road",
+   "Reine Lofoten|architecture",
+   "Lofoten rorbu red cabins|architecture",
+   "Lofoten winter road snow|weather",
+   "Lofoten aurora|night",
+   "Sakrisøy|architecture",
+   "Lofoten midnight sun|air",
+   "Lofoten rain clouds mountains road|wet",
+   "Lofoten fish drying racks|street",
+   "Olstinden|skyline",
+   "Lofoten tunnel road E10|road"
+  ],
+  "category": [
+   "Hamnøy|architecture",
+   "Reine|architecture",
+   "Sakrisøy|architecture",
+   "Olstinden|skyline",
+   "Reinefjorden|air",
+   "E10 (Norway)|road"
+  ]
+ },
+ "swiss-alps": {
+  "near": [
+   "46.5720,8.3330,2000",
+   "46.5900,8.3280,1500"
+  ],
+  "search": [
+   "Grimselpass Strasse|road",
+   "Grimsel Pass road hairpin|road",
+   "Räterichsbodensee|road",
+   "Grimselsee|skyline",
+   "Handegg Grimselstrasse|road",
+   "Guttannen|architecture",
+   "Grimsel Hospiz|architecture",
+   "Grimselpass Granit Fels|vegetation",
+   "Grimselpass Nebel|weather",
+   "Grimselpass Schnee|weather",
+   "Alpine pass road night stars Switzerland|night",
+   "Furkapass Strasse Auto|traffic",
+   "Sustenpass Strasse|road"
+  ],
+  "category": [
+   "Grimselpass|road",
+   "Räterichsbodensee|road",
+   "Grimselsee|skyline",
+   "Grimsel Hospiz|architecture",
+   "Guttannen|architecture"
+  ]
+ },
+ "nocturne": {
+  "near": [],
+  "search": [
+   "Neon street night rain reflections|wet",
+   "Chongqing night street|night",
+   "Hong Kong night street neon wet|wet",
+   "Hong Kong elevated highway night|road",
+   "Chongqing elevated road buildings night|road",
+   "Osaka Dotonbori night rain|wet",
+   "Seoul night street rain|wet",
+   "Shanghai elevated road night blue|road",
+   "Hong Kong fog skyscrapers night|air",
+   "Hong Kong Mong Kok neon signs|architecture",
+   "Tokyo expressway night driving|road",
+   "wet asphalt night reflections car|road",
+   "Kowloon building facade air conditioners|architecture"
+  ],
+  "category": [
+   "Wet roads|wet",
+   "Night in Hong Kong|night",
+   "Neon signs in Hong Kong|architecture",
+   "Night in Chongqing|night",
+   "Dōtonbori at night|night",
+   "Yan'an Elevated Road|road",
+   "Wet streets|wet"
+  ]
+ },
+ "elysium": {
+  "near": [],
+  "search": [
+   "sea of clouds mountain road|air",
+   "Huangshan sea of clouds|air",
+   "Zhangjiajie pillars clouds|skyline",
+   "Tianmen Mountain road|road",
+   "Teide road sea of clouds|road",
+   "Madeira road above clouds|road",
+   "Pico do Arieiro clouds road|road",
+   "Meteora monasteries fog|architecture",
+   "Bealach mountain road guard wall stone|road",
+   "Transfagarasan road clouds|road",
+   "waterfall cliff jungle vines limestone|vegetation",
+   "cedar trees mountain mist|vegetation",
+   "Stelvio pass road wall|road",
+   "above clouds sunrise mountains golden|air"
+  ],
+  "category": [
+   "Sea of clouds|air",
+   "Sea of clouds in China|air",
+   "Tianmen Mountain|road",
+   "Roads in Madeira|road",
+   "Zhangjiajie National Forest Park|skyline",
+   "Transfăgărășan|road",
+   "Meteora|architecture"
+  ]
+ }
+}

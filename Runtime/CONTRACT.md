@@ -32,3 +32,9 @@ Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 2
 
 ## Size of the world (user, 25 December: "live, but not totally endless")
 Each place is a finite, connected area along its best real roads (the long drives in Shared/REAL_PLACES.md, about 30 to 75 minutes each), built well, not a whole endless city. The planner varies route, direction, stops, traffic, weather and events inside that corridor network and returns to roads only after a while. Build outward from the "Build first" stretch of each place; finished kilometres count, not size. Beyond the corridor: believable but undriveable surroundings, never a visible edge.
+
+## Technical details (runtime track)
+- Engine: Godot **4.8 stable** (10 December 2026), Forward+, Metal on the Mac. Install with `Runtime/app/tools/setup_linux.sh`; checksums are pinned there.
+- How each track plugs in, how to run and take pictures here: `Runtime/app/API.md`. State of the Mac app: `Runtime/app/MAC.md`.
+- Pictures here come from Mesa lavapipe under Xvfb (real Forward+ renderer on the processor). `--headless` runs logic only.
+- World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.
