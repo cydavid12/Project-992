@@ -36,7 +36,20 @@ S = {
 DENSE = {'spruce': 1.5, 'cypress': 1.6, 'cedar': 1.4, 'larch': 1.5, 'liveoak': 2.2, 'plane': 2.2, 'locust': 2.0, 'pine': 1.6}
 AGE = [dict(), dict(), dict(size=.62, thin=1.0, dead=.02), dict(size=1.08, thin=.62, dead=.20)]
 
-def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, dead=.05, t0=.22):
+HULL = {}
+def hulls(atlas, m):
+    """Outline of each of the four shoots of an atlas with at most m corners, in card coordinates (u right, v up). A card cut to it keeps the same picture and draws about half as many clear pixels."""
+    if (atlas, m) in HULL: return HULL[atlas, m]
+    import cv2; from scipy.spatial import ConvexHull
+    A = cv2.imread(os.path.join(ROOT, f"cache/nature/twigs/{atlas}_a.png"), -1)[..., 3]; n = A.shape[0] // 2; out = []; g = np.random.default_rng(5)
+    for c in range(4):
+        q = np.argwhere(cv2.dilate((A[c // 2 * n:c // 2 * n + n, c % 2 * n:c % 2 * n + n] > 100).astype(np.uint8), np.ones((7, 7))))[:, ::-1] / (n - 1.); q = q[ConvexHull(q).vertices]
+        t = np.sort(np.where(g.random((60000, m)) < .25, g.integers(0, 4, (60000, m)) * .25, g.random((60000, m))) * TAU, 1); N = np.stack([np.cos(t), np.sin(t)], -1); h = (N @ q.T).max(-1)          # m tangents at the outline; their corners must stay in the shoot's own cell
+        N2, h2 = np.roll(N, -1, 1), np.roll(h, -1, 1); k = N[..., 0] * N2[..., 1] - N[..., 1] * N2[..., 0]; ok = (k > .02).all(1); k = np.maximum(k, 1e-6); x = np.stack([(h * N2[..., 1] - h2 * N[..., 1]) / k, (h2 * N[..., 0] - h * N2[..., 0]) / k], -1); ok &= ((x > -.001) & (x < 1.001)).all((1, 2))
+        y = np.roll(x, -1, 1); area = np.where(ok, (x[..., 0] * y[..., 1] - x[..., 1] * y[..., 0]).sum(1) / 2, 9); P = x[area.argmin()] if area.min() < 1 else np.array([[0, 0], [1, 0], [1, 1], [0, 1]] + [[0, 1]] * (m - 4), float); out.append(np.c_[P[:, 0], 1 - P[:, 1]].clip(0, 1))
+    HULL[atlas, m] = np.array(out); return HULL[atlas, m]
+
+def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, dead=.05, t0=.22, inside=None, only=None):
     M = json.load(open(os.path.join(ROOT, "cache/nature/twigs/twigs.json")))[atlas]["m"] * size; per_m = per_m * DENSE.get(atlas, 1.8) * 1.45; size = size * .86; keep = (1, .62, .24, .11)[lod]; grow = (1, 1.18, 1.72, 2.45)[lod]
     i, k, q = vp._along(g, br, per_m * keep, t0); n = len(i)
     if lod: j = np.random.default_rng(3).random(n) < 1.02; i, k, q = i[j], k[j], q[j]
@@ -45,12 +58,28 @@ def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, d
     lev = unit(np.cross(tan, Z) + 1e-6); s2 = unit(lerp(s2, lev, flat)); d = unit(np.cos(a)[:, None] * tan + np.sin(a)[:, None] * s2 - droop * .5 * Z + g.normal(0, .12, (n, 3)))
     nh = unit(lerp(g.normal(0, 1, (n, 3)) + .5 * Z, np.tile(Z, (n, 1)), flat)); x = unit(np.cross(d, nh)); nr = np.cross(x, d); W = M * grow * g.uniform(.78, 1.15, n)
     deadb = np.random.default_rng(9).random(len(br)) < dead; cell = np.where(deadb[i] | (g.random(n) < .05), 3, g.integers(0, 3, n))
-    cols, rows = ((2, 3), (2, 2), (2, 2), (2, 2))[lod]; u, v = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows)); u, v = u.ravel(), v.ravel(); m = len(u); fold = .16 * (1 if cols == 3 else 0)
-    P = p[:, None] + W[:, None, None] * ((u - .5)[None, :, None] * x[:, None] + v[None, :, None] * d[:, None] + (fold * abs(u - .5) * 2)[None, :, None] * nr[:, None]) - (W[:, None] * (.10 + .34 * max(droop, 0)) * v[None] ** 2)[..., None] * Z
-    f = [[a, a + 1, a + cols + 1, a + cols] for r_ in range(rows - 1) for a in range(r_ * cols, r_ * cols + cols - 1)]; f = np.array(f)
-    uv = np.stack([(cell % 2)[:, None] * .5 + u[None] * .5, (cell // 2)[:, None] * .5 + (1 - v[None]) * .5], -1); ph = br.phase[i]
-    w = np.empty((n, m, 3)); w[..., 0], w[..., 1], w[..., 2] = sw[:, None], ph[:, None], sway_flutter * v[None]
-    F = (f[None] + (np.arange(n) * m)[:, None, None]).reshape(-1, 4); mesh.add(P.reshape(-1, 3), F, uv.reshape(-1, 2)[F], "twig." + atlas, np.repeat(np.clip(g.normal(.5, .16, n), 0, 1), m), w.reshape(-1, 3))
+    mid = p + W[:, None] * .55 * d
+    if only is not None: only.append((mid, W, sw)); return
+    if inside is not None: j = ~inside(mid); p, x, nr, d, W, cell, sw, i = p[j], x[j], nr[j], d[j], W[j], cell[j], sw[j], i[j]; n = len(p)          # shoots deep inside the closed part are never seen
+    m = (6, 5, 5, 4)[lod]; h = hulls(atlas, m)[cell]          # the nearest level is a fan round a middle that lies deeper: a shoot is not flat
+    if lod == 0: h = np.concatenate([h, np.tile([[[.5, .5]]], (n, 1, 1))], 1); f = np.array([[6, a, (a + 1) % 6] for a in range(6)]); m = 7
+    else: f = np.array([[0, a, a + 1] for a in range(1, m - 1)])
+    u, v = h[..., 0], h[..., 1]; fold = .16 * (lod == 0)
+    P = p[:, None] + W[:, None, None] * ((u - .5)[..., None] * x[:, None] + v[..., None] * d[:, None] + (fold * abs(u - .5) * 2)[..., None] * nr[:, None]) - (W[:, None] * (.10 + .34 * max(droop, 0)) * v ** 2)[..., None] * Z
+    uv = np.stack([(cell % 2)[:, None] * .5 + u * .5, (cell // 2)[:, None] * .5 + (1 - v) * .5], -1); ph = br.phase[i]
+    w = np.empty((n, m, 3)); w[..., 0], w[..., 1], w[..., 2] = sw[:, None], ph[:, None], sway_flutter * v
+    F = (f[None] + (np.arange(n) * m)[:, None, None]).reshape(-1, 3); mesh.add(P.reshape(-1, 3), F, uv.reshape(-1, 2)[F], "twig." + atlas, np.repeat(np.clip(g.normal(.5, .16, n), 0, 1), m), w.reshape(-1, 3))
+
+CORE = {"liveoak": .42, "seagrape": .45, "bougain": .5}          # closed crowns: share of the shoots of the nearest level that stay outside the closed inside
+def core(name, var, lod, atlas, build):
+    """The closed inside of a crown: a lumpy solid that follows the clumps of the nearest level's shoots, the same for all levels. It hides what lies behind it before any leaf card is drawn (no texture, no discard in the depth pass)
+    and closes the holes that made far crowns a dark net. Returns (test: is this point deep inside?, function that adds the solid to a mesh)."""
+    import fast_simplification as fs; from skimage.measure import marching_cubes; from scipy.ndimage import gaussian_filter, map_coordinates
+    c, W, sw = build(0); s_ = float(np.median(W)) * .62; h = s_ / 2.2; lo = c.min(0) - 5 * h; D = np.ceil((c.max(0) - lo) / h).astype(int) + 6; vol = np.zeros(D); np.add.at(vol, tuple(((c - lo) / h).round().astype(int).T), 1); vol = gaussian_filter(vol, 2.2)
+    at = lambda p: map_coordinates(vol, ((p - lo) / h).T, order=1); iso = float(np.quantile(at(c), CORE[atlas])); v, f, _, _ = marching_cubes(vol, iso); v = v * h + lo; n = (1500, 600, 220, 110)[lod]; v, f = np.asarray(v, np.float32), np.asarray(f)
+    if len(f) > n: v, f = fs.simplify(v, f, 1 - n / len(f))
+    def add(m): w = np.zeros((len(v), 3)); w[:, 0] = float(np.median(sw)); w[:, 1] = .5; m.add(v, f[:, ::-1], np.zeros(f.shape + (2,)), "twig.core_" + atlas, .5, w)
+    return (lambda p: at(p) > iso * 1.35), add
 
 def tree(name, var, lod):
     shade = lod == 3; lod = min(lod, 2)          # level 3 only casts shadows: trunk and few large cards
@@ -66,8 +95,15 @@ def tree(name, var, lod):
         b = vm.Branches(b.pts[:, ix], np.maximum(b.rad[:, ix], (0, .006, .014)[lod]), b.sway[:, ix], b.phase, b.length, b.parent, b.t); one = li == 0 and stems == 1
         kw = dict(flare=vp._flare(s.get("flare", .32), s["r"], var + 3, s.get("gnarl", 0))) if one else {}
         tubes(mesh, b, ((18, 10, 6) if one else (7, 5, 3) if li < 2 else (4, 3, 3))[lod], "bark." + (s["levels"][li - 1].get("bark", s["bark"]) if li else s["bark"]), .5, collar=.5 if li and lod < 2 else 0, **kw)
-    if stems == 1 and len(lv) > 2 and name != "cedar_lebanon": cards(mesh, g, lv[1], at, per * .35 * thin, size, flat, droop, lod + shade, dead=a.get("dead", .05), t0=.6)
-    cards(mesh, g, lv[-1], at, per * thin / f ** .5, size * f ** .35, flat, droop, lod + shade, dead=a.get("dead", .05), t0=.05 if name in ("spruce", "larch", "cypress") else .2)
+    def leaves(target, lod_, **k):
+        g = np.random.default_rng([key, 5])
+        if stems == 1 and len(lv) > 2 and name != "cedar_lebanon": cards(target, g, lv[1], at, per * .35 * thin, size, flat, droop, lod_, dead=a.get("dead", .05), t0=.6, **k)
+        cards(target, g, lv[-1], at, per * thin / f ** .5, size * f ** .35, flat, droop, lod_, dead=a.get("dead", .05), t0=.05 if name in ("spruce", "larch", "cypress") else .2, **k)
+    inside = None
+    if at in CORE:
+        def near(l): L_ = []; leaves(None, l, only=L_); return [np.concatenate(q) for q in zip(*L_)]
+        inside, solid = core(name, var, lod + shade, at, near); solid(mesh)
+    leaves(mesh, lod + shade, inside=inside)
     if s.get("fruit") and lod < 2: vp._fruit(mesh, g, s["fruit"], lv[-1], lod)
     return mesh
 
@@ -137,9 +173,9 @@ def hedge(name, var, lod):
     p += .035 * np.sin(p[:, :1] * 6.28 * 2 + var) * nr; p -= nr * g.uniform(.0, .16, n)[:, None]
     if var == 3: j = np.sin(p[:, 0] * 7 + 1) * np.sin(p[:, 2] * 5 + 2) < .45; p, nr = p[j], nr[j]; n = len(p)
     d = unit(nr * .55 + g.normal(0, .5, (n, 3)) + .45 * Z); br = vm.Branches(np.stack([p - d * .24 + d * .24 * t for t in (0, .5, 1)], 1), np.full((n, 3), .004), np.full((n, 3), .012), g.random(n), np.full(n, .24), np.zeros(n, int), np.zeros(n))
-    M = .30 * (.80, 1.15, 1.8)[lod]; x_ = unit(np.cross(d, nr + g.normal(0, .5, (n, 3)))); cell = np.where(g.random(n) < (.08 if var < 3 else .3), 3, g.integers(0, 3, n)); u, v = np.array([0, 1, 1, 0.]), np.array([0, 0, 1, 1.]); W = M * g.uniform(.8, 1.2, n)
-    P = p[:, None] - (d * W[:, None] * .75)[:, None] + W[:, None, None] * ((u - .5)[None, :, None] * x_[:, None] + v[None, :, None] * d[:, None]); F = np.arange(n * 4).reshape(-1, 4); uv = np.stack([(cell % 2)[:, None] * .5 + u[None] * .5, (cell // 2)[:, None] * .5 + (1 - v[None]) * .5], -1)
-    w = np.zeros((n, 4, 3)); w[..., 0], w[..., 1], w[..., 2] = .01, g.random(n)[:, None], .02 * v[None]; m.add(P.reshape(-1, 3), F, uv, "twig.ficus", np.repeat(np.clip(g.normal(.5, .18, n), 0, 1), 4), w.reshape(-1, 3))
+    M = .30 * (.80, 1.15, 1.8)[lod]; x_ = unit(np.cross(d, nr + g.normal(0, .5, (n, 3)))); cell = np.where(g.random(n) < (.08 if var < 3 else .3), 3, g.integers(0, 3, n)); h = hulls("ficus", 5)[cell]; u, v = h[..., 0], h[..., 1]; W = M * g.uniform(.8, 1.2, n)
+    P = p[:, None] - (d * W[:, None] * .75)[:, None] + W[:, None, None] * ((u - .5)[..., None] * x_[:, None] + v[..., None] * d[:, None]); F = (np.array([[0, 1, 2], [0, 2, 3], [0, 3, 4]])[None] + np.arange(n)[:, None, None] * 5).reshape(-1, 3); uv = np.stack([(cell % 2)[:, None] * .5 + u * .5, (cell // 2)[:, None] * .5 + (1 - v) * .5], -1)
+    w = np.zeros((n, 5, 3)); w[..., 0], w[..., 1], w[..., 2] = .01, g.random(n)[:, None], .02 * v; m.add(P.reshape(-1, 3), F, uv.reshape(-1, 2)[F], "twig.ficus", np.repeat(np.clip(g.normal(.5, .18, n), 0, 1), 5), w.reshape(-1, 3))
     b = [(-.52, .52), (-hy + .13, hy - .13), (-.05, hz - .14)]; q = np.array([[b[0][i & 1], b[1][i >> 1 & 1], b[2][i >> 2]] for i in range(8)]); f = np.array([[0, 1, 5, 4], [3, 2, 6, 7], [4, 5, 7, 6], [2, 0, 4, 6], [1, 3, 7, 5]]); m.add(q, f, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (5, 1, 1)), "core.dark", .3, smooth=False); return m
 
 def opuntia(name, var, lod):
@@ -220,7 +256,7 @@ def export(job):
     for c in range(3): np.add.at(vn, L_[t[:, c]], e)
     vn = unit(vn + 1e-12); va = np.zeros(len(v)); [np.add.at(va, L_[t[:, c]], ar / 3) for c in range(3)]
     leafslot = np.array([s.split(".")[0] in ("twig", "leaf") for s in A["slots"]]); solid = np.zeros(len(v), bool); solid[L_[t[~leafslot[tm]].ravel()]] = True
-    big = v[:, 2].max() > .9; cov = np.where(solid, .35, .30 if any(s.startswith("twig") for s in A["slots"]) else .8); ao, op = occlusion(v, va * cov, vn) if len(v) > 60 else (np.ones(len(v)), np.tile([0, 0, 0, 1.], (len(v), 1))); g = [name.startswith("g_")]; ao = np.clip(.10 + .90 * ao ** .8, .06, 1) if not g[0] else np.clip(.35 + .65 * v[:, 2] / max(v[:, 2].max(), .01), 0, 1)
+    big = v[:, 2].max() > .9; cov = np.where(solid, .35, .45 if any(s.startswith("twig") for s in A["slots"]) else .8); inner = np.isin(np.arange(len(v)), L_[t[np.array([s.startswith('twig.core') for s in A['slots']])[tm]].ravel()]); cov[inner] = 0.; ao, op = occlusion(v, va * cov, vn) if len(v) > 60 else (np.ones(len(v)), np.tile([0, 0, 0, 1.], (len(v), 1))); g = [name.startswith("g_")]; ao = np.clip(.10 + .90 * ao ** .8, .06, 1) if not g[0] else np.clip(.35 + .65 * v[:, 2] / max(v[:, 2].max(), .01), 0, 1)
     twig = np.zeros(len(v), bool); tw = np.array([s.startswith("twig") for s in A["slots"]]); twig[L_[t[tw[tm]].ravel()]] = True
     if twig.any():      # soft crown normal: away from the crown's middle axis, a little upward
         q = v[twig]; c = q.mean(0); c[2] = lerp(q[:, 2].min(), q[:, 2].max(), .35); ext = np.ptp(q, 0) / 2 + .05; so = unit(unit((q - c) / ext ** 1.0) * [1, 1, .8] + [0, 0, .25]); cn = vn[twig]; cn = cn * np.where((cn * so).sum(1, keepdims=True) < 0, -1, 1); vn[twig] = unit(so * .62 + cn * .48)

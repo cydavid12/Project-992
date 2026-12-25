@@ -5,26 +5,30 @@ global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
 global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
+global uniform vec2 nature_drift;     // metres the air has moved since the start, summed by nature_world.gd (wind x time jumps far with every small change of the wind)
+global uniform float nature_reach;    // the same for grass; NatureCover moves it slowly when the preset changes
 global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }
-float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_wind * p992_time * .9; return .55 * n_noise(q / 23.) + .30 * n_noise(q / 8.3 + 17.) + .15 * n_noise(q / 3.1 + 5.); }
+float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - nature_drift; return .55 * n_noise(q / 23.) + .30 * n_noise(q / 8.3 + 17.) + .15 * n_noise(q / 3.1 + 5.); }
 
-// World-space offset for a vertex. sway: metres at a 6 m/s wind, phase 0..1 per branch, flutter: metres at the leaf tip
-vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float flutter) {
+// World-space offset for a vertex. own: 0..1 per plant, the same for its whole life (a hash of the place would jump when the app's origin moves); sway: metres at a 6 m/s wind, phase 0..1 per branch, flutter: metres at the leaf tip
+vec3 n_wind(float own, vec3 wpos, float height, float sway, float phase, float flutter) {
 	float v = length(p992_wind), s = v / 6.; float g = mix(1. - N_GUST, 1. + N_GUST, n_gust(wpos.xz)); vec2 d = p992_wind / max(v, .01); float t = p992_time;
-	float own = n_hash(root.xz); float f0 = 2.6 / sqrt(1. + .22 * height);                      // tall trees swing slowly
+	float f0 = 2.6 / sqrt(1. + .22 * height);                      // tall trees swing slowly
 	float bend = height * height * .00055 * s * s * g * g * (1. + .45 * sin(t * f0 + own * 6.28)); 
 	vec2 side = vec2(-d.y, d.x); vec2 o = d * (bend + sway * s * (g * .75 + .55 * sin(t * f0 * 1.9 + phase * 6.28))) + side * sway * s * .45 * sin(t * f0 * 1.45 + phase * 11.);
-	float fl = flutter * min(s, 1.8) * g; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
+	float fl = flutter * min(s, 1.8) * g; vec3 q = mod(wpos + p992_origin, 64.), w = vec3(sin(t * 7.3 + phase * 40. + q.x * 3.), cos(t * 9.1 + phase * 31. + q.y * 4.), sin(t * 8.2 + phase * 23. + q.z * 3.));
 	return vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y) + w * fl;
 }
-// Change of level: near a limit BOTH levels are drawn and one of them is always whole, so a plant is never see-through. Coming in: .955 to .98 of the limit; only then the other level goes out: .98 to 1.005.
+// The way back to model space for a plant's matrix (turned about the upright, stretched along its own axes): a third of the work of inverse()
+vec3 n_local(mat4 m, vec3 w) { vec3 d = w - m[3].xyz; return vec3(dot(d, m[0].xyz) / dot(m[0].xyz, m[0].xyz), dot(d, m[1].xyz) / dot(m[1].xyz, m[1].xyz), dot(d, m[2].xyz) / dot(m[2].xyz, m[2].xyz)); }
+// Change of level: near a limit BOTH levels are drawn and one of them is always whole, so a plant is never see-through. Coming in: .90 to .95 of the limit; only then the other level goes out: .95 to 1 (IN_A, IN_B, OUT_B in nature_field.gd). At 30 m and 15 m/s that is three pictures each way; the old .025 was one, a pop.
 // range: x = near limit, y = far limit (metres), q = the field's own distance factor (0: the global nature_lod), least = smallest limits in metres whatever q says. Returns 0 hidden .. 1 whole; negative sign = going out
 float n_fade(vec3 root, vec3 cam, vec2 range, float q, vec2 least) {
-	float d = distance(root, cam); vec2 r = max(range * (q > 0. ? q : nature_lod), least); float a = range.x <= 0. ? 1. : smoothstep(r.x * .955, r.x * .98, d), b = range.y <= 0. ? 1. : 1. - smoothstep(r.y * .98, r.y * 1.005, d);
+	float d = distance(root, cam); vec2 r = max(range * (q > 0. ? q : nature_lod), least); float a = range.x <= 0. ? 1. : smoothstep(r.x * .90, r.x * .95, d), b = range.y <= 0. ? 1. : 1. - smoothstep(r.y * .95, r.y, d);
 	return b < 1. ? -b : a;
 }
 // A plant without a next level sinks into the ground over the last fifth of its range instead of being thinned out

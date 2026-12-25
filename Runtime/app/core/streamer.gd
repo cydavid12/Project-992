@@ -18,11 +18,12 @@ var pending_mb := 0.0 # of the tiles being loaded now
 var patience_s := 60.0 # loading at once ends when nothing has arrived for so long
 var _tick := 0
 var _at_once := false
+var _out := {}        # Vector2i -> tick: thrown out because memory was full. It comes back after half a minute at the earliest, else the same tile would go and come every second
 var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
 func start(src: Object) -> void:
 	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
-	loaded.clear(); jobs.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
+	loaded.clear(); jobs.clear(); _out.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
 
 func rebase(o: PackedFloat64Array) -> void:
 	origin = o
@@ -98,7 +99,7 @@ func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
 		for i in range(order.size() - 1, -1, -1):
 			var t: Vector2i = order[i]
 			if used_mb <= budget_mb * 0.95 or need[t][1] < 200.0: break
-			if loaded.has(t): _drop(t)
+			if loaded.has(t): _drop(t); _out[t] = _tick
 	late = 0
 	for t: Vector2i in order:
 		if need[t][1] < 150.0 and not loaded.has(t): late += 1
@@ -107,6 +108,9 @@ func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
 		var lod := _lod(t, need[t][1])
 		if lod < 0 or (loaded.has(t) and loaded[t].lod == lod): continue
 		if not _fits(t, lod, need[t][1]): continue
+		if _out.has(t) and need[t][1] > 200.0 and not _at_once:
+			if _tick - _out[t] < 900: continue
+			_out.erase(t)
 		if source.begin(t, lod): jobs[t] = lod; pending_mb += _mb(t, lod)
 
 func _collect(limit: int) -> void:

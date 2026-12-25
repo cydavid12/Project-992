@@ -274,6 +274,7 @@ func _frame(delta: float, eager: bool) -> void:
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
+	if nature and rig.get("_wind") is Vector2: nature.breeze(rig._wind, delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)

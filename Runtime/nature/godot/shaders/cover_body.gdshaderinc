@@ -9,11 +9,11 @@ void vertex() {
 	float bare = n_bare(q, edge) * lawn_wear; float den = want.x * m.r * (1. - bare * .97) * smoothstep(.0, .04, edge) + want.z * m.b + want.y * step(.3, m.r + m.b) * (.10 + .75 * m.a) * smoothstep(.35, .65, n_noise(q / 2.7 + 12.)) + want.w * m.r * smoothstep(.22, .05, edge) * smoothstep(.35, .7, n_noise(q / .9 + 30.)); float dr = n_dry(q) * lawn_wear;
 	float s = (.62 + .55 * k2) * mix(1., .72, dr * want.x) * (.75 + .5 * n_noise(q / 1.9)); v_fade = k < den ? 1. : 0.; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 #ifndef N_SOLID
-	if (ends) s *= max(n_sink(root, eye, lod_range.y, 1.), .001); else v_fade *= n_fade(root, eye, lod_range, 1., vec2(0.));
+	if (ends) s *= max(n_sink(root, eye, lod_range.y, nature_reach), .001); else v_fade *= n_fade(root, eye, lod_range, nature_reach, vec2(0.));
 #endif
 	 v_i = vec4(k, k2, dr, n_noise(q / 9.7 + 4.));
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX * s, 1.)).xyz; p.y += tile_y + h_at(l) - root.y; float g = n_gust(root.xz), v = length(p992_wind) / 6.; float b = COLOR.b * .2 * s;          // blades lean with the gust that passes over the field
-	p.xz += (p992_wind / max(length(p992_wind), .01)) * b * v * g * 2.4; p.x += b * .8 * min(v, 1.5) * sin(p992_time * 8. + k * 40.); p.y -= b * v * g * .5; v_soft = normalize(mix(NORMAL, vec3(0., 1., 0.), .72)); if (PROJECTION_MATRIX[3][3] == 0.) p += n_widen(vec4(CUSTOM0.xyz, CUSTOM0.w * sqrt(s)), UV.x, p, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz; if (v_fade == 0.) VERTEX = vec3(0.);
+	p.xz += (p992_wind / max(length(p992_wind), .01)) * b * v * g * 2.4; p.x += b * .8 * min(v, 1.5) * sin(p992_time * 8. + k * 40.); p.y -= b * v * g * .5; v_soft = normalize(mix(NORMAL, vec3(0., 1., 0.), .72)); if (PROJECTION_MATRIX[3][3] == 0.) p += n_widen(vec4(CUSTOM0.xyz, CUSTOM0.w * sqrt(s)), UV.x, p, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); VERTEX = n_local(MODEL_MATRIX, p); if (v_fade == 0.) VERTEX = vec3(0.);
 }
 void fragment() {
 #ifndef N_SOLID
