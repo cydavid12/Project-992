@@ -1,18 +1,26 @@
 class_name CastSkyShow extends Node3D
 ## Lights in the sky: fireworks, a drone show, beams, meteors, a rocket far away, lightning. Everything is a function of time.
-var kind := ""; var out := Vector3.FORWARD; var pts: CastFx.Points; var rng := RandomNumberGenerator.new(); var shells: Array = []; var at := Vector3.ZERO; var beams: Array = []; var flash: DirectionalLight3D; var strikes: Array = []; var big := false; var many := false; var tail: GPUParticles3D
+var kind := ""; var out := Vector3.FORWARD; var pts: CastFx.Points; var rng := RandomNumberGenerator.new(); var shells: Array = []; var at := Vector3.ZERO; var beams: Array = []; var flash: DirectionalLight3D; var strikes: Array = []; var big := false; var far := 1000.0; var many := false; var tail: GPUParticles3D
 const SHELL := 90
 const COLOURS := [Color(1.0, 0.55, 0.16), Color(1.0, 0.12, 0.06), Color(0.20, 0.85, 0.30), Color(0.25, 0.45, 1.0), Color(0.95, 0.85, 0.70), Color(0.85, 0.20, 0.75)]
 
 func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
-	kind = s.f; out = dir; rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
+	kind = s.f; out = Vector3(c.fwd.x, 0, c.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
+	if dir == Vector3.ZERO: return
+	 rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
 	match kind:
-		"fireworks": at = Vector3(c.x, 0, c.z) + out * clampf(r, 600.0, 1800.0); pts = CastFx.Points.new(12 * SHELL * 3); add_child(pts)
-		"drones": at = Vector3(c.x, 0, c.z) + out * clampf(r, 450.0, 1200.0); pts = CastFx.Points.new(260); add_child(pts)
+		"fireworks": at = Vector3(c.x, 0, c.z) + out * clampf(r, 900.0, 2000.0); far = (at - Vector3(c.x, 0, c.z)).length(); pts = CastFx.Points.new(12 * SHELL * 3); add_child(pts)
+		"drones": at = Vector3(c.x, 0, c.z) + out * clampf(r, 700.0, 1400.0); far = (at - Vector3(c.x, 0, c.z)).length(); pts = CastFx.Points.new(260); add_child(pts)
 		"beam":
 			at = Vector3(c.x, 20, c.z) + out * clampf(r, 400.0, 1600.0)
-			for k in 2: var b := CastFx.beam(1500.0, 3.0, 60.0, Color(0.75, 0.85, 1.0, 0.16)); add_child(b); beams.append(b)
+			for k in 2: var b := CastFx.beam(1500.0, 3.0, 75.0, Color(0.75, 0.85, 1.0, 0.07)); add_child(b); beams.append(b)
 		"meteor": pts = CastFx.Points.new(24 * (6 if many else 1)); add_child(pts)
+		"moon":
+			var m := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 330.0; b.height = 660.0; m.mesh = b; var t := StandardMaterial3D.new(); var n := NoiseTexture2D.new(); var f := FastNoiseLite.new(); f.noise_type = FastNoiseLite.TYPE_CELLULAR; f.frequency = 0.02; f.fractal_octaves = 4; n.noise = f; n.seamless = true; t.albedo_texture = n; t.albedo_color = Color(0.85, 0.72, 0.62); t.roughness = 1.0; t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.disable_fog = true; m.material_override = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); beams.append(m)
+		"rainbow":
+			var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 5600.0; m.mesh = q; var t := ShaderMaterial.new(); t.shader = load("res://cast/shaders/rainbow.gdshader"); m.material_override = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); beams.append(m)
+		"glow", "trail": pts = CastFx.Points.new(60); add_child(pts)
+		"shaft": for i in 3: var b := CastFx.beam(1600.0, 26.0, 120.0, Color(1.0, 0.86, 0.62, 0.10)); add_child(b); beams.append(b)
 		"rocket": pts = CastFx.Points.new(60); add_child(pts)
 		"lightning":
 			flash = DirectionalLight3D.new(); flash.light_energy = 0.0; flash.light_color = Color(0.72, 0.80, 1.0); flash.shadow_enabled = false; flash.rotation.y = atan2(-out.x, -out.z) + PI; flash.rotation.x = -0.35; add_child(flash); pts = CastFx.Points.new(26); add_child(pts); var t := 0.6
@@ -24,7 +32,7 @@ func run(t: float, _delta: float, c: Dictionary, _ev: Node3D) -> bool:
 func _fireworks(t: float, c: Dictionary, o: Vector3) -> bool:
 	var h := 1.0
 	while shells.size() < 400 and (shells.is_empty() or float(shells[-1].t) < t + 6.0):
-		var last: float = shells[-1].t if not shells.is_empty() else 0.0; var side := out.cross(Vector3.UP); shells.append({"t": last + rng.randf_range(0.25, 1.5), "p": side * rng.randf_range(-190, 190) + Vector3(0, rng.randf_range(150, 330), 0), "c": COLOURS[rng.randi() % 6], "c2": COLOURS[rng.randi() % 6], "v": rng.randf_range(48, 86), "k": rng.randi() % 3, "seed": rng.randi()})
+		var last: float = shells[-1].t if not shells.is_empty() else 0.0; var side := out.cross(Vector3.UP); shells.append({"t": last + rng.randf_range(0.25, 1.5), "p": side * rng.randf_range(-0.20, 0.20) * far + Vector3(0, rng.randf_range(0.085, 0.18) * far, 0), "c": COLOURS[rng.randi() % 6], "c2": COLOURS[rng.randi() % 6], "v": rng.randf_range(48, 86), "k": rng.randi() % 3, "seed": rng.randi()})
 	var live = shells.filter(func(s: Dictionary) -> bool: return t > s.t - 1.4 and t < s.t + 3.4); var i := 0
 	for s: Dictionary in live.slice(0, 12):
 		var a: float = t - s.t; var base: Vector3 = at - o + s.p; base.y = s.p.y - o.y
@@ -49,7 +57,7 @@ func _shape(n: int, k: int, t: float) -> Vector3:              # own simple figu
 func _drones(t: float, _c: Dictionary, o: Vector3) -> bool:
 	var n := int(t / 14.0); var w := smoothstep(9.5, 14.0, fmod(t, 14.0)); var side := out.cross(Vector3.UP); var up := smoothstep(0.0, 9.0, t)
 	for k in 260:
-		var p := _shape(n, k, t).lerp(_shape(n + 1, k, t), w); var col: Color = COLOURS[(n * 2 + k / 90) % 6].lerp(COLOURS[(n * 2 + 2 + k / 90) % 6], w); pts.put(k, at - o + side * p.x + Vector3(0, 40.0 + (130.0 + p.y) * up, 0) + out * p.z, 1.3, col * 5.0)
+		var p := _shape(n, k, t).lerp(_shape(n + 1, k, t), w); var col: Color = COLOURS[(n * 2 + k / 90) % 6].lerp(COLOURS[(n * 2 + 2 + k / 90) % 6], w); pts.put(k, at - o + side * p.x * far / 1000.0 + Vector3(0, (far * 0.135 + p.y * far / 1000.0) * up, 0) + out * p.z, 1.3, col * 5.0)
 	return true
 
 func _beam(t: float, _c: Dictionary, o: Vector3) -> bool:
@@ -59,7 +67,7 @@ func _beam(t: float, _c: Dictionary, o: Vector3) -> bool:
 func _meteor(t: float, c: Dictionary, _o: Vector3) -> bool:
 	var i := 0
 	for m in (6 if many else 1):
-		var t0 := 0.4 + m * 9.0 + (rng.seed % 40) * 0.05 * m; var a := (t - t0) / (3.8 if big else 0.9); var side := out.cross(Vector3.UP); var p0 := out * 3000.0 + side * (900.0 * sin(m * 2.3 + rng.seed % 7) - 500.0) + Vector3(0, 1100.0 + 300.0 * cos(m * 1.7), 0); var d := side * 1300.0 + Vector3(0, -520.0, 0)
+		var t0 := 0.4 + m * 9.0 + (rng.seed % 40) * 0.05 * m; var a := (t - t0) / (3.8 if big else 0.9); var side := out.cross(Vector3.UP); var p0 := out * 3000.0 + side * (380.0 * sin(m * 2.3 + rng.seed % 7) - 450.0) + Vector3(0, 640.0 + 90.0 * cos(m * 1.7), 0); var d := side * 1000.0 + Vector3(0, -330.0, 0)
 		for k in 24: var u := a - k * 0.012; var on := a > 0.0 and a < 1.25 and u > 0.0 and u < 1.0; pts.put(i, Vector3(c.eye) + p0 + d * u if on else Vector3(0, -999, 0), (26.0 if big else 7.0) * (1.0 - k / 30.0), Color(0.75, 1.0, 0.9) * (9.0 if big else 3.5) * pow(1.0 - k / 24.0, 1.5) * sin(clampf(u, 0.0, 1.0) * PI) if on else Color.BLACK); i += 1
 	return true
 
@@ -74,5 +82,27 @@ func _lightning(t: float, c: Dictionary, _o: Vector3) -> bool:
 		var a: float = t - s[0]
 		if a > 0.0 and a < 0.9: var q: float = s[2] * (exp(-a * 9.0) + 0.7 * exp(-absf(a - 0.22) * 16.0)); if q > e: e = q; az = s[1]
 	flash.light_energy = 0.10 * e; var d := out.rotated(Vector3.UP, az)
-	for k in 26: var u := k / 26.0; pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 1700.0) + Vector3(0, 700.0 + 500.0 * fposmod(sin(k * 7.7) * 91.0, 1.0), 0), 1500.0, Color(0.62, 0.70, 1.0) * 0.09 * e * (0.5 + 0.5 * sin(k * 1.3)))
+	for k in 26: var u := k / 26.0; pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 1700.0) + Vector3(0, 500.0 + 500.0 * fposmod(sin(k * 7.7) * 91.0, 1.0), 0), 1500.0, Color(0.62, 0.70, 1.0) * 0.09 * e * (0.5 + 0.5 * sin(k * 1.3)))
 	return true
+
+func _moon(_t: float, c: Dictionary, _o: Vector3) -> bool: beams[0].position = Vector3(c.eye) + out.rotated(Vector3.UP, 0.12) * 8800.0 + Vector3(0, 1450.0, 0); return true
+
+func _rainbow(t: float, c: Dictionary, _o: Vector3) -> bool:
+	var sun: Vector3 = c.get("sun", Vector3(0, 0.5, 1)); var anti := -sun.normalized(); var m: MeshInstance3D = beams[0]
+	if sun.y < 0.03 or sun.y > 0.6: return false                    # above 42 degrees of sun there is no bow
+	m.position = Vector3(c.eye) + anti * 2800.0; m.look_at_from_position(m.position, Vector3(c.eye), Vector3.UP); (m.material_override as ShaderMaterial).set_shader_parameter("power", smoothstep(0.0, 12.0, t) * 0.10 * (1.0 - c.night)); return true
+
+func _glow(t: float, c: Dictionary, _o: Vector3) -> bool:
+	var side := out.cross(Vector3.UP)
+	for k in 60: var u := k / 60.0 - 0.5; pts.put(k, Vector3(c.eye) + out * 7500.0 + side * (u * 1500.0 + 40.0 * sin(k * 2.7)) + Vector3(0, 60.0 + 26.0 * absf(sin(t * 0.7 + k * 1.3)), 0), 190.0 if k % 3 else 520.0, Color(1.0, 0.24, 0.04) * (0.75 if k % 3 else 0.12) * (0.8 + 0.2 * sin(t * 1.9 + k)) * (0.15 + c.night))
+	return true
+
+func _trail(_t: float, c: Dictionary, _o: Vector3) -> bool:
+	var side := out.cross(Vector3.UP)
+	for k in 60: var u := k / 60.0; pts.put(k, Vector3(c.eye) + out * 6500.0 + side * (u * 2600.0 - 1300.0) + Vector3(0, 1200.0 - u * 500.0 + 40.0 * sin(u * 19.0), 0), 95.0 + 40.0 * sin(k * 1.7), Color(0.9, 0.7, 0.6) * 0.10 * sin(u * PI))
+	return true
+
+func _shaft(t: float, c: Dictionary, _o: Vector3) -> bool:
+	var sun: Vector3 = c.get("sun", Vector3.UP)
+	for k in beams.size(): var foot := Vector3(c.eye) + out.rotated(Vector3.UP, (k - 1) * 0.22) * (900.0 + 240.0 * k) - Vector3(0, 40, 0); beams[k].look_at_from_position(foot + sun * 1600.0, foot, Vector3.RIGHT)
+	return sun.y > 0.05
