@@ -1,0 +1,134 @@
+diff --git a/Runtime/app/core/wallpaper.gd b/Runtime/app/core/wallpaper.gd
+index f888362..d8b9c9d 100644
+--- a/Runtime/app/core/wallpaper.gd
++++ b/Runtime/app/core/wallpaper.gd
+@@ -16,8 +16,10 @@ var _hidden_for := 0.0
+ var desktop := false
+ var revealed := false
+ var settled := false
++var revealed_once := false
+ 
+ func _ready() -> void:
++	if main.venue: main.venue.settings = settings
+ 	process_mode = Node.PROCESS_MODE_ALWAYS
+ 	desktop = Mac.present() and (OS.get_name() == "macOS" or main.opt.has("fake-mac")) and not main.opt.has("window")
+ 	if desktop:
+@@ -52,7 +54,7 @@ func _process(_delta: float) -> void:
+ 	var wall := Time.get_unix_time_from_system(); var mono := Time.get_ticks_msec()
+ 	var gap := absf((wall - _wall) - (mono - _mono) / 1000.0); var stall := (mono - _mono) / 1000.0
+ 	_wall = wall; _mono = mono
+-	if gap > 5.0 or stall > 20.0: main.resume_after_gap()
++	if gap > 5.0 or stall > 20.0: main.resume_after_gap(); revealed_once = gap < 120.0 and stall < 120.0      # after a long sleep: straight to the right place
+ 	_hidden_for += stall
+ 	_displays(); _signals(); _follow_clock()
+ 	_saved += stall
+@@ -96,7 +98,10 @@ func _apply_preset() -> void:
+ func _follow_clock() -> void:
+ 	var want: String = settings.values.place
+ 	if want == "auto": want = Places.scheduled(main._clock().second_of_day, WorldSource.installed(main.opt.text("world-root")))
++	if want == "trip" and main.venue: want = main.venue.plan.get("place", main.slug)
++	var awake := revealed_once; revealed_once = true
+ 	if want == main.slug: return
++	if awake and main.venue and main.venue.brings(want): return     # a tunnel leads there
+ 	settings.state[main.slug] = main.director.save_state()
+ 	main.change_world(want, settings.state.get(want, {})); _status()
+ 
+diff --git a/Runtime/app/director/world_director.gd b/Runtime/app/director/world_director.gd
+index d84fea5..3c00c0f 100644
+--- a/Runtime/app/director/world_director.gd
++++ b/Runtime/app/director/world_director.gd
+@@ -34,6 +34,7 @@ var fixed_place := ""            # not empty: stay here
+ var available: Array = []
+ var travel := true                # false: the host changes the place; `wants` then names the next one from inside the tunnel
+ var wants := ""
++var host := {}                     # Runtime/venue decides instead of the clock: {place: now, next, left: seconds until next}
+ var opened := ""                  # what the clock named when a host without travel opened this place
+ var files := {}                  # place -> graph file, when it is not data/<place>.p9g
+ var fade := false                # true for one frame after a cut that was not hidden by a tunnel
+@@ -74,7 +75,12 @@ func resume(d) -> void:
+ 		_enter(_first(), "start")
+ 
+ 
++func _left() -> float: return Clock.seconds_left(local) if host.is_empty() else float(host.left)
++
++
+ func _due(t := 0.0) -> String:
++	if not host.is_empty():
++		return host.next if t > 0.0 and t >= float(host.left) else host.place
+ 	if not travel:
+ 		var c: String = Clock.ORDER[Clock.slot(local + t)]
+ 		return place if c == opened or place == "" else c
+@@ -200,7 +206,7 @@ func _ahead_m() -> float:
+ 
+ 
+ func _guide() -> void:
+-	var left := Clock.seconds_left(local)
++	var left := _left()
+ 	if (not travel or fixed_place == "" and available.size() > 1) and not leaving and not graph.portals_out.is_empty() and (left < 3000.0 or _due() != place):
+ 		var best := -1
+ 		var bt := 1e18
+@@ -246,7 +252,7 @@ func _join(r: PackedInt32Array) -> void:
+ 
+ 
+ func _tunnel() -> void:
+-	var left := Clock.seconds_left(local)
++	var left := _left()
+ 	var to := _due()
+ 	if to == place and left < EARLY:
+ 		to = _due(left + 1.0)
+diff --git a/Runtime/app/main.gd b/Runtime/app/main.gd
+index 4d4673d..b6e0ffb 100644
+--- a/Runtime/app/main.gd
++++ b/Runtime/app/main.gd
+@@ -31,12 +31,14 @@ var off_map := 0
+ var weather_fixed := {}       # the lab's weather; empty: the director's
+ var _script_ms := 0.0
+ var worst_ms := 0.0
++var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
+ var _cam_last := Vector3.ZERO
+ 
+ func _ready() -> void:
+ 	opt = Options.new()
+ 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+ 	cam.current = true
++	if ResourceLoader.exists("res://venue/venue.gd") and not opt.has("no-venue"): venue = load("res://venue/venue.gd").new(); venue.main = self
+ 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+ 	fixed_step = opt.num("step", 0.0)
+ 	_set_clock()
+@@ -48,6 +50,7 @@ func _ready() -> void:
+ 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
+ 	var first: String = "miami" if installed.is_empty() else installed[0]
+ 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
++	if venue: add_child(venue)
+ 	var helper: Node = load("res://core/capture.gd" if capture else "res://core/wallpaper.gd").new(); helper.set("main", self)
+ 	if not capture:
+ 		if opt.has("world"): helper.settings.values.place = slug
+@@ -161,8 +164,10 @@ func _frame(delta: float, eager: bool) -> void:
+ 	var started := Time.get_ticks_usec()
+ 	elapsed += delta
+ 	director.step(delta, _clock())
+-	var e: Dictionary = director.ego(); var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
+-	if not eager and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
++	var e: Dictionary = director.ego()
++	if venue and venue.is_inside_tree(): venue.place_ego(e)
++	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
++	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+ 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
+ 	_rebase(e)
+ 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
+@@ -171,6 +176,7 @@ func _frame(delta: float, eager: bool) -> void:
+ 	if car.has_method("drive"): car.drive(e, delta)
+ 	_place_traffic(delta)
+ 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
++	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
+ 	var c := cam.global_position; var ambient := rig.grey_card()
+ 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
+ 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+@@ -205,6 +211,7 @@ func _place_traffic(delta: float) -> void:
+ 	for t: Dictionary in director.traffic():
+ 		seen[t.id] = true
+ 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
++		if venue and venue.is_inside_tree(): venue.settle(t)
+ 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
+ 		if c.has_method("drive"): c.drive(t, delta)
+ 	for id: Variant in _traffic.keys():

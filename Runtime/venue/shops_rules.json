@@ -1,0 +1,13 @@
+{
+ "note": "Which hero shops stand where. streets: [] = every road of `classes`; leave: streets another track builds by hand; spacing: metres between two hero shops on one side of a road; same: metres between two of one kind; styles: house styles of rt/worldgen that may hold a shop; kinds: weight. rows: a place that has no kinds of its own borrows.",
+ "default": {"classes": ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street"], "streets": [], "leave": [], "spacing": 60, "same": 260, "styles": null, "far": 17},
+ "miami": {"streets": ["Collins Avenue", "Washington Avenue", "5th Street", "Alton Road", "Lincoln Road", "Española Way"], "leave": ["Ocean Drive"], "spacing": 55, "styles": ["shop", "deco", "condo", "apart"], "kinds": {"surf": 3, "icecream": 3, "ventanita": 4, "hotel": 2, "pharmacy": 1, "sneaker": 1}},
+ "new-york": {"spacing": 40, "same": 180, "kinds": {"deli": 4, "diner": 2, "pizza": 4, "sneaker": 2, "electronics": 2, "pharmacy": 2, "theatre": 1}},
+ "tokyo": {"spacing": 35, "same": 160, "kinds": {"konbini": 3, "ramen": 4, "arcade": 1, "drugstore": 2}},
+ "dubai": {"spacing": 90, "kinds": {"showroom": 2, "jewellery": 2, "dcafe": 3}},
+ "nocturne": {"spacing": 70, "kinds": {"bookshop": 2, "pawnshop": 3, "courier": 1, "nightpharmacy": 2, "diner": 1}},
+ "amalfi": {"spacing": 45, "same": 200, "kinds": {"ceramics": 2, "lemons": 2, "gelateria": 2, "bar": 3, "tabacchi": 2}},
+ "swiss-alps": {"spacing": 80, "same": 500, "kinds": {"bakery": 2, "ski": 2}},
+ "norway": {"spacing": 80, "same": 600, "kinds": {"grocery": 1, "harbourcafe": 2}},
+ "iceland": {"kinds": {}}, "elysium": {"kinds": {}}
+}
