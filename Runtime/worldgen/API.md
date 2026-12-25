@@ -41,6 +41,8 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 - `godot/pack.gd` must not run with `--headless`: that renderer drops the positions of all instances without a word.
 
 ## Not done or not checked
+- OPEN: bridge decks look browner than the road before them and the parapets too dark (Handoff/renders/worldgen/miami_app_bridge.jpg). Commit 99efa02 says "clean bridge decks": wrong. It gave decks a neutral wear map; the picture barely changed, so the cause is still unknown.
+- Lanes after the measured widths: median 0.34 m from the director's, but 14.8 % are over 1 m off; its graph still uses the map's widths.
 - Last full check of the set path: 3 slivers of overlapping houses, 17 steep road pieces, 26 roads that stop, 7 tile levels over budget, 4 posts on the road.
 - Roads do not yet reach the director's tunnel portals in the north. Scenery flags need a filter in the app's start code.
 - Landmarks are ordinary houses. Heights marked `estimate` are guesses. The rise of the causeway bridge (9 m) is an estimate; the port tunnel is missing.
