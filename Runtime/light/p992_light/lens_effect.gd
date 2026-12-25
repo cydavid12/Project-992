@@ -4,6 +4,7 @@ extends CompositorEffect
 ## Shutter blur per object, white balance and film response, in scene light. Owned by P992Light.
 ## Runs before the engine's temporal anti-aliasing, which also smooths the blur's noise.
 var shutter := 0.5            ## share of the frame gap the shutter stays open; 0 switches the blur off
+var show_velocity := false   ## test only: paint the velocity buffer instead of the picture
 var samples := 12
 var film := 1.0
 var film_stops := 0.0
@@ -63,7 +64,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	_last = now; _has_last = true; _n += 1
 	var pc := PackedFloat32Array()
 	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
-	pc.append_array([size.x, size.y, shutter if _n > 2 else 0.0, 0, balance.x, balance.y, balance.z, film, film_stops, _n % 64, samples, colour])
+	pc.append_array([size.x, size.y, shutter if _n > 2 else 0.0, 1.0 if show_velocity else 0.0, balance.x, balance.y, balance.z, film, film_stops, _n % 64, samples, colour])
 	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	var IM := RenderingDevice.UNIFORM_TYPE_IMAGE
 	var vel := b.get_velocity_texture()

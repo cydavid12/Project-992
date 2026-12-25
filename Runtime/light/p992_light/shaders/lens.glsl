@@ -35,6 +35,8 @@ void main() {
 	vec4 was = texelFetch(src, px, 0);   // alpha is the engine's mask for FSR 2 and MetalFX: 1 means "ignore the past here". Writing 1 switched their anti-aliasing off everywhere.
 	vec3 col = was.rgb;
 	if (c.look2.w < 0.0) { imageStore(dst, px, was); return; }
+	// size.w > 0: the test paints velocity (red across, green down, in pixels of one frame) instead of the picture.
+	if (c.size.w > 0.5) { vec2 v = velocity(px) * c.size.xy; imageStore(dst, px, vec4(abs(v) / 40.0, length(v) / 80.0, 1.0)); return; }
 	if (c.size.z > 0.0) {
 		vec2 m = vec2(0.0);
 		ivec2 t = px / 16, tn = textureSize(tile_t, 0) - 1;
