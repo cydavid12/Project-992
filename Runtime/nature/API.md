@@ -38,10 +38,10 @@ Edges: leaf cards, blades and impostors are cut hard, without noise per pixel (F
 Light in crowns: plants.py stores per vertex how open the plant is toward each direction (CUSTOM1); `leaf_body.gdshaderinc` shades leaves with it in its own `light()`, together with the shadow map and light shining through the blade. Impostors have only the baked occlusion. After a change of leaf colours or `leaf_body` run build_all.sh: impostors carry baked colours.
 Uses the globals `p992_wind, p992_time, p992_origin, p992_snow, p992_wetness`, and `nature_lod`, which it creates itself. Needs temporal anti-aliasing: level changes are mixed by dither and edges are smoothed by it.
 Lower level: `NatureField` (every plant its own level), `NatureCover` (grass; `add_tile(key, x, y, z, size, mask, height)`), `NatureCover.ground("lawn"|...)` material, `Nature.mesh(species, variant 0..3, lod 0..2)`.
-Mask (cover_mask.py): R lawn, G metres to the next hard edge / 4, B wild growth, A litter under crowns.
+Mask (cover_mask.py): R lawn (12 of 255: planted bed, soil shows and no blades grow), G metres to the next hard edge / 4, B wild growth, A litter under crowns.
 
 ## Species (`species.json`: height, radius, triangles, distances)
-Miami: palm_coconut, palm_royal, palm_sabal, palm_date, seagrape, liveoak, hedge (1 m module along X), bougainvillea. Streets: plane, locust, ginkgo, zelkova. South: lemon, olive, cypress, stone_pine, maquis, opuntia. North and Alps: birch, birch_dwarf, heath, spruce, larch. Elysium: cedar_lebanon.
+Miami: palm_coconut, palm_royal, palm_sabal, palm_date, seagrape, liveoak, bougainvillea. Low plants (low.py, low_place.py, atlases low_leaf.py): hedge (1 m module along X), bed_ixora, bed_croton, bed_wedelia, bed_liriope (1 m strip), bed_muhly, bed_agave, bed_bromeliad, bougain_wall (1.2 m module), thicket (2.6 m of dark belt), potted (4 kinds), fallen_frond. Streets: plane, locust, ginkgo, zelkova. South: lemon, olive, cypress, stone_pine, maquis, opuntia. North and Alps: birch, birch_dwarf, heath, spruce, larch. Elysium: cedar_lebanon.
 Tufts: g_lawn, g_rough, g_dune, g_dry, g_tussock, g_leaf. Also tree_pit and rock (loose boulders, wear the rock of the place). Variants: 0 and 1 full grown, 2 young, 3 old or stressed. Per plant also yaw, scale, hue 0..1, dry 0..1 (0 healthy, 1 dead).
 Coconut crowns are combed toward local +X: turn them so that +X points down the trade wind.
 Ground layers: lawn, lawn_dry, soil, sand, beach, gravel, stones, litter, meadow, moss, heath, alpine, rock_alps, rock_lime, rock_lava, rock_gneiss, scree, strata, snow, snow_crust.
@@ -56,7 +56,7 @@ Distances in metres at detail 1, times the detail factor (`set_quality`: 0.6 bat
 - **Change of level:** both levels are drawn, one of them always whole: the new one comes in from .955 to .98 of the limit, then the old one goes out until 1.005. All levels of a palm have the same fronds and leaf area. Plants without a card (hedge, tree_pit, rock) sink into the ground over the last fifth.
 - **Detail factor:** the field writes its own factor into every plant (INSTANCE_CUSTOM.w, `field_q` for cards), so field and shader cannot disagree any more. Before, a field left at 1 while `nature_lod` was 1.3 drew NOTHING between 29 and 32 m, 80 and 90 m, 223 and 251 m and dots beside these gaps: the ghost palms. `set_lod` must still be called on every field (nature_world.gd and the tiles' own), else it keeps the wrong distances, but nothing turns transparent.
 - **Outside a change** plants use the `*_solid` shaders without discard; only leaf cards keep their cut-out.
-- **Shadows:** within 26 m level 2 casts, to 90 m the shadow mesh (`_3`: palms 240 to 910 triangles in one draw), on all sides of the camera, in three groups (behind, to 42 m, beyond) so that each shadow split draws its own. tree_pit and heights under .3 m cast none.
+- **Shadows:** within 26 m level 2 casts, to 90 m the shadow mesh (`_3`: palms 240 to 910 triangles in one draw), on all sides of the camera, in three groups (behind, to 42 m, beyond) so that each shadow split draws its own. tree_pit and heights under .3 m cast none; other plants cast to 34 x their height, at most 90 m (hedge 36 m, bed 20 m).
 - **Probes:** when the camera leaves out layer 18 (rt/light's LAYER_PROBE), near plants are drawn for probes with level 2, and full meshes sit on layer 19 (LAYER_EYE), which street probes ignore. The car's own probe (`vehicle/godot/car.gd`) still sees layer 19: `cull_mask &= ~(1 << 18)` there would save it the full palms.
 - **Cards** are cut to the plant's outline (4 to 6 bands), 256 or 320 pixels per view for city plants, and are shaded with the same light function as the meshes.
 - **Grass:** `cover.set_quality(density, reach)`; edge grass, leaves and wild growth are sorted out per cell before they reach the graphics chip.
@@ -76,12 +76,12 @@ Budget per view: 1.2 M triangles for all plants, shadows included; the densest v
 Overdraw of leaf cards within 30 m and the terrain shader (up to 16 texture reads) stay the highest pixel costs.
 
 ## What still looks like a game
-- Leaf cards show as flat cards when a broadleaf crown is closer than about 4 m; hedges are flat-sided up close.
+- Leaf cards show as flat cards when a broadleaf crown is closer than about 4 m.
 - Trees cast shadows only within 90 m, beyond 26 m with few wide leaflets, and mountains do not shade valleys (no large-scale sun shadow).
 - A change of level shows for about 2 m of travel as a slightly fuller crown with a dotted fringe. Motion and wind were checked only as single pictures.
 - Plants appear with their 256 m tile at about 420 m, as cards, without a fade.
 - Colour of Norway, Iceland and Amalfi comes from 10 m satellite pictures: soft patterns in the middle distance; Alps are much better (aerial photographs).
-- Lawn is one grass kind; hedge, shrub and dune plants are few kinds; no flowers, no fallen fronds.
+- Lawn is one grass kind; dune plants are few kinds.
 - Cliffs steeper than the 2 to 3 m height grid are smooth ramps with rock texture, without overhangs.
 
 ## Left to do (Miami tree rows)

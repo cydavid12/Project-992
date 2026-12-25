@@ -12,7 +12,7 @@ step() {    # name, "scripts it depends on", command: the stamp holds the script
   echo "$n ..."; "do_$n" || { echo "FAILED: $n"; exit 1; }; echo "$h" > "$S/$n"; echo "$n: $((SECONDS - t)) s"; }
 engine() { local L; L=$(mktemp); (cd test && "$G" --headless --path . --script res://nature/tools/import_plants.gd -- "$@") > "$L" 2>&1 || true; grep -E 'imported|ERROR' "$L" | head -5; grep -q 'imported [1-9]' "$L" && ! grep -q 'SCRIPT ERROR' "$L"; local r=$?; rm -f "$L"; return $r; }
 do_sources() { python3 fetch.py | tail -2; }
-do_twigs() { python3 twigs.py | tail -1; }
+do_twigs() { python3 twigs.py | tail -1; python3 low_leaf.py | tail -1; }
 do_textures() { python3 textures.py twigs bark ground small; }
 do_plants() { python3 plants.py | tail -1; }
 do_species() { python3 species.py; }
@@ -29,12 +29,12 @@ do_bake() {       # one Godot run per kind, so a stopped run goes on where it wa
 do_impostors() { python3 textures.py imp && python3 species.py && engine tex imp_; }
 RAW=${NATURE_RAW:-}; V="../../World/vegetation_plants.py ../../World/vegetation_mesh.py"
 step sources fetch.py
-step twigs "fetch.py twigs.py"
-step textures "twigs.py textures.py"
-step plants "plants.py twigs.py $V"
-step species "plants.py twigs.py textures.py species.py $V"
-step import_mesh "plants.py twigs.py godot/tools/import_plants.gd $V"
-step import_tex "twigs.py textures.py godot/tools/import_plants.gd" "$RAW"
-step bake "plants.py twigs.py textures.py species.py test/bake.gd godot/shaders/leaf_body.gdshaderinc godot/shaders/bark_body.gdshaderinc $V"
-step impostors "plants.py twigs.py textures.py species.py test/bake.gd godot/shaders/leaf_body.gdshaderinc godot/shaders/bark_body.gdshaderinc godot/tools/import_plants.gd $V" "$RAW"
+step twigs "fetch.py twigs.py low_leaf.py"
+step textures "twigs.py low_leaf.py textures.py"
+step plants "plants.py low.py low_leaf.py twigs.py $V"
+step species "plants.py low.py low_leaf.py twigs.py textures.py species.py $V"
+step import_mesh "plants.py low.py low_leaf.py twigs.py godot/tools/import_plants.gd $V"
+step import_tex "twigs.py low_leaf.py textures.py godot/tools/import_plants.gd" "$RAW"
+step bake "plants.py low.py low_leaf.py twigs.py textures.py species.py test/bake.gd godot/shaders/leaf_body.gdshaderinc godot/shaders/bark_body.gdshaderinc $V"
+step impostors "plants.py low.py low_leaf.py twigs.py textures.py species.py test/bake.gd godot/shaders/leaf_body.gdshaderinc godot/shaders/bark_body.gdshaderinc godot/tools/import_plants.gd $V" "$RAW"
 do_species >/dev/null; python3 species.py check

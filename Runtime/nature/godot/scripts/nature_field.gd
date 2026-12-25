@@ -51,7 +51,7 @@ static func _pack(d: Dictionary) -> Dictionary:
 var _lim := {}
 func _limits(k: String) -> Array:
 	if not _lim.has(k):
-		var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var r: Array = I.lod; _lim[k] = [r[0] * _q, r[1] * _q, maxf(r[2] * _q, I.get("least", 0.)), I.radius + I.height * .5, I.height, I.height > .3, 0, I.has("imp"), I.radius, k.begins_with("palm")]
+		var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var r: Array = I.lod; _lim[k] = [r[0] * _q, r[1] * _q, maxf(r[2] * _q, I.get("least", 0.)), I.radius + I.height * .5, I.height, 0. if I.height <= .3 else 34. * I.height, 0, I.has("imp"), I.radius, k.begins_with("palm")]
 	return _lim[k]
 func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 	var p := cam.global_position; var d := -cam.global_basis.z
@@ -70,7 +70,7 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 				var a: PackedFloat32Array = t.cells[ck][k]
 				for i in range(0, a.size(), 7):
 					var s := a[i + 4]; var ws := s * _wide(a[i + 5]); var x := a[i] + ox; var y := a[i + 1] + oy; var z := a[i + 2] + oz; var v := Vector3(x - p.x, y - p.y, z - p.z); var root := v.length(); if root > last and root > far_shadow: continue
-					v.y += L[4] * .5 * s; var dist := v.length(); var along := v.dot(d); var seen := root < last and along + rad * maxf(s, ws) >= dist * cc; var shade: bool = L[5] and root < far_shadow
+					v.y += L[4] * .5 * s; var dist := v.length(); var along := v.dot(d); var seen := root < last and along + rad * maxf(s, ws) >= dist * cc; var shade: bool = root < minf(far_shadow, L[5] * s)
 					if not seen and not shade: continue
 					var sn := sin(a[i + 3]) * ws; var cs := cos(a[i + 3]) * ws; var row := PackedFloat32Array([cs, 0., sn, x, 0., s, 0., y, -sn, 0., cs, z, _hue(a[i + 5]), a[i + 6], fposmod(x * .713 + z * .371 + origin.x * .713 + origin.z * .371, 1.), _q])
 					if seen:

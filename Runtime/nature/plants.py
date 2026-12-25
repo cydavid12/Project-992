@@ -5,7 +5,7 @@ Vertex: position, normal (Y up), uv, uv2 = (sway metres, phase), colour = (tone,
 import concurrent.futures as cf, copy, json, math, os, sys, zlib
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.join(ROOT, "World"))
-import vegetation_mesh as vm, vegetation_plants as vp
+import vegetation_mesh as vm, vegetation_plants as vp, low
 from vegetation_mesh import Mesh, Z, TAU, unit, tubes, shoot, stamp
 OUT = os.path.join(ROOT, "cache", "nature", "mesh"); lerp = lambda a, b, t: a + (b - a) * t
 
@@ -31,7 +31,6 @@ S = {
     "larch": base("larch", levels=base("larch")["levels"][:1], cards=("larch", 6.2, 1.25, .5, .55)),
     "maquis": dict(H=1.6, r=.022, wig=.14, bark="twig", stems=11, stem_ang=(8, 62), stem_r=.3, levels=[L(7, (.2, .98), (55, 32), .46, shape="dome", trop=(.3, .4), wig=.16, K=5)], cards=("maquis", 9, 1.15, 0, 0)),
     "heath": dict(H=.42, r=.006, wig=.14, bark="twig", stems=16, stem_ang=(8, 74), stem_r=.42, levels=[L(12, (.2, .98), (55, 32), .5, shape="dome", trop=(.3, .4), wig=.16, K=4)], cards=("maquis", 12, .52, 0, 0)),
-    "bougainvillea": dict(H=2.1, r=.022, wig=.10, bark="twig", stems=13, stem_ang=(5, 68), stem_r=.35, levels=[L(4.5, (.15, .98), (50, 30), .5, shape="dome", trop=(.1, -.3), wig=.16, K=6)], cards=("bougain", 7.5, 1.1, 0, .3)),
 }
 DENSE = {'spruce': 1.5, 'cypress': 1.6, 'cedar': 1.4, 'larch': 1.5, 'liveoak': 2.2, 'plane': 2.2, 'locust': 2.0, 'pine': 1.6}
 AGE = [dict(), dict(), dict(size=.62, thin=1.0, dead=.02), dict(size=1.08, thin=.62, dead=.20)]
@@ -130,18 +129,6 @@ def fan_palm(name, var, lod):
     n = (42, 38, 26, 26)[var]; fans(n, (np.arange(n) + g.random(n)) / n, False); n = (10, 13, 4, 20)[var]; fans(n, g.random(n), True); return m
 
 # ---- shrubs that are not trees
-def hedge(name, var, lod):
-    """Clipped ficus hedge, 1 m long along X, 0.7 deep, 1.1 high; ends open so that modules join; variant 3 has bare patches."""
-    g = np.random.default_rng([41, var]); m = Mesh(); n = (420, 170, 60)[lod]; hx, hy, hz = .5, .30, 1.05; a = g.random(n); side = g.integers(0, 5, n); side = np.where(side > 2, side % 3, side); x = g.uniform(-.56, .56, n); p = np.empty((n, 3)); nr = np.empty((n, 3)); yy, zz = g.uniform(-hy, hy, n), hz * g.random(n) ** .8
-    for k, (P, N) in enumerate([((x, 0 * x - hy, zz), (0, -1, .15)), ((x, 0 * x + hy, zz), (0, 1, .15)), ((x, yy, 0 * x + hz), (0, 0, 1))]): j = side == k; p[j] = np.stack(P, 1)[j]; nr[j] = N
-    p += .035 * np.sin(p[:, :1] * 6.28 * 2 + var) * nr; p -= nr * g.uniform(.0, .16, n)[:, None]
-    if var == 3: j = np.sin(p[:, 0] * 7 + 1) * np.sin(p[:, 2] * 5 + 2) < .45; p, nr = p[j], nr[j]; n = len(p)
-    d = unit(nr * .55 + g.normal(0, .5, (n, 3)) + .45 * Z); br = vm.Branches(np.stack([p - d * .24 + d * .24 * t for t in (0, .5, 1)], 1), np.full((n, 3), .004), np.full((n, 3), .012), g.random(n), np.full(n, .24), np.zeros(n, int), np.zeros(n))
-    M = .30 * (.80, 1.15, 1.8)[lod]; x_ = unit(np.cross(d, nr + g.normal(0, .5, (n, 3)))); cell = np.where(g.random(n) < (.08 if var < 3 else .3), 3, g.integers(0, 3, n)); u, v = np.array([0, 1, 1, 0.]), np.array([0, 0, 1, 1.]); W = M * g.uniform(.8, 1.2, n)
-    P = p[:, None] - (d * W[:, None] * .75)[:, None] + W[:, None, None] * ((u - .5)[None, :, None] * x_[:, None] + v[None, :, None] * d[:, None]); F = np.arange(n * 4).reshape(-1, 4); uv = np.stack([(cell % 2)[:, None] * .5 + u[None] * .5, (cell // 2)[:, None] * .5 + (1 - v[None]) * .5], -1)
-    w = np.zeros((n, 4, 3)); w[..., 0], w[..., 1], w[..., 2] = .01, g.random(n)[:, None], .02 * v[None]; m.add(P.reshape(-1, 3), F, uv, "twig.ficus", np.repeat(np.clip(g.normal(.5, .18, n), 0, 1), 4), w.reshape(-1, 3))
-    b = [(-.52, .52), (-hy + .13, hy - .13), (-.05, hz - .14)]; q = np.array([[b[0][i & 1], b[1][i >> 1 & 1], b[2][i >> 2]] for i in range(8)]); f = np.array([[0, 1, 5, 4], [3, 2, 6, 7], [4, 5, 7, 6], [2, 0, 4, 6], [1, 3, 7, 5]]); m.add(q, f, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (5, 1, 1)), "core.dark", .3, smooth=False); return m
-
 def opuntia(name, var, lod):
     g = np.random.default_rng([51, var]); m = Mesh(); P, D, N, Sz = [], [], [], []
     def pad(p, d, n, s, depth):
@@ -185,7 +172,7 @@ def rock(name, var, lod):
     part = trimesh.Trimesh(v, f, process=False).split(only_watertight=False); q = max(part, key=lambda t: np.prod(np.ptp(t.vertices, axis=0))); v, f = np.asarray(q.vertices, np.float32), np.asarray(q.faces); n = (1600, 420, 90)[lod]; v, f = fs.simplify(v, f, 1 - n / len(f)) if len(f) > n else (v, f)
     v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1); v = (v - (v.min(0) + v.max(0)) / 2) / np.ptp(v[:, :2], axis=0).max(); v[:, 2] -= v[:, 2].min() + np.ptp(v[:, 2]) * .16; m = Mesh(); m.add(v, f, np.zeros(f.shape + (2,)), "rock.scan", .5); return m
 
-BUILD = {**{k: rock for k in ROCKS}, "tree_pit": pit, **{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}}
+BUILD = {**{k: rock for k in ROCKS}, "tree_pit": pit, **{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, **low.BUILD, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}}
 
 def occlusion(p, area, nrm):
     """Sky seen from each point through the plant itself: leaf area on a voxel grid, marched along 13 directions."""
@@ -211,7 +198,7 @@ def sides(p, uv, idx):
     d[k > 0] /= k[k > 0, None]; n = np.linalg.norm(d, axis=1); w = np.where(k > 0, n, 0); return np.round(np.c_[d / np.maximum(n, 1e-12)[:, None], np.sqrt(np.clip(w / .25, 0, 1))] * 127).astype(np.int8)
 
 def export(job):
-    name, var, lod = job; A = BUILD[name](name, var, lod).arrays(); v = A["v"]; one = [x for x in A["slots"] if x.startswith("leaf.")][:1]
+    name, var, lod = job; M_ = BUILD[name](name, var, lod); A = M_.arrays(); v = A["v"]; one = [x for x in A["slots"] if x.startswith("leaf.")][:1]
     if lod == 3 and one: A["mat"], A["slots"] = A["mat"] * 0, one          # a shadow needs one draw, not one per material
     fi = np.repeat(np.arange(len(A["sizes"])), A["sizes"]); st = np.r_[0, np.cumsum(A["sizes"])[:-1]]
     tri, tm = [], []; k0 = st; quad = A["sizes"] == 4; lp = np.arange(len(A["loops"]))
@@ -222,7 +209,8 @@ def export(job):
     leafslot = np.array([s.split(".")[0] in ("twig", "leaf") for s in A["slots"]]); solid = np.zeros(len(v), bool); solid[L_[t[~leafslot[tm]].ravel()]] = True
     big = v[:, 2].max() > .9; cov = np.where(solid, .35, .30 if any(s.startswith("twig") for s in A["slots"]) else .8); ao, op = occlusion(v, va * cov, vn) if len(v) > 60 else (np.ones(len(v)), np.tile([0, 0, 0, 1.], (len(v), 1))); g = [name.startswith("g_")]; ao = np.clip(.10 + .90 * ao ** .8, .06, 1) if not g[0] else np.clip(.35 + .65 * v[:, 2] / max(v[:, 2].max(), .01), 0, 1)
     twig = np.zeros(len(v), bool); tw = np.array([s.startswith("twig") for s in A["slots"]]); twig[L_[t[tw[tm]].ravel()]] = True
-    if twig.any():      # soft crown normal: away from the crown's middle axis, a little upward
+    if getattr(M_, "own", None): low.dress(M_, vn, ao, op)
+    elif twig.any():      # soft crown normal: away from the crown's middle axis, a little upward
         q = v[twig]; c = q.mean(0); c[2] = lerp(q[:, 2].min(), q[:, 2].max(), .35); ext = np.ptp(q, 0) / 2 + .05; so = unit(unit((q - c) / ext ** 1.0) * [1, 1, .8] + [0, 0, .25]); cn = vn[twig]; cn = cn * np.where((cn * so).sum(1, keepdims=True) < 0, -1, 1); vn[twig] = unit(so * .62 + cn * .48)
     parts, blob = [], b""; perm = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype("<f4")
     for s, nm in enumerate(A["slots"]):

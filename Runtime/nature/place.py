@@ -8,14 +8,14 @@ import numpy as np, shapely
 from shapely.geometry import box, Point, LineString
 from shapely.ops import unary_union
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path[:0] = [os.path.join(ROOT, "Runtime", "worldgen"), os.path.join(ROOT, "World"), os.path.dirname(os.path.abspath(__file__))]
-import cover_mask as cm
+import cover_mask as cm, low_place
 T = 256; G = K = LAMPS = OCEAN = ROYAL = DATE = LINE = None; SCAN, VAR = {}, {}; DATE_ROWS = False          # off: date palms cost 68,000 triangles each up close, and with them Brickell needs 1.78 M; first a lighter mesh (API.md, Left to do)
 TALL = ('palm_coconut', 'palm_royal', 'palm_sabal', 'palm_date', 'liveoak')
 def noise(x, y, s, seed=0):
     x, y = np.asarray(x) / s + seed * 17.3, np.asarray(y) / s - seed * 9.1; i, j = np.floor(x), np.floor(y); f, g = x - i, y - j; f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g); h = lambda a, b: (np.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453) % 1; return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g
 class Tile:
     def __init__(s, i, j):
-        s.i, s.j = i, j; s.B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T); s.g = np.random.default_rng([992, i + 5000, j + 5000]); s.cl = G.classes(s.B); s.P = {}; s.spots = np.zeros((0, 3)); s.trees = []; q = SCAN.get(f"{i}_{j}"); s.scan = q["trees"] if q else []; s.low = np.array(q.get("low", []), float).reshape(-1, 3) if q else np.zeros((0, 3)); s.lowseen = LINE.buffer(43) if q and "low" in q and LINE is not None else None; s.cov = np.array([[c == "1" for c in f"{r:016b}"] for r in q["cover"]]) if q else np.zeros((16, 16), bool); E = shapely.Polygon()
+        s.i, s.j = i, j; s.B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T); s.g = np.random.default_rng([992, i + 5000, j + 5000]); s.cl = G.classes(s.B); s.P = {}; s.spots = np.zeros((0, 3)); s.trees = []; s.beds = []; q = SCAN.get(f"{i}_{j}"); s.scan = q["trees"] if q else []; s.low = np.array(q.get("low", []), float).reshape(-1, 3) if q else np.zeros((0, 3)); s.lowseen = LINE.buffer(43) if q and "low" in q and LINE is not None else None; s.cov = np.array([[c == "1" for c in f"{r:016b}"] for r in q["cover"]]) if q else np.zeros((16, 16), bool); E = shapely.Polygon()
         s.flat = s.cl.get("pave", E).union(s.cl.get("plaza", E)); s.near = []
         E = shapely.Polygon(); s.soft = unary_union([s.cl.get(k, E) for k in ("lawn", "grass", "median", "dune")]); s.hard = unary_union([s.cl.get(k, E) for k in ("road", "pave", "parking", "plaza", "concrete", "pooldeck", "pool", "pond", "pitch")]); s.houses = [K.houses[k] for k in K.tree.query(s.B.buffer(10))]; s.bl = unary_union([h.poly for h in s.houses]) if s.houses else E
     def z(s, x, y): p = np.array([[x, y]]); return float(G.H(p)[0])
@@ -89,34 +89,25 @@ class Tile:
         k = s.low; t = cKDTree(k[:, :2]); done = np.zeros(len(k), bool)
         for i in np.argsort(-k[:, 2]):
             if done[i]: continue
-            x, y, h = k[i]; q = np.array(t.query_ball_point([x, y], 3.2)); a = k[q, :2] - k[q, :2].mean(0); yaw = 0. if len(q) < 3 else float(math.atan2(*np.linalg.eigh(a.T @ a)[1][:, 1][::-1])); p = Point(x, y)
+            x, y, h = k[i]; q = np.array(t.query_ball_point([x, y], 3.2)); a = k[q, :2] - k[q, :2].mean(0); w_, V_ = np.linalg.eigh(a.T @ a); yaw = 0. if len(q) < 3 else float(math.atan2(*V_[:, 1][::-1])); p = Point(x, y); sp = low_place.scanned(s, x, y, h, len(q) < 3 or w_[1] > 5 * w_[0], noise)
             if G.car.distance(p) < .35 or s.bl.distance(p) < .3: continue
-            if h > 1.35:
-                near = np.array(t.query_ball_point([x, y], 1.3 + .3 * h)); done[near] = True; V = VAR["seagrape"]; v = int(s.g.choice(4, p=[.4, .3, .05, .25])); c = h * 1.05 / V[v][0]; s.put("seagrape", x, y, v=v, scale=c, wide=float(np.clip(2 * (1.3 + .3 * h) / (V[v][1] * c), .8, 1.7)), check=False, r=.5, crown=1.2, real=True, raised=.1)
+            if sp.startswith("bed_"):
+                near = np.array(t.query_ball_point([x, y], low_place.NEAR[sp] * .8)); done[near] = True; full = {"bed_ixora": .62, "bed_croton": .85, "bed_agave": .6, "bed_muhly": .85}.get(sp, .36); s.put(sp, x + s.g.normal(0, .06), y + s.g.normal(0, .06), v=int(s.g.choice(4, p=[.45, .35, .1, .1])), scale=round(float(np.clip(h / full, .7, 1.4)), 2), yaw=yaw + s.g.normal(0, .3), check=False, r=.4, dry=0, real=True, raised=.1); s.beds.append(p.buffer(.55 + .3 * float(noise(x, y, 1.7, 5)), 4))
+            elif h > 1.35:
+                near = np.array(t.query_ball_point([x, y], 1.3 + .3 * h)); done[near] = True; V = VAR.get(sp) or VAR["seagrape"]; v = int(s.g.choice(4, p=[.4, .3, .05, .25])); c = h * 1.05 / V[v][0]; s.put(sp, x, y, v=v, scale=c, wide=float(np.clip(2 * (1.3 + .3 * h) / (V[v][1] * c), .8, 1.7)), check=False, r=.5, crown=1.2, real=True, raised=.1)
             else:
                 near = np.array(t.query_ball_point([x, y], .8)); done[near] = True; c = max(.28, h * 1.04 / 1.18); s.put("hedge", x + s.g.normal(0, .06), y + s.g.normal(0, .06), v=int(s.g.choice(4, p=[.36, .34, .24, .06])), scale=round(c, 3), wide=round(1.12 / c, 2), yaw=yaw, check=False, r=.4, dry=0, real=True, raised=.1)
-    def tufts(s):       # hedges and shrubs against houses, sea grape along open edges
-        E = shapely.Polygon(); yard = unary_union([s.cl.get("lawn", E), s.cl.get("grass", E)]).buffer(-.35)
-        for h in s.houses:
-            ring = h.poly.exterior.buffer(0) if False else LineString(h.poly.buffer(1.5, join_style=2).exterior.coords); L = ring.length; q = s.g.uniform(0, 6); kind = s.g.choice(["hedge", "mix", "none"], p=[.38, .42, .20])
-            while q < L and kind != "none":
-                n = int(s.g.integers(4, 15)); q += s.g.uniform(1, 9)
-                for _ in range(n):
-                    if kind == "hedge":
-                        a, b = ring.interpolate(q), ring.interpolate(min(L, q + 1)); q += 1.0; m = ((a.x + b.x) / 2, (a.y + b.y) / 2)
-                        if q < L and s.g.random() < .95 and a.distance(b) > .9 and yard.contains(Point(m)): s.put("hedge", *m, scale=float(s.g.uniform(.94, 1.06)), yaw=math.atan2(b.y - a.y, b.x - a.x), check=False, r=.4, dry=0, raised=.10)
-                    else:
-                        q += s.g.uniform(.9, 2.6); a = ring.interpolate(min(q, L))
-                        if yard.contains(a): s.put(s.pick({"seagrape": 2, "bougainvillea": 1.3, "maquis": 1.6, "palm_sabal": .35}), a.x + s.g.normal(0, .25), a.y + s.g.normal(0, .25), scale=float(s.g.uniform(.35, .75)), r=.5, raised=.10)
+    def tufts(s):       # beds, hedges, pots (low_place.py), the green mass along open edges
+        E = shapely.Polygon(); low_place.run(s, G, LAMPS, OCEAN, noise, TALL)
         edge = s.soft.difference(s.soft.buffer(-4.5)) if not s.soft.is_empty else E; road = G.main.buffer(24).intersection(s.B) if not G.main.is_empty else E; urban = G.urban
         cause = edge.difference(urban).buffer(0)
-        s.scatter(cause, 520, {"seagrape": 6, "maquis": 2, "palm_sabal": .5}, 1.0, clump=15, cut=.42, scale=(.6, 1.25), crown=2)        # the dark green mass behind the causeway barrier
+        s.scatter(cause.buffer(-1.3), 260, {"thicket": 1}, 1.5, clump=15, cut=.38, scale=(.55, 1.2), crown=2); s.scatter(cause, 230, {"seagrape": 6, "maquis": 2, "palm_sabal": .5}, 1.0, clump=15, cut=.42, scale=(.6, 1.25), crown=2)        # the dark green mass behind the causeway barrier
     def run(s):
         s.junc = [j for j in G.juncs if j["area"].intersects(s.B.buffer(20))]; E = shapely.Polygon(); s.measured(); s.lowly(); s.rows(); grass, lawn = s.cl.get("grass", E).difference(s.bl.buffer(2.5)).buffer(-1.0), s.cl.get("lawn", E).difference(s.bl.buffer(2.2)).buffer(-1.0)
         s.scatter(grass, 135, {"palm_coconut": 7, "palm_sabal": 1.8, "liveoak": .9, "seagrape": 1.6}, 1.9, clump=24, cut=.40); s.scatter(lawn, 85, {"liveoak": 1.6, "palm_coconut": 1.8, "palm_sabal": 1.6, "palm_royal": .7, "seagrape": 1, "bougainvillea": .5}, 1.6, clump=18); s.scatter(s.cl.get("median", E).buffer(-.7), 150, {"palm_royal": 2, "palm_sabal": 2.5, "palm_coconut": 1}, 2.0, clump=30, cut=.35)
         d = s.cl.get("dune", E).buffer(-.5); s.scatter(d, 420, {"seagrape": 5, "maquis": 1, "palm_sabal": .3}, .9, clump=12, cut=.55, scale=(.4, .95), crown=1.5); s.tufts()
         R = lambda g: [[[x - s.i * T, -y - s.j * T] for x, y in p.exterior.coords] for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and not p.is_empty]; H = lambda g: [[[x - s.i * T, -y - s.j * T] for x, y in h.coords] for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" for h in p.interiors]
-        L = unary_union([s.cl.get(k, E) for k in ("lawn", "grass", "median")]); m = cm.mask(T, 1024, lawn=R(L), wild=R(s.cl.get("dune", E)), hard=R(s.hard) + R(s.bl.intersection(s.B)) + H(L.union(s.cl.get("dune", E))), trees=s.trees)
+        L = unary_union([s.cl.get(k, E) for k in ("lawn", "grass", "median")]); m = cm.mask(T, 1024, lawn=R(L), wild=R(s.cl.get("dune", E)), hard=R(s.hard) + R(s.bl.intersection(s.B)) + H(L.union(s.cl.get("dune", E))), trees=s.trees, beds=R(unary_union(s.beds)) if s.beds else [])
         xs = np.linspace(s.i * T, (s.i + 1) * T, 129); ys = -np.linspace(s.j * T, (s.j + 1) * T, 129); X, Y = np.meshgrid(xs, ys); q = np.stack([X.ravel(), Y.ravel()], 1); z = np.asarray(G.H(q)) + 0.; inurb = shapely.contains_xy(s.soft.difference(s.cl.get("dune", E)).buffer(.5), q[:, 0], q[:, 1]) if not s.soft.is_empty else np.zeros(len(q), bool); 
         if inurb.any(): z[inurb] += np.asarray(G.kerb_h(q[inurb]))
         return s.P, m, z.reshape(129, 129).astype("<f4")

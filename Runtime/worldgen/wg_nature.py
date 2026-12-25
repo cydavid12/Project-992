@@ -153,6 +153,8 @@ def place(slug):
         if g.area < 25:
             continue
         shapely.prepare(g)
+        deep = g.buffer(-1.4)                                               # room for a thicket (rt/nature low.py): 2.6 m of closed green for the triangles of one sea grape
+        shapely.prepare(deep)
         r = C.rng(G.seed, "grape", round(g.centroid.x), round(g.centroid.y))
         x0, y0, x1, y1 = g.bounds
         q = np.stack([r.uniform(x0, x1, int((x1 - x0) * (y1 - y0) * .3)), r.uniform(y0, y1, int((x1 - x0) * (y1 - y0) * .3))], 1)
@@ -164,6 +166,9 @@ def place(slug):
             if low.query(p)[0] < 1.3 or any(math.hypot(x - p[0], y - p[1]) < 1.3 for a in (-1, 0, 1) for b in (-1, 0, 1) for x, y in grid.get((c[0] + a, c[1] + b), ())):
                 continue
             grid.setdefault(c, []).append(p)
+            if not covered(p) and "thicket" in H and r.random() < .40 and deep.contains(Point(p)):
+                put("thicket", p, r, np.clip(r.normal(.85, .18), .5, 1.2))
+                continue
             put("seagrape", p, r, np.clip(r.normal(.62, .16), .35, 1) if covered(p) else np.clip(r.normal(.95, .25), .5, 1.6))      # what the scan does not list as a tree is low
     print("added:", palms, "palms in medians (%d places left as scanned)," % known, len(new) - palms, "sea grape beside the causeways")
     R += new

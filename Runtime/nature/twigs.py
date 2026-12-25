@@ -14,7 +14,6 @@ hexc = lambda h: lin(np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.)
 T = {
     "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="5c6e3e", old="6e5a33", var=.22),
     "seagrape": dict(set="LeafSet024", rot=0, m=.75, leaf=.165, wide=1.18, n=26, shoots=3, hue="64803f", old="a8552c", var=.25, vein="b0603c"),
-    "ficus":    dict(set="LeafSet022", rot=0, m=.30, leaf=.058, wide=.9, n=80, shoots=7, hue="47662f", old="7d7a35", var=.25),
     "locust":   dict(set="LeafSet002", rot=0, m=.55, leaf=.15, wide=.75, n=44, shoots=6, hue="70893c", old="b09a35", var=.2),
     "plane":    dict(set="LeafSet010", rot=0, m=.80, leaf=.19, wide=1.05, n=30, shoots=5, hue="64803a", old="9a7a3a", var=.2),
     "birch":    dict(set="LeafSet014", rot=0, m=.42, leaf=.052, wide=1.0, n=75, shoots=6, hue="6b8439", old="b49838", var=.22, droop=.5),
@@ -22,7 +21,6 @@ T = {
     "olive":    dict(set="LeafSet013", rot=0, m=.40, leaf=.062, wide=.62, n=85, shoots=6, hue="75805f", old="8a7f55", var=.22),
     "maquis":   dict(set="LeafSet003", rot=0, m=.32, leaf=.045, wide=.62, n=120, shoots=8, hue="5d6b3f", old="7a6843", var=.3),
     "zelkova":  dict(set="LeafSet014", rot=0, m=.45, leaf=.065, wide=.8, n=70, shoots=6, hue="5d7836", old="a07038", var=.2),
-    "bougain":  dict(set="LeafSet018", rot=0, m=.36, leaf=.050, wide=1.05, n=75, shoots=6, hue="5f7a38", old="8c8040", var=.22, bract="c42a78", bn=95),
     "ginkgo":   dict(fan=True, m=.42, leaf=.066, wide=1.15, n=62, shoots=5, hue="7c9440", old="d2b038", var=.15),
     "cypress":  dict(set="LeafSet019", rot=90, m=.42, leaf=.15, wide=1.2, n=34, shoots=6, hue="46573a", old="6b5a3a", var=.25, up=1),
     "cedar":    dict(needle="tuft", m=.55, leaf=.032, n=80, shoots=8, hue="566a4c", old="75684a", var=.2, w=.0016),
@@ -126,11 +124,6 @@ def shoot(s, g, n, thin, lib):
             cv.put(W(m0), W(c0) * gain, nn.astype(np.float32), thr, int(o[0]), int(o[1]), .42, max(3, int(size * px * .09)))
         for a, q, sg in items:
             c, thr = colour(); leaf(a, q, sg, s["leaf"] * g.uniform(.65, 1.2), (c / mean).astype(np.float32), thr)
-        if s.get("bract"):
-            br = hexc(s["bract"])
-            for _ in range(s["bn"] // (3 if thin else 1)):
-                a = g.integers(len(axes)); q = g.uniform(.45, 1); c = br * np.exp(g.normal(0, .22)) * np.exp(g.normal(0, [.05, .3, .12]))
-                grey = np.array([.9, .9, .9]); leaf(a, q, g.choice([-1, 1]), .036 * g.uniform(.8, 1.2), (c / mean * grey).astype(np.float32), 1.0, 1.15)
     f = lambda v: cv2.resize(v, (n // SS, n // SS), interpolation=cv2.INTER_AREA)
     a = f(cv.a); c = f(cv.c * cv.a[..., None]) / np.maximum(a, 1e-3)[..., None]; return c, a, f(cv.nm), f(cv.t), f(cv.o)
 

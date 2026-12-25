@@ -43,7 +43,7 @@ func _sparse(all: MultiMesh, t: Dictionary, k: Vector2i, CELL: float, want: Vect
 	var src := all.buffer; var out := PackedFloat32Array(); var f: PackedByteArray = t.full; var n: int = t.px; var s: float = n / t.r.size.x; var x0: float = k.x * CELL - t.r.position.x; var y0: float = k.y * CELL - t.r.position.y
 	for i in range(0, src.size(), 12):
 		var o := (clampi(int((y0 + src[i + 11]) * s), 0, n - 1) * n + clampi(int((x0 + src[i + 3]) * s), 0, n - 1)) * 4
-		if (want.w > 0. and f[o] > 0 and f[o + 1] < 36) or (want.z > 0. and f[o + 2] > 0) or (want.y > 0. and f[o] + f[o + 2] > 50): out.append_array(src.slice(i, i + 12))
+		if (want.w > 0. and f[o] > 0 and f[o + 1] < 36) or (want.z > 0. and f[o + 2] > 0) or (want.y > 0. and f[o] + f[o + 2] > 8): out.append_array(src.slice(i, i + 12))
 	if out.is_empty(): return null
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = all.mesh; mm.instance_count = out.size() / 12; mm.buffer = out; mm.custom_aabb = all.custom_aabb; return mm
 func follow(cam: Vector3, origin := Vector3.ZERO) -> void:     # cam in scene coordinates; origin = the app's moving origin

@@ -6,8 +6,10 @@ var land: NatureTerrain
 var world
 func _ready():
 	var a := OS.get_cmdline_user_args(); J = JSON.parse_string(FileAccess.get_file_as_string(a[0])); Nature.globals(); get_window().size = Vector2i(J.size[0], J.size[1])
-	var sk = JSON.parse_string(FileAccess.get_file_as_string("res://nature_assets/sky/sky.json")); var name: String = J.get("sky", "kloofendal_48d_partly_cloudy_puresky"); var im := Image.load_from_file(ProjectSettings.globalize_path("res://nature_assets/sky/%s.hdr" % name))
-	var env := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = ImageTexture.create_from_image(im); sky.sky_material = pm; sky.radiance_size = Sky.RADIANCE_SIZE_128; env.background_mode = Environment.BG_SKY; env.sky = sky; env.background_energy_multiplier = J.get("sky_e", .38)
+	var plain := not FileAccess.file_exists("res://nature_assets/sky/sky.json"); var sk = {"kloofendal_48d_partly_cloudy_puresky": {"sun": [.55, .62, .56]}} if plain else JSON.parse_string(FileAccess.get_file_as_string("res://nature_assets/sky/sky.json")); var name: String = J.get("sky", "kloofendal_48d_partly_cloudy_puresky"); var im := Image.create(2, 2, false, Image.FORMAT_RGB8) if plain else Image.load_from_file(ProjectSettings.globalize_path("res://nature_assets/sky/%s.hdr" % name))
+	var env := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = ImageTexture.create_from_image(im); sky.sky_material = pm
+	if plain: var ps := ProceduralSkyMaterial.new(); ps.sky_top_color = Color(.16, .32, .62); ps.sky_horizon_color = Color(.62, .72, .82); ps.ground_horizon_color = Color(.5, .5, .46); ps.ground_bottom_color = Color(.22, .22, .2); ps.energy_multiplier = 2.4; sky.sky_material = ps          # no downloaded sky on this machine
+	sky.radiance_size = Sky.RADIANCE_SIZE_128; env.background_mode = Environment.BG_SKY; env.sky = sky; env.background_energy_multiplier = J.get("sky_e", .38)
 	env.sky_rotation = Vector3(0, deg_to_rad(J.get("sky_rot", 0.)), 0); env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = J.get("exposure", 1.); env.ssao_enabled = true; env.ssao_radius = .8; env.ssao_intensity = 1.6
 	if J.has("fog"): env.fog_enabled = true; env.fog_density = J.fog; env.fog_aerial_perspective = .7; env.fog_sky_affect = 0.
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
