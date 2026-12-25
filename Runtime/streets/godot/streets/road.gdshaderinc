@@ -28,7 +28,12 @@ uniform float line_w = 0.15;
 uniform float double_gap = 0.15;
 group_uniforms;
 
-varying vec3 wpos; varying flat vec4 code;
+varying vec3 wpos;
+#ifdef WEAR_MAP
+const vec4 code = vec4(0.);
+#else
+varying flat vec4 code;
+#endif
 
 float aabar(float d, float hw, float w) { return clamp((hw - d) / w + .5, 0., 1.) * min(1., 2. * hw / w); }
 // Styles: 0 none, 1 solid, 2 lane dash, 3 short dash, 4 double solid (each side draws one), 5 solid wide, 6 dash + solid of the pair, 7 parking T
@@ -47,7 +52,7 @@ float line_mask(int st, float d, float s, float fw, float fs, float side) {
 
 struct Road { vec3 alb; float rough, spec, ao, h, low, porous, cleared; vec2 n; };
 // pm: extra paint mask from an overlay, pc: its colour, bare: overlay suppresses the longitudinal lines
-Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, float viewd) {
+Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, float viewd, vec4 wear_px) {
 	vec2 p = wpos.xz; float s = uv.x, x = uv.y, w = uv2.x, e = uv2.y; int sc = int(code.w);
 	float slow = vnoise(p * .11), mid = vnoise(p * .55 + 31.), pick = vnoise(p * .23 + 5.);
 	float far = smoothstep(25., 90., viewd);
@@ -70,27 +75,35 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	R.rough = mix(.80, S.r, .6); R.n = S.n * mix(1., .35, far); R.ao = mix(1., S.ao, .6); R.h = S.h;
 	bool drive = sc == 0 || sc == 2 || sc == 3;
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
-	if (drive && w > 2.2) {
-		tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; float oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5));
-		c *= 1. + tr * polish * .28; R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
-		c *= 1. - oil * oil_line * .55; R.rough -= oil * oil_line * .12;
-	}
+	float oil = 0.;
+#ifdef WEAR_MAP
+	tr = wear_px.r * use; oil = wear_px.g * use * 2. * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
+#else
+	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
+#endif
+	c *= 1. + tr * polish * .28; R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
+	c *= 1. - oil * oil_line * .55; R.rough -= oil * oil_line * .12;
+#ifdef WEAR_MAP
+	if (wear_px.a > .08) { float k = smoothstep(.10, .20, wear_px.a), rim = k * (1. - smoothstep(.20, .30, wear_px.a)); c = mix(c, albedo * mix(.55, .92, wear_px.a) * mix(vec3(1.), S.c, .8), k); R.rough = mix(R.rough, .8, k); c *= 1. - .35 * rim; }
+#endif
 	// joints of the paver and settled gutter dirt
 	float ed = min(x, w - x);
+#ifndef WEAR_MAP
 	if (drive && !conc) { float wob = (vnoise(vec2(s * .7, w)) - .5) * .05; float j = 1. - smoothstep(.006, .02 + fx, abs(x - .02 + wob)); c *= 1. - .5 * j * seam * smoothstep(.35, .65, vnoise(vec2(s * .13, 8.))); }
+#endif
 	if (slab > 0. && sc == 3) { float js = abs(mod(s + slab * .5, slab) - slab * .5), jj = max(1. - smoothstep(.005, .012 + fs, js), 1. - smoothstep(.005, .012 + fx, ed)); c *= 1. - .6 * jj * min(1., .02 / fs + .3); R.n *= 1. - jj; }
 	if (sc == 1) { float js = abs(mod(s + 1.5, 3.05) - 1.525); c *= 1. - .55 * (1. - smoothstep(.004, .01 + fs, js)) * min(1., .03 / fs); }
 	float grit = smoothstep(.55, .0, e) * (.45 + .55 * mid) * step(0., e);
 	c = mix(c, c * vec3(.62, .56, .48), grit * .75); R.rough = mix(R.rough, .95, grit * .6);
 	// cracks, sealed cracks, stains, spots
 	float cr = max(W.r, W2.r * .8) * smoothstep(1. - cracks * 1.1, 1.05 - cracks * .7, mix(slow, mid, .4)) * (1. - far * .6);
-	c *= 1. - .72 * cr; R.ao *= 1. - .6 * cr;
+	c *= 1. - .60 * cr * min(1., .5 + .012 / fx); R.ao *= 1. - .6 * cr;
 	float ts = W.g * smoothstep(1. - tar, 1.15 - tar, slow + .12) * (conc ? 0. : 1.);
 	c = mix(c, vec3(.028) + .02 * S.c * .18, ts * .93); R.rough = mix(R.rough, .5, ts); R.n *= 1. - .75 * ts;
-	c *= 1. - smoothstep(.55, .85, W2.b) * .30 * spots;
+	c *= 1. - smoothstep(.55, .95, W2.b) * .15 * spots;
 	float sp = max(W.a, W2.a * .8) * spots; c *= 1. - sp * .62; R.rough -= sp * .1;
 	for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
-		if (o.x < spots * (k == 0 ? .42 : .30) * (.5 + slow) && viewd < 60.) { float rr = (k == 0 ? .012 + .030 * o.y * o.y : .03 + .05 * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
+		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.25, .8, vnoise(p * .8 + 3.) * .7 + .3 * slow) && viewd < 60.) { float rr = (k == 0 ? .012 + .030 * o.y * o.y : .03 + .05 * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
 			c = mix(c, c * .22, (1. - smoothstep(rr - .006 - fx, rr + .004 + fx, d)) * min(1., rr * 1.5 / fx) * (.45 + .5 * h21(i + 9.))); } }
 	if (stud_scars > 0. && drive) for (int k = 0; k < 2; k++) {
 		int st = int(k == 0 ? code.x : code.y) & 15; if (st == 0) continue; float dx = k == 0 ? x : w - x, per = dash_a.y;

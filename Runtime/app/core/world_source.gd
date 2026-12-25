@@ -35,6 +35,22 @@ func wanted(x: float, z: float, r: float) -> Array[Vector2i]:
 			if _tiles.has(Vector2i(i, j)) and not _bad.has(Vector2i(i, j)): out.append(Vector2i(i, j))
 	return out
 
+## Tiles to the nearest gap in the built world, 0 when there is no ground here.
+func depth(x: float, z: float) -> int:
+	var t := Vector2i(floori(x / tile_size), floori(z / tile_size))
+	for r in 6:
+		for j in range(-r, r + 1):
+			for i in range(-r, r + 1):
+				if not _tiles.has(t + Vector2i(i, j)): return r
+	return 6
+
+func middle() -> Vector2:
+	var best := Vector2.ZERO; var deep := -1
+	for t: Vector2i in _tiles:
+		var c := (Vector2(t) + Vector2(0.5, 0.5)) * tile_size; var d := depth(c.x, c.y)
+		if d > deep: deep = d; best = c
+	return best
+
 func lods(t: Vector2i) -> Array: return _tiles.get(t, [])
 func _path(t: Vector2i, lod: int) -> String: return dir.path_join(_tiles[t][lod].file)
 

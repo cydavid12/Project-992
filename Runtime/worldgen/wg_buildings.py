@@ -377,7 +377,7 @@ class City:
                 wallq(u1, L, s0, v0 + fh)
                 t0 = (s0 - v0) / fh
                 m.quads("facade", w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
-                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 10))
+                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
                 v = v0 + fh
             wallq(0, L, v, top)
         else:

@@ -366,3 +366,12 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 
 ## 03:45 UTC: plan limit stopped all tracks at about 02:12, reset 03:40; all rt/* tracks restarted by message. Next reset about 08:40.
 - The local film-road worker was not restarted: rt/streets owns roads now.
+- 03:50 UTC: user's section 27 (technology acquisition): new track rt/tech; rules in Runtime/CONTRACT.md. No engine switch without measured evidence.
+- 04:00 UTC, user: preserve some usage without ruining quality. Rules in Runtime/CONTRACT.md. rt/scans merged (first batch). rt/recon ends after its open items; rt/lab sleeps until Miami tiles exist.
+- 04:05 UTC, user: no search for further tools; use the listed 40 plus the earlier ones.
+- 04:15 UTC: rt/recon closed and merged: Runtime/recon/FACTS_<slug>.md for all ten places. Free photographs cannot rebuild our streets (2 of 47, 2 of 47, 19 of 85 pictures joined); reconstruct only if the user films. Splats in Godot untested. rt/light conflicts with rt/runtime in environment.gd and main.gd: rt/runtime resolves.
+- 04:20 UTC: real Miami tiles on main (863acb3). rt/streets wires road and furniture into them (owns wg_ground.py, wg_tiles.py now); rt/worldgen: plants, then building fronts.
+- 04:30 UTC, user: 'copy it' (how the best games look and work). Technique checklist in Runtime/CONTRACT.md; techniques and look only, never files.
+- 03:58 UTC (clock): M1 first drive: real Porsche, real South Beach tiles (21), director and light together (Handoff/renders/runtime/m1_first_drive.jpg). Looks like an early game: dull light, soft, empty streets, black asphalt, weak car materials. Stand-ins left: traffic, ocean. Lab woken for the first real score.
+- 04:05 UTC (clock): user judged the first drive 'bad, lock in'. New track rt/facades: Ocean Drive's real front buildings to photograph level; rt/worldgen keeps plants placement, ordinary houses, skyline.
+- 04:00 UTC (clock): lab measured rt/light's rig worse than the runtime's own light at every hour; runtime light stays default until the lab measures an improvement. Rule for every swap: measured by the lab first.
