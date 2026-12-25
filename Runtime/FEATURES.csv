@@ -454,3 +454,5 @@ OWN22,"Textures near the car sharp: 512 px per metre within 10 m, mipmaps and an
 OWN23,"One set best path per place, about an hour, closed",owner requests,director,open,
 OWN24,"Long Miami path of 90 to 110 km through all parts of Greater Miami, with highways and towns",owner requests,director,open,
 OWN25,Six to ten alternate branches in Miami chosen per lap; no two laps alike,owner requests,director,open,
+OWN26,"Speed choice in the menu: Relaxed, Normal, Spirited, Automatic (hour, weather, traffic, Mac); always lawful and smooth",owner requests,runtime,open,
+OWN27,"Time choice in the menu: follow the Mac clock, or hold morning, day, sunset, night, or a faster day",owner requests,runtime,open,
