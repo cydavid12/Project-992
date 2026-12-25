@@ -1,0 +1,41 @@
+{
+ "hdris/wide_street_01_16k.hdr": {
+  "asset": "wide_street_01",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 347408855,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/wide_street_01",
+  "res": "16k",
+  "sha256": "da558508218c5c3063ceaa740c07b07c8713d785b915799a48aa05c9fe57593d"
+ },
+ "hdris/wide_street_01_4k.hdr": {
+  "asset": "wide_street_01",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 23774400,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/wide_street_01",
+  "res": "4k",
+  "sha256": "f1588af2830c794690fdb49bbf593e9d75596ff6f3baa150852738fde58d07f9"
+ },
+ "hdris/wide_street_02_4k.hdr": {
+  "asset": "wide_street_02",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 25410730,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/wide_street_02",
+  "res": "4k",
+  "sha256": "663872e135861edda21e1ef8f3f5c4c15dee6565c7ebc6e94441e08f7cc0f74b"
+ }
+}
