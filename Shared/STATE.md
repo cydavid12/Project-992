@@ -458,3 +458,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 08:14: CODEX: signed in (owner's plan) but its own usage limit is reached until 26 Dec 22:26 UTC; no work-around, no credits; use it after that. Mac reactions merged with a red-light fix (music). NVIDIA job m_menu wires weather, time, speed, quiet and reactions into the menu.
 - 08:30: BIG FIND: free laser scan of Miami (NOAA topobathy 2019, public domain), Runtime/data/lidar/points.py: real roofs, bridges, every palm, sea floor for South Beach, MacArthur, Venetian, Brickell, Key Biscayne. Given to worldgen (roofs, bridges) and nature (palms).
 - 08:36: birthday logic merged after three fixes (38 or so checks); start show job had written nothing, queued again (m_start).
+- 08:38: Miami path rebuilt on measured widths; Brickell false hill (11 m) removed; director must rebuild graph and path (told).
