@@ -11,7 +11,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 # Largest movement of the surface in metres (99 % of points). One pixel of the finished picture is 2.1 mm at the tail.
-SEEN, WHEEL, INSIDE, OUTSIDE = .00015, .00025, .0008, .0012
+SEEN, WHEEL, INSIDE, OUTSIDE = .00005, .0001, .0006, .0010
 # used by name for exact contact (wipers on the glass) or for legible text, or shaded by their own bounding box: left as built
 EXACT = ("P992_Body_Windscreen", "P992_Details_Wiper", "P992_Plate", "P992_Details_Plate")
 EXACT_MATERIALS = {"ExhaustTip", "ExhaustInner", "PlateBlack", "PlateSilver"}
@@ -147,7 +147,7 @@ def main(quality, out):
         o = obs[0]; keep = [(m, m.show_viewport) for m in o.modifiers if m.type in LIVE]
         for m, _ in keep:
             m.show_viewport = False
-        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); s = Soup(me); mats = [q.material for q in e.material_slots] or [None]; e.to_mesh_clear()
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); s = Soup(me); mats = [q.material and q.material.original for q in e.material_slots] or [None]; e.to_mesh_clear()
         for m, v in keep:
             m.show_viewport = v
         if not len(s.T):
@@ -178,9 +178,11 @@ def main(quality, out):
         seen, outer = [x[at[i]:at[i + 1]] for i in range(n)], [x[at[n + i]:at[n + i + 1]] for i in range(n)]
     for obs, s, mats, clear, i in todo:
         print("CHASE_DO", obs[0].name, len(s.T), flush=True)
+        lamp = np.array([bool(m) and m.name.startswith(("P992_Lamp_", "Lamp")) for m in mats])[s.M]      # gives light even where nobody sees it
         o = obs[0]; turns = o.name in spin; a = np.any([seen[i + j] for j in range(len(obs))], 0); b = np.any([outer[i + j] for j in range(len(obs))], 0) | a
         exact = any(q.name.startswith(EXACT) for q in obs) or any(m and m.name in EXACT_MATERIALS for m in mats)
-        a = near(a, s.V, s.T, turns); b = near(b, s.V, s.T, turns) | clear
+        exact = exact or o.name.startswith("P992_Lights_") and (a.mean() > .05 or s.V[:, 1].mean() < 1.0)       # rear lamps and lenses: glints and glow show any change
+        a = near(a, s.V, s.T, turns); b = near(b, s.V, s.T, turns) | clear | lamp
         a, b = (np.ones(len(a), bool),) * 2 if exact else (a, b | a)
         PV, PT, PN, PM, base, far = [], [], [], [], 0, 0.0
         for kind, sel in (("seen", a), ("open", b & ~a)):
@@ -213,7 +215,9 @@ def main(quality, out):
     log("reduced", sum(r[2] for r in rows), "->", sum(r[5] for r in rows), "different triangles;", sum(r[1] * r[2] for r in rows), "->", sum(r[1] * r[5] for r in rows), "with repeats")
     if "CHASE_T" in bpy.data.scenes:
         bpy.data.scenes.remove(bpy.data.scenes["CHASE_T"])
-    print("CHASE_ROWS " + json.dumps(rows)); bpy.data.orphans_purge(do_recursive=True)
+    with open(os.path.splitext(os.path.realpath(out))[0] + ".json", "w") as f:       # name, users, triangles before, seen, open, triangles after, movement in mm
+        json.dump(rows, f)
+    bpy.data.orphans_purge(do_recursive=True)
     for m in bpy.data.materials:                                 # haze or dust added later must not turn a million triangles into lamps
         if not m.name.startswith(("P992_Lamp_", "Lamp")):
             m.cycles.emission_sampling = "NONE"
