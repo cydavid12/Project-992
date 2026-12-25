@@ -437,3 +437,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 06:20: MIAMI'S WHOLE SET PATH BUILT (879 tiles, 1.2 GB). DECIDED: rt/nature's place.py places all plants, worldgen's planter goes. Unseen: downtown, Brickell, Wynwood, Julia Tuttle. runtime to combine everything and report memory and size.
 - 06:24: facades: ten Mediterranean fronts, soft night pools, contact shade. Sent on: Collins and South Pointe.
 - 06:31: light merged: day, low sun, dusk, night and rain on Ocean Drive (light/miami_*). Windows too white: worldgen told. FEATURES.csv has its own merge driver now. 20 rows built.
+- 06:42: Tokyo merged: first 1.5 km drives in the app day and night, left-hand traffic (tokyo_drive1_night_day.jpg), Miami byte-identical. Path files refuse a rebuilt graph: every machine must run Runtime/director/build_all.sh after building a place, until the director ships path and graph together.
