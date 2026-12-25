@@ -199,7 +199,7 @@ def crowd(P):
     import people
     at = lambda s, u: P.at(np.array([float(s)]), np.array([float(u)]))[0]; up = lambda s, u: [*at(s, u)[:2], float(lap.zc(s)) + .02]
     walk = [up(306, 34), up(309, 15.6)] + [up(s, 15.6 + .5 * math.sin(s / 9)) for s in range(316, 486, 8)] + [up(492, 17), up(495, 34)]
-    A = people.loop_walkers(walk, width=2.6, per_100m=9., seed=21, season="summer") + people.loop_groups(walk, n=5, seed=6, season="summer", side=.5)
+    A = people.loop_walkers(walk, width=2.6, per_100m=5.5, seed=21, season="summer") + people.loop_groups(walk, n=3, seed=6, season="summer", side=.5)
     idle, chat = [], []
     for i, (X, Y, yaw, w, _) in enumerate(P.fronts):
         k = lambda v, d: (X + v * math.cos(yaw) + d * math.sin(yaw), Y + v * math.sin(yaw) - d * math.cos(yaw)); s = float(P.land.su(np.array([X]), np.array([Y]))[0][0]); z = float(lap.zc(s)) + .02

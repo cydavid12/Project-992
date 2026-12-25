@@ -1,0 +1,62 @@
+[
+ {
+  "id": "dolphins",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "wildlife"
+  ],
+  "f0": 1262,
+  "f1": 1540,
+  "rect": [
+   1426,
+   820,
+   1134,
+   480
+  ],
+  "feather": 48,
+  "hours": {
+   "from": 7,
+   "to": 20
+  }
+ },
+ {
+  "id": "seabirds",
+  "form": "patch",
+  "rarity": "uncommon",
+  "tags": [
+   "wildlife"
+  ],
+  "f0": 1150,
+  "f1": 1480,
+  "rect": [
+   0,
+   180,
+   2560,
+   830
+  ],
+  "feather": 48,
+  "hours": {
+   "from": 6,
+   "to": 20
+  }
+ },
+ {
+  "id": "classic_racer",
+  "form": "patch",
+  "rarity": "uncommon",
+  "tags": [
+   "traffic",
+   "classic"
+  ],
+  "f0": 1290,
+  "f1": 1500,
+  "rect": [
+   0,
+   760,
+   1500,
+   520
+  ],
+  "feather": 48
+ }
+]

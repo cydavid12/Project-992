@@ -283,7 +283,7 @@ class Place:
             for u in np.arange(-33, 16, 1.7):
                 put("bougainvillea" if rng.random() < .55 else "scrub_salt", s0 + (2.6 if s0 == MO else -2.6) + rng.uniform(-.5, .5), u + rng.uniform(-.5, .5), rng.uniform(.55, 1.0))
         wind = veg.Wind(speed=4.2, heading=math.radians(160), t0=self.f0() / 30., loop=60.)
-        lib = veg.Library(quality=self.q, season="summer", wind=wind, seed=4, collection=self.one)
+        lib = veg.Library(quality=self.q, season="summer", wind=wind, seed=4, collection=self.one, hero_variants=1)
         import vegetation_scatter as vs
         n = len(names); P = vs._finish(rng, np.array(names, dtype=object), np.array(pos), (1., 1.)); P.scale = np.array(scale)
         P.tilt = P.tilt * .6 + np.where(np.isin(P.species, ('palm_coconut', 'palm_fan')), rng.gamma(2., .028, n), rng.gamma(1.5, .012, n)); low = np.isin(P.species, ("bougainvillea", "scrub_salt"))
@@ -503,9 +503,10 @@ class Place:
         tv = np.mod(t - 13.5, 60) + 13.5; V = 11.; S = 418 - np.where(tv < 26, .5 * V / 7.5 * np.maximum(26 - tv, 0) ** 2 * (26 - tv < 7.5) + (V * 7.5 / 2 + V * (26 - tv - 7.5)) * (26 - tv >= 7.5), 0) + np.floor((t - 13.5) / 60) * LAP
         v = drive("city_bus", 12, S, 7.05, road1, hidden=(tv > 45) | (tv < 13.7)); self.moving_brakes.append((v.set_lamps, ((tv > 19) & (tv < 45)).astype(float)))
         kinds = ("suv", "sedan", "compact", "taxi_yellow", "suv", "van", "exotic_mid", "sedan", "delivery_van", "estate", "suv"); rng = np.random.default_rng(15)
+        self.oncoming = []
         for i, kd in enumerate(kinds):                             # the other carriageway, one lap towards us per minute, halted by the same red light
             lane = (-lap.W, 0., lap.W)[(i * 2 + 1) % 3]; s1 = LAP * (i + .4 * rng.random()) / len(kinds)
-            S = lap.drive(lambda q: s1 + LAP * np.asarray(q) / 60 + 5 * np.sin(math.tau * np.asarray(q) / 60 + i), t + 60, LAP - lap.LINE - 7 - (8.6 if kd == "city_bus" else 4.8)) - LAP; rel = np.mod((LAP - S) - here + 40, LAP) - 40; world = here + rel; k = np.floor(world / LAP); S2 = LAP - (world - k * LAP); j = np.abs(np.diff(rel, prepend=rel[0])) > 100
+            S = lap.drive(lambda q: s1 + LAP * np.asarray(q) / 60 + 5 * np.sin(math.tau * np.asarray(q) / 60 + i), t + 60, LAP - lap.LINE - 7 - (8.6 if kd == "city_bus" else 4.8)) - LAP; rel = np.mod((LAP - S) - here + 40, LAP) - 40; world = here + rel; k = np.floor(world / LAP); self.oncoming.append((lane, world)); S2 = LAP - (world - k * LAP); j = np.abs(np.diff(rel, prepend=rel[0])) > 100
             q = np.mod(S2, LAP); p = np.array(road2.point(q, lane + 0 * q)); fr = road2.frame(q); p[:, :2] += k[:, None] * self.land.step
             v = lib.spawn(kd, seed=40 + i, lod=1); key(v.root, p, "location"); key(v.root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"])], "rotation_euler")
             for w in v.wheels:
