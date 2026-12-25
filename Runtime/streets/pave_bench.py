@@ -55,7 +55,7 @@ def check(g, m):
     def ok(name, v, info=""):
         nonlocal bad; print("ok  " if v else "FAIL", name, info); bad += not v
     J = {**m.joined(), **g.verge_mesh.joined()}; P, F, N, uv, uv2 = J["pavement"][:5]; cr = lambda V, F: (lambda u, w: u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0])(V[F[:, 1], :2] - V[F[:, 0], :2], V[F[:, 2], :2] - V[F[:, 0], :2]); area = lambda V, F: float(np.abs(cr(V, F)).sum() / 2)
-    plate = uv2[F[:, 0], 1] > 2.5; A = area(P, F[~plate]); want = g.cl["pave"].area; ok("pavement covers its ground once", abs(A - want) < .01 * want, (round(A, 1), round(want, 1)))
+    A = area(P, F); want = g.cl["pave"].area; ok("pavement covers its ground once", abs(A - want) < .01 * want, (round(A, 1), round(want, 1)))
     b = uv2[F[:, 0], 1] == 1; t = F[b]; L = np.linalg.norm(P[t][:, [1, 2, 0], :2] - P[t][..., :2], axis=2); U_ = np.linalg.norm(uv[t][:, [1, 2, 0]] - uv[t], axis=2); k = L > .3
     ok("slabs beside the kerb are to scale (the outer row of a corner is squeezed by up to a third)", np.mean(np.abs(U_[k] / L[k] - 1) < .42) > .97, round(float(np.mean(np.abs(U_[k] / L[k] - 1) < .42)), 3)); share = area(P, t) / g.car.intersection(box(0, -256, 256, 0)).buffer(W.SLAB).intersection(g.cl["pave"]).area; ok("the row beside the kerb has no holes", share > .97, round(share, 3))
     V, T, _, ku, k2 = J["kerb"][:5]; q = np.abs(k2[T[:, 0], 0]) < 1; drains = q.sum() / 8; ok("street drains stand on full kerbs", drains >= 2 and (k2[T[q]][..., 1] > .98).all(), drains)

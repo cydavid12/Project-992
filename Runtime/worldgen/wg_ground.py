@@ -760,7 +760,7 @@ class Ground:
         m.add(self.MAT["pave"], np.c_[t.reshape(-1, 2), z.ravel()], np.arange(3 * len(f)).reshape(-1, 3), n=n.reshape(-1, 3), uv=uv.reshape(-1, 2), uv2=uv2.reshape(-1, 2))
 
     def tactile(self, m, B):
-        """Warning plate with studs on every kerb ramp: 1.5 by 0.61 m, just behind the kerb stone."""
+        """Warning plate with studs on every kerb ramp: 1.5 by 0.61 m, just behind the kerb stone. In the kerb's material: it lies over the pavement and is no ground of its own."""
         if not len(self.ramps):
             return
         p = self.ramps[shapely.contains_xy(B, *self.ramps.T) & shapely.contains_xy(self.kerbed(), *self.ramps.T)]
@@ -774,7 +774,7 @@ class Ground:
         q = q[~side]
         if len(q):
             z = (self.H(q) + self.kerb_h(q)).max(1, keepdims=True) * .5 + (self.H(q) + self.kerb_h(q)) * .5 + .008
-            m.quads(self.MAT["pave"], np.dstack([q, z]), n=np.tile([0, 0, 1.], (len(q), 1)), uv=np.array([[1.5, 0], [0, 0], [0, .61], [1.5, .61]]), uv2=np.tile([.5, 3.], (len(q), 1)))
+            m.quads("kerb", np.dstack([q, z]), n=np.tile([0, 0, 1.], (len(q), 1)), uv=np.array([[1.5, 0], [0, 0], [0, .61], [1.5, .61]]), uv2=np.tile([.5, 3.], (len(q), 1)))
 
     VERGE = 16.0                                                   # metres from the set path; beyond, nobody sees a tuft of grass
 
