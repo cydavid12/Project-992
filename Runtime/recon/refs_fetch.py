@@ -100,17 +100,20 @@ def pick(slug):
     with open(m, "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, COLS); w.writeheader(); w.writerows(rows)
     print(slug, sum(r["place"] == slug for r in rows), "of", len(rows))
 
+def address(r):
+    """File address from the title alone (Commons stores a file under the md5 of its name), so no API call is needed."""
+    n = r["title"].split(":", 1)[1].replace(" ", "_"); h = hashlib.md5(n.encode()).hexdigest(); q = urllib.parse.quote(n); b = "https://upload.wikimedia.org/wikipedia/commons/"
+    return f"{b}{h[0]}/{h[:2]}/{q}" if int(r["width"]) <= 1920 else f"{b}thumb/{h[0]}/{h[:2]}/{q}/1920px-" + ("thumbnail.jpg" if len(n.encode()) > 160 else q)
+
 def get(slugs):
-    for r in csv.DictReader(open(HERE/"refs_manifest.csv", encoding="utf-8")):
-        if slugs and r["place"] not in slugs: continue
+    def one(r):
         f = OUT/r["place"]/r["file"]
-        if f.exists(): continue
+        if f.exists(): return 0
         f.parent.mkdir(parents=True, exist_ok=True)
-        url = r["download"]
-        if not url:
-            ii = api(prop="imageinfo", iiprop="url", iiurlwidth=1920, titles=r["title"])
-            url = ii["query"]["pages"][0]["imageinfo"][0]["thumburl"]
-        f.write_bytes(http(url)); time.sleep(0.3); print(f.relative_to(ROOT), flush=True)
+        try: f.write_bytes(http(r["download"] or address(r), 12)); time.sleep(1.5); return 1      # large pictures are limited: one at a time
+        except (urllib.error.HTTPError, SystemExit) as e: print("  missing", r["place"], r["title"], e, flush=True); return 0
+    rows = [r for r in csv.DictReader(open(HERE/"refs_manifest.csv", encoding="utf-8")) if not slugs or r["place"] in slugs]
+    print(sum(map(one, rows)), "new of", len(rows))
 
 if __name__ == "__main__":
     cmd, a = sys.argv[1], [x for x in sys.argv[2:] if x[:2] != "--"]; P = json.loads((HERE/"refs_places.json").read_text())

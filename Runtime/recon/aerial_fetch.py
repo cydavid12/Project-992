@@ -4,7 +4,7 @@
   aerial_fetch.py [place..] [--layer near|far]   -> cache/aerial/<place>/<layer>.jpg + .json
 JSON: west, south, step (m), width, height: pixel (c, r) has its centre at x = west + (c + .5) * step, y = south + (height - r - .5) * step
 (x east, y north, origin = geo.Place(place) origin). Credits are in the JSON and must be shown in the app."""
-import concurrent.futures as cf, json, math, pathlib, sys, urllib.parse, urllib.request
+import concurrent.futures as cf, json, math, pathlib, sys, time, urllib.error, urllib.parse, urllib.request
 import numpy as np, rasterio
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin, from_bounds
@@ -28,7 +28,12 @@ P = {"miami": (25.776693, -80.161792, (NAIP, 2500, .6), (S2, 20000, 10), "01/04"
 
 def get(url, data=None):
     h = {"User-Agent": UA, **({"Content-Type": "application/json"} if data else {})}
-    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=60) as r: return r.read()
+    for i in range(5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=60) as r: return r.read()
+        except (urllib.error.URLError, TimeoutError) as e:      # also HTTP errors
+            if i == 4 or getattr(e, "code", 500) in (400, 403, 404): raise
+            time.sleep(3 * (i + 1))
 
 class Grid:
     def __init__(g, lat, lon, half, step):
@@ -50,7 +55,7 @@ class Grid:
             g.put(a, from_bounds(l, s, r, t, hw[1], hw[0]), d.crs)
 
 def naip(g, _):
-    l, s, r, t = transform_bounds("EPSG:4326", "EPSG:3857", *g.ll); n = math.ceil(g.n / 3000)
+    l, s, r, t = transform_bounds("EPSG:4326", "EPSG:3857", *g.ll); n = math.ceil(g.n / 1300)   # small requests: large ones time out
     def one(ij):
         i, j = ij; b = (l + (r - l) * i / n, s + (t - s) * j / n, l + (r - l) * (i + 1) / n, s + (t - s) * (j + 1) / n); px = min(4000, math.ceil(g.n / n * 1.1))
         q = dict(bbox=",".join(map(str, b)), bboxSR=3857, imageSR=3857, size=f"{px},{px}", format="jpgpng", f="image", bandIds="0,1,2")
