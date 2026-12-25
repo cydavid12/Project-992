@@ -377,3 +377,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 04:00 UTC (clock): lab measured rt/light's rig worse than the runtime's own light at every hour; runtime light stays default until the lab measures an improvement. Rule for every swap: measured by the lab first.
 - 04:06 UTC (clock): rt/vehicle delivered the Porsche and 26 traffic kinds for the app (install.sh); night, wet, snow and Mac unchecked. Paint brightness: car.silver.
 - 04:12 UTC (clock), user: same rules for every city, use the given tools, do not build from scratch. rt/place-new-york and rt/place-tokyo-dubai started on the shared factory.
+- 04:14 UTC (clock), user: city lights matter. Assigned to rt/light for all cities, after its murk fault; per-city data in Runtime/places/<slug>/.
