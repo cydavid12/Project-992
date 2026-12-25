@@ -7,6 +7,10 @@ GEO = os.environ.get("P992_GEO", os.path.join(ROOT, "cache", "geo")); OUT = os.p
 PLACES = json.load(open(os.path.join(HERE, "places.json")))
 for _k, _v in list(PLACES.items()):                       # a part of a place: same frame, smaller area
     if isinstance(_v, dict) and "base" in _v:
+        if "line" in _v:
+            from shapely.geometry import MultiLineString as _M
+            _c = math.cos(math.radians(_v["line"][0][0])); _s = _M([[(lo * _c, la) for la, lo in q] for q in [_v["line"], *_v.get("more", [])]]); _u = lambda r: [[x / _c, y] for x, y in r.coords]
+            _q = _s.buffer(_v["strip"] / 111200, 4).simplify(2e-4); PLACES[_k] = dict(PLACES[_v["base"]], **_v, poly=_u(_q.exterior), holes=[_u(h) for h in _q.interiors], near=[_u(r) for r in (lambda n: (n.exterior, *n.interiors))(_s.buffer(_v["strip_minor"] / 111200, 4).simplify(2e-4))]); continue
         from pyproj import Transformer as _T
         _b = PLACES[_v["base"]]; _t = _T.from_crs(f"+proj=tmerc +lat_0={_b['origin'][0]} +lon_0={_b['origin'][1]} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m", 4326, always_xy=True); _x0, _y0, _x1, _y1 = _v["box"]
         PLACES[_k] = dict(_b, **_v, poly=[list(_t.transform(x, y)) for x, y in ((_x0, _y0), (_x1, _y0), (_x1, _y1), (_x0, _y1))])
@@ -64,7 +68,7 @@ def prep(slug):
     from shapely.prepared import prep as sprep
     p = PLACES[slug]; d = os.path.join(OUT, slug); src = extract(slug)
     T = Transformer.from_crs(4326, proj(slug), always_xy=True)
-    poly = sprep(Polygon(p["poly"]))
+    poly = sprep(Polygon(p["poly"], p.get("holes"))); near = sprep(Polygon(p["near"][0], p["near"][1:])) if "near" in p else None      # small streets only close to the drive
     kinds = MAIN | (MINOR if p.get("minor", True) else {"unclassified"})
     ways, used, rels, feats, nodes = [], {}, [], {"water": [], "coast": [], "rail": [], "points": [], "signals": [], "crossings": [], "parks": [], "beach": []}, {}
     xy = lambda ns: np.round(np.stack(T.transform([n.lon for n in ns], [n.lat for n in ns]), -1), 1).tolist()
@@ -92,6 +96,7 @@ def prep(slug):
                     continue
                 if t.get("surface") in ("gravel", "unpaved", "dirt", "ground", "fine_gravel", "compacted", "grass", "sand") or t.get("bridge") == "movable_closed":
                     continue
+                if near is not None and h in MINOR and not any(near.contains(Point(n.lon, n.lat)) for n in ns): continue
                 run = []
                 pieces = []
                 for n in ns:                       # cut to the area; the first node outside is kept as the boundary
