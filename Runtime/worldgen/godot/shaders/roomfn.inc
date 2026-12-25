@@ -1,0 +1,69 @@
+// Interior mapping: the view ray is followed into a box behind the pane. p metres from the lower left inner corner, d ray (right, up, inwards), R room size
+vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
+	d.z = max(d.z, 0.02);
+	vec3 o = vec3(p, 0.0);
+	vec3 k = (step(vec3(0.0), d) * R - o) / (abs(d) + 1e-4) * (sign(d) + step(abs(sign(d)), vec3(0.0)));
+	k = abs(k);
+	float t = min(k.x, min(k.y, k.z));
+	vec3 h = o + d * t;
+	float s1 = hash(vec2(seed, 1.7)), s2 = hash(vec2(seed, 5.3)), s3 = hash(vec2(seed, 9.1));
+	vec3 wallc = mix(vec3(0.62, 0.58, 0.50), mix(vec3(0.60, 0.64, 0.62), vec3(0.66, 0.50, 0.40), s2), s1 * 0.8);
+	vec3 c;
+	bool shop = kind > 1.5 && kind < 3.5;
+	if (t == k.y) {
+		if (d.y < 0.0) {
+			vec2 g = h.xz / 0.6; float ck = hash(floor(g) + seed);
+			c = shop ? mix(vec3(0.42, 0.39, 0.34), vec3(0.52, 0.49, 0.43), ck) : mix(vec3(0.24, 0.15, 0.09), vec3(0.40, 0.36, 0.30), s3) * mix(0.85, 1.1, ck);
+		} else {
+			c = vec3(0.70);
+			vec2 g = abs(fract(h.xz / vec2(1.8, 2.0)) - 0.5);
+			glow += vec3(1.0, 0.86, 0.66) * (1.0 - smoothstep(0.10, 0.14, max(g.x, g.y * 0.6))) * 3.0;
+		}
+	} else {
+		c = wallc;
+		vec2 q = t == k.z ? h.xy : h.zy;
+		if (shop) {                                                  // shelves with goods, or a counter
+			vec2 g = vec2(q.x / 0.32, q.y / 0.45); vec2 id = floor(g), f = fract(g);
+			float n = hash(id + seed * 3.0), n2 = hash(id * 1.7 + seed);
+			vec3 goods = 0.12 + 0.62 * vec3(hash(id + 3.1), hash(id + 7.7), hash(id + 1.3));
+			goods = mix(vec3(dot(goods, vec3(0.333))), goods, 0.55);
+			float box = step(f.x, 0.55 + 0.4 * n) * step(f.y, 0.45 + 0.4 * n2) * step(0.09, f.y);
+			c = q.y < 2.2 && s3 < 0.75 ? mix(wallc * 0.5, goods, box) : wallc;
+			if (q.y > 2.3 && q.y < 2.9 && hash(vec2(floor(q.x / 1.7), seed)) > 0.5) c = goods;
+		} else {
+			vec2 id = floor(q / vec2(1.5, 3.0)); vec2 f = fract(q / vec2(1.5, 3.0));
+			float n = hash(id + seed);
+			if (n > 0.35 && abs(f.x - 0.5) < 0.12 + 0.18 * n && abs(f.y - 0.52) < 0.08 + 0.06 * s1) c = mix(vec3(0.75), vec3(0.2, 0.25, 0.3), hash(id + 4.0));
+			if (q.y < 0.9 && hash(id + 9.0) > 0.45) c = mix(vec3(0.16, 0.11, 0.08), vec3(0.45, 0.44, 0.42), hash(id + 2.0));   // sofa, cupboard
+		}
+	}
+	// free-standing things halfway into the room
+	float zt = R.z * (0.35 + 0.3 * s2) / d.z;
+	if (zt < t) {
+		vec2 q = o.xy + d.xy * zt; vec2 id = vec2(floor(q.x / 0.9), seed); float hh = shop ? 1.0 + 0.5 * hash(id) : 0.5 + 0.7 * hash(id);
+		if (hash(id + 0.5) > 0.42 && q.y < hh && abs(fract(q.x / 0.9) - 0.5) < 0.38) { c = mix(vec3(0.12, 0.10, 0.09), vec3(0.55, 0.50, 0.45), hash(id + 6.0)); h.z = R.z * 0.4; }
+	}
+	float fall = 1.0 / (1.0 + h.z * h.z * (shop ? 0.10 : 0.30));
+	float day = (shop ? 0.42 : 0.30) * fall + 0.03;
+	glow = (glow + c * mix(vec3(1.0, 0.78, 0.52), vec3(0.95, 0.97, 1.0), step(0.72, s2)) * 0.9) * lit;
+	return c * day;
+}
+vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
+	glow = vec3(0.0);
+	vec3 c = room(p, d, R, seed, kind, curtain, lit, glow);
+	if (kind < 1.5 || kind >= 4.0) {                                 // curtains, blinds
+		vec2 q = p + d.xy / max(d.z, 0.05) * 0.10;
+		float s = hash(vec2(seed, 21.0)), a = hash(vec2(seed, 33.0)), x = (q.x - w0) / max(w1 - w0, 0.1);
+		float folds = 0.5 + 0.5 * sin(q.x * (38.0 + 10.0 * a) + 1.8 * sin(q.x * 9.0 + seed));
+		float on = 0.0; vec3 cc = curtain;
+		if (s < 0.44) { float e = 0.10 + 0.36 * a; on = step(x, e) + step(1.0 - e * 0.8, x); cc *= mix(0.62, 1.0, folds); }
+		else if (s < 0.62) { on = 1.0; cc *= mix(0.72, 1.0, folds); }
+		else if (s < 0.84) { float e = R.y * (0.25 + 0.65 * a); on = step(e, q.y); float l = fract(q.y / 0.05); float f = clamp(fwidth(q.y / 0.05), 0.0, 1.0); cc *= mix(0.55 + 0.45 * smoothstep(0.0, 0.7, l), 0.78, f); }
+		on = clamp(on, 0.0, 1.0);
+		c = mix(c, cc * 0.62, on);
+		glow = mix(glow, curtain * vec3(1.0, 0.75, 0.48) * 0.42 * lit, on);
+	}
+	return c;
+}
+// How much sky a pane can mirror: a low ray meets the houses opposite instead
+float mirror(vec3 r, vec3 wp) { float n = texture(noise_t, vec2(atan(r.x, r.z) * 1.3, 0.3) + floor(wp.xz / 40.0) * 0.13).r; return mix(0.22, 1.0, smoothstep(0.10 + 0.35 * n, 0.22 + 0.45 * n, r.y)); }
