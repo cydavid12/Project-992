@@ -12,7 +12,7 @@ yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
     def __init__(self, G, K=None, region=None):
-        self.G, self.R = G, RULES[region or G.D["slug"]]; self.items, self.pts, self.rad, self.trees, self.why = [], [], [], [], {}
+        self.G, self.R = G, RULES[region or G.D["slug"]]; self.kl = -1 if self.R.get("drive") == "left" else 1; self.items, self.pts, self.rad, self.trees, self.why = [], [], [], [], {}
         import wg_common as C; from scipy.spatial import cKDTree; self.houses = STRtree(G.blds); self.car, self.land, self.med = C.Local(G.car), C.Local(G.land), C.Local(G.median); self.car_tree = STRtree(self.car.parts); self.keep = shapely.unary_union([l.poly for l in G.bridges]) if G.bridges else shapely.Polygon(); self.ramps = np.asarray(G.ramps).reshape(-1, 2); self.rk = cKDTree(self.ramps) if len(self.ramps) else None; self.jt = STRtree([j["area"] for j in G.juncs]); self.grid = {}
         # the same district with the same rules gives the same result: kept in cache/worldgen/<slug>/props.pkl (30 to 80 s saved per build)
         import hashlib, pickle
@@ -55,6 +55,7 @@ class Props:
             rng = self.rng(j["id"]); ax = None
             for a in j["arms"]:
                 l = G.link(a["link"]); h = np.array(a["heading"]); rt = np.array([h[1], -h[0]]); sg = 1 if a["end"] else -1; uR = float(np.interp(a["s_edge"], l.s, l.ur if a["end"] else -l.ul)); uL = float(np.interp(a["s_edge"], l.s, l.ul if a["end"] else -l.ur)); c0 = l.at(a["s_edge"], 0.)
+                if self.kl < 0: rt, uR, uL = -rt, -uL, -uR                 # traffic keeps left: the near kerb is on the left
                 if not l.urban or l.bridge: continue
                 if a["control"] == "stop" and a["incoming"]:
                     for back in (1.2, 2.4, 3.6, 5.):
@@ -80,11 +81,11 @@ class Props:
         for sd in (1, -1):
             e = l.ur if sd > 0 else -l.ul; m = l.at(l.length / 2, sd * (float(np.interp(l.length / 2, l.s, e)) + 1.))
             if self.car.contains(Point(m)): continue
-            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd                      # travel direction of the traffic beside this kerb
+            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd * self.kl                      # travel direction of the traffic beside this kerb
             for q in K:
                 A = q["asset"] if isinstance(q["asset"], list) else [q["asset"]]; lamp = A[0].startswith("lamp")
                 if onmed and not (lamp and sd < 0): continue
-                if q.get("side") == "drive" and (sd < 0) != (l.oneway == -1) and l.oneway: continue
+                if q.get("side") == "drive" and (sd * self.kl < 0) != (l.oneway == -1) and l.oneway: continue
                 if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]
                 else: ev = q["every"]; n = max(1, round(l.length / ev)); S = [(i + (.25 if sd > 0 else .75) if q.get("stagger") else i + rng.uniform(.3, .7)) * l.length / n for i in range(n) if rng.random() < q.get("p", 1)]
                 for s in S:

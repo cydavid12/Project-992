@@ -134,6 +134,11 @@ func _streets() -> void:
 		if row[0] == "paint": m.render_priority = 1
 		_keep(row[0], m)
 	var sk: Object = kit.new(slug)
+	if FileAccess.file_exists(_place("materials.json")):            # changes of a place to the common materials: {"change": {material: {uniform: number or [r, g, b] in sRGB}}}
+		var ch: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("change", {})
+		for n: String in ch:
+			for u: String in ch[n]: mats[n].set_shader_parameter(u, kit.conv(u, ch[n][u], mats[n].shader))
+			ResourceSaver.save(mats[n], mats[n].resource_path)
 	_keep("furniture", sk.mats.furniture); _keep("furniture_pane", sk.mats.pane)
 
 func _keep(n: String, m: Material) -> void:

@@ -169,6 +169,9 @@ def main():
     import wg_plants
     import wg_props                                                        # rt/streets: furniture, signals, lamps
     PR = wg_props.Props(G, K)
+    from wg_buildings import own
+    if hasattr(own(a.slug), "props"):                                      # furniture that only this place has
+        own(a.slug).props(G, K, PR)
     from scipy.spatial import cKDTree
     causeway_lamps()
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
