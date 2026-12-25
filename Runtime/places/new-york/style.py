@@ -179,6 +179,36 @@ def shed(city, m, w, lod, r):
             bar(m, w, x[:-1], .5, x[1:], 2.4, d, d + .05, .05, steel)
 
 
+def storefront(m, h, w, row, lod, r):
+    """Street level: piers between the bays, a plinth, a sign band and a small cornice, in another material than the house above."""
+    f, a, b, n, cw, hw, kind, v0, fh = row
+    L = w.L
+    k = int(C.rng("base", h.part_of or h.id).integers(5))
+    col = np.array([(.035, .035, .038, .25), (.30, .27, .22, .6), (.10, .035, .025, .4), (.16, .16, .165, .35), (.045, .06, .055, .45)][k])
+    x = np.clip(w.off + cw * np.arange(n + 1), .24, L - .24)
+    hb = min(b + .02, fh - .5)
+    w.box(m, "trim", x - .22, x + .22, 0, hb, 0, .13, col, "flr")
+    if lod == 0:
+        w.box(m, "trim", x - .27, x + .27, 0, .34, 0, .18, col * [.8, .8, .8, 1], "flrt")
+        w.box(m, "trim", x - .27, x + .27, hb - .22, hb, 0, .18, col, "flrtb")
+    w.box(m, "trim", 0, L, hb, fh - .22, 0, .08, col * [.9, .9, .9, 1], "ftblr")
+    w.box(m, "trim", 0, L, fh - .22, fh - .06, 0, .26, col, "ftblr")
+    w.box(m, "trim", 0, L, fh - .06, fh + .02, 0, .36, col * [1.1, 1.1, 1.1, 1], "ftblr")
+
+
+def piers(m, h, w, up, top, lod):
+    """Upright strips of the wall between groups of windows: they give tall masonry its long shadows."""
+    f, a, b, n, cw, hw, kind, v0, fh = up[0]
+    if n < 4:
+        return
+    g = 2 if h.look in ("lime", "loft") else 3
+    x = w.off + cw * np.arange(0, n + 1, g)
+    x = np.unique(np.clip(np.r_[x, w.off + cw * n], .3, w.L - .3))
+    pw = max(.3, min(.62, cw - 2 * hw - .08)) / 2
+    z1 = top - (1.1 if h.st.get("cornice") else .3)
+    w.box(m, h.st["mat"], x - pw, x + pw, v0, z1, 0, .16, np.array([*h.wall, .3 + .4 * h.age]), "flrt", c0=(h.seed * 97, h.base, 0, 0))
+
+
 def dress(city, m, h, w, rows, lod, rk, wc, top):
     if lod > 1:
         if w.front and h.st.get("cornice") and h.old and lod == 2 and w.hide <= 0:
@@ -202,8 +232,12 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
                     w.box(m, "wall", 0, L, z - .14, z + .1, 0, .16, tc, "ftb")
         elif not w.front:
             w.box(m, "wall", 0, L, top - .12, top, 0, .06, tc, "ftb")
+    if w.front and vis and L > 4 and rows and rows[0][0] == 0 and rows[0][6] in ("shopfront", "lobby") and h.gh > 3.2:
+        storefront(m, h, w, rows[0], lod, r)
     if not up:
         return
+    if q["fam"] == "masonry" and h.old and w.front and h.H > 19 and h.look in ("lime", "buff", "brick", "loft"):
+        piers(m, h, w, up, top, lod)
     f, a, b, n, cw, hw = up[0][:6]
     if q.get("columns") and w.front:
         x = w.off + cw * np.arange(n + 1)

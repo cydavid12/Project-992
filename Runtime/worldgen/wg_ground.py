@@ -99,7 +99,7 @@ class Ground:
         self.ponds = unary_union(inland) if inland else EMPTY
         self.shore = unary_union([self.land, self.surf]).buffer(0)
         # surfaces
-        self.main, car = N.carriageways(self.links, self.juncs, bed=N.bed_of(P))
+        self.main, car = N.carriageways(self.links, self.juncs, bed=N.bed_of(P, X))
         raw = unary_union([l.poly for l in self.links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in self.juncs] + [l.poly for l in self.links if l.kind == "service"])
         J = unary_union([j["area"].buffer(1.0) for j in self.juncs])
         self.median = unary_union([p for p in (q.buffer(-.45, quad_segs=3).buffer(.45, quad_segs=3) for q in polys(car.difference(raw).difference(J))) for p in polys(p) if p.area > 22 and p.length > 26]).buffer(0)
