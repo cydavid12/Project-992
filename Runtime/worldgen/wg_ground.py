@@ -26,6 +26,8 @@ import street_paint                                                        # noq
 G = 8.0                                   # lattice, metres; 256 / 8 = 32 cells per tile
 KERB = 0.15
 MARK = 0.010                              # paint above the asphalt
+SLAB = 1.524                              # pavement slabs, five feet; a kerb stone is two of them long, so its joints meet those of the pavement and the gutter
+STONES = 64 * SLAB                        # length along the kerb is written modulo this: small numbers for the shader, joints still in step
 EMPTY = Polygon()
 
 
@@ -610,7 +612,7 @@ class Ground:
         if "road" in cl and self.slab.intersects(B):              # the pale concrete of the causeway
             c = robust(shapely.intersection, cl["road"], self.slab)
             parts2["road"], parts2["slab"] = robust(shapely.difference, cl["road"], self.slab), c
-        for k, g in parts2.items():
+        for k, g in [(k, q) for k, g in parts2.items() for q in (self.banded(g, B) if k == "pave" and not lod else [g])]:
             if k in self.RAISED and k not in ("sand", "dune") and not lod and not self.rdisc.is_empty:
                 parts = [g.difference(self.rdisc), g.intersection(self.rdisc)]
             else:
@@ -626,6 +628,9 @@ class Ground:
                 if not len(f):
                     continue
                 z = self.H(xy) + self.offset(k, xy) + dip
+                if k == "pave" and not lod:
+                    self.paving(m, xy, f, z)
+                    continue
                 a = self.grain(xy)
                 uv = np.stack([xy[:, 0] * np.cos(a) + xy[:, 1] * np.sin(a), -xy[:, 0] * np.sin(a) + xy[:, 1] * np.cos(a)], 1)
                 if k in ("road", "slab", "shoulder"):            # soup: every triangle keeps its own lane direction
@@ -635,6 +640,10 @@ class Ground:
                 m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
         if "road" in cl:
             self.kerbs(m, cl, B, lod)
+        self.verge_mesh = C.Mesh()
+        if not lod:
+            self.verges(self.verge_mesh, cl, B)
+            self.tactile(m, B)
         if "road" in cl or self.bridge_poly.intersects(B):       # decks over open water have lines too
             self.markings(m, B, lod)
         self.water_edge(m, B, lod)
@@ -709,6 +718,140 @@ class Ground:
                     Z.append(w[1:])
         return (np.concatenate(A), np.concatenate(Z)) if A else (np.zeros((0, 2)), np.zeros((0, 2)))
 
+    def along(self, xy):
+        """Nearest point on the kerb line of the whole town: length along its ring, distance, ring, direction (road on the left). The same in every tile, so joints run on across tile borders."""
+        if not hasattr(self, "_kr"):
+            A, Z, S, R, W = [], [], [], [], []
+            for p in polys(self.car):
+                p = shapely.geometry.polygon.orient(p)
+                for r in (p.exterior, *p.interiors):
+                    q = np.asarray(r.coords)[:, :2]
+                    q = q[np.r_[True, np.hypot(*np.diff(q, axis=0).T) > 1e-6]]
+                    s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+                    A.append(q[:-1]), Z.append(q[1:]), S.append(s[:-1]), R.append(np.full(len(q) - 1, len(W))), W.append(s[-1])
+            A, Z = np.concatenate(A), np.concatenate(Z)
+            self._kr = A, Z, np.concatenate(S), np.concatenate(R), np.array(W), STRtree(shapely.linestrings(np.stack([A, Z], 1)))
+        A, Z, S, R, W, tree = self._kr
+        i = tree.query_nearest(shapely.points(xy), all_matches=False)[1]
+        d = Z[i] - A[i]
+        L = np.hypot(*d.T)
+        d = d / L[:, None]
+        t = np.clip(((xy - A[i]) * d).sum(1), 0, L)
+        return S[i] + t, np.hypot(*(xy - A[i] - d * t[:, None]).T), R[i], d
+
+    def banded(self, g, B):
+        """The pavement in two parts: the row of slabs along the kerb, whose joints follow it round every corner, and the rest, laid in the street grid."""
+        c = robust(shapely.intersection, self.car, B.buffer(6)).buffer(SLAB, quad_segs=3)
+        return [q for q in (robust(shapely.intersection, g, c), robust(shapely.difference, g, c)) if not q.is_empty]
+
+    def paving(self, m, xy, f, z):
+        """Pavement triangles, corners not shared. UV2 = (distance to the kerb, 1) with UV = (along the kerb, across it) in the row beside the kerb; (9, 0) with UV in the street grid elsewhere."""
+        t, z, n = xy[f], z[f], self.normal(xy)[f]
+        s, d, r, _ = (a.reshape(len(f), 3, *a.shape[1:]) for a in self.along(t.reshape(-1, 2)))
+        w = self._kr[4][r]
+        ds = (s - s[:, :1] + w / 2) % w - w / 2                    # a ring closes somewhere
+        far = np.hypot(*(t - t[:, :1]).transpose(2, 0, 1))
+        band = (r == r[:, :1]).all(1) & (d < SLAB + .02).all(1) & (np.abs(ds) < 1.3 * far + .25).all(1)
+        a = self.grain(xy)[0]
+        g = np.stack([t[..., 0] * np.cos(a) + t[..., 1] * np.sin(a), -t[..., 0] * np.sin(a) + t[..., 1] * np.cos(a)], -1)
+        s = s[:, :1] - np.floor(s[:, :1] / STONES) * STONES + ds
+        uv = np.where(band[:, None, None], np.stack([s, d], -1), g)
+        uv2 = np.where(band[:, None, None], np.stack([d, np.ones_like(d)], -1), [9., 0.])
+        m.add(self.MAT["pave"], np.c_[t.reshape(-1, 2), z.ravel()], np.arange(3 * len(f)).reshape(-1, 3), n=n.reshape(-1, 3), uv=uv.reshape(-1, 2), uv2=uv2.reshape(-1, 2))
+
+    def tactile(self, m, B):
+        """Warning plate with studs on every kerb ramp: 1.5 by 0.61 m, just behind the kerb stone."""
+        if not len(self.ramps):
+            return
+        p = self.ramps[shapely.contains_xy(B, *self.ramps.T) & shapely.contains_xy(self.kerbed(), *self.ramps.T)]
+        if not len(p):
+            return
+        _, off, _, d = self.along(p)
+        p, d = p[off < .4], d[off < .4]
+        o = np.stack([d[:, 1], -d[:, 0]], 1)
+        q = np.stack([p + d * u + o * v for u, v in ((.75, .17), (-.75, .17), (-.75, .78), (.75, .78))], 1)
+        side = shapely.contains_xy(self.car, *(p + o * .3).T)      # a crossing of two carriageways has no kerb here
+        q = q[~side]
+        if len(q):
+            z = (self.H(q) + self.kerb_h(q)).max(1, keepdims=True) * .5 + (self.H(q) + self.kerb_h(q)) * .5 + .008
+            m.quads(self.MAT["pave"], np.dstack([q, z]), n=np.tile([0, 0, 1.], (len(q), 1)), uv=np.array([[1.5, 0], [0, 0], [0, .61], [1.5, .61]]), uv2=np.tile([.5, 3.], (len(q), 1)))
+
+    VERGE = 16.0                                                   # metres from the set path; beyond, nobody sees a tuft of grass
+
+    def verges(self, m, cl, B):
+        """Where grass meets a kerb or a slab: the turf stands a little higher than the stone, creeps over it here and there, and single blades hang out. Real triangles, no cut-out pictures."""
+        soft = unary_union([cl[k] for k in ("median", "grass", "lawn") if k in cl] or [EMPTY])
+        if not hasattr(self, "_way"):
+            self._way = C.path_line(self.D)
+            if self._way is not None:
+                shapely.prepare(self._way)
+        if soft.is_empty or self._way is None or self._way.distance(B) > self.VERGE:
+            return
+        shapely.prepare(soft)
+        E = []
+        for k, x0 in (("road", .15), ("pave", .0)):
+            if k not in cl:
+                continue
+            a, b = self.edges(cl[k], B)
+            if not len(a):
+                continue
+            L = np.hypot(*(b - a).T)
+            d = (b - a) / L[:, None]
+            o = np.stack([d[:, 1], -d[:, 0]], 1)
+            mid = (a + b) / 2
+            u = (L > .02) & shapely.contains_xy(soft, *(mid + o * (x0 + .12)).T) & shapely.contains_xy(self.kerbed(), *mid.T)
+            u[u] = shapely.dwithin(self._way, shapely.points(mid[u]), self.VERGE)
+            E.append((a[u], b[u], o[u], np.full(u.sum(), x0)))
+        a, b, o, x0 = (np.concatenate(q) for q in zip(*E)) if E else (np.zeros((0, 2)),) * 4
+        if not len(a):
+            return
+        n = np.maximum(1, np.ceil(np.hypot(*(b - a).T) / .42)).astype(int)
+        i = np.repeat(np.arange(len(a)), n)
+        j = np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n)
+        at = lambda t: a[i] + (b - a)[i] * t[:, None]
+        v = lambda p, k: np.modf(np.abs(np.sin(np.round(p[:, 0], 2) * (12.9898 + k) + np.round(p[:, 1], 2) * (78.233 + 3 * k))) * 43758.5453)[0]     # by place: neighbours agree without knowing each other
+        h = lambda q, up: np.c_[q, self.H(q) + self.kerb_h(q) + up]
+        rows = []
+        for p in (at(j / n[i]), at((j + 1) / n[i])):
+            r, c = v(p, 0), np.clip(v(p, 1) * 1.6 - .75, 0, 1)      # creeping out in some places only
+            x = x0[i] + .035 * r - .10 * c * (.4 + .6 * r)
+            rows.append([h(p + o[i] * w[:, None], z) for w, z in ((x, .003 + 0 * r), (x + .025, .016 + .014 * r), (x0[i] + .20 + .10 * r, .030 + .016 * v(p, 2)), (x0[i] + .52 + .22 * r, -.03 + 0 * r))])
+        for k in range(3):
+            q = np.stack([rows[1][k], rows[0][k], rows[0][k + 1], rows[1][k + 1]], 1)
+            nn = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
+            nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
+            nn *= np.where(nn[:, 2:] < 0, -1, 1)
+            m.quads("verge", q, n=nn, uv=np.array([[0, k], [0, k], [0, k + 1], [0, k + 1]], float) / 3, col=(.5, .5, .5, 1))
+        g = C.rng(self.seed, "verge", *[round(w) for w in B.bounds])
+        L = np.hypot(*(b - a).T)
+        N = g.poisson(L * 15)
+        i = np.repeat(np.arange(len(a)), N)
+        t = g.random(len(i))
+        p = a[i] + (b - a)[i] * t[:, None]
+        c = np.clip(v(np.round(p / .42) * .42, 1) * 1.6 - .5, 0, 1)
+        p = p + o[i] * (x0[i] + .06 * g.random(len(i)) - .07 * c)[:, None]
+        w = g.uniform(0, 2 * math.pi, len(i))
+        e = np.stack([np.cos(w), np.sin(w)], 1) * g.uniform(.0035, .0065, (len(i), 1))
+        tip = np.c_[-o[i] * g.uniform(-.02, .09, (len(i), 1)) + g.normal(0, .02, (len(i), 2)), g.uniform(.025, .085, len(i))]
+        z = h(p, .008)
+        t = np.stack([np.c_[p - e, z[:, 2]], np.c_[p + e, z[:, 2]], z + tip], 1).reshape(-1, 3)
+        col = np.zeros((len(i), 3, 4))                             # how far a point must go back to its root when the blade is too thin to be drawn, and a shade of its own
+        col[:, 2, :3] = tip
+        col = np.dstack([col[..., :3] / .4 + .5, np.broadcast_to(g.random(len(i))[:, None], (len(i), 3))])
+        lean = np.c_[-o[i] * .35, np.ones(len(i))]
+        lean /= np.linalg.norm(lean, axis=1, keepdims=True)
+        m.add("verge", t, np.arange(len(t)).reshape(-1, 3), n=np.repeat(lean, 3, 0), uv=np.tile([[1, .15], [1, .15], [1, 1.]], (len(i), 1)), col=col.reshape(-1, 4))
+
+    def inlets(self, a, b, mid):
+        """Kerb pieces (by index) that hold a street drain, one every 45 m or so, away from ramps, with the place of its middle on the piece."""
+        L = np.hypot(*(b - a).T)
+        s = self.along(mid)[0]
+        c = np.floor(s / 45.)
+        t = (c + .5) * 45. + 15. * np.sin(c * 91.7) - (s - L / 2)
+        k = (t > .8) & (t < L - .8)
+        k[k] = self.kerb_h((a + (b - a) * (t / L)[:, None])[k]) > KERB - .002
+        return np.nonzero(k)[0], t[k]
+
     def kerbs(self, m, cl, B, lod):
         a, b = self.edges(cl["road"], B)
         if not len(a):
@@ -722,27 +865,49 @@ class Ground:
         a, b, d, out = a[keep], b[keep], d[keep], out[keep]
         if not len(a):
             return
+        hole = np.zeros(len(a), bool)
+        if not lod:                                              # street drains: a gap of 1.1 m in the face, a grate before it
+            i, t = self.inlets(a, b, mid[keep])
+            u = np.ones(len(a), bool)
+            u[i] = False
+            c, d1 = a[i] + d[i] * t[:, None], d[i] * .55
+            hole = np.r_[np.zeros(u.sum() + 2 * len(i), bool), np.ones(len(i), bool)]
+            a, b, out = np.concatenate([a[u], a[i], c + d1, c - d1]), np.concatenate([b[u], c - d1, b[i], c + d1]), np.concatenate([out[u], *[out[i]] * 3])
         col = street_paint.kerb(self, (a + b) / 2)
         za, zb, ha, hb = self.H(a), self.H(b), self.kerb_h(a), self.kerb_h(b)
-        s = np.r_[0, np.cumsum(np.hypot(*(b - a).T))]
         P = lambda q, z: np.c_[q, z]
-        L = s[1:] - s[:-1]
-        uv = lambda v0, v1: np.stack([np.c_[s[:-1], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v1)], np.c_[s[:-1], np.full(len(L), v1)]], 1)
+        L = np.hypot(*(b - a).T)
+        s0 = self.along((a + b) / 2)[0] - L / 2
+        s0 -= np.floor(s0 / STONES) * STONES
+        s1 = s0 + L
+        uv = lambda v0, v1: np.stack([np.c_[s0, np.full(len(L), v0)], np.c_[s1, np.full(len(L), v0)], np.c_[s1, np.full(len(L), v1)], np.c_[s0, np.full(len(L), v1)]], 1)
+        x = np.where(hole, .55, 9.)                              # UV2 = (metres from the middle of a drain or 9, height of the kerb as a share of the full one)
+        at = np.stack([np.c_[np.where(hole, -x, x), ha / KERB], np.c_[x, hb / KERB]], 1)
         nr = np.c_[-out, np.zeros(len(out))]
         # face towards the road, seen from the road: from b to a
         if lod:
-            m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15), col=col)
+            m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15)[:, [1, 0, 3, 2]], uv2=at[:, [1, 0, 0, 1]], col=col)
         else:                                                    # battered face, rounded nose, 15 cm stone on top, 4 mm proud of the pavement; corners mitred by their overlap
             K = np.array([[0, 0], [.012, .55], [.03, .86], [.06, .98], [.09, 1.], [.15, 1.]])
             A = np.r_[0, np.cumsum(np.hypot(np.diff(K[:, 0]), np.diff(K[:, 1]) * .15))]
+            g = np.c_[np.diff(K[:, 1]) * .15, np.diff(K[:, 0])]
+            g /= np.hypot(*g.T)[:, None]
+            NK = np.concatenate([g[:1], g[:-1] + g[1:], g[-1:]])     # rounded: the light runs over the nose without steps
+            NK /= np.hypot(*NK.T)[:, None]
             for k in range(len(K) - 1):
                 (x0, h0), (x1, h1) = K[k], K[k + 1]
-                g = np.array([(h1 - h0) * .15, x1 - x0]) / np.hypot((h1 - h0) * .15, x1 - x0)
-                m.quads("kerb", np.stack([P(b + out * x0, zb + hb * h0 + .004 * h0), P(a + out * x0, za + ha * h0 + .004 * h0), P(a + out * x1, za + ha * h1 + .004 * h1), P(b + out * x1, zb + hb * h1 + .004 * h1)], 1),
-                        n=np.c_[-out * g[0], np.full(len(out), g[1])], uv=uv(A[k], A[k + 1])[:, [1, 0, 3, 2]], col=col)
+                u = ~hole if k == 0 else np.ones(len(a), bool)   # over a drain only the upper part of the stone is left, as a beam
+                n0, n1 = (np.c_[-out * w[0], np.full(len(out), w[1])] for w in (NK[k], NK[k + 1]))
+                m.quads("kerb", np.stack([P(b + out * x0, zb + hb * h0 + .004 * h0), P(a + out * x0, za + ha * h0 + .004 * h0), P(a + out * x1, za + ha * h1 + .004 * h1), P(b + out * x1, zb + hb * h1 + .004 * h1)], 1)[u],
+                        n=np.stack([n0, n0, n1, n1], 1)[u], uv=uv(A[k], A[k + 1])[:, [1, 0, 3, 2]][u], uv2=at[:, [1, 0, 0, 1]][u], col=col[u])
+            if hole.any():                                       # the chamber behind the gap: floor, back, two cheeks
+                a1, b1, o1, z1, z2 = a[hole], b[hole], out[hole], za[hole], zb[hole]
+                a2, b2, dk = a1 + o1 * .34, b1 + o1 * .34, np.tile([20., 1.], (len(a1), 1))
+                for q in ([P(b1, z2 - .01), P(b2, z2 - .01), P(a2, z1 - .01), P(a1, z1 - .01)], [P(b2, z2 - .01), P(b2, z2 + .1), P(a2, z1 + .1), P(a2, z1 - .01)], [P(a1, z1 - .01), P(a2, z1 - .01), P(a2, z1 + .1), P(a1, z1 + .1)], [P(b2, z2 - .01), P(b1, z2 - .01), P(b1, z2 + .1), P(b2, z2 + .1)]):
+                    m.quads("kerb", np.stack(q[::-1], 1), uv=np.array([[0, .05]] * 4), uv2=dk)
             # concrete gutter pan, 45 cm, on the road side
             w = -out * .45
-            m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45))
+            m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45), uv2=at[:, [0, 1, 1, 0]])
 
     def barriers(self, m, cl, B, lod):
         """Chest-high concrete barrier along the outer edges of the causeway (Runtime/recon/FACTS_miami.md), 35 cm outside the carriageway."""

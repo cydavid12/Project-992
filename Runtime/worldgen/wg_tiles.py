@@ -172,6 +172,10 @@ def tile(ij):
                 nodes["ground"] = g
             if G.bridge_mesh.parts:
                 nodes["bridges"] = G.bridge_mesh
+            if G.verge_mesh.parts and SEEN is not None:
+                G.verge_mesh = cull(G.verge_mesh, i, j, cells.get("ground"))
+            if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
+                nodes["verge"] = G.verge_mesh
         b = C.Mesh()
         for h in hs:
             if lod == 3 and h.H < 14 and h.area < 900:
