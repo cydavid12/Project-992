@@ -7,7 +7,7 @@ from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); INFO = json.load(open(os.path.join(HERE, "furniture.json"))); RULES = json.load(open(os.path.join(HERE, "placement_rules.json"))); T = 256
 _S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}; REACH = {"bike_rack": .95, "trash_bags": .8}   # half length along the kerb of what may stand in
 if os.path.exists(_S):
-    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q["mix"], math.radians(q["turn"]))) for f in q["for"]]
+    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q, math.radians(q["turn"]))) for f in q["for"]]
 yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
@@ -124,7 +124,11 @@ class Props:
         for a, (x, y, z), yaw, c in self.by.get((i, j), []):
             if lod and INFO[a]["max"][2] < (0, 1.4, 2.6)[lod]: continue
             if lod == 0 and a in SCANS:                                                    # a scanned object for a part of the modelled ones (mix)
-                i_, mix, turn = SCANS[a][int(c[1] * 997) % len(SCANS[a])]
-                if (c[1] * 31) % 1 < mix: a, yaw = i_, yaw + turn
+                i_, q_, turn = SCANS[a][int(c[1] * 997) % len(SCANS[a])]
+                if (c[1] * 31) % 1 < q_.get("mix_by_place", {}).get(self.G.D["slug"], q_["mix"]):
+                    a, yaw = i_, yaw + turn
+                    if "pile" in q_:                                                       # one scanned bag: a heap of several, turned and sized differently, inside the footprint of the model
+                        r = np.random.default_rng(int(c[1] * 1e6)); n = int(r.integers(q_["pile"][0], q_["pile"][1] + 1)); h = (math.cos(yaw), math.sin(yaw))
+                        for k in range(1, n): u, v = (k % 4 - 1.5) * .42 + r.normal(0, .05), r.uniform(-.14, .14); out.setdefault(f"st_{a}_{lod}", []).append([round(x + h[0] * u - h[1] * v - i * T, 3), round(z + (.24 if k >= 4 else 0.), 3), round(-(y + h[1] * u + h[0] * v) - j * T, 3), round(float(r.uniform(0, 6.28)), 3), round(float(r.uniform(.85, 1.2)), 3), *c])
             out.setdefault(f"st_{a}_{lod}", []).append([round(x - i * T, 3), round(z, 3), round(-y - j * T, 3), round(yaw, 4), 1.0, *c])
         return out
