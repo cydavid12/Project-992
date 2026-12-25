@@ -75,6 +75,9 @@ def auto(B, street, taken):
               stripes=r.random() < 0.7, frieze=r.random() < 0.4, flood_step=r.choice([2.4, 3.2, 4.2]), steps_w=3.4 if W > 13 else 2.6, font=r.choice(["Limelight-Regular", "BebasNeue-Regular", "Pacifico-Regular", "Lobster-Regular"]),
               cafe=dict(awning=r.random() < 0.5, canvas=c1, canvas2=c2 if r.random() < 0.5 else "#f3f0e6", stripes=r.choice([0.0, 0.0, 1.4, 2.0])))
         if n <= 4 and r.random() < 0.3: s["balcony"] = r.choice([True, "all"])
+        if r.random() < 0.22:      # Mediterranean revival, which Ocean Drive also has
+            s.update(style="med", centre="plain", posts="arches", porch="porch", body=r.choice(["#f1d9a8", "#f3c9b0", "#f4ead2", "#e9c48f"]), accent2="#f7f1e0", accent="#8a4a2c", plinth="#9a8468", flood_mode=r.choice(["dark", "wash"]), flood="#ffb36a", motif="bands", bars=3)
+            s.pop("balcony", None); s.pop("neon_lines", None)
         if mode == "neon" or r.random() < 0.3: s["neon_lines"] = neon
         if "fin" in centre or centre == "blade": s["fin"] = acc
         if centre == "crown": s["crown"] = r.choice([1.6, 2.2])

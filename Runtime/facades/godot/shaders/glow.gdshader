@@ -4,6 +4,6 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled, ambient_light_disabled, specular_disabled;
 global uniform float p992_night;
 void fragment() {
-	float r = UV2.y > 0.5 ? abs(UV.y) : length(UV); float f = UV2.y > 0.5 ? max(1.0 - r, 0.0) * (0.55 + 0.45 * sin(UV.x * 23.0) * sin(UV.x * 7.0 + 1.0)) * smoothstep(1.0, 0.8, abs(UV.x)) : pow(max(1.0 - r, 0.0), 2.0);
+	float r = UV2.y > 0.5 ? abs(UV.y) : length(UV); float f = UV2.y > 0.5 ? pow(max(1.0 - r, 0.0), 1.5) * smoothstep(1.0, 0.45, abs(UV.x)) : pow(max(1.0 - r, 0.0), 2.0);
 	ALBEDO = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0; EMISSION = COLOR.rgb * f * UV2.x * p992_night * 9.0;
 }
