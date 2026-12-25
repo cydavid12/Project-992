@@ -1,37 +1,29 @@
 # Solids
 
-Swept boxes against a hash. No physics bodies: a tile can hold thousands of trees, and 40 m/s at a low frame rate is one sweep. `Runtime/app/director/solids.gd` — `add(kind, transform, size, tile)`, `remove(tile)`, `guard`, `sweep`, `nearest_ahead`. Signal `hit(kind, position, energy, direction)`. Cast draws the shake, the bent post and the leaves.
+Trunks, posts, lamps, bins, planters, rails, parapets, house walls near a road and parked cars stop a car. Swept boxes against a hash, no physics bodies: a tile holds hundreds of them, and 40 m/s at a low frame rate has to be a sweep. `Runtime/app/director/solids.gd`. The Porsche is never swept: it brakes or steers.
 
-A circle (tree, vertical post) is stored in its centre cell only. The query grows by the widest radius, so the same hits are found. On this machine the 5,000-solid, 60-car frame measured 197.75 µs (the test still asks for under 300). Only a car that can leave its lane is swept.
+## How they get in
+| From | When | What |
+|---|---|---|
+| Streets and city | `pack.gd` writes them into the tile (`StreetTile.add` for furniture, `StreetTile.walls` for parapets, sea walls and houses). Meta `solids`: 9 numbers each; `solid_batch`, `solid_of`: what draws each | level 0 only (170 m round the camera). `cast.gd` hands the numbers over when the tile enters and takes them back when it leaves |
+| Nature | `nature_field.add_tile` | true trunk radius of the built plants (`TRUNK`, from plants.py). Hedges, bushes and grass give way |
+| Parked cars | `parked.gd`, `later()` | one box per car, `parkN` |
 
-## Nature
+A tile packed before this change has no `solids`: its furniture and houses stay without a body until it is packed again. Nothing is read back from the graphics chip while driving.
+Not solid: scanned things without a modelled twin in `scans_use.json`, things the cast sets up for an event, shallow things (studs, humps, litter), what `furniture.json` gives no `collision`.
 
-A plant is already in engine axes, relative to the tile corner: `[x, y, z, yaw, scale, hue, dry]` (`place.py` stored map y as −z). `species.json` `radius` is the crown, not the trunk. Trunk radius `clampf(0.045 * height * scale, 0.04, 0.45)`, half of that for a name that starts with `palm`. Grass, rocks, tree pits and plants under about 1.2 m are not solids.
+`stream(key, rows, corner, lost)` only queues. `work(us)` does the rest, called once per picture by `world_director` with 300 microseconds, nearest tile first. `remove(key)` takes effect at once, the cells are emptied later. Numbers of solids that left are used again, so a night of driving does not grow the tables.
 
-`nature_field.add_tile` enqueues trunks; `remove_tile` drops them, including ones still waiting. The hash key is `n:` plus the tile, so it cannot collide with a street tile of the same index. A trunk in the corridor is not drawn (scale 0, and `follow` skips it) or the plant is shifted to the spot the solid moved to. `nature_world.follow` inserts about 200 a picture.
+## Nothing solid in a lane
+The build moves or drops offenders (`wg_clear.py`). At run time each trunk, post and rail is checked once more against the real lanes and turns of the road graph, asked per block of 64 m. Up to 1.5 m it is moved together with its drawing, beyond that neither stands nor is drawn (`lost`). Heights count: a tree under a bridge neither blocks the bridge nor is removed for it. One log line each, 200 at most.
 
-## Streets and parked cars
-
-`StreetTile.claim(node, tile, origin, solids)` reads the live `f_*` meshes (detail level 0 only). `furniture.json` collision stays Blender z-up: a box is centre plus size, a cylinder is `x, y, z0, z1, r`. A vertical cylinder is a post of that radius, including a planter. A rail or a wall is a segment, length along local X. Empty collision is skipped. `release` plus `solids.remove("s:" + tile)` when the tile node leaves. A lod swap claims the new node first; the old node's free does not wipe that claim.
-
-`CastParked` enqueues a kerb car (`parkN`, width and length from the traffic kinds). One that stands in the lane is hidden and not tried again. A sim car with `park > 0` is swept on its own and is not one of these.
-
-Baked bridge meshes: vertices within 1.05 m of the top become wall segments, at most 80. A filled deck's interior cells are skipped, and a cluster smaller than 8 m (a pier) is skipped. The outer ring of a flat deck can still become segments; the corridor drops any that stand in a lane. The mesh itself still draws. There is no city mesh in this tree, so this was not seen on a real bridge.
-
-## Cast, shake, crumple
-
-`hit` is connected once. Leaves and bark chips for a tree, sparks for a rail, a bent post for about 8 s (the straight instance is hidden), glass for a parked car, dust for a wall. No full-screen pass.
-
-The crown shakes from `nature_shake` (one mat4, four hits) and `nature_shake_on`. While that float is 0 the vertex shader returns on the first compare. Bark moves less, the far card less than the crown. `Nature.globals()` adds the two values; they are not in `project.godot`.
-
-`crumple` (0..1) is published on the traffic dictionary. The traffic shader reads it: the nose shortens, the hood lifts a little, and one headlamp goes out past about 0.35. Slot 0 is never passed in. The Porsche brakes or steers on its own. `sim.guests` is not written back.
-
-## Spread, and switching it off
-
-`later` hides or shifts the drawing immediately and queues the solid. `pump` inserts a few hundred a picture (director 240, nature 200, cast 240). `remove` also drops anything still queued for that tile.
-
-`world_director.solid_world` (default true). Set it false before `begin()` and the hash is never created. Set it false later and `frame` calls `retire()`: `Solids.world` becomes null, new tiles enqueue nothing, and the sweep stops. Meshes already hidden stay hidden.
+## Hits
+A simulation car that can leave its lane (lane change, parking, pulling out) is swept, and the recorded wrecks of a crash event report what they touch. Before a recorded crash starts, `events.gd` asks `standing()` whether its wrecks would run through something fixed, and then waits for another place.
+`hit(kind, position, energy, direction)` reaches `solid_fx.gd` in the cast: a tree swings and drops leaves and bark, a post leans over (its own mesh, all levels and its shadow, until the tile leaves), rails throw sparks, walls dust, a parked car glass. Below about 1 kJ (6 for glass) nothing shows: that is parking. The same place reports again after 1.2 s at the earliest.
+`crumple` 0..1 per traffic car: the last metre of the nose goes back unevenly, the hood buckles, the lamp of that side is out.
 
 ## Cost
+See `Runtime/teamb/wire.md`. Tests: `tests/solids.gd`, `tests/solids_wire.gd`.
 
-Steady picture: 0 extra texture reads, 0 extra passes, 0 extra triangles. The shake uniform is one compare per plant vertex while nothing has been hit. Crumple is an instance uniform with an early-out, same pass. After a hit, a few particles and, for a post, two short cylinders (about 64 triangles) for a few seconds.
+## Off
+`world_director.solid_world = false` before `begin()`: no hash, nothing is queued or swept. Later: the hash is retired with the next picture.

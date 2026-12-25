@@ -10,11 +10,14 @@ instance uniform vec4 lamps_b = vec4(0.0);                       // turn left, t
 instance uniform vec4 state = vec4(0.05, 0.0, 0.5, 0.0);         // dirt, wet, seed, beacon
 instance uniform vec4 roll = vec4(0.0);                          // wheel angle front, rear (rad), steering (rad, + left), people: 0 none, 1 driver, 2 and a passenger
 instance uniform float crumple = 0.0;                            // 0 whole .. 1 nose folded. No extra pass: the vertex moves, one lamp goes dark.
-void crumple_at(inout vec3 p) {
-	if (crumple <= 0.001) return;
-	float nose = smoothstep(0.35, -1.55, p.z);                   // the nose is -Z
-	p.z += crumple * 0.16 * nose;
-	p.y += crumple * 0.05 * nose * smoothstep(0.62, 1.05, p.y);  // the hood, a little
+// Folded nose (-Z is ahead): the last metre goes back unevenly, more on one side, and the hood buckles. Wheels and people stay.
+void crumple_at(inout vec3 p, inout vec3 n, float code) {
+	if (crumple <= 0.001 || code > 0.002) return;
+	float f = 1.0 - smoothstep(-2.25, -1.05, p.z); if (f <= 0.0) return;
+	float side = state.z < 0.5 ? p.x : -p.x; vec2 w = sin(p.xy * vec2(9.0, 13.0) + state.z * 40.0);
+	p.z += crumple * f * (0.30 + 0.16 * side + 0.05 * (w.x + w.y));
+	p.y += crumple * 0.13 * f * (1.0 - f) * 4.0 * smoothstep(0.60, 0.85, p.y) - crumple * 0.03 * f;
+	n = normalize(n + crumple * f * 0.5 * vec3(w.y, w.x, 0.0));
 }
 varying float v_arch;                  // share of light that reaches this point of a wheel inside its arch
 // COLOR.b, a whole number: 0 body, 1 front wheel, 2 rear wheel, 3 driver, 4 passenger. A wheel's UV holds its centre: whole centimetres across plus height as the fraction, metres along.

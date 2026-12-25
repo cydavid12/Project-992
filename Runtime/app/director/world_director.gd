@@ -73,7 +73,6 @@ var _leg := []                   # [start time, free time] of the current stretc
 var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
 var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers. Set false to stop the hash.
 var solids: Solids
-var _solid_at := Vector2(1.0e9, 1.0e9)   # last place the corridor was built; rebuilt after the car moves, not every picture
 
 
 ## data_dir holds <place>.p9g and <place>.ambient.json; state is a JSON file that is made when missing. local: Unix time + zone offset (0 = ask the Mac).
@@ -642,7 +641,7 @@ func frame(delta: float, live := true) -> Dictionary:
 	if refused != "" and not _last.is_empty():
 		return _last
 	var u := _acc / Sim.DT
-	_arm_solids(u)                               # before the streamer adds tiles this picture
+	_solid_work(u)
 	var me := car.frame(u, delta)
 	var out := []
 	var night: bool = sky.sun.elevation < 0.02 or weather.rain > 0.3 or weather.visibility < 2000.0 or weather.snowfall > 0.1
@@ -753,51 +752,55 @@ func guidance() -> Dictionary:
 	return {"to": planner.goal_name, "turn": "straight", "in": _ahead_m(), "onto": "", "ahead": _ahead_m()}
 
 
-## The driven line, plus lanes near the car. Only cars that can leave their lane are swept; this keeps static solids out of that lane.
-func _arm_solids(u: float) -> void:
-	if not solid_world or solids == null:
-		if solids != null:
-			solids.retire()
+## Before the streamer adds tiles: the waiting trunks, posts, rails and walls enter the hash, a slice of a third of a millisecond per picture. Nothing waits: a few comparisons.
+func _solid_work(u: float) -> void:
+	if solids == null:
+		return
+	if not solid_world:
+		solids.retire()
 		return
 	solids.adopt()
-	solids.pump(240)                             # whatever the previous picture queued
-	if graph == null or sim == null or refused != "" or not sim.has_method("pose"):
+	if graph == null or sim == null or refused != "":
 		return
-	var pose: Transform3D = sim.pose(0, u)
-	var at := Vector2(pose.origin.x, pose.origin.z)
-	if at.distance_squared_to(_solid_at) < 324.0 and solids._armed:   # 18 m: the corridor already covers the tiles about to stream in
-		return
-	_solid_at = at
-	var path := PackedVector2Array()
-	var f := -pose.basis.z
-	path.append(at - Vector2(f.x, f.z) * 30.0)
-	path.append(at)
-	if sim.path[0].size() > 0:
-		var ahead := way_ahead(400.0, 16.0)
-		for i in range(0, ahead.size(), 3):
-			path.append(Vector2(ahead[i], ahead[i + 2]))
-	var lanes: Array = []
-	var cap := 2400
-	for e in graph.edges_near(at.x, at.y, 640.0):
-		if lanes.size() >= cap:
-			break
+	if not solids._lanes_of.is_valid():
+		solids.lanes_from(_lanes_in)
+	var at: Vector3 = sim.pose(0, u).origin
+	solids.here = Vector2(at.x, at.z)
+	solids.pump(16)                              # parked cars
+	solids.work(300)
+
+
+## Lanes and turns that touch the square at x, z: [from, to, half width, height] every 20 m or less. Solids keeps the answer.
+func _lanes_in(x: float, z: float, size: float) -> Array:
+	var out := []
+	var mid := Vector2(x + size * 0.5, z + size * 0.5)
+	for e in graph.edges_near(mid.x, mid.y, size * 0.5 + 24.0):       # wide enough for a turn whose road ends outside
 		var l0: int = graph.edge_lane0[e]
 		for li in int(graph.edge_lanes[e]):
 			var l := l0 + li
-			var length: float = graph.lane_len[l]
-			var half := 1.7
+			var half := 1.65
 			if l < graph.lane_width.size() and graph.lane_width[l] > 0.3:
-				half = graph.lane_width[l] * 0.5   # full width: a lane change steps by the average of the two lanes
-			var prev := graph.pos(l, 0.0)
-			var s := 20.0
-			while true:
-				var q := graph.pos(l, minf(s, length))
-				lanes.append({"a": Vector2(prev.x, prev.z), "b": Vector2(q.x, q.z), "half": half})
-				if lanes.size() >= cap or s >= length:
-					break
-				prev = q
-				s += 20.0
-	solids.arm(path, 1.90, lanes)
+				half = graph.lane_width[l] * 0.5
+			_lane_bits(out, l, half, mid, size)
+			for c in range(graph.lane_conn0[l], graph.lane_conn0[l + 1]):
+				_lane_bits(out, graph.nl + c, 1.4, mid, size)      # a turn: the car's own width and a hand
+	return out
+
+
+func _lane_bits(out: Array, l: int, half: float, mid: Vector2, size: float) -> void:
+	var length: float = graph.lane_len[l]
+	var step := 20.0 if l < graph.nl else 4.0
+	var r := size * 0.71 + 4.0
+	var s := 0.0
+	while s < length:
+		var a := graph.pos(l, s)
+		var away := Vector2(a.x, a.z).distance_to(mid) - r
+		if away > step:                          # no lane is shorter than the straight line: the walk skips what cannot reach the square
+			s += away
+			continue
+		var b := graph.pos(l, minf(s + step, length))
+		out.append([Vector2(a.x, a.z), Vector2(b.x, b.z), half, minf(a.y, b.y)])
+		s += step
 
 
 ## Points every `step` metres along the way ahead, nearest first, one step ahead of the car: x, y, z triplets.

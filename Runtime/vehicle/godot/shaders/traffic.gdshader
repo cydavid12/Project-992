@@ -2,11 +2,11 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "traffic.gdshaderinc"
 uniform float lamp_gain = 1.0;
-void vertex() { crumple_at(VERTEX); v_pos = VERTEX; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); }
+void vertex() { crumple_at(VERTEX, NORMAL, COLOR.b); v_pos = VERTEX; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); }
 void fragment() {
 	int id = v_id;
 	 vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
-	if (crumple > 0.35 && int(k.w + 0.5) == 1 && v_pos.x > 0.02 && v_pos.z < -0.35) glow = vec3(0.0);   // one headlamp, the right one, out after a hard nose hit
+	if (crumple > 0.35 && int(k.w + 0.5) == 1 && (state.z < 0.5) == (v_pos.x > 0.0) && v_pos.z < -0.35) glow = vec3(0.0);   // the headlamp of the folded side is out after a hard hit
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float px = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
 	if (mode == 1) { c = paint.rgb; metal = max(metal, 0.0) + paint.a; c *= mix(1.0, 0.45, paint.a * pow(1.0 - facing, 2.0)); c *= 1.0 + paint.a * 0.25 * (h13(floor(v_pos * 1500.0)) - 0.5) * smoothstep(0.0014, 0.0004, px); }
 	else if (mode == 2) c = accent.rgb;

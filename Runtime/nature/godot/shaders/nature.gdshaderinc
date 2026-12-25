@@ -5,7 +5,7 @@ global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
 global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
-global uniform mat4 nature_shake;     // four hits: column xy = world xz, w = strength. No texture, no extra pass.
+global uniform mat4 nature_shake;     // four hits: x, z, seconds since, strength
 global uniform float nature_shake_on; // 0 skips the work on every plant vertex
 global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;
@@ -23,15 +23,13 @@ vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float f
 	float fl = flutter * min(s, 1.8) * g; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
 	return vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y) + w * fl;
 }
-// A hit crown. height_m is the plant's height so the foot stays put. Off is one compare.
+// A tree that a car has hit: struck once, it swings and calms down. height_m keeps the foot still. Nothing hit: one compare per vertex.
 vec3 n_shake(vec3 root, vec3 wpos, float height_m) {
-	if (nature_shake_on < .001) return vec3(0.);
-	vec2 at = root.xz + p992_origin.xz; vec3 o = vec3(0.);
-	for (int i = 0; i < 4; i++) {
-		vec4 c = nature_shake[i]; if (c.w < .001) continue;
-		vec2 d = at - c.xy; float dist = length(d); float k = c.w * (1. - smoothstep(.35, 6.5, dist)); if (k <= 0.) continue;
-		float h = clamp((wpos.y - root.y) / max(height_m, .4), 0., 1.); vec2 side = dist > .05 ? d / dist : vec2(.7, .7);
-		o.xz += side * (k * h * h * .18 * sin(p992_time * 17. + float(i)));
+	if (nature_shake_on < .5) return vec3(0.);
+	vec2 at = root.xz + p992_origin.xz; vec3 o = vec3(0.); float h = clamp((wpos.y - root.y) / max(height_m, .4), 0., 1.);
+	for (int i = 0; i < 4; i++) {          // x, z of the hit, seconds since, strength
+		vec4 c = nature_shake[i]; float k = c.w * (1. - smoothstep(.9, 1.8, distance(at, c.xy))); if (k <= 0.) continue;
+		float a = c.z * 13. - h * 1.6; o += vec3(sin(a), .25 * sin(a * 2.1 + wpos.x * 2.), .6 * sin(a * .83 + 1.)) * k * h * h * .30;          // the top follows the trunk
 	}
 	return o;
 }

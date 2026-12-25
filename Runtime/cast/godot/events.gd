@@ -337,7 +337,20 @@ func _clear(a: float, b: float, side: float, traffic: Array) -> bool:
 func in_view(s: float) -> bool:
 	var q := way(s); var v := Vector2(q[0].x - ctx.x, q[0].z - ctx.z); return v.dot(ctx.fwd) > v.length() * 0.975 and Vector2(q[1].x, q[1].z).normalized().dot(ctx.fwd) > 0.95
 
+## Would the recorded crash drive through a trunk, a post, a rail or a wall? Then not here. Parked cars are cleared away for it.
+func _blocked(a: CastActor) -> bool:
+	var sw = load("res://director/solids.gd").world if ResourceLoader.exists("res://director/solids.gd") else null
+	if sw == null or not sw.has_method("standing"): return false
+	var o := Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])
+	for i: int in _bodies(a):
+		if "INC_" in String(a.info.parts[i]): continue
+		for u in range(0, int(a.seconds * 4.0) + 1):
+			if a.shows(i, u * 0.25): var w: Vector3 = a.transform * a.where(i, u * 0.25) + o; if sw.standing(w, 0.85): _crash_at = ctx.now + 4.0; return true
+	return false
+var _crash_at := 0.0                    # a blocked place: looked at again farther on, not in every picture
+
 func _open_crash(s: Dictionary) -> String:
+	if ctx.now < _crash_at: return "wait"
 	var traffic: Array = ctx.traffic; var mirror := 1.0
 	if s.at == "road":                                             # it overtakes us first, then loses the car 130 m ahead or farther
 		if ctx.speed < 5.0: return "wait"
@@ -348,6 +361,7 @@ func _open_crash(s: Dictionary) -> String:
 		mirror = signf(side); var rest: Vector3 = way(at + 55.0)[0] + (way(at + 55.0)[1] as Vector3) * 31.0 + Vector3(-(way(at + 55.0)[1] as Vector3).z, 0, (way(at + 55.0)[1] as Vector3).x) * 4.1 * mirror
 		for u in range(int(at) + 20, 336, 5): if (way(u)[0] as Vector3).distance_to(rest) < 3.9: return "our own way goes through there"
 		var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side
+		if _blocked(s.actor): return "a trunk or a post stands there"
 		if people: people.keep_out(q[0], 60.0, q[1], side)
 		s.mirror = mirror; s.actor.rotation.x = asin(clampf((q[1] as Vector3).y, -0.12, 0.12))
 		var c := _car("wedge", 3); s.nodes.append(c); s.guest = {"n": c, "s": -34.0, "v": ctx.speed + 5.0}; s.wait = true; return ""
@@ -362,6 +376,7 @@ func _open_crash(s: Dictionary) -> String:
 	if s.a == "merge_touch" and not (two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0)): return "no two lanes"
 	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 0.35, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
 	var q := way(at + 8.0, side); var d: Vector3 = q[1] if same else -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); s.actor.scale.x = -1.0 if same and side < 0.0 else 1.0; s.actor.rotation.x = asin(clampf(d.y, -0.12, 0.12))
+	if _blocked(s.actor): return "a trunk or a post stands there"
 	if parked: parked.keep_out(q[0], 48.0, q[1], side)
 	if people: people.keep_out(q[0], 46.0, q[1], side)
 	return ""

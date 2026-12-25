@@ -23,6 +23,14 @@ var _xz := PackedFloat32Array()
 var _zx := PackedFloat32Array()
 var _zz := PackedFloat32Array()
 var _y := PackedFloat32Array()
+var _top := PackedFloat32Array()    # a tree under a bridge does not stop a car on it
+var _cy := NAN                      # height of the car being swept; NAN: heights are not compared
+var _free := PackedInt32Array()     # numbers of solids that left: one night of driving must not grow the tables
+var _dead := PackedInt32Array()     # switched off already, their cells are emptied a few per picture
+var _jobs: Array = []               # tiles waiting: [key, rows, corner, lost, next row, middle]
+var _lanes_of := Callable()         # (x, z) -> [[a, b, half, y], ...] of one BLOCK, asked once for each; world_director answers from the road graph
+var _blocks := {}
+var here := Vector2.ZERO            # the Porsche: nearest tile first
 var _sh := PackedByteArray()        # 0 circle, 1 segment, 2 box
 var _on := PackedByteArray()
 var _kind := PackedStringArray()
@@ -71,15 +79,15 @@ func clear() -> void:
 	_r = PackedFloat32Array(); _xx = PackedFloat32Array(); _xz = PackedFloat32Array(); _zx = PackedFloat32Array(); _zz = PackedFloat32Array()
 	_y = PackedFloat32Array(); _sh = PackedByteArray(); _on = PackedByteArray(); _kind = PackedStringArray()
 	_tile = []; _in = []; _by = {}; _hash = {}; _alive = 0; _seen = PackedInt32Array(); _gen = 0; _car = {}; _hold = {}; guest = {}; notes = PackedStringArray()
+	_top = PackedFloat32Array(); _free = PackedInt32Array(); _dead = PackedInt32Array(); _jobs = []; _blocks = {}; _cy = NAN
 	_pad = 0.0; _q = []; _wi = 0; _armed = false; _arm_path = PackedVector2Array(); _seg = []; _seg_at = {}; _sgen = 0; _sseen = PackedInt32Array()
 
 
 ## kind: tree (size.x = trunk radius), post (size.x = radius, pole along local +Y), rail/wall (length size.x along local X, thickness size.z), parked (width size.x, length size.z, centred on the origin).
 func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
-	var id := _ax.size()
-	_ax.append(0.0); _az.append(0.0); _bx.append(0.0); _bz.append(0.0); _r.append(0.0)
-	_xx.append(1.0); _xz.append(0.0); _zx.append(0.0); _zz.append(1.0); _y.append(xf.origin.y)
-	_sh.append(0); _on.append(1); _kind.append(""); _tile.append(tile); _in.append([])
+	var id := _new(xf.origin.y, tile)
+	var tall := maxf(size.y, 1.0)
+	_top[id] = xf.origin.y + tall
 	var k := kind
 	if k == "trunk":
 		k = "tree"
@@ -99,6 +107,7 @@ func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
 		else:
 			_segment(id, xf.origin.x, xf.origin.z, top.x, top.z, rad)
 	elif k == "rail" or k == "wall":
+		_y[id] = xf.origin.y - tall * 0.5                 # these come by their middle, the others by their foot
 		var axis := xf.basis.x
 		axis.y = 0.0
 		axis = Vector3(1, 0, 0) if axis.length_squared() < 1e-8 else axis.normalized()
@@ -108,25 +117,48 @@ func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
 		k = "parked"
 		_parked(id, xf, size)
 	_kind[id] = k
-	_alive += 1
-	if tile != null:
-		if not _by.has(tile):
-			_by[tile] = []
-		(_by[tile] as Array).append(id)
-	_bind(id)
+	_enlist(id, tile)
 	return id
 
 
+## A number for a new solid: one that has left, or the next.
+func _new(y: float, tile) -> int:
+	if not _free.is_empty():
+		var old := _free[_free.size() - 1]
+		_free.resize(_free.size() - 1)
+		_y[old] = y; _on[old] = 1; _tile[old] = tile; _in[old] = []
+		return old
+	var id := _ax.size()
+	_ax.append(0.0); _az.append(0.0); _bx.append(0.0); _bz.append(0.0); _r.append(0.0)
+	_xx.append(1.0); _xz.append(0.0); _zx.append(0.0); _zz.append(1.0); _y.append(y); _top.append(y + 1.0)
+	_sh.append(0); _on.append(1); _kind.append(""); _tile.append(tile); _in.append([])
+	return id
+
+
+func _enlist(id: int, tile) -> void:
+	_alive += 1
+	if tile != null:
+		var ids = _by.get(tile)
+		if ids == null:
+			ids = []
+			_by[tile] = ids
+		ids.append(id)
+	_bind(id)
+
+
+## The tile is gone at once for every question; its cells are emptied by later pump() calls, so a big tile does not cost one long picture.
 func remove(tile) -> int:
-	var ids: Array = _by.get(tile, [])
 	var n := 0
-	for id in ids:
-		if id < _on.size() and _on[id] == 1:
+	for id in _by.get(tile, []):
+		if _on[id] == 1:
 			_on[id] = 0
-			_unbind(id)
+			_dead.append(id)
 			_alive -= 1
 			n += 1
 	_by.erase(tile)
+	for j in range(_jobs.size() - 1, -1, -1):
+		if _jobs[j][0] == tile:
+			_jobs.remove_at(j)
 	var i := _wi
 	while i < _q.size():
 		var it = _q[i]
@@ -156,13 +188,12 @@ func guard(tile, path: PackedVector2Array, car_width: float, lanes: Array) -> Ar
 		var dropped := _worst(id, path, half, lanes) != Vector2.ZERO
 		if dropped:
 			_on[id] = 0
-			_unbind(id)
+			_dead.append(id)
 			_alive -= 1
 		if not moved and not dropped:
 			continue
 		var line := "solid %s km %.3f %s" % [_kind[id], km, "not drawn, in the lane" if dropped else "moved off the lane"]
-		notes.append(line)
-		print(line)
+		_note(line)
 		out.append({"id": id, "kind": _kind[id], "km": km, "dropped": dropped})
 	return out
 
@@ -172,6 +203,7 @@ func nearest_ahead(at: Vector2, dir: Vector2, reach: float, half: float) -> Dict
 	var L := dir.length()
 	if L < 1e-6 or reach <= 0.0 or _alive == 0:
 		return {}
+	_cy = NAN
 	var d := dir / L
 	var pad := half + 1.5
 	_gather(minf(at.x, at.x + d.x * reach) - pad, minf(at.y, at.y + d.y * reach) - pad, maxf(at.x, at.x + d.x * reach) + pad, maxf(at.y, at.y + d.y * reach) + pad)
@@ -194,6 +226,7 @@ func sweep(b: Dictionary, dt: float) -> Dictionary:
 	b.struck = false
 	if dt <= 0.0:
 		return b
+	_cy = b.get("y", NAN)
 	if _alive == 0:                                    # nothing to hit, but the car still travels
 		b.x = float(b.x) + float(b.vx) * dt
 		b.z = float(b.z) + float(b.vz) * dt
@@ -234,12 +267,26 @@ func sweep(b: Dictionary, dt: float) -> Dictionary:
 func apart(b: Dictionary) -> bool:
 	if _alive == 0:
 		return true
+	_cy = b.get("y", NAN)
 	var ext := 0.5 * sqrt(b.length * b.length + b.width * b.width) + 1.0
 	_gather(b.x - ext, b.z - ext, b.x + ext, b.z + ext)
 	for n in _cn:
 		if _pen(b, _cand[n]) > 0.02:
 			return false
 	return true
+
+
+## Is there something fixed (no parked car) within r metres of a point at car height? For the cast, before it plays a recorded crash there.
+func standing(at: Vector3, r: float) -> bool:
+	_cy = at.y
+	_gather(at.x - r, at.z - r, at.x + r, at.z + r)
+	for n in _cn:
+		var id := _cand[n]
+		if _sh[id] == 0 and Vector2(_ax[id] - at.x, _az[id] - at.z).length() < r + _r[id]:
+			return true
+		if _sh[id] == 1 and _push_seg(Vector2(at.x, at.z), r, Vector2(_ax[id], _az[id]), Vector2(_bx[id], _bz[id]), _r[id]) != Vector2.ZERO:
+			return true
+	return false
 
 
 ## A traffic car that has left its lane, or a crash guest. The sim keeps its own lane state; this only corrects the pose we publish.
@@ -257,16 +304,20 @@ func present(id, pose: Transform3D, speed: float, length: float, width: float, k
 		return {"pose": pose, "crumple": 0.0, "speed": speed}
 	var dx : float = x - st.x
 	var dz : float = z - st.z
+	var held := _hold.has(id)
+	if not held and dx * dx + dz * dz < 1e-6:          # it stands: at the kerb, or in a queue
+		return {"pose": pose, "crumple": st.crumple, "speed": speed}
 	var dist := sqrt(dx * dx + dz * dz)
+	_cy = pose.origin.y
 	var spd := maxf(speed, 0.05)
 	var T := clampf(dist / spd, 1e-4, 1.0)
-	if not _hold.has(id) and not _near(st.x, st.z, x, z, length):
+	if not held and not _near(st.x, st.z, x, z, length):
 		st.x = x
 		st.z = z
 		st.yaw = yaw
 		st.y = pose.origin.y
 		return {"pose": pose, "crumple": st.crumple, "speed": speed}
-	var body := {"x": st.x, "z": st.z, "yaw": st.yaw, "vx": dx / T, "vz": dz / T, "w": st.w if _hold.has(id) else wrapf(yaw - st.yaw, -PI, PI) / T, "length": length, "width": width, "mass": mass, "crumple": st.crumple}
+	var body := {"x": st.x, "z": st.z, "yaw": st.yaw, "vx": dx / T, "vz": dz / T, "w": st.w if held else wrapf(yaw - st.yaw, -PI, PI) / T, "length": length, "width": width, "mass": mass, "crumple": st.crumple, "y": pose.origin.y}
 	sweep(body, T)
 	var off := absf(body.x - x) > 0.08 or absf(body.z - z) > 0.08 or absf(wrapf(body.yaw - yaw, -PI, PI)) > 0.08
 	if body.get("struck", false):
@@ -372,9 +423,9 @@ func arm(path: PackedVector2Array, car_width: float, lanes: Array) -> void:
 		_add_seg(lane.a, lane.b, float(lane.half))
 
 
-func _add_seg(a: Vector2, b: Vector2, half: float) -> void:
+func _add_seg(a: Vector2, b: Vector2, half: float, y := NAN) -> void:
 	var idx := _seg.size()
-	_seg.append({"a": a, "b": b, "half": half})
+	_seg.append([a, b, half, y])
 	var pad := half + 1.0
 	var i0 := int(floor((minf(a.x, b.x) - pad) / CELL))
 	var i1 := int(floor((maxf(a.x, b.x) + pad) / CELL))
@@ -406,32 +457,154 @@ func later(kind: String, xf: Transform3D, size: Vector3, tile = null, _mark = nu
 	var oz := xf.origin.z
 	var samples := _draft(nk, xf, size)
 	var moved := Vector2.ZERO
-	if _armed:
+	if _armed or _lanes_of.is_valid():
 		for _try in 4:
-			var push := _overlap(samples)
+			var push := _overlap(samples, xf.origin.y, xf.origin.y + 1.5)
 			if push == Vector2.ZERO:
 				break
 			for p in samples:
 				p[0] = float(p[0]) + push.x
 				p[1] = float(p[1]) + push.y
 			moved += push
-		if _overlap(samples) != Vector2.ZERO:
+		if _overlap(samples, xf.origin.y, xf.origin.y + 1.5) != Vector2.ZERO:
 			var km := _km(_arm_path, Vector2(ox, oz))
 			var line := "solid %s km %.3f not drawn, in the lane" % [nk, km]
-			notes.append(line)
-			print(line)
+			_note(line)
 			return {"queued": false, "dropped": true, "moved": false, "km": km, "kind": nk, "x": ox, "z": oz, "ox": ox, "oz": oz}
 	var out := xf
 	if moved != Vector2.ZERO:
 		out.origin = xf.origin + Vector3(moved.x, 0.0, moved.y)
 		var km2 := _km(_arm_path, Vector2(ox, oz))
 		var line2 := "solid %s km %.3f moved off the lane" % [nk, km2]
-		notes.append(line2)
-		print(line2)
+		_note(line2)
 		_q.append([kind, out, size, tile])
 		return {"queued": true, "dropped": false, "moved": true, "km": km2, "kind": nk, "x": out.origin.x, "z": out.origin.z, "ox": ox, "oz": oz}
 	_q.append([kind, out, size, tile])
 	return {"queued": true, "dropped": false, "moved": false, "km": 0.0, "kind": nk, "x": ox, "z": oz, "ox": ox, "oz": oz}
+
+
+func _note(line: String) -> void:
+	if notes.size() < 200:                             # a night of driving meets the same trunk every lap
+		notes.append(line)
+		print(line)
+
+
+## What a street tile or a plant tile holds, ROW numbers each: kind (index of KIND; 4 = house wall), x, y, z of the foot from the tile's corner, direction x, z, length (0: round), half thickness, height.
+## Nothing is worked out here: work() does that in small slices, nearest tile first. lost(row, shift: Vector2, dropped: bool) is called for each one that stood in a lane, so that its owner moves or hides the drawing.
+const ROW := 9
+const KIND := ["tree", "post", "rail", "wall", "wall"]
+const BLOCK := 64.0
+func stream(key, rows: PackedFloat32Array, corner: Vector3, lost := Callable()) -> void:
+	remove(key)
+	if rows.size() >= ROW:
+		_jobs.append([key, rows, corner, lost, 0, Vector2(corner.x + rows[1], corner.z + rows[3])])
+
+
+func waiting() -> int:
+	var n := maxi(_q.size() - _wi, 0)
+	for j in _jobs:
+		n += (j[1].size() - j[4]) / ROW
+	return n
+
+
+## One slice of the waiting work, at most about `us` microseconds. Returns the solids that entered.
+func work(us: int) -> int:
+	var end := Time.get_ticks_usec() + us
+	var n := 0
+	while not _dead.is_empty():
+		for _i in mini(16, _dead.size()):
+			var id := _dead[_dead.size() - 1]
+			_dead.resize(_dead.size() - 1)
+			_unbind(id)
+			_free.append(id)
+		if Time.get_ticks_usec() > end:
+			return n
+	while not _jobs.is_empty():
+		var best := 0
+		for j in _jobs.size():
+			if (_jobs[j][5] as Vector2).distance_squared_to(here) < (_jobs[best][5] as Vector2).distance_squared_to(here):
+				best = j
+		var job: Array = _jobs[best]
+		var rows: PackedFloat32Array = job[1]
+		while job[4] < rows.size():
+			for _i in 8:
+				if job[4] + ROW <= rows.size():
+					n += _row(job, rows, job[4])
+				job[4] += ROW
+			if Time.get_ticks_usec() > end:
+				break
+		if job[4] < rows.size():
+			return n
+		_jobs.erase(job)
+	return n
+
+
+func _row(job: Array, w: PackedFloat32Array, i: int) -> int:
+	var c: Vector3 = job[2]
+	var x := c.x + w[i + 1]
+	var y := c.y + w[i + 2]
+	var z := c.z + w[i + 3]
+	var kind := int(w[i])
+	var rad := w[i + 7]
+	var lx := w[i + 4] * w[i + 6]
+	var lz := w[i + 5] * w[i + 6]
+	var tall := w[i + 8]
+	if kind < 4 and (_armed or _lanes_of.is_valid()):   # house walls were checked when the city was built and cannot be moved
+		var moved := Vector2.ZERO
+		var push := Vector2.ZERO
+		if w[i + 6] == 0.0:                          # nearly all of them, and nearly all stand clear of every lane
+			push = _push_hashed(Vector2(x, z), rad, y, y + tall)
+		if w[i + 6] != 0.0 or push != Vector2.ZERO:
+			var pts := [[x, z, rad]]
+			for k in range(1, 0 if w[i + 6] == 0.0 else ceili(w[i + 6] / 3.0) + 1):    # a long rail can cross a lane between its ends
+				var u := minf(k * 3.0 / w[i + 6], 1.0)
+				pts.append([x + lx * u, z + lz * u, rad])
+			for _try in 5:
+				push = _overlap(pts, y, y + tall)
+				if push == Vector2.ZERO or _try == 4:
+					break
+				for p in pts:
+					p[0] += push.x
+					p[1] += push.y
+				moved += push
+		var out := push != Vector2.ZERO or moved.length() > 1.5    # a lamp that has to go farther than this stands somewhere odd: rather none
+		if out or moved != Vector2.ZERO:
+			_note("solid %s at %.1f %.1f %s" % [KIND[kind], x, z, "not drawn, in the lane" if out else "moved off the lane"])
+			if (job[3] as Callable).is_valid():
+				job[3].call(i / ROW, moved, out)
+			if out:
+				return 0
+			x += moved.x
+			z += moved.y
+	var id := _new(y, job[0])
+	_top[id] = y + tall
+	_kind[id] = KIND[kind]
+	if w[i + 6] == 0.0:
+		_circle(id, x, z, rad)
+	else:
+		_segment(id, x, z, x + lx, z + lz, rad)
+	_enlist(id, job[0])
+	return 1
+
+
+## Lanes of one block are asked for when the first solid near it is checked. Forgotten when the car has seen a lot of town.
+func lanes_from(f: Callable) -> void:
+	_lanes_of = f
+
+
+func _know(at: Vector2) -> void:
+	var i0 := floori((at.x - 3.0) / BLOCK)
+	var i1 := floori((at.x + 3.0) / BLOCK)
+	for j in range(floori((at.y - 3.0) / BLOCK), floori((at.y + 3.0) / BLOCK) + 1):
+		for i in range(i0, i1 + 1):
+			var k := Vector2i(i, j)
+			if _blocks.has(k):
+				continue
+			if _seg.size() > 30000:
+				_seg = []; _seg_at = {}; _blocks = {}
+			_blocks[k] = true
+			for s in _lanes_of.call(i * BLOCK, j * BLOCK, BLOCK):
+				_add_seg(s[0], s[1], s[2], s[3])
 
 
 ## A few hundred inserts a frame. The index walks forward: pop_front would copy the whole queue.
@@ -452,11 +625,11 @@ func pump(n: int) -> int:
 	return done
 
 
-func _overlap(samples: Array) -> Vector2:
+func _overlap(samples: Array, low := NAN, high := NAN) -> Vector2:
 	var best := Vector2.ZERO
 	var best_l := 0.0
 	for p in samples:
-		var push := _push_hashed(Vector2(p[0], p[1]), float(p[2]))
+		var push := _push_hashed(Vector2(p[0], p[1]), float(p[2]), low, high)
 		var L := push.length_squared()
 		if L > best_l:
 			best = push
@@ -464,8 +637,10 @@ func _overlap(samples: Array) -> Vector2:
 	return best
 
 
-func _push_hashed(at: Vector2, rad: float) -> Vector2:
+func _push_hashed(at: Vector2, rad: float, low := NAN, high := NAN) -> Vector2:
 	var best := Vector2.ZERO
+	if _lanes_of.is_valid():
+		_know(at)
 	if _seg.is_empty():
 		return best
 	_sgen += 1
@@ -489,8 +664,10 @@ func _push_hashed(at: Vector2, rad: float) -> Vector2:
 				if _sseen[idx] == _sgen:
 					continue
 				_sseen[idx] = _sgen
-				var s: Dictionary = _seg[idx]
-				var q := _push_seg(at, rad, s.a, s.b, float(s.half))
+				var s: Array = _seg[idx]
+				if s[3] > high or s[3] + 1.6 < low:    # the lane runs above or below it (never true while a height is unknown)
+					continue
+				var q := _push_seg(at, rad, s[0], s[1], s[2])
 				if q.length_squared() > best.length_squared():
 					best = q
 	return best
@@ -580,14 +757,9 @@ func _unbind(id: int) -> void:
 		var bucket = _hash.get(k)
 		if bucket == null:
 			continue
-		var w := []
-		for t in bucket:
-			if t != id:
-				w.append(t)
-		if w.is_empty():
+		bucket.erase(id)
+		if bucket.is_empty():
 			_hash.erase(k)
-		else:
-			_hash[k] = w
 	_in[id] = []
 
 
@@ -643,7 +815,7 @@ func _gather(minx: float, minz: float, maxx: float, maxz: float) -> void:
 			if bucket == null:
 				continue
 			for id in bucket:
-				if _on[id] == 0 or _seen[id] == _gen:
+				if _on[id] == 0 or _seen[id] == _gen or _y[id] > _cy + 1.5 or _top[id] < _cy + 0.12:
 					continue
 				_seen[id] = _gen
 				if _cn >= _cand.size():
@@ -823,7 +995,7 @@ func _bounce(b: Dictionary) -> void:
 	b.crumple = clampf(float(b.get("crumple", 0.0)) + dent, 0.0, 1.0)
 	b.struck = true
 	if absf(vn) > 0.35:
-		var pos := Vector3(_hpx, _y[id] + 0.5, _hpz)
+		var pos := Vector3(_hpx, (_cy if _cy == _cy else _y[id]) + 0.5, _hpz)
 		var dir := Vector3(-_hnx, 0.0, -_hnz)
 		hit.emit(_kind[id], pos, energy, dir)
 

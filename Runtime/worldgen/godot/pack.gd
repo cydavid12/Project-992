@@ -218,6 +218,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		root.set("corner", [float(t.x) * info_tile, 0.0, float(t.y) * info_tile]); root.set("plants", pl); inst.erase("plants"); bytes += np * 4
 	for k: String in inst: bytes += _instances(root, k, inst[k], level)
 	if root.get_child_count() == 0: root.free(); return 0
+	if level == 0 and ResourceLoader.exists("res://streets/street_tile.gd"): (load("res://streets/street_tile.gd") as GDScript).walls(root)       # what stops a car, as numbers in the tile
 	var ps := PackedScene.new(); ps.pack(root)
 	ResourceSaver.save(ps, out.path_join(l.file + ".scn"), ResourceSaver.FLAG_COMPRESS)
 	root.free(); return maxi(bytes, 1)
