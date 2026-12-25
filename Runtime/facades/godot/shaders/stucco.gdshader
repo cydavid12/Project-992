@@ -37,7 +37,7 @@ void fragment() {
 	float rect = step(0.92, ph) * smoothstep(0.0, 0.04, min(min(pf.x - 0.12 * ph, 0.95 - pf.x), min(pf.y - 0.2, 0.9 - 0.3 * ph - pf.y)));
 	c = mix(c, c * (0.93 + 0.16 * h21(pi)) + (h21(pi + 2.0) - 0.5) * 0.02, rect); tex = mix(tex, vec3(1.0), rect * 0.5);
 	// hairline cracks
-	float cr = texture(noise_t, m * 0.09 + 0.11).b; float crack = smoothstep(0.012, 0.0, abs(cr - 0.5)) * step(0.55, nz.b) * (1.0 - rect);
+	float cr = texture(noise_t, m * 0.09 + 0.11).b; float cwid = max(fwidth(cr) * 1.5, 0.006); float crack = smoothstep(cwid, 0.0, abs(cr - 0.5)) * (0.006 / cwid) * step(0.55, nz.b) * (1.0 - rect);      // fades with distance instead of sparkling
 	c *= tex; c *= 1.0 - crack * 0.45;
 	// streaks under every edge that sheds water: grey grime, rust under metal
 	float sn = texture(noise_t, vec2(m.x * 0.9, m.y * 0.035)).g; float sn2 = texture(noise_t, vec2(m.x * 3.1 + 0.3, m.y * 0.02)).r;
@@ -53,7 +53,7 @@ void fragment() {
 	float topd = smoothstep(0.5, 0.9, up); c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
 	c *= mix(1.0, 0.6, p992_wetness * (0.4 + 0.6 * topd));
 	ALBEDO = c * mix(1.0, ao, 0.45); AO = ao * cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = mix(0.86, 0.6, p992_wetness * 0.6) - rect * 0.08; SPECULAR = 0.3;
-	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.45 * (1.0 - rect * 0.5);
+	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.3 * (1.0 - rect * 0.5);
 	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
 	float dh = lp.y - flood_geo.x; float sp = flood_geo.y; float dx = (fract(m.x / sp) - 0.5) * sp;
 	float pool = exp(-dx * dx / pow(0.32 + 0.3 * max(dh, 0.0), 2.0)) / (1.0 + pow(max(dh, 0.0) / flood_geo.z, 2.0)) * smoothstep(-0.3, 0.25, dh);
