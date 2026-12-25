@@ -20,13 +20,16 @@ vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float f
 	float fl = flutter * min(s, 1.8) * g; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
 	return vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y) + w * fl;
 }
-// Cross-fade between levels of detail: x = near limit, y = far limit (metres, before nature_lod). Returns 0 hidden .. 1 solid; negative sign = fading out
-float n_fade(vec3 root, vec3 cam, vec2 range) {
-	float d = distance(root, cam) / nature_lod; float a = range.x <= 0. ? 1. : smoothstep(range.x * .92, range.x * 1.04, d), b = range.y <= 0. ? 1. : 1. - smoothstep(range.y * .92, range.y * 1.04, d);
+// Change of level: near a limit BOTH levels are drawn and one of them is always whole, so a plant is never see-through. Coming in: .955 to .98 of the limit; only then the other level goes out: .98 to 1.005.
+// range: x = near limit, y = far limit (metres), q = the field's own distance factor (0: the global nature_lod), least = smallest limits in metres whatever q says. Returns 0 hidden .. 1 whole; negative sign = going out
+float n_fade(vec3 root, vec3 cam, vec2 range, float q, vec2 least) {
+	float d = distance(root, cam); vec2 r = max(range * (q > 0. ? q : nature_lod), least); float a = range.x <= 0. ? 1. : smoothstep(r.x * .955, r.x * .98, d), b = range.y <= 0. ? 1. : 1. - smoothstep(r.y * .98, r.y * 1.005, d);
 	return b < 1. ? -b : a;
 }
+// A plant without a next level sinks into the ground over the last fifth of its range instead of being thinned out
+float n_sink(vec3 root, vec3 cam, float far, float q) { return 1. - smoothstep(.8, 1., distance(root, cam) / (far * (q > 0. ? q : nature_lod))); }
 float n_dither(vec2 frag) { return fract(52.9829189 * fract(dot(floor(frag), vec2(.06711056, .00583715)))); }
-bool n_hidden(float fade, vec2 frag) { float t = n_dither(frag); return fade < 0. ? t > -fade : t < 1. - fade; }     // complementary, so two levels never leave a hole
+bool n_hidden(float fade, vec2 frag) { float t = n_dither(frag); return fade < 0. ? t > -fade : t < 1. - fade; }
 // Where a lawn is worn through (0 healthy .. 1 bare). Ground and blades call the same function, so no grass stands on bare soil. edge = metres to the nearest hard edge
 float n_bare(vec2 w, float edge) { float a = n_noise(w / 5.3) * .55 + n_noise(w / 1.7 + 9.) * .30 + n_noise(w / .43 + 3.) * .15; return smoothstep(.60, .74, a + .22 * exp(-edge / .22) + .06 * exp(-edge / 1.2)); }
 float n_dry(vec2 w) { return smoothstep(.35, .75, n_noise(w / 13. + 40.) * .55 + n_noise(w / 3.1 + 21.) * .3 + n_noise(w / .8) * .15); }

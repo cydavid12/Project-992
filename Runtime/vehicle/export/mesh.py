@@ -12,7 +12,7 @@ _ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _
 
 # level: allowed movement of the surface in metres, metres that one unit of normal error counts for (err / nw = shading error in radians),
 # largest triangle count of the whole car, size of loose pieces that are dropped
-LEVELS = {0: dict(err=.00012, nw=.010, budget=900000, crease=200, grid=2e5, small=0), 1: dict(err=.0005, nw=.016, budget=420000, crease=60, grid=1e5, small=.002),
+LEVELS = {0: dict(err=.00012, nw=.010, budget=900000, crease=200, grid=2e5, small=0), 1: dict(err=.0005, nw=.016, budget=345000, crease=60, grid=1e5, small=.0008),
           2: dict(err=.003, nw=.035, budget=100000, crease=1.4, grid=2e3, small=.030), 3: dict(err=.014, nw=.07, budget=16000, crease=.6, grid=3e2, small=.11)}
 # (class, test on the material record). First match wins; anything new falls through to "solid", whose look comes from the baked textures.
 CLASSES = [
@@ -26,6 +26,10 @@ CLASSES = [
 
 
 GLOSS = {"paint": 8, "carbon": 4, "glass": 6}          # surfaces that mirror their surroundings show a wrong normal long before a wrong outline
+
+
+FINE = {"P992_Lamp_Script": .25, "P992_Lamp_Line": .3, "P992_Lamp_LineOut": .3, "P992_Lamp_LineBrake": .3, "P992_Lamp_LineSide": .3, "PlateSilver": .5}      # small, bright and looked at: letters and the light bar keep their edges
+fine = None                                                    # the same per material number
 
 
 def klass(m):
@@ -101,26 +105,29 @@ def merged(d):
 
 
 def main(raw, out, levels):
+    global fine
     os.makedirs(out, exist_ok=True); t0 = time.time(); Z = np.load(os.path.join(raw, "raw.npz")); J = json.load(open(os.path.join(raw, "raw.json")))
     kl = np.array([klass(m) for m in J["materials"]])
+    fine = np.array([FINE.get(m["name"], 1.) for m in J["materials"]]); chase = np.load(os.path.join(raw, "chase.npz"))
     seen = os.path.join(raw, "seen.npz"); seen = np.load(seen) if os.path.exists(seen) else {}
     cabin = np.array([o["part"] == "interior" for o in J["objects"]])
     jobs = []
     for node in sorted({k.split("|")[0] for k in Z.files}):
         V, T, N, M, O = (Z[node + "|" + c] for c in "VTNMO")
+        near = chase[node]                                       # level 1 is the chase camera's: it leaves out what that camera never sees
         if node in seen:
-            T, N, M, O = (x[seen[node]] for x in (T, N, M, O))
+            T, N, M, O, near = (x[seen[node]] for x in (T, N, M, O, near))
         c = kl[M]; inside = cabin[O]
         for k in np.unique(c):
             for part in ("out", "in"):                   # the cabin is seen through dark glass: six times the tolerance, nothing at the far level
                 s = (c == k) & (inside == (part == "in"))
-                if s.any():
-                    u, inv = np.unique(T[s], return_inverse=True); g = (V[u], inv.reshape(-1, 3), N[s], M[s])
-                    jobs += [((lod, node, str(k), part), *g, lod, 1.0) for lod in levels if part == "out" or lod < 3]
+                for q, some in ((s, [l for l in levels if l != 1 and (part == "out" or l < 3)]), (s & near, [l for l in levels if l == 1])):
+                    if q.any() and some:
+                        u, inv = np.unique(T[q], return_inverse=True); g = (V[u], inv.reshape(-1, 3), N[q], M[q]); jobs += [((lod, node, str(k), part), *g, lod, 1.0) for lod in some]
     jobs.sort(key=lambda j: -len(j[2]))
     data, tot = {l: {} for l in levels}, {l: 0 for l in levels}
     with ProcessPoolExecutor(4) as ex:
-        for k in (1, 3, 9):                    # a level over its budget is made again with more tolerance
+        for k in (1, 1.5, 2.2, 3, 9):                    # a level over its budget is made again with more tolerance
             todo = [j[:6] + (k,) for j in jobs if tot[j[5]] == 0 or tot[j[5]] > LEVELS[j[5]]["budget"]]
             for l in {j[5] for j in todo}:
                 tot[l] = 0; data[l] = {}

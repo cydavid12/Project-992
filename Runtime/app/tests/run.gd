@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _spread(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _stream_memory(); _stream_disk()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _scripts() -> void:
@@ -48,6 +48,46 @@ func _places() -> void:
 func _spread() -> void:
 	var a := PackedFloat64Array(); for i in 100: a.append(100.0 - i)
 	var s: Dictionary = load("res://core/capture.gd")._spread(a); ok(s.p50 == 50.0 and s.p99 == 99.0 and s.max == 100.0 and s.mean == 50.5, "percentiles %s" % s)
+
+## A drive of three straight roads east, 100 m each, with 20 m turns between; one road off the drive.
+class FakeRoads:
+	var nl := 4; var edge_lane0 := [0, 1, 2, 3]; var edge_lanes := [1, 1, 1, 1]; var lane_len := [100.0, 100.0, 100.0, 100.0, 20.0, 20.0, 20.0]
+	func pos(l: int, s: float) -> Vector3: return Vector3(l * 120.0 + s, 5.0, 0.0) if l < 3 else Vector3(s, 5.0, 900.0)
+func _set_path() -> void:
+	var p := SetPath.new(); p.graph = FakeRoads.new(); p.edges = PackedInt32Array([0, 1, 2]); p.turns = [0, 1, 2]
+	p.streets = [{"first": 0, "from_m": 0.0, "to_m": 240.0, "street": "A"}, {"first": 2, "from_m": 240.0, "to_m": 360.0, "street": "B"}]; p._measure()
+	ok(is_equal_approx(p.length, 360.0), "drive length with its turns %s" % p.length)
+	var k := p.at_km(0.17); ok(k.i == 1 and is_equal_approx(k.s, 50.0) and is_equal_approx(k.x, 170.0), "km along the drive %s" % k)
+	var t := p.at_km(0.111); ok(is_equal_approx(t.x, 126.0) or is_equal_approx(t.x, 94.0), "km inside a turn: nearest road %s" % t)
+	ok(p.at_km(0.4).is_empty() and p.at_km(-0.1).is_empty(), "km beyond the drive is refused")
+	var n := p.nearest(170.0, 150.0); ok(n.i == 1 and absf(n.x - 170.0) < 2.1 and absf(n.off - 150.0) < 0.1, "nearest point of the drive %s" % n)
+	ok(p.nearest(170.0, 201.0).is_empty() and p.nearest(50.0, 900.0).is_empty(), "farther than 200 m is refused, also beside another road")
+	ok(p.street(0.2) == "A" and p.street(0.3) == "B", "street names")
+	var tile := Node3D.new(); root.add_child(tile)
+	for y: float in [0.0, 12.0]: var m := MeshInstance3D.new(); m.name = "ground" if y == 0.0 else "bridges"; var a := ArrayMesh.new(); var q := PlaneMesh.new(); q.size = Vector2(40, 40); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q.get_mesh_arrays()); m.mesh = a; m.position.y = y; tile.add_child(m)
+	ok(absf(SetPath.gap(tile, Vector3(1, 12.1, 1)) - 0.1) < 0.01 and absf(SetPath.gap(tile, Vector3(1, 0.0, 1))) < 0.01, "height over the road under or over a bridge")
+	ok(absf(SetPath.gap(tile, Vector3(1, 20.0, 1)) - 8.0) < 0.01 and is_nan(SetPath.gap(tile, Vector3(99, 0, 0))), "car 8 m above the road, and no road at all"); tile.free()
+
+func _profile() -> void:
+	var P: GDScript = load("res://core/profile.gd"); var o := Options.new(PackedStringArray(["--profile", "--spots=brickell,causeway"])); P.prepare(o)
+	ok(o.text("km") == "5.5" and o.text("preset") == "balanced" and o.text("seed") == "992" and o.text("time").ends_with("T10:00") and P.chosen(o).size() == 2, "profile options")
+	ok(P.chosen(Options.new(PackedStringArray(["--profile"]))).size() == 6, "six spots")
+	ok(P.median(PackedFloat64Array([3.0, 1.0, 2.0])) == 2.0 and P.median(PackedFloat64Array([4.0, 1.0, 2.0, 3.0])) == 2.5 and P.median(PackedFloat64Array()) == 0.0, "median")
+	var w := PackedFloat64Array(); for i in 18: w.append(50.0 + (12.0 if i % 6 == 0 else 0.0) + (300.0 if i == 8 else 0.0))
+	ok(is_equal_approx(P.steady(w), 52.0), "every sixth frame counts, one hitch does not %s" % P.steady(w))
+	ok(P.frames_for(280.0, 150, 0.055, 8) == 18 and P.frames_for(1.0, 40, 0.055, 8) == 6 and P.frames_for(900.0, 10, 0.02, 8) == 30, "frames fit in the time left")
+	var none := {"triangles": 0, "draws": 0, "objects": 0}; var r := {"id": "ssao", "visible": none, "shadow": none, "saved_gpu_ms": 0.02, "noise_gpu_ms": 0.1, "saved_frame_ms": 0.05, "noise_frame_ms": 0.3, "picture_change": 2}
+	ok(P.judge(true, r) == "no effect" and P.judge(false, r).begins_with("no effect"), "nothing changed: no effect, never 0 ms")
+	r.picture_change = 40; ok(P.judge(true, r) == "acts, time below the noise", "the picture proves an effect"); r.saved_gpu_ms = 1.5; ok(P.judge(true, r) == "measured", "time beyond the noise")
+	r.id = "lod"; ok(P.judge(true, r) == "no effect", "a detail switch that draws the same triangles has no effect, whatever the clock says"); r.shadow = {"triangles": 900, "draws": 0, "objects": 0}; ok(P.judge(true, r) == "measured", "fewer triangles in the shadows")
+	r.id = "mirror"; r.shadow = none; r.picture_change = 0; ok(P.judge(true, r) == "measured, same picture", "work outside the picture")
+	var p0 := PackedByteArray(); p0.resize(40 * 26 * 3); p0.fill(100); var p1 := p0.duplicate(); p1[0] = 110; var p2 := p0.duplicate(); for i in range(1500, 1560): p2[i] = 130
+	var nm: PackedByteArray = P.noise_map([p0, p1]); ok(nm[0] == 10 and nm[1] == 10 and nm[41] == 10 and nm[2] == 0, "noise with its neighbours"); ok(P.differing(p1, p0, nm) == 0 and P.differing(p2, p0, nm) == 20, "changed fields")
+	var node := Node3D.new(); var h: Node = P.new(); var e: Array = h._sets([node], "visible", false); ok(e.size() == 1 and h._sets([node], "visible", true).is_empty(), "already so: not present")
+	h._apply(e, 2); var hidden := not node.visible; node.visible = true; var lost: int = h._apply(e, 0); h._apply(e, 2); h._apply(e, 3); ok(hidden and lost == 1 and node.visible, "switch, notice when the app sets it back, restore")
+	ok(P.LABEL.keys().all(func(k: String) -> bool: return FileAccess.get_file_as_string("res://core/profile.gd").contains("\"%s\":" % k)), "every switch is written"); h._still.free(); h.free(); node.free()
+	var im := ImageTexture.create_from_image(Image.create(64, 32, false, Image.FORMAT_RGBA8)); ok(P.texture_bytes(im) == 8192, "texture bytes")
+	var home := OS.get_environment("HOME"); ok(home.length() < 4 or not P.scrub("at %s/x" % home).contains(home), "no home path in the output")
 
 func _drive(source: Object, frames: int, what: String) -> Streamer:
 	var t := Streamer.new(); root.add_child(t); t.radius = 900.0; t.budget_mb = 60.0; t.start(source)

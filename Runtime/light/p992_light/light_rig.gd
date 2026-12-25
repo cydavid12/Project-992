@@ -127,8 +127,7 @@ func snap() -> void:
 func apply_quality(q: String) -> void:
 	quality = q
 	var c: Dictionary = P992Presets.TABLE[q]
-	_phases = c.cloud_phases
-	_steps = c.cloud_steps
+	gpu.map_size = c.cloud_map   # map by map: each takes the new size and steps when its turn comes to be written (_update)
 	P992Presets.apply(self, c)
 
 func _ready() -> void:
@@ -281,6 +280,9 @@ func _update(dt: float) -> void:
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
 	var burst := _snap > 0 and gpu.ready
 	if _phase == 0 or burst:
+		_phases = c.cloud_phases
+		_steps = c.cloud_steps
+		gpu.resize_map(_maps[2])
 		_meta[_maps[2]] = {"cam": Vector3(pos.x, height, pos.z), "low": _low_wind, "high": _high_wind, "az": heading, "t": clock, "seed": _frame % 97}
 	var m: Dictionary = _meta[_maps[2]]
 	var sd: Vector3 = state.sun_dir
@@ -288,7 +290,7 @@ func _update(dt: float) -> void:
 	var ms: Vector3 = a.sca
 	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
 		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
-		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
+		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, m.seed, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, city_rgb.z / city_rgb.x, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
 	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0

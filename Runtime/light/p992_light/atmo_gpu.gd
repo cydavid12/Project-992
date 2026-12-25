@@ -11,6 +11,7 @@ var aerial_tex := Texture3DRD.new()
 var cloud_tex: Array[Texture2DRD] = [Texture2DRD.new(), Texture2DRD.new(), Texture2DRD.new()]
 var shade_at_camera := 1.0       ## share of direct sun that reaches the camera through the clouds, a few frames old
 var map_size := Vector2i(4096, 1024)
+var map_sizes: Array[Vector2i] = [map_size, map_size, map_size]   ## each cloud map changes size only when it is written anew, see resize_map
 var ready := false
 var failed := ""
 
@@ -28,6 +29,7 @@ var _reading := false
 
 func setup(size: Vector2i, shadow_res := 512) -> void:
 	map_size = size
+	map_sizes = [size, size, size]
 	RenderingServer.call_on_render_thread(_r_setup.bind(size, shadow_res))
 
 func _tex(name: String, fmt: int, size: Vector3i, d3 := false) -> void:
@@ -77,12 +79,29 @@ func _r_setup(size: Vector2i, shadow_res: int) -> void:
 	_make("multiscatter", "multiscatter", "m", [T])
 	_make("skyview", "skyview", "sky", [T, M])
 	_make("aerial_lut", "aerial_lut", "ap", [T, M])
-	for i in 3: _make("clouds%d" % i, "clouds", "c%d" % i, [T, M, S, D, [6, _samp_w, "sky"]])
+	for i in 3: _make_clouds(i)
 	_make("cloud_shadow", "cloud_shadow", "shadow", [S, D], _buf)
 	_r_noise()
 	sky_tex.texture_rd_rid = _rid.sky; trans_tex.texture_rd_rid = _rid.t; shadow_tex.texture_rd_rid = _rid.shadow; aerial_tex.texture_rd_rid = _rid.ap
 	for i in 3: cloud_tex[i].texture_rd_rid = _rid["c%d" % i]
 	ready = true
+
+func _make_clouds(i: int) -> void:
+	_make("clouds%d" % i, "clouds", "c%d" % i, [[2, _samp_c, "t"], [3, _samp_c, "m"], [4, _samp_r, "shape"], [5, _samp_r, "detail"], [6, _samp_w, "sky"]])
+
+## Gives cloud map i the size of the present quality. Call it only for the map that is about to be written: nothing shows that one.
+func resize_map(i: int) -> void:
+	if not ready or map_sizes[i] == map_size: return
+	map_sizes[i] = map_size
+	RenderingServer.call_on_render_thread(_r_resize_map.bind(i, map_size))
+
+func _r_resize_map(i: int, size: Vector2i) -> void:
+	if not ready: return
+	var old: RID = _rid["c%d" % i]
+	_tex("c%d" % i, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, Vector3i(size.x, size.y, 1))
+	cloud_tex[i].texture_rd_rid = _rid["c%d" % i]
+	_rd.free_rid(old)          # its uniform set goes with it
+	_make_clouds(i)
 
 func _make(key: String, shader: String, dst: String, texs: Array, buf := RID()) -> void:
 	var u: Array[RDUniform] = []
@@ -139,7 +158,7 @@ func _r_frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, ta
 			_rd.buffer_get_data_async(_buf, _got)
 	if target >= 0:
 		var side := int(round(sqrt(params[41])))
-		_r_run("clouds%d" % target, ceili(map_size.x / float(side * 8)), ceili(map_size.y / float(side * 8)))
+		_r_run("clouds%d" % target, ceili(params[44] / float(side * 8)), ceili(params[45] / float(side * 8)))
 
 func _got(data: PackedByteArray) -> void:
 	_reading = false
