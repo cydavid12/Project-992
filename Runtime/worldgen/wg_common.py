@@ -18,6 +18,22 @@ def district(slug):
     return json.load(open(os.path.join(HERE, "districts", slug + ".json")))
 
 
+def place_file(slug, name):
+    return os.path.join(ROOT, "Runtime", "places", slug, name)
+
+
+def place_module(slug, name):
+    """Optional module of a place, Runtime/places/<slug>/<name>.py, or None."""
+    p = place_file(slug, name + ".py")
+    if not os.path.exists(p):
+        return None
+    import importlib.util
+    s = importlib.util.spec_from_file_location("place_" + slug.replace("-", "_") + "_" + name, p)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
 def out(slug, *p):
     q = os.path.join(CACHE, slug, *p)
     os.makedirs(os.path.dirname(q), exist_ok=True)

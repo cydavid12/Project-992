@@ -99,7 +99,7 @@ class Ground:
         self.ponds = unary_union(inland) if inland else EMPTY
         self.shore = unary_union([self.land, self.surf]).buffer(0)
         # surfaces
-        self.main, car = N.carriageways(self.links, self.juncs)
+        self.main, car = N.carriageways(self.links, self.juncs, bed=N.bed_of(P))
         raw = unary_union([l.poly for l in self.links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in self.juncs] + [l.poly for l in self.links if l.kind == "service"])
         J = unary_union([j["area"].buffer(1.0) for j in self.juncs])
         self.median = unary_union([p for p in (q.buffer(-.45, quad_segs=3).buffer(.45, quad_segs=3) for q in polys(car.difference(raw).difference(J))) for p in polys(p) if p.area > 22 and p.length > 26]).buffer(0)
@@ -250,7 +250,7 @@ class Ground:
         out["median"], rest = take(med)
         near = self.standing(M)
         bl = unary_union(near) if near else EMPTY
-        ring = cut(self.main).buffer(4.3, join_style=1, quad_segs=4).intersection(self.urban) if not cut(self.main).is_empty else EMPTY
+        ring = cut(self.main).buffer(self.D.get("pavement", 4.3), join_style=1, quad_segs=4).intersection(self.urban) if not cut(self.main).is_empty else EMPTY
         com = cut(self.commercial)
         beach_side = cut(unary_union([self.lay["grass"], self.lay["sand"], self.lay["dune"]]))
         strip = ring.difference(beach_side.buffer(-1.2))
@@ -273,7 +273,8 @@ class Ground:
         out["grass"], rest = take(cut(self.lay["grass"]))
         out["plaza"], rest = take(unary_union([cut(self.lay["plaza"]), com, bl.buffer(1.4, join_style=2).intersection(self.urban)]))
         out["concrete"], rest = take(cut(self.paved))
-        out["lawn"] = rest
+        k = self.D.get("rest", "lawn")                            # what covers the ground where the map says nothing: gardens, or paving in a dense city
+        out[k] = unary_union([out[k], rest]) if k in out else rest
         out["road"] = car
         lost = shore.difference(bl.buffer(-.25)).difference(unary_union([q.buffer(1e-4) for g in out.values() for q in polys(g)]))      # slivers that fell between two classes
         out["plaza"] = unary_union([out["plaza"], *[q for q in polys(lost) if q.area > .02]])
