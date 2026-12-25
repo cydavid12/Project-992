@@ -24,10 +24,10 @@ MID = ["bdb4a6", "a89c8c", "9c9d9c", "8c9092", "b3a493", "c7bba7", "97887a"]
 DARK = ["5b5550", "4a4c4e", "6b5a4e", "3a3c3e", "7a6250", "55606a"]
 TILE = WHITE * 2 + MID + DARK[:3]
 STYLES = {
-    "pencil": dict(like="shop", fh=3.4, gh=3.7, bay=2.5, w=1.95, h=1.55, sill=.95, wall=TILE, par=1.1, frame="slider", mat="jp_tile", facade="jp_tile_far", age=(.1, .7)),
-    "ribbon": dict(like="shop", fh=3.5, gh=3.8, bay=3.1, w=2.95, h=1.7, sill=.9, wall=WHITE + MID + DARK, par=1.2, frame="slider", mat="jp_panel", facade="jp_panel_far", age=(.1, .6)),
+    "pencil": dict(like="shop", fh=3.4, gh=3.7, bay=2.3, w=1.95, h=1.95, sill=.75, wall=TILE, par=1.1, frame="slider", mat="jp_tile", facade="jp_tile_far", age=(.1, .7)),
+    "ribbon": dict(like="shop", fh=3.5, gh=3.8, bay=3.1, w=2.95, h=2.0, sill=.75, wall=WHITE + MID + DARK, par=1.2, frame="slider", mat="jp_panel", facade="jp_panel_far", age=(.1, .6)),
     "curtain": dict(like="glass", fh=3.7, gh=4.2, bay=1.5, w=1.42, h=3.0, sill=.4, wall=["6e7478", "8b9194", "4c5257", "a5a9aa"], par=1.4, frame="fixed"),
-    "zakkyo": dict(like="shop", fh=3.0, gh=3.2, bay=2.3, w=1.6, h=1.25, sill=.95, wall=TILE + ["d8c9a8", "c8b48e"], par=.7, frame="slider", mat="wall", age=(.4, 1.0)),
+    "zakkyo": dict(like="shop", fh=3.0, gh=3.2, bay=2.1, w=1.65, h=1.5, sill=.85, wall=TILE + ["d8c9a8", "c8b48e"], par=.7, frame="slider", mat="wall", age=(.4, 1.0)),
     "mansion": dict(like="condo", fh=2.95, gh=3.6, bay=3.1, w=2.3, h=2.0, sill=.1, wall=WHITE + MID, par=1.1, frame="slider", mat="jp_tile", facade="jp_tile_far", age=(.15, .6)),
     "tower": dict(like="condo", fh=3.85, gh=7.5, bay=2.7, w=2.0, h=1.95, sill=.85, wall=["8a7560", "9b8b78", "a6a7a4", "c9c6bd", "77706a", "b8b2a6"], par=2.5, frame="fixed", mat="jp_panel", facade="jp_panel_far", age=(.05, .3)),
     "tower_glass": dict(like="glass", fh=4.1, gh=8.0, bay=1.6, w=1.5, h=3.2, sill=.45, wall=["59636b", "7b868d", "3f474e"], par=2.5, frame="fixed"),
@@ -51,7 +51,7 @@ def classify(city, h):
     k = r.random()
     if h.area > 900:
         return "curtain" if k < .35 else "ribbon"
-    return "pencil" if k < .56 else "ribbon" if k < .76 else "curtain" if k < .9 else "zakkyo"
+    return "pencil" if k < .44 else "ribbon" if k < .70 else "curtain" if k < .90 else "zakkyo"
 
 
 def quad(m, p, kind, i, seed, gain=1.0):
@@ -104,11 +104,13 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
         dens = .92 if h.c[1] > h_line(h.c[0]) else .7                                                       # Kabukicho side is fuller
         if r.random() < dens:
             stack(m, h, w, up, lod, r, top)
+            if L > 9 and r.random() < dens * .7:
+                stack(m, h, w, up, lod, r, top)
         if n >= 2 and L > 4 and r.random() < .55 * dens:
             films(m, h, w, up, r)
-        if h.H > 15 and L > 6 and r.random() < .42 * dens:
+        if h.H > 15 and L > 6 and r.random() < .55 * dens:
             roof_sign(m, h, w, r, top, lod)
-        if h.look == "ribbon" and n > 2 and L > 8 and r.random() < .22 * dens:                              # one large picture screen
+        if h.look == "ribbon" and n > 2 and L > 8 and r.random() < .35 * dens:                              # one large picture screen
             z, x = up[1][7] + .2, min(L * .8, 9.0)
             board(m, w, L / 2 - x / 2, L / 2 + x / 2, z, z + x * .6, .35, "screen", int(r.integers(8)), r, gain=1.8)
     elif h.look != "mansion" and n and L > 3 and r.random() < .5:
@@ -126,7 +128,7 @@ def stack(m, h, w, up, lod, r, top):
     L, n = w.L, len(up)
     side = int(r.random() < .5)
     u = .32 if side else L - .32
-    W = float(r.uniform(.85, 1.35))
+    W = float(r.uniform(1.0, 1.65))
     k = r.random()
     lo = max(h.gh + .15, 3.3)
     hi = top - .5
@@ -143,10 +145,10 @@ def stack(m, h, w, up, lod, r, top):
             w.box(m, "trim", u - .05, u + .05, lo, hi, .02, .14, np.array([.3, .3, .3, .5]), "flr")
     if k >= .62 or r.random() < .25:
         u2 = u if k >= .62 else L - u
-        hb = min(hi - lo, float(r.uniform(4.0, 9.0)))
+        hb = min(hi - lo, float(r.uniform(5.0, 13.0)))
         z = lo + (hi - lo - hb) * r.random()
         ww = hb / 5 * float(r.uniform(.85, 1.1))
-        blade(m, w, u2, z, z + hb, .14, .14 + min(ww, 1.7), "blade", int(r.integers(32)), r, .3)
+        blade(m, w, u2, z, z + hb, .14, .14 + min(ww, 2.2), "blade", int(r.integers(32)), r, .3)
     if n >= 4 and L > 7 and r.random() < .5:                               # a second row of flat boards beside the windows
         c = .9 if not side else L - .9
         for q in up[: int(r.integers(2, 7))]:

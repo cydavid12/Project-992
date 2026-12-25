@@ -116,6 +116,72 @@ def profile(way, L, urban, dual, room):
     return {"lanes": lanes, "ul": -tot / 2 - pl - sl, "ur": tot / 2 + pr + sr, "pl": pl, "pr": pr, "w": w, "n": n}
 
 
+def surveyed(P):
+    """Official carriageway polygons, when the place has them: (road, everything surveyed, islands), else None. Kerbs then lie where they really are."""
+    s = getattr(P, "survey", None)
+    if not s:
+        return None
+    if not hasattr(P, "_survey"):
+        g = {k: unary_union([Polygon(r[0], r[1:]).buffer(0) for r in v]) for k, v in s.items()}
+        P._survey = g["road"], unary_union(list(g.values())).buffer(.3).buffer(-.3), g["island"]
+    return P._survey
+
+
+def survey(P, links, main):
+    """Moves the lanes and edges of the links onto the surveyed carriageway."""
+    from shapely import prepare
+    sv = surveyed(P)
+    if sv is None:
+        return
+    road = sv[0]
+    prepare(road)
+    ctr = [LineString(l.p) for l in main]
+    tree = STRtree(ctr)
+    for l in links:
+        if l.bridge or l.kind == "service" or l.length < 4:
+            continue
+        m = np.clip((l.s > l.length * .15) & (l.s < l.length * .85), 0, 1).astype(bool)
+        if l.length > 40:
+            m = (l.s > 9) & (l.s < l.length - 9)
+        ed = np.full((len(l.s), 2), np.nan)
+        for i in np.nonzero(m)[0]:
+            o, r = l.p[i], l.r[i]
+            for side, sg in enumerate((-1, 1)):
+                ray = LineString([o + r * sg * .02, o + r * sg * 26])
+                lim = 26.0
+                for j in tree.query(ray, predicate="intersects"):
+                    if main[j] is not l:
+                        q = ctr[j].intersection(ray)
+                        d = q.distance(Point(o))
+                        if d > 2.2 and abs(l.t[i] @ main[j].heading(ctr[j].project(q.representative_point()))) > .9:
+                            lim = min(lim, d / 2)
+                g = ray.intersection(road)
+                g = [x for x in getattr(g, "geoms", [g]) if x.geom_type == "LineString" and x.distance(Point(o)) < .6]
+                if g:
+                    ed[i, side] = sg * min(max(Point(o).distance(Point(c)) for x in g for c in x.coords), lim)
+        ok = np.isfinite(ed).all(1)
+        if ok.sum() < max(3, .4 * m.sum()):
+            continue
+        a, b = np.median(ed[ok], 0)
+        if b - a < 2.6:
+            continue
+        L = np.interp(l.s, l.s[ok], np.clip(ed[ok, 0], a - 1.2, a + 1.2))
+        R = np.interp(l.s, l.s[ok], np.clip(ed[ok, 1], b - 1.2, b + 1.2))
+        ker = np.ones(5) / 5
+        l.ul, l.ur = (np.convolve(np.pad(q, 2, mode="edge"), ker, "valid") for q in (L, R))
+        for k, (s0, s1, p, rev) in enumerate(l.prof):
+            q = ok & (l.s >= s0) & (l.s <= s1)
+            a1, b1 = np.median(ed[q], 0) if q.sum() > 2 else (a, b)
+            if rev:
+                a1, b1 = -b1, -a1
+            n = len(p["lanes"])
+            g = min(RULES["gutter"], (b1 - a1) * .08)
+            w = min((b1 - a1 - 2 * g) / n, 3.6 if n > 1 or not l.oneway else 4.5)
+            c = (a1 + b1) / 2
+            p.update(lanes=[(c + (i + .5 - n / 2) * w, w, d) for i, (_, _, d) in enumerate(p["lanes"])], ul=a1, ur=b1, w=w)
+        l.poly = l.strip(l.ul, l.ur)
+
+
 def build(slug):
     import geo
     D = C.district(slug)
@@ -235,6 +301,7 @@ def build(slug):
             ul, ur = (np.convolve(np.pad(a, n, mode="edge"), ker, "valid") for a in (ul, ur))
         l.ul, l.ur = ul, ur
         l.poly = l.strip(ul, ur)
+    survey(P, links, main)
     # service lanes: cut where they run through houses
     for l in links:
         if l.kind == "service":

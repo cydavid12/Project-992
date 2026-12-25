@@ -4,6 +4,7 @@ import os
 import shutil
 
 import numpy as np
+import shapely
 
 
 def run(D):
@@ -36,6 +37,14 @@ def run(D):
             q = v[np.unique(f[c == i])]
             low = q[q[:, 2] < q[:, 2].min() + .5][:, :2].mean(0)
             d["points"].append({"id": f"plateau-tree-{i}", "tags": {"natural": "tree", "height": round(float(np.ptp(q[:, 2])), 1)}, "xy": low.round(2).tolist()})
+    def ground(*kinds):                                          # surveyed road surfaces (level of detail 3) as rings
+        T = [z[f"m_tran_{q}_lod3_v"][z[f"m_tran_{q}_lod3_f"]][:, :, :2].astype(float) for q in kinds]
+        T = np.concatenate(T)
+        g = shapely.polygons(np.concatenate([T, T[:, :1]], 1))
+        g = shapely.make_valid(g[shapely.area(g) > 1e-5])
+        g = shapely.union_all(g, grid_size=.005).buffer(.06, join_style=2).buffer(-.06, join_style=2).simplify(.02)
+        return [[np.asarray(r.coords).round(3).tolist() for r in (p.exterior, *p.interiors)] for p in getattr(g, "geoms", [g]) if p.area > .5]
+    d["survey"] = {"road": ground("TrafficArea_1000", "TrafficArea_1020"), "walk": ground("TrafficArea_2000"), "island": ground("AuxiliaryTrafficArea_3000")}
     d["slug"] = D["geo_slug"]
     os.makedirs(dst, exist_ok=True)
     json.dump(d, open(os.path.join(dst, "place.json"), "w"))

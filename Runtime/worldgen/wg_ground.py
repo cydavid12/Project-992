@@ -103,6 +103,14 @@ class Ground:
         raw = unary_union([l.poly for l in self.links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in self.juncs] + [l.poly for l in self.links if l.kind == "service"])
         J = unary_union([j["area"].buffer(1.0) for j in self.juncs])
         self.median = unary_union([p for p in (q.buffer(-.45, quad_segs=3).buffer(.45, quad_segs=3) for q in polys(car.difference(raw).difference(J))) for p in polys(p) if p.area > 22 and p.length > 26]).buffer(0)
+        sv = N.surveyed(P)
+        if sv:                                                   # inside the surveyed area the official kerb lines replace ours
+            road, area, isl = sv
+            cut = area.buffer(4).buffer(-4)                      # also the slivers between surveyed pieces
+            ours = robust(shapely.difference, car, cut)
+            car = unary_union([ours.buffer(.05), road]).buffer(-.02).buffer(.3, quad_segs=2).buffer(-.28, quad_segs=2)
+            self.main = unary_union([robust(shapely.difference, self.main, cut), road]).buffer(0)
+            self.median = unary_union([robust(shapely.difference, self.median, cut), isl.buffer(-.02)]).buffer(0)
         self.bridges = [l for l in self.links if l.bridge]
         self.bridge_poly = unary_union([l.poly for l in self.bridges])
         self.car = car.difference(self.median).intersection(self.shore.buffer(1.5)).buffer(0)
