@@ -116,8 +116,8 @@ func _enter(p: String, how: String, d = null) -> void:
 		e = graph.portals_in[seeds.of("route").randi() % graph.portals_in.size()]
 	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local) - 2.0:
 		e = int(d.edge)
-		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 12.0, 6.0))
-	if e < 0 or graph.edge_len[e] < 20.0:
+		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 6.0, 6.0))
+	if e < 0 or graph.edge_len[e] < 13.0:
 		var r := seeds.of("route")
 		for k in 200:
 			e = r.randi() % graph.ne
@@ -433,7 +433,14 @@ func _remember() -> void:
 
 func state() -> Dictionary:
 	_remember()
-	return {"schema": "p992.director-state/1", "local": local, "place": place, "edges": graph.ne, "edge": graph.edge_of(sim.lane_of(0)), "s": sim.s_of(0) if sim.lane_of(0) < graph.nl else 6.0, "seeds": seeds.save(), "places": places, "events": events.save()}
+	var at := graph.edge_of(sim.lane_of(0))              # a piece of road long enough to start on again
+	var s := sim.s_of(0) if sim.lane_of(0) < graph.nl else 6.0
+	for i in range(sim.ridx, sim.route.size()):
+		if graph.edge_len[at] >= 14.0:
+			break
+		at = sim.route[i]
+		s = 6.0
+	return {"schema": "p992.director-state/1", "local": local, "place": place, "edges": graph.ne, "edge": at, "s": s, "seeds": seeds.save(), "places": places, "events": events.save()}
 
 
 func save() -> void:

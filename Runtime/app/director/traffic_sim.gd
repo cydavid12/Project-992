@@ -537,7 +537,7 @@ func _drive(i: int, dt: float) -> void:
 		var off: float = st[m] - f
 		if off > look:
 			break
-		var o = occ.get(p[m])
+		var o = occ.get(p[m]) if foe_gap > 1e8 else null
 		if o != null:
 			for w in range(0, o.size(), 3):
 				var j: int = o[w]
@@ -549,7 +549,7 @@ func _drive(i: int, dt: float) -> void:
 				if d < foe_gap:
 					foe_gap = d
 					gv = v[j]
-		if p[m] >= g.nl:                     # others leaving the same lane by another turn, still side by side
+		if p[m] >= g.nl and off < foe_gap:      # others leaving the same lane by another turn, still side by side
 			var c := p[m] - g.nl
 			for x in range(g.sib0[c], g.sib0[c + 1]):
 				o = occ.get(g.sib[x] + g.nl)
@@ -561,8 +561,6 @@ func _drive(i: int, dt: float) -> void:
 							if d < foe_gap:
 								foe_gap = d
 								gv = v[j]
-		if foe_gap < 1e8:
-			break
 		if m > k and off > 0.0:
 			var vn := minf(g.lane_speed[p[m]] * (fast[i] if not ego else 1.0) * pace, g.comfort(p[m], 0.0) * grip)
 			vt = minf(vt, sqrt(vn * vn + 2.0 * 1.2 * mu * off))
