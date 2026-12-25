@@ -22,6 +22,7 @@ def measured(prof, name, oneway, slug, ways=None):
     return out
 def flag(slug, l, key):
     """True when the measured list says so for this street, for example edge_lines or concrete."""
+    if slug not in _M: measured([], None, 0, slug)
     m = _M.get(slug, {}).get(l.name); return isinstance(m, dict) and bool(m.get("oneway")) == bool(l.oneway) and bool(m.get(key))
 def _piece(m, ways, i): return next((q for q in m.get("pieces", ()) if ways and str(ways[i]).split("/")[0] in q["ways"]), None)
 def fixed_line(p, rev):

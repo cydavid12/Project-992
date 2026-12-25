@@ -23,12 +23,53 @@ Tool values, all against the same ranges from 113 drives: grain 0.78 -> 1.09 (re
 - Night (`road_night_before.jpg`, `road_night_after.jpg`, 1920 x 1080, reduced light quality): not solved. Grain 0.22 -> 0.26 (real 2.06), patches 0.26 -> 0.28 (real 1.82), large wear 0.60 -> 0.58 (real 2.07). The road between the lamps is nearly black (L 2, real 20 to 33), so its surface cannot show; the darker lane makes it a little darker still. Needs light first.
 - Still false: repairs are blobs with round corners (the wear map has half-metre pixels), no paver joints and no real lane direction in the shader, worn paint breaks in crosswise cuts, sandy strip at the kerb too even.
 
+## Miami route, second round (25 December 2026, evening)
+Everything beside photographs of the same spot; pictures by the software rasteriser, no car, plants or people in them (`streets_<spot>_before.jpg` / `_after.jpg` in `Handoff/renders/calibration/`). Seen by eye by the maker only.
+**Ocean Drive.** The photographs decide: in February 2015 (Mapillary) two-way traffic with parking on both sides and no cycle track; in November 2022 (Elbert Hampton, CC0), December 2023 (P. Hughes, CC BY 4.0) and on 28 January 2026 (Dough4872, CC BY-SA 4.0; all Wikimedia Commons) a green two-way cycle track on the park side: concrete gutter, white line, green 2.3 m with yellow centre dashes 2.7 m on and 1 m off, white line, rubber humps with white bands every 2.6 m, white line, one lane, parking on the hotel side. The aerials show the same from 4th to 14th Street. In January 2026 the green is nearly gone at 5th to 7th Street, thin at 11th and whole at 14th: ours fades the same way. Yellow kerbs: at the corners on both sides and before some hotels (2022, 2023), not along the park. In the 2026 night pictures the park kerb looks white between the corners; not built, one light source is too little evidence. At 5th and 7th Street orange cones stood in place of the humps in January 2026: taken as temporary. The divided southern end has another layout (narrow green lanes on both sides) and got its plain lanes back.
+**MacArthur Causeway.** Claim checked and confirmed for the main carriageway with aerials straightened along each lane every 55 m, both directions, and with the barrier of the laser scan as a second measure (the two agree within 0.4 m). Cause: where a turn lane is added, `hold()` kept the wrong edge and pushed the whole street left. The table lists every link that moved; everything else on the causeway was right within 0.5 m. Kerbs, shoulder and wall follow, the wall now also bends out beside turn lanes. The planted median has its real width again (4.1 to 6.2 m at six places, about 5 m in the aerials; before: -0.6 to 1.6 m, so the two carriageways touched) and a steel rail on both sides, as in the photographs of km 4.6 and 6.5. Not solved: on the high bridge (I-395, `lw11137691`) the real lanes drift to the right of the map line, from 0 m at its east end to about 2.6 m at its west end; one constant offset per map way cannot follow that.
+| link | from m to m | lanes before (u, + = right) | lanes now | move |
+|---|---|---|---|---|
+| `lw1001045752_1389_-486` | 0 to 64 | -7, -3.5, 0 | -3.3, 0.3, 3.9 | +3.80 |
+| `lw1001646096_-248_96` | 61 to 270 | -3.5, 0, 3.5 | -4.1, -0.5, 3.1 | -0.50 |
+| `lw1236164537_-4_-20` | 0 to 900 | -7, -3.5, 0 | -4.1, -0.5, 3.1 | +3.00 |
+| `lw1236164537_-4_-20` | 900 to 997 | -7, -3.5, 0 | -4.1, -0.5, 3.1 | +3.00 |
+| `lw1236164538_1003_-477` | 0 to 58 | -5.25, -1.75, 1.75 | -3.35, 0.3, 3.95 | +2.05 |
+| `lw1236164538_1003_-477` | 58 to 113 | -5.25, -1.75, 1.75, 5.25 | -3.35, 0.3, 3.95, 7.6 | +2.12 |
+| `lw1236164538_1003_-477` | 113 to 202 | -5.25, -1.75, 1.75 | -3.35, 0.3, 3.95 | +2.05 |
+| `lw1236164538_1003_-477` | 202 to 1232 | -5.25, -1.75, 1.75 | -3.35, 0.3, 3.95 | +2.05 |
+| `lw1236164538_1003_-477` | 1232 to 1314 | -5.25, -1.75, 1.75, 5.25 | -3.35, 0.3, 3.95, 7.6 | +2.12 |
+| `lw1236164539_1227_-538` | 0 to 27 | -5.25, -1.75, 1.75 | -3.7, -0.1, 3.5 | +1.65 |
+| `lw1236164539_1227_-538` | 27 to 69 | -5.25, -1.75, 1.75, 5.25 | -3.7, -0.1, 3.5, 7.1 | +1.70 |
+| `lw1236164539_1227_-538` | 69 to 77 | -5.25, -1.75, 1.75 | -3.5, 0, 3.5 | +1.75 |
+| `lw1236164544_-184_87` | 0 to 54 | -5.25, -1.75, 1.75 | -3.35, 0.3, 3.95 | +2.05 |
+| `lw1236164544_-184_87` | 54 to 123 | -5.25, -1.75, 1.75, 5.25 | -3.35, 0.3, 3.95, 7.6 | +2.12 |
+| `lw1236164544_-184_87` | 123 to 924 | -5.25, -1.75, 1.75 | -3.35, 0.3, 3.95 | +2.05 |
+| `lw1236164544_-184_87` | 924 to 1092 | -5.25, -1.75, 1.75, 5.25 | -3.35, 0.3, 3.95, 7.6 | +2.12 |
+| `lw1236164545_-1538_1104` | 0 to 132 | -7, -3.5, 0 | -3.5, 0, 3.5 | +3.50 |
+| `lw1236164545_-1538_1104` | 132 to 196 | -7, -3.5, 0 | -3.6, 0, 3.6 | +3.50 |
+| `lw1236164545_-1538_1104` | 196 to 238 | -7, -3.5, 0, 3.5 | -3.6, 0, 3.6, 7.2 | +3.55 |
+| `lw1236164545_-1538_1104` | 238 to 294 | -7, -3.5, 0 | -3.6, 0, 3.6 | +3.50 |
+| `lw1236164545_-1538_1104` | 294 to 314 | -7, -3.5, 0, 3.5 | -3.6, 0, 3.6, 7.2 | +3.55 |
+| `lw159482662_-1232_659` | 130 to 1080 | -7, -3.5, 0 | -3.95, -0.35, 3.25 | +3.15 |
+| `lw159482664_-1277_802` | 166 to 309 | -7, -3.5, 0 | -3.5, 0, 3.5 | +3.50 |
+| `lw159482665_1140_-530` | 0 to 88 | -5.25, -1.75, 1.75, 5.25 | -4.2, -0.6, 3, 6.6 | +1.20 |
+| `lw419667703_-1202_673` | 0 to 120 | -5.25, -1.75, 1.75, 5.25 | -3.35, 0.3, 3.95, 7.6 | +2.12 |
+| `lw419667703_-1202_673` | 120 to 149 | -5.25, -1.75, 1.75 | -3.35, 0.3, 3.95 | +2.05 |
+| `lw808620187_1162_-517` | 0 to 37 | -5.25, -1.75, 1.75, 5.25 | -7.1, -3.5, 0.1, 3.7 | -1.70 |
+| `lw808620187_1162_-517` | 37 to 85 | -5.25, -1.75, 1.75 | -3.5, 0.1, 3.7 | +1.85 |
+| `lw808620187_1162_-517` | 85 to 164 | -5.25, -1.75, 1.75, 5.25 | -3.5, 0.1, 3.7, 7.3 | +1.90 |
+
+**Night asphalt.** Under lamps the stones get more contrast and relief and the colour loses red and a little light (`night_grain`, `night_tint`): material only, nothing changes by day.
+**Downtown.** Biscayne Boulevard and Brickell Avenue have no kerb parking in any photograph (2015, 2019, 2026), but a yellow line along the median and a white one on the right: built so. Darker driven width, twice as many repairs, survey marks in red, orange, blue and white; Brickell Avenue is pale concrete with yellow median ends. North of NE 8th Street only one photograph was seen. The black block at km 11.8 was the back of the walk signal (`signal_ped_post`), the bare pole the avenue lamp (`lamp_led`): both finished (cast base with door, clamps, ribbed housing, lit hand and walking man, sign and button, number plate).
+**Cost.** See the table of the final report below; shadows of studs, humps, leaves and rails are gone, near furniture throws the shadow of its second detail level.
+(cost table is being measured)
+
 ## What still looks like a game, worst first
 1. The street is empty in these pictures. Parked cars: the director's `parked()` exists, but no script in the app calls it.
 2. Pavements have dirt, gum and some leaves now, but no stains at doors, cellar plates or broken slabs.
 3. 21 of 263 lane-count changes in Miami still move it, by at most 1.4 m, on a taper of up to 12 m (before: 121, up to 4.65 m). See `app_centre_line.jpg`.
 4. Night needs rt/light's `travel()` in main and called by the app; tested in a private copy only. The red signal burnt out to white there; its night strength was then cut to 560 nits and not rendered again.
-5. Pedestrian signals show no symbol.
+5. Concrete streets have no slab joints: the city meshes carry no length along the lane.
 6. Signs never vary in wear pattern, stickers or bent plates. Nine scanned objects are in (hydrants, bench, bicycle, cabinets, planter, cone, bag); lamps, signals, signs, bins, shelters and meters are modelled.
 7. Nocturne and Elysium presets have never been rendered. Iceland, Norway and Amalfi were rendered but compared with no photograph.
 
