@@ -319,6 +319,10 @@ func _clear(a: float, b: float, side: float, traffic: Array) -> bool:
 		for t: Dictionary in traffic: if Vector2(t.x - p.x, t.z - p.z).length() < 6.5: return false
 	return true
 
+## True if we already look along the way at that point: not before a corner that hides it.
+func in_view(s: float) -> bool:
+	var q := way(s); var v := Vector2(q[0].x - ctx.x, q[0].z - ctx.z); return v.dot(ctx.fwd) > v.length() * 0.975 and Vector2(q[1].x, q[1].z).normalized().dot(ctx.fwd) > 0.95
+
 func _open_crash(s: Dictionary) -> String:
 	var traffic: Array = ctx.traffic; var mirror := 1.0
 	if s.at == "road":                                             # it overtakes us first, then loses the car 130 m ahead or farther
@@ -333,7 +337,7 @@ func _open_crash(s: Dictionary) -> String:
 		var c := _car("wedge", 3); s.nodes.append(c); s.guest = {"n": c, "s": -34.0, "v": ctx.speed + 5.0}; s.wait = true; return ""
 	var at := ruler(clampf(float(s.e.distance), 88.0, 130.0) - 24.0, 88.0)
 	if at > 0.0: at += 32.0                                             # the ruler begins where the recording does
-	if at < 0.0: return "wait"
+	if at < 0.0 or not in_view(at): return "wait"
 	var side := oncoming(at + 10.0)
 	if side == 0.0 or absf(side) < 2.9 or not _clear(at - 45.0, at + 70.0, side, traffic): return "wait"
 	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 1.0, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
@@ -562,7 +566,7 @@ func crossing(a: float, b: float) -> Array:
 
 func _open_cross(s: Dictionary) -> String:
 	var q := crossing(45.0, 130.0)
-	if q.is_empty(): return "wait"
+	if q.is_empty() or Vector2(q[0].x - ctx.x, q[0].z - ctx.z).normalized().dot(ctx.fwd) < 0.97: return "wait"
 	s.p = q[0]; s.d = q[1] * float(s.e.side)
 	if s.has("a"): s.actor = _actor(s, q[0], yaw_of((q[1] as Vector3).cross(Vector3.UP)))
 	else: s.car = _car(s.car, int(s.e.seed)); s.nodes.append(s.car)
@@ -596,7 +600,7 @@ func _open_folk(s: Dictionary) -> String:
 	if s.get("road", false):                                       # takes the lane beside ours or the one coming towards us
 		var lane := oncoming(95.0)
 		if lane == 0.0: lane = beside(95.0)
-		if absf(lane) < 3.2 or not _clear(60.0, 180.0, lane, ctx.traffic): return "wait"
+		if absf(lane) < 3.2 or not in_view(110.0) or not _clear(60.0, 180.0, lane, ctx.traffic): return "wait"
 		s.side = lane + signf(lane) * 0.7; s.sign = signf(lane); s.e.distance = 140.0
 	if _crowd == null: _crowd = CastCrowd.new(); add_child(_crowd)
 	if _crowd.info.is_empty() or s.get("season", "") != ctx.season: _crowd.load_season(ctx.season)
@@ -706,7 +710,7 @@ func _run_meet(s: Dictionary, delta: float, _t: Array) -> bool:
 ## Cabs nose to tail in the lane beside ours or the one towards us; then the knot comes loose.
 func _open_queue(s: Dictionary) -> String:
 	var on := oncoming(80.0)
-	if on == 0.0 or not _clear(40.0, 130.0, on, ctx.traffic): return "wait"
+	if on == 0.0 or not in_view(80.0) or not _clear(40.0, 130.0, on, ctx.traffic): return "wait"
 	s.side = on; s.cars = []
 	for k in 7: var c := _car(["taxi_yellow", "taxi_suv"][k % 2], k); s.nodes.append(c); var q := way(52.0 + k * 6.4, on); s.cars.append({"n": c, "s": 52.0 + k * 6.4, "v": 0.0, "id": 500 + k})
 	return ""
