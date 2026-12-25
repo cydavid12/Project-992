@@ -2,7 +2,7 @@ extends Node
 ## Hooks for the visual quality lab (Runtime/lab/API.md), in group "lab". The same cfg gives the same world.
 var main: Node3D
 var _line := PackedFloat64Array()
-const SKY := {"clear": {"cloud": 0.15}, "overcast": {"cloud": 0.95}, "fog": {"cloud": 0.7, "fog": 0.6}, "rain": {"cloud": 0.95, "rain": 0.7, "wetness": 1.0, "fog": 0.1}, "snow": {"cloud": 0.95, "snowfall": 0.7, "snow": 0.6}}
+const SKY := {"clear": {"cloud": 0.15}, "overcast": {"cloud": 0.95}, "fog": {"cloud": 0.7, "fog": 0.6}, "drizzle": {"cloud": 0.85, "rain": 0.22, "wetness": 0.5, "fog": 0.05}, "storm": {"cloud": 1.0, "rain": 0.95, "wetness": 1.0, "fog": 0.2, "wind_x": 9.0, "wind_z": 4.0, "gust": 16.0}, "drying": {"cloud": 0.25, "rain": 0.0, "wetness": 0.45, "humidity": 0.8}, "mist": {"cloud": 0.45, "fog": 0.55, "humidity": 0.95, "wind_x": 0.8, "wind_z": 0.3}, "rain": {"cloud": 0.95, "rain": 0.7, "wetness": 1.0, "fog": 0.1}, "snow": {"cloud": 0.95, "snowfall": 0.7, "snow": 0.6}}
 
 func _init() -> void: add_to_group("lab"); process_mode = Node.PROCESS_MODE_ALWAYS
 

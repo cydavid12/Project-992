@@ -1,0 +1,161 @@
+#[vertex]
+#version 450
+// Everything that falls or is thrown up by falling water, drawn after the shutter blur (core/fall_effect.gd says why). No vertex buffers: an instance finds its
+// place from its number and the time. kind 0 streaks, 1 streaks far off (one stands for a bundle), 2 splashes, 3 spray and mist torn up by tyres, 4 low veil.
+layout(push_constant, std430) uniform K { int kind; int first; int count; int pad; } k;
+struct Lamp { vec4 at; vec4 col; vec4 dir; };          // at: xyz from the camera, cosine of the half cone (-2: all round).  col: candela as picture units.  dir: axis, w flatness (<0: narrow beam)
+struct Car { vec4 at; vec4 fwd; vec4 vel; vec4 size; };  // at: from the camera, w height.  fwd: w speed.  vel: w how much it throws up.  size: half width, rear axle, length, tail lamps (cd)
+layout(set = 0, binding = 0, std140) uniform U {
+	mat4 view; mat4 proj; mat4 back;
+	vec4 size;      // picture px, exposure s, frame seed
+	vec4 eye;       // camera in the world wrapped to 3072 m, w time
+	vec4 drift;     // metres blown so far, wrapped too (x, z), y height of the road under the camera's focus, w snow 0..1
+	vec4 wind;      // air m/s, w rain 0..1
+	vec4 cam_v;     // camera m/s, w wetness
+	vec4 ahead;     // unit vector the camera looks along, flattened; w gust 0..2
+	vec4 road;      // plane under the car: normal, w = d (from the camera)
+	vec4 amb;       // picture value of a white card in the open; w film amount
+	vec4 look;      // white balance, w film stops
+	vec4 veil;      // strength of ground mist per metre, its height m, how far it has wafted, metres per lump
+	vec4 light_n;   // lamps used, cars used, colour strength, -
+	Lamp lamp[16]; Car car[12];
+} u;
+layout(set = 0, binding = 1) uniform sampler2D depth_t;
+layout(location = 0) out vec2 uv;
+layout(location = 1) out vec4 tone;          // colour, opacity
+layout(location = 2) out vec4 more;          // seed, age 0..1, distance m, lens-shaped extra
+const vec2 CORNER[6] = vec2[](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
+
+uint pcg(uint v) { v = v * 747796405u + 2891336453u; v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u; return (v >> 22u) ^ v; }
+vec4 rnd(uint a, uint b) { uint h = pcg(a ^ pcg(b * 7919u + 17u)); vec4 r; r.x = float(h >> 8u); h = pcg(h); r.y = float(h >> 8u); h = pcg(h); r.z = float(h >> 8u); h = pcg(h); r.w = float(h >> 8u); return r / 16777216.0; }
+
+float table(float e, vec3 a, vec3 b) {
+	if (e < -2.0) return mix(a.x, a.y, clamp((e + 4.0) * 0.5, 0.0, 1.0));
+	if (e < 0.0) return mix(a.y, a.z, (e + 2.0) * 0.5);
+	if (e < 1.5) return mix(a.z, b.x, e / 1.5);
+	if (e < 3.0) return mix(b.x, b.y, (e - 1.5) / 1.5);
+	return mix(b.y, b.z, clamp((e - 3.0) * 0.5, 0.0, 1.0));
+}
+vec3 film(vec3 x) {      // what light/shaders/lens.glsl did to the picture this is drawn on
+	x *= u.look.rgb * exp2(u.look.w);
+	float Y = max(dot(x, vec3(0.2126, 0.7152, 0.0722)), 1e-7), hi = max(x.r, max(x.g, x.b)), lo = min(x.r, min(x.g, x.b)), s = clamp((hi - lo) / max(hi, 1e-7), 0.0, 1.0);
+	float e = log2(Y / 0.18), col = 1.0 + u.amb.w * table(e, vec3(-0.3, 0.2, 0.15), vec3(0.7, 1.3, 1.0)) * pow(1.0 - s, 0.55);
+	x = max(Y + (x - Y) * col, vec3(0.0)) * exp2(u.amb.w * table(e, vec3(0.0), vec3(0.1, 0.65, 0.6)));
+	Y = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = max(Y + (x - Y) * u.light_n.z, vec3(0.0)); hi = max(x.r, max(x.g, x.b));
+	return hi > 3.0 ? x * (3.0 + 9.0 * (1.0 - exp((3.0 - hi) / 9.0))) / hi : x;
+}
+// Light of the lamps on water in the air at p (from the camera). Drops throw light mostly onward: a lamp behind them makes them blaze, one behind the camera hardly shows them.
+vec3 lamps(vec3 p, float onward) {
+	vec3 sum = vec3(0.0); vec3 see = normalize(p);
+	for (int i = 0; i < int(u.light_n.x); i++) {
+		vec3 d = p - u.lamp[i].at.xyz; float r2 = max(dot(d, d), 0.04); vec3 L = d / sqrt(r2); float c = dot(L, u.lamp[i].dir.xyz), cone = u.lamp[i].at.w, shape = 1.0;
+		if (cone > -1.5) { if (c <= cone) continue; float rim = (1.0 - c) / max(1.0 - cone, 1e-4); shape = u.lamp[i].dir.w < 0.0 ? exp(-rim * 6.0) : 1.0 - pow(rim, u.lamp[i].dir.w); }
+		float f = max(dot(-L, see), 0.0); f *= f; f *= f;
+		sum += u.lamp[i].col.rgb * shape / r2 * mix(1.0, 0.45 + 3.2 * f, onward);
+	}
+	return sum / 3.14159;
+}
+float seen(vec2 st) { return texelFetch(depth_t, clamp(ivec2(st * u.size.xy), ivec2(0), ivec2(u.size.xy) - 1), 0).r; }
+vec3 solid(vec2 st) { vec4 w = u.back * vec4(st * 2.0 - 1.0, max(seen(st), 1e-7), 1.0); return w.xyz / w.w; }      // the surface behind a point of the picture, from the camera
+void hide() { gl_Position = vec4(2.0, 2.0, 0.5, 1.0); uv = vec2(0.0); tone = vec4(0.0); more = vec4(0.0); }
+void put(vec4 c) { gl_Position = vec4(c.xy / c.w, 0.5, 1.0); }
+
+void streak(uint id, bool far) {
+	vec4 a = rnd(id, 1u), b = rnd(id, 2u); vec3 box = far ? vec3(48.0, 16.0, 48.0) : vec3(12.0, 8.0, 12.0); float rain = u.wind.w, snow = u.drift.w;
+	float mm = mix(0.5, 1.1 + 2.6 * rain, b.x * b.x * b.x) + 0.35 * rain; float fall_ = mix(9.65 - 10.3 * exp(-0.6 * mm), 1.0 + 0.7 * b.y, snow);      // speed a drop of this size ends at (Atlas)
+	// Eddies: neighbours lean together, so the rain comes in swathes and not as a comb.
+	vec3 v = vec3(u.wind.x, -fall_, u.wind.z); vec3 from = vec3(u.drift.x, -mod(fall_ * u.eye.w, box.y), u.drift.y) + a.xyz * box;
+	vec3 off = vec3(u.ahead.x, 0.12, u.ahead.z) * box.x * (far ? 0.42 : 0.40); vec3 p = mod(from - vec3(u.eye.xyz) - off + box * 0.5, box) - box * 0.5 + off;
+	if (snow > 0.5) p += vec3(sin(u.eye.w * 1.7 + a.x * 40.0), 0.0, cos(u.eye.w * 1.3 + a.y * 40.0)) * 0.12;
+	vec2 eddy = vec2(sin(from.x * 0.7 + from.z * 0.31 + u.eye.w * 0.9), sin(from.z * 0.61 - from.x * 0.4 + u.eye.w * 0.7)) * (0.35 + 0.5 * u.ahead.w) * (b.w * 0.6 + 0.4);
+	v.xz += eddy; vec3 rel = v - u.cam_v.xyz; float shut = u.size.z * mix(1.0, 0.6, snow); vec3 q = p - rel * shut;
+	vec4 A = u.view * vec4(p, 1.0), B = u.view * vec4(q, 1.0); float near = 0.35; if (-A.z < near || -B.z < near) { hide(); return; }
+	float d = length(p); vec4 ca = u.proj * A, cb = u.proj * B; vec2 sa = ca.xy / ca.w * u.size.xy * 0.5, sb = cb.xy / cb.w * u.size.xy * 0.5, line = sb - sa; float len = max(length(line), 1e-3); vec2 along = line / len, across = vec2(-along.y, along.x);
+	float f = abs(u.proj[1][1]) * u.size.y * 0.5; float px = mix(mm, 5.0 + 6.0 * b.x, snow) * 0.001 * f / -A.z; float wide = max(px, 1.7);      // never thinner than the picture can hold: thinner lines break into dots, so they get fainter instead
+	float bundle = far ? 7.0 : 1.0; float cover_ = snow > 0.5 ? 0.85 : clamp(6.0 * mm * 0.001 / max(length(rel) * shut, 0.02), 0.03, 0.34); float alpha = cover_ * min(px / wide, 1.0) * bundle;
+	alpha *= far ? smoothstep(24.0, 15.0, d) * smoothstep(5.0, 9.0, d) : smoothstep(7.5, 4.5, d) * smoothstep(0.5, 1.4, d); alpha = min(alpha, far ? 0.16 : 0.9);
+	if (snow > 0.5) { along = vec2(1.0, 0.0); across = vec2(0.0, 1.0); sb = sa; len = 0.0; }
+	vec2 c = CORNER[gl_VertexIndex]; float half_ = wide * (snow > 0.5 ? 0.9 : 1.25); vec2 s = mix(sa, sb, c.x) + along * (c.x * 2.0 - 1.0) * half_ + across * (c.y * 2.0 - 1.0) * half_;
+	uv = vec2(snow > 0.5 ? c.x * 2.0 - 1.0 : (c.x - 0.5) * (len + 2.0 * half_), c.y * 2.0 - 1.0); more = vec4(snow, (len + 2.0 * half_) * 0.5, min(-A.z, -B.z), half_);
+	vec3 lit = u.amb.rgb * (0.85 + 0.5 * b.z) + lamps(mix(p, q, 0.5), 1.0) * 1.3; tone = vec4(film(lit), alpha); put(vec4(s / (u.size.xy * 0.5), 0.0, 1.0));
+}
+
+// A splash stands where a drop has just hit: on the road plane, or on a car, then moved onto whatever the depth picture really shows there.
+void splash(uint id) {
+	vec4 s = rnd(id, 3u); float life = 0.11 + 0.10 * s.w, t = u.eye.w / life + s.z * 97.0, n = floor(t), age = t - n; vec4 r = rnd(id, uint(int(n) & 65535) + 100u); vec3 p; float reach = 0.35; int cars = int(u.light_n.y);
+	if (int(id) < k.count / 5 && cars > 0) {
+		Car c = u.car[int(id) < k.count / 9 ? 0 : int(s.x * float(cars)) % cars]; vec3 f = c.fwd.xyz, side = normalize(cross(f, vec3(0, 1, 0)));
+		p = c.at.xyz + side * (r.x * 2.0 - 1.0) * c.size.x * 0.86 - f * (r.y - 0.5) * c.size.z * 0.94 + vec3(0.0, c.at.w * mix(0.62, 1.0, smoothstep(0.42, 0.18, abs(r.y - 0.52))), 0.0); reach = 0.55;
+	} else {
+		float B = 16.0; vec2 w = r.xy * B, off = u.ahead.xz * B * 0.40, q = mod(w - u.eye.xz - off + B * 0.5, B) - B * 0.5 + off; p = vec3(q.x, 0.0, q.y); p.y = -(dot(u.road.xz, p.xz) + u.road.w) / max(u.road.y, 0.3);
+	}
+	vec4 V = u.view * vec4(p, 1.0); if (-V.z < 0.6) { hide(); return; } vec4 c4 = u.proj * V; vec2 st = c4.xy / c4.w * 0.5 + 0.5; if (st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0) { hide(); return; }
+	vec3 h = solid(st); if (distance(h, p) > reach * (1.0 + 0.02 * length(p)) + 0.02 * length(p)) { hide(); return; }
+	vec2 e = 2.0 / u.size.xy; vec3 hx = solid(st + vec2(e.x, 0.0)) - h, hy = solid(st + vec2(0.0, e.y)) - h; vec3 nrm = cross(hx, hy); nrm *= sign(-dot(nrm, h)); if (nrm.y < 0.45 * length(nrm)) { hide(); return; }      // only on what lies level enough
+	p = h; float d = length(p), big = (0.016 + 0.030 * r.z * r.z) * (0.7 + 0.6 * u.wind.w), f = abs(u.proj[1][1]) * u.size.y * 0.5, hpx = big * f / d, show = max(hpx, 1.1);
+	vec2 c = CORNER[gl_VertexIndex]; V = u.view * vec4(p, 1.0); c4 = u.proj * V; vec2 at = c4.xy / c4.w; float up = sign(u.proj[1][1]); at += vec2((c.x * 2.0 - 1.0) * show * 1.25, up * (c.y * 2.6 - 0.25) * show) / (u.size.xy * 0.5);
+	uv = vec2(c.x * 2.0 - 1.0, c.y * 1.3 - 0.125); more = vec4(r.w, age, d - 0.03, hpx); vec3 lit = u.amb.rgb * 1.0 + lamps(p, 1.0) * 1.2;
+	tone = vec4(film(lit), 0.62 * min(hpx / show, 1.0) * smoothstep(17.0, 9.0, d) * smoothstep(0.02, 0.3, u.cam_v.w)); put(vec4(at, 0.0, 1.0));
+}
+
+// Water a tyre throws up: heavy drops fall back at once, the fine rest hangs in the slipstream, is lit by the tail lamps and drifts off with the wind.
+void spray(uint id) {
+	int cars = int(u.light_n.y); int per = k.count / max(cars, 1); int ci = min(int(id) / max(per, 1), cars - 1); Car c = u.car[ci]; vec4 s = rnd(id, 5u); float power = c.vel.w; if (power < 0.02 || cars == 0) { hide(); return; }
+	float speed = c.fwd.w, life = mix(0.35, 1.25, s.w), t = u.eye.w / life + s.z * 61.0, n = floor(t), age = t - n, a = age * life; vec4 r = rnd(id, uint(int(n) & 65535) + 300u);
+	bool fine = s.w > 0.38; vec3 f = c.fwd.xyz, side = normalize(cross(f, vec3(0, 1, 0))); float lr = s.x < 0.5 ? -1.0 : 1.0; bool front = s.y < 0.25;
+	vec3 at = c.at.xyz - f * (front ? -c.size.y * 0.95 : c.size.y + 0.30) + side * lr * (c.size.x - 0.14 + (r.x - 0.5) * 0.24) + vec3(0.0, 0.05 + 0.10 * r.y, 0.0); at -= c.vel.xyz * a;      // where the wheel was when it threw this
+	float keep = (1.0 - exp(-2.6 * a)) / 2.6; at += c.vel.xyz * (0.22 + 0.32 * r.z) * keep; float lift = (front ? 0.5 : 1.0) * min(speed, 30.0) * (fine ? 0.055 + 0.065 * r.w : 0.09 + 0.08 * r.w); at.y += lift * keep - (fine ? 0.25 : 3.2) * a * a; at += side * lr * (r.y - 0.25) * 1.1 * keep * (front ? 1.8 : 1.0);
+	at += vec3(u.wind.x, 0.0, u.wind.z) * a * a / (a + 0.7) * 0.7 + vec3(sin(a * 5.0 + r.x * 6.3), 0.4 * sin(a * 6.0 + r.w * 6.3), cos(a * 4.3 + r.y * 6.3)) * 0.10 * a;
+	float d = length(at); vec4 V = u.view * vec4(at, 1.0); if (-V.z < 0.8) { hide(); return; }
+	float rad = fine ? 0.14 + (0.42 + 0.25 * r.z) * sqrt(age) * min(speed / 14.0, 1.3) : 0.07 + 0.16 * age; vec2 q = CORNER[gl_VertexIndex] * 2.0 - 1.0;
+	// The puff is stretched along its way over the picture: streaky close to the tyre, round once it hangs.
+	vec3 pull = mat3(u.view) * (c.vel.xyz * (1.0 - age) - u.cam_v.xyz * 0.0); vec2 ax = normalize(pull.xy + vec2(1e-3, 0.0)); float longer = 1.0 + (1.0 - age) * 0.7; vec2 o = (ax * q.x * longer + vec2(-ax.y, ax.x) * q.y) * rad; V.xy += o;
+	put(u.proj * V); uv = q; more = vec4(s.z * 37.0 + float(int(n) & 255), age, -V.z, fine ? 1.0 : 0.0);
+	float alpha = power * smoothstep(0.0, 0.10, age) * (1.0 - age) * (1.0 - age * 0.4) * (fine ? 0.20 : 0.30) * smoothstep(1.2, 3.2, d) * smoothstep(75.0, 40.0, d) * (front ? 0.7 : 1.0);
+	vec3 lit = u.amb.rgb * mix(0.55, 0.85, smoothstep(0.1, 1.0, at.y - c.at.y)) + lamps(at, 0.8) * 0.8; vec3 back_ = at - (c.at.xyz - f * c.size.z * 0.5 + vec3(0.0, 0.75, 0.0)); float behind = dot(back_, -f);
+	float wide_ = max(abs(dot(back_, side)) - c.size.x * 0.8, 0.0), r2 = behind * behind + wide_ * wide_ + back_.y * back_.y + 0.10; if (behind > -0.05) lit += vec3(1.0, 0.035, 0.015) * c.size.w / r2 * (0.4 + 0.6 * clamp(behind / sqrt(r2), 0.0, 1.0)) / 3.14159;
+	tone = vec4(film(lit), alpha);
+}
+void main() {
+	uint id = uint(gl_InstanceIndex + k.first);
+	if (k.kind < 2) streak(id + (k.kind == 1 ? 50000u : 0u), k.kind == 1); else if (k.kind == 2) splash(id); else if (k.kind == 3) spray(id);
+	else { vec2 c = vec2(gl_VertexIndex == 1 ? 3.0 : -1.0, gl_VertexIndex == 2 ? 3.0 : -1.0); gl_Position = vec4(gl_VertexIndex > 2 ? vec2(2.0) : c, 0.5, 1.0); uv = c * 0.5 + 0.5; more = vec4(0.0);
+		vec3 lit = u.amb.rgb * 0.9; tone = vec4(lit, 1.0); }
+}
+
+#[fragment]
+#version 450
+layout(push_constant, std430) uniform K { int kind; int first; int count; int pad; } k;
+struct Lamp { vec4 at; vec4 col; vec4 dir; };
+struct Car { vec4 at; vec4 fwd; vec4 vel; vec4 size; };
+layout(set = 0, binding = 0, std140) uniform U {
+	mat4 view; mat4 proj; mat4 back; vec4 size; vec4 eye; vec4 drift; vec4 wind; vec4 cam_v; vec4 ahead; vec4 road; vec4 amb; vec4 look; vec4 veil; vec4 light_n; Lamp lamp[16]; Car car[12];
+} u;
+layout(set = 0, binding = 1) uniform sampler2D depth_t;
+layout(location = 0) in vec2 uv;
+layout(location = 1) in vec4 tone;
+layout(location = 2) in vec4 more;
+layout(location = 0) out vec4 frag;
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+	frag = vec4(0.0); float z = max(texelFetch(depth_t, ivec2(gl_FragCoord.xy), 0).r, 1e-7); vec4 w = u.back * vec4(gl_FragCoord.xy / u.size.xy * 2.0 - 1.0, z, 1.0); vec3 rel = w.xyz / w.w;
+	if (k.kind == 4) {      // a layer of mist between the road and veil.y above it, thicker in lumps that waft along; the ray is cut to the layer and read at three places
+		float len = length(rel); vec3 V = rel / len; float h0 = u.road.w, hv = dot(u.road.xyz, V), top = u.veil.y; float t0 = 0.0, t1 = min(len, 160.0);
+		if (h0 > top) { if (hv >= -1e-4) return; t0 = (top - h0) / hv; } else if (hv > 1e-4) t1 = min(t1, (top - h0) / hv); if (t1 <= t0) return;
+		float sum = 0.0; for (int i = 0; i < 3; i++) { float t = mix(t0, t1, (float(i) + 0.5) / 3.0); vec3 p = V * t; float h = clamp((h0 + dot(u.road.xyz, p)) / top, 0.0, 1.0); vec2 q = (p.xz + u.eye.xz - u.drift.xy * 0.6) / u.veil.w;
+			float n = noise(q + vec2(h * 0.8 - u.veil.z, 0.0)) * 0.65 + noise(q * 2.7 + vec2(0.0, h * 2.0 - u.veil.z * 2.0)) * 0.35; sum += (1.0 - h) * (1.0 - h) * smoothstep(0.30, 0.80, n); }
+		float a = 1.0 - exp(-sum / 3.0 * (t1 - t0) * u.veil.x); a = min(a, 0.75) * smoothstep(1.0, 6.0, t1); frag = vec4(tone.rgb * a, a * 0.5); return;
+	}
+	float gap = -(mat3(u.view) * rel).z - more.z; if (gap < 0.0) discard;
+	float a;
+	if (k.kind < 2) { if (more.x > 0.5) a = smoothstep(1.0, 0.35, length(uv)); else { float across = 1.0 - uv.y * uv.y, end = clamp((more.y - abs(uv.x)) / max(more.y * 0.35, 2.0), 0.0, 1.0); a = across * end * end * (3.0 - 2.0 * end); } }
+	else if (k.kind == 2) {      // a small crown: a ring of drops thrown up and out, over a thin foot of water
+		float t = more.y, s = more.x; if (more.w < 2.2) a = smoothstep(1.0, 0.2, length(vec2(uv.x, (uv.y - 0.25) * 1.6))) * (1.0 - t) * 0.8; else {
+			a = 0.0; float soft = 0.9 / more.w; for (int i = 0; i < 7; i++) { float q = float(i) * 0.898 + s * 6.28, sp = 0.65 + 0.35 * fract(s * 91.0 + float(i) * 0.618); vec2 c = vec2(cos(q) * (0.16 + 0.80 * t * sp), max((3.4 * t - 3.3 * t * t) * sp * 0.9 + sin(q) * 0.05, 0.0)); vec2 e = uv - c; float r = 0.10 * (1.1 - 0.7 * t) + soft * 0.4; a += smoothstep(r + soft, r - soft * 0.5, length(e * vec2(1.0, 0.72))) * 0.85; }
+			a += smoothstep(0.24 + 0.5 * t, 0.0, abs(uv.x)) * smoothstep(0.26, 0.0, abs(uv.y - 0.03)) * (1.0 - t); a = min(a, 1.0) * (1.0 - t * t); }
+	} else {
+		float r = length(uv); if (r > 1.0) discard; float n = noise(uv * vec2(1.6, 2.6) + more.x) * 0.6 + noise(uv * vec2(4.0, 8.0) + more.x * 1.7 + vec2(0.0, more.y * 3.0)) * 0.4; a = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1);
+		if (more.w < 0.5) a *= smoothstep(0.45, 0.75, noise(uv * vec2(9.0, 16.0) + more.x)) * 1.6; a *= smoothstep(0.0, 0.35, gap); }
+	a = clamp(a * tone.a, 0.0, 1.0); frag = vec4(tone.rgb * a, a);
+}

@@ -27,6 +27,7 @@ var _spare := {}
 var signals := StreetSignals.new()
 var _label: Label
 var fall := Fall.new()
+var wipers := Wipers.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
 var resumes := 0
 var off_map := 0
@@ -58,11 +59,12 @@ func _ready() -> void:
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
-	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	for n: Node in [rig, tiles, cam, fall, wipers]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
+	fall.on = not opt.has("no-fall")
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
 	if ResourceLoader.exists("res://venue/venue.gd") and not opt.has("no-venue"): venue = load("res://venue/venue.gd").new(); venue.main = self
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -271,6 +273,7 @@ func _frame(delta: float, eager: bool) -> void:
 	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
+	wipers.follow(self, cam, w, delta)
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)

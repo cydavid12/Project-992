@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _rain()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -210,3 +210,18 @@ func _stream_disk() -> void:
 	var t := _drive(w, 1500, "disk"); ok(t.added > 30, "disk tiles entered (%d)" % t.added)
 	while not t.jobs.is_empty(): t._collect(8); OS.delay_msec(1)
 	t.free()
+
+## Rain: gusts stay within their mean and peak, umbrellas do not all open at once, wipers rest between strokes, the shader compiles, and a windscreen is found on a car but not on a box.
+func _rain() -> void:
+	var lo := 9.0; var hi := 0.0; var step_ := 0.0; var last := Fall.gust_at(0.0, 1.8)
+	for i in 6000: var g := Fall.gust_at(i * 0.1, 1.8); lo = minf(lo, g); hi = maxf(hi, g); step_ = maxf(step_, absf(g - last)); last = g
+	ok(lo >= 0.33 and hi <= 1.81 and hi > 1.5 and step_ < 0.05, "gusts swell softly between lull and peak %s" % [[lo, hi, step_]])
+	var up := func(share: float) -> int: return range(1000).filter(func(k: int) -> bool: return Fall.umbrella_up(share, k)).size()
+	ok(up.call(0.0) == 0 and up.call(1.0) == 1000 and up.call(0.5) > 400 and up.call(0.5) < 600 and range(1000).all(func(k: int) -> bool: return not Fall.umbrella_up(0.3, k) or Fall.umbrella_up(0.6, k)), "umbrellas open one after another")
+	var rest := 0; for i in 600: rest += int(Wipers.swing(i * 0.01, 0.1) < 0.001)
+	ok(rest > 300 and Wipers.swing(0.675, 0.3) > 0.9 and Wipers.swing(0.4, 1.0) > 0.99, "wipers rest in drizzle and hurry in a cloudburst")
+	var code: RDShaderFile = load("res://shaders/fall.glsl"); var spv := code.get_spirv(); ok(spv.compile_error_vertex + spv.compile_error_fragment == "" and spv.bytecode_vertex.size() > 1000, "rain shader compiles " + spv.compile_error_vertex + spv.compile_error_fragment)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var m := StandardMaterial3D.new(); m.resource_name = "glass"; st.set_material(m)
+	for v: Vector3 in [Vector3(-0.7, 0.95, -1.2), Vector3(0.6, 1.40, -0.5), Vector3(0.7, 0.95, -1.2), Vector3(-0.7, 0.95, -1.2), Vector3(-0.6, 1.40, -0.5), Vector3(0.6, 1.40, -0.5), Vector3(0.0, 0.95, -1.2), Vector3(0.0, 1.40, -0.5), Vector3(0.1, 0.95, -1.2)]: st.add_vertex(v)
+	st.index(); var s := Wipers.find(st.commit()); ok(not s.is_empty() and absf(s.half - 0.7) < 0.01 and s.up.y > 0.4 and s.up.z > 0.4 and s.out.y > 0.4 and s.out.z < -0.3, "windscreen found: %s" % s)
+	var box := BoxMesh.new(); box.material = m; box.size = Vector3(1.0, 0.4, 1.0); ok(Wipers.find(box).is_empty(), "no windscreen on a low box")
