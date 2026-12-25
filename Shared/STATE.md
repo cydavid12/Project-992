@@ -283,3 +283,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 2026-12-25 00:15 UTC
 - loc/norway2 merged and ACCEPTED (hero 401 s, 4.61 GB; seam 0.54/255): village on stilts, harbour reflections and granite mouth excellent. Third pass later: aurora has hard vertical edges, orange specks under the car near the exhaust, orcas barely visible, distant mouth pops at departure frame 0.
 - Local worker on the second round of shared faults (tunnel lamps per lap, outside light table, CarWeather crust, wet_road paint_line, coat patches, crumple, aurora edges, cedar needles).
+- 00:25 UTC: loc/tokyo merged (all three clips, joins 0.05/255, 5.84 GB, hero 442 s). 8 of 10 places can be rendered. Next pass on loc/tokyo2 (stores, screens, events).
