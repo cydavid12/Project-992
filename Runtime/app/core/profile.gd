@@ -103,7 +103,9 @@ func _open(s: Dictionary, move: bool) -> void:
 	main._set_clock(DATE + s.time)
 	var cast := main.get_node_or_null("Cast")
 	if cast: cast.set("_world", "")            # the same people and parked cars again, all at once
-	if move: main.resume_after_gap()
+	if move:
+		await get_tree().process_frame            # never from inside the drawing of a frame: textures loaded by other threads would wait for its end, and this for them
+		main.resume_after_gap()
 	var frames := int(main.opt.num("warm", 40)); _drive = 1.0 / 30.0
 	for i in frames: await RenderingServer.frame_post_draw
 	_drive = 0.0; main.rig.cut(); _warming = true       # bounce light of this hour, drawn anew
