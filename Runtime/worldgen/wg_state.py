@@ -17,7 +17,8 @@ def load(slug, fresh=False):
         h.update(open(os.path.join(C.HERE, f), "rb").read())
     if os.path.exists(C.place_file(slug, "style.py")):
         h.update(open(C.place_file(slug, "style.py"), "rb").read())
-    h.update(str(os.path.getsize(os.path.join(geo.CACHE, C.district(slug)["geo_slug"], "place.json"))).encode())
+    for n in ("place.json", "place.npz"):
+        h.update(str(os.path.getsize(os.path.join(geo.CACHE, C.district(slug)["geo_slug"], n))).encode())
     p = C.out(slug, "state.pkl")
     if not fresh and os.path.exists(p):
         k, g, c = pickle.load(open(p, "rb"))

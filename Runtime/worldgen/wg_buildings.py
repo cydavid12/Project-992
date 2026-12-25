@@ -175,7 +175,7 @@ class City:
                         bad = True
                         break
                     if i > .05:                                  # the taller house was placed first and keeps its ground
-                        q = max(polys(p.difference(o.poly.buffer(.02, join_style=2))), key=lambda q: q.area, default=None)
+                        q = max(polys(p.difference(o.poly.buffer(.14, join_style=2))), key=lambda q: q.area, default=None)
                         p = clean(list(q.exterior.coords)) if q is not None else None
                         if p is None:
                             bad = True

@@ -116,6 +116,7 @@ class Ground:
         self.slab = unary_union([l.poly.buffer(14) for l in self.links if not l.bridge and (l.name in D.get("concrete_streets", []) or (l.kind.endswith("_link") and l.name is None and not l.urban and any(l.poly.distance(o.poly) < 1 for o in self.links if o.name in D.get("concrete_streets", []))))] or [EMPTY]).difference(self.urban)
         self._heights()
         self._layers()
+        self.joints = self.bridge_joints()
         for l in self.links:
             l.z = self.link_z(l)
 
@@ -152,6 +153,24 @@ class Ground:
         k = int(G / st)
         self.H = Height(x0, y0, ndimage.gaussian_filter(h, .8)[::k, ::k].astype(np.float64))
 
+    def bridge_joints(self):
+        """Heights where bridge pieces meet each other in the air: an even slope between the points where the bridge touches the ground."""
+        key = lambda p: (round(float(p[0]), 1), round(float(p[1]), 1))
+        ground = {key(l.p[i]) for l in self.links if not l.bridge and l.kind != "service" for i in (0, -1)}
+        near, use = {}, {}
+        for l in self.bridges:
+            a, b = key(l.p[0]), key(l.p[-1])
+            near.setdefault(a, []).append((b, l.length))
+            near.setdefault(b, []).append((a, l.length))
+            use[a], use[b] = l.p[0], l.p[-1]
+        z = {k: float(self.H(p)) for k, p in use.items()}
+        air = [k for k in near if k not in ground and len(near[k]) > 1]
+        for _ in range(400):
+            for k in air:
+                w = [1 / max(d, 1.0) for _, d in near[k]]
+                z[k] = sum(z[o] * v for (o, _), v in zip(near[k], w)) / sum(w)
+        return z
+
     def link_z(self, l):
         z = self.H(l.p)
         if not l.bridge:
@@ -170,7 +189,8 @@ class Ground:
                 w = 7
                 return np.convolve(np.pad(q, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid") if len(q) > 20 else q
         t = l.s / l.length
-        return z[0] * (1 - t) + z[-1] * t + min(3.2, l.length * .018) * np.sin(np.pi * t) ** 2
+        a, b = (self.joints.get((round(float(p[0]), 1), round(float(p[1]), 1)), h) for p, h in ((l.p[0], z[0]), (l.p[-1], z[-1])))
+        return a * (1 - t) + b * t + min(3.2, l.length * .018) * np.sin(np.pi * t) ** 2
 
     # ------------------------------------------------------------ land use
     def _layers(self):
