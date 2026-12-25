@@ -177,7 +177,11 @@ def deco_hotel(S, P):
     for j in range(max(1, round(W / 9.0))):      # the hotel's own palms at the edge of its cafe (scanned trees)
         x = W * (j + 0.5) / max(1, round(W / 9.0)) + r.uniform(-1.5, 1.5)
         if abs(x - cx) < sw / 2 + 0.8: x = cx + (sw / 2 + 1.2) * (1 if x > cx else -1)
-        S.obj("palm_coconut_tall" if r.random() < 0.65 else "palm_date", plan.P(min(max(x, 0.8), W - 0.8), 0.0, dep + 3.25 + r.uniform(-0.1, 0.5)), r.uniform(0, 6.28), r.uniform(0.6, 0.95))
+        kind = "palm_coconut_tall" if r.random() < 0.65 else "palm_date"; pp = plan.P(min(max(x, 0.8), W - 0.8), 0.0, dep + 3.25 + r.uniform(-0.1, 0.5)); sc = r.uniform(0.6, 0.95)
+        S.obj(kind, pp, r.uniform(0, 6.28), sc)
+        if kind == "palm_date" and r.random() < 0.8:      # string lights wound round the straight trunk, as on the real street at night
+            m.lod = (0, 1); rr = 0.27 * sc + 0.05; ph = r.uniform(0, 6.28)
+            for q in range(70): t = q / 70.0; m.box("lamp", pp + (math.cos(t * 44 + ph) * rr, 0.25 + t * 3.6 * sc, math.sin(t * 44 + ph) * rr), (0.03, 0.03, 0.03), lin("#fff1d0"), uv2=(0.35, 0))
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
