@@ -16,7 +16,8 @@
    1100
   ],
   "feather": 48,
-  "note": "hooded figure on the corner of the granite block, seen in distant lightning"
+  "note": "hooded figure on the corner of the granite block, seen in distant lightning. Not verified after the last edits: switched off.",
+  "enabled": false
  },
  {
   "id": "tower-strikes",
@@ -34,7 +35,8 @@
    1000
   ],
   "feather": 48,
-  "note": "the clock over the bend strikes four; light swells in the belfry"
+  "note": "the clock over the bend strikes four; light swells in the belfry. Not verified after the last edits: switched off.",
+  "enabled": false
  },
  {
   "id": "moon-bats",
@@ -53,7 +55,8 @@
    820
   ],
   "feather": 48,
-  "note": "the cloud thins, bats cross the moon"
+  "note": "the cloud thins, bats cross the moon. Not verified after the last edits: switched off.",
+  "enabled": false
  },
  {
   "id": "black-car",
@@ -71,7 +74,8 @@
    900
   ],
   "feather": 48,
-  "note": "unmarked black armoured car passes the other way"
+  "note": "unmarked black armoured car passes the other way. Not verified after the last edits: switched off.",
+  "enabled": false
  },
  {
   "id": "searchlight",
@@ -89,6 +93,7 @@
    1000
   ],
   "feather": 48,
-  "note": "lone searchlight on the low cloud"
+  "note": "lone searchlight on the low cloud. Not verified after the last edits: switched off.",
+  "enabled": false
  }
 ]
