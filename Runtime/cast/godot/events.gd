@@ -106,7 +106,7 @@ func _where_on_path() -> void:
 	at_m = hit * 5.0 if best < 2500.0 else -3.0
 
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
-const NEEDS := {"junction_bump": "lane", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "road", "ticker_parade": "lane", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+const NEEDS := {"junction_bump": "lane", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "spin", "ticker_parade": "lane", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
 	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
@@ -114,11 +114,11 @@ var _found := {}
 
 ## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
 func scan(slug: String) -> Dictionary:
-	var out := {"lane": [], "road": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
+	var out := {"lane": [], "road": [], "spin": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
 	for m in range(0, n, 4):
 		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
-		_ahead = _even(_ahead); var ok := {}; var at := straight(95.0, 62.0); ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = straight(220.0, 78.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
+		_ahead = _even(_ahead); var ok := {}; var at := ruler(71.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
 		for k: String in ok:
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
@@ -183,6 +183,16 @@ func straight(from: float, length: float, limit := 0.05) -> float:
 	for s in range(int(from), 336 - int(length), 8):
 		var a: Vector3 = way(s)[1]; var m: Vector3 = way(s + length * 0.5)[1]; var b: Vector3 = way(s + length)[1]
 		if absf(a.x * b.z - a.z * b.x) < limit and absf(a.x * m.z - a.z * m.x) < limit and a.dot(b) > 0.9: return float(s)
+	return -1.0
+
+## A stretch as a ruler: every point within `off` metres of the line, sideways and in height. Recorded crashes are straight; on a bend they would cross our lane.
+func ruler(from: float, length: float, off := 0.6) -> float:
+	for s in range(int(from), 336 - int(length), 5):
+		var a: Vector3 = way(s)[0]; var b: Vector3 = way(s + length)[0]; var d := b - a
+		if Vector2(d.x, d.z).length() < length - 1.5: continue
+		var good := true
+		for u in range(5, int(length), 5): if (way(s + u)[0] as Vector3).distance_to(a + d * (u / length)) > off: good = false; break
+		if good: return float(s)
 	return -1.0
 
 ## Sideways distance (left is negative) of the lane coming towards us at s metres ahead, 0 if there is none.
@@ -313,18 +323,21 @@ func _open_crash(s: Dictionary) -> String:
 	var traffic: Array = ctx.traffic; var mirror := 1.0
 	if s.at == "road":                                             # it overtakes us first, then loses the car 130 m ahead or farther
 		if ctx.speed < 5.0: return "wait"
-		var at := straight(220.0, 78.0, 0.08)
+		var at := ruler(222.0, 96.0)
 		if at < 0.0: return "wait"
 		var side := beside(at + 40.0)
 		if side == 0.0: return "no second lane"
-		mirror = signf(side); var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side; s.mirror = mirror
+		mirror = signf(side); var rest: Vector3 = way(at + 55.0)[0] + (way(at + 55.0)[1] as Vector3) * 31.0 + Vector3(-(way(at + 55.0)[1] as Vector3).z, 0, (way(at + 55.0)[1] as Vector3).x) * 4.1 * mirror
+		for u in range(int(at) + 20, 336, 5): if (way(u)[0] as Vector3).distance_to(rest) < 3.9: return "our own way goes through there"
+		var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side; s.mirror = mirror; s.actor.rotation.x = asin(clampf((q[1] as Vector3).y, -0.12, 0.12))
 		var c := _car("wedge", 3); s.nodes.append(c); s.guest = {"n": c, "s": -34.0, "v": ctx.speed + 5.0}; s.wait = true; return ""
-	var at := straight(clampf(float(s.e.distance), 88.0, 130.0), 62.0)
+	var at := ruler(clampf(float(s.e.distance), 88.0, 130.0) - 24.0, 88.0)
+	if at > 0.0: at += 32.0                                             # the ruler begins where the recording does
 	if at < 0.0: return "wait"
 	var side := oncoming(at + 10.0)
 	if side == 0.0 or absf(side) < 2.9 or not _clear(at - 45.0, at + 70.0, side, traffic): return "wait"
 	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 1.0, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
-	var q := way(at + 8.0, side); var d: Vector3 = -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d))
+	var q := way(at + 8.0, side); var d: Vector3 = -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); s.actor.rotation.x = asin(clampf(d.y, -0.12, 0.12))
 	if parked: parked.keep_out(q[0], 48.0, q[1], side)
 	return ""
 
@@ -352,6 +365,8 @@ func _run_crash(s: Dictionary, delta: float, traffic: Array) -> bool:
 		if s.has("smoke") and k == 0: s.smoke.position = w; s.smoke.emitting = v > 2.0
 		guests.append({"id": "wreck%d" % k, "x": h.x, "y": s.p.y, "z": h.z, "yaw": yaw, "speed": 0.0 if v < 0.5 else v, "length": 8.0 if s.a.begins_with("spill") else 5.0, "width": 2.3, "hazard": s.t > 1.0, "ahead_m": along(h)}); k += 1
 	# taken away once behind us, or after 40 s as soon as nobody can see it
+	s.stuck = (float(s.get("stuck", 0.0)) + delta) if ctx.speed < 0.4 and guests.any(func(g: Dictionary) -> bool: return g.hazard and g.ahead_m > 0.0 and g.ahead_m < 22.0) else 0.0
+	if s.stuck > 60.0: return false                                  # we stand behind it: a minute is enough
 	var f := along(s.p); return f > -60.0 and not (s.t > 40.0 and (f < -20.0 or f > 260.0)) and s.t < 240.0
 
 var _body_cache := {}
