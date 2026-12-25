@@ -4,7 +4,7 @@ Real-time plants with 3 mesh levels and impostors, wind in the vertex shader, gr
 
 ## Build once (about 25 min, 1.5 GB in cache/nature)
 ```
-python3 Runtime/nature/fetch.py            # 90 CC0 sources (ambientCG, Poly Haven)      needs numpy opencv-python-headless scipy shapely
+python3 Runtime/nature/fetch.py            # 90 CC0 sources (ambientCG, Poly Haven)      needs numpy opencv-python-headless scipy shapely trimesh networkx fast_simplification
 python3 Runtime/nature/twigs.py            # shoots from scanned leaves
 Runtime/nature/build.sh                    # meshes, species.json, import (first run: textures.py twigs bark ground small, then build.sh)
 python3 Runtime/nature/textures.py         # textures with their own mip chains

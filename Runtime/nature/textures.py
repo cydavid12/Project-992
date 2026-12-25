@@ -54,7 +54,7 @@ def imp(f):       # impostor atlas: object-space normal + occlusion are linear v
         return acc / np.maximum(ww, 1e-5)[..., None]
     c = fill(un(a, True)); nn = fill(un(n, True)); oo = fill(un(o, True))[..., :1]; write("imp_" + f + "_a", np.dstack([srgb(np.clip(c, 0, 1)), m]), True, .5); return write("imp_" + f + "_n", np.dstack([nn, oo]), False)
 if __name__ == "__main__":
-    want = sys.argv[1:] or ["twigs", "bark", "ground", "small"]; jobs = []
+    want = sys.argv[1:] or ["twigs", "bark", "ground", "small"]; jobs = []; os.makedirs(OUT, exist_ok=True)
     if "twigs" in want: jobs += [(twig, n) for n in json.load(open(f"{C}/twigs/twigs.json"))]
     if "bark" in want: jobs += [(bark, k) for k in BARK]
     if "ground" in want: jobs += [(ground, k) for k in GROUND]; json.dump({k: dict(i=n, tile=v[3]) for n, (k, v) in enumerate(GROUND.items())}, open(f"{OUT}/ground.json", "w"))
