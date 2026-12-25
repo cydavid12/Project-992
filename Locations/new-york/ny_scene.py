@@ -142,6 +142,7 @@ class City:
         W.set_env(hour=20.4, wet=.65, grime=.6, gain=1.1, pixel=2 * math.tan(self.cam.data.angle / 2) / 2560)
         wrap_materials()
         self.lights(); self.copies()
+        self.living(track_dir)
         self.events = []
         if events:
             import ny_events; self.events = [ny_events.EVENTS[e](self) for e in events]
@@ -219,6 +220,17 @@ class City:
                         r.objects.link(m)
             o.light_linking.receiver_collection = r
 
+    def living(self, track_dir):
+        """Litter that the car's wake lifts, house flags, and the camera look that all ten places share."""
+        import ambient, camera_look
+        from vegetation_wind import Wind
+        loop = os.path.join(track_dir, "loop.npz"); r = np.random.default_rng(7); c = bpy.data.collections.new("NY_Ambient"); self.sc.collection.children.link(c)
+        self.ambient = A = ambient.Ambient(c, wind=Wind(speed=2.2, heading=.5, loop=60), track=loop, eye=loop, gain=1., copies=(-LAP,), t0=self.t0)
+        A.add("flags", at=[(8.5, 281.4, .15), (-18.1, 300.2, .15), (-18.1, 387.4, .15)], height=7.6, size=(1.9, 1.2))
+        ys = np.r_[r.uniform(268., 345., 26), r.uniform(376., 560., 44)]; ys = ys[[all(abs(y - j) > 9. for j in (plan.J0, plan.J1, plan.J2)) for y in ys]]
+        A.add("leaves", at=[(float(r.choice((r.uniform(1.5, 3.7), r.uniform(-4.9, -4.5)))), float(y), -.015) for y in ys], kinds=("paper", "cup", "leaf"), tint="autumn", lift=.8)
+        self.look = camera_look.CameraLook(self.sc, self.cam, os.path.join(track_dir, self.clip + ".npz"), t0=int(self.t0 * FPS), bloom=0.)   # bloom stays with the haze chain
+
     # ------------------------------------------------------------------------------------------------ one frame
     def frame(self, f):
         sc, bf = self.sc, f + 1; t = self.t0 + f / FPS
@@ -274,6 +286,7 @@ class City:
                 if not -9. < yq - cy < 95.:
                     q["o"].hide_render = True
         life.fly(self.heli, bf, t % 60., cy, v)
+        self.ambient.set(f); self.look.set(f)
         for e in self.events:
             e(f, cy)
         sc.frame_set(bf); bpy.context.view_layer.update()

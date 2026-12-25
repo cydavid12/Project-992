@@ -8,7 +8,7 @@ import ny_kit as nk
 from ny_kit import Matrix, Vector
 
 FPS, N, LAP = plan.FPS, plan.FRAMES, plan.LAP
-SPAN = {"acrobat": (900, 1290), "caped_partner": (1010, 1290), "signal_light": (985, 1410), "villain_chase": (1000, 1410), "steam_burst": (1330, 1700), "supercars": (985, 1175)}
+SPAN = {"acrobat": (925, 1320), "caped_partner": (875, 1155), "signal_light": (985, 1410), "villain_chase": (1000, 1410), "steam_burst": (1330, 1700), "supercars": (985, 1175)}
 
 
 def rel(name, f):
@@ -30,12 +30,13 @@ class Hero:
 
 
 def acrobat(city):
-    # rope anchors on both street walls, 33 m up; first seen over the crossing, then away between the boards
-    return Hero(city, "acrobat", "acrobat", (-4.8, 372., 35.), 0., seed=1, width=27.8, length=150, line=18)
+    # swings in over the car, 7 to 15 m above the crossing, clear of the boards, and lands on a theatre canopy behind its blade sign
+    return Hero(city, "acrobat", "acrobat", (-4.8, 395., 24.), 0., seed=1, width=24., length=120, line=15, low=-17., high=-8.8, land=(-11.2, 28.2, -18.5))
 
 
 def caped_partner(city):
-    return Hero(city, "caped_partner", "glide_partner", (3.0, 392., 47.), 0., seed=1)
+    # comes down diagonally between the boards to the canopy of the next theatre
+    return Hero(city, "caped_partner", "glide_partner", (-6.1, 377., 45.1), -.2, seed=1)
 
 
 class Show:

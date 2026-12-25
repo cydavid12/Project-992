@@ -1,7 +1,7 @@
 [
  {"id": "supercars", "form": "patch", "rarity": "uncommon", "tags": ["traffic"], "f0": 985, "f1": 1175, "rect": [0, 700, 2560, 620], "feather": 48, "sound": {"name": "supercar_pass", "distance": 20}},
- {"id": "acrobat", "form": "patch", "rarity": "rare", "tags": ["hero"], "f0": 900, "f1": 1290, "rect": [600, 0, 1300, 1000], "feather": 64},
- {"id": "caped_partner", "form": "patch", "rarity": "rare", "tags": ["hero"], "f0": 1010, "f1": 1290, "rect": [700, 0, 1300, 1000], "feather": 64},
+ {"id": "acrobat", "form": "patch", "rarity": "rare", "tags": ["hero"], "f0": 925, "f1": 1320, "rect": [600, 0, 1300, 1000], "feather": 64},
+ {"id": "caped_partner", "form": "patch", "rarity": "rare", "tags": ["hero"], "f0": 875, "f1": 1155, "rect": [700, 0, 1300, 1000], "feather": 64},
  {"id": "signal_light", "form": "patch", "rarity": "rare", "tags": ["sky"], "f0": 985, "f1": 1410, "rect": [900, 0, 700, 640], "feather": 64},
  {"id": "villain_chase", "form": "patch", "rarity": "rare", "tags": ["chase"], "f0": 1000, "f1": 1410, "rect": [860, 700, 900, 400], "feather": 48},
  {"id": "steam_burst", "form": "patch", "rarity": "uncommon", "tags": ["street"], "f0": 1330, "f1": 1700, "rect": [1000, 0, 1560, 1300], "feather": 64}
