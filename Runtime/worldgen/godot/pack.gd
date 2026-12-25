@@ -60,6 +60,7 @@ func _texture(n: String) -> Texture2D:
 	im.generate_mipmaps(normal)
 	# BC7 for colour with roughness, BC5 for normals: both are read directly by Apple silicon and by desktop graphics.
 	if normal: im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL)
+	elif im.get_width() >= 8192 and im.detect_alpha() == Image.ALPHA_NONE: im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)      # large opaque sign atlas: half the memory
 	else: im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB if not n.begins_with("noise") else Image.COMPRESS_SOURCE_GENERIC)
 	tex_bytes += im.get_data_size()
 	var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t

@@ -1,4 +1,4 @@
-"""Sign atlas of Tokyo: invented shop names in correct Japanese, no brands. -> cache/worldgen/shared/tex/jp_signs_a.png (4096 square, alpha unused).
+"""Sign atlas of Tokyo: invented shop names in correct Japanese, no brands. -> cache/worldgen/shared/tex/jp_signs_a.png (8192 square, alpha unused).
 
 Fonts (SIL OFL) come from Locations/tokyo/fetch_assets.py. Cells, in pixels from the top left, see ATLAS; style.py takes its UVs from there.
 """
@@ -12,7 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 FONTS = os.path.join(ROOT, "cache", "tokyo", "font")
-S = 4096
+S = 4096                                                         # units of ATLAS
+Z = 2                                                            # drawn at 8192: letters stay sharp on a sign a few metres from the car
 #         x, y of the block, cell width, height, columns, count
 ATLAS = {"blade": (0, 0, 128, 640, 32, 32), "floor": (0, 640, 256, 192, 16, 64), "fascia": (0, 1408, 512, 128, 8, 32), "board": (0, 1920, 1024, 512, 4, 8), "film": (0, 2944, 256, 128, 16, 32),
          "poster": (0, 3200, 256, 384, 16, 16), "screen": (0, 3584, 512, 512, 8, 8)}
@@ -84,6 +85,11 @@ def cell(kind, i):
     return x + i % c * w, y + i // c * h, w, h
 
 
+def size(kind):
+    """Cell in pixels of the drawing, which is Z times finer than the units of ATLAS."""
+    return ATLAS[kind][2] * Z, ATLAS[kind][3] * Z
+
+
 def uv(kind, i, inset=1.5):
     x, y, w, h = cell(kind, i)
     return (x + inset) / S, (y + inset) / S, (x + w - inset) / S, (y + h - inset) / S          # left, top, right, bottom
@@ -118,13 +124,13 @@ def draw(out):
     if not os.path.exists(os.path.join(FONTS, FN["sans"])):
         subprocess.run([sys.executable, os.path.join(ROOT, "Locations", "tokyo", "fetch_assets.py")], check=True, stdout=subprocess.DEVNULL)
     r = np.random.default_rng(992)
-    A = Image.new("RGB", (S, S), (60, 60, 60))
+    A = Image.new("RGB", (S * Z, S * Z), (60, 60, 60))
 
     def lay(kind, i, im):
         x, y, w, h = cell(kind, i)
-        A.paste(im, (x, y))
+        A.paste(im, (x * Z, y * Z))
     for i, (big, name, f, bg, fg) in enumerate(BLADE):
-        w, h = ATLAS["blade"][2:4]
+        w, h = size("blade")
         im = Image.new("RGB", (w, h), bg)
         d = ImageDraw.Draw(im)
         cut = int(h * (.60 if len(name) > 3 else .66))
@@ -134,7 +140,7 @@ def draw(out):
         put(im, (w * .16, cut + 4, w * .84, h - 10), name, "sans" if f == "dela" else f, bg if i % 3 == 0 else fg, True, .05)
         lay("blade", i, tubes(im, r))
     for i in range(64):
-        w, h = ATLAS["floor"][2:4]
+        w, h = size("floor")
         t = FLOOR[i % len(FLOOR)].split(" ")
         bg, fg = [(W, K), (W, R), (W, N), (Y, K), (R, W), (K, W), (W, G), (C, (90, 40, 20)), (B, W), (W, P), (G, W), (N, C), (W, O), (O, W), (W, K), (K, Y)][(i * 7 + i // 16) % 16]
         im = Image.new("RGB", (w, h), bg)
@@ -147,7 +153,7 @@ def draw(out):
             d.rectangle([3, 3, w - 4, h - 4], outline=fg, width=3)
         lay("floor", i, tubes(im, r, 2, .85))
     for i, t in enumerate(FASC):
-        w, h = ATLAS["fascia"][2:4]
+        w, h = size("fascia")
         bg, fg = [(R, W), (W, K), (Y, R), (K, C), (W, G), ((84, 46, 28), C), (N, W), (W, O), (C, R), (W, B), (O, W), (G, W)][(i * 5 + i // 12) % 12]
         im = Image.new("RGB", (w, h), bg)
         put(im, (12, 6, w - 12, h - 6), t, ("dela", "brush", "sans", "mincho")[(i * 3 + i // 4) % 4], fg, pad=.12)
@@ -155,7 +161,7 @@ def draw(out):
     big = ["音の森", "牛すだれ", "松風", "白波軒", "青い栞", "ひだまり", "光画堂", "月の小舟"]
     sub = ["カラオケ 駅前すぐ", "炭火焼肉 二階三階", "江戸前寿司", "ラーメン 深夜営業", "本と雑貨", "漫画喫茶 朝まで", "カメラ 買取", "個室酒場 七階"]
     for i in range(8):
-        w, h = ATLAS["board"][2:4]
+        w, h = size("board")
         im = picture(r, w, h, i)
         x0 = 0 if i % 2 else int(w * .44)
         q = Image.new("RGB", (int(w * .56), h), [W, K, C, Y, W, R, N, K][i])
@@ -164,18 +170,18 @@ def draw(out):
         put(q, (16, h * .68, q.width - 16, h * .90), sub[i], "sans", fg)
         im.paste(q, (x0, 0))
         lay("board", i, tubes(im, r, 4, .9))
-        w, h = ATLAS["screen"][2:4]
+        w, h = size("screen")
         im = picture(r, w, h, i + 3)
         put(im, (20, h * .1 if i % 2 else h * .55, w - 20, h * .42 if i % 2 else h * .9), big[(i + 3) % 8], "dela", W)
         lay("screen", i, im)
     for i in range(32):
-        w, h = ATLAS["film"][2:4]
+        w, h = size("film")
         bg, fg = [(R, W), (W, R), (Y, K), (W, K), (N, W), (W, B), (G, W), (O, W)][(i * 3 + i // 8) % 8]
         im = Image.new("RGB", (w, h), bg)
         put(im, (6, 6, w - 6, h - 6), FILM[i % 16], ("dela", "sans")[i % 2], fg)
         lay("film", i, im)
     for i in range(16):
-        w, h = ATLAS["poster"][2:4]
+        w, h = size("poster")
         im = picture(r, w, h, i)
         put(im, (10, h * .68, w - 10, h * .94), FILM[(i * 5) % 16], ("mincho", "dela")[i % 2], W)
         lay("poster", i, im)
