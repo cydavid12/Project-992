@@ -17,18 +17,18 @@ func setup() -> void:
 	for m in MIPS: var v := rd.texture_create_shared_from_slice(RDTextureView.new(), slope, 0, m, 1, RenderingDevice.TEXTURE_SLICE_2D_ARRAY); slope_v.append(v)
 	h0 = rd.storage_buffer_create(4 * N * N * 16); spec = rd.storage_buffer_create(4 * N * N * 32); own.append_array([h0, spec]); boat_buf = rd.storage_buffer_create(16 * 32); own.append(boat_buf)
 	var s := RDSamplerState.new(); s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; lin = rd.sampler_create(s); s.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; s.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; rep = rd.sampler_create(s); own.append_array([lin, rep])
-	# iWave kernel: G(r) = sum q^2 exp(-q^2) J0(q r) / G0
-	var g := PackedFloat32Array(); var g0 := 0.0
-	for n in range(1, 10001): var q := n * .001; g0 += q * q * exp(-q * q)
+	# |k| as a convolution, in cell units: G(r) = 1 / 2 pi * integral q^2 exp(-.35 q^2) J0(q r) dq. (The published iWave normalises G(0) to 1, which makes waves run too fast.)
+	var g := PackedFloat32Array(); var total := 0.0
 	for j in range(-6, 7): for i in range(-6, 7):
 		var r := sqrt(float(i * i + j * j)); var a := 0.0
-		for n in range(1, 401): var q := n * .025; a += q * q * exp(-q * q) * _j0(q * r)
-		g.append(a * 25.0 / g0)
+		for n in 400: var q := (n + .5) * .025; a += q * q * exp(-.35 * q * q) * _j0(q * r)
+		g.append(a * .025 / TAU); total += a * .025 / TAU
+	for i in g.size(): g[i] -= total / g.size()                              # a flat surface feels no force
 	kern = rd.storage_buffer_create(g.size() * 4, g.to_byte_array()); own.append(kern); ready = true
 func _j0(x: float) -> float:                                              # integral form, good to 1e-6 here
 	var s := 0.0
-	for k in 24: s += cos(x * sin(PI * (k + .5) / 24.0))
-	return s / 24.0
+	for k in 64: s += cos(x * sin(PI * (k + .5) / 64.0))
+	return s / 64.0
 func _u(b: int, type: int, ids: Array) -> RDUniform:
 	var u := RDUniform.new(); u.binding = b; u.uniform_type = type as RenderingDevice.UniformType; for i in ids: u.add_id(i)
 	return u
@@ -55,11 +55,11 @@ func frame(j: Dictionary) -> void:
 	if j.shore:
 		if bed_seen != j.bed: bed_seen = j.bed; fresh = true; for k in sets.keys(): if k.begins_with("sh"): sets.erase(k)
 		var bed := RenderingServer.texture_get_rd_texture(j.bed); var c: Vector2 = j.corner; var sf: Vector2i = j.shift; var re: Vector4 = j.rect; if fresh: sf = Vector2i(99999, 0)
-		var sp := func(st: int, dt: float, q: Vector2i) -> PackedByteArray: var b := _pc([st], [dt, 1.0, j.level, c.x, c.y]); b.resize(24); b.append_array(PackedInt32Array([q.x, q.y]).to_byte_array()); b.append_array(PackedFloat32Array([re.x, re.y, re.z, re.w, s.depth, j.t, j.exposed, 0]).to_byte_array()); return b
+		var sp := func(st: int, dt: float, q: Vector2i) -> PackedByteArray: var b := _pc([st], [dt, 1.0, j.level, c.x, c.y]); b.resize(24); b.append_array(PackedInt32Array([q.x, q.y]).to_byte_array()); b.append_array(PackedFloat32Array([re.x, re.y, re.z, re.w, minf(s.depth, 14.0), j.t, j.exposed, 0]).to_byte_array()); return b
 		var st := func(a: int, b: int, d: int) -> RID: return _uset("sh%d%d%d" % [a, b, d], "shore", [_u(0, IMG, [state[a]]), _u(1, IMG, [state[b]]), _u(2, IMG, [state[d]]), _u(3, SMP, [lin, bed]), _u(4, SMP, [rep, flux])])
 		var g := M / 8
 		if sf != Vector2i.ZERO: _run(l, "shore", st.call(1, 0, 2), sp.call(0, 0.0, sf), g, g); _copy(l, 2, 0, st, sp, g)
-		var steps := clampi(ceili(j.dt / .036), 1, 3); var dt: float = j.dt / steps
+		var steps := clampi(ceili(j.dt * (sqrt(9.81 * 1.25 * minf(s.depth, 14.0)) + 2.0) / .42), 1, 6); var dt: float = j.dt / steps
 		if dt > 1e-5:
 			for i in steps: _run(l, "shore", st.call(1, 0, 2), sp.call(1, dt, Vector2i.ZERO), g, g); _run(l, "shore", st.call(0, 2, 1), sp.call(2, dt, Vector2i.ZERO), g, g); _copy(l, 1, 0, st, sp, g)
 		var o := foam_i; foam_i = 1 - o; var fs := _uset("foam%d" % o, "foam", [_u(0, SMP, [lin, state[0]]), _u(1, SMP, [lin, foam[o]]), _u(2, SMP, [lin, drift[o]]), _u(3, IMG, [foam[1 - o]]), _u(4, IMG, [drift[1 - o]])]); var big := sf.x > 9999; var sv := Vector2.ZERO if big else Vector2(sf) / M

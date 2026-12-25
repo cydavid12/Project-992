@@ -26,7 +26,7 @@ T = {
     "ginkgo":   dict(fan=True, m=.42, leaf=.066, wide=1.15, n=62, shoots=5, hue="7c9440", old="d2b038", var=.15),
     "cypress":  dict(set="LeafSet019", rot=90, m=.42, leaf=.15, wide=1.2, n=34, shoots=6, hue="46573a", old="6b5a3a", var=.25, up=1),
     "cedar":    dict(needle="tuft", m=.55, leaf=.032, n=80, shoots=8, hue="566a4c", old="75684a", var=.2, w=.0016),
-    "larch":    dict(needle="tuft", m=.55, leaf=.030, n=70, shoots=6, hue="78914a", old="b08c3a", var=.2, w=.0013, droop=.5),
+    "larch":    dict(needle="tuft", m=.55, leaf=.030, n=70, shoots=6, hue="6a8548", old="93853f", var=.2, w=.0013, droop=.5),
     "spruce":   dict(needle="comb", m=.55, leaf=.024, n=520, shoots=13, hue="3f5236", old="6a5638", var=.25, w=.0021, droop=.35),
     "pine":     dict(needle="long", m=.55, leaf=.115, n=44, shoots=9, hue="5c7040", old="8c7440", var=.22, w=.0021),
 }
