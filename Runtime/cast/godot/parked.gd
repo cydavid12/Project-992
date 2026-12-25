@@ -1,202 +1,181 @@
 class_name CastParked extends Node3D
-## Cars at the kerb, in the bays the world has painted (cast.p9ca), or the director's parked() list when it has one.
-## Scooters and a delivery van fill gaps on the kerb side of that row. Nothing here is moved into a lane.
+## Cars at the kerb, in the bays the world has painted (cast.p9ca: the true height of the drawn road in the middle of every bay), with rt/vehicle's traffic scenes.
+## Where the director knows a bay it decides who stands there, so a car that pulls out or in is the same car; height and lean always come from the ground of the bay itself,
+## never from the lane beside it. A bay changes only out of sight or when a driver changes it.
 const Busy = preload("res://director/busy.gd")
-const REACH := 120.0
+const REACH := 230.0                   # beyond it a car is 20 points wide on the Mac's screen, and hazy
+const SIGHT := 200.0                   # nearer than this and inside the lens nothing appears by itself
 const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van", "exotic_gt"]
-var fill := 0.78
-var most := 46                         # cars at once: the nearest bays win, car parks behind the houses wait
-var _p := PackedVector3Array(); var _yaw := PackedFloat32Array(); var _cells := {}
+const EXTRA := ["scooter", "motorcycle", "delivery_van"]
+const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(1.95, 4.7), "delivery_van": Vector2(2.2, 6.6)}
+var fill := 0.78                       # bays the director does not know: car parks, courts
+var most := 84                         # bays in use at once, the nearest win; far cars are one coarse mesh each
+var _p := PackedVector3Array(); var _yaw := PackedFloat32Array(); var _tilt := PackedVector2Array(); var _cells := {}
 var _on := {}; var _spare := {}; var _wait := 0.0
 var _scenes := {}
-var _live := {}                        # director spots, keyed by the stable bay id
-var _gap := {}                         # scooters and the van we add; negative ids, kerb side of a gap
+var _key := {}                         # bay -> [road, space] in the director's list, or [-1, -1]
+var _look := {}                        # bay -> [kind, seed] now standing there
+var _more := {}                        # bay -> the other scooters of a rank, or nothing
+var _placed := Vector3(1e9, 0, 0)      # origin the nodes were set for
+var _skip := {}                        # a bay that stands in the driven lane: not drawn, and not tried again
+var _nudge := {}                       # world shift so the mesh matches a solid that was moved off the lane
 
 func _ready() -> void:
-	for k: String in KINDS: if not _scenes.has(k) and ResourceLoader.exists("res://vehicle/traffic/%s.tscn" % k): _scenes[k] = load("res://vehicle/traffic/%s.tscn" % k)
-	for k in ["scooter", "motorcycle", "delivery_van"]:
-		if not _scenes.has(k) and ResourceLoader.exists("res://vehicle/traffic/%s.tscn" % k): _scenes[k] = load("res://vehicle/traffic/%s.tscn" % k)
+	for k: String in KINDS + EXTRA: if not _scenes.has(k) and ResourceLoader.exists("res://vehicle/traffic/%s.tscn" % k): _scenes[k] = load("res://vehicle/traffic/%s.tscn" % k)
 
 func open(dir: String) -> void:
-	_clear_all()
+	for i: int in _on.keys(): _drop(i)
+	_skip = {}; _nudge = {}; _key = {}; _look = {}
 	var d := CastStore.read(dir.path_join("cast.p9ca")); _cells = {}; _p = []; _wait = 0.0
-	if d.is_empty(): return
-	_p = CastStore.vec3(d.bay_p); _yaw = d.bay_yaw
-	for i in _p.size(): _cells.get_or_add(Vector2i(floori(_p[i].x / 64.0), floori(_p[i].z / 64.0)), []).append(i)
+	if not d.is_empty(): bays(CastStore.vec3(d.bay_p), d.bay_yaw, d.get("bay_tilt", PackedFloat32Array()))
 
-func _clear_all() -> void:
-	for i in _on.keys(): _drop(int(i))
-	_live = {}; _gap = {}
+func bays(p: PackedVector3Array, yaw: PackedFloat32Array, tilt := PackedFloat32Array()) -> void:
+	_p = p; _yaw = yaw; _cells = {}; _tilt.resize(p.size())
+	for i in _p.size(): _cells.get_or_add(Vector2i(floori(_p[i].x / 64.0), floori(_p[i].z / 64.0)), []).append(i)
+	for i in _p.size(): _tilt[i] = Vector2(tilt[i * 2], tilt[i * 2 + 1]) if tilt.size() == p.size() * 2 else lean(i)
+
+## (pitch, roll) of the ground under bay i for a world whose cast.p9ca has no measured lean: pitch from the next bays of the row, across the road level.
+func lean(i: int) -> Vector2:
+	var f := Vector3(-sin(_yaw[i]), 0.0, -cos(_yaw[i])); var c := Vector2i(floori(_p[i].x / 64.0), floori(_p[i].z / 64.0)); var a := 1e9; var b := 1e9; var ya := 0.0; var yb := 0.0
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for k: int in _cells.get(c + Vector2i(x, y), []):
+				var v := _p[k] - _p[i]; var s := v.dot(f)
+				if k == i or absf(v.x * f.z - v.z * f.x) > 0.6 or absf(s) > 14.5: continue
+				if s > 0.0 and s < a: a = s; ya = v.y
+				elif s < 0.0 and -s < b: b = -s; yb = v.y
+	if a > 1e8 and b > 1e8: return Vector2.ZERO
+	if a > 1e8: a = 0.0; ya = 0.0
+	if b > 1e8: b = 0.0; yb = 0.0
+	return Vector2(atan(clampf((ya - yb) / (a + b), -0.12, 0.12)), 0.0)
+
+## Where a car stands in bay i: in the world, not from the origin. h: its number, for the small faults drivers make.
+func stand(i: int, h: int, half := 0.95, left := false) -> Transform3D:
+	var side := -1.0 if left else 1.0; var yaw := _yaw[i]; var f := Vector3(-sin(yaw), 0.0, -cos(yaw)); var r := Vector3(cos(yaw), 0.0, -sin(yaw)) * side; var t := _tilt[i]
+	var along := ((h >> 3) % 11 - 5) * 0.09; var out := clampf(((h >> 7) % 9 - 3) * 0.03, -0.12, maxf(0.0, 1.05 - half)); var turn := ((h >> 11) % 7 - 3) * 0.006 * side
+	var at := _p[i] + f * along + r * out; at.y += along * tan(t.x) + out * side * tan(t.y)
+	return Transform3D(Basis.from_euler(Vector3(t.x, yaw - turn, t.y)), at)
 
 func _drop(i: int) -> void:
-	var n: Node3D = _on[i]; n.hide(); _spare.get_or_add(n.get_meta("kind"), []).append(n); _on.erase(i); _live.erase(i); _gap.erase(i)
+	for n: Node3D in [_on[i]] + _more.get(i, []): n.hide(); _spare.get_or_add(n.get_meta("kind"), []).append(n)
+	_on.erase(i); _more.erase(i); _look.erase(i)
+	var sw = _hash()
+	if sw: sw.remove("park%d" % i)          # a kerb car is a static solid; a sim car with park > 0 is swept on its own and is not one of these
 
 ## No parked cars within r metres of p on the given side of the way (a scene needs the room), until the car has gone.
 var _out: Array = []
 func keep_out(p: Vector3, r: float, d: Vector3, _side: float) -> void:
 	_out = [p, r, d]
 	for i: int in _on.keys(): if _blocked(i): _drop(i)
-
-func _at(i: int) -> Vector3:
-	if _live.has(i): return _live[i].p
-	if _gap.has(i): return _gap[i].p
-	return _p[i]
-
 func _blocked(i: int) -> bool:
 	if _out.is_empty(): return false
-	var v := _at(i) - (_out[0] as Vector3); var d: Vector3 = _out[2]
+	var v := _p[i] - (_out[0] as Vector3); var d: Vector3 = _out[2]
 	return absf(v.x * d.x + v.z * d.z) < _out[1] and absf(v.x * -d.z + v.z * d.x) < 4.5
 
-func step(delta: float, ctx: Dictionary) -> void:
-	if _scenes.is_empty(): return
-	_wait -= delta; var car := Vector3(ctx.x, 0.0, ctx.z)
-	if not _out.is_empty() and Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 220.0: _out = []
-	var o := Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])
-	var director = ctx.get("director")
-	if Busy.life and director != null and director.has_method("parked"):
-		if _wait <= 0.0:
-			_wait = 1.0                                    # the director builds this list for about one ask a second
-			var list: Array = director.parked(REACH)
-			if not list.is_empty():
-				_apply_live(list, ctx, o)
-				return
-			_clear_all()
-			_wait = 0.0
-		elif not _live.is_empty():
-			_pose_live(o)
-			return
-	_bays(ctx, car, o)
+## The director's space that is this painted bay, found once: [road, space], [-1, -1] for a bay beside no driven road.
+func _space(i: int, sim) -> Array:
+	if _key.has(i): return _key[i]
+	var best := 3.4; var out := [-1, -1]; var g = sim.g
+	for e: int in g.edges_near(_p[i].x, _p[i].z, 14.0):
+		var l: int = g.edge_lane0[e]
+		for n: int in sim.spaces(e):
+			var s: float = clampf(sim.space_s(e, n) - 2.4, 0.0, g.lane_len[l]); var q: Vector3 = g.pos(l, s); var t: Vector2 = g.dir(l, s); q += Vector3(-t.y, 0.0, t.x) * sim.kerb_off(e, n) * (-1.0 if g.left else 1.0)
+			var far := Vector2(q.x - _p[i].x, q.z - _p[i].z).length()
+			if far < best and absf(q.y - _p[i].y) < 2.5: best = far; out = [e, n]
+	_key[i] = out; return out
 
-func _take(kind: String, made: Array, ctx: Dictionary):
-	if not _scenes.has(kind): return null
+## Who should stand in bay i: [kind, seed, a driver did it just now], or [] when it is free.
+func _want(i: int, ctx: Dictionary, sim) -> Array:
+	var k: Array = _space(i, sim) if sim else [-1, -1]; var slot := int(ctx.hour / 3.0)
+	if k[0] < 0:
+		var h := hash([i, slot, 992]) & 0x7fffffff
+		if (h % 1000) * 0.001 <= fill: return [Busy.pick_kind(((h >> 10) % 1000) * 0.001) if Busy.life else KINDS[(h >> 10) % KINDS.size()], h, false]
+		return ["scooter", h, false] if Busy.life and (h >> 21) % 3 == 0 and _town(ctx) else []
+	var set_ = sim.kerb.get(int(k[0]) * 256 + int(k[1])); var fresh: bool = set_ != null and sim.now - float(set_[3]) < 7200.0
+	if sim.taken(k[0], k[1]):
+		var q: Array = sim.parked_look(k[0], k[1]); return [q[0], q[1], fresh]
+	if fresh or not Busy.life or not _town(ctx): return [] if not fresh else ["", 0, true]
+	# A single gap between two standing cars is never used by the traffic (it needs two free spaces), so it holds what really fills such gaps.
+	var n: int = k[1]
+	if n < 1 or n >= sim.spaces(k[0]) - 1 or not sim.taken(k[0], n - 1) or not sim.taken(k[0], n + 1): return []
+	var h := hash([k[0], n, slot, 77]) & 0x7fffffff; var kind: String = Busy.gap(h, ctx.hour)
+	if kind == "" or sim.kerb.size() > 1300: return []
+	sim.kerb[int(k[0]) * 256 + n] = [true, kind, h, sim.now, -1]       # the neighbours must know, or one pulls out through it
+	return [kind, h, false]
+
+func _town(ctx: Dictionary) -> bool: return ctx.get("slug", "miami") == "miami"
+
+func _take(kind: String, made: Array, cut: bool) -> Node3D:
 	var free: Array = _spare.get_or_add(kind, [])
 	if not free.is_empty(): return free.pop_back()
-	if made[0] >= 3 and not ctx.get("cut", false): return null
+	if made[0] >= 3 and not cut: return null
 	var n: Node3D = (_scenes[kind] as PackedScene).instantiate(); n.set_meta("kind", kind); add_child(n); made[0] += 1; return n
 
-func _drive(n: Node3D, h: int, ctx: Dictionary) -> void:
-	var st := {"id": h & 0x7fffffff, "seed": h, "speed": 0.0, "steer": ((h >> 4) % 7 - 3) * 0.03, "wetness": ctx.wetness}
-	if Busy.life:
-		st.dirt = lerpf(0.02, 0.16, float((h >> 8) % 100) / 99.0)   # age is the film the body shader already reads
-		st.steer = ((h >> 4) % 7 - 3) * 0.04
-	n.drive(st, 0.0)
+func step(_delta: float, ctx: Dictionary) -> void:
+	if _scenes.is_empty() or _p.is_empty(): return
+	_wait -= _delta; var car := Vector3(ctx.x, 0.0, ctx.z); var o := Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2]); var cut: bool = ctx.get("cut", false)
+	if not _out.is_empty() and Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 260.0: _out = []
+	if o != _placed:
+		_placed = o
+		for i: int in _on: _pose(i, ctx)
+	if _wait <= 0.0 or cut: _wait = 0.4; _renew(car, ctx, cut)
 
-func _apply_live(list: Array, ctx: Dictionary, o: Vector3) -> void:
-	_clear_all()
-	var made := [0]
-	var rows := []
-	for r in list:
-		if _on.size() >= most: break
-		var h := int(r.seed)
-		var kind := String(r.kind)
-		if not _scenes.has(kind): kind = "sedan"
-		if not _scenes.has(kind): continue
-		var n = _take(kind, made, ctx)
-		if n == null: _wait = 0.05; break
-		var id := int(String(r.id).trim_prefix("p")) if String(r.id).begins_with("p") else h
-		n.set_meta("id", h & 0x7fffffff); n.show(); _on[id] = n
-		var p := Vector3(float(r.x), float(r.y), float(r.z)); var yaw := float(r.yaw)
-		_live[id] = {"p": p, "yaw": yaw, "h": h}
-		_drive(n, h, ctx)
-		rows.append({"p": p, "yaw": yaw, "kind": kind})
-	if Busy.life: _extras(rows, ctx, made)
-	_pose_live(o)
-
-## Gaps only. A scooter steps toward the kerb; the van stays on the same line as the cars.
-func _extras(rows: Array, ctx: Dictionary, made: Array) -> void:
-	if rows.size() < 4: return
-	var fwd := Vector3(-sin(rows[0].yaw), 0.0, -cos(rows[0].yaw))
-	rows.sort_custom(func(a, b): return a.p.dot(fwd) < b.p.dot(fwd))
-	var ego := Vector2(ctx.x, ctx.z)
-	var kerb := -1.0 if ctx.get("left_hand", false) else 1.0
-	var scooters := 0; var have_van := false
-	for r in rows: if String(r.kind) == "delivery_van": have_van = true
-	var gid := -1
-	for i in rows.size() - 1:
-		var a: Dictionary = rows[i]; var b: Dictionary = rows[i + 1]
-		var gap: float = b.p.dot(fwd) - a.p.dot(fwd)
-		if gap < 6.8: continue
-		var mid: Vector3 = (a.p + b.p) * 0.5
-		if Vector2(mid.x, mid.z).distance_to(ego) < 6.0: continue
-		var yaw := float(a.yaw)
-		var right := Vector3(cos(yaw), 0.0, -sin(yaw)) * kerb
-		var kind := ""
-		var shift := 0.0
-		if not have_van and rows.size() >= 8 and gap > 11.0 and _scenes.has("delivery_van"):
-			kind = "delivery_van"; have_van = true
-		elif scooters < 8 and _scenes.has("scooter"):
-			kind = "scooter"; shift = 0.55; scooters += 1
-		if kind == "": continue
-		var n = _take(kind, made, ctx)
-		if n == null: break
-		var h := hash([gid, kind]) & 0x7fffffff
-		n.set_meta("id", h); n.show(); _on[gid] = n
-		_gap[gid] = {"p": mid + right * shift, "yaw": yaw - 0.02}
-		_drive(n, h, ctx)
-		gid -= 1
-		if scooters >= 8 and have_van: break
-
-func _pose_live(o: Vector3) -> void:
-	for i: int in _on:
-		var n: Node3D = _on[i]
-		if _gap.has(i):
-			n.position = _gap[i].p - o; n.rotation.y = _gap[i].yaw
-		elif _live.has(i):
-			var q: Dictionary = _live[i]; var h: int = q.h; var yaw := float(q.yaw)
-			var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-			n.position = q.p - o + fwd * float((h >> 3) % 11 - 5) * 0.06   # along the bay, not sideways into the lane
-			n.rotation.y = yaw - lerpf(0.012, 0.028, float((h >> 6) % 10) / 9.0)
-
-func _bays(ctx: Dictionary, car: Vector3, o: Vector3) -> void:
-	if _p.is_empty(): return
-	if _wait > 0.0 and not ctx.get("cut", false):
-		_pose_bays(o); return
-	_wait = 0.4; var made := [0]
-	for i: int in _on.keys():
-		if i >= 0 and i < _p.size() and Vector2(_p[i].x - car.x, _p[i].z - car.z).length() > REACH + 15.0: _drop(i)
-	var c := Vector2i(floori(car.x / 64.0), floori(car.z / 64.0)); var near := []
-	for x in range(-2, 3):
-		for y in range(-2, 3):
+func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
+	var core = ctx.get("core"); var sim = core.sim if core != null else null; var made := [0]; var near := []; var fwd: Vector2 = ctx.fwd; var c := Vector2i(floori(car.x / 64.0), floori(car.z / 64.0)); var span := ceili(REACH / 64.0)
+	for x in range(-span, span + 1):
+		for y in range(-span, span + 1):
 			for i: int in _cells.get(c + Vector2i(x, y), []):
-				var v := Vector2(_p[i].x - car.x, _p[i].z - car.z); var f := v.dot(ctx.fwd); var far := v.length() + (60.0 if f < -12.0 else 0.0) + maxf(absf(v.dot(ctx.fwd.orthogonal())) - 14.0, 0.0) * 1.5
-				if far > REACH or _blocked(i) or (hash([i, int(ctx.hour / 5.0), 992]) % 1000) * 0.001 > fill: continue
-				near.append([far, i])
-	near.sort_custom(func(p, q): return p[0] < q[0]); near.resize(mini(near.size(), most)); var want := {}
-	for q: Array in near: want[q[1]] = true
-	for i: int in _on.keys():
-		if i < 0: continue
-		if not want.has(i) and (_on.size() > most + 14 or (i < _p.size() and Vector2(_p[i].x - car.x, _p[i].z - car.z).dot(ctx.fwd) < -14.0)): _drop(i)
+				var v := Vector2(_p[i].x - car.x, _p[i].z - car.z); var f := v.dot(fwd); var r := v.length()
+				if r > REACH or f < -45.0 or _skip.has(i) or _blocked(i): continue
+				near.append([r + (60.0 if f < -12.0 else 0.0) + maxf(absf(v.dot(fwd.orthogonal())) - 14.0, 0.0) * 1.5, i, r < SIGHT and f > r * 0.80])      # last: inside the lens
+	near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); var keep := {}; var used := 0
 	for q: Array in near:
 		var i: int = q[1]
-		if _on.has(i) or _on.size() >= most + 14: continue
-		var h := hash([i, int(ctx.hour / 5.0), 992])
-		var k: String = Busy.pick_kind(float((h >> 10) % 1000) / 1000.0) if Busy.life else KINDS[(h >> 10) % KINDS.size()]
-		if not _scenes.has(k): k = KINDS[(h >> 10) % KINDS.size()]
-		if not _scenes.has(k): continue
-		var n = _take(k, made, ctx)
+		if used >= most and not _on.has(i): continue
+		var who := _want(i, ctx, sim); var driver: bool = not who.is_empty() and who[2]
+		if _on.has(i):
+			used += 1; keep[i] = true; var is_: Array = _look[i]
+			if not who.is_empty() and who[0] == is_[0] and who[1] == is_[1]: continue
+			if q[2] and not driver and not cut: continue                          # one that is in view stays until a driver takes it
+			_drop(i)
+		if who.is_empty() or who[0] == "": continue
+		if q[2] and not driver and not cut and not _new: continue                    # and none appears in view
+		var kind: String = who[0] if _scenes.has(who[0]) else "sedan"
+		if not _scenes.has(kind): continue
+		var n := _take(kind, made, cut)
 		if n == null: _wait = 0.05; continue
-		n.set_meta("id", h & 0x7fffffff); n.show(); _on[i] = n; _drive(n, h, ctx)
-	if Busy.life:
-		for i in _gap.keys():
-			if _on.has(i): _drop(int(i))
-		var rows := []
-		for i: int in _on:
-			if i < 0 or i >= _p.size(): continue
-			rows.append({"p": _p[i], "yaw": _yaw[i], "kind": String((_on[i] as Node3D).get_meta("kind"))})
-		_extras(rows, ctx, made)
-	_pose_bays(o)
+		keep[i] = true; used += 1; _on[i] = n; _look[i] = [who[0], who[1]]
+		var solid := _body(i, kind)
+		if solid.get("dropped", false): _drop(i); _skip[i] = true; continue
+		_nudge[i] = Vector3(float(solid.get("x", _p[i].x)) - _p[i].x, 0.0, float(solid.get("z", _p[i].z)) - _p[i].z) if solid.get("moved", false) else Vector3.ZERO
+		if kind == "scooter" and Busy.life:
+			var rank := []
+			for k in 1 + (int(who[1]) >> 5) % 3: var m := _take("scooter", made, true); rank.append(m)
+			_more[i] = rank
+		var all: Array = [n] + _more.get(i, [])
+		for k in all.size():
+			var s: int = int(who[1]) + k * 7919; all[k].set_meta("id", s); all[k].show()
+			all[k].drive({"id": s, "seed": s, "speed": 0.0, "steer": ((s >> 4) % 9 - 4) * 0.05, "wetness": ctx.wetness, "occupied": false}, 0.0)
+		_pose(i, ctx)
+	for i: int in _on.keys(): if not keep.has(i): _drop(i)
+	_new = false
+var _new := true                       # the first look after a start: the street is already full
 
-func _pose_bays(o: Vector3) -> void:
-	for i: int in _on:
-		var n: Node3D = _on[i]; var h: int = int(n.get_meta("id"))
-		if _gap.has(i):
-			n.position = _gap[i].p - o; n.rotation.y = _gap[i].yaw; continue
-		if i < 0 or i >= _p.size(): continue
-		var yaw := _yaw[i]
-		if Busy.life:
-			var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-			n.position = _p[i] - o + fwd * float((h >> 3) % 11 - 5) * 0.06
-			n.rotation.y = yaw - lerpf(0.012, 0.028, float((h >> 6) % 10) / 9.0)
-		else:
-			n.position = _p[i] - o + Vector3(cos(yaw), 0.0, -sin(yaw)) * float((h >> 3) % 9 - 4) * 0.03
-			n.rotation.y = yaw + float((h >> 6) % 5 - 2) * 0.008
+func _pose(i: int, ctx: Dictionary) -> void:
+	var left: bool = ctx.get("left_hand", false); var h: int = _look[i][1]; var kind := String(_on[i].get_meta("kind")); var t := stand(i, h, (BOX[kind] as Vector2).x * 0.5 if BOX.has(kind) else 0.95, left)
+	t.origin += _nudge.get(i, Vector3.ZERO) - _placed; var all: Array = [_on[i]] + _more.get(i, [])
+	if _more.has(i):                       # a rank of scooters, noses to the kerb
+		var f := -t.basis.z
+		for k in all.size(): var b := t.basis.rotated(Vector3.UP, (1.0 if left else -1.0) * (1.15 + ((h >> (3 + k)) % 5 - 2) * 0.05)); all[k].transform = Transform3D(b, t.origin + f * ((k - (all.size() - 1) * 0.5) * 1.05))
+	else: _on[i].transform = t
+
+func _hash():
+	if not ResourceLoader.exists("res://director/solids.gd"): return null
+	return load("res://director/solids.gd").get("world")
+
+## World metres. Length runs along local Z; the box is centred, so which way the nose points does not move the solid.
+func _body(i: int, k: String) -> Dictionary:
+	var sw = _hash()
+	if sw == null or not sw.has_method("later"): return {}
+	var box: Vector2 = BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", Transform3D(Basis(Vector3.UP, _yaw[i]), _p[i]), Vector3(box.x, 1.45, box.y), "park%d" % i)
+	return v if v is Dictionary else {}

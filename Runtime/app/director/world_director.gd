@@ -10,6 +10,7 @@ const Clock := preload("sky_clock.gd")
 const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
 const Busy := preload("busy.gd")
+const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
 const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
@@ -169,7 +170,6 @@ func _enter(p: String, how: String, d = null) -> void:
 	weather.arrive(p, local, m.weather if m != null else null)
 	_slow = m.slow if m != null else 2.0
 	leaving = false
-	_edge = -1                       # the road we left must not name this place for the first second
 	_conditions()
 	var e := -1
 	var s := 9.0
@@ -211,6 +211,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.ridx = 0
 	_edge = -1
 	sim.clear_others()
+	_causeways(true)
 	car = Porsche.new(sim)
 	opened = Clock.place_at(local)
 	events.arrive(local)
@@ -225,42 +226,38 @@ func _enter(p: String, how: String, d = null) -> void:
 	news.append({"what": "place", "place": p, "how": how})
 
 
-func _road_name() -> String:
-	if graph == null or _edge < 0 or _edge >= graph.ne:
-		return ""
-	var k := graph.edge_name[_edge]
-	if k < 0 or k >= graph.names.size():
-		return ""
-	return String(graph.names[k])
-
-
 func _conditions() -> void:
 	var h := fposmod(local, 86400.0) / 3600.0
 	sky = {"sun": Clock.sun(place, local), "moon": Clock.moon(place, local), "hour": h}
 	sim.mu = weather.grip()
 	sim.pace = weather.pace()
 	sim.hour = h
+	sim.fill = Busy.sim_fill(Busy.park_fill(place, h)) if Busy.life and place == "miami" else Busy.old_fill(h)
 	var i := int(h)
 	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
-	var snow := 0.8 if weather.snow_road > 0.4 else 1.0
-	var road := _road_name()
-	var klass := Busy.street_class(road)
-	# fill is one knob for the whole city, so a causeway must not empty Ocean Drive.
-	if Busy.life and place == "miami":
-		var park_road := "Ocean Drive" if road == "" or klass == "causeway" or klass == "other" else road
-		sim.fill = Busy.sim_fill(Busy.park_fill(place, h, park_road))
-		var near := Busy.cars_near(klass, h) * density_scale * busy.factor(place, local) * snow
-		if road != "" and klass == "causeway" and h >= 7.0 and h < 19.0 and snow > 0.9 and density_scale >= 0.95:
-			near = clampf(near, 8.0, 14.0)
-		sim.target = Busy.moving_target(near, klass)
-		var vis := minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
-		sim.visible_range = minf(vis, Busy.span_m(klass) + 40.0)   # pack the kept cars into the stretch the camera sees
-	else:
-		sim.fill = Busy.old_fill(h)
-		sim.target = clampi(roundi(DENSITY[place] * x * density_scale * busy.factor(place, local) * snow), 2, 118)
-		sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
-	var foot := Busy.foot_scale(klass, h) if Busy.life and place == "miami" else 1.0
-	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0) * foot
+	_share = density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)
+	_town = clampi(roundi(DENSITY[place] * x * _share), 2, 118)
+	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
+	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
+	_causeways()
+
+
+## Miami's causeways carry their own number of cars (stock.gd). They are kept as far as they can be seen.
+var _share := 1.0
+var _town := 40
+var _stock := Stock.new()
+
+
+func _causeways(first := false) -> void:
+	sim.target = _town
+	if place != "miami" or not Busy.life or sim.on[0] == 0 or _stock.near(graph, sim.ego_xy()) <= 0.0:
+		return
+	sim.visible_range = clampf(weather.visibility * 1.3, 150.0, Stock.FAR - 150.0)
+	sim.target = clampi(maxi(_stock.fill(sim, _share, sim.visible_range, first), _town if not _on_causeway() else 0), 2, 118)
+
+
+func _on_causeway() -> bool:
+	return _stock._is[graph.edge_of(sim.lane_of(0))] == 1
 
 
 ## One tenth of a second of world time.

@@ -79,281 +79,59 @@ func factor(place: String, local: float) -> float:
 	return clampf(target, MIN, MAX)
 
 
-## Street life. false: the old fill curve, the old target, no extras. One switch for the whole row.
+## Street life of Miami. false: the old fill curve, the old target, no extras. One switch for the whole row.
 static var life := true
 
-## Shares of 100. White, pearl, silver, grey, graphite and black are 80 of them.
-const PAINTS := [
-	["white", 24], ["pearl", 6], ["silver", 16], ["grey", 14], ["graphite", 8], ["black", 12],
-	["navy", 4], ["blue", 4], ["red", 4], ["green", 2], ["sand", 3], ["maroon", 3],
-]
-## Kerb mix of 100. No bus and no lorry: those stay in the moving lanes.
-const KERB := [
-	["sedan", 18], ["suv", 22], ["suv_large", 10], ["hatch", 8], ["compact", 7], ["estate", 6],
-	["van", 6], ["scooter", 10], ["motorcycle", 4], ["exotic_gt", 3], ["delivery_van", 6],
-]
-const PARK := ["ocean", "collins", "brickell_side", "wynwood"]
-## kind, spacing metres, chance of a repeat. The first of each kind is kept so a short block is not bare.
-const CLUTTER := {
-	"ocean": [["menu", 18.0, 0.72], ["bike", 24.0, 0.58], ["bin", 22.0, 0.75], ["news", 36.0, 0.5], ["plant", 16.0, 0.66], ["crate", 28.0, 0.48], ["poster", 20.0, 0.52], ["leaf", 7.0, 0.8]],
-	"collins": [["menu", 20.0, 0.64], ["bike", 28.0, 0.5], ["bin", 24.0, 0.7], ["news", 40.0, 0.45], ["plant", 18.0, 0.55], ["crate", 32.0, 0.4], ["poster", 22.0, 0.46], ["leaf", 8.0, 0.7]],
-	"wynwood": [["menu", 22.0, 0.5], ["bike", 26.0, 0.55], ["bin", 20.0, 0.7], ["news", 34.0, 0.42], ["plant", 20.0, 0.5], ["crate", 24.0, 0.55], ["poster", 16.0, 0.62], ["leaf", 9.0, 0.65]],
-	"brickell_side": [["menu", 24.0, 0.48], ["bike", 30.0, 0.45], ["bin", 22.0, 0.68], ["news", 40.0, 0.4], ["plant", 22.0, 0.5], ["crate", 26.0, 0.5], ["poster", 24.0, 0.4], ["leaf", 10.0, 0.6]],
-	"other": [["bin", 40.0, 0.35], ["leaf", 14.0, 0.45]],
-	"causeway": [["leaf", 18.0, 0.3]],
-}
+## What stands at the kerb, shares of 100 (as REGION in traffic_sim.gd, without buses and lorries). Paint is chosen in vehicle/traffic.gd: seven of ten white, silver, grey or black.
+const KERB := [["sedan", 23], ["suv", 30], ["suv_large", 16], ["hatch", 6], ["compact", 8], ["estate", 2], ["van", 7], ["exotic_gt", 3], ["motorcycle", 3], ["delivery_van", 2]]
 
-static func _u(a: int, b: int) -> float:
-	return fposmod(sin(float(a) * 12.9898 + float(b) * 78.233) * 43758.5453, 1.0)
-
-## Class tokens pass through. Street names are read the way the graph stores them.
-static func _klass(name: String) -> String:
-	if name in PARK or name == "causeway" or name == "other":
-		return name
-	return street_class(name)
-
-static func _nw_band(n: String) -> bool:
-	for i in range(20, 30):
-		if n.contains("nw %d" % i):
-			return true
-	return false
-
-static func _se_sw(n: String) -> bool:
-	for i in range(1, 16):
-		var th := "st" if i == 1 else "nd" if i == 2 else "rd" if i == 3 else "th"
-		var a := str(i)
-		if n.contains("sw %s " % a) or n.contains("se %s " % a) or n.contains("sw %s%s" % [a, th]) or n.contains("se %s%s" % [a, th]):
-			return true
-	return false
-
-## Brickell Avenue and Biscayne are through roads. Side streets south and west of downtown park; Wynwood is the NW grid.
+## The kind of street by the names in the road graph. Brickell Avenue and Biscayne are through roads; Wynwood is the grid of NW 20th to 29th Street.
 static func street_class(name: String) -> String:
 	var n := name.to_lower()
-	if n.contains("causeway") or n.contains("macarthur") or n.contains("venetian") or n.contains("tuttle"):
-		return "causeway"
-	if n.contains("ocean drive"):
-		return "ocean"
-	if n.contains("collins"):
-		return "collins"
-	if n.contains("wynwood") or n.contains("nw 2nd") or n.contains("nw 2 ") or _nw_band(n):
-		return "wynwood"
-	if n.contains("brickell avenue") or n.contains("biscayne"):
-		return "other"
-	if n.contains("brickell") or n.contains("south miami avenue") or _se_sw(n):
-		return "brickell_side"
+	for w in ["causeway", "macarthur", "venetian", "tuttle"]: if w in n: return "causeway"
+	if "ocean drive" in n: return "ocean"
+	if "collins" in n: return "collins"
+	if "brickell avenue" in n or "biscayne" in n: return "avenue"
+	var p := n.replace("northwest", "nw").replace("southwest", "sw").replace("southeast", "se").split(" ", false)
+	var k := int(p[1]) if p.size() > 1 and p[0] in ["nw", "sw", "se"] else 0      # "nw 2nd avenue" -> 2
+	if "wynwood" in n or p.size() > 2 and p[0] == "nw" and (k >= 20 and k < 30 and p[2] == "street" or k == 2 and p[2] == "avenue"): return "wynwood"
+	if "brickell" in n or "south miami avenue" in n or p.size() > 2 and p[0] in ["sw", "se"] and k > 0 and k < 16: return "brickell_side"
 	return "other"
 
-## The curve world_director used before street life. Kept so life = false is the same number.
 static func old_fill(h: float) -> float:
 	return lerpf(0.86, 0.68, clampf((h - 7.0) / 3.0, 0.0, 1.0)) if h < 17.0 else lerpf(0.68, 0.86, clampf((h - 17.0) / 4.0, 0.0, 1.0))
 
-## Share of kerb spaces that should be full. Day and evening on a parking street sit in 0.80..0.95.
-static func park_fill(place: String, h: float, road: String) -> float:
-	if not life or place != "miami":
-		return old_fill(h)
-	var k := _klass(road)
-	if road != "" and not k in PARK:
-		return old_fill(h)
-	if h >= 8.0 and h < 22.0:
-		return lerpf(0.82, 0.94, 1.0 - clampf(absf(h - 15.0) / 7.0, 0.0, 1.0))
-	if h >= 22.0 or h < 6.0:
-		return 0.60
-	return 0.74
+## Share of the kerb spaces that are full, the whole city alike, by hour (joined by straight lines): residents and hotel guests at night, shops and beach by day, restaurants last.
+const FULL := [[0, 0.88], [3, 0.80], [6, 0.80], [8, 0.84], [12, 0.90], [17, 0.90], [20, 0.94], [22, 0.94], [24, 0.88]]
+static func park_fill(place: String, h: float) -> float:
+	if not life or place != "miami": return old_fill(h)
+	for i in FULL.size() - 1: if h < FULL[i + 1][0]: return lerpf(FULL[i][1], FULL[i + 1][1], (h - FULL[i][0]) / float(FULL[i + 1][0] - FULL[i][0]))
+	return 0.88
 
-## taken() also demands a fixed 0.93 roll, so the knob has to sit above the share or the row never reaches it.
-static func sim_fill(share: float) -> float:
-	return clampf(share / 0.93, 0.0, 1.0)
+## traffic_sim keeps 7 of 100 spaces free for ever, so the knob has to sit above the share.
+static func sim_fill(share: float) -> float: return clampf(share / 0.93, 0.0, 1.0)
 
-## Cars inside 150 m, ahead and across, before the calendar factor. Causeway day stays inside 8..14.
-static func cars_near(klass: String, h: float) -> float:
-	var k := _klass(klass)
-	var day := h >= 7.0 and h < 19.0
-	var night := h < 5.5 or h >= 22.5
-	if k == "causeway":
-		if day:
-			var up := clampf((h - 7.0) / 3.5, 0.0, 1.0)
-			var down := 1.0 if h < 16.0 else clampf((19.0 - h) / 3.0, 0.0, 1.0)
-			return lerpf(8.2, 13.2, up * down)
-		return 2.6 if night else 5.5
-	if k == "ocean" or k == "collins":
-		return 6.5 if day else 2.2 if night else 4.2
-	if k in PARK:
-		return 4.8 if day else 1.8 if night else 3.2
-	return 4.0 if day else 1.6 if night else 2.8
+## Vehicles on a causeway, per metre of lane. 0.014 = one every 70 m in each lane: with three lanes each way about ten within 150 m ahead of the camera.
+static func causeway(h: float) -> float:
+	return lerpf(0.0030, 0.0142, smoothstep(5.0, 7.5, h) * (1.0 - smoothstep(19.0, 23.5, h))) + 0.0025 * (_bump(h, 8.2, 1.6) + _bump(h, 17.6, 2.0))
 
-## How far the kept cars are spread. Short on a causeway so the same target sits inside the view.
-static func span_m(klass: String) -> float:
-	return 260.0 if _klass(klass) == "causeway" else 460.0
-
-static func moving_target(near: float, klass: String) -> int:
-	return clampi(roundi(near * span_m(klass) / 150.0), 2, 118)
-
-## People on about 40 m of pavement. Rain is in here once; ped_rate already has its own cut.
-static func crowd(klass: String, h: float, rain: float) -> Dictionary:
-	var k := _klass(klass)
-	var wet := rain > 0.12
-	var open := 0.42 if wet else 1.0
-	var day := h >= 8.0 and h < 18.5
-	var eve := h >= 8.0 and h < 22.5
-	var walkers := 3.2 if day else 2.2 if eve else 0.6
-	if k == "causeway":
-		walkers = 1.1 if day else 0.35
-	elif k == "ocean":
-		walkers = 9.5 if day else 6.2 if eve else 1.4
-	elif k in PARK:
-		walkers = 6.4 if day else 4.6 if eve else 1.1
-	walkers *= open
-	var cafe := k in PARK and eve and not wet
-	var beach := 3.4 if k == "ocean" and day and not wet else 0.0
-	var dog_h := (h >= 6.5 and h < 10.5) or (h >= 16.0 and h < 19.5)
-	var dogs := (2.4 if dog_h else 0.7) * (0.25 if wet else 1.0) * (0.2 if k == "causeway" else 1.0)
-	var seated := 0.0
-	var waiters := 0.0
-	if cafe:
-		seated = 3.6 if k == "ocean" else 2.2
-		if h >= 11.0:
-			waiters = 0.55
-	var groups := 0.4
-	if not wet and eve:
-		groups = 2.8 if k == "ocean" else 1.6 if k in PARK else 0.6
-	var crossings := 0.4 if k == "causeway" or wet or not eve else 1.8
-	return {"walkers": walkers, "groups": groups, "seated": seated, "waiters": waiters, "dogs": dogs, "beach": beach, "crossings": crossings}
-
-## Pavement multiplier. Dry on purpose: ped_rate already halves rain and snow.
-static func foot_scale(klass: String, h: float) -> float:
-	var k := _klass(klass)
-	if k == "causeway":
-		return 0.3
-	if k in PARK:
-		return clampf(0.9 + float(crowd(k, h, 0.0).walkers) / 12.0, 0.85, 1.55)
-	return 1.0
-
-static func pick_paint(u: float) -> String:
-	var x := u * 100.0
-	for p in PAINTS:
-		x -= float(p[1])
-		if x <= 0.0:
-			return String(p[0])
-	return "white"
+## What stands in a single gap between two parked cars, too short for a driver to use: a rank of hired scooters, a motorcycle, a van at its deliveries. "": nothing.
+static func gap(h: int, hour: float) -> String:
+	var u := h % 100
+	if u < 34: return "scooter"
+	if u < 42: return "motorcycle"
+	return "delivery_van" if u < 60 and hour > 6.5 and hour < 18.0 else ""
 
 static func pick_kind(u: float) -> String:
 	var x := u * 100.0
 	for p in KERB:
 		x -= float(p[1])
-		if x <= 0.0:
-			return String(p[0])
+		if x <= 0.0: return String(p[0])
 	return "sedan"
 
-static func half_w(kind: String) -> float:
-	if kind == "scooter" or kind == "motorcycle":
-		return 0.38
-	if kind == "delivery_van":
-		return 1.05
-	if kind == "van" or kind == "suv_large":
-		return 1.0
-	return 0.92
-
-## Metres from the lane edge of the bay toward the kerb. The outer face stays inside the bay.
-static func kerb_offset(kind: String, bay_w: float) -> float:
-	var half := half_w(kind)
-	var want := bay_w - (0.42 + half) if kind == "scooter" or kind == "motorcycle" else bay_w * 0.46
-	var lo := half + 0.12          # keeps the body 12 cm off the travel lane
-	var hi := bay_w - 0.05 - half
-	return clampf(want, lo, maxf(hi, lo))
-
-## One parking row. Occupancy is exactly round(share * bays). Scooters sit nearer the kerb; the van uses the car line.
-static func kerb_row(bays: int, hour: float, bay_w: float = 2.3) -> Array:
-	var share := park_fill("miami", hour, "Ocean Drive")
-	var need := clampi(roundi(share * float(bays)), 0, bays)
-	var mark := PackedByteArray()
-	mark.resize(bays)
-	var got := 0
-	var s := 0.0
-	var guard := 0
-	while s < float(bays) and got < need and guard < bays * 3:
-		var i := clampi(int(s), 0, bays - 1)
-		if mark[i] == 0:
-			mark[i] = 1
-			got += 1
-		s += lerpf(0.55, 1.65, _u(guard, 4 + int(hour)))
-		guard += 1
-	if got < need:
-		var order: Array = []
-		for i in bays:
-			order.append(i)
-		order.sort_custom(func(a, b): return _u(a, 91) < _u(b, 91))
-		for i in order:
-			if got >= need:
-				break
-			if mark[i] == 0:
-				mark[i] = 1
-				got += 1
-	var idx: Array = []
-	for i in bays:
-		if mark[i] == 1:
-			idx.append(i)
-	var kinds: Array = []
-	for i in idx:
-		kinds.append(pick_kind(_u(i, 11 + int(hour * 3.0))))
-	if bays >= 8 and idx.size() > 0 and not kinds.has("delivery_van"):
-		kinds[mini(1, kinds.size() - 1)] = "delivery_van"
-	var scoot_between := false
-	for j in kinds.size():
-		if (kinds[j] == "scooter" or kinds[j] == "motorcycle") and j > 0 and j < kinds.size() - 1:
-			scoot_between = true
-	if not scoot_between and kinds.size() >= 3:
-		var mid := kinds.size() / 2
-		if kinds[mid] == "delivery_van":
-			mid = mid + 1 if mid + 1 < kinds.size() else mid - 1
-		kinds[mid] = "scooter"
-	var out: Array = []
-	for j in idx.size():
-		var i: int = idx[j]
-		var kind := String(kinds[j])
-		var half := half_w(kind)
-		var off := kerb_offset(kind, bay_w)
-		var row := 2 if kind == "delivery_van" else 0 if kind == "scooter" or kind == "motorcycle" else 1
-		var sign := 1.0 if _u(i, 6) < 0.5 else -1.0
-		var along := sign * lerpf(0.35, 0.7, _u(i, 5))
-		out.append({
-			"bay": i, "kind": kind, "row": row, "taken": true,
-			"along": along, "s": 6.6 * float(i) + along,
-			"offset": off, "half": half, "outer": off + half,
-			"paint": pick_paint(_u(i, 21)),
-			"dirt": lerpf(0.02, 0.16, _u(i, 8)),
-			"tilt": lerpf(0.012, 0.04, _u(i, 9)),
-		})
-	return out
-
-static func _cx(kind: String, u: float) -> float:
-	# x = 0 at the kerb, positive toward the shops. The lane is the other way.
-	if kind == "leaf":
-		return lerpf(0.12, 0.45, u)
-	if kind == "bike":
-		return lerpf(0.35, 0.70, u)
-	if kind == "menu":
-		return lerpf(2.1, 2.6, u)
-	if kind == "poster" or kind == "crate":
-		return lerpf(2.55, 3.15, u)
-	return lerpf(1.9, 2.5, u)
-
-## Stands, bikes, bins, papers, plants, crates, posters, leaves. Spacing is jittered so it is not a grid.
-static func clutter_at(klass: String, length: float) -> Array:
-	var spec: Array = CLUTTER.get(_klass(klass), CLUTTER["other"])
-	var out: Array = []
-	for item in spec:
-		var kind := String(item[0])
-		var every := float(item[1])
-		var p := float(item[2])
-		if length < every * 0.45:
-			continue
-		var s := every * (0.28 + 0.4 * _u(kind.hash(), 3))
-		var n := 0
-		while s < length - 0.8 and n < 24:
-			var roll := _u(n * 17 + kind.hash(), 2)
-			if n == 0 or roll < p:
-				var jit := (_u(n + 1, kind.hash()) - 0.5) * minf(every * 0.45, 2.4)
-				out.append({"kind": kind, "s": s + jit, "x": _cx(kind, _u(n + 4, kind.hash()))})
-			s += every * (0.85 + 0.3 * _u(n + 9, kind.hash()))
-			n += 1
-	return out
+## The pavement by kind of street and hour, before the city's own curve in people.gd: {crowd: times the usual number, groups: share of couples and threes, seats: share of
+## taken seats, bags: share of single walkers with a bag for the beach}. Rain empties seats and thins the rest.
+static func pavement(klass: String, h: float, rain: float) -> Dictionary:
+	var day := smoothstep(7.0, 10.0, h) * (1.0 - smoothstep(17.5, 20.0, h)); var eve := smoothstep(16.0, 19.0, h) * (1.0 - smoothstep(22.5, 24.0, h)) + (1.0 - smoothstep(0.0, 2.5, h)); var wet := rain > 0.12
+	var c: Array = {"ocean": [1.45, 1.6, 0.62], "collins": [1.15, 1.2, 0.5], "wynwood": [0.9, 1.45, 0.58], "brickell_side": [1.15, 1.1, 0.42], "avenue": [1.1, 0.95, 0.4], "causeway": [0.3, 0.1, 0.3]}.get(klass, [1.0, 1.0, 0.4])
+	return {"crowd": lerpf(1.0, c[0] if day >= eve else c[1], maxf(day, eve)) * (0.45 if wet else 1.0), "groups": c[2], "seats": 0.0 if wet else lerpf(0.12, 0.9 if klass in ["ocean", "wynwood", "collins"] else 0.65, maxf(day * 0.85, eve)), "bags": 0.6 * day if klass in ["ocean", "collins"] and not wet else 0.0}

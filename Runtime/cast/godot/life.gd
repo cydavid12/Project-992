@@ -1,27 +1,16 @@
 class_name CastLife extends Node3D
 ## Small life: cyclists in the lane towards us, flags at the fronts, leaves and paper in the gutter that answer the wind and the passing car.
-## Street clutter and dogs are two extra instanced meshes, shadows off, and only while Busy.life is on.
 const LEAVES := 260
 const Miami = preload("res://cast/miami.gd")
-const Busy = preload("res://director/busy.gd")
 var _bikes: Array = []; var _wait := 3.0; var _r := RandomNumberGenerator.new(); var _t := 0.0
 var _miami: Node3D
 var _flags := {}; var _flag_mesh: Mesh; var _look := 0.0
 var _litter := MultiMeshInstance3D.new(); var _spots := {}; var _free: Array = []
-var _kit := MultiMeshInstance3D.new(); var _dogs := MultiMeshInstance3D.new()
 
 func _init() -> void:
 	_r.seed = 77; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; var q := PlaneMesh.new(); q.size = Vector2(0.11, 0.08); q.subdivide_width = 3; mm.mesh = q; mm.instance_count = LEAVES; _litter.multimesh = mm; var m := ShaderMaterial.new(); m.shader = load("res://cast/shaders/litter.gdshader"); _litter.material_override = m; _litter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _litter.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0); add_child(_litter)
 	for i in LEAVES: _free.append(i); mm.set_instance_transform(i, Transform3D(Basis(), Vector3(0, -999, 0)))
 	_miami = Miami.new(); add_child(_miami)
-	_kit = _box_mm(64); _dogs = _box_mm(10); add_child(_kit); add_child(_dogs)
-
-func _box_mm(n: int) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = BoxMesh.new(); mm.instance_count = n; mm.visible_instance_count = 0
-	var node := MultiMeshInstance3D.new(); node.multimesh = mm; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new(); mat.roughness = 0.8; mat.vertex_color_use_as_albedo = true; node.material_override = mat
-	for i in n: mm.set_instance_transform(i, Transform3D(Basis(), Vector3(0, -500, 0)))
-	return node
 
 func clear() -> void:
 	for b: Dictionary in _bikes: b.n.queue_free()
@@ -38,72 +27,6 @@ func step(delta: float, c: Dictionary, ev: CastEvents, people: CastPeople, amoun
 	(_litter.material_override as ShaderMaterial).set_shader_parameter("car", Vector4(c.x - c.origin[0], c.y - c.origin[1], c.z - c.origin[2], c.speed)); _litter.position = Vector3.ZERO
 	for k: Vector2i in _spots: var s: Array = _spots[k]; if c.cut or s[3] != c.origin[0]: s[3] = c.origin[0]; _put(s[0], ev.rel(s[1]), s[2])
 	if c.slug == "miami" and _miami != null: _miami.step(delta, c, ev, amount)
-	_props(c, people)
-
-func _kit_basis(kind: String) -> Basis:
-	var s := Vector3(0.45, 0.8, 0.4)
-	match kind:
-		"menu": s = Vector3(0.5, 0.85, 0.06)
-		"bike": s = Vector3(1.4, 0.55, 0.4)
-		"bin": s = Vector3(0.48, 0.9, 0.42)
-		"news": s = Vector3(0.55, 1.05, 0.38)
-		"plant": s = Vector3(0.42, 0.7, 0.42)
-		"crate": s = Vector3(0.5, 0.38, 0.42)
-		"poster": s = Vector3(0.08, 0.9, 0.6)
-		"leaf": s = Vector3(0.22, 0.02, 0.14)
-	return Basis.from_scale(s)
-
-func _kit_color(kind: String, h: int) -> Color:
-	match kind:
-		"menu": return Color(0.82, 0.78, 0.66)
-		"bike": return Color(0.15, 0.28, 0.42) if h % 2 == 0 else Color(0.45, 0.12, 0.12)
-		"bin": return Color(0.22, 0.28, 0.24)
-		"news": return Color(0.18, 0.32, 0.48)
-		"plant": return Color(0.16, 0.38, 0.18)
-		"crate": return Color(0.45, 0.32, 0.16)
-		"poster": return Color(0.62, 0.22, 0.28) if h % 3 != 0 else Color(0.15, 0.18, 0.28)
-		_: return Color(0.35, 0.42, 0.18)
-
-## Clutter sits on the walk, pushed away from the car so it stays on the pavement. Dogs stand beside a flagged walker.
-func _props(c: Dictionary, people: CastPeople) -> void:
-	var km := _kit.multimesh; var dm := _dogs.multimesh
-	if not Busy.life or String(c.get("slug", "")) != "miami":
-		km.visible_instance_count = 0; dm.visible_instance_count = 0; return
-	var o := Vector3(c.origin[0], c.origin[1], c.origin[2]); var car := Vector3(c.x, c.y, c.z)
-	var spec: Array = Busy.clutter_at(String(c.get("klass", "other")), 90.0)
-	var pts: Array = []
-	var step_i := maxi(1, people._p.size() / 240)
-	var i := 0
-	while i < people._p.size() and pts.size() < 160:
-		var p: Vector3 = people._p[i]
-		var d := p.distance_to(car)
-		if d > 3.0 and d < 42.0: pts.append(p)
-		i += step_i
-	var n := 0
-	for it in spec:
-		if n >= 64 or pts.is_empty(): break
-		var p: Vector3 = pts[n % pts.size()]
-		var away := p - car; away.y = 0.0
-		if away.length() < 0.3: continue
-		away = away.normalized()
-		var at := p + away * clampf(float(it.x) * 0.15, 0.05, 0.45)   # further from the road, still on the pavement
-		at.y = p.y + _kit_basis(String(it.kind)).get_scale().y * 0.5
-		km.set_instance_transform(n, Transform3D(_kit_basis(String(it.kind)), at - o))
-		km.set_instance_color(n, _kit_color(String(it.kind), int(float(it.s) * 10.0)))
-		n += 1
-	km.visible_instance_count = n
-	var d := 0
-	for w in people.walkers:
-		if d >= 10 or not w.get("dog", false): continue
-		var p: Vector3 = w.p
-		if p.distance_to(car) > 42.0: continue
-		var yaw := float(w.get("yaw", 0.0))
-		var side := Vector3(cos(yaw), 0.0, -sin(yaw))                 # the walker's right, a step on the pavement, not into the lane
-		var at := p + side * 0.35; at.y = p.y + 0.18
-		dm.set_instance_transform(d, Transform3D(Basis.from_scale(Vector3(0.5, 0.32, 0.22)), at - o))
-		dm.set_instance_color(d, Color(0.35, 0.24, 0.14))
-		d += 1
-	dm.visible_instance_count = d
 
 func _put(i: int, p: Vector3, h: int) -> void:
 	_litter.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (h % 628) * 0.01).scaled(Vector3.ONE * (0.7 + (h >> 7) % 10 * 0.12)), p)); _litter.multimesh.set_instance_custom_data(i, Color((h % 97) / 97.0, (h >> 5) % 89 / 89.0, 0, 0))

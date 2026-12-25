@@ -44,15 +44,11 @@ func _process(_d: float) -> void:
 		_road_t = 0.6
 		_road = _street_name(ctx.graph, ctx.x, ctx.z)
 		_klass = Busy.street_class(_road) if _road != "" else "other"
-	ctx.road = _road; ctx.klass = _klass; ctx.director = main.director
-	var preset := float(density.get(main.preset_name, 0.8))
-	if Busy.life and _slug == "miami":
-		var park_road := "Ocean Drive" if _road == "" or _klass == "causeway" or _klass == "other" else _road
-		parked.fill = Busy.park_fill("miami", ctx.hour, park_road)
-		people.density = preset * Busy.foot_scale(_klass, ctx.hour)
-	else:
-		parked.fill = 0.78
-		people.density = preset
+	ctx.klass = _klass
+	var town := Busy.life and _slug == "miami"; ctx.core = main.director.core if "core" in main.director else null
+	parked.fill = Busy.park_fill(_slug, ctx.hour) if town else 0.78
+	ctx.pavement = Busy.pavement(_klass, ctx.hour, ctx.rain) if town else {}
+	people.density = float(density.get(main.preset_name, 0.8))
 	people.dress(ctx.temperature); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
