@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `beach`, worktree /home/user/wt/beach, branch fin/beach. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+East side of Ocean Drive: Lummus Park with paths, low coral wall, volleyball, showers, dunes, lifeguard towers in own designs, sand and sea behind, as far as the camera sees them.
