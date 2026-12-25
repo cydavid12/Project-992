@@ -17,7 +17,8 @@ const LUMA := Vector3(0.2126, 0.7152, 0.0722)
 
 @export_enum("test", "low", "medium", "high", "photo") var quality := "high"
 @export var altitude_offset := 0.0   ## height above the sea of world y = 0
-@export var use_meter := false       ## true: Godot's own light meter corrects the computed exposure (tunnels, canyons)
+@export var use_meter := false       ## true: eyes open in a dark frame. A bright day cannot be closed, and night stays off.
+@export var grade_on := true         ## false: no tone curve, and near air lifts again (the old veil)
 
 var place := {}
 var slug := "miami"
@@ -280,6 +281,7 @@ func _update(dt: float) -> void:
 	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
 	var heading := 0.0
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
+	var jumped := _snap > 0   # a clock jump must cut exposure over in one step; the burst below spends _snap before that line
 	var burst := _snap > 0 and gpu.ready
 	if _phase == 0 or burst:
 		_phases = c.cloud_phases
@@ -350,8 +352,9 @@ func _update(dt: float) -> void:
 	e -= day_lift * smoothstep(-6.0, 8.0, alt) * (1.0 - 0.9 * closed)   # under a closed deck the sky itself is the brightest thing: keep its tone
 	e -= night_lift * smoothstep(0.0, -8.0, alt)
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
-	ev = ev_target if dt <= 0.0 or _snap > 0 else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))
+	ev = ev_target if dt <= 0.0 or jumped else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))
 	attributes.exposure_sensitivity = 100.0 * 16.0 * 60.0 / pow(2.0, ev)
+	_eye(alt)
 	white_k = 5500.0 + 700.0 * w.cover + 500.0 * smoothstep(12.0, 4.0, alt) * (1.0 - w.cover)
 	white_k = lerpf(white_k, night_k if night_k > 0.0 else 4400.0 if place.night_ev >= 2.0 else 5000.0, maxf(smoothstep(-4.0, -10.0, alt), enclosed))
 	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
@@ -363,7 +366,8 @@ func _update(dt: float) -> void:
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	lens.colour = lerpf(1.25, 1.15, lamp_level)   # by day the real pictures carry more colour than ours did (13 against 10)
-	env.glow_mix = lerpf(0.035, 0.05, lamp_level)   # the veil round lamps in night pictures of real cameras is stronger: open aperture, front glass never clean
+	env.glow_mix = lerpf(0.012, 0.05, lamp_level)   # 3.5% by day was a grey veil on near paint; night lamps still bloom
+	finish.set_shader_parameter("grade", _grade_amount(alt, sd, closed, vis, w.layered) if grade_on else 0.0)
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud
@@ -381,6 +385,7 @@ func _update(dt: float) -> void:
 	air.esky = Color(maxf(sky_klux.x, 1e-7), maxf(sky_klux.y, 1e-7), maxf(sky_klux.z, 1e-7), kcd_to_picture())
 	air.sun_dir = sd if alt > -1.0 else md
 	air.shade = 1.0 if any_cloud and c.cloud_shade else 0.0
+	air.lift_far = 1.0 if grade_on else 0.0
 	_sky_uniforms(sd, md, moon_top, height, any_cloud, pos)
 
 ## Rec.709 gains that make light of this colour temperature neutral, brightness kept (as World/sky_atmosphere.py).
@@ -393,6 +398,32 @@ static func white_gains(k: float) -> Vector3:
 	var v := Vector3(x / y, 1.0, (1.0 - x - y) / y)
 	var g := Vector3(1.0 / Vector3(3.2406, -1.5372, -0.4986).dot(v), 1.0 / Vector3(-0.9689, 1.8758, 0.0415).dot(v), 1.0 / Vector3(0.0557, -0.2040, 1.0570).dot(v))
 	return g / g.dot(LUMA)
+
+## Noon takes the full curve. Morning (sun in the east, still low) stays gentler: a 10:00 bay is already near the target. Night is off so the lamp road stays calibrated.
+func _grade_amount(alt: float, sd: Vector3, closed: float, vis_m: float, lay: float) -> float:
+	var high := smoothstep(18.0, 52.0, alt)
+	var east := smoothstep(-0.05, 0.55, sd.x)
+	var side := smoothstep(4.0, 16.0, alt) * (1.0 - high)
+	var g := high + side * lerpf(0.92, 0.42, east)
+	var dusk := smoothstep(-8.0, -1.5, alt) * (1.0 - smoothstep(1.0, 8.0, alt))
+	g = maxf(g, dusk * lerpf(0.38, 0.26, east))
+	g *= lerpf(1.0, 0.40, closed)
+	g *= lerpf(1.0, 0.72, lay)
+	g *= lerpf(0.70, 1.0, smoothstep(8.0, 22.0, vis_m / 1000.0))
+	return clampf(g, 0.0, 1.0)
+
+## The meter may only open, and at most about 2.2 stops, and only while the sun is up. Scale is the brightest average it will believe, so a normal day (brighter than that) is left alone.
+func _eye(alt: float) -> void:
+	if not use_meter or alt < -2.5:
+		attributes.auto_exposure_enabled = false
+		return
+	var scale := lerpf(0.16, 0.07, smoothstep(8.0, -2.0, alt))
+	attributes.auto_exposure_scale = scale
+	attributes.auto_exposure_speed = 1.6
+	var iso := maxf(attributes.exposure_sensitivity, 0.1)
+	attributes.auto_exposure_min_exposure_value = log(maxf(scale / 4.6, 1e-5) * iso / 12.5) / log(2.0)
+	attributes.auto_exposure_max_exposure_value = log(maxf(scale, 1e-5) * iso / 12.5) / log(2.0)
+	attributes.auto_exposure_enabled = true
 
 ## Multiply kcd/m2 by this to get the value stored in the picture before tone mapping.
 func kcd_to_picture() -> float:

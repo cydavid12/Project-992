@@ -12,7 +12,7 @@ layout(push_constant, std430) uniform C {
 	mat4 to_world;     // clip to world direction basis (rotation of inverse view times inverse projection)
 	vec4 esun;         // sun on a square surface at the camera without cloud, klux rgb; w = shade at the camera now in use
 	vec4 esky;         // sky light on level ground klux rgb; w = kcd/m2 to picture value
-	vec4 size;         // picture size, shade strength, 0
+	vec4 size;         // picture size, shade strength, lift_far (0 = the old inscatter, including on near paint)
 	vec4 sun_view;     // direction to the light in view axes
 } c;
 float path(float h0, float vy, float d, float H) {
@@ -47,5 +47,9 @@ void main() {
 	vec3 ts = vec3(textureSize(air_t, 0)), t = vec3(atan(V.x, -V.z) / (2.0 * PI), (sign(el) * sqrt(abs(el)) + 1.0) * 0.5, sqrt(min(d / AP_FAR, 1.0)));
 	t.yz = (t.yz * (ts.yz - 1.0) + 0.5) / ts.yz;
 	vec3 L = textureLod(air_t, t, 0.0).rgb;
-	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w, imageLoad(img, px).a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
+	// The distance slice is filtered, so a pixel a few metres away already samples air meant for tens of metres. Extinction stays; only the added light waits until the air would really lift it. Fog (short vis) still starts close.
+	float vis_m = 3.912 / max(p.mie2.x + p.mie2.z, 1e-6);
+	float hazed = smoothstep(clamp(vis_m * 0.012, 18.0, 70.0), clamp(vis_m * 0.10, 50.0, 900.0), d);
+	hazed = mix(1.0, hazed, c.size.w);
+	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w * hazed, imageLoad(img, px).a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
 }

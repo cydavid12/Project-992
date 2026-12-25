@@ -6,6 +6,7 @@ var gpu: P992AtmoGPU
 var esun := Color(0, 0, 0, 1)   # klux on a square surface, a = shade at the camera in use
 var esky := Color(0, 0, 0, 1)   # klux on level ground, a = kcd/m2 to picture value
 var shade := 1.0
+var lift_far := 1.0              # 0: inscatter from the first metre (the old grey veil on near paint)
 var sun_dir := Vector3.UP
 var _rd: RenderingDevice
 var _shader: RID
@@ -50,7 +51,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var sv := cam.basis.inverse() * sun_dir
 	var pc := PackedFloat32Array()
 	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
-	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 0, sv.x, sv.y, sv.z, 0])
+	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, lift_far, sv.x, sv.y, sv.z, 0])
 	var cl := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(cl, _pipe)
 	_rd.compute_list_bind_uniform_set(cl, set0, 0)
