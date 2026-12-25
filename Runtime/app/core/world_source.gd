@@ -1,0 +1,49 @@
+class_name WorldSource extends RefCounted
+## Tiles of a built world on disk: <root>/<slug>/world.json and binary scenes (see API.md).
+var info := {}
+var dir := ""
+var tile_size := 256.0
+var _tiles := {}
+var _bad := {}
+
+static func roots() -> Array[String]:
+	return ["user://worlds", "res://world"]
+
+static func find(slug: String, extra := "") -> WorldSource:
+	for r: String in ([extra] if extra != "" else []) + roots():
+		if FileAccess.file_exists(r.path_join(slug).path_join("world.json")):
+			var w := WorldSource.new()
+			if w._open(r.path_join(slug)): return w
+	return null
+
+func _open(d: String) -> bool:
+	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("world.json")))
+	if not j is Dictionary or int(j.get("schema", 0)) != 1: push_error("bad world.json in " + d); return false
+	info = j; dir = d; tile_size = float(j.tile_size)
+	for t: Dictionary in j.tiles: _tiles[Vector2i(int(t.x), int(t.y))] = t.lods
+	return not _tiles.is_empty()
+
+func wanted(x: float, z: float, r: float) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for j in range(floori((z - r) / tile_size), floori((z + r) / tile_size) + 1):
+		for i in range(floori((x - r) / tile_size), floori((x + r) / tile_size) + 1):
+			if _tiles.has(Vector2i(i, j)) and not _bad.has(Vector2i(i, j)): out.append(Vector2i(i, j))
+	return out
+
+func lods(t: Vector2i) -> Array: return _tiles.get(t, [])
+func _path(t: Vector2i, lod: int) -> String: return dir.path_join(_tiles[t][lod].file)
+
+func begin(t: Vector2i, lod: int) -> bool:
+	var ok := ResourceLoader.load_threaded_request(_path(t, lod), "PackedScene", false, ResourceLoader.CACHE_MODE_REUSE) == OK
+	if not ok: _bad[t] = true
+	return ok
+
+func poll(t: Vector2i, lod: int) -> int:
+	match ResourceLoader.load_threaded_get_status(_path(t, lod)):
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS: return 0
+		ResourceLoader.THREAD_LOAD_LOADED: return 1
+	_bad[t] = true; return -1
+
+func take(t: Vector2i, lod: int) -> Node3D:
+	var s := ResourceLoader.load_threaded_get(_path(t, lod)) as PackedScene
+	return s.instantiate() as Node3D if s else null
