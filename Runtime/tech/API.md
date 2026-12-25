@@ -24,5 +24,5 @@ Tried from outside: the exact trim `(half_b + half_a cos t + r (1 + cos t)) / si
 
 ## Faults the clean-machine run found (owners please)
 - **nature**: `textures.py` and `species.py` need `cache/nature/tex` and `cache/nature/built`, which nobody creates on a new machine; `build.sh` ends with success although `species.py` failed. The pipeline makes the folders for now.
-- **scans**: `Runtime/ASSETS.csv` holds two tables with different columns (second header at line 19), so half of the rows are unreadable to a normal CSV reader and credits can get lost. Use the first header.
+- **scans**: `Runtime/ASSETS.csv` holds two tables with different columns (second header at line 19), so every row after it is misread by a normal CSV reader and credits can get lost. Use the first header.
 - **worldgen**: tile 12,-5 has 412,553 triangles at level 0; its own budget is 350,000.
