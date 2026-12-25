@@ -88,7 +88,7 @@ def scc(n, out):
     return comp
 
 
-def build(slug):
+def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     from pyproj import Transformer
     from scipy.spatial import cKDTree
     from shapely.geometry import Polygon, Point
@@ -107,7 +107,7 @@ def build(slug):
         for l in e.findall("lane"):
             al, di = l.get("allow"), l.get("disallow") or ""
             if ("passenger" in al.split()) if al else ("passenger" not in di.split()): ln.append(l)
-        if not ln: continue
+        if not ln or e.get("id") in ban: continue
         pr = {q.get("key"): q.get("value") for q in e.findall("param")}
         lp = [smooth(pts(l.get("shape"))) for l in ln]
         cen = pts(e.get("shape")) if e.get("shape") else pts(ln[len(ln) // 2].get("shape"))
@@ -127,7 +127,7 @@ def build(slug):
     for c in R.findall("connection"):
         if c.get("from")[0] == ":" or c.get("from") not in EI or c.get("to") not in EI: continue
         a, b = EI[c.get("from")], EI[c.get("to")]; la, lb = E[a]["raw"].get(int(c.get("fromLane"))), E[b]["raw"].get(int(c.get("toLane")))
-        if la is None or lb is None or c.get("dir") == "t": continue
+        if la is None or lb is None or c.get("dir") == "t" or (c.get("from"), c.get("to")) in turn_ban: continue
         via, rq = c.get("via"), None
         while via:
             rq = req.get(via, rq); via = conn_in.get(via)
@@ -169,6 +169,95 @@ def build(slug):
                  portal_out=sum(bool(E[i]["flags"] & F["portal_out"]) for i in keep), portal_in=sum(bool(E[i]["flags"] & F["portal_in"]) for i in keep))
     # lanes no legal turn leaves from: a lane that ends. Its cars must merge; the runtime treats the end as a wall and changes lane before it.
     new = {o: n for n, o in enumerate(keep)}; E = [E[i] for i in keep]; C = [dict(c, a=new[c["a"]], b=new[c["b"]]) for c in C if c["a"] in new and c["b"] in new]
+    # ---- a lane no legal turn leaves from is dropped; turns into it use the nearest lane that goes on
+    gone = 0
+    while True:
+        live = {(c["a"], c["la"]) for c in C}; m = 0
+        for i, e in enumerate(E):
+            ok = [l for l in range(len(e["lanes"])) if (i, l) in live]
+            if len(ok) == len(e["lanes"]) or not ok: continue
+            m += len(e["lanes"]) - len(ok); to = {l: min(range(len(ok)), key=lambda k: abs(ok[k] - l)) for l in range(len(e["lanes"]))}
+            for c in C:
+                if c["a"] == i: c["la"] = to[c["la"]]
+                if c["b"] == i: c["lb"] = to[c["lb"]]
+            e["lanes"] = [e["lanes"][l] for l in ok]; e["width"] = [e["width"][l] for l in ok]
+        gone += m
+        if not m: break
+    seen = {}
+    for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
+    C = list(seen.values()); stats["ending_lanes_dropped"] = gone
+    # ---- neighbouring roads drawn closer than their lanes are wide: moved apart, the ends stay
+    moved = 0
+    for it in range(8):
+        PP, H, W, lay = [], [], [], []
+        for i, e in enumerate(E):
+            for l, q in enumerate(e["lanes"]):
+                g = np.gradient(q, axis=0); PP.append(q); H.append(g / np.maximum(np.hypot(*g.T), 1e-6)[:, None]); W += [(i, l, k) for k in range(len(q))]; lay += [e["layer"] * 10 + e["bridge"] + 2 * e["tunnel"]] * len(q)
+        PP, H, W, lay = np.concatenate(PP), np.concatenate(H), np.array(W), np.array(lay); pr = cKDTree(PP).query_pairs(3.0, output_type="ndarray")
+        k = (W[pr[:, 0], 0] != W[pr[:, 1], 0]) & (lay[pr[:, 0]] == lay[pr[:, 1]]) & (np.abs((H[pr[:, 0]] * H[pr[:, 1]]).sum(1)) > 0.94); pr = pr[k]
+        if not len(pr): break
+        dv = PP[pr[:, 1]] - PP[pr[:, 0]]; nrm = np.stack([-H[pr[:, 0], 1], H[pr[:, 0], 0]], -1); lat = (dv * nrm).sum(1); lon = np.abs((dv * H[pr[:, 0]]).sum(1)); need = 3.0 - np.abs(lat); k = (lon < 2.0) & (need > 0.05); pr, lat, need, nrm = pr[k], lat[k], need[k], nrm[k]
+        mv = np.zeros_like(PP); cnt = np.zeros(len(PP)); sg = np.where(lat >= 0, 1, -1)[:, None]
+        for a, b in ((0, -1), (1, 1)): np.add.at(mv, pr[:, a], b * sg * nrm * need[:, None] * 0.5); np.add.at(cnt, pr[:, a], 1)
+        mv /= np.maximum(cnt, 1)[:, None]; n0 = 0
+        from scipy.ndimage import gaussian_filter1d
+        emv = {}
+        for i, e in enumerate(E):
+            for l, q in enumerate(e["lanes"]):
+                m = mv[n0:n0 + len(q)]; n0 += len(q)
+                if np.abs(m).max() > 0.02: emv.setdefault(i, []).append((clen(q) / max(clen(q)[-1], 1), m))
+        for i, L in emv.items():                              # the whole carriageway moves together
+            for l, q in enumerate(E[i]["lanes"]):
+                u = clen(q); t = u / max(u[-1], 1); m = np.zeros_like(q)
+                for tt, mm in L:
+                    x = np.stack([np.interp(t, tt, mm[:, c]) for c in (0, 1)], -1); m = np.where(np.abs(x) > np.abs(m), x, m)
+                m = gaussian_filter1d(m, 3, axis=0, mode="nearest") * 1.1 * np.minimum(np.minimum(u, u[-1] - u) / 15.0, 1.0)[:, None]; E[i]["lanes"][l] = q + m; moved += it == 0
+    stats["lanes_moved_apart"] = moved
+    # ---- lanes of different roads that run into each other before the stop line: pull both ends back, so the shared part belongs to the junction
+    ends = collections.defaultdict(list); trimmed = 0
+    for i, e in enumerate(E):
+        for l in range(len(e["lanes"])):
+            ends[e["b"]].append((i, l, 1)); ends[e["a"]].append((i, l, 0))
+    cut_of = collections.defaultdict(float)
+    for j, L in ends.items():
+        Q = []
+        for i, l, z in L:
+            q = E[i]["lanes"][l]; q = q[::-1] if z else q; n = clen(q); m = int(np.searchsorted(n, 45.0)); Q.append((i, l, z, resample(q[:m + 1], 1.0) if len(q[:m + 1]) > 1 else q[:2], n[-1]))
+        T = [cKDTree(q[3]) for q in Q]
+        for x, (i, l, z, q, n) in enumerate(Q):
+            for y, (k, l2, z2, q2, _) in enumerate(Q):
+                if i == k: continue
+                lim = 2.55 if z == z2 else 2.35
+                h = np.flatnonzero(T[y].query(q)[0] < lim)
+                if len(h) and h[0] < 8: 
+                    r = h[np.flatnonzero(np.diff(np.r_[h, 999]) > 3)[0]] + 1.5
+                    cut_of[i, l, z] = max(cut_of[i, l, z], r)
+    for (i, l, z), r in cut_of.items():
+        q = E[i]["lanes"][l]; n = clen(q); r = min(r, max(0.0, (n[-1] - 5.0) / 2))
+        if r < 0.5: continue
+        t = np.linspace(0 if z else r, n[-1] - r if z else n[-1], max(int((n[-1] - r) / 3), 1) + 1); E[i]["lanes"][l] = np.stack([np.interp(t, n, q[:, k]) for k in (0, 1)], -1); trimmed += 1
+    stats["lane_ends_trimmed"] = trimmed
+    def turn(c):
+        a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
+        return np.stack([a[-1], a[-1] + tangent(a, 1) * 0.02]) if c["jump"] else bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))
+    again = 0
+    for it in range(4):                                       # a waiting car must not stand in the path of a turn either
+        need = collections.defaultdict(float); lk = {j: [(i, l, z, resample(E[i]["lanes"][l], 1.0)) for i, l, z in L] for j, L in ends.items()}; lk = {j: [(i, l, z, q, cKDTree(q)) for i, l, z, q in L] for j, L in lk.items()}
+        for c in C:
+            if c["jump"]: continue
+            q = turn(c)
+            if clen(q)[-1] < 2: continue
+            t = cKDTree(resample(q, 1.0))
+            for i, l, z, lq, lt in lk.get(c["j"], []):
+                if i in (c["a"], c["b"]) or lt.query(q)[0].min() > 2.2: continue
+                w = lq[::-1] if z else lq; h = np.flatnonzero(t.query(w[:22])[0] < 2.2)
+                if len(h) and h[0] < 10: need[i, l, z] = max(need[i, l, z], h[-1] + 1.0)
+        if not need: break
+        for (i, l, z), r in need.items():
+            q = E[i]["lanes"][l]; n = clen(q); r = min(r, max(0.0, n[-1] - 5.0) / 1.5)
+            if r < 0.4: continue
+            t = np.linspace(0 if z else r, n[-1] - r if z else n[-1], max(int((n[-1] - r) / 3), 1) + 1); E[i]["lanes"][l] = np.stack([np.interp(t, n, q[:, k]) for k in (0, 1)], -1); again += 1
+    stats["stop_lines_pulled_back"] = again
     # ---- heights
     lo, hi = np.min([e["xy"].min(0) for e in E], 0) - 100, np.max([e["xy"].max(0) for e in E], 0) + 100
     ter = Terrain(inv, *lo, *hi, z=14 if P["urban"] else 13)
@@ -177,6 +266,21 @@ def build(slug):
     jz = solve(E, ter, P["peak"])
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = True
+    # ---- roads the map draws through each other at the same height without a junction: the lesser one is left out, then everything is built again
+    LP = [(i, l, q) for i, e in enumerate(E) for l, q in enumerate(e["lanes"]) if not e["flags"] & (F["portal_out"] | F["portal_in"])]
+    PX = np.concatenate([resample(q, 2.0) for _, _, q in LP]); own = np.concatenate([np.full(len(resample(q, 2.0)), i) for i, _, q in LP])
+    PZ = np.concatenate([np.interp(np.linspace(0, 1, len(resample(q, 2.0))), E[i]["zs"] / E[i]["zs"][-1], E[i]["zv"]) for i, _, q in LP]); pr = cKDTree(PX).query_pairs(1.9, output_type="ndarray")
+    pr = pr[(own[pr[:, 0]] != own[pr[:, 1]]) & (np.abs(PZ[pr[:, 0]] - PZ[pr[:, 1]]) < 3.6)]; bad = collections.Counter(tuple(sorted(p)) for p in own[pr].tolist()); more = set()
+    for (i, k), n in bad.items():
+        w = max((i, k), key=lambda x: (rank(E[x]), E[x]["layer"] == 0, clen(E[x]["lanes"][0])[-1] * -1)); more.add(E[w]["id"])
+    tb = set(); lk = {j: [(i, l, cKDTree(resample(E[i]["lanes"][l], 1.0))) for i, l, z in L] for j, L in ends.items()}
+    for c in C:
+        if c["jump"]: continue
+        q = turn(c)
+        if clen(q)[-1] >= 2 and any(i not in (c["a"], c["b"]) and t.query(resample(q, 1.0))[0].min() < 1.9 for i, l, t in lk.get(c["j"], [])): tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
+    if (more - ban or tb - turn_ban) and len(ban) < 400 and depth < 6:
+        return build(slug, ban | more, turn_ban | tb, depth + 1)
+    stats.update(overlapping_roads_left_out=len(ban), impossible_turns_left_out=len(turn_ban), overlaps_left=len(bad))
     # ---- what is near each road
     line = lambda L: np.concatenate([resample(np.array(q), 15.0) for q in L if len(q) > 1]) if L else np.full((1, 2), 1e9)
     closed = [q for q in fe["water"] if clen(np.array(q))[-1] > 250]
@@ -219,6 +323,11 @@ def build(slug):
         lspd.append(min(E[c["a"]]["speed"], E[c["b"]]["speed"])); lwid.append(3.3)
     by = collections.defaultdict(list)
     for i, c in enumerate(C): by[c["j"]].append(i)
+    left_over = 0; lk = {j: [(i, l, cKDTree(resample(E[i]["lanes"][l], 1.0))) for i, l, z in L] for j, L in ends.items()}
+    for c in C:
+        if c["jump"] or c["len"] < 2: continue
+        q = resample(c["p"], 1.0); left_over += any((i, l) not in ((c["a"], c["la"]), (c["b"], c["lb"])) and i not in (c["a"], c["b"]) and t.query(q)[0].min() < 1.9 for i, l, t in lk.get(c["j"], []))
+    stats["turns_brushing_a_lane"] = left_over
     fo, fj, fa, fb, fy = [0], [], [], [], []; found = [[] for _ in C]
     for j, L in by.items():
         Q = [(i, resample(C[i]["p"], 1.0)) for i in L if not C[i]["jump"]]; T = [cKDTree(q) for _, q in Q]

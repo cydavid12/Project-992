@@ -70,8 +70,25 @@ def solve(edges, terrain, peaks, step=12.0):
             r += [q] * 3; c += [i[k - 1], i[k], i[k + 1]]; v += [60 / st, -120 / st, 60 / st]; q += 1
         for k in range(len(i) - 1):
             r += [q] * 2; c += [i[k], i[k + 1]]; v += [-24.0 / st, 24.0 / st]; q += 1
-    A = coo_matrix((v, (r, c)), shape=(q, n)).tocsr(); D = coo_matrix((W * W + 1e-6, (range(n), range(n))), shape=(n, n)).tocsr()
-    z = spsolve((A.T @ A * 0.12 + D).tocsc(), (W * W + 1e-6) * T)
+    from scipy.spatial import cKDTree                    # roads that cross without meeting: at least 5.6 m between them, the higher layer on top
+    own = np.full(n, -1); lev = np.zeros(n); at = np.zeros(n)
+    for m, e in enumerate(edges):
+        k = np.array(e["ids"]); own[k[1:-1]] = m; lv = e["layer"] + (0.5 if e["bridge"] else 0) - (0.5 if e["tunnel"] else 0)
+        lev[k[1:-1]] = lv
+        for t in (k[0], k[-1]): lev[t] = lv if abs(lv) > abs(lev[t]) else lev[t]
+    pr = cKDTree(XY).query_pairs(9.0, output_type="ndarray"); pr = pr[lev[pr[:, 0]] != lev[pr[:, 1]]]
+    joined = {}
+    for e in edges:
+        for x in e["ids"]: joined.setdefault(x, set()).update((J[e["a"]], J[e["b"]]))
+    pr = np.array([p for p in pr if not joined[p[0]] & joined[p[1]]]).reshape(-1, 2); up = np.where(lev[pr[:, 0]] > lev[pr[:, 1]], pr[:, 0], pr[:, 1]); dn = pr.sum(1) - up
+    D = coo_matrix((W * W + 1e-6, (range(n), range(n))), shape=(n, n)).tocsr(); A = coo_matrix((v, (r, c)), shape=(q, n)).tocsr(); M = (A.T @ A * 0.12 + D).tocsc(); b = (W * W + 1e-6) * T
+    z = spsolve(M, b); wgt = np.zeros(len(up))
+    for it in range(6):
+        low = z[up] - z[dn] < 5.6; wgt[low] = np.maximum(wgt[low] * 3, 0.5)
+        if not low.any(): break
+        k = wgt > 0; B = coo_matrix((np.r_[np.ones(k.sum()), -np.ones(k.sum())], (np.r_[range(k.sum()), range(k.sum())], np.r_[up[k], dn[k]])), shape=(k.sum(), n)).tocsr(); w2 = coo_matrix((wgt[k], (range(k.sum()),) * 2)).tocsr()
+        z = spsolve((M + B.T @ w2 @ B).tocsc(), b + B.T @ (wgt[k] * 6.2))
+    print("   crossings of roads on different levels:", len(up), "too low after solving:", int((z[up] - z[dn] < 4.2).sum()))
     for e in edges:
         e["zv"] = z[e["ids"]]
     return {k: float(z[i]) for k, i in J.items()}

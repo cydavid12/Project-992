@@ -1,4 +1,4 @@
-"""Real hourly weather of five years (Open-Meteo archive, ERA5) -> month tables and 1-hour transition chances for the runtime. Writes Runtime/app/director/climate.json."""
+"""Real hourly weather (ten years for miami, norway, swiss-alps, nocturne, elysium; five years, 2020-2024, for the rest, because of the service limit) (Open-Meteo archive, ERA5) -> month tables and 1-hour transition chances for the runtime. Writes Runtime/app/director/climate.json."""
 import json, math, os, time, urllib.request
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
