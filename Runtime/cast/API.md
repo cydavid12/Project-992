@@ -17,7 +17,7 @@ Its `_process` runs after main's. It reads `main.director` (`ego traffic people 
 | people | `people.gd`, `crowd.gd` | 24 bodies per season (summer, autumn, winter by temperature), 16 sets of colours, 21 clips, 4 levels (9000, 3100, 900, 260 triangles), one MultiMesh per body and level, bone table in the shader. Walkers, couples, groups at doors, benches, crossings of the director, umbrellas in rain; number by hour, shops and rain. Nobody appears in view |
 | parked cars | `parked.gd` | rt/vehicle's traffic scenes in the painted bays |
 | actors | `actor.gd` | any recorded thing: `open(name)`, `at(seconds)`; matrices per piece, positions per point for bending bodies |
-| moments | `events.gd` | table `SCENES`: every id of `director/events.json`, how it looks, where it may stand. `played`, `missed` (with the reason) |
+| moments | `events.gd` | table `SCENES`: every id of `director/events.json`, how it looks, where it may stand. `played`, `missed` (with the reason); group `event_player`, `showing()` = `[{id, t0}]` really in the picture |
 | sky | `skyshow.gd`, `fx.gd` | fireworks, drone show, beams, meteors, rocket, lightning; smoke, spray, lights |
 | movers | `movers.gd` | the director's trains, boats, aircraft, flocks |
 

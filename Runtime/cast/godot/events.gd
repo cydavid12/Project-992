@@ -19,7 +19,7 @@ const SCENES := {
 	"hologram_fish": {"do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
 	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
 	"steam_burst": {"do": "steam"}, "geyser": {"do": "geyser"}, "petals": {"do": "petals"}, "holiday_lights": {"do": "strings"}, "halloween_lights": {"do": "strings", "warm": true},
-	"villain_chase": {"do": "cross", "a": "villain_chase"}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
+	"villain_chase": {"do": "none"}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
 	"train_passes": {"do": "mover"}, "metro": {"do": "mover"}, "freight_train": {"do": "mover"}, "steam_train": {"do": "mover"},
 	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 60, "side": -3.6, "rows": 5, "confetti": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
 	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 160, "wash": [1.0, 0.42, 0.40], "scale": 1.7}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
@@ -35,6 +35,19 @@ var _water := {}; var _ledges := PackedVector3Array(); var _ledge_a := PackedFlo
 var _trail := PackedVector3Array()     # where the Porsche has been, newest last, 2 m apart
 var _ahead := PackedVector3Array()
 var ctx := {}
+
+func _init() -> void: add_to_group("event_player")
+
+## What stands in the picture now: [{id, t0}]. For the collection and the sound.
+func showing() -> Array:
+	var cam := get_viewport().get_camera_3d(); var out := []
+	if cam == null: return out
+	for s: Dictionary in _on.values():
+		if s.do == "mover" or s.do == "strings" and (ctx.night < 0.05 or s.lines.is_empty()): continue
+		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.t0}); continue
+		var at: Array = s.nodes.filter(func(n: Node) -> bool: return n is Node3D and n.is_visible_in_tree() and cam.is_position_in_frustum((n as Node3D).global_position))
+		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.t0})
+	return out
 
 func open(dir: String) -> void:
 	for k: String in _on.keys(): _end(k)

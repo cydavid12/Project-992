@@ -7,7 +7,7 @@ const COLOURS := [Color(1.0, 0.55, 0.16), Color(1.0, 0.12, 0.06), Color(0.20, 0.
 func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 	kind = s.f; out = Vector3(c.fwd.x, 0, c.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
 	if dir == Vector3.ZERO: return
-	 rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
+	rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
 	match kind:
 		"fireworks": at = Vector3(c.x, 0, c.z) + out * clampf(r, 900.0, 2000.0); far = (at - Vector3(c.x, 0, c.z)).length(); pts = CastFx.Points.new(12 * SHELL * 3); add_child(pts)
 		"drones": at = Vector3(c.x, 0, c.z) + out * clampf(r, 700.0, 1400.0); far = (at - Vector3(c.x, 0, c.z)).length(); pts = CastFx.Points.new(260); add_child(pts)
