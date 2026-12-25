@@ -47,6 +47,6 @@ void main() {
 	if (z > -.2 && h < .03) h = max(h - pc.dt * .0012, 0.0);
 	vec2 e = min(vec2(p), vec2(M - 1 - p)); float rim = smoothstep(24.0, 2.0, min(e.x, e.y)) * smoothstep(.4, 1.5, -z), r = max(smoothstep(.72 * pc.deep, pc.deep, -z), rim) * min(1.0, pc.dt / .12); h += r * (max(sea_now.x - z, 0.0) - h); q += r * (sea_now.yz - q);
 	float near = max(a.w, max(max(imageLoad(S0, cl(p + ivec2(1, 0))).w, imageLoad(S0, cl(p - ivec2(1, 0))).w), max(imageLoad(S0, cl(p + ivec2(0, 1))).w, imageLoad(S0, cl(p - ivec2(0, 1))).w)));
-	float thr = mix(.42, .12, min(1.0, near * 1.6)), v = rise / sqrt(G * max(h, .05)), B = a.w; if (h > .04 && v > thr && r < .05) { float t = min(1.0, .35 + (v - thr) * 2.5); B += (t - B) * min(1.0, pc.dt / (t > B ? .12 : .5)); } else B *= 1.0 - min(1.0, pc.dt / .35);
+	float on = min(.42, .03 + .13 * h / pc.dx), thr = on * mix(1.0, .3, min(1.0, near * 1.6)), v = rise / sqrt(G * max(h, .05)), B = a.w; if (h > .04 && v > thr && r < .05) { float t = min(1.0, .35 + (v - thr) * 2.5); B += (t - B) * min(1.0, pc.dt / (t > B ? .12 : .5)); } else B *= 1.0 - min(1.0, pc.dt / .35);
 	if (isnan(h) || isnan(q.x) || isnan(q.y) || h > 60.0) { h = max(-z, 0.0); q = vec2(0); B = 0.0; } imageStore(S2, p, vec4(h, q, B));
 }

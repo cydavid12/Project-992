@@ -1,12 +1,11 @@
 extends SceneTree
 ## Pictures and numbers from the real-time ocean without the app: godot --path Runtime/app -s res://ocean/check.gd -- out=/abs/dir bed=/abs/bed.f32 look=atlantic cam=x,y,z at=x,y,z wind=6,-2 swell=2.1,11.5,2.9,.2 depth=8 seconds=40 shots=30,31 step=.0333 boat=1
-var o: Dictionary = {"out": "/tmp", "bed": "", "look": "atlantic", "cam": "0,8,0", "at": "0,0,-60", "wind": "8,0", "swell": "0,10,0,.2", "depth": "8", "fetch": "300000", "seconds": "3", "shots": "3", "step": ".0333", "boat": "0", "fov": "50", "sun": "12,140", "fast": "0", "name": "s"}
-var ocean: Ocean992; var cam := Camera3D.new(); var t := 0.0; var n := 0; var shots: Array = []; var log_h := []; var boat: MeshInstance3D; var busy := false
+var o: Dictionary = {"out": "/tmp", "bed": "", "look": "atlantic", "cam": "0,8,0", "at": "0,0,-60", "wind": "8,0", "swell": "0,10,0,.2", "depth": "8", "fetch": "300000", "seconds": "3", "shots": "3", "step": ".0333", "boat": "0", "fov": "50", "utc": "2026-06-21T16:00:00", "lat": "25.78", "lon": "-80.13", "cloud": ".3", "fog": "0", "fast": "0", "name": "s"}
+var ocean: Ocean992; var cam := Camera3D.new(); var t := 0.0; var n := 0; var shots: Array = []; var log_h := []; var boat: MeshInstance3D; var busy := false; var rig := SkyRig.new()
 func v(k: String) -> PackedFloat64Array: return PackedFloat64Array(Array(o[k].split(",")).map(func(q: String) -> float: return float(q)))
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args(): var p := a.split("=", true, 1); if p.size() == 2: o[p[0]] = p[1]
-	shots = Array(v("shots")); var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_SKY; e.sky = Sky.new(); var m := PhysicalSkyMaterial.new(); e.sky.sky_material = m; e.sky.radiance_size = Sky.RADIANCE_SIZE_512; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.ssr_enabled = o.fast == "0"; e.fog_enabled = true; e.fog_density = .00012; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 1.0; env.environment = e; root.add_child(env)
-	var sun := DirectionalLight3D.new(); var s := v("sun"); sun.rotation_degrees = Vector3(-s[0], s[1], 0); sun.light_energy = 1.0; sun.light_color = Color(1, .93, .84); root.add_child(sun); var c := v("cam"); root.add_child(cam); cam.position = Vector3(c[0], c[1], c[2]); var a := v("at"); cam.look_at_from_position(cam.position, Vector3(a[0], a[1], a[2])); cam.fov = float(o.fov); cam.far = 40000; cam.near = .3
+	shots = Array(v("shots")); root.add_child(rig); rig.env.ssr_enabled = o.fast == "0"; var c := v("cam"); root.add_child(cam); cam.position = Vector3(c[0], c[1], c[2]); var a := v("at"); cam.look_at_from_position(cam.position, Vector3(a[0], a[1], a[2])); cam.fov = float(o.fov); cam.far = 40000; cam.near = .3
 	ocean = (load("res://ocean/ocean.tscn") as PackedScene).instantiate(); root.add_child(ocean); var w := v("swell"); ocean.configure({"look": o.look, "depth": float(o.depth), "fetch": float(o.fetch), "swell": Vector4(w[0], w[1], w[2], w[3])})
 	if o.bed != "":
 		var f := FileAccess.open(o.bed, FileAccess.READ); var d := f.get_buffer(f.get_length()); var h := d.slice(0, 24).to_float32_array(); var im := Image.create_from_data(int(h[0]), int(h[1]), false, Image.FORMAT_RF, d.slice(24)); ocean.set_bed(im, Rect2(h[2], h[3], h[4], h[5])); _land(im, Rect2(h[2], h[3], h[4], h[5]))
@@ -20,12 +19,22 @@ func _land(im: Image, r: Rect2) -> void:                                # the ba
 	st.generate_normals(); var g := MeshInstance3D.new(); g.mesh = st.commit(); var m := StandardMaterial3D.new(); var c: Vector3 = Ocean992.LOOKS[o.look].sand; m.albedo_color = Color(c.x, c.y, c.z).linear_to_srgb(); m.roughness = .9; m.cull_mode = BaseMaterial3D.CULL_DISABLED; g.material_override = m; root.add_child(g)
 func _process(_d: float) -> bool:
 	if busy: return false
-	var dt := float(o.step); t += dt; n += 1; var c := cam.position; var w := v("wind")
+	var dt := float(o.step)
+	if o.fast == "1" and shots.size() and t < float(shots[0]) - 1.0: dt = .099
+	t += dt; n += 1; var c := cam.position; var w := v("wind")
 	if boat: var a := t * .05; var p := Vector2(c.x, c.z) + Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized() * 45.0 + Vector2(cos(a), sin(a)) * 25.0; var y := -a - PI; var po := ocean.float_pose(p.x, p.y, y, 9, 2.8); boat.position = Vector3(p.x, po.y + .3, p.y); boat.rotation = Vector3(po.pitch, y, -po.roll); ocean.boats = [{"x": p.x, "z": p.y, "yaw": y, "speed": 6.0, "length": 9.0, "beam": 2.8, "draught": .5}]
+	rig.update(float(Time.get_unix_time_from_datetime_string(o.utc)) + t, float(o.lat), float(o.lon), {"cloud": float(o.cloud), "rain": 0.0, "fog": float(o.fog), "humidity": .6, "wetness": 0.0, "snow": 0.0, "snowfall": 0.0, "wind_x": w[0], "wind_z": w[1], "city_glow": 0.0}, dt)
 	ocean.set_state({"time": t, "level": 0.0, "wind": Vector2(w[0], w[1]), "camera": c, "origin_x": 0.0, "origin_y": 0.0, "origin_z": 0.0}); log_h.append(ocean.height_at(c.x - cam.global_basis.z.x * 60, c.z - cam.global_basis.z.z * 60))
 	if o.fast == "1": RenderingServer.viewport_set_disable_3d(root.get_viewport_rid(), shots.is_empty() or t < float(shots[0]) - 3.5 * dt)          # physics only until a picture is near
 	if shots.size() and t >= float(shots[0]): _shot(float(shots.pop_front()))
-	if t >= float(o.seconds) and shots.is_empty() and not busy: print("DONE frames ", n, " heights min %.2f max %.2f" % [log_h.min(), log_h.max()]); return true
+	if t >= float(o.seconds) and shots.is_empty() and not busy: _stats(); print("DONE frames ", n, " heights min %.2f max %.2f" % [log_h.min(), log_h.max()]); return true
 	return false
 func _shot(s: float) -> void:
 	busy = true; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s_%06d.png" % [o.out, o.name, roundi(s * 1000)]); print("SHOT ", s); busy = false
+func _sd(im: Image, ch: int, every := 3) -> String:
+	if im == null: return "none"
+	var a := 0.0; var b := 0.0; var k := 0; var top := -1e9
+	for j in range(0, im.get_height(), every): for i in range(0, im.get_width(), every): var q: float = im.get_pixel(i, j)[ch]; a += q; b += q * q; k += 1; top = maxf(top, q)
+	return "mean %.3f sd %.4f max %.3f" % [a / k, sqrt(maxf(b / k - a * a / k / k, 0.0)), top]
+func _stats() -> void:
+	var g := ocean._gpu; print("long waves: ", _sd(g.cpu[0], 1), " | mid: ", _sd(g.cpu[1], 1), " fold ", _sd(g.cpu[1], 3), " | shore depth: ", _sd(g.cpu[2], 0), " flow ", _sd(g.cpu[2], 1), " breaking ", _sd(g.cpu[2], 3), " corner ", g.cpu_corner)
