@@ -10,6 +10,7 @@ func _initialize():
 	for w in ["wetness", "puddles", "rain", "snow", "sand"]: if a.has(w): kit.weather(w, float(a[w]))
 	if a.get("glb", "none") != "none": vp.add_child(kit.load_glb(a["glb"]))
 	if a.has("place") and kit.has_method("furnish"): vp.add_child(kit.furnish(a["place"]))
+	kit.mats["furniture"].set_shader_parameter("nits", .0004)   # the bench has no physical light units
 	var e := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new()
 	pm.panorama = ImageTexture.create_from_image(Image.load_from_file(a["sky"])); pm.energy_multiplier = float(a.get("skye", "1.0")); sky.sky_material = pm; sky.radiance_size = Sky.RADIANCE_SIZE_256; e.sky = sky; e.background_mode = Environment.BG_SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = float(a.get("exposure", "1.0")); e.ssao_enabled = true; e.ssao_radius = 1.2; e.ssao_intensity = 2.0

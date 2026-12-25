@@ -29,13 +29,14 @@ void fragment() {
 	if (sf == 1 || sf == 2) {
 		if (panel.x > 0.) { vec2 pn = sf == 2 ? vec2(panel.x, 50.) : panel; vec2 c = floor(vec2(s, x) / pn), l = abs(fract(vec2(s, x) / pn + .5) - .5) * pn; id = h21(c + float(surface) * 7.);
 			vec2 j = (1. - smoothstep(vec2(.004), vec2(.009) + fw, l)) * min(vec2(1.), .02 / fw + .1); joint = max(j.x, j.y);
-			base = mix(mix(main_a, main_b, step(.62, h11(floor(c.x / panel_every)))), band_a, step(.72, h11(floor(c.y / 2.) + floor(c.x / 40.) * 3.1))); base *= .90 + .2 * id; }
+			base = mix(mix(main_a, main_b, step(.62, h11(floor(c.x / panel_every)))), band_a, step(.72, h11(floor(c.y / 2.) + floor(c.x / 40.) * 3.1))); base *= .84 + .28 * id; }
 		else base = sf == 2 ? band_a : main_a;
 	} else if (sf == 0) { float l = abs(mod(s + 1.5, 3.05) - 1.525); joint = (1. - smoothstep(.004, .010 + fw.x, l)) * min(1., .02 / fw.x + .1); base *= .92 + .16 * h11(floor((s + 1.5) / 3.05)); }
 	else if (sf == 3) base = tactile_albedo; else if (sf == 5) base = bed_albedo;
 	vec3 mac = texture(macro_ah, vec3(p / 23., 0.)).rgb / .18; vec4 W = texture(wear_tex, p / 13.);
-	vec3 c = base * mix(vec3(1.), S.c, .8) * mix(vec3(1.), mac, .4) * (.88 + .24 * slow);
-	c *= 1. - .6 * joint; c *= 1. - W.a * .5 * dirt; c *= 1. - .55 * W.r * dirt * step(.45, slow); c = mix(c, c * vec3(.66, .62, .55), smoothstep(.5, .85, W.b) * dirt * .55);
+	vec3 c = base * mix(vec3(1.), S.c, .8) * mix(vec3(1.), mac, .4 + .35 * dirt) * (.88 + .24 * slow);
+	c *= 1. - .6 * joint; c *= 1. - W.a * .55 * dirt; c *= 1. - texture(wear_tex, p.yx / 5.3 + .4).a * .45 * dirt;   // gum and drips
+ c *= 1. - .55 * W.r * dirt * step(.45, slow); c = mix(c, c * vec3(.66, .62, .55), smoothstep(.5, .85, W.b) * dirt * .55);
 	float rough = mix(.82, S.r, .5), ao = mix(1., S.ao, .6) * (1. - .5 * joint); vec2 n = S.n * (sf == 3 ? 1.3 : .8) * (1. - joint); float porous = .85;
 	if (sf == 0) { // tyre scuffs on the face, black line at the foot, painted zones
 		float hgt = clamp(1. - x / .15, 0., 1.); int pt = 0;

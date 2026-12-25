@@ -10,12 +10,13 @@ geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug']
 [ -f "cache/geo/$geo/place.npz" ] || python3 "$W/wg_import.py" "$slug"
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
+if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
 [ -f Runtime/streets/godot/streets/gen/road_ah.res ] || echo "note: rt/streets is not built (Runtime/streets/prepare.sh bptc 2048): plain roads, no street furniture"
 [ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built: tiles carry the plants, but none will show"
 only=(); reg=()
-if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=(--only "$r"); reg=("$r"); fi
+if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=("--only=$r"); reg=("$r"); fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"

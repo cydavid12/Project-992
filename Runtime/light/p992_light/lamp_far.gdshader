@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, ambient_light_disabled, specular_disabled;   // not unshaded: Godot drops EMISSION there
 // Light pool on the ground (head = false) or the glowing glass of a lamp (head = true). EMISSION is in nits when physical units are on.
 uniform bool head = false;
 uniform vec3 color = vec3(1.0);
@@ -21,6 +21,7 @@ void fragment() {
 	if (head) { float g = clamp(dist / 220.0, 1.0, 5.0); shape = 1.0 / (g * g); }
 	else { float r2 = dot(q * vec2(2.5, 2.1), q * vec2(2.5, 2.1)); shape = pow(1.0 / (1.0 + r2), 2.0) * (1.0 - smoothstep(0.7, 1.0, length(q))); }
 	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
 	EMISSION = color * nits * level * fade * shape;
 	ALPHA = 1.0;
 }

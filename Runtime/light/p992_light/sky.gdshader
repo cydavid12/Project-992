@@ -74,14 +74,16 @@ void sky() {
 	if (!AT_CUBEMAP_PASS) {
 		vec3 T = to_space(d.y) * vec3(1.1084, 0.9762, 0.9174);
 		float r = acos(clamp(dot(d, sun_dir), -1.0, 1.0)) / 0.00465;
-		if (r < 1.1 && sun_klux > 0.0) {
+		// Reflection probes draw this sky as a plain background. Their pixels are wider than the disc: leave it out there, or the sun lamp counts twice.
+		float px = length(vec2(length(dFdx(d)), length(dFdy(d)))) * 0.6;
+		bool coarse = px > 0.0025;
+		if (r < 1.1 && sun_klux > 0.0 && !coarse) {
 			float mu = sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)));
 			vec3 limb = vec3(1.0) - vec3(0.42, 0.55, 0.72) * (1.0 - mu);
 			L += T * min(sun_klux / 6.79e-5 * 1.25, 4e5) * limb * smoothstep(1.04, 0.96, r);
 		}
 		float mr = acos(clamp(dot(d, moon_dir), -1.0, 1.0)) / 0.00452;
-		float px = length(vec2(length(dFdx(d)), length(dFdy(d)))) * 0.6;
-		if (mr < 1.1) {   // the lit side follows from the real place of the sun
+		if (mr < 1.1 && !coarse) {   // the lit side follows from the real place of the sun
 			vec3 side = normalize(d - moon_dir * dot(d, moon_dir) + 1e-7), n = normalize(side * min(mr, 1.0) - moon_dir * sqrt(max(0.0, 1.0 - min(mr, 1.0) * min(mr, 1.0))));
 			float lit = smoothstep(-0.02, 0.12, dot(n, sun_dir));
 			vec3 mq = n * 3.1;
@@ -95,7 +97,7 @@ void sky() {
 		if (glow[i].z <= 0.0) continue;
 		float a = az - glow[i].x;
 		a = a - TAU * floor(a / TAU + 0.5);
-		L += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * exp(-max(el, 0.0) * 5.0);
+		L += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));   // light thrown up by the whole city also fills the zenith
 	}
 	if (has_clouds > 0.5 && d.y > -0.003) {
 		vec4 c = mix(cloud_at(map_a, shift_a, d), cloud_at(map_b, shift_b, d), map_mix);

@@ -1,0 +1,83 @@
+{
+ "slug": "new-york",
+ "geo_slug": "wg-new-york",
+ "seed": 992,
+ "origin": [
+  40.758,
+  -73.9855
+ ],
+ "utc": -5,
+ "credits": [
+  "usgs",
+  "osm",
+  "nyc"
+ ],
+ "traffic_side": "right",
+ "direction": "route_real.json: 18 chapters, 37.8 km",
+ "sources": {
+  "ny_x58y451.tif": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NY_CMPG_2013/TIFF/USGS_one_meter_x58y451_NY_CMPG_2013.tif",
+  "ny_x58y452.tif": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NY_CMPG_2013/TIFF/USGS_one_meter_x58y452_NY_CMPG_2013.tif",
+  "newyork.osm.pbf": "https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf"
+ },
+ "near_files": [
+  "ny_x58y451.tif",
+  "ny_x58y452.tif"
+ ],
+ "near_box": [
+  -3400,
+  -7300,
+  3400,
+  2000
+ ],
+ "near_step": 2,
+ "osm": "newyork.osm.pbf",
+ "box": [
+  -3300,
+  -7200,
+  3300,
+  1900
+ ],
+ "detail_box": [
+  -768,
+  -768,
+  512,
+  1024
+ ],
+ "first_tiles": "-2,-3,0,1",
+ "default_height": 12.0,
+ "tile": 256,
+ "min_land": 1.0,
+ "street_angle": -29.0,
+ "promenades": [],
+ "commercial_streets": [
+  "7th Avenue",
+  "Broadway",
+  "West 42nd Street",
+  "West 45th Street",
+  "West 46th Street",
+  "West 47th Street",
+  "West 49th Street",
+  "West 50th Street",
+  "West 57th Street",
+  "6th Avenue",
+  "8th Avenue",
+  "5th Avenue",
+  "West 34th Street",
+  "7th Avenue South",
+  "Greene Street",
+  "Wooster Street",
+  "Prince Street",
+  "Spring Street",
+  "Canal Street",
+  "Park Avenue",
+  "Avenue of the Americas",
+  "Madison Avenue",
+  "East 34th Street",
+  "West 44th Street",
+  "West 43rd Street",
+  "West 48th Street"
+ ],
+ "real_openings_to": 24,
+ "rest": "plaza",
+ "pavement": 6.5
+}

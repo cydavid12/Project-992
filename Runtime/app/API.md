@@ -18,6 +18,12 @@ Checks: `timeout 60 godot --headless --path . -s tests/run.gd` (logic), `tests/d
 Benchmark: `tools/play.sh 480x312 -- --bench=5 --out=/abs/folder --sections=battery-day,balanced-night`. Package for the owner: `tools/package_mac.sh`
 (needs `setup_linux.sh --templates`), result `build/Project-992-mac.zip`. What is and is not proven on the Mac: `MAC.md`.
 
+## Put everything together (milestone M1)
+`Runtime/worldgen/build.sh miami first`, `Runtime/director/build_all.sh miami-core miami`, `Runtime/streets/prepare.sh bptc 2048`, then `tools/plug_in.sh` (`--status` lists what is missing).
+Street surfaces new or changed: run the world build with `P992_MATS=1`. `--at=x,z` starts at a point, `--weather=clear|overcast|fog|rain|snow` fixes the weather, `--no-ocean` and `--no-traffic` leave a part out.
+The packed world needs a drawing Godot, not `--headless` (texture arrays would be saved empty). One picture takes 1 to 2 minutes and up to 8.5 GB here: run one at a time.
+`Runtime/light` replaces the former sky of the app; the project uses physical light units (lux, nits).
+
 ## Coordinates
 Metres, X east, Y up, **-Z north**. World positions are 64-bit floats named `x, y, z` in dictionaries, never `Vector3`. The app draws relative to a
 moving origin (rebased every 2 km). A shader that needs world-fixed positions adds `global uniform vec3 p992_origin`.

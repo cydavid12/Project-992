@@ -79,6 +79,9 @@ static func moon(slug: String, local: float) -> Dictionary:
 	var dec := asin(sin(lat) * cos(e) + cos(lat) * sin(e) * sin(lon))
 	var ra := atan2(sin(lon) * cos(e) - tan(lat) * sin(e), cos(lon))
 	var r := _to_sky(ra, dec, t, deg_to_rad(WHERE[slug][0]), WHERE[slug][1])
+	var el: float = r.elevation - deg_to_rad(0.95) * cos(r.elevation)      # seen from the ground, not from the middle of the Earth
+	r["elevation"] = el
+	r["dir"] = Vector3(sin(r.azimuth) * cos(el), sin(el), -cos(r.azimuth) * cos(el))
 	var sl := deg_to_rad(280.459 + 0.98564736 * d + 1.915 * sin(Ms))
 	r["phase"] = fposmod(lon - sl, TAU) / TAU
 	r["lit"] = (1.0 - cos(fposmod(lon - sl, TAU))) * 0.5

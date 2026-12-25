@@ -23,7 +23,7 @@ for k, (ch, p) in lights_mats.EMIT.items():
         m.node_tree.nodes["Level"].outputs[0].default_value = p if ch == "running" else 0.0
 for m in bpy.data.materials:
     m.cycles.emission_sampling = "NONE" if not m.name.startswith("P992_Lamp") else m.cycles.emission_sampling
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; N, L = w.node_tree.nodes, w.node_tree.links; e = N.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(hdri); c = N.new("ShaderNodeTexCoord"); q = N.new("ShaderNodeMapping"); q.inputs["Rotation"].default_value[2] = -math.pi / 2
+w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; N, L = w.node_tree.nodes, w.node_tree.links; e = N.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(hdri); c = N.new("ShaderNodeTexCoord"); q = N.new("ShaderNodeMapping"); q.inputs["Rotation"].default_value[2] = math.pi / 2
 L.new(c.outputs["Generated"], q.inputs[0]); L.new(q.outputs[0], e.inputs[0]); bg = next(n for n in N if n.type == "BACKGROUND"); L.new(e.outputs[0], bg.inputs[0])
 if sun[2] > 0:
     az, el = math.radians(sun[0]), math.radians(sun[1]); l = bpy.data.lights.new("s", "SUN"); l.energy = sun[2]; l.color = (1, .85, .67); l.angle = math.radians(.53); o = bpy.data.objects.new("s", l); sc.collection.objects.link(o); o.rotation_euler = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))).to_track_quat("Z", "Y").to_euler()

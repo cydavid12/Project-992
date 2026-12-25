@@ -99,7 +99,7 @@ class Ground:
         self.ponds = unary_union(inland) if inland else EMPTY
         self.shore = unary_union([self.land, self.surf]).buffer(0)
         # surfaces
-        self.main, car = N.carriageways(self.links, self.juncs)
+        self.main, car = N.carriageways(self.links, self.juncs, bed=N.bed_of(P))
         raw = unary_union([l.poly for l in self.links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in self.juncs] + [l.poly for l in self.links if l.kind == "service"])
         J = unary_union([j["area"].buffer(1.0) for j in self.juncs])
         self.median = unary_union([p for p in (q.buffer(-.45, quad_segs=3).buffer(.45, quad_segs=3) for q in polys(car.difference(raw).difference(J))) for p in polys(p) if p.area > 22 and p.length > 26]).buffer(0)
@@ -250,7 +250,7 @@ class Ground:
         out["median"], rest = take(med)
         near = self.standing(M)
         bl = unary_union(near) if near else EMPTY
-        ring = cut(self.main).buffer(4.3, join_style=1, quad_segs=4).intersection(self.urban) if not cut(self.main).is_empty else EMPTY
+        ring = cut(self.main).buffer(self.D.get("pavement", 4.3), join_style=1, quad_segs=4).intersection(self.urban) if not cut(self.main).is_empty else EMPTY
         com = cut(self.commercial)
         beach_side = cut(unary_union([self.lay["grass"], self.lay["sand"], self.lay["dune"]]))
         strip = ring.difference(beach_side.buffer(-1.2))
@@ -273,7 +273,8 @@ class Ground:
         out["grass"], rest = take(cut(self.lay["grass"]))
         out["plaza"], rest = take(unary_union([cut(self.lay["plaza"]), com, bl.buffer(1.4, join_style=2).intersection(self.urban)]))
         out["concrete"], rest = take(cut(self.paved))
-        out["lawn"] = rest
+        k = self.D.get("rest", "lawn")                            # what covers the ground where the map says nothing: gardens, or paving in a dense city
+        out[k] = unary_union([out[k], rest]) if k in out else rest
         out["road"] = car
         lost = shore.difference(bl.buffer(-.25)).difference(unary_union([q.buffer(1e-4) for g in out.values() for q in polys(g)]))      # slivers that fell between two classes
         out["plaza"] = unary_union([out["plaza"], *[q for q in polys(lost) if q.area > .02]])
@@ -411,12 +412,16 @@ class Ground:
         uv = lambda v0, v1: np.stack([np.c_[s[:-1], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v1)], np.c_[s[:-1], np.full(len(L), v1)]], 1)
         nr = np.c_[-out, np.zeros(len(out))]
         # face towards the road, seen from the road: from b to a
-        m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15))
-        if not lod:                                              # 15 cm kerb stone on top, 4 mm proud of the pavement, corners mitred by their overlap
-            e = .004
-            w = out * .15
-            m.quads("kerb", np.stack([P(b, zb + hb + e), P(a, za + ha + e), P(a + w, za + ha + e), P(b + w, zb + hb + e)], 1)[:, ::-1][:, [3, 0, 1, 2]] if False else
-                    np.stack([P(a, za + ha + e), P(b, zb + hb + e), P(b + w, zb + hb + e), P(a + w, za + ha + e)], 1)[:, ::-1], n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(.15, .3))
+        if lod:
+            m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15))
+        else:                                                    # battered face, rounded nose, 15 cm stone on top, 4 mm proud of the pavement; corners mitred by their overlap
+            K = np.array([[0, 0], [.012, .55], [.03, .86], [.06, .98], [.09, 1.], [.15, 1.]])
+            A = np.r_[0, np.cumsum(np.hypot(np.diff(K[:, 0]), np.diff(K[:, 1]) * .15))]
+            for k in range(len(K) - 1):
+                (x0, h0), (x1, h1) = K[k], K[k + 1]
+                g = np.array([(h1 - h0) * .15, x1 - x0]) / np.hypot((h1 - h0) * .15, x1 - x0)
+                m.quads("kerb", np.stack([P(b + out * x0, zb + hb * h0 + .004 * h0), P(a + out * x0, za + ha * h0 + .004 * h0), P(a + out * x1, za + ha * h1 + .004 * h1), P(b + out * x1, zb + hb * h1 + .004 * h1)], 1),
+                        n=np.c_[-out * g[0], np.full(len(out), g[1])], uv=uv(A[k], A[k + 1])[:, [1, 0, 3, 2]])
             # concrete gutter pan, 45 cm, on the road side
             w = -out * .45
             m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45))
@@ -569,6 +574,7 @@ class Ground:
                             if q < p1 - 6.7 and abs(q - x0) > 8:
                                 pos = l.at(q + 3.35, e + side * 1.12)
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
+            R += self._across(l, lo, hi, dash, W, Y)
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
             n = max(2, int(round((u1 - u0) / 1.2)))
@@ -581,6 +587,35 @@ class Ground:
 
     ARROW = {"through": [[(-.08, 0), (.08, 0), (.08, 1.9), (.32, 1.75), (0, 3.0), (-.32, 1.75), (-.08, 1.9)]],
              "right": [[(-.08, 0), (.08, 0), (.08, 1.45), (.42, 1.75), (.36, 1.42), (.95, 1.95), (.42, 2.5), (.44, 2.12), (-.08, 1.75)]]}
+
+    def _across(self, l, lo, hi, dash, W, Y):
+        """Lines through the places where the lane count changes: the centre line runs on in a smooth curve, lane borders that continue do too."""
+        R = []
+        for (a, m, p, r0), (_, b, q, r1) in zip(l.prof, l.prof[1:]):
+            s0, s1 = max(lo, m - 10, a + (10 if a > 0 else 0)), min(hi, m + 10, b - (10 if b < l.length - .1 else 0))
+            if m - a < 26:                                       # a short piece draws nothing itself: start in its middle
+                s0 = max(lo, a if a == 0 else (a + m) / 2)
+            if b - m < 26:
+                s1 = min(hi, b if b > l.length - .1 else (m + b) / 2)
+            if s1 - s0 < 1:
+                continue
+            bd = []
+            for f, rev in ((p, r0), (q, r1)):
+                ln = sorted([(-u if rev else u, w, -d if rev else d) for u, w, d in f["lanes"]])
+                bd.append([(u + w / 2, d != d2) for (u, w, d), (_, _, d2) in zip(ln, ln[1:])])
+            k = np.clip((l.s - s0) / (s1 - s0), 0, 1)
+            k = k * k * (3 - 2 * k)
+            for e0, c0 in bd[0]:
+                same = [e for e, c in bd[1] if c == c0]
+                if not same:
+                    continue
+                e1 = min(same, key=lambda e: abs(e - e0))
+                if c0:
+                    for o in (-.13, .13):
+                        R += [(g, Y, .2, l) for g in self.line(l, e0 + (e1 - e0) * k + o, s0, s1)]
+                elif abs(e1 - e0) < 1.7:
+                    R += [(g, W, .15, l) for g in self.line(l, e0 + (e1 - e0) * k, s0, s1, dash=dash)]
+        return R
 
     def _arrows(self, R, arm, W):
         for (lid, e), (a, j) in arm.items():

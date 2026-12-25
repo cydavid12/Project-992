@@ -1,0 +1,14 @@
+// Neon tubes and lit letters from the sign sheet (red = glass tube, green = halo). COLOR = gas colour, alpha 0 = painted letters (no light).
+shader_type spatial;
+render_mode cull_disabled, depth_draw_never;
+global uniform float p992_night; global uniform float p992_time;
+uniform sampler2D sign_t : filter_linear_mipmap, repeat_disable;
+void fragment() {
+	vec2 t = texture(sign_t, UV).rg; float core = smoothstep(0.35, 0.6, t.r); float neon = step(0.5, COLOR.a);
+	float flick = 0.93 + 0.07 * sin(p992_time * 50.0 + UV2.x * 7.0) * step(0.9, fract(UV2.x * 3.7));
+	float on = mix(0.05, 1.0, p992_night) * flick * neon;
+	vec3 tube = mix(COLOR.rgb * 0.75 + 0.12, mix(COLOR.rgb, vec3(1.0), 0.45), on);
+	ALBEDO = mix(COLOR.rgb, tube, neon); ROUGHNESS = 0.25;
+	EMISSION = (COLOR.rgb * 1.2 + 0.5) * core * on * 70.0 + COLOR.rgb * t.g * on * 8.0;
+	ALPHA = clamp(core + t.g * on * 0.9, 0.0, 1.0);
+}

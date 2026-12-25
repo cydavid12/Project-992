@@ -1,0 +1,14 @@
+diff --git a/Runtime/worldgen/wg_tiles.py b/Runtime/worldgen/wg_tiles.py
+index d67f941..7af90eb 100644
+--- a/Runtime/worldgen/wg_tiles.py
++++ b/Runtime/worldgen/wg_tiles.py
+@@ -90,6 +90,9 @@ def tile(ij):
+     detail = B.intersection(box(*G.D["detail_box"])).area > 1
+     hs = [K.houses[k] for k in K.tree.query(B)]
+     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
++    try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
++    except OSError: skip = set()
++    hs = [h for h in hs if h.id not in skip]
+     o = (i * T, -j * T, 0)
+     rec = {"x": i, "y": j, "houses": len(hs), "lods": []}
+     for lod in range(4):

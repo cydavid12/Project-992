@@ -131,7 +131,7 @@ func check(t: int) -> void:
 	var l: int = s.lane_of(0)
 	if l != _lane:
 		if l >= g.nl and g.conn_tls[l - g.nl] >= 0 and g.signal_of(l - g.nl, s.now) == 0:
-			note("red_ego", [l - g.nl])
+			note("red_ego", [l - g.nl, s.stat.red_ego, s.v[0], s.a[0], g.until_green(l - g.nl, s.now), g.until_red(l - g.nl, s.now - 1.0), g.until_red(l - g.nl, s.now - 0.3), _who(s, 0), s.held[0].duplicate(), g.lane_len[_lane] if _lane >= 0 else 0.0, g.lane_len[l], _lane - g.nl])
 		if l < g.nl:
 			_road(g.lane_edge[l])
 		_lane = l
@@ -142,14 +142,14 @@ func check(t: int) -> void:
 		for i in range(1, s.CAP):
 			if s.on[i] == 1 and s.pose(i, 1.0).origin.distance_to(s.pose(0, 1.0).origin) < 25.0:
 				who.append(_who(s, i))
-		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, who.slice(0, 5)])
+		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, str(s.lead0), who.slice(0, 5)])
 	if not s.jumped:
 		R.ego_max_jerk = maxf(R.ego_max_jerk, absf(s.a[0] - pj) * 10.0)
 	pj = s.a[0]
 	if s.still[0] > R.max_ego_stand_s:
 		R.max_ego_stand_s = s.still[0]
 	if absf(s.still[0] - 240.0) < 0.05:
-		note("ego_stood_4min", [l, s.why[0], s.wait[0]])
+		note("ego_stood_4min", _queue(s))
 	if t % 3 == 0:
 		_overlap(s, t % 9 == 0)
 	if t % 5 == 0:
@@ -213,6 +213,47 @@ func _overlap(s, all: bool) -> void:
 							if not pair_seen.has(id):
 								pair_seen[id] = 1
 								note("overlaps_ego" if a[0] == 0 or b[0] == 0 else "overlaps_npc", [_who(s, a[0]), _who(s, b[0])])
+
+
+## Who waits for whom, from the Porsche to the head of the queue.
+func _queue(s) -> Array:
+	var out := []
+	var x := 0
+	var seen := {}
+	while x >= 0 and not seen.has(x) and seen.size() < 14:
+		seen[x] = 1
+		var lines := []
+		for m in range(s.pi[x] + 1, s.path[x].size()):
+			if s.path[x][m] >= s.g.nl and lines.size() < 3:
+				lines.append([s.path[x][m] - s.g.nl, snappedf(s.start[x][m] - s.odo[x], 0.1), s.g.signal_of(s.path[x][m] - s.g.nl, s.now)])
+		out.append([x, _who(s, x), s.why[x], snappedf(s.still[x], 1.0), snappedf(s.wait[x], 1.0), s.held[x].duplicate(), lines, snappedf(s.g.lane_len[s.lane_of(x)], 0.1)])
+		var nx := -1
+		var b := 1e9
+		for m in range(s.pi[x], s.path[x].size()):
+			var o = s.occ.get(s.path[x][m])
+			if o == null:
+				continue
+			for w in range(0, o.size(), 3):
+				var d: float = s.start[x][m] - s.odo[x] + o[w + 2]
+				if o[w] != x and s.start[x][m] - s.odo[x] + o[w + 1] > 0.0 and d < b and d < 9.0:
+					b = d
+					nx = o[w]
+		if nx < 0 and "[" in s.why[x]:
+			var q = JSON.parse_string(s.why[x].substr(s.why[x].find("[")))
+			if s.why[x].begins_with("held") or s.why[x].begins_with("yield") or s.why[x].begins_with("queue"):
+				nx = int(q[0])
+			elif s.why[x].begins_with("room"):
+				var o = s.occ.get(int(q[0]))
+				if o != null:
+					for w in range(0, o.size(), 3):
+						if o[w] != x and (nx < 0 or s.v[o[w]] < 0.3):
+							nx = o[w]
+		if nx < 0 or seen.has(nx):
+			for i in s.CAP:
+				if s.on[i] == 1 and i != x and s.pose(i, 1.0).origin.distance_to(s.pose(x, 1.0).origin) < 9.0:
+					out.append(["near", i, _who(s, i), s.why[i], s.held[i].duplicate(), snappedf(s.still[i], 1.0)])
+		x = nx
+	return out
 
 
 func _who(s, i: int) -> Array:

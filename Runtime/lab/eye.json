@@ -1,5 +1,14 @@
 [
  {
+  "owner": "light",
+  "severity": 9,
+  "run": "app_day",
+  "shot": "drive",
+  "stamp": "2026-12-25",
+  "pic": "Handoff/renders/lab/trial_light.jpg",
+  "text": "DO NOT MERGE YET: app_rig.gd in place of core/environment.gd (light 574c9bb, app 66f3577) gives brown murk at noon and near-black at sunrise, sunset and night. Distance from real photographs, app then trial: day 15.1 / 24.7, night 10.2 / 14.5, sunrise 9.1 / 22.5, sunset 7.8 / 19.6. Same with test/app_shot.sh, at quality test and high. Left: app now, right: trial"
+ },
+ {
   "owner": "runtime",
   "severity": 7,
   "run": "app_day",

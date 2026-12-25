@@ -12,6 +12,7 @@ Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 2
   - `Runtime/streets/` road surfaces, markings, decals, kerbs, pavements and street furniture as assets and generators used by worldgen.
   - `Runtime/nature/` vegetation, ground cover, rock, sand, snow and wind, used by worldgen.
   - `Runtime/light/` sky, atmosphere, sun, clouds, night light, reflections, tone mapping: Godot environment and shaders used by runtime.
+  - `Runtime/facades/` hand-finished front buildings of the reference stretch (Ocean Drive first), their windows, ground floors, signs and awnings, as replacements for worldgen's generated houses.
   - `Runtime/recon/` photographic references and reconstruction.
   - `Runtime/lab/` visual quality lab: fixed cameras and seeds, captures, defect detection, scoring, comparison with photographs.
 - Interfaces between tracks are plain files documented in `Runtime/<name>/API.md` (keep them short). If you need something from another track, write a stand-in behind the same interface and say so.
@@ -65,3 +66,26 @@ Match the look and the publicly known techniques of the best open-world and driv
 - **Far view:** merged distant buildings and tree impostors keep the skyline full to the horizon.
 - **Motion:** suspension, weight transfer, small steering corrections, camera with slight delay, shake and speed-dependent field of view; traffic brakes, hesitates and changes lanes for reasons.
 - **Life:** wind in every plant, cloud shadows, birds, steam, litter, flags, blinking signals: something small always moves.
+
+## Every place, same rules, same tools (user, 25 December)
+- Miami is only first. Every place uses the same factory: `Runtime/worldgen/build.sh <slug>`, `Runtime/streets`, `Runtime/nature`, `Runtime/scans`, `Runtime/vehicle`, `Runtime/director`, `Runtime/light`, the lab and the same rubric. No second pipeline, nothing rebuilt that exists (`Runtime/tech/VERDICTS.md`).
+- A place consists of data and style: `Runtime/worldgen/districts/<slug>.json`, `Runtime/places/<slug>/` (building style rules, street set, plant list, light notes, own landmarks). Shared code must not contain assumptions that hold only for Miami; owners of shared code accept such fixes quickly.
+- Tracks `rt/place-<slug>` own their place folder and district file. Changes to shared code: small and general, on the owner's branch by message, or directly if the owner agrees.
+
+## Everything built before stays in use (user, 25 December)
+The earlier libraries are the content of the live world, in every place; they are exported, not rebuilt:
+- `Runtime/cast/` (track rt/cast): supercars, original heroes and creatures, people, showpieces, incidents and crashes (other vehicles only, the Porsche is never damaged, nobody is hurt), celebrations, ambient life, from `World/*` to real-time assets with animation, and the event catalogue `Shared/EVENTS.md` wired to the director's event system.
+- `Runtime/venue/` (track rt/venue): stocked stores and landmarks from `World/stores*`, `World/landmarks*`, tunnels between places from `World/tunnel*` as the live transition, the ten-place day (144 minutes each, `Sources/P992Core`), the sound library `Audio/` in the app, and the earlier app features (collection, world clock, settings).
+- The six landscape and fictional places (Norway, Iceland, Swiss Alps, Amalfi, Nocturne, Elysium) reuse their layouts, materials and effects from `Locations/<slug>/` and `Effects/*` on the shared factory.
+
+## Time (user, 25 December): quality decides, not the date
+The user allows more time than the 48 hours. Do not cut a quality step to meet a date. Work place by place to the standard; a part is done when the lab and an independent reviewer pass it, not when time is up.
+
+## One set path per place (owner's decision, 25 Dec 04:58 UTC)
+
+Each place gets ONE set scenic path, the best drive that place offers, about an hour, closed as a loop or with a seamless tunnel join. The Porsche always follows it; it no longer chooses turns. This replaces the free-roaming corridor network as the thing to build and to judge.
+- Still live, not a film: time of day, weather, traffic, people, events and the Porsche's lane and speed differ on every lap.
+- rt/director owns the path: `Runtime/director/paths/<slug>.json` (ordered road ids and lane centre line in world metres, length, minutes, landmarks passed with their position, direction of travel). It picks the path from the place's road graph and `Runtime/recon/FACTS_<slug>.md`: the famous stretches, the best light and views, few stops, no dull blocks, no U-turns. New York keeps its 73-minute loop from `Runtime/data/new-york/route_real.json`.
+- Everyone builds only what is seen from the path: tiles within sight of it at full detail, everything beyond as skyline. Side streets are built one block deep and carry cross traffic that comes and goes; the Porsche never enters them.
+- Order of work follows the path from its start, so finished stretches join up. The lab judges views taken along the path, every 200 m, both day and night.
+- Later, when a place passes, one or two side branches may be added for variety.

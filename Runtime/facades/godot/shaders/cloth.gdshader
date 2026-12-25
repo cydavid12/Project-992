@@ -1,0 +1,22 @@
+// Awning and umbrella canvas, seen from both sides, light shining through. UV2.x = stripes per UV unit (0 none), UV2.y = how light the second stripe is.
+shader_type spatial;
+render_mode cull_disabled;
+global uniform float p992_night; global uniform float p992_time; global uniform vec2 p992_wind;
+uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
+instance uniform vec4 flood = vec4(0.0);
+instance uniform vec4 flood_geo = vec4(3.6, 3.2, 5.0, 0.0);
+varying vec3 lp;
+void vertex() {
+	lp = VERTEX; float free = COLOR.a < 0.99 ? 1.0 - COLOR.a : 0.0;      // loose edges (valances) move in the wind
+	float w = length(p992_wind) * 0.012 + 0.006; VERTEX += NORMAL * sin(p992_time * 2.3 + VERTEX.x * 3.1 + VERTEX.z * 2.0) * w * free * 4.0;
+}
+void fragment() {
+	vec3 c = COLOR.rgb; float st = UV2.x > 0.01 && UV2.x < 8.5 ? step(0.5, fract(UV.x * UV2.x)) : 0.0; c = mix(c, mix(c, vec3(0.9, 0.88, 0.82), UV2.y), st);
+	float n = texture(noise_t, lp.xz * 0.35 + lp.yy * 0.3).r, n2 = texture(noise_t, lp.xz * 1.7).g;
+	c *= 0.82 + 0.3 * n; c = mix(c, c * vec3(0.55, 0.56, 0.5), smoothstep(0.55, 0.8, n2) * 0.45);       // sun fade and mildew
+	float weave = 0.94 + 0.06 * sin(lp.x * 900.0) * sin((lp.z + lp.y) * 900.0);
+	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= 0.8; }
+	ALBEDO = c * weave; ROUGHNESS = 0.85; SPECULAR = 0.2; BACKLIGHT = c * 0.55;
+	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);      // above the porch: the flood colour; below: warm cafe light
+	EMISSION = c * mix(vec3(1.0, 0.74, 0.46) * 0.55 * step(0.01, flood.a), flood.rgb * flood.a, low) * p992_night * 4.0;
+}

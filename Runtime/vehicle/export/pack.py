@@ -7,6 +7,7 @@ import numpy as np
 from atlas import SIZE, group
 from mesh import LEVELS
 WB = 2.457
+LIFT = (.0006, .0014, .004, .008)          # graphics are laid this far above the paint (metres), or the two reduced surfaces cut through each other
 C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)       # Blender (right, forward, up) -> Godot (right, up, back)
 
 
@@ -18,6 +19,11 @@ def tangents(P, N, U, I):
         np.add.at(T, I[:, i], t); np.add.at(B, I[:, i], s)
     T -= N * (T * N).sum(1, keepdims=True); L = np.linalg.norm(T, axis=1, keepdims=True); alt = np.cross(N, np.where(np.abs(N[:, :1]) < .9, [[1., 0, 0]], [[0, 1., 0]])); T = np.where(L < 1e-9, alt / np.maximum(np.linalg.norm(alt, axis=1, keepdims=True), 1e-9), T / np.maximum(L, 1e-9))
     return np.concatenate([T, np.where((np.cross(N, T) * B).sum(1, keepdims=True) < 0, -1., 1.)], 1)
+
+
+def paint_colour(d, Q):
+    """The paint is one colour, so the shader gets it as a number: small pieces of texture would bring in their neighbours at panel edges."""
+    c = np.load(os.path.join(d, "B0_body_color.npy")); n = len(c); U = Q["P992_Body|paint|U"]; return np.median(c[((1 - U[:, 1]) * n).astype(int).clip(0, n - 1), (U[:, 0] * n).astype(int).clip(0, n - 1)].astype(float), 0).round(4).tolist()
 
 
 class Glb:
@@ -84,7 +90,7 @@ def main(d, out):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); em = lamps(os.path.join(root, "Vehicle", "lights_mats.py"))
     for m in J["materials"]:
         ch, power = em.get(m["name"], ("", 0.0)); info["materials"].append(dict(name=m["name"], view=m.get("view"), channel=ch, power=power, glow=(m.get("glow") or {}).get("color"), rough=m.get("rough"), clear=m["clear"], transmission=m.get("transmission", 0)))
-    por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2
+    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2
     with ProcessPoolExecutor(2) as ex:
         tex = [ex.submit(textures, d, out, l) for l in LEVELS]
         for lod in LEVELS:
@@ -93,7 +99,7 @@ def main(d, out):
             for node in sorted({k.split("|")[0] for k in keys}):
                 W = np.array(J["rig"][node]["world"]); prim = []
                 for k in [k for k in keys if k.split("|")[0] == node]:
-                    P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); h = (P @ W[2, :3] + W[2, 3]) / 1.4
+                    P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
                     if "Spin_" in node:
                         h = np.full(len(P), .15)                     # turns: the same film all round
                     p, n = (P @ C[:3, :3].T).astype(np.float32), (N @ C[:3, :3].T).astype(np.float32); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
@@ -114,7 +120,7 @@ def main(d, out):
             nonlocal_tris = [0]
             for n in J["rig"]:
                 add(n)
-            G.save(os.path.join(out, f"car_L{lod}.glb")); info["triangles"][lod] = nonlocal_tris[0]; info["nodes"] = list(at)
+            G.save(os.path.join(out, f"car_L{lod}.glb")); info["triangles"][lod] = nonlocal_tris[0]; info["paint"] = info.get("paint") or paint_colour(d, Q); info["nodes"] = list(at)
             print(f"PACK L{lod}: {nonlocal_tris[0]} triangles, {os.path.getsize(os.path.join(out, f'car_L{lod}.glb')) / 1e6:.1f} MB, budget {LEVELS[lod]['budget']}", flush=True)
         [t.result() for t in tex]
     json.dump(info, open(os.path.join(out, "car.json"), "w"), indent=1)
