@@ -13,7 +13,7 @@ pk = os.path.join(os.path.dirname(os.path.abspath(A[1])), "bodies.pickle")
 if os.path.exists(pk):
     people._REST.update(pickle.load(open(pk, "rb")))
 n0 = len(people._REST)
-S = scene.build(opt("clip", "loop"), A[0], opt("quality", "final"))
+S = scene.build(opt("clip", "loop"), A[0], opt("quality", "final"), tuple(q for q in opt("events", "").split(",") if q))
 if len(people._REST) > n0:
     try:
         b = pickle.dumps(people._REST)
@@ -30,6 +30,8 @@ def state():
         if o.hide_render or o.type not in ("MESH", "LIGHT"):
             continue
         m = np.array(o.matrix_world); m[1, 3] -= cy; n = o.name
+        if n.startswith(("W992_", "P992T_")):
+            n = n.split("_light_")[0] + (" x%.1f y%.1f" % (m[0, 3], m[1, 3]) if o.type == "LIGHT" else n)
         for a in ("_s0", "_s1", "_t0", "_t1"):
             n = n.replace(a, "")
         if "Drops" in n or "drops" in n or "streams" in n:

@@ -7,6 +7,8 @@ import ny_plan as plan
 import ny_street as street
 import ny_places as places
 import ny_life as life
+import ny_tunnel as tunnel
+import ny_look as look
 from ny_kit import Matrix, Vector
 import buildings as W
 import apply, common, car_wet, weather_fx, wet_road, fog, lights
@@ -14,6 +16,8 @@ import state as fxs
 
 LAP, MID, MOUTH, EXIT, FPS, N = plan.LAP, plan.MID, plan.MOUTH, plan.EXIT, plan.FPS, plan.FRAMES
 EV = float(os.environ.get("NY_EV", "1.05"))
+TUBE_EV = .3                                             # the tunnel library sets its lamps for this exposure
+CAR_WEATHER = os.environ.get("NY_CW", "1") == "1"
 HAZE = (.0190, .0200, .0235)
 WET = dict(wetness=.60, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
 
@@ -50,8 +54,9 @@ def load_car(quality):
 def wrap_materials():
     """World position inside every set material becomes a position within one lap, so both copies of the street look the same."""
     lo = MID - LAP
-    trees = [m.node_tree for m in bpy.data.materials if m.node_tree and m.name.startswith(("TK_", "NY_", "BLD_"))]
-    trees += [g for g in bpy.data.node_groups if g.bl_idname == "ShaderNodeTree" and g.name.startswith(("TK_", "NY_", "BLD_"))]
+    PRE = ("TK_", "NY_", "BLD_", "ST_", "STP_", "VEG_", "LM_")
+    trees = [m.node_tree for m in bpy.data.materials if m.node_tree and m.name.startswith(PRE)]
+    trees += [g for g in bpy.data.node_groups if g.bl_idname == "ShaderNodeTree" and g.name.startswith(PRE)]
     for t in trees:
         ls = [l for l in t.links if l.from_node.type == "NEW_GEOMETRY" and l.from_socket.name == "Position"]
         if not ls:
@@ -67,7 +72,7 @@ def wrap_materials():
 
 
 class City:
-    def __init__(self, clip, track_dir, quality="final"):
+    def __init__(self, clip, track_dir, quality="final", events=()):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.clip, self.sc = clip, bpy.context.scene
         sc = self.sc; nk.LIGHTS.clear()
@@ -81,15 +86,13 @@ class City:
         street.build(col["street"]); places.build(col["street"]); places.far(col["far"])
         # tunnel: the loop's own, or the long dark-ended one of a departure or arrival
         nk.FLAT.mode = {"departure": "after", "arrival": "before"}.get(clip)
-        if clip == "departure":
-            street.tunnel(col["tunnel"], MOUTH, MID + 104., (MOUTH, 148.)); street.stop_wall(col["tunnel"], MID + 104.)
-        elif clip == "arrival":
-            street.tunnel(col["tunnel"], 30., EXIT, (124., EXIT)); street.stop_wall(col["tunnel"], 30.)
-        else:
-            street.tunnel(col["tunnel"])
-        if clip != "loop":                               # the far end keeps the ordinary profile so the next mouth looks the same
+        self.surf, _ = tunnel.build(clip, col["tunnel"])
+        if clip == "loop":
+            tunnel.second(col["tunnel"], MOUTH, MOUTH + 72.)
+        if clip == "arrival":                            # the next mouth stands at the far end of the avenue
             nk.FLAT.mode = None; c2 = col["tunnel2"] = bpy.data.collections.new("NY_tunnel2"); sc.collection.children.link(c2)
-            keep = list(nk.LIGHTS); street.tunnel(c2, tag="B"); nk.LIGHTS[:] = keep; nk.FLAT.mode = {"departure": "after", "arrival": "before"}[clip]
+            keep = list(nk.LIGHTS); tunnel.build("loop", c2); tunnel.second(c2, MOUTH, MOUTH + 72., False, "B"); nk.LIGHTS[:] = keep; nk.FLAT.mode = "before"
+        import road_build; road_build.set_state(wet=.55)                       # damp carried in from the street
         # ---- car, motion, camera
         d = self.d = dict(np.load(os.path.join(track_dir, clip + ".npz")))
         self.i0 = int(np.argmin(np.abs(d["frame"])))
@@ -101,6 +104,11 @@ class City:
         self.y_at = lambda f: float(np.interp(f, d["frame"], d["y"]))
         self.t0 = {"loop": 0., "departure": 0., "arrival": 12.}[clip]     # loop second shown at clip frame 0
         body, ccol = load_car(quality); self.body = body
+        self.cw = None
+        if CAR_WEATHER:                                  # before Motion: it measures the body as it stands
+            import car_weather, car_weather_drive
+            fy = [self.y_at(f) for f in range(n)]; m = MOUTH if clip == "departure" else EXIT; hit = [f for f in range(1, n) if fy[f - 1] < m <= fy[f]]
+            self.cw = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, clip), "new-york", quality=quality, weather="wet", previous="clear", mouth=hit[0] if hit and clip != "loop" else 180)
         info = apply.apply(track_dir, clip, frame0=1, lamps=False)
         self.cam, self.ego = info["camera"], info["ego"]
         self.cam.data.dof.use_dof = True; self.cam.data.dof.focus_distance, self.cam.data.dof.aperture_fstop = 6.8, 5.6
@@ -120,17 +128,23 @@ class City:
         world()
         weather_fx.SHELTER = ((-15., 6., 60., MID + 20.), (-15., 6., MID - LAP - 20., EXIT - LAP))
         v = tuple(float(q) for q in d["v"][self.i0:self.i0 + 2 * n:2])
-        self.fx = weather_fx.Weather(fxs.FXState(seed=1912, track_start=1, speed_track=v, shutter_frames=shutter, loop_frames=N if clip == "loop" else 0, lap=LAP if clip == "loop" else 0., disabled=("exhaust",), **WET), quality)
+        self.fx = weather_fx.Weather(fxs.FXState(seed=1912, track_start=1, speed_track=v, shutter_frames=shutter, loop_frames=N if clip == "loop" else 0, lap=LAP if clip == "loop" else 0., disabled=("exhaust", "spray") if self.cw else ("exhaust",), **WET), quality)
         self.fx.road_film = self._film
         bd = weather_fx.beads; bd.DMIN, bd.PER_M2, bd.CAP = .9, dict(bd.PER_M2, final=4200), dict(bd.CAP, final=60000)
-        self.fx.setup(cars, [], self.cam, body=body)
-        fog.install(sc, HAZE)
-        car_wet.apply(body)
+        self.fx.setup([] if self.cw else cars, [], self.cam, body=body)
+        fog.install(sc, HAZE); self.haze = next(q for q in bpy.data.node_groups[fog.GROUP].nodes["haze"].inputs if q.type == "RGBA" and not q.links)
+        if not self.cw:
+            car_wet.apply(body)
+        look.rough_up("NY_Asphalt"); look.rough_up("NY_Patch", .7)
+        sc.cycles.volume_bounces, sc.cycles.transparent_max_bounces = 2 if self.cw else sc.cycles.volume_bounces, max(32, sc.cycles.transparent_max_bounces)
         sc.view_settings.exposure = EV
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
         W.set_env(hour=20.4, wet=.65, grime=.6, gain=1.1, pixel=2 * math.tan(self.cam.data.angle / 2) / 2560)
         wrap_materials()
         self.lights(); self.copies()
+        self.events = []
+        if events:
+            import ny_events; self.events = [ny_events.EVENTS[e](self) for e in events]
 
     def _film(self, y):
         y = (y + 75.) % LAP - 75.; s = fxs.smooth
@@ -139,10 +153,25 @@ class City:
     # ------------------------------------------------------------------------------------------------ static set
     def copies(self):
         """Street and tunnel exist twice, one lap apart, as linked objects; only the needed copy is rendered."""
-        bpy.context.view_layer.update(); self.static = []
+        self.static, self.fixed = [], []
+        st, self.shopkit = places.HERO; self.shops = [z for z in st if z.crowd]
+        for z in self.shops:                             # staff and customers are posed, so there is one set that follows the visible copy
+            for q in z.crowd.items:
+                for c in list(q["o"].users_collection):
+                    c.objects.unlink(q["o"])
+                self.col["life"].objects.link(q["o"])
+        bpy.context.view_layer.update()
         def add(names, shift, group):
             for o in [o for c in names if c in self.col for o in self.col[c].objects if o.type != "EMPTY"]:
-                m = o.matrix_world.copy(); q = o.copy(); q.parent = None; q.matrix_world = Matrix.Translation((0, shift, 0)) @ m
+                m = o.matrix_world.copy()
+                if o.type == "LIGHT":                    # shop and tunnel lamps: own data, so that each copy can fade by distance
+                    q = o.copy(); q.data = o.data.copy(); q.parent = None; q.matrix_world = Matrix.Translation((0, shift, 0)) @ m; self.sc.collection.objects.link(q)
+                    q.name = f"{o.name}_{group}"; self.fixed.append((q, group, m.translation.y + shift, o.data.energy, group[0] == "t")); continue
+                if o.type != "MESH" or not len(o.data.vertices):
+                    continue
+                if group == "t0" and (o.parent or o.animation_data):
+                    continue                             # turning parts keep their own object
+                q = o.copy(); q.parent = None; q.matrix_world = Matrix.Translation((0, shift, 0)) @ m
                 self.sc.collection.objects.link(q)
                 v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v)
                 e = np.array(m); yy = v.reshape(-1, 3) @ e[1, :3] + e[1, 3] + shift; solid = len(o.data.polygons) > 0
@@ -155,6 +184,9 @@ class City:
             add(tun, 0., "t0"); add(tun, LAP, "t1")
         else:
             add(tun, 0., "t0"); add(["tunnel2"], LAP, "t1")
+        turning = [o for o in self.col["tunnel"].objects if o.type == "MESH" and (o.parent or o.animation_data)] if self.clip != "loop" else []
+        for o in turning:
+            self.sc.collection.objects.link(o)
         for c in ("street", "tunnel", "tunnel2"):
             if c in self.col:
                 self.sc.collection.children.unlink(self.col[c])
@@ -198,6 +230,9 @@ class City:
             vis = on[g] and hi > cy - 34. and not (small and lo - cy > 130.)
             o.hide_render = not vis; shown += vis
         s = fxs.smooth; lit = 0
+        for o, g, y0, w, tube in self.fixed:             # shop lamps fade out far ahead; tunnel lamps never change while they can be seen
+            q = y0 - cy; e = (1. if tube else 1. - s(95., 125., q)) * s(-42., -30., q) * on[g]
+            o.hide_render = e <= 0.; o.data.energy = w * e; lit += e > 0
         for o, l, y0 in self.lamps:
             k = math.ceil((cy - 24. - y0) / LAP) * LAP
             if l["group"].startswith("tunnel") and self.clip != "loop":
@@ -209,9 +244,11 @@ class City:
             if dep and y0 + k > EXIT - 40. and not l["group"].startswith("tunnel"):
                 e = 0.
             o.location.y, o.hide_render = y0 + k, e <= 0.; o.data.energy = l["watts"] * e; lit += e > 0
-        # the eye opens a little under the river and closes again on the way up, over about 35 m each way
-        yy = (cy + 75.) % LAP - 75.
-        sc.view_settings.exposure = EV + .28 * s(MOUTH - 12., MOUTH + 24., yy) * (1. - s(EXIT - 26., EXIT + 14., yy))
+        # the eye settles to the lamps of the tube and opens again on the way up: 14 m before the mouth to 52 m inside, as tunnel_mouth.exposure
+        yy = (cy + 75.) % LAP - 75.; far_in = 1e3
+        deep = min(yy - MOUTH if self.clip != "arrival" or yy > EXIT else far_in, EXIT - yy if not dep else far_in); u = min(max((deep + 14.) / 66., 0.), 1.); u = u * u * (3 - 2 * u)
+        sc.view_settings.exposure = EV + (TUBE_EV - EV) * u
+        self.haze.default_value = (*(h * (1. - .92 * u) for h in HAZE), 1.)
         # signals, boards, car lamps
         ph = street.set_signals(t)
         for o, l, _ in self.lamps:
@@ -228,11 +265,21 @@ class City:
             o.location = (p.x, p.y + cy, p.z)
             if "org" in o:
                 a = list(o["org"]); a[1] = p.y; o["org"] = a
+        for z in self.shops:
+            z.pose(int(round(t * FPS)) % N + 1); base = -LAP if cy < MID else 0.
+            for q in z.crowd.items:
+                q["o"].location.y += base; yq = q["o"].location.y
+                if not -9. < yq - cy < 95.:
+                    q["o"].hide_render = True
         life.fly(self.heli, bf, t % 60., cy, v)
+        for e in self.events:
+            e(f, cy)
         sc.frame_set(bf); bpy.context.view_layer.update()
         self.fx.update(bf)
+        if self.cw:
+            self.cw.set(int(f))
         return dict(cam_y=round(cy, 3), car_y=round(y, 3), v=round(v, 1), static=shown, lights=lit, people=n, signals=ph)
 
     def scene_object(self):
-        self.movers = self.traffic.roots
+        self.movers = lambda: self.traffic.roots() + [r for e in self.events for r in getattr(e, "movers", ())]
         return self

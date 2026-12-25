@@ -15,4 +15,4 @@ def prepare(track_dir):
 
 def build(clip, track_dir, quality, events=()):
     import ny_scene
-    return ny_scene.City(clip, track_dir, quality).scene_object()
+    return ny_scene.City(clip, track_dir, quality, events).scene_object()

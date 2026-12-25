@@ -81,7 +81,8 @@ class Traffic:
             z = lambda y: nk.FLAT(y) if -40. < y < 300. else plan.profile(y); n = round(LAP / (2 * math.pi * v.R)); roll = 2 * math.pi * n / LAP * v.R    # wheels close exactly
             def at(q):
                 yy = fn(t + q / FPS) + k
-                return (x, yy, z(yy) - (.012 if h else 0.)), h, math.atan2(z(yy + s * 2.7) - z(yy), 2.7), s * (yy - k) * roll
+                sh = plan.shift(yy) if h else 0.; turn = math.atan2(plan.shift(yy + .5) - plan.shift(yy - .5), 1.) if h else 0.
+                return (x + sh, yy, z(yy) - (.012 if h else 0.)), h - turn, math.atan2(z(yy + s * 2.7) - z(yy), 2.7), s * (yy - k) * roll
             y = y0 + k; on = y - cy < 420. and v.name not in self.never and y > self.after and not (v.name in self.first and y < 330.)
             v.show(on)
             if on:
@@ -173,7 +174,7 @@ class People:
 
 
 # ------------------------------------------------------------------------------------------------ steam
-VENTS = ((2.9, 432., 2.70, .22, 5.2, .75), (-12.4, 321., 2.70, .22, 5.2, .75), (2.9, 556., 2.70, .22, 5.2, .75), (-3.9, 402.4, .03, .30, 3.4, .34), (KR + 1.8, 319.3, .16, .42, 3.6, .26), (-9.2, 472., .02, .30, 3.6, .36), (KL - 1.8, 532.3, .16, .42, 3.4, .28))
+VENTS = ((2.9, 432., 2.70, .22, 5.2, .75), (-12.4, 321., 2.70, .22, 5.2, .75), (2.9, 556., 2.70, .22, 5.2, .75), (-3.9, 402.4, .03, .30, 3.6, .42), (-7.2, 383.2, .03, .30, 3.4, .36), (KR + 1.8, 319.3, .16, .42, 3.6, .26), (-9.2, 472., .02, .30, 3.6, .36), (KL - 1.8, 532.3, .16, .42, 3.4, .28))
 
 
 class Steam:

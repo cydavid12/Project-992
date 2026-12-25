@@ -35,6 +35,10 @@ def cut_road(col, y0, y1, name):
     puddles(b.obj(name, col), b)
 
 
+# settled trenches, kerb corners and the hollows where cars stand at the light: (x, y, half width, half length, depth)
+LOWS = ((3.5, 351.5, .8, 3.4, 1.), (-2.0, 352.6, .75, 1.7, .95), (1.45, 356.2, .5, 1.1, .95), (-4.6, 357.6, 1.3, .8, 1.), (3.3, 379.5, .9, 2.6, 1.), (-.9, 377.2, .7, 1.3, .9), (-6.9, 349., .9, 2.2, .95), (-1.3, 296., 1.3, .7, .9), (1.2, 312., .5, 2.4, .9), (-.7, 405.5, .8, 1.5, .95), (2.9, 436., .8, 2.4, 1.), (-1.8, 520., .8, 1.7, .95), (.9, 548., .5, 2.2, .9))
+
+
 def puddles(o, b, only=None):
     """Authored standing water: gutters, wheel ruts and low spots. only = materials that take part."""
     v = np.array(b.v); x, y = v[:, 0], v[:, 1]
@@ -42,7 +46,8 @@ def puddles(o, b, only=None):
     n = (q(.9, .23, 1.) + q(1.7, .11, 4.) + np.sin(y * .37 + 2. * np.sin(x * .8)) + np.sin(y * .083)) / 4
     edge = np.clip(np.maximum(1 - (KR - x) / .9, 1 - (x - KL) / .9), 0, 1) * (np.abs(v[:, 2]) < .05)
     rut = sum(np.exp(-((np.abs(x - c) - .82) / .2) ** 2) for c in (0., plan.INNER, plan.ON1, plan.ON2))
-    val = np.clip(edge * (.65 + .4 * n) + np.clip((n - .28) * 1.5, 0, .8) + .30 * rut * np.clip(n + .35, 0, 1), 0, 1)
+    lows = sum(np.exp(-(((x - a) / p) ** 2 + ((y - c) / q) ** 2) ** 2) * k for a, c, p, q, k in LOWS)
+    val = np.clip(np.maximum(edge * (.65 + .4 * n), lows) + np.clip((n - .28) * 1.5, 0, .8) + np.clip((n - .28) * 1.5, 0, .8) + .30 * rut * np.clip(n + .35, 0, 1), 0, 1)
     if only:
         use = np.zeros(len(val)); ok = {i for i, m in enumerate(b.mats) if m in only}
         for f, m in zip(b.f, b.m):
@@ -58,6 +63,52 @@ def strip(b, x0, x1, y0, y1, mat="NY_Paint", lift=.003):
     b.grid(m, n, lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, zz(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v) + lift), mat)
 
 
+def ribbon(b, x, w, y0, y1, mat="NY_Paint", lift=.003, step=1.5):
+    """Painted line whose centre follows x(y)."""
+    n = max(1, math.ceil((y1 - y0) / step)); ys = [y0 + (y1 - y0) * i / n for i in range(n + 1)]
+    h = lambda q, y: FLAT(y) - (.03 * max(0., (-5.4 - q) / 8.3) if UP <= y <= DOWN else 0.) + lift
+    V = [(x(y) + e * w, y, h(x(y) + e * w, y)) for y in ys for e in (-1, 1)]
+    b.add(V, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)], mat)
+
+
+def ramp_lines(b, y0, y1):
+    """Lines of a ramp: the oncoming side parts from ours round the island between the tubes."""
+    ribbon(b, lambda y: plan.YELLOW + .11, .05, y0, y1, "NY_PaintYellow"); ribbon(b, lambda y: plan.YELLOW - .11 + plan.shift(y), .05, y0, y1, "NY_PaintYellow")
+    ribbon(b, lambda y: -1.6, .06, y0, y1); ribbon(b, lambda y: -8. + plan.shift(y), .06, y0, y1); ribbon(b, lambda y: 1.55, .05, y0, y1)
+    a, e = (y0, y1) if plan.shift(y0) < plan.shift(y1) else (y1, y0)                                    # a = tube end, e = street end
+    s = 1 if e > a else -1; y = a + s * 13.
+    while (e - y) * s > 6. and plan.shift(y) < -.35:                                                 # yellow chevrons before the island nose
+        g = -plan.shift(y); b.add([(plan.YELLOW, y, FLAT(y) + .003), (plan.YELLOW, y + s * .4, FLAT(y + s * .4) + .003), (plan.YELLOW - g, y - s * g + s * .4, FLAT(y - s * g + s * .4) + .003), (plan.YELLOW - g, y - s * g, FLAT(y - s * g) + .003)], [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], "NY_PaintYellow"); y += s * 2.4
+
+
+def island(col):
+    """Kerbed nose between the tubes: granite wall growing out of it, impact cushion, keep-right plate, wash lamp and a cabinet."""
+    b = B(); X1 = plan.YELLOW - .42; X0 = -7.32
+    for yp, s in ((END, -1), (EXIT, 1)):
+        n = 7; ys = [yp + s * 1.75 * i for i in range(n + 1)]
+        for a, e in zip(ys, ys[1:]):
+            l0, l1 = X0 + (X1 - X0 - .5) * plan.smooth(4., 13., abs(a - yp)), X0 + (X1 - X0 - .5) * plan.smooth(4., 13., abs(e - yp)); p, q = sorted((a, e)); lp, lq = (l0, l1) if a < e else (l1, l0)
+            zp, zq = FLAT(p), FLAT(q); V = [(lp, p, zp - .2), (X1, p, zp - .2), (X1, p, zp + .17), (lp, p, zp + .17), (lq, q, zq - .2), (X1, q, zq - .2), (X1, q, zq + .17), (lq, q, zq + .17)]
+            b.add(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0), (4, 5, 6, 7)], "NY_Kerb")
+        y0, y1 = sorted((yp + s * .02, yp + s * 8.)); z = FLAT(yp + s * 8.)
+        V = [(x, y, h) for y in (yp, yp + s * 8.) for x in (-6.55, -6.05) for h in (FLAT(y) + .1, FLAT(y) + (3.6 if y == yp else 1.55))]
+        b.add(V, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3)] if s < 0 else [(2, 3, 1, 0), (5, 7, 6, 4), (1, 5, 4, 0), (6, 7, 3, 2), (3, 7, 5, 1)], "NY_Stone")
+        for i in range(8):                               # stepped coping
+            t = i + .5; h = FLAT(yp) + 3.6 + (z + 1.55 - FLAT(yp) - 3.6) * t / 8.; ya = yp + s * t
+            b.box((-6.66, ya - .5, h - .02), (-5.94, ya + .5, h + .16), "NY_StoneTrim", .025)
+        c = yp + s * 9.6; z = FLAT(c)                    # cushion of yellow cells with a chevron face
+        for i in range(3):
+            y = c - s * (.9 - .85 * i); b.box((-6.75, y - .38, z + .17), (-5.85, y + .38, z + 1.0), "NY_Yellow", .07)
+            for h in (.32, .62):
+                b.box((-6.76, y - .385, z + h), (-5.84, y + .385, z + h + .11), "TK_Black", .05)
+        y = c + s * 1.5; b.tube([(-6.3, y, z + .1), (-6.3, y, z + 2.5)], .035, "TK_Galv", 8)
+        for f in (-1, 1):
+            b.box((-6.6, y + f * .04 - .008, z + 1.65), (-6.0, y + f * .04 + .008, z + 2.4), "NY_White", .004)
+            text(b, "KEEP", "Oswald", (-6.3, y + f * .055, z + 2.14), .14, "TK_Black", 0. if f < 0 else math.pi, .5); text(b, "RIGHT", "Oswald", (-6.3, y + f * .055, z + 1.94), .14, "TK_Black", 0. if f < 0 else math.pi, .5); text(b, ">", "Oswald", (-6.3, y + f * .055, z + 1.7), .17, "TK_Black", 0. if f < 0 else math.pi, .5)
+        light("cutwash", (-6.3, yp + s * 3.4, FLAT(yp) + 3.9), (-6.3, yp + s * 12., FLAT(yp + s * 12.)), (1., .80, .54), 60., (.5, .3), 150, False, 110.)
+    b.obj("NY_Island", col)
+
+
 def lane_lines(b, y0, y1, dash=True):
     for x in (-.11, .11):
         strip(b, plan.YELLOW + x - .05, plan.YELLOW + x + .05, y0, y1, "NY_PaintYellow")
@@ -71,8 +122,8 @@ def lane_lines(b, y0, y1, dash=True):
 
 def markings(col):
     b = B(); P = "NY_Paint"
-    lane_lines(b, plan.EXIT, UP - 8, False); lane_lines(b, DOWN + 8, END, False)
-    for a, c in ((UP - 8, JS[0] - 12.6), (JS[0] + 12.4, JS[1] - 12.4), (JS[1] + 12.4, JS[2] - 12.4), (JS[2] + 12.4, DOWN + 8)):
+    ramp_lines(b, plan.EXIT, UP); ramp_lines(b, DOWN, END)
+    for a, c in ((UP, JS[0] - 12.6), (JS[0] + 12.4, JS[1] - 12.4), (JS[1] + 12.4, JS[2] - 12.4), (JS[2] + 12.4, DOWN)):
         lane_lines(b, a, c)
         if a >= UP:
             for x in (1.62, -11.2):
@@ -102,11 +153,29 @@ def markings(col):
         strip(b, x0, x1, y0, y1, "NY_Patch", .0016)
         for a, c, d, e in ((x0 - .03, x0 + .03, y0, y1), (x1 - .03, x1 + .03, y0, y1), (x0, x1, y0 - .03, y0 + .03), (x0, x1, y1 - .03, y1 + .03)):
             strip(b, a, c, d, e, "TK_Seal", .0022)
+    tar(b)
     for x, y in ((-.7, 296.), (-3.9, 402.)):
         b.box((x, y, .001), (x + 1.5, y + 2.4, .024), "NY_Steel", .008)
     puddles(b.obj("NY_Markings", col), b, ("NY_Patch", "TK_Seal"))
-    for x, y in [(R.uniform(-10., 1.2), R.uniform(UP, DOWN)) for _ in range(26)] + [(-.45, 330.), (.5, 344.), (-.3, 385.), (.2, 541.), (.35, 558.)]:
+    for x, y in [(R.uniform(-10., 1.2), R.uniform(UP, DOWN)) for _ in range(26)] + [(-.45, 330.), (.5, 344.), (1.05, 350.6), (-3.1, 353.9), (-.75, 358.3), (-.3, 385.), (.2, 541.), (.35, 558.)]:
         inst(cover(), "NY_Cover", col, (x, y, .002 - .03 * max(0., (-5.4 - x) / 8.3)), R.uniform(0, 6))
+
+
+def tar(b):
+    """Cracks sealed with bitumen, wandering along and across the lanes, denser where the camera stands or slows."""
+    r = random.Random(5)
+    for k in range(64):
+        y = r.uniform(343., 361.) if k < 16 else r.uniform(376., 400.) if k < 24 else r.uniform(UP + 3, DOWN - 9); x = r.uniform(-8.5, 3.) if k > 12 else r.uniform(-4.4, 2.6)
+        a = r.choice((0., 0., 1.35, 1.7)) + r.uniform(-.25, .25) + math.pi / 2 * (k % 3 == 0) * 0; n = r.randint(8, 26); P = []
+        for i in range(n):
+            P.append((x, y)); a += r.uniform(-.42, .42); x += .22 * math.sin(a); y += .22 * math.cos(a)
+        if any(not (KL + .6 < p[0] < KR - .5) or any(abs(p[1] - J) < 4.6 and k < 16 for J in JS) for p in P):
+            continue
+        V = []; zz = lambda q, h: FLAT(h) - .03 * max(0., (q - 1.6) / 2.5) - .03 * max(0., (-5.4 - q) / 8.3)
+        for i, p in enumerate(P):
+            c, d = P[max(i - 1, 0)], P[min(i + 1, n - 1)]; u = Vector((d[0] - c[0], d[1] - c[1])).normalized(); w = r.uniform(.018, .042) * (.3 if i in (0, n - 1) else 1.)
+            V += [(p[0] + e * u.y * w, p[1] - e * u.x * w, zz(p[0], p[1]) + .0026 + .00001 * k) for e in (-1, 1)]
+        b.add(V, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n - 1)], "TK_Seal")
 
 
 def cover():
@@ -157,6 +226,34 @@ def pavements(col):
     d.obj("NY_Grates", col)
 
 
+def cut_dress(b):
+    """What a hundred years leave on a ramp wall: wash lamps, conduits, drain pipes, seep stains, cabinets, clearance plates and poster frames."""
+    r = random.Random(77)
+    for y0, y1, pr in ((EXIT, UP, 0), (DOWN, END, 1)):
+        for s, x in ((1, CR), (-1, CL)):
+            f = -s * math.pi / 2; X = lambda d0, d1: sorted((x - s * d0, x - s * d1))
+            deep = [y for y in np.arange(y0 + 1.5, y1 - 2, 6.) if FLAT(y) < -1.1]
+            for y in deep:
+                z = FLAT(y); top = .28
+                b.box((X(.13, .34)[0], y - .13, top - .05), (X(.13, .34)[1], y + .13, top + .16), "TK_Galv", .03); b.box((X(.16, .32)[0], y - .10, top - .062), (X(.16, .32)[1], y + .10, top - .05), "NY_Panel", 0)
+                light("cutwash", (x - s * .42, y, top - .08), (x - s * .10, y, z), (1., .78, .50), 26., (.24, .24), 150, False, 105.)
+                b.tube([(x - s * .07, y + 1.1, .45), (x - s * .07, y + 1.1, z + .5), (x - s * .16, y + 1.1, z + .28)], .055, "TK_Galv", 8)     # downpipe and its stain
+                w = r.uniform(.25, .6); b.quad(*[(x - s * .006, y + 1.1 + (-s) * e * w * k, h) for e, h, k in ((-1, z + .22, 1.), (1, z + .22, 1.), (1, z + 1.7, .4), (-1, z + 1.7, .4))], "NY_Stain")
+            if len(deep) > 2:
+                P = [(x - s * .05, y, max(FLAT(y) + 2.05, -9)) for y in np.arange(deep[0] if pr else y0, (y1 if pr else deep[-1]) + .1, 1.5) if FLAT(y) + 2.05 < .3]
+                if len(P) > 1:
+                    b.tube(P, .03, "TK_Galv", 6, False); b.tube([(a, c, h + .09) for a, c, h in P], .02, "TK_Rubber", 6, False)
+                y = deep[-2] + 3.3 if pr else deep[1] + 3.3; z = FLAT(y)
+                b.box((X(0, .28)[0], y - .45, z + .3), (X(0, .28)[1], y + .45, z + 1.5), "NY_Green" if s > 0 else "NY_Steel", .02)
+                y = deep[-3] + 3.2 if pr else deep[2] + 3.2; z = FLAT(y) + .75; h = min(1.5, .3 - z)
+                if h > .9:                               # framed theatre bill
+                    m = "NY_Bill_" + ("petals" if s > 0 else "city")
+                    if m not in bpy.data.materials:
+                        import ny_places; nk.led(m, ny_places.art(m.split("_")[-1]), gain=.35)
+                    b.box((X(0, .06)[0], y - .8, z - .06), (X(0, .06)[1], y + .8, z + h + .06), "TK_AluDark", .01)
+                    b.quad(*[(x - s * .065, y - s * e * .74, q) for e, q in ((-1, z), (1, z), (1, z + h), (-1, z + h))], m, (.05, 0., .8, 1.))
+
+
 def cuts(col):
     """Granite-capped retaining walls with railings down to the portals, walkways and wall lamps."""
     b = B()
@@ -188,7 +285,7 @@ def cuts(col):
                     for q in (1.6, 3.2, 4.6):
                         b.box((min(x, x - s * .012), y + q - .04, z + .48), (max(x, x - s * .012), y + q + .04, z + .56), "TK_Black", 0)
         yn, d = (y0, 1) if y0 == EXIT else (y1, -1)
-    b.obj("NY_Cuts", col)
+    cut_dress(b); b.obj("NY_Cuts", col)
     for y0, y1, t in ((UP - .2, UP, 0), (DOWN, DOWN + .2, 1)):   # crash cushions at the wall noses
         q = B()
         for x in (CR + .18, CL - .18):
@@ -369,6 +466,7 @@ def lamps(col):
     ys_r, ys_l = (212., 241., 276., 305., 334., 382., 411., 440., 469., 492., 524., 553., 582., 610.), (226., 246., 290., 320., 349., 397., 426., 455., 484., 538., 567., 597., 619.)
     for s, x, ys in ((1, KR + .55, ys_r), (-1, KL - .55, ys_l)):
         for y in ys:
+            x = (CR + .62 if s > 0 else CL - .62) if not UP < y < DOWN else KR + .55 if s > 0 else KL - .55
             inst(me, "NY_LampPole", col, (x, y, WALK), 0. if s > 0 else math.pi)
             light("street", (x - s * 2.65, y, 9.2), (x - s * 3.0, y, 0), (.86, .94, 1.), 330., (.6, .26), 150, True, 150.)
 
@@ -442,4 +540,4 @@ def cart(col, at, name, menu, rot=0.):
 
 def build(col):
     road(col); cut_road(col, EXIT, UP, "NY_CutRoadA"); cut_road(col, DOWN, END, "NY_CutRoadB")
-    markings(col); pavements(col); cuts(col); signals(col); lamps(col); furniture(col)
+    markings(col); pavements(col); cuts(col); island(col); signals(col); lamps(col); furniture(col)

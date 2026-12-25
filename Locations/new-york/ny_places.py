@@ -11,7 +11,7 @@ FR, FL, H, LAP = plan.FACE_R, plan.FACE_L, plan.HALF, plan.LAP
 J0, J1, J2 = plan.J0, plan.J1, plan.J2
 PORTAL = plan.MOUTH + LAP
 SIDEWALK = 4.                                            # building line of the cross streets behind their kerb
-CX = (plan.CUT_L + plan.CUT_R) / 2                       # axis of tunnel, anchorage and bridge
+CX = plan.AXIS                                           # axis of anchorage and bridge
 
 
 # ------------------------------------------------------------------------------------------------ street walls
@@ -33,6 +33,112 @@ FLOORS = {"tenement": (4, 7), "prewar": (9, 17), "warehouse": (6, 10), "glass_to
 STOCK = {"A": ["tenement"] * 5 + ["prewar"] * 3 + ["warehouse"], "T": ["prewar"] * 3 + ["warehouse"] * 3 + ["tenement"] * 2 + ["glass_tower", "deco_tower"]}
 
 
+# frontage kept for the hero stores: (from, to, side)
+RESERVED = ((290.6, 299.2, "R"), (351.0, 357.05, "R"), (374.9, 387.2, "R"), (461.8, 480.4, "R"))
+WINTER = "winter"
+
+
+def carve(run, cuts):
+    """Takes the reserved ranges out of a finished row; what is left of a cut building becomes a walk-up of that width."""
+    for a, e in cuts:
+        out = []
+        for s, y, w in run:
+            for p, q in ((y, min(y + w, a)), (max(y, e), y + w)):
+                if y + w <= a or y >= e:
+                    out.append((s, y, w)); break
+                n = max(1, round((q - p) / 7.6))
+                if q - p > 4.4:
+                    out += [("warehouse", p, q - p)] if 14. < q - p < 23. else [("tenement", p + (q - p) * i / n, (q - p) / n) for i in range(n)]
+        run = out
+    return run
+
+
+def hero_stores(col):
+    """Shops with real rooms where the car stops or passes at 7 to 20 m, each under its own building. Returns the streets of stores.py."""
+    import stores
+    q = math.pi / 2; k = W.Kit("nyH", seed=21); st = [stores.Street(n, seed=i + 4) for i, n in enumerate(("ny_corner", "ny_south", "ny_north"))]
+    y0 = J1 + SIDEWALK + H; c, s, n = st
+    # the corner that faces the car at the red light: deli, instruments of light, sports shoes under one corner block
+    x = FR + .12
+    for kind in ("deli", "electronics", "sneaker"):
+        w = stores.SIZE[kind][0] if stores.SIZE else {"deli": 7., "electronics": 6.4, "sneaker": 7.6}[kind]
+        c.add(kind, (x + w / 2, y0, .15), 0.); x += w + .04
+    wide = x - FR; k.add("prewar", (FR + wide / 2, y0 - .02, .15 + 4.65), 0., width=round(wide, 2), depth=12., floors=9, lod=0, ground="plain", blank=("back", "right"), lit=1.25, clutter=.7, rooftop=["water_tower", "bulkhead", "vent"])
+    c.add("newsstand", (plan.KERB_R + 2.35, 390.2, .15), q)
+    p = s.add("pharmacy", (FR, 294.9, .15), -q); s.over(k, "tenement", p, floors=5, lod=1, blank=("back", "left", "right"), lit=1.1)
+    p = s.add("pizza", (FR, 354.45, .15), -q); s.over(k, "tenement", p, floors=5, lod=1, blank=("back", "left"), lit=1.2, rooftop=["water_tower", "chimney"])
+    p = n.add("diner", (FR, 466.4, .15), -q); s_ = n.add("theatre", (FR, 475.6, .15), -q)
+    k.add("warehouse", (FR, 471.1, .15 + 4.7), -q, width=18.5, depth=13., floors=7, lod=1, ground="plain", blank=("back", "left", "right"), lit=1.2, clutter=.5)
+    k.build(col)
+    for z, cam in ((c, (0., 344., 1.5)), (s, (0., 322., 1.5)), (n, (0., 452., 1.5))):
+        z.build(col, camera=cam, season=WINTER)
+    flank(col, y0, 12.2)
+    return st, k
+
+
+def flank(col, y0, depth):
+    """Avenue side of the corner block: tiled shop wall with a stone foot, one display window, two lit poster cases, standpipe, meters, a pull-down gate."""
+    b = B(); f = FR; y1 = y0 + depth; q = -math.pi / 2; X = lambda a, e: (f - e, f - a)
+    def slab(a, e, p, r, z0, z1, m, v=.01):
+        b.box((X(a, e)[0], p, z0), (X(a, e)[1], r, z1), m, v)
+    slab(-.2, .05, y0 + .1, y1, .15, 4.95, "NY_TileDark", 0); slab(0, .12, y0 + .1, y1, .15, .75, "NY_StoneTrim", .02); slab(0, .22, y0 + .05, y1, 4.35, 4.72, "NY_StoneTrim", .03); slab(0, .30, y0 + .05, y1, 4.72, 4.84, "NY_Gold", .02)
+    for y in (y0 + .32, y0 + 4.4, y0 + 8.4, y1 - .3):
+        slab(0, .16, y - .24, y + .24, .15, 4.35, "NY_StoneTrim", .03)
+    for i, (y, kind) in enumerate(((y0 + 1.45, "rings"), (y0 + 3.15, "city"), (y0 + 6.4, "dunes"))):
+        m = "NY_Case_" + kind
+        if m not in bpy.data.materials:
+            nk.led(m, art(kind), gain=1.1)
+        w = .62 if i < 2 else 1.5; slab(.02, .15, y - w - .07, y + w + .07, 1.05, 3.05, "TK_AluDark", .015)
+        b.quad(*[(f - .156, y - e * w, z) for e, z in ((-1, 1.12), (1, 1.12), (1, 2.98), (-1, 2.98))], m, (0., 0., .62 if i < 2 else 1., 1.))
+        b.tube([(f - .1, y, 3.75), (f - .5, y, 3.95), (f - .62, y, 3.72)], .018, "NY_PoleDark", 6); b.lathe([(.03, .1), (.14, .0), (.13, -.01)], "NY_PoleDark", (f - .62, y, 3.62), 14); b.lathe([(.12, .0), (0, .012)], "NY_CartGlow", (f - .62, y, 3.61), 12)
+        light("shop", (f - .62, y, 3.55), (f - .1, y, 1.6), (1., .78, .5), 34., (.2, .2), 130, False, 85.)
+    text(b, "TONIGHT ON MERIDIAN", "Oswald", (f - .17, y0 + 6.4, 3.16), .17, "NY_Letter", q, 2.7)
+    for i in range(24):                                  # roller gate of the service entrance
+        slab(.0, .06 + .02 * (i % 2), y0 + 8.8, y1 - .6, .2 + i * .115, .31 + i * .115, "TK_Galv", 0)
+    slab(0, .12, y0 + 8.7, y1 - .5, 2.96, 3.3, "NY_PoleDark", .03)
+    for y in (y0 + 4.85, y0 + 5.0):                      # standpipe and meters beside the poster
+        b.tube([(f - .1, y - .02, .55), (f - .22, y - .02, .55)], .05, "NY_Gold", 10)
+    for i in range(3):
+        slab(.05, .22, y0 + 8.05 - i * .28 - .1, y0 + 8.05 - i * .28 + .1, 1.3, 1.6, "TK_Galv", .03)
+    b.tube([(f - .09, y0 + 8.62, .2), (f - .09, y0 + 8.62, 4.6)], .045, "TK_Galv", 8)
+    b.obj("NY_Flank", col)
+
+
+def water_towers(col, kits):
+    """Tanks at the front edge of lower roofs, dark against the glowing sky."""
+    k = W.Kit("nyW", seed=8); r = random.Random(3); last = -99.
+    for kit, _ in kits:
+        for o in getattr(kit, "buildings", ()):
+            x, y, z = o.at; h = z + o.height
+            if abs(x) < 25. and 14. < h < 52. and y - last > 13.:
+                s = 1 if x > 0 else -1; k.part("water_tower", at=(x + s * 3.4, y + r.uniform(-1.5, 1.5), h), r=r.uniform(1.6, 2.05), h=r.uniform(3.4, 4.2), legs=r.uniform(3., 4.4)); last = y
+    k.build(col)
+
+
+def trees(col):
+    """Bare honey locusts in kerb pits, wound with small warm lamps for the winter."""
+    import vegetation
+    lib = vegetation.Library(quality="draft", season="winter", states={"locust": "bare"}); src = [lib.asset("locust", i, 1).data for i in range(2)]; me2 = []
+    g = np.random.default_rng(4)
+    for me in src:
+        v = np.empty(len(me.vertices) * 3, "f"); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); r = np.hypot(v[:, 0], v[:, 1])
+        ok = np.flatnonzero((v[:, 2] > 1.) & (v[:, 2] < 7.5) & (r < 2.6)); w = np.where(v[ok, 2] < 3., 2.5, 1.); b = B(); bulbs(b, [tuple(p) for p in v[g.choice(ok, 420, p=w / w.sum())] + g.normal(0, .025, (420, 3))], .013, "NY_Fairy"); me2.append(b.mesh("NY_FairyLights%d" % len(me2)))
+    pit = B()
+    pit.box((-.62, -.75, -.02), (.62, .75, .012), "TK_Black", 0)
+    for i in range(12):
+        if abs(i - 5.5) > 1.6:
+            pit.box((-.6, -.74 + i * .124, .005), (.6, -.68 + i * .124, .022), "TK_Iron", .003)
+    pit = pit.mesh("NY_TreePit")
+    for i, (x, y) in enumerate([(plan.KERB_R + .95, y) for y in (284.6, 301.8, 321.6, 338.)] + [(plan.KERB_L - .95, y) for y in (281., 305., 327., 341.5, 545., 562.)] + [(plan.KERB_R + .95, y) for y in (536.5, 565.5)]):
+        a = float(g.uniform(0, 6.28)); sc = float(g.uniform(.62, .78))
+        for m in (src[i % 2], me2[i % 2]):
+            o = nk.inst(m, "NY_Tree", col, (x, y, .15), a); o = o or col.objects[-1]; o.scale = (sc,) * 3
+        nk.inst(pit, "NY_TreePit", col, (x, y, .15), 0.)
+        light("tree", (x, y, 3.1), (x, y, 0.), (1., .72, .42), 16., (.9, .9), 175, False, 80.)
+    if lib.col.name in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.unlink(lib.col)
+
+
 def streets(col):
     r = random.Random(47); kits = []; PLAIN.clear()
     c = SIDEWALK + H
@@ -40,6 +146,7 @@ def streets(col):
         for side in "RL":
             k = W.Kit(f"ny{tag}{side}", seed=1912)
             run = plots(r, y0, y1, STOCK[pool])
+            run = carve(run, [q[:2] for q in RESERVED if q[2] == side])
             for i, (s, y, w) in enumerate(run):
                 right = side == "R"
                 near, far = ("right", "left") if right else ("left", "right")       # sides as seen from the avenue
@@ -73,6 +180,7 @@ def streets(col):
         k.add(s, (x, y, 0.), W.face(x, y, 0., y), height=h, lod=3, **({"form": f} if f else {}))
     kits.append((k, False))
     n = 0
+    water_towers(col, kits[:8])
     for k, lamps in kits:
         k.build(col)
         for l in k.lights() if lamps else ():
@@ -83,7 +191,7 @@ def streets(col):
 
 
 PLAIN = []                                               # glass frontages that need dressing: (side, y0, y1)
-SHOPS_ = (("NORTHLIGHT", "GALLERY"), ("CORAL & PINE", "HOMEWARES"), ("THE READING ROOM", "BOOKS  PRINTS  MAPS"), ("ARGYLE", "MENSWEAR"), ("STARLING", "INSTRUMENTS"))
+SHOPS_ = (("NORTHWALL", "GALLERY"), ("CORAL & PINE", "HOMEWARES"), ("THE READING ROOM", "BOOKS  PRINTS  MAPS"), ("ARGYLE", "MENSWEAR"), ("FIDDLE & REED", "INSTRUMENTS"))
 
 
 def dress(col, i, side, y0, y1):
@@ -188,7 +296,7 @@ def board(col, name, at, w, h, yaw, kind, lines=(), gain=5., turns=0, fit=1.):
         b.box((x - .03, -.75, -h / 2 - .28), (x + .03, .1, -h / 2 - .2), "TK_Galv", 0)
     b.box((-w / 2, -.78, -h / 2 - .2), (w / 2, -.2, -h / 2 - .17), "TK_Galv", 0)
     for s, font, hf, zf, m in lines:
-        text(b, s, font, (0, -.035, (zf - .5) * h - hf * h / 2), hf * h, m, 0., w * .86)
+        at_ = (zf - .5) * h - hf * h / 2; text(b, s, font, (hf * h * .035, -.022, at_ - hf * h * .04), hf * h, "NY_LetterDark", 0., w * .86, bold=.022); text(b, s, font, (0, -.035, at_), hf * h, m, 0., w * .86)
     b.obj("NY_Board_" + name, col, at, yaw)
     n = Vector((math.sin(yaw), -math.cos(yaw), 0)); c = np.array(im["mean"]); c = c / c.max()
     light("board", Vector(at) + n * .25, Vector(at) + n * 6 + Vector((0, 0, -3.5)), tuple(float(v) for v in c), 15. * (w * h) ** .85 * gain / 5., (w * .8, h * .8), 170, False, 130.)
@@ -238,22 +346,22 @@ def marquee(col, name, side, y, title, lines, blade, tone="NY_LetterRed", L=9.):
 def theatre(col):
     A, Rr, Bl, Pk, W_ = "NY_LetterAmber", "NY_LetterRed", "NY_LetterBlue", "NY_LetterPink", "NY_Letter"
     q = math.pi / 2; t = .42                             # boards are turned towards the traffic that reads them
-    marquee(col, "moon", "R", 399., "MOONLIT PIER", ("A NEW MUSICAL COMEDY", "TONIGHT AT EIGHT"), "HALCYON", Rr)
-    marquee(col, "lantern", "R", 447., "THE LANTERN THIEF", ("LAST SIX WEEKS", "BOX OFFICE OPEN"), "ORPHEUM", A)
+    marquee(col, "moon", "R", 399., "MOONLIT PIER", ("A NEW MUSICAL COMEDY", "TONIGHT AT EIGHT"), "HALVORNE", Rr)
+    marquee(col, "lantern", "R", 447., "THE LANTERN THIEF", ("LAST SIX WEEKS", "BOX OFFICE OPEN"), "PALADOUR", A)
     marquee(col, "paper", "L", 421., "PAPER BALLROOM", ("A PLAY IN TWO ACTS",), "GRANDEUR", Bl)
-    marquee(col, "north", "L", 487., "NORTH OF MIDNIGHT", ("SONGS AND DANCES", "LIMITED RUN"), "VESTA", Pk)
-    marquee(col, "comet", "R", 541., "COMET SEASON", ("OPENING NIGHT",), "MERIDIAN", Rr)
-    marquee(col, "ferry", "L", 570., "THE LAST FERRY", ("HELD OVER",), "ALDINE", A)
+    marquee(col, "north", "L", 487., "NORTH OF MIDNIGHT", ("SONGS AND DANCES", "LIMITED RUN"), "ODALINE", Pk)
+    marquee(col, "comet", "R", 541., "COMET SEASON", ("OPENING NIGHT",), "MIRANDEL", Rr)
+    marquee(col, "ferry", "L", 570., "THE LAST FERRY", ("HELD OVER",), "ALDWYNE", A)
     for n, side, y, z, w, h, kind, turns, lines in (
             ("a", "R", 387., 13.5, 9., 12., "dunes", 0, (("SOFT HORIZONS", "Pacifico", .10, .86, W_), ("THE DESERT ALBUM", "Oswald", .05, .10, W_))),
-            ("b", "L", 392., 15., 13., 9., "waves", 2, (("TIDE", "Bungee", .26, .52, W_),)),
+            ("b", "L", 392., 15., 13., 9., "waves", 2, (("QUILLANE", "Bungee", .26, .52, W_),)),
             ("c", "R", 421., 17., 10., 14., "city", 0, (("NIGHT", "Limelight", .12, .92, A), ("EDITION", "Limelight", .10, .80, A))),
-            ("d", "L", 440., 20., 12., 16., "petals", 0, (("BLOOM", "Limelight", .13, .55, W_), ("SPRING HOUSE FLOWERS", "Oswald", .035, .44, W_))),
+            ("d", "L", 440., 20., 12., 16., "petals", 0, (("WINTER ROSES", "Limelight", .13, .50, W_), ("THE FLOWER MARKET, OPEN ALL NIGHT", "Oswald", .06, .40, W_))),
             ("e", "R", 465., 13., 11., 8., "bands", -3, (("OPEN LATE", "Bungee", .24, .56, W_),)),
             ("f", "L", 462., 11.5, 9., 6.5, "pulse", 4, (("LIVE JAZZ", "Monoton", .24, .82, W_),)),
             ("g", "R", 486., 21., 9., 18., "deep", 0, (("UNDER", "Bungee", .07, .90, W_), ("OCEAN HALL", "Oswald", .06, .16, W_))),
-            ("h", "R", 528., 15., 9., 11., "rings", 0, (("ENCORE", "Bungee", .11, .56, W_),)),
-            ("i", "L", 532., 17., 12., 13., "dunes", 1, (("WANDER", "Limelight", .16, .80, W_),)),
+            ("h", "R", 528., 15., 9., 11., "rings", 0, (("SECOND BOW", "Bungee", .13, .52, W_),)),
+            ("i", "L", 532., 17., 12., 13., "dunes", 1, (("FARTHER WEST", "Limelight", .16, .80, W_),)),
             ("j", "R", 566., 18., 9., 14., "waves", -2, (("BRIGHTER", "Pacifico", .11, .72, W_), ("EVENINGS", "Pacifico", .11, .56, W_))),
             ("k", "L", 594., 15., 12., 10., "city", 0, (("STAY UP", "Bungee", .17, .88, A),)),
             ("l", "R", 596., 13.5, 8., 9., "petals", 0, (("SUPPER CLUB", "Limelight", .10, .52, W_),))):
@@ -262,7 +370,7 @@ def theatre(col):
         board(col, n, (f - s * (half * math.sin(t) + .75), y, z), w, h, yaw, kind, lines, turns=turns)
     hotel(col, "L", 383.5, "HOTEL ALDERMAN"); hotel(col, "R", 285., "THE WINFIELD"); hotel(col, "L", 296., "CARLOW HOUSE")
     b = B()                                              # smaller neon on both walls
-    for s_, font, side, y, z, hh, m in (("COCKTAILS", "Pacifico", "R", 377.8, 6.4, .85, Pk), ("HOTEL", "Bungee", "L", 380., 8., .8, Rr), ("24 HOURS", "Monoton", "L", 477., 6.4, .7, Bl), ("DANCING", "Monoton", "R", 475., 6.5, .8, A), ("SOUVENIRS", "Bungee", "R", 531., 5.2, .55, Bl), ("DINER", "Bungee", "L", 520., 6.2, .9, Rr), ("RECORDS", "Pacifico", "L", 548., 6.4, .8, W_)):
+    for s_, font, side, y, z, hh, m in (("COCKTAILS", "Pacifico", "R", 377.8, 6.4, .85, Pk), ("HOTEL", "Bungee", "L", 380., 8., .8, Rr), ("24 HOURS", "Monoton", "L", 477., 6.4, .7, Bl), ("DANCING", "Monoton", "R", 455., 6.5, .8, A), ("SOUVENIRS", "Bungee", "R", 531., 5.2, .55, Bl), ("DINER", "Bungee", "L", 520., 6.2, .9, Rr), ("RECORDS", "Pacifico", "L", 548., 6.4, .8, W_)):
         s = 1 if side == "R" else -1; f = FR if side == "R" else FL; x = f - s * 1.15
         for e in (-1, 1):
             text(b, s_, font, (x, y + e * .1, z), hh * .55, m, 0. if e < 0 else math.pi, 1.7)
@@ -296,28 +404,35 @@ def anchorage(col):
     """Granite cable anchorage across the avenue; the tunnel runs through it. Original ornament."""
     import ny_street as st
     b = B(); y, z0, top = PORTAL, nk.FLAT(PORTAL), 17.5; lo, hi = -36., 26.
-    S = [(CX + (p[0] - CX) * 1.0, z0 + p[1]) for p in st.SEC]
-    b.quad((lo, y, z0 - .5), (S[0][0], y, z0 - .5), (S[0][0], y, S[1][1]), (lo, y, S[1][1]), "NY_Stone"); b.quad((S[-1][0], y, z0 - .5), (hi, y, z0 - .5), (hi, y, S[-2][1]), (S[-1][0], y, S[-2][1]), "NY_Stone")
-    zt = 4.6; up = S[1:-1]; n = len(up)
-    b.quad((lo, y, S[1][1]), (S[1][0], y, S[1][1]), (S[1][0], y, zt), (lo, y, zt), "NY_Stone"); b.quad((S[-2][0], y, S[-2][1]), (hi, y, S[-2][1]), (hi, y, zt), (S[-2][0], y, zt), "NY_Stone")
-    for p, q in zip(up, up[1:]):
-        b.quad((p[0], y, p[1]), (q[0], y, q[1]), (q[0], y, zt), (p[0], y, zt), "NY_Stone")
+    import ny_tunnel as tun
+    zt = 4.6; OA = [(p[0], max(p[1], z0)) for p in tun.outline()]; OB = [(p[0], z0 + p[1]) for p in tun.SECL]; S = [OB[0], OA[-1]]
+    for a, c in ((lo, OB[0][0]), (OB[-1][0], OA[0][0]), (OA[-1][0], hi)):
+        b.quad((a, y, z0 - .5), (c, y, z0 - .5), (c, y, zt), (a, y, zt), "NY_Stone")
+    for O in (OA, OB):                                   # wall above each arch
+        for p, q in zip(O, O[1:]):
+            if q[0] - p[0] > 1e-4:
+                b.quad((p[0], y, p[1]), (q[0], y, q[1]), (q[0], y, zt), (p[0], y, zt), "NY_Stone")
     b.quad((lo, y, zt), (hi, y, zt), (hi, y, top), (lo, y, top), "NY_Stone")
     for x0, x1, x in ((lo, hi, 0),):
         b.box((lo, y + .02, zt), (hi, y + 30., top - .1), "NY_Stone", 0)
-    for p, q in zip(up, up[1:]):                         # voussoir collar round the mouth
-        o = lambda t, k: (CX + (t[0] - CX) * k, z0 + 2.2 + (t[1] - z0 - 2.2) * k); P, Q = o(p, 1.13), o(q, 1.13)
-        m = max(1, round(math.dist(p, q) / .8))
+    for O, dp in ((OA, .24), (OB, .22)):                 # dressed voussoirs round each mouth, one stone after the other along the arch
+        A = np.array(O); ln = np.r_[0., np.cumsum(np.hypot(*np.diff(A, axis=0).T))]; at = lambda t: np.array([np.interp(t, ln, A[:, i]) for i in range(2)])
+        c0 = np.array([(A[0, 0] + A[-1, 0]) / 2, z0 + 2.2]); m = 2 * round(ln[-1] / 1.5) + 1
         for i in range(m):
-            g = lambda a, c, t: (a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t); a, e = i / m + .012, (i + 1) / m - .012
-            V = [(v[0], yy, v[1]) for yy in (y - .22, y + .3) for v in (g(p, q, a), g(p, q, e), g(P, Q, e), g(P, Q, a))]
-            b.add(V, [(0, 1, 2, 3), (4, 5, 1, 0), (3, 2, 6, 7), (1, 5, 6, 2), (4, 0, 3, 7)], "NY_StoneTrim")
+            a, e = ln[-1] * i / m + .012, ln[-1] * (i + 1) / m - .012; t = np.linspace(a, e, 4); I = [at(v) for v in t]
+            def out_(p, r):
+                d = p - c0; d[1] = max(d[1], 0.) if p[1] < z0 + 2.2 else d[1]; return p + d / np.linalg.norm(d) * r
+            R_ = .27 if O is OA else .30                 # the pier between the tubes is .6 m wide
+            r = .62 if abs(i - m // 2) < .5 else .5; E = [out_(p, r if p[1] > z0 + 3.6 else R_) for p in I]; d_ = dp + (.08 if i == m // 2 else 0.)
+            for j in range(3):
+                V = [(v[0], yy, v[1]) for yy in (y - d_, y + .3) for v in (I[j], I[j + 1], E[j + 1], E[j])]
+                b.add(V, [(0, 1, 2, 3), (4, 5, 1, 0), (3, 2, 6, 7)] + ([(4, 0, 3, 7)] if j == 0 else []) + ([(1, 5, 6, 2)] if j == 2 else []), "NY_StoneTrim")
     for z, d, h in ((3.6, .16, .35), (8.4, .3, .28), (8.68, .42, .16), (14.6, .35, .3), (14.9, .6, .25), (15.15, .8, .2), (17.3, .3, .35)):
         for a, c in ((lo, S[0][0] - 1.1), (S[-1][0] + 1.1, hi)) if z < 5 else ((lo, hi),):
             b.box((a, y - d, z), (c, y + .1, z + h), "NY_StoneTrim", .03)
     for x in np.arange(lo + 1., hi, 1.05):              # brackets under the cornice
         b.box((x - .16, y - .55, 14.1), (x + .16, y, 14.62), "NY_StoneTrim", .03)
-    for x in (-34.5, -27.4, -20.2, -13.7, 4.1, 10.6, 17.8, 24.8):
+    for x in (-34.5, -27.4, -20.2, 4.4, 10.6, 17.8, 24.8):
         b.box((x - .9, y - .28, .1), (x + .9, y + .1, 14.1), "NY_Stone", .06); b.box((x - 1.05, y - .42, .1), (x + 1.05, y, 1.5), "NY_StoneTrim", .06)
     for x in np.arange(-11.2, 2., 3.2):                 # blind pointed arcade above the mouth
         P = arch(x, 1.05, 9.3, 11.9, 12); b.add([(p[0], y - .02, p[1]) for p in P] + [(P[-1][0], y - .02, 9.3), (P[0][0], y - .02, 9.3)], [tuple(range(len(P) + 2))[::-1]], "TK_Black")
@@ -326,7 +441,7 @@ def anchorage(col):
             b.add([(v[0], yy, v[1]) for yy in (y - .16, y) for v in (p, q, k(q), k(p))], [(0, 1, 2, 3), (4, 5, 1, 0), (3, 2, 6, 7), (3, 2, 1, 0)], "NY_StoneTrim")
     b.box((CX - 4.6, y - .5, 6.05), (CX + 4.6, y - .3, 7.75), "NY_Green", .05)    # overhead direction sign
     b.box((CX - 4.5, y - .515, 6.15), (CX + 4.5, y - .505, 7.65), "NY_SignGreen", .0)
-    text(b, "RIVER TUNNEL", "Oswald", (CX, y - .53, 6.98), .46, "NY_SignText", 0., 7.6); text(b, "EASTBOUND  KEEP RIGHT", "Oswald", (CX, y - .53, 6.38), .28, "NY_SignText", 0., 7.6)
+    text(b, "River Tunnel", "Oswald", (CX, y - .53, 6.92), .56, "NY_SignText", 0., 7.6, spacing=1.08); text(b, "Eastbound   Keep Right", "Oswald", (CX, y - .53, 6.33), .34, "NY_SignText", 0., 7.6, spacing=1.08)
     b.obj("NY_Anchorage", col)
     for x in (-12.6, 3.):                               # flat wash over the wall beside the sign
         light("flood", (x, y - 3., 5.4), (x, y, 7.6), (1., .76, .50), 130., (.6, .3), 95, False, 420.)
@@ -334,7 +449,7 @@ def anchorage(col):
         light("flood", (x, y - 1.6, 8.9 if -13 < x < 3 else 2.), (x, y + .5, 14.5), (1., .74, .46), w * 6., (1.2, .3), 130, False, 420.)
 
 
-    for x in (-9.2, -.4):                               # portal lamps on brackets above the lanes
+    for x in (-10.7, -1.6):                             # portal lamps on brackets above the lanes
         light("flood", (x, y - 2.6, 5.7), (x, y + .6, 3.4), (1., .80, .55), 60., (1., .3), 110, False, 420.)
 
 
@@ -400,16 +515,21 @@ def far(col):
         if abs(x + 10) < 48:                             # the sky round the bridge tower stays open
             continue
         k.add(s, (x, y, -4.), W.face(x, y, 0, 0) + r.uniform(-.5, .5), height=h, width=r.uniform(26, 46), depth=r.uniform(26, 44), lod=3, lit=.8)
+    import landmarks; landmarks.prepare(); k.add("stepped_tower", (-88., 1230., -4.), W.face(-88., 1230., 0., 0.) + .12, lod=2, lit=1.1)
     k.build(col)
     b = B(); bulbs(b, [(x, y - 1, h + 2.) for x, y, h, _ in spec if h > 180 and abs(x + 10) >= 48], .9, "NY_Beacon"); b.obj("NY_FarBeacons", col)
 
 
 def build(col):
-    k = streets(col)
+    global HERO
+    k = streets(col); HERO = hero_stores(col); trees(col)
     for i, q in enumerate(PLAIN):
         dress(col, i, *q)
     theatre(col); anchorage(col); bridge(col)
     return k
 
 
+HERO = None                                              # (streets of stores.py, kit above them) of the last build
+nk.kit.LIB.update({"NY_TileDark": lambda n: nk._T(n, "long_white_tiles", 1.1, tint=(.055, .075, .07), sat=.5, gain=.9, rough=(-.10, .75), grime=1.1, streak=.9, coat=.35),
+                   "NY_Fairy": lambda n: nk._G(n, (1., .66, .30), 38., False)})
 nk.kit.LIB.update({"NY_SignGreen": lambda n: nk._G(n, (.004, .13, .055), .55, False), "NY_SignText": lambda n: nk._G(n, (.95, 1., .97), 1.8, False)})

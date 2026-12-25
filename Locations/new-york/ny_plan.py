@@ -16,7 +16,9 @@ HOLD = 5.
 # cross-section, metres right of the ego home lane; two-way avenue, 30 mph signed for this fictional street
 INNER, YELLOW, ON1, ON2 = -3.2, -4.8, -6.4, -9.6
 KERB_R, KERB_L, FACE_R, FACE_L = 4.1, -13.7, 9.1, -18.7
-CUT_L, CUT_R = -12.4, 2.8                  # clear width of the open cut and tunnel, walkways included
+CUT_L, CUT_R = -14.7, 2.8                  # clear width of the open cut, walkways included; two tubes behind it
+AXIS = -4.8                                # middle of the anchorage and the bridge
+SPREAD = -2.55                             # the oncoming lanes move this far left to enter their own tube
 HALF = 5.                                  # half roadway of a cross street
 LANE = ((388., 430., 0., INNER), (452., 494., INNER, 0.))   # round a cab stopped at the theatre kerb
 INDICATE = (("l", 372., 428.), ("r", 446., 490.))
@@ -42,6 +44,12 @@ def profile(y, flat=None):
     if y <= 107:
         return -.6 - .075 * (y - 30)
     return -6.375 - .075 * ((y - 107) - (y - 107) ** 2 / 50)
+
+
+def shift(y):
+    """Sideways move of the oncoming lanes on the ramps, where the two directions part for their tubes."""
+    y = (y + 75.) % LAP - 75.
+    return SPREAD * smooth(15., 50., y) * (1. - smooth(214., 249., y))
 
 
 def lane_x(y):

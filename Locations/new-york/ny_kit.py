@@ -44,10 +44,22 @@ def tint_glow(name, col, e, sample=False):
     return _G(name, col, e, sample)
 
 
+def stain(name):
+    """Seep mark below a pipe: dark, patchy, no hard edge."""
+    m, k, bs = kit.new_mat(name); pos = k.pos()
+    k.set(bs.inputs["Base Color"], (.012, .011, .009)); bs.inputs["Roughness"].default_value = .35
+    k.set(bs.inputs["Alpha"], k.math("MULTIPLY", k.ramp(k.noise(k.vm("MULTIPLY", pos, (5., 5., .5)), 1.6, 5., .7), .42, .62), .75))
+    return m
+
+
 def marking(name, col):
     """Thermoplastic with glass beads: scuffed along the wheel paths, still clearly readable when wet."""
     m, k, bs = kit.new_mat(name); pos = k.pos()
-    a = k.ramp(k.math("ADD", k.noise(pos, 11., 7., .72), k.math("MULTIPLY", k.noise(pos, .7, 3.), .5)), .54, .64)
+    xx = k.n("ShaderNodeSeparateXYZ", i0=pos).outputs[0]     # tyres run .8 m each side of every lane centre and take the paint off first
+    q = k.math("ABSOLUTE", k.math("SUBTRACT", k.math("ABSOLUTE", k.math("SUBTRACT", k.math("MULTIPLY", k.math("FRACT", k.math("DIVIDE", k.math("ADD", xx, 17.6), 3.2)), 3.2), 1.6)), .8))
+    wear = k.math("MULTIPLY", k.ramp(q, .0, .42, 1., 0.), .115)
+    grain = k.math("ADD", k.math("ADD", k.math("MULTIPLY", k.noise(pos, 11., 7., .72), .62), k.math("MULTIPLY", k.noise(pos, 46., 5., .75), .38)), k.math("MULTIPLY", k.noise(pos, .7, 3.), .5))
+    a = k.ramp(k.math("SUBTRACT", grain, wear), .55, .65)
     k.set(bs.inputs["Alpha"], a)
     g = k.math("MULTIPLY", k.ramp(k.noise(k.vm("MULTIPLY", pos, (3., .15, 1.)), 1.5, 4.), .3, .7, .62, 1.), k.ramp(k.noise(pos, 30., 5., .7), .35, .6, .7, 1.))
     k.set(bs.inputs["Base Color"], k.mix(1., col, k.grey(g), "MULTIPLY")); bs.inputs["Roughness"].default_value = .6
@@ -59,6 +71,7 @@ def marking(name, col):
 LIB = {
     "NY_Paint": lambda n: marking(n, (.86, .86, .83)),
     "NY_PaintYellow": lambda n: marking(n, (.85, .48, .03)),
+    "NY_Stain": lambda n: stain(n),
     "NY_Asphalt": lambda n: _T(n, "clean_asphalt", 2.4, sat=.3, gain=.52, nrm=1.8, rough=(.05, .95), grime=.9, streak=0., wet="asphalt", layer=("asphalt_02", 2.6, .50), agg=.0062),
     "NY_Patch": lambda n: _T(n, "asphalt_02", 1.9, sat=.3, gain=.42, nrm=1.4, grime=.8, streak=0., wet="asphalt", agg=.0030),
     "NY_Walk": lambda n: _T(n, "concrete_pavement", 2.6, tint=(.93, .95, 1.), sat=.35, gain=.60, grime=1.2, streak=0., wet="concrete", panel=(1.52, 1.52, .30), agg=.0022),
