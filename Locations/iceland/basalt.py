@@ -105,7 +105,7 @@ class Cut:
         upper = (d >= face) & (d < face + 9) & (fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10) > .16)                          # a second tier here and there, set back in the turf
         cap = self.top(u, y, headwall); q = fbm(u / 6.0 + 9, y / 4.0, 2, seed=sd + 10); H = np.where(upper, cap + .25 + 2.3 * smooth(.16, .42, q) * (.55 + .45 * rnd), H); k |= upper & (headwall | (y < -.6))
         lo = np.where(upper, cap - 1.5, np.minimum(self.land(u, y), 0) - .8)
-        over = (np.abs(u) < HALF + .9) & (y > 0); lo = np.where(over & ~upper, np.maximum(lo, np.interp(np.abs(u), [0, 2, 3.6, 4.8, HALF, 6.4], [CROWN, CROWN - .35, CROWN - 1.4, CROWN - 2.7, 1.5, -1.0])), lo)
+        over = (np.abs(u) < HALF + .9) & (y > 0); lo = np.where(over & ~upper, np.maximum(lo, np.interp(np.abs(u), [0, 2, 3.6, 4.8, HALF, 6.4], [7.4, 7.3, 6.9, 6.2, 4.6, 1.5])), lo)
         k &= H > lo + .3; P, F, tint, cp = prisms(c[k], v[k], lo[k], H[k], sd, lambda a, b, z: lean(a, b, z * smooth(.5, 5, np.maximum(np.abs(a) - HALF, z - CROWN)), sd))
         V = self.world(P[:, 0], P[:, 1], P[:, 2]); F = F if self.k > 0 else F[:, ::-1]
         me = T.MeshData(V, [F], {"tint": tint, "low": smooth(3, 0, P[:, 2])}); return me.build(self.col, self.name + "_Columns", self.rock, sharp_deg=30)
@@ -114,7 +114,8 @@ class Cut:
         """Turf surface over the rock: just under the tops of the columns at the edge, climbing into the headland."""
         sd = self.seed; H = crest(u, y, sd); d = np.maximum(self.depth(u, y, True), 0); land = self.land(u, y)
         w = np.maximum.reduce([smooth(9, 24, d), smooth(26, 38, np.abs(u)), smooth(-34, -47, y)]); up = H - .25 + .42 * np.maximum(d - 2.5, 0) + 1.0 * fbm(u / 4.2, y / 4.2, 4, seed=sd + 11) * smooth(1, 6, d)
-        return up * (1 - w) + np.maximum(land + .15, np.where(w > .98, land - .3, -99)) * w
+        z = up * (1 - w) + np.maximum(land + .15, np.where(w > .98, land - .3, -99)) * w
+        return np.where((y > .5) & (np.abs(u) < 11), np.maximum(z, CROWN + 2.6 - .35 * np.maximum(np.abs(u) - 7, 0)), z)        # never down into the bore
 
     def cap(self, reach, headwall):
         g = .33; u = np.arange(-40, 40.01, g); y = np.arange(-reach - 2, 27 if headwall else .1, g); U, Y = np.meshgrid(u, y, indexing="ij"); d = self.depth(U, Y, headwall); Z = self.top(U, Y, headwall)

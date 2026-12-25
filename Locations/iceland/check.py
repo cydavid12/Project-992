@@ -29,7 +29,7 @@ def state(lap):
     return r
 
 
-s.frame(0); a = state(0); s.frame(1800); b = state(1)
+print("LAMPS", len(getattr(s, "next_lamps", [])), flush=True); s.frame(0); a = state(0); s.frame(1800); b = state(1)
 for k in a:
     if k == "cars":   # vehicles are interchangeable copies: compare those within 900 m of the car
         A, B = ([q for q in v if abs(q[1] - a["camera"][-2]) < 900] for v in (a[k], b[k])); print("CLOSE cars", len(A), len(B), np.abs(np.array(A) - np.array(B)).max() if len(A) == len(B) and A else "MISMATCH" if A or B else 0)

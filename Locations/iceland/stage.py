@@ -84,6 +84,8 @@ class Scene:
         import road_build, tunnel_build
         self.road_obs = tunnel_build.build_link(self.line, collection=self.col, quality=self.quality, s_range=(-120, self.line.length + 900), state="damp", light_scale=L.LAMPS)
         road_build.set_state(wet=.8); self.weather_steel(); self.weather_concrete(self.road_obs)
+        for o in [o for o in self.road_obs.values() if o.type == "LIGHT"]:      # the library lights one lap; the same mouth one lap ahead needs its lamps too
+            c = o.copy(); c.matrix_world.translation = o.matrix_world.translation + type(o.location)(self.step); self.col.objects.link(c); self.next_lamps = getattr(self, "next_lamps", []) + [c]
 
     def land(self):
         import terrain as T, water as W
