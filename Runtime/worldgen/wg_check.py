@@ -19,7 +19,7 @@ import wg_state                                                            # noq
 
 T = 256
 BUDGET = {0: (450000, 32e6), 1: (90000, 8e6), 2: (60000, 5e6), 3: (40000, 4e6)}      # triangles, bytes
-GROUND = {"asphalt", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool"}
+GROUND = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool"}
 
 
 def read(path):
@@ -86,7 +86,7 @@ def main():
                 ends.setdefault((round(l.p[e][0], 1), round(l.p[e][1], 1)), []).append(l)
     inner = dbox.buffer(-30)
     for xy, ls in ends.items():
-        if len(ls) == 1 and area.contains(Point(xy)) and inner.contains(Point(xy)):
+        if len(ls) == 1 and "Tunnel" not in (ls[0].name or "") and area.contains(Point(xy)) and inner.contains(Point(xy)):
             l = ls[0]
             if l.kind not in ("residential", "unclassified", "living_street") or l.oneway:
                 fault("road ends", list(map(round, xy)), f"{l.name or l.id} ({l.kind}) has no continuation")

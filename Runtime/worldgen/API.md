@@ -23,11 +23,18 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 - `buildings.json`: per building `footprint` (x east, y north), `base`, `roof`, `top`, `storeys`, `ground_storey`, `storey`, `style`, `height_from` (`height` source, `floors`, `estimate` = ours), `tile`. The lab's inspector reads the raw map footprints with `python3 Runtime/lab/buildings.py <run> wg-miami`.
 - `network.json`: links with height, lanes (`u` right of the line, `dir`), junctions with outline, arms, signal or stop.
 
-**Tile scene:** `ground` and `houses`, one surface per material. Levels: 0 to 170 m real openings; 1 to 620 m windows drawn by the facade shader on the same grid; 2 to 1500 m shells; 3 beyond, large houses only.
-Budget per tile, level 0: 350,000 triangles and 30 MB. Shared textures: 35 MB once.
+**Tile scene:** `ground` and `houses` (one surface per material), one MultiMesh per kind of street furniture (`Runtime/streets/wg_props.py`), and `shared/tile.gd` on the root,
+which gives the tile's plants to the one `NatureField` of rt/nature. Levels: 0 to 170 m real openings; 1 to 620 m windows drawn by the facade shader on the same grid; 2 to 1500 m shells; 3 beyond, large houses only.
+Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
+**Rooms:** shop windows show twelve rooms of `World/stores.py`, photographed once by `bake_shops.py` and looked up along the view ray, so they shift correctly as the car passes. Homes use an invented room with curtains or blinds.
 **Stable:** every random choice comes from `wg_common.rng(place seed, object id, purpose)`.
 
+## Checks
+- `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses. `test_check.py miami 11,-2` plants faults and expects them to be found.
+- `check_lanes.py miami miami-core`: our lanes against the director's (median distance 0.31 m).
+- `godot/pack.gd` must not run with `--headless`: that renderer drops the positions of all instances without a word.
+
 ## Not done or not checked
-- Trees, street furniture, lamps, signals: not placed yet. Roads are this track's own simple version; `Runtime/streets` is not wired in yet.
-- Landmarks are ordinary houses. Heights with `estimate` are guesses. The rise of the causeway bridge (9 m) is an estimate.
-- No collision data, no automatic validation report yet. Never run on a Mac; pictures come from a software rasteriser.
+- Landmarks are ordinary houses. Heights marked `estimate` are guesses. The rise of the causeway bridge (9 m) is an estimate; the port tunnel is missing.
+- No collision data and no texel-density check. Windows are placed on the storey grid by construction, but no check measures them in the finished mesh.
+- No people, no parked cars. Night was never looked at. Never run on a Mac; pictures come from a software rasteriser, so nothing is known about speed.

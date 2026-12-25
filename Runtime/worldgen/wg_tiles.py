@@ -83,6 +83,21 @@ def wear(i, j, n=512):
     return Image.fromarray(m.clip(0, 255).astype(np.uint8), "RGBA").resize((n, n), Image.BOX)
 
 
+def causeway_lamps():
+    """Single-arm lamps behind the barrier of roads outside the town, far apart."""
+    for l in G.links:
+        if l.urban or l.bridge or l.kind not in ("trunk", "motorway") or l.length < 40:
+            continue
+        r = C.rng(G.seed, l.id, "lamps")
+        for s in np.arange(r.uniform(10, 40), l.length - 5, 52.0):
+            h = l.heading(s)
+            rt = np.array([h[1], -h[0]])
+            p = l.at(s, float(np.interp(s, l.s, l.ur)) + 1.5)
+            if PR.ok(p, .25, .5, .9):
+                PR.put("lamp_cobra", p, -rt, r, .3, lean=.25)
+                PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
+
+
 def tile(ij):
     i, j = ij
     t = time.time()
@@ -100,6 +115,8 @@ def tile(ij):
             g = G.tile_mesh(i, j, T, min(lod, 1))
             if g.parts:
                 nodes["ground"] = g
+            if G.bridge_mesh.parts:
+                nodes["bridges"] = G.bridge_mesh
         b = C.Mesh()
         for h in hs:
             if lod == 3 and h.H < 14 and h.area < 900:
@@ -143,6 +160,7 @@ def main():
     import wg_props                                                        # rt/streets: furniture, signals, lamps
     PR = wg_props.Props(G, K)
     from scipy.spatial import cKDTree
+    causeway_lamps()
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
     PL = wg_plants.Plants(G, K, PR)
     print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
