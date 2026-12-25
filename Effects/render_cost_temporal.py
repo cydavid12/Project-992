@@ -12,7 +12,17 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Tools"))
-from pack_interp import Frame, decode_depth, _move, _rays, _settle_wheels  # noqa: E402
+from pack_interp import Frame, _move, _rays, _settle_wheels  # noqa: E402
+
+
+def _median(im, rows=128):
+    """3x3 median, strip by strip."""
+    p = np.pad(im, 1, "edge"); h, w = im.shape; out = np.empty_like(im)
+    def strip(a):
+        b = min(h, a + rows)
+        out[a:b] = np.partition(np.stack([p[a + j:b + j, i:w + i] for j in range(3) for i in range(3)]), 4, axis=0)[4]
+    with ThreadPoolExecutor(4) as ex: list(ex.map(strip, range(0, h, rows)))
+    return out
 
 
 def _window(im, op):
@@ -61,6 +71,8 @@ def resolve(frames, centre, size, jitters=None, box=None, sigma=.5, slack=.25, s
     slack: how far beyond the centre frame's local colour range a neighbour may go, as a share of that range.
     """
     W, H = size; C = frames[centre]; h, w, _ = C.rgb.shape; sx, sy = W / w, H / h
+    for f in frames:                                      # Cycles takes depth from one random ray: blurred edges are speckled without this
+        if not getattr(f, "calm", False): f.z, f.k, f.calm = _median(f.z), _median(f.k), True
     jitters = jitters or [(0., 0.)] * len(frames)
     P = base_projection(C, jitters[centre])
     x0, y0, x1, y1 = box or (0, 0, W, H)
@@ -109,68 +121,18 @@ def resolve(frames, centre, size, jitters=None, box=None, sigma=.5, slack=.25, s
     return np.clip(out, 0, 1), seen
 
 
-def load(png, npz, shift=None):
-    import cv2
-    im = cv2.imread(png, cv2.IMREAD_UNCHANGED)[..., 2::-1]
-    return Frame(im.astype("f4") / (65535 if im.dtype == np.uint16 else 255), np.load(npz), shift)
+def steady(frames, centre, size=None, jitters=None, **k):
+    """The centre frame with its flicker averaged out over its neighbours, as a new pack_interp.Frame; the inputs are not changed.
 
-
-# ---------------------------------------------------------------- noisy samples first, one denoise at the end
-
-class Raw(Frame):
-    """One rendered frame before denoising: noisy scene-linear colour, the two guides, and the frame's own denoised picture as a judge."""
-
-    def __init__(self, data, jit=(0., 0.), shift=None):
-        layer = data["Combined"][..., -4:-1] if data["Combined"].shape[-1] == 8 else data["Combined"][..., :3]
-        super().__init__(np.maximum(layer, 0), data, shift)
-        self.glow = data["Combined"][..., :3] - layer                         # what the scene's compositor added to the picture
-        self.all = np.concatenate([np.minimum(np.nan_to_num(data["Noisy_Image"][..., :3]), 200.), data["Denoising_Albedo"], data["Denoising_Normal"]], -1).astype("f4")
-        self.jit = jit
-        self.z, self.k = decode_depth(_median(data["z"])), _median(data["k"])      # blurred edges have random depth per pixel
-        self.judge = _mean3(self.rgb.mean(-1))
-
-
-def _median(im, rows=128):
-    """3x3 median, strip by strip."""
-    p = np.pad(im, 1, "edge"); h, w = im.shape; out = np.empty_like(im)
-    def strip(a):
-        b = min(h, a + rows)
-        out[a:b] = np.partition(np.stack([p[a + j:b + j, i:w + i] for j in range(3) for i in range(3)]), 4, axis=0)[4]
-    with ThreadPoolExecutor(4) as ex: list(ex.map(strip, range(0, h, rows)))
+    frames: Frame objects of neighbouring RENDERED frames in time order (one on each side is enough; fewer at a clip's ends).
+    A neighbour across the loop's seam is loaded with the same world shift the pipeline uses for interpolation."""
+    import copy
+    own = [copy.copy(f) for f in frames]
+    for f in own: f.mats = dict(f.mats)
+    C = own[centre]; h, w, _ = C.rgb.shape; size = size or (w, h)
+    k.setdefault("sharpen", 0. if size == (w, h) else .5)
+    rgb, _ = resolve(own, centre, size, jitters, **k); out = copy.copy(frames[centre]); out.rgb = rgb
+    if size != (w, h):
+        j, i = np.arange(size[1]) * h // size[1], np.arange(size[0]) * w // size[0]; out.z, out.k = frames[centre].z[j][:, i], frames[centre].k[j][:, i]
+        out.proj = base_projection(frames[centre], (jitters or [(0., 0.)] * len(frames))[centre])
     return out
-
-
-def merge(frames, centre, tau=.12, rows=64, threads=4):
-    """Noisy colour, albedo, normal (h, w, 9) at the frames' own size, scene-linear, from Raw frames; feed to render_cost_denoise.denoise.
-
-    Whole samples only, never interpolated: the denoiser expects independent noise in every pixel and takes resampled noise for detail.
-    A neighbour counts by how well its own denoised picture agrees with the centre's at that point (tau: tolerated relative difference),
-    so light that moved, rain and uncovered ground stay out. The result keeps the centre frame's sub-pixel shift."""
-    C = frames[centre]; h, w, _ = C.rgb.shape; RX, RY = _rays(C.proj, w, h); jobs = []
-    for f in frames:
-        if f is C: continue
-        _settle_wheels(C, f)
-        shared = sorted(set(C.mats) & set(f.mats)); num = {q: i + 1 for i, q in enumerate(shared)}
-        M = np.stack([np.linalg.inv(f.cam) @ C.cam] + [np.linalg.inv(f.cam) @ f.mats[q] @ np.linalg.inv(C.mats[q]) @ C.cam for q in shared])[:, :3]
-        lut = lambda g: np.array([num.get(g.ids.get(i, ""), 0) for i in range(256)], np.uint8)
-        jobs.append((f, M, lut(C)[C.k], lut(f)[f.k]))
-    out, seen = np.empty((h, w, 9), "f4"), np.empty((h, w), "f4")
-
-    def strip(a):
-        b = min(h, a + rows); acc, tot, jc = C.all[a:b].copy(), np.ones((b - a, w), "f4"), C.judge[a:b]
-        for f, M, ck, fk in jobs:
-            k = ck[a:b]; u, v, d = _move(RX, RY[a:b], C.z[a:b], k, M, f.proj, w, h)
-            ok = (u >= 0) & (u < w) & (v >= 0) & (v < h); i, j = np.clip(u, 0, w - 1).astype("i4"), np.clip(v, 0, h - 1).astype("i4")
-            ok &= (fk[j, i] == k) & (np.abs(f.z[j, i] - d) < .05 * d + .05); q = f.judge[j, i]
-            e = (q - jc) / (q + jc + 1e-3) / tau; q = ok * np.exp(-e * e).astype("f4"); acc += f.all[j, i] * q[..., None]; tot += q
-        out[a:b] = acc / tot[..., None]; seen[a:b] = tot
-
-    with ThreadPoolExecutor(threads) as ex: list(ex.map(strip, range(0, h, rows)))
-    return out, seen
-
-
-def finish(frames, centre, **k):
-    """Merged, denoised, scene-linear picture with the scene's own compositor glow, before the view transform. Returns it and samples used."""
-    import render_cost_denoise as D
-    m, seen = merge(frames, centre, **k)
-    return D.denoise(m[..., :3], m[..., 3:6], m[..., 6:]) + frames[centre].glow, seen
