@@ -287,3 +287,16 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 00:30 UTC: lib/ambient merged (39 effects, shared camera look). Zero-length bars in World/buildings_mesh.py fixed. TO DO in the pipeline: call camera_look.grain(picture, f) after interpolation and before encoding (then re-check bitrate). About a third of the effects were never viewed properly (AMBIENT_API.md).
 - 00:35 UTC: loc/amalfi first version merged (4.06 GB, seam 0.13%); 9 of 10 places can be rendered; second pass on loc/amalfi2. World/vegetation_setup.sh rewrites World/vegetation_sources.json (308 lines): make it stable.
 - 00:40 UTC: lib/heroes2 merged and viewed: acrobat, hologram fish, colossus, dragon and stone giant convincing at their distances. Weak: cape partner from behind, glider edge-on, falcon dark. Never seen moving or in the real New York and Tokyo scenes.
+- 00:50 UTC: far mountains (World/terrain_far.py) in: clear gain for Norway and Iceland ranges; Alps version too busy (small even snow patches), so far_detail is OFF by default and the accepted Alps look is unchanged. Never rendered in a full scene; shimmer untested.
+
+## 2026-12-25 00:45 UTC: ALL TEN PLACES HAVE A FIRST VERSION ON MAIN (prepare_scenes: 10 of 10 can be rendered)
+- Accepted second passes: swiss-alps, norway. Second or next passes running: iceland2, dubai2, miami2, elysium2, new-york2, tokyo2, amalfi2, nocturne2. Nocturne: about 30 min per frame (too slow), up to 6.45 GB, seam 3.5/255 at 16 samples unexplained, soft textures.
+- Other work running: lib/chasecar, lib/speed, local shared faults round 2. Waiting for the user: lib/craft.
+
+## 2026-12-25 00:48 UTC: THE USER SAYS THE PICTURES ARE NOT PHOTOREALISTIC. CORRECT. THE BAR IS RAISED.
+- The coordinator's earlier approvals (swiss-alps, norway "accepted") are WITHDRAWN as photoreal; they stand only as working versions.
+- Common giveaways found at full size: rear tyres invisible (car floats), detached-looking black side panels, flat plastic paint in daylight, no shut lines, flat dark diffuser, road a featureless grey sheet, denoiser smear, everything too clean and even.
+- Running: local "Porsche real in chase view" (Vehicle/), local "road surfaces" (World/road*), cloud lib/photolook (reference comparison, camera look, blind test tool, Shared/PHOTOREAL.md).
+- New acceptance: blind sheet of real photographs and our crops at equal size. A place passes only if its near ground, car, mid distance and sky each survive that; the coordinator states the giveaways that remain, never just "looks good".
+- All extras (new events, features) rank below this.
+- 00:50 UTC, user: "you're not done until they look like real life, so lock in". This is the definition of done for all ten places. Events and extras are on hold in every location session.
