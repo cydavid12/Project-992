@@ -4,9 +4,9 @@ const ORDER := ["battery", "balanced", "high", "ultra"]
 const LABEL := {"auto": "Automatic", "battery": "Battery Saver", "balanced": "Balanced", "high": "High", "ultra": "Ultra"}
 const TABLE := {
 	"battery":  {"fps": 30, "scale": 0.45, "shadow": 2048, "soft": 1, "ssao": 0, "lod": 4.0, "radius": 900.0,  "mb": 1200.0, "contact": false},
-	"balanced": {"fps": 30, "scale": 0.58, "shadow": 4096, "soft": 2, "ssao": 1,"lod": 2.0, "radius": 1400.0, "mb": 2500.0, "contact": true},
-	"high":     {"fps": 30, "scale": 0.67, "shadow": 4096, "soft": 3, "ssao": 2,"lod": 1.0, "radius": 1900.0, "mb": 3500.0, "contact": true},
-	"ultra":    {"fps": 30, "scale": 0.85, "shadow": 8192, "soft": 4, "ssao": 3,"lod": 0.7, "radius": 2600.0, "mb": 4500.0, "contact": true},
+	"balanced": {"fps": 30, "scale": 0.67, "shadow": 4096, "soft": 2, "ssao": 1,"lod": 2.0, "radius": 1400.0, "mb": 2500.0, "contact": true},
+	"high":     {"fps": 30, "scale": 0.77, "shadow": 4096, "soft": 3, "ssao": 2,"lod": 1.0, "radius": 1900.0, "mb": 3500.0, "contact": true},
+	"ultra":    {"fps": 30, "scale": 1.0, "shadow": 8192, "soft": 4, "ssao": 3,"lod": 0.7, "radius": 2600.0, "mb": 4500.0, "contact": true},
 }
 
 ## Temporal upscaler: Apple's on Metal, FSR 2.2 elsewhere. Both replace TAA. A native scale of 1 uses TAA alone.
