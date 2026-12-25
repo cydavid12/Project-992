@@ -80,7 +80,10 @@ def build(slug, spec, pen=None, tries=0):
     base = G.edge_len / G.edge_speed + 12.0 * sig; base = base * np.where(cls >= 10, 1.8, 1.0) * np.where(G.edge_flags & (G.F["scenic"] | G.F["waterfront"]) > 0, .75, 1.0) * np.where(np.array([bool(G.edge_flags[e] & (G.F["portal_out"] | G.F["portal_in"])) for e in range(G.ne)]), 50, 1)
     if spec.get("tour"):                                      # stay on the drive: roads away from its line, or crossing it, cost much more
         base = G.edge_len / G.edge_speed * mul + 1.0
-    base = base * np.where(np.array([bool(f & (G.F["portal_out"] | G.F["portal_in"])) for f in G.edge_flags]), 1e-3 if spec.get("tunnel") else 1e6, 1); base = base * np.where([any(x and x in G.name(e) for x in spec.get("avoid", [])) for e in range(G.ne)], 60, 1); queue = list(zip(W, SW))[1:] + [(W[0], 1e9)]; a, sa = W[0], SW[0]; dropped = 0; k = -1
+    base = base * np.where(np.array([bool(f & (G.F["portal_out"] | G.F["portal_in"])) for f in G.edge_flags]), 1e-3 if spec.get("tunnel") else 1e6, 1); base = base * np.where([any(x and x in G.name(e) for x in spec.get("avoid", [])) for e in range(G.ne)], 60, 1)
+    if os.path.exists(f"{HERE}/paths/{slug}.json"):           # a path that is already published stays where it is: the world is built along it
+        old = spec["old"] = set(json.load(open(f"{HERE}/paths/{slug}.json"))["osm_ways"]); base = base * np.array([0.35 if (int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e])) in old else 1.0 for e in range(G.ne)])
+    queue = list(zip(W, SW))[1:] + [(W[0], 1e9)]; a, sa = W[0], SW[0]; dropped = 0; k = -1
     while queue:
         b, sb = queue.pop(0); k += 1
         if b == a: continue
@@ -105,6 +108,7 @@ def build(slug, spec, pen=None, tries=0):
     route = [int(e) for e in route[:-1]]                                     # closed: the last road leads into the first
     turns, tight = lane_plan(G, route); print("   lane changes with little room:", [G.name(route[k]) for k in tight])
     km = sum(float(G.edge_len[e]) for e in route) / 1000; spec.setdefault("tried", []).append((len(tight), km, route, turns))
+    if len(tight) == 1 and not tries and len(spec.get("old", ()) - {int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route}) < 2: tight = []; spec["tried"][-1] = (0, km, route, turns)      # the published way; the car waits there for its lane
     if tight and tries < 10:                                  # another way round the places where a lane change has no room
         for k in tight: pen[route[k - 1], route[k]] = pen.get((route[k - 1], route[k]), 0) + 150; pen[route[k], route[(k + 1) % len(route)]] = pen.get((route[k], route[(k + 1) % len(route)]), 0) + 100
         return build(slug, spec, pen, tries + 1)
