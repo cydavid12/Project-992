@@ -76,8 +76,15 @@ def main():
             o = K.houses[k]
             if o.id < h.id and not (o.z_min or h.z_min):
                 i = h.poly.intersection(o.poly).area
-                if i > .5:
+                if i > .5 and i < .95 * min(h.area, o.area, h.poly.area, o.poly.area):      # a tower wholly inside a lower house stands on its podium
                     fault("houses overlap", h.c.round().tolist(), f"{h.id} and {o.id}: {i:.1f} m2")
+    # ---- steep roads: a wrong terrain source shows here first
+    for l in G.links:
+        if l.kind not in ("service", "residential") and not l.bridge and l.length > 60 and area.contains(Point(l.at(l.length / 2))):
+            z = G.H(l.at(np.arange(0, l.length, 20.0)))
+            g = np.abs(np.diff(z)) / 20
+            if g.max() > G.D.get("max_grade", .08):
+                fault("steep road", l.at(20.0 * int(g.argmax())).round().tolist(), f"{l.name or l.id}: {100 * g.max():.0f} %")
     # ---- roads that stop
     ends = {}
     for l in G.links:
@@ -91,7 +98,7 @@ def main():
             if l.kind not in ("residential", "unclassified", "living_street") or l.oneway:
                 fault("road ends", list(map(round, xy)), f"{l.name or l.id} ({l.kind}) has no continuation")
     # ---- tile files
-    edge, tris, size = {}, {}, {}
+    edge, tris, size, under = {}, {}, {}, []
     for r in R:
         i, j = r["x"], r["y"]
         B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
@@ -107,6 +114,10 @@ def main():
                 fault("over budget", w, f"{nb / 1e6:.1f} MB, limit {BUDGET[lv][1] / 1e6:.0f}")
             cover = 0.0
             for (node, mat), (v, f, n, uv) in M.items():
+                if node == "bridges" and mat == "concrete" and lv == 0:
+                    q = v[f].astype(float) + [i * T, 0, j * T]
+                    c = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+                    under.append(q[np.abs(c[:, 1]) > .5 * np.linalg.norm(c, axis=1)])      # level faces: undersides of decks and pier heads
                 if not np.isfinite(v).all() or not np.isfinite(n).all():
                     fault("not a number", w, mat)
                     continue
@@ -125,7 +136,7 @@ def main():
                                 o = v[on][:, 2 - ax] + (j if ax == 0 else i) * 256.0
                                 h = v[on][:, 1]
                                 raised = np.round(h - G.H(np.c_[v[on][:, 0] + i * T, -(v[on][:, 2] + j * T)]), 2)
-                                off = (raised < -.02) | (raised > .17)
+                                off = ((raised < -.02) | (raised > .17)) & ~shapely.contains_xy(G.low.buffer(.1), v[on][:, 0] + i * T, -(v[on][:, 2] + j * T))      # under a deck that lies on the ground it is lowered
                                 if off.any():
                                     fault("ground off the surface", w, f"{mat}: {int(off.sum())} edge points, worst {raised[np.abs(raised).argmax()]:.2f} m")
                                 edge.setdefault((key, mat), []).append((i, j, np.c_[o, h]))
@@ -137,6 +148,36 @@ def main():
                 hs = shapely.union_all(hs).buffer(-.25).difference(shapely.union_all([car.intersection(B.buffer(2)), G.median.intersection(B.buffer(2))])).intersection(want).area if hs else 0
                 if want.area > 50 and abs(cover - (want.area - hs)) > 4 + .0008 * want.area:
                     fault("hole or double ground", w, f"{cover:.0f} m2 of surface, expected {want.area - hs:.0f} m2 ({want.area:.0f} m2 of land, {hs:.0f} m2 under houses)")
+    # ---- free height under decks, measured in the built mesh at the middle and both edges of every road below
+    low, tested = {}, 0
+    if under and sum(map(len, under)):
+        tri = np.concatenate(under)
+        X, Y, Z = tri[..., 0], -tri[..., 2], tri[..., 1]
+        tree = shapely.STRtree(shapely.box(X.min(1), Y.min(1), X.max(1), Y.max(1)))
+        for l in G.bridges:
+            for s, o, q, beside in l.over:
+                if o.kind == "service" or beside and np.interp(s, l.s, l.z) - np.interp(q, o.s, o.z) < 2.5:      # a lane that joins the deck runs beside it, not below
+                    continue
+                zr = float(np.interp(q, o.s, o.z))
+                for u in (0.0, float(np.interp(q, o.s, o.ul)) + .6, float(np.interp(q, o.s, o.ur)) - .6):
+                    p = o.at(q, u)
+                    if not l.poly.contains(Point(p)):
+                        continue
+                    k = tree.query(Point(p))
+                    x, y, z = X[k], Y[k], Z[k]
+                    d = (y[:, 1] - y[:, 2]) * (x[:, 0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (y[:, 0] - y[:, 2])
+                    d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+                    a = ((y[:, 1] - y[:, 2]) * (p[0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (p[1] - y[:, 2])) / d
+                    b = ((y[:, 2] - y[:, 0]) * (p[0] - x[:, 2]) + (x[:, 0] - x[:, 2]) * (p[1] - y[:, 2])) / d
+                    h = (a * z[:, 0] + b * z[:, 1] + (1 - a - b) * z[:, 2])[(a > -1e-6) & (b > -1e-6) & (a + b < 1 + 1e-6)] - zr
+                    h = h[h > .3]
+                    if len(h):
+                        tested += 1
+                        if h.min() < low.get((l.id, o.id), (99,))[0]:
+                            low[(l.id, o.id)] = (float(h.min()), p, l, o)
+        for g, p, l, o in low.values():
+            if g < 4.9:
+                fault("low deck", np.round(p).tolist(), f"{l.name or l.id} over {o.name or o.id}: {g:.2f} m free")
     # ---- heights on both sides of every tile border
     pts = 0
     for (k, mat), l in edge.items():
@@ -170,7 +211,7 @@ def main():
                         fault("object in a house", x.round().tolist(), P[m][0])
     except FileNotFoundError:
         pass
-    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts,
+    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
            "triangles": {k: {"median": int(np.median(v)), "max": max(v)} for k, v in sorted(tris.items())}, "MB": {k: {"median": round(float(np.median(v)) / 1e6, 1), "max": round(max(v) / 1e6, 1)} for k, v in sorted(size.items())},
            "counts": {k: len(v) for k, v in F.items()}, "faults": F}
     json.dump(rep, open(C.out(a.slug, "validation.json"), "w"), indent=1, default=str)

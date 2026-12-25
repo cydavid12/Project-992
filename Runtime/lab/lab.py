@@ -1,7 +1,7 @@
 """Visual quality lab: capture, find faults, compare with photographs, report. Works the same on Linux (software picture, slow) and on the Mac (real GPU).
 
     python3 Runtime/lab/lab.py selftest                           # prove the detectors on planted faults
-    python3 Runtime/lab/lab.py run [--project Runtime/app] [--only miami_day,miami_night] [--shots causeway] [--size 1280x720]
+    python3 Runtime/lab/lab.py run [--project Runtime/app] [--only miami_day,miami_night] [--shots causeway] [--size 2560x1440]
     python3 Runtime/lab/lab.py report                             # DEFECTS.md, trend.csv and the blind sheet from the newest runs
 Godot: $GODOT, else cache/godot/*, else Godot.app. Results: cache/lab/<stamp>_<run>/ (never committed)."""
 import argparse, concurrent.futures as cf, csv, glob, json, os, platform, shutil, subprocess, sys, time
@@ -18,7 +18,7 @@ def godot():
 def commit(): return subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
-def capture(project, run, size="1280x720", out=None, timeout=3000):
+def capture(project, run, size="1280x720", out=None, timeout=20000):
     """One Godot process: one place, one condition, one seed, several cameras."""
     out = out or f"{OUT}/{time.strftime('%m%d-%H%M%S')}_{run['id']}"; os.makedirs(out, exist_ok=True); job = {**run, "out": out, "lab_dir": HERE, "commit": commit(), "stamp": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}; json.dump(job, open(out + "/job.json", "w"), indent=1)
     c = [godot(), "--path", os.path.abspath(project), "-s", HERE + "/capture.gd", "--resolution", size, "--fixed-fps", "30", "--audio-driver", "Dummy", "--", "--lab-job=" + out + "/job.json"] + ([f"--world={run['world']}", f"--time={int(run['hour']):02d}:{int(run['hour'] % 1 * 60):02d}", f"--seed={run['seed']}", "--step=0.0333333", "--no-label"] if "world" in run else []) + run.get("args", [])
@@ -46,6 +46,15 @@ def selftest():
     big = Image.new("L", (5120, 2880), 60); dr = ImageDraw.Draw(big); rg = np.random.default_rng(1)
     for _ in range(40): x, y, t = rg.uniform(0, 5120), rg.uniform(0, 2880), rg.uniform(0, 6.28); dr.line((x, y, x + 3000 * np.cos(t), y + 3000 * np.sin(t)), fill=200, width=60)
     js = [detect.jagged(np.asarray(big.resize((1280, 720), f), np.float32))[0] for f in (Image.NEAREST, Image.BOX)]; ok = js[0] > detect.JAG > js[1]; bad += not ok; print(f"  {'right ' if ok else 'WRONG '} jagged on lines without ({js[0]:.2f} px) and with smoothing ({js[1]:.2f} px)")
+    def moving(dx, f):                                     # oversized lines, thick and hair-thin, that travel by a part of a pixel per frame
+        im = Image.new("L", (5120, 2880), 70); dr = ImageDraw.Draw(im); g = np.random.default_rng(2)
+        for _ in range(30): x, y, t, c = g.uniform(0, 5120), g.uniform(0, 2880), g.uniform(0, 6.28), int(g.integers(130, 220)); dr.line((x + dx * 8, y, x + dx * 8 + 2600 * np.cos(t), y + 2600 * np.sin(t)), fill=c, width=int(g.choice([6, 10, 40, 90])))
+        return np.asarray(im.resize((640, 360), Image.NEAREST) if f == "no" else im.resize((640 * f, 360 * f), Image.NEAREST).resize((640, 360), Image.BOX), np.float32)
+    y, x = np.mgrid[6:354, 10:620].astype(float)
+    for f, want_bad in (("no", True), (2, False), (8, False)):
+        A = [moving(.37 * q, f) for q in range(6)]; C = [detect.soft(q) for q in A]; sh = []
+        for i in range(1, 5): c = (detect.ndi.maximum_filter(A[i], 5) - detect.ndi.minimum_filter(A[i], 5))[6:354, 10:620]; e = detect.spike(detect.at(C[i - 1], x - .37, y), detect.at(C[i], x, y), detect.at(C[i + 1], x + .37, y)); sh.append(e[c > 30].mean() / c[c > 30].mean())
+        hd = detect.hard(A[3], np.ones(A[3].shape, bool))[0]; s = float(np.mean(sh)); ok = (hd > detect.HARD) == want_bad and (s > detect.SHIMMER) == want_bad; bad += not ok; print(f"  {'right ' if ok else 'WRONG '} moving lines, {f if f != 8 else 'full'} smoothing: {100 * hd:.0f} % one-pixel edges, shimmer {100 * s:.2f} % of contrast")
     false = [r for r in D["clean"] if r["kind"] != "repeat"]; bad += len(false); print(f"  {len(false)} false alarms on the clean street (its paving really does repeat; that is not counted)"); [print("    ", r["kind"], r["object"], r["pos"], r["text"]) for r in false]
     print("SELF-TEST", "PASSED" if not bad else f"FAILED ({bad})"); return bad
 
@@ -65,7 +74,7 @@ def run(a):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("what", choices=["selftest", "run", "report", "analyse"]); p.add_argument("runs", nargs="*"); p.add_argument("--project", default=ROOT + "/Runtime/app"); p.add_argument("--only"); p.add_argument("--shots"); p.add_argument("--size", default="1280x720"); p.add_argument("--trial", help="name: results go to cache/lab_trial/<name>/ and stay out of the reports"); p.add_argument("--quick", action="store_true"); p.add_argument("--show", type=int, default=12); a = p.parse_args()
+    p = argparse.ArgumentParser(); p.add_argument("what", choices=["selftest", "run", "report", "analyse"]); p.add_argument("runs", nargs="*"); p.add_argument("--project", default=ROOT + "/Runtime/app"); p.add_argument("--only"); p.add_argument("--shots"); p.add_argument("--size", default="2560x1440"); p.add_argument("--trial", help="name: results go to cache/lab_trial/<name>/ and stay out of the reports"); p.add_argument("--quick", action="store_true"); p.add_argument("--show", type=int, default=12); a = p.parse_args()
     if a.what == "selftest": import buildings; sys.exit(bool(selftest()) | bool(buildings.selftest()))
     if a.what == "run":
         if a.trial: OUT = f"{ROOT}/cache/lab_trial/{a.trial}"

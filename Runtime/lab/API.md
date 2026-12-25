@@ -25,6 +25,7 @@ Needs `pip install numpy pillow scipy opencv-python-headless trimesh embreex`, G
 
 ## What is checked
 Material missing or one flat colour; holes, back faces; camera inside something; z-fighting; texture stretched, blurry or visibly repeated; floating or intersecting pieces; steps and gaps on the driving line; LOD pops, flicker, shimmer; flat areas; burnt out, crushed, banding; vehicles that collide, stand still or jump. Every check is proved on planted faults in `selftest/`.
+**"No pixels, ever":** every scored view is drawn at 2560x1440, `--preset=ultra --scale=1`, automatic quality off, 60 frames of slow travel (3 cm each) as history (about 38 s per frame on four processor cores without a graphics chip, whatever the effects). Over these the lab measures, for wing, car, car lamps, street lamps, railings, palms, lane paint, signs, traffic and buildings on their own: the share of edges that jump within one pixel (no smoothing 99 %, 4 samples 33 %, limit 55 %), the wobble of straight edges (limit 0.21 px) and shimmer, single-frame jumps as a share of the edge's contrast (no smoothing 2.0 %, 4 samples 0.5 %, limit 1 %). `report.py` neither scores nor shows a capture below these settings and says why.
 **Blind spots:** vertex shaders (wind, waves) and skinned meshes are traced at rest; cut-out leaves count as solid; a fault behind a wall is not seen; mirrors and shadows are only judged by eye.
 
 ## Performance on the Mac

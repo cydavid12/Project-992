@@ -119,7 +119,8 @@ def look(ob, me, m, nverts):
     if any(x in m.name for x in ("Mist", "Foam", "Dust", "Smoke")) and not HAZE:
         return dict(color=np.zeros(3), rough=1., metal=0., glow=np.zeros(3), kind="haze")
     f = lambda k: float(np.mean(L.val(P.inputs[k]))); e = np.atleast_2d(L.val(P.inputs["Emission Color"])).mean(0) * f("Emission Strength"); al = f("Alpha")
-    return dict(color=L.val(P.inputs["Base Color"]), rough=f("Roughness"), metal=f("Metallic"), glow=e, kind="glass" if f("Transmission Weight") > .4 or al < .45 else "solid")
+    own = ob.original.get("paint") if m.name.startswith("SC_Paint") and not m.name.startswith("SC_Paint2") else None      # our supercars: the paint sits behind layers of dust and carbon
+    return dict(color=const(own) if own is not None else L.val(P.inputs["Base Color"]), rough=f("Roughness"), metal=f("Metallic"), glow=e, kind="glass" if f("Transmission Weight") > .4 or al < .45 else "solid")
 
 
 def record(frames, pose, skip=(), root=None):

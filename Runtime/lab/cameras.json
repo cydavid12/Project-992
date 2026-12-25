@@ -1,6 +1,7 @@
 {
  "defaults": {
   "args": [
+   "--preset=ultra",
    "--upscaler=fsr2",
    "--scale=1"
   ],
@@ -9,14 +10,15 @@
   "ready_timeout": 300
  },
  "shot_defaults": {
-  "still": 3,
-  "drive": 6,
-  "step": 0.55,
+  "still": 1,
+  "drive": 0,
   "sim": 90,
   "settle": 10,
-  "still_settle": 16,
+  "still_settle": 0,
   "fov": 58,
-  "radius": 900
+  "radius": 900,
+  "track": 60,
+  "track_step": 0.03
  },
  "shots": {
   "causeway": {
@@ -103,8 +105,6 @@
    ],
    "heading": 295.48,
    "no_road": true,
-   "drive": 4,
-   "step": 5,
    "radius": 2500,
    "still": 2
   },
@@ -136,7 +136,6 @@
    ],
    "heading": 249.97,
    "still": 1,
-   "drive": 0,
    "sim": 0
   },
   "park": {
@@ -167,7 +166,6 @@
    ],
    "heading": 216.26,
    "still": 1,
-   "drive": 0,
    "sim": 0
   },
   "ocean_end": {
@@ -184,7 +182,6 @@
    ],
    "heading": 191.23,
    "still": 1,
-   "drive": 0,
    "sim": 0
   },
   "roofs": {
@@ -201,8 +198,6 @@
    ],
    "heading": 191.26,
    "no_road": true,
-   "drive": 4,
-   "step": 5,
    "radius": 2500,
    "still": 2
   },
@@ -220,7 +215,6 @@
    ],
    "heading": 7.949999999999989,
    "still": 1,
-   "drive": 0,
    "sim": 0
   },
   "north_night": {
@@ -237,7 +231,6 @@
    ],
    "heading": 11.120000000000005,
    "still": 1,
-   "drive": 0,
    "sim": 0
   },
   "drive": {
@@ -248,8 +241,8 @@
    "camera": "app",
    "after": 600,
    "still": 0,
-   "drive": 0,
-   "sim": 0
+   "sim": 0,
+   "track": 0
   }
  },
  "runs": [
@@ -398,13 +391,8 @@
    "light": "day",
    "refs": "miami_day",
    "shots": [
-    "ocean_drive",
-    "north_day",
-    "north_night",
-    "hotels",
-    "pavement",
-    "ocean_end",
-    "drive"
+    "drive",
+    "north_night"
    ],
    "weather": "clear",
    "wetness": 0,
@@ -419,12 +407,6 @@
    "light": "golden",
    "refs": "low_sun",
    "shots": [
-    "ocean_drive",
-    "north_day",
-    "north_night",
-    "hotels",
-    "pavement",
-    "ocean_end",
     "drive"
    ],
    "weather": "clear",
@@ -440,13 +422,8 @@
    "light": "night",
    "refs": "miami_night",
    "shots": [
-    "ocean_drive",
-    "north_day",
-    "north_night",
-    "hotels",
-    "pavement",
-    "ocean_end",
-    "drive"
+    "drive",
+    "north_night"
    ],
    "weather": "clear",
    "wetness": 0,

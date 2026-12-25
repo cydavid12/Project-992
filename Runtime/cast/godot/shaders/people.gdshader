@@ -48,6 +48,6 @@ void fragment() {
 	float wet = p992_wetness * clamp(NORMAL.y * 0.5 + 0.6, 0.0, 1.0) * (slot < 0.5 ? 0.3 : 1.0);
 	ALBEDO = c * (1.0 - 0.38 * wet * float(cloth)); ROUGHNESS = mix(r, r * 0.6, wet);
 	SPECULAR = cloth ? 0.22 : 0.42;
-	if (slot < 0.5) { SSS_STRENGTH = 0.0; ALBEDO *= vec3(1.03, 1.0, 0.98); }
+	if (slot < 0.5) { ALBEDO *= vec3(1.03, 1.0, 0.98); }
 	if (slot > 14.5 && slot < 15.5) EMISSION = vec3(0.62, 0.78, 1.0) * mix(0.25, 1.2, p992_night);
 }

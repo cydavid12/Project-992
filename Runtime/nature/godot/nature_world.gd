@@ -13,6 +13,7 @@ func setup(d: String) -> bool:
 func set_quality(q: float) -> void: _q = q; if field: field.set_lod(q); cover.density = clampf(q, .5, 1.2)
 func follow(cam: Camera3D, origin = Vector3.ZERO, wait := false) -> void:
 	if field == null: return
+	Nature.msaa(get_viewport().msaa_3d != Viewport.MSAA_DISABLED)
 	var o := Vector3(origin[0], origin[1], origin[2]); var x := cam.global_position.x + o.x; var z := cam.global_position.z + o.z; var r := ceili(LOAD / size); var c := Vector2i(floori(x / size), floori(z / size))
 	for k: Vector2i in on.keys(): if _far(k, x, z) > DROP: field.remove_tile(k); on.erase(k)
 	for k: Vector2i in grass.keys(): if _far(k, x, z) > GRASS + 60.: cover.remove_tile(k); grass.erase(k)

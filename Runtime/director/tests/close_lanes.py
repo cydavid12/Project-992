@@ -16,5 +16,5 @@ for slug in sys.argv[1:]:
     for (i, k), v in C.items():
         v = np.array(v); end = min(v[:, 0].min(), G.lane_len[i] - v[:, 0].max()) < 6 or min(v[:, 1].min(), G.lane_len[k] - v[:, 1].max()) < 6; d = np.median(v[:, 3]); kind[("same way" if d > .9 else "opposite" if d < -.9 else "across", "at an end" if end else "in the middle")] += 1
     print("  ", dict(kind))
-    for (i, k), v in sorted(C.items(), key=lambda x: -len(x[1]))[:7]:
+    for (i, k), v in sorted(C.items(), key=lambda x: (not (int(G.edge_class.size) and (int(G.lane_edge[x[0][0]]) in path or int(G.lane_edge[x[0][1]]) in path)), -len(x[1])))[:14]:
         v = np.array(v); ei, ek = G.lane_edge[i], G.lane_edge[k]; print("  ", i - NL, k - NL, G.name(ei), "|", G.name(ek), "len %.0f %.0f" % (G.lane_len[i], G.lane_len[k]), "s %.0f-%.0f / %.0f-%.0f" % (v[:, 0].min(), v[:, 0].max(), v[:, 1].min(), v[:, 1].max()), "closest %.1f" % v[:, 2].min(), "cos %.2f" % np.median(v[:, 3]), "bridge", G.edge_flags[ei] & 3, G.edge_flags[ek] & 3, "class", G.edge_class[ei], G.edge_class[ek], "path" if int(ei) in path or int(ek) in path else "")

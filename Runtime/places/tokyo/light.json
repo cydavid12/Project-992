@@ -31,7 +31,7 @@
   }
  },
  "balance_k": 4350,
- "city_glow": 1.5,
+ "city_glow": 0.7,
  "shop_close": 26,
  "flood": {
   "share": 0.0,

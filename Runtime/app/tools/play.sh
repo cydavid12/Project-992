@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the project on Linux without a GPU (Xvfb + Mesa lavapipe). Usage: play.sh [WxH] -- <app options>, or play.sh --headless -- ...
 set -euo pipefail
-cd "$(dirname "$0")/.."; size=1280x832; pre=()
+cd "$(dirname "$0")/.."; size=2560x1440; pre=()
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do case "$1" in --headless) pre+=(--headless);; [0-9]*x[0-9]*) size=$1;; *) pre+=("$1");; esac; shift; done   # e.g. --fixed-fps=30
 [ $# -gt 0 ] && shift
 [ -d .godot/imported ] || godot --headless --path . --import >/dev/null 2>&1

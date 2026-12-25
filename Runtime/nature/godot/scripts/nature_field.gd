@@ -43,7 +43,7 @@ static func _pack(d: Dictionary) -> Dictionary:
 func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 	var p := cam.global_position; var d := -cam.global_basis.z; var now := Time.get_ticks_msec() * .001
 	if not force and _pos != Vector3.INF and (now - _t < .16 or (p.distance_to(_pos) < .5 and d.dot(_dir) > .9995)): return
-	_t = now; _pos = p; _dir = d; var q := _lod(); var vs := get_viewport().get_visible_rect().size; var half := atan(tan(deg_to_rad(cam.fov) * .5) * sqrt(1. + pow(vs.x / vs.y, 2.))) + .12; var cc := cos(minf(half, 1.5)); var out := {}
+	Nature.msaa(get_viewport().msaa_3d != Viewport.MSAA_DISABLED); _t = now; _pos = p; _dir = d; var q := _lod(); var vs := get_viewport().get_visible_rect().size; var half := atan(tan(deg_to_rad(cam.fov) * .5) * sqrt(1. + pow(vs.x / vs.y, 2.))) + .12; var cc := cos(minf(half, 1.5)); var out := {}
 	for k in tiles.keys():                 # worldgen's tile.gd writes {c, p} straight into the table
 		if not tiles[k].has("cells"): var raw: Dictionary = tiles[k]; add_tile(k, raw.c, raw.p); _pos = p
 	for t in tiles.values():

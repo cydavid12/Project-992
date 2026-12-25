@@ -16,7 +16,7 @@ import wg_common as C
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
 import steady                                                     # noqa: E402
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box  # noqa: E402
-from shapely.ops import unary_union                                       # noqa: E402
+from shapely.ops import substring, unary_union                                       # noqa: E402
 from shapely.strtree import STRtree                                       # noqa: E402
 
 MAIN = ("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street")
@@ -181,6 +181,19 @@ def fit(l, bed):
     return True
 
 
+def raise_part(roads, q):
+    """Turns the part of a map way between two fractions of its length into a bridge on a wall ("ramp"); the rest stays a road under the same way id."""
+    r = roads.get(q["way"])
+    if r is None:
+        return
+    l = LineString(r["xy"])
+    a, b = q["from"] * l.length, q["to"] * l.length
+    del roads[q["way"]]
+    for k, (u, v) in enumerate(((0.0, a), (a, b), (b, l.length))):
+        if v - u > .3:
+            roads["%s/%d" % (q["way"], k)] = {**r, "xy": [list(c[:2]) for c in substring(l, u, v).coords], **({"bridge": True, "ramp": True} if k == 1 else {})}
+
+
 def build(slug):
     import geo
     D = C.district(slug)
@@ -196,6 +209,9 @@ def build(slug):
     for r in roads.values():
         if r["oneway"] == -1:
             r["xy"], r["oneway"] = r["xy"][::-1], 1
+    for q in C.measured(slug)[0].get("ramps", []):               # approaches that the scan shows raised above the terrain are decks too
+        raise_part(roads, q)
+    for r in roads.values():
         if r["kind"] == "service":
             continue
         for i, p in enumerate(r["xy"]):
@@ -233,7 +249,7 @@ def build(slug):
                         break
                     k, ke = e[0]
                     a, b = pieces[j][0], pieces[k][0]
-                    if a["oneway"] != b["oneway"] or a["bridge"] != b["bridge"] or a["name"] != b["name"]:
+                    if a["oneway"] != b["oneway"] or a["bridge"] != b["bridge"] or bool(a.get("ramp")) != bool(b.get("ramp")) or a["name"] != b["name"]:
                         break
                     kr = (ke == 1) if fwd else (ke == 0)
                     if a["oneway"] and kr:
@@ -261,6 +277,7 @@ def build(slug):
         L.seg = [(a * k, b * k, w, rev) for a, b, w, rev in seg]
         w = max(seg, key=lambda x: x[1] - x[0])[2]
         L.kind, L.name, L.oneway, L.bridge, L.layer, L.ways = w["kind"], w["name"], w["oneway"], w["bridge"], w["layer"], [x[2]["id"] for x in seg]
+        L.ramp = all(x[2].get("ramp") for x in seg)
         L.maxspeed, L.turn = w["maxspeed"], w["turn_lanes"]
         L.id = "l" + min(L.ways) + "_%d_%d" % tuple(np.round(L.p[0]).astype(int))
         L.urban = urb.contains(Point(L.at(L.length / 2))) and L.kind not in D.get("rural_kinds", [])       # a motorway through a town has shoulders, no kerbs

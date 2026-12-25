@@ -202,11 +202,11 @@ def deco_hotel(S, P):
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
-        st.lettering(m, S.signs, P["name"], plan.P(cx, roof_h + 0.55, dep + 0.3), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=54, spacing=5)
+        st.lettering(m, S.signs, P["name"], plan.P(cx, roof_h + 0.55, dep + 0.3), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=44, spacing=5)
         m.lod = (0, 1)
         for x in (cx - 2.6, cx + 2.6): m.tube("metal", [plan.P(x, roof_h, dep + 0.27), plan.P(x, roof_h + 0.95, dep + 0.27)], 0.02, lin("#555555"), 5)
         m.tube("metal", [plan.P(cx - 2.6, roof_h + 0.18, dep + 0.27), plan.P(cx + 2.6, roof_h + 0.18, dep + 0.27)], 0.015, lin("#555555"), 5)
-    else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=54, spacing=5)
+    else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=44, spacing=5)
     mode = P.get("flood_mode", "wash")      # wash: lamps at the foot of the front; neon: tubes only; dark: rooms and ground floor only
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0) * {"wash": 1.0, "neon": 0.1, "dark": 0.02}[mode]]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 3.8), 0.0]
     if mode == "wash": st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)

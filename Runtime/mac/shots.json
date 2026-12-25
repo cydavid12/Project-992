@@ -1,0 +1,7 @@
+[
+ {"id": "ocean_day", "world": "miami", "at": "3164,-613", "time": "10:00", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
+ {"id": "ocean_low_sun", "world": "miami", "at": "3164,-613", "time": "17:12", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
+ {"id": "ocean_dusk", "world": "miami", "at": "3075,40", "time": "18:04", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
+ {"id": "ocean_night", "world": "miami", "at": "3075,40", "time": "21:00", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
+ {"id": "ocean_rain", "world": "miami", "at": "3075,40", "time": "19:30", "weather": "rain", "size": "2560x1440", "preset": "ultra", "frames": 90}
+]

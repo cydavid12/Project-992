@@ -6,6 +6,8 @@ var rails: Array = []
 var boats: Array = []
 var air: Array = []
 var place := ""
+var drives := {}                # the set drive that was made together with this graph (""), and "winter"
+var bays := {}                  # painted parking bays: road -> [metres along it, metres beside its kerb lane, ..]
 
 
 func load_file(path: String, slug: String) -> void:
@@ -13,6 +15,8 @@ func load_file(path: String, slug: String) -> void:
 	rails = []
 	boats = []
 	air = []
+	bays = {}
+	drives = {}
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return
@@ -22,6 +26,9 @@ func load_file(path: String, slug: String) -> void:
 	for b in d.boats:
 		boats.append(_line(b))
 	air = d.approaches
+	drives = d.get("drives", {})
+	for e in d.get("bays", {}):
+		bays[int(e)] = PackedFloat32Array(d.bays[e])
 
 
 func _line(r: Dictionary) -> Dictionary:
