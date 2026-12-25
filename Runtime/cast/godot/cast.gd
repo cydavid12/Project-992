@@ -15,15 +15,20 @@ var _elapsed := -1.0
 var ctx := {}
 var why := false
 var quiet := false                      # tests: time runs without the crowd, nothing is drawn
+var fx: Node3D                          # solid hits: leaves, sparks, a bent post, glass. Kept untyped so a stand-in project still parses.
+var _held := {}                         # street tile -> the node that currently owns its solids
 
 func _init() -> void:
 	name = "Cast"
 	for n: Node3D in [people, parked, events, movers, life]: add_child(n)
+	if ResourceLoader.exists("res://cast/solid_fx.gd"):
+		fx = load("res://cast/solid_fx.gd").new(); add_child(fx)
 
 func _ready() -> void:
 	if main == null: main = get_parent()
 
 func _process(_d: float) -> void:
+	_solids()
 	if main == null or main.get("director") == null: return
 	var delta: float = 0.0 if _elapsed < 0.0 else clampf(main.elapsed - _elapsed, 0.0, 0.25); _elapsed = main.elapsed
 	var src: Object = main.tiles.source; var dir: String = src.dir if src is WorldSource else ""; var cut := false
@@ -40,6 +45,41 @@ func _process(_d: float) -> void:
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
 	if not quiet: life.step(delta, ctx, events, people, people.density)
 	if main.director.has_method("movers"): movers.step(delta, ctx, main.director.movers())
+	var sw = _hash()
+	if sw: sw.pump(240)                     # trunks and posts queued when the tile entered, a few hundred this picture
+
+func _hash():
+	if not ResourceLoader.exists("res://director/solids.gd"): return null
+	return load("res://director/solids.gd").world
+
+## Tiles enter during main's _process, which runs before this node. The corridor was armed in the same picture.
+func _solids() -> void:
+	if main == null: return
+	var tiles = main.get("tiles")
+	if tiles and tiles.has_signal("entered") and not tiles.entered.is_connected(_tile_in):
+		tiles.entered.connect(_tile_in)
+	var sw = _hash()
+	if sw and fx and sw.has_signal("hit") and not sw.hit.is_connected(fx.strike):
+		sw.hit.connect(fx.strike)
+
+func _tile_in(node: Node, tile: Vector2i, _lod: int) -> void:
+	_held[tile] = node
+	node.tree_exiting.connect(_tile_out.bind(node, tile), CONNECT_ONE_SHOT)
+	if not ResourceLoader.exists("res://streets/street_tile.gd"): return
+	var o := Vector3.ZERO
+	if main.get("origin") != null: o = Vector3(main.origin[0], main.origin[1], main.origin[2])
+	load("res://streets/street_tile.gd").claim(node, tile, o, _hash())
+
+func _tile_out(node: Node, tile: Vector2i) -> void:
+	if _held.get(tile) != node: return   # queue_free of the old lod arrives after the new tile has claimed
+	_held.erase(tile)
+	var sw = _hash()
+	if ResourceLoader.exists("res://streets/street_tile.gd"):
+		var st = load("res://streets/street_tile.gd")
+		st.release(tile)
+		if sw: sw.remove(st.solid_key(tile))
+	elif sw:
+		sw.remove(tile)
 
 ## Height of the nearest road within 150 m: the only ground the app knows. null: nothing known there.
 func _ground(p: Vector3) -> Variant:

@@ -9,6 +9,13 @@ instance uniform vec4 lamps_a = vec4(0.0);                       // head, drl, t
 instance uniform vec4 lamps_b = vec4(0.0);                       // turn left, turn right, reverse, inside + sign
 instance uniform vec4 state = vec4(0.05, 0.0, 0.5, 0.0);         // dirt, wet, seed, beacon
 instance uniform vec4 roll = vec4(0.0);                          // wheel angle front, rear (rad), steering (rad, + left), people: 0 none, 1 driver, 2 and a passenger
+instance uniform float crumple = 0.0;                            // 0 whole .. 1 nose folded. No extra pass: the vertex moves, one lamp goes dark.
+void crumple_at(inout vec3 p) {
+	if (crumple <= 0.001) return;
+	float nose = smoothstep(0.35, -1.55, p.z);                   // the nose is -Z
+	p.z += crumple * 0.16 * nose;
+	p.y += crumple * 0.05 * nose * smoothstep(0.62, 1.05, p.y);  // the hood, a little
+}
 varying float v_arch;                  // share of light that reaches this point of a wheel inside its arch
 // COLOR.b, a whole number: 0 body, 1 front wheel, 2 rear wheel, 3 driver, 4 passenger. A wheel's UV holds its centre: whole centimetres across plus height as the fraction, metres along.
 float whole_car(inout vec3 p, inout vec3 n, float code, vec2 at) {

@@ -85,6 +85,10 @@ func drive(s: Dictionary, delta: float) -> void:
 	var lit := snappedf(maxf(clampf(float(s.get("night", 0.0)) * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0), 0.01); var ind := int(s.get("indicator", 0)); var blink := 1.0 if fposmod(_clock * 1.5 + _look, 1.0) < 0.5 else 0.0
 	var brake := 1.0 if float(s.get("brake", 0.0)) > 0.05 else 0.0
 	_put("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(snappedf(float(s.get("dirt", _film)), 0.005), snappedf(float(s.get("wetness", 0.0)), 0.01), _look, blink if _now.root.name == "snowplough" else 0.0))
+	var dent := snappedf(clampf(float(s.get("crumple", 0.0)), 0.0, 1.0), 0.01)
+	if not _sent.has("crumple") or absf(float(_sent.crumple) - dent) >= 0.01:
+		_sent["crumple"] = dent
+		for m: MeshInstance3D in _now.parts: m.set_instance_shader_parameter("crumple", dent)
 	_light(lit)
 
 func _light(lit: float) -> void:

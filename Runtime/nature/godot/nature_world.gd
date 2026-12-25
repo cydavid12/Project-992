@@ -27,6 +27,7 @@ func follow(cam: Camera3D, origin = Vector3.ZERO, wait := false) -> void:
 	if _job < 0 and bd < INF: _job = WorkerThreadPool.add_task(_load.bind(best))
 	for k: Vector2i in on: if not grass.has(k) and _far(k, x, z) < GRASS: grass[k] = true; cover.add_tile(k, k.x * size, 0., k.y * size, size, on[k].mask, on[k].height, 2., on[k].wild, wear)
 	field.follow(cam, o, wait); cover.follow(cam.global_position, o)
+	var sw = NatureField._sw(); if sw: sw.pump(200)          # the rest of the tile's trunks arrive over the next pictures
 func _far(k: Vector2i, x: float, z: float) -> float: return Vector2(maxf(maxf(k.x * size - x, x - (k.x + 1) * size), 0.), maxf(maxf(k.y * size - z, z - (k.y + 1) * size), 0.)).length()
 func _load(k: Vector2i) -> void:       # worker thread: files only
 	var p := dir.path_join("%d_%d" % [k.x, k.y]); var j = JSON.parse_string(FileAccess.get_file_as_string(p + ".json")); var im := Image.load_from_file(p + ".png"); var b := FileAccess.get_file_as_bytes(p + ".h"); var n := int(sqrt(b.size() / 4.)); _got[k] = [j, im, Image.create_from_data(n, n, false, Image.FORMAT_RF, b)]

@@ -11,7 +11,8 @@ const BODY := {"tree": Vector3(8000, 0.05, 0.50), "post": Vector3(80, 0.16, 0.18
 const VEHICLE := {"compact": 1200.0, "hatch": 1300.0, "sedan": 1550.0, "estate": 1650.0, "suv": 1900.0, "suv_large": 2300.0, "kei": 850.0, "kei_van": 950.0, "taxi_yellow": 1650.0, "taxi_suv": 1900.0, "taxi_black": 1500.0, "taxi_cream": 1600.0, "van": 2200.0, "delivery_van": 3200.0, "box_truck": 7500.0, "city_bus": 13000.0, "coach": 15000.0, "scooter": 160.0, "motorcycle": 220.0, "exotic_mid": 1550.0, "exotic_gt": 1650.0}
 
 var notes := PackedStringArray()   # one line per solid the guard moved or dropped, for the log and the tests
-var guest := {}                     # crash-guest id -> last corrected {pose, crumple, speed}; cast does not read this yet
+var guest := {}                     # crash-guest id -> last corrected {pose, crumple, speed}; cast reads the hit signal, not this table
+static var world = null             # the one hash the streaming tiles fill. Tests that only call new() leave it alone.
 var _ax := PackedFloat32Array()
 var _az := PackedFloat32Array()
 var _bx := PackedFloat32Array()     # segment end, or a box's half-width
@@ -42,6 +43,15 @@ var _hnx := 0.0
 var _hnz := 0.0
 var _hpx := 0.0
 var _hpz := 0.0
+var _pad := 0.0                     # widest live circle. Gather grows by this so a circle can sit in its centre cell only.
+var _q: Array = []                  # solids waiting for a later frame: [kind, transform, size, tile] or null
+var _wi := 0
+var _armed := false
+var _arm_path := PackedVector2Array()
+var _seg: Array = []                # corridor pieces {a, b, half}, hashed so one tree does not walk the whole city
+var _seg_at := {}
+var _sgen := 0
+var _sseen := PackedInt32Array()
 
 
 func live() -> bool:
@@ -61,6 +71,7 @@ func clear() -> void:
 	_r = PackedFloat32Array(); _xx = PackedFloat32Array(); _xz = PackedFloat32Array(); _zx = PackedFloat32Array(); _zz = PackedFloat32Array()
 	_y = PackedFloat32Array(); _sh = PackedByteArray(); _on = PackedByteArray(); _kind = PackedStringArray()
 	_tile = []; _in = []; _by = {}; _hash = {}; _alive = 0; _seen = PackedInt32Array(); _gen = 0; _car = {}; _hold = {}; guest = {}; notes = PackedStringArray()
+	_pad = 0.0; _q = []; _wi = 0; _armed = false; _arm_path = PackedVector2Array(); _seg = []; _seg_at = {}; _sgen = 0; _sseen = PackedInt32Array()
 
 
 ## kind: tree (size.x = trunk radius), post (size.x = radius, pole along local +Y), rail/wall (length size.x along local X, thickness size.z), parked (width size.x, length size.z, centred on the origin).
@@ -116,6 +127,12 @@ func remove(tile) -> int:
 			_alive -= 1
 			n += 1
 	_by.erase(tile)
+	var i := _wi
+	while i < _q.size():
+		var it = _q[i]
+		if it != null and it[3] == tile:       # still waiting: do not insert it on a later pump
+			_q[i] = null
+		i += 1
 	return n
 
 
@@ -327,11 +344,211 @@ func _parked(id: int, xf: Transform3D, size: Vector3) -> void:
 	_zz[id] = along.y
 
 
+## The director calls this on the hash it sweeps. Nature and streets then enqueue into it.
+func adopt() -> void:
+	world = self
+
+
+func retire() -> void:
+	if world == self:
+		world = null
+
+
+## Trunk radius from the species height. species.json radius is the crown. A palm is about half as thick.
+static func trunk_r(height: float, scale: float, palm: bool) -> float:
+	return clampf(0.045 * height * scale * (0.5 if palm else 1.0), 0.04, 0.45)
+
+
+## Porsche corridor, rebuilt when the car has moved. later() uses it so a solid is hidden before it is inserted.
+func arm(path: PackedVector2Array, car_width: float, lanes: Array) -> void:
+	_armed = true
+	_arm_path = path
+	_seg = []
+	_seg_at = {}
+	var half := car_width * 0.5 + 0.3
+	for i in range(maxi(path.size() - 1, 0)):
+		_add_seg(path[i], path[i + 1], half)
+	for lane in lanes:
+		_add_seg(lane.a, lane.b, float(lane.half))
+
+
+func _add_seg(a: Vector2, b: Vector2, half: float) -> void:
+	var idx := _seg.size()
+	_seg.append({"a": a, "b": b, "half": half})
+	var pad := half + 1.0
+	var i0 := int(floor((minf(a.x, b.x) - pad) / CELL))
+	var i1 := int(floor((maxf(a.x, b.x) + pad) / CELL))
+	var j0 := int(floor((minf(a.y, b.y) - pad) / CELL))
+	var j1 := int(floor((maxf(a.y, b.y) + pad) / CELL))
+	for i in range(i0, i1 + 1):
+		var row := (i + 100000) * _KEY
+		for j in range(j0, j1 + 1):
+			var k := row + (j + 100000)
+			var bucket = _seg_at.get(k)
+			if bucket == null:
+				bucket = []
+				_seg_at[k] = bucket
+			bucket.append(idx)
+
+
+## Same push as guard(), but before the solid is in the hash. Dropped solids are not queued: the caller does not draw them.
+func later(kind: String, xf: Transform3D, size: Vector3, tile = null, _mark = null) -> Dictionary:
+	var nk := kind
+	if nk == "trunk":
+		nk = "tree"
+	if nk == "bollard" or nk == "pole":
+		nk = "post"
+	if nk == "fence":
+		nk = "rail"
+	if nk != "tree" and nk != "post" and nk != "rail" and nk != "wall":
+		nk = "parked"
+	var ox := xf.origin.x
+	var oz := xf.origin.z
+	var samples := _draft(nk, xf, size)
+	var moved := Vector2.ZERO
+	if _armed:
+		for _try in 4:
+			var push := _overlap(samples)
+			if push == Vector2.ZERO:
+				break
+			for p in samples:
+				p[0] = float(p[0]) + push.x
+				p[1] = float(p[1]) + push.y
+			moved += push
+		if _overlap(samples) != Vector2.ZERO:
+			var km := _km(_arm_path, Vector2(ox, oz))
+			var line := "solid %s km %.3f not drawn, in the lane" % [nk, km]
+			notes.append(line)
+			print(line)
+			return {"queued": false, "dropped": true, "moved": false, "km": km, "kind": nk, "x": ox, "z": oz, "ox": ox, "oz": oz}
+	var out := xf
+	if moved != Vector2.ZERO:
+		out.origin = xf.origin + Vector3(moved.x, 0.0, moved.y)
+		var km2 := _km(_arm_path, Vector2(ox, oz))
+		var line2 := "solid %s km %.3f moved off the lane" % [nk, km2]
+		notes.append(line2)
+		print(line2)
+		_q.append([kind, out, size, tile])
+		return {"queued": true, "dropped": false, "moved": true, "km": km2, "kind": nk, "x": out.origin.x, "z": out.origin.z, "ox": ox, "oz": oz}
+	_q.append([kind, out, size, tile])
+	return {"queued": true, "dropped": false, "moved": false, "km": 0.0, "kind": nk, "x": ox, "z": oz, "ox": ox, "oz": oz}
+
+
+## A few hundred inserts a frame. The index walks forward: pop_front would copy the whole queue.
+func pump(n: int) -> int:
+	var done := 0
+	var guard := 0
+	while done < n and _wi < _q.size() and guard < n + 128:
+		guard += 1
+		var it = _q[_wi]
+		_wi += 1
+		if it == null:
+			continue
+		add(it[0], it[1], it[2], it[3])
+		done += 1
+	if _wi > 64 and _wi * 2 > _q.size():
+		_q = _q.slice(_wi)
+		_wi = 0
+	return done
+
+
+func _overlap(samples: Array) -> Vector2:
+	var best := Vector2.ZERO
+	var best_l := 0.0
+	for p in samples:
+		var push := _push_hashed(Vector2(p[0], p[1]), float(p[2]))
+		var L := push.length_squared()
+		if L > best_l:
+			best = push
+			best_l = L
+	return best
+
+
+func _push_hashed(at: Vector2, rad: float) -> Vector2:
+	var best := Vector2.ZERO
+	if _seg.is_empty():
+		return best
+	_sgen += 1
+	if _sgen > 2000000000:
+		_sgen = 1
+		_sseen.fill(0)
+	if _sseen.size() < _seg.size():
+		_sseen.resize(_seg.size())
+	var pad := rad + 1.2
+	var i0 := int(floor((at.x - pad) / CELL))
+	var i1 := int(floor((at.x + pad) / CELL))
+	var j0 := int(floor((at.y - pad) / CELL))
+	var j1 := int(floor((at.y + pad) / CELL))
+	for i in range(i0, i1 + 1):
+		var row := (i + 100000) * _KEY
+		for j in range(j0, j1 + 1):
+			var bucket = _seg_at.get(row + (j + 100000))
+			if bucket == null:
+				continue
+			for idx in bucket:
+				if _sseen[idx] == _sgen:
+					continue
+				_sseen[idx] = _sgen
+				var s: Dictionary = _seg[idx]
+				var q := _push_seg(at, rad, s.a, s.b, float(s.half))
+				if q.length_squared() > best.length_squared():
+					best = q
+	return best
+
+
+## The points guard() would test, without inserting the solid.
+func _draft(kind: String, xf: Transform3D, size: Vector3) -> Array:
+	if kind == "tree":
+		return [[xf.origin.x, xf.origin.z, maxf(size.x, 0.04)]]
+	if kind == "post":
+		var top := xf.origin + xf.basis.y * size.y
+		var dx := top.x - xf.origin.x
+		var dz := top.z - xf.origin.z
+		var rad := maxf(size.x, 0.03)
+		if dx * dx + dz * dz < 0.0009:
+			return [[xf.origin.x, xf.origin.z, rad]]
+		return [[xf.origin.x, xf.origin.z, rad], [top.x, top.z, rad], [(xf.origin.x + top.x) * 0.5, (xf.origin.z + top.z) * 0.5, rad]]
+	if kind == "rail" or kind == "wall":
+		var axis := xf.basis.x
+		axis.y = 0.0
+		axis = Vector3(1, 0, 0) if axis.length_squared() < 1e-8 else axis.normalized()
+		var h := maxf(size.x, 0.05) * 0.5
+		var rad := maxf(size.z, 0.04) * 0.5
+		var ax := xf.origin.x - axis.x * h
+		var az := xf.origin.z - axis.z * h
+		var bx := xf.origin.x + axis.x * h
+		var bz := xf.origin.z + axis.z * h
+		return [[ax, az, rad], [bx, bz, rad], [(ax + bx) * 0.5, (az + bz) * 0.5, rad]]
+	var right := Vector2(xf.basis.x.x, xf.basis.x.z)
+	if right.length_squared() < 1e-8:
+		right = Vector2(1, 0)
+	right = right.normalized()
+	var along := Vector2(-right.y, right.x)
+	var hx := maxf(size.x, 0.2) * 0.5
+	var hz := maxf(size.z, 0.2) * 0.5
+	var pts := [[xf.origin.x, xf.origin.z, 0.0]]
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			pts.append([xf.origin.x + sx * right.x * hx + sz * along.x * hz, xf.origin.z + sx * right.y * hx + sz * along.y * hz, 0.0])
+	return pts
+
+
 func _key(ix: int, iz: int) -> int:
 	return (ix + 100000) * _KEY + (iz + 100000)
 
 
 func _bind(id: int) -> void:
+	if _sh[id] == 0:
+		# A trunk on an 8 m point crosses the corner into four cells. One cell, and the query grows by _pad, finds the same circles.
+		_pad = maxf(_pad, _r[id] + 0.05)
+		var ck := _key(int(floor(_ax[id] / CELL)), int(floor(_az[id] / CELL)))
+		var one = _hash.get(ck)
+		if one == null:
+			one = []
+			_hash[ck] = one
+		one.append(id)
+		_in[id] = [ck]
+		return
 	var box: Array = _bounds(id)
 	var i0 := int(floor((box[0]) / CELL))
 	var i1 := int(floor((box[2]) / CELL))
@@ -414,10 +631,11 @@ func _gather(minx: float, minz: float, maxx: float, maxz: float) -> void:
 		_seen.fill(0)
 	if _seen.size() < _on.size():
 		_seen.resize(_on.size())
-	var i0 := int(floor(minx / CELL))
-	var i1 := int(floor(maxx / CELL))
-	var j0 := int(floor(minz / CELL))
-	var j1 := int(floor(maxz / CELL))
+	var pad := _pad                                  # before the cell range, or a circle stored only at its centre is missed
+	var i0 := int(floor((minx - pad) / CELL))
+	var i1 := int(floor((maxx + pad) / CELL))
+	var j0 := int(floor((minz - pad) / CELL))
+	var j1 := int(floor((maxz + pad) / CELL))
 	for i in range(i0, i1 + 1):
 		var row := (i + 100000) * _KEY
 		for j in range(j0, j1 + 1):

@@ -21,7 +21,7 @@ void vertex() {
 	v_open = vec4(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * CUSTOM1.xyz / length(MODEL_MATRIX[1].xyz), CUSTOM1.w);
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
 	v_up = VERTEX.y / height; v_soft = NORMAL;
-	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
+	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc); w += n_shake(root, w, height * sc); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
 	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { w += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
 	if (f == 0.) VERTEX = vec3(0.);
 	if (card) { vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }

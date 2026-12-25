@@ -13,10 +13,39 @@ var _split := false               # the camera leaves out the probe layer, so pr
 var _pos := Vector3.INF; var _dir := Vector3.ZERO
 var far_shadow := 90.
 ## plants: {"palm_coconut|0": [x, y, z, yaw, scale, hue, dry, ...], ...}, 7 numbers per plant, as written by Runtime/nature/place.py
-func add_tile(key, corner: Array, plants: Dictionary) -> void: plants = _known(plants); remove_tile(key); tiles[key] = {c = corner, cells = _pack(plants), far = _far(plants)}; _pos = Vector3.INF
+func add_tile(key, corner: Array, plants: Dictionary) -> void: plants = _known(plants); remove_tile(key); _trunks(key, corner, plants); tiles[key] = {c = corner, cells = _pack(plants), far = _far(plants)}; _pos = Vector3.INF
 func remove_tile(key) -> void:
 	if tiles.has(key) and tiles[key].get("far"): tiles[key].far.queue_free()
 	tiles.erase(key); _pos = Vector3.INF
+	var s = _sw(); if s: s.remove(_skey(key))   # the tile's trunks leave with it, including ones still queued
+static func _skey(key) -> String:
+	return "n:%s" % str(key)                    # a street tile is also a Vector2i; the same index must not erase these trunks
+static var _ss = null; static var _tried := false
+static func _sw():                               # the app's solids hash, when this field is running inside it. A nature-only view has none.
+	if not _tried:
+		_tried = true
+		if ResourceLoader.exists("res://director/solids.gd"): _ss = load("res://director/solids.gd")
+	return null if _ss == null else _ss.world
+## Grass, rocks and tree pits are not trunks. A short plant is not either. species.json radius is the crown.
+func _trunks(key, corner: Array, plants: Dictionary) -> void:
+	var s = _sw(); if s == null: return
+	for k: String in plants:
+		var sp := k.get_slice("|", 0)
+		if sp.begins_with("g_") or sp == "rock" or sp == "tree_pit" or not Nature.info().has(sp): continue
+		var h: float = float(Nature.info()[sp].get("height", 0.0))
+		var a = plants[k]; var packed := a is PackedFloat32Array; var w := PackedFloat32Array(a)
+		var palm := sp.begins_with("palm")
+		for i in range(0, w.size(), 7):
+			var sc: float = w[i + 4]
+			if sc <= 0.0 or h * sc < 1.2: continue
+			var rad: float = s.trunk_r(h, sc, palm)
+			var xf := Transform3D(Basis(Vector3.UP, w[i + 3]), Vector3(corner[0] + w[i], corner[1] + w[i + 1], corner[2] + w[i + 2]))
+			var v: Dictionary = s.later("tree", xf, Vector3(rad, h * sc, 0.0), _skey(key))
+			if v.get("dropped", false): w[i + 4] = 0.0          # not drawn: follow() skips a scale of 0, and the impostor is built from this
+			elif v.get("moved", false): w[i] = float(v.x) - corner[0]; w[i + 2] = float(v.z) - corner[2]
+		if packed: plants[k] = w
+		else:
+			for i in w.size(): a[i] = w[i]
 const ALIAS := {"palm_fan": "palm_sabal", "ficus": "liveoak", "bougain": "bougainvillea", "fir": "spruce", "pine": "stone_pine", "maple": "plane", "cherry": "zelkova", "cedar_sugi": "spruce", "scrub": "maquis"}
 func _known(d: Dictionary) -> Dictionary:      # other tracks may name plants that are not built: use the nearest kind, else leave them out and say so once
 	var o := {}
@@ -69,7 +98,8 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 				if md - 23. - rad > maxf(last, far_shadow): continue
 				var a: PackedFloat32Array = t.cells[ck][k]
 				for i in range(0, a.size(), 7):
-					var s := a[i + 4]; var ws := s * _wide(a[i + 5]); var x := a[i] + ox; var y := a[i + 1] + oy; var z := a[i + 2] + oz; var v := Vector3(x - p.x, y - p.y, z - p.z); var root := v.length(); if root > last and root > far_shadow: continue
+					var s := a[i + 4]; if s <= 0.0: continue          # a trunk the corridor dropped: the mesh must not come back on the next follow
+					var ws := s * _wide(a[i + 5]); var x := a[i] + ox; var y := a[i + 1] + oy; var z := a[i + 2] + oz; var v := Vector3(x - p.x, y - p.y, z - p.z); var root := v.length(); if root > last and root > far_shadow: continue
 					v.y += L[4] * .5 * s; var dist := v.length(); var along := v.dot(d); var seen := root < last and along + rad * maxf(s, ws) >= dist * cc; var shade: bool = L[5] and root < far_shadow
 					if not seen and not shade: continue
 					var sn := sin(a[i + 3]) * ws; var cs := cos(a[i + 3]) * ws; var row := PackedFloat32Array([cs, 0., sn, x, 0., s, 0., y, -sn, 0., cs, z, _hue(a[i + 5]), a[i + 6], fposmod(x * .713 + z * .371 + origin.x * .713 + origin.z * .371, 1.), _q])

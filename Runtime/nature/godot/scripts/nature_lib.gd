@@ -13,11 +13,11 @@ static func globals() -> void:
 	if _g: return
 	_g = true
 	var V := RenderingServer
-	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
+	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["nature_shake", V.GLOBAL_VAR_TYPE_MAT4, Projection()], ["nature_shake_on", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
 		if not ProjectSettings.has_setting("shader_globals/" + g[0]): V.global_shader_parameter_add(g[0], g[1], g[2])
 
 static var _cut := {}; static var _aa := false          # materials with a cut-out edge
-static func _shader(n: String, cut := false) -> Shader: return load("res://nature/shaders/%s%s.gdshader" % [n.trim_suffix("_solid") if cut and _aa else n, "_msaa" if cut and _aa else ""])
+static func _shader(n: String, cut := false) -> Shader: globals(); return load("res://nature/shaders/%s%s.gdshader" % [n.trim_suffix("_solid") if cut and _aa else n, "_msaa" if cut and _aa else ""])
 ## Cut-out edges as covered samples while the viewport has MSAA; without it they are resolved by the temporal filter. NatureField calls it with the viewport's setting.
 static func msaa(on: bool) -> void:
 	if on == _aa: return
@@ -25,6 +25,7 @@ static func msaa(on: bool) -> void:
 	for m: ShaderMaterial in _cut: m.shader = _shader(_cut[m], true)
 
 static func info() -> Dictionary:
+	globals()                                    # cover and ground load a shader on the next line; the shake uniform has to exist first
 	if _info.is_empty(): _info = JSON.parse_string(FileAccess.get_file_as_string(HOME + "species.json"))
 	return _info
 static func ranges(sp: String) -> Array:         # far limits of LOD 0, 1, 2 and of the impostor, metres

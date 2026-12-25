@@ -12,7 +12,7 @@ void vertex() {
 	if (ends && bake == 0) { VERTEX *= f; f = step(.001, f); }
 #endif
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
-	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, 0.); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; } if (f == 0.) VERTEX = vec3(0.);
+	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, 0.); w += n_shake(root, w, height * sc) * .35; VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; } if (f == 0.) VERTEX = vec3(0.);
 	vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT);
 }
 void fragment() {

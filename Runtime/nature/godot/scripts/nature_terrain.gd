@@ -113,7 +113,7 @@ func _read(L: Array) -> void:      # worker thread
 func _enter(k: Vector3i, b: PackedByteArray) -> void:
 	if live.has(k): return
 	var a := 65 * 65 * 4; var px := int(I.px); var c := px * px * 4; var s := _size(k); var n = map[k]
-	var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/terrain.gdshader")
+	Nature.globals(); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/terrain.gdshader")
 	for t in _st: m.set_shader_parameter(t, _st[t])
 	var h := Image.create_from_data(65, 65, false, Image.FORMAT_RF, b.slice(0, a))
 	for t in [["h_t", ImageTexture.create_from_image(h)], ["n_t", _tex(b.slice(a, a + c), px)], ["c_t", _tex(b.slice(a + c, a + c * 2), px)], ["corner", Vector2(I.x + k.y * s, I.z + k.z * s)], ["size", s], ["morph_end", q * s * 2. if k.x < int(I.levels) else 1e9], ["ground_a", Nature.layers("a")], ["ground_n", Nature.layers("n")]]: m.set_shader_parameter(t[0], t[1])

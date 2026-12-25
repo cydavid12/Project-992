@@ -71,8 +71,9 @@ var _saved_at := 0.0
 var _slow := 1.0                 # real travel time over free travel time, learned per place
 var _leg := []                   # [start time, free time] of the current stretch
 var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
-var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers.
+var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers. Set false to stop the hash.
 var solids: Solids
+var _solid_at := Vector2(1.0e9, 1.0e9)   # last place the corridor was built; rebuilt after the car moves, not every picture
 
 
 ## data_dir holds <place>.p9g and <place>.ambient.json; state is a JSON file that is made when missing. local: Unix time + zone offset (0 = ask the Mac).
@@ -81,6 +82,10 @@ func begin(data_dir: String, state := "user://director.json", local_time := 0.0,
 	state_path = state
 	if solid_world and solids == null:
 		solids = Solids.new()
+	if solid_world and solids != null:
+		solids.adopt()                       # tiles enqueue only while this is the live hash
+	elif solids != null:
+		solids.retire()
 	bias = Time.get_time_zone_from_system().bias * 60.0
 	local = local_time if local_time > 0.0 else Time.get_unix_time_from_system() + bias
 	available = Clock.ORDER.filter(func(p): return files.has(p) or FileAccess.file_exists(data.path_join(p + ".p9g")))
@@ -637,6 +642,7 @@ func frame(delta: float, live := true) -> Dictionary:
 	if refused != "" and not _last.is_empty():
 		return _last
 	var u := _acc / Sim.DT
+	_arm_solids(u)                               # before the streamer adds tiles this picture
 	var me := car.frame(u, delta)
 	var out := []
 	var night: bool = sky.sun.elevation < 0.02 or weather.rain > 0.3 or weather.visibility < 2000.0 or weather.snowfall > 0.1
@@ -745,6 +751,53 @@ func guidance() -> Dictionary:
 				var x := a.cross(b)
 				return {"to": planner.goal_name, "turn": "right" if x > 0.0 else "left", "in": maxf(d, 0.0), "onto": graph.names[graph.edge_name[sim.route[i + 1]]], "ahead": _ahead_m()}
 	return {"to": planner.goal_name, "turn": "straight", "in": _ahead_m(), "onto": "", "ahead": _ahead_m()}
+
+
+## The driven line, plus lanes near the car. Only cars that can leave their lane are swept; this keeps static solids out of that lane.
+func _arm_solids(u: float) -> void:
+	if not solid_world or solids == null:
+		if solids != null:
+			solids.retire()
+		return
+	solids.adopt()
+	solids.pump(240)                             # whatever the previous picture queued
+	if graph == null or sim == null or refused != "" or not sim.has_method("pose"):
+		return
+	var pose: Transform3D = sim.pose(0, u)
+	var at := Vector2(pose.origin.x, pose.origin.z)
+	if at.distance_squared_to(_solid_at) < 324.0 and solids._armed:   # 18 m: the corridor already covers the tiles about to stream in
+		return
+	_solid_at = at
+	var path := PackedVector2Array()
+	var f := -pose.basis.z
+	path.append(at - Vector2(f.x, f.z) * 30.0)
+	path.append(at)
+	if sim.path[0].size() > 0:
+		var ahead := way_ahead(400.0, 16.0)
+		for i in range(0, ahead.size(), 3):
+			path.append(Vector2(ahead[i], ahead[i + 2]))
+	var lanes: Array = []
+	var cap := 2400
+	for e in graph.edges_near(at.x, at.y, 640.0):
+		if lanes.size() >= cap:
+			break
+		var l0: int = graph.edge_lane0[e]
+		for li in int(graph.edge_lanes[e]):
+			var l := l0 + li
+			var length: float = graph.lane_len[l]
+			var half := 1.7
+			if l < graph.lane_width.size() and graph.lane_width[l] > 0.3:
+				half = graph.lane_width[l] * 0.5   # full width: a lane change steps by the average of the two lanes
+			var prev := graph.pos(l, 0.0)
+			var s := 20.0
+			while true:
+				var q := graph.pos(l, minf(s, length))
+				lanes.append({"a": Vector2(prev.x, prev.z), "b": Vector2(q.x, q.z), "half": half})
+				if lanes.size() >= cap or s >= length:
+					break
+				prev = q
+				s += 20.0
+	solids.arm(path, 1.90, lanes)
 
 
 ## Points every `step` metres along the way ahead, nearest first, one step ahead of the car: x, y, z triplets.

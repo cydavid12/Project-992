@@ -5,6 +5,8 @@ global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
 global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
+global uniform mat4 nature_shake;     // four hits: column xy = world xz, w = strength. No texture, no extra pass.
+global uniform float nature_shake_on; // 0 skips the work on every plant vertex
 const float N_GUST = .5;
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -19,6 +21,18 @@ vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float f
 	vec2 side = vec2(-d.y, d.x); vec2 o = d * (bend + sway * s * (g * .75 + .55 * sin(t * f0 * 1.9 + phase * 6.28))) + side * sway * s * .45 * sin(t * f0 * 1.45 + phase * 11.);
 	float fl = flutter * min(s, 1.8) * g; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
 	return vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y) + w * fl;
+}
+// A hit crown. height_m is the plant's height so the foot stays put. Off is one compare.
+vec3 n_shake(vec3 root, vec3 wpos, float height_m) {
+	if (nature_shake_on < .001) return vec3(0.);
+	vec2 at = root.xz + p992_origin.xz; vec3 o = vec3(0.);
+	for (int i = 0; i < 4; i++) {
+		vec4 c = nature_shake[i]; if (c.w < .001) continue;
+		vec2 d = at - c.xy; float dist = length(d); float k = c.w * (1. - smoothstep(.35, 6.5, dist)); if (k <= 0.) continue;
+		float h = clamp((wpos.y - root.y) / max(height_m, .4), 0., 1.); vec2 side = dist > .05 ? d / dist : vec2(.7, .7);
+		o.xz += side * (k * h * h * .18 * sin(p992_time * 17. + float(i)));
+	}
+	return o;
 }
 // Change of level: near a limit BOTH levels are drawn and one of them is always whole, so a plant is never see-through. Coming in: .955 to .98 of the limit; only then the other level goes out: .98 to 1.005.
 // range: x = near limit, y = far limit (metres), q = the field's own distance factor (0: the global nature_lod), least = smallest limits in metres whatever q says. Returns 0 hidden .. 1 whole; negative sign = going out
