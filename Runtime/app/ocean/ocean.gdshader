@@ -7,9 +7,10 @@ uniform sampler2DArray disp : repeat_enable, filter_linear; uniform sampler2DArr
 uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear;
 uniform vec4 bed_rect; uniform bool has_shore = false; uniform bool has_exposure = false; uniform vec2 shore_corner; uniform vec2 wake_corner; uniform vec2 eye; uniform vec2 draw_origin; uniform float now; uniform float level; uniform float wind_ms; uniform float sea_depth = 8.0; uniform float shore_depth = 8.0;
 uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; uniform vec3 sand_c; uniform float silt;
-uniform vec3 deep_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
+uniform vec3 deep_in; uniform vec3 inlet_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
 uniform int boat_n = 0; uniform vec4 boat_a[8]; uniform vec4 boat_b[8];                                  // x, z, heading x, z; speed, half length, half beam, draught
 global uniform float p992_rain;
+uniform sampler2D mirror : repeat_disable, filter_linear_mipmap; uniform float mirror_on = 0.0; uniform float mirror_gain = 1.0; uniform mat3 mirror_view;
 const float SW = 512.0; const float WW = 256.0; const vec4 LEN = vec4(1021.0, 167.0, 39.7, 9.13); const vec4 CUT = vec4(80.0, 8.0, 2.0, .3);
 varying vec2 rest; varying float cell; varying float crest; varying float vsim;
 
@@ -56,6 +57,19 @@ vec4 ship_waves(vec2 w, float px) {
 	}
 	return o;
 }
+// The far scene after dark, looked up by direction (r: world)
+vec3 far_scene(vec3 r) {
+	vec3 c = mirror_view * r; float z = max(-c.z, .05); vec2 t = vec2(c.x, -c.y * 768.0 / 304.0) / z; return max(textureLod(mirror, clamp(t * .5 + .5, vec2(.002), vec2(.998)), 0.0).rgb, 0.0);
+}
+// Light that the facets of one pixel throw to the eye: n carries the slopes the pixel shows, var those it cannot show. Facets turned away count less (V.n).
+vec3 mirrored(vec3 n, vec3 V, float var, vec2 seed) {
+	vec2 h = normalize(V.xz + 1e-5); vec2 base = -n.xz / max(n.y, .05); float sg = sqrt(var * .5 + 1e-5), turn = h21(seed); vec3 sum = vec3(0.0); float all = 1e-4;
+	for (int i = 0; i < 9; i++) {
+		float u = (float(i) + turn) / 9.0, q = log(u / (1.0 - u + 1e-4) + 1e-4) * .5513, k = (h21(seed + float(i) * 7.7 + 3.0) - .5) * 2.0; vec2 sl = base - h * q * sg + vec2(-h.y, h.x) * k * sg;      // slopes spread as a bell curve along the line of sight
+		vec3 m = normalize(vec3(-sl.x, 1.0, -sl.y)); float c = dot(m, V); if (c <= 0.0) continue; vec3 r = reflect(-V, m); r.y = abs(r.y); float f = .02 + .98 * pow(1.0 - c, 5.0), w = c / m.y; sum += far_scene(r) * f * w; all += w;
+	}
+	return sum / all;
+}
 // Rings of rain drops: one drop per cell and beat, slope of a short travelling ring
 vec2 rain_rings(vec2 w, float t) {
 	vec2 o = vec2(0.0);
@@ -85,12 +99,13 @@ void fragment() {
 	sl = sl * (1.0 - .7 * cov) + fg * cov; vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y)); vec3 V = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float nv = dot(n, V); if (nv < .02) n = normalize(n + V * (.02 - nv));       // facets turned away are hidden behind their neighbours
 	// light sent back by the water: absorption and scattering down to the bed and up again
 	// the bed: patchy sand, lit through a moving lens (curvature of the surface focuses sunlight at depth), seen bent by the local slope, dimmed on the way out of the water
-	vec2 wb = w - .25 * h * sl; float patch = fbm(wb / 34.0) * .7 + fbm(wb / 7.0 + 3.0) * .3; vec3 bc = bed_c * mix(vec3(.16, .22, .17), vec3(1.0), mix(smoothstep(.42, .66, patch), 1.0, ex)) * mix(.55, 1.25, smoothstep(.3, .62, patch));/* seagrass on the floor of a sheltered bay */ float caus = 1.0;
+	vec2 wb = w - .25 * h * sl; float patch = fbm(wb / 34.0) * .7 + fbm(wb / 7.0 + 3.0) * .3; vec3 bc = bed_c * mix(vec3(.16, .22, .17), vec3(1.0), mix(smoothstep(.46, .72, patch) * .75, 1.0, ex)) * mix(.55, 1.25, smoothstep(.3, .62, patch)) * mix(.55, 1.0, ex);/* seagrass on the floor of a sheltered bay */ float caus = 1.0;
 	if (h > .02 && h < 9.0 && px < 1.2) { float st = .16; vec2 qx = vec2(st, 0.0); float div = 0.0; div += (slopes(wb + qx, 2.0, LEN.z).x - slopes(wb - qx, 2.0, LEN.z).x + slopes(wb + qx.yx, 2.0, LEN.z).y - slopes(wb - qx.yx, 2.0, LEN.z).y) * .7; div += slopes(wb + qx, 3.0, LEN.w).x - slopes(wb - qx, 3.0, LEN.w).x + slopes(wb + qx.yx, 3.0, LEN.w).y - slopes(wb - qx.yx, 3.0, LEN.w).y;
 		float foc = 1.0 + .25 * min(h, 2.5) * div / (2.0 * st) * shal; caus = mix(clamp(.92 / max(abs(foc), .3), .55, 2.6), 1.0, smoothstep(.25, 1.2, px)); }
-	bc = .54 * bc / (1.0 - .48 * bc) * caus; vec3 kc = mix(k_in, k_c, ex), dc = mix(deep_in, deep_c, ex), su = mix(surf_in, surf_c, ex), T = exp(-2.1 * kc * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(dc, su, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, su * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bc * T;
+	bc = .54 * bc / (1.0 - .48 * bc) * caus; vec3 kc = mix(k_in, k_c, ex), dc = mix(mix(deep_in, inlet_in, smoothstep(4.0, 9.0, h)), deep_c, ex), su = mix(surf_in, surf_c, ex), T = exp(-2.1 * kc * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(dc, su, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, su * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bc * T;
 	float isle = smoothstep(.012, .003, h) * step(.001, box), film = smoothstep(16.0, 1.0, max(dry, edge * .3 - 6.0)), damp = smoothstep(150.0, 20.0, max(dry, edge)); vec3 sand = mix(sand_c, sand_c * .42, damp); col = mix(col, sand, isle);
 	vec3 fc = mix(vec3(.40, .47, .49), vec3(.78, .80, .81), smoothstep(.2, .9, cov)) * mix(.62, 1.08, smoothstep(.2, .7, fh)); col *= 1.0 - (1.0 - isle) * (.02 + .98 * pow(1.0 - clamp(dot(n, V), .05, 1.0), 5.0)); ALBEDO = mix(col, fc, cov);
 	float mss = .0008 + .00012 * wind_ms + var; float r = clamp(sqrt(sqrt(2.0 * mss)), .05, .6); ROUGHNESS = mix(mix(r, mix(mix(.85, .42, damp), .05, film), isle), .95, cov); SPECULAR = mix(.355, .25, cov) * mix(1.0, mix(.35, 1.0, film), isle); METALLIC = 0.0;
+	if (mirror_on > 0.0) { SPECULAR *= 1.0 - mirror_on; EMISSION = mirrored(n, V, var, FRAGCOORD.xy + fract(TIME) * 61.0) * mirror_gain * mirror_on * (1.0 - cov) * (1.0 - isle); }
 	NORMAL = normalize((VIEW_MATRIX * vec4(mix(n, vec3(0.0, 1.0, 0.0), isle * .9), 0.0)).xyz); BACKLIGHT = body * 1.5 * smoothstep(.4, 2.0, crest) * (1.0 - cov);
 }
