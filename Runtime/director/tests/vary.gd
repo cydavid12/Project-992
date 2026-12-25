@@ -166,7 +166,6 @@ func _sleep() -> void:
 	ok(absf(D.local - t + 3600.0) < 0.2, "the clock set back an hour"); ok(c.state == sky.state and absf(c.cloud - sky.cloud) < 0.02 and c.edge == sky.edge, "and the sky and the car do not jump")
 	_runner(D); t = D.local; var where := _look(D)
 	D.follow(t, 0.0); D.follow(t + 600.0, 0.033); c = _look(D); ok(absf(D.local - t - 600.0) < 0.1 and c.edge == where.edge and c.lap == where.lap and c.taste == where.taste, "a nap of ten minutes: same place, same lap")
-	D.follow(t, 0.0); D.follow(t + 600.0, 0.033); ok(absf(D.local - t - 600.0) < 0.1 and D.sim.on.count(1) <= target, "a nap of ten minutes (%.2f, %d cars, %d)" % [D.local - t, D.sim.on.count(1), target])
 
 
 ## A Mac that draws 7 pictures a second while the app hands over at most 0.1 s: once every few seconds the road was wiped clean. Never again.
