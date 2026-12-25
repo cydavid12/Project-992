@@ -62,11 +62,18 @@ def main():
             if not os.path.exists(p): continue
             Image.open(p).convert("RGB").save(f"{PIC}/{s['id']}.jpg", quality=88); c = compare(p, s["light"], job["refs"], R) if job.get("refs") in R else []; L.append(f"- `{s['id']}`: {len(c)} of {len(TONE + TEX)} numbers outside the range of real photographs; worst: " + "; ".join(f"{n} {v:g} (real {a:g} to {b:g})" for g, n, v, a, _, b in c[:4]))
         score.append([job["stamp"], job["commit"], i, len(rows), round(sum(d["severity"] for d in rows), 1), round(sum(sc.values()), 1) if sc else "", *[sum(d["kind"] == k for d in rows) for k in PART]])
+    # faults seen by eye: eye.json, {owner, severity, text, run, shot, stamp, pos?, box?, fixed?}; they stay until someone looks again and sets "fixed"
+    for e in json.load(open(HERE + "/eye.json")) if os.path.exists(HERE + "/eye.json") else []:
+        if e.get("fixed"): continue
+        o = D.get(e["run"]); d = dict(e, kind="by eye", object="", pos=e.get("pos"), shot=f"{e['run']}_{e['shot']}"); src = o and f"{o}/{d['shot']}_still0.png"
+        if src and os.path.exists(src):
+            a = Image.open(src).convert("RGB"); a = a.crop(e["box"]) if e.get("box") else a; k = max(1, 500 // a.width); a.resize((a.width * k, a.height * k), Image.LANCZOS).save(f"{o}/crops/eye_{len(G)}.jpg", quality=88); d["crop"] = f"crops/eye_{len(G)}.jpg"
+        if o: G[(e["owner"], "by eye", e["text"])] = [(d, e["run"], o, json.load(open(o + "/job.json")))]
     q = sorted(G.items(), key=lambda kv: -(max(d["severity"] for d, *_ in kv[1]) + min(2, .5 * np.log2(len(kv[1])))))
     T = ["# What is still wrong", f"{len(q)} kinds of fault, {sum(map(len, G.values()))} places, from {len(D)} runs. Rendered by: {soft}." + (" **This is a software rasteriser: the picture is what the engine draws, but frame times mean nothing.**" if soft and "llvmpipe" in soft else ""), *([f"{main.left} faults on declared stand-ins (box cars, box city, made-up traffic) are left out: they will be replaced."] if main.left else []), "Reproduce: the command in the row. Coordinates: x east, y up, z = -north, metres. How the checks work and what they cannot see: `API.md`.", *(["\nLimits of these captures: " + "; ".join(sorted(notes)) + "."] if notes else []), "", "| # | Track | Sev. | Fault (worst example) | Places | Where | Picture | Reproduce |", "|---|---|---|---|---|---|---|---|"]
     for n, (k, L2) in enumerate(q[:60], 1):
         d, i, o, job = max(L2, key=lambda r: (r[0].get("crop") is not None, r[0]["severity"])); pic = ""
-        if d.get("crop") and n <= 30: pic = f"d_{n:02d}_{d['kind']}.jpg"; Image.open(f"{o}/{d['crop']}").save(f"{PIC}/{pic}", quality=85); pic = f"[{d['kind']}](../../Handoff/renders/lab/{pic})"
+        if d.get("crop") and n <= 30: pic = f"d_{n:02d}_{d['kind'].replace(' ', '_')}.jpg"; Image.open(f"{o}/{d['crop']}").save(f"{PIC}/{pic}", quality=85); pic = f"[{d['kind']}](../../Handoff/renders/lab/{pic})"
         T.append(f"| {n} | **{k[0]}** | {d['severity']} | {d['text']} | {len(L2)} | {d['pos'] or 'whole picture'} | {pic} | `lab.py run --only {i} --shots {d['shot'].removeprefix(i + '_')}` |")
     open(HERE + "/DEFECTS.md", "w").write("\n".join(T) + "\n\n## Scores and comparison with real photographs\n" + "\n".join(L) + "\n"); f = HERE + "/trend.csv"; old = list(csv.reader(open(f)))[1:] if os.path.exists(f) else []; have = {(r[0], r[2]) for r in old}
     csv.writer(open(f, "w"), lineterminator="\n").writerows([["stamp", "commit", "run", "faults", "severity_sum", "score", *PART]] + old + [s for s in score if (s[0], s[2]) not in have]); print(f"{len(q)} kinds of fault; DEFECTS.md, trend.csv, {PIC}")
