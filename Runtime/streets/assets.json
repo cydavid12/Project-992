@@ -1,0 +1,36 @@
+{
+ "_": "ph = Poly Haven texture, ac = ambientCG material, phm = Poly Haven model. size = metres covered by one tile. All CC0.",
+ "road": [
+  {"key": "fresh",     "src": "ph:asphalt_track",       "size": 2.0},
+  {"key": "coarse",    "src": "ph:asphalt_pit_lane",    "size": 2.0},
+  {"key": "worn",      "src": "ph:asphalt_04",          "size": 4.0},
+  {"key": "cracked",   "src": "ph:asphalt_02",          "size": 3.0},
+  {"key": "bleached",  "src": "ac:Asphalt031",          "size": 1.6},
+  {"key": "fine",      "src": "ac:Asphalt025A",         "size": 1.8},
+  {"key": "crazed",    "src": "ac:Asphalt026A",         "size": 2.4},
+  {"key": "concrete",  "src": "ph:concrete_floor_03",   "size": 2.5}
+ ],
+ "pave": [
+  {"key": "broom",     "src": "ph:scuffed_cement",      "size": 1.6},
+  {"key": "slabs",     "src": "ph:concrete_pavement",   "size": 1.8},
+  {"key": "slabs_sq",  "src": "ph:concrete_pavement_02","size": 1.8},
+  {"key": "granite",   "src": "ph:granite_tile_04",     "size": 2.0},
+  {"key": "herring",   "src": "ph:herringbone_brick",   "size": 1.8},
+  {"key": "interlock", "src": "ph:concrete_pavers",     "size": 1.9},
+  {"key": "setts",     "src": "ac:PavingStones070",     "size": 1.6},
+  {"key": "bands",     "src": "ac:PavingStones128",     "size": 2.4},
+  {"key": "tactile",   "src": "ac:TactilePaving002",    "size": 0.6},
+  {"key": "aggregate", "src": "ac:Concrete049",         "size": 1.4}
+ ],
+ "macro": [{"key": "aerial", "src": "ph:aerial_asphalt_01", "size": 30.0}],
+ "decal": [
+  {"key": "manhole_a", "src": "ac:ManholeCover005", "size": 0.8},
+  {"key": "manhole_b", "src": "ac:ManholeCover006", "size": 0.8},
+  {"key": "manhole_c", "src": "ac:ManholeCover009", "size": 0.8},
+  {"key": "manhole_sq","src": "ac:ManholeCover011", "size": 0.9},
+  {"key": "grate",     "src": "ac:Grate002",        "size": 0.7}
+ ],
+ "models": ["fire_hydrant", "concrete_road_barrier", "concrete_road_barrier_02", "metal_trash_can", "utility_box_01", "utility_box_02",
+  "modular_electricity_poles", "modular_chainlink_fence", "planter_box_01", "planter_box_02", "trashbag", "modular_street_seating",
+  "street_lamp_01", "street_lamp_02", "cardboard_box_01", "power_box_01", "water_manhole_cover", "korean_public_payphone_01"]
+}

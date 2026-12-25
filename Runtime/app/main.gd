@@ -21,12 +21,15 @@ var clock_offset := 0.0      # seconds added to the wall clock (--time)
 var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
 var _traffic := {}
+var _kinds := {}
+var _spare := {}
 var _label: Label
 var probe := CarProbe.new()
 var fall := Fall.new()
 var beams: Array[SpotLight3D] = []
 var resumes := 0
 var _script_ms := 0.0
+var worst_ms := 0.0
 var _cam_last := Vector3.ZERO
 
 func _ready() -> void:
@@ -39,7 +42,7 @@ func _ready() -> void:
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
-	_on_layer(car, 2); _make_beams()
+	_on_layer(car, 2); _make_beams(); _load_traffic()
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
@@ -163,19 +166,36 @@ func _frame(delta: float, eager: bool) -> void:
 	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
 	if automatic: _govern(delta)
 	_script_ms = (Time.get_ticks_usec() - started) / 1000.0
+	if not eager: worst_ms = maxf(worst_ms, _script_ms)
+
+## Traffic cars are loaded once at the start and reused, so a new car never costs a frame.
+func _load_traffic() -> void:
+	var dir := "res://vehicle/traffic"
+	if not opt.has("standins") and DirAccess.dir_exists_absolute(dir):
+		for f in ResourceLoader.list_directory(dir):
+			if f.ends_with(".tscn") or f.ends_with(".scn"): _kinds[f.get_basename()] = load(dir.path_join(f))
+
+func _traffic_car(kind: String, id: int) -> Node3D:
+	var free: Array = _spare.get(kind, [])
+	if not free.is_empty():
+		var old: Node3D = free.pop_back(); old.show(); return old
+	var n: Node3D
+	if _kinds.has(kind): n = (_kinds[kind] as PackedScene).instantiate()
+	else:
+		if not "traffic cars" in standins: standins.append("traffic cars")
+		n = (load("res://standin/car.gd") as GDScript).new(); n.set("paint", Color.from_hsv(0.6, 0.1, 0.15 + 0.12 * (absi(id) % 6)))
+	n.set_meta("kind", kind); add_child(n); return n
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
 	for t: Dictionary in director.traffic():
 		seen[t.id] = true
-		if not _traffic.has(t.id):
-			var n: Node3D = _part("res://vehicle/traffic/%s.tscn" % t.kind, "res://standin/car.gd", "traffic cars")
-			if n.get("paint") != null: n.set("paint", Color.from_hsv(0.6, 0.1, 0.15 + 0.12 * (int(t.id) % 6)))
-			add_child(n); _traffic[t.id] = n
+		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
 		if c.has_method("drive"): c.drive(t, delta)
 	for id: Variant in _traffic.keys():
-		if not seen.has(id): _traffic[id].queue_free(); _traffic.erase(id)
+		if seen.has(id): continue
+		var c: Node3D = _traffic[id]; c.hide(); _spare.get_or_add(c.get_meta("kind"), []).append(c); _traffic.erase(id)
 
 func set_quality(n: String) -> void:
 	automatic = n == "auto"

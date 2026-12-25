@@ -83,7 +83,7 @@ func update(utc: float, lat: float, lon: float, weather: Dictionary, delta: floa
 		_sky.set_shader_parameter(kv[0], kv[1])
 	# A camera's exposure curve rather than eye adaptation: the same time always gives the same picture.
 	var h := rad_to_deg(height)
-	var stops := lerpf(0.0, 2.2, smoothstep(12.0, -1.0, h)) + lerpf(0.0, 2.6, smoothstep(-1.0, -9.0, h)) + 0.7 * overcast
+	var stops := lerpf(0.0, 3.0, smoothstep(12.0, -2.0, h)) + lerpf(0.0, 2.0, smoothstep(-2.0, -10.0, h)) + 0.7 * overcast
 	env.tonemap_exposure = 0.34 * pow(2.0, stops)
 	env.fog_density = 0.00006 + 0.0035 * fog + 0.0011 * rain
 	env.volumetric_fog_density = 0.0004 + 0.018 * fog + 0.004 * rain

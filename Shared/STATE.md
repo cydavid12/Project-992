@@ -347,3 +347,22 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Live, endless world: yes, at a quality of at least a current top open-world game (the user names GTA 6 as the level). Target machine: Apple M5 PRO (memory not stated). Plate stays RXK 723. No paid car model: the user likes the car as it is; make it more real with little effort. PRIORITY IS THE WORLD: it must look like real life.
 - NYC open data: the answer was not explicit; stays on hold.
 - New world tracks: rt/streets (roads and street furniture), rt/nature (vegetation, ground, rock), rt/light (atmosphere, light, reflections in Godot). rt/vehicle: export and rig, then small improvements only.
+- 02:05 UTC, user: live but 'not totally endless': finite, well-built corridor networks per place (30-75 min of real roads), variation inside them.
+
+## 02:10 UTC USER DECISIONS
+- City open data (NYC Open Data and other official city data): approved for everything. Manhattan data copied from loc/new-york3 to Runtime/data/new-york/ (its scene.py is unfinished film work and is not merged).
+- Use free 3D scan libraries for the visuals: new track rt/scans.
+- 02:15 UTC: chapters worker finished cleanly (film path stays as fallback: core 55, host 44 Swift tests, 5/5 pipeline parts, on Linux). Reuse for real time: RouteSchedule.visitStart, Motion/route.py (RoutePath, traffic, drive).
+- 02:20 UTC: lib/chasecar merged: automatic light copy of the car (0.46-0.69 GB, 2-10 s to load; first build 11-14 min). Input for rt/vehicle's detail levels.
+- 02:35 UTC: Porsche rear pass merged (d325585) and shown to the user: panels joined, tyres visible, better paint. Vehicle/ is now frozen for the real-time export. Asked: brighter or darker silver.
+
+## 02:10 UTC (clock) INTEGRATION 1
+- All eleven rt/* branches merged into main (0a24098) without conflicts. Merged only: the parts have NOT been run together yet.
+- Next milestone M1: one real Miami stretch (rt/worldgen tiles, rt/streets, rt/nature, rt/light, the Porsche, rt/director driving) running in Runtime/app. rt/runtime integrates; rt/worldgen delivers tiles first, because every score waits for them.
+- Missing API.md: worldgen, vehicle, light, director, ocean, nature, scans, recon.
+- Lab: 11 faults on the stand-in world, nothing scored yet (Runtime/lab/DEFECTS.md).
+- rt/runtime first complete version: Mac app exports from Linux (28 MB zip, arm64, ad-hoc signed), NEVER run on a Mac. By its own report 56 logic and 15 desktop checks (scripted Mac) pass. No sound content yet. A short Mac test needs the user's yes (they earlier asked for no trials before the full build): asked.
+- lib/photolook merged (finished): Shared/PHOTOREAL.md has 10 rules and the worst faults of three places. Its three requests concern the film path only (fallback) and are parked; the findings go to rt/light.
+
+## 03:45 UTC: plan limit stopped all tracks at about 02:12, reset 03:40; all rt/* tracks restarted by message. Next reset about 08:40.
+- The local film-road worker was not restarted: rt/streets owns roads now.
