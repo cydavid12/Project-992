@@ -888,8 +888,10 @@ func _through_tunnel(i: int, c: int) -> void:
 	latq[0] = 1.0
 	lc_old[0] = -1
 	odo0[0] = odo[0]
-	while ridx < route.size() - 1 and route[ridx] != g.lane_edge[l]:
-		ridx += 1
+	for q in range(ridx, mini(route.size(), ridx + 8)):
+		if route[q] == g.lane_edge[l]:
+			ridx = q
+			break
 	jumped = true
 	clear_others()
 

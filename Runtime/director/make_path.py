@@ -1,6 +1,6 @@
 """One set path per place: way points (paths/points.json) -> shortest legal drive through them -> paths/<slug>.json.  python3 make_path.py miami
 A way point is [lat, lon, street name part, heading in degrees or null, landmark or ""]. Weights keep it off dull roads and off roads it has already used."""
-import collections, json, math, os, struct, sys
+import collections, html, json, math, os, struct, sys
 import numpy as np
 from osm_prep import OUT, PLACES, proj, tour_line
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,7 +12,7 @@ class Graph:
         for a, t, c, f in s.m["layout"]: setattr(s, a, np.frombuffer(b, {"f": "<f4", "i": "<i4", "b": "u1"}[t], c, o + f))
         s.F = s.m["flags"]; s.ne = s.m["edges"]
 
-    def name(s, e): return s.m["names"][s.edge_name[e]]
+    def name(s, e): return html.unescape(s.m["names"][s.edge_name[e]])
 
     def line(s, e, lane=None):
         n = s.edge_lanes[e]; l = s.edge_lane0[e] + (n // 2 if lane is None else lane); a, c = s.lane_p0[l], s.lane_pn[l]; return np.c_[s.px[a:a + c], s.py[a:a + c], s.pz[a:a + c]].astype(float)
@@ -80,7 +80,7 @@ def build(slug, spec, pen=None, tries=0):
     base = G.edge_len / G.edge_speed + 12.0 * sig; base = base * np.where(cls >= 10, 1.8, 1.0) * np.where(G.edge_flags & (G.F["scenic"] | G.F["waterfront"]) > 0, .75, 1.0) * np.where(np.array([bool(G.edge_flags[e] & (G.F["portal_out"] | G.F["portal_in"])) for e in range(G.ne)]), 50, 1)
     if spec.get("tour"):                                      # stay on the drive: roads away from its line, or crossing it, cost much more
         base = G.edge_len / G.edge_speed * mul + 1.0
-    base = base * np.where(np.array([bool(f & (G.F["portal_out"] | G.F["portal_in"])) for f in G.edge_flags]), 1e6, 1); base = base * np.where([any(x and x in G.name(e) for x in spec.get("avoid", [])) for e in range(G.ne)], 60, 1); queue = list(zip(W, SW))[1:] + [(W[0], 1e9)]; a, sa = W[0], SW[0]; dropped = 0; k = -1
+    base = base * np.where(np.array([bool(f & (G.F["portal_out"] | G.F["portal_in"])) for f in G.edge_flags]), 1e-3 if spec.get("tunnel") else 1e6, 1); base = base * np.where([any(x and x in G.name(e) for x in spec.get("avoid", [])) for e in range(G.ne)], 60, 1); queue = list(zip(W, SW))[1:] + [(W[0], 1e9)]; a, sa = W[0], SW[0]; dropped = 0; k = -1
     while queue:
         b, sb = queue.pop(0); k += 1
         if b == a: continue
@@ -109,17 +109,18 @@ def build(slug, spec, pen=None, tries=0):
         for k in tight: pen[route[k - 1], route[k]] = pen.get((route[k - 1], route[k]), 0) + 150; pen[route[k], route[(k + 1) % len(route)]] = pen.get((route[k], route[(k + 1) % len(route)]), 0) + 100
         return build(slug, spec, pen, tries + 1)
     ok = [t for t in spec["tried"] if t[1] < 1.08 * min(x[1] for x in spec["tried"])]; nt, km, route, turns = min(ok, key=lambda t: t[:2]); print("   chosen: lane changes with little room", nt, "roads km", round(km, 1))
-    P, at = [], []; n = len(route); NL = G.m["lanes"]          # the line really driven: road, sliding over to the lane it leaves by, then the turn through the junction
+    P, at, jumps = [], [], []; n = len(route); NL = G.m["lanes"]          # the line really driven: road, sliding over to the lane it leaves by, then the turn through the junction
     def lane_line(l): a, c = G.lane_p0[l], G.lane_pn[l]; return np.c_[G.px[a:a + c], G.py[a:a + c], G.pz[a:a + c]].astype(float)
     for k in range(n):
         a, b = int(G.conn_to[turns[k - 1]]), int(G.conn_from[turns[k]]); q = lane_line(b)
         if a != b:
             p = lane_line(a); t = np.linspace(0, 1, max(len(p), len(q))); f = lambda x: np.stack([np.interp(t, np.linspace(0, 1, len(x)), x[:, i]) for i in range(3)], -1); w = np.clip((t - .15) / .7, 0, 1); w = (w * w * (3 - 2 * w))[:, None]; q = f(p) * (1 - w) + f(q) * w
-        at.append(sum(len(x) for x in P)); P += [q, lane_line(NL + turns[k])]
-    P = np.concatenate(P); d = np.hypot(*np.diff(P[:, [0, 2]], axis=0).T); cum = np.r_[0, np.cumsum(d)]; L = [round(float(cum[i]), 1) for i in at]; s = float(cum[-1]); t = np.arange(0, s, 5.0); A = np.stack([np.interp(t, cum, P[:, i]) for i in range(3)], -1); pts = A.round(2).tolist(); cum = t; assert d.max() < 12, ("gap", d.max()); st = []
+        at.append(sum(len(x) for x in P)); P += [q, lane_line(NL + turns[k])] if not G.conn_jump[turns[k]] else [q]
+        if G.conn_jump[turns[k]]: jumps.append(sum(len(x) for x in P))
+    P = np.concatenate(P); d = np.hypot(*np.diff(P[:, [0, 2]], axis=0).T); d[[j - 1 for j in jumps if j - 1 < len(d)]] = 0.0; cum = np.r_[0, np.cumsum(d)] + np.arange(len(P)) * 1e-6; L = [round(float(cum[i]), 1) for i in at]; s = float(cum[-1]); t = np.arange(0, s, 5.0); A = np.stack([np.interp(t, cum, P[:, i]) for i in range(3)], -1); pts = A.round(2).tolist(); cum = t; assert d.max() < 12, ("gap", d.max()); st = []
     for e, z in zip(route, L):
-        n = G.name(e)
-        if not st or st[-1]["street"] != n: st.append({"from_m": z, "street": n})
+        nm = G.name(e)
+        if not st or st[-1]["street"] != nm: st.append({"from_m": z, "street": nm})
     wave, t0 = {}, 0.0                                        # green wave: each signal's green starts just before a car at ordinary pace gets there
     cyc = float(G.m["cycle"])
     for k, e in enumerate(route):
@@ -128,6 +129,7 @@ def build(slug, spec, pen=None, tries=0):
         if j < 0 or j in wave: continue
         m = int(G.tls_phases[j]); du = G.phase_dur[G.tls_phase0[j]:][:m].astype(float); stt = [int(G.tls_states[G.tls_state0[j] + x * G.tls_links[j] + G.conn_link[c]]) for x in range(m)]; g = next((x for x in range(m) if stt[x] >= 2 and stt[x - 1] < 2), 0)
         wave[j] = round(float((du[:g].sum() + min(4.0, du[g] * .3) - t0) % cyc), 2)
+    joins = [round(float(cum_p), 1) for cum_p in [L[(k + 1) % n] if k + 1 < n else s for k in range(n) if G.conn_jump[turns[k]]]]
     marks = []
     for la, lo, nm in spec.get("landmarks", []):
         x, y = T.transform(lo, la); d = np.hypot(A[:, 0] - x, A[:, 2] + y)
@@ -135,7 +137,7 @@ def build(slug, spec, pen=None, tries=0):
             v = A[min(i + 2, len(A) - 1)] - A[max(i - 2, 0)]; w = np.array([x, -y]) - A[i][[0, 2]]; marks.append({"name": nm, "at_m": round(float(cum[i])), "side": "right" if v[0] * w[1] - v[2] * w[0] > 0 else "left", "distance_m": round(float(d[i])), "x": round(x, 1), "z": round(-y, 1)})
     marks.sort(key=lambda m: m["at_m"]); tiles = list(dict.fromkeys((int(x // 256), int(z // 256)) for x, _, z in pts)); stops = sum(sig[e] for e in route); twice = sum(G.edge_len[e] for e, n in collections.Counter(route).items() if n > 1)
     drive = sum(float(G.edge_len[e] / G.edge_speed[e]) for e in route) * s / sum(float(G.edge_len[e]) for e in route); mins = (drive * 1.25 + stops * 17) / 60
-    r = dict(schema="p992.path/1", place=slug, closed=True, frame="Godot metres: x east, y up, z south; origin as in the road graph", direction=spec["title"], length_m=round(s), minutes_estimated=round(mins), signals=int(stops), driven_twice_m=round(float(twice)), graph={"edges": G.ne, "lanes": G.m["lanes"]}, edges=route, turns=turns, signal_offsets={str(k): v for k, v in wave.items()}, osm_ways=[int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route], edge_from_m=L, streets=st, landmarks=marks, tile_size=256, tiles=tiles, step_m=5, line=pts, credit=G.m["credit"])
+    r = dict(schema="p992.path/1", place=slug, closed=True, frame="Godot metres: x east, y up, z south; origin as in the road graph", direction=spec["title"], length_m=round(s), minutes_estimated=round(mins), signals=int(stops), driven_twice_m=round(float(twice)), graph={"edges": G.ne, "lanes": G.m["lanes"]}, edges=route, turns=turns, tunnel_joins_m=joins, signal_offsets={str(k): v for k, v in wave.items()}, osm_ways=[int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route], edge_from_m=L, streets=st, landmarks=marks, tile_size=256, tiles=tiles, step_m=5, line=pts, credit=G.m["credit"])
     os.makedirs(f"{HERE}/paths", exist_ok=True); json.dump(r, open(f"{HERE}/paths/{slug}.json", "w"), separators=(",", ":"), ensure_ascii=False); assert all(0 <= m["at_m"] <= s for m in marks)
     json.dump({k: r[k] for k in ("schema", "place", "graph", "edges", "turns", "signal_offsets", "length_m", "landmarks")}, open(f"{OUT}/{slug}.path.json", "w"), ensure_ascii=False)      # beside the graph it belongs to
     app = os.path.join(HERE, "..", "app", "director", "paths"); os.makedirs(app, exist_ok=True); json.dump({k: r[k] for k in ("schema", "place", "graph", "edges", "turns", "signal_offsets", "length_m", "landmarks")}, open(f"{app}/{slug}.json", "w"), separators=(",", ":"), ensure_ascii=False)

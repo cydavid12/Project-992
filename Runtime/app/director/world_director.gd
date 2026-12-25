@@ -343,6 +343,10 @@ func _tunnel() -> void:
 		var x := left if left < Clock.SLOT * 0.5 else left - Clock.SLOT
 		report.handover.append(snappedf(-x, 0.1))
 		_enter(to, "tunnel")
+	elif not path.is_empty():
+		report.loops += 1                                    # the two ends of the drive join in the dark
+		car.ready = false
+		_edge = -1
 	else:
 		report.loops += 1
 		sim.needs_route = true
