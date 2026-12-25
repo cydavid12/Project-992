@@ -52,7 +52,7 @@ class Land:
         # rock mass over the passage and the cavern, open to the outside
         dt, st, sd, _, _ = polyline_query(x, y, self.seg(68, 162)); rt = np.where((s > 66) & (s < 175), dt * sd, r)
         hill = 58 * smooth(78, 16, dt) * (1 + .5 * n1) + 34 * smooth(96, 30, dt) * (1 + .9 * fbm(x / 60, y / 60, 5, seed=5, ridged=True))
-        z = z + hill * smooth(3., -8., rt)
+        z = z + hill * smooth(2.5, -21., rt) ** 1.25                # second pass: a slope of rock steps, not a stretched wall
         # how far the ground reaches on the outer side before it falls away
         ks = np.array([0, 44, 64, 80, 150, 168, 196, 220, 244, 280, 322, 336, 438, 446, 462, 500, 545, 590, 640, self.L])
         kw = np.array([34, 24, 9, 7.6, 7.6, 14, 24, 10, 24, 11, 15, 14, 14, 15, 12, 17, 30, 46, 44, 34.])
@@ -78,7 +78,7 @@ class Land:
 
 
 # ------------------------------------------------------------------------------------------------ floating masses
-def mass(radius, up, down, seed, nu=460, nt=70, nb=230):
+def mass(radius, up, down, seed, nu=460, nt=70, nb=230, fine=False):
     """A torn-off piece of mountain: cliffed rim, uneven top, underside of hanging ribs. Top of the rim is about z=0."""
     a = np.arange(nu) * TAU / nu; ca, sa = np.cos(a)[:, None], np.sin(a)[:, None]
     R = radius * (1 + .46 * fbm(ca * 1.1 + 3, sa * 1.1, 4, seed=seed) + .10 * fbm(ca * 5, sa * 5, 4, seed=seed + 1))
@@ -99,7 +99,7 @@ def mass(radius, up, down, seed, nu=460, nt=70, nb=230):
     if n[len(v) - 2, 2] < 0:
         F = [f[:, ::-1] for f in F]; md = T.MeshData(v, F); n = md.normals()
     steep = smooth(.85, .5, n[:, 2]); g = 0
-    for w, amp in ((radius / 2.6, .13), (radius / 6, .15), (radius / 15, .16), (radius / 34, .15)):
+    for w, amp in ((radius / 2.6, .13), (radius / 6, .15), (radius / 15, .16), (radius / 34, .15)) + (((radius / 75, .15), (radius / 160, .13)) if fine else ()):   # fine: for the masses shown several times larger
         g = g + amp * w * facet3(v, n, w, seed + int(w))
     g = g + .035 * radius * noise3(v, radius / 3., seed + 40, 5)
     v = v + n * (g * (.12 + .88 * steep))[:, None]; md = T.MeshData(v, F); n = md.normals()
@@ -127,13 +127,15 @@ def masses(col, land, quality):
     mat = tint(T.material("floating"), "ELY_MassRock", (1, 1, 1)); c = land.P[:, :2].mean(0); objs = []; t = mat.node_tree      # colour per object, so that all copies share one mesh in memory
     x = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].links[0].from_node; t.links.new(t.nodes.new("ShaderNodeObjectInfo").outputs["Color"], x.inputs[1])
     n = dict(nu=380, nt=56, nb=190) if quality == "final" else dict(nu=300, nt=40, nb=150)
-    data = [mass(100., u, d, sd, **n) for u, d, sd in ((46, 120, 11), (38, 95, 23), (62, 140, 37), (30, 150, 58))]
-    meshes = []
-    for i, md in enumerate(data):
-        ob = md.build(col, f"ELY_mass{i}", mat, sharp_deg=32); meshes.append(ob.data); bpy.data.objects.remove(ob)
+    big = dict(nu=520, nt=48, nb=250, fine=True) if quality == "final" else dict(nu=420, nt=40, nb=200, fine=True)      # the far ones are 2.5 to 6 times larger: their own meshes with two finer sizes of joint
+    shapes = ((46, 120, 11), (38, 95, 23), (62, 140, 37), (30, 150, 58)); data, meshes = {}, {}
     for i, (x, y, z, k, sc, a) in enumerate(MASSES):
-        ob = bpy.data.objects.new(f"ELY_Mass_{i:02d}", meshes[k]); ob.location = (c[0] + x, c[1] + y, z); ob.scale = (sc,) * 3; ob.rotation_euler.z = a
-        col.objects.link(ob); objs.append((ob, data[k])); ob.color = (*TONES[i % 3], 1)
+        key = (k, sc > 2.3)
+        if key not in data:
+            u, d, sd = shapes[k]; data[key] = mass(250., u * 2.5, d * 2.5, sd, **big) if key[1] else mass(100., u, d, sd, **n)      # built 2.5 times larger: the rock texture follows the object's own size
+            ob = data[key].build(col, f"ELY_mass{k}{'big' if key[1] else ''}", mat, sharp_deg=32); meshes[key] = ob.data; bpy.data.objects.remove(ob)
+        ob = bpy.data.objects.new(f"ELY_Mass_{i:02d}", meshes[key]); ob.location = (c[0] + x, c[1] + y, z); ob.scale = (sc / 2.5 if key[1] else sc,) * 3; ob.rotation_euler.z = a
+        col.objects.link(ob); objs.append((ob, data[key])); ob.color = (*TONES[i % 3], 1)
     return objs
 
 

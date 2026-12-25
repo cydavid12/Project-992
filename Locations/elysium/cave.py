@@ -211,3 +211,43 @@ class Lead:
                 if me.users > 1:
                     me = ob.data = me.copy()
                 bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in hit], context="VERTS"); bm.to_mesh(me); bm.free()
+
+
+def light_lock(col, track_dir, layout):
+    """Daylight does not follow a car far into rough dark rock. A sheet across the start of the bore, never seen by the camera,
+    lets less and less of it through once the car is well past, so that the departure ends in the dark it shares with the next place."""
+    import os
+    d = np.load(os.path.join(track_dir, "departure.npz")); s, f = d["s"], d["frame"]; at = (layout.T_IN - layout.START) + INSIDE + 3.; i = int(np.searchsorted(s, at)); j = min(i + 3, len(s) - 1)
+    p = np.array([d["x"][i], d["y"][i], d["z"][i]]); e = np.array([d["x"][j] - d["x"][i], d["y"][j] - d["y"][i]]); yaw = math.atan2(e[1], e[0])
+    me = bpy.data.meshes.new("ELY_LightLock"); me.from_pydata([(0, -9, -3), (0, 9, -3), (0, 9, 10), (0, -9, 10)], [], [(0, 1, 2, 3)]); ob = bpy.data.objects.new("ELY_LightLock", me); ob.location = p; ob.rotation_euler.z = yaw; col.objects.link(ob); ob.visible_camera = False
+    m = bpy.data.materials.new("ELY_LightLock"); m.use_nodes = True; m["no_haze"] = 1; t = m.node_tree; t.nodes.clear(); tr = t.nodes.new("ShaderNodeBsdfTransparent"); o = t.nodes.new("ShaderNodeOutputMaterial"); t.links.new(tr.outputs[0], o.inputs[0]); me.materials.append(m)
+    depth = s - (layout.T_IN - layout.START)
+
+    def set_(fr):
+        x = float(np.clip((np.interp(fr, f, depth) - INSIDE - 16.) / 44., 0, 1)); k = 1 - x * x * (3 - 2 * x); tr.inputs[0].default_value = (k, k, k, 1)
+    set_(0)
+    return set_
+
+
+def damp(col, S, runs, seed=4):
+    """Damp patches where drip and drifting spray reach the road: darker, smoother asphalt in torn shapes, a few millimetres above the surface."""
+    g = np.random.default_rng(seed); m = bpy.data.materials.new("ELY_Damp"); m.use_nodes = True; t = m.node_tree; b = t.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.010, .010, .012, 1); b.inputs["Roughness"].default_value = .10
+    geo = t.nodes.new("ShaderNodeNewGeometry"); at = t.nodes.new("ShaderNodeAttribute"); at.attribute_name = "k"; out = []
+    n1 = t.nodes.new("ShaderNodeTexNoise"); n1.inputs["Scale"].default_value = .42; n1.inputs["Detail"].default_value = 5.; n1.inputs["Roughness"].default_value = .62; n1.inputs["Distortion"].default_value = .8; t.links.new(geo.outputs["Position"], n1.inputs["Vector"])
+    r = t.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs["From Min"].default_value = .47; r.inputs["From Max"].default_value = .60; r.inputs["To Max"].default_value = .72; t.links.new(n1.outputs[0], r.inputs["Value"])
+    mu = t.nodes.new("ShaderNodeMath"); mu.operation = "MULTIPLY"; t.links.new(r.outputs[0], mu.inputs[0]); t.links.new(at.outputs["Fac"], mu.inputs[1]); t.links.new(mu.outputs[0], b.inputs["Alpha"])
+    for j, (a, e) in enumerate(runs):
+        ss = np.arange(a, e + .01, .8); uu = np.linspace(-3.85, 3.85, 9); V = np.array([S.point(float(q), float(u)) for q in ss for u in uu]) + [0, 0, .006]; nu = len(uu)
+        k = np.outer(np.clip(np.minimum(ss - a, e - ss) / 4., 0, 1), np.clip(1.15 - np.abs(uu + g.normal(0, 1.)) / 4.2, 0, 1)).ravel()
+        i = (np.arange(len(ss) - 1)[:, None] * nu + np.arange(nu - 1)[None]).ravel(); me = bpy.data.meshes.new(f"ELY_Damp_{j}"); me.from_pydata(V.tolist(), [], np.stack([i, i + 1, i + nu + 1, i + nu], 1).tolist())
+        me.attributes.new("k", "FLOAT", "POINT").data.foreach_set("value", k.astype("f4")); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(m)
+        ob = bpy.data.objects.new(me.name, me); col.objects.link(ob); ob.visible_shadow = False; out.append(ob)
+    return out
+
+
+def dark_end(col, surf, s):
+    """The far end of a lead is the dark middle it shares with the next place: closed with black, so that no sky shows down the bore."""
+    p = np.array(surf.point(float(s), 0.)); w = float(surf.frame(float(s))["yaw"]); e = np.array([math.cos(w), math.sin(w), 0.]) * 11.
+    me = bpy.data.meshes.new("ELY_DarkEnd"); me.from_pydata([tuple(p - e + [0, 0, -4]), tuple(p + e + [0, 0, -4]), tuple(p + e + [0, 0, 12]), tuple(p - e + [0, 0, 12])], [], [(0, 1, 2, 3)]); ob = bpy.data.objects.new("ELY_DarkEnd", me); col.objects.link(ob)
+    m = bpy.data.materials.new("ELY_DarkEnd"); m.use_nodes = True; m["no_haze"] = 1; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0, 0, 0, 1); b.inputs["Specular IOR Level"].default_value = 0; b.inputs["Roughness"].default_value = 1; me.materials.append(m)
+    return ob

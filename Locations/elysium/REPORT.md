@@ -1,16 +1,10 @@
-# Elysium report
-**Works (stills viewed):** 696 m circuit, 60 s: pale passage, root cavern, cedars, dark span, silver meadow. Floating masses, falls, cloud sea, one oncoming car. Both leads, themed lining.
+# Elysium report (second pass)
+**Cost, 1280x832, 48 samples, 4 cores, present car:** before 419 s, 10.65 GB. After: loop 325-379 s, 6.6 GB (6.8 on a second frame); departure 464 s, 6.7 GB; arrival 6.4 GB at 480 px. **Still over 6 GB:** the scene alone is about 3.4 GB; it needs lib/chasecar. Cloud volume: +0.4 GB, twice the time (55 s against 26 s at 640 px).
 
-**Closure** (480 px, mean of 255): loop 0/1800 0.32; departure from loop 0 0.69; arrival into loop 720 0.17. Track closes exactly.
+**Done (stills viewed):** haze not sampled as lamps; 4096 sky; lighter cloud mesh and scans. Cloud sea: volume within 3 km with towers, valleys, drifting tops, wisps. Far masses: own meshes, vines, roots, fall mist, three flocks; graded haze. Dense silver grass, stones, moss; damp patches; mist beads on the car. Departure ends dark (0.1 of 255); stone to concrete in `exposure_strip.jpg`.
 
-**Cost** (4 CPU cores): final hero 1280x832, 48 samples: 419 s, **10.65 GB: over both the 6 GB and 9 GB limits**. Draft peaks at 9.25 GB; the draft car takes about 3 GB. Final build 48 s with cached car, about 5 min without.
+**Measured:** seam 0/1800 0.51 of 255; 12 consecutive frames: steady differences, no popping.
 
-**Wrong:** near cloud still slightly foam-like. Cavern dark. Pale cut left of the bridge. Sun shafts barely show. Daylight visible at the departure's last frame (tunnel library).
+**Wrong or never seen:** moving clips; arrival's first frames; wisps and damp patches; sunlit cloud near white; left rock slope plain; no ground roots; black road patches; terrain_far peaks and living-world effects not tried.
 
-**Never seen:** any moving clip, interpolation, Mac timing, the flock (built, in no still), basin waterfall, cloud-shadow drift, final-quality clips.
-
-**Left out:** lane change (one lane each way), stop, rare events, alternate forest, falls and moor roads of the draft.
-
-**Setup:** `fetch_assets.py`, then `World/vegetation_setup.sh`. Hero, seam and mouth stills predate the last merge of main.
-
-**Shared fault:** World's cedar needles are about 1 mm wide, so cedars look bare; `plants.full_cedars` widens them here.
+**Events:** temple and dragon on (one still each); glider and second moon declared but off: not seen in place. Rising fall and forest pulse left out.
