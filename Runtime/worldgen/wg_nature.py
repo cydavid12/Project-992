@@ -165,6 +165,11 @@ def write(slug):
             keep |= shapely.distance(line, pt) < 30
         else:
             print("the visibility list belongs to other plants: all are kept")
+    import wg_state
+    G, K = wg_state.load(slug)
+    inside = np.unique(K.tree.query(shapely.points(np.array([q[1:3] for q in R])), predicate="within")[0])
+    keep[inside] = False
+    print(len(inside), "stood in a house: out")
     raw, out = C.out(slug, "nature_raw", "x")[:-2], os.path.join(C.ROOT, "cache", "worlds", slug, "nature")
     by = {}
     for q, k in zip(R, keep):

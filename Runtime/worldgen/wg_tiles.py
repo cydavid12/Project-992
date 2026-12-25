@@ -149,7 +149,7 @@ def tile(ij):
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
     try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
     except OSError: skip = set()
-    hs = [h for h in hs if h.id.split("#")[0] not in skip]
+    hs = [h for h in hs if h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
