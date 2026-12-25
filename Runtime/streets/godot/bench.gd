@@ -20,6 +20,7 @@ func _initialize():
 		l.directional_shadow_max_distance = 120.; l.light_angular_distance = .5; l.shadow_blur = 1.; vp.add_child(l)
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	var g := MeshInstance3D.new(); var gp := PlaneMesh.new(); gp.size = Vector2(900, 900); g.mesh = gp; g.position.y = -.25; var gm := StandardMaterial3D.new(); gm.albedo_color = Color(.22, .27, .14); g.material_override = gm; vp.add_child(g)
+	if a.has("night"): kit.set_night(float(a["night"]))
 	var cam := Camera3D.new(); cam.far = 1500; vp.add_child(cam); cam.current = true; var i := 0; var cams: PackedStringArray = a["cam"].split(";")
 	for c in cams:
 		var p := c.split(","); cam.position = Vector3(float(p[0]), float(p[2]), -float(p[1])); cam.rotation_degrees = Vector3(float(p[4]), -float(p[3]), 0); cam.fov = float(p[5])

@@ -43,7 +43,7 @@ void fragment() {
 	else if (kind == 9) { Scan S = scan(pave_ah, pave_nra, float(paver_layer), wpos.xz / paver_size, .3); float in_ = clamp(ed.y / f.y + .5, 0., 1.);
 		vec3 c = paver_albedo * S.c * (.8 + .4 * vnoise(wpos.xz * .6)) * (1. - .25 * R.cleared); R.alb = mix(R.alb, c, in_); R.n = mix(R.n, S.n, in_); R.rough = mix(R.rough, S.r, in_); R.h = mix(R.h, S.h, in_);
 		float b = clamp((.3 - ed.y) / f.y + .5, 0., 1.) * in_; R.alb = mix(R.alb, paint_white * (.75 + .2 * vnoise(wpos.xz * 5.)), b * .85); }
-	weather(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, TIME, R.cleared);
+	weather(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, p992_time, R.cleared);
 	ALBEDO = R.alb; ROUGHNESS = clamp(R.rough, .04, 1.); SPECULAR = R.spec; AO = R.ao; AO_LIGHT_AFFECT = .35;
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn + normalize(vec3(R.n.x, 1.6, -R.n.y)) * vec3(1., 0., 1.)), 0.)).xyz);
 }

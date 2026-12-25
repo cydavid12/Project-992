@@ -47,7 +47,9 @@ func _dress(n: Node):
 	if n is ImporterMeshInstance3D or n is MeshInstance3D:
 		var key := String(n.mesh.surface_get_material(0).resource_name) if n is MeshInstance3D and n.mesh.surface_get_material(0) else String(n.name)
 		for k in mats:
-			if key.begins_with(k) and n is MeshInstance3D: n.material_override = mats[k]
+			if key.begins_with(k) and n is MeshInstance3D:
+				n.material_override = mats[k]
+				if k != "pave": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # overlays must never cast: their view-ray shift would shade the road
 	for c in n.get_children(): _dress(c)
 
 ## Night light level for lamps and lit signs, 0..1.

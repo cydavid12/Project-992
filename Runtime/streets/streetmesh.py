@@ -109,13 +109,13 @@ def sweep_side(M, S, prof, hk, q, seed, drops=()):
     for name, w in (("bed", q["bed"]), ("band", q["band"]), ("main", q["path"])):
         if w <= 0: continue
         us = np.unique(np.r_[x0, min(x0 + w, max(1.5, x0 + .01)), x0 + w]) if x0 < 1.4 else np.array([x0, x0 + w]); us = np.unique(np.r_[us, [2.] if x0 < 2 < x0 + w else []])
-        s, u = np.meshgrid(S, us, indexing="ij"); k = np.clip((u - .16) / 1.5, 0, 1); z = h * (1 - k) + (full + .0) * k + .015 * u
+        s, u = np.meshgrid(S, us, indexing="ij"); k = np.clip((u - .16) / 1.5, 0, 1); z = h * (1 - k) + full * k + .015 * (u - .16)
         M.put(prof(s, u, z), np.stack([s, u], -1), np.stack([u, np.full_like(u, seed)], -1), (PSURF[name] / 255, q["tint"], 0, 0)); x0 += w
-    s = np.broadcast_to(S[:, None], (len(S), 2)); u = np.full(s.shape, x0); P = prof(s, u, np.stack([np.full(len(S), full + .015 * x0), np.full(len(S), -.4)], -1)); cen = prof(S, np.full(len(S), x0 + 1.), 0 * S).mean(0) - P[:, 0].mean(0)
+    s = np.broadcast_to(S[:, None], (len(S), 2)); u = np.full(s.shape, x0); P = prof(s, u, np.stack([np.full(len(S), full + .015 * (x0 - .16)), np.full(len(S), -.4)], -1)); cen = prof(S, np.full(len(S), x0 + 1.), 0 * S).mean(0) - P[:, 0].mean(0)
     M.put(P, np.stack([s, u], -1), (3, seed), (PSURF["concrete"] / 255, 0, 0, 0), face=cen * [1, 1, 0])
     for c, half in drops:   # tactile plate on the ramp
         ss = np.linspace(c - half * .85, c + half * .85, 4); s, u = np.meshgrid(ss, [.17, .78], indexing="ij"); hh = hk(ss)[:, None]; k = np.clip((u - .16) / 1.5, 0, 1)
-        M.put(prof(s, u, hh * (1 - k) + full * k + .015 * u + .006), np.stack([s, u], -1), (1, seed), (PSURF["tactile"] / 255, 0, 0, 0))
+        M.put(prof(s, u, hh * (1 - k) + full * k + .015 * (u - .16) + .006), np.stack([s, u], -1), (1, seed), (PSURF["tactile"] / 255, 0, 0, 0))
 
 def junction(MR, MP, legs, radius=6., narc=12, seed=0):
     """legs: [(Leg, 'start'|'end')]. Their ends must already be trimmed to `trim()`. Builds the asphalt field and the kerb returns with pavements."""
@@ -146,7 +146,8 @@ def junction(MR, MP, legs, radius=6., narc=12, seed=0):
             def prof(s, u, dz, arc=arc, nr=nr, outer=outer, S=S, wd=wd):
                 i = lambda y: np.interp(s, S, y); base = np.stack([i(arc[:, 0]) + i(nr[:, 0]) * np.minimum(u, .16), i(arc[:, 1]) + i(nr[:, 1]) * np.minimum(u, .16)], -1); k = np.clip((u - .16) / wd, 0, 1.4)[..., None]
                 o = np.stack([i(outer[:, 0]), i(outer[:, 1])], -1); xy = base + (o - base) * k; return np.concatenate([xy, (i(arc[:, 2]) + dz)[..., None]], -1)
-            sweep_side(MP, S, prof, lambda s, k=q["kerb"]: np.full_like(np.asarray(s, float), k), {**q, "paint": [[0, S[-1], q["corner_paint"]]] if q.get("corner_paint") else []}, seed + i)
+            h0, h1 = float(e["L"].hk(e["right"], np.array([e["s"]]))[0]), float(f["L"].hk(f["left"], np.array([f["s"]]))[0])
+            sweep_side(MP, S, prof, lambda s, k=q["kerb"], h0=h0, h1=h1, l=S[-1]: np.minimum(k, np.minimum(h0 + np.asarray(s, float) / 1.2 * k, h1 + (l - np.asarray(s, float)) / 1.2 * k)), {**q, "paint": [[0, S[-1], q["corner_paint"]]] if q.get("corner_paint") else []}, seed + i)
     R = np.vstack([r if j == 0 else r[:-0 or None] for j, (r, _) in enumerate(ring)]); K = np.concatenate([np.full(len(r), k) for r, k in ring]); keep = np.r_[True, np.linalg.norm(np.diff(R, axis=0), axis=1) > 1e-3]; K2 = K.copy(); K2[1:] = np.maximum(K[1:], np.where(~keep[1:], K[:-1], 0)); R, K = R[keep], K[keep]
     cen = np.array([*R[:, :2].mean(0), R[:, 2].mean() + .03]); R = np.vstack([R, R[:1]]); K = np.r_[K, K[0]]; rad = np.linalg.norm(R[:, :2] - cen[:2], axis=1)
     f = np.array([1, .86, .6, .3, 0.])[None, :, None]; P = cen + (R[:, None] - cen) * f; e = np.minimum(np.where(K > 0, 0, 2.)[:, None] + rad[:, None] * (1 - f[..., 0]), 2.)
@@ -159,4 +160,4 @@ def trim(half_a, half_b, radius, angle=np.pi / 2):
 def pave_pos(L, side, s, x):
     """Point on the pavement of leg L: station s, x metres behind the kerb face. Same formula as sweep_side, so nothing floats or sinks."""
     q = L.sides[side]; e = L.edge(side); sg = -1 if side == "left" else 1; p = L.pos(np.array([float(s)]), np.array([e + sg * x]))[0]; h = float(L.hk(side, np.array([float(s)]))[0]); k = np.clip((x - .16) / 1.5, 0, 1)
-    p[2] = L.at(np.array([float(s)]))[0][0, 2] + L.z(e) + h * (1 - k) + q["kerb"] * k + .015 * x; return p
+    p[2] = L.at(np.array([float(s)]))[0][0, 2] + L.z(e) + h * (1 - k) + q["kerb"] * k + .015 * max(x - .16, 0); return p

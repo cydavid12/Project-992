@@ -73,6 +73,14 @@ class Placer:
             for sd in ("left", "right"):
                 q = .35 if e == "start" else L.L - .35
                 if INFO.get(self.R["ped_post"]): self.put(self.R["ped_post"], pave_pos(L, sd, 4.6 if e == "start" else L.L - 4.6, .75), yaw_to(-h if sd == "left" else h) + self.rng.normal(0, 3), state=.5 - st, lean=.3)
+    def studs(self, L, every=12.2, lost=.3):
+        """Raised markers on lane borders; the shader paints the black scars of the lost ones."""
+        for i in range(1, len(L.lines) - 1):
+            v = L.lines[i]; v = v if isinstance(v, (list, tuple)) else [v]; y = str(v[0]).startswith("y_")
+            if v[0] == "none": continue
+            for s in np.arange(every / 2, L.L - 3, every):
+                for o in ((-.0,) if not y else (-.32, .32)):
+                    if self.rng.random() > lost: p = L.pos(np.array([s]), np.array([L.b[i] + o]))[0]; t = L.at(np.array([s]))[1][0]; self.put("stud" if y else "stud_white", p, yaw_to(-t), wear=.5, lean=0)
     def cables(self, pts, M, sag=.035, r=.012, offs=((-1.1, 0), (-.6, 0), (.6, 0), (1.1, 0), (0, -2.6)), top=11.06):
         """Catenaries between pole feet pts (geo axes) into Mesh-like Asset M."""
         for a, b in zip(pts[:-1], pts[1:]):
