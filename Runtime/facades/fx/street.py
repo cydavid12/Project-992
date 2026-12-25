@@ -3,68 +3,9 @@ import math, os
 import numpy as np
 from .mesh import lin, mixc
 from .parts import rnd, dark, CHROME
+from .neon import Signs, lettering, tube, picture, ACRYLIC, HALO      # signs and tubes: fx/neon.py
 
 WHITE = lin("#f1efe8")
-
-
-class Signs:
-    """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font).
-    The sheet is 4096 px wide and grows downwards, shelf by shelf, as lettering is added (texel density stays), up to VH rows. V is stored against VH;
-    neon.gdshader multiplies it by v_scale = VH / height of the saved sheet (godot/pack.gd sets it)."""
-    W = 4096; VH = 8192
-
-    def __init__(self, root):
-        self.root = root; self.done = {}; self.shelves = []; self.pieces = []; self.bottom = 8
-
-    def _place(self, w, h):
-        if w > self.W - 16: raise SystemExit("sign is wider than the sheet: %d px" % w)
-        best = None
-        for sh in self.shelves:      # [y, height, next x]: the lowest shelf that fits without wasting more than a quarter of its height
-            if h <= sh[1] and sh[1] - h <= max(12, 0.25 * sh[1]) and sh[2] + w <= self.W - 8 and (best is None or sh[1] < best[1]): best = sh
-        if best is None:
-            if self.bottom + h + 8 > self.VH: raise SystemExit("sign sheet is full (%d x %d px)" % (self.W, self.VH))
-            best = [self.bottom, h, 8]; self.shelves.append(best); self.bottom += h + 8
-        x = best[2]; best[2] += w + 8; return x, best[0]
-
-    def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
-        from PIL import Image, ImageDraw, ImageFont
-        k = (txt, font, px, vertical, spacing)
-        if k in self.done: return self.done[k]
-        f = ImageFont.truetype(os.path.join(self.root, "cache/stores/font", font + ".ttf"), px); pad = 22
-        if vertical:
-            bs = [f.getbbox(c) for c in txt]; w = max(b[2] - b[0] for b in bs) + 2 * pad; hs = [int(px * 1.02)] * len(txt); h = sum(hs) + 2 * pad
-            g = Image.new("L", (w, h), 0); d = ImageDraw.Draw(g); y = pad
-            for c, b in zip(txt, bs): d.text(((w - (b[2] - b[0])) / 2 - b[0], y - f.getbbox("H")[1]), c, 255, f); y += hs[0]
-        else:
-            b = f.getbbox(txt); extra = spacing * (len(txt) - 1); w = b[2] - b[0] + 2 * pad + extra; h = b[3] - b[1] + 2 * pad
-            g = Image.new("L", (w, h), 0); d = ImageDraw.Draw(g)
-            if spacing:
-                x = pad - b[0]
-                for c in txt: d.text((x, pad - b[1]), c, 255, f); x += f.getlength(c) + spacing
-            else: d.text((pad - b[0], pad - b[1]), txt, 255, f)
-        x, y = self._place(w, h); self.pieces.append((g, x, y)); S = float(self.W); T = float(self.VH)
-        r = (x / S, (y + h) / T, (x + w) / S, y / T, w / h); self.done[k] = r; return r
-
-    def save(self, path):
-        from PIL import Image, ImageFilter
-        H = max(1024, -(-self.bottom // 512) * 512); im = Image.new("L", (self.W, H), 0)
-        for g, x, y in self.pieces: im.paste(g, (x, y))
-        halo = im.filter(ImageFilter.GaussianBlur(8)).point(lambda v: min(255, int(v * 1.5)))
-        Image.merge("RGB", (im.filter(ImageFilter.GaussianBlur(1.2)), halo, Image.new("L", im.size, 0))).save(path); return H
-
-
-def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, **kw):
-    """Letters on a board: c = centre, right/up = unit vectors, height in metres. Neon lights the surface behind it."""
-    r = signs.text(txt, **kw); c = np.asarray(c, float); right = np.asarray(right, float); up = np.asarray(up, float)
-    w = height * r[4]; n = np.cross(right, up); col = list(col[:3]) + [1.0 if neon else 0.0]
-    q = [c - right * w / 2 - up * height / 2, c + right * w / 2 - up * height / 2, c + right * w / 2 + up * height / 2, c - right * w / 2 + up * height / 2]
-    keep = m.lod; m.lod = (0, 2)
-    m.quad("neon", [p + n * 0.05 for p in q], col, ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])), uv2=(float(len(txt)) * 0.37, 0))
-    if neon and glow is not False:
-        g = 1.9; m.lod = (0, 2)
-        q2 = [c - right * w / 2 * 1.25 - up * height * g, c + right * w / 2 * 1.25 - up * height * g, c + right * w / 2 * 1.25 + up * height * g, c - right * w / 2 * 1.25 + up * height * g]
-        m.quad("glow", [p + n * 0.012 for p in q2], col, ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(0.55, 1))
-    m.lod = keep; return w
 
 
 def bulb(m, p, col=None, r=0.07, power=1.0, bead=0.009):

@@ -6,6 +6,7 @@ world/*
 # put in place by tools/plug_in.sh from the other tracks
 /light
 /streets
+/neon
 /nature
 /nature_assets
 /vehicle

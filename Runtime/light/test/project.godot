@@ -16,6 +16,9 @@ anti_aliasing/quality/use_debanding=true
 reflections/sky_reflections/ggx_samples=32
 textures/default_filters/anisotropic_filtering_level=4
 [shader_globals]
+p992_neon_map={"type": "sampler2D", "value": ""}
+p992_neon_at={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+p992_neon_wave={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 p992_wetness={"type": "float", "value": 0.0}
 p992_rain={"type": "float", "value": 0.0}
 p992_snow={"type": "float", "value": 0.0}

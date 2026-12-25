@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, blend_mix, depth_draw_never;
 // Paint polygons of rt/worldgen: COLOR.rgb = paint (grey: road white, yellow: road yellow, any other colour as given, linear), COLOR.a = 1 - wear. Same stone grain and cracks as the road beneath, so the paint sits in the surface.
 #include "surface.gdshaderinc"
+#include "neon_light.gdshaderinc"
 uniform float paint_wear : hint_range(0, 1) = 0.2; uniform int layer_a = 5; uniform vec4 layer_size = vec4(1.8, 2., 3., 2.5); uniform float spots = .5;
 uniform vec3 paint_white : source_color = vec3(0.95, 0.95, 0.93); uniform vec3 paint_yellow : source_color = vec3(0.90, 0.58, 0.05);
 varying vec3 wpos;
@@ -15,4 +16,5 @@ void fragment() {
 	vec3 c = col * mix(vec3(1.), S.c, .3) * (1. - .4 * max(W.a, W2.a) * spots) * (.74 + .30 * vnoise(p * .55)) * (1. - .22 * smoothstep(.45, .8, vnoise(p * vec2(1.7, 2.1) + 40.)));
 	float r = .62, sp = .5, ao = 1.; vec2 n = S.n * .4; weather(c, r, sp, n, ao, S.h, 0., .2, p, p992_time, .6);
 	ALBEDO = c; ROUGHNESS = r; SPECULAR = sp; ALPHA = keep; vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn * 1.6 + vec3(n.x, 0., -n.y)), 0.)).xyz);
+	EMISSION = p992_neon_ground(wpos, normalize(wpos - p992_origin - CAMERA_POSITION_WORLD), ALBEDO, ROUGHNESS, p992_wetness);      // colour of signs and lit fronts
 }

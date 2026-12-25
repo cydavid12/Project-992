@@ -7,6 +7,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
 from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
+from fx import neon
 
 
 class Site:
@@ -31,6 +32,17 @@ class Site:
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
 
 
+def dump(out, s, spec):
+    """One finished front to disk: four levels, the near parts, and what the engine side must know. Returns the triangles (levels 0 to 3, near parts)."""
+    tr = []
+    for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (s.id, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
+    g = s.m.collect(0, True); write_glb(os.path.join(out, s.id + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
+    json.dump({"id": s.id, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
+               "lamps": getattr(s.m, "lamps", []), "panels": getattr(s, "panels", []), "wall_lamps": neon.strongest(s.m), "edges": getattr(s, "edges", [0] * 8),
+               "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, s.id + ".json"), "w"))
+    return tr + [near]
+
+
 def main():
     slug = sys.argv[1]; only = sys.argv[2:]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
     place = importlib.import_module("places." + slug.replace("-", "_"))
@@ -45,15 +57,13 @@ def main():
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
-        s = Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
-        for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
-        g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
-        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
-                   "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
-        print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
+        s = Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec)
+        tr = dump(out, s, spec)
+        print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr[:4], len(s.objects)))
     sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
+    ids_ = [i for i in ids if os.path.exists(os.path.join(out, i + ".json"))]; print("light of the signs:", len(neon.bake([json.load(open(os.path.join(out, i + ".json"))) for i in ids_], os.path.join(out, "neon"))), "pictures")
     for f in os.listdir(out):      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
-        if f != "signs.png" and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
+        if f not in ("signs.png", "neon") and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 

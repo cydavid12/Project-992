@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 // Road surface for rt/worldgen tiles: lanes come from the tile's wear map (r wheel paths, g oil line, b distance to the kerb / 1.6 m, a repairs), paint is separate.
 #define WEAR_MAP
 #include "road.gdshaderinc"
+#include "neon_light.gdshaderinc"
 uniform sampler2D wear_t : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform float lane_tone : hint_range(0, 1) = 0.0;   // the whole driven width darker than the parking and the shoulders
 uniform float traffic : hint_range(0, 1) = 0.9;
@@ -17,5 +18,6 @@ void fragment() {
 	if (lane_tone > 0.) { vec4 w = textureLod(wear_t, tl.xz / 256., 2.); R.alb *= 1. - lane_tone * smoothstep(.03, .15, w.r + w.g) * (.65 + .7 * vnoise(wpos.xz * .05 + 9.)); }
 	weather(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, p992_time, R.cleared);
 	ALBEDO = R.alb; ROUGHNESS = clamp(R.rough, .04, 1.); SPECULAR = R.spec; AO = R.ao; AO_LIGHT_AFFECT = .35;
+	EMISSION = p992_neon_ground(wpos, normalize(wpos - p992_origin - CAMERA_POSITION_WORLD), ALBEDO, ROUGHNESS, p992_wetness);      // colour of signs and lit fronts
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); vec3 t = normalize(vec3(R.n.x, 1.6, -R.n.y)); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn + vec3(t.x, 0., t.z)), 0.)).xyz);
 }

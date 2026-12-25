@@ -15,30 +15,44 @@ func _init() -> void:
 		if not f.ends_with(".json"): continue
 		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(f)))
 		infos.append([info, _building(info)]); n += 1
-	_inject_all(infos, world)
+	_inject_all(infos, world); _neon_light()
 	var w := FileAccess.open(wj, FileAccess.WRITE); w.store_string(JSON.stringify(world)); w.close()
 	print("facades packed: ", n, " buildings, ", objs.size(), " kinds of scanned objects")
 	quit()
+
+## What the signs throw on the ground (fx/neon.py bake): the pictures go beside the fronts, neon_city.gd reads them.
+func _neon_light() -> void:
+	var to := out.path_join("facades/neon"); DirAccess.make_dir_recursive_absolute(to)
+	for f in DirAccess.get_files_at(to): DirAccess.remove_absolute(to.path_join(f))
+	for f in DirAccess.get_files_at(src.path_join("neon")): DirAccess.copy_absolute(src.path_join("neon").path_join(f), to.path_join(f))
+
+## The three strongest signs and the tubes under the eyebrows, for the wall (stucco.gdshader).
+func _lit(mi: MeshInstance3D, info: Dictionary) -> void:
+	var q: Array = info.get("wall_lamps", []); var e: Array = info.get("edges", [])
+	for i in 7: if q.size() >= 28: mi.set_instance_shader_parameter("sign_%d" % i, Vector4(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]))
+	for i in 2: if e.size() >= 8: mi.set_instance_shader_parameter("edge_%d" % i, Vector4(e[i * 4], e[i * 4 + 1], e[i * 4 + 2], e[i * 4 + 3]))
 
 func _keep(r: Resource, n: String) -> void:
 	var p := out.path_join("facades/%s.res" % n); ResourceSaver.save(r, p, ResourceSaver.FLAG_COMPRESS); r.take_over_path(p)
 
 func _materials() -> void:
 	var sh := {}
-	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp", "shade", "bulb"]:
-		var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % n)); _keep(s, "s_" + n); sh[n] = s
+	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "tube", "glow", "lamp", "shade", "bulb"]:
+		var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % n)).replace("#include \"neon_on.gdshaderinc\"", FileAccess.get_file_as_string(here.path_join("shaders/neon_on.gdshaderinc"))); _keep(s, "s_" + n); sh[n] = s
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
 	var im := Image.load_from_file(src.path_join("signs.png")); im.convert(Image.FORMAT_RG8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC); var signs := ImageTexture.create_from_image(im); _keep(signs, "t_signs")
 	var defs := {"stucco": ["stucco", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n"), "g_t": tex.call("grime_a")}], "window": ["window", {}],
 		"metal": ["solid", {"rough": 0.5, "metal": 0.0}], "chrome": ["solid", {"rough": 0.2, "metal": 1.0, "dirt": 0.1}], "solid_matt": ["solid", {"rough": 0.85, "metal": 0.0}],
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
-		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}]}
+		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "tube": ["tube", {}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}]}
 	for n: String in defs:
 		var m := ShaderMaterial.new(); m.shader = sh[defs[n][0]]; m.resource_name = n
-		if not defs[n][0] in ["neon", "glow", "lamp", "shade", "bulb"]: m.set_shader_parameter("noise_t", noise)
+		if not defs[n][0] in ["neon", "tube", "glow", "lamp", "shade", "bulb"]: m.set_shader_parameter("noise_t", noise)
 		for k: String in defs[n][1]: m.set_shader_parameter(k, defs[n][1][k])
 		if n == "glow": m.render_priority = 2
+		if n == "neon": m.render_priority = 3
+		if n == "tube": m.render_priority = 4
 		if n == "bulb": m.render_priority = 3
 		if n == "shade": m.render_priority = 1
 		_keep(m, "m_" + n); mats[n] = m
@@ -93,7 +107,7 @@ func _building(info: Dictionary) -> Array:
 			var mi := MeshInstance3D.new(); mi.name = "b"; mi.mesh = mesh; mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 			var fl: Array = info.flood; var fg: Array = info.flood_geo
 			mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3]))
-			var cv: Array = info.get("cover", [0, 0, 0, 0]); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3]))
+			var cv: Array = info.get("cover", [0, 0, 0, 0]); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3])); _lit(mi, info)
 			root.add_child(mi); mi.owner = root
 			if lod == 0 and mi.name == "b" and root.get_child_count() == 1:      # small parts: drawn only near the car (contract: full detail to 30 m, detailed to 100 m)
 				pass
@@ -116,7 +130,7 @@ func _near(root: Node3D, info: Dictionary) -> void:
 		var mi := MeshInstance3D.new(); mi.name = "near"; mi.mesh = mesh; mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		mi.visibility_range_end = 85.0; mi.visibility_range_end_margin = 12.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		var fl: Array = info.flood; var fg: Array = info.flood_geo; var cv: Array = info.get("cover", [0, 0, 0, 0])
-		mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3])); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3]))
+		mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3])); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3])); _lit(mi, info)
 		root.add_child(mi); mi.owner = root
 
 func _inject_all(infos: Array, world: Dictionary) -> void:

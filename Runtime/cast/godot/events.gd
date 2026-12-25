@@ -713,6 +713,8 @@ func _run_sparks(s: Dictionary, _d: float, _t: Array) -> bool:
 ## Tubes of light along the roof edges, one after the other; or a sign that flickers.
 func _open_neon(s: Dictionary) -> String:
 	if ctx.night < 0.4: return "too light"
+	var city := get_tree().root.find_child("NeonCity", true, false)      # the real signs of the fronts go dark and come back in a wave (Runtime/facades/godot/neon)
+	if city and s.get("wave", false) and city.wave(Vector2(ctx.x, ctx.z)): s.city = true; return ""
 	s.tubes = []; var tone := [Color(1.0, 0.10, 0.45), Color(0.05, 0.75, 1.0), Color(1.0, 0.32, 0.06), Color(0.25, 1.0, 0.45), Color(0.62, 0.22, 1.0)]
 	for i in _ledges.size():
 		var p := _ledges[i]; var f := along(p); var h: float = p.y - _ledge_a[i * 2 + 1]
@@ -733,6 +735,7 @@ func _neon_signs(s: Dictionary) -> String:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.rotation.y = yaw_of(q[1]); add_child(m); m.position = rel(p); s.nodes.append(m); s.signs.append(m)
 	return ""
 func _run_neon(s: Dictionary, _d: float, _t: Array) -> bool:
+	if s.has("city"): return s.t < 12.0
 	if not s.get("signs", []).is_empty():
 		var n: int = s.signs.size()
 		for i in n:

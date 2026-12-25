@@ -37,7 +37,7 @@ def _finish(F, S, m, plan, W, g, par, top, paint, body, trim, r):
 def mimo_slab(S, P):
     m, plan, W = S.m, S.plan, S.W; r = rnd(S.key, "mimo"); flat = S.flat
     n = P["storeys"]; g = P.get("ground", 4.4); fh = P.get("floor", 2.95); top = g + fh * (n - 1); par = top + 0.6
-    body, trim, acc, acc2 = (lin(P[k]) for k in ("body", "trim", "accent", "accent2")); neon = lin(P["neon"]); face = P.get("face", "ribbon")
+    body, trim, acc, acc2 = (lin(P[k]) for k in ("body", "trim", "accent", "accent2")); neon = lin(P["neon"]); sid = 0.03 + 0.9 * rnd(S.key, "sign").random(); face = P.get("face", "ribbon")
     F = Front(m, plan, S.key, trim=trim, frame=ALU); pw = min(P.get("pylon", 3.4), W * 0.22); left = P.get("pylon_left", r.random() < 0.5)
     px0, px1 = (0.0, pw) if left else (W - pw, W); bx0, bx1 = (pw + 0.15, W - 0.4) if left else (0.4, W - pw - 0.15)
     nb = max(2, round((bx1 - bx0) / P.get("bay", 3.6))); bw = (bx1 - bx0) / nb
@@ -72,7 +72,7 @@ def mimo_slab(S, P):
     m.slab(plan, "stucco", px0, px1, par - 0.02, ptop, -0.5, 0.0, acc, "ftek", drip=ptop); m.slab(plan, "stucco", px0 - 0.05, px1 + 0.05, ptop, ptop + 0.08, -0.55, 0.3, trim, "ftbek")
     m.slab(plan, "stucco", px0, px1, g, ptop, 0.0, 0.25, acc, "fte", drip=ptop); F.drips.append((px0, px1, ptop))
     nm = P["name"]; lh = min(0.8, (top - g - 2.0) / len(nm)); m.lod = (0, 2)
-    st.lettering(m, S.signs, nm, plan.P((px0 + px1) / 2, (top + g) / 2 + 0.5, 0.27), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), lh * len(nm) * 1.02 + 0.3, neon, vertical=True, font=P.get("font", "BebasNeue-Regular"), px=42)
+    st.lettering(m, S.signs, nm, plan.P((px0 + px1) / 2, (top + g) / 2 + 0.5, 0.27), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), lh * len(nm) * 1.02 + 0.3, neon, vertical=True, font=P.get("font", "BebasNeue-Regular"), px=48, seed=sid + 0.02)
     m.lod = (0, 1)
     for q in range(3): F.rib(px0 + (px1 - px0) * (q + 1) / 4, par + 0.3, ptop - 0.2, 0.1, 0.3, trim)
     # ground floor: glass shops, sign band, the hotel door under an angular canopy on thin legs
@@ -83,15 +83,15 @@ def mimo_slab(S, P):
         else:
             F.win(c - bw / 2 + 0.12, c + bw / 2 - 0.12, 0.4, g - 1.25, cols=3, bars=0, kind=0.5, sill=False, open_=False)
             if r.random() < 0.7:
-                m.lod = (0, 1); st.lettering(m, S.signs, r.choice(SHOPS), plan.P(c, g - 0.78, 0.075), plan.V(c, (1, 0, 0)), np.array([0, 1.0, 0]), 0.3, lin("#f4f2ea"), neon=False, font="BebasNeue-Regular", px=34)
+                m.lod = (0, 1); st.lettering(m, S.signs, r.choice(SHOPS), plan.P(c, g - 0.78, 0.075), plan.V(c, (1, 0, 0)), np.array([0, 1.0, 0]), 0.3, lin("#fff1d8"), neon=False, style=rnd(S.key, "shop sign", j).choice([None, st.ACRYLIC, st.HALO]), font="BebasNeue-Regular", px=40)
     F.band(bx0, bx1, g - 1.1, 0.65, 0.06, dark(acc, 0.8)); m.lod = (0, 3)
     co = min(4.4, max(2.5, S.gap - 6.5)); ch = g - 0.45
     m.deck(flat, "stucco", [(cx - 3.4, 0.0), (cx + 3.0, 0.0), (cx + 4.4, co), (cx - 2.2, co + 0.5)], ch, ch + 0.2, trim, "ts"); m.deck(flat, "stucco", [(cx - 3.4, 0.0), (cx + 3.0, 0.0), (cx + 4.4, co), (cx - 2.2, co + 0.5)], ch, ch + 0.2, dark(trim, 0.7), "b")
     m.lod = (0, 2)
     for x, d in ((cx + 3.6, co - 0.5), (cx - 1.8, co - 0.1)):       # legs lean outwards
         m.tube("metal", [flat.P(x - 0.35, 0.0, d - 0.2), flat.P(x, ch, d)], 0.045, ALU, 6); m.tube("metal", [flat.P(x + 0.35, 0.0, d - 0.2), flat.P(x, ch, d)], 0.045, ALU, 6)
-    m.tube("lamp", [flat.P(cx + 4.4, ch + 0.1, co + 0.03), flat.P(cx - 2.2, ch + 0.1, co + 0.53)], 0.02, neon, 5, uv2=(0.8, 0))
-    st.lettering(m, S.signs, nm, flat.P(cx + 1.1, ch + 0.62, co + 0.25), flat.V(cx, (0.99, 0, -0.14)), np.array([0, 1.0, 0]), 0.62, neon, font=P.get("script", "Yellowtail-Regular"), px=44)
+    st.tube(m, [flat.P(cx + 4.4, ch + 0.1, co + 0.03), flat.P(cx - 2.2, ch + 0.1, co + 0.53)], neon, sid + 0.01)
+    st.lettering(m, S.signs, nm, flat.P(cx + 1.1, ch + 0.62, co + 0.25), flat.V(cx, (0.99, 0, -0.14)), np.array([0, 1.0, 0]), 0.62, neon, font=P.get("script", "Yellowtail-Regular"), px=64, seed=sid)
     for q in range(4): c = flat.P(cx - 1.5 + q * 1.4, ch - 0.01, co * 0.5); m.lod = (0, 1); m.cyl("lamp", c - (0, 0.04, 0), c, 0.1, 0.12, lin("#fff0d0"), 8, (1, 0), uv2=(0.8, 0))
     st.shade(m, flat.P(cx + 0.4, 0.0, co * 0.5), 3.6, co * 0.55, 0.3, flat.yaw(cx), True)
     if P.get("cafe"):       # Ocean Drive: the hotel's cafe fills the pavement either side of the door, under rows of square umbrellas
@@ -110,7 +110,7 @@ def mimo_slab(S, P):
     m.box("stucco", plan.P(W * 0.5, top + 1.7, -7.0), (min(W * 0.4, 9.0), 3.4, 5.0), body, 0.0)
     if P.get("roof_sign", True):     # the name on the roof, on a frame
         m.lod = (0, 2); hgt = min(1.6, W * 0.55 / max(len(nm), 1) / 0.6)
-        st.lettering(m, S.signs, nm, plan.P((bx0 + bx1) / 2, par + 0.5 + hgt / 2, -0.4), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), hgt, neon, font=P.get("font", "BebasNeue-Regular"), px=44, spacing=5, glow=False)
+        st.lettering(m, S.signs, nm, plan.P((bx0 + bx1) / 2, par + 0.5 + hgt / 2, -0.4), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), hgt, neon, font=P.get("font", "BebasNeue-Regular"), px=64, spacing=6, seed=sid + 0.03, style=P.get("roof_style"))
         m.lod = (0, 1)
         for q in range(5): x = bx0 + (bx1 - bx0) * (0.2 + 0.15 * q); m.tube("metal", [plan.P(x, par, -0.45), plan.P(x, par + 0.5 + hgt, -0.45)], 0.03, lin("#555555"), 4); m.tube("metal", [plan.P(x, par, -1.6), plan.P(x, par + 0.4 + hgt, -0.47)], 0.025, lin("#555555"), 4)
     # street: palms and planters in front, the light of the shops on the pavement
@@ -121,7 +121,7 @@ def mimo_slab(S, P):
         if 0.8 < x < W - 0.8: S.obj("palm_coconut_tall" if r.random() < 0.5 else "palm_date", flat.P(x, 0.0, kerb - 0.7), r.uniform(0, 6.28), r.uniform(0.6, 0.95))
     for sg in (-1, 1): st.planter(m, flat.P(cx + sg * 2.0 - 0.2, 0.0, 0.5), 1.2, 0.45, 0.55, lin("#d9d4c6"), 0.6, flat.yaw(cx), (S.key, sg))
     fl = lin(P.get("flood", "#fff0d8")); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 0.35)]; S.flood_geo = [g + 0.2, bw, 5.0, 0.0]; S.cover = [ch, co, cx - 3.2, cx + 3.6]
-    st.pavement_light(m, flat, 0.3, W - 0.3, 0.0, kerb - 0.4, lin("#ffe2b8"), 0.5, 0.14, band=True)
+    S.panels = [[0.6, W - 0.6, 0.4, g - 1.0, 0.0, *[v * 4.0 for v in lin("#ffdcae")[:3]]]]      # nits: the glass ground floor as the pavement sees it
 
 
 def shop_row(S, P):
@@ -132,8 +132,8 @@ def shop_row(S, P):
     for j in range(nb):
         x0, x1 = j * bw + 0.3, (j + 1) * bw - 0.3; dl = r.random() < 0.5; da, db = (x0, x0 + 1.05) if dl else (x1 - 1.05, x1); wa, wb = (x0 + 1.25, x1) if dl else (x0, x1 - 1.25)
         F.win(wa, wb, 0.5, g - 1.25, cols=max(2, round((wb - wa) / 1.3)), bars=0, kind=0.5, sill=False, open_=False); F.door(da, db, 2.5, 1, base=0.04, col=ALU, rev=0.2)
-        nm = r.choice(SHOPS); m.lod = (0, 1)
-        st.lettering(m, S.signs, nm, plan.P((x0 + x1) / 2, g - 0.72, 0.075), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), min(0.42, (x1 - x0) * 0.8 / max(len(nm), 1) / 0.45), lin("#f6f4ec"), neon=False, font=r.choice(["BebasNeue-Regular", "Oswald", "Limelight-Regular"]), px=34)
+        nm = r.choice(SHOPS); m.lod = (0, 1); r3 = rnd(S.key, "shop sign", j); sk = r3.choice([None, st.ACRYLIC, st.ACRYLIC, st.HALO, st.TUBE]); sc = "#f6f4ec" if sk is None else r3.choice(["#fff1d8", "#fff1d8", "#ff4a3c", "#4fb8ff", "#ffc23a", "#58e08a", "#ff6fb8"])
+        st.lettering(m, S.signs, nm, plan.P((x0 + x1) / 2, g - 0.72, 0.075), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), min(0.42, (x1 - x0) * 0.8 / max(len(nm), 1) / 0.45), lin(sc), neon=False, style=sk, font=r.choice(["BebasNeue-Regular", "Oswald", "Limelight-Regular"]), px=48)
         if r.random() < 0.55:
             m.lod = (0, 3); st.awning(m, plan, x0 - 0.1, x1 + 0.1, g - 1.18, min(1.4, kerb - 0.8), 0.6, lin(r.choice(SHOPCOL)), (S.key, j), r.choice([0.0, 0.0, 1.5]), frame=True)
             st.shade(m, flat.P((x0 + x1) / 2, 0.0, 0.7), (x1 - x0) / 2, 0.9, 0.25, flat.yaw(W / 2), True)
@@ -156,4 +156,4 @@ def shop_row(S, P):
     _sides(F, S, P, r, n, g, fh, par, top); _finish(F, S, m, plan, W, g, par, top, paint, body, trim, r)
     if r.random() < 0.6: S.obj("bin_metal_can", flat.P(r.uniform(1, W - 1), 0.0, kerb - 0.5), r.uniform(0, 6))
     S.flood = [1.0, 0.85, 0.65, 0.02]; S.flood_geo = [g, bw, 3.0, 0.0]
-    st.pavement_light(m, flat, 0.3, W - 0.3, 0.0, kerb - 0.4, lin("#ffe2b8"), 0.6, 0.14, band=True)
+    S.panels = [[0.3, W - 0.3, 0.5, g - 1.0, 0.0, *[v * 5.0 for v in lin("#ffdcae")[:3]]]]

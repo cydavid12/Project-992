@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "traffic.gdshaderinc"
+#include "neon_light.gdshaderinc"
+global uniform vec3 p992_origin;
 uniform float lamp_gain = 1.0;
 void vertex() { v_pos = VERTEX; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); }
 void fragment() {
@@ -21,4 +23,5 @@ void fragment() {
 	float h = COLOR.a * 3.6; float film = clamp((1.0 - smoothstep(0.15, 0.45 + state.x * 1.5, h)) * (0.35 + vnoise(v_pos * vec3(1.6, 3.0, 1.1) * 1.5 + state.z * 61.0) + 0.45 * vnoise(v_pos * vec3(13.0, 2.0, 20.0))) * 1.15 * pow(max(state.x, 0.0001), 0.7), 0.0, 1.0);
 	float wet = state.y; c = mix(c, mix(vec3(0.115, 0.098, 0.080), vec3(0.030, 0.026, 0.022), wet), film); metal *= 1.0 - film; rough = mix(rough, 0.85, film) * (1.0 - 0.6 * wet); coat = max(coat * (1.0 - film), wet * 0.8);
 	ALBEDO = c; METALLIC = metal; ROUGHNESS = clamp(rough, 0.04, 1.0); CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.04; SPECULAR = 0.5; AO = COLOR.g * v_arch; AO_LIGHT_AFFECT = 0.1 + 0.6 * (1.0 - v_arch); EMISSION = glow * mix(0.45, 1.0, facing) * lamp_gain;
+	if (p992_neon_at.w > 0.004) { vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; EMISSION += AO * p992_neon_body(at + p992_origin, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), normalize(at - CAMERA_POSITION_WORLD), ALBEDO, coat); }      // colour of signs and lit fronts
 }

@@ -45,6 +45,9 @@ environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
+p992_neon_map={"type": "sampler2D", "value": ""}
+p992_neon_at={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+p992_neon_wave={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 p992_once={"type": "float", "value": 1.0}
 p992_plain={"type": "float", "value": 1000000.0}
 p992_lit_shop={"type": "float", "value": 0.0}

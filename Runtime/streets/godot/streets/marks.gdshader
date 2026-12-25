@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley;
 // Coplanar overlays: the same road shading plus one mark. Pulled to the camera along the view ray, so nothing shifts and nothing flickers.
 #include "road.gdshaderinc"
+#include "neon_light.gdshaderinc"
 uniform sampler2D glyph_tex : hint_default_black, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray decal_ah : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray decal_nra : hint_default_white, filter_linear_mipmap_anisotropic;
@@ -45,5 +46,6 @@ void fragment() {
 		float b = clamp((.3 - ed.y) / f.y + .5, 0., 1.) * in_; R.alb = mix(R.alb, paint_white * (.75 + .2 * vnoise(wpos.xz * 5.)), b * .85); }
 	weather(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, p992_time, R.cleared);
 	ALBEDO = R.alb; ROUGHNESS = clamp(R.rough, .04, 1.); SPECULAR = R.spec; AO = R.ao; AO_LIGHT_AFFECT = .35;
+	EMISSION = p992_neon_ground(wpos, normalize(wpos - p992_origin - CAMERA_POSITION_WORLD), ALBEDO, ROUGHNESS, p992_wetness);      // colour of signs and lit fronts
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn + normalize(vec3(R.n.x, 1.6, -R.n.y)) * vec3(1., 0., 1.)), 0.)).xyz);
 }

@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 // Kerbs, pavements, medians, walls of cast concrete. UV = (s, across from the kerb), UV2 = (distance to kerb, seed), COLOR = (surface/255, tint 0..1, paint/255, 0)
 // surfaces: 0 kerb, 1 main paving, 2 band beside the kerb, 3 tactile ramp plate, 4 plain concrete, 5 soil or grass bed
 #include "surface.gdshaderinc"
+#include "neon_light.gdshaderinc"
 uniform sampler2DArray pave_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray pave_nra : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform ivec3 layer = ivec3(0, 0, 0);            // kerb, main, band
@@ -46,6 +47,7 @@ void fragment() {
 	float spec = .45, low = clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid, 0., 1.) * step(.9, up);
 	weather(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0.);
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = .3;
+	EMISSION = p992_neon_ground(wpos, normalize(wpos - p992_origin - CAMERA_POSITION_WORLD), ALBEDO, ROUGHNESS, p992_wetness);      // colour of signs and lit fronts
 	vec3 t1 = up > .6 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), wn0)), t2 = up > .6 ? vec3(0., 0., -1.) : vec3(0., 1., 0.);
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn * 1.6 + t1 * n.x + t2 * n.y), 0.)).xyz);
 }

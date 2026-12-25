@@ -6,6 +6,8 @@ uniform sampler2D palette : filter_nearest, repeat_disable;
 uniform float colours = 16.0;
 global uniform float p992_night;
 global uniform float p992_wetness;
+global uniform vec3 p992_origin;
+#include "neon_light.gdshaderinc"
 varying flat vec4 look;          // colour, roughness
 varying flat float slot;
 varying vec3 tint;
@@ -50,4 +52,5 @@ void fragment() {
 	SPECULAR = cloth ? 0.22 : 0.42;
 	if (slot < 0.5) { ALBEDO *= vec3(1.03, 1.0, 0.98); }
 	if (slot > 14.5 && slot < 15.5) EMISSION = vec3(0.62, 0.78, 1.0) * mix(0.25, 1.2, p992_night);
+	if (p992_neon_at.w > 0.004) { vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; EMISSION += p992_neon_body(at + p992_origin, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), normalize(at - CAMERA_POSITION_WORLD), ALBEDO, 0.0); }      // colour of signs and lit fronts
 }

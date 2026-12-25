@@ -2,6 +2,8 @@ shader_type spatial;
 // Every opaque part. KIND: 0 plain (textures decide), 1 paint, 2 exposed carbon, 3 tyre, 4 ceramic disc.
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "surface.gdshaderinc"
+#include "neon_light.gdshaderinc"
+global uniform vec3 p992_origin;
 uniform int kind = 0;
 uniform sampler2D t_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool has_normal = false;
@@ -83,7 +85,8 @@ void fragment() {
 	s.color *= mix(1.0, open_, s.metal); spec *= open_; s.coat *= open_;
 	ALBEDO = s.color; ROUGHNESS = clamp(s.rough, 0.03, 1.0); METALLIC = s.metal; SPECULAR = spec; AO = s.ao; AO_LIGHT_AFFECT = 0.15;
 	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = s.coat_rough;
+	if (p992_neon_at.w > 0.004) { vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; EMISSION = s.ao * p992_neon_body(at + p992_origin, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), normalize(at - CAMERA_POSITION_WORLD), ALBEDO, s.coat); }      // colour of signs and lit fronts
 	// The dark webs between the rows of the light bar are thinner than a pixel from the chase camera: lit red like their surroundings, or the bar breaks into dashes.
-	if (kind == 0 && v_id == side_id) EMISSION = vec3(1.0, 0.012, 0.010) * side_glow * smoothstep(0.0004, 0.0012, px);
-	if (kind == 4) EMISSION = vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0 * nits;
+	if (kind == 0 && v_id == side_id) EMISSION += vec3(1.0, 0.012, 0.010) * side_glow * smoothstep(0.0004, 0.0012, px);
+	if (kind == 4) EMISSION += vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0 * nits;
 }
