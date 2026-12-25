@@ -11,7 +11,7 @@ uniform int rows = 1;
 uniform float frame = 0.0;
 uniform float gain = 1.0;        // strength of its own lamps
 uniform float lamp = 1.0;
-uniform vec4 paint = vec4(0.0);  // a = 1: replaces the main paint
+uniform vec3 wash = vec3(1.0);   // tint over all of it
 global uniform float p992_wetness;
 varying flat vec4 how;
 varying flat vec3 glow;
@@ -35,7 +35,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = colour * colour;
+	vec3 c = colour * colour * wash;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	float wet = p992_wetness * 0.5; ROUGHNESS = clamp(how.x * (1.0 - 0.4 * wet), 0.05, 1.0); METALLIC = how.y; ALBEDO = c * (1.0 - 0.25 * wet);
 	if (how.z > 0.5 && how.z < 1.5) { ALBEDO = c * 0.06; ROUGHNESS = 0.05; SPECULAR = 0.6; }
