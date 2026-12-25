@@ -18,3 +18,8 @@ Open, in this order:
 
 Proposals to other tracks: ocean `bed_from_world.py:58`, a 4 m grid instead of 2 m saves about 52 MB; nature, compress the 1024 masks in `nature_world.gd` (4 MB each);
 worldgen, houses in 64 m cells instead of one mesh per tile (day shadows), and what is slow in tile (9,2).
+
+**After merging main (25 December, evening):** `patches/worldgen_once.patch` was redone for the new facade shader; that facade part has not been compiled or drawn yet.
+**Far skyline in the packaged app:** `main.gd` reads `../skyline/skyline.gd` beside the app folder and `tools/package_mac.sh` does not mention it, so the packaged app
+would very probably have no far towers (it leaves them out without a word). Copy the folder in with `tools/plug_in.sh` and load it from `res://` before packaging.
+**Brickell picture** (`Handoff/renders/app/brickell_brighter.jpg`): this machine's city has water instead of road there; it shows only the brightness.

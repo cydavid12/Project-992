@@ -23,13 +23,13 @@ const LABEL := {
 	"cut_cars": "shadow cut undone: finest car models", "cut_faint": "shadow cut undone: moon or sun too weak to see", "cut_all": "all shadow cuts undone (as before them)",
 	"cut_dof": "speed cut turned round: no depth of field", "cut_finish": "speed cut turned round: vignette and grain without reading the screen (day)", "cut_glow": "speed cut turned round: glare enlarged simply", "cut_contact": "speed cut turned round: no contact shadows (SSCS)",
 	"cut_ssr": "speed cut turned round: SSR on wet streets only", "cut_lamp_count": "speed cut turned round: 20 real lamps, not 28", "cut_far": "speed cut turned round: plain shaders beyond 25 m", "cut_once": "speed cut turned round: nothing read whose share is 0", "cut_leaves": "speed cut turned round: coarser plants a quarter nearer", "cut_speed": "all speed cuts that are on: undone",
-	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn"}
+	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn", "skyline": "far skyline hidden"}
 const CUTS := {"cut_people": "light_people", "cut_near": "near_people", "cut_lamps": "few_lamps", "cut_parts": "lamp_parts", "cut_cars": "light_cars", "cut_faint": "faint_light"}
 const SPEED := {"cut_dof": "no_dof", "cut_finish": "light_finish", "cut_glow": "plain_glow", "cut_contact": "no_contact", "cut_ssr": "dry_ssr", "cut_lamp_count": "fewer_lamps", "cut_far": "far_plain", "cut_once": "once", "cut_leaves": "fewer_leaves"}      # core/speed_plan.gd; on ones are taken off, off ones put on
 const PARTS := ["plants", "cast", "parked", "traffic", "facade_parts", "street_parts", "ocean"]
 const COMPILED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
-const BY_COUNT := ["sun_far", "lamp_shadows", "plants", "plant_shadows", "cast", "parked", "traffic", "facade_parts", "street_parts", "sun_shadows", "city_shadows", "small_shadows", "lod", "cut_people", "cut_near", "cut_parts", "cut_cars", "cut_faint", "cut_all"]      # these must change what is drawn
+const BY_COUNT := ["sun_far", "lamp_shadows", "plants", "plant_shadows", "cast", "parked", "traffic", "facade_parts", "street_parts", "sun_shadows", "city_shadows", "small_shadows", "lod", "cut_people", "cut_near", "cut_parts", "cut_cars", "cut_faint", "cut_all", "skyline"]      # these must change what is drawn
 const BY_SIZE := ["scale_077", "scale_067", "msaa", "upscaler"]      # another picture size or method: read back from the engine, that is proof enough
 const FIELDS := 10               # changed fields of the 40 x 26 picture that count as a changed picture
 const EVERY := 6                 # switches between two baselines
@@ -352,6 +352,7 @@ func _entries(id: String) -> Array:
 		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
 		"brighter": return _sets([rig], "ev_bias", rig.ev_bias + 1.5)
 		"probe_draw": return [] if _probes().is_empty() else [[self, "_redraw", true, false]]
+		"skyline": var far := main.get_node_or_null("Skyline"); return [] if far == null else _sets([far], "visible", false)
 	return []
 
 # ------------------------------------------------------------------ memory: counted from meshes and textures, because hiding a part frees nothing

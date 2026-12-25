@@ -38,7 +38,19 @@ var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
+var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
+
+## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
+func _attach_skyline() -> void:
+	if skyline: skyline.queue_free(); skyline = null
+	if slug != "miami" or opt.has("no-skyline"): return
+	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
+	if not FileAccess.file_exists(path): return
+	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
+	if code.reload() != OK: push_warning("skyline did not compile"); return
+	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
+	if not skyline.setup(self): skyline.queue_free(); skyline = null
 
 func _ready() -> void:
 	opt = Options.new()
@@ -164,6 +176,7 @@ func open_world(s: String) -> void:
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	elif opt.has("at") or opt.has("km"): refused = "--at and --km need a built world with a road graph; there is none for %s" % slug
 	if refused != "": return
+	_attach_skyline()
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
 	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
@@ -259,6 +272,7 @@ func _frame(delta: float, eager: bool) -> void:
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)

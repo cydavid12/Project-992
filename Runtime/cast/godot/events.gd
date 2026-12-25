@@ -27,7 +27,7 @@ const SCENES := {
 	"waterspout": {"do": "bank", "size": 260.0, "n": 46, "column": true, "tone": [0.42, 0.45, 0.48]}, "sand_wall": {"do": "bank", "size": 1500.0, "n": 40, "wide": 7000.0, "tone": [0.62, 0.44, 0.26]}, "powder_slide": {"do": "bank", "size": 120.0, "n": 46, "slide": true, "tone": [0.92, 0.94, 0.97]}, "fissure_glow": {"do": "sky", "f": "glow"}, "lava_river": {"do": "sky", "f": "glow"}, "sun_shaft": {"do": "sky", "f": "shaft", "day": true}, "smoke_trail": {"do": "sky", "f": "trail", "day": true},
 	"fountain_show": {"do": "fountain"},
 	"running_horses": {"do": "run", "a": "horses"}, "ibex": {"do": "stand", "a": "ibex", "most": 160}, "gondola": {"do": "cable"}, "glacier_calves": {"do": "stand", "a": "glacier", "face": true, "most": 2500, "least": 700}, "elevated_sparks": {"do": "sparks"},
-	"neon_wave": {"do": "neon", "off": "the roof edges of the hand-made hotel fronts are not known yet"}, "neon_flicker": {"do": "neon", "flicker": true}, "drift_coupe_idles": {"do": "meet", "n": 1}, "drift_meet": {"do": "meet", "n": 5}, "cab_gridlock_parts": {"do": "queue"},
+	"neon_wave": {"do": "neon", "wave": true}, "neon_flicker": {"do": "neon", "flicker": true}, "drift_coupe_idles": {"do": "meet", "n": 1}, "drift_meet": {"do": "meet", "n": 5}, "cab_gridlock_parts": {"do": "queue"},
 	"aurora_surge": {"do": "sky", "f": "aurora"}, "aurora_corona": {"do": "sky", "f": "aurora", "crown": true}, "alpenglow": {"do": "sky", "f": "alpen", "day": true}, "whale_cloud": {"do": "whale"}, "forest_pulse": {"do": "pulse"}, "ice_climbers": {"do": "climb"},
 	"wind_lifted_fall": {"do": "fall"}, "upward_fall": {"do": "fall", "up": true},
 }
@@ -47,9 +47,9 @@ var _line := PackedVector2Array()      # the Porsche's set path, every 5 m, and 
 var at_m := -1.0
 ## Seconds an event may wait for a fitting place (the director has long moved on). Rare ones wait for their stretch of the path.
 const PATIENCE := {"pass": 180.0, "crash": 150.0, "folk": 90.0, "sea": 500.0, "boat": 240.0, "cross": 60.0, "ledge": 120.0}
-## Metres along the set path (Runtime/director/paths) where an event belongs. Outside it waits, up to 25 minutes.
+## Metres along the set path where an event belongs. A Miami lap is about 31 minutes, so a spotted scene waits 2600 s instead of dying on the way.
 const SPOTS := {
-	"miami": {"dolphins": [[3650, 7900]], "speedboat": [[3650, 7900], [21500, 25500]], "airboat": [[3650, 7900], [21500, 25500]], "flamingos": [[3650, 7900], [21500, 25500]], "boat_aground": [[3650, 7900], [21500, 25500]], "neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000]]},
+	"miami": {"dolphins": [[2560, 2600], [3400, 7900], [7620, 18780], [18980, 25620]], "speedboat": [[2560, 2600], [3400, 7900], [7620, 18780], [18980, 25620]], "airboat": [[3650, 7900], [21500, 25500]], "flamingos": [[3650, 7900], [21500, 25500]], "boat_aground": [[3650, 7900], [21500, 25500]], "neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000]]},
 	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
 }
 
@@ -89,7 +89,8 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 		else: _offer(_pending[k][0])
 	for k: String in _on.keys():
 		var s: Dictionary = _on[k]; s.t += delta
-		if not call("_run_" + s.do, s, delta, traffic): _end(k)
+		var span := maxf(float(s.e.t1) - float(s.e.t0), 4.0) + 12.0 ## a run() that never returns false still ends
+		if s.t > span or not call("_run_" + s.do, s, delta, traffic): _end(k)
 	if director.has_method("guests"):
 		guests.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.ahead_m) < absf(b.ahead_m)); director.guests(guests.slice(0, 16))
 
@@ -149,7 +150,7 @@ func _offer(e: Dictionary) -> void:
 	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; return
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e.duplicate(); s.t = 0.0; s.nodes = []; var spot: bool = SPOTS.get(ctx.slug, {}).has(e.id) or NEEDS.has(e.id)
-	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + (1500.0 if spot else PATIENCE.get(s.do, 40.0))]
+	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + (2600.0 if spot else PATIENCE.get(s.do, 40.0))]
 	if not _on_spot(e.id): missed[e.id] = "waits for its stretch"; return
 	if not _on.is_empty() and s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"]): return      # one at a time on the road
 	if s.has("a"):
@@ -414,7 +415,10 @@ func _open_sea(s: Dictionary) -> String:
 	var out := Vector2(p.x - ctx.x, p.z - ctx.z).normalized(); var turn := out.orthogonal() * float(s.e.side); s.actor = _actor(s, p, yaw_of(Vector3(turn.x, 0, turn.y))); s.spray = {}; return ""
 
 func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
-	var a: CastActor = s.actor; a.at(s.t); a.position = rel(s.p); var i := 0
+	var a: CastActor = s.actor; a.at(s.t); var lift := 0.0
+	if s.id == "dolphins":
+		lift = pow(sin(s.t * 1.4), 2.0) * 4.6 ## wall is higher than the camera; the leap is the part that shows
+	a.position = rel(s.p) + Vector3(0, lift, 0); var i := 0
 	for c: Array in a.info.cues:
 		if s.t > float(c[1]) and not s.spray.has(i) and not "ring" in String(c[0]):
 			s.spray[i] = true; var blow := "blow" in String(c[0]); var f := CastFx.cloud({"color": Color(0.85, 0.89, 0.92), "size": 2.6 if blow else 1.3, "grow": 3.0, "life": 2.6 if blow else 1.1, "n": 26, "speed": Vector3(0, 5.5 if blow else 3.2, 0), "spread": 9.0 if blow else 42.0, "gravity": Vector3(0, -1.2 if blow else -6.0, 0), "drag": 1.4, "alpha": 0.5, "once": true}); a.add_child(f); f.position = Vector3(c[2][0], c[2][2] + 0.1, -c[2][1]); f.emitting = true
@@ -435,6 +439,7 @@ func _open_boat(s: Dictionary) -> String:
 	for k in n:
 		var q := p - best * 38.0 * k + Vector3(-best.z, 0, best.x) * 14.0 * (k % 2); var a := _actor(s, q, yaw_of(best)); s.boats.append([a, q])
 		if float(s.v) > 0.0: var big: float = absf(a.info.box[0][2]) ; var w := CastFx.cloud({"color": Color(0.86, 0.90, 0.92), "size": 0.9 + big * 0.42, "grow": 3.5, "life": clampf(float(s.v) * 0.7, 3.0, 11.0), "n": 70, "speed": Vector3(0, 0.15, 0.4), "spread": 40.0, "box": Vector3(big * 0.16, 0.05, 0.4), "alpha": 0.5, "reach": 260.0}); a.add_child(w); w.position = Vector3(0, 0.12, float(a.info.box[1][2]) * 0.92); w.emitting = true
+		if s.id == "speedboat" and float(s.v) > 0.0: var plume := CastFx.cloud({"color": Color(0.92, 0.94, 0.95), "size": 1.6, "grow": 2.2, "life": 1.1, "n": 18, "speed": Vector3(0, 7.5, 0.2), "spread": 14.0, "gravity": Vector3(0, -6.0, 0), "alpha": 0.55, "reach": 80.0}); a.add_child(plume); plume.position = Vector3(0, 0.5, float(a.info.box[1][2]) * 0.7); plume.emitting = true ## spray to about 4.7 m, over the wall; the only extra texture is the existing puff
 	if s.get("shore", false): s.boats[0][0].rotation.z = 0.16
 	return ""
 
@@ -463,10 +468,11 @@ func _run_fly(s: Dictionary, delta: float, _t: Array) -> bool:
 ## An actor with its own path that passes the car's view once.
 func _open_pass(s: Dictionary) -> String:
 	var r := clampf(float(s.e.distance), 38.0, float(s.get("most", 220.0))); var p: Vector3; var d: Vector3
+	var hh := minf(float(s.h), 1.5 + maxf(r, 28.0) * tan(0.16)) ## stay under the chase camera's sky
 	if s.get("at", "") == "walk":
 		p = _near_walk(r)
 		if p == Vector3.INF: return "no pavement in view"
-		s.actor = _actor(s, p + Vector3(0, s.h, 0), float(s.e.seed % 6)); return ""
+		s.actor = _actor(s, p + Vector3(0, hh, 0), float(s.e.seed % 6)); return ""
 	if s.get("along", false):
 		var at := straight(minf(r, 60.0), 90.0, 0.09)
 		if at < 0.0: return "wait"
@@ -474,7 +480,7 @@ func _open_pass(s: Dictionary) -> String:
 		if s.has("tall") and not _walled(p, float(s.tall)): return "wait"
 	else:
 		var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); p = Vector3(ctx.x, ctx.y, ctx.z) + out * r; d = out.rotated(Vector3.UP, 1.2 * float(s.e.side))
-	s.actor = _actor(s, p + Vector3(0, float(s.h), 0), yaw_of(d)); s.actor.far_level = 160.0; s.actor.scale = Vector3.ONE * float(s.get("scale", 1.0))
+	s.actor = _actor(s, p + Vector3(0, hh, 0), yaw_of(d)); s.actor.far_level = 160.0; s.actor.scale = Vector3.ONE * float(s.get("scale", 1.0))
 	if s.has("wash"): s.actor.set_look("wash", Color(s.wash[0], s.wash[1], s.wash[2]))
 	if s.get("holo", false): s.actor.set_look("gain", 1.6)
 	return ""
@@ -573,6 +579,9 @@ func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
 	return ctx.now < float(s.e.t1)
 
 func _open_sky(s: Dictionary) -> String:
+	if s.f == "rainbow":
+		var sun: Vector3 = ctx.get("sun", Vector3(0.2, 0.3, 0.9))
+		if sun.y < 0.04 or sun.y > 0.6: return "wait" ## do not start a bow the sky show would kill at once
 	if s.f != "rocket" and not s.get("day", false) and ctx.night < 0.25: return "too light"
 	var n: Node3D = load("res://cast/skyshow.gd").new(); add_child(n); s.nodes.append(n); s.n = n; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.4, 0.4)); n.start(s, out, ctx); return ""
 func _run_sky(s: Dictionary, delta: float, _t: Array) -> bool: return s.n.run(s.t, delta, ctx, self) and ctx.now < float(s.e.t1) + 4.0
@@ -711,8 +720,27 @@ func _open_neon(s: Dictionary) -> String:
 		var yaw := _ledge_a[i * 2]; var out := Vector3(-sin(yaw), 0, -cos(yaw)); var right := Vector3(-out.z, 0, out.x)
 		for row in 2:
 			var m := MeshInstance3D.new(); var b := CapsuleMesh.new(); b.radius = 0.05; b.height = 7.0 - row * 1.6; b.radial_segments = 8; b.rings = 1; m.mesh = b; var mat := ShaderMaterial.new(); mat.shader = load("res://cast/shaders/tube.gdshader"); var c: Color = tone[(i + row) % 5]; mat.set_shader_parameter("tone", Vector3(c.r, c.g, c.b)); m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); s.nodes.append(m); m.basis = Basis(Vector3.UP, atan2(right.x, right.z)) * Basis(Vector3.RIGHT, PI / 2.0); s.tubes.append([m, p + out * 0.16 - Vector3(0, 0.55 + row * 0.38, 0), f, mat])
-	return "" if not s.tubes.is_empty() else "no fronts near"
+	if s.tubes.is_empty():
+		return _neon_signs(s) ## hotel fronts are not loaded; signs along the street still come on
+	return ""
+func _neon_signs(s: Dictionary) -> String:
+	s.signs = []; var cols := [Color(0.95, 0.28, 0.55), Color(0.15, 0.78, 0.82), Color(0.95, 0.55, 0.22), Color(0.48, 0.28, 0.82)]
+	var side := 8.5 * (1.0 if float(s.e.get("side", 1)) >= 0.0 else -1.0)
+	for i in 16: ## low enough to stay inside about 13 deg of sky
+		var ahead := 28.0 + float(i) * 5.0; var y := 4.2 + float(i % 3) * 1.15; var q := way(ahead, side); var p: Vector3 = q[0] + Vector3(0, y, 0)
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.28, 1.05, 2.2); m.mesh = b
+		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = cols[i % 4]; m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.rotation.y = yaw_of(q[1]); add_child(m); m.position = rel(p); s.nodes.append(m); s.signs.append(m)
+	return ""
 func _run_neon(s: Dictionary, _d: float, _t: Array) -> bool:
+	if not s.get("signs", []).is_empty():
+		var n: int = s.signs.size()
+		for i in n:
+			var m: MeshInstance3D = s.signs[i]
+			m.visible = true if s.get("flicker", false) else s.t > float(i) / maxf(float(n - 1), 1.0) * 7.0
+			if s.get("flicker", false):
+				m.modulate = Color(1, 1, 1) * (0.4 if fposmod(s.t * 5.0 + float(i), 1.0) < 0.08 else 1.0)
+		return true
 	var end := float(s.e.t1) - float(s.e.t0) + 6.0
 	for q: Array in s.tubes:
 		var a = s.t - float(q[2]) * 0.05; var e := smoothstep(0.0, 0.5, a) * (1.0 if a > 0.7 else 0.4 + 0.6 * float(fmod(a * 9.0, 1.0) > 0.45))

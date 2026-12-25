@@ -41,10 +41,20 @@ Only as a yardstick from publicly shown pictures; nothing is copied: no files, m
 - Streets are full: rows of parked cars of many kinds and ages, busy pavements, scooters, wires, bins, posters, menus, plants, awnings, stickers, leaves and stains. Nothing evenly spaced, nothing brand new everywhere.
 - Colour: rich pastel walls against dark glass and green; skin, paint and sky never grey or neon by accident.
 - Camera: gentle life, true blur, no game sharpness.
+### The owner's exact target (a public 4K driving video of an open-world Miami; only its cover picture was seen here; never stored in the repository, never copied)
+What it shows on a causeway like our MacArthur, and what ours lacks beside the Mac's picture of 25 December:
+1. Camera a little higher and farther back: the road and its traffic fill the picture, the car takes about a third of the width.
+2. Traffic: about ten different cars close ahead and across (old saloon, dark SUVs, van, lorry), 15 to 60 m apart; ours: one red car.
+3. Speed: strong blur of the near road, rail and grass toward the edges, the car itself sharp.
+4. Contrast: deep blacks under and behind cars and in crowns, bright cloud rims, a sun low enough for long shade across the lanes; ours is flat, pale and evenly lit.
+5. Sky: big broken grey-white clouds with bright edges and dark undersides, layered; ours: three small cut-out clouds.
+6. A real skyline in bluish haze behind the trees; ours: a few pale boxes.
+7. Roadsides: steel rails on weathered posts on both sides of a grass verge, dirt along the edge, signs, a dense wall of dark trees; road surface grey, worn, oil-dark in lane centres, lighter seams.
+8. Small life: birds, signs, light poles with thin arms.
 Next job from this: street life along the camera's side (cast, streets, vehicle), within the speed budget.
 
 ## Done
-- 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners have no edge wear yet: the mesh does not say where they are.
+- 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners chip and darken when UV2.y stores the wall length, seen on the bench (Handoff/renders/worldgen/walls_after_8m_noon.jpg); a mesh that still has 0 there, including the current pack, does not.
 
 ## Seen in the night picture the owner called the best yet (Ocean Drive, 21:00, new city, balanced, 960x540)
 1. Fine horizontal stripes on the van and on the Porsche's paint: suspect lamp shadow bias in the smaller atlas (shadow cut 0785464) or the low picture size. First.

@@ -6,8 +6,23 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
+func _skyline() -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
+	ok(FileAccess.file_exists(path), "skyline script beside the app")
+	if not FileAccess.file_exists(path): return
+	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
+	var compiled := code.reload() == OK
+	ok(compiled, "skyline script compiles")
+	if not compiled: return
+	var s: Node = code.new(); root.add_child(s)
+	ok(s.setup(null), "skyline pack loads")
+	var why: String = s.prove()
+	ok(why == "", "skyline handover " + why)
+	s.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
