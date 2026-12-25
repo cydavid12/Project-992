@@ -119,7 +119,7 @@ class Cut:
         """Broken colonnades standing out of the headland's flank at two or three levels, as lava flows do."""
         sd = self.seed + 60; c, v = lattice(-190, 170, -26, 30, sd, 1.05); u, y = c.T; k = (np.abs(u) > 36) & (np.abs(u) + 1.5 * np.maximum(y, 0) < 185); c, v, u, y = c[k], v[k], u[k], y[k]; g = self.land(u, y); e = .5 * (self.land(u, y + 2) - self.land(u, y - 2))
         lev = 6.6; f = g / lev + .5 * fbm(u / 40, y / 40, 3, seed=sd + 1); band = f - np.floor(f); r = rand2(np.round(u * 31).astype(np.int64), np.round(y * 37).astype(np.int64), sd + 2)
-        k = (g > 2) & (e > .5) & (band < .62) & (fbm(u / 17, y / 30, 3, seed=sd + 3) > -.16); H = g + (1 - band / .62) * (2.6 + 2.2 * fbm(u / 5, y / 5, 2, seed=sd + 4)) + 1.1 * r - .1
+        k = (g > 2) & (e > .5) & (band < .70) & (fbm(u / 17, y / 30, 3, seed=sd + 3) > -.30); H = g + (1 - band / .70) * (2.6 + 2.2 * fbm(u / 5, y / 5, 2, seed=sd + 4)) + 1.1 * r - .1
         P, F, tint, cp = prisms(c[k], v[k], g[k] - 2.0, np.maximum(H, g + .2)[k], sd, lambda a, b, z: (.05 * np.sin(a / 9) * z, .04 * np.cos(a / 13) * z)); print("CRAGS", int(k.sum()), flush=True)
         return T.MeshData(self.world(P[:, 0], P[:, 1], P[:, 2]), [F], {"tint": tint, "low": 0 * tint + .3}).build(self.col, self.name + "_Crags", self.rock, sharp_deg=34)
 
