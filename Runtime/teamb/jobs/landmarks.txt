@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `landmarks`, worktree /home/user/wt/landmarks, branch fin/landmarks. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Item 2 of Runtime/worldgen/NEXT.md: One Thousand Museum, Kaseya Center, Freedom Tower and the other known shapes between km 8.8 and 10: from measured heights and footprints, no logos, three levels, day and night. Placed through landmarks.json (Runtime/venue/API.md).

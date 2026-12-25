@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `warmup`, worktree /home/user/wt/warmup, branch fin/warmup. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+No hitch and no black: build all shaders and pipelines before they are first seen (first visit to km 3 took 23 s), ubershader settings, warm-up list made by a script, order at first start. Coordinate through hooks with ship's start.
