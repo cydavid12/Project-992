@@ -199,8 +199,8 @@ def deco_hotel(S, P):
         kind = "palm_coconut_tall" if r.random() < 0.65 else "palm_date"; pp = plan.P(min(max(x, 0.8), W - 0.8), 0.0, palm_d + r.uniform(-0.1, 0.5 if palm_d < dep + 3.3 else 0.15)); sc = r.uniform(0.6, 0.95)
         S.obj(kind, pp, r.uniform(0, 6.28), sc)
         if kind == "palm_date" and r.random() < 0.8:      # string lights wound round the straight trunk, as on the real street at night
-            m.lod = (0, 1); rr = 0.27 * sc + 0.05; ph = r.uniform(0, 6.28)
-            for q in range(70): t = q / 70.0; m.box("lamp", pp + (math.cos(t * 44 + ph) * rr, 0.25 + t * 3.6 * sc, math.sin(t * 44 + ph) * rr), (0.016, 0.022, 0.016), lin("#fff1d0"), uv2=(0.35, 0))
+            rr = 0.27 * sc + 0.04; ph = r.uniform(0, 6.28); nb = 30      # few small warm bulbs, five turns
+            for q in range(nb): t = (q + r.uniform(-0.25, 0.25)) / nb; st.bulb(m, pp + (math.cos(t * 31.4 + ph) * rr, 0.3 + t * 3.5 * sc, math.sin(t * 31.4 + ph) * rr), r=0.075)
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
@@ -212,6 +212,6 @@ def deco_hotel(S, P):
     mode = P.get("flood_mode", "wash")      # wash: lamps at the foot of the front; neon: tubes only; dark: rooms and ground floor only
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0) * {"wash": 1.0, "neon": 0.1, "dark": 0.02}[mode]]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 3.8), 0.0]
     if mode == "wash": st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep * 0.5, kerb + 1.5, lin("#ffd6a0"), 0.38, 0.14)      # the ground floor lights the street
-    if mode != "wash": return
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.35, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.15, 0.13)
+    x0, x1 = max(pa - 0.5, 0.3), min(pb + 0.5, W - 0.3)      # one soft pool per hotel, gone before the kerb and before the neighbour
+    st.pavement_light(m, plan, x0 + 0.12 * (x1 - x0), x1 - 0.12 * (x1 - x0), dep * 0.5, kerb - 0.9, lin("#ffd6a0"), 0.25 if mode == "dark" else 0.6, 0.14)      # the ground floor lights the pavement
+    if mode == "wash": st.pavement_light(m, plan, x0, x1, dep - 1.2, kerb - 0.4, fl, 0.8 * min(P.get("flood_power", 1.0), 1.0), 0.12)      # the flood's own colour, thrown back by the front

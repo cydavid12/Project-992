@@ -51,7 +51,9 @@ def main():
         json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
                    "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
-    signs.save(os.path.join(out, "signs.png"))
+    sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
+    for f in os.listdir(out):      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
+        if f != "signs.png" and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 
