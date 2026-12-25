@@ -5,6 +5,7 @@
 Rejects (Runtime/CONTRACT.md): floating or missing foundation, wrong proportions or floor heights, misplaced windows, stretched or repeated facades, missing material, bad glass, wrong place relative to the street."""
 import json, os, sys
 import numpy as np
+from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path[:0] = [HERE, ROOT + "/World"]
 import detect
 UP = np.array([0, 1, 0.]); GLASS = ("glass", "window", "pane", "glazing")
@@ -23,7 +24,26 @@ def inside(ring, q):
     a = np.asarray(ring, float); b = np.roll(a, -1, 0); q = q[:, None]; c = (a[:, 1] > q[..., 1]) != (b[:, 1] > q[..., 1]); x = a[:, 0] + (q[..., 1] - a[:, 1]) * (b[:, 0] - a[:, 0]) / np.where(b[:, 1] == a[:, 1], 1e-9, b[:, 1] - a[:, 1]); return (c & (q[..., 0] < x)).sum(1) % 2 == 1
 
 
-def inspect(S, B, eye, reach=220, limit=400):
+def painted(S, f, Y, W, ground, h):
+    """Windows as the picture shows them (a shader may draw them without geometry). The picture is straightened onto the best visible wall; returns None if no wall is seen well enough,
+    else (tone contrast in levels, metres between window rows or None, strength of that rhythm 0..1, middle of the wall)."""
+    o = np.array(f["camera"]).reshape(3, 4)[:, 3]; best = None
+    for p, u, n, l in W:
+        if l < 6 or (o[[0, 2]] - p) @ n < 1: continue
+        vs, ss = np.arange(1, h - .3, .2), np.arange(.5, l - .5, .2)
+        if len(vs) < 30 or len(ss) < 20: continue
+        q = p + u * ss[:, None]; X = np.stack([np.broadcast_to(q[:, 0], (len(vs), len(ss))), np.broadcast_to(ground + vs[:, None], (len(vs), len(ss))), np.broadcast_to(q[:, 1], (len(vs), len(ss)))], -1); uv, z = detect.project(f, X); ok = np.isfinite(uv).all(-1) & (uv[..., 0] > 1) & (uv[..., 1] > 1) & (uv[..., 0] < Y.shape[1] - 2) & (uv[..., 1] < Y.shape[0] - 2); d = X - o; L = np.linalg.norm(d, axis=-1); t, _, _ = S.ray(np.broadcast_to(o, d.shape).reshape(-1, 3), (d / L[..., None]).reshape(-1, 3)); ok &= t.reshape(L.shape) > L - 1.5
+        dv = np.abs(np.gradient(np.nan_to_num(uv[..., 1]), axis=0)) / .2; du = np.linalg.norm(np.gradient(np.nan_to_num(uv), axis=1), axis=-1) / .2; ok &= (dv > 4) & (du > 1.5)          # picture pixels per metre of wall
+        if ok.sum() > (best[0] if best else 1200): best = (ok.sum(), X, uv, ok, vs, (p[0] + u[0] * l / 2, ground + h / 2, p[1] + u[1] * l / 2))
+    if best is None: return None
+    from scipy import ndimage as ndi
+    _, X, uv, ok, vs, mid = best; P = np.where(ok, ndi.map_coordinates(Y, [np.nan_to_num(uv[..., 1]) - .5, np.nan_to_num(uv[..., 0]) - .5], order=1, mode="nearest"), np.nan); lowp = ndi.gaussian_filter(np.nan_to_num(P), 12) / np.maximum(ndi.gaussian_filter(ok.astype(float), 12), 1e-3); D = np.where(ok, P - lowp, 0); con = float(D[ok].std()); a, per = [], np.arange(6, len(vs) // 2)
+    for k in per: m = ok[k:] & ok[:-k]; x, y = D[k:][m], D[:-k][m]; a.append((x * y).mean() / max(np.sqrt((x ** 2).mean() * (y ** 2).mean()), 1e-6) if m.sum() > 400 else 0)
+    a = np.array(a); pk = np.flatnonzero((a[1:-1] > a[:-2]) & (a[1:-1] >= a[2:])) + 1 if len(a) > 2 else []; pk = [i for i in pk if a[i] > .8 * a[pk].max()] if len(pk) else []
+    return con, round(float(per[pk[0]] * .2), 2) if len(pk) else None, float(a[pk[0]]) if len(pk) else 0., mid
+
+
+def inspect(S, B, eye, reach=220, limit=400, f=None, pic=None):
     """B: [{id, ring (x, z), height, source: how sure the height is}] in scene coordinates."""
     out = []; faces = {}; glass = np.array([is_glass(m) for m in S.mats]); none = np.array([m["type"] == "none" or m.get("shader") == "MISSING" for m in S.mats]); drawn = np.array([m["type"] == "ShaderMaterial" for m in S.mats])
     B = sorted((b for b in B if np.linalg.norm(np.mean(b["ring"], 0) - eye[[0, 2]]) < reach), key=lambda b: np.linalg.norm(np.mean(b["ring"], 0) - eye[[0, 2]]))[:limit]
@@ -56,6 +76,12 @@ def inspect(S, B, eye, reach=220, limit=400):
         if (w & none[M]).mean() > .01: bad(b, "material", f"{100 * (w & none[M]).mean():.0f} % of the facade has no material", 9, mid)
         by_shader = (w & drawn[M]).mean() > .3; relief = float(np.std(np.clip(t[w] - np.median(t[w]), -1, 1)))
         if not by_shader and G.mean() < .02 and h > 4 and l > 6: bad(b, "windows", f"facade {l:.0f} m wide and {h:.0f} m high without windows on this side", 5 + min(3, h / 20), mid)
+        if f is not None and G.mean() < .02 and h > 6:
+            r_ = painted(S, f, pic, W, ground, h)
+            if r_:
+                con, step, how, m2 = r_
+                if con < 3: bad(b, "windows", f"no windows visible in the picture: the wall varies by only {con:.1f} levels", 6 + min(2, h / 30), m2)
+                elif step and how > .35 and not 2.4 <= step <= 5.3: bad(b, "floors", f"drawn window rows repeat every {step:.1f} m (real storeys: 2.5 to 5 m)", 5, m2)
         if relief < .012 and h > 4 and l > 6: bad(b, "flat facade", f"facade {l:.0f} x {h:.0f} m is one plane: no reveals, frames, balconies or ledges", 4 + min(3, h / 30), mid)
         if G.mean() >= .02:
             row = G.mean(1) > .5 * np.percentile(G.mean(1), 90); st = vs[1:][np.diff(row.astype(int)) == 1]; fh = np.diff(st)
@@ -90,7 +116,7 @@ def main(run, slug):
         if sh.get("skipped"): continue
         f = sh["frames"]["still"][0]
         if "world" in ((f.get("state") or {}).get("standins") or []): print(sh["id"], "world is a stand-in: not inspected"); continue
-        o = np.array(f["camera"]).reshape(3, 4)[:, 3]; org = np.array(sh.get("origin", [0, 0, 0]), float); S = detect.Scene(run, sh["geometry"], (o, 400)); L, c = inspect(S, [dict(b, ring=b["ring"] - org[[0, 2]]) for b in B], o); n += c
+        o = np.array(f["camera"]).reshape(3, 4)[:, 3]; org = np.array(sh.get("origin", [0, 0, 0]), float); S = detect.Scene(run, sh["geometry"], (o, 400)); Y = np.asarray(Image.open(f"{run}/{f['file']}").convert("L"), np.float32); L, c = inspect(S, [dict(b, ring=b["ring"] - org[[0, 2]]) for b in B], o, f=f, pic=Y); n += c
         for r in L: r["pos"] = [round(a + b, 2) for a, b in zip(r["pos"], org)]; r["shot"] = sh["id"]; seen.setdefault((r["building"], r["kind"]), r)
     rows = sorted(seen.values(), key=lambda r: -r["severity"]); json.dump(dict(inspected=n, faults=rows), open(run + "/buildings.json", "w"), indent=1); D = [d for d in json.load(open(run + "/defects.json")) if not d["kind"].startswith("building")]
     D += [dict(shot=r["shot"], kind="building " + r["kind"], severity=round(r["severity"], 1), text=f"building {r['building']}: {r['text']}", object="building", pos=r["pos"], box=None, value=None, owner="worldgen") for r in rows]; json.dump(D, open(run + "/defects.json", "w"), indent=1); print(f"{n} buildings inspected, {len(rows)} faults"); return rows
@@ -115,6 +141,10 @@ def selftest():
     L, c = inspect(S, B, np.array([80, 2, 20.])); bad = 0
     for b in B:
         got = {r["kind"] for r in L if r["building"] == b["id"]}; want = {"clone"} if b["id"] == "clone_1" else set() if b["id"].startswith(("good", "clone")) else {b["id"]}; ok = got == want or (want and want <= got and b["id"] in ("windows",)); bad += not ok; print(" ", "right" if ok else "WRONG", b["id"], got or "no fault")
+    # windows that exist only in the picture: paint them on the plain house as the camera would see it
+    b = next(b for b in B if b["id"] == "windows"); cam = [1, 0, 0, 67., 0, 1, 0, 5., 0, 0, 1, 14.]; f = dict(camera=cam, fov=70, keep_width=True, size=[1280, 720]); o, D = detect.cam_rays(f, 1280); t, k, _ = S.ray(np.broadcast_to(o, D.shape).reshape(-1, 3), D.reshape(-1, 3)); X = o + D * np.where(np.isfinite(t), t, 0).reshape(720, 1280, 1); rg = np.random.default_rng(0).normal(0, 1, (720, 1280))
+    for nm, fh, want in (("storeys of 3 m", 3., set()), ("no windows drawn", 0, {"windows"}), ("rows every 1.8 m", 1.8, {"floors"})):
+        Y = 150 + rg if not fh else np.where(((X[..., 1] - 1) % fh < fh * .45) & ((X[..., 0] - 62.6) % 3 < 1.5), 60, 150) + rg; L, _ = inspect(S, [dict(b)], o, f=f, pic=Y.astype(np.float32)); got = {(r["kind"]) for r in L if "picture" in r["text"] or "drawn" in r["text"]}; ok = got == want; bad += not ok; print(" ", "right" if ok else "WRONG", "picture:", nm, got or "no fault", painted(S, f, Y.astype(np.float32), walls(b["ring"]), 0., 12.)[:3])
     print("BUILDING SELF-TEST", "PASSED" if not bad else "FAILED"); return bad
 
 
