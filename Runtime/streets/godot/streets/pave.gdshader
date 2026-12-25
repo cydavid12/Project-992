@@ -17,7 +17,7 @@ uniform vec2 panel = vec2(1.5, 1.5);             // cast joints along and across
 uniform float panel_every = 4.0;                 // panels of one tint before it changes
 uniform float dirt : hint_range(0, 1) = 0.5;
 varying vec3 wpos; varying vec3 wn0; varying flat vec4 code;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; wn0 = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz); code = floor(COLOR * 255. + .5); }
+void vertex() { wpos = WORLD_POS; wn0 = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz); code = floor(COLOR * 255. + .5); }
 void fragment() {
 	int sf = int(code.x); float s = UV.x, x = UV.y, e = UV2.x; vec2 p = wpos.xz; float up = wn0.y;
 	vec2 q = up > .6 ? p : vec2(s, wpos.y); float slow = vnoise(p * .3), mid = vnoise(p * 1.3 + 9.), pick = vnoise(p * .21);
@@ -40,10 +40,10 @@ void fragment() {
 	if (sf == 0) { // tyre scuffs on the face, black line at the foot, painted zones
 		float hgt = clamp(1. - x / .15, 0., 1.); int pt = int(code.z);
 		if (pt > 0) { vec3 pcx = pt == 1 ? vec3(.80, .52, .06) : pt == 2 ? vec3(.55, .07, .05) : pt == 3 ? vec3(.8) : vec3(.06, .16, .42); float k = smoothstep(.22, .45, .5 * vnoise(vec2(s, x) * 14.) + .5 * S.h + .12); c = mix(c, pcx * (.8 + .2 * S.c), k * .9); porous = .3; }
-		if (up < .8) c *= mix(1., .42 + .3 * vnoise(vec2(s * 1.7, x * 9.)), .75 * dirt); c *= 1. - .25 * dirt * smoothstep(.55, .8, vnoise(vec2(s * .9, 4.))); }
+		if (up < .8) c *= mix(1., .50 + .3 * vnoise(vec2(s * 1.7, x * 9.)), .8 * dirt) * (.75 + .25 * smoothstep(.0, .05, x)); c *= 1. - .25 * dirt * smoothstep(.55, .8, vnoise(vec2(s * .9, 4.))); }
 	if (sf == 1 || sf == 2) c = mix(c, c * .72, smoothstep(.25, 0., e) * dirt);
 	float spec = .45, low = clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid, 0., 1.) * step(.9, up);
-	weather(c, rough, spec, n, ao, S.h, low, porous, p, TIME, 0.);
+	weather(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0.);
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = .3;
 	vec3 t1 = up > .6 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), wn0)), t2 = up > .6 ? vec3(0., 0., -1.) : vec3(0., 1., 0.);
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn * 1.6 + t1 * n.x + t2 * n.y), 0.)).xyz);
