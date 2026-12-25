@@ -1,15 +1,22 @@
 extends Node3D
-## Constant Miami life the chase camera can actually see. Procedural meshes, no textures.
-## The causeway wall is about 2.6 m and the eye about 1.5 m, so a hull at the water is hidden at any distance; sea craft are drawn only when their top clears that wall.
-## Switch off: set ON false (scheduler, neon and the dolphin leap in events.gd stay).
-const ON := false
+## Miami life the chase camera can see. Meshes are life_mesh.gd; wings move in life_body.gdshader.
+## No textures. Three meshes (street, air, soft) plus the street shadow: four draws, zero texture reads.
+## The causeway wall is 2.6 m and the eye is 1.5 m, so a hull at the water stays hidden. Sea craft are kept only when their top clears that line.
+## Switch off: set ON false. The scheduler, the neon and the dolphin leap in events.gd stay.
+## Riders, joggers and the performer are sculpted in life_mesh.gd. This project ships no person mesh.
+const ON := true
 const EYE := 1.5
 const WALL_X := 5.2
 const WALL_H := 2.6
 const SEA := [[2560.0, 2600.0], [3400.0, 7900.0], [7620.0, 18780.0], [18980.0, 25620.0]]
 const BEACH := [[0.0, 1400.0], [26500.0, 29815.0]]
 const TOWN := [[0.0, 2200.0], [8900.0, 14000.0], [26500.0, 29815.0]]
-const LEAP := [1.5008, 3.6508, 5.8008] ## phases so one dolphin is at the top of the arc near t = 0.05
+## Ballistic phases. The part of the arc that clears the wall never stacks two animals. t = 0.05 is near the top.
+const LEAP := [0.36, 0.08, 0.63]
+const LifeMesh = preload("res://cast/life_mesh.gd")
+
+static var _tris := {}
+static var _proto := {}
 
 static func band(km: float, rows: Array) -> bool:
 	for b in rows:
@@ -20,10 +27,10 @@ static func band(km: float, rows: Array) -> bool:
 static func in_view(ahead: float, side: float, y: float) -> bool:
 	if ahead <= 14.0:
 		return false
-	if atan2(absf(side), ahead) >= 0.42: ## about 24 deg: inside the 27 deg chase slot, with a margin for the body
+	if atan2(absf(side), ahead) >= 0.42:
 		return false
 	var elev := atan2(y - EYE, sqrt(ahead * ahead + side * side))
-	return elev > -0.12 and elev < 0.20 ## about 13 deg up
+	return elev > -0.12 and elev < 0.20
 
 static func clears(side: float, y: float) -> bool:
 	var s := absf(side)
@@ -40,78 +47,214 @@ static func cost(rows: Array) -> int:
 		n += int(r.tris)
 	return n
 
-## rain is the cast value, 0 dry .. 1 a downpour (not mm/h). state is the weather name.
-static func plan(km: float, hour: float, rain: float, state: String, t: float, _seed: int, amount := 1.0) -> Array:
+static func counts() -> Dictionary:
+	_ensure()
+	return _tris.duplicate()
+
+static func proto(kind: String) -> Dictionary:
+	_ensure()
+	return _proto[kind]
+
+static func _ensure() -> void:
+	if not _tris.is_empty():
+		return
+	var lib = LifeMesh.new()
+	for k in LifeMesh.KINDS:
+		var d: Dictionary = lib.build(k)
+		_proto[k] = d
+		_tris[k] = int(d.tris)
+
+static func _h(km: float, salt: float, seed: int) -> float:
+	return fposmod(absf(sin((km + float(seed) * 17.0) * 0.0127 + salt * 9.17)) * 43758.5453, 1.0)
+
+static func _fit_y(ahead: float, side: float, y: float) -> float:
+	var dist := sqrt(ahead * ahead + side * side)
+	return clampf(y, EYE - dist * 0.09, EYE + dist * 0.185 - 0.45)
+
+## rain is 0 dry .. 1 a downpour, not mm/h. Triangles are the real index count. opt rows are dropped from the end past 500.
+static func plan(km: float, hour: float, rain: float, state: String, t: float, seed: int, amount := 1.0) -> Array:
 	if not ON or km < 0.0:
 		return []
+	_ensure()
 	var sea := band(km, SEA)
 	var beach := band(km, BEACH) and not sea
 	var town := band(km, TOWN) and not sea
 	var day := hour >= 6.0 and hour < 19.5
+	var storm := state == "storm" or state == "heavy-rain"
+	var rich := amount >= 0.5
 	var rows: Array = []
-	var gulls := 2 if amount < 0.5 else 4
+	var approach := fposmod(t, 160.0) >= 40.0 and fposmod(t, 160.0) < 68.0
 	if (sea or beach) and day:
-		var g := [[36.0, 6.2, 7.4], [58.0, 14.0, 9.2], [80.0, -11.0, 8.4], [104.0, 18.0, 8.0]]
-		for i in gulls:
-			rows.append(_row("gull_%d" % i, "gull", g[i][0], g[i][1], g[i][2] + sin(t * 5.0 + float(i)) * 0.25, g[i][2] + 0.2, 12, sin(t * 6.0 + float(i)) * 0.45, 0.0, false))
+		var need := 2 if sea else 1
+		var spot := [
+			[38.0 + _h(km, 1.1, seed) * 12.0, 4.6 + _h(km, 1.2, seed) * 3.4, 7.5],
+			[64.0 + _h(km, 1.3, seed) * 16.0, -5.5 - _h(km, 1.4, seed) * 4.0, 8.0],
+			[96.0 + _h(km, 1.5, seed) * 14.0, 7.0 + _h(km, 1.6, seed) * 4.0, 8.6]]
+		for i in need:
+			var s: Array = spot[i]
+			_add(rows, "gull_%d" % i, "gull", float(s[0]), float(s[1]), float(s[2]) + sin(t * 1.3 + float(i)) * 0.18, float(s[2]) + 0.4, sin(t * 0.6 + float(i)) * 0.1, 0.45 - float(i) * 0.55, false, false, _h(km, 1.7 + float(i), seed))
 	if sea and day:
-		rows.append(_row("pelican_0", "pelican", 40.0, 8.2, 6.2, 6.7, 36, 0.08, -0.2, true))
-		rows.append(_row("pelican_1", "pelican", 62.0, 11.5, 7.0, 7.5, 36, -0.04, 0.15, true))
-		var boats := 1 if amount < 0.5 else 2
-		## Close to the rail: a hull at the water stays hidden, the spray above ~3.3 m does not.
-		rows.append(_row("speedboat_0", "speedboat", 50.0, 7.4, 0.0, 5.1, 72, 0.0, 0.15, true))
-		if boats > 1:
-			rows.append(_row("speedboat_1", "speedboat", 82.0, 8.8, 0.0, 4.8, 72, 0.0, -0.1, true))
-		rows.append(_row("skiff", "skiff", 112.0, 8.2, 0.0, 4.6, 24, 0.0, 0.05, true))
+		var py := 5.5 + _h(km, 2.1, seed) * 0.7
+		_add(rows, "pelican_0", "pelican", 48.0 + _h(km, 2.2, seed) * 16.0, 6.6 + _h(km, 2.3, seed) * 2.6, py, py + 0.7, 0.06, 0.35, true, false, _h(km, 2.4, seed))
+		_add(rows, "speedboat_0", "speedboat", 56.0 + _h(km, 2.5, seed) * 12.0 + sin(t * 0.31) * 5.0, 6.35 + _h(km, 2.6, seed) * 0.7, 0.12, 4.2, 0.05, (_h(km, 2.7, seed) - 0.5) * 0.45, true, false, 0.2)
 		var up := 0
 		for i in LEAP.size():
-			var s := sin(t * 1.4 + float(LEAP[i]))
-			var y := 0.7 + s * s * 5.3
-			var top := y + 0.28
-			if not clears(10.4, top):
+			var u := fposmod(t * 0.22 + float(LEAP[i]), 1.0)
+			if u < 0.16 or u > 0.58:
 				continue
-			rows.append(_row("dolphin_%d" % i, "dolphin", 34.0 + float(i) * 14.0, 10.4, y, top, 24, cos(t * 1.4 + float(LEAP[i])) * 0.65, 0.2, true))
+			var p := (u - 0.16) / 0.42
+			var y := 0.2 + 4.0 * 4.65 * p * (1.0 - p)
+			var ahead := 30.0 + float(i) * 15.0 + (p - 0.5) * 7.0
+			var side := 9.6 + float(i) * 0.55
+			var pitch := atan2((1.0 - 2.0 * p) * 4.65 * 1.2, 7.0)
+			_add(rows, "dolphin_%d" % i, "dolphin", ahead, side, y, y + 0.42, pitch, 0.28, true, false, float(i) * 0.3)
 			up += 1
-			if up == 2: ## two arcs are enough; a third would only add triangles
+			if up == 2:
 				break
-	if sea and (state == "storm" or state == "heavy-rain") and fposmod(t, 7.5) < 0.22:
-		rows.append(_row("bolt", "bolt", 1600.0, 340.0, 170.0, 230.0, 12, 0.0, 0.0, false))
-	var u := fposmod(t, 160.0)
-	if u >= 40.0 and u < 68.0: ## one approach every few minutes, low enough to stay in the slot
-		var k := (u - 40.0) / 28.0
-		rows.append(_row("plane", "plane", 1050.0, lerpf(-260.0, 260.0, k), 88.0, 100.0, 36, 0.0, 0.15, false))
+	if sea and storm and fposmod(t, 7.5) < 0.22:
+		_add(rows, "bolt", "bolt", 1600.0, 340.0, 170.0, 230.0, 0.0, 0.0, false, false, 0.0)
+	if approach:
+		var k := (fposmod(t, 160.0) - 40.0) / 28.0
+		## Nose toward the camera so the landing lights face the chase, not the tail.
+		_add(rows, "plane", "plane", lerpf(1500.0, 780.0, k), lerpf(-220.0, 220.0, k), lerpf(104.0, 76.0, k), lerpf(120.0, 90.0, k), 0.08, PI, false, false, 0.1)
 	if (town or beach) and hour >= 8.0 and hour < 21.0 and rain < 0.45:
-		rows.append(_row("scooter", "scooter", 44.0, -5.8, 0.85, 1.55, 48, 0.0, 0.0, false))
+		_add(rows, "scooter", "scooter", 36.0 + _h(km, 3.1, seed) * 10.0, -5.4 - _h(km, 3.2, seed) * 1.1, 0.0, 1.7, 0.0, 0.04, false, false, 0.2)
 	if (town or beach) and rain < 0.3 and ((hour >= 6.0 and hour < 10.0) or (hour >= 16.0 and hour < 19.5)):
-		rows.append(_row("jog_0", "jogger", 24.0, -4.9, 0.9, 1.7, 24, 0.0, 0.0, false))
-		rows.append(_row("jog_1", "jogger", 33.0, -6.0, 0.9, 1.7, 24, 0.0, 0.2, false))
-	var stop := fposmod(t, 220.0)
-	if (town or beach) and stop >= 10.0 and stop < 32.0:
-		rows.append(_row("police", "police", 36.0, -6.4, 0.75, 1.7, 48, 0.0, 0.0, false))
+		_add(rows, "jog_0", "jogger", 26.0 + _h(km, 3.3, seed) * 8.0, -4.8 - _h(km, 3.4, seed) * 0.8, 0.0, 1.75, 0.08, 0.0, false, false, 0.4)
+	if (town or beach) and fposmod(t, 220.0) >= 10.0 and fposmod(t, 220.0) < 32.0:
+		_add(rows, "police", "police", 34.0 + _h(km, 3.7, seed) * 6.0, -6.2 - _h(km, 3.8, seed) * 0.6, 0.0, 1.6, 0.0, 0.02, false, false, 0.0)
 	if beach and hour >= 11.0 and hour < 23.0 and rain < 0.5:
-		rows.append(_row("show", "performer", 30.0, 7.4, 0.9, 1.8, 24, 0.0, 0.4, false))
+		_add(rows, "show", "performer", 30.0 + _h(km, 4.1, seed) * 8.0, 7.2 + _h(km, 4.2, seed) * 1.2, 0.0, 1.8, 0.0, 0.6, false, false, 0.3)
 	if beach and day and rain < 0.4:
-		rows.append(_row("flamingo_0", "flamingo", 48.0, 8.2, 1.05, 1.7, 24, 0.0, 0.3, false))
-		rows.append(_row("flamingo_1", "flamingo", 56.0, 10.0, 1.1, 1.75, 24, 0.0, -0.2, false))
+		_add(rows, "flamingo_0", "flamingo", 50.0 + _h(km, 4.3, seed) * 12.0, 8.0 + _h(km, 4.4, seed) * 2.0, 0.0, 1.5, 0.0, 0.4, false, false, 0.2)
 	if beach and hour >= 8.0 and hour < 18.5 and rain < 0.2:
-		var n := 2 if amount < 0.5 else 3
-		for i in n:
-			rows.append(_row("shade_%d" % i, "umbrella", 42.0 + float(i) * 12.0, 9.5 + float(i) * 2.0, 1.15, 2.15, 24, 0.0, 0.3, false))
-	var out: Array = []
-	for r in rows:
-		if blocks(r.side, r.ahead, r.y) or not in_view(r.ahead, r.side, r.top if r.sea else r.y):
-			continue
-		if r.sea and not clears(r.side, r.top):
-			continue
-		out.append(r)
-	return out
+		_add(rows, "shade_0", "umbrella", 42.0 + _h(km, 4.7, seed) * 8.0, 8.6 + _h(km, 4.8, seed) * 1.5, 0.0, 1.3, 0.0, 0.2, false, false, 0.1)
+	if rich:
+		_far(rows, km, hour, rain, state, seed, sea, day)
+		if sea and day and not storm and not approach:
+			_add(rows, "frigate", "frigate", 200.0 + _h(km, 6.1, seed) * 36.0, -8.0 + _h(km, 6.2, seed) * 16.0, 28.0 + _h(km, 6.3, seed) * 4.0, 32.0, 0.02, 0.2, false, true, _h(km, 6.4, seed))
+		if beach and day and not storm and not approach:
+			_add(rows, "banner", "banner", 210.0 + _h(km, 6.5, seed) * 28.0, -12.0 + _h(km, 6.6, seed) * 24.0, 30.0 + _h(km, 6.7, seed) * 4.0, 34.0, 0.04, 0.9, false, true, 0.4)
+		elif (town or beach) and day and not storm and not approach:
+			_add(rows, "heli", "heli", 160.0 + _h(km, 6.8, seed) * 30.0, 8.0 + _h(km, 6.9, seed) * 8.0, 24.0 + _h(km, 7.0, seed) * 3.0, 28.0, -0.06, 0.7, false, true, 0.2)
+		if beach and day and not storm and rain < 0.25:
+			_add(rows, "kite", "kite", 40.0 + _h(km, 7.1, seed) * 8.0, 6.4 + _h(km, 7.2, seed) * 2.4, 6.6 + _h(km, 7.3, seed) * 0.8, 8.2, 0.0, 0.3, false, true, _h(km, 7.4, seed))
+		if (sea or beach) and day:
+			var spot2 := [
+				[38.0 + _h(km, 1.1, seed) * 12.0, 4.6 + _h(km, 1.2, seed) * 3.4, 7.5],
+				[64.0 + _h(km, 1.3, seed) * 16.0, -5.5 - _h(km, 1.4, seed) * 4.0, 8.0],
+				[96.0 + _h(km, 1.5, seed) * 14.0, 7.0 + _h(km, 1.6, seed) * 4.0, 8.6]]
+			for i in range(2 if sea else 1, 3):
+				var s2: Array = spot2[i]
+				_add(rows, "gull_%d" % i, "gull", float(s2[0]), float(s2[1]), float(s2[2]) + sin(t * 1.3 + float(i)) * 0.18, float(s2[2]) + 0.4, sin(t * 0.6 + float(i)) * 0.1, 0.45 - float(i) * 0.55, false, true, _h(km, 1.7 + float(i), seed))
+		if (town or beach) and rain < 0.3 and ((hour >= 6.0 and hour < 10.0) or (hour >= 16.0 and hour < 19.5)):
+			_add(rows, "jog_1", "jogger", 34.0 + _h(km, 3.5, seed) * 6.0, -6.0 - _h(km, 3.6, seed) * 0.5, 0.0, 1.75, -0.06, 0.15, false, true, 1.1)
+		if beach and day and rain < 0.4:
+			_add(rows, "flamingo_1", "flamingo", 66.0 + _h(km, 4.5, seed) * 8.0, 10.0 + _h(km, 4.6, seed) * 1.2, 0.0, 1.5, 0.0, -0.3, false, true, 0.8)
+		if beach and hour >= 8.0 and hour < 18.5 and rain < 0.2:
+			_add(rows, "shade_1", "umbrella", 58.0 + _h(km, 4.9, seed) * 8.0, 11.0 + _h(km, 5.0, seed) * 1.0, 0.0, 1.3, 0.0, 0.5, false, true, 0.6)
+		if (town or beach) and hour >= 7.0 and hour < 20.0 and rain < 0.4:
+			_add(rows, "bike", "bike", 44.0 + _h(km, 7.5, seed) * 8.0, -5.2 - _h(km, 7.6, seed) * 0.8, 0.0, 1.6, 0.0, 0.05, false, true, 0.5)
+		if (town or beach) and hour >= 7.0 and hour < 20.0 and not storm:
+			for i in 2:
+				var cyc := fposmod(t + _h(km, 7.7 + float(i), seed) * 3.0, 7.0)
+				var fly := cyc > 4.6
+				var py := 0.32
+				var flap := 4.6
+				if fly:
+					py = 0.32 + sin((cyc - 4.6) / 2.4 * PI) * 3.5
+					flap = -1.0
+				_add(rows, "pigeon_%d" % i, "pigeon", 30.0 + float(i) * 13.0 + _h(km, 8.0 + float(i), seed) * 4.0, -5.3 - float(i) * 0.7, py, py + 0.4, 0.1 if fly else 0.0, 0.2, false, true, _h(km, 8.2, seed) + float(i), flap)
+		if not storm and (sea or town or beach):
+			_add(rows, "leaf_0", "leaf", 58.0 + _h(km, 9.1, seed) * 10.0, 0.7 + _h(km, 9.2, seed) * 0.6, 1.05, 1.4, 0.0, 0.4, false, true, _h(km, 9.3, seed))
+			_add(rows, "leaf_1", "leaf", 76.0 + _h(km, 9.4, seed) * 8.0, -3.6 - _h(km, 9.5, seed) * 0.4, 0.7, 1.2, 0.2, 1.1, false, true, _h(km, 9.6, seed))
+			_add(rows, "paper_0", "paper", 49.0 + _h(km, 9.7, seed) * 6.0, -2.8, 0.85, 1.1, 0.4, 0.6, false, true, 0.3)
+			_add(rows, "paper_1", "paper", 67.0 + _h(km, 9.8, seed) * 6.0, 1.6, 1.15, 1.4, -0.3, 2.0, false, true, 0.8)
+		var night := hour >= 20.0 or hour < 6.0
+		if night and (town or beach) and state != "heavy-rain":
+			_add(rows, "steam", "steam", 50.0 + _h(km, 10.1, seed) * 6.0, -4.4, 0.15, 2.4, 0.0, 0.0, false, true, _h(km, 10.2, seed))
+		if night and (town or beach) and not storm:
+			for i in 3:
+				_add(rows, "moth_%d" % i, "moth", 33.0 + float(i) * 0.4, -6.1 + float(i) * 0.15, 5.35 + float(i) * 0.08, 5.6, 0.0, 0.0, false, true, float(i) * 2.1)
+	return _trim(rows)
 
-static func _row(id: String, kind: String, ahead: float, side: float, y: float, top: float, tris: int, pitch: float, yaw: float, sea: bool) -> Dictionary:
-	return {"id": id, "kind": kind, "ahead": ahead, "side": side, "y": y, "top": top, "tris": tris, "pitch": pitch, "yaw": yaw, "sea": sea}
+static func _far(rows: Array, km: float, hour: float, rain: float, state: String, seed: int, sea: bool, day: bool) -> void:
+	if not sea or not day or state == "storm" or state == "heavy-rain":
+		return
+	var kind := "yacht"
+	var ahead := 102.0 + _h(km, 5.2, seed) * 18.0
+	var side := 10.8 + _h(km, 5.3, seed) * 1.6
+	var top := 5.7
+	var yaw := 0.55
+	if km >= 3600.0 and km <= 7000.0:
+		kind = "cruise"
+		ahead = 510.0 + _h(km, 5.4, seed) * 110.0
+		side = 154.0 + _h(km, 5.5, seed) * 18.0
+		top = 56.0
+		yaw = 1.28
+	elif rain >= 0.35:
+		kind = "taxi"
+		ahead = 68.0 + _h(km, 5.6, seed) * 14.0
+		side = 6.45 + _h(km, 5.7, seed) * 0.7
+		top = 4.25
+		yaw = 0.4
+	else:
+		var pick := _h(km, 5.8, seed)
+		if pick < 0.28:
+			kind = "sail"
+			ahead = 86.0 + _h(km, 5.9, seed) * 18.0
+			side = 13.4 + _h(km, 6.0, seed) * 1.8
+			top = 11.4
+			yaw = 1.18
+		elif pick < 0.52:
+			pass
+		elif pick < 0.76:
+			kind = "taxi"
+			ahead = 68.0 + _h(km, 5.6, seed) * 14.0
+			side = 6.45 + _h(km, 5.7, seed) * 0.7
+			top = 4.25
+			yaw = 0.4
+		elif hour >= 10.0 and hour < 18.0 and rain < 0.2:
+			kind = "ski"
+			ahead = 40.0 + _h(km, 5.1, seed) * 8.0
+			side = 6.25 + _h(km, 5.15, seed) * 0.4
+			top = 3.85
+			yaw = 0.22
+	_add(rows, kind, kind, ahead, side, 0.08, top, 0.04, yaw, true, true, 0.15)
+
+static func _add(rows: Array, id: String, kind: String, ahead: float, side: float, y: float, top: float, pitch: float, yaw: float, sea: bool, opt: bool, phase: float, flap := -1.0) -> void:
+	ahead = maxf(ahead, 18.0)
+	side = clampf(side, -ahead * 0.36, ahead * 0.36)
+	if not sea:
+		y = _fit_y(ahead, side, y)
+	if blocks(side, ahead, y):
+		return
+	if not in_view(ahead, side, top if sea else y):
+		return
+	if sea and not clears(side, top):
+		return
+	rows.append({"id": id, "kind": kind, "ahead": ahead, "side": side, "y": y, "top": top, "tris": int(_tris[kind]), "pitch": pitch, "yaw": yaw, "sea": sea, "opt": opt, "phase": phase, "flap": flap})
+
+static func _trim(rows: Array) -> Array:
+	# Required rows stay. Optional ones sit at the end, so a ship is not dropped to keep a third gull.
+	var need: Array = []
+	var extra: Array = []
+	for r in rows:
+		if bool(r.get("opt", false)):
+			extra.append(r)
+		else:
+			need.append(r)
+	var out: Array = need + extra
+	while cost(out) > 500 and out.size() > 0 and bool(out[out.size() - 1].get("opt", false)):
+		out.remove_at(out.size() - 1)
+	return out
 
 func clear() -> void:
 	for c in get_children():
 		c.free()
+	_cast = null
+	_air = null
+	_soft = null
 
 func step(delta: float, c: Dictionary, ev, amount: float) -> void:
 	if not ON:
@@ -121,12 +264,15 @@ func step(delta: float, c: Dictionary, ev, amount: float) -> void:
 	var km := float(c.get("km", -1.0))
 	if ev != null and ev.get("at_m") != null and float(ev.get("at_m")) >= 0.0:
 		km = float(ev.get("at_m"))
-	var rows: Array = plan(km, float(c.get("hour", 12.0)), float(c.get("rain", 0.0)), String(c.get("state", "clear")), _t, int(c.get("seed", 1)), amount)
+	var hour := float(c.get("hour", 12.0))
+	var rows: Array = plan(km, hour, float(c.get("rain", 0.0)), String(c.get("state", "clear")), _t, int(c.get("seed", 1)), amount)
 	var want := {}
 	for r in rows:
 		want[r.id] = r
 	var kill: Array = []
 	for ch in get_children():
+		if String(ch.name).begins_with("_"):
+			continue
 		if not want.has(ch.name):
 			kill.append(ch)
 	for ch in kill:
@@ -137,81 +283,62 @@ func step(delta: float, c: Dictionary, ev, amount: float) -> void:
 		fwd = Vector3(0, 0, -1)
 	fwd = fwd.normalized()
 	var right := fwd.cross(Vector3.UP).normalized()
+	var items: Array = []
 	for r in rows:
-		var n := get_node_or_null(NodePath(r.id)) as Node3D
+		var n := get_node_or_null(NodePath(String(r.id))) as Node3D
 		if n == null:
-			n = _make(r.kind)
+			n = Node3D.new()
 			n.name = r.id
 			add_child(n)
-		n.position = fwd * r.ahead + right * r.side + Vector3(0, r.y, 0)
-		n.rotation = Vector3(r.pitch, r.yaw, 0)
+		var origin := fwd * float(r.ahead) + right * float(r.side) + Vector3(0, float(r.y), 0)
+		n.position = origin
+		n.rotation = Vector3(float(r.pitch), float(r.yaw), 0)
+		items.append({"row": r, "xf": Transform3D(Basis.from_euler(Vector3(float(r.pitch), float(r.yaw), 0.0)), origin)})
+	var night := 1.0 if hour >= 20.0 or hour < 6.0 else 0.0
+	_materials(night)
+	var built: Array = LifeMesh.compose(items, _proto)
+	_batch("_cast", built[0], true)
+	_batch("_air", built[1], false)
+	_batch("_soft", built[2], false)
 
-func _make(kind: String) -> Node3D:
-	var n := Node3D.new()
-	match kind:
-		"gull":
-			_box(n, Vector3(2.4, 0.08, 0.55), Vector3.ZERO, Color(0.93, 0.92, 0.88), 0.7, false, false)
-		"pelican":
-			_box(n, Vector3(0.7, 0.32, 1.3), Vector3(0, 0.15, 0), Color(0.55, 0.53, 0.48), 0.8, false, false)
-			_box(n, Vector3(2.6, 0.08, 0.55), Vector3(0, 0.28, 0.05), Color(0.62, 0.60, 0.55), 0.75, false, false)
-			_box(n, Vector3(0.14, 0.1, 0.7), Vector3(0, 0.12, -0.85), Color(0.78, 0.58, 0.32), 0.7, false, false)
-		"dolphin":
-			_box(n, Vector3(0.62, 0.48, 2.6), Vector3.ZERO, Color(0.78, 0.84, 0.88), 0.35, false, false)
-			_box(n, Vector3(0.22, 0.16, 0.7), Vector3(0, 0.02, -1.5), Color(0.88, 0.90, 0.92), 0.3, false, false)
-		"speedboat":
-			_box(n, Vector3(1.8, 0.5, 6.8), Vector3(0, 0.5, 0), Color(0.84, 0.82, 0.76), 0.4, false, false)
-			_box(n, Vector3(1.7, 0.12, 5.4), Vector3(0, 0.78, 0.2), Color(0.14, 0.26, 0.30), 0.5, false, false)
-			_box(n, Vector3(1.15, 0.7, 1.5), Vector3(0, 1.25, 0.6), Color(0.09, 0.10, 0.11), 0.28, false, false)
-			_box(n, Vector3(1.3, 0.45, 0.1), Vector3(0, 1.75, 1.2), Color(0.72, 0.80, 0.84), 0.12, false, false)
-			_box(n, Vector3(2.2, 0.9, 5.2), Vector3(0.1, 3.85, -1.6), Color(0.95, 0.96, 0.97), 0.92, false, false) ## long spray just over the rail
-			_box(n, Vector3(1.2, 0.55, 1.6), Vector3(0.0, 4.55, -3.6), Color(0.98, 0.98, 0.99), 1.0, false, false)
-		"skiff":
-			_box(n, Vector3(1.5, 0.45, 4.4), Vector3(0, 0.5, 0), Color(0.42, 0.36, 0.28), 0.72, false, false)
-			_box(n, Vector3(0.9, 2.8, 1.1), Vector3(0, 3.2, 0.1), Color(0.22, 0.24, 0.26), 0.6, false, false)
-		"bolt":
-			_box(n, Vector3(16.0, 120.0, 10.0), Vector3.ZERO, Color(0.92, 0.95, 1.0), 1.0, true, false)
-		"plane":
-			_box(n, Vector3(4.5, 4.5, 42.0), Vector3.ZERO, Color(0.78, 0.79, 0.80), 0.55, false, false)
-			_box(n, Vector3(52.0, 0.7, 8.0), Vector3(0, 0.4, 2.0), Color(0.70, 0.72, 0.74), 0.5, false, false)
-			_box(n, Vector3(14.0, 0.5, 5.0), Vector3(0, 1.2, 18.0), Color(0.66, 0.68, 0.70), 0.5, false, false)
-		"scooter":
-			_box(n, Vector3(0.45, 0.35, 1.5), Vector3(0, 0.4, 0), Color(0.20, 0.38, 0.40), 0.62, false, true)
-			_box(n, Vector3(0.12, 0.7, 0.12), Vector3(0, 0.85, -0.35), Color(0.15, 0.15, 0.16), 0.5, false, true)
-			_box(n, Vector3(0.4, 0.7, 0.35), Vector3(0, 1.15, -0.05), Color(0.45, 0.28, 0.22), 0.8, false, true)
-			_box(n, Vector3(0.35, 0.35, 0.12), Vector3(0, 0.22, 0.55), Color(0.12, 0.12, 0.12), 0.7, false, true)
-		"jogger":
-			_box(n, Vector3(0.4, 0.7, 0.28), Vector3(0, 1.05, 0), Color(0.55, 0.32, 0.28), 0.82, false, true)
-			_box(n, Vector3(0.28, 0.7, 0.22), Vector3(0, 0.4, 0), Color(0.22, 0.24, 0.32), 0.85, false, true)
-		"police":
-			_box(n, Vector3(1.7, 0.7, 4.2), Vector3(0, 0.7, 0), Color(0.82, 0.82, 0.80), 0.55, false, true)
-			_box(n, Vector3(1.5, 0.45, 1.6), Vector3(0, 1.2, 0.2), Color(0.08, 0.10, 0.12), 0.3, false, true)
-			_box(n, Vector3(0.18, 0.12, 0.28), Vector3(-0.35, 1.55, 0.2), Color(0.75, 0.12, 0.10), 0.6, true, true) ## steady lamps, not a strobe
-			_box(n, Vector3(0.18, 0.12, 0.28), Vector3(0.35, 1.55, 0.2), Color(0.15, 0.25, 0.85), 0.6, true, true)
-		"performer":
-			_box(n, Vector3(0.45, 1.5, 0.35), Vector3(0, 0.9, 0), Color(0.62, 0.28, 0.32), 0.8, false, true)
-			_box(n, Vector3(0.7, 0.25, 0.35), Vector3(0.5, 0.7, 0.1), Color(0.35, 0.22, 0.14), 0.75, false, true)
-		"flamingo":
-			_box(n, Vector3(0.35, 0.7, 0.9), Vector3(0, 0.7, 0), Color(0.78, 0.45, 0.48), 0.78, false, true)
-			_box(n, Vector3(0.1, 0.7, 0.1), Vector3(0, 1.15, -0.35), Color(0.82, 0.55, 0.58), 0.75, false, true)
-		"umbrella":
-			_box(n, Vector3(1.8, 0.12, 1.8), Vector3(0, 0.95, 0), Color(0.55, 0.22, 0.28), 0.9, false, true)
-			_box(n, Vector3(0.08, 1.3, 0.08), Vector3(0, 0.35, 0), Color(0.72, 0.70, 0.66), 0.6, false, true)
-	return n
+func _materials(night: float) -> void:
+	if _body == null:
+		_body = ShaderMaterial.new()
+		_body.shader = load("res://cast/life_body.gdshader")
+		_softm = ShaderMaterial.new()
+		_softm.shader = load("res://cast/life_soft.gdshader")
+	_body.set_shader_parameter("pose", -1.0)
+	_body.set_shader_parameter("night", night)
+	_softm.set_shader_parameter("pose", -1.0)
+	_softm.set_shader_parameter("night", night)
 
-func _box(n: Node3D, size: Vector3, at: Vector3, color: Color, rough: float, unshaded: bool, shadow: bool) -> void:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	if unshaded:
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	mat.roughness = rough
-	mat.metallic = 0.0
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.position = at
-	n.add_child(m)
+func _batch(slot: String, mesh, shadow: bool) -> void:
+	var mi := get_node_or_null(slot) as MeshInstance3D
+	if mesh == null:
+		if mi != null:
+			mi.mesh = null
+			mi.visible = false
+		return
+	if mi == null:
+		mi = MeshInstance3D.new()
+		mi.name = slot
+		add_child(mi)
+		if slot == "_cast":
+			_cast = mi
+		elif slot == "_air":
+			_air = mi
+		else:
+			_soft = mi
+	mi.visible = true
+	mi.mesh = mesh
+	mi.material_override = _softm if slot == "_soft" else _body
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.extra_cull_margin = 8.0
 
 var _t := 0.0
+var _body: ShaderMaterial
+var _softm: ShaderMaterial
+var _cast: MeshInstance3D
+var _air: MeshInstance3D
+var _soft: MeshInstance3D
