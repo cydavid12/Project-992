@@ -55,10 +55,46 @@ float line_mask(int st, float d, float s, float fw, float fs, float side) {
 #define ROAD_VERTEX wpos = WORLD_POS; code = floor(COLOR * 255. + .5);
 
 struct Road { vec3 alb; float rough, spec, ao, h, low, porous, cleared; vec2 n; };
+// Height the ray tests. Same blend as the colour scan, then the crack and joint grooves (heal fills the scan, so the cut lives in wear_tex).
+float road_h(vec2 p, float s, float x, float w, float pick, float slow, float mid, int sc, float w2) {
+	float h; bool conc = sc == 1 || sc == 3;
+	if (conc) h = scan_h(road_ah, 7., (sc == 1 ? vec2(s, x) : p.yx) / layer_size.w, pick);
+	else {
+		h = scan_h(road_ah, float(layer_a), p / layer_size.x, pick);
+		if (layer_b != layer_a) { float hb = scan_h(road_ah, float(layer_b), p / layer_size.y, 1. - pick), bt = .5 + (mid - .5) * mottle;
+			bt = clamp((bt - .5) * 2.2 + .5 + (hb - h) * .8 * (1. - abs(2. * bt - 1.)), 0., 1.); h = mix(h, hb, bt); }
+		if (age > .3 && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8;
+			if (ow > .02) { float ho = scan_h(road_ah, float(layer_old), p / layer_size.z, pick); ow = clamp((ow - .5) * 2.2 + .5 + (ho - h) * .8 * (1. - abs(2. * ow - 1.)), 0., 1.); h = mix(h, ho, ow); } }
+	}
+	float wr = textureLod(wear_tex, vec2(s + h21(vec2(floor(w * 7.), 1.)) * 9., x + floor(code.x) * 3.1) / 16., 0.).r;
+	h = min(h, mix(1., .12, max(wr, w2 * .8) * smoothstep(1. - cracks * 1.1, 1.05 - cracks * .7, mix(slow, mid, .4))));
+	if (slab > 0. && sc == 3) { float js = abs(mod(s + slab * .5, slab) - slab * .5), ed = min(x, w - x), jj = max(1. - smoothstep(.005, .012, js), 1. - smoothstep(.005, .012, ed)); h = min(h, mix(1., .22, jj)); }
+	if (sc == 1) { float js = abs(mod(s + 1.5, 3.05) - 1.525); h = min(h, mix(1., .25, 1. - smoothstep(.004, .01, js))); }
+	return clamp(h, 0., 1.);
+}
 // pm: extra paint mask from an overlay, pc: its colour, bare: overlay suppresses the longitudinal lines
-Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, float viewd, vec4 wear_px) {
-	vec2 p = wpos.xz; float s = uv.x, x = uv.y, w = uv2.x, e = uv2.y; int sc = int(code.w);
-	float slow = vnoise(p * .11), mid = vnoise(p * .55 + 31.), pick = vnoise(p * .23 + 5.);
+Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, float viewd, vec4 wear_px, vec3 eye) {
+	vec2 p0 = wpos.xz; float s0 = uv.x, x0 = uv.y, w = uv2.x, e = uv2.y; int sc = int(code.w);
+	// Jacobian of the mesh, before the ray offset. fwidth of a shifted uv follows the stones and the paint edges swim.
+	vec2 px = dFdx(p0), py = dFdy(p0), su = dFdx(vec2(s0, x0)), sv = dFdy(vec2(s0, x0)); float det = px.x * py.y - px.y * py.x;
+	float fx = max(abs(su.y) + abs(sv.y), .002), fs = max(abs(su.x) + abs(sv.x), .002);
+	float slow = vnoise(p0 * .11), mid = vnoise(p0 * .55 + 31.), pick = vnoise(p0 * .23 + 5.); // blend pick stays on the unshifted point
+	float fade = depth_fade(viewd, p0); vec2 p = p0; float s = s0, x = x0, deep = 0.;
+	if (fade > .03) { // four steps, stop at the hit. The count does not change with distance; amp carries the fade, so nothing pops.
+		vec2 dir = depth_dir(eye); float amp = .008 * relief * fade; // eye is fragment-to-camera in world; INV_VIEW_MATRIX is not visible inside a function
+		if (dot(dir, dir) > 1e-8) {
+			float w2 = textureLod(wear_tex, p0.yx / 21.7 + .31, 0.).r, h0 = road_h(p0, s0, x0, w, pick, slow, mid, sc, w2), t = 0., pt = 0., ph = h0;
+			if (h0 < .985) {
+				for (int i = 1; i <= 4; i++) {
+					float ti = float(i) * .25; vec2 dp = dir * (amp * ti), u = depth_uv(dp, px, py, su, sv, det, vec2(s0, x0)); float hs = road_h(p0 + dp, u.x, u.y, w, pick, slow, mid, sc, w2);
+					if (ti >= 1. - hs) { t = depth_sec(pt, ph, ti, hs); break; }
+					pt = ti; ph = hs; t = ti;
+				}
+				deep = max(0., t - (1. - h0)); // how much further than a flat patch: contact dark, not a tint of the whole road
+			}
+			vec2 dp = dir * (amp * t), u = depth_uv(dp, px, py, su, sv, det, vec2(s0, x0)); p = p0 + dp; s = u.x; x = u.y;
+		}
+	}
 	float far = smoothstep(25., 90., viewd);
 	Scan S; Road R; R.porous = 1.; R.spec = .5; R.cleared = 0.;
 	if (viewd > 80.) { S = Scan(vec3(1.), .5, vec2(0.), .85, 1.); } else {
@@ -76,7 +112,6 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	vec3 c = base * mix(vec3(1.), S.c, .85) * mix(1., M, .6 * mottle) * (1. - .22 * mottle + .44 * mottle * slow);
 	vec4 W = texture(wear_tex, vec2(s + h21(vec2(floor(w * 7.), 1.)) * 9., x + floor(code.x) * 3.1) / 16.);
 	vec4 W2 = texture(wear_tex, p.yx / 21.7 + .31);
-	float fx = max(fwidth(x), .002), fs = max(fwidth(s), .002);
 	R.rough = mix(.80, S.r, .6); R.n = S.n * mix(1., .35, far); R.ao = mix(1., S.ao, .6); R.h = S.h;
 	bool drive = sc == 0 || sc == 2 || sc == 3;
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
@@ -95,7 +130,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	c *= max(.35, 1. - oil * oil_line * .55); R.rough -= oil * oil_line * .12;
 #ifdef WEAR_MAP
 	if (wear_px.a > .05) {   // repairs: fresh ones are dark and close-grained, old ones have bleached; a thin tar seal along the cut
-		vec2 px = dFdx(p), py = dFdy(p); float dt = px.x * py.y - px.y * py.x; vec2 ga = vec2(dFdx(wear_px.a), dFdy(wear_px.a)); ga = vec2(ga.x * py.y - ga.y * px.y, ga.y * px.x - ga.x * py.x) / (abs(dt) < 1e-9 ? 1e-9 : dt);
+		vec2 ga = depth_grad(vec2(dFdx(wear_px.a), dFdy(wear_px.a)), px, py, det); // mesh jacobian, not the ray-shifted p
 		float d = (wear_px.a - .12) / max(length(ga), .06) + (vnoise(p * 14.) - .5) * .02, fd = max(length(px), length(py)) * .5 + .004, k = smoothstep(-fd, fd, d), rim = (1. - smoothstep(.022, .022 + fd * 1.5, abs(d))) * min(1., .03 / fd) * smoothstep(.2, .45, vnoise(p * .7 + 60.));
 		c = mix(c, albedo * mix(.42, .80, wear_px.a) * mix(vec3(1.), S.c, .85) * (.9 + .2 * mid), k * .92); R.rough = mix(R.rough, .8, k); c = mix(c, vec3(.03), .8 * rim); R.rough = mix(R.rough, .55, rim); }
 #endif
@@ -111,6 +146,9 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	// cracks, sealed cracks, stains, spots
 	float cr = max(W.r, W2.r * .8) * smoothstep(1. - cracks * 1.1, 1.05 - cracks * .7, mix(slow, mid, .4)) * (1. - far * .6);
 	c *= 1. - .60 * cr * min(1., .5 + .012 / fx); R.ao *= 1. - .6 * cr;
+	vec2 gw = depth_grad(vec2(dFdx(cr), dFdy(cr)), px, py, det); // outside the fade test: derivatives in a per-pixel branch are junk
+	if (fade > .03) { R.n += vec2(gw.x, -gw.y) * .018 * fade; R.ao *= mix(1., .78, clamp(deep, 0., 1.)); } // lip faces the sun and the lamps through the existing BRDF
+	R.h = min(R.h, mix(1., .12, cr)); // the cut is the low part, so the film and the puddles reach it first. Dry albedo does not read h.
 	float ts = W.g * smoothstep(1. - tar, 1.15 - tar, slow + .12) * (conc ? 0. : 1.);
 	c = mix(c, vec3(.028) + .02 * S.c * .18, ts * .93); R.rough = mix(R.rough, .5, ts); R.n *= 1. - .75 * ts;
 	c *= 1. - smoothstep(.55, .95, W2.b) * .15 * spots;

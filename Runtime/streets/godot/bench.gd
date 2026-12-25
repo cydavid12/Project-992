@@ -22,6 +22,22 @@ func _initialize():
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	var g := MeshInstance3D.new(); var gp := PlaneMesh.new(); gp.size = Vector2(900, 900); g.mesh = gp; g.position.y = -.25; var gm := StandardMaterial3D.new(); gm.albedo_color = Color(.22, .27, .14); g.material_override = gm; vp.add_child(g)
 	if a.has("night"): kit.set_night(float(a["night"]))
+	# Emission does not light the road. Lamps from furniture.json, model axes (x, y toward the arm, z up) swung into Godot like the mesh.
+	if a.has("night") and float(a["night"]) > 0.2 and a.has("place"):
+		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/gen/furniture.json"))
+		var items: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a["place"]))["items"]
+		var energy := float(a.get("lamp", "4.5")) * float(a["night"])
+		for asset in items:
+			if not info.has(asset): continue
+			var lamps: Array = info[asset].get("lamps", [])
+			if lamps.is_empty(): continue
+			for it in items[asset]:
+				var b := Basis.from_euler(Vector3(deg_to_rad(float(it[9])), deg_to_rad(float(it[3])), deg_to_rad(float(it[10])))).scaled(Vector3.ONE * float(it[4]))
+				var base := Vector3(float(it[0]), float(it[1]), float(it[2]))
+				for lp in lamps:
+					var om := OmniLight3D.new(); om.position = base + b * Vector3(float(lp[0]), float(lp[2]), -float(lp[1]))
+					om.light_color = Color(1., .78, .52); om.light_energy = energy; om.omni_range = 18.; om.omni_attenuation = 1.4; om.shadow_enabled = false
+					vp.add_child(om)
 	var cam := Camera3D.new(); cam.far = 1500; vp.add_child(cam); cam.current = true; var i := 0; var cams: PackedStringArray = a["cam"].split(";")
 	for c in cams:
 		var p := c.split(","); cam.position = Vector3(float(p[0]), float(p[2]), -float(p[1])); cam.rotation_degrees = Vector3(float(p[4]), -float(p[3]), 0); cam.fov = float(p[5])

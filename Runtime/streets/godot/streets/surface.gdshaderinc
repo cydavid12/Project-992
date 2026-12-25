@@ -3,6 +3,7 @@ uniform sampler2DArray road_ah : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2DArray road_nra : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray macro_ah : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D wear_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float depth_on : hint_range(0, 1) = 1.0; // 0 skips the march before any extra tap. Not a second shader: one uniform branch.
 
 global uniform vec3 p992_origin; global uniform float p992_wetness; global uniform float p992_rain; global uniform float p992_snow; global uniform float p992_night; global uniform float p992_time;
 // The app's globals and the material's own values are both honoured: the larger one counts.
@@ -35,6 +36,36 @@ Scan scan(sampler2DArray ah, sampler2DArray nra, float layer, vec2 uv, float pic
 	f = smoothstep(.1, .9, (f - .5) * 3.4 + .5 + .35 * (b.a - a.a));
 	vec4 c = mix(a, b, f), n = mix(texture(nra, ua), texture(nra, ub), f);
 	return Scan(c.rgb / .18, c.a, n.rg * 2. - 1., n.b, n.a);
+}
+// Height only, same two-copy blend as scan(). Lod so the march does not feed the anisotropic derivatives; the colour sample stays texture().
+float scan_h(sampler2DArray ah, float layer, vec2 uv, float pick) {
+	float k = pick * 8., i = floor(k), f = fract(k), e = 2. * floor((i + 1.) * .5), o = 2. * floor(i * .5) + 1.; if (o < i + .5 && e > i) f = 1. - f;
+	vec3 ua = vec3(uv + h22(vec2(e, 7.)), layer), ub = vec3(uv + h22(vec2(o, 7.)), layer);
+	float ha = textureLod(ah, ua, 0.).a, hb = textureLod(ah, ub, 0.).a;
+	f = smoothstep(.1, .9, (f - .5) * 3.4 + .5 + .35 * (hb - ha));
+	return mix(ha, hb, f);
+}
+// Off past ~15 m, and when one pixel covers more than a few centimetres, so the offset cannot swim or shimmer.
+float depth_fade(float dist, vec2 p) {
+	if (depth_on < .5) return 0.;
+	return smoothstep(15., 8., dist) * (1. - smoothstep(.012, .04, length(fwidth(p))));
+}
+// xz shift per metre of descent. The floor on V.y stops a grazing ray from running away along the road.
+vec2 depth_dir(vec3 V) { return V.y > .05 ? -V.xz / max(V.y, .22) : vec2(0.); }
+float depth_sec(float t0, float h0, float t1, float h1) {
+	float f0 = t0 - (1. - h0), f1 = t1 - (1. - h1), u = abs(f0 - f1) < 1e-4 ? 1. : clamp(f0 / (f0 - f1), 0., 1.);
+	return mix(t0, t1, u);
+}
+// World xz offset back into the mesh uv, with the jacobian taken before the march.
+vec2 depth_uv(vec2 dp, vec2 px, vec2 py, vec2 ux, vec2 uy, float det, vec2 uv) {
+	if (abs(det) < 1e-7) return uv;
+	vec2 s = vec2(py.y * dp.x - py.x * dp.y, px.x * dp.y - px.y * dp.x) / det;
+	return uv + ux * s.x + uy * s.y;
+}
+// Screen derivatives of a mask to a slope in metres. det is the world-xz jacobian.
+vec2 depth_grad(vec2 G, vec2 px, vec2 py, float det) {
+	if (abs(det) < 1e-6) return vec2(0.);
+	return vec2(G.x * py.y - G.y * px.y, px.x * G.y - py.x * G.x) / det;
 }
 Scan blend(Scan a, Scan b, float t) {   // the higher grain shows through first
 	t = clamp((t - .5) * 2.2 + .5 + (b.h - a.h) * .8 * (1. - abs(2. * t - 1.)), 0., 1.);
