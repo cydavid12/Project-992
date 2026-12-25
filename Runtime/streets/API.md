@@ -49,6 +49,6 @@ Wired in by rt/worldgen itself: `wg_tiles.py` calls `wg_props.Props(G, K)` (furn
 2. `wg_ground.py`: centre line and lane borders run through lane-count changes (they stopped 10 m either side).
 3. `pack.gd`: furniture through `res://streets/street_tile.gd`: 64 m cells, three detail levels, lamp heads in group `p992_lamps` for rt/light.
 4. `build.sh`, `pack.gd`: pack with a renderer. `--headless` saves every MultiMesh empty, without an error.
-**Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and a fifth at night. In a scene without physical units set `nits` to about 0.0004.
+**Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and 560 at night. In a scene without physical units set `nits` to about 0.0004.
 `pave_wg.gdshader` is generated from `pave.gdshader`; change both.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.

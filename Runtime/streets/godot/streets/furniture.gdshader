@@ -26,9 +26,9 @@ void fragment() {
 	else if (k == 10) { m = .75; r = .36 + .16 * n2; c *= .85 + .15 * streak; }
 	else if (k == 11) { r = .97; c *= .5 + n2; }
 	else if (k == 6) { int id = int(COLOR.r * 255. + .5); float cell = length(fract(UV * 9.) - .5), st = cu.r; r = .30; s = .3; vec3 on = vec3(0.); vec2 d = UV - .5;
-		if (id < 3) { vec3 L = id == 0 ? vec3(1., .03, .01) : id == 1 ? vec3(1., .33, .0) : vec3(.0, .85, .30); bool lit = abs(st - float(id) * .25) < .1; float led = mix(.75, 1.25, smoothstep(.45, .2, cell)); c = L * .045 + .012; on = L * (lit ? signal_nits * mix(1., .2, nt) * led * (1. - .5 * smoothstep(.40, .5, length(d))) : 0.); }
+		if (id < 3) { vec3 L = id == 0 ? vec3(1., .03, .01) : id == 1 ? vec3(1., .33, .0) : vec3(.0, .85, .30); bool lit = abs(st - float(id) * .25) < .1; float led = mix(.75, 1.25, smoothstep(.45, .2, cell)); c = L * .045 + .012; on = L * (lit ? signal_nits * mix(1., .04, nt) * led * (1. - .5 * smoothstep(.40, .5, length(d))) : 0.); }
 		else if (id == 3 || id == 4) { c = vec3(.012); bool walk = st > .2 && st < .7; } else if (id == 5) { c = vec3(.62, .62, .58) * .6; on = lamp_color * lamp_nits * nt; } else { c = vec3(.03, .05, .045); on = vec3(.45, 1., .77) * screen_nits * (1. - .6 * nt); }
-		if (id == 4) { vec2 p = (UV2.x > 0. ? lp.xy : lp.xy); on = vec3(1., .22, .01) * signal_nits * .35 * mix(1., .2, nt) * (st > .4 && st < .6 ? 0. : 1.) * step(length(vec2(fract((UV.x - .5) * 1.) - .5, 0.)), .28); }
+		if (id == 4) { vec2 p = (UV2.x > 0. ? lp.xy : lp.xy); on = vec3(1., .22, .01) * signal_nits * .35 * mix(1., .04, nt) * (st > .4 && st < .6 ? 0. : 1.) * step(length(vec2(fract((UV.x - .5) * 1.) - .5, 0.)), .28); }
 		em = on; }
 	// settled dirt: foot of everything, rain streaks, dust on top
 	float h = UV2.x; if (k != 6) { float foot = smoothstep(.55, .0, h + .25 * n1) * (.35 + .45 * wr); c = mix(c, c * .45 + vec3(.05, .042, .033) * .45, foot); r = mix(r, .9, foot); m *= 1. - foot; float dust = smoothstep(.7, .95, up) * (.18 + .3 * wr); c = mix(c, vec3(.27, .25, .215), dust); r = mix(r, .9, dust); }
