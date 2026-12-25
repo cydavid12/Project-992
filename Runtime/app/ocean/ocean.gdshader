@@ -7,11 +7,14 @@ uniform sampler2DArray disp : repeat_enable, filter_linear; uniform sampler2DArr
 uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear;
 uniform vec4 bed_rect; uniform bool has_shore = false; uniform bool has_exposure = false; uniform vec2 shore_corner; uniform vec2 wake_corner; uniform vec2 eye; uniform vec2 draw_origin; uniform float now; uniform float level; uniform float wind_ms; uniform float sea_depth = 8.0; uniform float shore_depth = 8.0;
 uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; uniform vec3 sand_c; uniform float silt;
+uniform vec3 deep_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
+uniform int boat_n = 0; uniform vec4 boat_a[8]; uniform vec4 boat_b[8];                                  // x, z, heading x, z; speed, half length, half beam, draught
+global uniform float p992_rain;
 const float SW = 512.0; const float WW = 256.0; const vec4 LEN = vec4(1021.0, 167.0, 39.7, 9.13); const vec4 CUT = vec4(80.0, 8.0, 2.0, .3);
 varying vec2 rest; varying float cell; varying float crest; varying float vsim;
 
 vec2 suv(vec2 w) { return (w - shore_corner) / SW; }
-float in_box(vec2 u, float m) { vec2 e = min(u, 1.0 - u); return has_shore ? smoothstep(0.0, m, min(e.x, e.y)) : 0.0; }
+float in_box(vec2 u, float m) { vec2 e = min(u, 1.0 - u); return has_shore && shore_on ? smoothstep(0.0, m, min(e.x, e.y)) : 0.0; }
 float bed_at(vec2 w) { return textureLod(bed, (w - bed_rect.xy) / bed_rect.zw, 0.0).r - level; }
 float open_at(vec2 w) { return has_exposure && has_shore ? textureLod(bed, (w - bed_rect.xy) / bed_rect.zw, 0.0).g : 1.0; }
 float bed_sim(vec2 w) { return max(bed_at(w), -1.25 * shore_depth); }
@@ -30,25 +33,48 @@ void vertex() {
 	vec3 d = vec3(0.0); vec2 u = suv(w); float sim = 0.0, h = 50.0, zb = -50.0, B = 0.0; vec4 s = vec4(0.0);
 	if (has_shore) { zb = bed_at(w); s = textureLod(shore, u, 0.0); sim = in_box(u, .06) * (1.0 - smoothstep(.72 * shore_depth, shore_depth, -zb)); h = mix(max(-zb, 0.0), s.x, in_box(u, .06)); B = s.w * sim; }
 	float shal = smoothstep(.12, 2.4, h);
-	vec3 l = textureLod(disp, vec3(w / LEN.x, 0.0), 0.0).xyz; d += l * (1.0 - smoothstep(20.0, 60.0, c)) * (1.0 - sim) * smoothstep(.0, 3.0, h) * open_at(w); float ex = mix(.5, 1.0, open_at(w));
-	d += textureLod(disp, vec3(w / LEN.y, 1.0), 0.0).xyz * (1.0 - smoothstep(2.0, 6.0, c)) * shal * ex; d += textureLod(disp, vec3(w / LEN.z, 2.0), 0.0).xyz * (1.0 - smoothstep(.5, 1.5, c)) * shal;
+	vec3 l = textureLod(disp, vec3(w / LEN.x, 0.0), 0.0).xyz; d += l * (1.0 - smoothstep(20.0, 60.0, c)) * (1.0 - sim) * smoothstep(.0, 3.0, h) * open_at(w); float ex = mix(bay.x, 1.0, open_at(w)), ec = mix(bay.y, 1.0, open_at(w));
+	d += textureLod(disp, vec3(w / LEN.y, 1.0), 0.0).xyz * (1.0 - smoothstep(2.0, 6.0, c)) * shal * ex; d += textureLod(disp, vec3(w / LEN.z, 2.0), 0.0).xyz * (1.0 - smoothstep(.5, 1.5, c)) * shal * ec;
 	if (sim > 0.0) d.y += (s.x > .004 ? max(s.x, .04 + .02 * c) + max(zb, -1.25 * shore_depth) : zb + .04 + .02 * c) * sim;
 	vec2 q = (w - wake_corner) / WW; vec2 e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.0 && c < 3.0) d.y += textureLod(wake, q, 0.0).x;
 	if (B > .02 && c < 1.5) { vec4 dr = textureLod(drift, u, 0.0); vec2 p = w - dr.xy; float r = (1.0 - abs(vn(p / 1.5) * 2.0 - 1.0)) * .6 + vn(p / .6) * .4 - .4; d.y += B * min(h, 1.3) * .55 * r; }
 	crest = d.y; vsim = sim; vec2 draw = w - draw_origin; VERTEX = vec3(draw.x, 0.0, draw.y) - (MODEL_MATRIX[3].xyz) * vec3(1.0, 0.0, 1.0) + d; NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
+// Boats beyond the computed window: Kelvin's ship waves by stationary phase. Behind a boat of speed U the angle to its track is y / x = t / (1 + 2 t^2), with the two
+// roots t of the diverging and the transverse system; wave number g / U^2 (1 + t^2). Returns slope x, z, churned water, slope variance too fine for the pixel.
+vec4 ship_waves(vec2 w, float px) {
+	vec4 o = vec4(0.0);
+	for (int i = 0; i < boat_n; i++) {
+		vec4 A = boat_a[i], B = boat_b[i]; vec2 d = w - A.xy, side = vec2(-A.w, A.z); float x = B.y - dot(d, A.zw), y = dot(d, side), U = B.x; if (U < 1.0 || x <= .5 || x > 900.0 || abs(y) > .36 * x + B.z) continue;
+		float run = smoothstep(1.0, 6.0, U), wide = B.z * (.9 + .02 * x); o.z = max(o.z, run * smoothstep(wide * 1.15, wide * .55, abs(y)) * exp(-x / (U * 11.0)) * smoothstep(B.y, 2.0 * B.y, x));
+		float q = clamp(abs(y) / x, 1e-3, .3535), root = sqrt(max(1.0 - 8.0 * q * q, 0.0)), k0 = 9.81 / (U * U), size = .16 * B.w * min(U / 5.0, 1.8) * sqrt(2.0 * B.y / (x + 2.0 * B.y)) * exp(-x / 420.0) * smoothstep(.36, .33, abs(y) / x), slow = clamp(1.6 - U / sqrt(19.62 * B.y), .12, 1.0);
+		for (int m = 0; m < 2; m++) {
+			float t = (1.0 + (m == 0 ? root : -root)) / (4.0 * q), c = sqrt(1.0 + t * t), k = k0 * c * c, a = size * (m == 0 ? 1.0 : slow) * exp(-k * k * .055), seen = smoothstep(2.0, 5.0, 6.2832 / (k * px)), st = min(a * k, .3);
+			o.xy += seen * st * cos(k0 * c * (x - abs(y) * t)) * (-A.zw - side * sign(y) * t) / c; o.w += (1.0 - seen) * .5 * st * st;
+		}
+	}
+	return o;
+}
+// Rings of rain drops: one drop per cell and beat, slope of a short travelling ring
+vec2 rain_rings(vec2 w, float t) {
+	vec2 o = vec2(0.0);
+	for (int l = 0; l < 3; l++) { vec2 p = w * (2.6 + 1.7 * float(l)) + float(l) * 17.3, i = floor(p); float beat = t * 1.7 + h21(i + float(l) * 5.0) * 7.0, age = fract(beat); vec2 c = (h22(i + floor(beat) * 3.7) * .5 + .25), d = p - i - c; float r = length(d), at = age * .30; o += d / max(r, .01) * sin((r - at) * 55.0) * smoothstep(.07, .0, abs(r - at)) * (1.0 - age) * step(h21(i + floor(beat) * 1.3), p992_rain * 1.1); }
+	return o;
+}
 vec4 slopes(vec2 w, float i, float len) { return texture(slope, vec3(w / len, i)); }
 void fragment() {
 	vec2 w = rest; vec2 u = suv(w); float box = in_box(u, .06), zb = -50.0, h = sea_depth, dry = 0.0, edge = 400.0; vec4 s = vec4(0.0); vec2 f = vec2(0.0); float px = max(length(dFdx(w)), length(dFdy(w)));
-	if (has_shore) zb = bed_at(w); h = mix(max(-zb, 0.0), 0.0, 0.0); if (box > 0.0) { s = texture(shore, u); h = mix(max(-zb, 0.0), s.x, box); vec3 q = texture(foam, u).xyz; f = q.xy * box; vec2 j = (vec2(vn(w * .9), vn(w * .9 + 9.0)) - .5) * 1.2; vec2 e1 = vec2(1.3, .5) / SW, e2 = vec2(-.5, 1.3) / SW, uj = u + j / SW; dry = q.z; edge = .25 * (texture(foam, uj + e1).z + texture(foam, uj - e1).z + texture(foam, uj + e2).z + texture(foam, uj - e2).z); }
+	if (has_shore) zb = bed_at(w); h = max(-zb, 0.0); if (box > 0.0) { s = texture(shore, u); h = mix(h, s.x + max(-1.25 * shore_depth - zb, 0.0), box); vec3 q = texture(foam, u).xyz; f = q.xy * box; vec2 j = (vec2(vn(w * .9), vn(w * .9 + 9.0)) - .5) * 1.2; vec2 e1 = vec2(1.3, .5) / SW, e2 = vec2(-.5, 1.3) / SW, uj = u + j / SW; dry = q.z; edge = .25 * (texture(foam, uj + e1).z + texture(foam, uj - e1).z + texture(foam, uj + e2).z + texture(foam, uj - e2).z); }
 	if (has_shore && zb > 0.0 && (box < .02 || (s.x < .004 && edge > mix(90.0, 210.0, h21(FRAGCOORD.xy + fract(TIME) * 61.0))))) discard;                                       // dry land belongs to the terrain
 	float shal = smoothstep(.12, 2.4, h), ex = open_at(w), keep = (1.0 - vsim) * ex, gust = clamp(.45 + 1.1 * fbm(w / 160.0 + now * .004), .4, 1.6);
 	vec4 a = slopes(w, 0.0, LEN.x), b = slopes(w, 1.0, LEN.y), c = slopes(w, 2.0, LEN.z), e = slopes(w, 3.0, LEN.w), e2 = slopes(mat2(vec2(.9, .436), vec2(-.436, .9)) * w, 3.0, LEN.w * 1.618);
-	vec2 e2r = mat2(vec2(.9, -.436), vec2(.436, .9)) * e2.xy; b *= vec4(vec2(mix(.5, 1.0, ex)), mix(.25, 1.0, ex), ex); vec2 sl = a.xy * keep + b.xy * shal + c.xy * shal * mix(1.0, gust, .4) + (e.xy + e2r) * .72 * gust * max(shal, .25 * smoothstep(.01, .2, h));
+	vec2 e2r = mat2(vec2(.9, -.436), vec2(.436, .9)) * e2.xy; b *= vec4(vec2(mix(bay.x, 1.0, ex)), mix(bay.x * bay.x, 1.0, ex), ex); c *= vec4(vec2(mix(bay.y, 1.0, ex)), mix(bay.y * bay.y, 1.0, ex), 1.0); vec2 sl = a.xy * keep + b.xy * shal + c.xy * shal * mix(1.0, gust, .4) + (e.xy + e2r) * .72 * gust * max(shal, .25 * smoothstep(.01, .2, h));
 	float var = max(a.z - dot(a.xy, a.xy), 0.0) * keep + max(b.z - dot(b.xy, b.xy), 0.0) * shal + max(c.z - dot(c.xy, c.xy), 0.0) * shal + (max(e.z - dot(e.xy, e.xy), 0.0) + max(e2.z - dot(e2.xy, e2.xy), 0.0)) * .52 * gust * gust * shal;
 	if (vsim > 0.0) { vec2 t = vec2(1.0 / SW, 0.0); vec4 r = texture(shore, u + t), l = texture(shore, u - t), o = texture(shore, u + t.yx), v = texture(shore, u - t.yx); vec2 g = .5 * vec2(r.x + bed_sim(w + vec2(1, 0)) - l.x - bed_sim(w - vec2(1, 0)), o.x + bed_sim(w + vec2(0, 1)) - v.x - bed_sim(w - vec2(0, 1))); sl += clamp(g, -1.2, 1.2) * vsim; }
-	vec2 q = (w - wake_corner) / WW; vec2 qe = min(q, 1.0 - q); float churn = 0.0; if (min(qe.x, qe.y) > .004) { vec2 t = vec2(1.0 / WW, 0.0); vec4 k = texture(wake, q); sl += .5 * vec2(texture(wake, q + t).x - texture(wake, q - t).x, texture(wake, q + t.yx).x - texture(wake, q - t.yx).x); churn = k.z; }
+	vec2 q = (w - wake_corner) / WW; vec2 qe = min(q, 1.0 - q); float churn = 0.0, far = smoothstep(.10, .02, min(qe.x, qe.y)); if (boat_n > 0 && far > 0.0) { vec4 g = ship_waves(w, px) * far; sl += g.xy * shal; churn = g.z; var += g.w; }
+	if (min(qe.x, qe.y) > .004) { vec2 t = vec2(1.0 / WW, 0.0); vec4 k = texture(wake, q); sl += .5 * vec2(texture(wake, q + t).x - texture(wake, q - t).x, texture(wake, q + t.yx).x - texture(wake, q - t.yx).x); churn = max(churn, k.z); }
+	if (p992_rain > .01) { float near = smoothstep(.09, .015, px); sl = sl * (1.0 - .25 * p992_rain) + rain_rings(w, now) * .22 * near; var += p992_rain * (.010 + .014 * (1.0 - near)); }
 	// foam: whitecaps offshore, solver foam near the shore, churned water behind boats
 	float caps = max(max(a.w * keep, b.w), c.w * .7) * shal; float dens = max(max(f.x * 1.12, f.y * .74), max(caps * .75, churn * .8)); float cov = 0.0, fh = .5; vec2 fg = vec2(0.0);
 	if (dens > .01) { vec4 dr = box > 0.0 ? texture(drift, u) : vec4(0.0); float ph = fract(now / 8.0), w1 = 1.0 - abs(2.0 * ph - 1.0); vec2 o1 = vec2(13.7, 7.3) * mod(floor(now / 8.0), 9.0), o2 = vec2(9.1, 17.3) * mod(floor(now / 8.0 + .5), 9.0) + 31.0; float blur = .17 + clamp(px * .35, 0.0, .8);
@@ -62,7 +88,7 @@ void fragment() {
 	vec2 wb = w - .25 * h * sl; float patch = fbm(wb / 34.0) * .7 + fbm(wb / 7.0 + 3.0) * .3; vec3 bc = bed_c * mix(vec3(.16, .22, .17), vec3(1.0), mix(smoothstep(.42, .66, patch), 1.0, ex)) * mix(.55, 1.25, smoothstep(.3, .62, patch));/* seagrass on the floor of a sheltered bay */ float caus = 1.0;
 	if (h > .02 && h < 9.0 && px < 1.2) { float st = .16; vec2 qx = vec2(st, 0.0); float div = 0.0; div += (slopes(wb + qx, 2.0, LEN.z).x - slopes(wb - qx, 2.0, LEN.z).x + slopes(wb + qx.yx, 2.0, LEN.z).y - slopes(wb - qx.yx, 2.0, LEN.z).y) * .7; div += slopes(wb + qx, 3.0, LEN.w).x - slopes(wb - qx, 3.0, LEN.w).x + slopes(wb + qx.yx, 3.0, LEN.w).y - slopes(wb - qx.yx, 3.0, LEN.w).y;
 		float foc = 1.0 + .25 * min(h, 2.5) * div / (2.0 * st) * shal; caus = mix(clamp(.92 / max(abs(foc), .3), .55, 2.6), 1.0, smoothstep(.25, 1.2, px)); }
-	bc = .54 * bc / (1.0 - .48 * bc) * caus; vec3 T = exp(-2.1 * k_c * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(deep_c, surf_c, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, surf_c * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bc * T;
+	bc = .54 * bc / (1.0 - .48 * bc) * caus; vec3 kc = mix(k_in, k_c, ex), dc = mix(deep_in, deep_c, ex), su = mix(surf_in, surf_c, ex), T = exp(-2.1 * kc * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(dc, su, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, su * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bc * T;
 	float isle = smoothstep(.012, .003, h) * step(.001, box), film = smoothstep(16.0, 1.0, max(dry, edge * .3 - 6.0)), damp = smoothstep(150.0, 20.0, max(dry, edge)); vec3 sand = mix(sand_c, sand_c * .42, damp); col = mix(col, sand, isle);
 	vec3 fc = mix(vec3(.40, .47, .49), vec3(.78, .80, .81), smoothstep(.2, .9, cov)) * mix(.62, 1.08, smoothstep(.2, .7, fh)); col *= 1.0 - (1.0 - isle) * (.02 + .98 * pow(1.0 - clamp(dot(n, V), .05, 1.0), 5.0)); ALBEDO = mix(col, fc, cov);
 	float mss = .0008 + .00012 * wind_ms + var; float r = clamp(sqrt(sqrt(2.0 * mss)), .05, .6); ROUGHNESS = mix(mix(r, mix(mix(.85, .42, damp), .05, film), isle), .95, cov); SPECULAR = mix(.355, .25, cov) * mix(1.0, mix(.35, 1.0, film), isle); METALLIC = 0.0;
