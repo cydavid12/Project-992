@@ -14,7 +14,8 @@ CH = ["", "head", "drl", "tail", "brake", "turn_l", "turn_r", "reverse", "interi
 POWER = dict(head=40., drl=9., tail=1.0, brake=3.2, turn_l=3.4, turn_r=3.4, reverse=3., interior=.05, sign=.15, beacon=8., tailbrake=3.2)       # radiance next to the Porsche's own lamps
 MODE = dict(Paint=1, Accent=2, Livery=4, LiveryBox=5, Plate=6, Led=7, Rim=8, Helmet=9, Check=10, Cargo=11)
 LEVEL = [dict(err=.0012, nw=.03, small=.005), dict(err=.003, nw=.05, small=.014), dict(err=.010, nw=.08, small=.05), dict(err=.032, nw=.12, small=.15)]       # about half a pixel at 2560 wide where the level begins
-BUDGET = {"car": (38000, 13000, 4000, 1000), "super": (60000, 18000, 5000, 1300), "large": (50000, 17000, 5000, 1400), "bike": (26000, 9000, 2800, 700)}
+BUDGET = {"car": (38000, 16000, 5500, 1300), "super": (60000, 22000, 7000, 1700), "large": (60000, 22000, 7000, 1700), "bike": (26000, 9000, 2800, 700)}
+STEPS = [[(1, 200), (1.3, 200), (1.7, 200), (1.7, 8), (2.2, 8), (3, 8), (3, 1.4)], [(1, 60), (1.3, 60), (1.3, 8), (1.7, 8), (1.7, 1.4), (2.2, 1.4), (2.2, .3), (3, .3), (4.2, .3)], [(1, 1.4), (1, .3), (1.4, .3), (2, .3), (3, .3), (4.2, .3), (6, .3)]]      # (times err, how finely normals are told apart; below .5 a point keeps one, the mean)
 REACH = (12., 32., 85., 0.)
 PART = dict(body=0, front=1, rear=2, driver=3, guest=4)
 PEOPLE = {"T:" + k for k in ("Skin", "Hair", "Cloth", "ClothDark", "Cloth2", "Cloth3")} | {"S:" + k for k in ("Skin", "Suit", "Glove", "Cap", "Hair", "Visor", "Helmet")}
@@ -33,6 +34,28 @@ def cast(a):
         d = r.normal(size=(len(i), 3)); d /= np.linalg.norm(d, axis=1)[:, None]; d[:, 2] = np.where(d[:, 2] < LOWEST, -d[:, 2], d[:, 2]); s = np.sign((d * N[i]).sum(1))[:, None]
         out[i[G["s"].run((P[i] + N[i] * s * 2e-4).astype(np.float32), d.astype(np.float32), query="OCCLUDED") < 0]] = True
     return out
+
+
+def smooth(P, N, I, M):
+    f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); S = np.zeros_like(N)
+    for i in range(3):
+        np.add.at(S, I[:, i], f)
+    L = np.linalg.norm(S, axis=1, keepdims=True); return P, np.where(L > 1e-12, S / np.maximum(L, 1e-12), N).astype(np.float32), I, M
+
+
+def whole_triangles(P, N, I, M):
+    """After a merge across materials each triangle gets one material again, or the look would run through all numbers in between."""
+    m = M[I]; own = np.where(m[:, 1] == m[:, 2], m[:, 1], m[:, 0]); u, J = np.unique(I.astype(np.int64) * 256 + own[:, None], return_inverse=True); return P[u // 256], N[u // 256], J.reshape(-1, 3).astype(np.uint32), (u % 256).astype(M.dtype)
+
+
+def turned(V, F, whole):
+    """Triangles of pieces whose faces look inward (see turn.py)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from turn import side
+    A = V[F]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); L = np.linalg.norm(g, axis=1); g /= np.maximum(L, 1e-20)[:, None]; P = A.mean(1); e = np.r_[F[:, :2], F[:, 1:]]
+    _, c = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(V),) * 2), False); c = c[F[:, 0]]; a, b = np.bincount(c, side((P, g, 1)) * L), np.bincount(c, side((P, -g, 2)) * L); n = np.bincount(c, L)
+    return ((b > a * 1.6) & (b > (.05 if whole else .02) * n) & (n > .002))[c]
 
 
 def thinner(r, L, k, inside):
@@ -127,6 +150,9 @@ def make(kind):
     t0 = time.time(); pal = list(palette()); idx = {n: i for i, n in enumerate(pal)}; parts, sheet = source(kind); glass = np.array([palette()[n]["glass"] > 0 for n in pal]); W = {}
     for n, (V, N, F, M) in parts.items():
         miss = set(np.unique(M)) - set(idx); assert not miss, f"{kind}: no look for {miss}"
+        cull.init(V[F].astype(np.float32)); bad = turned(V, F, n == "body")         # wheel barrels and some trim came inside out
+        if bad.any():
+            own = np.zeros(len(V), bool); own[F[bad].ravel()] = True; N = np.where(own[:, None], -N, N); F = np.where(bad[:, None], F[:, ::-1], F)
         W[n] = (V, N, F, np.array([idx[x] for x in M], np.int32))
     place = [("body", np.zeros(3), 1)] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
     whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~glass[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
@@ -137,24 +163,24 @@ def make(kind):
         for p, a in at:
             R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); A = (V @ R.T + p)[F]; f = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); f /= np.maximum(np.linalg.norm(f, axis=1), 1e-20)[:, None]
             cull.init((whole if n == "body" else np.concatenate([A, solid])).astype(np.float32))
-            for step, k in enumerate((8, 24)):
+            for step, k in enumerate((8, 24, 120)):
                 i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
     inside = np.array([n in INSIDE for n in pal]); people = np.array([n in PEOPLE for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
     bud = BUDGET[sheet["group"]]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
     for lod, L in enumerate(LEVEL):
-        for k in (1, 1.3, 1.7, 2.2, 3, 4.2, 7, 12, 20):
+        for k, hard in STEPS[min(lod, 2)]:                       # more tolerance and fewer hard edges until the budget holds
             R = {}
             for n in ("body", "wheel_F", "wheel_R"):
                 V, N, _, _ = W[n]; F, M = done[n]
                 if lod == 3:                                    # far away glass is a dark mirror and the car one single surface
                     q = ~inside[M]; F, M = F[q], np.where(glass[M[q]], dark, M[q])
-                r = mesh.weld(V, F, N[F], M, (200, 60, 1.4, .6)[lod], (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*r[:4], L["small"] * min(k, 3)); R[n] = thinner(r, L, k, inside)
+                r = mesh.weld(V, F, N[F], M, min(hard, (200, 60, 1.4, .6)[lod]), (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*(smooth(*r[:4]) if hard < .5 else r[:4]), L["small"] * min(k, 5)); R[n] = thinner(r, L, k, inside)
             tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
             if tris <= bud[lod]:
                 break
         if tris > bud[lod]:
-            share = bud[lod] / tris * .95; R = {n: mesh.sloppy((r, share)) for n, r in R.items()}; tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
+            share = bud[lod] / tris * .95; R = {n: whole_triangles(*mesh.sloppy((r, share))) for n, r in R.items()}; k = "coarse"; tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
         info.append(tris); print(kind, lod, "x", k, tris, flush=True); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
         for n in ("body", "wheel_F", "wheel_R"):
             P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n == "body" else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]

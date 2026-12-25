@@ -40,7 +40,7 @@ vec4 twill(vec3 p, vec3 n, float px, vec3 view, out float show, out vec3 along_d
 void fragment() {
 	vec3 view = normalize((inverse(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX)) * VIEW); vec3 n = normalize(v_nrm); float px = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
 	vec4 orm = texture(t_orm, UV); Skin s; s.color = texture(t_color, UV).rgb; s.ao = orm.r; s.rough = orm.g; s.metal = orm.b; s.coat = 0.0; s.coat_rough = 0.1; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0;
-	if (kind == 1) s.color = paint_color * vec3(0.86, 0.90, 0.935) * mix(0.965, 1.035, fbm(v_pos * 2.2));
+	if (kind == 1) s.color = paint_color * vec3(0.90, 0.888, 0.887) * mix(0.965, 1.035, fbm(v_pos * 2.2));
 	float facing = clamp(abs(dot(n, view)), 0.0, 1.0); float spec = 0.5; float aniso = 0.0; vec3 adir = vec3(1, 0, 0);
 	if (kind == 1) {
 		// Flakes lie flat: the base darkens and cools as the view leaves the normal. Two sizes of flake lean and sparkle while they are larger than a pixel;
