@@ -35,6 +35,7 @@ var _script_ms := 0.0
 var worst_ms := 0.0
 var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
 var _cam_last := Vector3.ZERO
+var wet := P992Wet.new()       # how wet walls, pavements, road, puddles and leaves are
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
@@ -263,6 +264,7 @@ func _frame(delta: float, eager: bool) -> void:
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
+	wet.step(w, _clock().utc, rig.sun_dir.y); wet.show(); wet.shelter.follow(wet.any(), tiles.loaded, nature, e.x, e.z)
 	e.night = rig.night; e.wetness = w.get("wetness", 0.0)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)

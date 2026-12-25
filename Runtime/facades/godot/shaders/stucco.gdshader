@@ -1,6 +1,7 @@
 // Painted stucco: one scanned plaster, never clean. COLOR = paint (alpha < 1: rust in the streaks), UV = metres along and up the wall,
 // UV2.x = metres below the nearest ledge, sill or parapet, UV2.y = metres above the wall's foot.
 shader_type spatial;
+#include "res://shaders/wet.gdshaderinc"
 global uniform float p992_night; global uniform float p992_wetness;
 uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D n_t : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -53,8 +54,9 @@ void fragment() {
 	c = mix(c, c * vec3(0.33, 0.37, 0.24), al * 0.8); c *= mix(0.72, 1.0, smoothstep(0.0, 0.25 + nz2.g * 0.3, foot));
 	// tops of ledges collect dirt and algae
 	float topd = smoothstep(0.5, 0.9, up); c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
-	c *= mix(1.0, 0.6, p992_wetness * (0.4 + 0.6 * topd));
-	ALBEDO = c * mix(1.0, ao, 0.45); AO = ao * cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = mix(0.86, 0.6, p992_wetness * 0.6) - rect * 0.08; SPECULAR = 0.3;
+	float r = 0.86 - rect * 0.08, sp = 0.3; vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float dry_in = cover_ao(lp, cover);
+	wet_wall(c, r, sp, wn, m.x, drip, foot, 1.8, clamp(dry_in * 1.25 - 0.25, 0.0, 1.0));      // the porch keeps the wall under it dry
+	ALBEDO = c * mix(1.0, ao, 0.45); AO = ao * dry_in; AO_LIGHT_AFFECT = 0.3; ROUGHNESS = r; SPECULAR = sp;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.3 * (1.0 - rect * 0.5) + chip * 1.2;
 	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
 	float dh = lp.y - flood_geo.x; float sp = flood_geo.y; float dx = (fract(m.x / sp) - 0.5) * sp;

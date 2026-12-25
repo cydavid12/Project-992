@@ -1,5 +1,6 @@
 // Awning and umbrella canvas, seen from both sides, light shining through. UV2.x = stripes per UV unit (0 none), UV2.y = how light the second stripe is.
 shader_type spatial;
+#include "res://shaders/wet.gdshaderinc"
 render_mode cull_disabled;
 global uniform float p992_night; global uniform float p992_time; global uniform vec2 p992_wind;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
@@ -16,7 +17,8 @@ void fragment() {
 	c *= 0.9 + 0.16 * n; c = mix(c, c * vec3(0.6, 0.61, 0.55), smoothstep(0.6, 0.85, n2) * 0.28);       // sun fade and mildew
 	float weave = 0.94 + 0.06 * sin(lp.x * 900.0) * sin((lp.z + lp.y) * 900.0);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; c *= 0.8; }
-	ALBEDO = c * weave; ROUGHNESS = 0.85; SPECULAR = 0.2; BACKLIGHT = c * 0.55;
+	float r = 0.85, thr = wet_cloth(c, r, n);
+	ALBEDO = c * weave; ROUGHNESS = r; SPECULAR = 0.2; BACKLIGHT = c * 0.55 * thr;
 	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);      // above the porch: the flood colour; below: warm cafe light
 	EMISSION = c * mix(vec3(1.0, 0.74, 0.46) * 0.55 * step(0.01, flood.a), flood.rgb * flood.a, low) * p992_night * 4.0;
 }

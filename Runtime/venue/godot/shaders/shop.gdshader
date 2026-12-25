@@ -6,7 +6,7 @@ uniform int mode = 0;               // 0 painted surfaces and goods, 1 packs and
 instance uniform float lit = 1.0;   // 1 open, about 0.06 after hours
 instance uniform float lux = 450.0;
 global uniform float p992_time;
-global uniform float p992_wetness;
+#include "res://shaders/wet.gdshaderinc"
 global uniform float p992_night;
 #include "film.gdshaderinc"
 varying vec3 at; varying vec3 up;
@@ -31,7 +31,7 @@ void fragment() {
 		else if (kind == 11) c = mix(c * vec3(0.42, 0.30, 0.22), c * vec3(1.25, 1.2, 1.1), smoothstep(0.25, 0.75, noise(q * 38.0)));
 		else if (kind == 12) c *= mix(0.55, 1.35, noise(q * 22.0));
 		else c *= mix(0.90, 1.08, n);
-		if (kind == 9) { c *= mix(1.0, 0.6, p992_wetness); ro = mix(ro, 0.3, p992_wetness * 0.7); }
+		if (kind == 9) { float sp = 0.5; wet_wall(c, ro, sp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, UV.x, 3.0, 9.0, 1.8, 1.0); }
 		c = mix(c, vec3(0.06, 0.05, 0.04), smoothstep(0.55, 0.85, n) * 0.12 * (1.0 - me));
 	} else if (mode == 1) { c = mix(texture(sheet_t, UV).rgb, vec3(0.30, 0.29, 0.27), 0.14); ro = 0.36; me = 0.0; }
 	else if (mode == 2) { vec4 s = texture(sheet_t, UV); if (s.a < 0.5) discard; c = s.rgb; me = 0.0; }

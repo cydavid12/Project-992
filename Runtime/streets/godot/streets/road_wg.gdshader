@@ -15,7 +15,7 @@ void fragment() {
 	vec4 m = texture(wear_t, tl.xz / 256.); if (m.a > .004 && length(VERTEX) < min(60., p992_plain)) m.a = cut(tl.xz / 256.); float e = m.b * 1.6; if (m.b > .98) e = 2.;
 	Road R = road_surface(UV, vec2(2., e), traffic, 0., vec3(1.), 1., length(VERTEX), m);
 	if (lane_tone > 0.) { vec4 w = textureLod(wear_t, tl.xz / 256., 2.); R.alb *= 1. - lane_tone * smoothstep(.03, .15, w.r + w.g) * (.65 + .7 * vnoise(wpos.xz * .05 + 9.)); }
-	weather(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, p992_time, R.cleared);
+	weather_on(R.alb, R.rough, R.spec, R.n, R.ao, R.h, R.low, R.porous, wpos.xz, p992_time, R.cleared, HELD_ROAD, wet_open(wpos, vec2(0.)));
 	ALBEDO = R.alb; ROUGHNESS = clamp(R.rough, .04, 1.); SPECULAR = R.spec; AO = R.ao; AO_LIGHT_AFFECT = .35;
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); vec3 t = normalize(vec3(R.n.x, 1.6, -R.n.y)); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn + vec3(t.x, 0., t.z)), 0.)).xyz);
 }

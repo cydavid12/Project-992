@@ -34,6 +34,7 @@ func _run() -> void:
 		var utc := Time.get_unix_time_from_datetime_string(s.get("time", "2026-06-21T18:00") + ":00") - float(info.utc_offset_hours) * 3600.0
 		var w: Dictionary = s.get("weather", {"cloud": 0.3})
 		rig.ev_bias = s.get("ev", 0.0)
+		var wet := P992Wet.new(); wet.step(w, utc, 0.5); wet.show()
 		for i in 5: rig.update(utc, info.lat, info.lon, w, 0.03); await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(a[1] + s.name + ".png")
 		print(s.name, " tiles ", tiles.size(), " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " video MB ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, " s ", (Time.get_ticks_msec() - t0) / 1000.0)

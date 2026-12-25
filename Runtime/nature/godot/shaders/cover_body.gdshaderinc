@@ -21,5 +21,5 @@ void fragment() {
 #endif
 	float t = clamp(COLOR.r + (v_i.x - .5) * .5, 0., 1.); vec3 c = t < .5 ? mix(col_old, col_mid, t * 2.) : mix(col_mid, col_new, t * 2. - 1.);
 	c = mix(c, col_dry * (.8 + .5 * v_i.y), clamp(v_i.z * .75 * step(v_i.y, .8) * (1. - want.y) + smoothstep(1. - dry * 2. * v_i.x, 1.05, UV.y), 0., .9)); c *= mix(.70, 1.26, smoothstep(.2, .8, v_i.w)); float ao = COLOR.g; float sn = p992_snow * smoothstep(.2, .8, ao); c = mix(c, vec3(.84, .88, .94), sn);
-	ALBEDO = c * mix(.62, 1., ao) * mix(1., .75, p992_wetness); NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(v_soft, 0.)).xyz); ROUGHNESS = mix(rough, .3, p992_wetness * .7); SPECULAR = .25; AO = ao; AO_LIGHT_AFFECT = .35; BACKLIGHT = c * vec3(1.1, 1.2, .5) * through * ao;
+	float r2 = rough, sp = .25; wet_leaf(c, r2, sp, 1., v_i.y); ALBEDO = c * mix(.62, 1., ao); NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(v_soft, 0.)).xyz); ROUGHNESS = r2; SPECULAR = sp; AO = ao; AO_LIGHT_AFFECT = .35; BACKLIGHT = c * vec3(1.1, 1.2, .5) * through * ao;
 }

@@ -31,8 +31,9 @@ void fragment() {
 	// plaster grain and the dirt already in c show through the paint; the foot scuff is not painted over
 	vec3 grain = clamp(c / max(COLOR.rgb, vec3(0.05)), vec3(0.45), vec3(1.25));
 	vec3 alb = mix(c, paint.rgb * grain, cover);
-	ALBEDO = alb;
-	ROUGHNESS = mix(mix(r, 0.72, cover), 0.35, p992_wetness * 0.6);
+	r = mix(r, 0.72, cover); float sp = 0.5;
+	wet_wall(alb, r, sp, wn, m.x, topd > 0.0 && CUSTOM0_v.z > 0.01 ? topd : 3.0, CUSTOM0_v.y != 0.0 ? max(w.y - CUSTOM0_v.y, 0.0) : 9.0, 1.6, 1.0);
+	ALBEDO = alb; ROUGHNESS = r; SPECULAR = sp;
 	NORMAL = bump(wall_waves(normalize(NORMAL), VERTEX, m, px, COLOR.a), VERTEX, m / size, texture(n_t, m / size).xyz, bumpiness);
 	EMISSION = alb * abs(CUSTOM0_v.w) * smoothstep(0.05, 0.6, p992_night);
 }

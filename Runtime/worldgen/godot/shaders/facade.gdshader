@@ -60,6 +60,8 @@ void fragment() {
 		wall_wear(de, wp, mix(COLOR.a, COLOR.a * 0.18, wall_fresh()) * near, ppm, c, r);
 	}
 	if (m < 0.98) wall_marks(wp, COLOR.a, ppm, c);
+	float wall_sp = mix(0.22, 0.62, wall_sheen());
+	wet_wall(c, r, wall_sp, n, wp.x + floor(cu.z) * 3.0, below > 0.0 && off.x < 0.12 ? min(below, 3.0) : 3.0, 9.0, 1.9, 1.0);      // a far wall: no shelter map, it reaches 80 m
 	float seed = floor(cu.z) * 13.0 + id.x * 3.0 + id.y * 57.0 + fract(cu.z) * 100.0;
 	vec2 p = (f - lo) * cell, ws = (hi - lo) * cell;
 	vec3 glow = vec3(0.0), g = vec3(0.0);
@@ -110,7 +112,7 @@ void fragment() {
 	EMISSION = glow * m * (1.0 - occ) * (shop ? 110.0 : room_nits) * mix(0.05, 1.0, evening);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.05, glass);
-	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);
+	SPECULAR = mix(wall_sp, (tower ? 1.0 : 0.85) * sky, glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;
 	vec3 view_hole = normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz);
 	if (m < 0.99) {

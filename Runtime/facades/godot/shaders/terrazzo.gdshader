@@ -1,5 +1,6 @@
 // Terrazzo floors and steps: marble chips in tinted cement, brass strips every 1.2 m, worn where people walk.
 shader_type spatial;
+#include "res://shaders/wet.gdshaderinc"
 global uniform float p992_night; global uniform float p992_wetness;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood : instance_index(0) = vec4(0.0);
@@ -25,7 +26,8 @@ void fragment() {
 	c = mix(c, cc, chips * 0.75);
 	vec2 s = abs(fract(m / 1.2) - 0.5) * 1.2; float brass = step(min(s.x, s.y), 0.004) * step(0.5, abs(ln.y));
 	float wear = texture(noise_t, m * 0.11).r; c *= 0.8 + 0.25 * wear; c = mix(c, vec3(0.55, 0.42, 0.18), brass);
-	ALBEDO = c; AO = cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = mix(0.32, 0.6, wear) * (1.0 - 0.5 * p992_wetness); METALLIC = brass * 0.8; SPECULAR = 0.5;
+	float r = mix(0.32, 0.6, wear), sp = 0.5, dry_in = cover_ao(lp, cover); wet_ground(c, r, sp, p992_wet.y, p992_wet.w * 0.8, 0.35, clamp(wear * 1.5 - 0.25, 0.0, 1.0), 0.0, clamp(dry_in * 1.25 - 0.25, 0.0, 1.0), m);
+	ALBEDO = c; AO = dry_in; AO_LIGHT_AFFECT = 0.3; ROUGHNESS = r; METALLIC = brass * 0.8; SPECULAR = sp;
 	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);      // above the porch: the flood colour; below: warm cafe light
 	EMISSION = c * mix(vec3(1.0, 0.74, 0.46) * 0.55 * step(0.01, flood.a), flood.rgb * flood.a, low) * p992_night * 3.5;
 }

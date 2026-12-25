@@ -119,6 +119,19 @@ func _near(root: Node3D, info: Dictionary) -> void:
 		mi.set_instance_shader_parameter("flood", Vector4(fl[0], fl[1], fl[2], fl[3])); mi.set_instance_shader_parameter("flood_geo", Vector4(fg[0], fg[1], fg[2], fg[3])); mi.set_instance_shader_parameter("cover", Vector4(cv[0], cv[1], cv[2], cv[3]))
 		root.add_child(mi); mi.owner = root
 
+## Canvas and porch roofs of the hand-made fronts keep the pavement under them dry; added to what worldgen's packer drew (res://core/shelter.gd). "shelter_own" keeps worldgen's part for the next run.
+func _shelter(t: Node3D) -> void:
+	if not t.has_meta("shelter_own"): t.set_meta("shelter_own", t.get_meta("shelter", {}))
+	var made := Shelter.unpack(t.get_meta("shelter_own"))
+	for b: Node3D in t.get_children():
+		if not String(b.name).begins_with("fx_"): continue
+		for mi: Node in b.get_children():
+			if not mi is MeshInstance3D: continue
+			var cv: Variant = mi.get_instance_shader_parameter("cover"); var at: Transform3D = b.transform * (mi as Node3D).transform
+			if cv is Vector4 and cv.x > 0.0 and mi.name == "b": Shelter.stamp(made, at * PackedVector3Array([Vector3(cv.z, cv.x, 0.0), Vector3(cv.w, cv.x, 0.0), Vector3(cv.w, cv.x, cv.y), Vector3(cv.z, cv.x, 0.0), Vector3(cv.w, cv.x, cv.y), Vector3(cv.z, cv.x, cv.y)]))
+			for i in mi.mesh.get_surface_count(): if mi.mesh.surface_get_material(i) == mats.cloth: Shelter.stamp(made, Shelter.triangles(mi.mesh, i, at))
+	t.set_meta("shelter", Shelter.pack(made))
+
 func _inject_all(infos: Array, world: Dictionary) -> void:
 	var by := {}; var ts := float(world.tile_size)
 	for e: Array in infos:
@@ -140,6 +153,7 @@ func _inject_all(infos: Array, world: Dictionary) -> void:
 				var info: Dictionary = e[0]; var id: String = info.id
 				var b: Node3D = (ResourceLoader.load(out.path_join("facades/%s_lod%d.scn" % [id, lod]), "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
 				b.position = Vector3(info.origin[0] - k.x * ts, info.origin[1], info.origin[2] - k.y * ts); b.rotation.y = info.yaw; t.add_child(b); b.owner = t; fx["fx_" + id.left(8)] = int(e[1][lod])
+			if lod == 0: _shelter(t)
 			var ps := PackedScene.new(); ps.pack(t); ResourceSaver.save(ps, f, ResourceSaver.FLAG_COMPRESS); t.free()
 			for w: Dictionary in world.tiles:
 				if int(w.x) == k.x and int(w.y) == k.y:

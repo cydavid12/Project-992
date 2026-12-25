@@ -3,7 +3,7 @@ global uniform vec2 p992_wind;        // m/s, the way the air moves
 global uniform float p992_time;       // seconds
 global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
-global uniform float p992_wetness;    // 0..1
+#include "res://shaders/wet.gdshaderinc"
 global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
 global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;

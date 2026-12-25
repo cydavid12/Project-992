@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/wet.gdshaderinc"
 global uniform float p992_wetness;
 global uniform float p992_night;
 global uniform float p992_lit_home;

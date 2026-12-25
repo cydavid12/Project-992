@@ -9,6 +9,10 @@ anti_aliasing/quality/msaa_3d=0
 [shader_globals]
 p992_once={"type": "float", "value": 1.0}
 p992_plain={"type": "float", "value": 1000000.0}
+p992_wet={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+p992_wet_air={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+p992_dry_at={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+p992_dry_t={"type": "sampler2D", "value": ""}
 p992_wetness={"type": "float", "value": 0.0}
 p992_rain={"type": "float", "value": 0.0}
 p992_snow={"type": "float", "value": 0.0}

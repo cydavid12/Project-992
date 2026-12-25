@@ -6,8 +6,39 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _wet(); _shelter()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+## Rain and drying in the order the owner asked for, on the director's own numbers.
+func _wet() -> void:
+	var w := P992Wet.new(); var t := 1000.0; var film := 0.0; var order := []; var names := ["leaves", "paving", "road", "walls", "pools"]
+	w.step({"wetness": 0.0, "rain_mm_h": 0.0}, t); ok(not w.any(), "a dry day is dry everywhere")
+	for i in 600:
+		t += 2.0; film = minf(film + 5.0 * 0.0009 * 2.0, 1.0); w.step({"wetness": film, "rain_mm_h": 5.0, "wind_x": 2.0, "cloud": 0.9}, t)
+		for n: String in names: if not n in order and float(w.get(n)) >= 0.5: order.append(n)
+	ok(order == ["leaves", "paving", "road", "walls", "pools"], "getting wet: %s" % [order])
+	ok(w.pools > 0.99 and w.walls > 0.99 and w.running > 0.99, "long rain fills everything")
+	order = []; var jump := 0.0; var was := w.pools
+	for i in 6000:
+		t += 2.0; film = maxf(film - 2.0 / 1500.0, 0.0); w.step({"wetness": film, "rain_mm_h": 0.0, "cloud": 0.3, "temperature": 29.0, "wind_x": 3.0}, t, 0.8); jump = maxf(jump, was - w.pools); was = w.pools
+		for n: String in names: if not n in order and float(w.get(n)) <= 0.02: order.append(n)
+	ok(order.size() == 5 and order[0] == "leaves" and order[4] == "pools" and order.find("walls") < order.find("road") and order.find("paving") < order.find("road"), "drying: %s" % [order])
+	ok(jump < 0.01, "no puddle vanishes at once")
+	w.step({"wetness": 0.5}, t + 9000.0); ok(w.road == 0.5 and w.leaves == 0.0 and w.pools > w.paving and w.paving < w.road, "after a sleep the state fits the hour")
+	ok(is_equal_approx(P992Wet.millimetres({"rain": 0.5}), 3.5), "rain without millimetres is worked out")
+
+## Dry ground under an awning, a crown stops part of it, and nothing leaks into the next block.
+func _shelter() -> void:
+	var made := {}; Shelter.stamp(made, PackedVector3Array([Vector3(30, 3, 10), Vector3(36, 3, 10), Vector3(36, 3, 12), Vector3(30, 3, 10), Vector3(36, 3, 12), Vector3(30, 3, 12)]))
+	ok(made.keys().size() == 2 and made.has(0) and made.has(1), "an awning across two blocks is in both")
+	var tile := Node3D.new(); tile.set_meta("shelter", Shelter.pack(made)); var s := Shelter.new(); var trees := {}
+	if ResourceLoader.exists("res://nature_assets/species.json") or FileAccess.file_exists("res://nature_assets/species.json"): trees = {Vector2i(0, 0): {"c": [0.0, 0.0, 0.0], "cells": {Vector2i(1, 1): {"liveoak|0": PackedFloat32Array([48, 0, 48, 0, 1, 0.5, 0])}}}}
+	var im := s.compose({Vector2i(0, 0): {"node": tile}}, trees, Vector2i(1, 0)); var at := func(x: float, z: float) -> Color: return im.get_pixel(int((x + 32.0) * 4.0), int((z + 64.0) * 4.0))
+	ok(absf(at.call(33.0, 11.0).r * 32.0 - 3.0) < 0.1 and at.call(33.0, 11.0).g > 0.99, "awning stands where it was built, 3 m high")
+	ok(at.call(31.9, 11.0).g > 0.99 and at.call(29.5, 11.0).g == 0.0 and at.call(33.0, 12.6).g == 0.0, "open sky beside it")
+	if not trees.is_empty(): ok(at.call(48.0, 48.0).g > 0.4 and at.call(48.0, 48.0).g < 0.95, "a crown stops part of the rain")
+	var t0 := Time.get_ticks_usec(); for i in 10: s.compose({Vector2i(0, 0): {"node": tile}}, trees, Vector2i(1, 0))
+	print("P992 shelter map: %.2f ms to compose on this machine" % ((Time.get_ticks_usec() - t0) / 10000.0)); tile.free()
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
 func _skyline() -> void:

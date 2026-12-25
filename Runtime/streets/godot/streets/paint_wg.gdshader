@@ -13,6 +13,6 @@ void fragment() {
 	float hi = max(COLOR.r, max(COLOR.g, COLOR.b)), lo = min(COLOR.r, min(COLOR.g, COLOR.b)); bool grey = lo > hi * .7, yellow = !grey && COLOR.r == hi && COLOR.g > hi * .5; vec3 col = grey ? paint_white : yellow ? paint_yellow : COLOR.rgb;
 	if (!grey && !yellow) keep = mix(keep, 1., .6) * (1. - .42 * wr);      // coloured areas fade evenly under tyres and dust, they flake less than lines
 	vec3 c = col * mix(vec3(1.), S.c, .3) * (1. - .4 * max(W.a, W2.a) * spots) * (.74 + .30 * vnoise(p * .55)) * (1. - .22 * smoothstep(.45, .8, vnoise(p * vec2(1.7, 2.1) + 40.)));
-	float r = .62, sp = .5, ao = 1.; vec2 n = S.n * .4; weather(c, r, sp, n, ao, S.h, 0., .2, p, p992_time, .6);
+	float r = .62, sp = .5, ao = 1.; vec2 n = S.n * .4; weather_on(c, r, sp, n, ao, S.h, .35, .2, p, p992_time, .6, HELD_ROAD, wet_open(wpos, vec2(0.)));
 	ALBEDO = c; ROUGHNESS = r; SPECULAR = sp; ALPHA = keep; vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn * 1.6 + vec3(n.x, 0., -n.y)), 0.)).xyz);
 }

@@ -51,7 +51,7 @@ void fragment() {
 	c *= 1.35;          // the ramps and atlases hold colours as photographs show whole crowns, shade included; a single leaf in the sun reflects more
 	c *= mix(vec3(.88, .95, .90), vec3(1.13, 1.05, .98), v_inst.x);
 	float sn = p992_snow * smoothstep(.15, .7, (INV_VIEW_MATRIX * vec4(n, 0.)).y + ao * .35) * smoothstep(.25, .7, ao); c = mix(c, vec3(.82, .86, .92), sn);
-	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = n; ROUGHNESS = mix(rough, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(ao, 2.4); AO_LIGHT_AFFECT = 0.;
+	float r2 = rough, sp = .35; wet_leaf(c, r2, sp, (INV_VIEW_MATRIX * vec4(n, 0.)).y, COLOR.r); ALBEDO = c; NORMAL = n; ROUGHNESS = r2; SPECULAR = sp; AO = pow(ao, 2.4); AO_LIGHT_AFFECT = 0.;
 	BACKLIGHT = vec3(1.0, .98, .62) * through * thin * (1. - sn);
 	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(n, 0.)).xyz; ALBEDO = vec3(0.); BACKLIGHT = vec3(0.); SPECULAR = 0.; AO = 0.; ROUGHNESS = 1.; vec3 op = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(v_open.xyz, 0.)).xyz * length(MODEL_MATRIX[1].xyz); EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : bake == 3 ? vec3(ao) : bake == 4 ? op * .5 + .5 : vec3(v_open.w * .5 + .5); }
 }

@@ -29,7 +29,6 @@ void fragment() {
 	if (!one && !two) nm = mix(nm, texture(n_t, uv2).xyz, q);
 	float nk = bumpiness;
 	vec3 t = tint;
-	float wet = p992_wetness;
 	if (kind == 1) {
 		vec4 m = texture(wear_t, tl.xz / 256.0);                    // r wheel paths, g oil line, b distance to the kerb, a repairs
 		c = mix(vec3(1.0), c, 0.85);
@@ -68,12 +67,11 @@ void fragment() {
 		t *= mix(0.80, 1.12, big) * mix(0.90, 1.08, mid);
 	}
 	vec3 col = clamp(c, 0.0, 2.2) * t;
-	float pud = wet * smoothstep(0.62 - 0.35 * wet, 0.72, mix(big, mid, 0.55)) * float(kind == 1 || kind == 2 || kind == 0);
-	col *= mix(1.0, 0.52, wet * float(kind != 3) * (1.0 - 0.3 * float(kind == 4)));
-	r = mix(r, mix(0.34, 0.04, pud), wet * (kind == 3 ? 0.4 : 1.0));
-	nk *= 1.0 - 0.9 * pud;
+	float sp = kind == 3 ? 0.25 : 0.5, held = kind == 1 ? p992_wet.z : p992_wet.y;
+	if (kind == 3) wet_leaf(col, r, sp, 0.6, fine);
+	else { vec2 wt = wet_ground(col, r, sp, held, kind == 4 ? 0.0 : p992_wet.w, kind == 4 ? 0.8 : 0.9, clamp(mix(big, mid, 0.55) * 1.5 - 0.25, 0.0, 1.0), a.a, wet_open(w, vec2(0.0)), w.xz); nk *= (1.0 - 0.5 * wt.x) * (1.0 - 0.9 * wt.y); }
 	ALBEDO = col;
 	ROUGHNESS = r;
-	SPECULAR = kind == 3 ? 0.25 : 0.5;
+	SPECULAR = sp;
 	NORMAL = bump(normalize(NORMAL), VERTEX, uv, nm, nk);
 }

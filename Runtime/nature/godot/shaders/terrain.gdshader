@@ -27,5 +27,5 @@ void fragment() {
 	vec3 t = vec3(L.n.x, 0., -L.n.y) * mix(1., .75, smoothstep(200., 3000., d)); vec3 rn = flat_ > .5 ? t : (an.x > an.z ? vec3(0., -t.z, t.x) : vec3(t.x, -t.z, 0.)); vec3 wn = normalize(n + rn * mix(.55, 1.05, rock));
 	float sn = clamp((v_w.y - snow_line + (jit - .5) * 260.) / 420., 0., 1.); sn = max(sn, p992_snow); float hold = N.b * 1.15 + dot(normalize(vec3(snow_wind.x, .0, snow_wind.y)), wn) * .30 + (wn.y - .72) * 1.1 - L.h * .22 + (jit - .5) * .5; float s = smoothstep(.98 - sn * 1.25, 1.14 - sn * 1.25, hold) * step(.01, sn);     // lies in hollows and on the lee side, leaves ribs bare
 	if (s > .01) { Lay W = scaled(l_snow, w / 3.5, oct, f, 9.); c = mix(c, vec3(.80, .84, .90) * mix(1., W.c.g / .8, .35), s); wn = normalize(mix(wn, normalize(n + vec3(W.n.x, 0., -W.n.y) * .35), s)); }
-	ALBEDO = c * mix(1., .66, p992_wetness * (1. - s)); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.)).xyz); ROUGHNESS = mix(mix(L.r, .75, s), .4, p992_wetness * .6); SPECULAR = .28; AO = N.a * mix(L.ao, 1., .35 + .4 * s); AO_LIGHT_AFFECT = .35;
+	ALBEDO = c * mix(1., .66, p992_wet.y * (1. - s)); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.)).xyz); ROUGHNESS = mix(mix(L.r, .75, s), .4, p992_wet.y * .6); SPECULAR = .28; AO = N.a * mix(L.ao, 1., .35 + .4 * s); AO_LIGHT_AFFECT = .35;
 }

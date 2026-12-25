@@ -43,8 +43,8 @@ void fragment() {
 		if (pt > 0) { vec3 pcx = pt == 1 ? vec3(.80, .52, .06) : pt == 2 ? vec3(.55, .07, .05) : pt == 3 ? vec3(.8) : pt == 5 ? vec3(.022) : vec3(.06, .16, .42); float k = smoothstep(.22, .45, .5 * vnoise(vec2(s, x) * 14.) + .5 * S.h + .12); c = mix(c, pcx * (.8 + .2 * S.c), k * .9); porous = .3; }
 		if (up < .8) c *= mix(1., .50 + .3 * vnoise(vec2(s * 1.7, x * 9.)), .8 * dirt) * (.75 + .25 * smoothstep(.0, .05, x)); c *= 1. - .25 * dirt * smoothstep(.55, .8, vnoise(vec2(s * .9, 4.))); }
 	if (sf == 1 || sf == 2) c = mix(c, c * .72, smoothstep(.25, 0., e) * dirt);
-	float spec = .45, low = clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid, 0., 1.) * step(.9, up);
-	weather(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0.);
+	float spec = .45, low = clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid + .3 * joint, 0., 1.) * step(.9, up);
+	weather_on(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0., HELD_PAVE, wet_open(wpos, wn0.xz * .3));
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = .3;
 	vec3 t1 = up > .6 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), wn0)), t2 = up > .6 ? vec3(0., 0., -1.) : vec3(0., 1., 0.);
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(gn * 1.6 + t1 * n.x + t2 * n.y), 0.)).xyz);

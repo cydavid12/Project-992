@@ -217,10 +217,20 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		for k: String in inst.plants: pl[k] = PackedFloat32Array(inst.plants[k]); np += pl[k].size()
 		root.set("corner", [float(t.x) * info_tile, 0.0, float(t.y) * info_tile]); root.set("plants", pl); inst.erase("plants"); bytes += np * 4
 	for k: String in inst: bytes += _instances(root, k, inst[k], level)
+	if level == 0: _shelter(root, g)
 	if root.get_child_count() == 0: root.free(); return 0
 	var ps := PackedScene.new(); ps.pack(root)
 	ResourceSaver.save(ps, out.path_join(l.file + ".scn"), ResourceSaver.FLAG_COMPRESS)
 	root.free(); return maxi(bytes, 1)
+
+## Awnings and bridge decks seen from above: rain does not reach what lies under them (res://core/shelter.gd, res://shaders/wet.gdshaderinc).
+func _shelter(root: Node3D, g: Dictionary) -> void:
+	var made := {}
+	for n: String in g:
+		var m: ArrayMesh = g[n][0]
+		for i in m.get_surface_count():
+			if m.surface_get_name(i) == "awning" or n == "bridges" and m.surface_get_name(i) in ["road_concrete", "asphalt", "concrete"]: Shelter.stamp(made, Shelter.triangles(m, i))
+	if not made.is_empty(): root.set_meta("shelter", Shelter.pack(made))
 
 ## rows of x, y, z, yaw, scale, then custom data r g b a, pitch, roll (engine axes, from the tile corner)
 var _meshes := {}

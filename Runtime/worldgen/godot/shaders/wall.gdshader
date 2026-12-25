@@ -33,9 +33,9 @@ void fragment() {
 	if (edge.y < 20.0) dmg = min(dmg, edge.y);
 	if (UV2.x > 0.01) wall_wear(dmg, p, mix(COLOR.a, COLOR.a * 0.18, wall_fresh() * wall_vary()), px, c, r);
 	wall_marks(p, COLOR.a, px, c);
-	ALBEDO = c;
-	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;
-	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary());   // 0.5 keeps barriers and sills on the old dielectric
+	r -= gloss; float sp = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary());   // 0.5 keeps barriers and sills on the old dielectric
+	wet_wall(c, r, sp, wn, p.x + CUSTOM0_v.x * 3.0, min(UV2.x > 0.01 ? max(UV2.x - p.y, 0.0) : 3.0, edge.y), CUSTOM0_v.y != 0.0 ? max(w.y - CUSTOM0_v.y, 0.0) : 9.0, 1.9, wet_open(w, wn.xz * 0.35));
+	ALBEDO = c; ROUGHNESS = r; SPECULAR = sp;
 	vec2 guv = p / (size * wall_grain());
 	NORMAL = bump(wall_waves(normalize(NORMAL), VERTEX, p, px, COLOR.a), VERTEX, guv, texture(n_t, guv).xyz, bumpiness);
 }
