@@ -76,15 +76,16 @@ func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
 	if lod == 2:          # shadows of the near levels come from this one: a third of the triangles, same outline to 3 mm
 		var sh := MeshInstance3D.new(); sh.mesh = m.mesh; sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)
 		for i in m.mesh.get_surface_count():
-			if m.mesh.surface_get_material(i).resource_name.begins_with("glass"): sh.set_surface_override_material(i, _none())
+			sh.set_surface_override_material(i, _caster(m.mesh.surface_get_material(i).resource_name.begins_with("glass")))
 	for i in m.mesh.get_surface_count():
 		var tag: String = m.mesh.surface_get_material(i).resource_name
 		var key := "%d|%s" % [lod, tag]
 		if not cache.has(key): cache[key] = _material(tag, lod)
 		m.set_surface_override_material(i, cache[key])
 
-static func _none() -> ShaderMaterial:
-	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; void vertex() { VERTEX = vec3(0.0); }"; return s
+## Shadow caster: 5 mm inside the visible surface, so the coarse outline never cuts into the fine one. Glass casts none.
+static func _caster(glass: bool) -> ShaderMaterial:
+	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; void vertex() { VERTEX %s; }" % ("= vec3(0.0)" if glass else "-= NORMAL * 0.005"); return s
 
 func _material(tag: String, lod: int) -> ShaderMaterial:
 	var kind := tag.get_slice("|", 0); var atlas := tag.get_slice("|", 1); var s := ShaderMaterial.new(); var base := DIR + "car_L%d_%s_" % [lod, atlas]
