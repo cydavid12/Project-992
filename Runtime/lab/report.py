@@ -72,6 +72,11 @@ def regressions(R):
         for k in sorted(set(a) | set(b)): x, y = a.get(k, 0), b.get(k, 0); (w if y > x * 1.15 + 2 else g if x > y * 1.15 + 2 else []).append(f"{k} {x:.0f} to {y:.0f}")
         for s in nb:
             if s in na and abs(nb[s]["edge_wobble"] - na[s]["edge_wobble"]) > .03: (w if nb[s]["edge_wobble"] > na[s]["edge_wobble"] else g).append(f"{s} edge wobble {na[s]['edge_wobble']} to {nb[s]['edge_wobble']} px")
+        for s in rb["job"]["shots"]:                      # fewer faults do not count as better when murk or darkness hides them
+            P = [f"{o}/{s['id']}_still0.png" for o in h[-2:]]
+            if rb["job"].get("refs") in R and all(map(os.path.exists, P)):
+                t = [sum(abs(c[0]) for c in compare(x, s["light"], rb["job"]["refs"], R)) for x in P]
+                if t[1] > t[0] * 1.1 + 1: w.append(f"{s['id']} moved away from real photographs, {t[0]:.1f} to {t[1]:.1f}")
         L.append(f"\n## {i}: {'**WORSE**' if w else 'not worse'} ({ra['job']['commit']} to {rb['job']['commit']})"); L += ["- worse: " + "; ".join(w)] * bool(w) + ["- better: " + "; ".join(g)] * bool(g)
         for s in rb["job"]["shots"]:
             p, q = (f"{o}/{s['id']}_still0.png" for o in h[-2:])
@@ -102,7 +107,8 @@ def main():
     for e in json.load(open(HERE + "/eye.json")) if os.path.exists(HERE + "/eye.json") else []:
         if e.get("fixed"): continue
         o = D.get(e["run"]); d = dict(e, kind="by eye", object="", pos=e.get("pos"), shot=f"{e['run']}_{e['shot']}"); src = o and f"{o}/{d['shot']}_still0.png"
-        if src and os.path.exists(src):
+        if e.get("pic") and o: Image.open(f"{ROOT}/{e['pic']}").convert("RGB").save(f"{o}/crops/eye_{len(G)}.jpg", quality=88); d["crop"] = f"crops/eye_{len(G)}.jpg"
+        elif src and os.path.exists(src):
             a = Image.open(src).convert("RGB"); a = a.crop(e["box"]) if e.get("box") else a; k = max(1, 500 // a.width); a.resize((a.width * k, a.height * k), Image.LANCZOS).save(f"{o}/crops/eye_{len(G)}.jpg", quality=88); d["crop"] = f"crops/eye_{len(G)}.jpg"
         if o: G[(e["owner"], "by eye", e["text"])] = [(d, e["run"], o, json.load(open(o + "/job.json")))]
     q = sorted(G.items(), key=lambda kv: -(max(d["severity"] for d, *_ in kv[1]) + min(2, .5 * np.log2(len(kv[1])))))
