@@ -46,6 +46,10 @@ def value(m, name):
     return m.node_tree.nodes[name].outputs[0]
 
 
+def length(k, v):
+    return k.n("ShaderNodeVectorMath", {"operation": "LENGTH"}, i0=v).outputs[1]
+
+
 def level(k, name="Level", v=0.):
     n = k.t.nodes.new("ShaderNodeValue"); n.name = name; n.outputs[0].default_value = v; return n.outputs[0]
 
@@ -60,13 +64,13 @@ def add_ledge_figure(place, f0, n):
     import heroes
     at = (-18.9, plan.MOUTH_OUT - .16, 7.0 + 1.1 + .16)
     r = heroes.add_event("ledge_watcher", place.live, anchor=dict(pos=at, heading=math.pi), t0=0., fps=30, frame_start=1, seed=4, rim=.5)
-    obs = list(r["objects"]); base = {o: o.location.y for o in obs if o.parent is None}; rel = [o for o in obs]
+    obs = list(r["objects"]); rel = obs
     def mat(k):
         d = k.vm("NORMALIZE", k.vm("SCALE", k.n("ShaderNodeNewGeometry").outputs["Incoming"], scale=-1.)); s = k.n("ShaderNodeSeparateXYZ", i0=d).outputs
         q = k.math("DIVIDE", 1., k.math("ADD", k.math("MAXIMUM", s[2], 0.), .16)); p = k.n("ShaderNodeCombineXYZ", X=k.math("MULTIPLY", s[0], q), Y=k.math("MULTIPLY", s[1], q), Z=0.).outputs[0]
         cl = k.noise(k.vm("ADD", p, k.vm("SCALE", k.n("ShaderNodeTexNoise", Vector=p, Scale=.9, Detail=2.).outputs[1], scale=.8)), .75, 7., .58)
         c = k.n("ShaderNodeCombineXYZ", X=level(k, "CX", -.2), Y=level(k, "CY", .95), Z=.13).outputs[0]
-        a = k.math("DIVIDE", k.vm("LENGTH", k.vm("SUBTRACT", d, c)), .42)
+        a = k.math("DIVIDE", length(k, k.vm("SUBTRACT", d, c)), .42)
         g = k.math("POWER", math.e, k.math("MULTIPLY", k.math("MULTIPLY", a, a), -1.))
         return (.62, .74, 1., 1), k.math("MULTIPLY", k.math("MULTIPLY", g, k.ramp(cl, .34, .68, .10, 1.)), level(k))
     m = additive("NOC_EV_Flash", mat); b = B(); R = 700.       # inside of a far drum: buildings and the figure stand before it
@@ -77,11 +81,9 @@ def add_ledge_figure(place, f0, n):
     for q in obs:
         if q.type == "MESH": lamp.light_linking.receiver_collection.objects.link(q)
     hits = ((3.9, .55, -.30), (7.3, 1., -.12), (7.75, .55, -.05), (9.6, .4, -.45))     # seconds, strength, bearing
-    start = f0
     def pose(t, on, c, q):
         sh = round((c[1] + 40. - at[1]) / P + .49) * P if c[1] > at[1] + 6 else 0.
-        bpy.context.scene.frame_set(bpy.context.scene.frame_current)
-        fr = int(q) + 1; e = 0.; cx = -.2
+        e = 0.; cx = -.2
         for t0, g, x in hits:
             u = t - t0; w = g * (sm(0, .04, u) * math.exp(-max(0., u - .05) / .13) if 0 <= u < 1.4 else 0.)
             if w > e: cx = x
@@ -90,10 +92,9 @@ def add_ledge_figure(place, f0, n):
         lamp.location = (at[0] + 9., at[1] + sh + 12., 15.); lamp.rotation_quaternion = Vector((-9., -12., -6.)).to_track_quat("-Z", "Y"); lamp.data.energy = 26000. * e; lamp.hide_render = not on
         for x in obs:
             if x.type == "LIGHT": x.hide_render = not on
-    place._figure = (obs, base, at)
     def outer(t, on, c, q):
         # the performer's own keys run on Blender frames 1..n: play them at this frame, then come back to the scene's frame
-        sc = bpy.context.scene; now = sc.frame_current; held = {o: (tuple(o.location), o.hide_render) for o in ()}
+        sc = bpy.context.scene; now = sc.frame_current
         for x in rel:
             shift_keys(x, now - (int(q) + 1))
         sc.frame_set(now); pose(t, on, c, q)
@@ -130,8 +131,8 @@ def add_tower_strikes(place, f0, n):
     for i in (0, 1, 3):
         R = M @ Matrix.Rotation(math.pi / 2 * i, 4, "Z")
         for x in (-2.0, 2.0):
-            p, q = R @ Vector((x, -2.7, H * .80)), R @ Vector((x, -9., H * .79)); L.append((place.lamp(f"ev_bell{i}{x}", "AREA", p, (1., .62, .28), 0., 1.6, aim=q - p, gloss=False), 1500.)); place.lamps.pop()
-        p, q = R @ Vector((0, -9.5, H * .60)), R @ Vector((0, -4.5, H * .66)); L.append((place.lamp(f"ev_dial{i}", "SPOT", p, (1., .72, .40), 0., .5, aim=q - p, cone=75, gloss=False), 5200.)); place.lamps.pop()
+            p, q = R @ Vector((x, -2.7, H * .80)), R @ Vector((x, -9., H * .79)); L.append((place.lamp(f"ev_bell{i}{x}", "AREA", p, (1., .62, .28), 0., 1.6, aim=q - p, gloss=False), 4200.)); place.lamps.pop()
+        p, q = R @ Vector((0, -9.5, H * .60)), R @ Vector((0, -4.5, H * .66)); L.append((place.lamp(f"ev_dial{i}", "SPOT", p, (1., .72, .40), 0., .5, aim=q - p, cone=75, gloss=False), 9000.)); place.lamps.pop()
     glow = bpy.data.materials["NOC_LampWarm"].copy(); glow.name = "NOC_EV_Bell"; b = B()
     for i in (0, 1, 3):
         R = M @ Matrix.Rotation(math.pi / 2 * i, 4, "Z")
@@ -155,7 +156,7 @@ def add_moon_bats(place, f0, n):
     az, el, R = math.radians(-13.), math.radians(12.2), 690.; d = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
     r0 = R * math.tan(math.radians(1.05))
     def moon(k):
-        s = k.n("ShaderNodeSeparateXYZ", i0=k.n("ShaderNodeTexCoord").outputs["Object"]).outputs; p = k.n("ShaderNodeCombineXYZ", X=k.math("DIVIDE", s[0], r0), Y=k.math("DIVIDE", s[1], r0), Z=0.).outputs[0]; r = k.vm("LENGTH", p)
+        s = k.n("ShaderNodeSeparateXYZ", i0=k.n("ShaderNodeTexCoord").outputs["Object"]).outputs; p = k.n("ShaderNodeCombineXYZ", X=k.math("DIVIDE", s[0], r0), Y=k.math("DIVIDE", s[1], r0), Z=0.).outputs[0]; r = length(k, p)
         disc = k.ramp(r, .97, 1.02, 1., 0.); sea = k.ramp(k.noise(p, 1.35, 5., .55), .42, .60, 1., .55); cr = k.ramp(k.noise(p, 6., 5., .7), .35, .7, .85, 1.12)
         lv = level(k); veil = k.ramp(k.noise(k.n("ShaderNodeCombineXYZ", X=k.math("ADD", k.math("MULTIPLY", p_x(k, p), .55), level(k, "Drift")), Y=k.math("MULTIPLY", p_y(k, p), 1.3), Z=2.).outputs[0], .8, 6., .6), .34, .66, .16, 1.)
         halo = k.math("ADD", k.math("MULTIPLY", k.math("POWER", math.e, k.math("MULTIPLY", r, -.62)), .085), k.math("MULTIPLY", k.math("POWER", math.e, k.math("MULTIPLY", r, -.20)), .020)); halo = k.math("MULTIPLY", halo, k.ramp(r, 9., 13., 1., 0.))
@@ -214,7 +215,7 @@ def add_black_car(place, f0, n):
 # ------------------------------------------------------------------------------------------------ searchlight
 def add_searchlight(place, f0, n):
     """A lone searchlight from the docks wanders over the low cloud: soft beam in the rain, a drifting oval on the cloud base."""
-    src = Vector((-260., 380., 6.)); top = 210.; b = B(); ring = 40
+    src = Vector((-250., 330., 6.)); top = 135.; b = B(); ring = 40
     V = [(1.1 * math.cos(2 * math.pi * i / ring), 1.1 * math.sin(2 * math.pi * i / ring), 0.) for i in range(ring)] + [(math.cos(2 * math.pi * i / ring), math.sin(2 * math.pi * i / ring), 1.) for i in range(ring)]
     b.add(V, [(i, (i + 1) % ring, ring + (i + 1) % ring, ring + i) for i in range(ring)], "NOC_Black", smooth=True)
     def beam(k):
@@ -222,12 +223,12 @@ def add_searchlight(place, f0, n):
         z = k.n("ShaderNodeSeparateXYZ", i0=k.n("ShaderNodeTexCoord").outputs["Object"]).outputs[2]; w = k.ramp(k.noise(k.pos(), .03, 4., .6), .3, .7, .6, 1.25)
         return (.72, .84, 1., 1), k.math("MULTIPLY", k.math("MULTIPLY", k.math("POWER", f, 2.2), k.math("MULTIPLY", w, k.ramp(z, 0., 1., .115, .022))), level(k))
     def spot(k):
-        p = k.n("ShaderNodeTexCoord").outputs["Object"]; r = k.vm("LENGTH", p); cl = k.ramp(k.noise(k.pos(), .016, 7., .6), .32, .68, .25, 1.25)
+        p = k.n("ShaderNodeTexCoord").outputs["Object"]; r = length(k, p); cl = k.ramp(k.noise(k.pos(), .016, 7., .6), .32, .68, .25, 1.25)
         return (.72, .84, 1., 1), k.math("MULTIPLY", k.math("MULTIPLY", k.ramp(r, .30, 1., .155, 0.), cl), level(k))
     mb, ms = additive("NOC_EV_Beam", beam), additive("NOC_EV_Spot", spot); o = private(b.obj("NOC_EV_Beam", place.live)); o.data.materials[0] = mb; o.rotation_mode = "QUATERNION"
     d = B(); d.lathe([(0, 0), (.25, 0), (.5, 0), (.75, 0), (1., 0)], "NOC_Black", seg=48); s = private(d.obj("NOC_EV_Spot", place.live)); s.data.materials[0] = ms
     def pose(t, on, c, q):
-        T = n / 30.; e = sm(.2, 1.6, t) * (1 - sm(T - 1.6, T - .2, t)); hit = Vector((-175. + 85. * math.sin(.30 * t - 1.1), 560. + 70. * math.sin(.47 * t + .4), top)); S = src.copy(); sh = math.floor((c[1] + 100.) / P) * P if c[1] > 700 else 0.; S.y += sh; hit.y += sh
+        T = n / 30.; e = sm(.2, 1.6, t) * (1 - sm(T - 1.6, T - .2, t)); hit = Vector((-125. + 70. * math.sin(.42 * t - 1.3), 520. + 35. * math.sin(.47 * t + .4), top)); S = src.copy(); sh = math.floor((c[1] + 100.) / P) * P if c[1] > 700 else 0.; S.y += sh; hit.y += sh
         v = hit - S; o.location = S; o.rotation_quaternion = v.to_track_quat("Z", "Y"); o.scale = (17., 17., v.length); s.location = hit; k = v.normalized(); s.rotation_euler = (0, 0, math.atan2(k.y, k.x)); s.scale = (17. / max(.3, k.z), 17., 1.)
         for m in (mb, ms): value(m, "Level").default_value = e
         show([o, s], on)

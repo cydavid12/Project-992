@@ -3,7 +3,7 @@ import argparse, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 ap = argparse.ArgumentParser()
-for n, d in (("track", ""), ("out", ""), ("frames", "0"), ("clip", "loop"), ("size", "640x416"), ("quality", "final"), ("car", "")): ap.add_argument("--" + n, default=d)
+for n, d in (("track", ""), ("out", ""), ("frames", "0"), ("clip", "loop"), ("size", "640x416"), ("quality", "final"), ("car", ""), ("events", "")): ap.add_argument("--" + n, default=d)
 ap.add_argument("--strips", type=int, default=0, help="render a large still in N overlapping horizontal strips (F_s0.png ...), each a separate short render"); ap.add_argument("--samples", type=int, default=20); ap.add_argument("--threshold", type=float, default=.03); ap.add_argument("--check", action="store_true"); ap.add_argument("--jpg", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:]); t0 = time.time(); os.makedirs(a.out, exist_ok=True)
 import scene
@@ -13,7 +13,7 @@ if not os.path.exists(a.track + "/loop.npz"): scene.prepare(a.track)
 if os.environ.get("PROF"):
     import cProfile, pstats; pr = cProfile.Profile(); pr.enable()
 scene.CAR_LIB = a.car or None
-L = scene.build(a.clip, a.track, a.quality)
+L = scene.build(a.clip, a.track, a.quality, tuple(e for e in a.events.split(",") if e))
 if os.environ.get("PROF"):
     pr.disable(); pstats.Stats(pr).sort_stats("cumtime").print_stats(38)
 sc = bpy.context.scene; r, cy = sc.render, sc.cycles

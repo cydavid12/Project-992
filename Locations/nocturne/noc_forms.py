@@ -6,7 +6,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 import kit, plan
 from kit import B, inst
-from noc_mats import NT, blocks, new_mat
+from noc_mats import blocks, new_mat, scan
 
 P = plan.LAP
 TRAM = -8.6                                         # tram track: the inner oncoming lane, metres from the kerb lane
@@ -48,7 +48,7 @@ def poster(name, seed):
 
 
 kit.LIB.update({
-    "NOC_Tower": lambda n: blocks(n, 1.1, .5, .010, (.235, .220, .188), .22, .62, .4, .010),
+    "NOC_Tower": lambda n: scan(n, "medieval_blocks_03", 2.4, (1., .94, .82), 2.1, .5, 1.3, dirt=.7),
     "NOC_TowerTrim": lambda n: blocks(n, 1.9, 2.6, .006, (.270, .255, .220), .12, .55, .45, .005),
     "NOC_Pane": pane,
     "NOC_Posters": lambda n: poster(n, 3),
@@ -60,7 +60,7 @@ kit.LIB.update({
     "NOC_TramGlow": lambda n: kit.glow(n, (1., .74, .44), 7., False),
     "NOC_TramSign": lambda n: kit.glow(n, (1., .80, .52), 2.6, False),
     "NOC_TrackSteel": lambda n: kit.paint(n, (.34, .33, .32), .16, 1., .3),
-    "NOC_TrackBed": lambda n: blocks(n, .19, .12, .012, (.055, .054, .054), .30, .5, .25, .009, wet="concrete"),
+    "NOC_TrackBed": lambda n: scan(n, "cobblestone_floor_08", 1.5, (.86, .93, 1.), .36, .3, 1.4, dirt=.4, wet="concrete"),
     "NOC_Cable": lambda n: kit.paint(n, (.010, .010, .011), .5, 0., .3),
 })
 
@@ -140,7 +140,7 @@ def tower_lamps(at, yaw, H, w=4.5, faces=(0, 1, 3), watts=1.):
     for i in faces:
         R = M @ Matrix.Rotation(math.pi / 2 * i, 4, "Z") @ Matrix.Translation((0, -w, 0))
         for x in (-w * .62, w * .62):
-            p = R @ Vector((x, -2.6, .35)); q = R @ Vector((x * .55, .2, H * .40)); out.append((tuple(p), tuple(q - p), 1500. * watts, warm, 70))
+            p = R @ Vector((x, -2.6, .35)); q = R @ Vector((x * .55, .2, H * .40)); out.append((tuple(p), tuple(q - p), 3600. * watts, warm, 70))
         for x in (-w * .75, w * .75):
             p = R @ Vector((x, -1.35, H * .55 + .25)); q = R @ Vector((x * .5, .1, H * .69)); out.append((tuple(p), tuple(q - p), 230. * watts, amber, 95))
         p = R @ Vector((0, -1.3, H * .72 + 1.3)); q = R @ Vector((0, .2, H * .87)); out.append((tuple(p), tuple(q - p), 170. * watts, amber, 120))

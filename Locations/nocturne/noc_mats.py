@@ -54,6 +54,38 @@ def iron(name, col, rust=.5):
     return m
 
 
+TEX = os.path.join(ROOT, "cache", "nocturne")
+
+
+def scan(name, tex, size, tint, gain=1., sat=.6, nrm=1., rough=(0., 1.), dirt=.7, wet=None, film=(.15, .85), paint=None, moss=0.):
+    """Scanned stone, brick, paving or ironwork in world metres (whole repeats per lap), with large tone drift, soot and rain runs.
+    paint=(colour, amount): coats of paint of that colour where the scan is pale, bare rust where it is dark. film: rain film on walls."""
+    m, k, bs = new_mat(name); size = P / round(P / size)
+    wb, pos = k.n("ShaderNodeGroup", {"node_tree": kit._worldbox()}), k.pos(); uv = k.vm("SCALE", wb.outputs[0], scale=1 / size)
+    c, nn, r = (k.n("ShaderNodeTexImage", {"image": kit.image(f"{TEX}/{tex}_{q}.jpg", q != "d")}, Vector=uv).outputs[0] for q in "dnr")
+    lum = k.n("ShaderNodeRGBToBW", Color=c).outputs[0]
+    c = k.mix(1., k.n("ShaderNodeHueSaturation", Saturation=sat, Value=gain, Color=c).outputs[0], tint, "MULTIPLY")
+    if paint: c = k.mix(k.math("MULTIPLY", k.ramp(lum, .10, .22), paint[1]), c, k.mix(1., k.grey(k.ramp(lum, .1, .5, .55, 1.5)), paint[0], "MULTIPLY"))
+    big = k.noise(pos, .31, 4., .62); run = k.noise(k.vm("MULTIPLY", pos, (2.6, 2.6, .09)), 1.4, 5., .7)
+    c = k.mix(1., c, k.grey(k.ramp(big, .32, .68, .62, 1.22)), "MULTIPLY"); d = k.math("MULTIPLY", k.ramp(run, .46, .70), dirt); c = k.mix(d, c, (.009, .009, .009))
+    if moss: c = k.mix(k.math("MULTIPLY", k.ramp(big, .5, .64), moss), c, (.018, .026, .012))
+    k.set(bs.inputs["Base Color"], c)
+    k.set(bs.inputs["Roughness"], k.math("ADD", k.math("MULTIPLY", k.n("ShaderNodeSeparateColor", Color=r).outputs[0], rough[1]), rough[0], clamp=True))
+    v = k.n("ShaderNodeSeparateXYZ", i0=k.vm("SUBTRACT", k.vm("SCALE", nn, scale=2.), (1, 1, 1))).outputs
+    t = k.vm("ADD", k.vm("SCALE", wb.outputs[1], scale=k.math("MULTIPLY", v[0], nrm)), k.vm("SCALE", wb.outputs[2], scale=k.math("MULTIPLY", v[1], nrm)))
+    k.set(bs.inputs["Normal"], k.vm("NORMALIZE", k.vm("ADD", k.n("ShaderNodeNewGeometry").outputs["Normal"], t)))
+    if wet: m["p992_wet"] = wet
+    else: k.set(bs.inputs["Coat Weight"], k.ramp(run, .40, .62, *film)); bs.inputs["Coat Roughness"].default_value = .12; bs.inputs["Coat IOR"].default_value = 1.33
+    return m
+
+
+def darken(m, f):
+    """Old harbour asphalt: bitumen-dark, so that the wet road shows its lamps and not its own colour."""
+    k = NT(m.node_tree); b = next((q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"), None)
+    if b is None or m.get("noc_dark"): return
+    s = b.inputs["Base Color"]; v = s.links[0].from_socket if s.links else tuple(s.default_value)[:3]; k.set(s, k.mix(1., v, (f, f, f * 1.03), "MULTIPLY")); m["noc_dark"] = 1
+
+
 def water(name):
     m, k, bs = new_mat(name); p = k.pos()
     im = bpy.data.images.get("NOC_Waves") or bpy.data.images.new("NOC_Waves", 256, 256, float_buffer=True, is_data=True)
@@ -192,16 +224,16 @@ def wrap(trees_skip=("P992", "TV_", "Traffic", "Life", "NOC_Sky")):
 
 glow = kit.glow
 kit.LIB.update({
-    "NOC_Granite": lambda n: blocks(n, 1.25, .52, .012, (.060, .062, .066), .35, .5, .3, .012),
+    "NOC_Granite": lambda n: scan(n, "medieval_blocks_03", 2.4, (.86, .93, 1.), 1.25, .35, 1.3, dirt=.75),
     "NOC_Trim": lambda n: blocks(n, 2.0, 3.0, .008, (.115, .114, .110), .16, .55, .4, .005),
     "NOC_Pale": lambda n: blocks(n, 1.6, .62, .012, (.30, .285, .25), .14, .7, .5, .006),
-    "NOC_Slate": lambda n: blocks(n, .5, .32, .012, (.055, .066, .070), .3, .5, .4, .01),
-    "NOC_Brick": lambda n: blocks(n, .235, .079, .009, (.125, .050, .032), .42, .7, .9, .006),
-    "NOC_Flag": lambda n: blocks(n, .92, .62, .007, (.105, .104, .102), .22, .6, .3, .004, wet="concrete"),
-    "NOC_Sett": lambda n: blocks(n, .20, .125, .014, (.070, .070, .072), .35, .55, .25, .012, wet="concrete"),
+    "NOC_Slate": lambda n: scan(n, "roof_slates_02", 3.2, (.62, .74, .86), .62, .25, 1.2, (-.12, .8), .5),
+    "NOC_Brick": lambda n: scan(n, "church_bricks_03", 1.5, (1., .84, .74), .85, .9, 1.3, dirt=.75),
+    "NOC_Flag": lambda n: scan(n, "precast_stone_paving", 1.9, (.90, .95, 1.), .62, .3, 1., dirt=.4, wet="concrete"),
+    "NOC_Sett": lambda n: scan(n, "cobblestone_floor_08", 1.5, (.86, .93, 1.), .40, .3, 1.4, dirt=.4, wet="concrete"),
     "NOC_Kerb": lambda n: blocks(n, 1.0, 2.0, .008, (.17, .17, .168), .15, .55, .3, .003, wet="concrete"),
-    "NOC_Quay": lambda n: blocks(n, 1.6, .6, .016, (.050, .052, .054), .3, .5, .25, .02, moss=.6),
-    "NOC_Iron": lambda n: iron(n, (.016, .026, .024), .55),
+    "NOC_Quay": lambda n: scan(n, "medieval_blocks_03", 2.4, (.80, .90, .95), .85, .3, 1.5, dirt=.8, moss=.6),
+    "NOC_Iron": lambda n: scan(n, "rusty_metal_04", 1.7, (1., .82, .68), .95, 1.1, 1.1, (-.08, .85), .45, film=(.35, .9), paint=((.036, .060, .054), .85)),
     "NOC_IronDark": lambda n: iron(n, (.012, .013, .014), .25),
     "NOC_Rail": lambda n: kit.paint(n, (.32, .31, .30), .25, 1., .3),
     "NOC_Timber": lambda n: kit.paint(n, (.035, .026, .020), .55, 0., .5, .3),
@@ -210,8 +242,8 @@ kit.LIB.update({
     "NOC_Black": lambda n: kit.paint(n, (.002, .002, .002), .9),
     "NOC_Door": lambda n: kit.paint(n, (.030, .045, .040), .4, 0., .7, .3, var=.25),
     "NOC_DoorRed": lambda n: kit.paint(n, (.075, .020, .014), .4, 0., .7, .3),
-    "NOC_Wagon": lambda n: iron(n, (.075, .026, .016), .7),
-    "NOC_WagonGrey": lambda n: iron(n, (.05, .055, .06), .5),
+    "NOC_Wagon": lambda n: scan(n, "rusty_metal_04", 1.9, (1., .70, .55), 1.1, 1.2, 1.1, (-.05, .9), .5, film=(.3, .8), paint=((.12, .038, .022), .8)),
+    "NOC_WagonGrey": lambda n: scan(n, "rusty_metal_04", 2.1, (1., .82, .7), 1., .9, 1.1, (-.05, .9), .5, film=(.3, .8), paint=((.085, .095, .10), .8)),
     "NOC_Water": water,
     "NOC_LampWarm": lambda n: glow(n, (1., .64, .32), 26., False),
     "NOC_LampAmber": lambda n: glow(n, (1., .50, .18), 14., False),

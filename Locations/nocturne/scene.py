@@ -110,8 +110,8 @@ class Place:
         lighting.brake_glow(body); bpy.data.objects["P992_BrakeGlow"].light_linking.receiver_collection = col["road"]
         self.accents = []
         for i, (c, w, size, at_, aim) in enumerate((((1., .70, .42), 30., (.5, .5), (-2.6, -7., 7.6), (0., -.4, .8)), ((1., .70, .42), 26., (.5, .5), (3.4, -5., 6.6), (.3, -.2, .8)),
-                                                   ((.55, .74, 1.), 9., (7., 3.), (0., -8.5, 4.6), (0., -.6, .8)), ((1., .62, .32), 16., (.5, 2.4), (5.4, -2., 1.8), (.9, .2, .7)), ((.7, .85, 1.), 12., (.5, 2.6), (-5.6, -1., 2.2), (-.9, .2, .7)),
-                                                   ((.8, .9, 1.), 20., (.12, .7), (-1.55, -1.9, .30), (-.8, -.2, .12)), ((.8, .9, 1.), 20., (.12, .7), (1.55, -1.9, .30), (.8, -.2, .12)))):
+                                                   ((.55, .74, 1.), 9., (7., 3.), (0., -8.5, 4.6), (0., -.6, .8)), ((1., .62, .32), 6., (.5, 2.4), (5.4, -2., 1.8), (.9, .2, .7)), ((.7, .85, 1.), 5., (.5, 2.6), (-5.6, -1., 2.2), (-.9, .2, .7)),
+                                                   ((.8, .9, 1.), 6., (.12, .7), (-1.55, -1.9, .30), (-.8, -.2, .12)), ((.8, .9, 1.), 6., (.12, .7), (1.55, -1.9, .30), (.8, -.2, .12)))):
             o = self.lamp(f"car{i}", "AREA", at_, c, w, size, aim=[b - a for a, b in zip(at_, aim)], parent=self.ego, shape="RECTANGLE"); o.visible_glossy = True
             o.light_linking.receiver_collection = self.car_only(cars); self.accents.append((o, i, w, at_))
         # ---- weather
@@ -125,7 +125,7 @@ class Place:
         roofs = [o for o in list(self.lap.all_objects) + list(self.inner.objects) if o.type == "MESH" and o.name.startswith(("NOC_Deck", "NOC_Bent", "NOC_Block", "NOC_Portal", "NOC_Pavement", "NOC_Prom", "NOC_Median", "NOC_Gore", "NOC_Yard", "NOC_Plug", "W992_noc_Road", "W992_link", "W992_out", "W992_in"))]
         keep = surface.shelter_bvh; weather_fx.surface.shelter_bvh = lambda _: None
         for m in bpy.data.materials:
-            if m.name.startswith(("W992_Asphalt", "W992_Patch")): m["p992_wet"] = "asphalt"
+            if m.name.startswith(("W992_Asphalt", "W992_Patch")): m["p992_wet"] = "asphalt"; noc_mats.darken(m, .52)
             elif m.name.startswith("W992_Paint"): m["p992_wet"] = "paint_line"
             elif m.name.startswith(("W992_Gutter", "W992_Kerb", "W992_Path")): m["p992_wet"] = "concrete"
         import rain                                          # night rain is seen only against lamps: draw the lit streaks at full weight
@@ -139,6 +139,11 @@ class Place:
         self.waves = noc_mats.Waves(); n1, n2 = noc_mats.wrap(), noc_mats.haze(.0031)
         sc.view_settings.exposure = EV; self.lighting = lighting
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 7, 2, 3, 6, 24; cy.volume_bounces = 2
+        import sky_blender                                   # only real signs near the road light their surroundings; every lamp has its own light
+        lit = [m for m in bpy.data.materials if m.node_tree and m.cycles.emission_sampling != "NONE"]
+        for m in lit:
+            if not sky_blender._glows(m.node_tree) or m.name.startswith(("BLD_pane", "BLD_window", "BLD_glass", "BLD_room", "TV_", "NOC_")): m.cycles.emission_sampling = "NONE"
+        print("LIGHTS", [m.name for m in lit if m.cycles.emission_sampling != "NONE"])
         lib._m.clear(); self.trim()
         print("PLACE", len(bpy.data.objects), "objects", len(self.lamps), "lamps; wrapped", n1, "hazed", n2, "people", len(acts), "train", round(self.trainL, 1), "wet", len(self.fx.wet_materials), flush=True)
 
@@ -187,7 +192,7 @@ class Place:
         import noc_place as N, noc_forms, buildings
         self.lamps = []; warm, amber, cool = (1., .67, .36), (1., .50, .20), (.76, .88, 1.)
         for i, p in enumerate(posts):
-            self.lamp(f"post{i}", "AREA", p, warm, 720., .42, reach=150.)
+            self.lamp(f"post{i}", "AREA", p, warm, 340., .42, reach=150.)
         for i, (y, use) in enumerate(bents):
             if i % 2 == 0:                                       # pendants in the roadway bays
                 self.lamp(f"pend{i}", "AREA", (self.plan.x_road(y) - 1.7, y, 4.85), amber, 420., .34, reach=120.)
@@ -278,7 +283,7 @@ class Place:
         y0 = plan.MOUTH_OUT if self.clip == "departure" else 1e9; inn = _s(y0, y0 + 14., ey) if self.clip == "departure" else 1. - _s(plan.MOUTH_IN - 14, plan.MOUTH_IN, ey) if self.clip == "arrival" else 0.
         for o, i, w, p in self.accents:
             if i < 2 or i in (3, 4):
-                u = ((ey + (0., 10., 0., 4., 13.)[i]) / 20.) % 1.; o.location.y = p[1] + 7. - 14. * u; w *= .45; w *= .25 + .75 * _s(0., .25, u) * (1. - _s(.7, 1., u))
+                u = ((ey + (0., 10., 0., 4., 13.)[i]) / 20.) % 1.; o.location.y = p[1] + 7. - 14. * u; w *= .12; w *= .25 + .75 * _s(0., .25, u) * (1. - _s(.7, 1., u))
             o.data.energy = float(w * (1. - .92 * inn))
         # vehicles
         for v, kind, lane, a in self.traffic:

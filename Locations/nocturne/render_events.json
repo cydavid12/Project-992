@@ -1,1 +1,94 @@
-[]
+[
+ {
+  "id": "ledge-figure",
+  "form": "patch",
+  "rarity": "legendary",
+  "tags": [
+   "figure",
+   "weather"
+  ],
+  "f0": 1700,
+  "f1": 230,
+  "rect": [
+   0,
+   0,
+   2560,
+   1100
+  ],
+  "feather": 48,
+  "note": "hooded figure on the corner of the granite block, seen in distant lightning"
+ },
+ {
+  "id": "tower-strikes",
+  "form": "patch",
+  "rarity": "uncommon",
+  "tags": [
+   "landmark"
+  ],
+  "f0": 470,
+  "f1": 690,
+  "rect": [
+   640,
+   0,
+   1000,
+   1000
+  ],
+  "feather": 48,
+  "note": "the clock over the bend strikes four; light swells in the belfry"
+ },
+ {
+  "id": "moon-bats",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "wildlife",
+   "sky"
+  ],
+  "f0": 1470,
+  "f1": 1680,
+  "rect": [
+   0,
+   0,
+   1500,
+   820
+  ],
+  "feather": 48,
+  "note": "the cloud thins, bats cross the moon"
+ },
+ {
+  "id": "black-car",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "vehicle"
+  ],
+  "f0": 1290,
+  "f1": 1440,
+  "rect": [
+   0,
+   560,
+   1300,
+   900
+  ],
+  "feather": 48,
+  "note": "unmarked black armoured car passes the other way"
+ },
+ {
+  "id": "searchlight",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "sky"
+  ],
+  "f0": 20,
+  "f1": 260,
+  "rect": [
+   0,
+   0,
+   1500,
+   1000
+  ],
+  "feather": 48,
+  "note": "lone searchlight on the low cloud"
+ }
+]
