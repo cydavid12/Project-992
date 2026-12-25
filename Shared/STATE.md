@@ -471,3 +471,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 09:05: cast merged and paused: crashes never touch the Porsche in 10 scenes, contact pictured; drone show and hologram fish repaired; 19 missing scenes coded, mostly unseen; for Miami still unreadable: dolphins, speedboat, airboat, flamingos, seaplane, villain chase. Causeway side walls too high: hide the water (real about 1 m): worldgen.
 - 08:35 UTC: OWNER ASLEEP; work through the night, no messages except full-size pictures, blockers, morning summary about 13:00 UTC. Hourly check updated for version one.
 - 08:36 UTC: real.json rebuilt from 210 real drives and photographs.
+- CORRECTION: with 113 real day drives our day picture has only 2 of 30 values outside; the road is about half as rich as real, not a sixth; walls and sky inside the range. Teams corrected. Tell the owner in the morning summary.
