@@ -29,7 +29,7 @@ def open_shop(A, kit, kind, x, y, z, yaw, tint, accent, floors):
     if not hasattr(A, "stores"):
         A.stores = stores.Street("amalfi", seed=5)
     q = INSET.get(kind, .75); x, y = x - math.sin(yaw) * q, y + math.cos(yaw) * q; s = A.stores.add(kind, (x, y, z), yaw)
-    A.stores.over(kit, "amalfi", s, floors=floors, floor_h=3.05, tint=tint, accent=accent, roof="terrace", use="home", lit=.0, clutter=.8, wear=1.15)
+    A.stores.over(kit, "amalfi", s, floors=floors, floor_h=3.05, tint=tint, accent=accent, roof="terrace", use="home", lit=.0, clutter=.8, wear=.7)
     w, d, h = s["size"]; c, e = math.cos(yaw), math.sin(yaw); cut = 0
     for ob in [o for o in A.lap.objects if o.name.startswith("AM_Land") and o.type == "MESH"]:
         M = np.array(ob.matrix_world); n = len(ob.data.vertices); P = np.empty(3 * n, "f"); ob.data.vertices.foreach_get("co", P); P = P.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
@@ -41,7 +41,7 @@ def open_shop(A, kit, kind, x, y, z, yaw, tint, accent, floors):
 
 def finish_shops(A):
     if hasattr(A, "stores"):
-        A.stores.build(A.green, camera=tuple(float(q) for q in A.surf.point(530.0, 1.5)), season="summer"); A.stores.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.6, gain=.45)
+        A.stores.build(A.green, camera=tuple(float(q) for q in A.surf.point(530.0, 1.5)), season="summer"); A.stores.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.22, gain=.45)
 
 
 def _balls(parts):
@@ -171,7 +171,7 @@ def clouds(A):
     tilt = nt("ShaderNodeVectorRotate", 0, dict(rotation_type="Z_AXIS"), Vector=nt("ShaderNodeCombineXYZ", 0, None, _0=a, _1=nt.mul(e, 1.6)), Angle=.22); streak = n(nt.v("MULTIPLY", tilt, (.045, .42, 1)), 8.0, .62, .9); patch = n(P(.035, .07, 3.0), 3.0, .5); fibre = n(nt.v("MULTIPLY", tilt, (.16, 2.6, 1)), 5.0, .6, .5)
     ci = nt.mul(nt.mul(nt.ramp(streak, .46, .74), nt.ramp(patch, .44, .62)), nt.mul(nt.ramp(fibre, .25, .75, .55, 1.0), nt.mul(nt.ramp(e, 3.5, 9.0), nt.ramp(e, 38.0, 24.0))))
     top = nt.add(1.0, nt.mul(nt.ramp(n(P(.11, 0.0, 9.0), 3.0, .5), .42, .72), 2.6)); puff = n(P(.55, 1.3, 5.0), 6.0, .55); cu = nt.mul(nt.ramp(nt.sub(nt.add(e, nt.mul(nt.sub(puff, .5), 2.6)), top), .25, -.55), nt.mul(nt.ramp(e, .5, 1.6), nt.ramp(top, 1.25, 1.9)))
-    al = nt.m("MAXIMUM", nt.mul(ci, .50), nt.mul(cu, .30)); em = nt("ShaderNodeEmission", 0, None, Color=nt.col(nt.ramp(cu, 0, .5), (.93, .95, 1.0), (.88, .89, .93)), Strength=CLOUD); nt("ShaderNodeOutputMaterial", None, None, Surface=nt("ShaderNodeMixShader", 0, None, _0=al, _1=nt("ShaderNodeBsdfTransparent", 0), _2=em)); m.cycles.emission_sampling = "NONE"
+    al = nt.m("MAXIMUM", nt.mul(ci, .50), nt.mul(cu, .13)); em = nt("ShaderNodeEmission", 0, None, Color=nt.col(nt.ramp(cu, 0, .5), (.93, .95, 1.0), (.88, .89, .93)), Strength=CLOUD); nt("ShaderNodeOutputMaterial", None, None, Surface=nt("ShaderNodeMixShader", 0, None, _0=al, _1=nt("ShaderNodeBsdfTransparent", 0), _2=em)); m.cycles.emission_sampling = "NONE"
     I, J = 121, 16; az = np.linspace(0, 360, I); el = np.linspace(.2, 40, J); V, U = [], []
     for q in el:
         for w in az:

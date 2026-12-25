@@ -161,7 +161,7 @@ class Amalfi:
         k = smooth(layout.MOUTH - 8, layout.MOUTH + 45, a) * (1 - smooth(layout.EXIT - 58, layout.EXIT - 4, a))
         low = 1.35
         if self.clip == "departure":
-            k = smooth(layout.MOUTH - 8, layout.MOUTH + 45, s); low += (.3 - low) * smooth(layout.MOUTH + 25, layout.MOUTH + 90, s)
+            k = smooth(layout.MOUTH - 8, layout.MOUTH + 45, s); low += (.3 - low) * smooth(layout.MOUTH + 8, layout.MOUTH + 52, s)
         elif self.clip == "arrival":
             k = 1 - smooth(layout.EXIT - 58, layout.EXIT - 4, s); low += (.3 - low) * (1 - smooth(layout.EXIT - 90, layout.EXIT - 25, s))
         return dress.EV + (low - dress.EV) * float(k)

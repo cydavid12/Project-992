@@ -142,7 +142,7 @@ def village(A, quality):
     def pick(**k):                                                        # remembers the drawn colours, so that a shop's house wears them
         look.update(k); return k
     house = lambda x, y, z, yaw, w, d, fl, **k: mute[0].add("amalfi", at=(x, y, z), yaw=yaw, width=w, depth=d, floors=fl, floor_h=3.05, **pick(tint=rng.choice(TINTS), accent=rng.choice(BLUES)),
-                                                        roof=k.pop("roof", rng.choice(("terrace", "terrace", "terrace", "tile", "vault"))), blank=("back",), use="home", lit=.0, **k)
+                                                        roof=k.pop("roof", rng.choice(("terrace", "terrace", "terrace", "tile", "vault"))), blank=("back",), use="home", lit=.0, **{"wear": .5, **k})
     # street fronts
     for side, s0, s1 in (("left", M["village"][0] - 16, M["village2"][1] + 6), ("right", M["village"][0] + 8, M["village2"][1] + 2)):
         s = s0; sg = -1 if side == "left" else 1; front = 0
@@ -153,7 +153,7 @@ def village(A, quality):
             x, y = x + sg * math.cos(f["yaw"]) * bow, y + sg * math.sin(f["yaw"]) * bow
             if _fits(rects, x, y, yaw, w - .3, 7.5, -.25):
                 shop = street.shop_at(A, side, front, w); front += 1; mute[0] = street.Mute(kit) if shop else kit
-                house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace", clutter=.8, wear=1.15)
+                house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace", clutter=.8, wear=.7)
                 if shop:
                     street.open_shop(A, kit, shop, x, y, z - .02, yaw, look["tint"], look["accent"], 2 if sg < 0 else 1)
                 rects.append((x, y, yaw, w, 7.5)); A.street.append((x, y, z, yaw, w, sg, m))
@@ -194,7 +194,7 @@ def village(A, quality):
     for i, (x, y, z, yaw, w, sg, m) in enumerate(A.street):                    # parked scooters and pots between the doors
         if i % 2 == 0:
             o = w * g3.uniform(-.38, .38); kit.part("pavement", at=(x + o * math.cos(yaw), y + o * math.sin(yaw), z), yaw=yaw, kind=("scooter", "planter", "flowers", "scooter")[i // 2 % 4], seed=i, w=1.8)
-    kit.build(A.green); street.finish_shops(A); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.75, pixel=36 / (18 / math.tan(math.radians(27.5))) / 2560, gain=.3); A.kit = kit
+    kit.build(A.green); street.finish_shops(A); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.22, pixel=36 / (18 / math.tan(math.radians(27.5))) / 2560, gain=.3); A.kit = kit
     print("village", count, "terrace houses,", len(kit.buildings), "in all", kit.stats())
 
 
@@ -538,6 +538,10 @@ def shoals(mat):
     d = nt.attr("depth"); weed = nt("ShaderNodeTexNoise", 0, None, Vector=nt("ShaderNodeTexCoord", "Object"), Scale=.028, Detail=5.0, Roughness=.6)
     f = nt.mul(nt.ramp(d, 13.0, 1.5), nt.ramp(weed, .60, .44, .45, 1.0)); lit = nt.col(nt.ramp(d, 6.0, .8), (.010, .175, .215), (.060, .400, .370))
     t.links.new(nt.col(f, src, lit), bs.inputs["Base Color"])
+    # cat's paws and slicks: the breeze roughens the water in long patches
+    P = nt.v("MULTIPLY", nt("ShaderNodeVectorRotate", 0, dict(rotation_type="Z_AXIS"), Vector=nt("ShaderNodeTexCoord", "Object"), Angle=.7), (.004, .022, 0)); w = nt("ShaderNodeTexNoise", 0, None, Vector=P, Scale=1.0, Detail=6.0, Roughness=.62, Distortion=.6)
+    for nd in [n for n in t.nodes if n.type in ("BSDF_PRINCIPLED", "BSDF_GLOSSY")]:
+        q = nd.inputs["Roughness"]; r = q.links[0].from_socket if q.links else q.default_value; t.links.new(nt.add(r, nt.ramp(w, .42, .60, 0, .13)), q)
 
 
 def grade(A):

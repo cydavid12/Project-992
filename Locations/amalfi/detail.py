@@ -68,9 +68,13 @@ def macro_land(m, step):
     from terrain_mat import Coords
     t = m.node_tree; nt = NT(t); C = Coords(nt, step[:2]); n = lambda sc, d, r=.62: C.noise(1 / sc, d, r, seed=20 + sc)
     g = nt.attr("grass"); a, b, c_ = n(.35, 7.0, .7), n(2.4, 6.0, .72), n(9.0, 4.0); st = nt.mul(nt.ramp(nt.add(nt.mul(a, .5), nt.mul(b, .5)), .50, .57), nt.ramp(g, .15, .45)); straw = nt.mul(nt.ramp(nt.add(nt.mul(a, .35), nt.mul(b, .65)), .40, .52), nt.ramp(g, .1, .4))
-    bs = next(q for q in t.nodes if q.type == "BSDF_PRINCIPLED")
+    bs = next(q for q in t.nodes if q.type == "BSDF_PRINCIPLED"); rk = nt.ramp(nt.attr("rock"), .35, .75); j1, j2 = n(.55, 7.0, .66), n(1.9, 7.0, .7); run = C.noise(1.6, 6, .66, squash=11, seed=41); red = n(.12, 4.0)
+    def stone(c):
+        """Limestone as it is: joints, black algae runs, rust-coloured seeps, freshly broken pale faces."""
+        joint = nt.m("MAXIMUM", nt.ramp(nt.m("ABSOLUTE", nt.sub(j1, .5)), .020, .003), nt.mul(nt.ramp(nt.m("ABSOLUTE", nt.sub(j2, .5)), .022, .004), .7)); q = nt.scale(c, nt.ramp(j2, .32, .68, .66, 1.22)); q = nt.v("MULTIPLY", q, nt.col(nt.mul(nt.ramp(run, .52, .66), nt.ramp(red, .40, .55)), (1, 1, 1), (.40, .41, .42)))
+        q = nt.v("MULTIPLY", q, nt.col(nt.mul(nt.ramp(red, .52, .64), nt.ramp(j1, .40, .60)), (1, 1, 1), (1.02, .72, .46))); return nt.col(rk, c, nt.scale(q, nt.lerp(joint, 1.0, .34)))
     def f(c):
-        c = nt.col(nt.mul(straw, .62), c, nt.scale((.235, .185, .088), nt.ramp(c_, .3, .7, .6, 1.35))); return nt.col(nt.mul(st, .80), c, nt.scale((.37, .33, .265), nt.ramp(c_, .3, .7, .62, 1.25)))
+        c = nt.col(nt.mul(straw, .62), c, nt.scale((.235, .185, .088), nt.ramp(c_, .3, .7, .6, 1.35))); return stone(nt.col(nt.mul(st, .80), c, nt.scale((.37, .33, .265), nt.ramp(c_, .3, .7, .62, 1.25))))
     _link_after(t, bs.inputs["Base Color"], f)
 
 
@@ -149,8 +153,8 @@ def opuntia(name, seed, mats, n=26):
         else:
             q = pads[int(g.integers(max(0, i - 13), i))]; an = g.uniform(-1.0, 1.0); o = q[0] + (q[1] * math.cos(an) * q[3] * 1.9 + q[2] * math.sin(an) * q[3] * .75); up = q[1] * math.cos(an) + q[2] * math.sin(an) + [g.normal(0, .25), g.normal(0, .25), .35]
         up = up / np.linalg.norm(up); sd = np.cross(up, g.normal(size=3)); sd /= np.linalg.norm(sd); r = g.uniform(.15, .24) * (1 if i < 14 else .8); pads.append((o, up, sd, r)); nn = np.cross(up, sd); c = o + up * r
-        p = c + ball[:, :1] * sd * r * .74 + ball[:, 2:] * up * r * 1.08 + ball[:, 1:2] * nn * .030; V.append(p); F.append(BF + k); k += len(p); T.append(np.full(len(p), g.uniform(.3, .85))); MI.append(np.zeros(len(BF), int))
-        if i > 9 and g.random() < .6:
+        p = c + ball[:, :1] * sd * r * .74 + ball[:, 2:] * up * r * 1.08 + ball[:, 1:2] * nn * .019; V.append(p); F.append(BF + k); k += len(p); T.append(np.full(len(p), g.uniform(.3, .85))); MI.append(np.zeros(len(BF), int))
+        if i > 9 and g.random() < .22:
             for an in g.uniform(-1, 1, int(g.integers(1, 5))):
                 e = up * math.cos(an) + sd * math.sin(an) * .74; p = c + e * r * 1.12 + (ball * [.024, .024, .036]); V.append(p); F.append(BF + k); k += len(p); T.append(np.full(len(p), .5)); MI.append(np.ones(len(BF), int))
     return _emit(name, V, F, T, mats, MI, True)
