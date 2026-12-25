@@ -250,6 +250,21 @@ class City:
         n = max(0, int(round((body - gh) / q["fh"])))
         if n:
             h.fh = (body - gh) / n
+            if h.fh < 2.65:                                      # low storeys: take the height from the ground floor, else drop one
+                gh2 = body - 2.7 * n
+                if gh2 >= 2.7:
+                    gh, h.fh = gh2, 2.7
+                elif n > 1:
+                    n -= 1
+                    h.fh = (body - gh) / n
+                else:
+                    n, gh, h.fh = 0, body, q["fh"]
+            elif h.fh > 4.4 and n:                               # one more storey fits better than one very high one
+                if (body - gh) / (n + 1) >= 2.65:
+                    n += 1
+                else:
+                    gh = body - 3.4 * n
+                h.fh = (body - gh) / n
         else:
             gh, h.fh = body, q["fh"]
         h.gh, h.n = gh, n                                         # n = floors above the ground floor

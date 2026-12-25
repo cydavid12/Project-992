@@ -20,6 +20,7 @@ def load(slug, fresh=False):
     if not fresh and os.path.exists(p):
         k, g, c = pickle.load(open(p, "rb"))
         if k == h.hexdigest():
+            g.houses = c
             return g, c
     g = wg_ground.Ground(slug)
     npz, g.P._npz = g.P._npz, None
@@ -29,4 +30,5 @@ def load(slug, fresh=False):
     c = wg_buildings.City(g)
     pickle.dump((h.hexdigest(), g, c), open(p + ".part", "wb"))
     os.replace(p + ".part", p)
+    g.houses = c
     return g, c
