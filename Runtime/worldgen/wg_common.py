@@ -69,17 +69,19 @@ class Mesh:
             n = np.cross(p[:, 1] - p[:, 0], p[:, 3] - p[:, 0])
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
-        def ex(a):
+        def ex(a, corner=False):
             if a is None:
                 return None
             a = np.asarray(a, float)
-            if a.ndim == 1:
+            if a.ndim == 2 and corner:                       # one pattern of four corners for every quad
+                a = np.broadcast_to(a[None], (k, 4, a.shape[1]))
+            elif a.ndim == 1:
                 a = np.broadcast_to(a, (k, 4, a.shape[0]))
             elif a.ndim == 2:
                 a = np.broadcast_to(a[:, None], (k, 4, a.shape[1]))
             return a.reshape(k * 4, -1)
         f = (np.arange(k)[:, None] * 4 + np.array([[0, 1, 2, 0, 2, 3]])).reshape(-1, 3)
-        self.add(mat, p.reshape(-1, 3), f, ex(n), ex(uv), ex(uv2), ex(col), ex(c0))
+        self.add(mat, p.reshape(-1, 3), f, ex(n), ex(uv, True), ex(uv2), ex(col), ex(c0))
 
     def merge(self, o):
         for k, l in o.parts.items():
