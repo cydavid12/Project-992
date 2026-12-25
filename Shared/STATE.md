@@ -299,3 +299,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Running: local "Porsche real in chase view" (Vehicle/), local "road surfaces" (World/road*), cloud lib/photolook (reference comparison, camera look, blind test tool, Shared/PHOTOREAL.md).
 - New acceptance: blind sheet of real photographs and our crops at equal size. A place passes only if its near ground, car, mid distance and sky each survive that; the coordinator states the giveaways that remain, never just "looks good".
 - All extras (new events, features) rank below this.
+- 00:50 UTC, user: "you're not done until they look like real life, so lock in". This is the definition of done for all ten places. Events and extras are on hold in every location session.
