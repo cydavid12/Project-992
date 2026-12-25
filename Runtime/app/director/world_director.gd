@@ -9,6 +9,7 @@ const Events := preload("world_events.gd")
 const Clock := preload("sky_clock.gd")
 const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
+const Busy := preload("busy.gd")
 const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
 const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
@@ -22,6 +23,7 @@ var sim: Sim
 var weather: Weather
 var events: Events
 var ambient := Ambient.new()
+var busy := Busy.new()
 var car: Porsche
 var place := ""
 var local := 0.0                 # Unix time plus zone offset
@@ -183,7 +185,7 @@ func _conditions() -> void:
 	sim.fill = lerpf(0.86, 0.68, clampf((h - 7.0) / 3.0, 0.0, 1.0)) if h < 17.0 else lerpf(0.68, 0.86, clampf((h - 17.0) / 4.0, 0.0, 1.0))
 	var i := int(h)
 	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
-	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
+	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
 	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
 	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
 
