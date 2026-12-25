@@ -24,6 +24,7 @@ func run() -> void:
 	var j: Node3D = main.venue.journey; var was := {}; var from: String = main.slug; var t0 := Time.get_ticks_msec(); var worst := {"side": 0.0, "along": 0.0, "up": 0.0, "cam": 0.0, "yaw": 0.0, "ms": 0.0}; var crossed := false; var drawn := DisplayServer.get_name() != "headless"
 	var shots: Array = Array(o.text("at", "-190,-120,-70,-2,3,60,120,150").split(",")).map(func(s: String) -> float: return float(s)); var k := 0; var seconds := 0.0
 	# On this machine the next place loads in real time, the drive does not: hold the car at the start until it is ready.
+	RenderingServer.render_loop_enabled = false
 	while not main.venue.journey.next.get("ready", false) and Time.get_ticks_msec() - t0 < 25000 and o.text("to") != "loop":
 		main.venue.frame(main.director.ego(), main.director.weather(), 0.0); main.venue._wait = 0.0; await process_frame
 	print(main.venue.plan, main.venue.built); print("waited ", Time.get_ticks_msec() - t0, " ms: ", j.log_line, " next ", j.next.keys())
@@ -38,8 +39,9 @@ func run() -> void:
 				elif ms > 20.0: print("   crossing frame took ", snappedf(ms, 0.1), " ms")
 			was = {"c": c, "q": q, "y": y}; crossed = crossed or j.act.crossed
 			if drawn and k < shots.size() and j.x_now >= shots[k]:
-				for r in 14: main._frame(0.0, false) if r % 5 == 0 else null; await RenderingServer.frame_post_draw
-				root.get_texture().get_image().save_png(o.text("shots") + "_%d.png" % k); print("shot ", k, " X ", snappedf(j.x_now, 0.1), " ev ", snappedf(main.rig.ev, 0.01), " in ", main.slug, " traffic ", main._traffic.size(), " ghosts ", j._ghosts.size()); k += 1
+				RenderingServer.render_loop_enabled = true
+				for r in 10: main._frame(0.0, false); await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(o.text("shots") + "_%d.png" % k); print("shot ", k, " X ", snappedf(j.x_now, 0.1), " ev ", snappedf(main.rig.ev, 0.01), " in ", main.slug, " traffic ", main._traffic.size(), " ghosts ", j._ghosts.size()); k += 1; RenderingServer.render_loop_enabled = false
 		elif crossed: break
 		if i % 8 == 0: await process_frame
 	print("worst per frame ", worst); print(j.log_line)
