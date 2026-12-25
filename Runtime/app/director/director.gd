@@ -1,0 +1,395 @@
+extends RefCounted
+## The Infinite World Director. Make one, call `begin`, then `frame(delta)` for every picture. Usage: Runtime/director/API.md.
+const Graph := preload("road_graph.gd")
+const Seeds := preload("seeds.gd")
+const Planner := preload("route_planner.gd")
+const Sim := preload("traffic_sim.gd")
+const Weather := preload("weather.gd")
+const Events := preload("world_events.gd")
+const Clock := preload("sky_clock.gd")
+const Ambient := preload("ambient.gd")
+const Porsche := preload("porsche.gd")
+const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
+const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
+const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
+
+var data := ""
+var state_path := ""
+var seeds: Seeds
+var graph: Graph
+var planner: Planner
+var sim: Sim
+var weather: Weather
+var events: Events
+var ambient := Ambient.new()
+var car: Porsche
+var place := ""
+var local := 0.0                 # Unix time plus zone offset
+var bias := 0.0
+var places := {}                 # what is remembered of each place
+var leaving := false
+var sky := {}
+var density_scale := 1.0         # set by the performance preset, 0.3 to 1.5
+var fixed_place := ""            # not empty: stay here
+var available: Array = []
+var fade := false                # true for one frame after a cut that was not hidden by a tunnel
+var news: Array = []             # what happened since the last frame: events, new place, new destination
+var _acc := 0.0
+var _edge := -1
+var _saved_at := 0.0
+var _slow := 1.0                 # real travel time over free travel time, learned per place
+var _leg := []                   # [start time, free time] of the current stretch
+var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
+
+
+## data_dir holds <place>.p9g and <place>.ambient.json; state is a JSON file that is made when missing. local: Unix time + zone offset (0 = ask the Mac).
+func begin(data_dir: String, state := "user://director.json", local_time := 0.0, seed_value := 0) -> bool:
+	data = data_dir
+	state_path = state
+	bias = Time.get_time_zone_from_system().bias * 60.0
+	local = local_time if local_time > 0.0 else Time.get_unix_time_from_system() + bias
+	available = Clock.ORDER.filter(func(p): return FileAccess.file_exists(data.path_join(p + ".p9g")))
+	if available.is_empty():
+		return false
+	seeds = Seeds.new(seed_value if seed_value != 0 else int(Time.get_unix_time_from_system() * 1000.0) ^ OS.get_process_id())
+	weather = Weather.new(seeds.of("weather"))
+	events = Events.new(seeds.of("events"))
+	var d = _load_state()
+	if d != null:
+		seeds.restore(d.seeds)
+		weather.rng = seeds.of("weather")
+		events.rng = seeds.of("events")
+		events.restore(d.events)
+		places = d.places
+		_enter(_due(), "resume", d)
+	else:
+		_enter(_due(), "start")
+	return true
+
+
+func _due(t := 0.0) -> String:
+	if fixed_place != "":
+		return fixed_place
+	var i := Clock.slot(local + t)
+	for k in 10:
+		if Clock.ORDER[(i + k) % 10] in available:
+			return Clock.ORDER[(i + k) % 10]
+	return available[0]
+
+
+func _enter(p: String, how: String, d = null) -> void:
+	if graph != null:
+		_remember()
+	if graph == null or graph.slug != p:
+		graph = Graph.new()
+		graph.load_file(data.path_join(p + ".p9g"))
+		ambient.load_file(data.path_join(p + ".ambient.json"), p)
+	place = p
+	planner = Planner.new(graph, seeds.of("route"))
+	sim = Sim.new(graph, seeds.of("traffic"), seeds.of("people"))
+	sim.now = local
+	var m = places.get(p)
+	if m != null and int(m.edges) == graph.ne:
+		planner.restore(m.planner)
+	weather.arrive(p, local, m.weather if m != null else null)
+	_slow = m.slow if m != null else 2.0
+	leaving = false
+	_conditions()
+	var e := -1
+	var s := 9.0
+	if how == "tunnel" and not graph.portals_in.is_empty():
+		e = graph.portals_in[seeds.of("route").randi() % graph.portals_in.size()]
+	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local):
+		e = int(d.edge)
+		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 12.0, 6.0))
+	if e < 0 or graph.edge_len[e] < 20.0:
+		var r := seeds.of("route")
+		for k in 200:
+			e = r.randi() % graph.ne
+			if graph.edge_len[e] > 120.0 and graph.edge_class[e] < 10 and not graph.edge_flags[e] & (Graph.TUNNEL | Graph.PORTAL_IN | Graph.PORTAL_OUT):
+				break
+		s = 9.0
+	var l := graph.edge_lane0[e] + graph.edge_lanes[e] / 2
+	sim.place(0, "porsche", l, s, minf(graph.lane_speed[l], graph.comfort(l, s)) * 0.6)
+	sim.route = PackedInt32Array([e])
+	sim.ridx = 0
+	_edge = -1
+	sim.clear_others()
+	car = Porsche.new(sim)
+	events.arrive(local)
+	planner.choose(e, local)
+	report.places += 1
+	fade = how != "tunnel"
+	news.append({"what": "place", "place": p, "how": how})
+
+
+func _conditions() -> void:
+	var h := fposmod(local, 86400.0) / 3600.0
+	sky = {"sun": Clock.sun(place, local), "moon": Clock.moon(place, local), "hour": h}
+	sim.mu = weather.grip()
+	sim.pace = weather.pace()
+	sim.hour = h
+	sim.fill = lerpf(0.86, 0.68, clampf((h - 7.0) / 3.0, 0.0, 1.0)) if h < 17.0 else lerpf(0.68, 0.86, clampf((h - 17.0) / 4.0, 0.0, 1.0))
+	var i := int(h)
+	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
+	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
+	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
+	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
+
+
+## One tenth of a second of world time.
+func tick() -> void:
+	local += Sim.DT
+	sim.step()
+	if sim.jumped:
+		_tunnel()
+	var e := graph.edge_of(sim.lane_of(0))
+	if e != _edge:
+		if _edge >= 0:
+			planner.drove(_edge, local)
+			report.km += graph.edge_len[_edge] / 1000.0
+			_leg.append([local, graph.edge_len[_edge] / graph.edge_speed[_edge]])
+			if _leg.size() > 120:
+				_leg.pop_front()
+				var free := 0.0
+				for q in _leg:
+					free += q[1]
+				_slow = lerpf(_slow, clampf((local - _leg[0][0]) / maxf(free, 1.0), 1.0, 6.0), 0.02)
+		_edge = e
+	if planner.busy:
+		var r := planner.work(220)
+		if not r.is_empty():
+			_join(r)
+	elif sim.tick % 10 == 3:
+		_guide()
+	if sim.tick % 10 == 0:
+		weather.step(1.0, local)
+		_conditions()
+		_events()
+		if sim.still[0] > report.max_wait:
+			report.max_wait = sim.still[0]
+		if absf(sim.still[0] - 240.0) < 0.55:
+			report.stuck += 1
+			sim.needs_route = true
+	if local - _saved_at > 60.0:
+		_saved_at = local
+		save()
+
+
+func _ahead_m() -> float:
+	var x := -sim.s_of(0)
+	for i in range(sim.ridx, sim.route.size()):
+		x += graph.edge_len[sim.route[i]]
+	return x
+
+
+func _guide() -> void:
+	var left := Clock.seconds_left(local)
+	if fixed_place == "" and available.size() > 1 and not leaving and not graph.portals_out.is_empty() and (left < 3000.0 or _due() != place):
+		var best := -1
+		var bt := 1e18
+		var e := sim.route[mini(sim.ridx + 2, sim.route.size() - 1)]
+		for k in graph.flow_goal.size():
+			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and graph.flow_time[k * graph.ne + e] < bt:
+				bt = graph.flow_time[k * graph.ne + e]
+				best = graph.flow_goal[k]
+		if (left < bt * _slow * 1.1 + 45.0 and _due(left + 1.0) != place) or _due() != place:
+			leaving = true
+			_cut()
+			planner.goal_name = "tunnel"
+			planner.start(sim.route[sim.route.size() - 1], best, local)
+			news.append({"what": "leaving", "to": _due(left + 1.0) if _due() == place else _due()})
+			return
+	if sim.needs_route or _ahead_m() < (1100.0 if graph.urban else 2500.0) and not (leaving and graph.edge_flags[sim.route[sim.route.size() - 1]] & Graph.PORTAL_OUT):
+		sim.needs_route = false
+		if leaving:
+			leaving = false
+			return
+		planner.choose(sim.route[sim.route.size() - 1], local)
+
+
+## Forget the route beyond what the car is already committed to.
+func _cut() -> void:
+	var last := graph.edge_of(sim.path[0][sim.path[0].size() - 1])
+	for i in range(sim.ridx, sim.route.size()):
+		if sim.route[i] == last:
+			sim.route = sim.route.slice(0, mini(i + 2, sim.route.size()))
+			return
+
+
+func _join(r: PackedInt32Array) -> void:
+	if r[0] != sim.route[sim.route.size() - 1]:
+		sim.needs_route = true
+		return
+	sim.route = sim.route.slice(maxi(sim.ridx - 1, 0))
+	sim.ridx = mini(sim.ridx, 1)
+	sim.route.append_array(r.slice(1))
+	report.routes += 1
+	if not leaving:
+		news.append({"what": "destination", "name": planner.goal_name, "kind": graph.meta.categories[planner.goal_cat]})
+
+
+func _tunnel() -> void:
+	var left := Clock.seconds_left(local)
+	var to := _due()
+	if to == place and left < EARLY:
+		to = _due(left + 1.0)
+	leaving = false
+	if to != place:
+		var x := left if left < Clock.SLOT * 0.5 else left - Clock.SLOT
+		report.handover.append(snappedf(-x, 0.1))
+		_enter(to, "tunnel")
+	else:
+		report.loops += 1
+		sim.needs_route = true
+		sim.route = PackedInt32Array([graph.edge_of(sim.lane_of(0))])
+		sim.ridx = 0
+		car.ready = false
+
+
+func _events() -> void:
+	var e := graph.edge_of(sim.lane_of(0))
+	var f := graph.edge_flags[e]
+	var d := Time.get_date_dict_from_unix_time(int(local))
+	var road := []
+	for k in graph.meta.flags:
+		if f & int(graph.meta.flags[k]):
+			road.append(k)
+	var x = events.step({"place": place, "now": local, "hour": sky.hour, "month": d.month, "date": "%02d-%02d" % [d.month, d.day], "weather": Weather.STATES[weather.state], "wind": weather.wind, "wet": weather.wet, "rain": weather.rain, "cloud": weather.cloud,
+		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": Clock.seconds_left(local)})
+	if x != null:
+		news.append({"what": "event", "event": x})
+
+
+## The Mac slept, or its clock was changed.
+func resync(local_time: float) -> void:
+	var gap := local_time - local
+	local = local_time
+	if _due() != place or gap < -5.0 or gap > 1800.0:
+		_remember()
+		_enter(_due(), "wake")
+	else:
+		sim.now = local
+		sim._drop_all(0)
+		sim.clear_others()
+		fade = gap > 120.0
+	news.append({"what": "wake", "gap": gap})
+
+
+## Everything one picture needs. Never does more than 0.3 s of world time, whatever delta says.
+func frame(delta: float, live := true) -> Dictionary:
+	if live:
+		var t := Time.get_unix_time_from_system() + bias
+		if absf(t - local) > 5.0:
+			resync(t)
+	_acc = minf(_acc + delta, 0.3)
+	while _acc >= Sim.DT:
+		_acc -= Sim.DT
+		tick()
+	var u := _acc / Sim.DT
+	var me := car.frame(u, delta)
+	var out := []
+	var night: bool = sky.sun.elevation < 0.02 or weather.rain > 0.3 or weather.visibility < 2000.0 or weather.snowfall > 0.1
+	for i in range(1, Sim.CAP):
+		if sim.on[i] == 1:
+			out.append({"id": i, "born": sim.born[i], "kind": sim.kind[i], "seed": sim.seed_of[i], "pose": sim.pose(i, u), "speed": sim.v[i], "brake": sim.a[i] < -0.5 or sim.v[i] < 0.05, "indicator": _npc_blink(i), "lights": night})
+	me["lights"] = night
+	me["wipers"] = clampf(weather.rain / 8.0, 0.25, 1.0) if weather.rain > 0.15 or weather.snowfall > 0.2 else 0.0
+	var f := graph.edge_flags[graph.edge_of(sim.lane_of(0))]
+	var r := {"time": local, "place": place, "car": me, "traffic": out, "people": _people_now(), "weather": weather.out(), "sky": sky, "events": events.active, "news": news, "fade": fade,
+		"tunnel": f & Graph.TUNNEL > 0, "portal": f & (Graph.PORTAL_IN | Graph.PORTAL_OUT) > 0, "ambient": ambient.at_time(local, Vector2(me.pose.origin.x, me.pose.origin.z), 6000.0, sky.hour, weather.wind, weather.visibility)}
+	news = []
+	fade = false
+	return r
+
+
+func _npc_blink(i: int) -> int:
+	var side := -1 if graph.left else 1
+	if sim.park[i] > 0.0:
+		return side
+	if sim.leave[i] > 0.0:
+		return -side
+	if sim.lc_dir[i] != 0:
+		return -side * sim.lc_dir[i]
+	for m in range(sim.pi[i], mini(sim.path[i].size(), sim.pi[i] + 2)):
+		var l: int = sim.path[i][m]
+		if l >= graph.nl and sim.start[i][m] - sim.odo[i] < 40.0:
+			var k := graph.conn_dir[l - graph.nl]
+			return 0 if k == 0 or k == 5 else -1 if k == 1 or k == 3 else 1
+	return 0
+
+
+func _people_now() -> Array:
+	var out := []
+	for k in sim.ped:
+		if k % 2 == 1:
+			var q: Dictionary = sim.ped[k]
+			var u := clampf((local - q.t0) / (q.t1 - q.t0 - 1.0), 0.0, 1.0)
+			var a: Vector2 = q.to if q.back else q.from
+			var b: Vector2 = q.from if q.back else q.to
+			var p := a.lerp(b, u)
+			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
+	for x in sim.xwait:
+		var h: Dictionary = sim.xwait[x]
+		if h.skip or local < h.t0:
+			continue
+		var l := graph.xing_lane[graph.xing0[x]]
+		var t := graph.dir(l, graph.xing_s[graph.xing0[x]])
+		var n := graph.xing0[x + 1] - graph.xing0[x]
+		var u := clampf((local - h.go) / (h.dur - 1.0), 0.0, 1.0) if h.go > 0.0 else 0.0
+		var c := Vector2(graph.xing_x[x], graph.xing_z[x]) + Vector2(-t.y, t.x) * (n * 1.65 + 1.6) * (1.0 - 2.0 * u)
+		out.append({"id": h.get("seed", x), "at": Vector3(c.x, graph.xing_y[x], c.y), "dir": Vector2(t.y, -t.x), "count": h.get("n", 1), "seed": h.get("seed", x), "walking": h.go > 0.0 and u < 1.0})
+	return out
+
+
+## Lamps within r metres: per approach road, what each movement shows. The world draws exactly these.
+func signals_near(at: Vector2, r: float) -> Array:
+	var out := []
+	for e in graph.edges_near(at.x, at.y, r):
+		if not graph.edge_flags[e] & Graph.SIGNAL_END:
+			continue
+		var l0 := graph.edge_lane0[e]
+		var q := graph.pos(l0, graph.lane_len[l0])
+		if Vector2(q.x, q.z).distance_to(at) > r:
+			continue
+		var m := {}
+		for l in range(l0, l0 + graph.edge_lanes[e]):
+			for c in range(graph.lane_conn0[l], graph.lane_conn0[l + 1]):
+				if graph.conn_tls[c] >= 0:
+					var k: int = [0, 1, 2, 1, 2, 0][graph.conn_dir[c]]
+					m[k] = maxi(m.get(k, 0), graph.signal_of(c, sim.now))
+		out.append({"edge": e, "at": q, "dir": graph.dir(l0, graph.lane_len[l0]), "lanes": graph.edge_lanes[e], "through": m.get(0, -1), "left": m.get(1, -1), "right": m.get(2, -1)})
+	return out
+
+
+func guidance() -> Dictionary:
+	var d := 0.0
+	for m in range(sim.pi[0], sim.path[0].size()):
+		var l: int = sim.path[0][m]
+		if l >= graph.nl and graph.conn_dir[l - graph.nl] in [1, 2, 3, 4]:
+			d = sim.start[0][m] - sim.odo[0]
+			var e := graph.edge_of(l)
+			return {"to": planner.goal_name, "turn": "left" if graph.conn_dir[l - graph.nl] in [1, 3] else "right", "in": maxf(d, 0.0), "onto": graph.names[graph.edge_name[e]], "ahead": _ahead_m()}
+	return {"to": planner.goal_name, "turn": "straight", "in": _ahead_m(), "onto": "", "ahead": _ahead_m()}
+
+
+# ------------------------------------------------------------------ memory
+func _remember() -> void:
+	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": weather.save(local), "slow": _slow}
+
+
+func save() -> void:
+	_remember()
+	var f := FileAccess.open(state_path + ".new", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"schema": "p992.director-state/1", "local": local, "place": place, "edges": graph.ne, "edge": graph.edge_of(sim.lane_of(0)), "s": sim.s_of(0) if sim.lane_of(0) < graph.nl else 6.0, "seeds": seeds.save(), "places": places, "events": events.save()}))
+	f.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(state_path + ".new"), ProjectSettings.globalize_path(state_path))
+
+
+func _load_state():
+	if not FileAccess.file_exists(state_path):
+		return null
+	var d = JSON.parse_string(FileAccess.get_file_as_string(state_path))
+	return d if d is Dictionary and d.get("schema") == "p992.director-state/1" else null

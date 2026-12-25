@@ -1,0 +1,4 @@
+godot/streets/gen/
+godot/.godot/
+*.import
+*.uid

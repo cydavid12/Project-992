@@ -1,6 +1,6 @@
 # Runtime contract (Operation 48, started 2026-12-25 01:40 UTC, deadline 2026-12-27 01:40 UTC)
 The wallpaper becomes a REAL-TIME simulation. Prerecorded film is a fallback only. One engine: **Godot 4, latest stable**, Forward+ on Metal (MIT; can be exported to a macOS app from Linux; scripts run headless). Unreal is not used: it cannot be built for the Mac from these Linux machines. The Blender/Cycles pipeline stays as the offline asset factory and as the photographic reference.
-Target: Apple M5 MacBook, 16 GB, 30 fps at the Balanced preset, about 100 GB storage.
+Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 24 GB and keep a 16 GB preset), 30 fps, about 100 GB storage. Visual level: at least a current top open-world game, as close to real life as possible. The WORLD has priority over the car. Plate: RXK 723.
 
 - Units metres, Godot axes (Y up, -Z forward). Geographic data comes from `World/geo.py` (`geo.Place(slug)`), local metres, converted once by the worldgen tools.
 - Folders and owners (one branch each, `rt/<name>`; edit only your own; main is merged by the coordinator):
@@ -9,6 +9,10 @@ Target: Apple M5 MacBook, 16 GB, 30 fps at the Balanced preset, about 100 GB sto
   - `Runtime/director/` world director: road graph, route planner, traffic, weather, clock, persistence, headless long-run tests. Pure scripts under `Runtime/app/director/` at run time.
   - `Runtime/vehicle/` car: export of the Porsche from `Vehicle/` to glTF with baked PBR textures and LODs, paint shader, wheels, steering, suspension, lamps; traffic cars export.
   - `Runtime/ocean/` water: wave physics, shore, foam; also the offline ocean for Cycles.
+  - `Runtime/streets/` road surfaces, markings, decals, kerbs, pavements and street furniture as assets and generators used by worldgen.
+  - `Runtime/nature/` vegetation, ground cover, rock, sand, snow and wind, used by worldgen.
+  - `Runtime/light/` sky, atmosphere, sun, clouds, night light, reflections, tone mapping: Godot environment and shaders used by runtime.
+  - `Runtime/recon/` photographic references and reconstruction.
   - `Runtime/lab/` visual quality lab: fixed cameras and seeds, captures, defect detection, scoring, comparison with photographs.
 - Interfaces between tracks are plain files documented in `Runtime/<name>/API.md` (keep them short). If you need something from another track, write a stand-in behind the same interface and say so.
 - Generated assets and downloads go to `cache/`, never into git. Every third-party asset gets a row in `Runtime/ASSETS.csv` (source, creator, licence, attribution, changes, texture size, triangles, LODs, size). Free and correctly licensed only; a paid asset needs the user's authorization through the coordinator.
@@ -20,3 +24,16 @@ Target: Apple M5 MacBook, 16 GB, 30 fps at the Balanced preset, about 100 GB sto
 - How each track plugs in, how to run and take pictures here: `Runtime/app/API.md`. State of the Mac app: `Runtime/app/MAC.md`.
 - Pictures here come from Mesa lavapipe under Xvfb (real Forward+ renderer on the processor). `--headless` runs logic only.
 - World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.
+## Quality enforcement (binding for every track; replaces weaker rules)
+- Objective: genuine real-world automotive footage, one consistent physically believable world. Not ordinary game graphics.
+- Rubric per place, out of 100: architecture and geometry 20, lighting and reflections 20, materials and textures 15, geographic authenticity 15, vehicle 10, natural movement 10, environmental detail 5, temporal stability 5. Goal 95 for EVERY place; never average places. A score needs captures, a reproducible test and a reviewer who did not make the work; an AI score alone proves nothing.
+- Detail by distance (starting values, adapt to visibility, speed and frame time): 0-30 m full, 30-100 m detailed optimised, 100-500 m reduced, 500 m-2 km simple architecture, beyond that skyline and impostors. No visible pops, texture switches or streaming edges.
+- Buildings are rejected for: floating or missing foundations, wrong proportions or floor heights, misplaced windows, stretched or repeated facades, missing materials, bad glass, wrong place relative to the street.
+- Hybrid reconstruction is allowed: geodata, elevation, legally usable photogrammetry and Gaussian splats for scenery that is never driven on; roads, collision and navigation stay ordinary geometry; nothing that breaks at normal driving angles.
+- Loop, without pause: build, capture fixed scenes and sequences, compare with photographs, list defects, repair, capture the same scenes again, keep before and after; roll back what makes quality or speed worse. Defects are ordered by visibility and effect on realism.
+- Makers never approve their own work. The lab (rt/lab) and fresh reviewers judge.
+- First 24 hours: real-time simulation, world factory, reference scenes. Second 24 hours: photorealism, more places, defects, optimisation, endurance, installation. No commercial or decorative work.
+- No purchase and no paid computing without the user's authorization through the coordinator.
+
+## Size of the world (user, 25 December: "live, but not totally endless")
+Each place is a finite, connected area along its best real roads (the long drives in Shared/REAL_PLACES.md, about 30 to 75 minutes each), built well, not a whole endless city. The planner varies route, direction, stops, traffic, weather and events inside that corridor network and returns to roads only after a while. Build outward from the "Build first" stretch of each place; finished kilometres count, not size. Beyond the corridor: believable but undriveable surroundings, never a visible edge.

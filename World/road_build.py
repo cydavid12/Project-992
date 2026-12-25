@@ -163,7 +163,9 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
     film = n.mul(film, n.m("MULTIPLY", W, 3.0, clamp=True))   # plain maths on a zero folds away: dry roads skip all this
     col = n.gain(col, n.lerp(1.0, .46, n.mul(damp, porous)))
     rough = n.lerp(rough, .42, n.mul(damp, .7))
-    coat = n.add(n.mul(damp, .38), n.mul(film, .62))
+    # a thin film breaks up: ruts shine, the coarse mix between them drains and stays dull
+    soak = n.step(-.10, .62, n.add(n.mul(ragged, .8), n.mul(wear, .45), n.mul(wetness, .35)))
+    coat = n.add(n.mul(damp, n.lerp(.06, .48, soak)), n.mul(film, .52))
     ripple = n.bump(n.noise(16.0, 2.0), .004, .10)
     mixn = n.node("ShaderNodeMix", data_type="VECTOR")
     for i, v in zip((0, 4, 5), (film, relief, ripple)):
@@ -177,7 +179,7 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
     for i, v in zip((0, 4, 5), (sm, normal, sn)):
         n.put(nm.inputs[i], v)
     return dict(Base_Color=n.mix(col, sc, sm), Roughness=n.lerp(rough, .72, sm), Normal=nm.outputs[1],
-                Coat_Weight=n.mul(coat, n.inv(sm)), Coat_Roughness=n.lerp(.33, .025, film), Coat_IOR=1.33,
+                Coat_Weight=n.mul(coat, n.inv(sm)), Coat_Roughness=n.lerp(n.lerp(.46, .24, soak), .025, film), Coat_IOR=1.33,
                 Coat_Normal=mixn.outputs[1], Specular_IOR_Level=.42)
 
 
@@ -245,7 +247,7 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
         mean = n.add(n.mul(binder, .60), n.mul(bright, expo, .42))
         s1 = n.step(.52, .72, lum)
         s2 = scan[2]
-        dev = n.m("POWER", n.m("MULTIPLY", lum, 2.0), n.lerp(1.5, 2.3, macro))
+        dev = n.m("POWER", n.m("MULTIPLY", lum, 2.0), n.lerp(2.0, 3.0, macro))
         col = n.gain(n.mix(warm, tint(lane), s1), n.mul(mean, dev))
     else:
         # aggregate: two stone sizes set in binder
@@ -263,7 +265,7 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
     col = n.gain(col, n.mul(n.lerp(.62, 1.38, batch), n.lerp(.70, 1.30, lane), n.lerp(.72, 1.28, macro), n.lerp(.64, 1.36, streak), n.add(1.0, tone_a)))
     col = n.gain(col, n.lerp(1.08, n.lerp(.50, .84, streak), track))
     col = n.gain(col, n.lerp(1.0, .56, n.mul(oil, n.step(.34, .62, n.add(n.mul(lane, .5), n.mul(macro, .5))))))
-    col = n.mix(col, (1.10, .985, .80), track, "MULTIPLY")   # what is polished also mirrors the blue sky: keeps the sum neutral
+    col = n.mix(col, (1.045, .99, .90), track, "MULTIPLY")   # what is polished also mirrors the blue sky: keeps the sum neutral
     grit = n.noise(2.3, 4.0, .68)
     dirt = n.m("MULTIPLY", n.add(n.mul(dust, n.step(.25, .62, grit)), n.mul(sand, n.step(.40, .72, n.add(n.mul(lane, .6), n.mul(grit, .4))), n.inv(track), open_)),
                1.0, clamp=True)

@@ -2,6 +2,9 @@
 # Renders the places, or shows how far it is. Safe to stop (Ctrl-C, restart, power cut) and start again.
 #   Tools/render_mac.sh            go on rendering          Tools/render_mac.sh status     how far it is
 #   Tools/render_mac.sh time       time one frame per place  Tools/render_mac.sh --help     all options
+#   Tools/render_mac.sh plan           films still to make, in order
+#   Tools/render_mac.sh run --hours 8  stop by itself after 8 hours
+#   Tools/render_mac.sh run --chapter PLACE/ID     only this chapter; with --fresh it is filmed again
 #   Tools/render_mac.sh run --base-only     loops and tunnels, no events
 #   Tools/render_mac.sh run --events-only   add events later; the loops are not rendered again
 #   Tools/render_mac.sh size                which picture size, from the main display; size --size WxH chooses by hand

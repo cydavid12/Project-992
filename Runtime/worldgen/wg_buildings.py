@@ -1,0 +1,743 @@
+"""Step 4: buildings from footprints. Class by place, use, height and street; then walls, openings, frames, panes, balconies, eyebrows, parapets, roofs.
+
+Levels: 0 real openings with reveals, frames and panes; 1 flat walls whose windows are drawn by the facade shader on the SAME grid, balconies and copings kept; 2 shell only; 3 shell of tall or large houses.
+Everything is chosen by wg_common.rng(place, building id, purpose), so a rebuild is identical.
+"""
+import math
+
+import numpy as np
+import shapely
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+from shapely.strtree import STRtree
+
+import wg_common as C
+from wg_ground import ear, polys
+
+S = C.srgb
+PASTEL = ["f4efe4", "f7f3ea", "f1e7d3", "f3dcc8", "f2cfc4", "cfe4da", "bfdcd9", "f3e6b8", "e9d9c0", "dfe6e2", "f5d9a8", "e6c6b4", "ffffff", "f6f1e7", "efeae0"]
+CONDO = ["f3f1ec", "eeebe4", "e8e4da", "f6f5f2", "e2ddd2", "dcd8d0"]
+VILLA = ["f5f2ea", "f0e6d4", "ead7bd", "e8cfae", "f7f6f3", "e3c7a6"]
+SHOP = ["f1ede4", "e8dcc7", "dcd5c8", "efd9c4", "d9e2dd", "f5f3ee", "e7c9b0", "cdd6d6"]
+ACCENT = ["2f8f94", "d9705a", "e3a64c", "6d9fb8", "c65f7d", "5f9e7c", "f2f0ea", "3c5f7d", "e8c15a"]
+FRAME = ["f2f2ee", "e9e9e4", "3a3d40", "6b7072", "d8d6cd", "2b2f33"]
+
+#             storey, ground, bay, window w, h, sill, features
+STYLES = {
+    "deco": dict(fh=3.05, gh=3.7, bay=2.9, w=1.55, h=1.4, sill=.85, wall=PASTEL, par=.9, frame="slider"),
+    "apart": dict(fh=2.9, gh=3.0, bay=3.3, w=1.7, h=1.3, sill=.9, wall=PASTEL, par=.6, frame="slider"),
+    "shop": dict(fh=3.3, gh=4.0, bay=3.6, w=1.7, h=1.5, sill=.9, wall=SHOP, par=1.0, frame="casement"),
+    "condo": dict(fh=3.0, gh=5.0, bay=3.9, w=3.1, h=2.35, sill=.05, wall=CONDO, par=1.2, frame="slider3"),
+    "glass": dict(fh=3.7, gh=6.0, bay=1.6, w=1.5, h=2.75, sill=.45, wall=["8f979b", "a9afb1", "7c868c", "c2c5c4"], par=1.6, frame="fixed"),
+    "villa": dict(fh=3.3, gh=3.5, bay=3.7, w=2.0, h=1.9, sill=.35, wall=VILLA, par=.5, frame="casement"),
+    "garage": dict(fh=3.05, gh=3.6, bay=6.0, w=5.4, h=1.5, sill=1.05, wall=["d9d5cb", "e6e2d8", "c9c6be"], par=1.0, frame="open"),
+    "shed": dict(fh=6.0, gh=6.0, bay=9.0, w=4.2, h=4.4, sill=.0, wall=["c9cdcc", "dcdcd6", "b9c4c9", "e2dfd6"], par=.4, frame="roller"),
+}
+
+
+class Wall:
+    """Outer wall a -> b with the outside on the right. Points by (u along, v up, w outwards)."""
+
+    def __init__(self, a, b, z0):
+        self.a, self.b = np.asarray(a, float), np.asarray(b, float)
+        self.L = float(np.hypot(*(self.b - self.a)))
+        self.t = (self.b - self.a) / self.L
+        self.n = np.array([self.t[1], -self.t[0]])
+        self.z0 = z0
+
+    def p(self, u, v, w=0.0):
+        u, v, w = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float), np.asarray(w, float))
+        return np.concatenate([self.a + self.t * u[..., None] + self.n * w[..., None], (self.z0 + v)[..., None]], -1)
+
+    def rect(self, u0, u1, v0, v1, w=0.0):
+        """Outward facing rectangles (k, 4, 3)."""
+        return np.stack([self.p(u0, v0, w), self.p(u1, v0, w), self.p(u1, v1, w), self.p(u0, v1, w)], -2).reshape(-1, 4, 3)
+
+    def box(self, m, mat, u0, u1, v0, v1, w0, w1, col, faces="flrtb", c0=None, scale=1.0):
+        """Boxes in front of the wall. faces: f front, l left, r right, t top, b bottom, k back."""
+        u0, u1, v0, v1, w0, w1 = [np.atleast_1d(np.asarray(x, float)) for x in np.broadcast_arrays(u0, u1, v0, v1, w0, w1)]
+        P = self.p
+        q = {"f": [(u0, v0, w1), (u1, v0, w1), (u1, v1, w1), (u0, v1, w1)], "l": [(u0, v0, w0), (u0, v0, w1), (u0, v1, w1), (u0, v1, w0)],
+             "r": [(u1, v0, w1), (u1, v0, w0), (u1, v1, w0), (u1, v1, w1)], "t": [(u0, v1, w1), (u1, v1, w1), (u1, v1, w0), (u0, v1, w0)],
+             "b": [(u0, v0, w0), (u1, v0, w0), (u1, v0, w1), (u0, v0, w1)], "k": [(u1, v0, w0), (u0, v0, w0), (u0, v1, w0), (u1, v1, w0)]}
+        for f in faces:
+            c = q[f]
+            uv = np.stack([np.stack([(x[0] if f in "ftbk" else x[2]), (x[1] if f in "flrk" else x[2])], -1) for x in c], 1)
+            m.quads(mat, np.stack([P(*x) for x in c], 1), uv=uv, col=col, c0=c0)
+
+
+class House:
+    pass
+
+
+def clean(ring, tol=.12):
+    """Footprint without tiny steps; nearly straight corners removed so that window bays run through."""
+    p = Polygon(ring).buffer(0)
+    p = max(polys(p), key=lambda q: q.area, default=None)
+    if p is None or p.area < 8:
+        return None
+    p = p.simplify(tol)
+    q = np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]
+    ch = True
+    while ch and len(q) > 3:
+        ch = False
+        d = np.roll(q, -1, 0) - q
+        L = np.hypot(*d.T)
+        i = int(np.argmin(L))
+        if L[i] < .35:
+            q = np.delete(q, i, 0)
+            ch = True
+            continue
+        t = d / L[:, None]
+        k = np.roll(t, 1, 0)
+        sn = np.abs(k[:, 0] * t[:, 1] - k[:, 1] * t[:, 0])
+        i = int(np.argmin(sn))
+        if sn[i] < .03 and (k[i] @ t[i]) > 0:
+            q = np.delete(q, i, 0)
+            ch = True
+    p = Polygon(q)
+    return p if p.is_valid and p.area > 8 else None
+
+
+class City:
+    """All houses of a district, classified, with neighbours known."""
+
+    def __init__(self, ground):
+        self.g, self.D = ground, ground.D
+        P = ground.P
+        seed = self.D["seed"]
+        raw = [b for b in P.buildings if len(b["rings"][0]) > 3]
+        parts = {}
+        for b in raw:
+            if b.get("part_of"):
+                parts.setdefault(b["part_of"], []).append(b)
+        items = []
+        for b in raw:
+            if b["has_parts"] and b["id"] in parts:
+                a = Polygon(b["rings"][0]).buffer(0)
+                u = unary_union([Polygon(q["rings"][0]).buffer(0) for q in parts[b["id"]]])
+                if u.intersection(a).area > .55 * a.area:
+                    continue
+            items.append(b)
+        items.sort(key=lambda b: (-b["height"], b["id"]))
+        self.houses = []
+        dbox = box(*self.D["detail_box"])
+        car = ground.car.buffer(.35)
+        shapely.prepare(car)
+        decks = ground.bridge_poly.buffer(.6)
+        placed, geoms = [], []
+        grid = {}
+        com = [(l.name, LineString(l.p)) for l in ground.links if l.name in self.D.get("commercial_streets", []) and l.kind != "service"]
+        self.ctree = STRtree([c[1] for c in com])
+        self.com = com
+        streets = [LineString(l.p) for l in ground.links if l.kind != "service"]
+        self.stree = STRtree(streets)
+        self.streets = streets
+        for b in items:
+            p = clean(b["rings"][0])
+            if p is None:
+                continue
+            near = dbox.contains(p)
+            if near:
+                if car.intersects(p):
+                    p = max(polys(p.difference(car)), key=lambda q: q.area, default=None)
+                    p = clean(list(p.exterior.coords)) if p is not None and p.area > 12 else None
+                if p is not None and decks.intersects(p) and b["height"] > 3:
+                    p = max(polys(p.difference(decks)), key=lambda q: q.area, default=None)
+                    p = clean(list(p.exterior.coords)) if p is not None and p.area > 12 else None
+                if p is None:
+                    continue
+            c = p.centroid
+            cells = {(int(x // 60), int(y // 60)) for x in np.arange(p.bounds[0], p.bounds[2] + 60, 60) for y in np.arange(p.bounds[1], p.bounds[3] + 60, 60)}
+            hit = {k for q in cells for k in grid.get(q, ())}
+            bad = False
+            for k in sorted(hit):
+                o = self.houses[k]
+                if o.poly.intersects(p) and not (b.get("min_height") or o.z_min):
+                    i = o.poly.intersection(p).area
+                    if i > .5 * p.area:
+                        bad = True
+                        break
+                    if i > .05:                                  # the taller house was placed first and keeps its ground
+                        q = max(polys(p.difference(o.poly.buffer(.02, join_style=2))), key=lambda q: q.area, default=None)
+                        p = clean(list(q.exterior.coords)) if q is not None else None
+                        if p is None:
+                            bad = True
+                            break
+            if bad or p is None:
+                continue
+            h = House()
+            h.id, h.poly, h.kind, h.src = b["id"], p, b["kind"], b["height_from"]
+            h.r = C.rng(seed, h.id, "house")
+            h.near = near
+            h.area = p.area
+            h.z_min = b.get("min_height") or 0.0
+            H = float(b["height"])
+            if b["floors"] and b["height_from"] == "height":
+                H = max(H, b["floors"] * 3.0)
+            if b["height_from"] == "estimate":
+                H = float(h.r.choice([4.2, 7.2, 7.4, 10.3], p=[.25, .4, .25, .1])) if h.area > 60 else 3.6
+            h.H = max(H, 2.8)
+            q = np.asarray(p.exterior.coords)[:-1]
+            zg = ground.H(q) if near else np.array(b["ground"])
+            h.zg = zg
+            h.base = float(np.max(zg)) + (.15 if near else 0)
+            h.foot = float(np.min(zg)) - .6
+            h.c = np.array([c.x, c.y])
+            self.classify(h)
+            k = len(self.houses)
+            self.houses.append(h)
+            for q in cells:
+                grid.setdefault(q, []).append(k)
+        self.tree = STRtree([h.poly for h in self.houses])
+
+    # ---------------------------------------------------------------- class
+    def classify(self, h):
+        g, r = self.g, h.r
+        x, y = h.c
+        urban = g.urban.contains(Point(h.c))
+        paved = g.paved.contains(Point(h.c))
+        i = self.ctree.nearest(h.poly) if len(self.com) else None
+        h.street, d = (self.com[i][0], self.com[i][1].distance(h.poly)) if i is not None else (None, 1e9)
+        h.on_shop_street = d < 17
+        if h.kind in ("roof", "shelter", "carport"):
+            s = "canopy"
+        elif h.kind == "parking":
+            s = "garage"
+        elif paved:
+            s = "shed" if h.H < 25 else "condo"
+        elif h.H > 26:
+            s = "glass" if (not urban and r.random() < (.62 if h.area > 900 else .3)) else "condo"
+        elif not urban:
+            s = "villa" if x > -2100 and h.H < 14 else ("shop" if h.H < 16 else "condo")
+        elif h.area < 45:
+            s = "hut"
+        elif h.on_shop_street and h.street in ("Ocean Drive", "Collins Avenue") and h.H < 24:
+            s = "deco"
+        elif h.on_shop_street:
+            s = "shop" if h.H < 20 else "condo"
+        elif h.H < 17:
+            s = "apart" if r.random() < .62 else "deco"
+        else:
+            s = "condo"
+        h.style = s
+        q = STYLES.get(s if s in STYLES else "apart")
+        h.st = q
+        w = S(q["wall"][int(r.integers(len(q["wall"])))])
+        h.wall = np.clip(w * r.uniform(.86, .98), 0, .86)
+        h.trim = np.clip(S("f6f5f0") * r.uniform(.85, .97), 0, .86) if r.random() < .75 else h.wall * .8
+        h.accent = S(ACCENT[int(r.integers(len(ACCENT)))])
+        h.frame = S(FRAME[int(r.integers(len(FRAME)))]) if s != "glass" else S(["3b4146", "8b9196", "23282c"][int(r.integers(3))])
+        h.age = float(r.uniform(.15, 1.0)) if s not in ("glass", "condo") else float(r.uniform(.05, .45))
+        h.glass = float(r.integers(0, 4)) if s == "glass" else 0.0
+        par = q["par"] * r.uniform(.8, 1.25)
+        h.pitched = s == "villa" and r.random() < .6 or s == "apart" and h.area < 260 and h.H < 8 and r.random() < .3
+        if h.pitched:
+            par = 0
+        h.par = par
+        body = max(2.6, h.H - par - (1.4 if h.pitched else 0))
+        gh = min(q["gh"], body) if body > q["gh"] + 2.4 else (body if body < 5.2 or s == "shed" else body / 2)
+        n = max(0, int(round((body - gh) / q["fh"])))
+        if n:
+            h.fh = (body - gh) / n
+        else:
+            gh, h.fh = body, q["fh"]
+        h.gh, h.n = gh, n                                         # n = floors above the ground floor
+        h.roof_z = h.base + gh + n * h.fh
+        if h.z_min:
+            h.gh, h.n = 0.0, max(1, int(round((h.H - h.z_min) / q["fh"])))
+            h.fh = (h.H - h.z_min) / h.n
+            h.base += h.z_min
+            h.foot = h.base
+            h.roof_z = h.base + h.n * h.fh
+
+    # ---------------------------------------------------------------- walls
+    def walls(self, h):
+        """Walls with: hide (height up to which a neighbour stands against it), front (faces a street), shop (faces a shopping street)."""
+        q = np.asarray(h.poly.exterior.coords)[:-1]
+        out = []
+        near = [self.houses[i] for i in self.tree.query(h.poly.buffer(1.6)) if self.houses[i] is not h] if h.near else []
+        for a, b in zip(q, np.roll(q, -1, 0)):
+            w = Wall(a, b, h.base)
+            if w.L < .05:
+                continue
+            w.hide = 0.0
+            probes = [w.a + w.t * w.L * f + w.n * d for f in (.12, .5, .88) for d in (.12, 1.3)]
+            for o in near:
+                hits = sum(o.poly.contains(Point(p)) for p in probes)
+                if hits >= 3:
+                    w.hide = max(w.hide, o.roof_z - h.base)
+                    w.gapless = True
+            m = w.a + w.t * w.L / 2
+            w.front = w.shop = False
+            if h.near and w.hide <= 0 and w.L > 3:
+                ray = LineString([m + w.n * .3, m + w.n * 24])
+                k = self.stree.query(ray, predicate="intersects")
+                if len(k):
+                    s = min(self.streets[i].intersection(ray).distance(Point(m)) for i in k)
+                    blk = [o for o in (self.houses[i] for i in self.tree.query(LineString([m + w.n * .3, m + w.n * max(s - 1, .5)]))) if o is not h and o.poly.intersects(LineString([m + w.n * .3, m + w.n * max(s - 1, .5)]))]
+                    if not blk:
+                        w.front = True
+                        c = self.ctree.query(ray, predicate="intersects")
+                        w.shop = len(c) > 0
+                        w.sname = self.com[c[0]][0] if len(c) else None
+            out.append(w)
+        return out
+
+    # ---------------------------------------------------------------- one house
+    def build(self, h, lod):
+        m = C.Mesh()
+        if h.style == "canopy":
+            self.canopy(m, h, lod)
+            return m
+        for w in self.walls(h):
+            self.facade(m, h, w, lod)
+        if h.pitched:
+            self.hip(m, h, lod)
+        else:
+            self.flat_roof(m, h, lod)
+        return m
+
+    def grid(self, h, w):
+        """Openings of one wall: rows of (floor, v0, v1, cells, cw, half width, kind). Used unchanged by all levels."""
+        q = h.st
+        L = w.L
+        rows = []
+        n = int((L - .5) // q["bay"]) if L >= 1.9 else 0
+        if h.style == "glass":
+            n = max(1, int(round(L / q["bay"])))
+        if n < 1 and L > 2.4:
+            n = 1
+        if n < 1:
+            return rows
+        cw = (L - .5) / n if h.style != "glass" else L / n
+        off = .25 if h.style != "glass" else 0.0
+        back = not w.front and h.near
+        ww = min(q["w"] * (1 if not back else .82), cw - .3) if h.style not in ("glass", "condo", "garage") else (cw - (.1 if h.style == "glass" else .55 if h.style == "garage" else .7))
+        for f in range(h.n + 1):
+            v0 = 0.0 if f == 0 else h.gh + (f - 1) * h.fh
+            fh = h.gh if f == 0 else h.fh
+            if fh <= 0 or v0 + .6 * fh < w.hide:
+                continue
+            kind, a, b, hw, nn, cc = q["frame"], q["sill"], q["sill"] + q["h"], ww / 2, n, cw
+            if f == 0 and h.gh > 0:
+                shop = (w.shop and h.style in ("shop", "deco", "condo") and fh > 2.9)
+                if shop:
+                    kind = "shopfront" if (h.style != "deco" or w.sname != "Ocean Drive") else "lobby"
+                    nn = max(1, int(round((L - .6) / 3.4)))
+                    cc = (L - .5) / nn
+                    a, b, hw = .0, min(fh - .75, 3.0), (cc - .45) / 2
+                    if kind == "lobby":
+                        b, hw = min(fh - .7, 2.75), min(cc - .8, 2.5) / 2
+                elif h.style in ("condo", "glass"):
+                    kind, a, b = "lobby", .1, fh - .7
+                elif h.style == "shed":
+                    kind, a, b = "roller", 0.0, min(4.4, fh - 1)
+                elif h.style == "garage":
+                    a, b = 1.0, fh - .7
+                else:
+                    a, b = min(a + (fh - h.fh) * .3, fh * .4), min(a + q["h"], fh - .45)
+            b = min(b, fh - .22)
+            if b - a < .5 or hw < .25:
+                continue
+            rows.append((f, v0 + a, v0 + b, nn, cc, hw, kind, v0, fh))
+        w.off = off
+        return rows
+
+    def facade(self, m, h, w, lod):
+        q, L = h.st, w.L
+        top = h.roof_z - h.base + (h.par if not h.pitched else 0)
+        foot = h.foot - h.base
+        wc = np.array([*h.wall, .25 + .7 * h.age])
+        seed = float(h.r.random()) if not hasattr(h, "seed") else h.seed
+        h.seed = seed
+        wmat = {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
+        uvs = lambda k: k[..., :]
+        rows = self.grid(h, w)
+        lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
+        rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
+
+        def wallq(u0, u1, v0, v1, d=0.0):
+            u0, u1, v0, v1 = [np.atleast_1d(np.asarray(x, float)) for x in np.broadcast_arrays(u0, u1, v0, v1)]
+            k = (u1 - u0 > 1e-4) & (v1 - v0 > 1e-4)
+            if k.any():
+                u0, u1, v0, v1 = u0[k], u1[k], v0[k], v1[k]
+                uv = np.stack([np.stack(x, -1) for x in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], 1)
+                m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, 0, 0), uv2=(top, 0))
+        if lod >= 1 or not rows:                                  # flat: the shader draws the windows on the same grid
+            v = lo
+            for f, a, b, n, cw, hw, kind, v0, fh in rows:
+                if lod >= 3 and False:
+                    break
+                wallq(0, L, v, max(v0, v))
+                s0 = max(v0, lo)
+                kd = {"shopfront": 2., "lobby": 2., "roller": 3., "open": 4.}.get(kind, 1. if h.style != "glass" else 5.)
+                u0, u1 = w.off, L - w.off
+                wallq(0, u0, s0, v0 + fh)
+                wallq(u1, L, s0, v0 + fh)
+                t0 = (s0 - v0) / fh
+                m.quads("facade", w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
+                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 10))
+                v = v0 + fh
+            wallq(0, L, v, top)
+        else:
+            v = lo
+            for f, a, b, n, cw, hw, kind, v0, fh in rows:
+                a = max(a, lo)
+                c = w.off + cw * (np.arange(n) + .5)
+                e = np.r_[0, np.sort(np.r_[c - hw, c + hw]), L]
+                wallq(e[:-1], e[1:], v, a)                        # strip below, cut at the openings: no T-joints
+                wallq(e[:-1:2], e[1::2], a, b)
+                v = b
+                self.openings(m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat)
+            e2 = e
+            wallq(e2[:-1], e2[1:], v, top)
+        self.dress(m, h, w, rows, lod, rk, wc, top)
+
+    # ---------------------------------------------------------------- openings
+    def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat):
+        n = len(c)
+        d = {"glass": .04, "condo": .12, "garage": .35, "shed": .15}.get(h.style, .17)
+        if kind in ("shopfront", "lobby"):
+            d = .22
+        u0, u1 = c - hw, c + hw
+        P = w.p
+        o = np.ones(n)
+        A, Bv = a * o, b * o
+        rv = np.array([*(h.trim if kind != "roller" else h.wall), wc[3] * .7])
+        # reveals: left, right, head, sill
+        for q in ([P(u0, A, 0 * o), P(u0, A, -d * o), P(u0, Bv, -d * o), P(u0, Bv, 0 * o)], [P(u1, A, -d * o), P(u1, A, 0 * o), P(u1, Bv, 0 * o), P(u1, Bv, -d * o)],
+                  [P(u0, Bv, -d * o), P(u1, Bv, -d * o), P(u1, Bv, 0 * o), P(u0, Bv, 0 * o)], [P(u0, A, 0 * o), P(u1, A, 0 * o), P(u1, A, -d * o), P(u0, A, -d * o)]):
+            m.quads(wmat, np.stack(q, 1), uv=np.array([[0, 0], [d, 0], [d, 1], [0, 1]]), col=rv, c0=(h.seed * 97, h.base, 0, 0), uv2=(b + 9, 0))
+        if kind == "open":                                        # parking deck: dark inside, rail below is the wall itself
+            m.quads("deck_inside", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], uv2=(2 * hw, b - a), c0=(rk.random() * 9, 0, 14, 0))
+            return
+        if kind == "roller":
+            m.quads("roller", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], col=S(["b8bcbc", "8a9aa3", "d6d4cc"][int(rk.integers(3))]))
+            return
+        fr = np.array([*h.frame, .3])
+        fw = {"glass": .05, "condo": .055}.get(h.style, .06)
+        zf = -d + .045
+        W = 2 * hw
+        ht = b - a
+        bars_v, bars_h = [], []                                   # positions as offsets from the left edge / from the sill
+        if kind == "slider":
+            bars_v = [W / 2]
+        elif kind == "slider3":
+            bars_v = [W / 3, 2 * W / 3] if W > 2.6 else [W / 2]
+        elif kind == "casement":
+            bars_v = [W / 2]
+            bars_h = [ht * .68]
+        elif kind == "shopfront":
+            k = max(2, int(round(W / 1.35)))
+            bars_v = [W * i / k for i in range(1, k)]
+            bars_h = [2.25] if ht > 2.6 else []
+        elif kind == "lobby":
+            k = max(2, int(round(W / 1.15)))
+            bars_v = [W * i / k for i in range(1, k)]
+            bars_h = [2.3] if ht > 2.7 else []
+        T = lambda x0, x1, y0, y1, z=zf, mat="trim", col=fr, faces="flrtb": w.box(m, mat, x0, x1, y0, y1, -d, z, col, faces)
+        T(u0, u0 + fw, A, Bv, faces="fr")
+        T(u1 - fw, u1, A, Bv, faces="fl")
+        T(u0 + fw, u1 - fw, A, A + fw, faces="ft")
+        T(u0 + fw, u1 - fw, Bv - fw, Bv, faces="fb")
+        for x in bars_v:
+            T(u0 + x - fw * .45, u0 + x + fw * .45, A + fw, Bv - fw, z=zf - .012, faces="flr")
+        for y in bars_h:
+            T(u0 + fw, u1 - fw, A + y - fw * .45, A + y + fw * .45, z=zf - .016, faces="ftb")
+        # pane: uv metres from the lower left corner of the room, room size in uv2
+        shop = kind in ("shopfront", "lobby")
+        side = .3 if shop else .7
+        sill = a - v0
+        sd = rk.random(n)
+        k = 1.0 if not shop else (2.0 if kind == "shopfront" else 3.0)
+        if h.style == "glass":
+            k = 4.0 + h.glass * .1
+        depth = {1.0: 4.2, 2.0: 6.0, 3.0: 7.0}.get(k, 8.0)
+        uv = np.array([[side, sill], [side + W, sill], [side + W, sill + ht], [side, sill + ht]])
+        cur = np.array([S(["e9e4d8", "f2f0ea", "cdc4b2", "b9c0c2", "ded2bf"][int(i)]) for i in rk.integers(0, 5, n)])
+        m.quads("pane", w.rect(u0, u1, A, Bv, -d + .012), uv=np.tile(uv, (n, 1, 1)), uv2=(W + 2 * side, fh - .3), col=np.c_[cur, rk.random(n)], c0=np.c_[np.floor(sd * 997), np.full(n, k), np.full(n, depth), rk.random(n)])
+        if kind == "shopfront":                                   # stall riser and a door in every second bay
+            i = np.arange(n) % 2 == 0
+            if i.any():
+                T(u0[i] + fw, u1[i] - fw, A[i], A[i] + .42, z=zf - .01, faces="ft", col=np.array([*h.accent * .7, .4]))
+        elif not shop and h.style not in ("glass", "condo"):      # sill stone
+            w.box(m, "wall", u0 - .06, u1 + .06, A - .07, A, 0, .06, rv, "flrtb", c0=(h.seed * 97, h.base, 0, 0))
+
+    # ---------------------------------------------------------------- dressing
+    def dress(self, m, h, w, rows, lod, rk, wc, top):
+        L = w.L
+        tc = np.array([*h.trim, wc[3] * .8])
+        ac = np.array([*h.accent, wc[3] * .8])
+        up = [r for r in rows if r[0] > 0]
+        s = h.style
+        vis = w.hide <= 0
+        if lod <= 1 and s == "deco" and vis and w.front:
+            if up:
+                k = int(h.seed * 3)
+                for f, a, b, n, cw, hw, kind, v0, fh in up:
+                    c = w.off + cw * (np.arange(n) + .5)
+                    if k == 0:                                    # one long eyebrow per floor
+                        w.box(m, "wall", .25, L - .25, b + .1, b + .22, 0, .55, tc)
+                    elif k == 1:                                  # grouped
+                        g0 = c[::2] - hw - .2
+                        g1 = np.minimum(c[::2] + cw + hw + .2, L - .1)
+                        w.box(m, "wall", g0, g1, b + .1, b + .21, 0, .5, tc)
+                    else:
+                        w.box(m, "wall", c - hw - .18, c + hw + .18, b + .1, b + .2, 0, .42, tc)
+            for i in range(3):                                    # speed lines below the parapet
+                w.box(m, "wall", 0, L, top - .28 - i * .2, top - .2 - i * .2, 0, .045, ac if i % 2 else tc, "ftb")
+            if L > 9 and w is max((x for x in [w]), key=lambda x: x.L):
+                self.fin(m, h, w, top, tc, ac, lod, rk)
+        if lod <= 1 and s in ("apart", "shop") and vis and h.par:
+            w.box(m, "wall", 0, L, top - .22, top - .02, 0, .1 if s == "apart" else .22, tc, "ftb")
+            if s == "shop" and w.front and h.n:
+                w.box(m, "wall", 0, L, h.gh - .32, h.gh - .08, 0, .14, tc, "ftb")
+        if lod <= 1 and s == "apart" and up and w.front and h.seed < .55:   # eyebrows of the plain blocks
+            for f, a, b, n, cw, hw, kind, v0, fh in up:
+                c = w.off + cw * (np.arange(n) + .5)
+                w.box(m, "wall", c - hw - .15, c + hw + .15, b + .08, b + .17, 0, .4, tc)
+        if s == "condo" and up and L > 6 and lod <= 2 and (w.front or L > 14):
+            self.balconies(m, h, w, up, lod, rk, tc)
+        if s == "garage" and lod <= 1:
+            for f, a, b, n, cw, hw, kind, v0, fh in rows:
+                w.box(m, "concrete", 0, L, v0 + .0, a, .0, .12, np.array([*h.wall, .5]), "ftb")
+        if w.shop and rows and rows[0][0] == 0 and rows[0][6] == "shopfront" and lod <= 1:
+            self.shop_dress(m, h, w, rows[0], lod, rk)
+
+    def fin(self, m, h, w, top, tc, ac, lod, rk):
+        """Central pylon of an Art Deco front: stepped parapet and vertical fins."""
+        c, L = w.L / 2, w.L
+        k = int(rk.integers(4))
+        hh = float(rk.uniform(1.0, 2.6))
+        wc = np.array([*h.wall, .4])
+        if k == 3 and L < 14:
+            return
+        for i, (hw, up) in enumerate(((2.6, .55), (1.7, 1.0))):
+            w.box(m, "wall", c - hw, c + hw, top - .02, top + hh * up, -.28, .0 + .012 * i, wc, "flrtk")
+        n = 3 if k != 1 else 1
+        fw = .22 if n == 3 else .9
+        off = (np.arange(n) - (n - 1) / 2) * .62
+        z0 = h.gh + .25
+        w.box(m, "wall", c + off - fw / 2, c + off + fw / 2, z0, top + hh * (1.12 if n == 1 else 1.05), -.05, .38, ac if k != 2 else tc, "flrtb")
+        h.sign_at = (w, c, z0 + .6, top + hh, .42)
+
+    def balconies(self, m, h, w, up, lod, rk, tc):
+        L = w.L
+        k = int(h.seed * 4)
+        D = 1.5
+        f0 = np.array([r[7] for r in up])
+        n, cw = up[0][3], up[0][4]
+        if k in (0, 1):                                           # full-length slabs
+            u0, u1 = np.array([.2]), np.array([L - .2])
+        else:                                                     # pairs of bays
+            i = np.arange(0, n - 1, 3)
+            u0, u1 = w.off + i * cw + .1, w.off + np.minimum(i + 2, n) * cw - .1
+        U0, F = np.meshgrid(u0, f0)
+        U1, _ = np.meshgrid(u1, f0)
+        U0, U1, F = U0.ravel(), U1.ravel(), F.ravel()
+        w.box(m, "wall", U0, U1, F - .2, F, 0, D, tc, "flrtb")
+        if lod == 2:
+            return
+        if k == 1:                                                # solid parapet
+            w.box(m, "wall", U0, U1, F, F + 1.0, D - .12, D, np.array([*h.wall, tc[3]]), "flrtk")
+            return
+        gc = np.array([.62, .74, .74, .5])
+        for a, b, d0, d1 in ((U0, U1, D - .03, D - .015),):
+            w.box(m, "rail_glass", a, b, F + .08, F + 1.02, d0, d1, gc, "f")
+        w.box(m, "rail_glass", U0, U0 + .015, F + .08, F + 1.02, 0, D - .03, gc, "l")
+        w.box(m, "rail_glass", U1 - .015, U1, F + .08, F + 1.02, 0, D - .03, gc, "r")
+        if lod == 0:
+            t = np.array([*S("d5d8d8"), .3])
+            w.box(m, "trim", U0, U1, F + 1.02, F + 1.07, D - .05, D, t, "ftk")
+            for a, b, z in zip(U0, U1, F):
+                x = np.arange(a, b + .01, max((b - a) / max(1, round((b - a) / 1.6)), .5))
+                w.box(m, "trim", x - .02, x + .02, z, z + 1.02, D - .05, D - .01, t, "flr")
+
+    def shop_dress(self, m, h, w, row, lod, rk):
+        f, a, b, n, cw, hw, kind, v0, fh = row
+        c = w.off + cw * (np.arange(n) + .5)
+        i = 0
+        while i < n:                                              # one tenant takes one to three bays
+            k = min(int(rk.integers(1, 4)), n - i)
+            u0, u1 = c[i] - hw, c[i + k - 1] + hw
+            col = S(ACCENT[int(rk.integers(len(ACCENT)))]) * rk.uniform(.55, 1)
+            r = rk.random()
+            if r < .45 and lod <= 1:                              # canvas awning
+                D, H0, H1 = float(rk.uniform(1.0, 1.6)), b - .25, b + .5
+                P = w.p
+                q = np.stack([P(u0, H0, D), P(u1, H0, D), P(u1, H1, .02), P(u0, H1, .02)])[None]
+                uv = np.array([[0, 0], [u1 - u0, 0], [u1 - u0, 1], [0, 1]])
+                sc = np.array([*col, float(rk.random() < .4)])
+                m.quads("awning", q, uv=uv, col=sc)
+                m.quads("awning", np.stack([P(u0, H0 - .24, D), P(u1, H0 - .24, D), P(u1, H0, D), P(u0, H0, D)])[None], uv=uv * [1, .24], col=sc)
+                for u, s in ((u0, 1), (u1, -1)):
+                    t = np.stack([P(u, H0, D), P(u, H1, .02), P(u, H0, .02)])
+                    m.add("awning", t, [[0, 1, 2]] if s < 0 else [[0, 2, 1]], uv=[[0, 0], [1, 1], [1, 0]], col=sc)
+            if r > .3 and fh - (b - v0) > .55:                    # sign board with an invented name from the atlas
+                sw = min(u1 - u0, 3.6)
+                sh = min(sw / 6, fh - (b - v0) - .12)
+                sw = sh * 6
+                m0 = (u0 + u1) / 2
+                z = b + .08 + (0 if r >= .45 else .45 * (fh - (b - v0) > 1.1))
+                if z + sh < v0 + fh:
+                    w.box(m, "trim", m0 - sw / 2, m0 + sw / 2, z, z + sh, 0, .09, np.array([*col * .5, .4]), "lrtb")
+                    self.sign(m, w, m0 - sw / 2, m0 + sw / 2, z, z + sh, .092, int(rk.integers(32)))
+            i += k
+
+    def sign(self, m, w, u0, u1, v0, v1, d, k):
+        """Atlas cell k of 4 x 8 horizontal boards (each 6:1)."""
+        x, y = k % 4, k // 4
+        uv = np.array([[x, y + 1], [x + 1, y + 1], [x + 1, y], [x, y]]) / [4, 8]
+        m.quads("sign", w.rect(u0, u1, v0, v1, d), uv=uv[None], c0=(k, 0, 0, 0))
+
+    # ---------------------------------------------------------------- roofs
+    def flat_roof(self, m, h, lod):
+        z, top = h.roof_z, h.roof_z + h.par
+        p = h.poly
+        inn = p.buffer(-.24, join_style=2) if h.par > .15 and lod <= 1 else None
+        inn = max(polys(inn), key=lambda q: q.area, default=None) if inn is not None else None
+        deck = inn if inn is not None and inn.area > .5 * p.area else p
+        v, f = ear(deck)
+        rc = np.array([*S(["d8d6cf", "b9b7b0", "c9c4b8", "8f8f8c", "e6e5e0"][int(h.seed * 5)]), .4])
+        zz = z if deck is not p else top
+        m.add("roof", np.c_[v, np.full(len(v), zz)], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=rc)
+        if deck is p:
+            return
+        ring = p.difference(deck)
+        cc = np.array([*h.trim, .5])
+        for q in polys(ring):
+            v, f = ear(q)
+            m.add("wall", np.c_[v, np.full(len(v), top)], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=cc)
+        q = np.asarray(shapely.geometry.polygon.orient(deck).exterior.coords)[:, :2]
+        a, b = q[:-1], q[1:]
+        o = np.ones(len(a))
+        L = np.hypot(*(b - a).T)
+        m.quads("wall", np.stack([np.c_[b, z * o], np.c_[a, z * o], np.c_[a, top * o], np.c_[b, top * o]], 1), uv=np.stack([np.c_[0 * L, 0 * o], np.c_[L, 0 * o], np.c_[L, h.par * o], np.c_[0 * L, h.par * o]], 1), col=np.array([*h.wall * .9, .6]))
+        if lod <= 1 and h.area > 60:
+            self.roof_plant(m, h, deck, lod)
+
+    def roof_plant(self, m, h, deck, lod):
+        """Stair house and air conditioning, always fully inside the parapet."""
+        r = C.rng(self.D["seed"], h.id, "roof")
+        safe = deck.buffer(-1.1)
+        if safe.is_empty:
+            return
+        x0, y0, x1, y1 = safe.bounds
+        a = self.angle(h)
+        used = []
+
+        def put(wx, wy, hh, mat, col, tries=14):
+            for _ in range(tries):
+                c = np.array([r.uniform(x0, x1), r.uniform(y0, y1)])
+                q = c + np.array([[-wx, -wy], [wx, -wy], [wx, wy], [-wx, wy]]) / 2 @ np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
+                p = Polygon(q)
+                if safe.contains(p) and all(p.distance(o) > .5 for o in used):
+                    used.append(p)
+                    z = h.roof_z
+                    s = []
+                    for u, v in zip(q, np.roll(q, -1, 0)):
+                        s.append([[*u, z], [*v, z], [*v, z + hh], [*u, z + hh]])
+                    uv = np.array([[[0, 0], [w, 0], [w, hh], [0, hh]] for w in (wx, wy, wx, wy)])
+                    m.quads(mat, np.array(s), uv=uv, col=col)
+                    m.quads(mat, np.array([[[*u, z + hh] for u in q]]), uv=np.array([[[0, 0], [wx, 0], [wx, wy], [0, wy]]]), col=col)
+                    return
+        if h.area > 180 and h.n >= 1:
+            put(3.2, 4.4, 2.6, "wall", np.array([*h.wall, .6]))
+        n = int(min(14, h.area / 55)) if lod == 0 else int(min(5, h.area / 160))
+        for _ in range(n):
+            s = r.uniform(.9, 1.5)
+            put(s, s, r.uniform(.8, 1.2), "roof_unit", np.array([*S("c9cbc8") * r.uniform(.7, 1), .5]))
+        if h.area > 700:
+            put(4.5, 2.4, 2.0, "roof_unit", np.array([*S("bfc2c0"), .5]))
+
+    def angle(self, h):
+        q = np.asarray(h.poly.minimum_rotated_rectangle.exterior.coords)
+        d = q[1] - q[0] if np.hypot(*(q[1] - q[0])) > np.hypot(*(q[2] - q[1])) else q[2] - q[1]
+        return math.atan2(d[1], d[0])
+
+    def hip(self, m, h, lod):
+        """Tiled hip roof: height grows with the distance from the eaves (straight skeleton through nested offsets)."""
+        p, z = h.poly, h.roof_z
+        ov = .55 if lod <= 1 else 0
+        pit = .42
+        eave = p.buffer(ov, join_style=2, mitre_limit=2.5) if ov else p
+        eave = max(polys(eave), key=lambda q: q.area)
+        col = np.array([*S(["b5653f", "a85a3c", "c27a50", "9a8f82"][int(h.seed * 4)]), .5])
+        rings = [eave]
+        s = .9 if lod == 0 else 1.6
+        while True:
+            q = rings[-1].buffer(-s, join_style=2, mitre_limit=8)
+            if q.is_empty or q.area < .4:
+                break
+            rings.append(q)
+            if len(rings) > 40:
+                break
+        z0 = z - ov * pit
+        for i, q in enumerate(rings):
+            nxt = rings[i + 1] if i + 1 < len(rings) else None
+            for r in polys(q if nxt is None else q.difference(nxt)):
+                v, f = ear(r)
+                if not len(f):
+                    continue
+                d = shapely.distance(shapely.points(v), eave.exterior)
+                d = np.minimum(d, s * (i + 1))
+                P = np.c_[v, z0 + d * pit]
+                t = P[f]
+                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+                dn = n[:, :2] / np.maximum(np.hypot(*n[:, :2].T)[:, None], 1e-6)
+                fl = np.hypot(*n[:, :2].T) < .02
+                dn[fl] = (1, 0)
+                uv = np.stack([(t[..., 0] * -dn[:, None, 1] + t[..., 1] * dn[:, None, 0]), -(t[..., 0] * dn[:, None, 0] + t[..., 1] * dn[:, None, 1]) * math.hypot(1, pit)], -1)
+                m.add("roof_tile", t.reshape(-1, 3), np.arange(len(t) * 3).reshape(-1, 3), n=np.repeat(n, 3, 0), uv=uv.reshape(-1, 2), col=col)
+        if ov:                                                    # soffit and fascia
+            for r in polys(eave.difference(p)):
+                v, f = ear(r)
+                m.add("wall", np.c_[v, np.full(len(v), z0 - .12)], f[:, ::-1], n=np.tile([0, 0, -1.], (len(v), 1)), uv=v, col=np.array([*h.trim, .4]))
+            q = np.asarray(shapely.geometry.polygon.orient(eave).exterior.coords)[:, :2]
+            a, b = q[:-1], q[1:]
+            o = np.ones(len(a))
+            m.quads("wall", np.stack([np.c_[a, (z0 - .12) * o], np.c_[b, (z0 - .12) * o], np.c_[b, (z0 + .02) * o], np.c_[a, (z0 + .02) * o]], 1), col=np.array([*h.trim, .4]))
+
+    def canopy(self, m, h, lod):
+        """Free-standing roof (bus shelter, filling station): slab on posts."""
+        z = h.base + max(2.5, h.H - .35)
+        v, f = ear(h.poly)
+        col = np.array([*S("e8e8e4"), .4])
+        o = np.ones(len(v))
+        m.add("wall", np.c_[v, (z + .3) * o], f, uv=v, col=col, n=np.tile([0, 0, 1.], (len(v), 1)))
+        m.add("wall", np.c_[v, z * o], f[:, ::-1], uv=v, col=col, n=np.tile([0, 0, -1.], (len(v), 1)))
+        q = np.asarray(shapely.geometry.polygon.orient(h.poly).exterior.coords)[:, :2]
+        for a, b in zip(q[:-1], q[1:]):
+            w = Wall(a, b, z)
+            m.quads("wall", w.rect(0, w.L, 0, .3), col=col)
+        if lod <= 1:
+            inn = h.poly.buffer(-.4, join_style=2)
+            for p in polys(inn):
+                for c in np.asarray(p.minimum_rotated_rectangle.exterior.coords)[:-1]:
+                    if h.poly.contains(Point(c)):
+                        t = Wall(c - [.08, 0], c + [.08, 0], 0)
+                        t.box(m, "trim", 0, .16, float(self.g.H(c)), z, -.08, .08, np.array([.5, .5, .5, .3]), "flrk")
+
+
+if __name__ == "__main__":
+    import collections
+    import sys
+    import time
+
+    import wg_ground
+    t = time.time()
+    g = wg_ground.Ground(sys.argv[1])
+    c = City(g)
+    print(len(c.houses), "houses", round(time.time() - t, 1), "s", collections.Counter(h.style for h in c.houses if h.near), collections.Counter(h.style for h in c.houses if not h.near))
+    for a in sys.argv[2:]:
+        i, j = map(int, a.split(","))
+        B = box(i * 256, -(j + 1) * 256, (i + 1) * 256, -j * 256)
+        for lod in range(3):
+            t = time.time()
+            m = C.Mesh()
+            hs = [h for h in c.houses if B.contains(Point(h.c))]
+            for h in hs:
+                m.merge(c.build(h, lod))
+            print(a, "level", lod, len(hs), "houses", m.tris(), {k: sum(len(p[1]) for p in v) for k, v in m.parts.items()}, round(time.time() - t, 1), "s")
