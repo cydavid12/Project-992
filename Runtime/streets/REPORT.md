@@ -61,8 +61,29 @@ Everything beside photographs of the same spot; pictures by the software rasteri
 
 **Night asphalt.** Under lamps the stones get more contrast and relief and the colour loses red and a little light (`night_grain`, `night_tint`): material only, nothing changes by day.
 **Downtown.** Biscayne Boulevard and Brickell Avenue have no kerb parking in any photograph (2015, 2019, 2026), but a yellow line along the median and a white one on the right: built so. Darker driven width, twice as many repairs, survey marks in red, orange, blue and white; Brickell Avenue is pale concrete with yellow median ends. North of NE 8th Street only one photograph was seen. The black block at km 11.8 was the back of the walk signal (`signal_ped_post`), the bare pole the avenue lamp (`lamp_led`): both finished (cast base with door, clamps, ribbed housing, lit hand and walking man, sign and button, number plate).
-**Cost.** See the table of the final report below; shadows of studs, humps, leaves and rails are gone, near furniture throws the shadow of its second detail level.
-(cost table is being measured)
+**Cost.** Shadows of studs, humps, leaves and rails are gone, near furniture throws the shadow of its second detail level.
+
+| view | picture draws | picture triangles | shadow draws | shadow triangles |
+|---|---|---|---|---|
+| Ocean Drive day | 315 -> 321 | 244,304 -> 261,230 | 91 -> 82 | 169,259 -> 146,911 |
+| Ocean Drive night (2560 x 1440 both) | 344 -> 350 | 245,074 -> 261,998 | 210 -> 193 | 322,888 -> 287,684 |
+| Downtown (after: before the last cut of furniture and marks) | 536 -> 565 | 664,555 -> 776,314 | 109 -> 107 | 355,250 -> 402,001 |
+| MacArthur (before at 17:00, after at 10:30, so shadows do not compare) | 60 -> 67 | 50,671 -> 75,854 | 29 / 21 | 49,030 / 36,332 |
+
+Without a table row: the last cut downtown was not measured. Texture memory: no new textures; the road reads as many texels per pixel as before; the green track lies as paint over the road and costs 6 more reads on the pixels it covers. Asset triangles, nearest level: `signal_ped_post` 570 -> 1050, `lamp_led` 662 -> 978, `signal_mast` 1938 -> 1994, `wbeam` 460 -> 204, `hump_zebra` 208 (then 104, 44).
+
+Mean gap to the real pictures (`calibrate.py`, 0 = middle of the real range; without car; number of values outside in brackets), before and after against the same file, `real.json` of `origin/main` ef5759d, md5 2aaa14fa, not the older one of this branch:
+
+| pair | mean gap | road values worth naming |
+|---|---|---|
+| Ocean Drive, 10:00 | 1.00 (3) -> 0.79 (2) | grain 0.94 -> 1.14 (real 0.88), patches 0.92 -> 1.29 (1.75), large wear 1.06 -> 1.45 (2.57) |
+| MacArthur, 10:30 | 1.21 (5) -> 1.31 (6), worse | road greener-to-red 1.37 -> 2.33 (-0.55), warmth 8.7 -> 9.5 (2.1): the concrete is too warm |
+| Downtown, 10:30 | 1.05 (5) -> 0.75 (1) | large wear 1.97 -> 3.09 (2.57), patches 1.46 -> 1.93 (1.75), grain 1.27 -> 1.45 (0.88, now too strong) |
+| Night, 21:30 | 1.90 (12) -> 1.62 (11) | grain 0.45 -> 0.78 (2.06), warmth 11.0 -> 9.3 (2.0), red 2.2 -> 0.7 (0.0) |
+
+The tool still says the night road is too dark beside the rest of the picture (-0.78 -> -0.55, real +0.58), against the order to make it darker; the eye and the order were followed.
+State of the pictures: MacArthur and night show the final code. Ocean Drive and downtown were taken one step earlier: downtown then had about a fifth more survey marks and some benches and news boxes on the median that are now left out. The MacArthur before picture was made at 2560 x 1440 and reduced to 1920 x 1080, the size of its after picture.
+
 
 ## What still looks like a game, worst first
 1. The street is empty in these pictures. Parked cars: the director's `parked()` exists, but no script in the app calls it.
