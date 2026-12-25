@@ -183,8 +183,8 @@ def WheelNut(g):
 
 @material((0.014, 0.014, 0.015), 0.0, 0.45)
 def TrimBlack(g):
-    return bsdf(g, (0.0300, 0.0305, 0.0320), g.vary(0.43, 0.05, 10.0), normal=g.grain(1100.0, 0.26, (0.8, 4.0)),
-                porosity=0.15, dirt=0.16)
+    return bsdf(g, (0.0235, 0.0239, 0.0250), g.vary(0.43, 0.05, 10.0), normal=g.grain(1100.0, 0.26, (0.8, 4.0)),
+                porosity=0.15, dirt=0.09)
 
 
 @material((0.02, 0.02, 0.021), 0.0, 0.6)

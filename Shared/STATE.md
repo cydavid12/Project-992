@@ -328,3 +328,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 2026-12-25 01:45 UTC: user again: "most of these photos still look like games; they should look like real life"
 - Change of method: lib/goldframe (cloud) makes ONE daylight frame that cannot be told from a photograph, starting from a real photographed environment and replacing it by 3D step by step, and writes Shared/GOLD_RECIPE.md. All places then follow that recipe.
 - Stop sending the user pictures that the coordinator itself can tell from a photograph at a glance. Next pictures to show: the gold frame and the reworked car.
+- 01:50 UTC: lib/realplaces merged (seven real places, clay proofs in Handoff/renders/realplaces). Rebuilding the places on the real data waits for the gold-frame recipe, except New York, which is already on real data.
