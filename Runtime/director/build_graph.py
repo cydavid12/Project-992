@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from osm_prep import OUT, PLACES, prep, net, proj
 from elevation import Terrain, solve
+from worldgen_lanes import Built
 CLASS = ["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street"]
 F = {k: 1 << i for i, k in enumerate(["bridge", "tunnel", "portal_out", "portal_in", "waterfront", "park", "downtown", "highway", "residential", "beach", "roundabout", "signal_end", "scenic"])}
 CATS = ["waterfront", "downtown", "bridge", "scenic", "highway", "residential"]
@@ -60,7 +61,7 @@ def comfort(s, k, alat=2.2, b=1.3):
     """Speed for alat m/s2 sideways at every point, lowered ahead of a bend so that b m/s2 of braking is enough."""
     n = len(s)
     if n < 2: return np.full(n, 60.0)
-    st = max(s[-1] / (n - 1), 0.3); w = max(1, int(round(4.0 / st))); q = np.abs(np.convolve(np.pad(k, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid"))
+    st = max(s[-1] / (n - 1), 0.3); w = max(1, int(round(4.0 / st))); w1 = np.ones(2 * w + 1) / (2 * w + 1); q = np.convolve(np.pad(np.abs(k), w, mode="edge"), w1, "valid") if s[-1] < 40 else np.abs(np.convolve(np.pad(k, w, mode="edge"), w1, "valid"))
     v2 = np.minimum(alat / np.maximum(q, 6e-4), 3600.0)
     for i in range(n - 2, -1, -1): v2[i] = min(v2[i], v2[i + 1] + 2 * b * (s[i + 1] - s[i]))
     return np.sqrt(v2)
@@ -186,6 +187,10 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     seen = {}
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone
+    bl = Built(P.get("base", slug)); share = {}
+    if bl.ok:
+        for i, e in enumerate(E):
+            if not e["flags"] & (F["portal_out"] | F["portal_in"]): e["lanes"], share[i] = bl.snap(e["lanes"])
     # ---- neighbouring roads drawn closer than their lanes are wide: moved apart, the ends stay
     moved = 0
     for it in range(8):
@@ -237,6 +242,18 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         if r < 0.5: continue
         t = np.linspace(0 if z else r, n[-1] - r if z else n[-1], max(int((n[-1] - r) / 3), 1) + 1); E[i]["lanes"][l] = np.stack([np.interp(t, n, q[:, k]) for k in (0, 1)], -1); trimmed += 1
     stats["lane_ends_trimmed"] = trimmed
+    # ---- where lanes shift sideways between two roads, the shift gets the length that the speed asks for
+    eased = 0
+    for c in C:
+        a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
+        if c["jump"]: continue
+        t, u = tangent(a, 1), tangent(b, 0); v = b[0] - a[-1]; side = abs(t[0] * v[1] - t[1] * v[0]); have = float(np.hypot(*v)); want = min(E[c["a"]]["speed"], E[c["b"]]["speed"]) * math.sqrt(3.2 * side)
+        if t @ u < 0.94 or side < 0.35 or want < have + 1: continue
+        for i, l, z in ((c["a"], c["la"], 1), (c["b"], c["lb"], 0)):
+            q = E[i]["lanes"][l]; n = clen(q); r = min((want - have) * (1.0 if c["tls"] and not z else 0.5), n[-1] * 0.35, 25.0)
+            if (c["tls"] and z) or r < 0.8: continue
+            w = np.linspace(0 if z else r, n[-1] - r if z else n[-1], max(int((n[-1] - r) / 3), 1) + 1); E[i]["lanes"][l] = np.stack([np.interp(w, n, q[:, k]) for k in (0, 1)], -1); eased += 1
+    stats["lane_shifts_eased"] = eased
     def turn(c):
         a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
         return np.stack([a[-1], a[-1] + tangent(a, 1) * 0.02]) if c["jump"] else bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))
@@ -266,6 +283,11 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = False          # level with the open road; not a dip
     jz = solve(E, ter, P["peak"])
+    if bl.ok:                                                 # drive on the surface that is really there
+        for e in E:
+            q = np.mean([np.stack([np.interp(np.linspace(0, 1, len(e["zs"])), clen(x) / clen(x)[-1], x[:, k]) for k in (0, 1)], -1) for x in e["lanes"]], 0); h = bl.height(q); g = np.isfinite(h)
+            if g.mean() > 0.6: e["zv"] = np.interp(np.arange(len(h)), np.flatnonzero(g), h[g])
+        ms = np.concatenate([np.array(bl.miss(x)) for e in E for x in e["lanes"] if len(x) > 1] or [np.zeros(1)]); stats.update(on_built_roads=round(float(np.mean([v for v in share.values()])), 3), built_lane_miss_median=round(float(np.median(ms)), 2), built_lane_miss_p95=round(float(np.quantile(ms, .95)), 2))
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = True
     # ---- roads the map draws through each other at the same height without a junction: the lesser one is left out, then everything is built again
