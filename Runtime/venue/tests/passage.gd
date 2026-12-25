@@ -25,7 +25,7 @@ func run() -> void:
 	var shots: Array = Array(o.text("at", "-190,-120,-70,-2,3,60,120,150").split(",")).map(func(s: String) -> float: return float(s)); var k := 0; var seconds := 0.0
 	# On this machine the next place loads in real time, the drive does not: hold the car at the start until it is ready.
 	RenderingServer.render_loop_enabled = false
-	while not main.venue.journey.next.get("ready", false) and Time.get_ticks_msec() - t0 < 25000 and o.text("to") != "loop":
+	while not main.venue.journey.next.get("ready", false) and Time.get_ticks_msec() - t0 < (25000 if DisplayServer.get_name() == "headless" else 400000) and o.text("to") != "loop":
 		main.venue.frame(main.director.ego(), main.director.weather(), 0.0); main.venue._wait = 0.0; await process_frame
 	print(main.venue.plan, main.venue.built); print("waited ", Time.get_ticks_msec() - t0, " ms: ", j.log_line, " next ", j.next.keys())
 	for i in 1400:

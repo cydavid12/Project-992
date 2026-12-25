@@ -7,6 +7,7 @@ global uniform float p992_time;
 instance uniform float house = 1.0;
 varying vec4 own; varying flat int kind; varying vec3 wn;
 #include "res://light/windows.gdshaderinc"
+#include "film.gdshaderinc"
 float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float no(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
 void vertex() { own = CUSTOM0; kind = int(UV2.x + 0.5); wn = NORMAL; }
@@ -27,8 +28,8 @@ void fragment() {
 		vec3 wv = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz; vec3 nn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), nn)); vec3 v = vec3(dot(wv, t), wv.y, max(-dot(wv, nn), 0.03)); float on;
 		vec3 room = p992_room(q, v, vec3(cell, 4.5), house * 17.0, kind == 6 ? 0.34 : UV2.y > 0.5 ? 1.0 : 0.45, smoothstep(0.05, 0.6, p992_night), on);
 		c = mix(c * mix(0.85, 1.08, n), vec3(0.018, 0.022, 0.026), glass); ro = mix(ro, 0.07, glass); glow = room * 0.35 * glass;
-	} else if (kind == 9) { float k = floor(p992_time / 10.0 + house); vec2 g = q * 1.7 + vec2(p992_time * 0.03, sin(p992_time * 0.2)); c = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + k * 1.9 + g.y * 2.2 + no(g * 2.0) * 3.0); c *= 0.25 + 0.75 * no(g * 1.3 + k); glow = c * mix(2200.0, 520.0, p992_night); ro = 0.25; }
+	} else if (kind == 9) { vec2 px = q * vec2(240.0, 160.0); float led = mix(1.0, 0.55 + 0.9 * (1.0 - smoothstep(0.2, 0.5, length(fract(px) - 0.5))), 1.0 - smoothstep(0.3, 0.9, fwidth(px.x))); c = film(fract(q), p992_time, house + floor(q.x) + own.r) * led; glow = c * mix(2200.0, 34.0, p992_night); ro = 0.25; }
 	if (kind <= 4 || kind == 10) { float soot = smoothstep(0.45, 0.85, streak) * 0.28 * step(abs(wn.y), 0.6); c *= 1.0 - soot; float wet = p992_wetness * mix(0.5, 1.0, n); c *= mix(1.0, 0.62, wet); ro = mix(ro, 0.32, wet * 0.7); }
-	if (UV2.y > 1.0 && kind == 0) glow *= mix(0.12, 1.0, smoothstep(0.05, 0.5, p992_night));
+	if (UV2.y > 1.0 && kind == 0) glow *= mix(0.12, 0.25, smoothstep(0.05, 0.5, p992_night));
 	ALBEDO = c; ROUGHNESS = clamp(ro, 0.05, 1.0); METALLIC = COLOR.a; SPECULAR = 0.5; EMISSION = glow;
 }
