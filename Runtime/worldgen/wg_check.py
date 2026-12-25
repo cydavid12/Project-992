@@ -51,6 +51,8 @@ def main():
         x0, y0, x1, y1 = map(int, a.only.split(","))
         R = [r for r in R if x0 <= r["x"] <= x1 and y0 <= r["y"] <= y1]
     F = {}
+    from wg_tiles import load_seen
+    SEEN = load_seen(a.slug)
 
     def fault(kind, where, text):
         F.setdefault(kind, []).append({"at": where, "text": text})
@@ -142,8 +144,11 @@ def main():
                                 edge.setdefault((key, mat), []).append((i, j, np.c_[o, h]))
                 if mat == "pane" and lv == 0:                             # panes stay inside one storey of their house
                     pass
-            if lv == 0 and B.within(dbox):
+            if lv == 0 and B.within(dbox) and (SEEN is None or "ground" in SEEN[1].get((i, j), {})):
                 want = G.shore.intersection(B)
+                if SEEN is not None:                                       # only the 16 m cells that can be seen are built
+                    c = SEEN[1][(i, j)]["ground"]
+                    want = want.intersection(shapely.union_all([box(i * T + q * 16, -(j * T + r * 16 + 16), i * T + q * 16 + 16, -(j * T + r * 16)) for r, q in np.argwhere(c)]))
                 hs = G.standing(B)
                 hs = shapely.union_all(hs).buffer(-.25).difference(shapely.union_all([car.intersection(B.buffer(2)), G.median.intersection(B.buffer(2))])).intersection(want).area if hs else 0
                 if want.area > 50 and abs(cover - (want.area - hs)) > 4 + .0008 * want.area:
@@ -202,6 +207,9 @@ def main():
             I = json.load(open(q))
             P = [(k, x[0] + i * T, -(x[2] + j * T)) for k, v in I.items() if k != "plants" and not any(q in k for q in ("stud", "litter", "cover")) for x in v]
             P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in I.get("plants", {}).items() for s in range(0, len(v), 7)]
+            q = os.path.join(C.ROOT, "cache", "worlds", a.slug, "nature", f"{i}_{j}.json")
+            if os.path.exists(q):
+                P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in json.load(open(q))["plants"].items() if not k.startswith("tree_pit") for s in range(0, len(v), 7)]
             n += len(P)
             if P:
                 xy = np.array([p[1:] for p in P])
