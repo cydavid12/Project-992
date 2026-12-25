@@ -292,3 +292,10 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 2026-12-25 00:45 UTC: ALL TEN PLACES HAVE A FIRST VERSION ON MAIN (prepare_scenes: 10 of 10 can be rendered)
 - Accepted second passes: swiss-alps, norway. Second or next passes running: iceland2, dubai2, miami2, elysium2, new-york2, tokyo2, amalfi2, nocturne2. Nocturne: about 30 min per frame (too slow), up to 6.45 GB, seam 3.5/255 at 16 samples unexplained, soft textures.
 - Other work running: lib/chasecar, lib/speed, local shared faults round 2. Waiting for the user: lib/craft.
+
+## 2026-12-25 00:48 UTC: THE USER SAYS THE PICTURES ARE NOT PHOTOREALISTIC. CORRECT. THE BAR IS RAISED.
+- The coordinator's earlier approvals (swiss-alps, norway "accepted") are WITHDRAWN as photoreal; they stand only as working versions.
+- Common giveaways found at full size: rear tyres invisible (car floats), detached-looking black side panels, flat plastic paint in daylight, no shut lines, flat dark diffuser, road a featureless grey sheet, denoiser smear, everything too clean and even.
+- Running: local "Porsche real in chase view" (Vehicle/), local "road surfaces" (World/road*), cloud lib/photolook (reference comparison, camera look, blind test tool, Shared/PHOTOREAL.md).
+- New acceptance: blind sheet of real photographs and our crops at equal size. A place passes only if its near ground, car, mid distance and sky each survive that; the coordinator states the giveaways that remain, never just "looks good".
+- All extras (new events, features) rank below this.
