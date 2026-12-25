@@ -74,19 +74,28 @@ def build(ctx, itf, out):
     both(ctx, out, "SideBladeFrontInner", "PlasticBlack", parts)
 
     # ---- behind the rear wheel
-    r_poly = [(-.333, .5285, .003), (-.375, .5365), (-.440, .5385, .012), (-.462, .5290, .018), (-.4785, .500), (-.503, .432), (-.531, .345), (-.553, .272),
-              (-.571, .2300, .012), (-.592, .2170, .010), (-.600, .1500, .01), (-.500, .1400), (-.408, .1330, .006), (-.4045, .180), (-.4050, .250), (-.4000, .330),
-              (-.3895, .400), (-.3685, .460)]
+    # Seen from behind (direct_back) the blade leans in towards the ground and runs in one sweep into a shelf that carries on round
+    # the bumper corner; the skirt under the shelf hides the wheel house and leaves the tyre standing free on both sides.
+    r_poly = [(-.333, .5285, .003), (-.375, .5365), (-.440, .5385, .012), (-.462, .5290, .018), (-.4785, .500), (-.503, .432), (-.531, .345), (-.545, .297),
+              (-.556, .272), (-.572, .2560), (-.600, .2465), (-.632, .2420, .006), (-.632, .1530, .006), (-.500, .1400), (-.408, .1330, .006), (-.4045, .180), (-.4050, .250),
+              (-.4000, .330), (-.3895, .400), (-.3685, .460)]
     up = A.interp([.13, .16, .23, .30, .40, .50], [.016, .014, .010, .012, .018, .024])      # height correction from the joint camera solve
     r_poly = [(p[0], p[1] + float(up(p[1])), *p[2:]) for p in r_poly]
     yr = A.interp([.149, .194, .261, .343, .418, .482, .5525], [-.408, -.4045, -.4050, -.4000, -.3895, -.3685, -.333])
-    rx = lambda y, z: .9420 - .010 * A.smoothstep(-.045, .0, y - yr(z)) - .021 * np.clip((-y - .40) / .18, 0, 1.2)**1.4 - .014 * A.smoothstep(.40, .14, z)
-    both(ctx, out, "SideBladeRear", "TrimBlack", [side_panel(r_poly, rx, res=.005, grid=.009)])
-    r_in = [(-.420, .505, .01), (-.498, .5080, .016), (-.522, .480, .02), (-.546, .420), (-.574, .335), (-.593, .270, .01), (-.585, .240, .01), (-.440, .200, .01), (-.440, .35)]
-    r_in = [(p[0] - (.008 if p[0] < -.49 else 0), p[1] + float(up(p[1])), *p[2:]) for p in r_in]
-    parts = [side_panel(r_in, lambda y, z: rx(y, z) - .030)]
-    for z in (.470, .262):
-        parts.append(bar(-.492, -.43, z, .868, .900, .009))
+    lower = A.interp([.405, .47, .53, .58, .63, .68, .73, .78], [.9150, .9080, .8950, .8780, .8520, .8180, .7770, .7250])      # outer edge of the skirt
+    wall = A.interp([.405, .490, .570, .650, .728, .786], [.896, .870, .838, .803, .765, .715])                                    # the valance behind it
+
+    def rx(y, z):
+        a = -np.asarray(y, float)
+        top = .9340 - .008 * A.smoothstep(-.045, .0, y - yr(z)) - .021 * np.clip((a - .40) / .18, 0, 1.2)**1.4 - .012 * A.smoothstep(.52, .27, z)
+        foot = lower(np.clip(a, .405, .78)) - .026 * A.smoothstep(.245, .150, z)**1.3
+        return top + (np.minimum(foot, top) - top) * A.smoothstep(.345, .262, z)
+    both(ctx, out, "SideBladeRear", "TrimBlack", [side_panel(r_poly, rx, res=.005, grid=.009), shelf(rx, wall, lower)])
+    r_in = [(-.420, .505, .01), (-.498, .5080, .016), (-.522, .480, .02), (-.540, .420), (-.556, .345), (-.566, .300, .01), (-.440, .290, .01), (-.440, .35)]
+    r_in = [(p[0] + .012, p[1] + float(up(p[1])), *p[2:]) for p in r_in]
+    parts = [side_panel(r_in, lambda y, z: rx(y, z) - .016)]
+    for z in (.470,):
+        parts.append(bar(-.500, -.43, z, .845, .915, .007))
     both(ctx, out, "SideBladeRearInner", "PlasticBlack", parts)
 
     lv = A.Skin(ctx, "P992_Body_Louvre")
@@ -94,6 +103,25 @@ def build(ctx, itf, out):
         louvres(ctx, out)                                     # stand-alone set; the body part carries fitted louvres otherwise
     skirts(ctx, itf, out)
     fins(ctx, itf, out, skin)
+
+
+def shelf(rx, wall, lower):
+    """Ledge and skirt from the foot of the rear blade round the bumper corner, dying out in the valance."""
+    S = []
+    for a in np.linspace(.418, .776, 48):
+        w, x0 = float(wall(a)) - .012, float(lower(a))
+        if a > .70:
+            x0 += (w + .004 - x0) * float(A.smoothstep(.70, .776, a))
+        k = float(A.smoothstep(.60, .776, a))
+        e = max(x0 - w, .004)
+        zt, zb = .2560 + .006 * k, .1640 + .060 * k
+        r = min(.007, .35 * e)
+        S.append([(w - .006, -a + .004, zt + .0045), (w + .35 * e, -a, zt + .0020), (x0 - r, -a, zt), (x0 - .30 * r, -a, zt - .25 * r), (x0, -a, zt - .9 * r),
+                  (x0 - .0025, -a, zt - .024 * (1 - .5 * k)), (x0 - min(.026, .8 * e), -a, zb), (x0 - min(.030, .9 * e), -a, zb - .004), (w - .006, -a, zb - .004)])
+    S = np.array(S)
+    S[:, 1:-1, 1] -= .10 * (S[:, 1:-1, 0] - S[:, :1, 0])                      # the ledge follows the outline round the corner
+    V, F = A.loft(S, closed_u=True, cap=True)
+    return V, F, 0
 
 
 def coons(c, bow=(0, 0, 0)):

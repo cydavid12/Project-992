@@ -73,7 +73,7 @@ package final class Stage {
     // MARK: Players
 
     package func sync(host: Double, plan: RenderPlan, choices: PictureChoices) {
-        let wanted = Set(state.clips.map(\.clip.serial) + state.patches.map(\.clip.serial))
+        let wanted = Set(state.clips.map(\.clip.serial) + state.patches.map(\.clip.serial) + [state.leaving?.clip.serial].compactMap { $0 })
         for (serial, player) in players where !wanted.contains(serial) {
             player.close()
             players[serial] = nil
@@ -98,6 +98,11 @@ package final class Stage {
             } else if !state.running, player.state == .playing {
                 player.pause(media: serial == state.now?.clip.serial ? state.media : show.clip.mediaStart)
             }
+        }
+        if !state.running, let l = state.leaving, let player = players[l.clip.serial], player.state == .playing {
+            player.pause(media: state.leavingMedia)
+        } else if state.running, let l = state.leaving, let player = players[l.clip.serial], player.state == .ready {
+            player.start(media: state.leavingMedia + 0.05, host: host + 0.05)      // back from a pause in the middle of a dissolve
         }
         for patch in state.patches {
             let serial = patch.clip.serial
@@ -146,7 +151,7 @@ package final class Stage {
     // MARK: Picture
 
     private func liveRain(_ show: ShowClip) -> Double {
-        guard show.segment.kind == .loop || show.segment.kind == .event, !show.segment.layers.bakedEffects.contains("rain") else { return 0 }
+        guard show.segment.kind.isRoad || show.segment.kind == .event, !show.segment.layers.bakedEffects.contains("rain") else { return 0 }
         switch show.weather {
         case .rain?: return 0.5
         case .heavyRain?, .storm?: return 1
@@ -202,13 +207,15 @@ package final class Stage {
         guard let frame = players[show.clip.serial]?.textures(media: state.media, using: compositor) else { _ = exposure(false); return }
         let light = exposure(true)
         if let shown, shown.serial != frame.serial {
-            held = show.entry == .crossfade ? shown : nil
-            heldOverlays = held == nil ? [] : overlays
+            held = show.entry == .cut ? nil : shown
+            heldOverlays = show.entry == .crossfade ? overlays : []
         }
+        // A dissolve is between two moving pictures: the clip before runs on underneath.
+        if let l = state.leaving, let under = players[l.clip.serial]?.textures(media: state.leavingMedia, using: compositor) { held = under }
         let space = Self.space(show.segment)
         for l in everyLayer where l.colorspace != space { l.colorspace = space }
         shown = frame
-        let weight = fader.weight(for: show, host: host)
+        let weight = fader.weight(for: show, host: host, media: state.media)
         if weight >= 1 { held = nil; heldOverlays = [] }
         overlays = patchPictures(over: frame, using: compositor)
         stepLens(show, host: host, enabled: choices.lensEffects && plan.particleDensity > 0)

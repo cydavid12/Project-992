@@ -172,7 +172,7 @@ def posed(actor, t, M, U=None):
         if w <= 0:
             continue
         J, R = _jr(act, t); S = act["variant"]["_skel"]
-        out = out + w * np.vstack([body.deform(M, R, J, S)] + [u["v"] @ np.asarray(R[p]).T + J[p] for u, p in U])
+        out = out + w * np.vstack([body.deform(M, R, J, S) if act.get("ride") else body.drape(body.deform(M, R, J, S), M, R, J, S)] + [u["v"] @ np.asarray(R[p]).T + J[p] for u, p in U])
     return out
 
 

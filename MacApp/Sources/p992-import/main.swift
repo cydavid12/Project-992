@@ -49,7 +49,7 @@ if list {
     let library = PackLibrary.load(root: support.media)
     for id in library.order {
         switch library.locations[id] {
-        case .ready(let m)?: print("\(id): version \(m.packVersion), \(m.playableLoops.count) loops")
+        case .ready(let m)?: print("\(id): version \(m.packVersion), \(m.playableLoops.count) loops, \(m.playableChapters.count) chapters")
         case .broken(let issues)?: print("\(id): damaged: \(issues.first?.description ?? "")")
         case .missing(let reason)?: print("\(id): \(reason)")
         case nil: break

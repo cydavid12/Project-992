@@ -3,13 +3,15 @@ import P992Core
 
 /// One clip on the shared timeline together with everything the player and the menu need to know about it.
 public struct ShowClip: Sendable, Equatable {
-    public enum Entry: Sendable, Equatable {
+    public enum Entry: Sendable, Hashable {
         /// Nothing sensible is on screen: rise from the ordinary desktop.
         case appear
         /// The first frame continues the previous picture.
         case cut
         /// A different picture: blend from the last frame shown.
         case crossfade
+        /// Another stretch of the route: a slow blend during which the clip before runs on underneath. Seconds.
+        case dissolve(Double)
     }
     public internal(set) var clip: PlaybackTimeline.Clip
     public let locationID: String
@@ -34,7 +36,11 @@ public struct ShowClip: Sendable, Equatable {
     public func enclosure(atMedia media: Double) -> Double {
         let half = Self.portalFade / 2
         switch segment.kind {
-        case .loop, .event: return 0
+        case .loop, .event, .chapter: return 0
+        case .bridge:
+            guard let inside = segment.bridge?.inside else { return 0 }
+            let a = Double(inside.start) * clip.frameDuration, b = Double(inside.end) * clip.frameDuration
+            return SoundDirector.smooth(a - half, a + half, media) * (1 - SoundDirector.smooth(b - half, b + half, media))
         case .departure: return SoundDirector.smooth(RouteSchedule.openRoadSeconds - half, RouteSchedule.openRoadSeconds + half, media)
         case .arrival:
             let portal = RouteSchedule.tunnelHalfSeconds - RouteSchedule.openRoadSeconds
@@ -65,6 +71,9 @@ public struct ShowState: Sendable {
     /// Place that was asked for and is not on screen yet.
     public var pendingLocationID: String?
     public var now: ShowClip? { clips.first }
+    /// During a dissolve: the clip before, which runs on under the visible one, and its media second.
+    public var leaving: ShowClip?
+    public var leavingMedia = 0.0
     public init() {}
     init(clips: [ShowClip], media: Double, running: Bool) { self.clips = clips; self.media = media; self.running = running }
 }
@@ -102,8 +111,13 @@ public struct ShowDirector: Sendable {
     /// A tunnel on this place's own road was asked for; given up at this timeline second.
     private var tunnelUntil: Double?
     private var tunnelWanted = false
+    /// Chapter around which the plan is laid after it had to change in the middle of a visit.
+    private var anchor: ChapterAnchor?
+    private var leaving: ShowClip?
     private var stale = false
     private var blank = true
+    /// Something changed what follows the chapter on screen.
+    private var replan = false
 
     public init(library: PackLibrary, installationSeed: UInt64, mode: RouteMode = .automatic, weatherLock: WeatherKind? = nil) {
         planner = PlaybackPlanner(library: library, installationSeed: installationSeed, weatherLock: weatherLock)
@@ -121,6 +135,7 @@ public struct ShowDirector: Sendable {
     public mutating func lockWeather(_ kind: WeatherKind?) {
         guard planner.weatherLock != kind else { return }
         planner.weatherLock = kind
+        replan = true
         if let first = shows.first { keepOnly(first) }
     }
 
@@ -131,7 +146,9 @@ public struct ShowDirector: Sendable {
         planner.events = events; planner.memory = memory
         route.playable = planner.playableLocationIDs
         if let first = shows.first {
-            if library.manifest(first.locationID)?.segment(first.segment.id) == first.segment { keepOnly(first) } else { clear() }
+            // The film itself decides. Its place in the route may have gained a neighbour, which concerns only what follows.
+            let same = library.manifest(first.locationID)?.segment(first.segment.id)
+            if let same, same.media == first.segment.media, same.frameCount == first.segment.frameCount { keepOnly(first); replan = true } else { clear() }
         }
     }
 
@@ -165,7 +182,7 @@ public struct ShowDirector: Sendable {
         dropped = []
         planner.markFailed(locationID: shows[i].locationID, segmentID: shows[i].segment.id)
         route.playable = planner.playableLocationIDs
-        if i == 0 { clear() } else { keepOnly(shows[0], upTo: shows[i - 1].clip.serial) }
+        if i == 0 { clear() } else { keepOnly(shows[0], upTo: shows[i - 1].clip.serial); replan = true }
     }
 
     /// Nothing is visible any more, for example after sleep: come back at the right place from the desktop.
@@ -204,10 +221,12 @@ public struct ShowDirector: Sendable {
             clear()                                          // the clock moved on to another place during the pause
         }
 
+        if replan { replan = false; settle(now) }
         if active { travel(position, t); cue(now) }
         fill(now)
 
-        while shows.count > 1, shows[0].clip.end <= t { shows.removeFirst() }
+        while shows.count > 1, shows[0].clip.end <= t { leaving = shows.removeFirst() }
+        if case .dissolve(let seconds) = shows[0].entry, let l = leaving, t < shows[0].clip.start + seconds, l.clip.end >= shows[0].clip.start - 1e-6 {} else { leaving = nil }
         timeline.retireClips(before: min(t, shows[0].clip.start))
         if let j = journey, t >= j.landing {
             landed = route.mode == .automatic ? nil : j.landing
@@ -217,6 +236,10 @@ public struct ShowDirector: Sendable {
 
         var state = ShowState(clips: shows, media: timeline.mediaTime(at: t, in: shows[0].clip), running: timeline.isRunning)
         state.patches = patches(media: state.media, t)
+        if let l = leaving {
+            state.leaving = l
+            state.leavingMedia = min(l.clip.mediaStart + t - l.clip.start, l.segment.duration - l.clip.frameDuration)
+        }
         let target: String?
         switch route.pendingTarget {
         case .manual(let id)?: target = id
@@ -229,6 +252,13 @@ public struct ShowDirector: Sendable {
 
     // MARK: Planning
 
+    /// Fixes the chapter on screen in time, so that the changed plan goes on from it.
+    private mutating func settle(_ now: Moment) {
+        guard let first = shows.first, first.segment.kind == .chapter, journey == nil else { return }
+        func date(_ t: Double) -> Date { now.wall.addingTimeInterval(t - now.time) }
+        anchor = ChapterAnchor(locationID: first.locationID, segmentID: first.segment.id, origin: date(first.clip.start - first.clip.mediaStart), since: now.wall)
+    }
+
     private struct Moment { let wall: Date, zone: TimeZone, time: Double }
 
     /// What should be on screen at a timeline second.
@@ -240,10 +270,10 @@ public struct ShowDirector: Sendable {
             return (m, position)
         }
         if case .manual(let id) = route.mode {
-            let anchor = (journey?.landing ?? landed).map { date.addingTimeInterval($0 - time) }
-            return planner.moment(manual: id, at: position, landed: anchor, visit: visit).map { ($0, position) }
+            let landing = (journey?.landing ?? landed).map { date.addingTimeInterval($0 - time) }
+            return planner.moment(manual: id, at: position, landed: landing, visit: visit, anchor: anchor).map { ($0, position) }
         }
-        return planner.moment(at: position).map { ($0, position) }
+        return planner.moment(at: position, anchor: anchor).map { ($0, position) }
     }
 
     private mutating func travel(_ position: SchedulePosition, _ t: Double) {
@@ -265,6 +295,7 @@ public struct ShowDirector: Sendable {
         let commands = route.update(position: position, monotonic: t, safeToJoin: !passing, transitSeconds: landing - t)
         if commands.contains(where: { if case .enterNeutralTunnel = $0 { return true } else { return false } }) {
             journey = tunnel ? (first.locationID, target, landing) : nil
+            anchor = nil
             landed = tunnel || route.mode == .automatic ? nil : landing
             timeline.cut(serial: first.clip.serial, at: cut)
             shows = [first]
@@ -273,13 +304,15 @@ public struct ShowDirector: Sendable {
             // Same place, other rule for what follows. Keep counting from the loop that is running.
             landed = route.mode != .automatic && first.segment.kind == .loop
                 ? first.clip.start - first.clip.mediaStart + RouteSchedule.arrivalJoinSeconds : nil
+            replan = true                                                               // and the same for a chapter, at the next tick
             keepOnly(first)
         }
     }
 
     /// Second at which a departure can follow the clip on screen: its seam when that is near, else after a short notice.
     private func departure(of first: ShowClip, _ t: Double, patience: Double = ShowDirector.patience) -> Double {
-        let seam = first.segment.kind == .loop && first.clip.mediaEnd >= first.segment.duration - 1e-6
+        let joins = first.segment.kind == .loop || first.segment.chapter?.joinsDeparture ?? false
+        let seam = joins && first.clip.mediaEnd >= first.segment.duration - 1e-6
         return seam && first.clip.end - t <= patience ? first.clip.end : min(first.clip.end, t + Self.notice)
     }
 
@@ -288,11 +321,12 @@ public struct ShowDirector: Sendable {
         guard let until = tunnelUntil else { return false }
         let near = route.mode == .automatic && position.secondsUntilTransition < 90
         guard t < until, !near, journey == nil, route.pendingTarget == nil, hasOwnTunnel else { tunnelUntil = nil; return false }
-        guard first.segment.kind == .loop else { return false }                     // an event finishes first
+        guard first.segment.kind.isRoad else { return false }                       // an event finishes first
         tunnelUntil = nil
         let cut = departure(of: first, t, patience: Self.tunnelPatience)
         journey = (first.locationID, first.locationID, cut + RouteSchedule.tunnelSeconds)
         landed = nil
+        anchor = nil
         timeline.cut(serial: first.clip.serial, at: cut)
         shows = [first]
         if let c = timeline.clips.first(where: { $0.serial == first.clip.serial }) { shows[0].clip = c }
@@ -304,11 +338,11 @@ public struct ShowDirector: Sendable {
         if cueWanted { cueWanted = false; cueUntil = now.time + 180 }
         guard let until = cueUntil else { return }
         guard now.time < until else { cueUntil = nil; return }
-        guard journey == nil, let first = shows.first, first.segment.kind == .loop, first.clip.end - now.time > Self.notice else { return }
+        guard journey == nil, let first = shows.first, first.segment.kind.isRoad, first.clip.end - now.time > Self.notice else { return }
         let position = schedule.position(at: now.wall, timeZone: now.zone, playable: planner.playableLocationIDs)
-        var manual: String?, anchor: Date?
-        if case .manual(let id) = route.mode { manual = id; anchor = landed.map { now.wall.addingTimeInterval($0 - now.time) } }
-        guard planner.cueSpirited(at: position, manual: manual, landed: anchor, visit: visit) else { return }
+        var manual: String?, landing: Date?
+        if case .manual(let id) = route.mode { manual = id; landing = landed.map { now.wall.addingTimeInterval($0 - now.time) } }
+        guard planner.cueSpirited(at: position, manual: manual, landed: landing, visit: visit, anchor: anchor) else { return }
         cueUntil = nil
         keepOnly(first)
         // The clip on screen may now have to end at an earlier exit.
@@ -319,7 +353,7 @@ public struct ShowDirector: Sendable {
 
     private mutating func patches(media: Double, _ t: Double) -> [PatchShow] {
         var out: [PatchShow] = []
-        for (i, show) in shows.enumerated() where show.segment.kind == .loop {
+        for (i, show) in shows.enumerated() where show.segment.kind.isRoad {
             let d = show.clip.frameDuration
             for p in show.patches where !dropped.contains(p.key) && !out.contains(where: { $0.key == p.key }) {
                 let begin = show.clip.start - show.clip.mediaStart + Double(p.origin) * d
@@ -352,7 +386,7 @@ public struct ShowDirector: Sendable {
         if let e = m.segment.event, let loop = m.withoutBranch {
             // A branch is only ever entered through its exit frame. Coming from anywhere else, the loop runs on without it.
             let enters = previous.map { p in
-                m.phase <= 2 * slack && p.locationID == m.locationID && p.segment.kind == .loop
+                m.phase <= 2 * slack && p.locationID == m.locationID && p.segment.kind.isRoad
                     && (e.exitFrame == 0 ? p.clip.mediaEnd >= p.segment.duration - 1e-6
                         && (p.segment.id == e.loop || (p.segment.seam != nil && p.segment.seam == planner.library.manifest(m.locationID)?.segment(e.loop)?.seam))
                         : p.segment.id == e.loop && abs(p.clip.mediaEnd - Double(e.exitFrame!) * p.clip.frameDuration) < p.clip.frameDuration / 2)
@@ -370,7 +404,12 @@ public struct ShowDirector: Sendable {
                 ? RouteSchedule.arrivalJoinSeconds.truncatingRemainder(dividingBy: m.segment.duration) : 0
             let resumes = previous.segment.event.map { $0.loop == m.segment.id ? Double($0.rejoinFrame ?? 0) * frame : -1 }
                 ?? (same && previous.segment.id == m.segment.id && !whole ? previous.clip.mediaEnd : -1)
-            if m.segment.kind == .event {
+            let resumesChapter = m.segment.kind == .chapter && same && (previous.segment.id == m.segment.id && previous.clip.mediaEnd < previous.segment.duration - 1e-6
+                || previous.segment.event?.loop == m.segment.id) && abs(start - resumes) <= slack && resumes >= 0
+            if resumesChapter {
+                start = resumes
+                entry = .cut
+            } else if m.segment.kind == .event {
                 start = 0
                 entry = .cut
             } else if m.segment.kind == .loop, same, previous.segment.kind == .loop || whole, resumes >= 0, abs(start - resumes) <= slack {
@@ -380,6 +419,8 @@ public struct ShowDirector: Sendable {
                 start = 0
                 let left = planner.library.manifest(m.locationID)?.segment(previous.segment.event!.loop)
                 entry = left?.seam != nil && left?.seam == m.segment.seam ? .cut : .crossfade
+            } else if m.chapter != nil || previous.segment.kind == .chapter || previous.segment.kind == .bridge {
+                (start, entry) = enter(m, start, after: previous, now)
             } else if whole, abs(start - join) <= slack {
                 start = join
                 switch (previous.segment.kind, m.segment.kind) {
@@ -397,6 +438,13 @@ public struct ShowDirector: Sendable {
             let exit = ((m.phase + m.secondsRemaining) / frame).rounded() * frame
             if exit < end - frame / 2, exit > start { end = exit }
         }
+        if let c = m.chapter, m.segment.kind != .event {
+            // The plan already ends on time; a branch may ask for an earlier exit.
+            end = Double(c.to) * frame
+            let exit = ((m.phase + m.secondsRemaining) / frame).rounded() * frame
+            if exit < end - frame / 2, exit > start { end = exit }
+            if end <= start { end = min(m.segment.duration, start + slack) }
+        }
         if m.segment.kind == .loop, route.mode == .automatic, journey.map({ time >= $0.landing }) ?? true {
             // Leave in time for the departure, or for the boundary itself when there is no tunnel.
             let tunnel = planner.hasTunnel(from: m.locationID, to: position.nextLocationID)
@@ -404,20 +452,49 @@ public struct ShowDirector: Sendable {
             if limit < end - slack { end = max(start + slack, (limit / frame).rounded() * frame) }
         }
         guard let clip = timeline.append(segmentID: m.segment.id, mediaStart: start, mediaEnd: end, frameDuration: frame,
-                                         startingAt: time) else { return }
+                                         startingAt: shows.isEmpty ? time : shows[shows.count - 1].clip.end) else { return }
         var show = ShowClip(clip: clip, locationID: m.locationID, segment: m.segment, entry: entry, weather: m.weather)
         let first = Int((start / frame).rounded())
         show.patches = m.patches.compactMap { p in
             guard let f0 = p.segment.event?.f0 else { return nil }
             // Which pass of the loop it belongs to: the one whose distance from here agrees with the clock.
             let due = first + Int(((p.startsIn + slack) / frame).rounded())
-            let origin = [f0, f0 - m.segment.frameCount].min { abs($0 - due) < abs($1 - due) }!
+            let origin = m.segment.kind == .chapter ? f0 : [f0, f0 - m.segment.frameCount].min { abs($0 - due) < abs($1 - due) }!
             // One that already runs is shown only when it was on screen before this cut.
             if origin < first, !(entry == .cut && previous?.patches.contains { $0.key == p.key } == true) { return nil }
             return .init(key: p.key, segment: p.segment, origin: origin)
         }
         shows.append(show)
         blank = false
+    }
+
+    /// First media second and kind of join for a chapter or bridge, or for whatever follows one.
+    private mutating func enter(_ m: PlaybackMoment, _ asked: Double, after previous: ShowClip, _ now: Moment) -> (Double, ShowClip.Entry) {
+        let frame = 1 / m.segment.frameRate.value, wish = RouteSchedule.dissolveSeconds
+        let whole = previous.clip.mediaEnd >= previous.segment.duration - 1e-6, same = previous.locationID == m.locationID
+        /// What is left of the clip before, to run on under the new picture.
+        let spare = previous.segment.duration - previous.clip.mediaEnd
+        func blend(_ seconds: Double) -> ShowClip.Entry { spare > 0.3 ? .dissolve(min(seconds, spare)) : .crossfade }
+        if m.segment.kind == .departure, asked <= Self.tolerance {
+            return (0, same && whole && previous.segment.chapter?.joinsDeparture ?? false ? .cut : blend(wish))
+        }
+        guard let c = m.chapter else { return (asked, blend(wish)) }
+        let first = Double(c.from) * frame
+        if abs(asked - first) <= Self.tolerance, same, previous.segment.kind != .arrival {
+            return (first, c.dissolve == 0 && whole && c.after == previous.segment.id ? .cut : blend(c.dissolve > 0 ? c.dissolve : wish))
+        }
+        if previous.segment.kind == .arrival, whole {
+            if let joined = m.segment.chapter?.arrivalFrame, same, abs(asked - Double(joined) * frame) <= Self.tolerance { return (Double(joined) * frame, .cut) }
+            // The arrival has no picture after its last one, so the chapter begins earlier, under its final seconds.
+            let early = (min(wish, asked, previous.clip.end - now.time - Self.notice) / frame).rounded(.down) * frame
+            if early > 0.3 {
+                timeline.cut(serial: previous.clip.serial, at: previous.clip.end - early)
+                if let i = shows.firstIndex(where: { $0.clip.serial == previous.clip.serial }),
+                   let shorter = timeline.clips.first(where: { $0.serial == previous.clip.serial }) { shows[i].clip = shorter }
+                return (asked - early, .dissolve(early))
+            }
+        }
+        return (asked, blend(wish))
     }
 
     private mutating func keepOnly(_ first: ShowClip, upTo serial: Int? = nil) {
@@ -431,6 +508,8 @@ public struct ShowDirector: Sendable {
         shows = []
         if journey != nil { landed = nil }
         journey = nil
+        anchor = nil
+        leaving = nil
     }
 }
 
@@ -441,7 +520,14 @@ public struct CrossFader: Sendable {
     private var began = -Double.infinity
     public init() {}
 
-    public mutating func weight(for show: ShowClip, host: Double) -> Double {
+    /// - Parameter media: media second on screen. A dissolve follows it, so that it stops with the picture during a pause.
+    public mutating func weight(for show: ShowClip, host: Double, media: Double? = nil) -> Double {
+        if case .dissolve(let seconds) = show.entry, let media {
+            serial = show.clip.serial
+            began = -.infinity
+            let x = Num.clamp01((media - show.clip.mediaStart) / seconds)
+            return x * x * (3 - 2 * x)
+        }
         if serial != show.clip.serial {
             serial = show.clip.serial
             began = show.entry == .cut ? -.infinity : host

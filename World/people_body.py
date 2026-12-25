@@ -457,6 +457,7 @@ def build(v, lod=0):
     if lod not in CELL:
         raise ValueError(f"lod must be 0, 1 or 2, got {lod}")
     H = v["height"]; F, S, I = fields(v, detail=lod < 2); C = CELL[lod]; parts = []; k = H/1.75 if v["kind"] != "child" else .80; ex = lambda V, tag, T: dict(w=skin(V, tag, S, H), tint=T)
+    legv, tag_legs = None, v["bottom"] in ("skirt", "shorts") and "legs" in F
     for name, (f, mat, tag, lo, hi) in F.items():
         kind = "hair" if name in ("hair", "hat") else "head" if name in ("head", "eyes") else "hand" if name[:4] == "hand" else "shoe" if name[:4] in ("shoe", "sole") else "bag" if name == "bag" else "cloth"
         c = C[kind]*k*(.75 if name[:3] == "arm" or name in ("legs", "scarf") else .8 if name == "hat" and v["hat"] == "beanie" else 1)
@@ -467,6 +468,10 @@ def build(v, lod=0):
                 continue                                              # a cap can hide all of the hair at low detail
             raise ValueError(f"{name}: {e} ({shape_key(v)}, lod {lod})") from e
         parts.append((V, Q, mat, ex(V, tag, tint(name, V, v, I, f))))
+        if name == "top" or tag == "skirt":
+            parts[-1][3]["drape"] = np.full(len(V), .006+.010*(name == "top" and v["bottom"] == "skirt"))
+        if name == ("legs" if tag_legs else "bottom"):
+            legv = V
         if name == "hair":
             L = locks(v, V, f, I["hc"], I["h"], lod)
             if L:
@@ -477,7 +482,9 @@ def build(v, lod=0):
         X = x+s*(sh[:, None]*g-0)+w[:, None]*g*np.array([-1, 0, 1.]); V = np.stack([X, np.repeat(y[:, None]*g, 3, 1), ht/2+.10*np.maximum(y[:, None]-.085, 0)*g*np.ones(3)], -1).reshape(-1, 3)
         V, Q = K.thicken(V, K.grid_faces(9, 3), ht); Q = Q[:, ::-1] if K.volume(V, Q) < 0 else Q; parts.append((V, Q, "Sole", ex(V, f"shoe_{n}", np.ones((len(V), 3)))))
     if lod < 2:
-        parts += details(I, v, S, lod)
+        D = details(I, v, S, lod); parts += D
+        for V, _, _, e in D:                                          # pockets, zips and buttons keep their height above the cloth
+            e["drape"] = .006+.010*(v["bottom"] == "skirt")+np.clip(I["body"](V.astype(K.F)), -.004, .02)
         for V, Q, m in glasses(I, v, v["glasses"] == 2) if v.get("glasses") and v["hat"] != "moto" else []:
             parts.append((V, Q, m, ex(V, "head", np.ones((len(V), 3)))))
     if v["bag"] != "none" and lod < 2:
@@ -487,9 +494,45 @@ def build(v, lod=0):
             Q = np.vstack([K.grid_faces(len(p), n, True), caps[:, ::-1], caps+(len(p)-1)*n]); Q = Q[:, ::-1] if K.volume(V, Q) < 0 else Q
             parts.append((V, Q, "Bag", ex(V, "top" if tag == "strap" else tag, np.ones((len(V), 3))*.8)))
     for i, (V, Q, m, e) in enumerate(parts):                          # keep the four strongest influences only
-        o = np.argsort(-e["w"], 1)[:, :4]; e["wi"], e["ww"] = o.astype(np.uint8), np.take_along_axis(e["w"], o, 1).astype(K.F); del e["w"]
+        o = np.argsort(-e["w"], 1)[:, :4]; e.setdefault("drape", np.full(len(V), -1.)); e["wi"], e["ww"] = o.astype(np.uint8), np.take_along_axis(e["w"], o, 1).astype(K.F); del e["w"]
     M = K.merge(parts); M["tint"] = M["tint"].astype(K.F); M["ww"] /= M["ww"].sum(1, keepdims=True)
+    M["drape"] = np.where(M["v"][:, 2] < S["thigh_R"][2]+.01*H, M["drape"], -1.); M["legr"] = _leg_radii(legv, S) if legv is not None else None
     return M
+
+
+LEG = (("thigh", "shin"), ("shin", "foot"))
+
+
+def _leg_radii(V, S):
+    """How far trousers (or bare legs) reach from the bone line, in 8 steps along thigh and shin."""
+    out = {}
+    for n, s in SIDES:
+        P = V[V[:, 0]*s > .012]
+        for a, b in LEG:
+            A, B = np.asarray(S[f"{a}_{n}"], float), np.asarray(S[f"{b}_{n}"], float); L = np.linalg.norm(B-A); d = (B-A)/L; q = (P-A) @ d; r = np.linalg.norm(P-A-q[:, None]*d, axis=1); x = np.clip(q/L*8, 0, 7.99).astype(int)
+            out[a, n] = np.array([np.percentile(r[(x == i) & (q > 0) & (q < L)], 90) if ((x == i) & (q > 0) & (q < L)).sum() > 3 else 0. for i in range(8)])
+    return out
+
+
+def drape(V, M, q_R, J, S):
+    """Coat tails and skirts hang by skin weights that follow the thighs only in part; here the legs push the cloth outward, so that a knee never
+    comes through it. Each cloth vertex moves along its outward direction to the leg's surface; beside the leg the cloth falls off like a stretched sheet."""
+    m = np.flatnonzero(M["drape"] > 0) if M.get("legr") else ()
+    if not len(m):
+        return V
+    P, gap, R = V[m].astype(float), M["drape"][m], np.asarray(q_R["pelvis"], float); o = M["v"][m]*[1., 1.35, 0]; o = o-[0, float(np.mean(o[:, 1])), 0]; o = unit3(o) @ R.T; o[:, 2] = 0; o = unit3(o); push = np.zeros(len(m))
+    for n, _ in SIDES:
+        for a, b in LEG:
+            A, B = np.asarray(J[f"{a}_{n}"], float), np.asarray(J[f"{b}_{n}"], float); L = np.linalg.norm(B-A); d = (B-A)/L; stand = float(K.smoothstep(.45, .75, np.array(-d[2]))) if a == "thigh" else stand
+            q = (P-A) @ d; q = np.clip(q, 0, L); r = np.interp(q/L*8, np.arange(8)+.5, M["legr"][a, n])+gap; e = P-A-q[:, None]*d; on = np.einsum("ij,ij->i", e, o); side = np.sqrt(np.maximum(np.einsum("ij,ij->i", e, e)-on**2, 0))
+            c = .8*r; t = np.where(side < c, np.sqrt(np.maximum(r*r-side**2, 0)), .6*r-(side-c)*1.333)-on
+            push = np.maximum(push, t*stand*(r > gap+.01))
+    z0 = S["thigh_R"][2]; top = K.smoothstep(z0+.01, z0-.07, M["v"][m][:, 2]) if False else 1-K.smoothstep(z0-.07, z0+.01, M["v"][m][:, 2]); out = V.copy(); out[m] += o*(np.minimum(push, .22)*top)[:, None]
+    return out
+
+
+def unit3(v):
+    return v/np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
 
 
 def tint(name, V, v, I, f):
