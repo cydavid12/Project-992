@@ -56,7 +56,7 @@ func ego() -> Dictionary:
 	var c: Dictionary = now.car
 	var r := _mid(c.pose, 2.457)
 	r.merge({"speed": c.speed, "accel": c.accel, "steer": c.steer, "brake": 1.0 if c.brake else 0.0, "lamps": c.lights, "indicator": c.indicator, "indicator_l": 1.0 if c.indicator < 0 and c.indicator_lit else 0.0, "indicator_r": 1.0 if c.indicator > 0 and c.indicator_lit else 0.0,
-		"heave": c.heave, "body_pitch": c.pitch, "body_roll": c.roll, "gear": c.gear, "rpm": c.rpm, "wipers": c.wipers, "lateral": c.lateral})
+		"heave": c.heave, "body_pitch": c.pitch, "body_roll": c.roll, "gear": c.gear, "rpm": c.rpm, "wipers": c.wipers, "lateral": c.lateral, "throttle": clampf(c.accel / 5.0 + c.speed * 0.006, 0.0, 1.0) if c.accel > -0.15 else 0.0, "stretch": core.stretch_style(), "pull": core.sim.push})
 	return r
 
 

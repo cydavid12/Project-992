@@ -1,6 +1,6 @@
 {
  "miami": {
-  "extra_turns": [[1240960994, 1593266364, 1], [1313145618, 11156195, 1]], "title": "Ocean Drive south from 15th Street, South Pointe, MacArthur Causeway west, Biscayne Boulevard, Brickell and back, Wynwood, Julia Tuttle Causeway east, Collins Avenue south to Ocean Drive",
+  "extra_turns": [[1240960994, 1593266364, 1], [1313145618, 11156195, 1]], "pace": {"cruise": ["Ocean Drive", "Brickell", "Northwest 2nd Avenue", "South Pointe", "15th Street", "Southeast 10th Street"], "pull": ["MacArthur Causeway", "Julia Tuttle"], "flow": ["Biscayne", "Alton Road", "41st Street", "Indian Creek", "Collins", "5th Street", "36th Street"]}, "title": "Ocean Drive south from 15th Street, South Pointe, MacArthur Causeway west, Biscayne Boulevard, Brickell and back, Wynwood, Julia Tuttle Causeway east, Collins Avenue south to Ocean Drive",
   "points": [
    [
     25.7858,
