@@ -15,7 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_state                                                            # noqa: E402
-from shapely.geometry import LineString, Point, box                        # noqa: E402
+from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
 
 T = 256
 WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
@@ -145,6 +145,17 @@ def causeway_lamps():
                 PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
 
 
+def hand_made():
+    """Houses that make room for hand-made landmarks: ids and rings (x east, y north). Only where the model has been built, so that no gap can appear."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    try:
+        L = json.load(open(os.path.join(root, "Runtime/venue", G.D["slug"], "place.json")))["landmarks"]
+    except OSError:
+        return set(), []
+    L = [q for q in L if os.path.exists(os.path.join(root, "cache/venue/build/landmarks", q["kind"] + "_0.bin"))]
+    return {i for q in L for i in q["skip"]}, [Polygon([(x, -z) for x, z in q["clear"]]) for q in L if q["clear"]]
+
+
 def tile(ij):
     i, j = ij
     t = time.time()
@@ -154,7 +165,10 @@ def tile(ij):
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
     try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
     except OSError: skip = set()
+    gone, rings = hand_made()                                                         # known buildings that stand there as models (Runtime/venue/<slug>/place.json)
+    skip |= gone
     hs = [h for h in hs if h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    hs = [h for h in hs if not any(r.contains(Point(h.c[0], h.c[1])) for r in rings)]
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]

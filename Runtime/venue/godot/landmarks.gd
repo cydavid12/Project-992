@@ -5,6 +5,9 @@ const DIR := "res://venue/assets/landmarks/"
 var main: Node3D
 var venue: Node3D
 var items: Array = []
+## The far skyline (Runtime/skyline) draws its own rough shape of these buildings until their tile is there: only one of the two may show.
+static func shown(loaded: Dictionary, x: float, z: float, tile: float, has_skyline: bool) -> bool:
+	return not has_skyline or loaded.has(Vector2i(floori(x / tile), floori(z / tile)))
 var _src: Object = null
 func frame(e: Dictionary, _w: Dictionary, _d: float) -> void:
 	if main.tiles.source != _src:
@@ -17,4 +20,4 @@ func frame(e: Dictionary, _w: Dictionary, _d: float) -> void:
 		if q.get("node") == null and not far:
 			if not q.has("asked"): q.asked = true; ResourceLoader.load_threaded_request(f)
 			elif ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED or ResourceLoader.has_cached(f): q.node = (load(f) as PackedScene).instantiate(); add_child(q.node); for i: Node in q.node.get_children(): (i as MeshInstance3D).set_instance_shader_parameter("house", fposmod(q.x * 0.013, 5.0))
-		if q.get("node") != null: q.node.transform = main.pose({"x": q.x, "y": q.y, "z": q.z, "yaw": q.get("yaw", 0.0)}).scaled_local(Vector3.ONE * float(q.get("scale", 1.0)))
+		if q.get("node") != null: q.node.transform = main.pose({"x": q.x, "y": q.y, "z": q.z, "yaw": q.get("yaw", 0.0)}).scaled_local(Vector3.ONE * float(q.get("scale", 1.0))); q.node.visible = shown(main.tiles.loaded, q.x, q.z, main.tiles.tile_size, main.get("skyline") != null)

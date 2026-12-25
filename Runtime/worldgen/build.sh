@@ -39,6 +39,8 @@ if [ "$own" = 0 ]; then
   if [ -n "$new" ] || [ ! -f "cache/worldgen/$slug/seen_plants.npz" ]; then python3 "$W/wg_seen.py" "$slug" --plants || [ -n "${ALLOW_MISSING:-}" ] || { echo "STOP: the plants could not be tested for visibility"; exit 1; }; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
+# known buildings as models of their own: made first, because the tiles leave out only houses whose model exists
+[ ! -f "Runtime/venue/$slug/build.py" ] || { grep -qs city_landmark cache/venue/build/landmarks/catalogue.json && [ cache/venue/build/landmarks/catalogue.json -nt "Runtime/venue/$slug/build.py" ]; } || python3 "Runtime/venue/$slug/build.py" || echo "note: the landmarks of $slug could not be built; ordinary houses stay there"
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
 # the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
 if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
@@ -73,6 +75,7 @@ if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)
 P
   r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; clear_; pack "$r"; fronts; fi
 fi
+[ ! -f "Runtime/venue/$slug/place.json" ] || python3 Runtime/venue/set_down.py "$slug" || echo "note: landmarks not set down"
 # files of an earlier build that the world no longer names
 python3 - "cache/worlds/$slug" <<'P'
 import json, os, sys
