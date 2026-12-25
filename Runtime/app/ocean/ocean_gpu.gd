@@ -55,7 +55,7 @@ func frame(j: Dictionary) -> void:
 	if j.shore:
 		if bed_seen != j.bed: bed_seen = j.bed; fresh = true; for k in sets.keys(): if k.begins_with("sh"): sets.erase(k)
 		var bed := RenderingServer.texture_get_rd_texture(j.bed); var c: Vector2 = j.corner; var sf: Vector2i = j.shift; var re: Vector4 = j.rect; if fresh: sf = Vector2i(99999, 0)
-		var sp := func(st: int, dt: float, q: Vector2i) -> PackedByteArray: var b := _pc([st], [dt, 1.0, j.level, c.x, c.y]); b.resize(24); b.append_array(PackedInt32Array([q.x, q.y]).to_byte_array()); b.append_array(PackedFloat32Array([re.x, re.y, re.z, re.w, s.depth, j.t, 0, 0]).to_byte_array()); return b
+		var sp := func(st: int, dt: float, q: Vector2i) -> PackedByteArray: var b := _pc([st], [dt, 1.0, j.level, c.x, c.y]); b.resize(24); b.append_array(PackedInt32Array([q.x, q.y]).to_byte_array()); b.append_array(PackedFloat32Array([re.x, re.y, re.z, re.w, s.depth, j.t, j.exposed, 0]).to_byte_array()); return b
 		var st := func(a: int, b: int, d: int) -> RID: return _uset("sh%d%d%d" % [a, b, d], "shore", [_u(0, IMG, [state[a]]), _u(1, IMG, [state[b]]), _u(2, IMG, [state[d]]), _u(3, SMP, [lin, bed]), _u(4, SMP, [rep, flux])])
 		var g := M / 8
 		if sf != Vector2i.ZERO: _run(l, "shore", st.call(1, 0, 2), sp.call(0, 0.0, sf), g, g); _copy(l, 2, 0, st, sp, g)

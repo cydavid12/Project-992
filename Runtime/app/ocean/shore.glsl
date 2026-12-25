@@ -33,7 +33,7 @@ vec3 face(vec4 A, vec4 B, vec4 C, vec4 D, int s) {
 }
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy); M = imageSize(S2).x; if (any(greaterThanEqual(p, ivec2(M)))) return;
-	float z = zb(p); vec3 sea_now = inc(world(p));
+	float z = zb(p); vec3 sea_now = inc(world(p)); if (pc.pad0 > .5) sea_now *= textureLod(bed, (world(p) - pc.rect.xy) / pc.rect.zw, 0.0).g;
 	if (pc.stage == 0) {                                                       // start, or the window has moved by pc.shift cells
 		ivec2 q = p + pc.shift; vec4 s = vec4(0); if (pc.shift.x < 9999 && all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, ivec2(M)))) s = imageLoad(S1, q); else { float k = smoothstep(1.0, pc.deep, -z); s = vec4(max(-z + sea_now.x * k, 0.0), sea_now.yz * k, 0); }
 		imageStore(S2, p, s); return;

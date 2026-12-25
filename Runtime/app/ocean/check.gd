@@ -7,7 +7,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args(): var p := a.split("=", true, 1); if p.size() == 2: o[p[0]] = p[1]
 	shots = Array(v("shots")); root.add_child(rig); rig.env.ssr_enabled = o.fast == "0"; var c := v("cam"); root.add_child(cam); cam.position = Vector3(c[0], c[1], c[2]); var a := v("at"); cam.look_at_from_position(cam.position, Vector3(a[0], a[1], a[2])); cam.fov = float(o.fov); cam.far = 40000; cam.near = .3
 	ocean = (load("res://ocean/ocean.tscn") as PackedScene).instantiate(); root.add_child(ocean); var w := v("swell"); ocean.configure({"look": o.look, "depth": float(o.depth), "fetch": float(o.fetch), "swell": Vector4(w[0], w[1], w[2], w[3])})
-	if o.bed != "":
+	if o.get("place", "") != "": ocean.place = o.place; ocean.configure(Ocean992.PLACES[o.place]); ocean.load_bed(o.bed)
+	elif o.bed != "":
 		var f := FileAccess.open(o.bed, FileAccess.READ); var d := f.get_buffer(f.get_length()); var h := d.slice(0, 24).to_float32_array(); var im := Image.create_from_data(int(h[0]), int(h[1]), false, Image.FORMAT_RF, d.slice(24)); ocean.set_bed(im, Rect2(h[2], h[3], h[4], h[5])); _land(im, Rect2(h[2], h[3], h[4], h[5]))
 	if o.boat != "0": boat = MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(2.8, 1.4, 9); boat.mesh = b; root.add_child(boat)
 func _land(im: Image, r: Rect2) -> void:                                # the bare bed as a mesh, only so that the coast can be seen
