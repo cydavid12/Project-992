@@ -72,7 +72,7 @@ def tree(name, var, lod):
 
 # ---- palms
 PV = {  # trunk height per variant, dead hanging fronds, share of fronds
-    "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(2, 3, 1, 6), n=(28, 26, 20, 19)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 1, 0, 1), n=(17, 16, 13, 13)),
+    "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(2, 3, 1, 6), n=(33, 31, 22, 24)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 1, 0, 1), n=(17, 16, 13, 13)),
     "palm_date": dict(H=(6.8, 8.6, 3.0, 11.0), dead=(3, 5, 0, 14), n=(60, 56, 44, 46))}
 def palm(name, var, lod):
     P, v = vp.PALMS[name], PV[name]; keep = dict(P); g = np.random.default_rng([zlib.crc32(name.encode()), var, 77])

@@ -31,9 +31,25 @@ BARK = {   # material: scan, mean colour (daylight photographs), contrast kept, 
 def bark(k):
     i, hue, con, _ = BARK[k]; c = lin(cv2.resize(src(i, "Color"), (1024, 1024), interpolation=cv2.INTER_AREA)); t = lin(np.array([int(hue[j:j + 2], 16) for j in (0, 2, 4)]) / 255.); m = c.mean((0, 1)); c = t * np.exp(con * np.log(np.maximum(c, .003) / m).clip(-2.5, 2)); c *= t / c.mean((0, 1))
     n = cv2.resize(src(i, "NormalGL"), (1024, 1024), interpolation=cv2.INTER_AREA); r = src(i, "Roughness", True); r = cv2.resize(r, (1024, 1024)) if r is not None else np.full((1024, 1024), .85, np.float32); write(f"bark_{k}", np.dstack([srgb(np.clip(c, 0, 1)), r])); return write(f"bark_{k}_n", np.dstack([n, np.ones((1024, 1024))]), False)
+GROUND = {  # layer: scan, mean colour in daylight, contrast kept, metres per tile. The order is the index in the texture array.
+    "lawn": ("Grass004", "66753c", .9, 1.6), "lawn_dry": ("withered_grass", "a3925f", .8, 2.0), "soil": ("forest_ground_04", "77654c", .9, 1.8), "sand": ("coast_sand_01", "bfae8c", .7, 2.4), "beach": ("aerial_beach_01", "d2c3a4", 1, 6.0),
+    "gravel": ("gravel_ground_01", "968c7b", .9, 2.0), "stones": ("Gravel022", "8b857b", .8, 1.2), "litter": ("forrest_sand_01", "705a45", .9, 2.0), "meadow": ("Grass001", "66763a", .8, 2.0), "moss": ("Moss002", "69732f", .9, 2.6), "heath": ("aerial_grass_rock", "77703c", .8, 9.0),
+    "alpine": ("rocky_terrain_02", "727540", .8, 7.0), "rock_alps": ("rock_face_03", "8c877d", 1, 9.0), "rock_lime": ("marble_cliff_05", "b3a893", 1, 8.0), "rock_lava": ("dark_rock", "46413c", 1, 4.0), "rock_gneiss": ("Rock051", "7b7971", 1, 7.0), "scree": ("aerial_rocks_01", "8a857b", .8, 5.0),
+    "strata": ("cliff_side", "8f7f6a", 1, 12.0), "snow": ("Snow010A", "e4e9f0", .8, 3.0), "snow_crust": ("Snow006", "d9dfe8", 1, 5.0)}
+def ground(k):
+    i, hue, con, _ = GROUND[k]; n = 1024; rs = lambda v: cv2.resize(v, (n, n), interpolation=cv2.INTER_AREA); c = lin(rs(src(i, "Color"))); t = lin(np.array([int(hue[j:j + 2], 16) for j in (0, 2, 4)]) / 255.); m = c.mean((0, 1)); low = cv2.GaussianBlur(c, (0, 0), 170, borderType=cv2.BORDER_WRAP) if False else m
+    lum = c.mean(2, keepdims=True) / m.mean(); ch = c / np.maximum(c.mean(2, keepdims=True), 1e-4) * m.mean() / m; c = t * np.exp(con * np.log(np.clip(lum, .05, 8))) * np.clip(ch, .4, 2.5) ** .8; c *= t / c.mean((0, 1))
+    h = src(i, "Displacement", True); h = rs(h) if h is not None else rs(src(i, "Color").mean(2)); lo, hi = np.percentile(h, [1, 99]); h = np.clip((h - lo) / (hi - lo + 1e-4), 0, 1); r = src(i, "Roughness", True); r = rs(r) if r is not None else np.full((n, n), .85, np.float32); nm = rs(src(i, "NormalGL")); ao = src(i, "AmbientOcclusion", True); ao = rs(ao) if ao is not None else np.clip(.55 + .6 * h, 0, 1)
+    write(f"ground_{k}_a", np.dstack([srgb(np.clip(c, 0, 1)), h])); return write(f"ground_{k}_n", np.dstack([nm[..., 0], nm[..., 1], r, ao]), False)
+def small():
+    for n, i, hue in (("leaves", "ScatteredLeaves001", None), ("leaves2", "ScatteredLeaves007", None)):
+        c, o = src(i, "Color"), src(i, "Opacity", True); write(f"litter_{n}", np.dstack([cv2.resize(c, (1024, 1024), interpolation=cv2.INTER_AREA), cv2.resize(o, (1024, 1024), interpolation=cv2.INTER_AREA)]), True, .5)
+    return "small"
 if __name__ == "__main__":
-    want = sys.argv[1:] or ["twigs", "bark"]; jobs = []
+    want = sys.argv[1:] or ["twigs", "bark", "ground", "small"]; jobs = []
     if "twigs" in want: jobs += [(twig, n) for n in json.load(open(f"{C}/twigs/twigs.json"))]
     if "bark" in want: jobs += [(bark, k) for k in BARK]
+    if "ground" in want: jobs += [(ground, k) for k in GROUND]; json.dump({k: dict(i=n, tile=v[3]) for n, (k, v) in enumerate(GROUND.items())}, open(f"{OUT}/ground.json", "w"))
+    if "small" in want: jobs += [(small,)]
     with cf.ThreadPoolExecutor(4) as ex: print(len([f.result() for f in [ex.submit(*j) for j in jobs]]), "textures")
     json.dump({k: v[3] for k, v in BARK.items()}, open(f"{OUT}/bark_scale.json", "w"))
