@@ -20,13 +20,17 @@ def snow_material(name="P992_AlpsSnow", packed=False):
     else:
         big, fine, grit = N(1.7, 5.), N(14, 5., .68), N(75, 3., .7)
     f = nt.ramp(nt.add(dirt, nt.mul(nt.sub(nt.add(nt.mul(big, .6), nt.mul(fine, .4)), .5), 1.3)), .18, .95)
-    c = nt.col(f, (.80, .835, .88), (.36, .335, .30))
+    c = nt.col(f, (.80, .835, .88), (.27, .26, .245))
     speck = nt.mul(nt.ramp(grit, .60, .70), nt.ramp(dirt, .05, .5)); c = nt.col(nt.mul(speck, .8), c, (.085, .078, .07))
     h = nt.add(nt.add(nt.mul(big, .05 if not packed else .004), nt.mul(fine, .022 if not packed else .0016)), nt.mul(grit, .004 if not packed else .0005))
+    if not packed:                                                        # wind ridges across the open tops, fine grain everywhere
+        up = nt.ramp(nt("ShaderNodeSeparateXYZ", 2, None, _0=nt("ShaderNodeNewGeometry", 1)), .55, .9)
+        q = nt("ShaderNodeVectorRotate", 0, dict(rotation_type="Z_AXIS"), Vector=p, Angle=.35); rid = nt("ShaderNodeTexNoise", 0, None, Vector=nt.v("MULTIPLY", q, (.55, 5.5, 2.0)), Scale=1.0, Detail=4., Roughness=.6, Distortion=.6)
+        h = nt.add(h, nt.mul(nt.mul(nt.m("ABSOLUTE", nt.sub(rid, .5)), -.11), up)); h = nt.add(h, nt.mul(N(900, 2., .5), .0012))
     b = nt("ShaderNodeBump", 0, None, Strength=.8, Distance=1.0, Height=h)
     s = nt("ShaderNodeBsdfPrincipled", None, None, Base_Color=c, Roughness=nt.lerp(f, .58, .82), IOR=1.31, Normal=b)
     s.inputs["Specular IOR Level"].default_value = .4
-    s.inputs["Subsurface Weight"].default_value = .22 if not packed else .0
+    s.inputs["Subsurface Weight"].default_value = .0
     s.inputs["Subsurface Radius"].default_value = (.35, .6, 1.0); s.inputs["Subsurface Scale"].default_value = .05
     nt("ShaderNodeOutputMaterial", None, None, Surface=s.outputs[0]); return m
 
@@ -49,7 +53,7 @@ def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank",
     L = surf.length if surf.seg.loop else 1e9; HL = lap or L; s0 = P.EXIT + .6 if s0 is None else s0; s1 = L + P.MOUTH - .6 if s1 is None else s1
     ds = .16 if quality == "final" else .3; out = []
     t = np.array([0, .03, .06, .10, .15, .21, .28, .36, .45, .55, .66, .80, 1.0, 1.25, 1.55, 1.9, 2.3, 2.8, 3.4, 4.1, 4.9, 5.8])
-    prof = np.interp(t, [0, .06, .28, .55, .80, 1.9, 3.4, 4.9, 5.8], [-.06, .14, .66, .93, 1.0, .97, .62, .15, -.12])
+    prof = np.interp(t, [0, .03, .10, .21, .45, .80, 1.9, 3.4, 4.9, 5.8], [-.06, .12, .46, .80, .95, 1.0, .97, .62, .15, -.12])
     for side in (-1, 1):
         s = np.arange(s0, s1 + ds / 2, ds); f = surf.frame(s % L); pos, right = np.asarray(f["pos"]), np.asarray(f["right"])
         edge = np.abs(np.asarray(surf.side("right" if side > 0 else "left", s % L)["shoulder"], float)) * np.ones(len(s)); r2 = right[:, :2] / np.linalg.norm(right[:, :2], axis=1, keepdims=True)
@@ -58,8 +62,8 @@ def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank",
         X0, Y0 = pos[:, 0:1] + r2[:, 0:1] * side * edge[:, None], pos[:, 1:2] + r2[:, 1:2] * side * edge[:, None]
         nz = lambda wl, sd, o=3, k=1., rid=False: C.fbm((X0 + 3.1 * T * k + 7 * side) / wl, (Y0 - 2.3 * T * k) / wl, o, seed=sd, ridged=rid)
         wob = .24 * nz(5.5, 5) + .11 * nz(1.1, 6)                           # the plough edge wanders
-        cut = smooth(0, .12, T) * smooth(.95, .3, T)
-        led = nz(2.1, 41, 3, .4); chunk = cut * (.20 * np.abs(nz(.62, 8, 4, 2.4)) + .08 * nz(.17, 9, 3, 3.) + .07 * np.round(3 * (T * 2.2 + led)) % .14)
+        cut = smooth(0, .06, T) * smooth(.75, .22, T)
+        led = nz(2.1, 41, 3, .4); chunk = cut * (.30 * np.abs(nz(.50, 8, 4, 2.4)) + .13 * nz(.15, 9, 3, 3.) + .10 * (np.round(4 * (T * 3.0 + led)) % 2))
         D = .10 + T * (1 + .12 * nz(8, 12)) + (wob + chunk) * smooth(5.5, 1.5, T) + .10
         U = side * (edge[:, None] + D); x, y = pos[:, 0:1] + r2[:, 0:1] * U, pos[:, 1:2] + r2[:, 1:2] * U
         ze = (pos[:, 2:3] - np.tan(np.asarray(f["bank"]))[:, None] * side * edge[:, None]) * np.ones_like(T)
@@ -67,13 +71,13 @@ def banks(surf, land, col, mat, quality, s0=None, s1=None, name="P992_AlpsBank",
         w = smooth(.6, 4.2, T); z = ze * (1 - w) + np.maximum(zl, ze - 3) * w
         lump = (.13 * nz(1.6, 21, 4) + .05 * nz(.4, 22, 3)) * smooth(.12, .6, T) * smooth(5.6, 3.5, T)
         z = z + H[:, None] * prof * (1 + .10 * nz(2.4, 23)) + lump * np.minimum(1, H[:, None] / .6)
-        strata = .5 + .5 * np.sin(z * 17 + 3 * nz(6, 31))                     # layers of earlier clearings
-        dirt = np.clip(1.0 * smooth(.26, .02, T + .12 * nz(.8, 35)) + cut * (.50 * strata ** 3 + .30 * nz(.9, 33)) + .08 * smooth(1.6, .4, T) + .10 * nz(2.2, 34), 0, 1)
+        strata = .5 + .5 * np.sin(z * 23 + 4 * nz(5, 31))                     # layers of earlier clearings
+        dirt = np.clip(1.0 * smooth(.26, .02, T + .12 * nz(.8, 35)) + cut * (.80 * strata ** 4 + .50 * np.clip(nz(.7, 33), 0, 1) + .04) + .08 * smooth(1.6, .4, T) + .10 * nz(2.2, 34), 0, 1)
         n, m = T.shape; i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij"); q = (i * m + j).ravel()
         F = np.stack([q, q + m, q + m + 1, q + 1], 1); F = F if side < 0 else F[:, ::-1]; F = F[:, ::-1]
         md = M.MeshData(np.stack([x, y, z], -1).reshape(-1, 3), [F], {"dirt": dirt.ravel()}); assert np.isfinite(md.verts).all(), "bank left the road"
         out.append(md.build(col, f"{name}_{'R' if side > 0 else 'L'}", mat))
-        out.append(clods(surf, col, mat, s0 + 4, s1 - 4, side, edge.mean(), 9 if quality == "final" else 5, f"{name}_clods{'R' if side > 0 else 'L'}"))
+        out.append(clods(surf, col, mat, s0 + 4, s1 - 4, side, edge.mean(), 16 if quality == "final" else 9, f"{name}_clods{'R' if side > 0 else 'L'}"))
     return out
 
 
@@ -82,7 +86,7 @@ def clods(surf, col, mat, s0, s1, side, edge, per_m, name):
     import terrain_mesh as M
     g = np.random.default_rng(91 + side); n = int((s1 - s0) * per_m); L = surf.length if surf.seg.loop else 1e9
     s = np.sort(g.uniform(s0, s1, n)); keep = g.random(n) < .25 + .75 * (np.sin(s / 7.3 + side) + np.sin(s / 2.9) > .1); s = s[keep]; n = len(s)
-    size = np.clip(.028 * (1 / np.maximum(g.random(n), .012)) ** .55, .02, .26); u = side * (edge + .16 + g.normal(0, .13, n) - .05 * (size < .06))
+    size = np.clip(.028 * (1 / np.maximum(g.random(n), .012)) ** .55, .02, .26); u = side * (edge + .10 + g.normal(0, .17, n) - .12 * (size < .06))
     f = surf.frame(s % L); p, r = np.asarray(f["pos"]), np.asarray(f["right"]); c = p + r * u[:, None]; c[:, 2] += size * .22
     protos = [M.boulder(1.0, 400 + k, 1, .45) for k in range(8)]; k = g.integers(0, 8, n); V, F, A, o = [], [], [], 0
     for a in range(n):
@@ -116,7 +120,7 @@ def forest(surf, land, quality, wind, cam, col, keep=()):
         q = veg.Placements(sp, g.integers(0, 12, n), p, g.uniform(0, 6.283, n), np.clip(g.normal(.82, .24, n), .32, 1.35), np.abs(g.normal(0, .02, n)), g.uniform(0, 6.283, n))
         if nm == "near": q = guard.apply(q)
         away = np.min(np.hypot(q.pos[:, None, 0] - cam[None, :, 0], q.pos[:, None, 1] - cam[None, :, 1]), 1) if nm == "near" else np.full(len(q), 1e3)
-        q.variant %= 6                                                    # few source trees: yaw, size and lean hide the repeats
+        q.variant %= 3                                                    # few source trees: yaw, size and lean hide the repeats
         for lv, (d0, d1) in enumerate(((0, 0), (0, 42), (42, 170), (170, 1e9))):
             m = (away >= d0) & (away < d1)
             if m.any(): out += lib.place(q.filter(m), name=f"{nm}{lv}", lod=lv, cull=False)
@@ -277,71 +281,54 @@ def _unwrap(v, a):
     p = _yaw.get(v.name, a); a = p + (a - p + math.pi) % (2 * math.pi) - math.pi; _yaw[v.name] = a; return a
 
 
-# ---------------------------------------------------------------- snow on the car
-def car_snow(root, seed=3):
-    """Packed snow on arches, sills and the lower rear bumper, laid on the real surface. Nothing near the exhaust, plate or lamps."""
-    import bpy, terrain_mesh as M, terrain_core as C
-    dg = bpy.context.evaluated_depsgraph_get(); inv = root.matrix_world.inverted(); g = np.random.default_rng(seed); PT, NR, AR = [], [], []
-    skip = ("Hub", "Spin", "Wheel", "Tire", "Tyre", "Exhaust", "Lamp", "Light", "Glass", "Plate", "Interior", "Seat", "Decal", "Wing", "Mirror", "Helmet", "Steering")
-    for o in root.children_recursive:
-        if o.type != "MESH" or o.hide_render or any(k in o.name for k in skip) or any("Spin" in (a.name if a else "") or "Hub" in (a.name if a else "") for a in _parents(o)): continue
-        e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); T = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", T)
-        V = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", V); W = np.array(inv @ o.matrix_world); V = V.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]; e.to_mesh_clear()
-        if not len(T): continue
-        q = V[T.reshape(-1, 3)]; n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); a = np.linalg.norm(n, axis=1) / 2; c = q.mean(1)
-        out = np.sign((n * (c - [0, 1.2, .55])).sum(1)); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9) * np.where(out == 0, 1, out)[:, None]
-        ok = (c[:, 2] < .80) & (c[:, 2] > .10) & (a > 0); PT.append(q[ok]); NR.append(n[ok]); AR.append(a[ok])
-    Q, N, A = np.concatenate(PT), np.concatenate(NR), np.concatenate(AR); n = 900000; k = g.choice(len(A), n, p=A / A.sum()); b = g.dirichlet((1, 1, 1), n)
-    p = (Q[k] * b[..., None]).sum(1); nr = N[k]; x, y, z = p.T; ax = np.abs(x)
-    rear = smooth(-.55, -.80, y) * smooth(.52, .20, z) * smooth(.44, .74, ax) * smooth(.05, .5, -nr[:, 1] + .5 * np.abs(nr[:, 0]) + .3 * nr[:, 2])
-    arch = lambda y0, r: smooth(r + .125, r + .012, np.hypot(y - y0, z - .36)) * smooth(r - .03, r + .0, np.hypot(y - y0, z - .36)) * smooth(.70, .84, ax) * smooth(-.35, .0, z - .36)
-    behind = lambda y0: smooth(y0 - .85, y0 - .5, y) * smooth(y0 - .30, y0 - .42, y) * smooth(.62, .30, z) * smooth(.74, .86, ax)
-    sill = smooth(.34, .16, z) * smooth(.75, .85, ax) * smooth(.3, .6, y) * smooth(2.0, 1.7, y)
-    w = np.maximum.reduce([.95 * rear, arch(0, .39), .9 * arch(2.457, .38), .9 * behind(2.457), behind(0), .8 * sill])
-    nse = C.fbm(x * 9 + 3 * z, y * 9 + 7 * z, 4, seed=8) + .5 * C.fbm(x * 31, (y + z) * 31, 3, seed=9)
-    ex = (ax < .44) & (y < -.55) & (z < .64); plate = (ax < .34) & (y < -.8) & (z > .38)
-    ok = (g.random(n) < np.clip(w ** 1.2 * (.62 + 1.0 * nse), 0, 1) * (w > .02)) & ~ex & ~plate; p, nr, w = p[ok], nr[ok], w[ok]
-    m = min(len(p), 80000); p, nr, w = p[:m], nr[:m], w[:m]; size = np.clip(.0021 / np.maximum(g.random(m), .006) ** .5, .0022, .020) * (.6 + .6 * w)
-    protos = [M.boulder(1.0, 700 + i, 0, .1) for i in range(6)]; V, F, D, o = [], [], [], 0; Tq = [q.triangles() for q in protos]
-    for i in range(m):
-        j = i % 6; u = np.cross(nr[i], [.3, .5, .8]); u /= np.linalg.norm(u); v = np.cross(nr[i], u); B = np.stack([u * g.uniform(1.0, 1.9), v * g.uniform(1.0, 1.7), nr[i] * .62])
-        q = protos[j].verts * size[i] @ B + p[i] + nr[i] * size[i] * .12; V.append(q); F.append(Tq[j] + o); D.append(np.full(len(q), g.uniform(.0, .38))); o += len(q)
-    ob = M.MeshData(np.concatenate(V), [np.concatenate(F)], {"dirt": np.concatenate(D)}).build(root.users_collection[0], "P992_AlpsCarSnow", snow_material("P992_AlpsPackedSnow", True)); ob.parent = root
-    print("car snow", m, "clumps"); return ob
-
-
-def _parents(o):
-    while o.parent: o = o.parent; yield o
-
-
 # ---------------------------------------------------------------- tunnel mouths set into the hillside
+def weathered_concrete(name="P992_AlpsOldConcrete"):
+    """Board-marked concrete with rain streaks, damp at the foot and lime runs under the coping."""
+    import bpy
+    from terrain_mat import NT
+    m = bpy.data.materials.get(name)
+    if m: return m
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); nt = NT(t); p = nt("ShaderNodeNewGeometry", 0); z = nt("ShaderNodeSeparateXYZ", 2, None, _0=p)
+    N = lambda sc, d=4., r=.6: nt("ShaderNodeTexNoise", 0, None, Vector=nt.v("MULTIPLY", p, sc), Scale=1.0, Detail=d, Roughness=r)
+    streak, blot, fine, runs = N((2.6, 2.6, .10), 5.), N((.35, .35, .35)), N((14, 14, 14), 5., .7), N((7., 7., .05), 3.)
+    c = nt.col(nt.ramp(blot, .3, .7), (.30, .29, .27), (.43, .42, .39)); c = nt.scale(c, nt.ramp(streak, .35, .7, .52, 1.08)); c = nt.scale(c, nt.ramp(fine, .3, .7, .88, 1.08))
+    c = nt.col(nt.mul(nt.ramp(runs, .60, .72), .55), c, (.62, .62, .58))                 # lime
+    board = nt.m("PINGPONG", nt.mul(z, 1 / .30), .5); h = nt.add(nt.mul(nt.ramp(board, .0, .03), .004), nt.mul(fine, .003))
+    b = nt("ShaderNodeBump", 0, None, Strength=1.0, Distance=1.0, Height=h)
+    s = nt("ShaderNodeBsdfPrincipled", None, None, Base_Color=c, Roughness=nt.ramp(streak, .3, .7, .62, .9), Normal=b); nt("ShaderNodeOutputMaterial", None, None, Surface=s.outputs[0]); return m
+
+
 def portal_surround(surf, t, s, d, col, snow, name):
-    """Stone wing walls that hold back the slope beside a headwall, with settled snow on every ledge. d: +1 open air at larger stations."""
-    import tunnel, road_build, terrain_mesh as M, terrain_core as C
+    """Concrete wing walls that hold the cutting beside a headwall, settled snow on every ledge, icicles under the copings. d: +1 open air at larger stations."""
+    import bpy, bmesh, tunnel, terrain_mesh as M, terrain_core as C
     sp = tunnel.spec(surf, t); bore = tunnel.Bore(surf, sp); one = np.array([float(s)]); l, r, *_ = [float(np.asarray(x)[0]) for x in bore.dims(one)]
     top = float(bore.outline(one)[1][0].max()); cu, W = (r - l) / 2, (l + r) / 2; X0, X1, Y1 = cu - W - 5.0, cu + W + 5.0, top + 2.0
-    stone = road_build.material("Stone", tunnel.slug_of(surf.seg.location)); out = []; n = 26; q = np.linspace(0, 1, n); run = 12.0 * q
-    f = surf.frame(np.clip(s + d * run, 0, surf.length - 1e-3) if not surf.seg.loop else (s + d * run) % surf.length); pos, right = np.asarray(f["pos"]), np.asarray(f["right"])
-    r2 = right[:, :2] / np.linalg.norm(right[:, :2], axis=1, keepdims=True); V, F, A, SV, SF, SA = [], [], [], [], [], []
+    conc = weathered_concrete(); out = []; n = 40; q = np.linspace(0, 1, n); run = 20.0 * q; g = np.random.default_rng(int(s * 10) + 7)
+    st = s + d * run; f = surf.frame(st % surf.length if surf.seg.loop else np.clip(st, 0, surf.length - 1e-3)); pos, right = np.asarray(f["pos"]), np.asarray(f["right"])
+    r2 = right[:, :2] / np.linalg.norm(right[:, :2], axis=1, keepdims=True); V, F, SV, SF, SA, ice = [], [], [], [], [], []
 
-    UV = []
-
-    def strip(rings, closed, verts, faces, attrs, dirt):
-        o = sum(len(v) for v in verts); k = rings.shape[1]; verts.append(rings.reshape(-1, 3)); attrs.append(np.full(rings.shape[0] * k, dirt))
+    def strip(rings, closed, verts, faces, attrs=None, dirt=0.):
+        o = sum(len(v) for v in verts); k = rings.shape[1]; verts.append(rings.reshape(-1, 3))
+        if attrs is not None: attrs.append(np.full(rings.shape[0] * k, dirt))
         i, j = np.meshgrid(np.arange(rings.shape[0] - 1), np.arange(k if closed else k - 1), indexing="ij"); a = (i * k + j).ravel(); b = (i * k + (j + 1) % k).ravel()
         faces.append(np.stack([a, b, b + k, a + k], 1) + o)
+    P3 = lambda uu, zz: np.c_[pos[:, :2] + r2 * np.asarray(uu)[:, None], pos[:, 2] + zz]
     for e, u0 in ((-1, X0), (1, X1)):
-        u = u0 + e * (.25 + 1.4 * q); h = 1.5 + (Y1 + .2 - 1.5) * (1 - q) ** .85; th = .8
-        P3 = lambda uu, zz: np.c_[pos[:, :2] + r2 * np.asarray(uu)[:, None], pos[:, 2] + zz]
-        wall = np.stack([P3(u - e * th / 2, -1.6 + 0 * q), P3(u - e * th / 2, h), P3(u + e * th / 2, h), P3(u + e * th / 2, -1.6 + 0 * q)], 1)
-        strip(wall, True, V, F, A, 0.); UV.append(np.stack([np.stack([run, k * np.ones(n)], 1) for k in (-1.6 + 0 * q, h, h + th, -1.6 - th + 0 * q)], 1).reshape(-1, 2))
-        lump = .30 + .12 * C.fbm(run / 1.3 + 5 * e, 0 * run, 3, seed=5) ; w = th / 2 + .14
-        cap = np.stack([P3(u - e * w, h - .03), P3(u - e * w * 1.05, h + lump * .55), P3(u - e * w * .5, h + lump * .95), P3(u, h + lump), P3(u + e * w * .5, h + lump * .95), P3(u + e * w * 1.05, h + lump * .5), P3(u + e * w, h - .03)], 1)
-        strip(cap, False, SV, SF, SA, .06)
-    uu = np.linspace(X0 - .7, X1 + .7, 60); base = bore.world(one, uu[None], np.full((1, 60), Y1 + .25))[0]; tn = np.asarray(surf.frame(float(s))["tangent"]); tn = np.r_[tn[:2] / np.hypot(*tn[:2]), 0] * d
-    lump = .34 + .16 * C.fbm(uu / 1.7, 0 * uu, 3, seed=9)
-    cap = np.stack([base + tn * o + np.c_[0 * uu, 0 * uu, lump * k] for o, k in ((1.02, -.05), (1.10, .45), (.75, .92), (.2, 1.0), (-.3, .9), (-.42, 0.))], 1)
-    strip(cap, False, SV, SF, SA, .05)
-    out.append(M.MeshData(np.concatenate(V), [np.concatenate(F)], {}, np.concatenate(UV)).build(col, name + "_wings", stone, smooth_shade=False))
+        u = u0 + e * (.3 + 2.2 * q); step = np.floor(q * 5) / 5; h = 1.3 + (Y1 + .2 - 1.3) * (1 - .55 * q - .45 * step) ** 1.0; th = .7     # stepped top, as cast in bays
+        wall = np.stack([P3(u - e * th / 2, -1.6 + 0 * q), P3(u - e * th / 2, h), P3(u + e * th / 2, h), P3(u + e * th / 2, -1.6 + 0 * q)], 1); strip(wall, True, V, F)
+        cope = np.stack([P3(u - e * (th / 2 + .09), h), P3(u - e * (th / 2 + .09), h + .16), P3(u + e * (th / 2 + .09), h + .16), P3(u + e * (th / 2 + .09), h)], 1); strip(cope, True, V, F)
+        lump = .34 + .16 * C.fbm(run / 1.3 + 5 * e, 0 * run, 3, seed=5); w = th / 2 + .2; h2 = h + .16
+        cap = np.stack([P3(u - e * w, h2 - .05), P3(u - e * w * 1.08, h2 + lump * .5), P3(u - e * w * .5, h2 + lump * .95), P3(u, h2 + lump), P3(u + e * w * .5, h2 + lump * .95), P3(u + e * w * 1.05, h2 + lump * .5), P3(u + e * w, h2 - .05)], 1)
+        strip(cap, False, SV, SF, SA, .05)
+        for k in np.flatnonzero(g.random(n) < .55):                      # icicles on the road side of each wing
+            ice.append((P3(u - e * (th / 2 + .07), h - .01)[k], g.uniform(.12, .75)))
+    uu = np.linspace(X0 - .7, X1 + .7, 70); base = bore.world(one, uu[None], np.full((1, 70), Y1 + .25))[0]; tn = np.asarray(surf.frame(float(s))["tangent"]); tn = np.r_[tn[:2] / np.hypot(*tn[:2]), 0] * d
+    lump = .40 + .22 * C.fbm(uu / 1.7, 0 * uu, 3, seed=9)
+    cap = np.stack([base + tn * o + np.c_[0 * uu, 0 * uu, lump * k] for o, k in ((1.04, -.06), (1.16, .40), (.8, .92), (.2, 1.0), (-.6, 1.05), (-1.6, 1.2))], 1); strip(cap, False, SV, SF, SA, .04)
+    for k in np.flatnonzero(g.random(70) < .6): ice.append((base[k] + tn * 1.0 - [0, 0, .14], g.uniform(.15, 1.1) * (1.4 if abs(uu[k] - cu) < W else .8)))
+    out.append(M.MeshData(np.concatenate(V), [np.concatenate(F)], {}).build(col, name + "_wings", conc, smooth_shade=False))
     out.append(M.MeshData(np.concatenate(SV), [np.concatenate(SF)], {"dirt": np.concatenate(SA)}).build(col, name + "_snow", snow))
-    return out
+    bm = bmesh.new()
+    for p, ln in ice:
+        for dx in g.normal(0, .05, g.integers(1, 4)): _tube(bm, (p[0] + dx * tn[1], p[1] - dx * tn[0], p[2]), (p[0] + dx * tn[1], p[1] - dx * tn[0], p[2] - ln * g.uniform(.4, 1)), .011 + .022 * ln, .002, 0, 7)
+    out.append(_object(bm, name + "_ice", [_mat("P992_AlpsIce", (.86, .93, 1.0), .07, 0., Transmission_Weight=.85, IOR=1.31)], col)); return out

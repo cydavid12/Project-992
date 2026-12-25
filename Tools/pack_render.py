@@ -84,6 +84,10 @@ def configure(job):
     r.engine = "CYCLES"
     r.resolution_x, r.resolution_y, r.resolution_percentage = job["width"], job["height"], 100
     r.pixel_aspect_x = r.pixel_aspect_y = 1
+    lens, wide = sc.camera.data, job["width"] / job["height"]
+    if wide > 16 / 9 + 1e-3:                              # wider than 16:9: keep the protected height, show more to the sides (pack_common.picture_scale)
+        lens.sensor_height, lens.shift_x, lens.shift_y = lens.sensor_width * 9 / 16, lens.shift_x * 16 / 9, lens.shift_y * 16 / 9
+        lens.sensor_fit = "VERTICAL"
     r.use_border = r.use_persistent_data = r.film_transparent = False
     if job.get("window"):                                 # the same pixels with the same noise pattern as in the whole picture, cut out
         x, y, w, h = job["window"]
@@ -204,7 +208,35 @@ def true_depth(p, cam, proj, travel):
     return np.where((p == 0).all(-1) | (z <= 0), np.inf, z)                               # no surface: sky
 
 
-def render(job, tracker, f, tmp, out):
+def sun_mark(towards, cam, proj, z):
+    """[x, y, strength] of the sun in the picture, or nothing when it is outside or hidden. `towards` is a direction in the world, with an optional strength."""
+    if towards is None:
+        return np.zeros(0)
+    h, w = z.shape
+    d = np.array(towards[:3], float) @ cam[:3, :3]
+    if d[2] >= -1e-6:
+        return np.zeros(0)
+    x, y = ((d[0] / -d[2] * proj[0, 0] - proj[0, 2]) + 1) / 2, (1 - (d[1] / -d[2] * proj[1, 1] - proj[1, 2])) / 2
+    if not (0 <= x < 1 and 0 <= y < 1):
+        return np.zeros(0)
+    r = max(2., .00465 * proj[0, 0] * w / 2)              # the disc is 0.53 degrees wide
+    j, i = np.ogrid[:h, :w]
+    disc = (i + .5 - x * w) ** 2 + (j + .5 - y * h) ** 2 <= r * r
+    free = float((z[disc] > 1e4).mean()) * float(towards[3] if len(towards) > 3 else 1)
+    return np.array([x, y, min(max(free, 0), 1)]) if free > .01 else np.zeros(0)
+
+
+def cost_tier(job, sc):
+    """Place for the cheaper quality tiers of Effects/render_cost.py: called once after configure(); the function it returns is called before each render.
+    pack_run.py never sends a tier yet. Steps on finished frames (temporal denoising, enlarging) belong in Clip.resolve() there."""
+    if not job.get("tier"):
+        return lambda f: None
+    import render_cost
+    plan = render_cost.apply(sc, job["tier"], (job["width"], job["height"]))
+    return lambda f: render_cost.jitter(sc, plan, f)
+
+
+def render(job, tracker, f, tmp, out, sun=None):
     """`f` numbers the file; a patch that runs over the loop's seam shows loop frame f - loop length."""
     sc = bpy.context.scene
     im = sc.render.image_settings
@@ -220,7 +252,7 @@ def render(job, tracker, f, tmp, out):
     os.remove(exr)
     rec = tracker.record()
     z = true_depth(p, rec["cam"], rec["proj"], tracker.travel(f % job["period"]))
-    np.savez_compressed(npz, z=encode_depth(z), k=k.astype(np.uint8), **rec)
+    np.savez_compressed(npz, z=encode_depth(z), k=k.astype(np.uint8), sun=sun_mark(sun, rec["cam"], rec["proj"], z), **rec)
     for p in (npz, png):
         fsync_path(p)
     os.replace(npz, f"{out}/f{f:04d}.npz")
@@ -238,6 +270,7 @@ def main():
     if not hasattr(scene, "frame"):
         raise SystemExit("build() must return an object with frame(f)")
     device = configure(job)
+    before = cost_tier(job, bpy.context.scene)
     tracker = Tracker(scene, os.path.join(job["track"], job["clip"] + ".npz"), job.get("window"))
     built = time.time() - t0
     note_sources(job)
@@ -248,9 +281,10 @@ def main():
             t = time.time()
             scene.frame(f % job["period"])
             tracker.tag()
+            before(f % job["period"])
             bpy.context.view_layer.update()
             t1 = time.time()
-            render(job, tracker, f, tmp, out)
+            render(job, tracker, f, tmp, out, scene.sun(f % job["period"]) if hasattr(scene, "sun") else None)
             log.write(json.dumps(dict(event="frame", frame=f, first=n == 0, set=round(t1 - t, 2), seconds=round(time.time() - t, 2),
                                       rss_gb=round(rss_gb(), 2), peak_gb=round(peak_gb(), 2))) + "\n")
             if rss_gb() > job["memory_gb"] and n + 1 < len(job["frames"]):

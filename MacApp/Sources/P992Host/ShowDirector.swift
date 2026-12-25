@@ -65,6 +65,8 @@ public struct ShowState: Sendable {
     /// Place that was asked for and is not on screen yet.
     public var pendingLocationID: String?
     public var now: ShowClip? { clips.first }
+    public init() {}
+    init(clips: [ShowClip], media: Double, running: Bool) { self.clips = clips; self.media = media; self.running = running }
 }
 
 /// Turns the clock, the installed packs and the menu's requests into one gapless list of clips. No playback framework is
@@ -78,6 +80,8 @@ public struct ShowDirector: Sendable {
     static let notice = 1.0
     /// A manual change waits this long for the end of the loop, where the departure continues the picture.
     static let patience = 15.0
+    /// The same for `enterTunnel`, whose moment matters more: at most this late, the car is inside when the interval ends.
+    static let tunnelPatience = 6.0
 
     public var preloadLead = 10.0
     public private(set) var planner: PlaybackPlanner
@@ -95,6 +99,9 @@ public struct ShowDirector: Sendable {
     private var dropped: Set<UInt64> = []
     private var cueWanted = false
     private var cueUntil: Double?
+    /// A tunnel on this place's own road was asked for; given up at this timeline second.
+    private var tunnelUntil: Double?
+    private var tunnelWanted = false
     private var stale = false
     private var blank = true
 
@@ -141,6 +148,13 @@ public struct ShowDirector: Sendable {
 
     /// Asks for a stronger acceleration at the next suitable exit. Forgotten when none comes within three minutes.
     public mutating func cueSpirited() { cueWanted = true }
+
+    /// Drives through this place's own tunnel and out into the same place again, without changing the route. For the ambience
+    /// timer. Nothing happens when the place has no tunnel clips or the clock's own tunnel is near.
+    public mutating func enterTunnel() { tunnelWanted = true }
+
+    /// Whether `enterTunnel` has something to show at the place on screen.
+    public var hasOwnTunnel: Bool { shows.first.map { planner.hasTunnel(from: $0.locationID, to: $0.locationID) } ?? false }
 
     /// The patch cannot be shown in time. This showing is left out; the loop underneath is complete without it.
     public mutating func dropPatch(key: UInt64) { dropped.insert(key) }
@@ -237,17 +251,18 @@ public struct ShowDirector: Sendable {
             _ = route.update(position: position, monotonic: t, safeToJoin: true, transitSeconds: 0)
             return
         }
+        if passThrough(position, first, t) { return }
+        // Inside its own tunnel a change of place waits for the far end.
+        let passing = journey.map { $0.from == $0.to } ?? false
         var target = position.locationID
         if case .manual(let id)? = route.pendingTarget { target = id }
         let tunnel = planner.hasTunnel(from: first.locationID, to: target)
         let end = first.clip.end
-        let waits = tunnel && first.segment.kind == .loop && end - t <= Self.patience
-            && first.clip.mediaEnd >= first.segment.duration - 1e-6
-        let cut = waits ? end : min(end, t + Self.notice)
+        let cut = tunnel ? departure(of: first, t) : min(end, t + Self.notice)
         let landing = tunnel ? cut + RouteSchedule.tunnelSeconds : cut
 
         let before = route.mode
-        let commands = route.update(position: position, monotonic: t, safeToJoin: true, transitSeconds: landing - t)
+        let commands = route.update(position: position, monotonic: t, safeToJoin: !passing, transitSeconds: landing - t)
         if commands.contains(where: { if case .enterNeutralTunnel = $0 { return true } else { return false } }) {
             journey = tunnel ? (first.locationID, target, landing) : nil
             landed = tunnel || route.mode == .automatic ? nil : landing
@@ -260,6 +275,28 @@ public struct ShowDirector: Sendable {
                 ? first.clip.start - first.clip.mediaStart + RouteSchedule.arrivalJoinSeconds : nil
             keepOnly(first)
         }
+    }
+
+    /// Second at which a departure can follow the clip on screen: its seam when that is near, else after a short notice.
+    private func departure(of first: ShowClip, _ t: Double, patience: Double = ShowDirector.patience) -> Double {
+        let seam = first.segment.kind == .loop && first.clip.mediaEnd >= first.segment.duration - 1e-6
+        return seam && first.clip.end - t <= patience ? first.clip.end : min(first.clip.end, t + Self.notice)
+    }
+
+    private mutating func passThrough(_ position: SchedulePosition, _ first: ShowClip, _ t: Double) -> Bool {
+        if tunnelWanted { tunnelWanted = false; tunnelUntil = t + 60 }
+        guard let until = tunnelUntil else { return false }
+        let near = route.mode == .automatic && position.secondsUntilTransition < 90
+        guard t < until, !near, journey == nil, route.pendingTarget == nil, hasOwnTunnel else { tunnelUntil = nil; return false }
+        guard first.segment.kind == .loop else { return false }                     // an event finishes first
+        tunnelUntil = nil
+        let cut = departure(of: first, t, patience: Self.tunnelPatience)
+        journey = (first.locationID, first.locationID, cut + RouteSchedule.tunnelSeconds)
+        landed = nil
+        timeline.cut(serial: first.clip.serial, at: cut)
+        shows = [first]
+        if let c = timeline.clips.first(where: { $0.serial == first.clip.serial }) { shows[0].clip = c }
+        return true
     }
 
     /// Handles a wish for acceleration as soon as the car is on an ordinary stretch of loop.

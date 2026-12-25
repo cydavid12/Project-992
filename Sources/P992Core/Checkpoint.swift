@@ -36,6 +36,26 @@ public struct UserPreferences: Hashable, Codable, Sendable {
     public var birthday: Birthday?
     /// Lets the pipeline render extra loops while the Mac is idle.
     public var renderWhenIdle = false
+    public var driveMode = DriveMode.automatic
+    /// Minutes in each place on a road trip.
+    public var roadTripMinutes = 10
+    public var look = Look.natural
+    /// 0 leaves the picture as rendered, 1 is the full look.
+    public var lookIntensity = 0.7
+    /// Drops, breath of fog and sun flare on the lens.
+    public var lensEffects = false
+    public var pointerParallax = false
+    public var cornerDisplay = false
+    public var corner = ScreenCorner.bottomLeft
+    public var speedUnit = SpeedUnit.automatic
+    /// By action name. Empty until the person records one.
+    public var shortcuts: [String: KeyCombo] = [:]
+    public var displayContent = DisplayContent.same
+    /// Ambience timer, in minutes.
+    public var workMinutes = 25
+    public var restMinutes = 5
+
+    public static let roadTripRange = 3...60, workRange = 5...120, restRange = 1...60
 
     public init() {}
 
@@ -67,6 +87,22 @@ public struct UserPreferences: Hashable, Codable, Sendable {
         calendarEvents = read(.calendarEvents, d.calendarEvents)
         birthday = read(.birthday, d.birthday).flatMap { (1...12).contains($0.month) && (1...31).contains($0.day) ? $0 : nil }
         renderWhenIdle = read(.renderWhenIdle, d.renderWhenIdle)
+        func minutes(_ key: CodingKeys, _ standard: Int, _ range: ClosedRange<Int>) -> Int {
+            min(max(read(key, standard), range.lowerBound), range.upperBound)
+        }
+        driveMode = read(.driveMode, d.driveMode)
+        roadTripMinutes = minutes(.roadTripMinutes, d.roadTripMinutes, Self.roadTripRange)
+        look = read(.look, d.look)
+        lookIntensity = level(.lookIntensity, d.lookIntensity)
+        lensEffects = read(.lensEffects, d.lensEffects)
+        pointerParallax = read(.pointerParallax, d.pointerParallax)
+        cornerDisplay = read(.cornerDisplay, d.cornerDisplay)
+        corner = read(.corner, d.corner)
+        speedUnit = read(.speedUnit, d.speedUnit)
+        shortcuts = read(.shortcuts, d.shortcuts)
+        displayContent = read(.displayContent, d.displayContent)
+        workMinutes = minutes(.workMinutes, d.workMinutes, Self.workRange)
+        restMinutes = minutes(.restMinutes, d.restMinutes, Self.restRange)
     }
 }
 
@@ -87,6 +123,10 @@ public struct RuntimeCheckpoint: Hashable, Codable, Sendable {
     public var savedAt: Date?
     /// Collection, chains and secrets. Nil in files written before they existed.
     public var eventMemory: EventMemory?
+    /// Distance, visits and streaks. Nil in files written before it existed.
+    public var tripLog: TripLog?
+    /// Desktop picture files that photo mode replaced, by display. Nil when it never did or they were put back.
+    public var replacedWallpapers: [String: String]?
 
     public init(installationSeed: UInt64) { self.installationSeed = installationSeed }
 
