@@ -568,6 +568,8 @@ class Ground:
                     eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
                     R += [(q, Y if l.oneway else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
                     R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
+                for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
+                    R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else None)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
                     if on:
                         e = ln[0][0] - ln[0][1] / 2 if side < 0 else ln[-1][0] + ln[-1][1] / 2
