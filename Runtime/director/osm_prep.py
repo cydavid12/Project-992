@@ -87,7 +87,7 @@ def prep(slug):
             if len(ns) < 2:
                 continue
             h = t.get("highway")
-            if h in kinds and t.get("area") != "yes":
+            if (h in kinds or o.id in p.get("also", ())) and t.get("area") != "yes":
                 if any(t.get(k) in ("no", "private", "agricultural", "forestry", "permit", "delivery") for k in ("motorcar", "motor_vehicle", "vehicle")) or (t.get("access") in ("no", "private") and t.get("motor_vehicle") not in ("yes", "designated", "permissive") and t.get("motorcar") != "yes"):
                     continue
                 if t.get("surface") in ("gravel", "unpaved", "dirt", "ground", "fine_gravel", "compacted", "grass", "sand") or t.get("bridge") == "movable_closed":

@@ -54,7 +54,7 @@ def match(G, pt, T, mul=None):
 def build(slug, spec, pen=None, tries=0):
     import heapq
     from pyproj import Transformer
-    pen = pen or {}; G = Graph(slug); T = Transformer.from_crs(4326, proj(slug), always_xy=True); W = []
+    pen = pen or {}; base_slug = slug.split(".")[0]; G = Graph(base_slug); T = Transformer.from_crs(4326, proj(base_slug), always_xy=True); W = []      # "swiss-alps.winter" is a second drive on the graph of swiss-alps
     if spec.get("tour"):                                      # way points every so many metres along the long drive
         L = np.array(tour_line(slug)); c = math.cos(math.radians(L[:, 0].mean())); K = np.c_[L[:, 1] * c, L[:, 0]] * 111200; K = K[np.r_[True, np.hypot(*np.diff(K, axis=0).T) > 1]]; d = np.r_[0, np.cumsum(np.hypot(*np.diff(K, axis=0).T))]; spec["points"] = []
         for x in np.arange(60, d[-1] - 60, spec["tour"]):
@@ -141,9 +141,9 @@ def build(slug, spec, pen=None, tries=0):
             v = A[min(i + 2, len(A) - 1)] - A[max(i - 2, 0)]; w = np.array([x, -y]) - A[i][[0, 2]]; marks.append({"name": nm, "at_m": round(float(cum[i])), "side": "right" if v[0] * w[1] - v[2] * w[0] > 0 else "left", "distance_m": round(float(d[i])), "x": round(x, 1), "z": round(-y, 1)})
     marks.sort(key=lambda m: m["at_m"]); tiles = list(dict.fromkeys((int(x // 256), int(z // 256)) for x, _, z in pts)); stops = sum(sig[e] for e in route); twice = sum(G.edge_len[e] for e, n in collections.Counter(route).items() if n > 1)
     drive = sum(float(G.edge_len[e] / G.edge_speed[e]) for e in route) * s / sum(float(G.edge_len[e]) for e in route); mins = (drive * 1.25 + stops * 17) / 60
-    r = dict(schema="p992.path/1", place=slug, closed=True, frame="Godot metres: x east, y up, z south; origin as in the road graph", direction=spec["title"], length_m=round(s), minutes_estimated=round(mins), signals=int(stops), driven_twice_m=round(float(twice)), graph={"edges": G.ne, "lanes": G.m["lanes"]}, edges=route, turns=turns, tunnel_joins_m=joins, signal_offsets={str(k): v for k, v in wave.items()}, osm_ways=[int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route], edge_from_m=L, streets=st, landmarks=marks, tile_size=256, tiles=tiles, step_m=5, line=pts, credit=G.m["credit"])
+    r = dict(schema="p992.path/1", place=base_slug, months=spec.get("months"), closed=True, frame="Godot metres: x east, y up, z south; origin as in the road graph", direction=spec["title"], length_m=round(s), minutes_estimated=round(mins), signals=int(stops), driven_twice_m=round(float(twice)), graph={"edges": G.ne, "lanes": G.m["lanes"]}, edges=route, turns=turns, tunnel_joins_m=joins, signal_offsets={str(k): v for k, v in wave.items()}, osm_ways=[int(G.edge_way_hi[e]) << 24 | int(G.edge_way_lo[e]) for e in route], edge_from_m=L, streets=st, landmarks=marks, tile_size=256, tiles=tiles, step_m=5, line=pts, credit=G.m["credit"])
     os.makedirs(f"{HERE}/paths", exist_ok=True); json.dump(r, open(f"{HERE}/paths/{slug}.json", "w"), separators=(",", ":"), ensure_ascii=False); assert all(0 <= m["at_m"] <= s for m in marks)
-    json.dump({k: r[k] for k in ("schema", "place", "graph", "edges", "turns", "signal_offsets", "length_m", "landmarks")}, open(f"{OUT}/{slug}.path.json", "w"), ensure_ascii=False)      # beside the graph it belongs to
+    json.dump({k: r[k] for k in ("schema", "place", "months", "graph", "edges", "turns", "signal_offsets", "length_m", "landmarks")}, open(f"{OUT}/{slug}.path.json", "w"), ensure_ascii=False)      # beside the graph it belongs to
     app = os.path.join(HERE, "..", "app", "director", "paths"); os.makedirs(app, exist_ok=True); json.dump(r, open(f"{app}/{slug}.json", "w"), separators=(",", ":"), ensure_ascii=False)      # the app carries the whole file
     print(f"{slug}: {s / 1000:.1f} km, about {mins:.0f} min, {stops} signals, {twice / 1000:.1f} km used twice, {len(tiles)} tiles"); print("  ", " > ".join(f"{x['street'] or '-'} {x['from_m'] / 1000:.1f}" for x in st if 1)[:1800]); return r
 
