@@ -80,7 +80,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
 	float oil = 0.;
 #ifdef WEAR_MAP
-	tr = smoothstep(.03, .40, wear_px.r) * use; oil = smoothstep(.02, .30, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
+	tr = smoothstep(.03, .40, wear_px.r) * use; oil = smoothstep(.02, .20, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
 #else
 	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
 #endif
@@ -89,12 +89,13 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 		float q = wear_px.r * 34. + wear_px.g * 23., z = vnoise(vec2(q, slow * 9.)) * .6 + vnoise(vec2(q * 2.7 + 7., slow * 17.)) * .4;
 		tr = clamp(tr * (1. + streaks * (z - .5) * 2.6), 0., 1.6); oil *= 1. + streaks * (z - .5) * 1.2; }
 #endif
-	c *= 1. + tr * polish * .28; R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
+	c *= 1. + tr * polish * (polish > 0. ? .28 : .36); R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
 	c *= 1. - oil * oil_line * .55; R.rough -= oil * oil_line * .12;
 #ifdef WEAR_MAP
-	if (wear_px.a > .05) {   // repairs: fresh ones are dark and close-grained, old ones have bleached; a tar seal around the cut
-		float a = wear_px.a + (vnoise(p * 23.) - .5) * .035, fa = max(fwidth(wear_px.a), .004) * .7, k = smoothstep(.13 - fa, .13 + fa, a), rim = smoothstep(.055 - fa, .055 + fa, a) * (1. - smoothstep(.17 - fa, .17 + fa, a)) * smoothstep(.25, .5, vnoise(p * .9 + 60.));
-		c = mix(c, albedo * mix(.50, .86, wear_px.a) * mix(vec3(1.), S.c, .75) * (.93 + .14 * mid), k); R.rough = mix(R.rough, .8, k); c = mix(c, vec3(.035), .75 * rim); R.rough = mix(R.rough, .55, rim); }
+	if (wear_px.a > .05) {   // repairs: fresh ones are dark and close-grained, old ones have bleached; a thin tar seal along the cut
+		vec2 px = dFdx(p), py = dFdy(p); float dt = px.x * py.y - px.y * py.x; vec2 ga = vec2(dFdx(wear_px.a), dFdy(wear_px.a)); ga = vec2(ga.x * py.y - ga.y * px.y, ga.y * px.x - ga.x * py.x) / (abs(dt) < 1e-9 ? 1e-9 : dt);
+		float d = (wear_px.a - .12) / max(length(ga), .06) + (vnoise(p * 14.) - .5) * .02, fd = max(length(px), length(py)) * .5 + .004, k = smoothstep(-fd, fd, d), rim = (1. - smoothstep(.022, .022 + fd * 1.5, abs(d))) * min(1., .03 / fd) * smoothstep(.2, .45, vnoise(p * .7 + 60.));
+		c = mix(c, albedo * mix(.42, .80, wear_px.a) * mix(vec3(1.), S.c, .85) * (.9 + .2 * mid), k * .92); R.rough = mix(R.rough, .8, k); c = mix(c, vec3(.03), .8 * rim); R.rough = mix(R.rough, .55, rim); }
 #endif
 	// joints of the paver and settled gutter dirt
 	float ed = min(x, w - x);
