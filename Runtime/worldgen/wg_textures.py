@@ -46,6 +46,21 @@ def enc(a):
     return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
 
 
+def place(slug):
+    """Textures of one place: Runtime/places/<slug>/textures.json (same rows as SETS) and textures.py: draw(OUT)."""
+    p = C.place_file(slug, "textures.json")
+    if p:
+        SETS.clear()
+        SETS.update(json.load(open(p)))
+        for i in sorted({v[0] for v in SETS.values()}):
+            print("authors", fetch(i))
+        for n in SETS:
+            print(one(n))
+    m = C.place_module(slug, "textures")
+    if m:
+        m.draw(OUT)
+
+
 def one(name):
     i, px, keep = SETS[name]
     im = lambda k: Image.open(os.path.join(SRC, f"{i}_{k}.jpg"))
@@ -106,6 +121,9 @@ def noise():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    if len(sys.argv) > 1:
+        place(sys.argv[1])
+        sys.exit()
     ids = sorted({v[0] for v in SETS.values()})
     with cf.ThreadPoolExecutor(6) as ex:
         au = dict(ex.map(fetch, ids))

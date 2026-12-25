@@ -188,9 +188,10 @@ class Ground:
             for a in j["arms"]:
                 if a["crossing"]:
                     l = self.link(a["link"])
-                    s = a["s_edge"] + (-2.6 if a["end"] else 2.6)
+                    cl = self.D.get("marks", {}).get("cross_len", 3.0)
+                    s = a["s_edge"] + (-1.1 - cl / 2 if a["end"] else 1.1 + cl / 2)
                     if 0 < s < l.length:
-                        self.cross.append((l, s, 3.0))
+                        self.cross.append((l, s, self.D.get("marks", {}).get("cross_len", 3.0)))
         zeb = [q["xy"] for q in P.points if q["tags"].get("highway") == "crossing" and q["tags"].get("crossing") not in ("unmarked", "no") and q["tags"].get("crossing:markings") != "no"]
         for q in zeb:
             i = int(self.mtree.nearest(Point(q)))
@@ -199,7 +200,7 @@ class Ground:
             if l.kind != "service" and ln.distance(Point(q)) < 2 and l.urban:
                 s = ln.project(Point(q))
                 if all(l2 is not l or abs(s2 - s) > 12 for l2, s2, _ in self.cross) and all(j["area"].distance(Point(q)) > 9 for j in self.juncs):
-                    self.cross.append((l, s, 3.0))
+                    self.cross.append((l, s, self.D.get("marks", {}).get("cross_len", 3.0)))
         for l, s, w in self.cross:
             for u in (float(np.interp(s, l.s, l.ul)), float(np.interp(s, l.s, l.ur))):
                 self.ramps.append(l.at(s, u))
@@ -442,7 +443,10 @@ class Ground:
 
     def plan_marks(self):
         """All paint of the district once: list of (polygon, colour, wear, link)."""
-        W, Y = (.78, .78, .74), (.80, .52, .06)
+        M = {"white": (.78, .78, .74), "yellow": (.80, .52, .06), "dash": None, "lane_w": .12, "solid_before_stop": 22.0, "stop_w": .55, "centre": "double_yellow", "centre_wide": "double_yellow",
+             "edge": ["trunk", "motorway", "trunk_link", "motorway_link"], "edge_names": ["5th Street"], "edge_left": "yellow", "no_centre": [], "cross_bar": .6, "cross_gap": .6, "cross_len": 3.0, **self.D.get("marks", {})}
+        self.M = M
+        W, Y = tuple(M["white"]), tuple(M["yellow"])
         R = []
         arm = {}
         for j in self.juncs:
@@ -451,7 +455,7 @@ class Ground:
         for l in self.links:
             if l.kind == "service":
                 continue
-            dash = (3.05, 12.2) if l.kind in ("trunk", "motorway") else (3.0, 9.0)
+            dash = tuple(M["dash"]) if M["dash"] else (3.05, 12.2) if l.kind in ("trunk", "motorway") else (3.0, 9.0)
             lo, hi = 0.0, l.length
             solid = [0.0, l.length]
             for e in (0, 1):
@@ -459,21 +463,21 @@ class Ground:
                 if not k:
                     continue
                 a, _ = k
-                back = 5.4 if a["crossing"] else 1.2
+                back = 2.4 + M["cross_len"] if a["crossing"] else 1.2
                 sg = -1 if e else 1
                 q = a["s_edge"] + sg * back
                 if e:
                     hi = min(hi, q)
-                    solid[1] = q - 22
+                    solid[1] = q - M["solid_before_stop"]
                 else:
                     lo = max(lo, q)
-                    solid[0] = q + 22
+                    solid[0] = q + M["solid_before_stop"]
                 if a["incoming"] and a["control"] != "none":
                     pf = l.prof[-1 if e else 0]
                     d = 1 if e else -1
                     us = [(-u if pf[3] else u, w) for u, w, dr in pf[2]["lanes"] if (-dr if pf[3] else dr) == d]
                     if us and 0 < q < l.length:
-                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * .55), max(q, q - sg * .55)), W, .1, l))
+                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * M["stop_w"]), max(q, q - sg * M["stop_w"])), W, .1, l))
             for a, b, p, rev in l.prof:
                 x0, x1 = max(lo, a), min(hi, b)
                 if x1 - x0 < 1:
@@ -491,21 +495,25 @@ class Ground:
                             on = arm.get((l.id, k))
                             if on and on[0]["incoming"] and on[0]["control"] == "signal" and l.length > 60:
                                 if k == 1 and s1 > g and (d == 1):
-                                    R += [(q, W, .15, l) for q in self.line(l, e, max(g, s0), s1)]
+                                    R += [(q, W, .15, l) for q in self.line(l, e, max(g, s0), s1, M["lane_w"])]
                                     s1 = max(g, s0)
                                 if k == 0 and s0 < g and (d == -1):
-                                    R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1))]
+                                    R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1), M["lane_w"])]
                                     s0 = min(g, s1)
-                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, dash=dash)]
+                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, M["lane_w"], dash=dash)]
                     elif d == -d2:
-                        for o in (-.13, .13):
-                            R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                        c = "none" if l.kind in M["no_centre"] else M["centre_wide" if len(ln) > 2 else "centre"]
+                        if c == "double_yellow":
+                            for o in (-.13, .13):
+                                R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                        elif c != "none":                        # one line: "solid_white", "dash_white", "solid_yellow"
+                            R += [(q, Y if "yellow" in c else W, .15, l) for q in self.line(l, e, x0, x1, .15, dash=(5.0, 10.0) if "dash" in c else None)]
                     else:
                         o = .13 if d2 == 0 else -.13
                         R += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
-                if l.kind in ("trunk", "motorway", "trunk_link", "motorway_link") or (l.name == "5th Street"):
+                if l.kind in M["edge"] or l.name in M["edge_names"]:
                     eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
-                    R += [(q, Y if l.oneway else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
+                    R += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
                     R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
                     if on:
@@ -520,12 +528,15 @@ class Ground:
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
-            n = max(2, int(round((u1 - u0) / 1.2)))
+            n = max(2, int(round((u1 - u0) / (M["cross_bar"] + M["cross_gap"]))))
             st = (u1 - u0) / n
             for k in range(n):
                 c = u0 + (k + .5) * st
-                R.append((l.strip(c - .3, c + .3, max(0, s - w / 2), min(l.length, s + w / 2)), W, .2, l))
+                R.append((l.strip(c - M["cross_bar"] / 2, c + M["cross_bar"] / 2, max(0, s - w / 2), min(l.length, s + w / 2)), W, .2, l))
         self._arrows(R, arm, W)
+        own = C.place_module(self.D["slug"], "marks")
+        if own:                                                  # paint that only this country has
+            own.extra(self, R, arm, W, Y)
         return [(g, c, w, l) for g, c, w, l in R if not g.is_empty]
 
     ARROW = {"through": [[(-.08, 0), (.08, 0), (.08, 1.9), (.32, 1.75), (0, 3.0), (-.32, 1.75), (-.08, 1.9)]],

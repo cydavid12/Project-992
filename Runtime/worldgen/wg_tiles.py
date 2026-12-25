@@ -17,7 +17,7 @@ import wg_state                                                            # noq
 from shapely.geometry import LineString, Point, box                        # noqa: E402
 
 T = 256
-G = K = PR = PL = None
+G = K = PR = PL = OWN = None
 
 
 def wear(i, j, n=512):
@@ -105,6 +105,8 @@ def tile(ij):
             if lod == 3 and h.H < 14 and h.area < 900:
                 continue
             b.merge(K.build(h, lod))
+        if OWN and detail:                                                 # landmarks, viaducts and other things only this place has
+            OWN.tile(G, K, b, B, lod)
         if b.parts:
             nodes["houses"] = b
         inst = PR.tile(i, j, lod) if PR and detail else {}
@@ -128,7 +130,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR, PL
+    global G, K, PR, PL, OWN
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -138,6 +140,7 @@ def main():
     a = p.parse_args()
     t = time.time()
     G, K = wg_state.load(a.slug)
+    OWN = C.place_module(a.slug, "extra")
     sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
     import wg_plants
     import wg_props                                                        # rt/streets: furniture, signals, lamps
@@ -164,7 +167,7 @@ def main():
         k = {(r["x"], r["y"]) for r in R}
         R += [r for r in json.load(open(f))["tiles"] if (r["x"], r["y"]) not in k]
     R.sort(key=lambda r: (r["x"], r["y"]))
-    json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
+    json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "utc": D.get("utc", -5), "slug_streets": D.get("streets", a.slug), "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
     json.dump({"schema": "p992.buildings/1", "frame": "x east, y north, metres; Godot = (x, z, -y)", "buildings": [
         {"id": h.id, "footprint": np.asarray(h.poly.exterior.coords)[:, :2].round(2).tolist(), "base": round(h.base, 2), "roof": round(h.roof_z, 2), "top": round(h.roof_z + h.par, 2), "storeys": h.n + (h.gh > 0),
          "ground_storey": round(h.gh, 2), "storey": round(h.fh, 2), "style": h.style, "height_from": h.src, "tile": [math.floor(h.c[0] / T), math.floor(-h.c[1] / T)]} for h in K.houses if h.near]}, open(C.out(a.slug, "buildings.json"), "w"))

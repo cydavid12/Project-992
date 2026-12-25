@@ -40,7 +40,8 @@ func _run() -> void:
 func _shader(n: String) -> Shader:
 	var p := out.path_join("shared/%s.gdshader" % n)
 	var dir := here.path_join("shaders")
-	var s := FileAccess.get_file_as_string(dir.path_join(n + ".gdshader"))
+	var own := here.get_base_dir().get_base_dir().path_join("places/%s/shaders/%s.gdshader" % [slug, n])
+	var s := FileAccess.get_file_as_string(own if FileAccess.file_exists(own) else dir.path_join(n + ".gdshader"))
 	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(dir.path_join(i + ".inc")))
 	var sh := Shader.new(); sh.code = s
 	p = out.path_join("shared/%s_shader.res" % n)
@@ -68,7 +69,9 @@ func _materials(fresh: bool) -> void:
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
 	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
-	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"]
+	var pm: Dictionary = {}; var pf := here.get_base_dir().get_base_dir().path_join("places/%s/materials.json" % slug)      # the place's own materials and changes to the common ones
+	if FileAccess.file_exists(pf): pm = JSON.parse_string(FileAccess.get_file_as_string(pf))
+	var names := ground.keys() + plain.keys() + pm.get("materials", {}).keys() + ["furniture", "furniture_pane"]
 	if not fresh:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
@@ -94,7 +97,22 @@ func _materials(fresh: bool) -> void:
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
 		if n == "paint": m.render_priority = 1
 		_keep(n, m)
+	for n: String in pm.get("materials", {}):           # name: {shader, set, nset, params}
+		var g: Dictionary = pm.materials[n]; var m := ShaderMaterial.new()
+		if not sh.has(g.shader): sh[g.shader] = _shader(g.shader)
+		m.shader = sh[g.shader]; m.set_shader_parameter("noise_t", noise)
+		if g.has("set"):
+			m.set_shader_parameter("a_t", get_t.call(g.set + "_a"))
+			if not g.get("flat", false): m.set_shader_parameter("n_t", get_t.call(g.set + "_n"))
+		if g.shader in ["wall", "facade"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
+		_keep(n, m); _change(m, g.get("params", {}))
 	_streets()
+	for n: String in pm.get("change", {}): _change(mats[n], pm.change[n])
+
+## Shader parameters from JSON: numbers as they are, three numbers = linear colour
+func _change(m: ShaderMaterial, p: Dictionary) -> void:
+	for k: String in p: m.set_shader_parameter(k, Color(p[k][0], p[k][1], p[k][2]).linear_to_srgb() if p[k] is Array and p[k].size() == 3 else Vector2(p[k][0], p[k][1]) if p[k] is Array else p[k])
+	ResourceSaver.save(m, m.resource_path)
 
 ## Surfaces and furniture of rt/streets, used straight from res://streets when that part is plugged in. Without it the plain ones above stay.
 func _streets() -> void:

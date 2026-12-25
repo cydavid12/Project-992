@@ -19,7 +19,8 @@ from shapely.strtree import STRtree                                       # noqa
 MAIN = ("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street")
 RANK = {k.replace("_link", ""): i for i, k in enumerate(("motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service"))}
 RULES = {"lane": {"motorway": 3.6, "trunk": 3.5, "primary": 3.25, "secondary": 3.2, "tertiary": 3.1, "default": 3.0, "service": 4.6},
-         "parking": 2.3, "shoulder_right": 2.6, "shoulder_left": 1.0, "gutter": 0.35, "min_pavement": 1.6, "step": 2.0}
+         "parking": 2.3, "shoulder_right": 2.6, "shoulder_left": 1.0, "gutter": 0.35, "min_pavement": 1.6, "step": 2.0,
+         "no_parking": ["5th Street"], "left": False}
 
 
 def resample(xy, step):
@@ -65,6 +66,12 @@ class Link:
         return g if g.is_valid else g.buffer(0)
 
 
+def rules(D):
+    """Defaults, then the district's own "rules" (lane widths, parking, no_parking street names ...)."""
+    RULES.update({k: ({**RULES[k], **v} if isinstance(v, dict) else v) for k, v in D.get("rules", {}).items()})
+    RULES["left"] = D.get("traffic_side") == "left"
+
+
 def profile(way, L, urban, dual, room):
     """Lanes and edges of one map way. Lanes: list of (u centre, width, dir). All widths from the lane count when mapped, else from RULES."""
     k = way["kind"].replace("_link", "")
@@ -77,7 +84,7 @@ def profile(way, L, urban, dual, room):
         n = 2
     g = RULES["gutter"]
     pl = pr = 0.0
-    if urban and k in ("primary", "secondary", "tertiary", "unclassified", "residential") and not way["kind"].endswith("_link") and not way["bridge"] and L > 45 and way["name"] != "5th Street":
+    if urban and k in ("primary", "secondary", "tertiary", "unclassified", "residential") and not way["kind"].endswith("_link") and not way["bridge"] and L > 45 and way["name"] not in RULES["no_parking"]:
         pr = RULES["parking"]
         pl = 0.0 if dual else RULES["parking"]
     sl, sr = (g, g) if urban or k in ("service", "residential", "tertiary", "unclassified") else (RULES["shoulder_left"], RULES["shoulder_right"] if not way["kind"].endswith("_link") else 1.4)
@@ -101,13 +108,18 @@ def profile(way, L, urban, dual, room):
         if mid < 0:
             b, f, mid = n // 2, n - n // 2, 0
         d = [-1] * b + [0] * mid + [1] * f                      # 0 = shared centre turning lane
+        if RULES["left"]:                                       # traffic keeps left: our direction lies left of the centre line
+            d = d[::-1]
         lanes = [((i + .5) * w - tot / 2, w, d[i]) for i in range(n)]
+    if RULES["left"]:
+        pl, pr, sl, sr = pr, pl, sr, sl
     return {"lanes": lanes, "ul": -tot / 2 - pl - sl, "ur": tot / 2 + pr + sr, "pl": pl, "pr": pr, "w": w, "n": n}
 
 
 def build(slug):
     import geo
     D = C.district(slug)
+    rules(D)
     P = geo.Place(D["geo_slug"])
     X = box(*D["detail_box"])
     urb = Polygon(D["urban"]) if "urban" in D else X

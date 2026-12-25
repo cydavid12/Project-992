@@ -104,6 +104,8 @@ class City:
 
     def __init__(self, ground):
         self.g, self.D = ground, ground.D
+        self.own = C.place_module(self.D["slug"], "style")       # the place's own STYLES, classify() and dress()
+        STYLES.update(getattr(self.own, "STYLES", {}))
         P = ground.P
         seed = self.D["seed"]
         raw = [b for b in P.buildings if len(b["rings"][0]) > 3]
@@ -127,7 +129,8 @@ class City:
         decks = ground.bridge_poly.buffer(.6)
         placed, geoms = [], []
         grid = {}
-        com = [(l.name, LineString(l.p)) for l in ground.links if l.name in self.D.get("commercial_streets", []) and l.kind != "service"]
+        zone = [Polygon(q) for q in self.D.get("commercial_zones", [])]      # every street in here has shops
+        com = [(l.name, LineString(l.p)) for l in ground.links if l.kind != "service" and (l.name in self.D.get("commercial_streets", []) or any(z.contains(Point(l.at(l.length / 2))) for z in zone))]
         self.ctree = STRtree([c[1] for c in com])
         self.com = com
         streets = [LineString(l.p) for l in ground.links if l.kind != "service"]
@@ -177,7 +180,7 @@ class City:
                 H = max(H, b["floors"] * 3.0)
             if b["height_from"] == "estimate":
                 H = float(h.r.choice([4.2, 7.2, 7.4, 10.3], p=[.25, .4, .25, .1])) if h.area > 60 else 3.6
-            h.H = max(H, 2.8)
+            h.H, h.floors = max(H, 2.8), b["floors"] if self.D.get("use_floors") else None
             q = np.asarray(p.exterior.coords)[:-1]
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
@@ -200,8 +203,11 @@ class City:
         i = self.ctree.nearest(h.poly) if len(self.com) else None
         h.street, d = (self.com[i][0], self.com[i][1].distance(h.poly)) if i is not None else (None, 1e9)
         h.on_shop_street = d < 17
+        mine = self.own.classify(self, h) if hasattr(self.own, "classify") else None
         if h.kind in ("roof", "shelter", "carport"):
             s = "canopy"
+        elif mine:
+            s = mine
         elif h.kind == "parking":
             s = "garage"
         elif paved:
@@ -220,24 +226,26 @@ class City:
             s = "apart" if r.random() < .62 else "deco"
         else:
             s = "condo"
-        h.style = s
         q = STYLES.get(s if s in STYLES else "apart")
-        h.st = q
+        h.st, h.look = q, s
+        h.style = s = q.get("like", s)                           # a style of a place names the common one whose rules it follows
         w = S(q["wall"][int(r.integers(len(q["wall"])))])
         h.wall = np.clip(w * r.uniform(.86, .98), 0, .86)
         h.trim = np.clip(S("f6f5f0") * r.uniform(.85, .97), 0, .86) if r.random() < .75 else h.wall * .8
         h.accent = S(ACCENT[int(r.integers(len(ACCENT)))])
         h.frame = S(FRAME[int(r.integers(len(FRAME)))]) if s != "glass" else S(["3b4146", "8b9196", "23282c"][int(r.integers(3))])
-        h.age = float(r.uniform(.15, 1.0)) if s not in ("glass", "condo") else float(r.uniform(.05, .45))
+        h.age = float(r.uniform(*q["age"])) if "age" in q else float(r.uniform(.15, 1.0)) if s not in ("glass", "condo") else float(r.uniform(.05, .45))
         h.glass = float(r.integers(0, 4)) if s == "glass" else 0.0
         par = q["par"] * r.uniform(.8, 1.25)
-        h.pitched = s == "villa" and r.random() < .6 or s == "apart" and h.area < 260 and h.H < 8 and r.random() < .3
+        h.pitched = r.random() < q["pitched"] if "pitched" in q else s == "villa" and r.random() < .6 or s == "apart" and h.area < 260 and h.H < 8 and r.random() < .3
         if h.pitched:
             par = 0
         h.par = par
         body = max(2.6, h.H - par - (1.4 if h.pitched else 0))
         gh = min(q["gh"], body) if body > q["gh"] + 2.4 else (body if body < 5.2 or s == "shed" else body / 2)
         n = max(0, int(round((body - gh) / q["fh"])))
+        if h.floors and h.floors > 1 and 2.6 < (body - gh) / (h.floors - 1) < 5.2:      # storeys counted by the survey
+            n = h.floors - 1
         if n:
             h.fh = (body - gh) / n
         else:
@@ -271,7 +279,7 @@ class City:
             m = w.a + w.t * w.L / 2
             w.front = w.shop = False
             if h.near and w.hide <= 0 and w.L > 3:
-                ray = LineString([m + w.n * .3, m + w.n * 24])
+                ray = LineString([m + w.n * .3, m + w.n * self.D.get("front_reach", 24)])
                 k = self.stree.query(ray, predicate="intersects")
                 if len(k):
                     s = min(self.streets[i].intersection(ray).distance(Point(m)) for i in k)
@@ -296,6 +304,8 @@ class City:
             self.hip(m, h, lod)
         else:
             self.flat_roof(m, h, lod)
+        if hasattr(self.own, "crown"):
+            self.own.crown(self, m, h, lod)
         return m
 
     def grid(self, h, w):
@@ -351,7 +361,7 @@ class City:
         wc = np.array([*h.wall, .25 + .7 * h.age])
         seed = float(h.r.random()) if not hasattr(h, "seed") else h.seed
         h.seed = seed
-        wmat = {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
+        wmat = q.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
         rows = self.grid(h, w)
         lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
@@ -376,7 +386,7 @@ class City:
                 wallq(0, u0, s0, v0 + fh)
                 wallq(u1, L, s0, v0 + fh)
                 t0 = (s0 - v0) / fh
-                m.quads("facade", w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
+                m.quads(q.get("facade", "facade"), w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
                         c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
                 v = v0 + fh
             wallq(0, L, v, top)
@@ -392,7 +402,8 @@ class City:
                 self.openings(m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat)
             e2 = e
             wallq(e2[:-1], e2[1:], v, top)
-        self.dress(m, h, w, rows, lod, rk, wc, top)
+        if not (hasattr(self.own, "dress") and self.own.dress(self, m, h, w, rows, lod, rk, wc, top)):      # True: the place has dressed this wall itself
+            self.dress(m, h, w, rows, lod, rk, wc, top)
 
     # ---------------------------------------------------------------- openings
     def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat):
