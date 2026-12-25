@@ -53,7 +53,7 @@ The chase camera shows level 1; shadows of levels 0 and 1 are cast by level 2. T
 7. Snow is a coating without thickness.
 8. Traffic: tyres have no tread, wheel arches are plain, far wheels do not turn beyond 38 m.
 
-**Never checked:** a Mac, frame times, GPU-compressed textures, detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, more than about ten traffic cars at once.
+**Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, more than about ten traffic cars at once.
 
 ## Test pictures
 `godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,chase34,wheel --hdri=/abs/sky.hdr` (options at the top of `godot/view.gd`); the Cycles picture with the same camera and light: `test/reference.py`.
