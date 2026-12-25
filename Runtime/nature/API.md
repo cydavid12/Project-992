@@ -8,6 +8,7 @@ python3 Runtime/nature/fetch.py            # 90 CC0 sources (ambientCG, Poly Hav
 python3 Runtime/nature/twigs.py            # shoots from scanned leaves
 Runtime/nature/build.sh                    # meshes, species.json, import (first run: textures.py twigs bark ground small, then build.sh)
 python3 Runtime/nature/textures.py         # textures with their own mip chains
+godot --headless --path Runtime/nature/test --import                     # once: without it the impostor bake does not know its classes and waits for ever
 godot --headless --path Runtime/nature/test --script res://nature/tools/import_plants.gd -- tex     # and once more with: ground
 godot --path Runtime/nature/test res://bake.tscn -- palm_coconut,liveoak     # impostors (needs a display or xvfb); then textures.py imp, species.py, import tex imp
 ```
