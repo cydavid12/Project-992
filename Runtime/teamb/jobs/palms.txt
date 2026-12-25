@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `palms`, worktree /home/user/wt/palms, branch fin/palms. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Palms as individuals: coconut, royal, sabal, date palm: trunk, crown shaft, dead fronds, nuts, lean, wind; right species for each street. Meshes and species data; leaf shaders belong to plants.

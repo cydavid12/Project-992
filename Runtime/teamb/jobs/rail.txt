@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `rail`, worktree /home/user/wt/rail, branch fin/rail. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Level crossings and trains near the route through Edgewater and Wynwood where the map shows them: barrier, bells, passing train, only seen or waiting safely; never on the path of the Porsche when closed.
