@@ -11,7 +11,7 @@ def src(i, k, gray=False):
         if os.path.exists(p): a = cv2.imread(p, 0 if gray else 1); return (a if gray else a[..., ::-1]).astype(np.float32) / 255
     return None
 def write(name, rgba, colour=True, cut=0.0):
-    a = rgba.astype(np.float32); h, w = a.shape[:2]; c = lin(a[..., :3]) if colour else a[..., :3]; al = a[..., 3]; ref = (al > cut).mean() if cut else 0; n = int(np.log2(min(w, h))) + 1; blob = []
+    a = rgba.astype(np.float32); h, w = a.shape[:2]; c = lin(a[..., :3]) if colour else a[..., :3]; al = a[..., 3]; ref = (al > cut).mean() if cut else 0; n = int(np.log2(max(w, h))) + 1; blob = []
     for k in range(n):
         q = al
         if cut and k:
@@ -20,7 +20,7 @@ def write(name, rgba, colour=True, cut=0.0):
             q = np.clip(al * hi, 0, 1)
         blob.append((np.dstack([srgb(np.clip(c, 0, 1)) if colour else c, q]).clip(0, 1) * 255 + .5).astype(np.uint8).tobytes())
         if k < n - 1:
-            c4 = lambda v: (v[0::2, 0::2] + v[1::2, 0::2] + v[0::2, 1::2] + v[1::2, 1::2]) / 4; c, al = c4(c), c4(al)
+            fy, fx = (2 if v_ > 1 else 1 for v_ in al.shape); c4 = lambda v: (v[0::fy, 0::fx] + v[fy - 1::fy, 0::fx] + v[0::fy, fx - 1::fx] + v[fy - 1::fy, fx - 1::fx]) / 4; c, al = c4(c), c4(al)
     os.makedirs(OUT, exist_ok=True); open(f"{OUT}/{name}.rgba", "wb").write(np.array([w, h, n], "<i4").tobytes() + b"".join(blob)); return name
 def twig(n):
     a, b = (cv2.imread(f"{C}/twigs/{n}_{s}.png", -1)[..., [2, 1, 0, 3]] / 255. for s in "an"); write(f"twig_{n}_a", a, True, .5); return write(f"twig_{n}_n", b, False)
@@ -45,11 +45,20 @@ def small():
     for n, i, hue in (("leaves", "ScatteredLeaves001", None), ("leaves2", "ScatteredLeaves007", None)):
         c, o = src(i, "Color"), src(i, "Opacity", True); write(f"litter_{n}", np.dstack([cv2.resize(c, (1024, 1024), interpolation=cv2.INTER_AREA), cv2.resize(o, (1024, 1024), interpolation=cv2.INTER_AREA)]), True, .5)
     return "small"
+def imp(f):       # impostor atlas: object-space normal + occlusion are linear values that went through the picture's sRGB curve
+    d = f"{C}/imp/"; a, n, o = (cv2.imread(d + f + "_" + k + ".png", -1).astype(np.float32) / 255 for k in "ano"); al = a[..., 3]; hs = lambda v: cv2.resize(v, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); m = hs(al); rgb = lambda v: v[..., 2::-1]
+    un = lambda v, linear: hs((lin(rgb(v)) if linear else rgb(v)) * al[..., None]) / np.maximum(m, .004)[..., None]
+    def fill(v):
+        w = (m > .1).astype(np.float32); acc, ww = v * w[..., None], w.copy()
+        for s_ in (1.5, 4, 12): b, bw = cv2.GaussianBlur(v * w[..., None], (0, 0), s_), cv2.GaussianBlur(w, (0, 0), s_); k = np.clip(1 - ww * 3, 0, 1); acc += b * k[..., None]; ww += bw * k
+        return acc / np.maximum(ww, 1e-5)[..., None]
+    c = fill(un(a, True)); nn = fill(un(n, True)); oo = fill(un(o, True))[..., :1]; write("imp_" + f + "_a", np.dstack([srgb(np.clip(c, 0, 1)), m]), True, .5); return write("imp_" + f + "_n", np.dstack([nn, oo]), False)
 if __name__ == "__main__":
     want = sys.argv[1:] or ["twigs", "bark", "ground", "small"]; jobs = []
     if "twigs" in want: jobs += [(twig, n) for n in json.load(open(f"{C}/twigs/twigs.json"))]
     if "bark" in want: jobs += [(bark, k) for k in BARK]
     if "ground" in want: jobs += [(ground, k) for k in GROUND]; json.dump({k: dict(i=n, tile=v[3]) for n, (k, v) in enumerate(GROUND.items())}, open(f"{OUT}/ground.json", "w"))
+    if "imp" in want: J = json.load(open(f"{C}/imp/imp.json")); jobs += [(imp, f"{s_}_{v}") for s_ in J for v in range(4)]
     if "small" in want: jobs += [(small,)]
     with cf.ThreadPoolExecutor(4) as ex: print(len([f.result() for f in [ex.submit(*j) for j in jobs]]), "textures")
     json.dump({k: v[3] for k, v in BARK.items()}, open(f"{OUT}/bark_scale.json", "w"))

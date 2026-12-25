@@ -285,3 +285,124 @@ road/worn (asphalt_04),https://polyhaven.com/a/asphalt_04,"Jenelle van Heerden, 
 Overpass font (sign lettering),https://github.com/RedHatOfficial/Overpass,"Delve Withrington, Dave Bailey, Thomas Jockin (Red Hat)",OFL-1.1,font licence text in the credits,drawn into signs.png; the font file is not shipped,4096,-,-,-,streets
 "street furniture kit, 103 assets",Runtime/streets/furniture.py,Project 992,own work,-,-,shared sign atlas 4096,34 to 3344 at LOD0,3,7 MB as GLB,streets
 "road masks, symbols, sign faces","Runtime/streets/masks.py, signs.py",Project 992,own work,-,invented names,2048 and 4096,-,-,-,streets
+asset,source,creator,licence,attribution,changes,texture_size,triangles,lods,size_mb,track
+Bark006,https://ambientcg.com/a/Bark006,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,19.7,nature
+Bark012,https://ambientcg.com/a/Bark012,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,22.7,nature
+Bark014,https://ambientcg.com/a/Bark014,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,20.9,nature
+Foliage001,https://ambientcg.com/a/Foliage001,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,7.0,nature
+Foliage002,https://ambientcg.com/a/Foliage002,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,5.1,nature
+Foliage006,https://ambientcg.com/a/Foliage006,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.9,nature
+Foliage008,https://ambientcg.com/a/Foliage008,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,4.0,nature
+Grass001,https://ambientcg.com/a/Grass001,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,27.3,nature
+Grass004,https://ambientcg.com/a/Grass004,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,28.2,nature
+Grass007,https://ambientcg.com/a/Grass007,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,25.4,nature
+Gravel022,https://ambientcg.com/a/Gravel022,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,21.0,nature
+Ground037,https://ambientcg.com/a/Ground037,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,25.9,nature
+Ground054,https://ambientcg.com/a/Ground054,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,22.4,nature
+Ground080,https://ambientcg.com/a/Ground080,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,16.8,nature
+LeafSet001,https://ambientcg.com/a/LeafSet001,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,5.9,nature
+LeafSet002,https://ambientcg.com/a/LeafSet002,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,11.1,nature
+LeafSet003,https://ambientcg.com/a/LeafSet003,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,9.5,nature
+LeafSet007,https://ambientcg.com/a/LeafSet007,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,7.6,nature
+LeafSet010,https://ambientcg.com/a/LeafSet010,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,7.5,nature
+LeafSet011,https://ambientcg.com/a/LeafSet011,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,8.8,nature
+LeafSet013,https://ambientcg.com/a/LeafSet013,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,3.1,nature
+LeafSet014,https://ambientcg.com/a/LeafSet014,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,7.0,nature
+LeafSet018,https://ambientcg.com/a/LeafSet018,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,4.4,nature
+LeafSet019,https://ambientcg.com/a/LeafSet019,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,10.4,nature
+LeafSet022,https://ambientcg.com/a/LeafSet022,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,8.1,nature
+LeafSet023,https://ambientcg.com/a/LeafSet023,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,12.3,nature
+LeafSet024,https://ambientcg.com/a/LeafSet024,Lennart Demes,CC0-1.0,not required (CC0),"leaves cut out, arranged on shoots, recoloured","2048 source, 1024 used",,,9.9,nature
+LeafSet030,https://ambientcg.com/a/LeafSet030,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,7.3,nature
+Moss002,https://ambientcg.com/a/Moss002,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,27.5,nature
+Rock030,https://ambientcg.com/a/Rock030,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,21.7,nature
+Rock035,https://ambientcg.com/a/Rock035,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,21.3,nature
+Rock051,https://ambientcg.com/a/Rock051,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,20.4,nature
+Rock058,https://ambientcg.com/a/Rock058,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,18.1,nature
+ScatteredLeaves001,https://ambientcg.com/a/ScatteredLeaves001,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,22.0,nature
+ScatteredLeaves006,https://ambientcg.com/a/ScatteredLeaves006,Lennart Demes,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,8.9,nature
+ScatteredLeaves007,https://ambientcg.com/a/ScatteredLeaves007,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,15.4,nature
+Snow006,https://ambientcg.com/a/Snow006,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,18.1,nature
+Snow010A,https://ambientcg.com/a/Snow010A,Lennart Demes,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,16.8,nature
+aerial_beach_01,https://polyhaven.com/a/aerial_beach_01,Rob Tuytel,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,3.6,nature
+aerial_grass_rock,https://polyhaven.com/a/aerial_grass_rock,Rob Tuytel,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,10.6,nature
+aerial_rocks_01,https://polyhaven.com/a/aerial_rocks_01,Rob Tuytel,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,11.9,nature
+aerial_rocks_02,https://polyhaven.com/a/aerial_rocks_02,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,10.4,nature
+bark_brown_02,https://polyhaven.com/a/bark_brown_02,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,9.8,nature
+bark_platanus,https://polyhaven.com/a/bark_platanus,Dimitrios Savva,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,12.8,nature
+boulder_01,https://polyhaven.com/a/boulder_01,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,5.8,nature
+brown_mud_leaves_01,https://polyhaven.com/a/brown_mud_leaves_01,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,18.3,nature
+cliff_side,https://polyhaven.com/a/cliff_side,"James Ray Cock, Jenelle van Heerden, Dario Barresi",CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,10.6,nature
+coast_sand_01,https://polyhaven.com/a/coast_sand_01,Rob Tuytel,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,13.4,nature
+coral_gravel,https://polyhaven.com/a/coral_gravel,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,13.8,nature
+crystalline_iceplant,https://polyhaven.com/a/crystalline_iceplant,"James Ray Cock, Jenelle van Heerden",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.6,nature
+dandelion_01,https://polyhaven.com/a/dandelion_01,"Rob Tuytel, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,3.1,nature
+dark_rock,https://polyhaven.com/a/dark_rock,Amal Kumar,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,11.3,nature
+fir_sapling,https://polyhaven.com/a/fir_sapling,"Rob Tuytel, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,25.4,nature
+forest_ground_04,https://polyhaven.com/a/forest_ground_04,"Rob Tuytel, Rico Cilliers",CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,16.0,nature
+forrest_sand_01,https://polyhaven.com/a/forrest_sand_01,Rob Tuytel,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,11.6,nature
+grass_bermuda_01,https://polyhaven.com/a/grass_bermuda_01,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,1.5,nature
+grass_medium_02,https://polyhaven.com/a/grass_medium_02,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,0.8,nature
+gravel_ground_01,https://polyhaven.com/a/gravel_ground_01,Rob Tuytel,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,13.7,nature
+japanese_cedar_bark,https://polyhaven.com/a/japanese_cedar_bark,Charlotte Baglioni,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,22.0,nature
+lichen_rock,https://polyhaven.com/a/lichen_rock,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,14.5,nature
+marble_cliff_05,https://polyhaven.com/a/marble_cliff_05,Amal Kumar,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,11.1,nature
+mossy_rock,https://polyhaven.com/a/mossy_rock,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,14.7,nature
+mountainside,https://polyhaven.com/a/mountainside,"Dario Barresi, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,7.4,nature
+namaqualand_boulder_02,https://polyhaven.com/a/namaqualand_boulder_02,"Greg Zaal, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,5.1,nature
+namaqualand_boulder_05,https://polyhaven.com/a/namaqualand_boulder_05,"Jenelle van Heerden, Dario Barresi",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,4.7,nature
+namaqualand_cliff_02,https://polyhaven.com/a/namaqualand_cliff_02,"Dario Barresi, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,8.4,nature
+palm_bark,https://polyhaven.com/a/palm_bark,Charlotte Baglioni,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,14.0,nature
+palm_tree_bark,https://polyhaven.com/a/palm_tree_bark,"Dimitrios Savva, Rico Cilliers",CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,27.3,nature
+periwinkle_plant,https://polyhaven.com/a/periwinkle_plant,Amal Kumar,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.9,nature
+pine_bark,https://polyhaven.com/a/pine_bark,Dimitrios Savva,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,14.0,nature
+rock_07,https://polyhaven.com/a/rock_07,Jenelle van Heerden,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.2,nature
+rock_09,https://polyhaven.com/a/rock_09,Jenelle van Heerden,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.0,nature
+rock_face,https://polyhaven.com/a/rock_face,"Greg Zaal, Dario Barresi",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,10.6,nature
+rock_face_01,https://polyhaven.com/a/rock_face_01,Dario Barresi,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,3.0,nature
+rock_face_02,https://polyhaven.com/a/rock_face_02,"Dario Barresi, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,3.5,nature
+rock_face_03,https://polyhaven.com/a/rock_face_03,"Dario Barresi, Rico Cilliers",CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,14.3,nature
+rock_moss_set_01,https://polyhaven.com/a/rock_moss_set_01,Kless Gyzen,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,1.9,nature
+rock_moss_set_02,https://polyhaven.com/a/rock_moss_set_02,Kless Gyzen,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,1.9,nature
+rocky_terrain_02,https://polyhaven.com/a/rocky_terrain_02,Amal Kumar,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,11.5,nature
+sandy_gravel,https://polyhaven.com/a/sandy_gravel,Charlotte Baglioni,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,16.4,nature
+shrub_01,https://polyhaven.com/a/shrub_01,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,6.9,nature
+shrub_02,https://polyhaven.com/a/shrub_02,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.0,nature
+shrub_03,https://polyhaven.com/a/shrub_03,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,1.6,nature
+shrub_04,https://polyhaven.com/a/shrub_04,Rico Cilliers,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,1.9,nature
+snow_02,https://polyhaven.com/a/snow_02,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,8.5,nature
+snow_field_aerial,https://polyhaven.com/a/snow_field_aerial,Rob Tuytel,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,8.4,nature
+sparse_grass,https://polyhaven.com/a/sparse_grass,Amal Kumar,CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,17.6,nature
+stone_01,https://polyhaven.com/a/stone_01,"Dario Barresi, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,3.7,nature
+weed_plant_02,https://polyhaven.com/a/weed_plant_02,"Rob Tuytel, Rico Cilliers",CC0-1.0,not required (CC0),"downloaded, not used yet","2048 source, 1024 used",,,2.0,nature
+withered_grass,https://polyhaven.com/a/withered_grass,Charlotte Baglioni,CC0-1.0,not required (CC0),"recoloured, resized to 1024, own mip chain","2048 source, 1024 used",,,21.0,nature
+plant liveoak,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,35363/11326/1980,3 + impostor,5.26,nature
+plant seagrape,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,6416/3564/963,3 + impostor,0.92,nature
+plant locust,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,14984/4531/1158,3 + impostor,2.28,nature
+plant plane,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,15691/4752/1250,3 + impostor,2.54,nature
+plant zelkova,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,26334/7978/2116,3 + impostor,4.1,nature
+plant ginkgo,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,10529/3269/733,3 + impostor,1.41,nature
+plant birch,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,14863/4505/977,3 + impostor,2.07,nature
+plant birch_dwarf,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,6341/3927/1084,3 + impostor,1.02,nature
+plant lemon,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,12139/3431/450,3 + impostor,1.31,nature
+plant olive,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,8359/2560/632,3 + impostor,1.16,nature
+plant cypress,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,14272/6344/1820,3 + impostor,2.3,nature
+plant stone_pine,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,18367/5885/865,3 + impostor,2.45,nature
+plant cedar_lebanon,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,36674/10932/2597,3 + impostor,5.39,nature
+plant spruce,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,24706/8336/2522,3 + impostor,3.92,nature
+plant larch,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,11660/4222/1240,3 + impostor,1.75,nature
+plant maquis,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,8209/5047/1399,3 + impostor,1.32,nature
+plant heath,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,4799/2943/972,3 + impostor,0.85,nature
+plant bougainvillea,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,9544/5280/1449,3 + impostor,1.45,nature
+plant palm_coconut,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,37878/11427/1969,3 + impostor,5.71,nature
+plant palm_royal,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,18492/5406/1065,3 + impostor,2.74,nature
+plant palm_date,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,68304/22638/2932,3 + impostor,7.26,nature
+plant palm_sabal,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,28282/7885/2790,3 + impostor,3.34,nature
+plant hedge,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,850/350/130,3 + impostor,0.28,nature
+plant opuntia,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,27048/13424/3930,3 + impostor,3.37,nature
+plant g_lawn,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,39/6/4,3,0.01,nature
+plant g_rough,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,80/24/4,3,0.02,nature
+plant g_dune,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,422/215/8,3,0.1,nature
+plant g_dry,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,415/235/5,3,0.1,nature
+plant g_tussock,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,220/66/11,3,0.05,nature
+plant g_leaf,Runtime/nature/plants.py,Project 992 (generated),project,,generated; leaves and bark from the CC0 scans above,,96/24/6,3,0.02,nature

@@ -60,7 +60,7 @@ static func impostor_mesh(sp: String, v: int) -> Mesh:
 	if not _mesh.has(key):
 		var d: Dictionary = info()[sp]["imp"][v]; var q := QuadMesh.new(); q.size = Vector2(1, 1); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/impostor.gdshader")
 		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"])); m.set_shader_parameter("mid", d["y"])
-		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], ranges(sp)[3])); q.material = m; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
+		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); q.material = m; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
 
 ## The ground layers as one texture array ("a": colour + height, "n": normal, roughness, occlusion)
