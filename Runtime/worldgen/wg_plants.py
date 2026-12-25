@@ -119,7 +119,7 @@ class Plants:
         """Causeway: a dense green mass of sea grape behind the barrier, single palms above it (Runtime/recon/FACTS_miami.md)."""
         G = self.G
         side = shapely.unary_union([l.poly.buffer(16) for l in G.links if l.kind in ("trunk", "motorway", "trunk_link", "motorway_link") and not l.urban and not l.bridge])
-        side = side.intersection(G.land).difference(G.car.buffer(1.9)).difference(G.median).difference(G.paved).difference(G.urban)
+        side = side.intersection(G.land).difference(G.car.buffer(1.9)).difference(G.shoulder.buffer(1.3)).difference(G.median).difference(G.paved).difference(G.urban)
         paths = shapely.unary_union([ln.buffer(w / 2 + 1.2) for ln, w in G.paths if ln.distance(side) < 1])
         side = side.difference(paths)
         for l in G.links:                                                  # palm row in the median, every 15 to 20 m (aerial photographs, rt/streets)
