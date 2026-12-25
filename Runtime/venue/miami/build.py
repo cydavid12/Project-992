@@ -65,7 +65,7 @@ def exo_tower(lv):
     # the glass body: corners cut off, a little deeper or shallower in groups of floors, so that the panes fold; balconies fill the corners
     def body(c, off=1.95):
         a, b = HX - off, HZ - off; return np.array([(a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c), (-a + c, -b), (a - c, -b), (a, -b + c)])
-    glass = m("glass", (.02, .03, .036), .05, .2, 1); slab = rounded(0, 0, HX - 1.3, HZ - 1.3, 3.2, 3 if lv == 0 else 2); s.light(0, 0); lob = body(5.0, 3.2); s.wall(lob, -1.5, y0 - .4, m("glass", (.025, .03, .034), .05, .1, 5), smooth=1); cut = [5.2, 6.6, 8.0, 6.6]; groups = 7; n = floors // groups + 1
+    glass = m("glass", (.02, .03, .036), .05, .2, 1); slab = rounded(0, 0, HX - 1.3, HZ - 1.3, 3.2, 3 if lv == 0 else 2); s.light(0, 0); lob = body(5.0, 3.2); s.cap(Polygon(body(5.2)), y0, SOFFIT, False); s.wall(lob, -1.5, y0, m("glass", (.025, .03, .034), .05, .1, 5), smooth=1); cut = [5.2, 6.6, 8.0, 6.6]; groups = 7; n = floors // groups + 1
     for g in range(n):
         a, b = g * groups, min((g + 1) * groups, floors); s.wall(body(cut[g % 4]), y0 + a * fh, y0 + b * fh, glass, ring1=body(cut[(g + 1) % 4]), smooth=1)
     if lv < 2:
@@ -238,7 +238,7 @@ def hall(lv, which):
                 for j in range(k):
                     P, Q = A + r * W * j / k, A + r * W * (j + 1) / k; M = (P + Q) / 2 + N * .9; out = N * 1.1 * (y1 - y0) / 9
                     for S0, S1 in ((P, M), (M, Q)):
-                        q = [(S0[0], y0, S0[1]), (S1[0], y0, S1[1]), (S1[0] + out[0], y1, S1[1] + out[1]), (S0[0] + out[0], y1, S0[1] + out[1])]; n3 = np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0])); n3 *= 1 if n3 @ [N[0], 0, N[1]] > 0 else -1; s.quad(*q, n3, GLASS)
+                        q = [(S0[0], y0, S0[1]), (S1[0], y0, S1[1]), (S1[0] + out[0], y1, S1[1] + out[1]), (S0[0] + out[0], y1, S0[1] + out[1])]; n3 = np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0])); n3 *= 1 if n3 @ [N[0], 0, N[1]] > 0 else -1; s.quad(*q, n3, GLASS); s.quad(*q, -n3, DARK)
                         if fine:
                             for h in np.arange(0, 1.001, 1 / max(1, round((y1 - y0) / 3.2))): s.rod(np.add(np.multiply(q[0], 1 - h), np.multiply(q[3], h)), np.add(np.multiply(q[1], 1 - h), np.multiply(q[2], h)), .07, STEEL, 4)
                 for e, sg in ((A, -1), (B, 1)):
