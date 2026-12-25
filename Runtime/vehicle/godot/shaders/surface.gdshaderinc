@@ -9,6 +9,7 @@ uniform float car_speed = 0.0;
 uniform vec3 dust_color = vec3(0.115, 0.098, 0.078);
 uniform mat3 body_up = mat3(1.0);      // mesh to world, for "which way is up"
 varying vec3 v_pos;
+varying flat int v_id;        // whole number per triangle: interpolated, it can leave the table on sliver triangles
 varying vec3 v_nrm;
 
 float h13(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
