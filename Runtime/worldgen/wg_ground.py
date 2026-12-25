@@ -1,0 +1,672 @@
+"""Step 3: terrain, water edge, road surfaces, kerbs, pavements, markings, bridges, barriers of one tile.
+
+Heights are one triangulated surface (8 m lattice, shared by every class of ground): a polygon cut by the same triangles lies exactly on it, so road, kerb, pavement
+and paint can never cross or leave cracks. Frame x east, y north, z up.
+"""
+import math
+
+import numpy as np
+import shapely
+from scipy import ndimage
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import polygonize, unary_union
+from shapely.strtree import STRtree
+
+import wg_common as C
+import wg_net as N
+
+G = 8.0                                   # lattice, metres; 256 / 8 = 32 cells per tile
+KERB = 0.15
+MARK = 0.010                              # paint above the asphalt
+EMPTY = Polygon()
+
+
+def polys(g):
+    return [p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > 1e-4] if not g.is_empty else []
+
+
+def ear(p):
+    import mapbox_earcut as me
+    rings = [np.asarray(p.exterior.coords)[:-1, :2]] + [np.asarray(h.coords)[:-1, :2] for h in p.interiors]
+    v = np.concatenate(rings)
+    f = me.triangulate_float64(v, np.cumsum([len(r) for r in rings]).astype(np.uint32)).reshape(-1, 3).astype(np.int64)
+    a = (v[f[:, 1], 0] - v[f[:, 0], 0]) * (v[f[:, 2], 1] - v[f[:, 0], 1]) - (v[f[:, 2], 0] - v[f[:, 0], 0]) * (v[f[:, 1], 1] - v[f[:, 0], 1])
+    f[a < 0] = f[a < 0][:, ::-1]
+    return v, f[np.abs(a) > 1e-7]
+
+
+class Height:
+    """Piecewise linear surface on right triangles of size G. Every cell is split from its south-west to its north-east corner."""
+
+    def __init__(self, x0, y0, z):
+        self.x0, self.y0, self.z = x0, y0, z
+
+    def __call__(self, xy):
+        xy = np.asarray(xy, float)
+        c = np.clip((xy[..., 0] - self.x0) / G, 0, self.z.shape[1] - 1.0001)
+        r = np.clip((xy[..., 1] - self.y0) / G, 0, self.z.shape[0] - 1.0001)
+        i, j = r.astype(int), c.astype(int)
+        v, u = r - i, c - j
+        z = self.z
+        a, b, d, e = z[i, j], z[i, j + 1], z[i + 1, j], z[i + 1, j + 1]
+        return np.where(u >= v, a + (b - a) * u + (e - b) * v, a + (d - a) * v + (e - d) * u)
+
+
+def lattice(b, g=G):
+    """The lattice triangles that cover a box."""
+    x0, y0, x1, y1 = math.floor(b[0] / g) * g, math.floor(b[1] / g) * g, math.ceil(b[2] / g) * g, math.ceil(b[3] / g) * g
+    X, Y = np.meshgrid(np.arange(x0, x1 - .5 * g, g), np.arange(y0, y1 - .5 * g, g))
+    X, Y = X.ravel(), Y.ravel()
+    t = []
+    for q in (((0, 0), (1, 0), (1, 1)), ((0, 0), (1, 1), (0, 1))):
+        t.append(np.stack([np.stack([X + a * g, Y + b2 * g], -1) for a, b2 in q + (q[0],)], 1))
+    return shapely.polygons(np.concatenate(t))
+
+
+class Ground:
+    def __init__(self, slug):
+        self.D, self.P, self.links, self.juncs, self.blds, self.btree = N.build(slug)
+        D, P = self.D, self.P
+        self.seed = D["seed"]
+        self.box = D["detail_box"]
+        X = box(*self.box).buffer(300)
+        # land: coastline ways cut the area into faces, the terrain decides which side is land
+        cl = [LineString(l["xy"]) for l in P.lines if l["tags"].get("natural") == "coastline"]
+        t0 = P.terrain[0]
+        faces = [f for f in polygonize(unary_union([*[c.intersection(X) for c in cl], X.exterior]))]
+        land = []
+        for f in faces:
+            q = f.buffer(-6)
+            q = q if not q.is_empty else f
+            b = q.bounds
+            g = np.stack(np.meshgrid(np.linspace(b[0], b[2], 60), np.linspace(b[1], b[3], 60)), -1).reshape(-1, 2)
+            g = g[shapely.contains_xy(q, g[:, 0], g[:, 1])]
+            if len(g) and np.median(P.height(g)) > .3:
+                land.append(f)
+        beach = unary_union([Polygon(a["rings"][0]).buffer(0) for a in P.areas if a["tags"].get("natural") == "beach"])
+        self.beach = beach.buffer(1)
+        self.surf = beach.buffer(70).intersection(Polygon(D["ocean_side"])) if "ocean_side" in D else EMPTY       # sand continues under the sea
+        self.land = unary_union(land).buffer(0)
+        inland = [Polygon(w["rings"][0]).buffer(0) for w in P.water if Polygon(w["rings"][0]).area > 40]
+        self.ponds = unary_union(inland) if inland else EMPTY
+        self.shore = unary_union([self.land, self.surf]).buffer(0)
+        # surfaces
+        self.main, car = N.carriageways(self.links, self.juncs)
+        raw = unary_union([l.poly for l in self.links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in self.juncs] + [l.poly for l in self.links if l.kind == "service"])
+        J = unary_union([j["area"].buffer(1.0) for j in self.juncs])
+        self.median = unary_union([p for p in (q.buffer(-.45, quad_segs=3).buffer(.45, quad_segs=3) for q in polys(car.difference(raw).difference(J))) for p in polys(p) if p.area > 22 and p.length > 26]).buffer(0)
+        self.bridges = [l for l in self.links if l.bridge]
+        self.bridge_poly = unary_union([l.poly for l in self.bridges])
+        self.car = car.difference(self.median).intersection(self.shore.buffer(1.5)).buffer(0)
+        self.median = self.median.intersection(self.shore)
+        self.urban = Polygon(D["urban"]) if "urban" in D else X
+        self._heights()
+        self._layers()
+        for l in self.links:
+            l.z = self.link_z(l)
+
+    # ------------------------------------------------------------ heights
+    def _heights(self):
+        P, D = self.P, self.D
+        x0, y0, x1, y1 = [math.floor(v / 256) * 256 - 256 if i < 2 else math.ceil(v / 256) * 256 + 256 for i, v in enumerate(self.box)]
+        st = 2.0
+        X, Y = np.meshgrid(np.arange(x0, x1 + st, st), np.arange(y0, y1 + st, st))
+        z = P.height(np.stack([X, Y], -1))
+        from rasterio.features import rasterize
+        from rasterio.transform import from_origin
+        tr = from_origin(x0 - st / 2, y1 + st + st / 2 - st / 2, st, st)
+        ras = lambda g: np.zeros(X.shape, np.uint8) if g.is_empty else rasterize([(g, 1)], X.shape, transform=from_origin(x0 - st / 2, Y[-1, 0] + st / 2, st, st), fill=0)[::-1]
+        land = ras(self.land).astype(bool)
+        ok = land & (z > .25)
+        def norm(s):
+            w = ndimage.gaussian_filter(ok.astype(float), s)
+            return ndimage.gaussian_filter(np.where(ok, z, 0), s) / np.maximum(w, 1e-6), w
+        a, wa = norm(2.5)
+        b, wb = norm(6.0)
+        far, _ = norm(25)
+        a = np.where(wa > .02, a, np.where(wb > .02, b, far))
+        b = np.where(wb > .02, b, far)
+        road = ndimage.gaussian_filter(ras(self.car.buffer(3)).astype(float), 2.0)
+        h = a * (1 - road) + b * road
+        bay = land & ~ras(self.beach.buffer(4)).astype(bool)
+        h = np.where(bay, np.maximum(h, D.get("min_land", .9)), h)
+        # outside: hold the shore height for the wall (bay) or slope into the sea (beach)
+        d, ix = ndimage.distance_transform_edt(~land, sampling=st, return_indices=True)
+        edge = h[ix[0], ix[1]]
+        sea = ras(self.surf.buffer(20)).astype(bool)
+        h = np.where(land, h, np.where(sea, np.minimum(edge, .35) - .045 * d, edge))
+        k = int(G / st)
+        self.H = Height(x0, y0, ndimage.gaussian_filter(h, .8)[::k, ::k].astype(np.float64))
+
+    def link_z(self, l):
+        z = self.H(l.p)
+        if not l.bridge:
+            return z
+        for f in self.D.get("bridges", []):
+            if set(f["ways"]) & set(l.ways):
+                if "axis" in f:                                  # hump along a line; both carriageways share it
+                    a, b = np.array(f["axis"][0], float), np.array(f["axis"][1], float)
+                    t = np.clip((l.p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+                    base = f["ends"][0] * (1 - t) + f["ends"][1] * t
+                    return base + f["rise"] * np.sin(np.pi * t) ** 2
+                t = l.s / l.length
+                k, v = np.array(f["profile"], float).T
+                e = t if k[-1] <= 1 else l.s
+                q = np.interp(e, k, v)
+                w = 7
+                return np.convolve(np.pad(q, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid") if len(q) > 20 else q
+        t = l.s / l.length
+        return z[0] * (1 - t) + z[-1] * t + min(3.2, l.length * .018) * np.sin(np.pi * t) ** 2
+
+    # ------------------------------------------------------------ land use
+    def _layers(self):
+        P = self.P
+        tag = lambda *kv: [Polygon(a["rings"][0], [h for h in a["rings"][1:] if len(h) > 3]).buffer(0) for a in P.areas if len(a["rings"][0]) > 3 and any(a["tags"].get(k) == v for k, v in kv)]
+        U = lambda l: unary_union(l) if l else EMPTY
+        self.lay = {"pool": U([p for p in tag(("leisure", "swimming_pool")) if p.area < 3000]), "sand": U([self.beach, self.surf, *tag(("natural", "sand"), ("golf", "bunker"))]),
+                    "dune": U(tag(("natural", "heath"), ("natural", "dune"), ("landuse", "dune"))), "pitch": U(tag(("leisure", "pitch"))), "playground": U(tag(("leisure", "playground"))),
+                    "parking": U(tag(("amenity", "parking"))), "grass": U(tag(("landuse", "grass"), ("leisure", "park"), ("leisure", "garden"), ("natural", "scrub"), ("natural", "wood"), ("leisure", "golf_course"), ("landuse", "recreation_ground"))),
+                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square")))}
+        self.paths = [(LineString(r["xy"]), r["width"] or (2.4 if r["kind"] in ("cycleway", "pedestrian") else 1.9)) for r in P.roads if r["kind"] in ("footway", "cycleway", "pedestrian", "path") and not r["tunnel"] and not r["bridge"] and len(r["xy"]) > 1]
+        self.ptree = STRtree([p[0] for p in self.paths])
+        self.paved = U([Polygon(q) for q in self.D.get("paved_zones", [])])
+        shop = [LineString(l.p).buffer(34) for l in self.links if l.kind != "service" and l.name in self.D.get("commercial_streets", [])]
+        self.commercial = U(shop)
+        self.mtree = STRtree([LineString(l.p) for l in self.links])
+        # kerb ramps: where a crossing meets the kerb
+        self.ramps = []
+        self.cross = []
+        for j in self.juncs:
+            for a in j["arms"]:
+                if a["crossing"]:
+                    l = self.link(a["link"])
+                    s = a["s_edge"] + (-2.6 if a["end"] else 2.6)
+                    if 0 < s < l.length:
+                        self.cross.append((l, s, 3.0))
+        zeb = [q["xy"] for q in P.points if q["tags"].get("highway") == "crossing" and q["tags"].get("crossing") not in ("unmarked", "no") and q["tags"].get("crossing:markings") != "no"]
+        for q in zeb:
+            i = int(self.mtree.nearest(Point(q)))
+            l = self.links[i]
+            ln = LineString(l.p)
+            if l.kind != "service" and ln.distance(Point(q)) < 2 and l.urban:
+                s = ln.project(Point(q))
+                if all(l2 is not l or abs(s2 - s) > 12 for l2, s2, _ in self.cross) and all(j["area"].distance(Point(q)) > 9 for j in self.juncs):
+                    self.cross.append((l, s, 3.0))
+        for l, s, w in self.cross:
+            for u in (float(np.interp(s, l.s, l.ul)), float(np.interp(s, l.s, l.ur))):
+                self.ramps.append(l.at(s, u))
+        self.ramps = np.array(self.ramps).reshape(-1, 2)
+        self.rdisc = unary_union([Point(p).buffer(r, quad_segs=3) for p in self.ramps for r in (1.3,)]) if len(self.ramps) else EMPTY
+
+    def link(self, i):
+        if not hasattr(self, "_by"):
+            self._by = {l.id: l for l in self.links}
+        return self._by[i]
+
+    def kerb_h(self, xy):
+        """Height of a kerb top above the road: 15 cm, 2 cm at the ramps, none outside the town."""
+        xy = np.asarray(xy, float)
+        h = np.full(xy.shape[:-1], KERB)
+        if len(self.ramps):
+            if not hasattr(self, "_rk"):
+                from scipy.spatial import cKDTree
+                self._rk = cKDTree(self.ramps)
+            d, _ = self._rk.query(xy)
+            h = .02 + (KERB - .02) * np.clip((d - 1.25) / 1.1, 0, 1)
+        out = ~shapely.contains_xy(self.kerbed(), xy[..., 0], xy[..., 1])
+        return np.where(out, .0, h)
+
+    def kerbed(self):
+        if not hasattr(self, "_kz"):
+            z = [self.urban, *[Polygon(q) for q in self.D.get("kerb_zones", [])]]
+            self._kz = unary_union(z)
+            shapely.prepare(self._kz)
+        return self._kz
+
+    # ------------------------------------------------------------ one tile
+    def classes(self, B, pad=20):
+        """Ground classes inside box B: disjoint polygons that together cover the land."""
+        M = B.buffer(pad, join_style=2)
+        cut = lambda g: g.intersection(M)
+        shore, car, med = cut(self.shore), cut(self.car), cut(self.median)
+        out = {}
+        rest = shore.difference(car)
+        take = lambda g: (rest.intersection(g), rest.difference(g))
+        out["median"], rest = take(med)
+        near = [self.blds[i] for i in self.btree.query(M)]
+        bl = unary_union(near) if near else EMPTY
+        ring = cut(self.main).buffer(4.3, join_style=1, quad_segs=4).intersection(self.urban) if not cut(self.main).is_empty else EMPTY
+        com = cut(self.commercial)
+        beach_side = cut(unary_union([self.lay["grass"], self.lay["sand"], self.lay["dune"]]))
+        strip = ring.difference(beach_side.buffer(-1.2))
+        foot = [self.paths[i][0].intersection(M).buffer(self.paths[i][1] / 2, cap_style=2) for i in self.ptree.query(M)]
+        foot = unary_union(foot) if foot else EMPTY
+        pool = cut(self.lay["pool"]).difference(bl)
+        out["pool"], rest = take(pool)
+        inner = rest.difference(bl.buffer(-.25))
+        rest = inner
+        out["pave"], rest = take(unary_union([strip, foot]))
+        gap = out["pave"].buffer(1.0, join_style=2).buffer(-1.0, join_style=2).difference(out["pave"])     # close slots between pavement and house
+        g2, rest = take(gap)
+        out["pave"] = unary_union([out["pave"], g2])
+        out["pooldeck"], rest = take(pool.buffer(2.6, join_style=2))
+        out["parking"], rest = take(cut(self.lay["parking"]))
+        out["pitch"], rest = take(cut(self.lay["pitch"]))
+        out["dune"], rest = take(cut(self.lay["dune"]))
+        out["pond"], rest = take(cut(self.ponds))
+        out["sand"], rest = take(cut(self.lay["sand"]))
+        out["grass"], rest = take(cut(self.lay["grass"]))
+        out["plaza"], rest = take(unary_union([cut(self.lay["plaza"]), com, bl.buffer(1.4, join_style=2).intersection(self.urban)]))
+        out["concrete"], rest = take(cut(self.paved))
+        out["lawn"] = rest
+        out["road"] = car
+        r = {}
+        for k, g in out.items():
+            g = shapely.set_precision(g, 1e-4) if not g.is_empty else g
+            g = g.intersection(B)
+            if not g.is_empty:
+                r[k] = g
+        return r
+
+    def drape(self, g, tri=None):
+        """Triangles of a polygon on the lattice: (xy, faces)."""
+        V, F, n = [], [], 0
+        for p in polys(g):
+            t = lattice(p.bounds)
+            shapely.prepare(p)
+            t = t[shapely.intersects(p, t)]
+            inside = shapely.contains_properly(p, t)
+            for c in t[inside]:
+                V.append(np.asarray(c.exterior.coords)[:3])
+                F.append(np.array([[n, n + 1, n + 2]]))
+                n += 3
+            for q in shapely.intersection(p, t[~inside]):
+                for w in polys(q):
+                    v, f = ear(w)
+                    if len(f):
+                        V.append(v)
+                        F.append(f + n)
+                        n += len(v)
+        if not n:
+            return np.zeros((0, 2)), np.zeros((0, 3), int)
+        return np.concatenate(V), np.concatenate(F)
+
+    MAT = {"road": "asphalt", "median": "grass", "pave": "pavement", "pooldeck": "plaza", "parking": "asphalt_lot", "pitch": "pitch", "sand": "sand", "dune": "dune", "grass": "grass", "plaza": "plaza", "concrete": "concrete_lot", "lawn": "grass", "pond": "pool", "pool": "pool"}
+    RAISED = ("median", "pave", "pooldeck", "grass", "plaza", "lawn", "pitch", "dune", "sand")
+
+    def offset(self, k, xy):
+        if k in ("road", "parking", "concrete"):
+            return np.zeros(len(xy))
+        if k in ("pool", "pond"):
+            return np.full(len(xy), .02)
+        if k in ("sand", "dune"):
+            return np.zeros(len(xy))
+        return self.kerb_h(xy)
+
+    def tile_mesh(self, i, j, T=256.0, lod=0):
+        """Ground of tile (i, j) in Godot tile numbers: x from i*T, z = -north from j*T."""
+        B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
+        m = C.Mesh()
+        cl = self.classes(B)
+        if lod:
+            cl = {k: g.simplify(.25) if k != "road" else g for k, g in cl.items()}
+        for k, g in cl.items():
+            if k in self.RAISED and k not in ("sand", "dune") and not lod and not self.rdisc.is_empty:
+                parts = [g.difference(self.rdisc), g.intersection(self.rdisc)]
+            else:
+                parts = [g]
+            for q in parts:
+                xy, f = self.drape(q)
+                if not len(f):
+                    continue
+                z = self.H(xy) + self.offset(k, xy)
+                a = self.grain(xy)
+                uv = np.stack([xy[:, 0] * np.cos(a) + xy[:, 1] * np.sin(a), -xy[:, 0] * np.sin(a) + xy[:, 1] * np.cos(a)], 1)
+                m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
+        if "road" in cl:
+            self.kerbs(m, cl, B, lod)
+            self.markings(m, B, lod)
+        self.water_edge(m, B, lod)
+        self.decks(m, B, lod)
+        if not lod:
+            self.pool_walls(m, cl, B)
+        self.cl = cl
+        return m
+
+    def grain(self, xy):
+        """Direction of the paving pattern: that of the street grid of the town, so slabs line up with the kerbs."""
+        return np.full(len(xy), math.radians(self.D.get("street_angle", 0.0)))
+
+    def normal(self, xy):
+        e = 4.0
+        gx = (self.H(xy + [e, 0]) - self.H(xy - [e, 0])) / (2 * e)
+        gy = (self.H(xy + [0, e]) - self.H(xy - [0, e])) / (2 * e)
+        n = np.stack([-gx, -gy, np.ones(len(xy))], 1)
+        return n / np.linalg.norm(n, axis=1, keepdims=True)
+
+    def edges(self, g, B, step=8.0):
+        """Boundary pieces of polygon g strictly inside box B, cut at the lattice, with the outside on the right: (a, b) arrays."""
+        A, Z = [], []
+        x0, y0, x1, y1 = B.bounds
+        for p in polys(shapely.geometry.polygon.orient(p) for p in polys(g)) if False else [shapely.geometry.polygon.orient(p) for p in polys(g)]:
+            for r in (p.exterior, *p.interiors):
+                q = np.asarray(r.coords)[:, :2]
+                a, b = q[:-1], q[1:]
+                on = lambda c, v: (np.abs(a[:, c] - v) < 2e-3) & (np.abs(b[:, c] - v) < 2e-3)
+                keep = ~(on(0, x0) | on(0, x1) | on(1, y0) | on(1, y1)) & (np.hypot(*(b - a).T) > 1e-3)
+                for u, v in zip(a[keep], b[keep]):
+                    t = [0.0, 1.0]
+                    for c in (u / G, v / G), :
+                        pass
+                    for fu, fv in ((u[0] / G, v[0] / G), (u[1] / G, v[1] / G), ((u[0] - u[1]) / G, (v[0] - v[1]) / G)):
+                        if abs(fv - fu) > 1e-9:
+                            lo, hi = sorted((fu, fv))
+                            for n in range(math.ceil(lo), math.floor(hi) + 1):
+                                t.append((n - fu) / (fv - fu))
+                    t = np.unique(np.clip(np.round(t, 9), 0, 1))
+                    w = u + (v - u) * t[:, None]
+                    A.append(w[:-1])
+                    Z.append(w[1:])
+        return (np.concatenate(A), np.concatenate(Z)) if A else (np.zeros((0, 2)), np.zeros((0, 2)))
+
+    def kerbs(self, m, cl, B, lod):
+        a, b = self.edges(cl["road"], B)
+        if not len(a):
+            return
+        d = (b - a) / np.hypot(*(b - a).T)[:, None]
+        out = np.stack([d[:, 1], -d[:, 0]], 1)                   # polygon is counter-clockwise: outside is on the right
+        mid = (a + b) / 2
+        keep = shapely.contains_xy(self.kerbed(), mid[:, 0], mid[:, 1]) & shapely.contains_xy(self.shore, *(mid + out * .3).T)
+        a, b, d, out = a[keep], b[keep], d[keep], out[keep]
+        if not len(a):
+            return
+        za, zb, ha, hb = self.H(a), self.H(b), self.kerb_h(a), self.kerb_h(b)
+        s = np.r_[0, np.cumsum(np.hypot(*(b - a).T))]
+        P = lambda q, z: np.c_[q, z]
+        L = s[1:] - s[:-1]
+        uv = lambda v0, v1: np.stack([np.c_[s[:-1], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v0)], np.c_[s[1:], np.full(len(L), v1)], np.c_[s[:-1], np.full(len(L), v1)]], 1)
+        nr = np.c_[-out, np.zeros(len(out))]
+        # face towards the road, seen from the road: from b to a
+        m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15))
+        if not lod:                                              # 15 cm kerb stone on top, 4 mm proud of the pavement, corners mitred by their overlap
+            e = .004
+            w = out * .15
+            m.quads("kerb", np.stack([P(b, zb + hb + e), P(a, za + ha + e), P(a + w, za + ha + e), P(b + w, zb + hb + e)], 1)[:, ::-1][:, [3, 0, 1, 2]] if False else
+                    np.stack([P(a, za + ha + e), P(b, zb + hb + e), P(b + w, zb + hb + e), P(a + w, za + ha + e)], 1)[:, ::-1], n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(.15, .3))
+            # concrete gutter pan, 45 cm, on the road side
+            w = -out * .45
+            m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45))
+
+    # ------------------------------------------------------------ paint
+    def paint(self, m, B, g, col, wear=0.0, link=None):
+        """Any polygon as road paint; on bridges it lies on the deck."""
+        g = g.intersection(B)
+        if g.is_empty:
+            return
+        if link is not None and link.bridge:
+            return self.deck_paint(m, g, col, link)
+        xy, f = self.drape(g)
+        if len(f):
+            m.add("paint", np.c_[xy, self.H(xy) + MARK], f, n=np.tile([0, 0, 1.], (len(xy), 1)), uv=xy, col=(*col, 1 - wear))
+
+    def deck_paint(self, m, g, col, l):
+        ln = LineString(l.p)
+        for p in polys(g):
+            for c in range(int(ln.project(Point(p.centroid)) // 1) * 0 + 1):
+                v, f = ear(p)
+                if len(f):
+                    s = np.array([ln.project(Point(q)) for q in v])
+                    m.add("paint", np.c_[v, np.interp(s, l.s, l.z) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=(*col, 1))
+
+    def line(self, l, u, s0, s1, w=.12, dash=None):
+        """Polygons of a line at offset u (number or array over l.s). dash = (on, period)."""
+        u = np.broadcast_to(np.asarray(u, float), l.s.shape)
+        if s1 - s0 < .4:
+            return []
+        if dash is None:
+            seg = [(s0, s1)]
+        else:
+            n = np.arange(math.ceil(s0 / dash[1]) * dash[1], s1, dash[1])
+            seg = [(x, min(x + dash[0], s1)) for x in n if s1 - x > .6]
+        if l.bridge:                                             # follow the hump
+            seg = [(p, min(p + 4, b)) for a, b in seg for p in np.arange(a, b, 4.0)]
+        return [l.strip(u - w / 2, u + w / 2, a, b) for a, b in seg]
+
+    def plan_marks(self):
+        """All paint of the district once: list of (polygon, colour, wear, link)."""
+        W, Y = (.78, .78, .74), (.80, .52, .06)
+        R = []
+        arm = {}
+        for j in self.juncs:
+            for a in j["arms"]:
+                arm[(a["link"], a["end"])] = (a, j)
+        for l in self.links:
+            if l.kind == "service":
+                continue
+            dash = (3.05, 12.2) if l.kind in ("trunk", "motorway") else (3.0, 9.0)
+            lo, hi = 0.0, l.length
+            solid = [0.0, l.length]
+            for e in (0, 1):
+                k = arm.get((l.id, e))
+                if not k:
+                    continue
+                a, _ = k
+                back = 5.4 if a["crossing"] else 1.2
+                sg = -1 if e else 1
+                q = a["s_edge"] + sg * back
+                if e:
+                    hi = min(hi, q)
+                    solid[1] = q - 22
+                else:
+                    lo = max(lo, q)
+                    solid[0] = q + 22
+                if a["incoming"] and a["control"] != "none":
+                    pf = l.prof[-1 if e else 0]
+                    d = 1 if e else -1
+                    us = [(-u if pf[3] else u, w) for u, w, dr in pf[2]["lanes"] if (-dr if pf[3] else dr) == d]
+                    if us and 0 < q < l.length:
+                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * .55), max(q, q - sg * .55)), W, .1, l))
+            for a, b, p, rev in l.prof:
+                x0, x1 = max(lo, a), min(hi, b)
+                if x1 - x0 < 1:
+                    continue
+                if len(l.prof) > 1:                              # keep clear of the widening
+                    x0, x1 = x0 + (10 if a > 0 else 0), x1 - (10 if b < l.length - .1 else 0)
+                    if x1 - x0 < 6:
+                        continue
+                ln = sorted([(-u if rev else u, w, -d if rev else d) for u, w, d in p["lanes"]])
+                for (u, w, d), (u2, w2, d2) in zip(ln, ln[1:]):
+                    e = u + w / 2
+                    if d == d2 and d != 0:
+                        s0, s1 = x0, x1
+                        for k, g in enumerate(solid):
+                            on = arm.get((l.id, k))
+                            if on and on[0]["incoming"] and on[0]["control"] == "signal" and l.length > 60:
+                                if k == 1 and s1 > g and (d == 1):
+                                    R += [(q, W, .15, l) for q in self.line(l, e, max(g, s0), s1)]
+                                    s1 = max(g, s0)
+                                if k == 0 and s0 < g and (d == -1):
+                                    R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1))]
+                                    s0 = min(g, s1)
+                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, dash=dash)]
+                    elif d == -d2:
+                        for o in (-.13, .13):
+                            R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                    else:
+                        o = .13 if d2 == 0 else -.13
+                        R += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
+                if l.kind in ("trunk", "motorway", "trunk_link", "motorway_link") or (l.name == "5th Street"):
+                    eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
+                    R += [(q, Y if l.oneway else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
+                    R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
+                for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
+                    if on:
+                        e = ln[0][0] - ln[0][1] / 2 if side < 0 else ln[-1][0] + ln[-1][1] / 2
+                        p0, p1 = x0 + 7, x1 - 7
+                        n = int((p1 - p0) / 6.7)
+                        for q in p0 + 6.7 * np.arange(n + 1) if n > 0 else []:
+                            R.append((l.strip(min(e, e + side * 2.1), max(e, e + side * 2.1), q - .05, q + .05), W, .25, l))
+                            R.append((l.strip(e - .05, e + .05, q - .45, q + .45), W, .25, l))
+                            if q < p1 - 6.7 and abs(q - x0) > 8:
+                                pos = l.at(q + 3.35, e + side * 1.12)
+                                self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
+        for l, s, w in self.cross:                               # ladder crossings
+            u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
+            n = max(2, int(round((u1 - u0) / 1.2)))
+            st = (u1 - u0) / n
+            for k in range(n):
+                c = u0 + (k + .5) * st
+                R.append((l.strip(c - .3, c + .3, max(0, s - w / 2), min(l.length, s + w / 2)), W, .2, l))
+        self._arrows(R, arm, W)
+        return [(g, c, w, l) for g, c, w, l in R if not g.is_empty]
+
+    ARROW = {"through": [[(-.08, 0), (.08, 0), (.08, 1.9), (.32, 1.75), (0, 3.0), (-.32, 1.75), (-.08, 1.9)]],
+             "right": [[(-.08, 0), (.08, 0), (.08, 1.45), (.42, 1.75), (.36, 1.42), (.95, 1.95), (.42, 2.5), (.44, 2.12), (-.08, 1.75)]]}
+
+    def _arrows(self, R, arm, W):
+        for (lid, e), (a, j) in arm.items():
+            l = self.link(lid)
+            if not a["incoming"] or l.length < 40 or l.kind == "service":
+                continue
+            pf = l.prof[-1 if e else 0]
+            d = 1 if e else -1
+            us = sorted([(-u if pf[3] else u) * d for u, w, dr in pf[2]["lanes"] if (-dr if pf[3] else dr) == d])
+            tl = (l.turn or "").split("|")
+            if len(tl) != len(us) or not any(tl):
+                continue
+            for u, t in zip(us, tl):
+                shape = []
+                for k in t.split(";"):
+                    if k in ("left", "slight_left"):
+                        shape += [[(-x, y) for x, y in q] for q in self.ARROW["right"]]
+                    elif k in ("right", "slight_right"):
+                        shape += self.ARROW["right"]
+                    elif k == "through":
+                        shape += self.ARROW["through"]
+                for back in (11, 34):
+                    s = a["s_edge"] - d * back
+                    if not 3 < s < l.length - 3:
+                        continue
+                    o, h = l.at(s, u * d), l.heading(s) * d
+                    r = np.array([h[1], -h[0]])
+                    for q in shape:
+                        R.append((Polygon([o + r * x * 1.35 + h * y for x, y in q]).buffer(0), W, .2, l))
+
+    def markings(self, m, B, lod):
+        if not hasattr(self, "_marks"):
+            self.bays = []
+            self._marks = self.plan_marks()
+            self._mt = STRtree([x[0] for x in self._marks])
+        by = {}
+        for i in sorted(self._mt.query(B)):
+            g, c, w, l = self._marks[i]
+            if lod and g.area < .35:
+                continue
+            if l.bridge:
+                self.paint(m, B, g, c, w, l)
+            else:
+                by.setdefault((c, w), []).append(g)
+        lim = self.car.intersection(B.buffer(1))
+        for (c, w), gs in by.items():
+            self.paint(m, B, MultiPolygon([q for g in gs for q in polys(g)]).buffer(0).intersection(lim), c, w)
+
+    # ------------------------------------------------------------ water edge, bridges
+    def water_edge(self, m, B, lod):
+        g = self.shore.intersection(B)
+        if g.is_empty:
+            return
+        a, b = self.edges(g, B)
+        if not len(a):
+            return
+        d = (b - a) / np.hypot(*(b - a).T)[:, None]
+        out = np.stack([d[:, 1], -d[:, 0]], 1)
+        mid = (a + b) / 2
+        keep = ~shapely.contains_xy(self.surf.buffer(4), mid[:, 0], mid[:, 1]) if not self.surf.is_empty else np.ones(len(a), bool)
+        a, b, d, out, mid = a[keep], b[keep], d[keep], out[keep], mid[keep]
+        if not len(a):
+            return
+        za, zb = self.H(a) + self.kerb_h(a), self.H(b) + self.kerb_h(b)
+        s = np.r_[0, np.cumsum(np.hypot(*(b - a).T))]
+        L = lambda v0, v1: np.stack([np.c_[s[:-1], np.full(len(a), v0)], np.c_[s[1:], np.full(len(a), v0)], np.c_[s[1:], np.full(len(a), v1)], np.c_[s[:-1], np.full(len(a), v1)]], 1)
+        P = lambda q, z: np.c_[q, z]
+        z = 1.0 * np.ones(len(a))
+        n = np.c_[out, 0 * z]
+        m.quads("seawall", np.stack([P(a, -2.5 * z), P(b, -2.5 * z), P(b, zb + .25), P(a, za + .25)], 1), n=n, uv=L(0, 4))
+        if not lod:
+            w = -out * .45
+            m.quads("seawall", np.stack([P(a, za + .25), P(b, zb + .25), P(b + w, zb + .25), P(a + w, za + .25)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=L(4, 4.45))
+            m.quads("seawall", np.stack([P(b + w, zb - .1), P(a + w, za - .1), P(a + w, za + .25), P(b + w, zb + .25)], 1), n=-n, uv=L(4.45, 4.8))
+
+    def bridge_runs(self, B):
+        for l in self.bridges:
+            if l.poly.intersects(B):
+                yield l
+
+    def decks(self, m, B, lod):
+        """Bridge decks: girder box, parapets and piers. A station belongs to the tile that holds its middle."""
+        x0, y0, x1, y1 = B.bounds
+        for l in self.bridge_runs(B):
+            st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
+            c = l.at((st[:-1] + st[1:]) / 2)
+            own = (c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)
+            if not own.any():
+                continue
+            z = np.interp(st, l.s, l.z)
+            ul, ur = np.interp(st, l.s, l.ul), np.interp(st, l.s, l.ur)
+            T = min(1.5, max(.7, l.length / 180))
+            nb = [o for o in self.bridges if o is not l]
+            shared = [any(o.poly.distance(Point(l.at(l.length / 2, u))) < 1.2 for o in nb) for u in (float(np.interp(l.length / 2, l.s, l.ul)) - .4, float(np.interp(l.length / 2, l.s, l.ur)) + .4)]
+            e = .42
+            prof = [("concrete", [(ul - e, -T), (ul - e, 0)]), ("asphalt", [(ul, 0), (ur, 0)]), ("concrete", [(ur + e, 0), (ur + e, -T)]), ("concrete", [(ur + e, -T), (ul - e, -T)])]
+            h = 1.07 if not shared[0] else .82
+            prof += [("concrete", [(ul - e, 0), (ul - e, h), (ul - .1, h), (ul, 0)])]
+            h = 1.07 if not shared[1] else .82
+            prof += [("concrete", [(ur, 0), (ur + .1, h), (ur + e, h), (ur + e, 0)])]
+            for mat, pts in prof:
+                for (u0, h0), (u1, h1) in zip(pts, pts[1:]):
+                    u0, u1 = np.broadcast_to(u0, st.shape), np.broadcast_to(u1, st.shape)
+                    A, D2 = np.c_[l.at(st, u0), z + h0], np.c_[l.at(st, u1), z + h1]
+                    q = np.stack([A[:-1], D2[:-1], D2[1:], A[1:]], 1)[own][:, ::-1][:, [3, 0, 1, 2]]
+                    w = float(np.mean(np.hypot(u1 - u0, h1 - h0)))
+                    uv = np.stack([np.c_[u0[:-1] if mat == "asphalt" else 0 * st[:-1], st[:-1]], np.c_[u0[1:] if mat == "asphalt" else 0 * st[1:], st[1:]], np.c_[u1[1:] if mat == "asphalt" else 0 * st[1:] + w, st[1:]], np.c_[u1[:-1] if mat == "asphalt" else 0 * st[:-1] + w, st[:-1]]], 1)[own]
+                    n = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
+                    m.quads(mat, q if True else q, n=None, uv=uv)
+            for p in np.arange(18, l.length - 12, 24.0):         # piers down into the water
+                o = l.at(p)
+                if x0 <= o[0] < x1 and y0 <= o[1] < y1:
+                    zt = float(np.interp(p, l.s, l.z)) - T
+                    zb = min(float(self.H(o)), -.0) - 3 if not self.land.contains(Point(o)) else float(self.H(o)) - .5
+                    if zt - zb < 1:
+                        continue
+                    a, b = float(np.interp(p, l.s, l.ul)), float(np.interp(p, l.s, l.ur))
+                    self.boxm(m, "concrete", l, p, (a + b) / 2, (b - a) - .6, 1.3, zt - 1.1, zt)
+                    for u in np.linspace(a + 1.6, b - 1.6, max(2, int((b - a) / 5))):
+                        self.boxm(m, "concrete", l, p, u, 1.0, 1.0, zb, zt - 1.1)
+
+    def boxm(self, m, mat, l, s, u, wu, ws, z0, z1):
+        o, t = l.at(s, u), l.heading(s)
+        r = np.array([t[1], -t[0]])
+        c = [o + r * a * wu / 2 + t * b * ws / 2 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        q = []
+        for a, b in zip(c, c[1:] + c[:1]):
+            q.append([[*a, z0], [*b, z0], [*b, z1], [*a, z1]])
+        q.append([[*x, z1] for x in c])
+        q.append([[*x, z0] for x in c[::-1]])
+        m.quads(mat, np.array(q), uv=np.tile(np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float) * [wu, z1 - z0], (6, 1, 1)))
+
+    def pool_walls(self, m, cl, B):
+        pass
+
+
+if __name__ == "__main__":
+    import sys
+    import time
+    t = time.time()
+    g = Ground(sys.argv[1])
+    print("prepared", round(time.time() - t, 1))
+    for a in sys.argv[2:]:
+        t = time.time()
+        i, j = map(int, a.split(","))
+        m = g.tile_mesh(i, j)
+        n = C.write_glb(C.out(sys.argv[1], "test", f"g_{i}_{j}.glb"), {"ground": m}, origin=(i * 256, -j * 256, 0))
+        print(a, n, "triangles", {k: sum(len(p[1]) for p in v) for k, v in m.parts.items()}, {k: round(v.area) for k, v in g.cl.items()}, round(time.time() - t, 1), "s")

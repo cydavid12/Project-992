@@ -129,7 +129,7 @@ def main(slug, s, out, u=None, up=0.0):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam); sc.camera = cam
     cam.data.angle, cam.data.shift_y, cam.data.clip_end = math.radians(55), 0.022, 60000
-    el, az = SUN.get(slug, (40, 200))
+    el, az = SUN.get(slug.split(':')[0], (40, 200))
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sc.collection.objects.link(sun)
     sun.data.energy, sun.data.angle = 2.6, 0.03
     d = Vector((math.sin(math.radians(az)) * math.cos(math.radians(el)), math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el))))

@@ -1,0 +1,8 @@
+; Test bench for Runtime/streets only. The product project is Runtime/app.
+config_version=5
+[application]
+config/name="streets bench"
+[rendering]
+renderer/rendering_method="forward_plus"
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/msaa_3d=0

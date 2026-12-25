@@ -205,12 +205,15 @@ def pavements(coll):
         face, sgn = (FL if side < 0 else FR), side
         for a, c in ((SEC["pave"][0], JN[0]), (JN[1], SEC["pave"][1])):
             ys = edges(a, c, [(-10, 1.), (JN[0] - CORNER, .5), (JN[0], .14)] if a < 0 else [(JN[1] + CORNER, .14), (c, .5)])
+            ys = sorted({*ys, *(q + e for q in range(math.ceil(a) + 1, math.floor(c)) for e in (-.004, .0)), *(min(max(y, a), c) for y in ys)})
             K = .15
             rows = []
             for y in ys:
                 xo, h = outer(side, y), pave_h(y)
+                q = math.floor(y + 1e-6) * 12.9898 + side       # every kerb stone has settled a little differently
+                kh, kx = .007 * math.sin(q * 43.7) + .004 * math.sin(q * 17.3), .005 * math.sin(q * 29.1)
                 low = min(ground(XL if side < 0 else XR, y), h) - .3
-                rows.append([(xo, y, low), (xo, y, h - .012), (xo + sgn * .012, y, h), (xo + sgn * K, y, h), (xo + sgn * (K + .004), y, h - .004), (xo + sgn * (K + .008), y, h), (face, y, h)])
+                rows.append([(xo + kx, y, low), (xo + kx, y, h + kh - .014), (xo + kx + sgn * .016, y, h + kh), (xo + sgn * K, y, h + kh * .6), (xo + sgn * (K + .004), y, h - .004), (xo + sgn * (K + .008), y, h), (face, y, h)])
             V = [p for r in rows for p in r]
             n = 7
             for i, m in ((0, "TK_Kerb"), (1, "TK_Kerb"), (2, "TK_Kerb"), (3, "TK_Seal"), (4, "TK_Seal"), (5, "TK_Paving")):

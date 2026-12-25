@@ -1,0 +1,48 @@
+# Runtime app: how the other tracks plug in (Godot 4.8 stable, Forward+)
+Set up: `Runtime/app/tools/setup_linux.sh`. Everything not delivered yet is replaced by a stand-in from `standin/`; the picture then says
+`STAND-IN: ...` in the corner. A part is picked up as soon as its file exists. `--standins` forces them all, `--no-label` hides the text.
+
+## Run here
+```
+tools/play.sh --headless -- --shot=x --frames=300                 # logic only, no picture
+tools/play.sh 1280x832 -- --shot=/abs/a.png --time=18:30 --frames=24   # one picture
+tools/play.sh 800x520 -- --shot=/abs/a.png --times=07:20,12:30,21:30   # several, one start
+```
+Pictures use Xvfb and Mesa **lavapipe** (`lvp_icd.json`, Vulkan on LLVM), which runs the real Forward+ renderer. `--headless` never draws.
+Allow 20 frames or more: the upscaler and the fog build up over frames. Frame times from lavapipe say nothing about the Mac.
+Options (after a lone `--`): `--world=<slug> --world-root=<dir> --time=HH:MM|YYYY-MM-DDTHH:MM --seed=N --step=0.0333 --preset=battery|balanced|high|ultra|auto
+--upscaler=auto|metalfx|fsr2|fsr1|taa --scale=0.3..1`. After a script error Godot keeps running: use `timeout`.
+
+## Coordinates
+Metres, X east, Y up, **-Z north**. World positions are 64-bit floats named `x, y, z` in dictionaries, never `Vector3`. The app draws relative to a
+moving origin (rebased every 2 km). A shader that needs world-fixed positions adds `global uniform vec3 p992_origin`.
+Yaw is rotation about +Y in radians, 0 facing -Z, positive to the left. Positive pitch is nose up, positive roll lifts the right side; all three go through `Basis.from_euler`.
+
+## World (`rt/worldgen`)
+`world/<slug>/world.json` plus binary scenes. Looked up in `--world-root`, then `user://worlds` (Mac: `~/Library/Application Support/Project 992/worlds`), then `res://world`.
+```json
+{"schema":1,"slug":"miami","lat":25.78,"lon":-80.13,"utc_offset_hours":-5,"tile_size":256,"sea_level":0.0,
+ "tiles":[{"x":0,"y":-3,"lods":[{"file":"tile_0_-3.scn","max_distance":500,"bytes":9000000},{"file":"tile_0_-3_lod1.scn","max_distance":2500,"bytes":700000}]}]}
+```
+Tile `(x, y)` covers X from `x*tile_size` and **Z** from `y*tile_size`; its scene root is a Node3D at that corner. `lods` run from near to far; `bytes` is
+the memory it uses once loaded (GPU textures and buffers), which the streaming budget counts. Make tiles with `tools/bake_tile.gd` (LODs, compressed textures, prints `bytes`). Use `.scn`, not `.glb`: a `.glb` cannot be loaded without a hitch.
+Lamps, windows and signs: read `global uniform float p992_night` (0 day, 1 night) in the shader; avoid real lights beyond a few per tile.
+
+## Director (`rt/director`): `res://director/director.gd`, a Node
+`setup(ctx)` `{slug, world_dir, world, seed, state_dir}`; `step(delta, clock)` `{civil_unix, utc, second_of_day, sun_height, night}`;
+`ego()` `{x,y,z,yaw,pitch,roll,speed,accel,steer,brake,lamps}`; `traffic()` array of the same plus `{id, kind}` (stable ids);
+`route_ahead(metres, step)` PackedFloat64Array of x,y,z triplets, nearest first, starting one step ahead;
+`weather()` `{cloud, rain, snowfall (falling), wetness, snow (lying), fog, humidity: 0..1, wind_x, wind_z: m/s, city_glow: 0..1}`; `save_state()` / `load_state(dict)`.
+Position is the point on the road between the axles. `steer` is the road-wheel angle in radians, positive to the left.
+
+## Car (`rt/vehicle`): `res://vehicle/car.tscn`, traffic `res://vehicle/traffic/<kind>.tscn`
+Root Node3D on the ground between the axles, front to -Z. Optional `drive(state, delta)`: the director's dictionary plus `night` and `wetness`.
+Set `gi_mode = DYNAMIC` on the meshes. The app moves the car to render layer 2 (its reflection probe leaves that layer out) and adds two head-lamp beams;
+a car with its own beams sets the meta `own_beams` on the root.
+
+## Ocean (`rt/ocean`): `res://ocean/ocean.tscn`
+Optional `set_state({time, level, wind: Vector2, sun_dir, camera, origin_x, origin_y, origin_z})` once per frame.
+
+## Shader globals, set every frame
+`p992_time` (wraps at 3600 s), `p992_origin`, `p992_wind` (vec2 m/s), `p992_night`, `p992_wetness`, `p992_rain`, `p992_snow`.
+Sun light is about 6.4 units at noon and the exposure belongs to the app (`core/environment.gd`): use physically plausible albedo, no baked light.

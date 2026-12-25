@@ -1,0 +1,24 @@
+extends SceneTree
+## Packed PNG scans -> GPU texture arrays in res://streets/gen. godot --path <project> -s streets/bake.gd -- <pack dir> [bptc|raw] [size]
+## Needs a real or software GPU (not --headless: the dummy renderer saves empty arrays).
+## bptc is for the shipped build (BC7, good normals); raw is fast and used on machines without a GPU.
+func _initialize():
+	var a := OS.get_cmdline_user_args(); var dir := a[0]; var bptc := a.size() > 1 and a[1] == "bptc"; var size := int(a[2]) if a.size() > 2 else 1024
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://streets/gen"))
+	for s in (a[3].split(",") if a.size() > 3 else ["road", "pave", "macro", "decal"]):
+		for m in ["ah", "nra"]:
+			var L: Array[Image] = []
+			var i := 0
+			while FileAccess.file_exists("%s/%s_%02d_%s.png" % [dir, s, i, m]):
+				L.append(_img("%s/%s_%02d_%s.png" % [dir, s, i, m], size, bptc)); i += 1
+			var t := Texture2DArray.new(); t.create_from_images(L)
+			ResourceSaver.save(t, "res://streets/gen/%s_%s.res" % [s, m], ResourceSaver.FLAG_COMPRESS); print(s, m, " ", L.size())
+	for n in ["wear", "glyph", "signs"]:
+		ResourceSaver.save(ImageTexture.create_from_image(_img("%s/%s.png" % [dir, n], 0, bptc)), "res://streets/gen/%s.res" % n, ResourceSaver.FLAG_COMPRESS)
+	quit()
+func _img(p: String, size: int, bptc: bool) -> Image:
+	var im := Image.load_from_file(p)
+	if size > 0 and im.get_width() != size: im.resize(size, size, Image.INTERPOLATE_LANCZOS)
+	im.generate_mipmaps()
+	if bptc: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGBA)
+	return im

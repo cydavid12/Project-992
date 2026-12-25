@@ -1,6 +1,6 @@
 """Download open geodata for the real places and convert it to local metres (cache/geo/<place>/).
 
-    python3 World/geo_fetch.py amalfi [tokyo ...]      # needs: pip install numpy shapely pyproj rasterio osmium pyarrow lxml
+    python3 World/geo_fetch.py amalfi tokyo:7 ...      # place, or place:chapter; needs: pip install numpy shapely pyproj rasterio osmium pyarrow lxml
 Only this tool needs those packages; World/geo.py reads the result with numpy alone (works inside Blender).
 Addresses, licences, credits and checksums: World/geo_sources.json. Nothing fetched here is ever committed.
 """
@@ -352,7 +352,7 @@ def buildings_overture(frame, box, terrain, floor_h=3.1):
 
 
 # ---------------------------------------------------------------- route and output
-def chain(roads, pred, start, end):
+def chain(roads, pred, start, end, snap=35.0):
     """Shortest path along the ways chosen by pred between the nodes nearest to two local points."""
     import heapq
     nb, pos = {}, {}
@@ -368,11 +368,11 @@ def chain(roads, pred, start, end):
                 nb.setdefault(ka, []).append((kb, d, r["id"]))
             if r["oneway"] <= 0:
                 nb.setdefault(kb, []).append((ka, d, r["id"]))
-    # every node within 35 m may be the start or end, so that a point beside a dual carriageway picks the right side
+    # every node within `snap` metres may be the start or end, so that a point beside a dual carriageway picks the right side
     def near(p):
         d = {k: math.dist(q, p) for k, q in pos.items()}
         m = min(d.values())
-        return {k: v for k, v in d.items() if v <= max(35.0, m)}
+        return {k: v for k, v in d.items() if v <= max(snap, m)}
     starts, ends = near(start), near(end)
     best = {k: 2 * v for k, v in starts.items()}
     prev, q = {}, [(v, k) for k, v in best.items()]
@@ -414,7 +414,8 @@ def resample(xy, step=5.0, smooth=0.0):
 
 def write(slug, frame, route, terrain, buildings, roads, water, lines, areas, points, meshes=None, extra=None):
     """cache/geo/<slug>/place.json + place.npz (terrain grids, meshes)."""
-    d = os.path.join(CACHE, slug)
+    slug, _, ch = slug.partition(":")
+    d = os.path.join(CACHE, slug, *([f"ch{int(ch):02d}"] if ch else []))
     os.makedirs(d, exist_ok=True)
     arr = {}
     for i, g in enumerate(terrain):
@@ -429,7 +430,7 @@ def write(slug, frame, route, terrain, buildings, roads, water, lines, areas, po
                "lines": lines, "areas": areas, "points": points, "extra": extra or {}}, open(os.path.join(d, "place.json"), "w"), ensure_ascii=False,
               default=lambda o: o.item() if hasattr(o, "item") else o.tolist())
     n_h = sum(1 for b in buildings if b["height"])
-    print(f"{slug}: route {route['length']:.0f} m, {len(buildings)} buildings ({n_h} with height), {len(roads)} roads, {len(water)} water areas, "
+    print(f"{slug}{':' + ch if ch else ''}: route {route['length']:.0f} m, {len(buildings)} buildings ({n_h} with height), {len(roads)} roads, {len(water)} water areas, "
           f"{len(meshes or {})} meshes, {os.path.getsize(os.path.join(d, 'place.npz')) / 1e6:.1f} MB")
 
 
@@ -437,4 +438,4 @@ if __name__ == "__main__":
     sys.path.insert(0, HERE)
     import geo_places
     for s in sys.argv[1:] or sorted(geo_places.FETCH):
-        geo_places.FETCH[s]()
+        geo_places.FETCH[s.split(":")[0]](*([s] if ":" in s else []))
