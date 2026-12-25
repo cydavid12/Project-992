@@ -38,7 +38,7 @@
   "usgs": {
    "name": "US public domain",
    "page": "https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map",
-   "credit": "U.S. Geological Survey, 3D Elevation Program"
+   "credit": "Map services and data available from U.S. Geological Survey, National Geospatial Program"
   },
   "kartverket": {
    "name": "CC BY 4.0",
