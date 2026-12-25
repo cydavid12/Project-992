@@ -19,7 +19,7 @@ while True:
         busy = '503' in log or '429' in log; good = p.returncode == 0 and out.exists() and out.stat().st_size > 0
         s = st[i]; s['busy'] = s.get('busy', 0) + (busy and not good); s['tries'] += not busy or good; s['minutes'] = round((time.time() - t) / 60, 1)
         if good: s['s'] = 'done'
-        elif s['tries'] < 3 and s['busy'] < 12: s['s'] = 'waiting'; s['not_before'] = time.time() + (600 if busy else 5); most = max(1, most - 1) if busy else most      # a full service is not a failed job: wait ten minutes
+        elif s['tries'] < 3 and s['busy'] < 40: s['s'] = 'waiting'; s['not_before'] = time.time() + (900 if busy else 5); most = max(1, most - 1) if busy else most      # a full service is not a failed job: wait ten minutes
         else: s['s'] = 'failed'
         print(i, s['s'], s['minutes'], 'min', flush=True); save()
     for j in jobs:

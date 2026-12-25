@@ -11,15 +11,15 @@
     2.5
    ],
    "albedo": [
-    0.6,
-    0.6,
-    0.572
+    0.585,
+    0.597,
+    0.566
    ],
    "age": 0.35,
-   "oil_line": 0.85,
-   "polish": -0.55,
+   "oil_line": 1.0,
+   "polish": -1.0,
    "spots": 1.0,
-   "cracks": 0.4,
+   "cracks": 0.55,
    "tar": 0.05,
    "stud_scars": 1.0,
    "concrete": [
@@ -27,7 +27,7 @@
     0.515,
     0.47
    ],
-   "paint_wear": 0.34,
+   "paint_wear": 0.42,
    "dash_a": [
     3.05,
     12.2,
@@ -35,20 +35,21 @@
     5.49
    ],
    "line_w": 0.15,
-   "mottle": 0.4,
+   "mottle": 0.3,
    "paint_white": [
     0.86,
     0.86,
     0.82
    ],
-   "grain": 1.2,
+   "grain": 1.15,
    "paint_yellow": [
     0.82,
     0.55,
     0.09
    ],
-   "streaks": 0.8,
-   "relief": 1.4
+   "streaks": 1.0,
+   "relief": 1.4,
+   "lane_tone": 0.3
   },
   "marks": {
    "paver_albedo": [

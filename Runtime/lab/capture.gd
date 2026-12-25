@@ -42,20 +42,26 @@ func _run() -> void:
 	if hook and hook.has_method("lab_setup"): await hook.lab_setup(job)
 	else: notes.append("no lab_setup hook: place, condition and seed could not be requested")
 	var t0 := Time.get_ticks_msec(); var limit: float = job.get("ready_timeout", 600)
+	for i in 3: await process_frame                            # the sea and other passes on the graphics chip start with drawn frames
+	RenderingServer.render_loop_enabled = false               # nothing to see while the city loads
 	if hook and hook.has_method("lab_ready"):
 		while not hook.lab_ready():
 			await process_frame
 			if (Time.get_ticks_msec() - t0) / 1000.0 > limit: notes.append("lab_ready stayed false for %d s" % limit); break
 	else: notes.append("no lab_ready hook: waited a fixed number of frames")
+	RenderingServer.render_loop_enabled = true
 	await blind(int(job.get("warmup", 30)))
 	say("ready after %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	meshes_file = FileAccess.open(out + "/meshes.bin", FileAccess.WRITE)
 	var shots := []
-	for s in job.shots: shots.append(await shot(s))
-	meshes_file.close(); write_json("meshes.json", mesh_index)
+	for s in job.shots:
+		shots.append(await shot(s)); meshes_file.flush(); write_json("meshes.json", mesh_index); write_run(shots)      # finished views survive if the run is stopped later
+	meshes_file.close()
+	say("done"); quit(0)
+
+func write_run(shots: Array) -> void:
 	write_json("run.json", {"job": job, "engine": Engine.get_version_info(), "adapter": RenderingServer.get_video_adapter_name(), "adapter_type": RenderingServer.get_video_adapter_type(), "api": RenderingServer.get_video_adapter_api_version(),
 		"method": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "size": [root.size.x, root.size.y], "scale_3d": root.scaling_3d_scale, "taa": root.use_taa, "msaa": root.msaa_3d, "hooks": hook != null, "notes": notes, "shots": shots, "os": OS.get_name()})
-	say("done"); quit(0)
 
 func write_json(nm: String, v) -> void:
 	var f := FileAccess.open(out + "/" + nm, FileAccess.WRITE); f.store_string(JSON.stringify(v)); f.close()
@@ -134,7 +140,9 @@ func shot(s: Dictionary) -> Dictionary:
 	await blind(int(s.get("settle", 12)))                     # streaming, exposure and temporal effects settle on the new view
 	if hook and hook.has_method("lab_ready"):
 		var t0 := Time.get_ticks_msec()
+		RenderingServer.render_loop_enabled = false
 		while not hook.lab_ready() and Time.get_ticks_msec() - t0 < 1000 * float(job.get("ready_timeout", 600)): await process_frame
+		RenderingServer.render_loop_enabled = true
 	if hook and hook.has_method("lab_route") and s.has("route") and not s.has("pos"):
 		var line := []
 		for i in 21: var q: Vector3 = hook.lab_route(float(s.route) + 3.0 * i).origin; line.append([q.x, q.y, q.z])

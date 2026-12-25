@@ -1,5 +1,6 @@
 // Interior mapping: the view ray is followed into a box behind the pane. p metres from the lower left inner corner, d ray (right, up, inwards), R room size
 vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
+	glow = vec3(0.0);          // an `out` value is undefined on entry: Metal really fills it with rubbish (green windows on the Mac)
 	d.z = max(d.z, 0.02);
 	vec3 o = vec3(p, 0.0);
 	vec3 k = (step(vec3(0.0), d) * R - o) / (abs(d) + 1e-4) * (sign(d) + step(abs(sign(d)), vec3(0.0)));
@@ -8,7 +9,7 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	vec3 h = o + d * t;
 	float s1 = hash(vec2(seed, 1.7)), s2 = hash(vec2(seed, 5.3)), s3 = hash(vec2(seed, 9.1));
 	vec3 wallc = mix(vec3(0.62, 0.58, 0.50), mix(vec3(0.60, 0.64, 0.62), vec3(0.66, 0.50, 0.40), s2), s1 * 0.8);
-	vec3 c;
+	vec3 c = vec3(0.0);
 	bool shop = kind > 1.5 && kind < 3.5;
 	if (t == k.y) {
 		if (d.y < 0.0) {
@@ -45,7 +46,17 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	}
 	float fall = 1.0 / (1.0 + h.z * h.z * (shop ? 0.10 : 0.30));
 	float day = (shop ? 0.42 : 0.30) * fall + 0.03;
-	glow = (glow + c * mix(vec3(1.0, 0.68, 0.38), vec3(1.0, 0.84, 0.64), step(0.72, s2)) * 0.9) * lit;
+	// One lamp stands or hangs somewhere in the room: a bright shade, walls that fall off from it, dark corners. Homes warm, offices (kind >= 4) cooler and even.
+	bool office = kind >= 4.0;
+	vec3 lamp = vec3(R.x * (0.2 + 0.6 * s1), office || s3 > 0.6 ? R.y * 0.93 : 1.25, R.z * (0.35 + 0.45 * s2));
+	vec3 tint = office ? vec3(1.0, 0.88, 0.72) : mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.76, 0.50), s2);
+	vec3 far3 = h - lamp;
+	float fall2 = office ? 0.75 : 1.5 / (1.0 + 0.55 * dot(far3, far3));
+	float tl = clamp((lamp.z - o.z) / d.z, 0.0, 60.0);                       // where the ray passes the lamp
+	vec2 off = o.xy + d.xy * tl - lamp.xy;
+	float shade = office || tl > t ? 0.0 : 1.0 - smoothstep(0.13, 0.17, length(off * vec2(1.0, 0.8)));
+	float level = mix(0.45, 1.0, hash(vec2(seed, 13.0)));
+	glow = clamp((c * tint * fall2 * level + tint * shade * 3.0 + (office ? glow * 0.5 : vec3(0.0))) * lit, vec3(0.0), vec3(6.0));
 	return c * day;
 }
 // Photographs of real rooms (bake_shops.py): the ray's end point in the room is looked up in the picture taken from 4 m in front of the shop
@@ -64,7 +75,6 @@ vec3 shop_room(vec2 p, vec3 d, float wide, int k, float px) {
 	return textureLod(shops_t, (uv + vec2(float(k % 4), float(k / 4))) / vec2(4.0, 3.0), l).rgb;
 }
 vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
-	glow = vec3(0.0);
 	vec3 c = room(p, d, R, seed, kind, curtain, lit, glow);
 	if (kind < 1.5 || kind >= 4.0) {                                 // curtains, blinds
 		vec2 q = p + d.xy / max(d.z, 0.05) * 0.10;

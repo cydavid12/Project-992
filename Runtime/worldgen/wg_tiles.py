@@ -93,7 +93,7 @@ def causeway_lamps():
         for s in np.arange(r.uniform(10, 40), l.length - 5, 52.0):
             h = l.heading(s)
             rt = np.array([h[1], -h[0]])
-            p = l.at(s, float(np.interp(s, l.s, l.ur)) + 1.5)
+            p = l.at(s, l.wall + 1.0 if hasattr(l, "wall") else float(np.interp(s, l.s, l.ur)) + 1.5)      # behind the barrier
             if PR.ok(p, .25, .5, .9):
                 PR.put("lamp_cobra", p, -rt, r, .3, lean=.25)
                 PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
@@ -108,7 +108,7 @@ def tile(ij):
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
     try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
     except OSError: skip = set()
-    hs = [h for h in hs if h.id not in skip]
+    hs = [h for h in hs if h.id.split("#")[0] not in skip]
     o = (i * T, -j * T, 0)
     rec = {"x": i, "y": j, "houses": len(hs), "lods": []}
     for lod in range(4):
@@ -210,7 +210,7 @@ def main():
     json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "utc": D.get("utc", -5), "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
     json.dump({"schema": "p992.buildings/1", "frame": "x east, y north, metres; Godot = (x, z, -y)", "buildings": [
         {"id": h.id, "footprint": np.asarray(h.poly.exterior.coords)[:, :2].round(2).tolist(), "base": round(h.base, 2), "roof": round(h.roof_z, 2), "top": round(h.roof_z + h.par, 2), "storeys": h.n + (h.gh > 0),
-         "ground_storey": round(h.gh, 2), "storey": round(h.fh, 2), "style": h.style, "height_from": h.src, "tile": [math.floor(h.c[0] / T), math.floor(-h.c[1] / T)]} for h in K.houses if h.near]}, open(C.out(a.slug, "buildings.json"), "w"))
+         "ground_storey": round(h.gh, 2), "storey": round(h.fh, 2), "style": h.style, "height_from": h.src, **({"part_of": h.part_of} if "#" in h.id else {}), "tile": [math.floor(h.c[0] / T), math.floor(-h.c[1] / T)]} for h in K.houses if h.near]}, open(C.out(a.slug, "buildings.json"), "w"))
     import wg_net
     json.dump({"frame": "x east, y north, metres; yaw about +Y in radians, 0 = north", "length": 6.7, "bays": G.bays}, open(C.out(a.slug, "bays.json"), "w"))   # painted parking bays, for the director
     json.dump(wg_net.network_json(G.links, G.juncs), open(C.out(a.slug, "network.json"), "w"))
