@@ -14,13 +14,13 @@ void wall_colour(vec2 p, vec3 wn, vec3 wp, float top, float base, vec4 col, vec3
 	vec4 a = texture(a_t, p / (size * wall_grain()));
 	vec2 o = vec2(CUSTOM0_v.x * 0.37, CUSTOM0_v.x * 0.11);
 	float big = texture(noise_t, p / 19.0 + o).r, mid = texture(noise_t, p / 6.1 + o).g;
-	float st = texture(noise_t, vec2(p.x / 7.0, p.y / 23.0) + o).a;
+	float st = smoothstep(0.35, 0.85, big * 0.45 + mid * 0.55);   // no streaks here: the same comb of runs on every wall read as wood. Real runs are decals (wg_grime.py)
 	vec3 g = texture(g_t, p / 5.0 + o).rgb / 0.4;
 	vec3 t = col.rgb * mix(0.93, 1.03, big);
 	t *= mix(vec3(1.0), clamp(g, 0.55, 1.15), 0.45 * worn);
 	float vert = 1.0 - abs(wn.y);
 	float dtop = max(top - p.y, 0.0), foot = max(wp.y - base, 0.0);
-	float s = smoothstep(0.62, 0.95, st) * exp(-dtop * 0.22) * float(top > 0.01) + 0.35 * smoothstep(0.7, 1.0, st);
+	float s = st * exp(-dtop * 1.1) * float(top > 0.01) * 0.7;
 	t *= mix(vec3(1.0), vec3(0.62, 0.60, 0.55), clamp(s * worn * vert, 0.0, 0.8));
 	float sp = exp(-foot * 2.2) * (0.35 + 0.65 * mid) * vert * float(base != 0.0);
 	t *= mix(vec3(1.0), vec3(0.55, 0.51, 0.44), clamp(sp * (0.35 + 0.65 * worn), 0.0, 0.8));
@@ -51,6 +51,7 @@ vec3 wall_waves(vec3 n, vec3 vtx, vec2 p, float px, float age) {
 // Edges take the knocks: paint chipped to pale render. d: metres to the nearest edge that wears (coping, corner, sill).
 void wall_wear(float d, vec2 p, float age, float px, inout vec3 c, inout float r) {
 	float n = texture(noise_t, p / 0.9).g * 0.6 + texture(noise_t, p / 0.23).r * 0.4;
+	float hs = wall_house(); n -= 0.16 * smoothstep(-0.35, 0.25, sin(p.x * 0.83 + hs * 1.7) * sin(p.y * 1.21 + hs * 2.9) + 0.35 * sin(p.x * 2.3 + p.y * 1.7));   // most edges are whole, some stretches are chipped
 	float reach = 0.02 + 0.09 * age, chip = smoothstep(0.0, 0.12 + px, n - 0.63 - 0.30 * d / reach) * step(d, reach * 1.2) * (1.0 - smoothstep(0.03, 0.12, px));
 	c = mix(c, mix(vec3(0.50, 0.47, 0.42), vec3(0.36, 0.33, 0.29), smoothstep(0.62, 0.8, n)), chip * (0.35 + 0.5 * age)); r = mix(r, 0.95, chip);
 }

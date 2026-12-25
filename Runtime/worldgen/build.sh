@@ -14,6 +14,8 @@ python3 "$W/wg_inputs.py" "$slug" --geo || python3 "$W/wg_import.py" "$slug"    
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
+# leaks, rust and peeled paint (own simulation, needs numba; half a minute)
+if [ Runtime/worldgen/grime_tex.py -nt cache/worldgen/shared/tex/grime_decals_a.png ]; then python3 "$W/grime_tex.py" cache/worldgen/shared/tex && mats=(--mats) || echo "note: no leaks and rust on the walls (python3 -m pip install numba)"; fi
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
 # rt/streets may have got new scans since its textures were baked: a missing one does not fail, it shows as brown concrete on every road and bridge

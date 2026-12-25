@@ -54,7 +54,7 @@ void fragment() {
 	if (near > 0.0 && !tower) {
 		float run = texture(noise_t, vec2(wp.x / 0.8, wp.y / 9.0)).g, ends = smoothstep(0.35, 0.0, min(abs(f.x - lo.x), abs(f.x - hi.x)) * cw);
 		c *= 1.0 - near * 0.22 * exp(-de * 16.0);
-		c *= mix(vec3(1.0), vec3(0.58, 0.55, 0.49), near * step(0.0, below) * exp(-below * 2.0) * smoothstep(1.0, 0.4, below / max(lo.y * fh, 0.01)) * smoothstep(0.10, 0.0, off.x) * smoothstep(0.50, 0.85, run + 0.25 * ends) * (0.10 + 0.45 * COLOR.a));
+		c *= mix(vec3(1.0), vec3(0.58, 0.55, 0.49), near * step(0.0, below) * exp(-below * 2.0) * smoothstep(1.0, 0.4, below / max(lo.y * fh, 0.01)) * smoothstep(0.10, 0.0, off.x) * smoothstep(0.50, 0.85, run + 0.25 * ends) * (0.10 + 0.45 * COLOR.a) * smoothstep(0.35, 0.9, hash(id + floor(cu.z))) * 1.3);   // not under every window
 		float crease = exp(-below * below / (0.00028 + ppm * ppm)) * step(0.0, below) * (1.0 - far);   // the sill's shadow line, one pixel tall, no negative pow
 		c = mix(c, c * vec3(0.62, 0.58, 0.52), clamp(crease * 0.7, 0.0, 0.5));
 		wall_wear(de, wp, mix(COLOR.a, COLOR.a * 0.18, wall_fresh()) * near, ppm, c, r);

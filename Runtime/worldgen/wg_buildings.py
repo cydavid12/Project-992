@@ -12,6 +12,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 import wg_common as C
+import wg_grime
 from wg_ground import ear, polys
 
 S = C.srgb
@@ -538,6 +539,8 @@ class City:
             wallq(e[:-1], e[1:], v, top)
         if lod < 9:
             self.dress(m, h, w, rows, lod, rk, wc, top)
+        if lod == 0 and wmat in ("wall", "concrete"):
+            wg_grime.wall(self, m, h, w, rows, top)               # leaks, rust, peeled paint
 
     def tenants(self, h, w, n):
         """Shops behind a shopfront of n bays: (first bay, bays, room, colour, awning, sign). One to three bays each."""
@@ -632,6 +635,7 @@ class City:
             if len(q):
                 x = u0[q] + W * .27
                 g = np.array([*S("cfcdc4") * .9, .5])
+                w.coolers = getattr(w, "coolers", []) + [(float(c), a) for c in x]
                 w.box(m, "roof_unit", x - .3, x + .3, A[q] + .02, A[q] + .42, -d, .28, g, "flrtb")
         if kind == "shopfront":                                   # stall riser and a door in every second bay
             i = np.arange(n) % 2 == 0

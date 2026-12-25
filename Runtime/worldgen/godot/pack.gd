@@ -82,7 +82,7 @@ func _materials(fresh: bool) -> void:
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
 	var extra: Dictionary = {}
 	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
-	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"] + extra.keys()
+	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane", "grime"] + extra.keys()
 	if not fresh:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
@@ -118,6 +118,8 @@ func _materials(fresh: bool) -> void:
 		for u: String in g.get("params", {}):
 			var v: Variant = g.params[u]; m.set_shader_parameter(u, Color(v[0], v[1], v[2]) if v is Array else v)
 		_keep(n, m)
+	if FileAccess.file_exists(src.path_join("shared/tex/grime_decals_a.png")):      # wg_grime.py: leaks and rust, multiplied over the finished wall, before any glass or rain
+		var gm := ShaderMaterial.new(); gm.shader = _shader("grime"); gm.set_shader_parameter("a_t", _texture("grime_decals_a")); gm.render_priority = -2; _keep("grime", gm)
 	_streets()
 
 ## Surfaces and furniture of rt/streets, used straight from res://streets when that part is plugged in. Without it the plain ones above stay.
@@ -164,6 +166,9 @@ func _deck() -> Material:
 		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _keep("road_deck", _deck_m)
 	return _deck_m
 
+func _none() -> Material:
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0, 0, 0, 0); return m
+
 ## Meshes of a .glb by node name, with the shared materials. Positions keep full precision for the ground, half size for the rest.
 func read_glb(path: String, own := {}) -> Dictionary:
 	var d := GLTFDocument.new(); var st := GLTFState.new(); var r := {}
@@ -186,6 +191,7 @@ func read_glb(path: String, own := {}) -> Dictionary:
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
 			var use: Variant = own.get(name, mats.get(name)) if not (n.name == "bridges" and name == "road_concrete") else _deck()
+			if use == null and name == "grime": use = _none()      # atlas not made: nothing to see instead of white squares
 			if use == null: push_error("no material " + name + " in " + path)
 			else: m.surface_set_material(k, use)
 			var vf := RenderingServer.mesh_surface_get_format_vertex_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_attribute_stride(m.surface_get_format(k), 1)
