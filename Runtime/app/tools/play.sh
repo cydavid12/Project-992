@@ -7,4 +7,5 @@ while [ $# -gt 0 ] && [ "$1" != "--" ]; do case "$1" in --headless) pre+=(--head
 [ -d .godot/imported ] || godot --headless --path . --import >/dev/null 2>&1
 case " ${pre[*]:-} " in *" --headless "*) exec godot --path . "${pre[@]}" -- "$@";; esac
 export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}
+export P992_LIGHT=${P992_LIGHT-test}; [ -n "$P992_LIGHT" ] || unset P992_LIGHT     # software rasteriser: the light rig's cheap level; P992_LIGHT= for the preset's own
 exec xvfb-run -a -s "-screen 0 ${size}x24" godot --path . --audio-driver Dummy --resolution "$size" "${pre[@]:-}" -- "$@"

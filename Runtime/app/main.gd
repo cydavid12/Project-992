@@ -27,6 +27,7 @@ var _spare := {}
 var _label: Label
 var fall := Fall.new()
 var resumes := 0
+var weather_fixed := {}       # the lab's weather; empty: the director's
 var _script_ms := 0.0
 var worst_ms := 0.0
 var _cam_last := Vector3.ZERO
@@ -41,7 +42,7 @@ func _ready() -> void:
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
-	_load_traffic()
+	_load_traffic(); car.add_to_group("agents")
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
@@ -52,6 +53,7 @@ func _ready() -> void:
 		if not opt.has("preset"): set_quality(helper.settings.values.preset)
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
+	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
 func set_running(on: bool) -> void:
@@ -69,11 +71,13 @@ func change_world(s: String, state: Dictionary) -> void:
 	open_world(s)
 	if not state.is_empty(): director.load_state(state); resume_after_gap()
 
+## A part from its own track, or its stand-in when the file is absent or its script does not load: one broken track must not stop the drive.
 func _part(real: String, standin: String, what: String) -> Node:
 	if ResourceLoader.exists(real) and not opt.has("standins"):
-		var r: Resource = load(real)
-		if r is PackedScene: return (r as PackedScene).instantiate()
-		if r is GDScript: return (r as GDScript).new()
+		var n := (load(real) as PackedScene).instantiate() if load(real) is PackedScene else null
+		if n and n.get_script() and (n.get_script() as Script).can_instantiate(): return n
+		push_warning("%s does not load; using the stand-in" % real)
+		if n: n.free()
 	if not what in standins: standins.append(what)
 	return (load(standin) as GDScript).new()
 
@@ -99,19 +103,37 @@ func open_world(s: String) -> void:
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
 	if src == null: src = StandinWorld.new()
-	tiles.start(src); rig.place(slug)
+	tiles.start(src)
 	if director: director.queue_free()
 	director = null
-	var graph: String = load("res://core/director_bridge.gd").data_dir(slug)
-	if graph != "" and not opt.has("standins"): director = (load("res://core/director_bridge.gd") as GDScript).new()
+	# The real director needs only a road graph; it can drive on the stand-in ground while tiles are being built.
+	var brain: GDScript = null if opt.has("standins") or not ResourceLoader.exists("res://director/director.gd") else load("res://director/director.gd")
+	if brain and brain.graph_file(slug, src.dir if src is WorldSource else "") != "": director = brain.new()
 	else:
 		director = (load("res://standin/director.gd") as GDScript).new()
 		if not "director" in standins: standins.append("director")
 	add_child(director)
 	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("lab")), "state_dir": "user://state"})
+	if src is WorldSource and director.get("core"): _start_inside(src)
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
 	cam.cut(); _frame(0.0, true); _show_label()
+
+## Put the car on a road with ground under it: at --at=x,z, else where it is if that is built, else on the built road farthest from any gap.
+func _start_inside(src: WorldSource) -> void:
+	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z)
+	if opt.has("at"): var q := opt.text("at").split(","); at = Vector2(float(q[0]), float(q[1]))
+	elif src.depth(at.x, at.y) >= 2: return
+	else: at = src.middle()
+	var best := -1; var best_s := 9.0; var near := 1e9
+	for k: int in g.edges_near(at.x, at.y, 400.0):
+		if g.edge_len[k] < 40.0 or g.edge_class[k] > 11: continue
+		var lane: int = g.edge_lane0[k] + g.edge_lanes[k] / 2
+		for i in int(g.edge_len[k] / 10.0) - 1:
+			var p: Vector3 = g.pos(lane, 10.0 + i * 10.0); var d := Vector2(p.x, p.z).distance_to(at)
+			if d < near: near = d; best = k; best_s = 10.0 + i * 10.0
+	if best < 0: push_warning("no road near %s" % at); return
+	var st: Dictionary = director.save_state(); st.edge = best; st.s = best_s; director.load_state(st)
 
 func _clock() -> Dictionary:
 	var c := civil_unix()
@@ -135,9 +157,9 @@ func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
 	elapsed += delta
 	director.step(delta, _clock())
-	var e: Dictionary = director.ego(); var w: Dictionary = director.weather()
+	var e: Dictionary = director.ego(); var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
 	_rebase(e)
-	rig.update(_clock(), w, delta)
+	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
 	e.night = rig.night; e.wetness = w.get("wetness", 0.0)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
@@ -170,7 +192,7 @@ func _traffic_car(kind: String, id: int) -> Node3D:
 	else:
 		if not "traffic cars" in standins: standins.append("traffic cars")
 		n = (load("res://standin/car.gd") as GDScript).new(); n.set("paint", Color.from_hsv(0.6, 0.1, 0.15 + 0.12 * (absi(id) % 6)))
-	n.set_meta("kind", kind); add_child(n); return n
+	n.set_meta("kind", kind); n.add_to_group("agents"); add_child(n); return n
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
