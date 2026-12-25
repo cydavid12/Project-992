@@ -80,10 +80,11 @@ class Mesh:
         F = F.copy(); F[bad] = F[bad][:, ::-1]
         self.parts.append((mat, self.lod, V, N, UV, U2, C, F))
 
-    def collect(self, level):
+    def collect(self, level, near=None):
+        """near: None everything of the level; True only the parts tagged (0, 0), the small things drawn close to the car; False the rest."""
         G = {}
         for mat, (lo, hi), V, N, UV, U2, C, F in self.parts:
-            if lo <= level <= hi: G.setdefault(mat, []).append((V, N, UV, U2, C, F))
+            if lo <= level <= hi and (near is None or near == (hi == 0)): G.setdefault(mat, []).append((V, N, UV, U2, C, F))
         out = {}
         for mat, L in G.items():
             off = np.cumsum([0] + [len(p[0]) for p in L[:-1]])

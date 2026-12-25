@@ -48,7 +48,7 @@ def deco_hotel(S, P):
                 m.lod = (0, 3)
             ea, ebb = (a0 - 1.5 if R else 0.0, cx - cw / 2 - 0.12) if side < 0 else (cx + cw / 2 + 0.12, b1 + 1.5 if R else W)
             if eb and not bl:
-                F.eyebrow(ea, ebb, hi + 0.14, eb, ends="e")
+                F.eyebrow(ea, ebb, hi + 0.14, eb, P.get("eyebrow_th", 0.09), ends="e", stepped=P.get("eyebrow_stepped", False))
                 if P.get("neon_lines"):      # a neon tube along the edge of every eyebrow
                     m.lod = (0, 2); m.tube("lamp", [plan.P(s, hi + 0.14 + 0.045, eb + 0.03) for s in plan.breaks(ea, ebb)], 0.017, lin(P["neon_lines"]), 4, uv2=(0.8, 0)); m.lod = (0, 3)
             elif eb: F.eyebrow(x0 - 0.2, x1 + 0.2, h + 2.26, eb * 0.8, ends="e")
@@ -83,7 +83,7 @@ def deco_hotel(S, P):
         nm = P["name"]; span = fin_top - fin_lo - (1.6 if not blade else 0.4); lh = min(0.62, span / len(nm) / 1.02); cc = fin_lo + (0.5 if not blade else 0.2) + span / 2
         for sg in (-1, 1):
             c = plan.P(cx + sg * (fin_w / 2 + 0.01), cc, (fin_out + (0.25 if blade else -0.3)) / 2); m.lod = (0, 2)
-            st.lettering(m, S.signs, nm, c, plan.V(cx, (0, 0, -sg)), np.array([0, 1.0, 0]), lh * 1.02 * len(nm) + 0.3, neon, vertical=True, font=P.get("font", "Limelight-Regular"), px=64)
+            st.lettering(m, S.signs, nm, c, plan.V(cx, (0, 0, -sg)), np.array([0, 1.0, 0]), lh * 1.02 * len(nm) + 0.3, neon, vertical=True, font=P.get("font", "Limelight-Regular"), px=42)
         m.lod = (0, 1)
         for sg in (-1, 1):       # neon tubes up the edges
             m.tube("lamp", [plan.P(cx + sg * fin_w * 0.3, fin_lo + 0.1, fin_out + 0.02), plan.P(cx + sg * fin_w * 0.3, fin_top - 0.1, fin_out + 0.02)], 0.018, neon, 5, uv2=(0.9, 0))
@@ -120,7 +120,7 @@ def deco_hotel(S, P):
         return body
     F.cs += [cx - cw / 2, cx + cw / 2] + [x + sg * vw / 2 for x in vx for sg in (-1, 1)]; F.ch += [0.42, g, top + 0.15, top + 0.55]
     if not roofed: F.eyebrow(0.0, W, g - 0.2, 0.9, 0.11)
-    sb = (e[2][0] + e[2][1]) / 2; m.lod = (0, 3); F.build(sb - per, sb, 0.0, par, paint, fine=(-6.0, W + 6.0))
+    sb = (e[2][0] + e[2][1]) / 2; m.lod = (0, 3); F.build(sb - per, sb, 0.0, par, paint, fine=(-6.0, W + 6.0), split=g)
     coping(m, plan, "stucco", sb - per, sb, par, trim)
     m.strip(plan, "stucco", (sb - per, top, -0.22), (sb, top, -0.22), (sb - per, par, -0.22), (sb, par, -0.22), dark(body, 0.9), (0, 0, -1))
     roof(m, plan, top + 0.02, lin("#8f8b82")); m.lod = (0, 2)
@@ -132,7 +132,7 @@ def deco_hotel(S, P):
     st.porch(m, plan, pa, pb, dep, pf, roof_h, body, trim, S.key, steps=(cx, sw), posts=P.get("posts", "round"), tint=lin(P.get("terrazzo", "#c9b9a3")), motif=P.get("motif", "rings"),
              lamp_col=lin(P.get("porch_lamp", "#ffd6a0")), roofed=roofed)
     S.cover = [roof_h - 0.28 if roofed else 0.0, dep, pa, pb]
-    kerb = S.gap - P.get("half_road", 6.3); cafe = P.get("cafe", {}); cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
+    kerb = S.gap - P.get("half_road", 5.65); cafe = P.get("cafe", {}); cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
     for x0, x1 in ((pa, cx - sw / 2 - 0.5), (cx + sw / 2 + 0.5, pb)):
         k = max(1, int((x1 - x0) / 1.75))
         for j in range(k):      # tables on the porch
@@ -191,11 +191,14 @@ def deco_hotel(S, P):
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
-        st.lettering(m, S.signs, P["name"], plan.P(cx, roof_h + 0.55, dep + 0.3), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
+        st.lettering(m, S.signs, P["name"], plan.P(cx, roof_h + 0.55, dep + 0.3), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=54, spacing=5)
         m.lod = (0, 1)
         for x in (cx - 2.6, cx + 2.6): m.tube("metal", [plan.P(x, roof_h, dep + 0.27), plan.P(x, roof_h + 0.95, dep + 0.27)], 0.02, lin("#555555"), 5)
         m.tube("metal", [plan.P(cx - 2.6, roof_h + 0.18, dep + 0.27), plan.P(cx + 2.6, roof_h + 0.18, dep + 0.27)], 0.015, lin("#555555"), 5)
-    else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
-    fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0)]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 6.0), 0.0]
-    st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.6, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.25, 0.13)
+    else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=54, spacing=5)
+    mode = P.get("flood_mode", "wash")      # wash: lamps at the foot of the front; neon: tubes only; dark: rooms and ground floor only
+    fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0) * {"wash": 1.0, "neon": 0.1, "dark": 0.02}[mode]]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 3.8), 0.0]
+    if mode == "wash": st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
+    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep * 0.5, kerb + 1.5, lin("#ffd6a0"), 0.55, 0.14)      # the ground floor lights the street
+    if mode != "wash": return
+    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.35, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.15, 0.13)
