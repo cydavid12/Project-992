@@ -97,7 +97,7 @@ def flank(col, y0, depth):
     for i in range(6):                                   # goosenecks along the band: they wash the brick above the shops
         x = FR + 1.6 + i * 3.55; b.tube([(x, y0 - .05, 5.05), (x, y0 - .75, 5.2), (x, y0 - .85, 5.45)], .02, "NY_PoleDark", 6); b.lathe([(.03, -.12), (.13, .02), (.12, .04)], "NY_PoleDark", (x, y0 - .85, 5.5), 12)
         light("shop", (x, y0 - .85, 5.6), (x, y0 + .6, 9.4), (1., .74, .46), 46., (.25, .25), 140, False, 85.)
-    text(b, "TONIGHT ON MERIDIAN", "Oswald", (f - .17, y0 + 6.4, 3.16), .17, "NY_Letter", q, 2.7)
+    text(b, "TONIGHT ON MERRIDEW", "Oswald", (f - .17, y0 + 6.4, 3.16), .17, "NY_Letter", q, 2.7)
     for i in range(24):                                  # roller gate of the service entrance
         slab(.0, .06 + .02 * (i % 2), y0 + 8.8, y1 - .6, .2 + i * .115, .31 + i * .115, "TK_Galv", 0)
     slab(0, .12, y0 + 8.7, y1 - .5, 2.96, 3.3, "NY_PoleDark", .03)

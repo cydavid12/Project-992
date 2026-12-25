@@ -398,7 +398,7 @@ def hand(b, at, yaw, j):
     b.merge(q, T)
 
 
-NAMES = (("ALDERMAN ST", "MERIDIAN AV"), ("LANTERN ST", "MERIDIAN AV"), ("ORCHESTRA ST", "MERIDIAN AV"))
+NAMES = (("ALDERMAN ST", "MERRIDEW AV"), ("LANTERN ST", "MERRIDEW AV"), ("ORCHESTRA ST", "MERRIDEW AV"))
 
 
 def signals(col):
