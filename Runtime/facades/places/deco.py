@@ -197,10 +197,12 @@ def deco_hotel(S, P):
         x = W * (j + 0.5) / max(1, round(W / 9.0)) + r.uniform(-1.5, 1.5)
         if abs(x - cx) < sw / 2 + 0.8: x = cx + (sw / 2 + 1.2) * (1 if x > cx else -1)
         kind = "palm_coconut_tall" if r.random() < 0.65 else "palm_date"; pp = plan.P(min(max(x, 0.8), W - 0.8), 0.0, palm_d + r.uniform(-0.1, 0.5 if palm_d < dep + 3.3 else 0.15)); sc = r.uniform(0.6, 0.95)
-        S.obj(kind, pp, r.uniform(0, 6.28), sc)
-        if kind == "palm_date" and r.random() < 0.8:      # string lights wound round the straight trunk, as on the real street at night
-            rr = 0.27 * sc + 0.04; ph = r.uniform(0, 6.28); nb = 30      # few small warm bulbs, five turns
-            for q in range(nb): t = (q + r.uniform(-0.25, 0.25)) / nb; st.bulb(m, pp + (math.cos(t * 31.4 + ph) * rr, 0.3 + t * 3.5 * sc, math.sin(t * 31.4 + ph) * rr), r=0.075)
+        yw = r.uniform(0, 6.28); S.obj(kind, pp, yw, sc)
+        if kind == "palm_date" and r.random() < 0.8:      # string lights wound round the trunk, as on the real street at night: few small warm bulbs, five turns
+            ph = r.uniform(0, 6.28); nb = 30; cy, sy = math.cos(yw), math.sin(yw)
+            for q in range(nb):      # the scanned trunk leans: its middle (measured on the scan, metres at scale 1) is followed, 0.19 m out (trunk and leaf stubs reach 0.15 to 0.2)
+                t = (q + r.uniform(-0.25, 0.25)) / nb; h = 0.3 + t * 3.7; lean = float(np.interp(h, (0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75, 4.25), (0.0, 0.02, 0.05, 0.105, 0.165, 0.225, 0.32, 0.395, 0.48)))
+                x = lean + math.cos(t * 31.4 + ph) * 0.19; z = math.sin(t * 31.4 + ph) * 0.19; st.bulb(m, pp + np.array([x * cy + z * sy, h, -x * sy + z * cy]) * sc, r=0.075)
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
