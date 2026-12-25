@@ -77,7 +77,7 @@ const POST := {"lamp_cobra": [Vector3(0, 9.55, -2.95)], "lamp_led": [Vector3(0, 
 ## Finds the posts a tile brought along (MultiMeshInstance3D named after the asset) and lights them.
 func adopt(n: MultiMeshInstance3D, city: Dictionary) -> bool:
 	var key := ""
-	for k in POST: if String(n.name).begins_with(k) and key.length() < k.length(): key = k
+	for k in POST: if String(n.name).trim_prefix("st_").begins_with(k) and key.length() < k.length(): key = k
 	if key == "" or String(n.name).contains("pane") or n.multimesh == null or not n.is_visible_in_tree(): return false
 	var at: Array[Transform3D] = []
 	for i in n.multimesh.instance_count:

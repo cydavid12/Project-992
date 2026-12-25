@@ -19,7 +19,7 @@ The rig sets fog itself. Do not enable volumetric fog without a density: Godot's
 Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cities into `data/cities.json`).
 | Key | Meaning | Used |
 |---|---|---|
-| `lamps` | post asset -> kind: `led led_warm led_cool sodium sodium_soft path` | yes |
+| `lamps` | post asset -> kind (a group's meta `kind` may be the post's name, then this table decides): `led led_warm led_cool sodium sodium_soft path` | yes |
 | `windows.home`, `.office` | `{"hour": share lit}`, straight lines between, closed over midnight | published, waits for worldgen |
 | `shop_close` | hour, may pass 24 | published, waits for worldgen |
 | `balance_k`, `city_glow` | white balance after dark; share of the sky glow | yes |
