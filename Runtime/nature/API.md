@@ -2,23 +2,22 @@
 Real-time plants with 3 mesh levels and impostors, wind in the vertex shader, grass around the camera, scanned ground. Engine Godot 4.8, Forward+. Metres, Y up, -Z north.
 **Nothing here has been measured on a Mac.** Pictures come from the software rasteriser; triangle and draw counts are real, frame times are unknown.
 
-## Build once (about 25 min, 1.5 GB in cache/nature)
+## Build once (1.5 GB in cache/nature; with impostors about 25 min on 4 cores without a graphics card)
 ```
-python3 Runtime/nature/fetch.py            # 90 CC0 sources (ambientCG, Poly Haven)      needs numpy opencv-python-headless scipy shapely
-python3 Runtime/nature/twigs.py            # shoots from scanned leaves
-Runtime/nature/build.sh                    # meshes, species.json, import (first run: textures.py twigs bark ground small, then build.sh)
-python3 Runtime/nature/textures.py         # textures with their own mip chains
-godot --headless --path Runtime/nature/test --script res://nature/tools/import_plants.gd -- tex     # and once more with: ground
-godot --path Runtime/nature/test res://bake.tscn -- palm_coconut,liveoak     # impostors (needs a display or xvfb); then textures.py imp, species.py, import tex imp
+Runtime/nature/build_all.sh            # everything from an empty cache, in the right order; finished steps are skipped; needs a display or Xvfb for the impostors
+Runtime/nature/build_all.sh --check    # which plant, mesh, texture or impostor is missing
+Runtime/nature/build.sh [species ...]  # only meshes and species.json, after a change of plants.py (once build_all.sh has run)
 ```
 Result: `cache/nature/built`, used as `res://nature_assets`; code `Runtime/nature/godot`, used as `res://nature` (`Runtime/app/tools/plug_in.sh` copies both). NATURE_RAW=1 keeps textures uncompressed: only for software rendering.
 
 ## Data per place
 ```
+python3 Runtime/nature/trees_lidar.py miami     # first: real trees from the public laser scan (needs laspy[lazrs] pyproj scikit-image) -> cache/nature/trees/miami.json, within 200 m of the driven path; about 25 min, repeatable
 python3 Runtime/nature/place.py miami [--grass] [--only x0,y0,x1,y1]    # cities: worldgen's state -> cache/worlds/miami/nature. --grass: masks and heights only, when the tiles bring their own plants (wg_plants.py)
 python3 Runtime/nature/terrain.py swiss-alps                             # landscapes: World/geo_fetch.py data -> cache/worlds/<slug>/terrain (45 s, about 240 MB)
 python3 Runtime/nature/place_land.py swiss-alps                          # then trees, shrubs, loose rocks and wild grass by aerial colour, slope and height
 ```
+Where the scan covers, place.py puts trees at their measured place, height and crown width and drops its own rules for trees; elsewhere, or without that file, the rules stay. The scan does not name species: they are chosen by kind (palm or broad-leaved), height and street. Poles in back alleys are sometimes taken for trees. With `--grass` no trees are written, so measured trees appear only in a run without it.
 Files: `<x>_<y>.json` plants, `.png` mask, `.h` heights, `index.json`. Run again when roads, houses or ground classes change. Unknown plant names are replaced by the nearest kind (`NatureField.ALIAS`) or left out with a warning.
 
 ## In the app
@@ -34,6 +33,7 @@ var land := NatureTerrain.new(); add_child(land); land.setup(world_dir.path_join
 ```
 Terrain is one quadtree (128 m nodes with 2 m quads near the drive, doubling to 32 km), loaded on a worker thread, morphing between levels, no collision shapes. It is cut to the mapped road, but road surface, tunnels, walls and **water are not included** (lakes and sea appear as flat ground until rt/ocean covers them). `land.credits` must be shown in the app. Snow: `p992_snow` plus each place's snow line; it lies in hollows and on the lee side.
 Terrain3D (MIT) was looked at but not used: support for Godot 4.8 and Metal could not be confirmed here, and an own shader shares the ground layers, snow and moving origin.
+Edges: with FSR 2, MetalFX or TAA leaf cards are cut hard near and by noise far away; while the viewport has MSAA, `Nature.msaa` (called by itself) switches cards and impostors to `*_msaa.gdshader` with alpha to coverage. Godot draws those in its transparent pass, sorted and without screen-space occlusion. Blades of palms and grass thinner than a pixel are widened to one pixel and thinned by the same share (CUSTOM0 of the meshes, written by plants.py).
 Uses the globals `p992_wind, p992_time, p992_origin, p992_snow, p992_wetness`, and `nature_lod`, which it creates itself. Needs temporal anti-aliasing: far leaves, level changes and impostor views are mixed by dither; without it they look grainy.
 Lower level: `NatureField` (every plant its own level), `NatureCover` (grass; `add_tile(key, x, y, z, size, mask, height)`), `NatureCover.ground("lawn"|...)` material, `Nature.mesh(species, variant 0..3, lod 0..2)`.
 Mask (cover_mask.py): R lawn, G metres to the next hard edge / 4, B wild growth, A litter under crowns.

@@ -1,6 +1,8 @@
 """Species table for the engine: python3 Runtime/nature/species.py -> cache/nature/built/species.json"""
-import json, os
+import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); C = f"{ROOT}/cache/nature"
+IMP = "liveoak seagrape locust plane zelkova ginkgo birch lemon olive cypress stone_pine cedar_lebanon spruce larch maquis palm_coconut palm_royal palm_date palm_sabal".split()       # kinds with a far picture
+if sys.argv[1:] == ["imp"]: print(*IMP); sys.exit()
 def ramp(old, mid, new, **p): return dict(shader="leaf", p=dict(card=False, col_old="#" + old, col_mid="#" + mid, col_new="#" + new, **p))
 TW = {"cypress": .15, "spruce": .15, "cedar": .15, "pine": .25, "larch": .4, "seagrape": .45, "liveoak": .35, "ficus": .3, "olive": .25, "maquis": .25, "bougain": .7}
 ROUGH = {"ficus": .48, "lemon": .48, "liveoak": .52, "seagrape": .48, "bougain": .75}
@@ -13,17 +15,22 @@ M.update({"leaf.palm_coconut": ramp("8c8240", "5d6f36", "7c9148", dry=.10, rough
     "leaf.g_lawn": ramp("7f8c48", "5f8034", "7fa34a", dry=.08, rough=.5, through=.6), "leaf.g_leaf": ramp("7a4a28", "a87a48", "c9a368", dry=.0, rough=.7, through=.4), "leaf.g_rough": ramp("a39460", "66783a", "7f954c", dry=.3, rough=.6, through=.5), "leaf.g_dune": ramp("b8a570", "8f9558", "8fa060", dry=.45, rough=.6, through=.4),
     "leaf.g_dry": ramp("b79c66", "c0a873", "a59a60", dry=.5, rough=.75, through=.4), "leaf.g_tussock": ramp("a8935c", "8b8a4c", "77854a", dry=.45, rough=.7, through=.45), "leaf.seed": ramp("b59a68", "c6ad7c", "cdb88a", dry=.2, rough=.8, through=.4)})
 INFO = dict(_materials=M, _ground=json.load(open(f"{C}/tex/ground.json"))); T = json.load(open(f"{C}/mesh/tris.json"))
+if len(sys.argv) > 1 and sys.argv[1] == "check":       # every plant of plants.py with its 12 meshes and every texture the engine will ask for
+    import plants; J = json.load(open(f"{C}/built/species.json")); B = f"{C}/built"; miss = [k for k in plants.BUILD if k not in J] + [f"{k}_{v}_{l}.res" for k in J if k[0] != "_" for v in range(4) for l in range(3) if not os.path.exists(f"{B}/mesh/{k}_{v}_{l}.res")]
+    want = [t for m in J["_materials"].values() for t in m.get("t", {}).values()] + [f"ground_{g}_{q}" for g in J["_ground"] for q in "an"] + ["litter_leaves", "litter_leaves2"] + [f"imp_{k}_{v}_{q}" for k in IMP for v in range(4) for q in "an"]; miss += [t + ".res" for t in want if not os.path.exists(f"{B}/tex/{t}.res")] + [f"{k}: no impostor entry" for k in IMP if "imp" not in J.get(k, {})]
+    print("missing: " + ", ".join(miss[:30]) if miss else f"complete: {len(J) - 2} species"); sys.exit(bool(miss))
+def size(sp, v):
+    f = open(f"{C}/mesh/{sp}_{v}_0.bin", "rb"); H = json.loads(f.read(int.from_bytes(f.read(4), "little"))); return H, [round(H["hi"][1], 2), round(max(H["hi"][0] - H["lo"][0], H["hi"][2] - H["lo"][2]), 2)]
 for sp, tris in T.items():
-    import numpy as np
-    f = open(f"{C}/mesh/{sp}_0_0.bin", "rb"); n = int(np.frombuffer(f.read(4), "<i4")[0]); H = json.loads(f.read(n)); h = H["hi"][1]
+    H, _ = size(sp, 0); h = H["hi"][1]
     k = max(.35, (h / 10) ** .7); lod = [round(30 * k), round(75 * k), round(190 * k), 0 if h > 3 else round(380 * k)]
     if sp.startswith("g_"): lod = [7, 18, 45, 0]
     if sp == "rock": lod = [16, 45, 150, 0]
     if sp == "tree_pit": lod = [30, 60, 110, 0]
     if sp == "hedge": lod = [14, 40, 160, 0]
     if sp.startswith("palm"): lod = [27 if sp != "palm_date" else 18, 75, 210, 0]
-    INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod)
+    INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod, var=[size(sp, v)[1] for v in range(4)])          # var: height and crown width of each variant
 p = f"{C}/imp/imp.json"
 if os.path.exists(p):
     for k, v in json.load(open(p)).items(): INFO.get(k, {})["imp"] = v
-json.dump(INFO, open(f"{C}/built/species.json", "w"), indent=0); print(len(INFO) - 2, "species")
+os.makedirs(f"{C}/built", exist_ok=True); json.dump(INFO, open(f"{C}/built/species.json", "w"), indent=0); print(len(INFO) - 2, "species")
