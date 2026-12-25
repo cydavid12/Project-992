@@ -1,0 +1,17 @@
+#!/bin/bash
+# Put every track's Godot folder and built data into this project (copies, ignored by git), then import. Safe to run again after any change.
+#   tools/plug_in.sh [--status]     --status only says what is there and which command builds what is missing
+set -euo pipefail; cd "$(dirname "$0")/.."; R=$(cd ../.. && pwd); missing=0
+have() { if [ -e "$2" ]; then printf '%-12s ready\n' "$1"; else printf '%-12s MISSING   %s\n' "$1" "$3"; missing=$((missing+1)); return 1; fi; }
+copy() { [ "${ONLY:-}" = status ] || { mkdir -p "$2"; rsync -a --delete "${@:3}" "$1/" "$2/"; }; }
+[ "${1:-}" = --status ] && ONLY=status
+command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
+have light "$R/Runtime/light/p992_light/light_rig.gd" "merge rt/light" && copy "$R/Runtime/light/p992_light" light --exclude '*.import' --exclude '*.uid' || true
+have director "$(ls "$R"/cache/director/*.p9g 2>/dev/null | head -1)" "python3 Runtime/director/osm_prep.py miami && python3 Runtime/director/build_graph.py miami (needs World/geo_fetch.py data)" && copy "$R/cache/director" director_data --include '*.p9g' --include '*.ambient.json' --exclude '*' || true
+have streets "$R/Runtime/streets/godot/streets/gen/road_ah.res" "GODOT=<script that starts Godot on lavapipe> Runtime/streets/prepare.sh bptc 2048" && copy "$R/Runtime/streets/godot/streets" streets --exclude '*.uid' || true
+have nature "$R/cache/nature/built" "Runtime/nature/fetch.py, textures.py, build.sh" && { copy "$R/Runtime/nature/godot" nature --exclude '*.uid'; copy "$R/cache/nature/built" nature_assets; } || true
+have ocean "$R/Runtime/ocean/godot/ocean.tscn" "not delivered by rt/ocean yet" && copy "$R/Runtime/ocean/godot" ocean --exclude '*.uid' || true
+have car "$R/cache/runtime/vehicle/car_L0.glb" "python3 Runtime/vehicle/export/make.py final (Blender)" && { [ "${ONLY:-}" = status ] || (cd "$R" && Runtime/vehicle/install.sh ${CAR_MODE:-}); } || true
+have world "$(ls -d "$R"/cache/worlds/*/world.json 2>/dev/null | head -1)" "tools/build_world.sh miami" || true
+[ "${ONLY:-}" = status ] || timeout 300 godot --headless --path . --import 2>&1 | grep -E -A2 'SCRIPT ERROR|SHADER ERROR|Parse Error|Failed' | head -40 || true
+echo "$missing parts missing"

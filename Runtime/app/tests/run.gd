@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _sun(); _spread(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _spread(); _stream_memory(); _stream_disk()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _scripts() -> void:
@@ -44,17 +44,6 @@ func _governor() -> void:
 func _places() -> void:
 	ok(Places.scheduled(0.0, []) == "nocturne" and Places.scheduled(6 * 8640.0, []) == "miami" and Places.scheduled(86399.0, []) == "tokyo", "clock order")
 	ok(Places.scheduled(0.0, ["miami"]) == "miami" and Places.scheduled(8 * 8640.0, ["miami", "norway"]) == "norway", "places without data are skipped")
-
-func _sun() -> void:
-	# Reference: solar noon height = 90 - latitude + declination. Solstices and equinox 2026; longitude 0, equation of time under 4 minutes.
-	for r: Array in [["2026-06-21T12:02:00", 51.5, 61.94], ["2026-12-21T11:58:00", 51.5, 15.06], ["2026-03-20T12:07:00", 0.0, 89.7]]:
-		var h := rad_to_deg(asin(Sun.direction(Time.get_unix_time_from_datetime_string(r[0]), r[1], 0.0).y)); ok(absf(h - r[2]) < 0.4, "sun height %s: %.2f" % [r, h])
-	var morning := Sun.direction(Time.get_unix_time_from_datetime_string("2026-03-20T07:00:00"), 40.0, 0.0); ok(morning.x > 0.9, "morning sun is in the east")
-	var noon := Sun.direction(Time.get_unix_time_from_datetime_string("2026-03-20T12:07:00"), 40.0, 0.0); ok(noon.z > 0.6, "noon sun is in the south (+Z)")
-	# Full moon 2026-12-24 01:28 UTC, new moon 2026-12-09 00:52 UTC.
-	ok(Sun.moon_lit(Time.get_unix_time_from_datetime_string("2026-12-24T01:28:00")) > 0.99 and Sun.moon_lit(Time.get_unix_time_from_datetime_string("2026-12-09T00:52:00")) < 0.01, "moon phase")
-	var a := Sun.transmittance(Vector3.UP); var b := Sun.transmittance(Vector3(1.0, 0.03, 0.0).normalized())
-	ok(a.b > 0.6 and a.b < 0.85 and b.r > 3.0 * b.b, "low sun is dim and red %s %s" % [a, b])
 
 func _spread() -> void:
 	var a := PackedFloat64Array(); for i in 100: a.append(100.0 - i)

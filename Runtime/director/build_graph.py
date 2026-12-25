@@ -127,7 +127,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in R.findall("connection"):
         if c.get("from")[0] == ":" or c.get("from") not in EI or c.get("to") not in EI: continue
         a, b = EI[c.get("from")], EI[c.get("to")]; la, lb = E[a]["raw"].get(int(c.get("fromLane"))), E[b]["raw"].get(int(c.get("toLane")))
-        if la is None or lb is None or c.get("dir") == "t" or (c.get("from"), c.get("to")) in turn_ban: continue
+        if la is None or lb is None or c.get("dir") in ("t", "T") or (c.get("from"), c.get("to")) in turn_ban: continue
         via, rq = c.get("via"), None
         while via:
             rq = req.get(via, rq); via = conn_in.get(via)
@@ -260,7 +260,9 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     stats["stop_lines_pulled_back"] = again
     # ---- heights
     lo, hi = np.min([e["xy"].min(0) for e in E], 0) - 100, np.max([e["xy"].max(0) for e in E], 0) + 100
-    ter = Terrain(inv, *lo, *hi, z=14 if P["urban"] else 13)
+    if P.get("invented"):
+        from invented import HEIGHT; ter = HEIGHT[slug]
+    else: ter = Terrain(inv, *lo, *hi, z=14 if P["urban"] else 13)
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = False          # level with the open road; not a dip
     jz = solve(E, ter, P["peak"])
@@ -370,7 +372,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         cand = [i for i, e in enumerate(E) if e["flags"] & F[cat] and not e["flags"] & (F["portal_out"] | F["portal_in"]) and clen(e["lanes"][0])[-1] > 45]; got = []
         rng = np.random.default_rng(992 + ci); cand = list(rng.permutation(cand)) if cand else []
         def poin(i):
-            m = E[i]["xy"][len(E[i]["xy"]) // 2]; q = kp.query(m); return (poi[q[1]][3], q[0]) if poi and q[0] < 130 else (None, 1e9)
+            m = E[i]["xy"][len(E[i]["xy"]) // 2]; q = kp.query(m); return (poi[q[1]][3], q[0]) if poi and q[0] < (130 if P["urban"] else 1500) else (None, 1e9)
         nm = {i: poin(i) for i in cand}; cand.sort(key=lambda i: (nm[i][0] is None, rank(E[i]) if cat != "residential" else 0))
         seen = set()
         for i in cand:
@@ -418,8 +420,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     lay = []; off = 0
     for k, a in arr.items():
         lay.append([k, {"float32": "f", "int32": "i", "uint8": "b"}[a.dtype.name], len(a), off]); off += a.nbytes
-    meta = dict(schema="p992.road-graph/1", place=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
-                credit="Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
+    meta = dict(schema="p992.road-graph/1", place=P.get("base", slug), area=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
+                credit="Invented place, own road map. Lane network derived with Eclipse SUMO netconvert (EPL-2.0)." if P.get("invented") else "Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
     js = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode(); js += b" " * (-len(js) % 4)
     f = f"{OUT}/{slug}.p9g"
     with open(f, "wb") as h:

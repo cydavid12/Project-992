@@ -5,6 +5,11 @@ from xml.sax.saxutils import quoteattr
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 GEO = os.environ.get("P992_GEO", os.path.join(ROOT, "cache", "geo")); OUT = os.path.join(ROOT, "cache", "director")
 PLACES = json.load(open(os.path.join(HERE, "places.json")))
+for _k, _v in list(PLACES.items()):                       # a part of a place: same frame, smaller area
+    if isinstance(_v, dict) and "base" in _v:
+        from pyproj import Transformer as _T
+        _b = PLACES[_v["base"]]; _t = _T.from_crs(f"+proj=tmerc +lat_0={_b['origin'][0]} +lon_0={_b['origin'][1]} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m", 4326, always_xy=True); _x0, _y0, _x1, _y1 = _v["box"]
+        PLACES[_k] = dict(_b, **_v, poly=[list(_t.transform(x, y)) for x, y in ((_x0, _y0), (_x1, _y0), (_x1, _y1), (_x0, _y1))])
 MAIN = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link"}
 MINOR = {"residential", "unclassified", "living_street"}
 
@@ -143,8 +148,10 @@ def net(slug):
          "--junctions.internal-link-detail", "14", "--junctions.corner-detail", "4", "--junctions.scurve-stretch", "1.0", "--default.junctions.radius", "7", "--junctions.small-radius", "3",
          "--tls.cycle.time", str(p["cycle"]), "--tls.yellow.time", "4", "--tls.allred.time", "2", "--tls.left-green.time", "10", "--default.lanewidth", "3.3",
          "--remove-edges.isolated", "--keep-edges.by-vclass", "passenger", "--no-warnings"]
-    if p.get("left"): c.append("--lefthand")
-    subprocess.run(c, check=True)
+    if p.get("left"):
+        c.append("--lefthand"); i = c.index("--junctions.join-same"); del c[i:i + 2]        # netconvert 1.29 crashes on the two together
+    r = subprocess.run(c, capture_output=True, text=True)
+    if r.returncode: raise SystemExit(f"netconvert {r.returncode}: " + "\n".join(l for l in r.stderr.splitlines() if not l.startswith("Warning"))[-600:])
 
 
 if __name__ == "__main__":
