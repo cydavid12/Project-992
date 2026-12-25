@@ -7,13 +7,15 @@ from mathutils import Matrix, Vector
 import noc_mats  # noqa: F401  (paths and materials)
 import kit, plan
 from kit import B, M, inst
-import road, road_build, tunnel, tunnel_build, buildings
+import road, road_build, tunnel, tunnel_build, buildings, stores
+import noc_forms
 
 P, AX, RAILZ = plan.LAP, -5.2, 7.0                 # lap, axis of the freight line, top of rail
 KR, KL, PH = 2.5, -14.5, .13                       # kerb faces measured from the kerb lane, pavement height
 WALL, ROW, LEFT = -10.2, 6.2, -18.2                # brick arches, right-hand house fronts, left-hand house fronts
 HALF = 3.86                                        # half width of a slip road and its tunnel
 QT = (-47.5, 688.)                                 # clock tower on its bastion in the river
+TOWERS = (((13.5, 318., 0.), (-4., 240.), 50.), ((QT[0], QT[1], .12), (-8., 575.), 36.))     # place, looks at, height
 BLOCK_W, BLOCK_E, STEP_Y, BLOCK_IN = -20.9, 5.2, 170., -12.4
 
 
@@ -393,22 +395,36 @@ def clutter(col, rnd):
         x, yy = off(y, KL - 5.3); put(bench, x, yy, math.pi - math.atan(plan.slope(y)))
 
 
+# hero shops on the right-hand pavement under the trestle: kind, first and last metre, house above it
+HERO = (("bookshop", 368., 374.4, "press_building", 4), ("pawnshop", 374.4, 380.2, "granite_block", 5), ("nightpharmacy", 424., 431.6, "press_building", 5), ("courier", 478., 487., "granite_block", 5))
+
+
+def hero_shops(k):
+    st = stores.Street("noc", seed=1902)
+    for kind, a, b, style, fl in HERO:
+        y = (a + b) / 2; s = st.add(kind, (ROW, y, PH), buildings.face(ROW, y, 0., y)); st.over(k, style, s, floors=fl, lit=1.5, use="home")
+    return st
+
+
 def town(col, rnd):
     """House rows and landmarks from the shared building library."""
     route = [(*off(y, 0.), 0) for y in range(-60, 861, 20)]
     k = buildings.Kit("noc", seed=1902, route=route)
     mix = {"granite_block": 3, "press_building": 2, "rowhouse": 2, "warehouse": 1, "gothic": 1.5, "theatre": .7}
-    k.street([(ROW, 344., 0), (ROW, 560., 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
+    for a, b in zip((344., 380.2, 431.6, 487.), (368., 424., 478., 560.)):       # the gaps are filled by the hero shops
+        k.street([(ROW, a, 0), (ROW, b, 0)], "right", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
     k.street([(ROW, 206., 0), (ROW, 306., 0)], "right", {"granite_block": 2, "press_building": 1, "warehouse": 1}, floors=(4, 6), ground="shop", lit=1.5, use="home")
     k.street([(ROW, 560., 0), (ROW, 660., 0)], "right", {"warehouse": 2, "granite_block": 1}, floors=(5, 7), lit=1.5, use="home", lod=1)
     k.add("station", (ROW + 1, 693., 0), buildings.face(ROW + 1, 693., -50, 693.), lod=1, lit=1.5)
     k.street([(ROW, 726., 0), (ROW, P, 0)], "right", {"granite_block": 2, "press_building": 2, "gothic": 1}, floors=(5, 8), lit=1.5, use="home", lod=1)
     k.street([(ROW, 0., 0), (ROW, 204., 0)], "right", {"warehouse": 2, "press_building": 2, "granite_block": 2}, floors=(5, 8), lit=1.5, use="home", lod=1)
-    k.street([(LEFT, 292., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
-    k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50.)
-    k.add("clock_tower", (QT[0], QT[1], .12), buildings.face(QT[0], QT[1], -8., 575.), lod=0, height=36.)
+    k.add("gothic", (LEFT, 303., 0), buildings.face(LEFT, 303., 0., 303.), lod=0, width=22., floors=5, lit=1.5, use="home", blank=("right", "back"), wear=1.2)
+    k.street([(LEFT, 314., 0), (LEFT, 548., 0)], "left", mix, floors=(4, 7), ground="shop", lit=1.5, use="home")
+    k.add("clock_tower", (13.5, 318., 0), buildings.face(13.5, 318., -4., 240.), lod=0, height=50., wear=1.4)
+    k.add("clock_tower", (QT[0], QT[1], .12), buildings.face(QT[0], QT[1], -8., 575.), lod=0, height=36., wear=1.4)
+    for i, (at, to, h) in enumerate(TOWERS): noc_forms.tower_dress("NOC_TowerDress%d" % i, col, at, buildings.face(at[0], at[1], *to), h)
     b = B(); b.box((QT[0] - 7.5, QT[1] - 6., -5.), (QT[0] + 9.5, QT[1] + 14., PH - .02), "NOC_Quay", .1); b.box((QT[0] - 7.8, QT[1] - 6.3, PH - .3), (QT[0] + 8.2, QT[1] + 14.3, PH + .02), "NOC_Trim", .05); b.obj("NOC_Bastion", col)
-    courthouse(col, (-62., 306.), buildings.face(-62., 306., -45., 200.))
+    k.add("courthouse", (-62., 306., 0), buildings.face(-62., 306., -45., 200.), lod=0, height=92., lit=1.5, wear=1.2)
     for i in range(9):                                          # second and third rows give the skyline its layers
         for x, h in ((44., (7, 11)), (92., (9, 16))):
             y = 40. + i * 90. + rnd.uniform(-20, 20)
@@ -500,59 +516,6 @@ def train(col, wagons=9):
     return root, -y, lamps
 
 
-# ------------------------------------------------------------------------------------------------ landmarks
-def _lancet(b, x, y, z, w, h, mat, axis, sg, frame=.35):
-    """Pointed window on a wall. axis 'y': wall faces sg*Y at y; axis 'x': wall faces sg*X at x."""
-    pts = [(-w / 2, 0), (w / 2, 0), (w / 2, h - w * .9), (w * .27, h - w * .32), (0, h), (-w * .27, h - w * .32), (-w / 2, h - w * .9)]
-    big = [(u * (1 + 2 * frame / w), v * (1 + frame * .8 / h) - (.25 if v == 0 else 0)) for u, v in pts]
-    P3 = (lambda u, v, o: (x + u, y + sg * o, z + v)) if axis == "y" else (lambda u, v, o: (x + sg * o, y + u, z + v))
-    fl = (sg > 0) if axis == "y" else (sg < 0)
-    n = len(pts); f = tuple(range(n))
-    b.add([P3(u, v, .04) for u, v in pts], [f[::-1] if fl else f], mat)
-    b.add([P3(u, v, .30) for u, v in big] + [P3(u, v, .30) for u, v in pts] + [P3(u, v, .03) for u, v in pts] + [P3(u, v, 0) for u, v in big],
-          [q for i in range(n) for q in ((i, (i + 1) % n, n + (i + 1) % n, n + i), (n + i, n + (i + 1) % n, 2 * n + (i + 1) % n, 2 * n + i), (3 * n + i, 3 * n + (i + 1) % n, (i + 1) % n, i))], "NOC_Pale")
-    for u in ((0,) if w < 2 else (-w / 6, w / 6)):
-        a, c = P3(u - .05, 0, .02), P3(u + .05, h - w * .5, .16); b.box(a, c, "NOC_IronDark", 0)
-
-
-def courthouse(col, at, yaw):
-    """Stepped Gothic mass with a tower cleft from the lantern stage up: two spires 92 m high stand either side of the slot."""
-    b = B(); r = random.Random(5); lit = lambda p: "NOC_WinWarm" if r.random() < p else "NOC_WinDim" if r.random() < .4 else "NOC_Black"
-    def mass(x0, x1, y0, y1, z0, z1, bays, storeys, p, butt=True):
-        b.box((x0, y0, z0), (x1, y1, z1), "NOC_Pale", .1); b.box((x0 - .5, y0 - .5, z1 - .9), (x1 + .5, y1 + .5, z1), "NOC_Trim", .08); b.box((x0 - .35, y0 - .35, z0), (x1 + .35, y1 + .35, z0 + 1.4), "NOC_Trim", .08)
-        h = (z1 - z0 - 2.6) / storeys
-        for axis, u0, u1, faces in (("y", x0, x1, ((y0, -1),)), ("x", y0, y1, ((x0, -1), (x1, 1)))):
-            n = max(1, round((u1 - u0) / bays)); w = (u1 - u0) / n
-            for wall, sg in faces:
-                for i in range(n):
-                    for s in range(storeys):
-                        u = u0 + w * (i + .5); a = (u, wall) if axis == "y" else (wall, u); _lancet(b, *a, z0 + 1.9 + h * s, w * .42, h * .78, lit(p), axis, sg)
-                for i in range(n + 1 if butt else 0):
-                    u = u0 + w * i; lo, hi = (u - .45, u + .45)
-                    for z, o in ((z0 + (z1 - z0) * .55, 1.5), (z1 + .4, .9)):
-                        c = ((lo, min(wall, wall + sg * o), z0), (hi, max(wall, wall + sg * o), z)) if axis == "y" else ((min(wall, wall + sg * o), lo, z0), (max(wall, wall + sg * o), hi, z)); b.box(*c, "NOC_Pale", .06)
-                    q = (u, wall + sg * .45) if axis == "y" else (wall + sg * .45, u); b.lathe([(.62, z1 + .4), (.5, z1 + 1.6), (.62, z1 + 1.8), (.05, z1 + 5.2), (0, z1 + 5.3)], "NOC_Pale", (*q, 0), 4, smooth=False)
-    mass(-22, 22, 0, 30, 0, 15, 4.4, 2, .45); mass(-15.5, 15.5, 3, 27, 15, 27, 4.4, 1, .35); mass(-9.5, 9.5, 5, 24, 27, 44, 4.75, 2, .3)
-    b.add([(-15.5, 3, 27), (15.5, 3, 27), (15.5, 27, 27), (-15.5, 27, 27), (-9.5, 5, 31), (9.5, 5, 31), (9.5, 24, 31), (-9.5, 24, 31)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "NOC_Slate")
-    for s in (-1, 1):
-        x0, x1 = sorted((s * 1.35, s * 9.0)); mass(x0, x1, 7, 15, 44, 60, 3.8, 2, .5, False)
-        cx = (x0 + x1) / 2
-        for z0, z1, h in ((60, 66, 3.6),):
-            b.box((cx - h, 11 - h, z0), (cx + h, 11 + h, z1), "NOC_Pale", .08)
-            for sg in (-1, 1):
-                _lancet(b, cx, 11 + sg * h, z0 + .8, 2.4, 4.6, "NOC_WinWarm", "y", sg); _lancet(b, cx + sg * h, 11, z0 + .8, 2.4, 4.6, "NOC_WinWarm", "x", sg)
-            for u in (-1, 1):
-                for v in (-1, 1):
-                    b.lathe([(.7, z1 - 1), (.7, z1 + 1.2), (.85, z1 + 1.5), (.05, z1 + 7.), (0, z1 + 7.1)], "NOC_Pale", (cx + u * h, 11 + v * h, 0), 4, smooth=False)
-        b.lathe([(3.5, 66), (3.7, 66.3), (2.75, 72), (1.9, 78.4), (1.05, 84.6), (.12, 91), (.10, 92.6), (0, 92.7)], "NOC_Slate", (cx, 11, 0), 8, smooth=False)
-        for z, q in ((72, 2.75), (78.4, 1.9), (84.6, 1.05)):
-            b.lathe([(q + .02, z - .15), (q + .22, z), (q + .02, z + .15)], "NOC_Bronze", (cx, 11, 0), 8, smooth=False)
-    b.box((-1.4, 9.8, 60.5), (1.4, 12.2, 61.6), "NOC_Iron", .05)
-    for i in range(9):
-        b.box((-7.5 + .0, -4.5 + .5 * i, 0), (7.5, -4. + .5 * i, .17 * (i + 1)), "NOC_Trim", .02)
-    return b.obj("NOC_Courthouse", col, (*at, 0), yaw)
-
-
 def awnings(k, rnd):
     """Canvas over the shop doors of the street under the line. Returns (x, y, side) of each."""
     out = []
@@ -560,7 +523,7 @@ def awnings(k, rnd):
         y1 = 556. if y0 == 349. else 304. if y0 == 291. else 545.
         y = y0
         while y < y1:
-            if rnd.random() < .8:
+            if rnd.random() < .8 and not (s > 0 and any(a - 2.6 < y < b + 2.6 for _, a, b, _, _ in HERO)):
                 w = rnd.uniform(3.4, 5.); k.part("awning", (x - s * .12, y, 0), buildings.face(x, y, x - s, y), lod=0, w=round(w, 1), d=1.9, z=3.35, drop=.6, stripes=rnd.random() < .4, accent=rnd.choice(((.10, .012, .012), (.02, .06, .04), (.02, .03, .07), (.09, .05, .015))))
                 out.append((x, y, s))
                 k.part("pavement", (x, y + 2.9, PH), buildings.face(x, y, x - s, y), lod=0, kind=rnd.choice(("bins", "crates", "flowers", "board", "standpipe", "planter", "bags")), seed=len(out))

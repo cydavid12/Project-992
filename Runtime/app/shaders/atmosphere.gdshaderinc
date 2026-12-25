@@ -40,8 +40,9 @@ vec3 sky_radiance(vec3 d, vec3 s, float haze) {
 		vec3 ext = extinction(h, haze); vec3 step_t = exp(-ext * dt);
 		vec3 up = normalize(p); float sun_up = dot(up, s);
 		vec3 direct = sun_through(p, s, haze);
-		// Light that bounced more than once: nearly even in direction, and it survives a little past sunset.
-		vec3 many = mix(direct, sun_through(p, normalize(s + up * 0.12), haze), 0.5) * 0.075 * smoothstep(-0.22, 0.2, sun_up);
+		// Light that bounced more than once comes down from higher, less reddened air, nearly even in direction, and outlasts the sunset.
+		vec3 high = up * (length(p) + 9.0);
+		vec3 many = (sun_through(high, s, haze) * 0.6 + sun_through(high, normalize(s + up * 0.10), haze) * 0.4) * 0.075 * smoothstep(-0.24, 0.12, sun_up);
 		vec3 src = direct * (sr * pr + sm * pm) + many * (sr + sm);
 		sum += through * src * (1.0 - step_t) / max(ext, vec3(1e-7)); through *= step_t;
 	}

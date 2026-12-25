@@ -1,0 +1,25 @@
+PROJECT 992, real-time wallpaper: test build
+
+This app was built on Linux and has never run on a Mac. Please expect faults and report them.
+It needs an Apple silicon Mac with macOS 13 or later.
+
+INSTALL
+1. Move "Project 992" to the Applications folder.
+2. Open it. macOS will refuse the first time, because the app is not registered with Apple.
+3. Open System Settings > Privacy & Security, scroll down, and choose "Open Anyway" next to Project 992. Then open the app again.
+The first start can take a minute while the Mac prepares the graphics. Your own desktop picture stays visible until it is ready.
+
+USE
+There is no Dock icon. Everything is in the menu bar, under the small car: location, graphics, sound, all displays, pause, start at login, quit.
+Quit gives you your own desktop picture back.
+
+BENCHMARK
+Choose "Run benchmark" in that menu, plug the Mac in, close other apps and leave it alone for about three minutes.
+A file called "Project 992 benchmark ....zip" appears on the Desktop. Send back that one file. It contains frame times, memory, heat, load,
+the Mac's chip and macOS version, and pictures of the scene. It contains no name, no serial number and no other files.
+
+SCENES
+Scenes go into this folder, one folder each:  ~/Library/Application Support/Project 992/worlds
+
+REMOVE
+Turn off "Start at login", quit, then delete the app and the folder ~/Library/Application Support/Project 992

@@ -6,7 +6,8 @@ The render pipeline knows a location only through this file. `python3 Tools/prep
 SCENE = {"api": 1,                                   # a plain literal: it is read without running the file
          "weather": ["rain"], "light": ["night"],    # words from Shared/schema/manifest.schema.json
          "track": "track_spec.json"}                 # Motion spec beside this file; leave out if prepare() writes the track
-# optional keys: "samples" 64, "threshold" 0.015 (defaults: Effects/settings.json), "interpolate" True, "movers_note" text
+# "chapters": "route.json" instead of "track" for a place with a route, see Chapters
+# optional keys: "samples" (films take 160, or this if higher), "threshold" (tests only), "interpolate" False, "movers_note" text
 
 def prepare(track_dir): ...                          # optional, run inside Blender: write loop/departure/arrival.npz and track.json (Motion/API.md)
 
@@ -34,9 +35,15 @@ scene_object.sun(f)                                  # optional: where the sun s
 - The picture has the size and shape of the owner's display, so never assume 2560x1664. Read `scene.render.resolution_x/y` in `frame()` if detail depends on it;
   in `build` it is not set yet. Up to 16:9 the width of the view stays and only the height changes. A display wider than 16:9 shows more at both sides
   (21:9: a third more), so nothing may end or pop up just outside the ordinary picture.
-- Budget on the 16 GB Mac: under 9 GB peak including textures. Instance meshes, drop detail by distance, release build-time data.
+- Memory use is warned about, never a reason to stop. Instance meshes, drop detail by distance, release build-time data.
 
-## Interpolated frames
+## Chapters
+A Motion route (Motion/API.md) beside scene.py; no loop is made and `prepare()` is not used.
+- `build(clip, ...)` gets a chapter's or bridge's id, `"departure"` or `"arrival"`; `frame(f)` runs from 0 to the clip's length **inclusive**: the last call must show the next chapter's `frame(0)`. This is measured; above 2 % difference the app dissolves.
+- Place moving things by route time, `clips[clip]["route_frame"] + f`. Patch events name their film with `"chapter"`; branch events are not possible in chapters.
+- Finished chapters are filmed again only with `--chapter PLACE/ID --fresh`.
+
+## Interpolated frames (only with `--interpolate`; otherwise every frame is rendered)
 Motion lists the frames to render; the others are made from the two neighbours by re-projecting them through depth and known motion. That is
 right for the ground, buildings, the car and everything in `movers()`; it is approximate for reflections and shadows, and wrong for falling rain and
 snow and for swinging or walking shapes, which are then only cross-faded.
@@ -53,10 +60,8 @@ snow and for swinging or walking shapes, which are then only cross-faded.
 - **Depth** (a small grey video, 0 to 100 m) and **motion** (speed, throttle, gear and engine speed, 10 values a second from the clip's start, so the time needs
   no list of its own) are written by the pipeline for every loop, tunnel clip and branch. A scene does nothing for them.
 
-## Quality tiers (for the maintainers of the pipeline)
-Two places are kept for `Effects/render_cost*`: `cost_tier()` in pack_render.py (scene settings and per-frame jitter) and `Clip.resolve()` in pack_run.py (work on all
-rendered frames before the video). No tier is used yet. When one is, add its name to `Run.look()`, so that frames of two tiers are never mixed, and let
-`Clip.ready()` expect the tier's own picture size.
+## Quality
+Films use the tier `best` of Effects/render_cost.py (160 samples, none skipped, full size). `--tier plain` (the scene's own samples) is for tests.
 
 ## Events (optional; can be added after the base is rendered)
 `SCENE["events"] = "render_events.json"`: a JSON list beside scene.py. **Name the file in SCENE from the start** (an empty list is fine) and keep event

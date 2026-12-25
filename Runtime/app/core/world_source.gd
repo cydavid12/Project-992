@@ -9,6 +9,11 @@ var _bad := {}
 static func roots() -> Array[String]:
 	return ["user://worlds", "res://world"]
 
+## Places with a built world, in clock order.
+static func installed(extra := "") -> Array:
+	return Places.ORDER.filter(func(s: String) -> bool:
+		return (roots() + ([extra] if extra != "" else [])).any(func(r: String) -> bool: return FileAccess.file_exists(r.path_join(s).path_join("world.json"))))
+
 static func find(slug: String, extra := "") -> WorldSource:
 	for r: String in ([extra] if extra != "" else []) + roots():
 		if FileAccess.file_exists(r.path_join(slug).path_join("world.json")):

@@ -55,6 +55,15 @@ Load checks path and size; checksums are checked for form only, so verify the ha
 `validate_manifest`, `verify_pack`). JSON Schemas: `Shared/schema/`. `layers.motionTrack` (codec json) is a sound-track file, below.
 The Mac app does not run the host loop above itself; it uses `ShowDirector` in MacApp/Sources/P992Host.
 
+## Chapters: a route in films (fallback; the real-time app does not need them)
+A place with a playable segment of kind `chapter` plays its route in place of its loops. `manifest.route {chapters, title?}` is the planned length.
+- **chapter**, 40 to 600 s: `chapter {order, title, priority, joinsNext, joinsDeparture, arrivalFrame?, calm[] {start, end}}`. Equal `order` means versions of one stretch. An exact cut also needs equal `seam`.
+- **bridge**, 6 to 60 s: `bridge {after?, before?, inside?}` for a gap; a named neighbour joins exactly. Without one both films run on through a 2 s dissolve.
+- **Visit** (`ChapterRow.layVisit`): laid backwards from the tunnel in whole frames, opening at a point drawn for the day and changing over once by a dissolve. Pure, so relaunch, sleep and clock changes need nothing.
+  A locked place drives round for ever. `ChapterAnchor` lays the rest of a visit around the chapter on screen after a pack changed; `ShowDirector` does this itself.
+- `moment.chapter` (`ChapterCue`), join `.dissolve`; host: `ShowClip.Entry.dissolve`, `ShowState.leaving` and `leavingMedia`. `event.loop` names the chapter; patches end inside it, a branch lasts as long as what it replaces.
+- `RouteSchedule.visitStart(of:playable:)`: when the place on screen came up, also across several slots.
+
 ## Events
 Optional segments of kind `event`; a pack without them plays exactly as before. All frame numbers are frames of the base loop
 named by `event.loop`, at the same frame rate. A bad event is left out, the pack stays usable.

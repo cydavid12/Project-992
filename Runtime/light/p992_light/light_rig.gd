@@ -1,0 +1,370 @@
+class_name P992Light
+extends Node3D
+## Sky, air, clouds, sun, moon, exposure and picture for Project 992. See Runtime/light/API.md.
+## One node per scene: it creates WorldEnvironment, two DirectionalLight3D and the compositor. World axes: +X east, -Z north.
+
+signal lamps_changed(level: float)   ## 0 day .. 1 night, for street lamps and windows
+
+
+const TOA := 128.0
+const RG := 6360e3
+const RT := 6460e3
+const RAY := Vector3(7.326e-6, 14.262e-6, 33.1e-6)   # fitted to a spectral sky, see tools/fit_spectrum.py
+const OZ := Vector3(2.567e-6, 1.716e-6, 0.085e-6)
+const SUNC := Vector3(1.1084, 0.9762, 0.9174)        # sunlight above the air
+const AIR_G := 13.558e-6
+const LUMA := Vector3(0.2126, 0.7152, 0.0722)
+
+@export_enum("test", "low", "medium", "high", "photo") var quality := "high"
+@export var altitude_offset := 0.0   ## height above the sea of world y = 0
+@export var use_meter := false       ## true: Godot's own light meter corrects the computed exposure (tunnels, canyons)
+
+var place := {}
+var slug := "miami"
+var date := {"year": 2026, "month": 12, "day": 25}
+var hour := 13.0
+var weather := {}                    ## the blended weather now shown
+var utc := -1.0                      ## unix time; when set it replaces date and hour for the sky
+var physical := true                 ## follows the project setting use_physical_light_units
+var manual := false                  ## true: the owner calls step(dt) itself
+var clock := 0.0                     ## seconds of simulated weather motion
+var ev := 15.0                       ## exposure value now used by the camera
+var ev_target := 15.0
+var ev_bias := 0.0                   ## stops, plus = brighter picture
+var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
+var lamp_level := 0.0
+var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
+var sky_klux := Vector3.ZERO         ## sky light on level ground, estimate used for exposure and cloud shade
+var white_k := 6500.0
+var state := {}                      ## sun_dir, moon_dir and so on, from P992Almanac.at()
+
+var gpu := P992AtmoGPU.new()
+var env := Environment.new()
+var attributes := CameraAttributesPhysical.new()
+var sun := DirectionalLight3D.new()
+var moon := DirectionalLight3D.new()
+var sky_mat := ShaderMaterial.new()
+var air := P992AirEffect.new()
+var lens := P992LensEffect.new()
+var world_env := WorldEnvironment.new()
+
+var _tables := {}
+var _from := {}
+var _to := {}
+var _blend := 1.0
+var _blend_s := 1.0
+var _frame := 0
+var _air_key := PackedFloat32Array()
+var _phases := 64
+var _phase := 0
+var _maps := [2, 1, 0]               # older, newer, being written
+var _meta := [{}, {}, {}]
+var _low_wind := Vector2.ZERO
+var _high_wind := Vector2.ZERO
+var _snap := 3
+var _steps := 48
+var _glow_uniform := []
+var _sky: Sky
+var _attach := false
+
+func _init() -> void:
+	_tables = {"places": JSON.parse_string(FileAccess.get_file_as_string(_here("data/places.json"))), "weather": JSON.parse_string(FileAccess.get_file_as_string(_here("data/weather.json")))}
+	set_place("miami")
+	set_weather("clear", 0.0)
+
+func _here(f: String) -> String:
+	return (P992Presets as Script).resource_path.get_base_dir().path_join(f)   # not get_script(): app_rig.gd may be extended from elsewhere
+
+func set_place(s: String) -> void:
+	slug = s
+	place = _tables.places[s]
+	_snap = 1
+
+func set_time(d: Dictionary, h: float) -> void:
+	date = d
+	hour = h
+
+## Moves to another weather over `seconds`. Every number is blended, so nothing steps. 0 = at once.
+func set_weather(id: String, seconds := 120.0) -> void:
+	id = id.to_lower().replace("-", "_").replace(" ", "_")
+	id = _tables.weather.alias.get(id, id)
+	set_weather_values(_tables.weather.weather[id], seconds)
+
+func set_weather_values(w: Dictionary, seconds := 120.0) -> void:
+	_from = weather.duplicate() if not weather.is_empty() else w.duplicate()
+	_to = w.duplicate()
+	if not _to.has("fog_h"): _to.fog_h = 500.0
+	if not _from.has("fog_h"): _from.fog_h = 500.0
+	# A layer that is absent takes the shape of the one that replaces it, so cover alone fades.
+	if _from.cover <= 0.0: for k in ["base", "top", "scale", "layered", "ext"]: _from[k] = _to[k]
+	if _to.cover <= 0.0: for k in ["base", "top", "scale", "layered", "ext"]: _to[k] = _from[k]
+	_blend = 0.0 if seconds > 0.0 else 1.0
+	_blend_s = maxf(seconds, 0.001)
+	if seconds <= 0.0: _snap = 1
+	_mix_weather()
+
+func _mix_weather() -> void:
+	var t := smoothstep(0.0, 1.0, _blend)
+	for k in _to:
+		if k == "vis_km": weather[k] = 1.0 / lerpf(1.0 / _from[k], 1.0 / _to[k], t)
+		else: weather[k] = lerpf(_from[k], _to[k], t)
+
+## Finish the cloud maps in the coming frames instead of spreading them (stills, jumps in time).
+func snap() -> void:
+	_snap = 1
+
+func apply_quality(q: String) -> void:
+	quality = q
+	var c: Dictionary = P992Presets.TABLE[q]
+	_phases = c.cloud_phases
+	_steps = c.cloud_steps
+	P992Presets.apply(self, c)
+
+func _ready() -> void:
+	var c: Dictionary = P992Presets.TABLE[quality]
+	gpu.setup(c.cloud_map)
+	air.gpu = gpu
+	sky_mat.shader = load(_here("sky.gdshader"))
+	sky_mat.set_shader_parameter("sky_lut", gpu.sky_tex)
+	sky_mat.set_shader_parameter("trans_lut", gpu.trans_tex)
+	var img := Image.create_from_data(128, 128, false, Image.FORMAT_RGBAH, FileAccess.get_file_as_bytes(_here("data/stars.bin")))
+	sky_mat.set_shader_parameter("star_grid", ImageTexture.create_from_image(img))
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env.background_mode = Environment.BG_SKY
+	_sky = sky   # attached once the tables exist: the engine builds the first reflection map in one go
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	attributes.exposure_aperture = 4.0
+	attributes.exposure_shutter_speed = 60.0
+	attributes.frustum_far = 60000.0
+	world_env.environment = env
+	physical = ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units")
+	if physical: world_env.camera_attributes = attributes   # otherwise the rig exposes its own lights and lamps keep picture units
+	world_env.compositor = Compositor.new()
+	world_env.compositor.compositor_effects = [air, lens]
+	add_child(world_env)
+	for l in [sun, moon]:
+		l.shadow_enabled = true
+		l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(l)
+	sun.light_angular_distance = 0.53
+	moon.light_angular_distance = 0.52
+	apply_quality(quality)
+	_update(0.0)
+	ev = ev_target
+
+func _exit_tree() -> void:
+	air.gpu = null
+	world_env.compositor = null
+	gpu.free_all()
+
+static func _aerosol(vis: float, dust: float) -> Dictionary:
+	var v := maxf(11000.0, 1.6 * vis if vis < 20000.0 else vis)
+	var ext := maxf(3.912 / v - AIR_G, 3e-6)
+	var tint := Vector3(0.97, 1.0, 1.04).lerp(Vector3(1.0, 0.86, 0.62), dust)
+	return {"ext": ext, "sca": tint * ext * 0.93, "h": lerpf(750.0, 1300.0, smoothstep(18000.0, 32000.0, v)), "g": lerpf(0.70, 0.76, smoothstep(18000.0, 24000.0, v))}
+
+## Share of sunlight left at height h, for a body at sine `mu` of altitude (rgb). Same integral as transmittance.glsl.
+func _to_space(h: float, mu: float, a: Dictionary, fog: float, fog_h: float) -> Vector3:
+	var r := RG + maxf(h, 1.0)
+	var d := -r * mu + sqrt(maxf(0.0, r * r * (mu * mu - 1.0) + RT * RT))
+	var od := Vector3.ZERO
+	for i in 40:
+		var m := (i + 0.5) / 40.0
+		var s := m * m * d
+		var y := maxf(sqrt(r * r + s * s + 2.0 * r * mu * s) - RG, 0.0)
+		var e: float = a.ext * exp(-y / a.h) + fog * exp(-y / fog_h)
+		od += (RAY * exp(-y / 8000.0) + Vector3(e, e, e) + OZ * maxf(0.0, 1.0 - absf(y - 25000.0) / 15000.0)) * (2 * i + 1) / 1600.0 * d
+	var mh := -sqrt(maxf(0.0, 1.0 - RG * RG / (r * r)))
+	return SUNC * Vector3(exp(-od.x), exp(-od.y), exp(-od.z)) * smoothstep(-0.0046, 0.0046, mu - mh)
+
+const _LUX := [[20, 3.74, 3.97, -4.07, 1.47], [5, 3.05, 13.28, -45.98, 64.33], [-0.8, 2.88, 22.26, -207.64, 1034.30], [-5, 2.88, 21.81, -258.11, -858.36], [-12, 2.70, 12.17, -431.69, -1899.83], [-18, 13.84, 262.72, 1447.42, 2797.93]]
+## Clear-sky light on level ground in lux (Explanatory Supplement fit), as in World/sky.py
+static func daylight_lux(alt_deg: float) -> float:
+	for r in _LUX:
+		if alt_deg >= r[0]:
+			var x := alt_deg / 90.0
+			return pow(10.0, r[1] + r[2] * x + r[3] * x * x + r[4] * x * x * x)
+	return 0.0
+
+func _process(dt: float) -> void:
+	if not manual: _update(dt)
+
+func step(dt: float) -> void:
+	if is_node_ready(): _update(dt)
+
+var wind := Vector2.ZERO             ## m/s towards +X, +Z; zero = the place's usual wind
+var _wind := Vector2.ZERO
+func _ease_winds(dt: float) -> void:
+	var want := wind
+	if want == Vector2.ZERO:
+		var to := deg_to_rad(place.wind_from + 180.0)
+		want = Vector2(sin(to), -cos(to)) * maxf(1.0, place.wind + weather.wind)
+	_wind = want if _wind == Vector2.ZERO else _wind.lerp(want, 1.0 - exp(-dt / 60.0))
+
+func _update(dt: float) -> void:
+	_frame += 1
+	if _attach:
+		env.sky = _sky
+		_attach = false
+	clock += dt
+	if _blend < 1.0:
+		_blend = minf(1.0, _blend + dt / _blend_s)
+		_mix_weather()
+	state = P992Almanac.at_days(place, utc / 86400.0 - 10957.5) if utc >= 0.0 else P992Almanac.at(place, date, hour)
+	_ease_winds(dt)
+	var w := weather
+	var cam := get_viewport().get_camera_3d()
+	var pos := cam.global_position if cam else Vector3.ZERO
+	var height := pos.y + altitude_offset
+	var month: int = date.month - 1
+	var vis := minf(place.vis[month], w.vis_km) * 1000.0
+	var a := _aerosol(vis, w.dust)
+	var fog := maxf(0.0, 3.912 / vis - a.ext - AIR_G)
+	var alt := rad_to_deg(state.sun_alt)
+	var closed: float = w.cover * w.layered
+	# Light under a closed deck: the share of clear daylight that the table lets through, spread evenly over the deck.
+	var ts := _to_space(height, state.sun_dir.y, a, fog, w.fog_h)
+	var clear := daylight_lux(alt) / 1000.0
+	var tone := (ts * maxf(state.sun_dir.y, 0.0) * TOA + Vector3(0.55, 0.85, 1.35) * clear * 0.25)
+	tone = tone / maxf(tone.dot(LUMA), 1e-9)
+	var deck: Vector3 = tone * clear * w.trans * closed / PI
+	var under := lerpf(1.0, w.direct, smoothstep(0.3, 1.0, w.cover))
+	var moon_top: float = 0.00032 * pow(state.moon_illum, 1.6) * smoothstep(-0.02, 0.05, state.moon_dir.y)
+	var city := 0.0
+	_glow_uniform.clear()
+	for g in place.glow:
+		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.004   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
+		_glow_uniform.append([deg_to_rad(g[0]), deg_to_rad(g[1]), k, Vector3(g[3][0], g[3][1], g[3][2])])
+		city += k * 2.0
+	_low_wind += _wind * (1.0 + w.base / 3500.0) * dt
+	_high_wind += _wind.rotated(0.3) * 3.2 * dt
+	var c: Dictionary = P992Presets.TABLE[quality]
+	var ground := Vector3(place.albedo[0], place.albedo[1], place.albedo[2]).lerp(Vector3(0.78, 0.8, 0.82), place.snow[month])
+
+	var ground_m: float = place.get("alt_m", 0.0)   # table heights are above the road
+	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
+	var heading := 0.0
+	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
+	var burst := _snap > 0 and gpu.ready
+	if _phase == 0 or burst:
+		_meta[_maps[2]] = {"cam": Vector3(pos.x, height, pos.z), "low": _low_wind, "high": _high_wind, "az": heading, "t": clock, "seed": _frame % 97}
+	var m: Dictionary = _meta[_maps[2]]
+	var sd: Vector3 = state.sun_dir
+	var md: Vector3 = state.moon_dir
+	var ms: Vector3 = a.sca
+	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
+		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
+		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city, 0.0, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
+		ground.x, ground.y, ground.z, 0, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
+	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
+	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
+	if burst:
+		_snap -= 1
+		_air_key = key
+		gpu.frame(p, true, true, true, -1)
+		if any_cloud:
+			for q in _phases:
+				p[40] = q
+				gpu.frame(p, false, false, false, _maps[2])
+		_maps = [_maps[2], _maps[2], (_maps[2] + 1) % 3]
+		_phase = 0
+		if env.sky == null: _attach = true
+	elif gpu.ready:
+		var remade := false
+		for i in key.size(): if _air_key.is_empty() or absf(key[i] - _air_key[i]) > 0.004 * absf(key[i]) + 1e-9: remade = true
+		if remade: _air_key = key
+		gpu.frame(p, remade, remade or _frame % c.sky_every == 0, _frame % c.shadow_every == 1, _maps[2] if any_cloud else -1)
+		_phase += 1
+		if _phase >= _phases:
+			_phase = 0
+			_maps = [_maps[1], _maps[2], 3 - _maps[1] - _maps[2]]
+
+	# Direct light. The cloud shade at the camera is measured on the GPU and followed softly.
+	var shade := gpu.shade_at_camera if any_cloud else 1.0
+	shade = lerpf(shade, 0.0, smoothstep(0.75, 1.0, closed) * (1.0 - w.direct))
+	var esun := ts * TOA
+	_set_light(sun, sd, esun * maxf(shade, 0.02), alt > -1.0)
+	var tm := _to_space(height, md.y, a, fog, w.fog_h)
+	_set_light(moon, md, tm * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
+	sun_klux = esun * shade
+	var esky_lum := clear * lerpf(1.0, w.trans, closed)
+	sky_klux = tone * maxf(esky_lum - esun.dot(LUMA) * maxf(sd.y, 0.0) * lerpf(1.0, 0.0, closed), 0.12 * esky_lum) + Vector3.ONE * (city + tm.dot(LUMA) * moon_top * 0.2) * 2.0
+
+	# Exposure: light on level ground and on upright things facing the sun, and never below what street lamps give at night.
+	var level := (sky_klux.dot(LUMA) + sun_klux.dot(LUMA) * maxf(sd.y, 0.0)) * 1000.0
+	var square := sun_klux.dot(LUMA) * 1000.0 * (1.0 - maxf(sd.y, 0.0))
+	var e := log(maxf(level + 0.3 * square, 1e-6) / 2.5) / log(2.0)
+	e += 0.10 * maxf(0.0, 12.0 - e) + 0.5 * place.snow[month] * smoothstep(4.0, 12.0, e)
+	e = log(pow(2.0, maxf(e, place.night_ev - 8.0)) + pow(2.0, place.night_ev)) / log(2.0)
+	e += lerpf(0.3, 1.25, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
+	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
+	ev = ev_target if dt <= 0.0 or _snap > 0 else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))
+	attributes.exposure_sensitivity = 100.0 * 16.0 * 60.0 / pow(2.0, ev)
+	white_k = 5500.0 + 700.0 * w.cover + 500.0 * smoothstep(12.0, 4.0, alt) * (1.0 - w.cover)
+	white_k = lerpf(white_k, 4400.0 if place.night_ev >= 2.0 else 5000.0, maxf(smoothstep(-4.0, -10.0, alt), enclosed))
+	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
+	var total := sky_klux + sun_klux * maxf(sd.y, 0.15)
+	total /= maxf(total.dot(LUMA), 1e-9)
+	var auto_k := 0.85 * smoothstep(2.0, 25.0, alt) + 0.3 * (1.0 - smoothstep(2.0, 25.0, alt))
+	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
+	day /= day.dot(LUMA * total)
+	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
+	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
+	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
+		lamp_level = lamps
+		lamps_changed.emit(lamps)
+
+	# Godot 4.8 bakes the exposure into the sky's reflection map and multiplies by it again (sky.cpp: baked_exposure holds only the
+	# luminance multiplier). So the engine's factor is held at exactly 1 and the sky shader applies the exposure itself.
+	var norm := kcd_to_picture() / 1000.0
+	env.background_intensity = 1.0 / norm if physical else 1.0
+	sky_mat.set_shader_parameter("exposure", kcd_to_picture())
+	air.esun = Color(esun.x, esun.y, esun.z, maxf(shade, 0.02))
+	air.esky = Color(maxf(sky_klux.x, 1e-7), maxf(sky_klux.y, 1e-7), maxf(sky_klux.z, 1e-7), kcd_to_picture())
+	air.sun_dir = sd if alt > -1.0 else md
+	air.shade = 1.0 if any_cloud and c.cloud_shade else 0.0
+	_sky_uniforms(sd, md, moon_top, height, any_cloud, pos)
+
+## Rec.709 gains that make light of this colour temperature neutral, brightness kept (as World/sky_atmosphere.py).
+static func white_gains(k: float) -> Vector3:
+	var x := -4.6070e9 / (k * k * k) + 2.9678e6 / (k * k) + 99.11 / k + 0.244063
+	var y := -3.0 * x * x + 2.87 * x - 0.275
+	var v := Vector3(x / y, 1.0, (1.0 - x - y) / y)
+	var g := Vector3(1.0 / Vector3(3.2406, -1.5372, -0.4986).dot(v), 1.0 / Vector3(-0.9689, 1.8758, 0.0415).dot(v), 1.0 / Vector3(0.0557, -0.2040, 1.0570).dot(v))
+	return g / g.dot(LUMA)
+
+## Multiply kcd/m2 by this to get the value stored in the picture before tone mapping.
+func kcd_to_picture() -> float:
+	return 1000.0 / (1.2 * pow(2.0, ev))
+
+func _set_light(l: DirectionalLight3D, d: Vector3, e: Vector3, on: bool) -> void:
+	var top := maxf(e.x, maxf(e.y, e.z))
+	l.visible = on and top > 1e-7
+	if not l.visible: return
+	l.light_color = Color(e.x / top, e.y / top, e.z / top).linear_to_srgb()
+	if physical: l.light_intensity_lux = top * 1000.0
+	else: l.light_energy = top * kcd_to_picture() / PI
+	l.global_basis = Basis.looking_at(-d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT)
+
+func _shift(m: Dictionary, pos: Vector3, height: float) -> Vector4:
+	if m.is_empty(): return Vector4(0, 0, 0, 1000)
+	var moved: Vector2 = Vector2(pos.x - m.cam.x, pos.z - m.cam.z) - (_low_wind - m.low if weather.cover > 0.02 else _high_wind - m.high)
+	var h: float = (lerpf(weather.base, weather.top, 0.3) if weather.cover > 0.02 else 9000.0) + place.get("alt_m", 0.0)
+	return Vector4(moved.x, moved.y, m.az, maxf(h - height, 100.0))
+
+func _sky_uniforms(sd: Vector3, md: Vector3, moon_top: float, height: float, any_cloud: bool, pos: Vector3) -> void:
+	var u := {"map_a": gpu.cloud_tex[_maps[0]], "map_b": gpu.cloud_tex[_maps[1]], "map_mix": float(_phase) / _phases, "shift_a": _shift(_meta[_maps[0]], pos, height), "shift_b": _shift(_meta[_maps[1]], pos, height),
+		"sun_dir": sd, "sun_klux": TOA, "moon_dir": md, "moon_klux": moon_top, "cam_height": maxf(height, 1.0), "star_basis": state.stars, "has_clouds": 1.0 if any_cloud else 0.0}
+	for k in u: sky_mat.set_shader_parameter(k, u[k])
+	var g4 := []
+	var gc := PackedVector3Array()
+	for i in 4:
+		var on: bool = i < _glow_uniform.size()
+		g4.append(Vector4(_glow_uniform[i][0], _glow_uniform[i][1], _glow_uniform[i][2], 0) if on else Vector4.ZERO)
+		gc.append(_glow_uniform[i][3] if on else Vector3.ZERO)
+	sky_mat.set_shader_parameter("glow", g4)
+	sky_mat.set_shader_parameter("glow_color", gc)
