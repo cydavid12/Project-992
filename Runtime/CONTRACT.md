@@ -71,3 +71,9 @@ Match the look and the publicly known techniques of the best open-world and driv
 - Miami is only first. Every place uses the same factory: `Runtime/worldgen/build.sh <slug>`, `Runtime/streets`, `Runtime/nature`, `Runtime/scans`, `Runtime/vehicle`, `Runtime/director`, `Runtime/light`, the lab and the same rubric. No second pipeline, nothing rebuilt that exists (`Runtime/tech/VERDICTS.md`).
 - A place consists of data and style: `Runtime/worldgen/districts/<slug>.json`, `Runtime/places/<slug>/` (building style rules, street set, plant list, light notes, own landmarks). Shared code must not contain assumptions that hold only for Miami; owners of shared code accept such fixes quickly.
 - Tracks `rt/place-<slug>` own their place folder and district file. Changes to shared code: small and general, on the owner's branch by message, or directly if the owner agrees.
+
+## Everything built before stays in use (user, 25 December)
+The earlier libraries are the content of the live world, in every place; they are exported, not rebuilt:
+- `Runtime/cast/` (track rt/cast): supercars, original heroes and creatures, people, showpieces, incidents and crashes (other vehicles only, the Porsche is never damaged, nobody is hurt), celebrations, ambient life, from `World/*` to real-time assets with animation, and the event catalogue `Shared/EVENTS.md` wired to the director's event system.
+- `Runtime/venue/` (track rt/venue): stocked stores and landmarks from `World/stores*`, `World/landmarks*`, tunnels between places from `World/tunnel*` as the live transition, the ten-place day (144 minutes each, `Sources/P992Core`), the sound library `Audio/` in the app, and the earlier app features (collection, world clock, settings).
+- The six landscape and fictional places (Norway, Iceland, Swiss Alps, Amalfi, Nocturne, Elysium) reuse their layouts, materials and effects from `Locations/<slug>/` and `Effects/*` on the shared factory.
