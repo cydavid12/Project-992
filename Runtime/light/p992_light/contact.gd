@@ -4,6 +4,8 @@ extends MultiMeshInstance3D
 ## Off: the shadow plan's `contact` flag hides this node. The wide shade is also gated per object so it does not stack on a real shadow.
 
 var _rows := PackedFloat32Array()
+var _casting: Array = []             # [place, reach, direction, cosine of the cone] of the lamps that throw a shadow in this frame
+var _frame := -1
 
 func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -21,8 +23,13 @@ func _ready() -> void:
 	m.shader = preload("contact.gdshader")
 	material_override = m
 
-func open() -> void:
+func open(lamps: Node = null) -> void:
 	_rows = PackedFloat32Array()
+	_frame = -1
+	if lamps == null or lamps.get("_pool") == null: return
+	_casting.clear(); _frame = Engine.get_process_frames()      # the two or three lamps with a shadow are looked up once, not for every car and bench
+	for l in lamps._pool:
+		if l is SpotLight3D and l.visible and l.shadow_enabled and l.shadow_opacity >= 0.2: _casting.append([l.global_position, l.spot_range, -l.global_basis.z, cos(deg_to_rad(l.spot_angle * 0.96))])
 
 func count() -> int:
 	return _rows.size() / 16
@@ -54,6 +61,12 @@ func sun_cover_of(rig) -> float:
 ## 1 when this point is inside a lamp that is actually casting a shadow. `casts` is false for the small parts the lamp atlas skips.
 func lamp_on(at: Vector3, lamps: Node, casts: bool) -> float:
 	if not casts or lamps == null: return 0.0
+	if _frame == Engine.get_process_frames():
+		for q: Array in _casting:
+			var way: Vector3 = at - q[0]
+			var far := way.length()
+			if far <= q[1] and far >= 0.05 and (q[2] as Vector3).dot(way / far) >= q[3]: return 1.0
+		return 0.0
 	for l in lamps.get("_pool"):
 		if not (l is SpotLight3D): continue
 		var s: SpotLight3D = l

@@ -42,7 +42,7 @@ func _process(_d: float) -> void:
 	_lights(p)
 	var use_pad := _pad != null and contact
 	if _pad: _pad.set("visible", use_pad)
-	if use_pad: _cover = float(_pad.call("sun_cover_of", main.rig)); _pad.call("open")
+	if use_pad: _cover = float(_pad.call("sun_cover_of", main.rig)); _pad.call("open", main.rig.lamps)
 	_people(p)
 	if use_pad: _feet_now(); _cars_feet(); _pad.call("close")
 	_wait -= 1
@@ -163,7 +163,7 @@ func _tile(t: Node3D) -> void:
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or n.layers != 1: continue
 		var mesh: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null
 		if mesh == null: continue
-		if _foot_ok(n, mesh) and not _feet.has(n): _feet.append(n)
+		if _foot_ok(n, mesh): _feet.append(n); _feet_at = Vector3.INF
 		var g := group(n, mesh.get_aabb().get_longest_axis_size())
 		if g == 0: continue
 		_parts.append([n, 1, g])
@@ -211,29 +211,39 @@ func _foot_ok(n: GeometryInstance3D, mesh: Mesh) -> bool:
 	var h := maxf(a.x, a.z)
 	return h >= 0.12 and h <= 8.0 and a.y <= 12.0
 
+## Street things do not move: where each stands and how large its shade is, is worked out once, and only those near the camera are looked at every frame.
+var _feet_at := Vector3.INF; var _feet_from := Vector3.INF; var _near_feet: Array = []
 func _feet_now() -> void:
-	_feet = _feet.filter(func(n): return is_instance_valid(n))
-	var eye: Vector3 = main.cam.global_position; var lamps: Node = main.rig.lamps; var nput: int = _pad.call("count")
-	for n in _feet:
+	var eye: Vector3 = main.cam.global_position; var o := Vector3(main.origin[0], main.origin[1], main.origin[2])
+	if o != _feet_from or Vector2(eye.x - _feet_at.x, eye.z - _feet_at.z).length() > 6.0: _feet_from = o; _feet_at = eye; _find_feet(eye)
+	var lamps: Node = main.rig.lamps; var nput: int = _pad.call("count"); var lit := (int(lamps.caster_mask) & 1) != 0
+	for q: Array in _near_feet:
 		if nput >= 900: return
-		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
-			var mm: MultiMesh = n.multimesh; var ab: AABB = mm.mesh.get_aabb()
-			for i in mm.visible_instance_count:
-				if nput >= 900: return
-				if _put_foot(n.global_transform * mm.get_instance_transform(i), ab, eye, lamps, n): nput += 1
-		elif n is MeshInstance3D and n.mesh:
-			if _put_foot(n.global_transform, n.mesh.get_aabb(), eye, lamps, n): nput += 1
+		var c: Vector3 = q[1]; var n: Variant = q[0]
+		if Vector2(c.x - eye.x, c.z - eye.z).length() > 55.0 or not is_instance_valid(n): continue
+		var wide: float = 1.0 - maxf(_cover, float(_pad.call("lamp_on", c, lamps, lit and (n.layers & 1) != 0)))
+		_pad.call("put", c, q[2], q[3], wide, 0.0, q[4]); nput += 1          # 0: tyre spots are only for cars (_cars_feet). A bench would get four dots.
 
-func _put_foot(it: Transform3D, ab: AABB, eye: Vector3, lamps: Node, n: GeometryInstance3D) -> bool:
-	var center: Vector3 = it * ab.get_center()
-	if Vector2(center.x - eye.x, center.z - eye.z).length() > 55.0: return false
-	var sz := Vector2(ab.size.x, ab.size.z); var yaw := it.basis.get_euler().y
-	var quad := sz + Vector2(0.9, 0.9); var bottom := (it * ab).position.y + 0.03
-	var casts := (n.layers & 1) != 0 and (int(lamps.caster_mask) & 1) != 0
-	var wide: float = 1.0 - maxf(_cover, float(_pad.call("lamp_on", Vector3(center.x, bottom, center.z), lamps, casts)))
-	var kind := 0.0   # tyre spots are only for cars (_cars_feet). A bench would get four dots.
-	_pad.call("put", Vector3(center.x, bottom, center.z), quad, yaw, wide, kind, Vector2(sz.x / quad.x, sz.y / quad.y))
-	return true
+func _find_feet(eye: Vector3) -> void:
+	_feet = _feet.filter(func(n) -> bool: return is_instance_valid(n)); _near_feet = []
+	for n: GeometryInstance3D in _feet:
+		if not n.is_inside_tree(): continue
+		var at := n.global_transform; var had: Array = n.get_meta("feet", [])
+		if had.is_empty() or had[0] != at:
+			had = [at]
+			if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
+				var mm: MultiMesh = n.multimesh; var ab: AABB = mm.mesh.get_aabb()
+				for i in mm.visible_instance_count: had.append(_foot(at * mm.get_instance_transform(i), ab))
+			elif n is MeshInstance3D and n.mesh: had.append(_foot(at, n.mesh.get_aabb()))
+			n.set_meta("feet", had)
+		for i in range(1, had.size()):
+			var c: Vector3 = had[i][0]
+			if Vector2(c.x - eye.x, c.z - eye.z).length() < 61.5: _near_feet.append([n, c, had[i][1], had[i][2], had[i][3]])
+
+## [middle on the ground, metres of the quad, yaw, share of the thing in it]
+static func _foot(it: Transform3D, ab: AABB) -> Array:
+	var center: Vector3 = it * ab.get_center(); var sz := Vector2(ab.size.x, ab.size.z); var quad := sz + Vector2(0.9, 0.9)
+	return [Vector3(center.x, (it * ab).position.y + 0.03, center.z), quad, it.basis.get_euler().y, Vector2(sz.x / quad.x, sz.y / quad.y)]
 
 func _cars_feet() -> void:
 	var eye: Vector3 = main.cam.global_position; var lamps: Node = main.rig.lamps

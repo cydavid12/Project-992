@@ -42,6 +42,9 @@ func _lod(t: Vector2i, d: float) -> int:
 		if d <= float(l[i].max_distance) * (1.12 if i == held else 1.0): return i
 	return -1
 
+## Will the next update() plan, and so need the way ahead?
+func due() -> bool: return (_tick + 1) % 6 == 0
+
 ## `ahead`: x, y, z triplets along the coming route, nearest first. `eager` finishes everything near before returning (start, screenshots).
 func update(x: float, z: float, ahead: PackedFloat64Array, eager := false) -> void:
 	if source == null: return

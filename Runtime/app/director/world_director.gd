@@ -750,30 +750,48 @@ func guidance() -> Dictionary:
 ## Points every `step` metres along the way ahead, nearest first, one step ahead of the car: x, y, z triplets.
 func way_ahead(metres: float, step: float) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
+	out.resize((int(metres / step) + 2) * 3)
+	var n := 0
 	var d := step
 	var p: PackedInt32Array = sim.path[0]
+	var st: PackedFloat64Array = sim.start[0]
 	var o: float = sim.odo[0]
 	var last := -1
 	for m in range(sim.pi[0], p.size()):
-		var a: float = sim.start[0][m] - o
-		while d <= metres and d < a + graph.lane_len[p[m]]:
+		var a: float = st[m] - o
+		var end_here: float = a + graph.lane_len[p[m]]
+		while d <= metres and d < end_here:
 			var q := graph.pos(p[m], d - a)
-			out.append_array([q.x, q.y, q.z])
+			out[n] = q.x
+			out[n + 1] = q.y
+			out[n + 2] = q.z
+			n += 3
 			d += step
 		last = m
-	var end: float = sim.start[0][last] - o + graph.lane_len[p[last]]
-	var e := graph.edge_of(p[last])
-	var on_route := false
-	for i in range(sim.ridx, sim.route.size()):
-		if on_route:
-			var l := graph.edge_lane0[sim.route[i]] + graph.edge_lanes[sim.route[i]] / 2
-			while d <= metres and d < end + graph.lane_len[l]:
-				var q := graph.pos(l, maxf(d - end, 0.0))
-				out.append_array([q.x, q.y, q.z])
-				d += step
-			end += graph.lane_len[l]
-		elif sim.route[i] == e:
-			on_route = true
+		if d > metres:
+			break
+	if d <= metres:                                            # beyond the lanes it has already chosen
+		var end: float = st[last] - o + graph.lane_len[p[last]]
+		var e := graph.edge_of(p[last])
+		var on_route := false
+		var route: PackedInt32Array = sim.route
+		for i in range(sim.ridx, route.size()):
+			if on_route:
+				var l := graph.edge_lane0[route[i]] + graph.edge_lanes[route[i]] / 2
+				var far := end + graph.lane_len[l]
+				while d <= metres and d < far:
+					var q := graph.pos(l, maxf(d - end, 0.0))
+					out[n] = q.x
+					out[n + 1] = q.y
+					out[n + 2] = q.z
+					n += 3
+					d += step
+				end = far
+				if d > metres:
+					break
+			elif route[i] == e:
+				on_route = true
+	out.resize(n)
 	return out
 
 

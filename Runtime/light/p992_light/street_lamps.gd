@@ -31,6 +31,7 @@ var _reach := 0.0                     # metres the real lights cover now: real_r
 var _reach_to := 0.0
 var _shadow_reach := 1.0              # distance of the nearest lamp without a shadow: shadows fade out up to there, so none switches on or off in sight
 var _rig: P992Light
+var _slot := 0                        # shadow slot in pixels, asked once a frame
 var soft_quality := 2                 # positional filter, the app preset's "soft". Balanced is 2. The engine widens the kernel by this, and the bias below is divided back out.
 const _FILTER_R := [1.0, 1.5, 2.0, 2.0, 3.0, 4.0]   # shadow filter quality 0..5, same radii the renderer uses
 const _SUB_N := [0, 1, 4, 16, 64, 256, 1024]         # Viewport quadrant subdiv enum -> how many shadows share that quadrant
@@ -80,7 +81,7 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 	add_child(g)
 	# Every circuit has its own light sensor, so districts come on one after another at dusk.
 	var turn := 0.25 + 0.5 * (absi(hash(Vector3i(lamps[0].origin / 60.0))) % 1000) / 1000.0 if lamps.size() > 0 else 0.5
-	_groups[id] = {"node": g, "at": lamps, "kind": k, "color": col, "turn": turn, "on": -1.0}
+	_groups[id] = {"node": g, "at": lamps, "kind": k, "color": col, "turn": turn, "on": -1.0, "full": beam(k)}
 
 ## Furniture of rt/streets with a lamp on it: where the light leaves the post (its own space, -Z over the road) and its glass.
 const POST := {"lamp_cobra": [Vector3(0, 9.55, -2.95)], "lamp_led": [Vector3(0, 9.0, -2.2)], "lamp_double": [Vector3(0, 11.1, -2.7), Vector3(0, 11.1, 2.7)], "lamp_black": [Vector3(0, 8.6, -2.15)],
@@ -119,6 +120,7 @@ func shift(d: Vector3) -> void:
 func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	level = lamp_level
 	_rig = rig
+	_slot = slot_px(get_viewport())
 	var far := 1.0 if rig.physical else rig.kcd_to_picture() / 1000.0   # nits, or picture values when the project has no physical units
 	var eye := camera.global_position
 	var fwd := -camera.global_basis.z
@@ -129,10 +131,14 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		var want := 1.0 if level > g.turn else 0.0
 		g.on = want if g.on < 0.0 else move_toward(g.on, want, dt / (45.0 if g.kind.k < 2500.0 else 1.2))
 		g.node.visible = g.on > 0.0
-		g.cd = beam(g.kind) * g.on
-		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", far * g.on)
-		var pool: ShaderMaterial = g.node.get_child(0).material_override
-		pool.set_shader_parameter("near_m", _reach * 0.75); pool.set_shader_parameter("near_full_m", maxf(_reach, 0.1))
+		g.cd = g.full * g.on
+		var lit: float = far * g.on
+		if g.get("lit", -1.0) != lit:             # only what is new goes to the renderer: a town has a hundred groups, and most frames change none
+			g.lit = lit
+			for n in g.node.get_children(): n.material_override.set_shader_parameter("level", lit)
+		if g.get("reach", -1.0) != _reach:
+			g.reach = _reach; var pool: ShaderMaterial = g.node.get_child(0).material_override
+			pool.set_shader_parameter("near_m", _reach * 0.75); pool.set_shader_parameter("near_full_m", maxf(_reach, 0.1))
 	_tick -= 1
 	_shadow_reach = real_range
 	for i in range(shadowed, _pool.size()): if _pool[i].visible: _shadow_reach = minf(_shadow_reach, _pool[i].global_position.distance_to(eye))
@@ -198,11 +204,14 @@ static func shadow_fit(cone: float, height: float, px: int, blur: float, quality
 func _fit(l: SpotLight3D) -> void:
 	if not l.visible or not l.has_meta("group"): return
 	var k: Dictionary = l.get_meta("group").kind
-	var f := shadow_fit(float(k.cone), float(k.height), slot_px(get_viewport()), l.shadow_blur, soft_quality)
+	var key := Vector3(_slot, l.shadow_blur, soft_quality)
+	if k.get("fit_for") != key: k.fit_for = key; k.fit = shadow_fit(float(k.cone), float(k.height), _slot, l.shadow_blur, soft_quality)      # the same for all lamps of a group
+	var f: Vector2 = k.fit
 	if not is_equal_approx(l.shadow_bias, f.x): l.shadow_bias = f.x
 	if not is_equal_approx(l.shadow_normal_bias, f.y): l.shadow_normal_bias = f.y
 
 func _fit_all() -> void:
+	_slot = slot_px(get_viewport())
 	for l in _pool: _fit(l)
 
 ## Candela straight down of a lamp whose whole light leaves through its cone.

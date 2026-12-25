@@ -19,6 +19,8 @@ var _poll := 0
 var _called := false                 # the app calls travel() itself
 var cities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_here("data/cities.json")))
 var city: Dictionary = cities.miami
+var _home: Array = curve(city.windows.home)
+var _office: Array = curve(city.windows.office)
 const GLOBALS := ["p992_lit_home", "p992_lit_office", "p992_lit_shop"]   # share of windows lit now; see API.md
 
 func _init() -> void:
@@ -54,6 +56,7 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 			if gap < best: best = gap; slug = s
 		place = _tables.places[slug].duplicate()
 		city = cities.get(slug, cities.miami)
+		_home = curve(city.windows.home); _office = curve(city.windows.office)
 		night_k = city.balance_k
 		city_glow = city.city_glow
 		place.lat = lat; place.lon = lon
@@ -85,8 +88,8 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 
 	var h := fposmod(unix_utc / 3600.0 + place.utc + P992Almanac.dst_hours(place.dst, date.year, floorf(unix_utc / 86400.0)), 24.0)
 	var dark := smoothstep(0.0, 0.5, lamp_level)
-	rs.global_shader_parameter_set("p992_lit_home", by_hour(city.windows.home, h) * dark)
-	rs.global_shader_parameter_set("p992_lit_office", by_hour(city.windows.office, h) * maxf(dark, 0.35))
+	rs.global_shader_parameter_set("p992_lit_home", on_curve(_home, h) * dark)
+	rs.global_shader_parameter_set("p992_lit_office", on_curve(_office, h) * maxf(dark, 0.35))
 	rs.global_shader_parameter_set("p992_lit_shop", 1.0 if h > 8.0 and h < city.shop_close or h + 24.0 < city.shop_close else 0.12)
 	# The app's presets switch SDFGI on; it is replaced by the street probes. Fog in the volume is only for beams in thick air.
 	env.sdfgi_enabled = false
@@ -111,15 +114,23 @@ func _follow(delta: float) -> void:
 	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
 
 static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, closed over midnight
-	var k := []
+	return on_curve(curve(t), h)
+
+## The hours of such a table in order, and their values: worked out once per city, not every frame.
+static func curve(t: Dictionary) -> Array:
+	var k := []; var v := []
 	for x in t: k.append(float(x))
 	k.sort()
-	var get_v := func(x): for y in t: if is_equal_approx(float(y), x): return float(t[y])
+	for x in k: for y in t: if is_equal_approx(float(y), x): v.append(float(t[y])); break
+	return [k, v]
+
+static func on_curve(c: Array, h: float) -> float:
+	var k: Array = c[0]; var v: Array = c[1]
 	for i in k.size():
 		var a: float = k[i]
 		var b: float = k[i + 1] if i + 1 < k.size() else k[0] + 24.0
-		if h >= a and h < b: return lerpf(get_v.call(a), get_v.call(k[(i + 1) % k.size()]), (h - a) / (b - a))
-	return get_v.call(k[0])
+		if h >= a and h < b: return lerpf(v[i], v[(i + 1) % k.size()], (h - a) / (b - a))
+	return v[0]
 
 ## A tile has arrived. Its lamp globes are for the eye only: inside a reflection probe they would light the street a second time.
 func _tile_in(tile: Node) -> void:

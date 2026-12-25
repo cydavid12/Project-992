@@ -7,6 +7,11 @@ var now := {}
 var _slug := ""
 var failed := ""                     ## why setup() gave up; "" = all is well
 var _u := 0.0
+## Worked out once per picture: the app, the cast and the sound all ask. The keys belong to the `now` they were made from.
+var _cars: Array = []
+var _cars_of := {}
+var _air := {}
+var _air_of := {}
 
 
 ## Graph file, first found: <world_dir>/director.p9g, user://director/<slug>.p9g, res://director/graphs/<slug>.p9g, and this repository's cache/director.
@@ -72,8 +77,13 @@ func ego() -> Dictionary:
 	return r
 
 
+## The same list for everybody who asks in one picture: what the app changes in it (night, height on a ramp) the cast sees too.
 func traffic() -> Array:
+	if is_same(_cars_of, now) and not now.is_empty():
+		return _cars
 	var out := []
+	_cars = out
+	_cars_of = now
 	for t in now.get("traffic", []):
 		var r := _mid(t.pose, World.Sim.KINDS[t.kind][0] * 0.58)
 		r.merge({"id": t.seed, "kind": t.kind, "seed": t.seed, "speed": t.speed, "steer": 0.0, "brake": 1.0 if t.brake else 0.0, "indicator": t.indicator, "lamps": t.lights, "crumple": t.get("crumple", 0.0)})
@@ -117,6 +127,13 @@ func route_ahead(metres: float, step_m: float) -> PackedFloat64Array: return cor
 func weather() -> Dictionary:
 	if core == null:
 		return {}
+	if not is_same(_air_of, now):
+		_air_of = now
+		_air = _weather()
+	return _air.duplicate()                                    # a tunnel takes the rain out of its copy
+
+
+func _weather() -> Dictionary:
 	var w: Dictionary = now.weather
 	var a := deg_to_rad(w.wind_from + 180.0)
 	return {"cloud": w.cloud, "rain": clampf(sqrt(w.rain / 14.0), 0.0, 1.0), "snowfall": clampf(sqrt(w.snowfall / 3.0), 0.0, 1.0), "wetness": w.wet, "snow": w.snow_land, "snow_road": w.snow_road, "fog": clampf((log(30000.0) - log(w.visibility)) / (log(30000.0) - log(150.0)), 0.0, 1.0),
