@@ -118,6 +118,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.now = local
 	sim.strict = not path.is_empty()
 	sim.plan = plan
+	sim.bays = ambient.bays
 	var m = places.get(p)
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)

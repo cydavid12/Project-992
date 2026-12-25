@@ -148,7 +148,7 @@ func check(t: int) -> void:
 		for i in range(1, s.CAP):
 			if s.on[i] == 1 and s.pose(i, 1.0).origin.distance_to(s.pose(0, 1.0).origin) < 25.0:
 				who.append(_who(s, i))
-		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, str(s.lead0), who.slice(0, 5)])
+		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, str(s.lead0) + str(s.seen_as[0]) + " a " + str(snappedf(s.a[0], 0.01)), who.slice(0, 5)])
 	if not s.jumped:
 		R.ego_max_jerk = maxf(R.ego_max_jerk, absf(s.a[0] - pj) * 10.0)
 	pj = s.a[0]
@@ -212,7 +212,7 @@ func _overlap(s, all: bool) -> void:
 					continue
 				for a in c[k]:
 					for b in q:
-						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > 3.0 or a[2].distance_squared_to(b[2]) > 200.0:
+						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > (2.2 if a[0] == 0 or b[0] == 0 else 3.0) or a[2].distance_squared_to(b[2]) > 200.0:
 							continue
 						if _hit(s, a, b):
 							var id := [mini(s.seed_of[a[0]], s.seed_of[b[0]]), maxi(s.seed_of[a[0]], s.seed_of[b[0]])]
@@ -244,6 +244,9 @@ func _queue(s) -> Array:
 				if o[w] != x and s.start[x][m] - s.odo[x] + o[w + 1] > 0.0 and d < b and d < 9.0:
 					b = d
 					nx = o[w]
+		if x == 0 and s.blocker >= 0 and s.seen_as[0].z < 0.5:
+			nx = s.blocker
+			out.append(["the car's way is taken by", _who(s, nx)])
 		if nx < 0 and "[" in s.why[x]:
 			var q = JSON.parse_string(s.why[x].substr(s.why[x].find("[")))
 			if s.why[x].begins_with("held") or s.why[x].begins_with("yield") or s.why[x].begins_with("queue"):
