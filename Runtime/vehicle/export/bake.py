@@ -59,16 +59,14 @@ def main(d, lod, atlas, what):
         if what in ("color", "orm_r", "orm_m"):
             emit(m, dict(color="Color", orm_r="Roughness", orm_m="Metallic")[what])
         n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = img; m.node_tree.nodes.active = n
-    obs, keys = [], sorted({k.rsplit("|", 1)[0] for k in Q.files})
+    keys = sorted({k.rsplit("|", 1)[0] for k in Q.files}); parts, base = [], 0      # one joined object: Blender rewrites the whole picture for every object it bakes
     for k in keys:
         node, cls = k.split("|")
-        if group(node) != atlas:
+        if group(node) != atlas or what == "ao" and cls == "glass":
             continue
-        P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU")
-        o = new_mesh(k, P, I, N, U, M[I[:, 0]], mats)
-        o.matrix_world = [list(r) for r in np.array(J["rig"][node]["world"])]; obs.append(o)
-        if what == "ao" and cls == "glass":
-            o.hide_render = True; obs.pop()
+        P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); W = np.array(J["rig"][node]["world"]) if atlas == "body" else np.eye(4)
+        parts.append((P @ W[:3, :3].T + W[:3, 3], N @ W[:3, :3].T, I + base, M[I[:, 0]], U)); base += len(P)
+    P, N, I, M, U = (np.concatenate(x) for x in zip(*parts)); obs = [new_mesh("low", P, I, N, U, M, mats)]
     if what == "ao":                                    # ground under the car, so that the floor and sills are dark as on a road
         if atlas == "body":
             g = new_mesh("ground", np.array([[-9, -9, 0], [9, -9, 0], [9, 9, 0], [-9, 9, 0]], float), np.array([[0, 1, 2], [0, 2, 3]]))
@@ -80,12 +78,10 @@ def main(d, lod, atlas, what):
     if what == "normal":                                # the finished surface, read by the reduced one
         Z = np.load(os.path.join(d, "raw.npz")); S = np.load(os.path.join(d, "seen.npz")); hi = []
         for node in {k.split("|")[0] for k in keys if group(k.split("|")[0]) == atlas}:
-            s = S[node]; h = new_mesh("hi", Z[node + "|V"], Z[node + "|T"][s], Z[node + "|N"][s]); h.data.materials.append(grey); h.matrix_world = [list(r) for r in np.array(J["rig"][node]["world"])]; hi.append(h)
+            s = S[node]; h = new_mesh("hi", Z[node + "|V"], Z[node + "|T"][s], Z[node + "|N"][s]); h.data.materials.append(grey); hi.append(h)
         for o in obs:
             o.data.materials.clear(); m = bpy.data.materials.new("t"); m.use_nodes = True; n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = img; m.node_tree.nodes.active = n; o.data.materials.append(m)
         bpy.ops.object.select_all(action="DESELECT")
-        with bpy.context.temp_override(active_object=obs[0], selected_editable_objects=obs):
-            bpy.ops.object.join()
         o = obs[0]; b.use_selected_to_active = True; b.cage_extrusion = .0015; b.max_ray_distance = .004
         for h in hi:
             h.select_set(True)
