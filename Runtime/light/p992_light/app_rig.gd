@@ -13,6 +13,8 @@ var probes := P992StreetProbes.new()
 var lamps := P992StreetLamps.new()
 var _origin := Vector3.INF
 var _seen := {}
+var _posts := {}                     # lamp posts found in the tiles, by instance id
+var _tiles_seen: Node
 var _poll := 0
 var cities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_here("data/cities.json")))
 var city: Dictionary = cities.miami
@@ -99,6 +101,10 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 func _follow(delta: float) -> void:
 	var m := get_parent()
 	if m == null or not ("director" in m and "car" in m and "origin" in m) or m.director == null or m.car == null: return
+	if "tiles" in m and m.tiles != _tiles_seen:
+		_tiles_seen = m.tiles
+		if _tiles_seen.has_signal("entered"): _tiles_seen.entered.connect(func(n, _t = null, _l = null): _tile_in(n))
+		for n in _tiles_seen.get_children(): _tile_in(n)
 	travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
 	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
 
@@ -113,11 +119,20 @@ static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, clos
 		if h >= a and h < b: return lerpf(get_v.call(a), get_v.call(k[(i + 1) % k.size()]), (h - a) / (b - a))
 	return get_v.call(k[0])
 
+## A tile has arrived. Its lamp globes are for the eye only: inside a reflection probe they would light the street a second time.
+func _tile_in(tile: Node) -> void:
+	var announced := false
+	for c in tile.get_children(): announced = announced or c.is_in_group("p992_lamps")
+	for n: MultiMeshInstance3D in tile.find_children("*lamp_*", "MultiMeshInstance3D", true, false):
+		n.layers = LAYER_EYE
+		if announced or String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the app lit it, or the same posts again, coarser
+		if lamps.adopt(n, city): _posts[n.get_instance_id()] = true
+
 ## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
 func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
 	if probes.get_parent() == null:
-		add_child(probes); add_child(lamps)
 		if quality in ["test", "low"]: probes.ahead = 2; lamps.real_lights = 14
+		add_child(probes); add_child(lamps)
 	var o := Vector3(origin[0], origin[1], origin[2])
 	if _origin != Vector3.INF and o != _origin:
 		probes.shift(_origin - o); lamps.shift(_origin - o)
@@ -129,22 +144,17 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 	if _poll <= 0:   # tiles announce lamps with a node in group "p992_lamps": meta "lamps" Array[Transform3D] in the node's space, meta "kind"
 		_poll = 45
 		var now := {}
-		# Glowing globes inside a probe would light the street a second time: the posts are for the eye only.
-		if m_tiles():
-			for n in m_tiles().find_children("*lamp_*", "MultiMeshInstance3D", true, false): n.layers = LAYER_EYE
 		for n in get_tree().get_nodes_in_group("p992_lamps"):
 			now[n.get_instance_id()] = true
 			if not _seen.has(n.get_instance_id()):
 				var at: Array[Transform3D] = []
 				for t in n.get_meta("lamps"): at.append(n.global_transform * t)
 				lamps.add_group(n.get_instance_id(), at, _kind(n.get_meta("kind", "led")), n.get_meta("height", 0.0))
-		if m_tiles() and get_tree().get_nodes_in_group("p992_lamps").is_empty():   # the app registers the posts itself: then this search rests
-			for n in m_tiles().find_children("*lamp_*", "MultiMeshInstance3D", true, false) + m_tiles().find_children("*signal_mast_lamp*", "MultiMeshInstance3D", true, false):
-				if String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the same posts again, coarser
-				var id: int = n.get_instance_id()
-				if _seen.has(id) or lamps.adopt(n, city): now[id] = true
+		for k in _posts:
+			if is_instance_id_valid(k): now[k] = true
 		for k in _seen: if not now.has(k): lamps.remove_group(k)
 		_seen = now
+		for k in _posts.keys(): if not now.has(k): _posts.erase(k)
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self)
 

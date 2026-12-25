@@ -80,7 +80,7 @@ func adopt(n: MultiMeshInstance3D, city: Dictionary) -> bool:
 	var key := ""
 	var called := String(n.name).trim_prefix("st_").trim_prefix("f_")   # tiles of worldgen: f_lamp_led_0_1_0, street kit: lamp_led_..., packed: st_lamp_led_...
 	for k in POST: if called.begins_with(k) and key.length() < k.length(): key = k
-	if key == "" or String(n.name).contains("pane") or n.multimesh == null or not n.is_visible_in_tree(): return false
+	if key == "" or String(n.name).contains("pane") or n.multimesh == null: return false
 	var at: Array[Transform3D] = []
 	for i in n.multimesh.instance_count:
 		var t := n.global_transform * n.multimesh.get_instance_transform(i)
