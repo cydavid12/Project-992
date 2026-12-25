@@ -72,7 +72,7 @@ func once(id: String, gain := 1.0, bus := "events") -> void:
 
 func _settings() -> void:
 	var s: Object = venue.settings; var was := muted
-	if s and not main.opt.has("sound"): muted = not s.values.audio; volume = float(s.values.get("volume", 0.5))
+	if s and not main.opt.has("sound"): muted = not s.values.audio; var c: Node = venue.part("collection"); volume = c.choice.volume if c else 0.5
 	else: muted = not main.opt.has("sound"); volume = main.opt.num("sound", 0.5)
 	if was and not muted: quiet_start = 0.0
 	AudioServer.set_bus_mute(0, muted)
