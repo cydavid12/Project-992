@@ -171,7 +171,7 @@ func open_world(s: String) -> void:
 		director = (load("res://standin/director.gd") as GDScript).new()
 		if not "director" in standins: standins.append("director")
 	add_child(director)
-	var ready: Variant = director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab")), "state_dir": "user://state"})
+	var ready: Variant = director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992 if opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab") or opt.has("endurance") else 0)), "alone": WorldSource.installed(opt.text("world-root")).size() < 2, "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab")), "state_dir": "user://state"})
 	if ready is bool and not ready: refused = director.failed; return      # never a free drive on a graph the path was not made for
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	elif opt.has("at") or opt.has("km"): refused = "--at and --km need a built world with a road graph; there is none for %s" % slug
@@ -233,7 +233,15 @@ func whereabouts() -> Dictionary:
 
 func _clock() -> Dictionary:
 	var c := civil_unix()
-	return {"civil_unix": c, "utc": c - float(place.get("utc_offset_hours", 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
+	return {"civil_unix": c, "utc": c - (float(place.get("utc_offset_hours", 0.0)) + (1.0 if _summer(c) else 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
+
+## Summer time of the place: without it the sun over Miami set an hour early from March to November.
+var _dst := {}
+func _summer(c: float) -> bool:
+	if _dst.get("of") != slug or absf(c - _dst.at) > 600.0:
+		var sky: GDScript = load("res://director/sky_clock.gd")
+		_dst = {"of": slug, "at": c, "on": sky.WHERE.has(slug) and sky.summer_time(sky.WHERE[slug][3], c)}
+	return _dst.on
 
 func _rebase(e: Dictionary, force := false) -> void:
 	if not force and absf(e.x - origin[0]) < REBASE_M and absf(e.z - origin[2]) < REBASE_M: return

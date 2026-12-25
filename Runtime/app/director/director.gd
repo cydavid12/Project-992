@@ -34,6 +34,7 @@ func setup(ctx: Dictionary) -> bool:
 		return false
 	core.files[_slug] = f
 	core.worlds[_slug] = ctx.get("world_dir", "")
+	core.alone = ctx.get("alone", false)
 	var t: float = Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0
 	if not core.begin("", "", float(ctx.get("civil_unix", t)), int(ctx.get("seed", 992))):
 		failed = core.refused if core.refused != "" else "director: no road graph for " + _slug
@@ -47,8 +48,7 @@ func step(delta: float, clock: Dictionary) -> void:
 	if core == null:
 		return
 	var t: float = clock.get("civil_unix", core.local)
-	if absf(t - core.local) > 5.0:
-		core.resync(t)
+	core.follow(t, delta)
 	now = core.frame(delta, false)
 	if core.wants != "":
 		place_due.emit(core.wants)

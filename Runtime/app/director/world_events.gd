@@ -21,9 +21,34 @@ func _init(r: RandomNumberGenerator, path := "") -> void:
 
 
 func arrive(now: float) -> void:
-	visit = {"start": now, "major": -1e9, "crash_at": -1e9, "ids": {}}
+	var wreck := float(visit.get("crash_at", -1e9))             # also over a restart: not a second one soon after
+	visit = {"start": now, "major": -1e9, "crash_at": wreck if wreck <= now else -1e9, "ids": {}}
 	active = []
 	next_t = now + rng.randf_range(60.0, 180.0)
+
+
+## A new lap in the same place: what the last one showed may come again. Without this a big moment came once and never again until the app was restarted.
+func lap() -> void:
+	visit.ids = {}
+	for x in active:
+		visit.ids[x.id] = true
+
+
+## Not simply any of them: what was just there waits, and every lap has its own taste ("likes", from lap_plan.gd).
+func _one(pool: Array, c: Dictionary) -> Dictionary:
+	var w := PackedFloat32Array()
+	for e in pool:
+		var ago := maxf(c.now - float(seen[e.id][1]), 0.0) if seen.has(e.id) else 1e9
+		w.append((1.0 - 0.85 * exp(-ago / (2700.0 if e.rarity == "common" else 10800.0))) * (c.likes.call(e.id) if c.has("likes") else 1.0))
+	var t := 0.0
+	for x in w:
+		t += x
+	var u := rng.randf() * t
+	for i in w.size():
+		u -= w[i]
+		if u <= 0.0:
+			return pool[i]
+	return pool[pool.size() - 1]
 
 
 func _open(e: Dictionary, c: Dictionary) -> bool:
@@ -78,7 +103,7 @@ func step(c: Dictionary):
 			i += 1
 	if c.now < next_t:
 		return null
-	next_t = c.now + rng.randf_range(60.0, 180.0)
+	next_t = c.now + rng.randf_range(60.0, 180.0) * float(c.get("spacing", 1.0))
 	if c.left < 40.0:
 		return null
 	var u := rng.randf()
@@ -97,16 +122,16 @@ func step(c: Dictionary):
 			if small.is_empty():
 				continue
 			pool = small
-		var e: Dictionary = pool[0] if not must.is_empty() else pool[rng.randi() % pool.size()]
+		var e: Dictionary = pool[0] if not must.is_empty() else _one(pool, c)
 		if must.is_empty() and not _is_big(e):
 			var wrecks := pool.filter(func(q): return "crash" in q.get("tags", []))
 			if not wrecks.is_empty() and rng.randf() < 0.18: ## occasional; 2400 s already separates them
-				e = wrecks[rng.randi() % wrecks.size()]
+				e = _one(wrecks, c)
 		if c.place == "miami" and "crash" in e.get("tags", []) and rng.randf() < 0.55:
 			var calm: Array = pool.filter(func(q): return not ("crash" in q.get("tags", []))) ## rare slots were mostly wrecks, so a Miami lap saw one almost every time
 			if calm.is_empty():
 				continue
-			e = calm[rng.randi() % calm.size()]
+			e = _one(calm, c)
 		var x := {"id": e.id, "rarity": e.rarity, "t0": c.now, "t1": c.now + e.seconds, "distance": exp(rng.randf_range(log(e.near), log(maxf(e.far, e.near + 1.0)))), "bearing": rng.randf_range(-0.38, 0.38), "side": -1 if rng.randf() < 0.5 else 1, "seed": rng.randi(), "tags": e.get("tags", []), "big": _is_big(e)}
 		active.append(x)
 		last.append(e.id)
@@ -151,10 +176,11 @@ func _metres(e: Dictionary, c: Dictionary) -> bool:
 
 
 func save() -> Dictionary:
-	return {"seen": seen, "unlocked": unlocked, "last": last}
+	return {"seen": seen, "unlocked": unlocked, "last": last, "crash_at": visit.get("crash_at", -1e9)}
 
 
 func restore(d: Dictionary) -> void:
 	seen = d.seen
 	unlocked = d.unlocked
 	last = d.last
+	visit["crash_at"] = float(d.get("crash_at", -1e9))

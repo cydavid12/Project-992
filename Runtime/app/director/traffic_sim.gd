@@ -1153,7 +1153,7 @@ func _think_lane(i: int) -> void:
 	if not must and over.has(i):                               # keeps its mind for some seconds: indicator, then a gap
 		over[i][1] -= 0.5
 		var ahead := _ahead(l, s, i)
-		if over[i][1] > 0.0 and l == over[i][2] and rem > 30.0 + v[i] * 2.0 and ahead.x < 90.0 and ahead.y < v[i] + 3.0:
+		if over[i][1] > 0.0 and l == over[i][2] and rem > 30.0 + v[i] * 2.0 and (over[i].size() > 3 or (ahead.x < 90.0 and ahead.y < v[i] + 3.0)):      # a fourth entry: this lap simply prefers that lane (_lane_habit in world_director.gd)
 			dirn = over[i][0]
 		else:
 			over.erase(i)
