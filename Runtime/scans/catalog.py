@@ -15,7 +15,7 @@ def write(P, OUT, RAW, attribution):
         rp, sp = f"{OUT}/{i}/report.json", f"{RAW}/{i}/source.json"
         if R.get(i, ("",))[0] != "yes" or not os.path.exists(rp): continue
         r, s = json.load(open(rp)), json.load(open(sp))
-        E[i] = dict(id=i, type="object", kind=p["kind"], tags=p["tags"], places=p["places"], size_m=r["size"], triangles=r["tris"], texture_px=r["tex"], texture_far_px=r["tex_far"], texels_per_m=r["texels_per_m"], collision_hulls=r["hulls"], mb=r["glb_mb"],
+        E[i] = dict(id=i, type="object", made="modelled" if p["source"][:4] == "abo:" or p.get("modelled") else "scan" if p["source"][:3] in ("sf:", "gso", "si:") else "scan-based or modelled (Poly Haven)", kind=p["kind"], tags=p["tags"], places=p["places"], size_m=r["size"], triangles=r["tris"], texture_px=r["tex"], texture_far_px=r["tex_far"], texels_per_m=r["texels_per_m"], collision_hulls=r["hulls"], mb=r["glb_mb"],
                     open_back=bool(p.get("open") or p.get("wall")), scale="estimated" if p["dim"][0] != "unit" else "as authored", licence=s["licence"], author=s["author"], source=s["page"], raw_sha256=s["sha256"], attribution=attribution(p, s), note=R[i][1], checks=r["flags"])
     A = sorted(E.values(), key=lambda e: (e["type"], e["kind"], e["id"]))
     open(CAT, "w").write('{"note": "Files: cache/scans/out/<id>/ (objects) and cache/scans/surfaces/<id>/ ; see API.md. size_m is x, y (up), z.",\n"assets": [\n' + ",\n".join(json.dumps(e, ensure_ascii=False) for e in A) + "\n]}\n")

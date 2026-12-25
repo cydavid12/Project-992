@@ -10,7 +10,7 @@ NODE, SITE = os.path.join(CACHE, "node"), None
 # kind: triangles in LOD0, plausible largest side in metres, default roughness
 KIND = dict(meter=(7000, .8, 2, .5), signal=(9000, .4, 4, .5), parasol=(9000, 1.5, 5, .8), bollard=(4000, .4, 1.5, .85), hydrant=(9000, .5, 1.3, .6), bin=(9000, .4, 1.6, .7), dumpster=(12000, 1.2, 7.5, .75), trashbag=(6000, .3, 1.3, .4), trashpile=(20000, 1, 6, .75), bench=(14000, .9, 4, .75), bicycle=(24000, 1.1, 2.6, .5),
             scooter=(24000, 1.3, 2.3, .4), planter=(12000, .3, 3, .9), pot=(9000, .1, 1, .85), cone=(4000, .3, 1.1, .6), cabinet=(8000, .4, 2.6, .6), wallbox=(5000, .15, 1.4, .6), wallpart=(22000, .5, 9, .85), mailbox=(9000, .4, 2, .55),
-            aircon=(9000, .4, 2, .55), ground=(20000, 1, 14, .92), manhole=(7000, .4, 2, .6), barrier=(7000, .8, 5, .9), sign=(6000, .3, 4, .7), trunk=(14000, .4, 12, .95), small=(4000, .02, .8, .7), plant=(18000, .1, 6, .7), furniture=(12000, .3, 3.5, .6),
+            aircon=(9000, .4, 2, .55), ground=(20000, 1, 14, .92), manhole=(7000, .4, 2, .6), barrier=(7000, .8, 5, .9), sign=(6000, .3, 4, .7), trunk=(14000, .4, 12, .95), small=(4000, .02, .8, .7), plant=(18000, .1, 6, .7), furniture=(12000, .3, 4, .6),
             driftwood=(16000, .3, 14, .9), pallet=(12000, .5, 2.5, .9), box=(5000, .15, 1.6, .85), tyre=(8000, .4, 1.3, .8), payphone=(9000, .3, 2.6, .5), rock=(12000, .2, 12, .92), cliff=(32000, 2, 90, .93), statue=(24000, .3, 14, .8), food=(3500, .02, .7, .55),
             goods=(4000, .03, 1.2, .5), door=(16000, 1.2, 8, .75), facade=(34000, 2, 40, .85), wall=(20000, .8, 20, .92), boat=(28000, 1.2, 30, .6), machine=(26000, .4, 14, .65), lamp=(9000, .2, 12, .5), tree=(34000, 1, 25, .92), litter=(2500, .03, .8, .7), landmark=(60000, 3, 200, .88))
 
@@ -67,6 +67,9 @@ def fetch(p):
         for m in z.namelist():
             if m.endswith((".obj", ".mtl", ".png", ".jpg")): open(os.path.join(d, os.path.basename(m)), "wb").write(z.read(m))
         r = dict(raw=os.path.join(d, "model.obj"), title=i.replace("_", " "), author="Google Research (Google Scanned Objects)", page=f"https://app.gazebosim.org/GoogleResearch/fuel/models/{i}", licence="CC-BY-4.0")
+    elif k == "abo":  # Amazon Berkeley Objects, CC BY 4.0: artist-made product models with real sizes (not scans)
+        raw = cached("https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/" + i, os.path.join(d, "raw.glb"))
+        r = dict(raw=raw, title="Amazon Berkeley Objects " + i.split("/")[1][:-4], author="Amazon.com (data and 3D models); dataset built by Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora (Amazon.com), Jasmine Collins and Jitendra Malik (UC Berkeley)", page="https://amazon-berkeley-objects.s3.amazonaws.com/index.html", licence="CC-BY-4.0")
     else: raise ValueError("unknown source " + k)
     r["sha256"] = sha(r["raw"]); r["checked"] = time.strftime("%Y-%m-%d"); json.dump(r, open(rec, "w"), indent=1); return r
 
@@ -84,11 +87,12 @@ def make(p, start, force):
         j = dict(tris=tris, range=[lo, hi]) | {k: v for k, v in p.items() if k not in ("tags", "places")} | dict(raw=s["raw"], out=o, site=site, node=NODE, attribution=attribution(p, s))
         jp = o + "/job.json"; json.dump(j | {"rough_default": ro}, open(jp, "w"))
         steps = [("bake", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/bake_bl.py", "--", jp]), ("pack", ["/opt/scanpy/bin/python", HERE + "/pack.py", jp]), ("view", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/view_bl.py", "--", jp]), ("finish", ["/opt/scanpy/bin/python", HERE + "/finish.py", NODE, o])]
+        if p.get("leaf"): steps = [("bake", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/leaf_bl.py", "--", jp]), ("pack", ["node", HERE + "/leaf_pack.mjs", NODE, o + "/leaf_src.glb", f"{o}/{p['id']}.glb", attribution(p, s)]), ("finish", steps[-1][1])]
         for n, c in steps[[x[0] for x in steps].index(start):]:
             r = subprocess.run(c, capture_output=True, text=True, timeout=1500)
             open(f"{o}/{n}.log", "w").write(r.stdout + r.stderr)
             if r.returncode: return p["id"], f"FAILED in {n}: " + " | ".join((r.stderr or r.stdout).strip().splitlines()[-3:])[:300], None
-        R = json.load(open(o + "/report.json")); R["back"] = json.load(open(o + "/imp.json"))["back"]
+        R = json.load(open(o + "/report.json")); R["glb_mb"] = round(os.path.getsize(f"{o}/{p['id']}.glb") / 1e6, 2); R["back"] = json.load(open(o + "/imp.json"))["back"]
         R["flags"] = [f for f in R["flags"] if not f.startswith("holes")] + ([f"holes: {R['back']:.1%} of visible pixels show the inside"] if R["back"] > .015 and not p.get("open") else []); json.dump(R, open(o + "/report.json", "w"), indent=1); return p["id"], f"{time.time() - t0:.0f} s, {R['size']} m, {R['tris']}, {R['tex']} px, {R['texels_per_m']}/m, {R['glb_mb']} MB, flags {R['flags']}", None
     except Exception as e:
         return p["id"], f"FAILED: {type(e).__name__} {e}"[:300], None
