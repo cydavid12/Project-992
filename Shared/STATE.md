@@ -387,3 +387,11 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - One message at the end (target 27 December 01:40 UTC at the latest, earlier only if truly finished): the app package, install steps, honest list per place of what meets the standard and what does not, what was never tested on a Mac.
 - Only exception: something that only the user can do and that blocks the whole delivery.
 - USER (after quiet mode): "just make it perfect, take longer if u need". The 27 December deadline is no longer a cut-off: QUALITY DECIDES. Deliver when every place passes the lab's rubric with independent review and all functions are verified, or report honestly if progress stops. No feature freeze by date; no corners cut for time. Still quiet: one message at delivery.
+
+## USAGE PACING (user: never hit the limit, but use each 5-hour window fully)
+Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessions at once empty a window in about 2 hours, so a window holds roughly 30 session-hours: about SIX sessions working at once for the full 5 hours. There is no meter here, so steer by feedback:
+- Run 5 to 6 working sessions at once (waves). Others end their turn at a save point and are woken in order of the biggest quality bottleneck.
+- If the limit is hit before a window's last 20 minutes: next window one session fewer. If a window ends without a limit: one more.
+- Last 40 minutes of a window: wake short jobs to use what is left.
+- Window 03:40 to 08:40: 17 sessions ran for 40 minutes first. Wave A now: runtime, worldgen, light, streets, facades (+ lab finishing its first score). Paused at 04:20: director, vehicle, nature, scans, ocean, tech, place-new-york, place-tokyo-dubai, cast, venue, goldframe.
+- Wave order after A: vehicle (night, wet), place-new-york, cast, venue, place-tokyo-dubai, nature, director, tech, ocean, scans.
