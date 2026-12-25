@@ -293,7 +293,10 @@ class Shore:
         _heun(self.h, self.P, self.Q, A, C, dt, self.zb, self.nman ** 2); self.t += dt; _force(self.h, self.P, self.Q, self.zb, self.incident(self.t), self.relax, self.d0, min(1.0, dt / .12), self.per)
         _breaking(self.h, A[0], self.zb, self.B, self.age, self.u, self.v, dt, self.dx, self.per, self.on, self.off); self.n = getattr(self, "n", 0) + 1; self._acc = getattr(self, "_acc", 0) + dt
         if self._acc > .1:
-            self._foam(self._acc); self._acc = 0
+            self._foam(self._acc)
+            if getattr(self, "spray", None):
+                self.spray.step(self, self._acc)
+            self._acc = 0
 
     PERIOD = 14.0
 
@@ -321,6 +324,32 @@ class Shore:
     def state(self):
         """What the picture needs, half precision, [iy, ix]: surface z (bed where dry), depth, breaking, flow, foam (fine grid), seconds since dry, pattern clocks."""
         q = lambda a: a.astype("f4"); return dict(t=self.t, z=q(self.h + self.zb), h=q(self.h), B=q(self.B), u=q(self.u), v=q(self.v), F=self.F.copy(), D=self.D.copy(), dry=self.dry.copy(), dx=self.dx, fine=self.fine, origin=self.origin, angle=self.angle, period=self.PERIOD)
+
+
+class Spray:
+    """Drops thrown up by breaking fronts and by water hitting rock; they fly free, slow down in the air, drift with the wind and fall back.
+    Attach before running: shore.spray = Spray(shore, wind=(wx, wy)). Arrays: p [n, 3] grid metres, v, r (clump radius), a (age)."""
+
+    def __init__(self, sh, wind=(0.0, 0.0), rate=1.0, cap=400000, seed=5):
+        c, s = math.cos(sh.angle), math.sin(sh.angle); self.w = np.array([wind[0] * c + wind[1] * s, -wind[0] * s + wind[1] * c]); self.rate, self.cap, self.rng = rate, cap, np.random.default_rng(seed); self.p, self.v, self.r, self.a = np.zeros((0, 3), "f4"), np.zeros((0, 3), "f4"), np.zeros(0, "f4"), np.zeros(0, "f4")
+        rock = sh.zb > 1.0; g = np.zeros(rock.shape, bool); deep = sh.zb < -.6
+        for ax in (0, 1):
+            for d in (-1, 1):
+                g |= np.roll(rock, d, ax)
+        self.foot = g & ~rock & (np.minimum.reduce([np.roll(sh.zb, d, 1) for d in (-2, 2)]) < -.6)
+
+    def step(self, sh, dt):
+        R = self.rng; rise = sh.A[0]; c = np.sqrt(G * np.maximum(sh.h, .05)); front = np.maximum(rise, 0) * (sh.B > .5) * (sh.h > .35); lam = front * 7.0; hit = np.where(self.foot & (sh.h > .4), np.clip(rise - .45, 0, 3), 0); lam = (lam + hit * 260) * self.rate * dt * sh.dx ** 2
+        n = R.poisson(np.minimum(lam, 60)); j, i = np.nonzero(n); k = n[j, i]; j, i = np.repeat(j, k), np.repeat(i, k); m = len(j)
+        if m:
+            rock = hit[j, i] > 0; H = np.minimum(sh.h[j, i], 2.5); e = R.random(m); up = np.where(rock, (2.0 + 6.5 * np.minimum(hit[j, i], 1.6) ** .7) * e ** .6, 1.1 + 2.6 * np.sqrt(H) * e ** 2.2); a = R.normal(size=(m, 2)) * np.where(rock, .22 * up + .4, .7)[:, None]
+            u = np.c_[sh.u[j, i], sh.v[j, i]] * np.where(rock, .1, 1.25)[:, None]; self.p = np.concatenate([self.p, np.c_[(i + R.random(m)) * sh.dx, (j + R.random(m)) * sh.dx, sh.zb[j, i] + sh.h[j, i]].astype("f4")]); self.v = np.concatenate([self.v, np.c_[u + a, up].astype("f4")]); self.r = np.concatenate([self.r, (.012 + .05 * R.random(m) ** 3).astype("f4")]); self.a = np.concatenate([self.a, np.zeros(m, "f4")])
+        if not len(self.p):
+            return
+        q = np.minimum(1, dt * .022 / self.r)[:, None]; self.v[:, :2] += q * (self.w - self.v[:, :2]); self.v[:, 2] += -G * dt - q[:, 0] * self.v[:, 2]; self.p += self.v * dt; self.a += dt; ny, nx = sh.h.shape; i = np.clip((self.p[:, 0] / sh.dx).astype(int), 0, nx - 1); j = (self.p[:, 1] / sh.dx).astype(int) % ny; ok = (self.p[:, 2] > sh.zb[j, i] + sh.h[j, i] - .05) & (self.a < 6)
+        if ok.sum() > self.cap:
+            ok &= R.random(len(ok)) < self.cap / ok.sum()
+        self.p, self.v, self.r, self.a = self.p[ok], self.v[ok], self.r[ok], self.a[ok]
 
 
 def beach_profile(e, A=.15, bar=1.1, bar_at=105.0, bar_w=26.0, vary=0.0):

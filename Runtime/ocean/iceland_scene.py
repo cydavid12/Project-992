@@ -29,9 +29,9 @@ if __name__ == "__main__":                                        # Tools/bl lig
         def __init__(self): pass
     import bpy, apply, terrain as T, land as L_, stacks
     bpy.ops.wm.read_factory_settings(use_empty=True); s = S0(); s.step = L.lap_step(); s.line = L.surface(); near = T.Terrain(L_.near_field(s.line), "lava", 11, loop=s.line); near.p.update(moss=1.05, bare=.45, grass=.22, waves=(20, 9, 3, 1), fac=.2); near.fit_to_route(s.line, 55); near.carve_surface(s.line)
-    z, dx, o, ang = grid(s.step, near, s.at, L); info = apply.apply(track, "loop", frame0=1, running=1); cam = info["camera"]; sc = bpy.context.scene; C = []
+    z, dx, o, ang = grid(s.step, near, s.at, L)
+    np.savez_compressed(os.path.join(CACHE, "iceland_bed.npz"), z=z.astype("f4"), dx=dx, origin=o, angle=ang, step=s.step, stacks=np.array([(*s.at(a, b)[0][:2], h, r, el, turn) for a, b, h, r, el, turn, _ in stacks.STACKS])); print("BED", z.shape, dx, o, ang, z.min(), z.max(), "wind", __import__("air").WIND, "step", s.step, flush=True)
+    import car; car.load("draft", track); info = apply.apply(track, "loop", frame0=1, running=1); cam = info["camera"]; sc = bpy.context.scene; C = []
     for f in range(0, 1800, 20):
         sc.frame_set(f + 1); C.append(np.array(cam.matrix_world))
-    st = [(*s.at(a, b)[0][:2], h, r, el, turn) for a, b, h, r, el, turn, _ in stacks.STACKS]
-    np.savez_compressed(os.path.join(CACHE, "iceland_bed.npz"), z=z.astype("f4"), dx=dx, origin=o, angle=ang, step=s.step, cams=np.array(C), lens=cam.data.lens, sensor=cam.data.sensor_width, stacks=np.array(st))
-    print("BED", z.shape, dx, o, ang, z.min(), z.max(), "wind", __import__("air").WIND, "lens", cam.data.lens, cam.data.sensor_width, "step", s.step)
+    np.savez(os.path.join(CACHE, "iceland_cams.npz"), cams=np.array(C), lens=cam.data.lens, sensor=cam.data.sensor_width, shift=(cam.data.shift_x, cam.data.shift_y)); print("CAM", cam.data.lens, cam.data.sensor_width)
