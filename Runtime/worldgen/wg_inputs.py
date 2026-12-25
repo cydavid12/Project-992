@@ -44,12 +44,11 @@ def missing(slug, d):
     if not own:
         if not os.path.exists(R("cache/nature/built/species.json")):
             yield "the plants (Runtime/nature/build_all.sh)"
-        if os.environ.get("SEEN") or not all(os.path.exists(R("cache/worldgen", slug, f)) for f in ("plants.json", "seen_plants.npz")):
-            try:
-                import embreex                                           # noqa: F401
-                import numba                                             # noqa: F401
-            except ImportError as e:
-                yield "%s (python3 -m pip install numba embreex)" % e.name
+        try:
+            import embreex                                           # noqa: F401
+            import numba                                             # noqa: F401
+        except ImportError as e:
+            yield "%s (python3 -m pip install numba embreex)" % e.name
     a, b = C.measured_files(slug)
     if os.path.exists(a) != os.path.exists(b):
         yield "laser heights: " + os.path.relpath(b if os.path.exists(a) else a, C.ROOT)

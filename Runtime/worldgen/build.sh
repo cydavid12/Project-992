@@ -35,7 +35,7 @@ if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(ope
 own=$(python3 -c "import sys;sys.path.insert(0,sys.argv[1]);from wg_buildings import own;print(int(hasattr(own(sys.argv[2]),'plants')))" "$W" "$slug")
 if [ "$own" = 0 ]; then
   if [ -n "${SEEN:-}" ] || [ ! -f "$W/seen_$slug.json" ]; then python3 "$W/wg_seen.py" "$slug"; fi
-  new=; if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; new=1; fi
+  new=; if [ -n "${SEEN:-}" ] || ! python3 "$W/wg_nature.py" "$slug" fresh; then python3 "$W/wg_nature.py" "$slug" place; new=1; fi
   if [ -n "$new" ] || [ ! -f "cache/worldgen/$slug/seen_plants.npz" ]; then python3 "$W/wg_seen.py" "$slug" --plants || [ -n "${ALLOW_MISSING:-}" ] || { echo "STOP: the plants could not be tested for visibility"; exit 1; }; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
@@ -57,6 +57,9 @@ bash Runtime/app/tools/plug_in.sh || true
 run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
 pack() { "${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "$@" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }; }
 fronts() { GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug" || [ $? = 141 ] || exit 1; }      # 141: it only shows 30 lines of Godot's messages and closes the pipe; the work is done by then
+# nothing on the Porsche's path, no trunk or post in a lane, no branch under 2.6 m: offenders are turned, moved or dropped before the pack
+clear_() { [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_clear.py" "$slug" || { echo "STOP: something stands on the path of the Porsche: cache/worldgen/$slug/clear.json"; exit 1; }; }
+clear_
 pack ${reg[@]+"${reg[@]}"} ${mats[@]+"${mats[@]}"}
 
 if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts. Installing them can change the list of houses they replace: then those tiles are built once more
@@ -68,7 +71,7 @@ a, b = (set(json.load(open(f))["skip"]) for f in (sys.argv[2], "Runtime/facades/
 t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in a ^ b]
 if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
 P
-  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; pack "$r"; fronts; fi
+  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; clear_; pack "$r"; fronts; fi
 fi
 # files of an earlier build that the world no longer names
 python3 - "cache/worlds/$slug" <<'P'
@@ -78,3 +81,4 @@ P
 bash Runtime/app/tools/plug_in.sh || true      # puts the road graph beside the new world
 if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
 python3 "$W/wg_check.py" "$slug" ${only[@]+"${only[@]}"} || echo "the check found faults: cache/worldgen/$slug/validation.json"
+[ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_clear.py" "$slug" --check || { echo "STOP: something stands on the path of the Porsche: cache/worldgen/$slug/clear.json"; exit 1; }
