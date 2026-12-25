@@ -130,7 +130,7 @@ func check(t: int) -> void:
 	if D.off_path != _off:
 		_off = D.off_path
 		if _off > 0:
-			note("left_the_path", [_who(s, 0), _lane - s.g.nl, s.g.names[s.g.edge_name[s.g.edge_of(s.lane_of(0))]], s.route.slice(s.ridx, s.ridx + 3), s.lc_dir[0], s.lc_wait[0], s.g.lane_len[s.lane_of(0)]])
+			note("left_the_path", [_who(s, 0), _lane - s.g.nl, s.g.names[s.g.edge_name[s.g.edge_of(s.lane_of(0))]], s.route.slice(s.ridx, s.ridx + 3), s.lc_dir[0], s.lc_wait[0], s.lc_why, s.g.lane_len[s.lane_of(0)]])
 	if s.jumped:
 		before = {}
 	# own look at red lamps: what the lamp shows as the nose passes the line

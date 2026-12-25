@@ -350,7 +350,8 @@ func _update(dt: float) -> void:
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
-	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
+	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud
+	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, natural), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
 		lamp_level = lamps
 		lamps_changed.emit(lamps)

@@ -179,7 +179,8 @@ def stack(m, h, w, up, lod, r, top):
     L, n = w.L, len(up)
     side = int(r.random() < .5)
     u = .32 if side else L - .32
-    W = float(r.uniform(1.0, 1.65))
+    W = float(r.choice([.62, .8, 1.0, 1.25, 1.6, 1.95], p=[.14, .2, .24, .2, .14, .08]) * r.uniform(.92, 1.08))      # every house orders its own frame
+    blank = r.random() * .35                                               # empty floors: no tenant, white or bare frame
     k = r.random()
     lo = max(h.gh + .15, 3.3)
     hi = top - .5
@@ -189,7 +190,11 @@ def stack(m, h, w, up, lod, r, top):
         for j, q in enumerate(up[:12]):
             v0 = max(q[7] + .08, lo)
             v1 = min(q[7] + q[8] * g, hi)
-            if v1 - v0 < .8 or r.random() < .06:
+            if v1 - v0 < .8 or r.random() < .1:
+                continue
+            if r.random() < blank:
+                g = r.uniform(.55, .8) if r.random() < .6 else .1
+                w.box(m, "trim", u - .11, u + .11, v0, v1, .14, .14 + W, np.array([g, g, g * .97, .4]), "flrtbk")
                 continue
             blade(m, w, u, v0, min(v1, v0 + W * 1.25) if r.random() < .3 else v1, .14, .14 + W, "floor", first + j * 7, r)
         if lod == 0:
@@ -383,8 +388,23 @@ def hedge(P, p, yaw, r):
     P.count["hedge"] = P.count.get("hedge", 0) + 1
 
 
+def more():
+    """extra.py, loaded once: it keeps what it has worked out."""
+    import wg_common as C
+    global _more
+    if _more is None:
+        _more = C.place_module("tokyo", "extra")
+    return _more
+
+
+_more = None
+
+
+def props(G, K, PR):
+    more().cables(G, K, PR)
+
+
 def tile(city, m, i, j, lod):
     from shapely.geometry import box
 
-    import wg_common as C
-    C.place_module("tokyo", "extra").tile(city.g, city, m, box(i * 256, -(j + 1) * 256, (i + 1) * 256, -j * 256), lod)
+    more().tile(city.g, city, m, box(i * 256, -(j + 1) * 256, (i + 1) * 256, -j * 256), lod)

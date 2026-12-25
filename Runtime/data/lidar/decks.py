@@ -89,7 +89,9 @@ def piers(l, c, st, z):
     """Pulses that slip in below the deck hit its supports: spacing and one position of the comb that fits them, or {} when they show none."""
     s, u, zz, k = c; d = zz - np.interp(s, st, z); m = (u > l.ul.mean() - 2.5) & (u < l.ur.mean() + 2.5) & (d < -1.8) & (zz > .35) & ((k & 63) != 2); x = s[m]
     if len(x) < 60 or l.length < 90: return {}
-    h = np.minimum(np.histogram(x, np.arange(0, l.length + .5, .5))[0], 6).astype(float); n = len(h); t = (np.arange(n) + .5) / 2; best = []; w = np.nonzero(h)[0]; lo, hi = t[w[int(.03 * len(w))]], t[w[int(.97 * len(w))]]
+    h = np.minimum(np.histogram(x, np.arange(0, l.length + .5, .5))[0], 6).astype(float); n = len(h); t = (np.arange(n) + .5) / 2; best = []; w = np.nonzero(h)[0]
+    if len(w) < 12: return {}
+    lo, hi = t[w[int(.03 * len(w))]], t[w[int(.97 * len(w))]]
     if hi - lo < 70: return {}
     I = (t >= lo) & (t <= hi); mean = h[I].mean()
     for P in np.arange(9, min(50, (hi - lo) / 3), .1):
@@ -144,8 +146,8 @@ def approaches(G):
                 if np.isfinite(z).mean() > .55: got = smooth(st, z); break
             if got is None: continue
             d = got - G.H(l.at(st)); d = d if i == 0 else d[::-1]
-            if not .35 < d[0] < 9: continue
-            n = next((n for n, v in enumerate(d) if v < .12), next((n for n in range(len(d)) if d[n] < .25 and st[n] > 60), None)); whole = n is None or st[n] > l.length - 6; cut = l.length if whole else max(st[n], 8.0)
+            if not .6 < d[0] < 9: continue                                    # less is bent into the last metres of the deck
+            n = next((n for n, v in enumerate(d) if v < .3), next((n for n in range(len(d)) if d[n] < .5 and st[n] > 60), None)); whole = n is None or st[n] > l.length - 6; cut = l.length if whole else max(st[n], 8.0)
             print('raised', l.id, l.name, round(l.length), '%.1f m at the bridge, ground after %.0f m' % (d[0], cut), 'to the next node' if whole else '', flush=True); done.add(l.id)
             a, b = (0, cut) if i == 0 else (l.length - cut, l.length)
             for s0, s1, w, rev in l.seg:                                         # the map ways under this stretch
@@ -153,7 +155,7 @@ def approaches(G):
                 if v - u < 1: continue
                 f0, f1 = ((LineString(w['xy']).project(Point(l.at(q)), normalized=True)) for q in (u, v)); f0, f1 = sorted((f0, f1)); f0, f1 = (0.0 if f0 * LineString(w['xy']).length < 1.5 else round(f0, 4)), (1.0 if (1 - f1) * LineString(w['xy']).length < 1.5 else round(f1, 4))
                 out.append({'way': w['id'], 'from': f0, 'to': f1, 'height': round(float(d[0]), 1)})
-            if whole and d[-1] > .35: todo.append(key(l.p[-1 if i == 0 else 0]))
+            if whole and d[-1] > .6: todo.append(key(l.p[-1 if i == 0 else 0]))
     m = {}
     for q in out:                                                                # one stretch per way
         o = m.setdefault(q['way'], q); o['from'], o['to'], o['height'] = min(o['from'], q['from']), max(o['to'], q['to']), max(o['height'], q['height'])

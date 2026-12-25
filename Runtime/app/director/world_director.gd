@@ -9,6 +9,7 @@ const Events := preload("world_events.gd")
 const Clock := preload("sky_clock.gd")
 const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
+const Busy := preload("busy.gd")
 const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
 const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
@@ -22,6 +23,7 @@ var sim: Sim
 var weather: Weather
 var events: Events
 var ambient := Ambient.new()
+var busy := Busy.new()
 var car: Porsche
 var place := ""
 var local := 0.0                 # Unix time plus zone offset
@@ -47,6 +49,11 @@ var fade := false                # true for one frame after a cut that was not h
 var news: Array = []             # what happened since the last frame: events, new place, new destination
 var _acc := 0.0
 var _edge := -1
+var branches: Array = []        # {name, leaves, joins (places in path), edges}: other short ways, chosen anew every lap
+var lap := 0
+var lap_set: Array = []         # those of this lap
+var lap_past: Array = []
+var _detour := PackedInt32Array()   # what is left of the branch being fed to the car
 var _saved_at := 0.0
 var _slow := 1.0                 # real travel time over free travel time, learned per place
 var _leg := []                   # [start time, free time] of the current stretch
@@ -113,6 +120,14 @@ func _enter(p: String, how: String, d = null) -> void:
 		ambient.load_file(file.get_basename() + ".ambient.json", p)
 	place = p
 	path = _load_path(p)
+	_detour = PackedInt32Array()
+	lap = int(places[p].get("lap", 0)) if places.has(p) else 0
+	lap_past = places[p].get("laps", []).map(func(x): return (x as Array).map(func(y): return int(y))) if places.has(p) else []
+	lap_set = []
+	if not lap_past.is_empty() and int(places[p].edges) == graph.ne:
+		lap_set = lap_past[lap_past.size() - 1].filter(func(b): return b < branches.size())
+	elif not branches.is_empty():
+		_new_lap()
 	planner = Planner.new(graph, seeds.of("route"))
 	sim = Sim.new(graph, seeds.of("traffic"), seeds.of("people"))
 	sim.now = local
@@ -140,13 +155,19 @@ func _enter(p: String, how: String, d = null) -> void:
 		var i := 0
 		if e >= 0 and path.has(e):
 			i = path.find(e, int(d.get("path_i", 0))) if path.find(e, int(d.get("path_i", 0))) >= 0 else path.find(e)
+		elif e >= 0 and on_drive(e):                             # on a branch when the app was closed: goes on there
+			for b in branches:
+				if b.edges.has(e):
+					_detour = b.edges.slice(b.edges.find(e) + 1)
+					i = b.joins - 1
 		else:
 			s = 9.0
 			i = int(m.path_i) if m != null and m.has("path_i") and int(m.edges) == graph.ne else 0
 			while graph.edge_len[path[i % path.size()]] < 40.0:
 				i += 1
 		path_i = i % path.size()
-		e = path[path_i]
+		if _detour.is_empty() and not (e >= 0 and on_drive(e) and not path.has(e)):
+			e = path[path_i]
 	elif e < 0 or graph.edge_len[e] < 13.0:
 		var r := seeds.of("route")
 		for k in 200:
@@ -183,7 +204,7 @@ func _conditions() -> void:
 	sim.fill = lerpf(0.86, 0.68, clampf((h - 7.0) / 3.0, 0.0, 1.0)) if h < 17.0 else lerpf(0.68, 0.86, clampf((h - 17.0) / 4.0, 0.0, 1.0))
 	var i := int(h)
 	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
-	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
+	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
 	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
 	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
 
@@ -281,20 +302,24 @@ func _guide() -> void:
 func _load_path(p: String) -> PackedInt32Array:
 	if path_dir == "-":
 		return PackedInt32Array()
-	var dir: String = path_dir if path_dir != "" else get_script().resource_path.get_base_dir() + "/paths"
-	var file: String = files.get(p, data.path_join(p + ".p9g")).get_basename() + ".path.json"      # made together with this graph
-	if not FileAccess.file_exists(file):
-		file = dir.path_join(p + ".json")
-	if not FileAccess.file_exists(file):
-		return PackedInt32Array()
 	var month: int = Time.get_datetime_dict_from_unix_time(int(local)).month
-	for other in [file.trim_suffix(".path.json").trim_suffix(".json") + ".winter" + (".path.json" if file.ends_with(".path.json") else ".json"), dir.path_join(p + ".winter.json")]:      # a drive for the months when the summer road is shut
-		if FileAccess.file_exists(other):
-			var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(other))
+	var j := {}
+	if path_dir == "" and not ambient.drives.is_empty():       # it travels with the graph
+		j = ambient.drives.get("", {})
+		var w = ambient.drives.get("winter")                   # a drive for the months when the summer road is shut
+		if w != null and (w.months as Array).any(func(m): return int(m) == month):
+			j = w
+	else:
+		var dir: String = path_dir if path_dir != "" else get_script().resource_path.get_base_dir() + "/paths"
+		var file := dir.path_join(p + ".json")
+		if FileAccess.file_exists(dir.path_join(p + ".winter.json")):
+			var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(p + ".winter.json")))
 			if (w.months as Array).any(func(m): return int(m) == month):
-				file = other
-			break
-	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+				j = w
+		if j.is_empty() and FileAccess.file_exists(file):
+			j = JSON.parse_string(FileAccess.get_file_as_string(file))
+	if j.is_empty():
+		return PackedInt32Array()
 	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl:
 		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)
 		return PackedInt32Array()
@@ -303,6 +328,14 @@ func _load_path(p: String) -> PackedInt32Array:
 	plan = {}
 	for i in j.edges.size():
 		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
+	branches = []
+	for b in j.get("branches", []):
+		var way := PackedInt32Array([int(j.edges[int(b.leaves)])])
+		way.append_array(PackedInt32Array(b.edges))
+		way.append(int(j.edges[int(b.joins)]))
+		for i in b.turns.size():
+			plan[Vector2i(way[i], way[i + 1])] = int(b.turns[i])
+		branches.append({"name": b.name, "leaves": int(b.leaves), "joins": int(b.joins), "edges": PackedInt32Array(b.edges)})
 	return PackedInt32Array(j.edges)
 
 
@@ -319,8 +352,54 @@ func _ring_near(e: int) -> int:
 
 func _feed() -> void:
 	while _ahead_m() < 3000.0:
+		if not _detour.is_empty():
+			sim.route.append(_detour[0])
+			_detour.remove_at(0)
+			continue
+		if sim.route[sim.route.size() - 1] == path[path_i]:
+			var b := _branch_at(path_i)
+			if b >= 0:
+				_detour = branches[b].edges.duplicate()
+				path_i = branches[b].joins - 1
+				news.append({"what": "branch", "name": branches[b].name})
+				continue
 		path_i = (path_i + 1) % path.size()
+		if path_i == 0:
+			_new_lap()
 		sim.route.append(path[path_i])
+
+
+## The branch taken from here on this lap, or -1.
+func _branch_at(i: int) -> int:
+	for b in branches.size():
+		if branches[b].leaves == i and lap_set.has(b):
+			return b
+	return -1
+
+
+## Which branches the next lap takes: two or more, never the same choice as in the last laps.
+func _new_lap() -> void:
+	lap += 1
+	if branches.is_empty():
+		return
+	var r := seeds.of("route")
+	var pick := []
+	for tries in 40:
+		pick = []
+		for b in branches.size():
+			if r.randf() < 0.45:
+				pick.append(b)
+		if pick.size() >= mini(2, branches.size()) and pick.size() < maxi(branches.size() - 1, 2) and not lap_past.has(pick):
+			break
+	lap_set = pick
+	lap_past.append(pick)
+	if lap_past.size() > 12:
+		lap_past.pop_front()
+
+
+## Is this road part of the set drive or of one of its branches?
+func on_drive(e: int) -> bool:
+	return path.has(e) or branches.any(func(b): return b.edges.has(e))
 
 
 ## Keeps the car on the set drive. Only when a turn was missed is a way back looked for: to the ring a little further on.
@@ -331,8 +410,9 @@ func _follow() -> void:
 		var from := sim.route[sim.route.size() - 1]
 		var near := maxi(path.find(_edge), 0)
 		_back = (near + 4) % path.size()
-		if _edge >= 0 and not path.has(_edge):
+		if _edge >= 0 and not path.has(_edge):                   # also from a branch: to where it joins the drive
 			_back = (path_i + 1) % path.size()
+		_detour = PackedInt32Array()
 		planner.start(from, path[_back], local)
 	elif not planner.busy:
 		_feed()
@@ -553,7 +633,7 @@ func way_ahead(metres: float, step: float) -> PackedFloat64Array:
 
 # ------------------------------------------------------------------ memory
 func _remember() -> void:
-	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": weather.save(local), "slow": _slow, "path_i": path.find(_edge) if path.has(_edge) else path_i}
+	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": weather.save(local), "slow": _slow, "lap": lap, "laps": lap_past, "path_i": path.find(_edge) if path.has(_edge) else path_i}
 
 
 func state() -> Dictionary:
