@@ -149,6 +149,7 @@ def tile(ij):
             w.save(C.out(G.D["slug"], "tiles", f"wear_{i}_{j}.png"))
             rec["wear"] = True
     rec["seconds"] = round(time.time() - t, 1)
+    json.dump(rec, open(C.out(G.D["slug"], "tiles", f"rec_{i}_{j}.json"), "w"))            # finished: --resume can skip it
     return rec
 
 
@@ -159,6 +160,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("slug")
     p.add_argument("--only")
+    p.add_argument("--resume", action="store_true", help="keep tiles finished since the district was last prepared (after an interrupted run)")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
     t = time.time()
@@ -186,8 +188,17 @@ def main():
         x0, y0, x1, y1 = map(int, a.only.split(","))
         todo = {q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1}
     print(len(todo), "tiles, prepared in", round(time.time() - t, 1), "s", flush=True)
+    kept = []
+    if a.resume:
+        since = os.path.getmtime(C.out(a.slug, "state.pkl"))
+        for q in sorted(todo):
+            r = C.out(a.slug, "tiles", "rec_%d_%d.json" % q)
+            if os.path.exists(r) and os.path.getmtime(r) > since:
+                kept.append(json.load(open(r)))
+                todo.discard(q)
+        print("resuming:", len(kept), "tiles kept,", len(todo), "to do", flush=True)
     with mp.get_context("fork").Pool(a.jobs) as pool:
-        R = [r for r in pool.imap_unordered(tile, sorted(todo, key=lambda q: abs(q[0]) + abs(q[1])), chunksize=1) if r["lods"]]
+        R = [r for r in pool.imap_unordered(tile, sorted(todo, key=lambda q: abs(q[0]) + abs(q[1])), chunksize=1) if r["lods"]] + [r for r in kept if r["lods"]]
     f = C.out(a.slug, "tiles.json")
     if a.only and os.path.exists(f):
         k = {(r["x"], r["y"]) for r in R}
