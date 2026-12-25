@@ -78,6 +78,7 @@ python3 - "cache/worlds/$slug" <<'P'
 import json, os, sys
 k = {l["file"] for t in json.load(open(sys.argv[1] + "/world.json"))["tiles"] for l in t["lods"]}; old = [f for f in os.listdir(sys.argv[1]) if f.startswith("tile_") and f not in k]; [os.remove(os.path.join(sys.argv[1], f)) for f in old]; print(len(old), "old tile files removed")
 P
+[ "$slug" != miami ] || python3 Runtime/rooftops/build.py || { echo "STOP: no roof machinery (Runtime/rooftops/build.py): the tiles have none of their own"; exit 1; }
 bash Runtime/app/tools/plug_in.sh || true      # puts the road graph beside the new world
 if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
 python3 "$W/wg_check.py" "$slug" ${only[@]+"${only[@]}"} || echo "the check found faults: cache/worldgen/$slug/validation.json"

@@ -863,7 +863,7 @@ class City:
         o = np.ones(len(a))
         L = np.hypot(*(b - a).T)
         m.quads(wmat, np.stack([np.c_[b, z * o], np.c_[a, z * o], np.c_[a, top * o], np.c_[b, top * o]], 1), uv=np.stack([np.c_[0 * L, 0 * o], np.c_[L, 0 * o], np.c_[L, h.par * o], np.c_[0 * L, h.par * o]], 1), col=np.array([*h.wall * .9, .6]))
-        if lod <= 1 and h.area > 60:
+        if lod <= 1 and h.area > 60 and self.D["slug"] != "miami":      # Miami: Runtime/rooftops builds it, once for all levels
             self.roof_plant(m, h, deck, lod)
         o = own(self.D["slug"])
         if o and hasattr(o, "roof"):

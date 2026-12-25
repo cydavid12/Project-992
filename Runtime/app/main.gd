@@ -39,6 +39,7 @@ var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; 
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
+var rooftops: Node3D           # Runtime/rooftops: what stands on the roofs, cranes, cradles; Miami only; absent with --no-rooftops
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
 ## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
@@ -51,6 +52,12 @@ func _attach_skyline() -> void:
 	if code.reload() != OK: push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
 	if not skyline.setup(self): skyline.queue_free(); skyline = null
+
+func _attach_rooftops() -> void:
+	if rooftops: rooftops.queue_free(); rooftops = null
+	if slug != "miami" or opt.has("no-rooftops") or "world" in standins or not ResourceLoader.exists("res://rooftops/rooftops.gd"): return
+	rooftops = (load("res://rooftops/rooftops.gd") as GDScript).new(); rooftops.name = "Rooftops"; add_child(rooftops)
+	if not rooftops.setup(self): rooftops.queue_free(); rooftops = null
 
 func _ready() -> void:
 	opt = Options.new()
@@ -176,7 +183,7 @@ func open_world(s: String) -> void:
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	elif opt.has("at") or opt.has("km"): refused = "--at and --km need a built world with a road graph; there is none for %s" % slug
 	if refused != "": return
-	_attach_skyline()
+	_attach_skyline(); _attach_rooftops()
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
 	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
@@ -272,6 +279,7 @@ func _frame(delta: float, eager: bool) -> void:
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	if rooftops: rooftops.follow(origin, tiles.loaded, 0.0 if eager else delta)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture

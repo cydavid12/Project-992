@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _rooftops()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -23,6 +23,17 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## Roofs: the built pack when there is one, else the small one of the tests: loads, comes and goes with its tile, works by day and rests at night.
+func _rooftops() -> void:
+	var dir := ProjectSettings.globalize_path("res://").path_join("../rooftops").simplify_path()
+	for file: String in ["test.bin", "rooftops.bin"]:
+		if not FileAccess.file_exists(dir.path_join(file)): ok(file != "test.bin", "rooftops test pack"); continue
+		var code: GDScript = load(dir.path_join("rooftops.gd")) if ResourceLoader.exists(dir.path_join("rooftops.gd")) else null
+		if code == null: code = GDScript.new(); code.source_code = FileAccess.get_file_as_string(dir.path_join("rooftops.gd")); ok(code.reload() == OK, "rooftops script compiles")
+		var s: Node3D = code.new(); root.add_child(s)
+		ok(s.setup(null, dir.path_join(file)), "rooftops pack loads: " + file)
+		var why: String = s.prove(); ok(why == "", "rooftops " + file + " " + why); s.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:

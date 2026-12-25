@@ -14,6 +14,7 @@ have nature "$R/cache/nature/built" "see Build once in Runtime/nature/API.md" &&
 have car "$R/cache/runtime/vehicle/car_L0.glb" "python3 Runtime/vehicle/export/make.py final (Blender)" && { [ "${ONLY:-}" = status ] || (cd "$R" && Runtime/vehicle/install.sh ${CAR_MODE:-}); } || true
 have venue "$R/cache/venue" "Runtime/venue/install.sh --build" && { [ "${ONLY:-}" = status ] || (cd "$R" && Runtime/venue/install.sh); } || true
 have cast "$R/cache/runtime/cast/raw" "Runtime/cast/install.sh miami (Blender, 15 min)" && { [ "${ONLY:-}" = status ] || (cd "$R" && Runtime/cast/install.sh $(ls cache/worlds)); } || true
+have rooftops "$R/Runtime/rooftops/rooftops.bin" "python3 Runtime/rooftops/build.py (after the city)" && copy "$R/Runtime/rooftops" rooftops --include "*.gd" --include "*.gdshader" --include rooftops.bin --exclude "*" || true
 have world "$(ls -d "$R"/cache/worlds/*/world.json 2>/dev/null | head -1)" "Runtime/worldgen/build.sh miami first" || true
 # The world folder's own road graph wins in the app and goes stale when the director changes: the current full graph takes its place.
 [ "${ONLY:-}" = status ] || for w in "$R"/cache/worlds/*/; do g="$R/cache/director/$(basename "$w")"; rm -f "$w/director.p9g" "$w/director.ambient.json" "$w"/director*.path.json; [ -f "$g.p9g" ] || continue
