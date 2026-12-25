@@ -23,7 +23,7 @@ def crown(s, g):
     """Middles and radii of the clumps: two shells of a dome, jittered, a few missing."""
     H, R, c = s["H"], s["W"] / 2, s["clump"]; lo = s["under"] * H; out = []
     for shell in (1., .56):
-        r_, h = R * shell - c * .55, (H - lo) * (1 if shell == 1 else .60) - c * s["flat"]; n = max(3, int(round(TAU * r_ * (r_ + h) / 2 / (2 * c * s["gap"] * (1 if shell == 1 else 1.2)) ** 2 * 1.18))); u = (np.arange(n) + .5) / n; a = np.arange(n) * vm.GOLDEN + g.uniform(0, TAU); rr = np.sqrt(1 - u ** (2. if s["lay"] > 2 else 1.5)); z = u          # a spiral over the dome: no rings, no rows
+        r_, h = R * .90 * shell - c * .55, (H - lo) * (1 if shell == 1 else .60) - c * s["flat"]; n = max(3, int(round(TAU * r_ * (r_ + h) / 2 / (2 * c * s["gap"] * (1 if shell == 1 else 1.2)) ** 2 * 1.18))); u = (np.arange(n) + .5) / n; a = np.arange(n) * vm.GOLDEN + g.uniform(0, TAU); rr = np.sqrt(1 - u ** (2. if s["lay"] > 2 else 1.5)); z = u          # a spiral over the dome: no rings, no rows
         out += np.stack([rr * r_ * np.cos(a), rr * r_ * np.sin(a), lo + c * s["flat"] * .6 + h * z, 0 * a + c], 1).tolist()
     p = np.array(out); p[:, :3] += g.normal(0, .26, (len(p), 3)) * p[:, 3:] * [1, 1, .8]; p[:, 3] *= g.uniform(.72, 1.22, len(p)); lop = 1 + .13 * np.cos(np.arctan2(p[:, 1], p[:, 0]) - g.uniform(0, TAU)) + .08 * np.cos(2 * np.arctan2(p[:, 1], p[:, 0]) + g.uniform(0, TAU)); p[:, :2] *= lop[:, None]          # wind and light make no perfect dome
     return p[g.random(len(p)) > .09]
@@ -136,7 +136,8 @@ def tree(name, var, lod):
         if c: b = pack(c, P, rad, sway, ph, K[lod]); b.rad = np.maximum(b.rad, (0, .007, .016)[lod]); tubes(m, b, sd[lod], bark, .5, collar=.45 if lod < 2 else 0)
     if lod < 2 and s["roots"] and a.get("roots", 1): tubes(m, roots(s, var, a.get("roots", 1)), (7, 4)[lod], bark, .45)
     if s.get("pillars") and var != 2: pillars(m, s, P, rad, var, lod, shade, bark)
-    g = np.random.default_rng([zlib.crc32(name.encode()) % 997, var, 5]); at, per, size, flat, droop = s["cards"]; tw = [q for q in chains(P, par, rad, 0.) if rad[q[1]] < .024 and P[q[-1], 2] > s["fork"]]; b = pack(tw, P, rad, sway, ph, 4); b.length = np.maximum(b.length, .3)
+    g = np.random.default_rng([zlib.crc32(name.encode()) % 997, var, 5]); at, per, size, flat, droop = s["cards"]; tw = [q for q in chains(P, par, rad, 0.) if rad[q[1]] < .024 and P[q[-1], 2] > s["fork"]]; b = pack(tw, P, rad, sway, ph, 4); b.length = np.maximum(b.length, .3); lv = lod + shade; per *= (1.12, 1.12, 1.35, 1.2)[lv]
+    want = b.length * .88 * per * a.get("thin", 1) * pl.DENSE.get(at, 1.8) * 1.45 * (1, .62, .24, .11)[lv]; got = np.maximum(1, np.round(want)); b = b.take(np.random.default_rng(29).random(len(b)) * got < want * (1.1, 1.2, 1.25, 1.2)[lv])          # cards() gives every twig at least one card: without this a far crown would be fuller than a near one
     pl.cards(m, g, b, at, per * a.get("thin", 1), size * (.86 if var == 2 else 1), flat, droop, lod + shade, dead=a.get("dead", .03), t0=.12); return m
 
 def pillars(m, s, P, rad, var, lod, shade, bark):
