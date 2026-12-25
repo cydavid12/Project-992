@@ -367,3 +367,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 ## 03:45 UTC: plan limit stopped all tracks at about 02:12, reset 03:40; all rt/* tracks restarted by message. Next reset about 08:40.
 - The local film-road worker was not restarted: rt/streets owns roads now.
 - 03:50 UTC: user's section 27 (technology acquisition): new track rt/tech; rules in Runtime/CONTRACT.md. No engine switch without measured evidence.
+- 04:00 UTC, user: preserve some usage without ruining quality. Rules in Runtime/CONTRACT.md. rt/scans merged (first batch). rt/recon ends after its open items; rt/lab sleeps until Miami tiles exist.
