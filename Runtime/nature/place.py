@@ -1,22 +1,54 @@
 """Plants, grass masks and heights for worldgen's tiles: python3 Runtime/nature/place.py miami [--only x0,y0,x1,y1] [--out cache/worlds/miami/nature]
 Per tile: <out>/<x>_<y>.json {"corner": [x, y, z], "plants": {"species|variant": [x, y, z, yaw, scale, hue, dry, ...]}, "wild": species}, <x>_<y>.png mask (cover_mask.py), <x>_<y>.h heights (float32, 129 x 129, 2 m).
-Rules come from the photographs (Runtime/recon/FACTS_miami.md): palms in broken groups with gaps and mixed ages, never on a grid; sea grape in masses, not balls; hedges with holes."""
+Rules come from the photographs (Runtime/recon/FACTS_miami.md): palms in broken groups with gaps and mixed ages, never on a grid; sea grape in masses, not balls; hedges with holes.
+Where trees_lidar.py has read the laser scan, palms and trees stand where they really stand, with their measured height; the species is a choice by kind, height and street, because a scan does not name it. Elsewhere the rules place them."""
 import argparse, json, math, multiprocessing as mp, os, sys
 import numpy as np, shapely
 from shapely.geometry import box, Point, LineString
 from shapely.ops import unary_union
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path[:0] = [os.path.join(ROOT, "Runtime", "worldgen"), os.path.join(ROOT, "World"), os.path.dirname(os.path.abspath(__file__))]
 import cover_mask as cm
-T = 256; G = K = STREETS = BUILT = TREES = None
+T = 256; G = K = LAMPS = OCEAN = None; SCAN, VAR = {}, {}; TALL = ('palm_coconut', 'palm_royal', 'palm_sabal', 'palm_date', 'liveoak')
 def noise(x, y, s, seed=0):
     x, y = np.asarray(x) / s + seed * 17.3, np.asarray(y) / s - seed * 9.1; i, j = np.floor(x), np.floor(y); f, g = x - i, y - j; f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g); h = lambda a, b: (np.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453) % 1; return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g
 class Tile:
     def __init__(s, i, j):
-        s.i, s.j = i, j; s.B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T); s.g = np.random.default_rng([992, i + 5000, j + 5000]); s.cl = G.classes(s.B); s.P = {}; s.spots = np.zeros((0, 3)); s.trees = []
+        s.i, s.j = i, j; s.B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T); s.g = np.random.default_rng([992, i + 5000, j + 5000]); s.cl = G.classes(s.B); s.P = {}; s.spots = np.zeros((0, 3)); s.trees = []; q = SCAN.get(f"{i}_{j}"); s.scan = q["trees"] if q else []; s.cov = np.array([[c == "1" for c in f"{r:016b}"] for r in q["cover"]]) if q else np.zeros((16, 16), bool); E = shapely.Polygon()
+        s.flat = s.cl.get("pave", E).union(s.cl.get("plaza", E)); s.near = []
         E = shapely.Polygon(); s.soft = unary_union([s.cl.get(k, E) for k in ("lawn", "grass", "median", "dune")]); s.hard = unary_union([s.cl.get(k, E) for k in ("road", "pave", "parking", "plaza", "concrete", "pooldeck", "pool", "pond", "pitch")]); s.houses = [K.houses[k] for k in K.tree.query(s.B.buffer(10))]; s.bl = unary_union([h.poly for h in s.houses]) if s.houses else E
     def z(s, x, y): p = np.array([[x, y]]); return float(G.H(p)[0])
     def free(s, x, y, r): return not len(s.spots) or np.min(np.hypot(s.spots[:, 0] - x, s.spots[:, 1] - y) - s.spots[:, 2] - r) > 0
-    def put(s, sp, x, y, scale=1., v=None, r=1.2, yaw=None, check=True, dry=None, raised=0., crown=0.):
+    def covered(s, x, y): c, r = int((x - s.i * T) // 16), int((-y - s.j * T) // 16); return 0 <= c < 16 and 0 <= r < 16 and bool(s.cov[r, c])
+    def pit(s, x, y, yaw, kh):
+        if s.flat.contains(Point(x, y)): s.put("tree_pit", x, y, scale=1., r=.1, yaw=yaw, check=False, raised=kh + .03, dry=0)
+    def heading(s, p):       # of the nearest street, for the opening in the paving
+        if not s.near: s.near = [LineString([np.ravel(l.at(q, 0))[:2] for q in np.linspace(0, l.length, max(2, int(l.length / 8)))]) for l in G.links if l.length > 2 and l.poly.intersects(s.B.buffer(30))] or [LineString([(0, 0), (1, 0)])]
+        l = min(s.near, key=p.distance); q = l.project(p); a, b = l.interpolate(max(0, q - 1)), l.interpolate(min(l.length, q + 1)); return math.atan2(b.y - a.y, b.x - a.x)
+    def measured(s):         # the scan's trees: place, height and crown width are real; species by kind, height and street
+        last = []
+        for x, y, h, w, kind, _ in s.scan:
+            p = Point(x, y); flat = s.flat.contains(p); need = .95 if flat else .55; d = G.car.distance(p)
+            if d < need:         # room for the trunk and its opening behind the kerb
+                a = shapely.ops.nearest_points(G.car.buffer(need + .02).boundary, p)[0]
+                if a.distance(p) > 2: continue
+                p = a
+            if LAMPS is not None:
+                e, k = LAMPS.query([p.x, p.y])
+                if e < .9: v = (np.array([p.x, p.y]) - LAMPS.data[k]) / max(e, .01) if e > .05 else np.array([1., 0]); a = Point(LAMPS.data[k] + v * .95); p = a if G.car.distance(a) > .5 else p
+            wall = s.bl.distance(p) if not s.bl.is_empty else 99.; x, y = p.x, p.y
+            if G.car.contains(p) or wall < (.9 if kind == "palm" else 1.6): continue
+            g, n = s.g, float(noise(x, y, 45, 5)) + s.g.normal(0, .10)
+            if kind == "broad": sp = "seagrape" if h < 4.6 else "liveoak"
+            elif OCEAN.contains(p): sp = "palm_coconut" if g.random() < (.93 if h > 6 else .75) else "palm_sabal"
+            else: sp = ("palm_sabal" if n > .42 else "palm_coconut") if h < 7.5 else "palm_royal" if n > .60 and h > 8.5 else "palm_sabal" if n > .40 and h < 12 else "palm_coconut"
+            V = VAR[sp]; sc = np.array([h / v[0] for v in V]); f = np.exp(-(np.log(sc) / .16) ** 2 - (np.log(np.clip(sc, .6, 1.45) * [v[1] for v in V] / max(w, 1)) / .6) ** 2) * ([1, 1, .3 if h > 6.5 else 1, .8]) + 1e-9      # nearest in height, then in crown width; the same model rarely twice side by side
+            for a, b, v, q in last[-40:]: f[v] *= .3 if q == sp and math.hypot(a - x, b - y) < 11 else 1
+            v = int(g.choice(4, p=f / f.sum())); k = float(np.clip(sc[v], .6, 1.45)); k = min(k, max(.5, (wall + (.5 if kind == "broad" else 1.6)) / (V[v][1] / 2))) if wall < V[v][1] / 2 * k else k; last.append((x, y, v, sp)); kh = float(np.ravel(G.kerb_h(np.array([[x, y]])))[0])
+            if s.put(sp, x, y, v=v, scale=k, r=1.4 if kind == "palm" else 2.2, crown=min(6., w / 2), raised=kh, check=False, yaw=g.normal(0, .7) if sp == "palm_coconut" else None, dry=max(0., g.normal(.06, .16)), real=True): s.pit(x, y, s.heading(p), kh)
+    def put(s, sp, x, y, scale=1., v=None, r=1.2, yaw=None, check=True, dry=None, raised=0., crown=0., real=False):
+        if not real and s.covered(x, y):
+            if sp in TALL: return False                    # the scan knows every tree here
+            if sp == "seagrape": scale = min(scale, .65)      # what the scan did not see is low
         if not s.B.contains(Point(x, y)) or check and not s.free(x, y, r): return False
         g = s.g; v = int(g.choice(4, p=[.34, .3, .2, .16])) if v is None else v
         if yaw is None: yaw = g.normal(0, .5) if sp in ("palm_coconut",) else g.uniform(0, 2 * math.pi)          # the trade wind blows from the east: coconut crowns comb toward the west
@@ -44,7 +76,8 @@ class Tile:
                     u = float(np.interp(q, l.s, l.ul if side < 0 else l.ur)); p = np.asarray(l.at(q, u + side * (1.05 + abs(g.normal(0, .12))))).ravel()[:2]
                     if not s.B.contains(Point(p)) or G.car.contains(Point(p)) or s.bl.distance(Point(p)) < (1.5 if sp.startswith("palm") else 3.2) or any(j["area"].distance(Point(p)) < 5 for j in s.junc): continue
                     kh = float(np.ravel(G.kerb_h(p[None]))[0])
-                    if s.put(sp, *p, v=int(g.choice(4, p=[.42, .36, .0, .22])), scale=float(g.uniform(.84, 1.2)), r=2.4, crown=2.5 if sp != "liveoak" else 4, raised=kh) and s.cl.get("pave", shapely.Polygon()).union(s.cl.get("plaza", shapely.Polygon())).contains(Point(p)): s.put("tree_pit", *p, scale=1., r=.1, yaw=float(math.atan2(*(np.asarray(l.at(min(q + 1, l.length), u)).ravel()[:2] - np.asarray(l.at(q, u)).ravel()[:2])[::-1])), check=False, raised=kh + .03, dry=0)
+                    if LAMPS is not None and LAMPS.query(p)[0] < 1.3: continue
+                    if s.put(sp, *p, v=int(g.choice(4, p=[.42, .36, .0, .22])), scale=float(g.uniform(.84, 1.2)), r=2.4, crown=2.5 if sp != "liveoak" else 4, raised=kh): s.pit(*p, float(math.atan2(*(np.asarray(l.at(min(q + 1, l.length), u)).ravel()[:2] - np.asarray(l.at(q, u)).ravel()[:2])[::-1])), kh)
     def tufts(s):       # hedges and shrubs against houses, sea grape along open edges
         E = shapely.Polygon(); yard = unary_union([s.cl.get("lawn", E), s.cl.get("grass", E)]).buffer(-.35)
         for h in s.houses:
@@ -62,7 +95,7 @@ class Tile:
         cause = edge.difference(urban).buffer(0)
         s.scatter(cause, 520, {"seagrape": 6, "maquis": 2, "palm_sabal": .5}, 1.0, clump=15, cut=.42, scale=(.6, 1.25), crown=2)        # the dark green mass behind the causeway barrier
     def run(s):
-        s.junc = [j for j in G.juncs if j["area"].intersects(s.B.buffer(20))]; E = shapely.Polygon(); s.rows(); grass, lawn = s.cl.get("grass", E).difference(s.bl.buffer(2.5)).buffer(-1.0), s.cl.get("lawn", E).difference(s.bl.buffer(2.2)).buffer(-1.0)
+        s.junc = [j for j in G.juncs if j["area"].intersects(s.B.buffer(20))]; E = shapely.Polygon(); s.measured(); s.rows(); grass, lawn = s.cl.get("grass", E).difference(s.bl.buffer(2.5)).buffer(-1.0), s.cl.get("lawn", E).difference(s.bl.buffer(2.2)).buffer(-1.0)
         s.scatter(grass, 135, {"palm_coconut": 7, "palm_sabal": 1.8, "liveoak": .9, "seagrape": 1.6}, 1.9, clump=24, cut=.40); s.scatter(lawn, 85, {"liveoak": 1.6, "palm_coconut": 1.8, "palm_sabal": 1.6, "palm_royal": .7, "seagrape": 1, "bougainvillea": .5}, 1.6, clump=18); s.scatter(s.cl.get("median", E).buffer(-.7), 150, {"palm_royal": 2, "palm_sabal": 2.5, "palm_coconut": 1}, 2.0, clump=30, cut=.35)
         d = s.cl.get("dune", E).buffer(-.5); s.scatter(d, 420, {"seagrape": 5, "maquis": 1, "palm_sabal": .3}, .9, clump=12, cut=.55, scale=(.4, .95), crown=1.5); s.tufts()
         R = lambda g: [[[x - s.i * T, -y - s.j * T] for x, y in p.exterior.coords] for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and not p.is_empty]; H = lambda g: [[[x - s.i * T, -y - s.j * T] for x, y in h.coords] for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" for h in p.interiors]
@@ -75,9 +108,17 @@ def one(a):
     (i, j), out, grass = a; t = Tile(i, j); P, m, z = t.run(); P = {} if grass else P; n = sum(len(v) for v in P.values()) // 7
     if not n and not m[..., 0].any() and not m[..., 2].any(): return None
     cm.save(f"{out}/{i}_{j}.png", m); z.tofile(f"{out}/{i}_{j}.h"); json.dump(dict(corner=[i * T, 0, j * T], plants=P, wild="g_dune"), open(f"{out}/{i}_{j}.json", "w")); return [i, j, n]
+def scan(slug):              # measured trees, sizes of the plant models and the lamps that stand already; each may be missing
+    global SCAN, VAR, LAMPS, OCEAN
+    import trees_lidar; f = f"{ROOT}/cache/nature/built/species.json"; VAR = {k: v["var"] for k, v in json.load(open(f)).items() if "var" in v} if os.path.exists(f) else {}; SCAN = trees_lidar.load(slug) if VAR else {}
+    print(sum(len(q["trees"]) for q in SCAN.values()), "trees from the laser scan" if SCAN else "no laser scan trees: python3 Runtime/nature/trees_lidar.py " + slug)
+    OCEAN = unary_union([l.poly for l in G.links if "Ocean Drive" in (l.name or "")] or [shapely.Polygon()]).buffer(150); shapely.prepare(OCEAN); shapely.prepare(G.car)
+    if os.path.exists(f"{ROOT}/cache/worldgen/{slug}/props.pkl"):      # planned once by the street track; not worth a minute when it is not there
+        sys.path.append(f"{ROOT}/Runtime/streets"); import wg_props; from scipy.spatial import cKDTree
+        q = [i[1][:2] for i in wg_props.Props(G, K).items if i[0].startswith(("lamp", "signal", "sign_", "street_names", "bus_shelter", "cabinet", "hydrant"))]; LAMPS = cKDTree(np.array(q)) if q else None
 def main():
     global G, K
-    p = argparse.ArgumentParser(); p.add_argument("slug"); p.add_argument("--only"); p.add_argument("--out"); p.add_argument("--grass", action="store_true", help="masks, heights and litter only: the tiles bring their own plants");  a = p.parse_args(); import wg_state; G, K = wg_state.load(a.slug); out = a.out or f"{ROOT}/cache/worlds/{a.slug}/nature"; os.makedirs(out, exist_ok=True); d = G.D["detail_box"]
+    p = argparse.ArgumentParser(); p.add_argument("slug"); p.add_argument("--only"); p.add_argument("--out"); p.add_argument("--grass", action="store_true", help="masks, heights and litter only: the tiles bring their own plants");  a = p.parse_args(); import wg_state; G, K = wg_state.load(a.slug); scan(a.slug); out = a.out or f"{ROOT}/cache/worlds/{a.slug}/nature"; os.makedirs(out, exist_ok=True); d = G.D["detail_box"]
     todo = [(i, j) for i in range(math.floor(d[0] / T), math.ceil(d[2] / T)) for j in range(math.floor(-d[3] / T), math.ceil(-d[1] / T))]
     if a.only: x0, y0, x1, y1 = map(int, a.only.split(",")); todo = [q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1]
     with mp.get_context("fork").Pool(4) as pool: R = [r for r in pool.imap_unordered(one, [(q, out, a.grass) for q in todo]) if r]

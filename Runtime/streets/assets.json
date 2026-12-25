@@ -1,5 +1,5 @@
 {
- "_": "ph = Poly Haven texture, ac = ambientCG material, phm = Poly Haven model. size = metres covered by one tile. All CC0.",
+ "_": "ph = Poly Haven texture, ac = ambientCG material, phm = Poly Haven model. size = metres covered by one tile. All CC0. flat = share of the blotches taken out, keep = metres above which something counts as a blotch, heal = wide cracks patched.",
  "road": [
   {"key": "fresh",     "src": "ph:asphalt_track",       "size": 2.0},
   {"key": "coarse",    "src": "ph:asphalt_pit_lane",    "size": 2.0},
@@ -8,7 +8,8 @@
   {"key": "bleached",  "src": "ac:Asphalt031",          "size": 1.6},
   {"key": "fine",      "src": "ac:Asphalt025A",         "size": 1.8},
   {"key": "crazed",    "src": "ac:Asphalt026A",         "size": 2.4},
-  {"key": "concrete",  "src": "ph:concrete_floor_03",   "size": 2.5}
+  {"key": "concrete",  "src": "ph:concrete_floor_03",   "size": 2.5},
+  {"key": "limestone", "src": "ph:asphalt_02",          "size": 3.0, "heal": 1, "grey": 0.92, "flat": 0.85, "keep": 0.06}
  ],
  "pave": [
   {"key": "broom",     "src": "ph:scuffed_cement",      "size": 1.6, "grey": 0.75, "flat": 0.6},

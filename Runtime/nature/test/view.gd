@@ -21,7 +21,7 @@ func _ready():
 	else:
 		var p := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(3000, 3000); var m := StandardMaterial3D.new(); m.albedo_color = Color(.30, .31, .26); m.roughness = 1.; q.material = m; p.mesh = q; add_child(p)
 	for b in J.get("scenes", []): var n: Node3D = load(b[0]).instantiate(); add_child(n); n.transform = xf(b[1])
-	get_viewport().use_taa = J.get("taa", true)
+	get_viewport().use_taa = J.get("taa", true); get_viewport().msaa_3d = {2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}.get(int(J.get("msaa", 0)), Viewport.MSAA_DISABLED); if J.get("fsr2", false): get_viewport().use_taa = false; get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	print("built ", Time.get_ticks_msec())
 	var cam := Camera3D.new(); add_child(cam); cam.current = true; cam.far = J.get("far", 6000.)
 	for sh in J.shots:

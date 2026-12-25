@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a district from nothing (or only what is missing) and install it where the app looks (user://worlds).
 #   Runtime/worldgen/build.sh miami [first|all]      first = Ocean Drive, Collins and 5th Street (about 4 minutes); all = the whole district
-# Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool.
+# Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numba embreex (only for wg_seen.py) numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool. Only to measure again in the laser scan (Runtime/data/lidar): laspy[lazrs]==2.7.0 matplotlib.
 # Also apt: osmium-tool (without it the first import works, but slower).
 set -euo pipefail
 cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Runtime/worldgen
@@ -14,9 +14,16 @@ if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/mater
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
 [ -f Runtime/streets/godot/streets/gen/road_ah.res ] || echo "note: rt/streets is not built (Runtime/streets/prepare.sh bptc 2048): plain roads, no street furniture"
-[ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built: tiles carry the plants, but none will show"
+[ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built (Runtime/nature/build_all.sh): no plants will show, and palms keep no measured sizes"
 only=(); reg=()
 if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=("--only=$r"); reg=("$r"); fi
+# plants by rt/nature, then what the camera can see, then only that is built. The committed visibility list is used as it is; SEEN=1 measures it again (about 15 minutes; after a change of path, roads or houses)
+own=$(python3 -c "import sys;sys.path.insert(0,sys.argv[1]);from wg_buildings import own;print(int(hasattr(own(sys.argv[2]),'plants')))" "$W" "$slug")
+if [ "$own" = 0 ]; then
+  if [ -n "${SEEN:-}" ] || [ ! -f "$W/seen_$slug.json" ]; then python3 "$W/wg_seen.py" "$slug"; fi
+  if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; python3 "$W/wg_seen.py" "$slug" --plants; fi
+  python3 "$W/wg_nature.py" "$slug" write
+fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"

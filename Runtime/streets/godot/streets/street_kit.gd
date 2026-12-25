@@ -33,6 +33,9 @@ static func conv(name: String, v, sh: Shader):
 			2: return Vector2(v[0], v[1])
 			3: return Vector3(v[0], v[1], v[2])
 			4: return Vector4(v[0], v[1], v[2], v[3])
+	elif v is float:   # JSON knows no whole numbers. A whole-number uniform fed with 5.0 looks right until the material is copied or saved: then it falls back to its default
+		for u in sh.get_shader_uniform_list():
+			if u["name"] == name and u["type"] == TYPE_INT: return int(v)
 	return v
 ## name: wetness puddles rain snow sand, 0..1
 func weather(name: String, value: float) -> void:

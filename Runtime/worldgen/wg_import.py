@@ -18,6 +18,7 @@ def run(slug):
     own = C.place_module(slug, "geodata")
     if own:                                                             # a place with its own open data (city surveys): Runtime/places/<slug>/geodata.py
         return own.run(d)
+    G.SRC["files"].update(d.get("files", {}))                           # sources only this district needs
     G.SRC["places"][d["geo_slug"]] = {k: d[k] for k in ("origin", "start", "via", "end", "direction", "traffic_side", "credits") if k in d}
     ok = ("motorway", "trunk", "primary", "motorway_link", "trunk_link", "primary_link", "secondary", "secondary_link", "tertiary", "residential")
     P.simple(d["geo_slug"], tuple(d["near_box"]), d["near_step"], d["near_files"], tuple(d["far_box"]), d["far_step"], d["far_files"], d["osm"],

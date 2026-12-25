@@ -13,7 +13,7 @@ void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; CUSTOM
 void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec2 p = UV;
-	vec3 c; float r; 
+	vec3 c = vec3(0.0); float r = 1.0; 
 	wall_colour(p, wn, w, UV2.x, CUSTOM0_v.y, COLOR, c, r);
 	ALBEDO = c;
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;

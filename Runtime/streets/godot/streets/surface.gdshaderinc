@@ -26,14 +26,14 @@ float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f
 	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 
 struct Scan { vec3 c; float h; vec2 n; float r; float ao; };
-// Two offset copies picked by slow noise: no visible tiling, two taps per map.
+// Two offset copies picked by slow noise: no visible tiling, two taps per map. One slot holds the even bands, the other the odd ones, so a slot only moves
+// where it carries no weight. That allows plain texture(): with textureGrad the software renderer drops the anisotropic filter and washes the stones out.
 Scan scan(sampler2DArray ah, sampler2DArray nra, float layer, vec2 uv, float pick) {
-	vec2 dx = dFdx(uv), dy = dFdy(uv);
-	float k = pick * 8., i = floor(k), f = fract(k);
-	vec2 oa = h22(vec2(i, 7.)), ob = h22(vec2(i + 1., 7.));
-	vec4 a = textureGrad(ah, vec3(uv + oa, layer), dx, dy), b = textureGrad(ah, vec3(uv + ob, layer), dx, dy);
-	f = smoothstep(.25, .75, f + .25 * (b.a - a.a));
-	vec4 c = mix(a, b, f), n = mix(textureGrad(nra, vec3(uv + oa, layer), dx, dy), textureGrad(nra, vec3(uv + ob, layer), dx, dy), f);
+	float k = pick * 8., i = floor(k), f = fract(k), e = 2. * floor((i + 1.) * .5), o = 2. * floor(i * .5) + 1.; if (o < i + .5 && e > i) f = 1. - f;
+	vec3 ua = vec3(uv + h22(vec2(e, 7.)), layer), ub = vec3(uv + h22(vec2(o, 7.)), layer);
+	vec4 a = texture(ah, ua), b = texture(ah, ub);
+	f = smoothstep(.1, .9, (f - .5) * 3.4 + .5 + .35 * (b.a - a.a));
+	vec4 c = mix(a, b, f), n = mix(texture(nra, ua), texture(nra, ub), f);
 	return Scan(c.rgb / .18, c.a, n.rg * 2. - 1., n.b, n.a);
 }
 Scan blend(Scan a, Scan b, float t) {   // the higher grain shows through first

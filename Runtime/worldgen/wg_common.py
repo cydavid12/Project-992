@@ -18,6 +18,17 @@ def district(slug):
     return json.load(open(os.path.join(HERE, "districts", slug + ".json")))
 
 
+def measured(slug):
+    """Laser measurements of a district, made by Runtime/data/lidar: (bridges and raised approaches from districts/<slug>_measured.json, houses by id from roofs_<slug>.json.gz). Empty where a place has none."""
+    import gzip
+    a, b = measured_files(slug)
+    return json.load(open(a)) if os.path.exists(a) else {}, json.loads(gzip.open(b).read())["houses"] if os.path.exists(b) else {}
+
+
+def measured_files(slug):
+    return os.path.join(HERE, "districts", slug + "_measured.json"), os.path.join(ROOT, "Runtime", "data", "lidar", "roofs_%s.json.gz" % slug)
+
+
 def place_file(slug, name):
     return os.path.join(ROOT, "Runtime", "places", slug, name)
 
@@ -48,6 +59,13 @@ def path_tiles(d, reach=1):
         return None
     t = json.load(open(p))["tiles"]
     return {(x + a, y + b) for x, y in t for a in range(-reach, reach + 1) for b in range(-reach, reach + 1)}
+
+
+def path_line(d):
+    """The set path as a line, x east, y north; None when the place has none yet."""
+    from shapely.geometry import LineString
+    p = os.path.join(ROOT, d.get("path") or "Runtime/director/paths/%s.json" % d["slug"])
+    return LineString([(q[0], -q[2]) for q in json.load(open(p))["line"]]) if os.path.exists(p) else None
 
 
 class Local:

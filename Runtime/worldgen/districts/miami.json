@@ -53,7 +53,8 @@
  ],
  "near_step": 2,
  "near_files": [
-  "usgs_miami"
+  "usgs_miami",
+  "usgs_miami_south"
  ],
  "far_box": [
   -9000,
@@ -312,6 +313,20 @@
   ]
  ],
  "path": "Runtime/director/paths/miami.json",
+ "water_views": {
+  "note": "route km where the 2019 laser scan shows open water beside the MacArthur Causeway: no plant higher than 0.8 m between the road and the water on the driver's right",
+  "km": [[3.80, 4.10], [4.38, 4.42], [4.60, 4.65], [4.75, 4.80], [5.55, 5.60], [5.73, 5.77], [6.03, 6.07]],
+  "reach": 45
+ },
  "real_openings_to": 24,
- "flat_sides": false
+ "flat_sides": false,
+ "files": {
+  "usgs_miami_south": {
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/FL_MiamiDade_D23/TIFF/USGS_1M_17_x58y285_FL_MiamiDade_D23.tif",
+   "as": "usgs_x58y285.tif",
+   "licence": "usgs",
+   "sha256": "8a750041fb9df24db7a8ca7cc12beb741c0045b6f3e74e2982cc3af5b2384736",
+   "bytes": 80267891
+  }
+ }
 }

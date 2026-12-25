@@ -4,7 +4,7 @@ extends SceneTree
 ## Without place: the whole tour on the clock. With place: only its 144 minutes of each day, state written and read back in between.
 var D
 var A := {"days": "1", "seed": "1", "start": "2026-12-25", "place": "", "out": ""}
-var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "left_the_path": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
+var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "left_the_path": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "pairs_near": 0, "pairs_level": 0, "pairs_near_level": 0, "popped_near": 0, "held_off": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
 	"seconds": 0, "ticks": 0, "ego_max_lateral": 0.0, "ego_max_brake": 0.0, "ego_max_jerk": 0.0, "ego_off_lane_max": 0.0, "speeding_s": 0}
 var notes := []
 var mem := []
@@ -23,6 +23,8 @@ var visits := 0
 var spawn_ok := {}
 var before := {}
 var pair_seen := {}
+var pair_near := {}
+var held_n := 0
 var pw := {}
 var pj := 0.0
 var saved := {}
@@ -32,7 +34,7 @@ var t_real := 0
 
 func note(k: String, x) -> void:
 	R[k] += 1
-	if notes.size() < 60:
+	if R[k] <= 150 and notes.size() < 900:
 		notes.append([k, D.place, Time.get_datetime_string_from_unix_time(int(D.local)), x])
 
 
@@ -97,6 +99,8 @@ func _fresh() -> void:
 	before = {}
 	spawn_ok = {}
 	pair_seen = {}
+	pair_near = {}
+	held_n = 0
 	pw = {}
 	_lane = -1
 
@@ -130,9 +134,12 @@ func check(t: int) -> void:
 	if D.off_path != _off:
 		_off = D.off_path
 		if _off > 0:
-			note("left_the_path", [_who(s, 0), _lane - s.g.nl, s.g.names[s.g.edge_name[s.g.edge_of(s.lane_of(0))]], s.route.slice(s.ridx, s.ridx + 3), s.lc_dir[0], s.lc_wait[0], s.g.lane_len[s.lane_of(0)]])
+			note("left_the_path", [_who(s, 0), _lane - s.g.nl, s.g.names[s.g.edge_name[s.g.edge_of(s.lane_of(0))]], s.route.slice(s.ridx, s.ridx + 3), s.lc_dir[0], s.lc_wait[0], s.lc_why, s.g.lane_len[s.lane_of(0)]])
 	if s.jumped:
 		before = {}
+	if s.stat.get("held_off", 0) != held_n:              # the last safeguard took a step back
+		held_n = s.stat.held_off
+		note("held_off", [_who(s, 0), _who(s, s.held_by[0]), s.held_by, s.why[0], str(s.seen_as[0]), str(s.seen_as[s.held_by[0]])])
 	# own look at red lamps: what the lamp shows as the nose passes the line
 	var l: int = s.lane_of(0)
 	if l != _lane:
@@ -148,7 +155,7 @@ func check(t: int) -> void:
 		for i in range(1, s.CAP):
 			if s.on[i] == 1 and s.pose(i, 1.0).origin.distance_to(s.pose(0, 1.0).origin) < 25.0:
 				who.append(_who(s, i))
-		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, str(s.lead0), who.slice(0, 5)])
+		note("ego_hard_brake", [_who(s, 0), ah.x, ah.y, s.why[0], s.g.signal_of(l - g.nl, s.now) if l >= g.nl else -1, s.wall0, str(s.lead0) + str(s.seen_as[0]) + " a " + str(snappedf(s.a[0], 0.01)), who.slice(0, 5)])
 	if not s.jumped:
 		R.ego_max_jerk = maxf(R.ego_max_jerk, absf(s.a[0] - pj) * 10.0)
 	pj = s.a[0]
@@ -212,13 +219,72 @@ func _overlap(s, all: bool) -> void:
 					continue
 				for a in c[k]:
 					for b in q:
-						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > 3.0 or a[2].distance_squared_to(b[2]) > 200.0:
+						if a[0] == b[0] or (dx == 0 and dz == 0 and a[0] > b[0]) or absf(a[2].y - b[2].y) > (1.0 if s.storey(s.lane_of(a[0])) != s.storey(s.lane_of(b[0])) else 2.2 if a[0] == 0 or b[0] == 0 else 3.0) or a[2].distance_squared_to(b[2]) > 200.0:
 							continue
 						if _hit(s, a, b):
 							var id := [mini(s.seed_of[a[0]], s.seed_of[b[0]]), maxi(s.seed_of[a[0]], s.seed_of[b[0]])]
 							if not pair_seen.has(id):
 								pair_seen[id] = 1
-								note("overlaps_ego" if a[0] == 0 or b[0] == 0 else "overlaps_npc", [_who(s, a[0]), _who(s, b[0])])
+								var lev: bool = a[0] != 0 and b[0] != 0 and _level(s, a[0], b[0])
+								note("overlaps_ego" if a[0] == 0 or b[0] == 0 else "overlaps_npc", [_who(s, a[0]), _who(s, b[0]), "level" if lev else "driving", _place_of(s, a[2]), snappedf(absf(a[2].y - b[2].y), 0.1), s.seen_as[a[0]].z, s.seen_as[b[0]].z, _side(s, a[0], b[0])])
+								if lev:
+									R.pairs_level += 1
+							if a[0] != 0 and b[0] != 0 and not pair_near.has(id) and _in_window(s, a[2]):
+								pair_near[id] = 1
+								if _level(s, a[0], b[0]):
+									R.pairs_near_level += 1
+								else:
+									note("pairs_near", [_who(s, a[0]), _who(s, b[0]), _place_of(s, a[2])])
+
+
+## Inside what the chase camera can take in: 250 m ahead, 60 m behind, to every side.
+func _in_window(s, q: Vector3) -> bool:
+	var d: Vector2 = Vector2(q.x, q.z) - s.ego_xy()
+	return d.length() < (250.0 if d.dot(s.g.dir(s.lane_of(0), s.s_of(0))) >= 0.0 else 60.0)
+
+
+## Metres ahead of the Porsche, metres to the side, and where on the map.
+func _place_of(s, q: Vector3) -> Array:
+	var d: Vector2 = Vector2(q.x, q.z) - s.ego_xy()
+	var h: Vector2 = s.g.dir(s.lane_of(0), s.s_of(0))
+	return [roundi(d.dot(h)), roundi(h.cross(d)), roundi(q.x), roundi(q.y), roundi(q.z)]
+
+
+## Two ways that cross without sharing a junction within 15 m of either car, one of them a bridge, tunnel or ramp: drawn above each other with too little height. A fault of the built city, not of the drivers; counted in overlaps_npc all the same.
+func _level(s, a: int, b: int) -> bool:
+	var A := _joints(s, a)
+	var B := _joints(s, b)
+	for k in A[0]:
+		if B[0].has(k):
+			return false
+	return (A[1] | B[1]) != 0
+
+
+var starts := {}
+func _joints(s, i: int) -> Array:
+	var g = s.g
+	if starts.is_empty():
+		for c in g.conn_to.size():
+			starts[g.lane_edge[g.conn_to[c]]] = g.edge_j[g.lane_edge[g.conn_from[c]]]
+	var J := {}
+	var f := 0
+	for m in s.path[i].size():
+		var from: float = s.start[i][m] - s.odo[i]
+		if from > 15.0 or from + g.lane_len[s.path[i][m]] < -s.ln[i] - 15.0:
+			continue
+		var l: int = s.path[i][m]
+		for e in ([g.lane_edge[l]] if l < g.nl else [g.lane_edge[g.conn_from[l - g.nl]], g.lane_edge[g.conn_to[l - g.nl]]]):
+			f |= g.edge_flags[e] & 3
+			if l < g.nl:
+				J["e%d" % e] = 1
+		if l >= g.nl:
+			J[g.edge_j[g.lane_edge[g.conn_from[l - g.nl]]]] = 1
+		else:
+			if from + g.lane_len[l] < 15.0:
+				J[g.edge_j[g.lane_edge[l]]] = 1
+			if from > -s.ln[i] - 15.0 and starts.has(g.lane_edge[l]):
+				J[starts[g.lane_edge[l]]] = 1
+	return [J, f]
 
 
 ## Who waits for whom, from the Porsche to the head of the queue.
@@ -244,6 +310,9 @@ func _queue(s) -> Array:
 				if o[w] != x and s.start[x][m] - s.odo[x] + o[w + 1] > 0.0 and d < b and d < 9.0:
 					b = d
 					nx = o[w]
+		if x == 0 and s.blocker >= 0 and s.seen_as[0].z < 0.5:
+			nx = s.blocker
+			out.append(["the car's way is taken by", _who(s, nx)])
 		if nx < 0 and "[" in s.why[x]:
 			var q = JSON.parse_string(s.why[x].substr(s.why[x].find("[")))
 			if s.why[x].begins_with("held") or s.why[x].begins_with("yield") or s.why[x].begins_with("queue"):
@@ -308,7 +377,10 @@ func _crowd(s, g) -> void:
 	if not before.is_empty() and not s.jumped and D.local - _cut_t > 1.0:
 		for k in now:
 			if not before.has(k) and _seen(now[k], at, h, town, s.visible_range) and not _from_kerb(s, k):
-				note("popped_into_view", [k, snappedf(at.distance_to(now[k]), 1.0)])
+				var w := _slot(s, k)
+				note("popped_into_view", [_who(s, w), snappedf(at.distance_to(now[k]), 1.0), _place_of(s, s.pose(w, 1.0).origin), town, _who(s, 0)])
+				if at.distance_to(now[k]) < 250.0:
+					R.popped_near += 1
 		for k in before:
 			if not now.has(k) and _seen(before[k], at, h, town, s.visible_range) and not _parked(s, k) and not _portal(g, before[k]):
 				note("vanished_in_view", [k, snappedf(at.distance_to(before[k]), 1.0)])
@@ -322,6 +394,19 @@ func _seen(q: Vector2, at: Vector2, h: Vector2, town: bool, far: float) -> bool:
 	var d := q - (at - h * 7.0)
 	var f := d.dot(h)
 	return f > d.length() * 0.883 and d.length() < far and not (town and absf(d.cross(h)) > 48.0 and f > 50.0)
+
+
+## What the simulation had agreed for the two (who goes first), for finding causes.
+func _side(s, a: int, b: int) -> Array:
+	var m = s.side_mem.get(mini(a, b) * s.CAP + maxi(a, b))
+	return [] if m == null else [m.lead == a, m.lead == b, m.swap, snappedf(m.free - s.now, 0.1), m.rel, s.still[a], s.still[b], s.side.get(a, []).size(), s.side.get(b, []).size()]
+
+
+func _slot(s, k: int) -> int:
+	for i in range(1, s.CAP):
+		if s.on[i] == 1 and s.seed_of[i] == k:
+			return i
+	return 0
 
 
 func _from_kerb(s, k: int) -> bool:

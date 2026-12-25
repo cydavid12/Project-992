@@ -1,33 +1,26 @@
-# Director: where it stands (25 December, second wave)
-Resume here. How things work: `API.md`. One set path per place; the Porsche follows it, everything else stays live.
+# Director: where it stands (25 December, 10:45 UTC)
+Resume here. How things work: `API.md`. Owner's order: version one = the present 29.8 km Miami route (CONTRACT, "Version one"). Other places and the long Miami route wait.
 
-| Place | km | minutes (estimate) | signals | tiles | ends join by |
-|---|---|---|---|---|---|
-| miami | 29.8 | 60 | 67 | 127 | loop |
-| new-york | 38.7 | 140 | 257 | 170 | loop |
-| tokyo | 31.4 | 81 | 119 | 145 | loop |
-| dubai | 44.6 | 56 | 20 | 208 | loop |
-| amalfi | 28.7 | 48 | 0 | 131 | tunnel |
-| norway | 47.8 | 53 | 0 | 194 | tunnel |
-| iceland | 93.0 | 85 | 0 | 433 | tunnel |
-| swiss-alps | 27.9 | 29 | 0 | 120 | tunnel |
-| nocturne | 15.5 | 35 | 29 | 51 | loop |
-| elysium | 20.8 | 19 | 0 | 106 | loop |
+**Done**
+- Path and graph travel together: the drive sits in `<place>.ambient.json` beside its `.p9g`, with the graph's MD5. One changed byte and the drive is refused with an error (tested). `build_all.sh` always makes both.
+- Miami rebuilt on the current network (`wg_import.py`, then `network.json`): all 221 roads of the published path kept. `tests/check_height.py miami` compares height and lane every 5 m.
+- Speed as part of the show (OWN31): `stretches` in `paths/miami.json` (cruise, city, flow, pull; from `pace` in `points.json`), run by `_pace` in `world_director.gd`. In rain no hard pulls. `ego()` also gives `throttle`, `stretch`, `pull`. `speed_choice` (0.6 to 1.2) scales it.
+- Overtaking works (it never did before, for anybody): `lane_room` tells how long a lane can be kept.
+- Miami's sunshine matched to records (`sunshine.py`).
+- Grimsel winter drive, painted parking bays.
 
-`paths/<place>.json`. **Correction:** the first short trials were clean, but more seeds and the first hours of the 7-day tour were not: the Porsche stood for up to two hours in Norway and Tokyo, touched a car once in Norway and a motorcycle once in Miami. Causes found and repaired: oncoming lanes drawn on top of each other (a fault of our own builder), ramps crossing motorways at the same height, a halt in the middle of a lane change, waiting on road stubs, stand-offs with the contact guard. Norway since then: 15 simulated hours on two seeds, no contact, longest stand 0.6 s. The cities are being rebuilt and rechecked.
+- Miami on the measured bridge heights (25 December, 11:40): `tests/check_height.py miami` 99.9 % within 5 cm, worst 10 cm, no point without a street; `tests/low_decks.py miami` finds nothing. Julia Tuttle deck 14.4 m at km 21.2.
+- Graph, drive and world are tied by checksums; anything that does not belong together is refused and nothing drives (`tests/mixups.gd`). Likely cause of the floating car on the Mac: a graph built without the city's `network.json`, or one from before 09:31 UTC on 25 December. Both put km 20.4 at 7.8 m and km 22.8 at 17.0 m, where the city has 1.4 and 2.4 m.
+- `built.py pack|install miami` is ready and tested, but the finished set itself is NOT in git: `Tools/checkpoint.sh` refuses files over 5 MB (`miami.p9g.xz`, 7.6 MB). Waits for the coordinator's decision.
 
-**Open faults**
-1. Dubai: a roundabout jam (6 minutes once) in an earlier build.
-2. Other vehicles sometimes touch each other in the cities, mostly long ones in turns. `tests/close_lanes.py <place>` lists lanes that lie too close.
-3. A car now and then appears in view by the test's rule (0 to 2 in two hours).
-4. `guests()`: one trial of eight braked at 5.6 m/s2 instead of 3.5 (`tests/guests.gd`).
-5. Not modelled: Grimsel closed October to May (needs a second, valley path), Tokyo weekend closures, full stops at stop signs.
+**Tests:** `tests/laps.gd` (one lap, speed per stretch), `tests/longrun.gd` (days), `tests/guests.gd`, `tests/close_lanes.py`.
 
-**Long runs: no result yet**; restarted after the repairs.
-
-**Next**
-- Read the long runs, commit the tables to `reports/`.
-- rt/venue: tunnel pairs beside the city paths (Miami: the real PortMiami Tunnel) and a look at `Runtime/venue/app_hooks.patch`; not answered yet. Paths also lie beside the graph (`<place>.path.json`), so a build on another machine always fits. `plug_in.sh` should stop copying `*-core.p9g`.
-- rt/streets: kerb offset is now half a lane + 1.12 m; still to do: take the bays from `cache/worldgen/miami/bays.json`, and rebuild Miami after `steady.patch`.
-- rt/runtime: lamps from `signals(r)`.
-- `python3 Runtime/lab/features.py open director`: go through the rows. Names of real businesses are data only, never on signs. SUMO 1.29.0.1 rebuild.
+**Open**
+- Brake jolts up to 9.5 m/s2 (`reports/miami_laps.md`). Do not soften the guard: that led to contacts.
+- For others to add, so that a wrong graph can be told from a right one: `network_md5` in `tiles.json` (`Runtime/worldgen/wg_tiles.py`) and `world.json` (`Runtime/worldgen/godot/pack.gd`); `Runtime/app/main.gd` must look at the answer of `director.setup()`. Until then a world without the entry is only warned about.
+- Miami, four 7-day runs on f6fc590 (`reports/miami_4x7_days.md`): 67 h, 1,594 km, 0 contacts, 0 red lights, never off the drive, 2 stands over 4 min, both at the light on SE 2nd Avenue (km 10.8): still to fix. No 30-day run finished yet; the other nine places not repeated on this code.
+- Other vehicles sometimes touch each other in Miami, mostly NW 1st Place under I-395: that deck is only about 2.3 m above the street in the built network.
+- `guests()`: one trial of eight brakes at 4.0 m/s2 (wanted 3.5).
+- Long Miami route (first version 125 km, too long) and branches chosen per lap: code is in, planning stopped by order. `miami-long` in `points.json`, `places.json`.
+- Elysium, Swiss Alps and Nocturne are shorter than an hour. New York, Tokyo and the rest have no `pace` yet.
+- SUMO: builds here used 1.29.0; fresh machines need 1.29.0.1.

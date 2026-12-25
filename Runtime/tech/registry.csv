@@ -1,0 +1,265 @@
+repository,section,class,purpose or reason,commit seen 25 Dec 2026,licence (read by script; check before shipping),measured quality gain,measured speed effect,security
+godotengine/godot,2 Core Game Engines And Rendering,P0,engine of the app,1d0a6fe97e,MIT,in use,not measured,pinned when installed
+EpicGames/UnrealEngine,2 Core Game Engines And Rendering,P3,not public or not found on 25 December 2026,-,-,not measured,not measured,not run
+godotengine/godot-demo-projects,2 Core Game Engines And Rendering,P1,how the engine's own demos do wet roads and fog,64e8cd6dd1,MIT,not measured,not measured,pinned when installed
+godotengine/godot-cpp,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,7d69bf214c,MIT,not measured,not measured,not run
+google/filament,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,e617d5e7de,Apache-2.0,not measured,not measured,not run
+bkaradzic/bgfx,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,40e7f99f8e,BSD,not measured,not measured,not run
+ConfettiFX/The-Forge,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,8c368427e8,Apache-2.0,not measured,not measured,not run
+gfx-rs/wgpu,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,a0c9d51b7b,no licence file found,not measured,not measured,not run
+KhronosGroup/MoltenVK,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,5189f8de86,Apache-2.0,not measured,not measured,not run
+microsoft/DirectXShaderCompiler,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,9c9779de3d,no licence file found,not measured,not measured,not run
+KhronosGroup/SPIRV-Cross,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,41c2648c7d,Apache-2.0,not measured,not measured,not run
+Effekseer/Effekseer,2 Core Game Engines And Rendering,P2,second engine or renderer; the app stays on Godot,b5700082b4,MIT,not measured,not measured,not run
+ahujasid/mcp-for-blender,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",ed60f22a78,AGPL-3.0,not measured,not measured,not run
+DiegoArias32/blender-production-mcp,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",49d230bd45,MIT,not measured,not measured,not run
+tamerkarakan/blender-mcp,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",22ab69900e,no licence file found,not measured,not measured,not run
+chongdashu/unreal-mcp,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",4e5f00da50,no licence file found,not measured,not measured,not run
+Coding-Solo/godot-mcp,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",1209744fad,MIT,not measured,not measured,not run
+modelcontextprotocol/servers,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",27190e142f,Apache-2.0,not measured,not measured,not run
+blender/blender,3 Ai-Controlled Development And 3D Production,P0,"cars, people, shops, offline references",5087d6fa7c,GPL,in use,not measured,pinned when installed
+microsoft/playwright,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",d1e04e6a12,Apache-2.0,not measured,not measured,not run
+pywinauto/pywinauto,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",46b1b0ae8b,BSD,not measured,not measured,not run
+astral-sh/uv,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",26bb5c78b0,MIT,not measured,not measured,not run
+ollama/ollama,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",74d2531df9,MIT,not measured,not measured,not run
+ggml-org/llama.cpp,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",5090ef2882,MIT,not measured,not measured,not run
+ml-explore/mlx,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",488232059f,MIT,not measured,not measured,not run
+ml-explore/mlx-lm,3 Ai-Controlled Development And 3D Production,P1,a local helper model on the owner's Mac; needs the owner's go,bd0c171d51,MIT,not measured,not measured,pinned when installed
+ml-explore/mlx-examples,3 Ai-Controlled Development And 3D Production,P3,"our agents already drive Blender, Godot and the terminal directly",796f5b53ca,MIT,not measured,not measured,not run
+TUMFTM/MOSAIQ-OpenStreetMap-to-Blender-Add-On,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,f73d030aec,Apache-2.0,not measured,not measured,not run
+YuuhenR/roadforge-osm-ue5-procedural-city,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,781cb04648,MIT,not measured,not measured,not run
+Beneking102/bene-proggen-maps,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,f883ddb59e,GPL,not measured,not measured,not run
+happysmaran/OSM2Mesh,4 Automated City Generation,P3,no licence file found: may not be copied,1e26ef4b3d,no licence file found,not measured,not measured,not run
+vigil-313/vitaverse-city-godot-poc,4 Automated City Generation,P3,no licence file found: may not be copied,1f1d741436,no licence file found,not measured,not measured,not run
+kevinrgardner/GodotWorldGeneration,4 Automated City Generation,P3,no licence file found: may not be copied,1c68dbc92b,no licence file found,not measured,not measured,not run
+jpost85/Dons,4 Automated City Generation,P3,no licence file found: may not be copied,b68a163520,no licence file found,not measured,not measured,not run
+nvdomidi/ProceduralGenerator,4 Automated City Generation,P3,no licence file found: may not be copied,31494a1f5a,no licence file found,not measured,not measured,not run
+Grzybojad/ProceduralCityGeneration,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,47b470c224,MIT,not measured,not measured,not run
+bowber/bpy-city,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,5bdf5f7010,MIT,not measured,not measured,not run
+vvoovv/blosm,4 Automated City Generation,P3,no licence file found: may not be copied,d61f45dba7,no licence file found,not measured,not measured,not run
+domlysz/BlenderGIS,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,2add45ffec,AGPL-3.0,not measured,not measured,not run
+Esri/cityengine-sdk,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,cd954da6b1,Apache-2.0,not measured,not measured,not run
+Esri/pyprt,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,826259a280,Apache-2.0,not measured,not measured,not run
+Esri/cityengine_for_unreal,4 Automated City Generation,P3,demo or other engine; our city factory already builds Miami from the same data,dd1c148618,Apache-2.0,not measured,not measured,not run
+gboeing/osmnx,5 Real-World Geographic Data,P3,same data already read by our importer,45979f6fba,MIT,not measured,not measured,not run
+OvertureMaps/overturemaps-py,5 Real-World Geographic Data,P0,buildings,c32fb792ac,MIT,in use,not measured,pinned when installed
+OvertureMaps/schema,5 Real-World Geographic Data,P3,same data already read by our importer,84ca8f8a0a,ISC,not measured,not measured,not run
+OSGeo/gdal,5 Real-World Geographic Data,P3,same data already read by our importer,bd61786f9b,no licence file found,not measured,not measured,not run
+qgis/QGIS,5 Real-World Geographic Data,P3,same data already read by our importer,5efa25dd9f,LGPL,not measured,not measured,not run
+shapely/shapely,5 Real-World Geographic Data,P0,"roads, footprints",d2ae6305a5,BSD,in use,not measured,pinned when installed
+geopandas/geopandas,5 Real-World Geographic Data,P3,same data already read by our importer,aa3d02f15f,BSD,not measured,not measured,not run
+pyproj4/pyproj,5 Real-World Geographic Data,P0,coordinates,abda0a93c3,MIT,in use,not measured,pinned when installed
+pyrosm/pyrosm,5 Real-World Geographic Data,P3,same data already read by our importer,26eadfadab,BSD,not measured,not measured,not run
+osmcode/pyosmium,5 Real-World Geographic Data,P0,map import,51f4070d9f,no licence file found,in use,not measured,pinned when installed
+osmcode/libosmium,5 Real-World Geographic Data,P3,same data already read by our importer,3ba18aed2c,BSL-1.0,not measured,not measured,not run
+omniscale/imposm3,5 Real-World Geographic Data,P3,same data already read by our importer,d809416cbf,Apache-2.0,not measured,not measured,not run
+postgis/postgis,5 Real-World Geographic Data,P3,same data already read by our importer,cf360224c6,LGPL,not measured,not measured,not run
+duckdb/duckdb,5 Real-World Geographic Data,P3,same data already read by our importer,0a7e8df597,MIT,not measured,not measured,not run
+duckdb/duckdb-spatial,5 Real-World Geographic Data,P3,same data already read by our importer,6a4dac1c15,MIT,not measured,not measured,not run
+felt/tippecanoe,5 Real-World Geographic Data,P3,same data already read by our importer,a888304b19,BSD,not measured,not measured,not run
+protomaps/PMTiles,5 Real-World Geographic Data,P3,same data already read by our importer,fb83b768c4,BSD,not measured,not measured,not run
+maplibre/martin,5 Real-World Geographic Data,P3,same data already read by our importer,c72115e9ee,MIT,not measured,not measured,not run
+OSMBuildings/OSMBuildings,5 Real-World Geographic Data,P3,same data already read by our importer,55e22a6d09,GPL,not measured,not measured,not run
+visgl/deck.gl,5 Real-World Geographic Data,P3,same data already read by our importer,cfc2b83df3,MIT,not measured,not measured,not run
+CesiumGS/cesium-unreal,6 Massive Open-World Streaming,P3,streaming for other engines; ours runs,97efc4f959,Apache-2.0,not measured,not measured,not run
+CesiumGS/cesium-native,6 Massive Open-World Streaming,P3,streaming for other engines; ours runs,c7d37dbf6f,Apache-2.0,not measured,not measured,not run
+CesiumGS/3d-tiles,6 Massive Open-World Streaming,P3,streaming for other engines; ours runs,b4eedf8fa4,no licence file found,not measured,not measured,not run
+CesiumGS/3d-tiles-tools,6 Massive Open-World Streaming,P3,streaming for other engines; ours runs,2fd88f9b73,Apache-2.0,not measured,not measured,not run
+py3dtiles/py3dtiles,6 Massive Open-World Streaming,P3,streaming for other engines; ours runs,7bd8833f58,Apache-2.0,not measured,not measured,not run
+CesiumGS/cesium,6 Massive Open-World Streaming,P3,streaming for other engines; ours runs,27d026f47c,Apache-2.0,not measured,not measured,not run
+pmndrs/3d-tiles-renderer,6 Massive Open-World Streaming,P3,not public or not found on 25 December 2026,-,-,not measured,not measured,not run
+zeux/meshoptimizer,6 Massive Open-World Streaming,P0,detail levels and packing of every tile,67a14bf484,MIT,in use,not measured,pinned when installed
+facebookresearch/map-anything,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",b9e220cd77,Apache-2.0,not measured,not measured,not run
+facebookresearch/vggt,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",a288dd0f14,Unlicense,not measured,not measured,not run
+naver/dust3r,7 Photogrammetry And Real-World Reconstruction,P3,licence forbids commercial use,4c24a6ebf0,CC BY-NC,not measured,not measured,not run
+naver/mast3r,7 Photogrammetry And Real-World Reconstruction,P3,licence forbids commercial use,f5209afc30,CC BY-NC,not measured,not measured,not run
+colmap/colmap,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",62292fe746,BSD,not measured,not measured,not run
+openMVG/openMVG,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",64508e3903,AGPL-3.0,not measured,not measured,not run
+cdcseacave/openMVS,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",663dfe4954,AGPL-3.0,not measured,not measured,not run
+alicevision/Meshroom,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",d87ab7eb0d,no licence file found,not measured,not measured,not run
+alicevision/AliceVision,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",9503d2501b,no licence file found,not measured,not measured,not run
+OpenDroneMap/ODM,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",57b7e6a410,AGPL-3.0,not measured,not measured,not run
+nerfstudio-project/nerfstudio,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",50e0e3c70c,Apache-2.0,not measured,not measured,not run
+graphdeco-inria/gaussian-splatting,7 Photogrammetry And Real-World Reconstruction,P3,licence forbids commercial use,54c035f783,non-commercial,not measured,not measured,not run
+nerfstudio-project/gsplat,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",512d366b67,Apache-2.0,not measured,not measured,not run
+antimatter15/splat,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",ba182b51b7,MIT,not measured,not measured,not run
+mkkellogg/GaussianSplats3D,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",eb2fc4593e,MIT,not measured,not measured,not run
+isl-org/Open3D,7 Photogrammetry And Real-World Reconstruction,P1,roof planes from the laser scan (worldgen),d40a92d1f0,MIT,not measured,not measured,pinned when installed
+CloudCompare/CloudCompare,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",8c0c8daefd,GPL,not measured,not measured,not run
+isl-org/MiDaS,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",454597711a,MIT,not measured,not measured,not run
+DepthAnything/Depth-Anything-V2,7 Photogrammetry And Real-World Reconstruction,P3,"needs CUDA or many sharp photos; tried: 2 of 47, 2 of 47, 19 of 85 pictures joined",a561b849eb,Apache-2.0,not measured,not measured,not run
+Tencent-Hunyuan/Hunyuan3D-2.1,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,cb8965df64,Unlicense,not measured,not measured,not run
+Tencent-Hunyuan/Hunyuan3D-2,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,f8db63096c,Unlicense,not measured,not measured,not run
+microsoft/TRELLIS,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,193e0502b5,MIT,not measured,not measured,not run
+VAST-AI-Research/TripoSR,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,107cefdc24,MIT,not measured,not measured,not run
+VAST-AI-Research/UniRig,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,6793c6640f,MIT,not measured,not measured,not run
+Stability-AI/stable-fast-3d,8 Ai-Generated 3D Assets,P3,licence forbids commercial use,ff21fc491b,non-commercial,not measured,not measured,not run
+Stability-AI/stable-point-aware-3d,8 Ai-Generated 3D Assets,P3,licence forbids commercial use,fdc311b168,non-commercial,not measured,not measured,not run
+openai/shap-e,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,50131012ee,MIT,not measured,not measured,not run
+NVlabs/instant-ngp,8 Ai-Generated 3D Assets,P3,licence forbids commercial use,abe236ee00,non-commercial,not measured,not measured,not run
+huggingface/diffusers,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,0fe91f0368,Apache-2.0,not measured,not measured,not run
+Comfy-Org/ComfyUI,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,9d14e3326b,AGPL-3.0,not measured,not measured,not run
+ml-explore/mlx-swift,8 Ai-Generated 3D Assets,P3,generated props look worse than the free scans we use,7dae91036c,MIT,not measured,not measured,not run
+TokisanGames/Terrain3D,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,ea9067bfce,MIT,not measured,not measured,not run
+Zylann/godot_heightmap_plugin,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,49887ff956,MIT,not measured,not measured,not run
+Zylann/godot_voxel,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,5c13111d45,MIT,not measured,not measured,not run
+Auburn/FastNoiseLite,"9 Terrain, Mountains, Forests And Vegetation",P0,inside Godot,785f37a9ad,MIT,in use,not measured,pinned when installed
+Auburn/FastNoise2,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,c35d6041ce,MIT,not measured,not measured,not run
+ralic/ProceduralTerrain,"9 Terrain, Mountains, Forests And Vegetation",P3,not public or not found on 25 December 2026,-,-,not measured,not measured,not run
+friggog/tree-gen,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,01e872182a,AGPL-3.0,not measured,not measured,not run
+microsoft/LightGBM,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,9ec6449d49,MIT,not measured,not measured,not run
+OSGeo/PROJ,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,85154a1bd9,MIT,not measured,not measured,not run
+rasterio/rasterio,"9 Terrain, Mountains, Forests And Vegetation",P0,terrain,77cdb4a893,BSD,in use,not measured,pinned when installed
+PDAL/PDAL,"9 Terrain, Mountains, Forests And Vegetation",P1,"laser scan tiles, if laspy is too slow",0f3cc5d740,BSD,not measured,not measured,pinned when installed
+JuliaGeometry/DelaunayTriangulation.jl,"9 Terrain, Mountains, Forests And Vegetation",P3,terrain and plants come from surveys and scans,ec845c220e,MIT,not measured,not measured,not run
+RodZill4/material-maker,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,bc8ed144ed,MIT,not measured,not measured,not run
+AcademySoftwareFoundation/MaterialX,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,9c46eb27d3,Apache-2.0,not measured,not measured,not run
+AcademySoftwareFoundation/OpenPBR,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,51b14a8afa,Apache-2.0,not measured,not measured,not run
+AcademySoftwareFoundation/OpenColorIO,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,3bbdb9a577,BSD,not measured,not measured,not run
+AcademySoftwareFoundation/openexr,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,b1dcf0edb6,BSD,not measured,not measured,not run
+AcademySoftwareFoundation/OpenImageIO,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,a1643d5468,Apache-2.0,not measured,not measured,not run
+AcademySoftwareFoundation/OpenShadingLanguage,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,a0e8a8d101,BSD,not measured,not measured,not run
+AcademySoftwareFoundation/OpenVDB,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,d59cb0cbb4,Apache-2.0,not measured,not measured,not run
+PixarAnimationStudios/OpenUSD,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,c906570897,Apache-2.0,not measured,not measured,not run
+Poly-Haven/Public-API,"10 Materials, Textures And Photorealism",P0,materials and scans,ff96508111,AGPL-3.0,in use,not measured,pinned when installed
+libvips/libvips,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,e5f525ece3,LGPL,not measured,not measured,not run
+ImageMagick/ImageMagick,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,7470edc009,ISC,not measured,not measured,not run
+python-pillow/Pillow,"10 Materials, Textures And Photorealism",P0,pictures,455e810cd1,ISC,in use,not measured,pinned when installed
+AcademySoftwareFoundation/Imath,"10 Materials, Textures And Photorealism",P3,exchange or authoring tool; no pixel changes in Godot,a657a5160f,BSD,not measured,not measured,not run
+jrouwe/JoltPhysics,11 Vehicle Physics And Automotive Realism,P0,inside Godot; crash scenes,cdd8a15720,MIT,in use,not measured,pinned when installed
+godot-jolt/godot-jolt,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,7f22589470,MIT,not measured,not measured,not run
+projectchrono/chrono,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,7d1f3b5665,BSD,not measured,not measured,not run
+bulletphysics/bullet3,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,d3afe76132,zlib,not measured,not measured,not run
+NVIDIA-Omniverse/PhysX,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,f87feb8a73,BSD,not measured,not measured,not run
+dimforge/rapier,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,475caa3ff4,Apache-2.0,not measured,not measured,not run
+dicnunz/vehicle-physics,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,a732c24f7b,MIT,not measured,not measured,not run
+ruudvanasseldonk/bevy_rapier,11 Vehicle Physics And Automotive Realism,P3,not public or not found on 25 December 2026,-,-,not measured,not measured,not run
+pantor/ruckig,11 Vehicle Physics And Automotive Realism,P1,"smoother pulls and braking, if the director's jerk limit is not enough",4b30fdc917,MIT,not measured,not measured,pinned when installed
+microsoft/AirSim,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,1ca93f6f77,MIT,not measured,not measured,not run
+ocornut/imgui,11 Vehicle Physics And Automotive Realism,P3,car motion is not visibly limited by physics,34e18a4b85,MIT,not measured,not measured,not run
+eclipse-sumo/sumo,12 Autonomous Driving And Traffic,P0,lane network and signals (director),82ccecb8bc,GPL,in use,not measured,pinned when installed
+carla-simulator/carla,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,8bc8bde3b3,MIT,not measured,not measured,not run
+fzi-forschungszentrum-informatik/Lanelet2,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,46c418ad07,BSD,not measured,not measured,not run
+valhalla/valhalla,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,478164b660,"other, read it",not measured,not measured,not run
+Project-OSRM/osrm-backend,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,e407d5e38f,no licence file found,not measured,not measured,not run
+graphhopper/graphhopper,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,772ddedf26,Apache-2.0,not measured,not measured,not run
+networkx/networkx,12 Autonomous Driving And Traffic,P0,graphs,b8ddbea92f,BSD,in use,not measured,pinned when installed
+recastnavigation/recastnavigation,12 Autonomous Driving And Traffic,P0,inside Godot,9f4ce64458,"other, read it",in use,not measured,pinned when installed
+AutowareFoundation/autoware,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,930efdb886,Apache-2.0,not measured,not measured,not run
+mit-acl/panther,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,50be45b302,BSD,not measured,not measured,not run
+sbpl/sbpl,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,4d654845aa,no licence file found,not measured,not measured,not run
+ompl/ompl,12 Autonomous Driving And Traffic,P3,driving stack far larger than our need; our director runs,ac1e5f33e1,BSD,not measured,not measured,not run
+ebruneton/precomputed_atmospheric_scattering,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,34f14e745c,BSD,not measured,not measured,not run
+sebh/UnrealEngineSkyAtmosphere,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,183ead5bda,MIT,not measured,not measured,not run
+Unity-Technologies/VolumetricLighting,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,b5b0713338,MIT,not measured,not measured,not run
+NVIDIAGameWorks/Falcor,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,759aad033f,BSD,not measured,not measured,not run
+mmp/pbrt-v4,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,b606ad9939,Apache-2.0,not measured,not measured,not run
+mitsuba-renderer/mitsuba3,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,a000d03bd0,BSD,not measured,not measured,not run
+sffjunkie/astral,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,ac23ab5c0c,Apache-2.0,not measured,not measured,not run
+skyfielders/python-skyfield,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,31a6ed7584,MIT,not measured,not measured,not run
+open-meteo/open-meteo,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,6bf4270f34,AGPL-3.0,not measured,not measured,not run
+pvlib/pvlib-python,"13 Weather, Lighting And Atmosphere",P2,physical sky already in Runtime/light; formulas used as reference,a04ca7e83e,BSD,not measured,not measured,not run
+FFmpeg/FFmpeg,"13 Weather, Lighting And Atmosphere",P0,captures,efe92f0475,Apache-2.0,in use,not measured,pinned when installed
+iamEvanYT/driftwood,14 Native Macos Wallpaper Engine,P1,compare desktop window behaviour with ours before delivery,17565db7fb,MIT,not measured,not measured,pinned when installed
+MMFoundation/WallpaperMachine,14 Native Macos Wallpaper Engine,P1,same,e487b8cc90,AGPL-3.0,not measured,not measured,pinned when installed
+DB-AI-Utils/LiveWallpaper,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,07360d2316,no licence file found,not measured,not measured,not run
+Arti-Ko/baka,14 Native Macos Wallpaper Engine,P1,same: battery behaviour,b121ece7d1,MIT,not measured,not measured,pinned when installed
+GenQu4rk/Frontdrop,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,91b0d3fa4d,MIT,not measured,not measured,not run
+fatihkan/wallnetic,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,a5b6ebfc07,MIT,not measured,not measured,not run
+jk2005-alt/LumaWall,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,80c40364d7,MIT,not measured,not measured,not run
+sindresorhus/LaunchAtLogin-Modern,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,a04ec1c363,no licence file found,not measured,not measured,not run
+sindresorhus/KeyboardShortcuts,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,772133d9db,no licence file found,not measured,not measured,not run
+sindresorhus/Defaults,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,00a7465a06,no licence file found,not measured,not measured,not run
+sparkle-project/Sparkle,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,5639277582,MIT,not measured,not measured,not run
+apple/metal-cpp,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,8cdde68ae3,Apache-2.0,not measured,not measured,not run
+apple/swift-argument-parser,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,56a2bc5f22,Apache-2.0,not measured,not measured,not run
+apple/swift-log,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,acdb8eccda,Apache-2.0,not measured,not measured,not run
+apple/swift-system,14 Native Macos Wallpaper Engine,P2,our own desktop window layer exists; reference only,4dcfeb429b,Apache-2.0,not measured,not measured,not run
+kcat/openal-soft,15 Audio And Environmental Immersion,P3,engine audio is enough,a4e571f67b,GPL,not measured,not measured,not run
+mackron/miniaudio,15 Audio And Environmental Immersion,P3,engine audio is enough,877ea4a7c2,MIT,not measured,not measured,not run
+ValveSoftware/steam-audio,15 Audio And Environmental Immersion,P1,"echo between buildings and in tunnels, if the own reverb sounds false",b93101c9dc,Apache-2.0,not measured,not measured,pinned when installed
+juce-framework/JUCE,15 Audio And Environmental Immersion,P3,engine audio is enough,2c30378c68,ISC,not measured,not measured,not run
+AudioKit/AudioKit,15 Audio And Environmental Immersion,P3,engine audio is enough,c358c15fdc,MIT,not measured,not measured,not run
+libsndfile/libsndfile,15 Audio And Environmental Immersion,P3,engine audio is enough,31d95ae222,LGPL,not measured,not measured,not run
+xiph/opus,15 Audio And Environmental Immersion,P3,engine audio is enough,02ba31e110,BSD,not measured,not measured,not run
+spotify/pedalboard,15 Audio And Environmental Immersion,P3,engine audio is enough,ef2aa99cfd,AGPL-3.0,not measured,not measured,not run
+donmccurdy/glTF-Transform,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,c5cfdeb0d5,MIT,not measured,not measured,not run
+KhronosGroup/KTX-Software,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,186a0b4a3a,"other, read it",not measured,not measured,not run
+BinomialLLC/basis_universal,16 Mesh Optimization And Asset Compression,P0,scan textures,c0a6c16fdc,Apache-2.0,in use,not measured,pinned when installed
+google/draco,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,d6c1acf366,Apache-2.0,not measured,not measured,not run
+KhronosGroup/glTF,16 Mesh Optimization And Asset Compression,P0,exchange format of all parts,748284ce8a,no licence file found,in use,not measured,pinned when installed
+KhronosGroup/glTF-Validator,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,40a561dad1,Apache-2.0,not measured,not measured,not run
+KhronosGroup/glTF-Sample-Assets,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,6927e3f720,no licence file found,not measured,not measured,not run
+assimp/assimp,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,b4af70c194,BSD,not measured,not measured,not run
+syoyo/tinygltf,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,7c6d603a85,MIT,not measured,not measured,not run
+jkuhlmann/cgltf,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,85cd62382d,MIT,not measured,not measured,not run
+mikedh/trimesh,16 Mesh Optimization And Asset Compression,P0,plants and scans,87548dfe8c,MIT,in use,not measured,pinned when installed
+cnr-isti-vclab/PyMeshLab,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,9c30334547,AGPL-3.0,not measured,not measured,not run
+cnr-isti-vclab/meshlab,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,71e7b0b53c,AGPL-3.0,not measured,not measured,not run
+AcademySoftwareFoundation/OpenSubdiv,16 Mesh Optimization And Asset Compression,P3,not public or not found on 25 December 2026,-,-,not measured,not measured,not run
+jpcy/xatlas,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,f700c7790a,MIT,not measured,not measured,not run
+aras-p/UnityGaussianSplatting,16 Mesh Optimization And Asset Compression,P3,covered by meshoptimizer and Godot import,0cc0bf8bb0,MIT,not measured,not measured,not run
+wolfpld/tracy,17 Performance Profiling,P1,frame-time spikes once the Mac runs the full route,7b9b4c1372,BSD,not measured,not measured,pinned when installed
+google/benchmark,17 Performance Profiling,P3,other platform or not needed yet,44fe2bc08f,Apache-2.0,not measured,not measured,not run
+giampaolo/psutil,17 Performance Profiling,P3,other platform or not needed yet,6cd3813ef6,BSD,not measured,not measured,not run
+pyutils/line_profiler,17 Performance Profiling,P3,other platform or not needed yet,7f9e6a1e13,BSD,not measured,not measured,not run
+bloomberg/memray,17 Performance Profiling,P3,other platform or not needed yet,3fa89e2a2c,Apache-2.0,not measured,not measured,not run
+plasma-umass/scalene,17 Performance Profiling,P3,other platform or not needed yet,941f4cc0e1,Apache-2.0,not measured,not measured,not run
+benfred/py-spy,17 Performance Profiling,P3,other platform or not needed yet,dd52a68d37,MIT,not measured,not measured,not run
+hoytech/vmtouch,17 Performance Profiling,P3,other platform or not needed yet,af86e27675,BSD,not measured,not measured,not run
+baldurk/renderdoc,17 Performance Profiling,P3,other platform or not needed yet,0fbee98867,MIT,not measured,not measured,not run
+opencv/opencv,18 Automated Visual Quality Inspection,P0,lab,3b97711e5f,Apache-2.0,in use,not measured,pinned when installed
+scikit-image/scikit-image,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,e880b51bfb,MIT,not measured,not measured,not run
+richzhang/PerceptualSimilarity,18 Automated Visual Quality Inspection,P1,flicker between neighbouring frames,082bb24f84,BSD,not measured,not measured,pinned when installed
+facebookresearch/dinov2,18 Automated Visual Quality Inspection,P0,likeness to real drives (Runtime/reference/likeness.py),7764ea0f91,Apache-2.0,in use,not measured,pinned when installed
+facebookresearch/sam2,18 Automated Visual Quality Inspection,P1,"clean road, wall and glass masks in real photos for the measurements",2b90b9f5ce,Apache-2.0,not measured,not measured,pinned when installed
+facebookresearch/segment-anything,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,dca509fe79,Apache-2.0,not measured,not measured,not run
+IDEA-Research/GroundingDINO,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,856dde20ae,Apache-2.0,not measured,not measured,not run
+openai/CLIP,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,d05afc436d,MIT,not measured,not measured,not run
+chaofengc/IQA-PyTorch,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,489c6a7ee5,"other, read it",not measured,not measured,not run
+photosynthesis-team/piq,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,9948a52fc0,Apache-2.0,not measured,not measured,not run
+ultralytics/ultralytics,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,9bac5254a0,AGPL-3.0,not measured,not measured,not run
+Netflix/vmaf,18 Automated Visual Quality Inspection,P1,flicker and compression of motion captures,159f2da611,BSD,not measured,not measured,pinned when installed
+google/mediapipe,18 Automated Visual Quality Inspection,P3,measured numbers and eyes decide; no gain shown,e41c6b6251,Apache-2.0,not measured,not measured,not run
+pytest-dev/pytest,19 Automated Testing And Randomness Validation,P2,own test runners in use,083dabb1e5,MIT,not measured,not measured,not run
+HypothesisWorks/hypothesis,19 Automated Testing And Randomness Validation,P0,junction fuzzing,6e6d8f227a,MPL-2.0,in use,not measured,pinned when installed
+bitwes/Gut,19 Automated Testing And Randomness Validation,P2,own test runners in use,cf45f66870,no licence file found,not measured,not measured,not run
+MikeSchulze/gdUnit4,19 Automated Testing And Randomness Validation,P2,own test runners in use,0cd4eb7922,MIT,not measured,not measured,not run
+catchorg/Catch2,19 Automated Testing And Randomness Validation,P2,own test runners in use,0b6d5ed30b,BSL-1.0,not measured,not measured,not run
+google/googletest,19 Automated Testing And Randomness Validation,P2,own test runners in use,784e0bed09,BSD,not measured,not measured,not run
+llvm/llvm-project,19 Automated Testing And Randomness Validation,P2,own test runners in use,400eed158e,no licence file found,not measured,not measured,not run
+aflplusplus/AFLplusplus,19 Automated Testing And Randomness Validation,P2,own test runners in use,d798677805,AGPL-3.0,not measured,not measured,not run
+locustio/locust,19 Automated Testing And Randomness Validation,P2,own test runners in use,95cad0ba06,MIT,not measured,not measured,not run
+apple/swift-testing,19 Automated Testing And Randomness Validation,P2,own test runners in use,8e93ce7dc0,Apache-2.0,not measured,not measured,not run
+google/fuzztest,19 Automated Testing And Randomness Validation,P2,own test runners in use,8ff1a90801,Apache-2.0,not measured,not measured,not run
+langchain-ai/langgraph,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,2d0dc8c66c,MIT,not measured,not measured,not run
+microsoft/autogen,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,8390985108,ISC,not measured,not measured,not run
+crewAIInc/crewAI,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,d5bde8b3e4,MIT,not measured,not measured,not run
+All-Hands-AI/OpenHands,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,b2060e86e5,MIT,not measured,not measured,not run
+Aider-AI/aider,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,5dc9490bb3,Apache-2.0,not measured,not measured,not run
+PrefectHQ/prefect,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,07bc6a2475,Apache-2.0,not measured,not measured,not run
+dagster-io/dagster,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,23a6e44cd7,Apache-2.0,not measured,not measured,not run
+snakemake/snakemake,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,4bea323113,MIT,not measured,not measured,not run
+iterative/dvc,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,b91f3bfbf6,Apache-2.0,not measured,not measured,not run
+iterative/diskcache,20 Swarm Orchestration And Production Automation,P3,not public or not found on 25 December 2026,-,-,not measured,not measured,not run
+joblib/joblib,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,ecd62cea7a,BSD,not measured,not measured,not run
+ray-project/ray,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,ed36ccdf82,Apache-2.0,not measured,not measured,not run
+celery/celery,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,e24fb61da5,BSD,not measured,not measured,not run
+redis/redis,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,a69622cf98,AGPL-3.0,not measured,not measured,not run
+sqlite/sqlite,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,0587294875,ISC,not measured,not measured,not run
+git-lfs/git-lfs,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,70ab27b719,MIT,not measured,not measured,not run
+ccache/ccache,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,3fa7435b63,no licence file found,not measured,not measured,not run
+mozilla/sccache,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,cb39ffe5a6,Apache-2.0,not measured,not measured,not run
+ninja-build/ninja,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,c81aa3f9d4,Apache-2.0,not measured,not measured,not run
+Kitware/CMake,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,0db722862b,BSD,not measured,not measured,not run
+astral-sh/ruff,20 Swarm Orchestration And Production Automation,P0,run today: no error-class finding,c43b2afd78,MIT,in use,not measured,pinned when installed
+astral-sh/ty,20 Swarm Orchestration And Production Automation,P3,would replace working orchestration,aca0f46bb4,MIT,not measured,not measured,not run
+aquasecurity/trivy,21 Security And Dependency Validation,P3,covered by the scanners already run,b2f6600b80,Apache-2.0,not measured,not measured,not run
+anchore/grype,21 Security And Dependency Validation,P3,covered by the scanners already run,9e5848a269,Apache-2.0,not measured,not measured,not run
+anchore/syft,21 Security And Dependency Validation,P3,covered by the scanners already run,e6530cfb6c,Apache-2.0,not measured,not measured,not run
+ossf/scorecard,21 Security And Dependency Validation,P3,covered by the scanners already run,c138c5e688,Apache-2.0,not measured,not measured,not run
+semgrep/semgrep,21 Security And Dependency Validation,P3,covered by the scanners already run,1ddf67633d,LGPL,not measured,not measured,not run
+gitleaks/gitleaks,21 Security And Dependency Validation,P0,"run today: 769 commits, no secret found",5f6ec56cfa,MIT,in use,not measured,pinned when installed
+pypa/pip-audit,21 Security And Dependency Validation,P1,audit of the pinned Python packages before delivery,864264baeb,Apache-2.0,not measured,not measured,pinned when installed
+google/osv-scanner,21 Security And Dependency Validation,P1,same for the shipped app's parts,39c075afd7,Apache-2.0,not measured,not measured,pinned when installed
+koalaman/shellcheck,21 Security And Dependency Validation,P0,"run today: 2 quoting faults, no other error",d41442190e,AGPL-3.0,in use,not measured,pinned when installed

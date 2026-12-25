@@ -5,6 +5,7 @@ uniform bool head = false;
 uniform vec3 color = vec3(1.0);
 uniform float nits = 10.0;
 uniform float level = 1.0;
+uniform vec3 beam = vec3(0.309, 2.4, 3.5);   // cosine of the cone, its flatness, half width of the pool in lamp heights
 uniform float near_m = 100.0;
 uniform float near_full_m = 150.0;
 uniform float far_m = 1400.0;
@@ -23,7 +24,10 @@ void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float shape;
 	if (head) { float r = length(q); shape = (exp(-r * r * 38.0) + 0.10 * exp(-r * 5.0)) * smoothstep(1.0, 0.6, r); }
-	else { float r2 = dot(q * vec2(2.5, 2.1), q * vec2(2.5, 2.1)); shape = pow(1.0 / (1.0 + r2), 2.0) * (1.0 - smoothstep(0.7, 1.0, length(q))); }
+	else {   // the same beam as the near spot lights: candela(angle) * cos^3
+		float mu = 1.0 / sqrt(1.0 + dot(q, q) * beam.z * beam.z), rim = clamp((1.0 - mu) / (1.0 - beam.x), 0.0, 1.0);
+		shape = (1.0 - pow(rim, beam.y)) * mu * mu * mu * (1.0 - smoothstep(0.7, 1.0, length(q)));
+	}
 	ALBEDO = vec3(0.0);
 	SPECULAR = 0.0;
 	EMISSION = color * nits * level * fade * shape;
