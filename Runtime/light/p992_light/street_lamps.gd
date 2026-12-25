@@ -28,7 +28,7 @@ var _rig: P992Light
 func _ready() -> void:
 	for i in real_lights:
 		var l := SpotLight3D.new()
-		l.spot_range = 42.0; l.spot_attenuation = 2.0; l.spot_angle_attenuation = 0.55; l.light_size = 0.12
+		l.spot_range = 42.0; l.spot_attenuation = 2.0; l.spot_angle_attenuation = 0.55; l.light_size = 0.0   # a size here makes grainy soft shadows; shadow_blur softens them quietly
 		l.shadow_enabled = i < shadowed; l.shadow_blur = 1.4; l.visible = false
 		l.light_volumetric_fog_energy = 1.0
 		add_child(l); _pool.append(l)
@@ -45,7 +45,7 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var q := QuadMesh.new()
 		q.orientation = PlaneMesh.FACE_Y
-		q.size = Vector2(k.height * 5.0, k.height * 4.2) if part == 0 else k.head
+		q.size = Vector2(k.height * 5.0, k.height * 4.2) if part == 0 else Vector2.ONE * 2.6
 		mm.mesh = q
 		mm.instance_count = lamps.size()
 		for i in lamps.size():
@@ -59,8 +59,8 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 		m.shader = _shader
 		m.set_shader_parameter("head", part == 1)
 		m.set_shader_parameter("color", Vector3(col.r, col.g, col.b))
-		# Pool: luminance right under the lamp = albedo / pi * candela / height^2. Head: lumens spread over its glass.
-		m.set_shader_parameter("nits", road_albedo / PI * (k.lm / PI) / (k.height * k.height) if part == 0 else minf(k.lm / (PI * k.head.x * k.head.y), 60000.0))
+		# Pool: luminance right under the lamp = albedo / pi * candela / height^2. Head: the halo that air and lens put round the glass; the glass itself belongs to the post.
+		m.set_shader_parameter("nits", road_albedo / PI * (k.lm / PI) / (k.height * k.height) if part == 0 else clampf(k.lm * 0.012, 12.0, 90.0))
 		m.set_shader_parameter("near_m", real_range * 0.75 if part == 0 else 0.0)
 		m.set_shader_parameter("near_full_m", real_range if part == 0 else 0.1)
 		m.set_shader_parameter("far_m", far_range)

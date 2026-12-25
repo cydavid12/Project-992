@@ -125,6 +125,11 @@ func _tile_in(tile: Node) -> void:
 	for c in tile.get_children(): announced = announced or c.is_in_group("p992_lamps")
 	for n: MultiMeshInstance3D in tile.find_children("*lamp_*", "MultiMeshInstance3D", true, false):
 		n.layers = LAYER_EYE
+		var kind := _kind(String(n.name).trim_prefix("st_").trim_prefix("f_").rstrip("0123456789_-"))
+		var glass := P992StreetLamps.kelvin(P992StreetLamps.KIND[kind].k)
+		if n.material_override is ShaderMaterial:   # a camera sees a lamp's glass warm at the rim, not as a white disc
+			n.material_override.set_shader_parameter("lamp_color", Color(glass.r, glass.g * 0.86, glass.b * 0.62).linear_to_srgb())
+			n.material_override.set_shader_parameter("lamp_energy", 55.0)
 		if announced or String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the app lit it, or the same posts again, coarser
 		if lamps.adopt(n, city): _posts[n.get_instance_id()] = true
 
