@@ -64,11 +64,11 @@ func _choose(id: int, sd: int) -> void:
 	_now = _cars[k]; (_now.root as Node3D).visible = true
 	var list: Array = FIXED.exotic if _now.group == "super" else FIXED.get(k, USUAL); var n: String = list[r.randi() % list.size()]; _paint = PAINTS[n]
 	var metal := 0.0 if _paint.r > 0.5 and _paint.b > 0.4 or n == "taxi" or r.randf() < 0.3 else 0.45; var second: Color = PAINTS[["navy", "teal", "maroon", "green", "orange"][r.randi() % 5]]; if k == "snowplough": second = Color(0.55, 0.12, 0.01)
-	_set("paint", Vector4(_paint.r, _paint.g, _paint.b, metal)); _set("accent", Vector4(second.r, second.g, second.b, float(plate_style))); _look = r.randf(); _film = lerpf(0.02, 0.16, r.randf() * r.randf())
+	_put("paint", Vector4(_paint.r, _paint.g, _paint.b, metal)); _put("accent", Vector4(second.r, second.g, second.b, float(plate_style))); _look = r.randf(); _film = lerpf(0.02, 0.16, r.randf() * r.randf())
 
 var _look := 0.5
 var _film := 0.05
-func _set(n: String, v: Vector4) -> void:
+func _put(n: String, v: Vector4) -> void:
 	for m: MeshInstance3D in _now.parts: m.set_instance_shader_parameter(n, v)
 
 func drive(s: Dictionary, delta: float) -> void:
@@ -78,7 +78,7 @@ func drive(s: Dictionary, delta: float) -> void:
 	for w: Array in _now.wheels: (w[0] as Node3D).rotation.y = steer if w[2] else 0.0; (w[1] as Node3D).rotation.x = -fposmod(_turn / w[3], TAU)
 	var lit := maxf(clampf(float(s.get("night", 0.0)) * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0); var ind := int(s.get("indicator", 0)); var blink := 1.0 if fposmod(_clock * 1.5 + _look, 1.0) < 0.5 else 0.0
 	var brake := 1.0 if float(s.get("brake", 0.0)) > 0.05 else 0.0
-	_set("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _set("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _set("state", Vector4(float(s.get("dirt", _film)), float(s.get("wetness", 0.0)), _look, blink if _now.root.name == "snowplough" else 0.0))
+	_put("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(float(s.get("dirt", _film)), float(s.get("wetness", 0.0)), _look, blink if _now.root.name == "snowplough" else 0.0))
 	_light(lit)
 
 func _light(lit: float) -> void:
