@@ -13,6 +13,8 @@ void fragment() {
 	 vec3 wave = (vec3(vnoise(v_pos * 9.0), vnoise(v_pos * 9.0 + 4.0), vnoise(v_pos * 9.0 + 8.0)) - 0.5) * 0.006;
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (s.coat_lean + wave));
 	float through = dot(pass_, vec3(0.2126, 0.7152, 0.0722)) * (1.0 - 0.04 - 0.96 * pow(1.0 - facing, 5.0));
-	ALBEDO = mix(vec3(0.0), s.color, cover) ; ROUGHNESS = mix(max(t.a, 0.02), 0.8, cover); METALLIC = 0.0; SPECULAR = 0.5;
+	// Coloured covers (reflectors) glow in their colour in daylight: the prisms behind them throw it back.
+	float top = max(t.r, max(t.g, t.b)); vec3 own = t.rgb / max(top, 1e-3) * smoothstep(0.35, 0.8, 1.0 - min(t.r, min(t.g, t.b)) / max(top, 1e-3)) * 0.06;
+	ALBEDO = mix(own, s.color, cover); ROUGHNESS = mix(max(t.a, 0.02), 0.8, cover); METALLIC = 0.0; SPECULAR = 0.5;
 	EMISSION = vec3(0.0); ALPHA = clamp(1.0 - through * (1.0 - cover), 0.0, 1.0); PREMUL_ALPHA_FACTOR = 1.0;
 }

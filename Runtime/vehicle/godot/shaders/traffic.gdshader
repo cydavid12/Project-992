@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "traffic.gdshaderinc"
 uniform float lamp_gain = 1.0;
-void vertex() { v_pos = VERTEX; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); }
+void vertex() { v_pos = VERTEX; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); }
 void fragment() {
 	int id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127);   // interpolated: can leave the array at triangle edges
 	 vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
@@ -20,5 +20,5 @@ void fragment() {
 	// Road film: heavy at the sills, streaky, thinning upward. Rain makes it dark and glossy.
 	float h = COLOR.a * 3.6; float film = clamp((1.0 - smoothstep(0.15, 0.45 + state.x * 1.5, h)) * (0.35 + vnoise(v_pos * vec3(1.6, 3.0, 1.1) * 1.5 + state.z * 61.0) + 0.45 * vnoise(v_pos * vec3(13.0, 2.0, 20.0))) * 1.15 * pow(max(state.x, 0.0001), 0.7), 0.0, 1.0);
 	float wet = state.y; c = mix(c, mix(vec3(0.115, 0.098, 0.080), vec3(0.030, 0.026, 0.022), wet), film); metal *= 1.0 - film; rough = mix(rough, 0.85, film) * (1.0 - 0.6 * wet); coat = max(coat * (1.0 - film), wet * 0.8);
-	ALBEDO = c; METALLIC = metal; ROUGHNESS = clamp(rough, 0.04, 1.0); CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.04; SPECULAR = 0.5; AO = COLOR.g; AO_LIGHT_AFFECT = 0.1; EMISSION = glow * mix(0.45, 1.0, facing) * lamp_gain;
+	ALBEDO = c; METALLIC = metal; ROUGHNESS = clamp(rough, 0.04, 1.0); CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.04; SPECULAR = 0.5; AO = COLOR.g * v_arch; AO_LIGHT_AFFECT = 0.1 + 0.6 * (1.0 - v_arch); EMISSION = glow * mix(0.45, 1.0, facing) * lamp_gain;
 }

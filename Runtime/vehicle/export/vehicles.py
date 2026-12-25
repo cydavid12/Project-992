@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Exports the traffic: python3 Runtime/vehicle/export/vehicles.py [KIND ...] -> cache/runtime/vehicle/traffic/<kind>.glb, traffic.json, text.png
 Takes the vehicles of World/traffic*.py and the supercars of World/supercars*.py (plain numpy, no Blender), drops what cannot be seen, makes four detail levels and
-stores shade per point. Looks (paint, plate, lamps, dirt) are chosen per car by the shader. A kind is made again only when its sources change."""
+stores shade per point. Looks (paint, plate, lamps, dirt) are chosen per car by the shader. A kind is made again only when its sources change.
+One mesh per level holds the whole car, wheels included; the shader turns and steers them. COLOR.b says what a point belongs to (PART), and for a wheel the texture
+coordinates carry its centre: u = whole centimetres across + height as the fraction, v = metres along."""
 import glob, hashlib, json, os, sys, time, traceback
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -11,9 +13,35 @@ SUPER = ("wedge", "hyper", "gt", "roadster", "classic")
 CH = ["", "head", "drl", "tail", "brake", "turn_l", "turn_r", "reverse", "interior", "sign", "beacon", "tailbrake"]
 POWER = dict(head=40., drl=9., tail=1.0, brake=3.2, turn_l=3.4, turn_r=3.4, reverse=3., interior=.05, sign=.15, beacon=8., tailbrake=3.2)       # radiance next to the Porsche's own lamps
 MODE = dict(Paint=1, Accent=2, Livery=4, LiveryBox=5, Plate=6, Led=7, Rim=8, Helmet=9, Check=10, Cargo=11)
-LEVEL = [dict(err=.0008, nw=.03, small=.004), dict(err=.0025, nw=.05, small=.012), dict(err=.008, nw=.08, small=.05), dict(err=.03, nw=.12, small=.15)]
-BUDGET = {"car": (75000, 24000, 6000, 1500), "super": (120000, 36000, 8000, 1800), "large": (95000, 32000, 8000, 2000), "bike": (40000, 14000, 4000, 1000)}
-REACH = (13., 38., 100., 0.)
+LEVEL = [dict(err=.0012, nw=.03, small=.005), dict(err=.003, nw=.05, small=.014), dict(err=.010, nw=.08, small=.05), dict(err=.032, nw=.12, small=.15)]       # about half a pixel at 2560 wide where the level begins
+BUDGET = {"car": (38000, 13000, 4000, 1000), "super": (60000, 18000, 5000, 1300), "large": (50000, 17000, 5000, 1400), "bike": (26000, 9000, 2800, 700)}
+REACH = (12., 32., 85., 0.)
+PART = dict(body=0, front=1, rear=2, driver=3, guest=4)
+PEOPLE = {"T:" + k for k in ("Skin", "Hair", "Cloth", "ClothDark", "Cloth2", "Cloth3")} | {"S:" + k for k in ("Skin", "Suit", "Glove", "Cap", "Hair", "Visor", "Helmet")}
+INSIDE = PEOPLE | {"T:Dash", "T:Seat", "T:SeatBus", "T:Screen", "S:Interior", "S:Seat", "S:Screen"}       # behind tinted glass: three times the tolerance
+LOWEST = -.35                                                   # the camera hangs 1.75 m up: what shows only to an eye steeper than this from below is never seen
+
+
+def cast(a):
+    """As cull.cast, but only towards places the chase camera can be."""
+    from cull import G
+    P, N, k, seed = a; r = np.random.default_rng(seed); out = np.zeros(len(P), bool)
+    for _ in range(k):
+        i = np.nonzero(~out)[0]
+        if not len(i):
+            break
+        d = r.normal(size=(len(i), 3)); d /= np.linalg.norm(d, axis=1)[:, None]; d[:, 2] = np.where(d[:, 2] < LOWEST, -d[:, 2], d[:, 2]); s = np.sign((d * N[i]).sum(1))[:, None]
+        out[i[G["s"].run((P[i] + N[i] * s * 2e-4).astype(np.float32), d.astype(np.float32), query="OCCLUDED") < 0]] = True
+    return out
+
+
+def thinner(r, L, k, inside):
+    """Simplified: the cabin with more tolerance than the rest."""
+    import mesh
+    P, N, I, M = r; s = inside[M[I[:, 0]]]; out = [mesh.simplify(*mesh.compact(P, N, I[q], M), L["err"] * k * f, L["nw"] * f) for q, f in ((~s, 1.), (s, 3.)) if q.any()]
+    if len(out) < 2:
+        return out[0] if out else r
+    a, b = out; return tuple(np.concatenate([x, y + len(a[0]) if j == 2 else y]).astype(x.dtype) for j, (x, y) in enumerate(zip(a, b)))
 
 
 def palette():
@@ -28,7 +56,7 @@ def palette():
         add("T:" + k, off, .18, 0., .6, 0, ch, on)
     for k in ("Paint", "Accent", "Livery", "LiveryBox", "Plate", "Led", "Helmet", "Check", "Cargo"):
         add("T:" + k, (.5, .5, .5), .42 if k == "Cargo" else .38 if k == "Plate" else .34, 0., {"Cargo": .25, "Plate": 0, "Led": 0}.get(k, 1.), MODE[k])
-    add("T:GlassDark", (.0045, .005, .0055), .03, 0, 1.); add("T:LensClear", (.95, .96, .97), .03, glass=1.); add("T:LensRed", (.80, .16, .13), .03, glass=1.); add("T:Glass", (.50, .55, .53), .02, glass=1.); add("T:GlassTint", (.22, .24, .24), .02, glass=1.)
+    add("T:GlassDark", (.0045, .005, .0055), .03, 0, 1.); add("T:LensClear", (.95, .96, .97), .03, glass=1.); add("T:LensRed", (.80, .16, .13), .03, glass=1.); add("T:Glass", (.62, .67, .65), .02, glass=1.); add("T:GlassTint", (.40, .43, .43), .02, glass=1.)
     S = dict(TrimBlack=((.012, .012, .013), .42, 0, 0), Gap=((.002, .002, .002), 1., 0, 0), Underbody=((.008, .008, .008), .9, 0, 0), Tyre=((.016, .016, .017), .80, 0, 0), Skin=((.50, .30, .22), .6, 0, 0), Suit=((.02, .02, .025), .85, 0, 0), Glove=((.015, .015, .015), .7, 0, 0),
              Cap=((.03, .03, .035), .8, 0, 0), ExhaustInner=((.004, .004, .004), .9, 0, 0), Roundel=((.78, .78, .75), .35, 0, 1), RoundelNum=((.01, .01, .01), .4, 0, 0), GlassFrit=((.004, .004, .005), .06, 0, 1), TrimGloss=((.006, .006, .007), .10, 0, 1), Marker=((.10, .045, .004), .1, 0, 0),
              Hair=((.02, .014, .010), .7, 0, 0), Visor=((.01, .01, .012), .05, 0, 1), Chrome=((.90, .90, .90), .08, 1, 0), Rim=((.58, .58, .60), .26, 1, .5), RimDark=((.035, .035, .04), .32, 1, .5), Disc=((.42, .41, .40), .34, 1, 0), DiscCarbon=((.10, .10, .105), .38, .6, 0), Exhaust=((.62, .55, .46), .22, 1, 0),
@@ -64,7 +92,7 @@ def source(kind):
     if kind in tl.LARGE:
         sh = tl.LARGE[kind](0); s = sh.s; mk = s.get("make_wheel") or (lambda front: tl.truck_wheel(s["R"], s["tw"], 0, not front, front)); w = [mk(True), mk(False)]; group = "large"
     else:
-        sh = tc.car({**tc.SHEETS[kind], "lhd": kind not in ("kei", "kei_van", "taxi_black")}, 0); s = sh.s; style = tr.STYLES.get(kind, ("steel",))[0]
+        q = tc.SHEETS[kind]; sh = tc.car({**q, "lhd": kind not in ("kei", "kei_van", "taxi_black"), "cabin_kw": {**q.get("cabin_kw", {}), "guest": True}}, 0); s = sh.s; style = tr.STYLES.get(kind, ("steel",))[0]
         w = [tc.wheel(R=s["R"], w=s["tw"], rim=s.get("wheel", {}).get("rim", s["R"] * tr.RIMS.get(kind, .705)), style=style, lod=0, col="Steel" if style == "steel" else "Rim")] * 2; group = "car"
     if "scooter" in kind or kind in ("motorcycle", "three_wheeler"):
         group = "bike"
@@ -103,23 +131,31 @@ def make(kind):
     place = [("body", np.zeros(3), 1)] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
     whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~glass[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
     done = {}
-    for n in ("body", "wheel_F", "wheel_R"):                    # what gets no light from outside goes
-        V, N, F, M = W[n]; occ = whole if n == "body" else V[F]; cull.init(occ.astype(np.float32)); A = V[F]; c = A.mean(1); f = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); f /= np.maximum(np.linalg.norm(f, axis=1), 1e-20)[:, None]; seen = np.zeros(len(F), bool)
-        for step, k in enumerate((8, 24)):
-            i = np.nonzero(~seen)[0]; seen[i] = cull.cast((c[i], f[i], k, step))
+    solid = W["body"][0][W["body"][2]][~glass[W["body"][3]]]
+    for n in ("body", "wheel_F", "wheel_R"):                    # what no camera beside the road can see goes; a wheel is tried in five positions in its arch
+        V, N, F, M = W[n]; seen = np.zeros(len(F), bool); at = [(np.zeros(3), 0.)] if n == "body" else [(np.array(p), a) for q, p in sheet["wheels"].items() if q == n[-1] + "R" for a in np.arange(5) * 1.257]
+        for p, a in at:
+            R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); A = (V @ R.T + p)[F]; f = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); f /= np.maximum(np.linalg.norm(f, axis=1), 1e-20)[:, None]
+            cull.init((whole if n == "body" else np.concatenate([A, solid])).astype(np.float32))
+            for step, k in enumerate((8, 24)):
+                i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
+    inside = np.array([n in INSIDE for n in pal]); people = np.array([n in PEOPLE for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
     bud = BUDGET[sheet["group"]]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
     for lod, L in enumerate(LEVEL):
-        for k in (1, 1.6, 2.6, 4.2, 7, 12, 20):
+        for k in (1, 1.3, 1.7, 2.2, 3, 4.2, 7, 12, 20):
             R = {}
             for n in ("body", "wheel_F", "wheel_R"):
-                V, N, _, _ = W[n]; F, M = done[n]; r = mesh.weld(V, F, N[F], M, (200, 60, 1.4, .6)[lod], (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*r[:4], L["small"] * min(k, 3)); R[n] = mesh.simplify(*r, L["err"] * k, L["nw"])
+                V, N, _, _ = W[n]; F, M = done[n]
+                if lod == 3:                                    # far away glass is a dark mirror and the car one single surface
+                    q = ~inside[M]; F, M = F[q], np.where(glass[M[q]], dark, M[q])
+                r = mesh.weld(V, F, N[F], M, (200, 60, 1.4, .6)[lod], (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*r[:4], L["small"] * min(k, 3)); R[n] = thinner(r, L, k, inside)
             tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
             if tris <= bud[lod]:
                 break
         if tris > bud[lod]:
             share = bud[lod] / tris * .95; R = {n: mesh.sloppy((r, share)) for n, r in R.items()}; tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
-        info.append(tris); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
+        info.append(tris); print(kind, lod, "x", k, tris, flush=True); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
         for n in ("body", "wheel_F", "wheel_R"):
             P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n == "body" else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
             if not at or not len(I):
@@ -129,22 +165,22 @@ def make(kind):
                 shade = ao.cast((P + nn * .002, nn, 3))
             else:
                 cull.init(P[I].astype(np.float32)); shade = ao.cast((P + nn * .002, nn, 5)); cull.init(np.concatenate([whole, road]).astype(np.float32))
-            if n != "body" and lod < 2:
-                fused.append((n + f"_L{lod}", P, nn, I, M, uv, shade, False))
-            else:
-                for p, s in at:
-                    fused.append(("body" + f"_L{lod}", P * [s, s, 1] + p + off, nn * [s, s, 1], I, M, uv, shade, True))
-        for name in dict.fromkeys(q[0] for q in fused):
-            Q = [q for q in fused if q[0] == name]; b = np.cumsum([0] + [len(q[1]) for q in Q]); P, N, I, M, U, S = (np.concatenate([q[j] + (b[i] if j == 3 else 0) for i, q in enumerate(Q)]) for j in range(1, 7)); prim = []
-            h = P[:, 2] / 3.6 if Q[0][7] else np.full(len(P), .06)
-            for g in (False, True):
-                T = I[glass[M[I[:, 0]]] == g]
-                if not len(T):
-                    continue
-                u, J = np.unique(T.ravel(), return_inverse=True); col = np.clip(np.stack([M[u] / 255, S[u], np.zeros(len(u)), h[u]], 1) * 255 + .5, 0, 255).astype(np.uint8)
-                prim.append(dict(attributes=dict(POSITION=G.acc((P[u] @ C3.T).astype(np.float32), "VEC3", 34962), NORMAL=G.acc((N[u] @ C3.T).astype(np.float32), "VEC3", 34962), TEXCOORD_0=G.acc((U[u] * [1, -1] + [0, 1]).astype(np.float32), "VEC2", 34962), COLOR_0=G.acc(col, "VEC4", 34962, True)), indices=G.acc(J.astype(np.uint32), "SCALAR", 34963), material=G.material("glass" if g else "solid")))
-            if prim:
-                G.j["meshes"].append(dict(name=name, primitives=prim)); G.node(name, None, 0, len(G.j["meshes"]) - 1)
+            for p, s in at:
+                Pc, Nc, U = P * [s, s, 1] + p + off, nn * [s, s, 1], uv * [1, -1] + [0, 1]; part = np.zeros(len(P), np.uint8); h = Pc[:, 2] / 3.6
+                if n != "body":
+                    c = p + off; U = np.tile([np.round(c[0] * 100) + c[2], -c[1]], (len(P), 1)); part[:] = PART["front" if n[-1] == "F" else "rear"]; h[:] = .06
+                elif sheet["group"] in ("car", "super"):
+                    left = P[:, 0] < 0; part[people[M]] = np.where(left == lhd, PART["driver"], PART["guest"])[people[M]]
+                fused.append((Pc, Nc, I, M, U, shade, part, h))
+        b = np.cumsum([0] + [len(q[0]) for q in fused]); P, N, I, M, U, S, part, h = (np.concatenate([q[j] + (b[i] if j == 2 else 0) for i, q in enumerate(fused)]) for j in range(8)); prim = []; name = f"body_L{lod}"
+        for g in (False, True):
+            T = I[glass[M[I[:, 0]]] == g]
+            if not len(T):
+                continue
+            u, J = np.unique(T.ravel(), return_inverse=True); col = np.stack([M[u], np.clip(S[u] * 255 + .5, 0, 255), part[u], np.clip(h[u] * 255 + .5, 0, 255)], 1).astype(np.uint8)
+            prim.append(dict(attributes=dict(POSITION=G.acc((P[u] @ C3.T).astype(np.float32), "VEC3", 34962), NORMAL=G.acc((N[u] @ C3.T).astype(np.float32), "VEC3", 34962), TEXCOORD_0=G.acc(U[u].astype(np.float32), "VEC2", 34962), COLOR_0=G.acc(col, "VEC4", 34962, True)), indices=G.acc(J.ravel().astype(np.uint32), "SCALAR", 34963), material=G.material("glass" if g else "solid")))
+        if prim:
+            G.j["meshes"].append(dict(name=name, primitives=prim)); G.node(name, None, 0, len(G.j["meshes"]) - 1)
     os.makedirs(OUT, exist_ok=True); G.save(os.path.join(OUT, kind + ".glb")); g = lambda p: [round(float(x), 4) for x in (C3 @ (np.array(p) + off))]
     sheet.update(triangles=info, wheels={k: g(p) for k, p in sheet["wheels"].items()}, heads=g(sheet["heads"])); json.dump({k: v for k, v in sheet.items()}, open(os.path.join(OUT, kind + ".json"), "w")); return kind, info, round(time.time() - t0, 1), sum(len(q[2]) for q in parts.values())
 
