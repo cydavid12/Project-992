@@ -199,6 +199,6 @@ def deco_hotel(S, P):
     mode = P.get("flood_mode", "wash")      # wash: lamps at the foot of the front; neon: tubes only; dark: rooms and ground floor only
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0) * {"wash": 1.0, "neon": 0.1, "dark": 0.02}[mode]]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 3.8), 0.0]
     if mode == "wash": st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep * 0.5, kerb + 1.5, lin("#ffd6a0"), 0.55, 0.14)      # the ground floor lights the street
+    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep * 0.5, kerb + 1.5, lin("#ffd6a0"), 0.38, 0.14)      # the ground floor lights the street
     if mode != "wash": return
     st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.35, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.15, 0.13)
