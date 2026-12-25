@@ -68,6 +68,7 @@ func _choose(id: int, sd: int) -> void:
 	_now = _cars[k]; (_now.root as Node3D).visible = true
 	var list: Array = FIXED.exotic if _now.group == "super" else FIXED.get(k, USUAL); var n: String = list[r.randi() % list.size()]; _paint = PAINTS[n]
 	var metal := 0.0 if _paint.r > 0.5 and _paint.b > 0.4 or n == "taxi" or r.randf() < 0.3 else 0.45; var second: Color = PAINTS[["navy", "teal", "maroon", "green", "orange"][r.randi() % 5]]; if k == "snowplough": second = Color(0.55, 0.12, 0.01)
+	for q in ["crush_a", "crush_b", "lean"]: _put(q, Vector4.ZERO)
 	_put("roll", Vector4.ZERO); _put("paint", Vector4(_paint.r, _paint.g, _paint.b, metal)); _put("accent", Vector4(second.r, second.g, second.b, float(plate_style))); _guest = r.randf() < 0.35; _look = r.randf(); _film = lerpf(0.02, 0.16, r.randf() * r.randf())
 
 var _look := 0.5
@@ -75,6 +76,7 @@ var _film := 0.05
 func _put(n: String, v: Vector4) -> void:          # sent only when it differs from what the renderer has
 	if _sent.get(n) == v: return
 	_sent[n] = v; for m: MeshInstance3D in _now.parts: m.set_instance_shader_parameter(n, v)
+	if n in ["crush_a", "crush_b", "lean"] and _now.has("shade") and _now.shade: _now.shade.set_instance_shader_parameter(n, v)       # its shadow is dented too
 
 ## A car is empty until it moves, or until its state speaks of a brake, as every car of the director does. `occupied` (bool) decides otherwise.
 func drive(s: Dictionary, delta: float) -> void:
@@ -86,6 +88,10 @@ func drive(s: Dictionary, delta: float) -> void:
 	var brake := 1.0 if float(s.get("brake", 0.0)) > 0.05 else 0.0
 	_put("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(snappedf(float(s.get("dirt", _film)), 0.005), snappedf(float(s.get("wetness", 0.0)), 0.01), _look, blink if _now.root.name == "snowplough" else 0.0))
 	_light(lit)
+	if s.has("dents"):                                    # crash: up to two of (x, z, angle, depth), see crush.gdshaderinc
+		var q: Array = s.dents; _put("crush_a", q[0] if q.size() > 0 else Vector4.ZERO); _put("crush_b", q[1] if q.size() > 1 else Vector4.ZERO)
+	elif float(s.get("crumple", 0.0)) > 0.01: _put("crush_a", Vector4(0.25, -float(info.get("L", 4.6)) * 0.5, 0.0, 0.5 * float(s.crumple)))
+	if s.has("lean"): _put("lean", s.lean)                # pitch, roll, heave, livery
 
 func _light(lit: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null; var near := lit > 0.1 and cam != null and cam.global_position.distance_to(global_position) < beams_near

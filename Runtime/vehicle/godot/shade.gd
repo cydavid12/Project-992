@@ -14,7 +14,7 @@ static func hull(m: Mesh, inset: float) -> ArrayMesh:
 	var out := []; out.resize(Mesh.ARRAY_MAX); out[Mesh.ARRAY_VERTEX] = p; out[Mesh.ARRAY_NORMAL] = n; out[Mesh.ARRAY_INDEX] = ix; var h := ArrayMesh.new(); h.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out); h.surface_set_material(0, caster(inset)); m.set_meta("hull", h); return h
 
 static func caster(inset: float) -> ShaderMaterial:
-	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; render_mode cull_disabled; void vertex() { VERTEX -= NORMAL * %f; }" % inset; return s
+	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; render_mode cull_disabled;\n#include \"res://vehicle/shaders/crush.gdshaderinc\"\nvoid vertex() { damage(VERTEX, NORMAL, 0.0, vec2(0.0)); VERTEX -= NORMAL * %f; }" % inset; return s
 
 ## A node that only casts the shadow of `mesh`, or null when there is nothing solid in it.
 static func make(mesh: Mesh, inset: float) -> MeshInstance3D:
