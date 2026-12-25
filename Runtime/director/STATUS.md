@@ -13,3 +13,8 @@ Resume here. How things work: `API.md`.
 5. Not modelled: Tokyo weekend closures, Grimsel only June to September, stop signs as full stops, right turn on red.
 
 **Next jobs:** faults 1 to 3; signal lamps in the world must follow `signals(r)` (asked by rt/runtime); agree parked cars with rt/streets (`parked(r)`); use the chapters of `Shared/REAL_PLACES.md` as destinations; then the long runs and `tests/report.py`.
+
+**Requests received, not started**
+- rt/cast: `guests(list)` on `director.gd`, once per frame before `step()`, entries `{id, x, z, yaw, speed, length, width, hazard, ahead_m}`. hazard false: another car in its lane. hazard true: standing obstacle; cars brake, change lane or queue; the Porsche brakes at 3.5 m/s2 at most and passes slowly with 1.3 m to spare. Signature is fine as proposed; rt/cast has not been answered yet.
+- Coordinator: `Runtime/CONTRACT.md`, "Copy how the best games do it": weight transfer, small steering corrections, traffic that acts for reasons, street density, people in groups, small life.
+- SUMO: the graphs so far were built with eclipse-sumo 1.29.0; rebuild once with 1.29.0.1 and compare.
