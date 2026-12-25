@@ -9,6 +9,7 @@ tools/play.sh 1280x832 -- --shot=/abs/a.png --time=18:30 --frames=24   # one pic
 tools/play.sh 800x520 -- --shot=/abs/a.png --times=07:20,12:30,21:30   # several, one start
 ```
 Pictures use Xvfb and Mesa **lavapipe** (`lvp_icd.json`, Vulkan on LLVM), which runs the real Forward+ renderer. `--headless` never draws.
+Take pictures with `--upscaler=fsr2 --scale=1`: TAA halves the detail of road and houses and loses thin road marks (measured on Ocean Drive); motion blur (`--shutter=0` turns it off) matters little.
 Allow 20 frames or more: the upscaler and the fog build up over frames. Frame times from lavapipe say nothing about the Mac.
 Options (after a lone `--`): `--world=<slug> --world-root=<dir> --time=HH:MM|YYYY-MM-DDTHH:MM --seed=N --step=0.0333 --preset=battery|balanced|high|ultra|auto
 --upscaler=auto|metalfx|fsr2|fsr1|taa --scale=0.3..1`. After a script error Godot keeps running: use `timeout`.
