@@ -1,6 +1,6 @@
 # rt/recon: photographs, reconstruction, aerial textures
 **Recommendation (25 December 2026)**
-1. **Judge everything against the reference library**: per place 38 to 52 tagged free photographs and a page of facts. Lab: use rows with `chase` = 2.
+1. **Judge everything against the reference library**: per place 37 to 52 tagged free photographs and a page of facts. Lab: use rows with `chase` = 2.
 2. **Do not plan any place on reconstruction from free photographs.** The honest trial failed: of 47 free pictures each of the Vik church and the Reynisdrangar stacks, COLMAP joined **2**. No legally usable set with enough overlap was found for a street in our places.
 3. **Build streets as ordinary geometry** from geodata, with facades guided by the photographs. Use splats only if the user films something (`CAPTURE_GUIDE.md`), and then for scenery at the side, never for the road.
 4. **Use the aerial textures now** for ground beyond about 500 m, roofs and islands (`aerial_fetch.py`, all nine routes fetched).
@@ -61,3 +61,27 @@ The network models can place difficult pictures, but their output is coarse. The
 
 ## 4. Capture guide
 `CAPTURE_GUIDE.md`, one page. Most useful for the least effort: overhead photographs of real asphalt, paint and walls.
+
+## 5. Aerial textures for far ground
+```
+pip install rasterio pyproj numpy pillow
+python3 Runtime/recon/aerial_fetch.py [place..] [--layer near|far]     # cache/aerial/<place>/{near,far}.jpg + .json, 1 to 3 minutes a place
+```
+Same local metres as `World/geo.py` (x east, y north, origin = start of the drive; New York: 40.7615, -73.9815). The JSON gives `west`, `south`, `step`, size and the **credit that the app must show**. Sizes: `aerial_manifest.csv`.
+
+| Place | Near | Far | Licence |
+|---|---|---|---|
+| Miami, Ocean Drive, Manhattan | USGS NAIP Plus, 0.5 to 0.6 m | Sentinel-2, 10 m | US public domain; Copernicus |
+| Grimsel | SWISSIMAGE, 0.5 m (source 0.1 m) | SWISSIMAGE, 2 m | swisstopo free geodata, "©swisstopo" |
+| Tokyo | GSI photo tiles, 0.6 m | Sentinel-2 | Public Data License 1.0: name GSI and say it was edited |
+| Dubai, Positano, Lofoten, Vik | **Sentinel-2 only: 10 m**, stored at 5 m | Sentinel-2 | Copernicus: "Contains modified Copernicus Sentinel data" |
+
+- All 18 pictures were fetched and looked at (small). None was seen in the engine.
+- **Limits:** shadows and buildings are painted into the ground (towers lean in Manhattan and Tokyo): use beyond about 500 m, or where our buildings cover it. 10 m pixels are colour only: put detail textures on top. Sea is nearly black and has seams between dates: mask it and use our water. Colours differ between sources: match them to our ground. Summer only, no snow.
+- **Better pictures that we may not simply take:** Norway's orthophotos (Norge i bilder) are listed under a restricted licence, not CC BY. Iceland: free CC BY 4.0 pictures exist, but near Vik the public list only showed aerial mosaics from 1975 to 1996. New York City's own 2024 pictures point to general website terms, so NAIP is used. No open aerial source was confirmed for Dubai or Campania; Italian AGEA pictures seen so far are non-commercial or closed.
+- Nocturne and Elysium are invented: no aerial source. Grimsel rock (0.1 m source) can serve as cliff-top colour for Elysium.
+
+## Not possible, or not done
+- Photoreal street reconstruction of any of our places from free material.
+- Any statement about splat speed on the Mac.
+- Street-level photographs are thin for Amalfi, Lofoten and Grimsel (2 to 5 road views each); for Dubai and Manhattan many are 10 or more years old. Commons' text search was overloaded, so only category listings were used: more pictures exist (`find --search`).

@@ -5,7 +5,7 @@ From 42 tagged pictures (`refs_manifest.csv`, place `nocturne`): Hong Kong, Chon
 - Three kinds of light, never all the same: warm road lamps (sodium amber or warm white), cool white from shops, stations and vehicles, and a few saturated signs. Most of the picture belongs to the warm lamps: dry road under them is brownish (`#a2875c`), **not neutral and not blue**.
 - One strong sign can dye a whole narrow street in **one** colour, brightest on the wall next to it, gone after one or two buildings ("street coloured red by one sign"). Two or more colours meet only on wet ground.
 - Neon is a *thin tube with white-hot core*, coloured halo a few tube widths wide, on a dark box with visible frame, cables and stays. Boards flat-lit from inside are more common than tubes.
-- Housing towers: black shapes, lit windows small, irregular (roughly a quarter to a half), mixed warm and cold, stair cores as continuous vertical light lines. Never a regular lit grid.
+- Housing towers: black shapes, lit windows small, irregular (by eye a quarter to a half), mixed warm and cold, stair cores as continuous vertical light lines. Never a regular lit grid.
 - Camera: lamps clip, thin star rays or streaks from the lens, headlights wash out the road before them.
 
 **Air and sky**
