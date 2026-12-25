@@ -61,8 +61,11 @@ def make(p):
 if __name__ == "__main__":
     a = sys.argv[1:]; P = list(picks())
     if a[0] == "make":
-        with cf.ThreadPoolExecutor(int(a[2]) if a[1:2] == ["-j"] else 2) as ex:
-            for r in ex.map(make, P): print(r, flush=True)
+        n = 2; ids = a[1:]; bad = 0
+        if ids[:1] == ["-j"]: n = int(ids[1]); ids = ids[2:]
+        with cf.ThreadPoolExecutor(n) as ex:
+            for r in ex.map(make, [p for p in P if not ids or p["id"] in ids]): print(r, flush=True); bad += "FAILED" in r
+        sys.exit(bool(bad))
     elif a[0] == "sheet":
         Q = [p for p in P if os.path.exists(f"{SUR}/{p['id']}/preview.jpg") and (len(a) < 3 or p["id"] in a[2:])]; c, s = 9, 200; im = Image.new("RGB", (c * s, (s + 26) * -(-len(Q) // c)), "white"); d = ImageDraw.Draw(im)
         for n, p in enumerate(Q):

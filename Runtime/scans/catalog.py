@@ -39,4 +39,6 @@ def main(a):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["ids"]:  # ids object|surface PLACE|all
+        print(*[e["id"] for e in json.load(open(CAT))["assets"] if e["type"] == sys.argv[2] and (sys.argv[3] in ("all", *e["places"]) or "all" in e["places"])]); sys.exit()
     main(sys.argv[2:]) if sys.argv[1:2] == ["find"] else sys.exit(__doc__)
