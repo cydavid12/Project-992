@@ -11,7 +11,9 @@ Resume here. How things work: `API.md`. Owner's order: version one = the present
 
 - Miami on the measured bridge heights (25 December, 11:40): `tests/check_height.py miami` 99.9 % within 5 cm, worst 10 cm, no point without a street; `tests/low_decks.py miami` finds nothing. Julia Tuttle deck 14.4 m at km 21.2.
 - Graph, drive and world are tied by checksums; anything that does not belong together is refused and nothing drives (`tests/mixups.gd`). Likely cause of the floating car on the Mac: a graph built without the city's `network.json`, or one from before 09:31 UTC on 25 December. Both put km 20.4 at 7.8 m and km 22.8 at 17.0 m, where the city has 1.4 and 2.4 m.
-- `built.py pack|install miami` is ready and tested, but the finished set itself is NOT in git: `Tools/checkpoint.sh` refuses files over 5 MB (`miami.p9g.xz`, 7.6 MB). Waits for the coordinator's decision.
+- `built.py pack|install miami` packs and unpacks the finished set for the final package. The set does not go into git: every machine builds the city first, then the graph.
+
+- Two traffic versions: `traffic_sim.gd` (default) is f6fc590, the one of the four 7-day runs, plus one fix: the time to a lamp counts braking (it had crossed a red light by 0.04 s on the new graph). Its two 7-day runs on the new graph are still going. `traffic_sim_next.gd` is the one being worked on; switch: `next_traffic` in `world_director.gd`, tests `traffic=next`.
 
 **Tests:** `tests/laps.gd` (one lap, speed per stretch), `tests/longrun.gd` (days), `tests/guests.gd`, `tests/close_lanes.py`.
 

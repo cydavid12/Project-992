@@ -1,6 +1,6 @@
 extends SceneTree
 ## Long unattended drive at high speed with checks that do not trust the simulation's own counters.
-##   godot --headless --path Runtime/app --script <repo>/Runtime/director/tests/longrun.gd -- out=<file.json> days=1 [place=miami] [seed=1] [start=2026-12-25] [data=<dir>] [every_day_only_slot=1]
+##   godot --headless --path Runtime/app --script <repo>/Runtime/director/tests/longrun.gd -- out=<file.json> days=1 [place=miami] [seed=1] [start=2026-12-25] [data=<dir>] [every_day_only_slot=1] [traffic=next]
 ## Without place: the whole tour on the clock. With place: only its 144 minutes of each day, state written and read back in between.
 var D
 var A := {"days": "1", "seed": "1", "start": "2026-12-25", "place": "", "out": ""}
@@ -50,8 +50,11 @@ func _init() -> void:
 	DirAccess.remove_absolute(st)
 	var t0 := Time.get_unix_time_from_datetime_string(A.start + "T00:00:00") * 1.0
 	t_real = Time.get_ticks_msec()
-	if A.place == "":
+	if A.has("spot"):                                        # one stretch of the drive many times: spot=<km> metres=700 trials=40, other traffic and another hour each time
+		_spots(W, data, st)
+	elif A.place == "":
 		D = W.new()
+		D.next_traffic = A.get("traffic", "") == "next"
 		if not D.begin(data, st, t0 + 1.0, int(A.seed)):
 			quit(1)
 			return
@@ -62,6 +65,7 @@ func _init() -> void:
 		for d in int(A.days):
 			D = W.new()
 			D.fixed_place = A.place
+			D.next_traffic = A.get("traffic", "") == "next"
 			if A.has("graph"):
 				D.files = {A.place: data.path_join(A.graph + ".p9g")}
 			if not D.begin(data, st, t0 + d * 86400.0 + slot * 8640.0 + 1.0, int(A.seed)):
@@ -77,6 +81,34 @@ func _init() -> void:
 		_collect()
 	finish()
 	quit()
+
+
+func _spots(W, data: String, st: String) -> void:
+	for n in int(A.get("trials", "40")):
+		D = W.new()
+		D.fixed_place = A.place
+		D.next_traffic = A.get("traffic", "") == "next"
+		var hour := fposmod(int(A.seed) * 7.0 + n * 5.0 + 8.0, 24.0)
+		if not D.begin(data, "", Time.get_unix_time_from_datetime_string(A.start + "T00:00:00") + hour * 3600.0, int(A.seed) * 1000 + n + 1):
+			quit(1)
+			return
+		var L: Array = JSON.parse_string(FileAccess.get_file_as_string("res://director/paths/" + A.place + ".json")).edge_from_m
+		var i := 0
+		while i < L.size() - 1 and (float(L[i + 1]) <= float(A.spot) * 1000.0 or D.graph.edge_len[D.path[i]] < 30.0):
+			i += 1
+		var d: Dictionary = D.state()
+		d.edge = D.path[i]
+		d.path_i = i
+		d.s = 9.0
+		D.resume(d)
+		_fresh()
+		var o0: float = D.sim.odo[0]
+		var k := 0
+		while k < int(A.get("ticks", "9000")) and D.sim.odo[0] - o0 < float(A.get("metres", "700")):
+			run(1, k)
+			k += 1
+		_collect()
+	st = ""
 
 
 func _collect() -> void:
@@ -105,8 +137,8 @@ func _fresh() -> void:
 	_lane = -1
 
 
-func run(n: int) -> void:
-	for t in n:
+func run(n: int, from := 0) -> void:
+	for t in range(from, from + n):
 		var news0: int = D.news.size()
 		var old = _sim
 		D.tick()
@@ -139,7 +171,7 @@ func check(t: int) -> void:
 		before = {}
 	if s.stat.get("held_off", 0) != held_n:              # the last safeguard took a step back
 		held_n = s.stat.held_off
-		note("held_off", [_who(s, 0), _who(s, s.held_by[0]), s.held_by, s.why[0], str(s.seen_as[0]), str(s.seen_as[s.held_by[0]])])
+		note("held_off", [_who(s, 0), _who(s, s.held_by[0]), s.held_by, s.why[0], str(s.seen_as[0]), str(s.seen_as[s.held_by[0]])] if s.get("held_by") != null else [_who(s, 0), "blocked by", _who(s, maxi(s.blocker, 0)), s.why[0], str(s.seen_as[0])])
 	# own look at red lamps: what the lamp shows as the nose passes the line
 	var l: int = s.lane_of(0)
 	if l != _lane:
@@ -398,6 +430,8 @@ func _seen(q: Vector2, at: Vector2, h: Vector2, town: bool, far: float) -> bool:
 
 ## What the simulation had agreed for the two (who goes first), for finding causes.
 func _side(s, a: int, b: int) -> Array:
+	if s.get("side_mem") == null:
+		return []
 	var m = s.side_mem.get(mini(a, b) * s.CAP + maxi(a, b))
 	return [] if m == null else [m.lead == a, m.lead == b, m.swap, snappedf(m.free - s.now, 0.1), m.rel, s.still[a], s.still[b], s.side.get(a, []).size(), s.side.get(b, []).size()]
 
