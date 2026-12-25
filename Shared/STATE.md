@@ -361,3 +361,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Next milestone M1: one real Miami stretch (rt/worldgen tiles, rt/streets, rt/nature, rt/light, the Porsche, rt/director driving) running in Runtime/app. rt/runtime integrates; rt/worldgen delivers tiles first, because every score waits for them.
 - Missing API.md: worldgen, vehicle, light, director, ocean, nature, scans, recon.
 - Lab: 11 faults on the stand-in world, nothing scored yet (Runtime/lab/DEFECTS.md).
+- rt/runtime first complete version: Mac app exports from Linux (28 MB zip, arm64, ad-hoc signed), NEVER run on a Mac. By its own report 56 logic and 15 desktop checks (scripted Mac) pass. No sound content yet. A short Mac test needs the user's yes (they earlier asked for no trials before the full build): asked.
