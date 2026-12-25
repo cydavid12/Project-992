@@ -7,7 +7,7 @@ Runtime/facades/install.sh miami            # build.py (meshes, sign sheet) + go
 Runtime/facades/view.sh miami 8b2f /abs/out_  [time]      # pictures: drive, across, foot, night, night_across (SHOTS="drive night" picks); night in its own run
 ```
 Needs worldgen's build of the place, and for the cafe furniture these scans (`/opt/scanpy/bin/python Runtime/scans/build.py make ...`):
-`ph_cafe_set chair_wood planter_flowers planter_urn planter_hexagon_double plant_red cactus_tree board_aframe bin_metal_can`. A missing scan is left out with a warning.
+`ph_cafe_set chair_wood planter_flowers planter_urn planter_hexagon_double plant_red cactus_tree board_aframe bin_metal_can palm_coconut_tall palm_date`. A missing scan is left out with a warning.
 
 ## Hook with worldgen
 - `Runtime/facades/replace_<slug>.json`: `{"schema": "p992.facades/1", "skip": [building ids]}`. Worldgen leaves these houses out of its tiles
@@ -20,7 +20,7 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
   reveals, steel windows, portholes, doors, eyebrows, bands, ribs, air conditioners, pipes, rails; `fx/street.py`: porch, terrazzo steps, awnings, umbrellas,
   hedges, planters, tables, chairs, menu stands, lettering, lamps. `places/deco.py` is the hotel kit, `places/<slug>.py` one dictionary per building.
 - Levels: 0 everything; 1 without glazing bars, loose leaves, small fittings; 2 and 3 walls with flush glass, ledges, canvas, signs. Triangles per building
-  (levels 0 to 3): 17,000 to 44,000 / 15,000 to 37,000 / 6,000 to 15,000 / 4,000 to 11,000. Scanned objects only in level 0, with their own distances.
+  (levels 0 to 3): 17,000 to 44,000 / 15,000 to 37,000 / 6,000 to 15,000 / 4,000 to 11,000. Scanned objects only in level 0 (the palms also in level 1), with their own distances.
 - Materials (shared, `godot/shaders/`): `stucco` (worldgen's scanned plaster and grime; paint fade, patches, cracks, streaks under every edge, rust under metal,
   algae at the foot, dirt on ledges), `window` (rooms drawn in the shader: curtains, blinds, lamps, shops; street reflected; some lit at night),
   `solid`, `terrazzo`, `cloth`, `leaf`, `neon`, `glow`, `lamp`. Vertex colour carries the paint; no texture per building.
@@ -29,7 +29,7 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
   The flood stays on the street front and reaches the pavement and the parking lane by two added sheets; the carriageway gets nothing.
 
 ## Not done, not checked
-- No people, no parked cars, no palms: not this track's, and the main reason the pictures still read as computer-made. The generated pavement is wider than
+- No people and no parked cars: not this track's (each hotel has its own one to three scanned palms, the city's rows are worldgen's), and the main reason the pictures still read as computer-made. The generated pavement is wider than
   the real one (kerb about 10 m from the wall instead of 6 to 7).
 - Buildings from 5th to 6.5th and 8.5th to 10th Street are still worldgen's. Rear walls have no windows. Shop goods exist only in the window shader.
 - Never run on a Mac. Pictures here come from a software rasteriser with the light rig's cheap level (`P992_LIGHT=test`); the full preset fails in `shot.gd`.
