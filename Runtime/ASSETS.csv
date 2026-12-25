@@ -1,0 +1,18 @@
+asset,source,creator,licence,attribution,changes,texture size,triangles,LODs,size,track
+asphalt_04,https://polyhaven.com/a/asphalt_04,"Jenelle van Heerden, Sergej Majboroda",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",2048,-,-,8 MB,worldgen
+clay_roof_tiles_02,https://polyhaven.com/a/clay_roof_tiles_02,"Amal Kumar",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+coast_sand_01,https://polyhaven.com/a/coast_sand_01,"Rob Tuytel",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+concrete_floor_worn_001,https://polyhaven.com/a/concrete_floor_worn_001,"Dimitrios Savva, Rico Cilliers",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+concrete_wall_008,https://polyhaven.com/a/concrete_wall_008,"Dario Barresi, Charlotte Baglioni",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+leafy_grass,https://polyhaven.com/a/leafy_grass,"Charlotte Baglioni",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+painted_plaster_wall,https://polyhaven.com/a/painted_plaster_wall,"Amal Kumar",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+palm_tree_bark,https://polyhaven.com/a/palm_tree_bark,"Dimitrios Savva, Rico Cilliers",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+rectangular_paving,https://polyhaven.com/a/rectangular_paving,"Dimitrios Savva",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+sparse_grass,https://polyhaven.com/a/sparse_grass,"Amal Kumar",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+tarred_gravel,https://polyhaven.com/a/tarred_gravel,"Dimitrios Savva",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+white_plaster_02,https://polyhaven.com/a/white_plaster_02,"Rob Tuytel",CC0-1.0,none needed,"divided by its own average colour; roughness in alpha; BC7 and BC1/BC5",1024,-,-,2 MB,worldgen
+"OpenStreetMap extract","https://www.openstreetmap.org/copyright","OpenStreetMap contributors","ODbL 1.0","© OpenStreetMap contributors","converted to local geometry",-,-,-,-,worldgen
+"Overture buildings","https://docs.overturemaps.org/attribution/","Overture Maps Foundation and its sources","ODbL 1.0","© OpenStreetMap contributors, Overture Maps Foundation, Microsoft, Google, Esri Community Maps contributors","converted to local geometry",-,-,-,-,worldgen
+"USGS 1 m terrain","https://www.usgs.gov/","U.S. Geological Survey","US public domain","Map services and data available from U.S. Geological Survey, National Geospatial Program","converted to local geometry",-,-,-,-,worldgen
+"Copernicus GLO-30","https://dataspace.copernicus.eu/","DLR, Airbus, ESA","Copernicus DEM licence","produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018","converted to local geometry",-,-,-,-,worldgen
+"Sign lettering fonts","https://github.com/google/fonts","see World/stores_tex.py","SIL OFL / Apache 2.0","none in pictures","converted to local geometry",-,-,-,-,worldgen
