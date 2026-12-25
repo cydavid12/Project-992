@@ -83,14 +83,11 @@ void main() {
 				float sca = 0.0, wa = 1.0, wb = 1.0, wc = 1.0;
 				for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.52; wb *= 0.28; wc *= 0.5; }
 				float up_od = p.cl0.w * (1.0 - hf) * (p.cl0.y - p.cl0.x);
-				float ay = dot(amb, vec3(0.2126, 0.7152, 0.0722));
-				vec3 body = mix(amb, vec3(ay), 0.62);   // grey-white mass; the sun still colours the rim, not the whole puff
-				J = Tl * sca * 1.85;
-				J += body * mix(0.22, 1.0, smoothstep(0.0, 0.42, hf)) * (0.32 + 0.68 * exp(-od * 0.08)) * exp(-up_od * 0.02 * p.cl1.y);
+				J = Tl * sca * 2.1;
+				J += amb * mix(0.62, 1.0, hf) * (0.45 + 0.55 * exp(-od * 0.05)) * exp(-up_od * 0.02 * p.cl1.y);
 				J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y);
 				vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
-				J += (below * 0.28 + vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z) * (1.0 - hf);
-				J += Tl * exp(-od) * pow(max(c, 0.0), 8.0) * smoothstep(0.12, 0.5, hf) * 1.15;   // bright rim: thin toward the sun, dark underneath
+				J += (below * 0.55 + vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z) * (1.0 - hf) ;
 			}
 			lit++;
 			float tr = exp(-(dp + d) * 0.5 * (t - tp));   // density runs straight from sample to sample

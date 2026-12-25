@@ -6,8 +6,16 @@ var gpu: P992AtmoGPU
 var esun := Color(0, 0, 0, 1)   # klux on a square surface, a = shade at the camera in use
 var esky := Color(0, 0, 0, 1)   # klux on level ground, a = kcd/m2 to picture value
 var shade := 1.0
-var lift_far := 1.0              # 0: inscatter from the first metre (the old grey veil on near paint)
 var sun_dir := Vector3.UP
+var meter_on := false            # the light meter (shaders/meter.glsl), read back every METER_EVERY frames
+var met := Vector3.ZERO          # its last answer: mean log2 kcd/m2 of the surfaces ahead, weight, points used
+var met_n := 0                   # answers so far
+const METER_EVERY := 4
+var _mshader: RID
+var _mpipe: RID
+var _mbuf: RID
+var _reading := false
+var _tick := 0
 var _rd: RenderingDevice
 var _shader: RID
 var _pipe: RID
@@ -21,7 +29,7 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for r in [_shader, _near]: if r.is_valid(): _rd.free_rid(r)
+		for r in [_shader, _near, _mshader, _mbuf]: if r.is_valid(): _rd.free_rid(r)
 
 func _u(type: int, b: int, ids: Array) -> RDUniform:
 	var u := RDUniform.new()
@@ -51,7 +59,9 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var sv := cam.basis.inverse() * sun_dir
 	var pc := PackedFloat32Array()
 	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
-	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, lift_far, sv.x, sv.y, sv.z, 0])
+	_tick += 1
+	if meter_on and not _reading and _tick % METER_EVERY == 0: _meter(b, pc.duplicate(), size)   # before the air is added: distance must not count as light
+	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 0, sv.x, sv.y, sv.z, 0])
 	var cl := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(cl, _pipe)
 	_rd.compute_list_bind_uniform_set(cl, set0, 0)
@@ -59,3 +69,28 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	_rd.compute_list_set_push_constant(cl, pc.to_byte_array(), pc.size() * 4)
 	_rd.compute_list_dispatch(cl, ceili(size.x / 8.0), ceili(size.y / 8.0), 1)
 	_rd.compute_list_end()
+
+func _meter(b: RenderSceneBuffersRD, pc: PackedFloat32Array, size: Vector2i) -> void:
+	if not _mpipe.is_valid():
+		var f: RDShaderFile = load((get_script() as Script).resource_path.get_base_dir().path_join("shaders/meter.glsl"))
+		_mshader = _rd.shader_create_from_spirv(f.get_spirv(), "p992_meter")
+		_mpipe = _rd.compute_pipeline_create(_mshader)
+		_mbuf = _rd.storage_buffer_create(16, PackedFloat32Array([0, 0, 0, 0]).to_byte_array())
+	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	pc.append_array([size.x, size.y, esky.a, 0])
+	var us := UniformSetCacheRD.get_cache(_mshader, 0, [_u(ST, 0, [_near, b.get_color_layer(0)]), _u(ST, 1, [_near, b.get_depth_layer(0)]), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, [_mbuf])])
+	var cl := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(cl, _mpipe)
+	_rd.compute_list_bind_uniform_set(cl, us, 0)
+	_rd.compute_list_set_push_constant(cl, pc.to_byte_array(), pc.size() * 4)
+	_rd.compute_list_dispatch(cl, 1, 1, 1)
+	_rd.compute_list_end()
+	_reading = true
+	_rd.buffer_get_data_async(_mbuf, _got)
+
+func _got(data: PackedByteArray) -> void:
+	_reading = false
+	var v := data.to_float32_array()
+	if v[1] > 0.0 and is_finite(v[0]): met = Vector3(v[0] / v[1], v[1], v[2])
+	else: met = Vector3.ZERO
+	met_n += 1

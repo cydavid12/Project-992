@@ -17,8 +17,8 @@ const LUMA := Vector3(0.2126, 0.7152, 0.0722)
 
 @export_enum("test", "low", "medium", "high", "photo") var quality := "high"
 @export var altitude_offset := 0.0   ## height above the sea of world y = 0
-@export var use_meter := false       ## true: eyes open in a dark frame. A bright day cannot be closed, and night stays off.
-@export var grade_on := true         ## false: no tone curve, and near air lifts again (the old veil)
+@export var use_meter := false       ## true: the exposure follows the light at the car (shaders/meter.glsl), by day only: opens under crowns and between towers, closes a little on a pale open causeway
+@export var grade_on := true         ## false: contrast, veil and exposure as they were before (day_lift 1.05, AgX 1.25)
 
 var place := {}
 var slug := "miami"
@@ -31,8 +31,14 @@ var manual := false                  ## true: the owner calls step(dt) itself
 var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
+var eye := 0.0                       ## stops the meter opens (+) or closes (-) now
+var eye_target := 0.0
+var _ev_open := 15.0                 # exposure for open ground, without the eye
+var _eye_direct := 0                 # answers of the meter still to be taken at once (after a jump)
+var _met_n := 0
+var _eye_soft := 0.0                 # the wish, smoothed once more: trees passing twice a second must not make the picture breathe
 var ev_bias := 0.0                   ## stops, plus = brighter picture
-var day_lift := 1.05                  ## stops, by day only
+var day_lift := 0.80                  ## stops, by day only (1.05 until the grade of 25 December: open roads stood at 0.64 of the picture, driving films at 0.40 to 0.45)
 var night_k := 0.0                   ## white balance after dark in kelvin, 0 = by place
 var city_glow := 1.0                 ## share of the sky glow in places.json
 var night_lift := 0.85                ## stops, after dusk
@@ -182,6 +188,7 @@ func _ready() -> void:
 	add_child(layer)
 	apply_quality(quality)
 	_update(0.0)
+	_ev_open = ev_target
 	ev = ev_target
 
 func _exit_tree() -> void:
@@ -281,7 +288,7 @@ func _update(dt: float) -> void:
 	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
 	var heading := 0.0
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
-	var jumped := _snap > 0   # a clock jump must cut exposure over in one step; the burst below spends _snap before that line
+	var jumped := _snap > 0      # before the burst below spends it: a jump of the clock takes the new exposure at once
 	var burst := _snap > 0 and gpu.ready
 	if _phase == 0 or burst:
 		_phases = c.cloud_phases
@@ -349,25 +356,29 @@ func _update(dt: float) -> void:
 	e = log(pow(2.0, maxf(e, place.night_ev - 8.0)) + pow(2.0, place.night_ev)) / log(2.0)
 	e += lerpf(0.2, 0.55, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
 	# Real cameras place sunlit surfaces brighter than an incident meter would (Shared/PHOTOREAL.md rule 2).
-	e -= day_lift * smoothstep(-6.0, 8.0, alt) * (1.0 - 0.9 * closed)   # under a closed deck the sky itself is the brightest thing: keep its tone
+	e -= (day_lift if grade_on else 1.05) * smoothstep(-6.0, 8.0, alt) * (1.0 - 0.9 * closed)   # under a closed deck the sky itself is the brightest thing: keep its tone
 	e -= night_lift * smoothstep(0.0, -8.0, alt)
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
-	ev = ev_target if dt <= 0.0 or jumped else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))
+	_ev_open = ev_target if dt <= 0.0 or jumped else ev_target + (_ev_open - ev_target) * exp(-dt / (0.7 if ev_target > _ev_open else 1.6))
+	_look_round(level + 0.3 * square, alt, dt, jumped)
+	ev = _ev_open - eye
 	attributes.exposure_sensitivity = 100.0 * 16.0 * 60.0 / pow(2.0, ev)
-	_eye(alt)
 	white_k = 5500.0 + 700.0 * w.cover + 500.0 * smoothstep(12.0, 4.0, alt) * (1.0 - w.cover)
 	white_k = lerpf(white_k, night_k if night_k > 0.0 else 4400.0 if place.night_ev >= 2.0 else 5000.0, maxf(smoothstep(-4.0, -10.0, alt), enclosed))
 	# By day the balance follows the light itself, as a camera's does; a low sun keeps two thirds of its warmth, lamps are only partly corrected.
-	var total := sky_klux + sun_klux * maxf(sd.y, 0.15) + Vector3.ONE * 1e-9   # a place without city glow has no light at all on a moonless night
+	# In deep shade only skylight is left: the balance goes half of the way there, or the street under trees comes out blue.
+	var total := sky_klux + sun_klux * maxf(sd.y, 0.15) * (1.0 - 0.6 * smoothstep(0.2, 1.8, eye)) + Vector3.ONE * 1e-9   # a place without city glow has no light at all on a moonless night
 	total /= total.dot(LUMA)
 	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day.y *= 1.0 - 0.045 * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
-	lens.colour = lerpf(1.25, 1.15, lamp_level)   # by day the real pictures carry more colour than ours did (13 against 10)
-	env.glow_mix = lerpf(0.012, 0.05, lamp_level)   # 3.5% by day was a grey veil on near paint; night lamps still bloom
-	finish.set_shader_parameter("grade", _grade_amount(alt, sd, closed, vis, w.layered) if grade_on else 0.0)
+	var g := grade(alt, closed, w.rain, vis, eye) if grade_on else {"contrast": 1.25, "veil": 0.035, "colour": 1.25}
+	env.tonemap_agx_contrast = lerpf(g.contrast, 1.25, lamp_level)   # inside the engine's own tone curve, so it costs nothing; night stays as it was measured
+	env.tonemap_agx_white = lerpf(6.0 if grade_on else 16.29, 16.29, lamp_level)   # by day whites are reached sooner: bright cloud rims; lamps need the room
+	lens.colour = lerpf(g.colour, 1.15, lamp_level)   # by day the real pictures carry more colour than ours did (13 against 10)
+	env.glow_mix = lerpf(g.veil, 0.05, lamp_level)   # the veil round lamps in night pictures of real cameras is stronger: open aperture, front glass never clean
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud
@@ -385,8 +396,39 @@ func _update(dt: float) -> void:
 	air.esky = Color(maxf(sky_klux.x, 1e-7), maxf(sky_klux.y, 1e-7), maxf(sky_klux.z, 1e-7), kcd_to_picture())
 	air.sun_dir = sd if alt > -1.0 else md
 	air.shade = 1.0 if any_cloud and c.cloud_shade else 0.0
-	air.lift_far = 1.0 if grade_on else 0.0
 	_sky_uniforms(sd, md, moon_top, height, any_cloud, pos)
+
+## Stops to open for a measured mean `lum` (kcd/m2 of the things ahead) when open ground gets `lux`. An open street answers like a grey of 0.09 (15 of the Mac's
+## pictures: 0.07 to 0.10; pale causeways 0.21 and 0.28; under trees and between towers 0.02 to 0.05). Shade is opened by most of what it lacks, not all: shade must stay shade.
+static func eye_stops(lum: float, lux: float) -> float:
+	var m := log(maxf(lum * PI * 1000.0 / maxf(lux, 1e-3), 1e-5) / 0.09) / log(2.0)
+	if m < 0.0: return minf(0.8 * (-m - 0.5 * (1.0 - exp(m))), 2.0)
+	return -minf(0.25 * maxf(0.0, m - 0.25), 0.4)
+
+func _look_round(lux: float, alt: float, dt: float, jumped: bool) -> void:
+	air.meter_on = use_meter and alt > -5.0
+	if jumped: _eye_direct = 6
+	var day := smoothstep(-5.0, 4.0, alt) * (1.0 - enclosed)   # after dusk lamps decide, and night has its own exposure
+	if not air.meter_on: eye_target = 0.0
+	elif air.met_n != _met_n:
+		_met_n = air.met_n
+		if air.met.z >= 40.0: eye_target = eye_stops(pow(2.0, air.met.x), lux)   # too few points: the car looks at sky or water only, keep what was
+		if _eye_direct > 0: _eye_direct -= 1; _eye_soft = eye_target; eye = eye_target * day
+	if dt > 0.0:   # a second or two, faster into the light than into shade; never more than 0.9 stops a second
+		_eye_soft = lerpf(eye_target, _eye_soft, exp(-dt / 0.8))
+		var want := _eye_soft * day
+		eye += clampf((want - eye) * (1.0 - exp(-dt / (2.2 if want > eye else 1.2))), -0.9 * dt, 0.9 * dt)
+
+## The look of the hour as numbers, all of them continuous in sun, weather and shade. contrast: slope of the tone curve at middle grey (engine: 1.25);
+## veil: share of all light a lens spreads over the picture; colour: strength of colour before the curve (a steeper curve adds its own).
+static func grade(alt: float, closed: float, rain: float, vis_m: float, shade: float) -> Dictionary:
+	var high := smoothstep(6.0, 30.0, alt)
+	var c := lerpf(1.42, 1.50, high)
+	c = lerpf(c, 1.36, closed)                                   # under a deck the light itself is soft
+	c = lerpf(c, 1.30, maxf(0.6 * rain, smoothstep(9000.0, 2000.0, vis_m)))   # thick air must stay milky
+	c = lerpf(c, 1.36, smoothstep(0.3, 2.0, shade))              # crowns and doorways stay readable once the eye is open
+	c = lerpf(1.25, c, smoothstep(-6.0, 2.0, alt))
+	return {"contrast": c, "veil": lerpf(0.026, 0.013, high), "colour": lerpf(1.14, 1.16, high)}
 
 ## Rec.709 gains that make light of this colour temperature neutral, brightness kept (as World/sky_atmosphere.py).
 static func white_gains(k: float) -> Vector3:
@@ -398,32 +440,6 @@ static func white_gains(k: float) -> Vector3:
 	var v := Vector3(x / y, 1.0, (1.0 - x - y) / y)
 	var g := Vector3(1.0 / Vector3(3.2406, -1.5372, -0.4986).dot(v), 1.0 / Vector3(-0.9689, 1.8758, 0.0415).dot(v), 1.0 / Vector3(0.0557, -0.2040, 1.0570).dot(v))
 	return g / g.dot(LUMA)
-
-## Noon takes the full curve. Morning (sun in the east, still low) stays gentler: a 10:00 bay is already near the target. Night is off so the lamp road stays calibrated.
-func _grade_amount(alt: float, sd: Vector3, closed: float, vis_m: float, lay: float) -> float:
-	var high := smoothstep(18.0, 52.0, alt)
-	var east := smoothstep(-0.05, 0.55, sd.x)
-	var side := smoothstep(4.0, 16.0, alt) * (1.0 - high)
-	var g := high + side * lerpf(0.92, 0.42, east)
-	var dusk := smoothstep(-8.0, -1.5, alt) * (1.0 - smoothstep(1.0, 8.0, alt))
-	g = maxf(g, dusk * lerpf(0.38, 0.26, east))
-	g *= lerpf(1.0, 0.40, closed)
-	g *= lerpf(1.0, 0.72, lay)
-	g *= lerpf(0.70, 1.0, smoothstep(8.0, 22.0, vis_m / 1000.0))
-	return clampf(g, 0.0, 1.0)
-
-## The meter may only open, and at most about 2.2 stops, and only while the sun is up. Scale is the brightest average it will believe, so a normal day (brighter than that) is left alone.
-func _eye(alt: float) -> void:
-	if not use_meter or alt < -2.5:
-		attributes.auto_exposure_enabled = false
-		return
-	var scale := lerpf(0.16, 0.07, smoothstep(8.0, -2.0, alt))
-	attributes.auto_exposure_scale = scale
-	attributes.auto_exposure_speed = 1.6
-	var iso := maxf(attributes.exposure_sensitivity, 0.1)
-	attributes.auto_exposure_min_exposure_value = log(maxf(scale / 4.6, 1e-5) * iso / 12.5) / log(2.0)
-	attributes.auto_exposure_max_exposure_value = log(maxf(scale, 1e-5) * iso / 12.5) / log(2.0)
-	attributes.auto_exposure_enabled = true
 
 ## Multiply kcd/m2 by this to get the value stored in the picture before tone mapping.
 func kcd_to_picture() -> float:
