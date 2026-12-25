@@ -300,3 +300,9 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - New acceptance: blind sheet of real photographs and our crops at equal size. A place passes only if its near ground, car, mid distance and sky each survive that; the coordinator states the giveaways that remain, never just "looks good".
 - All extras (new events, features) rank below this.
 - 00:50 UTC, user: "you're not done until they look like real life, so lock in". This is the definition of done for all ten places. Events and extras are on hold in every location session.
+
+## 2026-12-25 00:55 UTC: PICTURE REVIEW
+- Required: pictures look like real life. Best so far: Miami and Dubai. New York: the street is invented, not a real location. Nocturne: weak. Amalfi: middling.
+- Real places are rebuilt as the ACTUAL places from open data. New York: Seventh Avenue into Times Square on loc/new-york3 (loc/new-york2 told to hand over and stop). lib/realplaces prepares terrain, buildings and roads for Amalfi, Tokyo, Dubai, Miami, Norway, Iceland, Alps, plus Shared/REAL_PLACES.md. Licences allowed for geodata: public domain, CC0, CC BY, government open, ODbL, with credit; raw data never committed.
+- The coordinator's own ranking was wrong (New York and Nocturne high, Miami low).
+- loc/elysium2 merged as a working version: cloud sea and masses better; giveaways: plain grey road, clean guard wall, carpet-like verge, model-like cedars, floating car, clay-like far mountain; 6.4-6.8 GB.
