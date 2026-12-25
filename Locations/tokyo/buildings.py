@@ -44,7 +44,39 @@ def curtain(b, y0, y1, z0, z1, x=-.24):
     b.grid(n, 1, lambda u, v: (x + .022 * math.sin(u * n * 1.05), y0 + (y1 - y0) * u, z0 + (z1 - z0) * v), "TK_Curtain")
 
 
-def m_window(kind, w=BW):
+def cloth(b, y0, y1, z0, z1, x=-.24, seed=0):
+    """What closes a window at night: heavy drawn curtains, lace, a paper screen on a timber grid or a roller blind."""
+    k, w = seed % 4, y1 - y0
+    if k == 0:                                             # two halves that do not quite meet
+        m = y0 + w * .56
+        curtain(b, y0, m - .035, z0, z1, x)
+        curtain(b, m + .03, y1, z0, z1, x - .03)
+        roombox(b, y0 - .1, y1 + .1, z0 - .1, z1 + .1, 1.6)
+    elif k == 1:                                           # one side pushed back over a lit room
+        curtain(b, y0, y0 + w * .62, z0, z1, x)
+        curtain(b, y1 - w * .12, y1, z0, z1, x)
+        roombox(b, y0 - .15, y1 + .15, .2, 2.6)
+        lived_in(b, y0 + w * .55, y1, z0, z1, f"cloth{seed}")
+    elif k == 2:                                           # shoji
+        b.quad((x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1), "TK_Curtain")
+        n, m = max(4, int(w / .2)), max(3, int((z1 - z0) / .3))
+        for i in range(n + 1):
+            y, t = y0 + w * i / n, .02 if i in (0, n // 2, n) else .006
+            b.box((x + .004, y - t, z0), (x + .02, y + t, z1), "TK_WoodLight", 0)
+        for j in range(m + 1):
+            z = z0 + (z1 - z0) * j / m
+            b.box((x + .004, y0, z - .006), (x + .02, y1, z + .006), "TK_WoodLight", 0)
+        roombox(b, y0, y1, z0, z1, .3, "TK_Curtain")
+    else:                                                  # roller blind with the room showing below it
+        z = z0 + (z1 - z0) * .38
+        b.quad((x, y0 + .02, z), (x, y1 - .02, z), (x, y1 - .02, z1), (x, y0 + .02, z1), "TK_Curtain")
+        b.box((x - .012, y0 + .02, z - .025), (x + .012, y1 - .02, z), "TK_Alu", 0)
+        b.tube([(x + .01, y1 - .1, z), (x + .01, y1 - .1, z - .16)], .004, "TK_White", 5)
+        roombox(b, y0 - .15, y1 + .15, .2, 2.6)
+        lived_in(b, y0, y1, z0, z1, f"cloth{seed}")
+
+
+def m_window(kind, w=BW, v=0):
     b = B()
     y0, y1, z0, z1 = {"ribbon": (.06, w - .06, .78, 2.3), "tall": (.3, w - .3, .35, 2.45),
                       "small": (.55, 1.15, 1.2, 2.0), "pipes": (.6, 1.0, 1.7, 2.0)}.get(kind, (.22, w - .22, .82, 2.12))
@@ -67,22 +99,36 @@ def m_window(kind, w=BW):
     sliding(b, y0, y1, z0, z1, panes=3 if kind == "ribbon" else 2, frame="TK_AluDark" if kind == "tall" else "TK_Alu")
     b.box((-.03, y0 - .04, z0 - .05), (.05, y1 + .04, z0 - .005), "TK_Alu")  # drip sill
     if kind == "curtain":
-        curtain(b, y0, y1, z0, z1)
-        roombox(b, y0, y1, z0, z1, .3, "TK_Curtain")
+        cloth(b, y0, y1, z0, z1, seed=v)
     elif kind == "half":
-        curtain(b, y0, y0 + (y1 - y0) * .42, z0, z1)
+        c = (.42, .3, .55, .2)[v]
+        curtain(b, y0, y0 + (y1 - y0) * c, z0, z1)
         roombox(b, y0 - .15, y1 + .15, .2, 2.6)
-        lived_in(b, y0 + (y1 - y0) * .42, y1, z0, z1, kind)
+        lived_in(b, y0 + (y1 - y0) * c, y1, z0, z1, f"{kind}{v}")
     elif kind == "ribbon":
-        for i in range(9):  # part-lowered venetian blind
+        q = random.Random(70 + v)
+        for i in range((9, 3, 22, 14)[v]):  # part-lowered venetian blind
             b.box((-.235, y0, z1 - .06 - i * .055), (-.215, y1, z1 - .045 - i * .055), "TK_White", 0)
         roombox(b, .14, w - .02, .1, 2.75, 4.)
-        b.box((-1.9, .5, 2.68), (-1.5, w - .5, 2.72), "TK_Room", 0)
-        b.box((-2.2, .2, .75), (-1.3, w - .4, .79), "TK_Inner", 0)
-        b.box((-1.8, .5, .8), (-1.76, 1.05, 1.15), "TK_Black", .003)
+        for x in (-1.0, -2.3, -3.5):                         # ceiling fittings in rows, desks with screens, chairs, cabinets, a column
+            b.box((x - .15, .5, 2.68), (x + .15, w - .5, 2.72), "TK_OfficeLamp", 0)
+        for x in (-1.3, -2.7):
+            y = q.uniform(.15, .5)
+            b.box((x - .35, y, .72), (x + .35, y + 1.2, .75), "TK_WoodLight" if v % 2 else "TK_Inner", 0)
+            for i in range(2):
+                yy = y + .15 + i * .55
+                b.box((x - .02, yy, .82), (x + .02, yy + .42, 1.12), "TK_Black", .003)
+                b.box((x + .021, yy + .02, .85), (x + .022, yy + .4, 1.1), "TK_Screen", 0)
+                b.box((x - .62, yy + .05, .45), (x - .56, yy + .42, 1.0), "TK_Cloth", .02)
+        for i in range(4):
+            y = .2 + i * .42
+            b.box((-3.95, y, .1), (-3.6, y + .4, q.uniform(1.0, 1.9)), q.choice(("TK_Beige", "TK_InnerWhite", "TK_Galv")), .004)
+        if v == 3:
+            b.box((-1.9, .3, .1), (-1.6, .6, 2.75), "TK_InnerWhite", .01)
+        poster(b, .9, 1.2, .5, f"p{v * 2}", -3.94)
     else:
         roombox(b, .14, w - .02, .1, 2.6)
-        lived_in(b, y0, y1, z0, z1, kind)
+        lived_in(b, y0, y1, z0, z1, f"{kind}{v}" if v else kind)
     if kind == "grille":
         for i in range(11):
             y = y0 + (y1 - y0) * i / 10
@@ -133,16 +179,16 @@ def m_blank(w=BW):
     return b
 
 
-def m_balcony(kind, w=BW):
+def m_balcony(kind, w=BW, v=0):
     b = B()
     wall_hole(b, w, FH, .15, w - .3, .12, 2.12)
     sliding(b, .15, w - .3, .12, 2.12, mid=1.05 if kind == "bars" else None)
     if kind == "panel":
-        curtain(b, .15, w - .3, .12, 2.12)
-        roombox(b, .15, w - .3, .12, 2.12, .3, "TK_Curtain")
+        cloth(b, .15, w - .3, .12, 2.12, seed=v)
     else:
-        curtain(b, .15, .75, .12, 2.12)
+        curtain(b, .15, (.75, .45, 1.1, .6)[v], .12, 2.12)
         roombox(b, .14, w - .02, .1, 2.6)
+        lived_in(b, (.75, .45, 1.1, .6)[v], w - .3, .12, 2.12, f"bal{kind}{v}")
     b.box((0, 0, -.14), (1.05, w, .02), "TK_Concrete", .008)
     b.box((1.0, 0, -.2), (1.08, w, -.1), "TK_Concrete", .008)
     if kind == "panel":
@@ -161,6 +207,20 @@ def m_balcony(kind, w=BW):
         for z in (.06, 1.12):
             b.box((.97, 0, z - .022), (1.03, w, z + .022), "TK_AluDark", .006)
     b.tube([(.55, 0, 2.2), (.55, w, 2.2)], .016, "TK_Alu", 8, False)  # laundry pole
+    q = random.Random(kind + str(v))                       # what stands and hangs on a balcony all winter
+    y = .2
+    while y < w - .4 and v:
+        t = q.random()
+        if t < .3:                                          # washing left out under the slab above
+            b.grid(5, 4, lambda a, c: (.55 + .015 * math.sin(a * 9 + c * 4), y + .38 * a, 2.18 - .62 * c), q.choice(("TK_ClothLight", "TK_Cloth", "TK_White")))
+        elif t < .55:
+            b.box((.5, y, .02), (.9, y + .34, q.uniform(.3, .75)), q.choice(("TK_Beige", "TK_White", "TK_WoodLight")), .01)
+        elif t < .75:
+            b.lathe([(.09, .02), (.13, .26), (.12, .27), (0, .25)], "TK_Brick2", (.8, y + .15, 0), 12)
+            for j in range(11):
+                a, h = .571 * j, q.uniform(.25, .6)
+                b.tube([(.8, y + .15, .25), (.8 + .13 * math.cos(a), y + .15 + .13 * math.sin(a), .25 + h)], [.005, .02], "TK_Leaf", 5)
+        y += q.uniform(.4, .6)
     b.tube([(.08, w - .1, -.14), (.08, w - .1, FH - .14)], .038, "TK_Beige", 10, False)
     return b
 
@@ -348,11 +408,7 @@ def shop(kind, w, h, seed, sign, D=4.5):
         for i in range(2):
             poster(b, w * .4 + i * 1.7, .62, .3, rp(), -.08)
     elif kind == "shutter":
-        b.box((-.1, .12, 0), (-.07, w - .12, head + .12), "TK_Shutter", 0)
-        b.box((-.08, .12, 0), (-.03, w - .12, .07), "TK_Galv", .005)
-        b.box((-.15, .1, head - .1), (.14, w - .1, head + .2), "TK_Galv", .02)
-        for i in range(3):
-            poster(b, .5 + i * .42, 1.25 + rnd.uniform(-.1, .1), .45, rp(), -.066)
+        shutter(b, w, head, seed, sign, rp)
     elif kind == "lobby":  # stair entrance to the tenants above
         b.box((-.2, w * .5, 0), (-.02, w - .1, head + .15), "TK_W_mosaic", .006)
         for i in range(12):
@@ -382,6 +438,67 @@ def shop(kind, w, h, seed, sign, D=4.5):
         fascia(b, w, z0, min(h - .04, z0 + .8), sign, lit=lit)
     b.tube([(.05, w - .06, 0), (.05, w - .06, h)], .045, "TK_Beige", 10, False)
     return b
+
+
+def shutter(b, w, head, seed, sign, rp):
+    """A shop closed for the night: ribbed curtain in guide rails, sometimes stopped short over a lit floor, painted name, lock,
+    notices, a wall lamp and whatever stays outside."""
+    q = random.Random(seed * 31 + 5)
+    kind = seed % 3
+    gap = (0., .42, 0.)[kind]
+    n = int((w - .24) / 1.35) or 1
+    bays = [(.12 + (w - .24) * i / n, .12 + (w - .24) * (i + 1) / n) for i in range(n)]
+    for i, (a, c) in enumerate(bays):
+        g = gap if i == 0 else 0.
+        m = int((head + .12 - g) / .075)
+        for k in range(m):                                  # interlocking slats: a rounded rib each
+            z = g + .06 + k * .075
+            b.add([(x, y, z + dz) for y in (a + .03, c - .03) for x, dz in ((-.085, 0.), (-.066, .02), (-.064, .05), (-.085, .073))],
+                  [(0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3)], "TK_Shutter")
+        b.box((-.10, a + .03, g), (-.045, c - .03, g + .065), "TK_Galv", .006)
+        b.box((-.045, (a + c) / 2 - .06, g + .015), (-.02, (a + c) / 2 + .06, g + .045), "TK_Stainless", .004)
+        for y in (a, c):
+            b.box((-.12, y - .03, 0), (-.03, y + .03, head + .12), "TK_Alu", .004)
+        if g:                                               # someone still cleaning up inside
+            b.box((-2.4, a, -.02), (-.1, c, .03), "TK_Paving2", 0)
+            b.box((-2.4, a, 0), (-2.35, c, 1.), "TK_Inner", 0)
+            b.box((-1.3, a + .2, .9), (-1.2, c - .2, .93), "TK_LampWarm", 0)
+            for y in (a + .3, c - .5):
+                b.tube([(-.9, y, 0), (-.9, y, .8)], .02, "TK_Black", 6)
+    b.box((-.15, .1, head - .1), (.14, w - .1, head + .2), "TK_Galv", .02)
+    if sign:                                                # the shop's own graphic, faded on the slats
+        R = rects()[sign]; sw = min(w * .55, 2.4); sh = sw / R[4]
+        b.quad((-.058, w / 2 - sw / 2, 1.5), (-.058, w / 2 + sw / 2, 1.5), (-.058, w / 2 + sw / 2, 1.5 + sh), (-.058, w / 2 - sw / 2, 1.5 + sh), "TK_Print", R)
+    for i in range(q.randint(2, 4)):
+        poster(b, q.uniform(.3, w - .7), q.uniform(1.0, 1.5), q.uniform(.21, .42), rp(), -.05)
+    b.box((.0, w - .34, 1.2), (.09, w - .12, 1.55), "TK_Beige", .01)
+    b.tube([(.03, w - .23, 1.55), (.03, w - .23, head + .5)], .012, "TK_Galv", 6)
+    y = w * q.uniform(.2, .4)                              # bulkhead lamp over the shutter
+    b.tube([(.05, y, head + .42), (.26, y, head + .46), (.30, y, head + .40)], .012, "TK_Black", 6)
+    b.lathe([(.02, head + .40), (.11, head + .34), (.115, head + .32), (.03, head + .37)], "TK_AluDark", (.30, y, 0), 16)
+    b.lathe([(0, head + .30), (.04, head + .32), (.03, head + .36)], "TK_OfficeLamp", (.30, y, 0), 10)
+    y = .3
+    while y < w - .8:                                      # crates, drums, a planter, folded signs
+        t = q.random()
+        if t < .3:
+            for k in range(q.randint(1, 4)):
+                z, c = k * .31, q.choice(("TK_RedPaint", "TK_Orange", "TK_TrainStripe"))
+                b.box((.06, y, z), (.42, y + .5, z + .30), c, .012)
+                for h in (.08, .17):
+                    b.box((.421, y + .05, z + h), (.425, y + .45, z + h + .05), "TK_Black", 0)
+            y += .6
+        elif t < .45:
+            b.lathe([(.17, 0), (.2, .5), (.21, .52), (.19, .55), (.05, .6), (0, .6)], q.choice(("TK_Leaf", "TK_Beige", "TK_Galv")), (.3, y + .22, 0), 18)
+            y += .55
+        elif t < .6:
+            b.box((.08, y, .0), (.34, y + .65, .22), "TK_Brick2", .012)
+            for k in range(22):
+                a, h = q.uniform(0, 6.28), q.uniform(.2, .55)
+                yy = y + .06 + .53 * k / 22
+                b.tube([(.21, yy, .2), (.21 + .13 * math.cos(a), yy + .11 * math.sin(a), .2 + h)], [.004, .016], "TK_Leaf", 5)
+            y += .8
+        else:
+            y += q.uniform(.3, .9)
 
 
 def flowers(b, rnd, w):
@@ -441,10 +558,15 @@ def rooftop(b, rnd, w, d, z):
 MODS = {}
 
 
-def mod(kind):
-    if kind not in MODS:
-        MODS[kind] = (m_balcony(kind[4:]) if kind.startswith("bal_") else m_blank() if kind == "blank" else m_window(kind)).mesh("TK_mod_" + kind)
-    return MODS[kind]
+VARIED = ("curtain", "half", "ribbon", "window", "tall", "grille")
+
+
+def mod(kind, key=""):
+    """Storey module; key (plot, floor, bay) picks one of four furnishings without touching the layout's random stream."""
+    v = random.Random("mod" + key).randrange(4) if key and (kind in VARIED or kind.startswith("bal_")) else 0
+    if (kind, v) not in MODS:
+        MODS[kind, v] = (m_balcony(kind[4:], v=v) if kind.startswith("bal_") else m_blank() if kind == "blank" else m_window(kind, v=v)).mesh(f"TK_mod_{kind}_{v}")
+    return MODS[kind, v]
 
 
 STYLES = {"office": ["ribbon"] * 4 + ["half"], "mansion": ["bal_panel", "bal_bars", "bal_frost"],
@@ -484,7 +606,7 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
             kd = fk if style in ("office", "mansion") else (col_kind[i] if rnd.random() < .7 else rnd.choice(kinds))
             if style == "zakkyo" and i == n - 1 and n > 2:
                 kd = "small"
-            inst(mod(kd), f"TK_w_{name}", coll, P(0, i * BW * sy, gf + f * FH), rot, (1, sy, 1), {0: wall})
+            inst(mod(kd, f"{name}|{f}|{i}"), f"TK_w_{name}", coll, P(0, i * BW * sy, gf + f * FH), rot, (1, sy, 1), {0: wall})
             if detail and rnd.random() < (.5 if style == "mansion" else .3):
                 bal = kd.startswith("bal_")
                 q = P(.38 if bal else .24, (i + .72) * BW * sy, gf + f * FH + (.03 if bal else .1))
@@ -541,7 +663,7 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
             for i in range(nb):
                 kd = col[i] if rnd.random() < .85 else "small"
                 x = -.2 - i * BW * sb if s else -.2 - (i + 1) * BW * sb
-                inst(mod(kd), f"TK_fw_{name}", coll, P(x, w if s else 0, gf + f * FH), r2, (1, sb, 1), {0: flank})
+                inst(mod(kd, f"{name}|{s}|{f}|{i}"), f"TK_fw_{name}", coll, P(x, w if s else 0, gf + f * FH), r2, (1, sb, 1), {0: flank})
                 if detail and kd in ("half", "curtain", "window") and rnd.random() < (.8 if cr else .5):
                     q = P(x + (-1.45 if s else 1.45) * sb, w + .24 if s else -.24, gf + f * FH + .1)
                     place("exterior_aircon_unit", coll, q, r2 + math.pi / 2, pick=[rnd.randrange(2)])

@@ -1,6 +1,6 @@
 # Terrain and water API v2 (owner w24)
 Signatures below are frozen; additions only. Checks, costs and known limits are in "Status" at the end.
-Files: `terrain.py` (Terrain), `terrain_core.py`, `terrain_forms.py` (macro fields), `terrain_mesh.py` (grid, rock, cover), `terrain_mat.py`, `terrain_scans.py`, `water.py`.
+Files: `terrain.py` (Terrain), `terrain_core.py`, `terrain_forms.py` (macro fields), `terrain_mesh.py` (grid, rock, cover), `terrain_mat.py`, `terrain_far.py` (middle and far mountains), `terrain_scans.py`, `water.py`.
 First use on a machine: `python3 World/terrain_fetch_assets.py` (11 CC0 Poly Haven scans to `cache/terrain`, provenance in `terrain_sources.json`). Scanned rocks need `cache/polyhaven` (`Tools/fetch_polyhaven.py`).
 Metres, Z up, sea level z=0 unless you pass another level. All generators are deterministic by `seed`, numpy only, and importable without Blender; only `build*`, `to_object` and `*_mat` need bpy.
 
@@ -111,7 +111,16 @@ Every surface has `.build(collection, name, t=0.0) -> Object` and `.update(obj, 
 - `loop` must equal the clip length or divide it.
 
 Materials: `T.material(style, step=None)` and `W.material(kind, tint=None)`. Colours per style are linear albedos in `terrain_mat.LOOK`.
-Aerial haze is not included: the scene must add it, or distant land looks too close.
+Aerial haze is not included: see section 5.
+
+## 5. Middle and far mountains (`terrain_far.py`)
+**Used by default.** `build(..., far=)` and `far_ring(...)` erode the far Field again (rock fall to a general wall slope, side valleys, talus fans, ribs and couloirs, beds, joints), lay snow, plants and scree by slope, hollow, wind and height, and store the result as maps of about 6 m plus a mesh that is fine only where the car can see it. A `Terrain` without a lap whose field is at least 5 km wide can get the same (opt in: `land.far_detail = True` before the first query; off by default so that accepted scenes keep their look) from 300 m (full at 800 m) off the road; `height`, `ground`, `place` and `scatter` follow it. A region name or dict instead of True selects another look.
+- `far_ring(..., region=None, texels=4096, eyes=None, sea="auto")`. `region`: `alpine norway granite iceland limestone desert`, or a dict of changes to `alpine` (keys in `terrain_far._R`). Default by style; `lava` uses `iceland`. `eyes`: extra viewpoints at frame 0, needed for cameras far from the road or high above it. `sea`: water level, `None` = dry land; "auto" = 0 for coastal styles whose field goes below -15 m.
+- `terrain_far.build(collection, name, field, style, region=, snow=, sea=, eyes=[[x, y, z]], floor=)` one standing object without a road or lap, for example peaks above a cloud sea (`floor` = height below which nothing is built). `snow` = dict(depth, line, band, a = wind in radians) or None.
+- **Give it the big shape only.** Ridges, horns and noise under about 300 m added in a scene fight the erosion; `STYLES` overrides (`fac`, `soft`, `gully`) no longer reach the ring. `LOOK` colours still do.
+- **Snow:** `add_snow(depth, line, band, wind_deg)` steers it; depth 0.2 leaves walls bare, 1.0 plasters them.
+- **Haze, once only:** scenes with `sky_blender.apply_haze` need nothing else; ring material names start with `P992_Terrain_`. Without it call `terrain_far.add_haze([ob.data.materials[0]], visibility, color, strength)` after the sky; it hands over to the sky's own haze when there is one and never applies twice.
+- **Cache:** `$P992_TERRAIN_CACHE`, else `cache/terrain_far`; the key covers the field, options and the baking code. The maps are image files that the render reads: keep the folder until the render is done. Bake threads: `P992_TERRAIN_THREADS` (default up to 4).
 
 ## Status
 Measured 2026-12-24 with 1 thread on the shared 4-core machine, whole scene including road, cover and scans.
@@ -122,4 +131,6 @@ Measured 2026-12-24 with 1 thread on the shared 4-core machine, whole scene incl
 - **Not rendered:** river, waterfall, lake, cliff, basalt_columns, floating_rock, snow_field, hills, plain, beach and cliff coasts, tunnels, bridges, ploughed snow banks. Moving water has not been watched as a clip.
 - Known faults: tall cuts right beside the road still look like vertical folds; far slopes are bare until trees are planted; large lava boulders are too rounded.
 
-**Bridges** lower the land only near the deck (full within `10 + bridge_drop` m of the edge, none beyond `36 + 1.5 * bridge_drop` m). **far_ring** averages relief over each cell (32, 64, 128 m by distance), so no style override is needed.
+**Far mountains, measured 2026-12-25** (previews at 800-1200 px, 24-32 samples): a bake takes 57-105 s on the shared 4-core machine, over the 30 s goal, then loads from the cache in about 1 s; Iceland's ring adds 356 MB to a render's peak. The bake itself peaks at 2.0-2.4 GB in the process that runs it. The Alps skin was built at draft quality only. Not done: a moving clip (shimmer), a render inside any finished location scene, `granite`, `terrain_far.build`. Known faults: snow patches on steep Alpine walls are small and evenly spread; desert and Iceland keep a few needle summits; summits come out lower than the field given.
+
+**Bridges** lower the land only near the deck (full within `10 + bridge_drop` m of the edge, none beyond `36 + 1.5 * bridge_drop` m).

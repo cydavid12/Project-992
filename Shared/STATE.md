@@ -279,3 +279,44 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Haze light-tree fault independently confirmed by Dubai, Miami and chasecar; Dubai draft frame 6.82 to 3.17 GB and 52 to 11 s at 1 sample.
 - 23:50 UTC (clock corrected: earlier "00:00" entry was 23:44): loc/swiss-alps second pass merged and ACCEPTED as the first location at release look. Hero frame 713 s / 5.74 GB on 4 cores at 1280x832 (1187 s / 7.28 GB before the haze fix; pass 1 667 s / 6.33 GB). Third pass later: exhaust tips buried in snow (brief: none on hot exhausts), wingsuit not visible, snowbank slide not built, far snow slightly soft, arrival join 2.0%.
 - 23:58 UTC: loc/new-york first version merged (4.7-5.0 GB, hero 349 s at 1280x832, joins to neighbours not yet shared). Second pass on loc/new-york2 (only session there). Shared fault: Effects/wet_road 'paint_line' tag turns lane paint into a mirror. Full render self-test: 21/21 pass.
+
+## 2026-12-25 00:15 UTC
+- loc/norway2 merged and ACCEPTED (hero 401 s, 4.61 GB; seam 0.54/255): village on stilts, harbour reflections and granite mouth excellent. Third pass later: aurora has hard vertical edges, orange specks under the car near the exhaust, orcas barely visible, distant mouth pops at departure frame 0.
+- Local worker on the second round of shared faults (tunnel lamps per lap, outside light table, CarWeather crust, wet_road paint_line, coat patches, crumple, aurora edges, cedar needles).
+- 00:25 UTC: loc/tokyo merged (all three clips, joins 0.05/255, 5.84 GB, hero 442 s). 8 of 10 places can be rendered. Next pass on loc/tokyo2 (stores, screens, events).
+- 00:30 UTC: lib/ambient merged (39 effects, shared camera look). Zero-length bars in World/buildings_mesh.py fixed. TO DO in the pipeline: call camera_look.grain(picture, f) after interpolation and before encoding (then re-check bitrate). About a third of the effects were never viewed properly (AMBIENT_API.md).
+- 00:35 UTC: loc/amalfi first version merged (4.06 GB, seam 0.13%); 9 of 10 places can be rendered; second pass on loc/amalfi2. World/vegetation_setup.sh rewrites World/vegetation_sources.json (308 lines): make it stable.
+- 00:40 UTC: lib/heroes2 merged and viewed: acrobat, hologram fish, colossus, dragon and stone giant convincing at their distances. Weak: cape partner from behind, glider edge-on, falcon dark. Never seen moving or in the real New York and Tokyo scenes.
+- 00:50 UTC: far mountains (World/terrain_far.py) in: clear gain for Norway and Iceland ranges; Alps version too busy (small even snow patches), so far_detail is OFF by default and the accepted Alps look is unchanged. Never rendered in a full scene; shimmer untested.
+
+## 2026-12-25 00:45 UTC: ALL TEN PLACES HAVE A FIRST VERSION ON MAIN (prepare_scenes: 10 of 10 can be rendered)
+- Accepted second passes: swiss-alps, norway. Second or next passes running: iceland2, dubai2, miami2, elysium2, new-york2, tokyo2, amalfi2, nocturne2. Nocturne: about 30 min per frame (too slow), up to 6.45 GB, seam 3.5/255 at 16 samples unexplained, soft textures.
+- Other work running: lib/chasecar, lib/speed, local shared faults round 2. Waiting for the user: lib/craft.
+
+## 2026-12-25 00:48 UTC: THE USER SAYS THE PICTURES ARE NOT PHOTOREALISTIC. CORRECT. THE BAR IS RAISED.
+- The coordinator's earlier approvals (swiss-alps, norway "accepted") are WITHDRAWN as photoreal; they stand only as working versions.
+- Common giveaways found at full size: rear tyres invisible (car floats), detached-looking black side panels, flat plastic paint in daylight, no shut lines, flat dark diffuser, road a featureless grey sheet, denoiser smear, everything too clean and even.
+- Running: local "Porsche real in chase view" (Vehicle/), local "road surfaces" (World/road*), cloud lib/photolook (reference comparison, camera look, blind test tool, Shared/PHOTOREAL.md).
+- New acceptance: blind sheet of real photographs and our crops at equal size. A place passes only if its near ground, car, mid distance and sky each survive that; the coordinator states the giveaways that remain, never just "looks good".
+- All extras (new events, features) rank below this.
+- 00:50 UTC, user: "you're not done until they look like real life, so lock in". This is the definition of done for all ten places. Events and extras are on hold in every location session.
+
+## 2026-12-25 00:55 UTC: PICTURE REVIEW
+- Required: pictures look like real life. Best so far: Miami and Dubai. New York: the street is invented, not a real location. Nocturne: weak. Amalfi: middling.
+- Real places are rebuilt as the ACTUAL places from open data. New York: Seventh Avenue into Times Square on loc/new-york3 (loc/new-york2 told to hand over and stop). lib/realplaces prepares terrain, buildings and roads for Amalfi, Tokyo, Dubai, Miami, Norway, Iceland, Alps, plus Shared/REAL_PLACES.md. Licences allowed for geodata: public domain, CC0, CC BY, government open, ODbL, with credit; raw data never committed.
+- The coordinator's own ranking was wrong (New York and Nocturne high, Miami low).
+- loc/elysium2 merged as a working version: cloud sea and masses better; giveaways: plain grey road, clean guard wall, carpet-like verge, model-like cedars, floating car, clay-like far mountain; 6.4-6.8 GB.
+
+## 2026-12-25 01:00 UTC DECISION: LONG REAL ROUTES IN CHAPTERS (replaces "one 60 s loop per place")
+- Each place becomes a long, real, continuous drive through its best parts, in chapters of 1 to 5 minutes; New York about an hour through Manhattan: Times Square, Brooklyn Bridge, West Side Highway, SoHo and more. Build all chapters data-driven, finish them one by one to the real-life standard, film by priority; the wallpaper grows as chapters are filmed.
+- Cost to state plainly: one hour is about 54,000 rendered frames (every second frame at 30 fps); the time per frame on the Mac is unknown.
+- Dubai and Miami keep their light and texture (liked) but get real routes and more finish.
+- Local worker: chapters in core, app, Motion and render tool.
+- 01:05 UTC: loc/elysium2 d16887a merged: far cloud no longer reads as snow peaks. Session stopped at its budget. Next Elysium pass (after car, road and look land): left rail and rock slope plain and soft, vines like scribbles, sunlit cloud near white, far peaks against terrain_far.build.
+
+## 2026-12-25 01:10 UTC
+- Target machine: Apple M5 Pro (screen size not stated: likely a 14 or 16 inch MacBook Pro, 3024x1964 or 3456x2234; the pipeline reads it at setup). Memory not stated.
+- Instruction: NO filming and no trial runs on the Mac yet. Finish the full build, then report. Do not ask for a Mac trial again before the build is handed over.
+- Interpretation: keep working through all packages; message the user for the finished build, for real decisions, or for a picture that is worth judging, not for every hand-back.
+- 01:15 UTC, lib/speed interim: half-size plus upscaling ruled out (soft); temporal steadying of few-sample frames works for day scenes; night and wet scenes need more samples (16 to 24 being tested). Full-size peak about 9.2-9.5 GB. An M5 Pro should have 24 GB or more (to be confirmed at setup), so up to about 12 GB peak at native size is acceptable: never trade visible quality for memory below that.
+- 01:20 UTC: shared faults round 2 merged; Norway's own lamp repeat removed (not re-rendered). Partly open: distant mouth pop, open coats, aurora fold edges; Norway uses its own aurora (night.py). DECISION PENDING with the user: all 3D as now, bought professional models, or real driving footage with the 3D car for the cities. Continue with all 3D until answered; buy nothing.

@@ -8,13 +8,15 @@ import road, tunnel_build                      # World/ on sys.path
 surf = road.Surface(road.load_segment("route.json", "nor-c2-bore"))      # has a link_out or link_in tunnel (ROAD_API.md)
 objs = tunnel_build.build_link(surf, origin=(0, 0, 0), collection=None,  # replaces build_road for this segment
                                continuation=True,                        # what is visible past the join
-                               next_surf=None, outside=None, light_scale=1.0)   # other keywords go to build_road
+                               next_surf=None, outside=None, light_scale=1.0, match=None)   # other keywords go to build_road
 ```
 `build_link` sets `style: "themed"` on the segment's tunnels, builds road and tunnel, adds area lights and turning fans, gives road faces inside the bore a light material, and returns `{name: object}`.
 **Use it for all ten places or none:** the dark section of a themed half does not match an unthemed one.
 
 * `next_surf`: the neighbour's own link segment as a `Surface`, for exact widths past the join. Default: a plain straight stand-in with the neighbour's theme.
-* `outside`: `((r, g, b), radiance)` of the daylight at the far mouth in a departure clip. **Match it to the next place's arrival clip.** Defaults: `tunnel_build.OUTSIDE`.
+* `outside`: `((r, g, b), radiance)` of the daylight at the far mouth in a departure clip. **Match it to the next place's arrival clip.** Defaults: `tunnel_build.OUTSIDE`, by the light each place is filmed in (night: tokyo, nocturne, norway, new-york; dawn: iceland; golden: dubai; day: the rest).
+* **Loops:** lamps and fans are made for every lap that `s_range` covers. Do not copy them yourself: they would shine twice.
+* `match=loop_surf` (or `(loop_surf, tunnel_id)`): for a link that shares its mouth with the loop's own `internal` tunnel. Lamps, rock, joints and fittings of the outer zone then stand where the loop's do, and the overhead sign is left out (`tunnel_theme.twin(..., sign=True)` keeps it). In a departure also call `tunnel_build.reveal(surf, objs, x)` per frame, x easing 0 to 1 over the first 2-4 s: at 0 the next place's lamps have this place's colour and the far glow is out. The link still runs straight where the loop bends, so the deepest part keeps a small difference.
 * `light_scale`: all lamps. Lamps were set for AgX, exposure 0.3; use the location's exposure curve on top.
 * `from`/`to` on the tunnel override the neighbours. Fields `wall`, `crown`, `power`, `portal` still work.
 * `role: "internal"` with `style: "themed"` gives the whole bore the place's own lining. In a loop keep it clear of the lap seam: baked textures repeat every 10 m and 40 m, not per lap.

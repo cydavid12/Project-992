@@ -1,4 +1,4 @@
-"""creatures_fx: animals and their water/air effects. seabird_flock, pigeon_flock, falcon, bats, two_whales, dolphins, orca_pod.
+"""creatures_fx: animals and their water/air effects. seabird_flock, pigeon_flock, bats, two_whales, dolphins, orca_pod.
 Real species shapes, no characters. Water events need an opaque scene water surface at local z=0."""
 import math
 import numpy as np
@@ -8,7 +8,6 @@ from heroes_core import *  # noqa
 KIND = dict(
     gull=dict(span=1.36, blen=.56, chord=.18, r=.07, p=2.0, wrist=.45, tail=.16, tw=.11, body=(.82, .82, .8), wing=(.42, .44, .47), tip=(.03, .03, .03), flap=3.1, amp=.75),
     pigeon=dict(span=.68, blen=.33, chord=.14, r=.055, p=3.0, wrist=.4, tail=.11, tw=.09, body=(.07, .08, .09), wing=(.11, .12, .14), tip=(.03, .03, .035), flap=7.5, amp=1.0),
-    falcon=dict(span=1.05, blen=.44, chord=.17, r=.06, p=1.5, wrist=.42, tail=.17, tw=.08, body=(.42, .38, .32), wing=(.1, .11, .13), tip=(.04, .04, .05), flap=4.6, amp=.8),
     bat=dict(span=.36, blen=.1, chord=.11, r=.022, p=5.0, wrist=.5, tail=.03, tw=.05, body=(.03, .025, .02), wing=(.035, .028, .024), tip=(.03, .025, .02), flap=10.0, amp=1.0),
 )
 
@@ -128,20 +127,6 @@ def plan_pigeons(seed=1, fps=30, n=30, radius=24.0, height=11.0, duration=12.0):
     return p
 
 
-def plan_falcon(seed=1, fps=30, length=150.0, duration=6.5, drop=24.0):
-    """Origin: lowest point of the stoop. Cruises in high along +Y, folds, stoops through the origin and pulls up."""
-    t = np.arange(0, duration + 1e-6, 1.0 / fps)
-    s = t / duration
-    u = s + .07 * np.sin(2 * np.pi * (s - .15))                     # faster through the stoop
-    z = drop * (1 - sstep(s, .18, .52)) ** 1.3 + 11 * sstep(s, .55, 1.0) + .3 * noise(t, seed, .4)
-    c = np.stack([3 * np.sin(2.4 * s + h01(seed, 1) * 6), -length / 2 + length * u, z], 1)
-    fold = .95 * bump(s, .16, .27, .47, .6)
-    p = plan_flock(seed, fps, "falcon", 1, c, np.zeros(3), np.array([.25, .3, .2]), .3, .22, t, fold=fold)
-    p["radius"] = 1.2
-    p["cues"] = [dict(t=float(duration * .5), id="stoop_bottom", pos=(0, 0, 0))]
-    return p
-
-
 def plan_bats(seed=1, fps=30, n=90, length=110.0, speed=9.5, stream=55.0):
     """Origin: centre of the path; a winding stream of bats flows along +Y. Ends must be in darkness or off frame."""
     dur = float(np.clip((length + stream) / speed, 5, 20))
@@ -166,8 +151,6 @@ register("seabird_flock", plan_seabirds, build_flock, doc="14 gulls crossing alo
          test=dict(pos=(0, 110, 16), heading=math.radians(80), backdrop="sea", sun=(28, 200), crop=(620, 330), n=4))
 register("pigeon_flock", plan_pigeons, build_flock, doc="30 pigeons burst from a roof, wheel once and return",
          test=dict(pos=(-12, 75, 26), heading=math.radians(170), backdrop="ledge", sun=(35, 150), crop=(620, 400), times=(.5, 1.6, 4.0, 7.0, 10.5)))
-register("falcon", plan_falcon, build_flock, doc="one falcon: cruise, stoop through the origin, pull up",
-         test=dict(pos=(0, 55, 12), heading=math.radians(75), backdrop="sky", sun=(35, 160), crop=(300, 260), n=6))
 register("bats", plan_bats, build_flock, doc="stream of 90 bats winding along +Y (dusk; put them across the moon)",
          test=dict(pos=(0, 190, 62), heading=math.radians(85), backdrop="sky", sun=(-3, 250), ev=1.5, crop=(620, 360), n=3, moon=(20, 900, 300, 26), moon_e=6))
 

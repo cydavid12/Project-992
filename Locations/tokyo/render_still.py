@@ -104,7 +104,6 @@ def assemble(a, size):
             k.interpolation = "LINEAR"
     sc.frame_set(frame)
     props.animate(a.time)
-    props.soften(a.time, frame)
     sc.frame_set(frame)
     from bpy_extras.object_utils import world_to_camera_view as w2c
     for n in props.ACTORS:
