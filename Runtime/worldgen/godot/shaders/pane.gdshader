@@ -26,6 +26,6 @@ void fragment() {
 	vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = 0.03 + 0.05 * p992_wetness;
-	SPECULAR = (tower ? 1.0 : 0.62) * mirror(reflect(v, n), w);
+	SPECULAR = (tower ? 1.0 : 0.62) * mirror_near(mirror(reflect(v, n), w), length(VERTEX));
 	METALLIC = tower ? 0.25 : 0.0;
 }

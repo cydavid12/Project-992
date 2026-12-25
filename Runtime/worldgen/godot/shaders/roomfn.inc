@@ -92,3 +92,5 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, 
 }
 // How much sky a pane can mirror: a low ray meets the houses opposite instead
 float mirror(vec3 r, vec3 wp) { float n = texture(noise_t, vec2(atan(r.x, r.z) * 1.3, 0.3) + floor(wp.xz / 40.0) * 0.13).r; return mix(0.22, 1.0, smoothstep(0.10 + 0.35 * n, 0.22 + 0.45 * n, r.y)); }
+// The engine's reflection of a pane: near the car the street probes hold the houses opposite themselves, darkening it again would leave flat glass; farther off there is only the sky.
+float mirror_near(float guess, float dist) { return mix(max(guess, 0.8), guess, smoothstep(35.0, 80.0, dist)); }

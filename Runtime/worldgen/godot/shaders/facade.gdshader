@@ -110,7 +110,7 @@ void fragment() {
 	EMISSION = glow * m * (1.0 - occ) * (shop ? 110.0 : room_nits) * mix(0.05, 1.0, evening);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.05, glass);
-	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);
+	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * mirror_near(sky, length(VERTEX)), glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;
 	vec3 view_hole = normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz);
 	if (m < 0.99) {
