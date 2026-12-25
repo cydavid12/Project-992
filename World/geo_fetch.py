@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 
@@ -23,6 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CACHE = os.environ.get("P992_GEO", os.path.join(ROOT, "cache", "geo"))
 DL = os.path.join(CACHE, "_dl")
+os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
+os.environ.setdefault("GDAL_HTTP_MAX_RETRY", "4")
+os.environ.setdefault("CPL_VSIL_CURL_NON_CACHED", "/vsicurl/https://ftp.lmi.is")
 SRC = json.load(open(os.path.join(HERE, "geo_sources.json")))
 UA = {"User-Agent": "geo-fetch/1.0"}
 
@@ -117,7 +121,7 @@ class Frame:
     def __init__(self, lat, lon):
         from pyproj import CRS, Transformer
         self.lat, self.lon = lat, lon
-        self.crs = CRS.from_proj4(f"+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m")
+        self.crs = CRS.from_proj4(f"+proj=tmerc +lat_0={lat} +lon_0={lon} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m")
         self.T = Transformer
         self._f = Transformer.from_crs(4326, self.crs, always_xy=True)
         self._i = Transformer.from_crs(self.crs, 4326, always_xy=True)
@@ -141,14 +145,22 @@ class Frame:
 def grid(frame, paths, box, step, nodata_to=np.nan, clamp_nodata=(-1000, 9000), order=1):
     """Resample raster files (first valid wins) to a local grid {x0, y0, step, z[row = y, col = x]}."""
     import rasterio
-    from rasterio.windows import from_bounds
+    from rasterio.windows import Window, from_bounds
     from scipy.ndimage import map_coordinates
     x0, y0, x1, y1 = box
     nx, ny = int(round((x1 - x0) / step)) + 1, int(round((y1 - y0) / step)) + 1
     X, Y = np.meshgrid(x0 + step * np.arange(nx), y0 + step * np.arange(ny))
     out = np.full(X.shape, np.nan)
     for p in paths:
-        with rasterio.open(p) as d:
+        for attempt in range(4):      # remote files sometimes answer the first request badly
+            try:
+                src = rasterio.open(p)
+                break
+            except rasterio.errors.RasterioIOError:
+                if attempt == 3 or not p.startswith("/vsi"):
+                    raise
+                time.sleep(2)
+        with src as d:
             T = frame.T.from_crs(frame.crs, d.crs, always_xy=True)
             U, V = T.transform(X, Y)
             b = d.bounds
@@ -156,7 +168,9 @@ def grid(frame, paths, box, step, nodata_to=np.nan, clamp_nodata=(-1000, 9000), 
             v0, v1 = max(V.min() - 5 * d.res[1], b.bottom), min(V.max() + 5 * d.res[1], b.top)
             if u0 >= u1 or v0 >= v1:
                 continue
-            w = from_bounds(u0, v0, u1, v1, d.transform).round_offsets().round_lengths()
+            w = from_bounds(u0, v0, u1, v1, d.transform)
+            r0, c0 = max(0, math.floor(w.row_off + 1e-6)), max(0, math.floor(w.col_off + 1e-6))
+            w = Window(c0, r0, min(d.width, math.ceil(w.col_off + w.width - 1e-6)) - c0, min(d.height, math.ceil(w.row_off + w.height - 1e-6)) - r0)
             a = d.read(1, window=w).astype(float)
             tr = d.window_transform(w)
             bad = ~np.isfinite(a) | (a < clamp_nodata[0]) | (a > clamp_nodata[1])
@@ -167,7 +181,7 @@ def grid(frame, paths, box, step, nodata_to=np.nan, clamp_nodata=(-1000, 9000), 
             good = np.isfinite(a).astype(float)
             z = map_coordinates(np.nan_to_num(a), [r, c], order=order, cval=0, mode="constant")
             g = map_coordinates(good, [r, c], order=order, cval=0, mode="constant")
-            z = np.where(g > 0.5, z / np.maximum(g, 1e-9), np.nan)
+            z = np.where(g > (0.02 if order == 1 else 0.5), z / np.maximum(g, 1e-9), np.nan)
             out = np.where(np.isfinite(out), out, z)
     if nodata_to is not None:
         out = np.where(np.isfinite(out), out, nodata_to)
@@ -330,7 +344,7 @@ def buildings_overture(frame, box, terrain, floor_h=3.1):
                 z = z[np.isfinite(z)]
                 nm = (r["names"] or {}).get("primary")
                 s = (r["sources"] or [{}])[0]
-                out.append({"id": r["id"], "ref": (s.get("record_id") or "").split("@")[0], "source": s.get("dataset"), "name": nm, "kind": r["class"] or r["subtype"], "rings": rings,
+                out.append({"id": r["id"], "ref": (s.get("record_id") or "").split("@")[0], "source": s.get("dataset"), "name": nm, "kind": r.get("class") or r.get("subtype"), "rings": rings,
                             "ground": [float(z.min()), float(z.max())] if len(z) else [0.0, 0.0], "height": h, "height_from": src, "min_height": r["min_height"],
                             "floors": r["num_floors"], "roof": r["roof_shape"], "facade": r["facade_material"], "colour": r["facade_color"],
                             "part_of": r.get("building_id"), "has_parts": bool(r.get("has_parts"))})

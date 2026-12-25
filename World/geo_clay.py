@@ -86,7 +86,7 @@ def main(slug, s, out, u=None, up=0.0):
     p = geo.Place(slug)
     ground, wall, road, water, car, green, white = (mat(*a) for a in (("ground", (.23, .25, .18)), ("wall", (.62, .55, .47)), ("road", (.13, .13, .14)), ("water", (.05, .17, .24), .35), ("car", (.5, .55, .6), .4), ("green", (.2, .3, .14)), ("white", (.8, .8, .78))))
     half = p.extra.get("half_width", 3.4)
-    near = p.benched(half + 4.5, 12.0)
+    near = p.benched(half + max(4.5, 1.5 * p.terrain[0]["step"]), 12.0)
     if any(k.startswith('tran') for k in p.meshes):
         d, _ = p.distance(np.stack(np.meshgrid(near['x0'] + near['step'] * np.arange(near['z'].shape[1]), near['y0'] + near['step'] * np.arange(near['z'].shape[0])), -1))
         near['z'] = near['z'] - 0.8 * (d < 380)      # the road and pavement models lie on top
@@ -110,7 +110,8 @@ def main(slug, s, out, u=None, up=0.0):
         t = np.array(tessellate_polygon([[Vector((*q, 0)) for q in r]]), int).reshape(-1, 3)
         if len(t):
             mesh("water", np.c_[r, np.full(len(r), z + 0.15)], t, water)
-    prisms(p, [b for b in p.buildings if b.get("rings") and not b.get("mesh") and not b.get("has_parts")], wall, near)
+    seen = lambda b: b["height"] > 90 or p.distance(np.array(b["rings"][0][:1]))[0][0] < 1500
+    prisms(p, [b for b in p.buildings if b.get("rings") and not b.get("mesh") and not b.get("has_parts") and seen(b)], wall, near)
     V, F, n = [], [], 0
     for b in p.buildings:
         if b.get("mesh"):

@@ -29,6 +29,31 @@
    "name": "GSI content terms (compatible with CC BY 4.0)",
    "page": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
    "credit": "Geospatial Information Authority of Japan, elevation tiles DEM5A (processed)"
+  },
+  "copernicus": {
+   "name": "Copernicus DEM GLO-30 licence (free, credit required)",
+   "page": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+   "credit": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+  },
+  "usgs": {
+   "name": "US public domain",
+   "page": "https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map",
+   "credit": "U.S. Geological Survey, 3D Elevation Program"
+  },
+  "kartverket": {
+   "name": "CC BY 4.0",
+   "page": "https://www.kartverket.no/en/api-and-data/terms-of-use",
+   "credit": "©Kartverket"
+  },
+  "lmi": {
+   "name": "CC BY 4.0",
+   "page": "https://gatt.lmi.is/geonetwork/srv/metadata/e6712430-a63c-4ae5-9158-c89d16da6361",
+   "credit": "IslandsDEM v1.0, National Land Survey of Iceland (now Natural Science Institute of Iceland), CC BY 4.0"
+  },
+  "swisstopo": {
+   "name": "Free geodata, source reference mandatory",
+   "page": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+   "credit": "©swisstopo (swissALTI3D)"
   }
  },
  "places": {
@@ -76,6 +101,136 @@
     "osm"
    ],
    "height_note": "PLATEAU road surface where present, else GSI terrain"
+  },
+  "dubai": {
+   "origin": [
+    25.18247,
+    55.25182
+   ],
+   "start": [
+    25.18247,
+    55.25182
+   ],
+   "end": [
+    25.19185,
+    55.26045
+   ],
+   "direction": "north-east, Burj Khalifa ahead on the right",
+   "traffic_side": "right",
+   "credits": [
+    "copernicus",
+    "osm",
+    "overture"
+   ],
+   "max_grade": 0.01,
+   "height_note": "flat road modelled from a 30 m surface model; real level not surveyed"
+  },
+  "miami": {
+   "origin": [
+    25.776693,
+    -80.161792
+   ],
+   "start": [
+    25.776693,
+    -80.161792
+   ],
+   "end": [
+    25.783712,
+    -80.174376
+   ],
+   "direction": "west, downtown ahead",
+   "traffic_side": "right",
+   "credits": [
+    "usgs",
+    "copernicus",
+    "osm",
+    "overture"
+   ]
+  },
+  "miami-ocean": {
+   "origin": [
+    25.786415,
+    -80.129587
+   ],
+   "start": [
+    25.786415,
+    -80.129587
+   ],
+   "end": [
+    25.774753,
+    -80.132169
+   ],
+   "direction": "south, hotels on the right, beach on the left",
+   "traffic_side": "right",
+   "credits": [
+    "usgs",
+    "osm",
+    "overture"
+   ]
+  },
+  "norway": {
+   "origin": [
+    67.947132,
+    13.137567
+   ],
+   "start": [
+    67.947132,
+    13.137567
+   ],
+   "end": [
+    67.941691,
+    13.1114
+   ],
+   "direction": "south-west, Hamnoy to Reine",
+   "traffic_side": "right",
+   "credits": [
+    "kartverket",
+    "osm",
+    "overture"
+   ],
+   "height_note": "2 m terrain; bridges are carried straight across, their real rise is not in the data"
+  },
+  "iceland": {
+   "origin": [
+    63.418266,
+    -18.974994
+   ],
+   "start": [
+    63.418266,
+    -18.974994
+   ],
+   "end": [
+    63.418869,
+    -19.005045
+   ],
+   "direction": "west into Vik, sea on the left",
+   "traffic_side": "right",
+   "credits": [
+    "lmi",
+    "overture"
+   ]
+  },
+  "swiss-alps": {
+   "origin": [
+    46.59081,
+    8.32729
+   ],
+   "start": [
+    46.59081,
+    8.32729
+   ],
+   "end": [
+    46.582106,
+    8.332936
+   ],
+   "direction": "south, up to the Grimsel",
+   "traffic_side": "right",
+   "credits": [
+    "swisstopo",
+    "copernicus",
+    "osm",
+    "overture"
+   ]
   }
  },
  "files": {
@@ -229,6 +384,280 @@
    "licence": "plateau",
    "sha256": "1863e93e7c1c6cf266ee34e8cc4843c8e8ecd4fcd892c4b8b9e8dc01858563d9",
    "bytes": 2731841
+  },
+  "cop_dubai": {
+   "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N25_00_E055_00_DEM/Copernicus_DSM_COG_10_N25_00_E055_00_DEM.tif",
+   "as": "Copernicus_DSM_COG_10_N25_00_E055_00_DEM.tif",
+   "licence": "copernicus",
+   "sha256": "eef300a92e416071e8cf9fdba8018126de8a7af1fae7b0068a1b360f9ff522fd",
+   "bytes": 22291663
+  },
+  "cop_grimsel": {
+   "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N46_00_E008_00_DEM/Copernicus_DSM_COG_10_N46_00_E008_00_DEM.tif",
+   "as": "Copernicus_DSM_COG_10_N46_00_E008_00_DEM.tif",
+   "licence": "copernicus",
+   "sha256": "47769664394ee1ff3b51f5c1b43a3441d7f7bce8d086d0ed2f3a892b895fae3e",
+   "bytes": 42038015
+  },
+  "cop_miami": {
+   "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N25_00_W081_00_DEM/Copernicus_DSM_COG_10_N25_00_W081_00_DEM.tif",
+   "as": "Copernicus_DSM_COG_10_N25_00_W081_00_DEM.tif",
+   "licence": "copernicus",
+   "sha256": "35640d472b6ea9da3ed42ff988f77cd156077021878106e13120abf05f78121b",
+   "bytes": 33001807
+  },
+  "osm_uae": {
+   "url": "https://download.openstreetmap.fr/extracts/asia/united_arab_emirates-latest.osm.pbf",
+   "as": "uae.osm.pbf",
+   "licence": "osm",
+   "moving": true,
+   "seen": "2026-12-25",
+   "sha256": "45276ac1c5d60dbf50999e0b0efc842d23e526d479fe039a652c35e96fb9c208",
+   "bytes": 88449115
+  },
+  "osm_miami": {
+   "url": "https://download.bbbike.org/osm/bbbike/Miami/Miami.osm.pbf",
+   "as": "miami.osm.pbf",
+   "licence": "osm",
+   "moving": true,
+   "seen": "2026-12-25",
+   "sha256": "8518eaa827f3aa8952e41332c464da68ca1ce1c3a3e286637842134f138bbbff",
+   "bytes": 18956404
+  },
+  "osm_nordland": {
+   "url": "https://download.openstreetmap.fr/extracts/europe/norway/nordland-latest.osm.pbf",
+   "as": "nordland.osm.pbf",
+   "licence": "osm",
+   "moving": true,
+   "seen": "2026-12-25",
+   "sha256": "e4f18ac133ba2ad636244de8a4846f44bb9f786204656b88b707b3580cc80169",
+   "bytes": 179139356
+  },
+  "osm_bern": {
+   "url": "https://download.openstreetmap.fr/extracts/europe/switzerland/bern-latest.osm.pbf",
+   "as": "bern.osm.pbf",
+   "licence": "osm",
+   "moving": true,
+   "seen": "2026-12-25",
+   "sha256": "6f4d9eb39120ab365e371c3a84196154ed196f67d529a4a3f7c432eafcf8e02a",
+   "bytes": 108245691
+  },
+  "usgs_miami": {
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/FL_MiamiDade_D23/TIFF/USGS_1M_17_x58y286_FL_MiamiDade_D23.tif",
+   "as": "usgs_x58y286.tif",
+   "licence": "usgs",
+   "sha256": "b22fd1cb3e9b067fc2758ae9969940e0b2989bcfd0023c02281de4a48c82ce96",
+   "bytes": 197392875
+  },
+  "alti_2666-1156": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1156/swissalti3d_2025_2666-1156_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2666-1156_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "305751449d4d8cc051ed8721796e1991b5d0cfb05f90f345315fc7057fd4915c",
+   "bytes": 1112294
+  },
+  "alti_2666-1157": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1157/swissalti3d_2025_2666-1157_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2666-1157_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "6a289a4ee4810db0bd82f4188e791969b536b81bb7d78a82a158ce0935497834",
+   "bytes": 722689
+  },
+  "alti_2666-1158": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1158/swissalti3d_2025_2666-1158_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2666-1158_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "c56966c4c514d854392e1703456e836a14cf3548419592c833c5eac1d1a54bdb",
+   "bytes": 1126017
+  },
+  "alti_2666-1159": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1159/swissalti3d_2025_2666-1159_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2666-1159_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "ea4c0809b4de19ca0b6a129d5e51ec70444ce8595cc644ebaf0a444d56a8dcee",
+   "bytes": 1091487
+  },
+  "alti_2666-1160": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1160/swissalti3d_2025_2666-1160_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2666-1160_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "0dd05f48df8733483164f09e9f13791fec8a701ab882bfe4ebb8becb9a0018a4",
+   "bytes": 1179145
+  },
+  "alti_2666-1161": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1161/swissalti3d_2025_2666-1161_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2666-1161_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "40a87a8c3849231a7730fde80202223b8319a565af48365fb70d407779ff4adf",
+   "bytes": 1213779
+  },
+  "alti_2667-1156": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1156/swissalti3d_2025_2667-1156_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2667-1156_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "5ca3ca25f8a0ba03803ac1aeaff7d97ae2bf966a796327f5bcc0b4156bac0def",
+   "bytes": 1102026
+  },
+  "alti_2667-1157": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1157/swissalti3d_2025_2667-1157_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2667-1157_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "49fc9fe563d579898b1da3d42ef8055d0c1a30f09dd81b82ba89785d536ef998",
+   "bytes": 929123
+  },
+  "alti_2667-1158": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1158/swissalti3d_2025_2667-1158_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2667-1158_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "04037c83f440827ac9118eac208639cbc8961e4ef8910b163eff206ac457fa6b",
+   "bytes": 820367
+  },
+  "alti_2667-1159": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1159/swissalti3d_2025_2667-1159_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2667-1159_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "73d574d1478624d6a241152d7d4de2ab4ede1374f7bf538f029db8f8f58e148b",
+   "bytes": 1108499
+  },
+  "alti_2667-1160": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1160/swissalti3d_2025_2667-1160_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2667-1160_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "8fb88707e4a926319eaf452e2f71ad940b80d56ec8c50fedf10ff81c2cd0a07d",
+   "bytes": 1155287
+  },
+  "alti_2667-1161": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1161/swissalti3d_2025_2667-1161_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2667-1161_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "b8a3740e9ae4f074ad7f03fc556504ee41555e981c03f4229f6ba0341f000cd7",
+   "bytes": 1181679
+  },
+  "alti_2668-1156": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1156/swissalti3d_2025_2668-1156_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2668-1156_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "4d0ea409f211f7d51a3fa390b4bb4cbca38931cc8d5eb63246be4b59a2817d7f",
+   "bytes": 1057720
+  },
+  "alti_2668-1157": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1157/swissalti3d_2025_2668-1157_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2668-1157_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "a176cac4b044b0576982a6a5ef016b6c8a30e8fcc01cb7dcbb9d2d525af6d3d0",
+   "bytes": 967697
+  },
+  "alti_2668-1158": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1158/swissalti3d_2025_2668-1158_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2668-1158_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "e33bf8fe951af095ed08be4cde2c35a3fefc38e43da35a1150250560a91b4191",
+   "bytes": 931383
+  },
+  "alti_2668-1159": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1159/swissalti3d_2025_2668-1159_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2668-1159_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "e6a6d1875ec48ce3a5e23bad7f066d45e49571db48578ec65de0d8f87a37a68f",
+   "bytes": 814169
+  },
+  "alti_2668-1160": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1160/swissalti3d_2025_2668-1160_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2668-1160_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "83dfb1d3d37f3276d7ea549e49c8bcee4d83931885b048f9368cbbe059bd0e0d",
+   "bytes": 1122871
+  },
+  "alti_2668-1161": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1161/swissalti3d_2025_2668-1161_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2668-1161_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "eabcc8ed5920a1a713ea1c4750c47064110996980f648576e226a35327de39cf",
+   "bytes": 1245490
+  },
+  "alti_2669-1156": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2024_2669-1156/swissalti3d_2024_2669-1156_2_2056_5728.tif",
+   "as": "swissalti3d_2024_2669-1156_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "5b0cde1f521aea6aff2a455763e6461fe0597e7d1c459342383ca65dc11891df",
+   "bytes": 1050475
+  },
+  "alti_2669-1157": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1157/swissalti3d_2025_2669-1157_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2669-1157_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "56a8397cd6de587e19f12ebc6ed0be73878f85268bea747958fe17d8bdc439ca",
+   "bytes": 1094906
+  },
+  "alti_2669-1158": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1158/swissalti3d_2025_2669-1158_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2669-1158_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "0918651f4cfb5697129c58c16e62586700ddfe7438d420e918f629d0571b37eb",
+   "bytes": 1186923
+  },
+  "alti_2669-1159": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1159/swissalti3d_2025_2669-1159_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2669-1159_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "60c6e5d224a3ffccbfd1d214e90c69bde5454e05ccc5359833d8c006f1311551",
+   "bytes": 1204376
+  },
+  "alti_2669-1160": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1160/swissalti3d_2025_2669-1160_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2669-1160_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "e4bf9df014f90700f580383c1d2793d0190723d916d0f7d10ad3a5588777a989",
+   "bytes": 1187783
+  },
+  "alti_2669-1161": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1161/swissalti3d_2025_2669-1161_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2669-1161_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "8d829062946bfbabca76c0188bcba27ae10c9fed84289ba9f611b134ddbbb772",
+   "bytes": 1132296
+  },
+  "alti_2670-1156": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2024_2670-1156/swissalti3d_2024_2670-1156_2_2056_5728.tif",
+   "as": "swissalti3d_2024_2670-1156_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "d313f0ccdec2437234e5e7ca16d343220700ff80898d92e3ae550a33efddd44b",
+   "bytes": 1246932
+  },
+  "alti_2670-1157": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2670-1157/swissalti3d_2025_2670-1157_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2670-1157_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "f4610d15897165bc37cd7c9a236347cc791d9a89b4e20a62c26e8024eed141fa",
+   "bytes": 1186085
+  },
+  "alti_2670-1158": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2670-1158/swissalti3d_2025_2670-1158_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2670-1158_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "f718d1f7cd509ec9e179965d4b1a893790df1e19a40a433b0cccad9f5de519b6",
+   "bytes": 1098182
+  },
+  "alti_2670-1159": {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2670-1159/swissalti3d_2025_2670-1159_2_2056_5728.tif",
+   "as": "swissalti3d_2025_2670-1159_2_2056_5728.tif",
+   "licence": "swisstopo",
+   "sha256": "cf97c7d89847e492d9f7054158a43305ac77dba660b074f8f38265c161b35470",
+   "bytes": 1109589
+  },
+  "nhm_near": {
+   "url": "https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833?service=WCS&version=1.0.0&request=GetCoverage&coverage=NHM_DTM_25833&crs=EPSG:25833&format=GeoTIFF&bbox=419000.0,7535600.0,423000.0,7539600.0&width=2000&height=2000",
+   "as": "nhm_reine_2m.tif",
+   "licence": "kartverket",
+   "sha256": "80c0b9c9a260d9326f40cccb905af1b0a5d0ba3a7f1bac52ab8c4edd040d1438",
+   "bytes": 8457327
+  },
+  "nhm_far": {
+   "url": "https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833?service=WCS&version=1.0.0&request=GetCoverage&coverage=NHM_DTM_25833&crs=EPSG:25833&format=GeoTIFF&bbox=406000.0,7522600.0,436000.0,7552600.0&width=2000&height=2000",
+   "as": "nhm_reine_15m.tif",
+   "licence": "kartverket",
+   "sha256": "79a5dc959073bd0f50aa17cf3f1237d828dd28869939375140caf8539a72adc8",
+   "bytes": 7343215
   }
  }
 }

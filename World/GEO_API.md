@@ -3,7 +3,7 @@ Which stretch of road, what is seen and what must not be missing: `Shared/REAL_P
 
 ```
 apt-get install -y osmium-tool; pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow   # fetching only
-python3 World/geo_fetch.py amalfi tokyo          # into cache/geo/<place>/ (never committed)
+python3 World/geo_fetch.py amalfi tokyo dubai miami miami-ocean norway iceland swiss-alps          # into cache/geo/<place>/ (never committed)
 ```
 ```python
 import geo                                       # numpy only: works inside Blender
@@ -22,3 +22,9 @@ v = p.to_drive(v)                                # pack coordinates: start on th
 - **Clay proof:** `Tools/bl light World/geo_clay.py -- tokyo 330,560,850 out.png`.
 - **Credit:** `p.credits` must appear in the app's credits. OpenStreetMap and Overture data are ODbL: a published *database* made from them must stay ODbL; pictures only need the credit.
 - **OpenStreetMap extracts are re-made daily**, so their checksum may differ from ours (a note is printed). All other files must match. Overture deletes old releases after some weeks; the fetcher then takes the newest and says so.
+
+## Report
+**Works:** eight stretches in seven places are fetched, load in Blender and were viewed as clay from the chase camera (`Handoff/renders/realplaces/`). Tokyo is by far the richest (real shapes, paint, lamps, signals); a photograph confirms the corner building at 560 m.
+**Wrong or weak:** see "Weak in the data" on each page. Main ones: Amalfi, Norway and Iceland house heights are estimates; Dubai ground level is modelled; no source here has facades, colours or railings. Tunnels are not cut into the terrain. In the clay views the ground hides some road at sharp bends.
+**Never checked:** fetching on a Mac; the slow fallback without `osmium-tool` since its last change; a second machine getting identical results.
+**Measured (4 cores):** fetch 80 s for Tokyo, under 60 s for each other place once downloaded; about 1.9 GB of downloads; result 0.5 to 15 MB per place. Memory was not measured.

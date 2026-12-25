@@ -41,11 +41,20 @@ def route_of(p, fr, roads, terrain, pred, smooth_xy=4.0, smooth_z=35.0, zfun=Non
     xy = G.resample(xy, 5.0, smooth_xy)
     z = zfun(xy) if zfun else G.sample(terrain, xy)
     from scipy.ndimage import gaussian_filter1d
+    # on bridges the terrain model shows the water or the valley: carry the height straight across
+    on = np.zeros(len(xy), bool)
+    for r in roads:
+        if r["bridge"] and r["id"] in ids:
+            q = G.resample(r["xy"], 2.0) if len(r["xy"]) > 1 else np.array(r["xy"])
+            on |= np.hypot(xy[:, None, 0] - q[None, :, 0], xy[:, None, 1] - q[None, :, 1]).min(1) < 5
+    if on.any() and not zfun:
+        k = np.arange(len(z))
+        z = np.where(on, np.interp(k, k[~on], z[~on]), z)
     if p.get("max_grade"):
         z = graded(z, 5.0, p["max_grade"])
     zs = gaussian_filter1d(z, smooth_z / 5.0, mode="nearest") if smooth_z else z
     L = float(np.hypot(*np.diff(xy, axis=0).T).sum())
-    return {"xyz": np.c_[xy, zs].round(3).tolist(), "step": 5.0, "length": L, "osm_ways": ids, "direction": p["direction"], "traffic_side": p["traffic_side"],
+    return {"xyz": np.c_[xy, zs].round(3).tolist(), "step": 5.0, "bridge": on.tolist(), "length": L, "osm_ways": ids, "direction": p["direction"], "traffic_side": p["traffic_side"],
             "start": p["start"], "end": p["end"], "height_note": p.get("height_note", "terrain model smoothed along the road")}
 
 
@@ -200,4 +209,113 @@ def _plateau(a):
     return kind, [(k, f, l, (m[0].astype(np.float32), m[1], m[2])) for k, f, l, m in M.things(path, fr, kinds, keep, 1 if kind != "tran" else 2)]
 
 
-FETCH = {"amalfi": amalfi, "tokyo": tokyo}
+# ---------------------------------------------------------------- the other places share one recipe
+def overture_roads(fr, box):
+    """Roads from Overture in the same form as roads_from (used where no OpenStreetMap extract is served; no lane counts)."""
+    from shapely import from_wkb
+    out = []
+    for r in G.overture("transportation", "segment", fr.bbox(box), ["names", "class", "subtype", "road_surface", "road_flags", "routes", "speed_limits", "access_restrictions", "sources"]):
+        g = from_wkb(r["geometry"])
+        if r["subtype"] != "road" or g.geom_type != "LineString":
+            continue
+        fl = {v for f in r["road_flags"] or [] for v in f["values"]}
+        ow = 0
+        for a in r["access_restrictions"] or []:
+            if a["access_type"] == "denied" and (a.get("when") or {}).get("heading") and not (a["when"].get("mode") or a["when"].get("using")):
+                ow = 1 if a["when"]["heading"] == "backward" else -1
+        sp = next((f"{x['max_speed']['value']} {x['max_speed']['unit']}" for x in r["speed_limits"] or [] if x.get("max_speed")), None)
+        n = (r["names"] or {}).get("primary")
+        out.append({"id": r["id"], "kind": r["class"], "name": n, "name_local": n, "ref": next((x["ref"] for x in r["routes"] or [] if x.get("ref")), None),
+                    "xy": fr.xy(*np.array(g.coords)[:, :2].T).round(2).tolist(), "lanes": None, "lanes_forward": None, "lanes_backward": None, "lanes_guess": 1 if ow else 2,
+                    "oneway": ow, "width": None, "surface": (r["road_surface"] or [{}])[0].get("value"), "maxspeed": sp, "bridge": "is_bridge" in fl,
+                    "tunnel": "is_tunnel" in fl, "layer": 0, "turn_lanes": None, "sidewalk": None, "lit": None})
+    return out
+
+
+def overture_things(fr, box):
+    lines, areas, pts = [], [], []
+    from shapely import from_wkb
+    for typ in ("water", "land", "land_use", "infrastructure"):
+        for r in G.overture("base", typ, fr.bbox(box), ["names", "class", "subtype", "source_tags"]):
+            g = from_wkb(r["geometry"])
+            t = {**dict(r["source_tags"] or []), "overture": typ, "class": r["class"], "subtype": r["subtype"]}
+            if (r["names"] or {}).get("primary"):
+                t["name"] = r["names"]["primary"]
+            if typ == "water" and g.geom_type.endswith("Polygon") and r["subtype"] != "ocean":
+                t["natural"] = "water"
+            if g.geom_type == "Point":
+                pts.append({"id": r["id"], "tags": t, "xy": fr.xy(g.x, g.y).tolist()})
+            elif g.geom_type.endswith("LineString"):
+                for l in getattr(g, "geoms", [g]):
+                    lines.append({"id": r["id"], "tags": t, "xy": fr.xy(*np.array(l.coords)[:, :2].T).round(2).tolist()})
+            elif r["subtype"] != "ocean":
+                areas += [{"id": r["id"], "tags": t, "rings": q} for q in G.polygons(g, fr)]
+    return lines, areas, pts
+
+
+def simple(slug, near, near_step, near_files, far, far_step, far_files, osm_key, pred, est, fill=0, sea=0.0, extra=None, smooth_z=20.0, box=None, ground=0):
+    p, fr = place(slug)
+    path = lambda k: k if k.startswith("/vsi") else G.get(k)
+    t0 = G.grid(fr, [path(k) for k in near_files], near, near_step, nodata_to=np.nan if far_files else fill, clamp_nodata=(-60, 5000))
+    if ground:                                    # surface model of a flat city: take the lowest value around, then smooth, to remove towers
+        from scipy.ndimage import gaussian_filter, minimum_filter
+        n = int(ground / near_step)
+        t0["z"] = gaussian_filter(minimum_filter(t0["z"], 2 * n + 1), n).astype(np.float32)
+    grids = [t0]
+    if far_files:
+        t1 = G.grid(fr, [path(k) for k in far_files], far, far_step, nodata_to=fill, clamp_nodata=(-60, 5000))
+        xy = np.stack(np.meshgrid(t0["x0"] + near_step * np.arange(t0["z"].shape[1]), t0["y0"] + near_step * np.arange(t0["z"].shape[0])), -1)
+        t0["z"] = np.where(np.isfinite(t0["z"]), t0["z"], G.sample(t1, xy)).astype(np.float32)
+        grids.append(t1)
+    box = box or near
+    with cf.ThreadPoolExecutor(2) as ex:
+        fb = ex.submit(G.buildings_overture, fr, box, grids[-1])
+        if osm_key:
+            nodes, ways, areas = G.osm(G.get(osm_key), fr, box)
+            roads = G.roads_from(ways)
+            lines, ar, pts = G.split(nodes, ways, areas)
+        else:
+            roads = overture_roads(fr, box)
+            lines, ar, pts = overture_things(fr, box)
+        b = fill_heights(fb.result(), est)
+    for x in b:                                   # ground under each building from the finest terrain
+        z = G.sample(t0, np.array(x["rings"][0]))
+        x["ground"] = [float(z.min()), float(z.max())]
+    r = route_of(p, fr, roads, t0, pred, smooth_z=smooth_z)
+    e = {"half_width": 3.5, "lane_offset": 1.75, **(extra or {})}
+    if sea is not None:
+        e["sea_level"] = sea
+    G.write(slug, fr, r, grids, b, roads, water_of(ar), lines, ar, pts, extra=e)
+
+
+def dubai():
+    simple("dubai", (-3000, -2500, 4500, 5500), 20, ["cop_dubai"], None, None, None, "osm_uae", lambda r: "Sheikh Zayed Road (north)" in (r["name"] or ""), lambda b: 9.0,
+           sea=None, extra={"half_width": 10.0, "lane_offset": 0.0, "terrain_note": "ground modelled: lowest values of a 30 m surface model, smoothed over 160 m"}, smooth_z=60.0, ground=160)
+
+
+def miami():
+    simple("miami", (-2600, -900, 700, 1500), 2, ["usgs_miami"], (-6000, -4000, 4000, 4000), 30, ["cop_miami"], "osm_miami",
+           lambda r: r["kind"] in ("motorway", "trunk", "primary", "motorway_link"), lambda b: 7.0, extra={"half_width": 6.5, "lane_offset": 0.0}, box=(-4500, -2500, 1500, 2500))
+
+
+def miami_ocean():
+    simple("miami-ocean", (-1100, -2000, 600, 500), 2, ["usgs_miami"], None, None, None, "osm_miami", lambda r: r["name"] == "Ocean Drive", lambda b: 10.0,
+           extra={"half_width": 5.0, "lane_offset": 0.0})
+
+
+def norway():
+    simple("norway", (-1950, -1500, 1200, 1900), 2, ["nhm_near"], (-13000, -13000, 12000, 13000), 20, ["nhm_far"], "osm_nordland", lambda r: r["ref"] == "E 10", lambda b: 5.5)
+
+
+def iceland():
+    d = "/vsicurl/https://ftp.lmi.is/gisdata/raster/IslandsDEMv1.0_10x10m_isn2016_zmasl.tif"
+    simple("iceland", (-5000, -3500, 2500, 4500), 10, [d], (-16000, -8000, 12000, 32000), 60, [d], None, lambda r: r["kind"] in ("trunk", "primary"), lambda b: 5.0,
+           box=(-4500, -3000, 2000, 3000))
+
+
+def swiss():
+    simple("swiss-alps", (-2000, -2700, 1900, 900), 3, [k for k in G.SRC["files"] if k.startswith("alti_")], (-15000, -15000, 15000, 15000), 30, ["cop_grimsel"], "osm_bern",
+           lambda r: r["ref"] == "6", lambda b: 6.0, sea=None)
+
+
+FETCH = {"amalfi": amalfi, "tokyo": tokyo, "dubai": dubai, "miami": miami, "miami-ocean": miami_ocean, "norway": norway, "iceland": iceland, "swiss-alps": swiss}

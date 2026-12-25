@@ -91,8 +91,12 @@ class Place:
         ny, nx = g["z"].shape
         xy = np.stack(np.meshgrid(g["x0"] + g["step"] * np.arange(nx), g["y0"] + g["step"] * np.arange(ny)), -1)
         d, s = self.distance(xy)
+        br = np.interp(s, self.s, np.array(self.route.get("bridge") or [0] * len(self.s), float)) > 0.5
+        road = np.interp(s, self.s, self.path[:, 2])
+        g["z"] = np.where(br & (d < half + blend), np.minimum(g["z"], road - 0.5), g["z"])    # under bridges only keep the ground below the deck
+        d = np.where(br, 1e9, d)
         w = np.clip((half + blend - d) / blend, 0, 1)
-        g["z"] = g["z"] * (1 - w) + w * np.interp(s, self.s, self.path[:, 2])
+        g["z"] = g["z"] * (1 - w) + w * road
         return g
 
     def tops(self, b):
