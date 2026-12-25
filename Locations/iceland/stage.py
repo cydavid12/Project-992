@@ -9,9 +9,12 @@ import bpy
 import numpy as np
 
 import air
+import basalt
 import car
 import land as L_
 import layout as L
+import moss
+import mountains
 import scene as S
 
 SNAP = {}
@@ -34,8 +37,8 @@ class _Clock:
 
 
 class Scene:
-    def __init__(self, clip, track_dir, quality, parts="all"):
-        self.clip, self.quality = clip, quality
+    def __init__(self, clip, track_dir, quality, parts="all", events=()):
+        self.clip, self.quality, self.track_dir, self.events = clip, quality, track_dir, None
         self.offset = S.ENTER - 360 if clip == "arrival" else 0      # loop frame shown at clip frame 0
         self.step = L.lap_step(); self.line = L.surface(); self.water, self.clocks, self.cars = [], [], []
         want = lambda p: parts == "all" or p in parts
@@ -44,7 +47,7 @@ class Scene:
         self.sky()
         mark = self.mark = _Clock(); mark("sky")
         self.road(); mark("road"); self.land(); mark("land")
-        for p in ("sea", "surf", "glacier", "columns", "portal", "film", "rocks", "farm", "vapour", "stacks"):
+        for p in ("sea", "surf", "mountains", "cut", "film", "edge", "rocks", "moss", "farm", "vapour", "stacks", "bursts"):
             if want(p):
                 getattr(self, p)(); mark(p)
         import sky_blender
@@ -54,6 +57,9 @@ class Scene:
         if want("traffic"):
             self.traffic(); mark("traffic")
         self.car(track_dir); mark("car")
+        if events:
+            import events as E
+            self.events = E.Events(self, events)
         trim()
 
     # ------------------------------------------------------------ light
@@ -69,15 +75,17 @@ class Scene:
         t = self.sky_info["haze"]; em = next(n for n in t.nodes if n.type == "EMISSION"); src = em.inputs[0].links[0].from_socket
         k = t.nodes.new("ShaderNodeVectorMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = (.84, .95, 1.10); t.links.new(src, k.inputs[0]); t.links.new(k.outputs[0], em.inputs[0])
         sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .05
-        cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 8, 2, 3, 6, 24
+        cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 8, 2, 3, 6, 32; cy.volume_bounces = 2
         cy.sample_clamp_indirect, cy.caustics_reflective, cy.caustics_refractive = 6, False, False
-        cy.use_light_tree = True
+        cy.use_light_tree = True; cy.debug_use_compact_bvh = True
 
     # ------------------------------------------------------------ ground
     def road(self):
-        import road_build
-        self.road_obs = road_build.build_road(self.line, self.quality, (-120, self.line.length + 900), collection=self.col, state="damp")
-        road_build.set_state(wet=.8)
+        import road_build, tunnel_build
+        self.road_obs = tunnel_build.build_link(self.line, collection=self.col, quality=self.quality, s_range=(-120, self.line.length + 900), state="damp", light_scale=L.LAMPS)
+        road_build.set_state(wet=.8); self.weather_steel(); self.weather_concrete(self.road_obs)
+        for o in [o for o in self.road_obs.values() if o.type == "LIGHT"]:      # the library lights one lap; the same mouth one lap ahead needs its lamps too
+            c = o.copy(); c.matrix_world.translation = o.matrix_world.translation + type(o.location)(self.step); self.col.objects.link(c); self.next_lamps = getattr(self, "next_lamps", []) + [c]
 
     def land(self):
         import terrain as T, water as W
@@ -85,26 +93,16 @@ class Scene:
         self.near = T.Terrain(L_.near_field(self.line), "lava", 11, loop=self.line)
         import terrain_mat
         terrain_mat.LOOK["lava"].update(moss=(.205, .222, .098), rock=(.034, .034, .036), sand=(.020, .020, .022), grass=(.17, .155, .07))
-        self.near.p.update(moss=1.05, bare=.45, grass=.3, waves=(20, 9, 3, 1), fac=.2)
+        self.near.p.update(moss=1.05, bare=.45, grass=.22, waves=(20, 9, 3, 1), fac=.2)
         self.near.fit_to_route(self.line, 55); self.near.carve_surface(self.line); self.near.add_snow(.9, 560, 160, 200)
         W.wetness(self.near, L.SEA, 1.7)
         self.near.build(self.col, "P992_Ice_Land", q, band=1500, laps=(-1, 2))
         self.near.ground_cover(self.col, "P992_Ice_Cover", width=17, stones=5, grass=16, laps=(-1, 1))
-        self._steady_random()
         self.far = self.near.far_ring(self.col, "P992_Ice_Far", L_.far_field(), 1500, (-1, 2))
         self.far.animation_data_clear()
-
-    def _steady_random(self):
-        """Plants and stones take their tint from Object Info > Random, which differs between lap copies. Use a hash of the place in the lap."""
-        st = self.step[:2]; lap = float(np.hypot(*st)); e = st / lap
-        for m in bpy.data.materials:
-            t = m.node_tree
-            for n in [n for n in (t.nodes if t else []) if n.type == "OBJECT_INFO" and n.outputs["Random"].links]:
-                N = air.Nodes(t); loc = n.outputs["Location"]
-                a = N.m("FRACT", N.new("VectorMath", 1, props=dict(operation="DOT_PRODUCT"), i0=loc, i1=(e[0] / lap, e[1] / lap, 0))); b = N.new("VectorMath", 1, props=dict(operation="DOT_PRODUCT"), i0=loc, i1=(-e[1], e[0], 0))
-                r = N.new("TexWhiteNoise", 0, Vector=N.new("CombineXYZ", 0, i0=N.m("ROUND", N.m("MULTIPLY", a, lap * 4)), i1=N.m("ROUND", N.m("MULTIPLY", b, 4.0)), i2=0.0))
-                for l in list(n.outputs["Random"].links):
-                    t.links.new(r, l.to_socket)
+        import bmesh                                              # the ring travels with the car, whose heading stays within 30 degrees: what lies behind is never seen
+        bm = bmesh.new(); bm.from_mesh(self.far.data); M = self.far.matrix_world
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (lambda c: c.y < 250 or abs(c.x) > 2.4 * (c.y + 400))(M @ f.calc_center_median())], context="FACES"); bm.to_mesh(self.far.data); bm.free()
 
     def sea(self):
         import water as W
@@ -115,19 +113,38 @@ class Scene:
         import surf
         self.breakers = surf.Breakers(self.col, self.near, self.at, (1, 2), self.step)
 
-    def glacier(self):
-        v, F, at = L_.glacier_mesh()
-        me = bpy.data.meshes.new("P992_Ice_Glacier"); me.from_pydata(v.tolist(), [], F.tolist()); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
-        for k, a in at.items():
-            me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", a.astype("f"))
-        m = bpy.data.materials.new("P992_Ice_GlacierIce"); m.use_nodes = True; t = m.node_tree; N = air.Nodes(t); b = t.nodes["Principled BSDF"]
-        A = lambda k: N.new("Attribute", 2, props=dict(attribute_name=k)); mix = lambda f, a, c: N.new("MixRGB", 0, i0=f, i1=a, i2=c)
-        geo = N.new("NewGeometry", 0); n = N.new("TexNoise", 0, Vector=geo, Scale=.02, Detail=7.0, Roughness=.62)
-        c = mix(N.step(.35, .7, n), (.50, .62, .70, 1), (.72, .78, .82, 1)); c = mix(A("blue"), c, (.10, .34, .52, 1)); c = mix(A("high"), c, (.82, .85, .88, 1))
-        c = mix(N.m("MULTIPLY", A("dirt"), N.step(.25, .65, n), clamp=True), c, (.055, .052, .050, 1))
-        t.links.new(c, b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .55
-        bump = N.new("Bump", 0, Height=n, Distance=14.0, Strength=.8); t.links.new(bump, b.inputs["Normal"])
-        me.materials.append(m); self.ice = bpy.data.objects.new("P992_Ice_Glacier", me); self.col.objects.link(self.ice)
+    def mountains(self):
+        self.ranges = mountains.build(self.col)
+
+    def moss(self):
+        """Cushioned lava and pools; one lap back is never in view, one ahead is."""
+        moss.build(self.col, self.near, self.at, L.LENGTH, self.step)
+        self._lap(moss.pools(self.col, self.near, self.at, L.LENGTH), (1,))
+
+    def weather_steel(self):
+        """Salt bloom, rust at the bolts and road dirt thrown up along the lower half of the guard rail."""
+        for m in {mt for o in self.road_obs.values() if o.type == "MESH" for mt in o.data.materials if mt and "Steel" in mt.name and not mt.get("p992_ice")}:
+            t = m.node_tree; b = next((k for k in t.nodes if k.type == "BSDF_PRINCIPLED"), None)
+            if b is None:
+                continue
+            m["p992_ice"] = 1; N = air.Nodes(t); i = b.inputs["Base Color"]; old = i.links[0].from_socket if i.links else tuple(i.default_value); v = N.new("TexCoord", 3); st = N.new("VectorMath", 0, props=dict(operation="MULTIPLY"), i0=v, i1=(1, 1, .16))
+            n1 = N.new("TexNoise", 0, Vector=v, Scale=1.1, Detail=7.0, Roughness=.68); n2 = N.new("TexNoise", 0, Vector=st, Scale=7.0, Detail=5.0, Roughness=.65); nz = N.new("SeparateXYZ", 2, i0=N.new("NewGeometry", 1))
+            grime = N.m("MULTIPLY", N.step(.36, .62, n1), N.m("ADD", .45, N.m("MULTIPLY", N.step(.25, -.55, nz), .5)), clamp=True); c = N.new("MixRGB", 0, i0=grime, i1=old, i2=(.055, .049, .043, 1))
+            c = N.new("MixRGB", 0, i0=N.m("MULTIPLY", N.step(.60, .70, n2), .75), i1=c, i2=(.16, .070, .028, 1)); t.links.new(c, i); r = b.inputs["Roughness"]; ro = r.links[0].from_socket if r.links else float(r.default_value)
+            t.links.new(N.m("ADD", ro, N.m("MULTIPLY", grime, .35), clamp=True), r); me = b.inputs["Metallic"]; mo = me.links[0].from_socket if me.links else float(me.default_value); t.links.new(N.m("MULTIPLY", mo, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", grime, .8))), me)
+
+    def edge(self):
+        """Broken road edge: black sand and gravel washed over the asphalt, thicker in the bays, on both sides and outside the tunnel only."""
+        n = 1780; s = np.arange(n + 1) * (L.LENGTH / n); a = s / L.LENGTH * 2 * np.pi; R = L.LENGTH / (2 * np.pi); V, F, G, C = [], [], [], []; from terrain_core import fbm
+        for sd in (-1, 1):
+            u = sd * np.array([3.12, 3.30, 3.48, 3.62, 3.80, 4.15]); m = len(u); S_, U = np.repeat(s, m), np.tile(u, n + 1); P = np.array(self.line.point(S_, U)).reshape(-1, 3); P[:, 2] += np.tile([.004, .006, .010, .016, .02, .01], n + 1)
+            i = (np.arange(n)[:, None] * m + np.arange(m - 1)).ravel(); f = np.c_[i, i + 1, i + 1 + m, i + m]; f = f if sd > 0 else f[:, ::-1]; mid = S_[f].mean(1); F.append(f[(mid < L.MOUTH) | (mid > L.TUNNEL_END)] + sum(len(q) for q in V)); V.append(P)
+            bay = fbm(R * np.cos(a) / 7 + 9 * sd, R * np.sin(a) / 7, 4, seed=91); G.append((np.tile([-.55, -.15, .18, .42, .62, .75], n + 1) + .55 * np.repeat(bay, m)).ravel()); C.append(np.c_[(R + U) * np.cos(np.repeat(a, m)), (R + U) * np.sin(np.repeat(a, m)), 0 * U + 5 * sd])
+        me = bpy.data.meshes.new("P992_Ice_Edge"); me.from_pydata(np.concatenate(V).tolist(), [], np.concatenate(F).tolist()); me.attributes.new("g", "FLOAT", "POINT").data.foreach_set("value", np.concatenate(G).astype("f")); me.attributes.new("rc", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.concatenate(C).astype("f").ravel())
+        mt = bpy.data.materials.new("P992_Ice_Edge"); mt.use_nodes = True; t = mt.node_tree; N = air.Nodes(t); b = t.nodes["Principled BSDF"]; v = N.new("Attribute", 1, props=dict(attribute_name="rc")); g = N.new("Attribute", 2, props=dict(attribute_name="g"))
+        big = N.new("TexNoise", 0, Vector=v, Scale=1.6, Detail=6.0, Roughness=.7); st = N.new("TexVoronoi", 0, Vector=v, Scale=34.0); sc = N.new("TexVoronoi", 1, Vector=v, Scale=34.0)
+        al = N.step(.42, .60, N.m("ADD", N.m("ADD", g, N.m("MULTIPLY", big, .75)), N.m("MULTIPLY", st, -.30))); t.links.new(al, b.inputs["Alpha"]); c = N.new("MixRGB", 0, i0=N.new("SeparateColor", 0, i0=sc), i1=(.018, .018, .019, 1), i2=(.085, .078, .070, 1)); t.links.new(c, b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .62
+        t.links.new(N.new("Bump", 0, Height=st, Distance=-.02, Strength=1.0), b.inputs["Normal"]); me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Edge", me); self.col.objects.link(o); self._lap(o, (-1, 1))
 
     # ------------------------------------------------------------ rock
     def _lap(self, ob, laps=(-1, 0, 1, 2)):
@@ -143,55 +160,13 @@ class Scene:
         u = np.broadcast_to(np.asarray(u, float), yaw.shape)
         return np.c_[p[:, 0] + np.cos(yaw) * u, p[:, 1] + np.sin(yaw) * u, p[:, 2] + dz]
 
-    def columns(self):
-        """Columnar basalt in the cut and around the tunnel mouth."""
-        import terrain as T
-        m = L.MOUTH; md = []
-        for side in (-1, 1):
-            s = np.linspace(m - 34, m + 4, 6); q = self.at(s, side * np.array([13.5, 12.2, 11, 10.2, 9.6, 9.2])); q = q if side < 0 else q[::-1]
-            md.append(T.basalt_columns(q[:, :2], height=9.5, depth=5, radius=.48, base_z=float(q[:, 2].mean()) - 1.0, seed=20 + side, broken=.8))
-            for i, (u0, u1, back, high) in enumerate(((7.4, 13, 2.0, 10.6), (12.4, 21, .6, 14.6), (20, 33, 2.8, 12.2), (32, 47, 1.2, 14.8), (46, 63, 3.2, 12.8))):
-                u = np.sort(np.linspace(u0, u1, 3) * side); q = self.at(np.array([m + back, m + back - .8, m + back + .3]), u)
-                md.append(T.basalt_columns(q[:, :2], height=high + side * .7, depth=7, radius=(.62, .5, .7, .56, .66)[i], base_z=float(q[:, 2].mean()) - 1.5, seed=30 + side + 7 * i, broken=.75))
-        self._headwall(m)
-        q = self.at(np.full(5, m + 3.2), np.linspace(-10, 10, 5)); c = T.basalt_columns(q[:, :2], height=4.2, depth=7, radius=.62, base_z=float(q[:, 2].mean()) + 8.4, seed=41, broken=.7); md.append(c)
-        md = T.merge(md); from terrain_core import fbm, smooth
-        g = smooth(.55, .85, md.normals()[:, 2]) * smooth(-.25, .15, fbm(md.verts[:, 0] / 3, md.verts[:, 1] / 3, 3, seed=17)); md.attrs.update(rock=1 - g, moss=g)
-        o = md.build(self.col, "P992_Ice_Columns", T.material("lava")); self._lap(o)
-
-    def _headwall(self, m):
-        """Rough rock face behind the hood, cut to the hood's own outline, so that no sky shows between concrete and cliff."""
-        from terrain_core import fbm
-        import terrain as T
-        from scipy_free import hull
-        c = self.at(m, 0)[0]; f = self.line.frame(np.array([m])); yaw = float(np.ravel(f["yaw"])[0]); r = np.array([math.cos(yaw), math.sin(yaw), 0]); d = np.array([-math.sin(yaw), math.cos(yaw), 0]); pts = []
-        bpy.context.view_layer.update()
-        for n, o in self.road_obs.items():
-            if o.type == "MESH" and "_Tunnel_" in n and not n.endswith(("_t1", "_t2")):
-                v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3] - c
-                k = (v @ d > -20) & (v @ d < 4) & (np.abs(v @ r) < 12); pts.append(np.c_[v[k] @ r, v[k, 2]])
-        P = hull(np.concatenate(pts)) if pts and sum(map(len, pts)) else np.array([(-5.5, -1), (5.5, -1), (5.5, 4), (3, 7.4), (-3, 7.4), (-5.5, 4)]); mid = P.mean(0); P = mid + (P - mid) * .97
-        self.hood = P; u = np.arange(-15, 15.1, .4); z = np.arange(-1.5, 10.6, .4); U, Z = np.meshgrid(u, z, indexing="ij"); a, b = P, np.roll(P, -1, 0)
-        inside = np.all([(b[i, 0] - a[i, 0]) * (Z - a[i, 1]) - (b[i, 1] - a[i, 1]) * (U - a[i, 0]) > 0 for i in range(len(P))], 0)
-        y = 3.0 + .9 * fbm(U / 2.2, Z / 5, 4, seed=5) + .5 * fbm(U / .7, Z / 2.5, 3, seed=6); V = c + U[..., None] * r + y[..., None] * d + Z[..., None] * np.array([0, 0, 1.0])
-        n = len(z); i, j = np.meshgrid(np.arange(len(u) - 1), np.arange(n - 1), indexing="ij"); q = (i * n + j).ravel(); I = inside.ravel(); F = np.c_[q, q + n, q + n + 1, q + 1]; F = F[~I[F].all(1)]
-        me = T.MeshData(V.reshape(-1, 3), [F], {"rock": np.ones(U.size)}); self._lap(me.build(self.col, "P992_Ice_Headwall", T.material("lava")))
-
-    def portal(self):
-        """Sets the mouth into the place: fallen columns at the foot of the cliff, dry-stone wing walls, weathered concrete with moss."""
-        import terrain as T
-        r = np.random.default_rng(77); m = L.MOUTH; lava = T.material("lava")
-        n = 520; u = r.choice([-1, 1], n) * (7.6 + 40 * r.uniform(0, 1, n) ** 1.5); s = m + 1.2 - 9 * r.uniform(0, 1, n) ** 1.9; p = self.at(s, u); p[:, 2] = self.near.height(p[:, 0], p[:, 1]) - .06 + .9 * np.clip(1 - (m + 1.2 - s) / 3.5, 0, 1)
-        fallen = T.boulder_set(8, 41, 3, 1.0)
-        obs = list(T.instance(fallen, p[:430], self.col, "P992_Ice_Scree", scale=(.12, .55), seed=3, material=lava)); obs += list(T.instance(fallen, p[430:], self.col, "P992_Ice_Fallen", scale=(.6, 1.5), seed=4, material=lava))
-        w = []
-        for side in (-1, 1):                                          # wing walls: courses of rough basalt, rising towards the hood
-            for k in range(8):
-                x = np.arange(m - 30 + k * 3.4, m + .4, .43) + r.uniform(-.06, .06); q = self.at(x, side * (6.75 + .05 * k + r.uniform(-.05, .05, len(x)))); q[:, 2] += -.45 + .30 * k; w.append(q)
-        obs += list(T.instance(T.boulder_set(7, 52, 3, .95), np.concatenate(w), self.col, "P992_Ice_Wing", scale=(.40, .56), seed=5, material=lava))
-        for o in obs:
-            self._lap(o, (-1, 1))
-        self.weather_concrete(self.road_obs)
+    def cut(self):
+        """The tunnel is cut into columnar basalt at both ends."""
+        rock = basalt.rock_material(); self.cuts = [basalt.Cut(self.col, self.at, self.near, L.MOUTH, "P992_Ice_CutA", 1, 5, 48.0, True, rock)]
+        self.cuts.append(basalt.Cut(self.col, self.at, self.near, L.TUNNEL_END, "P992_Ice_CutB", -1, 23, 30.0, False, rock))
+        for c in self.cuts:
+            for o in c.obs:
+                self._lap(o, (1,))
 
     def weather_concrete(self, obs):
         """Rust-brown run-off, soot and moss on the hood and lining concrete of the tunnels."""
@@ -201,7 +176,7 @@ class Scene:
                 continue
             for mt in o.data.materials:
                 t = mt and mt.node_tree
-                if not t or mt.name in done or "Concrete" not in mt.name or mt.get("p992_ice"):
+                if not t or mt.name in done or not any(k in mt.name for k in ("Concrete", "Cast", "Vault")) or mt.get("p992_ice"):
                     continue
                 done.add(mt.name); mt["p992_ice"] = 1; N = air.Nodes(t); b = next((k for k in t.nodes if k.type == "BSDF_PRINCIPLED"), None)
                 if b is None:
@@ -229,14 +204,15 @@ class Scene:
         me.materials.append(mt); o = bpy.data.objects.new("P992_Ice_Film", me); self.col.objects.link(o); o.visible_shadow = False; self._lap(o, (-1, 1))
 
     def stacks(self):
-        """Sea stacks off the headland and beyond the surf."""
-        import terrain as T
-        md = []
-        for i, (s, u, h, r) in enumerate(((760, 330, 47, 21), (806, 385, 29, 17), (690, 440, 17, 13), (1010, 300, 25, 17))):
-            c = self.at(s, u)[0]; a = np.linspace(0, 2 * np.pi, 13)[:-1]; rng = np.random.default_rng(60 + i); k = r * rng.uniform(.72, 1.2, 12)
-            p = np.c_[c[0] + np.cos(a) * k * 1.25, c[1] + np.sin(a) * k]
-            md.append(T.cliff(p, height=h, base_z=-3.0, seed=70 + i, style="lava", cell=1.3, strata=.2, joints=.8, overhang=.0, lean_deg=17, closed=True, top_blend=9))
-        self._lap(T.merge(md).build(self.col, "P992_Ice_Stacks", T.material("lava")))
+        import stacks
+        self._lap(stacks.build(self.col, self.at))
+
+    def bursts(self):
+        import surf
+        yaw = math.atan2(-self.step[0], self.step[1]); sp = []
+        for i, (s, u, h) in enumerate(((727, 312, 21), (788, 368, 15), (668, 428, 12), (986, 282, 14), (742, 296, 13))):
+            p = self.at(s, u)[0]; p[2] = -1.0; sp.append((p, h, (2.7 * i + 1.5) % 12))
+        self.spray = surf.Bursts(self.col, sp, yaw, self._lap)
 
     def rocks(self):
         g = (.30, .29, .28)
@@ -289,15 +265,16 @@ class Scene:
         for kind, t_pass, s_pass, paint in (("suv", 27.0, 400.0, (.10, .115, .13)), ("coach", 57.0, 845.0, (.55, .56, .55))):
             # one vehicle per two laps of road: after 60 s each has moved two laps relative to the car
             for k in (-1, 0, 1):
-                o = lib.spawn(kind, name=f"P992_Ice_{kind}_{k + 1}", seed=5, lod=0, paint=paint, dirt=.6, wet=.5); o.set_lamps(head=1, tail=1)
+                o = lib.spawn(kind, name=f"P992_Ice_{kind}_{k + 1}", seed=5, lod=1, paint=paint, dirt=.6, wet=.5); o.set_lamps(head=1, tail=1)
                 self.cars.append((o, s_pass + v * t_pass + 2 * k * self.line.length, v, u))
 
     # ------------------------------------------------------------ the car
     def car(self, track_dir):
-        import apply, car_wet
-        body, col = car.load("draft" if self.quality == "draft" else "final", track_dir)
-        car_wet.apply(body, .45)
+        import apply, car_weather, car_weather_drive
+        body, col = car.load("draft" if self.quality == "draft" and not os.environ.get("P992_CAR_FINAL") else "final", track_dir)
         self.info = apply.apply(track_dir, self.clip, frame0=1, running=1)
+        self.weather = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, self.clip), "iceland", quality="draft" if self.quality == "draft" else "final", mouth=self.mouth_frame(track_dir), layers=("film", "spray", "exhaust", "wipers", "wing", "lamps", "discs")); base = self.weather.at
+        self.weather.at = lambda f, *a, **k: self.wetter(f, *base(f, *a, **k))
         self.cam = self.info["camera"]; self.cam.data.clip_end = 40000; self.body = body
         q = np.load(os.path.join(track_dir, "loop.npz")); cam = q["s"] - 6.8          # frames at which the camera passes the two mouths
         self.inside = [float(np.interp(v, cam, q["frame"])) for v in (L.MOUTH, L.TUNNEL_END)]
@@ -308,17 +285,33 @@ class Scene:
 
     # ------------------------------------------------------------ time
     def movers(self):
-        return [o.root for o, *_ in self.cars] + ([self.flock.ob] if hasattr(self, "flock") else [])
+        return [o.root for o, *_ in self.cars] + ([self.flock.ob] if hasattr(self, "flock") else []) + (self.events.movers() if self.events else [])
+
+    def mouth_frame(self, track_dir):
+        """Clip frame at which the car passes the mouth, and the camera's way through the clip (metres)."""
+        import json
+        meta = json.load(open(os.path.join(track_dir, "track.json"))); q = np.load(os.path.join(track_dir, self.clip + ".npz")); self.way = (q["frame"].astype(float), q["s"].astype(float) - 6.8)
+        if self.clip == "loop":
+            return 180
+        d = meta["mouth_from_join"][self.clip]; tot = meta["clips"][self.clip]["distance"]; s0 = float(q["s"][0]); m = d if self.clip == "departure" else tot - d
+        self.mouth_s = s0 + m; self.end_s = s0 + (tot if self.clip == "departure" else 0); return int(round(float(np.interp(self.mouth_s, q["s"], q["frame"]))))
+
+    def wetter(self, f, state, a):
+        """The road is wetter than the table's mist, so the tyres throw spray; it stops on the dry floor of the tunnel."""
+        x = float(np.interp(f % 1800 if self.clip == "loop" else f, *self.way)) + 6.8; k = 1.0
+        if self.clip == "loop":
+            x %= self.line.length; q = min(x - L.MOUTH, L.TUNNEL_END - x); k = 1 - min(1.0, max(0.0, q / 30.0)); k = k * k * (3 - 2 * k)
+        return state, a.with_(road_wet=min(1.0, a.road_wet * 1.75) * k)
 
     def adapt(self, f):
-        """Extra stops while the eyes are inside a tunnel: opens over about 1.2 s after the mouth, closes a little before the light returns.
-        The shared dark join itself is always shown at the outdoor setting, so departure and arrival meet."""
+        """Extra stops while the eyes are inside a tunnel: they start to open where the cut closes in, 30 m before the mouth, and settle 50 m inside.
+        Same curve as tunnel_mouth.exposure with a longer lead, because the rock walls already take the light. The shared dark join itself is shown
+        at the outdoor setting, so that every departure meets the next arrival."""
         ss = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, (x - a) / (b - a))))
-        if self.clip == "departure":
-            return .55 * ss(20, 125, f) * (1 - ss(285, 345, f)) + .85 * ss(178, 222, f) * (1 - ss(285, 345, f))
-        if self.clip == "arrival":
-            return 1.4 * ss(15, 70, f) * (1 - ss(130, 186, f))
-        q = f % 1800; return (.55 * ss(20, 125, q) + .85 * ss(self.inside[0] - 4, self.inside[0] + 38, q)) * (1 - ss(self.inside[1] - 45, self.inside[1] + 6, q))
+        if self.clip == "loop":
+            x = float(np.interp(f % 1800, *self.way)) % self.line.length; return L.EYES * ss(-30, 50, x - L.MOUTH) * ss(-22, 48, L.TUNNEL_END - x)
+        x = float(np.interp(f, *self.way)); deep = (x - self.mouth_s) if self.clip == "departure" else (self.mouth_s - x)
+        return L.EYES * ss(*((-30, 50) if self.clip == "departure" else (-22, 48)), deep) * ss(4, 46, abs(x - self.end_s))
 
     def frame(self, f):
         F = f + 1; t = (f + self.offset) / 30.0; tl = t % 60.0
@@ -333,15 +326,25 @@ class Scene:
             w.update(o, tl)
         if hasattr(self, "breakers"):
             self.breakers.update(tl)
+        if self.clip == "departure" and hasattr(self, "link"):      # light at the far end: first the loop's own exit, then the Alps' daylight
+            import tunnel_build
+            c1, e1 = tunnel_build.OUTSIDE["alps"]; k = min(1.0, max(0.0, (f - 20) / 150.0)); k = k * k * (3 - 2 * k)
+            for n in bpy.data.materials["W992_TL_Outside_alps"].node_tree.nodes:
+                if n.type in ("EMISSION", "BSDF_PRINCIPLED"):
+                    q = ("Color", "Strength") if n.type == "EMISSION" else ("Emission Color", "Emission Strength"); n.inputs[q[0]].default_value = (*[a + (b - a) * k for a, b in zip((.62, .50, .46), c1)], 1); n.inputs[q[1]].default_value = .42 * (e1 / .42) ** k
         for m in self.clocks:
             m.node_tree.nodes["Clock"].outputs[0].default_value = tl / 60.0
-        if hasattr(self, "veil"):
-            x = min(1.0, max(0.0, (f - 6) / 60.0)); self.veil.node_tree.nodes["Veil"].outputs[0].default_value = 1 - x * x * (3 - 2 * x); self.veil_ob.hide_render = x >= 1
         self.sc.view_settings.exposure = .05 + self.adapt(f)
         d = self.step * (t / 60.0)
         self.far.location = (d[0], d[1], 0)
-        if hasattr(self, "ice"):
-            self.ice.location = (d[0], d[1], 0)
+        for o in getattr(self, "ranges", ()):
+            o.location = (d[0], d[1], 0)
+        if hasattr(self, "spray"):
+            self.spray.update(tl)
+        if hasattr(self, "weather"):
+            self.weather.set(f)
+        if self.events:
+            self.events.set(f)
         for o, p in getattr(self, "far_banks", []):
             o.location = p + [d[0], d[1], 0]
         bpy.context.view_layer.update()

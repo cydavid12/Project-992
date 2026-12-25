@@ -62,11 +62,14 @@ COMMON = dict(traffic_side="right", shoulder={"left": .25, "right": .25}, speed_
 LANES = [{"id": "L1", "width": 3.3, "dir": -1, "use": .7}, {"id": "R1", "width": 3.3, "dir": 1, "use": .8}]
 
 
+LAMPS, EYES = 1.0, 1.55        # tunnel lamp scale; extra stops once the eyes have settled inside
+
+
 def segment():
     return dict(COMMON, id="iceland-lap", loop=True, control_points=control_points(), lanes=LANES, ego_lane="R1",
                 posts={"type": "eu", "spacing": 50},
                 barriers=[{"type": "wbeam", "side": "right", "s0": 452, "s1": 604}],
-                tunnels=[{"id": "iceland-headland", "role": "internal", "s0": MOUTH, "s1": TUNNEL_END, "portal": "hood", "fans": 0, "day_boost": .5, "lamp_scale": 2.6}])
+                tunnels=[{"id": "iceland-headland", "role": "internal", "s0": MOUTH, "s1": TUNNEL_END, "portal": "headwall", "fans": 0}])
 
 
 def surface():

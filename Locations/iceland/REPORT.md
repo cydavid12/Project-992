@@ -1,18 +1,14 @@
-# Iceland report
-Dawn (sun 0.8 degrees up, cloudy). Lap 890 m, 60 s.
+# Iceland report, second pass
+Dawn, sun 0.8 degrees up, 890 m lap.
 
-**Works (stills only):** mossy lava, black shore with surf, sea stacks, glacier at depth, farm lamp, wet road, basalt tunnel mouth. Steam, gulls and swell share one wind.
+**New, rendered and viewed:** columnar basalt cut, themed tunnel links with exposure change, table mountains, glacier, sea stacks, breakers and wash, moss lava, wet-road spray.
 
-**Measured:** frame 0 against 1800: camera 0.003 mm, vehicles 0.03 mm, gulls 0.7 mm; picture difference 0.17/255 mean, 43 max. Final quality, 1280x832, 44 samples, 4 CPU threads: 449 s open road, 609 s at the mouth; peak 5.95 GB (limit 6). Build about 80 s.
+**Measured:** 640x416, 24 samples, 4 threads, frames 0 / mouth: before 74 / 115 s, 5.90 GB; now 69 / 73 s, 4.87 GB (partly main's haze fix; "before" shared the machine). 1280x832, 48 samples: 686 / 852 s on 2 threads, 5.68 GB. Loop pair: 0.24/255 mean, 78 max. Twelve consecutive frames (480x312): no flicker or popping seen.
 
-**Still wrong:** cliff top above the mouth looks like battlements; bare brown patch at the right cliff foot; surf reads as flat sheets; moss is soft up close; departure frame 0 shows a darker tunnel interior than the loop.
+**Still looks fake:** plain asphalt and guard rail; portal wall flat; upper basalt tops spiky; mountain walls smooth under the haze; dark blotches in the spray inside the lit tunnel; departure frame 0 shows a brighter tunnel end than the loop.
 
-**Never rendered:** any moving clip, frame interpolation, 2560x1664, the coach at close range.
+**Never checked:** playback, interpolation, 2560x1664 whole frames, pools and glacier close up.
 
-**Workaround:** a dark veil hides the arrival mouth for its first 2 s.
+**Left out:** waterfall, truss bridge and braided river; rainbow (sun too low and ahead); lightning (invisible against dawn).
 
-**Left out:** truss bridge, braided river, waterfall, snow pass, Swiss concrete and snow markers, tunnel signs.
-
-**Shared-library notes:** tuft tint uses Object Info Random, which changes per lap. `terrain_fetch_assets.py` needs Pillow.
-
-`route.json`, `events.json`, `lighting.json` and `generate.py` are unused older drafts.
+**Events:** whales switched off until rendered at their final position. Fissure and geyser sites reserved in `mountains.py`. Rock giant not started.
