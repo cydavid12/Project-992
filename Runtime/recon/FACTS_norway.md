@@ -2,7 +2,7 @@
 From 42 tagged pictures (`refs_manifest.csv`, place `norway`), nearly all from the actual stretch. **Weak spot:** only five show a carriageway. Colours are camera sRGB.
 
 **Road** ("E10 along the fjord", "local road, guard rail", "village road", "E10 round the bay")
-- Two narrow lanes; the centre line is **yellow** (dashed), thin white edge lines, partly worn. Side roads have no paint. Grey asphalt, coarse, cracked at the edge, with broad old patches; darker and lightly shiny when damp, which is common.
+- Asphalt `#78766d` to `#6d6d6d`, spring grass beside it `#9f854d`, overcast sky `#d2d6d6`. Two narrow lanes; the centre line is **yellow** (dashed), thin white edge lines, partly worn. Side roads have no paint. Grey asphalt, coarse, cracked at the edge, with broad old patches; darker and lightly shiny when damp, which is common.
 - **Low steel W-beam rail on posts** on the sea side, often slightly bent, straw grass growing through it; inside the village short rough concrete blocks. Edge: gravel, then grass or bare rock; no kerb outside the village.
 - Wooden poles with a lamp and sagging wires along the road; speed, priority and small green E10 signs on one post; tall thin snow poles.
 
