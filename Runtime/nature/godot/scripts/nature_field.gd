@@ -47,7 +47,7 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 					var s := a[i + 4]; var sn := sin(a[i + 3]) * s; var cs := cos(a[i + 3]) * s; var row := PackedFloat32Array([cs, 0., sn, x, 0., s, 0., y, -sn, 0., cs, z, a[i + 5], a[i + 6], fposmod(x * .713 + z * .371 + origin.x * .713 + origin.z * .371, 1.), 0.]); var root := Vector3(x, y, z).distance_to(p) / q
 					for l in 3:
 						if root >= (0. if l == 0 else r[l - 1] * .9) and root <= r[l] * 1.06: _push(out, k + "|%d" % l, row)
-					if root <= r[0] * 1.06 and dist < far_shadow: _push(out, k + "|s", row)
+					if dist < far_shadow: _push(out, k + ("|s" if dist < 24. else "|t"), row)
 	for k in sets: if not out.has(k): sets[k].visible = false
 	for k in out: _show(k, out[k])
 func _lod() -> float: return _q
@@ -59,8 +59,8 @@ func _push(out: Dictionary, k: String, row: PackedFloat32Array) -> void:
 func _show(k: String, rows: Array) -> void:
 	var g: MultiMeshInstance3D = sets.get(k)
 	if g == null:
-		var f := k.split("|"); g = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var sh := f[2] == "s"; mm.mesh = Nature.mesh(f[0], int(f[1]), 1 if sh else int(f[2]), 0, sh); g.multimesh = mm; g.name = k.replace("|", "_"); g.extra_cull_margin = 4.
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if f[2] == "0" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(g); sets[k] = g
+		var f := k.split("|"); g = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var sh := f[2] in ["s", "t"]; mm.mesh = Nature.mesh(f[0], int(f[1]), (1 if f[2] == "s" else 2) if sh else int(f[2]), 0, sh); g.multimesh = mm; g.name = k.replace("|", "_"); g.extra_cull_margin = 4.
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g); sets[k] = g
 	var b := PackedFloat32Array(); for r in rows: b.append_array(r)
 	var mm := g.multimesh; if mm.instance_count < rows.size() or mm.instance_count > rows.size() * 3 + 16: mm.instance_count = rows.size() + 8
 	var full := mm.instance_count * 16; b.resize(full); mm.buffer = b; mm.visible_instance_count = rows.size(); g.visible = true

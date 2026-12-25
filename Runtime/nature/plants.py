@@ -160,7 +160,13 @@ def tuft(name, var, lod):
         stamp(m, vm.leaf_card(.42, .1), p, vm.frames(unit(tan * .7 - .5 * Z + g.normal(0, .4, (len(j), 3))), g.normal(0, 1, (len(j), 3))), T[1] * (.048, .085)[lod], "leaf.seed", g.random(len(j)), sw, st.phase[j], .02)
     return m
 
-BUILD = {**{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}}
+def pit(name, var, lod):
+    """Opening in the paving round a street tree: bowed soil inside a worn concrete rim; 1.3 m square or round."""
+    g = np.random.default_rng([61, var]); m = Mesh(); n = (24, 14, 8)[lod]; a = np.linspace(0, TAU, n, endpoint=False); k = 4 if var % 2 else 2; sq = lambda r: np.stack([np.sign(np.cos(a)) * abs(np.cos(a)) ** (.5 if k == 4 else 1), np.sign(np.sin(a)) * abs(np.sin(a)) ** (.5 if k == 4 else 1)], 1) * r
+    R0, R1 = (.62, .70, .55, .66)[var], .10; rows = [(sq(R0 + R1), -.06), (sq(R0 + R1), .035), (sq(R0), .038), (sq(R0), .0)]; v = np.concatenate([np.c_[p, np.full(n, z)] for p, z in rows]); j = np.arange(n); f = np.concatenate([np.stack([j + r * n, (j + 1) % n + r * n, (j + 1) % n + (r + 1) * n, j + (r + 1) * n], 1) for r in range(3)]); m.add(v, f, np.zeros(f.shape + (2,)), "pit.rim", .5, smooth=False)
+    q = [sq(R0 * t) * (1 + .0 * t) for t in (1, .6, .25)]; h = [.012, .05, .09]; v = np.concatenate([np.c_[p, z + g.normal(0, .009, n)] for p, z in zip(q, h)] + [[[0, 0, .1]]]); f = np.concatenate([np.stack([j + r * n, (j + 1) % n + r * n, (j + 1) % n + (r + 1) * n, j + (r + 1) * n], 1) for r in range(2)] + [np.stack([j + 2 * n, (j + 1) % n + 2 * n, np.full(n, 3 * n), np.full(n, 3 * n)], 1)]); m.add(v, f, v[f][..., :2], "pit.soil", .5); return m
+
+BUILD = {"tree_pit": pit, **{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}}
 
 def occlusion(p, area, nrm):
     """Sky seen from each point through the plant itself: leaf area on a voxel grid, marched along 13 directions."""
