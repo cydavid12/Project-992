@@ -33,9 +33,31 @@ func _ready() -> void:
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
-	open_world(opt.text("world", "miami"))
-	if opt.has("shot") or opt.has("bench"):
-		var c: Node = load("res://core/capture.gd").new(); c.set("main", self); add_child(c)
+	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
+	var first: String = "miami" if installed.is_empty() else installed[0]
+	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
+	var helper: Node = load("res://core/capture.gd" if capture else "res://core/wallpaper.gd").new(); helper.set("main", self)
+	if not capture:
+		if opt.has("world"): helper.settings.values.place = slug
+		AudioServer.set_bus_mute(0, not helper.settings.values.audio)
+		if not opt.has("preset"): set_quality(helper.settings.values.preset)
+		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
+	add_child(helper)
+
+## Pause stops the simulation and the drawing; the last picture stays on the desktop.
+func set_running(on: bool) -> void:
+	set_process(on); RenderingServer.render_loop_enabled = on
+	Engine.max_fps = int(preset.fps) if on else 4
+	if on: resume_after_gap()
+
+## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
+func resume_after_gap() -> void:
+	if director == null: return
+	_rebase(director.ego()); cam.cut(); _frame(0.0, true)
+
+func change_world(s: String, state: Dictionary) -> void:
+	open_world(s)
+	if not state.is_empty(): director.load_state(state); resume_after_gap()
 
 func _part(real: String, standin: String, what: String) -> Node:
 	if ResourceLoader.exists(real) and not opt.has("standins"):
