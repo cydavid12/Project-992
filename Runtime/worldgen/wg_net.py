@@ -11,7 +11,9 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import wg_common as C                                                     # noqa: E402
+import wg_common as C
+sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+import steady                                                     # noqa: E402
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box  # noqa: E402
 from shapely.ops import unary_union                                       # noqa: E402
 from shapely.strtree import STRtree                                       # noqa: E402
@@ -161,7 +163,7 @@ def build(slug):
     D = C.district(slug)
     P = geo.Place(D["geo_slug"])
     X = box(*D["detail_box"])
-    urb = Polygon(D["urban"]) if "urban" in D else X
+    urb = C.region(D["urban"]) if "urban" in D else X
     roads = {r["id"]: r for r in P.roads if (r["kind"] in MAIN or r["kind"] == "service") and not r["tunnel"] and LineString(r["xy"]).intersects(X)}
     blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3]
     btree = STRtree(blds)
@@ -267,6 +269,7 @@ def build(slug):
             else:
                 room = None
         l.prof = [(a, b, profile(w, b - a if len(l.seg) == 1 else l.length, l.urban, l.dual, room), rev) for a, b, w, rev in l.seg]
+        l.prof = steady.hold(l.prof)                             # rt/streets: the centre line stays put when the lane count changes
         if l.bridge:                                             # a bridge keeps shoulders but never parking
             pass
         ul, ur = np.zeros(len(l.s)), np.zeros(len(l.s))
