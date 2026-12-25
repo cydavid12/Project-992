@@ -496,3 +496,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 11:57 UTC: NO MENU VERSION MERGED (75 + 46 checks): panel on reopening (native reopen hook added, needs a Mac to prove), start show, wake, reactions. Open: extras hook (event share), battery level, Focus, red light not fed to reactions; body shake; MAC.md still describes the menu.
 - 12:07 UTC: traffic_sim.gd on main set back to f6fc590 (the four clean weeks): the unfinished one stood 45 min. It still has one rare red-light fault (km 8.8, 1 in 6.8 h); rt/director is proving a 4-line fix; do NOT merge rt/director's traffic before its commit id with numbers.
 - 12:14 UTC: lab found the root of the ghosting: aerial.glsl wrote alpha 1.0; fixed on main (rt/light must keep it). Lab now scores the Mac's 19 pictures instead of rendering here.
+- 12:22 UTC: night light merged: road between lamps 0.6 to 3.0 percent luminance, lamps 3000 K. rt/streets may do the night asphalt.
