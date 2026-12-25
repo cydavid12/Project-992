@@ -449,3 +449,6 @@ LIV34,"Clean install and removal, no terminal or editor needed",Operation 48,run
 LIV35,Asset licence manifest complete,Operation 48,scans,open,
 LIV36,Shared physics ready for a later playable mode,Operation 48,director,open,
 LIV37,"No HUD, no cinematic modes",Operation 48,runtime,open,
+OWN21,"No visible pixels: at least 67% of display pixels per side in every preset, smooth edges on car, plants, railings, signs",owner requests,runtime,open,
+OWN22,"Textures near the car sharp: 512 px per metre within 10 m, mipmaps and anisotropic filtering everywhere",owner requests,worldgen,open,
+OWN23,"One set best path per place, about an hour, closed",owner requests,director,open,
