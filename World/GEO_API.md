@@ -29,7 +29,7 @@ python3 World/geo_fetch.py tokyo:8        # chapter 8 -> cache/geo/tokyo/ch08/
 ```
 `geo.Place("tokyo", 8)` or `geo.Place("tokyo:8")` has the same interface; its origin is the start of that chapter. Without a number you get the first stretch to build. Chapter list: `geo_sources.json`, `tours`. To change a route, edit the stops in `World/geo_tours.py` and run `python3 World/geo_tours.py tokyo` (this rewrites the chapters without their `seen` lists).
 - Terrain and city-model tiles for chapters are chosen at run time, so they have **no checksum in advance**. Miami's western tiles are large (up to 451 MB).
-- **Buildings over the road:** structures above a street are drawn down to the ground and then block it: Tokyo chapter 8 at 79 to 354 m, Amalfi chapter 9 at 539 to 564 m. The eight first stretches were tested for this except Norway, Iceland and the Swiss Alps. Test every other chapter before use.
+- **Buildings over the road:** structures above a street are drawn down to the ground and then block it: Tokyo chapter 8 at 79 to 354 m, Amalfi chapter 9 at 539 to 564 m. All eight first stretches were tested and are clear. Test every other chapter before use.
 
 ## Report
 **Works:** eight stretches in seven places are fetched, load in Blender and were viewed as clay from the chase camera (`Handoff/renders/realplaces/`). Tokyo is by far the richest (real shapes, paint, lamps, signals); a photograph confirms the corner building at 560 m.
