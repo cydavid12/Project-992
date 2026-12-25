@@ -41,6 +41,10 @@ def main(d, lod):
                 W = np.array(J["rig"][node]["world"]) if g == "body" else np.eye(4); P, N, I, U = (Q[k + "|" + c] for c in "PNIU"); P, N = P @ W[:3, :3].T + W[:3, 3], N @ W[:3, :3].T
                 A.append(P[I]); raster(P, N, I, U, n, img)
         if g == "body":
+            for k in [k for k in keys if group(k.split("|")[0]) != "body" and not k.endswith("glass")]:       # the wheels hide what lies behind them; a left one is the right one turned half round
+                wh = k.split("|")[0]; P, I = Q[k + "|P"], Q[k + "|I"]
+                for m, s in ((wh, 1), (wh[:-1] + "L", -1)):
+                    W = np.array(J["rig"][m]["world"]); A.append(((P * [s, s, 1]) @ W[:3, :3].T + W[:3, 3])[I])
             A.append(np.array([[[-9, -9, 0], [9, -9, 0], [9, 9, 0]], [[-9, -9, 0], [9, 9, 0], [-9, 9, 0]]], float))
         on = np.isfinite(img[..., 0]); X = img[on]; N = X[:, 3:] / np.maximum(np.linalg.norm(X[:, 3:], axis=1), 1e-9)[:, None]; c = np.array_split(np.arange(len(X)), max(4, len(X) // 40000))
         with ProcessPoolExecutor(4, initializer=init, initargs=(np.concatenate(A).astype(np.float32),)) as ex:

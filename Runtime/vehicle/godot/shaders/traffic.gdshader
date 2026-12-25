@@ -11,7 +11,7 @@ void fragment() {
 	else if (mode == 4) c = mix(paint.rgb, accent.rgb, ink(5.0, UV));
 	else if (mode == 5) c = mix(vec3(0.56, 0.57, 0.57), accent.rgb, ink(5.0, UV));
 	else if (mode == 6) { bool jp = accent.a > 1.5 && accent.a < 2.5; c = mix(accent.a < 0.5 ? vec3(0.62, 0.58, 0.50) : vec3(0.66), jp ? vec3(0.015, 0.10, 0.045) : vec3(0.02, 0.022, 0.03), ink(accent.a, UV)); }
-	else if (mode == 7) { c = vec3(0.006); glow = vec3(1.0, 0.42, 0.04) * 3.0 * ink(4.0, UV); }
+	else if (mode == 7) { c = vec3(0.006); glow = vec3(1.0, 0.42, 0.04) * 0.4 * ink(4.0, UV); }
 	else if (mode == 8) c = mix(c, vec3(0.075, 0.077, 0.08), smoothstep(0.35, 0.9, state.z));
 	else if (mode == 9) { float s = fract(state.z * 7.31); c = s < 0.25 ? vec3(0.55) : s < 0.55 ? vec3(0.012) : s < 0.75 ? vec3(0.35, 0.02, 0.015) : vec3(0.02, 0.06, 0.20); }
 	else if (mode == 10) c = mod(floor(v_pos.z / 0.034) + floor(v_pos.y / 0.034), 2.0) > 0.5 ? vec3(0.6) : vec3(0.012);
