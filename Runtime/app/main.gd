@@ -27,6 +27,7 @@ var _spare := {}
 var _label: Label
 var fall := Fall.new()
 var resumes := 0
+var off_map := 0
 var weather_fixed := {}       # the lab's weather; empty: the director's
 var _script_ms := 0.0
 var worst_ms := 0.0
@@ -39,6 +40,7 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	fixed_step = opt.num("step", 0.0)
 	_set_clock()
+	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
@@ -65,6 +67,8 @@ func set_running(on: bool) -> void:
 func resume_after_gap() -> void:
 	resumes += 1
 	if director == null: return
+	director.step(0.0, _clock())
+	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
 	_rebase(director.ego()); cam.cut(); _frame(0.0, true)
 
 func change_world(s: String, state: Dictionary) -> void:
@@ -158,6 +162,8 @@ func _frame(delta: float, eager: bool) -> void:
 	elapsed += delta
 	director.step(delta, _clock())
 	var e: Dictionary = director.ego(); var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
+	if not eager and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
 	e.night = rig.night; e.wetness = w.get("wetness", 0.0)

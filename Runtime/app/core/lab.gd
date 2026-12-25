@@ -10,9 +10,12 @@ func lab_setup(cfg: Dictionary) -> void:
 	main.fixed_step = 1.0 / 30.0; main.opt.values.seed = str(int(cfg.get("seed", 992))); main.opt.values.lab = "1"; main.opt.values["no-label"] = "1"
 	var h := float(cfg.get("hour", 13.0)); main.elapsed = 0.0
 	main._set_clock("%sT%02d:%02d:00" % [cfg.get("date", "2026-06-21"), int(h), int(fmod(h, 1.0) * 60.0)])
-	var w: Dictionary = SKY.get(cfg.get("weather", "clear"), SKY.clear).duplicate(); w.wetness = maxf(w.get("wetness", 0.0), float(cfg.get("wetness", 0.0)))
-	w.merge({"rain": 0.0, "snowfall": 0.0, "snow": 0.0, "fog": 0.0, "humidity": 0.45, "wind_x": 2.5, "wind_z": 1.0, "city_glow": 0.6}); main.weather_fixed = w
+	main.weather_fixed = sky_for(cfg.get("weather", "clear"), float(cfg.get("wetness", 0.0)))
 	main.open_world(String(cfg.get("slug", main.slug)).trim_suffix("-ocean")); _line = main.director.route_ahead(4000.0, 2.0)
+
+static func sky_for(name: String, wet := 0.0) -> Dictionary:
+	var w: Dictionary = SKY.get(name, SKY.clear).duplicate(); w.wetness = maxf(w.get("wetness", 0.0), wet)
+	w.merge({"rain": 0.0, "snowfall": 0.0, "snow": 0.0, "fog": 0.0, "humidity": 0.45, "wind_x": 2.5, "wind_z": 1.0, "city_glow": 0.6}); return w
 
 func lab_ready() -> bool:
 	var c: Vector3 = main.cam.global_position; var o: PackedFloat64Array = main.origin
