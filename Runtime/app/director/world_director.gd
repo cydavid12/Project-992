@@ -201,6 +201,9 @@ func _ahead_m() -> float:
 
 func _guide() -> void:
 	var left := Clock.seconds_left(local)
+	if travel and fixed_place == "" and graph.portals_out.is_empty() and _due() != place:
+		_enter(_due(), "fade")                             # a place without a tunnel out: change with a fade
+		return
 	if (not travel or fixed_place == "" and available.size() > 1) and not leaving and not graph.portals_out.is_empty() and (left < 3000.0 or _due() != place):
 		var best := -1
 		var bt := 1e18

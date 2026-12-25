@@ -1,10 +1,11 @@
 # World Director (rt/director)
+Open faults and what has and has not been tested: `STATUS.md`.
 Drives the Porsche and everything around it: routes, traffic, people, signals, weather, sky clock, events, memory. GDScript only, engine-independent logic, headless.
 ```
 Runtime/director/build_all.sh miami-core miami      # road graphs into cache/director/ (all places without arguments, about 10 min)
 Runtime/app/tools/play.sh --headless -- --world=miami --frames=300
 ```
-Fetching needs: netconvert (`pip install eclipse-sumo`), osmium-tool, and the OpenStreetMap extracts of `World/geo_sources.json` in `cache/geo/_dl/` (New York: BBBike `NewYork`, saved as `newyork.osm.pbf`).
+Fetching needs: netconvert (`pip install eclipse-sumo==1.29.0.1`; plain 1.29.0 fails on a fresh machine), osmium-tool, and the OpenStreetMap extracts of `World/geo_sources.json` in `cache/geo/_dl/` (New York: BBBike `NewYork`, saved as `newyork.osm.pbf`).
 
 **Shared with rt/worldgen:** same origin (`districts/miami.json`), x east, y north, Godot = (x, z, -y). When `cache/worldgen/<place>/network.json` exists, lanes and heights are taken from it: rebuild the graph after each new network.
 **Growing world:** only roads inside the area in `places.json` are ever driven (`miami-core` = the part built first). Extend `box`, rebuild; memory of old roads is dropped when the number of roads changes.

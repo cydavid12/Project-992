@@ -131,7 +131,7 @@ func check(t: int) -> void:
 	var l: int = s.lane_of(0)
 	if l != _lane:
 		if l >= g.nl and g.conn_tls[l - g.nl] >= 0 and g.signal_of(l - g.nl, s.now) == 0:
-			note("red_ego", [l - g.nl])
+			note("red_ego", [l - g.nl, s.stat.red_ego, s.v[0], s.a[0], g.until_green(l - g.nl, s.now), g.until_red(l - g.nl, s.now - 1.0), g.until_red(l - g.nl, s.now - 0.3), _who(s, 0), s.held[0].duplicate(), g.lane_len[_lane] if _lane >= 0 else 0.0, g.lane_len[l], _lane - g.nl])
 		if l < g.nl:
 			_road(g.lane_edge[l])
 		_lane = l
@@ -242,6 +242,16 @@ func _queue(s) -> Array:
 			var q = JSON.parse_string(s.why[x].substr(s.why[x].find("[")))
 			if s.why[x].begins_with("held") or s.why[x].begins_with("yield") or s.why[x].begins_with("queue"):
 				nx = int(q[0])
+			elif s.why[x].begins_with("room"):
+				var o = s.occ.get(int(q[0]))
+				if o != null:
+					for w in range(0, o.size(), 3):
+						if o[w] != x and (nx < 0 or s.v[o[w]] < 0.3):
+							nx = o[w]
+		if nx < 0 or seen.has(nx):
+			for i in s.CAP:
+				if s.on[i] == 1 and i != x and s.pose(i, 1.0).origin.distance_to(s.pose(x, 1.0).origin) < 9.0:
+					out.append(["near", i, _who(s, i), s.why[i], s.held[i].duplicate(), snappedf(s.still[i], 1.0)])
 		x = nx
 	return out
 
