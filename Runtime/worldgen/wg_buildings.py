@@ -183,7 +183,7 @@ class City:
             q = np.asarray(p.exterior.coords)[:-1]
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
-            h.base = float(np.max(zg)) + (.15 if near else 0)
+            h.base = min(float(np.max(zg)), float(np.min(zg)) + 1.0) + (.15 if near else 0)      # on uneven ground the uphill side stands in it
             h.foot = float(np.min(zg)) - .6
             h.c = np.array([c.x, c.y])
             self.classify(h)
@@ -586,7 +586,7 @@ class City:
             P = w.p
             for s, e in ((1, .094), (-1, -.094)):
                 g = [P(u + e, z1, .3), P(u + e, z1, .3 + D), P(u + e, z1 + hs, .3 + D), P(u + e, z1 + hs, .3)]
-                uv = np.array([[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]]) / [4, 8] if s > 0 else np.array([[x, y + 1], [x, y], [x + 1, y], [x + 1, y + 1]]) / [4, 8]
+                uv = np.array([[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]]) / [4, 8] if s < 0 else np.array([[x, y + 1], [x, y], [x + 1, y], [x + 1, y + 1]]) / [4, 8]
                 if s > 0:
                     g, uv = g[::-1], uv[::-1]
                 m.quads("sign", np.stack(g)[None], uv=uv[None], c0=(q, 0, 0, 0))

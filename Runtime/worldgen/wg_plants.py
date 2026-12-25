@@ -116,16 +116,16 @@ class Plants:
         """Causeway: a dense green mass of sea grape behind the barrier, single palms above it (Runtime/recon/FACTS_miami.md)."""
         G = self.G
         side = shapely.unary_union([l.poly.buffer(16) for l in G.links if l.kind in ("trunk", "motorway", "trunk_link", "motorway_link") and not l.urban and not l.bridge])
-        side = side.intersection(G.land).difference(G.car.buffer(2.6)).difference(G.median).difference(G.paved).difference(G.urban)
+        side = side.intersection(G.land).difference(G.car.buffer(1.9)).difference(G.median).difference(G.paved).difference(G.urban)
         paths = shapely.unary_union([ln.buffer(w / 2 + 1.2) for ln, w in G.paths if ln.distance(side) < 1])
         side = side.difference(paths)
         for g in polys(side):
             if g.area < 25:
                 continue
-            q, r = self.scatter(g, 5.5, "grape")
+            q, r = self.scatter(g, 11, "grape")
             for x in q:
-                self.put("seagrape", x, r, near=2.1, scale=float(np.clip(r.normal(.95, .25), .5, 1.6)), wall=2)
-            q, r = self.scatter(g, .55, "palm")
+                self.put("seagrape", x, r, near=1.55, road=1.5, scale=float(np.clip(r.normal(.95, .25), .5, 1.6)), wall=2)
+            q, r = self.scatter(g, .9, "palm")
             for x in q:
                 self.put(str(r.choice(["palm_coconut", "palm_royal"], p=[.85, .15])), x, r, near=2.6)
 
