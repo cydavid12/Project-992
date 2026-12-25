@@ -5,11 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."; A=Runtime/app/vehicle; C=cache/runtime/vehicle; mode=2; build=1
 for a in "$@"; do case $a in --fast) mode=0;; --no-build) build=0;; *) echo "unknown option $a" >&2; exit 1;; esac; done
-if [ $build = 1 ]; then python3 Runtime/vehicle/export/make.py final; python3 Runtime/vehicle/export/vehicles.py; fi
+if [ $build = 1 ]; then python3 Runtime/vehicle/export/make.py final; python3 Runtime/vehicle/export/vehicles.py; python3 Runtime/vehicle/export/fleet.py; fi
 [ -f $C/car_L0.glb ] || { echo "nothing exported yet: run without --no-build" >&2; exit 1; }
 mkdir -p $A/assets; echo '*' > $A/.gitignore
 cp -r Runtime/vehicle/godot/. $A/; cp -ru $C/. $A/assets/
-cd $A/assets; rm -f traffic/stamp.json
+cd $A/assets; rm -f traffic/stamp.json traffic/fleet_stamp.json
 find . -name '*.png' | sed 's|^\./||' | while read -r f; do      # with mip levels; normal maps marked as such
   grep -qs "compress/mode=$mode" "$f.import" && continue
   n=0; case $f in *_normal.png) n=1;; esac

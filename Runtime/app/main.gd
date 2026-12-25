@@ -23,6 +23,7 @@ var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
 var _traffic := {}
 var _kinds := {}
+var _service: GDScript                 # vehicle/fleet.gd: now and then a car of the simulation is a police car, an ambulance, a bin lorry
 var _spare := {}
 var signals := StreetSignals.new()
 var _label: Label
@@ -290,6 +291,7 @@ func _frame(delta: float, eager: bool) -> void:
 func _load_traffic() -> void:
 	var dir := "res://vehicle/traffic"
 	if not opt.has("standins") and DirAccess.dir_exists_absolute(dir):
+		if ResourceLoader.exists("res://vehicle/fleet.gd"): _service = load("res://vehicle/fleet.gd")
 		for f in ResourceLoader.list_directory(dir):
 			if f.ends_with(".tscn") or f.ends_with(".scn"): _kinds[f.get_basename()] = load(dir.path_join(f))
 
@@ -308,7 +310,7 @@ func _place_traffic(delta: float) -> void:
 	var seen := {}
 	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
 		seen[t.id] = true
-		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, hash(t.id))
+		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(_service.dress(t.kind, hash(t.id), float(_clock().second_of_day) / 3600.0) if _service else t.kind, hash(t.id))
 		if venue and venue.is_inside_tree(): venue.settle(t)
 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
 		if c.has_method("drive"): c.drive(t, delta)

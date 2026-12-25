@@ -6,7 +6,7 @@ const SCENES := {
 	"supercar_pass": {"do": "car", "cars": ["exotic"], "way": "pass"}, "supercar_falls_behind": {"do": "car", "cars": ["exotic"], "way": "behind"}, "supercar_convoy": {"do": "car", "cars": ["exotic", "exotic", "exotic"], "way": "pass"}, "supercar_parade": {"do": "car", "cars": ["exotic", "exotic", "exotic", "exotic", "exotic"], "way": "pass"},
 	"classic_racer": {"do": "car", "cars": ["classic"], "way": "oncoming"}, "classic_roadster": {"do": "car", "cars": ["roadster"], "way": "oncoming"}, "vintage_line": {"do": "car", "cars": ["classic", "classic", "classic"], "way": "oncoming"}, "gold_supercar": {"do": "car", "cars": ["wedge"], "way": "pass", "paint": [0.55, 0.33, 0.07, 1.0]}, "convertible_alongside": {"do": "car", "cars": ["roadster"], "way": "pace"},
 	"black_car": {"do": "car", "cars": ["suv_large"], "way": "oncoming", "paint": [0.004, 0.004, 0.005, 0.2]}, "black_car_again": {"do": "car", "cars": ["suv_large"], "way": "oncoming", "paint": [0.004, 0.004, 0.005, 0.2]}, "headlamp_flash": {"do": "car", "cars": ["exotic"], "way": "oncoming", "flash": true}, "cab_crosses": {"do": "car", "cars": ["taxi_yellow"], "way": "oncoming"},
-	"police_passes_on_call": {"do": "car", "cars": ["suv"], "way": "pass", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0]}, "motorcyclist": {"do": "car", "cars": ["motorcycle"], "way": "pass", "paint": [0.01, 0.01, 0.012, 0.3]}, "light_trail_rider": {"do": "car", "cars": ["motorcycle"], "way": "pass", "trail": true}, "scooters": {"do": "car", "cars": ["scooter", "scooter"], "way": "oncoming"},
+	"police_passes_on_call": {"do": "car", "cars": ["on_call"], "way": "pass", "siren": true}, "motorcyclist": {"do": "car", "cars": ["motorcycle"], "way": "pass", "paint": [0.01, 0.01, 0.012, 0.3]}, "light_trail_rider": {"do": "car", "cars": ["motorcycle"], "way": "pass", "trail": true}, "scooters": {"do": "car", "cars": ["scooter", "scooter"], "way": "oncoming"},
 	"ski_bus": {"do": "car", "cars": ["ski_bus"], "way": "oncoming"}, "snowplough": {"do": "car", "cars": ["snowplough"], "way": "oncoming"},
 	"junction_bump": {"do": "crash", "a": "merge_touch", "at": "lane"}, "load_shed": {"do": "crash", "a": "spill_boxes", "at": "lane"}, "lemon_truck": {"do": "crash", "a": "spill_lemons", "at": "lane"}, "supercar_spin": {"do": "crash", "a": "spin_wet", "at": "road", "guests": true}, "hydrant_jet": {"do": "crash", "a": "hydrant", "at": "lane", "water": true}, "snowbank_slide": {"do": "crash", "a": "snowbank", "at": "lane"}, "recovery_truck": {"do": "crash", "a": "aftermath", "at": "lane", "loop": true},
 	"dolphins": {"do": "sea", "a": "dolphins", "most": 260}, "dolphins_bay": {"do": "sea", "a": "dolphins", "most": 400}, "two_whales": {"do": "sea", "a": "two_whales", "most": 900}, "orca_pod": {"do": "sea", "a": "orca_pod", "most": 700},
@@ -19,7 +19,7 @@ const SCENES := {
 	"hologram_fish": {"do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
 	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
 	"steam_burst": {"do": "steam"}, "geyser": {"do": "geyser"}, "petals": {"do": "petals"}, "holiday_lights": {"do": "strings"}, "halloween_lights": {"do": "strings", "warm": true},
-	"villain_chase": {"do": "cross", "a": "villain_chase", "lit": true}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
+	"villain_chase": {"do": "cross", "a": "villain_chase", "lit": true}, "police_side_street": {"do": "cross", "car": "on_call", "siren": true, "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
 	"train_passes": {"do": "mover"}, "metro": {"do": "mover"}, "freight_train": {"do": "mover"}, "steam_train": {"do": "mover"},
 	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 48, "side": -3.6, "rows": 3, "confetti": true, "road": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
 	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 95, "wash": [1.0, 0.42, 0.40], "scale": 2.2}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
@@ -251,11 +251,14 @@ static func yaw_of(d: Vector3) -> float: return atan2(-d.x, -d.z)
 
 # ---------------------------------------------------------------- cars that visit
 func _car(kind: String, sd: int) -> TrafficCar:
+	if kind == "on_call": kind = FleetCar.on_call(sd)
+	if FleetCar.has(kind): var f := FleetCar.make(kind); add_child(f); return f
 	var c := TrafficCar.new(); var all := ["wedge", "hyper", "gt", "roadster"]; c.kinds = PackedStringArray([all[absi(sd) % 4] if kind == "exotic" else kind]); add_child(c); return c
 
 func _open_car(s: Dictionary) -> String:
 	var on := oncoming(90.0) if s.way == "oncoming" else 0.0; var left := -3.3 if not ctx.left_hand else 3.3
 	if s.way == "oncoming" and on == 0.0: return "wait"
+	if SCENES[s.id].cars[0] == "on_call" and not FleetCar.ready_for(FleetCar.on_call(int(s.e.seed))): return "wait"
 	if s.way != "oncoming" and ctx.speed < 3.0: return "wait"
 	s.side = on if s.way == "oncoming" else left; s.cars = [] ; var k := 0
 	for n: String in SCENES[s.id].cars:
@@ -288,13 +291,14 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		var q := way(c.s, c.off); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0)); n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 235.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
+		if s.get("siren", false): st.call = 2
 		if s.get("flash", false) and c.s < 80.0 and c.s > 30.0 and fmod(s.t, 0.5) < 0.22: st.lights = true
 		n.drive(st, delta)
 		if s.has("paint"): var x: Array = s.paint; n._put("paint", Vector4(x[0], x[1], x[2], x[3]))
-		if s.get("siren", false): _siren(s, n, s.t)
+		if s.get("siren", false) and not n is FleetCar: _siren(s, n, s.t)
 		if s.get("hop", false): n.position.y += absf(sin(s.t * 5.2)) * 0.16 * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0); n.rotation.x = 0.05 * sin(s.t * 5.2) * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0)
 		if s.get("trail", false): _ribbon(s, rel(p) + Vector3(0, 0.55, 0) - d * -0.9)
-		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": 4.6, "width": 1.95, "y": p.y, "hazard": false, "ahead_m": c.s})
+		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": maxf(4.6, float(n._now.info.L)), "width": 1.95, "y": p.y, "hazard": false, "ahead_m": c.s})
 		if (c.s > -45.0 if s.way != "pass" else c.s < 232.0) and not (s.way == "pace" and c.s > 230.0) and s.t < 75.0: alive = true
 	return alive
 
@@ -602,6 +606,7 @@ func crossing(a: float, b: float) -> Array:
 	return []
 
 func _open_cross(s: Dictionary) -> String:
+	if s.get("car") is String and s.car == "on_call" and not FleetCar.ready_for(FleetCar.on_call(int(s.e.seed))): return "wait"
 	var q := crossing(45.0, 130.0)
 	if q.is_empty() or Vector2(q[0].x - ctx.x, q[0].z - ctx.z).normalized().dot(ctx.fwd) < 0.97: return "wait"
 	s.p = q[0]; s.d = q[1] * float(s.e.side)
@@ -617,8 +622,8 @@ func _run_cross(s: Dictionary, _d: float, _t: Array) -> bool:
 				for q in ["needle", "wasp", "ram"]: var l := SpotLight3D.new(); l.spot_range = 34.0; l.spot_angle = 34.0; l.light_energy = 7.0; l.light_color = Color(1.0, 0.86, 0.66); s.actor.add_child(l); s.lamps.append([l, s.actor.piece("SHOW_vil_" + q)]); var g := OmniLight3D.new(); g.omni_range = 9.0; g.light_energy = 0.9; g.light_color = Color(1.0, 0.45, 0.25); g.position = Vector3(0, 2.6, 2.5); l.add_child(g)
 			for q: Array in s.lamps: var w: Vector3 = s.actor.where(q[1], s.t); var v: Vector3 = w - s.actor.where(q[1], maxf(s.t - 0.15, 0.0)); (q[0] as Node3D).position = w + Vector3(0, 0.9, 0); if v.length() > 0.05: (q[0] as Node3D).rotation.y = yaw_of(v)
 		s.actor.at(s.t); s.actor.position = rel(s.p); return s.t < s.actor.seconds
-	var x = -95.0 + float(s.v) * s.t; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.v, "night": ctx.night, "wetness": ctx.wetness}, _d); n._put("paint", Vector4(s.paint[0], s.paint[1], s.paint[2], s.paint[3])); _siren(s, n, s.t)
-	guests.append({"id": "cross", "x": p.x, "z": p.z, "yaw": yaw_of(s.d), "speed": s.v, "length": 4.7, "width": 1.9, "hazard": false, "ahead_m": along(p)}); return x < 110.0
+	var x = -95.0 + float(s.v) * s.t; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.v, "night": ctx.night, "wetness": ctx.wetness, "call": 2}, _d)
+	guests.append({"id": "cross", "x": p.x, "z": p.z, "yaw": yaw_of(s.d), "speed": s.v, "length": maxf(4.7, float(n._now.info.L)), "width": 1.9, "hazard": false, "ahead_m": along(p)}); return x < 110.0
 
 func _open_rail(s: Dictionary) -> String:
 	var side := oncoming(90.0)

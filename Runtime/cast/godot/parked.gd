@@ -6,6 +6,7 @@ var fill := 0.78
 var most := 46                         # cars at once: the nearest bays win, car parks behind the houses wait
 var _p := PackedVector3Array(); var _yaw := PackedFloat32Array(); var _cells := {}
 var _on := {}; var _spare := {}; var _wait := 0.0
+var reserved := {}                     # bays that a service scene (FleetKerb) holds
 var _scenes := {}
 
 func _ready() -> void:
@@ -17,6 +18,11 @@ func open(dir: String) -> void:
 	if d.is_empty(): return
 	_p = CastStore.vec3(d.bay_p); _yaw = d.bay_yaw
 	for i in _p.size(): _cells.get_or_add(Vector2i(floori(_p[i].x / 64.0), floori(_p[i].z / 64.0)), []).append(i)
+
+func reserve(i: int) -> void:
+	reserved[i] = true
+	if _on.has(i): _drop(i)
+func release(i: int) -> void: reserved.erase(i)
 
 func _drop(i: int) -> void:
 	var n: Node3D = _on[i]; n.hide(); _spare.get_or_add(n.get_meta("kind"), []).append(n); _on.erase(i)
@@ -44,7 +50,7 @@ func step(delta: float, ctx: Dictionary) -> void:
 			for y in range(-2, 3):
 				for i: int in _cells.get(c + Vector2i(x, y), []):
 					var v := Vector2(_p[i].x - car.x, _p[i].z - car.z); var f := v.dot(ctx.fwd); var far := v.length() + (60.0 if f < -12.0 else 0.0) + maxf(absf(v.dot(ctx.fwd.orthogonal())) - 14.0, 0.0) * 1.5
-					if far > REACH or _blocked(i) or (hash([i, int(ctx.hour / 5.0), 992]) % 1000) * 0.001 > fill: continue
+					if far > REACH or reserved.has(i) or _blocked(i) or (hash([i, int(ctx.hour / 5.0), 992]) % 1000) * 0.001 > fill: continue
 					near.append([far, i])
 		near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); near.resize(mini(near.size(), most)); var want := {}
 		for q: Array in near: want[q[1]] = true
