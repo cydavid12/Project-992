@@ -23,7 +23,11 @@ def bleach(m, a, b):
     ragged = n.mul(n.m("SUBTRACT", n.noise(5., 4., .7), .5), .10); tar = n.step(.075, .045, n.add(d, ragged)); gap = n.step(.012, .006, d)
     c = n.mix(c, (.022, .021, .020), n.mul(tar, n.step(.30, .42, n.noise(.6, 2.)))); c = n.mix(c, (.006, .006, .006), gap)
     crack = n.voronoi(.42, "DISTANCE_TO_EDGE", None).outputs["Distance"]; c = n.gain(c, n.lerp(1., .35, n.mul(n.step(.006, .001, crack), n.step(.52, .60, big))))
-    old = bsdf.inputs["Base Color"].links[0].from_socket; L.new(n.mix(old, c, on), bsdf.inputs["Base Color"])
+    old = bsdf.inputs["Base Color"].links[0].from_socket
+    cut = n.node("ShaderNodeTexWhiteNoise"); cz = n.node("ShaderNodeCombineXYZ"); n.put(cz.inputs[0], n.m("FLOOR", n.m("DIVIDE", n.add(x, 5.475), 1.825))); n.put(cz.inputs[1], n.m("FLOOR", n.m("DIVIDE", y, 8.7))); L.new(cz.outputs[0], cut.inputs["Vector"]); pick = n.split(cut.outputs["Color"])
+    old = n.gain(old, n.lerp(1., n.lerp(.50, 1.22, pick[1]), n.step(.86, .861, cut.outputs["Value"])))                    # rectangular repairs of different ages
+    old = n.gain(old, n.mul(n.lerp(.70, 1.20, n.step(.30, .70, n.noise(.075, 5., .62))), n.lerp(.80, 1.12, n.step(.3, .7, n.noise(.9, 5., .7, n.rc(.06, 2.2)))), n.lerp(1., .70, n.attr("wear"))))
+    L.new(n.mix(old, c, on), bsdf.inputs["Base Color"])
     r = bsdf.inputs["Roughness"]; ro = r.links[0].from_socket if r.links else r.default_value; L.new(n.lerp(ro, n.lerp(.86, .62, tar), on), r)
     return m
 
@@ -108,6 +112,9 @@ def wear(P):
         for s in np.linspace(lap.BR0, lap.BR1, 7) if ego else lap.LAP - np.linspace(lap.BR0, lap.BR1, 7):     # finger joints of the bridge spans, rust bleeding from the steel
             for ds, h, kd, a in ((0, .05, "tar", 1.), (.0, .42, "rust", .8)):
                 u = np.linspace(-6.6, 8.4, 24); w = np.array([-1, -.4, .4, 1.]); S = s + ds + h * w[None] + 0 * u[:, None]; U = np.repeat(u[:, None], 4, 1); X = np.array(sf.point(S, U)); X[..., 2] += .0040 if kd == "rust" else .0050; kinds[kd].grid(X, S, U, np.repeat((a * (1 - w * w * .8))[None], len(u), 0))
+    for u in (6.1, 7.95):
+        for q in np.arange(lap.BLV0 - 12, lap.LINE - 14, 11.):
+            band("tyre", P.surf[0], q, q + 14, lambda v, u=u: 0 * v + u + .05 * np.sin(v / 7), .30, amp=.62, fade=2.5)
     mats = dict(tyre=decal("tyre", (.017, .017, .018), .7, 2.6, .34, .62, .25), oil=decal("oil", (.014, .012, .010), .34, 3.2, .36, .60, 1., .6), tar=decal("tar", (.012, .012, .013), .42, 9., .10, .30, 1., .6),
                 patch=None, sand=decal("sand", (.47, .40, .30), .95, 1.7, .40, .72, .4, .2), rust=decal("rust", (.16, .065, .025), .9, 2.4, .42, .74, .3, .2))
     for k, f in kinds.items():
@@ -119,7 +126,7 @@ def wear(P):
 def paint(P):
     """Red bus lane with worn lettering and bicycle marks on the outer shoulder of the boulevard."""
     sf = P.surf[0]; f = Film(); s = np.arange(lap.BLV0 - 12, lap.LINE - 3, .8); w = np.linspace(5.72, 8.36, 9); S, U = np.meshgrid(s, w, indexing="ij"); X = np.array(sf.point(S, U)); X[..., 2] += .0030; f.grid(X, S, U, np.ones_like(S) * .97)
-    f.build("MIA_BusLane", decal("buslane", (.30, .052, .032), .8, 1.3, .16, .40, .5, .3), P.one)
+    f.build("MIA_BusLane", decal("buslane", (.185, .046, .034), .85, 1.1, .30, .56, .35, .25), P.one)
     glyph = dict(B="1111 1001 1110 1001 1111", U="1001 1001 1001 1001 0110", S="0111 1000 0110 0001 1110", O="0110 1001 1001 1001 0110", N="1001 1101 1011 1001 1001", L="1000 1000 1000 1000 1111", Y="1001 1001 0110 0110 0110")
     g = Film()
     for s0 in np.arange(lap.BLV0 + 6, lap.LINE - 26, 44.):
@@ -147,10 +154,14 @@ def boulevard(P):
             g.grid(np.stack([np.c_[x + v * np.cos(h), y + v * np.sin(h), z - d - (.012 * (v - 9.4))] for v, d in zip((w[0], w[0], w[1], w[2], w[3], w[3]), (.3, .01, 0, 0, .01, .3))], 1), "path")
     P.one.objects.link(bpy.data.objects.new("MIA_Pavement", g.mesh("MIA_Pavement", P.mats)))
     kit = B.Kit("miablv", seed=61, route=P.cam_path.tolist()); s = lap.BLV0 + 1.; P.fronts = []; names = ("LUNARA", "SEA GRAPE", "MARLOW", "CORALINE", "THE PALMETTO", "AVALINA", "TRADEWIND", "SOL Y SAL", "HALCYON")
+    import stores; shops = stores.Street("mia", seed=17); P.shops = shops; ask = {1: "icecream", 3: "surf", 5: "ventanita"}
     i = 0
     while s < lap.BLV1 + 4:
         w = float(rng.uniform(15.5, 22)); fl = int(rng.choice([3, 3, 4, 5])); c = s + w / 2; x, y, h = (float(q) for q in P.land.axis(c)); X, Y = x + FRONT * math.cos(h), y + FRONT * math.sin(h); z = float(base(np.array([c]))[0]) - .10
-        yaw = B.face(X, Y, x, y); q = kit.add("deco_hotel", at=(X, Y, z), yaw=yaw, width=w, depth=24., floors=fl, tint=PASTEL[i % 8], sign=names[i % 9], wear=float(rng.uniform(.9, 1.4)), clutter=False)
+        yaw = B.face(X, Y, x, y)
+        if i in ask:
+            sh = shops.add(ask[i], at=(X, Y, z + .10), yaw=yaw); q = shops.over(kit, "deco_hotel", sh, floors=fl, tint=PASTEL[i % 8]); w = float(q.width); P.fronts.append((X, Y, yaw, w, float(q.height))); s += w + 1.2; i += 1; continue
+        q = kit.add("deco_hotel", at=(X, Y, z), yaw=yaw, width=w, depth=24., floors=fl, tint=PASTEL[i % 8], sign=names[i % 9], wear=float(rng.uniform(.9, 1.4)), clutter=False)
         P.fronts.append((X, Y, yaw, w, float(q.height))); k = lambda v, d=0.: (X + v * math.cos(yaw) + d * math.sin(yaw), Y + v * math.sin(yaw) - d * math.cos(yaw), z + .10)
         kit.part("street_awning", at=k(0), yaw=yaw, w=2.8, d=3.4)
         for v in (-w * .33, w * .33):
@@ -161,7 +172,7 @@ def boulevard(P):
         s += w + float(rng.choice([.4, 1.8, 3.6])); i += 1
     for q, d, hh in ((342., 72, 46.), (398., 78, 62.), (452., 70, 38.)):   # apartment slabs behind the row
         x, y, h = (float(v) for v in P.land.axis(q)); X, Y = x + d * math.cos(h), y + d * math.sin(h); kit.add("condo", at=(X, Y, 2.2), yaw=B.face(X, Y, x, y), floors=int(hh / 3.2), width=30., tint=PASTEL[int(q) % 5])
-    kit.build(P.one); P.kits.append(kit); umbrellas(P, rng)
+    kit.build(P.one); P.kits.append(kit); c = P.at((lap.BLV0 + lap.BLV1) / 2, 0.); shops.build(P.one, camera=(float(c[0]), float(c[1]), 3.), season="summer"); shops.set_env(hour=17., grime=.6, gain=.5); umbrellas(P, rng)
     return kit
 
 

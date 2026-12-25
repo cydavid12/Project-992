@@ -522,5 +522,7 @@ class Place:
             pose, d, br, l, r = self.roadster; tb = float(self.tm[i]); pose(distance=float(d[i]), brake=float(min(br[i], 1)), turn_l=supercars.blink(tb) * float(r[i]), turn_r=supercars.blink(tb) * float(l[i])); b = supercars.blink(tb) * float(self.truck_on[i]); self.truck.set_lamps(turn_l=b, turn_r=b)
         if hasattr(self, "crowd"):
             self.crowd.pose(int(f + self.f0()) + 1)
+        if hasattr(self, "shops"):
+            self.shops.pose(int(f + self.f0()) + 1)
         if hasattr(self, "water"):
             self.bay.update(self.water, (f + self.f0()) / 30.)
