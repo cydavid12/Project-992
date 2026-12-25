@@ -1,0 +1,234 @@
+{
+ "schema": "p992.geo-sources/1",
+ "overture": {
+  "release": "2026-12-16.0",
+  "licence": "osm + overture"
+ },
+ "licences": {
+  "osm": {
+   "name": "Open Database License 1.0",
+   "page": "https://www.openstreetmap.org/copyright",
+   "credit": "© OpenStreetMap contributors (ODbL 1.0)"
+  },
+  "overture": {
+   "name": "ODbL 1.0 (buildings, base, transportation)",
+   "page": "https://docs.overturemaps.org/attribution/",
+   "credit": "© OpenStreetMap contributors, Overture Maps Foundation, Microsoft Global ML Building Footprints, Google Open Buildings, Esri Community Maps contributors"
+  },
+  "tinitaly": {
+   "name": "CC BY 4.0",
+   "page": "https://tinitaly.pi.ingv.it/",
+   "credit": "TINITALY 1.1, Tarquini et al. 2023, INGV, CC BY 4.0, doi 10.13127/tinitaly/1.1"
+  },
+  "plateau": {
+   "name": "Public Data License 1.0 (compatible with CC BY 4.0)",
+   "page": "https://www.mlit.go.jp/plateau/site-policy/",
+   "credit": "Project PLATEAU, MLIT Japan, 3D city model of Shinjuku-ku 2025 (processed)"
+  },
+  "gsi": {
+   "name": "GSI content terms (compatible with CC BY 4.0)",
+   "page": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+   "credit": "Geospatial Information Authority of Japan, elevation tiles DEM5A (processed)"
+  }
+ },
+ "places": {
+  "amalfi": {
+   "origin": [
+    40.625832,
+    14.498971
+   ],
+   "start": [
+    40.625832,
+    14.498971
+   ],
+   "end": [
+    40.629936,
+    14.487659
+   ],
+   "direction": "west, sea on the left",
+   "traffic_side": "right",
+   "credits": [
+    "tinitaly",
+    "osm",
+    "overture"
+   ],
+   "max_grade": 0.06,
+   "height_note": "modelled: smooth line of least total difference to the 10 m terrain, steepness at most 6 % (assumed); real road level not surveyed"
+  },
+  "tokyo": {
+   "origin": [
+    35.691878,
+    139.707671
+   ],
+   "start": [
+    35.691878,
+    139.707671
+   ],
+   "end": [
+    35.69422,
+    139.693198
+   ],
+   "direction": "west, Kabukicho on the right",
+   "traffic_side": "left",
+   "credits": [
+    "plateau",
+    "gsi",
+    "osm"
+   ],
+   "height_note": "PLATEAU road surface where present, else GSI terrain"
+  }
+ },
+ "files": {
+  "tinitaly": {
+   "url": "https://tinitaly.pi.ingv.it/data_1.1/w45095_s10/w45095_s10.zip",
+   "as": "tinitaly_w45095.zip",
+   "licence": "tinitaly",
+   "sha256": "487f6970dc81ac74c1ea69c023a7c4370020b152dd703300efe639cd1365a86a",
+   "bytes": 63089612
+  },
+  "osm_campania": {
+   "url": "https://download.openstreetmap.fr/extracts/europe/italy/campania-latest.osm.pbf",
+   "as": "campania.osm.pbf",
+   "licence": "osm",
+   "moving": true,
+   "sha256": "809ccd93589b94f4bfd397af7f890ce50c3038663a59074805841b23ae42eb78",
+   "bytes": 90968526,
+   "seen": "2026-12-25"
+  },
+  "osm_tokyo": {
+   "url": "https://download.bbbike.org/osm/bbbike/Tokyo/Tokyo.osm.pbf",
+   "as": "tokyo.osm.pbf",
+   "licence": "osm",
+   "moving": true,
+   "sha256": "cca4f1abd01cf94fe55c03180047a7ed0117d9fb9b43059bddd52de8163e4f63",
+   "bytes": 93171715,
+   "seen": "2026-12-25"
+  },
+  "plateau_bldg_53394524": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/bldg/53394524_bldg_6697_op.gml",
+   "as": "plateau_53394524_bldg.gml",
+   "licence": "plateau",
+   "sha256": "898b7a3ad90f712e1eb6a392cb47be725ec41c74fc73e756f8cc9351d80a0dcc",
+   "bytes": 76172229
+  },
+  "plateau_bldg_53394525": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/bldg/53394525_bldg_6697_op.gml",
+   "as": "plateau_53394525_bldg.gml",
+   "licence": "plateau",
+   "sha256": "6ee3ab2254dd634b437ebc2afbb5dbb430acb9cc5c2f7cfe687ca637f403d327",
+   "bytes": 94275150
+  },
+  "plateau_bldg_53394526": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/bldg/53394526_bldg_6697_op.gml",
+   "as": "plateau_53394526_bldg.gml",
+   "licence": "plateau",
+   "sha256": "b6a84b0148dff5a33fbaf012549eb482979ffa75fd9f764f20fb9a7434fcda3c",
+   "bytes": 62700939
+  },
+  "plateau_bldg_53394534": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/bldg/53394534_bldg_6697_op.gml",
+   "as": "plateau_53394534_bldg.gml",
+   "licence": "plateau",
+   "sha256": "a8433e431bf467945ed9aa65e3d673e67471a0f4feb432c22c9bbb115eeace25",
+   "bytes": 62844441
+  },
+  "plateau_bldg_53394535": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/bldg/53394535_bldg_6697_op.gml",
+   "as": "plateau_53394535_bldg.gml",
+   "licence": "plateau",
+   "sha256": "f409d890918d4a980a508ca084393d403b6e2f437be94f599f5f4f2ac4fe1114",
+   "bytes": 124173341
+  },
+  "plateau_bldg_53394536": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/bldg/53394536_bldg_6697_op.gml",
+   "as": "plateau_53394536_bldg.gml",
+   "licence": "plateau",
+   "sha256": "a5de4cd723119dd97b2c578db6247bba99a1ed2fb0f29824879d5ad5ab97009d",
+   "bytes": 138190372
+  },
+  "plateau_tran_53394525": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/tran/53394525_tran_6697_op.gml",
+   "as": "plateau_53394525_tran.gml",
+   "licence": "plateau",
+   "sha256": "5b6e432a857c3241766abcda3c3c596b5ff8f298e1ae95051619fbb191c4c195",
+   "bytes": 34370375
+  },
+  "plateau_tran_53394526": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/tran/53394526_tran_6697_op.gml",
+   "as": "plateau_53394526_tran.gml",
+   "licence": "plateau",
+   "sha256": "2ff55bf2847f8f9ce30dff083a3fedf77599390d08644002b56c8cf50fe829d5",
+   "bytes": 11415006
+  },
+  "plateau_tran_53394535": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/tran/53394535_tran_6697_op.gml",
+   "as": "plateau_53394535_tran.gml",
+   "licence": "plateau",
+   "sha256": "1141159b90ee2a901eae0b4afa76ebd11141296caa97fa5ac9cd87a5ee07db6c",
+   "bytes": 31785752
+  },
+  "plateau_tran_53394536": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/tran/53394536_tran_6697_op.gml",
+   "as": "plateau_53394536_tran.gml",
+   "licence": "plateau",
+   "sha256": "b6732ec989aebb843e71c9707efee32686980d0f51244e25cc691d0e4f84a019",
+   "bytes": 25412513
+  },
+  "plateau_frn_53394525": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/frn/53394525_frn_6697_op.gml",
+   "as": "plateau_53394525_frn.gml",
+   "licence": "plateau",
+   "sha256": "90041401b386002786d1880489b755dcefe9ff7246d51a6e63b6fdbcb326a3b4",
+   "bytes": 1487872
+  },
+  "plateau_frn_53394526": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/frn/53394526_frn_6697_op.gml",
+   "as": "plateau_53394526_frn.gml",
+   "licence": "plateau",
+   "sha256": "740f9a030f2d5a1659354b9a0fb805b98b4e33676fdb3fdd521af962078d5f61",
+   "bytes": 43201432
+  },
+  "plateau_frn_53394535": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/frn/53394535_frn_6697_op.gml",
+   "as": "plateau_53394535_frn.gml",
+   "licence": "plateau",
+   "sha256": "19c40c36a09ca0a009bf1787ba0f48cda71270534265167d9f4dcaf56f868b01",
+   "bytes": 2490697
+  },
+  "plateau_frn_53394536": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/frn/53394536_frn_6697_op.gml",
+   "as": "plateau_53394536_frn.gml",
+   "licence": "plateau",
+   "sha256": "8ec233d1d584adbe19616b7cd5f5d04f7f80c4e2ce8181e9949aa3b55bab8d7b",
+   "bytes": 153007776
+  },
+  "plateau_veg_53394536": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/veg/53394536_veg_6697_op.gml",
+   "as": "plateau_53394536_veg.gml",
+   "licence": "plateau",
+   "sha256": "6c892191ecc569b80e191a52117785d74465b9982275ac29f75345b2846bdd02",
+   "bytes": 14073521
+  },
+  "plateau_brid_53394525": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/brid/53394525_brid_6697_op.gml",
+   "as": "plateau_53394525_brid.gml",
+   "licence": "plateau",
+   "sha256": "b2d0aaf7718a96a88cd6c32c4ab3b398cb58ed12950cf95d44c2abe63ac6126d",
+   "bytes": 7147621
+  },
+  "plateau_brid_53394526": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/brid/53394526_brid_6697_op.gml",
+   "as": "plateau_53394526_brid.gml",
+   "licence": "plateau",
+   "sha256": "8dbb8114af5a564e5abc1b56a4fec0f00bd08af1254d21b76c55210748832961",
+   "bytes": 3039176
+  },
+  "plateau_brid_53394535": {
+   "url": "https://assets.cms.plateau.reearth.io/assets/84/48ebed-93d8-4196-bdda-e1db9590d3d1/13104_shinjuku-ku_pref_2025_citygml_1_op/udx/brid/53394535_brid_6697_op.gml",
+   "as": "plateau_53394535_brid.gml",
+   "licence": "plateau",
+   "sha256": "1863e93e7c1c6cf266ee34e8cc4843c8e8ecd4fcd892c4b8b9e8dc01858563d9",
+   "bytes": 2731841
+  }
+ }
+}
