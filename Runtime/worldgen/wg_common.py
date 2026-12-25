@@ -61,6 +61,13 @@ def path_tiles(d, reach=1):
     return {(x + a, y + b) for x, y in t for a in range(-reach, reach + 1) for b in range(-reach, reach + 1)}
 
 
+def path_line(d):
+    """The set path as a line, x east, y north; None when the place has none yet."""
+    from shapely.geometry import LineString
+    p = os.path.join(ROOT, d.get("path") or "Runtime/director/paths/%s.json" % d["slug"])
+    return LineString([(q[0], -q[2]) for q in json.load(open(p))["line"]]) if os.path.exists(p) else None
+
+
 class Local:
     """A city-sized polygon cut into cells, for many small questions. distance() is exact up to `reach` metres and never less than `reach` beyond."""
 

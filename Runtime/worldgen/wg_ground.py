@@ -552,6 +552,10 @@ class Ground:
                 z = self.H(xy) + self.offset(k, xy) + dip
                 a = self.grain(xy)
                 uv = np.stack([xy[:, 0] * np.cos(a) + xy[:, 1] * np.sin(a), -xy[:, 0] * np.sin(a) + xy[:, 1] * np.cos(a)], 1)
+                if k in ("road", "slab", "shoulder"):            # soup: every triangle keeps its own lane direction
+                    xy, z, uv, n = xy[f].reshape(-1, 2), z[f].ravel(), uv[f].reshape(-1, 2), self.normal(xy)[f].reshape(-1, 3)
+                    m.add(self.MAT[k], np.c_[xy, z], np.arange(len(xy)).reshape(-1, 3), n=n, uv=uv, uv2=self.lane_dir(xy))
+                    continue
                 m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
         if "road" in cl:
             self.kerbs(m, cl, B, lod)
@@ -565,6 +569,32 @@ class Ground:
             self.pool_walls(m, cl, B)
         self.cl = cl
         return m
+
+    def lane_dir(self, xy):
+        """Direction of the lane at every corner of a triangle soup, as a unit vector in engine axes (x, z). An axis without a sense: the three corners of a triangle agree in sign, so it can be interpolated."""
+        if not hasattr(self, "_dirs"):
+            l = [l for l in self.links if not l.bridge]
+            self._dirs = [q for q in l if q.kind != "service"], [q for q in l if q.kind == "service"]
+            self._dirs = [(q, STRtree([LineString(o.p) for o in q])) for q in self._dirs]
+        d, best = np.tile([1.0, 0.0], (len(xy), 1)), np.full(len(xy), 1e9)
+        pt = shapely.points(xy)
+        for ls, tree in self._dirs:                              # streets first; a driveway only where no street is near
+            if not ls:
+                continue
+            (a, b), r = tree.query_nearest(pt, return_distance=True, all_matches=False)
+            half = np.array([max(float(np.max(np.abs(ls[i].ul))), float(np.max(np.abs(ls[i].ur)))) for i in b])
+            use = (best[a] > 0) & (r - half < best[a] - 1)
+            for i in np.unique(b[use]):
+                k = a[use & (b == i)]
+                t = np.gradient(ls[i].p, axis=0)
+                t /= np.maximum(np.hypot(*t.T), 1e-9)[:, None]
+                s = shapely.line_locate_point(LineString(ls[i].p), pt[k])
+                d[k] = np.stack([np.interp(s, ls[i].s, t[:, 0]), -np.interp(s, ls[i].s, t[:, 1])], 1)
+                best[k] = np.maximum(r[np.isin(a, k)] - half[np.isin(a, k)], 0)
+        t = d.reshape(-1, 3, 2)
+        t = t * np.where((t * t[:, :1]).sum(-1, keepdims=True) < 0, -1, 1)
+        t = t.reshape(-1, 2)
+        return t / np.maximum(np.hypot(*t.T), 1e-6)[:, None]
 
     def grain(self, xy):
         """Direction of the paving pattern: that of the street grid of the town, so slabs line up with the kerbs."""
@@ -971,7 +1001,9 @@ class Ground:
                     w = float(np.mean(np.hypot(u1 - u0, h1 - h0)))
                     uv = np.stack([np.c_[u0[:-1] if mat == "road_concrete" else 0 * st[:-1], st[:-1]], np.c_[u0[1:] if mat == "road_concrete" else 0 * st[1:], st[1:]], np.c_[u1[1:] if mat == "road_concrete" else 0 * st[1:] + w, st[1:]], np.c_[u1[:-1] if mat == "road_concrete" else 0 * st[:-1] + w, st[:-1]]], 1)[own]
                     n = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
-                    m.quads(mat, q if True else q, n=None, uv=uv)
+                    mid = l.at((st[:-1] + st[1:]) / 2 + .5) - l.at((st[:-1] + st[1:]) / 2 - .5)
+                    mid = mid / np.maximum(np.hypot(*mid.T), 1e-9)[:, None]
+                    m.quads(mat, q, n=None, uv=uv, uv2=np.c_[mid[:, 0], -mid[:, 1]][own] if mat == "road_concrete" else None)
             if self.by_scan:                                     # closed ends of the parapets
                 for k, on in ((0, own[0]), (-1, own[-1])):
                     for (mat, pts) in prof[4:] if on else ():
