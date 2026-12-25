@@ -294,9 +294,13 @@ class City:
         if h.z_min:
             h.gh, h.n = 0.0, max(1, int(round((h.H - h.z_min) / q["fh"])))
             h.fh = (h.H - h.z_min) / h.n
+            low = h.H - h.z_min < 2.3                             # a ledge or a roof edge, not a storey: no windows
+            rise = h.H - h.z_min
+            if low:
+                h.n = 0
             h.base += h.z_min
             h.foot = h.base
-            h.roof_z = h.base + h.n * h.fh
+            h.roof_z = h.base + rise
         if o and hasattr(o, "finish"):
             o.finish(self, h)
 
