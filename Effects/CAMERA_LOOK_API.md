@@ -12,6 +12,7 @@ Neutral (day) is the default. Any value can be passed by name; `look=camera_look
 |---|---|---|
 | `vibration` | 1 | pixels rms in pitch at 20 m/s in the 2560 picture (roll 0.5, yaw 0.8; 0.1 at rest). Below 6 Hz, grows with speed, follows the car's heave |
 | `film` | 1 | response of real cameras in front of AgX, see "Film response"; 0 = bare AgX |
+| `warm` | 0 (snow 0.25) | white balance in stops of red over blue; minus is cooler |
 | `veil` | 0.02 (golden 0.03) | share of all light that glass spreads over the whole picture, without a threshold: lifts blacks beside a bright sky or lamp |
 | `fstop`, `blades` | 5.6 (twilight 4, night 2.8), 9 | focus on the car's tail with a slow 1 % drift; real aperture blur. `focus=` metres fixes it; `fstop=None` leaves the scene's own |
 | `bloom`, `halation`, `knee` | 0.055, 0.035, 4 | glow of light above `knee`, counted in exposed light (0.18 = middle grey; v1 counted before exposure, so it differed by place); halation is the small orange rim of film |

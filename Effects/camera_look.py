@@ -16,10 +16,11 @@ LOOP, TAU, GROUP = 60., 2 * math.pi, "P992_CameraLook"
 # vibration: 1 = about 1 pixel rms at 20 m/s in the 2560 picture. fstop on a 36 mm wide sensor. bloom, halation: share of light above `knee` spread by glass and film.
 # vignette: light lost in the corner. chroma: red-blue shift in the corner, pixels at 2560. grain: rms in 8-bit steps at middle grey. shimmer: hot air, pixels at 2560
 # film: 1 = the response of real cameras (below) in front of AgX. veil: share of ALL light the glass spreads over the picture. knee and film work on exposed light.
+# warm: white balance, stops of red over blue (minus is cooler); snow is set for the blue shade that fills such pictures
 # shutter: part of a rendered frame (None leaves the scene's). distort: barrel (+) distortion at the corner, share of the radius; off, because the frame interpolation assumes a straight lens
-NEUTRAL = dict(vibration=1., fstop=5.6, blades=9, bloom=.055, halation=.035, knee=4., veil=.02, vignette=.17, chroma=.9, grain=.7, shimmer=0., film=1., shutter=None, distort=0.)
-OFF = dict(vibration=0., fstop=None, blades=0, bloom=0., halation=0., knee=4., veil=0., vignette=0., chroma=0., grain=0., shimmer=0., film=0., shutter=None, distort=0.)
-LIGHTS = dict(day={}, coast={}, overcast=dict(grain=.8), snow=dict(grain=.6, vignette=.12), golden=dict(grain=.9, veil=.03), twilight=dict(grain=1.3, veil=.025, fstop=4.), night=dict(grain=1.8, veil=.025, fstop=2.8, vignette=.2))
+NEUTRAL = dict(vibration=1., fstop=5.6, blades=9, bloom=.055, halation=.035, knee=4., veil=.02, vignette=.17, chroma=.9, grain=.7, shimmer=0., film=1., warm=0., shutter=None, distort=0.)
+OFF = dict(vibration=0., fstop=None, blades=0, bloom=0., halation=0., knee=4., veil=0., vignette=0., chroma=0., grain=0., shimmer=0., film=0., warm=0., shutter=None, distort=0.)
+LIGHTS = dict(day={}, coast={}, overcast=dict(grain=.8), snow=dict(grain=.6, vignette=.12, warm=.25), golden=dict(grain=.9, veil=.03), twilight=dict(grain=1.3, veil=.025, fstop=4.), night=dict(grain=1.8, veil=.025, fstop=2.8, vignette=.2))
 # Film response, fitted to 13 raw photographs with the camera's own picture beside them: at each brightness (stops from middle grey) the colour that AgX loses and the light it dulls (stops)
 FILM_AT, FILM_COLOUR, FILM_LIGHT, FILM_POWER = (-4., -2., 0., 1.5, 3., 5.), (-.3, .2, .15, .7, 1.3, 1.), (0., 0., 0., .1, .65, .6), .55
 # sensor noise by picture level (0..255), measured in smooth parts of real photographs: strong in the dark tones, nearly none in a bright sky
@@ -95,7 +96,7 @@ class CameraLook:
         import bpy
         from nodes import S, value, combine, xyz
         k, sc = self.k, self.sc
-        if not any(k[q] for q in ("bloom", "halation", "veil", "vignette", "chroma", "shimmer", "film", "distort")): return None
+        if not any(k[q] for q in ("bloom", "halation", "veil", "vignette", "chroma", "shimmer", "film", "warm", "distort")): return None
         old = sc.compositing_node_group; g = bpy.data.node_groups.new(GROUP, "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); N, L = g.nodes, g.links.new
         rl = N.new("CompositorNodeRLayers"); rl.scene = sc; img = rl.outputs["Image"]
         if old is not None and not old.name.startswith(GROUP):    # keep an earlier chain (haze) in front of the lens
@@ -135,6 +136,7 @@ class CameraLook:
             e = r2 * (px * k["chroma"]) / ((V("W") * V("W") + V("H") * V("H")).sqrt() * .5)
             for i, s in ((0, -1.), (2, 1.)): rgb[i] = S(g, self._float(g, shift(rgb[i].s, cx * e * s, cy * e * s)))
         if k["vignette"]: v = 1.0 - r2 * (1.0 - r2 * .22) * (k["vignette"] / .78); rgb = [a * v for a in rgb]
+        if k["warm"]: rgb = [rgb[0] * 2 ** (k["warm"] / 2), rgb[1], rgb[2] * 2 ** (-k["warm"] / 2)]
         if k["film"]:
             Y = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722).max(1e-6); st = (Y / .18)._op("LOGARITHM", 2.); mx = rgb[0].max(rgb[1]).max(rgb[2]).max(1e-6); sat = ((mx - rgb[0].min(rgb[1]).min(rgb[2])) / mx).sat()
             def table(v):                                        # straight lines between the fitted points
