@@ -743,7 +743,7 @@ func _drive(i: int, dt: float) -> void:
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < maxf(look, 32.0 + 16.0 * (lanes_off - 1) if ego else 0.0):                # waits for its lane 24 m before the line: seen in good time, also from standing
-		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), 0.03) if end > 17.0 + vi * vi / 3.0 and latq[0] >= 1.0 else end - 0.5))
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (minf(maxf(maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), vi * vi / 7.0), 0.03), end - 13.0) if end > 13.0 + vi * vi / 12.0 and latq[0] >= 1.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))

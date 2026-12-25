@@ -115,13 +115,14 @@ def branches(G, T, spec, route, turns, at, total):
             r = [b]
             while r[-1] != a: r.append(P[r[-1]])
             mid += r[::-1][1:]
-        best = None
+        best = None; inner = sum(float(G.edge_len[e]) for e in mid)
         for x, (c0, e0) in E0.items():
             for y, (c1, e1) in E1.items():
                 i, k = on[x], on[y]
                 if not ok or k <= i + 1: continue
                 cut = at[k] - at[i]
-                if cut > br.get("replaces_m", 9000) or best and best[0] <= c0 + c1 + cut / 200: continue
+                own = 10.0 * (c0 + c1) + inner; score = c0 + c1 + 0.03 * abs(cut - own)      # comes back about as far along the drive as it is long itself
+                if cut > br.get("replaces_m", 9000) or best and best[0] <= score: continue
                 r = [e0]
                 while r[-1] != V[0]: r.append(P0[r[-1]])
                 z = [e1]
@@ -131,7 +132,7 @@ def branches(G, T, spec, route, turns, at, total):
                 ring = [route[i]] + r + [route[k]]; rest = route[k + 1:k + 5]; lp, tight = lane_plan(G, ring + rest, closed=False); lp = lp[:len(ring) - 1]
                 a0, b1 = int(G.conn_to[turns[i - 1]]), int(G.conn_from[turns[k]])
                 if not room(route[i], a0, int(G.conn_from[lp[0]])) or not room(route[k], int(G.conn_to[lp[-1]]), b1) or any(t < len(ring) - 1 for t in tight): continue
-                best = (c0 + c1 + cut / 200, i, k, r, lp, cut)
+                best = (score, i, k, r, lp, cut)
         if best is None: print("   branch", br["name"], "finds no way out and back"); continue
         _, i, k, r, lp, cut = best; pts, A, _, _, s, _ = drive_line(G, r, lp[1:], lp[0]); used.update(r); st = []
         for e in r:
