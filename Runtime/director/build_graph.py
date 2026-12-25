@@ -139,7 +139,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         C.append(dict(a=a, la=la, b=b, lb=lb, dir="s l r L R t".split().index(c.get("dir")), state=c.get("state"), tls=c.get("tl"), link=int(c.get("linkIndex", -1)), req=rq, j=E[a]["b"], jump=0))
     PT = json.load(open(f"{HERE}/paths/points.json")).get(P.get("base", slug), {})
     for wa, wb, lb in PT.get("extra_turns", []):              # a turn drivers make into the further lane, because the lane they need next begins right there
-        for c in [c for c in C if (E[c["a"]]["way"], E[c["b"]]["way"]) == (wa, wb)][:1]:
+        for c in sorted((c for c in C if (E[c["a"]]["way"], E[c["b"]]["way"]) == (wa, wb)), key=lambda c: abs(c["lb"] - lb))[:1]:
             if lb < len(E[c["b"]]["lanes"]) and not any((o["a"], o["b"], o["lb"]) == (c["a"], c["b"], lb) for o in C): C.append(dict(c, lb=lb))
     # ---- portals: through roads cut at the edge of the place continue in a tunnel
     into, outof = collections.Counter(c["b"] for c in C), collections.Counter(c["a"] for c in C)

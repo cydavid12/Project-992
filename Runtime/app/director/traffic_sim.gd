@@ -152,6 +152,7 @@ func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
 
 func remove(i: int) -> void:
 	_drop_all(i)
+	halt.erase(i)
 	on[i] = 0
 	path[i] = PackedInt32Array()
 	stat.despawn += 1
@@ -369,10 +370,16 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 					return false
 				var rear: float = odo[j] - ln[j] - start[j][m]
 				var clear := 1e9
+				var enter := -1e9
 				for w in range(g.conn_foe0[f - g.nl], g.conn_foe0[f - g.nl + 1]):
 					if g.foe[w] == L:
 						clear = g.foe_b[w]
+						enter = g.foe_a[w]
 						break
+				if wait[i] > 6.0 and still[j] > 6.0 and odo[j] - start[j][m] < enter - 0.4:       # it stands in its turn short of the place where they cross, often behind this one: it waits there
+					halt[j] = [f, enter, i, c]
+					stat.gave_way += 1
+					continue
 				if rear < clear + 0.6 and wait[i] > 6.0 and still[j] > 4.0 and odo[j] < start[j][m] and pi[j] < m:
 					_release_from(j, m)                           # it is not using its turn
 					stat.gave_way += 1
@@ -428,7 +435,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 		return false
 	got.append(c)
 	var mine := got.size()                                   # standing on a stub it blocks the way anyway: after a while it moves up as far as it can
-	var stuck := depth == 0 and wait[i] > 8.0 and k > 1 and g.lane_len[path[i][k - 1]] < ln[i]
+	var stuck := depth == 0 and wait[i] > 8.0 and k > 1 and g.lane_len[path[i][k - 1]] < ln[i] and g.conn_foe0[c + 1] - g.conn_foe0[c] < 3      # only round a ring: in an open junction it would shut everybody else in
 	var need_len := ln[i] + 2.0
 	var acc := 0.0
 	var p: PackedInt32Array = path[i]
@@ -715,6 +722,15 @@ func _drive(i: int, dt: float) -> void:
 				wall = minf(wall, stop)
 	elif g.lane_xing.has(l):
 		wall = minf(wall, _xing_wall(l, -s, s, vi))
+	if halt.has(i):
+		var h: Array = halt[i]
+		var at := _elem(i, h[0])
+		var who: int = h[2]
+		var there := _elem(who, h[3] + g.nl) if on[who] == 1 and held[who].has(h[3]) and still[who] < 20.0 else -1
+		if at < 0 or there < 0 or f - st[at] > h[1]:
+			halt.erase(i)
+		else:
+			wall = minf(wall, maxf(st[at] + h[1] - 0.3 - f, 0.0))
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
@@ -799,6 +815,7 @@ static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float
 	return true
 
 
+var halt := {}                           # vehicle -> [turn it stands in, metres along it, who crosses first, by which turn]
 var blocker := -1                        # who the Porsche is standing in front of
 
 
