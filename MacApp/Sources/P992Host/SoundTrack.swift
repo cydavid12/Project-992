@@ -47,7 +47,7 @@ public struct SoundTrack: Codable, Sendable, Equatable {
     /// For a loop without a track file: the car slows for each of the loop's `stops`, waits and pulls away, so the engine idles
     /// and the tyres fall silent at a red light. Nil when the loop has no stops; a steady cruise is right then.
     public static func standIn(for segment: Segment) -> SoundTrack? {
-        guard segment.kind == .loop, !segment.stops.isEmpty, segment.frameRate.isValid, segment.frameCount > 0 else { return nil }
+        guard segment.kind.isRoad, !segment.stops.isEmpty, segment.frameRate.isValid, segment.frameCount > 0 else { return nil }
         let rate = 10.0, length = segment.duration, fps = segment.frameRate.value
         let n = max(2, Int((length * rate).rounded(.up)))
         var speed = [Double](repeating: cruise, count: n)
@@ -56,7 +56,7 @@ public struct SoundTrack: Codable, Sendable, Equatable {
             for stop in segment.stops {
                 let a = Double(stop.start) / fps, b = Double(stop.end) / fps
                 // The loop repeats, so a stop also acts across the seam.
-                for turn in [-length, 0, length] {
+                for turn in segment.kind == .loop ? [-length, 0, length] : [0] {
                     let before = a + turn - t, after = t - (b + turn)
                     let v = before > 0 ? braking * before : after > 0 ? pulling * after : 0
                     speed[i] = min(speed[i], v)

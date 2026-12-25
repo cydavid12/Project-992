@@ -1,7 +1,7 @@
 import Foundation
 
 public enum LocationStatus: Sendable {
-    /// Decoded, validated and holding at least one playable loop.
+    /// Decoded, validated and holding at least one playable loop or chapter.
     case ready(LocationManifest)
     /// No manifest, or a valid one whose media has not been produced.
     case missing(reason: String)
@@ -50,7 +50,7 @@ public struct PackLibrary: Sendable {
             // One damaged file must not take the other loops of the place with it.
             let damaged = checkFiles ? dropDamagedFiles(&manifest, folder: folder) : []
             omissions[location.id] = report.issues.filter { $0.severity == .omitted } + damaged
-            if !manifest.playableLoops.isEmpty {
+            if !manifest.playableRoad.isEmpty {
                 result[location.id] = .ready(manifest)
             } else if damaged.isEmpty {
                 result[location.id] = .missing(reason: "media not produced")

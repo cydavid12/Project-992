@@ -127,9 +127,22 @@ public enum ManifestValidator {
         }
 
         c.unique(manifest.segments.map(\.id), "segments")
-        for index in manifest.segments.indices where manifest.segments[index].kind != .event { check(&manifest.segments[index], at: "segments[\(index)]", &c) }
+        for index in manifest.segments.indices where ![.event, .chapter, .bridge].contains(manifest.segments[index].kind) { check(&manifest.segments[index], at: "segments[\(index)]", &c) }
         for kind in [SegmentKind.departure, .arrival] where manifest.segments.filter({ $0.kind == kind }).count > 1 {
             c.error("segments", "more than one \(kind.rawValue)")
+        }
+        if let route = manifest.route, route.chapters < 1 { c.error("route.chapters", "must be at least 1") }
+        // Chapters arrive one by one over weeks: a bad one is left out and the rest of the route plays.
+        let whole = manifest, pace = whole.segments.first { $0.kind == .chapter && $0.frameRate.isValid }?.frameRate
+        manifest.segments = whole.segments.enumerated().compactMap { index, s in
+            guard s.kind == .chapter || s.kind == .bridge else { return s }
+            let p = "segments[\(index)]"
+            var kept = s, own = IssueCollector()
+            check(&kept, at: p, &own)
+            if let problem = problem(s, in: whole) { own.error("\(p).\(s.kind.rawValue)", problem) }
+            if let pace, s.frameRate != pace { own.error("\(p).frameRate", "all chapters and bridges of a place play at one rate") }
+            c.issues += own.issues.map { .init(.omitted, $0.field, $0.message) }
+            return own.issues.contains { $0.severity == .error } ? nil : kept
         }
         // An event is an extra: a bad one is left out and the drive stays usable.
         let drive = manifest
@@ -150,6 +163,22 @@ public enum ManifestValidator {
         return ValidationReport(manifest: manifest, issues: c.issues)
     }
 
+    private static func problem(_ s: Segment, in m: LocationManifest) -> String? {
+        if s.kind == .bridge {
+            guard let b = s.bridge else { return "missing" }
+            // The neighbour may simply not be filmed yet, so an unknown name is no fault.
+            if let i = b.inside, i.start < 0 || i.count <= 0 || i.end > s.frameCount { return "inside must lie in the clip" }
+            return b.after != nil && b.after == b.before ? "after and before name the same chapter" : nil
+        }
+        guard let c = s.chapter else { return "missing" }
+        if c.order < 1 || c.order > m.route?.chapters ?? .max { return "order \(c.order) is not on the route" }
+        if c.title.isEmpty { return "title is empty" }
+        if c.priority < 1 { return "priority starts at 1" }
+        if let f = c.arrivalFrame, f < 0 || f >= s.frameCount - 60 { return "arrivalFrame must lie well inside the chapter" }
+        if c.calm.contains(where: { $0.start < 0 || $0.count <= 0 || $0.end > s.frameCount }) { return "calm must lie inside the chapter" }
+        return nil
+    }
+
     private static func check(_ s: inout Segment, at p: String, _ c: inout IssueCollector) {
         c.identifier(s.id, "\(p).id")
         do { try RelativePath.check(s.recipe) } catch { c.error("\(p).recipe", "\(error)") }
@@ -163,13 +192,23 @@ public enum ManifestValidator {
                 if abs(s.duration - RouteSchedule.tunnelHalfSeconds) > 0.5 / s.frameRate.value {
                     c.error("\(p).frameCount", "a \(s.kind.rawValue) lasts exactly \(RouteSchedule.tunnelHalfSeconds) s")
                 }
+            case .chapter:
+                if !Segment.chapterSeconds.contains(s.duration) {
+                    c.error("\(p).frameCount", "a chapter lasts \(Int(Segment.chapterSeconds.lowerBound)) to \(Int(Segment.chapterSeconds.upperBound)) s")
+                }
+            case .bridge:
+                if !Segment.bridgeSeconds.contains(s.duration) {
+                    c.error("\(p).frameCount", "a bridge lasts \(Int(Segment.bridgeSeconds.lowerBound)) to \(Int(Segment.bridgeSeconds.upperBound)) s")
+                }
             case .event: break
             }
         }
         if s.kind != .event, s.event != nil { c.error("\(p).event", "only for kind event") }
+        if s.kind != .chapter, s.chapter != nil { c.error("\(p).chapter", "only for kind chapter") }
+        if s.kind != .bridge, s.bridge != nil { c.error("\(p).bridge", "only for kind bridge") }
         if s.kind != .loop, s.gate != nil { c.error("\(p).gate", "only for kind loop") }
-        for stop in s.stops where s.kind != .loop || stop.start < 0 || stop.count <= 0 || stop.end > s.frameCount {
-            c.error("\(p).stops", "must lie inside a loop")
+        for stop in s.stops where !s.kind.isRoad || stop.start < 0 || stop.count <= 0 || stop.end > s.frameCount {
+            c.error("\(p).stops", "must lie inside a loop or chapter")
         }
         if let seam = s.seam { c.identifier(seam, "\(p).seam") }
 

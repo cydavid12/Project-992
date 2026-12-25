@@ -64,8 +64,30 @@ def plan(surf, t):
     # t["lamp_rgb"], t["lamp_pitch"]: street lighting of the place, used from the mouth inward; t["daylight"] 0..1 strengthens the first lamps
     sp.update(lamp_rgb=t.get("lamp_rgb"), lamp_pitch=t.get("lamp_pitch"), daylight=float(t.get("daylight") or 0))
     pair = {here, to if out else fro}
+    sp["twin"] = t.get("twin")                              # see twin()
     sp["swap"] = ("right" if here in LEFT_HAND else "left") if sp["link"] and len(pair & set(LEFT_HAND)) == 1 else None
     return sp
+
+
+def twin(surf, t, loop_surf, loop_t, sign=False):
+    """Make the outer part of link tunnel t the same tunnel as a loop's own `internal` one, seen from the mouth both share (link_out: the loop tunnel's
+    s0, link_in: its s1): lamps, rock, joints and fittings stand at the same distance behind the mouth. The overhead sign, which the loop does not
+    have, is left out unless sign=True; the small plate before the dark section stays. Call it before building; build_link(match=...) does."""
+    q = tn.spec(loop_surf, loop_t)
+    t["twin"] = dict(shift=(loop_t["s0"] - t["s0"]) if t["role"] == "link_out" else (loop_t["s1"] - t["s1"]), join=q["join"], s0=q["s0"], s1=q["s1"], role="internal",
+                     lap=q["lap"], fit=q["fit"], sign=bool(sign))
+    if loop_t.get("lamp_pitch") and not t.get("lamp_pitch"):
+        t["lamp_pitch"] = loop_t["lamp_pitch"]
+
+
+def _own(sp, lo):
+    """The loop tunnel to copy from distance lo outward, or None."""
+    return sp["twin"] if sp.get("twin") and (sp["near"] == sp["here"] or lo >= sp["zv"][1]) else None
+
+
+def _stations(sp, pitch, phase, lo):
+    q = _own(sp, lo)
+    return tn.places(sp, pitch, phase) if q is None else tn.places(q, pitch, phase) - q["shift"]
 
 
 def dist(sp, s):
@@ -149,10 +171,10 @@ class Ctx:
     # -- stations
     def at(self, pitch, phase=.5, lo=0.0, hi=1e9, edge=1.0):
         """Stations on the pitch counted from the join with lo <= d < hi, inside this chunk and `edge` clear of the mouth."""
-        s, sp = tn.places(self.sp, pitch, phase), self.sp
+        s, sp = _stations(self.sp, pitch, phase, lo), self.sp
         d = dist(sp, s)
         mouth = np.minimum(np.where(sp["role"] != "link_in", s - sp["s0"], 1e9), np.where(sp["role"] != "link_out", sp["s1"] - s, 1e9))
-        return s[(d >= lo) & (d < hi) & (s >= self.a) & (s < self.b) & (mouth >= edge)]
+        return s[(d >= lo) & (d < hi) & (s >= max(self.a, sp["s0"])) & (s < self.b) & (mouth >= edge)]
 
     def run(self, lo, hi, step=.5, extra=()):
         """Dense stations of the part of this chunk with lo <= d <= hi, or None."""
@@ -177,12 +199,13 @@ class Ctx:
             P = PLACES[place]
             if not P.get("relief") or (sp["near"] == sp["here"] and not near):
                 continue
+            q = _own(sp, 1e9) if place == sp["here"] else None
             w = 0
             for (lo, hi), part in ((sp["zw"], 1 - up), (sp["zv"], up)):
                 e = np.minimum(D - lo, hi - D) if near and sp["near"] != sp["here"] else D - (lo if near else hi)
                 w = w + smooth((e - .3) / 5) * part
             # the same rock on both sides of the join: use the distance, so the halves mirror
-            out = out + P["amp"] * w * relief(P["relief"], np.abs(x) + 500 if near and sp["link"] else x + 900, cx + 30, hgt)
+            out = out + P["amp"] * w * relief(P["relief"], x + q["shift"] + sp["join"] - q["join"] + 900 if q else np.abs(x) + 500 if near and sp["link"] else x + 900, cx + 30, hgt)
         return out * smooth((hgt - .05) / .6)
 
     def section(self, S, f=None, extra=0.0):
@@ -265,11 +288,19 @@ class TMesh(Mesh):
         return super().add(v, uv, faces, mat, at, normals)
 
 
+def _twin_from(sp):
+    """Distance from the join beyond which a twinned tunnel copies the loop's."""
+    return sp["zv"][1] if sp["near"] != sp["here"] else sp["zv"][0]
+
+
 # ------------------------------------------------------------------ lining
 def lining(c):
     sp, surf = c.sp, c.surf
     P, Q = PLACES[sp["here"]], PLACES[sp["near"]]
     J = tn.places(sp, tn.RING, 0.0)
+    if sp["twin"]:
+        z0 = _twin_from(sp)
+        J = np.sort(np.r_[J[dist(sp, J) < z0], (lambda x: x[dist(sp, x) >= z0])(_stations(sp, tn.RING, 0.0, 1e9))])
     J = J[(J > sp["s0"] + .1) & (J < sp["s1"] - .1)]
     rough = c.rough and c.lod < 2
     step = (.21, .42, 2.5)[c.lod] if rough else (1.25, 2.5, 5.0)[c.lod]
@@ -279,6 +310,9 @@ def lining(c):
     if c.lod < 2:
         S = S[[np.min(np.abs(J - s), initial=9) > .03 or s in (c.a, c.b) for s in S]]
         S = np.r_[S, [x for j in J for x in (j - .010, j - .006, j + .006, j + .010) if c.a < x < c.b]]
+    if sp["twin"]:                                          # the texture shifts under the rib
+        sg = -1 if sp["role"] == "link_out" else 1
+        cut = cut + [sp["join"] + sg * (z + e) for z in {_twin_from(sp), sp["zw"][1] if sp["near"] != sp["here"] else sp["zw"][0]} for e in (-.01, .01)]
     S = np.unique(np.round(np.r_[S, [x for x in cut if c.a < x < c.b]], 6))
     f, nw = _index(c.rough)
     d = np.min(np.abs(S[:, None] - J[None]), 1, initial=9)
@@ -304,6 +338,11 @@ def lining(c):
         for s0, s1 in slots:
             mask &= ~((mid > s0) & (mid < s1))[:, None] | ~cols[None] | (hm < SLOT["lo"]) | (hm > SLOT["hi"])
     tu = np.broadcast_to(rv[:, None] * tn.RING, cx.shape)
+    if sp["twin"]:
+        q, side = sp["twin"], np.arange(len(f)) <= nw
+        rw = (S + q["shift"] - q["join"]) / q["fit"](tn.RING) * tn.RING
+        far = lambda z: (dist(sp, S) > z)[:, None]
+        tu = np.where(np.where((side | side[::-1])[None], far(sp["zw"][1] if sp["near"] != sp["here"] else sp["zw"][0]), far(_twin_from(sp))), rw[:, None], tu)
     c.m.grid(V, np.stack([cx, np.broadcast_to(surf.dist(S)[:, None], cx.shape)], -1), mats,
              dict(hgt=hgt, rv=tu / tn.RING, tu=tu, tv=hgt, deep=push), mask=mask)
 
@@ -410,7 +449,8 @@ def lamps(c, draw=True):
         own = hi > 1e8
         pitch = float(c.sp["lamp_pitch"] or L["pitch"]) if own else L["pitch"]
         for s in c.at(pitch, .5, lo, hi):
-            i = int(round(abs(s - c.sp["join"]) / pitch - .5))
+            tw = _own(c.sp, lo)
+            i = int(round(abs(s - c.sp["join"] if tw is None else s + tw["shift"] - tw["join"]) / pitch - .5))
             x = _from_mouth(c.sp, s) if own else 999.0       # metres inside the mouth
             near = 1 - float(smooth((x - 6) / 34)) if c.sp["lamp_rgb"] else 0.0
             tone = tuple(round(a * (1 - near) + b * near, 3) for a, b in zip(L["rgb"], c.sp["lamp_rgb"] or L["rgb"]))
@@ -568,7 +608,7 @@ def d_nocturne(c, lo, hi):
 
 def d_norway(c, lo, hi):
     for s in c.at(2.5, .5, lo, hi):                          # rock bolts with plates
-        g = rng("bolt", round(float(dist(c.sp, s)), 1))
+        g = rng("bolt", round(float(dist(c.sp, s)) if _own(c.sp, lo) is None else 1e3, 1))
         for f in g.uniform(.20, .80, 3):
             for a, b in c._rivet(np.clip(s + g.uniform(-1, 1), c.sp["s0"] + .1, c.sp["s1"] - .1), np.array([f]), 0, .05, real=True):
                 n = (b - a) / np.linalg.norm(b - a)
@@ -850,7 +890,7 @@ def signs(c):
     span = sp["s1"] - sp["s0"]
     for d, cap, kind in ((min(sp["zv"][1] + 17.0, span - 9.0), .36, "over"), (58.75, .17, "wall")):
         s = sp["join"] - d
-        if not c.a <= s < c.b or (kind == "over" and d < sp["zv"][1]):
+        if not c.a <= s < c.b or (kind == "over" and (d < sp["zv"][1] or (sp["twin"] and not sp["twin"]["sign"]))):
             continue
         t = c.surf.c.lerp(c.surf.c.t, s)
         t = np.array([t[0], t[1], 0.0]) / math.hypot(t[0], t[1])
@@ -885,7 +925,7 @@ def sign_lights(c):
         return []
     d = min(sp["zv"][1] + 17.0, sp["s1"] - sp["s0"] - 9.0)
     s = sp["join"] - d
-    if not c.a <= s < c.b or d < sp["zv"][1]:
+    if not c.a <= s < c.b or d < sp["zv"][1] or (sp["twin"] and not sp["twin"]["sign"]):
         return []
     t = c.surf.c.lerp(c.surf.c.t, s)
     t = np.array([t[0], t[1], 0.0]) / math.hypot(t[0], t[1])

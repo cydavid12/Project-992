@@ -9,6 +9,8 @@ import ServiceManagement
 struct MenuState: Equatable {
     var place = "Project 992"
     var condition: String?
+    /// Stretch of the route, for a place that has chapters.
+    var chapter: String?
     var symbol = "car"
     var pending: String?
     /// Missing scenes, damaged files and similar.
@@ -489,13 +491,14 @@ final class AppModel: NSObject, ObservableObject {
             if let show {
                 m.place = MenuText.place(show.locationID)
                 m.condition = MenuText.condition(show.weather, at: show.locationID)
+                m.chapter = MenuText.chapter(show, in: library)
                 m.conditions = MenuText.conditions(at: show.locationID, in: library)
                 let hour = Calendar.current.component(.hour, from: Date())
                 m.symbol = MenuText.symbol(show.weather, night: hour < 6 || hour >= 20)
             }
             m.pending = state.pendingLocationID.map(MenuText.place)
             m.hasFastScenes = library.order.contains { id in
-                library.manifest(id)?.playableLoops.contains { $0.frameRate.value > 31 } ?? false
+                library.manifest(id)?.playableRoad.contains { $0.frameRate.value > 31 } ?? false
             }
         }
         m.notice = problem ?? library.statusLine
@@ -506,7 +509,7 @@ final class AppModel: NSObject, ObservableObject {
         if let left = sleepTimer.remaining(now: now) { m.timers.append("Sleep timer: \(minutes(left)) left") }
         if let r = ambience.reading(now: now) { m.timers.append("\(r.phase == .work ? "Work" : "Rest"), round \(r.round): \(minutes(r.remaining)) left") }
         m.hasDisplays = NSScreen.screens.count > 1
-        m.hasDepth = library.order.contains { id in library.manifest(id)?.playableLoops.contains { $0.layers.depth != nil } ?? false }
+        m.hasDepth = library.order.contains { id in library.manifest(id)?.playableRoad.contains { $0.layers.depth != nil } ?? false }
         m.canRestoreWallpaper = saved.replacedWallpapers != nil
         if m != menu { menu = m }
         if tripWindow?.isVisible == true { tripWindow?.show(tripPage) }

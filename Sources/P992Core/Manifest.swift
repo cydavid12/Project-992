@@ -12,6 +12,13 @@ public enum SegmentKind: String, Codable, Sendable, CaseIterable {
     case arrival
     /// Optional extra described by `Segment.event`.
     case event
+    /// One stretch of the place's route, described by `Segment.chapter`. It does not repeat.
+    case chapter
+    /// Tunnel or underpass between two chapters whose own road is not filmed, described by `Segment.bridge`.
+    case bridge
+
+    /// The drive itself, which events may be drawn over.
+    public var isRoad: Bool { self == .loop || self == .chapter }
 }
 
 /// Explicit declaration of the internal conventions; any other value is rejected.
@@ -42,16 +49,25 @@ public struct LocationManifest: Hashable, Codable, Sendable {
     public var segments: [Segment]
     /// Loop to use when no other matches the light and weather. Without one, any playable loop is used.
     public var fallbackSegmentID: String?
+    /// Length of the route in chapters, filmed or not.
+    public var route: RoutePlan?
 
     public init(schemaVersion: Int = P992Version.manifest, units: Units = .standard, packVersion: Int = 1, locationID: String,
-                startMinute: Int, trafficSide: TrafficSide, outgoingID: String, segments: [Segment], fallbackSegmentID: String? = nil) {
+                startMinute: Int, trafficSide: TrafficSide, outgoingID: String, segments: [Segment], fallbackSegmentID: String? = nil,
+                route: RoutePlan? = nil) {
         self.schemaVersion = schemaVersion; self.units = units; self.packVersion = packVersion; self.locationID = locationID
         self.startMinute = startMinute; self.trafficSide = trafficSide; self.outgoingID = outgoingID
-        self.segments = segments; self.fallbackSegmentID = fallbackSegmentID
+        self.segments = segments; self.fallbackSegmentID = fallbackSegmentID; self.route = route
     }
 
     public func segment(_ id: String) -> Segment? { segments.first { $0.id == id } }
     public var playableLoops: [Segment] { segments.filter { $0.kind == .loop && $0.isPlayable } }
+    /// In route order.
+    public var playableChapters: [Segment] {
+        segments.filter { $0.kind == .chapter && $0.isPlayable && $0.chapter != nil }.sorted { ($0.chapter!.order, $0.id) < ($1.chapter!.order, $1.id) }
+    }
+    /// What the place plays: its chapters as soon as there is one, until then its loops.
+    public var playableRoad: [Segment] { let c = playableChapters; return c.isEmpty ? playableLoops : c }
 }
 
 public struct ColorTags: Hashable, Codable, Sendable {
@@ -141,6 +157,9 @@ public struct CompositeLayers: Hashable, Codable, Sendable {
 
 public struct Segment: Hashable, Codable, Sendable, Identifiable {
     public static let minimumLoopSeconds = 5.0
+    /// Chapters are meant to last 1 to 5 minutes; these are the outer limits.
+    public static let chapterSeconds = 40.0...600.0
+    public static let bridgeSeconds = 6.0...60.0
 
     public var id: String
     public var kind: SegmentKind
@@ -165,14 +184,20 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
     public var gate: SkyGate?
     /// Where the sun is in view, for the live flare. Empty: no flare.
     public var sun: [SunMark]
+    /// Present exactly when `kind` is `chapter`.
+    public var chapter: ChapterSpec?
+    /// Present exactly when `kind` is `bridge`.
+    public var bridge: BridgeSpec?
 
     public init(id: String, kind: SegmentKind, recipe: String, media: MediaSource, frameRate: Rational = .fps30, frameCount: Int,
                 seam: String? = nil, weather: [WeatherKind] = [], lightBands: [LightBand] = [], layers: CompositeLayers = .none,
-                event: EventSpec? = nil, stops: [FrameInterval] = [], gate: SkyGate? = nil, sun: [SunMark] = []) {
+                event: EventSpec? = nil, stops: [FrameInterval] = [], gate: SkyGate? = nil, sun: [SunMark] = [],
+                chapter: ChapterSpec? = nil, bridge: BridgeSpec? = nil) {
         self.id = id; self.kind = kind; self.recipe = recipe; self.media = media
         self.frameRate = frameRate; self.frameCount = frameCount; self.seam = seam
         self.weather = weather; self.lightBands = lightBands; self.layers = layers
         self.event = event; self.stops = stops; self.gate = gate; self.sun = sun
+        self.chapter = chapter; self.bridge = bridge
     }
 
     public init(from decoder: Decoder) throws {
@@ -187,11 +212,13 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
                   event: try c.decodeIfPresent(EventSpec.self, forKey: .event),
                   stops: try c.decodeIfPresent([FrameInterval].self, forKey: .stops) ?? [],
                   gate: try c.decodeIfPresent(SkyGate.self, forKey: .gate),
-                  sun: try c.decodeIfPresent([SunMark].self, forKey: .sun) ?? [])
+                  sun: try c.decodeIfPresent([SunMark].self, forKey: .sun) ?? [],
+                  chapter: try c.decodeIfPresent(ChapterSpec.self, forKey: .chapter),
+                  bridge: try c.decodeIfPresent(BridgeSpec.self, forKey: .bridge))
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, recipe, media, frameRate, frameCount, seam, weather, lightBands, layers, event, stops, gate, sun
+        case id, kind, recipe, media, frameRate, frameCount, seam, weather, lightBands, layers, event, stops, gate, sun, chapter, bridge
     }
 
     /// As synthesized, except that an absent sun is not written: older tools refuse fields they do not know.
@@ -203,6 +230,7 @@ public struct Segment: Hashable, Codable, Sendable, Identifiable {
         try c.encode(layers, forKey: .layers); try c.encodeIfPresent(event, forKey: .event); try c.encode(stops, forKey: .stops)
         try c.encodeIfPresent(gate, forKey: .gate)
         if !sun.isEmpty { try c.encode(sun, forKey: .sun) }
+        try c.encodeIfPresent(chapter, forKey: .chapter); try c.encodeIfPresent(bridge, forKey: .bridge)
     }
 
     public var duration: Double {

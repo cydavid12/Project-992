@@ -549,32 +549,73 @@ def _fans(surf, t, col, origin, T, name):
 
 
 # ------------------------------------------------------------------ one call per location
-# what stands in for the open air beyond the far mouth in a departure clip: colour, radiance
-OUTSIDE = dict(tokyo=((.10, .14, .22), .25), nocturne=((.08, .10, .16), .18), norway=((.62, .74, .90), 2.2), iceland=((.66, .74, .84), 2.4), alps=((.80, .88, 1.0), 4.0),
-               amalfi=((1.0, .86, .62), 4.0), elysium=((.70, .90, .62), 2.0), miami=((.90, .92, .95), 4.0), dubai=((1.0, .84, .60), 4.0), newyork=((.42, .50, .66), 1.0))
+# what stands in for the open air beyond the far mouth in a departure clip: colour, radiance. By the light each place is filmed in (SCENE["light"]):
+# night: tokyo, nocturne, norway, newyork; dawn: iceland; golden evening: dubai; day: alps, amalfi, elysium, miami
+OUTSIDE = dict(tokyo=((.10, .14, .22), .25), nocturne=((.08, .10, .16), .18), norway=((.10, .16, .22), .15), iceland=((.52, .62, .80), .55), alps=((.80, .88, 1.0), 4.0),
+               amalfi=((1.0, .86, .62), 4.0), elysium=((.70, .90, .62), 2.0), miami=((.90, .92, .95), 4.0), dubai=((1.0, .74, .46), 2.6), newyork=((.17, .16, .19), .30))
 
 
-def build_link(surf, origin=(0, 0, 0), collection=None, materials=None, continuation=True, light_scale=1.0, next_surf=None, outside=None, mouth=None, **kw):
+def build_link(surf, origin=(0, 0, 0), collection=None, materials=None, continuation=True, light_scale=1.0, next_surf=None, outside=None, mouth=None, match=None, **kw):
     """build_road for a segment that ends or starts in a themed link tunnel, plus lights, fans and what is visible past the join.
     next_surf: Surface of the neighbour's own link segment; without it a plain straight one is made. mouth: dict of build_mouth options ({} = the place's default) or None.
-    Returns {name: object}."""
+    match: the loop's Surface (or (Surface, tunnel id)) whose own tunnel shares this link's mouth: both then look alike from outside (tunnel_theme.twin).
+    On a loop segment lamps and fans follow into every lap that s_range covers. Returns {name: object}."""
     col = collection or bpy.context.scene.collection
     org = np.asarray(origin, float)
     for t in surf.seg.tunnels:
         t["style"] = "themed"
+        if match is not None and t["role"] != "internal":
+            ls, want = match if isinstance(match, (tuple, list)) else (match, None)
+            q = [x for x in ls.seg.tunnels if x["role"] == "internal" and want in (None, x["id"])]
+            if len(q) != 1:
+                raise ValueError(f"match: {len(q)} internal tunnels fit; pass (surface, tunnel id)")
+            tt.twin(surf, t, ls, q[0])
     out = rb.build_road(surf, origin=origin, collection=col, materials=Lookup(materials), **kw)
     light_road(surf, out, org)
     r = kw.get("s_range") or (0, surf.length)
     for t in surf.seg.tunnels:
         nm = f"W992_{surf.seg.id}_{t['id']}"
-        for o in add_lights(tt.lights(surf, t, *r), nm, col, org, scale=light_scale) + _fans(surf, t, col, org, None, nm):
-            out[o.name] = o
+        L = surf.length
+        for k in range(math.floor(r[0] / L), math.ceil(r[1] / L)) if surf.seg.loop else [0]:
+            if t["s1"] + k * L <= r[0] or t["s0"] + k * L >= r[1]:
+                continue
+            q = tt.lights(surf, t, r[0] - k * L, r[1] - k * L)
+            if k:                                            # lamps of the other laps: same data, moved by whole laps like the lining
+                T = Matrix.Translation(-org) @ Matrix(surf.c.matrix(k))
+                new = add_lights(q, f"{nm}_t{k}", col, T=T, scale=light_scale) + _fans(surf, t, col, np.zeros(3), T, f"{nm}_t{k}")
+            else:
+                new = add_lights(q, nm, col, org, scale=light_scale) + _fans(surf, t, col, org, None, nm)
+            for o in new:
+                out[o.name] = o
         if continuation and t["role"] != "internal":
             out.update(_beyond(surf, t, org, col, light_scale, next_surf, outside))
         if mouth is not None:
             out.update(build_mouth(surf, t, origin=origin, collection=col, **mouth)[0])
     rb.set_state(kw.get("state", "dry"))                     # the materials made here follow the same weather
     return out
+
+
+def reveal(surf, objs, x):
+    """Call per frame in a departure clip whose link was built with match=. x = 0: the next place's lamps deep inside have the colour of this place's lamps
+    and the glow at the far end is out, as in the loop's own tunnel; x = 1: the link as built. Ease x from 0 to 1 over 2-4 s while the mouth is still small."""
+    x = min(max(float(x), 0.0), 1.0)
+    for t in surf.seg.tunnels:
+        sp = tt.plan(surf, t)
+        if t["role"] != "link_out" or sp["near"] == sp["here"]:
+            continue
+        near, here = (tt.PLACES[sp[k]]["lamp"] for k in ("near", "here"))
+        c = [a * x + b * (1 - x) for a, b in zip(tt.LAMPS[near]["rgb"], tt.LAMPS[here]["rgb"])]
+        for d in {o.data for o in objs.values() if o.type == "LIGHT" and o.data.name.split(".")[0] == "P992T_" + near}:
+            d.color = c
+        for k, glow in (("W992_TL_Lens_" + near, False), ("W992_TL_Outside_" + sp["near"], True)):
+            m = bpy.data.materials.get(k)
+            if m:
+                e = next(n for n in m.node_tree.nodes if n.type == "EMISSION")
+                if glow:
+                    m["p992_full"] = m.get("p992_full", e.inputs[1].default_value)
+                    e.inputs[1].default_value = m["p992_full"] * x
+                else:
+                    e.inputs[0].default_value = (*c, 1)
 
 
 def build_mouth(surf, t, origin=(0, 0, 0), collection=None, materials=None, vegetation=None, **opt):
