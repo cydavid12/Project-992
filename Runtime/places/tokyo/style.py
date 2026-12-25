@@ -31,6 +31,7 @@ STYLES = {
     "mansion": dict(fam="condo", fh=2.95, gh=3.6, bay=3.1, w=2.3, h=2.0, sill=.1, wall=WHITE + MID, par=1.1, frame="slider", mat="jp_tile", far="jp_tile_far", age=(.15, .6)),
     "tower": dict(fam="masonry", fh=3.85, gh=7.5, bay=2.7, w=2.0, h=1.95, sill=.85, wall=["8a7560", "9b8b78", "a6a7a4", "c9c6bd", "77706a", "b8b2a6"], par=2.5, frame="fixed", mat="jp_panel", far="jp_panel_far", age=(.05, .3)),
     "tower_glass": dict(fam="glass", fh=4.1, gh=8.0, bay=1.6, w=1.5, h=3.2, sill=.45, wall=["59636b", "7b868d", "3f474e"], par=2.5, frame="fixed"),
+    "corner": dict(fam="glass", fh=4.3, gh=5.0, bay=1.2, w=1.1, h=3.6, sill=.3, wall=["8d9294"], par=1.5, frame="fixed", shops=True),
     "house": dict(fam="villa", fh=2.8, gh=2.9, bay=2.7, w=1.6, h=1.2, sill=.95, wall=["d9d3c4", "e6e1d6", "bfb6a6", "8f8578", "cfc8ba"], par=.3, frame="slider", pitched=.6, age=(.3, .9)),
     "public": dict(fam="masonry", fh=3.7, gh=4.0, bay=3.0, w=2.5, h=1.9, sill=.9, wall=["cfcac0", "b9b4aa", "ded9cf"], par=.9, frame="casement", mat="jp_tile", far="jp_tile_far", age=(.2, .7))}
 
@@ -42,7 +43,13 @@ def classify(city, h):
     return STYLES[h.look]["fam"], h.look
 
 
+CORNER = (-614.0, 163.0)                                         # the round house at the big crossing, with its band of screens
+
+
 def look(city, h):
+    from shapely.geometry import Point
+    if h.poly.contains(Point(CORNER)):
+        return "corner"
     r, u, H = h.r, str(h.kind), h.H
     west = h.c[0] < -880
     if H > 62:
@@ -91,6 +98,8 @@ def shop_dress(city, m, h, w, row, lod, rk):
 def dress(city, m, h, w, rows, lod, rk, wc, top):
     if getattr(h, "look", "house") == "house" or lod >= 2 or w.L < 1.2:
         return
+    if h.look == "corner":
+        return corner(m, h, w, lod, top)
     vis = w.hide <= 0
     up = [q for q in rows if q[0] > 0]
     L = w.L
@@ -124,6 +133,40 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
             board(m, w, L / 2 - x / 2, L / 2 + x / 2, z, z + x * .6, .35, "screen", int(r.integers(8)), r, gain=1.8)
     elif h.look != "mansion" and n and L > 3 and r.random() < .5:
         blade(m, w, .3 if r.random() < .5 else L - .3, h.gh + .2, h.gh + 1.0, .12, .9, "floor", int(r.integers(64)), r)
+
+
+def corner(m, h, w, lod, top):
+    """Ribbed glass below, a dark band with wide curved screens, bright picture boards, a dark crown with lettering. Everything runs round the curve by arc length."""
+    if w.hide > 0:
+        return
+    q = np.asarray(h.poly.exterior.coords)[:-1]
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.r_[q, q[:1]], axis=0).T))]
+    s0 = float(d[int(np.argmin(np.hypot(*(q - w.a).T)))])
+    L = w.L
+    z = [0, top * .43, top * .62, top * .88, top + 1.2]
+    dark, light = np.array([.018, .018, .02, .25]), np.array([.55, .55, .54, .3])
+    u = np.arange((-s0) % .6, L, .6)
+    if lod == 0:
+        w.box(m, "trim", u - .04, u + .04, h.gh, z[1], .02, .3, light, "flr")
+    w.box(m, "trim", 0, L, z[1], z[2], 0, .5, dark, "ftb")
+    w.box(m, "trim", 0, L, z[2], z[3], 0, .6, light * [.7, .7, .7, 1], "ftb")
+    w.box(m, "trim", 0, L, z[3], z[4], 0, .7, dark, "ftbk")
+
+    def strip(period, width, v0, v1, off, kind, pick, gain):
+        for n in range(int(s0 // period), int((s0 + L) // period) + 1):
+            a, b = max(s0, n * period), min(s0 + L, n * period + width)
+            if b - a < .02:
+                continue
+            l, t, e, bt = X.uv(kind, pick(n))
+            x = [l + (e - l) * (p - n * period) / width for p in (a, b)]
+            P = [w.p(a - s0, v0, off), w.p(b - s0, v0, off), w.p(b - s0, v1, off), w.p(a - s0, v1, off)]
+            m.quads("jp_sign", np.array(P)[None], uv=np.array([[[x[0], bt], [x[1], bt], [x[1], t], [x[0], t]]]), c0=(.5, gain, 0, 0))
+    hs = z[2] - z[1]
+    strip(hs * 1.5 + 1.6, hs * 1.5, z[1] + hs * .1, z[2] - hs * .1, .52, "screen", lambda n: n * 3 + 1, 3.2)
+    hb = z[3] - z[2]
+    strip(hb * 1.7 + 1.2, hb * 1.7, z[2] + hb * .08, z[3] - hb * .08, .62, "board", lambda n: n * 3 + 2, 1.1)
+    ht = z[4] - z[3]
+    strip(ht * 4 + 5, ht * 3.2, z[3] + ht * .1, z[4] - ht * .1, .72, "fascia", lambda n: 3 + 4 * (n % 3), 1.6)
 
 
 def h_line(x):

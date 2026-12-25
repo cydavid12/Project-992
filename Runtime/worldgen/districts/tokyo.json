@@ -126,7 +126,8 @@
   "edge_left": "white",
   "cross_bar": 0.45,
   "cross_gap": 0.45,
-  "cross_len": 4.0
+  "cross_len": 4.0,
+  "clear_junctions": true
  },
  "rest": "plaza",
  "real_openings_to": 60

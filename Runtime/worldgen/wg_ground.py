@@ -513,11 +513,12 @@ class Ground:
         W, Y = tuple(M["white"]), tuple(M["yellow"])
         R = []
         arm = {}
+        inner = {i for j in self.juncs for i in j["inner"]} if M.get("clear_junctions") else ()      # no lane lines on the short pieces inside a crossing
         for j in self.juncs:
             for a in j["arms"]:
                 arm[(a["link"], a["end"])] = (a, j)
         for l in self.links:
-            if l.kind == "service":
+            if l.kind == "service" or l.id in inner:
                 continue
             dash = tuple(M["dash"]) if M["dash"] else (3.05, 12.2) if l.kind in ("trunk", "motorway") else (3.0, 9.0)
             lo, hi = 0.0, l.length
