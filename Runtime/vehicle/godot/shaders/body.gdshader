@@ -64,6 +64,8 @@ void fragment() {
 	// The engine takes the coat's normal from the mesh, so drops and waves must act through the base as well where the coat carries them.
 	if (s.coat > 0.01 && kind != 2) NORMAL = normalize(bent + to_view * s.coat_lean);
 	if (aniso > 0.0) { vec3 t = to_view * adir; t = normalize(t - NORMAL * dot(t, NORMAL)); TANGENT = t; BINORMAL = cross(NORMAL, t); ANISOTROPY = aniso; }
+	// The engine draws every clear coat almost mirror-sharp, whatever its roughness. Satin lacquer and water on grain therefore become a smoother base instead.
+	float soft = smoothstep(0.08, 0.20, s.coat_rough) * s.coat; s.rough = mix(s.rough, min(s.rough, max(s.coat_rough, 0.22)), soft * 0.6); s.coat *= 1.0 - smoothstep(0.08, 0.20, s.coat_rough);
 	// The engine dims only soft light by occlusion. Reflections in arches, ducts and behind spokes must go dark too, more so when rough.
 	float open_ = clamp(pow(facing + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao, 0.0, 1.0); open_ = mix(0.04, 1.0, smoothstep(0.0, 0.55, open_));
 	s.color *= mix(1.0, open_, s.metal); spec *= open_; s.coat *= open_;

@@ -37,8 +37,8 @@ void weather(inout Skin s, vec4 mark, vec3 p, vec3 n, float px) {
 	vec3 c = mix(s.color, s.color * 0.55, car_wet * mark.g);
 	c = mix(c, mix(dust_color, dust_color * 0.39, car_wet), dm);
 	s.metal *= s.dry;
-	float film = car_wet * mix(1.0, 0.55, dm);
-	s.coat = mix(mix(s.coat * (1.0 - dm), 1.0, film), 0.0, sm); s.coat_rough = mix(s.coat_rough, mix(0.03, 0.16, smoothstep(0.25, 0.6, s.rough)), film);      // water on moulded grain is not a mirror
+	float film = car_wet * mix(1.0, 0.55, dm); float grain = smoothstep(0.22, 0.5, s.rough) * (1.0 - smoothstep(0.7, 1.0, s.coat));       // lacquer stays a sharp mirror under water, moulded grain does not
+	s.coat = mix(mix(s.coat * (1.0 - dm), 1.0, film), 0.0, sm); s.coat_rough = mix(s.coat_rough, turning ? 0.38 : mix(0.03, 0.32, grain), film);
 	float r = mix(s.rough, s.rough * 0.6, car_wet * mark.g); r = mix(r, 0.82, dm); s.rough = mix(r, 0.55, sm);
 	if (car_wet > 0.01 && !turning) {     // standing drops on level parts, runs on the sides; both lean the reflection and darken their rim
 		vec3 w = p + (h33(floor(p * 260.0)) - 0.5) * 0.0004; vec3 tilt = vec3(0.0);
