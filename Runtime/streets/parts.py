@@ -8,7 +8,7 @@ def rot(yaw=0, pitch=0, roll=0):  # degrees: roll about y, pitch about x, yaw ab
     a, b, c = np.radians([yaw, pitch, roll]); Z = np.array([[cos(a), -sin(a), 0], [sin(a), cos(a), 0], [0, 0, 1]]); X = np.array([[1, 0, 0], [0, cos(b), -sin(b)], [0, sin(b), cos(b)]]); Y = np.array([[cos(c), 0, sin(c)], [0, 1, 0], [-sin(c), 0, cos(c)]]); return Z @ X @ Y
 
 class Asset:
-    def __init__(s, name, q): s.name, s.q, s.V, s.T, s.n, s.col = name, q, [], [], 0, []
+    def __init__(s, name, q): s.name, s.q, s.V, s.T, s.n, s.col, s.lamps = name, q, [], [], 0, [], []
     @property
     def seg(s): return (20, 10, 6)[s.q]
     def add(s, g, cls, rgb, at=(0, 0, 0), R=None, lod=2, extra=0.):
@@ -34,6 +34,7 @@ class Asset:
         X = np.c_[(.5 - P[:, 0]) * w, np.full(len(P), .004), (.5 - P[:, 1]) * h]; n = len(P); T = np.array([(0, i, i + 1) for i in range(1, n - 1)]); O = np.tile([0, 1., 0], (n, 1)); Y = X - [0, .008, 0]
         bl = face.startswith("blade_"); s.add((X, O, P if bl else np.c_[u + P[:, 0] * du, v + P[:, 1] * dv], T), cls, (1, 1, 1), c, R, lod, 1. + int(face[6:]) if bl else 0.); s.add((Y, -O, P, T), "alu", back, c, R, min(lod, 1)); return s
     def lens(s, kind, c, r, R=None, rect=None):
+        if kind == "lamp" and s.q == 0: s.lamps.append([round(float(x), 3) for x in c])
         R = np.eye(3) if R is None else R; n = max(8, s.seg) if rect is None else 4
         P = np.array([(r * cos(2 * pi * i / n), 0, r * sin(2 * pi * i / n)) for i in range(n)]) if rect is None else np.array([(-rect[0] / 2, 0, -rect[1] / 2), (rect[0] / 2, 0, -rect[1] / 2), (rect[0] / 2, 0, rect[1] / 2), (-rect[0] / 2, 0, rect[1] / 2)])
         s.add((P, np.tile([0, 1., 0], (n, 1)), P[:, [0, 2]] / (r or 1) * .5 + .5, np.array([(0, i, i + 1) for i in range(1, n - 1)])), "lens", (LENS[kind] / 255, .5, 0), c, R)
