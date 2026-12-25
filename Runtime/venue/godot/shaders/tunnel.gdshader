@@ -94,7 +94,7 @@ void fragment() {
 	if (open < 0.5) {
 		// Light that falls in at the mouth, by the share of the view it fills from here.
 		float x = max(at.y, 0.0); e += outside * 3.14159 * 0.5 * (1.0 - x / sqrt(x * x + 34.0));
-		AO = 0.0; AO_LIGHT_AFFECT = 0.0;
+		AO = 0.0; AO_LIGHT_AFFECT = 0.0; METALLIC = 0.0; SPECULAR = 0.0;        // no sky to mirror under the hill; lamps and beams are handled in light()
 	}
 	EMISSION = glowing + (ALBEDO * (1.0 - 0.6 * me)) * e / 3.14159;
 }
@@ -104,6 +104,6 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL && !outdoor) shade *= smoothstep(22.0, 10.0, at.y);          // the sun never shines through the hill
 	float a = ROUGHNESS * ROUGHNESS; float q = n_h * n_h * (a * a - 1.0) + 1.0; float n_v = max(dot(NORMAL, VIEW), 0.02);
 	float ggx = a * a / (3.14159 * q * q) * 0.25 / mix(n_l * n_v, 1.0, 0.25 + a * 0.5);
-	DIFFUSE_LIGHT += LIGHT_COLOR * shade * n_l * (1.0 - METALLIC) / 3.14159;
-	SPECULAR_LIGHT += LIGHT_COLOR * shade * n_l * min(ggx, 24.0) * mix(vec3(0.04), ALBEDO, METALLIC) * SPECULAR_AMOUNT;
+	DIFFUSE_LIGHT += LIGHT_COLOR * shade * n_l / 3.14159;
+	SPECULAR_LIGHT += LIGHT_COLOR * shade * n_l * min(ggx, 24.0) * vec3(0.04) * SPECULAR_AMOUNT;
 }

@@ -25,6 +25,7 @@ var _probe := ReflectionProbe.new()
 var _pool: Array[OmniLight3D] = []
 var _card := MeshInstance3D.new()
 var _card_level := 0.0
+var _deep := false
 var _threads: Array = []
 
 func _ready() -> void:
@@ -39,11 +40,22 @@ func _ready() -> void:
 static func _lanes(g: Object, e: int, at: float) -> Array:
 	var a: Vector3 = g.pos(g.edge_lane0[e], at); var b: Vector3 = g.pos(g.edge_lane0[e] + g.edge_lanes[e] - 1, at); return [a, b]
 
+static func _road_height(g: Object, e: int, entering: bool) -> float:
+	var l: int = g.edge_lane0[e]
+	if not entering: return g.pos(g.conn_to[g.lane_conn0[l]], 0.0).y if g.lane_conn0[l] < g.lane_conn0[l + 1] else NAN
+	for c in g.conn_to.size():
+		if g.conn_to[c] == l and g.conn_jump[c] == 0:
+			for q in g.nl: if g.lane_conn0[q] <= c and c < g.lane_conn0[q + 1]: return g.pos(q, g.lane_len[q]).y
+	return NAN
+
 static func find_portals(g: Object, slug: String) -> Array:
 	var out := []; var used := {}
 	var one := func(e: int, entering: bool) -> Dictionary:
 		var L: float = g.lane_len[g.edge_lane0[e]]; var s0 := 0.0 if entering else L; var s1 := Link.OPEN if entering else L - Link.OPEN
 		var p0: Array = _lanes(g, e, s0); var p1: Array = _lanes(g, e, s1); var d: Vector2 = g.dir(g.edge_lane0[e], s0) * (1.0 if entering else -1.0)
+		var road := _road_height(g, e, entering); var y0: float = (p0[0].y + p0[1].y) * 0.5
+		if not is_nan(road) and absf(road - y0) > 0.3:            # the graph may give the portal another height than the road it belongs to: the road counts
+			for q: Array in [p0, p1]: for i in 2: q[i].y = road
 		return {"p0": (p0[0] + p0[1]) * 0.5, "p1": (p1[0] + p1[1]) * 0.5, "d": d, "ends": p1, "n": g.edge_lanes[e], "e": e}
 	var ins: Array = Array(g.portals_in).map(func(e: int) -> Dictionary: return one.call(e, false))
 	var singles := []
@@ -127,6 +139,8 @@ func place_ego(e: Dictionary) -> void:
 	for q: Dictionary in portals:
 		if q.out == k: p = q; break
 		if q.in == k: p = q; going_in = false; break
+	if absf(e.get("pitch", 0.0)) > 0.3 and _level.size() == 2: e.y = _level[0]; e.pitch = _level[1]          # a step in the graph's heights, no slope a road could have
+	_level = [e.y, e.get("pitch", 0.0)]
 	if p.is_empty():
 		x_now = INF
 		if not act.is_empty(): _end()
@@ -150,12 +164,13 @@ func place_ego(e: Dictionary) -> void:
 	_height(p, e, x_in, going_in); e.yaw = p.yaw + (0.0 if going_in else PI) + (e.yaw - p.yaw - (0.0 if going_in else PI)) - atan(du)
 
 var _dt := 0.033
+var _level := []
 var _last_edge := -1
 static func _dsmooth(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0); return 6.0 * t * (1.0 - t) / (b - a)
 
 func _height(p: Dictionary, e: Dictionary, x_in: float, going_in: bool) -> void:
-	var k := smoothstep(-Link.OPEN, -Link.OPEN + 14.0, x_in); var g := Link.grade(p.rise, x_in)
+	var k := 1.0 if absf(e.y - p.y) > 1.5 else smoothstep(-Link.OPEN, -Link.OPEN + 14.0, x_in); var g := Link.grade(p.rise, x_in)
 	e.y = lerpf(e.y, p.y + Link.rise(p.rise, x_in), k); e.pitch = lerpf(e.get("pitch", 0.0), atan(g) * (1.0 if going_in else -1.0), k); e.roll = lerpf(e.get("roll", 0.0), 0.0, k)
 
 ## Other cars inside a tunnel drawn now: the same road height as ours.
@@ -354,12 +369,16 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 
 func _light(w: Dictionary, delta: float, sky: Vector3) -> void:
 	var rig: Node = main.rig; var k := smoothstep(-6.0, 30.0, inside); rig.enclosed = k
+	var veil := 1.0 - smoothstep(-10.0, 5.0, inside)
+	if veil < 1.0: var c: Color = rig.air.esky; c.a *= veil; rig.air.esky = c
+	# Far from both mouths nothing may mirror or fill from the sky; nearer, the probe below does it.
+	var deep: bool = inside > 45.0; var env: Environment = rig.env
+	if deep != _deep: _deep = deep; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_SKY; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED if deep else Environment.AMBIENT_SOURCE_SKY
 	if k > 0.0:                                                          # no daylight haze between the car and a tunnel wall
-		var c: Color = rig.air.esky; c.a *= (1.0 - k) * (1.0 - k); rig.air.esky = c
 		for n: String in ["rain", "snowfall"]: if w.has(n): w[n] = w[n] * (1.0 - smoothstep(-1.0, 4.0, inside))       # nor rain under the roof
-	_probe.visible = inside > -12.0
+	_probe.visible = inside > -45.0
 	var lamps := []
-	if not act.is_empty() and inside > -30.0:
+	if not act.is_empty() and inside > -50.0:
 		var j := _joined(); _probe.transform = j; _probe.origin_offset = Vector3(0, 2.2, clampf(-x_now - 9.0, -BORE + 6.0, BORE - 6.0)); var tone := Color(0, 0, 0); var sum := 0.0
 		for n: Node3D in [act.get("na"), act.get("nb")]:
 			if n == null: continue
