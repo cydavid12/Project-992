@@ -1,0 +1,4 @@
+#!/bin/bash
+# Any heavy command that is not drawing (builds, long simulations, imports): three at a time on the whole machine, niced.   Tools/heavy [--limit=600] command ...
+L=${P992_LOCKS:-/tmp/p992-locks}; mkdir -p "$L"; T=600; case "${1:-}" in --limit=*) T=${1#*=}; shift;; esac
+while :; do for n in 1 2 3; do exec 9>"$L/heavy_$n"; flock -n 9 && { nice -n 10 timeout "$T" "$@" 9>&-; exit; }; done; sleep 1; done

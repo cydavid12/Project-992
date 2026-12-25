@@ -41,15 +41,12 @@ var speed: Node = preload("res://core/speed_plan.gd").new()         # what the p
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
-## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
+## Once, for Miami. tools/plug_in.sh puts it in place; tools/package_mac.sh refuses to build without it.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
 	if slug != "miami" or opt.has("no-skyline"): return
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	if code.reload() != OK: push_warning("skyline did not compile"); return
-	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): push_warning("no far skyline: run tools/plug_in.sh"); return
+	skyline = load("res://skyline/skyline.gd").new(); skyline.name = "Skyline"; add_child(skyline)
 	if not skyline.setup(self): skyline.queue_free(); skyline = null
 
 func _ready() -> void:

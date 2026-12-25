@@ -8,6 +8,7 @@ copy() { [ "${ONLY:-}" = status ] || { mkdir -p "$2"; rsync -a --delete "${@:3}"
 command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
 [ "${ONLY:-}" = status ] || { mkdir -p director/paths; rsync -a --delete "$R/Runtime/director/paths/" director/paths/; }     # only rt/director's files count
 have light "$R/Runtime/light/p992_light/light_rig.gd" "merge rt/light" && copy "$R/Runtime/light/p992_light" light --exclude "*.uid" || true
+have skyline "$R/Runtime/skyline/pack.bin" "python3 Runtime/skyline/model.py" && copy "$R/Runtime/skyline" skyline --include skyline.gd --include facade.gdshader --include pack.bin --include meta.json --exclude "*" || true
 have director "$(ls "$R"/cache/director/*.p9g 2>/dev/null | head -1)" "Runtime/director/build_all.sh miami" && copy "$R/cache/director" director/graphs --include "*-core.p9g" --include "*.p9g" --include "*.ambient.json" --include "*.path.json" --exclude "*" || true
 have streets "$R/Runtime/streets/godot/streets/gen/road_ah.res" "GODOT=<script that starts Godot on lavapipe> Runtime/streets/prepare.sh bptc 2048" && copy "$R/Runtime/streets/godot/streets" streets --exclude '*.uid' || true
 have nature "$R/cache/nature/built" "see Build once in Runtime/nature/API.md" && { copy "$R/Runtime/nature/godot" nature --exclude '*.uid'; copy "$R/cache/nature/built" nature_assets; } || true

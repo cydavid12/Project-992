@@ -9,20 +9,16 @@ func _init() -> void:
 	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
-## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
+## The far city: plugged in under res://, its pack and shader load from there, and hiding one tile leaves the others.
 func _skyline() -> void:
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	ok(FileAccess.file_exists(path), "skyline script beside the app")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	var compiled := code.reload() == OK
-	ok(compiled, "skyline script compiles")
-	if not compiled: return
-	var s: Node = code.new(); root.add_child(s)
-	ok(s.setup(null), "skyline pack loads")
-	var why: String = s.prove()
-	ok(why == "", "skyline handover " + why)
-	s.free()
+	ok(ResourceLoader.exists("res://skyline/skyline.gd"), "skyline plugged in (tools/plug_in.sh)")
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	var s: Node = load("res://skyline/skyline.gd").new(); root.add_child(s)
+	ok(s.setup(null), "skyline pack loads from res://")
+	var why: String = s.prove() if s.buildings.size() else "empty"
+	ok(why == "", "skyline " + why); s.free()
+	var filter := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok("*.bin" in filter and "*.json" in filter and not "skyline" in filter.get_slice("exclude_filter", 1).get_slice("\n", 0), "skyline pack goes into the package")
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
