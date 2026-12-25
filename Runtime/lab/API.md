@@ -25,3 +25,6 @@ Needs `pip install numpy pillow scipy opencv-python-headless trimesh embreex`, G
 ## What is checked
 Material missing or one flat colour; holes, back faces; camera inside something; z-fighting; texture stretched, blurry or visibly repeated; floating or intersecting pieces; steps and gaps on the driving line; LOD pops, flicker, shimmer; flat areas; burnt out, crushed, banding; vehicles that collide, stand still or jump. Every check is proved on planted faults in `selftest/`.
 **Blind spots:** vertex shaders (wind, waves) and skinned meshes are traced at rest; cut-out leaves count as solid; a fault behind a wall is not seen; mirrors and shadows are only judged by eye.
+
+## Performance on the Mac
+The runtime writes one CSV line per frame (format in the head of `perf.py`); `python3 Runtime/lab/perf.py log.csv --out Runtime/lab/PERFORMANCE.md` turns it into percentiles, memory growth, thermal state and a pass or miss against 30 fps. A log without machine data, or from a software rasteriser, is marked as unusable.
