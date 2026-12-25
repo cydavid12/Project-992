@@ -108,9 +108,11 @@ func set_weather_values(w: Dictionary, seconds := 120.0) -> void:
 	_to = w.duplicate()
 	if not _to.has("fog_h"): _to.fog_h = 500.0
 	if not _from.has("fog_h"): _from.fog_h = 500.0
+	if not _to.has("heap"): _to.heap = 1.0       # share of the layer that ordinary heaps fill; the rest is for towers
+	if not _from.has("heap"): _from.heap = 1.0
 	# A layer that is absent takes the shape of the one that replaces it, so cover alone fades.
-	if _from.cover <= 0.0: for k in ["base", "top", "scale", "layered", "ext"]: _from[k] = _to[k]
-	if _to.cover <= 0.0: for k in ["base", "top", "scale", "layered", "ext"]: _to[k] = _from[k]
+	if _from.cover <= 0.0: for k in ["base", "top", "heap", "scale", "layered", "ext"]: _from[k] = _to[k]
+	if _to.cover <= 0.0: for k in ["base", "top", "heap", "scale", "layered", "ext"]: _to[k] = _from[k]
 	_blend = 0.0 if seconds > 0.0 else 1.0
 	_blend_s = maxf(seconds, 0.001)
 	if seconds <= 0.0: _snap = 1
@@ -285,14 +287,14 @@ func _update(dt: float) -> void:
 		_phases = c.cloud_phases
 		_steps = c.cloud_steps
 		gpu.resize_map(_maps[2])
-		_meta[_maps[2]] = {"cam": Vector3(pos.x, height, pos.z), "low": _low_wind, "high": _high_wind, "az": heading, "t": clock, "seed": _frame % 97}
+		_meta[_maps[2]] = {"cam": Vector3(pos.x, height, pos.z), "low": _low_wind, "high": _high_wind, "az": heading, "t": clock}
 	var m: Dictionary = _meta[_maps[2]]
 	var sd: Vector3 = state.sun_dir
 	var md: Vector3 = state.moon_dir
 	var ms: Vector3 = a.sca
 	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
 		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
-		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, m.seed, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
+		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, w.heap, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, city_rgb.z / city_rgb.x, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
 	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
@@ -415,7 +417,7 @@ func _set_light(l: DirectionalLight3D, d: Vector3, e: Vector3, on: bool) -> void
 func _shift(m: Dictionary, pos: Vector3, height: float) -> Vector4:
 	if m.is_empty(): return Vector4(0, 0, 0, 1000)
 	var moved: Vector2 = Vector2(pos.x - m.cam.x, pos.z - m.cam.z) - (_low_wind - m.low if weather.cover > 0.02 else _high_wind - m.high)
-	var h: float = (lerpf(weather.base, weather.top, 0.3) if weather.cover > 0.02 else 9000.0) + place.get("alt_m", 0.0)
+	var h: float = (lerpf(weather.base, weather.top, 0.3 * weather.heap) if weather.cover > 0.02 else 9000.0) + place.get("alt_m", 0.0)
 	return Vector4(moved.x, moved.y, m.az, maxf(h - height, 100.0))
 
 func _sky_uniforms(sd: Vector3, md: Vector3, moon_top: float, height: float, any_cloud: bool, pos: Vector3) -> void:

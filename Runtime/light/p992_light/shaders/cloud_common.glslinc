@@ -12,25 +12,33 @@ float field(vec2 x) {
 	float a = textureLod(shape, vec3(x / (s * 26.0), 0.13 + AGE * 0.9 / (s * 26.0)).xzy, 0.0).b, b = textureLod(shape, vec3(x / (s * 9.0) + 0.37, 0.71 - AGE * 0.7 / (s * 9.0)).xzy, 0.0).b;
 	return a * 0.45 + b * 0.55;
 }
-// Extinction per metre. q = world xz with wind removed, h = height. lod 0 full, 1 without fine detail, below 0 with the finest lumps
+// Set by every call that finds cloud: top of the cell (metres above the base) and how strong the field is here; the light needs both.
+float CELL = 1000.0, FIELD = 0.5;
+// Extinction per metre. q = world xz with wind removed, h = height, f = field(q). lod 0 full, 1 without fine detail, below 0 with the finest lumps
 // (share = -lod, near cloud only), 2 = search: a little too large, so that no loose puff is stepped over.
-float cloud(vec2 q, float h, float lod) {
-	float hf = (h - p.cl0.x) / (p.cl0.y - p.cl0.x), s = p.cl1.x, lay = p.cl1.y;
-	if (hf <= 0.0 || hf >= 1.0 || p.cl0.z <= 0.0) return 0.0;
-	float f = field(q);
+float cloud_in(vec2 q, float h, float lod, float f) {
+	float lay = p.cl1.y, s = p.cl1.x, hb = h - p.cl0.x, thick = p.cl0.y - p.cl0.x, low = p.cyc.w * thick;   // low: up to here ordinary heaps grow, above it only towers
+	if (hb <= 0.0 || hb >= thick || p.cl0.z <= 0.0) return 0.0;
 	float cov = clamp(p.cl0.z * 1.05 - 0.13 * (1.0 - lay) + (f - 0.5) * mix(1.5, 0.7, lay) * (1.0 - p.cl0.z * p.cl0.z * 0.85), 0.0, 1.05);
-	if (cov <= 0.01) return 0.0;
-	// Heaped cloud: flat base, height follows how strong the cell is. Layered: even sheet with a soft top.
-	float top = mix(0.25 + 0.75 * cov, 1.0, lay);
-	float prof = smoothstep(0.0, mix(0.07, 0.25, lay), hf) * (1.0 - smoothstep(top * mix(0.25, 0.6, lay), top, hf) * mix(0.85, 1.0, lay));
-	if (hf > top) return 0.0;
-	vec3 x = vec3(q.x, h * 1.15 - AGE * mix(0.8, 0.3, lay), q.y) / (s * 3.1);
-	vec4 n = textureLod(shape, x, 0.0);
+	// Heaped cloud: flat base, height follows how strong the cell is. Layered: even sheet with a soft top. Towers stand in the strongest cells and spread under the top of the layer.
+	float top = low * mix(min(0.12 + 1.05 * cov, 1.0), 1.0, lay), hf = hb / thick;
+	bool tall = p.cyc.w < 0.999 && f > 0.53;
+	if (!tall && (cov <= 0.01 || hb > top)) return 0.0;
+	vec4 n = textureLod(shape, vec3(q.x, h * 1.15 - AGE * mix(0.8, 0.3, lay), q.y) / (s * 3.1), 0.0);
+	float core = 0.0;
+	if (tall) {   // slimmer upwards, so every tower ends at its own height; the few that reach the top of the layer spread into an anvil
+		core = smoothstep(0.0, 0.09, f + (n.b - 0.5) * 0.16 + (n.g - 0.5) * 0.12 - 0.615 - 0.11 * min(hf, 0.8) + 0.10 * smoothstep(0.78, 0.92, hf));
+		cov = max(cov, core * 0.95); top = max(top, thick * core);
+		if (cov <= 0.01 || hb > top) return 0.0;
+	}
+	CELL = mix(top, thick * 0.7, core); FIELD = f;
+	if (lod < 1.5) hb -= lay * 420.0 * remap(n.g + n.b, 0.75, 1.25);   // the underside of a sheet sags in lumps
+	float prof = smoothstep(0.0, mix(120.0, 320.0, lay), hb) * (1.0 - smoothstep(top * mix(0.25, 0.7, max(core, lay)), top, hb) * mix(0.85, 1.0, lay));
 	float d = remap(mix(n.r, n.r * 0.5 + n.b * 0.5, lay) * prof, 1.0 - cov * 0.93 - 0.02, 1.0);
 	d = max(d, lay * smoothstep(0.93, 1.0, p.cl0.z) * prof * (0.35 + 0.65 * n.b));   // a closed deck has no holes
 	if (d <= 0.0) return 0.0;
 	// Billows: rounded lumps on lumps. Each octave moves the surface in or out by its own size; bases stay flat and ragged.
-	float amp = mix(0.40, 0.16, lay) * smoothstep(0.0, 0.18, hf + 0.04);
+	float amp = mix(0.40, 0.16, lay) * smoothstep(-60.0, 260.0, hb);
 	d += (n.g - 0.62) * amp * 1.1;
 	if (d <= -0.12) return 0.0;
 	if (lod < 0.5) {
@@ -40,8 +48,10 @@ float cloud(vec2 q, float h, float lod) {
 		if (lod < 0.0 && d > -0.06 && d < 0.22) d -= (textureLod(detail, w.yzx / (s * 0.023), 0.0).r - 0.60) * amp * 0.32 * lod;   // lumps of 3 to 12 m, only in the skin
 	} else d += lod > 1.5 ? mix(0.03, -0.012, min(lay * 2.0, 1.0)) : -0.012;
 	// A sharp skin over dense cores; low down it dissolves into wisps.
-	return smoothstep(0.0, mix(0.16, 0.30, lay), d) * (0.30 + 0.70 * remap(hf, -0.05, 0.45)) * p.cl0.w * 3.0;
+	float thin = 1.0 - smoothstep(0.12, 0.5, cov);   // weak cells are loose shreds, strong ones solid
+	return smoothstep(0.0, mix(0.16 + 0.14 * thin, 0.30, lay), d) * (1.0 - 0.6 * thin) * (0.30 + 0.70 * remap(hb, -60.0, 600.0)) * p.cl0.w * 3.0;
 }
+float cloud(vec2 q, float h, float lod) { return h <= p.cl0.x || h >= p.cl0.y || p.cl0.z <= 0.0 ? 0.0 : cloud_in(q, h, lod, field(q)); }
 // Thin ice cloud: optical depth at a point on its shell.
 float cirrus(vec2 q) {
 	if (p.ci.x <= 0.0) return 0.0;
