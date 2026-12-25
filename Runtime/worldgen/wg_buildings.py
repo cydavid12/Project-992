@@ -19,7 +19,9 @@ PASTEL = ["f4efe4", "f7f3ea", "f1e7d3", "f3dcc8", "f2cfc4", "cfe4da", "bfdcd9", 
 CONDO = ["f3f1ec", "eeebe4", "e8e4da", "f6f5f2", "e2ddd2", "dcd8d0"]
 VILLA = ["f5f2ea", "f0e6d4", "ead7bd", "e8cfae", "f7f6f3", "e3c7a6"]
 SHOP = ["f1ede4", "e8dcc7", "dcd5c8", "efd9c4", "d9e2dd", "f5f3ee", "e7c9b0", "cdd6d6"]
-ACCENT = ["2f8f94", "d9705a", "e3a64c", "6d9fb8", "c65f7d", "5f9e7c", "f2f0ea", "3c5f7d", "e8c15a"]
+ACCENT = ["7fb0b0", "d79a86", "dcb98a", "a3b8c4", "cf9aa6", "9db8a4", "f2f0ea", "5f7f92", "e3cf9c", "f5f3ee", "c9b79a"]     # sun-bleached
+CANVAS = ["2f4f45", "7c2a28", "24344a", "e8e2d2", "c9a45a", "2b2b2c", "8c4a34", "d8d4c8", "35606a", "e9e6dc"]
+SHOPS = ["surf", "icecream", "ventanita", "deli", "diner", "pizza", "pharmacy", "sneaker", "electronics", "bookshop", "bakery", "hotel"]
 FRAME = ["f2f2ee", "e9e9e4", "3a3d40", "6b7072", "d8d6cd", "2b2f33"]
 
 #             storey, ground, bay, window w, h, sill, features
@@ -222,6 +224,14 @@ class City:
             s = "condo"
         h.style = s
         q = STYLES.get(s if s in STYLES else "apart")
+        q = dict(q)                                              # no two houses share the same window
+        if s in ("deco", "apart", "shop", "villa", "hut", "condo"):
+            q["bay"] *= r.uniform(.88, 1.22)
+            q["w"] *= r.uniform(.72, 1.28)
+            q["h"] *= r.uniform(.9, 1.18) if s != "condo" else 1
+            if s != "condo":
+                q["sill"] = float(np.clip(2.28 - q["h"] + r.uniform(-.1, .05), .55, 1.15))      # heads line up at door height
+                q["frame"] = str(r.choice(["slider", "casement", "slider3", "sash"], p=[.4, .2, .18, .22]))
         h.st = q
         w = S(q["wall"][int(r.integers(len(q["wall"])))])
         h.wall = np.clip(w * r.uniform(.86, .98), 0, .86)
@@ -394,6 +404,19 @@ class City:
             wallq(e2[:-1], e2[1:], v, top)
         self.dress(m, h, w, rows, lod, rk, wc, top)
 
+    def tenants(self, h, w, n):
+        """Shops behind a shopfront of n bays: (first bay, bays, room, colour, awning, sign). One to three bays each."""
+        r = C.rng(self.D["seed"], h.id, "tenant", round(float(w.a[0]), 1), round(float(w.a[1]), 1))
+        sea = getattr(w, "sname", None) == "Ocean Drive"
+        p = np.array([.12, .10, .08, .12, .10, .08, .09, .08, .06, .07, .10, .0]) if not sea else np.array([.12, .16, .08, .02, .30, .08, .0, .0, .0, .0, .08, .16])
+        out, i = [], 0
+        while i < n:
+            k = min(int(r.integers(1, 4)), n - i)
+            c = S(CANVAS[int(r.integers(len(CANVAS)))]) * r.uniform(.8, 1.1)
+            out.append((i, k, int(r.choice(12, p=p / p.sum())), c, r.random() < (.8 if sea else .5), r.random() < .7, int(r.integers(32)), float(r.uniform(1.0, 1.7)), r.random() < .3))
+            i += k
+        return out
+
     # ---------------------------------------------------------------- openings
     def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat):
         n = len(c)
@@ -425,6 +448,8 @@ class City:
             bars_v = [W / 2]
         elif kind == "slider3":
             bars_v = [W / 3, 2 * W / 3] if W > 2.6 else [W / 2]
+        elif kind == "sash":
+            bars_h = [ht * .5]
         elif kind == "casement":
             bars_v = [W / 2]
             bars_h = [ht * .68]
@@ -456,7 +481,21 @@ class City:
         depth = {1.0: 4.2, 2.0: 6.0, 3.0: 7.0}.get(k, 8.0)
         uv = np.array([[side, sill], [side + W, sill], [side + W, sill + ht], [side, sill + ht]])
         cur = np.array([S(["e9e4d8", "f2f0ea", "cdc4b2", "b9c0c2", "ded2bf"][int(i)]) for i in rk.integers(0, 5, n)])
-        m.quads("pane", w.rect(u0, u1, A, Bv, -d + .012), uv=np.tile(uv, (n, 1, 1)), uv2=(W + 2 * side, fh - .3), col=np.c_[cur, rk.random(n)], c0=np.c_[np.floor(sd * 997), np.full(n, k), np.full(n, depth), rk.random(n)])
+        uv, uv2, c0 = np.tile(uv, (n, 1, 1)), np.tile([W + 2 * side, fh - .3], (n, 1)).astype(float), np.c_[np.floor(sd * 997), np.full(n, k), np.full(n, depth), rk.random(n)]
+        if shop:                                                 # one room runs through all bays of a tenant
+            cw = (c[1] - c[0]) if n > 1 else W + .4
+            for i0, nb, room, *_ in (self.tenants(h, w, n) if kind == "shopfront" else [(i, min(3, n - i), 11) for i in range(0, n, 3)]):
+                for q in range(i0, i0 + nb):
+                    uv[q, :, 0] += (q - i0) * cw
+                    uv2[q, 0] = nb * cw - (cw - W) + 2 * side
+                    c0[q, 0] = room
+        m.quads("pane", w.rect(u0, u1, A, Bv, -d + .012), uv=uv.reshape(-1, 2) if False else uv, uv2=uv2, col=np.c_[cur, rk.random(n)], c0=c0)
+        if h.style in ("apart", "deco", "shop") and not shop and not w.shop and h.seed > .35:      # air conditioners hang out of some windows
+            q = np.nonzero(rk.random(n) < .13)[0]
+            if len(q):
+                x = u0[q] + W * .27
+                g = np.array([*S("cfcdc4") * .9, .5])
+                w.box(m, "roof_unit", x - .3, x + .3, A[q] + .02, A[q] + .42, -d, .28, g, "flrtb")
         if kind == "shopfront":                                   # stall riser and a door in every second bay
             i = np.arange(n) % 2 == 0
             if i.any():
@@ -509,6 +548,8 @@ class City:
         """Central pylon of an Art Deco front: stepped parapet and vertical fins."""
         c, L = w.L / 2, w.L
         k = int(rk.integers(4))
+        if k != 1 or rk.random() < .5:
+            ac = tc
         hh = float(rk.uniform(1.0, 2.6))
         wc = np.array([*h.wall, .4])
         if k == 3 and L < 14:
@@ -520,7 +561,20 @@ class City:
         off = (np.arange(n) - (n - 1) / 2) * .62
         z0 = h.gh + .25
         w.box(m, "wall", c + off - fw / 2, c + off + fw / 2, z0, top + hh * (1.12 if n == 1 else 1.05), -.05, .38, ac if k != 2 else tc, "flrtb")
-        h.sign_at = (w, c, z0 + .6, top + hh, .42)
+        if w.shop and top > 7 and rk.random() < .6:              # blade sign, lettering turned upwards
+            hs = min(top + hh - z0 - 1.0, 6.0)
+            D = hs / 6
+            u, z1 = c + off[-1] + fw / 2 + .3, z0 + .5
+            w.box(m, "trim", u - .09, u + .09, z1, z1 + hs, .3, .3 + D, np.array([*S("3a3d40"), .4]), "flrtbk")
+            q = int(rk.integers(32))
+            x, y = q % 4, q // 4
+            P = w.p
+            for s, e in ((1, .094), (-1, -.094)):
+                g = [P(u + e, z1, .3), P(u + e, z1, .3 + D), P(u + e, z1 + hs, .3 + D), P(u + e, z1 + hs, .3)]
+                uv = np.array([[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]]) / [4, 8] if s > 0 else np.array([[x, y + 1], [x, y], [x + 1, y], [x + 1, y + 1]]) / [4, 8]
+                if s > 0:
+                    g, uv = g[::-1], uv[::-1]
+                m.quads("sign", np.stack(g)[None], uv=uv[None], c0=(q, 0, 0, 0))
 
     def balconies(self, m, h, w, up, lod, rk, tc):
         L = w.L
@@ -557,33 +611,82 @@ class City:
     def shop_dress(self, m, h, w, row, lod, rk):
         f, a, b, n, cw, hw, kind, v0, fh = row
         c = w.off + cw * (np.arange(n) + .5)
-        i = 0
-        while i < n:                                              # one tenant takes one to three bays
-            k = min(int(rk.integers(1, 4)), n - i)
+        for i, k, room, col, awn, sig, name, D, stripe in self.tenants(h, w, n):
             u0, u1 = c[i] - hw, c[i + k - 1] + hw
-            col = S(ACCENT[int(rk.integers(len(ACCENT)))]) * rk.uniform(.55, 1)
-            r = rk.random()
-            if r < .45 and lod <= 1:                              # canvas awning
-                D, H0, H1 = float(rk.uniform(1.0, 1.6)), b - .25, b + .5
-                P = w.p
+            P = w.p
+            if awn:                                               # canvas awning
+                H0, H1 = b - .25, b + .5
                 q = np.stack([P(u0, H0, D), P(u1, H0, D), P(u1, H1, .02), P(u0, H1, .02)])[None]
                 uv = np.array([[0, 0], [u1 - u0, 0], [u1 - u0, 1], [0, 1]])
-                sc = np.array([*col, float(rk.random() < .4)])
+                sc = np.array([*col, float(stripe)])
                 m.quads("awning", q, uv=uv, col=sc)
                 m.quads("awning", np.stack([P(u0, H0 - .24, D), P(u1, H0 - .24, D), P(u1, H0, D), P(u0, H0, D)])[None], uv=uv * [1, .24], col=sc)
                 for u, s in ((u0, 1), (u1, -1)):
                     t = np.stack([P(u, H0, D), P(u, H1, .02), P(u, H0, .02)])
                     m.add("awning", t, [[0, 1, 2]] if s < 0 else [[0, 2, 1]], uv=[[0, 0], [1, 1], [1, 0]], col=sc)
-            if r > .3 and fh - (b - v0) > .55:                    # sign board with an invented name from the atlas
-                sw = min(u1 - u0, 3.6)
-                sh = min(sw / 6, fh - (b - v0) - .12)
-                sw = sh * 6
-                m0 = (u0 + u1) / 2
-                z = b + .08 + (0 if r >= .45 else .45 * (fh - (b - v0) > 1.1))
-                if z + sh < v0 + fh:
-                    w.box(m, "trim", m0 - sw / 2, m0 + sw / 2, z, z + sh, 0, .09, np.array([*col * .5, .4]), "lrtb")
-                    self.sign(m, w, m0 - sw / 2, m0 + sw / 2, z, z + sh, .092, int(rk.integers(32)))
-            i += k
+            room_up = v0 + fh - b
+            if sig and room_up > .45:                             # sign board with an invented name from the atlas
+                sh = min((u1 - u0) * .8 / 6, room_up - .14, .62)
+                z = b + (.55 if awn else .1)
+                sh = min(sh, v0 + fh - z - .03)
+                if sh > .2:
+                    m0 = (u0 + u1) / 2
+                    w.box(m, "trim", m0 - sh * 3, m0 + sh * 3, z, z + sh, 0, .09, np.array([*col * .5, .4]), "lrtb")
+                    self.sign(m, w, m0 - sh * 3, m0 + sh * 3, z, z + sh, .092, name)
+        if getattr(w, "sname", None) == "Ocean Drive" or h.seed < .18:
+            self.terrace(m, h, w, lod)
+
+    def terrace(self, m, h, w, lod):
+        """Tables, chairs and umbrellas on the pavement in front of a restaurant. A walking line and the furniture of rt/streets stay free."""
+        r = C.rng(self.D["seed"], h.id, "terrace", round(float(w.a[0]), 1))
+        car, fur = self.g.car, getattr(self, "furniture", None)
+        col = S(CANVAS[int(r.integers(len(CANVAS)))]) if r.random() < .5 else S("f2efe6") * .9
+        x = 1.6
+        while x < w.L - 1.4:
+            step = r.uniform(2.6, 3.1)
+            if r.random() < .1:
+                x += step
+                continue
+            o = w.a + w.t * x + w.n * (2.25 + r.uniform(-.1, .1))
+            z = float(self.g.H(o)) + float(self.g.kerb_h(o[None])[0])
+            if car.distance(Point(o)) > 3.0 and not (fur is not None and len(fur.query_ball_point(o, 1.7))) and all(self.houses[i].poly.distance(Point(o)) > 1.2 for i in self.tree.query(Point(o).buffer(1.3))):
+                self.table(m, o, z, r, col, lod)
+            x += step
+
+    def table(self, m, o, z, r, col, lod):
+        a = r.uniform(0, math.tau)
+        R, zt = r.uniform(1.25, 1.45), z + 2.55
+        k = 8
+        t = a + np.arange(k) * math.tau / k
+        rim = np.c_[o[0] + R * np.cos(t), o[1] + R * np.sin(t), np.full(k, zt - .42)]
+        cc = np.array([*np.clip(col, 0, .85), 0.0])
+        for i in range(k):
+            j = (i + 1) % k
+            m.add("awning", [[*o, zt], rim[i], rim[j]], [[0, 1, 2]], uv=[[0, 1], [0, 0], [1, 0]], col=cc)
+        m.quads("awning", np.stack([rim - [0, 0, .16], np.roll(rim, -1, 0) - [0, 0, .16], np.roll(rim, -1, 0), rim], 1), col=cc)
+        if lod:
+            return
+
+        def bx(c, s, z0, z1, mat, cl, ang=0.0):
+            q = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * np.array(s) / 2
+            q = c + q @ np.array([[math.cos(ang), math.sin(ang)], [-math.sin(ang), math.cos(ang)]])
+            f = [[[*u, z0], [*v, z0], [*v, z1], [*u, z1]] for u, v in zip(q, np.roll(q, -1, 0))] + [[[*u, z1] for u in q], [[*u, z0] for u in q[::-1]]]
+            m.quads(mat, np.array(f), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1.]]), col=cl)
+        steel, wood = np.array([*S("8d8f8e"), .4]), np.array([*S(["d9d4c8", "5a4636", "2c2c2c"][int(col[0] * 97) % 3]), .5])
+        bx(o, (.05, .05), z, zt - .05, "trim", steel)
+        bx(o, (.45, .45), z, z + .06, "trim", steel)
+        bx(o, (.75, .75), z + .70, z + .74, "trim", np.array([*S("efece4"), .3]), a)
+        for i in range(4):
+            if r.random() < .12:
+                continue
+            g = a + i * math.tau / 4 + r.uniform(-.15, .15)
+            u = np.array([math.cos(g), math.sin(g)])
+            c = o + u * r.uniform(.68, .85)
+            bx(c, (.42, .42), z + .42, z + .46, "trim", wood, g)
+            bx(c + u * .2, (.035, .42), z + .46, z + .88, "trim", wood, g)
+            n = np.array([-u[1], u[0]])
+            for p in ((-.18, -.18), (.18, -.18), (-.18, .18), (.18, .18)):
+                bx(c + u * p[0] + n * p[1], (.03, .03), z, z + .42, "trim", wood, g)
 
     def sign(self, m, w, u0, u1, v0, v1, d, k):
         """Atlas cell k of 4 x 8 horizontal boards (each 6:1)."""

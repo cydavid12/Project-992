@@ -2,15 +2,24 @@ class_name Ocean992 extends Node3D
 ## Sea with real wave physics on the GPU. Entry scene ocean.tscn; interface in Runtime/ocean/API.md.
 ## Four FFT patches (1021, 167, 39.7, 9.13 m) of one JONSWAP / TMA / swell spectrum, a shallow-water shore model on a moving 512 m window, foam carried by
 ## the flow, boat wakes as linear waves. All GPU work runs on the main rendering device, once per frame.
-const N := 256; const M := 512; const F := 1024; const WK := 512; const SHORE_DX := 1.0; const WAKE_DX := 0.5; const MIPS := 7; const PERIOD := 14.0
+const N := 256; const M := 512; const F := 1024; const WK := 512; const SHORE_DX := 1.0; const WAKE_DX := 0.5; const MIPS := 7
 const LOOKS := {
 	"atlantic": {"deep": Vector3(.010, .026, .031), "surf": Vector3(.050, .068, .066), "k": Vector3(.42, .16, .14), "bed": Vector3(.016, .016, .017), "sand": Vector3(.020, .020, .021), "silt": .8},
 	"miami": {"deep": Vector3(.006, .060, .095), "surf": Vector3(.09, .20, .21), "k": Vector3(.36, .045, .032), "bed": Vector3(.50, .46, .37), "sand": Vector3(.46, .41, .33), "silt": .12},
 	"amalfi": {"deep": Vector3(.003, .024, .052), "surf": Vector3(.06, .14, .15), "k": Vector3(.36, .050, .028), "bed": Vector3(.22, .21, .18), "sand": Vector3(.24, .22, .19), "silt": .05},
 	"fjord": {"deep": Vector3(.0035, .0085, .0085), "surf": Vector3(.02, .035, .032), "k": Vector3(.55, .30, .38), "bed": Vector3(.05, .05, .045), "sand": Vector3(.06, .058, .052), "silt": .1}}
 ## Sea state. The wind follows the director (slowly, as a real sea does); the rest is set per place with configure().
-var sea := {"look": "atlantic", "fetch": 300000.0, "depth": 8.0, "chop": 1.0, "gain": 1.0, "swell": Vector4(0, 10, 0, .22), "swell2": Vector4(0, 10, 0, .3), "seed": 6.0, "wind_scale": 1.0}
-var wind := Vector2(6, 0); var level := 0.0; var clock := 0.0; var origin := Vector3.ZERO; var eye := Vector2.ZERO
+const BASE := {"look": "atlantic", "fetch": 300000.0, "depth": 8.0, "chop": 1.0, "gain": 1.0, "swell": Vector4(0, 10, 0, .22), "swell2": Vector4(0, 10, 0, .3), "seed": 6.0, "wind_scale": 1.0}
+var sea := BASE.duplicate()
+## Sea per place: what the open coast there usually looks like. Swell directions are atan2(z, x) of travel, x east, z south.
+const PLACES := {
+	"iceland": {"look": "atlantic", "fetch": 350000.0, "depth": 8.0, "swell": Vector4(2.1, 11.5, -1.35, .21), "swell2": Vector4(.6, 8, -.8, .35)},
+	"miami": {"look": "miami", "fetch": 90000.0, "depth": 5.0, "swell": Vector4(.75, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
+	"dubai": {"look": "miami", "fetch": 120000.0, "depth": 5.0, "swell": Vector4(.35, 6, .8, .3)},
+	"amalfi": {"look": "amalfi", "fetch": 90000.0, "depth": 14.0, "swell": Vector4(.45, 6, -1.4, .35)},
+	"norway": {"look": "fjord", "fetch": 5000.0, "depth": 40.0, "swell": Vector4(0, 10, 0, .2)},
+	"new-york": {"look": "fjord", "fetch": 3000.0, "depth": 12.0, "swell": Vector4(0, 10, 0, .2)}}
+var place := ""; var wind := Vector2(6, 0); var level := 0.0; var clock := 0.0; var origin := Vector3.ZERO; var eye := Vector2.ZERO
 var bed_rect := Rect2(); var bed_tex: Texture2D; var boats: Array = []            ## each: {x, z, yaw, speed, length, beam, draught}
 var mesh_node := MeshInstance3D.new(); var mat := ShaderMaterial.new()
 var _gpu: OceanGpu992; var _disp := Texture2DArrayRD.new(); var _slope := Texture2DArrayRD.new(); var _state := Texture2DRD.new(); var _foam := Texture2DRD.new(); var _drift := Texture2DRD.new(); var _wake := Texture2DRD.new()
@@ -27,20 +36,21 @@ func _ready() -> void:
 func configure(d: Dictionary) -> void:
 	sea.merge(d, true); var k: Dictionary = LOOKS[sea.look]
 	for c in k: mat.set_shader_parameter(c + ("_c" if k[c] is Vector3 else ""), k[c])
-	_spec_wind = Vector2(1e9, 0)
+	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
 func set_bed(img: Image, rect: Rect2) -> void:
-	var i := img.duplicate() as Image; i.convert(Image.FORMAT_RF); bed_tex = ImageTexture.create_from_image(i); bed_rect = rect; _corner = Vector2(1e9, 0); mat.set_shader_parameter("bed", bed_tex); mat.set_shader_parameter("bed_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)); mat.set_shader_parameter("has_shore", true)
+	var i := img.duplicate() as Image; if i.get_format() != Image.FORMAT_RGF: i.convert(Image.FORMAT_RF)
+	mat.set_shader_parameter("has_exposure", i.get_format() == Image.FORMAT_RGF); bed_tex = ImageTexture.create_from_image(i); bed_rect = rect; _corner = Vector2(1e9, 0); mat.set_shader_parameter("bed", bed_tex); mat.set_shader_parameter("bed_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)); mat.set_shader_parameter("has_shore", true)
 
 func set_state(s: Dictionary) -> void:
-	level = s.get("level", 0.0); origin = Vector3(s.get("origin_x", 0.0), s.get("origin_y", 0.0), s.get("origin_z", 0.0)); var c: Vector3 = s.get("camera", Vector3.ZERO); eye = Vector2(c.x + origin.x, c.z + origin.z); var t: float = s.get("time", 0.0)
+	_find_place(s); level = s.get("level", 0.0); origin = Vector3(s.get("origin_x", 0.0), s.get("origin_y", 0.0), s.get("origin_z", 0.0)); var c: Vector3 = s.get("camera", Vector3.ZERO); eye = Vector2(c.x + origin.x, c.z + origin.z); var t: float = s.get("time", 0.0)
 	var dt := clampf(t - _last, 0.0, .1) if _last >= 0.0 else .033; _last = t; clock += dt; var w: Vector2 = s.get("wind", wind); wind = w if _spec_wind.x > 1e8 else wind.lerp(w, 1.0 - exp(-dt / 40.0))
 	# the mesh stays near the drawing origin; the shader snaps every ring to the world grid
 	mesh_node.position = Vector3(c.x, level - origin.y, c.z)
 	for k in {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}.keys(): mat.set_shader_parameter(k, {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}[k])
 	if _gpu == null: return
-	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null, "boats": boats.duplicate(), "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
+	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null, "boats": boats.duplicate(), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGF else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
 	if (_spec_wind - wind).length() > .15: _spec_wind = wind; job.spectrum = true
 	if bed_tex:
 		job.bed = bed_tex.get_rid(); var a := ((eye - Vector2.ONE * M * SHORE_DX * .5) / (32.0 * SHORE_DX)).round() * 32.0 * SHORE_DX; job.shift = Vector2i(99999, 0) if _corner.x > 1e8 else Vector2i(((a - _corner) / SHORE_DX).round()); _corner = a; job.corner = a; mat.set_shader_parameter("shore_corner", a)
@@ -48,6 +58,17 @@ func set_state(s: Dictionary) -> void:
 	_read_wait -= 1; job.read = _read_wait <= 0
 	if job.read: _read_wait = 2
 	RenderingServer.call_on_render_thread(_gpu.frame.bind(job)); _bind()
+
+## Place settings and depth map load by themselves: from s.slug / s.world_dir if the app passes them, else from the parent node's properties of the same names.
+func _find_place(s: Dictionary) -> void:
+	var up := get_parent(); var slug: Variant = s.get("slug", up.get("slug") if up else null); var dir: Variant = s.get("world_dir", up.get("world_dir") if up else null)
+	if not slug is String or slug == place: return
+	place = slug; sea = BASE.duplicate(); configure(PLACES.get(place, {})); mat.set_shader_parameter("has_shore", false); bed_tex = null; _read.clear(); _last = -1.0
+	if not dir is String or dir == "": var o: Variant = up.get("opt") if up else null; var w := WorldSource.find(place, o.text("world-root") if o is Options else ""); dir = w.dir if w else ""
+	for q: String in [str(dir) + "/ocean_bed.f32", "res://world/%s/ocean_bed.f32" % place]:
+		if FileAccess.file_exists(q): load_bed(q); return
+func load_bed(path: String) -> void:
+	var d := FileAccess.get_file_as_bytes(path); var h := d.slice(0, 24).to_float32_array(); d = d.slice(24); var two := d.size() == int(h[0]) * int(h[1]) * 8; set_bed(Image.create_from_data(int(h[0]), int(h[1]), false, Image.FORMAT_RGF if two else Image.FORMAT_RF, d), Rect2(h[2], h[3], h[4], h[5]))
 
 func _bind() -> void:
 	if not _gpu.ready: return
@@ -57,23 +78,31 @@ func _bind() -> void:
 ## Water height above datum at world (x, z), from the last read-back (two to three frames old). Waves shorter than about 4 m are left out: they do not move a boat.
 func height_at(x: float, z: float) -> float:
 	if _gpu == null or _gpu.cpu.is_empty(): return level
-	var h := 0.0; var p := Vector2(x, z)
+	var h := 0.0; var short := 0.0; var p := Vector2(x, z); var ex := _open(p)
 	for c in 2:                                                              # undo the horizontal displacement: two fixed-point steps
 		var L: float = [1021.0, 167.0][c]; var q := p
 		for k in 2: var d := _tex(_gpu.cpu[c], q / L); q = p - Vector2(d.x, d.z)
-		h += _tex(_gpu.cpu[c], q / L).y
+		var y := _tex(_gpu.cpu[c], q / L).y
+		if c == 0: h = y * ex
+		else: short = y * lerpf(.5, 1.0, ex)
 	if _gpu.cpu.size() > 2 and _gpu.cpu[2] is Image:
 		var u := (p - _gpu.cpu_corner) / (M * SHORE_DX)
 		if u.x > .01 and u.y > .01 and u.x < .99 and u.y < .99:
-			var i := Vector2i(u * M); var s: Color = _gpu.cpu[2].get_pixelv(i); var b: float = _bed(p); var deep := smoothstep(.72 * float(sea.depth), float(sea.depth), level - b); h = lerpf(maxf(s.r + b - level, b - level), h, deep)
-	return level + h
+			var i := Vector2i(u * M); var s: Color = _gpu.cpu[2].get_pixelv(i); var b: float = _bed(p); var sd := minf(sea.depth, 14.0); var deep := smoothstep(.72 * sd, sd, level - b); h = lerpf(maxf(s.r + maxf(b - level, -1.25 * sd), b - level), h, deep); short *= smoothstep(.12, 2.4, s.r)
+	return level + h + short
+## Share of the ocean swell that reaches a point
+func _open(p: Vector2) -> float:
+	if bed_tex == null or bed_tex.get_format() != Image.FORMAT_RGF: return 1.0
+	return _bed_px(p).g
 ## Height and surface normal under a hull: samples along the length and the beam. Returns {y, pitch, roll} in the app's convention (nose up, right side up positive).
 func float_pose(x: float, z: float, yaw: float, length := 8.0, beam := 2.6) -> Dictionary:
 	var f := Vector2(-sin(yaw), -cos(yaw)); var r := Vector2(cos(yaw), -sin(yaw)); var g := func(m: float, n: float) -> float: return height_at(x + f.x * m + r.x * n, z + f.y * m + r.y * n)
 	var bow: float = g.call(length * .35, 0.0); var st: float = g.call(-length * .35, 0.0); var a: float = g.call(0.0, beam * .5); var b: float = g.call(0.0, -beam * .5)
 	return {"y": (bow + st + a + b + g.call(0.0, 0.0)) / 5.0, "pitch": atan2(bow - st, length * .7), "roll": atan2(a - b, beam)}
-func _bed(p: Vector2) -> float:
-	var im := bed_tex.get_image() if not _read.has("bed") else _read.bed as Image; _read.bed = im; var u := (p - bed_rect.position) / bed_rect.size * Vector2(im.get_size()); return im.get_pixelv(Vector2i(u).clamp(Vector2i.ZERO, im.get_size() - Vector2i.ONE)).r
+func _bed(p: Vector2) -> float: return _bed_px(p).r
+func _bed_px(p: Vector2) -> Color:
+	if not _read.has("bed"): _read.bed = bed_tex.get_image()
+	var im: Image = _read.bed; var u := (p - bed_rect.position) / bed_rect.size * Vector2(im.get_size()); return im.get_pixelv(Vector2i(u).clamp(Vector2i.ZERO, im.get_size() - Vector2i.ONE))
 func _tex(im: Image, u: Vector2) -> Vector3:
 	var q := u * N - Vector2(.5, .5); var i := Vector2i(q.floor()); var f := q - Vector2(i); var g := func(a: int, b: int) -> Vector3: var c := im.get_pixel(posmod(i.x + a, N), posmod(i.y + b, N)); return Vector3(c.r, c.g, c.b)
 	return (g.call(0, 0) as Vector3).lerp(g.call(1, 0), f.x).lerp((g.call(0, 1) as Vector3).lerp(g.call(1, 1), f.x), f.y)

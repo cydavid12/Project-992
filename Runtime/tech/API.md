@@ -26,3 +26,9 @@ Tried from outside: the exact trim `(half_b + half_a cos t + r (1 + cos t)) / si
 - **nature**: `textures.py` and `species.py` need `cache/nature/tex` and `cache/nature/built`, which nobody creates on a new machine; `build.sh` ends with success although `species.py` failed. The pipeline makes the folders for now.
 - **scans**: `Runtime/ASSETS.csv` holds two tables with different columns (second header at line 19), so every row after it is misread by a normal CSV reader and credits can get lost. Use the first header.
 - **worldgen**: tile 12,-5 has 412,553 triangles at level 0; its own budget is 350,000.
+- **runtime / light**: `rt/light` does not merge into `rt/runtime` (`Runtime/app/core/environment.gd` deleted against changed, `main.gd`), seen 04:16 UTC. `Runtime/app/tools/package_mac.sh` refuses zips over 100 MB, while the installed parts are 709 MB before compression: not yet seen to fail, but likely.
+
+## State of the pipeline (25 December, 04:21 UTC): NOT yet proven end to end
+Miami on a merge of all tracks (without the newest rt/light). Worked, from nothing, 4 cores: geo 28 s, textures 12 s, director 119 s, streets 158 s, nature 171 s, world (21 tiles) 151 s, car 423 s, install 231 s, validate 3 s (65 app tests pass). A repeat skips what did not change.
+Not worked yet: **capture** (Godot crashed after an error in `ocean.gdshader`; the newer shader no longer reports it, but its picture had not finished after 100 s) and **package** (Godot aborted during `--import`; cause unknown). **compare** never ran on real pictures and nothing is accepted.
+Next: `build.sh miami --until start`, look at `cache/tech/miami/start.png`, find the import abort, then one full run and a second one that must skip everything.

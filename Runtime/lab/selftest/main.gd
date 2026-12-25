@@ -52,6 +52,7 @@ func lab_setup(cfg: Dictionary) -> void:
 	for k in 6: box("bench_%d" % k, Vector3(.6, .5, 2), Vector3(-6, .25, -8 - 16 * k), asphalt)
 	for k in 3:
 		var c := box("car_%d" % k, Vector3(1.8, 1.4, 4.4), Vector3(2, .7, -15 - k * 22), stone); agents.append({"id": k, "kind": "car", "node": c, "speed": 8.0, "half": Vector3(.9, .7, 2.2)}); c.add_to_group("agents")
+	merged_house(Vector3(-24, 0, 4), stone)                              # behind the camera, 40 m long, with a pane set back 0.3 m: must stay silent
 	if faults:
 		box("no_material", Vector3(2, 2, 2), Vector3(-6.4, 1, -24.5), null)
 		box("floating_crate", Vector3(1, 1, 1), Vector3(5, 2.2, -14), stone)
@@ -61,6 +62,12 @@ func lab_setup(cfg: Dictionary) -> void:
 		blinker = box("blinker", Vector3(1.5, 1.5, .4), Vector3(5.4, 1.2, -20), paving); blinker.process_mode = Node.PROCESS_MODE_ALWAYS
 		agents[1].speed = 0.0; agents[1]["wants"] = 8.0; agents[2]["node"].position = Vector3(2.4, .7, -40)          # car 2 drives into nothing; car 0 runs into stuck car 1
 		agents[0].speed = 14.0
+
+func merged_house(at: Vector3, m: Material) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in [[Vector3(40, 8, 6), Vector3(20, 4, 0)], [Vector3(2, 2, .04), Vector3(20, 3, 3.35)], [Vector3(3, .3, 1), Vector3(30, 5, 3.2)]]:
+		var x := BoxMesh.new(); x.size = b[0]; st.append_from(x, 0, Transform3D(Basis(), b[1]))
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.name = "merged_house"; mi.position = at + Vector3(0, 0, 8); mi.material_override = m; add_child(mi)
 
 func lab_ready() -> bool: return true
 func _process(dt: float) -> void:

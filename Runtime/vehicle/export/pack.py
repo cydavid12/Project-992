@@ -21,6 +21,11 @@ def tangents(P, N, U, I):
     return np.concatenate([T, np.where((np.cross(N, T) * B).sum(1, keepdims=True) < 0, -1., 1.)], 1)
 
 
+def paint_colour(d, Q):
+    """The paint is one colour, so the shader gets it as a number: small pieces of texture would bring in their neighbours at panel edges."""
+    c = np.load(os.path.join(d, "B0_body_color.npy")); n = len(c); U = Q["P992_Body|paint|U"]; return np.median(c[((1 - U[:, 1]) * n).astype(int).clip(0, n - 1), (U[:, 0] * n).astype(int).clip(0, n - 1)].astype(float), 0).round(4).tolist()
+
+
 class Glb:
     def __init__(self):
         self.b, self.j = bytearray(), dict(asset=dict(version="2.0", generator="project-992"), scene=0, scenes=[dict(nodes=[0])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[])
@@ -115,7 +120,7 @@ def main(d, out):
             nonlocal_tris = [0]
             for n in J["rig"]:
                 add(n)
-            G.save(os.path.join(out, f"car_L{lod}.glb")); info["triangles"][lod] = nonlocal_tris[0]; info["nodes"] = list(at)
+            G.save(os.path.join(out, f"car_L{lod}.glb")); info["triangles"][lod] = nonlocal_tris[0]; info["paint"] = info.get("paint") or paint_colour(d, Q); info["nodes"] = list(at)
             print(f"PACK L{lod}: {nonlocal_tris[0]} triangles, {os.path.getsize(os.path.join(out, f'car_L{lod}.glb')) / 1e6:.1f} MB, budget {LEVELS[lod]['budget']}", flush=True)
         [t.result() for t in tex]
     json.dump(info, open(os.path.join(out, "car.json"), "w"), indent=1)

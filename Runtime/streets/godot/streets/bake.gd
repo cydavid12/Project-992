@@ -13,7 +13,7 @@ func _initialize():
 				L.append(_img("%s/%s_%02d_%s.png" % [dir, s, i, m], size, bptc)); i += 1
 			var t := Texture2DArray.new(); t.create_from_images(L)
 			ResourceSaver.save(t, "res://streets/gen/%s_%s.res" % [s, m], ResourceSaver.FLAG_COMPRESS); print(s, m, " ", L.size())
-	for n in ["wear", "glyph", "signs"]:
+	for n in (["wear", "glyph", "signs"] if a.size() < 5 or a[4] == "masks" else []):
 		ResourceSaver.save(ImageTexture.create_from_image(_img("%s/%s.png" % [dir, n], 0, bptc)), "res://streets/gen/%s.res" % n, ResourceSaver.FLAG_COMPRESS)
 	quit()
 func _img(p: String, size: int, bptc: bool) -> Image:

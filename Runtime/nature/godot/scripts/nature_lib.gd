@@ -7,6 +7,7 @@ static var _mats := {}
 static var _mesh := {}
 static var _info := {}
 static var _g := false
+static var rock_layer := "rock_alps"; static var foot_layer := "soil"; static var rock_tint := Color(1, 1, 1)          # set by NatureTerrain before plants load
 
 static func globals() -> void:
 	if _g: return
@@ -27,6 +28,9 @@ static func material(mat: String, sp: String, lod: int, bake := 0, shadow := fal
 	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/%s.gdshader" % d["shader"])
 	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
 	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
+	if d["shader"] == "rock":
+		var G: Dictionary = info()["_ground"]
+		for q in [["ground_a", layers("a")], ["ground_n", layers("n")], ["layer", int(G[rock_layer].i)], ["foot", int(G[foot_layer].i)]]: m.set_shader_parameter(q[0], q[1])
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
 	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
 	_mats[key] = m; return m
