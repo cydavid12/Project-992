@@ -38,7 +38,7 @@ class Breakers:
         self.n = n = int(L.LENGTH / 1.3); self.at = at; self.s, self.w = waterline(near, at, n); m = n + 1
         # noise that repeats with the lap: sampled on a circle
         a = self.a = self.s / L.LENGTH * 2 * math.pi; R = self.R = L.LENGTH / (2 * math.pi)
-        self.nz = [fbm(R * np.cos(a) / q + 7.3 * i, R * np.sin(a) / q - 3.1 * i, 4, seed=seed + i) for i, q in enumerate([150, 55, 21, 7] * 5)]
+        self.nz = [fbm(R * np.cos(a) / q + 7.3 * i, R * np.sin(a) / q - 3.1 * i, 4, seed=seed + i) for i, q in enumerate([150, 55, 21, 7] * 5)]; self.chop = [fbm(R * np.cos(a) / q + 5.1 * i, R * np.sin(a) / q + 2.7 * i, 3, seed=seed + 50 + i) for i, q in enumerate([2.6, 3.4, 4.6])]
         quads = lambda rows, cols, o: (o + (np.arange(rows - 1)[:, None] * cols + np.arange(cols - 1)).ravel()[:, None] + np.array([0, 1, cols + 1, cols]))
         # wash grid: from the last white water to the top of the run-up, lying on the sand
         self.xw = np.linspace(-13.5, 11.0, NW); U = self.w[:, None] - self.xw[None]; P = at(np.repeat(self.s, NW), U.ravel()); g = near.height(P[:, 0], P[:, 1]).reshape(m, NW); g = (g + np.roll(g, 1, 1) + np.roll(g, -1, 1)) / 3; self.P, self.g = P, g
@@ -60,7 +60,7 @@ class Breakers:
 
     def _water(self):
         m, t, N, b, vec, f, body = self._base("P992_Ice_Surf"); fo, n1 = _foam(N, vec, f); mix = lambda k, a, c: N.new("MixRGB", 0, i0=k, i1=a, i2=c); z = N.new("SeparateXYZ", 2, i0=N.new("TexCoord", 3))
-        c = mix(N.step(.3, 1.9, z), (.012, .024, .026, 1), (.060, .125, .115, 1)); t.links.new(mix(fo, c, (.78, .81, .83, 1)), b.inputs["Base Color"])      # thin crests let green light through
+        c = mix(N.step(.3, 1.9, z), (.030, .052, .056, 1), (.085, .150, .140, 1)); t.links.new(mix(fo, c, (.78, .81, .83, 1)), b.inputs["Base Color"])      # thin crests let green light through
         t.links.new(N.m("ADD", .10, N.m("MULTIPLY", fo, .75)), b.inputs["Roughness"]); b.inputs["IOR"].default_value = 1.333; t.links.new(N.m("MAXIMUM", fo, body), b.inputs["Alpha"])
         rip = N.new("TexNoise", 0, Vector=vec, Scale=1.9, Detail=5.0); h = N.m("ADD", N.m("MULTIPLY", rip, .35), N.m("MULTIPLY", N.m("MULTIPLY", n1, fo), 1.4)); t.links.new(N.new("Bump", 0, Height=h, Distance=.32, Strength=.8), b.inputs["Normal"]); return m
 
@@ -81,15 +81,15 @@ class Breakers:
             age = (t - k * PERIOD) % (SETS * PERIOD); idx = k; g = self.shapes(idx, k); q = age / TRAVEL
             life = np.clip(q + .07 * g[0], 0, 1.4); lf = np.minimum(life, 1)
             d = REACH * (1 - lf) ** 1.12 + 7 * g[0] * (1 - lf) + 2.2 * g[1] + .9 * g[2] + .55 * g[3] - 2.0          # front to sea of the waterline
-            size = np.clip(.72 + 1.25 * g[1] + .55 * g[2] + .35 * g[0], .10, 1.45); start = .27 - .13 * g[1] - .08 * g[2]; br = smooth(start, start + .10, lf)      # breaks first where the bank is shallow, then peels along
-            h = size * (.25 + 1.05 * smooth(.04, .34, lf)) * smooth(0, .12, lf) * (1 - .93 * smooth(.36, .78, lf)) * smooth(1.0, .95, lf); st = smooth(.10, .32, lf) * (1 - .55 * smooth(.6, .9, lf))
+            size = 1.25 * smooth(-.30, .55, 1.15 * g[1] + .75 * g[2] + .4 * g[0] + .10) + .03; start = .27 - .13 * g[1] - .08 * g[2]; br = smooth(start, start + .16, lf)      # breaks first where the bank is shallow, then peels along
+            h = size * (.25 + 1.05 * smooth(.04, .34, lf)) * smooth(0, .12, lf) * (1 - .50 * br) * (1 - .90 * smooth(.40, .82, lf)) * smooth(1.0, .95, lf); st = smooth(.10, .32, lf) * (1 - .55 * smooth(.6, .9, lf))
             # unbroken: a rounded swell that steepens in front; broken: a tumbling front with a long low back
             fr = np.where(X[None] < 0, np.exp(-(X[None] / (2.6 - 2.05 * st + 1.3 * br)[:, None]) ** 2 * 1.2), np.exp(-(X[None] / (4.6 - 1.7 * st)[:, None]) ** 1.5)); rough = (.05 + .16 * g[3] + .10 * g[2])[:, None] * br[:, None] * (np.abs(X)[None] < 5)
-            y = h[:, None] * np.maximum(fr + rough, 0); over = -(.55 * h * st * (1 - .6 * br))[:, None] * smooth(.72, 1.0, fr)                                         # crest leans over the front
+            lump = 1 + br[:, None] * (.95 * np.stack([np.roll(self.chop[j % 3][:-1], 37 * j + int(age * 1.5)) for j in range(NC)], 1)[np.r_[0:m - 1, 0]]); y = h[:, None] * np.maximum(fr * np.clip(lump, .15, 2.0) + rough, 0); over = -(.55 * h * st * (1 - .6 * br))[:, None] * smooth(.72, 1.0, fr)                                         # crest leans over the front
             off = d[:, None] + X[None] + over; u = self.w[:, None] + off; P = self.at(np.repeat(self.s, NC), u.ravel()); ends = smooth(0, .12, np.minimum(np.arange(NC), NC - 1 - np.arange(NC)) / NC)[None]
             P[:, 2] = L.SEA + .06 + y.ravel() - .30 * (1 - ends).repeat(m, 0).ravel() + .09 * np.clip(-off.ravel(), 0, 14); V.append(P)
-            tail = np.exp(-np.maximum(X, 0)[None] / (3 + 26 * smooth(start, .95, lf))[:, None]); lip = smooth(start - .10, start + .02, lf)[:, None] * np.exp(-(X[None] / .5) ** 2); fo = np.maximum(br[:, None] * np.where(X[None] < 0, 1.35 * smooth(-3.0, -1.6, X)[None], (.10 + .74 * tail ** 1.5)), .85 * lip) * smooth(1.0, .96, lf)[:, None]
-            A.append((fo * np.clip(.80 + .35 * size, 0, 1.15)[:, None] * smooth(0, .10, ends)).ravel()); B.append((ends * smooth(.05, .2, lf)[:, None] * smooth(1.0, .93, lf)[:, None]).ravel()); C.append(self._coords(np.tile(X, m) - (age * .35), np.repeat(self.a, NC), 11.0 * idx))
+            tail = np.exp(-np.maximum(X, 0)[None] / (3 + 26 * smooth(start, .95, lf))[:, None]); lip = smooth(start - .10, start + .02, lf)[:, None] * np.exp(-(X[None] / .5) ** 2); fo = np.maximum(br[:, None] * np.where(X[None] < 0, 2.3 * smooth(-3.1, -2.0, X)[None], np.maximum(.10 + .70 * tail ** 1.5, 2.0 * np.exp(-X / 1.6))), .85 * lip) * smooth(1.0, .96, lf)[:, None]
+            A.append((fo * np.clip(.45 + .75 * size, 0, 1.15)[:, None] * smooth(0, .10, ends)).ravel()); B.append((ends * smooth(.05, .2, lf)[:, None] * smooth(1.0, .93, lf)[:, None]).ravel()); C.append(self._coords(np.tile(X, m) - (age * .35), np.repeat(self.a, NC), 11.0 * idx))
             # wash: arrives as the white water dies, slides up, hangs, drains
             for lag in (0, SETS * PERIOD):
                 a2 = (age + lag) / TRAVEL + .07 * g[0] - .93; p = a2 * TRAVEL / 9.0; top = np.clip(5.6 + 3.8 * g[1] + 1.6 * g[2] + .7 * g[3], 1.5, 10.5); run = -8 + (top + 8) * np.where(p < .42, np.sin(np.clip(p / .42, 0, 1) * math.pi / 2), 1 - smooth(.5, 1.25, p)); on = smooth(0, .06, p) * smooth(1.35, 1.1, p)

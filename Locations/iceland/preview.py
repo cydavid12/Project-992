@@ -33,8 +33,13 @@ if os.environ.get("P992_DEBUG"):
     s.frame(1080); print("HOOD", getattr(s, "hood", None), [n for n in s.road_obs][:30])
     for v in list(s.flock.me.vertices)[::27]:
         print("GULL", [round(q, 2) for q in s.flock.ob.matrix_world @ v.co], [round(q, 2) for q in W(sc, s.cam, s.flock.ob.matrix_world @ v.co)])
-if os.environ.get("P992_RECT"):                                  # x, y, w, h of the 2560x1664 picture: only that part
-    x, y, q, k = map(float, os.environ["P992_RECT"].split(",")); r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x / 2560, (x + q) / 2560, 1 - (y + k) / 1664, 1 - y / 1664
-for f in map(int, frames.split(",")):
-    t = time.time(); s.frame(f); r.filepath = os.path.join(out, f"{clip}_{f:04d}.png"); bpy.ops.render.render(write_still=True)
+def crop(q):                                              # x, y, w, h of the 2560x1664 picture: render only that part
+    x, y, w_, h_ = map(float, q.split(",")); r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x / 2560, (x + w_) / 2560, 1 - (y + h_) / 1664, 1 - y / 1664
+
+
+rects = [q for q in os.environ.get("P992_RECT", "").split(";") if q]          # one for all frames, or one per frame
+for i, f in enumerate(map(int, frames.split(","))):
+    if rects:
+        crop(rects[min(i, len(rects) - 1)])
+    t = time.time(); s.frame(f); r.filepath = os.path.join(out, f"{clip}_{f:04d}{chr(97 + i) if len(rects) > 1 else str()}.png"); bpy.ops.render.render(write_still=True)
     print("FRAME %d %.0f s, peak %.2f GB" % (f, time.time() - t, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20), flush=True)

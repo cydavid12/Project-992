@@ -33,9 +33,9 @@ def massif(x, y, p, w, seed):
     n = 6; c = np.clip((k - .46) / .40, 0, 1) * n; f = c - np.floor(c); step = (np.floor(c) + smooth(.12, .62, f + .10 * fbm(a / 120, c * .5, 2, seed=seed + 6))) / n       # lava flows, one above the other
     z = H * (tal + .54 * np.clip(.35 * step + .65 * c / n, 0, 1)) + smooth(.8, 1.5, k) * (34 * fbm(x / 420, y / 420, 4, seed=seed + 7) + 45 * smooth(1.0, 1.6, k))
     z = z - 200 * smooth(0, -1, k); cliff = smooth(.40, .50, k) * smooth(1.0, .84, k)
-    gul = smooth(.46, .80, ch) * smooth(.12, .4, k) * smooth(.95, .75, k)
+    gul = smooth(.60, .90, ch + .22 * fbm(x / 75, y / 75, 4, seed=seed + 12)) * smooth(.12, .4, k) * smooth(.95, .75, k)
     flat = smooth(.80, .92, k); led = smooth(.60, .95, f) * cliff
-    snow = np.clip(gul * smooth(.16, .42, k + .22 * fbm(x / 300, y / 300, 3, seed=seed + 8)) * 1.15 + flat * smooth(-.25, .2, fbm(x / 340, y / 340, 4, seed=seed + 9) + .5 * (z / 700 - .75)) + .55 * led * smooth(350, 700, z), 0, 1)
+    snow = np.clip(gul * smooth(.16, .42, k + .22 * fbm(x / 300, y / 300, 3, seed=seed + 8)) * 1.15 + flat * smooth(-.05, .30, fbm(x / 340, y / 340, 4, seed=seed + 9) + .5 * (z / 700 - .75)) + .55 * led * smooth(350, 700, z), 0, 1)
     return z, snow, cliff, np.clip(1 - k / .5, 0, 1)
 
 
@@ -59,8 +59,8 @@ def rock_material():
     n1, n2, bed = noise(.006), noise(.03, .35, 7.0, .68), noise(.0016, 26.0, 5.0, .7)
     c = mix(N.step(.36, .64, bed), (.030, .027, .026, 1), (.088, .072, .060, 1)); c = mix(N.step(.40, .66, n2), c, (.055, .050, .047, 1))
     c = mix(N.m("MULTIPLY", A("talus"), N.step(.40, .60, n1)), c, (.085, .092, .045, 1)); c = mix(N.m("MULTIPLY", N.m("SUBTRACT", 1.0, A("cliff")), .35), c, (.075, .066, .058, 1))
-    s = N.step(.40, .60, N.m("ADD", N.m("MULTIPLY", A("snow"), .75), N.m("MULTIPLY", n2, .30))); nz = N.new("SeparateXYZ", 2, i0=N.new("NewGeometry", 1)); s = N.m("MULTIPLY", s, N.step(.30, .62, nz))
-    t.links.new(mix(s, c, (.66, .71, .78, 1)), b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .9; b.inputs["Specular IOR Level"].default_value = .2
+    s = N.step(.50, .66, N.m("ADD", N.m("MULTIPLY", A("snow"), .62), N.m("MULTIPLY", n2, .52))); nz = N.new("SeparateXYZ", 2, i0=N.new("NewGeometry", 1)); s = N.m("MULTIPLY", s, N.step(.30, .62, nz))
+    t.links.new(mix(s, c, (.47, .52, .59, 1)), b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .9; b.inputs["Specular IOR Level"].default_value = .2
     t.links.new(N.new("Bump", 0, Height=N.m("ADD", N.m("MULTIPLY", n2, 1.0), N.m("MULTIPLY", bed, .5)), Distance=26.0, Strength=.9), b.inputs["Normal"]); return m
 
 
