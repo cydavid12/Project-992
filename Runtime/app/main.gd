@@ -25,6 +25,7 @@ var _traffic := {}
 var _kinds := {}
 var _spare := {}
 var signals := StreetSignals.new()
+var bridges := BridgeShow.new()      # bascule bridges: leaves, gates, red lamps
 var _label: Label
 var fall := Fall.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
@@ -58,9 +59,9 @@ func _ready() -> void:
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
-	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	for n: Node in [rig, tiles, cam, fall, bridges]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
-		_street_plants(n)
+		_street_plants(n); bridges.enter(n, t)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
@@ -274,6 +275,7 @@ func _frame(delta: float, eager: bool) -> void:
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
+	bridges.update(director, origin, car.position, delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)

@@ -16,6 +16,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
 import wg_common as C
+import wg_bridge
 import wg_decks
 import wg_net as N
 
@@ -1074,11 +1075,13 @@ class Ground:
         """Bridge decks: girder box, parapets and piers. A station belongs to the tile that holds its middle."""
         x0, y0, x1, y1 = B.bounds
         if self.deck:
+            no = {id(l): i for i, l in enumerate(self.deck.L)}
+            self.deck.pier_at = {no[id(l)]: wg_bridge.piers(self, m, l, B, lod) for l in self.bridge_runs(B)}
             self.deck.mesh(m, B, lod)
+            for b in wg_bridge.bascules(self):
+                wg_bridge.walkways(self, m, b, B, lod)
+            return
         for l in self.bridge_runs(B):
-            if self.deck:
-                self.piers(m, l, B, None, None)
-                continue
             st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
             c = l.at((st[:-1] + st[1:]) / 2)
             if not ((c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)).any():

@@ -10,7 +10,9 @@ from shapely.geometry import LineString, Point
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
+import wg_bridge
 import wg_common as C
+from wg_bridge import SLAB
 
 NEAR, SAME = 8.0, .9                       # metres to the side and in height within which two decks influence each other
 SLOT = 1.2                                 # half the width of a slot between two joined decks that is closed
@@ -237,6 +239,7 @@ class Decks:
     def _parapets(self):
         """Edges of the joined surface that need a parapet, as lines with the outside on the right."""
         g, L = self.g, self.L
+        self.rail_of = []                                                  # the same with the number of the deck
         self.rail = []                                                     # (points, normals, heights, depth below, height of the rail, distance along)
         for i, l in enumerate(L):
             st = np.unique(np.r_[l.s[::2], l.s[-1]])
@@ -330,6 +333,7 @@ class Decks:
                 wall &= np.abs(s - s0) > 7
         a = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
         self.rail.append((c, m, z, np.where(wall, np.maximum(z - gr + .6, T), T), h, a, gr, wall))
+        self.rail_of.append((*self.rail[-1], i))
 
     # ------------------------------------------------------------ meshes
     def mesh(self, m, B, lod):
@@ -339,6 +343,10 @@ class Decks:
             self._top(m, int(i), mine, lod)
         for k in sorted(self.ftree.query(B)):
             self._plate(m, k, mine)
+        for i in sorted(self.tree.query(B)) if not lod else ():
+            wg_bridge.joints(self, m, int(i), self.pier_at.get(int(i), ()), mine)
+        wg_bridge.abutments(self, m, mine)
+        wg_bridge.lamp_feet(self.g, m, mine)
         P = PROFILE[min(lod, 1)]
         for c, n, z, bot, h, a, gr, wall in self.rail:
             mid = (c[1:] + c[:-1]) / 2
@@ -346,11 +354,18 @@ class Decks:
             if not own.any():
                 continue
             up = [(o, v * h if v > .5 else v) for o, v in P]
+            bot = np.where(wall, bot, SLAB)                                # beside a girder only the edge of the slab shows
+            seg = wall[1:] & wall[:-1]
             rows = [(o, z + v, v) for o, v in up] + [(EDGE, z - bot, 0)]
+            if not lod and h > .5:
+                wg_bridge.cuts(m, c, n, z, a, h, own, up, wall, gr)
             run = 0.0
             for (o0, za, v0), (o1, zb, v1) in zip(rows, rows[1:]):
                 A, D = np.c_[c + n * o0, za], np.c_[c + n * o1, zb]
-                q = np.stack([A[1:], A[:-1], D[:-1], D[1:]], 1)[own]
+                q = np.stack([A[1:], A[:-1], D[:-1], D[1:]], 1)
+                if zb is rows[-1][1]:                                      # where a wall ends its face ends upright
+                    q[~seg, 2, 2], q[~seg, 3, 2] = (z - SLAB)[:-1][~seg], (z - SLAB)[1:][~seg]
+                q = q[own]
                 w = math.hypot(o1 - o0, v1 - v0) if zb is not rows[-1][1] else 0
                 g0, g1 = (np.full(len(c), v0), np.full(len(c), v1)) if w else (np.full(len(c), v0), -bot)
                 uv = np.stack([np.c_[a[1:], g0[1:]], np.c_[a[:-1], g0[:-1]], np.c_[a[:-1], g1[:-1]], np.c_[a[1:], g1[1:]]], 1)[own]
@@ -404,13 +419,7 @@ class Decks:
                 v, f = ear(q)
                 if len(f):
                     m.add("road_concrete", np.c_[v, self.z(i, v)], f, uv=v, uv2=d2[k])
-        zc, T = np.interp(st, l.s, l.z), np.interp(st, l.s, l.depth)
-        A, D = np.c_[l.at(st, ul - EDGE), zc - T], np.c_[l.at(st, ur + EDGE), zc - T]
-        o = mine(c)
-        w = (ur - ul + 2 * EDGE)
-        o &= ((D[:-1] - A[:-1])[:, :2] * np.c_[-(A[1:] - A[:-1])[:, 1], (A[1:] - A[:-1])[:, 0]]).sum(1) < 0
-        o &= ((D[:-1] - A[:-1])[:, :2] * np.c_[-(D[1:] - D[:-1])[:, 1], (D[1:] - D[:-1])[:, 0]]).sum(1) < 0
-        m.quads("concrete", np.stack([A[1:], D[1:], D[:-1], A[:-1]], 1)[o], uv=np.stack([np.c_[st[1:], 0 * w[1:]], np.c_[st[1:], w[1:]], np.c_[st[:-1], w[:-1]], np.c_[st[:-1], 0 * w[1:]]], 1)[o])
+        wg_bridge.under(self, m, i, mine, lod)
 
     def _plate(self, m, k, mine):
         from wg_ground import ear, lattice
@@ -430,7 +439,7 @@ class Decks:
                     z = self.fill_z(own, v)
                     h = l.heading(float(self._along(i, v[:1])[0]))
                     m.add("road_concrete", np.c_[v, z - .003], f, uv=v, uv2=(h[0], -h[1]))
-                    m.add("concrete", np.c_[v, z - .7], f[:, ::-1], uv=v)
+                    m.add("concrete", np.c_[v, z - SLAB], f[:, ::-1], uv=v)
 
     def paint(self, m, p, col, l):
         """Paint of link l, on its own part of the surface."""
