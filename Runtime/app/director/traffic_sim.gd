@@ -271,9 +271,9 @@ func _extend(i: int, horizon: float) -> void:
 		var e := g.lane_edge[l]
 		var n := _next_edge(i, e)
 		var c := -1
-		if i == 0 and strict and n >= 0 and m == pi[0]:      # first onto the planned lane, then on
+		if i == 0 and strict and n >= 0:                      # first onto the planned lane, then on
 			var t: int = plan.get(Vector2i(e, n), -1)
-			if t >= 0 and g.conn_from[t] != l and (end - odo[0] > 12.0 or still[0] < 12.0):
+			if t >= 0 and g.conn_from[t] != l and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 12.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
 				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
@@ -502,6 +502,7 @@ func step() -> void:
 					claims.erase(c)
 		_people()
 		pt = _lap(1, pt)
+	_guard = [tick, null, null, _box(0, odo[0])]
 	for i in CAP:
 		if on[i] == 1 and (far[i] == 0 or (tick + i) % 3 == 0):
 			_drive(i, 0.3 if far[i] == 1 else 0.1)
@@ -683,11 +684,13 @@ func _drive(i: int, dt: float) -> void:
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
+	if _guard[0] == tick and _sweeps(i, vi):
+		wall = minf(wall, 0.04 if vi < 0.5 else vi * vi / (9.0 * mu))
 	seen_as[i] = Vector4(foe_gap, gv, wall, vt)
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < look:
-		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (end - 24.0 if end > 24.0 + vi * vi / 3.0 else end - 0.5))
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - 24.0, 0.03) if end > 17.0 + vi * vi / 3.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -726,6 +729,54 @@ func _drive(i: int, dt: float) -> void:
 		na = -vi / dt
 	a0[i] = a1
 	a[i] = na
+
+
+## The Porsche is never touched: would the next metres of this vehicle sweep into it (or the Porsche's into a vehicle it passes)?
+var _guard := [0, Vector2.ZERO, Vector2.ZERO, []]
+
+
+func _box(i: int, o: float) -> Array:
+	var f := _at(i, o - ln[i] * 0.2)
+	var r := _at(i, o - ln[i] * 0.78)
+	var h := Vector2(f.x - r.x, f.z - r.z).normalized()
+	return [Vector2(r.x, r.z) + h * ln[i] * 0.28, h, f.y]
+
+
+static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
+	if absf(a[2] - b[2]) > 3.0:
+		return false
+	var d: Vector2 = b[0] - a[0]
+	for u in [a[1], Vector2(-a[1].y, a[1].x), b[1], Vector2(-b[1].y, b[1].x)]:
+		var c: Vector2 = Vector2(-a[1].y, a[1].x)
+		var e: Vector2 = Vector2(-b[1].y, b[1].x)
+		if absf(d.dot(u)) > (absf(a[1].dot(u)) * la + absf(c.dot(u)) * wa + absf(b[1].dot(u)) * lb + absf(e.dot(u)) * wb) * 0.5:
+			return false
+	return true
+
+
+func _sweeps(i: int, vi: float) -> bool:
+	var me: Array = _guard[3]
+	if i > 0:
+		var q := _at(i, odo[i])
+		if Vector2(q.x, q.z).distance_squared_to(me[0]) > 700.0:
+			return false
+		var now_b := _box(i, odo[i])
+		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
+			return false
+		for x in [0.7, 1.6 + vi * 0.5, 2.6 + vi * 1.1]:
+			if _meet(_box(i, odo[i] + x), ln[i], wd[i] + 0.3, me, ln[0] + 0.5, wd[0] + 0.3):
+				return not _meet(now_b, ln[i], wd[i], me, ln[0], wd[0])
+		return false
+	for j in range(1, CAP):
+		if on[j] == 0:
+			continue
+		var b := _box(j, odo[j])
+		if (b[0] - me[0]).length_squared() > 500.0 or (b[0] - me[0]).dot(me[1]) < -1.0:
+			continue
+		for x in [0.6, 1.4 + vi * 0.5]:
+			if _meet(_box(0, odo[0] + x), ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) and not _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15):
+				return true
+	return false
 
 
 func _release_from(i: int, m: int) -> void:
