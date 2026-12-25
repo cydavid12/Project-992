@@ -40,6 +40,7 @@ func _ready() -> void:
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
+	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	fixed_step = opt.num("step", 0.0)
 	_set_clock()
@@ -129,6 +130,8 @@ func open_world(s: String) -> void:
 			nature = code.new(); add_child(nature)
 			if not nature.setup(src.dir.path_join("nature")): nature.queue_free(); nature = null
 			else: nature.set_quality(Presets.nature_detail(preset_name))
+	var cars: GDScript = load("res://vehicle/traffic.gd") if ResourceLoader.exists("res://vehicle/traffic.gd") else null
+	if cars and cars.get("plate_style") != null: cars.set("plate_style", {"norway": 1, "iceland": 1, "swiss-alps": 1, "amalfi": 1, "elysium": 1, "tokyo": 2, "dubai": 3}.get(slug, 0))
 	tiles.start(src)
 	if director: director.queue_free()
 	director = null
