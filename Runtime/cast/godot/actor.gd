@@ -51,3 +51,11 @@ var _track: Image
 func where(p: int, t: float) -> Vector3:
 	if _track == null: _track = _tracks.get_image()
 	var f := clampi(int(t * float(info.fps)), 0, int(info.frames) - 1); return Vector3(_track.get_pixel(p * 3, f).a, _track.get_pixel(p * 3 + 1, f).a, _track.get_pixel(p * 3 + 2, f).a)
+
+## False while that piece is hidden (its matrix is then empty).
+func shows(p: int, t: float) -> bool:
+	where(p, t); var f := clampi(int(t * float(info.fps)), 0, int(info.frames) - 1); var a := _track.get_pixel(p * 3, f); var b := _track.get_pixel(p * 3 + 1, f); return absf(a.r) + absf(a.g) + absf(a.b) + absf(b.r) + absf(b.g) + absf(b.b) > 0.01
+
+## Which way that piece points (its front, local).
+func points(p: int, t: float) -> Vector3:
+	where(p, t); var f := clampi(int(t * float(info.fps)), 0, int(info.frames) - 1); return -Vector3(_track.get_pixel(p * 3, f).b, _track.get_pixel(p * 3 + 1, f).b, _track.get_pixel(p * 3 + 2, f).b).normalized()
