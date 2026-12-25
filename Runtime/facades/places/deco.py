@@ -67,6 +67,12 @@ def deco_hotel(S, P):
         m.slab(plan, "stucco", cx - cw / 2 * wf, cx + cw / 2 * wf, par - 0.02, par + crown * hf, -0.32, 0.0, body, "ftek", drip=par + crown * hf)
         m.slab(plan, "stucco", cx - cw / 2 * wf - 0.04, cx + cw / 2 * wf + 0.04, par + crown * hf, par + crown * hf + 0.07, -0.36, 0.05, trim, "ftbek")
         F.drips.append((cx - cw / 2 * wf, cx + cw / 2 * wf, par + crown * hf))
+    if centre != "plain" and crown > 1.4:      # relief on the crown: three chevrons either side of the middle
+        wv = cw * 0.36 / 2 - 0.12; m.lod = (0, 1)
+        for k in range(3):
+            y0 = par + crown * 0.78 - 0.5 + k * 0.2 - crown * 0.3
+            m.prism(plan, "stucco", [(cx - wv, y0), (cx, y0 + 0.3), (cx + wv, y0), (cx + wv, y0 + 0.09), (cx, y0 + 0.39), (cx - wv, y0 + 0.09)], 0.0, 0.045, acc)
+        m.lod = (0, 3)
     if centre in ("fin", "blade"):
         blade = centre == "blade"; fin_out = P.get("fin_out", 1.0 if not blade else 1.15); fin_w = 0.34 if not blade else 0.16
         fin_top = par + crown + P.get("fin_over", 1.6) if not blade else par - 0.3; fin_lo = g + (0.35 if not blade else 0.9); fc = lin(P["fin"]) if "fin" in P else acc
