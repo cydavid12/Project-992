@@ -121,7 +121,7 @@ def mimo_slab(S, P):
         if 0.8 < x < W - 0.8: S.obj("palm_coconut_tall" if r.random() < 0.5 else "palm_date", flat.P(x, 0.0, kerb - 0.7), r.uniform(0, 6.28), r.uniform(0.6, 0.95))
     for sg in (-1, 1): st.planter(m, flat.P(cx + sg * 2.0 - 0.2, 0.0, 0.5), 1.2, 0.45, 0.55, lin("#d9d4c6"), 0.6, flat.yaw(cx), (S.key, sg))
     fl = lin(P.get("flood", "#fff0d8")); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 0.35)]; S.flood_geo = [g + 0.2, bw, 5.0, 0.0]; S.cover = [ch, co, cx - 3.2, cx + 3.6]
-    st.pavement_light(m, flat, 0.3, W - 0.3, 0.0, kerb + 1.0, lin("#ffe2b8"), 0.5, 0.14)
+    st.pavement_light(m, flat, 0.3, W - 0.3, 0.0, kerb - 0.4, lin("#ffe2b8"), 0.5, 0.14, band=True)
 
 
 def shop_row(S, P):
@@ -156,4 +156,4 @@ def shop_row(S, P):
     _sides(F, S, P, r, n, g, fh, par, top); _finish(F, S, m, plan, W, g, par, top, paint, body, trim, r)
     if r.random() < 0.6: S.obj("bin_metal_can", flat.P(r.uniform(1, W - 1), 0.0, kerb - 0.5), r.uniform(0, 6))
     S.flood = [1.0, 0.85, 0.65, 0.02]; S.flood_geo = [g, bw, 3.0, 0.0]
-    st.pavement_light(m, flat, 0.3, W - 0.3, 0.0, kerb + 0.8, lin("#ffe2b8"), 0.6, 0.14)
+    st.pavement_light(m, flat, 0.3, W - 0.3, 0.0, kerb - 0.4, lin("#ffe2b8"), 0.6, 0.14, band=True)
