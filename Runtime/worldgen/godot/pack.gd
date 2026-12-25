@@ -1,13 +1,15 @@
 extends SceneTree
 ## Engine pack: cache/worldgen/<slug>/tiles/*.glb -> <out>/<slug>/world.json, tile scenes and shared materials (binary, ready for the streamer).
 ## Files name each other by full path, so <out> must be the place they are used from: user://worlds (default of the app) or res://world.
-##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
+## Not with --headless: that renderer drops the positions of all instances.
+##   godot --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
 const FAR := [170.0, 620.0, 1500.0, 9000.0]
 var slug := ""; var src := ""; var out := ""; var here := ""
 var mats := {}; var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GDScript
 
 func _init() -> void: _run.call_deferred()
 func _run() -> void:
+	if DisplayServer.get_name() == "headless": push_error("pack.gd needs a renderer, not --headless"); quit(1); return
 	var a := OS.get_cmdline_user_args(); slug = a[0]; src = a[1]; out = a[2].path_join(a[0]); here = (get_script() as Script).resource_path.get_base_dir()
 	DirAccess.make_dir_recursive_absolute(out.path_join("shared"))
 	var part: Array = []
@@ -88,6 +90,7 @@ func _materials(fresh: bool) -> void:
 		if g[1] != "":
 			m.set_shader_parameter("a_t", get_t.call(g[1] + "_a"))
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))
+		if g[0] in ["pane", "facade"]: m.set_shader_parameter("shops_t", get_t.call("shops_a"))
 		if g[0] in ["wall", "facade"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
 		if n == "roof_tile": m.set_shader_parameter("size", 2.0); m.set_shader_parameter("bumpiness", 1.4)
 		if n == "roller": m.set_shader_parameter("kind", 1)
@@ -109,6 +112,7 @@ func _streets() -> void:
 			var k: String = t + ("_tex" if t == "wear" else "")
 			if k in names: m.set_shader_parameter(k, load("res://streets/gen/%s.res" % t))
 		var p: Dictionary = cfg.get(row[2], {}).duplicate(); p.merge(row[3], true)
+		if row[2] == "pave": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60]}, true)     # FACTS_miami.md: pale pink-beige, not red
 		for k: String in p:
 			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
 		if row[0] == "paint": m.render_priority = 1

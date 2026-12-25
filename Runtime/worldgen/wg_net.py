@@ -51,6 +51,9 @@ class Link:
         r = np.stack([np.interp(s, self.s, self.r[:, i]) for i in (0, 1)], -1)
         return p + r * np.asarray(u, float)[..., None]
 
+    def p2(self, s):
+        return Point(self.at(float(s)))
+
     def heading(self, s):
         return np.array([np.interp(s, self.s, self.t[:, i]) for i in (0, 1)])
 
@@ -209,7 +212,11 @@ def build(slug):
             q = LineString(l.p[len(l.p) // 8: max(len(l.p) // 8 + 2, len(l.p) - len(l.p) // 8)])
             near = btree.query(q.buffer(16))
             d = [q.distance(blds[j]) for j in near if blds[j].area > 30 and q.distance(blds[j]) > 3]
-            room = min(d) - RULES["min_pavement"] if d else None
+            if d:                                                # the usual clearance along the street, not that of one porch
+                step = [min([l.p2(s).distance(blds[j]) for j in near if blds[j].area > 30] or [99]) for s in np.arange(l.length * .1, l.length * .9 + .1, 8)]
+                room = float(np.percentile([x for x in step if x > 3] or [99], 25)) - RULES["min_pavement"]
+            else:
+                room = None
         l.prof = [(a, b, profile(w, b - a if len(l.seg) == 1 else l.length, l.urban, l.dual, room), rev) for a, b, w, rev in l.seg]
         if l.bridge:                                             # a bridge keeps shoulders but never parking
             pass
