@@ -26,8 +26,11 @@ def sea(ny, dx, ang, depth, seed=6, **k):
     return O.Sea(8.5, math.atan2(2.59, -6.51), 350e3, depth, [dict(hs=2.1, tp=11.5, to=ang + .12, spread=12)], seed=seed, lap=ny * dx, axis=ang + math.pi / 2, **k)
 
 
-def make():
-    zb, dx, o, ang, step = bed(); d0 = float(-np.median(zb[:, :45])); s = sea(zb.shape[0], dx, ang, d0); return S.Shore(zb, dx, s, o, ang, True), s
+def make(half=False):
+    zb, dx, o, ang, step = bed(); d0 = float(-np.median(zb[:, :45])); s = sea(zb.shape[0], dx, ang, d0)
+    if half:                                                          # rows are even in number; an odd last column is dropped
+        z = zb[:, :zb.shape[1] // 2 * 2]; return S.Shore(.25 * (z[::2, ::2] + z[1::2, ::2] + z[::2, 1::2] + z[1::2, 1::2]), 2 * dx, s, o, ang, True), s
+    return S.Shore(zb[:, :zb.shape[1] // 2 * 2], dx, s, o, ang, True), s
 
 
 if __name__ == "__main__":
@@ -39,4 +42,6 @@ if __name__ == "__main__":
     if spin <= 0 and os.path.exists(ck):                              # SPIN 0: go on from the last stored solver
         sh.__dict__.update(pickle.load(open(ck, "rb"))); print("resumed at %.2f" % sh.t, flush=True)
     if not getattr(sh, 'spray', None): sh.spray = S.Spray(sh, (-6.51, 2.59))
+    if spin > 25:                                                      # most of the spin-up on the 2 m grid, the last 15 s on the fine one
+        co, _ = make(True); co.sea = s; co.run(t0 - 15, t0 - 15, spin=spin - 15); sh.refine(co); print("coarse to %.1f in %.0f s" % (co.t, time.time() - w), flush=True)
     sh.run(t0, t1, spin=spin, each=save, every=st); pickle.dump({k: v for k, v in sh.__dict__.items() if k != "sea"}, open(ck, "wb")); print("stored", flush=True)
