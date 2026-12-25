@@ -66,6 +66,8 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	var g := Time.get_datetime_dict_from_unix_time(int(unix_utc))
 	date = {"year": g.year, "month": g.month, "day": g.day}
 	var to := from_director(d)
+	var solar := fposmod(unix_utc / 3600.0 + lon / 15.0, 24.0)   # hours, 12 = sun highest
+	_breathe(to, solar, Vector2(d.get("wind_x", 0.0), d.get("wind_z", 0.0)).length(), int(floorf(unix_utc / 86400.0 + lon / 360.0)))
 	if _w.is_empty() or delta <= 0.0: _w = to
 	else:
 		var k := 1.0 - exp(-delta / 15.0)
@@ -93,7 +95,7 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	P992Presets.ssao(env)   # every frame, or the wide radius would come back; same numbers as presets.gd
 	var murk: float = 3.912 / (weather.vis_km * 1000.0)
 	env.volumetric_fog_enabled = murk > 0.0008
-	env.volumetric_fog_density = murk * 0.3
+	env.volumetric_fog_density = (murk - 0.0008) * 0.3   # from nothing: it used to switch on with a step
 	env.volumetric_fog_sky_affect = 0.0
 	env.fog_enabled = false
 
@@ -109,6 +111,23 @@ func _follow(delta: float) -> void:
 		for n in _tiles_seen.get_children(): _tile_in(n)
 	if not _called: _travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
 	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
+
+## The air of a humid coast through the day ("air" in the city's light.json; without it nothing changes). Salt and dust in the air swell with the damp of the night,
+## so mornings are milky and afternoons clearest; fog is thickest before sunrise and lifts to haze in the forenoon; calm clear nights leave a knee-deep mist that the first sun burns off.
+func _breathe(to: Dictionary, solar: float, blow: float, day: int) -> void:
+	clear_air = 2.2; ground_mist = 0.0
+	if not city.has("air"): return
+	var a: Dictionary = city.air
+	clear_air = by_hour(a.clear, solar)
+	var fair: float = to.direct * (1.0 - clampf(float(to.rain) * 4.0, 0.0, 1.0))
+	if to.vis_km > 0.0: clear_air *= lerpf(1.0, clampf(to.vis_km / 78.0, 0.7, 1.4), fair)   # the director's own luck of the day
+	var night := (1.0 - smoothstep(8.0, 10.5, solar)) + smoothstep(20.5, 23.5, solar)
+	var calm := 1.0 - smoothstep(2.5, 6.0, blow)
+	var luck := 0.25 + 0.75 * float(absi(hash(day * 7919)) % 1000) / 1000.0
+	ground_mist = a.dawn_mist * fair * calm * luck * smoothstep(2.0, 5.5, solar) * (1.0 - smoothstep(7.8, 9.6, solar))
+	if to.rain < 0.05 and to.dust < 0.05 and to.vis_km < 9.0:
+		to.vis_km = 1.0 / lerpf(1.0 / 9.0, 1.0 / to.vis_km, lerpf(0.22, 1.0, night))
+		to.fog_h = lerpf(260.0, to.fog_h, night)   # lifting
 
 static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, closed over midnight
 	var k := []
@@ -150,6 +169,7 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 	if _origin != Vector3.INF and o != _origin:
 		probes.shift(_origin - o); lamps.shift(_origin - o)
 	_origin = o
+	world_at = Vector2(o.x, o.z)
 	var way := PackedVector3Array()
 	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
 	probes.update(car, way, dt)

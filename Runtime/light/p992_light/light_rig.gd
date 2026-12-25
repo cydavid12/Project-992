@@ -36,6 +36,10 @@ var night_k := 0.0                   ## white balance after dark in kelvin, 0 = 
 var city_glow := 1.0                 ## share of the sky glow in places.json
 var night_lift := 0.85                ## stops, after dusk
 var vis := 30000.0                   ## visibility now, metres
+var clear_air := 2.2                 ## a clear dry moment sees so many times farther than the monthly mean; app_rig.gd sets it by hour where the city's light.json has "air"
+var ground_mist := 0.0               ## extinction per metre of the shallow mist of a calm dawn
+var gpu_params := PackedFloat32Array()   ## what the shaders got this frame, laid out as P in atmo_common.glslinc (for tests)
+var world_at := Vector2.ZERO         ## place of world 0, 0: fog banks stay where they are when the app moves its origin
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
 var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
@@ -72,6 +76,7 @@ var _maps := [2, 1, 0]               # older, newer, being written
 var _meta := [{}, {}, {}]
 var _low_wind := Vector2.ZERO
 var _high_wind := Vector2.ZERO
+var _bank_wind := Vector2.ZERO
 var _snap := 3
 var _shade := 1.0                    # cloud shade at the camera now in use
 var _shade_direct := 0               # frames left in which the measured shade is taken as it is (after a jump)
@@ -189,7 +194,7 @@ func _exit_tree() -> void:
 	gpu.free_all()
 
 static func _aerosol(vis: float, dust: float) -> Dictionary:
-	var v := maxf(11000.0, 1.6 * vis if vis < 20000.0 else vis)
+	var v := maxf(11000.0, vis * lerpf(1.6, 1.0, smoothstep(15000.0, 34000.0, vis)))   # murky days carry part of the haze low; it was a jump at 20 km, seen as a step in the sky
 	var ext := maxf(3.912 / v - AIR_G, 3e-6)
 	var tint := Vector3(0.97, 1.0, 1.04).lerp(Vector3(1.0, 0.86, 0.62), dust)
 	return {"ext": ext, "sca": tint * ext * 0.93, "h": lerpf(750.0, 1300.0, smoothstep(18000.0, 32000.0, v)), "g": lerpf(0.70, 0.76, smoothstep(18000.0, 24000.0, v))}
@@ -248,14 +253,16 @@ func _update(dt: float) -> void:
 	var pos := cam.global_position if cam else Vector3.ZERO
 	var height := pos.y + altitude_offset
 	var month: int = date.month - 1
-	# The monthly table is an average; a dry clear day sees much farther.
-	vis = minf(place.vis[month] * (1.0 + 1.2 * w.direct * (1.0 - w.rain)), w.vis_km) * 1000.0
+	# The monthly table is an average; a dry clear day sees much farther, a humid one does not.
+	vis = minf(place.vis[month] * lerpf(1.0, clear_air, w.direct * (1.0 - w.rain)), w.vis_km) * 1000.0
 	var a := _aerosol(vis, w.dust)
 	var fog := maxf(0.0, 3.912 / vis - a.ext - AIR_G)
+	var fog_h: float = (fog * w.fog_h + ground_mist * 35.0) / maxf(fog + ground_mist, 1e-9) if ground_mist > 1e-7 else float(w.fog_h)   # one layer stands for both
+	fog += ground_mist
 	var alt := rad_to_deg(state.sun_alt)
 	var closed: float = w.cover * w.layered
 	# Light under a closed deck: the share of clear daylight that the table lets through, spread evenly over the deck.
-	var ts := _to_space(height, state.sun_dir.y, a, fog, w.fog_h)
+	var ts := _to_space(height, state.sun_dir.y, a, fog, fog_h)
 	var clear := daylight_lux(alt) / 1000.0
 	var tone := (ts * maxf(state.sun_dir.y, 0.0) * TOA + Vector3(0.55, 0.85, 1.35) * maxf(clear, 1e-8) * 0.25)   # never 0: with the sun below -18 degrees and the deck fully closed, sky_tone below was 0 / 0
 	tone = tone / tone.dot(LUMA)
@@ -267,7 +274,7 @@ func _update(dt: float) -> void:
 	var city_rgb := Vector3(1e-6, 0.74e-6, 0.5e-6)
 	_glow_uniform.clear()
 	for g in place.glow:
-		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.022 * city_glow   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
+		var k: float = g[2] * (1.0 + 2.6 * w.cover) * (1.0 + 1.5 * smoothstep(5000.0, 600.0, vis)) * smoothstep(1.0, -5.0, alt) * 0.022 * city_glow   # fog in a city glows with its lamps; sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
 		_glow_uniform.append([deg_to_rad(g[0]), deg_to_rad(g[1]), k, Vector3(g[3][0], g[3][1], g[3][2])])
 		city += k * 2.0
 		city_rgb += k * Vector3(g[3][0], g[3][1], g[3][2])
@@ -291,10 +298,16 @@ func _update(dt: float) -> void:
 	var md: Vector3 = state.moon_dir
 	var ms: Vector3 = a.sca
 	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
-		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
+		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
 		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, m.seed, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, city_rgb.z / city_rgb.x, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
-	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
+	for i in 4: p.append_array([_glow_uniform[i][0], _glow_uniform[i][1], _glow_uniform[i][2], 0.0] if i < _glow_uniform.size() else [0.0, 1.0, 0.0, 0.0])
+	for i in 4: p.append_array([_glow_uniform[i][3].x, _glow_uniform[i][3].y, _glow_uniform[i][3].z, 0.0] if i < _glow_uniform.size() else [0.0, 0.0, 0.0, 0.0])
+	_bank_wind += _wind * 0.4 * dt   # fog creeps slower than the wind above it
+	var at := world_at - _bank_wind
+	p.append_array([at.x, at.y, 0.45 * smoothstep(1e-5, 2e-4, fog), enclosed])
+	gpu_params = p
+	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, fog_h, ground.x])
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
 	if burst:
 		_snap -= 1
@@ -328,7 +341,7 @@ func _update(dt: float) -> void:
 	_set_light(sun, sd, esun * maxf(shade, 0.02), alt > -1.0)
 	_set_light(sun_for_probes, sd, esun * maxf(shade, 0.02), alt > -1.0)
 	if cam: cam.cull_mask &= ~LAYER_PROBE
-	var tm := _to_space(height, md.y, a, fog, w.fog_h)
+	var tm := _to_space(height, md.y, a, fog, fog_h)
 	_set_light(moon, md, tm * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
 	sun_klux = esun * shade
 	var esky_lum := clear * lerpf(1.0, w.trans, closed)

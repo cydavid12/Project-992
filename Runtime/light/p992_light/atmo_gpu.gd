@@ -4,6 +4,7 @@ extends RefCounted
 ## Textures are handed to shaders through Texture2DRD/Texture3DRD, so nothing is read back except the cloud shade at the camera.
 
 const DIR := "shaders/"
+const UBO := 384                 ## bytes of P in atmo_common.glslinc; light_rig.gd fills it
 var sky_tex := Texture2DRD.new()
 var trans_tex := Texture2DRD.new()
 var shadow_tex := Texture2DRD.new()
@@ -62,7 +63,7 @@ func _r_setup(size: Vector2i, shadow_res: int) -> void:
 	_tex("detail", RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, Vector3i(48, 48, 48), true)
 	_tex("shadow", RenderingDevice.DATA_FORMAT_R16_SFLOAT, Vector3i(shadow_res, shadow_res, 1))
 	for i in 3: _tex("c%d" % i, H, Vector3i(size.x, size.y, 1))
-	_ubo = _rd.uniform_buffer_create(240)
+	_ubo = _rd.uniform_buffer_create(UBO)
 	_buf = _rd.storage_buffer_create(16, PackedFloat32Array([1, 1, 1, 1]).to_byte_array())
 	var here: String = (get_script() as Script).resource_path.get_base_dir().path_join(DIR)
 	for n in ["transmittance", "multiscatter", "skyview", "aerial_lut", "noise", "clouds", "cloud_shadow"]:
@@ -143,7 +144,7 @@ func frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, targe
 
 func _r_frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, target: int) -> void:
 	if not ready: return
-	_rd.buffer_update(_ubo, 0, 240, params.to_byte_array())
+	_rd.buffer_update(_ubo, 0, UBO, params.to_byte_array())
 	if air:
 		_r_run("transmittance", 32, 8)
 		_r_run("multiscatter", 8, 4)

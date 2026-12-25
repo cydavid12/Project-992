@@ -21,6 +21,9 @@ layout(set = 0, binding = 0, std140) uniform P {
 	vec4 ground;     // ground albedo rgb, blue against red of the city light
 	vec4 capcam;     // camera at the start of this cloud cycle, clock at the start
 	vec4 capwind;    // cloud wind offsets at the start of this cycle: low x,z, high x,z
+	vec4 city[4];    // glow of the city as in sky.gdshader: azimuth, half width, strength (kcd/m2)
+	vec4 cityc[4];   // its colour
+	vec4 bank;       // ground fog in banks: place of the pattern x, z (metres), strength 0..1; w = 0 open road .. 1 in a tunnel
 } p;
 
 float exit_top(float r, float mu) { return -r * mu + sqrt(max(0.0, r * r * (mu * mu - 1.0) + RT * RT)); }

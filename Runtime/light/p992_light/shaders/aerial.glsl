@@ -28,24 +28,31 @@ void main() {
 	vec4 w = c.to_world * vec4(uv * 2.0 - 1.0, z, 1.0);
 	vec3 rel = w.xyz / w.w;
 	float d = length(rel);
-	vec3 V = rel / d, col = imageLoad(img, px).rgb;
-	// Direct sun was already dimmed for the camera's own spot; correct it for the surface's spot.
-	vec3 wp = p.cam.xyz + rel;
-	vec3 S = p.sun.y > -0.02 ? p.sun.xyz : p.moon.xyz;
-	vec2 g = wp.xz - S.xz / max(S.y, 0.06) * (wp.y - p.cam.y), su = (g - p.cam.xz) / p.dim.w * 0.5 + 0.5;
-	float edge = max(abs(su.x - 0.5), abs(su.y - 0.5));
-	if (c.size.z > 0.0 && edge < 0.5) {
-		vec4 nr = texelFetch(normal_t, px, 0);
-		float ndl = max(dot(normalize(nr.xyz * 2.0 - 1.0), c.sun_view.xyz), 0.0);
-		float here = mix(textureLod(shadow_t, su, 0.0).r, c.esun.w, smoothstep(0.42, 0.5, edge));
-		float k = c.size.z * smoothstep(30.0, 250.0, d);
-		vec3 was = c.esky.rgb + c.esun.rgb * ndl * c.esun.w, now = c.esky.rgb + c.esun.rgb * ndl * here;
-		col *= mix(vec3(1.0), clamp(now / max(was, vec3(1e-6)), vec3(0.12), vec3(6.0)), k);
+	vec4 was_px = imageLoad(img, px);
+	vec3 V = rel / d, col = was_px.rgb;
+	float k = c.size.z * smoothstep(30.0, 250.0, d);
+	if (k > 0.0) {   // direct sun was already dimmed for the camera's own spot; correct it for the surface's spot. Nothing to do near by, so nothing is read there
+		vec3 wp = p.cam.xyz + rel, S = p.sun.y > -0.02 ? p.sun.xyz : p.moon.xyz;
+		vec2 g = wp.xz - S.xz / max(S.y, 0.06) * (wp.y - p.cam.y), su = (g - p.cam.xz) / p.dim.w * 0.5 + 0.5;
+		float edge = max(abs(su.x - 0.5), abs(su.y - 0.5));
+		if (edge < 0.5) {
+			float ndl = max(dot(normalize(texelFetch(normal_t, px, 0).xyz * 2.0 - 1.0), c.sun_view.xyz), 0.0);
+			float here = mix(textureLod(shadow_t, su, 0.0).r, c.esun.w, smoothstep(0.42, 0.5, edge));
+			vec3 was = c.esky.rgb + c.esun.rgb * ndl * c.esun.w, now = c.esky.rgb + c.esun.rgb * ndl * here;
+			col *= mix(vec3(1.0), clamp(now / max(was, vec3(1e-6)), vec3(0.12), vec3(6.0)), k);
+		}
 	}
-	vec3 od = RAY * path(p.cam.y, V.y, d, HR) + p.mie2.x * path(p.cam.y, V.y, d, p.mie.w) + p.mie2.z * path(p.cam.y, V.y, d, p.mie2.w);
+	vec3 od = RAY * path(p.cam.y, V.y, d, HR) + p.mie2.x * path(p.cam.y, V.y, d, p.mie.w);
+	if (p.mie2.z > 0.0) {   // ground fog lies in banks some hundred metres wide that drift with the wind; taken half way along the part of the path that is seen
+		vec2 q = p.cam.xz + p.bank.xy + rel.xz / d * 0.5 * min(d, 1.5 / p.mie2.z);
+		float n = sin(q.x * 0.011 + 1.7 * sin(q.y * 0.0073)) * sin(q.y * 0.0091 + 1.3 * sin(q.x * 0.0057));
+		od += p.mie2.z * path(p.cam.y, V.y, d, p.mie2.w) * (1.0 + p.bank.z * n);
+	}
+	vec3 T = exp(-od);
 	float el = asin(clamp(V.y, -1.0, 1.0)) / (PI * 0.5);
 	vec3 ts = vec3(textureSize(air_t, 0)), t = vec3(atan(V.x, -V.z) / (2.0 * PI), (sign(el) * sqrt(abs(el)) + 1.0) * 0.5, sqrt(min(d / AP_FAR, 1.0)));
 	t.yz = (t.yz * (ts.yz - 1.0) + 0.5) / ts.yz;
-	vec3 L = textureLod(air_t, t, 0.0).rgb;
-	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w, imageLoad(img, px).a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
+	// air_t is the brightness of the air; how much of it stands before this pixel follows exactly from what it swallows: nothing at arm's length, all of it at the horizon.
+	vec3 L = textureLod(air_t, t, 0.0).rgb * (1.0 - T) * (1.0 - p.bank.w * exp(-d / 150.0));   // no daylight in the air of a tunnel
+	imageStore(img, px, vec4(col * T + L * c.esky.w, was_px.a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
 }
