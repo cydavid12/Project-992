@@ -1,4 +1,4 @@
-# Director: where it stands (25 December, 10:00 UTC)
+# Director: where it stands (25 December, 10:45 UTC)
 Resume here. How things work: `API.md`. Owner's order: version one = the present 29.8 km Miami route (CONTRACT, "Version one"). Other places and the long Miami route wait.
 
 **Done**
@@ -14,7 +14,8 @@ Resume here. How things work: `API.md`. Owner's order: version one = the present
 **Open**
 - Brake jolts up to 9.5 m/s2 (`reports/miami_laps.md`). Do not soften the guard: that led to contacts.
 - Height: 3.2 % of the drive is more than 5 cm off the built road, worst 35 cm.
-- 7-day and 30-day runs have to be repeated on the final code; no valid result yet.
+- Miami, four 7-day runs on f6fc590 (`reports/miami_4x7_days.md`): 67 h, 1,594 km, 0 contacts, 0 red lights, never off the drive, 2 stands over 4 min, both at the light on SE 2nd Avenue (km 10.8): still to fix. No 30-day run finished yet; the other nine places not repeated on this code.
+- Low decks over the drive: `tests/low_decks.py miami`, reported to rt/worldgen. After they are raised: rebuild Miami.
 - Other vehicles sometimes touch each other in Miami, mostly NW 1st Place under I-395: that deck is only about 2.3 m above the street in the built network.
 - `guests()`: one trial of eight brakes at 4.0 m/s2 (wanted 3.5).
 - Long Miami route (first version 125 km, too long) and branches chosen per lap: code is in, planning stopped by order. `miami-long` in `points.json`, `places.json`.

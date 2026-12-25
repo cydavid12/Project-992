@@ -254,7 +254,7 @@ func tick() -> void:
 			report.max_wait = sim.still[0]
 		if absf(sim.still[0] - 240.0) < 0.55:
 			report.stuck += 1
-			sim.needs_route = true
+			sim.needs_route = path.is_empty()                  # on a set drive it waits: there is no other way
 	if local - _saved_at > 60.0:
 		_saved_at = local
 		save()

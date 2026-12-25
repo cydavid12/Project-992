@@ -794,3 +794,4 @@ road/worn (asphalt_04),https://polyhaven.com/a/asphalt_04,"Jenelle van Heerden, 
 Overpass font (sign lettering),https://github.com/RedHatOfficial/Overpass,"Delve Withrington, Dave Bailey, Thomas Jockin (Red Hat)",OFL-1.1,font licence text in the credits,drawn into signs.png; the font file is not shipped,4096,-,-,-,streets
 "street furniture kit, 106 assets",Runtime/streets/furniture.py,Project 992,own work,-,-,shared sign atlas 4096,34 to 3344 at LOD0,3,7 MB as GLB,streets
 "road masks, symbols, sign faces","Runtime/streets/masks.py, signs.py",Project 992,own work,-,invented names,2048 and 4096,-,-,-,streets
+"Miami laser heights (roofs, decks, walls)","https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/FL_MiamiDade_D23/ ; https://s3-us-west-2.amazonaws.com/usgs-lidar-public/FL_TopobathyFLKeysNOAA_Hydroflattened_2019/","NOAA, USGS 3DEP",US public domain,"NOAA, USGS 3DEP","measured heights only, no points kept",-,-,-,0.7 MB,worldgen

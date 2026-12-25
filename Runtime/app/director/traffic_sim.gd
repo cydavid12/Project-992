@@ -362,7 +362,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
 		var f := g.foe[q]
 		var cl = claims.get(f - g.nl)
-		if cl != null and cl[0] != i and now - cl[1] < 0.6 and on[cl[0]] == 1 and maxf(wait[i], still[i]) < maxf(wait[cl[0]], still[cl[0]]) and g.lane_len[path[i][k - 1]] > 3.0 and d > v[i] * v[i] / (5.0 * mu):
+		if cl != null and cl[0] != i and now - cl[1] < 0.6 and on[cl[0]] == 1 and maxf(wait[i], still[i]) < maxf(wait[cl[0]], still[cl[0]]) and (g.lane_len[path[i][k - 1]] > 3.0 or start[i][k - 1] > odo[i]) and d > v[i] * v[i] / (5.0 * mu):
 			why[i] = "lets in" + str([cl[0], f])
 			return false
 		var h = resv.get(f - g.nl)
@@ -722,7 +722,7 @@ func _drive(i: int, dt: float) -> void:
 					else:
 						wall = off
 						var long := maxf(wait[i], still[i])
-						if long > 25.0 and off < 4.0 and (fmod(long, 30.0) > 18.0 or ego and long > 60.0) and (why[i].begins_with("held") or why[i].begins_with("yield") or why[i].begins_with("wide") or why[i].begins_with("queue") or why[i].begins_with("lets")):   # 12 s in 30, only when it helps
+						if long > 25.0 and off < 4.0 and (fmod(long, 30.0) > 18.0 or lamp or ego and long > 60.0) and (why[i].begins_with("held") or why[i].begins_with("yield") or why[i].begins_with("wide") or why[i].begins_with("queue") or why[i].begins_with("lets")):   # 12 s in 30, only when it helps
 							for m2 in range(m, mini(m + 6, p.size())):
 								if p[m2] >= g.nl:
 									claims[p[m2] - g.nl] = [i, now]
@@ -844,11 +844,18 @@ func _box(i: int, o: float) -> Array:
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.78)
 	var h := Vector2(f.x - r.x, f.z - r.z).normalized()
-	return [Vector2(r.x, r.z) + h * ln[i] * 0.28, h, f.y]
+	return [Vector2(r.x, r.z) + h * ln[i] * 0.28, h, f.y, storey(lane_of(i))]
+
+
+## 1 on a bridge, 2 in a tunnel, 0 on the ground. A turn counts as a bridge only when it leads from bridge to bridge.
+func storey(l: int) -> int:
+	if l < g.nl:
+		return g.edge_flags[g.lane_edge[l]] & 3
+	return g.edge_flags[g.lane_edge[g.conn_from[l - g.nl]]] & g.edge_flags[g.lane_edge[g.conn_to[l - g.nl]]] & 3
 
 
 static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
-	if absf(a[2] - b[2]) > 2.2:                               # one drives over the other (the Porsche is 1.3 m high)
+	if absf(a[2] - b[2]) > (2.2 if a.size() < 4 or b.size() < 4 or a[3] == b[3] else 1.0):                               # one drives over the other (the Porsche is 1.3 m high)
 		return false
 	var d: Vector2 = b[0] - a[0]
 	for u in [a[1], Vector2(-a[1].y, a[1].x), b[1], Vector2(-b[1].y, b[1].x)]:
