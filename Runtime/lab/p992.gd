@@ -10,6 +10,9 @@ func lab_setup(cfg: Dictionary) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 50
 	for n in get_tree().get_nodes_in_group("lab"): if n != self and n.has_method("lab_setup"): cfg = cfg.duplicate(); cfg.date = cfg.get("date", "2026-12-20"); n.lab_setup(cfg)
 
+## What the picture was really drawn with; report.py refuses to score anything below the rule "No pixels, ever".
+func quality() -> Dictionary:
+	var v := main.get_viewport(); return {"preset": main.preset_name, "automatic": main.automatic, "scale": v.scaling_3d_scale, "upscaler": v.scaling_3d_mode, "size": [v.size.x, v.size.y]}
 func lab_ready() -> bool: return main.tiles.jobs.is_empty()
 func lab_origin() -> Array: return [main.origin[0], main.origin[1], main.origin[2]]
 func tag() -> void:

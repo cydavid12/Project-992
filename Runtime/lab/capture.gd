@@ -146,9 +146,15 @@ func shot(s: Dictionary) -> Dictionary:
 	r["origin"] = hook.lab_origin() if hook and hook.has_method("lab_origin") else [0, 0, 0]
 	if hook and hook.has_method("tag"): hook.tag()
 	r["geometry"] = dump_geometry(s)
+	var base := cam.global_transform; r.frames["track"] = []
+	for i in int(s.get("track", 0)):                          # slow, steady travel: history for the picture and the frames in which shimmer is measured
+		cam.global_transform = base.translated_local(Vector3(0, 0, -float(s.get("track_step", .03)) * (i + 1))); cam.global_position.y = base.origin.y
+		await process_frame; r.frames.track.append(await snap("%s_track%02d.png" % [s.id, i]))
+	r["history"] = int(s.get("still_settle", 12)) + int(s.get("track", 0))
+	if hook and hook.has_method("quality"): r["quality"] = hook.quality()
 	r.frames["still"] = [await snap(s.id + "_still0.png")]
 	for i in range(1, int(s.get("still", 0))): await process_frame; r.frames.still.append(await snap("%s_still%d.png" % [s.id, i]))
-	var base := cam.global_transform; r.frames["drive"] = []
+	base = cam.global_transform; r.frames["drive"] = []
 	for i in int(s.get("drive", 0)):
 		cam.global_transform = base.translated_local(Vector3(0, 0, -float(s.get("step", .5)) * i)); cam.global_position.y = base.origin.y
 		if hook and hook.has_method("lab_frozen_step"): hook.lab_frozen_step(cam)
