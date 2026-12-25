@@ -16,7 +16,13 @@ Compared with 129 real CC0 camera pictures and 24 views cut from snow panoramas.
 Not faults, checked: tone curve of AgX up to +1 stop; sun against shade (2.3 stops in Amalfi, about 2 on a real road); road texture under the car. A real road blurred by our own motion is as smooth as ours (1 px detail 0.3 to 1.3 levels), except in Dubai and Iceland, where it is too bare.
 
 ## Render settings
-Being measured (samples, denoiser, shutter); not yet filled in.
+Render time no longer counts (user, 25 December), so choose what looks most real:
+- **Shutter 0.5** of a 30 fps frame, not 1.0. The largest gain in sharpness we have: in an Amalfi crop at 2560 px, rock joints and leaves return, while going from 16 to 48 samples changed nothing visible. The smear is motion blur, not the denoiser. It must come with **every frame rendered, none interpolated**, set in `Motion/constants.json` by Motion's owner; `camera_look` leaves it alone.
+- **`render_cost.apply(scene, "best")`**: native size, 160 samples, no adaptive sampling, Open Image Denoise with albedo and normal, prefilter accurate. Never half size and upscaling.
+- **Bounces:** keep the scene's (diffuse 2 to 3, glossy 3 to 4); indirect clamp 6. Fewer save nothing. More were not tested here.
+- **Lights:** sun angle 0.53 degrees; lamps and signs at their real size, never points.
+- **View:** AgX, Medium High Contrast, with the film response of `camera_look`. Against 13 camera files its colour error is 5.3, bare AgX 6.0, ACES 1.3 6.0, ACES 2.0 7.1 (the response was fitted on the same files). Display P3 not tested.
+- **Grain** after rendering, by light: real day skies carry 0.3 to 0.5 levels, dark night tones about 2.7; ours 0.7 and 1.8.
 
 ## The three worst giveaways in today's stills
 | Place | 1 | 2 | 3 | Light and lens can fix |
