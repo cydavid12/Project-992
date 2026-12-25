@@ -181,6 +181,7 @@ def tile(ij):
             b.merge(K.build(h, lod))
         from wg_buildings import own
         style = own(G.D["slug"])
+        K.cells = None if SEEN is None else cells                              # a place that adds to the furniture must leave out what is left out here
         if style and hasattr(style, "tile"):
             style.tile(K, b, i, j, lod)
         if b.parts:

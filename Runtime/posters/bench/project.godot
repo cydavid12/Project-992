@@ -1,0 +1,20 @@
+config_version=5
+[application]
+config/name="P992 posters bench"
+[rendering]
+renderer/rendering_method="forward_plus"
+lights_and_shadows/use_physical_light_units=true
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/msaa_3d=2
+[shader_globals]
+p992_once={"type": "float", "value": 1.0}
+p992_lit_shop={"type": "float", "value": 0.0}
+p992_lit_office={"type": "float", "value": 0.0}
+p992_lit_home={"type": "float", "value": 0.0}
+p992_wetness={"type": "float", "value": 0.0}
+p992_night={"type": "float", "value": 0.0}
+p992_time={"type": "float", "value": 0.0}
+p992_wind={"type": "vec2", "value": Vector2(0, 0)}
+p992_origin={"type": "vec3", "value": Vector3(0, 0, 0)}

@@ -1,11 +1,14 @@
 {
-  "make": ["make_murals.py"],
+  "make": ["make_murals.py", "make_posters.py"],
   "materials": {
     "mural": {
       "shader": "mural",
       "tex": "plaster",
       "maps": {"mural_t": "murals_a"},
       "params": {"size": 2.4, "bumpiness": 0.55}
-    }
+    },
+    "bills": {"shader": "bills", "maps": {"a_t": "bills_a"}},
+    "ink": {"shader": "ink", "maps": {"a_t": "ink_a"}},
+    "bills_spill": {"shader": "bills_spill"}
   }
 }

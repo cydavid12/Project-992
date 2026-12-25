@@ -9,7 +9,7 @@ import os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_M = None
+_M = _B = None
 
 STYLES = {
     # tiny windows are skipped by the grid (width under 0.25 m), so the wall stays one plaster quad
@@ -27,6 +27,24 @@ def murals():
         _M = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_M)
     return _M
+
+
+def posters():
+    """Billboards, bills, stickers, menus, tags: Runtime/posters/place.py (P992_POSTERS=0 leaves them out)."""
+    global _B
+    if _B is None:
+        spec = importlib.util.spec_from_file_location("p992_posters", os.path.normpath(os.path.join(HERE, "..", "..", "posters", "place.py")))
+        _B = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_B)
+    return _B
+
+
+def props(G, K, PR):
+    posters().props(G, K, PR)
+
+
+def tile(city, m, i, j, lod):
+    posters().tile(city, m, i, j, lod)
 
 
 def classify(city, h):
@@ -56,9 +74,11 @@ def _quad(m, w, rect, uv, wc, c0, proud):
 
 
 def dress(city, m, h, w, rows, lod, rk, wc, top):
+    plan = murals().plan_for(city)                                  # first the paintings, then what is stuck round them
+    posters().dress(city, m, h, w, rows, lod, rk, wc, top)
     if lod > 2 or getattr(h, "z_min", None):
         return
-    hit = murals().plan_for(city).get((h.id, int(w.k)))
+    hit = plan.get((h.id, int(w.k)))
     if not hit:
         return
     if hit.get("mural") and hit.get("uv"):
