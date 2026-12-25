@@ -11,23 +11,23 @@
     2.5
    ],
    "albedo": [
-    0.63,
-    0.63,
-    0.595
+    0.605,
+    0.61,
+    0.57
    ],
    "age": 0.35,
-   "oil_line": 0.75,
+   "oil_line": 0.85,
    "polish": 0.1,
    "spots": 0.95,
    "cracks": 0.35,
-   "tar": 0.12,
+   "tar": 0.05,
    "stud_scars": 1.0,
    "concrete": [
     0.53,
     0.515,
     0.47
    ],
-   "paint_wear": 0.2,
+   "paint_wear": 0.16,
    "dash_a": [
     3.05,
     12.2,
@@ -37,11 +37,16 @@
    "line_w": 0.15,
    "mottle": 0.1,
    "paint_white": [
-    0.93,
-    0.93,
-    0.9
+    0.95,
+    0.95,
+    0.93
    ],
-   "grain": 2.1
+   "grain": 2.5,
+   "paint_yellow": [
+    0.9,
+    0.58,
+    0.05
+   ]
   },
   "marks": {
    "paver_albedo": [
@@ -86,6 +91,762 @@
     1.5
    ],
    "panel_every": 5.0
+  }
+ },
+ "_note": "srgb colours. layers: 0 fresh 1 coarse 2 worn 3 cracked 4 bleached 5 fine 6 crazed 7 concrete; pave: 0 broom 1 slabs 2 square slabs 3 granite 4 herringbone 5 interlock 6 setts 7 bands 8 tactile 9 aggregate",
+ "new-york": {
+  "road": {
+   "line_w": 0.1,
+   "double_gap": 0.1,
+   "stud_scars": 0.0,
+   "mottle": 0.35,
+   "seam": 0.6,
+   "concrete": [
+    0.52,
+    0.51,
+    0.48
+   ],
+   "layer_a": 5,
+   "layer_b": 1,
+   "layer_old": 3,
+   "layer_size": [
+    1.8,
+    2.0,
+    3.0,
+    2.5
+   ],
+   "albedo": [
+    0.355,
+    0.36,
+    0.36
+   ],
+   "age": 0.6,
+   "oil_line": 0.55,
+   "polish": 0.35,
+   "spots": 0.8,
+   "cracks": 0.42,
+   "tar": 0.55,
+   "grain": 1.25,
+   "paint_wear": 0.5,
+   "dash_a": [
+    3.05,
+    12.2,
+    1,
+    2
+   ]
+  },
+  "marks": {},
+  "pave": {
+   "layer": [
+    0,
+    0,
+    0
+   ],
+   "kerb_albedo": [
+    0.5,
+    0.5,
+    0.49
+   ],
+   "main_a": [
+    0.57,
+    0.565,
+    0.545
+   ],
+   "main_b": [
+    0.53,
+    0.525,
+    0.51
+   ],
+   "band_a": [
+    0.55,
+    0.545,
+    0.52
+   ],
+   "tactile_albedo": [
+    0.62,
+    0.2,
+    0.14
+   ],
+   "panel": [
+    1.52,
+    1.52
+   ],
+   "panel_every": 3.0,
+   "dirt": 0.95
+  }
+ },
+ "tokyo": {
+  "road": {
+   "line_w": 0.15,
+   "double_gap": 0.15,
+   "stud_scars": 0.0,
+   "mottle": 0.2,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 5,
+   "layer_b": 0,
+   "layer_old": 6,
+   "layer_size": [
+    1.8,
+    2.0,
+    2.4,
+    2.5
+   ],
+   "albedo": [
+    0.45,
+    0.45,
+    0.45
+   ],
+   "age": 0.4,
+   "oil_line": 0.3,
+   "polish": 0.2,
+   "spots": 0.3,
+   "cracks": 0.28,
+   "tar": 0.25,
+   "grain": 1.7,
+   "paint_wear": 0.18,
+   "dash_a": [
+    6.0,
+    15.0,
+    2.0,
+    4.0
+   ]
+  },
+  "marks": {
+   "paver_albedo": [
+    0.58,
+    0.3,
+    0.26
+   ],
+   "paver_layer": 9,
+   "paver_size": 1.4
+  },
+  "pave": {
+   "layer": [
+    0,
+    5,
+    5
+   ],
+   "tile": [
+    1.6,
+    1.9,
+    1.9
+   ],
+   "kerb_albedo": [
+    0.6,
+    0.6,
+    0.58
+   ],
+   "main_a": [
+    0.58,
+    0.55,
+    0.52
+   ],
+   "band_a": [
+    0.52,
+    0.5,
+    0.48
+   ],
+   "tactile_albedo": [
+    0.86,
+    0.66,
+    0.08
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.35
+  }
+ },
+ "dubai": {
+  "road": {
+   "line_w": 0.15,
+   "double_gap": 0.12,
+   "stud_scars": 0.0,
+   "mottle": 0.2,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 0,
+   "layer_b": 5,
+   "layer_old": 1,
+   "layer_size": [
+    2.0,
+    1.8,
+    2.0,
+    2.5
+   ],
+   "albedo": [
+    0.3,
+    0.31,
+    0.315
+   ],
+   "age": 0.2,
+   "oil_line": 0.4,
+   "polish": 0.35,
+   "spots": 0.25,
+   "cracks": 0.08,
+   "tar": 0.05,
+   "grain": 1.25,
+   "paint_wear": 0.12,
+   "dash_a": [
+    3.0,
+    12.0,
+    1.0,
+    2.0
+   ],
+   "sand": 0.1,
+   "sand_color": [
+    0.76,
+    0.66,
+    0.52
+   ]
+  },
+  "marks": {},
+  "pave": {
+   "layer": [
+    0,
+    5,
+    5
+   ],
+   "tile": [
+    1.6,
+    1.9,
+    1.9
+   ],
+   "kerb_albedo": [
+    0.68,
+    0.66,
+    0.62
+   ],
+   "main_a": [
+    0.7,
+    0.6,
+    0.51
+   ],
+   "band_a": [
+    0.6,
+    0.4,
+    0.34
+   ],
+   "tactile_albedo": [
+    0.84,
+    0.64,
+    0.16
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.3
+  }
+ },
+ "amalfi": {
+  "road": {
+   "line_w": 0.12,
+   "double_gap": 0.12,
+   "stud_scars": 0.0,
+   "mottle": 0.55,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 1,
+   "layer_b": 4,
+   "layer_old": 3,
+   "layer_size": [
+    2.0,
+    1.6,
+    3.0,
+    2.5
+   ],
+   "albedo": [
+    0.47,
+    0.465,
+    0.45
+   ],
+   "age": 0.7,
+   "oil_line": 0.25,
+   "polish": 0.45,
+   "spots": 0.5,
+   "cracks": 0.5,
+   "tar": 0.45,
+   "grain": 1.4,
+   "paint_wear": 0.45,
+   "dash_a": [
+    3.0,
+    7.5,
+    1.0,
+    2.0
+   ]
+  },
+  "marks": {
+   "paver_layer": 6,
+   "paver_size": 1.6,
+   "paver_albedo": [
+    0.42,
+    0.41,
+    0.4
+   ]
+  },
+  "pave": {
+   "layer": [
+    0,
+    6,
+    3
+   ],
+   "tile": [
+    1.6,
+    1.6,
+    2.0
+   ],
+   "kerb_albedo": [
+    0.55,
+    0.54,
+    0.51
+   ],
+   "main_a": [
+    0.5,
+    0.48,
+    0.45
+   ],
+   "band_a": [
+    0.56,
+    0.54,
+    0.5
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.7
+  }
+ },
+ "swiss-alps": {
+  "road": {
+   "line_w": 0.15,
+   "double_gap": 0.12,
+   "stud_scars": 0.0,
+   "mottle": 0.3,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 4,
+   "layer_b": 5,
+   "layer_old": 6,
+   "layer_size": [
+    1.6,
+    1.8,
+    2.4,
+    2.5
+   ],
+   "albedo": [
+    0.55,
+    0.555,
+    0.53
+   ],
+   "age": 0.45,
+   "oil_line": 0.2,
+   "polish": 0.25,
+   "spots": 0.3,
+   "cracks": 0.45,
+   "tar": 0.4,
+   "grain": 1.8,
+   "paint_wear": 0.25,
+   "dash_a": [
+    3.0,
+    9.0,
+    1.0,
+    2.0
+   ]
+  },
+  "marks": {},
+  "pave": {
+   "layer": [
+    3,
+    0,
+    3
+   ],
+   "tile": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "kerb_albedo": [
+    0.58,
+    0.58,
+    0.57
+   ],
+   "main_a": [
+    0.46,
+    0.46,
+    0.455
+   ],
+   "main_b": [
+    0.44,
+    0.44,
+    0.44
+   ],
+   "band_a": [
+    0.5,
+    0.5,
+    0.49
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.5
+  }
+ },
+ "norway": {
+  "road": {
+   "line_w": 0.1,
+   "double_gap": 0.12,
+   "stud_scars": 0.0,
+   "mottle": 0.35,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 1,
+   "layer_b": 4,
+   "layer_old": 3,
+   "layer_size": [
+    2.0,
+    1.6,
+    3.0,
+    2.5
+   ],
+   "albedo": [
+    0.43,
+    0.435,
+    0.435
+   ],
+   "age": 0.5,
+   "oil_line": 0.2,
+   "polish": 0.5,
+   "spots": 0.3,
+   "cracks": 0.35,
+   "tar": 0.3,
+   "grain": 1.7,
+   "paint_wear": 0.4,
+   "dash_a": [
+    3.0,
+    12.0,
+    1.0,
+    4.0
+   ]
+  },
+  "marks": {},
+  "pave": {
+   "layer": [
+    3,
+    0,
+    3
+   ],
+   "tile": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "kerb_albedo": [
+    0.58,
+    0.58,
+    0.57
+   ],
+   "main_a": [
+    0.46,
+    0.46,
+    0.455
+   ],
+   "main_b": [
+    0.44,
+    0.44,
+    0.44
+   ],
+   "band_a": [
+    0.5,
+    0.5,
+    0.49
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.5
+  }
+ },
+ "iceland": {
+  "road": {
+   "line_w": 0.1,
+   "double_gap": 0.12,
+   "stud_scars": 0.0,
+   "mottle": 0.3,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 1,
+   "layer_b": 0,
+   "layer_old": 3,
+   "layer_size": [
+    2.0,
+    2.0,
+    3.0,
+    2.5
+   ],
+   "albedo": [
+    0.385,
+    0.39,
+    0.395
+   ],
+   "age": 0.4,
+   "oil_line": 0.1,
+   "polish": -0.2,
+   "spots": 0.2,
+   "cracks": 0.35,
+   "tar": 0.1,
+   "grain": 1.9,
+   "paint_wear": 0.45,
+   "dash_a": [
+    3.0,
+    12.0,
+    1.0,
+    2.0
+   ],
+   "paint_yellow": [
+    0.86,
+    0.62,
+    0.12
+   ]
+  },
+  "marks": {},
+  "pave": {
+   "layer": [
+    3,
+    0,
+    3
+   ],
+   "tile": [
+    2.0,
+    1.6,
+    2.0
+   ],
+   "kerb_albedo": [
+    0.58,
+    0.58,
+    0.57
+   ],
+   "main_a": [
+    0.46,
+    0.46,
+    0.455
+   ],
+   "main_b": [
+    0.44,
+    0.44,
+    0.44
+   ],
+   "band_a": [
+    0.5,
+    0.5,
+    0.49
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.5
+  }
+ },
+ "nocturne": {
+  "road": {
+   "line_w": 0.15,
+   "double_gap": 0.15,
+   "stud_scars": 0.0,
+   "mottle": 0.2,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 5,
+   "layer_b": 0,
+   "layer_old": 6,
+   "layer_size": [
+    1.8,
+    2.0,
+    2.4,
+    2.5
+   ],
+   "albedo": [
+    0.33,
+    0.335,
+    0.35
+   ],
+   "age": 0.4,
+   "oil_line": 0.3,
+   "polish": 0.2,
+   "spots": 0.45,
+   "cracks": 0.45,
+   "tar": 0.4,
+   "grain": 1.7,
+   "paint_wear": 0.18,
+   "dash_a": [
+    6.0,
+    15.0,
+    2.0,
+    4.0
+   ],
+   "wetness": 0.7,
+   "puddles": 0.5
+  },
+  "marks": {
+   "paver_albedo": [
+    0.58,
+    0.3,
+    0.26
+   ],
+   "paver_layer": 9,
+   "paver_size": 1.4
+  },
+  "pave": {
+   "layer": [
+    0,
+    5,
+    5
+   ],
+   "tile": [
+    1.6,
+    1.9,
+    1.9
+   ],
+   "kerb_albedo": [
+    0.6,
+    0.6,
+    0.58
+   ],
+   "main_a": [
+    0.38,
+    0.38,
+    0.4
+   ],
+   "band_a": [
+    0.52,
+    0.5,
+    0.48
+   ],
+   "tactile_albedo": [
+    0.86,
+    0.66,
+    0.08
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.35,
+   "wetness": 0.7,
+   "puddles": 0.5
+  }
+ },
+ "elysium": {
+  "road": {
+   "line_w": 0.15,
+   "double_gap": 0.12,
+   "stud_scars": 0.0,
+   "mottle": 0.15,
+   "seam": 0.6,
+   "concrete": [
+    0.5,
+    0.49,
+    0.46
+   ],
+   "layer_a": 4,
+   "layer_b": 5,
+   "layer_old": 6,
+   "layer_size": [
+    1.6,
+    1.8,
+    2.4,
+    2.5
+   ],
+   "albedo": [
+    0.6,
+    0.585,
+    0.55
+   ],
+   "age": 0.2,
+   "oil_line": 0.2,
+   "polish": 0.25,
+   "spots": 0.15,
+   "cracks": 0.1,
+   "tar": 0.05,
+   "grain": 1.8,
+   "paint_wear": 0.25,
+   "dash_a": [
+    3.0,
+    9.0,
+    1.0,
+    2.0
+   ]
+  },
+  "marks": {},
+  "pave": {
+   "layer": [
+    3,
+    7,
+    3
+   ],
+   "tile": [
+    2.0,
+    2.4,
+    2.0
+   ],
+   "kerb_albedo": [
+    0.75,
+    0.72,
+    0.66
+   ],
+   "main_a": [
+    0.74,
+    0.71,
+    0.65
+   ],
+   "main_b": [
+    0.44,
+    0.44,
+    0.44
+   ],
+   "band_a": [
+    0.5,
+    0.5,
+    0.49
+   ],
+   "panel": [
+    0,
+    0
+   ],
+   "dirt": 0.5
   }
  }
 }

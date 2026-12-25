@@ -7,6 +7,7 @@ import numpy as np
 from atlas import SIZE, group
 from mesh import LEVELS
 WB = 2.457
+LIFT = (.0006, .0014, .004, .008)          # graphics are laid this far above the paint (metres), or the two reduced surfaces cut through each other
 C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)       # Blender (right, forward, up) -> Godot (right, up, back)
 
 
@@ -84,7 +85,7 @@ def main(d, out):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); em = lamps(os.path.join(root, "Vehicle", "lights_mats.py"))
     for m in J["materials"]:
         ch, power = em.get(m["name"], ("", 0.0)); info["materials"].append(dict(name=m["name"], view=m.get("view"), channel=ch, power=power, glow=(m.get("glow") or {}).get("color"), rough=m.get("rough"), clear=m["clear"], transmission=m.get("transmission", 0)))
-    por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2
+    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2
     with ProcessPoolExecutor(2) as ex:
         tex = [ex.submit(textures, d, out, l) for l in LEVELS]
         for lod in LEVELS:
@@ -93,7 +94,7 @@ def main(d, out):
             for node in sorted({k.split("|")[0] for k in keys}):
                 W = np.array(J["rig"][node]["world"]); prim = []
                 for k in [k for k in keys if k.split("|")[0] == node]:
-                    P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); h = (P @ W[2, :3] + W[2, 3]) / 1.4
+                    P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
                     if "Spin_" in node:
                         h = np.full(len(P), .15)                     # turns: the same film all round
                     p, n = (P @ C[:3, :3].T).astype(np.float32), (N @ C[:3, :3].T).astype(np.float32); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]

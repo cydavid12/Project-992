@@ -21,22 +21,22 @@ static func info() -> Dictionary:
 static func ranges(sp: String) -> Array:         # far limits of LOD 0, 1, 2 and of the impostor, metres
 	return info()[sp]["lod"]
 
-static func material(mat: String, sp: String, lod: int, bake := 0) -> ShaderMaterial:
-	var key := "%s|%s|%d|%d" % [mat, sp, lod, bake]
+static func material(mat: String, sp: String, lod: int, bake := 0, shadow := false) -> ShaderMaterial:
+	var key := "%s|%s|%d|%d|%s" % [mat, sp, lod, bake, shadow]
 	if _mats.has(key): return _mats[key]
 	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/%s.gdshader" % d["shader"])
 	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
 	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
-	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 else Vector2.ZERO); m.set_shader_parameter("bake", bake)
+	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
 	_mats[key] = m; return m
 
-static func mesh(sp: String, variant: int, lod: int, bake := 0) -> Mesh:
-	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "")
+static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false) -> Mesh:
+	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "") + ("s" if shadow else "")
 	if not _mesh.has(k2):
 		var m: ArrayMesh = load(HOME + "mesh/%s.res" % key)
-		if bake: m = m.duplicate()
-		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake))
+		if bake or shadow: m = m.duplicate()
+		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake, shadow))
 		_mesh[k2] = m
 	return _mesh[k2]
 
@@ -60,5 +60,12 @@ static func impostor_mesh(sp: String, v: int) -> Mesh:
 	if not _mesh.has(key):
 		var d: Dictionary = info()[sp]["imp"][v]; var q := QuadMesh.new(); q.size = Vector2(1, 1); var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/impostor.gdshader")
 		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"])); m.set_shader_parameter("mid", d["y"])
-		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], ranges(sp)[3])); q.material = m; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
+		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); q.material = m; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
+
+## The ground layers as one texture array ("a": colour + height, "n": normal, roughness, occlusion)
+static func layers(k: String) -> Texture2DArray:
+	if not _mats.has("layers" + k):
+		var L: Array[Image] = []; for g in info()["_ground"]: L.append(load(HOME + "tex/ground_%s_%s.res" % [g, k]))
+		var t := Texture2DArray.new(); t.create_from_images(L); _mats["layers" + k] = t
+	return _mats["layers" + k]

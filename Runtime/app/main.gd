@@ -1,6 +1,7 @@
 extends Node3D
 ## Project 992 real-time wallpaper. Order of one frame: clock, director, origin, car, camera, tiles, sky, quality.
-const REBASE_M := 2048.0
+## Far enough to be rare: the cloud maps and global light start again when the origin moves. At 8 km a position is good to half a millimetre.
+const REBASE_M := 8192.0
 var opt: Options
 var rig := SkyRig.new()
 var cam := ChaseCamera.new()
@@ -24,25 +25,26 @@ var _traffic := {}
 var _kinds := {}
 var _spare := {}
 var _label: Label
-var probe := CarProbe.new()
 var fall := Fall.new()
-var beams: Array[SpotLight3D] = []
 var resumes := 0
+var off_map := 0
+var weather_fixed := {}       # the lab's weather; empty: the director's
 var _script_ms := 0.0
 var worst_ms := 0.0
 var _cam_last := Vector3.ZERO
 
 func _ready() -> void:
 	opt = Options.new()
-	for n: Node in [rig, tiles, cam, probe, fall]: add_child(n)
+	for n: Node in [rig, tiles, cam, fall]: add_child(n)
 	cam.current = true
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	fixed_step = opt.num("step", 0.0)
 	_set_clock()
+	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
 	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
-	_on_layer(car, 2); _make_beams(); _load_traffic()
+	_load_traffic(); car.add_to_group("agents")
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
@@ -53,6 +55,7 @@ func _ready() -> void:
 		if not opt.has("preset"): set_quality(helper.settings.values.preset)
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
+	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
 func set_running(on: bool) -> void:
@@ -64,17 +67,21 @@ func set_running(on: bool) -> void:
 func resume_after_gap() -> void:
 	resumes += 1
 	if director == null: return
-	_rebase(director.ego()); cam.cut(); probe.cut(); _frame(0.0, true)
+	director.step(0.0, _clock())
+	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
+	_rebase(director.ego()); cam.cut(); _frame(0.0, true)
 
 func change_world(s: String, state: Dictionary) -> void:
 	open_world(s)
 	if not state.is_empty(): director.load_state(state); resume_after_gap()
 
+## A part from its own track, or its stand-in when the file is absent or its script does not load: one broken track must not stop the drive.
 func _part(real: String, standin: String, what: String) -> Node:
 	if ResourceLoader.exists(real) and not opt.has("standins"):
-		var r: Resource = load(real)
-		if r is PackedScene: return (r as PackedScene).instantiate()
-		if r is GDScript: return (r as GDScript).new()
+		var n := (load(real) as PackedScene).instantiate() if load(real) is PackedScene else null
+		if n and n.get_script() and (n.get_script() as Script).can_instantiate(): return n
+		push_warning("%s does not load; using the stand-in" % real)
+		if n: n.free()
 	if not what in standins: standins.append(what)
 	return (load(standin) as GDScript).new()
 
@@ -103,38 +110,45 @@ func open_world(s: String) -> void:
 	tiles.start(src)
 	if director: director.queue_free()
 	director = null
-	if src is StandinWorld:
+	# The real director needs only a road graph; it can drive on the stand-in ground while tiles are being built.
+	var brain: GDScript = null if opt.has("standins") or not ResourceLoader.exists("res://director/director.gd") else load("res://director/director.gd")
+	if brain and brain.graph_file(slug, src.dir if src is WorldSource else "") != "": director = brain.new()
+	else:
 		director = (load("res://standin/director.gd") as GDScript).new()
 		if not "director" in standins: standins.append("director")
-	else: director = _part("res://director/director.gd", "res://standin/director.gd", "director")
 	add_child(director)
-	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "state_dir": "user://state"})
+	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("lab")), "state_dir": "user://state"})
+	if src is WorldSource and director.get("core"): _start_inside(src)
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
-	cam.cut(); probe.cut(); _frame(0.0, true); _show_label()
+	cam.cut(); _frame(0.0, true); _show_label()
+
+## Put the car on a road with ground under it: at --at=x,z, else where it is if that is built, else on the built road farthest from any gap.
+func _start_inside(src: WorldSource) -> void:
+	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z)
+	if opt.has("at"): var q := opt.text("at").split(","); at = Vector2(float(q[0]), float(q[1]))
+	elif src.depth(at.x, at.y) >= 2: return
+	else: at = src.middle()
+	var best := -1; var best_s := 9.0; var near := 1e9
+	for k: int in g.edges_near(at.x, at.y, 400.0):
+		if g.edge_len[k] < 40.0 or g.edge_class[k] > 11: continue
+		var lane: int = g.edge_lane0[k] + g.edge_lanes[k] / 2
+		for i in int(g.edge_len[k] / 10.0) - 1:
+			var p: Vector3 = g.pos(lane, 10.0 + i * 10.0); var d := Vector2(p.x, p.z).distance_to(at)
+			if d < near: near = d; best = k; best_s = 10.0 + i * 10.0
+	if best < 0: push_warning("no road near %s" % at); return
+	var st: Dictionary = director.save_state(); st.edge = best; st.s = best_s; director.load_state(st)
 
 func _clock() -> Dictionary:
 	var c := civil_unix()
 	return {"civil_unix": c, "utc": c - float(place.get("utc_offset_hours", 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
-
-static func _on_layer(n: Node, bits: int) -> void:
-	if n is VisualInstance3D and not n is Light3D: n.layers = bits
-	for c in n.get_children(): _on_layer(c, bits)
-
-## Head lamps of our car. A car scene that brings its own lamps sets the meta "own_beams" on its root.
-func _make_beams() -> void:
-	if car.has_meta("own_beams"): return
-	for x: float in [-0.66, 0.66]:
-		var l := SpotLight3D.new(); l.position = Vector3(x, 0.66, -2.05); l.rotation = Vector3(deg_to_rad(-1.6), deg_to_rad(-x * 2.0), 0.0); l.light_color = Color(0.93, 0.96, 1.0)
-		l.spot_range = 95.0; l.spot_angle = 27.0; l.spot_angle_attenuation = 2.2; l.spot_attenuation = 1.15; l.light_size = 0.04; l.light_specular = 0.4; l.light_volumetric_fog_energy = 0.7
-		l.light_cull_mask = 0xFFFFF & ~2; l.shadow_enabled = x > 0.0; l.shadow_caster_mask = 0xFFFFF & ~2; P992Headlamp.fit(l); car.add_child(l); beams.append(l)
 
 func _rebase(e: Dictionary, force := false) -> void:
 	if not force and absf(e.x - origin[0]) < REBASE_M and absf(e.z - origin[2]) < REBASE_M: return
 	var before := origin
 	origin = PackedFloat64Array([snappedf(e.x, 256.0), 0.0, snappedf(e.z, 256.0)])
 	tiles.rebase(origin)
-	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); probe.shift(moved); _cam_last += moved
+	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); _cam_last += moved
 	RenderingServer.global_shader_parameter_set("p992_origin", Vector3(origin[0], origin[1], origin[2]))
 
 func pose(p: Dictionary) -> Transform3D:
@@ -147,21 +161,19 @@ func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
 	elapsed += delta
 	director.step(delta, _clock())
-	var e: Dictionary = director.ego(); var w: Dictionary = director.weather()
+	var e: Dictionary = director.ego(); var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
+	if not eager and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
-	rig.update(_clock().utc, place.lat, place.lon, w, delta)
+	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
 	e.night = rig.night; e.wetness = w.get("wetness", 0.0)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
-	for l in beams: l.visible = rig.night > 0.15 or float(w.get("rain", 0.0)) > 0.3; rig.set_candela(l, P992Headlamp.PEAK)
-	probe.follow(car.transform, e.speed, delta)
-	var c := cam.global_position; var ambient := Color(1, 1, 1) * lerpf(1.4, 0.05, rig.night)
+	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
-	var near: PackedFloat64Array = director.route_ahead(260.0, 10.0); rig.travel(car.position, near, origin, delta)
-	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
@@ -186,7 +198,7 @@ func _traffic_car(kind: String, id: int) -> Node3D:
 	else:
 		if not "traffic cars" in standins: standins.append("traffic cars")
 		n = (load("res://standin/car.gd") as GDScript).new(); n.set("paint", Color.from_hsv(0.6, 0.1, 0.15 + 0.12 * (absi(id) % 6)))
-	n.set_meta("kind", kind); add_child(n); return n
+	n.set_meta("kind", kind); n.add_to_group("agents"); add_child(n); return n
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
@@ -205,7 +217,7 @@ func set_quality(n: String) -> void:
 	if automatic: n = "balanced"; governor.ceiling = 2
 	if not Presets.TABLE.has(n): n = "balanced"
 	preset_name = n; governor.tier = Presets.ORDER.find(n)
-	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); probe.active = n != "battery"; fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
+	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.

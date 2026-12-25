@@ -366,3 +366,32 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 
 ## 03:45 UTC: plan limit stopped all tracks at about 02:12, reset 03:40; all rt/* tracks restarted by message. Next reset about 08:40.
 - The local film-road worker was not restarted: rt/streets owns roads now.
+- 03:50 UTC: user's section 27 (technology acquisition): new track rt/tech; rules in Runtime/CONTRACT.md. No engine switch without measured evidence.
+- 04:00 UTC, user: preserve some usage without ruining quality. Rules in Runtime/CONTRACT.md. rt/scans merged (first batch). rt/recon ends after its open items; rt/lab sleeps until Miami tiles exist.
+- 04:05 UTC, user: no search for further tools; use the listed 40 plus the earlier ones.
+- 04:15 UTC: rt/recon closed and merged: Runtime/recon/FACTS_<slug>.md for all ten places. Free photographs cannot rebuild our streets (2 of 47, 2 of 47, 19 of 85 pictures joined); reconstruct only if the user films. Splats in Godot untested. rt/light conflicts with rt/runtime in environment.gd and main.gd: rt/runtime resolves.
+- 04:20 UTC: real Miami tiles on main (863acb3). rt/streets wires road and furniture into them (owns wg_ground.py, wg_tiles.py now); rt/worldgen: plants, then building fronts.
+- 04:30 UTC, user: 'copy it' (how the best games look and work). Technique checklist in Runtime/CONTRACT.md; techniques and look only, never files.
+- 03:58 UTC (clock): M1 first drive: real Porsche, real South Beach tiles (21), director and light together (Handoff/renders/runtime/m1_first_drive.jpg). Looks like an early game: dull light, soft, empty streets, black asphalt, weak car materials. Stand-ins left: traffic, ocean. Lab woken for the first real score.
+- 04:05 UTC (clock): user judged the first drive 'bad, lock in'. New track rt/facades: Ocean Drive's real front buildings to photograph level; rt/worldgen keeps plants placement, ordinary houses, skyline.
+- 04:00 UTC (clock): lab measured rt/light's rig worse than the runtime's own light at every hour; runtime light stays default until the lab measures an improvement. Rule for every swap: measured by the lab first.
+- 04:06 UTC (clock): rt/vehicle delivered the Porsche and 26 traffic kinds for the app (install.sh); night, wet, snow and Mac unchecked. Paint brightness: car.silver.
+- 04:12 UTC (clock), user: same rules for every city, use the given tools, do not build from scratch. rt/place-new-york and rt/place-tokyo-dubai started on the shared factory.
+- 04:14 UTC (clock), user: city lights matter. Assigned to rt/light for all cities, after its murk fault; per-city data in Runtime/places/<slug>/.
+- user: keep going, maximum quality for everything.
+- 04:15 UTC (clock), user: keep using everything built before, in all cities. Tracks rt/cast and rt/venue port the earlier libraries, events, stores, tunnels, schedule and sound into the live app.
+
+## 04:20 UTC (clock) USER: DO NOT DISTURB UNTIL DONE
+"Dont bother me just tell me when its done ... when u alert me it should be done and ready to put on my mac ... best quality with no mistakes."
+- No progress messages, no pictures, no questions. The coordinator decides everything itself with free, licensed means (silver: keep as built; no purchases; no Mac test requests).
+- One message at the end (target 27 December 01:40 UTC at the latest, earlier only if truly finished): the app package, install steps, honest list per place of what meets the standard and what does not, what was never tested on a Mac.
+- Only exception: something that only the user can do and that blocks the whole delivery.
+- USER (after quiet mode): "just make it perfect, take longer if u need". The 27 December deadline is no longer a cut-off: QUALITY DECIDES. Deliver when every place passes the lab's rubric with independent review and all functions are verified, or report honestly if progress stops. No feature freeze by date; no corners cut for time. Still quiet: one message at delivery.
+
+## USAGE PACING (user: never hit the limit, but use each 5-hour window fully)
+Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessions at once empty a window in about 2 hours, so a window holds roughly 30 session-hours: about SIX sessions working at once for the full 5 hours. There is no meter here, so steer by feedback:
+- Run 5 to 6 working sessions at once (waves). Others end their turn at a save point and are woken in order of the biggest quality bottleneck.
+- If the limit is hit before a window's last 20 minutes: next window one session fewer. If a window ends without a limit: one more.
+- Last 40 minutes of a window: wake short jobs to use what is left.
+- Window 03:40 to 08:40: 17 sessions ran for 40 minutes first. Wave A now: runtime, worldgen, light, streets, facades (+ lab finishing its first score). Paused at 04:20: director, vehicle, nature, scans, ocean, tech, place-new-york, place-tokyo-dubai, cast, venue, goldframe.
+- Wave order after A: vehicle (night, wet), place-new-york, cast, venue, place-tokyo-dubai, nature, director, tech, ocean, scans.

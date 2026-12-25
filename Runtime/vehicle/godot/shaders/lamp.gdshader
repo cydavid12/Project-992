@@ -4,10 +4,11 @@ render_mode cull_back, specular_schlick_ggx;
 #include "surface.gdshaderinc"
 uniform vec4 glow[96];                 // rgb colour, a radiance now
 uniform float gain = 1.0;
-void vertex() { v_pos = VERTEX; v_nrm = NORMAL; }
+uniform float clear_[96];               // share of light a lens lets through instead of scattering: unlit, it looks dark
+void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95); }
 void fragment() {
-	int id = int(COLOR.r * 255.0 + 0.5); vec4 g = glow[id]; float px = max(length(dFdx(v_pos)), length(dFdy(v_pos))); vec3 n = normalize(v_nrm);
-	Skin s; s.color = texture(t_color, UV).rgb; s.ao = 1.0; s.rough = 0.18; s.metal = 0.0; s.coat = 0.8; s.coat_rough = 0.05; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0;
+	int id = v_id; vec4 g = glow[id]; float px = max(length(dFdx(v_pos)), length(dFdy(v_pos))); vec3 n = normalize(v_nrm);
+	Skin s; s.color = texture(t_color, UV).rgb * (1.0 - 0.9 * smoothstep(0.0, 0.5, clear_[id])); s.ao = 1.0; s.rough = 0.18; s.metal = 0.0; s.coat = 0.8; s.coat_rough = 0.05; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0;
 	float on = shows(0.0045, px); vec3 cell = h33(floor(v_pos * 340.0)); s.lean = (cell - 0.5) * 0.35 * on; s.color *= mix(1.0, mix(0.35, 2.0, cell.x), on);
 	weather(s, vec4(0.0, 0.0, 0.05, COLOR.a), v_pos, n, px);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0); NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * s.lean);

@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from osm_prep import OUT, PLACES, prep, net, proj
 from elevation import Terrain, solve
+from worldgen_lanes import Built
 CLASS = ["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street"]
 F = {k: 1 << i for i, k in enumerate(["bridge", "tunnel", "portal_out", "portal_in", "waterfront", "park", "downtown", "highway", "residential", "beach", "roundabout", "signal_end", "scenic"])}
 CATS = ["waterfront", "downtown", "bridge", "scenic", "highway", "residential"]
@@ -60,7 +61,7 @@ def comfort(s, k, alat=2.2, b=1.3):
     """Speed for alat m/s2 sideways at every point, lowered ahead of a bend so that b m/s2 of braking is enough."""
     n = len(s)
     if n < 2: return np.full(n, 60.0)
-    st = max(s[-1] / (n - 1), 0.3); w = max(1, int(round(4.0 / st))); q = np.abs(np.convolve(np.pad(k, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid"))
+    st = max(s[-1] / (n - 1), 0.3); w = max(1, int(round(4.0 / st))); w1 = np.ones(2 * w + 1) / (2 * w + 1); q = np.convolve(np.pad(np.abs(k), w, mode="edge"), w1, "valid") if s[-1] < 40 else np.abs(np.convolve(np.pad(k, w, mode="edge"), w1, "valid"))
     v2 = np.minimum(alat / np.maximum(q, 6e-4), 3600.0)
     for i in range(n - 2, -1, -1): v2[i] = min(v2[i], v2[i + 1] + 2 * b * (s[i + 1] - s[i]))
     return np.sqrt(v2)
@@ -127,7 +128,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in R.findall("connection"):
         if c.get("from")[0] == ":" or c.get("from") not in EI or c.get("to") not in EI: continue
         a, b = EI[c.get("from")], EI[c.get("to")]; la, lb = E[a]["raw"].get(int(c.get("fromLane"))), E[b]["raw"].get(int(c.get("toLane")))
-        if la is None or lb is None or c.get("dir") == "t" or (c.get("from"), c.get("to")) in turn_ban: continue
+        if la is None or lb is None or c.get("dir") in ("t", "T") or (c.get("from"), c.get("to")) in turn_ban: continue
         via, rq = c.get("via"), None
         while via:
             rq = req.get(via, rq); via = conn_in.get(via)
@@ -186,6 +187,10 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     seen = {}
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone
+    bl = Built(P.get("base", slug)); share = {}
+    if bl.ok:
+        for i, e in enumerate(E):
+            if not e["flags"] & (F["portal_out"] | F["portal_in"]): e["lanes"], share[i] = bl.snap(e["lanes"])
     # ---- neighbouring roads drawn closer than their lanes are wide: moved apart, the ends stay
     moved = 0
     for it in range(8):
@@ -237,6 +242,18 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         if r < 0.5: continue
         t = np.linspace(0 if z else r, n[-1] - r if z else n[-1], max(int((n[-1] - r) / 3), 1) + 1); E[i]["lanes"][l] = np.stack([np.interp(t, n, q[:, k]) for k in (0, 1)], -1); trimmed += 1
     stats["lane_ends_trimmed"] = trimmed
+    # ---- where lanes shift sideways between two roads, the shift gets the length that the speed asks for
+    eased = 0
+    for c in C:
+        a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
+        if c["jump"]: continue
+        t, u = tangent(a, 1), tangent(b, 0); v = b[0] - a[-1]; side = abs(t[0] * v[1] - t[1] * v[0]); have = float(np.hypot(*v)); want = min(E[c["a"]]["speed"], E[c["b"]]["speed"]) * math.sqrt(3.2 * side)
+        if t @ u < 0.94 or side < 0.35 or want < have + 1: continue
+        for i, l, z in ((c["a"], c["la"], 1), (c["b"], c["lb"], 0)):
+            q = E[i]["lanes"][l]; n = clen(q); r = min((want - have) * (1.0 if c["tls"] and not z else 0.5), n[-1] * 0.35, 25.0)
+            if (c["tls"] and z) or r < 0.8: continue
+            w = np.linspace(0 if z else r, n[-1] - r if z else n[-1], max(int((n[-1] - r) / 3), 1) + 1); E[i]["lanes"][l] = np.stack([np.interp(w, n, q[:, k]) for k in (0, 1)], -1); eased += 1
+    stats["lane_shifts_eased"] = eased
     def turn(c):
         a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
         return np.stack([a[-1], a[-1] + tangent(a, 1) * 0.02]) if c["jump"] else bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))
@@ -249,8 +266,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
             if clen(q)[-1] < 2: continue
             t = cKDTree(resample(q, 1.0))
             for i, l, z, lq, lt in lk.get(c["j"], []):
-                if i in (c["a"], c["b"]) or lt.query(q)[0].min() > 2.2: continue
-                w = lq[::-1] if z else lq; h = np.flatnonzero(t.query(w[:22])[0] < 2.2)
+                if i in (c["a"], c["b"]) or lt.query(q)[0].min() > 2.6: continue
+                w = lq[::-1] if z else lq; h = np.flatnonzero(t.query(w[:22])[0] < 2.6)
                 if len(h) and h[0] < 10: need[i, l, z] = max(need[i, l, z], h[-1] + 1.0)
         if not need: break
         for (i, l, z), r in need.items():
@@ -260,10 +277,17 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     stats["stop_lines_pulled_back"] = again
     # ---- heights
     lo, hi = np.min([e["xy"].min(0) for e in E], 0) - 100, np.max([e["xy"].max(0) for e in E], 0) + 100
-    ter = Terrain(inv, *lo, *hi, z=14 if P["urban"] else 13)
+    if P.get("invented"):
+        from invented import HEIGHT; ter = HEIGHT[slug]
+    else: ter = Terrain(inv, *lo, *hi, z=14 if P["urban"] else 13)
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = False          # level with the open road; not a dip
     jz = solve(E, ter, P["peak"])
+    if bl.ok:                                                 # drive on the surface that is really there
+        for e in E:
+            q = np.mean([np.stack([np.interp(np.linspace(0, 1, len(e["zs"])), clen(x) / clen(x)[-1], x[:, k]) for k in (0, 1)], -1) for x in e["lanes"]], 0); h = bl.height(q); g = np.isfinite(h)
+            if g.mean() > 0.6: e["zv"] = np.interp(np.arange(len(h)), np.flatnonzero(g), h[g])
+        ms = np.concatenate([np.array(bl.miss(x)) for e in E for x in e["lanes"] if len(x) > 1] or [np.zeros(1)]); stats.update(on_built_roads=round(float(np.mean([v for v in share.values()])), 3), built_lane_miss_median=round(float(np.median(ms)), 2), built_lane_miss_p95=round(float(np.quantile(ms, .95)), 2))
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = True
     # ---- roads the map draws through each other at the same height without a junction: the lesser one is left out, then everything is built again
@@ -334,12 +358,19 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         for m, (i, qi) in enumerate(Q):
             for n, (k, qk) in enumerate(Q):
                 if i == k or (C[i]["a"], C[i]["la"]) == (C[k]["a"], C[k]["la"]): continue
-                dd = T[n].query(qi)[0]; lim = 2.3 if C[i]["a"] == C[k]["a"] else 2.7
+                dd = T[n].query(qi)[0]; lim = (2.9 if C[i]["dir"] and C[k]["dir"] else 2.3) if C[i]["a"] == C[k]["a"] else 2.8
                 h = np.flatnonzero(dd < lim)
                 if len(h):
                     st = C[i]["len"] / max(len(qi) - 1, 1); y = 0
                     if C[i]["req"] and C[k]["req"] and C[k]["req"][0] < len(C[i]["req"][1]): y = int(C[i]["req"][1][C[k]["req"][0]])
                     found[i].append((k, h[0] * st, h[-1] * st, y))
+    QA = [(i, resample(c["p"], 1.0)) for i, c in enumerate(C) if not c["jump"]]; QP = np.concatenate([q for _, q in QA]); QO = np.concatenate([np.full(len(q), i) for i, q in QA]); QS = np.concatenate([np.linspace(0, C[i]["len"], len(q)) for i, q in QA])
+    zc = np.array([(E[c["a"]]["zv"][-1] + (0 if c["jump"] else E[c["b"]]["zv"][0])) / (1 if c["jump"] else 2) for c in C]); jn = np.array([jid(c["j"]) for c in C]); pr = cKDTree(QP).query_pairs(2.6, output_type="ndarray"); a, b = QO[pr[:, 0]], QO[pr[:, 1]]
+    ea_, eb_ = np.array([c["a"] for c in C]), np.array([c["b"] for c in C]); k = (jn[a] != jn[b]) & (np.abs(zc[a] - zc[b]) < 3.4) & (eb_[a] != ea_[b]) & (eb_[b] != ea_[a]); pr, a, b = pr[k], a[k], b[k]; ov = {}     # turns of two junctions that lie on top of each other
+    for i, m, x, y in np.r_[np.c_[a, b, pr], np.c_[b, a, pr[:, ::-1]]].tolist():
+        lo, hi = ov.get((i, m), (1e9, -1e9)); ov[i, m] = (min(lo, QS[x]), max(hi, QS[x]))
+    for (i, m), (lo, hi) in ov.items(): found[i].append((m, lo, hi, 0))
+    stats["conflicts_between_junctions"] = len(ov) // 2
     # yields must not be mutual: the smaller class, then the higher index, waits
     Y = {(i, k): y for i, f in enumerate(found) for k, _, _, y in f}
     for (i, k), y in list(Y.items()):
@@ -370,7 +401,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         cand = [i for i, e in enumerate(E) if e["flags"] & F[cat] and not e["flags"] & (F["portal_out"] | F["portal_in"]) and clen(e["lanes"][0])[-1] > 45]; got = []
         rng = np.random.default_rng(992 + ci); cand = list(rng.permutation(cand)) if cand else []
         def poin(i):
-            m = E[i]["xy"][len(E[i]["xy"]) // 2]; q = kp.query(m); return (poi[q[1]][3], q[0]) if poi and q[0] < 130 else (None, 1e9)
+            m = E[i]["xy"][len(E[i]["xy"]) // 2]; q = kp.query(m); return (poi[q[1]][3], q[0]) if poi and q[0] < (130 if P["urban"] else 1500) else (None, 1e9)
         nm = {i: poin(i) for i in cand}; cand.sort(key=lambda i: (nm[i][0] is None, rank(E[i]) if cat != "residential" else 0))
         seen = set()
         for i in cand:
@@ -418,8 +449,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     lay = []; off = 0
     for k, a in arr.items():
         lay.append([k, {"float32": "f", "int32": "i", "uint8": "b"}[a.dtype.name], len(a), off]); off += a.nbytes
-    meta = dict(schema="p992.road-graph/1", place=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
-                credit="Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
+    meta = dict(schema="p992.road-graph/1", place=P.get("base", slug), area=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
+                credit="Invented place, own road map. Lane network derived with Eclipse SUMO netconvert (EPL-2.0)." if P.get("invented") else "Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
     js = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode(); js += b" " * (-len(js) % 4)
     f = f"{OUT}/{slug}.p9g"
     with open(f, "wb") as h:

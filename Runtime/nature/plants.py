@@ -72,19 +72,33 @@ def tree(name, var, lod):
 
 # ---- palms
 PV = {  # trunk height per variant, dead hanging fronds, share of fronds
-    "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(2, 3, 1, 6), n=(28, 26, 20, 19)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 1, 0, 1), n=(17, 16, 13, 13)),
+    "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(2, 3, 1, 6), n=(33, 31, 22, 24)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 1, 0, 1), n=(17, 16, 13, 13)),
     "palm_date": dict(H=(6.8, 8.6, 3.0, 11.0), dead=(3, 5, 0, 14), n=(60, 56, 44, 46))}
+CROWN = {  # pairs per LOD, steps along a leaflet, leaflet m, width m, hang, V, elevation top..bottom, droop, spread of all of them, share of missing leaflets, wind combing
+    "palm_coconut": dict(pairs=(88, 44, 13), K=(3, 2, 1), leaflet=.92, width=.046, hang=(1.0, 2.6), vee=.10, el=(84, -48), droop=(.75, 1.75), wild=.30, gap=.10, comb=.34),
+    "palm_royal": dict(pairs=(84, 42, 13), K=(3, 2, 1), leaflet=.78, width=.040, hang=(.7, 1.6), vee=.42, el=(82, -14), droop=(.8, 1.55), wild=.16, gap=.05, comb=.16),
+    "palm_date": dict(pairs=(62, 34, 11), K=(2, 1, 1), leaflet=.40, width=.028, hang=(.1, .5), vee=.62, el=(87, -46), droop=(.35, 1.15), wild=.14, gap=.06, comb=.06)}
+def fronds(m, g, base, d, ln, droop, C, lod, mat, tone, hang, leaflet=1., gap=.1, rach="palm.rachis", petiole=.14):
+    B, K = len(base), (12, 8, 5)[lod]; pts = np.empty((B, K, 3)); pts[:, 0] = base; h = unit(d * [1, 1, 0] + 1e-6); side = np.cross(h, Z); el = np.arcsin(np.clip(d[:, 2], -1, 1)); lat = g.normal(0, .28, B)
+    for k in range(1, K):
+        t = k / (K - 1); e = np.maximum(el - droop * t ** 1.5, -1.5); q = np.cos(e)[:, None] * unit(h + side * (lat * t)[:, None]) + np.sin(e)[:, None] * Z; pts[:, k] = pts[:, k - 1] + q * (ln / (K - 1))[:, None]
+    t = np.linspace(0, 1, K); br = vm.Branches(pts, .030 * (1 - .9 * t[None] ** .7) * np.ones((B, 1)), .30 * ln[:, None] / 4 * t[None] ** 2, g.random(B), ln, np.zeros(B, int), np.zeros(B)); tubes(m, br, (5, 3, 3)[lod], rach, tone)
+    n = C["pairs"][lod]; grow = min(C["pairs"][0] / n, 5) ** .92; i = np.repeat(np.arange(B), 2 * n); k = np.tile(np.arange(2 * n), B); keep = g.random(len(i)) > gap * (1 + 2.5 * np.sin(k // 2 * .55 + i * 2.1).clip(0) ** 6); i, k = i[keep], k[keep]; sg = np.where(k % 2 == 0, 1., -1.); q = petiole + (1 - petiole) * (k // 2 + g.uniform(.1, .9, len(i))) / n
+    p, tan, r, sw = br.at(i, q); sd, up = vm.side_up(tan); roll = g.normal(0, .42 * C["wild"] / .3, B)[i]; sd, up = np.cos(roll)[:, None] * sd + np.sin(roll)[:, None] * up, np.cos(roll)[:, None] * up - np.sin(roll)[:, None] * sd      # a frond twists on its stalk
+    x = (q - petiole) / (1 - petiole); L_ = C["leaflet"] * leaflet * np.clip(np.sin(np.pi * (.18 + .78 * x)) ** .6, .15, 1) * g.uniform(.78, 1.12, len(i)); a = 1.15 - .70 * x ** 1.6 + g.normal(0, .09, len(i)); v = C["vee"] + g.normal(0, .16, len(i))
+    dr = np.cos(a)[:, None] * tan + np.sin(a)[:, None] * (sg[:, None] * np.cos(v)[:, None] * sd + np.sin(v)[:, None] * up); W = C["width"] * (.55 + .45 * np.sin(np.pi * np.clip(.2 + .7 * x, 0, 1))) * grow
+    vp._ribbons(m, p, dr, L_, W, hang[i] * g.uniform(.6, 1.35, len(i)), C["K"][lod], mat, np.clip(tone[i] + g.normal(0, .09, len(i)), 0, 1), sw, br.phase[i], False); return br
 def palm(name, var, lod):
-    P, v = vp.PALMS[name], PV[name]; keep = dict(P); g = np.random.default_rng([zlib.crc32(name.encode()), var, 77])
-    P.update(H=v["H"][var], n=v["n"][var], L=P["L"] * (1, 1.05, .82, .9)[var], r=P["r"] * (1, 1.04, .9, .95)[var])
-    if name == "palm_date" and lod == 0: P.update(pairs=50, width=P["width"] * 1.35)
-    if lod == 1: P.update(pairs=int(P["pairs"] * (1.8 if name != "palm_date" else 1)), width=P["width"] * .62)
-    try: m = vp.palm(name, var, (1, 2, 3)[lod], "leaf", 0)
+    P, v, C = vp.PALMS[name], PV[name], CROWN[name]; keep = dict(P); g = np.random.default_rng([zlib.crc32(name.encode()), var, 77]); Lf = P["L"] * (1, 1.05, .82, .9)[var] * (1.0 if name != "palm_coconut" else .95)
+    P.update(H=v["H"][var], n=1, L=.5, pairs=8, r=P["r"] * (1, 1.04, .9, .95)[var])
+    try: m = vp.palm(name, var, (1, 2, 3)[lod], "leaf", 0)          # trunk, crownshaft, boots, fruit
     finally: P.clear(); P.update(keep)
-    n = v["dead"][var] + (name == "palm_coconut"); tz = max(float(q[:, 2].max()) for q, w in zip(m.v[:1], [0])) - .1; c = m.v[0][m.v[0][:, 2] > tz - .15].mean(0)
-    if n:       # brown fronds that hang against the trunk
-        a = g.uniform(0, TAU, n); el = np.radians(g.uniform(-72, -38, n)); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1); top = c + Z * (1.4 if name == "palm_royal" else 0)
-        vp.frond(m, g, top + d * .12 - .25 * Z, d, P["L"] * g.uniform(.6, .95, n), g.uniform(.4, .9, n), int(P["pairs"] * .6), P["leaflet"] * .75, P["width"] * .7, (1, 2, 3)[lod], "leaf.dead", vee=-.1, hang=1.7, rach_r=.026, sway=.35, tone=g.random(n), rach_mat="palm.dead")
+    c = m.v[0][m.v[0][:, 2] > m.v[0][:, 2].max() - .25].mean(0); top = c + Z * (1.4 if name == "palm_royal" else .05); n = v["n"][var] + (4 if name == "palm_coconut" else 0); q = (np.arange(n) + g.uniform(0, 1, n)) / n
+    a = np.arange(n) * vm.GOLDEN + g.normal(0, .22, n); el = np.radians(C["el"][0] + (C["el"][1] - C["el"][0]) * q ** 1.1 + g.normal(0, 26 * C["wild"], n)); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1); d = unit(d + np.array([1., .25, .05]) * C["comb"] * (.3 + .7 * q)[:, None])      # the trade wind combs crowns toward local +X
+    ln = Lf * (.62 + .42 * np.minimum(1, q * 3.2)) * g.uniform(1 - .55 * C["wild"], 1.06, n); fronds(m, g, top + d * .13 - Z * (.32 * q)[:, None], d, ln, (C["droop"][0] + (C["droop"][1] - C["droop"][0]) * q) * g.uniform(1 - C["wild"], 1 + C["wild"], n), C, lod, "leaf." + name, np.clip(.78 - .62 * q ** 1.4 + g.normal(0, .10, n), 0, 1), C["hang"][0] + (C["hang"][1] - C["hang"][0]) * q ** 1.5, gap=C["gap"])
+    n = v["dead"][var] + (name == "palm_coconut")
+    if n:       # brown fronds that hang against the trunk, half stripped
+        a = g.uniform(0, TAU, n); el = np.radians(g.uniform(-80, -50, n)); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1); fronds(m, g, top + d * .12 - .3 * Z, d, Lf * g.uniform(.5, .9, n), g.uniform(.3, .7, n), C, lod, "leaf.dead", g.random(n), np.full(n, 3.), leaflet=.75, gap=.35, rach="palm.dead")
     return m
 
 def fan_palm(name, var, lod):
@@ -132,16 +146,27 @@ def opuntia(name, var, lod):
 
 def tuft(name, var, lod):
     """Grasses: lawn (St Augustine), dune (sea oats), dry (tawny roadside), bunch (mountain tussock). A tuft is one instance of the ground scatter."""
-    T = {"g_lawn": (16, .055, .0065, .5, .05), "g_rough": (16, .15, .0055, .7, .07), "g_dune": (34, .75, .007, .9, .10), "g_dry": (20, .32, .0035, .7, .08), "g_tussock": (44, .38, .004, .9, .10)}[name]; g = np.random.default_rng([zlib.crc32(name.encode()), var]); m = Mesh(); n = max(4, int(T[0] * (1, .5, .25)[lod])); a = g.uniform(0, TAU, n); rr = T[4] * np.sqrt(g.random(n)) * (1.6 if name == "g_lawn" else 1)
+    T = {"g_lawn": (13, .085, .0085, .55, .055), "g_leaf": (1, .15, .1, 0, .2), "g_rough": (16, .15, .0055, .7, .07), "g_dune": (34, .75, .007, .9, .10), "g_dry": (20, .32, .0035, .7, .08), "g_tussock": (44, .38, .004, .9, .10)}[name]; g = np.random.default_rng([zlib.crc32(name.encode()), var]); m = Mesh()
+    if name == "g_leaf":        # a few big fallen leaves (sea grape, almond), curled, 9 to 17 cm
+        k = 3; nn = (5, 3, 2)[lod]; u, w = np.meshgrid(np.linspace(-1, 1, nn), np.linspace(0, 1, nn)); u, w = u.ravel(), w.ravel(); f = np.array([[r_ * nn + c_, r_ * nn + c_ + 1, (r_ + 1) * nn + c_ + 1, (r_ + 1) * nn + c_] for r_ in range(nn - 1) for c_ in range(nn - 1)])
+        for j in range(k): s_ = g.uniform(.09, .17); wd = np.sin(np.pi * np.clip(w * .92 + .05, 0, 1)) ** .7 * .38 if nn > 2 else .3 + 0 * w; cu = g.uniform(.05, .5); q = np.stack([u * wd, w - .5, cu * (u * wd) ** 2 * 2.5 + cu * .5 * (w - .5) ** 2 * 2 + .03 * np.sin(u * 5 + w * 7 + j)], 1) * s_; a_ = g.uniform(0, TAU); q = np.stack([q[:, 0] * np.cos(a_) - q[:, 1] * np.sin(a_), q[:, 0] * np.sin(a_) + q[:, 1] * np.cos(a_), q[:, 2] + .035], 1) + [g.normal(0, .35), g.normal(0, .35), 0]; m.add(q, f, np.stack([u / 2 + .5, w * .7], 1)[f], "leaf.g_leaf", float(g.random()), np.zeros((len(q), 3)))
+        return m
+    n = max(4, int(T[0] * (1, .5, .25)[lod])); a = g.uniform(0, TAU, n); rr = T[4] * np.sqrt(g.random(n)) * (1.6 if name == "g_lawn" else 1)
     b = np.stack([np.cos(a) * rr, np.sin(a) * rr, 0 * a - .008], 1); a2 = a + g.normal(0, .9, n); lean = g.uniform(.15, 1.0, n) * (1.0 if name != "g_dune" else .55); d = unit(np.stack([np.cos(a2) * lean, np.sin(a2) * lean, 0 * a + 1], 1)); ln = T[1] * g.uniform(.5, 1.15, n) * (.8, 1.1, .6, 1.)[var]
     vp._ribbons(m, b, d, ln, np.full(n, T[2] * (1, 1.7, 3)[lod]), T[3] * g.uniform(.4, 1.6, n), (3, 2, 1)[lod] if T[1] > .1 else (2, 1, 1)[lod], "leaf." + name, np.clip(g.normal(.45, .2, n), 0, 1), .0 * ln, g.random(n), False)
     for w in m.wind: w[:, 2] = w[:, 2] * 1.6
     if name in ("g_dune", "g_dry") and lod < 2:
-        k = 4 if name == "g_dune" else 5; a = g.uniform(0, TAU, k); d = unit(np.stack([np.cos(a) * .22, np.sin(a) * .22, 0 * a + 1], 1)); st = shoot(g, d * 0, d, g.uniform(1.3, 1.8, k) * T[1], .0016, .0010, 6, .03, -.35, stiff=.12); tubes(m, st, 3, "leaf.seed", .5); j = np.repeat(np.arange(k), 16); p, tan, _, sw = st.at(j, g.uniform(.74, 1, len(j)))
-        stamp(m, vm.leaf_card(.42, .1), p, vm.frames(unit(tan * .7 - .5 * Z + g.normal(0, .4, (len(j), 3))), g.normal(0, 1, (len(j), 3))), T[1] * .048, "leaf.seed", g.random(len(j)), sw, st.phase[j], .02)
+        k = 4 if name == "g_dune" else 5; a = g.uniform(0, TAU, k); d = unit(np.stack([np.cos(a) * .22, np.sin(a) * .22, 0 * a + 1], 1)); st = shoot(g, d * 0, d, g.uniform(1.3, 1.8, k) * T[1], .0016, .0010, 6, .03, -.35, stiff=.12); tubes(m, st, 3, "leaf.seed", .5); j = np.repeat(np.arange(k), (16, 5)[lod]); p, tan, _, sw = st.at(j, g.uniform(.74, 1, len(j)))
+        stamp(m, vm.leaf_card(.42, .1), p, vm.frames(unit(tan * .7 - .5 * Z + g.normal(0, .4, (len(j), 3))), g.normal(0, 1, (len(j), 3))), T[1] * (.048, .085)[lod], "leaf.seed", g.random(len(j)), sw, st.phase[j], .02)
     return m
 
-BUILD = {**{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_rough", "g_dune", "g_dry", "g_tussock")}}
+def pit(name, var, lod):
+    """Opening in the paving round a street tree: bowed soil inside a worn concrete rim; 1.3 m square or round."""
+    g = np.random.default_rng([61, var]); m = Mesh(); n = (24, 14, 8)[lod]; a = np.linspace(0, TAU, n, endpoint=False); k = 4 if var % 2 else 2; sq = lambda r: np.stack([np.sign(np.cos(a)) * abs(np.cos(a)) ** (.5 if k == 4 else 1), np.sign(np.sin(a)) * abs(np.sin(a)) ** (.5 if k == 4 else 1)], 1) * r
+    R0, R1 = (.62, .70, .55, .66)[var], .10; rows = [(sq(R0 + R1), -.06), (sq(R0 + R1), .035), (sq(R0), .038), (sq(R0), .0)]; v = np.concatenate([np.c_[p, np.full(n, z)] for p, z in rows]); j = np.arange(n); f = np.concatenate([np.stack([j + r * n, (j + 1) % n + r * n, (j + 1) % n + (r + 1) * n, j + (r + 1) * n], 1) for r in range(3)]); m.add(v, f, np.zeros(f.shape + (2,)), "pit.rim", .5, smooth=False)
+    q = [sq(R0 * t) * (1 + .0 * t) for t in (1, .6, .25)]; h = [.012, .05, .09]; v = np.concatenate([np.c_[p, z + g.normal(0, .009, n)] for p, z in zip(q, h)] + [[[0, 0, .1]]]); f = np.concatenate([np.stack([j + r * n, (j + 1) % n + r * n, (j + 1) % n + (r + 1) * n, j + (r + 1) * n], 1) for r in range(2)] + [np.stack([j + 2 * n, (j + 1) % n + 2 * n, np.full(n, 3 * n), np.full(n, 3 * n)], 1)]); m.add(v, f, v[f][..., :2], "pit.soil", .5); return m
+
+BUILD = {"tree_pit": pit, **{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}}
 
 def occlusion(p, area, nrm):
     """Sky seen from each point through the plant itself: leaf area on a voxel grid, marched along 13 directions."""
