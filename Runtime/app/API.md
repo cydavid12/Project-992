@@ -13,6 +13,11 @@ Allow 20 frames or more: the upscaler and the fog build up over frames. Frame ti
 Options (after a lone `--`): `--world=<slug> --world-root=<dir> --time=HH:MM|YYYY-MM-DDTHH:MM --seed=N --step=0.0333 --preset=battery|balanced|high|ultra|auto
 --upscaler=auto|metalfx|fsr2|fsr1|taa --scale=0.3..1`. After a script error Godot keeps running: use `timeout`.
 
+Checks: `timeout 60 godot --headless --path . -s tests/run.gd` (logic), `tests/desktop.sh 2` (wallpaper rules against a scripted Mac),
+`timeout 50 godot --headless --path . -s tests/hitch.gd` (main-thread time of streaming, run alone).
+Benchmark: `tools/play.sh 480x312 -- --bench=5 --out=/abs/folder --sections=battery-day,balanced-night`. Package for the owner: `tools/package_mac.sh`
+(needs `setup_linux.sh --templates`), result `build/Project-992-mac.zip`. What is and is not proven on the Mac: `MAC.md`.
+
 ## Coordinates
 Metres, X east, Y up, **-Z north**. World positions are 64-bit floats named `x, y, z` in dictionaries, never `Vector3`. The app draws relative to a
 moving origin (rebased every 2 km). A shader that needs world-fixed positions adds `global uniform vec3 p992_origin`.
@@ -37,6 +42,7 @@ Position is the point on the road between the axles. `steer` is the road-wheel a
 
 ## Car (`rt/vehicle`): `res://vehicle/car.tscn`, traffic `res://vehicle/traffic/<kind>.tscn`
 Root Node3D on the ground between the axles, front to -Z. Optional `drive(state, delta)`: the director's dictionary plus `night` and `wetness`.
+Traffic scenes are all loaded at start and nodes are reused for new cars of the same kind: choose paint from `state.id` in `drive`, not in `_ready`.
 Set `gi_mode = DYNAMIC` on the meshes. The app moves the car to render layer 2 (its reflection probe leaves that layer out) and adds two head-lamp beams;
 a car with its own beams sets the meta `own_beams` on the root.
 

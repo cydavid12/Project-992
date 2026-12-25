@@ -14,3 +14,9 @@ Target: Apple M5 MacBook, 16 GB, 30 fps at the Balanced preset, about 100 GB sto
 - Generated assets and downloads go to `cache/`, never into git. Every third-party asset gets a row in `Runtime/ASSETS.csv` (source, creator, licence, attribution, changes, texture size, triangles, LODs, size). Free and correctly licensed only; a paid asset needs the user's authorization through the coordinator.
 - No placeholders presented as finished, no invented measurements. No GPU here: pictures come from a software rasteriser and frame times measured here mean nothing for the Mac; say so. Real performance is measured on the Mac only.
 - Save with `Tools/checkpoint.sh` after every finished step (set P992_COAUTHOR and P992_SESSION_URL).
+
+## Technical details (runtime track)
+- Engine: Godot **4.8 stable** (10 December 2026), Forward+, Metal on the Mac. Install with `Runtime/app/tools/setup_linux.sh`; checksums are pinned there.
+- How each track plugs in, how to run and take pictures here: `Runtime/app/API.md`. State of the Mac app: `Runtime/app/MAC.md`.
+- Pictures here come from Mesa lavapipe under Xvfb (real Forward+ renderer on the processor). `--headless` runs logic only.
+- World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.
