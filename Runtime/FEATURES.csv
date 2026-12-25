@@ -38,8 +38,8 @@ MOT11,"No zoom, shake, roll or camera cuts; gentle float",original brief,directo
 MOT12,Keeps car and horizon in every display crop,original brief,director,open,
 MOT13,Sharp car and strong directional blur on passing world,original brief,director,open,
 MOT14,"Natural motion blur, never heavy, car stays sharp",original brief,director,open,
-MOT15,"Startup: black, tail bar, engine, idle, pull away",original brief,director,open,
-MOT16,"Wake: resync first, subtle light cue",original brief,director,open,
+MOT15,"Startup: black, tail bar, engine, idle, pull away",original brief,director,built,Runtime/app/core/start_show.gd; Runtime/app/tests/start_show.gd
+MOT16,"Wake: resync first, subtle light cue",original brief,director,built,Runtime/app/core/start_show.gd; Runtime/app/tests/start_show.gd
 MOT17,Tiny idle shake on the car only,original brief,director,open,
 LOC01,All ten places finished in the live world,original brief,worldgen,open,
 LOC02,"One set best path per place, about an hour, closed, through its famous districts",original brief,worldgen,open,
@@ -198,8 +198,8 @@ APP11,"VoiceOver labels, Tab, Escape, text size, localisation",original brief,ru
 APP12,Reversible preview before desktop presentation,original brief,runtime,open,
 APP13,"Broken scene skipped, last frame held, note in menu",original brief,runtime,open,
 APP14,Manual place keeps Mac-local daylight,original brief,runtime,open,
-MAC01,Plugging in gives gentle acceleration on open road,original brief,runtime,open,
-MAC02,Never accelerates against a red light,original brief,runtime,open,
+MAC01,Plugging in gives gentle acceleration on open road,original brief,runtime,built,Runtime/app/core/reactions.gd; Runtime/app/tests/reactions.gd
+MAC02,Never accelerates against a red light,original brief,runtime,built,Runtime/app/core/reactions.gd; Runtime/app/tests/reactions.gd
 MAC03,"Unplugged or below 20%: calm, fewer extras",original brief,runtime,open,
 MAC04,Focus mode makes it quieter when allowed,original brief,runtime,open,
 MAC05,Optional subtle music reaction via public interface,original brief,runtime,open,
@@ -460,7 +460,8 @@ OWN28,"Miami follows the real map, with its real bridges in true shape and heigh
 OWN29,Calibration loop: engine pictures measured against real Miami in five lights until gains level off and a human agrees,owner requests,lab,open,
 OWN30,"At least 60 real Miami reference sequences: day, sunrise, sunset, night, overcast, rain",owner requests,lab,open,
 OWN31,"Speed changes along the route: hard pulls and fast stretches on both causeways and open boulevards, slow cruising on Ocean Drive, sound, gears, wing and brakes follow",owner requests,director,open,
-OWN32,"No menu and no icon: install, it starts, starts again after a restart, runs by itself",owner requests,runtime,open,
-OWN33,"Opening the app a second time shows one small panel: Sound, Pause, Quit; nothing else",owner requests,runtime,open,
+OWN32,"No menu and no icon: install, it starts, starts again after a restart, runs by itself",owner requests,runtime,built,Runtime/app/core/wallpaper.gd; Runtime/app/tests/panel.gd
+OWN33,"Opening the app a second time shows one small panel: Sound, Pause, Quit; nothing else",owner requests,runtime,built,Runtime/app/core/panel.gd; Runtime/app/tests/panel.gd
 OWN34,Everything the camera sees along the route is at full quality; what it cannot see is not built,owner requests,worldgen,open,
 OWN35,"The same route every lap, never the same lap: light, weather, hour, traffic, people, events, lanes and speed differ",owner requests,director,open,
+OWN36,"Biscayne Bay from the causeways: real depth colours, short waves, boat wakes, skyline reflections; rain on the water",owner requests,ocean,open,day and night built: Handoff/renders/ocean/miami_tuttle_day_after.jpg; Handoff/renders/ocean/miami_tuttle_night_after.jpg; rain not good enough

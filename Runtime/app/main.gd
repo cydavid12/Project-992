@@ -35,11 +35,15 @@ var _script_ms := 0.0
 var worst_ms := 0.0
 var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
 var _cam_last := Vector3.ZERO
-var refused := ""              # why --at or --km cannot be met; the app then stops with exit code 2
+var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
+var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
 func _ready() -> void:
 	opt = Options.new()
 	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
+	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
+	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
+		set_process(false); get_tree().quit(); return
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n)
@@ -87,6 +91,7 @@ func resume_after_gap() -> void:
 
 func change_world(s: String, state: Dictionary) -> void:
 	open_world(s)
+	if refused != "": set_process(false); printerr("P992 ERROR ", refused); return      # the last good picture stays
 	if not state.is_empty(): director.load_state(state); resume_after_gap()
 
 ## A part from its own track, or its stand-in when the file is absent or its script does not load: one broken track must not stop the drive.
@@ -125,7 +130,7 @@ func _link_worlds() -> void:
 		if not u.dir_exists(w): u.create_link(inside.path_join(w), w)
 
 func open_world(s: String) -> void:
-	slug = s
+	slug = s; refused = ""
 	var src: Object = null if opt.has("standins") else WorldSource.find(slug, opt.text("world-root"))
 	var i: Array = Places.INFO.get(slug, ["", 25.8, -80.1, -5.0])
 	place = {"lat": i[1], "lon": i[2], "utc_offset_hours": i[3], "sea_level": 0.0}
@@ -151,7 +156,8 @@ func open_world(s: String) -> void:
 		director = (load("res://standin/director.gd") as GDScript).new()
 		if not "director" in standins: standins.append("director")
 	add_child(director)
-	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab")), "state_dir": "user://state"})
+	var ready: Variant = director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab")), "state_dir": "user://state"})
+	if ready is bool and not ready: refused = director.failed; return      # never a free drive on a graph the path was not made for
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	elif opt.has("at") or opt.has("km"): refused = "--at and --km need a built world with a road graph; there is none for %s" % slug
 	if refused != "": return
@@ -230,8 +236,11 @@ func _process(delta: float) -> void:
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
 	elapsed += delta
-	director.step(delta, _clock())
+	var held: bool = intro.get("hold", false)
+	director.step(0.0 if held and director.get("core") == null else delta, _clock())      # the stand-in has no car to hold by itself
 	var e: Dictionary = director.ego()
+	if intro.has("lamps"): e.lamps = intro.lamps
+	if held: e.speed = 0.0; e.accel = 0.0
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
 	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:

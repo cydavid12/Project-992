@@ -51,6 +51,8 @@ def main():
         x0, y0, x1, y1 = map(int, a.only.split(","))
         R = [r for r in R if x0 <= r["x"] <= x1 and y0 <= r["y"] <= y1]
     F = {}
+    from wg_tiles import load_seen
+    SEEN = load_seen(a.slug)
 
     def fault(kind, where, text):
         F.setdefault(kind, []).append({"at": where, "text": text})
@@ -142,8 +144,11 @@ def main():
                                 edge.setdefault((key, mat), []).append((i, j, np.c_[o, h]))
                 if mat == "pane" and lv == 0:                             # panes stay inside one storey of their house
                     pass
-            if lv == 0 and B.within(dbox):
+            if lv == 0 and B.within(dbox) and (SEEN is None or "ground" in SEEN[1].get((i, j), {})):
                 want = G.shore.intersection(B)
+                if SEEN is not None:                                       # only the 16 m cells that can be seen are built
+                    c = SEEN[1][(i, j)]["ground"]
+                    want = want.intersection(shapely.union_all([box(i * T + q * 16, -(j * T + r * 16 + 16), i * T + q * 16 + 16, -(j * T + r * 16)) for r, q in np.argwhere(c)]))
                 hs = G.standing(B)
                 hs = shapely.union_all(hs).buffer(-.25).difference(shapely.union_all([car.intersection(B.buffer(2)), G.median.intersection(B.buffer(2))])).intersection(want).area if hs else 0
                 if want.area > 50 and abs(cover - (want.area - hs)) > 4 + .0008 * want.area:
@@ -167,9 +172,9 @@ def main():
                     x, y, z = X[k], Y[k], Z[k]
                     d = (y[:, 1] - y[:, 2]) * (x[:, 0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (y[:, 0] - y[:, 2])
                     d = np.where(np.abs(d) < 1e-9, 1e-9, d)
-                    a = ((y[:, 1] - y[:, 2]) * (p[0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (p[1] - y[:, 2])) / d
-                    b = ((y[:, 2] - y[:, 0]) * (p[0] - x[:, 2]) + (x[:, 0] - x[:, 2]) * (p[1] - y[:, 2])) / d
-                    h = (a * z[:, 0] + b * z[:, 1] + (1 - a - b) * z[:, 2])[(a > -1e-6) & (b > -1e-6) & (a + b < 1 + 1e-6)] - zr
+                    wa = ((y[:, 1] - y[:, 2]) * (p[0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (p[1] - y[:, 2])) / d
+                    wb = ((y[:, 2] - y[:, 0]) * (p[0] - x[:, 2]) + (x[:, 0] - x[:, 2]) * (p[1] - y[:, 2])) / d
+                    h = (wa * z[:, 0] + wb * z[:, 1] + (1 - wa - wb) * z[:, 2])[(wa > -1e-6) & (wb > -1e-6) & (wa + wb < 1 + 1e-6)] - zr
                     h = h[h > .3]
                     if len(h):
                         tested += 1
@@ -186,6 +191,8 @@ def main():
             q = A[(A[:, 0] >= B2[0, 0]) & (A[:, 0] <= B2[-1, 0])]
             d = np.abs(np.interp(q[:, 0], B2[:, 0], B2[:, 1]) - q[:, 1])
             near = np.min(np.abs(q[:, :1] - B2[None, :, 0]), 1) < .02 if len(q) else np.zeros(0, bool)
+            w = np.c_[np.full(len(q), k[1] * T), -q[:, 0]] if k[0] == "x" else np.c_[q[:, 0], np.full(len(q), -k[1] * T)]
+            near &= ~shapely.contains_xy(G.low.buffer(.1), w[:, 0], w[:, 1])      # lowered ground under a deck
             pts += int(near.sum())
             if near.any() and d[near].max() > .01:
                 fault("step at a tile border", f"{k} {mat}", f"{d[near].max():.3f} m")
@@ -200,6 +207,9 @@ def main():
             I = json.load(open(q))
             P = [(k, x[0] + i * T, -(x[2] + j * T)) for k, v in I.items() if k != "plants" and not any(q in k for q in ("stud", "litter", "cover")) for x in v]
             P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in I.get("plants", {}).items() for s in range(0, len(v), 7)]
+            q = os.path.join(C.ROOT, "cache", "worlds", a.slug, "nature", f"{i}_{j}.json")
+            if os.path.exists(q):
+                P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in json.load(open(q))["plants"].items() if not k.startswith("tree_pit") for s in range(0, len(v), 7)]
             n += len(P)
             if P:
                 xy = np.array([p[1:] for p in P])

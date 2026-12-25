@@ -34,3 +34,8 @@ The runtime writes one CSV line per frame (format in the head of `perf.py`); `py
 ## Judging
 Rubric and goal (95 per place, never averaged): `Runtime/CONTRACT.md`. `verdicts.json` holds the written review of one exact capture, in twelve separate views; a new capture needs a new review. Faults found by the checks cap the score. `eye.json` holds faults found by looking. `REGRESSIONS.md` compares each run with the one before and shows picture pairs.
 `buildings.py` inspects every building near the camera against its real map footprint, from outside: missing, wrong height, hanging foot, no windows, wrong storey height, windows cut or in the roof edge, matt glass, stretched, no material, flat, cloned. Windows that only a shader draws are checked in the street camera's picture, straightened onto the wall: none visible, or rows at an impossible storey height. This needs a wall over 6 m wide and 6 m high seen at more than 4 pixels per metre; other walls are not checked, and rows more than half the wall's height apart cannot be measured.
+
+## What the lab leaves out on purpose
+- Trunk and crown, or two detail levels, of plants; far and near part of one house front; parts of one parked car: overlapping there is by design (`detect.by_design`).
+- Loose plant and car parts that touch nothing are not reported, because the test cannot tell a leaf from a fault. A tree that really hovers must be seen by eye.
+- Movement and traffic are only judged from a run with `sim` frames; the full-size runs freeze the street and count movement as 0.

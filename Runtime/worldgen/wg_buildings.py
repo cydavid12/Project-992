@@ -362,8 +362,9 @@ class City:
         q = np.asarray(h.poly.exterior.coords)[:-1]
         out = []
         near = [self.houses[i] for i in self.tree.query(h.poly.buffer(1.6)) if self.houses[i] is not h] if h.near else []
-        for a, b in zip(q, np.roll(q, -1, 0)):
+        for k, (a, b) in enumerate(zip(q, np.roll(q, -1, 0))):
             w = Wall(a, b, h.base)
+            w.k = k
             if w.L < .05:
                 continue
             w.hide = 0.0
@@ -394,16 +395,38 @@ class City:
     # ---------------------------------------------------------------- one house
     def build(self, h, lod):
         m = C.Mesh()
+        seen = None if getattr(self, "seen", None) is None else self.seen.get(h.id, {})      # visibility list (wg_seen.py); None: a place without one, everything in full
         if h.style == "canopy":
-            self.canopy(m, h, lod)
+            if seen is None or seen:
+                self.canopy(m, h, lod)
             return m
-        for w in self.walls(h):
-            self.facade(m, h, w, lod)
-        if h.pitched:
+        W = self.walls(h)
+        n = len(h.poly.exterior.coords) - 1
+        for w in W:
+            d = lod if seen is None else self.detail(seen, w.k, n, lod)
+            if d is None:                                         # never seen: closed, so that shadows are right and no hole can show
+                w.hide, w.front, w.shop = 0.0, False, False
+                self.facade(m, h, w, 9)
+            else:
+                self.facade(m, h, w, d)
+        if h.pitched and (seen is None or seen):
             self.hip(m, h, lod)
         else:
-            self.flat_roof(m, h, lod)
+            self.flat_roof(m, h, lod if seen is None or "roof" in seen or "top" in seen else 2)
         return m
+
+    @staticmethod
+    def detail(seen, k, n, lod):
+        """Level at which side k of a house with n sides is built in a tile of level `lod`, by its share of the picture and its nearest distance; None = never seen."""
+        r = seen.get(str(k))
+        if r is None:
+            side = [seen.get(str((k + d) % n)) for d in (-1, 1)]
+            return max(lod, 1) if any(q and q[0] >= 100 for q in side) else None      # round the corner from a prominent side: balconies and ledges show in profile
+        if r[2] > 700 or r[0] < 10:                               # beyond level 1, or under 0.01 % of the picture
+            return max(lod, 2)
+        if r[2] > 190 or r[0] < 40:
+            return max(lod, 1)
+        return lod
 
     def grid(self, h, w):
         """Openings of one wall: rows of (floor, v0, v1, cells, cw, half width, kind). Used unchanged by all levels."""
@@ -460,7 +483,7 @@ class City:
         h.seed = seed
         wmat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
-        rows = self.grid(h, w)
+        rows = self.grid(h, w) if lod < 9 else []
         lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
         rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
 
@@ -510,7 +533,8 @@ class City:
             wallq(0, L, v, top)
         else:
             wallq(e[:-1], e[1:], v, top)
-        self.dress(m, h, w, rows, lod, rk, wc, top)
+        if lod < 9:
+            self.dress(m, h, w, rows, lod, rk, wc, top)
 
     def tenants(self, h, w, n):
         """Shops behind a shopfront of n bays: (first bay, bays, room, colour, awning, sign). One to three bays each."""

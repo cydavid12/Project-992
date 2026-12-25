@@ -10,12 +10,12 @@ const LOOKS := {
 	"amalfi": {"deep": Vector3(.003, .024, .052), "surf": Vector3(.06, .14, .15), "k": Vector3(.36, .050, .028), "bed": Vector3(.22, .21, .18), "sand": Vector3(.24, .22, .19), "silt": .05},
 	"fjord": {"deep": Vector3(.0035, .0085, .0085), "surf": Vector3(.02, .035, .032), "k": Vector3(.55, .30, .38), "bed": Vector3(.05, .05, .045), "sand": Vector3(.06, .058, .052), "silt": .1}}
 ## Sea state. The wind follows the director (slowly, as a real sea does); the rest is set per place with configure().
-const BASE := {"look": "atlantic", "fetch": 300000.0, "depth": 8.0, "chop": 1.0, "gain": 1.0, "swell": Vector4(0, 10, 0, .22), "swell2": Vector4(0, 10, 0, .3), "seed": 6.0, "wind_scale": 1.0, "fetch_in": 5000.0}
+const BASE := {"look": "atlantic", "fetch": 300000.0, "depth": 8.0, "chop": 1.0, "gain": 1.0, "swell": Vector4(0, 10, 0, .22), "swell2": Vector4(0, 10, 0, .3), "seed": 6.0, "wind_scale": 1.0, "fetch_in": 5000.0, "wake_sim": true}
 var sea := BASE.duplicate()
 ## Sea per place: what the open coast there usually looks like. Swell directions are atan2(z, x) of travel, x east, z south.
 const PLACES := {
 	"iceland": {"look": "atlantic", "fetch": 350000.0, "depth": 8.0, "swell": Vector4(2.1, 11.5, -1.35, .21), "swell2": Vector4(.6, 8, -.8, .35)},
-	"miami": {"look": "miami", "fetch": 90000.0, "fetch_in": 4500.0, "depth": 5.0, "swell": Vector4(.75, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
+	"miami": {"look": "miami", "fetch": 90000.0, "fetch_in": 4500.0, "wake_sim": false, "depth": 5.0, "swell": Vector4(.75, 8, 2.95, .25), "swell2": Vector4(0, 10, 0, .3)},
 	"dubai": {"look": "miami", "fetch": 120000.0, "depth": 5.0, "swell": Vector4(.35, 6, .8, .3)},
 	"amalfi": {"look": "amalfi", "fetch": 90000.0, "depth": 14.0, "swell": Vector4(.45, 6, -1.4, .35)},
 	"norway": {"look": "fjord", "fetch": 5000.0, "depth": 40.0, "swell": Vector4(0, 10, 0, .2)},
@@ -38,7 +38,7 @@ func configure(d: Dictionary) -> void:
 	mat.set_shader_parameter("inlet_in", k.get("inlet_in", k.deep))
 	for c in ["deep", "surf", "k"]: mat.set_shader_parameter(c + "_in", k.get(c + "_in", k[c]))
 	for c in k: if not c.ends_with("_in"): mat.set_shader_parameter(c + ("_c" if k[c] is Vector3 else ""), k[c])
-	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); _spec_wind = Vector2(1e9, 0)
+	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
 func set_bed(img: Image, rect: Rect2) -> void:
@@ -55,7 +55,7 @@ func set_state(s: Dictionary) -> void:
 	var all := _all_boats(s); _tell_boats(all)
 	if _gpu == null: return
 	_look_far(c)
-	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGH else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
+	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": [] if not sea.wake_sim else all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGH else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
 	if (_spec_wind - wind).length() > .15: _spec_wind = wind; job.spectrum = true; _bay_waves()
 	if job.shore != _shore_on: _shore_on = job.shore; _corner = Vector2(1e9, 0); mat.set_shader_parameter("shore_on", _shore_on)
 	if job.shore:

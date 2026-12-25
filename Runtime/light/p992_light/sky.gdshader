@@ -93,16 +93,18 @@ void sky() {
 			L += T * star_light(d, max(px, 0.0004)) * star_gain;
 		}
 	}
+	vec3 city = vec3(0.0);
 	for (int i = 0; i < 4; i++) {
 		if (glow[i].z <= 0.0) continue;
 		float a = az - glow[i].x;
 		a = a - TAU * floor(a / TAU + 0.5);
-		L += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));   // light thrown up by the whole city also fills the zenith
+		city += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));   // light thrown up by the whole city also fills the zenith
 	}
+	L += city;
 	if (has_clouds > 0.5 && d.y > -0.003) {
 		vec4 c = mix(cloud_at(map_a, shift_a, d), cloud_at(map_b, shift_b, d), map_mix);
 		c = mix(vec4(0.0, 0.0, 0.0, 1.0), c, smoothstep(-0.003, 0.006, d.y));
-		L = L * c.a + c.rgb + flash * (1.0 - c.a) * exp(-pow(acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01), 2.0));
+		L = L * c.a + c.rgb + city * 0.35 * (1.0 - c.a) + flash * (1.0 - c.a) * exp(-pow(acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01), 2.0));   // the lit air between the street and the clouds stays in front of them
 	}
 	COLOR = min(L * exposure, vec3(30000.0));
 }
