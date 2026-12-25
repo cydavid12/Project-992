@@ -32,7 +32,7 @@ def delverts(me, dead):
 
 
 bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete()
-bpy.ops.import_scene.gltf(filepath=J["raw"])
+(bpy.ops.wm.obj_import(filepath=J["raw"], up_axis="Z", forward_axis="Y") if J["raw"].endswith(".obj") else bpy.ops.import_scene.gltf(filepath=J["raw"]))
 obs = [o for o in C.scene.objects if o.type == "MESH" and len(o.data.polygons)]
 if J.get("only"): obs = [o for o in obs if any(k in o.name for k in J["only"])]
 if not obs: sys.exit("no mesh; objects: " + ", ".join(o.name for o in C.scene.objects))
@@ -62,7 +62,29 @@ if J.get("cyl"):  # keep a column: centre x, y and radius as fractions of the la
 if J.get("groundcut"):  # remove the ground sheet but keep the object: everything lower than z outside a radius
     cx, cy, r, z = J["groundcut"]; m = sz[:2].max(); dead |= (np.hypot((u[:, 0] - cx) * sz[0], (u[:, 1] - cy) * sz[1]) > r * m) & (u[:, 2] < z)
 if dead.any(): delverts(me, dead)
-lab = components(me); cnt = np.bincount(lab); keep = cnt >= max(cnt.max() * J.get("minpart", .004), 12)
+
+
+def ground():
+    """Many scans stand on a cut-out piece of ground. Find that sheet (large, facing up, at the bottom), level the scan with it and cut it away."""
+    a = co(me); f = np.array([p.vertices[:3] for p in me.polygons]); c = a[f].mean(1); nr = np.cross(a[f[:, 1]] - a[f[:, 0]], a[f[:, 2]] - a[f[:, 0]]); ar = np.linalg.norm(nr, axis=1) + 1e-20; nr /= ar[:, None]; ar /= ar.sum()
+    d = np.linalg.norm(np.ptp(a, 0)); rng = np.random.default_rng(1); up = np.flatnonzero(nr[:, 2] > .6); best = (0, None)
+    if len(up) < 10: return
+    w = ar[up] / ar[up].sum(); tol = .012 * d
+    for q in rng.choice(up, 300, p=w):  # plane through a random upward face, averaged over its neighbours in the plane
+        h = (c - c[q]) @ nr[q]; m = (abs(h) < tol) & (nr @ nr[q] > .8)
+        if ar[h < -2 * tol].sum() < .12 and ar[m].sum() > best[0]: best = (float(ar[m].sum()), q)
+    rep["ground_share"] = round(best[0], 3)
+    if best[1] is None or best[0] < J.get("ground_min", .06): return
+    q = best[1]; m = (abs((c - c[q]) @ nr[q]) < tol) & (nr @ nr[q] > .8); n = (nr[m] * ar[m, None]).sum(0); n /= np.linalg.norm(n)
+    for _ in range(3):  # refine by weighted least squares
+        ctr = np.average(c[m], 0, ar[m]); cov = ((c[m] - ctr) * ar[m, None]).T @ (c[m] - ctr); n2 = np.linalg.eigh(cov)[1][:, 0]; n = n2 if n2 @ n > 0 else -n2; m = (abs((c - ctr) @ n) < tol) & (nr @ n > .7)
+    R = np.array(__import__("mathutils").Vector(n.tolist()).rotation_difference(__import__("mathutils").Vector((0, 0, 1))).to_matrix()); a = (a - ctr) @ R.T; setco(me, a); rep["levelled_deg"] = round(float(np.degrees(np.arccos(min(1, n[2])))), 1)
+    if J.get("strip") == 0 or J.get("open"): return
+    top = a[:, 2].max(); cut = top * J["strip"] if J.get("strip") else tol * .9; delverts(me, a[:, 2] < cut); rep["ground_cut"] = round(float(cut / top), 3)
+
+
+if J.get("level", 1): ground()
+lab = components(me); cnt = np.bincount(lab); keep = cnt >= max(cnt.max() * J.get("minpart", .008), 12)
 rep["loose_parts_removed"] = int((~keep).sum())
 if (~keep).any(): delverts(me, ~keep[lab])
 # real size and pivot
@@ -73,6 +95,7 @@ if J.get("wall"): c[1] = hi_[1]  # wall pieces: back plane at y = 0
 if J.get("centre"): c[2] = (lo[2] + hi_[2]) / 2
 a = (a - c) * k; setco(me, a); ext = ext * k
 rep.update(size=[round(float(v), 3) for v in np.ptp(a, 0)], scale=float(k)); diag = float(np.linalg.norm(ext))
+if J.get("yaw"): t = math.radians(J["yaw"]); a = a @ np.array([[math.cos(t), math.sin(t), 0], [-math.sin(t), math.cos(t), 0], [0, 0, 1]]); setco(me, a)
 # low mesh
 only(hi); bpy.ops.object.shade_smooth()
 low = hi.copy(); low.data = hi.data.copy(); low.name = "low"; C.collection.objects.link(low); only(low)
@@ -110,7 +133,7 @@ v, f = co(L), tri(L); area = float(np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0
 px = J.get("tex") or int(min(max(2 ** round(math.log2(math.sqrt(area / .6) * J.get("density", 900))), 512), 2048)); pxb = max(px // 4, 256)
 far = []
 for r in J.get("far", [.13, .035]):  # LOD2, LOD3
-    o = low.copy(); o.data = L.copy(); C.collection.objects.link(o); only(o); w = max(int(len(f) * r), 60)
+    o = low.copy(); o.data = L.copy(); C.collection.objects.link(o); only(o); w = max(int(len(f) * r), int(min(len(f) * (.6 if r > .05 else .25), 1000 if r > .05 else 260)))
 
     def dec(o):
         only(o); d = o.modifiers.new("d", "DECIMATE"); d.ratio = min(1, w / len(o.data.polygons)); d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier="d"); return len(o.data.polygons)

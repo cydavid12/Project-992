@@ -361,3 +361,8 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Next milestone M1: one real Miami stretch (rt/worldgen tiles, rt/streets, rt/nature, rt/light, the Porsche, rt/director driving) running in Runtime/app. rt/runtime integrates; rt/worldgen delivers tiles first, because every score waits for them.
 - Missing API.md: worldgen, vehicle, light, director, ocean, nature, scans, recon.
 - Lab: 11 faults on the stand-in world, nothing scored yet (Runtime/lab/DEFECTS.md).
+- rt/runtime first complete version: Mac app exports from Linux (28 MB zip, arm64, ad-hoc signed), NEVER run on a Mac. By its own report 56 logic and 15 desktop checks (scripted Mac) pass. No sound content yet. A short Mac test needs the user's yes (they earlier asked for no trials before the full build): asked.
+- lib/photolook merged (finished): Shared/PHOTOREAL.md has 10 rules and the worst faults of three places. Its three requests concern the film path only (fallback) and are parked; the findings go to rt/light.
+
+## 03:45 UTC: plan limit stopped all tracks at about 02:12, reset 03:40; all rt/* tracks restarted by message. Next reset about 08:40.
+- The local film-road worker was not restarted: rt/streets owns roads now.

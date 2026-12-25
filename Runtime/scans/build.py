@@ -8,7 +8,7 @@ import threading, concurrent.futures as cf, csv, glob, gzip, json, os, re, subpr
 from common import *
 NODE, SITE = os.path.join(CACHE, "node"), None
 # kind: triangles in LOD0, plausible largest side in metres, default roughness
-KIND = dict(hydrant=(9000, .5, 1.3, .6), bin=(9000, .4, 1.6, .7), dumpster=(12000, 1.2, 7.5, .75), trashbag=(6000, .3, 1.3, .4), trashpile=(20000, 1, 6, .75), bench=(14000, .9, 4, .75), bicycle=(24000, 1.1, 2.6, .5),
+KIND = dict(meter=(7000, .8, 2, .5), signal=(9000, .4, 4, .5), parasol=(9000, 1.5, 5, .8), bollard=(4000, .4, 1.5, .85), hydrant=(9000, .5, 1.3, .6), bin=(9000, .4, 1.6, .7), dumpster=(12000, 1.2, 7.5, .75), trashbag=(6000, .3, 1.3, .4), trashpile=(20000, 1, 6, .75), bench=(14000, .9, 4, .75), bicycle=(24000, 1.1, 2.6, .5),
             scooter=(24000, 1.3, 2.3, .4), planter=(12000, .3, 3, .9), pot=(9000, .1, 1, .85), cone=(4000, .3, 1.1, .6), cabinet=(8000, .4, 2.6, .6), wallbox=(5000, .15, 1.4, .6), wallpart=(22000, .5, 9, .85), mailbox=(9000, .4, 2, .55),
             aircon=(9000, .4, 2, .55), ground=(20000, 1, 14, .92), manhole=(7000, .4, 2, .6), barrier=(7000, .8, 5, .9), sign=(6000, .3, 4, .7), trunk=(14000, .4, 12, .95), small=(4000, .02, .8, .7), plant=(18000, .1, 6, .7), furniture=(12000, .3, 3.5, .6),
             driftwood=(16000, .3, 14, .9), pallet=(12000, .5, 2.5, .9), box=(5000, .15, 1.6, .85), tyre=(8000, .4, 1.3, .8), payphone=(9000, .3, 2.6, .5), rock=(12000, .2, 12, .92), cliff=(32000, 2, 90, .93), statue=(24000, .3, 14, .8), food=(3500, .02, .7, .55),
@@ -83,7 +83,7 @@ def make(p, start, force):
         s = fetch(p); os.makedirs(o, exist_ok=True); tris, lo, hi, ro = KIND[p["kind"]]; site = glob.glob("/opt/scanpy/lib/python3*/site-packages")[0]
         j = dict(tris=tris, range=[lo, hi]) | {k: v for k, v in p.items() if k not in ("tags", "places")} | dict(raw=s["raw"], out=o, site=site, node=NODE, attribution=attribution(p, s))
         jp = o + "/job.json"; json.dump(j | {"rough_default": ro}, open(jp, "w"))
-        steps = [("bake", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/bake_bl.py", "--", jp]), ("pack", ["/opt/scanpy/bin/python", HERE + "/pack.py", jp]), ("view", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/view_bl.py", "--", jp])]
+        steps = [("bake", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/bake_bl.py", "--", jp]), ("pack", ["/opt/scanpy/bin/python", HERE + "/pack.py", jp]), ("view", [os.path.join(ROOT, "Tools/bl"), "light", HERE + "/view_bl.py", "--", jp]), ("finish", ["/opt/scanpy/bin/python", HERE + "/finish.py", NODE, o])]
         for n, c in steps[[x[0] for x in steps].index(start):]:
             r = subprocess.run(c, capture_output=True, text=True, timeout=1500)
             open(f"{o}/{n}.log", "w").write(r.stdout + r.stderr)
@@ -111,7 +111,7 @@ if __name__ == "__main__":
     elif cmd == "make":
         force = "--force" in a; start = "bake"; n = 3
         if force: a.remove("--force")
-        if "--from" in a: i = a.index("--from"); start = a[i + 1]; force = True; del a[i:i + 2]
+        if "--from" in a: i = a.index("--from"); start = a[i + 1]; force = start != "finish"; del a[i:i + 2]
         if "-j" in a: i = a.index("-j"); n = int(a[i + 1]); del a[i:i + 2]
         sel = [p for k, p in P.items() if not a or any(re.fullmatch(x, k) for x in a)]; bad = 0
         with cf.ThreadPoolExecutor(n) as ex:

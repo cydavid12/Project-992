@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]; OUT = ROOT/"cache/aerial"; U
 S2 = ("sentinel", "Contains modified Copernicus Sentinel data 2025-2026", "Copernicus open licence (free, attribution)")
 NAIP = ("naip", "USGS, USDA, The National Map: Orthoimagery", "US public domain")
 SWISS = ("swiss", "©swisstopo", "swisstopo free geodata (attribution)")
-GSI = ("gsi", "Geospatial Information Authority of Japan, seamlessphoto tiles, processed", "GSI content terms (attribution)")
+GSI = ("gsi", "Geospatial Information Authority of Japan, seamlessphoto tiles (edited)", "Public Data License 1.0 (attribution, say that it was edited)")
 ICE = "https://atlas.lmi.is/loftmyndir/mosaic/1996/myrdalssandur_19960727_svaedi10_ortho_50cm_2_2.tif"
 # place: origin lat, lon; near = (source, half size m, step m); far likewise; months = season for Sentinel
 P = {"miami": (25.776693, -80.161792, (NAIP, 2500, .6), (S2, 20000, 10), "01/04"),
@@ -59,7 +59,12 @@ def naip(g, _):
     def one(ij):
         i, j = ij; b = (l + (r - l) * i / n, s + (t - s) * j / n, l + (r - l) * (i + 1) / n, s + (t - s) * (j + 1) / n); px = min(4000, math.ceil(g.n / n * 1.1))
         q = dict(bbox=",".join(map(str, b)), bboxSR=3857, imageSR=3857, size=f"{px},{px}", format="jpgpng", f="image", bandIds="0,1,2")
-        with MemoryFile(get("https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?" + urllib.parse.urlencode(q))) as m, m.open() as d: return d.read([1, 2, 3]), from_bounds(*b, px, px)
+        for k in range(5):
+            with MemoryFile(get("https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?" + urllib.parse.urlencode(q))) as m, m.open() as d: a = d.read([1, 2, 3])
+            if ((a[0] > 90) & (a[1] < 30) & (a[2] > 90)).mean() < .05: break      # the server sometimes answers with a purple picture
+            q["size"] = f"{px - 7 * (k + 1)},{px - 7 * (k + 1)}"
+        else: raise SystemExit("NAIP keeps sending a damaged tile")
+        return a, from_bounds(*b, a.shape[2], a.shape[1])
     with cf.ThreadPoolExecutor(3) as ex:
         for a, tr in ex.map(one, [(i, j) for i in range(n) for j in range(n)]): g.put(a, tr, "EPSG:3857")
 
@@ -88,9 +93,10 @@ def sentinel(g, months):
     for y in (2026, 2025):
         q = dict(collections=["sentinel-2-l2a"], bbox=list(g.ll), datetime=f"{y}-{a}-01T00:00:00Z/{y}-{b}-28T00:00:00Z", query={"eo:cloud_cover": {"lt": 15}}, limit=100)
         items += json.loads(get("https://earth-search.aws.element84.com/v1/search", json.dumps(q).encode()))["features"]
-    items.sort(key=lambda f: f["properties"]["eo:cloud_cover"]); g.used = []; tiles = {}
+    items.sort(key=lambda f: f["properties"]["eo:cloud_cover"] + f["properties"].get("s2:nodata_pixel_percentage", 0) / 3);   # a scene cut by the edge of the orbit is as bad as clouds
+    g.used = []; tiles = {}
     for f in items: tiles.setdefault(f["id"].split("_")[1], []).append(f)
-    for f in [t[k] for k in range(4) for t in tiles.values() if k < len(t)]:   # clearest of every tile first; the rest only fills what is still empty
+    for f in [t[k] for k in range(8) for t in tiles.values() if k < len(t)]:   # clearest of every tile first; the rest only fills what is still empty
         if (g.rgb.max(0) == 0).mean() < .002: break
         g.cog(f["assets"]["visual"]["href"]); g.used.append(f["id"])
 

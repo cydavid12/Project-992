@@ -36,6 +36,7 @@ def build():
     from placement import Placer
     pl = Placer("miami", 5); pl.signals(J, 0)
     for k in "sn": pl.street(A[k], kind="avenue")
+    for k in "snwe": pl.studs(A[k])
     for k in "we": pl.street(A[k], kind="side")
     print(pl.save(os.path.join(OUT, "miami_place.json")), len(pl.trees), "tree spots;", len(pl.log), "refused for room")
     glb(os.path.join(OUT, "miami.glb"), dict(road=R.arrays(), marks=K.arrays(), pave=P.arrays())); print({k: len(m.arrays()[1]) for k, m in dict(road=R, marks=K, pave=P).items()}); return A

@@ -1,5 +1,5 @@
 """Triangles -> detail levels with texture coordinates. python3 mesh.py RAW_DIR OUT_DIR [LEVEL ...]
-Per (rig node, material class): weld, drop what can never be seen, simplify with the shading normals as a constraint, unwrap (xatlas).
+Per (rig node, material class): weld, drop what can never be seen, simplify with the shading normals as a constraint.
 Writes OUT_DIR/L<level>.npz: <node>|<class>|<atlas>|P N U I M (points, normals, uv, indices, material number per point)."""
 import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -12,7 +12,7 @@ _ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _
 
 # level: allowed movement of the surface in metres, metres that one unit of normal error counts for (err / nw = shading error in radians),
 # largest triangle count of the whole car, size of loose pieces that are dropped
-LEVELS = {0: dict(err=.00012, nw=.010, budget=900000, crease=200, grid=2e5, small=0), 1: dict(err=.0005, nw=.016, budget=350000, crease=60, grid=1e5, small=.002),
+LEVELS = {0: dict(err=.00012, nw=.010, budget=900000, crease=200, grid=2e5, small=0), 1: dict(err=.0005, nw=.016, budget=420000, crease=60, grid=1e5, small=.002),
           2: dict(err=.003, nw=.035, budget=100000, crease=1.4, grid=2e3, small=.030), 3: dict(err=.014, nw=.07, budget=16000, crease=.6, grid=3e2, small=.11)}
 # (class, test on the material record). First match wins; anything new falls through to "solid", whose look comes from the baked textures.
 CLASSES = [
@@ -23,6 +23,9 @@ CLASSES = [
     ("lamp", lambda m: bool(m.get("glow"))),
     ("glass", lambda m: m["clear"] or m.get("transmission", 0) > .3),
     ("solid", lambda m: True)]
+
+
+GLOSS = {"paint": 8, "carbon": 4, "glass": 6}          # surfaces that mirror their surroundings show a wrong normal long before a wrong outline
 
 
 def klass(m):
@@ -70,14 +73,6 @@ def drop_small(P, N, I, M, size):
     return compact(P, N, I[keep], M) if keep.any() else (P[:0], N[:0], I[:0], M[:0])
 
 
-def unwrap(P, N, I, M):
-    import xatlas
-    a = xatlas.Atlas(); a.add_mesh(P, I, N); co = xatlas.ChartOptions(); co.max_iterations = 1; co.normal_deviation_weight = 1.0; co.max_cost = 4.0
-    po = xatlas.PackOptions(); po.create_image = False; po.padding = 0; po.bruteForce = False
-    a.generate(co, po); m, J, uv = a[0]
-    return P[m], N[m], J.astype(np.uint32), M[m], uv * [a.width, a.height] / max(a.texels_per_unit, 1e-9)       # uv in metres, repacked per atlas below
-
-
 def sloppy(a):
     """Last resort for the far level: grilles and their holes cannot be collapsed edge by edge."""
     (P, N, I, M), share = a
@@ -91,8 +86,18 @@ def job(a):
     key, V, T, N, M, lod, k = a; t = time.time(); L = LEVELS[lod]
     P, N, I, M, _ = weld(V, T, N, M, L["crease"], L["grid"]); n0 = len(I)
     P, N, I, M = drop_small(P, N, I, M, L["small"])
-    P, N, I, M = simplify(P, N, I, M, L["err"] * k, L["nw"])
+    tol = 6 * k if key[3] == "in" else k ** .5; gloss = 1 if key[3] == "in" else GLOSS.get(key[2], 2.5)
+    P, N, I, M = simplify(P, N, I, M, L["err"] * tol, L["nw"] * gloss)
     return key, n0, (P, N, I, M), time.time() - t
+
+
+def merged(d):
+    """Inside and outside of one class go into one surface again."""
+    out = {}
+    for k in sorted({k.rsplit("|", 1)[0] for k in d}):
+        R = [d[q] for q in (k + "|out", k + "|in") if q in d]; b = np.cumsum([0] + [len(r[0]) for r in R])
+        out[k] = tuple(np.concatenate([r[j] + (b[i] if j == 2 else 0) for i, r in enumerate(R)]).astype(np.uint32 if j == 2 else R[0][j].dtype) for j in range(4))
+    return out
 
 
 def main(raw, out, levels):
@@ -102,32 +107,31 @@ def main(raw, out, levels):
     cabin = np.array([o["part"] == "interior" for o in J["objects"]])
     jobs = []
     for node in sorted({k.split("|")[0] for k in Z.files}):
-        V, T, N, M = (Z[node + "|" + c] for c in "VTNM"); O = Z[node + "|O"]
+        V, T, N, M, O = (Z[node + "|" + c] for c in "VTNMO")
         if node in seen:
             T, N, M, O = (x[seen[node]] for x in (T, N, M, O))
-        c = kl[M]
+        c = kl[M]; inside = cabin[O]
         for k in np.unique(c):
-            for lod in levels:
-                s = (c == k) & ~(cabin[O] & (lod == 3))
-                if not s.any():
-                    continue
-                u, inv = np.unique(T[s], return_inverse=True)
-                jobs.append(((lod, node, str(k)), V[u], inv.reshape(-1, 3), N[s], M[s], lod, 1.0))
+            for part in ("out", "in"):                   # the cabin is seen through dark glass: six times the tolerance, nothing at the far level
+                s = (c == k) & (inside == (part == "in"))
+                if s.any():
+                    u, inv = np.unique(T[s], return_inverse=True); g = (V[u], inv.reshape(-1, 3), N[s], M[s])
+                    jobs += [((lod, node, str(k), part), *g, lod, 1.0) for lod in levels if part == "out" or lod < 3]
     jobs.sort(key=lambda j: -len(j[2]))
     data, tot = {l: {} for l in levels}, {l: 0 for l in levels}
     with ProcessPoolExecutor(4) as ex:
-        for k in (1, 2, 4):                    # a level over its budget is made again with more tolerance
+        for k in (1, 3, 9):                    # a level over its budget is made again with more tolerance
             todo = [j[:6] + (k,) for j in jobs if tot[j[5]] == 0 or tot[j[5]] > LEVELS[j[5]]["budget"]]
             for l in {j[5] for j in todo}:
                 tot[l] = 0; data[l] = {}
-            for (lod, node, c), n0, r, dt in ex.map(job, todo):
-                data[lod][node + "|" + c] = r; tot[lod] += len(r[2]); print(f"L{lod} x{k} {node} {c}: {n0} -> {len(r[2])} ({dt:.1f}s)")
+            for (lod, node, c, part), n0, r, dt in ex.map(job, todo, chunksize=1):
+                data[lod][node + "|" + c + "|" + part] = r; tot[lod] += len(r[2]); print(f"L{lod} x{k} {node} {c} {part}: {n0} -> {len(r[2])} ({dt:.1f}s)")
             print("PASS", k, tot)
         for l in levels:
             if tot[l] > LEVELS[l]["budget"]:
-                ks = list(data[l]); data[l] = dict(zip(ks, ex.map(sloppy, [(data[l][k], LEVELS[l]["budget"] / tot[l]) for k in ks]))); tot[l] = sum(len(r[2]) for r in data[l].values())
+                ks = list(data[l]); data[l] = dict(zip(ks, ex.map(sloppy, [(data[l][k], LEVELS[l]["budget"] * .95 / tot[l]) for k in ks]))); tot[l] = sum(len(r[2]) for r in data[l].values())
     for l in levels:
-        np.savez(os.path.join(out, f"L{l}.npz"), **{k + "|" + c: x for k, r in data[l].items() for c, x in zip("PNIM", r)})
+        np.savez(os.path.join(out, f"L{l}.npz"), **{k + "|" + c: x for k, r in merged(data[l]).items() for c, x in zip("PNIM", r)})
     print("TOTAL", tot, round(time.time() - t0, 1), "s")
 
 

@@ -208,6 +208,9 @@ def trash_bags(a):
     a.hit("box", 0, 0, .3, 1.6, .9, .6)
 @asset
 def sandwich_board(a): [a.box("wood", (.07, .07, .075), (0, sg * .17, .5), (.6, .025, 1.0), .006, rot(0, sg * 13)) for sg in (-1, 1)]; [a.box("wood", WOOD, (x, sg * .19, .5), (.04, .03, 1.02), .005, rot(0, sg * 13), lod=1) for sg in (-1, 1) for x in (-.29, .29)]
+@asset
+def stud(a, col=(.90, .62, .06)): a.box("plastic", col, (0, 0, .008), (.10, .10, .02), .008); a.box("plastic", tuple(min(1, c * 1.15) for c in col), (0, .038, .012), (.085, .02, .012), .003, rot(0, -40), lod=0)
+variant("stud_white", stud, col=(.86, .86, .84))
 for n, f in dict(speed_25=["us_speed_25"], speed_30=["us_speed_30"], speed_35=["us_speed_35"], speed_45=["us_speed_45"], one_hour=["us_one_hour", "us_tow"], no_parking=["us_no_parking"], one_way=["us_one_way"], bus=["us_bus"], stop=["us_stop"], ped=["us_ped"], signal=["us_signal_ahead"], merge=["us_merge"], right_only=["us_right_turn_only"], work=["us_work"], yield_=["us_yield"], no_entry=["us_no_entry"], chevron=["chevron_y"]).items(): variant("sign_us_" + n.strip("_"), polesign, faces=f)
 for n in ("eu_speed_30", "eu_speed_50", "eu_speed_60", "eu_speed_80", "eu_speed_90", "eu_no_entry", "eu_no_parking", "eu_keep_right", "eu_curve", "eu_ped", "eu_rockfall", "eu_priority", "eu_crossing", "chevron", "jp_stop", "jp_speed_40", "jp_speed_60"): variant("sign_" + n, polesign, faces=[n], pole="round", h=1.0 if n == "chevron" else 2.1)
 for i, j in ((0, 6), (2, 3), (4, 7), (9, 5)): variant(f"street_names_{i}", (lambda a, i=i, j=j: (polesign(a, ["us_stop"], pole="round"), a.plate(f"blade_{i:02d}", (0, -.045, 3.06), scale=.5), a.plate(f"blade_{j:02d}", (0, -.045, 3.29), rot(90), scale=.5), a.plate(f"blade_{j:02d}", (-.012, -.045, 3.29), rot(-90), scale=.5), a.plate(f"blade_{i:02d}", (0, -.057, 3.06), rot(180), scale=.5))))
