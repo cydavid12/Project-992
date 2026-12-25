@@ -423,13 +423,13 @@ LIV08,"Pedestrians, cyclists, boats, trains, wildlife, aircraft where they belon
 LIV09,Parked cars on the streets,Operation 48,streets,open,
 LIV10,"Location-aware weather: clear, cloud, rain, thunder, fog, snow, wind, haze",Operation 48,director,open,
 LIV11,"Rain changes road, reflections, car, visibility, speed, grip and sound",Operation 48,light,open,
-LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,open,
+LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,built,Handoff/renders/light/miami_day_low_dusk_night.jpg; Runtime/light/test/check_almanac.gd
 LIV13,Volumetric natural clouds that evolve,Operation 48,light,open,
-LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,open,
-LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,open,
-LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,
-LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,open,
-LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,
+LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,built,Runtime/light/test/check_smooth.gd; Handoff/renders/light/miami_day_low_dusk_night.jpg
+LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,built,Handoff/renders/light/miami_hotels_night_rain.jpg; Handoff/renders/light/miami_night_real_street.jpg
+LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,"partly, rt/facades: Art Deco, Mediterranean, mid-century slab and shop-row families with real openings and entrances on the Miami set path (Handoff/renders/runtime/facades/variants_and_night.jpg); other places are worldgen classes"
+LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,built,"rt/facades window shader on the Miami fronts (rooms, curtains, blinds, lamps; some lit at night, own colours): Handoff/renders/runtime/facades/ocean_drive_fronts.jpg; software rasteriser only"
+LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,"partly, rt/facades: balconies with rails, neon, blade, roof and shop signs on Miami fronts (Handoff/renders/runtime/facades/set_path_15th_to_5th.jpg); roof equipment is boxes only, no fire escapes"
 LIV19,"Roads with crossings, manholes, drains, repairs, bus stops, barriers, bridges",Operation 48,streets,open,
 LIV20,Traffic lights shown match traffic logic,Operation 48,streets,open,
 LIV21,Recognisable landmarks per place,Operation 48,venue,open,17 landmark assets ready; none placed
@@ -449,3 +449,6 @@ LIV34,"Clean install and removal, no terminal or editor needed",Operation 48,run
 LIV35,Asset licence manifest complete,Operation 48,scans,open,
 LIV36,Shared physics ready for a later playable mode,Operation 48,director,open,
 LIV37,"No HUD, no cinematic modes",Operation 48,runtime,open,
+OWN21,"No visible pixels: at least 67% of display pixels per side in every preset, smooth edges on car, plants, railings, signs",owner requests,runtime,open,
+OWN22,"Textures near the car sharp: 512 px per metre within 10 m, mipmaps and anisotropic filtering everywhere",owner requests,worldgen,open,
+OWN23,"One set best path per place, about an hour, closed",owner requests,director,open,

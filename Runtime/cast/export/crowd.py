@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""People of World/people*.py (numpy, no Blender) -> cache/runtime/cast/raw/people_<season>.p9ca: python3 people.py [summer autumn winter]
+"""People of World/people*.py (numpy, no Blender) -> cache/runtime/cast/raw/people_<season>.p9ca: python3 crowd.py [summer autumn winter]
 Per season: BODIES different people, each in four detail levels, skinned to 22 bones; one table of poses (bone matrices per frame) per person; 16 sets of colours each.
 Everyone of one body is drawn in one call; the pose comes from the table in the vertex shader."""
 import os, sys, time

@@ -21,6 +21,9 @@ func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 			var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 5600.0; m.mesh = q; var t := ShaderMaterial.new(); t.shader = load("res://cast/shaders/rainbow.gdshader"); m.material_override = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); beams.append(m)
 		"glow", "trail": pts = CastFx.Points.new(60); add_child(pts)
 		"shaft": for i in 3: var b := CastFx.beam(1600.0, 26.0, 120.0, Color(1.0, 0.86, 0.62, 0.10)); add_child(b); beams.append(b)
+		"aurora":
+			for i in 4: var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.orientation = PlaneMesh.FACE_Z; q.size = Vector2(9000, 1700); q.subdivide_width = 96; m.mesh = q; var t := ShaderMaterial.new(); t.shader = load("res://cast/shaders/aurora.gdshader"); t.set_shader_parameter("seed", float(i) * 3.7); t.set_shader_parameter("crown", s.get("crown", false)); m.material_override = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0); add_child(m); beams.append(m)
+		"alpen": flash = DirectionalLight3D.new(); flash.light_color = Color(1.0, 0.36, 0.26); flash.light_energy = 0.0; flash.shadow_enabled = false; add_child(flash)
 		"rocket": pts = CastFx.Points.new(60); add_child(pts)
 		"lightning":
 			flash = DirectionalLight3D.new(); flash.light_energy = 0.0; flash.light_color = Color(0.72, 0.80, 1.0); flash.shadow_enabled = false; flash.rotation.y = atan2(-out.x, -out.z) + PI; flash.rotation.x = -0.35; add_child(flash); pts = CastFx.Points.new(26); add_child(pts); var t := 0.6
@@ -57,7 +60,7 @@ func _shape(n: int, k: int, t: float) -> Vector3:              # own simple figu
 func _drones(t: float, _c: Dictionary, o: Vector3) -> bool:
 	var n := int(t / 14.0); var w := smoothstep(9.5, 14.0, fmod(t, 14.0)); var side := out.cross(Vector3.UP); var up := smoothstep(0.0, 9.0, t)
 	for k in 260:
-		var p := _shape(n, k, t).lerp(_shape(n + 1, k, t), w); var col: Color = COLOURS[(n * 2 + k / 90) % 6].lerp(COLOURS[(n * 2 + 2 + k / 90) % 6], w); pts.put(k, at - o + side * p.x * far / 1000.0 + Vector3(0, (far * 0.135 + p.y * far / 1000.0) * up, 0) + out * p.z, 1.3, col * 5.0)
+		var p := _shape(n, k, t).lerp(_shape(n + 1, k, t), w); var col: Color = COLOURS[(n * 2 + k / 90) % 6].lerp(COLOURS[(n * 2 + 2 + k / 90) % 6], w); pts.put(k, at - o + side * p.x * far / 1000.0 + Vector3(0, (far * 0.135 + p.y * far / 1000.0) * up, 0) + out * p.z, 1.3, col * 14.0)
 	return true
 
 func _beam(t: float, _c: Dictionary, o: Vector3) -> bool:
@@ -106,3 +109,11 @@ func _shaft(t: float, c: Dictionary, _o: Vector3) -> bool:
 	var sun: Vector3 = c.get("sun", Vector3.UP)
 	for k in beams.size(): var foot := Vector3(c.eye) + out.rotated(Vector3.UP, (k - 1) * 0.22) * (900.0 + 240.0 * k) - Vector3(0, 40, 0); beams[k].look_at_from_position(foot + sun * 1600.0, foot, Vector3.RIGHT)
 	return sun.y > 0.05
+
+func _aurora(t: float, c: Dictionary, _o: Vector3) -> bool:
+	var e := 0.35 + 0.65 * smoothstep(0.0, 14.0, t) * smoothstep(60.0, 44.0, t)
+	for i in beams.size(): var d := out.rotated(Vector3.UP, (i - 1.5) * 0.14); beams[i].look_at_from_position(Vector3(c.eye) + d * (6500.0 + i * 500.0) + Vector3(0, 1500.0 + i * 130.0, 0), Vector3(c.eye) + Vector3(0, 1500.0, 0), Vector3.UP); beams[i].material_override.set_shader_parameter("power", e * float(c.night) * 0.6)
+	return t < 60.0
+
+func _alpen(t: float, c: Dictionary, _o: Vector3) -> bool:
+	var sun: Vector3 = c.get("sun", Vector3.UP); flash.look_at_from_position(Vector3.ZERO, -Vector3(sun.x, 0.06, sun.z).normalized(), Vector3.UP); flash.light_energy = 1.4 * smoothstep(0.0, 40.0, t) * smoothstep(240.0, 180.0, t) * smoothstep(0.12, 0.0, sun.y); return t < 240.0

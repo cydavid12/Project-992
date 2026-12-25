@@ -122,12 +122,24 @@ class Plants:
         side = side.intersection(G.land).difference(G.car.buffer(1.9)).difference(G.median).difference(G.paved).difference(G.urban)
         paths = shapely.unary_union([ln.buffer(w / 2 + 1.2) for ln, w in G.paths if ln.distance(side) < 1])
         side = side.difference(paths)
+        for l in G.links:                                                  # palm row in the median, every 15 to 20 m (aerial photographs, rt/streets)
+            if l.name in G.D.get("concrete_streets", []) and not l.bridge and l.oneway:
+                r = C.rng(G.seed, l.id, "row")
+                s = r.uniform(2, 15)
+                while s < l.length:
+                    for back in (2.2, 1.5, 3.2):
+                        p = l.at(s, float(np.interp(s, l.s, l.ul)) - back)
+                        if G.median.contains(Point(p)) and self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_sabal"], p=[.55, .3, .15])), p, r, near=11):
+                            break
+                    s += r.uniform(15, 20)
         for g in polys(side):
             if g.area < 25:
                 continue
-            q, r = self.scatter(g, 11, "grape")
+            q, r = self.scatter(g, 19, "grape")
             for x in q:
-                self.put("seagrape", x, r, near=1.55, road=1.5, scale=float(np.clip(r.normal(.95, .25), .5, 1.6)), wall=2)
+                if math.sin(x[0] * .0131 + 1.3 * math.sin(x[1] * .009)) > .72:      # openings with a view of the water
+                    continue
+                self.put("seagrape", x, r, near=1.3, road=1.5, scale=float(np.clip(r.normal(.95, .25), .5, 1.6)), wall=2)
             q, r = self.scatter(g, .9, "palm")
             for x in q:
                 self.put(str(r.choice(["palm_coconut", "palm_royal"], p=[.85, .15])), x, r, near=2.6)
