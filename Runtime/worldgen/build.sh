@@ -43,18 +43,19 @@ bash Runtime/app/tools/plug_in.sh || true
 # The pack needs a real renderer: with --headless Godot silently drops the positions of all instances.
 run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
 pack() { "${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "$@" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }; }
+fronts() { GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug" || [ $? = 141 ] || exit 1; }      # 141: it only shows 30 lines of Godot's messages and closes the pipe; the work is done by then
 pack ${reg[@]+"${reg[@]}"} ${mats[@]+"${mats[@]}"}
 
 if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts. Installing them can change the list of houses they replace: then those tiles are built once more
   old=$(mktemp); cp "Runtime/facades/replace_$slug.json" "$old"
-  GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"
+  fronts
   python3 - "$slug" "$old" > "$old.tiles" <<'P'
 import json, sys
 a, b = (set(json.load(open(f))["skip"]) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
 t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in a ^ b]
 if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
 P
-  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; pack "$r"; GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"; fi
+  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; pack "$r"; fronts; fi
 fi
 # files of an earlier build that the world no longer names
 python3 - "cache/worlds/$slug" <<'P'

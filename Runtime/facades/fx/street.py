@@ -72,7 +72,7 @@ def bulb(m, p, col=None, r=0.07, power=1.0, bead=0.009):
     r = reach of the halo in metres. The four corners sit a millimetre round p; the shader opens them towards the camera."""
     p = np.asarray(p, float); col = col or lin("#ffc98a"); keep = m.lod
     if bead:
-        m.lod = (0, 0); m.lathe("lamp", p - (0, bead, 0), [(0.0, 0.0), (bead * 0.8, bead * 0.4), (bead, bead), (bead * 0.8, bead * 1.6), (0.0, bead * 2)], col, 6, uv2=(0.1, 0))
+        m.lod = (0, 0); m.lathe("lamp", p - (0, bead, 0), [(0.0, 0.0), (bead * 0.8, bead * 0.4), (bead, bead), (bead * 0.8, bead * 1.6), (0.0, bead * 2)], col, 6, uv2=(0.03, 0))
     m.lod = (0, 1); c = ((-1, -1), (1, -1), (1, 1), (-1, 1))
     m.add("bulb", [p + (u * 0.001, 0, v * 0.001) for u, v in c], [(0, 1, 0)], c, [(0, 1, 2), (0, 2, 3)], list(col[:3]) + [1.0], [(r, power)] * 4); m.lod = keep
 

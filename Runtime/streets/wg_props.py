@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); INFO = json.load(open(os.path
 _S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}; REACH = {"bike_rack": .95, "trash_bags": .8}   # half length along the kerb of what may stand in
 if os.path.exists(_S):
     for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q, math.radians(q["turn"]))) for f in q["for"]]
+sys.path.insert(0, HERE); import steady
 yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
@@ -17,10 +18,10 @@ class Props:
         # the same district with the same rules gives the same result: kept in cache/worldgen/<slug>/props.pkl (30 to 80 s saved per build)
         import hashlib, pickle
         h = hashlib.sha256(repr((G.D["slug"], region, [(l.id, round(l.length, 3), round(float(l.ul.sum() + l.ur.sum()), 3)) for l in G.links], len(G.blds), self.ramps.round(2).tolist())).encode())
-        for f in ("wg_props.py", "furniture.json", "placement_rules.json"): h.update(open(os.path.join(HERE, f), "rb").read())
+        for f in ("wg_props.py", "furniture.json", "placement_rules.json", f"measured_{G.D['slug']}.json"): h.update(open(os.path.join(HERE, f), "rb").read() if os.path.exists(os.path.join(HERE, f)) else b"")
         p = C.out(G.D["slug"], "props.pkl"); k = pickle.load(open(p, "rb")) if os.path.exists(p) else [None]
         if k[0] == h.hexdigest(): _, self.items, self.trees, self.why = k
-        else: self.signals(); [self.street(l) for l in G.links if l.kind != "service" and not l.bridge and l.urban]; pickle.dump((h.hexdigest(), self.items, self.trees, self.why), open(p, "wb"))
+        else: self.signals(); [self.street(l) for l in G.links if l.kind != "service" and not l.bridge and l.urban]; self.rails(); pickle.dump((h.hexdigest(), self.items, self.trees, self.why), open(p, "wb"))
         self.by = {}
         for it in self.items: self.by.setdefault((math.floor(it[1][0] / T), math.floor(-it[1][1] / T)), []).append(it)
     # ---- tests
@@ -75,18 +76,29 @@ class Props:
                         for back in (.6, -.4, 4.6, 5.4):
                             p = c0 - h * back + rt * u
                             if self.ok(p, .2, .3, .2, .9): self.put(self.R["ped_post"], p, -side if back < 2 else -h, rng, .2, .5 - st, lean=.3); break
+    def rails(self):
+        """Steel rail between the traffic and the planted median of a causeway, both directions (photographs of the MacArthur Causeway, km 4.6 and 6.5)."""
+        G = self.G; own = LineString; rows = [l for l in G.links if l.oneway and not l.bridge and not l.urban and l.kind in ("trunk", "motorway") and l.name in G.D.get("rail_streets", ["MacArthur Causeway"])]; tree = STRtree([own(l.p) for l in rows]) if rows else None
+        for l in rows:
+            rng = self.rng(l.id, "rail")
+            for s in np.arange(2.2, l.length - 2, 3.81):
+                h = l.heading(s); rt = np.array([h[1], -h[0]]); u = float(np.interp(s, l.s, l.ul)) - .45; p = l.at(s, u); q = Point(p)
+                if self.car.distance(q) < .2 or not self.land.contains(q) or self.keep.distance(q) < 3: continue
+                if not any(rows[i] is not l and own(rows[i].p).distance(q) < 24 and rows[i].heading(rows[i].length / 2) @ h < 0 for i in tree.query(q.buffer(24))): continue          # only beside the other carriageway
+                self.items.append(("wbeam", (p[0], p[1], float(G.H(p[None])[0]) + .02), yaw_to(rt), [.75, round(float(rng.random()), 3), 0, round(float(rng.beta(2, 3)), 3), 0, 0]))
     # ---- along a street
     def street(self, l):
         G, R = self.G, self.R; rng = self.rng(l.id); kind = "ocean" if l.name in G.D.get("promenades", ["Ocean Drive"]) else "avenue" if l.name in G.D.get("commercial_streets", []) or l.kind in ("primary", "secondary", "trunk") else "side"; K = R.get(kind) or R["avenue"]
         for sd in (1, -1):
             e = l.ur if sd > 0 else -l.ul; m = l.at(l.length / 2, sd * (float(np.interp(l.length / 2, l.s, e)) + 1.))
             if self.car.contains(Point(m)): continue
-            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd * self.kl                      # travel direction of the traffic beside this kerb
+            quiet = steady.flag(G.D["slug"], l, "no_parking"); onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd * self.kl                      # travel direction of the traffic beside this kerb
             for q in K:
                 A = q["asset"] if isinstance(q["asset"], list) else [q["asset"]]; lamp = A[0].startswith("lamp")
                 if onmed and not (lamp and sd < 0): continue
+                if sd * self.kl < 0 and quiet and not lamp and A[0] not in ("pay_station", "hydrant"): continue        # paved median of a boulevard: lamps, meters, a hydrant, nothing else in the photographs
                 if q.get("side") == "drive" and (sd * self.kl < 0) != (l.oneway == -1) and l.oneway: continue
-                if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]
+                if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]; S = [s for i, s in enumerate(S) if all(abs(s - t) > 25 for t in S[:i])]
                 else: ev = q["every"]; n = max(1, round(l.length / ev)); S = [(i + (.25 if sd > 0 else .75) if q.get("stagger") else i + rng.uniform(.3, .7)) * l.length / n for i in range(n) if rng.random() < q.get("p", 1)]
                 for s in S:
                     a = A[rng.integers(len(A))]; m = INFO[a]; tall = m["max"][2] > 4; w = .25 if tall else max(abs(v) for v in (*m["min"][:2], *m["max"][:2])); w = max(w, REACH.get(a, 0)); long = not tall and w > .5
@@ -110,6 +122,15 @@ class Props:
                 for s in np.arange(g * .6, l.length - 4, g):
                     s = s + rng.uniform(-1, 1); p = l.at(s, sd * (float(np.interp(s, l.s, e)) + .8))
                     if self.ok(p, .5, 1.8): self.grid.setdefault((int(p[0] // 4), int(p[1] // 4)), []).append((p[0], p[1], .5)); self.trees.append([round(float(v), 2) for v in p]); self.litter(l.at(s + rng.normal(0, 1.), sd * (float(np.interp(s, l.s, e)) + rng.choice([-.12, .35, .9]))), l.heading(s), rng)
+        # rubber humps between a cycle track and the traffic
+        X = np.array([k.at(s) for k, s, _ in G.cross]).reshape(-1, 2) if l.prof and any("humps" in p for _, _, p, _ in l.prof) else None
+        for a, b, p, rev in l.prof:
+            if "humps" not in p: continue
+            u, step = p["humps"]
+            for s in np.arange(a + 4, b - 4, step):
+                q = l.at(s, u); j = self.jt.nearest(Point(q))
+                if self.jt.geometries[j].distance(Point(q)) < 6.5 or len(X) and np.hypot(*(X - q).T).min() < 7 or rng.random() < .03: continue
+                c = [0, round(float(rng.random()), 3), 0, round(float(rng.beta(2, 3)), 3), 0, 0]; self.items.append(("hump_zebra", (q[0], q[1], float(G.H(q[None])[0])), yaw_to(l.heading(s)) + math.radians(rng.normal(0, 2)), c))
         # raised studs on lane borders
         for a, b, p, rev in l.prof:
             L = sorted((-u if rev else u, w, -d if rev else d) for u, w, d in p["lanes"])

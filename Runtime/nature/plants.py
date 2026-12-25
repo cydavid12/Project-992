@@ -76,19 +76,19 @@ PV = {  # trunk height per variant, dead hanging fronds, share of fronds
     "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(5, 7, 2, 10), n=(33, 31, 22, 24)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 1, 0, 1), n=(17, 16, 13, 13)),
     "palm_date": dict(H=(6.8, 8.6, 3.0, 11.0), dead=(3, 5, 0, 14), n=(60, 56, 44, 46))}
 CROWN = {  # pairs per LOD, steps along a leaflet, leaflet m, width m, hang, V, elevation top..bottom, droop, spread of all of them, share of missing leaflets, wind combing
-    "palm_coconut": dict(pairs=(88, 64, 36), K=(3, 2, 1), leaflet=.92, width=.046, hang=(1.0, 2.6), vee=.10, el=(84, -48), droop=(.75, 1.75), wild=.30, gap=.10, comb=.34),
-    "palm_royal": dict(pairs=(84, 60, 36), K=(3, 2, 1), leaflet=.78, width=.040, hang=(.7, 1.6), vee=.42, el=(82, -14), droop=(.8, 1.55), wild=.16, gap=.05, comb=.16),
-    "palm_date": dict(pairs=(62, 34, 30), K=(2, 1, 1), leaflet=.40, width=.028, hang=(.1, .5), vee=.62, el=(87, -46), droop=(.35, 1.15), wild=.14, gap=.06, comb=.06)}
+    "palm_coconut": dict(pairs=(88, 64, 36, 8), K=(3, 2, 1, 1), leaflet=.92, width=.046, hang=(1.0, 2.6), vee=.10, el=(84, -48), droop=(.75, 1.75), wild=.30, gap=.10, comb=.34),
+    "palm_royal": dict(pairs=(84, 60, 36, 8), K=(3, 2, 1, 1), leaflet=.78, width=.040, hang=(.7, 1.6), vee=.42, el=(82, -14), droop=(.8, 1.55), wild=.16, gap=.05, comb=.16),
+    "palm_date": dict(pairs=(62, 34, 30, 7), K=(2, 1, 1, 1), leaflet=.40, width=.028, hang=(.1, .5), vee=.62, el=(87, -46), droop=(.35, 1.15), wild=.14, gap=.06, comb=.06)}
 def fronds(m, g, base, d, ln, droop, C, lod, mat, tone, hang, leaflet=1., gap=.1, rach="palm.rachis", petiole=.14):
     B, K = len(base), (12, 8, 4, 4)[lod]; far = lod > 1
     pts = np.empty((B, K, 3)); pts[:, 0] = base; h = unit(d * [1, 1, 0] + 1e-6); side = np.cross(h, Z); el = np.arcsin(np.clip(d[:, 2], -1, 1)); lat = g.normal(0, .28, B); twist = g.normal(0, .42 * C["wild"] / .3, B); gl = np.random.default_rng(int(g.integers(1 << 30)))          # everything per frond is drawn before anything per leaflet, so that all levels have the same fronds
     for k in range(1, K):
         t = k / (K - 1); e = np.maximum(el - droop * t ** 1.5, -1.5); q = np.cos(e)[:, None] * unit(h + side * (lat * t)[:, None]) + np.sin(e)[:, None] * Z; pts[:, k] = pts[:, k - 1] + q * (ln / (K - 1))[:, None]
     t = np.linspace(0, 1, K); br = vm.Branches(pts, .030 * (1 - .9 * t[None] ** .7) * np.ones((B, 1)), .30 * ln[:, None] / 4 * t[None] ** 2, g.random(B), ln, np.zeros(B, int), np.zeros(B)); sd = unit(np.cross(h, Z))
-    if far:       # the stalk is one narrow strip; for the shadow (level 3) the whole frond is one bent strip as wide as the shade of its leaflets
-        w = np.outer(C["leaflet"] * leaflet * (.42 - .16 * (hang > 1.5)), [.10, 1, .85, .05]) if lod == 3 else np.outer(np.ones(B), [.045, .035, .022, .008]); o = sd if lod == 3 else unit(sd + .8 * Z); P = np.stack([pts - o[:, None] * w[..., None], pts + o[:, None] * w[..., None]], 2).reshape(-1, 3)
-        F = (np.arange(B)[:, None] * 8 + np.arange(3) * 2).reshape(-1, 1) + [0, 1, 3, 2]; sw = np.zeros((len(P), 3)); sw[:, 0] = np.repeat(br.sway.ravel(), 2); sw[:, 1] = np.repeat(br.phase, 8); m.add(P, F, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (len(F), 1, 1)), mat, np.repeat(tone, 8) if np.ndim(tone) else tone, sw)
-        if lod == 3: return br
+    if far:       # the stalk is one narrow strip; the shadow (level 3) has none and few wide leaflets
+        w = np.outer(np.ones(B), [.045, .035, .022, .008]); o = unit(sd + .8 * Z); P = np.stack([pts - o[:, None] * w[..., None], pts + o[:, None] * w[..., None]], 2).reshape(-1, 3)
+        F = (np.arange(B)[:, None] * 8 + np.arange(3) * 2).reshape(-1, 1) + [0, 1, 3, 2]; sw = np.zeros((len(P), 3)); sw[:, 0] = np.repeat(br.sway.ravel(), 2); sw[:, 1] = np.repeat(br.phase, 8)
+        if lod == 2: m.add(P, F, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (len(F), 1, 1)), mat, np.repeat(tone, 8) if np.ndim(tone) else tone, sw)
     else: tubes(m, br, (5, 3)[lod], rach, tone)
     n = C["pairs"][lod]; grow = min(C["pairs"][0] / n, 5) ** .92; i = np.repeat(np.arange(B), 2 * n); k = np.tile(np.arange(2 * n), B); keep = gl.random(len(i)) > gap * (1 + 2.5 * np.sin(k // 2 * .55 + i * 2.1).clip(0) ** 6); i, k = i[keep], k[keep]; sg = np.where(k % 2 == 0, 1., -1.); q = petiole + (1 - petiole) * (k // 2 + gl.uniform(.1, .9, len(i))) / n
     p, tan, r, sw = br.at(i, q); sd, up = vm.side_up(tan); roll = twist[i]; sd, up = np.cos(roll)[:, None] * sd + np.sin(roll)[:, None] * up, np.cos(roll)[:, None] * up - np.sin(roll)[:, None] * sd      # a frond twists on its stalk

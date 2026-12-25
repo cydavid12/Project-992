@@ -18,6 +18,7 @@ import wg_state                                                            # noq
 from shapely.geometry import LineString, Point, box                        # noqa: E402
 
 T = 256
+WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
 G = K = PR = PL = NEAR = SEEN = FINE = None
 
 
@@ -100,7 +101,7 @@ def wear(i, j, n=512):
         if l.kind == "service":
             continue
         r = C.rng(G.seed, l.id, "patch")                                   # trenches and repairs
-        for _ in range(r.poisson(l.length / 55)):
+        for _ in range(r.poisson(l.length / (30 if l.name in WORN else 55))):
             s0 = r.uniform(0, l.length)
             u0, u1 = float(np.interp(s0, l.s, l.ul)), float(np.interp(s0, l.s, l.ur))
             if r.random() < .4:                                            # across the road
@@ -138,7 +139,7 @@ def causeway_lamps():
         for s in np.arange(r.uniform(10, 40), l.length - 5, 52.0):
             h = l.heading(s)
             rt = np.array([h[1], -h[0]])
-            p = l.at(s, l.wall + 1.0 if hasattr(l, "wall") else float(np.interp(s, l.s, l.ur)) + 1.5)      # behind the barrier
+            p = l.at(s, float(np.interp(s, l.s, l.wall)) + 1.0 if hasattr(l, "wall") else float(np.interp(s, l.s, l.ur)) + 1.5)      # behind the barrier
             if PR.ok(p, .25, .5, .9):
                 PR.put("lamp_cobra", p, -rt, r, .3, lean=.25)
                 PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
@@ -202,6 +203,8 @@ def tile(ij):
         if w is not None:
             w.save(C.out(G.D["slug"], "tiles", f"wear_{i}_{j}.png"))
             rec["wear"] = True
+            if any(l.name in WORN and l.poly.intersects(B) for l in G.links):
+                rec["tone"] = .46                                          # how much darker the driven width is than the rest; 0.3 elsewhere
     rec["seconds"] = round(time.time() - t, 1)
     json.dump(rec, open(C.out(G.D["slug"], "tiles", f"rec_{i}_{j}.json"), "w"))            # finished: --resume can skip it
     return rec
@@ -227,7 +230,7 @@ def main():
         own(a.slug).props(G, K, PR)
     from scipy.spatial import cKDTree
     causeway_lamps()
-    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
+    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants
         PL = wg_plants.Plants(G, K, PR)

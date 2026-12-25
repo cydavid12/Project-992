@@ -310,7 +310,7 @@ def build(slug):
             else:
                 room = None
         l.prof = [(a, b, profile(w, b - a if len(l.seg) == 1 else l.length, l.urban, l.dual, room), rev) for a, b, w, rev in l.seg]
-        l.prof = steady.hold(l.prof, name=l.name, oneway=l.oneway, slug=slug)   # rt/streets: steady centre line, kerbs measured on aerial photographs
+        l.prof = steady.hold(l.prof, name=l.name, oneway=l.oneway, slug=slug, ways=[w["id"] for _, _, w, _ in l.seg])   # rt/streets: steady centre line, kerbs measured on aerial photographs
         if l.bridge:                                             # a bridge keeps shoulders but never parking
             pass
         ul, ur = np.zeros(len(l.s)), np.zeros(len(l.s))

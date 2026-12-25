@@ -10,7 +10,8 @@ void vertex() {
 	float px = UV2.x * PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(-v.z, 0.05);      // halo radius in pixels
 	float big = max(px, 2.0); float core = 0.16 * px; float ce = max(core, 0.75);
 	k_core = (core * core) / (ce * ce); c_uv = ce / big; k_halo = (px * px) / (big * big);
-	v.xy += UV * UV2.x * (big / px); v.z += 0.07;      // a little towards the eye, so the trunk behind does not cut the halo
+	v.xyz *= 1.0 - 0.07 / max(length(v.xyz), 0.2);      // a little towards the eye along the line of sight (the point stays on its bead), so the trunk behind does not cut the halo
+	v.xy += UV * UV2.x * (big / px);
 	VERTEX = v.xyz; NORMAL = vec3(0.0, 0.0, 1.0);
 }
 void fragment() {

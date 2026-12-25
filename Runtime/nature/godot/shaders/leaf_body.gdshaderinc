@@ -7,7 +7,7 @@ uniform vec3 col_mid : source_color = vec3(.30, .38, .18);
 uniform vec3 col_new : source_color = vec3(.42, .52, .25);
 uniform vec3 col_dry : source_color = vec3(.50, .40, .26);
 uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false;
-uniform int bake = 0;                     // 1 colour, 2 normal, for impostors
+uniform int bake = 0;                     // for impostors: 1 colour, 2 normal, 3 occlusion, 4 and 5 light through the crown (CUSTOM1)
 varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open;
 
 void vertex() {
@@ -52,12 +52,6 @@ void fragment() {
 	float sn = p992_snow * smoothstep(.15, .7, (INV_VIEW_MATRIX * vec4(n, 0.)).y + ao * .35) * smoothstep(.25, .7, ao); c = mix(c, vec3(.82, .86, .92), sn);
 	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = n; ROUGHNESS = mix(rough, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(ao, 2.4); AO_LIGHT_AFFECT = 0.;
 	BACKLIGHT = vec3(1.0, .98, .62) * through * thin * (1. - sn);
-	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(n, 0.)).xyz; ALBEDO = vec3(0.); BACKLIGHT = vec3(0.); SPECULAR = 0.; AO = 0.; ROUGHNESS = 1.; EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : vec3(ao); }
+	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(n, 0.)).xyz; ALBEDO = vec3(0.); BACKLIGHT = vec3(0.); SPECULAR = 0.; AO = 0.; ROUGHNESS = 1.; vec3 op = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(v_open.xyz, 0.)).xyz * length(MODEL_MATRIX[1].xyz); EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : bake == 3 ? vec3(ao) : bake == 4 ? op * .5 + .5 : vec3(v_open.w * .5 + .5); }
 }
-// Sun and lamps on leaves. CUSTOM1 (plants.py) tells how much light reaches this point through the plant itself, as open + slope . direction: the crown shades its own inside without more triangles or shadow maps.
-void light() {
-	float nl = dot(NORMAL, LIGHT), att = ATTENUATION; if (LIGHT_IS_DIRECTIONAL) att = min(att, smoothstep(.15, .75, v_open.w + dot(v_open.xyz, LIGHT)));
-	vec3 e = LIGHT_COLOR * att / PI; DIFFUSE_LIGHT += e * max(nl, 0.);
-	float through_ = max(-nl, 0.) * .75 + .12 + .8 * pow(max(dot(VIEW, -LIGHT), 0.), 5.); DIFFUSE_LIGHT += e * BACKLIGHT * through_;          // yellow-green light through the blade, strongest against the sun
-	vec3 h = normalize(VIEW + LIGHT); float a = ROUGHNESS * ROUGHNESS, nh = max(dot(NORMAL, h), 0.), q = nh * nh * (a * a - 1.) + 1.; SPECULAR_LIGHT += e * SPECULAR_AMOUNT * a * a / (q * q) * max(nl, 0.) * .02;
-}
+#include "leaf_light.gdshaderinc"

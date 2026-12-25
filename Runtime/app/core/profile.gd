@@ -19,11 +19,14 @@ const LABEL := {
 	"cast": "people and events hidden", "parked": "parked cars hidden", "traffic": "traffic hidden", "facade_parts": "facades: small parts hidden", "street_parts": "streets: furniture and small parts hidden",
 	"clouds": "clouds off (maps, shade, sky)", "ocean": "ocean off (mesh and simulation)", "msaa": "MSAA off", "motion_blur": "motion blur off (camera swaying)", "scale_077": "render scale 0.77", "scale_067": "render scale 0.67",
 	"sun_shadows": "all sun and moon shadows off", "city_shadows": "city in the shadow passes: off", "small_shadows": "small street and facade parts: shadows only off", "lod": "mesh detail threshold doubled",
-	"mirror": "sea mirror off (night)", "film": "air, blur and film passes off", "upscaler": "temporal upscaler off (plain scaling)", "probe_draw": "while a reflection probe is being redrawn"}
+	"mirror": "sea mirror off (night)", "film": "air, blur and film passes off", "upscaler": "temporal upscaler off (plain scaling)", "cut_people": "shadow cut undone: whole people in sun and moon light", "cut_near": "shadow cut undone: all people in lamp light", "cut_lamps": "shadow cut undone: fixed lamps, large atlas", "cut_parts": "shadow cut undone: ground, houses, small parts, distant cars in lamp light",
+	"cut_cars": "shadow cut undone: finest car models", "cut_faint": "shadow cut undone: moon or sun too weak to see", "cut_all": "all shadow cuts undone (as before them)",
+	"probe_draw": "while a reflection probe is being redrawn"}
+const CUTS := {"cut_people": "light_people", "cut_near": "near_people", "cut_lamps": "few_lamps", "cut_parts": "lamp_parts", "cut_cars": "light_cars", "cut_faint": "faint_light"}
 const PARTS := ["plants", "cast", "parked", "traffic", "facade_parts", "street_parts", "ocean"]
 const COMPILED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
-const BY_COUNT := ["sun_far", "lamp_shadows", "plants", "plant_shadows", "cast", "parked", "traffic", "facade_parts", "street_parts", "sun_shadows", "city_shadows", "small_shadows", "lod"]      # these must change what is drawn
+const BY_COUNT := ["sun_far", "lamp_shadows", "plants", "plant_shadows", "cast", "parked", "traffic", "facade_parts", "street_parts", "sun_shadows", "city_shadows", "small_shadows", "lod", "cut_people", "cut_near", "cut_parts", "cut_cars", "cut_faint", "cut_all"]      # these must change what is drawn
 const BY_SIZE := ["scale_077", "scale_067", "msaa", "upscaler"]      # another picture size or method: read back from the engine, that is proof enough
 const FIELDS := 10               # changed fields of the 40 x 26 picture that count as a changed picture
 const EVERY := 6                 # switches between two baselines
@@ -100,7 +103,9 @@ func _open(s: Dictionary, move: bool) -> void:
 	main._set_clock(DATE + s.time)
 	var cast := main.get_node_or_null("Cast")
 	if cast: cast.set("_world", "")            # the same people and parked cars again, all at once
-	if move: main.resume_after_gap()
+	if move:
+		await get_tree().process_frame            # never from inside the drawing of a frame: textures loaded by other threads would wait for its end, and this for them
+		main.resume_after_gap()
 	var frames := int(main.opt.num("warm", 40)); _drive = 1.0 / 30.0
 	for i in frames: await RenderingServer.frame_post_draw
 	_drive = 0.0; main.rig.cut(); _warming = true       # bounce light of this hour, drawn anew
@@ -321,6 +326,11 @@ func _entries(id: String) -> Array:
 		"scale_067": return _sets([vp], "scaling_3d_scale", Presets.clamped(0.67, vp.scaling_3d_mode))
 		"upscaler": return _sets([vp], "scaling_3d_mode", Viewport.SCALING_3D_MODE_BILINEAR)
 		"lod": return _sets([vp], "mesh_lod_threshold", Presets.TABLE[main.preset_name].lod * 2.0)
+		"cut_all":
+			var out := []
+			for k: String in CUTS: out.append_array(_sets([main.shadows], CUTS[k], false))
+			return out
+		"cut_people", "cut_near", "cut_lamps", "cut_parts", "cut_cars", "cut_faint": return _sets([main.shadows], CUTS[id], false)
 		"probe_draw": return [] if _probes().is_empty() else [[self, "_redraw", true, false]]
 	return []
 

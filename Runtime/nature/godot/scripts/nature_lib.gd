@@ -74,7 +74,9 @@ static func impostor_mesh(sp: String, v: int) -> Mesh:
 	var key := "%s_%d_imp" % [sp, v]
 	if not _mesh.has(key):
 		var d: Dictionary = info()[sp]["imp"][v]; var q := _card(d.get("bands", [[0., 1., .5]])); var m := ShaderMaterial.new(); m.shader = _shader("impostor", true)
-		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"])); m.set_shader_parameter("mid", d["y"])
+		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("tex_s", load(HOME + "tex/imp_%s_%d_s.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"]))
+		var far: ArrayMesh = load(HOME + "mesh/%s_%d_2.res" % [sp, v]); for s in far.get_surface_count(): var mat: Dictionary = info()["_materials"].get(far.surface_get_name(s), {}); if mat.get("shader") == "leaf": m.set_shader_parameter("through", mat.p.get("through", .5)); break
+		m; m.set_shader_parameter("mid", d["y"])
 		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); m.set_shader_parameter("lod_least", Vector2(info()[sp].get("least", 0.), 0.)); m.set_shader_parameter("rows", float(d.get("rows", 4))); m.set_shader_parameter("turn_mix", .3 if d.get("rows", 4) == 4 else .12); q.surface_set_material(0, m); _cut[m] = "impostor"; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
 
