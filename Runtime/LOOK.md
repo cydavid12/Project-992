@@ -54,7 +54,7 @@ What it shows on a causeway like our MacArthur, and what ours lacks beside the M
 Next job from this: street life along the camera's side (cast, streets, vehicle), within the speed budget.
 
 ## Done
-- 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners have no edge wear yet: the mesh does not say where they are.
+- 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners chip and darken when UV2.y stores the wall length, seen on the bench (Handoff/renders/worldgen/walls_after_8m_noon.jpg); a mesh that still has 0 there, including the current pack, does not.
 
 ## Seen in the night picture the owner called the best yet (Ocean Drive, 21:00, new city, balanced, 960x540)
 1. Fine horizontal stripes on the van and on the Porsche's paint: suspect lamp shadow bias in the smaller atlas (shadow cut 0785464) or the low picture size. First.
