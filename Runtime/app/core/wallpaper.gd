@@ -23,9 +23,15 @@ func _ready() -> void:
 		Mac.ask(Mac.ACCESSORY)
 		var w := get_window(); w.borderless = true; w.unfocusable = true; w.title = "Project 992"
 		Mac.ask(Mac.ACTIVITY_BEGIN)
+		# The user's own picture stays visible until the first frames are ready.
+		Mac.ask(Mac.WINDOW_ALPHA, Mac.window_handle(w.get_window_id()), 0); _reveal()
 	get_tree().auto_accept_quit = false
 	_wall = Time.get_unix_time_from_system(); _mono = Time.get_ticks_msec()
 	_displays(); _make_menu(); _follow_clock(); _signals()
+
+func _reveal() -> void:
+	for i in 8: await RenderingServer.frame_post_draw
+	Mac.ask(Mac.WINDOW_ALPHA, Mac.window_handle(get_window().get_window_id()), 100)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit()
@@ -96,29 +102,30 @@ func _make_menu() -> void:
 	var p := PopupMenu.new(); m.add_child(p); _menus.place = p
 	p.add_radio_check_item("Automatic (by the clock)", 0); p.add_separator()
 	for i in Places.ORDER.size(): p.add_radio_check_item(Places.label(Places.ORDER[i]), i + 1)
-	p.id_pressed.connect(func(id: int) -> void: _set("place", "auto" if id == 0 else Places.ORDER[id - 1]); _follow_clock())
+	p.id_pressed.connect(func(id: int) -> void: _choose("place", "auto" if id == 0 else Places.ORDER[id - 1]); _follow_clock())
 	m.add_submenu_node_item("Location", p)
 	var g := PopupMenu.new(); m.add_child(g); _menus.preset = g
 	var keys := Presets.LABEL.keys()
 	for i in keys.size(): g.add_radio_check_item(Presets.LABEL[keys[i]], i)
-	g.id_pressed.connect(func(id: int) -> void: _set("preset", keys[id]); _apply_preset())
+	g.id_pressed.connect(func(id: int) -> void: _choose("preset", keys[id]); _apply_preset())
 	m.add_submenu_node_item("Graphics", g)
 	m.add_check_item("Sound", 10); m.add_check_item("Show on all displays", 11); m.add_check_item("Pause on battery", 12); m.add_check_item("Start at login", 13)
-	m.add_separator(); m.add_item("Pause", 14); m.add_item("Quit Project 992", 15)
+	m.add_separator(); m.add_item("Pause", 14); m.add_item("Run benchmark (3 minutes)", 16); m.add_item("Quit Project 992", 15)
 	m.id_pressed.connect(_pressed)
 	_item = StatusIndicator.new(); _item.icon = load("res://menubar.svg"); _item.tooltip = "Project 992"; add_child(_item); _item.menu = _item.get_path_to(m)
 	_status()
 
-func _set(k: String, v: Variant) -> void: settings.values[k] = v; save(); _status()
+func _choose(k: String, v: Variant) -> void: settings.values[k] = v; save(); _status()
 
 func _pressed(id: int) -> void:
 	match id:
-		10: _set("audio", not settings.values.audio); AudioServer.set_bus_mute(0, not settings.values.audio)
-		11: _set("all_displays", not settings.values.all_displays); _displays()
-		12: _set("pause_on_battery", not settings.values.pause_on_battery); _signals()
+		10: _choose("audio", not settings.values.audio); AudioServer.set_bus_mute(0, not settings.values.audio)
+		11: _choose("all_displays", not settings.values.all_displays); _displays()
+		12: _choose("pause_on_battery", not settings.values.pause_on_battery); _signals()
 		13: Mac.ask(Mac.LOGIN_OFF if Mac.ask(Mac.LOGIN_STATUS) == 1.0 else Mac.LOGIN_ON); _status()
-		14: _set("paused", not settings.values.paused); _signals()
+		14: _choose("paused", not settings.values.paused); _signals()
 		15: _quit()
+		16: OS.set_restart_on_exit(true, PackedStringArray(["--", "--bench"])); _quit()
 
 func _status() -> void:
 	if not _menus.has("root"): return

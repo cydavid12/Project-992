@@ -19,6 +19,8 @@ general/default_playback_type.web=0
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=832
+window/size/borderless=true
+window/size/no_focus=true
 window/subwindows/embed_subwindows=false
 window/dpi/allow_hidpi=true
 window/energy_saving/keep_screen_on=false

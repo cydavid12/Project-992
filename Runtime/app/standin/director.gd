@@ -27,6 +27,9 @@ func route_ahead(metres: float, step_m: float) -> PackedFloat64Array:
 	while d < metres: d += step_m; out.append_array([StandinWorld.centre(_z - d), StandinWorld.height(_z - d), _z - d])
 	return out
 func weather() -> Dictionary:
+	var o := OS.get_cmdline_user_args()
+	if "--rain" in o: return {"cloud": 0.95, "rain": 0.8, "wetness": 1.0, "fog": 0.15, "humidity": 0.9, "wind_x": 3.0, "wind_z": 1.5, "city_glow": 0.6}
+	if "--snow" in o: return {"cloud": 0.95, "snowfall": 0.8, "snow": 0.6, "fog": 0.2, "humidity": 0.7, "wind_x": 1.5, "wind_z": 0.5, "city_glow": 0.6}
 	return {"cloud": 0.38 + 0.2 * sin(_t / 300.0 + _seed), "rain": 0.0, "wetness": 0.0, "snow": 0.0, "fog": 0.04, "humidity": 0.5, "wind_x": 3.0, "wind_z": 1.5, "city_glow": 0.6}
 func save_state() -> Dictionary: return {"z": _z, "t": _t}
 func load_state(s: Dictionary) -> void: _z = float(s.get("z", _z)); _t = float(s.get("t", _t))
