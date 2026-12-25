@@ -64,7 +64,7 @@ static func find_portals(g: Object, slug: String) -> Array:
 		for b: Dictionary in ins:
 			if used.has(b.e) or a.d.dot(b.d) < 0.985: continue
 			var r := Vector2(b.p0.x - a.p0.x, b.p0.z - a.p0.z); var side := Vector2(-a.d.y, a.d.x)
-			if absf(r.dot(a.d)) < 9.0 and absf(r.dot(side)) - 1.65 * (a.n + b.n - 2) < 5.2 and absf(b.p0.y - a.p0.y) < 1.5: mate = b; used[b.e] = true; break
+			if absf(r.dot(a.d)) < 9.0 and absf(r.dot(side)) < 1.65 * (a.n + b.n) + 3.2 and absf(b.p0.y - a.p0.y) < 1.5: mate = b; used[b.e] = true; break
 		out.append(_portal(slug, a, mate, g.left)); 
 	for b: Dictionary in ins:
 		if not used.has(b.e): singles.append(b)
@@ -74,7 +74,7 @@ static func find_portals(g: Object, slug: String) -> Array:
 			if is_same(p, q) or absf(cos(p.yaw - q.yaw)) < 0.9: continue
 			var l := local(p, q.x, q.z); if absf(l.x) > 260.0 or absf(l.y) > 45.0: continue
 			var edge: float = signf(l.y) * absf(l.y) * p.wide / (p.wide + q.wide)
-			p.half = minf(p.half, absf(edge) - 0.3)            # close neighbours: the shoulder gives way, the wall stays
+			p.half = minf(p.half, absf(edge) - 1.25)           # wall, walkway and kerb stand 0.95 m outside the road
 			if l.y > 0.0: p.clip.y = minf(p.clip.y, edge)
 			else: p.clip.x = maxf(p.clip.x, edge)
 	return out
@@ -350,6 +350,7 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 		var held: bool = act.has("a") and (is_same(p, act.a) or is_same(p, act.b)); var d := Vector2(p.x - e.x, p.z - e.z).length()
 		if p.node == null and budget > 0 and (d < NEAR or held): p.node = _build(p); budget -= 1
 		elif p.node and d > NEAR * 1.25 and not held: p.node.queue_free(); p.node = null
+		if p.node: p.node.visible = held or inside < 3.0        # from inside only the own bore is to be seen
 		if p.node: p.node.transform = main.pose({"x": p.x, "y": p.y, "z": p.z, "yaw": p.yaw})
 	var rig: Node = main.rig; var sky: Vector3 = rig.sky_klux * 1000.0 / PI; inside = -999.0
 	if not act.is_empty():
