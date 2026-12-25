@@ -386,3 +386,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - No progress messages, no pictures, no questions. The coordinator decides everything itself with free, licensed means (silver: keep as built; no purchases; no Mac test requests).
 - One message at the end (target 27 December 01:40 UTC at the latest, earlier only if truly finished): the app package, install steps, honest list per place of what meets the standard and what does not, what was never tested on a Mac.
 - Only exception: something that only the user can do and that blocks the whole delivery.
+- USER (after quiet mode): "just make it perfect, take longer if u need". The 27 December deadline is no longer a cut-off: QUALITY DECIDES. Deliver when every place passes the lab's rubric with independent review and all functions are verified, or report honestly if progress stops. No feature freeze by date; no corners cut for time. Still quiet: one message at delivery.

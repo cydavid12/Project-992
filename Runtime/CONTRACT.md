@@ -77,3 +77,6 @@ The earlier libraries are the content of the live world, in every place; they ar
 - `Runtime/cast/` (track rt/cast): supercars, original heroes and creatures, people, showpieces, incidents and crashes (other vehicles only, the Porsche is never damaged, nobody is hurt), celebrations, ambient life, from `World/*` to real-time assets with animation, and the event catalogue `Shared/EVENTS.md` wired to the director's event system.
 - `Runtime/venue/` (track rt/venue): stocked stores and landmarks from `World/stores*`, `World/landmarks*`, tunnels between places from `World/tunnel*` as the live transition, the ten-place day (144 minutes each, `Sources/P992Core`), the sound library `Audio/` in the app, and the earlier app features (collection, world clock, settings).
 - The six landscape and fictional places (Norway, Iceland, Swiss Alps, Amalfi, Nocturne, Elysium) reuse their layouts, materials and effects from `Locations/<slug>/` and `Effects/*` on the shared factory.
+
+## Time (user, 25 December): quality decides, not the date
+The user allows more time than the 48 hours. Do not cut a quality step to meet a date. Work place by place to the standard; a part is done when the lab and an independent reviewer pass it, not when time is up.
