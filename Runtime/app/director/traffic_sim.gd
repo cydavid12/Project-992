@@ -44,6 +44,7 @@ var path: Array = []                     # lanes and turns, in order
 var start: Array = []                    # odometer at the start of each
 var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
+var latq0 := PackedFloat32Array()
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
 var lc_old := PackedInt32Array()         # lane being left
@@ -100,7 +101,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
 		x.resize(CAP + GUESTS)
 	for i in CAP:
 		kind.append("")
@@ -556,9 +557,12 @@ func step() -> void:
 	pt = _lap(2, pt)
 	for i in CAP:
 		if on[i] == 1:
+			latq0[i] = latq[i]
 			_advance(i)
 	if blocker > 0 and still[0] > 25.0 and v[blocker] < 0.4:
 		_back_off(blocker, 0)
+	if not jumped:
+		_never_touch()
 	pt = _lap(3, pt)
 	if tick % 5 == 0:
 		if g.urban and tick % 20 == 0 and rng.randf() < 0.35:
@@ -861,7 +865,7 @@ func _back_off(j: int, depth: int) -> bool:
 		return false
 	var b := _box(j, odo[j] - 0.5)
 	for k in CAP:
-		if on[k] == 0 or k == j or _meet(_box(j, odo[j]), ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
+		if on[k] == 0 or k == j or k > 0 and _meet(_box(j, odo[j]), ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
 			continue
 		if _meet(b, ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
 			if k == 0 or depth > 4 or not _back_off(k, depth + 1):
@@ -872,6 +876,35 @@ func _back_off(j: int, depth: int) -> bool:
 		pi[j] -= 1
 	stat["backed_m"] = stat.get("backed_m", 0.0) + 0.07
 	return true
+
+
+## The last word on every tick: a step that would bring anything against the Porsche is taken back, first the other's, then the Porsche's own.
+func _never_touch() -> void:
+	var me := _box(0, odo[0])
+	for j in range(1, CAP):
+		if on[j] == 0:
+			continue
+		var b := _box(j, odo[j])
+		if (b[0] - me[0]).length_squared() > 400.0 or not _meet(me, ln[0] + 0.04, wd[0] + 0.04, b, ln[j] + 0.04, wd[j] + 0.04):
+			continue
+		var fast_ := maxf(v[0], v[j])
+		_undo(j)
+		if _meet(me, ln[0] + 0.02, wd[0] + 0.02, _box(j, odo[j]), ln[j] + 0.02, wd[j] + 0.02):
+			_undo(0)
+			me = _box(0, odo[0])
+		stat["held_off"] = stat.get("held_off", 0) + 1
+		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
+
+
+func _undo(i: int) -> void:
+	if odo0[i] > odo[i] + 0.2 or odo[i] - odo0[i] > 6.0:       # not a plain step: a tunnel, or it has only just appeared
+		return
+	odo[i] = odo0[i]
+	latq[i] = latq0[i]
+	v[i] = 0.0
+	a[i] = 0.0
+	while pi[i] > 0 and odo[i] < start[i][pi[i]]:
+		pi[i] -= 1
 
 
 ## A standing driver hands its turn over: before the line it has to ask again, inside the crossing it stays put for a while.
