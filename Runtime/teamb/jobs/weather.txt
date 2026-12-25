@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `weather`, worktree /home/user/wt/weather, branch fin/weather. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Weather you can see: job 8 of Runtime/TEAM_B.md: rain streaks without the ladder pattern, splashes, spray behind cars, drops on paint, wipers, mist, drying road, wind in awnings and flags, umbrellas hook. Owns fall.gd, fall.gdshader and new weather files.
