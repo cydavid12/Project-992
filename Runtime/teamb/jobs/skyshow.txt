@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `skyshow`, worktree /home/user/wt/skyshow, branch fin/skyshow. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Things in the sky: thunderstorms with true lightning and delayed thunder hook, fireworks on their real days (4 July, New Year) reflected in bay and windows, rainbow, moon phases, stars, sunrise and sunset specials, aeroplanes' lights, drones. Owns skyshow.gd and fx for it.
