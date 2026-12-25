@@ -5,11 +5,12 @@ Nothing here runs on import. The lap is built once and copied ahead; the tallest
 """
 import contextlib, gc, math, os, sys
 
-SCENE = {"api": 1, "weather": ["clear"], "light": ["golden"],
+SCENE = {"api": 1, "weather": ["clear"], "light": ["golden"], "events": "render_events.json",
          "movers_note": "traffic, one metro train and the far skyline, which keeps its distance from the car"}
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 AHEAD, BEHIND = 1150., 60.
+EV_OUT, EV_IN, LAMPS = 1.05, 1.5, .75        # exposure in the open and under a roof; strength of the tunnel lamps at that exposure
 # same-direction traffic. Lane offset, swing (m), then (gap to the car at frame 0, kind). A lane moves as one: gap + swing * (1 - cos).
 # At frame 0 the next 180 m are empty, because the departure clip drives that stretch into a single-lane bore.
 LANES = [(-7.30, 66., [(-128, "suv"), (-84, "sedan"), (-26, "suv"), (205, "sedan"), (262, "suv"), (330, "taxi_cream"), (420, "suv"), (540, "sedan"), (660, "suv")]),
@@ -30,6 +31,9 @@ def _path():
 def prepare(track_dir):
     _path(); import layout
     layout.tracks(track_dir)
+    import json
+    with open(os.path.join(track_dir, "spec.json"), "w") as f:
+        json.dump(layout.spec(), f)
 
 
 def _car(quality):
@@ -84,9 +88,56 @@ def _late_lights():
                     t.links.new(s.outputs[0], q)
 
 
-def build(clip, track_dir, quality):
+def _chase_only():
+    """The chase camera never sees the front, the wheel faces or most of the cabin: leave them out of the render (about half of the car's faces).
+    Large hidden panels stay as coarse copies, because they still hold back light and cast the shadow. List: chase_hidden.json (ray test, 30 loop poses)."""
+    import bpy, json
+    for n in json.load(open(os.path.join(HERE, "chase_hidden.json"))):
+        o = bpy.data.objects.get(n)
+        if o is None or o.type != "MESH":
+            continue
+        if any(k in n for k in ("Wheels_Tyre", "Body_Door_", "Bumper_Front", "Seat_Shell", "Closing_Front")):
+            m = o.modifiers.new("chase", "DECIMATE"); m.ratio = .12
+        else:
+            o.hide_render = True
+
+
+def _calm_near_haze():
+    """The haze takes its colour from the sky behind a surface. Beside the low sun that is so bright that 150 m of air painted dark glass solid orange.
+    Close by it now takes a third of it, greyer; from 900 m on, where the golden skyline is, nothing changes."""
+    import bpy
+    t = bpy.data.node_groups["P992_Sky_Haze"]; em = next(n for n in t.nodes if n.type == "EMISSION"); src = em.inputs[0].links[0].from_socket; new = t.nodes.new
+    cam = new("ShaderNodeCameraData"); k = new("ShaderNodeMapRange"); k.interpolation_type = "SMOOTHSTEP"; t.links.new(cam.outputs["View Distance"], k.inputs[0])
+    for i, v in zip(k.inputs[1:5], (120., 900., 0., 1.)):
+        i.default_value = v
+    h = new("ShaderNodeHueSaturation"); h.inputs["Saturation"].default_value, h.inputs["Value"].default_value = .45, .34; t.links.new(src, h.inputs["Color"])
+    m = new("ShaderNodeMix"); m.data_type = "RGBA"; t.links.new(k.outputs[0], m.inputs[0]); t.links.new(h.outputs[0], m.inputs[6]); t.links.new(src, m.inputs[7]); t.links.new(m.outputs[2], em.inputs[0])
+
+
+@contextlib.contextmanager
+def _phase_of(rb, loop, start):
+    """Anchor the asphalt and wear textures of a joining segment to the lap's own, so that stone, cracks and paint continue across the join."""
+    keep = rb._phase; R = keep(loop)[0]
+    rb._phase = lambda surf: (R, -start) if surf.seg.id.startswith("dxb_") and not surf.seg.id.endswith("beyond") else keep(surf)
+    try:
+        yield
+    finally:
+        rb._phase = keep
+
+
+def _drive(track_dir, clip, name):
+    import car_weather_drive as D, numpy as np
+    if name == clip:
+        return D.Drive.from_track(track_dir, clip)
+    z = np.load(os.path.join(track_dir, name + ".npz")); k = np.arange(int(z["frame"].max())); g = lambda q: np.interp(k, z["frame"], z[q]); yaw = np.interp(np.arange(-1, len(k) + 1), z["frame"], np.unwrap(z["yaw"]))
+    return D.Drive(g("v"), a=g("a"), bend=(yaw[2:] - yaw[:-2]) * 15 / np.maximum(g("v"), 1), brake=(g("brake") > .5).astype(float), rpm=g("rpm"), loop_frames=len(k))
+
+
+def build(clip, track_dir, quality, events=()):
     _path()
     import bpy, numpy as np
+    name, clip = clip, clip if clip in ("departure", "arrival") else "loop"     # a branch event drives through the loop's own world
+    import tunnel_build, tunnel_mouth, car_weather, car_weather_drive
     import apply, layout as L, place, mats, road, road_build, traffic, sky_blender, buildings as B
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
     col = {}
@@ -98,22 +149,25 @@ def build(clip, track_dir, quality):
     S = {w: road.Surface(road.Segment(L.segment(w))) for w in ("ego", "opp")}
     q0 = L.START - 80; ends = (q0, L.START + L.LAP + 2000.)
     for w, s in S.items():
-        road_build.build_road(s, quality=quality, s_range=ends, collection=col["Road"], state="dry")
+        tunnel_build.build_link(s, quality=quality, s_range=ends, collection=col["Road"], state="dry", light_scale=LAMPS)
     if clip != "loop":                                              # swap the lap's own stretch for the joining bore
         grid = np.arange(0, 3 * L.LAP, 5.); gy = L.at(grid, 0.)[:, 1]; bpy.context.view_layer.update()
         for o in list(col["Road"].objects):
             q = float(np.interp(o.matrix_world.translation.y, gy, grid))
             if (clip == "departure" and "dxb_ego" in o.name and 400 < q < 601) or (clip == "arrival" and q < 800):
                 bpy.data.objects.remove(o)
-        extra = list(L.link(track_dir, clip))
+        extra = [L.link(track_dir, clip)]
         if clip == "arrival":
             with L.variant("arrival"):
                 o = L.segment("opp"); qs = np.linspace(560, 800, 14)
                 extra.append(dict(o, id="dxb_opp_in", loop=False, patches=[], control_points=L.at(qs, L.OPP).round(5).tolist(), tunnels=[dict(o["tunnels"][0], id="opp_in", s0=0., s1=L.BORE - 560.)]))
         for g in extra:
             g = road.Surface(road.Segment(g)); start = {"dxb_departure": 400., "dxb_arrival": 800. - g.length, "dxb_opp_in": 560.}.get(g.seg.id, 0.)
-            with _dash_origin(road_build.rm, -start % 12.):         # lane dashes keep the lap's own rhythm across the join
-                road_build.build_road(g, quality=quality, collection=col["Road"], state="dry")
+            e = 0. if clip == "departure" else g.length; p = g.point(e, 0.); s0 = float(S["opp" if "opp" in g.seg.id else "ego"].project(p[0], p[1])[0]) - e
+            with _dash_origin(road_build.rm, -start % 12.), _phase_of(road_build, S["ego"], s0):         # lane dashes keep the lap's own rhythm across the join
+                tunnel_build.build_link(g, quality=quality, collection=col["Road"], state="dry", light_scale=LAMPS, continuation=g.seg.id != "dxb_opp_in")
+            if "opp" not in g.seg.id:
+                S["link"] = g
     mats.polish(["W992_AsphaltWorn", "W992_PatchAsphalt"], .38)
     # fixed set
     P = place
@@ -126,43 +180,57 @@ def build(clip, track_dir, quality):
     objs += P.gantry(col["Set"], M, 190., [(-4.6, 7.2, "Abu Dhabi", "E 11", "up", "SignBlue"), (6.2, 6.4, "Al Ain", "1 km", "right", "SignGreen")])
     objs += P.gantry(col["Set"], M, 1085., [(-3.0, 8.0, "Abu Dhabi", "E 11", "up", "SignBlue")])
     objs += P.portal(col["Set"], M, L.MOUTH, -1) + P.portal(col["Set"], M, L.EXIT, 1)
-    lap = strip(); rib = P.ribbon(col["Set"], M, S["ego"])
+    lap = strip(); rib = P.ribbon(col["Set"], M, S["ego"]) + P.wear(col["Set"], M, S["ego"])
     for o in objs + lap + rib:
-        _copies([o], o.users_collection[0], (1, 2, 3) if clip == "arrival" else (-1, 1, 2, 3), L.STEP)
+        _copies([o], o.users_collection[0], (1, 2) if clip == "arrival" else (-1, 1, 2, 3), L.STEP)
     if clip == "arrival":                                           # lap 0 in two parts: straight out of the bore, then the usual road from frame 720 on
         for o in lap + rib:
             bpy.data.objects.remove(o)
-        P.PART[:] = [L.JOIN720, L.LAP]; strip()
+        P.PART[:] = [L.JOIN720, L.LAP]; strip(); P.ribbon(col["Set"], M, S["ego"]); P.wear(col["Set"], M, S["ego"])
         P.PART[:] = [560., L.JOIN720]
         with L.variant("arrival"):
             strip(); P.portal(col["Set"], M, L.BORE, 1)
         P.PART[:] = [0., L.LAP]
-    far, fkit = P.far_city(col["Far"])
+    far, fkit = P.far_city(col["Far"]); shops = P.shops(col["Set"], M, {"loop": (1, 2), "departure": (1,), "arrival": (1,)}[clip])
     # car, motion, light
-    _car(quality); mats.car_dust()
-    info = apply.apply(track_dir, clip, frame0=1, running=1); cam = info["camera"]
+    _car(quality)
+    info = apply.apply(track_dir, name, frame0=1, running=1); cam = info["camera"]
+    lp = np.load(os.path.join(track_dir, clip + ".npz")); qy = np.interp(np.arange(360), lp["frame"], lp["y"])
+    gate = int(np.argmin(abs(qy - (L.at(L.MOUTH)[1] if clip == "departure" else L.at(L.JOIN720)[1] + L.BORE - L.JOIN720)))) if clip != "loop" else 180
+    dust = car_weather.CarWeather(bpy.data.objects["P992_Body"], _drive(track_dir, clip, name), "dubai", quality=quality, mouth=gate,
+                                  layers=("film", "wing", "lamps", "discs"))        # no "spray": its grit draws dark blotches on a lit tunnel floor and nearly doubles the render time; _chase_only()
     import sky as skies
     st = skies.sky_state("dubai", L.WHEN, L.WEATHER, seed=3, north_deg=L.NORTH); st["fog"]["density_per_m"] *= .5      # high haze: thin at street level, thick towards the skyline
     sky = sky_blender.apply(sc, st, camera=cam, width=4096)
     h = int(L.WHEN[11:13]) + int(L.WHEN[14:]) / 60
-    B.set_env(hour=h, grime=.55, gain=1.); _late_lights()
+    B.set_env(hour=min(h, 16.93), grime=.8, gain=.3, pixel=36 / cam.data.lens / 2560); _late_lights(); shops.set_env(gain=.4)
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"; sc.view_settings.exposure = .8
     d = cam.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 6.2, 5.6
-    c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 16
-    c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
-    s = Scene(clip, track_dir, S, far, col, M, quality, traffic, L, cam)
+    c = sc.cycles; c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 8, 3, 4, 6, 24
+    c.volume_bounces = 2; c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6., False, False
+    _calm_near_haze()
+    s = Scene(name, track_dir, S, far, col, M, quality, traffic, L, cam)
     sky_blender.apply_haze([m for m in bpy.data.materials if m.node_tree and not m.name.startswith(("P992_", "W992_Lining", "W992_Lamp"))])
-    s.sky, s.kits = sky, (fkit,); gc.collect()
+    s.sky, s.kits, s.dust, s.extra, s.shops = sky, (fkit,), dust, [], shops
+    if events:
+        import dubai_events as ev; s.extra = ev.add(s, tuple(events), quality)
+    bpy.data.orphans_purge(do_recursive=True); gc.collect()       # meshes of the stretches that a joining clip replaced
+    if clip == name:
+        import ambient_places
+        ambient_places.dress(s, "dubai", clip, track_dir, off=("skids", "seams", "covers", "oil"))      # place.wear() already lays these
     return s
 
 
 class Scene:
     def __init__(self, clip, track_dir, S, far, col, M, quality, traffic, L, cam):
         import bpy, numpy as np, random, place
+        name, clip = clip, clip if clip in ("departure", "arrival") else "loop"
         self.bpy, self.np, self.clip, self.S, self.far, self.L, self.cam = bpy, np, clip, S, far, L, cam
         self.shift = {"loop": 0, "departure": 0, "arrival": 360}[clip]      # loop frame shown by clip frame 0
+        if name != clip:
+            import dubai_events; self.shift = dubai_events.table()[name]["exitFrame"]
         lp = np.load(os.path.join(track_dir, "loop.npz")); self.lf, self.lq = lp["frame"], L.station_of(lp["y"])
-        me = np.load(os.path.join(track_dir, clip + ".npz")); self.mf, self.my, self.mx = me["frame"], me["y"], me["x"]
+        me = np.load(os.path.join(track_dir, name + ".npz")); self.mf, self.my, self.mx = me["frame"], me["y"], me["x"]
         lib = traffic.Library(collection=col["Traffic"], region="dubai", quality=quality, gain=.55); self.cars = []; rng = random.Random(9)
         for li, (u, amp, row) in enumerate(LANES):
             for i, (gap, kind) in enumerate(row):
@@ -186,6 +254,13 @@ class Scene:
         self.blocks = [(o, tuple(o["org"])[:2]) for o in self.blocks if "org" in o]
         self.phase = M["Ribbon"].node_tree.nodes["phase"].outputs[0]
         self.objs = []
+
+    def cam_s(self, f, eq):
+        """Station of the camera, 6 m behind the car, on the road segment that holds this clip's tunnel."""
+        if self.clip == "loop":
+            return (eq - 6.) % self.L.LAP
+        x, y = (float(self.np.interp(f, self.mf, a)) for a in (self.mx, self.my))
+        return float(self.S["link"].project(x, y - 6.)[0]) if self.clip == "arrival" or y > 106. else -40.
 
     # -- where things are at loop time f (frames, any real number) -------------------------------------
     def ego_q(self, f):
@@ -224,7 +299,9 @@ class Scene:
         return self._c0
 
     def frame(self, f):
-        bpy, np, L = self.bpy, self.np, self.L; sc = bpy.context.scene; bf, t = f + 1, f + self.shift; eq = self.ego_q(t)
+        bpy, np, L = self.bpy, self.np, self.L; sc = bpy.context.scene
+        bpy.data.batch_remove([x for x in bpy.data.actions if not x.users])     # keys of the last frame: 500 records a frame would add up to gigabytes
+        bf, t = f + 1, f + self.shift; eq = self.ego_q(t)
         for c in self.cars:
             v = c[0]; q0 = self._where(c, t)[0]; base = 0.
             if c[1] == "opp":                                       # the copy inside the window around the car
@@ -259,14 +336,21 @@ class Scene:
                 for kp in cu.keyframe_points:
                     kp.interpolation = "LINEAR"
         ex, ey = (float(np.interp(f, self.mf, a)) for a in (self.mx, self.my))
-        for o, (x, y) in self.blocks:                               # dark at a kilometre, evening by the time we pass
-            r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -.9 + 2.7 * r; o.update_tag()
+        for o, (x, y) in self.blocks:                               # a few more offices light up as each block draws near. Never past 17:00: the sun is still up, and the shader brightens every lamp there in one step
+            r = min(max(1 - (y - ey) / 950., 0.), 1.2); o["hour_add"] = -.75 + .6 * r; o.update_tag()
+        self.shops.pose(t % L.FRAMES + 1)
         if self.crowd:
             self.crowd.pose(t % L.FRAMES + 1)
-        inside = L.smooth((eq - L.MOUTH + 25) / 60) * (1 - L.smooth((eq - L.EXIT + 45) / 60)) if self.clip == "loop" else 0.
-        sc.view_settings.exposure = .8 + .55 * float(inside)      # the eye adapts under the roof
+        import tunnel_mouth as tm                               # the eye adapts through each mouth
+        g = self.S.get("link", self.S["ego"]); w = float(tm.exposure(g, g.seg.tunnels[0], self.cam_s(f, eq), 0., 1.))
+        sc.view_settings.exposure = EV_OUT + (EV_IN - EV_OUT) * w
+        st = self.dust.at(f)[0]                                 # the table's dust hides the silver; it thickens to the table's value in the dark, where New York takes over
+        k = L.smooth((f - 250) / 90) if self.clip == "departure" else 0.
+        self.dust.set(f, state=st.with_(dust=st.dust * (.28 + .72 * float(k))))
+        for e in self.extra:
+            e.pose(f)
         self.phase.default_value = (t % L.FRAMES) / L.FRAMES
         sc.frame_set(bf)
 
     def movers(self):
-        return [c[0].root for c in self.cars] + [self.train, self.far]
+        return [c[0].root for c in self.cars] + [self.train, self.far] + [o for e in self.extra for o in e.movers()]

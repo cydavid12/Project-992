@@ -1,7 +1,8 @@
 """The 60 s Miami lap in numbers (no Blender): python3 Locations/miami/lap.py out_dir -> track files and spec.
 
 s = plan distance along the car's carriageway (reference line: middle of three lanes), u = metres to the driver's right.
-    0..104 low causeway   104..238 land tunnel under a planted island   238..470 causeway with palms   470..930 channel bridge, crest 700
+    0..104 low causeway   104..292 land tunnel under a planted island   316..476 palm boulevard with hotels   480 signal and crossing
+    505..685 channel bridge, crest 595   685..850 causeway with palms, port to the south
 Frame 0 lies about 6 s before the tunnel mouth, frame 720 (arrival join) about 6 s after its exit. The world repeats every lap.
 """
 import json, math, os, sys
@@ -12,28 +13,31 @@ for p in (ROOT + "/World", ROOT + "/Motion"):
     if p not in sys.path:
         sys.path.append(p)
 
-LAP, MOUTH, EXIT = 1060.0, 104.0, 238.0
-W, Z0, SAG, RISE = 3.65, 3.2, 1.5, 7.3
-BR0, BR1 = 505.0, 895.0                      # abutments
+LAP, MOUTH, EXIT = 850.0, 104.0, 292.0
+W, Z0, SAG, RISE = 3.65, 3.2, 1.5, 4.6
+BR0, BR1 = 505.0, 685.0                      # abutments
 OFF2 = -19.35                                # centre of the opposing carriageway
-CHANGE = ((470., 545., W, 0.), (905., 985., 0., W))   # lane changes: from s, to s, u before, u after
+CHANGE = ((544., 616., W, 0.), (724., 798., 0., W))   # lane changes: from s, to s, u before, u after
 FRAMES, FPS = 1800, 30
 LAMP = 1.5                                   # daylight tunnels run their lamps high
-NORTH = 110.0                                # compass bearing of +Y: eastbound over the bay
+NORTH = 74.0                                 # compass bearing of +Y: eastbound over the bay, the late summer sun behind on the left
 
+BLV0, BLV1 = 316.0, 476.0                    # palm boulevard on the right
+LINE, STOP, HOLD = 480.0, 475.6, 2.4         # stop line, where our rear axle rests, seconds at rest
+RED = (20.0, 35.8)                           # loop seconds in which the signal is red for both carriageways
 ease = lambda a, b, x: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 
 
 def zc(s):
     s = np.mod(s, LAP)
-    hump = np.where((s > 450) & (s < 950), .5 * (1 - np.cos(2 * np.pi * (s - 450) / 500)), 0)
-    return Z0 + RISE * hump - SAG * (ease(80, 160, s) - ease(182, 262, s))
+    hump = np.where((s > 470) & (s < 720), .5 * (1 - np.cos(2 * np.pi * (s - 470) / 250)), 0)
+    return Z0 + RISE * hump - SAG * (ease(80, 160, s) - ease(236, 316, s))
 
 
 def _axis():
     s = np.arange(0, LAP + .01, .5)
     turn = lambda a, b, deg: math.radians(deg) * ease(a, b, s)
-    yaw = turn(96, 262, -25) + turn(330, 520, 16) + turn(700, 960, 9)
+    yaw = turn(96, 316, -25) + turn(330, 520, 16) + turn(570, 770, 9)
     yaw = yaw + math.radians(6)
     m = (yaw[1:] + yaw[:-1]) / 2
     return s, np.r_[0, np.cumsum(-np.sin(m) * .5)], np.r_[0, np.cumsum(np.cos(m) * .5)], yaw
@@ -57,7 +61,8 @@ def segment(which="ego"):
     return dict(id="mia-" + which, location="miami", loop=True, control_points=line(0. if ego else OFF2, not ego), traffic_side="right", lanes=lanes, ego_lane="R1",
                 shoulder=dict(left=1.2, right=3.0), bank=0.0, speed_limit=22.3, surface="asphalt_worn", marking_style="us",
                 edges=dict(left=dict(gutter=.3, kerb="barrier", verge=.6), right=dict(gutter=.3, kerb="barrier", verge=.6)), seed=31 if ego else 47, drain_spacing=30,
-                patches=dict(per_km=5), bridges=[dict(type="beam", ground=-3.0, **sp(BR0, BR1))],
+                patches=dict(per_km=11), kerb_drops=[dict(side=k, **sp(LINE + 1.2, LINE + 5.8)) for k in ('left', 'right')],
+                marks=[dict(type='stop_line', s=LINE if ego else LAP - LINE - 7., dir=1), dict(type='crosswalk', s=(LINE + 2.) if ego else LAP - LINE - 5., length=3.)], bridges=[dict(type="beam", ground=-3.0, **sp(BR0, BR1))],
                 tunnels=[dict(id="mia-land-" + which, role="internal", lining="concrete", lamp="strip_cool", lamp_scale=LAMP, portal="headwall", **sp(MOUTH, EXIT))])
 
 
@@ -94,6 +99,24 @@ def link(meta, clip):
     return out, e
 
 
+def drive(free, t, line, lane_lead=None, red=RED, vmax=27., gap=7.6):
+    """Front-to-line and car-following motion of one background car that would like to be at free(t): station of its rear axle for every time in t.
+    It stops for the red light at each lap's `line` (rear-axle station when at rest) and closes up again afterwards. Periodic to well under a millimetre."""
+    dt = 1 / 60; T = np.arange(-180, t[-1] + 1 + dt, dt); F = free(T); V = np.gradient(F, dt); S = np.empty(len(T)); s, v = F[0], V[0]; L = None if lane_lead is None else lane_lead(T)
+    for i, q in enumerate(T):
+        a = np.clip(.55 * (F[i] - s) + 1.5 * (V[i] - v), -1.8, 1.7); w = q % 60.; stop = np.inf
+        if red[0] <= w < red[1]:
+            x = line + LAP * np.ceil((s - line - .05) / LAP); need = v * v / (2 * max(x - s, .05))
+            if need < 3.2 or v < .5:
+                stop = x
+        if L is not None and L[i] - gap > s - 1:
+            stop = min(stop, L[i] - gap + (max(L[i] - L[i - 1], 0) / dt * .8 if i else 0))
+        if stop < s + v * v / 3.4 + 2.5 * v * .5 + .5:       # brake so that the car comes to rest there
+            x = stop - s; a = min(a, -v * v / (2 * max(x, .15)) if x > .02 else -4.) if v * v / (2 * max(x, .15)) > 1.1 or v < 2 else min(a, .15)
+        v = float(np.clip(v + a * dt, 0, vmax)); s += v * dt; S[i] = s
+    return np.interp(t, T, S)
+
+
 def ego_u(s):
     s = np.mod(s, LAP); u = np.full(np.shape(s), W)
     for a, b, u0, u1 in CHANGE:
@@ -106,9 +129,10 @@ def spec(surf):
     p = surf.point(s % surf.length, ego_u(s * k))
     p = np.array(p); p[-1] = p[0] + surf.c.step
     ch = [dict(side="l", s0=CHANGE[0][0] - 30, s1=CHANGE[0][1] - 15), dict(side="r", s0=CHANGE[1][0] - 30, s1=CHANGE[1][1] - 15)]
-    limit = [[0, 16.5], [90, 16], [130, 15], [220, 15], [300, 17.5], [420, 21], [560, 23.5], [700, 23], [820, 22.5], [900, 20], [990, 17.5], [1060, 16.5]]
-    return dict(id="miami_loop", points=np.round(p, 4).tolist(), yaw_step=0., smooth=.8, duration=60, speed_limit=limit, surface="dry", mood="flow", seed=305,
-                joints=[MOUTH, EXIT, BR0, 603, 700, 798, BR1], indicators=ch)
+    early, top = 17.2, 25.
+    limit = [[0, early + .6], [90, early + .2], [130, early - .4], [235, early], [370, early + .3], [460, early], [520, 20], [550, top - 1], [590, top], [660, top], [720, top - 1], [800, early + 3], [850, early + .6]]
+    return dict(id="miami_loop", points=np.round(p, 4).tolist(), yaw_step=0., smooth=.8, duration=60, speed_limit=limit, surface="dry", mood="brisk", seed=305,
+                stops=[dict(s=STOP, hold=HOLD)], joints=[MOUTH, EXIT, BR0, 550, 595, 640, BR1], indicators=ch)
 
 
 def export(out):

@@ -115,7 +115,7 @@ def variant(seed, umbrella, clear=False, near=False):
     c = v["colours"]  # a wet late-autumn night: mostly dark coats, now and then beige, grey, wine or navy
     dim = lambda q, top: [k * min(1., top / max(max(q), 1e-4)) for k in np.asarray(q, float)]
     mute = lambda q, s: [k * s + (1 - s) * float(np.mean(q)) for k in q]
-    for part, top in (("outer", (.16, .03, .045, .02, .07)[seed % 5]), ("top", .09), ("bottom", (.03, .018, .05)[seed % 3]), ("shoe", .02), ("umb", .05), ("accent", .10), ("skin", .27)):
+    for part, top in (("outer", (.16, .03, .045, .02, .07)[seed % 5]), ("top", .09), ("bottom", (.022, .014, .03)[seed % 3]), ("shoe", .02), ("umb", .05), ("accent", .10), ("skin", .27)):
         c[part] = mute(dim(c[part], top), .6)
     return v
 
@@ -187,7 +187,7 @@ def clutter(coll):
         s = 1 if r == 0 else -1
         lamp(coll, f"vending_{i}", "vending", (x + s * .06, y + s * .5, h + 1.2), (.9, .95), (s, 0, -.12))
     bike = bicycle().mesh("TK_Bicycle")
-    for i, (x, y, r) in enumerate(((-2.98, -9.2, .06), (-2.96, -8.6, -.04), (-3.0, -8.02, .1), (-3.35, 28.6, 1.35), (-3.4, 29.2, 1.42), (-3.3, 29.8, 1.3), (6.98, -3.4, 3.1), (7.0, -4.6, 3.2), (8.55, 26.6, 1.5), (-4.75, -13.4, .05), (7.05, 31.2, .05))):
+    for i, (x, y, r) in enumerate(((-2.98, -9.2, .06), (-2.96, -8.6, -.04), (-3.0, -8.02, .1), (-3.35, 28.6, 1.35), (-3.4, 29.2, 1.42), (-3.3, 29.8, 1.3), (6.98, -3.4, 3.1), (7.0, -4.6, 3.2), (8.55, 26.6, 1.5), (-4.75, -14.4, .05), (7.05, 31.2, .05))):
         inst(bike, f"TK_Bike_{i}", coll, (x, y, pave_h(y)), (0, .1, r))
     g = lambda y: pave_h(y)
     for x, y, r in ((FL + .35, -5.4, 0.), (FR - .35, -7.5, 3.14), (FL + .35, 32.6, 0)):
@@ -225,6 +225,51 @@ def clutter(coll):
     b.lathe([(0, -.05), (.15, -.045), (.29, -.02), (.3, 0)], "TK_Mirror", (x - .02, y - .1, z), 32, "y")
     b.lathe([(.3, 0), (.33, -.03), (.33, .03), (0, .06)], "TK_Orange", (x - .02, y - .1, z), 32, "y")
     b.obj("TK_Clutter", coll)
+
+
+def litter(coll, name, y0, y1, seed=0):
+    """Wet ginkgo and plane leaves, receipts, butts and a few cans: thick in the gutters and corners, thin where tyres and feet clear them."""
+    from street import XL, XR, road_z, cross, JN
+    r = random.Random(565 + seed); b = B()
+    cols = ("TK_LeafGold", "TK_LeafGold", "TK_LeafBrown", "TK_LeafDark")
+
+    def leaf(x, y, z, s, mat):
+        a, n = r.uniform(0, 6.283), r.choice((5, 6, 7))
+        lift = lambda q: r.uniform(.001, .006) if q else .001
+        pts = [(x, y, z + .002)]
+        for i in range(n + 1):                              # a fan on its stalk, notched in the middle, with one edge curled up
+            t = a + (i / n - .5) * 2.5; q = s * (.62 if i == n // 2 else r.uniform(.88, 1.08))
+            pts.append((x + q * math.cos(t), y + q * math.sin(t), z + lift(i) + (.012 * r.random() if i in (0, n) else 0)))
+        b.add(pts, [(0, i, i + 1) for i in range(1, n + 1)], mat)
+        e = a + math.pi; w = s * .035; dx, dy = -math.sin(e) * w, math.cos(e) * w; q = s * .7
+        b.add([(x + dx, y + dy, z + .003), (x - dx, y - dy, z + .003), (x + q * math.cos(e), y + q * math.sin(e), z + .004)], [(0, 1, 2)], mat)
+
+    y = y0
+    while y < y1:
+        junction = JN[0] - .5 < y < JN[1] + .5
+        dense = .5 + .5 * math.sin(y * .37 + seed) * math.sin(y * .113 + 1.3)
+        for side, kerb, face, sg in ((-1, XL, FL, 1), (1, XR, FR, -1)):
+            if junction:
+                continue
+            for _ in range(int(r.random() * 7 * dense ** 2 + .35)):                                     # gutter, against the stone
+                x = kerb + sg * abs(r.gauss(.03, .11)); yy = y + r.uniform(0, .5); leaf(x, yy, road_z(yy) + cross(x, yy) + .002, r.uniform(.022, .040), r.choice(cols))
+            for _ in range(int(r.random() * 3.2 * dense + .2)):                                         # pavement: at the guard rail and the wall foot
+                x = r.choice((kerb - sg * r.uniform(.05, .5), face + sg * abs(r.gauss(.06, .2)), r.uniform(min(kerb, face) + .2, max(kerb, face) - .2)))
+                yy = y + r.uniform(0, .5); leaf(x, yy, pave_h(yy) + .003, r.uniform(.022, .038), r.choice(cols))
+        if r.random() < .30 and not junction:                                                          # a few on the lanes, off the wheel tracks
+            x, yy = r.choice((r.gauss(0., .22), r.gauss(1.55, .1), r.gauss(-1.75, .15), r.gauss(4.35, .3))), y + r.random() * .5
+            leaf(x, yy, road_z(yy) + cross(x, yy) + .002, r.uniform(.022, .036), r.choice(cols))
+        if r.random() < .16 and not junction:                                                          # butts, receipts, a can
+            side = r.choice((-1, 1)); kerb, sg = (XL, 1) if side < 0 else (XR, -1); k = r.random(); yy = y + r.random() * .5
+            x = kerb - sg * r.uniform(.12, .8); z = pave_h(yy) + .003; t = r.uniform(0, 6.28); c, q = math.cos(t), math.sin(t)
+            if k < .6:
+                b.tube([(x, yy, z + .004), (x + .02 * c, yy + .02 * q, z + .004)], .0038, "TK_White", 6); b.tube([(x + .02 * c, yy + .02 * q, z + .004), (x + .034 * c, yy + .034 * q, z + .004)], .0039, "TK_Orange", 6)
+            elif k < .93:
+                w, h = r.uniform(.02, .035), r.uniform(.05, .10); b.quad(*[(x + u * c - v * q, yy + u * q + v * c, z + r.uniform(0, .006)) for u, v in ((-w, -h), (w, -h), (w, h), (-w, h))], "TK_InnerWhite")
+            else:
+                b.tube([(x, yy, z + .033), (x + .11 * c, yy + .11 * q, z + .033)], .032, r.choice(("TK_RedPaint", "TK_Alu", "TK_Leaf")), 14)
+        y += .5
+    b.obj(name, coll)
 
 
 def roadworks(coll, y0, y1):
