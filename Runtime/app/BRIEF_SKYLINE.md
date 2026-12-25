@@ -14,6 +14,9 @@ The camera is not the limit (`chase_camera.gd`: far plane 12 km).
 - `Runtime/app/core/streamer.gd` loads and drops tiles by distance; `world_source.gd` answers `wanted()` and `lods()`.
 - rt/light draws the air by depth after the sky, so far things should fade into it without any extra fog (check in the picture).
 
+- Seen in the build of 25 December: `world.json` lists far scenery tiles whose level 3 already has `max_distance` 9000 (example: 61 triangles, 4 KB).
+  So the data may already be there and only the app's `radius` keeps it out. Test that first; it could make step 1 unnecessary.
+
 **Proposal**
 1. Worldgen: per tile that has a tall building (start with top above 40 m) one mesh, one material, under 2,000 triangles. Outline and setbacks from
    `buildings.json`; windows as a texture, lit windows at night from the same random choice as the near level, so the pattern does not change.

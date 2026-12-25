@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _shadows(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _scripts() -> void:
@@ -123,6 +123,32 @@ func _drive(source: Object, frames: int, what: String) -> Streamer:
 	ok(worst == 0, "%s: no tile near the car is ever missing (%d)" % [what, worst]); ok(most <= 62.0, "%s: budget kept (%.1f MB)" % [what, most])
 	var behind := t.loaded.keys().filter(func(k: Vector2i) -> bool: return (k.y * t.tile_size) - z > 1300.0).size(); ok(behind == 0, "%s: tiles behind are freed" % what)
 	director.free(); return t
+## Loads without content: every tile the same size, ready `wait_ms` after it was asked for (one at a time), or never.
+class SlowSource:
+	var tile_size := 256.0; var mb := 10.0; var wait_ms := 0; var never := false; var _next := 0; var _ready := {}; var live := []
+	func wanted(x: float, z: float, r: float) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		for j in range(floori((z - r) / 256.0), floori((z + r) / 256.0) + 1): for i in range(floori((x - r) / 256.0), floori((x + r) / 256.0) + 1): out.append(Vector2i(i, j))
+		return out
+	func lods(_t: Vector2i) -> Array: return [{"max_distance": 9000.0, "bytes": mb * 1048576.0}]
+	func begin(t: Vector2i, _l: int) -> bool: _next = maxi(_next, Time.get_ticks_msec()) + wait_ms; _ready[t] = _next; return true
+	func poll(t: Vector2i, _l: int) -> int: return int(not never and Time.get_ticks_msec() >= _ready[t])
+	func take(_t: Vector2i, _l: int) -> Node3D: var n := Node3D.new(); live.append(weakref(n)); return n
+func _stream_limits() -> void:
+	var here := PackedFloat64Array(); var S := func(mb: float, budget: float, wait: int) -> Streamer:
+		var q := SlowSource.new(); q.mb = mb; q.wait_ms = wait; var s := Streamer.new(); root.add_child(s); s.radius = 700.0; s.budget_mb = budget; s.patience_s = 0.3; s.start(q); return s
+	var t: Streamer = S.call(10.0, 145.0, 0); var t0 := Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); var ms := Time.get_ticks_msec() - t0
+	ok(t.loaded.size() == 14 and t._missing(128.0, 128.0, here) == 0 and ms < 280, "loading at once ends when the budget is full (%d tiles, %d ms)" % [t.loaded.size(), ms])
+	var a := t.added; for i in 200: t.update(128.0, 128.0, here)
+	ok(t.added == a and t.used_mb <= t.budget_mb, "a full budget: nothing is loaded and thrown away in turn (%d more)" % (t.added - a)); t.free()
+	t = S.call(10.0, 145.0, 0); t.max_jobs = 1; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0
+	ok(t.loaded.size() == 14 and ms < 280, "a tile that no longer fits the budget is not waited for (%d tiles, %d ms)" % [t.loaded.size(), ms]); t.free()
+	t = S.call(10.0, 5.0, 0); t.update(128.0, 128.0, here, true); ok(t.loaded.has(Vector2i.ZERO), "the ground under the car comes whatever the budget"); t.free()
+	t = S.call(1.0, 500.0, 15); t.update(128.0, 128.0, here, true); ok(t.loaded.size() == 49 and t._missing(128.0, 128.0, here) == 0, "a slow machine: longer than the patience in all, but always moving (%d of 49)" % t.loaded.size())
+	t.update(7808.0, 128.0, here, true); var alive: int = t.source.live.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
+	ok(t.loaded.size() == 49 and alive == 49, "after a jump the old place is gone from memory at once (%d nodes)" % alive); t.free()
+	t = S.call(1.0, 500.0, 0); t.source.never = true; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0; ok(ms > 250 and ms < 1500 and t._missing(128.0, 128.0, here) == 49, "loading that stands still is given up (%d ms)" % ms); t.free()
+
 func _stream_memory() -> void:
 	var t := _drive(StandinWorld.new(), 3000, "memory")
 	var before := (t.loaded.values()[0].node as Node3D).position; t.rebase(PackedFloat64Array([256.0, 0.0, -2048.0]))
