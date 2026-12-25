@@ -13,7 +13,8 @@ var _seat_p := PackedVector3Array(); var _seat_yaw := PackedFloat32Array()
 var walkers: Array = []
 var still: Array = []
 var _r := RandomNumberGenerator.new()
-var _t := 0.0; var _ask := 0.0; var _fresh := true; var _last := Vector3.ZERO
+var _id := 0; var _cross := {}            # number of the next person; crossing groups: how much they stand (1) or walk (0)
+var _t := 0.0; var _ask := 0.0; var _step := 0.0; var _fresh := true; var _last := Vector3.ZERO
 
 func _init() -> void: add_child(crowd)
 
@@ -41,12 +42,14 @@ func dress(temperature: float) -> void:
 	if s != season and (season == "" or walkers.is_empty() or _fresh):
 		if crowd.load_season(s): season = s; walkers = []; still = []; _fresh = true
 
+func _next() -> int: _id += 1; return _id
+
 func _body() -> Vector2i: return Vector2i(crowd.walkers[_r.randi() % crowd.walkers.size()], _r.randi() % int(crowd.info.colours))
 
 ## ctx: x, z of the car, fwd (Vector2), origin, eye (camera, relative to origin), hour, rain, cut, crossings
 func step(delta: float, ctx: Dictionary) -> void:
 	if crowd.info.is_empty() or _p.is_empty(): return
-	_t += delta; _ask -= delta; var car := Vector3(ctx.x, 0.0, ctx.z); var o := Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])
+	_t += delta; _step = delta; _ask -= delta; var car := Vector3(ctx.x, 0.0, ctx.z); var o := Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])
 	if ctx.get("cut", false) or car.distance_to(_last) > 60.0: _fresh = true; walkers = []; still = []
 	_last = car
 	if _ask <= 0.0 or _fresh: _ask = 0.5; _fill(car, ctx.fwd, ctx, _fresh); _fresh = false
@@ -56,7 +59,7 @@ func step(delta: float, ctx: Dictionary) -> void:
 		for w: Dictionary in walkers: if _blocked(w.p + (Vector3(_p[_from[w.walk] + 1].x - _p[_from[w.walk]].x, 0, _p[_from[w.walk] + 1].z - _p[_from[w.walk]].z)).normalized() * w.dir * 2.0): w.dir = -w.dir      # they turn round before it
 	for w: Dictionary in walkers: _walk(w, delta, o, eye, wet)
 	for s: Dictionary in still:
-		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella")
+		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.get_or_add("id", _next()))
 	_crossings(ctx.get("crossings", []), o, eye, wet)
 	crowd.flush()
 
@@ -122,7 +125,7 @@ func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> 
 	var h := _where(w); var yaw := atan2(-h.x, -h.z); w.yaw = yaw if w.new else lerp_angle(w.yaw, yaw, 1.0 - exp(-delta * 4.0)); w.dist += w.v * delta
 	if w.new: w.new = false; w.gap = Vector3.ZERO
 	w.gap *= exp(-delta * 1.6); var p: Vector3 = w.p + w.gap - o; var umb: bool = wet and w.umb and crowd.has_clip(w.body, "walk_umbrella")
-	crowd.add(w.body, w.col, p, w.yaw, crowd.row(w.body, "walk_umbrella" if umb else w.clip, w.dist), 0.0, 0.0, p.distance_to(eye), umb)
+	crowd.add(w.body, w.col, p, w.yaw, crowd.row(w.body, "walk_umbrella" if umb else w.clip, w.dist, w.col), 0.0, 0.0, p.distance_to(eye), umb, w.get_or_add("id", _next()))
 
 ## At the end of a line: go on along the nearest other line, or turn round.
 func _turn(w: Dictionary, end: float) -> void:
@@ -147,8 +150,12 @@ func _group(i: int, p: Vector3, yaw: float, u: float) -> void:
 
 ## The director's groups on the crossings. Nobody trails more than 0.9 m behind the group: it clears the road only a second before the cars go.
 func _crossings(list: Array, o: Vector3, eye: Vector3, wet: bool) -> void:
+	var now := {}
 	for g: Dictionary in list:
+		var was: Array = _cross.get(g.seed, [0.0 if g.walking else 1.0, 0.0]); var stand := move_toward(float(was[0]), 0.0 if g.walking else 1.0, _step / 0.45); now[g.seed] = [stand, 0.0]      # from standing to walking within half a second
 		var at := Vector3(g.at.x, g.get("y", g.at.y) if g.at is Vector3 else g.get("y", 0.0), g.at.z if g.at is Vector3 else g.at.y); var d := Vector3(g.dir.x, 0.0, g.dir.z if g.dir is Vector3 else g.dir.y).normalized(); var yaw := atan2(-d.x, -d.z); var side := Vector3(-d.z, 0.0, d.x)
 		for k in int(g.count):
-			var h := hash([g.seed, k]); var b: int = crowd.walkers[h % crowd.walkers.size()]; var p := at + side * (((h >> 8) % 100) * 0.028 - 1.4) - d * (((h >> 16) % 100) * 0.009) - o; var umb := wet and (h >> 5) % 10 < 6; var clip := ("walk_umbrella" if umb and crowd.has_clip(b, "walk_umbrella") else "walk_walk") if g.walking else ("umbrella" if umb and crowd.has_clip(b, "umbrella") else "wait")
-			crowd.add(b, (h >> 11) % int(crowd.info.colours), p, yaw, crowd.row(b, clip, (at.dot(d) if g.walking else _t) + (h >> 20) % 7), 0.0, 0.0, p.distance_to(eye), umb and "umbrella" in clip)
+			var h := hash([g.seed, k]); var b: int = crowd.walkers[h % crowd.walkers.size()]; var p := at + side * (((h >> 8) % 100) * 0.028 - 1.4) - d * (((h >> 16) % 100) * 0.009) - o; var umb := wet and (h >> 5) % 10 < 6; var c := (h >> 11) % int(crowd.info.colours); var ph := float((h >> 20) % 7)
+			var go := crowd.row(b, "walk_umbrella" if umb and crowd.has_clip(b, "walk_umbrella") else "walk_walk", at.dot(d) + ph, c); var rest := crowd.row(b, "umbrella" if umb and crowd.has_clip(b, "umbrella") else "wait", _t + ph)
+			crowd.add(b, c, p, yaw, go if stand < 1.0 else rest, rest, stand if stand < 1.0 else 0.0, p.distance_to(eye), umb, 1000000000 + h % 1000000000)
+	_cross = now

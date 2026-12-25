@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""The people of the streets: avatar library (mesh, skin, cloth from photographs of the makers, MIT licence) and its recorded motion -> cache/runtime/cast/raw/people_folk.p9ca, sheets -> cache/runtime/cast/folk/sheet.
+folk.py [--only=Name,...]   after folk_fetch.sh, folk_skin.py, folk_read.py (install.sh does it all)
+Per person: four detail levels (the two far ones packed so that EVERYBODY is one draw call), a table of poses with pinned feet, sixteen sets of colours, a mask that says what is cloth of the upper body, what is skin."""
+import os, sys, time
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE]
+import folk_move as M  # noqa: E402
+import store  # noqa: E402
+F = os.path.join(ROOT, "cache", "runtime", "cast", "folk"); OUT = os.path.join(ROOT, "cache", "runtime", "cast", "raw"); C = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])
+FPS = 8; LONG = 8.5; COLOURS = 16; TRIS = (7400, 2700, 900, 260)
+# name: where they belong (s summer street, a cooler days, e evening, b beach, j jogs, c child, p police, g guard, w works, o office), colour of the top may change, colour of the trousers may change
+CAST = {"Female_Adult_01": "sa T", "Female_Adult_02": "a T", "Female_Adult_03": "se T", "Female_Adult_05": "a", "Female_Adult_08": "sa T", "Female_Adult_11": "ae", "Female_Adult_12": "sa", "Female_Adult_13": "sa", "Female_Adult_14": "a", "Female_Adult_15": "sa T",
+        "Female_Adult_17": "s T", "Female_Party_01": "se", "Female_Party_02": "se", "Business_Female_01": "ao", "Sports_Female_01": "b", "Sports_Female_02": "sj T",
+        "Male_Adult_01": "s T", "Male_Adult_02": "a T", "Male_Adult_04": "a", "Male_Adult_06": "sa T", "Male_Adult_08": "sae T", "Male_Adult_09": "s T", "Male_Adult_11": "se T", "Male_Adult_12": "sa", "Male_Adult_14": "sa T", "Male_Adult_16": "s T",
+        "Male_Adult_18": "sa T", "Male_Adult_20": "a T", "Business_Male_05": "o", "Business_Male_06": "soe T", "Business_Male_07": "so T", "Male_Child_01": "c T", "Male_Child_02": "c T", "Female_Child_01": "c T", "Sports_Male_01": "b", "Sports_Male_04": "j T",
+        "Security_Male_01": "g", "Security_Female_01": "g", "Police_Male_06": "p", "Delivery_Male_01": "a", "Construction_Male_07": "w"}
+# cloth of a warm city: linear-ish display colours; the first four sets keep the garment as it was made
+TOPS = [None, None, None, None, (.90, .90, .88), (.62, .76, .90), (.93, .62, .52), (.60, .83, .74), (.13, .17, .28), (.10, .10, .11), (.62, .62, .63), (.80, .70, .55), (.94, .80, .42), (.72, .18, .17), (.12, .42, .45), (.52, .56, .40)]
+lum = lambda c: c @ np.array([.2126, .7152, .0722])
+
+
+def load(n): return np.load(os.path.join(F, "npz", n + ".npz"))
+
+
+def collapse(names):
+    out = []
+    for b in names:
+        b = b.replace("Bip01 ", ""); s = b[:2]; k = b[2:]
+        if b in M.CHAIN: t = b
+        elif s in ("L ", "R ") and k.startswith("Finger"): t = s + ("Finger0" if k[6] == "0" else "Finger2" if len(k) == 7 else "Finger21")
+        elif s in ("L ", "R ") and k.startswith("Toe"): t = s + "Toe0"
+        elif s in ("L ", "R "): t = s + next((q for q in ("Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot") if q[:4] in k), "UpperArm")
+        else: t = "Head"
+        out.append(M.IX[t] if b != "Bip01" else 0)
+    return np.array(out)
+
+
+def model(n):
+    z = load(n); B = M.body(z); col = collapse([str(b) for b in z["bones"]]); W = np.zeros((len(z["co"]), len(M.BONES)))
+    for i, c in enumerate(col): W[:, c] += z["w"][:, i]
+    V = z["co"] @ M.TURN.T; lv = z["lv"]; uv = z["uv"].copy(); tri, mat = z["tri"], z["mat"]; names = [str(x) for x in z["mats"]]; part = np.zeros(len(lv), int)
+    for i, m in enumerate(names):
+        c = tri[mat == i].ravel(); part[c] = 0 if "body" in m else 1 if "head" in m else 2 if "opacity" in m else 3
+    v = uv[:, 1]; uv[:, 1] = 1 - v; sheet = np.zeros_like(uv); k = part == 0; sheet[k] = uv[k] * [1, 2 / 3]; k = part == 1; sheet[k] = uv[k] * [.5, 1 / 3] + [0, 2 / 3]; k = part == 2; sheet[k] = uv[k] * [.5, 1 / 3] + [.5, 2 / 3]
+    key = np.concatenate([lv[:, None], np.round(sheet * 8192), np.round(z["no"] * 60)], 1); _, u, J = np.unique(key, axis=0, return_index=True, return_inverse=True); J = J.ravel(); I = J[tri]; keep = part[tri[:, 0]] < 3; I = I[keep]; hair = part[tri[keep, 0]] == 2
+    w = W[lv[u]]; o = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, o, 1); ww /= np.maximum(ww.sum(1, keepdims=True), 1e-9)
+    return B, dict(p=V[lv[u]], n=z["no"][u] @ M.TURN.T, uv=sheet[u], j=o, w=ww, i=I, hair=hair, part=part[u])
+
+
+def shade(m, dirs=64):
+    """How open to the sky each point is, by the body itself: armpits, neck, between the legs."""
+    p, I = m["p"], m["i"][~m["hair"]]; r = np.random.default_rng(3); a, b, c = p[I[:, 0]], p[I[:, 1]], p[I[:, 2]]; ar = np.linalg.norm(np.cross(b - a, c - a), axis=1); q = r.choice(len(I), 90000, p=ar / ar.sum()); u, v = r.random((2, 90000)); f = u + v > 1; u[f], v[f] = 1 - u[f], 1 - v[f]; S = np.concatenate([a[q] + (b - a)[q] * u[:, None] + (c - a)[q] * v[:, None], p]); out = np.zeros(len(p)); tot = np.zeros(len(p)); cell = .011
+    for k in range(dirs):
+        z = 1 - 1.55 * (k + .5) / dirs; t = k * 2.39996; d = np.array([np.cos(t) * np.sqrt(1 - z * z), np.sin(t) * np.sqrt(1 - z * z), z]); x = M.unit(np.cross(d, [.3, .8, .1])); y = np.cross(d, x); g = np.floor(np.stack([S @ x, S @ y], 1) / cell).astype(int); g -= g.min(0); id_ = g[:, 0] * (g[:, 1].max() + 1) + g[:, 1]; h = S @ d; top = np.full(id_.max() + 1, -9.); np.maximum.at(top, id_, h)
+        co = np.maximum(m["n"] @ d, 0) * (1 if z > 0 else .5); out += co * (top[id_[-len(p):]] < h[-len(p):] + .022 + .02 * (1 - np.minimum(co, 1))); tot += co
+    return np.clip(out / np.maximum(tot, 1e-6), 0, 1)
+
+
+def paint(n, m, H):
+    """Sheets as the app wants them: colour as it is; normal x, y, gloss, and what the cloth is (1 top that may change colour, .5 skin, 0 the rest; for hair cards their cover)."""
+    from PIL import Image
+    c = Image.open(os.path.join(F, "tex", n + "_c.png")); g = np.asarray(Image.open(os.path.join(F, "tex", n + "_n.png")), np.uint8); h, w = g.shape[:2]; A = np.asarray(c.resize((w, h), Image.BOX), np.float32) / 255; rgb = A[..., :3]; body = w
+    zmap = np.full((h, w), -1.); arm = np.zeros((h, w)); hand = np.zeros((h, w)); I = m["i"][~m["hair"]]; px = m["uv"] * [w, h]; W = np.zeros((len(m["p"]), len(M.BONES))); np.put_along_axis(W, m["j"], m["w"], 1)
+    ia = [M.IX[f"{s} {b}"] for s in M.SIDE for b in ("UpperArm", "Forearm", "Clavicle")]; ih = [M.IX[f"{s} {b}"] for s in M.SIDE for b in ("Hand", "Finger2", "Finger21", "Finger0")]; wa, wh = W[:, ia].sum(1), W[:, ih].sum(1)
+    for t in I:
+        e = px[t]; k = int(np.ceil(max(np.linalg.norm(e[0] - e[1]), np.linalg.norm(e[1] - e[2]), np.linalg.norm(e[2] - e[0])) * 1.3)) + 1; a, b = np.meshgrid(np.linspace(0, 1, k + 1), np.linspace(0, 1, k + 1)); s = a + b <= 1.0001; a, b = a[s], b[s]; q = e[0] + (e[1] - e[0]) * a[:, None] + (e[2] - e[0]) * b[:, None]; x = np.clip(q.astype(int), 0, [w - 1, h - 1]); f = lambda v: v[t[0]] * (1 - a - b) + v[t[1]] * a + v[t[2]] * b
+        zmap[x[:, 1], x[:, 0]] = f(m["p"][:, 2]); arm[x[:, 1], x[:, 0]] = f(wa); hand[x[:, 1], x[:, 0]] = f(wh)
+    face = rgb[body + int(.30 * w / 2):body + int(.42 * w / 2), int(.40 * w / 2):int(.60 * w / 2)].reshape(-1, 3); ref = np.median(face, 0); s = rgb.sum(2) + 1e-3; ch = rgb / s[..., None]; rc = ref / ref.sum(); dist = np.hypot(ch[..., 0] - rc[0], ch[..., 1] - rc[1]); L = lum(rgb); skin = np.clip((.062 - dist) / .02, 0, 1) * np.clip((L / lum(ref) - .38) / .1, 0, 1) * np.clip((1.75 - L / lum(ref)) / .2, 0, 1); skin = np.where(hand > .6, 1, skin); used = zmap >= 0
+    top = used & (hand < .3) & ((zmap > .60 * H) & (zmap < .87 * H) | (arm > .35)); T = np.zeros((h, w)); med = .3
+    if "T" in CAST[n].split()[-1]:
+        core = used & (zmap > .64 * H) & (zmap < .78 * H) & (arm < .2) & (skin < .4) & (np.arange(h)[:, None] < body); c0 = np.median(rgb[core], 0); l0 = lum(c0); med = float(lum(np.median(rgb[core] ** 2.2, 0))); k0 = c0 / (c0.sum() + 1e-3); low = used & (zmap > .47 * H) & (hand < .3)
+        near = np.clip((.075 - np.hypot(ch[..., 0] - k0[0], ch[..., 1] - k0[1])) / .025, 0, 1) if l0 > .12 else np.clip((3.2 - L / (l0 + .02)) / 1., 0, 1); T = near * (1 - skin * (dist < .035)) * np.where(top, 1, np.where(low & (np.abs(np.log((L + .02) / (l0 + .02))) < .45), near, 0)); T[np.arange(h) >= body] *= .0
+        T = np.asarray(Image.fromarray((T * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.BOX).resize((w, h), Image.BILINEAR), np.float32) / 255; T = np.clip(T * 1.6 - .3, 0, 1)
+    a = np.where(T > .3, .55 + .45 * T, .5 * skin * used); a[body:, w // 2:] = A[body:, w // 2:, 3]; os.makedirs(os.path.join(F, "sheet"), exist_ok=True)
+    c.convert("RGB").save(os.path.join(F, "sheet", n + "_c.png"), compress_level=1); Image.fromarray(np.dstack([g, np.rint(a * 255).astype(np.uint8)])).save(os.path.join(F, "sheet", n + "_n.png"), compress_level=1)
+    return med, [float(x) for x in ref]
+
+
+def level(m, lod, n):
+    import meshoptimizer as mo
+    I = m["i"]; parts = []
+    for h in (False, True):
+        J = I[m["hair"] == h]
+        if not len(J) or h and lod > 1: continue
+        share = min(1., TRIS[lod] / len(I))
+        if share < 1:
+            a = np.concatenate([m["n"], m["uv"] * 3], 1).astype(np.float32); d = np.zeros(J.size, np.uint32); k = mo.simplify_with_attributes(d, J.ravel().astype(np.uint32), m["p"].astype(np.float32), a, np.array([.012, .012, .012, .05, .05], np.float32), target_index_count=int(len(J) * share) * 3, target_error=1., options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=np.zeros(1, np.float32)); q = d[:k].reshape(-1, 3)
+            if len(q) > TRIS[lod] * 1.15:                                # many small islands of the sheet: seams may then be bridged
+                d = np.zeros(J.size, np.uint32); k = mo.simplify_sloppy(d, J.ravel().astype(np.uint32), m["p"].astype(np.float32), target_index_count=int(TRIS[lod] * 1.) * 3, target_error=1.); q = d[:k].reshape(-1, 3)
+            J = q.astype(int)
+        parts.append(J)
+    return parts
+
+
+# ---------------------------------------------------------------- motion
+WALK = dict(m=["m_walk_neutral", "m_walk_neutral_01", "m_walk_neutral_02", "m_walk_cool_02", "m_walk_cool_01"], f=["f_walk_neutral", "f_walk_neutral_01", "f_walk_neutral_02", "f_walk_self-assured", "f_walk_neutral_03"])
+SLOW = dict(m=["m_walk_neutral_01", "m_walk_slow_01", "m_walk_slow_02", "m_walk_cool_01"], f=["f_walk_slow_01", "f_walk_slow_02", "f_walk_stroll_01", "f_walk_cool_01"])
+JOG = dict(m=["m_run_slow_01", "m_run_slow_02"], f=["f_run_slow_01", "f_run_slow_02"])
+IDLE = ["idle_neutral_01", "idle_neutral_02", "idle_neutral_03", "idle_neutral_05", "idle_neutral_07", "idle_neutral_09"]
+
+
+class Person:
+    def __init__(s, n, B, m, H):
+        z = load(n); s.B, s.H, s.n = B, H, n; s.r = np.random.default_rng(sum(map(ord, n))); s.g = "f" if "Female" in n else "m"; W = np.zeros((len(m["p"]), len(M.BONES))); np.put_along_axis(W, m["j"], m["w"], 1); s.sole = {}; s.rows, s.clips = [], {}; names = [str(b) for b in z["bones"]]
+        s.inv = {b: B["R"][b].T for b in M.CHAIN}; s.thumb = {d: B["R"][f"{d} Finger0"].T @ (M.TURN @ z["rest"][names.index(f"Bip01 {d} Finger02")][:3, 3] - B["P"][f"{d} Finger0"]) for d in M.SIDE}
+        for d in M.SIDE:
+            q = m["p"][W[:, [M.IX[f"{d} Foot"], M.IX[f"{d} Toe0"]]].sum(1) > .6]; low = q[:, 2].min(); y0, y1 = q[:, 1].min(), q[:, 1].max(); at = lambda lo, hi: (lambda k: np.array([k[:, 0].mean(), k[:, 1].mean(), k[:, 2].min()]))(q[(q[:, 1] >= y0 + (y1 - y0) * lo) & (q[:, 1] <= y0 + (y1 - y0) * hi)])
+            f, t = B["P"][f"{d} Foot"], B["P"][f"{d} Toe0"]; s.sole[d] = [B["R"][f"{d} Foot"].T @ (at(0, .16) - f), B["R"][f"{d} Toe0"].T @ (at(.62, .76) - t), B["R"][f"{d} Toe0"].T @ (at(.86, .97) - t)]
+        s.slip = []
+
+    def rec(s, n): return M.motion(load(f"{s.g}_{n}" if n[1] != "_" else n))
+    def pick(s, l): return l[s.r.integers(len(l))]
+
+    def put(s, name, R, P, prop=None, **kw):
+        k = len(P["Pelvis"]); A = np.zeros((k, len(M.BONES), 3, 4))
+        for i, b in enumerate(M.CHAIN): q = R[b] @ s.inv[b]; A[:, i, :, :3] = q; A[:, i, :, 3] = P[b] - q @ s.B["P"][b]
+        if prop:
+            what, hand, Rl, pl = prop; i = M.IX[what]; A[:, i, :, :3] = R[f"{hand} Hand"] @ Rl; A[:, i, :, 3] = P[f"{hand} Hand"] + M.app(R[f"{hand} Hand"], pl)
+        G = np.zeros_like(A); G[..., :3] = C @ A[..., :3] @ C.T; G[..., 3] = A[..., 3] @ C.T; s.clips[name] = dict(row=sum(len(r) for r in s.rows), frames=k - 1, **kw); s.rows.append(G)
+
+    def hold(s, R, P, what, hand):
+        """A thing in the hand: turned as it must be in the middle of the clip, then it goes with the hand."""
+        k = len(P["Pelvis"]) // 2; h = f"{hand} Hand"; grip = (P[f"{hand} Finger21"][k] + P[f"{hand} Finger0"][k] + R[f"{hand} Finger0"][k] @ s.thumb[hand]) / 2; eye = P["Head"][k] + [0, .06, .09]; up = np.array([0, 0, 1.])
+        if what == "phone":
+            y = M.unit(eye - grip); f = M.unit(P[f"{hand} Finger2"][k] - P[h][k]); z = M.unit(f - y * (f @ y)); grip = grip + y * .012 + z * .02
+        elif what == "ear":
+            what = "phone"; side = 1 if P[h][k][0] > P["Head"][k][0] else -1; y = np.array([-side, 0, 0.]); z = M.unit(np.array([0, -.45, .9])); grip = grip + y * .01
+        elif what == "umbrella": z = M.unit(P["Head"][k] + [0, .10, .95] - grip); y = M.unit(np.cross(z, [1., 0, 0]))
+        else: z = up; y = np.array([0, 1., 0])
+        x = np.cross(y, z); return what, hand, R[h][k].T @ np.stack([x, y, z], 1), R[h][k].T @ (grip - P[h][k])
+
+    def gait(s, name, rec, arms=None, what=None, sides=None, head=0.):
+        m = s.rec(rec); n = len(m["P"]["Pelvis"]) - 1; R = {b: v[:n].copy() for b, v in m["R"].items()}; k = M.leg(s.B) / M.legm(m); p = m["P"]["Pelvis"][:n] * k; travel = (m["P"]["Pelvis"][n, 1] - m["P"]["Pelvis"][0, 1]) * k / n; p[:, 1] -= np.arange(n) * travel; p[:, :2] -= p[:, :2].mean(0)
+        if arms: a = s.rec(arms); sides = sides or [s.hand(a)]; M.overlay(R, a, sides, head, .25)
+        P = M.fk(s.B, R, p); i = M.ground(s.B, R, P, travel, s.sole); s.slip.append([name, max(i[d]["miss"][i[d]["on"]].max() for d in M.SIDE)]); prop = s.hold(R, P, what, sides[0]) if what else None
+        for D in (R, P):
+            for b in D: D[b] = np.concatenate([D[b], D[b][:1]])
+        s.put(name, R, P, prop, stride=travel * n, speed=travel * n / (n / m["fps"]))
+
+    def hand(s, a): return max(M.SIDE, key=lambda d: a["P"][f"{d} Hand"][:, 2].mean())
+
+    def still(s, name, rec, what=None, seat=False, arms=None, head=0., long=LONG):
+        m = s.rec(rec); n0 = len(m["P"]["Pelvis"]); n = min(int(long * FPS), int((n0 - 1) / m["fps"] * FPS)); start = int(s.r.integers(0, max(1, n0 - 1 - int(n / FPS * m["fps"])))) if not what else 0; x = np.minimum(start + np.arange(n) / FPS * m["fps"], n0 - 1.001); i = x.astype(int); f = (x - i); R = {b: M.ortho(v[i] * (1 - f)[:, None, None] + v[i + 1] * f[:, None, None]) for b, v in m["R"].items()}; q = m["P"]["Pelvis"]; p = (q[i] * (1 - f)[:, None] + q[i + 1] * f[:, None]) * (M.leg(s.B) / M.legm(m)); p[:, :2] -= p[:, :2].mean(0); sides = None
+        if arms: a = s.rec(arms); sides = [s.hand(a)] if what else list(M.SIDE); M.overlay(R, a, sides, head, .6)
+        elif what: sides = [s.hand(m)]
+        M.closed(R, dict(Pelvis=p), 6)
+        if seat: p[:, 2] += .46 + .052 * s.H - p[:, 2].mean(); p[:, 1] += .02
+        P = M.fk(s.B, R, p); info = M.ground(s.B, R, P, 0., s.sole); s.slip.append([name, max(info[d]["miss"].max() for d in M.SIDE)]); prop = s.hold(R, P, what, sides[0]) if what else None
+        for D in (R, P):
+            for b in D: D[b] = np.concatenate([D[b], D[b][:1]])
+        s.put(name, R, P, prop, fps=FPS)
+
+    def all(s, tags):
+        w = s.pick(WALK[s.g]); s.gait("walk_walk", w)
+        if "j" in tags or "b" in tags or "s" in tags: s.gait("jog", s.pick(JOG[s.g]))
+        s.gait("walk_talk", s.pick(SLOW[s.g])); s.gait("walk_pockets", s.pick(SLOW[s.g])); ids = list(s.r.permutation(IDLE))
+        s.still("wait", ids[0]); s.still("look", s.pick(["idle_look_around_01", "idle_look_around_02"])); s.still("chat", s.pick(["gestic_talk_neutral_01", "gestic_talk_neutral_02", "gestic_talk_relaxed_01", "gestic_listen_neutral_01", "gestic_listen_relaxed_01"])); s.still("crossed", ids[1]); s.still("laugh", "gestic_laugh_low", long=5.)
+        s.still("phone", "cell_phone_textmessage", "phone")
+        if "c" not in tags:
+            s.gait("walk_phone", w, "cell_phone_textmessage", "phone", head=.75); s.gait("walk_coffee", w, "drink_idle", "cup"); s.gait("walk_umbrella", w, "umbrella_idle_01", "umbrella"); s.still("umbrella", "umbrella_idle_01", "umbrella"); s.still("coffee", s.pick(["drink_idle", "drink_drinking"]), "cup"); s.still("call", "cell_phone_talk_01", "ear"); s.still("photo", "take_picture", "phone", long=5.)
+            s.still("sit_sit", s.pick(["sit_chair_idle_neutral_01", "sit_chair_idle_neutral_02", "sit_chair_idle_relaxed_01"]), seat=True); s.still("sit_phone", "sit_chair_breathe_01", "phone", seat=True, arms="cell_phone_textmessage", head=.6); s.still("sit_chat", s.pick(["sit_table_gestic_shrug_01", "sit_table_gestic_thoughtful", "sit_chair_idle_relaxed_01"]), seat=True)
+        if "e" in tags: s.still("dance", s.pick(["dancing_cool", "dancing_neutral"]), long=7.)
+
+
+def things():
+    """Umbrella, phone and cup in their own frames (z up along the shaft, the screen looks along y): points, normals, colour, bone, triangles."""
+    P, N, K, J, T = [], [], [], [], []
+    def grid(p, col, bone, closed_u=False, flat=False):
+        p = np.asarray(p, float); a, b = p.shape[:2]; base = sum(len(x) for x in P); du = np.gradient(p, axis=1) if not closed_u else np.roll(p, -1, 1) - np.roll(p, 1, 1); dv = np.gradient(p, axis=0); n = M.unit(np.cross(du, dv) + 1e-12); P.append(p.reshape(-1, 3)); N.append(n.reshape(-1, 3)); K.append(np.tile(col, (a * b, 1))); J.append(np.full(a * b, M.IX[bone])); w = b if closed_u else b - 1
+        q = np.array([[i * b + j, i * b + (j + 1) % b, (i + 1) * b + (j + 1) % b, (i + 1) * b + j] for i in range(a - 1) for j in range(w)]) + base; T.append(np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]))
+    def tube(rs, zs, col, bone, k=8): t = np.arange(k) * 2 * np.pi / k; grid([[[r * np.cos(a), r * np.sin(a), z] for a in t] for r, z in zip(rs, zs)], col, bone, True)
+    def box(x, y, z, col, bone):
+        c = np.array([[i, j, k] for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]) * [x / 2, y / 2, z / 2]
+        for f in ([0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]): q = c[f]; grid([[q[0], q[1]], [q[3], q[2]]], col, bone)
+    n = 32; t = np.arange(n) * 2 * np.pi / n; rib = np.cos(t * 4) ** 2; rings = []
+    for u in np.linspace(.02, 1, 7): rings.append([[u * .54 * (1 - .045 * (1 - r) * u) * np.cos(a), u * .54 * (1 - .045 * (1 - r) * u) * np.sin(a), .80 - .20 * u ** 2.1 - .018 * (1 - r) * u] for a, r in zip(t, rib)])
+    grid(rings, (1, 1, 1, 1.), "umbrella", True); grid(np.array(rings)[::-1] - [0, 0, .004], (.72, .72, .72, 1.), "umbrella", True); tube([.006, .006], [-.02, .80], (.35, .35, .36, 0.), "umbrella", 6); tube([.004, .012, .013, .010], [-.10, -.09, 0., .035], (.05, .05, .05, 0.), "umbrella"); tube([.006, .002], [.80, .86], (.3, .3, .3, 0.), "umbrella", 6)
+    box(.074, .008, .152, (.03, .03, .035, 0.), "phone"); g = np.array([[[-.034, .0044, -.071], [.034, .0044, -.071]], [[-.034, .0044, .071], [.034, .0044, .071]]]); grid(g[:, ::-1], (.02, .02, .025, .5), "phone")
+    tube([.0285, .037, .037], [-.05, .045, .046], (.86, .85, .82, 0.), "cup", 12); tube([.0305, .0365], [-.022, .022], (.42, .30, .20, 0.), "cup", 12); tube([.039, .039, .034, .002], [.045, .053, .058, .058], (.93, .93, .92, 0.), "cup", 12)
+    P, N, K, J, T = (np.concatenate(x) for x in (P, N, K, J, T)); return P, N, K, J, T
+
+
+def person(n):
+    t = time.time(); B, m = model(n); H = float(m["p"][:, 2].max()); m["ao"] = shade(m); med, skin = paint(n, m, H); q = Person(n, B, m, H); tags = CAST[n].split()[0]; q.all(tags); A = np.concatenate(q.rows); arrays = {"pose": A.reshape(len(A), -1, 4).astype(np.float16)}; tris = []
+    w = np.rint(m["w"] * 255).astype(int); w[:, 0] += 255 - w.sum(1); G = dict(p=(m["p"] @ C.T).astype(np.float32), n=(m["n"] @ C.T).astype(np.float32), uv=m["uv"].astype(np.float32), j=m["j"].astype(np.uint8), w=np.clip(w, 0, 255).astype(np.uint8), ao=np.rint(m["ao"] * 255).astype(np.uint8))
+    for l in range(4):
+        parts = level(m, l, n); tris.append(int(sum(len(x) for x in parts)))
+        for h, I in enumerate(parts):
+            if l < 2:
+                u, J = np.unique(I.ravel(), return_inverse=True)
+                for k, v in G.items(): arrays[f"l{l}{'h' if h else ''}_{k}"] = v[u]
+                arrays[f"l{l}{'h' if h else ''}_i"] = J.reshape(-1, 3)[:, ::-1].astype(np.int32)
+            else:                                                        # two pixels a corner: place + bones and weight in one whole number; sheet place + normal folded to two numbers
+                v = I[:, ::-1].ravel(); o = np.argsort(-m["w"][v], 1)[:, :2]; b = np.take_along_axis(m["j"][v], o, 1); g = np.take_along_axis(m["w"][v], o, 1); g = np.rint(g[:, 0] / np.maximum(g.sum(1), 1e-6) * 255).astype(int); d = G["n"][v]; f = d[:, :2] / np.abs(d).sum(1, keepdims=True); f = np.where(d[:, 2:] < 0, (1 - np.abs(f[:, ::-1])) * np.where(f >= 0, 1, -1), f)
+                arrays[f"l{l}_far"] = np.concatenate([G["p"][v], (b[:, :1] * 2 ** 18 + b[:, 1:] * 2 ** 13 + g[:, None] // 2 * 2 ** 6 + G["ao"][v][:, None] // 4).astype(np.float32), G["uv"][v], f.astype(np.float32)], 1).astype(np.float32)
+    T = [c if "T" in CAST[n].split()[-1] else None for c in TOPS]; T = [c if c is None or not (lum(np.array(c)) > .35 and med < .10) else None for c in T]      # what is black by its own weave cannot be made white
+    info = dict(name=n, kind="child" if "c" in tags else "adult", tags=tags, height=H, female=q.g == "f", tris=tris, rows=len(A), clips=q.clips, top_mean=med, skin=skin, tops=T, feet=[[float(x) for x in C @ ((lambda a, b: (a + b) / 2)(*[B["P"][f"{d} {k}"] + B["R"][f"{d} {k}"] @ q.sole[d][z] for k, z in (("Foot", 0), ("Toe0", 2))]))] for d in M.SIDE], hair=bool(m["hair"].any())); return n, arrays, info, sorted(q.slip, key=lambda x: -x[1])[:2], time.time() - t
+
+
+if __name__ == "__main__":
+    only = next((a[7:].split(",") for a in sys.argv if a.startswith("--only=")), None); names = [n for n in CAST if not only or n in only]; t = time.time(); arrays, bodies = {}, []
+    with ProcessPoolExecutor(int(os.environ.get("P992_JOBS", 2))) as ex:
+        for n, a, info, slip, dt in ex.map(person, names):
+            i = len(bodies); arrays.update({f"b{i}_{k}": v for k, v in a.items()}); bodies.append(info); print(f"{n}: {info['tris']} triangles, {info['rows']} rows, legs too short by {[(k, round(x * 1000)) for k, x in slip]} mm, {dt:.0f} s", flush=True)
+    P, N, K, J, I = things(); arrays.update(thing_p=(P @ C.T).astype(np.float32), thing_n=(N @ C.T).astype(np.float32), thing_c=np.rint(np.clip(K, 0, 1) * 255).astype(np.uint8), thing_j=J.astype(np.uint8), thing_i=I[:, ::-1].astype(np.int32))
+    out = os.path.join(OUT, "people_folk.p9ca"); store.save(out, dict(bones=len(M.BONES), feet=[M.IX["L Foot"], M.IX["R Foot"]], colours=COLOURS, bodies=bodies), arrays); print("FOLK", len(bodies), "people,", round(os.path.getsize(out) / 1e6, 1), "MB,", round(time.time() - t), "s")
