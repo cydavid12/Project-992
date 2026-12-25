@@ -14,16 +14,16 @@ Resume here. How things work: `API.md`. One set path per place; the Porsche foll
 | nocturne | 15.5 | 35 | 29 | 51 | loop |
 | elysium | 20.8 | 19 | 0 | 106 | loop |
 
-`paths/<place>.json`. All ten were driven in trials of 1.7 to 2.4 simulated hours: the Porsche touched nothing, ran no red light and, except in Dubai, never left the path. New York's lap really takes about 90 to 100 minutes, thanks to green waves (signals timed along the path).
+`paths/<place>.json`. **Correction:** the first short trials were clean, but more seeds and the first hours of the 7-day tour were not: the Porsche stood for up to two hours in Norway and Tokyo, touched a car once in Norway and a motorcycle once in Miami. Causes found and repaired: oncoming lanes drawn on top of each other (a fault of our own builder), ramps crossing motorways at the same height, a halt in the middle of a lane change, waiting on road stubs, stand-offs with the contact guard. Norway since then: 15 simulated hours on two seeds, no contact, longest stand 0.6 s. The cities are being rebuilt and rechecked.
 
 **Open faults**
-1. Dubai: a jam at a roundabout on Al Khaleej Al Tejari 1 Street (6 minutes once); the car left the path twice in that run.
-2. Other vehicles still touch each other now and then (0 to 3 pairs in 1.7 h in the cities), mostly long ones in turns or where the map's lanes lie too close. The Porsche has its own guard.
+1. Dubai: a roundabout jam (6 minutes once) in an earlier build.
+2. Other vehicles sometimes touch each other in the cities, mostly long ones in turns. `tests/close_lanes.py <place>` lists lanes that lie too close.
 3. A car now and then appears in view by the test's rule (0 to 2 in two hours).
-4. `guests()`: 8 trials, never touched, steers round or waits; one braked at 5.6 m/s2 instead of 3.5 (`tests/guests.gd`).
+4. `guests()`: one trial of eight braked at 5.6 m/s2 instead of 3.5 (`tests/guests.gd`).
 5. Not modelled: Grimsel closed October to May (needs a second, valley path), Tokyo weekend closures, full stops at stop signs.
 
-**Long runs: no result yet.** A 7-day tour and 30 days per place were started in the background at the end of this wave (`/tmp/tools/week.json`, `/tmp/tools/m30_<place>.json` on that machine, lost if it is reclaimed). Table: `tests/report.py`.
+**Long runs: no result yet**; restarted after the repairs.
 
 **Next**
 - Read the long runs, commit the tables to `reports/`.
