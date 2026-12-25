@@ -20,3 +20,19 @@ Same names, parents, materials, lamps and return value, so `Motion/apply.py`, `C
 
 ## Checks
 `chase_check.py` (usage in its header) renders identical-camera pairs, compares them, and tests wheels, wing, wipers, lamps and weather. Sheet: `Handoff/renders/chasecar/chase_pairs.jpg`.
+
+## Report
+**Memory, peak GB** (draft, loop frame 0, 1280x832, 4 samples; one run each):
+
+| | finished car | chase car | no car |
+|---|---|---|---|
+| Dubai | 7.21 | 4.10 | 3.64 |
+| Swiss Alps | 4.44 | 3.41 | 2.72 |
+| empty scene, draft / final | 2.48 / 2.77 | 1.70 / 1.68 | 1.15 |
+
+**Time:** car ready in 2 to 10 s inside a scene instead of 210 to 227 s. First build 662 s draft, 858 s final (other jobs running). Render time did not change measurably.
+**Triangles:** 4.16 M to 1.33 M (draft), 5.34 M to 1.24 M (final). Of the draft build, the body takes about 80 % of the time; wheels hold the most triangles.
+**Pictures** (2560 px, 40 samples, denoised), mean difference of 255: day 0.15, night 0.28, rain film 1.18. By eye the same. Magnified: lamp glints and highlight lines on the bumper edge shift by about a pixel; rain speckle differs, partly render noise.
+**Works as before:** names, parents, materials, lamp keys, wheels, wing raised, wiper sweep.
+**Differs:** beads, water runs and the Alps' snow clumps are strewn over triangles, so they land elsewhere.
+**Not checked:** a moving clip, the Mac, final quality in a location or in rain, the bead layer side by side, other locations, departure and arrival clips.
