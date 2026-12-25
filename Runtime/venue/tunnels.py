@@ -8,7 +8,7 @@ A drive A to B uses outer(A) + near(B) turned round + near(B) + outer(B), as TUN
 import json, math, os, sys
 import bpyless
 import numpy as np
-import road, tunnel as tn, tunnel_build as tb, tunnel_mouth as tm, tunnel_theme as tt
+import road, tunnel_sign, tunnel as tn, tunnel_build as tb, tunnel_mouth as tm, tunnel_theme as tt
 from bpyless import OUT, ROOT
 
 SLUG = dict(alps="swiss-alps", newyork="new-york")
@@ -220,12 +220,17 @@ def textures(sets):
         cv2.imwrite(f"{d}/macro.png", (M[::-1, :, ::-1] * 255).round().astype(np.uint8))
 
 
+NAME = dict(alps="SWISS ALPS", newyork="NEW YORK")
+
+
 def signs():
     """The overhead sign of every pair: the next place as the place before it would write it. Small meshes, made for all 90 pairs."""
     for a in tt.ORDER:
         for b in tt.ORDER:
             if a == b:
                 continue
+            own = tunnel_sign.SIGNS[a]["rows"]                  # written for the next place of the film order; others get the plain name on the same plate
+            tunnel_sign.SIGNS[a]["rows"] = own if b == tt.next_of(a) else [(NAME.get(b, b.upper()), .66 if len(NAME.get(b, b)) > 8 else 1.0)]
             t = dict(id="t", role="internal", s0=OPEN, s1=OPEN + BORE, style="themed", to=b); L = OPEN + BORE + .5
             surf = road.Surface(road.Segment(dict(id=a, location=a, control_points=[[0, y, 0] for y in np.linspace(0, L, 9)], shoulder=SH,
                 lanes=[dict(id=f"L{i}", width=LW, dir=1) for i in range(LANES)], ego_lane="L1", tunnels=[t])))
@@ -234,6 +239,7 @@ def signs():
             v = g["verts"]; g["verts"] = np.stack([-v[:, 0], OPEN + BORE - (v[:, 1] - OPEN) - OPEN, v[:, 2]], 1)   # same frame as the others: BORE - y is the way in
             s = finish(g, [], CUT, 1e9, 1)
             for w in s.values(): w["col"][:, :3] = math.sqrt(1.0 / 6)
+            tunnel_sign.SIGNS[a]["rows"] = own
             bpyless.write_mesh(os.path.join(OUT, "build", "tunnels", f"sign_{SLUG.get(a, a)}_{SLUG.get(b, b)}"), s)
 
 
