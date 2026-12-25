@@ -80,6 +80,12 @@ func parked(radius: float) -> Array:
 	return out
 
 
+## Vehicles and obstacles the cast draws itself, once per frame before step(): {id, x, z, yaw, speed, length, width, hazard, optional y}.
+func guests(list: Array) -> void:
+	if core != null:
+		core.sim.guests = list
+
+
 func signals(radius: float) -> Array:
 	var p: Vector3 = now.car.pose.origin
 	return core.signals_near(Vector2(p.x, p.z), radius)
