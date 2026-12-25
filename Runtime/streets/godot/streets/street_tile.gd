@@ -24,12 +24,13 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 			if size < 0.4 and l > 0: continue
 			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and (l < 2 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
 	return bytes
+## Names start with f_ so that rt/light does not adopt these lamps a second time: it gets them from the group.
 static func _batch(root: Node3D, n: String, mesh: Mesh, rows: Array, from: float, to: float, shadow: bool, mat: Material) -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = rows.size(); var mid := Vector3.ZERO
 	for r: Array in rows: mid += Vector3(r[0], r[1], r[2]) / rows.size()
 	for i in rows.size():
 		var r: Array = rows[i]; mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2]) - mid)); mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
-	var m := MultiMeshInstance3D.new(); m.name = n; m.multimesh = mm; m.material_override = mat; m.position = mid; m.visibility_range_begin = from; m.visibility_range_end = to
+	var m := MultiMeshInstance3D.new(); m.name = "f_" + n; m.multimesh = mm; m.material_override = mat; m.position = mid; m.visibility_range_begin = from; m.visibility_range_end = to
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m); m.owner = root
 
 ## Lamp heads for the light track: group p992_lamps, meta lamps = Array[Transform3D] (-Y down), meta kind.
