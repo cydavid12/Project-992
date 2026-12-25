@@ -43,7 +43,7 @@ func _tip(pos: Vector3, energy: float, dir: Vector3) -> void:
 	if row < 0 or row in had: return
 	had.append(row); if _bent.size() > 24: _bent.erase(_bent.keys()[0])
 	var w: PackedFloat32Array = node.get_meta("solids"); var stout := w[row * 9 + 7]; var d: Array = st.drawn(node, row); if d.is_empty(): return
-	_lean.append({"d": d, "from": d.map(func(q: Array) -> Transform3D: return q[0].get_instance_transform(q[1])), "axis": Vector3.UP.cross(Vector3(dir.x, 0.0, dir.z)).normalized(), "to": clampf(energy / 60000.0, 0.10, 1.0) * lerpf(0.95, 0.10, clampf((stout - 0.05) / 0.15, 0.0, 1.0)), "t": 0.0, "of": node.get_instance_id()})
+	_lean.append({"d": d, "from": d.map(func(q: Array) -> Transform3D: return q[0].get_instance_transform(q[1])), "axis": Vector3.UP.cross(Vector3(dir.x, 0.0, dir.z)).normalized(), "to": clampf(energy / 18000.0, 0.12, 1.0) * lerpf(0.95, 0.10, clampf((stout - 0.05) / 0.15, 0.0, 1.0)), "t": 0.0, "of": node.get_instance_id()})
 
 func _process(delta: float) -> void:
 	_clock += delta

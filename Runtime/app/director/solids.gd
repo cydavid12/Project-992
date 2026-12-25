@@ -992,6 +992,8 @@ func _bounce(b: Dictionary) -> void:
 	b.vz = nvz
 	var energy : float = 0.5 * reduced * vn * vn
 	var dent := clampf(energy / 80000.0, 0.0, 1.0) * (0.35 + 0.65 * absorb)
+	if _kind[id] == "post":                               # it takes little speed, but all of it on a hand's width of bumper
+		dent = minf(dent * 5.0, 0.6)
 	b.crumple = clampf(float(b.get("crumple", 0.0)) + dent, 0.0, 1.0)
 	b.struck = true
 	if absf(vn) > 0.35:
