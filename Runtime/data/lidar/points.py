@@ -15,7 +15,8 @@ def get(p):
         t.write_bytes(urllib.request.urlopen(B + p, timeout=60).read()); os.replace(t, f)
     return f.read_bytes()
 def merc(lon, lat): return R * math.radians(lon), R * math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
-def around(lon, lat, half, depth=14):
+def around(lon, lat, half, depth=14, raw=False):
+    """True metres on the ellipsoid; raw=True keeps mercator times cos(latitude), which is 0.5 percent too long northward (found by rt/nature)."""
     b = json.loads(get('ept.json'))['bounds']; x, y = merc(lon, lat); k0 = math.cos(math.radians(lat)); w = half / k0
     H = json.loads(get('ept-hierarchy/0-0-0-0.json')); todo = ['0-0-0-0']; use = []
     while todo:
@@ -30,4 +31,6 @@ def around(lon, lat, half, depth=14):
         q = laspy.read(io.BytesIO(get(f'ept-data/{k}.laz'))); X, Y, Z, K = (np.asarray(v) for v in (q.x, q.y, q.z, q.classification))
         f = (abs(X - x) < w) & (abs(Y - y) < w) & (K != 7) & (K != 18); return np.c_[(X[f] - x) * k0, (Y[f] - y) * k0, Z[f], K[f]]
     with F.ThreadPoolExecutor(12) as ex: parts = list(ex.map(read, use))
-    return np.concatenate(parts) if parts else np.zeros((0, 4))
+    q = np.concatenate(parts) if parts else np.zeros((0, 4))
+    if not raw: e2 = 0.00669437999; w = 1 - e2 * math.sin(math.radians(lat)) ** 2; q[:, 0] *= w ** -.5; q[:, 1] *= (1 - e2) * w ** -1.5
+    return q
