@@ -35,9 +35,11 @@ static func from_director(d: Dictionary) -> Dictionary:
 	var fog: float = d.get("fog", 0.0)
 	var dust: float = d.get("dust", 0.0)
 	var lay := maxf(smoothstep(0.62, 0.95, cloud), smoothstep(0.1, 0.5, wet) * cloud)
+	var vis := 1.0 / (1.0 / lerpf(95.0, 25.0, pow(float(d.get("humidity", 0.5)), 2.0)) + 5.0 * pow(fog, 1.8) + 0.25 * wet + 0.5 * dust)
+	if d.get("visibility_m", 0.0) > 0.0: vis = maxf(d.visibility_m / 1000.0 * lerpf(1.0, 1.0 if fog > 0.05 or wet > 0.05 else 2.0, 1.0 - lay), 0.05)   # the director knows; a dry clear day sees farther than its table
 	return {"base": lerpf(1300.0, 700.0, maxf(wet, 0.5 * lay)), "top": lerpf(lerpf(2500.0, 1900.0, lay), 4200.0, wet * lay), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(1600.0, 2500.0, lay),
 		"layered": lay, "ci_cover": 0.12 + 0.3 * cloud, "ci_od": 0.28, "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
-		"vis_km": 1.0 / (1.0 / lerpf(95.0, 25.0, pow(float(d.get("humidity", 0.5)), 2.0)) + 5.0 * pow(fog, 1.8) + 0.25 * wet + 0.5 * dust), "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet))}
+		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet))}
 
 func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float) -> void:
 	if Vector2(lat, lon) != _at:

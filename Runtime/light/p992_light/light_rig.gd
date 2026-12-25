@@ -258,6 +258,7 @@ func _update(dt: float) -> void:
 	var clear := daylight_lux(alt) / 1000.0
 	var tone := (ts * maxf(state.sun_dir.y, 0.0) * TOA + Vector3(0.55, 0.85, 1.35) * clear * 0.25)
 	tone = tone / maxf(tone.dot(LUMA), 1e-9)
+	tone = tone.lerp(Vector3(0.97, 1.0, 1.05), 0.8 * smoothstep(-4.0, 6.0, alt) * closed)   # a closed deck mixes sun and sky to neutral grey
 	var deck: Vector3 = tone * clear * w.trans * closed / PI
 	var under := lerpf(1.0, w.direct, smoothstep(0.3, 1.0, w.cover))
 	var moon_top: float = 0.00032 * pow(state.moon_illum, 1.6) * smoothstep(-0.02, 0.05, state.moon_dir.y)

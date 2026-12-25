@@ -10,7 +10,7 @@ const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn fo
 	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 68.0, "height": 9.0, "head": Vector2(0.24, 0.55)},
 	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 68.0, "height": 8.0, "head": Vector2(0.26, 0.45)},
 	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 66.0, "height": 9.5, "head": Vector2(0.28, 0.6)},
-	"path": {"lm": 3500.0, "k": 3000.0, "cone": 74.0, "height": 4.5, "head": Vector2(0.3, 0.3)},
+	"path": {"lm": 1300.0, "k": 3000.0, "cone": 74.0, "height": 4.5, "head": Vector2(0.3, 0.3)},
 }
 @export var real_lights := 28          ## spot lights in use at most
 @export var shadowed := 2              ## of these, with shadows (nearest first)
