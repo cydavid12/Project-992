@@ -180,7 +180,7 @@ def main(quality, out):
         print("CHASE_DO", obs[0].name, len(s.T), flush=True)
         lamp = np.array([bool(m) and m.name.startswith(("P992_Lamp_", "Lamp")) for m in mats])[s.M]      # gives light even where nobody sees it
         o = obs[0]; turns = o.name in spin; a = np.any([seen[i + j] for j in range(len(obs))], 0); b = np.any([outer[i + j] for j in range(len(obs))], 0) | a
-        exact = any(q.name.startswith(EXACT) for q in obs) or any(m and m.name in EXACT_MATERIALS for m in mats)
+        exact = any(q.name.startswith(EXACT) for q in obs) or o.name not in inside and (any(m and m.name in EXACT_MATERIALS for m in mats) or len(s.T) < 1500 and a.any())      # small parts gain nothing
         exact = exact or o.name.startswith("P992_Lights_") and (a.mean() > .05 or s.V[:, 1].mean() < 1.0)       # rear lamps and lenses: glints and glow show any change
         a = near(a, s.V, s.T, turns); b = near(b, s.V, s.T, turns) | clear | lamp
         b |= a
