@@ -18,9 +18,9 @@ def surface(x, y, c):
     rr = np.hypot(x - c[0], y - c[1]); near = smooth(210, 700, rr); h = world.cloud_height(x, y)
     big = fbm(x / 5200, y / 5200, 3, seed=91); mid = fbm(x / 1700, y / 1700, 3, seed=95)
     b1, b2, b3, b4 = billow(x / 560 + .5 * mid, y / 560, 92), billow(x / 210, y / 210 + .3 * mid, 93), billow(x / 78, y / 78, 94), billow(x / 30, y / 30, 96)
+    # towers only where the volume can soften them (as bare mesh they read as snow peaks);
     # turrets about as tall as they are wide, each carrying smaller heads: cumulus tops, not dunes
-    tower = smooth(-.10, .40, big + .6 * mid) * smooth(1100, 2800, rr) * smooth(R_VOL * 1.02, R_VOL * .8, rr) * (250 * b1 ** 1.2 + (95 * b2 + 40 * b3 + 16 * b4) * (.25 + .75 * b1)) +      # towers only where the volume can soften them: as bare mesh they read as snow peaks
-            smooth(450, 1300, rr) * (22 * b2 + 12 * b3 + 6 * b4)
+    tower = smooth(-.10, .40, big + .6 * mid) * smooth(1100, 2800, rr) * smooth(R_VOL * 1.02, R_VOL * .8, rr) * (250 * b1 ** 1.2 + (95 * b2 + 40 * b3 + 16 * b4) * (.25 + .75 * b1)) + smooth(450, 1300, rr) * (22 * b2 + 12 * b3 + 6 * b4)
     valley = 85 * smooth(.05, -.45, big) * smooth(500, 2400, rr) * (1 - .5 * b2)
     z = CLOUD + h * (.42 + .58 * near) - 5 * (1 - near) + tower - valley
     top = CLOUD + 24 + 22 * smooth(300, 650, rr) + 900 * smooth(700, 2000, rr)      # only what could reach the road is held down; z = top - 9 * np.log1p(np.exp(np.clip((top - z) / 9, -60, 60)))
