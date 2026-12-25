@@ -110,7 +110,7 @@ Proof: `Handoff/renders/realplaces/norway.jpg`. Data: Kartverket 2 m terrain (CC
 
 **Local people would miss**
 - Red wooden cabins with grey roofs and white window frames at Eliassen Rorbuer on Hamnoy ([Visit Norway](https://www.visitnorway.com/listings/eliassen-rorbuer/500480/)); **yellow** cabins on Sakrisoy ([visitor guide](https://www.meganstarr.com/where-to-stay-in-reine/)).
-- Fish-drying racks: 29 mapped within 40 m of the road; 51 rows of concrete or stone road blocks along the edge instead of a guard rail [D].
+- Fish-drying racks: 29 mapped within 40 m of the road; 51 separate road blocks mapped along the edge [D].
 - Traffic signals and passing places at the narrow bridge [D].
 
 **Weak in the data:** almost all building heights are estimates (5.5 m); bridges are drawn flat, their real rise is missing. **Not verified:** which peak carries which name in the view, bridge railings, block shape.
