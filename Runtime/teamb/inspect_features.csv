@@ -1,0 +1,269 @@
+id,feature,register_says,inspector_says,reason_and_missing_proof
+CAR01,GT3 RS 992 with accurate proportions and full Weissach parts,open,part,reads as the car in 22 of 30 stills; proportions never overlaid on a photograph; front never drawn
+CAR02,"Frozen silver paint, faint icy blue, fine flake, no sparkle",built,seen,"silver good in r2_km22_80, r2_km02_20; needs a second reviewer and a check that flake is calm in motion"
+CAR03,Exposed carbon weave without moire,built,code,no weave can be made out in any r2 still; roof and wing read as plain dark blue or grey; close still and motion clip
+CAR04,"Satin black wheels, black calipers readable in shadow",open,none,rear wheels hidden from the chase camera; close side still
+CAR05,"Black GT3 RS side graphics, never mirrored",open,none,no side graphics visible in any still; side still
+CAR06,Dark tinted glass with second inner reflection,open,seen,dark glass with reflection seen by day; second inner reflection not identifiable
+CAR07,"Rear plate RXK 723, centred silver text only",built,fault,"plate sharp when slow, unreadable at speed: r2_km06_50, km08_00, km10_20, km24_60, step_km08_80"
+CAR08,"White plate lamp, letters never self-lit",open,fault,"plate lamp works but throws a blue glow on the bumper: r2_balanced_night (1180,1170,1390,1300)"
+CAR09,Hollow exhaust outlets with depth and restrained rims,open,seen,hollow outlets good when sharp: r2_km22_80; a second reviewer
+CAR10,"Four hubs, steering pivots, spins; calipers stay outside spin",open,code,car.gd steers and spins; motion clip from the side
+CAR11,Upper wing blade on real hinge with plausible motion,open,none,"hinge exists in car.gd but nobody sends it a value: director.gd ego() and main.gd hold no wing key, so it never moves"
+CAR12,Articulated wipers that sweep in rain and snow,open,code,wiper pivots in car.gd; clip in rain from a camera that sees them
+CAR13,"Helmeted, gloved driver seated naturally, hands on wheel",open,code,export names a helmet; no driver can be recognised through the rear glass; close still
+CAR14,Hands and head react slightly to steering,open,none,no hand or head motion found in car.gd
+CAR15,"Separate running, brake, high-stop, indicator and plate lamps",open,part,"running, brake, high-stop, right indicator and plate lamps seen lit: r2_night_km11_80; clip of them switching"
+CAR16,"Reusable exported model, pivot map, masks, source record",open,part,exporter and API.md exist; source record not checked
+WET01,"Rain film, beads and streams follow panels, avoid plate",open,part,beads seen on lid and bumper: r2_ocean_rain; no streams; clip
+WET02,"Wheel spray and mist, zero when stopped",open,code,spray in car.gd; none visible in r2_ocean_rain; clip in rain at speed and at a stop
+WET03,"Snow gathers at arches, bumper and sheltered recesses",open,none,snow never sent to the car; does not occur in Miami
+WET04,"Snow melts to slush, drops, then dry streaks",open,none,snow never sent to the car; does not occur in Miami
+WET05,"Dust settles low and behind tyres, runs in rain",open,none,"dirt and loose exist in car.gd but nobody sends them, so the car is always clean"
+WET06,One UV layout for snow and dirt masks everywhere,open,part,one shader takes both; no picture
+WET07,Condensing exhaust in cold air,open,none,"no condensing exhaust found; cold place, not Miami"
+WET08,Heat shimmer only above exhaust and hot far road,open,code,"heat haze only on unmerged gk/air; clip, no shimmer elsewhere"
+WET09,No water droplets on the viewer side of the screen,open,seen,no drops on the lens in r2_ocean_rain; heavy rain clip
+MOT01,"Distance-driven lane path, fixed 120 Hz simulation",open,code,"simulation code; clip on the Mac, plus a log for the rate"
+MOT02,"Wheel spin from distance and loaded radius, no wrong direction",open,code,"simulation code; clip on the Mac, plus a log for the rate"
+MOT03,"Damped pitch, roll, heave; joints hit axles in order",open,code,"simulation code; clip on the Mac, plus a log for the rate"
+MOT04,"Seven gears, shift thresholds, hold time, torque dip",open,code,gear and rpm in ego(); log over a lap with sound
+MOT05,"Speed limited by curve, wetness, jerk and stopping distance",open,code,"simulation code; clip on the Mac, plus a log for the rate"
+MOT06,Pace varies by hour of day,open,code,busy.gd changes traffic by hour; pace by hour not shown in a log
+MOT07,"Red light: approach, settle, 3-12 s hold, smooth release",open,part,"logic runs report 0 red lights; but r2_balanced_ocean shows the car standing past the stop line, on the crossing, at red"
+MOT08,Waits at lights vary; not the same stop every lap,open,part,"logic runs report 0 red lights; but r2_balanced_ocean shows the car standing past the stop line, on the crossing, at red"
+MOT09,"Lane changes with early indicator, cancelled afterwards",open,code,indicator in ego(); clip of a lane change
+MOT10,"Chase view: car 22-35% wide, about 29%, tyres 80-86%",open,fault,"measured wing width about 36 % of the picture (about 930 of 2560 px in r2_ocean_day), above the 22-35 % asked; tyres near 93 % of the height, not 80-86 %"
+MOT11,"No zoom, shake, roll or camera cuts; gentle float",open,code,chase_camera.gd; clip; second display shape
+MOT12,Keeps car and horizon in every display crop,open,code,chase_camera.gd; clip; second display shape
+MOT13,Sharp car and strong directional blur on passing world,open,fault,the Porsche is the most smeared thing in 8 stills; see fault 3
+MOT14,"Natural motion blur, never heavy, car stays sharp",open,fault,the Porsche is the most smeared thing in 8 stills; see fault 3
+MOT15,"Startup: black, tail bar, engine, idle, pull away",built,code,start_show.gd with test; clip on the Mac (first start stayed invisible for about 6 minutes there)
+MOT16,"Wake: resync first, subtle light cue",built,code,start_show.gd with test; clip of a wake on the Mac
+MOT17,Tiny idle shake on the car only,open,code,only the start show shakes; idle shake at a light not found
+LOC02,"One set best path per place, about an hour, closed, through its famous districts",open,part,one closed 29.8 km Miami route drives; full rendered lap on the Mac
+LOC03,Three depth bands of detail with real parallax,open,part,near and middle work; far band fails: see fault 5
+LOC04,Clear sky corridor above the wing for landmarks,open,part,true in most stills; no landmark ever stands in it
+LOC05,"No repeated establishing view, no back-to-back landmark",open,none,"no landmark stands on the route, so nothing to order"
+LOC06,"No reversed footage, stretched stills or sliding photos",open,seen,everything seen is live 3D; no reversed or stretched picture found
+MIA01,"Bay causeway, palms, Art Deco, white sun, towers",open,part,"causeway, palms, deco there; towers fail (fault 5), causeway pale (fault 10)"
+MIA02,"Bay crossing, deco boulevard, canal road, port tunnel",open,part,"bay crossing, deco street seen; canal bridge broken (fault 2); port tunnel not on the route"
+MIA03,"Clear 40, broken 30, shower 25, storm 5; fast sheen",open,code,"climate table; no daylight rain, overcast or storm still from the Mac exists"
+MIA04,Speedboat under bridge or convertible alongside,open,code,events; still or clip of both
+MIA05,"Faint rainbow after shower, hidden by buildings",open,code,partial_rainbow in skyshow.gd; still
+MIA06,"Expansion joints, motorboats, palms, port",open,code,joint and boat sounds in venue; nobody has listened
+MIA07,"White waterproof strips, warm ventilation chamber",open,none,no tunnel on the Miami route
+MIA08,Palm shadows sweep car; road dries gradually,open,part,palm shadows on car and road seen: r2_ocean_day; drying never seen
+TUN01,Physical tunnel on all ten links,open,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN02,"Shared dark section matches speed, lane, camera, exposure",built,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN03,"Cuts at the dark join, last 24 s of slot",open,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN04,Next place revealed on the boundary,open,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN05,Destination signs inside the world,built,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN06,Lining gradually takes on next place character,built,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN07,"Thick mouth, markings, reflectors, drains, fans",built,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN08,Lamp pools sweep across car in order,built,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN09,Occasional supercar near tunnel,open,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+TUN10,Rain stops at roof; wet tyre spray enters,built,code,tunnel to a second place; not on the version one lap; needs a second finished place and a Mac clip
+EVT01,"Secondary event each 1-3 minutes, seeded with jitter",open,code,"world_events.gd; log of one full Miami lap naming planned, played and missed events"
+EVT02,"Rare chance per place, once per visit, 12 min gap",open,code,"world_events.gd; log of one full Miami lap naming planned, played and missed events"
+EVT03,"Check hour, season, weather, visibility before event",built,code,"world_events.gd; log of one full Miami lap naming planned, played and missed events"
+EVT04,Alternate ordinary events; never same twice running,open,code,"world_events.gd; log of one full Miami lap naming planned, played and missed events"
+EVT05,Skip missed events after sleep; keep joins clear,built,code,"world_events.gd; log of one full Miami lap naming planned, played and missed events"
+EVT07,"Full randomised catalogue, about 65 events",open,part,132 entries in events.json; count of those with a real shape on the Mac; miami.gd layer is off (ON = false)
+EVT08,Original supercars pass or fall behind,built,part,software-renderer pictures only; own exotics seen parked and look broken (fault 7)
+EVT09,"Original characters only, no copied costumes",built,part,software-renderer pictures only; own exotics seen parked and look broken (fault 7)
+CAL01,"Weather weights per place, impossible states removed",open,code,weather.gd; log over a week and a clip
+CAL02,Weather regimes with realistic length and gradual change,open,code,weather.gd; log over a week and a clip
+CAL03,"Day length and light follow date, Mac hours kept",open,part,"day, low sun, dusk, night stills agree with the clock; clip of a slow change"
+CAL04,Continuous light change inside each slot,open,part,"day, low sun, dusk, night stills agree with the clock; clip of a slow change"
+CAL05,"Seasonal snow, blossom, autumn leaves",open,code,clothes by season found; Miami needs little else
+CAL06,"Holiday, Halloween, festival decorations",open,code,lights and fireworks in events.json and skyshow.gd; stills on the dates
+CAL07,"New Year's fireworks, meteor showers",open,code,lights and fireworks in events.json and skyshow.gd; stills on the dates
+CAL08,"Optional birthday effect, date typed locally",open,code,birthday.gd with test; still
+CAL09,"Persistent wetness, dirt, dust, snow, temperature, drying",open,part,wetness lives in weather.gd; saving over a restart not shown
+CAL10,Weather evolves with real time during sleep,open,code,resync exists; sleep test on the Mac
+CAL11,"Snow from Alps carries into Amalfi, then melts",open,none,snow; not Miami
+CAL12,"Wind agrees across plants, spray, smoke, snow, waves",open,code,weather.gd; log over a week and a clip
+CAL13,"Puddles in low points, tyre tracks dry first",open,part,"wet film seen, no real puddles in r2_ocean_rain; still of puddles and drying tracks"
+CAL14,Snow plough edges with height; dust by barriers,open,none,snow; not Miami
+CAL15,"Lightning lifts far clouds, no strobe",open,code,lightning in sky.gdshader; clip
+TRA01,"Varied ordinary cars, taxis, vans, buses, trucks, plough",open,part,"cars, SUVs, vans, one bus seen; taxi, city bus, lorry not seen on the Mac"
+TRA02,"Scooters, bicycles, boats, trams, trains, metro",open,part,"one cyclist and one Metromover train seen, the train on a roof (r2_km08_00); boats, aircraft, birds never seen"
+TRA03,"Aircraft, helicopter, gondola, birds, whales, animals",open,part,"one cyclist and one Metromover train seen, the train on a roof (r2_km08_00); boats, aircraft, birds never seen"
+TRA04,"Lane and headway planning, no overlaps, looped",open,part,"0 Porsche contacts in simulation, but 18 and 20 touching pairs of other cars in two runs of 16.8 h"
+TRA05,"Signals, cross traffic and crossings share one clock",open,part,"red, green and walk signals drawn; clip through one full change"
+TRA06,"Pedestrians: locked feet, seasonal clothes, umbrellas, clear in time",open,fault,"see-through people: r2_km13_40 (235,500,275,565), r2_step_km11_80 (2085,510,2130,690); umbrellas seen in rain; clip of feet"
+TRA07,"Traffic density follows hour, weekday, season",open,code,busy.gd with test; causeways look empty (3 to 5 cars); counts by hour from the app
+TRA08,"Supercars of original design, never named as real cars",open,fault,"own designs, but unfinished shapes (fault 7)"
+TRA09,Correct side of road and markings per country,open,seen,"right-hand traffic, American paint; other places not checked"
+SND01,"Flat-six from layered idle, low, mid, high",built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND02,Pitch follows gear and rpm; shift dip and blip,built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND03,"Independent engine, weather, ambience buses plus master",built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND04,"Muted at first run, soft first unmute, no clicks",built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND05,"Tunnel echo builds in half a second, fades at mouth",built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND06,Road hiss changes on wet; silent at stop,built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND07,Startup sound on launch,built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND08,Cooling ticks after a hard run,open,code,wired or partly; recording from the app
+SND09,Passing vehicles and trains panned in place,open,code,wired or partly; recording from the app
+SND10,Distinct ambience for each place,built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND11,Peaks below about -2 dB true peak,built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+SND12,"One stereo master, never doubled by second display",built,code,mix test only; nobody has ever heard it: a person must listen on the Mac
+APP04,Volume and one-click mute remembering level,open,part,panel has Sound; remembered level not shown
+APP09,"Behaviour: reactions, calendar, birthday, quiet, login off",open,code,"reactions and birthday in code; no menu, so no way to choose, by the owner's later wish"
+APP11,"VoiceOver labels, Tab, Escape, text size, localisation",open,code,labels in panel.gd; VoiceOver session on the Mac
+APP12,Reversible preview before desktop presentation,open,none,none found; the wallpaper reveals itself instead
+APP13,"Broken scene skipped, last frame held, note in menu",open,part,a refused start quits instead of holding the last picture (app/OPEN.md 6)
+APP14,Manual place keeps Mac-local daylight,open,none,no place choice in version one
+MAC01,Plugging in gives gentle acceleration on open road,built,code,"reactions.gd, power.gd with tests; pull the plug and warm the Mac while filming"
+MAC02,Never accelerates against a red light,built,code,"reactions.gd, power.gd with tests; pull the plug and warm the Mac while filming"
+MAC03,"Unplugged or below 20%: calm, fewer extras",open,code,"reactions.gd, power.gd with tests; pull the plug and warm the Mac while filming"
+MAC04,Focus mode makes it quieter when allowed,open,code,quiet input exists; whether macOS Focus feeds it is unproven
+MAC05,Optional subtle music reaction via public interface,open,code,"reactions.gd, power.gd with tests; pull the plug and warm the Mac while filming"
+MAC06,"Heat trims live extras first, keeps clarity",open,code,"reactions.gd, power.gd with tests; pull the plug and warm the Mac while filming"
+PWR01,"Ten 144-minute slots, midnight, clock change, zone jumps",open,code,ten-place day; not version one
+PWR02,"Sleep saves once, stops sound and decoding",open,code,"power.gd, wallpaper.gd; sleep, wake and cover test on the Mac"
+PWR03,"Wake returns to right place, no replay",open,code,"power.gd, wallpaper.gd; sleep, wake and cover test on the Mac"
+PWR04,Pauses decoding while desktops hidden,open,code,"power.gd, wallpaper.gd; sleep, wake and cover test on the Mac"
+PWR06,"Manual skip through neutral tunnel, then return",open,none,menu skip; no menu in version one
+PWR07,Same seed reproducible; separate random streams,open,code,seeds.gd; two runs with one seed compared
+DSP01,"Click-through window behind Finder icons, every Space",open,part,Mac report: window below the icons; every Space not tried; no picture of the desktop
+DSP02,"Mission Control, Stage Manager, full screen, lock screen safe",open,code,never tried on the Mac
+DSP03,Quit restores normal desktop at once,open,part,Mac report: gone after SIGTERM; Quit button itself never pressed
+DSP04,"Same timeline on second display, late join, unplug",open,code,never tried on the Mac
+DSP05,Never stretched; safe crop for each shape,open,code,never tried on the Mac
+DSP06,Steady 30 fps at 2560 x 1664,open,fault,"measured 9.6 fps at screen size (REPORT.md, round 2)"
+DSP07,4K output path for external display,open,none,no evidence; pointless before 30 fps
+DSP08,60 fps offered only if the Mac really reaches it,open,none,no evidence; pointless before 30 fps
+DSP11,"Live snow, mist, dust and distant extras",open,part,live rain seen: r2_ocean_rain; mist and dust not
+STO01,"Hard 100 GB ceiling, reservation before each batch",open,none,"film-pack rules; decide what still applies to one app package, then test it"
+STO02,"Resumes after interruption, no repeated frames",open,none,"film-pack rules; decide what still applies to one app package, then test it"
+STO03,Checks and safely imports finished packs,open,none,"film-pack rules; decide what still applies to one app package, then test it"
+STO04,"Manifest, version, checksums, path safety, damaged pack rejected",open,none,"film-pack rules; decide what still applies to one app package, then test it"
+STO08,Never claim unique minutes; report repeat interval,open,code,nothing claims unique minutes; owner of the row to close
+STO09,"Author, licence, checksum, changes for every asset",open,fault,the project's own licence check fails with 18 faults (tech/LICENCES.md)
+STO10,"Only free, allowed or original assets",open,fault,the project's own licence check fails with 18 faults (tech/LICENCES.md)
+INS01,"One command checks, builds and starts",open,code,build scripts; clean-machine run
+INS02,One scene-preparation command with estimate,open,code,build scripts; clean-machine run
+INS03,"No silent tools, login or wallpaper changes; no tests",open,fault,the first start switched the login item on by itself (Mac report); allowed by OWN32 but must be said in the install text
+INS04,Uninstall and exact removal steps for media and settings,open,fault,"INSTALL.txt still tells of a menu bar, a benchmark menu and ""never run on a Mac""; rewrite, then try the removal steps"
+INS05,"README with launch, settings, credits, removal",open,fault,"INSTALL.txt still tells of a menu bar, a benchmark menu and ""never run on a Mac""; rewrite, then try the removal steps"
+INS06,"Reproducible cloud setup, pinned versions, small fixture",open,code,setup scripts with checksums; fresh-machine run
+PRV01,"Works offline after setup, no accounts or analytics",open,code,run with the network off and watch traffic
+PRV02,"No location, calendar, contacts, microphone, screen, accessibility access",open,code,list the permissions of the signed package
+PRV03,No personal identifiers or private paths in notices,open,code,scan the final package for names and home paths
+PRV04,Zero extra spending,open,part,nothing paid found; the lead confirms
+TST02,"Portable part: clock, links, events, weather, licences, repeats",open,part,logic tests exist (not run by this inspector); one final run on the full city
+TST03,Mac part: ten-minute scripted session with counters,open,none,ten-minute Mac session with counters
+TST04,"Honest PASS, FAIL, OPEN report with owner",open,part,reports separate Mac and Linux; final report
+TST05,"Assertions: seams, stopped wheels, plate, scale, duplicate effects",open,code,tests/run.gd; list which assertion covers which item
+TST08,"Cloud, simulated and Mac evidence kept apart",open,part,reports separate Mac and Linux; final report
+TST09,"Real Mac build, frame time, power, desktop behaviour proven",open,none,ten-minute Mac session with counters
+SPE01,all with lanes: original supercars in varied colours pass or fall behind: low mid-engine wedge,built,part,"wedge, GT, roadster shapes seen parked, all with broken bodies (fault 7); passing never seen on the Mac"
+SPE02,all with lanes: long-nose front-engine GT,open,part,"wedge, GT, roadster shapes seen parked, all with broken bodies (fault 7); passing never seen on the Mac"
+SPE03,all with lanes: open roadster,open,part,"wedge, GT, roadster shapes seen parked, all with broken bodies (fault 7); passing never seen on the Mac"
+SPE04,all with lanes: hypercar with active wing,open,part,"wedge, GT, roadster shapes seen parked, all with broken bodies (fault 7); passing never seen on the Mac"
+SPE05,all with lanes: a convoy of three supercars,built,code,events; Mac clip
+SPE06,all with lanes: one classic racer with yellow headlamps,built,code,events; Mac clip
+SPE27,miami: speedboat,built,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE28,miami: convertible alongside,built,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE29,miami: seaplane,built,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE30,miami: partial rainbow,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE31,miami: dolphins beside the causeway,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE32,miami: waterspout far offshore,open,code,in events.json with a scene; never seen on the Mac; clip of each
+XTR01,Chains: some events continue in the next place: the New York acrobat's silhouette on a Tokyo roof later the same night,open,none,chains between other places
+XTR02,Chains: the same black armoured car in Nocturne and Miami,open,code,black_car_again needs the first half in Nocturne
+XTR03,Chains: the fireball seen in Norway leaves a faint smoke trail at dawn in Iceland. Stored as local state only,open,none,chains between other places
+XTR04,Once-only moments: one secret event per place that plays at most once a month,open,part,rocket_launch marked secret; once a month not shown
+XTR06,"World clock: real moon phase, meteor showers on their dates, solstice light, first snow, New Year's fireworks at local midnight, Halloween and holiday windows, optional local birthday sky-writing",open,part,"moon, showers, fireworks in code; still on each date"
+XTR07,Car touches: wing drops flat on open straights and rises under braking,open,none,as CAR11: the wing is never told to move
+XTR08,Car touches: exhaust crackle flash on lift-off,open,code,crackle in sound.gd only; no flash found
+XTR09,Car touches: brake discs glow after hard braking at night,open,code,disc heat in car.gd; the discs cannot be seen from behind
+XTR10,Car touches: indicators before lane changes,open,code,as MOT09
+XTR11,Car touches: headlamp flash answered by a passing supercar,open,code,headlamp_flash is the other car's; no answer by the Porsche found
+XTR12,"Car touches: snow, dust, salt and rain carried from place to place and washed off",open,none,"dirt, snow and dust are never sent to the car; needs a second place too"
+XTR13,Drive moments: convoy with two supercars for half a minute,built,code,events; Mac clip
+XTR14,Drive moments: tunnel blast with light streaks,open,none,no such moment on the Miami lap
+XTR15,Drive moments: following a snowplough,open,none,no such moment on the Miami lap
+XTR16,Drive moments: drawbridge or level crossing stop,open,none,"no drawbridge stop found, though the lap crosses the Brickell bridge"
+XTR17,Drive moments: ferry queue,open,none,no such moment on the Miami lap
+XTR18,Drive moments: police car passes on another call,built,code,events; Mac clip
+SPE81,miami: heat lightning over the sea,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE82,miami: neon hotel fronts switching on in a wave,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE83,miami: airboat,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE84,miami: flamingos,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE85,miami: low-rider hopping at a light,open,code,in events.json with a scene; never seen on the Mac; clip of each
+SPE86,miami: rocket launch far up the coast,open,code,in events.json with a scene; never seen on the Mac; clip of each
+CRS01,"Supercar spins on a wet or dusty patch ahead, slides to the barrier, hazards on (branch clip: the Porsche brakes and steers round)",built,code,staged on the software renderer; never seen on the Mac; clip of each with the distance log
+CRS02,"Two ordinary cars touch at a junction or lane merge, a bumper and glass scatter, hazards on (patch, side street or opposite lane)",built,code,staged on the software renderer; never seen on the Mac; clip of each with the distance log
+CRS03,"Truck sheds part of its load (boxes, lemons, hay) across the other carriageway (patch)",built,code,staged on the software renderer; never seen on the Mac; clip of each with the distance log
+CRS04,"Aftermath scenes: car on a recovery truck, police and amber lights, cones, skid marks left on the road for the rest of that drive",built,code,staged on the software renderer; never seen on the Mac; clip of each with the distance log
+CRS05,"Place-specific: taxi clips a hydrant and water jets up (new-york); car slides into a snowbank (swiss-alps, norway); drift car taps the wall in a car park (tokyo); speedboat runs aground on a sandbar (miami); villain vehicle rolls two streets away during the chase (new-york, legendary)",open,code,boat_aground is the Miami scene; clip
+CRS06,The Porsche is never hit or damaged; it brakes or steers round; no injuries,built,code,"smallest gap 1.8 m, parade 1.3 m in trials; long run with crashes on"
+OWN01,"Looks like real life in every place: lab 95 or more, independent reviewer, per place, never averaged",open,fault,best view here 56 of 85
+OWN02,"Never pixelated: sharp edges, no shimmer, native resolution",open,fault,"car smears, dotted edges, foliage breaks up, faint line patterns; faults 3 and 9"
+OWN03,"Everything is real 3D in the live engine, no prerecorded film as the main experience",open,seen,live 3D from map data; street names shown are invented (runner-up 3)
+OWN04,Real city data for every real place,open,seen,live 3D from map data; street names shown are invented (runner-up 3)
+OWN05,Real free 3D scans used in every place,open,part,some scans in use; 11 reported missing by the Mac build
+OWN06,"City lights in every city: floodlit fronts, signs, lit rooms, street lamps, skyline",open,part,"lamps, neon, shops good; skyline fails"
+OWN08,Real-looking stocked stores (invented names) in every city,open,part,"shop windows are lit panels, goods hardly visible: r2_night_km18_20 (1840,340,2560,700)"
+OWN09,Tunnels blend seamlessly into both places on all ten links,open,code,other places
+OWN11,Real ocean and water in every place with water,open,fault,"bay is a flat dark strip: r2_km04_60 (2110,525,2560,665), r2_km08_00 (1850,650,2560,830); gk/water not merged"
+OWN12,"Porsche changes lanes, reacts to traffic, weather and surroundings",open,code,"two or more laps side by side, filmed on the Mac"
+OWN13,"Speed and mood react to the Mac (power, battery, heat, load)",open,code,"two or more laps side by side, filmed on the Mac"
+OWN14,Everything random: no two laps alike,open,code,"two or more laps side by side, filmed on the Mac"
+OWN15,Supercars appear in traffic in every place,built,part,"seen parked, broken bodies (fault 7)"
+OWN16,"Silver Porsche as approved, improved without heavy cost",open,part,"good when sharp; faults 1, 3, 6"
+OWN18,"All earlier libraries (World, Effects, Audio, Locations) in use",open,part,"several parts unplugged: landmarks, miami.gd life"
+OWN19,"People, seated guests and crowds in the streets",built,part,"people, seated guests seen; plain faces and stiff poses near the car"
+OWN20,Vegetation real and moving in the wind,open,part,plants real enough at 30 m; wind and blinking need a clip
+LIV01,Interconnected real road network under the path; no road ends at an edge,open,fault,the road is broken at km 26.55 and cut by a dark strip at km 11.8
+LIV02,Persistent world state between sessions,open,code,"save_state, seeds, last three events; restart test and a repeat count"
+LIV03,Permanent geography never changes; events do,open,code,"save_state, seeds, last three events; restart test and a repeat count"
+LIV04,"Independent seeds per subsystem, reproducible",open,code,"save_state, seeds, last three events; restart test and a repeat count"
+LIV05,History and novelty scoring prevents repeats,open,code,"save_state, seeds, last three events; restart test and a repeat count"
+LIV06,"Diagnostics: stuck cars, deadlocks, repeats, bad weather",open,part,long-run reports count stuck cars and repeats; read them for the new traffic
+LIV07,"Independent traffic with own destinations and behaviour, merging, parking",open,part,traffic with own routes in simulation; causeways almost empty in pictures
+LIV08,"Pedestrians, cyclists, boats, trains, wildlife, aircraft where they belong",open,part,as TRA02
+LIV09,Parked cars on the streets,open,fault,"streets have parked cars, but they hang above the road (fault 4)"
+LIV10,"Location-aware weather: clear, cloud, rain, thunder, fog, snow, wind, haze",open,part,"only clear, broken cloud and night rain seen on the Mac"
+LIV11,"Rain changes road, reflections, car, visibility, speed, grip and sound",open,part,wet road and reflections seen at night; daylight rain never
+LIV12,"Sun, moon, sunrise, sunset and season follow the clock",built,part,"day, low sun, dusk, night seen; moon not seen; season over the year"
+LIV13,Volumetric natural clouds that evolve,built,fault,"clouds are hard-edged lumps with one repeated shape; dull patches at night (fault 5, runner-up 2)"
+LIV14,"Exposure adapts; no heavy bloom, blur or saturation",built,fault,exposure does not open in shade: fault 6
+LIV15,"Reflections follow surroundings on car, glass and wet road",built,part,good on the car when still; ragged under foliage
+LIV16,"Building classes, facade modules, aligned windows, real entrances",open,fault,fault 8
+LIV17,"Rooms behind windows, varied window light by hour",built,part,rooms seen at dusk; far windows are one cold white
+LIV18,"Roof equipment, fire escapes, balconies, signs",open,part,"balconies, signs, awnings seen; roofs are boxes; no fire escapes"
+LIV19,"Roads with crossings, manholes, drains, repairs, bus stops, barriers, bridges",open,part,"crossings, stops, repairs seen; bridges broken"
+LIV20,Traffic lights shown match traffic logic,open,part,signals drawn; agreement with traffic needs a clip
+LIV21,Recognisable landmarks per place,open,none,"no landmark placed; One Thousand Museum, Freedom Tower, Kaseya Center missing"
+LIV22,"Place-specific plants, furniture, traffic mix, light, sound",open,part,Miami plants and paint seen; sound unheard
+LIV23,"Tile streaming ahead of the car, no pop-in, bounded memory",open,code,first load of km 3 took 23 to 25 s on the software renderer; Mac clip of a lap
+LIV24,Detail levels without visible steps,open,code,first load of km 3 took 23 to 25 s on the software renderer; Mac clip of a lap
+LIV26,"Less work when covered, on battery, or display asleep",open,code,as PWR04
+LIV27,Steady 30 fps or better measured on the Mac,open,fault,9.6 fps at screen size
+LIV28,"No memory growth, no stalls; normal desktop stays responsive",open,none,one night on the Mac with memory log
+LIV29,"Visual lab: fixed views, defect detection, photo comparison",open,part,tools exist; no score by an outsider before this one
+LIV30,"24 hour, 7 day and 30 day simulation runs",open,part,seven-day runs exist; no 30-day run
+LIV31,Rendered endurance run,open,none,one night on the Mac with memory log
+LIV32,"Automatic startup option, place selection and rotation, pause, settings",open,part,starts at login; place choice and rotation do not apply to version one
+LIV33,Recovery after sleep and after restart,open,code,sleep and restart on the Mac
+LIV34,"Clean install and removal, no terminal or editor needed",open,none,no packaged app installed yet
+LIV35,Asset licence manifest complete,open,fault,as STO09
+LIV36,Shared physics ready for a later playable mode,open,code,"solids.gd, not wired"
+LIV37,"No HUD, no cinematic modes",open,seen,nothing over the picture in any still
+OWN21,"No visible pixels: at least 67% of display pixels per side in every preset, smooth edges on car, plants, railings, signs",open,fault,"car smears, dotted edges, foliage breaks up, faint line patterns; faults 3 and 9"
+OWN22,"Textures near the car sharp: 512 px per metre within 10 m, mipmaps and anisotropic filtering everywhere",open,part,near asphalt sharp when still; not measured
+OWN23,"One set best path per place, about an hour, closed",open,part,closed route; as LOC02
+OWN24,"Long Miami path of 90 to 110 km through all parts of Greater Miami, with highways and towns",open,none,later update by the owner's decision
+OWN25,Six to ten alternate branches in Miami chosen per lap; no two laps alike,open,none,later update by the owner's decision
+OWN28,"Miami follows the real map, with its real bridges in true shape and height: MacArthur, Julia Tuttle, Venetian or Rickenbacker, Brickell Avenue bascule bridge, I-95 and I-395 decks",open,fault,both canal and causeway bridges fail: faults 1 and 2
+OWN29,Calibration loop: engine pictures measured against real Miami in five lights until gains level off and a human agrees,open,part,"46 sequences listed, 60 asked; reports are before and after only"
+OWN30,"At least 60 real Miami reference sequences: day, sunrise, sunset, night, overcast, rain",open,part,"46 sequences listed, 60 asked; reports are before and after only"
+OWN31,"Speed changes along the route: hard pulls and fast stretches on both causeways and open boulevards, slow cruising on Ocean Drive, sound, gears, wing and brakes follow",open,part,top speeds by stretch logged in simulation; Mac clip
+OWN32,"No menu and no icon: install, it starts, starts again after a restart, runs by itself",built,part,login item worked on the Mac; restart not tried
+OWN33,"Opening the app a second time shows one small panel: Sound, Pause, Quit; nothing else",built,part,a second start showed a small window; its buttons were never pressed
+OWN34,Everything the camera sees along the route is at full quality; what it cannot see is not built,open,fault,"towers, walls and bridges on the route are not at full quality"
+OWN35,"The same route every lap, never the same lap: light, weather, hour, traffic, people, events, lanes and speed differ",open,code,"two or more laps side by side, filmed on the Mac"
+OWN36,"Biscayne Bay from the causeways: real depth colours, short waves, boat wakes, skyline reflections; rain on the water",open,fault,"bay is a flat dark strip: r2_km04_60 (2110,525,2560,665), r2_km08_00 (1850,650,2560,830); gk/water not merged"
+OWN37,"Real physics: no car passes through trees, posts, walls or cars; crash events hit them, stop, bend and scatter",open,fault,"walls pass through the car, a branch through its lane; solids not wired (gk/wire)"
