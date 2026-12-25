@@ -1,0 +1,260 @@
+{
+ "slug": "miami",
+ "geo_slug": "wg-miami",
+ "seed": 992,
+ "origin": [
+  25.776693,
+  -80.161792
+ ],
+ "start": [
+  25.78556,
+  -80.1772
+ ],
+ "via": [
+  [
+   25.77405,
+   -80.1392
+  ],
+  [
+   25.77416,
+   -80.1322
+  ],
+  [
+   25.7752,
+   -80.1313
+  ],
+  [
+   25.7859,
+   -80.1307
+  ],
+  [
+   25.7861,
+   -80.12956
+  ]
+ ],
+ "end": [
+  25.774753,
+  -80.132169
+ ],
+ "direction": "east over the MacArthur Causeway, 5th Street, north on Collins Avenue, south on Ocean Drive",
+ "traffic_side": "right",
+ "credits": [
+  "usgs",
+  "copernicus",
+  "osm",
+  "overture"
+ ],
+ "near_box": [
+  -2200,
+  -1200,
+  3900,
+  1600
+ ],
+ "near_step": 2,
+ "near_files": [
+  "usgs_miami"
+ ],
+ "far_box": [
+  -9000,
+  -7000,
+  8000,
+  7000
+ ],
+ "far_step": 30,
+ "far_files": [
+  "cop_miami"
+ ],
+ "osm": "osm_miami",
+ "box": [
+  -4500,
+  -2500,
+  3900,
+  2600
+ ],
+ "detail_box": [
+  -1900,
+  -900,
+  3700,
+  1500
+ ],
+ "default_height": 7.0,
+ "tile": 256,
+ "urban": [
+  [
+   2380,
+   -900
+  ],
+  [
+   3700,
+   -900
+  ],
+  [
+   3700,
+   1500
+  ],
+  [
+   2150,
+   1500
+  ],
+  [
+   2150,
+   300
+  ],
+  [
+   2380,
+   -100
+  ]
+ ],
+ "street_angle": -10.0,
+ "min_land": 0.95,
+ "ocean_side": [
+  [
+   3200,
+   -1200
+  ],
+  [
+   4200,
+   -1200
+  ],
+  [
+   4200,
+   1900
+  ],
+  [
+   3200,
+   1900
+  ]
+ ],
+ "commercial_streets": [
+  "Ocean Drive",
+  "Collins Avenue",
+  "Washington Avenue",
+  "5th Street",
+  "Alton Road",
+  "Lincoln Road",
+  "Espanola Way"
+ ],
+ "paved_zones": [
+  [
+   [
+    -2300,
+    480
+   ],
+   [
+    -1000,
+    -60
+   ],
+   [
+    600,
+    -480
+   ],
+   [
+    1000,
+    -640
+   ],
+   [
+    1000,
+    -1300
+   ],
+   [
+    -2300,
+    -1300
+   ]
+  ],
+  [
+   [
+    1380,
+    -500
+   ],
+   [
+    1850,
+    -420
+   ],
+   [
+    1850,
+    -900
+   ],
+   [
+    1300,
+    -900
+   ]
+  ]
+ ],
+ "bridges": [
+  {
+   "note": "rise estimated: fixed bridge, about 35 ft clearance; not in the terrain data",
+   "ways": [
+    "w128495183",
+    "w38842634",
+    "w86626789"
+   ],
+   "axis": [
+    [
+     1391,
+     -492
+    ],
+    [
+     2000,
+     -250
+    ]
+   ],
+   "ends": [
+    2.4,
+    1.9
+   ],
+   "rise": 9.0
+  },
+  {
+   "ways": [
+    "w809021250"
+   ],
+   "axis": [
+    [
+     1391,
+     -492
+    ],
+    [
+     2000,
+     -250
+    ]
+   ],
+   "ends": [
+    2.4,
+    1.9
+   ],
+   "rise": 9.0
+  },
+  {
+   "note": "peak from the 30 m surface model",
+   "ways": [
+    "w38843008"
+   ],
+   "profile": [
+    [
+     0,
+     3.4
+    ],
+    [
+     0.12,
+     5.0
+    ],
+    [
+     0.4,
+     8.8
+    ],
+    [
+     0.6,
+     8.6
+    ],
+    [
+     0.88,
+     3.0
+    ],
+    [
+     1,
+     1.2
+    ]
+   ]
+  }
+ ]
+}
