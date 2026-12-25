@@ -19,11 +19,6 @@ Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 2
 - No placeholders presented as finished, no invented measurements. No GPU here: pictures come from a software rasteriser and frame times measured here mean nothing for the Mac; say so. Real performance is measured on the Mac only.
 - Save with `Tools/checkpoint.sh` after every finished step (set P992_COAUTHOR and P992_SESSION_URL).
 
-## Technical details (runtime track)
-- Engine: Godot **4.8 stable** (10 December 2026), Forward+, Metal on the Mac. Install with `Runtime/app/tools/setup_linux.sh`; checksums are pinned there.
-- How each track plugs in, how to run and take pictures here: `Runtime/app/API.md`. State of the Mac app: `Runtime/app/MAC.md`.
-- Pictures here come from Mesa lavapipe under Xvfb (real Forward+ renderer on the processor). `--headless` runs logic only.
-- World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.
 ## Quality enforcement (binding for every track; replaces weaker rules)
 - Objective: genuine real-world automotive footage, one consistent physically believable world. Not ordinary game graphics.
 - Rubric per place, out of 100: architecture and geometry 20, lighting and reflections 20, materials and textures 15, geographic authenticity 15, vehicle 10, natural movement 10, environmental detail 5, temporal stability 5. Goal 95 for EVERY place; never average places. A score needs captures, a reproducible test and a reviewer who did not make the work; an AI score alone proves nothing.
@@ -37,3 +32,9 @@ Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 2
 
 ## Size of the world (user, 25 December: "live, but not totally endless")
 Each place is a finite, connected area along its best real roads (the long drives in Shared/REAL_PLACES.md, about 30 to 75 minutes each), built well, not a whole endless city. The planner varies route, direction, stops, traffic, weather and events inside that corridor network and returns to roads only after a while. Build outward from the "Build first" stretch of each place; finished kilometres count, not size. Beyond the corridor: believable but undriveable surroundings, never a visible edge.
+
+## Technical details (runtime track)
+- Engine: Godot **4.8 stable** (10 December 2026), Forward+, Metal on the Mac. Install with `Runtime/app/tools/setup_linux.sh`; checksums are pinned there.
+- How each track plugs in, how to run and take pictures here: `Runtime/app/API.md`. State of the Mac app: `Runtime/app/MAC.md`.
+- Pictures here come from Mesa lavapipe under Xvfb (real Forward+ renderer on the processor). `--headless` runs logic only.
+- World positions are 64-bit numbers in dictionaries; the app draws relative to a moving origin.

@@ -44,7 +44,10 @@ static func direction(alt: float, az: float) -> Vector3:
 	return Vector3(cos(alt) * sin(az), sin(alt), -cos(alt) * cos(az))
 
 static func at(place: Dictionary, date: Dictionary, hour: float) -> Dictionary:
-	var n := n_days(place, date, hour)
+	return at_days(place, n_days(place, date, hour))
+
+## n = days since J2000 in universal time (unix / 86400 - 10957.5)
+static func at_days(place: Dictionary, n: float) -> Dictionary:
 	var lat := deg_to_rad(place.lat)
 	var lst := deg_to_rad(fposmod(280.46062 + 360.98564737 * n + place.lon, 360.0))
 	var g := deg_to_rad(357.528 + 0.9856003 * n)
