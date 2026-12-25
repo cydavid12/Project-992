@@ -369,3 +369,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 03:50 UTC: user's section 27 (technology acquisition): new track rt/tech; rules in Runtime/CONTRACT.md. No engine switch without measured evidence.
 - 04:00 UTC, user: preserve some usage without ruining quality. Rules in Runtime/CONTRACT.md. rt/scans merged (first batch). rt/recon ends after its open items; rt/lab sleeps until Miami tiles exist.
 - 04:05 UTC, user: no search for further tools; use the listed 40 plus the earlier ones.
+- 04:15 UTC: rt/recon closed and merged: Runtime/recon/FACTS_<slug>.md for all ten places. Free photographs cannot rebuild our streets (2 of 47, 2 of 47, 19 of 85 pictures joined); reconstruct only if the user films. Splats in Godot untested. rt/light conflicts with rt/runtime in environment.gd and main.gd: rt/runtime resolves.
