@@ -9,7 +9,7 @@ import numpy as np
 import layout as L
 
 SPEC = {e["id"]: e for e in json.load(open(os.path.join(L.HERE, "render_events.json")))}
-WHALES = dict(s=660.0, u=215.0, turn=.75)          # where the pair surfaces: station, metres right of the road, heading against the road's
+WHALES = dict(s=615.0, u=170.0, turn=.75)          # where the pair surfaces: station, metres right of the road, heading against the road's
 
 
 class Events:
