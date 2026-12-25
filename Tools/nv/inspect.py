@@ -4,7 +4,7 @@ Tools/nv/inspect.py picture.jpg [reference.jpg] [--place miami]  -> JSON: score 
 Its score is a lead for sorting work, never a pass: a pass needs the lab's measurements and a second reviewer."""
 import base64, io, json, re, sys, time, urllib.error, urllib.request
 from PIL import Image
-M = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
+M = __import__('os').environ.get('P992_EYE', 'nvidia/nemotron-3.5-super-vl-120b-a12b')
 def pic(p, w=1280):
     i = Image.open(p).convert('RGB'); i.thumbnail((w, w)); b = io.BytesIO(); i.save(b, 'JPEG', quality=88)
     return {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()}}
