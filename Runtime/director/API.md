@@ -26,7 +26,7 @@ As in `Runtime/app/API.md`: `setup step ego traffic route_ahead weather save_sta
 | `people()` | groups on crossings: `at dir count seed walking` |
 | `movers()` | trains, boats, aircraft, birds: `what kind xz dir`, `height` or `raised` |
 | `guests(list)` (you call it, before `step`) | vehicles and obstacles others draw: `{id x z yaw speed length width hazard}`, optional `y`. Traffic and the Porsche react |
-| `events()` | running special moments: `id t0 t1 distance bearing side seed tags` (list: `events.json`) |
+| `events()` | running special moments: `id t0 t1 distance bearing side seed tags` (list: `events.json`). The step context also carries `km`: metres along the car's own edge, or -1 when the edge is not on the driven loop. One big moment at a time (rare, legendary, or a crash). Crashes of other cars are at least 2400 s apart. Bearing stays inside ±0.38 rad so the chase camera can see the moment |
 | `guidance()` | `to turn in onto ahead` |
 | signal `place_due(slug)` | the car is in the dark of a tunnel and the clock names another place: change the world now |
 

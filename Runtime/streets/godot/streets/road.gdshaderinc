@@ -2,6 +2,7 @@
 //   UV = (s along, x from the left border of the lane strip)  UV2 = (strip width, distance to kerb or road edge)
 //   COLOR = (left line style / 255, right line style / 255, traffic use 0..1, surface code / 255)
 #include "surface.gdshaderinc"
+global uniform float p992_plain;      // metres beyond which the road does without its second and third scan, repairs read smoothly, and specks
 group_uniforms asphalt;
 uniform int layer_a = 2;  uniform int layer_b = 4;  uniform int layer_old = 6;
 uniform vec4 layer_size = vec4(4.0, 1.6, 2.4, 2.5);  // metres per tile of a, b, old, concrete
@@ -63,13 +64,13 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	Scan S; Road R; R.porous = 1.; R.spec = .5; R.cleared = 0.;
 	if (viewd > 80.) { S = Scan(vec3(1.), .5, vec2(0.), .85, 1.); } else {
 	Scan A = scan(road_ah, road_nra, float(layer_a), p / layer_size.x, pick);
-	S = A; if (layer_b != layer_a) {
+	S = A; if (layer_b != layer_a && viewd < p992_plain) {
 	Scan B = scan(road_ah, road_nra, float(layer_b), p / layer_size.y, 1. - pick);
 	S = blend(A, B, .5 + (mid - .5) * mottle); } }
 	bool conc = sc == 1 || sc == 3;
 	vec3 base = albedo;
 	if (conc) { S = scan(road_ah, road_nra, 7., (sc == 1 ? vec2(s, x) : p.yx) / layer_size.w, pick); base = concrete; R.porous = .7; }
-	else if (age > .3 && viewd < 80. && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8; if (ow > .02) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, ow); } }
+	else if (age > .3 && viewd < min(80., p992_plain) && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8; if (ow > .02) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, ow); } }
 	vec3 mac = texture(macro_ah, vec3(p / 30., 0.)).rgb / .18, mac2 = texture(macro_ah, vec3(p.yx / 83. + .37, 0.)).rgb / .18;
 	float M = dot(mac * mac2, vec3(.333));
 	S.c = pow(max(S.c, vec3(.01)), vec3(grain * (1. + night_grain * p992_night)));
@@ -115,7 +116,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	c = mix(c, vec3(.028) + .02 * S.c * .18, ts * .93); R.rough = mix(R.rough, .5, ts); R.n *= 1. - .75 * ts;
 	c *= 1. - smoothstep(.55, .95, W2.b) * .15 * spots;
 	float sp = max(W.a, W2.a * .8) * spots; c *= 1. - sp * .62; R.rough -= sp * .1;
-	for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
+	if (viewd < min(60., p992_plain)) for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
 		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.38, .85, vnoise(p * .45 + 3.) * .6 + .25 * vnoise(p * 1.9 + 8.) + .25 * slow) && viewd < 60.) { float rr = (k == 0 ? .008 + .026 * o.y * o.y * o.y : .016 + .060 * o.y * o.y * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
 			c = mix(c, c * .22, (1. - smoothstep(rr - .006 - fx, rr + .004 + fx, d)) * min(1., rr * 1.5 / fx) * (.45 + .5 * h21(i + 9.))); } }
 	if (stud_scars > 0. && drive) for (int k = 0; k < 2; k++) {

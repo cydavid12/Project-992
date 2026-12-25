@@ -487,13 +487,15 @@ class City:
         lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
         rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
 
-        def wallq(u0, u1, v0, v1, d=0.0):
+        def wallq(u0, u1, v0, v1, d=0.0, ledge=0.0):
             u0, u1, v0, v1 = [np.atleast_1d(np.asarray(x, float)) for x in np.broadcast_arrays(u0, u1, v0, v1)]
             k = (u1 - u0 > 1e-4) & (v1 - v0 > 1e-4)
             if k.any():
                 u0, u1, v0, v1 = u0[k], u1[k], v0[k], v1[k]
                 uv = np.stack([np.stack(x, -1) for x in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], 1)
-                m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, 0, 0), uv2=(top, 0))
+                # UV2.y is the wall length (corner wear). CUSTOM0.z is the sill above this quad. Both stay 0 on any other material, and 0 meant "not set" on every older mesh.
+                span = L if wmat == "wall" else 0.0
+                m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, ledge if wmat == "wall" else 0.0, 0.0), uv2=(top, span))
         limit = self.D.get("real_openings_to", 1e9)               # tall cities: real openings only near the street, the shader's windows above
         v, e = lo, None
         i = -1
@@ -522,10 +524,11 @@ class City:
                         c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
                 v = v0 + k * fh
             else:
+                sill = float(a)
                 a = max(a, lo)
                 c = w.off + cw * (np.arange(n) + .5)
                 e = np.r_[0, np.sort(np.r_[c - hw, c + hw]), L]
-                wallq(e[:-1], e[1:], v, a)                        # strip below, cut at the openings: no T-joints
+                wallq(e[:-1], e[1:], v, a, ledge=sill if a <= sill + 1e-3 else 0.0)   # only when this top is the real sill; a clipped neighbour is not a ledge
                 wallq(e[:-1:2], e[1::2], a, b)
                 v = b
                 self.openings(m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat)

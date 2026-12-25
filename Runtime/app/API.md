@@ -22,6 +22,14 @@ godot --path Runtime/app --audio-driver Dummy -- --profile --out="$PWD/cache/pro
 ```
 It fills the screen, stops by itself (hard limit 330 s from the start, `--limit=`), exit code 0, and writes `profile.md`, `report.json` and one picture per spot into the folder; nothing on the Desktop.
 `godot --gpu-profile --path Runtime/app --audio-driver Dummy -- --profile=passes --out=...` gives instead the milliseconds of every render pass at each spot, without switches.
+**What do the time marks themselves cost?** Same spots, once without and once with `--gpu-profile`; `profile.md` says at the top which it was. The figure without marks counts:
+```
+godot --path Runtime/app --audio-driver Dummy -- --profile=passes --out="$PWD/cache/profile_plain"
+godot --gpu-profile --path Runtime/app --audio-driver Dummy -- --profile=passes --out="$PWD/cache/profile_marks"
+```
+Until 25 December "Process Post Transparent Compositor Effects" held our lens pass AND MetalFX, for which the engine sets no mark; now they are two rows.
+**Speed cuts** (`core/speed_plan.gd`; which are on per preset: `ON` there): each is a property of `main.speed` and a profile switch that turns it round, so an off one can be tried and an on one undone:
+`--switches=cut_speed,cut_dof,cut_finish,cut_glow,cut_contact,cut_ssr,cut_lamp_count,cut_far,cut_once,cut_leaves`. `cut_far` and `cut_once` act only when the files in `patches/` are in (`git apply Runtime/app/patches/<name>.patch`, then `plug_in.sh`).
 **Shadows** (`core/shadow_plan.gd`, `core/lamp_shadows.gd`): six cuts, each a property of `main.shadows` and a profile switch that undoes it: `--switches=cut_all,cut_people,cut_near,cut_lamps,cut_parts,cut_cars,cut_faint`
 (the saving then shows as a negative number: what the picture would cost without the cut). Limits per preset: `TABLE` in `shadow_plan.gd`. Render layers 11 to 14 belong to it: a caster there is seen by cameras and probes, but not by lamps (11 small parts, 12 houses, 13 people) or only by them (14).
 Fewer: `--spots=ocean-day,brickell --switches=ssr,plants`; fixed frame counts for the software renderer: `--frames=2 --settle=3 --warm=8`. Switches and spots: top of `core/profile.gd`.

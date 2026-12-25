@@ -1,13 +1,16 @@
 class_name CastLife extends Node3D
 ## Small life: cyclists in the lane towards us, flags at the fronts, leaves and paper in the gutter that answer the wind and the passing car.
 const LEAVES := 260
+const Miami = preload("res://cast/miami.gd")
 var _bikes: Array = []; var _wait := 3.0; var _r := RandomNumberGenerator.new(); var _t := 0.0
+var _miami: Node3D
 var _flags := {}; var _flag_mesh: Mesh; var _look := 0.0
 var _litter := MultiMeshInstance3D.new(); var _spots := {}; var _free: Array = []
 
 func _init() -> void:
 	_r.seed = 77; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; var q := PlaneMesh.new(); q.size = Vector2(0.11, 0.08); q.subdivide_width = 3; mm.mesh = q; mm.instance_count = LEAVES; _litter.multimesh = mm; var m := ShaderMaterial.new(); m.shader = load("res://cast/shaders/litter.gdshader"); _litter.material_override = m; _litter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _litter.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0); add_child(_litter)
 	for i in LEAVES: _free.append(i); mm.set_instance_transform(i, Transform3D(Basis(), Vector3(0, -999, 0)))
+	_miami = Miami.new(); add_child(_miami)
 
 func clear() -> void:
 	for b: Dictionary in _bikes: b.n.queue_free()
@@ -15,6 +18,7 @@ func clear() -> void:
 	_bikes = []; _flags = {}
 	for k: Variant in _spots: _free.append(_spots[k][0])
 	_spots = {}
+	if _miami != null: _miami.clear()
 
 func step(delta: float, c: Dictionary, ev: CastEvents, people: CastPeople, amount: float) -> void:
 	_t += delta; _cyclists(delta, c, ev, amount); _look -= delta
@@ -22,6 +26,7 @@ func step(delta: float, c: Dictionary, ev: CastEvents, people: CastPeople, amoun
 	for k: int in _flags: _flags[k].position = ev.rel(ev._ledges[k])
 	(_litter.material_override as ShaderMaterial).set_shader_parameter("car", Vector4(c.x - c.origin[0], c.y - c.origin[1], c.z - c.origin[2], c.speed)); _litter.position = Vector3.ZERO
 	for k: Vector2i in _spots: var s: Array = _spots[k]; if c.cut or s[3] != c.origin[0]: s[3] = c.origin[0]; _put(s[0], ev.rel(s[1]), s[2])
+	if c.slug == "miami" and _miami != null: _miami.step(delta, c, ev, amount)
 
 func _put(i: int, p: Vector3, h: int) -> void:
 	_litter.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (h % 628) * 0.01).scaled(Vector3.ONE * (0.7 + (h >> 7) % 10 * 0.12)), p)); _litter.multimesh.set_instance_custom_data(i, Color((h % 97) / 97.0, (h >> 5) % 89 / 89.0, 0, 0))
