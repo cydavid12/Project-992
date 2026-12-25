@@ -1,0 +1,85 @@
+"""Newest capture of every run -> DEFECTS.md, trend.csv, blind sheets and pictures in Handoff/renders/lab. Scores need a written verdict by someone who looked (verdicts.json); faults cap them."""
+import csv, glob, json, os, re, sys
+import numpy as np
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path[:0] = [ROOT + "/Effects", HERE]
+import photo_judge as J
+LAB, REF, PIC = ROOT + "/cache/lab", ROOT + "/cache/photoref/lab", ROOT + "/Handoff/renders/lab"
+RUBRIC = dict(geometry=20, materials=20, lighting=20, environment=15, vehicle=10, motion=10, consistency=5)
+PART = {**dict.fromkeys("hole floating intersect zfight roadstep camera".split(), "geometry"), **dict.fromkeys("material stretch blurry repeat flat".split(), "materials"), **dict.fromkeys("blown crushed banding tone".split(), "lighting"), **dict.fromkeys("pop flicker shimmer collision stuck teleport".split(), "motion")}
+TONE = "p1 p5 p50 p95 p99 chroma_dark chroma_mid chroma_bright sky_ground shadow_warm".split(); TEX = "far1 far2 far4 far8 road1 road2 road4 road8 empty floor edge local mirror".split()
+WHAT = {**J.WHAT, "local": "local contrast (32 px pieces)", "mirror": "reflection: how much the lower part mirrors the upper part"}
+
+
+def measure(p):
+    a = J.load(p); m = J.measure(a); Y = a @ np.array([.2126, .7152, .0722], np.float32) * 255; m["local"] = float(np.median(J.tiles(Y, 32).std(-1))); h = Y.shape[0] // 2; best = 0
+    up = J.blur(Y[:h], 5)[::-1]; lo = J.blur(Y[h:2 * h], 5)                       # brightness by column, upper half turned over against the lower half at several offsets
+    for s in range(0, h // 2, 12): u, v = up[s:s + h // 2], lo[:h // 2]; u, v = u - u.mean(1, keepdims=True), v - v.mean(1, keepdims=True); best = max(best, float((u * v).sum() / (np.sqrt((u ** 2).sum() * (v ** 2).sum()) + 1e-6)))
+    m["mirror"] = best; return m
+
+
+def ranges():
+    f = HERE + "/refs_measured.json"; S = json.load(open(HERE + "/refs.json")); O = json.load(open(f)) if os.path.exists(f) else {}
+    from multiprocessing import Pool
+    for s in S:
+        ps = sorted(glob.glob(f"{REF}/{s}/*.png"))
+        if s in O or not ps: continue
+        with Pool(4) as p: M = p.map(measure, ps)
+        O[s] = {"photographs": len(ps), **{k: [round(float(v), 3) for v in np.nanpercentile([m[k] for m in M], (10, 50, 90))] for k in WHAT}}
+    json.dump(O, open(f, "w"), indent=0); return O
+
+
+def compare(png, light, refs, R):
+    """Tone and colour against real camera pictures of this light, texture and reflections against the matching place type. Worst first."""
+    m = measure(png); T = json.load(open(J.REAL))[light]; out = []
+    for k in TONE + TEX:
+        lo, mid, hi = (T if k in TONE else R[refs])[k]; v = m[k]; half = max((hi - lo) / 2, J.LEAST.get(k, .02 * abs(mid) + .1)); g = (v - hi) / half if v > hi else (v - lo) / half if v < lo else 0
+        if g == g and abs(g) > .05: out.append((round(float(g), 2), WHAT[k], round(v, 2), lo, mid, hi))
+    return sorted(out, key=lambda r: -abs(r[0]))
+
+
+def newest():
+    D = {}
+    for o in sorted(glob.glob(LAB + "/[0-9]*_*")):
+        if os.path.exists(o + "/defects.json"): D[json.load(open(o + "/job.json"))["id"]] = o
+    return D
+
+
+def main():
+    D = newest(); R = ranges(); V = json.load(open(HERE + "/verdicts.json")) if os.path.exists(HERE + "/verdicts.json") else {}; os.makedirs(PIC, exist_ok=True); G = {}; L = []; soft = None; notes = set(); score = []
+    for f in glob.glob(PIC + "/d_*.jpg"): os.remove(f)
+    for i, o in D.items():
+        run = json.load(open(o + "/run.json")); job = run["job"]; soft = run["adapter"]; notes |= {n.split(": ", 1)[-1] for n in run["notes"]}; rows = json.load(open(o + "/defects.json"))
+        for d in rows: k = (d["owner"], d["kind"], re.sub(r"\d+", "#", d["object"]) if d["kind"] not in ("blown", "crushed", "banding", "camera", "shimmer") else ""); G.setdefault(k, []).append((d, i, o, job))
+        cap = dict(RUBRIC); seen = {}
+        for d in rows: k = PART.get(d["kind"]); seen.setdefault((k, d["kind"], re.sub(r"\d+", "#", d["object"])), []).append(d["severity"])
+        for (k, _, _), s in seen.items():
+            if k: cap[k] -= max(s) / 10 * RUBRIC[k] * .25
+        cap = {k: max(0, round(v, 1)) for k, v in cap.items()}; v = V.get(i, {}); v = v if v.get("stamp") == os.path.basename(o) else {}; sc = {k: min(cap[k], v["scores"][k]) for k in RUBRIC} if v else None
+        L.append(f"\n### {i}: {job['condition']}, seed {job['seed']}, hour {job['hour']}, commit {job['commit']}\n" + (f"**{sum(sc.values()):.0f} / 100** (" + ", ".join(f"{k} {sc[k]:g}/{RUBRIC[k]}" for k in RUBRIC) + ")\n\n" + v["text"] if v else f"Not scored: nobody has written a verdict for this capture. Upper limit from the faults found: {sum(cap.values()):.0f}.") + "\n")
+        for s in job["shots"]:
+            p = f"{o}/{s['id']}_still0.png"
+            if not os.path.exists(p): continue
+            Image.open(p).convert("RGB").save(f"{PIC}/{s['id']}.jpg", quality=88); c = compare(p, s["light"], job["refs"], R) if job.get("refs") in R else []; L.append(f"- `{s['id']}`: {len(c)} of {len(TONE + TEX)} numbers outside the range of real photographs; worst: " + "; ".join(f"{n} {v:g} (real {a:g} to {b:g})" for g, n, v, a, _, b in c[:4]))
+        score.append([job["stamp"], job["commit"], i, len(rows), round(sum(d["severity"] for d in rows), 1), round(sum(sc.values()), 1) if sc else "", *[sum(d["kind"] == k for d in rows) for k in PART]])
+    q = sorted(G.items(), key=lambda kv: -(max(d["severity"] for d, *_ in kv[1]) + min(2, .5 * np.log2(len(kv[1])))))
+    T = ["# What is still wrong", f"{len(q)} kinds of fault, {sum(map(len, G.values()))} places, from {len(D)} runs. Rendered by: {soft}." + (" **This is a software rasteriser: the picture is what the engine draws, but frame times mean nothing.**" if soft and "llvmpipe" in soft else ""), "Reproduce: the command in the row. Coordinates: x east, y up, z = -north, metres. How the checks work and what they cannot see: `API.md`.", *(["\nLimits of these captures: " + "; ".join(sorted(notes)) + "."] if notes else []), "", "| # | Track | Sev. | Fault (worst example) | Places | Where | Picture | Reproduce |", "|---|---|---|---|---|---|---|---|"]
+    for n, (k, L2) in enumerate(q[:60], 1):
+        d, i, o, job = max(L2, key=lambda r: (r[0].get("crop") is not None, r[0]["severity"])); pic = ""
+        if d.get("crop") and n <= 30: pic = f"d_{n:02d}_{d['kind']}.jpg"; Image.open(f"{o}/{d['crop']}").save(f"{PIC}/{pic}", quality=85); pic = f"[{d['kind']}](../../Handoff/renders/lab/{pic})"
+        T.append(f"| {n} | **{k[0]}** | {d['severity']} | {d['text']} | {len(L2)} | {d['pos'] or 'whole picture'} | {pic} | `lab.py run --only {i} --shots {d['shot'].removeprefix(i + '_')}` |")
+    open(HERE + "/DEFECTS.md", "w").write("\n".join(T) + "\n\n## Scores and comparison with real photographs\n" + "\n".join(L) + "\n"); f = HERE + "/trend.csv"; old = list(csv.reader(open(f)))[1:] if os.path.exists(f) else []; have = {(r[0], r[2]) for r in old}
+    csv.writer(open(f, "w"), lineterminator="\n").writerows([["stamp", "commit", "run", "faults", "severity_sum", "score", *PART]] + old + [s for s in score if (s[0], s[2]) not in have]); print(f"{len(q)} kinds of fault; DEFECTS.md, trend.csv, {PIC}")
+    for i, o in D.items():
+        job = json.load(open(o + "/job.json")); st = [p for s in job["shots"] if os.path.exists(p := f"{o}/{s['id']}_still0.png")]
+        if job.get("refs") in R and st: sheet(st, sorted(glob.glob(f"{REF}/{job['refs']}/*.png")), f"{o}/blind.jpg")
+
+
+def sheet(st, real, out, each=8, seed=5):
+    """Shuffled equal numbers of real and rendered pieces at the same pixel size. Judge first, then open the key."""
+    g = np.random.default_rng(seed); a = [(c, "render " + os.path.basename(p)) for p in st for c in J.crops(p, -(-each // len(st)), g, 300, 1280)][:each]; b = [(J.crops(real[i], 1, g, 300, 1280)[0], "real " + os.path.basename(real[i])) for i in (g.permutation(len(real)).tolist() * 3)[:len(a)]]; k = a + b; k = [k[i] for i in g.permutation(len(k))]; S = Image.new("RGB", (4 * 308, -(-len(k) // 4) * 308), (128,) * 3)
+    for i, (c, _) in enumerate(k): S.paste(c, (i % 4 * 308 + 4, i // 4 * 308 + 4))
+    S.save(out, quality=92); json.dump({i + 1: t for i, (_, t) in enumerate(k)}, open(out[:-4] + ".key.json", "w"), indent=1)
+
+
+if __name__ == "__main__": main()

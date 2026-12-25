@@ -89,7 +89,7 @@ func place_camera(s: Dictionary) -> void:
 	if old and old != cam: cam.attributes = old.attributes; cam.environment = old.environment; cam.near = old.near; cam.far = old.far
 	cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.fov = fov
 	var p: Vector3; var d: Vector3
-	if s.has("route"):
+	if s.has("route") and ((hook and hook.has_method("lab_route")) or not s.has("pos")):
 		if hook and hook.has_method("lab_route"):
 			var x: Transform3D = hook.lab_route(float(s.route)); p = x * Vector3(s.get("side", 0.0), s.get("height", 1.4), s.get("back", 0.0)); d = (x.basis * Vector3(sin(deg_to_rad(s.get("turn", 0.0))), 0, -cos(deg_to_rad(s.get("turn", 0.0))))).normalized()
 		else: notes.append(s.id + ": needs lab_route, not offered; shot skipped"); s["skip"] = true; return
@@ -115,6 +115,13 @@ func shot(s: Dictionary) -> Dictionary:
 	place_camera(s); var r := {"id": s.id, "frames": {}}
 	if s.get("skip", false): r["skipped"] = true; return r
 	for i in int(s.get("settle", 12)): await process_frame                     # streaming, exposure and temporal effects settle on the new view
+	if hook and hook.has_method("lab_ready"):
+		var t0 := Time.get_ticks_msec()
+		while not hook.lab_ready() and Time.get_ticks_msec() - t0 < 1000 * float(job.get("ready_timeout", 600)): await process_frame
+	if hook and hook.has_method("lab_route") and s.has("route"):
+		var line := []
+		for i in 21: var q: Vector3 = hook.lab_route(float(s.route) + 3.0 * i).origin; line.append([q.x, q.y, q.z])
+		r["path"] = line
 	if s.has("exposure_wait"): await create_timer(s.exposure_wait).timeout
 	freeze(true); await process_frame; await process_frame
 	r["geometry"] = dump_geometry(s)

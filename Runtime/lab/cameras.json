@@ -1,0 +1,323 @@
+{
+ "defaults": {
+  "seed": 992,
+  "warmup": 20,
+  "ready_timeout": 300
+ },
+ "shot_defaults": {
+  "still": 3,
+  "drive": 8,
+  "step": 0.55,
+  "sim": 90,
+  "settle": 20,
+  "fov": 58,
+  "radius": 900
+ },
+ "shots": {
+  "causeway": {
+   "slug": "miami",
+   "route": 60,
+   "side": 0,
+   "turn": 0,
+   "height": 1.6,
+   "pitch": -3,
+   "pos": [
+    -54.33,
+    2.97,
+    -25.61
+   ],
+   "heading": 295.22
+  },
+  "skyline": {
+   "slug": "miami",
+   "route": 450,
+   "side": 0,
+   "turn": -18,
+   "height": 1.6,
+   "pitch": 0,
+   "pos": [
+    -406.51,
+    3.03,
+    -193.15
+   ],
+   "heading": 277.48
+  },
+  "rail": {
+   "slug": "miami",
+   "route": 450,
+   "side": -4,
+   "turn": -70,
+   "height": 1.5,
+   "pitch": -8,
+   "pos": [
+    -408.23,
+    2.93,
+    -189.54
+   ],
+   "heading": 225.48
+  },
+  "asphalt": {
+   "slug": "miami",
+   "route": 700,
+   "side": 0,
+   "turn": 0,
+   "height": 1.2,
+   "pitch": -22,
+   "pos": [
+    -632.19,
+    2.65,
+    -300.7
+   ],
+   "heading": 295.48
+  },
+  "watson": {
+   "slug": "miami",
+   "route": 1250,
+   "side": 0,
+   "turn": 0,
+   "height": 1.6,
+   "pitch": -2,
+   "pos": [
+    -1113.23,
+    3.19,
+    -562.34
+   ],
+   "heading": 314.13
+  },
+  "over_bay": {
+   "slug": "miami",
+   "route": 700,
+   "side": 0,
+   "turn": 0,
+   "height": 60,
+   "pitch": -12,
+   "pos": [
+    -632.19,
+    61.45,
+    -300.7
+   ],
+   "heading": 295.48,
+   "no_road": true,
+   "drive": 4,
+   "step": 5,
+   "radius": 2500,
+   "still": 2
+  },
+  "ocean_drive": {
+   "slug": "miami-ocean",
+   "route": 250,
+   "side": 0,
+   "turn": 0,
+   "height": 1.6,
+   "pitch": -2,
+   "pos": [
+    -29.85,
+    3.39,
+    229.61
+   ],
+   "heading": 188.09
+  },
+  "hotels": {
+   "slug": "miami-ocean",
+   "route": 300,
+   "side": -2,
+   "turn": 62,
+   "height": 1.7,
+   "pitch": 5,
+   "pos": [
+    -34.89,
+    3.45,
+    279.39
+   ],
+   "heading": 249.97
+  },
+  "park": {
+   "slug": "miami-ocean",
+   "route": 520,
+   "side": 0,
+   "turn": -70,
+   "height": 1.7,
+   "pitch": 0,
+   "pos": [
+    -72.03,
+    3.34,
+    496.2
+   ],
+   "heading": 121.24
+  },
+  "pavement": {
+   "slug": "miami-ocean",
+   "route": 660,
+   "side": 5,
+   "turn": 25,
+   "height": 1.6,
+   "pitch": -18,
+   "pos": [
+    -104.24,
+    3.21,
+    632.53
+   ],
+   "heading": 216.26
+  },
+  "ocean_end": {
+   "slug": "miami-ocean",
+   "route": 1080,
+   "side": 0,
+   "turn": 0,
+   "height": 1.6,
+   "pitch": -2,
+   "pos": [
+    -180.8,
+    3.28,
+    1045.53
+   ],
+   "heading": 191.23
+  },
+  "roofs": {
+   "slug": "miami-ocean",
+   "route": 600,
+   "side": 0,
+   "turn": 0,
+   "height": 70,
+   "pitch": -18,
+   "pos": [
+    -87.63,
+    71.69,
+    574.67
+   ],
+   "heading": 191.26,
+   "no_road": true,
+   "drive": 4,
+   "step": 5,
+   "radius": 2500,
+   "still": 2
+  }
+ },
+ "runs": [
+  {
+   "id": "ocean_day",
+   "slug": "miami-ocean",
+   "condition": "downtown day",
+   "hour": 13,
+   "light": "day",
+   "refs": "downtown_day",
+   "shots": [
+    "ocean_drive",
+    "hotels",
+    "park",
+    "pavement",
+    "ocean_end",
+    "roofs"
+   ],
+   "weather": "clear",
+   "wetness": 0
+  },
+  {
+   "id": "ocean_night",
+   "slug": "miami-ocean",
+   "condition": "downtown night",
+   "hour": 21.5,
+   "light": "night",
+   "refs": "downtown_night",
+   "shots": [
+    "ocean_drive",
+    "hotels",
+    "park",
+    "pavement"
+   ],
+   "weather": "clear",
+   "wetness": 0
+  },
+  {
+   "id": "ocean_rain",
+   "slug": "miami-ocean",
+   "condition": "rain by night",
+   "hour": 21.5,
+   "light": "night",
+   "refs": "wet_night",
+   "shots": [
+    "ocean_drive",
+    "hotels"
+   ],
+   "weather": "rain",
+   "wetness": 1
+  },
+  {
+   "id": "ocean_sunrise",
+   "slug": "miami-ocean",
+   "condition": "sunrise",
+   "hour": 7.1,
+   "light": "golden",
+   "refs": "low_sun",
+   "shots": [
+    "park",
+    "ocean_drive"
+   ],
+   "weather": "clear",
+   "wetness": 0
+  },
+  {
+   "id": "bay_day",
+   "slug": "miami",
+   "condition": "waterfront day",
+   "hour": 13,
+   "light": "coast",
+   "refs": "waterfront",
+   "shots": [
+    "causeway",
+    "skyline",
+    "rail",
+    "asphalt",
+    "watson",
+    "over_bay"
+   ],
+   "weather": "clear",
+   "wetness": 0
+  },
+  {
+   "id": "bay_highway",
+   "slug": "miami",
+   "condition": "highway",
+   "hour": 15,
+   "light": "day",
+   "refs": "highway",
+   "shots": [
+    "causeway",
+    "asphalt"
+   ],
+   "weather": "clear",
+   "wetness": 0
+  },
+  {
+   "id": "bay_sunset",
+   "slug": "miami",
+   "condition": "sunset",
+   "hour": 17.5,
+   "light": "golden",
+   "refs": "low_sun",
+   "shots": [
+    "skyline"
+   ],
+   "weather": "clear",
+   "wetness": 0
+  },
+  {
+   "id": "bay_fog",
+   "slug": "miami",
+   "condition": "fog",
+   "hour": 8,
+   "light": "overcast",
+   "refs": "fog",
+   "shots": [
+    "causeway",
+    "skyline"
+   ],
+   "weather": "fog",
+   "wetness": 0
+  }
+ ],
+ "not_yet": [
+  "residential: needs a residential district in the runtime (Flamingo Park, three blocks west of Ocean Drive, is in the same data)",
+  "mountain: needs swiss-alps or norway in the runtime"
+ ]
+}
