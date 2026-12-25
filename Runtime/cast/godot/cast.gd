@@ -7,6 +7,7 @@ var parked := CastParked.new()
 var events := CastEvents.new()
 var movers := CastMovers.new()
 var life := CastLife.new()
+var heavens := CastHeavens.new()        # storms, fireworks on their nights, rainbow, aircraft, planets
 var forced: Array = []                  # tests: [{id, distance, ...}]
 var density := {"battery": 0.45, "balanced": 0.8, "high": 1.0, "ultra": 1.15}
 var _world := ""
@@ -18,7 +19,7 @@ var quiet := false                      # tests: time runs without the crowd, no
 
 func _init() -> void:
 	name = "Cast"
-	for n: Node3D in [people, parked, events, movers, life]: add_child(n)
+	for n: Node3D in [people, parked, events, movers, life, heavens]: add_child(n)
 
 func _ready() -> void:
 	if main == null: main = get_parent()
@@ -27,7 +28,7 @@ func _process(_d: float) -> void:
 	if main == null or main.get("director") == null: return
 	var delta: float = 0.0 if _elapsed < 0.0 else clampf(main.elapsed - _elapsed, 0.0, 0.25); _elapsed = main.elapsed
 	var src: Object = main.tiles.source; var dir: String = src.dir if src is WorldSource else ""; var cut := false
-	if dir != _world or main.slug != _slug: _world = dir; _slug = main.slug; people.open(dir, int(main.opt.num("seed", 992))); parked.open(dir); events.open(dir); movers.clear(); life.clear(); cut = true
+	if dir != _world or main.slug != _slug: _world = dir; _slug = main.slug; people.open(dir, int(main.opt.num("seed", 992))); parked.open(dir); events.open(dir); movers.clear(); life.clear(); heavens.clear(); cut = true
 	var e: Dictionary = main.director.ego(); var w: Dictionary = main.weather_fixed if not main.weather_fixed.is_empty() else main.director.weather(); var c: Dictionary = main._clock()
 	ctx = {"slug": _slug, "x": e.x, "y": e.y, "z": e.z, "yaw": e.yaw, "speed": e.speed, "fwd": Vector2(-sin(e.yaw), -cos(e.yaw)), "origin": main.origin, "eye": main.cam.global_position, "hour": float(c.second_of_day) / 3600.0, "rain": float(w.get("rain", 0.0)), "state": String(w.get("state", "")), "wetness": float(w.get("wetness", 0.0)),
 		"night": float(c.night), "temperature": float(w.get("temperature", 22.0)), "cut": cut, "crossings": main.director.people() if main.director.has_method("people") else [],
@@ -39,6 +40,7 @@ func _process(_d: float) -> void:
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
 	if not quiet: life.step(delta, ctx, events, people, people.density)
+	heavens.main = main; heavens.visible = not main.opt.has("no-skyshow"); if heavens.visible: heavens.step(delta, ctx)
 	if main.director.has_method("movers"): movers.step(delta, ctx, main.director.movers())
 
 ## Height of the nearest road within 150 m: the only ground the app knows. null: nothing known there.

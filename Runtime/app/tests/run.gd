@@ -6,10 +6,35 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _heavens()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
+## The sky's own life (Runtime/cast/godot/sky_plan.gd): right nights, never a strobe, thunder after its flash, a true rainbow, planets where they stood.
+func _heavens() -> void:
+	var p: GDScript = load(ProjectSettings.globalize_path("res://").path_join("../cast/godot/sky_plan.gd")); var at := func(d: String) -> float: return Time.get_unix_time_from_datetime_string(d)
+	ok(p.show_time(at.call("2027-07-04T21:05:00")) == 300.0 and p.show_time(at.call("2028-01-01T00:00:01")) == 1.0 and p.show_time(at.call("2027-07-04T20:59:59")) < 0.0 and p.show_time(at.call("2027-03-09T21:05:00")) < 0.0, "public fireworks on 4 July at nine and at the new year's midnight only")
+	var other := 0; for d in 365: var t: float = at.call("2027-01-01T21:30:00") + d * 86400.0; if p.backyard(t) > 0.0: other += 1
+	ok(other == 3 and p.backyard(at.call("2027-12-31T23:59:59")) > 0.9 and p.backyard(at.call("2028-01-01T03:00:00")) == 0.0, "private rockets on their nights only (%d evenings)" % other)
+	var most := 0; var all := 0
+	for i in 1091: var b: Array = p.beat(i, 1200.0, 0); all += b.size(); most = maxi(most, b.size())
+	ok(most <= 5 and all > 1000 and p.beat(1090, 1200.0, 0).is_empty() and p.beat(7, 1200.0, 0) == p.beat(7, 1200.0, 0), "a display of %d shells, at most %d a beat, the same every time" % [all, most])
+	var r := RandomNumberGenerator.new(); r.seed = 3; var worst := 0
+	for k in 400:
+		var s: Array = p.strokes(r, k % 2 == 0); var ups := 0; var rising := false
+		for f in 30: var up: bool = p.glow(s, (f + 1) / 30.0) > p.glow(s, f / 30.0) + 0.1; ups += int(up and not rising); rising = up
+		worst = maxi(worst, ups + 1)
+	ok(worst <= 3, "lightning: at most three bright moments a second (%d)" % worst)
+	ok(absf(p.thunder(3.43)[0] - 10.0) < 0.01 and p.thunder(20.0).is_empty() and p.thunder(1.0)[1] == "thunder_near" and p.thunder(1.0)[2] > p.thunder(9.0)[2], "thunder comes after its flash, at the speed of sound")
+	var bow: PackedVector3Array = p.bow_table(); var red := 0; var blue := 0; var second := 160
+	for i in range(140, 180): red = i if bow[i].x > bow[red].x else red; blue = i if bow[i].z > bow[blue].z else blue
+	for i in range(196, 222): second = i if bow[i].x > bow[second].x or second == 160 else second
+	ok(absf(red * 0.25 - 42.0) < 0.6 and absf(blue * 0.25 - 40.8) < 0.8 and red > blue and absf(second * 0.25 - 50.7) < 1.0 and bow[186].y < 0.3 * bow[red].y, "rainbow: red at %.1f, blue at %.1f, second bow at %.1f degrees, dark between" % [red * 0.25, blue * 0.25, second * 0.25])
+	var q: Dictionary = p.planets(at.call("2020-12-21T18:00:00") / 86400.0 - 10957.5); ok(rad_to_deg(q.jupiter.dir.angle_to(q.saturn.dir)) < 0.4 and q.venus.mag < -3.7 and q.jupiter.mag < -1.8, "planets: Jupiter beside Saturn on 21 December 2020 (%.2f degrees)" % rad_to_deg(q.jupiter.dir.angle_to(q.saturn.dir)))
+	var fly: Array = p.aircraft(at.call("2027-05-05T18:00:00"), true); var land: Array = p.aircraft(at.call("2027-05-05T18:00:00"), false); var small: Array = p.aircraft(at.call("2027-05-05T18:00:01"), true); var smooth := true
+	for a: Dictionary in fly: for b: Dictionary in small: if a.id == b.id: smooth = smooth and a.p.distance_to(b.p) < 190.0 and a.d.dot((b.p - a.p).normalized()) > 0.97
+	ok(fly.size() in range(2, 12) and land.size() in range(2, 12) and smooth and land.all(func(a: Dictionary) -> bool: return a.p.y < 1400.0 and a.d.x < 0.0), "aircraft: %d leave over the city with the east wind, %d land with the west wind, on smooth ways" % [fly.size(), land.size()])
+
 func _skyline() -> void:
 	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
 	ok(FileAccess.file_exists(path), "skyline script beside the app")
