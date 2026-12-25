@@ -92,6 +92,10 @@ void fragment() {
 	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = s.coat_rough;
 	// The dark webs between the rows of the light bar are thinner than a pixel from the chase camera: lit red like their surroundings, or the bar breaks into dashes.
 	if (kind == 0 && v_id == side_id) EMISSION = vec3(1.0, 0.012, 0.010) * side_glow * smoothstep(0.0004, 0.0012, px);
+	if (tail_glow > 0.0 && kind < 2 && v_pos.z > 0.55) {          // the tail bar as a line of light: the bumper that stands out below it catches some of it
+		vec3 to = vec3(clamp(v_pos.x, -0.69, 0.69), 0.776, 0.93) - v_pos; to.z -= 0.64 * min(v_pos.x * v_pos.x, 0.48); float d = max(length(to), 0.015); to /= d;
+		EMISSION += vec3(1.0, 0.008, 0.02) * tail_glow * s.color * s.ao * max(dot(n, to), 0.0) * max(-to.z, 0.0) / d;
+	}
 	if (kind == 4) EMISSION = vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0 * nits;
 	}
 }

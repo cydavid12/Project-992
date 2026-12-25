@@ -256,6 +256,8 @@ func _push(night := 0.0) -> void:
 	if _new("glow", _glow): for l in _lamp: l.set_shader_parameter("glow", _glow)
 	var web := 0.8 * float(channels.running) * dim * lamp_gain * (NITS if physical else 1.0)
 	if _new("side_glow", web): for s in _mats: s.set_shader_parameter("side_glow", web)
+	var shed := snappedf((0.95 * float(channels.running) * dim + 3.0 * lerpf(1.0, 0.6, night) * float(channels.brake)) * lamp_gain * (NITS if physical else 1.0) * 0.0076, 0.001)      # bar 12 mm high: 2 / pi x height x its brightness
+	if _new("tail_glow", shed): for s in _mats: s.set_shader_parameter("tail_glow", shed)
 	if _new("gain", lamp_gain): for l in _lamp: l.set_shader_parameter("gain", lamp_gain * (NITS if physical else 1.0))
 	var up := global_basis if is_inside_tree() else Basis()
 	var now := {"silver": silver, "car_wet": wet, "car_rain": rain, "car_dirt": dirt, "car_snow": snow}
