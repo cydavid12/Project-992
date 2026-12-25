@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // bed through an analytic model, so the engine's screen-space reflections keep working. Colour model is the same as World/water_ocean_bpy.py.
 render_mode specular_schlick_ggx;
 uniform sampler2DArray disp : repeat_enable, filter_linear; uniform sampler2DArray slope : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear;
+uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear; uniform sampler2D open_map : repeat_disable, filter_linear;
 uniform vec4 bed_rect; uniform bool has_shore = false; uniform bool has_exposure = false; uniform vec2 shore_corner; uniform vec2 wake_corner; uniform vec2 eye; uniform vec2 draw_origin; uniform float now; uniform float level; uniform float wind_ms; uniform float sea_depth = 8.0; uniform float shore_depth = 8.0;
 uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; uniform vec3 sand_c; uniform float silt;
 uniform vec3 deep_in; uniform vec3 inlet_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
@@ -18,7 +18,7 @@ varying vec2 rest; varying float cell; varying float crest; varying float vsim;
 vec2 suv(vec2 w) { return (w - shore_corner) / SW; }
 float in_box(vec2 u, float m) { vec2 e = min(u, 1.0 - u); return has_shore && shore_on ? smoothstep(0.0, m, min(e.x, e.y)) : 0.0; }
 float bed_at(vec2 w) { return textureLod(bed, (w - bed_rect.xy) / bed_rect.zw, 0.0).r - level; }
-float open_at(vec2 w) { return has_exposure && has_shore ? textureLod(bed, (w - bed_rect.xy) / bed_rect.zw, 0.0).g : 1.0; }
+float open_at(vec2 w) { return has_exposure && has_shore ? textureLod(open_map, (w - bed_rect.xy) / bed_rect.zw, 0.0).g : 1.0; }
 float bed_sim(vec2 w) { return max(bed_at(w), -1.25 * shore_depth); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
