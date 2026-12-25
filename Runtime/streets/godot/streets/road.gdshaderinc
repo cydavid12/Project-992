@@ -85,7 +85,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 #ifdef WEAR_MAP
 	tr = smoothstep(.03, .40, wear_px.r) * use; oil = smoothstep(.02, .20, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
 #else
-	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
+	if (drive && w > 2.2) { float tq = (abs(xc) - .82) / .30; tr = exp(-tq * tq) * use; oil = exp(-xc * xc / .1764) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
 #endif
 #ifdef WEAR_MAP
 	if (streaks > 0. && tr + oil > 0.) {   // lines of equal wear run along the lane, so noise over the wear value gives streaks along it, whatever way the street turns
@@ -95,8 +95,9 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	c *= 1. + tr * polish * (polish > 0. ? .28 : .36); R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
 	c *= max(.35, 1. - oil * oil_line * .55); R.rough -= oil * oil_line * .12;
 #ifdef WEAR_MAP
+	vec2 px = dFdx(p), py = dFdy(p), da = vec2(dFdx(wear_px.a), dFdy(wear_px.a));      // before the branch: inside it the neighbours that skip it would give rubbish
 	if (wear_px.a > .05) {   // repairs: fresh ones are dark and close-grained, old ones have bleached; a thin tar seal along the cut
-		vec2 px = dFdx(p), py = dFdy(p); float dt = px.x * py.y - px.y * py.x; vec2 ga = vec2(dFdx(wear_px.a), dFdy(wear_px.a)); ga = vec2(ga.x * py.y - ga.y * px.y, ga.y * px.x - ga.x * py.x) / (abs(dt) < 1e-9 ? 1e-9 : dt);
+		float dt = px.x * py.y - px.y * py.x; vec2 ga = vec2(da.x * py.y - da.y * px.y, da.y * px.x - da.x * py.x) / (abs(dt) < 1e-9 ? 1e-9 : dt);
 		float d = (wear_px.a - .12) / max(length(ga), .06) + (vnoise(p * 14.) - .5) * .02, fd = max(length(px), length(py)) * .5 + .004, k = smoothstep(-fd, fd, d), rim = (1. - smoothstep(.022, .022 + fd * 1.5, abs(d))) * min(1., .03 / fd) * smoothstep(.2, .45, vnoise(p * .7 + 60.));
 		c = mix(c, albedo * mix(.42, .80, wear_px.a) * mix(vec3(1.), S.c, .85) * (.9 + .2 * mid), k * .92); R.rough = mix(R.rough, .8, k); c = mix(c, vec3(.03), .8 * rim); R.rough = mix(R.rough, .55, rim); }
 #endif

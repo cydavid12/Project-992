@@ -21,7 +21,7 @@ void fragment() {
 	if (tower) { float g = floor(fract(kind) * 10.0 + 0.5); c *= g < 0.5 ? vec3(0.45, 0.62, 0.66) : g < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	ALBEDO = c * 0.88;
 	EMISSION = kind > 1.5 && kind < 3.5 ? glow : glow * room_nits;
-	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
+	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	vec2 wob = (vec2(texture(noise_t, UV / 2.7 + seed * 0.13).r, texture(noise_t, UV / 2.7 + seed * 0.29 + 0.5).r) - 0.5) * (tower ? 0.012 : 0.022);
 	vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);

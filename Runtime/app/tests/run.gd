@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _shaders()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -210,3 +210,38 @@ func _stream_disk() -> void:
 	var t := _drive(w, 1500, "disk"); ok(t.added > 30, "disk tiles entered (%d)" % t.added)
 	while not t.jobs.is_empty(): t._collect(8); OS.delay_msec(1)
 	t.free()
+
+## Every shader of the city must compile (a broken one draws its walls magenta or not at all), and none may rely on isnan(), which Metal's fast math removes.
+func _shaders() -> void:
+	var here := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	var parts := {}
+	for i in ["common", "wallfn", "roomfn", "bounce"]: parts[i] = FileAccess.get_file_as_string(here.path_join("worldgen/godot/shaders/%s.inc" % i))
+	var dirs := [here.path_join("worldgen/godot/shaders"), here.path_join("app/ocean"), here.path_join("app/shaders"), here.path_join("light/p992_light"), here.path_join("streets/godot/streets"), here.path_join("vehicle/godot/shaders"),
+		here.path_join("facades/godot/shaders"), here.path_join("venue/godot/shaders"), here.path_join("nature/godot/shaders"), here.path_join("cast/godot/shaders"), here.path_join("skyline")]
+	for p in DirAccess.get_directories_at(here.path_join("places")): dirs.append(here.path_join("places").path_join(p).path_join("shaders"))
+	var seen := 0
+	for d: String in dirs:
+		if not DirAccess.dir_exists_absolute(d): continue
+		for f in DirAccess.get_files_at(d):
+			if not (f.get_extension() in ["gdshader", "gdshaderinc", "inc", "glsl"]): continue
+			var path := d.path_join(f); var code := FileAccess.get_file_as_string(path)
+			ok(not code.contains("isnan("), "no isnan() in " + path.trim_prefix(here))
+			if f.get_extension() != "gdshader": continue
+			for i: String in parts: code = code.replace("#include " + i, parts[i])
+			# includes by their own text: a part that is not plugged in has no res:// path
+			var re := RegEx.create_from_string("#include \"([^\"]+)\"")
+			for turn in 4:
+				for m in re.search_all(code): code = code.replace(m.get_string(), FileAccess.get_file_as_string(_include(m.get_string(1), d, here)))
+			var at := code.find(";", code.find("shader_type")) + 1
+			var sh := Shader.new(); sh.code = code.insert(at, " uniform float p992_probe;")
+			var found := false
+			for u: Dictionary in sh.get_shader_uniform_list(): found = found or u.name == "p992_probe"
+			ok(found, "shader compiles: " + path.trim_prefix(here)); seen += 1
+	ok(seen > 60, "shaders found: %d" % seen)
+
+func _include(f: String, d: String, here: String) -> String:
+	if not f.begins_with("res://"): return d.path_join(f)
+	var at := {"res://light/": "light/p992_light/", "res://streets/": "streets/godot/streets/", "res://nature/": "nature/godot/", "res://vehicle/": "vehicle/godot/"}
+	for p: String in at:
+		if f.begins_with(p): return here.path_join(at[p]).path_join(f.trim_prefix(p))
+	return here.path_join("app").path_join(f.trim_prefix("res://"))

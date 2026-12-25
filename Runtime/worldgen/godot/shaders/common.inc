@@ -21,4 +21,8 @@ vec3 bump(vec3 n, vec3 p, vec2 uv, vec3 t, float k) {
 	vec2 e = (t.xy * 2.0 - 1.0) * k;
 	return normalize(n + (T * e.x + B * e.y) * q);
 }
+// NaN or infinity. By its bits: Godot compiles for Metal with fast math, where isnan is always false.
+bool broken(vec3 v) { return (floatBitsToUint(v.x + v.y + v.z) & 0x7f800000u) == 0x7f800000u; }
+// True when all four pixels of the quad agree. A texture() inside a branch that cuts through a quad gets its mip level from pixels that never ran it.
+bool quad_all(bool b) { float v = b ? 1.0 : 0.0; v = step(0.5, v - fwidthFine(v)); return v - fwidthFine(v) > 0.5; }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

@@ -11,7 +11,7 @@ uniform sampler2D hide_map : filter_nearest, repeat_disable;
 uniform vec2 hide_origin = vec2(0.0);
 uniform float extra_refl = 0.15;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
-varying vec4 inst;
+varying flat vec4 inst;      // style, seed, block: interpolated, the last digits differ from pixel to pixel and the hashes below turn that into speckle
 float p992_h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void vertex() { inst = CUSTOM0; }
 void fragment() {
@@ -93,7 +93,7 @@ void fragment() {
 	} else {
 		if (style > 0.5 && style < 1.5) {
 			// the slab is geometry-flat; tip the normal so the soffit is not the same clay as the pier
-			float fy = fract(UV.y / bay.y); float w = max(fwidth(fy), 1e-3);
+			float fy = fract(UV.y / bay.y); float w = max(fwidth(UV.y / bay.y), 1e-3);
 			vec3 upv = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
 			float under = smoothstep(0.76 - w, 0.80 + w, fy) * (1.0 - smoothstep(0.84 - w, 0.88 + w, fy));
 			float slab = smoothstep(0.82 - w, 0.90 + w, fy);

@@ -20,7 +20,7 @@ void fragment() {
 	// a second reading, turned and at another scale, takes over in patches: hides the repeat
 	vec2 uv2 = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829)) * uv * 0.83 + 0.37;
 	float q = smoothstep(0.42, 0.58, mid);
-	bool one = kind == 2 || p992_once > 0.5 && q <= 0.0, two = kind != 2 && p992_once > 0.5 && q >= 1.0;      // only where the patches meet are both readings needed
+	bool one = kind == 2 || quad_all(p992_once > 0.5 && q <= 0.0), two = kind != 2 && quad_all(p992_once > 0.5 && q >= 1.0);      // only where the patches meet are both readings needed
 	vec4 a = two ? texture(a_t, uv2) : texture(a_t, uv);
 	if (!one && !two) a = mix(a, texture(a_t, uv2), q);
 	vec3 c = a.rgb / 0.4;
@@ -48,7 +48,7 @@ void fragment() {
 		vec2 aa = fwidth(g);
 		vec2 e = min(f, 1.0 - f) * slab;
 		float j = 1.0 - smoothstep(0.004, 0.004 + max(aa.x, aa.y) * slab + 0.004, min(e.x, e.y));
-		j *= clamp(0.012 / (max(aa.x, aa.y) * slab), 0.0, 1.0);
+		j *= clamp(0.012 / max(max(aa.x, aa.y) * slab, 1e-5), 0.0, 1.0);
 		float h = hash(id + 7.0);
 		t *= mix(0.86, 1.08, h) * mix(0.88, 1.08, big);
 		t *= 1.0 - 0.5 * j;

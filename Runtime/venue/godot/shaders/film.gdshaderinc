@@ -3,7 +3,7 @@ float f_h(float x) { return fract(sin(x * 91.7) * 4375.5); }
 vec3 film(vec2 uv, float t, float who) {
 	float n = floor(t / 10.0 + who * 0.37), k = fract(t / 10.0 + who * 0.37) * 10.0; vec2 p = uv - 0.5; vec3 c = vec3(0.0);
 	for (int i = 0; i < 2; i++) {
-		float s = n - float(i) + floor(who * 13.0); float a = f_h(s), b = f_h(s + 7.0); float tt = i == 0 ? k : k + 10.0;
+		float s = n - float(i) + floor(who * 13.0 + 0.01); float a = f_h(s), b = f_h(s + 7.0); float tt = i == 0 ? k : k + 10.0;
 		vec3 bg = a < 0.2 ? vec3(0.55, 0.02, 0.03) : a < 0.4 ? vec3(0.01, 0.07, 0.30) : a < 0.6 ? vec3(0.75, 0.72, 0.66) : a < 0.8 ? vec3(0.02, 0.02, 0.025) : vec3(0.70, 0.32, 0.02);
 		vec3 fg = a < 0.4 ? vec3(0.9, 0.86, 0.78) : a < 0.6 ? vec3(0.06, 0.06, 0.07) : a < 0.8 ? vec3(0.9, 0.55, 0.12) : vec3(0.95, 0.93, 0.88);
 		vec3 f = bg * (1.0 - 0.45 * length(p)); float m;

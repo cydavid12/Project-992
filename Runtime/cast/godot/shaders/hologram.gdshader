@@ -36,7 +36,7 @@ void vertex() {
 
 void fragment() {
 	// light in the air: bright at the edges, thin where it faces us, fine moving lines
-	vec3 n = normalize(NORMAL); float rim = pow(1.0 - abs(dot(n, normalize(VIEW))), 1.8);
+	vec3 n = normalize(NORMAL); float rim = pow(max(1.0 - abs(dot(n, normalize(VIEW))), 0.0), 1.8);
 	float line = 0.72 + 0.28 * sin(FRAGCOORD.y * 1.6 + TIME * 9.0) * smoothstep(90.0, 25.0, length(VERTEX));
 	ALBEDO = colour * colour * wash * (0.10 + 1.5 * rim) * line * gain * lamp;
 }

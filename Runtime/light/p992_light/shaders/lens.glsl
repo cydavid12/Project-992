@@ -29,11 +29,18 @@ vec3 film(vec3 x, float k) {
 	float e = log2(Y / 0.18), col = 1.0 + k * table(e, vec3(-0.3, 0.2, 0.15), vec3(0.7, 1.3, 1.0)) * pow(1.0 - s, 0.55);
 	return max(Y + (x - Y) * col, vec3(0.0)) * exp2(k * table(e, vec3(0.0), vec3(0.1, 0.65, 0.6)));
 }
+// One broken pixel would spread through the blur, the temporal filter's memory and the glow. Infinite light stays bright, NaN goes dark. By the bits: Metal's fast math removes isnan.
+vec3 sane(vec3 c) {
+	if ((floatBitsToUint(c.r + c.g + c.b) & 0x7f800000u) != 0x7f800000u) return c;
+	uvec3 u = floatBitsToUint(c);
+	for (int i = 0; i < 3; i++) c[i] = u[i] == 0x7f800000u ? 65000.0 : (u[i] & 0x7f800000u) == 0x7f800000u ? 0.0 : c[i];
+	return c;
+}
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy), N = ivec2(c.size.xy);
 	if (px.x >= N.x || px.y >= N.y) return;
 	vec4 was = texelFetch(src, px, 0);   // alpha is the engine's mask for FSR 2 and MetalFX: 1 means "ignore the past here". Writing 1 switched their anti-aliasing off everywhere.
-	vec3 col = was.rgb;
+	vec3 col = sane(was.rgb);
 	if (c.look2.w < 0.0) { imageStore(dst, px, was); return; }
 	if (c.size.z > 0.0) {
 		vec2 m = vec2(0.0);
@@ -54,7 +61,7 @@ void main() {
 				float z = max(texelFetch(depth_t, q, 0).r, 1e-7), v = max(length(velocity(q) * c.size.xy) * c.size.z, 0.5), d = abs(k) * length(m);
 				// Depth is reversed: larger is nearer. A nearer sample smears over us if it moves far enough; one behind shows only if we move.
 				float rel = (z - z0) / max(z, z0), front = clamp(0.5 + rel * 20.0, 0.0, 1.0), a = front * clamp(1.0 + (v * 0.5 - d), 0.0, 1.0) / v + (1.0 - front) * clamp(1.0 + (v0 * 0.5 - d), 0.0, 1.0) / v0;
-				sum += texelFetch(src, q, 0).rgb * a;
+				sum += sane(texelFetch(src, q, 0).rgb) * a;
 				w += a;
 			}
 			col = sum / w;

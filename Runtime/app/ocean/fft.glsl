@@ -58,7 +58,7 @@ void main() {
 		if (pc.mode == 0) {
 			vec2 k = kvec(p, c); float K = length(k); if (K < 1e-6 || p.x == N / 2 || p.y == N / 2) { h0[n] = vec4(0, 0, 0, 1); continue; }
 			float kd = min(K * pc.depth, 40.0), w = sqrt(G * K * tanh(kd) * (1.0 + K * K / 136900.0)), cg = .5 * (1.0 + 2.0 * kd / sinh(2.0 * kd)) * w / K, dk = TAU / L[c];
-			float band = 1.0 / (1.0 + pow(K * LO[c] / TAU, 24.0)) * (1.0 - 1.0 / (1.0 + pow(min(K * HI[c] / TAU, 1e2), 24.0))), P = density(w, atan(k.y, k.x)) * cg / K * dk * dk * band;
+			float band = 1.0 / (1.0 + pow(K * LO[c] / TAU, 24.0)) * (1.0 - 1.0 / (1.0 + pow(min(K * HI[c] / TAU, 30.0), 24.0))), P = density(w, atan(k.y, k.x)) * cg / K * dk * dk * band;
 			uint h = hash(uint(n) + uint(pc.seed) * 7919u); float a = sqrt(-2.0 * log(rnd(h))), b = TAU * rnd(h + 77u); h0[n] = vec4(sqrt(P / 2.0) * a * vec2(cos(b), sin(b)), w, K);
 		} else if (pc.mode == 1) {
 			// four pairs of real fields; a pair needs Hermitian halves: Fs(k) = (F(k) + conj F(-k)) / 2, pair = As + i Bs

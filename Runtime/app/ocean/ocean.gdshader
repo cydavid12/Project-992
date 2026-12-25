@@ -68,7 +68,7 @@ vec3 mirrored(vec3 n, vec3 V, float var, vec2 seed) {
 	vec2 h = normalize(V.xz + 1e-5); vec2 base = -n.xz / max(n.y, .05); float sg = sqrt(var * .5 + 1e-5), turn = h21(seed); vec3 sum = vec3(0.0); float all = 1e-4;
 	for (int i = 0; i < 9; i++) {
 		float u = (float(i) + turn) / 9.0, q = log(u / (1.0 - u + 1e-4) + 1e-4) * .5513, k = (h21(seed + float(i) * 7.7 + 3.0) - .5) * 2.0; vec2 sl = base - h * q * sg + vec2(-h.y, h.x) * k * sg;      // slopes spread as a bell curve along the line of sight
-		vec3 m = normalize(vec3(-sl.x, 1.0, -sl.y)); float c = dot(m, V); if (c <= 0.0) continue; vec3 r = reflect(-V, m); r.y = abs(r.y); float f = .02 + .98 * pow(1.0 - c, 5.0), w = c / m.y; sum += far_scene(r) * f * w; all += w;
+		vec3 m = normalize(vec3(-sl.x, 1.0, -sl.y)); float c = dot(m, V); if (c <= 0.0) continue; vec3 r = reflect(-V, m); r.y = abs(r.y); float f = .02 + .98 * pow(max(1.0 - c, 0.0), 5.0), w = c / m.y; sum += far_scene(r) * f * w; all += w;
 	}
 	return sum / all;
 }

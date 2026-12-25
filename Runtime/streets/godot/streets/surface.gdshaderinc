@@ -29,11 +29,13 @@ float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f
 struct Scan { vec3 c; float h; vec2 n; float r; float ao; };
 // Two offset copies picked by slow noise: no visible tiling, two taps per map. One slot holds the even bands, the other the odd ones, so a slot only moves
 // where it carries no weight. That allows plain texture(): with textureGrad the software renderer drops the anisotropic filter and washes the stones out.
+// True when all four pixels of the quad agree: a texture() in a branch that cuts through a quad takes its mip level from pixels that never ran it.
+bool quad_all(bool b) { float v = b ? 1. : 0.; v = step(.5, v - fwidthFine(v)); return v - fwidthFine(v) > .5; }
 Scan scan(sampler2DArray ah, sampler2DArray nra, float layer, vec2 uv, float pick) {
 	float k = pick * 8., i = floor(k), f = fract(k), e = 2. * floor((i + 1.) * .5), o = 2. * floor(i * .5) + 1.; if (o < i + .5 && e > i) f = 1. - f;
 	vec3 ua = vec3(uv + h22(vec2(e, 7.)), layer), ub = vec3(uv + h22(vec2(o, 7.)), layer);
 	float sure = (f - .5) * 3.4 + .5;      // the heights below move this by .35 at most, so beyond -.25 and 1.25 one copy alone is seen: two reads instead of four
-	if (p992_once > .5 && (sure <= -.25 || sure >= 1.25)) { vec3 u1 = sure < .5 ? ua : ub; vec4 a1 = texture(ah, u1), n1 = texture(nra, u1); return Scan(a1.rgb / .18, a1.a, n1.rg * 2. - 1., n1.b, n1.a); }
+	if (quad_all(p992_once > .5 && (sure <= -.25 || sure >= 1.25))) { vec3 u1 = sure < .5 ? ua : ub; vec4 a1 = texture(ah, u1), n1 = texture(nra, u1); return Scan(a1.rgb / .18, a1.a, n1.rg * 2. - 1., n1.b, n1.a); }
 	vec4 a = texture(ah, ua), b = texture(ah, ub);
 	f = smoothstep(.1, .9, (f - .5) * 3.4 + .5 + .35 * (b.a - a.a));
 	vec4 c = mix(a, b, f), n = mix(texture(nra, ua), texture(nra, ub), f);

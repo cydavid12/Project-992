@@ -11,6 +11,7 @@ layout(set = 0, binding = 4) uniform sampler2D sea;                            /
 layout(push_constant, std430) uniform PC { int stage; float dt, dx, level; vec2 corner; ivec2 shift; vec4 rect; float deep, t, pad0, pad1; } pc;
 const float G = 9.81, DRY = 1e-3;
 int M; ivec2 cl(ivec2 p) { return clamp(p, ivec2(0), ivec2(M - 1)); }
+bool broken(float a) { return (floatBitsToUint(a) & 0x7f800000u) == 0x7f800000u; }      // NaN or infinity by its bits: Metal's fast math makes isnan always false
 vec2 world(ivec2 p) { return pc.corner + (vec2(p) + .5) * pc.dx; }
 float zb(ivec2 p) { return max(textureLod(bed, (world(cl(p)) - pc.rect.xy) / pc.rect.zw, 0.0).r - pc.level, -1.25 * pc.deep); }   // deeper water belongs to the open sea; the limit keeps the time step stable
 vec3 inc(vec2 w) { return textureLod(sea, w / 1021.0, 0.0).xyz; }
@@ -48,5 +49,5 @@ void main() {
 	vec2 e = min(vec2(p), vec2(M - 1 - p)); float rim = smoothstep(24.0, 2.0, min(e.x, e.y)) * smoothstep(.4, 1.5, -z), r = max(smoothstep(.72 * pc.deep, pc.deep, -z), rim) * min(1.0, pc.dt / .12); h += r * (max(sea_now.x - z, 0.0) - h); q += r * (sea_now.yz - q);
 	float near = max(a.w, max(max(imageLoad(S0, cl(p + ivec2(1, 0))).w, imageLoad(S0, cl(p - ivec2(1, 0))).w), max(imageLoad(S0, cl(p + ivec2(0, 1))).w, imageLoad(S0, cl(p - ivec2(0, 1))).w)));
 	float on = min(.42, .03 + .13 * h / pc.dx), thr = on * mix(1.0, .3, min(1.0, near * 1.6)), v = rise / sqrt(G * max(h, .05)), B = a.w; if (h > .04 && v > thr && r < .05) { float t = min(1.0, .35 + (v - thr) * 2.5); B += (t - B) * min(1.0, pc.dt / (t > B ? .12 : .5)); } else B *= 1.0 - min(1.0, pc.dt / .35);
-	if (isnan(h) || isnan(q.x) || isnan(q.y) || h > 60.0) { h = max(-z, 0.0); q = vec2(0); B = 0.0; } imageStore(S2, p, vec4(h, q, B));
+	if (broken(h) || broken(q.x) || broken(q.y) || broken(B) || h > 60.0) { h = max(-z, 0.0); q = vec2(0); B = 0.0; } imageStore(S2, p, vec4(h, q, B));
 }
