@@ -5,6 +5,7 @@ global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
 global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
+global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
