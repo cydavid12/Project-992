@@ -36,7 +36,7 @@
   ],
   "feather": 48,
   "enabled": false,
-  "note": "placed and measured, but not visible in the test still: wait for lib/heroes2"
+  "note": "placed and measured, but not found in stills at loop frames 1100 and 1200: re-place nearer before enabling"
  },
  {
   "id": "dragon",
@@ -55,8 +55,7 @@
    380
   ],
   "feather": 48,
-  "enabled": false,
-  "note": "not visible in the test still; rectangle too wide: wait for lib/heroes2 and re-place"
+  "note": "improved creature from main, seen between the masses in one 640 px still at loop frame 1500; never checked in motion; its shadow on the cloud was not looked for"
  },
  {
   "id": "second-moon",
