@@ -63,12 +63,12 @@ def hero_stores(col):
     for kind in ("deli", "electronics", "sneaker"):
         w = stores.SIZE[kind][0] if stores.SIZE else {"deli": 7., "electronics": 6.4, "sneaker": 7.6}[kind]
         c.add(kind, (x + w / 2, y0, .15), 0.); x += w + .04
-    wide = x - FR; k.add("prewar", (FR + wide / 2, y0 - .02, .15 + 4.65), 0., width=round(wide, 2), depth=12., floors=9, lod=0, ground="plain", blank=("back", "right"), lit=1.25, clutter=.7, rooftop=["water_tower", "bulkhead", "vent"])
+    wide = x - FR; k.add("tenement", (FR + wide / 2, y0 - .02, .15 + 4.65), 0., width=round(wide, 2), depth=12., floors=7, lod=0, ground="plain", blank=("back", "right"), lit=1.25, clutter=.7, rooftop=["water_tower", "bulkhead", "vent"])
     c.add("newsstand", (plan.KERB_R + 2.35, 390.2, .15), q)
     p = s.add("pharmacy", (FR, 294.9, .15), -q); s.over(k, "tenement", p, floors=5, lod=1, blank=("back", "left", "right"), lit=1.1)
     p = s.add("pizza", (FR, 354.45, .15), -q); s.over(k, "tenement", p, floors=5, lod=1, blank=("back", "left"), lit=1.2, rooftop=["water_tower", "chimney"])
     p = n.add("diner", (FR, 466.4, .15), -q); s_ = n.add("theatre", (FR, 475.6, .15), -q)
-    k.add("warehouse", (FR, 471.1, .15 + 4.7), -q, width=18.5, depth=13., floors=7, lod=1, ground="plain", blank=("back", "left", "right"), lit=1.2, clutter=.5)
+    n.over(k, "tenement", p, floors=6, lod=1, blank=("back", "left", "right"), lit=1.2, width=9.2); n.over(k, "tenement", s_, floors=7, lod=1, blank=("back", "left", "right"), lit=1.2, width=9.2)
     k.build(col)
     for z, cam in ((c, (0., 344., 1.5)), (s, (0., 322., 1.5)), (n, (0., 452., 1.5))):
         z.build(col, camera=cam, season=WINTER)
@@ -441,7 +441,7 @@ def anchorage(col):
             b.add([(v[0], yy, v[1]) for yy in (y - .16, y) for v in (p, q, k(q), k(p))], [(0, 1, 2, 3), (4, 5, 1, 0), (3, 2, 6, 7), (3, 2, 1, 0)], "NY_StoneTrim")
     b.box((CX - 4.6, y - .5, 6.05), (CX + 4.6, y - .3, 7.75), "NY_Green", .05)    # overhead direction sign
     b.box((CX - 4.5, y - .515, 6.15), (CX + 4.5, y - .505, 7.65), "NY_SignGreen", .0)
-    text(b, "River Tunnel", "Oswald", (CX, y - .53, 6.92), .56, "NY_SignText", 0., 7.6, spacing=1.08); text(b, "Eastbound   Keep Right", "Oswald", (CX, y - .53, 6.33), .34, "NY_SignText", 0., 7.6, spacing=1.08)
+    text(b, "River Tunnel", "Oswald", (CX, y - .53, 6.96), .66, "NY_SignText", 0., 7.6, spacing=1.08); text(b, "Eastbound   Keep Right", "Oswald", (CX, y - .53, 6.28), .46, "NY_SignText", 0., 7.6, spacing=1.08)
     b.obj("NY_Anchorage", col)
     for x in (-12.6, 3.):                               # flat wash over the wall beside the sign
         light("flood", (x, y - 3., 5.4), (x, y, 7.6), (1., .76, .50), 130., (.6, .3), 95, False, 420.)

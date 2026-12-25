@@ -77,7 +77,7 @@ LIB = {
     "NY_Walk": lambda n: _T(n, "concrete_pavement", 2.6, tint=(.93, .95, 1.), sat=.35, gain=.60, grime=1.2, streak=0., wet="concrete", panel=(1.52, 1.52, .30), agg=.0022),
     "NY_Kerb": lambda n: _T(n, "granite_tile_03", 1.6, sat=.3, gain=.8, grime=.9, streak=.2, wet="concrete"),
     "NY_Steel": lambda n: _P(n, (.12, .115, .11), .45, .9, grime=.8, worn=.7),
-    "NY_Stone": lambda n: _T(n, "stone_block_wall", 4.2, tint=(1., .93, .84), sat=.55, gain=.62, nrm=1.5, grime=1.1, streak=.9),
+    "NY_Stone": lambda n: _T(n, "stone_block_wall", 4.2, tint=(1., .94, .86), sat=.55, gain=1.02, nrm=1.5, grime=1.1, streak=.9),
     "NY_StoneTrim": lambda n: _T(n, "concrete_wall_008", 3., tint=(1., .94, .85), sat=.5, gain=.85, grime=1., streak=.9),
     "NY_Tile": lambda n: _T(n, "long_white_tiles", 1.3, tint=(1., .97, .90), sat=.6, gain=.60, rough=(-.10, .75), grime=1.4, streak=1., wet="tile", coat=.3, panel=(1.95, 1.3, .3)),
     "NY_TileBand": lambda n: _T(n, "long_white_tiles", 1.3, tint=(.05, .13, .22), sat=.6, gain=.9, rough=(-.10, .7), grime=1., streak=.8, coat=.4),

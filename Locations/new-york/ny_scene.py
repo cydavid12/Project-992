@@ -17,7 +17,7 @@ import state as fxs
 LAP, MID, MOUTH, EXIT, FPS, N = plan.LAP, plan.MID, plan.MOUTH, plan.EXIT, plan.FPS, plan.FRAMES
 EV = float(os.environ.get("NY_EV", "1.05"))
 TUBE_EV = .3                                             # the tunnel library sets its lamps for this exposure
-CAR_WEATHER = os.environ.get("NY_CW", "1") == "1"
+CAR_WEATHER = os.environ.get("NY_CW", "0") == "1"
 HAZE = (.0190, .0200, .0235)
 WET = dict(wetness=.60, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
 
@@ -135,7 +135,7 @@ class City:
         fog.install(sc, HAZE); self.haze = next(q for q in bpy.data.node_groups[fog.GROUP].nodes["haze"].inputs if q.type == "RGBA" and not q.links)
         if not self.cw:
             car_wet.apply(body)
-        look.rough_up("NY_Asphalt"); look.rough_up("NY_Patch", .7)
+        look.rough_up("NY_Asphalt"); look.rough_up("NY_Patch", .7); look.rough_up("TK_Seal", .9)
         sc.cycles.volume_bounces, sc.cycles.transparent_max_bounces = 2 if self.cw else sc.cycles.volume_bounces, max(32, sc.cycles.transparent_max_bounces)
         sc.view_settings.exposure = EV
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
@@ -190,6 +190,8 @@ class City:
         for c in ("street", "tunnel", "tunnel2"):
             if c in self.col:
                 self.sc.collection.children.unlink(self.col[c])
+        for q in [q for q, *_ in self.static] + [q for q, *_ in self.fixed]:
+            q.hide_viewport = True                       # only the render needs them: saves the second evaluated copy (0.3 GB)
         self.cabs = [q for q, *_ in self.static if q.name.startswith("TV_dropoff_body")]
         self.farbase = [(o, o.location.copy()) for o in self.col["far"].objects]
 

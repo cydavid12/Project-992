@@ -233,10 +233,10 @@ def cut_dress(b):
         for s, x in ((1, CR), (-1, CL)):
             f = -s * math.pi / 2; X = lambda d0, d1: sorted((x - s * d0, x - s * d1))
             deep = [y for y in np.arange(y0 + 1.5, y1 - 2, 6.) if FLAT(y) < -1.1]
-            for y in deep:
+            for y in [q + 3. for q in deep if y0 + 1. < q + 3. < y1 - .6]:     # between the pilasters
                 z = FLAT(y); top = .28
                 b.box((X(.13, .34)[0], y - .13, top - .05), (X(.13, .34)[1], y + .13, top + .16), "TK_Galv", .03); b.box((X(.16, .32)[0], y - .10, top - .062), (X(.16, .32)[1], y + .10, top - .05), "NY_Panel", 0)
-                light("cutwash", (x - s * .42, y, top - .08), (x - s * .10, y, z), (1., .78, .50), 26., (.24, .24), 150, False, 105.)
+                light("cutwash", (x - s * .62, y, top - .02), (x + s * .10, y, z + .6), (1., .80, .54), 46., (.5, .24), 165, False, 105.)
                 b.tube([(x - s * .07, y + 1.1, .45), (x - s * .07, y + 1.1, z + .5), (x - s * .16, y + 1.1, z + .28)], .055, "TK_Galv", 8)     # downpipe and its stain
                 w = r.uniform(.25, .6); b.quad(*[(x - s * .006, y + 1.1 + (-s) * e * w * k, h) for e, h, k in ((-1, z + .22, 1.), (1, z + .22, 1.), (1, z + 1.7, .4), (-1, z + 1.7, .4))], "NY_Stain")
             if len(deep) > 2:
