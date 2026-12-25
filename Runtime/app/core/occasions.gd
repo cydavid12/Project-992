@@ -1,6 +1,6 @@
 class_name Occasions extends Node
 ## The calendar in the living city: fuller or calmer days, palms wrapped in lights, a plane with a banner over the bay by day, and once a year, for
-## the person whose Mac this is, a drone show. main.gd calls frame(). Off: --no-occasions. Tests: --birthday=NAME, --banner[=TEXT], --day=pride.
+## the person whose Mac this is, a drone show. main.gd calls frame(). Off: --no-occasions. Tests: --birthday=NAME, --banner[=TEXT], --day=pride, --occasion-at=SECONDS.
 const CALL_OFF := 22.7 * 3600.0      # from here on the show no longer waits for the open bay
 const ON_THE_BAY := ["pull"]         # the causeways in the set drive
 const BIRTHDAY_FILE := "birthday.txt"
@@ -10,7 +10,7 @@ var birthday: Birthday
 var show: DroneShow
 var plane: BannerPlane
 var flights := 0
-var _wait := 0.0
+var _wait := 1.0
 var _next := 0.0
 var _owed := false
 var _keep := true
@@ -72,5 +72,7 @@ func _begin(e: Dictionary, w: Dictionary) -> void:
 	if _keep and not plane and not show and _next <= 0.0 and main.slug == "miami" and sun > 0.12 and c.second_of_day > 10 * 3600 and dry(w) and _open_view(e):
 		flights += 1; _next = 1500.0 + 60.0 * (hash(flights * 7919 + int(c.civil_unix / 86400.0)) % 30); _tow(Calendar.banner(days, hash(int(c.civil_unix / 60.0)) & 0xFFFF), from, e)
 
-func _party(lines: PackedStringArray, from: PackedFloat64Array, e: Dictionary) -> void: show = DroneShow.new(); add_child(show); show.start(lines, from, _heading(e)); show.fly(0.0, main.origin, 0.0)
-func _tow(text: String, from: PackedFloat64Array, e: Dictionary) -> void: plane = BannerPlane.new(); add_child(plane); plane.start(text, from, _heading(e)); plane.fly(0.0, main.origin, 0.0)
+func _party(lines: PackedStringArray, from: PackedFloat64Array, e: Dictionary) -> void: show = DroneShow.new(); add_child(show); show.start(lines, from, _heading(e)); show.fly(0.0, main.origin, 0.0); _skip(show)
+func _tow(text: String, from: PackedFloat64Array, e: Dictionary) -> void: plane = BannerPlane.new(); add_child(plane); plane.start(text, from, _heading(e)); plane.fly(0.0, main.origin, 0.0); _skip(plane)
+## Pictures only: --occasion-at=25 shows it 25 seconds after its start.
+func _skip(what: Node3D) -> void: for i in int(main.opt.num("occasion-at") * 10.0): what.call("fly", 0.1, main.origin, 4.0)
