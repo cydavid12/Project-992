@@ -13,7 +13,7 @@ _ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _
 # level: allowed movement of the surface in metres, metres that one unit of normal error counts for (err / nw = shading error in radians),
 # largest triangle count of the whole car, size of loose pieces that are dropped
 LEVELS = {0: dict(err=.00012, nw=.010, budget=900000, crease=200, grid=2e5, small=0), 1: dict(err=.0005, nw=.016, budget=350000, crease=60, grid=1e5, small=.002),
-          2: dict(err=.003, nw=.035, budget=80000, crease=1.4, grid=2e3, small=.030), 3: dict(err=.014, nw=.07, budget=16000, crease=.6, grid=3e2, small=.11)}
+          2: dict(err=.003, nw=.035, budget=100000, crease=1.4, grid=2e3, small=.030), 3: dict(err=.014, nw=.07, budget=16000, crease=.6, grid=3e2, small=.11)}
 # (class, test on the material record). First match wins; anything new falls through to "solid", whose look comes from the baked textures.
 CLASSES = [
     ("paint", lambda m: m["name"].startswith("Paint")),
@@ -78,6 +78,15 @@ def unwrap(P, N, I, M):
     return P[m], N[m], J.astype(np.uint32), M[m], uv * [a.width, a.height] / max(a.texels_per_unit, 1e-9)       # uv in metres, repacked per atlas below
 
 
+def sloppy(a):
+    """Last resort for the far level: grilles and their holes cannot be collapsed edge by edge."""
+    (P, N, I, M), share = a
+    if len(I) < 300:
+        return P, N, I, M
+    dst = np.zeros(I.size, np.uint32); n = mo.simplify_sloppy(dst, I.ravel().copy(), P, target_index_count=int(len(I) * share) * 3, target_error=1.0)
+    return compact(P, N, dst[:n].reshape(-1, 3), M)
+
+
 def job(a):
     key, V, T, N, M, lod, k = a; t = time.time(); L = LEVELS[lod]
     P, N, I, M, _ = weld(V, T, N, M, L["crease"], L["grid"]); n0 = len(I)
@@ -107,13 +116,16 @@ def main(raw, out, levels):
     jobs.sort(key=lambda j: -len(j[2]))
     data, tot = {l: {} for l in levels}, {l: 0 for l in levels}
     with ProcessPoolExecutor(4) as ex:
-        for k in (1, 1.6, 2.5, 4, 6):                    # a level over its budget is made again with more tolerance
+        for k in (1, 2, 4):                    # a level over its budget is made again with more tolerance
             todo = [j[:6] + (k,) for j in jobs if tot[j[5]] == 0 or tot[j[5]] > LEVELS[j[5]]["budget"]]
             for l in {j[5] for j in todo}:
                 tot[l] = 0; data[l] = {}
             for (lod, node, c), n0, r, dt in ex.map(job, todo):
                 data[lod][node + "|" + c] = r; tot[lod] += len(r[2]); print(f"L{lod} x{k} {node} {c}: {n0} -> {len(r[2])} ({dt:.1f}s)")
             print("PASS", k, tot)
+        for l in levels:
+            if tot[l] > LEVELS[l]["budget"]:
+                ks = list(data[l]); data[l] = dict(zip(ks, ex.map(sloppy, [(data[l][k], LEVELS[l]["budget"] / tot[l]) for k in ks]))); tot[l] = sum(len(r[2]) for r in data[l].values())
     for l in levels:
         np.savez(os.path.join(out, f"L{l}.npz"), **{k + "|" + c: x for k, r in data[l].items() for c, x in zip("PNIM", r)})
     print("TOTAL", tot, round(time.time() - t0, 1), "s")
