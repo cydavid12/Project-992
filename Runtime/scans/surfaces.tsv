@@ -68,3 +68,56 @@ ph:large_sandstone_blocks	wall	amalfi new-york	stone blocks
 ph:cobblestone_pavement	pavement	amalfi new-york	cobbles
 ph:bark_platanus	bark	new-york amalfi	plane bark
 ph:forest_leaves_03	ground	new-york	leaves
+acg:Asphalt033	road	all	asphalt
+acg:Asphalt030	road	all	asphalt
+acg:Asphalt020L	road	all	asphalt patched
+acg:Concrete045	pavement	all	concrete
+acg:Concrete039	pavement	all	concrete
+acg:PavingStones151	pavement	miami new-york	paving large
+acg:PavingStones070	pavement	all	paving
+acg:Bricks089	facade	new-york	brick
+acg:Bricks085	facade	new-york	brick
+acg:Ground054	ground	all	ground
+acg:Ground106	ground	all	ground
+acg:Gravel031	ground	all	gravel
+acg:Gravel039	ground	all	gravel
+acg:ScatteredLeaves008	ground	new-york	fallen leaves
+acg:ScatteredLeaves009	ground	new-york	fallen leaves
+acg:Moss001	ground	iceland norway	moss
+acg:Snow006	ground	swiss-alps norway	snow
+acg:WoodChips003	ground	miami	mulch wood chips planting bed
+acg:TactilePaving006	pavement	tokyo miami	tactile paving yellow
+acg:Pathway001	pavement	all	path
+acg:ManholeCover011	decal	all	manhole cover	{"png":1}
+acg:ManholeCover010	decal	all	manhole cover	{"png":1}
+acg:ManholeCover008	decal	all	manhole cover	{"png":1}
+acg:ManholeCover004	decal	all	manhole cover drain	{"png":1}
+acg:ManholeCover005	decal	all	manhole cover	{"png":1}
+acg:AsphaltDamage001	decal	all	pothole asphalt damage	{"png":1}
+acg:AsphaltDamageSet001	decal	all	asphalt cracks holes set	{"png":1,"size":[2,2]}
+acg:AsphaltDamageSet002	decal	all	asphalt cracks holes set	{"png":1,"size":[2,2]}
+acg:PavingEdge002	decal	all	paving edge	{"png":1,"size":[2,1]}
+acg:GraffitiSet001	decal	miami new-york	graffiti tags set	{"png":1}
+acg:Leaking003	decal	all	leak stain wall	{"png":1,"size":[1,2]}
+acg:Leaking008	decal	all	leak stain wall	{"png":1,"size":[1,2]}
+acg:Leaking012A	decal	all	leak stain wall	{"png":1,"size":[1,2]}
+acg:ChewingGum001	decal	new-york miami	chewing gum pavement	{"png":1,"size":[1,1]}
+acg:RoadLines007	decal	all	road line worn white	{"png":1,"size":[1,1]}
+acg:RoadLines013	decal	all	road line worn	{"png":1,"size":[1,1]}
+acg:Door001	decal	all	metal door	{"png":1}
+acg:Door002	decal	all	door	{"png":1,"size":[0.9,2.1]}
+acg:LeafSet024	decal	all	leaves atlas	{"png":1}
+acg:LeafSet021	decal	all	leaves atlas	{"png":1}
+acg:CardboardSet001	decal	all	cardboard litter flat atlas	{"png":1}
+acg:TireTracks001	road	all	tyre tracks mud
+ph:marble_cliff_03	rock	amalfi	cliff
+ph:rock_boulder_cracked	rock	norway swiss-alps	rock cracked
+ph:aerial_beach_01	sand	miami	beach far
+ph:roof_07	roof	new-york	flat roof
+ph:grey_roof_01	roof	new-york miami	flat roof
+ph:rusty_corrugated_iron	metal	all	corrugated iron
+ph:box_profile_metal_sheet	metal	all	metal cladding
+ph:metal_grate_rusty	metal	all	grating drain
+ph:red_sandstone_pavement	pavement	dubai	sandstone paving
+ph:asphalt_snow	road	swiss-alps norway	asphalt snow
+ph:snow_02	ground	swiss-alps norway	snow

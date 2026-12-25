@@ -53,7 +53,7 @@ def make(p):
         else: q = np.tile(q, (2, 2, 1))[::2, ::2]
         Image.fromarray((q * 255).astype(np.uint8)).save(o + "/preview.jpg", quality=90)
         mb = sum(os.path.getsize(f"{o}/{a}.ktx2") for a, _ in jobs) / 1e6
-        json.dump(dict(id=p["id"], type="surface", kind=p["kind"], tags=p["tags"], places=p["places"], size_m=[round(x, 3) for x in dm], texture_px=PX, texels_per_m=round(PX / dm[0]) if dm[0] > 0 else 0, mb=round(mb, 2), decal=bool(m.get("alpha")), height=bool(m.get("height")), **s, attribution=f"\"{s['title']}\" by {s['author']}, CC0 1.0, {s['source']}", checks=fl), open(rj, "w"), indent=1)
+        json.dump(dict(id=p["id"], type="surface", kind=p["kind"], tags=p["tags"], places=p["places"], size_m=[round(x, 3) for x in dm], texture_px=PX, texels_per_m=round(PX / dm[0]) if dm[0] > 0 else 0, mb=round(mb, 2), decal=bool(m.get("alpha")), height=bool(m.get("height")), **s, attribution=f"\"{s['title']}\" by {s['author']}, CC0 1.0, {s['source']}", scale="estimated" if p.get("size") else "stated by the source", checks=fl), open(rj, "w"), indent=1)
         return f"{p['id']} {dm} m, {mb:.1f} MB, {fl or 'ok'}"
     except Exception as e: return f"{p['id']} FAILED {type(e).__name__} {str(e)[:200]}"
 
@@ -61,8 +61,11 @@ def make(p):
 if __name__ == "__main__":
     a = sys.argv[1:]; P = list(picks())
     if a[0] == "make":
-        with cf.ThreadPoolExecutor(int(a[2]) if a[1:2] == ["-j"] else 2) as ex:
-            for r in ex.map(make, P): print(r, flush=True)
+        n = 2; ids = a[1:]; bad = 0
+        if ids[:1] == ["-j"]: n = int(ids[1]); ids = ids[2:]
+        with cf.ThreadPoolExecutor(n) as ex:
+            for r in ex.map(make, [p for p in P if not ids or p["id"] in ids]): print(r, flush=True); bad += "FAILED" in r
+        sys.exit(bool(bad))
     elif a[0] == "sheet":
         Q = [p for p in P if os.path.exists(f"{SUR}/{p['id']}/preview.jpg") and (len(a) < 3 or p["id"] in a[2:])]; c, s = 9, 200; im = Image.new("RGB", (c * s, (s + 26) * -(-len(Q) // c)), "white"); d = ImageDraw.Draw(im)
         for n, p in enumerate(Q):

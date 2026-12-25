@@ -1,0 +1,36 @@
+# World Director (rt/director)
+Drives the Porsche and everything around it: routes, traffic, people, signals, weather, sky clock, events, memory. GDScript only, engine-independent logic, headless.
+```
+Runtime/director/build_all.sh miami-core miami      # road graphs into cache/director/ (all places without arguments, about 10 min)
+Runtime/app/tools/play.sh --headless -- --world=miami --frames=300
+```
+Fetching needs: netconvert (`pip install eclipse-sumo`), osmium-tool, and the OpenStreetMap extracts of `World/geo_sources.json` in `cache/geo/_dl/` (New York: BBBike `NewYork`, saved as `newyork.osm.pbf`).
+
+**Shared with rt/worldgen:** same origin (`districts/miami.json`), x east, y north, Godot = (x, z, -y). When `cache/worldgen/<place>/network.json` exists, lanes and heights are taken from it: rebuild the graph after each new network.
+**Growing world:** only roads inside the area in `places.json` are ever driven (`miami-core` = the part built first). Extend `box`, rebuild; memory of old roads is dropped when the number of roads changes.
+
+## In the app: `res://director/director.gd` (Node)
+As in `Runtime/app/API.md`: `setup step ego traffic route_ahead weather save_state load_state`. Graph file, first found: `<world_dir>/director.p9g`, `user://director/<slug>.p9g`, `res://director/graphs/<slug>.p9g`, `cache/director/<slug>-core.p9g`, `<slug>.p9g`. More:
+| Call | Gives |
+|---|---|
+| `ego()` extra | `indicator` (-1 left, 0, 1), `indicator_l/_r` (blinking 0/1), `heave body_pitch body_roll` (springs, on top of `pitch`/`roll` of the road), `gear rpm wipers lateral` |
+| `signals(r)` | lamps within r: `at` (stop line, kerb lane), `dir` of travel, `lanes`, `through left right`: -1 none, 0 red, 1 yellow, 2 green giving way, 3 green. **Draw exactly these**: cars obey them |
+| `parked(r)` | cars at the kerb, stable ids; 2.25 m outside the middle of the kerb lane. Ask once a second |
+| `people()` | groups on crossings: `at dir count seed walking` |
+| `movers()` | trains, boats, aircraft, birds: `what kind xz dir`, `height` or `raised` |
+| `events()` | running special moments: `id t0 t1 distance bearing side seed tags` (list: `events.json`) |
+| `guidance()` | `to turn in onto ahead` |
+| signal `place_due(slug)` | the car is in the dark of a tunnel and the clock names another place: change the world now |
+
+Traffic kinds: keys of `KINDS` in `traffic_sim.gd` (as in `World/TRAFFIC_API.md`). Weather extra: `visibility_m temperature state rain_mm_h lightning snow_road gust`.
+**Portals:** where a through road leaves the area it goes on in a straight 180 m tunnel (flags `portal_out`, `portal_in`). The world must build these mouths: positions from `graph.portals_out/in`. Inside, the car may jump to another portal or place.
+
+## Without the app: `world_director.gd`
+`begin(data_dir, state_file)`, then `frame(delta)` per picture: all ten places on the Mac's clock, 144 minutes each, state saved every minute. `resync(local)` after sleep.
+
+## Files
+`road_graph.gd` graph; `route_planner.gd` destinations and search; `traffic_sim.gd` all vehicles, 10 Hz, reservations at junctions, people, parking; `porsche.gd` body motion per picture; `weather.gd` with `climate.json`; `sky_clock.gd` sun, moon, tour; `world_events.gd`; `ambient.gd`; `seeds.gd`.
+Graph file `.p9g`: `P9DG`, version, JSON header (names, destinations, credits, `layout` = name, type, count, offset), then plain arrays. Lane 0 is at the kerb. Index `lanes + c` is turn `c`.
+
+## Credits to show
+Each graph carries its own `credit` (OpenStreetMap ODbL; SUMO netconvert; AWS terrain tiles). Weather: Open-Meteo archive (CC BY 4.0), ERA5.

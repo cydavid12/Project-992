@@ -5,4 +5,4 @@ set -euo pipefail; N=$1
 [ -x /opt/scanpy/bin/python ] || python3 -m venv /opt/scanpy
 /opt/scanpy/bin/pip -q install numpy scipy pillow trimesh xatlas coacd meshoptimizer
 mkdir -p "$N"; [ -f "$N/package.json" ] || echo '{"private":true}' > "$N/package.json"
-npm i --silent --prefix "$N" ktx2-encoder@0.6.0 sharp@0.34
+npm i --silent --prefix "$N" ktx2-encoder@0.6.0 sharp@0.34 @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4

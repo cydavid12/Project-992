@@ -39,7 +39,7 @@ void fragment() {
 	float rough = mix(.82, S.r, .5), ao = mix(1., S.ao, .6) * (1. - .5 * joint); vec2 n = S.n * (sf == 3 ? 1.3 : .8) * (1. - joint); float porous = .85;
 	if (sf == 0) { // tyre scuffs on the face, black line at the foot, painted zones
 		float hgt = clamp(1. - x / .15, 0., 1.); int pt = int(code.z);
-		if (pt > 0) { vec3 pcx = pt == 1 ? vec3(.80, .52, .06) : pt == 2 ? vec3(.55, .07, .05) : pt == 3 ? vec3(.8) : vec3(.06, .16, .42); float k = smoothstep(.22, .45, .5 * vnoise(vec2(s, x) * 14.) + .5 * S.h + .12); c = mix(c, pcx * (.8 + .2 * S.c), k * .9); porous = .3; }
+		if (pt > 0) { vec3 pcx = pt == 1 ? vec3(.80, .52, .06) : pt == 2 ? vec3(.55, .07, .05) : pt == 3 ? vec3(.8) : pt == 5 ? vec3(.022) : vec3(.06, .16, .42); float k = smoothstep(.22, .45, .5 * vnoise(vec2(s, x) * 14.) + .5 * S.h + .12); c = mix(c, pcx * (.8 + .2 * S.c), k * .9); porous = .3; }
 		if (up < .8) c *= mix(1., .50 + .3 * vnoise(vec2(s * 1.7, x * 9.)), .8 * dirt) * (.75 + .25 * smoothstep(.0, .05, x)); c *= 1. - .25 * dirt * smoothstep(.55, .8, vnoise(vec2(s * .9, 4.))); }
 	if (sf == 1 || sf == 2) c = mix(c, c * .72, smoothstep(.25, 0., e) * dirt);
 	float spec = .45, low = clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid, 0., 1.) * step(.9, up);
