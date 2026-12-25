@@ -1,6 +1,6 @@
 // Neon tubes and lit letters from the sign sheet (red = glass tube, green = halo). COLOR = gas colour, alpha 0 = painted letters (no light).
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never;
+render_mode cull_back, depth_draw_never;      // never seen from behind, where the letters would read mirrored
 global uniform float p992_night; global uniform float p992_time;
 uniform sampler2D sign_t : filter_linear_mipmap, repeat_disable;
 void fragment() {
