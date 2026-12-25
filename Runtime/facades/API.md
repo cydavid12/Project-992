@@ -20,12 +20,12 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
   reveals, steel windows, portholes, doors, eyebrows, bands, ribs, air conditioners, pipes, rails; `fx/street.py`: porch, terrazzo steps, awnings, umbrellas,
   hedges, planters, tables, chairs, menu stands, lettering, lamps. `places/deco.py` is the hotel kit, `places/<slug>.py` one dictionary per building.
 - Levels: 0 everything; 1 without window frames, glazing bars, furniture, small fittings, and with wall sheets joined; 2 and 3 walls with flush glass, ledges,
-  canvas, signs. Triangles per building (levels 0 to 3): 12,000 to 34,000 / 5,400 to 15,500 / 2,400 to 8,000 / 1,600 to 5,900. Scanned objects only in
+  canvas, signs. Triangles per building (levels 0 to 3): 11,200 to 31,200 / 5,400 to 15,500 / 2,400 to 8,000 / 1,600 to 5,900. Scanned objects only in
   level 0 (the palms also in level 1), with their own distances.
 - Budget (worldgen: 350,000 triangles and 30 MB per tile at level 0), generated + ours, without the scanned objects:
-  tile 11,-1: level 0 227412 + 166666 triangles, 35 MB (ours 16); level 1 26542 + 80916 triangles, 9 MB (ours 7); level 2 17732 + 36908 triangles, 4 MB (ours 3); level 3 14729 + 23452 triangles, 3 MB (ours 2)
-  tile 11,0: level 0 236942 + 57666 triangles, 25 MB (ours 6); level 1 29811 + 29392 triangles, 5 MB (ours 3); level 2 21245 + 12016 triangles, 2 MB (ours 1); level 3 16212 + 8426 triangles, 2 MB (ours 1)
-  **Level 0 of tile 11,-1 is over the triangle budget** (nine fronts in one tile); memory is counted for meshes only (scan textures are not in the figure).
+  tile 11,-1: level 0 227412 + 155778 triangles, 34 MB (ours 14); level 1 26542 + 80916 triangles, 9 MB (ours 7); level 2 17732 + 36908 triangles, 4 MB (ours 3); level 3 14729 + 23452 triangles, 3 MB (ours 2)
+  tile 11,0: level 0 236942 + 52906 triangles, 25 MB (ours 5); level 1 29811 + 29392 triangles, 5 MB (ours 3); level 2 21245 + 12016 triangles, 2 MB (ours 1); level 3 16212 + 8426 triangles, 2 MB (ours 1)
+  Level 0 of tile 11,-1 (nine fronts in one tile) is over both budgets; the megabytes are an estimate for meshes at 56 bytes a vertex (the engine packs them smaller), scan textures not counted.
 - Materials (shared, `godot/shaders/`): `stucco` (worldgen's scanned plaster and grime; paint fade, patches, cracks, streaks under every edge, rust under metal,
   algae at the foot, dirt on ledges), `window` (rooms drawn in the shader: curtains, blinds, lamps, shops; street reflected; some lit at night),
   `solid`, `terrazzo`, `cloth`, `leaf`, `neon`, `glow`, `lamp`. Vertex colour carries the paint; no texture per building.

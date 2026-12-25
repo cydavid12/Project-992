@@ -111,8 +111,8 @@ class Front:
             if ac: self.ac(a + (b - a) * 0.25, lo - 0.09)
             m.lod = keep; return
         m.lod = (0, 0)
-        for s0_, s1_, h0_, h1_ in ((a, b, lo, lo + t), (a, b, hi - t, hi), (a, a + t, lo + t, hi - t), (b - t, b, lo + t, hi - t)):
-            m.slab(p, "metal", s0_, s1_, h0_, h1_, d0, d1, fc, "ftbe")
+        for s0_, s1_, h0_, h1_, fcs in ((a, b, lo, lo + t, "ft"), (a, b, hi - t, hi, "fb"), (a, a + t, lo + t, hi - t, "fr"), (b - t, b, lo + t, hi - t, "fl")):      # only the faces the reveal leaves in sight
+            m.slab(p, "metal", s0_, s1_, h0_, h1_, d0, d1, fc, fcs)
         w = (b - a) / cols
         for i in range(1, cols): m.slab(p, "metal", a + i * w - 0.03, a + i * w + 0.03, lo + t, hi - t, d0, d1, fc, "fe")
         m.lod = (0, 0)
@@ -183,7 +183,7 @@ class Front:
         m, p, d = self.m, self.plan, self.d; keep = m.lod; m.lod = (0, 1); c = lin("#b9b6aa")
         m.slab(p, "metal", s - w / 2, s + w / 2, h - hh, h, d, d + out, c, "ftbe", None)
         m.lod = (0, 0)
-        for i in range(9): y = h - hh + 0.04 + i * (hh - 0.08) / 8; m.slab(p, "metal", s - w / 2 + 0.03, s + w / 2 - 0.03, y, y + 0.012, d + out, d + out + 0.012, dark(c, 0.7), "ftb")
+        for i in range(6): y = h - hh + 0.04 + i * (hh - 0.08) / 5; m.slab(p, "metal", s - w / 2 + 0.03, s + w / 2 - 0.03, y, y + 0.018, d + out, d + out + 0.012, dark(c, 0.7), "ft")
         m.tube("metal", [p.P(s + w / 2 - 0.06, h - hh, d + 0.2), p.P(s + w / 2 - 0.06, h - hh - 0.12, d + 0.22)], 0.008, lin("#d8d4c0"), 5)
         self.drips.append((s - w / 2, s + w / 2, h - hh, RUSTY)); m.lod = keep
 
