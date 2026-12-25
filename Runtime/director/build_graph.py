@@ -388,7 +388,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         for m, (i, qi) in enumerate(Q):
             for n, (k, qk) in enumerate(Q):
                 if i == k or (C[i]["a"], C[i]["la"]) == (C[k]["a"], C[k]["la"]): continue
-                dd = T[n].query(qi)[0]; lim = (2.9 if C[i]["dir"] and C[k]["dir"] else 2.3) if C[i]["a"] == C[k]["a"] else 2.8
+                dd = T[n].query(qi)[0]; lim = 2.1 if C[i]["a"] == C[k]["a"] else 2.8          # side by side from one road is no conflict: it would starve one lane
                 h = np.flatnonzero(dd < lim)
                 if len(h):
                     st = C[i]["len"] / max(len(qi) - 1, 1); y = 0

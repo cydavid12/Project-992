@@ -1,20 +1,19 @@
-# Director: where it stands (25 December, paused by the coordinator)
-Resume here. How things work: `API.md`.
+# Director: where it stands (25 December)
+Resume here. How things work: `API.md`. Owner's decision: one set path per place; the Porsche follows it, everything else stays live.
 
-**Works:** `director.gd` loads in `Runtime/app` (Godot 4.8, headless) and drives Miami on the lanes and origin of rt/worldgen (89 % of the length matched, median miss 0.0 m, 95 % within 0.10 m). Graphs for all ten places. Never yet viewed in a picture.
+| Place | Path | State |
+|---|---|---|
+| Miami | `paths/miami.json`, 22.7 km loop, about 60 min driven (47 min estimated in the file), 124 tiles | **works**: last two trials (4.8 simulated hours, 90 km): never left the path, no contact, no red light, hardest braking 2.7 m/s2 |
+| New York | `paths/new-york.json`, 31.3 km, **about 2 hours** with its 278 signals, not 73 minutes | drives whole laps, no gridlock in two trials of 2.1 h; still leaves the path about 5 times a lap around 6th Avenue and West Houston Street, and one bus touched the Porsche. **Do not build tiles between Carmine and Houston Street from it yet** |
+| Tokyo | none | graph for the whole long drive is being built; then `make_path.py tokyo` |
+| Dubai | none | first attempt was 109 km of detours: lanes or roads near Jumeira Street and Sheikh Zayed Road are missing from the graph; find out which |
+| Other six | none | open lines, not loops: need a tunnel join from end to start |
 
-**No final test report yet.** The 24-hour, 7-day and 30-day runs are NOT done. Only trial runs of 1 to 5 simulated hours per place, while faults were being fixed; a 24-hour tour was started in the background at the pause.
+Without a path a place is driven freely, as before.
+Miami's start: Ocean Drive is one-way south above 5th Street (OpenStreetMap), so the path runs from 15th Street south, not from 5th north.
 
-**Open faults, found by `tests/longrun.gd`**
-1. Manhattan gridlock (`place=new-york days=2 seed=13`, 20:20): cars stand in the junction of turns 9815/9817 and 11694/4077 with nobody clearly blocking; the Porsche stood 36 minutes. Suspect: the rule for cars leaving the same lane by different turns, or `room`.
-2. The Porsche crossed a line 0.1 s after red once (`place=miami graph=miami-core days=2 seed=12`, second day 15:14, turn 2425): slow, with a stub shorter than the car before the line. Idea: on yellow, stop whenever that is comfortable, also on a stub if the turn before it has no conflicts.
-3. Norway lost its through road (469 to 331 km) and both tunnel mouths: 66 roads and 166 turns are dropped as overlapping, too many. Until fixed the place changes with a fade.
-4. Rare: long vehicles touching neighbours in turns; one to two cars per two hours appearing in view by the test's own rule.
-5. Not modelled: Tokyo weekend closures, Grimsel only June to September, stop signs as full stops, right turn on red.
+**Tools:** way points in `paths/points.json` -> `make_path.py <place>` (also copies to `Runtime/app/director/paths/`). A path belongs to one exact graph: `build_all.sh` makes both. `tests/longrun.gd` checks; `tests/report.py` tabulates.
 
-**Next jobs:** faults 1 to 3; signal lamps in the world must follow `signals(r)` (asked by rt/runtime); agree parked cars with rt/streets (`parked(r)`); use the chapters of `Shared/REAL_PLACES.md` as destinations; then the long runs and `tests/report.py`.
-
-**Requests received, not started**
-- rt/cast: `guests(list)` on `director.gd`, once per frame before `step()`, entries `{id, x, z, yaw, speed, length, width, hazard, ahead_m}`. hazard false: another car in its lane. hazard true: standing obstacle; cars brake, change lane or queue; the Porsche brakes at 3.5 m/s2 at most and passes slowly with 1.3 m to spare. Signature is fine as proposed; rt/cast has not been answered yet.
-- Coordinator: `Runtime/CONTRACT.md`, "Copy how the best games do it": weight transfer, small steering corrections, traffic that acts for reasons, street density, people in groups, small life.
-- SUMO: the graphs so far were built with eclipse-sumo 1.29.0; rebuild once with 1.29.0.1 and compare.
+**Open faults:** New York as above; Norway's graph lost its through road (331 of 469 km) and tunnel mouths; the one red light crossed by 0.1 s in Miami on a slow approach has not come back, but its cause is not fixed; long vehicles sometimes touch neighbours in turns; about one car in two hours appears in view.
+**Not done:** 7-day and 30-day runs. One 24-hour tour ran before the paths existed: 873 km, no contact, no red light, but the Porsche stood 24 minutes once and places changed up to 65 minutes late; to be repeated.
+**Requests waiting:** rt/cast `guests(list)` (cars and obstacles the cast draws; signature fine, not answered yet); lamps following `signals(r)` with rt/runtime (message sent); parked cars with rt/streets (message sent); Swiss Grimsel only June to September; Tokyo weekend closures; rebuild with eclipse-sumo 1.29.0.1.

@@ -1,5 +1,5 @@
 """Heights: public terrain tiles (AWS Open Data 'elevation-tiles-prod', terrarium), and one height per road sample that is smooth across junctions, bridges and tunnels."""
-import concurrent.futures as cf, io, math, os, re, urllib.request
+import concurrent.futures as cf, io, math, os, re, time, urllib.request
 import numpy as np
 from osm_prep import GEO
 
@@ -15,11 +15,15 @@ class Terrain:
         def one(ij):
             f = f"{d}/{z}_{ij[0]}_{ij[1]}.png"
             if not os.path.exists(f):
-                b = urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{ij[0]}/{ij[1]}.png", timeout=60).read()
+                for k in range(6):
+                    try: b = urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{ij[0]}/{ij[1]}.png", timeout=60).read(); break
+                    except OSError:
+                        if k == 5: raise
+                        time.sleep(2 ** k)
                 open(f, "wb").write(b)
             p = np.asarray(Image.open(f).convert("RGB")).astype(np.float32)
             return ij, p[..., 0] * 256 + p[..., 1] + p[..., 2] / 256 - 32768
-        with cf.ThreadPoolExecutor(16) as ex:
+        with cf.ThreadPoolExecutor(8) as ex:
             for (i, j), p in ex.map(one, [(i, j) for i in range(self.i0, i1 + 1) for j in range(self.j0, j1 + 1)]):
                 self.a[(j - self.j0) * 256:(j - self.j0 + 1) * 256, (i - self.i0) * 256:(i - self.i0 + 1) * 256] = p
 

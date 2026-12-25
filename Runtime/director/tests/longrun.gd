@@ -232,7 +232,7 @@ func _queue(s) -> Array:
 		for m in range(s.pi[x] + 1, s.path[x].size()):
 			if s.path[x][m] >= s.g.nl and lines.size() < 3:
 				lines.append([s.path[x][m] - s.g.nl, snappedf(s.start[x][m] - s.odo[x], 0.1), s.g.signal_of(s.path[x][m] - s.g.nl, s.now)])
-		out.append([x, _who(s, x), s.why[x], snappedf(s.still[x], 1.0), snappedf(s.wait[x], 1.0), s.held[x].duplicate(), lines, snappedf(s.g.lane_len[s.lane_of(x)], 0.1)])
+		out.append([x, _who(s, x), s.why[x], snappedf(s.still[x], 1.0), snappedf(s.wait[x], 1.0), s.held[x].duplicate(), lines, snappedf(s.g.lane_len[s.lane_of(x)], 0.1), str(s.seen_as[x])])
 		var nx := -1
 		var b := 1e9
 		for m in range(s.pi[x], s.path[x].size()):
