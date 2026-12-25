@@ -203,7 +203,7 @@ def _breaking(h, dh, zb, B, age, u, v, dt, dx, per, on, off):
         j = np.int64(j_); a, b = (j - 1) % ny if per else max(j - 1, 0), (j + 1) % ny if per else min(j + 1, ny - 1)
         for i in range(nx):
             q = h[j, i]; near = max(B[j, i], B[a, i], B[b, i], B[j, max(i - 1, 0)], B[j, min(i + 1, nx - 1)])
-            c = math.sqrt(G * max(q, .05)); r = dh[j, i] / c; thr = on + (off - on) * min(1.0, near * 1.6)          # a neighbour that breaks lowers the threshold: crests peel
+            c = math.sqrt(G * max(q, .05)); r = dh[j, i] / c; o_ = min(on, .03 + .13 * q / dx); thr = o_ * (1 + (off / on - 1) * min(1.0, near * 1.6))          # a front is never steeper than the grid can show; a neighbour that breaks lowers the threshold: crests peel
             if q > .04 and r > thr:
                 t = min(1.0, .35 + (r - thr) * 2.5); N[j, i] = B[j, i] + (t - B[j, i]) * min(1.0, dt / .12) if t > B[j, i] else B[j, i] + (t - B[j, i]) * dt / .5
             else:

@@ -2,7 +2,7 @@ class_name OceanGpu992 extends RefCounted
 ## The compute side of ocean.gd. Every function here runs on the render thread.
 const N := 256; const M := 512; const F := 1024; const WK := 512; const MIPS := 7
 var dir := ""; var ready := false; var rd: RenderingDevice; var sh := {}; var pipe := {}; var own: Array[RID] = []; var disp: RID; var slope: RID; var flux: RID; var slope_v: Array[RID] = []; var state: Array[RID] = []; var foam: Array[RID] = []; var drift: Array[RID] = []; var wake: Array[RID] = []
-var foam_i := 0; var wake_i := 0; var lin: RID; var rep: RID; var h0: RID; var spec: RID; var kern: RID; var boat_buf: RID; var bed_seen: RID; var fresh := true; var acc := 0.0; var sets := {}; var cpu := []; var cpu_corner := Vector2.ZERO; var cap := .35
+var foam_i := 0; var wake_i := 0; var lin: RID; var rep: RID; var h0: RID; var spec: RID; var kern: RID; var boat_buf: RID; var bed_seen: RID; var fresh := true; var acc := 0.0; var sets := {}; var cpu := []; var cpu_corner := Vector2.ZERO; var cap := .35; var wake_left := 0.0
 
 func _tex(fmt: int, w: int, layers := 1, mips := 1) -> RID:
 	var f := RDTextureFormat.new(); f.format = fmt; f.width = w; f.height = w; f.array_layers = layers; f.mipmaps = mips; f.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY if layers > 1 else RenderingDevice.TEXTURE_TYPE_2D
@@ -32,11 +32,12 @@ func _j0(x: float) -> float:                                              # inte
 func _u(b: int, type: int, ids: Array) -> RDUniform:
 	var u := RDUniform.new(); u.binding = b; u.uniform_type = type as RenderingDevice.UniformType; for i in ids: u.add_id(i)
 	return u
-func _set(key: String, shader: String, us: Array) -> RID:
+func _uset(key: String, shader: String, us: Array) -> RID:
 	if not sets.has(key) or not rd.uniform_set_is_valid(sets[key]): sets[key] = rd.uniform_set_create(us, sh[shader], 0)
 	return sets[key]
 func _run(l: int, k: String, us: RID, pc: PackedByteArray, x: int, y: int, z := 1) -> void:
-	rd.compute_list_bind_compute_pipeline(l, pipe[k]); rd.compute_list_bind_uniform_set(l, us, 0); rd.compute_list_set_push_constant(l, pc, pc.size()); rd.compute_list_dispatch(l, x, y, z); rd.compute_list_add_barrier(l)
+	rd.compute_list_bind_compute_pipeline(l, pipe[k]); rd.compute_list_bind_uniform_set(l, us, 0); if pc.size() > 0: rd.compute_list_set_push_constant(l, pc, pc.size())
+	rd.compute_list_dispatch(l, x, y, z); rd.compute_list_add_barrier(l)
 func _pc(ints: Array, fl: Array) -> PackedByteArray:                        # leading ints, then floats, padded to 16 bytes
 	var b := PackedInt32Array(ints).to_byte_array(); b.append_array(PackedFloat32Array(fl).to_byte_array()); while b.size() % 16: b.append_array([0, 0, 0, 0])
 	return b
@@ -44,31 +45,34 @@ func _pc(ints: Array, fl: Array) -> PackedByteArray:                        # le
 func frame(j: Dictionary) -> void:
 	if not ready: return
 	var IMG := RenderingDevice.UNIFORM_TYPE_IMAGE; var BUF := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER; var SMP := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var s: Dictionary = j.sea; var w: Vector2 = j.wind
-	var us := _set("fft", "fft", [_u(0, BUF, [h0]), _u(1, BUF, [spec]), _u(2, IMG, [disp]), _u(3, IMG, [slope_v[0]]), _u(4, IMG, [flux])]); var l := rd.compute_list_begin()
+	var us := _uset("fft", "fft", [_u(0, BUF, [h0]), _u(1, BUF, [spec]), _u(2, IMG, [disp]), _u(3, IMG, [slope_v[0]]), _u(4, IMG, [flux])]); var l := rd.compute_list_begin()
 	# whitecap threshold: calibrated so that coverage follows 3.84e-6 U^3.41
 	cap = clampf(.30 + .018 * w.length(), .3, .62) if w.length() > 3.0 else -1.0
 	var fp := func(m: int) -> PackedByteArray: return _pc([m], [j.t, j.dt, w.length(), w.angle(), s.fetch, s.depth, s.chop, s.swell.x, s.swell.y, s.swell.z, s.swell.w, s.swell2.x, s.swell2.y, s.swell2.z, s.swell2.w, cap, s.seed, s.gain, 0.0])
 	if j.spectrum or fresh: _run(l, "fft", us, fp.call(0), 1, N, 4)
 	for m in [1, 2, 3, 4]: _run(l, "fft", us, fp.call(m), 1, N, 4)
-	for m in range(1, MIPS): var d := (N >> m); _run(l, "mip", _set("mip%d" % m, "mip", [_u(0, IMG, [slope_v[m - 1]]), _u(1, IMG, [slope_v[m]])]), PackedByteArray(), (d + 7) / 8, (d + 7) / 8, 4)
+	for m in range(1, MIPS): var d := (N >> m); _run(l, "mip", _uset("mip%d" % m, "mip", [_u(0, IMG, [slope_v[m - 1]]), _u(1, IMG, [slope_v[m]])]), PackedByteArray(), (d + 7) / 8, (d + 7) / 8, 4)
 	if j.shore:
 		if bed_seen != j.bed: bed_seen = j.bed; fresh = true; for k in sets.keys(): if k.begins_with("sh"): sets.erase(k)
 		var bed := RenderingServer.texture_get_rd_texture(j.bed); var c: Vector2 = j.corner; var sf: Vector2i = j.shift; var re: Vector4 = j.rect; if fresh: sf = Vector2i(99999, 0)
 		var sp := func(st: int, dt: float, q: Vector2i) -> PackedByteArray: var b := _pc([st], [dt, 1.0, j.level, c.x, c.y]); b.resize(24); b.append_array(PackedInt32Array([q.x, q.y]).to_byte_array()); b.append_array(PackedFloat32Array([re.x, re.y, re.z, re.w, s.depth, j.t, 0, 0]).to_byte_array()); return b
-		var st := func(a: int, b: int, d: int) -> RID: return _set("sh%d%d%d" % [a, b, d], "shore", [_u(0, IMG, [state[a]]), _u(1, IMG, [state[b]]), _u(2, IMG, [state[d]]), _u(3, SMP, [lin, bed]), _u(4, SMP, [rep, flux])]); var g := M / 8
+		var st := func(a: int, b: int, d: int) -> RID: return _uset("sh%d%d%d" % [a, b, d], "shore", [_u(0, IMG, [state[a]]), _u(1, IMG, [state[b]]), _u(2, IMG, [state[d]]), _u(3, SMP, [lin, bed]), _u(4, SMP, [rep, flux])])
+		var g := M / 8
 		if sf != Vector2i.ZERO: _run(l, "shore", st.call(1, 0, 2), sp.call(0, 0.0, sf), g, g); _copy(l, 2, 0, st, sp, g)
 		var steps := clampi(ceili(j.dt / .036), 1, 3); var dt: float = j.dt / steps
 		if dt > 1e-5:
 			for i in steps: _run(l, "shore", st.call(1, 0, 2), sp.call(1, dt, Vector2i.ZERO), g, g); _run(l, "shore", st.call(0, 2, 1), sp.call(2, dt, Vector2i.ZERO), g, g); _copy(l, 1, 0, st, sp, g)
-		var o := foam_i; foam_i = 1 - o; var fs := _set("foam%d" % o, "foam", [_u(0, SMP, [lin, state[0]]), _u(1, SMP, [lin, foam[o]]), _u(2, SMP, [lin, drift[o]]), _u(3, IMG, [foam[1 - o]]), _u(4, IMG, [drift[1 - o]])]); var big := sf.x > 9999; var sv := Vector2.ZERO if big else Vector2(sf) / M
+		var o := foam_i; foam_i = 1 - o; var fs := _uset("foam%d" % o, "foam", [_u(0, SMP, [lin, state[0]]), _u(1, SMP, [lin, foam[o]]), _u(2, SMP, [lin, drift[o]]), _u(3, IMG, [foam[1 - o]]), _u(4, IMG, [drift[1 - o]])]); var big := sf.x > 9999; var sv := Vector2.ZERO if big else Vector2(sf) / M
 		_run(l, "foam", fs, _pc([], [j.dt, 1.0, j.t, 14.0, c.x, c.y, sv.x, sv.y, 1.0 if big else 0.0, 0, 0, 0]), F / 8, F / 8)
 	var bt := PackedFloat32Array(); var n := mini(j.boats.size(), 16)
 	for i in n: var b: Dictionary = j.boats[i]; bt.append_array([b.x, b.z, -sin(b.yaw), -cos(b.yaw), b.get("length", 9.0) * .5, b.get("beam", 2.8) * .5, b.get("draught", .5), b.get("speed", 0.0)])
 	rd.compute_list_end(); if n: rd.buffer_update(boat_buf, 0, bt.size() * 4, bt.to_byte_array())
 	acc = minf(acc + j.dt, .1); l = rd.compute_list_begin(); var ws: Vector2i = j.wshift; var wc: Vector2 = j.wcorner                # fixed 60 Hz steps keep the wake model stable
+	wake_left = 45.0 if n > 0 else maxf(wake_left - j.dt, 0.0)
+	if wake_left <= 0.0: acc = 0.0; ws = Vector2i.ZERO                                  # no boat for 45 s: the wake model sleeps
 	while acc > 1.0 / 60.0 or ws != Vector2i.ZERO:
 		var o := wake_i; wake_i = 1 - o; var b := PackedFloat32Array([wc.x, wc.y]).to_byte_array(); b.append_array(PackedInt32Array([ws.x, ws.y]).to_byte_array()); b.append_array(PackedFloat32Array([1.0 / 60.0, .5]).to_byte_array()); b.append_array(PackedInt32Array([n, 0]).to_byte_array())
-		_run(l, "wake", _set("wake%d" % o, "wake", [_u(0, IMG, [wake[o]]), _u(1, IMG, [wake[1 - o]]), _u(2, BUF, [kern]), _u(3, BUF, [boat_buf])]), b, WK / 8, WK / 8); acc = maxf(acc - 1.0 / 60.0, 0.0); ws = Vector2i.ZERO
+		_run(l, "wake", _uset("wake%d" % o, "wake", [_u(0, IMG, [wake[o]]), _u(1, IMG, [wake[1 - o]]), _u(2, BUF, [kern]), _u(3, BUF, [boat_buf])]), b, WK / 8, WK / 8); acc = maxf(acc - 1.0 / 60.0, 0.0); ws = Vector2i.ZERO
 	rd.compute_list_end(); fresh = fresh and not j.shore
 	if j.read: _readback(j)
 func _copy(l: int, a: int, b: int, st: Callable, sp: Callable, g: int) -> void:   # state a to b with the shift pass (no shift)

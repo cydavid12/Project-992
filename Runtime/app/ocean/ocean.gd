@@ -69,7 +69,8 @@ func height_at(x: float, z: float) -> float:
 	return level + h
 ## Height and surface normal under a hull: samples along the length and the beam. Returns {y, pitch, roll} in the app's convention (nose up, right side up positive).
 func float_pose(x: float, z: float, yaw: float, length := 8.0, beam := 2.6) -> Dictionary:
-	var f := Vector2(-sin(yaw), -cos(yaw)); var r := Vector2(cos(yaw), -sin(yaw)); var g := func(a: float, b: float) -> float: return height_at(x + f.x * a + r.x * b, z + f.y * a + r.y * b); var bow: float = g.call(length * .35, 0.0); var st: float = g.call(-length * .35, 0.0); var a: float = g.call(0.0, beam * .5); var b: float = g.call(0.0, -beam * .5)
+	var f := Vector2(-sin(yaw), -cos(yaw)); var r := Vector2(cos(yaw), -sin(yaw)); var g := func(m: float, n: float) -> float: return height_at(x + f.x * m + r.x * n, z + f.y * m + r.y * n)
+	var bow: float = g.call(length * .35, 0.0); var st: float = g.call(-length * .35, 0.0); var a: float = g.call(0.0, beam * .5); var b: float = g.call(0.0, -beam * .5)
 	return {"y": (bow + st + a + b + g.call(0.0, 0.0)) / 5.0, "pitch": atan2(bow - st, length * .7), "roll": atan2(a - b, beam)}
 func _bed(p: Vector2) -> float:
 	var im := bed_tex.get_image() if not _read.has("bed") else _read.bed as Image; _read.bed = im; var u := (p - bed_rect.position) / bed_rect.size * Vector2(im.get_size()); return im.get_pixelv(Vector2i(u).clamp(Vector2i.ZERO, im.get_size() - Vector2i.ONE)).r
