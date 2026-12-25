@@ -13,7 +13,7 @@ Resume here. How things work: `API.md`. Owner's order: version one = the present
 - Graph, drive and world are tied by checksums; anything that does not belong together is refused and nothing drives (`tests/mixups.gd`). Likely cause of the floating car on the Mac: a graph built without the city's `network.json`, or one from before 09:31 UTC on 25 December. Both put km 20.4 at 7.8 m and km 22.8 at 17.0 m, where the city has 1.4 and 2.4 m.
 - `built.py pack|install miami` packs and unpacks the finished set for the final package. The set does not go into git: every machine builds the city first, then the graph.
 
-- Two traffic versions: `traffic_sim.gd` (default) is f6fc590, the one of the four 7-day runs, plus one fix: the time to a lamp counts braking (it had crossed a red light by 0.04 s on the new graph). Its two 7-day runs on the new graph are still going. `traffic_sim_next.gd` is the one being worked on; switch: `next_traffic` in `world_director.gd`, tests `traffic=next`.
+- Two traffic versions: `traffic_sim.gd` (default) is f6fc590, the one of the four 7-day runs, plus one fix: the time to a lamp counts braking (it had crossed a red light by 0.04 s on the new graph). Two 7-day runs on the new graph (`reports/miami_2x7_days_new_heights.md`, 33.6 h, seeds 105 and 106): 0 contacts, 0 red lights, longest stand 207 s. `tests/lamps.gd` tries thousands of approaches to a changing light: 0 on red, 3 of 2,500 with the old estimate. `traffic_sim_next.gd` is the one being worked on; switch: `next_traffic` in `world_director.gd`, tests `traffic=next`.
 
 **Tests:** `tests/laps.gd` (one lap, speed per stretch), `tests/longrun.gd` (days), `tests/guests.gd`, `tests/close_lanes.py`.
 

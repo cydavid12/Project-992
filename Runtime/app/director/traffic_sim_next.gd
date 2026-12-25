@@ -19,6 +19,7 @@ const REGION := {
 	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4, "exotic_mid": 1, "exotic_gt": 1}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6, "exotic_mid": 1, "exotic_gt": 1},
 	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4, "exotic_mid": 2, "exotic_gt": 2}}
 const EGO_LEN := 4.57
+const TALL := {"suv_large": 1.86, "van": 1.95, "delivery_van": 2.52, "kei_van": 1.85, "box_truck": 3.1, "city_bus": 3.1, "coach": 3.5}      # higher than 1.8 m; heights of the models in World/traffic_cars.py and traffic_large.py, the last four rounded
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
 
@@ -525,7 +526,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				for w in range(0, o.size(), 3):
 					var j: int = o[w]
 					if j != i:
-						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0))
+						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0) - (_keep(i) - 2.0 if j == 0 else 0.0))      # behind the Porsche it will stop further back: not in the crossing
 			for w in range(g.lane_len[l] < 60.0 and 1 or 0):
 				for j in range(CAP):                             # room promised to others who are still turning
 					if j != i and on[j] == 1 and not held[j].is_empty() and v[j] < 4.0:
@@ -539,6 +540,22 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				return stuck or acc >= need_len
 		m += 1
 	return true
+
+
+## The chase camera is 6.6 m behind the middle of the Porsche and 1.75 m up (Runtime/app/core/chase_camera.gd): metres that a vehicle standing behind keeps to its tail.
+func _keep(i: int) -> float:
+	return 15.4 if TALL.has(kind[i]) else 12.2
+
+
+## Is it still standing across a junction where others want to pass?
+func _in_crossing(i: int) -> bool:
+	for m in range(pi[i], -1, -1):
+		var l: int = path[i][m]
+		if start[i][m] + g.lane_len[l] < odo[i] - ln[i]:
+			break
+		if l >= g.nl and g.conn_foe0[l - g.nl + 1] > g.conn_foe0[l - g.nl]:
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ one tick
@@ -665,6 +682,7 @@ func _drive(i: int, dt: float) -> void:
 	var gap := 1e9
 	var gv := 0.0
 	var foe_gap := 1e9
+	var fj := -1
 	# --- the vehicle ahead, on this lane and further along the way
 	var m := k
 	while m < p.size():
@@ -683,6 +701,7 @@ func _drive(i: int, dt: float) -> void:
 				if d < foe_gap:
 					foe_gap = d
 					gv = v[j]
+					fj = j
 		if p[m] >= g.nl and off < foe_gap:      # others leaving the same lane by another turn, still side by side
 			var c := p[m] - g.nl
 			for x in range(g.sib0[c], g.sib0[c + 1]):
@@ -695,6 +714,7 @@ func _drive(i: int, dt: float) -> void:
 							if d < foe_gap:
 								foe_gap = d
 								gv = v[j]
+								fj = j
 		if m > k and off > 0.0:
 			var vn := minf(g.lane_speed[p[m]] * (fast[i] * brisk.get(g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]], 1.0) if not ego else show_speed(g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]])) * pace, g.comfort(p[m], 0.0) * grip)
 			vt = minf(vt, sqrt(vn * vn + 2.0 * 1.2 * mu * off))
@@ -707,6 +727,7 @@ func _drive(i: int, dt: float) -> void:
 				if b > 3.0 + vi * 0.5 and b < 45.0 + vi * vi / 5.0 and b < foe_gap:
 					foe_gap = b
 					gv = maxf(v[0], 1.0)
+					fj = 0
 				break
 	if lc_old[i] >= 0 and l < g.nl:                          # still partly on the lane it is leaving
 		var so := g.beside(l, s, lc_old[i])
@@ -725,6 +746,10 @@ func _drive(i: int, dt: float) -> void:
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go
 			var close := maxf(vi - gv, 0.0)
 			acc = maxf(acc, -1.6 - 1.5 * close * close / (2.0 * maxf(gap - 2.0, 0.5)))
+		if fj == 0:                                           # the camera's space; when the Porsche has moved in closer than that it opens up again gently
+			var keep := 6.5 if vi < 3.0 and _in_crossing(i) else _keep(i)
+			var y := (keep + maxf(0.0, vi * 1.1 + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))) / maxf(gap, 0.5)
+			acc = minf(acc, maxf(am * (1.0 - y * y), -0.9 if gap < keep - 0.8 else -2.4))
 	for w in side.get(i, []):                                 # somebody beside it goes first where there is no room for two
 		acc = minf(acc, maxf(w[1], -2.4 if ego else -3.0))
 		if w[0] - f < 0.5 and vi < 0.1:
@@ -1561,11 +1586,11 @@ func _think_lane(i: int) -> void:
 			if j == i:
 				continue
 			if o[w + 2] > s2:
-				if o[w + 2] - s2 < 2.0 + v[i] * 0.45 + maxf(0.0, v[i] - v[j]) * 2.0:
+				if o[w + 2] - s2 < (_keep(i) + 1.0 if j == 0 else 2.0) + v[i] * 0.45 + maxf(0.0, v[i] - v[j]) * 2.0:
 					if i == 0: lc_why = 5
 					return
 			elif o[w + 1] < s2 - ln[i]:
-				if s2 - ln[i] - o[w + 1] < 1.6 + v[j] * (1.2 if j == 0 else lerpf(0.9, 0.35, push)) + maxf(0.0, v[j] - v[i]) * 2.4:
+				if s2 - ln[i] - o[w + 1] < (lerpf(8.0, 1.6, push) if i == 0 else 1.6) + v[j] * (1.2 if j == 0 else lerpf(0.9, 0.35, push)) + maxf(0.0, v[j] - v[i]) * 2.4:
 					if i == 0: lc_why = 6
 					return
 			else:
@@ -1971,13 +1996,22 @@ func _populate() -> void:
 	var at := ego_xy()
 	var h := g.dir(lane_of(0), s_of(0))
 	var town := g.urban and (g.edge_flags[g.edge_of(lane_of(0))] & Graph.DOWNTOWN) > 0
-	var h2 := h                                               # where the camera will look in two seconds
+	var h2 := h                                               # where the camera will look in the next two seconds, also between two bends
+	var h3 := h
+	var h4 := h
 	for m in range(pi[0], path[0].size()):
-		var d: float = odo[0] + v[0] * 2.0 + 12.0 - start[0][m]
-		if d >= 0.0 and d < g.lane_len[path[0][m]]:
-			h2 = g.dir(path[0][m], d)
-			town = town and (g.edge_flags[g.edge_of(path[0][m])] & Graph.DOWNTOWN) > 0
-	town = town and h.dot(h2) > 0.985
+		for t in 3:
+			var d: float = odo[0] + [v[0] * 2.0 + 12.0, v[0] * 1.2 + 6.0, v[0] * 0.6 + 2.0][t] - start[0][m]
+			if d >= 0.0 and d < g.lane_len[path[0][m]]:
+				var x := g.dir(path[0][m], d)
+				if t == 0:
+					h2 = x
+				elif t == 1:
+					h3 = x
+				else:
+					h4 = x
+				town = town and (g.edge_flags[g.edge_of(path[0][m])] & Graph.DOWNTOWN) > 0
+	town = town and h.dot(h2) > 0.985 and h.dot(h3) > 0.985 and h.dot(h4) > 0.985
 	var count := 0
 	var rim := visible_range + 150.0
 	for i in range(1, CAP):
@@ -1990,7 +2024,7 @@ func _populate() -> void:
 		far[i] = 1 if r > 140.0 else 0
 		if r < 60.0:
 			continue
-		var seen := visible_from(xy, at, h, town) or visible_from(xy, at, h2, town)
+		var seen := visible_from(xy, at, h, town) or visible_from(xy, at, h2, town) or visible_from(xy, at, h3, town) or visible_from(xy, at, h4, town)
 		if not seen and (r > rim or (r > 260.0 and count > target) or still[i] > 150.0 or (r > 380.0 and (xy - at).dot(h) < 0.0)):
 			if still[i] > 150.0:
 				stat.towed += 1
@@ -2018,7 +2052,7 @@ func _populate() -> void:
 		var s := rng.randf_range(8.5, g.lane_len[l] - 2.0)
 		var q := g.pos(l, s)
 		var xy := Vector2(q.x, q.z)
-		if xy.distance_to(at) > rim or ((visible_from(xy, at, h, town, 20.0) or visible_from(xy, at, h2, town, 20.0)) and not (hidden_fill and xy.distance_to(at) > 60.0)):
+		if xy.distance_to(at) > rim or ((visible_from(xy, at, h, town, 20.0) or visible_from(xy, at, h2, town, 20.0) or visible_from(xy, at, h3, town, 20.0) or visible_from(xy, at, h4, town, 20.0)) and not (hidden_fill and xy.distance_to(at) > 60.0)):
 			continue
 		var i := 1
 		while i < CAP and on[i] == 1:

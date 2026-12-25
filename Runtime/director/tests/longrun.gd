@@ -4,7 +4,7 @@ extends SceneTree
 ## Without place: the whole tour on the clock. With place: only its 144 minutes of each day, state written and read back in between.
 var D
 var A := {"days": "1", "seed": "1", "start": "2026-12-25", "place": "", "out": ""}
-var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "left_the_path": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "pairs_near": 0, "pairs_level": 0, "pairs_near_level": 0, "popped_near": 0, "held_off": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
+var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "left_the_path": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "pairs_near": 0, "pairs_level": 0, "pairs_near_level": 0, "popped_near": 0, "cam_times": 0, "cam_s_standing": 0.0, "cam_s_driving": 0.0, "close_times": 0, "close_s_standing": 0.0, "close_s_driving": 0.0, "held_off": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
 	"seconds": 0, "ticks": 0, "ego_max_lateral": 0.0, "ego_max_brake": 0.0, "ego_max_jerk": 0.0, "ego_off_lane_max": 0.0, "speeding_s": 0}
 var notes := []
 var mem := []
@@ -25,6 +25,7 @@ var before := {}
 var pair_seen := {}
 var pair_near := {}
 var held_n := 0
+var trail := []
 var pw := {}
 var pj := 0.0
 var saved := {}
@@ -132,6 +133,10 @@ func _fresh() -> void:
 	spawn_ok = {}
 	pair_seen = {}
 	pair_near = {}
+	cam_yaw = 1e9
+	cam_in = {}
+	close_in = {}
+	tail = []
 	held_n = 0
 	pw = {}
 	_lane = -1
@@ -172,11 +177,16 @@ func check(t: int) -> void:
 	if s.stat.get("held_off", 0) != held_n:              # the last safeguard took a step back
 		held_n = s.stat.held_off
 		note("held_off", [_who(s, 0), _who(s, s.held_by[0]), s.held_by, s.why[0], str(s.seen_as[0]), str(s.seen_as[s.held_by[0]])] if s.get("held_by") != null else [_who(s, 0), "blocked by", _who(s, maxi(s.blocker, 0)), s.why[0], str(s.seen_as[0])])
+	if t % 2 == 0:                                         # the last seconds, for the faults: metres to the line, speed, acceleration, gap and speed ahead, line, wanted speed, seconds to red
+		var k: int = s.pi[0]
+		while k < s.path[0].size() - 1 and (k == s.pi[0] or s.path[0][k] < g.nl): k += 1
+		trail.append([snappedf(s.start[0][k] - s.odo[0], 0.1), snappedf(s.v[0], 0.1), snappedf(s.a[0], 0.01), str(s.seen_as[0]), snappedf(g.until_red(s.path[0][k] - g.nl, s.now), 0.01) if s.path[0][k] >= g.nl else -1.0])
+		if trail.size() > 40: trail.pop_front()
 	# own look at red lamps: what the lamp shows as the nose passes the line
 	var l: int = s.lane_of(0)
 	if l != _lane:
 		if l >= g.nl and g.conn_tls[l - g.nl] >= 0 and g.signal_of(l - g.nl, s.now) == 0:
-			note("red_ego", [l - g.nl, s.stat.red_ego, s.v[0], s.a[0], g.until_green(l - g.nl, s.now), g.until_red(l - g.nl, s.now - 1.0), g.until_red(l - g.nl, s.now - 0.3), _who(s, 0), s.held[0].duplicate(), g.lane_len[_lane] if _lane >= 0 else 0.0, g.lane_len[l], _lane - g.nl])
+			note("red_ego", [l - g.nl, s.stat.red_ego, s.v[0], s.a[0], g.until_green(l - g.nl, s.now), g.until_red(l - g.nl, s.now - 1.0), g.until_red(l - g.nl, s.now - 0.3), _who(s, 0), s.held[0].duplicate(), g.lane_len[_lane] if _lane >= 0 else 0.0, g.lane_len[l], _lane - g.nl, trail.duplicate()])
 		if l < g.nl:
 			_road(g.lane_edge[l])
 		_lane = l
@@ -197,6 +207,7 @@ func check(t: int) -> void:
 		note("ego_stood_4min", _queue(s))
 	if t % 3 == 0:
 		_overlap(s, t % 9 == 0)
+	_camera(s, t)
 	if t % 5 == 0:
 		_crowd(s, g)
 	if t % 10 == 0:
@@ -267,6 +278,80 @@ func _overlap(s, all: bool) -> void:
 									R.pairs_near_level += 1
 								else:
 									note("pairs_near", [_who(s, a[0]), _who(s, b[0]), _place_of(s, a[2])])
+
+
+## The chase camera's own space: a box 2.0 m long and 1.6 m wide round the camera, from the road to 2.2 m, where Runtime/app/core/chase_camera.gd puts it:
+## 6.6 m behind the middle of the Porsche, turning after it with the same delay. And who is nearer behind its tail than 11 m (14 m above 1.8 m of height),
+## measured along the way the Porsche itself has come, so in its own lane also round a bend.
+const HIGH := ["suv_large", "van", "delivery_van", "kei_van", "box_truck", "city_bus", "coach"]
+var cam_yaw := 1e9
+var cam_in := {}
+var close_in := {}
+var tail := []                                            # where the Porsche's middle has been, newest last
+func _camera(s, t: int) -> void:
+	var p: Transform3D = s.pose(0, 1.0)
+	var f := -p.basis.z
+	var yaw := atan2(-f.x, -f.z)
+	cam_yaw = yaw if cam_yaw > 1e8 or s.jumped else lerp_angle(cam_yaw, yaw, 1.0 - exp(-0.1 * 3.2))
+	var mid := p.origin + f * 1.23
+	if s.jumped: tail = []
+	if tail.is_empty() or tail[tail.size() - 1].distance_to(mid) > 0.5:
+		tail.append(mid)
+		if tail.size() > 80: tail.pop_front()
+	if t % 2 != 0:
+		return
+	var b := Basis(Vector3.UP, cam_yaw)
+	var eye: Vector3 = mid + b * Vector3(0.0, 0.0, 6.6)
+	var box := [0, Transform3D(b, eye), eye]
+	var stand: bool = s.v[0] < 0.3
+	var any := false
+	var near := false
+	for i in range(1, s.CAP):
+		if s.on[i] == 0: continue
+		var q: Transform3D = s.pose(i, 1.0)
+		var o: Vector3 = q.origin - q.basis.z * s.ln[i] * 0.28
+		if o.distance_squared_to(mid) > 900.0 or absf(o.y - mid.y) > 2.2: continue
+		var id: int = s.seed_of[i]
+		if _boxes(box, 2.0, 1.6, [i, q, o], s.ln[i], s.wd[i]):
+			any = true
+			if s.now - cam_in.get(id, -1e9) > 3.0:
+				note("cam_times", [_who(s, i), _who(s, 0), "standing" if stand else "driving", s.latq[0] < 1.0, s.why[i]])
+			cam_in[id] = s.now
+		var nose: Vector3 = o - q.basis.z * s.ln[i] * 0.5
+		var d := _behind(nose, -q.basis.z, mid)
+		if d >= 0.0 and d < (14.0 if s.kind[i] in HIGH else 11.0) and s.park[i] < 0.0 and s.leave[i] < 0.0:
+			near = true
+			if s.now - close_in.get(id, -1e9) > 3.0:
+				note("close_times", [snappedf(d, 0.1), _who(s, i), _who(s, 0), "standing" if stand else "driving", s.why[i]])
+			close_in[id] = s.now
+	if any: R["cam_s_standing" if stand else "cam_s_driving"] += 0.2
+	if near: R["close_s_standing" if stand else "close_s_driving"] += 0.2
+
+
+## Metres from the Porsche's tail back to this nose along its own track, -1 when the nose is not on that track.
+func _behind(nose: Vector3, h: Vector3, mid: Vector3) -> float:
+	var s := nose.distance_to(mid) if tail.is_empty() else mid.distance_to(tail[tail.size() - 1])
+	for k in range(tail.size() - 1, 0, -1):
+		var a: Vector3 = tail[k]
+		var u: Vector3 = tail[k - 1] - a
+		var l := u.length()
+		var x := (nose - a).dot(u) / l
+		if x >= 0.0 and x < l:
+			if absf((nose - a).cross(u).y) / l < 1.3 and h.dot(u) < 0.0:
+				return maxf(s + x - 2.29, 0.0)
+		s += l
+		if s > 18.0: break
+	return -1.0
+
+
+func _boxes(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
+	var d: Vector3 = b[2] - a[2]
+	for u in [a[1].basis.z, a[1].basis.x, b[1].basis.z, b[1].basis.x]:
+		var ra: float = absf(a[1].basis.z.dot(u)) * la * 0.5 + absf(a[1].basis.x.dot(u)) * wa * 0.5
+		var rb: float = absf(b[1].basis.z.dot(u)) * lb * 0.5 + absf(b[1].basis.x.dot(u)) * wb * 0.5
+		if absf(d.dot(u)) > ra + rb:
+			return false
+	return true
 
 
 ## Inside what the chase camera can take in: 250 m ahead, 60 m behind, to every side.
