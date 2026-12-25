@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _car_weather()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -29,6 +29,13 @@ func _scripts() -> void:
 		if DirAccess.dir_exists_absolute(d):
 			for f in DirAccess.get_files_at(d):
 				if f.ends_with(".gd"): ok((load(d.path_join(f)) as GDScript).can_instantiate(), "script parses: " + f)
+
+## The Porsche hears of rain, wet, snow and blown sand; sand only on dry streets.
+func _car_weather() -> void:
+	var M: GDScript = load("res://main.gd"); var e := {}
+	M.weather_on(e, {"wetness": 1.0, "rain": 0.7, "gust": 18.0}); ok(e.wetness == 1.0 and e.rain == 0.7 and e.snow == 0.0 and e.loose == 0.0, "car in rain %s" % e)
+	M.weather_on(e, {"gust": 18.0}); ok(e.rain == 0.0 and e.loose > 0.1, "sand in a dry gale %s" % e)
+	M.weather_on(e, {}); ok(e.wetness == 0.0 and e.loose == 0.0, "car in calm dry air %s" % e)
 
 func _power() -> void:
 	var M := PowerPolicy.Mode
