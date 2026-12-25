@@ -306,3 +306,9 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Real places are rebuilt as the ACTUAL places from open data. New York: Seventh Avenue into Times Square on loc/new-york3 (loc/new-york2 told to hand over and stop). lib/realplaces prepares terrain, buildings and roads for Amalfi, Tokyo, Dubai, Miami, Norway, Iceland, Alps, plus Shared/REAL_PLACES.md. Licences allowed for geodata: public domain, CC0, CC BY, government open, ODbL, with credit; raw data never committed.
 - The coordinator's own ranking was wrong (New York and Nocturne high, Miami low).
 - loc/elysium2 merged as a working version: cloud sea and masses better; giveaways: plain grey road, clean guard wall, carpet-like verge, model-like cedars, floating car, clay-like far mountain; 6.4-6.8 GB.
+
+## 2026-12-25 01:00 UTC DECISION: LONG REAL ROUTES IN CHAPTERS (replaces "one 60 s loop per place")
+- Each place becomes a long, real, continuous drive through its best parts, in chapters of 1 to 5 minutes; New York about an hour through Manhattan: Times Square, Brooklyn Bridge, West Side Highway, SoHo and more. Build all chapters data-driven, finish them one by one to the real-life standard, film by priority; the wallpaper grows as chapters are filmed.
+- Cost to state plainly: one hour is about 54,000 rendered frames (every second frame at 30 fps); the time per frame on the Mac is unknown.
+- Dubai and Miami keep their light and texture (liked) but get real routes and more finish.
+- Local worker: chapters in core, app, Motion and render tool.
