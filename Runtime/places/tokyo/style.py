@@ -375,6 +375,9 @@ def plants(P, props):
 
 def hedge(P, p, yaw, r):
     """One metre of clipped hedge in line with the kerb: placed exactly, so it does not go through put()."""
+    from shapely.geometry import Point
+    if len(P.K.tree.query(Point(p).buffer(.6), predicate="intersects")) or P.hard.distance(Point(p)) < .35:
+        return
     z = float(P.G.H(p[None])[0]) + .1
     P.rows.append(("hedge", int(r.integers(4)), float(p[0]), float(p[1]), z, yaw + (np.pi if r.random() < .5 else 0), float(r.uniform(.78, .88)), float(r.uniform(0, 1)), float(r.beta(1.6, 6))))
     P.count["hedge"] = P.count.get("hedge", 0) + 1

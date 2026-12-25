@@ -11,6 +11,6 @@ void fragment() {
 	float dying = cu.x > 0.985 ? step(0.25, hash(vec2(floor(p992_time * 9.0), cu.x))) : 1.0;
 	ALBEDO = c * 0.72;
 	ROUGHNESS = 0.32; SPECULAR = 0.45;
-	EMISSION = c * on * dying * cu.y * even * mix(250.0, 700.0, fract(cu.x * 7.3));
+	EMISSION = c * on * dying * cu.y * even * mix(70.0, 260.0, fract(cu.x * 7.3));
 }
 #include bounce
