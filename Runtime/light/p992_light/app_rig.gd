@@ -127,8 +127,11 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 	probes.update(car, way, dt)
 	_poll -= 1
 	if _poll <= 0:   # tiles announce lamps with a node in group "p992_lamps": meta "lamps" Array[Transform3D] in the node's space, meta "kind"
-		_poll = 20
+		_poll = 45
 		var now := {}
+		# Glowing globes inside a probe would light the street a second time: the posts are for the eye only.
+		if m_tiles():
+			for n in m_tiles().find_children("*lamp_*", "MultiMeshInstance3D", true, false): n.layers = LAYER_EYE
 		for n in get_tree().get_nodes_in_group("p992_lamps"):
 			now[n.get_instance_id()] = true
 			if not _seen.has(n.get_instance_id()):
