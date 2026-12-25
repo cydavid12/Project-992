@@ -1,0 +1,64 @@
+"""Visual quality lab: capture, find faults, compare with photographs, report. Works the same on Linux (software picture, slow) and on the Mac (real GPU).
+
+    python3 Runtime/lab/lab.py selftest                           # prove the detectors on planted faults
+    python3 Runtime/lab/lab.py run [--project Runtime/app] [--only miami_day,miami_night] [--shots causeway] [--size 1280x720]
+    python3 Runtime/lab/lab.py report                             # DEFECTS.md, trend.csv and the blind sheet from the newest runs
+Godot: $GODOT, else cache/godot/*, else Godot.app. Results: cache/lab/<stamp>_<run>/ (never committed)."""
+import argparse, concurrent.futures as cf, csv, glob, json, os, platform, shutil, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); OUT = os.path.join(ROOT, "cache", "lab"); sys.path.insert(0, HERE)
+
+
+def godot():
+    for p in [os.environ.get("GODOT", "")] + sorted(glob.glob(ROOT + "/cache/godot/Godot_v4*x86_64"), reverse=True) + glob.glob("/Applications/Godot*.app/Contents/MacOS/Godot"):
+        if p and os.path.exists(p): return p
+    sys.exit("Godot not found: set GODOT")
+
+
+def commit(): return subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
+def capture(project, run, size="1280x720", out=None, timeout=3000):
+    """One Godot process: one place, one condition, one seed, several cameras."""
+    out = out or f"{OUT}/{time.strftime('%m%d-%H%M%S')}_{run['id']}"; os.makedirs(out, exist_ok=True); job = {**run, "out": out, "commit": commit(), "stamp": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}; json.dump(job, open(out + "/job.json", "w"), indent=1)
+    c = [godot(), "--path", os.path.abspath(project), "-s", HERE + "/capture.gd", "--resolution", size, "--fixed-fps", "30", "--audio-driver", "Dummy", "--", "--lab-job=" + out + "/job.json"] + run.get("args", [])
+    if platform.system() == "Linux": c = ["xvfb-run", "-a", "-s", f"-screen 0 {size}x24"] + c
+    t = time.time(); r = subprocess.run(c, capture_output=True, text=True, timeout=timeout); log = r.stdout + r.stderr; open(out + "/log.txt", "w").write(" ".join(c) + "\n" + log); ok = os.path.exists(out + "/run.json"); errs = [l for l in log.splitlines() if "ERROR" in l]
+    print(f"{run['id']}: {'captured' if ok else 'FAILED'} in {time.time() - t:.0f} s, {len(errs)} engine errors" + ("" if ok else "\n" + "\n".join(log.splitlines()[-15:]))); return out if ok else None
+
+
+def selftest():
+    import detect
+    cam = dict(pos=[0, 0, 0], height=1.6, above_ground=True); base = "/".join([OUT, "selftest"]); shutil.rmtree(base, ignore_errors=True)
+    runs = [dict(id="faults", condition="faults", seed=1, warmup=5, shots=[dict(cam, id="street", still=4, drive=5, sim=60, settle=4), dict(id="inside", pos=[-14, 3, -2], settle=2, no_road=True)]), dict(id="clean", condition="clean", seed=1, warmup=5, shots=[dict(cam, id="clean", still=3, drive=5, sim=60, settle=4)]), dict(id="night", condition="night", seed=1, warmup=5, shots=[dict(cam, id="dark", light="night", settle=4)])]
+    with cf.ThreadPoolExecutor(3) as ex: outs = list(ex.map(lambda r: capture(HERE + "/selftest", r, out=f"{base}/{r['id']}"), runs))
+    D = {r["id"]: detect.analyse(o) for r, o in zip(runs, outs)}; F = D["faults"]; want = dict(material="no_material", floating="floating_crate", intersect="poke_through", zfight="zfight_panel", stretch="house_1_1", flicker="blinker", pop="", hole="", roadstep="", collision="agents 0 and 1", stuck="agent 1", camera="house_0_-1", repeat="ground"); bad = 0
+    for k, n in want.items():
+        hit = [r for r in F if r["kind"] == k and n in r["object"]]; bad += not hit; print(f"  {'found ' if hit else 'MISSED'} {k:10s} {hit[0]['text'] if hit else n}")
+    hit = [r for r in D["night"] if r["kind"] == "crushed"]; bad += not hit; print("  found  crushed" if hit else "  MISSED crushed")
+    import numpy as np; from PIL import Image
+    g = np.linspace(60, 90, 1280)[None] + np.linspace(0, 12, 720)[:, None]; rng = np.random.default_rng(0)
+    for nm, a in (("bands", np.round(g / 3) * 3), ("smooth", g + rng.normal(0, .6, g.shape))):
+        os.makedirs(f"{base}/{nm}", exist_ok=True); Image.fromarray(np.repeat(a[..., None], 3, 2).round().astype(np.uint8)).save(f"{base}/{nm}/a.png"); R = detect.Report(f"{base}/{nm}", {}); detect.picture(R, dict(id=nm), None, "a.png", None, "day"); ok = bool([r for r in R.rows if r["kind"] == "banding"]) == (nm == "bands"); bad += not ok; print("  " + ("right " if ok else "WRONG ") + " banding on " + nm)
+    false = [r for r in D["clean"] if r["kind"] != "repeat"]; bad += len(false); print(f"  {len(false)} false alarms on the clean street (its paving really does repeat; that is not counted)"); [print("    ", r["kind"], r["object"], r["pos"], r["text"]) for r in false]
+    print("SELF-TEST", "PASSED" if not bad else f"FAILED ({bad})"); return bad
+
+
+def run(a):
+    import detect
+    C = json.load(open(HERE + "/cameras.json")); runs = [r for r in C["runs"] if not a.only or r["id"] in a.only.split(",")]; done = []
+    for r in runs:
+        r = {**C.get("defaults", {}), **r}; r["shots"] = [{**C.get("shot_defaults", {}), "light": r.get("light", "day"), **C["shots"].get(s, {}), "id": f"{r['id']}_{s}"} for s in r["shots"] if not a.shots or s in a.shots.split(",")]
+        if a.quick: [s.update(still=0, drive=0, sim=0) for s in r["shots"]]
+        o = capture(a.project, r, a.size)
+        if o: D = detect.analyse(o); done.append(o); print(f"  {len(D)} faults", *(f"\n  {d['severity']:4.1f} {d['owner']:9s} {d['kind']:10s} {d['shot']:26s} {d['text']}" for d in D[:a.show]))
+    return done
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(); p.add_argument("what", choices=["selftest", "run", "report", "analyse"]); p.add_argument("runs", nargs="*"); p.add_argument("--project", default=ROOT + "/Runtime/app"); p.add_argument("--only"); p.add_argument("--shots"); p.add_argument("--size", default="1280x720"); p.add_argument("--quick", action="store_true"); p.add_argument("--show", type=int, default=12); a = p.parse_args()
+    if a.what == "selftest": sys.exit(bool(selftest()))
+    if a.what == "run": run(a)
+    if a.what == "analyse":
+        import detect; [print(o, len(detect.analyse(o))) for o in a.runs]
+    if a.what == "report": import report; report.main()
