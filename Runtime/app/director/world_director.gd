@@ -34,6 +34,7 @@ var fixed_place := ""            # not empty: stay here
 var available: Array = []
 var travel := true                # false: the host changes the place; `wants` then names the next one from inside the tunnel
 var wants := ""
+var opened := ""                  # what the clock named when a host without travel opened this place
 var files := {}                  # place -> graph file, when it is not data/<place>.p9g
 var fade := false                # true for one frame after a cut that was not hidden by a tunnel
 var news: Array = []             # what happened since the last frame: events, new place, new destination
@@ -75,7 +76,8 @@ func resume(d) -> void:
 
 func _due(t := 0.0) -> String:
 	if not travel:
-		return Clock.ORDER[Clock.slot(local + t)]
+		var c: String = Clock.ORDER[Clock.slot(local + t)]
+		return place if c == opened or place == "" else c
 	if fixed_place != "":
 		return fixed_place
 	var i := Clock.slot(local + t)
@@ -112,7 +114,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	var s := 9.0
 	if how == "tunnel" and not graph.portals_in.is_empty():
 		e = graph.portals_in[seeds.of("route").randi() % graph.portals_in.size()]
-	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local):
+	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local) - 2.0:
 		e = int(d.edge)
 		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 12.0, 6.0))
 	if e < 0 or graph.edge_len[e] < 20.0:
@@ -129,6 +131,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	_edge = -1
 	sim.clear_others()
 	car = Porsche.new(sim)
+	opened = Clock.place_at(local)
 	events.arrive(local)
 	planner.choose(e, local)
 	report.places += 1
@@ -439,7 +442,7 @@ func save() -> void:
 	var f := FileAccess.open(state_path + ".new", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify(state()))
+	f.store_string(JSON.stringify(state(), "", true, true))
 	f.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(state_path + ".new"), ProjectSettings.globalize_path(state_path))
 
