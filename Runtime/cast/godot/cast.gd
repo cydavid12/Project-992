@@ -32,7 +32,8 @@ func _process(_d: float) -> void:
 	ctx = {"slug": _slug, "x": e.x, "y": e.y, "z": e.z, "yaw": e.yaw, "speed": e.speed, "fwd": Vector2(-sin(e.yaw), -cos(e.yaw)), "origin": main.origin, "eye": main.cam.global_position, "hour": float(c.second_of_day) / 3600.0, "rain": float(w.get("rain", 0.0)), "wetness": float(w.get("wetness", 0.0)),
 		"night": float(c.night), "temperature": float(w.get("temperature", 22.0)), "cut": cut, "crossings": main.director.people() if main.director.has_method("people") else [],
 		"now": float(c.civil_unix), "wind": Vector2(float(w.get("wind_x", 2.0)), float(w.get("wind_z", 1.0))), "sea": float(main.place.get("sea_level", 0.0)), "graph": main.director.core.graph if main.director.get("core") else null, "why": why, "reacts": main.director.has_method("guests"), "ground": _ground}
-	ctx.sun = main.rig.sun_dir; ctx.season = people.season
+	ctx.sun = main.rig.sun_dir; ctx.night = maxf(ctx.night, smoothstep(0.0, -0.10, main.rig.sun_dir.y))      # by the sun: the rig counts city light too
+	ctx.season = people.season
 	ctx.left_hand = ctx.graph.left if ctx.graph != null and "left" in ctx.graph else false
 	people.density = density.get(main.preset_name, 0.8); people.dress(ctx.temperature); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
