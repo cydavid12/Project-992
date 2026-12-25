@@ -20,11 +20,31 @@ def measure(p):
     m["mirror"] = best; return m
 
 
+# real photographs of the place itself, taken along the road (Runtime/recon/refs_manifest.csv, chase = 2; fetch: python3 Runtime/recon/refs_fetch.py get miami)
+PLACE = {"miami_day": ("miami", ("street_day", "road_day", "traffic_day", "architecture_day")), "miami_night": ("miami", ("night_night",)), "miami_wet": ("miami", ("wet_night",))}
+
+
+def photos(s):
+    if s not in PLACE: return sorted(glob.glob(f"{REF}/{s}/*.png"))
+    pl, kinds = PLACE[s]; return [p for r in csv.DictReader(open(ROOT + "/Runtime/recon/refs_manifest.csv", encoding="utf-8")) if r["place"] == pl and r["chase"] == "2" and r["file"].startswith(kinds) and r["weather"] != "storm" and os.path.exists(p := f"{ROOT}/cache/refs/{pl}/{r['file']}")]
+
+
+def pairs(rows, out):
+    """Sheet: our capture on the left, the real place on the right. rows: [(capture, photograph, title)]"""
+    from PIL import ImageDraw, ImageOps
+    S = Image.new("RGB", (1604, 474 * len(rows)), (20, 20, 20))
+    for i, (a, b, t) in enumerate(rows):
+        for k, p in enumerate((a, b)): S.paste(ImageOps.fit(Image.open(p).convert("RGB"), (800, 450), Image.LANCZOS, centering=(.5, .6)), (k * 804, i * 474 + 22))
+        ImageDraw.Draw(S).text((6, i * 474 + 5), t, fill=(240, 240, 240))
+    S.save(out, quality=88)
+
+
 def ranges():
     f = HERE + "/refs_measured.json"; S = json.load(open(HERE + "/refs.json")); O = json.load(open(f)) if os.path.exists(f) else {}
     from multiprocessing import Pool
+    S = {**S, **PLACE}
     for s in S:
-        ps = sorted(glob.glob(f"{REF}/{s}/*.png"))
+        ps = photos(s)
         if s in O or not ps: continue
         with Pool(4) as p: M = p.map(measure, ps)
         O[s] = {"photographs": len(ps), **{k: [round(float(v), 3) for v in np.nanpercentile([m[k] for m in M], (10, 50, 90))] for k in WHAT}}
@@ -97,7 +117,7 @@ def main():
         for (k, _, _), s in seen.items():
             if k: cap[k] -= max(s) / 10 * RUBRIC[k] * .25
         cap = {k: max(0, round(v, 1)) for k, v in cap.items()}; v = V.get(i, {}); v = v if v.get("stamp") == os.path.basename(o) else {}; sc = {k: min(cap[k], v["scores"][k]) for k in RUBRIC} if v else None
-        L.append(f"\n### {i}: {job['condition']}, seed {job['seed']}, hour {job['hour']}, commit {job['commit']}\n" + (f"**{sum(sc.values()):.0f} / 100** (" + ", ".join(f"{k} {sc[k]:g}/{RUBRIC[k]}" for k in RUBRIC) + f"), goal {GOAL}. Reviewer: {v['reviewer']}\n\n" + "\n".join(f"- **{k}**: {v['views'].get(k, 'not reviewed')}" for k in VIEWS) if v else "Not scored: the world is a stand-in (boxes), there is nothing to judge yet beyond light and rendering." if any("world" in ((x["frames"]["still"][0].get("state") or {}).get("standins") or []) for x in run["shots"] if not x.get("skipped")) else f"Not scored: nobody has written a verdict for this capture. Upper limit from the faults found: {sum(cap.values()):.0f}.") + "\n")
+        L.append(f"\n### {i}: {job['condition']}, seed {job['seed']}, hour {job['hour']}, commit {job['commit']}, 3D scale {run['scale_3d']:.2f}{'' if run['scale_3d'] < .9 else ' (the shipped balanced preset draws at less and looks softer)'}\n" + (f"**{sum(sc.values()):.0f} / 100** (" + ", ".join(f"{k} {sc[k]:g}/{RUBRIC[k]}" for k in RUBRIC) + f"), goal {GOAL}. Reviewer: {v['reviewer']}\n\n" + "\n".join(f"- **{k}**: {v['views'].get(k, 'not reviewed')}" for k in VIEWS) if v else "Not scored: the world is a stand-in (boxes), there is nothing to judge yet beyond light and rendering." if any("world" in ((x["frames"]["still"][0].get("state") or {}).get("standins") or []) for x in run["shots"] if not x.get("skipped")) else f"Not scored: nobody has written a verdict for this capture. Upper limit from the faults found: {sum(cap.values()):.0f}.") + "\n")
         for s in job["shots"]:
             p = f"{o}/{s['id']}_still0.png"
             if not os.path.exists(p): continue
@@ -122,7 +142,7 @@ def main():
     regressions(R)
     for i, o in D.items():
         job = json.load(open(o + "/job.json")); st = [p for s in job["shots"] if os.path.exists(p := f"{o}/{s['id']}_still0.png")]
-        if job.get("refs") in R and st: sheet(st, sorted(glob.glob(f"{REF}/{job['refs']}/*.png")), f"{o}/blind.jpg")
+        if job.get("refs") in R and st: sheet(st, photos(job["refs"]), f"{o}/blind.jpg")
 
 
 def sheet(st, real, out, each=8, seed=5):

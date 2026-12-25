@@ -1,0 +1,50 @@
+{
+ "lamps": {
+  "lamp_cobra": "sodium",
+  "lamp_led": "sodium",
+  "lamp_double": "sodium",
+  "lamp_black": "sodium",
+  "lamp_ny": "sodium",
+  "signal_mast_lamp": "sodium",
+  "lamp_acorn": "path",
+  "lamp_lantern": "path"
+ },
+ "windows": {
+  "home": {
+   "0": 0.16,
+   "2": 0.05,
+   "5": 0.04,
+   "6": 0.14,
+   "7": 0.24,
+   "8.5": 0.1,
+   "16": 0.1,
+   "18": 0.34,
+   "20": 0.55,
+   "22": 0.42,
+   "23": 0.28
+  },
+  "office": {
+   "0": 0.09,
+   "2": 0.05,
+   "5": 0.05,
+   "7": 0.3,
+   "9": 0.7,
+   "17": 0.72,
+   "19": 0.42,
+   "21": 0.22,
+   "23": 0.12
+  }
+ },
+ "balance_k": 3350,
+ "city_glow": 0.5,
+ "shop_close": 22.5,
+ "flood": {
+  "share": 0.0,
+  "colors": [],
+  "nits": 8
+ },
+ "signs": {
+  "density": 0.3,
+  "nits": 600
+ }
+}

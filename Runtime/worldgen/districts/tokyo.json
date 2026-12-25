@@ -1,17 +1,133 @@
 {
- "slug": "tokyo", "geo_slug": "wg-tokyo", "seed": 992, "utc": 9,
- "origin": [35.691878, 139.707671], "start": [35.691878, 139.707671], "end": [35.69422, 139.693198],
+ "slug": "tokyo",
+ "geo_slug": "wg-tokyo",
+ "seed": 992,
+ "utc": 9,
+ "origin": [
+  35.691878,
+  139.707671
+ ],
+ "start": [
+  35.691878,
+  139.707671
+ ],
+ "end": [
+  35.69422,
+  139.693198
+ ],
  "direction": "west on Yasukuni-dori past Kabukicho, under the railway, to the Nishi-Shinjuku towers",
- "traffic_side": "left", "credits": ["plateau", "gsi", "osm"],
+ "traffic_side": "left",
+ "credits": [
+  "plateau",
+  "gsi",
+  "osm"
+ ],
  "first_tiles": "-6,-3,0,0",
- "box": [-2500, -1000, 700, 1300], "detail_box": [-1536, -256, 256, 768],
- "tile": 256, "min_land": 0.0, "street_angle": 0.0, "front_reach": 26,
- "commercial_streets": ["靖国通り", "青梅街道", "明治通り", "新宿通り", "Yasukuni Street", "Yasukuni-dori", "Ome-Kaido Avenue", "Ome Kaido", "Ōme Kaidō"], "use_floors": true,
- "commercial_zones": [[[-1500, -300], [300, -300], [300, 800], [-900, 800], [-1500, 500]]],
- "rules": {"lane": {"trunk": 3.25, "primary": 3.25, "secondary": 3.0, "tertiary": 3.0, "default": 2.75, "service": 3.6}, "parking": 0.0, "gutter": 0.5, "min_pavement": 1.4},
- "species": {"mapped": {"zelkova": 0.5, "ginkgo": 0.35, "plane": 0.15}, "kerb": {"ginkgo": 0.55, "zelkova": 0.45}, "median": {"zelkova": 0.6, "ginkgo": 0.4}, "kerb_p": 0.75},
- "carved": "fronts", "batch_floors": true, "rest_class": "plaza", "ballast": true,
- "marks": {"white": [0.80, 0.80, 0.77], "yellow": [0.80, 0.42, 0.03], "dash": [6.0, 15.0], "lane_w": 0.15, "solid_before_stop": 30.0, "stop_w": 0.45, "centre": "solid_white", "centre_wide": "solid_yellow",
-  "no_centre": ["residential", "unclassified", "living_street"], "edge": ["trunk", "primary", "secondary", "tertiary", "residential", "unclassified"], "edge_names": [], "edge_left": "white",
-  "cross_bar": 0.45, "cross_gap": 0.45, "cross_len": 4.0}
+ "box": [
+  -2500,
+  -1000,
+  700,
+  1300
+ ],
+ "detail_box": [
+  -1536,
+  -256,
+  256,
+  768
+ ],
+ "tile": 256,
+ "min_land": 0.0,
+ "street_angle": 0.0,
+ "front_reach": 26,
+ "commercial_streets": [
+  "\u9756\u56fd\u901a\u308a",
+  "\u9752\u6885\u8857\u9053",
+  "\u660e\u6cbb\u901a\u308a",
+  "\u65b0\u5bbf\u901a\u308a",
+  "Yasukuni Street",
+  "Yasukuni-dori",
+  "Ome-Kaido Avenue",
+  "Ome Kaido",
+  "\u014cme Kaid\u014d"
+ ],
+ "use_floors": true,
+ "commercial_zones": [
+  [
+   [
+    -1500,
+    -300
+   ],
+   [
+    300,
+    -300
+   ],
+   [
+    300,
+    800
+   ],
+   [
+    -900,
+    800
+   ],
+   [
+    -1500,
+    500
+   ]
+  ]
+ ],
+ "rules": {
+  "lane": {
+   "trunk": 3.25,
+   "primary": 3.25,
+   "secondary": 3.0,
+   "tertiary": 3.0,
+   "default": 2.75,
+   "service": 3.6
+  },
+  "parking": 0.0,
+  "gutter": 0.5,
+  "min_pavement": 1.4
+ },
+ "ballast": true,
+ "marks": {
+  "white": [
+   0.8,
+   0.8,
+   0.77
+  ],
+  "yellow": [
+   0.8,
+   0.42,
+   0.03
+  ],
+  "dash": [
+   6.0,
+   15.0
+  ],
+  "lane_w": 0.15,
+  "solid_before_stop": 30.0,
+  "stop_w": 0.45,
+  "centre": "solid_white",
+  "centre_wide": "solid_yellow",
+  "no_centre": [
+   "residential",
+   "unclassified",
+   "living_street"
+  ],
+  "edge": [
+   "trunk",
+   "primary",
+   "secondary",
+   "tertiary",
+   "residential",
+   "unclassified"
+  ],
+  "edge_names": [],
+  "edge_left": "white",
+  "cross_bar": 0.45,
+  "cross_gap": 0.45,
+  "cross_len": 4.0
+ },
+ "rest": "plaza",
+ "real_openings_to": 60
 }

@@ -5,6 +5,7 @@ extends Node3D
 static var field: Node3D
 var _key := ""
 func _enter_tree() -> void:
+	set_process(true)
 	if plants.is_empty() or not ResourceLoader.exists("res://nature_assets/species.json") and not FileAccess.file_exists("res://nature_assets/species.json"): return
 	if not is_instance_valid(field):
 		field = (load("res://nature/scripts/nature_field.gd") as GDScript).new(); field.name = "NatureField"; get_tree().root.add_child.call_deferred(field)
@@ -15,6 +16,7 @@ func _exit_tree() -> void:
 ## The first plant tile of the frame moves the field. The scene's origin is what the streamer took off this tile's position.
 static var _frame := -1
 func _process(_d: float) -> void:
-	if _key == "" or _frame == Engine.get_process_frames() or not is_instance_valid(field) or not field.is_inside_tree(): return
+	if _frame == Engine.get_process_frames(): return
 	_frame = Engine.get_process_frames(); var c := get_viewport().get_camera_3d()
-	if c: field.follow(c, Vector3(corner[0], corner[1], corner[2]) - global_position)
+	if c == null: return
+	if is_instance_valid(field) and field.is_inside_tree(): field.follow(c, Vector3(corner[0], corner[1], corner[2]) - global_position)

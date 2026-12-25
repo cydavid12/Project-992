@@ -14,6 +14,19 @@ MAIN = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_
 MINOR = {"residential", "unclassified", "living_street"}
 
 
+def tour_line(slug):
+    """The long drive of a place from World/geo_sources.json (or Runtime/data for New York) as [(lat, lon)]."""
+    if slug == "new-york":
+        return [(la, lo) for c in json.load(open(os.path.join(ROOT, "Runtime", "data", "new-york", "route_real.json")))["chapters"] for lo, la in c["points_lon_lat"]]
+    return [tuple(q) for c in json.load(open(os.path.join(ROOT, "World", "geo_sources.json")))["tours"][slug]["chapters"] for q in (c["start"], *c["via"], c["end"])]
+
+
+for _k, _v in PLACES.items():                             # "corridor": the area is a strip of so many metres on both sides of the long drive
+    if isinstance(_v, dict) and _v.get("corridor"):
+        from shapely.geometry import LineString as _L
+        _p = np.array(tour_line(_k)); _c = math.cos(math.radians(_p[:, 0].mean())); _q = _L(np.c_[_p[:, 1] * _c, _p[:, 0]]).buffer(_v["corridor"] / 111200, 4); _v["poly"] = [[x / _c, y] for x, y in _q.simplify(2e-4).exterior.coords]
+
+
 def proj(slug):
     la, lo = PLACES[slug]["origin"]
     return f"+proj=tmerc +lat_0={la} +lon_0={lo} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m"      # same frame as World/geo_fetch.Frame

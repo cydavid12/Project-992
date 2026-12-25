@@ -16,13 +16,14 @@ def load(slug, fresh=False):
     for f in ("wg_net.py", "wg_ground.py", "wg_buildings.py", os.path.join("districts", slug + ".json")):
         h.update(open(os.path.join(C.HERE, f), "rb").read())
     for f in ("style.py", "marks.py"):
-        if C.place_file(slug, f):
+        if os.path.exists(C.place_file(slug, f)):
             h.update(open(C.place_file(slug, f), "rb").read())
     h.update(str(os.path.getsize(os.path.join(geo.CACHE, C.district(slug)["geo_slug"], "place.json"))).encode())
     p = C.out(slug, "state.pkl")
     if not fresh and os.path.exists(p):
         k, g, c = pickle.load(open(p, "rb"))
         if k == h.hexdigest():
+            g.houses = c
             return g, c
     g = wg_ground.Ground(slug)
     npz, g.P._npz = g.P._npz, None
@@ -32,4 +33,5 @@ def load(slug, fresh=False):
     c = wg_buildings.City(g)
     pickle.dump((h.hexdigest(), g, c), open(p + ".part", "wb"))
     os.replace(p + ".part", p)
+    g.houses = c
     return g, c

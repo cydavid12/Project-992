@@ -46,23 +46,9 @@ def enc(a):
     return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
 
 
-def place(slug):
-    """Textures of one place: Runtime/places/<slug>/textures.json (same rows as SETS) and textures.py: draw(OUT)."""
-    p = C.place_file(slug, "textures.json")
-    if p:
-        SETS.clear()
-        SETS.update(json.load(open(p)))
-        for i in sorted({v[0] for v in SETS.values()}):
-            print("authors", fetch(i))
-        for n in SETS:
-            print(one(n))
-    m = C.place_module(slug, "textures")
-    if m:
-        m.draw(OUT)
-
-
-def one(name):
-    i, px, keep = SETS[name]
+def one(name, sets=None, out=None):
+    i, px, keep = (sets or SETS)[name]
+    out = out or OUT
     im = lambda k: Image.open(os.path.join(SRC, f"{i}_{k}.jpg"))
     d = lin(np.asarray(im("d").convert("RGB").resize((px, px), Image.LANCZOS), float) / 255)
     r = np.asarray(im("r").convert("L").resize((px, px), Image.LANCZOS), float)
@@ -70,9 +56,9 @@ def one(name):
     f = np.fft.rfftfreq(px)[None, :] ** 2 + np.fft.fftfreq(px)[:, None] ** 2
     low = np.stack([np.fft.irfft2(np.fft.rfft2(d[..., c]) * np.exp(-f * (px * .16) ** 2 * 20), (px, px)) for c in range(3)], -1)     # periodic blur
     d = d / np.maximum(low, 1e-4) * (low * keep + m * (1 - keep)) / m * .4
-    Image.fromarray(np.dstack([(enc(d) * 255 + .5), r]).clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, name + "_a.png"))
+    Image.fromarray(np.dstack([(enc(d) * 255 + .5), r]).clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(out, name + "_a.png"))
     n = im("n").convert("RGB").resize((px, px), Image.LANCZOS)
-    n.save(os.path.join(OUT, name + "_n.png"))
+    n.save(os.path.join(out, name + "_n.png"))
     return name, [round(float(x), 3) for x in m]
 
 
@@ -82,11 +68,11 @@ FONT = ["BebasNeue-Regular", "Lobster-Regular", "Limelight-Regular", "Pacifico-R
 BOARD = [("f4f1e8", "1d2a33"), ("1c2b36", "f2efe6"), ("9d2f2a", "fff4e2"), ("0f5f63", "f7f2e4"), ("e9c46a", "2b2320"), ("ffffff", "b13a4e"), ("2a2a2c", "e8b84c"), ("f3d9cf", "3a3f5c")]
 
 
-def signs():
+def signs(names=None, out=None):
     W, H = 768, 128
     S = Image.new("RGB", (4 * W, 8 * H))
     d = ImageDraw.Draw(S)
-    for k, n in enumerate(NAMES):
+    for k, n in enumerate(names or NAMES):
         x, y = k % 4 * W, k // 4 * H
         bg, fg = BOARD[(k * 5 + k // 8) % 8]
         d.rectangle([x, y, x + W, y + H], fill="#" + bg)
@@ -100,7 +86,7 @@ def signs():
             z -= 2
         d.text((x + W / 2, y + H / 2), n, font=f, fill="#" + fg, anchor="mm")
         d.rectangle([x + 5, y + 5, x + W - 6, y + H - 6], outline="#" + fg, width=2)
-    S.save(os.path.join(OUT, "signs_a.png"))
+    S.save(os.path.join(out or OUT, "signs_a.png"))
 
 
 def noise():
@@ -119,11 +105,33 @@ def noise():
     Image.fromarray((np.dstack(a) * 255 + .5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "noise_a.png"))
 
 
+def place(slug):
+    """Extra textures and shop names of one place: Runtime/places/<slug>/materials.json -> cache/worldgen/<slug>/tex/."""
+    p = C.place_file(slug, "materials.json")
+    if not os.path.exists(p):
+        return
+    d = json.load(open(p))
+    out = os.path.join(C.CACHE, slug, "tex")
+    os.makedirs(out, exist_ok=True)
+    t = {k: v for k, v in d.get("textures", {}).items() if not os.path.exists(os.path.join(out, k + "_n.png"))}
+    with cf.ThreadPoolExecutor(6) as ex:
+        au = dict(ex.map(fetch, sorted({v[0] for v in t.values()})))
+    for k in t:
+        one(k, t, out)
+    for f in d.get("make", []):                                            # own drawings of the place: script <out folder>
+        import subprocess
+        subprocess.run([sys.executable, C.place_file(slug, f), out], check=True)
+    if d.get("signs"):
+        signs(d["signs"], out)
+    f = os.path.join(out, "authors.json")
+    json.dump({**(json.load(open(f)) if os.path.exists(f) else {}), **au}, open(f, "w"), indent=1)
+
+
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True)
     if len(sys.argv) > 1:
         place(sys.argv[1])
         sys.exit()
+    os.makedirs(OUT, exist_ok=True)
     ids = sorted({v[0] for v in SETS.values()})
     with cf.ThreadPoolExecutor(6) as ex:
         au = dict(ex.map(fetch, ids))

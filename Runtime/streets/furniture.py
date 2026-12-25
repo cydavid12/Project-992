@@ -210,6 +210,16 @@ def trash_bags(a):
 def sandwich_board(a): [a.box("wood", (.07, .07, .075), (0, sg * .17, .5), (.6, .025, 1.0), .006, rot(0, sg * 13)) for sg in (-1, 1)]; [a.box("wood", WOOD, (x, sg * .19, .5), (.04, .03, 1.02), .005, rot(0, sg * 13), lod=1) for sg in (-1, 1) for x in (-.29, .29)]
 @asset
 def stud(a, col=(.90, .62, .06)): a.box("plastic", col, (0, 0, .008), (.10, .10, .02), .008); a.box("plastic", tuple(min(1, c * 1.15) for c in col), (0, .038, .012), (.085, .02, .012), .003, rot(0, -40), lod=0)
+@asset
+def stud_scar(a):  # glue rounds of lost studs, flat on the road
+    r = np.random.default_rng(5)
+    for i in range(3): x, y, q = r.uniform(-.11, .11), -.16 + i * .15 + r.uniform(-.03, .03), r.uniform(.05, .075); n = 14 if a.q == 0 else 8; t = 2 * pi * np.arange(n) / n; rr = q * (1 + .16 * np.sin(t * 2 + i) + .10 * np.sin(t * 5 + 2 * i)); P = np.c_[x + rr * np.cos(t), y + rr * np.sin(t), np.full(n, .003 + i * .0004)]; a.add((P, np.tile([0, 0, 1.], (n, 1)), P[:, :2], np.array([(0, k, k + 1) for k in range(1, n - 1)])), "rubber", (.10, .10, .10))
+@asset
+def leaf_litter(a, n=46, cols=((.33, .24, .12), (.44, .33, .15), (.24, .25, .10), (.38, .20, .10))):
+    r = np.random.default_rng(9); P, T, C = [], [], []
+    for i in range(n if a.q == 0 else n // 2):
+        d, t, y, L, w = abs(r.normal(0, .55)), r.uniform(0, 2 * pi), r.uniform(0, 2 * pi), r.uniform(.05, .11), r.uniform(.018, .04); c = np.array([d * cos(t) * 1.5, d * sin(t) * .6, r.uniform(.003, .012)]); u, v = np.array([cos(y), sin(y), 0]), np.array([-sin(y), cos(y), 0]); h = r.uniform(.0, .018)
+        a.add((np.array([c - u * L / 2, c + v * w / 2 + [0, 0, h], c + u * L / 2, c - v * w / 2 + [0, 0, h * .6]]), np.tile([0, 0, 1.], (4, 1)), np.zeros((4, 2)), np.array([(0, 1, 2), (0, 2, 3)])), "wood", cols[r.integers(len(cols))])
 variant("stud_white", stud, col=(.86, .86, .84))
 for n, f in dict(speed_25=["us_speed_25"], speed_30=["us_speed_30"], speed_35=["us_speed_35"], speed_45=["us_speed_45"], one_hour=["us_one_hour", "us_tow"], no_parking=["us_no_parking"], one_way=["us_one_way"], bus=["us_bus"], stop=["us_stop"], ped=["us_ped"], signal=["us_signal_ahead"], merge=["us_merge"], right_only=["us_right_turn_only"], work=["us_work"], yield_=["us_yield"], no_entry=["us_no_entry"], chevron=["chevron_y"]).items(): variant("sign_us_" + n.strip("_"), polesign, faces=f)
 for n in ("eu_speed_30", "eu_speed_50", "eu_speed_60", "eu_speed_80", "eu_speed_90", "eu_no_entry", "eu_no_parking", "eu_keep_right", "eu_curve", "eu_ped", "eu_rockfall", "eu_priority", "eu_crossing", "chevron", "jp_stop", "jp_speed_40", "jp_speed_60"): variant("sign_" + n, polesign, faces=[n], pole="round", h=1.0 if n == "chevron" else 2.1)
@@ -222,7 +232,7 @@ if __name__ == "__main__":
         L = {}; tri = []
         for q in range(3):
             a = Asset(n, q); f(a, **k); V, T = a.arrays(); L[f"{n}_LOD{q}"] = (V, T); tri.append(len(T)); g = a.arrays(True)[1]; g.size and L.update({f"{n}_LOD{q}_pane": (V, g)})
-            if q == 0: col, lo, hi = a.col, V[:, :3].min(0), V[:, :3].max(0)
-        glb(os.path.join(OUT, n + ".glb"), L); d = float(np.linalg.norm(hi - lo)); r = float(np.clip(d * 9, 14, 60)); M[n] = dict(tris=tri, min=np.round(lo, 3).tolist(), max=np.round(hi, 3).tolist(), lod=[round(r), round(r * 3), round(float(np.clip(d * 90, 120, 900)))], collision=col, bytes=os.path.getsize(os.path.join(OUT, n + ".glb")))
+            if q == 0: col, lamps, lo, hi = a.col, a.lamps or {'lamp_acorn': [[0, 0, 3.7]], 'lamp_lantern': [[0, 0, 3.8]]}.get(n, []), V[:, :3].min(0), V[:, :3].max(0)
+        glb(os.path.join(OUT, n + ".glb"), L); d = float(np.linalg.norm(hi - lo)); r = float(np.clip(d * 9, 14, 60)); M[n] = dict(tris=tri, min=np.round(lo, 3).tolist(), max=np.round(hi, 3).tolist(), lod=[round(r), round(r * 3), round(float(np.clip(d * 90, 120, 900)))], collision=col, lamps=lamps, bytes=os.path.getsize(os.path.join(OUT, n + ".glb")))
     if not only: json.dump(M, open(os.path.join(HERE, "furniture.json"), "w"), indent=0)
     print(len(M), "assets, triangles LOD0", sum(m["tris"][0] for m in M.values())); print({n: m["tris"] for n, m in M.items()}); print("below ground:", [n for n, m in M.items() if m["min"][2] < -.35])

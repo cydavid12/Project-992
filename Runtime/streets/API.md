@@ -18,7 +18,7 @@ L.road(R); L.pave(P)
 junction(R, P, [(L, "end"), (M, "start"), ...], radius)              # watertight field, kerb returns, corner pavements
 glb(path, dict(road=R.arrays(), marks=K.arrays(), pave=P.arrays()))  # the name before ":" selects the material
 ```
-Trim each leg by `trim(own_half, other_half, radius, angle)`; half widths include gutters. Heights: the end rows of the legs are reused, so give both ends of a leg the junction's level.
+Trim each leg by the largest `trim(own_half, other_half, radius, angle, pave)` over its neighbours less than 150 degrees away; half widths include gutters, `pave` is the deeper pavement (default 3.8 m). Heights: the end rows of the legs are reused, so give both ends of a leg the junction's level.
 Marks: `box` (stop bar; variant = colour 0 white 1 yellow 2 green 3 blue 4 black 5 red), `glyph` (5 x 5 m cell, param = index in `masks.GLYPHS`), `crosswalk` (param = bar period, seed < .11 = no border lines), `patch` (param = darkness), `cover` (variant 0..4 manholes and grate; param 1 = square), `skid`, `hatch`, `stain`, `pavers` (brick crossing). They are coplanar overlays that repeat the road shading beneath, so there is no z-fighting, no blending, and SSR and SSAO work.
 
 ## Placement
@@ -42,10 +42,12 @@ Signals: custom data r = 0 red, .25 amber, .5 green, .75 dark. Set with `multime
 ## Mesh channels, if you build your own road mesh
 road: UV = (s, x from the left border of the lane strip), UV2 = (strip width, distance to kerb, capped at 2), COLOR8 = (left line style, right line style, use*255, surface 0 asphalt 1 gutter 2 bike 3 concrete 4 no lanes). marks add CUSTOM0 = (across, along, width, length), CUSTOM1 = (kind, variant, param, seed). pave: UV = (s, across), UV2 = (distance to kerb, seed), COLOR8 = (surface, tint, paint, 0).
 
-## City factory tiles (rt/worldgen): what plugs in where
-`git apply Runtime/streets/worldgen.patch` (46 changed lines in their files), then `prepare.sh`, then their `build.sh` with `--mats` once:
-- `wg_props.py` is found by `wg_tiles.py`: furniture on the real network, tested against carriageway, house walls, ramps and other items (30 s for the Miami box; about 8,000 items). Free tree gaps: `Props.trees`.
-- `pack_props.gd` is found by `pack.gd`: replaces the materials `asphalt`, `paint`, `pavement`, `kerb`, `gutter` with `road_wg`, `paint_wg`, `pave_wg` and writes `shared/prop_st_<asset>_<lod>.res`. The per-tile wear map keeps its meaning.
-- The patch also carries the centre line and lane borders through lane-count changes (they stopped 10 m either side), and lets instance rows hold signal state, seed, street name, wear and lean.
+## City factory tiles (rt/worldgen)
+Wired in by rt/worldgen itself: `wg_tiles.py` calls `wg_props.Props(G, K)` (furniture on the real network, tested against carriageway, house walls, ramps and other items; free tree spots in `.trees`), `pack.gd` uses `road_wg`, `paint_wg`, `pave_wg` and the furniture GLBs from `res://streets`.
+The factory's own files already contain the rest: `wg_ground.py` (lines through lane-count changes, rounded kerbs), `wg_tiles.py` (wear maps), `pack.gd` (furniture through `res://streets/street_tile.gd`: 64 m cells, three detail levels, lamp heads in group `p992_lamps` for rt/light). Pack with a renderer, never `--headless`.
+`steady.hold()` (called in `wg_net.py`) keeps the centre line in place when the map changes the lane count, and applies `measured_<slug>.json`: kerbs, lanes, parking and extra lines of streets read from aerial photographs. Painted parking bays: `cache/worldgen/<slug>/bays.json`.
+Placement is cached in `cache/worldgen/<slug>/props.pkl` and rebuilt when rules, assets or roads change. Per district: `promenades`, `commercial_streets`; rules in `placement_rules.json` under the district slug.
+**Scans:** `scans_use.json` says which rt/scans object stands in for which modelled one, how often (`mix`) and its turn. Build the ids with rt/scans, then `python3 scans.py`. KTX2 colour comes out of Godot 4.8 decoded twice (too dark); `street_tile.gd` takes the PNG instead.
+**Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and 560 at night. In a scene without physical units set `nits` to about 0.0004.
 `pave_wg.gdshader` is generated from `pave.gdshader`; change both.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.

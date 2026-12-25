@@ -1,4 +1,43 @@
-{"materials": {
-  "dxb_stone": {"shader": "wall", "set": "dxb_stone", "params": {"size": 3.0, "bumpiness": 0.35, "gloss": 0.1}},
-  "dxb_stone_far": {"shader": "facade", "set": "dxb_stone", "params": {"size": 3.0}}},
- "change": {"sand": {"tint": [0.47, 0.385, 0.275]}, "plaza": {"tint": [0.46, 0.41, 0.34]}}}
+{
+ "textures": {
+  "dxb_stone": [
+   "concrete_wall_006",
+   1024,
+   0.3
+  ]
+ },
+ "materials": {
+  "dxb_stone": {
+   "shader": "wall",
+   "tex": "dxb_stone",
+   "params": {
+    "size": 3.0,
+    "bumpiness": 0.35,
+    "gloss": 0.1
+   }
+  },
+  "dxb_stone_far": {
+   "shader": "facade",
+   "tex": "dxb_stone",
+   "params": {
+    "size": 3.0
+   }
+  }
+ },
+ "change": {
+  "sand": {
+   "tint": [
+    0.715,
+    0.654,
+    0.561
+   ]
+  },
+  "plaza": {
+   "tint": [
+    0.708,
+    0.673,
+    0.618
+   ]
+  }
+ }
+}

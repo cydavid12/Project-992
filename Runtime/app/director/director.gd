@@ -11,7 +11,7 @@ var _u := 0.0
 ## Graph file, first found: <world_dir>/director.p9g, user://director/<slug>.p9g, res://director/graphs/<slug>.p9g, and this repository's cache/director.
 static func graph_file(slug: String, world_dir: String) -> String:
 	var repo := ProjectSettings.globalize_path("res://").path_join("../../cache/director").simplify_path()
-	for p in [world_dir.path_join("director.p9g"), "user://director/" + slug + ".p9g", "res://director/graphs/" + slug + ".p9g", repo.path_join(slug + "-core.p9g"), repo.path_join(slug + ".p9g")]:
+	for p in [world_dir.path_join("director.p9g"), "user://director/" + slug + ".p9g", "res://director/graphs/" + slug + ".p9g", repo.path_join(slug + ".p9g")]:
 		if FileAccess.file_exists(p):
 			return p
 	return ""
@@ -78,6 +78,12 @@ func parked(radius: float) -> Array:
 		r.merge({"id": "p%d" % q[0], "kind": q[1], "seed": q[2], "speed": 0.0, "steer": 0.0, "brake": 0.0})
 		out.append(r)
 	return out
+
+
+## Vehicles and obstacles the cast draws itself, once per frame before step(): {id, x, z, yaw, speed, length, width, hazard, optional y}.
+func guests(list: Array) -> void:
+	if core != null:
+		core.sim.guests = list
 
 
 func signals(radius: float) -> Array:

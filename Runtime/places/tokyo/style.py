@@ -24,18 +24,25 @@ MID = ["bdb4a6", "a89c8c", "9c9d9c", "8c9092", "b3a493", "c7bba7", "97887a"]
 DARK = ["5b5550", "4a4c4e", "6b5a4e", "3a3c3e", "7a6250", "55606a"]
 TILE = WHITE * 2 + MID + DARK[:3]
 STYLES = {
-    "pencil": dict(like="shop", fh=3.4, gh=3.7, bay=2.3, w=1.95, h=1.95, sill=.75, wall=TILE, par=1.1, frame="slider", mat="jp_tile", facade="jp_tile_far", age=(.1, .7)),
-    "ribbon": dict(like="shop", fh=3.5, gh=3.8, bay=3.1, w=2.95, h=2.0, sill=.75, wall=WHITE + MID + DARK, par=1.2, frame="slider", mat="jp_panel", facade="jp_panel_far", age=(.1, .6)),
-    "curtain": dict(like="glass", fh=3.7, gh=4.2, bay=1.5, w=1.42, h=3.0, sill=.4, wall=["6e7478", "8b9194", "4c5257", "a5a9aa"], par=1.4, frame="fixed"),
-    "zakkyo": dict(like="shop", fh=3.0, gh=3.2, bay=2.1, w=1.65, h=1.5, sill=.85, wall=TILE + ["d8c9a8", "c8b48e"], par=.7, frame="slider", mat="wall", age=(.4, 1.0)),
-    "mansion": dict(like="condo", fh=2.95, gh=3.6, bay=3.1, w=2.3, h=2.0, sill=.1, wall=WHITE + MID, par=1.1, frame="slider", mat="jp_tile", facade="jp_tile_far", age=(.15, .6)),
-    "tower": dict(like="condo", fh=3.85, gh=7.5, bay=2.7, w=2.0, h=1.95, sill=.85, wall=["8a7560", "9b8b78", "a6a7a4", "c9c6bd", "77706a", "b8b2a6"], par=2.5, frame="fixed", mat="jp_panel", facade="jp_panel_far", age=(.05, .3)),
-    "tower_glass": dict(like="glass", fh=4.1, gh=8.0, bay=1.6, w=1.5, h=3.2, sill=.45, wall=["59636b", "7b868d", "3f474e"], par=2.5, frame="fixed"),
-    "house": dict(like="villa", fh=2.8, gh=2.9, bay=2.7, w=1.6, h=1.2, sill=.95, wall=["d9d3c4", "e6e1d6", "bfb6a6", "8f8578", "cfc8ba"], par=.3, frame="slider", pitched=.6, age=(.3, .9)),
-    "public": dict(like="apart", fh=3.7, gh=4.0, bay=3.0, w=2.5, h=1.9, sill=.9, wall=["cfcac0", "b9b4aa", "ded9cf"], par=.9, frame="casement", mat="jp_tile", facade="jp_tile_far", age=(.2, .7))}
+    "pencil": dict(fam="masonry", fh=3.4, gh=3.7, bay=2.3, w=1.95, h=1.95, sill=.75, wall=TILE, par=1.1, frame="slider", mat="jp_tile", far="jp_tile_far", age=(.1, .7), shops=True),
+    "ribbon": dict(fam="masonry", fh=3.5, gh=3.8, bay=3.1, w=2.95, h=2.0, sill=.75, wall=WHITE + MID + DARK, par=1.2, frame="slider", mat="jp_panel", far="jp_panel_far", age=(.1, .6), shops=True),
+    "curtain": dict(fam="glass", fh=3.7, gh=4.2, bay=1.5, w=1.42, h=3.0, sill=.4, wall=["6e7478", "8b9194", "4c5257", "a5a9aa"], par=1.4, frame="fixed", shops=True),
+    "zakkyo": dict(fam="masonry", fh=3.0, gh=3.2, bay=2.1, w=1.65, h=1.5, sill=.85, wall=TILE + ["d8c9a8", "c8b48e"], par=.7, frame="slider", mat="wall", age=(.4, 1.0), shops=True),
+    "mansion": dict(fam="condo", fh=2.95, gh=3.6, bay=3.1, w=2.3, h=2.0, sill=.1, wall=WHITE + MID, par=1.1, frame="slider", mat="jp_tile", far="jp_tile_far", age=(.15, .6)),
+    "tower": dict(fam="masonry", fh=3.85, gh=7.5, bay=2.7, w=2.0, h=1.95, sill=.85, wall=["8a7560", "9b8b78", "a6a7a4", "c9c6bd", "77706a", "b8b2a6"], par=2.5, frame="fixed", mat="jp_panel", far="jp_panel_far", age=(.05, .3)),
+    "tower_glass": dict(fam="glass", fh=4.1, gh=8.0, bay=1.6, w=1.5, h=3.2, sill=.45, wall=["59636b", "7b868d", "3f474e"], par=2.5, frame="fixed"),
+    "house": dict(fam="villa", fh=2.8, gh=2.9, bay=2.7, w=1.6, h=1.2, sill=.95, wall=["d9d3c4", "e6e1d6", "bfb6a6", "8f8578", "cfc8ba"], par=.3, frame="slider", pitched=.6, age=(.3, .9)),
+    "public": dict(fam="masonry", fh=3.7, gh=4.0, bay=3.0, w=2.5, h=1.9, sill=.9, wall=["cfcac0", "b9b4aa", "ded9cf"], par=.9, frame="casement", mat="jp_tile", far="jp_tile_far", age=(.2, .7))}
 
 
 def classify(city, h):
+    if h.kind in ("roof", "shelter", "carport"):
+        return None
+    h.look = look(city, h)
+    return STYLES[h.look]["fam"], h.look
+
+
+def look(city, h):
     r, u, H = h.r, str(h.kind), h.H
     west = h.c[0] < -880
     if H > 62:
@@ -77,11 +84,13 @@ def blade(m, w, u, v0, v1, w0, w1, kind, i, r, thick=.26, gain=1.0):
     quad(m, [w.p(b, v0, w1), w.p(b, v0, w0), w.p(b, v1, w0), w.p(b, v1, w1)], kind, i, s, gain)
 
 
+def shop_dress(city, m, h, w, row, lod, rk):
+    """Shops are dressed in ground(), together with the rest of the front."""
+
+
 def dress(city, m, h, w, rows, lod, rk, wc, top):
-    if h.look not in STYLES or h.look in ("house",):
-        return False
-    if lod >= 2 or w.L < 1.2:
-        return h.look != "mansion"
+    if getattr(h, "look", "house") == "house" or lod >= 2 or w.L < 1.2:
+        return
     vis = w.hide <= 0
     up = [q for q in rows if q[0] > 0]
     L = w.L
@@ -92,9 +101,9 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
     if not w.front:
         if vis and h.H < 62:
             services(m, h, w, rows, lod, r, top)
-        return h.look != "mansion"
+        return
     if h.look in ("tower", "tower_glass", "public"):
-        return True
+        return
     k = h.kind
     busy = k in ("402", "404", "413", "414", "403", "401", "None") or h.look == "zakkyo"
     n = len(up)
@@ -115,7 +124,6 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
             board(m, w, L / 2 - x / 2, L / 2 + x / 2, z, z + x * .6, .35, "screen", int(r.integers(8)), r, gain=1.8)
     elif h.look != "mansion" and n and L > 3 and r.random() < .5:
         blade(m, w, .3 if r.random() < .5 else L - .3, h.gh + .2, h.gh + 1.0, .12, .9, "floor", int(r.integers(64)), r)
-    return h.look != "mansion"
 
 
 def h_line(x):
@@ -273,9 +281,9 @@ def stairs(m, h, w, r, top):
         w.box(m, "trim", x - .06, x + .06, 0, z + 1, D - .12, D, s, "flrk")
 
 
-def crown(city, m, h, lod):
+def roof(city, m, h, deck, lod):
     """Red aircraft lamps, water tanks and mast on the roofs."""
-    if lod > 1 or h.pitched or h.style == "canopy" or h.area < 70 or h.H < 14:
+    if lod > 1 or h.area < 70 or h.H < 14:
         return
     r = np.random.default_rng(int(h.seed * 1e9) if hasattr(h, "seed") else 1)
     if r.random() < .55:                                                   # water tank on legs
@@ -286,3 +294,51 @@ def crown(city, m, h, lod):
         for u in (.1, 2.5):
             for q in (-1.0, 1.0):
                 t.box(m, "trim", u - .06, u + .06, 0, .9, q - .06, q + .06, np.array([.35, .35, .35, .6]), "flrk")
+
+
+def plants(P, props):
+    """Trees of the city model at their surveyed places, street trees in the free kerb places, a clipped hedge along the medians."""
+    import wg_common as C
+    from wg_ground import polys
+    from shapely.geometry import LineString
+    seed = P.G.seed
+    for q in P.G.P.points:
+        if q["tags"].get("natural") == "tree":
+            r = C.rng(seed, "tree", q["id"])
+            P.put(str(r.choice(["zelkova", "ginkgo", "plane"], p=[.5, .4, .1])), q["xy"], r, near=1.6)
+    for t in props.trees if props else []:
+        r = C.rng(seed, "kerb", round(t[0], 1), round(t[1], 1))
+        if r.random() < .8:
+            P.put("ginkgo" if np.sin(t[0] / 260) > -.2 else "zelkova", t[:2], r, near=5)
+    for g in polys(P.G.median):
+        w = 2 * g.area / max(g.length, 1)
+        if w < .9:
+            continue
+        a = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:3]
+        d = a[1] - a[0] if np.hypot(*(a[1] - a[0])) > np.hypot(*(a[2] - a[1])) else a[2] - a[1]
+        L, d = np.hypot(*d), d / np.hypot(*d)
+        n = np.array([-d[1], d[0]])
+        c = np.array(g.centroid.coords[0])
+        yaw = math.atan2(d[1], d[0])
+        r = C.rng(seed, "median", *np.round(c))
+        for s in np.arange(-L / 2, L / 2, .95):
+            x = LineString([c + d * s - n * 12, c + d * s + n * 12]).intersection(g)
+            if x.is_empty or x.length < .9:
+                continue
+            p = np.array(x.centroid.coords[0])
+            for o in ((0,) if x.length < 2.2 else (-.5, .5)):
+                hedge(P, p + n * o, yaw, r)
+
+
+def hedge(P, p, yaw, r):
+    """One metre of clipped hedge in line with the kerb: placed exactly, so it does not go through put()."""
+    z = float(P.G.H(p[None])[0]) + .1
+    P.rows.append(("hedge", int(r.integers(4)), float(p[0]), float(p[1]), z, yaw + (np.pi if r.random() < .5 else 0), float(r.uniform(.78, .88)), float(r.uniform(0, 1)), float(r.beta(1.6, 6))))
+    P.count["hedge"] = P.count.get("hedge", 0) + 1
+
+
+def tile(city, m, i, j, lod):
+    from shapely.geometry import box
+
+    import wg_common as C
+    C.place_module("tokyo", "extra").tile(city.g, city, m, box(i * 256, -(j + 1) * 256, (i + 1) * 256, -j * 256), lod)

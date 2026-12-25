@@ -15,8 +15,8 @@ def run(slug):
     import geo_fetch as G
     import geo_places as P
     d = C.district(slug)
-    own = C.place_module(slug, "importer")
-    if own:                                                              # a place with better official data than the common recipe
+    own = C.place_module(slug, "geodata")
+    if own:                                                             # a place with its own open data (city surveys): Runtime/places/<slug>/geodata.py
         return own.run(d)
     G.SRC["places"][d["geo_slug"]] = {k: d[k] for k in ("origin", "start", "via", "end", "direction", "traffic_side", "credits") if k in d}
     ok = ("motorway", "trunk", "primary", "motorway_link", "trunk_link", "primary_link", "secondary", "secondary_link", "tertiary", "residential")

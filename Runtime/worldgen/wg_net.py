@@ -9,9 +9,12 @@ import os
 import sys
 
 import numpy as np
+import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import wg_common as C                                                     # noqa: E402
+import wg_common as C
+sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+import steady                                                     # noqa: E402
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box  # noqa: E402
 from shapely.ops import unary_union                                       # noqa: E402
 from shapely.strtree import STRtree                                       # noqa: E402
@@ -51,6 +54,9 @@ class Link:
         p = np.stack([np.interp(s, self.s, self.p[:, i]) for i in (0, 1)], -1)
         r = np.stack([np.interp(s, self.s, self.r[:, i]) for i in (0, 1)], -1)
         return p + r * np.asarray(u, float)[..., None]
+
+    def p2(self, s):
+        return Point(self.at(float(s)))
 
     def heading(self, s):
         return np.array([np.interp(s, self.s, self.t[:, i]) for i in (0, 1)])
@@ -116,70 +122,63 @@ def profile(way, L, urban, dual, room):
     return {"lanes": lanes, "ul": -tot / 2 - pl - sl, "ur": tot / 2 + pr + sr, "pl": pl, "pr": pr, "w": w, "n": n}
 
 
-def surveyed(P):
-    """Official carriageway polygons, when the place has them: (road, everything surveyed, islands), else None. Kerbs then lie where they really are."""
-    s = getattr(P, "survey", None)
-    if not s:
+def bed_of(P, clip=None):
+    """Surveyed carriageway of a place (place.json: extra.roadbed), or None."""
+    r = (getattr(P, "extra", None) or {}).get("roadbed")
+    if not r:
         return None
-    if not hasattr(P, "_survey"):
-        g = {k: unary_union([Polygon(r[0], r[1:]).buffer(0) for r in v]) for k, v in s.items()}
-        P._survey = g["road"], unary_union(list(g.values())).buffer(.3).buffer(-.3), g["island"]
-    return P._survey
+    g = [Polygon(q[0], [h for h in q[1:] if len(h) > 3]) for q in r]
+    g = unary_union([(q.intersection(clip) if clip is not None else q).buffer(.01) for q in g if clip is None or q.intersects(clip)])
+    shapely.prepare(g)
+    return g
 
 
-def survey(P, links, main):
-    """Moves the lanes and edges of the links onto the surveyed carriageway."""
-    from shapely import prepare
-    sv = surveyed(P)
-    if sv is None:
-        return
-    road = sv[0]
-    prepare(road)
-    ctr = [LineString(l.p) for l in main]
-    tree = STRtree(ctr)
-    for l in links:
-        if l.bridge or l.kind == "service" or l.length < 4:
-            continue
-        m = np.clip((l.s > l.length * .15) & (l.s < l.length * .85), 0, 1).astype(bool)
-        if l.length > 40:
-            m = (l.s > 9) & (l.s < l.length - 9)
-        ed = np.full((len(l.s), 2), np.nan)
-        for i in np.nonzero(m)[0]:
-            o, r = l.p[i], l.r[i]
-            for side, sg in enumerate((-1, 1)):
-                ray = LineString([o + r * sg * .02, o + r * sg * 26])
-                lim = 26.0
-                for j in tree.query(ray, predicate="intersects"):
-                    if main[j] is not l:
-                        q = ctr[j].intersection(ray)
-                        d = q.distance(Point(o))
-                        if d > 2.2 and abs(l.t[i] @ main[j].heading(ctr[j].project(q.representative_point()))) > .9:
-                            lim = min(lim, d / 2)
-                g = ray.intersection(road)
-                g = [x for x in getattr(g, "geoms", [g]) if x.geom_type == "LineString" and x.distance(Point(o)) < .6]
-                if g:
-                    ed[i, side] = sg * min(max(Point(o).distance(Point(c)) for x in g for c in x.coords), lim)
-        ok = np.isfinite(ed).all(1)
-        if ok.sum() < max(3, .4 * m.sum()):
-            continue
-        a, b = np.median(ed[ok], 0)
-        if b - a < 2.6:
-            continue
-        L = np.interp(l.s, l.s[ok], np.clip(ed[ok, 0], a - 1.2, a + 1.2))
-        R = np.interp(l.s, l.s[ok], np.clip(ed[ok, 1], b - 1.2, b + 1.2))
-        ker = np.ones(5) / 5
-        l.ul, l.ur = (np.convolve(np.pad(q, 2, mode="edge"), ker, "valid") for q in (L, R))
-        for k, (s0, s1, p, rev) in enumerate(l.prof):
-            q = ok & (l.s >= s0) & (l.s <= s1)
-            a1, b1 = np.median(ed[q], 0) if q.sum() > 2 else (a, b)
-            if rev:
-                a1, b1 = -b1, -a1
-            n = len(p["lanes"])
-            g = min(RULES["gutter"], (b1 - a1) * .08)
-            w = min((b1 - a1 - 2 * g) / n, 3.6 if n > 1 or not l.oneway else 4.5)
-            c = (a1 + b1) / 2
-            p.update(lanes=[(c + (i + .5 - n / 2) * w, w, d) for i, (_, _, d) in enumerate(p["lanes"])], ul=a1, ur=b1, w=w)
-        l.poly = l.strip(l.ul, l.ur)
+def fit(l, bed):
+    """Edges of a link from the surveyed kerb line; lanes centred between them, the spare width is parking. Returns False where the survey has no road."""
+    mid = l.p[1:-1] if len(l.p) > 3 else l.p
+    if shapely.contains_xy(bed, mid[:, 0], mid[:, 1]).mean() < .7:
+        return False
+    B = bed.intersection(LineString(l.p).buffer(24)).boundary
+    e = np.full((2, len(l.s)), np.nan)
+    for i, (q, r) in enumerate(zip(l.p, l.r)):
+        for k, sg in ((0, -1), (1, 1)):
+            h = LineString([q, q + sg * r * 22]).intersection(B)
+            if not h.is_empty:
+                e[k, i] = h.distance(Point(q))
+    m = np.nanmedian(e, 1)
+    if not np.isfinite(m).all() or m.min() < 1.2:
+        return False
+    from scipy.ndimage import median_filter, uniform_filter1d
+    x = np.arange(len(l.s))
+    for k in (0, 1):                                             # at crossings the ray runs into the side street: carry the edge across
+        ok = np.isfinite(e[k]) & (np.abs(e[k] - m[k]) < np.maximum(1.6, .35 * m[k]))
+        e[k] = uniform_filter1d(median_filter(np.interp(x, x[ok], e[k][ok]), 7, mode="nearest"), 5, mode="nearest") if ok.any() else m[k]
+    l.ul, l.ur = -e[0], e[1]
+    out = []
+    for a, b, p, rev in l.prof:
+        k = (l.s >= a - 1) & (l.s <= b + 1)
+        ul, ur = float(np.median(l.ul[k])), float(np.median(l.ur[k]))
+        n, g, pk = p["n"], RULES["gutter"], RULES["parking"]
+        room = ur - ul - 2 * g
+        spare = room - n * 2.9
+        both = 2 if spare >= 2 * pk else 1 if spare >= pk else 0
+        o = sorted(p["lanes"])
+        more = min(4, int((room - both * pk) // 3.1))
+        if n <= 2 and more > n:                                  # the map does not know how many lanes this wide road has: the survey does
+            two = o[0][2] != o[-1][2]
+            more = more // 2 * 2 if two else more
+            if more > n:
+                n, o = more, [(0, 0, o[0][2] if two and i < more // 2 else o[-1][2]) for i in range(more)]
+        w = min(3.7, max(2.6, (room - both * pk) / n))
+        side = room - n * w                                      # what is left beside the lanes
+        pl = side / 2 if both == 2 or not both else 0.0
+        c = (ul + ur) / 2 + (pl - (side - pl)) / 2
+        if rev:
+            c, pl = -c, side - pl
+        ln = [(c + (i + .5) * w - n * w / 2, w, d) for i, (_, _, d) in enumerate(o)]
+        out.append((a, b, {**p, "lanes": ln, "n": n, "w": w, "ul": -ur if rev else ul, "ur": -ul if rev else ur, "pl": pl if pl > 1.9 else 0.0, "pr": side - pl if side - pl > 1.9 else 0.0}, rev))
+    l.prof = out
+    return True
 
 
 def build(slug):
@@ -188,9 +187,9 @@ def build(slug):
     rules(D)
     P = geo.Place(D["geo_slug"])
     X = box(*D["detail_box"])
-    urb = Polygon(D["urban"]) if "urban" in D else X
+    urb = C.region(D["urban"]) if "urban" in D else X
     roads = {r["id"]: r for r in P.roads if (r["kind"] in MAIN or r["kind"] == "service") and not r["tunnel"] and LineString(r["xy"]).intersects(X)}
-    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3]
+    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3 and (b.get("min_height") or 0) < 3]      # raised parts leave the ground whole
     btree = STRtree(blds)
     key = lambda p: (round(p[0], 1), round(p[1], 1))
     deg, use = {}, {}
@@ -280,6 +279,7 @@ def build(slug):
                     s = LineString(o.p).project(Point(l.at(l.length / 2)))
                     if o.heading(s) @ l.heading(l.length / 2) < -.8:
                         l.dual = True
+    bed = bed_of(P, X.buffer(400))
     for l in links:
         if l.bridge or l.kind == "service":
             room = None
@@ -287,8 +287,13 @@ def build(slug):
             q = LineString(l.p[len(l.p) // 8: max(len(l.p) // 8 + 2, len(l.p) - len(l.p) // 8)])
             near = btree.query(q.buffer(16))
             d = [q.distance(blds[j]) for j in near if blds[j].area > 30 and q.distance(blds[j]) > 3]
-            room = min(d) - RULES["min_pavement"] if d else None
+            if d:                                                # the usual clearance along the street, not that of one porch
+                step = [min([l.p2(s).distance(blds[j]) for j in near if blds[j].area > 30] or [99]) for s in np.arange(l.length * .1, l.length * .9 + .1, 8)]
+                room = float(np.percentile([x for x in step if x > 3] or [99], 25)) - RULES["min_pavement"]
+            else:
+                room = None
         l.prof = [(a, b, profile(w, b - a if len(l.seg) == 1 else l.length, l.urban, l.dual, room), rev) for a, b, w, rev in l.seg]
+        l.prof = steady.hold(l.prof)                             # rt/streets: the centre line stays put when the lane count changes
         if l.bridge:                                             # a bridge keeps shoulders but never parking
             pass
         ul, ur = np.zeros(len(l.s)), np.zeros(len(l.s))
@@ -300,8 +305,8 @@ def build(slug):
             ker = np.ones(2 * n + 1) / (2 * n + 1)
             ul, ur = (np.convolve(np.pad(a, n, mode="edge"), ker, "valid") for a in (ul, ur))
         l.ul, l.ur = ul, ur
-        l.poly = l.strip(ul, ur)
-    survey(P, links, main)
+        l.surveyed = bool(bed is not None and not l.bridge and l.kind != "service" and fit(l, bed))
+        l.poly = l.strip(l.ul, l.ur)
     # service lanes: cut where they run through houses
     for l in links:
         if l.kind == "service":
@@ -388,8 +393,17 @@ def build(slug):
     return D, P, links, juncs, blds, btree
 
 
-def carriageways(links, juncs, r=5.0):
-    """Union of all ground-level carriageways with rounded kerb returns at the corners."""
+def carriageways(links, juncs, r=5.0, bed=None):
+    """Union of all ground-level carriageways with rounded kerb returns at the corners. bed = surveyed kerb line, used wherever it exists."""
+    if bed is not None and links:
+        X = box(*unary_union([l.poly for l in links]).buffer(30).bounds)
+        bed = bed.intersection(X).buffer(0)
+        extra = [l.poly.buffer(.02) for l in links if not l.bridge and l.kind != "service" and not l.surveyed]
+        main = unary_union([bed, *extra]) if extra else bed
+        main = main.buffer(.4, quad_segs=3).buffer(-.4, quad_segs=3)
+        svc = unary_union([l.poly.buffer(.02) for l in links if not l.bridge and l.kind == "service"])
+        allr = unary_union([main, svc]).buffer(-.3).buffer(.3, quad_segs=2)
+        return main.simplify(.05), allr.simplify(.05)
     g = [l.poly for l in links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in juncs]
     main = unary_union([x.buffer(.02) for x in g])
     main = main.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
@@ -417,7 +431,7 @@ def network_json(links, juncs, H=None):
 if __name__ == "__main__":
     slug = sys.argv[1]
     D, P, links, juncs, blds, _ = build(slug)
-    m, a = carriageways(links, juncs)
+    m, a = carriageways(links, juncs, bed=bed_of(P))
     print(len(links), "links", sum(l.length for l in links if l.kind != "service") / 1000, "km", len(juncs), "junctions", sum(j["signal"] for j in juncs), "signalled")
     if "--plot" in sys.argv:
         from PIL import Image, ImageDraw

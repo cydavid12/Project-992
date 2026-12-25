@@ -1,0 +1,11 @@
+{"make": ["screens.py"],
+ "textures": {"brick": ["red_brick_03", 2048, 0.25], "stone": ["large_sandstone_blocks_01", 1024, 0.12]},
+ "materials": {
+  "wall_brick": {"shader": "wall", "tex": "brick", "params": {"size": 1.9, "bumpiness": 0.8}},
+  "wall_stone": {"shader": "wall", "tex": "stone", "params": {"size": 3.0, "bumpiness": 0.5}},
+  "facade_brick": {"shader": "facade", "tex": "brick", "params": {"size": 1.9}},
+  "facade_stone": {"shader": "facade", "tex": "stone", "params": {"size": 3.0}},
+  "steam": {"shader": "steam"},
+  "screen": {"shader": "screen", "maps": {"a_t": "screens_a"}}},
+ "signs": ["HALSEY DELI", "Corner Bagel & Co", "MERIDIAN DRUGS", "Lucky Lantern", "STAGE DOOR CAFE", "Slice Theory", "ARDEN SHOES", "Kips & Sons", "NICKEL DINER", "Bodega Luz", "TICKETS & TOURS", "Wool & Wick", "UPTOWN OPTICAL", "Golden Wok 88", "HUDSON HARDWARE", "Paper Crane",
+           "FOURTH ACT BAR", "Little Trieste", "GOTHAM LUGGAGE", "Mott Street Tea", "SKYLINE GIFTS", "Rosen's Smoked Fish", "EXPRESS NAILS", "The Cast Iron", "LAUNDROMAT 24H", "Atlas Records", "PIZZA BY THE SLICE", "Violet Hour", "MIDTOWN CAMERA", "Juniper & Oak", "HALAL CORNER", "Bridge Books"]}

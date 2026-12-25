@@ -2,6 +2,7 @@ class_name Streamer extends Node3D
 ## Loads world tiles ahead of the route on worker threads, swaps levels of detail, and frees what is behind. One finished tile enters
 ## the scene per frame at most. `source` is either a TileSet3D folder (world.json) or a stand-in with the same three methods:
 ##   wanted(x, z, radius) -> Array[Vector2i]    lods(tile) -> Array of {max_distance, bytes}    begin/poll/take(tile, lod)
+signal entered(node: Node3D, tile: Vector2i, lod: int)
 var source: Object
 var tile_size := 256.0
 var radius := 1400.0
@@ -100,7 +101,7 @@ func _collect(limit: int) -> void:
 		var n: Node3D = source.take(t, lod) if state == 1 else null
 		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
 		if loaded.has(t): _drop(t)
-		_place(n, t); add_child(n)
+		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); entered.emit(n, t, lod)
 		var mb := float(source.lods(t)[lod].bytes) / 1048576.0
 		loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1; done += 1
 
