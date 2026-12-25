@@ -220,10 +220,14 @@ class Place:
             q = rng.uniform(0, LAP, 2600); sh = np.array(L.shore(q))[side]; dd = rng.uniform(-.8, 6.2, len(q)); uu = sh + dd * (1 if side == 0 else -1); zz = L.profile(q, uu)
             x, y, h = L.axis(q); x, y = x + uu * np.cos(h), y + uu * np.sin(h)
             for k in np.flatnonzero((zz > -1.2) & (zz < lap.Z0 + 1.2) & ((q < B0) | (q > B1))):
-                parts.append(protos[k % 7].transformed(rng.uniform(.45, 1.15), rng.uniform(0, 6.28), (x[k], y[k], zz[k] + .1)))
-        rr = T.merge(parts); n = len(rr.verts); zz = rr.verts[:, 2]; o = np.zeros(n)
-        rr.attrs = dict(rock=1 - .5 * E(.9, .1, zz), sand=o, grass=o, scree=o, snow=o, moss=o, wet=.5 * E(.9, .1, zz), retaining=o, road_d=o + 20); rr.uv = rr.verts[:, :2]
-        ob = rr.build(self.one, "MIA_Riprap", T.material("tropical", L.step), smooth_shade=True, sharp_deg=35)
+                parts.append((k % 7, rng.uniform(.45, 1.15), rng.uniform(0, 6.28), (x[k], y[k], zz[k] + .1)))
+        stone = {}                                                # fourteen shared stones: dry ones and wet, dark ones from the waterline
+        for k, pr in enumerate(protos):
+            for wet in (0, 1):
+                n = len(pr.verts); o = np.zeros(n); rr = pr.transformed(1., 0., (0, 0, 0)); rr.attrs = dict(rock=o + 1 - .5 * wet, sand=o, grass=o, scree=o, snow=o, moss=o, wet=o + .5 * wet, retaining=o, road_d=o + 20); rr.uv = rr.verts[:, :2]
+                ob = rr.build(self.one, "MIA_Riprap%d%d" % (k, wet), T.material("tropical", L.step), smooth_shade=True, sharp_deg=35); stone[k, wet] = ob.data; bpy.data.objects.remove(ob)
+        for k, sc, turn, at in parts:
+            ob = bpy.data.objects.new("MIA_Stone", stone[k, int(at[2] < .62)]); ob.location = at; ob.scale = (sc,) * 3; ob.rotation_euler.z = turn; self.one.objects.link(ob)
 
     @staticmethod
     def bare(s, u):
@@ -478,16 +482,19 @@ class Place:
             self.moving.append(v.root); return v
         dev = s0 - LAP * np.arange(N) / N; w = np.fft.rfftfreq(N); calm = np.fft.irfft(np.fft.rfft(dev) * np.exp(-2 * (math.pi * w * 180) ** 2), N); free = lambda q: np.interp(np.mod(np.asarray(q) * 30, N), np.arange(N + 1), np.r_[calm, calm[0]]) + LAP * np.asarray(q) / 60
         slow = lambda S: np.clip(-np.gradient(np.gradient(S, t), t) * 1.4 - .15, 0, 1) + (np.gradient(S, t) < .3)
-        first = lambda q: free(q) + 150
+        q = t if self.clip == "departure" else t - 12             # clip seconds; near the dark join nobody else is in the narrow tunnel
+        away = {"loop": 0 * t, "departure": 105 * E(.4, 8.5, q), "arrival": 105 * (1 - E(1.2, 10.6, q))}[self.clip]
+        edge = (lambda S: S > MO + 118) if self.clip == "departure" else (lambda S: S < EX - 118) if self.clip == "arrival" else (lambda S: np.zeros(len(S), bool))
+        squeeze = (lambda S, u: u + (lap.W - u) * E(MO + 42, MO + 92, S)) if self.clip == "departure" else (lambda S, u: u + (lap.W - u) * E(EX - 42, EX - 92, S)) if self.clip == "arrival" else (lambda S, u: u)
         for kd, seed, gap, u in (("sedan", 5, 150, -lap.W), ("suv", 8, 96, -lap.W), ("sedan", 31, 212, 0.), ("van", 12, 255, lap.W)):
-            S = lap.drive(lambda q: free(q) + gap, t + 60, lap.STOP - .4) - LAP; v = drive(kd, seed, S, u, road1); self.moving_brakes.append((v.set_lamps, slow(S)))
+            S = lap.drive(lambda q: free(q) + gap, t + 60, lap.STOP - .4) - LAP + away; v = drive(kd, seed, S, squeeze(S, u + 0 * S), road1, hidden=edge(S) if self.clip != 'loop' else None); self.moving_brakes.append((v.set_lamps, slow(S)))
         # an open two-seater keeps us company: ahead in the left lane, beside us at the light, first away, then left again
         import supercars
         kt = np.array([0, 10, 20, 28, 33, 36.8, 44, 52, 60.]); kg = np.array([17, 26, 21, 6.5, 1.2, 1.2, 21, 27, 17.]); T3, G3 = np.r_[kt[:-1] - 60, kt, kt[1:] + 60], np.r_[kg[:-1], kg, kg[1:]]; tm = np.mod(t, 60)
         j = np.clip(np.searchsorted(T3, tm, 'right') - 1, 0, len(T3) - 2); q = (tm - T3[j]) / (T3[j + 1] - T3[j]); gap = G3[j] + (G3[j + 1] - G3[j]) * q * q * q * (q * (6 * q - 15) + 10)
-        S = at(f + 12) + gap; u = -lap.W * (1 - E(16.5, 21, tm) + E(39.5, 43.5, tm)); root, pose = supercars.build("roadster", colour="sky", finish="dusty", lamps="day", lod=0, seed=3, collection=self.root)
+        S = at(f + 12) + gap + away; u = squeeze(S, -lap.W * (1 - E(16.5, 21, tm) + E(39.5, 43.5, tm))); root, pose = supercars.build("roadster", colour="sky", finish="dusty", lamps="day", lod=0, seed=3, collection=self.root)
         q, kk = S % LAP, np.floor(S / LAP); p = np.array(road1.point(q, u)) + kk[:, None] * road1.c.step[None]; fr = road1.frame(q); turn = np.gradient(u, t) / np.maximum(np.gradient(S, t), 4.)
-        key(root, p, "location"); key(root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"]) - turn], "rotation_euler"); self.moving.append(root); d0 = np.floor(S[0] / LAP) * LAP
+        key(root, p, "location"); key(root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"]) - turn], "rotation_euler"); self.moving.append(root); keyhide(root, edge(S)) if self.clip != 'loop' else None; d0 = np.floor(S[0] / LAP) * LAP
         self.roadster = (pose, S - d0, slow(S), (tm > 15.) & (tm < 20.5), (tm > 38) & (tm < 43)); self.tm = tm
         # a delivery truck stands beyond the crossing, pulls out before our light changes and climbs the bridge: the reason for the lane change
         tv = np.mod(t - 13.5, 60) + 13.5; go = np.maximum(tv - 31.5, 0); acc = np.minimum(go, 9.) ; S = 499 + .72 * acc ** 2 + 12.96 * np.maximum(go - 9, 0) + np.floor((t - 13.5) / 60) * LAP
@@ -495,9 +502,9 @@ class Place:
         # a city bus calls at the stop in its red lane
         tv = np.mod(t - 13.5, 60) + 13.5; V = 11.; S = 418 - np.where(tv < 26, .5 * V / 7.5 * np.maximum(26 - tv, 0) ** 2 * (26 - tv < 7.5) + (V * 7.5 / 2 + V * (26 - tv - 7.5)) * (26 - tv >= 7.5), 0) + np.floor((t - 13.5) / 60) * LAP
         v = drive("city_bus", 12, S, 7.05, road1, hidden=(tv > 45) | (tv < 13.7)); self.moving_brakes.append((v.set_lamps, ((tv > 19) & (tv < 45)).astype(float)))
-        kinds = ("suv", "sedan", "compact", "taxi_yellow", "suv", "van", "exotic_mid", "sedan", "city_bus", "estate", "suv"); rng = np.random.default_rng(15)
+        kinds = ("suv", "sedan", "compact", "taxi_yellow", "suv", "van", "exotic_mid", "sedan", "delivery_van", "estate", "suv"); rng = np.random.default_rng(15)
         for i, kd in enumerate(kinds):                             # the other carriageway, one lap towards us per minute, halted by the same red light
-            lane = lap.W if kd == "city_bus" else (-lap.W, 0., lap.W)[(i * 2 + 1) % 3]; s1 = LAP * (i + .4 * rng.random()) / len(kinds)
+            lane = (-lap.W, 0., lap.W)[(i * 2 + 1) % 3]; s1 = LAP * (i + .4 * rng.random()) / len(kinds)
             S = lap.drive(lambda q: s1 + LAP * np.asarray(q) / 60 + 5 * np.sin(math.tau * np.asarray(q) / 60 + i), t + 60, LAP - lap.LINE - 7 - (8.6 if kd == "city_bus" else 4.8)) - LAP; rel = np.mod((LAP - S) - here + 40, LAP) - 40; world = here + rel; k = np.floor(world / LAP); S2 = LAP - (world - k * LAP); j = np.abs(np.diff(rel, prepend=rel[0])) > 100
             q = np.mod(S2, LAP); p = np.array(road2.point(q, lane + 0 * q)); fr = road2.frame(q); p[:, :2] += k[:, None] * self.land.step
             v = lib.spawn(kd, seed=40 + i, lod=1); key(v.root, p, "location"); key(v.root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"])], "rotation_euler")

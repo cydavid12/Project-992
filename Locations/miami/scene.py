@@ -79,9 +79,9 @@ class Scene:
         ego = dict(s=d["s"][whole], frame=c["frame"], here=c["s"] + off, x=c["x"], y=c["y"])
         self.sky = sky(sc, cam, sky_width, 360 if clip == "arrival" else 0)
         self.place = place.Place(clip, ego, quality, self.info["meta"]); self.s = np.interp(np.arange(int(c["frame"].max()) + 1), c["frame"], c["s"] + off); sky_blender.apply_haze(); self.place.clouds(); only_lamps()
-        import car_weather, car_weather_drive
+        import car_weather, car_weather_drive, car_weather_state
         cross = np.flatnonzero(self.s > lap.MOUTH) if clip == "departure" else np.flatnonzero(self.s > lap.EXIT); k = dict(mouth=int(cross[0])) if clip != "loop" else {}
-        self.weather = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "miami", quality=quality, **k); only_lamps()
+        self.weather = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "miami", quality=quality, state=car_weather_state.CarState(salt=.10, dust=.05, grime=.06, dry=.08), **k)     # a coastal film, much lighter than the table's desert dust; only_lamps()
         cam.data.dof.use_dof = True; cam.data.dof.focus_distance, cam.data.dof.aperture_fstop = 8.0, 5.6
         cy = sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 7, 3, 4, 5, 32
         cy.sample_clamp_indirect = 8; cy.debug_use_compact_bvh = True; cy.debug_use_spatial_splits = False; cy.debug_bvh_time_steps = 0; cy.volume_bounces = 2; trim()
