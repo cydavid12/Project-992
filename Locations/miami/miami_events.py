@@ -3,7 +3,7 @@ import math
 import numpy as np
 import lap
 
-WINDOW = {"dolphins": (1262, 1540), "seabirds": (1150, 1480), "classic_racer": (1290, 1500)}
+WINDOW = {"dolphins": (1505, 1785), "seabirds": (1150, 1480), "classic-racer": (1500, 1780)}
 
 
 def _pose(P, s, u, z, turn=0.):
@@ -16,7 +16,7 @@ def add(P, scene, name):
     if name in ("dolphins", "seabirds"):
         import heroes
         if name == "dolphins":                                    # three or four travel with us along the causeway, on the port side of the bay
-            r = heroes.add_event("dolphins", P.root, anchor=_pose(P, 712., 37., .02), t0=t0 + .12, fps=30, frame_start=1, seed=2)
+            r = heroes.add_event("dolphins", P.root, anchor=_pose(P, 822., 37., .02), t0=t0 + .12, fps=30, frame_start=1, seed=2)
         else:                                                     # gulls and terns cross the bridge from the bay
             r = heroes.add_event("seabird_flock", P.root, anchor=_pose(P, 628., 8., 15.5, math.radians(62)), t0=t0 + .12, fps=30, frame_start=1, seed=5)
         return list(r["objects"]), None
@@ -31,8 +31,8 @@ def _free_lane(P, t, t0):
     """The oncoming lane and small time shift in which it never closes on another car."""
     best = None
     for lane in (-lap.W, 0., lap.W):
-        for w0 in np.arange(760., 850., 10.):
-            world = w0 - 25.5 * (t - t0); on = (t > t0) & (t < t0 + 7.2); gap = min([float(np.min(np.abs(w - world)[on])) for l, w in P.oncoming if abs(l - lane) < 1.] or [999.])
+        for w0 in np.arange(965., 1060., 10.):
+            world = w0 - 25.5 * (t - t0); on = (t > t0) & (t < t0 + 9.2); gap = min([float(np.min(np.abs(w - world)[on])) for l, w in P.oncoming if abs(l - lane) < 1.] or [999.])
             if best is None or gap > best[0]:
                 best = (gap, lane, world)
     print("classic racer: nearest car in its lane %.0f m" % best[0]); return best[1:]

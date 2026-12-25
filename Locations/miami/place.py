@@ -470,6 +470,8 @@ class Place:
         N = 1800; s0 = self.ego["s"]; at = lambda f: np.interp(np.mod(f, N), np.arange(N + 1), np.r_[s0, s0[0] + LAP]) + np.floor(np.asarray(f, float) / N) * LAP
         f = t * 30; me = at(f); here = np.interp(FR, self.ego["frame"], self.ego["here"]); road1, road2 = self.surf; ramp = lambda a, b, x: E(a, b, x)
 
+        self.tracks = []
+
         def drive(kind, seed, S, u, surf, hidden=None, **k):
             q = S % LAP; kk = np.floor(S / LAP); p = surf.point(q, u); fr = surf.frame(q); p = np.array(p) + kk[:, None] * surf.c.step[None]
             gap = float(np.min(np.hypot(*(p[:, :2] - np.c_[np.interp(FR, self.ego["frame"], self.ego["x"]), np.interp(FR, self.ego["frame"], self.ego["y"])]).T)))
@@ -479,7 +481,7 @@ class Place:
                 key(w, -S / v.R, "rotation_euler") if False else key(w, np.c_[-S / v.R, 0 * S, 0 * S], "rotation_euler")
             if hidden is not None:
                 keyhide(v.root, hidden)
-            self.moving.append(v.root); return v
+            self.moving.append(v.root); self.tracks.append((kind, S, u + 0 * S, v.root)); return v
         dev = s0 - LAP * np.arange(N) / N; w = np.fft.rfftfreq(N); calm = np.fft.irfft(np.fft.rfft(dev) * np.exp(-2 * (math.pi * w * 180) ** 2), N); free = lambda q: np.interp(np.mod(np.asarray(q) * 30, N), np.arange(N + 1), np.r_[calm, calm[0]]) + LAP * np.asarray(q) / 60
         slow = lambda S: np.clip(-np.gradient(np.gradient(S, t), t) * 1.4 - .15, 0, 1) + (np.gradient(S, t) < .3)
         q = t if self.clip == "departure" else t - 12             # clip seconds; near the dark join nobody else is in the narrow tunnel
@@ -494,10 +496,10 @@ class Place:
         j = np.clip(np.searchsorted(T3, tm, 'right') - 1, 0, len(T3) - 2); q = (tm - T3[j]) / (T3[j + 1] - T3[j]); gap = G3[j] + (G3[j + 1] - G3[j]) * q * q * q * (q * (6 * q - 15) + 10)
         S = at(f + 12) + gap + away; u = squeeze(S, -lap.W * (1 - E(16.5, 21, tm) + E(39.5, 43.5, tm))); root, pose = supercars.build("roadster", colour="sky", finish="dusty", lamps="day", lod=0, seed=3, collection=self.root)
         q, kk = S % LAP, np.floor(S / LAP); p = np.array(road1.point(q, u)) + kk[:, None] * road1.c.step[None]; fr = road1.frame(q); turn = np.gradient(u, t) / np.maximum(np.gradient(S, t), 4.)
-        key(root, p, "location"); key(root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"]) - turn], "rotation_euler"); self.moving.append(root); keyhide(root, edge(S)) if self.clip != 'loop' else None; d0 = np.floor(S[0] / LAP) * LAP
+        key(root, p, "location"); key(root, np.c_[np.arctan(fr["grade"]), 0 * q, np.unwrap(fr["yaw"]) - turn], "rotation_euler"); self.moving.append(root); self.tracks.append(("roadster", S, u, root)); keyhide(root, edge(S)) if self.clip != 'loop' else None; d0 = np.floor(S[0] / LAP) * LAP
         self.roadster = (pose, S - d0, slow(S), (tm > 15.) & (tm < 20.5), (tm > 38) & (tm < 43)); self.tm = tm
         # a delivery truck stands beyond the crossing, pulls out before our light changes and climbs the bridge: the reason for the lane change
-        tv = np.mod(t - 13.5, 60) + 13.5; go = np.maximum(tv - 31.5, 0); acc = np.minimum(go, 9.) ; S = 499 + .72 * acc ** 2 + 12.96 * np.maximum(go - 9, 0) + np.floor((t - 13.5) / 60) * LAP
+        tv = np.mod(t - 13.5, 60) + 13.5; go = np.maximum(tv - 32., 0); acc = np.minimum(go, 9.) ; S = 499 + .60 * acc ** 2 + 10.8 * np.maximum(go - 9, 0) + np.floor((t - 13.5) / 60) * LAP
         v = drive("box_truck", 4, S, 7.05 - 3.4 * E(32.5, 37.5, tv), road1, hidden=(tv > 58.5) | (tv < 13.7)); self.truck = v; self.truck_on = tv < 38
         # a city bus calls at the stop in its red lane
         tv = np.mod(t - 13.5, 60) + 13.5; V = 11.; S = 418 - np.where(tv < 26, .5 * V / 7.5 * np.maximum(26 - tv, 0) ** 2 * (26 - tv < 7.5) + (V * 7.5 / 2 + V * (26 - tv - 7.5)) * (26 - tv >= 7.5), 0) + np.floor((t - 13.5) / 60) * LAP
