@@ -103,7 +103,12 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	rng_ped = rp
 	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
 		x.resize(CAP + GUESTS)
+	ver.resize(CAP)
+	for c in g.conn_to.size():
+		joint0[g.lane_edge[g.conn_to[c]]] = g.edge_j[g.lane_edge[g.conn_from[c]]]
+	_find_zips()
 	for i in CAP:
+		swept.append({})
 		kind.append("")
 		path.append(PackedInt32Array())
 		start.append(PackedFloat64Array())
@@ -133,6 +138,7 @@ func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
 	a0[i] = 0.0
 	path[i] = PackedInt32Array([lane])
 	start[i] = PackedFloat64Array([0.0])
+	_new_way(i)
 	pi[i] = 0
 	lat0[i] = 0.0
 	latq[i] = 1.0
@@ -336,6 +342,50 @@ func _drop_all(i: int) -> void:
 		_drop(i, c)
 
 
+## Lanes of one stream that squeeze together or join behind the same green light (seen as conflicts by the network, with right of way for
+## one of them, so the other could wait for ever): both may go, and _side_by_side lets them in one by one.
+var zips := {}                           # place in the list of conflicts -> 1
+
+func _find_zips() -> void:
+	var into := {}
+	for c in g.conn_to.size():
+		if g.lane_len[g.conn_to[c]] < 20.0:
+			if not into.has(g.conn_to[c]):
+				into[g.conn_to[c]] = []
+			into[g.conn_to[c]].append(c)
+	var keys := {}
+	for c in g.conn_to.size():
+		if g.conn_foe0[c + 1] == g.conn_foe0[c]:
+			continue
+		var k := _lamp_key(c, into, 0)
+		if k != "":
+			keys[c] = k
+	for c in keys:
+		for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
+			var f := g.foe[q] - g.nl
+			if keys.get(f, "") == keys[c] and g.dir(c + g.nl, 0.0).dot(g.dir(f + g.nl, 0.0)) > 0.8 and g.dir(c + g.nl, 1e4).dot(g.dir(f + g.nl, 1e4)) > 0.6:
+				zips[q] = 1
+
+
+## The light and its times of green that let vehicles onto this turn, also from the light before a short inner piece. "" = none, or several.
+func _lamp_key(c: int, into: Dictionary, depth: int) -> String:
+	var t := g.conn_tls[c]
+	if t >= 0:
+		var k := str(t)
+		for x in g.tls_phases[t]:
+			k += "-" if g.tls_states[g.tls_state0[t] + x * g.tls_links[t] + g.conn_link[c]] == Graph.RED else "G"
+		return k
+	var r := ""
+	if depth > 4 or not into.has(g.conn_from[c]):
+		return ""
+	for b in into[g.conn_from[c]]:
+		var k := _lamp_key(b, into, depth + 1)
+		if k == "" or (r != "" and k != r):
+			return ""
+		r = k
+	return r
+
+
 func _elem(i: int, lane: int) -> int:
 	return path[i].rfind(lane)
 
@@ -360,6 +410,8 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 			return false
 	var slow_wait := maxf(wait[i], still[i])
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
+		if zips.has(q):
+			continue
 		var f := g.foe[q]
 		var cl = claims.get(f - g.nl)
 		if cl != null and cl[0] != i and now - cl[1] < 0.6 and on[cl[0]] == 1 and maxf(wait[i], still[i]) < maxf(wait[cl[0]], still[cl[0]]) and (g.lane_len[path[i][k - 1]] > 3.0 or start[i][k - 1] > odo[i]) and d > v[i] * v[i] / (5.0 * mu):
@@ -550,6 +602,7 @@ func step() -> void:
 					claims.erase(c)
 		_people()
 		pt = _lap(1, pt)
+	_side_by_side()
 	_guard = [tick, null, null, _box(0, odo[0])]
 	for i in CAP:
 		if on[i] == 1 and (far[i] == 0 or (tick + i) % 3 == 0):
@@ -672,6 +725,10 @@ func _drive(i: int, dt: float) -> void:
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go
 			var close := maxf(vi - gv, 0.0)
 			acc = maxf(acc, -1.6 - 1.5 * close * close / (2.0 * maxf(gap - 2.0, 0.5)))
+	for q in side.get(i, []):                                 # somebody beside it goes first where there is no room for two
+		acc = minf(acc, maxf(q[1], -2.4 if ego else -3.0))
+		if q[0] - f < 0.5 and vi < 0.1:
+			acc = minf(acc, -vi / dt)
 	# --- lines it may not cross yet
 	var wall := 1e9
 	var decide := vi * vi / (3.6 * mu) + vi * 1.2 + 7.0
@@ -767,6 +824,8 @@ func _drive(i: int, dt: float) -> void:
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < maxf(look, 32.0 + 16.0 * (lanes_off - 1) if ego else 0.0):                # waits for its lane 24 m before the line: seen in good time, also from standing
 		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (minf(maxf(maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), vi * vi / 5.2 + 0.35 * vi), 0.03), end - 13.0) if end > 13.0 + vi * vi / 12.0 and latq[0] >= 1.0 else end - 0.5))
+	if ego and strict and l < g.nl and k == last and latq[0] < 1.0:      # moving over, and one more lane to go after this: slow enough to stop in time once it is there
+		vt = minf(vt, sqrt(7.0 + 3.0 * maxf(end - 26.0, 0.0)))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -854,8 +913,8 @@ func storey(l: int) -> int:
 	return g.edge_flags[g.lane_edge[g.conn_from[l - g.nl]]] & g.edge_flags[g.lane_edge[g.conn_to[l - g.nl]]] & 3
 
 
-static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
-	if absf(a[2] - b[2]) > (2.2 if a.size() < 4 or b.size() < 4 or a[3] == b[3] else 1.0):                               # one drives over the other (the Porsche is 1.3 m high)
+static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float, high := 0.0) -> bool:
+	if absf(a[2] - b[2]) > (high if high > 0.0 else 2.2 if a.size() < 4 or b.size() < 4 or a[3] == b[3] else 1.0):                               # one drives over the other (the Porsche is 1.3 m high)
 		return false
 	var d: Vector2 = b[0] - a[0]
 	for u in [a[1], Vector2(-a[1].y, a[1].x), b[1], Vector2(-b[1].y, b[1].x)]:
@@ -867,7 +926,7 @@ static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float
 
 
 ## Two cars face each other in a crossing and neither gets past: the other driver rolls back a little, and whoever stands behind makes room.
-func _back_off(j: int, depth: int) -> bool:
+func _back_off(j: int, depth: int, stay := 15.0) -> bool:
 	if on[j] == 0 or v[j] > 0.4 or odo[j] - ln[j] - 0.6 < start[j][0] or latq[j] < 1.0:
 		return false
 	var b := _box(j, odo[j] - 0.5)
@@ -875,10 +934,10 @@ func _back_off(j: int, depth: int) -> bool:
 		if on[k] == 0 or k == j or k > 0 and _meet(_box(j, odo[j]), ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
 			continue
 		if _meet(b, ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
-			if k == 0 or depth > 4 or not _back_off(k, depth + 1):
+			if k == 0 or depth > 4 or not _back_off(k, depth + 1, stay):
 				return false
 	odo[j] -= 0.07
-	pause[j] = now + 15.0                                     # and stays back until the other is through
+	pause[j] = now + stay                                     # and stays back until the other is through
 	while pi[j] > 0 and odo[j] < start[j][pi[j]]:
 		pi[j] -= 1
 	stat["backed_m"] = stat.get("backed_m", 0.0) + 0.07
@@ -894,11 +953,13 @@ func _never_touch() -> void:
 		var b := _box(j, odo[j])
 		if (b[0] - me[0]).length_squared() > 400.0 or not _meet(me, ln[0] + 0.04, wd[0] + 0.04, b, ln[j] + 0.04, wd[j] + 0.04):
 			continue
+		var v_ := [v[0], v[j]]
 		var fast_ := maxf(v[0], v[j])
 		_undo(j)
 		if _meet(me, ln[0] + 0.02, wd[0] + 0.02, _box(j, odo[j]), ln[j] + 0.02, wd[j] + 0.02):
 			_undo(0)
 			me = _box(0, odo[0])
+		held_by = [j, snappedf(v_[0], 0.01), snappedf(v_[1], 0.01)]
 		stat["held_off"] = stat.get("held_off", 0) + 1
 		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
 
@@ -938,6 +999,7 @@ func _passes(i: int, k: int, j: int) -> bool:
 	return true
 
 
+var held_by := []                        # whom the last safeguard met last, and both speeds, for the tests
 var blocker := -1                        # who the Porsche is standing in front of
 
 
@@ -980,10 +1042,14 @@ func _sweeps(i: int, vi: float) -> float:
 		var m := 0.0 if (still[0] > 4.0 and v[j] < 0.1) or _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) else 0.15
 		var in_front: bool = (b[0] - me[0]).dot(me[1]) > (ln[0] + ln[j]) * 0.48
 		var same: bool = v[j] > 1.0 and b[1].dot(me[1]) > 0.7
+		var stops := maxf(seen_as[j].z, 0.0)
+		for q in side.get(j, []):
+			if q[2] == 0:                                        # it has agreed to let the Porsche go first
+				stops = clampf(q[0] - odo[j], 0.0, stops)
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
 			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
-			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, maxf(seen_as[j].z, 0.0)) if v[j] > 0.5 else 0.0
+			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, stops) if v[j] > 0.5 else 0.0
 			var mine := _box(0, odo[0] + x)
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
 			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
@@ -997,6 +1063,271 @@ func _sweeps(i: int, vi: float) -> float:
 					break
 			x += 0.6 if x < 4.0 else 1.2
 	return best
+
+
+# ------------------------------------------------------------------ side by side where there is no room for two
+## Two ways that run beside or past each other so closely that both vehicles do not fit: one goes first, the other keeps behind it, as in a
+## queue. Seen from far enough to need no hard brake. Crossing and merging turns are not meant here: those are reserved (_grant).
+var side := {}                           # vehicle -> [[odometer it may go to, acceleration it may have, the other], ..]
+var side_mem := {}                       # pair -> what is known of its two ways
+var swept: Array = []                    # vehicle -> {whole metre of its odometer: its box there}
+var ver := PackedInt32Array()            # goes up when a vehicle takes another way
+var joint0 := {}                         # road -> junction it starts at
+
+
+func _new_way(i: int) -> void:
+	ver[i] += 1
+	swept[i] = {}
+
+
+## Its body with the nose at whole metre n, in the middle of its lane.
+func _body(i: int, n: int) -> Array:
+	var b = swept[i].get(n)
+	if b != null:
+		return b
+	if swept[i].size() > 120:
+		swept[i] = {}
+	var st: PackedFloat64Array = start[i]
+	var q := []
+	var k := st.size() - 1
+	for o in [n - ln[i] * 0.2, n - ln[i] * 0.78]:
+		while k > 0 and st[k] > o:
+			k -= 1
+		q.append(g.pos(path[i][k], o - st[k]))
+	var r := Vector2(q[1].x, q[1].z)
+	var h := (Vector2(q[0].x, q[0].z) - r).normalized()
+	b = [r + h * ln[i] * 0.28, h, q[0].y]
+	swept[i][n] = b
+	return b
+
+
+## How far ahead it is worth looking: to where it could stop gently, but not past a line it may not cross yet.
+func _reach(i: int) -> float:
+	var x := minf(6.0 + v[i] * 2.0 + v[i] * v[i] * 0.25, 40.0 if v[i] < 12.0 else 64.0)
+	var p: PackedInt32Array = path[i]
+	for m in range(pi[i] + 1, p.size()):
+		var d: float = start[i][m] - odo[i]
+		if d >= x:
+			return x
+		if p[m] >= g.nl:
+			var c := p[m] - g.nl
+			if (g.conn_tls[c] >= 0 or g.conn_foe0[c + 1] > g.conn_foe0[c]) and not held[i].has(c):
+				return d
+	return minf(x, start[i][p.size() - 1] + g.lane_len[p[p.size() - 1]] - odo[i])
+
+
+## The junctions near a vehicle, and whether a bridge or tunnel is about: ways that share none are drawn above each other.
+func _joints(i: int) -> Array:
+	var J := {}
+	var f := 0
+	for m in path[i].size():
+		var from: float = start[i][m] - odo[i]
+		var l: int = path[i][m]
+		if from > 25.0 or from + g.lane_len[l] < -ln[i] - 15.0:
+			continue
+		if l >= g.nl:
+			var e := g.lane_edge[g.conn_from[l - g.nl]]
+			J[g.edge_j[e]] = 1
+			f |= (g.edge_flags[e] | g.edge_flags[g.lane_edge[g.conn_to[l - g.nl]]]) & 3
+		else:
+			var e := g.lane_edge[l]
+			f |= g.edge_flags[e] & 3
+			J[-1 - e] = 1
+			if from + g.lane_len[l] < 25.0:
+				J[g.edge_j[e]] = 1
+			if from > -ln[i] - 15.0 and joint0.has(e):
+				J[joint0[e]] = 1
+	return [J, f]
+
+
+func _related(i: int, j: int) -> bool:
+	var a_ := _joints(i)
+	var b := _joints(j)
+	for k in a_[0]:
+		if b[0].has(k):
+			return true
+	return (a_[1] | b[1]) == 0
+
+
+func _side_by_side() -> void:
+	var all := tick % 3 == 0
+	var who := PackedInt32Array()
+	var at := PackedVector2Array()
+	var turns := PackedByteArray()
+	for i in CAP:
+		if on[i] == 0:
+			continue
+		if all or far[i] == 0:
+			side.erase(i)
+		if park[i] > 0.0 or leave[i] > 0.0:
+			continue
+		var t := 0
+		var p: PackedInt32Array = path[i]
+		var m := pi[i]
+		while m > 0 and start[i][m] > odo[i] - ln[i]:
+			m -= 1
+		while m < p.size() and start[i][m] - odo[i] < 24.0:
+			if p[m] >= g.nl:
+				t |= 1
+			elif g.edge_flags[g.lane_edge[p[m]]] & 3:
+				t |= 2                                           # a bridge or tunnel: some are drawn too low over the next road
+			m += 1
+		var q := g.pos(lane_of(i), s_of(i))
+		who.append(i)
+		at.append(Vector2(q.x, q.z))
+		turns.append(t)
+	var n := who.size()
+	for x in n:
+		var i := who[x]
+		for y in range(x + 1, n):
+			var t := turns[x] | turns[y]
+			var r := 60.0 if t & 2 else 30.0
+			if t == 0 or absf(at[x].x - at[y].x) > r or absf(at[x].y - at[y].y) > r:
+				continue
+			var j := who[y]
+			if (not all and far[i] == 1 and far[j] == 1):
+				continue
+			if t == 2 and absi(lane_of(i) - lane_of(j)) < 6 and lane_of(i) < g.nl and lane_of(j) < g.nl and g.lane_edge[lane_of(i)] == g.lane_edge[lane_of(j)]:
+				continue
+			_who_first(i, j)
+	if tick % 100 == 0:
+		for k in side_mem.keys():
+			if side_mem[k].t < tick - 40:
+				side_mem.erase(k)
+
+
+func _who_first(i: int, j: int) -> void:
+	var key := i * CAP + j
+	var mm = side_mem.get(key)
+	if mm == null or mm.vi != ver[i] or mm.vj != ver[j]:
+		mm = {"vi": ver[i], "vj": ver[j], "rows": {}, "cols": {}, "lead": -1, "t": tick, "swap": false, "free": 0.0, "rel": true, "rt": -100}
+		side_mem[key] = mm
+	mm.t = tick
+	if now < mm.free or lane_of(i) == lane_of(j) or v[i] + v[j] < 0.05 and mm.lead < 0:
+		return
+	if tick - mm.rt >= 10:
+		mm.rt = tick
+		mm.rel = _related(i, j)
+	if not mm.rel and (v[i] < 6.0 or v[j] < 6.0):              # two roads above each other with too little height between them: keep apart in time, but nobody stops for it
+		return
+	var xr := _reach(i)
+	var yr := _reach(j)
+	for a_ in range(pi[i], path[i].size()):                    # where both take the same lane one follows the other as usual
+		var d: float = start[i][a_] - odo[i]
+		if d > xr:
+			break
+		var b: int = path[j].rfind(path[i][a_])
+		if b >= 0:
+			if b < pi[j] or a_ == pi[i]:
+				return
+			xr = minf(xr, d)
+			yr = minf(yr, start[j][b] - odo[j])
+			if yr <= 0.0:
+				return
+			break
+	var x0 := floori(odo[i])
+	var y0 := floori(odo[j])
+	var x1 := floori(odo[i] + xr)
+	var y1 := floori(odo[j] + yr)
+	var spare := 0.35 if i == 0 else 0.0
+	var la := ln[i] + spare
+	var lb := ln[j] + spare
+	var wa := wd[i] + spare
+	var wb := wd[j] + spare
+	var high := 2.2 if mm.rel else 3.1 if storey(lane_of(i)) == storey(lane_of(j)) else 1.1
+	var r2 := pow((la + lb) * 0.5 + 1.6, 2.0)
+	var li := 1 << 30
+	var lj := 1 << 30
+	for x in range(x0, x1 + 1):
+		var w = mm.rows.get(x)                                   # [checked from, to, touches from, to]
+		if w == null:
+			w = [y0, y0 - 1, 1 << 30, -1]
+			mm.rows[x] = w
+		if w[1] < y1:
+			var mine := _body(i, x)
+			for y in range(w[1] + 1, y1 + 1):
+				var o := _body(j, y)
+				if (o[0] - mine[0]).length_squared() < r2 and _meet(mine, la, wa, o, lb, wb, high):
+					w[2] = mini(w[2], y)
+					w[3] = maxi(w[3], y)
+					var z = mm.cols.get(y)
+					if z == null:
+						mm.cols[y] = [x, x]
+					else:
+						z[0] = mini(z[0], x)
+						z[1] = maxi(z[1], x)
+			w[1] = y1
+		if w[0] > y0:                                            # it rolled back
+			for y in range(y0, w[0]):
+				if _meet(_body(i, x), la, wa, _body(j, y), lb, wb, high):
+					w[2] = mini(w[2], y)
+					w[3] = maxi(w[3], y)
+			w[0] = y0
+		if w[3] >= y0 and w[2] <= y1:
+			if li > x:
+				li = x
+			lj = mini(lj, maxi(w[2], y0))
+	if li == 1 << 30:
+		mm.lead = -1
+		return
+	var gi := li - 0.7 - odo[i]                               # how far each may go if the other is first
+	var gj := lj - 0.7 - odo[j]
+	var ci := gi > v[i] * v[i] * 0.22 - 0.2
+	var cj := gj > v[j] * v[j] * 0.22 - 0.2
+	if not ci and not cj and gi < 0.0 and gj < 0.0 and mm.lead < 0:
+		return                                                   # already in it side by side: as they stand they fit or they do not
+	if mm.lead < 0:
+		if ci != cj:
+			mm.lead = j if ci else i
+		else:
+			mm.lead = i if gi / maxf(v[i], 2.0) < gj / maxf(v[j], 2.0) + (1.5 if i == 0 else 0.0) else j
+	elif mm.lead == j and not ci and cj and gi < -0.5:
+		mm.lead = i
+	elif mm.lead == i and not cj and ci and gj < -0.5:
+		mm.lead = j
+	if i == 0 and not mm.rel:
+		mm.lead = 0
+	var b: int = mm.lead
+	var u: int = i + j - b                                    # u waits for b
+	if b > 0 and still[u] > 2.0 and still[b] > 2.0 and lane_of(b) < g.nl and held[b].is_empty() and g.lane_len[lane_of(b)] - s_of(b) < 4.0:
+		if _back_off(b, 0, 3.0):                                  # it stands at its line in the way of a long vehicle: rolls back a little
+			mm.free = 0.0
+			if not side.has(u):
+				side[u] = []
+			side[u].append([odo[u], 0.0, b])
+			return
+	if still[u] > 6.0 and still[b] > 3.0:                       # b does not come: the other way round, and if that does not help each looks after itself
+		if mm.swap or (gj if b == j else gi) < 0.3:
+			mm.free = now + 12.0
+			mm.swap = false
+			mm.lead = -1
+			return
+		mm.swap = true
+		mm.lead = u
+		var z := b
+		b = u
+		u = z
+	if not side.has(u):
+		side[u] = []
+	var most := 9.0                                             # so slow that it reaches each place only when the other has left it
+	var t0: int = x0 if u == i else y0
+	var t1: int = x1 if u == i else y1
+	var o0: int = y0 if u == i else x0
+	for x in range(t0, t1 + 1):
+		var last := -1
+		if u == i:
+			last = mm.rows[x][3]
+		elif mm.cols.has(x):
+			last = mm.cols[x][1]
+		if last < o0:
+			continue
+		var d := maxf(x - 0.7 - odo[u], 0.05)
+		var t := (last + 1.0 - odo[b]) / maxf(v[b], 0.6)
+		var q := 2.0 * (d - v[u] * t) / maxf(t * t, 0.01)
+		if v[u] + q * t < 0.0:                                     # not before it has stopped
+			q = -v[u] * v[u] / (2.0 * d)
+		most = minf(most, q)
+	side[u].append([(li if u == i else lj) - 0.7, most, b])
 
 
 func _release_from(i: int, m: int) -> void:
@@ -1098,6 +1429,7 @@ func _through_tunnel(i: int, c: int) -> void:
 	path[0] = PackedInt32Array([l])
 	start[0] = PackedFloat64Array([odo[0] - EGO_LEN - 1.0])
 	pi[0] = 0
+	_new_way(0)
 	latq[0] = 1.0
 	lc_old[0] = -1
 	odo0[0] = odo[0]
@@ -1238,6 +1570,7 @@ func _think_lane(i: int) -> void:
 	st[pi[i]] = odo[i] - s2
 	path[i] = p
 	start[i] = st
+	_new_way(i)
 	lc_old[i] = l
 	lat0[i] = (g.lane_width[l] + g.lane_width[t]) * 0.5 * dirn * (-1.0 if g.left else 1.0)
 	latq[i] = 0.0
@@ -1359,6 +1692,7 @@ func _think_park(i: int) -> void:
 		var p: PackedInt32Array = path[i].slice(0, pi[i] + 1)
 		path[i] = p
 		start[i] = start[i].slice(0, pi[i] + 1)
+		_new_way(i)
 		return
 
 
@@ -1601,7 +1935,7 @@ func ego_xy() -> Vector2:
 
 ## Could the chase camera see a car here? Wide cone with margin, everything near the Porsche counts, side streets behind the
 ## street wall of a built-up downtown block do not.
-func visible_from(q: Vector2, at: Vector2, h: Vector2, town: bool) -> bool:
+func visible_from(q: Vector2, at: Vector2, h: Vector2, town: bool, spare := 0.0) -> bool:
 	var d := q - at
 	var r := d.length()
 	if r < 55.0:
@@ -1609,9 +1943,9 @@ func visible_from(q: Vector2, at: Vector2, h: Vector2, town: bool) -> bool:
 	var fwd := d.dot(h)
 	if fwd < r * 0.80:                                       # outside +-37 degrees; the lens shows +-28
 		return false
-	if town and absf(d.cross(h)) > 48.0 and fwd > 50.0:
+	if town and absf(d.cross(h)) > 48.0 + spare and fwd > 50.0 + spare:
 		return false
-	return r < visible_range
+	return r < visible_range + spare
 
 
 func _populate() -> void:
@@ -1665,7 +1999,7 @@ func _populate() -> void:
 		var s := rng.randf_range(8.5, g.lane_len[l] - 2.0)
 		var q := g.pos(l, s)
 		var xy := Vector2(q.x, q.z)
-		if xy.distance_to(at) > rim or ((visible_from(xy, at, h, town) or visible_from(xy, at, h2, town)) and not (hidden_fill and xy.distance_to(at) > 60.0)):
+		if xy.distance_to(at) > rim or ((visible_from(xy, at, h, town, 20.0) or visible_from(xy, at, h2, town, 20.0)) and not (hidden_fill and xy.distance_to(at) > 60.0)):
 			continue
 		var i := 1
 		while i < CAP and on[i] == 1:
