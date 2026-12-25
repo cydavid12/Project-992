@@ -74,6 +74,8 @@ def atlas():
     A = np.zeros((PX[1] * 3, PX[0] * 4, 3), np.float32)
     for i, k in enumerate(KINDS):
         p = os.path.join(OUT, k + ".npy")
+        if not os.path.exists(p) and "--partial" in sys.argv:             # only to look at other things while rooms are still baking
+            continue
         if not os.path.exists(p):
             sys.exit("missing " + p)
         a = np.nan_to_num(np.load(p).astype(np.float32))
@@ -84,7 +86,7 @@ def atlas():
     A = np.clip(A, 0, 1)
     A = np.where(A <= .0031308, A * 12.92, 1.055 * A ** (1 / 2.4) - .055)
     Image.fromarray((A * 255 + .5).astype(np.uint8)).save(os.path.join(ROOT, "cache", "worldgen", "shared", "tex", "shops_a.png"))
-    print("atlas written; depths", [json.load(open(os.path.join(OUT, k + ".json")))["depth"] for k in KINDS])
+    print("atlas written; depths", [json.load(open(os.path.join(OUT, k + ".json")))["depth"] for k in KINDS if os.path.exists(os.path.join(OUT, k + '.json'))])
 
 
 if __name__ == "__main__":

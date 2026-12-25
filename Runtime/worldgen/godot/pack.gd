@@ -64,11 +64,11 @@ func _materials(fresh: bool) -> void:
 		"asphalt": ["asphalt", 2.6, 1, Color(0.128, 0.126, 0.122), null, 0.9, 0.0, 1.5], "asphalt_lot": ["asphalt", 2.6, 0, Color(0.115, 0.113, 0.11), null, 0.9, 0.05, 1.5],
 		"pavement": ["concrete", 2.8, 2, Color(0.40, 0.375, 0.335), null, 0.5, 0.1, 1.52], "plaza": ["concrete", 2.4, 2, Color(0.44, 0.40, 0.35), null, 0.4, 0.1, 0.61],
 		"kerb": ["cwall", 1.8, 0, Color(0.36, 0.345, 0.31), null, 0.6, 0.1, 1.5], "gutter": ["cwall", 1.8, 0, Color(0.27, 0.26, 0.24), null, 0.6, 0.1, 1.5],
-		"concrete": ["cwall", 2.6, 0, Color(0.38, 0.365, 0.33), null, 0.6, 0.1, 1.5], "concrete_lot": ["concrete", 3.6, 2, Color(0.31, 0.30, 0.275), null, 0.6, 0.1, 4.6],
+		"road_concrete": ["concrete", 3.6, 1, Color(0.46, 0.44, 0.385), null, 0.6, 0.0, 4.6], "concrete": ["cwall", 2.6, 0, Color(0.38, 0.365, 0.33), null, 0.6, 0.1, 1.5], "concrete_lot": ["concrete", 3.6, 2, Color(0.31, 0.30, 0.275), null, 0.6, 0.1, 4.6],
 		"seawall": ["cwall", 2.6, 0, Color(0.33, 0.315, 0.28), null, 0.8, 0.1, 1.5], "grass": ["grass", 2.2, 3, Color(0.118, 0.150, 0.045), Color(0.200, 0.185, 0.080), 1.2, 0.0, 1.5],
 		"pitch": ["grass", 1.8, 3, Color(0.085, 0.155, 0.045), Color(0.12, 0.17, 0.06), 0.8, 0.0, 1.5], "dune": ["grass", 3.1, 3, Color(0.16, 0.18, 0.07), Color(0.42, 0.38, 0.27), 1.4, 0.0, 1.5],
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
-	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
+	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "barrier": ["wall", "cwall"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
 	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"]
 	if not fresh:
@@ -104,7 +104,7 @@ func _streets() -> void:
 	if not ResourceLoader.exists("res://streets/gen/road_ah.res"): push_warning("rt/streets is not plugged in: plain road surfaces"); return
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).get(slug, {})
 	var kit: GDScript = load("res://streets/street_kit.gd")
-	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
+	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.70, 0.695, 0.645], "polish": -0.2, "spots": 0.4, "tar": 0.25, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
 			["gutter", "pave_wg", "pave", {"surface": 4}], ["concrete", "pave_wg", "pave", {"surface": 4}], ["seawall", "pave_wg", "pave", {"surface": 4}]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % row[1])
 		var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
@@ -141,6 +141,7 @@ func read_glb(path: String, own := {}) -> Dictionary:
 			if arr[Mesh.ARRAY_CUSTOM0] != null:
 				fl = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 				if (arr[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).size() < (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4: fl = Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+			if n.name == "houses": fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES       # 4 mm steps are fine on houses, not between paint and road
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
@@ -159,6 +160,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 	if t.has("wear") and level <= 1:
 		var im := Image.load_from_file(wp); im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC)
 		var m: ShaderMaterial = (mats.asphalt as ShaderMaterial).duplicate(); m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); m.resource_path = ""
+		var m2: ShaderMaterial = (mats.road_concrete as ShaderMaterial).duplicate(); m2.set_shader_parameter("wear_t", m.get_shader_parameter("wear_t")); m2.resource_path = ""; own["road_concrete"] = m2
 		own["asphalt"] = m; bytes += im.get_data_size()
 	var g := read_glb(d.path_join(l.file + ".glb"), own)
 	for n: String in g:

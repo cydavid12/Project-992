@@ -183,7 +183,7 @@ class City:
             q = np.asarray(p.exterior.coords)[:-1]
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
-            h.base = float(np.max(zg)) + (.15 if near else 0)
+            h.base = min(float(np.max(zg)), float(np.min(zg)) + 1.0) + (.15 if near else 0)      # on uneven ground the uphill side stands in it
             h.foot = float(np.min(zg)) - .6
             h.c = np.array([c.x, c.y])
             self.classify(h)
@@ -250,6 +250,21 @@ class City:
         n = max(0, int(round((body - gh) / q["fh"])))
         if n:
             h.fh = (body - gh) / n
+            if h.fh < 2.65:                                      # low storeys: take the height from the ground floor, else drop one
+                gh2 = body - 2.7 * n
+                if gh2 >= 2.7:
+                    gh, h.fh = gh2, 2.7
+                elif n > 1:
+                    n -= 1
+                    h.fh = (body - gh) / n
+                else:
+                    n, gh, h.fh = 0, body, q["fh"]
+            elif h.fh > 4.4 and n:                               # one more storey fits better than one very high one
+                if (body - gh) / (n + 1) >= 2.65:
+                    n += 1
+                else:
+                    gh = body - 3.4 * n
+                h.fh = (body - gh) / n
         else:
             gh, h.fh = body, q["fh"]
         h.gh, h.n = gh, n                                         # n = floors above the ground floor
@@ -571,7 +586,7 @@ class City:
             P = w.p
             for s, e in ((1, .094), (-1, -.094)):
                 g = [P(u + e, z1, .3), P(u + e, z1, .3 + D), P(u + e, z1 + hs, .3 + D), P(u + e, z1 + hs, .3)]
-                uv = np.array([[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]]) / [4, 8] if s > 0 else np.array([[x, y + 1], [x, y], [x + 1, y], [x + 1, y + 1]]) / [4, 8]
+                uv = np.array([[x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]]) / [4, 8] if s < 0 else np.array([[x, y + 1], [x, y], [x + 1, y], [x + 1, y + 1]]) / [4, 8]
                 if s > 0:
                     g, uv = g[::-1], uv[::-1]
                 m.quads("sign", np.stack(g)[None], uv=uv[None], c0=(q, 0, 0, 0))
