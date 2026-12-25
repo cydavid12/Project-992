@@ -80,7 +80,11 @@ def solve(edges, terrain, peaks, step=12.0):
         k = np.array(e["ids"]); own[k[1:-1]] = m; lv = e["layer"] + (0.5 if e["bridge"] else 0) - (0.5 if e["tunnel"] else 0)
         lev[k[1:-1]] = lv
         for t in (k[0], k[-1]): lev[t] = lv if abs(lv) > abs(lev[t]) else lev[t]
-    pr = cKDTree(XY).query_pairs(9.0, output_type="ndarray"); pr = pr[lev[pr[:, 0]] != lev[pr[:, 1]]]
+    pa = cKDTree(XY).query_pairs(9.0, output_type="ndarray"); pr = pa[lev[pa[:, 0]] != lev[pa[:, 1]]]
+    hd = np.zeros((n, 2)); cl = np.zeros(n)                # the map gives both the same level although they cross: the ramp goes over the main road
+    for m, e in enumerate(edges):
+        k = np.array(e["ids"]); g = np.gradient(XY[k], axis=0) if len(k) > 1 else np.zeros((1, 2)); hd[k] = g / np.maximum(np.hypot(*g.T), 1e-9)[:, None]; cl[k[1:-1]] = 1 + ("link" in e.get("kind", "")) + 1e-4 * m
+    eq = pa[(lev[pa[:, 0]] == lev[pa[:, 1]]) & (cl[pa[:, 0]] > 0) & (cl[pa[:, 1]] > 0) & (own[pa[:, 0]] != own[pa[:, 1]])]; eq = eq[(np.abs((hd[eq[:, 0]] * hd[eq[:, 1]]).sum(1)) < 0.95) & (np.hypot(*(XY[eq[:, 0]] - XY[eq[:, 1]]).T) < 8.0)]; pr = np.r_[pr, eq]; lev = lev + cl * 1e-3
     joined = {}
     for e in edges:
         for x in e["ids"]: joined.setdefault(x, set()).update((J[e["a"]], J[e["b"]]))

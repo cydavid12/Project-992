@@ -347,7 +347,7 @@ func _update(dt: float) -> void:
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
-	finish.set_shader_parameter("grain", lerpf(0.7, 1.8, lamp_level))
+	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
