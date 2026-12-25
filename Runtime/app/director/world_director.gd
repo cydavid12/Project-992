@@ -34,6 +34,7 @@ var path := PackedInt32Array()   # the set drive of this place, a closed ring of
 var path_i := 0                  # place in the ring of the last road handed to the car
 var path_dir := ""               # where <place>.json of the set drives lies; "-" switches them off
 var off_path := 0
+var plan := {}                   # (road, next road) -> turn to take
 var _back := -1
 var fixed_place := ""            # not empty: stay here
 var available: Array = []
@@ -109,6 +110,8 @@ func _enter(p: String, how: String, d = null) -> void:
 	planner = Planner.new(graph, seeds.of("route"))
 	sim = Sim.new(graph, seeds.of("traffic"), seeds.of("people"))
 	sim.now = local
+	sim.strict = not path.is_empty()
+	sim.plan = plan
 	var m = places.get(p)
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)
@@ -268,6 +271,9 @@ func _load_path(p: String) -> PackedInt32Array:
 	if int(j.graph.edges) != graph.ne or int(j.graph.lanes) != graph.nl:
 		push_error("director: the drive for " + p + " belongs to another road graph; run Runtime/director/make_path.py " + p)
 		return PackedInt32Array()
+	plan = {}
+	for i in j.edges.size():
+		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
 	return PackedInt32Array(j.edges)
 
 
