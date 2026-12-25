@@ -147,6 +147,12 @@ func _streets() -> void:
 		if row[2] == "pave" and slug == "miami": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60]}, true)     # FACTS_miami.md: pale pink-beige, not red
 		for k: String in p:
 			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
+		for q: Array in [["road_ah", ["layer_a", "layer_b", "layer_old"]], ["pave_ah", ["layer"]]]:      # a scan that is not in the texture set would silently become the last one: brown concrete on every road
+			if not q[0] in names: continue
+			var have := (m.get_shader_parameter(q[0]) as Texture2DArray).get_layers()
+			for u: String in q[1]:
+				var v: Variant = m.get_shader_parameter(u); var top := maxi(maxi(v.x, v.y), v.z) if v is Vector3i else int(v) if v != null else -1
+				if top >= have: printerr("SCRIPT ERROR: %s asks for scan %d of %s, which holds only %d: the textures of rt/streets are older than their settings (Runtime/streets/fetch.py, then prepare.sh bptc 2048)" % [row[0], top, q[0], have])
 		if row[0] == "paint": m.render_priority = 1
 		_keep(row[0], m)
 	var sk: Object = kit.new(slug)

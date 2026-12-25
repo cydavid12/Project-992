@@ -20,19 +20,18 @@ void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; tl = V
 void fragment() {
 	vec2 uv = UV / size;
 	float big = texture(noise_t, w.xz / 61.0).r, mid = texture(noise_t, w.xz / 17.3).g, fine = texture(noise_t, w.xz / 3.1).g;
-	vec4 a = texture(a_t, uv);
-	// a second reading, turned and at another scale, takes over in patches: hides the repeat. Slabs (kind 2) never take it, so that variant does not even compile the taps.
-#if P992_KIND != 2
+	// a second reading, turned and at another scale, takes over in patches: hides the repeat. Slabs (kind 2) never take it, and only where the patches meet are both needed
+#if P992_KIND == 2
+	vec4 a = texture(a_t, uv); vec3 nm = texture(n_t, uv).xyz;
+#else
 	vec2 uv2 = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829)) * uv * 0.83 + 0.37;
-	float q = smoothstep(0.42, 0.58, mid);
-	if (kind != 2) a = mix(a, texture(a_t, uv2), q);
+	float q = kind == 2 ? 0.0 : smoothstep(0.42, 0.58, mid);
+	bool two = p992_once > 0.5 && q >= 1.0, both = !two && (kind != 2 && p992_once < 0.5 || q > 0.0);
+	vec4 a = two ? texture(a_t, uv2) : texture(a_t, uv); vec3 nm = two ? texture(n_t, uv2).xyz : texture(n_t, uv).xyz;      // not one read at a chosen place: the jump between the two would spoil the mip level
+	if (both) { a = mix(a, texture(a_t, uv2), q); nm = mix(nm, texture(n_t, uv2).xyz, q); }
 #endif
 	vec3 c = a.rgb / 0.4;
 	float r = clamp(a.a + rough, 0.05, 1.0);
-	vec3 nm = texture(n_t, uv).xyz;
-#if P992_KIND != 2
-	if (kind != 2) nm = mix(nm, texture(n_t, uv2).xyz, q);
-#endif
 	float nk = bumpiness;
 	vec3 t = tint;
 	float wet = p992_wetness;

@@ -88,8 +88,8 @@ void fragment() {
 	float rd = 0.0, px = ppm, ins = 0.0, sky = 0.0, rev = 0.0, lip = 0.0, gap = 0.0, mull = 0.0;
 	vec2 pin = vec2(0.0);
 	vec3 hn = n;
-	// Plaster between windows is almost the whole wall. m stays under 0.004 there, and the room was thrown away by the mix.
-	if (m >= 0.004) {
+	// plain wall between the windows is almost the whole front: no room is worked out behind it, the mix would throw it away. p992_once 0 measures the difference
+	if (m >= 0.004 || p992_once < 0.5) {
 		fancy = (k0 == 1.0 || shop || tower) && ws.x > 0.2 && ws.y > 0.2;
 		rd = !fancy ? 0.0 : (tower ? 0.05 : (shop ? 0.22 : 0.17));
 		pin = p + d.xy / max(d.z, 0.05) * max(rd, 0.02);
