@@ -5,13 +5,23 @@ import numpy as np, shapely
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); INFO = json.load(open(os.path.join(HERE, "furniture.json"))); RULES = json.load(open(os.path.join(HERE, "placement_rules.json"))); T = 256
+_S = os.path.join(HERE, "godot", "streets", "gen", "scans.json"); SCANS = {}; REACH = {"bike_rack": .95, "trash_bags": .8}   # half length along the kerb of what may stand in
+if os.path.exists(_S):
+    for i, q in json.load(open(_S)).items(): [SCANS.setdefault(f, []).append(("scan_" + i, q["mix"], math.radians(q["turn"]))) for f in q["for"]]
 yaw_to = lambda d: math.atan2(-d[0], d[1])
 
 class Props:
     def __init__(self, G, K=None, region=None):
         self.G, self.R = G, RULES[region or G.D["slug"]]; self.items, self.pts, self.rad, self.trees, self.why = [], [], [], [], {}
         self.houses = STRtree(G.blds); shapely.prepare(G.car); self.keep = shapely.unary_union([l.poly for l in G.bridges]) if G.bridges else shapely.Polygon(); self.ramps = np.asarray(G.ramps).reshape(-1, 2); self.jt = STRtree([j["area"] for j in G.juncs]); self.grid = {}
-        self.signals(); [self.street(l) for l in G.links if l.kind != "service" and not l.bridge and l.urban]; self.by = {}
+        # the same district with the same rules gives the same result: kept in cache/worldgen/<slug>/props.pkl (30 to 80 s saved per build)
+        import hashlib, pickle, wg_common as C
+        h = hashlib.sha256(repr((G.D["slug"], region, [(l.id, round(l.length, 3), round(float(l.ul.sum() + l.ur.sum()), 3)) for l in G.links], len(G.blds), self.ramps.round(2).tolist())).encode())
+        for f in ("wg_props.py", "furniture.json", "placement_rules.json"): h.update(open(os.path.join(HERE, f), "rb").read())
+        p = C.out(G.D["slug"], "props.pkl"); k = pickle.load(open(p, "rb")) if os.path.exists(p) else [None]
+        if k[0] == h.hexdigest(): _, self.items, self.trees, self.why = k
+        else: self.signals(); [self.street(l) for l in G.links if l.kind != "service" and not l.bridge and l.urban]; pickle.dump((h.hexdigest(), self.items, self.trees, self.why), open(p, "wb"))
+        self.by = {}
         for it in self.items: self.by.setdefault((math.floor(it[1][0] / T), math.floor(-it[1][1] / T)), []).append(it)
     # ---- tests
     def house(self, p): i = self.houses.query_nearest(Point(p), max_distance=30, return_distance=True); return float(i[1][0]) if len(i[1]) else 30.
@@ -31,6 +41,10 @@ class Props:
     def put(self, asset, p, d, rng, r=.3, state=.75, blade=0, lean=.5):
         p = np.asarray(p, float)[:2]; self.grid.setdefault((int(p[0] // 4), int(p[1] // 4)), []).append((p[0], p[1], r)); z = float(self.G.H(p[None])[0] + self.G.kerb_h(p[None])[0]); l = np.radians(rng.normal(0, lean, 2))
         self.items.append((asset, (p[0], p[1], z), yaw_to(d) + math.radians(rng.normal(0, .8)), [state, round(float(rng.random()), 3), round(blade / 255, 4), round(float(rng.beta(2, 3)), 3), round(float(l[0]), 4), round(float(l[1]), 4)]))
+    def litter(self, p, h, rng):
+        """Fallen leaves by a tree and in the gutter; never in the way of anything, so no test."""
+        if self.R.get("litter", .5) < rng.random(): return
+        z = float(self.G.H(p[None])[0]) + (0. if self.G.car.contains(Point(p)) else float(self.G.kerb_h(p[None])[0])); self.items.append(("leaf_litter", (p[0], p[1], z), yaw_to(h) + math.pi / 2, [0, round(float(rng.random()), 3), 0, .5, 0, 0]))
     def rng(self, *k): return np.random.default_rng(zlib.crc32(repr((self.G.seed, *k)).encode()))
     # ---- junctions
     def signals(self):
@@ -72,7 +86,7 @@ class Props:
                 if "near" in q: S = [v if v > 0 else l.length + v for v in (q["near"] if isinstance(q["near"], list) else [q["near"]]) if rng.random() < q.get("p", 1)]; S = [s if drive > 0 else l.length - s for s in S]
                 else: ev = q["every"]; n = max(1, round(l.length / ev)); S = [(i + (.25 if sd > 0 else .75) if q.get("stagger") else i + rng.uniform(.3, .7)) * l.length / n for i in range(n) if rng.random() < q.get("p", 1)]
                 for s in S:
-                    a = A[rng.integers(len(A))]; m = INFO[a]; tall = m["max"][2] > 4; w = .25 if tall else max(abs(v) for v in (*m["min"][:2], *m["max"][:2])); long = not tall and w > .5
+                    a = A[rng.integers(len(A))]; m = INFO[a]; tall = m["max"][2] > 4; w = .25 if tall else max(abs(v) for v in (*m["min"][:2], *m["max"][:2])); w = max(w, REACH.get(a, 0)); long = not tall and w > .5
                     for t in (0, 1.7, -1.7, 3.6, -3.6, 6):
                         s1 = s + t + rng.normal(0, .15 if lamp else q.get("jitter", .6) * .5)
                         if not 1 < s1 < l.length - 1: continue
@@ -92,20 +106,22 @@ class Props:
             if g and not onmed:
                 for s in np.arange(g * .6, l.length - 4, g):
                     s = s + rng.uniform(-1, 1); p = l.at(s, sd * (float(np.interp(s, l.s, e)) + .8))
-                    if self.ok(p, .5, 1.8): self.grid.setdefault((int(p[0] // 4), int(p[1] // 4)), []).append((p[0], p[1], .5)); self.trees.append([round(float(v), 2) for v in p])
+                    if self.ok(p, .5, 1.8): self.grid.setdefault((int(p[0] // 4), int(p[1] // 4)), []).append((p[0], p[1], .5)); self.trees.append([round(float(v), 2) for v in p]); self.litter(l.at(s + rng.normal(0, 1.), sd * (float(np.interp(s, l.s, e)) + rng.choice([-.12, .35, .9]))), l.heading(s), rng)
         # raised studs on lane borders
         for a, b, p, rev in l.prof:
             L = sorted((-u if rev else u, w, -d if rev else d) for u, w, d in p["lanes"])
             for (u, w, d), (u2, w2, d2) in zip(L[:-1], L[1:]):
                 for s in np.arange(a + 6, b - 6, 12.2):
-                    if rng.random() < .3: continue
+                    lost = rng.random() < .4
                     q = l.at(s, u + w / 2 + (.0 if d == d2 else .32 * rng.choice([-1, 1])))
-                    if self.jt.geometries[self.jt.nearest(Point(q))].distance(Point(q)) > 4: self.items.append(("stud_white" if d == d2 else "stud", (q[0], q[1], float(G.H(q[None])[0])), yaw_to(l.heading(s)), [0, .5, 0, .5, 0, 0]))
+                    if self.jt.geometries[self.jt.nearest(Point(q))].distance(Point(q)) > 4: self.items.append(("stud_scar" if lost else "stud_white" if d == d2 else "stud", (q[0], q[1], float(G.H(q[None])[0])), yaw_to(l.heading(s)), [0, .5, 0, .5, 0, 0]))
     def tile(self, i, j, lod):
         out = {}
         if lod > 2: return out
         for a, (x, y, z), yaw, c in self.by.get((i, j), []):
-            if a.startswith("stud") and lod > 0: continue
-            if lod == 2 and INFO[a]["max"][2] < 2.6: continue
+            if lod and INFO[a]["max"][2] < (0, 1.4, 2.6)[lod]: continue
+            if lod == 0 and a in SCANS:                                                    # a scanned object for a part of the modelled ones (mix)
+                i_, mix, turn = SCANS[a][int(c[1] * 997) % len(SCANS[a])]
+                if (c[1] * 31) % 1 < mix: a, yaw = i_, yaw + turn
             out.setdefault(f"st_{a}_{lod}", []).append([round(x - i * T, 3), round(z, 3), round(-y - j * T, 3), round(yaw, 4), 1.0, *c])
         return out

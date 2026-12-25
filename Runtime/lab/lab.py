@@ -23,7 +23,9 @@ def capture(project, run, size="1280x720", out=None, timeout=3000):
     out = out or f"{OUT}/{time.strftime('%m%d-%H%M%S')}_{run['id']}"; os.makedirs(out, exist_ok=True); job = {**run, "out": out, "lab_dir": HERE, "commit": commit(), "stamp": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}; json.dump(job, open(out + "/job.json", "w"), indent=1)
     c = [godot(), "--path", os.path.abspath(project), "-s", HERE + "/capture.gd", "--resolution", size, "--fixed-fps", "30", "--audio-driver", "Dummy", "--", "--lab-job=" + out + "/job.json"] + ([f"--world={run['world']}", f"--time={int(run['hour']):02d}:{int(run['hour'] % 1 * 60):02d}", f"--seed={run['seed']}", "--step=0.0333333", "--no-label"] if "world" in run else []) + run.get("args", [])
     if platform.system() == "Linux": c = ["xvfb-run", "-a", "-s", f"-screen 0 {size}x24"] + c
-    t = time.time(); r = subprocess.run(c, capture_output=True, text=True, timeout=timeout); log = r.stdout + r.stderr; open(out + "/log.txt", "w").write(" ".join(c) + "\n" + log); ok = os.path.exists(out + "/run.json"); errs = [l for l in log.splitlines() if "ERROR" in l]
+    t = time.time(); 
+    with open(out + "/log.txt", "w") as f: f.write(" ".join(c) + "\n"); f.flush(); subprocess.run(c, stdout=f, stderr=subprocess.STDOUT, timeout=timeout)
+    log = open(out + "/log.txt").read(); ok = os.path.exists(out + "/run.json"); errs = [l for l in log.splitlines() if "ERROR" in l]
     print(f"{run['id']}: {'captured' if ok else 'FAILED'} in {time.time() - t:.0f} s, {len(errs)} engine errors" + ("" if ok else "\n" + "\n".join(log.splitlines()[-15:]))); return out if ok else None
 
 

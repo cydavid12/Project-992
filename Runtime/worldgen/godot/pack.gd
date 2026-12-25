@@ -1,12 +1,15 @@
 extends SceneTree
 ## Engine pack: cache/worldgen/<slug>/tiles/*.glb -> <out>/<slug>/world.json, tile scenes and shared materials (binary, ready for the streamer).
 ## Files name each other by full path, so <out> must be the place they are used from: user://worlds (default of the app) or res://world.
-##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
+## Not with --headless: that renderer drops the positions of all instances.
+##   godot --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
 const FAR := [170.0, 620.0, 1500.0, 9000.0]
 var slug := ""; var src := ""; var out := ""; var here := ""
-var mats := {}; var props := {}; var tex_bytes := 0
+var mats := {}; var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GDScript
 
-func _init() -> void:
+func _init() -> void: _run.call_deferred()
+func _run() -> void:
+	if DisplayServer.get_name() == "headless": push_error("pack.gd needs a renderer, not --headless"); quit(1); return
 	var a := OS.get_cmdline_user_args(); slug = a[0]; src = a[1]; out = a[2].path_join(a[0]); here = (get_script() as Script).resource_path.get_base_dir()
 	DirAccess.make_dir_recursive_absolute(out.path_join("shared"))
 	var part: Array = []
@@ -14,7 +17,7 @@ func _init() -> void:
 		if "," in s: part = Array(s.split(",")).map(func(v: String) -> int: return int(v))
 	var fresh := "--mats" in a or not FileAccess.file_exists(out.path_join("shared/wall.res"))
 	_materials(fresh)
-	if part.is_empty() or "--mats" in a: _props()
+	var tp := out.path_join("shared/tile.gd"); DirAccess.copy_absolute(here.path_join("tile.gd"), tp); _tile_script = load(tp)
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(slug).path_join("tiles.json")))
 	var old := {}
 	var wj := out.path_join("world.json")
@@ -30,24 +33,29 @@ func _init() -> void:
 		for l: Dictionary in t.lods:
 			var b := _tile(t, l)
 			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}); total += b
-		if not lods.is_empty(): tiles.append({"x": k.x, "y": k.y, "lods": lods})
+		if not lods.is_empty(): tiles.append({"x": k.x, "y": k.y, "lods": lods} if int(t.lods[0].level) == 0 else {"x": k.x, "y": k.y, "lods": lods, "scenery": true})
 	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "tiles": tiles}
 	var f := FileAccess.open(wj, FileAccess.WRITE); f.store_string(JSON.stringify(w)); f.close()
 	print("packed ", tiles.size(), " tiles, this run ", total / 1048576, " MB in memory, shared textures ", tex_bytes / 1048576, " MB")
 	quit()
 
+## File of the place's own folder, Runtime/places/<slug>/.
+func _place(f: String) -> String: return here.get_base_dir().get_base_dir().path_join("places").path_join(slug).path_join(f)
+
 func _shader(n: String) -> Shader:
 	var p := out.path_join("shared/%s.gdshader" % n)
 	var dir := here.path_join("shaders")
+	if FileAccess.file_exists(_place("shaders/%s.gdshader" % n)): dir = _place("shaders")
 	var s := FileAccess.get_file_as_string(dir.path_join(n + ".gdshader"))
-	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(dir.path_join(i + ".inc")))
+	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(here.path_join("shaders").path_join(i + ".inc")))
 	var sh := Shader.new(); sh.code = s
 	p = out.path_join("shared/%s_shader.res" % n)
 	ResourceSaver.save(sh, p); sh.take_over_path(p); return sh
 
 func _texture(n: String) -> Texture2D:
 	var p := out.path_join("shared/%s.res" % n)
-	var im := Image.load_from_file(src.path_join("shared/tex").path_join(n + ".png"))
+	var own := src.path_join(slug).path_join("tex").path_join(n + ".png")
+	var im := Image.load_from_file(own if FileAccess.file_exists(own) else src.path_join("shared/tex").path_join(n + ".png"))
 	var normal := n.ends_with("_n")
 	im.generate_mipmaps(normal)
 	# BC7 for colour with roughness, BC5 for normals: both are read directly by Apple silicon and by desktop graphics.
@@ -61,15 +69,17 @@ func _materials(fresh: bool) -> void:
 		"asphalt": ["asphalt", 2.6, 1, Color(0.128, 0.126, 0.122), null, 0.9, 0.0, 1.5], "asphalt_lot": ["asphalt", 2.6, 0, Color(0.115, 0.113, 0.11), null, 0.9, 0.05, 1.5],
 		"pavement": ["concrete", 2.8, 2, Color(0.40, 0.375, 0.335), null, 0.5, 0.1, 1.52], "plaza": ["concrete", 2.4, 2, Color(0.44, 0.40, 0.35), null, 0.4, 0.1, 0.61],
 		"kerb": ["cwall", 1.8, 0, Color(0.36, 0.345, 0.31), null, 0.6, 0.1, 1.5], "gutter": ["cwall", 1.8, 0, Color(0.27, 0.26, 0.24), null, 0.6, 0.1, 1.5],
-		"concrete": ["cwall", 2.6, 0, Color(0.38, 0.365, 0.33), null, 0.6, 0.1, 1.5], "concrete_lot": ["concrete", 3.6, 2, Color(0.31, 0.30, 0.275), null, 0.6, 0.1, 4.6],
+		"road_concrete": ["concrete", 3.6, 1, Color(0.46, 0.44, 0.385), null, 0.6, 0.0, 4.6], "concrete": ["cwall", 2.6, 0, Color(0.38, 0.365, 0.33), null, 0.6, 0.1, 1.5], "concrete_lot": ["concrete", 3.6, 2, Color(0.31, 0.30, 0.275), null, 0.6, 0.1, 4.6],
 		"seawall": ["cwall", 2.6, 0, Color(0.33, 0.315, 0.28), null, 0.8, 0.1, 1.5], "grass": ["grass", 2.2, 3, Color(0.118, 0.150, 0.045), Color(0.200, 0.185, 0.080), 1.2, 0.0, 1.5],
 		"pitch": ["grass", 1.8, 3, Color(0.085, 0.155, 0.045), Color(0.12, 0.17, 0.06), 0.8, 0.0, 1.5], "dune": ["grass", 3.1, 3, Color(0.16, 0.18, 0.07), Color(0.42, 0.38, 0.27), 1.4, 0.0, 1.5],
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
-	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
+	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "barrier": ["wall", "cwall"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
-	var names := ground.keys() + plain.keys()
+	var extra: Dictionary = {}
+	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
+	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"] + extra.keys()
 	if not fresh:
-		for n: String in names: mats[n] = load(out.path_join("shared/%s.res" % n))
+		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
 	var sh := {}; var tx := {}
 	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool"]: sh[n] = _shader(n)
@@ -87,13 +97,44 @@ func _materials(fresh: bool) -> void:
 		if g[1] != "":
 			m.set_shader_parameter("a_t", get_t.call(g[1] + "_a"))
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))
+		if g[0] in ["pane", "facade"]: m.set_shader_parameter("shops_t", get_t.call("shops_a"))
 		if g[0] in ["wall", "facade"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
 		if n == "roof_tile": m.set_shader_parameter("size", 2.0); m.set_shader_parameter("bumpiness", 1.4)
 		if n == "roller": m.set_shader_parameter("kind", 1)
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
 		if n == "paint": m.render_priority = 1
 		_keep(n, m)
-	if FileAccess.file_exists(here.path_join("pack_props.gd")): (load(here.path_join("pack_props.gd")) as GDScript).new().materials(self)
+	for n: String in extra:                                        # {shader, tex (colour + normal set), maps {uniform: texture}, params {uniform: number, or [r, g, b] in sRGB}}
+		var g: Dictionary = extra[n]; var m := ShaderMaterial.new()
+		if not sh.has(g.shader): sh[g.shader] = _shader(g.shader)
+		m.shader = sh[g.shader]; m.set_shader_parameter("noise_t", noise); m.set_shader_parameter("g_t", get_t.call("grime_a"))
+		if g.has("tex"): m.set_shader_parameter("a_t", get_t.call(g.tex + "_a")); m.set_shader_parameter("n_t", get_t.call(g.tex + "_n"))
+		for u: String in g.get("maps", {}): m.set_shader_parameter(u, get_t.call(g.maps[u]))
+		for u: String in g.get("params", {}):
+			var v: Variant = g.params[u]; m.set_shader_parameter(u, Color(v[0], v[1], v[2]) if v is Array else v)
+		_keep(n, m)
+	_streets()
+
+## Surfaces and furniture of rt/streets, used straight from res://streets when that part is plugged in. Without it the plain ones above stay.
+func _streets() -> void:
+	if not ResourceLoader.exists("res://streets/gen/road_ah.res"): push_warning("rt/streets is not plugged in: plain road surfaces"); return
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).get(slug, {})
+	var kit: GDScript = load("res://streets/street_kit.gd")
+	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.70, 0.695, 0.645], "polish": -0.2, "spots": 0.4, "tar": 0.25, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
+			["gutter", "pave_wg", "pave", {"surface": 4}], ["concrete", "pave_wg", "pave", {"surface": 4}], ["seawall", "pave_wg", "pave", {"surface": 4}]]:
+		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % row[1])
+		var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+		for t in ["road_ah", "road_nra", "pave_ah", "pave_nra", "macro_ah", "decal_ah", "decal_nra", "wear"]:
+			var k: String = t + ("_tex" if t == "wear" else "")
+			if k in names: m.set_shader_parameter(k, load("res://streets/gen/%s.res" % t))
+		var p: Dictionary = cfg.get(row[2], {}).duplicate(); p.merge(row[3], true)
+		if row[2] == "pave" and slug == "miami": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60]}, true)     # FACTS_miami.md: pale pink-beige, not red
+		for k: String in p:
+			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
+		if row[0] == "paint": m.render_priority = 1
+		_keep(row[0], m)
+	var sk: Object = kit.new(slug)
+	_keep("furniture", sk.mats.furniture); _keep("furniture_pane", sk.mats.pane)
 
 func _keep(n: String, m: Material) -> void:
 	var p := out.path_join("shared/%s.res" % n); m.resource_name = n
@@ -116,6 +157,7 @@ func read_glb(path: String, own := {}) -> Dictionary:
 			if arr[Mesh.ARRAY_CUSTOM0] != null:
 				fl = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 				if (arr[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).size() < (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4: fl = Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+			if n.name == "houses": fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES       # 4 mm steps are fine on houses, not between paint and road
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
@@ -127,8 +169,6 @@ func read_glb(path: String, own := {}) -> Dictionary:
 		r[String(n.name)] = [m, bytes]
 	root.free(); return r
 
-func _props() -> void: pass
-
 func _tile(t: Dictionary, l: Dictionary) -> int:
 	var root := Node3D.new(); root.name = l.file; var bytes := 0; var own := {}; var level := int(l.level)
 	var d := src.path_join(slug).path_join("tiles")
@@ -136,6 +176,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 	if t.has("wear") and level <= 1:
 		var im := Image.load_from_file(wp); im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC)
 		var m: ShaderMaterial = (mats.asphalt as ShaderMaterial).duplicate(); m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); m.resource_path = ""
+		var m2: ShaderMaterial = (mats.road_concrete as ShaderMaterial).duplicate(); m2.set_shader_parameter("wear_t", m.get_shader_parameter("wear_t")); m2.resource_path = ""; own["road_concrete"] = m2
 		own["asphalt"] = m; bytes += im.get_data_size()
 	var g := read_glb(d.path_join(l.file + ".glb"), own)
 	for n: String in g:
@@ -145,20 +186,38 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		root.add_child(mi); mi.owner = root
 	var ij := FileAccess.get_file_as_string(d.path_join(l.file + ".json"))
 	var inst: Dictionary = JSON.parse_string(ij) if ij != "" else {}
+	if level < 3: root.set_script(_tile_script)
+	if inst.has("plants"):
+		var pl := {}; var np := 0
+		for k: String in inst.plants: pl[k] = PackedFloat32Array(inst.plants[k]); np += pl[k].size()
+		root.set("corner", [float(t.x) * info_tile, 0.0, float(t.y) * info_tile]); root.set("plants", pl); inst.erase("plants"); bytes += np * 4
 	for k: String in inst: bytes += _instances(root, k, inst[k], level)
 	if root.get_child_count() == 0: root.free(); return 0
 	var ps := PackedScene.new(); ps.pack(root)
 	ResourceSaver.save(ps, out.path_join(l.file + ".scn"), ResourceSaver.FLAG_COMPRESS)
 	root.free(); return maxi(bytes, 1)
 
-## rows of x, y, z, yaw, scale (engine axes, from the tile corner)
+## rows of x, y, z, yaw, scale, then custom data r g b a, pitch, roll (engine axes, from the tile corner)
+var _meshes := {}
+func _asset(a: String) -> Array:
+	if _meshes.has(a): return _meshes[a]
+	var out_l := []; var d := GLTFDocument.new(); var st := GLTFState.new()
+	if d.append_from_file("res://streets/gen/furniture/%s.glb" % a, st) == OK:
+		var r := d.generate_scene(st)
+		for n in r.get_children():
+			var pane := String(n.name).ends_with("_pane"); var lod := int(String(n.name).get_slice("_LOD", 1).left(1)); var p := out.path_join("shared/%s_%d%s.res" % [a, lod, "p" if pane else ""])
+			var src_m: ArrayMesh = n.mesh; var m := ArrayMesh.new()
+			for i in src_m.get_surface_count():
+				var arr := src_m.surface_get_arrays(i); var fl := 0
+				for c in 4:
+					if arr[Mesh.ARRAY_CUSTOM0 + c] != null: fl |= ((src_m.surface_get_format(i) >> (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)) & Mesh.ARRAY_FORMAT_CUSTOM_MASK) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
+			ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS); m.take_over_path(p); out_l.append([m, pane, lod])
+		r.free()
+	_meshes[a] = out_l; return out_l
+
 func _instances(root: Node3D, k: String, rows: Array, level: int) -> int:
-	var p := out.path_join("shared/prop_%s.res" % k)
-	if not FileAccess.file_exists(p): return 0
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load(p); mm.instance_count = rows.size()
-	for i in rows.size():
-		var r: Array = rows[i]
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r[3]).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2])))
-	var n := MultiMeshInstance3D.new(); n.name = k; n.multimesh = mm; root.add_child(n); n.owner = root
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return rows.size() * 48
+	if not k.begins_with("st_"): return 0
+	var a := k.substr(3, k.length() - 5); var bytes := 0
+	bytes = (load("res://streets/street_tile.gd") as GDScript).add(root, a, rows, level, [] if a.begins_with("scan_") else _asset(a), mats.furniture, mats.furniture_pane)   # rt/streets: 64 m cells, three detail levels, lamp heads for rt/light
+	return bytes

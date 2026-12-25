@@ -1,15 +1,20 @@
 {
  "defaults": {
+  "args": [
+   "--upscaler=fsr2",
+   "--scale=1"
+  ],
   "seed": 992,
   "warmup": 20,
   "ready_timeout": 300
  },
  "shot_defaults": {
   "still": 3,
-  "drive": 8,
+  "drive": 6,
   "step": 0.55,
   "sim": 90,
-  "settle": 20,
+  "settle": 10,
+  "still_settle": 16,
   "fov": 58,
   "radius": 900
  },
@@ -111,9 +116,9 @@
    "height": 1.6,
    "pitch": -2,
    "pos": [
-    -29.85,
+    3201.31,
     3.39,
-    229.61
+    -847.36
    ],
    "heading": 188.09
   },
@@ -125,11 +130,14 @@
    "height": 1.7,
    "pitch": 5,
    "pos": [
-    -34.89,
+    3196.27,
     3.45,
-    279.39
+    -797.58
    ],
-   "heading": 249.97
+   "heading": 249.97,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "park": {
    "slug": "miami-ocean",
@@ -139,9 +147,9 @@
    "height": 1.7,
    "pitch": 0,
    "pos": [
-    -72.03,
+    3159.13,
     3.34,
-    496.2
+    -580.76
    ],
    "heading": 121.24
   },
@@ -153,11 +161,14 @@
    "height": 1.6,
    "pitch": -18,
    "pos": [
-    -104.24,
+    3126.92,
     3.21,
-    632.53
+    -444.43
    ],
-   "heading": 216.26
+   "heading": 216.26,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "ocean_end": {
    "slug": "miami-ocean",
@@ -167,11 +178,14 @@
    "height": 1.6,
    "pitch": -2,
    "pos": [
-    -180.8,
+    3050.36,
     3.28,
-    1045.53
+    -31.43
    ],
-   "heading": 191.23
+   "heading": 191.23,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "roofs": {
    "slug": "miami-ocean",
@@ -181,9 +195,9 @@
    "height": 70,
    "pitch": -18,
    "pos": [
-    -87.63,
+    3143.53,
     71.69,
-    574.67
+    -502.3
    ],
    "heading": 191.26,
    "no_road": true,
@@ -191,6 +205,40 @@
    "step": 5,
    "radius": 2500,
    "still": 2
+  },
+  "north_day": {
+   "slug": "miami-ocean",
+   "route": 330,
+   "side": 2,
+   "turn": 180,
+   "height": 1.6,
+   "pitch": 3,
+   "pos": [
+    3188.16,
+    3.31,
+    -768.42
+   ],
+   "heading": 7.949999999999989,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
+  },
+  "north_night": {
+   "slug": "miami-ocean",
+   "route": 700,
+   "side": 2,
+   "turn": 180,
+   "height": 1.6,
+   "pitch": 3,
+   "pos": [
+    3122.06,
+    3.23,
+    -404.61
+   ],
+   "heading": 11.120000000000005,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "drive": {
    "camera": "app",
@@ -338,6 +386,69 @@
     "skyline"
    ],
    "weather": "fog",
+   "wetness": 0,
+   "world": "miami",
+   "geo": "wg-miami"
+  },
+  {
+   "id": "judge_1000",
+   "slug": "miami",
+   "condition": "South Beach 1000",
+   "hour": 10,
+   "light": "day",
+   "refs": "miami_day",
+   "shots": [
+    "ocean_drive",
+    "north_day",
+    "north_night",
+    "hotels",
+    "pavement",
+    "ocean_end",
+    "drive"
+   ],
+   "weather": "clear",
+   "wetness": 0,
+   "world": "miami",
+   "geo": "wg-miami"
+  },
+  {
+   "id": "judge_1730",
+   "slug": "miami",
+   "condition": "South Beach 1730",
+   "hour": 17.4,
+   "light": "golden",
+   "refs": "low_sun",
+   "shots": [
+    "ocean_drive",
+    "north_day",
+    "north_night",
+    "hotels",
+    "pavement",
+    "ocean_end",
+    "drive"
+   ],
+   "weather": "clear",
+   "wetness": 0,
+   "world": "miami",
+   "geo": "wg-miami"
+  },
+  {
+   "id": "judge_2130",
+   "slug": "miami",
+   "condition": "South Beach 2130",
+   "hour": 21.5,
+   "light": "night",
+   "refs": "miami_night",
+   "shots": [
+    "ocean_drive",
+    "north_day",
+    "north_night",
+    "hotels",
+    "pavement",
+    "ocean_end",
+    "drive"
+   ],
+   "weather": "clear",
    "wetness": 0,
    "world": "miami",
    "geo": "wg-miami"

@@ -12,7 +12,7 @@ layout(push_constant, std430) uniform PC { int stage; float dt, dx, level; vec2 
 const float G = 9.81, DRY = 1e-3;
 int M; ivec2 cl(ivec2 p) { return clamp(p, ivec2(0), ivec2(M - 1)); }
 vec2 world(ivec2 p) { return pc.corner + (vec2(p) + .5) * pc.dx; }
-float zb(ivec2 p) { return textureLod(bed, (world(cl(p)) - pc.rect.xy) / pc.rect.zw, 0.0).r - pc.level; }
+float zb(ivec2 p) { return max(textureLod(bed, (world(cl(p)) - pc.rect.xy) / pc.rect.zw, 0.0).r - pc.level, -1.25 * pc.deep); }   // deeper water belongs to the open sea; the limit keeps the time step stable
 vec3 inc(vec2 w) { return textureLod(sea, w / 1021.0, 0.0).xyz; }
 float lim(float a, float b) { return a * b > 0.0 ? 2.0 * a * b / (a + b) : 0.0; }
 vec4 cell(ivec2 p) { vec4 s = imageLoad(S1, cl(p)); float h = s.x, q = h > DRY ? 1.41421 * h / sqrt(h * h * h * h + max(h * h * h * h, 1e-7)) : 0.0; return vec4(h, s.y * q, s.z * q, zb(p)); }
@@ -33,7 +33,7 @@ vec3 face(vec4 A, vec4 B, vec4 C, vec4 D, int s) {
 }
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy); M = imageSize(S2).x; if (any(greaterThanEqual(p, ivec2(M)))) return;
-	float z = zb(p); vec3 sea_now = inc(world(p));
+	float z = zb(p); vec3 sea_now = inc(world(p)); if (pc.pad0 > .5) sea_now *= textureLod(bed, (world(p) - pc.rect.xy) / pc.rect.zw, 0.0).g;
 	if (pc.stage == 0) {                                                       // start, or the window has moved by pc.shift cells
 		ivec2 q = p + pc.shift; vec4 s = vec4(0); if (pc.shift.x < 9999 && all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, ivec2(M)))) s = imageLoad(S1, q); else { float k = smoothstep(1.0, pc.deep, -z); s = vec4(max(-z + sea_now.x * k, 0.0), sea_now.yz * k, 0); }
 		imageStore(S2, p, s); return;

@@ -16,18 +16,18 @@
     0.57
    ],
    "age": 0.35,
-   "oil_line": 0.75,
+   "oil_line": 0.85,
    "polish": 0.1,
    "spots": 0.95,
    "cracks": 0.35,
-   "tar": 0.12,
+   "tar": 0.05,
    "stud_scars": 1.0,
    "concrete": [
     0.53,
     0.515,
     0.47
    ],
-   "paint_wear": 0.16,
+   "paint_wear": 0.34,
    "dash_a": [
     3.05,
     12.2,
@@ -35,17 +35,17 @@
     5.49
    ],
    "line_w": 0.15,
-   "mottle": 0.1,
+   "mottle": 0.16,
    "paint_white": [
-    0.95,
-    0.95,
-    0.93
+    0.86,
+    0.86,
+    0.82
    ],
    "grain": 2.5,
    "paint_yellow": [
-    0.9,
-    0.58,
-    0.05
+    0.82,
+    0.55,
+    0.09
    ]
   },
   "marks": {
@@ -67,19 +67,19 @@
     0.54
    ],
    "main_a": [
-    0.64,
-    0.35,
-    0.32
+    0.58,
+    0.34,
+    0.31
    ],
    "main_b": [
-    0.76,
-    0.53,
-    0.5
+    0.69,
+    0.5,
+    0.47
    ],
    "band_a": [
-    0.79,
-    0.62,
-    0.58
+    0.71,
+    0.58,
+    0.54
    ],
    "tactile_albedo": [
     0.85,
@@ -90,7 +90,8 @@
     1.5,
     1.5
    ],
-   "panel_every": 5.0
+   "panel_every": 5.0,
+   "dirt": 0.85
   }
  },
  "_note": "srgb colours. layers: 0 fresh 1 coarse 2 worn 3 cracked 4 bleached 5 fine 6 crazed 7 concrete; pave: 0 broom 1 slabs 2 square slabs 3 granite 4 herringbone 5 interlock 6 setts 7 bands 8 tactile 9 aggregate",

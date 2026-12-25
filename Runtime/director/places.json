@@ -10,11 +10,11 @@
   "speeds": {"motorway": 72, "motorway_link": 40, "trunk": 56, "primary": 40, "secondary": 40, "tertiary": 40, "residential": 40, "unclassified": 40, "living_street": 24},
   "peak": {"Brooklyn Bridge": 41, "Manhattan Bridge": 42, "Williamsburg Bridge": 42}, "cycle": 90, "urban": 1},
  "tokyo": {"pbf": "tokyo", "origin": [35.691878, 139.707671], "tz": "Asia/Tokyo", "left": true,
-  "poly": [[139.683,35.655],[139.735,35.655],[139.735,35.706],[139.683,35.706]],
+  "corridor": 600,
   "speeds": {"motorway": 60, "motorway_link": 40, "trunk": 50, "primary": 50, "secondary": 50, "tertiary": 40, "residential": 30, "unclassified": 30, "living_street": 20},
   "peak": {}, "cycle": 120, "urban": 1},
  "dubai": {"pbf": "uae", "origin": [25.18247, 55.25182], "tz": "Asia/Dubai",
-  "poly": [[55.225,25.165],[55.305,25.165],[55.305,25.235],[55.225,25.235]],
+  "corridor": 700,
   "speeds": {"motorway": 100, "motorway_link": 60, "trunk": 80, "primary": 70, "secondary": 60, "tertiary": 50, "residential": 40, "unclassified": 40, "living_street": 25},
   "peak": {}, "cycle": 120, "urban": 1},
  "amalfi": {"pbf": "campania", "origin": [40.625832, 14.498971], "tz": "Europe/Rome",
@@ -35,5 +35,6 @@
   "peak": {}, "cycle": 80, "urban": 0, "minor": false},
  "nocturne": {"invented": true, "origin": [55.95, -3.19], "tz": "Europe/London", "poly": [[-3.2207,55.9335],[-3.1593,55.9335],[-3.1593,55.9665],[-3.2207,55.9665]], "speeds": {"motorway": 80, "primary": 50}, "peak": {}, "cycle": 80, "urban": 1},
  "elysium": {"invented": true, "origin": [36.42, 25.43], "tz": "Europe/Athens", "poly": [[25.383,36.387],[25.481,36.387],[25.481,36.453],[25.383,36.453]], "speeds": {"motorway": 80, "primary": 60}, "peak": {}, "cycle": 80, "urban": 0},
+ "new-york-core": {"base": "new-york", "box": [-500, -500, 250, 760], "note": "Times Square and the streets round it, the part built first (first_tiles in districts/new-york.json)."},
  "miami-core": {"base": "miami", "box": [-2300, -1150, 3900, 1650], "note": "The part of Miami that rt/worldgen builds first (districts/miami.json): MacArthur Causeway and South Beach."}
 }

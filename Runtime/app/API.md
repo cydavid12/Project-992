@@ -9,6 +9,7 @@ tools/play.sh 1280x832 -- --shot=/abs/a.png --time=18:30 --frames=24   # one pic
 tools/play.sh 800x520 -- --shot=/abs/a.png --times=07:20,12:30,21:30   # several, one start
 ```
 Pictures use Xvfb and Mesa **lavapipe** (`lvp_icd.json`, Vulkan on LLVM), which runs the real Forward+ renderer. `--headless` never draws.
+Take pictures with `--upscaler=fsr2 --scale=1`: TAA halves the detail of road and houses and loses thin road marks (measured on Ocean Drive); motion blur (`--shutter=0` turns it off) matters little.
 Allow 20 frames or more: the upscaler and the fog build up over frames. Frame times from lavapipe say nothing about the Mac.
 Options (after a lone `--`): `--world=<slug> --world-root=<dir> --time=HH:MM|YYYY-MM-DDTHH:MM --seed=N --step=0.0333 --preset=battery|balanced|high|ultra|auto
 --upscaler=auto|metalfx|fsr2|fsr1|taa --scale=0.3..1`. After a script error Godot keeps running: use `timeout`.
@@ -17,6 +18,12 @@ Checks: `timeout 60 godot --headless --path . -s tests/run.gd` (logic), `tests/d
 `timeout 50 godot --headless --path . -s tests/hitch.gd` (main-thread time of streaming, run alone).
 Benchmark: `tools/play.sh 480x312 -- --bench=5 --out=/abs/folder --sections=battery-day,balanced-night`. Package for the owner: `tools/package_mac.sh`
 (needs `setup_linux.sh --templates`), result `build/Project-992-mac.zip`. What is and is not proven on the Mac: `MAC.md`.
+
+## Put everything together (milestone M1)
+`Runtime/worldgen/build.sh miami first`, `Runtime/director/build_all.sh miami-core miami`, `Runtime/streets/prepare.sh bptc 2048`, then `tools/plug_in.sh` (`--status` lists what is missing).
+Street surfaces new or changed: run the world build with `P992_MATS=1`. `--at=x,z` starts at a point, `--weather=clear|overcast|fog|rain|snow` fixes the weather, `--no-ocean` and `--no-traffic` leave a part out.
+The packed world needs a drawing Godot, not `--headless` (texture arrays would be saved empty). One picture takes 1 to 2 minutes and up to 8.5 GB here: run one at a time.
+`Runtime/light` replaces the former sky of the app; the project uses physical light units (lux, nits).
 
 ## Coordinates
 Metres, X east, Y up, **-Z north**. World positions are 64-bit floats named `x, y, z` in dictionaries, never `Vector3`. The app draws relative to a

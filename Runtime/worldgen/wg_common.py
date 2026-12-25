@@ -18,6 +18,66 @@ def district(slug):
     return json.load(open(os.path.join(HERE, "districts", slug + ".json")))
 
 
+def place_file(slug, name):
+    return os.path.join(ROOT, "Runtime", "places", slug, name)
+
+
+def place_module(slug, name):
+    """Optional module of a place, Runtime/places/<slug>/<name>.py, or None."""
+    p = place_file(slug, name + ".py")
+    if not os.path.exists(p):
+        return None
+    import importlib.util
+    s = importlib.util.spec_from_file_location("place_" + slug.replace("-", "_") + "_" + name, p)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+def region(q):
+    """One polygon or a list of polygons from a district file."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    return Polygon(q) if not isinstance(q[0][0], (list, tuple)) else unary_union([Polygon(p) for p in q])
+
+
+def path_tiles(d, reach=1):
+    """Tiles within `reach` of the place's set path; None when it has none yet."""
+    p = os.path.join(ROOT, d.get("path") or "Runtime/director/paths/%s.json" % d["slug"])
+    if not os.path.exists(p):
+        return None
+    t = json.load(open(p))["tiles"]
+    return {(x + a, y + b) for x, y in t for a in range(-reach, reach + 1) for b in range(-reach, reach + 1)}
+
+
+class Local:
+    """A city-sized polygon cut into cells, for many small questions. distance() is exact up to `reach` metres and never less than `reach` beyond."""
+
+    def __init__(self, g, cell=128.0, reach=12.0):
+        import shapely
+        self.s, self.c, self.r, self.parts, self.known = shapely, cell, reach, [shapely.make_valid(q) for q in getattr(g, "geoms", [g])], {}
+        self.tree = shapely.STRtree(self.parts)
+
+    def _at(self, p):
+        k = (int(p.x // self.c), int(p.y // self.c))
+        if k not in self.known:
+            b = self.s.box(k[0] * self.c - self.r, k[1] * self.c - self.r, (k[0] + 1) * self.c + self.r, (k[1] + 1) * self.c + self.r)
+            q = [self.parts[i].intersection(b) for i in self.tree.query(b)]
+            g = self.s.union_all(q) if q else None
+            self.known[k] = None if g is None or g.is_empty else g
+            if self.known[k] is not None:
+                self.s.prepare(self.known[k])
+        return self.known[k]
+
+    def distance(self, p):
+        g = self._at(p)
+        return self.r if g is None else min(self.r, g.distance(p))
+
+    def contains(self, p):
+        g = self._at(p)
+        return g is not None and g.contains(p)
+
+
 def out(slug, *p):
     q = os.path.join(CACHE, slug, *p)
     os.makedirs(os.path.dirname(q), exist_ok=True)

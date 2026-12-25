@@ -16,8 +16,10 @@ var _hidden_for := 0.0
 var desktop := false
 var revealed := false
 var settled := false
+var revealed_once := false
 
 func _ready() -> void:
+	if main.venue: main.venue.settings = settings
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	desktop = Mac.present() and (OS.get_name() == "macOS" or main.opt.has("fake-mac")) and not main.opt.has("window")
 	if desktop:
@@ -52,11 +54,11 @@ func _process(_delta: float) -> void:
 	var wall := Time.get_unix_time_from_system(); var mono := Time.get_ticks_msec()
 	var gap := absf((wall - _wall) - (mono - _mono) / 1000.0); var stall := (mono - _mono) / 1000.0
 	_wall = wall; _mono = mono
-	if gap > 5.0 or stall > 20.0: main.resume_after_gap()
+	if gap > 5.0 or stall > 20.0: main.resume_after_gap(); revealed_once = gap < 120.0 and stall < 120.0      # after a long sleep: straight to the right place
 	_hidden_for += stall
 	_displays(); _signals(); _follow_clock()
 	_saved += stall
-	if _saved > 60.0: _saved = 0.0; save()
+	if _saved > 60.0: _saved = 0.0; save(); _journal()
 
 func _displays() -> void:
 	if not desktop: return
@@ -96,7 +98,10 @@ func _apply_preset() -> void:
 func _follow_clock() -> void:
 	var want: String = settings.values.place
 	if want == "auto": want = Places.scheduled(main._clock().second_of_day, WorldSource.installed(main.opt.text("world-root")))
+	if want == "trip" and main.venue: want = main.venue.plan.get("place", main.slug)
+	var awake := revealed_once; revealed_once = true
 	if want == main.slug: return
+	if awake and main.venue and main.venue.brings(want): return     # a tunnel leads there
 	settings.state[main.slug] = main.director.save_state()
 	main.change_world(want, settings.state.get(want, {})); _status()
 
@@ -112,18 +117,33 @@ func _make_menu() -> void:
 	var p := PopupMenu.new(); m.add_child(p); _menus.place = p
 	p.add_radio_check_item("Automatic (by the clock)", 0); p.add_separator()
 	for i in Places.ORDER.size(): p.add_radio_check_item(Places.label(Places.ORDER[i]), i + 1)
-	p.id_pressed.connect(func(id: int) -> void: _choose("place", "auto" if id == 0 else Places.ORDER[id - 1]); _follow_clock())
+	if main.venue: p.add_separator(); p.add_radio_check_item("Road trip (all built places in turn)", 90)
+	p.id_pressed.connect(func(id: int) -> void: _choose("place", "auto" if id == 0 else "trip" if id == 90 else Places.ORDER[id - 1]); _follow_clock())
 	m.add_submenu_node_item("Location", p)
 	var g := PopupMenu.new(); m.add_child(g); _menus.preset = g
 	var keys := Presets.LABEL.keys()
 	for i in keys.size(): g.add_radio_check_item(Presets.LABEL[keys[i]], i)
 	g.id_pressed.connect(func(id: int) -> void: _choose("preset", keys[id]); _apply_preset())
 	m.add_submenu_node_item("Graphics", g)
+	if main.venue and main.venue.part("collection"): var j := PopupMenu.new(); m.add_child(j); _menus.journal = j; m.add_submenu_node_item("Journal", j); _journal()
 	m.add_check_item("Sound", 10); m.add_check_item("Show on all displays", 11); m.add_check_item("Pause on battery", 12); m.add_check_item("Start at login", 13)
 	m.add_separator(); m.add_item("Pause", 14); m.add_item("Run benchmark (3 minutes)", 16); m.add_item("Quit Project 992", 15)
 	m.id_pressed.connect(_pressed)
 	_item = StatusIndicator.new(); _item.icon = load("res://menubar.svg"); _item.tooltip = "Project 992"; add_child(_item); _item.menu = _item.get_path_to(m)
 	_status()
+
+## Runtime/venue lists its lines and choices (next place, moon, trip log, collection, volume, pace); rebuilt once a minute and after a pick.
+func _journal() -> void:
+	if not _menus.has("journal"): return
+	var j: PopupMenu = _menus.journal; j.clear(true); var ids := []
+	var fill := func(to: PopupMenu, rows: Array, again: Callable) -> void:
+		for q: Dictionary in rows:
+			if q.has("items"): var sub := PopupMenu.new(); to.add_child(sub); again.call(sub, q["items"], again); to.add_submenu_node_item(q.text, sub)
+			elif q.has("id"): ids.append(q.id); (to.add_radio_check_item(q.text, ids.size() - 1) if q.has("on") else to.add_item(q.text, ids.size() - 1)); to.set_item_checked(to.item_count - 1, q.get("on", false))
+			else: to.add_item(q.text, 1000); to.set_item_disabled(to.item_count - 1, true)
+		to.id_pressed.connect(func(id: int) -> void: if id < ids.size(): main.venue.part("collection").pick(ids[id]); _journal.call_deferred())
+	for c: Dictionary in j.id_pressed.get_connections(): j.id_pressed.disconnect(c.callable)
+	fill.call(j, main.venue.part("collection").menu(), fill)
 
 func _choose(k: String, v: Variant) -> void: settings.values[k] = v; save(); _status()
 
@@ -148,5 +168,5 @@ func _status() -> void:
 	m.set_item_text(m.get_item_index(13), "Start at login (allow it in System Settings)" if login == 2.0 else "Start at login")
 	m.set_item_text(m.get_item_index(14), "Resume" if settings.values.paused else "Pause")
 	var p: PopupMenu = _menus.place; var g: PopupMenu = _menus.preset
-	for i in p.item_count: p.set_item_checked(i, p.get_item_id(i) == (0 if settings.values.place == "auto" else Places.ORDER.find(settings.values.place) + 1) and not p.is_item_separator(i))
+	for i in p.item_count: p.set_item_checked(i, p.get_item_id(i) == (0 if settings.values.place == "auto" else 90 if settings.values.place == "trip" else Places.ORDER.find(settings.values.place) + 1) and not p.is_item_separator(i))
 	for i in g.item_count: g.set_item_checked(i, Presets.LABEL.keys()[i] == settings.values.preset)

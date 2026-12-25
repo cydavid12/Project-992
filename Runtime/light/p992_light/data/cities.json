@@ -1,0 +1,539 @@
+{
+"amalfi": {
+"lamps": {
+"lamp_cobra": "sodium_soft",
+"lamp_led": "sodium_soft",
+"lamp_double": "sodium_soft",
+"lamp_black": "sodium_soft",
+"lamp_ny": "sodium_soft",
+"signal_mast_lamp": "sodium_soft",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3450,
+"city_glow": 0.25,
+"shop_close": 22.5,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"dubai": {
+"lamps": {
+"lamp_cobra": "led",
+"lamp_led": "led",
+"lamp_double": "led",
+"lamp_black": "led",
+"lamp_ny": "led",
+"signal_mast_lamp": "led",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 4250,
+"city_glow": 1.4,
+"shop_close": 25,
+"flood": {
+"share": 0.25,
+"colors": [
+[
+1,
+0.72,
+0.42
+],
+[
+1,
+0.95,
+0.85
+]
+],
+"nits": 14
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"elysium": {
+"lamps": {
+"lamp_cobra": "led_warm",
+"lamp_led": "led_warm",
+"lamp_double": "led_warm",
+"lamp_black": "led_warm",
+"lamp_ny": "led_warm",
+"signal_mast_lamp": "led_warm",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3950,
+"city_glow": 0.02,
+"shop_close": 22.5,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"iceland": {
+"lamps": {
+"lamp_cobra": "led_warm",
+"lamp_led": "led_warm",
+"lamp_double": "led_warm",
+"lamp_black": "led_warm",
+"lamp_ny": "led_warm",
+"signal_mast_lamp": "led_warm",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3950,
+"city_glow": 0.05,
+"shop_close": 22.5,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"miami": {
+"lamps": {
+"lamp_cobra": "led_warm",
+"lamp_led": "led_warm",
+"lamp_double": "led_warm",
+"lamp_black": "led_warm",
+"lamp_ny": "led_warm",
+"signal_mast_lamp": "led_warm",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3950,
+"city_glow": 1.0,
+"shop_close": 26,
+"flood": {
+"share": 0.7,
+"colors": [
+[
+0.15,
+1,
+0.45
+],
+[
+0.55,
+0.2,
+1
+],
+[
+1,
+0.42,
+0.08
+],
+[
+0.1,
+0.35,
+1
+],
+[
+1,
+0.15,
+0.55
+]
+],
+"nits": 9
+},
+"signs": {
+"density": 0.45,
+"nits": 700
+}
+},
+"new-york": {
+"lamps": {
+"lamp_cobra": "led",
+"lamp_led": "led",
+"lamp_double": "led",
+"lamp_black": "led",
+"lamp_ny": "led",
+"signal_mast_lamp": "led",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 4350,
+"city_glow": 1.6,
+"shop_close": 25,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.8,
+"nits": 2500
+}
+},
+"nocturne": {
+"lamps": {
+"lamp_cobra": "sodium",
+"lamp_led": "sodium",
+"lamp_double": "sodium",
+"lamp_black": "sodium",
+"lamp_ny": "sodium",
+"signal_mast_lamp": "sodium",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3350,
+"city_glow": 0.5,
+"shop_close": 22.5,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"norway": {
+"lamps": {
+"lamp_cobra": "led_warm",
+"lamp_led": "led_warm",
+"lamp_double": "led_warm",
+"lamp_black": "led_warm",
+"lamp_ny": "led_warm",
+"signal_mast_lamp": "led_warm",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3950,
+"city_glow": 0.12,
+"shop_close": 22.5,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"swiss-alps": {
+"lamps": {
+"lamp_cobra": "led_warm",
+"lamp_led": "led_warm",
+"lamp_double": "led_warm",
+"lamp_black": "led_warm",
+"lamp_ny": "led_warm",
+"signal_mast_lamp": "led_warm",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 3950,
+"city_glow": 0.08,
+"shop_close": 22.5,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.3,
+"nits": 600
+}
+},
+"tokyo": {
+"lamps": {
+"lamp_cobra": "led_cool",
+"lamp_led": "led_cool",
+"lamp_double": "led_cool",
+"lamp_black": "led_cool",
+"lamp_ny": "led_cool",
+"signal_mast_lamp": "led_cool",
+"lamp_acorn": "path",
+"lamp_lantern": "path"
+},
+"windows": {
+"home": {
+"0": 0.16,
+"2": 0.05,
+"5": 0.04,
+"6": 0.14,
+"7": 0.24,
+"8.5": 0.1,
+"16": 0.1,
+"18": 0.34,
+"20": 0.55,
+"22": 0.42,
+"23": 0.28
+},
+"office": {
+"0": 0.09,
+"2": 0.05,
+"5": 0.05,
+"7": 0.3,
+"9": 0.7,
+"17": 0.72,
+"19": 0.42,
+"21": 0.22,
+"23": 0.12
+}
+},
+"balance_k": 4600,
+"city_glow": 1.6,
+"shop_close": 25,
+"flood": {
+"share": 0.0,
+"colors": [],
+"nits": 8
+},
+"signs": {
+"density": 0.95,
+"nits": 1800
+}
+}
+}

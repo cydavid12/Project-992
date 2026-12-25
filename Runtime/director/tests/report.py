@@ -1,0 +1,17 @@
+"""Reports of longrun.gd -> one table.  python3 report.py out.md a.json b.json ..."""
+import collections, json, sys
+D = [json.load(open(f)) for f in sys.argv[2:]]; g = lambda d, k: d["checks"].get(k, 0); L = ["# " + sys.argv[1].split("/")[-1][:-3], ""]
+name = lambda d: d["args"].get("graph") or d["args"]["place"] or "tour"
+rows = [("simulated hours", lambda d: round(d["simulated_hours"], 1)), ("real minutes", lambda d: round(d["real_minutes"], 1)), ("km driven", lambda d: round(d["simulation"]["km"])), ("Porsche touching a vehicle", lambda d: g(d, "overlaps_ego")), ("Porsche over red", lambda d: g(d, "red_ego")), ("other cars over red", lambda d: g(d, "red_npc") + d["simulation"].get("red_npc", 0)),
+        ("other vehicles touching (pairs)", lambda d: g(d, "overlaps_npc")), ("car into people on a crossing", lambda d: g(d, "in_front_of_people")), ("Porsche braking over 4.5 m/s2", lambda d: g(d, "ego_hard_brake")), ("hardest braking m/s2", lambda d: round(g(d, "ego_max_brake"), 1)), ("Porsche longest stand s", lambda d: round(g(d, "max_ego_stand_s"))), ("Porsche stood 4 min", lambda d: g(d, "ego_stood_4min")),
+        ("others stood 4 min", lambda d: g(d, "npc_stood_4min")), ("cars appearing in view", lambda d: g(d, "popped_into_view")), ("cars vanishing in view", lambda d: g(d, "vanished_in_view")), ("routes without a way", lambda d: d["planner_failures"]), ("weather steps not allowed", lambda d: g(d, "bad_weather_steps")), ("rain or snow from open sky s", lambda d: g(d, "rain_without_cloud")), ("snow above 4 C s", lambda d: g(d, "snow_when_warm")), ("weather jumps", lambda d: g(d, "sudden_weather")),
+        ("1 km stretches driven", lambda d: d["routes"]["km_stretches"]), ("same stretch again, same visit %", lambda d: round(100 * d["routes"]["same_km_in_same_visit"] / max(d["routes"]["km_stretches"], 1), 1)), ("same stretch as the day before %", lambda d: round(100 * d["routes"]["same_km_as_the_day_before"] / max(d["routes"]["km_stretches"], 1), 1)), ("different stretches %", lambda d: round(100 * d["routes"]["different_km_stretches"] / max(d["routes"]["km_stretches"], 1), 1)),
+        ("script memory first, last MB", lambda d: f'{d["memory_mb"][0][1]:.0f}, {d["memory_mb"][-1][1]:.0f}' if d["memory_mb"] else "")]
+L += ["| |" + "|".join(name(d) for d in D) + "|", "|---" * (len(D) + 1) + "|"] + ["|" + n + "|" + "|".join(str(f(d)) for d in D) + "|" for n, f in rows]
+e = collections.Counter(); w = collections.Counter(); ids = collections.Counter()
+for d in D: e.update(d["events"]); ids.update(d["event_ids"])
+h = sum(d["simulated_hours"] for d in D); L += ["", f"Events in {h:.0f} h: " + ", ".join(f"{k} {e.get(k, 0)} ({100 * e.get(k, 0) / max(sum(e.values()), 1):.0f} %)" for k in ("common", "uncommon", "rare", "legendary")) + f"; {len(ids)} different ones of 132; one per {h * 3600 / max(sum(e.values()), 1):.0f} s. Most frequent: " + ", ".join(f"{k} {v}" for k, v in ids.most_common(5)) + "."]
+o = [x for d in D for x in d["simulation"].get("handover", [])]
+if o: L.append(f"Changes of place: {len(o)}; seconds after the planned minute: median {sorted(o)[len(o) // 2]:.0f}, earliest {min(o):.0f}, latest {max(o):.0f}.")
+L.append("\nWeather, share of time: " + "; ".join(f"{p}: " + ", ".join(f"{k} {100 * v / sum(s.values()):.0f} %" for k, v in sorted(s.items(), key=lambda x: -x[1])) for d in D for p, s in d["weather_seconds"].items()))
+open(sys.argv[1], "w").write("\n".join(L) + "\n"); print("\n".join(L))

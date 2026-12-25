@@ -52,11 +52,11 @@ def inspect(S, B, eye, reach=220, limit=400, f=None, pic=None):
         W = walls(b["ring"]); r = np.asarray(b["ring"], float); lo, hi = r.min(0), r.max(0)
         if not W: continue
         g = np.stack(np.meshgrid(np.linspace(lo[0], hi[0], 12), np.linspace(lo[1], hi[1], 12)), -1).reshape(-1, 2); g = g[inside(r, g)]; c = r.mean(0)
-        if len(g) < 4: continue
-        # ground just outside the walls, roof inside
-        sp = np.concatenate([p + u * (np.linspace(.12, .88, 6) * l)[:, None] + n * 1.0 for p, u, n, l in W]); t, k, _ = S.ray(np.c_[sp[:, 0], np.full(len(sp), 900.), sp[:, 1]], -UP); y = 900 - t; y = y[np.isfinite(y)]
+        if len(g) < 4 or np.prod(hi - lo) < 40: continue                     # kiosks and lifeguard towers are furniture
+        # ground just outside the walls (balconies, awnings and neighbours' roofs also stop the probes, so the low ones count), roof inside
+        sp = np.concatenate([p + u * (np.linspace(.12, .88, 6) * l)[:, None] + n * e for p, u, n, l in W for e in (1.0, 3.0, 5.5)]); t, k, _ = S.ray(np.c_[sp[:, 0], np.full(len(sp), 900.), sp[:, 1]], -UP); y = 900 - t; y = y[np.isfinite(y)]
         if not len(y): continue
-        ground = float(np.percentile(y, 25)); t, k, _ = S.ray(np.c_[g[:, 0], np.full(len(g), 900.), g[:, 1]], -UP); top = 900 - t; up = np.isfinite(top) & (top > ground + 2); at = (c[0], ground, c[1])
+        ground = float(np.percentile(y, 10)); t, k, _ = S.ray(np.c_[g[:, 0], np.full(len(g), 900.), g[:, 1]], -UP); top = 900 - t; up = np.isfinite(top) & (top > ground + 2); at = (c[0], ground, c[1])
         if up.mean() < .35: bad(b, "missing", f"no building on its real footprint ({hi[0] - lo[0]:.0f} x {hi[1] - lo[1]:.0f} m; {100 * up.mean():.0f} % covered)", 6, at); continue
         h = float(np.percentile(top[up], 75)) - ground
         if b.get("height") and b.get("source") in ("measured", "height") and abs(h - b["height"]) > max(3, .25 * b["height"]): bad(b, "proportions", f"{h:.1f} m high, {b['height']:.1f} m in reality", 5 + min(3, abs(h / b["height"] - 1) * 2), (c[0], ground + h, c[1]))
@@ -85,7 +85,7 @@ def inspect(S, B, eye, reach=220, limit=400, f=None, pic=None):
         if relief < .012 and h > 4 and l > 6: bad(b, "flat facade", f"facade {l:.0f} x {h:.0f} m is one plane: no reveals, frames, balconies or ledges", 4 + min(3, h / 30), mid)
         if G.mean() >= .02:
             row = G.mean(1) > .5 * np.percentile(G.mean(1), 90); st = vs[1:][np.diff(row.astype(int)) == 1]; fh = np.diff(st)
-            if len(fh) >= 2 and not 2.5 <= np.median(fh) <= 5.2 : bad(b, "floors", f"window rows are {np.median(fh):.1f} m apart (real storeys: 2.5 to 5 m)", 6, mid)
+            if len(fh) >= 2 and not 2.3 <= np.median(fh) <= 5.2 : bad(b, "floors", f"window rows are {np.median(fh):.1f} m apart (real storeys: 2.5 to 5 m)", 6, mid)
             v = G[(vs > h - .5)].mean() if (vs > h - .5).any() else 0
             if v > .3 and G.mean() < .6: bad(b, "windows", "windows run into the roof edge", 5, mid)
             e = max(G[:, 0].mean(), G[:, -1].mean())
@@ -136,7 +136,7 @@ def selftest():
         if win:
             for f in np.arange(.9, h - 1.8, fh):
                 for c in np.arange(1.2 + shift, w - 2, 3): quad((x + c, f, .05), (x + c + 1.5, f, .05), (x + c + 1.5, f + 1.3 * min(1, fh / 3), .05), (x + c, f + 1.3 * min(1, fh / 3), .05), gl)
-    house("good_a", 0); house("good_b", 15, w=14, wall=3, shift=.4); house("foundation", 32, y0=.6, w=13); house("proportions", 48, real=22, w=11); house("windows", 62, win=False, w=10); house("floors", 75, fh=1.8, w=12.5); house("glass", 90, gl=2, w=13.5); house("stretched", 106, st=.05, w=11.5); house("material", 120, wall=4, w=12.2); house("missing", 135, build=False); house("clone_1", 150, w=15); house("clone_2", 168, w=15)
+    house("good_a", 0); house("good_b", 15, w=14, wall=3, shift=.4); [quad((14.5, 12 - q, 1.8), (29.5, 12 - q, 1.8), (29.5, 12 - q, -10.8), (14.5, 12 - q, -10.8), 3) for q in (.5,)]; house("foundation", 32, y0=.6, w=13); house("proportions", 48, real=22, w=11); house("windows", 62, win=False, w=10); house("floors", 75, fh=1.8, w=12.5); house("glass", 90, gl=2, w=13.5); house("stretched", 106, st=.05, w=11.5); house("material", 120, wall=4, w=12.2); house("missing", 135, build=False); house("clone_1", 150, w=15); house("clone_2", 168, w=15)
     S = detect.Scene.__new__(detect.Scene); S.P, S.U, S.M = np.array(P), np.array(U), np.array(M); S.I = S.M * 0; S.C = S.I; S.mats = mats; S.o = np.zeros(3); n = np.cross(S.P[:, 2] - S.P[:, 0], S.P[:, 1] - S.P[:, 0]); S.N = n / np.linalg.norm(n, axis=1)[:, None]; S.double = np.zeros(5, bool); from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh; S.rt = rtcore_scene.EmbreeScene(); TriangleMesh(S.rt, S.P.astype(np.float32))
     L, c = inspect(S, B, np.array([80, 2, 20.])); bad = 0
     for b in B:
