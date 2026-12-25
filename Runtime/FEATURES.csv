@@ -456,3 +456,4 @@ OWN24,"Long Miami path of 90 to 110 km through all parts of Greater Miami, with 
 OWN25,Six to ten alternate branches in Miami chosen per lap; no two laps alike,owner requests,director,open,
 OWN26,"Speed choice in the menu: Relaxed, Normal, Spirited, Automatic (hour, weather, traffic, Mac); always lawful and smooth",owner requests,runtime,open,
 OWN27,"Time choice in the menu: follow the Mac clock, or hold morning, day, sunset, night, or a faster day",owner requests,runtime,open,
+OWN28,"Miami follows the real map, with its real bridges in true shape and height: MacArthur, Julia Tuttle, Venetian or Rickenbacker, Brickell Avenue bascule bridge, I-95 and I-395 decks",owner requests,worldgen,open,
