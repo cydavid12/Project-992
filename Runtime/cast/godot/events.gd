@@ -27,7 +27,7 @@ const SCENES := {
 	"waterspout": {"do": "bank", "size": 260.0, "n": 46, "column": true, "tone": [0.42, 0.45, 0.48]}, "sand_wall": {"do": "bank", "size": 1500.0, "n": 40, "wide": 7000.0, "tone": [0.62, 0.44, 0.26]}, "powder_slide": {"do": "bank", "size": 120.0, "n": 46, "slide": true, "tone": [0.92, 0.94, 0.97]}, "fissure_glow": {"do": "sky", "f": "glow"}, "lava_river": {"do": "sky", "f": "glow"}, "sun_shaft": {"do": "sky", "f": "shaft", "day": true}, "smoke_trail": {"do": "sky", "f": "trail", "day": true},
 	"fountain_show": {"do": "fountain"},
 	"running_horses": {"do": "run", "a": "horses"}, "ibex": {"do": "stand", "a": "ibex", "most": 160}, "gondola": {"do": "cable"}, "glacier_calves": {"do": "stand", "a": "glacier", "face": true, "most": 2500, "least": 700}, "elevated_sparks": {"do": "sparks"},
-	"neon_wave": {"do": "neon"}, "neon_flicker": {"do": "neon", "flicker": true}, "drift_coupe_idles": {"do": "meet", "n": 1}, "drift_meet": {"do": "meet", "n": 5}, "cab_gridlock_parts": {"do": "queue"},
+	"neon_wave": {"do": "neon", "off": "the roof edges of the hand-made hotel fronts are not known yet"}, "neon_flicker": {"do": "neon", "flicker": true}, "drift_coupe_idles": {"do": "meet", "n": 1}, "drift_meet": {"do": "meet", "n": 5}, "cab_gridlock_parts": {"do": "queue"},
 	"aurora_surge": {"do": "sky", "f": "aurora"}, "aurora_corona": {"do": "sky", "f": "aurora", "crown": true}, "alpenglow": {"do": "sky", "f": "alpen", "day": true}, "whale_cloud": {"do": "whale"}, "forest_pulse": {"do": "pulse"}, "ice_climbers": {"do": "climb"},
 	"wind_lifted_fall": {"do": "fall"}, "upward_fall": {"do": "fall", "up": true},
 }
@@ -511,7 +511,7 @@ func _open_ledge(s: Dictionary) -> String:
 		var p := _ledges[i]; var f := along(p); var h: float = p.y - ctx.y
 		if f < 32.0 or f > 130.0 or h < 6.0 or h > 24.0: continue
 		var side = Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())
-		if absf(side) > 30.0: continue
+		if absf(side) > minf(30.0, f * 0.40) or h > f * 0.19: continue                          # inside the picture
 		var out := Vector3(-sin(_ledge_a[i * 2]), 0, -cos(_ledge_a[i * 2])); var to := Vector3(ctx.x - p.x, 0, ctx.z - p.z).normalized(); var q := absf(f - 55.0) + absf(h - 11.0) * 2.0 - out.dot(to) * 20.0
 		if q < score: score = q; best = i
 	if best < 0: return "wait"
@@ -561,7 +561,7 @@ func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
 				var v := _ledges[i] - p
 				if absf(v.x * d.x + v.z * d.z) > 13.0: continue
 				var u := v.x * right.x + v.z * right.z
-				if absf(u) > 24.0 or absf(u) < 6.0 or v.y < 6.0: continue
+				if absf(u) > 30.0 or absf(u) < 6.0 or v.y < 6.0: continue
 				if u > 0.0 and (b < 0.0 or u < b): b = u; hb = minf(v.y - 0.6, 8.5)
 				if u < 0.0 and (a < 0.0 or -u < a): a = -u; ha = minf(v.y - 0.6, 8.5)
 			if a < 0.0 or b < 0.0: continue
@@ -707,17 +707,17 @@ func _open_neon(s: Dictionary) -> String:
 	s.tubes = []; var tone := [Color(1.0, 0.10, 0.45), Color(0.05, 0.75, 1.0), Color(1.0, 0.32, 0.06), Color(0.25, 1.0, 0.45), Color(0.62, 0.22, 1.0)]
 	for i in _ledges.size():
 		var p := _ledges[i]; var f := along(p); var h: float = p.y - _ledge_a[i * 2 + 1]
-		if f < 14.0 or f > 170.0 or h > 26.0 or absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) > 34.0 or s.get("flicker", false) and not s.tubes.is_empty() and s.tubes.size() > 1: continue
+		if f < 14.0 or f > 170.0 or h > 26.0 or absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) > 44.0 or s.get("flicker", false) and not s.tubes.is_empty() and s.tubes.size() > 1: continue
 		var yaw := _ledge_a[i * 2]; var out := Vector3(-sin(yaw), 0, -cos(yaw)); var right := Vector3(-out.z, 0, out.x)
 		for row in 2:
-			var m := MeshInstance3D.new(); var b := CapsuleMesh.new(); b.radius = 0.05; b.height = 7.0 - row * 1.6; b.radial_segments = 8; b.rings = 1; m.mesh = b; var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.1, 0.1, 0.1); mat.emission_enabled = true; mat.emission = tone[(i + row) % 5]; mat.emission_energy_multiplier = 0.0; m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); s.nodes.append(m); m.basis = Basis(Vector3.UP, atan2(right.x, right.z)) * Basis(Vector3.RIGHT, PI / 2.0); s.tubes.append([m, p + out * 0.16 - Vector3(0, 0.55 + row * 0.38, 0), f, mat])
+			var m := MeshInstance3D.new(); var b := CapsuleMesh.new(); b.radius = 0.05; b.height = 7.0 - row * 1.6; b.radial_segments = 8; b.rings = 1; m.mesh = b; var mat := ShaderMaterial.new(); mat.shader = load("res://cast/shaders/tube.gdshader"); var c: Color = tone[(i + row) % 5]; mat.set_shader_parameter("tone", Vector3(c.r, c.g, c.b)); m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); s.nodes.append(m); m.basis = Basis(Vector3.UP, atan2(right.x, right.z)) * Basis(Vector3.RIGHT, PI / 2.0); s.tubes.append([m, p + out * 0.16 - Vector3(0, 0.55 + row * 0.38, 0), f, mat])
 	return "" if not s.tubes.is_empty() else "no fronts near"
 func _run_neon(s: Dictionary, _d: float, _t: Array) -> bool:
 	var end := float(s.e.t1) - float(s.e.t0) + 6.0
 	for q: Array in s.tubes:
 		var a = s.t - float(q[2]) * 0.05; var e := smoothstep(0.0, 0.5, a) * (1.0 if a > 0.7 else 0.4 + 0.6 * float(fmod(a * 9.0, 1.0) > 0.45))
 		if s.get("flicker", false): e = 1.0 if fposmod(sin(floorf(s.t * 11.0) * 12.99) * 43758.5, 1.0) > 0.35 else 0.06
-		q[0].position = rel(q[1]); q[3].emission_energy_multiplier = 9.0 * e * smoothstep(end, end - 2.0, s.t)
+		q[0].position = rel(q[1]); q[3].set_shader_parameter("power", 5.0 * e * smoothstep(end, end - 2.0, s.t))
 	return s.t < end
 
 ## Low coupes with lamps on, engines running, at the mouth of a side street.
