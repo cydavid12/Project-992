@@ -159,7 +159,7 @@ def tile(ij):
         if not detail and lod < 2 or lod == 0 and NEAR is not None and ij not in NEAR:      # full detail only beside the set path
             continue
         nodes = {}
-        if detail:
+        if detail and cells:
             g = G.tile_mesh(i, j, T, min(lod, 1))
             if SEEN is not None:
                 g, G.bridge_mesh = cull(g, i, j, cells.get("ground")), cull(G.bridge_mesh, i, j, cells.get("deck"))
