@@ -175,6 +175,7 @@ def shed(city, m, w, lod, r):
         w.box(m, "trim", x, x + .09, 0, 3.0, d, d + .09, steel, "flrk" if lod == 0 else "flr")
         w.box(m, "trim", 0, w.L, 2.78, 3.0, d, d + .1, steel, "fbk")
     if lod == 0:
+        posters(m, w, np.arange(.4, w.L - 1, 2.6), 3.13, D + .002, r, .35)
         for d in (.35, D - .15):
             bar(m, w, x[:-1], .5, x[1:], 2.4, d, d + .05, .05, steel)
 
@@ -185,15 +186,31 @@ def storefront(m, h, w, row, lod, r):
     L = w.L
     k = int(C.rng("base", h.part_of or h.id).integers(5))
     col = np.array([(.035, .035, .038, .25), (.30, .27, .22, .6), (.10, .035, .025, .4), (.16, .16, .165, .35), (.045, .06, .055, .45)][k])
+    col[3] = .55 + .45 * h.age                                   # here alpha is age: rain streaks, soot, splash from the pavement
+    dirt = (h.seed * 97, h.base, 0, 0)
     x = np.clip(w.off + cw * np.arange(n + 1), .24, L - .24)
     hb = min(b + .02, fh - .5)
-    w.box(m, "trim", x - .22, x + .22, 0, hb, 0, .13, col, "flr")
+    w.box(m, "wall", x - .22, x + .22, 0, hb, 0, .13, col, "flr", c0=dirt)
     if lod == 0:
-        w.box(m, "trim", x - .27, x + .27, 0, .34, 0, .18, col * [.8, .8, .8, 1], "flrt")
-        w.box(m, "trim", x - .27, x + .27, hb - .22, hb, 0, .18, col, "flrtb")
-    w.box(m, "trim", 0, L, hb, fh - .22, 0, .08, col * [.9, .9, .9, 1], "ftblr")
-    w.box(m, "trim", 0, L, fh - .22, fh - .06, 0, .26, col, "ftblr")
-    w.box(m, "trim", 0, L, fh - .06, fh + .02, 0, .36, col * [1.1, 1.1, 1.1, 1], "ftblr")
+        w.box(m, "wall", x - .27, x + .27, 0, .34, 0, .18, col * [.8, .8, .8, 1], "flrt", c0=dirt)
+        w.box(m, "wall", x - .27, x + .27, hb - .22, hb, 0, .18, col, "flrtb", c0=dirt)
+    w.box(m, "wall", 0, L, hb, fh - .22, 0, .08, col * [.9, .9, .9, 1], "ftblr", c0=dirt)
+    w.box(m, "wall", 0, L, fh - .22, fh - .06, 0, .26, col, "ftblr", c0=dirt)
+    w.box(m, "wall", 0, L, fh - .06, fh + .02, 0, .36, col * [1.1, 1.1, 1.1, 1], "ftblr", c0=dirt)
+
+
+def posters(m, w, us, z, d, r, p=.5):
+    """Bills pasted side by side on boards and shutters: our own adverts, torn and faded by the shader."""
+    for u in us:
+        if r.random() > p:
+            continue
+        ww, hh = (.61, .91) if r.random() < .7 else (.92, 1.22)
+        for k in range(int(r.integers(1, 4))):
+            a, b = u + k * (ww + .02), z + r.uniform(-.04, .06)
+            if a + ww > w.L - .1:
+                break
+            cell = int(r.integers(len(ADS)))
+            m.quads("poster", w.rect(a, a + ww, b, b + hh, d + .004 * (k + 1)), uv=np.array([[[0, 1], [1, 1], [1, 0], [0, 0]]], float), uv2=(ww, hh), c0=(cell, r.random() * 50, r.random(), 0))
 
 
 CLOTH = [(.02, .10, .06), (.30, .03, .025), (.025, .045, .16), (.02, .02, .022), (.42, .39, .32), (.40, .22, .03), (.16, .02, .05), (.10, .16, .17)]
@@ -224,6 +241,8 @@ def shop_dress(city, m, h, w, row, lod, rk):
             z0 = b * (.45 if r.random() < .25 else 0) + .02
             for x in c[i:i + k]:
                 w.box(m, "roller", x - hw, x + hw, z0, b, 0, .045, np.array([*np.array([.30, .31, .31]) * r.uniform(.5, 1.1), .6]), "ftb")
+            if lod == 0 and z0 < 1:
+                posters(m, w, [u0 + .2 + 2.1 * q for q in range(int(L / 2.1))], .75, .05, r, .45)
             if r.random() < .6 and up > .45:
                 board(city, m, w, u0, u1, b + .06, min(b + .62, v0 + fh - .05), .08, name, dark)
             continue
