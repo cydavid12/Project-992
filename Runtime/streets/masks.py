@@ -42,11 +42,11 @@ def wear():
     cr = np.asarray(lines(c), np.float32) / 255; ts = np.asarray(lines(t).filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255
     st = np.clip(fbm(rng, N, 1.9, 3) * .22 + .5, 0, 1)
     im = Image.new("L", (N * 2, N * 2)); d = ImageDraw.Draw(im)
-    for _ in range(520):
-        x, y = rng.uniform(0, 16, 2) * N / 8; r = np.exp(rng.normal(-4.1, .55)) * N / 8; v = int(rng.uniform(70, 255)); e = rng.uniform(.75, 1.3)
+    for _ in range(620):
+        x, y = rng.uniform(0, 16, 2) * N / 8; r = np.exp(rng.normal(-4.1, .55)) * N / 8; v = int(255 * rng.uniform(.3, 1) ** .7); e = rng.uniform(.6, 1.6); t = np.sort(rng.uniform(0, 2 * np.pi, 9)); q = r * rng.uniform(.6, 1.25, 9)   # chipped, not round
         for ox in (-2 * N, 0, 2 * N):
-            for oy in (-2 * N, 0, 2 * N): d.ellipse([x + ox - r * e, y + oy - r, x + ox + r * e, y + oy + r], fill=v)
-    sp = np.asarray(im.resize((N, N), Image.BOX).filter(ImageFilter.GaussianBlur(1.1)), np.float32) / 255
+            for oy in (-2 * N, 0, 2 * N): d.polygon(list(zip(x + ox + np.cos(t) * q * e, y + oy + np.sin(t) * q / e)), fill=v)
+    sp = np.asarray(im.resize((N, N), Image.BOX).filter(ImageFilter.GaussianBlur(.6)), np.float32) / 255
     sp *= np.clip(.75 + .35 * fbm(rng, N, .7), 0, 1)
     Image.fromarray((np.dstack([cr, ts, st, sp]) * 255).astype(np.uint8), "RGBA").save(os.path.join(P, "wear.png"))
 
