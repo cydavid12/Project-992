@@ -1,0 +1,43 @@
+# Streets API (track rt/streets)
+Road surfaces, markings, kerbs, pavements, junctions, street furniture and the rules that place it. Python part: numpy only. Godot part: `godot/streets/` = `res://streets/`.
+
+## Set up (once per machine)
+`Runtime/streets/prepare.sh [raw|bptc] [2048]` fetches the CC0 scans, draws masks and signs, builds the furniture and bakes GPU arrays into `godot/streets/gen/` (ignored by git). Then link or copy `godot/streets` to `Runtime/app/streets`. The bake needs a GPU or lavapipe, not `--headless` (`GODOT=` sets the program). Use `bptc` for the shipped app.
+
+## Build a street (Python, input x east, y north, z up as in World/geo.py; GLB comes out in Godot axes)
+```python
+from streetmesh import *; from placement import Placer
+L = Leg(points, lanes, lines, sides, crown=.018)      # one carriageway between two junctions, ends already trimmed
+#  lanes: left to right along the points: {"w": 3.2, "use": 0..1 traffic wear, "kind": asphalt|bike|concrete}
+#  lines: len(lanes)+1 borders: none solid dash short double wide dash_solid tee, "y_" prefix = yellow; [left strip's half, right strip's half] if they differ
+#  sides: {"left"/"right": {gutter .45, kerb .15 (0 = none), bed 0, band 1.2, path 2.4, paint [[s0,s1,1 yellow|2 red|3 white|4 blue]], corner_paint, tint}}
+R, K, P = Mesh(), Mesh(), Mesh()                      # road, marks, pave
+L.drops["right"].append((s, half_width))              # ramp: BEFORE pave() and placement
+L.mark(K, kind, s0, s1, u0, u1, variant, param, seed, flip=False)   # u is metres right of the centre line
+L.road(R); L.pave(P)
+junction(R, P, [(L, "end"), (M, "start"), ...], radius)              # watertight field, kerb returns, corner pavements
+glb(path, dict(road=R.arrays(), marks=K.arrays(), pave=P.arrays()))  # the name before ":" selects the material
+```
+Trim each leg by `trim(own_half, other_half, radius, angle)`; half widths include gutters. Heights: the end rows of the legs are reused, so give both ends of a leg the junction's level.
+Marks: `box` (stop bar; variant = colour 0 white 1 yellow 2 green 3 blue 4 black 5 red), `glyph` (5 x 5 m cell, param = index in `masks.GLYPHS`), `crosswalk` (param = bar period, seed < .11 = no border lines), `patch` (param = darkness), `cover` (variant 0..4 manholes and grate; param 1 = square), `skid`, `hatch`, `stain`, `pavers` (brick crossing). They are coplanar overlays that repeat the road shading beneath, so there is no z-fighting, no blending, and SSR and SSAO work.
+
+## Placement
+```python
+pl = Placer("miami", seed); pl.signals(junction_legs, green=0, blades={0: 4}); pl.street(L, kind="avenue|side|ocean")
+pl.kerbside(L, "right", s, "bench", face="road|shops|driver", back=False)   # one item from map data; False if it does not fit
+pl.run(L, "left", "wbeam", s0, s1, x=.6); pl.put(asset, xyz, yaw_deg, state=.75); pl.save("place.json")
+```
+Call order: signals, items known from the map, then `street()`: it fills only what is still free. `pl.trees` lists free gaps for rt/nature. A clear walking line of 1.5 m is always kept (region rule `clear`). Rows: `[x, y, z, yaw, scale, state, seed, blade, wear, pitch, roll]`.
+Assets: `furniture.json` (bounds, triangles per LOD, LOD distances, collision). Local -Z looks at the road or at the reader. Signal masts reach to the reader's left.
+
+## Godot
+```gdscript
+var kit = StreetKit.new("miami")            # materials from regions.json
+add_child(kit.load_glb(path)); add_child(kit.furnish("place.json", true))   # true = collision
+kit.weather("wetness", .8); kit.weather("puddles", .6)   # also rain, snow, sand; 0..1. Drying: wetness falls fast, puddles slowly
+kit.set_night(1.0)
+```
+Signals: custom data r = 0 red, .25 amber, .5 green, .75 dark. Set with `multimesh.set_instance_custom_data`.
+
+## Mesh channels, if you build your own road mesh
+road: UV = (s, x from the left border of the lane strip), UV2 = (strip width, distance to kerb, capped at 2), COLOR8 = (left line style, right line style, use*255, surface 0 asphalt 1 gutter 2 bike 3 concrete 4 no lanes). marks add CUSTOM0 = (across, along, width, length), CUSTOM1 = (kind, variant, param, seed). pave: UV = (s, across), UV2 = (distance to kerb, seed), COLOR8 = (surface, tint, paint, 0).
