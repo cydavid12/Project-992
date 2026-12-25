@@ -380,3 +380,9 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 04:14 UTC (clock), user: city lights matter. Assigned to rt/light for all cities, after its murk fault; per-city data in Runtime/places/<slug>/.
 - user: keep going, maximum quality for everything.
 - 04:15 UTC (clock), user: keep using everything built before, in all cities. Tracks rt/cast and rt/venue port the earlier libraries, events, stores, tunnels, schedule and sound into the live app.
+
+## 04:20 UTC (clock) USER: DO NOT DISTURB UNTIL DONE
+"Dont bother me just tell me when its done ... when u alert me it should be done and ready to put on my mac ... best quality with no mistakes."
+- No progress messages, no pictures, no questions. The coordinator decides everything itself with free, licensed means (silver: keep as built; no purchases; no Mac test requests).
+- One message at the end (target 27 December 01:40 UTC at the latest, earlier only if truly finished): the app package, install steps, honest list per place of what meets the standard and what does not, what was never tested on a Mac.
+- Only exception: something that only the user can do and that blocks the whole delivery.
