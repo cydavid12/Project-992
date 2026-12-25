@@ -130,7 +130,10 @@
     3.45,
     -797.58
    ],
-   "heading": 249.97
+   "heading": 249.97,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "park": {
    "slug": "miami-ocean",
@@ -158,7 +161,10 @@
     3.21,
     -444.43
    ],
-   "heading": 216.26
+   "heading": 216.26,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "ocean_end": {
    "slug": "miami-ocean",
@@ -172,7 +178,10 @@
     3.28,
     -31.43
    ],
-   "heading": 191.23
+   "heading": 191.23,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "roofs": {
    "slug": "miami-ocean",
@@ -205,7 +214,10 @@
     3.31,
     -768.42
    ],
-   "heading": 7.949999999999989
+   "heading": 7.949999999999989,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "north_night": {
    "slug": "miami-ocean",
@@ -219,7 +231,10 @@
     3.23,
     -404.61
    ],
-   "heading": 11.120000000000005
+   "heading": 11.120000000000005,
+   "still": 1,
+   "drive": 0,
+   "sim": 0
   },
   "drive": {
    "camera": "app",

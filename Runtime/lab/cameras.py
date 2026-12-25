@@ -16,6 +16,7 @@ C = ["causeway", "skyline", "rail", "asphalt", "watson", "over_bay"]; OD = ["oce
 r = lambda id, slug, shots, cond, hour, light, refs, **k: dict(id=id, slug=slug, condition=cond, hour=hour, light=light, refs=refs, shots=shots, **{"weather": "clear", "wetness": 0, **k})
 runs = [r("ocean_day", "miami-ocean", OD, "downtown day", 13, "day", "downtown_day"), r("ocean_night", "miami-ocean", OD[:4], "downtown night", 21.5, "night", "downtown_night"), r("ocean_rain", "miami-ocean", OD[:2], "rain by night", 21.5, "night", "wet_night", weather="rain", wetness=1), r("ocean_sunrise", "miami-ocean", [OD[2], OD[0]], "sunrise", 7.1, "golden", "low_sun"),
         r("bay_day", "miami", C, "waterfront day", 13, "coast", "waterfront"), r("bay_highway", "miami", ["causeway", "asphalt"], "highway", 15, "day", "highway"), r("bay_sunset", "miami", ["skyline"], "sunset", 17.5, "golden", "low_sun"), r("bay_fog", "miami", ["causeway", "skyline"], "fog", 8, "overcast", "fog", weather="fog")]
+for n in ("north_day", "north_night", "hotels", "pavement", "ocean_end"): out[n].update(still=1, drive=0, sim=0)
 out["drive"] = dict(camera="app", after=45); out["drive_later"] = dict(camera="app", after=600, still=0, drive=0, sim=0)
 J = ["ocean_drive", "north_day", "north_night", "hotels", "pavement", "ocean_end", "drive"]
 runs += [r("judge_" + n, "miami", J, "South Beach " + n, h, l, f) for n, h, l, f in (("1000", 10, "day", "miami_day"), ("1730", 17.4, "golden", "low_sun"), ("2130", 21.5, "night", "miami_night"))]
