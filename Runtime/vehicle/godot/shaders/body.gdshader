@@ -61,6 +61,9 @@ void fragment() {
 	// The engine takes the coat's normal from the mesh, so drops and waves must act through the base as well where the coat carries them.
 	if (s.coat > 0.01 && kind != 2) NORMAL = normalize(bent + to_view * s.coat_lean);
 	if (aniso > 0.0) { vec3 t = to_view * adir; t = normalize(t - NORMAL * dot(t, NORMAL)); TANGENT = t; BINORMAL = cross(NORMAL, t); ANISOTROPY = aniso; }
+	// The engine dims only soft light by occlusion. Reflections in arches, ducts and behind spokes must go dark too, more so when rough.
+	float open_ = clamp(pow(facing + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao, 0.0, 1.0); open_ = mix(0.04, 1.0, open_);
+	s.color *= mix(1.0, open_, s.metal); spec *= open_; s.coat *= open_;
 	ALBEDO = s.color; ROUGHNESS = clamp(s.rough, 0.03, 1.0); METALLIC = s.metal; SPECULAR = spec; AO = s.ao; AO_LIGHT_AFFECT = 0.15;
 	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = s.coat_rough;
 	if (kind == 4) EMISSION = vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0;

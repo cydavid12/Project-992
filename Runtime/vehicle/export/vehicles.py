@@ -57,7 +57,7 @@ def source(kind):
             B.append((V + p, N, F, M))
         if m.get("wing") and "wing" in parts:
             a = -m["wing"]["angle"][0]; R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); V, N, F, M = get("wing"); B.append((V @ R.T + m["wing"]["hinge"], N @ R.T, F, M))
-        b = np.cumsum([0] + [len(x[0]) for x in B]); body = tuple(np.concatenate([x[j] + (b[i] if j == 2 else 0) for i, x in enumerate(B)]) for j in range(4))
+        b = np.cumsum([0] + [len(x[0]) for x in B]); body = tuple(np.concatenate([x[j] + b[i] if j == 2 else x[j] for i, x in enumerate(B)]) for j in range(4))
         h = m["hubs"]; return dict(body=body, wheel_F=get("wheel_f"), wheel_R=get("wheel_r")), dict(WB=m["wb"], RF=m["radius"][0], RR=m["radius"][1], wheels={k: list(v) for k, v in h.items()}, L=m["size"][0], W=m["size"][1], H=m["size"][2], heads=[.68, m["nose"] - .35, .62], group="super")
     import traffic as tr, traffic_cars as tc, traffic_large as tl, traffic_small  # noqa: F401
     get = lambda q: (np.asarray(q.V, float), np.asarray(q.N, float), np.asarray(q.F), np.array(["T:" + {"LiveryR": "Livery", "LiveryL": "Livery", "LiveryBoxR": "LiveryBox", "LiveryBoxL": "LiveryBox"}.get(x, x) for x in q.M.astype(str)]))
@@ -122,13 +122,13 @@ def make(kind):
         info.append(tris); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
         for n in ("body", "wheel_F", "wheel_R"):
             P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n == "body" else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
-            if not at:
+            if not at or not len(I):
                 continue
             nn = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; uv = letters(P, np.array(pal)[M], n)
             if n == "body":
                 shade = ao.cast((P + nn * .002, nn, 3))
             else:
-                r = np.hypot(P[:, 1], P[:, 2]) / max(np.hypot(P[:, 1], P[:, 2]).max(), 1e-6); cull.init(np.concatenate([P[I]]).astype(np.float32)); shade = ao.cast((P + nn * .002, nn, 5)); cull.init(np.concatenate([whole, road]).astype(np.float32))
+                cull.init(P[I].astype(np.float32)); shade = ao.cast((P + nn * .002, nn, 5)); cull.init(np.concatenate([whole, road]).astype(np.float32))
             if n != "body" and lod < 2:
                 fused.append((n + f"_L{lod}", P, nn, I, M, uv, shade, False))
             else:
