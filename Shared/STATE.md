@@ -435,3 +435,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 06:16: venue merged, paused; 16 rows built. Seen: tunnel change convincing; shops good but interiors black by day and overlit at night (Hotel Coravel), surf shop OK; tunnel mouth shows a beige edge and dark holes beside the portal; one building kit landmark has rainbow glass (TSX-like screen). For its wake.
 - 06:18: rt/facades merged: 49 fronts on Ocean Drive 15th to 5th (set_path_15th_to_5th.jpg), best pictures so far by day; night pavement striped, kit repeats. Next: night, variety, Collins.
 - 06:20: MIAMI'S WHOLE SET PATH BUILT (879 tiles, 1.2 GB). DECIDED: rt/nature's place.py places all plants, worldgen's planter goes. Unseen: downtown, Brickell, Wynwood, Julia Tuttle. runtime to combine everything and report memory and size.
+- 06:24: facades: ten Mediterranean fronts, soft night pools, contact shade. Sent on: Collins and South Pointe.
