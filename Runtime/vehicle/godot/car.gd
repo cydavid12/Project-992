@@ -12,7 +12,7 @@ const REACH := [4.6, 16.0, 55.0, 0.0]              # a detail level is used up t
 var force_lod := -1
 var lamp_gain := 1.0
 var wet := 0.0
-var dirt := 0.12
+var dirt := 0.04
 var snow := 0.0
 var channels := {"running": 0.0, "head": 0.0, "brake": 0.0, "high_stop": 0.0, "indicator_l": 0.0, "indicator_r": 0.0, "plate": 0.0, "fog": 0.0}
 var body: Node3D
@@ -36,6 +36,7 @@ var _speed := 0.0
 var _probe: ReflectionProbe
 var _probe_at := 0.0
 var _spray: Array[GPUParticles3D] = []
+var _shade: Array[MeshInstance3D] = []
 var _wipe := 0.0
 var _wiping := false
 var _travel := {"FL": 0.0, "FR": 0.0, "RL": 0.0, "RR": 0.0}
@@ -67,11 +68,19 @@ func _ready() -> void:
 
 func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
 	m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.layers = 1 | 1 << 19; m.set_meta("lod", lod)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if lod == 2:          # shadows of the near levels come from this one: a third of the triangles, same outline to 3 mm
+		var sh := MeshInstance3D.new(); sh.mesh = m.mesh; sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)
+		for i in m.mesh.get_surface_count():
+			if m.mesh.surface_get_material(i).resource_name.begins_with("glass"): sh.set_surface_override_material(i, _none())
 	for i in m.mesh.get_surface_count():
 		var tag: String = m.mesh.surface_get_material(i).resource_name
 		var key := "%d|%s" % [lod, tag]
 		if not cache.has(key): cache[key] = _material(tag, lod)
 		m.set_surface_override_material(i, cache[key])
+
+static func _none() -> ShaderMaterial:
+	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; void vertex() { VERTEX = vec3(0.0); }"; return s
 
 func _material(tag: String, lod: int) -> ShaderMaterial:
 	var kind := tag.get_slice("|", 0); var atlas := tag.get_slice("|", 1); var s := ShaderMaterial.new(); var base := DIR + "car_L%d_%s_" % [lod, atlas]
@@ -82,7 +91,10 @@ func _material(tag: String, lod: int) -> ShaderMaterial:
 		s.set_shader_parameter("tints", t); s.render_priority = 1 if atlas == "body" else 0
 	else:
 		s.set_shader_parameter("t_color", load(base + "color.png")); s.set_shader_parameter("t_orm", load(base + "orm.png"))
-		if kind == "lamp": _lamp.append(s)
+		if kind == "lamp":
+			var c := PackedFloat32Array(); c.resize(96); var j := 0
+			for m: Dictionary in _info.materials: c[j] = float(m.get("transmission", 0.0)); j += 1
+			s.set_shader_parameter("clear_", c); _lamp.append(s)
 		else:
 			s.set_shader_parameter("kind", KINDS.get(kind, 0)); var n := base + "normal.png"
 			if ResourceLoader.exists(n): s.set_shader_parameter("t_normal", load(n)); s.set_shader_parameter("has_normal", true)
@@ -104,6 +116,8 @@ func set_lod(lod: int) -> void:
 		var l: int = m.get_meta("lod", 0); m.visible = lod < 0 or l == lod
 		m.visibility_range_begin = 0.0 if lod >= 0 or l == 0 else REACH[l - 1]; m.visibility_range_end = 0.0 if lod >= 0 else REACH[l]
 		m.visibility_range_begin_margin = 0.0 if l == 0 else REACH[l - 1] * 0.06; m.visibility_range_end_margin = REACH[l] * 0.06
+
+	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
 
 func _lights() -> void:
 	for side: float in [1.0, -1.0]:
@@ -127,7 +141,8 @@ func _shadow() -> void:
 
 func _make_probe() -> void:
 	_probe = ReflectionProbe.new(); _probe.size = Vector3(120, 60, 120); _probe.origin_offset = Vector3(0, 1.0, 0); _probe.position = Vector3(0, 0.0, 0); _probe.cull_mask = 0xFFFFFFFF & ~(1 << 19); _probe.reflection_mask = 1 << 19
-	_probe.max_distance = 300.0; _probe.enable_shadows = false; _probe.blend_distance = 1.0; _probe.update_mode = ReflectionProbe.UPDATE_ONCE; _probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; add_child(_probe)
+	_probe.max_distance = 300.0; _probe.enable_shadows = false; _probe.blend_distance = 1.0; _probe.update_mode = ReflectionProbe.UPDATE_ONCE; _probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
+	add_child(_probe)          # its ambient light: the road, not the lower half of the sky, lights the car from below
 
 func _make_spray() -> void:
 	for w: String in ["FL", "FR", "RL", "RR"]:

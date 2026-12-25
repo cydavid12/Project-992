@@ -30,24 +30,9 @@ def shelves(w, h, size):
     return x, y
 
 
-def charts(c):
-    """One chunk, unwrapped: points, normals, triangles, materials, flat coordinates in metres, chart number per point."""
-    import xatlas
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    P, N, I, M = c; a = xatlas.Atlas(); a.add_mesh(P, I, N); co = xatlas.ChartOptions(); co.max_iterations = 1; co.max_cost = 4.0
-    po = xatlas.PackOptions(); po.create_image = False; po.padding = 1; po.bruteForce = False; po.rotate_charts = True; po.texels_per_unit = 40.0        # coarse: its own packing is thrown away
-    a.generate(co, po); m, J, uv = a[0]; uv = uv * [a.width, a.height] / 40.0; e = J[:, [0, 1, 1, 2]].reshape(-1, 2)
-    _, c = connected_components(coo_matrix((np.ones(len(e), np.int8), e.T), shape=(len(m),) * 2), False)
-    # true size: xatlas rounds small charts up, so each is scaled back to the area it has in space
-    a3 = np.linalg.norm(np.cross(P[m[J[:, 1]]] - P[m[J[:, 0]]], P[m[J[:, 2]]] - P[m[J[:, 0]]]), axis=1); d1, d2 = uv[J[:, 1]] - uv[J[:, 0]], uv[J[:, 2]] - uv[J[:, 0]]
-    n = c.max() + 1; s3, s2 = np.bincount(c[J[:, 0]], a3, n), np.bincount(c[J[:, 0]], np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]), n)
-    k = np.sqrt(s3 / np.maximum(s2, 1e-12)); k = np.where(s2 > 1e-12, np.clip(k, .2, 5), 1.0)
-    return P[m], N[m], J.astype(np.uint32), M[m], uv * k[c][:, None], c
-
-
 def box(c):
-    """The same for far levels: neighbouring triangles that face the same way form a chart, seen along that axis."""
+    """One chunk, unwrapped: points, normals, triangles, materials, flat coordinates in metres, chart number per point.
+    Neighbouring triangles that face the same way form a chart, seen along that axis. (xatlas was tried: minutes, or no end at all, on panels this fine.)"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     P, N, I, M = c; n = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); ax = np.abs(n).argmax(1); s = ax * 2 + (np.take_along_axis(n, ax[:, None], 1)[:, 0] > 0)
@@ -56,8 +41,8 @@ def box(c):
     p = P[m]; r = np.arange(len(u)); return p, N[m], J.astype(np.uint32), M[m], np.stack([p[r, (ax + 1) % 3], p[r, (ax + 2) % 3]], 1), c
 
 
-def layout(chunks, size, lod):
-    R = [(charts if lod < 2 else box)(c) for c in chunks]; pad = 4 if size >= 4096 else 2; b = np.cumsum([0] + [r[5].max() + 1 for r in R]); C = np.concatenate([r[5] + b[i] for i, r in enumerate(R)]); UV = np.concatenate([r[4] for r in R])
+def layout(chunks, size):
+    R = [box(c) for c in chunks]; pad = 4 if size >= 4096 else 2; b = np.cumsum([0] + [r[5].max() + 1 for r in R]); C = np.concatenate([r[5] + b[i] for i, r in enumerate(R)]); UV = np.concatenate([r[4] for r in R])
     lo, hi = np.full((b[-1], 2), 9e9), np.full((b[-1], 2), -9e9); np.minimum.at(lo, C, UV); np.maximum.at(hi, C, UV); ext = hi - lo; best = None; a, z = 1.0, 20000.0
     turn = ext[:, 1] > ext[:, 0]; e = np.where(turn[:, None], ext[:, ::-1], ext)
     for _ in range(22):                                  # largest scale (texels per metre) that fits
@@ -83,7 +68,7 @@ def main(d, lod):
         same_wheels(d)
     out = {}
     for g, ks in G.items():
-        res, tpu, nc = layout([tuple(Q[k + "|" + c] for c in "PNIM") for k in ks], SIZE[g][lod], lod)
+        res, tpu, nc = layout([tuple(Q[k + "|" + c] for c in "PNIM") for k in ks], SIZE[g][lod])
         for k, r in zip(ks, res):
             for c, x in zip("PNIMU", r):
                 out[k + "|" + c] = x
