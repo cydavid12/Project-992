@@ -42,7 +42,7 @@ OWN = {}
 
 def own(slug):
     """Building rules of a place, Runtime/places/<slug>/style.py, or None. Hooks, all optional: STYLES, classify(city, h) -> (family, style key) or None, finish(city, h),
-    dress(city, m, h, w, rows, lod, rk, wc, top), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
+    dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
     if slug not in OWN:
         OWN[slug] = C.place_module(slug, "style")
     return OWN[slug]
@@ -670,6 +670,9 @@ class City:
                 w.box(m, "trim", x - .02, x + .02, z, z + 1.02, D - .05, D - .01, t, "flr")
 
     def shop_dress(self, m, h, w, row, lod, rk):
+        o = own(self.D["slug"])
+        if o and hasattr(o, "shop_dress"):                        # the place dresses its own shops: awnings, signs, shutters
+            return o.shop_dress(self, m, h, w, row, lod, rk)
         f, a, b, n, cw, hw, kind, v0, fh = row
         c = w.off + cw * (np.arange(n) + .5)
         for i, k, room, col, awn, sig, name, D, stripe in self.tenants(h, w, n):

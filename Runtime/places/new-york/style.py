@@ -108,7 +108,7 @@ def finish(city, h):
         h.glass = float(q["glass"])
     h.old = old
     h.seed = float(r.random())
-    h.shed = r.random() < .09 and h.near and not h.z_min
+    h.shed = r.random() < .16 and h.near and not h.z_min
 
 
 def bar(m, w, u0, v0, u1, v1, d0, d1, th, col, mat="trim"):
@@ -194,6 +194,69 @@ def storefront(m, h, w, row, lod, r):
     w.box(m, "trim", 0, L, hb, fh - .22, 0, .08, col * [.9, .9, .9, 1], "ftblr")
     w.box(m, "trim", 0, L, fh - .22, fh - .06, 0, .26, col, "ftblr")
     w.box(m, "trim", 0, L, fh - .06, fh + .02, 0, .36, col * [1.1, 1.1, 1.1, 1], "ftblr")
+
+
+CLOTH = [(.02, .10, .06), (.30, .03, .025), (.025, .045, .16), (.02, .02, .022), (.42, .39, .32), (.40, .22, .03), (.16, .02, .05), (.10, .16, .17)]
+
+
+def board(city, m, w, u0, u1, z0, z1, d, name, back):
+    """Sign board: the atlas names are 6 to 1, the rest of the board is plain."""
+    w.box(m, "trim", u0, u1, z0, z1, 0, d, back, "flrtb")
+    sh = min(z1 - z0 - .06, (u1 - u0 - .1) / 6)
+    c, z = (u0 + u1) / 2, (z0 + z1) / 2
+    city.sign(m, w, c - sh * 3, c + sh * 3, z - sh / 2, z + sh / 2, d + .012, name)
+
+
+def shop_dress(city, m, h, w, row, lod, rk):
+    """No two shops alike: awning, wide fascia, small board, sign across the pavement, closed shutter or nothing at all."""
+    from wg_buildings import Wall
+    f, a, b, n, cw, hw, kind, v0, fh = row
+    c = w.off + cw * (np.arange(n) + .5)
+    P = w.p
+    up = v0 + fh - b
+    r = C.rng(city.D["seed"], h.id, "shops", round(float(w.a[0]), 1), round(float(w.a[1]), 1))
+    for i, k, room, _, _, _, name, D, stripe in city.tenants(h, w, n):
+        u0, u1 = c[i] - hw, c[i + k - 1] + hw
+        t, L = r.random(), u1 - u0
+        col = np.array(CLOTH[int(r.integers(len(CLOTH)))]) * r.uniform(.6, 1.25)
+        dark = np.array([*np.clip(col * .55, .008, 1), .45])
+        if r.random() < .13:                                      # shut: roller grille down, sometimes half way
+            z0 = b * (.45 if r.random() < .25 else 0) + .02
+            for x in c[i:i + k]:
+                w.box(m, "roller", x - hw, x + hw, z0, b, 0, .045, np.array([*np.array([.30, .31, .31]) * r.uniform(.5, 1.1), .6]), "ftb")
+            if r.random() < .6 and up > .45:
+                board(city, m, w, u0, u1, b + .06, min(b + .62, v0 + fh - .05), .08, name, dark)
+            continue
+        if t < .36:                                               # awning, never quite as wide as the shop
+            x0, x1 = u0 + r.uniform(-.1, .12) * L, u1 - r.uniform(-.05, .3) * L
+            D, H1 = r.uniform(.7, 1.7), b + r.uniform(.05, min(.55, up - .05) if up > .15 else .06)
+            H0, val = H1 - r.uniform(.45, .95), r.uniform(.14, .32)
+            sc = np.array([*col, float(r.random() < .22)])
+            sag = -.05 * r.random()
+            xs = np.linspace(x0, x1, 4)
+            for e0, e1, s0, s1 in zip(xs[:-1], xs[1:], (0, sag, sag), (sag, sag, 0)):
+                uv = np.array([[e0 - x0, 0], [e1 - x0, 0], [e1 - x0, 1], [e0 - x0, 1]])
+                m.quads("awning", np.stack([P(e0, H0 + s0, D), P(e1, H0 + s1, D), P(e1, H1, .02), P(e0, H1, .02)])[None], uv=uv, col=sc)
+                m.quads("awning", np.stack([P(e0, H0 - val + s0, D), P(e1, H0 - val + s1, D), P(e1, H0 + s1, D), P(e0, H0 + s0, D)])[None], uv=uv * [1, .24], col=sc)
+            for u, sg in ((x0, 1), (x1, -1)):
+                m.add("awning", np.stack([P(u, H0, D), P(u, H1, .02), P(u, H0, .02)]), [[0, 1, 2]] if sg < 0 else [[0, 2, 1]], uv=[[0, 0], [1, 1], [1, 0]], col=sc)
+        elif t < .66 and up > .4:                                 # fascia over the whole shop
+            z = b + r.uniform(.0, .12)
+            board(city, m, w, u0 - .1, u1 + .1, z, min(z + r.uniform(.45, 1.0), v0 + fh - .04), r.uniform(.06, .22), name, dark)
+        elif t < .84 and up > .4:                                 # small board, off centre
+            q = min(L * r.uniform(.45, .7), 2.6)
+            x = r.uniform(u0, u1 - q)
+            board(city, m, w, x, x + q, b + .1, b + .1 + min(q / 5.2, up - .15), .07, name, dark)
+        if r.random() < .3:                                       # sign that stands out over the pavement
+            x, z, sh = r.uniform(u0 + .3, u1 - .3), v0 + fh + r.uniform(-.35, .5), r.uniform(.42, .8)
+            w.box(m, "trim", x - .06, x + .06, z, z + sh, .25, .25 + sh * 2.4, dark, "flrtbk")
+            for sg in (-1, 1):
+                A, E = w.p(x + sg * .062, 0, .25)[:2], w.p(x + sg * .062, 0, .25 + sh * 2.4)[:2]
+                q = Wall(*((A, E) if sg < 0 else (E, A)), w.z0)
+                if q.n @ (w.t * sg) < 0:
+                    q = Wall(q.b, q.a, w.z0)
+                e = sh * .39
+                city.sign(m, q, q.L / 2 - e * 3 * .98, q.L / 2 + e * 3 * .98, z + sh / 2 - e / 2, z + sh / 2 + e / 2, .004, (name + 7) % 32)
 
 
 def piers(m, h, w, up, top, lod):
@@ -362,6 +425,8 @@ def tile(city, m, i, j, lod):
             u += w.L
     if lod > 2:
         return
+    if lod < 2:
+        vents(city, m, i, j, s, L)
     r = L.get("red_steps", {})
     if r.get("outline") and inside(s.to_en(np.array([r["outline"][0]]))[0]):
         steps(city, m, s, np.array(r["outline"]))
@@ -375,6 +440,31 @@ def tile(city, m, i, j, lod):
             for a, e in zip(t[:-1], t[1:]):
                 drum(m, "trim", c, z + R * math.sin(a), z + R * math.sin(e), max(R * math.cos(a), .02), max(R * math.cos(e), .02), np.array([.5, .52, .55, .15]), 18)
             drum(m, "trim", c, z - 14, z + 24, .28, .12, np.array([.3, .3, .32, .4]), 8)
+
+
+def vents(city, m, i, j, s, L):
+    """Steam: the striped stacks of the street works at their mapped places, and thin plumes over some manholes of our choice."""
+    G = city.g
+    at = [(s.to_en(np.array([o["at"][:2]]))[0], True) for o in L["objects"] if o["kind"] == "steam_stack"]
+    for l in G.links:
+        if l.kind == "service" or l.bridge or not l.urban or l.length < 40:
+            continue
+        r = C.rng(G.seed, l.id, "steam")
+        for _ in range(r.poisson(l.length / 210)):
+            q = r.uniform(8, l.length - 8)
+            at.append((l.at(q, r.uniform(*sorted((float(np.interp(q, l.s, l.ul)) * .6, float(np.interp(q, l.s, l.ur)) * .6)))), False))
+    for p, stack in at:
+        if not (i * 256 <= p[0] < (i + 1) * 256 and -(j + 1) * 256 <= p[1] < -j * 256):
+            continue
+        z, r = float(G.H(p)), C.rng(G.seed, "plume", round(float(p[0]), 1))
+        z1 = z
+        if stack:
+            for k in range(6):
+                drum(m, "trim", p, z + k * .42, z + (k + 1) * .42, .24, .24, np.array([.50, .10, .012, .5]) if k % 2 == 0 else np.array([.55, .54, .50, .5]), 14)
+            z1 = z + 2.4
+        wd, hh = (2.6, 6.5) if stack else (float(r.uniform(1.6, 3.0)), float(r.uniform(2.0, 4.2)))
+        q = np.array([[-1, 0], [1, 0], [1, 1], [-1, 1]], float)
+        m.quads("steam", np.array([[[p[0], p[1], z1 + .03 + hh * y] for x, y in q]]), n=np.array([[0, 0, 1.]]), uv=np.array([[(x * .5 + .5, y) for x, y in q]]), uv2=(wd, hh), c0=(r.random() * 50, .5 if stack else .28, 0, 0))
 
 
 def steps(city, m, s, q):
