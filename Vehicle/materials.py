@@ -137,7 +137,7 @@ def Tire(g):
     col = g.v("SCALE", (1.0, 0.985, 0.965), scale=tone)
     rough = g.add(g.lerp(0.82, 0.60, side), g.add(g.mul(g.sub(blot, 0.5), 0.16),
                                                     g.mul(g.sub(ring, 0.5), g.mul(side, 0.12))))
-    return bsdf(g, col, rough, normal=g.grain(950.0, 0.30, (0.7, 4.0), 3.0), porosity=0.8, dirt=0.20,
+    return bsdf(g, col, rough, normal=g.grain(950.0, 0.30, (0.7, 4.0), 3.0), porosity=0.8, dirt=0.06,
                 Sheen_Weight=0.02, Sheen_Roughness=0.45, Specular_IOR_Level=0.36)
 
 

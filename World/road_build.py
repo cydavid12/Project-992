@@ -163,7 +163,9 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
     film = n.mul(film, n.m("MULTIPLY", W, 3.0, clamp=True))   # plain maths on a zero folds away: dry roads skip all this
     col = n.gain(col, n.lerp(1.0, .46, n.mul(damp, porous)))
     rough = n.lerp(rough, .42, n.mul(damp, .7))
-    coat = n.add(n.mul(damp, .38), n.mul(film, .62))
+    # a thin film breaks up: ruts shine, the coarse mix between them drains and stays dull
+    soak = n.step(-.10, .62, n.add(n.mul(ragged, .8), n.mul(wear, .45), n.mul(wetness, .35)))
+    coat = n.add(n.mul(damp, n.lerp(.06, .48, soak)), n.mul(film, .52))
     ripple = n.bump(n.noise(16.0, 2.0), .004, .10)
     mixn = n.node("ShaderNodeMix", data_type="VECTOR")
     for i, v in zip((0, 4, 5), (film, relief, ripple)):
@@ -177,7 +179,7 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
     for i, v in zip((0, 4, 5), (sm, normal, sn)):
         n.put(nm.inputs[i], v)
     return dict(Base_Color=n.mix(col, sc, sm), Roughness=n.lerp(rough, .72, sm), Normal=nm.outputs[1],
-                Coat_Weight=n.mul(coat, n.inv(sm)), Coat_Roughness=n.lerp(.33, .025, film), Coat_IOR=1.33,
+                Coat_Weight=n.mul(coat, n.inv(sm)), Coat_Roughness=n.lerp(n.lerp(.46, .24, soak), .025, film), Coat_IOR=1.33,
                 Coat_Normal=mixn.outputs[1], Specular_IOR_Level=.42)
 
 
