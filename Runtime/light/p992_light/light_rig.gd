@@ -332,7 +332,7 @@ func _update(dt: float) -> void:
 	e = log(pow(2.0, maxf(e, place.night_ev - 8.0)) + pow(2.0, place.night_ev)) / log(2.0)
 	e += lerpf(0.2, 0.55, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
 	# Real cameras place sunlit surfaces brighter than an incident meter would (Shared/PHOTOREAL.md rule 2).
-	e -= day_lift * smoothstep(-6.0, 8.0, alt)
+	e -= day_lift * smoothstep(-6.0, 8.0, alt) * (1.0 - 0.9 * closed)   # under a closed deck the sky itself is the brightest thing: keep its tone
 	e -= night_lift * smoothstep(0.0, -8.0, alt)
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
 	ev = ev_target if dt <= 0.0 or _snap > 0 else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))

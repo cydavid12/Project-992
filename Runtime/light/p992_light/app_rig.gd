@@ -22,7 +22,7 @@ func _init() -> void:
 	super()
 	manual = true
 	for g in GLOBALS:
-		if not g in RenderingServer.global_shader_parameter_get_list(): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+		if not ProjectSettings.has_setting("shader_globals/" + g): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	if OS.has_environment("P992_LIGHT"): quality = OS.get_environment("P992_LIGHT")   # test runs without a GPU: P992_LIGHT=test
 
 func shadow_distance(m: float) -> void:
