@@ -9,9 +9,12 @@ import os
 import sys
 
 import numpy as np
+import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import wg_common as C                                                     # noqa: E402
+import wg_common as C
+sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+import steady                                                     # noqa: E402
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box  # noqa: E402
 from shapely.ops import unary_union                                       # noqa: E402
 from shapely.strtree import STRtree                                       # noqa: E402
@@ -108,18 +111,23 @@ def profile(way, L, urban, dual, room):
     return {"lanes": lanes, "ul": -tot / 2 - pl - sl, "ur": tot / 2 + pr + sr, "pl": pl, "pr": pr, "w": w, "n": n}
 
 
-def bed_of(P):
+def bed_of(P, clip=None):
     """Surveyed carriageway of a place (place.json: extra.roadbed), or None."""
     r = (getattr(P, "extra", None) or {}).get("roadbed")
-    return unary_union([Polygon(q[0], [h for h in q[1:] if len(h) > 3]).buffer(.01) for q in r]) if r else None
+    if not r:
+        return None
+    g = [Polygon(q[0], [h for h in q[1:] if len(h) > 3]) for q in r]
+    g = unary_union([(q.intersection(clip) if clip is not None else q).buffer(.01) for q in g if clip is None or q.intersects(clip)])
+    shapely.prepare(g)
+    return g
 
 
 def fit(l, bed):
     """Edges of a link from the surveyed kerb line; lanes centred between them, the spare width is parking. Returns False where the survey has no road."""
-    B = bed.intersection(LineString(l.p).buffer(24)).boundary
     mid = l.p[1:-1] if len(l.p) > 3 else l.p
-    if B.is_empty or np.mean([bed.contains(Point(q)) for q in mid]) < .7:
+    if shapely.contains_xy(bed, mid[:, 0], mid[:, 1]).mean() < .7:
         return False
+    B = bed.intersection(LineString(l.p).buffer(24)).boundary
     e = np.full((2, len(l.s)), np.nan)
     for i, (q, r) in enumerate(zip(l.p, l.r)):
         for k, sg in ((0, -1), (1, 1)):
@@ -143,15 +151,21 @@ def fit(l, bed):
         room = ur - ul - 2 * g
         spare = room - n * 2.9
         both = 2 if spare >= 2 * pk else 1 if spare >= pk else 0
+        o = sorted(p["lanes"])
+        more = min(4, int((room - both * pk) // 3.1))
+        if n <= 2 and more > n:                                  # the map does not know how many lanes this wide road has: the survey does
+            two = o[0][2] != o[-1][2]
+            more = more // 2 * 2 if two else more
+            if more > n:
+                n, o = more, [(0, 0, -1 if two and i < more // 2 else o[-1][2]) for i in range(more)]
         w = min(3.7, max(2.6, (room - both * pk) / n))
         side = room - n * w                                      # what is left beside the lanes
         pl = side / 2 if both == 2 or not both else 0.0
         c = (ul + ur) / 2 + (pl - (side - pl)) / 2
-        o = sorted(p["lanes"])
         if rev:
             c, pl = -c, side - pl
         ln = [(c + (i + .5) * w - n * w / 2, w, d) for i, (_, _, d) in enumerate(o)]
-        out.append((a, b, {**p, "lanes": ln, "w": w, "ul": -ur if rev else ul, "ur": -ul if rev else ur, "pl": pl if pl > 1.9 else 0.0, "pr": side - pl if side - pl > 1.9 else 0.0}, rev))
+        out.append((a, b, {**p, "lanes": ln, "n": n, "w": w, "ul": -ur if rev else ul, "ur": -ul if rev else ur, "pl": pl if pl > 1.9 else 0.0, "pr": side - pl if side - pl > 1.9 else 0.0}, rev))
     l.prof = out
     return True
 
@@ -161,9 +175,9 @@ def build(slug):
     D = C.district(slug)
     P = geo.Place(D["geo_slug"])
     X = box(*D["detail_box"])
-    urb = Polygon(D["urban"]) if "urban" in D else X
+    urb = C.region(D["urban"]) if "urban" in D else X
     roads = {r["id"]: r for r in P.roads if (r["kind"] in MAIN or r["kind"] == "service") and not r["tunnel"] and LineString(r["xy"]).intersects(X)}
-    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3]
+    blds = [Polygon(b["rings"][0]).buffer(0) for b in P.buildings if len(b["rings"][0]) > 3 and (b.get("min_height") or 0) < 3]      # raised parts leave the ground whole
     btree = STRtree(blds)
     key = lambda p: (round(p[0], 1), round(p[1], 1))
     deg, use = {}, {}
@@ -253,7 +267,7 @@ def build(slug):
                     s = LineString(o.p).project(Point(l.at(l.length / 2)))
                     if o.heading(s) @ l.heading(l.length / 2) < -.8:
                         l.dual = True
-    bed = bed_of(P)
+    bed = bed_of(P, X.buffer(400))
     for l in links:
         if l.bridge or l.kind == "service":
             room = None
@@ -267,6 +281,7 @@ def build(slug):
             else:
                 room = None
         l.prof = [(a, b, profile(w, b - a if len(l.seg) == 1 else l.length, l.urban, l.dual, room), rev) for a, b, w, rev in l.seg]
+        l.prof = steady.hold(l.prof)                             # rt/streets: the centre line stays put when the lane count changes
         if l.bridge:                                             # a bridge keeps shoulders but never parking
             pass
         ul, ur = np.zeros(len(l.s)), np.zeros(len(l.s))

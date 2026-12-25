@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the zip for the owner: build/Project-992-mac.zip (app, install note, licences). Runs on Linux; needs setup_linux.sh --templates.
-set -euo pipefail; cd "$(dirname "$0")/.."; native/build.sh >/dev/null; rm -rf build/stage; mkdir -p build/stage
+set -euo pipefail; cd "$(dirname "$0")/.."; native/build.sh >/dev/null; diff -r ../director/paths director/paths >/dev/null || { echo 'director/paths is out of date: run tools/plug_in.sh'; exit 1; }; rm -rf build/stage; mkdir -p build/stage
 godot --headless --path . --import >/dev/null 2>&1
 godot --headless --path . --export-release macOS "build/Project 992.zip" >build/export.log 2>&1 || { tail -20 build/export.log; exit 1; }
 if grep -E '^(SCRIPT )?ERROR' build/export.log; then exit 1; fi

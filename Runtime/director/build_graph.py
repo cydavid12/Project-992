@@ -304,6 +304,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     PZ = np.concatenate([np.interp(np.linspace(0, 1, len(resample(q, 2.0))), E[i]["zs"] / E[i]["zs"][-1], E[i]["zv"]) for i, _, q in LP]); pr = cKDTree(PX).query_pairs(1.9, output_type="ndarray")
     pr = pr[(own[pr[:, 0]] != own[pr[:, 1]]) & (np.abs(PZ[pr[:, 0]] - PZ[pr[:, 1]]) < 3.6)]; bad = collections.Counter(tuple(sorted(p)) for p in own[pr].tolist()); more = set()
     for (i, k), n in bad.items():
+        if max(rank(E[i]), rank(E[k])) < 6 or n < 3: continue      # main roads and their ramps stay: cars there keep apart by following and by turns
         w = max((i, k), key=lambda x: (rank(E[x]), E[x]["layer"] == 0, clen(E[x]["lanes"][0])[-1] * -1)); more.add(E[w]["id"])
     tb = set(); lk = {j: [(i, l, cKDTree(resample(E[i]["lanes"][l], 1.0))) for i, l, z in L] for j, L in ends.items()}
     for c in C:
@@ -332,6 +333,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         else: tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
     C = [c for n, c in enumerate(C) if n not in gone_c]; stats["turns_over_other_lanes_dropped"] = len(gone_c)
     print("   with too tight or over lanes", len(tb), "roads", len(more), [(e, next((x['name'] for x in E if x['id'] == e), '')) for e in list(more)[:4]], [(a, b) for a, b in list(dbg)[:5]])
+    straight = {(E[c["a"]]["id"], E[c["b"]]["id"]) for c in C if c["dir"] == 0}; keep_t = {p for p in tb if p in straight}; tb -= keep_t; stats["straight_links_kept_though_close"] = len(keep_t)
     if (more - ban or tb - turn_ban) and len(ban) < 400 and depth < 6:
         return build(slug, ban | more, turn_ban | tb, depth + 1)
     stats.update(overlapping_roads_left_out=len(ban), impossible_turns_left_out=len(turn_ban), overlaps_left=len(bad))
@@ -388,7 +390,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         for m, (i, qi) in enumerate(Q):
             for n, (k, qk) in enumerate(Q):
                 if i == k or (C[i]["a"], C[i]["la"]) == (C[k]["a"], C[k]["la"]): continue
-                dd = T[n].query(qi)[0]; lim = (2.9 if C[i]["dir"] and C[k]["dir"] else 2.3) if C[i]["a"] == C[k]["a"] else 2.8
+                dd = T[n].query(qi)[0]; lim = 2.1 if C[i]["a"] == C[k]["a"] else 2.8          # side by side from one road is no conflict: it would starve one lane
                 h = np.flatnonzero(dd < lim)
                 if len(h):
                     st = C[i]["len"] / max(len(qi) - 1, 1); y = 0
@@ -410,9 +412,25 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
             if k == i or c["jump"] or C[k]["jump"]: continue
             q, t = resample(C[k]["p"], 1.0), cKDTree(resample(c["p"], 0.5)); far = np.flatnonzero(t.query(q)[0] > 2.6); sj.append(k); sd.append(float(far[0]) + 0.8 if len(far) else C[k]["len"] + 6.0)
         s0.append(len(sj))
-    stub = {c["b"] for c in C if c["tls"] and clen(E[c["b"]]["lanes"][0])[-1] < 12}; inner = 0     # one stop line per crossing: no second lamp on the stub in its middle
-    for c in C:
-        if c["a"] in stub and c["tls"]: c["tls"], c["link"] = None, -1; inner += 1
+    short = {i for i, e in enumerate(E) if clen(e["lanes"][0])[-1] < 13}; inner = moved_back = 0; sin, sout = collections.defaultdict(list), collections.defaultdict(list)     # one stop line per crossing
+    for c in C: sin[c["b"]].append(c); sout[c["a"]].append(c)
+    inside = {c["b"] for c in C if c["tls"] and c["b"] in short}
+    while True:                                               # stubs reached from a lamp, also over further stubs
+        more_in = {c["b"] for c in C if c["a"] in inside and c["b"] in short} - inside
+        if not more_in: break
+        inside |= more_in
+    for e in inside:
+        for c in sout[e]:
+            if c["tls"]: c["tls"], c["link"] = None, -1; inner += 1
+    for it in range(4):                                       # a lamp at the end of a stub that is entered without one belongs in front of the stub
+        for e in short:
+            L = [c for c in sout[e] if c["tls"]]
+            if not L or any(c["tls"] or c["jump"] for c in sin[e]) or not sin[e]: continue
+            m = min(L, key=lambda c: c["dir"] != 0)
+            for c in sin[e]: c["tls"], c["link"] = m["tls"], m["link"]
+            for c in L: c["tls"], c["link"] = None, -1
+            moved_back += 1
+    stats["lamps_moved_back"] = moved_back
     stats["inner_lamps_removed"] = inner
     # ---- signals: one shared cycle; the main approach's green starts travel together along its direction (green wave)
     cyc = float(P["cycle"]); to, tp, tn, toff, pdur, st = [], [], [], [], [], bytearray()

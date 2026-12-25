@@ -46,10 +46,10 @@
   "overture"
  ],
  "near_box": [
-  -2200,
-  -1200,
-  3900,
-  1600
+  -4350,
+  -2500,
+  4100,
+  4800
  ],
  "near_step": 2,
  "near_files": [
@@ -67,43 +67,67 @@
  ],
  "osm": "osm_miami",
  "box": [
-  -4500,
-  -2500,
-  3900,
-  2600
+  -5200,
+  -3300,
+  4200,
+  5700
  ],
  "detail_box": [
-  -1900,
-  -900,
-  3700,
-  1500
+  -4200,
+  -2350,
+  3900,
+  4650
  ],
  "default_height": 7.0,
  "tile": 256,
  "urban": [
   [
-   2380,
-   -900
+   [
+    2380,
+    -900
+   ],
+   [
+    3900,
+    -900
+   ],
+   [
+    3900,
+    4700
+   ],
+   [
+    2050,
+    4700
+   ],
+   [
+    2150,
+    1500
+   ],
+   [
+    2150,
+    300
+   ],
+   [
+    2380,
+    -100
+   ]
   ],
   [
-   3700,
-   -900
-  ],
-  [
-   3700,
-   1500
-  ],
-  [
-   2150,
-   1500
-  ],
-  [
-   2150,
-   300
-  ],
-  [
-   2380,
-   -100
+   [
+    -4300,
+    -2450
+   ],
+   [
+    -2330,
+    -2450
+   ],
+   [
+    -2330,
+    4750
+   ],
+   [
+    -4300,
+    4750
+   ]
   ]
  ],
  "street_angle": -10.0,
@@ -114,16 +138,16 @@
    -1200
   ],
   [
-   4200,
+   4600,
    -1200
   ],
   [
-   4200,
-   1900
+   4600,
+   5000
   ],
   [
    3200,
-   1900
+   5000
   ]
  ],
  "commercial_streets": [
@@ -133,7 +157,14 @@
   "5th Street",
   "Alton Road",
   "Lincoln Road",
-  "Espanola Way"
+  "Espanola Way",
+  "Biscayne Boulevard",
+  "Brickell Avenue",
+  "Northwest 2nd Avenue",
+  "41st Street",
+  "Arthur Godfrey Road",
+  "Southeast 2nd Avenue",
+  "Northeast 2nd Avenue"
  ],
  "paved_zones": [
   [
@@ -259,6 +290,26 @@
   }
  ],
  "concrete_streets": [
-  "MacArthur Causeway"
- ]
+  "MacArthur Causeway",
+  "Julia Tuttle Causeway"
+ ],
+ "glass_zone": [
+  [
+   -4300,
+   -2450
+  ],
+  [
+   -2330,
+   -2450
+  ],
+  [
+   -2330,
+   4750
+  ],
+  [
+   -4300,
+   4750
+  ]
+ ],
+ "path": "Runtime/director/paths/miami.json"
 }

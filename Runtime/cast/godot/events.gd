@@ -13,12 +13,19 @@ const SCENES := {
 	"speedboat": {"do": "boat", "a": "boat_speed", "v": 15.0}, "airboat": {"do": "none"}, "ferry": {"do": "boat", "a": "boat_ferry", "v": 7.0}, "distant_ferry": {"do": "boat", "a": "boat_big_ferry", "v": 9.0}, "fishing_boat": {"do": "boat", "a": "boat_fishing", "v": 4.0}, "sailboats": {"do": "boat", "a": "boat_yacht", "v": 3.0, "n": 3}, "longship": {"do": "boat", "a": "boat_longship", "v": 3.5}, "boat_aground": {"do": "boat", "a": "boat_speed", "v": 0.0, "shore": true},
 	"seaplane": {"do": "fly", "a": "seaplane", "v": 42.0, "h": 90.0}, "seaplane_lands": {"do": "fly", "a": "seaplane", "v": 33.0, "h": 40.0, "sink": 1.6}, "helicopter_rooftops": {"do": "fly", "a": "helicopter", "v": 28.0, "h": 110.0}, "avalanche_helicopter": {"do": "fly", "a": "helicopter", "v": 24.0, "h": 180.0}, "airship": {"do": "fly", "a": "airship", "v": 9.0, "h": 190.0}, "aircraft_lights": {"do": "fly", "a": "airliner", "v": 95.0, "h": 900.0}, "aircraft_low": {"do": "fly", "a": "airliner", "v": 80.0, "h": 380.0},
 	"hot_air_balloon": {"do": "fly", "a": "balloon", "v": 2.5, "h": 170.0, "drift": true}, "balloons": {"do": "fly", "a": "balloon", "v": 2.0, "h": 200.0, "drift": true, "n": 5}, "delivery_drones": {"do": "fly", "a": "drone", "v": 11.0, "h": 24.0, "n": 5, "gap": 5.0},
-	"bird_flock": {"do": "pass", "a": "seabird_flock", "h": 16.0}, "seabirds": {"do": "pass", "a": "seabird_flock", "h": 14.0}, "elysium_birds": {"do": "pass", "a": "seabird_flock", "h": 30.0}, "bats_moon": {"do": "pass", "a": "bats", "h": 22.0}, "falcon": {"do": "pass", "a": "falcon", "h": 1.0, "along": true}, "pigeons_burst": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
-	"dragon": {"do": "pass", "a": "dragon", "h": 70.0, "most": 420}, "giant_glider": {"do": "pass", "a": "giant_glider", "h": 62.0, "most": 420}, "wingsuit": {"do": "pass", "a": "wingsuit", "h": 260.0, "most": 420}, "gliding_hero": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0}, "cape_partner": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0},
+	"bird_flock": {"do": "pass", "a": "seabird_flock", "h": 11.0, "most": 75}, "seabirds": {"do": "pass", "a": "seabird_flock", "h": 10.0, "most": 75}, "elysium_birds": {"do": "pass", "a": "seabird_flock", "h": 30.0}, "bats_moon": {"do": "pass", "a": "bats", "h": 11.0, "most": 70}, "falcon": {"do": "pass", "a": "falcon", "h": 1.0, "along": true}, "pigeons_burst": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
+	"dragon": {"do": "pass", "a": "dragon", "h": 55.0, "most": 420}, "giant_glider": {"do": "pass", "a": "giant_glider", "h": 58.0, "most": 420}, "wingsuit": {"do": "pass", "a": "wingsuit", "h": 200.0, "most": 420}, "gliding_hero": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0}, "cape_partner": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0},
 	"acrobat_lines": {"do": "pass", "a": "acrobat", "h": 25.0, "along": true, "most": 100, "tall": 18.0}, "acrobat_silhouette": {"do": "ledge", "a": "ledge_watcher"}, "ledge_figure": {"do": "ledge", "a": "ledge_watcher"}, "gargoyle_figure": {"do": "ledge", "a": "ledge_watcher"},
-	"hologram_fish": {"do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
-	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
+	"hologram_fish": {"off": "not visible in the picture yet", "do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
+	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones", "off": "not visible in the picture yet"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
 	"steam_burst": {"do": "steam"}, "geyser": {"do": "geyser"}, "petals": {"do": "petals"}, "holiday_lights": {"do": "strings"}, "halloween_lights": {"do": "strings", "warm": true},
+	"villain_chase": {"do": "cross", "a": "villain_chase", "off": "reads as a dark blob"}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
+	"train_passes": {"do": "mover"}, "metro": {"do": "mover"}, "freight_train": {"do": "mover"}, "steam_train": {"do": "mover"},
+	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 60, "side": -3.6, "rows": 5, "confetti": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
+	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 160, "wash": [1.0, 0.42, 0.40], "scale": 1.7}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
+	"floating_temple": {"do": "hover", "a": "floating_temple", "up": 0.17}, "floating_island": {"do": "hover", "a": "floating_temple", "up": 0.13}, "second_moon": {"do": "sky", "f": "moon"}, "partial_rainbow": {"do": "sky", "f": "rainbow", "day": true}, "steam_rainbow": {"do": "sky", "f": "rainbow", "day": true, "steam": true},
+	"waterspout": {"do": "bank", "size": 260.0, "n": 46, "column": true, "tone": [0.42, 0.45, 0.48]}, "sand_wall": {"do": "bank", "size": 1500.0, "n": 40, "wide": 7000.0, "tone": [0.62, 0.44, 0.26]}, "powder_slide": {"do": "bank", "size": 120.0, "n": 46, "slide": true, "tone": [0.92, 0.94, 0.97]}, "fissure_glow": {"do": "sky", "f": "glow"}, "lava_river": {"do": "sky", "f": "glow"}, "sun_shaft": {"do": "sky", "f": "shaft", "day": true}, "smoke_trail": {"do": "sky", "f": "trail", "day": true},
+	"fountain_show": {"do": "fountain"},
 }
 var missed := {}; var played := {}
 var guests: Array = []                 # for the director: our vehicles and wrecks
@@ -28,6 +35,19 @@ var _water := {}; var _ledges := PackedVector3Array(); var _ledge_a := PackedFlo
 var _trail := PackedVector3Array()     # where the Porsche has been, newest last, 2 m apart
 var _ahead := PackedVector3Array()
 var ctx := {}
+
+func _init() -> void: add_to_group("event_player")
+
+## What stands in the picture now: [{id, t0}]. For the collection and the sound.
+func showing() -> Array:
+	var cam := get_viewport().get_camera_3d(); var out := []
+	if cam == null: return out
+	for s: Dictionary in _on.values():
+		if s.do == "mover" or s.do == "strings" and (ctx.night < 0.05 or s.lines.is_empty()): continue
+		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.t0}); continue
+		var at: Array = s.nodes.filter(func(n: Node) -> bool: return n is Node3D and n.is_visible_in_tree() and cam.is_position_in_frustum((n as Node3D).global_position))
+		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.t0})
+	return out
 
 func open(dir: String) -> void:
 	for k: String in _on.keys(): _end(k)
@@ -54,6 +74,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 func _offer(e: Dictionary) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
 	if _done.has(k): return
+	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; return
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e; s.t = 0.0; s.nodes = []
 	if s.has("a"):
@@ -170,6 +191,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		n.drive(st, delta)
 		if s.has("paint"): var x: Array = s.paint; n._put("paint", Vector4(x[0], x[1], x[2], x[3]))
 		if s.get("siren", false): _siren(s, n, s.t)
+		if s.get("hop", false): n.position.y += absf(sin(s.t * 5.2)) * 0.16 * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0); n.rotation.x = 0.05 * sin(s.t * 5.2) * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0)
 		if s.get("trail", false): _ribbon(s, rel(p) + Vector3(0, 0.55, 0) - d * -0.9)
 		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": 4.6, "width": 1.95, "hazard": false, "ahead_m": c.s})
 		if (c.s > -45.0 if s.way != "pass" else c.s < 232.0) and not (s.way == "pace" and c.s > 230.0) and s.t < 75.0: alive = true
@@ -190,13 +212,13 @@ func _ribbon(s: Dictionary, p: Vector3) -> void:
 
 # ---------------------------------------------------------------- crashes
 func _open_crash(s: Dictionary) -> String:
-	var info := 70.0; var from := clampf(float(s.e.distance), 95.0, 150.0); var at := straight(from, info)
+	var info := 60.0; var from := clampf(float(s.e.distance), 95.0, 150.0) if s.at == "road" else clampf(float(s.e.distance), 52.0, 95.0); var at := straight(from, info)
 	if at < 0.0: return "wait"
 	var side := 0.0
 	if s.at == "lane":
-		side = oncoming(at + 35.0)
+		side = oncoming(at + 10.0)
 		if side == 0.0 or absf(side) < 2.9: return "wait"
-	var q := way(at + (52.0 if s.at == "lane" else 0.0), side); var d: Vector3 = -q[1] if s.at == "lane" else q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); return ""
+	var q := way(at + (8.0 if s.at == "lane" else 0.0), side); var d: Vector3 = -q[1] if s.at == "lane" else q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); return ""
 
 func _run_crash(s: Dictionary, _delta: float, _traffic: Array) -> bool:
 	var a: CastActor = s.actor; var t: float = fmod(s.t, a.seconds) if s.get("loop", false) else s.t; a.at(t); a.position = rel(s.p); var over: bool = s.t >= a.seconds
@@ -250,10 +272,11 @@ func _run_boat(s: Dictionary, delta: float, _t: Array) -> bool:
 
 # ---------------------------------------------------------------- air
 func _open_fly(s: Dictionary) -> String:
-	var r := clampf(float(s.e.distance), 150.0 if s.a != "drone" else 45.0, 5000.0); var h: float = float(s.h) * (1.0 if r < 1500.0 else r / 1500.0); var b: float = float(s.e.bearing) * 0.8; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -b); var cross := out.rotated(Vector3.UP, PI * 0.5 * float(s.e.side)).rotated(Vector3.UP, 0.25 * sin(float(s.e.seed % 100)))
-	var mid := Vector3(ctx.x, ctx.y + h, ctx.z) + out * r; s.fleet = []; s.d = cross; s.box = 0.0
+	# The chase camera sees 27 degrees to each side and about 13 up; houses close the sides. So: near the middle, low above the roofs, on a slanting course.
+	var least := 45.0 if s.a == "drone" else 260.0; var r := clampf(float(s.e.distance), least, 5000.0); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.22); var h := clampf(r * 0.17, minf(float(s.h), 24.0), maxf(float(s.h), r * 0.13)); var turn := (0.75 + 0.35 * sin(float(int(s.e.seed) % 100))) * float(s.e.side); var course := out.rotated(Vector3.UP, turn)
+	var way_ := float(s.v) * (float(s.e.t1) - float(s.e.t0)); var mid := Vector3(ctx.x, ctx.y + h, ctx.z) + out * r; s.fleet = []; s.d = course
 	for k in int(s.get("n", 1)):
-		var g := float(s.get("gap", 130.0)); var q := mid - cross * (float(s.v) * 0.45 * (float(s.e.t1) - float(s.e.t0)) if not s.get("drift", false) else 0.0) - cross * g * k + Vector3(0, sin(k * 2.4) * g * 0.35, 0) + out * cos(k * 1.7) * g * 0.8; var a := _actor(s, q, yaw_of(cross)); a.far_level = 1200.0; s.fleet.append([a, q])
+		var g := float(s.get("gap", 130.0)); var q := mid - course * (minf(way_ * 0.3, r * 0.35) if not s.get("drift", false) else 0.0) - course * g * k + Vector3(0, sin(k * 2.4) * g * 0.25, 0) + out * cos(k * 1.7) * g * 0.8; var a := _actor(s, q, yaw_of(course)); a.far_level = 1200.0; s.fleet.append([a, q])
 	return ""
 
 func _run_fly(s: Dictionary, delta: float, _t: Array) -> bool:
@@ -277,8 +300,9 @@ func _open_pass(s: Dictionary) -> String:
 		if s.has("tall") and not _walled(p, float(s.tall)): return "wait"
 	else:
 		var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); p = Vector3(ctx.x, ctx.y, ctx.z) + out * r; d = out.rotated(Vector3.UP, 1.2 * float(s.e.side))
-	s.actor = _actor(s, p + Vector3(0, float(s.h), 0), yaw_of(d)); s.actor.far_level = 160.0
-	if s.get("holo", false): s.actor.set_look("gain", 0.35)
+	s.actor = _actor(s, p + Vector3(0, float(s.h), 0), yaw_of(d)); s.actor.far_level = 160.0; s.actor.scale = Vector3.ONE * float(s.get("scale", 1.0))
+	if s.has("wash"): s.actor.set_look("wash", Color(s.wash[0], s.wash[1], s.wash[2]))
+	if s.get("holo", false): s.actor.set_look("gain", 1.6)
 	return ""
 
 func _run_pass(s: Dictionary, _d: float, _t: Array) -> bool:
@@ -329,7 +353,7 @@ func _run_stand(s: Dictionary, _d: float, _t: Array) -> bool:
 # ---------------------------------------------------------------- effects
 func _open_steam(s: Dictionary) -> String:
 	var at := clampf(float(s.e.distance), 26.0, 80.0); var q := way(at, 1.9 * float(s.e.side)); s.p = q[0]
-	var f = CastFx.cloud({"color": Color(0.82, 0.83, 0.85), "size": 3.4, "grow": 5.0, "life": 4.2, "n": 60, "speed": Vector3(0, 2.6, 0), "spread": 10.0, "gravity": Vector3(ctx.wind.x * 0.10, 0.25, ctx.wind.y * 0.10), "drag": 0.3, "alpha": 0.42}); add_child(f); s.nodes.append(f); s.f = f; return ""
+	var f = CastFx.cloud({"color": Color(0.93, 0.93, 0.92), "size": 3.0, "grow": 5.0, "life": 4.2, "n": 60, "speed": Vector3(0, 2.6, 0), "spread": 10.0, "gravity": Vector3(ctx.wind.x * 0.10, 0.25, ctx.wind.y * 0.10), "drag": 0.3, "alpha": 0.42}); add_child(f); s.nodes.append(f); s.f = f; return ""
 func _run_steam(s: Dictionary, _d: float, _t: Array) -> bool: s.f.position = rel(s.p); s.f.emitting = s.t < 12.0; return s.t < 17.0 and along(s.p) > -30.0
 
 func _open_geyser(s: Dictionary) -> String:
@@ -369,6 +393,94 @@ func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
 	return ctx.now < float(s.e.t1)
 
 func _open_sky(s: Dictionary) -> String:
-	if s.f != "rocket" and ctx.night < 0.25: return "too light"
+	if s.f != "rocket" and not s.get("day", false) and ctx.night < 0.25: return "too light"
 	var n: Node3D = load("res://cast/skyshow.gd").new(); add_child(n); s.nodes.append(n); s.n = n; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.4, 0.4)); n.start(s, out, ctx); return ""
 func _run_sky(s: Dictionary, delta: float, _t: Array) -> bool: return s.n.run(s.t, delta, ctx, self) and ctx.now < float(s.e.t1) + 4.0
+
+# ---------------------------------------------------------------- side streets, tracks, crowds
+## Where a street crosses our way between a and b metres ahead: [point, direction] or [].
+func crossing(a: float, b: float) -> Array:
+	var g: Object = ctx.graph
+	if g == null: return []
+	for s in range(int(a), int(b), 6):
+		var q := way(s); var p: Vector3 = q[0]; var d: Vector3 = q[1]; var sides := [false, false]; var found := Vector2.ZERO
+		for e: int in g.edges_near(p.x, p.z, 26.0):
+			var l: int = g.edge_lane0[e]; var n: float = g.lane_len[l]
+			for u in [0.0, n]:
+				var h: Vector2 = g.dir(l, u); var x: Vector3 = g.pos(l, u)
+				if absf(h.x * d.x + h.y * d.z) < 0.3 and absf(x.y - p.y) < 1.5 and n > 30.0: sides[0 if (x.x - p.x) * -d.z + (x.z - p.z) * d.x > 0.0 else 1] = true; found = h
+		if sides[0] and sides[1]: return [p, Vector3(found.x, 0, found.y)]
+	return []
+
+func _open_cross(s: Dictionary) -> String:
+	var q := crossing(45.0, 130.0)
+	if q.is_empty(): return "wait"
+	s.p = q[0]; s.d = q[1] * float(s.e.side)
+	if s.has("a"): s.actor = _actor(s, q[0], yaw_of((q[1] as Vector3).cross(Vector3.UP)))
+	else: s.car = _car(s.car, int(s.e.seed)); s.nodes.append(s.car)
+	return ""
+
+func _run_cross(s: Dictionary, _d: float, _t: Array) -> bool:
+	if s.has("actor"): s.actor.at(s.t); s.actor.position = rel(s.p); return s.t < s.actor.seconds
+	var x = -95.0 + float(s.v) * s.t; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.v, "night": ctx.night, "wetness": ctx.wetness}, _d); n._put("paint", Vector4(s.paint[0], s.paint[1], s.paint[2], s.paint[3])); _siren(s, n, s.t)
+	guests.append({"id": "cross", "x": p.x, "z": p.z, "yaw": yaw_of(s.d), "speed": s.v, "length": 4.7, "width": 1.9, "hazard": false, "ahead_m": along(p)}); return x < 110.0
+
+func _open_rail(s: Dictionary) -> String:
+	var side := oncoming(90.0)
+	if side == 0.0: return "wait"
+	s.side = side; s.s = 200.0; s.actor = _actor(s, way(200.0, side)[0], 0.0); return ""
+func _run_rail(s: Dictionary, delta: float, _t: Array) -> bool:
+	s.s -= (float(s.v) + ctx.speed) * delta; var q := way(s.s, s.side); s.actor.position = rel(q[0]); s.actor.rotation.y = yaw_of(-q[1]); s.actor.at(fmod(s.t, s.actor.seconds)); s.actor.set_look("lamp", 0.4 + ctx.night); return s.s > -40.0 and s.t < 90.0
+
+func _open_mover(_s: Dictionary) -> String: return ""              # the director's own train is drawn by movers.gd
+func _run_mover(s: Dictionary, _d: float, _t: Array) -> bool: return s.t < 1.0
+
+var _crowd: CastCrowd
+func _open_folk(s: Dictionary) -> String:
+	if s.get("confetti", false) and not ctx.reacts: return "traffic cannot react yet"
+	if s.get("umb", false) and ctx.rain < 0.12: return "dry"
+	if _crowd == null: _crowd = CastCrowd.new(); add_child(_crowd)
+	if _crowd.info.is_empty() or s.get("season", "") != ctx.season: _crowd.load_season(ctx.season)
+	s.side = float(s.side) if s.side < 0.0 else float(s.side) * float(s.e.side); var at := clampf(float(s.e.distance), 40.0, 110.0); s.p = way(at)[0]; s.at = 0.0; s.folk = []; var rows := int(s.get("rows", 1)); var list: PackedInt32Array = _crowd.hikers if s.get("hike", false) and not _crowd.hikers.is_empty() else _crowd.walkers
+	for k in int(s.n): var h := hash([s.e.seed, k]) & 0x7fffffff; s.folk.append([list[h % list.size()], (h >> 8) % 16, (k / rows) * 1.5 + (h % 10) * 0.05, (k % rows - (rows - 1) * 0.5) * 1.05 + ((h >> 5) % 10) * 0.03, (h >> 12) % 20 * 0.1])
+	s.line = []; for i in 40: s.line.append(way(at + i * 3.0 - 45.0, s.side))
+	if s.get("lamps", false): s.pts = CastFx.Points.new(int(s.n)); add_child(s.pts); s.nodes.append(s.pts)
+	if s.get("confetti", false): var f := CastFx.cloud({"color": Color(0.8, 0.8, 0.75), "size": 0.07, "grow": 1.0, "life": 9.0, "n": 900, "speed": Vector3(0.4, -0.9, 0), "spread": 50.0, "gravity": Vector3(0, -0.35, 0), "box": Vector3(14, 5, 40), "alpha": 1.0, "reach": 70.0}); add_child(f); s.nodes.append(f); s.paper = f
+	return ""
+
+func _run_folk(s: Dictionary, delta: float, _t: Array) -> bool:
+	s.at += 1.15 * delta; var i := 0
+	for q: Array in s.folk:
+		var m: float = 60.0 + (s.at - q[2]) * -1.0; var f := clampf(m / 3.0, 0.0, 38.9); var a: Array = s.line[int(f)]; var b: Array = s.line[int(f) + 1]; var d: Vector3 = -a[1]; var p: Vector3 = (a[0] as Vector3).lerp(b[0], f - int(f)) + Vector3(-d.z, 0, d.x) * float(q[3]); var r := rel(p); var clip := "walk_umbrella" if s.get("umb", false) and _crowd.has_clip(q[0], "walk_umbrella") else "walk_walk"
+		_crowd.add(q[0], q[1], r, yaw_of(d), _crowd.row(q[0], clip, s.at + q[4]), 0, 0, r.distance_to(ctx.eye), clip == "walk_umbrella")
+		if s.has("pts"): s.pts.put(i, r + Vector3(-d.z, 0, d.x) * 0.32 + Vector3(0, 0.95, 0) + d * 0.2, 0.42, Color(1.0, 0.55, 0.20) * 3.0)
+		i += 1
+	_crowd.flush()
+	if s.has("paper"): s.paper.position = rel(s.p) + Vector3(0, 16, 0)
+	var go = ctx.now < float(s.e.t1) and along(s.p) > -70.0
+	if not go: _crowd.flush()
+	return go
+
+# ---------------------------------------------------------------- big far things
+func _open_hover(s: Dictionary) -> String:
+	var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); var r := clampf(float(s.e.distance), 900.0, 6000.0); s.actor = _actor(s, Vector3(ctx.x, ctx.y + r * float(s.up), ctx.z) + out * r, yaw_of(-out)); s.actor.far_level = 1e6; return ""
+func _run_hover(s: Dictionary, _d: float, _t: Array) -> bool:
+	s.actor.at(fmod(s.t, s.actor.seconds * 2.0) if fmod(s.t, s.actor.seconds * 2.0) < s.actor.seconds else s.actor.seconds * 2.0 - fmod(s.t, s.actor.seconds * 2.0)); s.actor.position = rel(s.p) + Vector3(0, sin(s.t * 0.1) * 6.0, 0); return ctx.now < float(s.e.t1) and along(s.p) > 0.0
+
+func _open_bank(s: Dictionary) -> String:
+	var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); var r := clampf(float(s.e.distance), 700.0, 8000.0); s.p = Vector3(ctx.x, ctx.y, ctx.z) + out * r; var z := float(s.size); var wide := float(s.get("wide", 0.0)); var col: bool = s.get("column", false)
+	if col and _water.is_empty(): return "no water in view"
+	var f := CastFx.cloud({"color": Color(s.tone[0], s.tone[1], s.tone[2]), "size": z, "grow": 1.6 if not s.get("slide", false) else 4.0, "life": 26.0 if not s.get("slide", false) else 9.0, "n": s.n, "speed": Vector3(0, 34.0, 0) if col else Vector3(0, 3, 0), "spread": 2.0 if col else 80.0, "box": Vector3(18, 5, 18) if col else Vector3(maxf(wide * 0.5, 60.0), z * 0.25, 60), "alpha": 0.8, "reach": 5000.0}); f.preprocess = 26.0 if not s.get("slide", false) else 0.0; add_child(f); s.nodes.append(f); s.f = f; f.rotation.y = yaw_of(out); return ""
+func _run_bank(s: Dictionary, _d: float, _t: Array) -> bool:
+	s.f.position = rel(s.p) + (Vector3(0, 240.0 - s.t * 13.0, 0) if s.get("slide", false) else Vector3(0, float(s.size) * 0.2, 0)); return ctx.now < float(s.e.t1)
+
+func _open_fountain(s: Dictionary) -> String:
+	var p := water_near(maxf(float(s.e.distance), 200.0), 900.0)
+	if p == Vector3.INF: return "no water in view"
+	s.p = p; s.jets = []; var side := Vector3(-ctx.fwd.y, 0, ctx.fwd.x)
+	for k in 13: var f := CastFx.cloud({"color": Color(0.90, 0.93, 0.95), "size": 5.0, "grow": 5.0, "life": 3.6, "n": 46, "speed": Vector3(0, 24.0 + 14.0 * float(k % 3 == 0), 0), "spread": 2.5, "gravity": Vector3(0, -12.0, 0), "alpha": 0.6, "reach": 60.0}); add_child(f); s.nodes.append(f); s.jets.append([f, side * (k - 6) * 11.0])
+	return ""
+func _run_fountain(s: Dictionary, _d: float, _t: Array) -> bool:
+	var k := 0
+	for j: Array in s.jets: j[0].position = rel(s.p + j[1]); j[0].emitting = sin(s.t * 0.9 + k * 0.55) > -0.25; k += 1
+	return ctx.now < float(s.e.t1)

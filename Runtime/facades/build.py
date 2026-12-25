@@ -14,8 +14,8 @@ class Site:
     def __init__(self, b, street, spec, signs):
         fp = np.array(b["footprint"], float)
         if np.allclose(fp[0], fp[-1]): fp = fp[:-1]
-        c = fp.mean(0); k = int(np.argmin(np.linalg.norm(street - c, axis=1))); a = street[max(k - 3, 0)]; e = street[min(k + 3, len(street) - 1)]
-        t = (e - a) / np.linalg.norm(e - a); n = np.array([t[1], -t[0]])
+        c = fp.mean(0); k = int(np.argmin(np.linalg.norm(street - c, axis=1)))
+        near = street[np.linalg.norm(street - street[k], axis=1) < 70.0]; t = np.linalg.svd(near - near.mean(0))[2][0]; n = np.array([t[1], -t[0]])      # street direction: best line through its points nearby
         if n @ (street[k] - c) < 0: n = -n
         t = np.array([-n[1], n[0]])                       # along the front, to the right as seen from the street
         u = (fp - c) @ t; v = (fp - c) @ n
@@ -25,6 +25,7 @@ class Site:
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
         self.H = float(b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
         self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
+        self.flat = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))])      # the same without rounded corners: for what stands in front
         self.plan = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))], spec.get("corners", [0, 0, 0, 0]))
 
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
@@ -35,17 +36,20 @@ def main():
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     street = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in json.load(open(os.path.join(src, "network.json")))["links"] if l["name"] == place.STREET for p in l["xyz"]}, key=lambda p: p[1]))
-    signs = Signs(ROOT); ids = []
-    for pre, spec in place.BUILDINGS.items():
+    signs = Signs(ROOT); ids = []; specs = dict(place.BUILDINGS)
+    if hasattr(place, "auto"): specs.update(place.auto(B, street, set(specs) | set(getattr(place, "REMOVE", []))))
+    for pre, spec in specs.items():
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
         s = Site(B[bid], street, spec, signs); spec["make"](s, spec); tr = []
-        for lod in range(4): g = s.m.collect(lod); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
-        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "objects": s.objects,
-                   "triangles": tr, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
+        for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
+        g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
+        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
+                   "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
     signs.save(os.path.join(out, "signs.png"))
+    ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 
 

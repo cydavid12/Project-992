@@ -5,6 +5,7 @@ const Graph := preload("road_graph.gd")
 const Seeds := preload("seeds.gd")
 const DT := 0.1
 const CAP := 128
+const GUESTS := 16                       # places for vehicles and obstacles that others draw (slots CAP and up)
 const KINDS := {   # length, width, acceleration
 	"compact": [4.0, 1.75, 1.5], "hatch": [4.3, 1.8, 1.5], "sedan": [4.8, 1.85, 1.5], "estate": [4.8, 1.85, 1.4], "suv": [4.7, 1.9, 1.4], "suv_large": [5.1, 2.0, 1.4], "kei": [3.4, 1.48, 1.3], "kei_van": [3.4, 1.48, 1.2],
 	"taxi_yellow": [4.9, 1.85, 1.6], "taxi_suv": [4.8, 1.9, 1.6], "taxi_black": [4.5, 1.8, 1.4], "taxi_cream": [4.8, 1.85, 1.5], "van": [5.3, 2.0, 1.2], "delivery_van": [6.6, 2.2, 1.1], "box_truck": [8.0, 2.4, 0.9],
@@ -19,7 +20,7 @@ const REGION := {
 	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4}}
 const EGO_LEN := 4.57
 const PULL := 9.0               # metres driven while moving to or from the kerb
-const KERB := 2.25              # from the middle of the outer lane to the middle of a parked car
+const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
 
 var g: Graph
 var rng: RandomNumberGenerator
@@ -75,6 +76,8 @@ var xwait := {}
 var route := PackedInt32Array()
 var ridx := 0
 var needs_route := false
+var plan := {}
+var strict := false                      # the Porsche keeps to its route: it waits for a gap rather than take another turn
 var jumped := false
 var mu := 1.0
 var pace := 1.0
@@ -86,6 +89,7 @@ var _near := PackedInt32Array()
 var _near_w := PackedFloat32Array()
 var _near_at := Vector2(1e9, 1e9)
 var perf := PackedInt64Array([0, 0, 0, 0, 0])   # microseconds: tables, people, drive, move, populate
+var seen_as := []                        # gap, speed ahead, line, wanted speed, for the tests
 var why := []                            # last reason a turn was refused, for the tests
 var stat := {"spawn": 0, "despawn": 0, "red_npc": 0, "red_ego": 0, "hard_ego": 0, "hard_npc": 0, "towed": 0, "missed": 0, "lane_changes": 0, "parked": 0, "left_parking": 0, "ped_groups": 0, "ped_hit": 0, "ego_stuck": 0, "overlap": 0, "ego_wait_max": 0.0, "goals": 0, "gave_way": 0, "held_at_line_ego": 0, "held_at_line_npc": 0}
 
@@ -95,13 +99,14 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	rng = r
 	rng_ped = rp
 	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, parked_at, far]:
-		x.resize(CAP)
+		x.resize(CAP + GUESTS)
 	for i in CAP:
 		kind.append("")
 		path.append(PackedInt32Array())
 		start.append(PackedFloat64Array())
 		held.append([])
 		why.append("")
+		seen_as.append(Vector4())
 
 
 func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
@@ -169,7 +174,7 @@ func _next_edge(i: int, e: int) -> int:
 	var b := -1
 	var bt := 1e18
 	for k in range(g.eadj0[e], g.eadj0[e + 1]):
-		var q := g.flow_time[row + g.eadj[k]] + g.edge_len[g.eadj[k]] / g.edge_speed[g.eadj[k]] + (500.0 if ln[i] > 6.0 and g.eadj_turn[k] in [1, 2] else 0.0)   # long vehicles keep straight on
+		var q := g.flow_time[row + g.eadj[k]] + g.edge_len[g.eadj[k]] / g.edge_speed[g.eadj[k]] + (120.0 if ln[i] > 6.0 and g.edge_len[e] > 45.0 and g.eadj_turn[k] in [1, 2] else 0.0)   # long vehicles keep straight on
 		if q < bt:
 			bt = q
 			b = g.eadj[k]
@@ -208,6 +213,10 @@ func _outlook(i: int, lane: int, depth: int) -> float:
 
 
 func _choose_turn(i: int, lane: int, n: int) -> int:
+	if i == 0 and strict:
+		var t: int = plan.get(Vector2i(g.lane_edge[lane], n), -1)
+		if t >= 0 and g.conn_from[t] == lane:
+			return t
 	var b := -1
 	var bs := 1e9
 	for c in range(g.lane_conn0[lane], g.lane_conn0[lane + 1]):
@@ -225,6 +234,10 @@ func _choose_turn(i: int, lane: int, n: int) -> int:
 func _wish(i: int, lane: int, n: int) -> int:
 	var e := g.lane_edge[lane]
 	var l0 := g.edge_lane0[e]
+	if i == 0 and strict:
+		var t: int = plan.get(Vector2i(e, n), -1)
+		if t >= 0:
+			return g.conn_from[t] - lane
 	var best := 99
 	var bs := 1e9
 	for l in range(l0, l0 + g.edge_lanes[e]):
@@ -259,12 +272,18 @@ func _extend(i: int, horizon: float) -> void:
 		var e := g.lane_edge[l]
 		var n := _next_edge(i, e)
 		var c := -1
+		if i == 0 and strict and n >= 0:                      # first onto the planned lane, then on
+			var t: int = plan.get(Vector2i(e, n), -1)
+			if t >= 0 and g.conn_from[t] != l and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 12.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
+				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
 			if c < 0:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
+				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 15.0):
+					return
 				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return
 		elif i == 0:
@@ -326,7 +345,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 			if wait[i] < 10.0: why[i] = "ends" + str([c, depth])
 			return false
 		if s == Graph.YELLOW and d > v[i] * v[i] / (6.0 * mu):
-			why[i] = "yellow" + str([c, depth])
+			if wait[i] < 10.0: why[i] = "yellow" + str([c, depth])
 			return false
 	var slow_wait := wait[i]
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
@@ -477,6 +496,7 @@ func step() -> void:
 				if seen == 3 or g.signal_of(c, now) == Graph.RED:
 					break
 	pt = _lap(0, pt)
+	_seat_guests()
 	if tick % 5 == 0:
 		if tick % 100 == 0:
 			for c in claims.keys():
@@ -484,6 +504,7 @@ func step() -> void:
 					claims.erase(c)
 		_people()
 		pt = _lap(1, pt)
+	_guard = [tick, null, null, _box(0, odo[0])]
 	for i in CAP:
 		if on[i] == 1 and (far[i] == 0 or (tick + i) % 3 == 0):
 			_drive(i, 0.3 if far[i] == 1 else 0.1)
@@ -526,6 +547,13 @@ func _drive(i: int, dt: float) -> void:
 	var grip := sqrt(mu) * (1.0 if ego else minf(fast[i], 1.08))
 	var limit := g.lane_speed[l] * (fast[i] if not ego else 1.0) * pace
 	var vt := minf(limit, g.comfort(l, s + vi * 0.7) * grip)
+	if ego and strict and lc_dir[0] != 0 and l < g.nl and g.lane_len[l] - s < 90.0:      # short block, lane still to change: gently
+		vt = minf(vt, 6.5)
+	if not _hazard.is_empty() and l < g.nl:                   # past it at town speed
+		for t in range(g.edge_lane0[g.lane_edge[l]], g.edge_lane0[g.lane_edge[l]] + g.edge_lanes[g.lane_edge[l]]):
+			var b := _blocked(t, g.beside(l, s, t) if t != l else s)
+			if b < 200.0:
+				vt = minf(vt, sqrt(56.0 + 3.0 * maxf(b - 12.0, 0.0)))
 	var look := vi * vi / 2.6 + vi * 3.0 + 20.0
 	var acc := 9.0
 	var gap := 1e9
@@ -545,7 +573,7 @@ func _drive(i: int, dt: float) -> void:
 					continue
 				if m == k and (o[w + 1] < s or (o[w + 1] == s and j > i)):
 					continue
-				var d: float = off + o[w + 2]
+				var d: float = off + o[w + 2] - (9.0 if j >= CAP and v[j] < 0.1 and _hazard.has(p[m]) else 0.0)      # room to steer round
 				if d < foe_gap:
 					foe_gap = d
 					gv = v[j]
@@ -565,12 +593,17 @@ func _drive(i: int, dt: float) -> void:
 			var vn := minf(g.lane_speed[p[m]] * (fast[i] if not ego else 1.0) * pace, g.comfort(p[m], 0.0) * grip)
 			vt = minf(vt, sqrt(vn * vn + 2.0 * 1.2 * mu * off))
 		m += 1
+	if not ego and l < g.nl and lc_dir[0] != 0 and lc_wait[0] > 2.5 and path[0][pi[0]] == l - lc_dir[0]:      # lets the Porsche in
+		var b := g.beside(path[0][pi[0]], s_of(0), l) - ln[0]
+		if b > s + 3.0 + vi * 0.5 and b - s < 45.0 and b - s < foe_gap:
+			foe_gap = b - s
+			gv = maxf(v[0], 1.0)
 	if lc_old[i] >= 0 and l < g.nl:                          # still partly on the lane it is leaving
 		var so := g.beside(l, s, lc_old[i])
 		var o = occ.get(lc_old[i])
 		if o != null:
 			for w in range(0, o.size(), 3):
-				if o[w] != i and o[w + 1] > so and o[w + 2] - so < foe_gap and lane_of(o[w]) == lc_old[i]:
+				if o[w] != i and o[w + 1] > so and o[w + 2] - so < foe_gap and (o[w] >= CAP or lane_of(o[w]) == lc_old[i]):
 					foe_gap = o[w + 2] - so
 					gv = v[o[w]]
 	if foe_gap < 1e8:
@@ -630,7 +663,7 @@ func _drive(i: int, dt: float) -> void:
 						wait[i] = 0.0
 					else:
 						wall = off
-						if wait[i] > 25.0 and off < 4.0:
+						if wait[i] > 25.0 and off < 4.0 and fmod(wait[i], 30.0) > 18.0 and (why[i].begins_with("held") or why[i].begins_with("yield")):   # 12 s in 30, only when it helps
 							for m2 in range(m, mini(m + 6, p.size())):
 								if p[m2] >= g.nl:
 									claims[p[m2] - g.nl] = [i, now]
@@ -658,10 +691,13 @@ func _drive(i: int, dt: float) -> void:
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
+	if _guard[0] == tick and _sweeps(i, vi):
+		wall = minf(wall, 0.04 if vi < 0.5 else vi * vi / (9.0 * mu))
+	seen_as[i] = Vector4(foe_gap, gv, wall, vt)
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < look:
-		wall = minf(wall, end - 0.5)
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (maxf(end - 24.0, 0.03) if end > 17.0 + vi * vi / 3.0 else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -700,6 +736,54 @@ func _drive(i: int, dt: float) -> void:
 		na = -vi / dt
 	a0[i] = a1
 	a[i] = na
+
+
+## The Porsche is never touched: would the next metres of this vehicle sweep into it (or the Porsche's into a vehicle it passes)?
+var _guard := [0, Vector2.ZERO, Vector2.ZERO, []]
+
+
+func _box(i: int, o: float) -> Array:
+	var f := _at(i, o - ln[i] * 0.2)
+	var r := _at(i, o - ln[i] * 0.78)
+	var h := Vector2(f.x - r.x, f.z - r.z).normalized()
+	return [Vector2(r.x, r.z) + h * ln[i] * 0.28, h, f.y]
+
+
+static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
+	if absf(a[2] - b[2]) > 3.0:
+		return false
+	var d: Vector2 = b[0] - a[0]
+	for u in [a[1], Vector2(-a[1].y, a[1].x), b[1], Vector2(-b[1].y, b[1].x)]:
+		var c: Vector2 = Vector2(-a[1].y, a[1].x)
+		var e: Vector2 = Vector2(-b[1].y, b[1].x)
+		if absf(d.dot(u)) > (absf(a[1].dot(u)) * la + absf(c.dot(u)) * wa + absf(b[1].dot(u)) * lb + absf(e.dot(u)) * wb) * 0.5:
+			return false
+	return true
+
+
+func _sweeps(i: int, vi: float) -> bool:
+	var me: Array = _guard[3]
+	if i > 0:
+		var q := _at(i, odo[i])
+		if Vector2(q.x, q.z).distance_squared_to(me[0]) > 700.0:
+			return false
+		var now_b := _box(i, odo[i])
+		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
+			return false
+		for x in [0.7, 1.6 + vi * 0.5, 2.6 + vi * 1.1]:
+			if _meet(_box(i, odo[i] + x), ln[i], wd[i] + 0.3, me, ln[0] + 0.5, wd[0] + 0.3):
+				return not _meet(now_b, ln[i], wd[i], me, ln[0], wd[0])
+		return false
+	for j in range(1, CAP):
+		if on[j] == 0:
+			continue
+		var b := _box(j, odo[j])
+		if (b[0] - me[0]).length_squared() > 500.0 or (b[0] - me[0]).dot(me[1]) < -1.0:
+			continue
+		for x in [0.6, 1.4 + vi * 0.5]:
+			if _meet(_box(0, odo[0] + x), ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) and not _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15):
+				return true
+	return false
 
 
 func _release_from(i: int, m: int) -> void:
@@ -746,8 +830,10 @@ func _advance(i: int) -> void:
 		else:
 			lc_wait[i] = 0.0
 			if i == 0:
-				while ridx < route.size() - 1 and route[ridx] != g.lane_edge[l]:
-					ridx += 1
+				for q in range(ridx, mini(route.size(), ridx + 8)):
+					if route[q] == g.lane_edge[l]:
+						ridx = q
+						break
 			elif now - born[i] > 900.0 and rng.randf() < 0.02:
 				goal[i] = rng.randi() % g.flow_goal.size()
 			elif g.lane_edge[l] == g.flow_goal[goal[i]]:
@@ -802,8 +888,10 @@ func _through_tunnel(i: int, c: int) -> void:
 	latq[0] = 1.0
 	lc_old[0] = -1
 	odo0[0] = odo[0]
-	while ridx < route.size() - 1 and route[ridx] != g.lane_edge[l]:
-		ridx += 1
+	for q in range(ridx, mini(route.size(), ridx + 8)):
+		if route[q] == g.lane_edge[l]:
+			ridx = q
+			break
 	jumped = true
 	clear_others()
 
@@ -831,7 +919,7 @@ func _think_lane(i: int) -> void:
 	var s := s_of(i)
 	var rem := g.lane_len[l] - s
 	var n := _next_edge(i, e)
-	var sh := (_wish(i, l, n) if rem < 320.0 else _shift(l, n)) if n >= 0 else 0
+	var sh := (_wish(i, l, n) if rem < 320.0 or i == 0 else _shift(l, n)) if n >= 0 else 0
 	var must := sh != 0 and sh != 99
 	if n >= 0 and sh == 99:
 		must = false
@@ -852,6 +940,16 @@ func _think_lane(i: int) -> void:
 					if there.x > here.x + 18.0 or (there.x > here.x and there.y > here.y + 3.0):
 						dirn = q
 						break
+	if not _hazard.is_empty():                                # round a standing obstacle, whatever the plan says
+		var b := _blocked(l, s)
+		if b < 130.0:
+			dirn = 0
+			for q in [1, -1]:
+				var t: int = l + q
+				if t >= g.edge_lane0[e] and t < g.edge_lane0[e] + g.edge_lanes[e] and _blocked(t, maxf(g.beside(l, s, t), 0.0)) > 1e8:
+					dirn = q
+		elif dirn != 0 and l + dirn >= g.edge_lane0[e] and l + dirn < g.edge_lane0[e] + g.edge_lanes[e] and _blocked(l + dirn, maxf(g.beside(l, s, l + dirn) - 8.0, 0.0)) < 140.0:
+			dirn = 0                                           # not back in front of it
 	if dirn == 0:
 		lc_dir[i] = 0
 		return
@@ -860,9 +958,9 @@ func _think_lane(i: int) -> void:
 		lc_wait[i] = 0.0
 		born[i] = born[i]
 	lc_wait[i] += 0.5
-	if lc_wait[i] < (2.0 if i == 0 else 1.0) and rem > 40.0:
+	if lc_wait[i] < (1.0 if i == 0 and rem < 90.0 else 2.0 if i == 0 else 1.0) and rem > 40.0:
 		return                                                # indicator first
-	if s < 6.0 or rem < 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09 or not held[i].is_empty():
+	if s < 6.0 or rem < (12.0 + v[i] * 2.4 if i == 0 and strict else 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09) or not held[i].is_empty():
 		return
 	var fore := _ahead(l, s, i)
 	if fore.x < 5.0 + v[i] * 0.5 + maxf(0.0, v[i] - fore.y) * 3.0:
@@ -888,10 +986,14 @@ func _think_lane(i: int) -> void:
 					return
 			else:
 				return
-	if s2 < 45.0 + v[i]:                                      # somebody may be turning into that lane
-		for j in CAP:
-			if on[j] == 1 and j != i and path[j][pi[j]] >= g.nl and g.conn_to[path[j][pi[j]] - g.nl] == t:
-				return
+	for j in CAP:                                             # where everybody is right now, also those just turning in
+		if on[j] == 1 and j != i:
+			var m: int = path[j].find(t)
+			if m >= pi[j]:
+				var d: float = start[j][m] + s2 - ln[i] - odo[j]
+				if d > -ln[i] - ln[j] and d < 1.6 + v[j] * 0.8 + maxf(0.0, v[j] - v[i]) * 2.4:
+					if odo[j] - start[j][m] < s2 + ln[j] + 2.0:
+						return
 	if not occ.has(t):
 		occ[t] = []
 	occ[t].append_array([i, s2, s2 - ln[i]])
@@ -918,6 +1020,59 @@ func _ahead(l: int, s: float, i: int) -> Vector2:
 	return r
 
 
+# ------------------------------------------------------------------ guests: things on the road that the cast draws
+var guests: Array = []                   # {x, z, yaw, speed, length, width, hazard}, set from outside
+var _hazard := {}                        # lane -> [[from, to], ..]
+
+
+func _seat_guests() -> void:
+	_hazard.clear()
+	for k in mini(guests.size(), GUESTS):
+		var q: Dictionary = guests[k]
+		var i := CAP + k
+		v[i] = 0.0 if q.get("hazard", false) else float(q.get("speed", 0.0))
+		ln[i] = float(q.get("length", 4.6))
+		wd[i] = float(q.get("width", 1.9))
+		var at := Vector2(q.x, q.z)
+		var h := Vector2(-sin(q.yaw), -cos(q.yaw))
+		for e in g.edges_near(at.x, at.y, 14.0):
+			for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+				var s := clampf(g.lane_len[l] * 0.5, 0.0, g.lane_len[l])
+				for n in 12:                                      # walk to the nearest place on the lane
+					var p := g.pos(l, s)
+					var d := (at - Vector2(p.x, p.z)).dot(g.dir(l, s))
+					if absf(d) < 0.3:
+						break
+					s = clampf(s + d, 0.0, g.lane_len[l])
+				var p := g.pos(l, s)
+				var t := g.dir(l, s)
+				var r := at - Vector2(p.x, p.z)
+				if absf(r.dot(t)) > ln[i] * 0.5 + 1.0 or (q.has("y") and absf(p.y - float(q.y)) > 3.0):
+					continue
+				var c := absf(h.dot(t))
+				var half := (ln[i] * sqrt(maxf(1.0 - c * c, 0.0)) + wd[i] * c) * 0.5
+				var along := (ln[i] * c + wd[i] * sqrt(maxf(1.0 - c * c, 0.0))) * 0.5
+				var hz: bool = q.get("hazard", false)
+				if absf(r.cross(t)) > half + (1.15 if hz else 0.7) or (not hz and h.dot(t) < 0.5):
+					continue
+				if not occ.has(l):
+					occ[l] = []
+				occ[l].append_array([i, s + along, s - along])
+				if hz:
+					if not _hazard.has(l):
+						_hazard[l] = []
+					_hazard[l].append([s - along, s + along])
+
+
+## Metres to a standing obstacle on this lane, 1e9 when there is none ahead.
+func _blocked(l: int, s: float) -> float:
+	var d := 1e9
+	for h in _hazard.get(l, []):
+		if h[1] > s - 6.0:
+			d = minf(d, maxf(h[0] - s, 0.0))
+	return d
+
+
 # ------------------------------------------------------------------ the kerb
 ## Spaces along a road where cars may stand: number of them (first one starts 14 m from the corner, 6.6 m each).
 func spaces(e: int) -> int:
@@ -932,6 +1087,10 @@ func taken(e: int, n: int) -> bool:
 	if k != null and now - k[3] < 7200.0:
 		return k[0]
 	return Seeds.at(e, n, 31) < 0.93 and Seeds.at(e, n, 32 + int(hour / 3.0)) < fill
+
+
+func _kerb_off(l: int) -> float:
+	return g.lane_width[l] * 0.5 + KERB
 
 
 func space_s(n: int) -> float:
@@ -1037,7 +1196,7 @@ func parked_near(at: Vector2, r: float) -> Array:
 			if Vector2(q.x, q.z).distance_to(at) > r:
 				continue
 			var t := g.dir(l, s)
-			q += Vector3(-t.y, 0.0, t.x) * KERB * (-1.0 if g.left else 1.0)
+			q += Vector3(-t.y, 0.0, t.x) * _kerb_off(l) * (-1.0 if g.left else 1.0)
 			out.append([e * 256 + n, k[0], k[1], Transform3D(Basis.looking_at(Vector3(t.x, 0, t.y), Vector3.UP), q)])
 	return out
 
@@ -1331,7 +1490,7 @@ func _at(i: int, o: float) -> Vector3:
 		if k == pi[i]:
 			var x := clampf((s - park[i] + PULL + ln[i] * 0.2) / PULL, 0.0, 1.0) if park[i] > 0.0 else 1.0 - clampf((s - leave[i] + ln[i] * 0.2) / PULL, 0.0, 1.0)
 			var t := g.dir(l, s)
-			q += Vector3(-t.y, 0.0, t.x) * KERB * x * x * (3.0 - 2.0 * x) * (-1.0 if g.left else 1.0)
+			q += Vector3(-t.y, 0.0, t.x) * _kerb_off(l) * x * x * (3.0 - 2.0 * x) * (-1.0 if g.left else 1.0)
 	return q
 
 

@@ -1,20 +1,33 @@
-# Director: where it stands (25 December, paused by the coordinator)
-Resume here. How things work: `API.md`.
+# Director: where it stands (25 December, second wave)
+Resume here. How things work: `API.md`. One set path per place; the Porsche follows it, everything else stays live.
 
-**Works:** `director.gd` loads in `Runtime/app` (Godot 4.8, headless) and drives Miami on the lanes and origin of rt/worldgen (89 % of the length matched, median miss 0.0 m, 95 % within 0.10 m). Graphs for all ten places. Never yet viewed in a picture.
+| Place | km | minutes (estimate) | signals | tiles | ends join by |
+|---|---|---|---|---|---|
+| miami | 29.8 | 60 | 67 | 127 | loop |
+| new-york | 38.7 | 140 | 257 | 170 | loop |
+| tokyo | 31.4 | 81 | 119 | 145 | loop |
+| dubai | 44.6 | 56 | 20 | 208 | loop |
+| amalfi | 28.7 | 48 | 0 | 131 | tunnel |
+| norway | 47.8 | 53 | 0 | 194 | tunnel |
+| iceland | 93.0 | 85 | 0 | 433 | tunnel |
+| swiss-alps | 27.9 | 29 | 0 | 120 | tunnel |
+| nocturne | 15.5 | 35 | 29 | 51 | loop |
+| elysium | 20.8 | 19 | 0 | 106 | loop |
 
-**No final test report yet.** The 24-hour, 7-day and 30-day runs are NOT done. Only trial runs of 1 to 5 simulated hours per place, while faults were being fixed; a 24-hour tour was started in the background at the pause.
+`paths/<place>.json`. All ten were driven in trials of 1.7 to 2.4 simulated hours: the Porsche touched nothing, ran no red light and, except in Dubai, never left the path. New York's lap really takes about 90 to 100 minutes, thanks to green waves (signals timed along the path).
 
-**Open faults, found by `tests/longrun.gd`**
-1. Manhattan gridlock (`place=new-york days=2 seed=13`, 20:20): cars stand in the junction of turns 9815/9817 and 11694/4077 with nobody clearly blocking; the Porsche stood 36 minutes. Suspect: the rule for cars leaving the same lane by different turns, or `room`.
-2. The Porsche crossed a line 0.1 s after red once (`place=miami graph=miami-core days=2 seed=12`, second day 15:14, turn 2425): slow, with a stub shorter than the car before the line. Idea: on yellow, stop whenever that is comfortable, also on a stub if the turn before it has no conflicts.
-3. Norway lost its through road (469 to 331 km) and both tunnel mouths: 66 roads and 166 turns are dropped as overlapping, too many. Until fixed the place changes with a fade.
-4. Rare: long vehicles touching neighbours in turns; one to two cars per two hours appearing in view by the test's own rule.
-5. Not modelled: Tokyo weekend closures, Grimsel only June to September, stop signs as full stops, right turn on red.
+**Open faults**
+1. Dubai: a jam at a roundabout on Al Khaleej Al Tejari 1 Street (6 minutes once); the car left the path twice in that run.
+2. Other vehicles still touch each other now and then (0 to 3 pairs in 1.7 h in the cities), mostly long ones in turns or where the map's lanes lie too close. The Porsche has its own guard.
+3. A car now and then appears in view by the test's rule (0 to 2 in two hours).
+4. `guests()`: 8 trials, never touched, steers round or waits; one braked at 5.6 m/s2 instead of 3.5 (`tests/guests.gd`).
+5. Not modelled: Grimsel closed October to May (needs a second, valley path), Tokyo weekend closures, full stops at stop signs.
 
-**Next jobs:** faults 1 to 3; signal lamps in the world must follow `signals(r)` (asked by rt/runtime); agree parked cars with rt/streets (`parked(r)`); use the chapters of `Shared/REAL_PLACES.md` as destinations; then the long runs and `tests/report.py`.
+**Long runs: no result yet.** A 7-day tour and 30 days per place were started in the background at the end of this wave (`/tmp/tools/week.json`, `/tmp/tools/m30_<place>.json` on that machine, lost if it is reclaimed). Table: `tests/report.py`.
 
-**Requests received, not started**
-- rt/cast: `guests(list)` on `director.gd`, once per frame before `step()`, entries `{id, x, z, yaw, speed, length, width, hazard, ahead_m}`. hazard false: another car in its lane. hazard true: standing obstacle; cars brake, change lane or queue; the Porsche brakes at 3.5 m/s2 at most and passes slowly with 1.3 m to spare. Signature is fine as proposed; rt/cast has not been answered yet.
-- Coordinator: `Runtime/CONTRACT.md`, "Copy how the best games do it": weight transfer, small steering corrections, traffic that acts for reasons, street density, people in groups, small life.
-- SUMO: the graphs so far were built with eclipse-sumo 1.29.0; rebuild once with 1.29.0.1 and compare.
+**Next**
+- Read the long runs, commit the tables to `reports/`.
+- rt/venue: tunnel pairs beside the city paths (Miami: the real PortMiami Tunnel) and a look at `Runtime/venue/app_hooks.patch`; not answered yet. Paths also lie beside the graph (`<place>.path.json`), so a build on another machine always fits. `plug_in.sh` should stop copying `*-core.p9g`.
+- rt/streets: kerb offset is now half a lane + 1.12 m; still to do: take the bays from `cache/worldgen/miami/bays.json`, and rebuild Miami after `steady.patch`.
+- rt/runtime: lamps from `signals(r)`.
+- `python3 Runtime/lab/features.py open director`: go through the rows. Names of real businesses are data only, never on signs. SUMO 1.29.0.1 rebuild.

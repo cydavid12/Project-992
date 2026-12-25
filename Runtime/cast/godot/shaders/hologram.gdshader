@@ -11,7 +11,7 @@ uniform int rows = 1;
 uniform float frame = 0.0;
 uniform float gain = 1.0;        // strength of its own lamps
 uniform float lamp = 1.0;
-uniform vec4 paint = vec4(0.0);  // a = 1: replaces the main paint
+uniform vec3 wash = vec3(1.0);
 global uniform float p992_wetness;
 varying flat vec4 how;
 varying flat vec3 glow;

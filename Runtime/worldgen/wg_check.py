@@ -157,7 +157,7 @@ def main():
             if not os.path.exists(q):
                 continue
             I = json.load(open(q))
-            P = [(k, x[0] + i * T, -(x[2] + j * T)) for k, v in I.items() if k != "plants" and "stud" not in k for x in v]
+            P = [(k, x[0] + i * T, -(x[2] + j * T)) for k, v in I.items() if k != "plants" and not any(q in k for q in ("stud", "litter", "cover")) for x in v]
             P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in I.get("plants", {}).items() for s in range(0, len(v), 7)]
             n += len(P)
             if P:

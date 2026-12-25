@@ -4,7 +4,7 @@ extends SceneTree
 ## Without place: the whole tour on the clock. With place: only its 144 minutes of each day, state written and read back in between.
 var D
 var A := {"days": "1", "seed": "1", "start": "2026-12-25", "place": "", "out": ""}
-var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
+var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "left_the_path": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
 	"seconds": 0, "ticks": 0, "ego_max_lateral": 0.0, "ego_max_brake": 0.0, "ego_max_jerk": 0.0, "ego_off_lane_max": 0.0, "speeding_s": 0}
 var notes := []
 var mem := []
@@ -89,6 +89,7 @@ func _collect() -> void:
 
 var _sim
 var _lane := -1
+var _off := 0
 func _fresh() -> void:
 	visits += 1
 	_sim = D.sim
@@ -126,6 +127,10 @@ func check(t: int) -> void:
 	var s = D.sim
 	var g = D.graph
 	R.ticks += 1
+	if D.off_path != _off:
+		_off = D.off_path
+		if _off > 0:
+			note("left_the_path", [_who(s, 0), _lane - s.g.nl, s.g.names[s.g.edge_name[s.g.edge_of(s.lane_of(0))]], s.route.slice(s.ridx, s.ridx + 3), s.lc_dir[0], s.lc_wait[0], s.g.lane_len[s.lane_of(0)]])
 	if s.jumped:
 		before = {}
 	# own look at red lamps: what the lamp shows as the nose passes the line
@@ -227,7 +232,7 @@ func _queue(s) -> Array:
 		for m in range(s.pi[x] + 1, s.path[x].size()):
 			if s.path[x][m] >= s.g.nl and lines.size() < 3:
 				lines.append([s.path[x][m] - s.g.nl, snappedf(s.start[x][m] - s.odo[x], 0.1), s.g.signal_of(s.path[x][m] - s.g.nl, s.now)])
-		out.append([x, _who(s, x), s.why[x], snappedf(s.still[x], 1.0), snappedf(s.wait[x], 1.0), s.held[x].duplicate(), lines, snappedf(s.g.lane_len[s.lane_of(x)], 0.1)])
+		out.append([x, _who(s, x), s.why[x], snappedf(s.still[x], 1.0), snappedf(s.wait[x], 1.0), s.held[x].duplicate(), lines, snappedf(s.g.lane_len[s.lane_of(x)], 0.1), str(s.seen_as[x])])
 		var nx := -1
 		var b := 1e9
 		for m in range(s.pi[x], s.path[x].size()):
@@ -250,6 +255,17 @@ func _queue(s) -> Array:
 						if o[w] != x and (nx < 0 or s.v[o[w]] < 0.3):
 							nx = o[w]
 		if nx < 0 or seen.has(nx):
+			for m in range(s.pi[x] + 1, mini(s.path[x].size(), s.pi[x] + 5)):
+				var o2 = s.occ.get(s.path[x][m])
+				if s.path[x][m] >= s.g.nl:
+					var fh := []
+					for q in range(s.g.conn_foe0[s.path[x][m] - s.g.nl], s.g.conn_foe0[s.path[x][m] - s.g.nl + 1]):
+						if s.resv.has(s.g.foe[q] - s.g.nl):
+							for h in s.resv[s.g.foe[q] - s.g.nl]:
+								fh.append([h, s.g.foe[q] - s.g.nl, _who(s, h).slice(0, 4), snappedf(s.still[h], 1.0), s.why[h]])
+					out.append(["way", s.path[x][m] - s.g.nl, "conflicts held by", fh, "green in", snappedf(s.g.until_green(s.path[x][m] - s.g.nl, s.now), 0.1), "for", snappedf(s.g.until_red(s.path[x][m] - s.g.nl, s.now), 0.1)])
+				elif o2 != null:
+					out.append(["way lane", s.path[x][m], snappedf(s.g.lane_len[s.path[x][m]], 0.1), str(o2)])
 			for i in s.CAP:
 				if s.on[i] == 1 and i != x and s.pose(i, 1.0).origin.distance_to(s.pose(x, 1.0).origin) < 9.0:
 					out.append(["near", i, _who(s, i), s.why[i], s.held[i].duplicate(), snappedf(s.still[i], 1.0)])

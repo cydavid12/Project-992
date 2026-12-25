@@ -104,7 +104,7 @@ class Ground:
         self.ponds = unary_union(inland) if inland else EMPTY
         self.shore = unary_union([self.land, self.surf]).buffer(0)
         # surfaces
-        self.main, car = N.carriageways(self.links, self.juncs, bed=N.bed_of(P))
+        self.main, car = N.carriageways(self.links, self.juncs, bed=N.bed_of(P, X))
         raw = unary_union([l.poly for l in self.links if not l.bridge and l.kind != "service"] + [j["area"].buffer(-.8) for j in self.juncs] + [l.poly for l in self.links if l.kind == "service"])
         J = unary_union([j["area"].buffer(1.0) for j in self.juncs])
         self.median = unary_union([p for p in (q.buffer(-.45, quad_segs=3).buffer(.45, quad_segs=3) for q in polys(car.difference(raw).difference(J))) for p in polys(p) if p.area > 22 and p.length > 26]).buffer(0)
@@ -112,7 +112,7 @@ class Ground:
         self.bridge_poly = unary_union([l.poly for l in self.bridges])
         self.car = car.difference(self.median).intersection(self.shore.buffer(1.5)).buffer(0)
         self.median = self.median.intersection(self.shore)
-        self.urban = Polygon(D["urban"]) if "urban" in D else X
+        self.urban = C.region(D["urban"]) if "urban" in D else X
         self.slab = unary_union([l.poly.buffer(14) for l in self.links if not l.bridge and (l.name in D.get("concrete_streets", []) or (l.kind.endswith("_link") and l.name is None and not l.urban and any(l.poly.distance(o.poly) < 1 for o in self.links if o.name in D.get("concrete_streets", []))))] or [EMPTY]).difference(self.urban)
         self._heights()
         self._layers()
@@ -568,6 +568,8 @@ class Ground:
                     eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
                     R += [(q, Y if l.oneway else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
                     R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
+                for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
+                    R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else None)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
                     if on:
                         e = ln[0][0] - ln[0][1] / 2 if side < 0 else ln[-1][0] + ln[-1][1] / 2
