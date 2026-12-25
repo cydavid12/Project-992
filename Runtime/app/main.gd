@@ -43,7 +43,7 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
+	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
 	_load_traffic(); car.add_to_group("agents")
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
@@ -69,7 +69,7 @@ func resume_after_gap() -> void:
 	if director == null: return
 	director.step(0.0, _clock())
 	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
-	_rebase(director.ego()); cam.cut(); _frame(0.0, true)
+	_rebase(director.ego()); cam.cut(); rig.cut(); _frame(0.0, true)
 
 func change_world(s: String, state: Dictionary) -> void:
 	open_world(s)
@@ -121,7 +121,7 @@ func open_world(s: String) -> void:
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
-	cam.cut(); _frame(0.0, true); _show_label()
+	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
 
 ## Put the car on a road with ground under it: at --at=x,z, else where it is if that is built, else on the built road farthest from any gap.
 func _start_inside(src: WorldSource) -> void:
@@ -177,6 +177,8 @@ func _frame(delta: float, eager: bool) -> void:
 	var near: PackedFloat64Array = director.route_ahead(260.0, 10.0); rig.travel(car.position, near, origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
+		# The sea has no textures until its first pass on the graphics chip; drawing it before that fails and can crash.
+		if ocean.get("_gpu"): ocean.visible = ocean._gpu.ready and ocean._disp.texture_rd_rid.is_valid()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
 	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
@@ -204,7 +206,7 @@ func _traffic_car(kind: String, id: int) -> Node3D:
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
-	for t: Dictionary in director.traffic():
+	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
 		seen[t.id] = true
 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
