@@ -206,3 +206,45 @@ ph_crate_wood	ph:wooden_crate_01	box	unit 1	all	wood crate
 ph_security_cam	ph:security_camera_01	small	unit 1	all	security camera wall
 ph_bananas	ph:bananas	food	unit 1	all	bananas fruit
 ph_croissant	ph:croissant	food	unit 1	all	croissant bakery
+cafe_table_steel	abo:9/B082VSYX39.glb	furniture	unit 1	miami dubai	coffee table steel outdoor
+cafe_table_side	abo:J/B082VT4GGJ.glb	furniture	unit 1	miami dubai	side table steel outdoor
+terrace_table_dining	abo:3/B082VSXML3.glb	furniture	unit 1	miami dubai	dining table steel outdoor terrace
+terrace_chairs	abo:K/B082VFZD5K.glb	furniture	unit 1	miami dubai	chairs steel outdoor terrace
+cafe_chair_metal	abo:L/B07GNF6Q9L.glb	furniture	unit 1	miami new-york	chair metal white cafe
+cafe_chair_plastic	abo:H/B0856FQQKH.glb	furniture	unit 1	miami amalfi	chair white plastic bistro
+folding_chair_white	abo:V/B07SPY6R7V.glb	furniture	unit 1	miami all	chair folding white
+lounger_wicker	abo:K/B07YNGHH6K.glb	furniture	unit 1	miami dubai amalfi	sun lounger wicker pool
+lounger_folding	abo:N/B071NHHWCN.glb	furniture	unit 1	miami	lounge chair folding beach blue
+rattan_lounge	abo:3/B07ZT3QBG3.glb	furniture	unit 1	miami dubai	rattan sofa terrace hotel
+canopy_white	abo:3/B07YLZS7P3.glb	parasol	unit 1	miami	canopy tent market white	{"open":1}
+patio_heater	abo:L/B0753P16BL.glb	lamp	unit 1	new-york amalfi	patio heater
+window_ac_large	abo:3/B07Y2BTPJ3.glb	aircon	unit 1	new-york miami	air conditioner window
+window_ac_small	abo:Q/B07Y2CND3Q.glb	aircon	unit 1	new-york miami	air conditioner window
+trash_can_slim	abo:V/B07YPTDRLV.glb	bin	unit 1	all	trash can plastic slim
+utility_cart	abo:W/B07YPLQ7KW.glb	machine	unit 1	all	utility cart plastic shop
+step_ladder	abo:W/B07WJWRDFW.glb	furniture	unit 1	all	ladder aluminium
+firepit_table	abo:Z/B082VGJ58Z.glb	furniture	unit 1	miami dubai	fire pit table terrace
+planter_trellis	abo:H/B07ZVM8FJH.glb	planter	unit 1	miami amalfi	wicker planter trellis
+planter_footed	abo:6/B07HSGGNF6.glb	planter	unit 1	miami amalfi	raised planter
+bar_stool_metal	abo:L/B07DVTX61L.glb	furniture	unit 1	miami new-york	bar stool metal
+security_light	abo:N/B0853PFDPN.glb	small	unit 1	all	security light wall
+garden_stool	abo:2/B07MBFDJT2.glb	furniture	unit 1	miami dubai	ceramic garden stool navy
+bougainvillea_bins	sf:83fa4bf4	plant	z 3.0	miami	bougainvillea wheelie bins house corner	{"open":1}
+bromeliad_pot	sf:9b51f046	plant	z .6	miami	bromeliad pot tropical
+palm_trunk_section	sf:c903c093	trunk	z .7	miami dubai	palm trunk section	{"open":1}
+horseshoe_crab	sf:83d671d2	small	max .4	miami	horseshoe crab beach
+coral_okinawa	sf:e1704884	rock	w .5	miami	coral
+bottles_recycling	sf:dbcc332d	trashpile	w 3.2	new-york miami	recycling container bottles	{"open":1}
+flowers_tropical	sf:4534e0b8	plant	z .5	miami	tropical flowers pot
+palm_coconut_tall	sf:2b959f88	tree	z 14	miami	palm coconut tree	{"leaf":1,"modelled":1}
+palm_date	sf:11acf710	tree	z 9	miami dubai	palm date tree	{"leaf":1,"modelled":1}
+palm_coconut_pair	sf:26e787f2	tree	z 8	miami	palm coconut trees pair	{"leaf":1,"modelled":1}
+palm_pair	sf:20f8a8d5	tree	z 9	miami dubai	palm trees pair	{"leaf":1,"modelled":1}
+palm_leaning	sf:c2511a90	tree	z 9	miami	palm tree leaning	{"leaf":1,"modelled":1}
+palm_bent	sf:0501d2de	tree	z 10	miami	palm coconut bent wind	{"leaf":1,"modelled":1}
+palm_fan	sf:50c30851	tree	z 6	miami dubai	palm fan tree	{"leaf":1,"modelled":1}
+signal_us_mast	sf:93f2afaf	signal	w 3	miami new-york	traffic light worn mast arm US	{"modelled":1}
+signal_us_post	sf:525722b7	signal	z 4	miami new-york	traffic light post US	{"modelled":1}
+signal_4way	sf:9076ce8b	signal	z 1.1	miami new-york	traffic light four way hanging US	{"modelled":1}
+streetlamp_classic	sf:f6561199	lamp	z 4	all	street lamp classic	{"modelled":1}
+streetlamp_ornate	sf:e50a861d	lamp	z 6	new-york	street lamp ornate	{}

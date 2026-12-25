@@ -6,7 +6,7 @@ CACHE = os.path.join(ROOT, "cache", "scans")
 RAW, OUT, META, INDEX = (os.path.join(CACHE, d) for d in ("raw", "out", "meta", "index"))
 GAP = {"api.sketchfab.com": .25, "media.sketchfab.com": .05, "huggingface.co": .05, "api.polyhaven.com": .2, "dl.polyhaven.org": .05, "ambientcg.com": .5,
        "3d-api.si.edu": .3, "fuel.gazebosim.org": .3, "fuel.ignitionrobotics.org": .3, "cdn.polyhaven.com": .05, "acg-media.struffelproductions.com": .1,
-       "acg-download.struffelproductions.com": .2, "threedscans.com": 1}
+       "acg-download.struffelproductions.com": .2, "amazon-berkeley-objects.s3.amazonaws.com": .1}
 _last, _lock = {}, threading.Lock()
 
 
