@@ -24,7 +24,7 @@ var place := ""; var wind := Vector2(6, 0); var level := 0.0; var clock := 0.0; 
 var bed_rect := Rect2(); var bed_tex: Texture2D; var boats: Array = []            ## each: {x, z, yaw, speed, length, beam, draught}
 var mesh_node := MeshInstance3D.new(); var mat := ShaderMaterial.new()
 var _gpu: OceanGpu992; var _disp := Texture2DArrayRD.new(); var _slope := Texture2DArrayRD.new(); var _state := Texture2DRD.new(); var _foam := Texture2DRD.new(); var _drift := Texture2DRD.new(); var _wake := Texture2DRD.new()
-var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9, 0); var _wcorner := Vector2(1e9, 0); var _bed_im: Image; var _read_wait := 0; var _shore_on := true; var _surf := true; var _bound := false; var bay := Vector2.ONE; var _shore_at := Vector2(1e9, 0)
+var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9, 0); var _wcorner := Vector2(1e9, 0); var _bed_im: Image; var _read_wait := 0; var _asked := 0; var _shore_on := true; var _surf := true; var _bound := false; var bay := Vector2.ONE; var _shore_at := Vector2(1e9, 0)
 
 func _ready() -> void:
 	var dir := (get_script() as Script).resource_path.get_base_dir(); mat.shader = load(dir + "/ocean.gdshader"); mesh_node.mesh = _clipmap(64, 10, .5); mesh_node.material_override = mat; mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -61,7 +61,7 @@ func set_state(s: Dictionary) -> void:
 	if job.shore:
 		job.bed = bed_tex.get_rid(); var a := ((eye - Vector2.ONE * M * SHORE_DX * .5) / (32.0 * SHORE_DX)).round() * 32.0 * SHORE_DX; job.shift = Vector2i(99999, 0) if _corner.x > 1e8 else Vector2i(((a - _corner) / SHORE_DX).round()); _corner = a; job.corner = a; mat.set_shader_parameter("shore_corner", a)
 	var b := ((eye - Vector2.ONE * WK * WAKE_DX * .5) / (16.0 * WAKE_DX)).round() * 16.0 * WAKE_DX; job.wshift = Vector2i(99999, 0) if _wcorner.x > 1e8 else Vector2i(((b - _wcorner) / WAKE_DX).round()); _wcorner = b; job.wcorner = b; mat.set_shader_parameter("wake_corner", b)
-	_read_wait -= 1; job.read = _read_wait <= 0
+	_read_wait -= 1; _asked -= 1; job.read = _read_wait <= 0 and _asked > 0      # nobody asks for heights: nothing is read back (see ocean_gpu.gd)
 	if job.read: _read_wait = 2
 	RenderingServer.call_on_render_thread(_gpu.frame.bind(job)); _bind()
 
@@ -138,8 +138,9 @@ func _bay_waves() -> void:
 		o.append(clampf(sqrt(e[1] / maxf(e[0], 1e-12)), 0.0, 1.4))
 	bay = Vector2(o[0], o[1]); mat.set_shader_parameter("bay", bay)
 
-## Water height above datum at world (x, z), from the last read-back (two to three frames old). Waves shorter than about 4 m are left out: they do not move a boat.
+## Water height above datum at world (x, z), from the last read-back (two to four frames old; the first question starts the reading, until then the still level). Waves shorter than about 4 m are left out: they do not move a boat.
 func height_at(x: float, z: float) -> float:
+	_asked = 60
 	if _gpu == null or _gpu.cpu.is_empty(): return level
 	var h := 0.0; var short := 0.0; var p := Vector2(x, z); var ex := _open(p)
 	for c in 2:                                                              # undo the horizontal displacement: two fixed-point steps

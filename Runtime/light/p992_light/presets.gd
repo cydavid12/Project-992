@@ -15,8 +15,7 @@ static func apply(rig, c: Dictionary) -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.tonemap_exposure = 1.0
 	e.ssao_enabled = true
-	e.ssao_radius = 5.0
-	e.ssao_intensity = 2.6
+	ssao(e)
 	e.ssil_radius = 8.0
 	e.ssil_enabled = c.ssil
 	e.ssr_enabled = c.ssr > 0
@@ -40,6 +39,8 @@ static func apply(rig, c: Dictionary) -> void:
 	shadows(rig, c.shadow_far)
 
 ## Near split 12 m: with a 4096 map that is about 6 mm per texel around the car.
+## The sun's angular size is already 0.53°, so the penumbra grows with the distance from the caster. blur 1 softens the edge that touches the ground as well.
+## Do not set shadow_contact_shadows_allow here: the app calls shadows() from shadow_distance() and would turn screen-space contact back on for battery.
 static func shadows(rig, far: float) -> void:
 	for s: DirectionalLight3D in [rig.sun, rig.moon]:
 		s.directional_shadow_blend_splits = true
@@ -47,5 +48,17 @@ static func shadows(rig, far: float) -> void:
 		s.directional_shadow_split_1 = clampf(12.0 / far, 0.02, 0.3)
 		s.directional_shadow_split_2 = clampf(38.0 / far, 0.05, 0.6)
 		s.directional_shadow_split_3 = clampf(110.0 / far, 0.1, 0.9)
-		s.shadow_normal_bias = 1.2
-		s.shadow_bias = 0.04
+		s.shadow_blur = 0.42
+		s.shadow_normal_bias = 0.8
+		s.shadow_bias = 0.05
+
+## A foot and a tyre, not a facade. light_affect stays 0 so this does not darken a real shadow a second time.
+## Does not touch ssao_enabled: apply() turns it on, and a profile run must be able to turn it off for one measurement.
+static func ssao(e: Environment) -> void:
+	e.ssao_radius = 1.15
+	e.ssao_intensity = 2.1
+	e.ssao_power = 1.5
+	e.ssao_detail = 0.85
+	e.ssao_horizon = 0.05
+	e.ssao_sharpness = 0.98
+	e.ssao_light_affect = 0.0

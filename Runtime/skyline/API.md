@@ -35,7 +35,7 @@ Styles: 0 glass, 1 balcony, 2 stone, 3 frame, 4 podium, 5 louvre, 6 roof, 7 whit
 
 ## Cost
 
-One texture array (eight 512×256 layers) and one hide map: **2 reads**. **0** extra passes; haze is the light rig's air. This pack: **28245** triangles, **4** draws, **8.54 MB**. Cameras in `meta.json`: causeway km 4.35, Ocean Drive km 1.8, Julia Tuttle km 24.5. Regenerate with `python3 Runtime/skyline/build.py` (uses `cache/ways.json.gz` when it is there).
+One texture array (eight 512×256 layers) and one hide map: **2 reads**. **0** extra passes; haze is the light rig's air. This pack: **37790** triangles, **4** draws, **9.69 MB**. Cameras in `meta.json`: causeway km 4.35, Ocean Drive km 1.8, Julia Tuttle km 24.5. Regenerate with `python3 Runtime/skyline/build.py` (uses `cache/ways.json.gz` when it is there). Night windows are grouped (office strips, flat squares, about 30% lit), not a uniform glow. Dusk is a blue-grey silhouette. Pale grids, and any wall looked at toward the sun, fade to the air colour with their windows.
 
 ## Stills
 

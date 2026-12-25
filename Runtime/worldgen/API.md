@@ -14,6 +14,7 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 | geodata | `wg_import.py` -> `cache/geo/<geo_slug>/`, read with `geo.Place("wg-miami")` |
 | roads: links, lanes, junctions, arms, control | `wg_net.py` |
 | heights, ground classes, kerbs, paint, bridges, sea walls | `wg_ground.py` |
+| bridge decks: one surface per group of joined decks, parapets only on its real edges | `wg_decks.py` (places with laser measurements) |
 | classes, walls, windows, balconies, roofs | `wg_buildings.py` |
 | plants: rt/nature's placement, completed and cleaned | `wg_nature.py` (`wg_plants.py` only for places with their own tree data) |
 | visibility list | `wg_seen.py` |
@@ -60,14 +61,17 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 
 ## Checks
 - `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses, less than 4.9 m under a deck. `test_check.py miami 11,-2` plants faults and expects them to be found.
+- `wg_drive.py` (run by `wg_check.py`; alone: `wg_drive.py miami 7.9 8.1` prints a table): the set path every half metre in the built tiles: hole, step over 4 cm, path more than 12 cm off the surface, a surface that is no road, a parapet across the path, an open edge without a parapet beside a deck. `test_check.py miami 6,1` plants each of these on a bridge.
+- `wg_clear.py miami`: nothing solid within 1.4 m of the Porsche's path, no trunk or furniture in a driving lane, no branch under 2.6 m. It turns, moves (2 m at most) or drops offenders before the pack; `build.sh` stops when something is left on the path. `--check` only looks, `--test` plants faults. Not covered: rt/facades' fronts, parked cars. When the roads change, `build.sh` places the plants again (`plants.for`).
 - `check_lanes.py miami miami-core`: our lanes against the director's (median distance 0.31 m).
 - `godot/pack.gd` must not run with `--headless`: that renderer drops the positions of all instances without a word.
 
 ## Not done or not checked
-- OPEN: bridge decks look browner than the road before them and the parapets too dark (Handoff/renders/worldgen/miami_app_bridge.jpg). Commit 99efa02 says "clean bridge decks": wrong. It gave decks a neutral wear map; the picture barely changed, so the cause is still unknown.
 - Lanes after the measured widths: median 0.34 m from the director's, but 14.8 % are over 1 m off; its graph still uses the map's widths.
 - Full check of 25 December, 640 tiles: 3 slivers of overlapping houses, 5 steep road pieces, 24 roads that stop, 2 tiles with 7 and 35 m2 of double ground, 7 decks with 4.70 to 4.90 m instead of 4.9 m, 4 posts on the road; no tile over budget.
 - Roads do not yet reach the director's tunnel portals in the north. Scenery flags need a filter in the app's start code.
 - Landmarks are ordinary houses. Heights marked `estimate` are guesses. The two Julia Tuttle bridges over open water are not in the scan and keep an estimated shape; the port tunnel is missing.
 - No collision data and no texel-density check. Windows are placed on the storey grid by construction, but no check measures them in the finished mesh.
 - No people, no parked cars. Night: windows, shops and signs glow at real luminances (nits), but the street lamps throw no light on the road yet. Never run on a Mac; pictures come from a software rasteriser, so nothing is known about speed.
+- **Set path:** `Ground.drive_room` cuts corners and medians back where the path of the director needs the room (1.6 m to either side), `Ground.level` keeps the causeway level across. Both are part of `state.pkl`, which is rebuilt when the path file changes.
+- **Brown roads:** a road material that asks for a scan missing in `Runtime/streets/gen` silently shows the last one (brown concrete). `build.sh` now renews old scans; `pack.gd` reports it.

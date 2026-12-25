@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 global uniform float p992_night;
+global uniform float p992_time;
 global uniform float p992_lit_home;
 global uniform float p992_lit_office;
 uniform sampler2DArray facade : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -32,7 +33,7 @@ void fragment() {
 	else { span = vec2(5.0, 5.0); bay = vec2(5.0, 5.0); solid_r = style < 6.5 ? 0.92 : 0.4; }
 	// slab sits at the bottom of the PNG; UV.y grows up the wall, and v grows down the image, so no 1-v flip
 	vec2 tuv = fract(UV / span);
-	vec4 tex = vec4(0.72, 0.70, 0.66, 0.0);
+	vec4 tex = vec4(0.55, 0.56, 0.58, 0.0);
 	// fract breaks the hardware mip. Level comes from metres per pixel, so a far wall stays a material.
 	if (style < 7.5) {
 		float lod = clamp(0.5 * log2(max(dot(fwidth(UV), fwidth(UV)), 1e-4)) - 0.4, 0.0, 5.0);
@@ -40,14 +41,55 @@ void fragment() {
 	}
 	vec3 alb = pow(max(tex.rgb, vec3(0.0)), vec3(2.2));
 	float gmask = smoothstep(0.42, 0.62, tex.a);
+	// one tower blue glass, the next green, so a row is not one tint
+	vec3 gtint = vec3(0.62, 0.86, 1.45);
+	if (p992_h(vec2(seed, 2.4)) > 0.5) gtint = vec3(0.50, 1.32, 0.68);
+	alb *= mix(vec3(1.0), gtint, gmask);
+	// pale walls go to one air colour. Mixing toward each texel's own luma left the window grid behind.
+	float dist = length(VERTEX);
+	float dist_h = smoothstep(700.0, 1900.0, dist);
+	float luma = dot(alb, vec3(0.25, 0.65, 0.10));
+	float pale = smoothstep(0.40, 0.62, luma);
+	if (style > 0.5 && style < 4.5) pale = 1.0;
+	float haze = dist_h * mix(0.12, 1.0, pale);
+	float night = clamp(p992_night, 0.0, 1.0);
+	float sun_up = sun_dir.y;
+	// reversed smoothstep is undefined; this form is 1 while the sun is on the horizon and 0 at mid-morning
+	float sil = 1.0 - smoothstep(-0.02, 0.26, sun_up);
+	float dusk = sil * (1.0 - night);
+	float dayf = smoothstep(0.02, 0.30, sun_up) * (1.0 - sil);
+	// looking into the sun (Tuttle in the morning) the air blows the wall out and a dark grid stays. The bay looks the other way.
+	vec3 to_frag = normalize(mat3(INV_VIEW_MATRIX) * (-VIEW));
+	float into = clamp(dot(to_frag, normalize(sun_dir)), 0.0, 1.0);
+	float blow = smoothstep(0.20, 0.70, into) * dayf;
+	float flat_air = max(haze, blow);
+	alb = mix(alb, vec3(0.74, 0.77, 0.80), flat_air);
+	// a silhouette has no texture. Diffuse sun was painting the body orange, so the body is emission below.
+	alb *= (1.0 - sil);
+	// at night the facade texture is brighter than the sky and reads as a carpet of windows
+	alb = mix(alb, vec3(0.040, 0.048, 0.068), night);
+	vec3 Nw = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	vec3 sun_h = vec3(sun_dir.x, 0.02, sun_dir.z);
+	sun_h = sun_h / max(length(sun_h), 1e-3);
+	float sun_face = clamp(dot(Nw, sun_h), 0.0, 1.0);
+	// shade side against sun side. A bright coat on the facing glass is what flattened the day picture.
+	alb *= mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 0.5, sun_face)), dayf);
 	bool lamp = style > 7.5 && style < 8.5;
 	bool crown = style > 8.5;
 	if (lamp) {
-		ALBEDO = vec3(0.10, 0.015, 0.012); ROUGHNESS = 0.4; SPECULAR = 0.5;
-		EMISSION = vec3(1.0, 0.045, 0.02) * 6000.0 * p992_night;
+		ALBEDO = vec3(0.08, 0.012, 0.01); ROUGHNESS = 0.45; SPECULAR = 0.4;
+		// short flash, different phase per mast, so the row does not pulse as one
+		float phase = fract(p992_time * 0.35 + seed * 2.7);
+		float blink = smoothstep(0.0, 0.04, phase) * (1.0 - smoothstep(0.18, 0.30, phase));
+		EMISSION = vec3(1.0, 0.05, 0.02) * 4800.0 * max(night, dusk * 0.45) * blink;
 	} else if (crown) {
-		ALBEDO = vec3(0.62, 0.58, 0.50); ROUGHNESS = 0.45; SPECULAR = 0.35;
-		EMISSION = vec3(1.0, 0.72, 0.38) * 220.0 * p992_night;
+		ALBEDO = vec3(0.28, 0.26, 0.24); ROUGHNESS = 0.5; SPECULAR = 0.3;
+		float on = p992_h(vec2(seed, 15.0)) > 0.82 ? 1.0 : 0.0;
+		float ck = p992_h(vec2(seed, 16.0));
+		vec3 cc = vec3(1.0, 0.62, 0.22);
+		if (ck > 0.34) cc = vec3(0.72, 0.84, 1.0);
+		if (ck > 0.67) cc = vec3(0.45, 1.0, 0.55);
+		EMISSION = cc * 180.0 * on * night * mix(1.0, 0.35, haze);
 	} else {
 		if (style > 0.5 && style < 1.5) {
 			// the slab is geometry-flat; tip the normal so the soffit is not the same clay as the pier
@@ -58,38 +100,73 @@ void fragment() {
 			NORMAL = normalize(mix(mix(NORMAL, -upv, under * 0.55), upv, slab * 0.8));
 		}
 		ALBEDO = alb;
-	ROUGHNESS = mix(solid_r, 0.055, gmask);
-	SPECULAR = mix(0.35, 0.5, gmask);
-	METALLIC = 0.0;
-	vec2 cell = floor(UV / bay);
-	// blocks of floors and columns, not a pane checker. Far pixels keep the block, or the wall becomes one glow.
-	float cols = 3.0 + floor(p992_h(vec2(seed, 1.7)) * 5.0);
-	float rows = 3.0 + floor(p992_h(vec2(seed, 4.2)) * 6.0);
-	vec2 grp = floor(cell / vec2(cols, rows));
-	float gh = p992_h(grp + vec2(seed, seed * 0.37));
-	float fh = p992_h(vec2(cell.y, seed));
-	float wh = p992_h(cell + vec2(seed * 0.13, 2.0));
-	float share = 0.16 + 0.24 * p992_h(vec2(seed, 8.0));
-	float grp_on = step(1.0 - share, gh);
-	float on = step(1.0 - share * 0.85, gh * 0.62 + fh * 0.24 + wh * 0.14);
-	float px = fwidth(UV.x);
-	on = mix(on, grp_on, smoothstep(bay.x * 0.35, bay.x * 1.6, px));
-	float warm = step(0.38, p992_h(grp + vec2(3.0, seed)));
-	vec3 tint = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.48, 0.16), warm);
-	float nits = mix(240.0, 460.0, warm);
-	float office = 1.0 - smoothstep(0.2, 1.4, style);
-	float lit = mix(p992_lit_home, p992_lit_office, office);
-	EMISSION = tint * nits * on * gmask * p992_night * mix(0.55, 1.0, clamp(lit, 0.0, 1.0));
-	vec3 Nw = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-	vec3 Vw = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
-	vec3 R = reflect(-Vw, Nw);
-	float fres = pow(clamp(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0, 1.0), 5.0);
-	vec3 sky = mix(vec3(0.50, 0.66, 0.68), vec3(0.20, 0.38, 0.55), clamp(R.y * 0.55 + 0.35, 0.0, 1.0));
-	vec3 jit = vec3(p992_h(cell + seed), p992_h(cell + 9.0), p992_h(cell + 4.0)) - 0.5;
-	float glint = pow(clamp(dot(normalize(R), normalize(sun_dir + jit * 0.09)), 0.0, 1.0), 180.0);
-	// head-on glass still mirrors the sky (about 200 nits); grazing rises. extra_refl 0.15 is the authored amount
-	float coat = (0.10 + 0.50 * fres) * extra_refl * 8.0;
-	// at night the coat must not wash the lamps out; by day it is the sky in the glass
-	EMISSION += gmask * (sky * 1800.0 * coat * (1.0 - 0.92 * p992_night) + vec3(1.0, 0.96, 0.88) * glint * 9000.0 * (1.0 - p992_night));
+		float rough = mix(solid_r, 0.07, gmask * (1.0 - flat_air));
+		ROUGHNESS = mix(rough, 0.86, max(flat_air, night * 0.92));
+		SPECULAR = mix(0.32, 0.5, gmask) * (1.0 - max(flat_air, night * 0.88));
+		METALLIC = 0.0;
+		// office floors are long warm-white strips; flats are single squares. Mean lit share stays near 0.30.
+		float office = 0.0;
+		if (style < 0.5 || (style > 2.5 && style < 3.5)) office = 1.0;
+		vec2 px = max(fwidth(UV), vec2(0.02));
+		float tiny = smoothstep(0.35, 1.05, max(px.x / bay.x, px.y / bay.y));
+		// far floors are a pixel tall and turn into a carpet; cluster them into strips and squares
+		vec2 group = vec2(1.0, 1.0);
+		if (tiny > 0.4) group = office > 0.5 ? vec2(1.0, 4.0) : vec2(4.0, 3.0);
+		vec2 cell = floor(UV / (bay * group));
+		float tower_h = p992_h(vec2(seed, 8.0));
+		float share = 0.48;
+		if (tower_h < 0.70) share = 0.24;
+		if (tower_h < 0.28) share = 0.05;
+		share *= mix(1.0, 0.30, dusk);
+		float on = 0.0;
+		if (office > 0.5) {
+			if (p992_h(vec2(cell.y, seed)) < share) on = 1.0;
+		} else if (p992_h(cell + vec2(seed * 0.17, 2.0)) < share) on = 1.0;
+		float hue = p992_h(cell + vec2(3.0, seed));
+		float pw = 0.32 + 0.68 * p992_h(cell + vec2(seed, 5.0));
+		// night white-balance lifts blue, so the paint starts amber or the strips come out cold
+		vec3 tint = mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.70, 0.36), p992_h(vec2(cell.y, seed + 4.0)));
+		float nits = mix(42.0, 78.0, pw);
+		if (office < 0.5) {
+			tint = vec3(1.0, 0.66, 0.32);
+			if (hue > 0.38) tint = vec3(1.0, 0.42, 0.10);
+			if (hue > 0.70) tint = vec3(0.80, 0.18, 0.04);
+			nits = mix(16.0, 58.0, pw);
+		}
+		// dusk is metered for the orange sky (about EV 11 against a night EV 7)
+		nits *= mix(1.0, 18.0, dusk);
+		vec2 f = fract(UV / bay);
+		float inset = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+		float pane = max(gmask, smoothstep(0.05, 0.12, inset) * (style < 4.5 ? 1.0 : 0.0));
+		// an office strip is the whole floor; a pane mask cuts it back into a grid
+		float mask = office > 0.5 ? 1.0 : pane;
+		float scol = floor(p992_h(vec2(seed, 12.0)) * 6.0);
+		float along = abs(mod(UV.x + seed, bay.x * 7.0) - bay.x * scol);
+		float stair_w = max(bay.x * 0.55, px.x * 2.0);
+		float stair = 0.0;
+		if (p992_h(vec2(seed, 13.0)) > 0.30) stair = 1.0 - smoothstep(stair_w * 0.15, stair_w * 0.8, along);
+		// windows fade with the wall. A leftover grid on a white ghost is the Tuttle fault.
+		float light_fade = mix(1.0, 0.08, flat_air);
+		EMISSION = (tint * nits * on * mask + vec3(1.0, 0.62, 0.28) * mix(36.0, 55.0, dusk) * stair * pane) * light_fade * max(night, dusk);
+		if (dusk > 0.04) {
+			float ndv_d = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+			float rim = sun_face * sun_face * pow(clamp(1.0 - ndv_d, 0.0, 1.0), 1.4);
+			EMISSION += vec3(0.32, 0.48, 0.90) * 260.0 * dusk;
+			EMISSION += vec3(1.0, 0.30, 0.05) * rim * 2600.0 * dusk;
+		}
+		if (dayf > 0.02) {
+			float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+			float fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0);
+			vec3 Vw = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
+			vec3 R = reflect(-Vw, Nw);
+			vec3 sky = mix(vec3(0.40, 0.66, 0.78), vec3(0.15, 0.38, 0.36), clamp(R.y * 0.5 + 0.4, 0.0, 1.0));
+			if (p992_h(vec2(seed, 2.4)) > 0.5) sky = mix(sky, vec3(0.18, 0.50, 0.28), 0.65);
+			float coat = (0.008 + 0.52 * fres) * extra_refl * 5.0;
+			vec3 jit = vec3(p992_h(cell), p992_h(cell + 9.0), p992_h(cell + 4.0)) - 0.5;
+			vec3 sunv = sun_dir + jit * 0.08;
+			sunv = sunv / max(length(sunv), 1e-3);
+			float glint = pow(clamp(dot(normalize(R), sunv), 0.0, 1.0), 64.0);
+			EMISSION += gmask * (sky * 420.0 * coat + vec3(1.0, 0.96, 0.9) * glint * 1800.0) * dayf * (1.0 - haze);
+		}
 	}
 }

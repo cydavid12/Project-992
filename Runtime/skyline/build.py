@@ -849,6 +849,69 @@ def scale_ring(ring, s, shift=(0.0, 0.0)):
     return (np.asarray(ring, float) - c) * s + c + np.asarray(shift, float)
 
 
+def fillet_ring(ring, radius, segs=2):
+    """Round convex corners so a balcony slab is not a sharp box in silhouette."""
+    ring = _ccw(np.asarray(ring, float))
+    n = len(ring)
+    if n < 3 or n > 14:
+        return ring
+    out = []
+    for i in range(n):
+        a, b, c = ring[(i - 1) % n], ring[i], ring[(i + 1) % n]
+        vin, vout = b - a, c - b
+        l1, l2 = float(np.linalg.norm(vin)), float(np.linalg.norm(vout))
+        if l1 < 1.2 or l2 < 1.2:
+            out.append(b)
+            continue
+        vin, vout = vin / l1, vout / l2
+        cross = vin[0] * vout[1] - vin[1] * vout[0]
+        r = min(radius, l1 * 0.32, l2 * 0.32)
+        if cross <= 0.08 or r < 0.7:
+            out.append(b)
+            continue
+        p0, p1 = b - vin * r, b + vout * r
+        for s in range(segs + 1):
+            t = s / float(segs)
+            omt = 1.0 - t
+            out.append(omt * omt * p0 + 2 * omt * t * b + t * t * p1)
+    return np.asarray(out, float) if len(out) >= 3 else ring
+
+
+def ovalize(ring, n=14):
+    """An ellipse on the footprint's own axes: a curved tower, same place and bulk."""
+    ring = _ccw(np.asarray(ring, float))
+    c = ring.mean(0)
+    d = ring - c
+    cov = d.T @ d / max(len(d), 1)
+    w, v = np.linalg.eigh(cov)
+    order = np.argsort(w)[::-1]
+    v, proj = v[:, order], d @ v[:, order]
+    a = max(float(np.max(np.abs(proj[:, 0]))), 4.0)
+    b = max(float(np.max(np.abs(proj[:, 1]))), 4.0)
+    ang = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    return np.stack([np.cos(ang) * a, np.sin(ang) * b], 1) @ v.T + c
+
+
+def draw_curved(surf, ring, z0, z1, style, seed, tx, ty):
+    base = ovalize(ring, 14)
+    c = base.mean(0)
+    top = (base - c) * 0.86 + c
+    loft(surf, [base, top], [z0, z1], style, seed, tx, ty)
+
+
+def draw_stepped(surf, ring, z0, z1, style, seed, tx, ty):
+    """Setbacks up the shaft. The top is still the wall, not a lamp."""
+    h = z1 - z0
+    if h < 24:
+        prism(surf, ring, z0, z1, style, seed, tx, ty)
+        return
+    cuts = (0.0, 0.50, 0.72, 0.88, 1.0)
+    scales = (1.0, 0.72, 0.50, 0.32)
+    for i in range(4):
+        a, b = z0 + h * cuts[i], z0 + h * cuts[i + 1]
+        prism(surf, scale_ring(ring, scales[i]), a, b, style, seed, tx, ty, bottom=i > 0)
+
+
 def ribbon(surf, ring, z0, z1, push, style, seed, tx, ty):
     walls(surf, ring, z0, z1, style, seed, tx, ty, push)
 
@@ -1065,8 +1128,19 @@ def build_mesh(towers):
         st = STYLE.get(b["style"], 0)
         z0 = GROUND + float(b.get("mh") or 0)
         z1 = GROUND + b["solid"]
+        ring = b["ring"]
+        # a few balcony plans get round corners; the footprint stays the real one
+        if b["style"] == "balcony" and not b.get("mark") and roll(b["id"], 23) > 0.58:
+            ring = fillet_ring(ring, 3.0, 2)
+        form = roll(b["id"], 22)
+        curved = (not b.get("mark")) and b["solid"] > 80 and form < 0.07
+        stepped = (not b.get("mark")) and b["solid"] > 64 and 0.07 <= form < 0.15
         if b.get("mark"):
             mark_mesh(surf, b, GROUND, GROUND + b["solid"], seed, tx, ty)
+        elif curved:
+            draw_curved(surf, ring, z0, z1, st, seed, tx, ty)
+        elif stepped:
+            draw_stepped(surf, ring, z0, z1, st, seed, tx, ty)
         elif b.get("parts"):
             parts = sorted(b["parts"], key=lambda p: (p["mh"] or 0))
             drew = False
@@ -1079,17 +1153,18 @@ def build_mesh(towers):
                 if ph < (p["mh"] or 0) + 2:
                     continue
                 pst = STYLE["podium"] if ph < 28 and (p["mh"] or 0) < 1 else st
-                prism(surf, p["ring"], GROUND + (p["mh"] or 0), GROUND + ph, pst, seed, tx, ty, bottom=(p["mh"] or 0) > 4)
+                pr = fillet_ring(p["ring"], 2.4, 2) if st == STYLE["balcony"] and roll(b["id"], 23) > 0.58 else p["ring"]
+                prism(surf, pr, GROUND + (p["mh"] or 0), GROUND + ph, pst, seed, tx, ty, bottom=(p["mh"] or 0) > 4)
                 drew = True
             if not drew:
-                prism(surf, b["ring"], z0, z1, st, seed, tx, ty)
+                prism(surf, ring, z0, z1, st, seed, tx, ty)
             else:
                 # the scan may rise above every part
                 top = max((p["h"] or 0) for p in parts)
                 if b["solid"] > top + 4:
-                    prism(surf, b["ring"], GROUND + top, z1, st, seed, tx, ty, bottom=True)
+                    prism(surf, ring, GROUND + top, z1, st, seed, tx, ty, bottom=True)
         else:
-            prism(surf, b["ring"], z0, z1, st, seed, tx, ty)
+            prism(surf, ring, z0, z1, st, seed, tx, ty)
         _penthouse(surf, b, z1, seed, tx, ty)
         if b.get("mark") not in ("lantern", "sail") and b["solid"] >= 60 and (b["solid"] >= 150 or roll(b["id"], 9) > 0.42):
             mast = 8 + 14 * roll(b["id"], 11)
@@ -1138,7 +1213,11 @@ def paint():
             x0, x1 = by * bay, (by + 1) * bay
             y0, y1 = fy * fl, (fy + 1) * fl
             tint = 0.82 + 0.36 * roll(by * 5 + fy, 1)
-            pane = np.array([0.15, 0.22, 0.24]) * tint
+            # two families: blue glass and green glass, not one grey
+            if roll(by * 3 + fy, 6) > 0.5:
+                pane = np.array([0.07, 0.15, 0.28]) * tint
+            else:
+                pane = np.array([0.06, 0.20, 0.16]) * tint
             if roll(by + 17 * fy, 2) > 0.72:          # a blind, warm, not a full mirror
                 pane = np.array([0.55, 0.52, 0.46]) * (0.9 + 0.2 * roll(by, 4))
                 a = 0.25
@@ -1155,7 +1234,7 @@ def paint():
     yy = np.arange(H)[:, None]
     trans = np.clip((2.2 - np.abs((yy % fl) - fl * 0.62)) / 1.3, 0, 1)
     m = np.maximum(m, trans)
-    metal = np.array([0.62, 0.66, 0.68])
+    metal = np.array([0.40, 0.46, 0.50])   # a cool mullion; a bright one stays a grid after the haze
     img[..., :3] = img[..., :3] * (1 - m[..., None]) + metal * m[..., None]
     img[..., 3] = img[..., 3] * (1 - m)
     img[..., :3] *= (0.92 + 0.16 * n)[..., None]
@@ -1182,7 +1261,10 @@ def paint():
             dx1 = x0 + int(bay * (0.84 - 0.05 * roll(fy, by + 1)))
             dy0 = y0 + int(fl * 0.08)
             dy1 = y0 + int(fl * 0.78)
-            glass = np.array([0.12, 0.18, 0.20]) * (0.85 + 0.3 * roll(by * 9 + fy, 6))
+            if roll(by + fy, 6) > 0.5:
+                glass = np.array([0.08, 0.16, 0.26]) * (0.85 + 0.3 * roll(by * 9 + fy, 6))
+            else:
+                glass = np.array([0.07, 0.20, 0.16]) * (0.85 + 0.3 * roll(by * 9 + fy, 6))
             img[dy0:dy1, dx0:dx1, :3] = glass
             img[dy0:dy1, dx0:dx1, 3] = 0.15 if roll(by, fy + 9) > 0.8 else 1
             # rail
