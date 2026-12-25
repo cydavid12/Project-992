@@ -5,7 +5,7 @@ import numpy as np
 from shapely.geometry import Polygon, MultiPolygon, Point, LineString, box
 from shapely.ops import unary_union, polygonize
 from shapely import make_valid
-from geo_frame import Frame, GEO, HERE, lines, load, osm
+from geo_frame import Frame, GEO, HERE, KX, KY, LAT0, LON0, lines, load, osm
 
 EGO = -4.1                                               # home lane, avenue frame
 VIEW = box(-175, -380, 175, 660)
@@ -121,9 +121,11 @@ for i, (nd, t) in W.items():
         streets.setdefault(t["name"], []).append(dict(pts=pts(way(i)), lanes=t.get("lanes"), oneway=t.get("oneway"), turn=t.get("turn:lanes")))
 fp = lambda f: [dict(ring=pts(way(i))[:-1], name=t.get("name", "")) for i, (nd, t) in W.items() if f(t) and len(nd) > 3 and nd[0] == nd[-1] and inside(pts(way(i))[0])]
 place = dict(frame=dict(axis_east_north=F.d.round(6).tolist(), ego_offset=EGO, note="X west, Y south, metres; 45th Street Y=-3, 42nd Street Y=242"),
+             georef=dict(lonlat0=[LON0, LAT0], metres_per_degree=[KX, KY], centre_en=F.c.tolist(), south_axis_en=F.d.tolist(), west_axis_en=F.r.tolist(), x_offset=EGO),
              credit="Contains information from (c) OpenStreetMap contributors, ODbL 1.0, and NYC Open Data. This file is offered under ODbL 1.0.",
              buildings=out, walk=area("sidewalks"), plaza=area("plazas"), road=[dict(zip(("ring", "holes"), ring(p, .05))) for p in polys(road.intersection(clip)) if p.area > 4],
              trees=[q[:2] for q in nodes(lambda t: t.get("natural") == "tree")], hydrants=[p for p in (pts([F(*r["the_geom"]["coordinates"])])[0] for r in load("hydrants")) if inside(p)],
+             tree_sites=[[*pts([F(*r["location"]["coordinates"])])[0], int(float(r.get("dbh") or 0)), r.get("genusspecies", "").split(" - ")[0]] for r in load("trees") if r.get("location") and r.get("tpstructure") == "Full" and inside(pts([F(*r["location"]["coordinates"])])[0])],
              signals=nodes(lambda t: t.get("highway") == "traffic_signals"), subway=nodes(lambda t: t.get("railway") == "subway_entrance"), flags=nodes(lambda t: t.get("man_made") == "flagpole"),
              post=nodes(lambda t: t.get("amenity") == "post_box"), bins=nodes(lambda t: t.get("amenity") == "waste_basket"), lamps=nodes(lambda t: t.get("highway") == "street_lamp"),
              shelters=[p for p in (pts([F(float(r["longitude"]), float(r["latitude"]))])[0] for r in load("shelters")) if inside(p)],

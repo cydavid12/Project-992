@@ -1,10 +1,10 @@
-# New York: report
-**Works.** 565 m lap: tunnel, brownstone avenue, red-light stop (5 s; cab crosses, walkers clear), theatre district, one lane change round a stopped cab, cable tower over the granite portal. Departure and arrival clips. Full pipeline path run with a freshly built car.
+# New York: hand-over of real street data
+**Files.** `route_real.json`: 18 chapters, 37.8 km, about 73 min, closed. `place.json`: 38th to 53rd Street. `times_square.json`: layout. `place_loader.py`: loader, Godot axes. Rebuild: `geo_fetch.py`, `geo_place.py`, `route_plan.py --check`, `export_layout.py`. Sources: `geo_sources.json` (NYC Open Data; OpenStreetMap, ODbL, credit needed).
 
-**Measured.** Frame 1800 equals frame 0: nothing visible moves over 1 cm (worst 0.1 mm); picture difference 1.4/255, noise (one ordinary frame step: 11.4). Arrival 360 equals loop 720 within 1 cm (checked before the last traffic update). Peak 4.7 to 5.0 GB. Build 5.5 min. 1280x832 at 44 samples: 349 s on 4 cores.
+**Verified.** Every segment driven in its legal direction; corners checked against OpenStreetMap turn restrictions. Footprints, kerbs, plazas, hydrants, tree sites, subway entrances: survey positions, feet conversion within 4 cm. Known coordinates come out right.
 
-**Still wrong.** Portal and stop-corner walls dark and plain; near asphalt too smooth; board lettering close to clipping; some signs hard to read; walkers near-silhouettes. Tunnel is my own, not the themed `build_link`: ends dark, but does not taper to the shared single lane, so the join with Tokyo and Dubai will not match.
+**Partly verified.** Heights: 185 buildings from the 2014 city model, 35 OpenStreetMap parts, 23 footprints with one height. 701 Seventh Avenue corrected by hand.
 
-**Left out.** East River skyline and driving over the bridge (the tower is seen, not crossed), visible water towers, trees, holiday or season variants, special events.
+**Estimated.** Facade styles, screen heights and sizes (on true walls, from memory), infill signs, shops, lamps, signal poles, crossings, objects marked `measured: false`, route times. Ground is flat; real slopes ignored. Timed restrictions unchecked. Only Times Square has building data.
 
-**Never rendered.** Moving video, interpolation, 2560x1664, Mac. Seam and mouth stills predate the last traffic update.
+**Film scene.** Stopped unfinished: one 960 px frame viewed with car and crowd (`times-square-preview.jpg`), 6.2 GB. Loop closure, clips, tunnel never rendered. The underpass is invented for the loop and not in the data. Other stills in that folder show the old invented avenue.
