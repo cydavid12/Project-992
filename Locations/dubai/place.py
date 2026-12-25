@@ -140,9 +140,57 @@ def ground(col, M):
 def ribbon(col, M, surf):
     q = runs(5.); us = np.linspace(-10.4, 10.9, 11); g = Geo()
     P = np.stack([surf.point(q % L.LAP, np.full(len(q), u)) for u in us], 1); P[..., 2] += .012
-    P[-1] = P[0] + L.STEP
+    if PART[0] == 0.:
+        P[-1] = P[0] + L.STEP
+    else:
+        P[-1] = np.stack([surf.point(0., u) for u in us]) + L.STEP; P[-1, :, 2] += .012
     g.grid(P, "Ribbon", np.stack([np.stack([np.full(len(q), u + 10.4), q], -1) for u in us], 1))
     o = g.object("Ribbon", col, M); o.visible_shadow = False; return [o]
+
+
+def wear(col, M, surf):
+    """What years of heavy traffic leave on the asphalt: skid pairs, sealed joints, dug-up and refilled strips, sand in the gutters. Thin skins above the road,
+    placed one by one, so a lap repeats exactly. None under the roof, where the road is a joining segment in two of the clips."""
+    g, rng = Geo(), np.random.default_rng(23); sh = L.EXIT + 6
+    ok = lambda a, b: PART[0] <= a and b < PART[1] and (b < L.MOUTH - 30 or a > sh)
+
+    def skin(q, u0, u1, mat, z=.007, along=None):
+        """u0, u1 per station. UV: 0..1 across, metres along; the material fades the ends from the second UV value's fraction."""
+        n = len(q); U = np.stack([u0 * np.ones(n), u1 * np.ones(n)], 1); P = np.stack([surf.point(q, U[:, k]) for k in (0, 1)], 1); P[..., 2] += z
+        t = np.linspace(0, 1, n) if along is None else along; g.grid(P, mat, np.stack([np.stack([np.full(n, float(k)), t], -1) for k in (0, 1)], 1))
+    for i in range(46):                                                    # braking marks, most in pairs, some with a swerve
+        a = rng.uniform(0, L.LAP - 40); n = rng.uniform(7, 30); lane = (rng.integers(0, 5) - 2) * L.LANE + rng.uniform(-.35, .35); s = rng.normal(0, .35); two = rng.random() < .75; q = np.linspace(a, a + n, 14)
+        if ok(a, a + n):
+            mid = lane + s * np.linspace(0, 1, 14) ** 2
+            for d in ((-.78, .78) if two else (rng.choice((-.78, .78)),)):
+                skin(q, mid + d - .11, mid + d + .11, "Skid", .008)
+    for a in np.arange(14., L.LAP, 37.):                                   # sealed joints across all lanes
+        a += rng.uniform(-9, 9); us = np.linspace(-10.2, 11.6, 50); j = np.cumsum(rng.normal(0, .018, 50)); w = .035 + .02 * rng.random(50)
+        if ok(a - 1, a + 1):
+            P = np.stack([surf.point(a + j + s * w, us) for s in (-1, 1)], 0); P[..., 2] += .006
+            g.grid(P, "Tar", np.stack([np.stack([np.full(50, float(k)), np.full(50, .5)], -1) for k in (0, 1)], 0))
+    for i in range(30):                                                    # sealed cracks that wander along a wheel path or lane seam
+        a = rng.uniform(0, L.LAP - 70); n = rng.uniform(14, 60); m = int(n / .7); q = np.linspace(a, a + n, m); u = (rng.integers(-2, 3)) * L.LANE + rng.choice((-1.82, -.6, .5, 1.8)) + np.convolve(np.cumsum(rng.normal(0, .035, m + 4)), np.ones(5) / 5, "valid")
+        if ok(a, a + n) and np.all(np.abs(u) < 10):
+            skin(q, u - .028 - .012 * rng.random(m), u + .028 + .012 * rng.random(m), "Tar", .006, np.full(m, .5))
+    for i in range(15):                                                    # trenches cut and refilled: newer, finer, darker mix with a sealed edge
+        a = rng.uniform(0, L.LAP - 40); n = rng.choice((2.4, 5., 11., 24.)); u = (rng.integers(0, 5) - 2) * L.LANE + rng.uniform(-.5, .5); w = rng.uniform(.6, 1.65)
+        if ok(a, a + n):
+            q = np.linspace(a, a + n, max(2, int(n / 3) + 1)); full = np.full(len(q), .5); skin(q, u - w, u + w, "Refill", .004, full)
+            for e in (-w, w):
+                skin(q, u + e - .035, u + e + .035, "Tar", .006, full)
+            for e in (a, a + n):
+                skin(np.array([e - .035, e + .035]), u - w, u + w, "Tar", .006, np.full(2, .5))
+    q = runs(5.)
+    for lo, hi in ((9.7, 12.05), (-10.45, -9.2)):                          # blown sand gathers along both edges
+        for a, b in ((0., L.MOUTH - 25), (sh + 4, L.LAP)):
+            k = (q >= a) & (q <= b)
+            if k.sum() > 1:
+                e = [lo, hi] if lo > 0 else [hi, lo]; n = int(k.sum()); P = np.stack([surf.point(q[k] % L.LAP + 0., np.full(n, u)) for u in (min(e), max(e))], 1); P[..., 2] += .009
+                if q[k][-1] >= L.LAP:
+                    P[-1] = P[0] + L.STEP if q[k][0] == 0 else np.stack([surf.point(0., u) for u in (min(e), max(e))]) + L.STEP; P[-1, :, 2] = np.stack([surf.point(0., u)[2] for u in (min(e), max(e))]) + .009
+                g.grid(P, "Gutter", np.stack([np.stack([np.full(n, x), q[k]], -1) for x in ((0., 1.) if lo > 0 else (1., 0.))], 1))
+    o = g.object("Wear", col, M); o.visible_shadow = False; return [o]
 
 
 # ------------------------------------------------------------------------------------------------ elevated line
@@ -290,11 +338,13 @@ def towers(col, name="dxb"):
     """Two rows on each side. The left side is lower and set back, so the tallest tower stays in view ahead."""
     kit = B.Kit(name, seed=2917, route=[tuple(p) for p in L.at(np.arange(-60, L.LAP + 60, 30.), 4.)]); rng = random.Random(77)
     forms = ["slab", "taper", "setback", "twist", "round", "chamfer", "lens", "soft"]
-    TINT = [(.30, .42, .46), (.22, .34, .42), (.40, .42, .40), (.34, .29, .22), (.18, .22, .26), (.48, .53, .55), (.42, .34, .22)]
+    TINT = [(.30, .42, .46), (.22, .34, .42), (.40, .42, .40), (.29, .32, .33), (.18, .22, .26), (.48, .53, .55), (.33, .37, .37)]
     last, at_q = [None], []
 
     def put(q, u, w, h, side):
         at_q.append(q)
+        if side > 0 and u < 60 and any(abs(q - s) < 20 for s in (891, 988)):      # these two stand back behind the shops
+            u += 13
         p = L.at(q, u, .15); yw = float(L.yaw(q)) + (-math.pi / 2 if side > 0 else math.pi / 2)
         r = rng.random(); d = rng.uniform(30, 44)
         if r < .74:
@@ -323,6 +373,29 @@ def towers(col, name="dxb"):
     return objs, kit
 
 
+SHOPS = (("jewellery", 878.2, 38.6, {}), ("showroom", 892.6, 38.6, dict(cars=(("hyper", "silver"), ("gt", "burgundy")))), ("dcafe", 990., 40.2, {}), ("metro", 951., 37.6, {}))
+
+
+def shops(col, M, laps):
+    """Stocked shops with staff in low pavilions before two of the towers, and the metro entrance at the foot of the footbridge. Lap 0 is real, the others are instances."""
+    import stores
+    own = bpy.data.collections.new("DXB_ShopsLap0"); col.children.link(own); st = stores.Street("dxb_row", seed=5); g = Geo()
+    for k, q, u, kw in SHOPS:
+        s = st.add(k, tuple(L.at(q, u, .16)), float(L.yaw(q)) - math.pi / 2, **kw)
+        if k == "metro":
+            continue
+        w, d, top, a = *s["size"][:2], s["top"], float(L.yaw(q)); at = lambda dq, du, z: L.at(q + dq, u + du, .16 + z)      # stone-clad pavilion: fins on the sides, deep eaves with a lit reveal, parapet, plant
+        g.box(at(0, d / 2 - .35, top + .22), (d + 1.9, w + 1.5, .44), "Stone", a); g.box(at(0, d / 2 - .35, top - .03), (d + 1.5, w + 1.1, .05), "Alu", a); g.box(at(0, -.95, top - .075), (.05, w + .7, .035), "Line", a)
+        for e in (-1, 1):
+            for i in range(int(d / .6)):
+                g.box(at(e * (w / 2 + .09), .32 + i * .6, top / 2), (.565, .14, top), "Stone", a)
+        g.box(at(0, d * .62, top + .44 + .55), (2.6, min(w * .6, 5.), 1.1), "Alu", a); g.box(at(w * .28, d * .5, top + .44 + .3), (1.1, 1.1, .6), "Dark", a)
+    g.object("Pavilions", own, M, .6); st.build(own, camera=tuple(L.at(890., L.EGO_U, 1.4)), season="spring")
+    for n in laps:
+        e = bpy.data.objects.new(f"DXB_Shops_{n}", None); e.instance_type, e.instance_collection, e.location = "COLLECTION", own, Vector([float(x) for x in L.STEP * n]); col.objects.link(e)
+    return st
+
+
 def far_city(col, ego_xy=(0., 0.)):
     """What never comes closer: the tallest tower 2.6 km ahead and the skyline behind it. Parented to an empty that rides with the car."""
     kit, rng = B.Kit("far", seed=41, route=[(0, 0, 0), (0, 10, 0)]), random.Random(12)
@@ -342,14 +415,23 @@ def far_city(col, ego_xy=(0., 0.)):
 def plants(col, name="Palms", wind_loop=60.):
     import vegetation as veg
     lib = veg.Library(quality="draft", season="winter", dust=.55, wind=veg.Wind(speed=2.5, heading=-.4, loop=wind_loop), seed=5, collection=col)
-    q = np.arange(0, L.LAP + 1, 10.); keep = np.arange(L.START - 60, L.START + L.LAP + 1, 30.); cam = L.at(keep, L.EGO_U) + [0, 0, 1.4]; P = None
+    q = np.arange(0, L.LAP + 1, 10.); keep = np.arange(L.START - 60, L.START + L.LAP + 1, 30.); cam = L.at(keep, L.EGO_U) + [0, 0, 1.4]; P = None; beds = []
     line = L.at(q, 0., 0.); H = lambda x, y: np.zeros_like(np.asarray(x, float))
-    for sp, step, off, side, sc, jit in (("palm_date", 12., 16., "right", (.8, 1.05), .4), ("palm_date", 15., 30.8, "right", (.7, .95), .4), ("palm_date", 15., 40.5, "left", (.75, 1.), .5),
+    for sp, step, off, side, sc, jit in (("palm_date", 12., 16., "right", (.70, 1.10), 1.1), ("palm_date", 15., 30.8, "right", (.58, .98), .7), ("palm_date", 15., 40.5, "left", (.62, 1.04), 1.1), ("scrub_salt", 3.6, 14.6, "right", (.45, .95), 1.6),
                                          ("bougainvillea", 6., 17.6, "right", (.55, .85), .8), ("scrub_salt", 7., 42.5, "left", (.6, 1.), 1.5), ("bougainvillea", 11., 55.5, "left", (.6, .9), 1.5)):
-        r = veg.scatter_row(line, sp, spacing=step, offset=off, side=side, jitter=jit, gap=.08, scale=sc, height_fn=H, seed=len(sp) + int(off))
+        r = veg.scatter_row(line, sp, spacing=step, offset=off, side=side, jitter=jit, gap=.13, scale=sc, height_fn=H, seed=len(sp) + int(off))
         s = r.pos[:, 1] + L.START if not L.VARIANT[0] else r.pos[:, 1] - L.at(0., 0.)[1]; r = r.filter((s >= PART[0]) & (s < PART[1]) & (np.abs(s - 345) > 13) & (np.abs(s - 935) > (8 if side == "right" else 62)))      # near enough to the station for these gaps
         P = r if P is None else P + r
-    return lib.place(P, camera_path=cam, name=name, cull=False), lib
+        if off in (30.8, 40.5):
+            beds.append(r.pos)
+    g, yaw = Geo(), lambda p: float(L.yaw(p[1] + L.START))                 # palms in the pavement stand in sanded pits with a steel edge and two uplights
+    for p in np.concatenate(beds):
+        a = yaw(p); c, s = math.cos(a), math.sin(a); at = lambda x, y, z: np.array([p[0] + x * c - y * s, p[1] + x * s + y * c, z])
+        z = .17 if p[0] > 0 or True else .1; g.box(at(0, 0, z - .012), (1.7, 1.7, .03), "Sand", a)
+        for d in (-1, 1):
+            g.box(at(d * .87, 0, z), (.05, 1.79, .05), "Steel", a); g.box(at(0, d * .87, z), (1.79, .05, .05), "Steel", a); g.tube([at(d * .6, .55 * d, z), at(d * .6, .55 * d, z + .05)], .075, "Dark", 12)
+    pits = [g.object("Pits", col, {k: bpy.data.materials["DXB_" + k] for k in ("Sand", "Steel", "Dark")}, .6)] if beds and g.v else []
+    return lib.place(P, camera_path=cam, name=name, cull=False) + pits, lib
 
 
 def train(col, M, cars=5, ln=17.2):
@@ -402,9 +484,29 @@ def portal(col, M, q, face):
     return [g.object(f"Portal_{q:.0f}", col, M, .6)]
 
 
+def cabinet(g, c, yaw, rng):
+    """Telecom or power cabinet as found on city pavements: concrete plinth, two doors, louvres, hinges, lock, rain cap, labels, a dented corner of dust."""
+    ca, sa = math.cos(yaw), math.sin(yaw); w, h, d = 1.24, rng.choice((1.18, 1.36)), .46
+    P = lambda x, y, z: c + np.array([x * ca - y * sa, x * sa + y * ca, z]); b = lambda x, y, z, sx, sy, sz, m: g.box(P(x, y, z), (sx, sy, sz), m, yaw)
+    b(0, 0, .06, d + .12, w + .14, .16, "Concrete"); b(0, 0, .15 + h / 2, d, w, h, "Cabinet"); b(0, 0, .15 + h + .025, d + .09, w + .09, .05, "Cabinet"); b(0, 0, .15 + h + .06, d - .06, w - .06, .025, "Cabinet")
+    for s in (-1, 1):                                                      # both long faces: door leaves proud of the frame, shadow gap between
+        x = s * (d / 2 + .009)
+        for e in (-1, 1):
+            b(x, e * w * .247, .15 + h / 2, .018, w * .47, h - .10, "Cabinet")
+            for k in range(7):
+                b(x + s * .013, e * w * .247, .30 + k * .032, .014, w * .30, .011, "Dark"); b(x + s * .013, e * w * .247, h - .18 + k * .032, .014, w * .30, .011, "Dark")
+            for z in (.34, h * .55 + .1, h - .02):
+                b(x + s * .008, e * w * .478, z, .022, .03, .07, "Steel")
+        b(x + s * .022, .055, .15 + h * .52, .030, .028, .15, "Steel"); b(x + s * .014, .055, .15 + h * .52, .012, .06, .21, "Dark")
+        b(x + s * .0105, -w * .25, .15 + h * .66, .002, .15, .13, "Yellow"); b(x + s * .0105, w * .30, .15 + h * .62, .002, .11, .16, "SignWhite")
+    g.tube([P(.0, w / 2 + .10, -.02), P(0, w / 2 + .10, .62), P(0, w / 2 - .02, .70)], .028, "Steel", 10)
+
+
 def street(col, M):
     """Service road and pavement on the right at eye level: bus shelter, bins, bollards, benches, cabinets, kerb signs, covers, patches."""
     g, rng = Geo(), random.Random(31); at = lambda q, u, h=0.: L.at(q, u, h + (.15 if u > 27 else .02))
+    for q0 in (859.6, 1022.):                                              # one near each bus stop
+        cabinet(g, at(q0, 32.9), float(L.yaw(q0)), rng)
     for q0 in (872., 1012.):                                               # shelter: posts, glass back, roof with light, bench
         a = float(L.yaw(q0))
         g.box(at(q0, 29.6, 2.75), (2.3, 11., .16), "Alu", a); g.box(at(q0, 29.6, 2.66), (.5, 10., .03), "Frost", a)
@@ -424,7 +526,7 @@ def street(col, M):
         elif k < .68:
             g.tube([c, c + (0, 0, .92)], .24, "Dark", 16); g.tube([c + (0, 0, .92), c + (0, 0, 1.0)], .26, "Steel", 16)
         elif k < .80:
-            c = at(q, 33.6); g.box(c + (0, 0, .62), (.5, 1.2, 1.24), "Kerb", float(L.yaw(q)))
+            cabinet(g, at(q, 33.6), float(L.yaw(q)), rng)
         elif k < .9:
             g.tube([c, c + (0, 0, 2.7)], .035, "Steel", 8); g.box(c + (0, 0, 2.5), (.55, .03, .55), rng.choice(("SignBlue", "SignGreen")), float(L.yaw(q)))
         c = at(q + 3., rng.uniform(20.5, 25.5)); g.tube([c - (0, 0, .02), c + (0, 0, .006)], .34, "Dark", 20)
@@ -440,6 +542,11 @@ def crowd(col, clip):
     """People at the shelters and walking the pavement between lobby doors; only near the stretch where the car passes them."""
     import people
     A = people.plan_idle([(*L.at(q, u, .16), float(L.yaw(q)) + h) for q, u, h in PEOPLE], seed=5, season="spring", poses=("wait", "phone", "chat"))
+    W = lambda *k: [tuple(L.at(q, u, .16)) for q, u in k]
+    A += people.loop_groups(W((985, 52.), (985, 36.), (1062, 36.), (1062, 52.)), n=2, seed=21, season="spring") + people.loop_groups(W((925, 52.), (925, 31.6), (846, 31.6), (846, 52.)), n=2, seed=24, season="spring")
+    A += people.loop_walkers(W((1100, 52.), (1100, 32.), (1172, 32.), (1172, 52.)), width=2.4, per_100m=6, seed=33, season="spring") + people.loop_groups(W((60, 52.), (60, 33.), (150, 33.), (150, 52.)), n=2, seed=35, season="spring")
+    A += people.loop_walkers(W((170, 52.), (170, 32.), (262, 32.), (262, 52.)), width=2.4, per_100m=5, seed=37, season="spring")
+    A += people.chat_groups([(*L.at(q, u, .16), h, n) for q, u, h, n in ((897., 35.6, .4, 3), (1036., 31.4, 1.7, 3), (1118., 35.5, 2.2, 4), (212., 34.6, .9, 3))], seed=41, season="spring")
     for i, (a, b) in enumerate(((845, 925), (985, 1060))):                 # both ends of a path lie inside a tower lobby
         A += people.loop_walkers([tuple(L.at(q, u, .16)) for q, u in ((a, 52.), (a, 33.), (b, 33.), (b, 52.))], width=1.6, per_100m=5, seed=8 + i, season="spring")
     people.check(A)
