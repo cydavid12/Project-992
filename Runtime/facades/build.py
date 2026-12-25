@@ -39,13 +39,14 @@ def main():
     def street_of(name):       # points of a street's centre line, x east, y north
         if name not in _st: _st[name] = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in links if l["name"] == name for p in l["xyz"]}, key=lambda p: p[1]))
         return _st[name]
-    signs = Signs(ROOT); ids = []; specs = dict(place.BUILDINGS)
+    signs = Signs(ROOT); ids = []; specs = dict(place.BUILDINGS); keep = hasattr(place, "rows_load")
+    if keep: place.rows_load(os.path.join(out, "tower_rows.bin") if only else "")
     if hasattr(place, "auto"): specs.update(place.auto(B, street_of, set(specs) | set(getattr(place, "REMOVE", []))))
     for pre, spec in specs.items():
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
-        s = Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
+        s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
         for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
         g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
         json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
@@ -54,6 +55,7 @@ def main():
     sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
     for f in os.listdir(out):      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
         if f != "signs.png" and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
+    if keep: place.rows_save(os.path.join(out, "tower_rows.bin"))
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 

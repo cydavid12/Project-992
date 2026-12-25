@@ -3,6 +3,7 @@ Sizes, heights and positions come from the map; storeys, massing and colour from
 All names and signs are invented."""
 from .deco import deco_hotel
 from .mimo import mimo_slab, shop_row
+from .downtown import auto as _downtown, rows_load, rows_save
 STREET = "Ocean Drive"
 REMOVE = ["598ae893"]      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
 def H(**k): return dict(make=deco_hotel, set_back=3.0, **k)
@@ -63,7 +64,7 @@ OVER = {"e5edafa1": dict(style="deco", body="#f3f1ea", accent="#b9c7cc", accent2
 def auto(B, street_of, taken):
     import random, zlib
     import numpy as np
-    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); return out
+    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); out.update(_downtown(B, set(taken) | set(out))); return out
 
 
 def _ocean(B, street, taken, random, zlib, np):
