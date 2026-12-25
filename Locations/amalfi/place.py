@@ -34,6 +34,20 @@ def car(quality):
         bpy.data.libraries.write(path, {bpy.data.collections["P992"]}, compress=False)
 
 
+def driving(track_dir, clip, f0):
+    """The car-weather library knows loop, departure and arrival only: an event clip becomes a loop with its own stretch spliced in."""
+    import car_weather_drive as D
+    if clip in ("loop", "departure", "arrival"):
+        return D.Drive.from_track(track_dir, clip)
+    def read(name, n):
+        z = np.load(os.path.join(track_dir, name + ".npz")); o = np.argsort(z["frame"]); k = np.arange(n); g = lambda q: np.interp(k, z["frame"][o], z[q][o]); yaw = np.interp(np.arange(-1, n + 1), z["frame"][o], np.unwrap(z["yaw"][o]))
+        return dict(v=g("v"), a=g("a"), bend=(yaw[2:] - yaw[:-2]) * FPS / 2 / np.maximum(g("v"), 1), brake=(g("brake") > .5).astype(float), rpm=g("rpm"))
+    n = json.load(open(os.path.join(track_dir, "track.json")))["clips"][clip]["frames"]; a, b = read("loop", FRAMES), read(clip, n)
+    for q in a:
+        a[q][(f0 + np.arange(n)) % FRAMES] = b[q]
+    return D.Drive(**a)
+
+
 class Amalfi:
     def __init__(self, clip, track_dir, quality, only=None, events=()):
         global T0
@@ -55,7 +69,7 @@ class Amalfi:
         if has("car"):                                                          # before Motion: the film is measured on the car at rest
             import car_weather, car_weather_drive
             mouth = {"departure": self.meta["mouth_from_join"]["departure"], "arrival": self.meta["clips"]["arrival"]["distance"] - self.meta["mouth_from_join"]["arrival"]}.get(clip); o = np.argsort(self.d["frame"]); q = self.d["s"][o] - np.interp(0, self.d["frame"][o], self.d["s"][o])
-            self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "amalfi", quality=quality, **({} if mouth is None else {"mouth": int(np.interp(mouth, q, self.d["frame"][o]))})); log("car weather")
+            self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], driving(track_dir, clip, self.f0), "amalfi", quality=quality, **({} if mouth is None else {"mouth": int(np.interp(mouth, q, self.d["frame"][o]))})); log("car weather")
         self.cam = motion.apply(track_dir, clip, frame0=1, running=1)["camera"]
         self.cam.data.clip_end = 60000                                        # the open sea, the next capes and the cloud band
         log("car")
@@ -137,7 +151,7 @@ class Amalfi:
         for fn in getattr(self, "hooks", []):
             fn(t, s, f + self.f0)
         if hasattr(self, "cw"):
-            self.cw.set(int(f))
+            self.cw.set(int(f) + self.f0)
         sc.view_settings.exposure = self.exposure(s); self.look.set(int(f))
         bpy.context.view_layer.update()
 

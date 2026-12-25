@@ -26,12 +26,14 @@ if a.noblur:
 gb = lambda k: round(int(next(l for l in open("/proc/self/status") if l.startswith(k)).split()[1]) / 2**20, 2)
 gc.collect(); ctypes.CDLL("libc.so.6").malloc_trim(0)
 print("BUILD %.0f s, peak %.2f GB, now %.2f GB" % (time.time() - t0, gb("VmHWM"), gb("VmRSS")), flush=True)
-for f in a.frames.split(","):
-    t = time.time(); S.frame(int(f))
-    if a.cam:
-        v = [float(q) for q in a.cam.split(",")]; c = bpy.data.objects.get("AM_Look") or bpy.data.objects.new("AM_Look", bpy.data.cameras.new("AM_Look"))
+home = sc.camera
+for item in a.frames.split(","):                                                  # frame[@WxH[@samples[@x:y:z:tx:ty:tz:lens]]]
+    f, *more = item.split("@"); t = time.time(); r.resolution_x, r.resolution_y = (int(v) for v in (more[0] if more else a.size).split("x")); cy.samples = int(more[1] if len(more) > 1 else a.samples)
+    S.frame(int(f)); view = [float(q) for q in (more[2].split(":") if len(more) > 2 else a.cam.split(",") if a.cam else ())]; sc.camera = home
+    if view:
+        c = bpy.data.objects.get("AM_Look") or bpy.data.objects.new("AM_Look", bpy.data.cameras.new("AM_Look"))
         if not c.users_collection:
             sc.collection.objects.link(c)
-        c.data.clip_end = 30000; c.data.lens = 28; c.location = v[:3]; c.rotation_euler = (Vector(v[3:]) - Vector(v[:3])).to_track_quat("-Z", "Y").to_euler(); sc.camera = c
-    r.filepath = f"{a.out}/{a.pre}{a.clip[0]}{int(f):04d}.{a.ext}"; bpy.ops.render.render(write_still=True)
+        c.data.clip_end = 60000; c.data.lens = view[6] if len(view) > 6 else 28; c.location = view[:3]; c.rotation_euler = (Vector(view[3:6]) - Vector(view[:3])).to_track_quat("-Z", "Y").to_euler(); sc.camera = c
+    r.filepath = f"{a.out}/{a.pre}{a.clip[0]}{int(f):04d}{'_view' if view else ''}.{a.ext}"; bpy.ops.render.render(write_still=True)
     print("FRAME", f, "%.0f s, peak %.2f GB" % (time.time() - t, gb("VmHWM")), flush=True)
