@@ -5,6 +5,7 @@ const CAR := 2                    # render layer of the car: the app's reflectio
 const DIR := "res://vehicle/assets/"
 const WB := 2.457
 const RADIUS := {"F": 0.342, "R": 0.359}          # rolling radius: wheel turns = road covered / this
+const NITS := 4000.0                # one unit of lamp power (Vehicle/lights_mats.py) in cd/m2, used when the project works in physical light units
 const KINDS := {"solid": 0, "paint": 1, "carbon": 2, "tyre": 3, "rotor": 4}
 const REACH := [4.6, 16.0, 55.0, 0.0]              # a detail level is used up to this distance (metres)
 ## Channels 0..1 that a caller may set; NAN leaves the choice to drive().
@@ -13,6 +14,7 @@ const REACH := [4.6, 16.0, 55.0, 0.0]              # a detail level is used up t
 @export var emitters := true
 var force_lod := -1
 var lamp_gain := 1.0
+var physical := bool(ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"))
 var wet := 0.0
 var dirt := 0.04
 var snow := 0.0
@@ -85,7 +87,7 @@ func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
 
 ## Shadow caster: 5 mm inside the visible surface, so the coarse outline never cuts into the fine one. Glass casts none.
 static func _caster(glass: bool) -> ShaderMaterial:
-	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; void vertex() { VERTEX %s; }" % ("= vec3(0.0)" if glass else "-= NORMAL * 0.005"); return s
+	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; render_mode cull_disabled; void vertex() { VERTEX %s; }" % ("= vec3(0.0)" if glass else "-= NORMAL * 0.005"); return s
 
 func _material(tag: String, lod: int) -> ShaderMaterial:
 	var kind := tag.get_slice("|", 0); var atlas := tag.get_slice("|", 1); var s := ShaderMaterial.new(); var base := DIR + "car_L%d_%s_" % [lod, atlas]
@@ -101,6 +103,7 @@ func _material(tag: String, lod: int) -> ShaderMaterial:
 			for m: Dictionary in _info.materials: c[j] = float(m.get("transmission", 0.0)); j += 1
 			s.set_shader_parameter("clear_", c); _lamp.append(s)
 		else:
+			s.set_shader_parameter("turning", atlas != "body"); if _info.has("paint"): s.set_shader_parameter("paint_color", Vector3(_info.paint[0], _info.paint[1], _info.paint[2]))
 			s.set_shader_parameter("kind", KINDS.get(kind, 0)); var n := base + "normal.png"
 			if ResourceLoader.exists(n): s.set_shader_parameter("t_normal", load(n)); s.set_shader_parameter("has_normal", true)
 			if kind == "tyre": _tyres.append(s)
@@ -127,7 +130,7 @@ func set_lod(lod: int) -> void:
 func _lights() -> void:
 	for side: float in [1.0, -1.0]:
 		var b := SpotLight3D.new(); b.position = Vector3(0.70 * side, 0.685, -(3.02 - WB / 2)); b.rotation = Vector3(deg_to_rad(-1.6), deg_to_rad(-1.5 * side), 0)
-		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 1.3; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = _beam(); b.shadow_enabled = side > 0
+		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 2.0 if physical else 1.3; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = _beam(); b.shadow_enabled = side > 0
 		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~CAR; body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
 	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 4.0], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.95, 0.88), 0.5]]:
 		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.3; body.add_child(o); _small[d[0]] = o
@@ -214,15 +217,20 @@ func _push(night := 0.0) -> void:
 		if m.glow:
 			var lv := float(channels.get(m.channel, 0.0)) * float(m.power); _glow[i] = Vector4(m.glow[0], m.glow[1], m.glow[2], lv * (dim if m.channel == "running" else lerpf(1.0, 0.6, night)))
 		i += 1
-	for l in _lamp: l.set_shader_parameter("glow", _glow); l.set_shader_parameter("gain", lamp_gain)
+	for l in _lamp: l.set_shader_parameter("glow", _glow); l.set_shader_parameter("gain", lamp_gain * (NITS if physical else 1.0))
 	var up := global_basis if is_inside_tree() else Basis()
 	for s in _mats: s.set_shader_parameter("silver", silver); s.set_shader_parameter("car_wet", wet); s.set_shader_parameter("car_dirt", dirt); s.set_shader_parameter("car_snow", snow); s.set_shader_parameter("body_up", up)
 	for t in _tyres: t.set_shader_parameter("contact_y", global_position.y if is_inside_tree() else 0.0)
-	for d in _discs: d.set_shader_parameter("disc_heat", _heat)
-	for b in _beams: b.light_energy = 14.0 * channels.head * lamp_gain; b.visible = channels.head > 0.01
-	(_small.tail as OmniLight3D).light_energy = (0.02 * channels.running * night + 0.25 * channels.brake) * lamp_gain; (_small.indicator_l as OmniLight3D).light_energy = 0.10 * channels.indicator_l * lamp_gain
-	(_small.indicator_r as OmniLight3D).light_energy = 0.10 * channels.indicator_r * lamp_gain; (_small.plate as OmniLight3D).light_energy = 0.03 * channels.plate * lamp_gain
-	for o: OmniLight3D in _small.values(): o.visible = o.light_energy > 0.0005
+	for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
+	for b in _beams: _shine(b, 14.0, 78500.0, channels.head); b.visible = channels.head > 0.01
+	_shine(_small.tail, 0.25, 1000.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
+	for o: OmniLight3D in _small.values(): o.visible = float(o.get_meta("level", 0.0)) > 0.001
+
+## A lamp in picture units, or in real lumens (the beam: 25 000 candela at its brightest point, as a good dipped beam) when the project is physical.
+func _shine(l: Light3D, energy: float, lumens: float, level: float) -> void:
+	l.set_meta("level", level)
+	if physical: l.light_intensity_lumens = lumens; l.light_energy = level * lamp_gain
+	else: l.light_energy = energy * level * lamp_gain
 
 func _emit(s: Dictionary) -> void:
 	var fast := smoothstep(6.0, 28.0, _speed); var loose := float(s.get("loose", 0.0)); var kinds := [wet * fast, snow * smoothstep(3.0, 15.0, _speed), loose * smoothstep(3.0, 15.0, _speed)]; var n := kinds.find(kinds.max()); var v: float = kinds[n]
