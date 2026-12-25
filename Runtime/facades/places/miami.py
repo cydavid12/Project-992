@@ -5,33 +5,78 @@ from .deco import deco_hotel
 STREET = "Ocean Drive"
 REMOVE = ["598ae893"]      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
 def H(**k): return dict(make=deco_hotel, set_back=3.0, **k)
-W = "#f7f5ee"
+W = W_ = "#f7f5ee"
 BUILDINGS = {
     # ---- south of 7th Street
-    "dbedd132": H(name="ORIOLE", storeys=3, body="#f3e4a6", trim=W, accent="#e58a4e", accent2="#f6efd2", plinth="#b9a76a", centre="plain", balcony="all", neon="#ff9a3c", flood="#32d26a",
+    "dbedd132": H(name="ORIOLE", posts="square", motif="bands", porch_floor=0.42, bars=1, win_h=1.5, flood_step=2.4, storeys=3, body="#f3e4a6", trim=W, accent="#e58a4e", accent2="#f6efd2", plinth="#b9a76a", centre="plain", balcony="all", neon="#ff9a3c", flood="#32d26a",
                   font="Pacifico-Regular", menu="PAPAYA BAR", cafe=dict(awning=False, canvas="#2f6b3f", canvas2="#f0ede2", cloth="#f6f3ec")),
-    "d16c383d": H(name="VESPER", storeys=5, floor=2.8, body="#ebe7f0", trim=W, accent="#8a78c8", accent2="#f0c75e", plinth="#8c88a0", centre="fin", neon="#c98cff", flood="#8a3cff",
+    "d16c383d": H(name="VESPER", motif="bands", bars=3, eyebrow=0.55, terrazzo="#b9a6b0", flood_step=4.2, flood_reach=8.0, neon_lines="#ffb347", storeys=5, floor=2.8, body="#ebe7f0", trim=W, accent="#8a78c8", accent2="#f0c75e", plinth="#8c88a0", centre="fin", neon="#c98cff", flood="#8a3cff",
                   menu="VESPER GRILL", cafe=dict(awning=True, canvas="#7c2430", cloth="#f4f1ea")),
-    "5f8c64e1": H(name="SOLMARE", storeys=5, floor=2.8, corners=[0, 2.2, 0, 0], body="#f3e7c6", trim=W, accent="#e0a03c", accent2="#3f6f9f", plinth="#a89870", centre="blade", fin="#3f6f9f", frieze=True,
+    "5f8c64e1": H(name="SOLMARE", posts="square", porch_floor=0.7, win_w=2.2, bars=1, flood_step=2.8, storeys=5, floor=2.8, corners=[0, 2.2, 0, 0], body="#f3e7c6", trim=W, accent="#e0a03c", accent2="#3f6f9f", plinth="#a89870", centre="blade", fin="#3f6f9f", frieze=True,
                   neon="#ffb347", flood="#ff8a1e", font="BebasNeue-Regular", menu="SOL Y MAR", cafe=dict(awning=False, canvas="#e3a82b", canvas2="#f3f0e6", stripes=2.0)),
     # ---- 7th to 8th Street, the whole block
-    "965c573c": H(name="CALYPSO", storeys=2, ground=3.9, corners=[2.4, 0, 0, 0], body="#f5f3ec", trim=W, accent="#d8403a", accent2="#f2c230", plinth="#b0aca0", centre="blade", fin="#d8403a", frieze=True,
+    "965c573c": H(name="CALYPSO", motif="bands", bars=3, win_w=2.0, storeys=2, ground=3.9, corners=[2.4, 0, 0, 0], body="#f5f3ec", trim=W, accent="#d8403a", accent2="#f2c230", plinth="#b0aca0", centre="blade", fin="#d8403a", frieze=True,
                   porch="terrace", neon="#ff4a3c", flood="#ff5a2a", font="Lobster-Regular", menu="CALYPSO", cafe=dict(awning=False, canvas="#c8322c", canvas2="#f3f0e6")),
-    "8b2f629a": H(name="HALCYON", storeys=5, ground=3.95, floor=2.76, corners=[1.5, 1.5, 0, 0], centre_w=6.4, body="#f0ede3", trim=W, accent="#8fcabb", accent2="#e9a58f", plinth="#7fa39a",
+    "8b2f629a": H(name="HALCYON", neon_lines="#ff5aa8", storeys=5, ground=3.95, floor=2.76, corners=[1.5, 1.5, 0, 0], centre_w=6.4, body="#f0ede3", trim=W, accent="#8fcabb", accent2="#e9a58f", plinth="#7fa39a",
                   neon="#35c8ff", flood="#2fe0a0", menu="CAFE LIMON", cafe=dict(awning=True, canvas="#f2efe6", cloth="#f6f3ec")),
-    "d7845f03": H(name="LUMINA", storeys=3, floor=2.75, body="#eef2f4", trim=W, accent="#2e6fd0", accent2="#dfe9f5", plinth="#8090a8", centre="fin", fin="#f4f6f7", crown=1.2, fin_over=3.2,
+    "d7845f03": H(name="LUMINA", posts="square", bars=1, eyebrow=0.9, flood_step=4.8, flood_reach=9.0, flood_power=0.8, neon_lines="#7fd0ff", storeys=3, floor=2.75, body="#eef2f4", trim=W, accent="#2e6fd0", accent2="#dfe9f5", plinth="#8090a8", centre="fin", fin="#f4f6f7", crown=1.2, fin_over=3.2,
                   neon="#3c7dff", flood="#2a5cff", font="BebasNeue-Regular", menu="BLUE HOUR", cafe=dict(awning=True, canvas="#1f4fa8", stripes=1.6, cloth="#f4f1ea")),
-    "8c853fc4": H(name="TRADEWIND", storeys=5, floor=2.85, body="#f6d9c2", trim=W, accent="#5bb8b0", accent2="#f7f1e3", plinth="#b89880", centre="fin", fin="#5bb8b0", centre_w=5.2, centre_cols=2,
+    "8c853fc4": H(name="TRADEWIND", motif="bands", porch_floor=0.7, win_h=1.5, flood_step=2.6, neon_lines="#ff6a3c", storeys=5, floor=2.85, body="#f6d9c2", trim=W, accent="#5bb8b0", accent2="#f7f1e3", plinth="#b89880", centre="fin", fin="#5bb8b0", centre_w=5.2, centre_cols=2,
                   neon="#ffd24a", flood="#ffa53c", menu="TRADEWIND", cafe=dict(awning=True, canvas="#2f8f88", stripes=1.4, cloth="#f6f3ec")),
-    "561de5ae": H(name="AZALEA", storeys=4, floor=2.9, corners=[1.2, 1.2, 0, 0], body="#f3cdd0", trim=W, accent="#f7f5ee", accent2="#7fc7c1", plinth="#b9989a", centre="blade", fin="#7fc7c1", balcony=True,
+    "561de5ae": H(name="AZALEA", bars=1, terrazzo="#d8b9b4", storeys=4, floor=2.9, corners=[1.2, 1.2, 0, 0], body="#f3cdd0", trim=W, accent="#f7f5ee", accent2="#7fc7c1", plinth="#b9989a", centre="blade", fin="#7fc7c1", balcony=True,
                   neon="#ff5fb4", flood="#ff3fa0", font="Pacifico-Regular", menu="AZALEA", cafe=dict(awning=False, canvas="#f3f0e8", canvas2="#f3c0c8", cloth="#f7d9dc")),
-    "c3730c35": H(name="SEAGLASS", storeys=3, body="#cfe4ea", trim=W, accent="#f2a65a", accent2="#f7f5ee", plinth="#8aa3aa", centre="plain", frieze=True, balcony=True,
+    "c3730c35": H(name="SEAGLASS", posts="square", motif="bands", bars=3, storeys=3, body="#cfe4ea", trim=W, accent="#f2a65a", accent2="#f7f5ee", plinth="#8aa3aa", centre="plain", frieze=True, balcony=True,
                   neon="#5ff0e0", flood="#22d0e0", menu="SEAGLASS", cafe=dict(awning=True, canvas="#e9b93a", cloth="#f4f1ea")),
-    "faa1d5cd": H(name="NEPTUNA", storeys=2, ground=3.7, corners=[0, 2.2, 0, 0], body="#f4f2ea", trim=W, accent="#2f8f88", accent2="#cfe8e4", plinth="#8da39f", centre="fin", fin="#2f8f88", crown=1.0, fin_over=2.6,
+    "faa1d5cd": H(name="NEPTUNA", bars=1, win_w=2.2, flood_step=4.0, storeys=2, ground=3.7, corners=[0, 2.2, 0, 0], body="#f4f2ea", trim=W, accent="#2f8f88", accent2="#cfe8e4", plinth="#8da39f", centre="fin", fin="#2f8f88", crown=1.0, fin_over=2.6,
                   porch="terrace", neon="#3cffb0", flood="#32d26a", font="BebasNeue-Regular", menu="NEPTUNA", cafe=dict(awning=False, canvas="#2f8f88", canvas2="#f3f0e6", stripes=2.0)),
     # ---- north of 8th Street
-    "77ec44f4": H(name="CORSAIR", storeys=2, ground=3.7, corners=[2.0, 0, 0, 0], body="#f1e9d2", trim=W, accent="#27406e", accent2="#d9c58f", plinth="#9c947c", centre="blade", fin="#27406e", frieze=True,
+    "77ec44f4": H(name="CORSAIR", posts="square", eyebrow=0.5, bars=3, flood_step=2.4, storeys=2, ground=3.7, corners=[2.0, 0, 0, 0], body="#f1e9d2", trim=W, accent="#27406e", accent2="#d9c58f", plinth="#9c947c", centre="blade", fin="#27406e", frieze=True,
                   neon="#b48cff", flood="#8a3cff", menu="CORSAIR", cafe=dict(awning=True, canvas="#27406e", stripes=1.2, cloth="#f4f1ea")),
-    "7c71136f": H(name="PALMETTO", storeys=3, body="#cfe8d5", trim=W, accent="#f08a6c", accent2="#f7f5ee", plinth="#8fae98", centre="fin", fin="#f08a6c", crown=1.6,
+    "7c71136f": H(name="PALMETTO", motif="bands", porch_floor=0.45, win_h=1.5, storeys=3, body="#cfe8d5", trim=W, accent="#f08a6c", accent2="#f7f5ee", plinth="#8fae98", centre="fin", fin="#f08a6c", crown=1.6,
                   neon="#ff7a50", flood="#ff8a1e", font="Lobster-Regular", menu="PALMETTO", cafe=dict(awning=False, canvas="#f08a6c", canvas2="#f3f0e6")),
 }
+
+
+# ---- the rest of the set path's hotel side, 15th to 5th Street (Runtime/director/paths/miami.json runs south, hotels on the right):
+# sizes from the map, everything else drawn from the kit by the building's id, so it never changes between builds. Towers over seven storeys stay worldgen's.
+NAMES = ("MARISOL COQUINA ALBACORE SANDPIPER LAGUNITA ZEPHYR MARIGOLD PELAGIA SIROCCO TAMARIND NAUTILA CORALINE OLEANDER SUNDIAL MIRAMONTE ESPUMA KESTREL BRISA "
+         "CAYENNE DORADO ISLAVERA JACARANDA LANTANA MANGROVE NERINE ORQUIDEA PAPILLON QUETZAL RIVAGE SOLSTICE TOPAZ UMBRA VERBENA YARROW ZINNIA ALMADRA BELAMAR "
+         "CIRRUS DELMARA ESTRELLA FARO GALATEA JUNO LUCERNA NIMBUS OPALINE PRIMAVERA RIALTA SERENA VELA WISTERIA ANEMONE BARCAROLE CITRINE DAMASK ELAN").split()
+PAL = [  # body, accent, second accent, plinth, neon, flood
+    ("#f4f2ea", "#3f8fbf", "#f2c9a0", "#8f9aa0", "#4fd0ff", "#3c8cff"), ("#f6e9c8", "#d9743c", "#6fb7a8", "#a8946c", "#ffb04a", "#ff9a3c"), ("#f3d3cf", "#6fbfb6", "#f7f5ee", "#b79a98", "#ff6fb8", "#ff4fa8"),
+    ("#d6e9e4", "#e8876a", "#f7f5ee", "#8aa69e", "#5ff0d0", "#2fd6a8"), ("#eee9f3", "#7d6fc0", "#f1cf70", "#8e8aa2", "#c79cff", "#9a5cff"), ("#f7f5ee", "#d8453c", "#f2c230", "#a9a59a", "#ff5a48", "#ff6a3a"),
+    ("#f3ecd0", "#2f8f88", "#e9a85a", "#9c957a", "#48ffc0", "#35d67a"), ("#dfeaf3", "#f0a050", "#ffffff", "#8898a8", "#7fd0ff", "#4f9cff"), ("#f7dcc2", "#4f79b8", "#f7f1e3", "#b29680", "#ffd65a", "#ffb050"),
+    ("#f2f0e4", "#7fb069", "#e6c36a", "#93a088", "#9cff7a", "#5fe06a")]
+CANVAS = ["#f2efe6", "#7c2430", "#1f4fa8", "#2f6b3f", "#e3a82b", "#c8322c", "#2f8f88", "#f08a6c", "#27406e", "#f3c0c8"]
+
+
+def auto(B, street, taken):
+    import random, zlib
+    import numpy as np
+    def odx(y): return street[int(np.argmin(np.abs(street[:, 1] - y)))][0]
+    C = []
+    for b in B.values():
+        fp = np.array(b["footprint"]); cy = float(fp[:, 1].mean()); gap = odx(cy) - float(fp[:, 0].max())
+        if -215 < cy < 1085 and 0 < gap < 22: C.append((cy, gap, float(fp[:, 1].min()), float(fp[:, 1].max()), b))
+    out = {}; names = list(NAMES)
+    for cy, gap, y0, y1, b in sorted(C, key=lambda c: -c[0]):      # driving order: north to south
+        hgt = b["top"] - b["base"]
+        if any(b["id"].startswith(t) for t in taken) or b["storeys"] > 7 or b["style"] == "canopy" or y1 - y0 < 11 or hgt < 5.5 or not names: continue
+        if any(o[4] is not b and o[1] < gap - 6 and min(y1, o[3]) - max(y0, o[2]) > 0.5 * (y1 - y0) for o in C): continue      # stands behind another front
+        r = random.Random(zlib.crc32(b["id"].encode())); n = max(2, min(b["storeys"], int((hgt - 0.9 - 3.8) / 2.75) + 1)); W = y1 - y0
+        body, acc, acc2, plinth, neon, flood = r.choice(PAL)
+        if r.random() < 0.35: body = "#f5f3ec"
+        centre = "plain" if W < 12.5 else r.choice(["fin", "blade", "crown", "plain"] if n >= 3 else ["blade", "crown", "plain", "plain"])
+        porch = r.choice(["round", "round", "square", "piers", "none", "terrace", "terrace"]); mode = r.choice(["wash", "wash", "wash", "neon", "neon", "dark"])
+        c1, c2 = r.choice(CANVAS), r.choice(CANVAS)
+        s = H(name=names.pop(r.randrange(len(names))), storeys=n, body=body, trim=W_, accent=acc, accent2=acc2, plinth=plinth, neon=neon, flood=flood, centre=centre, flood_mode=mode,
+              posts=porch if porch != "terrace" else "round", porch="terrace" if porch == "terrace" else "porch", motif=r.choice(["rings", "bands"]), porch_floor=r.choice([0.42, 0.55, 0.7]),
+              bars=r.choice([1, 2, 3]), win_h=r.choice([1.25, 1.35, 1.5]), eyebrow=r.choice([0.5, 0.7, 0.9]), eyebrow_th=r.choice([0.09, 0.09, 0.16]), eyebrow_stepped=r.random() < 0.3,
+              stripes=r.random() < 0.7, frieze=r.random() < 0.4, flood_step=r.choice([2.4, 3.2, 4.2]), steps_w=3.4 if W > 13 else 2.6, font=r.choice(["Limelight-Regular", "BebasNeue-Regular", "Pacifico-Regular", "Lobster-Regular"]),
+              cafe=dict(awning=r.random() < 0.5, canvas=c1, canvas2=c2 if r.random() < 0.5 else "#f3f0e6", stripes=r.choice([0.0, 0.0, 1.4, 2.0])))
+        if n <= 4 and r.random() < 0.3: s["balcony"] = r.choice([True, "all"])
+        if mode == "neon" or r.random() < 0.3: s["neon_lines"] = neon
+        if "fin" in centre or centre == "blade": s["fin"] = acc
+        if centre == "crown": s["crown"] = r.choice([1.6, 2.2])
+        out[b["id"]] = s
+    return out

@@ -40,9 +40,17 @@ def deco_hotel(S, P):
                 for ee in (x0 - 0.2, x1 + 0.08): m.slab(plan, "stucco", ee, ee + 0.12, h, h + 0.5, 0.0, 1.05, body, "ftek")
                 m.lod = (0, 1)
                 for q in range(2): m.slab(plan, "stucco", x0 - 0.2, x1 + 0.2, h + 0.14 + q * 0.16, h + 0.2 + q * 0.16, 1.15, 1.17, acc, "ftb")
-                railing(m, plan, x0 - 0.15, x1 + 0.15, h + 0.5, 1.09, lin("#dcdad2"), 0.5, 2); m.lod = (0, 3)
+                railing(m, plan, x0 - 0.15, x1 + 0.15, h + 0.5, 1.09, lin("#dcdad2"), 0.5, 2)
+                if r.random() < 0.6 and x1 - x0 > 1.0:      # a beach towel over the rail
+                    ts = r.uniform(x0, x1 - 0.6); tc = lin(r.choice(["#e9483c", "#2a7fc9", "#f2c230", "#f4f1ea", "#2fa58c", "#f08ab0"]))
+                    Pg = np.array([[plan.P(ts + u * 0.55, hh, dd) for u in (0, 0.5, 1)] for hh, dd in ((h + 0.72, 1.06), (h + 1.03, 1.09), (h + 0.5 + r.uniform(0, 0.15), 1.125))])
+                    m.lod = (0, 1); m.grid("cloth", Pg, tc, uv2=(r.choice([0.0, 5.0]), 0.8))
+                m.lod = (0, 3)
             ea, ebb = (a0 - 1.5 if R else 0.0, cx - cw / 2 - 0.12) if side < 0 else (cx + cw / 2 + 0.12, b1 + 1.5 if R else W)
-            if eb and not bl: F.eyebrow(ea, ebb, hi + 0.14, eb, ends="e")
+            if eb and not bl:
+                F.eyebrow(ea, ebb, hi + 0.14, eb, P.get("eyebrow_th", 0.09), ends="e", stepped=P.get("eyebrow_stepped", False))
+                if P.get("neon_lines"):      # a neon tube along the edge of every eyebrow
+                    m.lod = (0, 2); m.tube("lamp", [plan.P(s, hi + 0.14 + 0.045, eb + 0.03) for s in plan.breaks(ea, ebb)], 0.017, lin(P["neon_lines"]), 4, uv2=(0.8, 0)); m.lod = (0, 3)
             elif eb: F.eyebrow(x0 - 0.2, x1 + 0.2, h + 2.26, eb * 0.8, ends="e")
             if P.get("stripes", True):    # three racing stripes at each end, running round the corner
                 sa, sb = (a0 - 1.5 if R else 0.0, a1 + 3.4) if side < 0 else (b0 - 3.4, b1 + 1.5 if R else W)
@@ -59,6 +67,12 @@ def deco_hotel(S, P):
         m.slab(plan, "stucco", cx - cw / 2 * wf, cx + cw / 2 * wf, par - 0.02, par + crown * hf, -0.32, 0.0, body, "ftek", drip=par + crown * hf)
         m.slab(plan, "stucco", cx - cw / 2 * wf - 0.04, cx + cw / 2 * wf + 0.04, par + crown * hf, par + crown * hf + 0.07, -0.36, 0.05, trim, "ftbek")
         F.drips.append((cx - cw / 2 * wf, cx + cw / 2 * wf, par + crown * hf))
+    if centre != "plain" and crown > 1.4:      # relief on the crown: three chevrons either side of the middle
+        wv = cw * 0.36 / 2 - 0.12; m.lod = (0, 1)
+        for k in range(3):
+            y0 = par + crown * 0.78 - 0.5 + k * 0.2 - crown * 0.3
+            m.prism(plan, "stucco", [(cx - wv, y0), (cx, y0 + 0.3), (cx + wv, y0), (cx + wv, y0 + 0.09), (cx, y0 + 0.39), (cx - wv, y0 + 0.09)], 0.0, 0.045, acc)
+        m.lod = (0, 3)
     if centre in ("fin", "blade"):
         blade = centre == "blade"; fin_out = P.get("fin_out", 1.0 if not blade else 1.15); fin_w = 0.34 if not blade else 0.16
         fin_top = par + crown + P.get("fin_over", 1.6) if not blade else par - 0.3; fin_lo = g + (0.35 if not blade else 0.9); fc = lin(P["fin"]) if "fin" in P else acc
@@ -69,7 +83,7 @@ def deco_hotel(S, P):
         nm = P["name"]; span = fin_top - fin_lo - (1.6 if not blade else 0.4); lh = min(0.62, span / len(nm) / 1.02); cc = fin_lo + (0.5 if not blade else 0.2) + span / 2
         for sg in (-1, 1):
             c = plan.P(cx + sg * (fin_w / 2 + 0.01), cc, (fin_out + (0.25 if blade else -0.3)) / 2); m.lod = (0, 2)
-            st.lettering(m, S.signs, nm, c, plan.V(cx, (0, 0, -sg)), np.array([0, 1.0, 0]), lh * 1.02 * len(nm) + 0.3, neon, vertical=True, font=P.get("font", "Limelight-Regular"), px=64)
+            st.lettering(m, S.signs, nm, c, plan.V(cx, (0, 0, -sg)), np.array([0, 1.0, 0]), lh * 1.02 * len(nm) + 0.3, neon, vertical=True, font=P.get("font", "Limelight-Regular"), px=42)
         m.lod = (0, 1)
         for sg in (-1, 1):       # neon tubes up the edges
             m.tube("lamp", [plan.P(cx + sg * fin_w * 0.3, fin_lo + 0.1, fin_out + 0.02), plan.P(cx + sg * fin_w * 0.3, fin_top - 0.1, fin_out + 0.02)], 0.018, neon, 5, uv2=(0.9, 0))
@@ -94,10 +108,10 @@ def deco_hotel(S, P):
             h = g + fh * (i - 1)
             F.port(front_end + sgn * 2.6, h + 1.55, 0.3, kind=1.0)
             for j in range(k):
-                c = front_end + sgn * (4.6 + j * (L - 6.0) / max(k - 1, 1)); F.win(c - 0.6, c + 0.6, h + sill + 0.05, h + sill + wh - 0.05, cols=2, bars=1, ac=r.random() < 0.45)
+                c = front_end + sgn * (4.6 + j * (L - 6.0) / max(k - 1, 1)); F.win(c - 0.6, c + 0.6, h + sill + 0.05, h + sill + wh - 0.05, cols=2, bars=1, ac=r.random() < 0.45, simple=abs(c - front_end) > 12.0)
         F.pipe(front_end + sgn * 3.5, 0.0, par - 0.2); F.pipe(front_end + sgn * (L * 0.6), 0.0, par - 0.2)
         F.pipe(front_end + sgn * 3.75, 0.4, top + 0.3, 0.012, lin("#2a2a2a"))
-        for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0)
+        for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0, simple=j > 0)
     def paint(s, h):
         if h < 0.42: return plinth
         if 0 <= s <= W and h > g:
@@ -106,7 +120,7 @@ def deco_hotel(S, P):
         return body
     F.cs += [cx - cw / 2, cx + cw / 2] + [x + sg * vw / 2 for x in vx for sg in (-1, 1)]; F.ch += [0.42, g, top + 0.15, top + 0.55]
     if not roofed: F.eyebrow(0.0, W, g - 0.2, 0.9, 0.11)
-    sb = (e[2][0] + e[2][1]) / 2; m.lod = (0, 3); F.build(sb - per, sb, 0.0, par, paint)
+    sb = (e[2][0] + e[2][1]) / 2; m.lod = (0, 3); F.build(sb - per, sb, 0.0, par, paint, fine=(-6.0, W + 6.0), split=g)
     coping(m, plan, "stucco", sb - per, sb, par, trim)
     m.strip(plan, "stucco", (sb - per, top, -0.22), (sb, top, -0.22), (sb - per, par, -0.22), (sb, par, -0.22), dark(body, 0.9), (0, 0, -1))
     roof(m, plan, top + 0.02, lin("#8f8b82")); m.lod = (0, 2)
@@ -118,7 +132,7 @@ def deco_hotel(S, P):
     st.porch(m, plan, pa, pb, dep, pf, roof_h, body, trim, S.key, steps=(cx, sw), posts=P.get("posts", "round"), tint=lin(P.get("terrazzo", "#c9b9a3")), motif=P.get("motif", "rings"),
              lamp_col=lin(P.get("porch_lamp", "#ffd6a0")), roofed=roofed)
     S.cover = [roof_h - 0.28 if roofed else 0.0, dep, pa, pb]
-    kerb = S.gap - P.get("half_road", 6.3); cafe = P.get("cafe", {}); cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
+    kerb = S.gap - P.get("half_road", 5.65); cafe = P.get("cafe", {}); cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
     for x0, x1 in ((pa, cx - sw / 2 - 0.5), (cx + sw / 2 + 0.5, pb)):
         k = max(1, int((x1 - x0) / 1.75))
         for j in range(k):      # tables on the porch
@@ -166,14 +180,25 @@ def deco_hotel(S, P):
         if r.random() < 0.7: S.obj("cactus_tree", plan.P(cx + sg * 1.55, pf, 0.45), r.uniform(0, 6), r.uniform(1.4, 1.9))
     if r.random() < 0.7: S.obj("bin_metal_can", plan.P(pa + r.uniform(0.2, 1.0), 0.0, min(kerb - 0.5, dep + 3.4)), r.uniform(0, 6))
     if r.random() < 0.6: S.obj("planter_hexagon_double", plan.P(pb - r.uniform(0.2, 0.8), 0.0, dep + 3.1), r.uniform(0, 6))
+    for j in range(max(1, round(W / 9.0))):      # the hotel's own palms at the edge of its cafe (scanned trees)
+        x = W * (j + 0.5) / max(1, round(W / 9.0)) + r.uniform(-1.5, 1.5)
+        if abs(x - cx) < sw / 2 + 0.8: x = cx + (sw / 2 + 1.2) * (1 if x > cx else -1)
+        kind = "palm_coconut_tall" if r.random() < 0.65 else "palm_date"; pp = plan.P(min(max(x, 0.8), W - 0.8), 0.0, dep + 3.25 + r.uniform(-0.1, 0.5)); sc = r.uniform(0.6, 0.95)
+        S.obj(kind, pp, r.uniform(0, 6.28), sc)
+        if kind == "palm_date" and r.random() < 0.8:      # string lights wound round the straight trunk, as on the real street at night
+            m.lod = (0, 1); rr = 0.27 * sc + 0.05; ph = r.uniform(0, 6.28)
+            for q in range(70): t = q / 70.0; m.box("lamp", pp + (math.cos(t * 44 + ph) * rr, 0.25 + t * 3.6 * sc, math.sin(t * 44 + ph) * rr), (0.03, 0.03, 0.03), lin("#fff1d0"), uv2=(0.35, 0))
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
-        st.lettering(m, S.signs, P["name"], plan.P(cx, roof_h + 0.55, dep + 0.3), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
+        st.lettering(m, S.signs, P["name"], plan.P(cx, roof_h + 0.55, dep + 0.3), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=54, spacing=5)
         m.lod = (0, 1)
         for x in (cx - 2.6, cx + 2.6): m.tube("metal", [plan.P(x, roof_h, dep + 0.27), plan.P(x, roof_h + 0.95, dep + 0.27)], 0.02, lin("#555555"), 5)
         m.tube("metal", [plan.P(cx - 2.6, roof_h + 0.18, dep + 0.27), plan.P(cx + 2.6, roof_h + 0.18, dep + 0.27)], 0.015, lin("#555555"), 5)
-    else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
-    fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0)]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 6.0), 0.0]
-    st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, pa - 1.0, pb + 1.0, dep, kerb, fl, 1.5, 0.12); st.pavement_light(m, plan, pa - 1.0, pb + 1.0, kerb, kerb + 2.5, fl, 0.75, 0.13)
+    else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=54, spacing=5)
+    mode = P.get("flood_mode", "wash")      # wash: lamps at the foot of the front; neon: tubes only; dark: rooms and ground floor only
+    fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0) * {"wash": 1.0, "neon": 0.1, "dark": 0.02}[mode]]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 3.8), 0.0]
+    if mode == "wash": st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
+    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep * 0.5, kerb + 1.5, lin("#ffd6a0"), 0.55, 0.14)      # the ground floor lights the street
+    if mode != "wash": return
+    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.35, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.15, 0.13)

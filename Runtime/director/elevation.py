@@ -1,5 +1,5 @@
 """Heights: public terrain tiles (AWS Open Data 'elevation-tiles-prod', terrarium), and one height per road sample that is smooth across junctions, bridges and tunnels."""
-import concurrent.futures as cf, io, math, os, re, urllib.request
+import concurrent.futures as cf, io, math, os, re, time, urllib.request
 import numpy as np
 from osm_prep import GEO
 
@@ -15,11 +15,15 @@ class Terrain:
         def one(ij):
             f = f"{d}/{z}_{ij[0]}_{ij[1]}.png"
             if not os.path.exists(f):
-                b = urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{ij[0]}/{ij[1]}.png", timeout=60).read()
+                for k in range(6):
+                    try: b = urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{ij[0]}/{ij[1]}.png", timeout=60).read(); break
+                    except OSError:
+                        if k == 5: raise
+                        time.sleep(2 ** k)
                 open(f, "wb").write(b)
             p = np.asarray(Image.open(f).convert("RGB")).astype(np.float32)
             return ij, p[..., 0] * 256 + p[..., 1] + p[..., 2] / 256 - 32768
-        with cf.ThreadPoolExecutor(16) as ex:
+        with cf.ThreadPoolExecutor(8) as ex:
             for (i, j), p in ex.map(one, [(i, j) for i in range(self.i0, i1 + 1) for j in range(self.j0, j1 + 1)]):
                 self.a[(j - self.j0) * 256:(j - self.j0 + 1) * 256, (i - self.i0) * 256:(i - self.i0 + 1) * 256] = p
 
@@ -76,7 +80,11 @@ def solve(edges, terrain, peaks, step=12.0):
         k = np.array(e["ids"]); own[k[1:-1]] = m; lv = e["layer"] + (0.5 if e["bridge"] else 0) - (0.5 if e["tunnel"] else 0)
         lev[k[1:-1]] = lv
         for t in (k[0], k[-1]): lev[t] = lv if abs(lv) > abs(lev[t]) else lev[t]
-    pr = cKDTree(XY).query_pairs(9.0, output_type="ndarray"); pr = pr[lev[pr[:, 0]] != lev[pr[:, 1]]]
+    pa = cKDTree(XY).query_pairs(9.0, output_type="ndarray"); pr = pa[lev[pa[:, 0]] != lev[pa[:, 1]]]
+    hd = np.zeros((n, 2)); cl = np.zeros(n)                # the map gives both the same level although they cross: the ramp goes over the main road
+    for m, e in enumerate(edges):
+        k = np.array(e["ids"]); g = np.gradient(XY[k], axis=0) if len(k) > 1 else np.zeros((1, 2)); hd[k] = g / np.maximum(np.hypot(*g.T), 1e-9)[:, None]; cl[k[1:-1]] = 1 + ("link" in e.get("kind", "")) + 1e-4 * m
+    eq = pa[(lev[pa[:, 0]] == lev[pa[:, 1]]) & (cl[pa[:, 0]] > 0) & (cl[pa[:, 1]] > 0) & (own[pa[:, 0]] != own[pa[:, 1]])]; eq = eq[(np.abs((hd[eq[:, 0]] * hd[eq[:, 1]]).sum(1)) < 0.95) & (np.hypot(*(XY[eq[:, 0]] - XY[eq[:, 1]]).T) < 8.0)]; pr = np.r_[pr, eq]; lev = lev + cl * 1e-3
     joined = {}
     for e in edges:
         for x in e["ids"]: joined.setdefault(x, set()).update((J[e["a"]], J[e["b"]]))

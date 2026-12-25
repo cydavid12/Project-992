@@ -1,7 +1,602 @@
 {
- "miami": {"title": "Ocean Drive south from 15th Street, South Pointe, MacArthur Causeway west, Biscayne Boulevard, Brickell and back, Wynwood, Julia Tuttle Causeway east, Collins Avenue south to Ocean Drive",
-  "points": [[25.7858,-80.1297,"Ocean Drive",190,""],[25.7760,-80.1315,"Ocean Drive",190,""],[25.7705,-80.1328,"Ocean Drive",190,""],[25.7687,-80.1370,"South Pointe Drive",270,""],[25.7710,-80.1395,"Alton Road",350,""],
-   [25.7725,-80.1490,"MacArthur Causeway",290,""],[25.7805,-80.1700,"MacArthur Causeway",300,""],[25.7800,-80.1893,"Biscayne Boulevard",180,""],[25.7745,-80.1880,"Biscayne Boulevard",180,""],[25.7650,-80.1905,"Brickell Avenue",190,""],[25.7575,-80.1930,"Brickell Avenue",200,""],
-   [25.7620,-80.1920,"Brickell Avenue",20,""],[25.8010,-80.1992,"2nd Avenue",0,""],[25.8106,-80.1700,"Julia Tuttle",90,""],[25.8133,-80.1300,"41st Street",90,""],[25.8000,-80.1270,"Collins Avenue",190,""],[25.7900,-80.1297,"Collins Avenue",190,""]],
-  "landmarks": [[25.7826,-80.1307,"The Carlyle"],[25.7805,-80.1303,"Art Deco Welcome Center"],[25.7649,-80.1310,"South Pointe Park"],[25.7853,-80.1760,"Jungle Island"],[25.7843,-80.1897,"One Thousand Museum"],[25.7801,-80.1894,"Freedom Tower"],[25.7814,-80.1870,"Kaseya Center"],[25.7775,-80.1860,"Bayfront Park"],[25.7697,-80.1898,"Brickell Avenue Bridge"],[25.8011,-80.1994,"Wynwood Walls"],[25.8135,-80.1920,"Design District"],[25.8186,-80.1221,"Fontainebleau"]]}
+ "miami": {
+  "title": "Ocean Drive south from 15th Street, South Pointe, MacArthur Causeway west, Biscayne Boulevard, Brickell and back, Wynwood, Julia Tuttle Causeway east, Collins Avenue south to Ocean Drive",
+  "points": [
+   [
+    25.7858,
+    -80.1297,
+    "Ocean Drive",
+    190,
+    ""
+   ],
+   [
+    25.776,
+    -80.1315,
+    "Ocean Drive",
+    190,
+    ""
+   ],
+   [
+    25.7705,
+    -80.1328,
+    "Ocean Drive",
+    190,
+    ""
+   ],
+   [
+    25.7687,
+    -80.137,
+    "South Pointe Drive",
+    270,
+    ""
+   ],
+   [
+    25.771,
+    -80.1395,
+    "Alton Road",
+    350,
+    ""
+   ],
+   [
+    25.7725,
+    -80.149,
+    "MacArthur Causeway",
+    290,
+    ""
+   ],
+   [
+    25.7805,
+    -80.17,
+    "MacArthur Causeway",
+    300,
+    ""
+   ],
+   [
+    25.78,
+    -80.1893,
+    "Biscayne Boulevard",
+    180,
+    ""
+   ],
+   [
+    25.7745,
+    -80.188,
+    "Biscayne Boulevard",
+    180,
+    ""
+   ],
+   [
+    25.765,
+    -80.1905,
+    "Brickell Avenue",
+    190,
+    ""
+   ],
+   [
+    25.7575,
+    -80.193,
+    "Brickell Avenue",
+    200,
+    ""
+   ],
+   [
+    25.762,
+    -80.192,
+    "Brickell Avenue",
+    20,
+    ""
+   ],
+   [
+    25.801,
+    -80.1992,
+    "2nd Avenue",
+    0,
+    ""
+   ],
+   [
+    25.8106,
+    -80.17,
+    "Julia Tuttle",
+    90,
+    ""
+   ],
+   [
+    25.8133,
+    -80.13,
+    "41st Street",
+    90,
+    ""
+   ],
+   [
+    25.8,
+    -80.127,
+    "Collins Avenue",
+    190,
+    ""
+   ],
+   [
+    25.79,
+    -80.1297,
+    "Collins Avenue",
+    190,
+    ""
+   ]
+  ],
+  "landmarks": [
+   [
+    25.7826,
+    -80.1307,
+    "The Carlyle"
+   ],
+   [
+    25.7805,
+    -80.1303,
+    "Art Deco Welcome Center"
+   ],
+   [
+    25.7649,
+    -80.131,
+    "South Pointe Park"
+   ],
+   [
+    25.7853,
+    -80.176,
+    "Jungle Island"
+   ],
+   [
+    25.7843,
+    -80.1897,
+    "One Thousand Museum"
+   ],
+   [
+    25.7801,
+    -80.1894,
+    "Freedom Tower"
+   ],
+   [
+    25.7814,
+    -80.187,
+    "Kaseya Center"
+   ],
+   [
+    25.7775,
+    -80.186,
+    "Bayfront Park"
+   ],
+   [
+    25.7697,
+    -80.1898,
+    "Brickell Avenue Bridge"
+   ],
+   [
+    25.8011,
+    -80.1994,
+    "Wynwood Walls"
+   ],
+   [
+    25.8135,
+    -80.192,
+    "Design District"
+   ],
+   [
+    25.8186,
+    -80.1221,
+    "Fontainebleau"
+   ]
+  ]
+ },
+ "new-york": {
+  "tour": 900,
+  "title": "The 73-minute Manhattan loop of Runtime/data/new-york/route_real.json, closed",
+  "landmarks": [
+   [
+    40.758,
+    -73.9855,
+    "Times Square"
+   ],
+   [
+    40.7484,
+    -73.9857,
+    "Empire State Building"
+   ],
+   [
+    40.7411,
+    -73.9897,
+    "Flatiron Building"
+   ],
+   [
+    40.7527,
+    -73.9772,
+    "Grand Central"
+   ],
+   [
+    40.7061,
+    -73.9969,
+    "Brooklyn Bridge"
+   ],
+   [
+    40.7127,
+    -74.0134,
+    "One World Trade Center"
+   ],
+   [
+    40.7516,
+    -73.9755,
+    "Chrysler Building"
+   ],
+   [
+    40.7308,
+    -73.9973,
+    "Washington Square Arch"
+   ]
+  ],
+  "avoid": [
+   "Jay Street",
+   "Sands Street"
+  ]
+ },
+ "tokyo": {
+  "tour": 700,
+  "title": "Shinjuku, Omotesando, Shibuya, Roppongi, Tokyo Tower, Ginza, Akihabara, Ueno, Asakusa and back along Yasukuni-dori",
+  "landmarks": [
+   [
+    35.6896,
+    139.6917,
+    "Tokyo Metropolitan Government"
+   ],
+   [
+    35.6595,
+    139.7005,
+    "Shibuya crossing"
+   ],
+   [
+    35.6586,
+    139.7454,
+    "Tokyo Tower"
+   ],
+   [
+    35.6717,
+    139.765,
+    "Ginza"
+   ],
+   [
+    35.7148,
+    139.7967,
+    "Senso-ji"
+   ],
+   [
+    35.7101,
+    139.8107,
+    "Tokyo Skytree"
+   ],
+   [
+    35.6938,
+    139.7034,
+    "Kabukicho"
+   ]
+  ]
+ },
+ "dubai": {
+  "title": "Sheikh Zayed Road north-east past Business Bay, round the Burj Khalifa on the Downtown boulevard, the financial centre and the Museum of the Future, then Jumeira Street south-west along the coast to the Burj Al Arab, and back to Sheikh Zayed Road",
+  "landmarks": [
+   [
+    25.1972,
+    55.2744,
+    "Burj Khalifa"
+   ],
+   [
+    25.2193,
+    55.282,
+    "Museum of the Future"
+   ],
+   [
+    25.1412,
+    55.1853,
+    "Burj Al Arab"
+   ],
+   [
+    25.1304,
+    55.1171,
+    "Atlantis The Palm"
+   ],
+   [
+    25.2637,
+    55.2972,
+    "Al Fahidi"
+   ]
+  ],
+  "points": [
+   [
+    25.1538,
+    55.227,
+    "Sheikh Zayed Road",
+    45,
+    ""
+   ],
+   [
+    25.1826,
+    55.2519,
+    "Sheikh Zayed Road",
+    45,
+    ""
+   ],
+   [
+    25.1929,
+    55.2791,
+    "Mohammed bin Rashid Boulevard",
+    270,
+    ""
+   ],
+   [
+    25.1918,
+    55.2714,
+    "Mohammed bin Rashid Boulevard",
+    null,
+    ""
+   ],
+   [
+    25.2095,
+    55.2741,
+    "Sheikh Zayed Road",
+    45,
+    ""
+   ],
+   [
+    25.22,
+    55.281,
+    "Sheikh Zayed Road",
+    45,
+    ""
+   ],
+   [
+    25.2343,
+    55.2651,
+    "Jumeira Street",
+    225,
+    ""
+   ],
+   [
+    25.2145,
+    55.25,
+    "Jumeira Street",
+    225,
+    ""
+   ],
+   [
+    25.1946,
+    55.2351,
+    "",
+    225,
+    ""
+   ],
+   [
+    25.1688,
+    55.2152,
+    "",
+    225,
+    ""
+   ],
+   [
+    25.1441,
+    55.1942,
+    "",
+    225,
+    ""
+   ]
+  ]
+ },
+ "amalfi": {
+  "tour": 1500,
+  "tunnel": true,
+  "title": "The Amalfi coast road from Vietri sul Mare westwards; the ends join in a tunnel",
+  "landmarks": [
+   [
+    40.634,
+    14.6027,
+    "Amalfi cathedral"
+   ],
+   [
+    40.6281,
+    14.485,
+    "Positano, Santa Maria Assunta"
+   ],
+   [
+    40.6489,
+    14.6117,
+    "Ravello, Villa Rufolo"
+   ]
+  ]
+ },
+ "norway": {
+  "tour": 2500,
+  "tunnel": true,
+  "title": "Lofoten, E10 from Flakstad to Reine; the ends join in a tunnel",
+  "landmarks": [
+   [
+    67.9335,
+    13.0886,
+    "Reine"
+   ],
+   [
+    67.9471,
+    13.1376,
+    "Hamnoy"
+   ],
+   [
+    68.1027,
+    13.2999,
+    "Flakstad church"
+   ]
+  ]
+ },
+ "iceland": {
+  "tour": 3000,
+  "tunnel": true,
+  "title": "Ring Road from Myrdalssandur past Vik to the west; the ends join in a tunnel",
+  "landmarks": [
+   [
+    63.4194,
+    -19.006,
+    "Vik church"
+   ],
+   [
+    63.5321,
+    -19.5114,
+    "Skogafoss"
+   ],
+   [
+    63.6156,
+    -19.9886,
+    "Seljalandsfoss"
+   ]
+  ]
+ },
+ "swiss-alps": {
+  "tour": 1500,
+  "tunnel": true,
+  "title": "Innertkirchen up the Haslital to the Grimsel lakes; the ends join in a tunnel. June to September only above Guttannen",
+  "landmarks": [
+   [
+    46.5721,
+    8.3325,
+    "Grimsel Hospiz"
+   ],
+   [
+    46.656,
+    8.29,
+    "Guttannen"
+   ]
+  ]
+ },
+ "nocturne": {
+  "title": "Along the quays, over the river, round the old town and the cathedral",
+  "points": [
+   [
+    55.948652,
+    -3.207607,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.948653,
+    -3.194802,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.948653,
+    -3.181997,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.952693,
+    -3.173992,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.958082,
+    -3.17399,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.958981,
+    -3.183596,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.958083,
+    -3.196404,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.956286,
+    -3.20761,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.951796,
+    -3.199605,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.952694,
+    -3.188399,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.943713,
+    -3.181998,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.94012,
+    -3.19,
+    "",
+    null,
+    ""
+   ],
+   [
+    55.941916,
+    -3.201202,
+    "",
+    null,
+    ""
+   ]
+  ],
+  "landmarks": []
+ },
+ "elysium": {
+  "title": "The high road round the massif",
+  "points": [
+   [
+    36.429683,
+    25.473955,
+    "",
+    337.0048376685918,
+    ""
+   ],
+   [
+    36.444043,
+    25.42025,
+    "",
+    277.1643615652516,
+    ""
+   ],
+   [
+    36.413041,
+    25.391738,
+    "",
+    168.78779707240454,
+    ""
+   ],
+   [
+    36.393012,
+    25.426539,
+    "",
+    69.7210974145836,
+    ""
+   ]
+  ],
+  "landmarks": []
+ }
 }
