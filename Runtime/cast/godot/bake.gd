@@ -31,4 +31,15 @@ func _people(d: Dictionary) -> Resource:
 	r.set_meta("meshes", meshes); r.set_meta("umbrella", u); r.set_meta("poses", layers); r.set_meta("info", info)
 	r.set_meta("palette", Image.create_from_data(info.slots.size(), info.bodies.size() * int(info.colours), false, Image.FORMAT_RGBAF, pal)); return r
 
-func _actor(_d: Dictionary) -> Resource: return Resource.new()
+func _actor(d: Dictionary) -> Resource:
+	var r := Resource.new(); var m: Dictionary = d.meta; var box: Array = m.box; var bb := AABB(Vector3(box[0][0], box[0][1], box[0][2]), Vector3(box[1][0] - box[0][0], box[1][1] - box[0][1], box[1][2] - box[0][2])).grow(0.5); var rigid := []; var bend := []
+	for l in 2:
+		if d.has("r%d_p" % l): var a := ArrayMesh.new(); surface(a, d, "r%d" % l); a.custom_aabb = bb; rigid.append(a)
+		if d.has("b_p"):
+			if l == 1: d.b_i = d.b_i1
+			var a := ArrayMesh.new(); surface(a, d, "b"); a.custom_aabb = bb; bend.append(a)
+	var t := int(m.frames); r.set_meta("rigid", rigid); r.set_meta("bend", bend); r.set_meta("info", m)
+	r.set_meta("tracks", Image.create_from_data(int(m.pieces) * 3, t, false, Image.FORMAT_RGBAF, (d.tracks as PackedFloat32Array).to_byte_array()))
+	r.set_meta("look", Image.create_from_data(int(m.slots), t + 1, false, Image.FORMAT_RGBAF, (d.look as PackedFloat32Array).to_byte_array()))
+	if d.has("vat_p"): r.set_meta("vat_p", Image.create_from_data(int(m.vat_width), int(m.vat_rows) * t, false, Image.FORMAT_RGBAH, d.vat_p)); r.set_meta("vat_n", Image.create_from_data(int(m.vat_width), int(m.vat_rows) * t, false, Image.FORMAT_RGBA8, d.vat_n))
+	return r
