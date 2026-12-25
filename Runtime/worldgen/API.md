@@ -20,8 +20,11 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 | engine pack, viewer | `godot/pack.gd`, `godot/view.gd`, `godot/shaders/` |
 
 **Files for other tracks** in `cache/worldgen/<slug>/`
-- `buildings.json`: per building `footprint` (x east, y north), `base`, `roof`, `top`, `storeys`, `ground_storey`, `storey`, `style`, `height_from` (`height` source, `floors`, `estimate` = ours), `tile`. The lab's inspector reads the raw map footprints with `python3 Runtime/lab/buildings.py <run> wg-miami`.
+- `buildings.json`: per building `footprint` (x east, y north), `base`, `roof`, `top`, `storeys`, `ground_storey`, `storey`, `style`, `height_from` (`scan` = measured by laser; `height` source, `floors`, `estimate` = ours, or in a scanned place the map's height that the scan did not confirm), `tile`. The lab's inspector reads the raw map footprints with `python3 Runtime/lab/buildings.py <run> wg-miami`.
+  Upper volumes of a house with setbacks are entries of their own, id `<house>#1`, with `part_of`.
 - `network.json`: links with height, lanes (`u` right of the line, `dir`), junctions with outline, arms, signal or stop.
+
+**Laser heights:** `districts/<slug>_measured.json` (bridges by OSM way, raised approaches "ramps", causeway "walls") and `Runtime/data/lidar/roofs_<slug>.json.gz`; a place without these files is built as before. Decks over roads keep 4.95 m to their underside: thinner girders first, then a longer hump (`Ground.lift`).
 
 **Scenery tiles:** far tiles without roads or ground carry `"scenery": true` in `world.json`. The app must not start the car on them.
 
@@ -36,7 +39,7 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Interrupted build:** `wg_tiles.py miami --resume` keeps the tiles already finished.
 
 ## Checks
-- `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses. `test_check.py miami 11,-2` plants faults and expects them to be found.
+- `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses, less than 4.9 m under a deck. `test_check.py miami 11,-2` plants faults and expects them to be found.
 - `check_lanes.py miami miami-core`: our lanes against the director's (median distance 0.31 m).
 - `godot/pack.gd` must not run with `--headless`: that renderer drops the positions of all instances without a word.
 
@@ -45,6 +48,6 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 - Lanes after the measured widths: median 0.34 m from the director's, but 14.8 % are over 1 m off; its graph still uses the map's widths.
 - Last full check of the set path: 3 slivers of overlapping houses, 17 steep road pieces, 26 roads that stop, 7 tile levels over budget, 4 posts on the road.
 - Roads do not yet reach the director's tunnel portals in the north. Scenery flags need a filter in the app's start code.
-- Landmarks are ordinary houses. Heights marked `estimate` are guesses. The rise of the causeway bridge (9 m) is an estimate; the port tunnel is missing.
+- Landmarks are ordinary houses. Heights marked `estimate` are guesses. The two Julia Tuttle bridges over open water are not in the scan and keep an estimated shape; the port tunnel is missing.
 - No collision data and no texel-density check. Windows are placed on the storey grid by construction, but no check measures them in the finished mesh.
 - No people, no parked cars. Night: windows, shops and signs glow at real luminances (nits), but the street lamps throw no light on the road yet. Never run on a Mac; pictures come from a software rasteriser, so nothing is known about speed.

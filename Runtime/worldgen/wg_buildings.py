@@ -340,8 +340,13 @@ class City:
         h.roof_z = h.base + gh + n * h.fh
         if h.z_min:
             h.gh, h.n = 0.0, max(1, int(round((h.H - h.z_min) / q["fh"])))
+            if h.scan:                                            # storeys of a believable height
+                while h.n > 1 and (h.H - h.z_min) / h.n < 2.6:
+                    h.n -= 1
+                while (h.H - h.z_min) / h.n > 5.0:
+                    h.n += 1
             h.fh = (h.H - h.z_min) / h.n
-            low = h.H - h.z_min < 2.3                             # a ledge or a roof edge, not a storey: no windows
+            low = h.H - h.z_min < (2.55 if h.scan else 2.3)                             # a ledge or a roof edge, not a storey: no windows
             rise = h.H - h.z_min
             if low:
                 h.n = 0

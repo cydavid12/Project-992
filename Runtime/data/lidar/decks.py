@@ -187,12 +187,25 @@ def agree(G, jobs, rec, on, key, pool):
         v = min(V, key=lambda v: sum(W[n, i, v] for n, i in a)); print('node', k, 'heights', np.round(V, 1).tolist(), 'costs', [round(sum(W[n, i, q] for n, i in a), 1) for q in V], '->', round(v, 1), flush=True)
         for n, i in a: E.setdefault(n, {})[i] = v
     return {n: [(p, e.get(i, v)) for (p, v), i in zip(_E.get(n) or _J[1](jobs[n]), (0, -1))] for n, e in E.items()}
+def partly(l, st, z, ends):
+    """A long bridge that the scan shows only from one end: what is seen, then a curve that leaves with the last slope and lands level at the other end."""
+    ok = np.isfinite(z); n = len(st)
+    for back in (False, True):
+        o = ok[::-1] if back else ok; h = z[::-1] if back else z; k = next((i for i in range(n) if not o[i:i + 4].any()), n)
+        if k * 2 < 60 or k > n - 20: continue
+        q = smooth(st[:k], h[:k]); k -= 5; g = float(np.polyfit(st[k - 10:k], q[k - 10:k], 1)[0]); L = l.length - st[k]; e = ends[0 if back else -1][1]
+        if e is None: continue
+        t = (st[k:] - st[k]) / L; r = np.r_[q[:k], q[k] * (2 * t ** 3 - 3 * t ** 2 + 1) + g * L * (t ** 3 - 2 * t ** 2 + t) + e * (3 * t ** 2 - 2 * t ** 3)]
+        return (r[::-1], [round(l.length - float(st[k])), round(l.length)]) if back else (r, [0, round(float(st[k]))])
+    return None
 def deck(n):
     l = _J[0][n]; ends = _E.get(n) or _J[1](l); got = {}
     for src in ('county', 'noaa'):
         c = cloud(src, l)
         if c is None or len(c[0]) < 50: continue
         st, z, x, _ = stations(l, c, ends); q = smooth(st, z)
+        part = partly(l, st, z, ends) if np.isfinite(z).mean() < .35 and l.length > 200 else None
+        if part: got[src] = (part[0], float(np.isfinite(z).mean()), z, x, {'measured_from_to': part[1], 'note': 'the scan stops over the water: beyond this a smooth curve to the other end, an estimate'}); continue
         if q is None or np.isfinite(z).mean() < .35: got[src] = (None, float(np.isfinite(z).mean())); continue
         got[src] = (q, float(np.isfinite(z).mean()), z, x, {**section(l, c, st, q), **piers(l, c, st, q)})
     good = [s for s in got if got[s][0] is not None]; r = {'ways': l.ways, 'name': l.name, 'kind': l.kind, 'length': round(l.length, 1), 'link': l.id}
@@ -229,6 +242,14 @@ def main():
         if not E: break
         _E.update(E); todo = sorted(E)
     for n in sorted(text): print(text[n])
-    if not only:
+    for r in rec:                                                                # its twin beside it without any returns: the same curve, an estimate
+        if 'line' in r or r['length'] < 200: continue
+        for o in rec:
+            if o.get('measured_from_to') and o['name'] == r['name'] and abs(o['length'] - r['length']) < 20:
+                l = next(l for l in jobs if l.id == r['link']); A = np.array(o['line']); ln = __import__('shapely').LineString(A[:, :2]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(A[:, :2], axis=0).T))]; n = np.unique(np.r_[np.arange(0, l.length, 5.0), l.length]); P = l.at(n)
+                if ln.distance(__import__('shapely').Point(l.at(l.length / 2))) < 40: r.update(source='estimate', note='same as its twin ' + o['link'], line=np.c_[P, np.interp(__import__('shapely').line_locate_point(ln, __import__('shapely').points(P)), s, A[:, 2])].round(2).tolist())
+    if only:
+        d = json.load(open(f)); by = {r['link']: r for r in rec}; d['bridges'] = [by.get(b['link'], b) for b in d['bridges']]; json.dump(d, open(f, 'w'), separators=(',', ':')); print(len(by), 'links replaced')
+    else:
         json.dump({'schema': 'p992.measured/1', 'frame': 'x east, y north, z NAVD88; metres', 'credit': 'USGS 3DEP (Miami-Dade 2024), NOAA topobathymetric lidar 2019; US public domain', 'ramps': ramps, 'walls': walls(G), 'bridges': rec}, open(f, 'w'), separators=(',', ':'))
 if __name__ == '__main__': main()

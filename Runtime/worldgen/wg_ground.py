@@ -231,6 +231,7 @@ class Ground:
         z, best = np.full(len(l.p), np.nan), np.full(len(l.p), 6.0)
         l.rail = [None, None]
         l.pier = None
+        l.guess = any("note" in r for r in R)                   # partly or wholly estimated
         for r in R:
             q = np.array(r["line"], float)
             s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]
