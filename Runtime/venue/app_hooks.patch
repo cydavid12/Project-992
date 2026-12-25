@@ -1,0 +1,255 @@
+diff --git a/Runtime/app/core/wallpaper.gd b/Runtime/app/core/wallpaper.gd
+index f888362..f722495 100644
+--- a/Runtime/app/core/wallpaper.gd
++++ b/Runtime/app/core/wallpaper.gd
+@@ -16,8 +16,10 @@ var _hidden_for := 0.0
+ var desktop := false
+ var revealed := false
+ var settled := false
++var revealed_once := false
+ 
+ func _ready() -> void:
++	if main.venue: main.venue.settings = settings
+ 	process_mode = Node.PROCESS_MODE_ALWAYS
+ 	desktop = Mac.present() and (OS.get_name() == "macOS" or main.opt.has("fake-mac")) and not main.opt.has("window")
+ 	if desktop:
+@@ -52,11 +54,11 @@ func _process(_delta: float) -> void:
+ 	var wall := Time.get_unix_time_from_system(); var mono := Time.get_ticks_msec()
+ 	var gap := absf((wall - _wall) - (mono - _mono) / 1000.0); var stall := (mono - _mono) / 1000.0
+ 	_wall = wall; _mono = mono
+-	if gap > 5.0 or stall > 20.0: main.resume_after_gap()
++	if gap > 5.0 or stall > 20.0: main.resume_after_gap(); revealed_once = gap < 120.0 and stall < 120.0      # after a long sleep: straight to the right place
+ 	_hidden_for += stall
+ 	_displays(); _signals(); _follow_clock()
+ 	_saved += stall
+-	if _saved > 60.0: _saved = 0.0; save()
++	if _saved > 60.0: _saved = 0.0; save(); _journal()
+ 
+ func _displays() -> void:
+ 	if not desktop: return
+@@ -96,7 +98,10 @@ func _apply_preset() -> void:
+ func _follow_clock() -> void:
+ 	var want: String = settings.values.place
+ 	if want == "auto": want = Places.scheduled(main._clock().second_of_day, WorldSource.installed(main.opt.text("world-root")))
++	if want == "trip" and main.venue: want = main.venue.plan.get("place", main.slug)
++	var awake := revealed_once; revealed_once = true
+ 	if want == main.slug: return
++	if awake and main.venue and main.venue.brings(want): return     # a tunnel leads there
+ 	settings.state[main.slug] = main.director.save_state()
+ 	main.change_world(want, settings.state.get(want, {})); _status()
+ 
+@@ -112,19 +117,34 @@ func _make_menu() -> void:
+ 	var p := PopupMenu.new(); m.add_child(p); _menus.place = p
+ 	p.add_radio_check_item("Automatic (by the clock)", 0); p.add_separator()
+ 	for i in Places.ORDER.size(): p.add_radio_check_item(Places.label(Places.ORDER[i]), i + 1)
+-	p.id_pressed.connect(func(id: int) -> void: _choose("place", "auto" if id == 0 else Places.ORDER[id - 1]); _follow_clock())
++	if main.venue: p.add_separator(); p.add_radio_check_item("Road trip (all built places in turn)", 90)
++	p.id_pressed.connect(func(id: int) -> void: _choose("place", "auto" if id == 0 else "trip" if id == 90 else Places.ORDER[id - 1]); _follow_clock())
+ 	m.add_submenu_node_item("Location", p)
+ 	var g := PopupMenu.new(); m.add_child(g); _menus.preset = g
+ 	var keys := Presets.LABEL.keys()
+ 	for i in keys.size(): g.add_radio_check_item(Presets.LABEL[keys[i]], i)
+ 	g.id_pressed.connect(func(id: int) -> void: _choose("preset", keys[id]); _apply_preset())
+ 	m.add_submenu_node_item("Graphics", g)
++	if main.venue and main.venue.part("collection"): var j := PopupMenu.new(); m.add_child(j); _menus.journal = j; m.add_submenu_node_item("Journal", j); _journal()
+ 	m.add_check_item("Sound", 10); m.add_check_item("Show on all displays", 11); m.add_check_item("Pause on battery", 12); m.add_check_item("Start at login", 13)
+ 	m.add_separator(); m.add_item("Pause", 14); m.add_item("Run benchmark (3 minutes)", 16); m.add_item("Quit Project 992", 15)
+ 	m.id_pressed.connect(_pressed)
+ 	_item = StatusIndicator.new(); _item.icon = load("res://menubar.svg"); _item.tooltip = "Project 992"; add_child(_item); _item.menu = _item.get_path_to(m)
+ 	_status()
+ 
++## Runtime/venue lists its lines and choices (next place, moon, trip log, collection, volume, pace); rebuilt once a minute and after a pick.
++func _journal() -> void:
++	if not _menus.has("journal"): return
++	var j: PopupMenu = _menus.journal; j.clear(true); var ids := []
++	var fill := func(to: PopupMenu, rows: Array, again: Callable) -> void:
++		for q: Dictionary in rows:
++			if q.has("items"): var sub := PopupMenu.new(); to.add_child(sub); again.call(sub, q["items"], again); to.add_submenu_node_item(q.text, sub)
++			elif q.has("id"): ids.append(q.id); (to.add_radio_check_item(q.text, ids.size() - 1) if q.has("on") else to.add_item(q.text, ids.size() - 1)); to.set_item_checked(to.item_count - 1, q.get("on", false))
++			else: to.add_item(q.text, 1000); to.set_item_disabled(to.item_count - 1, true)
++		to.id_pressed.connect(func(id: int) -> void: if id < ids.size(): main.venue.part("collection").pick(ids[id]); _journal.call_deferred())
++	for c: Dictionary in j.id_pressed.get_connections(): j.id_pressed.disconnect(c.callable)
++	fill.call(j, main.venue.part("collection").menu(), fill)
++
+ func _choose(k: String, v: Variant) -> void: settings.values[k] = v; save(); _status()
+ 
+ func _pressed(id: int) -> void:
+@@ -148,5 +168,5 @@ func _status() -> void:
+ 	m.set_item_text(m.get_item_index(13), "Start at login (allow it in System Settings)" if login == 2.0 else "Start at login")
+ 	m.set_item_text(m.get_item_index(14), "Resume" if settings.values.paused else "Pause")
+ 	var p: PopupMenu = _menus.place; var g: PopupMenu = _menus.preset
+-	for i in p.item_count: p.set_item_checked(i, p.get_item_id(i) == (0 if settings.values.place == "auto" else Places.ORDER.find(settings.values.place) + 1) and not p.is_item_separator(i))
++	for i in p.item_count: p.set_item_checked(i, p.get_item_id(i) == (0 if settings.values.place == "auto" else 90 if settings.values.place == "trip" else Places.ORDER.find(settings.values.place) + 1) and not p.is_item_separator(i))
+ 	for i in g.item_count: g.set_item_checked(i, Presets.LABEL.keys()[i] == settings.values.preset)
+diff --git a/Runtime/app/director/world_director.gd b/Runtime/app/director/world_director.gd
+index 9dfc85a..f0a7b11 100644
+--- a/Runtime/app/director/world_director.gd
++++ b/Runtime/app/director/world_director.gd
+@@ -39,6 +39,7 @@ var fixed_place := ""            # not empty: stay here
+ var available: Array = []
+ var travel := true                # false: the host changes the place; `wants` then names the next one from inside the tunnel
+ var wants := ""
++var host := {}                     # Runtime/venue decides instead of the clock: {place: now, next, left: seconds until next}
+ var opened := ""                  # what the clock named when a host without travel opened this place
+ var files := {}                  # place -> graph file, when it is not data/<place>.p9g
+ var fade := false                # true for one frame after a cut that was not hidden by a tunnel
+@@ -79,7 +80,12 @@ func resume(d) -> void:
+ 		_enter(_first(), "start")
+ 
+ 
++func _left() -> float: return Clock.seconds_left(local) if host.is_empty() else float(host.left)
++
++
+ func _due(t := 0.0) -> String:
++	if not host.is_empty():
++		return host.next if t > 0.0 and t >= float(host.left) else host.place
+ 	if not travel:
+ 		var c: String = Clock.ORDER[Clock.slot(local + t)]
+ 		return place if c == opened or place == "" else c
+@@ -123,7 +129,10 @@ func _enter(p: String, how: String, d = null) -> void:
+ 	elif how == "resume" and d != null and d.place == p and int(d.edges) == graph.ne and local - float(d.local) < 14400.0 and local >= float(d.local) - 2.0:
+ 		e = int(d.edge)
+ 		s = clampf(d.s, 6.0, maxf(graph.edge_len[e] - 6.0, 6.0))
+-	if not path.is_empty():
++	var by_tunnel := e >= 0 and graph.edge_flags[e] & Graph.PORTAL_IN > 0
++	if not path.is_empty() and by_tunnel:                      # out of a tunnel: from here to the set drive, where it was left or where it passes nearest
++		path_i = int(m.path_i) if m != null and m.has("path_i") and int(m.edges) == graph.ne else _ring_near(e)
++	elif not path.is_empty():
+ 		var i := 0
+ 		if e >= 0 and path.has(e):
+ 			i = path.find(e, int(d.get("path_i", 0))) if path.find(e, int(d.get("path_i", 0))) >= 0 else path.find(e)
+@@ -152,6 +161,8 @@ func _enter(p: String, how: String, d = null) -> void:
+ 	events.arrive(local)
+ 	if path.is_empty():
+ 		planner.choose(e, local)
++	elif by_tunnel:
++		sim.needs_route = true
+ 	else:
+ 		_feed()
+ 	report.places += 1
+@@ -220,8 +231,9 @@ func _ahead_m() -> float:
+ 
+ 
+ func _guide() -> void:
+-	var left := Clock.seconds_left(local)
+-	if not path.is_empty():
++	var left := _left()
++	var by_tunnel := not host.is_empty() and not graph.portals_out.is_empty()      # Runtime/venue only names another place when a tunnel can bring it
++	if not path.is_empty() and not by_tunnel:
+ 		if _due() != place:
+ 			if travel and fixed_place == "":
+ 				_enter(_due(), "fade")
+@@ -239,16 +251,20 @@ func _guide() -> void:
+ 		var bt := 1e18
+ 		var e := sim.route[mini(sim.ridx + 2, sim.route.size() - 1)]
+ 		for k in graph.flow_goal.size():
+-			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and graph.flow_time[k * graph.ne + e] < bt:
++			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and (not host.has("portals") or graph.flow_goal[k] in host.portals) and graph.flow_time[k * graph.ne + e] < bt:
+ 				bt = graph.flow_time[k * graph.ne + e]
+ 				best = graph.flow_goal[k]
+ 		if (left < bt * _slow * 1.1 + 45.0 and _due(left + 1.0) != place) or _due() != place:
+ 			leaving = true
++			path = PackedInt32Array()                          # the set drive ends here; the next place has its own
+ 			_cut()
+ 			planner.goal_name = "tunnel"
+ 			planner.start(sim.route[sim.route.size() - 1], best, local)
+ 			news.append({"what": "leaving", "to": _due(left + 1.0) if _due() == place else _due()})
+ 			return
++	if not path.is_empty():
++		_follow()
++		return
+ 	if sim.needs_route or _ahead_m() < (1100.0 if graph.urban else 2500.0) and not (leaving and graph.edge_flags[sim.route[sim.route.size() - 1]] & Graph.PORTAL_OUT):
+ 		sim.needs_route = false
+ 		if leaving:
+@@ -271,6 +287,17 @@ func _load_path(p: String) -> PackedInt32Array:
+ 	return PackedInt32Array(j.edges)
+ 
+ 
++## The road of the set drive that starts nearest to the open end of a portal.
++func _ring_near(e: int) -> int:
++	var l := graph.edge_lane0[e]
++	var a := graph.pos(l, graph.lane_len[l])
++	var best := 0
++	for i in path.size():
++		if graph.pos(graph.edge_lane0[path[i]], 0.0).distance_squared_to(a) < graph.pos(graph.edge_lane0[path[best]], 0.0).distance_squared_to(a):
++			best = i
++	return best
++
++
+ func _feed() -> void:
+ 	while _ahead_m() < 3000.0:
+ 		path_i = (path_i + 1) % path.size()
+@@ -320,7 +347,7 @@ func _join(r: PackedInt32Array) -> void:
+ 
+ 
+ func _tunnel() -> void:
+-	var left := Clock.seconds_left(local)
++	var left := _left()
+ 	var to := _due()
+ 	if to == place and left < EARLY:
+ 		to = _due(left + 1.0)
+@@ -334,6 +361,7 @@ func _tunnel() -> void:
+ 		_enter(to, "tunnel")
+ 	else:
+ 		report.loops += 1
++		path = _load_path(place)
+ 		sim.needs_route = true
+ 		sim.route = PackedInt32Array([graph.edge_of(sim.lane_of(0))])
+ 		sim.ridx = 0
+diff --git a/Runtime/app/main.gd b/Runtime/app/main.gd
+index 9cb0f04..6b4352c 100644
+--- a/Runtime/app/main.gd
++++ b/Runtime/app/main.gd
+@@ -32,6 +32,7 @@ var off_map := 0
+ var weather_fixed := {}       # the lab's weather; empty: the director's
+ var _script_ms := 0.0
+ var worst_ms := 0.0
++var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
+ var _cam_last := Vector3.ZERO
+ 
+ func _ready() -> void:
+@@ -41,6 +42,7 @@ func _ready() -> void:
+ 		if nature and lod == 0: nature.dress(n, t.x, t.y))
+ 	cam.current = true
+ 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
++	if ResourceLoader.exists("res://venue/venue.gd") and not opt.has("no-venue"): venue = load("res://venue/venue.gd").new(); venue.main = self
+ 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+ 	fixed_step = opt.num("step", 0.0)
+ 	_set_clock()
+@@ -53,6 +55,7 @@ func _ready() -> void:
+ 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
+ 	var first: String = "miami" if installed.is_empty() else installed[0]
+ 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
++	if venue: add_child(venue)
+ 	var helper: Node = load("res://core/capture.gd" if capture else "res://core/wallpaper.gd").new(); helper.set("main", self)
+ 	if not capture:
+ 		if opt.has("world"): helper.settings.values.place = slug
+@@ -186,8 +189,10 @@ func _frame(delta: float, eager: bool) -> void:
+ 	var started := Time.get_ticks_usec()
+ 	elapsed += delta
+ 	director.step(delta, _clock())
+-	var e: Dictionary = director.ego(); var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
+-	if not eager and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
++	var e: Dictionary = director.ego()
++	if venue and venue.is_inside_tree(): venue.place_ego(e)
++	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
++	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+ 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
+ 	_rebase(e)
+ 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
+@@ -196,6 +201,7 @@ func _frame(delta: float, eager: bool) -> void:
+ 	if car.has_method("drive"): car.drive(e, delta)
+ 	_place_traffic(delta)
+ 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
++	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
+ 	var c := cam.global_position; var ambient := rig.grey_card()
+ 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
+ 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+@@ -235,6 +241,7 @@ func _place_traffic(delta: float) -> void:
+ 	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
+ 		seen[t.id] = true
+ 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
++		if venue and venue.is_inside_tree(): venue.settle(t)
+ 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
+ 		if c.has_method("drive"): c.drive(t, delta)
+ 	for id: Variant in _traffic.keys():

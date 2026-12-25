@@ -98,6 +98,18 @@ func _list() -> void:
 	if act.has("b") and act.crossed and act.b.slug == main.slug: portals = act.list
 	elif _of.get("core") and Link.have(main.slug): portals = find_portals(_of.core.graph, main.slug)
 
+## Edges of the ways out whose mouth stands on built ground.
+func usable() -> Array:
+	if _of != main.director: _list()
+	if _use_of != main.tiles.source or _use_n != portals.size():
+		_use_of = main.tiles.source; _use_n = portals.size(); _use = []
+		for p: Dictionary in portals:
+			var q := world(p, Vector2(-Link.OPEN - 60.0, 0)); if p.out >= 0 and _use_of is WorldSource and _use_of.depth(q.x, q.y) > 0: _use.append(p.out)
+	return _use
+var _use: Array = []
+var _use_of: Object = null
+var _use_n := -1
+
 # ---------------------------------------------------------------- the car
 func _core() -> Object: return main.director.get("core") if main.director else null
 
