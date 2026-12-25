@@ -42,7 +42,7 @@ OWN = {}
 
 def own(slug):
     """Building rules of a place, Runtime/places/<slug>/style.py, or None. Hooks, all optional: STYLES, classify(city, h) -> (family, style key) or None, finish(city, h),
-    dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
+    facade(city, m, h, w, lod, top, foot, seed) -> True when the place drew the wall itself, dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
     if slug not in OWN:
         OWN[slug] = C.place_module(slug, "style")
     return OWN[slug]
@@ -114,6 +114,7 @@ def clean(ring, tol=.12):
 
 class City:
     """All houses of a district, classified, with neighbours known."""
+    wall_class = Wall
 
     def __init__(self, ground):
         self.g, self.D = ground, ground.D
@@ -481,6 +482,9 @@ class City:
         wc = np.array([*h.wall, .25 + .7 * h.age])
         seed = float(h.r.random()) if not hasattr(h, "seed") else h.seed
         h.seed = seed
+        o = own(self.D["slug"])
+        if lod < 9 and o and hasattr(o, "facade") and o.facade(self, m, h, w, lod, top, foot, seed):
+            return
         wmat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
         rows = self.grid(h, w) if lod < 9 else []

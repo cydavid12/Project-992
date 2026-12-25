@@ -1,11 +1,10 @@
 {
   "make": ["make_murals.py"],
   "materials": {
-    "mural": {
-      "shader": "mural",
-      "tex": "plaster",
-      "maps": {"mural_t": "murals_a"},
-      "params": {"size": 2.4, "bumpiness": 0.55}
-    }
+    "mural": {"shader": "mural", "tex": "plaster", "maps": {"mural_t": "murals_a"}, "params": {"size": 2.4, "bumpiness": 0.55}},
+    "wyn_glass": {"shader": "wyn_glass", "maps": {"mural_t": "murals_a", "shops_t": "shops_a"}},
+    "wyn_bits": {"shader": "wyn_bits"},
+    "wyn_mesh": {"shader": "wyn_mesh"},
+    "wyn_wire": {"shader": "wyn_wire"}
   }
 }

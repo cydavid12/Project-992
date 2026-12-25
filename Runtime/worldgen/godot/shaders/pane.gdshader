@@ -15,8 +15,9 @@ void fragment() {
 	float lit = step(COLOR.a, kind > 1.5 && kind < 3.5 ? p992_lit_shop : kind >= 4.0 ? p992_lit_office : p992_lit_home);
 	float side = kind > 1.5 && kind < 3.5 ? 0.3 : 0.7;
 	vec3 glow = vec3(0.0), c = vec3(0.0);
-	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.36; glow = q * vec3(1.0, 0.76, 0.50) * shop_nits * mix(0.06, 1.0, step(hash(vec2(seed, floor(UV2.x * 10.0))), p992_lit_shop)); }
+	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.15; glow = q * vec3(1.0, 0.76, 0.50) * shop_nits * mix(0.06, 1.0, step(hash(vec2(seed, floor(UV2.x * 10.0))), p992_lit_shop)); }
 	else c = behind(UV, d, vec3(UV2, cu.z), side, UV2.x - side, seed, kind, COLOR.rgb, lit, glow);
+	// 0.15: by day a shop lies far darker behind its pane than the street; at 0.36 a sunny pane read as a brown painted board (Mac picture r2_km18_20)
 	bool tower = kind >= 4.0;
 	if (tower) { float g = floor(fract(kind) * 10.0 + 0.5); c *= g < 0.5 ? vec3(0.45, 0.62, 0.66) : g < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	ALBEDO = c * 0.88;
