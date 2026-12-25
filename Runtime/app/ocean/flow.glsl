@@ -1,7 +1,8 @@
 #[compute]
 #version 450
-// Current near walls and piers, from the depth map the sea already has. The shore solver sleeps in the bay, so nothing else bends the water
-// around a pier. Jump flood (mode 1) finds the nearest land; mode 2 turns that into a current, an eddy in the lee, and a foam line.
+// Walls, piers and rock slopes near the eye, from the depth map. Jump flood (mode 1) finds the nearest land; mode 2 writes the direction to it (x, z), as long as the share of
+// a wave that this shore throws back (1 a sheet wall, about .25 a rock slope or beach; halfway between two walls it passes through 0), its distance in metres, and the torn water behind
+// piers where the tide runs past them.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform sampler2D bed;
 layout(set = 0, binding = 1, rgba16f) uniform restrict readonly image2D src;
@@ -20,21 +21,11 @@ void main() {
 		for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 q = p + ivec2(i, j) * s; if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, M))) continue; vec4 o = imageLoad(src, q); if (o.z > 8000.0) continue; float d = distance(w, o.xy); if (d < best.z) best = vec4(o.xy, d, 1.0); }
 		imageStore(dst, p, best); return;
 	}
-	vec4 sd = imageLoad(src, p); float dist = sd.z; bool here = land(w); float ex = inside(w) ? bed_ex(w) : 0.0; vec2 n = dist > .4 && dist < 4000.0 ? normalize(sd.xy - w) : vec2(0.0, 1.0);
-	float thick = 0.0;
-	if (!here && dist < 50.0) { for (int i = 0; i < 6; i++) { float m = float(i * i + 2); if (land(sd.xy + n * m)) thick = m; else break; } }
-	float pier = thick >= 2.0 && thick < 22.0 ? 1.0 : 0.0; float coast = thick >= 22.0 ? 1.0 : 0.0;
-	vec2 tide = normalize(pc.tide + 1e-4); vec2 side = vec2(-tide.y, tide.x); vec2 tng = vec2(-n.y, n.x); if (dot(tng, tide) < 0.0) tng = -tng;
-	float d0 = inside(w) ? max(-bed_h(w), 0.0) : 4.0; float dx = max(-bed_h(w + vec2(16.0, 0.0)), 0.0) - d0; float dz = max(-bed_h(w + vec2(0.0, 16.0)), 0.0) - d0; vec2 deep = vec2(dx, dz); vec2 chan = vec2(-deep.y, deep.x); if (dot(chan, tide) < 0.0) chan = -chan;
-	vec2 flow = tide * .42 + chan * smoothstep(.2, 1.4, length(deep)) * .65; float nearw = smoothstep(46.0, 4.0, dist);
-	flow = mix(flow, tng * (.7 + .35 * pier), nearw * max(coast, pier));
-	vec2 from = w - sd.xy; float along = dot(from, tide); float lateral = dot(from, side);
-	vec2 hub = sd.xy + tide * (8.0 + thick * .4);
-	vec2 relL = w - (hub + side * 7.0); vec2 relR = w - (hub - side * 7.0); float eL = length(relL); float eR = length(relR);
-	float eddy = pier * smoothstep(3.0, 9.0, eL) * smoothstep(30.0, 12.0, eL); float eddyR = pier * smoothstep(3.0, 9.0, eR) * smoothstep(30.0, 12.0, eR);
-	flow += vec2(-relL.y, relL.x) / max(eL, .2) * eddy * .85 + vec2(relR.y, -relR.x) / max(eR, .2) * eddyR * .85;
-	float shelter = 1.0 - smoothstep(.25, .8, ex); flow *= shelter * (here ? 0.0 : 1.0);
-	float core = smoothstep(7.5, 4.2, dist) * smoothstep(2.6, 3.8, dist); float shear = pier * smoothstep(1.6, .4, abs(abs(lateral) - 2.2)) * smoothstep(2.0, 5.0, along) * smoothstep(12.0, 6.0, along);
-	float foam = clamp((core * .76 + shear * .5) * shelter, 0.0, .8); float prox = (here ? 0.0 : smoothstep(16.0, 1.2, dist)) * shelter; // a few metres out: the coast mesh covers the first cell
-	imageStore(dst, p, vec4(flow, foam, prox));
+	vec4 sd = imageLoad(src, p); float dist = sd.z; bool here = land(w); if (here || dist > 200.0 || !inside(w)) { imageStore(dst, p, vec4(0.0, 0.0, here ? 0.0 : 200.0, 0.0)); return; }
+	vec2 to = sd.xy - w, n = to / max(dist, .01); float ex = bed_ex(w), thick = 22.0;
+	for (int i = 1; i <= 6; i++) if (!land(sd.xy + n * float(i * i + 1))) { thick = float(i * i + 1); break; }
+	float pier = 1.0 - smoothstep(8.0, 20.0, thick); vec2 tide = normalize(pc.tide + 1e-4), from = -to; float along = dot(from, tide), lateral = abs(dot(from, vec2(-tide.y, tide.x)));
+	float steep = smoothstep(.45, 1.1, (bed_h(sd.xy + n) - bed_h(sd.xy - n * 3.0)) / 4.0), half_w = 1.5 + thick * .3;                                     // metres of rise in 4 m
+	float lee = pier * smoothstep(0.0, 3.0, along) * smoothstep(30.0, 8.0, along) * smoothstep(half_w + .16 * along, half_w * .3, abs(lateral - half_w * .6 - .05 * along));
+	imageStore(dst, p, vec4(n * mix(.22, 1.0, steep) * (1.0 - smoothstep(.25, .8, ex)), dist, lee * .62 * (1.0 - ex)));
 }

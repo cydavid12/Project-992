@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _sea()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -23,6 +23,15 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## The sea works only where water is in the picture: the depth map's count of wet squares, the blocks of the mesh, and no lost wet cell.
+func _sea() -> void:
+	var im := Image.create(256, 128, false, Image.FORMAT_RGH); im.fill(Color(2.0, 0, 0)); im.set_pixel(37, 90, Color(-1.5, 0, 0)); var s: Ocean992 = Ocean992.new()
+	s._clipmap(64, 10, .5); ok(s._blocks.size() == 124, "the sea's rings are cut into blocks"); var area := 0.0; for b: Array in s._blocks: var m: ArrayMesh = b[0].mesh; area += m.surface_get_array_index_len(0) / 6.0 * pow(m.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2][0].x, 2.0)
+	ok(area >= pow(128 * 256.0, 2.0), "no hole between the blocks")
+	s._bed_im = im; s.bed_rect = Rect2(-256, -128, 512, 256); ok(s.has_water(Rect2(0, 0, 4, 4)), "before the count everything may be water")
+	s._sum = Ocean992.water_sum(im); s._sw = 17; ok(s._sum[-1] == 1 and s.has_water(Rect2(-190, 40, 20, 20)) and not s.has_water(Rect2(-60, -60, 100, 100)), "one wet cell of 2 m is found, dry land rests"); ok(s.has_water(Rect2(250, 0, 20, 4)), "outside the map is sea")
+	ok(not Ocean992.PLACES.miami.solver and FileAccess.get_file_as_string("res://ocean/ocean_bay.gdshader").count("#define SOLVER") == 0, "Miami's water throws no pixel away"); s.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:

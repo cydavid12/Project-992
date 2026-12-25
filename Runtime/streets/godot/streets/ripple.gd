@@ -1,180 +1,55 @@
-extends Node
-## One 256^2 wave field for every puddle. Height and the previous height; the road shader takes three taps for the slope.
-## Rain drops and passing tyres write into it. Off: set `on` false (the drawn rings in surface.gdshaderinc return).
-const N := 256
-const SIZE := 24.0
-var on := true
-var rain_amt := 0.0             # used when no sky rig is in the tree; the rig's weather wins when it is
-var wheels: Array = []          # {x, z, vx, vz} in world metres, the same space as WORLD_POS
-var shown: Texture2DRD
-var win := Vector4(0, 0, SIZE, 0)
-var _rd: RenderingDevice
-var _sh: RID
-var _pipe: RID
-var _a: RID
-var _b: RID
-var _show: RID
-var _lin: RID
-var _buf: RID
-var _sets := {}
-var _i := 0
-var _corner := Vector2(1e9, 0)
-var _ready_gpu := false
-var _own: Array[RID] = []
-var _mats: Array[ShaderMaterial] = []
-var _scan := 0
+class_name Ripple992 extends Node
+## Waves that tyres push through standing water: one field of 256 x 256 cells over 24 m round the camera's car, read by every road shader (`weather()` in surface.gdshaderinc) through two globals.
+## Rain is not in it: a cell is 9 cm, a drop's ring is finer, so `ripple()` in the shader still draws those. Cost: one dispatch over 65,536 cells a frame and one copy (0.26 MB), only while
+## water stands on the road and a car near it moves, and 2 s longer. Dry road: nothing runs. Off: `on = false`.
+const N := 256; const SIZE := 24.0; const CELL := SIZE / N; const CARS := 4
+const WHEELS := [Vector3(-.81, 0, -1.23), Vector3(.81, 0, -1.23), Vector3(-.8, 0, 1.23), Vector3(.8, 0, 1.23)]
+var on := true; var steps := 0; var shown := Texture2DRD.new(); var corner := Vector2(1e9, 0); var stamps := PackedFloat32Array(); var left := 0.0
+var _rd: RenderingDevice; var _sh: RID; var _pipe: RID; var _tex: Array[RID] = []; var _sets: Array[RID] = []; var _buf: RID; var _i := 0; var _ready_gpu := false; var _was := {}; var _told := false
 
 func _ready() -> void:
-	if RenderingServer.get_rendering_device() == null: return
-	shown = Texture2DRD.new(); RenderingServer.call_on_render_thread(_setup)
-
+	if RenderingServer.get_rendering_device(): RenderingServer.call_on_render_thread(_setup)
 func _setup() -> void:
-	_rd = RenderingServer.get_rendering_device()
-	var src := RDShaderSource.new(); src.language = RenderingDevice.SHADER_LANGUAGE_GLSL; src.source_compute = _code()
-	var sp := _rd.shader_compile_spirv_from_source(src)
-	if sp.compile_error_compute != "": push_warning("ripple: " + sp.compile_error_compute); return
-	_sh = _rd.shader_create_from_spirv(sp); _pipe = _rd.compute_pipeline_create(_sh); _own.append(_sh)
-	var fmt := RDTextureFormat.new(); fmt.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT; fmt.width = N; fmt.height = N
-	fmt.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-	for i in 3:
-		var t := _rd.texture_create(fmt, RDTextureView.new()); _rd.texture_clear(t, Color(0, 0, 0, 0), 0, 1, 0, 1); _own.append(t)
-		if i == 0: _a = t
-		elif i == 1: _b = t
-		else: _show = t
-	var s := RDSamplerState.new(); s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; _lin = _rd.sampler_create(s); _own.append(_lin)
-	_buf = _rd.storage_buffer_create(8 * 16); _own.append(_buf)
-	shown.texture_rd_rid = _show; _ready_gpu = true
+	_rd = RenderingServer.get_rendering_device(); var file := load((get_script() as Script).resource_path.get_base_dir() + "/ripple.glsl") as RDShaderFile
+	if file == null: return
+	_sh = _rd.shader_create_from_spirv(file.get_spirv()); _pipe = _rd.compute_pipeline_create(_sh); var f := RDTextureFormat.new(); f.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT; f.width = N; f.height = N
+	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	for i in 3: _tex.append(_rd.texture_create(f, RDTextureView.new())); _rd.texture_clear(_tex[i], Color(0, 0, 0, 0), 0, 1, 0, 1)
+	_buf = _rd.storage_buffer_create(CARS * 4 * 32)
+	for i in 2:
+		var us: Array[RDUniform] = []
+		for q in [[0, RenderingDevice.UNIFORM_TYPE_IMAGE, _tex[i]], [1, RenderingDevice.UNIFORM_TYPE_IMAGE, _tex[1 - i]], [2, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, _buf]]: var u := RDUniform.new(); u.binding = q[0]; u.uniform_type = q[1]; u.add_id(q[2]); us.append(u)
+		_sets.append(_rd.uniform_set_create(us, _sh, 0))
+	shown.texture_rd_rid = _tex[2]; _ready_gpu = true
 
-func _process(delta: float) -> void:
-	if not on or not _ready_gpu: win.w = 0; _push_win(); return
-	var ctr := _centre(); var dx := SIZE / float(N); var c := ((ctr - Vector2(SIZE, SIZE) * .5) / dx).floor() * dx
-	var shift := Vector2.ZERO; var reset := _corner.x > 1e8 or c.distance_to(_corner) > SIZE * .6
-	if not reset: shift = (c - _corner) / dx
-	_corner = c; win = Vector4(c.x, c.y, SIZE, 1)
-	var use: Array = wheels.slice(0, 8)
-	if use.is_empty(): use = _find_wheels(ctr)
-	var pack := PackedFloat32Array(); pack.resize(8 * 4)
-	for i in use.size():
-		var w: Dictionary = use[i]; pack[i * 4] = w.x; pack[i * 4 + 1] = w.z; pack[i * 4 + 2] = w.get("vx", 0.0); pack[i * 4 + 3] = w.get("vz", 0.0)
-	var rain := _rain()
-	var drops := 0 if rain < .04 else 1 + int(rain * 1.5)
-	var pc := PackedFloat32Array([c.x, c.y, shift.x, shift.y, dx, .984, .42, rain, float(Time.get_ticks_msec()) * .001]).to_byte_array()
-	pc.append_array(PackedInt32Array([use.size(), drops, 1 if reset else 0]).to_byte_array())
-	RenderingServer.call_on_render_thread(_step.bind(pc, pack, use.size()))
-	_push_win()
-
-func _step(pc: PackedByteArray, pack: PackedFloat32Array, n: int) -> void:
+## Every frame. wet: the director's wetness (puddles stand from .45); origin: what the road shader adds to a position; cars: nodes, the first is the camera's car.
+func step(delta: float, wet: float, origin: Vector3, cars: Array) -> void:
+	stamps.clear(); left = maxf(left - delta, 0.0); var o := Vector2(origin.x, origin.z)
+	if on and wet > .45 and delta > 0.0 and not cars.is_empty() and is_instance_valid(cars[0]):
+		var c := _at(cars[0], o); var near := cars.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Node3D and n.visible and _at(n, o).distance_to(c) < SIZE * .5 + 3.0); near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _at(a, o).distance_squared_to(c) < _at(b, o).distance_squared_to(c)); var now := {}
+		for n: Node3D in near.slice(0, CARS):
+			for k in 4:
+				var p := n.global_transform * (WHEELS[k] as Vector3); var q := Vector2(p.x, p.z) + o; var id := [n.get_instance_id(), k]; now[id] = q; var b: Vector2 = _was.get(id, q)
+				if b.distance_to(q) > .02 and b.distance_to(q) < 4.0: stamps.append_array([b.x, b.y, q.x, q.y, b.distance_to(q) / delta, 0, 0, 0])
+		_was = now
+		if not stamps.is_empty(): left = 2.0
+		var a := (c / CELL).round() * CELL - Vector2.ONE * SIZE * .5; var shift := Vector2i(((a - corner) / CELL).round()) if corner.x < 1e8 and corner.distance_to(a) < SIZE else Vector2i(9999, 0)
+		if left > 0.0 and _ready_gpu: corner = a; steps += 1; RenderingServer.call_on_render_thread(_gpu.bind(shift, a, minf(delta, .05), stamps.duplicate()))
+	elif left <= 0.0: _was = {}
+	var live := left > 0.0 and _ready_gpu and steps > 0
+	if live and not _told: RenderingServer.global_shader_parameter_set("p992_puddle", shown)
+	if live or _told: RenderingServer.global_shader_parameter_set("p992_puddle_win", Vector4(corner.x, corner.y, SIZE, 1.0 if live else 0.0))
+	_told = live
+	if not live: corner = Vector2(1e9, 0)
+static func _at(n: Node3D, o: Vector2) -> Vector2: return Vector2(n.global_position.x, n.global_position.z) + o
+func _gpu(shift: Vector2i, a: Vector2, dt: float, st: PackedFloat32Array) -> void:
 	if not _ready_gpu: return
-	if n > 0: _rd.buffer_update(_buf, 0, n * 16, pack.to_byte_array().slice(0, n * 16))
-	var src := _a if _i == 0 else _b; var dst := _b if _i == 0 else _a; _i = 1 - _i
-	var key := "s%d" % _i
-	if not _sets.has(key) or not _rd.uniform_set_is_valid(_sets[key]):
-		var img := RenderingDevice.UNIFORM_TYPE_IMAGE; var buf := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-		var u0 := RDUniform.new(); u0.binding = 0; u0.uniform_type = img; u0.add_id(src)
-		var u1 := RDUniform.new(); u1.binding = 1; u1.uniform_type = img; u1.add_id(dst)
-		var u2 := RDUniform.new(); u2.binding = 2; u2.uniform_type = buf; u2.add_id(_buf)
-		_sets[key] = _rd.uniform_set_create([u0, u1, u2], _sh, 0)
-	var l := _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(l, _pipe); _rd.compute_list_bind_uniform_set(l, _sets[key], 0); _rd.compute_list_set_push_constant(l, pc, pc.size()); _rd.compute_list_dispatch(l, N / 8, N / 8, 1); _rd.compute_list_end()
-	_rd.texture_copy(dst, _show, Vector3.ZERO, Vector3.ZERO, Vector3(N, N, 1), 0, 0, 0, 0)
-
-func _centre() -> Vector2:
-	var o := _origin()
-	var car := get_tree().get_first_node_in_group("agents") if get_tree() else null
-	if car is Node3D: return Vector2(car.global_position.x + o.x, car.global_position.z + o.z)
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam: return Vector2(cam.global_position.x + o.x, cam.global_position.z + o.z)
-	return Vector2(win.x + SIZE * .5, win.y + SIZE * .5)
-
-func _origin() -> Vector3:                                  # same shift the road shader adds; the getter for the global is editor-only
-	var n: Node = get_parent()
-	while n:
-		if n.get("origin") is Vector3: return n.origin
-		n = n.get_parent()
-	return Vector3.ZERO
-
-func _rain() -> float:
-	if rain_amt > 0.0: return clampf(rain_amt, 0.0, 1.0)
-	var sc := get_tree()
-	if sc and sc.get("rig") is Object and sc.rig.get("weather") is Dictionary: return clampf(float(sc.rig.weather.get("rain", 0.0)), 0.0, 1.0)
-	var n: Node = self
-	while n:
-		if n.get("rig") is Object and n.rig.get("weather") is Dictionary: return clampf(float(n.rig.weather.get("rain", 0.0)), 0.0, 1.0)
-		n = n.get_parent()
-	return 0.0
-
-func _find_wheels(ctr: Vector2) -> Array:
-	var out: Array = []
-	var tree := get_tree(); if tree == null: return out
-	var o := _origin()
-	for n in tree.get_nodes_in_group("agents"):
-		if not n is Node3D: continue
-		var car := n as Node3D; var b := car.global_basis; var p := car.global_position
-		var spd := 0.0; var host := car.get_parent()
-		if host and host.get("director") is Object and host.director.has_method("ego"): spd = float(host.director.ego().get("speed", 0.0))
-		var fwd := -car.global_basis.z * spd
-		for s in [Vector3(-.81, 0, -1.23), Vector3(.81, 0, -1.23), Vector3(-.8, 0, 1.23), Vector3(.8, 0, 1.23)]:
-			var q: Vector3 = p + b * s; out.append({"x": q.x + o.x, "z": q.z + o.z, "vx": fwd.x, "vz": fwd.z})
-	return out
-
-func _push_win() -> void:
-	_scan -= 1
-	if _scan <= 0 and is_inside_tree(): _scan = 30; _mats.clear(); _walk(get_tree().root)
-	for m in _mats:
-		if is_instance_valid(m): m.set_shader_parameter("puddle_sim", shown); m.set_shader_parameter("puddle_win", win)
-
-func _walk(n: Node) -> void:
-	if n is MeshInstance3D:
-		var m := (n as MeshInstance3D).material_override
-		if m is ShaderMaterial and m.shader and _has(m): _mats.append(m)
-		var mesh := (n as MeshInstance3D).mesh
-		if mesh:
-			for s in mesh.get_surface_count():
-				var sm := mesh.surface_get_material(s)
-				if sm is ShaderMaterial and _has(sm) and not _mats.has(sm): _mats.append(sm)
-	for c in n.get_children(): _walk(c)
-
-func _has(m: ShaderMaterial) -> bool:
-	for u in m.shader.get_shader_uniform_list():
-		if u.name == "puddle_sim": return true
-	return false
-
-func bind(m: ShaderMaterial) -> void:
-	if not _mats.has(m): _mats.append(m)
-	if shown: m.set_shader_parameter("puddle_sim", shown)
-	m.set_shader_parameter("puddle_win", win)
-
+	if st.size(): _rd.buffer_update(_buf, 0, st.size() * 4, st.to_byte_array())
+	var pc := PackedFloat32Array([a.x, a.y]).to_byte_array(); pc.append_array(PackedInt32Array([shift.x, shift.y]).to_byte_array()); pc.append_array(PackedFloat32Array([CELL, dt]).to_byte_array()); pc.append_array(PackedInt32Array([st.size() / 8, 0]).to_byte_array())
+	var l := _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(l, _pipe); _rd.compute_list_bind_uniform_set(l, _sets[_i], 0); _rd.compute_list_set_push_constant(l, pc, pc.size()); _rd.compute_list_dispatch(l, N / 8, N / 8, 1); _rd.compute_list_end()
+	_i = 1 - _i; _rd.texture_copy(_tex[_i], _tex[2], Vector3.ZERO, Vector3.ZERO, Vector3(N, N, 1), 0, 0, 0, 0)
 func _exit_tree() -> void:
-	win.w = 0.0
-	for m in _mats:
-		if is_instance_valid(m): m.set_shader_parameter("puddle_win", win)
-	if shown: shown.texture_rd_rid = RID()
-	if _rd == null: return
-	for r in _own: _rd.free_rid(r)
-	_own.clear(); _ready_gpu = false
-
-func _code() -> String:
-	return """#version 450
-layout(local_size_x = 8, local_size_y = 8) in;
-layout(set = 0, binding = 0, rg16f) uniform restrict readonly image2D A;
-layout(set = 0, binding = 1, rg16f) uniform restrict writeonly image2D B;
-layout(set = 0, binding = 2, std430) restrict readonly buffer W { vec4 wheel[]; };
-layout(push_constant, std430) uniform PC { vec2 corner; vec2 shift; float dx; float damp; float c2; float rain; float time; int wheels; int drops; int reset; } pc;
-vec2 at(ivec2 p) { ivec2 q = p + ivec2(pc.shift); ivec2 M = imageSize(A); if (pc.reset > 0 || any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, M))) return vec2(0.0); return imageLoad(A, q).rg; }
-float hh(float n) { return fract(sin(n * 127.1 + floor(pc.time * 30.0) * 19.0) * 43758.5); }
-void main() {
-	ivec2 p = ivec2(gl_GlobalInvocationID.xy); ivec2 M = imageSize(B); if (any(greaterThanEqual(p, M))) return;
-	vec2 s = at(p), L = at(p + ivec2(-1, 0)), R = at(p + ivec2(1, 0)), U = at(p + ivec2(0, -1)), D = at(p + ivec2(0, 1));
-	float h = s.x, prev = s.y, lap = L.x + R.x + U.x + D.x - 4.0 * h;
-	float hn = h + pc.damp * ((h - prev) + pc.c2 * lap);
-	vec2 w = pc.corner + (vec2(p) + .5) * pc.dx; float hold = 0.0;
-	for (int i = 0; i < pc.drops; i++) { vec2 c = vec2(hh(float(i) + .3), hh(float(i) + 4.1)) * vec2(M); float r = distance(vec2(p), c); hn -= .01 * exp(-r * r * .04); }
-	for (int i = 0; i < pc.wheels; i++) {
-		vec4 b = wheel[i]; vec2 vel = b.zw; float sp = length(vel); vec2 fwd = sp > .2 ? vel / sp : vec2(0.0, 1.0); vec2 side = vec2(-fwd.y, fwd.x); vec2 d = w - b.xy;
-		float along = dot(d, fwd), lat = dot(d, side); float trough = exp(-along * along / .16 - lat * lat / .07); float lobe = exp(-(along - .15) * (along - .15) / .22 - (abs(lat) - .38) * (abs(lat) - .38) / .06);
-		float bow = exp(-(along - .7) * (along - .7) / .14 - lat * lat / .18); float k = smoothstep(.4, 4.0, sp);
-		hn += (-.012 * trough + .008 * lobe + .01 * bow) * k; hold = max(hold, trough);
-	}
-	vec2 e = min(vec2(p), vec2(M - 1 - p)); hn *= smoothstep(0.0, 8.0, min(e.x, e.y)); hn = clamp(hn, -.04, .04);
-	imageStore(B, p, vec4(hn, mix(h, hn, clamp(hold * 1.6, 0.0, .92)), 0.0, 0.0));
-}
-"""
+	if _told: RenderingServer.global_shader_parameter_set("p992_puddle_win", Vector4.ZERO)
+	_told = false; shown.texture_rd_rid = RID(); if _ready_gpu: _ready_gpu = false; RenderingServer.call_on_render_thread(_free)
+func _free() -> void:
+	for r: RID in _tex + ([_buf, _sh] as Array[RID]): _rd.free_rid(r)
