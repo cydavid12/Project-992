@@ -29,15 +29,16 @@ Close look: `res://cast/view.tscn -- --out=/abs/a.png --people=summer` or `--she
 
 ## Where and when events play
 `spots/<place>.json` (made by `run.tscn -- --scan=<file>`, again after each new path): stretches of the set path by kind: `lane` traffic towards us, `two` two such lanes, `road` a lane beside ours, `spin` 96 m as straight as a ruler with one, `cross`, `tall` houses of 16 m on both sides, `sea`, `water`.
-`NEEDS` in `events.gd` says which kind a scene wants, `SPOTS` names exact metres. An announced event waits for its stretch (up to 25 minutes), otherwise it is dropped with the reason in `missed`.
+`NEEDS` in `events.gd` says which kind a scene wants, `SPOTS` names exact metres. An announced event waits for its stretch (up to 43 minutes, because a Miami lap is about 31), otherwise it is dropped with the reason in `missed`.
 Crashes report the real position and angle of each wreck to `director.guests()`; people and parked cars keep out of the area. `--headless --trial=<id>:<seconds> --from=<metre> --seed=N` measures the smallest gap to the Porsche.
 `--reel=<id>:<distance>@<seconds>,... --from=<metre>` photographs scenes; the time between is simulated without drawing. On this renderer the app needs 9 to 14 GB: add swap, one run at a time.
 
 ## State, 25 December 08:20 UTC (software rasteriser; Miami and Manhattan tiles; never on a Mac)
 **Gap to the Porsche** in the trials after the last correction of the staging: 1.8 m or more to every wreck in the last batch (10 scenes started of 12); the parade 1.3 m. Earlier versions overlapped on a slight bend; such stretches are now refused. Hard braking (5 to 9.5 m/s2) appears only in the last metre before a standstill.
 **Seen and good:** supercar pass and convoy, convertible, spin at the barrier, two cars touching, shed load, lemon truck, recovery truck, cab gridlock, acrobat (New York), pigeons, fireworks, light strings, searchlight, helicopter, airship and balloons (Miami), people, cyclists (viewer only), hologram fish and drone show (Ocean Drive at night).
-**Runs, but does not read in the picture yet:** dolphins, speedboat, airboat (the causeway's side walls are higher than the camera), flamingos and seaplane (specks), villain chase, steam in New York, seated figure, caped partner.
-**Off:** neon wave (needs the roof edges of the fronts from rt/facades; its first version turned the picture black, repaired).
+**Runs, but does not read in the picture yet:** airboat, flamingos and seaplane until their actors are installed (recipes only; this tree has no `cast/assets`), villain chase, steam in New York, seated figure, caped partner. Dolphins leap and a speedboat throws spray (`events.gd`) so a 2.6 m wall does not hide them once the actor exists.
+**Constant Miami life** (`miami.gd`, procedural boxes, no textures): gulls, pelicans, dolphins, speedboats, a skiff, a far storm bolt, an approach, scooters, joggers, a police stop, a performer, flamingos, beach shade. `const ON := false` removes that layer only. The scheduler, neon, the leap and the plume stay.
+**Neon:** no longer off. Roof-ledge tubes when the fronts are loaded; otherwise 16 unshaded signs along the street, dimmed, never a strobe. Night only, Ocean Drive kilometres.
 **Not judged:** all scenes of the other eight places; they need those places. `wind_lifted_fall` and `upward_fall` need a waterfall marked in `SPOTS`.
 
 ## Resume here
