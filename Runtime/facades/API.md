@@ -38,5 +38,6 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
   the real one (kerb about 10 m from the wall instead of 6 to 7).
 - Buildings from 5th to 6.5th and 8.5th to 10th Street are still worldgen's. Rear walls have no windows. Shop goods exist only in the window shader.
 - Seen through the app's project, light rig and tile scenes (`shot.gd`), not in the app's own drive: the director's road graph cannot be built here (`netconvert` missing).
+- Lettering uses the open fonts that `World/stores_tex.py` fetches (SIL OFL, Google Fonts), only as pixels in the sign sheet; they have no row in `Runtime/ASSETS.csv` yet.
 - Never run on a Mac. Pictures here come from a software rasteriser with the light rig's cheap level (`P992_LIGHT=test`); the full preset fails in `shot.gd`.
 - Not scored by the lab.
