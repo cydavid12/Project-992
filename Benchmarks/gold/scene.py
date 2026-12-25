@@ -126,7 +126,11 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene if bpy.context.scene else bpy.data.scenes.new("Gold")
     res = arg("pano", "4k"); car_y = CAM["back"]            # the lens stands where the photographer's lens stood
-    world(sc, res); camera(sc, car_y)
+    if arg("photo", ""):                                     # stage 0 only: another panorama through the same camera and view transform (blind sheet)
+        PHOTO["id"], PHOTO["yaw"] = arg("photo", ""), arg("yaw", 0.0)
+    world(sc, res); cam = camera(sc, car_y)
+    if arg("photo", ""):
+        cam.rotation_euler = (math.radians(90 + arg("pitch", -6.0)), 0, 0)
     if stage >= 1:
         car(sc, car_y); photo_ground(res, car_y)
         fix = arg("carfix", "paint,noblade,trim,floor")
@@ -136,6 +140,17 @@ def main():
         import replace3d
         replace3d.build(sc, stage, car_y, res)
     render_settings(sc, arg("size", 1280), arg("spp", 128), arg("denoise", flag=True))
+    if arg("blur", flag=True):
+        # True shutter blur: car and camera travel together at --kmh; 1/100 s shutter at 30 pictures a second, centred on the frame.
+        step = arg("kmh", 100.0) / 3.6 / 30.0
+        for o in [o for o in bpy.data.objects if o.parent is None and (o.name.startswith("P992") or o.name in ("GoldCam", "GoldFloor"))]:
+            y = o.location.y
+            for f, dy in ((0, -step), (1, 0.0), (2, step)):
+                o.location.y = y + dy; o.keyframe_insert("location", frame=f)
+            for fc in o.animation_data.action.fcurves if hasattr(o.animation_data.action, "fcurves") else []:
+                for k in fc.keyframe_points:
+                    k.interpolation = "LINEAR"
+        sc.frame_set(1); sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.3; sc.render.motion_blur_position = "CENTER"
     crop = arg("crop", "")
     if crop:                                    # x0,x1,y0,y1 as fractions from the top left
         x0, x1, y0, y1 = [float(v) for v in crop.split(",")]

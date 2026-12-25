@@ -1,4 +1,56 @@
 {
+ "hdris/crosswalk_16k.hdr": {
+  "asset": "crosswalk",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 382279882,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/crosswalk",
+  "res": "16k",
+  "sha256": "64c77aab4625b908cc4dc31783c8cd7dbe7112f5a68ae30044a959e06a81ee03"
+ },
+ "hdris/crosswalk_8k.hdr": {
+  "asset": "crosswalk",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 101416316,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/crosswalk",
+  "res": "8k",
+  "sha256": "9f11964f45a8748fd394f934fff1d514f84f50edea2151f7f364b19db5f7d5f1"
+ },
+ "hdris/docklands_02_8k.hdr": {
+  "asset": "docklands_02",
+  "authors": [
+   "Savva Zakharov"
+  ],
+  "bytes": 99795701,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/docklands_02",
+  "res": "8k",
+  "sha256": "23c1a7e119bce6f6ac70681447970af47e584b8623a45ab7e2578509de5c379b"
+ },
+ "hdris/urban_street_04_8k.hdr": {
+  "asset": "urban_street_04",
+  "authors": [
+   "Andreas Mischok"
+  ],
+  "bytes": 104485118,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/urban_street_04",
+  "res": "8k",
+  "sha256": "63a7d55feeca97dd7ae98e10bb4194d680c12d601724d5f974d370080f6c2524"
+ },
  "hdris/wide_street_01_16k.hdr": {
   "asset": "wide_street_01",
   "authors": [
@@ -25,6 +77,19 @@
   "res": "4k",
   "sha256": "f1588af2830c794690fdb49bbf593e9d75596ff6f3baa150852738fde58d07f9"
  },
+ "hdris/wide_street_02_16k.hdr": {
+  "asset": "wide_street_02",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 375825151,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/wide_street_02",
+  "res": "16k",
+  "sha256": "f7d19f3bad0ed4418747604a7fdc4edf8ae2b694a9b1342ba929434126bbfafa"
+ },
  "hdris/wide_street_02_4k.hdr": {
   "asset": "wide_street_02",
   "authors": [
@@ -37,6 +102,19 @@
   "page": "https://polyhaven.com/a/wide_street_02",
   "res": "4k",
   "sha256": "663872e135861edda21e1ef8f3f5c4c15dee6565c7ebc6e94441e08f7cc0f74b"
+ },
+ "hdris/wide_street_02_8k.hdr": {
+  "asset": "wide_street_02",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "bytes": 100964822,
+  "fmt": "hdr",
+  "kind": "hdri",
+  "licence": "CC0-1.0",
+  "page": "https://polyhaven.com/a/wide_street_02",
+  "res": "8k",
+  "sha256": "47902c421559fddb6ea437d66ea4c523d072a7857be6a6cce803118462e2960e"
  },
  "models/concrete_road_barrier/concrete_road_barrier.bin": {
   "asset": "concrete_road_barrier",
