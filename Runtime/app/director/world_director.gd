@@ -10,6 +10,7 @@ const Clock := preload("sky_clock.gd")
 const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
 const Busy := preload("busy.gd")
+const Solids := preload("solids.gd")
 const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
 const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
@@ -70,12 +71,16 @@ var _saved_at := 0.0
 var _slow := 1.0                 # real travel time over free travel time, learned per place
 var _leg := []                   # [start time, free time] of the current stretch
 var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
+var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers.
+var solids: Solids
 
 
 ## data_dir holds <place>.p9g and <place>.ambient.json; state is a JSON file that is made when missing. local: Unix time + zone offset (0 = ask the Mac).
 func begin(data_dir: String, state := "user://director.json", local_time := 0.0, seed_value := 0) -> bool:
 	data = data_dir
 	state_path = state
+	if solid_world and solids == null:
+		solids = Solids.new()
 	bias = Time.get_time_zone_from_system().bias * 60.0
 	local = local_time if local_time > 0.0 else Time.get_unix_time_from_system() + bias
 	available = Clock.ORDER.filter(func(p): return files.has(p) or FileAccess.file_exists(data.path_join(p + ".p9g")))
@@ -126,6 +131,8 @@ func _enter(p: String, how: String, d = null) -> void:
 	if graph != null:
 		_remember()
 	if graph == null or graph.slug != p:
+		if solid_world and solids != null:
+			solids.clear()                              # the new place's tiles fill the hash again
 		graph = Graph.new()
 		var file: String = files.get(p, data.path_join(p + ".p9g"))
 		refused = "" if graph.load_file(file) else "director: %s is not a road graph; run Runtime/director/build_all.sh %s" % [file, p]
@@ -618,9 +625,28 @@ func frame(delta: float, live := true) -> Dictionary:
 	var me := car.frame(u, delta)
 	var out := []
 	var night: bool = sky.sun.elevation < 0.02 or weather.rain > 0.3 or weather.visibility < 2000.0 or weather.snowfall > 0.1
+	var solids_on := solid_world and solids != null and solids.live()
 	for i in range(1, Sim.CAP):
-		if sim.on[i] == 1:
-			out.append({"id": i, "born": sim.born[i], "kind": sim.kind[i], "seed": sim.seed_of[i], "pose": sim.pose(i, u), "speed": sim.v[i], "brake": sim.a[i] < -0.5 or sim.v[i] < 0.05, "indicator": _npc_blink(i), "lights": night})
+		if sim.on[i] != 1:
+			continue
+		var pose: Transform3D = sim.pose(i, u)
+		var spd: float = sim.v[i]
+		var dent := 0.0
+		if solids_on and (sim.latq[i] < 1.0 or sim.park[i] > 0.0 or sim.leave[i] > 0.0 or solids.holding(i)):
+			var fix: Dictionary = solids.present(i, pose, spd, sim.ln[i], sim.wd[i], sim.kind[i], delta, sim.born[i], sim.ln[i] * 0.28)   # 0.28: pose() is the rear axle, the box centre is ahead of it
+			pose = fix.pose
+			spd = fix.speed
+			dent = fix.crumple
+		out.append({"id": i, "born": sim.born[i], "kind": sim.kind[i], "seed": sim.seed_of[i], "pose": pose, "speed": spd, "crumple": dent, "brake": sim.a[i] < -0.5 or spd < 0.05, "indicator": _npc_blink(i), "lights": night})
+	if solids_on:
+		var crash := false
+		for e in events.active:
+			if "crash" in e.tags:
+				crash = true
+				break
+		if crash:
+			for q in sim.guests:
+				solids.present_guest(q, delta)          # stored for cast; the clip still plays, and sim.guests is left as the cast wrote it
 	me["lights"] = night
 	me["wipers"] = clampf(weather.rain / 8.0, 0.25, 1.0) if weather.rain > 0.15 or weather.snowfall > 0.2 else 0.0
 	var f := graph.edge_flags[graph.edge_of(sim.lane_of(0))]
