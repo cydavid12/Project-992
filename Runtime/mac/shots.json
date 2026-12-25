@@ -3,5 +3,19 @@
  {"id": "ocean_low_sun", "world": "miami", "at": "3164,-613", "time": "17:12", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
  {"id": "ocean_dusk", "world": "miami", "at": "3075,40", "time": "18:04", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
  {"id": "ocean_night", "world": "miami", "at": "3075,40", "time": "21:00", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 90},
- {"id": "ocean_rain", "world": "miami", "at": "3075,40", "time": "19:30", "weather": "rain", "size": "2560x1440", "preset": "ultra", "frames": 90}
+ {"id": "ocean_rain", "world": "miami", "at": "3075,40", "time": "19:30", "weather": "rain", "size": "2560x1440", "preset": "ultra", "frames": 90},
+ {"id": "route_km02_2", "world": "miami", "at": "2867.2,864.5", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km04_6", "world": "miami", "at": "971.4,461.2", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km06_5", "world": "miami", "at": "-742.8,-355.4", "time": "17:00", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km08_8", "world": "miami", "at": "-2661.1,-1145.3", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km10_2", "world": "miami", "at": "-2607.2,156.5", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km11_8", "world": "miami", "at": "-2986.7,1489.6", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km13_4", "world": "miami", "at": "-3084.4,1350.6", "time": "17:00", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km15_6", "world": "miami", "at": "-3623.2,-372.6", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km18_2", "world": "miami", "at": "-3747.4,-2930.5", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km20_4", "world": "miami", "at": "-2360.8,-3775.2", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km22_8", "world": "miami", "at": "38.4,-3739.6", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km24_6", "world": "miami", "at": "1838.0,-3731.5", "time": "17:00", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km26_4", "world": "miami", "at": "3559.2,-4090.2", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60},
+ {"id": "route_km28_2", "world": "miami", "at": "3461.9,-2601.8", "time": "10:30", "weather": "clear", "size": "2560x1440", "preset": "ultra", "frames": 60}
 ]
