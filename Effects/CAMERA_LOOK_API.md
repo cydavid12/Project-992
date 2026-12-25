@@ -21,7 +21,7 @@ Neutral is the default. Any value can be passed by name; `look=camera_look.OFF` 
 - An earlier compositor chain (haze) is kept in front of the lens. In cropped event patches vignette and colour shift stay in register with the full picture, but glow from lamps outside the crop is missing.
 
 ## Cost
-@LOOKCOST@ Grain: 0.34 s for one 2560 x 1664 frame on one Linux core; at equal quality (x265, CRF 18, moving still) the file grew by 18 %.
+Lens part, 2560 x 1664, 4 Linux cores: 1.2 s a frame; with `shimmer` 9.9 s. Grain: 0.34 s for one 2560 x 1664 frame on one Linux core; at equal quality (x265, CRF 18, moving still) the file grew by 18 %.
 
 ## Report
 Works: vibration closes over the loop (checked as numbers) and joins the clips; the lens part was viewed in the test street, Swiss Alps and Dubai. Never checked: full-size pictures, moving footage at full rate, the interpolation step, event patches, the Mac. Shimmer was viewed only in still frames.
