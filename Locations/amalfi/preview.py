@@ -9,12 +9,12 @@ from mathutils import Vector
 ap = argparse.ArgumentParser(prog="preview.py")
 for n, d in (("track", None), ("out", None), ("frames", "720"), ("clip", "loop"), ("size", "640x416"), ("samples", "24"), ("quality", "draft"), ("only", ""), ("cam", ""), ("ext", "png"), ("threads", "0"), ("pre", "")):
     ap.add_argument("--" + n, default=d)
-ap.add_argument("--noblur", action="store_true")
+ap.add_argument("--events", default=""); ap.add_argument("--noblur", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 import scene
 scene._paths(); import place
 t0 = time.time(); os.makedirs(a.out, exist_ok=True)
-S = place.Amalfi(a.clip, a.track, a.quality, set(a.only.split(","))) if a.only else scene.build(a.clip, a.track, a.quality)
+ev = tuple(q for q in a.events.split(",") if q); S = place.Amalfi(a.clip, a.track, a.quality, set(a.only.split(",")), ev) if a.only else scene.build(a.clip, a.track, a.quality, ev)
 sc = bpy.context.scene; r, cy = sc.render, sc.cycles; r.engine = "CYCLES"
 r.resolution_x, r.resolution_y = (int(v) for v in a.size.split("x")); r.resolution_percentage = 100
 cy.samples, cy.adaptive_threshold, cy.use_adaptive_sampling, cy.use_denoising, cy.denoiser = int(a.samples), .02, True, True, "OPENIMAGEDENOISE"

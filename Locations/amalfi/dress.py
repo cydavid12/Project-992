@@ -61,19 +61,17 @@ def masonry(name, size, tint, bump=.03, file="mossy_stone_wall"):
 def materials():
     """Local versions of the shared road materials: sun-bleached warm asphalt, limestone portals."""
     import terrain_mat
-    a = road_build.material("AsphaltWorn", "amalfi", 1.0); q = a.copy(); q.name = "AM_Asphalt"; t = q.node_tree
-    for n in list(t.nodes):
-        if n.type == "BSDF_PRINCIPLED":
-            s = n.inputs["Base Color"]; src = s.links[0].from_socket if s.links else None
-            if src:
-                mx = t.nodes.new("ShaderNodeVectorMath"); mx.operation = "MULTIPLY"; mx.inputs[1].default_value = (1.62, 1.50, 1.34); t.links.new(src, mx.inputs[0]); t.links.new(mx.outputs[0], s)
     wall = masonry("AM_Portal", 2.6, (.52, .46, .36), .04)
-    return {"AsphaltWorn": q, "Stone": wall, "StoneDressed": masonry("AM_Dressed", 3.4, (.56, .51, .42), .02, "white_sandstone_bricks")}
+    import detail
+    return detail.materials({"Stone": wall, "StoneDressed": masonry("AM_Dressed", 3.4, (.56, .51, .42), .02, "white_sandstone_bricks")})
 
 
 def parapets(A):
     """Low rubble walls with a rounded mortar cap on the sea side, a retaining wall at the foot of the rock on the other."""
-    surf = A.surf; st = masonry("AM_Parapet", 2.1, (.50, .44, .345)); L = surf.length
+    import detail
+    surf = A.surf; new = "AM_Parapet" not in bpy.data.materials; st = masonry("AM_Parapet", 2.1, (.50, .44, .345)); L = surf.length
+    if new:
+        detail.weathered_wall(st)
     side = lambda q: (lambda s: (1 if q == "right" else -1) * (np.asarray(surf.side(q, s)["gutter"]) + .16))
     wall = [(0, -.7), (.0, .44), (-.03, .445), (-.03, .50), (.02, .535), (.34, .535), (.39, .50), (.39, .445), (.36, .44), (.36, -3.2)]
     b0, b1 = layout.segment()[2]; open_ = layout.MARK["exit"][1] - 78
@@ -101,7 +99,8 @@ def damp(A):
 
 def railing(A, a, b, off, tag):
     """Painted iron railing on the low wall: square posts every 1.8 m, three round bars, stone piers every 18 m."""
-    surf = A.surf; iron = simple("AM_Iron", (.095, .125, .13), .5, .2); st = bpy.data.materials["AM_Parapet"]; sq = lambda o, z, r: [(o - r, z - r), (o - r, z + r), (o + r, z + r), (o + r, z - r), (o - r, z - r)]
+    import detail
+    surf = A.surf; new = "AM_Iron" not in bpy.data.materials; iron = simple("AM_Iron", (.095, .125, .13), .5, .2); new and detail.rusty(iron); st = bpy.data.materials["AM_Parapet"]; sq = lambda o, z, r: [(o - r, z - r), (o - r, z + r), (o + r, z + r), (o + r, z - r), (o - r, z - r)]
     V, F, U, n = [], [], [], 0
     for z, r in ((.42, .013), (.63, .013), (.86, .024)):
         v, f, uv = sweep(surf, a + .1, b - .1, off, sq(.16, z, r), .75); V.append(v); U.append(uv); F += [tuple(q + n for q in g) for g in f]; n += len(v)
@@ -138,21 +137,30 @@ def village(A, quality):
     surf, land, M = A.surf, A.land, layout.MARK; rng = random.Random(1163); L = surf.length
     st = np.linspace(-60, L + 60, 400); route = np.asarray(surf.point(st, 0.0))
     kit = B.Kit("amalfi", seed=44, route=route[(st > 200) & (st < 640)]); rects = A.rects = []; A.street = []
-    house = lambda x, y, z, yaw, w, d, fl, **k: kit.add("amalfi", at=(x, y, z), yaw=yaw, width=w, depth=d, floors=fl, floor_h=3.05, tint=rng.choice(TINTS), accent=rng.choice(BLUES),
+    import street
+    look, mute = {}, [kit]
+    def pick(**k):                                                        # remembers the drawn colours, so that a shop's house wears them
+        look.update(k); return k
+    house = lambda x, y, z, yaw, w, d, fl, **k: mute[0].add("amalfi", at=(x, y, z), yaw=yaw, width=w, depth=d, floors=fl, floor_h=3.05, **pick(tint=rng.choice(TINTS), accent=rng.choice(BLUES)),
                                                         roof=k.pop("roof", rng.choice(("terrace", "terrace", "terrace", "tile", "vault"))), blank=("back",), use="home", lit=.0, **k)
     # street fronts
     for side, s0, s1 in (("left", M["village"][0] - 16, M["village2"][1] + 6), ("right", M["village"][0] + 8, M["village2"][1] + 2)):
-        s = s0; sg = -1 if side == "left" else 1
+        s = s0; sg = -1 if side == "left" else 1; front = 0
         while s < s1:
             w = rng.uniform(6.2, 9.5); m = s + w / 2; f = {k: float(v) for k, v in surf.frame(m).items() if np.ndim(v) == 0}
             o = float(surf.side(side, m)["gutter"]) + (1.15 if side == "left" else 1.35); bow = 3.6 ** 2 * abs(f["kappa"]) / 2 if f["kappa"] * sg < 0 else 0
             x, y, z = np.asarray(surf.point(m, sg * o)); yaw = f["yaw"] + (-math.pi / 2 if sg > 0 else math.pi / 2)
             x, y = x + sg * math.cos(f["yaw"]) * bow, y + sg * math.sin(f["yaw"]) * bow
             if _fits(rects, x, y, yaw, w - .3, 7.5, -.25):
-                house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace", clutter=False); rects.append((x, y, yaw, w, 7.5)); A.street.append((x, y, z, yaw, w, sg, m))
+                shop = street.shop_at(A, side, front, w); front += 1; mute[0] = street.Mute() if shop else kit
+                house(x, y, z - .02, yaw, w - .08, 7.5, rng.choice((2, 3, 3)) if sg < 0 else rng.choice((1, 2, 2)), ground=rng.choice(("arch", "arch", "door")), roof="terrace", clutter=.8, wear=1.15)
+                if shop:
+                    street.open_shop(A, kit, shop, x, y, z - .02, yaw, look["tint"], look["accent"], 2 if sg < 0 else 1)
+                rects.append((x, y, yaw, w, 7.5)); A.street.append((x, y, z, yaw, w, sg, m))
                 if rng.random() < .6:
-                    kit.part("awning", at=(x - w * .2 * math.cos(yaw), y - w * .2 * math.sin(yaw), z + 2.75), yaw=yaw, w=round(w * .42, 1), accent=rng.choice(((.72, .66, .54), (.70, .62, .46), (.30, .42, .50))))
+                    mute[0].part("awning", at=(x - w * .2 * math.cos(yaw), y - w * .2 * math.sin(yaw), z + 2.75), yaw=yaw, w=round(w * .42, 1), accent=rng.choice(((.72, .66, .54), (.70, .62, .46), (.30, .42, .50))))
             s += w
+    mute[0] = kit
     # church on the crest of the spur
     cx, cy = layout.SPUR[0] - 8, layout.SPUR[1] + 4; yaw = B.face(cx, cy, 95, 270); z = float(land.ground(cx, cy))
     kit.add("amalfi_church", at=(cx, cy, z - 2.5), yaw=yaw, tint=(.74, .60, .38)); rects.append((cx, cy, yaw, 20, 25))
@@ -182,7 +190,11 @@ def village(A, quality):
             continue
         zf = min(float(h(fx + c * o, fy + s * o)) for o in (-w / 2, 0, w / 2)); rise = float(h(bx, by)) - zf
         house(fx, fy, zf - .25, yaw, w, d, max(2, min(4, int(rise / 3.05) + rng.choice((1, 1, 2)))), ground=rng.choice(("door", "arch"))); rects.append((fx, fy, yaw, w, d)); count += 1
-    kit.build(A.green); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.55, pixel=36 / (18 / math.tan(math.radians(27.5))) / 2560, gain=.3); A.kit = kit
+    g3 = np.random.default_rng(314)
+    for i, (x, y, z, yaw, w, sg, m) in enumerate(A.street):                    # parked scooters and pots between the doors
+        if i % 2 == 0:
+            o = w * g3.uniform(-.38, .38); kit.part("pavement", at=(x + o * math.cos(yaw), y + o * math.sin(yaw), z), yaw=yaw, kind=("scooter", "planter", "flowers", "scooter")[i // 2 % 4], seed=i, w=1.8)
+    kit.build(A.green); street.finish_shops(A); B.set_env(hour=11.0, wet=0.0, snow=0.0, grime=.75, pixel=36 / (18 / math.tan(math.radians(27.5))) / 2560, gain=.3); A.kit = kit
     print("village", count, "terrace houses,", len(kit.buildings), "in all", kit.stats())
 
 
@@ -264,13 +276,19 @@ def plants(A, quality):
     scatter("AM_ScrubNear", near, spots(60000, -170, 200, (0, 78), .9, clump=-.16, scale=7, far=20, seed=42), (.35, 1.05), g, A.green)
     scatter("AM_Scrub", mid, spots(80000, -170, 330, (0, 66), 14, clump=-.16, scale=24), (.5, 1.7), g, A.green)
     scatter("AM_ScrubHigh", mid, spots(26000, 120, 900, (0, 56), 60, clump=-.05, scale=60), (1.8, 4.2), g, A.green)
+    import detail
+    detail.dry_plants(A, spots, scatter, np.random.default_rng(311), bush, bark); lemons = detail.terraces(A, np.random.default_rng(312))
     if getattr(A, "ledge", None):
         scatter("AM_Ledge", near, np.array(A.ledge), (.45, 1.25), g, A.green, .3)
     scatter("AM_Trees", tree, spots(3400, -130, 380, (0, 42), 7.5, clump=.02, scale=42, seed=43), (.65, 1.35), g, A.green, .05)
     A.wind = veg.Wind(speed=0.0, heading=2.6, loop=60.0); lib = veg.Library(quality=quality, season="summer", wind=A.wind, seed=3, dust=.15, collection=A.green); P = veg.Placements()
     q = spots(420, -120, 260, (0, 38), 7.5, clump=.05, scale=40, seed=44); n = len(q); P = P + veg.Placements(g.choice(["cypress", "lemon"], n, p=[.6, .4]), g.integers(0, 4, n), q, g.random(n) * 6.283, g.uniform(.6, 1.05, n), 0 * q[:, 0], 0 * q[:, 0])
+    n = len(lemons); g2 = np.random.default_rng(313)
+    if n:
+        P = P + veg.Placements(["lemon"] * n, g2.integers(0, 4, n), lemons, g2.random(n) * 6.283, g2.uniform(.62, .85, n), np.zeros(n), np.zeros(n))
+    q = spots(260, 25, 300, (0, 40), 22, clump=.05, scale=60, seed=66); n = len(q); P = P + veg.Placements(["stone_pine"] * n, g2.integers(0, 4, n), q, g2.random(n) * 6.283, g2.uniform(.55, .95, n), np.zeros(n), np.zeros(n)); print("pines", n)
     for i, (x, y, z, yaw, w, sg, m) in enumerate(getattr(A, "street", [])):
-        if i % 3 == 1:
+        if i % 3 != 0:
             c, q = math.cos(yaw), math.sin(yaw); o = w * .22 * (1 if i % 2 else -1)
             P = P + veg.Placements(["bougainvillea_wall"], [i], [[x + c * o + q * .03, y + q * o - c * .03, z + 1.9]], [yaw], [.8], [0.], [0.])
     st = np.linspace(-80, L + 80, 300); cam = np.concatenate([np.asarray(surf.point(st, 1.5)) + q * A.step + [0, 0, 1.4] for q in (-1, 0, 1)])
@@ -334,13 +352,25 @@ def wake():
 
 
 FERRY = (582.3, 472.4)            # where it sails at t = 0 in lap metres; it covers exactly one lap of coast in 60 s (about 18 knots)
-ONCOMING = (("compact", 46.0, 11, (.62, .60, .55)), ("van", 28.0, 5, (.70, .70, .68)), ("sedan", 56.5, 8, (.05, .10, .16)))      # kind, phase s, seed, paint
+ONCOMING = (("compact", 46.0, 11, (.62, .60, .55)), ("van", 28.0, 5, (.70, .70, .68)), ("sedan", 56.5, 8, (.05, .10, .16)), ("classic", 37.5, 3, (.34, .015, .012)))      # kind, phase s, seed, paint
+
+
+class Classic:
+    """The 1960s-style racer behind the same few calls as a traffic vehicle."""
+    R, spec = .32, {"wheelbase": 2.4}
+    def __init__(self, col, paint, name="AM_Classic", seed=3):
+        import supercars
+        self.root, self._pose = supercars.build("classic", colour=paint, finish="dusty", lamps="off", lod=0, seed=seed, name=name, collection=col)
+    def place(self, pos, heading, pitch=0.0, roll=0.0, steer=0.0, wheel=0.0):
+        self.root.location = pos; self.root.rotation_euler = (pitch, roll, heading); self._pose(distance=wheel * self.R, steer=steer)
+    def set_lamps(self, drl=0, head=0, tail=0, **k):
+        self._pose(head=head, tail=tail, **k)
 
 
 def life(A, quality):
-    import traffic
+    import street, traffic
     A.hooks, A._movers = [], []; surf = A.surf; L = surf.length; step = A.step; col = bpy.data.collections.new("AM_Life"); bpy.context.scene.collection.children.link(col)
-    fo = bpy.data.objects.new("AM_FerryBoat", ferry()); wk = bpy.data.objects.new("AM_FerryWake", wake()); col.objects.link(fo); col.objects.link(wk); wk.parent = fo; A._movers.append(fo); w = 2 * math.pi / 60
+    fo = bpy.data.objects.new("AM_FerryBoat", ferry()); wk = bpy.data.objects.new("AM_FerryWake", street.wake("AM_FerryWake", 12.0, -11.0, 420, .34, 5.6, 150)); col.objects.link(fo); col.objects.link(wk); wk.parent = fo; A._movers.append(fo); w = 2 * math.pi / 60
     def sail(t, s, f):
         p = np.array([*FERRY, 0.0]) + step * t / 60; n = np.array([step[1], -step[0], 0]) / np.hypot(*step[:2]); lat = 22 * math.sin(w * t); dl = 22 * w * math.cos(w * t); p = p + n * lat; v = step / 60 + n * dl
         fo.location = (p[0], p[1], .06 * math.sin(w * 11 * t)); fo.rotation_euler = (.006 * math.sin(w * 13 * t), .012 * math.sin(w * 9 * t + 1), math.atan2(-v[0], v[1]))
@@ -355,22 +385,26 @@ def life(A, quality):
         x, y = g.uniform(105, 330), g.uniform(255, 480)
         if A.land.ground(x, y) < -2.2 and math.hypot(x - layout.SPUR[0], y - layout.SPUR[1]) < 150:
             o = bpy.data.objects.new(f"AM_Gozzo_{n}", hull); A.lap.objects.link(o); o.location = (x, y, .02); o.rotation_euler = (0, 0, 2.2 + g.normal(0, .3)); o.scale = (g.uniform(.85, 1.25),) * 3; n += 1
+    street.runabouts(A); street.gulls(A)
     # oncoming traffic: the car's own speed profile, driven the other way, so it slows for the bends and closes after 60 s
     lp = np.load(os.path.join(A.track_dir, "loop.npz")); fr, sg_ = lp["frame"], lp["s"]
     def station(t):
         k = math.floor(t / 60); return float(np.interp((t - 60 * k) * 30, fr, sg_)) + k * L
     lib = traffic.Library(collection=col, quality="final" if quality == "final" else "draft")
-    for i, (kind, ph, seed, paint) in enumerate(ONCOMING):
-        v = lib.spawn(kind, name=f"AM_On{i}", seed=seed, lod=1, paint=paint); A._movers.append(v.root); parts = [v.root, *v.root.children_recursive]; shown = {o: o.hide_render for o in parts}; wb = v.spec["wheelbase"] if isinstance(v.spec, dict) and "wheelbase" in v.spec else 2.6
-        turns = round(L / v.R / (2 * math.pi)) * 2 * math.pi
-        def drive(t, s, f, v=v, ph=ph, parts=parts, shown=shown, wb=wb, turns=turns):
-            q = station(ph - t); k = math.floor((q - (s - 70)) / L); q -= k * L; u = float(surf.lane_center("L1", q % L)); a, b = (np.asarray(surf.point(x, u)) for x in (q, q - wb)); d = b - a
-            v.place(tuple(a), math.atan2(-d[0], d[1]), pitch=math.atan2(d[2], math.hypot(d[0], d[1])), wheel=-(station(ph - t) - ph * 0) / L * turns); a_ = q % L
+    def oncoming(v, ph, shift=0.0):
+        """Drives v down the opposite lane; it meets the car at ph/2 and ph/2 + 30 seconds."""
+        A._movers.append(v.root); parts = [v.root, *v.root.children_recursive]; shown = {o: o.hide_render for o in parts}; wb = v.spec["wheelbase"] if isinstance(v.spec, dict) and "wheelbase" in v.spec else 2.6; turns = round(L / v.R / (2 * math.pi)) * 2 * math.pi
+        def drive(t, s, f):
+            q = station(ph - t); k = math.floor((q - (s - 70)) / L); q -= k * L; u = float(surf.lane_center("L1", q % L)) + shift; a, b = (np.asarray(surf.point(x, u)) for x in (q, q + wb)); d = a - b
+            v.place(tuple(b), math.atan2(-d[0], d[1]), pitch=math.atan2(d[2], math.hypot(d[0], d[1])), wheel=-station(ph - t) / L * turns); a_ = q % L
             v.set_lamps(drl=1, head=1 if layout.MOUTH - 25 < a_ < layout.EXIT + 25 else 0, tail=1 if layout.MOUTH < a_ < layout.EXIT else 0)
             gone = q - (s - 70) < 1.5 or q - (s - 70) > L - 1.5 or (A.clip == "departure" and (t > 5 or layout.MOUTH - 5 < a_ < layout.EXIT + 5)) or (A.clip == "arrival" and (s < layout.EXIT - 4 or layout.MOUTH - 5 < a_ < layout.EXIT + 5))
             for o in parts:
                 o.hide_render = shown[o] or gone
         A.hooks.append(drive)
+    A.oncoming, A.station, A.traffic = oncoming, station, lib
+    for i, (kind, ph, seed, paint) in enumerate(ONCOMING):
+        oncoming(Classic(col, paint) if kind == "classic" else lib.spawn(kind, name=f"AM_On{i}", seed=seed, lod=1, paint=paint, dirt=.35), ph)
     # people on the street
     if getattr(A, "street", None):
         import people
@@ -379,7 +413,9 @@ def life(A, quality):
             if i % 2 == 0:
                 c, q = math.cos(yaw), math.sin(yaw); spots.append((x + q * .5 + c * w_ * .28, y - c * .5 + q * w_ * .28, z, yaw + math.pi + g.uniform(-.9, .9)))
         cr = people.add_actors(people.plan_idle(spots, seed=6, season="summer"), col, camera=(130.0, 440.0, 27.0)); A.hooks.append(lambda t, s, f: cr.pose((t % 60) * 30 + 1))
-        print("people", len(spots))
+        print("people", len(spots)); street.street_life(A, quality)
+        if hasattr(A, "stores"):
+            A.hooks.append(lambda t, s, f: A.stores.pose((t % 60) * 30 + 1))
 
 
 def far(A, quality):
@@ -506,8 +542,8 @@ def grade(A):
     if hasattr(A, "water_ob"):
         shoals(A.water_ob.data.materials[0])
     v = A.sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - Medium High Contrast"; v.gamma = 1.0
-    cy = A.sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 6, 3, 4, 4, 16
-    cy.sample_clamp_indirect = 6.0; cy.caustics_reflective = cy.caustics_refractive = False
+    cy = A.sc.cycles; cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.transparent_max_bounces = 6, 3, 4, 4, 28
+    cy.sample_clamp_indirect = 6.0; cy.volume_bounces = 2; cy.caustics_reflective = cy.caustics_refractive = False
 
 
 def after_haze(A):

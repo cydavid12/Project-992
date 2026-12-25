@@ -35,12 +35,13 @@ def car(quality):
 
 
 class Amalfi:
-    def __init__(self, clip, track_dir, quality, only=None):
+    def __init__(self, clip, track_dir, quality, only=None, events=()):
         global T0
         T0 = time.time()
         has = lambda n: only is None or n in only
-        common.clear_scene(); dress.KEEP.clear(); sc = self.sc = bpy.context.scene; self.clip, self.track_dir = clip, track_dir
-        self.d = dict(np.load(os.path.join(track_dir, clip + ".npz"))); self.meta = json.load(open(os.path.join(track_dir, "track.json")))
+        common.clear_scene(); dress.KEEP.clear(); sc = self.sc = bpy.context.scene; self.track_dir = track_dir; meta = json.load(open(os.path.join(track_dir, "track.json")))
+        self.f0 = meta["clips"][clip].get("exitFrame", 0) if clip not in ("loop", "departure", "arrival") else 0; self.clip = clip if clip in ("departure", "arrival") else "loop"      # a branch is the loop, driven differently from exitFrame on
+        self.d = dict(np.load(os.path.join(track_dir, clip + ".npz"))); self.meta = meta
         surf = self.surf = layout.surface(); self.step = np.r_[surf.c.step[:2], 0.0]
         self.lap = coll("AM_Lap", False); self.green = coll("AM_Green", False); self.sea = coll("AM_Sea", False); self.world = coll("AM_World"); self.far = coll("AM_Far")
         # car and camera
@@ -51,6 +52,10 @@ class Amalfi:
             for w in motion.WHEELS:
                 h, s = bpy.data.objects.new("P992_Hub_" + w, None), bpy.data.objects.new("P992_Spin_" + w, None)
                 c.objects.link(h); c.objects.link(s); h.parent, s.parent = b, h
+        if has("car"):                                                          # before Motion: the film is measured on the car at rest
+            import car_weather, car_weather_drive
+            mouth = {"departure": self.meta["mouth_from_join"]["departure"], "arrival": self.meta["clips"]["arrival"]["distance"] - self.meta["mouth_from_join"]["arrival"]}.get(clip); o = np.argsort(self.d["frame"]); q = self.d["s"][o] - np.interp(0, self.d["frame"][o], self.d["s"][o])
+            self.cw = car_weather.CarWeather(bpy.data.objects["P992_Body"], car_weather_drive.Drive.from_track(track_dir, clip), "amalfi", quality=quality, **({} if mouth is None else {"mouth": int(np.interp(mouth, q, self.d["frame"][o]))})); log("car weather")
         self.cam = motion.apply(track_dir, clip, frame0=1, running=1)["camera"]
         log("car")
         # light
@@ -65,6 +70,10 @@ class Amalfi:
         W.wetness(land, 0.0, 1.8)
         if has("land"):
             land.build(self.lap, "AM_Land", quality, band=1350, laps=(0, 0)); log("land")
+            import detail
+            for m in {m for o in self.lap.objects if o.name.startswith("AM_Land") and o.type == "MESH" for m in o.data.materials if m and m.name.startswith("P992_Terrain")}:
+                detail.macro_land(m, self.step)
+            detail.nets(self); log("nets")
         if has("sea"):
             self.water = W.Ocean(land=land, wind=4.5, wind_deg=200, band=2600, laps=(0, 0), quality=quality, kind="ocean", tint=(.004, .052, .072), seed=5)
             self.water_ob = self.water.build(self.sea, "AM_Water"); self.water_ob = self.water_ob if not isinstance(self.water_ob, (list, tuple)) else self.water_ob[0]
@@ -79,6 +88,12 @@ class Amalfi:
             dress.plants(self, quality); log("plants")
         if has("life"):
             dress.life(self, quality); log("life")
+        if events:
+            import coast_events
+            coast_events.add(self, events)
+        if has("ambient"):
+            import street
+            self.hooks = getattr(self, "hooks", []); street.ambient_set(self); log("ambient")
         dress.far(self, quality)
         # four laps of coast, a longer strip of sea
         def inst(c, n, k):
@@ -88,6 +103,8 @@ class Amalfi:
         self.tiles += [(inst(self.green, "AM_GreenTile", k), k) for k in range(-1, 2)]          # plants, houses: not on the farthest copy, over 1 km away
         self.seas = [(inst(self.sea, "AM_SeaTile", k), k) for k in range(-3, 13)]
         dress.grade(self); sky_blender.apply_haze([m for m in bpy.data.materials if not m.name.startswith(("W992_Lining", "W992_Lamp", "TL_", "AM_Black", "AM_Damp", "AM_Wake", "W992_Pipe"))]); dress.after_haze(self)
+        import camera_look
+        self.look = camera_look.CameraLook(sc, self.cam, os.path.join(track_dir, clip + ".npz"), t0=360 if clip == "arrival" else self.f0)
         log("built", len(bpy.data.objects), "objects")
 
     # -------------------------------------------------- road
@@ -106,7 +123,7 @@ class Amalfi:
     def frame(self, f):
         sc = self.sc; sc.frame_set(int(f) + 1)
         d = self.d; s = float(np.interp(f, d["frame"], d["s"])); self.s = s
-        t = f / FPS if self.clip == "loop" else (f / FPS + (12.0 if self.clip == "arrival" else 0.0))      # arrival frame 360 = loop frame 720
+        t = (f + self.f0) / FPS if self.clip == "loop" else (f / FPS + (12.0 if self.clip == "arrival" else 0.0))      # arrival frame 360 = loop frame 720
         L = self.surf.length
         passed = s % L > (layout.MOUTH + layout.EXIT) / 2
         n = math.floor(s / L) + (1 if passed else 0)                                 # laps carried forward
@@ -117,8 +134,10 @@ class Amalfi:
         if hasattr(self, "water"):
             self.water.update(self.water_ob, t % 60)
         for fn in getattr(self, "hooks", []):
-            fn(t, s, f)
-        sc.view_settings.exposure = self.exposure(s)
+            fn(t, s, f + self.f0)
+        if hasattr(self, "cw"):
+            self.cw.set(int(f))
+        sc.view_settings.exposure = self.exposure(s); self.look.set(int(f))
         bpy.context.view_layer.update()
 
     def exposure(self, s):
@@ -131,6 +150,11 @@ class Amalfi:
         elif self.clip == "arrival":
             k = 1 - smooth(layout.EXIT - 58, layout.EXIT - 4, s); low += (.3 - low) * (1 - smooth(layout.EXIT - 90, layout.EXIT - 25, s))
         return dress.EV + (low - dress.EV) * float(k)
+
+    def sun(self, f):
+        """Towards the sun; softened by the sea haze."""
+        from ambient_places import _sun
+        return (*(float(v) for v in _sun()), .85)
 
     def movers(self):
         return getattr(self, "_movers", [])
