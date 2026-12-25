@@ -9,10 +9,21 @@ var sets := {}                    # species|variant|lod -> MultiMeshInstance3D
 var _t := 0.; var _pos := Vector3.INF; var _dir := Vector3.ZERO
 var far_shadow := 90.
 ## plants: {"palm_coconut|0": [x, y, z, yaw, scale, hue, dry, ...], ...}, 7 numbers per plant, as written by Runtime/nature/place.py
-func add_tile(key, corner: Array, plants: Dictionary) -> void: remove_tile(key); tiles[key] = {c = corner, cells = _pack(plants), far = _far(plants)}; _pos = Vector3.INF
+func add_tile(key, corner: Array, plants: Dictionary) -> void: plants = _known(plants); remove_tile(key); tiles[key] = {c = corner, cells = _pack(plants), far = _far(plants)}; _pos = Vector3.INF
 func remove_tile(key) -> void:
-	if tiles.has(key) and tiles[key].far: tiles[key].far.queue_free()
+	if tiles.has(key) and tiles[key].get("far"): tiles[key].far.queue_free()
 	tiles.erase(key); _pos = Vector3.INF
+const ALIAS := {"palm_fan": "palm_sabal", "ficus": "liveoak", "bougain": "bougainvillea", "fir": "spruce", "pine": "stone_pine", "maple": "plane", "cherry": "zelkova", "cedar_sugi": "spruce", "scrub": "maquis"}
+func _known(d: Dictionary) -> Dictionary:      # other tracks may name plants that are not built: use the nearest kind, else leave them out and say so once
+	var o := {}
+	for k: String in d:
+		var sp := k.get_slice("|", 0); var to: String = sp if Nature.info().has(sp) else ALIAS.get(sp, "")
+		if to == "" or not Nature.info().has(to):
+			push_warning("nature has no plant " + sp); continue
+		var k2 := to + "|" + k.get_slice("|", 1)
+		if o.has(k2): o[k2] = Array(o[k2]) + Array(d[k])
+		else: o[k2] = d[k]
+	return o
 func _far(d: Dictionary) -> Node3D:          # impostors never change, so they are built once per tile; the shader hides them where the meshes stand
 	var n := Node3D.new(); add_child(n)
 	for k: String in d:
@@ -33,6 +44,8 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 	var p := cam.global_position; var d := -cam.global_basis.z; var now := Time.get_ticks_msec() * .001
 	if not force and _pos != Vector3.INF and (now - _t < .16 or (p.distance_to(_pos) < .5 and d.dot(_dir) > .9995)): return
 	_t = now; _pos = p; _dir = d; var q := _lod(); var vs := get_viewport().get_visible_rect().size; var half := atan(tan(deg_to_rad(cam.fov) * .5) * sqrt(1. + pow(vs.x / vs.y, 2.))) + .12; var cc := cos(minf(half, 1.5)); var out := {}
+	for k in tiles.keys():                 # worldgen's tile.gd writes {c, p} straight into the table
+		if not tiles[k].has("cells"): var raw: Dictionary = tiles[k]; add_tile(k, raw.c, raw.p); _pos = p
 	for t in tiles.values():
 		var ox: float = t.c[0] - origin.x; var oy: float = t.c[1] - origin.y; var oz: float = t.c[2] - origin.z; if t.far: t.far.position = Vector3(ox, oy, oz)
 		if maxf(maxf(ox - p.x, p.x - ox - 256.), maxf(oz - p.z, p.z - oz - 256.)) > 330. * q: continue
@@ -40,6 +53,7 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 			var mx := ox + (ck.x + .5) * CELL - p.x; var mz := oz + (ck.y + .5) * CELL - p.z; var md := sqrt(mx * mx + mz * mz); if md > 330. * q + 23. or (md > NEAR + 23. and mx * d.x + mz * d.z + 36. < md * cc * Vector2(d.x, d.z).length()): continue
 			for k: String in t.cells[ck]:
 				var a: PackedFloat32Array = t.cells[ck][k]; var sp := k.get_slice("|", 0); var I: Dictionary = Nature.info()[sp]; var r: Array = I.lod; var rad: float = I.radius + I.height * .5; var last: float = r[2] * q * 1.07 + rad
+				if md - 23. > last: continue
 				for i in range(0, a.size(), 7):
 					var x := a[i] + ox; var y := a[i + 1] + oy; var z := a[i + 2] + oz; var v := Vector3(x - p.x, y + I.height * .5 * a[i + 4] - p.y, z - p.z); var dist := v.length()
 					if dist > last: continue

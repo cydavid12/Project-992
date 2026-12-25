@@ -23,6 +23,7 @@ func setup(d: String) -> bool:
 	var G: Dictionary = Nature.info()["_ground"]
 	for k in ["rock", "rock2", "low", "high", "scree"]: _st["l_" + k] = int(G[I.style[k]].i)
 	_st["l_snow"] = int(G["snow"].i); _st["snow_line"] = I.style.snow_line; _st["rock_tint"] = Color(I.style.tint)
+	Nature.rock_layer = I.style.rock; Nature.foot_layer = I.style.low
 	_make()
 	return true
 
