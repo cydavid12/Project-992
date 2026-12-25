@@ -10,15 +10,20 @@ void vertex() {
 }
 vec2 cell(vec2 uv, float a, float e) { return (vec2(mod(a, 16.), e) + clamp(uv, .012, .988)) / vec2(16., 4.); }
 void fragment() {
-	if (n_hidden(v_fade, FRAGCOORD.xy)) discard; float h = n_noise_t(FRAGCOORD.xy, TIME), h2 = fract(h * 7.31);
-	float a0 = floor(v_fr.x), fa = v_fr.x - a0, e0 = min(floor(v_fr.y), 2.), fe = v_fr.y - e0; vec2 uv = cell(v_uv, a0 + step(h2, fa), e0 + step(fract(h * 3.7), fe));      // neighbouring views mixed by dither, resolved by temporal AA
-	vec4 a = textureGrad(tex_a, uv, dFdx(v_uv) / vec2(16., 4.) * .6, dFdy(v_uv) / vec2(16., 4.) * .6); 
+	if (n_hidden(v_fade, FRAGCOORD.xy)) discard; 
+	// the four nearest views, blended without noise. Between two views the pictures do not match, so the cut goes down where they are mixed half and half
+	float a0 = floor(v_fr.x), fa = smoothstep(.2, .8, v_fr.x - a0), e0 = min(floor(v_fr.y), 2.), fe = smoothstep(.2, .8, v_fr.y - e0); vec2 gx = dFdx(v_uv) / vec2(16., 4.) * .6, gy = dFdy(v_uv) / vec2(16., 4.) * .6; vec4 a = vec4(0.), t = vec4(0.);
+	for (int i = 0; i < 4; i++) {
+		float da = float(i & 1), de = float(i >> 1), w = mix(1. - fa, fa, da) * mix(1. - fe, fe, de); if (w < .01) continue;
+		vec2 uv = cell(v_uv, a0 + da, e0 + de); vec4 q = textureGrad(tex_a, uv, gx, gy); a += vec4(q.rgb * (q.a + .01), q.a + .01) * w; t += textureLod(tex_n, uv, 1.) * (q.a + .01) * w;
+	}
+	float cover = a.a - .01, cut = .5 - .14 * (1. - abs(2. * fa - 1.)) - .14 * (1. - abs(2. * fe - 1.)); a.rgb /= a.a; t /= a.a; a.a = cover;
 #ifdef N_A2C
-	ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = .25; ALPHA_ANTIALIASING_EDGE = .25; ALPHA_TEXTURE_COORDINATE = vec2(0.);
+	ALPHA = a.a + .5 - cut; ALPHA_SCISSOR_THRESHOLD = .25; ALPHA_ANTIALIASING_EDGE = .25; ALPHA_TEXTURE_COORDINATE = vec2(0.);
 #else
-	if (n_cover(a.a, .62) <= h * .96 + .02) discard;
+	if (a.a < cut) discard;
 #endif
-	vec4 t = textureLod(tex_n, uv, 1.); vec3 n = normalize(t.xyz * 2. - 1.); n = vec3(v_turn.x * n.x - v_turn.y * n.z, n.y, v_turn.y * n.x + v_turn.x * n.z);
+	vec3 n = normalize(t.xyz * 2. - 1.); n = vec3(v_turn.x * n.x - v_turn.y * n.z, n.y, v_turn.y * n.x + v_turn.x * n.z);
 	vec3 c = a.rgb * mix(vec3(.88, .95, .90), vec3(1.13, 1.05, .98), v_i.x); c = mix(c, vec3(dot(c, vec3(.45, .5, .05))) * vec3(1.35, 1.08, .62), clamp(v_i.y * 1.3 - .3, 0., .85)); float sn = p992_snow * smoothstep(.15, .7, n.y + t.a * .35) * smoothstep(.25, .7, t.a); c = mix(c, vec3(.82, .86, .92), sn);
-	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = .7; SPECULAR = .2; AO = t.a; AO_LIGHT_AFFECT = .35; BACKLIGHT = c * vec3(1.1, 1.2, .55) * .35 * t.a;
+	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = .7; SPECULAR = .2; AO = t.a; AO_LIGHT_AFFECT = .6; BACKLIGHT = c * vec3(1.1, 1.2, .55) * .35 * t.a;
 }
