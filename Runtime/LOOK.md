@@ -22,6 +22,19 @@ Work in this order for EVERY surface the camera sees: real shape, then base colo
 
 Proof for each row: same view before and after ON THE MAC at balanced, beside a real photograph, cost in milliseconds. 30 pictures per second stays the limit: every addition names what it replaces.
 
+Owner's second list (25 December, 17:35 UTC), read from the code, nothing of it proven on the Mac:
+| Asked | State | Job |
+|---|---|---|
+| Photo-scanned assets for everything | scans for roads, plaster, plants, many street things; not for cars, people, houses | swap what still looks modelled and is seen close; free licences only (Runtime/scans, ASSETS.csv) |
+| Clear-coat car paint | in body.gdshader and traffic.gdshader | ragged reflections on the haunches; parked cars |
+| Dynamic reflections | car probe drawn in turns, street probes, screen reflections | follow the passing houses without jumps; cost |
+| Parallax mapping | facades in part | roads, pavements, walls: under way |
+| Ripple simulation | drawn rings in puddles (surface.gdshaderinc), wave simulation at sea | rings from drops, wheels through puddles push waves |
+| Cascaded shadow maps | in the light rig | prove on the Mac |
+| Heat haze | MISSING | over hot asphalt far ahead by day, behind exhausts; under way |
+| God rays | only lamps in fog | sun shafts through palms and between houses; under way |
+| Motion blur per object | in lens.glsl, by velocity | prove that wheels and passing cars blur and our car stays sharp |
+
 ## Done
 - 25 December: ordinary houses (worldgen wall and facade shaders): the far fronts had NO surface relief at all, that was the clay look. Now plaster grain and slow waves, shade round openings, washed-down dirt under sills, chipped edges, dull dirt against a faint sheen. Seen on a test wall only (Handoff/renders/worldgen/wall_not_clay_before_after.jpg), not in the city, not on the Mac; needs a fresh pack. Costs up to 7 more texture reads per near pixel, unmeasured. House corners have no edge wear yet: the mesh does not say where they are.
 
