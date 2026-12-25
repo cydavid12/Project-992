@@ -50,6 +50,7 @@ func instances(p, root: Node3D, k: String, rows: Array, level: int) -> int:
 	for i in 3: L.append(load(p.out.path_join("shared/prop_st_%s_%d.res" % [a, i])))
 	if L[0] == null: return 0
 	if info.is_empty(): info = JSON.parse_string(FileAccess.get_file_as_string((get_script() as Script).resource_path.get_base_dir().path_join("furniture.json")))
+	if level < 2 and info[a].get("lamps", []).size() > 0: _lamps(root, a, rows)
 	if level > 0: _batch(root, k, L[2], rows, 0.0, 0.0, false); return rows.size() * 64
 	var bins := {}
 	for r: Array in rows:
@@ -71,3 +72,11 @@ func _batch(root: Node3D, n: String, mesh: Mesh, rows: Array, from: float, to: f
 		var r: Array = rows[i]; mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2]) - mid)); mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
 	var m := MultiMeshInstance3D.new(); m.name = n; m.multimesh = mm; m.position = mid; m.visibility_range_begin = from; m.visibility_range_end = to
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m); m.owner = root
+
+## Lamp heads for the light track: group p992_lamps, meta lamps = Array[Transform3D] (-Y down), meta kind.
+func _lamps(root: Node3D, a: String, rows: Array) -> void:
+	var L: Array[Transform3D] = []
+	for r: Array in rows:
+		var t := Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])), Vector3(r[0], r[1], r[2]))
+		for h: Array in info[a].lamps: L.append(Transform3D(t.basis, t * Vector3(h[0], h[2], -h[1])))
+	var n := Node3D.new(); n.name = a + "_heads"; n.set_meta("lamps", L); n.set_meta("kind", "led_warm" if a in ["lamp_acorn", "lamp_lantern"] else "led"); n.add_to_group("p992_lamps", true); root.add_child(n); n.owner = root
