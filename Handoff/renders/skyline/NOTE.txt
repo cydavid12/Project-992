@@ -1,0 +1,23 @@
+Far skyline, Miami only. 600 towers, 216 with a scanned roof, 6 hand shapes (lantern, braced, steps, sail, spire, wedge). Outlines © OpenStreetMap contributors, ODbL. Heights: USGS 3DEP / NOAA where a shot falls inside the footprint, else the map figure.
+
+Night keeps about 30% of windows lit. Office floors are long warm strips, flats are separate warm squares, and many towers stay dark. Stair columns are dimmer. A few crowns have their own colour. Red lamps blink. Walls sit just above the sky glow, with the facade texture taken out so it is not a second set of lights.
+
+Dusk is a blue-grey silhouette: almost no diffuse, first lights only, and a warm rim on the sunset edge. Day keeps the bay read, with shade against sun, blue and green glass, and a few curved, stepped, and round-corner towers. Pale grids fade into the air; looking toward the sun (Julia Tuttle in the morning) the windows fade with the wall.
+
+Cost, one place, kept for the whole drive:
+- Texture reads: 2 (facade array, 8×512×256, and the R8 hide map).
+- Passes added: 0. Haze is the light rig's air. No fog in the facade shader.
+- Triangles: 37790. Draws: 4 (one mesh per sector, shared material).
+- GPU estimate: 9.69 MB (vertices, indices, array plus mips). Pack on disk 4.38 MB. Under 60 MB and under 250,000 triangles.
+- No shadows, no probes, no collision. Not counted as a streamed tile.
+
+Switch off: start with --no-skyline, or the profile key "skyline" (label "far skyline hidden"). Either hides the node. The near city is unchanged.
+
+Handover: a far tower dithers out over 0.35 s when its 256 m tile is loaded, and comes back when that tile drops. Headless: godot --headless --path Runtime/skyline -s res://check.gd
+
+Stills are the chase camera (fov 54, eye 1.75 m, far 12 km), 1920×1080. Before is the same frame with the node hidden.
+- MacArthur, km 4.35, heading -87, looking west: 288 towers in the view.
+- Ocean Drive, km 1.8, heading -169, looking south: 8 towers (the road does not face downtown).
+- Julia Tuttle, km 24.5, heading 93, looking east: 20 towers.
+
+Not checked: Mac GPU milliseconds, Metal, a real 30 fps drive, a match to a photograph on the Mac, and handover against a built worldgen tile (that city is not in this tree). These pictures are lavapipe, not Mac timing. The app suite still fails the seven scripts that need Runtime/app/light, which is not installed here.

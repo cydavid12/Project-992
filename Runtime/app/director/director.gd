@@ -76,7 +76,7 @@ func traffic() -> Array:
 	var out := []
 	for t in now.get("traffic", []):
 		var r := _mid(t.pose, World.Sim.KINDS[t.kind][0] * 0.58)
-		r.merge({"id": t.seed, "kind": t.kind, "seed": t.seed, "speed": t.speed, "steer": 0.0, "brake": 1.0 if t.brake else 0.0, "indicator": t.indicator, "lamps": t.lights})
+		r.merge({"id": t.seed, "kind": t.kind, "seed": t.seed, "speed": t.speed, "steer": 0.0, "brake": 1.0 if t.brake else 0.0, "indicator": t.indicator, "lamps": t.lights, "crumple": t.get("crumple", 0.0)})
 		out.append(r)
 	return out
 
