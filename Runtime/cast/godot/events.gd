@@ -10,24 +10,29 @@ const SCENES := {
 	"ski_bus": {"do": "car", "cars": ["ski_bus"], "way": "oncoming"}, "snowplough": {"do": "car", "cars": ["snowplough"], "way": "oncoming"},
 	"junction_bump": {"do": "crash", "a": "merge_touch", "at": "lane"}, "load_shed": {"do": "crash", "a": "spill_boxes", "at": "lane"}, "lemon_truck": {"do": "crash", "a": "spill_lemons", "at": "lane"}, "supercar_spin": {"do": "crash", "a": "spin_wet", "at": "road", "guests": true}, "hydrant_jet": {"do": "crash", "a": "hydrant", "at": "lane", "water": true}, "snowbank_slide": {"do": "crash", "a": "snowbank", "at": "lane"}, "recovery_truck": {"do": "crash", "a": "aftermath", "at": "lane", "loop": true},
 	"dolphins": {"do": "sea", "a": "dolphins", "most": 260}, "dolphins_bay": {"do": "sea", "a": "dolphins", "most": 400}, "two_whales": {"do": "sea", "a": "two_whales", "most": 900}, "orca_pod": {"do": "sea", "a": "orca_pod", "most": 700},
-	"speedboat": {"do": "boat", "a": "boat_speed", "v": 15.0}, "airboat": {"do": "none"}, "ferry": {"do": "boat", "a": "boat_ferry", "v": 7.0}, "distant_ferry": {"do": "boat", "a": "boat_big_ferry", "v": 9.0}, "fishing_boat": {"do": "boat", "a": "boat_fishing", "v": 4.0}, "sailboats": {"do": "boat", "a": "boat_yacht", "v": 3.0, "n": 3}, "longship": {"do": "boat", "a": "boat_longship", "v": 3.5}, "boat_aground": {"do": "boat", "a": "boat_speed", "v": 0.0, "shore": true},
+	"speedboat": {"do": "boat", "a": "boat_speed", "v": 15.0}, "airboat": {"do": "boat", "a": "airboat", "v": 14.0}, "ferry": {"do": "boat", "a": "boat_ferry", "v": 7.0}, "distant_ferry": {"do": "boat", "a": "boat_big_ferry", "v": 9.0}, "fishing_boat": {"do": "boat", "a": "boat_fishing", "v": 4.0}, "sailboats": {"do": "boat", "a": "boat_yacht", "v": 3.0, "n": 3}, "longship": {"do": "boat", "a": "boat_longship", "v": 3.5}, "boat_aground": {"do": "boat", "a": "boat_speed", "v": 0.0, "shore": true},
 	"seaplane": {"do": "fly", "a": "seaplane", "v": 42.0, "h": 90.0}, "seaplane_lands": {"do": "fly", "a": "seaplane", "v": 33.0, "h": 40.0, "sink": 1.6}, "helicopter_rooftops": {"do": "fly", "a": "helicopter", "v": 28.0, "h": 110.0}, "avalanche_helicopter": {"do": "fly", "a": "helicopter", "v": 24.0, "h": 180.0}, "airship": {"do": "fly", "a": "airship", "v": 9.0, "h": 190.0}, "aircraft_lights": {"do": "fly", "a": "airliner", "v": 95.0, "h": 900.0}, "aircraft_low": {"do": "fly", "a": "airliner", "v": 80.0, "h": 380.0},
 	"hot_air_balloon": {"do": "fly", "a": "balloon", "v": 2.5, "h": 170.0, "drift": true}, "balloons": {"do": "fly", "a": "balloon", "v": 2.0, "h": 200.0, "drift": true, "n": 5}, "delivery_drones": {"do": "fly", "a": "drone", "v": 11.0, "h": 24.0, "n": 5, "gap": 5.0},
 	"bird_flock": {"do": "pass", "a": "seabird_flock", "h": 11.0, "most": 75}, "seabirds": {"do": "pass", "a": "seabird_flock", "h": 10.0, "most": 75}, "elysium_birds": {"do": "pass", "a": "seabird_flock", "h": 30.0}, "bats_moon": {"do": "pass", "a": "bats", "h": 11.0, "most": 70}, "falcon": {"do": "pass", "a": "falcon", "h": 1.0, "along": true}, "pigeons_burst": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
 	"dragon": {"do": "pass", "a": "dragon", "h": 55.0, "most": 420}, "giant_glider": {"do": "pass", "a": "giant_glider", "h": 58.0, "most": 420}, "wingsuit": {"do": "pass", "a": "wingsuit", "h": 200.0, "most": 420}, "gliding_hero": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0}, "cape_partner": {"do": "pass", "a": "glide_partner", "h": 34.0, "along": true, "most": 90, "tall": 16.0},
 	"acrobat_lines": {"do": "pass", "a": "acrobat", "h": 25.0, "along": true, "most": 100, "tall": 18.0}, "acrobat_silhouette": {"do": "ledge", "a": "ledge_watcher"}, "ledge_figure": {"do": "ledge", "a": "ledge_watcher"}, "gargoyle_figure": {"do": "ledge", "a": "ledge_watcher"},
-	"hologram_fish": {"off": "not visible in the picture yet", "do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
-	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones", "off": "not visible in the picture yet"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
+	"hologram_fish": {"do": "pass", "a": "holo_fish", "h": 13.0, "holo": true, "most": 90, "along": true}, "skyline_shadow": {"do": "stand", "a": "skyline_colossus", "face": true}, "robot_statue_eyes": {"do": "stand", "a": "robot_statue", "face": true}, "troll_rock": {"do": "stand", "a": "rock_giant", "face": true, "most": 420}, "camels_dune": {"do": "stand", "a": "camels", "most": 420}, "reindeer_shore": {"do": "stand", "a": "reindeer", "most": 200}, "ice_hotel_glow": {"do": "stand", "a": "ice_hotel", "face": true, "most": 420}, "clock_strikes": {"do": "stand", "a": "clock_tower", "face": true, "most": 420},
+	"new_year_fireworks": {"do": "sky", "f": "fireworks"}, "wedding_fireworks": {"do": "sky", "f": "fireworks"}, "drone_show": {"do": "sky", "f": "drones"}, "searchlight": {"do": "sky", "f": "beam"}, "signal_light_clouds": {"do": "sky", "f": "beam"}, "meteor": {"do": "sky", "f": "meteor"}, "fireball": {"do": "sky", "f": "meteor", "big": true}, "meteor_shower": {"do": "sky", "f": "meteor", "many": true}, "rocket_launch": {"do": "sky", "f": "rocket"}, "heat_lightning": {"do": "sky", "f": "lightning"}, "tower_lightning": {"do": "sky", "f": "lightning"},
 	"steam_burst": {"do": "steam"}, "geyser": {"do": "geyser"}, "petals": {"do": "petals"}, "holiday_lights": {"do": "strings"}, "halloween_lights": {"do": "strings", "warm": true},
-	"villain_chase": {"do": "cross", "a": "villain_chase", "off": "reads as a dark blob"}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
+	"villain_chase": {"do": "cross", "a": "villain_chase", "lit": true}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
 	"train_passes": {"do": "mover"}, "metro": {"do": "mover"}, "freight_train": {"do": "mover"}, "steam_train": {"do": "mover"},
-	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 60, "side": -3.6, "rows": 5, "confetti": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
+	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 48, "side": -3.6, "rows": 3, "confetti": true, "road": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
 	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 160, "wash": [1.0, 0.42, 0.40], "scale": 1.7}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
 	"floating_temple": {"do": "hover", "a": "floating_temple", "up": 0.17}, "floating_island": {"do": "hover", "a": "floating_temple", "up": 0.13}, "second_moon": {"do": "sky", "f": "moon"}, "partial_rainbow": {"do": "sky", "f": "rainbow", "day": true}, "steam_rainbow": {"do": "sky", "f": "rainbow", "day": true, "steam": true},
 	"waterspout": {"do": "bank", "size": 260.0, "n": 46, "column": true, "tone": [0.42, 0.45, 0.48]}, "sand_wall": {"do": "bank", "size": 1500.0, "n": 40, "wide": 7000.0, "tone": [0.62, 0.44, 0.26]}, "powder_slide": {"do": "bank", "size": 120.0, "n": 46, "slide": true, "tone": [0.92, 0.94, 0.97]}, "fissure_glow": {"do": "sky", "f": "glow"}, "lava_river": {"do": "sky", "f": "glow"}, "sun_shaft": {"do": "sky", "f": "shaft", "day": true}, "smoke_trail": {"do": "sky", "f": "trail", "day": true},
 	"fountain_show": {"do": "fountain"},
+	"running_horses": {"do": "run", "a": "horses"}, "ibex": {"do": "stand", "a": "ibex", "most": 160}, "gondola": {"do": "cable"}, "glacier_calves": {"do": "stand", "a": "glacier", "face": true, "most": 2500, "least": 700}, "elevated_sparks": {"do": "sparks"},
+	"neon_wave": {"do": "neon"}, "neon_flicker": {"do": "neon", "flicker": true}, "drift_coupe_idles": {"do": "meet", "n": 1}, "drift_meet": {"do": "meet", "n": 5}, "cab_gridlock_parts": {"do": "queue"},
+	"aurora_surge": {"do": "sky", "f": "aurora"}, "aurora_corona": {"do": "sky", "f": "aurora", "crown": true}, "alpenglow": {"do": "sky", "f": "alpen", "day": true}, "whale_cloud": {"do": "whale"}, "forest_pulse": {"do": "pulse"}, "ice_climbers": {"do": "climb"},
+	"wind_lifted_fall": {"do": "fall"}, "upward_fall": {"do": "fall", "up": true},
 }
 var missed := {}; var played := {}
+var also: Array = []                   # small ones of life.gd, for the next frame's guests
 var guests: Array = []                 # for the director: our vehicles and wrecks
 var _on := {}                          # event key -> scene
 var _done := {}
@@ -35,6 +40,17 @@ var _water := {}; var _ledges := PackedVector3Array(); var _ledge_a := PackedFlo
 var _trail := PackedVector3Array()     # where the Porsche has been, newest last, 2 m apart
 var _ahead := PackedVector3Array()
 var ctx := {}
+var parked: CastParked
+var _pending := {}                     # announced, still looking for its place: key -> [event, until]
+var _line := PackedVector2Array()      # the Porsche's set path, every 5 m, and where on it the car is
+var at_m := -1.0
+## Seconds an event may wait for a fitting place (the director has long moved on). Rare ones wait for their stretch of the path.
+const PATIENCE := {"crash": 150.0, "folk": 90.0, "sea": 500.0, "boat": 240.0, "cross": 60.0, "ledge": 120.0}
+## Metres along the set path (Runtime/director/paths) where an event belongs. Outside it waits, up to 25 minutes.
+const SPOTS := {
+	"miami": {"dolphins": [[3650, 7900]], "speedboat": [[3650, 7900], [21500, 25500]], "airboat": [[3650, 7900], [21500, 25500]], "flamingos": [[3650, 7900], [21500, 25500]], "boat_aground": [[3650, 7900], [21500, 25500]], "neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000]]},
+	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
+}
 
 func _init() -> void: add_to_group("event_player")
 
@@ -44,14 +60,14 @@ func showing() -> Array:
 	if cam == null: return out
 	for s: Dictionary in _on.values():
 		if s.do == "mover" or s.do == "strings" and (ctx.night < 0.05 or s.lines.is_empty()): continue
-		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.t0}); continue
+		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.first}); continue
 		var at: Array = s.nodes.filter(func(n: Node) -> bool: return n is Node3D and n.is_visible_in_tree() and cam.is_position_in_frustum((n as Node3D).global_position))
-		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.t0})
+		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.first})
 	return out
 
 func open(dir: String) -> void:
 	for k: String in _on.keys(): _end(k)
-	_done = {}; _trail = []; _water = {}; _ledges = []; var d := CastStore.read(dir.path_join("cast.p9ca"))
+	_done = {}; _pending = {}; _line = []; _height = []; at_m = -1.0; _trail = []; _water = {}; _ledges = []; var d := CastStore.read(dir.path_join("cast.p9ca"))
 	if d.is_empty(): return
 	var w: PackedFloat32Array = d.get("water_xz", PackedFloat32Array())
 	for i in w.size() / 2: _water[Vector2i(floori(w[i * 2] / 60.0), floori(w[i * 2 + 1] / 60.0))] = Vector2(w[i * 2], w[i * 2 + 1])
@@ -59,33 +75,87 @@ func open(dir: String) -> void:
 	_walk = CastStore.vec3(d.spot_p)
 
 func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
-	ctx = c; guests = []; var here := Vector3(c.x, c.y, c.z)
+	ctx = c; guests = also; also = []; var here := Vector3(c.x, c.y, c.z)
 	if _trail.is_empty() or _trail[-1].distance_to(here) > 60.0: _trail = [here]
 	elif _trail[-1].distance_to(here) > 2.0: _trail.append(here)
 	if _trail.size() > 90: _trail = _trail.slice(-80)
-	var way: PackedFloat64Array = director.route_ahead(260.0, 4.0); _ahead = [here]
+	var way: PackedFloat64Array = director.route_ahead(340.0, 4.0); _ahead = [here]
 	for i in way.size() / 3: _ahead.append(Vector3(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]))
 	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e)
+	_where_on_path()
+	for k: String in _pending.keys():
+		if ctx.now > _pending[k][1]: missed[_pending[k][0].id] = "no fitting place in time"; _done[k] = true; _pending.erase(k)
+		else: _offer(_pending[k][0])
 	for k: String in _on.keys():
 		var s: Dictionary = _on[k]; s.t += delta
 		if not call("_run_" + s.do, s, delta, traffic): _end(k)
-	if director.has_method("guests"): director.guests(guests)
+	if director.has_method("guests"):
+		guests.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.ahead_m) < absf(b.ahead_m)); director.guests(guests.slice(0, 16))
+
+func _where_on_path() -> void:
+	if _line.is_empty() and at_m == -1.0:
+		at_m = -2.0; var d: Variant = null
+		for f in ["res://director/paths/%s.json" % ctx.slug]: if FileAccess.file_exists(f): d = JSON.parse_string(FileAccess.get_file_as_string(f))
+		if d is Dictionary: for q: Array in d.line: _line.append(Vector2(q[0], q[2])); _height.append(q[1])
+	if _line.is_empty(): return
+	var n := _line.size(); var here := Vector2(ctx.x, ctx.z); var last := int(at_m / 5.0); var best := 1e9; var hit := last
+	var near := at_m >= 0.0 and _line[last % n].distance_to(here) < 40.0
+	for i in (range(last - 6, last + 16) if near else range(0, n, 2)):
+		var j := posmod(i, n); var d := _line[j].distance_squared_to(here)
+		if d < best and (_line[(j + 1) % n] - _line[j]).dot(ctx.fwd) > 0.0: best = d; hit = j
+	at_m = hit * 5.0 if best < 2500.0 else -3.0
+
+## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
+const NEEDS := {"junction_bump": "lane", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "road", "ticker_parade": "lane", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
+	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
+	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
+var _found := {}
+
+## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
+func scan(slug: String) -> Dictionary:
+	var out := {"lane": [], "road": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
+	for m in range(0, n, 4):
+		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
+		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
+		_ahead = _even(_ahead); var ok := {}; var at := straight(95.0, 62.0); ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = straight(220.0, 78.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
+		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
+		for k: String in ok:
+			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
+			elif ok[k]: out[k].append([m * 5, m * 5 + 20])
+		last = ok
+	return {"place": slug, "length_m": n * 5, "stretches": out}
+
+func _even(p: PackedVector3Array) -> PackedVector3Array:           # 5 m apart -> 4 m apart, as route_ahead gives them
+	var o := PackedVector3Array()
+	for i in int((p.size() - 1) * 5 / 4.0): var f := i * 0.8; o.append(p[int(f)].lerp(p[mini(int(f) + 1, p.size() - 1)], f - int(f)))
+	return o
+var _height := PackedFloat32Array()
+
+func _on_spot(id: String) -> bool:
+	if _found.get("place", "") != ctx.slug:
+		var f := "res://cast/spots/%s.json" % ctx.slug; _found = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else {"place": ctx.slug, "stretches": {}}
+	if at_m >= 0.0 and NEEDS.has(id) and _found.stretches.has(NEEDS[id]):
+		if not _found.stretches[NEEDS[id]].any(func(q: Array) -> bool: return at_m >= q[0] and at_m <= q[1]): return false
+	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
+	return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: return at_m >= q[0] and at_m <= q[1])
 
 func _offer(e: Dictionary) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
 	if _done.has(k): return
 	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; return
-	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e; s.t = 0.0; s.nodes = []
+	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e.duplicate(); s.t = 0.0; s.nodes = []; var spot: bool = SPOTS.get(ctx.slug, {}).has(e.id) or NEEDS.has(e.id)
+	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + (1500.0 if spot else PATIENCE.get(s.do, 40.0))]
+	if not _on_spot(e.id): missed[e.id] = "waits for its stretch"; return
+	if not _on.is_empty() and s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"]): return      # one at a time on the road
 	if s.has("a"):
-		if not CastActor.exists(s.a): _done[k] = true; missed[e.id] = "not built"; return
+		if not CastActor.exists(s.a): _done[k] = true; _pending.erase(k); missed[e.id] = "not built"; return
 		if not CastActor.ready_to_open(s.a): CastActor.prepare(s.a); return                  # comes a moment later, without a hitch
-	if s.get("guests", false) and not ctx.reacts: _done[k] = true; missed[e.id] = "traffic cannot react yet"; return
-	var why: String = call("_open_" + s.do, s)
-	if why == "wait" and ctx.now < float(e.t0) + 25.0: return
-	_done[k] = true
-	if why != "": missed[e.id] = why; _drop(s); return
-	_on[k] = s; played[e.id] = int(played.get(e.id, 0)) + 1
+	if s.get("guests", false) and not ctx.reacts: _done[k] = true; _pending.erase(k); missed[e.id] = "traffic cannot react yet"; return
+	var long := float(e.t1) - float(e.t0); s.e.t0 = ctx.now; s.e.t1 = ctx.now + long; s.e.first = e.t0; var why: String = call("_open_" + s.do, s)
+	if why != "": missed[e.id] = why; _drop(s); return                                         # tried again until its patience ends
+	missed.erase(e.id); _done[k] = true; _pending.erase(k); _on[k] = s; played[e.id] = int(played.get(e.id, 0)) + 1
 
 func _drop(s: Dictionary) -> void:
 	for n: Node in s.nodes: n.queue_free()
@@ -110,7 +180,7 @@ func way(s: float, side := 0.0) -> Array:
 
 ## A straight stretch of `length` that starts at least `from` metres ahead: its start, or -1.
 func straight(from: float, length: float, limit := 0.05) -> float:
-	for s in range(int(from), 250 - int(length), 8):
+	for s in range(int(from), 336 - int(length), 8):
 		var a: Vector3 = way(s)[1]; var m: Vector3 = way(s + length * 0.5)[1]; var b: Vector3 = way(s + length)[1]
 		if absf(a.x * b.z - a.z * b.x) < limit and absf(a.x * m.z - a.z * m.x) < limit and a.dot(b) > 0.9: return float(s)
 	return -1.0
@@ -140,6 +210,13 @@ func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 		var q = absf(log(r / dist)) + a * 0.8
 		if q < score: score = q; best = Vector3(w.x, ctx.sea, w.y)
 	return best
+
+## No house between us and p, as far as the roof edges at the streets tell.
+func _sees(p: Vector3) -> bool:
+	if p == Vector3.INF: return false
+	var a := Vector2(ctx.x, ctx.z); var d := Vector2(p.x, p.z) - a; var l := d.length(); d /= l
+	for q: Vector3 in _ledges: var v := Vector2(q.x, q.z) - a; var u := v.dot(d); if u > 12.0 and u < l and absf(v.cross(d)) < 13.0: return false
+	return true
 
 func wet(p: Vector3) -> bool: return _water.has(Vector2i(floori(p.x / 60.0), floori(p.z / 60.0)))
 
@@ -193,7 +270,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		if s.get("siren", false): _siren(s, n, s.t)
 		if s.get("hop", false): n.position.y += absf(sin(s.t * 5.2)) * 0.16 * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0); n.rotation.x = 0.05 * sin(s.t * 5.2) * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0)
 		if s.get("trail", false): _ribbon(s, rel(p) + Vector3(0, 0.55, 0) - d * -0.9)
-		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": 4.6, "width": 1.95, "hazard": false, "ahead_m": c.s})
+		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": 4.6, "width": 1.95, "y": p.y, "hazard": false, "ahead_m": c.s})
 		if (c.s > -45.0 if s.way != "pass" else c.s < 232.0) and not (s.way == "pace" and c.s > 230.0) and s.t < 75.0: alive = true
 	return alive
 
@@ -211,24 +288,80 @@ func _ribbon(s: Dictionary, p: Vector3) -> void:
 	for i in 90: s.ribbon.put(i, (past[i] as Vector3) - w if i < past.size() else Vector3(0, -99, 0), 0.7, Color(0.1, 1.6, 2.6) * pow(float(i) / maxf(past.size(), 1.0), 1.6))
 
 # ---------------------------------------------------------------- crashes
-func _open_crash(s: Dictionary) -> String:
-	var info := 60.0; var from := clampf(float(s.e.distance), 95.0, 150.0) if s.at == "road" else clampf(float(s.e.distance), 52.0, 95.0); var at := straight(from, info)
-	if at < 0.0: return "wait"
-	var side := 0.0
-	if s.at == "lane":
-		side = oncoming(at + 10.0)
-		if side == 0.0 or absf(side) < 2.9: return "wait"
-	var q := way(at + (8.0 if s.at == "lane" else 0.0), side); var d: Vector3 = -q[1] if s.at == "lane" else q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); return ""
+## A lane beside ours in our direction at s metres ahead: its sideways distance, 0 if none.
+func beside(s: float) -> float:
+	var g: Object = ctx.graph
+	if g == null: return 0.0
+	var q := way(s); var p: Vector3 = q[0]; var d: Vector3 = q[1]; var right := Vector2(-d.z, d.x); var best := 0.0
+	for e: int in g.edges_near(p.x, p.z, 14.0):
+		for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+			for u in range(0, int(g.lane_len[l]) + 1, 6):
+				var x: Vector3 = g.pos(l, u); var v := Vector2(x.x - p.x, x.z - p.z)
+				if absf(v.x * d.x + v.y * d.z) > 4.0 or absf(x.y - p.y) > 2.0: continue
+				var h: Vector2 = g.dir(l, u); var side := v.dot(right)
+				if h.x * d.x + h.y * d.z > 0.95 and absf(side) > 2.4 and absf(side) < 5.0 and (best == 0.0 or side > best): best = side
+	return best
 
-func _run_crash(s: Dictionary, _delta: float, _traffic: Array) -> bool:
-	var a: CastActor = s.actor; var t: float = fmod(s.t, a.seconds) if s.get("loop", false) else s.t; a.at(t); a.position = rel(s.p); var over: bool = s.t >= a.seconds
+## Nobody else in that strip: cars of the director between a and b metres ahead, near `side`.
+func _clear(a: float, b: float, side: float, traffic: Array) -> bool:
+	for s in range(int(a), int(b), 6):
+		var p: Vector3 = way(s, side)[0]
+		for t: Dictionary in traffic: if Vector2(t.x - p.x, t.z - p.z).length() < 6.5: return false
+	return true
+
+func _open_crash(s: Dictionary) -> String:
+	var traffic: Array = ctx.traffic; var mirror := 1.0
+	if s.at == "road":                                             # it overtakes us first, then loses the car 130 m ahead or farther
+		if ctx.speed < 5.0: return "wait"
+		var at := straight(220.0, 78.0, 0.08)
+		if at < 0.0: return "wait"
+		var side := beside(at + 40.0)
+		if side == 0.0: return "no second lane"
+		mirror = signf(side); var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side; s.mirror = mirror
+		var c := _car("wedge", 3); s.nodes.append(c); s.guest = {"n": c, "s": -34.0, "v": ctx.speed + 5.0}; s.wait = true; return ""
+	var at := straight(clampf(float(s.e.distance), 88.0, 130.0), 62.0)
+	if at < 0.0: return "wait"
+	var side := oncoming(at + 10.0)
+	if side == 0.0 or absf(side) < 2.9 or not _clear(at - 45.0, at + 70.0, side, traffic): return "wait"
+	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 1.0, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
+	var q := way(at + 8.0, side); var d: Vector3 = -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d))
+	if parked: parked.keep_out(q[0], 48.0, q[1], side)
+	return ""
+
+func _run_crash(s: Dictionary, delta: float, traffic: Array) -> bool:
+	var a: CastActor = s.actor; a.position = rel(s.p)
+	if s.get("wait", false):
+		s.t = 0.0; var c: Dictionary = s.guest; var begin: Vector3 = s.p - s.d * 60.0; var v := begin - Vector3(ctx.x, ctx.y, ctx.z); var gap: float = v.dot(Vector3(ctx.fwd.x, 0, ctx.fwd.y)) - c.s; var want := 25.0
+		for t: Dictionary in traffic: var u := Vector2(t.x - ctx.x, t.z - ctx.z); var f := u.dot(ctx.fwd); if absf(u.dot(Vector2(-ctx.fwd.y, ctx.fwd.x)) - s.side) < 1.9 and f > c.s + 2.0 and f < c.s + 10.0 + c.v * 0.9: want = minf(want, float(t.speed))
+		c.v = move_toward(c.v, want, 4.5 * delta); c.s += (c.v - ctx.speed) * delta; var q := way(c.s, s.side); var n: TrafficCar = c.n; n.position = rel(q[0]); n.rotation.y = yaw_of(q[1]); n.drive({"id": 77, "seed": 3, "speed": c.v, "night": ctx.night, "wetness": ctx.wetness}, delta)
+		var o: Array = a.info.get("paint", [0.62, 0.13, 0.01]); if o.size() == 3: n._put("paint", Vector4(o[0], o[1], o[2], 0.3))
+		guests.append({"id": "spin", "x": q[0].x, "y": q[0].y, "z": q[0].z, "yaw": yaw_of(q[1]), "speed": c.v, "length": 4.5, "width": 1.95, "hazard": false, "ahead_m": c.s})
+		if gap <= 0.0 and not s.get("off", false):
+			s.off = c.v < 17.0 or along(s.p) < 105.0                  # too slow or too near: nothing happens, it was just a passing car
+			if not s.off: s.wait = false; a.visible = true; n.visible = false
+		return c.s < 235.0 and c.s > -60.0 if s.get("off", false) else float(ctx.now) < float(s.e.t0) + 60.0
+	var t: float = fmod(s.t, a.seconds) if s.get("loop", false) else s.t; a.at(t); var over: bool = s.t >= a.seconds
 	if over and not s.get("loop", false): a.set_look("lamp", 1.0 if fmod(s.t, 0.7) < 0.35 else 0.15)                     # hazards go on blinking
-	if not s.has("smoke") and s.t > 2.5 and s.a in ["spin_wet"]: s.smoke = CastFx.cloud({"color": Color(0.72, 0.73, 0.74), "size": 4.5, "grow": 4.0, "life": 3.5, "n": 40, "speed": Vector3(0, 1.0, 0), "spread": 60.0, "box": Vector3(3, 0.2, 8), "alpha": 0.42, "once": true, "drag": 0.5}); a.add_child(s.smoke); s.smoke.position = Vector3(3.0, 0.4, -10.0); s.smoke.emitting = true
-	if s.get("water", false) and not s.has("jet") and s.t > 3.0:
+	if not s.has("smoke") and s.t > 1.2 and s.a in ["spin_wet"]: s.smoke = CastFx.cloud({"color": Color(0.72, 0.73, 0.74), "size": 3.6, "grow": 4.0, "life": 2.8, "n": 60, "speed": Vector3(0, 0.8, 0), "spread": 60.0, "box": Vector3(0.9, 0.1, 1.6), "alpha": 0.34, "drag": 0.5}); add_child(s.smoke); s.nodes.append(s.smoke)
+	if s.get("water", false) and not s.has("jet") and s.t > 1.9:
 		s.jet = CastFx.cloud({"color": Color(0.80, 0.86, 0.90), "size": 1.1, "grow": 5.0, "life": 1.9, "n": 130, "speed": Vector3(0, 11.5, 0), "spread": 5.0, "gravity": Vector3(0, -9.8, 0), "alpha": 0.55}); a.add_child(s.jet); s.jet.position = _hydrant(a)
-	var c: Vector3 = s.p + s.d * 20.0
-	if ctx.reacts: guests.append({"id": "crash", "x": c.x, "z": c.z, "yaw": yaw_of(s.d), "speed": 0.0, "length": 12.0, "width": 3.0, "hazard": true, "ahead_m": along(c)})
-	return along(s.p) > -75.0 and s.t < 120.0
+	var k := 0
+	for i: int in _bodies(a):
+		if not a.shows(i, t): continue
+		var w: Vector3 = a.transform * a.where(i, t); var h: Vector3 = w + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2]); var past: Vector3 = a.transform * a.where(i, maxf(t - 0.2, 0.0) if a.shows(i, maxf(t - 0.2, 0.0)) else t); var v := (w - past).length() / 0.2; var yaw: float = yaw_of(a.transform.basis * a.points(i, t)) if not "INC_" in String(a.info.parts[i]) else yaw_of(s.d)
+		if s.has("smoke") and k == 0: s.smoke.position = w; s.smoke.emitting = v > 2.0
+		guests.append({"id": "wreck%d" % k, "x": h.x, "y": s.p.y, "z": h.z, "yaw": yaw, "speed": 0.0 if v < 0.5 else v, "length": 8.0 if s.a.begins_with("spill") else 5.0, "width": 2.3, "hazard": s.t > 1.0, "ahead_m": along(h)}); k += 1
+	# taken away once behind us, or after 40 s as soon as nobody can see it
+	var f := along(s.p); return f > -60.0 and not (s.t > 40.0 and (f < -20.0 or f > 260.0)) and s.t < 240.0
+
+var _body_cache := {}
+func _bodies(a: CastActor) -> Array:
+	var key: String = String(a.info.name)
+	if not _body_cache.has(key):
+		var l := []
+		for i in a.info.parts.size(): if String(a.info.parts[i]).to_lower().ends_with("_body") or String(a.info.parts[i]).to_lower().ends_with("body") or String(a.info.parts[i]) in ["INC_boxes", "INC_lemons"]: l.append(i)
+		_body_cache[key] = l
+	return _body_cache[key]
 
 func _hydrant(a: CastActor) -> Vector3:
 	var i := -1
@@ -237,8 +370,8 @@ func _hydrant(a: CastActor) -> Vector3:
 
 # ---------------------------------------------------------------- sea
 func _open_sea(s: Dictionary) -> String:
-	var p := water_near(clampf(float(s.e.distance), 70.0, float(s.most)), float(s.most))
-	if p == Vector3.INF: return "no water in view"
+	var p := water_near(clampf(float(s.e.distance), 70.0, float(s.most)), float(s.most), 0.42)
+	if not _sees(p): return "no water in view"
 	var out := Vector2(p.x - ctx.x, p.z - ctx.z).normalized(); var turn := out.orthogonal() * float(s.e.side); s.actor = _actor(s, p, yaw_of(Vector3(turn.x, 0, turn.y))); s.spray = {}; return ""
 
 func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
@@ -250,8 +383,8 @@ func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
 	return s.t < a.seconds
 
 func _open_boat(s: Dictionary) -> String:
-	var n := int(s.get("n", 1)); var p := water_near(maxf(float(s.e.distance), 75.0))
-	if p == Vector3.INF or far(p) > maxf(float(s.e.distance) * 2.5, 1100.0): return "no water in view"
+	var n := int(s.get("n", 1)); var p := water_near(maxf(float(s.e.distance), 75.0), 1e9, 0.42)
+	if p == Vector3.INF or far(p) > maxf(float(s.e.distance) * 2.5, 1100.0) or not _sees(p): return "no water in view"
 	var best := Vector3.ZERO; var score := -1.0; var length := maxf(float(s.v) * (float(s.e.t1) - float(s.e.t0)), 60.0)
 	for k in 16:                                                   # the longest open course, rather across our view
 		var h := TAU * k / 16.0; var d := Vector3(sin(h), 0, cos(h)); var m := 0.0
@@ -342,7 +475,7 @@ func _run_ledge(s: Dictionary, _d: float, _t: Array) -> bool:
 
 ## Stands somewhere beyond the road: only where the ground is known not to be a street or a house is left to the place; far ones stand on the horizon.
 func _open_stand(s: Dictionary) -> String:
-	var r := clampf(float(s.e.distance), 90.0, float(s.get("most", 6000.0))); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.45, 0.45)); var p := Vector3(ctx.x, ctx.y, ctx.z) + out * r; var h: Variant = ctx.ground.call(p)
+	var r := clampf(float(s.e.distance), float(s.get("least", 90.0)), float(s.get("most", 6000.0))); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.45, 0.45)); var p := Vector3(ctx.x, ctx.y, ctx.z) + out * r; var h: Variant = ctx.ground.call(p)
 	if h == null and r < 700.0: return "no known ground"
 	if h != null: p.y = h
 	s.actor = _actor(s, p, yaw_of(-out) if s.get("face", false) else yaw_of(out.cross(Vector3.UP))); s.actor.far_level = 200.0; return ""
@@ -421,7 +554,13 @@ func _open_cross(s: Dictionary) -> String:
 	return ""
 
 func _run_cross(s: Dictionary, _d: float, _t: Array) -> bool:
-	if s.has("actor"): s.actor.at(s.t); s.actor.position = rel(s.p); return s.t < s.actor.seconds
+	if s.has("actor"):
+		if s.get("lit", false):
+			if not s.has("lamps"):
+				s.lamps = []
+				for q in ["needle", "wasp", "ram"]: var l := SpotLight3D.new(); l.spot_range = 34.0; l.spot_angle = 34.0; l.light_energy = 7.0; l.light_color = Color(1.0, 0.86, 0.66); s.actor.add_child(l); s.lamps.append([l, s.actor.piece("SHOW_vil_" + q)]); var g := OmniLight3D.new(); g.omni_range = 9.0; g.light_energy = 0.9; g.light_color = Color(1.0, 0.45, 0.25); g.position = Vector3(0, 2.6, 2.5); l.add_child(g)
+			for q: Array in s.lamps: var w: Vector3 = s.actor.where(q[1], s.t); var v: Vector3 = w - s.actor.where(q[1], maxf(s.t - 0.15, 0.0)); (q[0] as Node3D).position = w + Vector3(0, 0.9, 0); if v.length() > 0.05: (q[0] as Node3D).rotation.y = yaw_of(v)
+		s.actor.at(s.t); s.actor.position = rel(s.p); return s.t < s.actor.seconds
 	var x = -95.0 + float(s.v) * s.t; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.v, "night": ctx.night, "wetness": ctx.wetness}, _d); n._put("paint", Vector4(s.paint[0], s.paint[1], s.paint[2], s.paint[3])); _siren(s, n, s.t)
 	guests.append({"id": "cross", "x": p.x, "z": p.z, "yaw": yaw_of(s.d), "speed": s.v, "length": 4.7, "width": 1.9, "hazard": false, "ahead_m": along(p)}); return x < 110.0
 
@@ -439,9 +578,14 @@ var _crowd: CastCrowd
 func _open_folk(s: Dictionary) -> String:
 	if s.get("confetti", false) and not ctx.reacts: return "traffic cannot react yet"
 	if s.get("umb", false) and ctx.rain < 0.12: return "dry"
+	if s.get("road", false):                                       # takes the lane beside ours or the one coming towards us
+		var lane := oncoming(95.0)
+		if lane == 0.0: lane = beside(95.0)
+		if absf(lane) < 3.2 or not _clear(60.0, 180.0, lane, ctx.traffic): return "wait"
+		s.side = lane + signf(lane) * 0.7; s.sign = signf(lane); s.e.distance = 140.0
 	if _crowd == null: _crowd = CastCrowd.new(); add_child(_crowd)
 	if _crowd.info.is_empty() or s.get("season", "") != ctx.season: _crowd.load_season(ctx.season)
-	s.side = float(s.side) if s.side < 0.0 else float(s.side) * float(s.e.side); var at := clampf(float(s.e.distance), 40.0, 110.0); s.p = way(at)[0]; s.at = 0.0; s.folk = []; var rows := int(s.get("rows", 1)); var list: PackedInt32Array = _crowd.hikers if s.get("hike", false) and not _crowd.hikers.is_empty() else _crowd.walkers
+	s.side = float(s.side) if s.side < 0.0 or s.get("road", false) else float(s.side) * float(s.e.side); var at := clampf(float(s.e.distance), 40.0, 110.0); s.p = way(at)[0]; s.at = 0.0; s.folk = []; var rows := int(s.get("rows", 1)); var list: PackedInt32Array = _crowd.hikers if s.get("hike", false) and not _crowd.hikers.is_empty() else _crowd.walkers
 	for k in int(s.n): var h := hash([s.e.seed, k]) & 0x7fffffff; s.folk.append([list[h % list.size()], (h >> 8) % 16, (k / rows) * 1.5 + (h % 10) * 0.05, (k % rows - (rows - 1) * 0.5) * 1.05 + ((h >> 5) % 10) * 0.03, (h >> 12) % 20 * 0.1])
 	s.line = []; for i in 40: s.line.append(way(at + i * 3.0 - 45.0, s.side))
 	if s.get("lamps", false): s.pts = CastFx.Points.new(int(s.n)); add_child(s.pts); s.nodes.append(s.pts)
@@ -456,6 +600,8 @@ func _run_folk(s: Dictionary, delta: float, _t: Array) -> bool:
 		if s.has("pts"): s.pts.put(i, r + Vector3(-d.z, 0, d.x) * 0.32 + Vector3(0, 0.95, 0) + d * 0.2, 0.42, Color(1.0, 0.55, 0.20) * 3.0)
 		i += 1
 	_crowd.flush()
+	if s.get("road", false):
+		for j in 4: var q := clampf((60.0 + s.at - 3.5 - j * 6.5) / 3.0, 0.0, 38.0); var c: Vector3 = s.line[clampi(int((60.0 - s.at + 3.5 + j * 6.5) / 3.0), 0, 39)][0]; guests.append({"id": "parade%d" % j, "x": c.x, "y": c.y, "z": c.z, "yaw": 0.0, "speed": 0.0, "length": 7.0, "width": 3.2, "hazard": true, "ahead_m": along(c)})
 	if s.has("paper"): s.paper.position = rel(s.p) + Vector3(0, 16, 0)
 	var go = ctx.now < float(s.e.t1) and along(s.p) > -70.0
 	if not go: _crowd.flush()
@@ -484,3 +630,113 @@ func _run_fountain(s: Dictionary, _d: float, _t: Array) -> bool:
 	var k := 0
 	for j: Array in s.jets: j[0].position = rel(s.p + j[1]); j[0].emitting = sin(s.t * 0.9 + k * 0.55) > -0.25; k += 1
 	return ctx.now < float(s.e.t1)
+
+# ---------------------------------------------------------------- the rest of the catalogue
+## Horses beside the road, behind the fence, at our speed for a while.
+func _open_run(s: Dictionary) -> String:
+	if ctx.speed < 6.0: return "wait"
+	s.side = 15.0 * float(s.e.side); s.s = 30.0; s.actor = _actor(s, way(30.0, s.side)[0], 0.0); return ""
+func _run_run(s: Dictionary, delta: float, _t: Array) -> bool:
+	var v := clampf(ctx.speed + 1.2 * sin(s.t * 0.25), 6.0, 13.0); s.s += (v - ctx.speed) * delta; s.x = float(s.get("x", 0.0)) + v / 9.0 * delta; var loop := fmod(s.x, s.actor.seconds); var q := way(s.s, s.side); var d: Vector3 = q[1]
+	# the recording runs along local +X at 9 m/s: that way is taken out again
+	var r := Vector3(-d.z, 0, d.x); s.actor.rotation.y = atan2(-r.x, -r.z) + PI; var ahead = (s.actor.basis * Vector3.RIGHT).normalized(); s.actor.position = rel(q[0]) - ahead * loop * 9.0; s.actor.at(loop); return ctx.now < float(s.e.t1) and s.s > -30.0
+
+func _open_cable(s: Dictionary) -> String:
+	s.a = "gondola"; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.3); var r := clampf(float(s.e.distance), 130.0, 700.0); s.actor = _actor(s, Vector3(ctx.x, ctx.y + r * 0.16 + 6.0, ctx.z) + out * r, yaw_of(out.rotated(Vector3.UP, 1.1 * float(s.e.side)))); s.actor.rotation.x = 0.22; s.actor.far_level = 1e5; s.actor.rotation_order = EULER_ORDER_YXZ; return ""
+func _run_cable(s: Dictionary, _d: float, _t: Array) -> bool: s.actor.position = rel(s.p); s.actor.at(clampf(s.t * 0.7, 0.0, s.actor.seconds)); return s.t * 0.7 < s.actor.seconds and along(s.p) > -30.0
+
+func _open_sparks(s: Dictionary) -> String:                       # needs one of the director's trains in view, raised above the street
+	for a: Array in ctx.movers._on.values():
+		if a[0].visible and String(a[0].info.name).begins_with("train") and far(a[0].position + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])) < 320.0: s.train = a[0]; break
+	if not s.has("train"): return "no train in view"
+	s.f = CastFx.cloud({"size": 0.16, "grow": 1.0, "life": 0.7, "n": 160, "speed": Vector3(0, 3.5, 2), "spread": 70.0, "gravity": Vector3(0, -9.8, 0), "alpha": 1.0, "glow": Color(3.0, 5.0, 9.0), "dot": true}); add_child(s.f); s.nodes.append(s.f); s.lamp = OmniLight3D.new(); s.lamp.omni_range = 30.0; s.lamp.light_color = Color(0.6, 0.8, 1.0); s.f.add_child(s.lamp); return ""
+func _run_sparks(s: Dictionary, _d: float, _t: Array) -> bool:
+	if not is_instance_valid(s.train): return false
+	var on := fmod(s.t, 1.3) < 0.35 or fmod(s.t, 2.1) < 0.2; s.f.position = s.train.position + s.train.basis * Vector3(1.0, -0.2, 6.0); s.f.emitting = on; s.lamp.light_energy = 5.0 if on else 0.0; return s.t < 6.0
+
+## Tubes of light along the roof edges, one after the other; or a sign that flickers.
+func _open_neon(s: Dictionary) -> String:
+	if ctx.night < 0.4: return "too light"
+	s.tubes = []; var tone := [Color(1.0, 0.10, 0.45), Color(0.05, 0.75, 1.0), Color(1.0, 0.32, 0.06), Color(0.25, 1.0, 0.45), Color(0.62, 0.22, 1.0)]
+	for i in _ledges.size():
+		var p := _ledges[i]; var f := along(p); var h: float = p.y - _ledge_a[i * 2 + 1]
+		if f < 14.0 or f > 170.0 or h > 26.0 or absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) > 34.0 or s.get("flicker", false) and not s.tubes.is_empty() and s.tubes.size() > 1: continue
+		var yaw := _ledge_a[i * 2]; var out := Vector3(-sin(yaw), 0, -cos(yaw)); var right := Vector3(-out.z, 0, out.x)
+		for row in 2:
+			var m := MeshInstance3D.new(); var b := CapsuleMesh.new(); b.radius = 0.05; b.height = 7.0 - row * 1.6; b.radial_segments = 8; b.rings = 1; m.mesh = b; var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.1, 0.1, 0.1); mat.emission_enabled = true; mat.emission = tone[(i + row) % 5]; mat.emission_energy_multiplier = 0.0; m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); s.nodes.append(m); m.basis = Basis(Vector3.UP, atan2(right.x, right.z)) * Basis(Vector3.RIGHT, PI / 2.0); s.tubes.append([m, p + out * 0.16 - Vector3(0, 0.55 + row * 0.38, 0), f, mat])
+	return "" if not s.tubes.is_empty() else "no fronts near"
+func _run_neon(s: Dictionary, _d: float, _t: Array) -> bool:
+	var end := float(s.e.t1) - float(s.e.t0) + 6.0
+	for q: Array in s.tubes:
+		var a = s.t - float(q[2]) * 0.05; var e := smoothstep(0.0, 0.5, a) * (1.0 if a > 0.7 else 0.4 + 0.6 * float(fmod(a * 9.0, 1.0) > 0.45))
+		if s.get("flicker", false): e = 1.0 if fposmod(sin(floorf(s.t * 11.0) * 12.99) * 43758.5, 1.0) > 0.35 else 0.06
+		q[0].position = rel(q[1]); q[3].emission_energy_multiplier = 9.0 * e * smoothstep(end, end - 2.0, s.t)
+	return s.t < end
+
+## Low coupes with lamps on, engines running, at the mouth of a side street.
+func _open_meet(s: Dictionary) -> String:
+	var q := crossing(40.0, 110.0)
+	if q.is_empty(): return "wait"
+	var d: Vector3 = q[1] * float(s.e.side); s.p = q[0] + d * 15.0; s.d = d; s.cars = []
+	for t: Dictionary in ctx.traffic: if Vector2(t.x - s.p.x, t.z - s.p.z).length() < 16.0: return "wait"
+	for k in int(s.n): var c := _car(["gt", "classic", "roadster"][k % 3] if s.n > 1 else "gt", int(s.e.seed) + k * 5); s.nodes.append(c); var off := d * (k * 6.0) + Vector3(-d.z, 0, d.x) * (2.6 + 0.8 * (k % 2)); s.cars.append([c, s.p + off, yaw_of(-d) + (0.5 if k % 2 else -0.3)])
+	var f := CastFx.cloud({"color": Color(0.8, 0.8, 0.82), "size": 1.6, "grow": 4.0, "life": 3.0, "n": 26, "speed": Vector3(0, 0.5, 0), "spread": 50.0, "box": Vector3(1.5, 0.1, 1.5), "alpha": 0.2}); add_child(f); s.nodes.append(f); s.smoke = f; return ""
+func _run_meet(s: Dictionary, delta: float, _t: Array) -> bool:
+	var k := 0
+	for c: Array in s.cars:
+		c[0].position = rel(c[1]) + Vector3(0, 0.004 * sin(s.t * 60.0 + k), 0); c[0].rotation.y = c[2]; c[0].drive({"id": 900 + k * 7, "seed": k, "speed": 0.0, "night": ctx.night, "wetness": ctx.wetness, "lights": true}, delta)
+		guests.append({"id": "meet%d" % k, "x": c[1].x, "y": c[1].y, "z": c[1].z, "yaw": c[2], "speed": 0.0, "length": 4.6, "width": 1.9, "hazard": true, "ahead_m": along(c[1])}); k += 1
+	s.smoke.position = rel(s.cars[0][1]) + s.d * 2.6 + Vector3(0, 0.3, 0); return along(s.p) > -45.0 and s.t < 90.0
+
+## Cabs nose to tail in the lane beside ours or the one towards us; then the knot comes loose.
+func _open_queue(s: Dictionary) -> String:
+	var on := oncoming(80.0)
+	if on == 0.0 or not _clear(40.0, 130.0, on, ctx.traffic): return "wait"
+	s.side = on; s.cars = []
+	for k in 7: var c := _car(["taxi_yellow", "taxi_suv"][k % 2], k); s.nodes.append(c); var q := way(52.0 + k * 6.4, on); s.cars.append({"n": c, "s": 52.0 + k * 6.4, "v": 0.0, "id": 500 + k})
+	return ""
+func _run_queue(s: Dictionary, delta: float, _t: Array) -> bool:
+	var alive := false; var k := 0
+	for c: Dictionary in s.cars:
+		c.v = move_toward(c.v, 11.0 if s.t > 7.0 + k * 1.1 else 0.0, 1.8 * delta); c.s -= (c.v + ctx.speed) * delta; var q := way(c.s, s.side); var n: TrafficCar = c.n; n.position = rel(q[0]); n.rotation.y = yaw_of(-q[1]); n.drive({"id": c.id, "seed": k, "speed": c.v, "brake": 1.0 if c.v < 0.2 else 0.0, "night": ctx.night, "wetness": ctx.wetness}, delta); if c.s > -45.0: alive = true
+		guests.append({"id": "cab%d" % k, "x": q[0].x, "y": q[0].y, "z": q[0].z, "yaw": yaw_of(-q[1]), "speed": c.v, "length": 4.9, "width": 1.9, "hazard": false, "ahead_m": c.s}); k += 1
+	return alive and s.t < 90.0
+
+## A cloud in the shape of a whale that slowly swims.
+func _open_whale(s: Dictionary) -> String:
+	s.p = Vector3(ctx.x, ctx.y, ctx.z) + Vector3(ctx.fwd.x, 0, ctx.fwd.y) * 5200.0 + Vector3(0, 950.0, 0); s.d = Vector3(-ctx.fwd.y, 0, ctx.fwd.x) * float(s.e.side); var m := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var q := QuadMesh.new(); var mat := StandardMaterial3D.new(); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mat.billboard_keep_scale = true; mat.albedo_texture = CastFx.puff_texture(); mat.vertex_color_use_as_albedo = true; mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; mat.roughness = 1.0; q.material = mat; mm.mesh = q; mm.instance_count = 230; m.multimesh = mm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3.ONE * -2500.0, Vector3.ONE * 5000.0); add_child(m); s.nodes.append(m); s.m = m; return ""
+func _run_whale(s: Dictionary, _d: float, _t: Array) -> bool:
+	var up := Vector3.UP; var rise := smoothstep(0.0, 30.0, s.t) * smoothstep(float(s.e.t1), float(s.e.t1) - 30.0, ctx.now)
+	for i in 230:
+		var u := (i % 200) / 199.0; var r := 0.0; var y := 0.0; var x := 900.0 - u * 1900.0; var h := fposmod(sin(i * 12.9898) * 43758.5, 1.0); var g := fposmod(sin(i * 78.233) * 43758.5, 1.0)
+		if i < 200: r = 230.0 * pow(sin(PI * pow(clampf(u * 0.97 + 0.03, 0.0, 1.0), 0.62)), 0.8); y = 90.0 * sin(u * 4.0 - s.t * 0.12) * u + (h - 0.5) * r * 1.5
+		elif i < 215: x = -1000.0 - (i - 200) * 16.0; y = 90.0 * sin(4.0 - s.t * 0.12) + (i - 207) * 34.0; r = 70.0       # flukes
+		else: x = 330.0 - (i - 215) * 22.0; y = -190.0 - (i - 215) * 16.0; r = 60.0                                        # fin
+		var size := maxf(r * (0.9 + g * 0.5), 90.0); s.m.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size * 1.5), s.d * x + up * y)); s.m.multimesh.set_instance_color(i, Color(0.94, 0.95, 0.98, 0.34 * rise))
+	s.m.position = rel(s.p + s.d * (s.t * 6.0 - 400.0)); return ctx.now < float(s.e.t1)
+
+## A soft wave of light through the plants at the roadside.
+func _open_pulse(s: Dictionary) -> String:
+	if ctx.night < 0.4: return "too light"
+	s.pts = CastFx.Points.new(420); add_child(s.pts); s.nodes.append(s.pts); s.at = []
+	for i in 420: var side := (7.0 + 34.0 * fposmod(sin(i * 12.98) * 43758.5, 1.0)) * (1.0 if i % 2 else -1.0); var q := way(8.0 + fposmod(sin(i * 78.2) * 43758.5, 1.0) * 150.0, side); s.at.append(q[0] + Vector3(0, 0.2 + 3.2 * fposmod(sin(i * 37.7) * 43758.5, 1.0), 0))
+	return ""
+func _run_pulse(s: Dictionary, _d: float, _t: Array) -> bool:
+	for i in 420: var p: Vector3 = s.at[i]; var a = s.t * 26.0 - far(p); var e := exp(-pow(fposmod(a, 90.0) - 20.0, 2.0) / 160.0) * float(a > 0.0); s.pts.put(i, rel(p), 0.22 + 0.5 * e, Color(0.15, 1.0, 0.62) * (0.15 + 3.0 * e) * smoothstep(20.0, 17.0, s.t))
+	return s.t < 20.0
+
+## Lamps of climbers on a slope: only where the ground beside the road really rises.
+func _open_climb(s: Dictionary) -> String:
+	for r in [160.0, 240.0, 340.0]:
+		var side: float = r * 0.5 * float(s.e.side); var p: Vector3 = way(minf(r, 300.0), side)[0]; var h: Variant = ctx.ground.call(p)
+		if h != null and float(h) - ctx.y > 40.0: s.p = Vector3(p.x, h, p.z); s.pts = CastFx.Points.new(5); add_child(s.pts); s.nodes.append(s.pts); return ""
+	return "no rising ground known"
+func _run_climb(s: Dictionary, _d: float, _t: Array) -> bool:
+	for i in 5: s.pts.put(i, rel(s.p) + Vector3(sin(i * 2.1) * 5.0, i * 7.0 + s.t * 0.05, 1.0), 0.6, Color(1.0, 0.92, 0.75) * (2.0 + 2.0 * maxf(0.0, sin(s.t * 0.7 + i * 1.9))))
+	return ctx.now < float(s.e.t1)
+
+func _open_fall(s: Dictionary) -> String:                         # water torn off a fall, or running upward; the fall itself belongs to the place
+	var falls: Array = SPOTS.get(ctx.slug, {}).get("falls", [])
+	if falls.is_empty(): return "the place has no fall marked"
+	var q: Array = falls[0]; s.p = Vector3(q[0], q[1], q[2]); s.f = CastFx.cloud({"color": Color(0.88, 0.92, 0.95), "size": 7.0, "grow": 4.0, "life": 5.0, "n": 120, "speed": Vector3(0, 16.0, 0), "spread": 12.0, "gravity": Vector3(ctx.wind.x * 0.5, -1.0, ctx.wind.y * 0.5), "alpha": 0.5, "reach": 90.0}); add_child(s.f); s.nodes.append(s.f); return ""
+func _run_fall(s: Dictionary, _d: float, _t: Array) -> bool: s.f.position = rel(s.p); return ctx.now < float(s.e.t1)

@@ -5,7 +5,7 @@
 set -euo pipefail; cd "$(dirname "$0")/../.."; R=$PWD; X=Runtime/cast/export; C=cache/runtime/cast; A=Runtime/app/cast; mkdir -p $C/{raw,cap,craft} cache/log $A/assets; echo '*' > $A/.gitignore; export R X C
 command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
 new() { for f in "${@:2}"; do [ "$1" -nt "$f" ] || return 0; done; return 1; }; export -f new           # true if $1 is missing or older than a source
-for s in summer autumn winter; do ! new $C/raw/people_$s.p9ca $X/people.py World/people*.py || python3 $X/people.py $s; done
+for s in summer autumn winter; do ! new $C/raw/people_$s.p9ca $X/crowd.py World/people*.py || python3 $X/crowd.py $s; done
 if [ ! -f $C/craft/craft_water.py ]; then git fetch -q origin lib/craft; for f in core rail water; do git show FETCH_HEAD:World/craft_$f.py > $C/craft/craft_$f.py; done; fi      # trains and boats: finished parts of lib/craft
 one() { n=$1; z=$C/cap/$n.npz; r=$C/raw/$n.p9ca
   if [ ! -f $z ]; then Tools/bl light $X/capture.py -- "$n" "$R/$z" > cache/log/cap_$n.log 2>&1 || { echo "FAILED $n: cache/log/cap_$n.log"; return 0; }; fi

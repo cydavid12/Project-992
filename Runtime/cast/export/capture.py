@@ -140,7 +140,12 @@ def record(frames, pose, skip=(), root=None):
             M = np.array(it.matrix_world); me = ob.data if ob.type == "MESH" else ob.to_mesh()
             if me is None or not len(me.polygons):
                 continue
-            n = len(me.vertices); co = np.zeros(n * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+            n = len(me.vertices); key = (*key, n)                                  # a damaged version of a mesh is a piece of its own
+            if key in dropped:
+                continue
+            if key not in parts and sum(k[:2] == key[:2] for k in parts) >= 4:
+                dropped[key] = "a new mesh every frame"; continue
+            co = np.zeros(n * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
             if key not in parts:
                 me.calc_loop_triangles(); nt = len(me.loop_triangles); F = np.zeros(nt * 3, np.int32); me.loop_triangles.foreach_get("vertices", F); LT = np.zeros(nt * 3, np.int32); me.loop_triangles.foreach_get("loops", LT); mi = np.zeros(nt, np.int32); me.loop_triangles.foreach_get("material_index", mi)
                 cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get("vector", cn); slots = [s.material for s in ob.material_slots] or list(me.materials) or [None]; LK = [look(ob, me, m, n) for m in slots]; keep = np.array([LK[min(k, len(LK) - 1)] is not None and LK[min(k, len(LK) - 1)]["kind"] != "haze" for k in mi], bool)
@@ -148,8 +153,6 @@ def record(frames, pose, skip=(), root=None):
                     dropped[key] = "volume or mist"; continue
                 parts[key] = dict(name=o.name, rest=co, F=F.reshape(-1, 3)[keep], N=cn.reshape(-1, 3)[LT].reshape(-1, 3, 3)[keep], mi=mi[keep], looks=LK, slots=[m.name if m else "none" for m in slots], M=np.zeros((T, 4, 4), np.float32), on=np.zeros(T, bool), P=None, VN=None, glow=np.zeros((T, len(slots), 3), np.float32)); order.append(key)
             p = parts[key]
-            if len(p["rest"]) != n:
-                dropped[key] = "point count changes"; continue
             p["M"][i], p["on"][i] = M, True
             for k, m in enumerate([s.material for s in ob.material_slots] or list(me.materials) or [None]):
                 if m and k < len(p["looks"]) and p["looks"][k]:

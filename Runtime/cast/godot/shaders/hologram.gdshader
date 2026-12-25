@@ -35,10 +35,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = colour * colour;
-	if (!FRONT_FACING) NORMAL = -NORMAL;
-
-
-
-	ALBEDO = (how.z > 1.5 ? c * glow : c * 0.5 + glow) * gain * lamp * 0.35;
+	// light in the air: bright at the edges, thin where it faces us, fine moving lines
+	vec3 n = normalize(NORMAL); float rim = pow(1.0 - abs(dot(n, normalize(VIEW))), 1.8);
+	float line = 0.72 + 0.28 * sin(FRAGCOORD.y * 1.6 + TIME * 9.0) * smoothstep(90.0, 25.0, length(VERTEX));
+	ALBEDO = colour * colour * wash * (0.10 + 1.5 * rim) * line * gain * lamp;
 }
