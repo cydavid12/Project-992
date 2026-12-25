@@ -5,6 +5,7 @@ uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D n_t : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D g_t : source_color, filter_linear_mipmap, repeat_enable;
 uniform float size = 2.4;
+uniform float room_nits = 110.0;
 uniform float base_z = 0.0;
 varying vec3 w;
 varying flat vec4 cu;
@@ -59,7 +60,7 @@ void fragment() {
 	g = mix(c * 0.55, g, max(ins, far));
 	float glass = m * max(ins, far) * (1.0 - fr) * float(!open && k0 != 3.0);
 	ALBEDO = mix(c, g, m);
-	EMISSION = glow * m * 110.0;
+	EMISSION = glow * m * (shop ? 110.0 : room_nits);
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(0.5, (tower ? 1.0 : 0.62) * mirror(reflect(v, n), w), glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;

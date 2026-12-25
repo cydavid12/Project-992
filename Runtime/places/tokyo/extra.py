@@ -78,10 +78,63 @@ def city_bridges(G):
     return _c["b"]
 
 
+def cables(G, K, PR):
+    """Spans between neighbouring concrete poles of the side streets and drops to the houses: [(a, b, radius, sag)]."""
+    from scipy.spatial import cKDTree
+    p = np.array([it[1] for it in PR.items if it[0] == "pole_concrete"])
+    out = []
+    if len(p) > 1:
+        t = cKDTree(p[:, :2])
+        r = np.random.default_rng(992)
+        done = set()
+        for i in range(len(p)):
+            d, k = t.query(p[i, :2], 4)
+            n = 0
+            for dd, j in zip(d[1:], k[1:]):
+                if n == 2 or not 12 < dd < 42 or (min(i, j), max(i, j)) in done:
+                    continue
+                l = LineString([p[i, :2], p[j, :2]])
+                if any(K.houses[q].poly.intersects(l) for q in K.tree.query(l)):
+                    continue
+                done.add((min(i, j), max(i, j)))
+                n += 1
+                x = (p[j, :2] - p[i, :2]) / dd
+                s = np.array([-x[1], x[0]])
+                for z, o, rad, sag in ((10.2, -.7, .011, .35), (10.2, 0, .011, .4), (10.2, .7, .011, .33), (8.4, .12, .016, .5), (6.4, .15, .035, .6), (5.9, .1, .022, .7), (5.6, .2, .016, .85)):
+                    out.append((np.r_[p[i, :2] + s * o, p[i, 2] + z], np.r_[p[j, :2] + s * o, p[j, 2] + z], rad, sag * dd / 30))
+            q = K.tree.query_nearest(Point(p[i, :2]), max_distance=9)
+            for h in q[:1]:
+                h = K.houses[h]
+                e = np.array(h.poly.exterior.interpolate(h.poly.exterior.project(Point(p[i, :2]))).coords[0])
+                for _ in range(int(r.integers(1, 4))):
+                    a = r.uniform(5.4, 8.6)
+                    out.append((p[i] + [0, 0, a], np.r_[e + r.uniform(-.8, .8, 2) * .4, h.base + min(h.H - .4, r.uniform(3.6, 6.5))], .009, .25))
+    _c["w"] = out
+
+
+def wires(m, B, lod):
+    x0, y0, x1, y1 = B.bounds
+    for a, b, rad, sag in _c.get("w", ()):
+        c = (a + b) / 2
+        if not (x0 <= c[0] < x1 and y0 <= c[1] < y1) or lod and rad < .012:
+            continue
+        n = 8 if lod == 0 else 4
+        t = np.linspace(0, 1, n + 1)[:, None]
+        q = a + (b - a) * t - np.array([0, 0, 1.]) * sag * 4 * t * (1 - t)
+        d = b[:2] - a[:2]
+        s = np.array([-d[1], d[0], 0]) / max(np.hypot(*d), 1e-6)
+        R = [s * rad, -s * rad * .5 + [0, 0, rad * .87], -s * rad * .5 - [0, 0, rad * .87]]
+        for i in range(3):
+            u, v = R[i], R[(i + 1) % 3]
+            m.quads("trim", np.stack([q[:-1] + u, q[1:] + u, q[1:] + v, q[:-1] + v], 1), col=np.array([.02, .02, .022, .6]))
+
+
 def tile(G, K, m, B, lod):
     if lod > 2:
         return
     x0, y0, x1, y1 = B.bounds
+    if lod < 2:
+        wires(m, B, lod)
     green = np.array([*C.srgb("6f8f86"), .7])
     for i, (p, z0, z1) in enumerate(rails(G)):
         c = p.representative_point()
