@@ -30,7 +30,7 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 
 ## How it works
 - **Sky:** tables after Hillaire 2020 in compute shaders, three-channel numbers fitted to a spectral sky (`tools/fit_spectrum.py`). **Air:** the same tables applied by depth after the sky is drawn, so far things fade into the exact horizon behind them. **Clouds:** ray-marched into a panorama that is densest ahead, one 64th of it per frame, two finished maps cross-faded and moved with wind and car. **Cloud shade:** the sun dims by the shade measured at the camera; distant ground is corrected for its own shade.
-- **Global light:** `P992StreetProbes`. **Lens:** shutter blur per object (0.5 of the frame), white balance that follows the light, film response, a 3.5 % veil, grain.
+- **Global light:** `P992StreetProbes`. **Lens:** shutter blur per object (0.5 of the frame), white balance that follows the light, film response, a 3.5 % veil, grain, a shoulder above 3 x display white (ends at 12) so that lamp outlines can be anti-aliased, single dark pixels taken out (`finish.gdshader`). Lamp glass: `P992StreetLamps.glass_nits()`, light over glass area.
 - **Engine fault worked around (4.8):** with camera attributes on, the sky's reflection map is multiplied by the exposure twice (`sky.cpp`, `baked_exposure`), so skylight all but vanishes. The rig applies the exposure itself.
 
 ## Tests

@@ -14,7 +14,7 @@ var density := 1.
 ## key: any id. corner: world position of the tile's corner (doubles in GDScript floats). mask: RGBA8 image texture, height: RF texture with one texel every height_step metres, relative to corner.y
 func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1.) -> void:
 	var mats := []; for L in LAYERS:
-		var sp: String = L[0].replace("{wild}", wild); var d: Dictionary = Nature.info()["_materials"]["leaf." + sp].p; var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/cover.gdshader"); m.set_shader_parameter("blade_px", Nature.BLADE)
+		var sp: String = L[0].replace("{wild}", wild); var d: Dictionary = Nature.info()["_materials"]["leaf." + sp].p; var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/cover.gdshader")
 		for k in d: if k != "card": m.set_shader_parameter(k, Color(d[k]) if d[k] is String else d[k])
 		for q in [["mask", mask], ["height_map", height], ["height_step", height_step], ["tile_rect", Vector4(corner_x, corner_z, size, size)], ["tile_y", corner_y], ["want", L[5]], ["lod_range", Vector2(L[2], L[3])], ["lawn_wear", wear]]: m.set_shader_parameter(q[0], q[1])
 		mats.append(m)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures and numbers from the real-time ocean without the app: godot --path Runtime/app -s res://ocean/check.gd -- out=/abs/dir bed=/abs/bed.f32 look=atlantic cam=x,y,z at=x,y,z wind=6,-2 swell=2.1,11.5,2.9,.2 depth=8 seconds=40 shots=30,31 step=.0333 boat=1
-var o: Dictionary = {"out": "/tmp", "bed": "", "look": "atlantic", "cam": "0,8,0", "at": "0,0,-60", "wind": "8,0", "swell": "0,10,0,.2", "depth": "8", "fetch": "300000", "seconds": "3", "shots": "3", "step": ".0333", "boat": "0", "fov": "50", "utc": "2026-06-21T16:00:00", "lat": "25.78", "lon": "-80.13", "cloud": ".3", "fog": "0", "fast": "0", "name": "s"}
+var o: Dictionary = {"out": "/tmp", "bed": "", "look": "atlantic", "cam": "0,8,0", "at": "0,0,-60", "wind": "8,0", "swell": "0,10,0,.2", "depth": "8", "fetch": "300000", "seconds": "3", "shots": "3", "step": ".0333", "boat": "0", "far": "", "rain": "0", "fov": "50", "utc": "2026-06-21T16:00:00", "lat": "25.78", "lon": "-80.13", "cloud": ".3", "fog": "0", "fast": "0", "name": "s"}
 var ocean: Ocean992; var cam := Camera3D.new(); var t := 0.0; var n := 0; var shots: Array = []; var log_h := []; var boat: MeshInstance3D; var busy := false; var rig := SkyRig.new(); var line := []
 func v(k: String) -> PackedFloat64Array: return PackedFloat64Array(Array(o[k].split(",")).map(func(q: String) -> float: return float(q)))
 func _initialize() -> void:
@@ -25,7 +25,9 @@ func _process(_d: float) -> bool:
 	if o.fast == "1" and shots.size() and t < float(shots[0]) - 1.0: dt = .099
 	t += dt; n += 1; var c := cam.position; var w := v("wind")
 	if boat: var a := t * .24; var p := Vector2(c.x, c.z) + Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized() * 45.0 + Vector2(cos(a), sin(a)) * 25.0; var y := -a - PI; var po := ocean.float_pose(p.x, p.y, y, 9, 2.8); boat.position = Vector3(p.x, po.y + .3, p.y); boat.rotation = Vector3(po.pitch, y, -po.roll); ocean.boats = [{"x": p.x, "z": p.y, "yaw": y, "speed": 6.0, "length": 9.0, "beam": 2.8, "draught": .5}]
-	rig.update(float(Time.get_unix_time_from_datetime_string(o.utc)) + t, float(o.lat), float(o.lon), {"cloud": float(o.cloud), "rain": 0.0, "fog": float(o.fog), "humidity": .6, "wetness": 0.0, "snow": 0.0, "snowfall": 0.0, "wind_x": w[0], "wind_z": w[1], "city_glow": 0.0}, dt)
+	if o.far != "": var b := v("far"); var f := Vector2(-sin(b[2]), -cos(b[2])) * b[3] * (t - float(shots[0] if shots.size() else t)); ocean.boats = [{"x": b[0] + f.x, "z": b[1] + f.y, "yaw": b[2], "speed": b[3], "length": 9.0, "beam": 2.8, "draught": .5}]      # far=x,z,yaw,speed at the first picture
+	RenderingServer.global_shader_parameter_set("p992_rain", float(o.rain))
+	rig.update(float(Time.get_unix_time_from_datetime_string(o.utc)) + t, float(o.lat), float(o.lon), {"cloud": float(o.cloud), "rain": float(o.rain), "fog": float(o.fog), "humidity": .6, "wetness": 0.0, "snow": 0.0, "snowfall": 0.0, "wind_x": w[0], "wind_z": w[1], "city_glow": 0.0}, dt)
 	ocean.set_state({"time": t, "level": 0.0, "wind": Vector2(w[0], w[1]), "camera": c, "origin_x": 0.0, "origin_y": 0.0, "origin_z": 0.0}); log_h.append(ocean.height_at(c.x - cam.global_basis.z.x * 60, c.z - cam.global_basis.z.z * 60))
 	if o.get("modes", "0") == "1" and t > 2.0 and line.size() < 6 and ocean._gpu.cpu.size() > 0 and (line.is_empty() or line[-1] != ocean._gpu.cpu_t[0]):
 		line.append(ocean._gpu.cpu_t[0])

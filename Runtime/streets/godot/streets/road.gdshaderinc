@@ -13,6 +13,8 @@ uniform float spots : hint_range(0, 1) = 0.5;
 uniform float cracks : hint_range(0, 1) = 0.4;
 uniform float tar : hint_range(0, 1) = 0.2;
 uniform float stud_scars : hint_range(0, 1) = 0.0;   // black glue rounds beside lines (Florida)
+uniform float relief = 1.0;                            // height of the stones
+uniform float streaks : hint_range(0, 1) = 0.0;        // rubber and dust drawn out along the lane
 uniform float grain = 1.0;                             // contrast of the stone grain
 uniform float mottle : hint_range(0, 1) = 0.35;         // large blotches from the 30 m aerial scan
 uniform float seam : hint_range(0, 1) = 0.5;
@@ -59,12 +61,13 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	Scan S; Road R; R.porous = 1.; R.spec = .5; R.cleared = 0.;
 	if (viewd > 80.) { S = Scan(vec3(1.), .5, vec2(0.), .85, 1.); } else {
 	Scan A = scan(road_ah, road_nra, float(layer_a), p / layer_size.x, pick);
+	S = A; if (layer_b != layer_a) {
 	Scan B = scan(road_ah, road_nra, float(layer_b), p / layer_size.y, 1. - pick);
-	S = blend(A, B, .5 + (mid - .5) * mottle); }
+	S = blend(A, B, .5 + (mid - .5) * mottle); } }
 	bool conc = sc == 1 || sc == 3;
 	vec3 base = albedo;
 	if (conc) { S = scan(road_ah, road_nra, 7., (sc == 1 ? vec2(s, x) : p.yx) / layer_size.w, pick); base = concrete; R.porous = .7; }
-	else if (age > .3 && viewd < 80.) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, smoothstep(.55, .95, slow * .7 + age * .5) * .8); }
+	else if (age > .3 && viewd < 80. && layer_old != layer_a) { float ow = smoothstep(.55, .95, slow * .7 + age * .5) * .8; if (ow > .02) { Scan O = scan(road_ah, road_nra, float(layer_old), p / layer_size.z, pick); S = blend(S, O, ow); } }
 	vec3 mac = texture(macro_ah, vec3(p / 30., 0.)).rgb / .18, mac2 = texture(macro_ah, vec3(p.yx / 83. + .37, 0.)).rgb / .18;
 	float M = dot(mac * mac2, vec3(.333));
 	S.c = pow(max(S.c, vec3(.01)), vec3(grain));
@@ -77,14 +80,22 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
 	float oil = 0.;
 #ifdef WEAR_MAP
-	tr = smoothstep(.03, .40, wear_px.r) * use; oil = smoothstep(.02, .30, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
+	tr = smoothstep(.03, .40, wear_px.r) * use; oil = smoothstep(.02, .20, wear_px.g) * use * 1.15 * (.35 + .75 * vnoise(p * .09) + .35 * (vnoise(p * vec2(9., 11.)) - .5));
 #else
 	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
 #endif
-	c *= 1. + tr * polish * .28; R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
+#ifdef WEAR_MAP
+	if (streaks > 0. && tr + oil > 0.) {   // lines of equal wear run along the lane, so noise over the wear value gives streaks along it, whatever way the street turns
+		float q = wear_px.r * 34. + wear_px.g * 23., z = vnoise(vec2(q, slow * 9.)) * .6 + vnoise(vec2(q * 2.7 + 7., slow * 17.)) * .4;
+		tr = clamp(tr * (1. + streaks * (z - .5) * 2.6), 0., 1.6); oil *= 1. + streaks * (z - .5) * 1.2; }
+#endif
+	c *= 1. + tr * polish * (polish > 0. ? .28 : .36); R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
 	c *= 1. - oil * oil_line * .55; R.rough -= oil * oil_line * .12;
 #ifdef WEAR_MAP
-	if (wear_px.a > .08) { float k = smoothstep(.10, .20, wear_px.a), rim = k * (1. - smoothstep(.20, .30, wear_px.a)); c = mix(c, albedo * mix(.55, .92, wear_px.a) * mix(vec3(1.), S.c, .8), k); R.rough = mix(R.rough, .8, k); c *= 1. - .35 * rim; }
+	if (wear_px.a > .05) {   // repairs: fresh ones are dark and close-grained, old ones have bleached; a thin tar seal along the cut
+		vec2 px = dFdx(p), py = dFdy(p); float dt = px.x * py.y - px.y * py.x; vec2 ga = vec2(dFdx(wear_px.a), dFdy(wear_px.a)); ga = vec2(ga.x * py.y - ga.y * px.y, ga.y * px.x - ga.x * py.x) / (abs(dt) < 1e-9 ? 1e-9 : dt);
+		float d = (wear_px.a - .12) / max(length(ga), .06) + (vnoise(p * 14.) - .5) * .02, fd = max(length(px), length(py)) * .5 + .004, k = smoothstep(-fd, fd, d), rim = (1. - smoothstep(.022, .022 + fd * 1.5, abs(d))) * min(1., .03 / fd) * smoothstep(.2, .45, vnoise(p * .7 + 60.));
+		c = mix(c, albedo * mix(.42, .80, wear_px.a) * mix(vec3(1.), S.c, .85) * (.9 + .2 * mid), k * .92); R.rough = mix(R.rough, .8, k); c = mix(c, vec3(.03), .8 * rim); R.rough = mix(R.rough, .55, rim); }
 #endif
 	// joints of the paver and settled gutter dirt
 	float ed = min(x, w - x);
@@ -94,7 +105,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	if (slab > 0. && sc == 3) { float js = abs(mod(s + slab * .5, slab) - slab * .5), jj = max(1. - smoothstep(.005, .012 + fs, js), 1. - smoothstep(.005, .012 + fx, ed)); c *= 1. - .6 * jj * min(1., .02 / fs + .3); R.n *= 1. - jj; }
 	if (sc == 1) { float js = abs(mod(s + 1.5, 3.05) - 1.525); c *= 1. - .55 * (1. - smoothstep(.004, .01 + fs, js)) * min(1., .03 / fs); }
 	float grit = smoothstep(.55, .0, e) * (.45 + .55 * mid) * step(0., e);
-	c = mix(c, c * vec3(.62, .56, .48), grit * .75); R.rough = mix(R.rough, .95, grit * .6);
+	c = mix(c, c * vec3(.58, .54, .48), grit * .75); R.rough = mix(R.rough, .95, grit * .6);
 	// cracks, sealed cracks, stains, spots
 	float cr = max(W.r, W2.r * .8) * smoothstep(1. - cracks * 1.1, 1.05 - cracks * .7, mix(slow, mid, .4)) * (1. - far * .6);
 	c *= 1. - .60 * cr * min(1., .5 + .012 / fx); R.ao *= 1. - .6 * cr;
@@ -126,5 +137,6 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 		float k = lm * keep; c = mix(c, lc * dirt, k); R.rough = mix(R.rough, .62, k); R.n *= 1. - .55 * k; R.porous *= 1. - .8 * k;
 	}
 	R.low = clamp(.50 * vnoise(p * .28 + 77.) + .25 * mid + tr * .22 + smoothstep(1.4, .1, e) * .42 * step(0., e), 0., 1.);
+	R.n *= relief;
 	R.cleared = clamp(tr * 1.1 + .35 * use, 0., 1.); R.alb = c; return R;
 }

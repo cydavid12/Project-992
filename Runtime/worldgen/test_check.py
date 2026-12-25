@@ -1,4 +1,4 @@
-"""Proves wg_check.py: plants one fault of every kind in a copy of a built tile and expects it to be reported. python3 Runtime/worldgen/test_check.py miami 11,-2"""
+"""Proves wg_check.py: plants one fault of every kind in a copy of a built tile and expects it to be reported. python3 Runtime/worldgen/test_check.py miami 11,-2 (one with a flyover, -15,1, for the low deck)"""
 import json
 import os
 import shutil
@@ -20,7 +20,7 @@ name = f"tile_{i}_{j}_lod0"
 
 
 def run():
-    subprocess.run([sys.executable, os.path.join(C.HERE, "wg_check.py"), slug, "--only", f"{i},{j},{i},{j}"], env={**os.environ, "P992_WORLDGEN": tmp}, capture_output=True, text=True)
+    subprocess.run([sys.executable, os.path.join(C.HERE, "wg_check.py"), slug, f"--only={i},{j},{i},{j}"], env={**os.environ, "P992_WORLDGEN": tmp}, capture_output=True, text=True)
     return json.load(open(os.path.join(tmp, slug, "validation.json")))["counts"]
 
 
@@ -51,7 +51,7 @@ def save(p, M):
 base = run() if fresh() else {}
 print("clean tile:", base)
 ok = True
-for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house"):
+for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house", "low deck"):
     p = fresh()
     if kind.startswith("object"):
         import wg_state
@@ -66,7 +66,12 @@ for kind in ("hole or double ground", "inside out", "ground off the surface", "o
         json.dump(I, open(p + ".json", "w"))
     else:
         M = meshes(p)
-        if kind.startswith("hole"):
+        if kind == "low deck" and ("bridges", "concrete") not in M:
+            print("not tested: low deck (no deck over a road in this tile; use one with a flyover)")
+            continue
+        if kind == "low deck":                                   # the deck sinks two and a half metres
+            M[("bridges", "concrete")][0][:, 1] -= 2.5
+        elif kind.startswith("hole"):
             k = ("ground", "asphalt")
             M[k][1] = M[k][1][:-60]
         elif kind == "inside out":
