@@ -1,6 +1,6 @@
 #include common
 render_mode diffuse_burley;
-varying vec4 cu;
+varying flat vec4 cu;
 varying vec3 w;
 #include roomfn
 void vertex() { cu = CUSTOM0; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; }
