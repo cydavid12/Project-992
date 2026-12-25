@@ -544,7 +544,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 
 ## The chase camera is 6.6 m behind the middle of the Porsche and 1.75 m up (Runtime/app/core/chase_camera.gd): metres that a vehicle standing behind keeps to its tail.
 func _keep(i: int) -> float:
-	return 15.4 if TALL.has(kind[i]) else 12.2
+	return 16.4 if TALL.has(kind[i]) else 13.2
 
 
 ## Is it still standing across a junction where others want to pass?
@@ -748,8 +748,8 @@ func _drive(i: int, dt: float) -> void:
 			acc = maxf(acc, -1.6 - 1.5 * close * close / (2.0 * maxf(gap - 2.0, 0.5)))
 		if fj == 0:                                           # the camera's space; when the Porsche has moved in closer than that it opens up again gently
 			var keep := 6.5 if vi < 3.0 and _in_crossing(i) else _keep(i)
-			var y := (keep + maxf(0.0, vi * 1.1 + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))) / maxf(gap, 0.5)
-			acc = minf(acc, maxf(am * (1.0 - y * y), -0.9 if gap < keep - 0.8 else -2.4))
+			var y := (keep + maxf(0.0, vi * 1.5 + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))) / maxf(gap, 0.5)
+			acc = minf(acc, maxf(am * (1.0 - y * y), -0.9 if gap < keep - 4.0 else -1.7 if gap < keep - 0.6 else -2.4))
 	for w in side.get(i, []):                                 # somebody beside it goes first where there is no room for two
 		acc = minf(acc, maxf(w[1], -2.4 if ego else -3.0))
 		if w[0] - f < 0.5 and vi < 0.1:
@@ -963,7 +963,7 @@ func _back_off(j: int, depth: int, stay := 15.0) -> bool:
 		if on[k] == 0 or k == j or _meet(_box(j, odo[j]), ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):      # already that close: rolling back can only help, and _never_touch watches
 			continue
 		if _meet(b, ln[j], wd[j] + 0.1, _box(k, odo[k]), ln[k], wd[k] + 0.1):
-			if k == 0 or depth > 4 or not _back_off(k, depth + 1, stay):
+			if k == 0 or depth > 8 or not _back_off(k, depth + 1, stay):
 				return false
 	odo[j] -= 0.07
 	pause[j] = now + stay                                     # and stays back until the other is through
@@ -1198,7 +1198,7 @@ func _side_by_side() -> void:
 			side.erase(i)
 		if park[i] > 0.0 or leave[i] > 0.0:
 			continue
-		var t := 0
+		var t := 1 if ln[i] >= 7.5 and lane_of(i) < g.nl and g.edge_lanes[g.lane_edge[lane_of(i)]] > 1 else 0      # long ones also in a bend between two lanes of one road
 		var p: PackedInt32Array = path[i]
 		var m := pi[i]
 		while m > 0 and start[i][m] > odo[i] - ln[i]:
@@ -1327,7 +1327,7 @@ func _who_first(i: int, j: int) -> void:
 		mm.lead = 0
 	var b: int = mm.lead
 	var u: int = i + j - b                                    # u waits for b
-	if b > 0 and still[u] > 2.0 and still[b] > 2.0 and lane_of(b) < g.nl and held[b].is_empty() and g.lane_len[lane_of(b)] - s_of(b) < 4.0:
+	if b > 0 and still[u] > 2.0 and still[b] > 2.0 and lane_of(b) < g.nl and held[b].is_empty() and g.lane_len[lane_of(b)] - s_of(b) < 7.0:
 		if _back_off(b, 0, 3.0):                                  # it stands at its line in the way of a long vehicle: rolls back a little
 			mm.free = 0.0
 			if not side.has(u):
@@ -1567,7 +1567,10 @@ func _think_lane(i: int) -> void:
 		if i == 0: lc_why = 1
 		return
 	var fore := _ahead(l, s, i)
-	if fore.x < 5.0 + v[i] * 0.5 + maxf(0.0, v[i] - fore.y) * 3.0:
+	var room_ := 5.0
+	if i > 0 and lane_of(0) == l and s_of(0) > s and s_of(0) - ln[0] - s < fore.x + 0.5:      # not through the camera behind the Porsche
+		room_ = _keep(i) + 5.0
+	if fore.x < room_ + v[i] * 0.5 + maxf(0.0, v[i] - fore.y) * 3.0:
 		if i == 0: lc_why = 2
 		return
 	var t := l + dirn
