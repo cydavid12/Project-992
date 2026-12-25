@@ -7,6 +7,7 @@ global uniform float p992_wetness;    // 0..1
 global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
 global uniform mat4 nature_shake;     // four hits: column xy = world xz, w = strength. No texture, no extra pass.
 global uniform float nature_shake_on; // 0 skips the work on every plant vertex
+global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

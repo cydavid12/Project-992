@@ -8,7 +8,7 @@ uniform vec3 col_new : source_color = vec3(.42, .52, .25);
 uniform vec3 col_dry : source_color = vec3(.50, .40, .26);
 uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false;
 uniform int bake = 0;                     // for impostors: 1 colour, 2 normal, 3 occlusion, 4 and 5 light through the crown (CUSTOM1)
-varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open;
+varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open; varying flat vec2 v_mean;      // v_mean: thinness and shade of the whole atlas, for leaves beyond p992_plain
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
@@ -24,6 +24,7 @@ void vertex() {
 	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc); w += n_shake(root, w, height * sc); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
 	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { w += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
 	if (f == 0.) VERTEX = vec3(0.);
+	if (card) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
 	if (card) { vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }
 }
 void fragment() {
@@ -39,7 +40,7 @@ void fragment() {
 #else
 		else if (a.a < .5) discard;          // every mip level keeps the covered share, so a hard edge neither thins nor fattens far crowns
 #endif
-		vec4 t = texture(tex_n, UV); vec2 b = t.rg * 2. - 1.; thin = t.b; ao *= mix(1., t.a, .75);
+		vec4 t = bake == 0 && -VERTEX.z > p992_plain ? vec4(.5, .5, v_mean) : texture(tex_n, UV); vec2 b = t.rg * 2. - 1.; thin = t.b; ao *= mix(1., t.a, .75);
 		c = a.rgb * mix(.68, 1.08, COLOR.r); n = normalize(TANGENT * b.x * .8 + BINORMAL * b.y * .8 + normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(v_soft, 0.)).xyz));
 	} else {
 		float t = COLOR.r, r = fract(UV2.y * 37.7 + t * 91.3); c = t < .5 ? mix(col_old, col_mid, t * 2.) : mix(col_mid, col_new, t * 2. - 1.);
