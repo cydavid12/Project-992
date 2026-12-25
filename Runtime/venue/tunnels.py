@@ -37,6 +37,7 @@ def scan(name, tint, sat=1.0, gamma=1.0):
 
 
 tb.p_scan = scan
+tb.SETS["turf"] = (lambda: scan("aerial_grass_rock", (.050, .092, .032), 1.0, .95), 7, 7)       # the film tint was mustard under a high sun
 
 
 def surface(place):
@@ -136,13 +137,28 @@ def frame_ring(place):
     return m.merged()
 
 
-def skirt(hooks):
-    """The kit ends 30 m beside the road: its land runs down to the ground on the far sides."""
-    r = np.asarray(hooks["rim"]); m = tt.TMesh(); c = np.array([0.0, BORE - 10])
-    d = r[:, :2] - c; d[:, 0] = np.sign(d[:, 0]) * 1.0; d[:, 1] = np.clip((c[1] - r[:, 1]) / 40, 0, 1) * -1; d /= np.linalg.norm(d, axis=1, keepdims=True)
-    K = np.linspace(0, 1, 9); fall = r[:, 2] + 2.5
-    P = np.stack([np.concatenate([r[:, :2] + d * (k * (8 + fall * 1.9))[:, None], (r[:, 2] - fall * tt.smooth(k))[:, None]], 1) for k in K], 1)
-    return P
+def skirt(k):
+    """The kit ends 30 m beside the road and 34 m behind the mouth: from there its land runs down to the ground, both faces drawn."""
+    m = tt.TMesh(); O = np.linspace(k.reach, -k.back, 30); W = k.width
+    el, er = float(k.edge("left", 0.0)), float(k.edge("right", 0.0))
+    left = np.stack([np.full(30, -el - W), BORE + O, np.asarray(k.land("left", O, np.full(30, W)), float)], 1)
+    right = np.stack([np.full(30, er + W), BORE + O, np.asarray(k.land("right", O, np.full(30, W)), float)], 1)
+    U = np.linspace(-el - W, er + W, 42); o = np.full(42, -k.back)
+    zz = np.where(U < 0, k.land("left", o, np.maximum(-U - el, 0)), k.land("right", o, np.maximum(U - er, 0)))
+    zz = np.where((U > -el) & (U < er), np.maximum(zz, k.top + .9), zz)
+    back = np.stack([U, BORE + o, zz], 1)
+    front = lambda p: np.stack([p[0] + np.array([0, 0, 0]), p[0]], 0)
+    line = np.concatenate([left, back[1:-1], right[::-1]]); n = len(line)
+    d = np.zeros((n, 2)); d[:30] = [-1, 0]; d[30:n - 30] = [0, -1]; d[n - 30:] = [1, 0]
+    for q in range(-6, 7):                                       # fan out round the two back corners
+        for c, w0, w1 in ((29, [-1, 0], [0, -1]), (n - 30, [0, -1], [1, 0])):
+            t = (q + 6) / 12; v = np.array(w0) * (1 - t) + np.array(w1) * t; d[c + q] = v / np.linalg.norm(v)
+    fall = np.maximum(line[:, 2], 0) + 2.5; K = np.linspace(0, 1, 9)
+    P = np.stack([np.concatenate([line[:, :2] + d * (x * (6 + fall * 1.8))[:, None], (line[:, 2] - fall * tt.smooth(x))[:, None]], 1) for x in K], 1)
+    A = np.cumsum(np.linalg.norm(np.diff(P, axis=1, prepend=P[:, :1]), axis=2), 1); along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    for fl in (True, False):
+        m.grid(P if fl else P - [0, 0, .03], np.stack(np.broadcast_arrays(A, along[:, None]), -1), k.P["top"], dict(hgt=np.full(A.shape, 3.0)), flip=fl)
+    return m.merged()
 
 
 def build(place):
@@ -166,15 +182,8 @@ def build(place):
                 else: s[q] = w
         s["ROAD"] = road_strip(surf, max(lo, 0), min(hi, BORE), items, scale)
         bpyless.write_mesh(f"{base}_{piece}", s); info["tris"][piece] = int(sum(len(w["i"]) // 3 for w in s.values()))
-    P = skirt(hooks); m2 = tt.TMesh(); half = len(P) // 2
-    for h, fl in ((P[:half], True), (P[half:][::-1], False)):
-        for a in (h,):
-            U = np.cumsum(np.linalg.norm(np.diff(a, axis=1, prepend=a[:, :1]), axis=2), 1)
-            m2.grid(a, np.stack(np.broadcast_arrays(U, a[:, :1, 1]), -1), k.P["top"], dict(hgt=np.full(a.shape[:2], 3.0)), flip=not fl)
-    back = np.stack([np.linspace(P[0, j], P[half * 2 - 1 if False else -1, j], 25) for j in range(P.shape[1])], 1)
-    m2.grid(back, np.stack(np.broadcast_arrays(np.arange(P.shape[1])[None] * 2.0, back[:, :1, 0]), -1), k.P["top"], dict(hgt=np.full(back.shape[:2], 3.0)))
     s = finish(mg, [], -1e9, 1e9, 1, False)
-    for q, w in finish(m2.merged(), [], -1e9, 1e9, 1, False).items():
+    for q, w in finish(skirt(k), [], -1e9, 1e9, 1, False).items():
         if q in s:
             b = len(s[q]["v"]); s[q] = {a: np.concatenate([s[q][a], w[a] + (b if a == "i" else 0)]) for a in w}
         else: s[q] = w
