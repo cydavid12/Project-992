@@ -17,7 +17,7 @@ static func globals() -> void:
 		if not ProjectSettings.has_setting("shader_globals/" + g[0]): V.global_shader_parameter_add(g[0], g[1], g[2])
 
 static var _cut := {}; static var _aa := false          # materials with a cut-out edge
-static func _shader(n: String, cut := false) -> Shader: return load("res://nature/shaders/%s%s.gdshader" % [n, "_msaa" if cut and _aa else ""])
+static func _shader(n: String, cut := false) -> Shader: return load("res://nature/shaders/%s%s.gdshader" % [n.trim_suffix("_solid") if cut and _aa else n, "_msaa" if cut and _aa else ""])
 ## Cut-out edges as covered samples while the viewport has MSAA; without it they are resolved by the temporal filter. NatureField calls it with the viewport's setting.
 static func msaa(on: bool) -> void:
 	if on == _aa: return
@@ -30,26 +30,28 @@ static func info() -> Dictionary:
 static func ranges(sp: String) -> Array:         # far limits of LOD 0, 1, 2 and of the impostor, metres
 	return info()[sp]["lod"]
 
-static func material(mat: String, sp: String, lod: int, bake := 0, shadow := false) -> ShaderMaterial:
-	var key := "%s|%s|%d|%d|%s" % [mat, sp, lod, bake, shadow]
+static func material(mat: String, sp: String, lod: int, bake := 0, shadow := false, fade := true) -> ShaderMaterial:
+	var key := "%s|%s|%d|%d|%s|%s" % [mat, sp, lod, bake, shadow, fade]
 	if _mats.has(key): return _mats[key]
-	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); m.shader = _shader(d["shader"], d.get("p", {}).get("card", false) and bake == 0 and not shadow)
+	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); var kind: String = d["shader"] + ("_solid" if d["shader"] in ["leaf", "bark"] and bake == 0 and (shadow or not fade) else ""); m.shader = _shader(kind, d.get("p", {}).get("card", false) and bake == 0 and not shadow)
 	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
 	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
 	if d["shader"] == "rock":
 		var G: Dictionary = info()["_ground"]
 		for q in [["ground_a", layers("a")], ["ground_n", layers("n")], ["layer", int(G[rock_layer].i)], ["foot", int(G[foot_layer].i)]]: m.set_shader_parameter(q[0], q[1])
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
-	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[lod]) if bake == 0 and not shadow else Vector2.ZERO); m.set_shader_parameter("bake", bake)
-	if d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow: _cut[m] = "leaf"
+	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[mini(lod, 3)]) if bake == 0 and not shadow and lod < 3 else Vector2.ZERO)
+	if lod == 2 and info().has(sp): m.set_shader_parameter("lod_least", Vector2(0., info()[sp].get("least", 0.))); m.set_shader_parameter("ends", bake == 0 and not shadow and not info()[sp].has("imp"))
+	m.set_shader_parameter("bake", bake)
+	if d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow: _cut[m] = kind
 	_mats[key] = m; return m
 
-static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false) -> Mesh:
-	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "") + ("s" if shadow else "")
+static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false, fade := true) -> Mesh:
+	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "") + ("s" if shadow else "") + ("" if fade else "w")
 	if not _mesh.has(k2):
 		var m: ArrayMesh = load(HOME + "mesh/%s.res" % key)
-		if bake or shadow: m = m.duplicate()
-		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake, shadow))
+		if bake or shadow or not fade: m = m.duplicate()
+		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake, shadow, fade))
 		_mesh[k2] = m
 	return _mesh[k2]
 
@@ -71,10 +73,18 @@ static func group(sp: String, items: Array, impostor := true, shadows := true) -
 static func impostor_mesh(sp: String, v: int) -> Mesh:
 	var key := "%s_%d_imp" % [sp, v]
 	if not _mesh.has(key):
-		var d: Dictionary = info()[sp]["imp"][v]; var q := QuadMesh.new(); q.size = Vector2(1, 1); var m := ShaderMaterial.new(); m.shader = _shader("impostor", true)
+		var d: Dictionary = info()[sp]["imp"][v]; var q := _card(d.get("bands", [[0., 1., .5]])); var m := ShaderMaterial.new(); m.shader = _shader("impostor", true)
 		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"])); m.set_shader_parameter("mid", d["y"])
-		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); q.material = m; _cut[m] = "impostor"; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
+		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); m.set_shader_parameter("lod_least", Vector2(info()[sp].get("least", 0.), 0.)); m.set_shader_parameter("rows", float(d.get("rows", 4))); m.set_shader_parameter("turn_mix", .3 if d.get("rows", 4) == 4 else .12); q.surface_set_material(0, m); _cut[m] = "impostor"; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
+
+## The card of a far plant, cut to the outline of its pictures: [top, bottom, half width] per band, as parts of the picture
+static func _card(bands: Array) -> ArrayMesh:
+	var v := PackedVector3Array(); var u := PackedVector2Array(); var n := PackedVector3Array(); var ix := PackedInt32Array(); var A := []; A.resize(Mesh.ARRAY_MAX)
+	for b in bands:
+		var i := v.size(); var w: float = minf(b[2], .5); for c in [[-w, b[0]], [w, b[0]], [w, b[1]], [-w, b[1]]]: v.append(Vector3(c[0], .5 - c[1], 0.)); u.append(Vector2(c[0] + .5, c[1])); n.append(Vector3.BACK)
+		ix.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
+	A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_TEX_UV] = u; A[Mesh.ARRAY_NORMAL] = n; A[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
 
 ## The ground layers as one texture array ("a": colour + height, "n": normal, roughness, occlusion)
 static func layers(k: String) -> Texture2DArray:

@@ -6,12 +6,18 @@ uniform vec3 col_old : source_color = vec3(.42, .40, .20);
 uniform vec3 col_mid : source_color = vec3(.30, .38, .18);
 uniform vec3 col_new : source_color = vec3(.42, .52, .25);
 uniform vec3 col_dry : source_color = vec3(.50, .40, .26);
-uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.);
+uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false;
 uniform int bake = 0;                     // 1 colour, 2 normal, for impostors
 varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open;
 
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; float f = bake > 0 ? 1. : n_fade(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, lod_range);
+	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+#ifdef N_SOLID
+	float f = 1.;
+#else
+	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, v_inst.w) : n_fade(root, eye, lod_range, v_inst.w, lod_least);
+	if (ends && bake == 0) { VERTEX *= f; f = step(.001, f); }
+#endif
 	v_open = vec4(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * CUSTOM1.xyz / length(MODEL_MATRIX[1].xyz), CUSTOM1.w);
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
 	v_up = VERTEX.y / height; v_soft = NORMAL;
@@ -21,7 +27,9 @@ void vertex() {
 	if (card) { vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }
 }
 void fragment() {
+#ifndef N_SOLID
 	if (bake == 0 && n_hidden(v_fade, FRAGCOORD.xy)) discard;
+#endif
 	vec3 c; float thin = 1., ao = COLOR.g; vec3 n = normalize(NORMAL);
 	if (card) {
 		vec4 a = texture(tex_a, UV, -1.); vec2 px = UV * vec2(textureSize(tex_a, 0)); float mip = .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))));

@@ -1,21 +1,21 @@
 // Far plants: one card with 16 compass views x 4 heights (0, 22, 45, 70 degrees), an octahedral-style atlas weighted toward the horizon because the camera drives on the ground.
 uniform sampler2D tex_a : source_color, filter_linear_mipmap, repeat_disable; uniform sampler2D tex_n : filter_linear_mipmap, repeat_disable;     // colour, cover; object-space normal, occlusion
-uniform vec2 size = vec2(10.); uniform float mid = 5.; uniform vec2 lod_range;
+uniform vec2 size = vec2(10.); uniform float mid = 5.; uniform vec2 lod_range; uniform vec2 lod_least = vec2(0.); uniform float rows = 4.; uniform float turn_mix = .3; instance uniform float field_q = 0.;       // rows: heights in the atlas (4: 0..70 degrees, 2: 0 and 23.3); turn_mix: half width of the zone where two views are mixed
 varying flat float v_fade; varying flat vec2 v_fr; varying flat vec4 v_i; varying flat vec2 v_turn; varying vec2 v_uv;
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); vec3 c = root + vec3(0., mid * s, 0.); vec3 d = cam - c; float el = clamp(atan(d.y, length(d.xz)), 0., 1.22); float yaw = atan(MODEL_MATRIX[0].z, MODEL_MATRIX[0].x);
-	float az = atan(d.x, d.z) + yaw; v_fr = vec2(az / TAU * 16., el / 1.2217 * 3.); v_turn = vec2(cos(yaw), sin(yaw)); v_i = INSTANCE_CUSTOM; v_fade = n_fade(root, cam, lod_range);
+	vec3 root = MODEL_MATRIX[3].xyz, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); vec3 c = root + vec3(0., mid * s, 0.); vec3 d = cam - c; float el = clamp(atan(d.y, length(d.xz)), 0., 1.2217 / 3. * (rows - 1.)); float yaw = atan(MODEL_MATRIX[0].z, MODEL_MATRIX[0].x);
+	float az = atan(d.x, d.z) + yaw; v_fr = vec2(az / TAU * 16., el / 1.2217 * 3.); v_turn = vec2(cos(yaw), sin(yaw)); v_i = INSTANCE_CUSTOM; v_fade = n_fade(root, cam, lod_range, field_q, lod_least);
 	vec3 f = normalize(d), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); float g = n_gust(root.xz), v = length(p992_wind) / 6.; vec3 p = c + (r * VERTEX.x * size.x + u * VERTEX.y * size.y) * s; p.xz += p992_wind / 6. * g * v * .0011 * pow(max(p.y - root.y, 0.), 2.);
 	VERTEX = v_fade == 0. ? vec3(0.) : (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz; v_uv = vec2(VERTEX.x * 0., 0.) + UV;
 }
-vec2 cell(vec2 uv, float a, float e) { return (vec2(mod(a, 16.), e) + clamp(uv, .012, .988)) / vec2(16., 4.); }
+vec2 cell(vec2 uv, float a, float e) { return (vec2(mod(a, 16.), e) + clamp(uv, .012, .988)) / vec2(16., rows); }
 void fragment() {
 	if (n_hidden(v_fade, FRAGCOORD.xy)) discard; 
 	// the four nearest views, blended without noise. Between two views the pictures do not match, so the cut goes down where they are mixed half and half
-	float a0 = floor(v_fr.x), fa = smoothstep(.2, .8, v_fr.x - a0), e0 = min(floor(v_fr.y), 2.), fe = smoothstep(.2, .8, v_fr.y - e0); vec2 gx = dFdx(v_uv) / vec2(16., 4.) * .6, gy = dFdy(v_uv) / vec2(16., 4.) * .6; vec4 a = vec4(0.), t = vec4(0.);
+	float a0 = floor(v_fr.x), fa = smoothstep(.5 - turn_mix, .5 + turn_mix, v_fr.x - a0), e0 = min(floor(v_fr.y), rows - 2.), fe = smoothstep(.5 - turn_mix, .5 + turn_mix, v_fr.y - e0); vec2 gx = dFdx(v_uv) / vec2(16., rows) * .6, gy = dFdy(v_uv) / vec2(16., rows) * .6; vec4 a = vec4(0.), t = vec4(0.);
 	for (int i = 0; i < 4; i++) {
 		float da = float(i & 1), de = float(i >> 1), w = mix(1. - fa, fa, da) * mix(1. - fe, fe, de); if (w < .01) continue;
-		vec2 uv = cell(v_uv, a0 + da, e0 + de); vec4 q = textureGrad(tex_a, uv, gx, gy); a += vec4(q.rgb * (q.a + .01), q.a + .01) * w; t += textureLod(tex_n, uv, 1.) * (q.a + .01) * w;
+		vec2 uv = cell(v_uv, a0 + da, e0 + de); vec4 q = textureGrad(tex_a, uv, gx, gy); a += vec4(q.rgb * (q.a + .01), q.a + .01) * w; t += textureLod(tex_n, uv, rows < 3. ? 0. : 1.) * (q.a + .01) * w;
 	}
 	float cover = a.a - .01, cut = .5 - .14 * (1. - abs(2. * fa - 1.)) - .14 * (1. - abs(2. * fe - 1.)); a.rgb /= a.a; t /= a.a; a.a = cover;
 #ifdef N_A2C
