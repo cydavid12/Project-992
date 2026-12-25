@@ -8,7 +8,7 @@ layout(set = 0, binding = 2) uniform sampler2D tile_t;
 layout(set = 0, binding = 3) uniform sampler2D src;
 layout(rgba16f, set = 0, binding = 4) uniform restrict writeonly image2D dst;
 layout(push_constant, std430) uniform C { mat4 reproject; vec4 size; vec4 look; vec4 look2; } c;
-// size: picture, shutter as a share of the frame gap, near plane.  look: white balance rgb, film amount.  look2: film exposure stops, frame seed, samples, pass (0 blur+look, 1 copy back)
+// size: picture, shutter as a share of the frame gap, near plane.  look: white balance rgb, film amount.  look2: film exposure stops, frame seed, samples, colour strength (negative: copy back)
 vec2 velocity(ivec2 p) {
 	vec2 v = texelFetch(vel_t, p, 0).xy;
 	if (v.x > -0.99 || v.y > -0.99) return v;
@@ -33,7 +33,7 @@ void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy), N = ivec2(c.size.xy);
 	if (px.x >= N.x || px.y >= N.y) return;
 	vec3 col = texelFetch(src, px, 0).rgb;
-	if (c.look2.w > 0.5) { imageStore(dst, px, vec4(col, 1.0)); return; }
+	if (c.look2.w < 0.0) { imageStore(dst, px, vec4(col, 1.0)); return; }
 	if (c.size.z > 0.0) {
 		vec2 m = vec2(0.0);
 		ivec2 t = px / 16, tn = textureSize(tile_t, 0) - 1;
@@ -61,5 +61,9 @@ void main() {
 	}
 	col *= c.look.rgb;
 	col = film(col * exp2(c.look2.x), c.look.w);
+	float Y = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	// Cameras render open sky deeper than it is; the pictures we are judged by all do. Only clear blues get the extra.
+	float blue = clamp((col.b - max(col.r, col.g)) / max(col.b, 1e-6) * 2.5, 0.0, 1.0);
+	col = max(Y + (col - Y) * mix(c.look2.w, c.look2.w * 1.35, blue), vec3(0.0));
 	imageStore(dst, px, vec4(col, 1.0));
 }

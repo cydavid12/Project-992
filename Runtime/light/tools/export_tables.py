@@ -18,6 +18,8 @@ for k, v in sky.WEATHER.items():
                 ci_scale=ci[0][5] if ci else 5200, direct=v["direct"], trans=v["trans"], vis_km=v["vis"], rain=v["rain"], snow=v["snow"], wind=v["wind"], dust=1. if k == "dust" else 0.)
 w["mist"].update(base=700, top=1500, cover=.8, ext=.012, scale=1700, layered=.6, fog_h=90)   # the ground layer of mist is fog, not cloud
 json.dump(dict(weather=w, alias=sky._ALIAS), open(OUT + "/weather.json", "w"), indent=0)
+P = ROOT + "/Runtime/places/"
+json.dump({d: json.load(open(P + d + "/light.json")) for d in sorted(os.listdir(P)) if os.path.exists(P + d + "/light.json")}, open(OUT + "/cities.json", "w"), indent=0)
 if len(sys.argv) > 1:
     N = 128; G = np.zeros((N, N, 4), np.float32); n = 0
     for l in gzip.open(sys.argv[1], "rt", encoding="latin1"):

@@ -23,6 +23,9 @@ Single ids: `/opt/scanpy/bin/python Runtime/scans/build.py make hydrant_red 'pla
 ## Surface: `cache/scans/surfaces/<id>/`
 `albedo.ktx2, normal.ktx2, orm.ktx2, height.ktx2` (also .png). `size_m` is the real width and height of one tile: UV = metres / size_m. `"decal": true` has opacity in the albedo alpha.
 
+## Colour in Godot
+Colour KTX2 files hold sRGB pixels but are flagged linear on purpose: Godot 4.8 otherwise decodes them twice and they come out far too dark. Sample them as `source_color` (StandardMaterial3D does). Files built before 25 December 05:00 UTC: run `Runtime/scans/get.sh` again or `ktxflag.py FILE...`. Checked on Linux only, not on Metal.
+
 ## Honest limits
 - `"scale": "estimated"`: a photo scan has no scale; we set the usual size of such an object.
 - Scans without a roughness map get one stated value per kind, varied a little by brightness. Some daylight remains in the colours.
