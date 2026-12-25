@@ -8,6 +8,8 @@ cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Run
 python3 -c "import numpy, scipy, shapely, pyproj, rasterio, osmium, pyarrow, lxml, mapbox_earcut, PIL" || { echo "python3 -m pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow"; exit 1; }
 geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug'])" "$W/districts/$slug.json")
 [ -f "cache/geo/$geo/place.npz" ] || python3 "$W/wg_import.py" "$slug"
+# trees measured in the laser scan (Runtime/nature/trees_lidar.py; NOAA and USGS, public domain), kept with the district because reading the scan again takes 3 GB
+[ ! -f "$W/districts/trees_$slug.json.gz" ] || [ -f "cache/nature/trees/$slug.json" ] || { mkdir -p cache/nature/trees; python3 -c "import gzip,sys;open(sys.argv[2],'wb').write(gzip.open(sys.argv[1]).read())" "$W/districts/trees_$slug.json.gz" "cache/nature/trees/$slug.json"; }
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
@@ -21,18 +23,44 @@ if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(ope
 own=$(python3 -c "import sys;sys.path.insert(0,sys.argv[1]);from wg_buildings import own;print(int(hasattr(own(sys.argv[2]),'plants')))" "$W" "$slug")
 if [ "$own" = 0 ]; then
   if [ -n "${SEEN:-}" ] || [ ! -f "$W/seen_$slug.json" ]; then python3 "$W/wg_seen.py" "$slug"; fi
-  if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; python3 "$W/wg_seen.py" "$slug" --plants; fi
+  if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; python3 "$W/wg_seen.py" "$slug" --plants || echo "note: plants not tested for visibility (python3 -m pip install numba embreex): all near the path are kept"; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
-python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
+python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
+# the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
+if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
+import hashlib, json, struct, sys
+try:
+    b = open("cache/director/%s.p9g" % sys.argv[1], "rb").read(); have = json.loads(b[12:12 + struct.unpack("<I", b[8:12])[0]]).get("network", {}).get("md5")
+except OSError: have = None
+sys.exit(have != hashlib.md5(open("cache/worldgen/%s/network.json" % sys.argv[1], "rb").read()).hexdigest())
+P
+then Runtime/director/build_all.sh "$slug" || echo "note: no road graph for this city (Runtime/director/build_all.sh $slug)"; fi
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"
 # always: classes added by other tracks are unknown until the project has been scanned again
 bash Runtime/app/tools/plug_in.sh || true
 # The pack needs a real renderer: with --headless Godot silently drops the positions of all instances.
 run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
-"${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
+pack() { "${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "$@" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }; }
+pack ${reg[@]+"${reg[@]}"} ${mats[@]+"${mats[@]}"}
 
-if [ -f "Runtime/facades/replace_$slug.json" ]; then GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"; fi      # hand-finished fronts
+if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts. Installing them can change the list of houses they replace: then those tiles are built once more
+  old=$(mktemp); cp "Runtime/facades/replace_$slug.json" "$old"
+  GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"
+  python3 - "$slug" "$old" > "$old.tiles" <<'P'
+import json, sys
+a, b = (set(json.load(open(f))["skip"]) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
+t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in a ^ b]
+if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
+P
+  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; pack "$r"; GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"; fi
+fi
+# files of an earlier build that the world no longer names
+python3 - "cache/worlds/$slug" <<'P'
+import json, os, sys
+k = {l["file"] for t in json.load(open(sys.argv[1] + "/world.json"))["tiles"] for l in t["lods"]}; old = [f for f in os.listdir(sys.argv[1]) if f.startswith("tile_") and f not in k]; [os.remove(os.path.join(sys.argv[1], f)) for f in old]; print(len(old), "old tile files removed")
+P
+bash Runtime/app/tools/plug_in.sh || true      # puts the road graph beside the new world
 if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
-python3 "$W/wg_check.py" "$slug" "${only[@]}" || echo "the check found faults: cache/worldgen/$slug/validation.json"
+python3 "$W/wg_check.py" "$slug" ${only[@]+"${only[@]}"} || echo "the check found faults: cache/worldgen/$slug/validation.json"

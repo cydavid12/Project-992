@@ -42,12 +42,16 @@ def load_seen(slug):
     return J["houses"], at
 
 
-def cull(m, i, j, cells):
-    """Keeps the triangles of a mesh that touch a cell of this tile that can be seen."""
+SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
+
+
+def cull(m, i, j, only, over=None):
+    """Keeps the triangles of a mesh that touch a cell of this tile that can be seen. over: cells of decks, whose lines and rails belong to the ground mesh."""
     o = C.Mesh()
-    if cells is None:
-        return o
     for mat, l in m.parts.items():
+        cells = only if over is None or mat in SURFACE else over if only is None else only | over
+        if cells is None:
+            continue
         for v, f, *q in l:
             p = np.concatenate([v[f], v[f].mean(1, keepdims=True)], 1)
             t = v[f].mean(1, keepdims=True)
@@ -162,7 +166,7 @@ def tile(ij):
         if detail and cells:
             g = G.tile_mesh(i, j, T, min(lod, 1))
             if SEEN is not None:
-                g, G.bridge_mesh = cull(g, i, j, cells.get("ground")), cull(G.bridge_mesh, i, j, cells.get("deck"))
+                g, G.bridge_mesh = cull(g, i, j, cells.get("ground"), cells.get("deck")), cull(G.bridge_mesh, i, j, cells.get("deck"))
             if g.parts:
                 nodes["ground"] = g
             if G.bridge_mesh.parts:
