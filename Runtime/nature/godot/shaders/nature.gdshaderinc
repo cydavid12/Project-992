@@ -1,0 +1,29 @@
+// Shared by every nature shader. Uses the app's globals (Runtime/app/API.md). nature_lod is created by Nature.globals().
+global uniform vec2 p992_wind;        // m/s, the way the air moves
+global uniform float p992_time;       // seconds
+global uniform vec3 p992_origin;      // world position of the moving origin
+global uniform float p992_snow;       // lying snow 0..1
+global uniform float p992_wetness;    // 0..1
+global uniform float nature_lod;      // distance factor: > 1 keeps detail farther out
+const float N_GUST = .5;
+
+float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }
+float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_wind * p992_time * .9; return .55 * n_noise(q / 23.) + .30 * n_noise(q / 8.3 + 17.) + .15 * n_noise(q / 3.1 + 5.); }
+
+// World-space offset for a vertex. sway: metres at a 6 m/s wind, phase 0..1 per branch, flutter: metres at the leaf tip
+vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float flutter) {
+	float v = length(p992_wind), s = v / 6.; float g = mix(1. - N_GUST, 1. + N_GUST, n_gust(wpos.xz)); vec2 d = p992_wind / max(v, .01); float t = p992_time;
+	float own = n_hash(root.xz); float f0 = 2.6 / sqrt(1. + .22 * height);                      // tall trees swing slowly
+	float bend = height * height * .00055 * s * s * g * g * (1. + .45 * sin(t * f0 + own * 6.28)); 
+	vec2 side = vec2(-d.y, d.x); vec2 o = d * (bend + sway * s * (g * .75 + .55 * sin(t * f0 * 1.9 + phase * 6.28))) + side * sway * s * .45 * sin(t * f0 * 1.45 + phase * 11.);
+	float fl = flutter * min(s, 1.8) * g; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
+	return vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y) + w * fl;
+}
+// Cross-fade between levels of detail: x = near limit, y = far limit (metres, before nature_lod). Returns 0 hidden .. 1 solid; negative sign = fading out
+float n_fade(vec3 root, vec3 cam, vec2 range) {
+	float d = distance(root, cam) / nature_lod; float a = range.x <= 0. ? 1. : smoothstep(range.x * .92, range.x * 1.04, d), b = range.y <= 0. ? 1. : 1. - smoothstep(range.y * .92, range.y * 1.04, d);
+	return b < 1. ? -b : a;
+}
+float n_dither(vec2 frag) { return fract(52.9829189 * fract(dot(floor(frag), vec2(.06711056, .00583715)))); }
+bool n_hidden(float fade, vec2 frag) { float t = n_dither(frag); return fade < 0. ? t > -fade : t < 1. - fade; }     // complementary, so two levels never leave a hole

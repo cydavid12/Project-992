@@ -33,10 +33,11 @@ S = {
     "heath": dict(H=.42, r=.006, wig=.14, bark="twig", stems=16, stem_ang=(8, 74), stem_r=.42, levels=[L(12, (.2, .98), (55, 32), .5, shape="dome", trop=(.3, .4), wig=.16, K=4)], cards=("maquis", 12, .52, 0, 0)),
     "bougainvillea": dict(H=2.1, r=.022, wig=.10, bark="twig", stems=13, stem_ang=(5, 68), stem_r=.35, levels=[L(4.5, (.15, .98), (50, 30), .5, shape="dome", trop=(.1, -.3), wig=.16, K=6)], cards=("bougain", 7.5, 1.1, 0, .3)),
 }
+DENSE = {'spruce': 1.5, 'cypress': 1.6, 'cedar': 1.4, 'larch': 1.5, 'liveoak': 2.2, 'plane': 2.2, 'locust': 2.0, 'pine': 1.6}
 AGE = [dict(), dict(), dict(size=.62, thin=1.0, dead=.02), dict(size=1.08, thin=.62, dead=.20)]
 
 def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, dead=.05, t0=.22):
-    M = json.load(open(os.path.join(ROOT, "cache/nature/twigs/twigs.json")))[atlas]["m"] * size; keep = (1, .40, .13)[lod]; grow = (1, 1.42, 2.25)[lod]
+    M = json.load(open(os.path.join(ROOT, "cache/nature/twigs/twigs.json")))[atlas]["m"] * size; per_m = per_m * DENSE.get(atlas, 1.8) * 1.45; size = size * .86; keep = (1, .62, .24)[lod]; grow = (1, 1.18, 1.72)[lod]
     i, k, q = vp._along(g, br, per_m * keep, t0); n = len(i)
     if lod: j = np.random.default_rng(3).random(n) < 1.02; i, k, q = i[j], k[j], q[j]
     n = len(i); q = np.where(g.random(n) < .22, 1.0, q); p, tan, r, sw = br.at(i, q); a = np.where(k % 2 == 0, 1., -1.) * g.uniform(.5, 1.15, n) * np.where(q > .97, .3, 1)
@@ -44,7 +45,7 @@ def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, d
     lev = unit(np.cross(tan, Z) + 1e-6); s2 = unit(lerp(s2, lev, flat)); d = unit(np.cos(a)[:, None] * tan + np.sin(a)[:, None] * s2 - droop * .5 * Z + g.normal(0, .12, (n, 3)))
     nh = unit(lerp(g.normal(0, 1, (n, 3)) + .5 * Z, np.tile(Z, (n, 1)), flat)); x = unit(np.cross(d, nh)); nr = np.cross(x, d); W = M * grow * g.uniform(.78, 1.15, n)
     deadb = np.random.default_rng(9).random(len(br)) < dead; cell = np.where(deadb[i] | (g.random(n) < .05), 3, g.integers(0, 3, n))
-    cols, rows = ((3, 3), (3, 2), (2, 2))[lod]; u, v = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows)); u, v = u.ravel(), v.ravel(); m = len(u); fold = .16 * (1 if cols == 3 else 0)
+    cols, rows = ((2, 3), (2, 2), (2, 2))[lod]; u, v = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows)); u, v = u.ravel(), v.ravel(); m = len(u); fold = .16 * (1 if cols == 3 else 0)
     P = p[:, None] + W[:, None, None] * ((u - .5)[None, :, None] * x[:, None] + v[None, :, None] * d[:, None] + (fold * abs(u - .5) * 2)[None, :, None] * nr[:, None]) - (W[:, None] * (.10 + .34 * max(droop, 0)) * v[None] ** 2)[..., None] * Z
     f = [[a, a + 1, a + cols + 1, a + cols] for r_ in range(rows - 1) for a in range(r_ * cols, r_ * cols + cols - 1)]; f = np.array(f)
     uv = np.stack([(cell % 2)[:, None] * .5 + u[None] * .5, (cell // 2)[:, None] * .5 + (1 - v[None]) * .5], -1); ph = br.phase[i]
@@ -76,6 +77,8 @@ PV = {  # trunk height per variant, dead hanging fronds, share of fronds
 def palm(name, var, lod):
     P, v = vp.PALMS[name], PV[name]; keep = dict(P); g = np.random.default_rng([zlib.crc32(name.encode()), var, 77])
     P.update(H=v["H"][var], n=v["n"][var], L=P["L"] * (1, 1.05, .82, .9)[var], r=P["r"] * (1, 1.04, .9, .95)[var])
+    if name == "palm_date" and lod == 0: P.update(pairs=50, width=P["width"] * 1.35)
+    if lod == 1: P.update(pairs=int(P["pairs"] * (1.8 if name != "palm_date" else 1)), width=P["width"] * .62)
     try: m = vp.palm(name, var, (1, 2, 3)[lod], "leaf", 0)
     finally: P.clear(); P.update(keep)
     n = v["dead"][var] + (name == "palm_coconut"); tz = max(float(q[:, 2].max()) for q, w in zip(m.v[:1], [0])) - .1; c = m.v[0][m.v[0][:, 2] > tz - .15].mean(0)
@@ -96,10 +99,10 @@ def fan_palm(name, var, lod):
     def fans(n, q, dead):
         a = np.arange(n) * vm.GOLDEN + g.normal(0, .2, n); el = np.radians(np.where(dead, g.uniform(-80, -50, n), 82 - 112 * q ** 1.1 + g.normal(0, 6, n))); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1)
         ln = np.where(dead, .8, 1.35) * g.uniform(.85, 1.1, n); pet = shoot(g, top + d * .12 - Z * .3 * q[:, None], d, ln, .017, .011, 6, .02, np.where(dead, -.2, -.45), stiff=.05); tubes(m, pet, (4, 3, 3)[lod], "palm.dead" if dead else "palm.rachis", .4)
-        s = (34, 17, 8)[lod]; i, k = np.repeat(np.arange(n), s), np.tile(np.arange(s), n); p, tan, _, sway = pet.at(i, np.ones(len(i))); sd, up = vm.side_up(tan); x = (k + .5) / s * 2 - 1; t = np.radians(112 * x); p = p + tan * (.32 * (1 - abs(x)))[:, None] - Z * (.12 * (1 - abs(x)))[:, None]
+        s = (36, 24, 9)[lod]; i, k = np.repeat(np.arange(n), s), np.tile(np.arange(s), n); p, tan, _, sway = pet.at(i, np.ones(len(i))); sd, up = vm.side_up(tan); x = (k + .5) / s * 2 - 1; t = np.radians(112 * x); p = p + tan * (.32 * (1 - abs(x)))[:, None] - Z * (.12 * (1 - abs(x)))[:, None]
         dr = np.cos(t)[:, None] * tan + np.sin(t)[:, None] * sd + (.42 * np.abs(np.sin(t)) + .07 * (-1.) ** k)[:, None] * up; l2 = 1.0 * (.70 + .3 * np.cos(t * .7)) * g.uniform(.88, 1.06, len(i)); tone = np.clip((g.random(n) if dead else .66 - .45 * q)[i] + g.normal(0, .07, len(i)), 0, 1)
-        vp._ribbons(m, p, dr, l2, np.full(len(i), .055 * 34 / s), np.where(dead, 1.9, 1.05) * g.uniform(.7, 1.3, len(i)), (4, 3, 2)[lod], "leaf.dead" if dead else "leaf.palm_fan", tone, sway, pet.phase[i], lod < 1)
-    n = (32, 30, 20, 20)[var]; fans(n, (np.arange(n) + g.random(n)) / n, False); n = (5, 7, 2, 12)[var]; fans(n, g.random(n), True); return m
+        vp._ribbons(m, p, dr, l2, np.full(len(i), .052 * 36 / s), np.where(dead, 1.9, 1.05) * g.uniform(.7, 1.3, len(i)), (4, 3, 2)[lod], "leaf.dead" if dead else "leaf.palm_fan", tone, sway, pet.phase[i], lod < 1)
+    n = (42, 38, 26, 26)[var]; fans(n, (np.arange(n) + g.random(n)) / n, False); n = (5, 7, 2, 12)[var]; fans(n, g.random(n), True); return m
 
 # ---- shrubs that are not trees
 def hedge(name, var, lod):
@@ -161,10 +164,10 @@ def export(job):
     for c in range(3): np.add.at(vn, L_[t[:, c]], e)
     vn = unit(vn + 1e-12); va = np.zeros(len(v)); [np.add.at(va, L_[t[:, c]], ar / 3) for c in range(3)]
     leafslot = np.array([s.split(".")[0] in ("twig", "leaf") for s in A["slots"]]); solid = np.zeros(len(v), bool); solid[L_[t[~leafslot[tm]].ravel()]] = True
-    big = v[:, 2].max() > .9; cov = np.where(solid, .35, .30 if any(s.startswith("twig") for s in A["slots"]) else .8); ao = occlusion(v, va * cov, vn) if len(v) > 60 else np.ones(len(v)); g = [name.startswith("g_")]; ao = np.clip(ao ** .9, .06, 1) if not g[0] else np.clip(.35 + .65 * v[:, 2] / max(v[:, 2].max(), .01), 0, 1)
+    big = v[:, 2].max() > .9; cov = np.where(solid, .35, .30 if any(s.startswith("twig") for s in A["slots"]) else .8); ao = occlusion(v, va * cov, vn) if len(v) > 60 else np.ones(len(v)); g = [name.startswith("g_")]; ao = np.clip(.10 + .90 * ao ** .8, .06, 1) if not g[0] else np.clip(.35 + .65 * v[:, 2] / max(v[:, 2].max(), .01), 0, 1)
     twig = np.zeros(len(v), bool); tw = np.array([s.startswith("twig") for s in A["slots"]]); twig[L_[t[tw[tm]].ravel()]] = True
     if twig.any():      # soft crown normal: away from the crown's middle axis, a little upward
-        q = v[twig]; c = q.mean(0); c[2] = lerp(q[:, 2].min(), q[:, 2].max(), .35); ext = np.ptp(q, 0) / 2 + .05; vn[twig] = unit(unit((q - c) / ext ** 1.0) * [1, 1, .8] + [0, 0, .25])
+        q = v[twig]; c = q.mean(0); c[2] = lerp(q[:, 2].min(), q[:, 2].max(), .35); ext = np.ptp(q, 0) / 2 + .05; so = unit(unit((q - c) / ext ** 1.0) * [1, 1, .8] + [0, 0, .25]); cn = vn[twig]; cn = cn * np.where((cn * so).sum(1, keepdims=True) < 0, -1, 1); vn[twig] = unit(so * .62 + cn * .48)
     parts, blob = [], b""; perm = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype("<f4")
     for s, nm in enumerate(A["slots"]):
         tt = t[tm == s]
