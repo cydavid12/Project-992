@@ -48,14 +48,14 @@ func _steer() -> void:
 	var elsewhere: bool = plan.place != main.slug
 	var goal: String = plan.place if elsewhere else plan.next
 	if goal != main.slug and not brings(goal): core.host = {"place": main.slug, "next": main.slug, "left": INF}; return     # no tunnel can bring it: the wallpaper cuts
-	core.host = {"place": plan.place, "next": plan.next, "left": plan.left if not elsewhere else 0.0}
+	core.host = {"place": plan.place, "next": plan.next, "left": plan.left if not elsewhere else 0.0, "portals": journey.usable()}
 	if goal == main.slug:
 		if journey.act.is_empty(): journey.cancel()
 	elif core.leaving or elsewhere or plan.left < 90.0: journey.prepare(goal)
 
 ## True while a tunnel can bring the wished place: the wallpaper then leaves the change to the drive. False: change with a cut (first start, long sleep).
 func brings(slug: String) -> bool:
-	return main.director.get("core") != null and not main.director.core.graph.portals_out.is_empty() and Journey.Link.have(slug) and Journey.Link.have(main.slug) and not journey.next.get("dead", false)
+	return main.director.get("core") != null and not journey.usable().is_empty() and Journey.Link.have(slug) and Journey.Link.have(main.slug) and not journey.next.get("dead", false)
 
 func due(slug: String) -> void:
 	var to: String = journey.act.get("to", main.slug)
