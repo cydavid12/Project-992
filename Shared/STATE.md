@@ -424,3 +424,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - 05:44: the twelve Ocean Drive fronts are hooked into the factory (worldgen merged). rt/facades paused by itself; next for it: more fronts 5th to 6.5th and 8.5th to 10th, variety, stucco relief, less uniform flood.
 - 05:47: app follows the set Miami path (880 m headless, 21 tiles). 1 of 15 desktop checks fails (shader reveal), to be repeated idle. venue install.sh: needs fetch_polyhaven + terrain_fetch_assets first and hides its error code (for venue's wake).
 - 05:50: ocean material errors fixed in the app (textures arrived late; ocean.gd _ready needs the same, for rt/ocean's wake); sea still not seen in a picture. plug_in copies the paths now.
+- 05:52: rt/place-new-york head merged (shutters, sheds, varied shops, steam built but unseen; lane rule and shop hook off for Miami, Miami not rebuilt with them). Faults: bags, no trees, too clean, no people.
