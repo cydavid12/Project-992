@@ -15,7 +15,7 @@ def main():
             s, n = k.split("|"); q = np.array(v).reshape(-1, 7)
             for r in q:
                 h, w = I[s]["var"][int(n)] if s in I and "var" in I[s] else (1, 1); w *= r[4] * (np.floor(r[5]) / 100 if r[5] >= 20 else 1); x, y = i * T + r[0], -(j * T + r[2])
-                if s != "tree_pit": (P if h * r[4] > 2.9 else low).append([x, y, w, s.startswith("palm")])
+                if s not in ("tree_pit", "root_heave"): (P if h * r[4] > 2.9 else low).append([x, y, w, s.startswith("palm")])
     P, low = np.array(P), np.array(low); at = lambda q: (shapely.distance(line, shapely.points(q[:, :2])) < a.reach, shapely.line_locate_point(line, shapely.points(q[:, :2])) // 1000); (fs, ks), (fp, kp), (fl, kl) = at(S), at(P), at(low); near = cKDTree(P[:, :2]).query(S[:, :2])[0] < 2.5; L = [0] * 8
     area = lambda q: shapely.union_all(shapely.buffer(shapely.points(q[:, :2]), q[:, 2] / 2)).area / 1e4 if len(q) else 0; print(" km  scanned  scan: trees (palms)  placed: trees (palms)  scan trees with one   crowns ha scan / placed  low plants")
     for k in range(int(line.length // 1000) + 1):

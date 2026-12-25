@@ -17,7 +17,7 @@ func add_tile(key, corner: Array, plants: Dictionary) -> void: plants = _known(p
 func remove_tile(key) -> void:
 	if tiles.has(key) and tiles[key].get("far"): tiles[key].far.queue_free()
 	tiles.erase(key); _pos = Vector3.INF
-const ALIAS := {"palm_fan": "palm_sabal", "ficus": "liveoak", "bougain": "bougainvillea", "fir": "spruce", "pine": "stone_pine", "maple": "plane", "cherry": "zelkova", "cedar_sugi": "spruce", "scrub": "maquis"}
+const ALIAS := {"gumbo_limbo": "liveoak", "banyan": "liveoak", "flamboyant": "liveoak", "seagrape_tree": "liveoak", "root_heave": "tree_pit", "palm_fan": "palm_sabal", "ficus": "liveoak", "bougain": "bougainvillea", "fir": "spruce", "pine": "stone_pine", "maple": "plane", "cherry": "zelkova", "cedar_sugi": "spruce", "scrub": "maquis"}
 func _known(d: Dictionary) -> Dictionary:      # other tracks may name plants that are not built: use the nearest kind, else leave them out and say so once
 	var o := {}
 	for k: String in d:

@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 
 T = 256
-TALL = ("palm_coconut", "palm_royal", "palm_sabal", "palm_date", "liveoak")
+TALL = ("palm_coconut", "palm_royal", "palm_sabal", "palm_date", "liveoak", "gumbo_limbo", "banyan", "seagrape_tree", "flamboyant")
 
 
 def sizes():
@@ -98,7 +98,7 @@ def place(slug):
                 R.append([k, v[s] + i * T, -(v[s + 2] + j * T), *[v[s + q] for q in (1, 3, 4, 5, 6)]])        # name, x, y, z, yaw, scale, hue, dry
     n0 = len(R)
     xy = np.array([q[1:3] for q in R])
-    pit = np.array([q[0].startswith("tree_pit") for q in R])
+    pit = np.array([q[0].startswith(("tree_pit", "root_heave")) for q in R])
     car = G.car.buffer(.12)
     shapely.prepare(car)
     decks = G.bridge_poly.buffer(1.0)

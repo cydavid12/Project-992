@@ -212,7 +212,7 @@ def main():
             P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in I.get("plants", {}).items() for s in range(0, len(v), 7)]
             q = os.path.join(C.ROOT, "cache", "worlds", a.slug, "nature", f"{i}_{j}.json")
             if os.path.exists(q):
-                P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in json.load(open(q))["plants"].items() if not k.startswith("tree_pit") for s in range(0, len(v), 7)]
+                P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in json.load(open(q))["plants"].items() if not k.startswith(("tree_pit", "root_heave")) for s in range(0, len(v), 7)]
             n += len(P)
             if P:
                 xy = np.array([p[1:] for p in P])

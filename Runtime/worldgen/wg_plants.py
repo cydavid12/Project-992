@@ -13,7 +13,7 @@ import wg_common as C
 from wg_ground import polys
 
 T = 256
-WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_sabal": .4, "palm_date": .5, "liveoak": .6, "seagrape": 1.4, "hedge": .8, "plane": .5, "locust": .35, "ginkgo": .3, "zelkova": .4}
+WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_sabal": .4, "palm_date": .5, "liveoak": .6, "gumbo_limbo": .5, "banyan": 1.1, "seagrape_tree": .5, "flamboyant": .5, "seagrape": 1.4, "hedge": .8, "plane": .5, "locust": .35, "ginkgo": .3, "zelkova": .4}
 
 
 class Plants:
@@ -39,7 +39,7 @@ class Plants:
         if len(self.paint.query(q.buffer(.8), predicate="intersects")):
             return False
         k = self.K.tree.query_nearest(q, max_distance=6, return_distance=True)
-        if len(k[1]) and k[1][0] < (wall + (.8 if sp in ("liveoak", "liveoak") else 0)):
+        if len(k[1]) and k[1][0] < (wall + (.8 if sp in ("liveoak", "gumbo_limbo", "banyan", "seagrape_tree", "flamboyant") else 0)):
             return False
         c = (int(p[0] // 4), int(p[1] // 4))
         n = int(near // 4) + 1

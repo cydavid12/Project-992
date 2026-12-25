@@ -25,7 +25,7 @@ def write(name, rgba, colour=True, cut=0.0):
 def twig(n):
     a, b = (cv2.imread(f"{C}/twigs/{n}_{s}.png", -1)[..., [2, 1, 0, 3]] / 255. for s in "an"); write(f"twig_{n}_a", a, True, .5); return write(f"twig_{n}_n", b, False)
 BARK = {   # material: scan, mean colour (daylight photographs), contrast kept, metres per tile, normal strength
-    "oak": ("Bark014", "6e6458", 1, 1.0), "smooth": ("bark_brown_01" if os.path.exists(f"{SRC}/ph/bark_brown_01") else "Bark006", "857a6a", .5, .9), "plane": ("bark_platanus", "a29a80", 1, 1.0), "birch": ("Bark012", "cfc9bd", .55, .8), "birch_twig": ("Bark012", "5b4a40", .6, .5),
+    "oak": ("Bark014", "6e6458", 1, 1.0), "smooth": ("bark_brown_01" if os.path.exists(f"{SRC}/ph/bark_brown_01") else "Bark006", "857a6a", .5, .9), "plane": ("bark_platanus", "a29a80", 1, 1.0), "gumbo": ("bark_platanus", "9c6446", .8, 1.1), "fig": ("Bark006", "8f887c", .6, 1.2), "slab": ("coral_gravel", "a8a298", .35, 1.2), "birch": ("Bark012", "cfc9bd", .55, .8), "birch_twig": ("Bark012", "5b4a40", .6, .5),
     "spruce": ("pine_bark", "6b5a4c", .9, 1.0), "larch": ("pine_bark", "7a624f", 1, 1.0), "pine": ("pine_bark", "86644b", 1.1, 1.3), "cypress": ("japanese_cedar_bark", "75685a", 1, 1.0), "sugi": ("japanese_cedar_bark", "7b5d49", 1, 1.0), "twig": ("Bark006", "574838", .5, .4),
     "palm_ring": ("palm_tree_bark", "a39c90", .8, 1.1), "palm_royal": ("palm_tree_bark", "bab5aa", .45, 1.6), "palm_date": ("palm_bark", "6f5c45", 1, .8), "palm_boot": ("palm_bark", "8a765c", .9, .6), "pit": ("forest_ground_04", "5d4c3b", 1, 1.0)}
 def bark(k):

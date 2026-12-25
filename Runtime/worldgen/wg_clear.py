@@ -131,7 +131,7 @@ def plants(R, slug, fix, log):
         J = json.load(open(f))
         changed = False
         for name, v in list(J["plants"].items()):
-            if name.startswith("tree_pit"):
+            if name.startswith(("tree_pit", "root_heave")):
                 continue
             keep = []
             for s in range(0, len(v), 7):

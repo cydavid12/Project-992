@@ -7,14 +7,13 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.join(ROOT, "World"))
 import vegetation_mesh as vm, vegetation_plants as vp
 from vegetation_mesh import Mesh, Z, TAU, unit, tubes, shoot, stamp
+import canopy          # broad-leaved street trees and lifted paving: own file
 OUT = os.path.join(ROOT, "cache", "nature", "mesh"); lerp = lambda a, b, t: a + (b - a) * t
 
 # ---- trees and shrubs with leaf cards. H, r, levels as in World/vegetation_plants.TREES; cards: atlas, per metre of last branches, size (x the atlas' metres), flat = lies level, droop
 def base(name, **k): s = copy.deepcopy(vp.TREES[name]); s.pop("needle", None); s.pop("leaf", None); s.pop("fruit", None); s.update(k); return s
 L = lambda per_m, t, ang, L, **k: dict(per_m=per_m, t=t, ang=ang, L=L, **{"trop": 0.1, "wig": .1, "K": 7, **k})
 S = {
-    "liveoak": dict(H=8.6, r=.30, wig=.05, bark="oak", flare=.6, gnarl=.05, levels=[L(2.3, (.20, .97), (74, 30), 5.6, shape="dome", trop=(.10, .3), wig=.17, K=11),
-        L(2.6, (.16, .98), (58, 40), .42, trop=.12, wig=.18, K=6, taper_l=.45), L(3.2, (.2, .98), (52, 38), .42, trop=.05, wig=.16, K=4, taper_l=.4)], cards=("liveoak", 5.2, 1.30, 0, .1)),
     "seagrape": dict(H=3.6, r=.05, wig=.12, bark="smooth", stems=7, stem_ang=(12, 52), stem_r=.35, levels=[L(3.6, (.2, .98), (60, 34), .50, shape="dome", trop=(.2, .4), wig=.15, K=6)], cards=("seagrape", 5.5, .95, 0, .1)),
     "locust": dict(H=11.0, r=.14, wig=.03, bark="oak", levels=[L(2.4, (.26, .98), (58, 26), 4.0, shape="vase", trop=(.15, .2), wig=.10, K=10), L(2.4, (.2, .98), (54, 40), .42, wig=.14, K=6, taper_l=.45)], cards=("locust", 5.2, 1.35, .45, .15)),
     "plane": dict(H=14.0, r=.21, wig=.025, bark="plane", levels=[L(2.1, (.24, .98), (60, 24), 4.4, shape="dome", trop=(.2, .3), wig=.09, K=10), L(2.2, (.2, .98), (54, 40), .42, wig=.13, K=6, taper_l=.45)], cards=("plane", 5.0, 1.15, .2, .1)),
@@ -185,7 +184,7 @@ def rock(name, var, lod):
     part = trimesh.Trimesh(v, f, process=False).split(only_watertight=False); q = max(part, key=lambda t: np.prod(np.ptp(t.vertices, axis=0))); v, f = np.asarray(q.vertices, np.float32), np.asarray(q.faces); n = (1600, 420, 90)[lod]; v, f = fs.simplify(v, f, 1 - n / len(f)) if len(f) > n else (v, f)
     v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1); v = (v - (v.min(0) + v.max(0)) / 2) / np.ptp(v[:, :2], axis=0).max(); v[:, 2] -= v[:, 2].min() + np.ptp(v[:, 2]) * .16; m = Mesh(); m.add(v, f, np.zeros(f.shape + (2,)), "rock.scan", .5); return m
 
-BUILD = {**{k: rock for k in ROCKS}, "tree_pit": pit, **{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}}
+BUILD = {**{k: rock for k in ROCKS}, "tree_pit": pit, **{k: tree for k in S}, **{k: palm for k in PV}, "palm_sabal": fan_palm, "hedge": hedge, "opuntia": opuntia, **{k: tuft for k in ("g_lawn", "g_leaf", "g_rough", "g_dune", "g_dry", "g_tussock")}, **canopy.BUILD}
 
 def occlusion(p, area, nrm):
     """Sky seen from each point through the plant itself: leaf area on a voxel grid, marched along 13 directions."""
@@ -235,7 +234,7 @@ def export(job):
     open(f"{OUT}/{name}_{var}_{lod}.bin", "wb").write(np.array([len(H)], "<i4").tobytes() + H + blob); return name, var, lod, int(len(t)), v.max(0).round(1).tolist(), round(float(ao[twig].mean() if twig.any() else ao.mean()), 2)
 
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True); names = sys.argv[1:] or list(BUILD); jobs = [(n, v, l) for n in names for v in range(4) for l in range(4 if BUILD[n] in (tree, palm, fan_palm) else 3)]; R = {}
+    os.makedirs(OUT, exist_ok=True); names = sys.argv[1:] or list(BUILD); jobs = [(n, v, l) for n in names for v in range(4) for l in range(4 if BUILD[n] in (tree, palm, fan_palm, canopy.tree) else 3)]; R = {}
     with cf.ProcessPoolExecutor(4) as ex:
         for r in ex.map(export, jobs): r[2] < 3 and R.setdefault(r[0], []).append(r[3]); (r[1] == 0 and r[2] == 0) and print(r, flush=True)
     p = f"{OUT}/tris.json"; J = json.load(open(p)) if os.path.exists(p) else {}; J.update(R); json.dump(J, open(p, "w")); [print(k, [v[i:i + 3] for i in range(0, 12, 3)]) for k, v in R.items()]

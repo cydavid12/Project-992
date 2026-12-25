@@ -23,6 +23,10 @@ T = {
     "maquis":   dict(set="LeafSet003", rot=0, m=.32, leaf=.045, wide=.62, n=120, shoots=8, hue="5d6b3f", old="7a6843", var=.3),
     "zelkova":  dict(set="LeafSet014", rot=0, m=.45, leaf=.065, wide=.8, n=70, shoots=6, hue="5d7836", old="a07038", var=.2),
     "bougain":  dict(set="LeafSet018", rot=0, m=.36, leaf=.050, wide=1.05, n=75, shoots=6, hue="5f7a38", old="8c8040", var=.22, bract="c42a78", bn=95),
+    # Miami's street trees: gumbo limbo (leaves of five to seven glossy leaflets), banyan and other figs (big leathery leaves), flamboyant (ferny leaves of a thousand leaflets, scarlet flowers at the ends)
+    "gumbo":    dict(set="LeafSet022", rot=0, m=.60, leaf=.078, wide=1.12, n=34, shoots=5, hue="66843a", old="b08a38", var=.2, droop=.25, pin=3),
+    "banyan":   dict(set="LeafSet022", rot=0, m=.60, leaf=.120, wide=1.10, n=62, shoots=6, hue="4b6a30", old="9a8a3a", var=.24),
+    "flamboyant": dict(fern=True, m=.80, leaf=.40, n=20, shoots=5, hue="6f9040", old="a08a3c", var=.16, droop=.3, bloom="d5301a"),
     "ginkgo":   dict(fan=True, m=.42, leaf=.066, wide=1.15, n=62, shoots=5, hue="7c9440", old="d2b038", var=.15),
     "cypress":  dict(set="LeafSet019", rot=90, m=.42, leaf=.15, wide=1.2, n=34, shoots=6, hue="46573a", old="6b5a3a", var=.25, up=1),
     "cedar":    dict(needle="tuft", m=.55, leaf=.032, n=80, shoots=8, hue="566a4c", old="75684a", var=.2, w=.0016),
@@ -97,7 +101,29 @@ def shoot(s, g, n, thin, lib):
         return (c if not (g.random() < .05) else .5 * c + .5 * old).astype(np.float32), .35 if dead else 1.
     def at(a, q):
         ax = axes[a]; f = q * 23; i = min(int(f), 22); p = ax[i] + (ax[i + 1] - ax[i]) * (f - i); d = ax[i + 1] - ax[i]; return p, np.arctan2(d[0], d[1])
-    if s.get("needle"):
+    XY = lambda v: (int(v[0] * px * 16), int((n - v[1] * px) * 16))
+    def stalk(ax, w0, w1, c, t=.1):
+        m = np.zeros((n, n), np.uint8); [cv2.line(m, XY(ax[i]), XY(ax[i + 1]), 255, max(1, int(round((w0 + (w1 - w0) * i / len(ax)) * px))), cv2.LINE_AA, 4) for i in range(len(ax) - 1)]
+        cv.put(m / 255., np.ones((n, n, 3), np.float32) * np.asarray(c, np.float32), np.zeros((n, n, 2), np.float32), t, 0, 0, 0, 0)
+    if s.get("fern"):           # twice pinnate: rachis, 11 to 15 pairs of plumes, each of 14 pairs of leaflets 7 mm long
+        for a, q, sg in items:
+            c, thr = colour(); p, th = at(a, q); th += sg * g.uniform(.5, 1.35) * (1 - .6 * (q > .9)); ln = s["leaf"] * g.uniform(.6, 1.0); r = bez(p, p + ln * np.array([np.sin(th), np.cos(th) - dr * .6]), sg * g.uniform(.05, .30)); stalk(r, .0024, .0012, c * .8)
+            m = np.zeros((n, n), np.uint8); col = np.zeros((n, n, 3), np.float32); nm = np.zeros((n, n, 2), np.float32); K = int(g.integers(11, 16)); tilt = g.uniform(.5, 1)
+            for k in range(2 * K):
+                x = (.16 + .84 * (k // 2 + .5) / K); i = min(int(x * 23), 22); d = r[i + 1] - r[i]; t = np.arctan2(d[0], d[1]) + (1 if k % 2 else -1) * (1.12 - .35 * x); b = r[i] + d * (x * 23 - i); L = .068 * np.sin(np.pi * np.clip(.16 + .8 * x, 0, 1)) ** .7 * tilt * g.uniform(.85, 1.1); u = np.array([np.sin(t), np.cos(t)]); v = np.array([u[1], -u[0]]); cc = c * g.uniform(.8, 1.2); N_ = 13
+                for j in range(N_):
+                    f = (j + .6) / N_; e = b + u * L * f; h = .0066 * (1 - .45 * f ** 3)
+                    for w in (-1, 1): o = e + (v * w * .95 + u * .30) * h; cv2.line(m, XY(e), XY(o), 255, max(2, int(round(.0030 * px))), cv2.LINE_AA, 4); cv2.line(col, XY(e), XY(o), tuple(map(float, cc * g.uniform(.85, 1.15))), max(3, int(round(.0040 * px))), cv2.LINE_8, 4); cv2.line(nm, XY(e), XY(o), (float(.45 * w * v[0]), float(.45 * w * v[1])), max(3, int(round(.0040 * px))), cv2.LINE_8, 4)
+            cv.put(m / 255., col, nm, thr, 0, 0, .30, 9)
+        red = hexc(s["bloom"])
+        for a in g.permutation(len(axes))[:0 if thin else 4]:       # loose heads of flowers above the leaves
+            p, th = at(a, 1.); 
+            for _ in range(int(g.integers(9, 17))):
+                o = p + g.normal(0, .052, 2) * [1.25, .8]; c = (red * np.exp(g.normal(0, .16)) * np.exp(g.normal(0, [.04, .22, .12]))).astype(np.float32); z = g.uniform(.026, .038); t0 = g.uniform(0, 6.28); sq = g.uniform(.45, 1)
+                for k in range(5):
+                    t = t0 + k * 1.257 + g.normal(0, .12); m = np.zeros((n, n), np.uint8); e = o + np.array([np.cos(t), np.sin(t) * sq]) * z * .62; cv2.ellipse(m, XY(e), (int(z * .55 * px * 16), int(z * .36 * px * 16)), -np.degrees(np.arctan2(np.sin(t) * sq, np.cos(t))), 0, 360, 255, -1, cv2.LINE_AA, 4)
+                    cv.put(m / 255., np.ones((n, n, 3), np.float32) * c * float(g.uniform(.72, 1.2)), np.ones((n, n, 2), np.float32) * np.array([.45 * np.cos(t), .45 * np.sin(t)], np.float32), .7, 0, 0, .22, 5)
+    elif s.get("needle"):
         k = s["needle"]; layers = 7
         for l in range(layers):                                     # back to front, each layer shades the ones below
             m = np.zeros((n, n), np.uint8); col = np.zeros((n, n, 3), np.float32); nm = np.zeros((n, n, 2), np.float32)
@@ -113,8 +139,9 @@ def shoot(s, g, n, thin, lib):
             cv.put(m / 255., col, nm, .6, 0, 0, .35, 5)
     else:
         L_, mean = lib
-        def leaf(a, q, sg, size, gain, thr, short=1.0):
-            p, th = at(a, q); c0, m0, n0 = L_[g.integers(len(L_))]; th += sg * g.uniform(.35, 1.25) * (1 - .55 * (q > .93)); th = th * (1 - .25 * dr) + np.sign(th) * dr * .9
+        def turned(a, q, sg): p, th = at(a, q); th += sg * g.uniform(.35, 1.25) * (1 - .55 * (q > .93)); return p, th * (1 - .25 * dr) + np.sign(th) * dr * .9
+        def leaf(a, q, sg, size, gain, thr, short=1.0, pose=None):
+            p, th = pose or turned(a, q, sg); c0, m0, n0 = L_[g.integers(len(L_))]
             tilt, roll = g.uniform(.35, 1), g.normal(0, .5); h0, w0 = m0.shape; k = size * px / h0; sx = k * s["wide"] * (abs(np.cos(roll)) * .85 + .15) * short; sy = k * (.45 + .55 * tilt)
             ct, st_ = np.cos(th), np.sin(th); R = np.array([[ct * sx, st_ * -sy], [st_ * sx, ct * sy]]); B = max(8, int(1.5 * size * px)); org = np.array([p[0] * px, n - p[1] * px]); o = np.floor(org).astype(int) - B; b2 = 2 * B
             A = np.c_[R, (org - o) - R @ np.array([w0 / 2, h0 * .985])]
@@ -124,8 +151,15 @@ def shoot(s, g, n, thin, lib):
             nn = W(n0); nn = np.dstack([ct * nn[..., 0] - st_ * -nn[..., 1], -(st_ * nn[..., 0]) + ct * nn[..., 1]])
             nn += np.array([np.sin(roll) * ct, -np.sin(roll) * st_]) * .7 + np.array([st_, ct]) * (1 - tilt) * .6
             cv.put(W(m0), W(c0) * gain, nn.astype(np.float32), thr, int(o[0]), int(o[1]), .42, max(3, int(size * px * .09)))
+        def compound(a, q, sg, c, thr):         # pairs of leaflets on a common stalk and one at its end
+            p, th = turned(a, q, sg); k = s["pin"]; ln = s["leaf"] * (1.0 + .62 * k) * g.uniform(.8, 1.1); d = np.array([np.sin(th), np.cos(th)]); r = bez(p, p + ln * d - np.array([0, ln * .12]), sg * g.uniform(0, .2)); stalk(r, .0022, .0014, c * .9)
+            for j in range(k, 0, -1):
+                i = int(23 * (.28 + .70 * j / k)); t = r[i] - r[i - 1]; t = np.arctan2(t[0], t[1])
+                for w in ([-1, 1, 0] if j == k else [-1, 1]): leaf(0, 0, 0, s["leaf"] * g.uniform(.8, 1.12) * (1.1 if w == 0 else 1), (c * g.uniform(.88, 1.12) / mean).astype(np.float32), thr, pose=(r[i], t + w * g.uniform(.75, 1.15)))
         for a, q, sg in items:
-            c, thr = colour(); leaf(a, q, sg, s["leaf"] * g.uniform(.65, 1.2), (c / mean).astype(np.float32), thr)
+            c, thr = colour()
+            if s.get("pin"): compound(a, q, sg, c, thr); continue
+            leaf(a, q, sg, s["leaf"] * g.uniform(.65, 1.2), (c / mean).astype(np.float32), thr)
         if s.get("bract"):
             br = hexc(s["bract"])
             for _ in range(s["bn"] // (3 if thin else 1)):
@@ -141,7 +175,7 @@ def bleed(c, a):                    # spread colour into the clear part so mipma
     return acc / np.maximum(ww, 1e-6)[..., None]
 
 def bake(name):
-    s = T[name]; lib = None if s.get("needle") else fan(s) if s.get("fan") else leaves(s); N = 2 * C
+    s = T[name]; lib = None if s.get("needle") or s.get("fern") else fan(s) if s.get("fan") else leaves(s); N = 2 * C
     A, NN = np.zeros((N, N, 4), np.uint8), np.zeros((N, N, 4), np.uint8); cover = []
     for k in range(4):
         c, a, nm, t, o = shoot(s, np.random.default_rng([zlib.crc32(name.encode()), k]), C * SS, k == 3, lib)
