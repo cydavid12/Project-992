@@ -2,17 +2,16 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "traffic.gdshaderinc"
 uniform float lamp_gain = 1.0;
-void vertex() { v_pos = VERTEX; }
+void vertex() { v_pos = VERTEX; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); }
 void fragment() {
-	int id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127);   // interpolated: can leave the array at triangle edges
-	 vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
+	int id = v_id; vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float px = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
 	if (mode == 1) { c = paint.rgb; metal = max(metal, 0.0) + paint.a; c *= mix(1.0, 0.45, paint.a * pow(1.0 - facing, 2.0)); c *= 1.0 + paint.a * 0.25 * (h13(floor(v_pos * 1500.0)) - 0.5) * smoothstep(0.0014, 0.0004, px); }
 	else if (mode == 2) c = accent.rgb;
 	else if (mode == 4) c = mix(paint.rgb, accent.rgb, ink(5.0, UV));
 	else if (mode == 5) c = mix(vec3(0.56, 0.57, 0.57), accent.rgb, ink(5.0, UV));
 	else if (mode == 6) { bool jp = accent.a > 1.5 && accent.a < 2.5; c = mix(accent.a < 0.5 ? vec3(0.62, 0.58, 0.50) : vec3(0.66), jp ? vec3(0.015, 0.10, 0.045) : vec3(0.02, 0.022, 0.03), ink(accent.a, UV)); }
-	else if (mode == 7) { c = vec3(0.006); glow = vec3(1.0, 0.42, 0.04) * 3.0 * ink(4.0, UV); }
+	else if (mode == 7) { c = vec3(0.006); glow = vec3(1.0, 0.42, 0.04) * 0.4 * ink(4.0, UV); }
 	else if (mode == 8) c = mix(c, vec3(0.075, 0.077, 0.08), smoothstep(0.35, 0.9, state.z));
 	else if (mode == 9) { float s = fract(state.z * 7.31); c = s < 0.25 ? vec3(0.55) : s < 0.55 ? vec3(0.012) : s < 0.75 ? vec3(0.35, 0.02, 0.015) : vec3(0.02, 0.06, 0.20); }
 	else if (mode == 10) c = mod(floor(v_pos.z / 0.034) + floor(v_pos.y / 0.034), 2.0) > 0.5 ? vec3(0.6) : vec3(0.012);

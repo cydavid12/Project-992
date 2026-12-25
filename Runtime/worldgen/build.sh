@@ -2,14 +2,14 @@
 # Build a district from nothing (or only what is missing) and install it where the app looks (user://worlds).
 #   Runtime/worldgen/build.sh miami [first|all]      first = Ocean Drive, Collins and 5th Street (about 4 minutes); all = the whole district
 # Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool.
+# Also apt: osmium-tool (without it the first import works, but slower).
 set -euo pipefail
 cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Runtime/worldgen
-export PYTHONPATH="$R/Runtime/streets${PYTHONPATH:+:$PYTHONPATH}"     # wg_props.py: street furniture; godot/pack_props.gd is a link to the same track
 python3 -c "import numpy, scipy, shapely, pyproj, rasterio, osmium, pyarrow, lxml, mapbox_earcut, PIL" || { echo "python3 -m pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow"; exit 1; }
 geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug'])" "$W/districts/$slug.json")
 [ -f "cache/geo/$geo/place.npz" ] || python3 "$W/wg_import.py" "$slug"
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
-mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
+mats=(); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 only=(); reg=()
 if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=(--only "$r"); reg=("$r"); fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
@@ -17,6 +17,6 @@ case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"
 # always: classes added by other tracks are unknown until the project has been scanned again
 "${GODOT:-godot}" --headless --path Runtime/app --import > /dev/null 2>&1 || true
-# a real renderer, not --headless: without one Godot has no pixels of a texture array and saves the street surfaces empty
-draw=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || draw=(env VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a "${GODOT:-godot}" --audio-driver Dummy)
-"${draw[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
+# The pack needs a real renderer: with --headless Godot silently drops the positions of all instances.
+run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
+"${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }

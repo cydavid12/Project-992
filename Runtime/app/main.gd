@@ -26,6 +26,7 @@ var _kinds := {}
 var _spare := {}
 var _label: Label
 var fall := Fall.new()
+var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
 var resumes := 0
 var off_map := 0
 var weather_fixed := {}       # the lab's weather; empty: the director's
@@ -36,6 +37,8 @@ var _cam_last := Vector3.ZERO
 func _ready() -> void:
 	opt = Options.new()
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
+		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	fixed_step = opt.num("step", 0.0)
@@ -107,6 +110,13 @@ func open_world(s: String) -> void:
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
 	if src == null: src = StandinWorld.new()
+	if nature: nature.queue_free(); nature = null
+	if src is WorldSource and not opt.has("no-nature") and ResourceLoader.exists("res://nature/nature_world.gd") and DirAccess.dir_exists_absolute(src.dir.path_join("nature")):
+		var code: GDScript = load("res://nature/nature_world.gd")
+		if code.can_instantiate() and FileAccess.file_exists("res://nature_assets/species.json"):
+			nature = code.new(); add_child(nature)
+			if not nature.setup(src.dir.path_join("nature")): nature.queue_free(); nature = null
+			else: nature.set_quality(Presets.nature_detail(preset_name))
 	tiles.start(src)
 	if director: director.queue_free()
 	director = null
@@ -171,10 +181,11 @@ func _frame(delta: float, eager: bool) -> void:
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
-	var c := cam.global_position; var shade: Vector3 = rig.sky_klux * rig.kcd_to_picture() / PI; var ambient := Color(shade.x, shade.y, shade.z)   # a white thing in open shade
+	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
-	var near: PackedFloat64Array = director.route_ahead(260.0, 10.0); rig.travel(car.position, near, origin, delta)
+	if nature: nature.follow(cam, origin)
+	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		# The sea has no textures until its first pass on the graphics chip; drawing it before that fails and can crash.
@@ -222,6 +233,7 @@ func set_quality(n: String) -> void:
 	if not Presets.TABLE.has(n): n = "balanced"
 	preset_name = n; governor.tier = Presets.ORDER.find(n)
 	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
+	if nature: nature.set_quality(Presets.nature_detail(n))
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.

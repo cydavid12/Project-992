@@ -33,6 +33,8 @@ func _init():
 	kit.set_night(rig.lamp_level)
 	for m in _glass: m.set_shader_parameter("level", rig.lamp_level)
 	for m in _signs: m.set_shader_parameter("level", rig.lamp_level)
+	if a.get("test", "") == "rough": for m in _glass: m.set_shader_parameter("glass_rough", 0.5)
+	if a.get("test", "") == "noprobe": probes.visible = false
 	var way := PackedVector3Array()
 	for i in 40: way.append(cam.position + Vector3(0, -1.5, -8.0 * i))
 	var n := 0

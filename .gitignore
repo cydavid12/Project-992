@@ -10,3 +10,6 @@ cache/
 __pycache__/
 # the parent repo ignores build/ and out/; nothing here uses those names
 *.whl
+libFOX*
+*.so
+*.so.*

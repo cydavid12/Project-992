@@ -17,7 +17,7 @@ import wg_state                                                            # noq
 from shapely.geometry import LineString, Point, box                        # noqa: E402
 
 T = 256
-G = K = PR = None
+G = K = PR = PL = None
 
 
 def wear(i, j, n=512):
@@ -112,8 +112,12 @@ def tile(ij):
             continue
         f = f"tile_{i}_{j}_lod{lod}"
         n = C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
+        if detail and lod < 3:
+            q = PL.tile(i, j)
+            if q:
+                inst["plants"] = q
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, "triangles": n, "instances": {k: len(v) for k, v in inst.items()}})
+        rec["lods"].append({"file": f, "level": lod, "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail:
         w = wear(i, j)
         if w is not None:
@@ -124,7 +128,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR
+    global G, K, PR, PL
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -134,11 +138,14 @@ def main():
     a = p.parse_args()
     t = time.time()
     G, K = wg_state.load(a.slug)
-    try:
-        import wg_props
-        PR = wg_props.Props(G, K)
-    except ImportError:
-        PR = None
+    sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+    import wg_plants
+    import wg_props                                                        # rt/streets: furniture, signals, lamps
+    PR = wg_props.Props(G, K)
+    from scipy.spatial import cKDTree
+    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
+    PL = wg_plants.Plants(G, K, PR)
+    print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
     D = G.D
     b = D["box"]
     todo = set()

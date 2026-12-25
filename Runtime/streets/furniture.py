@@ -222,7 +222,7 @@ if __name__ == "__main__":
         L = {}; tri = []
         for q in range(3):
             a = Asset(n, q); f(a, **k); V, T = a.arrays(); L[f"{n}_LOD{q}"] = (V, T); tri.append(len(T)); g = a.arrays(True)[1]; g.size and L.update({f"{n}_LOD{q}_pane": (V, g)})
-            if q == 0: col, lo, hi = a.col, V[:, :3].min(0), V[:, :3].max(0)
-        glb(os.path.join(OUT, n + ".glb"), L); d = float(np.linalg.norm(hi - lo)); r = float(np.clip(d * 9, 14, 60)); M[n] = dict(tris=tri, min=np.round(lo, 3).tolist(), max=np.round(hi, 3).tolist(), lod=[round(r), round(r * 3), round(float(np.clip(d * 90, 120, 900)))], collision=col, bytes=os.path.getsize(os.path.join(OUT, n + ".glb")))
+            if q == 0: col, lamps, lo, hi = a.col, a.lamps or {'lamp_acorn': [[0, 0, 3.7]], 'lamp_lantern': [[0, 0, 3.8]]}.get(n, []), V[:, :3].min(0), V[:, :3].max(0)
+        glb(os.path.join(OUT, n + ".glb"), L); d = float(np.linalg.norm(hi - lo)); r = float(np.clip(d * 9, 14, 60)); M[n] = dict(tris=tri, min=np.round(lo, 3).tolist(), max=np.round(hi, 3).tolist(), lod=[round(r), round(r * 3), round(float(np.clip(d * 90, 120, 900)))], collision=col, lamps=lamps, bytes=os.path.getsize(os.path.join(OUT, n + ".glb")))
     if not only: json.dump(M, open(os.path.join(HERE, "furniture.json"), "w"), indent=0)
     print(len(M), "assets, triangles LOD0", sum(m["tris"][0] for m in M.values())); print({n: m["tris"] for n, m in M.items()}); print("below ground:", [n for n, m in M.items() if m["min"][2] < -.35])

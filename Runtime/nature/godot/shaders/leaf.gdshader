@@ -40,5 +40,5 @@ void fragment() {
 	float sn = p992_snow * smoothstep(.15, .7, (INV_VIEW_MATRIX * vec4(n, 0.)).y + ao * .35) * smoothstep(.25, .7, ao); c = mix(c, vec3(.82, .86, .92), sn);
 	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = n; ROUGHNESS = mix(rough, .22, p992_wetness * .7); SPECULAR = .22; AO = ao; AO_LIGHT_AFFECT = .22;
 	BACKLIGHT = c * vec3(1.15, 1.25, .55) * through * thin * (1. - sn) * mix(.35, 1., ao);
-	EMISSION = vec3(0.);
+	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(n, 0.)).xyz; ALBEDO = vec3(0.); BACKLIGHT = vec3(0.); SPECULAR = 0.; AO = 0.; ROUGHNESS = 1.; EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : vec3(ao); }
 }

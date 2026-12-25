@@ -27,5 +27,33 @@ Set `TrafficCar.plate_style` once per place: 0 American, 1 European, 2 Japanese,
 No panel or part is named anywhere, so a changed car needs only a new run. `check_shading.py DIR` measures how far the reduced normals are from the finished car's.
 Grain finer than a texel (flakes, carbon weave, rubber, drops) is computed in `godot/shaders/`, and fades out before it can flicker.
 
+## Light units
+The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a tenth of that at night), brake about 9 000, daytime lamps about 60 000, dipped beam 25 000 candela at its brightest point. If the project setting is off, the same lamps fall back to picture units.
+
+## Triangles
+| level | used from | Porsche | sedan | supercar | bus |
+|---|---|---|---|---|---|
+| 0 | 0 m | 802 k (limit 900 k) | 64 k | 84-117 k | 77 k |
+| 1 | 4.6 m, traffic 13 m | 384 k (420 k) | 21 k | 28-35 k | 22 k |
+| 2 | 16 m, 38 m | 93 k (100 k) | 5.5 k | 7-8 k | 8 k |
+| 3 | 55 m, 100 m | 14 k (16 k) | 1.4 k | 1.5-1.8 k | 2 k |
+
+The chase camera shows level 1; shadows of levels 0 and 1 are cast by level 2. Textures: 4096 for the body at levels 0 and 1, 2048 per wheel type.
+
+## Checks
+`godot --headless --path Runtime/app --script res://vehicle/check.gd`: wheel spin, steering, springs, lamps, sizes of the Porsche and all 26 traffic kinds. Pictures: `Handoff/renders/vehicle_rt/`.
+
+## What still gives the car away
+1. Small bright or dark specks along panel edges and shut lines (reduced surfaces and occlusion texels meeting there).
+2. Wing carbon turns almost black against the light; Cycles keeps a sheen.
+3. Red reflectors in the bumper and the red latches are too dull.
+4. Reflections come from the app's probe and the sky: the car does not mirror itself (wing in the rear glass, sills in the blades).
+5. Mirror glass looks see-through from behind when it reflects plain road.
+6. The clear coat shares its normal with the base (engine limit), so raindrops look softer than in Cycles. Dirt hardly shows on the silver panels.
+7. Snow is a coating without thickness.
+8. Traffic: tyres have no tread, wheel arches are plain, far wheels do not turn beyond 38 m.
+
+**Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, more than about ten traffic cars at once.
+
 ## Test pictures
 `godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,chase34,wheel --hdri=/abs/sky.hdr` (options at the top of `godot/view.gd`); the Cycles picture with the same camera and light: `test/reference.py`.

@@ -9,7 +9,7 @@ def air(st):
 A.air = air
 for p in sys.argv[1:]:
     j = json.load(open(p + ".json")); G = np.fromfile(p + "_sky.bin", np.float16).reshape(192, 256, 4)[..., :3].astype(float)
-    st = sky.sky_state(j["slug"], j["when"], j["weather"]); d = j["sun_dir"]; body = np.array([d[0], -d[2], d[1]])
+    st = sky.sky_state(j["slug"], j["when"], j["weather"]); st["fog"]["visibility_m"] = j["vis"]; d = j["sun_dir"]; body = np.array([d[0], -d[2], d[1]])
     R = SUNC * A.sky_dome(st, body, 256, 192)                                   # rows -6..90 deg, columns azimuth -180..180
     el = A.EL0 + (np.arange(192) + .5) / 192 * 96; x = np.sign(el) * np.sqrt(abs(el) / 90); row = (x + .4) / 1.4 * 191
     i = np.minimum(row.astype(int), 190); f = (row - i)[:, None, None]; E = np.roll(G[i] * (1 - f) + G[i + 1] * f, 128, 1)

@@ -1,0 +1,168 @@
+class_name P992AppRig
+extends P992Light
+## Drop-in for Runtime/app/core/environment.gd. That file then holds one line: class_name SkyRig extends "res://light/app_rig.gd"
+
+var sun_dir := Vector3.UP
+var moon_dir := Vector3.DOWN
+var night := 0.0
+var glow_level := 0.6
+var _at := Vector2(999, 999)
+var _w := {}
+var _last_utc := -1.0
+var probes := P992StreetProbes.new()
+var lamps := P992StreetLamps.new()
+var _origin := Vector3.INF
+var _seen := {}
+var _poll := 0
+var cities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_here("data/cities.json")))
+var city: Dictionary = cities.miami
+const GLOBALS := ["p992_lit_home", "p992_lit_office", "p992_lit_shop"]   # share of windows lit now; see API.md
+
+func _init() -> void:
+	super()
+	manual = true
+	for g in GLOBALS:
+		if not ProjectSettings.has_setting("shader_globals/" + g): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	if OS.has_environment("P992_LIGHT"): quality = OS.get_environment("P992_LIGHT")   # test runs without a GPU: P992_LIGHT=test
+
+func shadow_distance(m: float) -> void:
+	P992Presets.shadows(self, m)
+
+## The director's numbers (cloud, rain, snowfall, fog, humidity, optional dust) as a weather of this rig. Continuous, so slow changes stay slow.
+static func from_director(d: Dictionary) -> Dictionary:
+	var cloud: float = d.get("cloud", 0.3)
+	var wet := maxf(d.get("rain", 0.0), 0.8 * float(d.get("snowfall", d.get("snowing", 0.0))))
+	var fog: float = d.get("fog", 0.0)
+	var dust: float = d.get("dust", 0.0)
+	var lay := maxf(smoothstep(0.62, 0.95, cloud), smoothstep(0.1, 0.5, wet) * cloud)
+	return {"base": lerpf(1300.0, 700.0, maxf(wet, 0.5 * lay)), "top": lerpf(lerpf(2500.0, 1900.0, lay), 4200.0, wet * lay), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(1600.0, 2500.0, lay),
+		"layered": lay, "ci_cover": 0.12 + 0.3 * cloud, "ci_od": 0.28, "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
+		"vis_km": 1.0 / (1.0 / lerpf(95.0, 25.0, pow(float(d.get("humidity", 0.5)), 2.0)) + 5.0 * pow(fog, 1.8) + 0.25 * wet + 0.5 * dust), "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet))}
+
+func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float) -> void:
+	if Vector2(lat, lon) != _at:
+		_at = Vector2(lat, lon)
+		var best := 1e9
+		for s in _tables.places:
+			var q: Dictionary = _tables.places[s]
+			var gap := absf(q.lat - lat) + absf(q.lon - lon)
+			if gap < best: best = gap; slug = s
+		place = _tables.places[slug].duplicate()
+		city = cities.get(slug, cities.miami)
+		night_k = city.balance_k
+		city_glow = city.city_glow
+		place.lat = lat; place.lon = lon
+		_w = {}
+		snap()
+	if absf(unix_utc - _last_utc) > 240.0: snap()
+	_last_utc = unix_utc
+	utc = unix_utc
+	var g := Time.get_datetime_dict_from_unix_time(int(unix_utc))
+	date = {"year": g.year, "month": g.month, "day": g.day}
+	var to := from_director(d)
+	if _w.is_empty() or delta <= 0.0: _w = to
+	else:
+		var k := 1.0 - exp(-delta / 15.0)
+		for n in to: _w[n] = lerpf(_w[n], to[n], k) if n != "vis_km" else 1.0 / lerpf(1.0 / _w[n], 1.0 / to[n], k)
+	weather = _w
+	_blend = 1.0
+	wind = Vector2(d.get("wind_x", 0.0), d.get("wind_z", 0.0))
+	step(delta)
+	if state.is_empty(): state = P992Almanac.at_days(place, utc / 86400.0 - 10957.5)
+	sun_dir = state.sun_dir
+	moon_dir = state.moon_dir
+	night = lamp_level
+	var rs := RenderingServer
+	rs.global_shader_parameter_set("p992_night", night)
+	rs.global_shader_parameter_set("p992_wind", _wind)
+	for k in ["wetness", "rain", "snow"]: rs.global_shader_parameter_set("p992_" + k, float(d.get(k, 0.0)))
+
+	var h := fposmod(unix_utc / 3600.0 + place.utc + P992Almanac.dst_hours(place.dst, date.year, floorf(unix_utc / 86400.0)), 24.0)
+	var dark := smoothstep(0.0, 0.5, lamp_level)
+	rs.global_shader_parameter_set("p992_lit_home", by_hour(city.windows.home, h) * dark)
+	rs.global_shader_parameter_set("p992_lit_office", by_hour(city.windows.office, h) * maxf(dark, 0.35))
+	rs.global_shader_parameter_set("p992_lit_shop", 1.0 if h > 8.0 and h < city.shop_close or h + 24.0 < city.shop_close else 0.12)
+	# The app's presets switch SDFGI on; it is replaced by the street probes. Fog in the volume is only for beams in thick air.
+	env.sdfgi_enabled = false
+	env.ssao_radius = 5.0; env.ssao_intensity = 2.6
+	var murk: float = 3.912 / (weather.vis_km * 1000.0)
+	env.volumetric_fog_enabled = murk > 0.0008
+	env.volumetric_fog_density = murk * 0.3
+	env.volumetric_fog_sky_affect = 0.0
+	env.fog_enabled = false
+
+	_follow(delta)
+
+## The app needs no call for this: the rig sits under the app's main node and reads the car, the route and the moving origin there.
+func _follow(delta: float) -> void:
+	var m := get_parent()
+	if m == null or not ("director" in m and "car" in m and "origin" in m) or m.director == null or m.car == null: return
+	travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
+	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
+
+static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, closed over midnight
+	var k := []
+	for x in t: k.append(float(x))
+	k.sort()
+	var get_v := func(x): for y in t: if is_equal_approx(float(y), x): return float(t[y])
+	for i in k.size():
+		var a: float = k[i]
+		var b: float = k[i + 1] if i + 1 < k.size() else k[0] + 24.0
+		if h >= a and h < b: return lerpf(get_v.call(a), get_v.call(k[(i + 1) % k.size()]), (h - a) / (b - a))
+	return get_v.call(k[0])
+
+## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
+func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
+	if probes.get_parent() == null:
+		add_child(probes); add_child(lamps)
+		if quality in ["test", "low"]: probes.ahead = 2; lamps.real_lights = 14
+	var o := Vector3(origin[0], origin[1], origin[2])
+	if _origin != Vector3.INF and o != _origin:
+		probes.shift(_origin - o); lamps.shift(_origin - o)
+	_origin = o
+	var way := PackedVector3Array()
+	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
+	probes.update(car, way, dt)
+	_poll -= 1
+	if _poll <= 0:   # tiles announce lamps with a node in group "p992_lamps": meta "lamps" Array[Transform3D] in the node's space, meta "kind"
+		_poll = 20
+		var now := {}
+		for n in get_tree().get_nodes_in_group("p992_lamps"):
+			now[n.get_instance_id()] = true
+			if not _seen.has(n.get_instance_id()):
+				var at: Array[Transform3D] = []
+				for t in n.get_meta("lamps"): at.append(n.global_transform * t)
+				lamps.add_group(n.get_instance_id(), at, n.get_meta("kind", "led"))
+		if m_tiles():
+			for n in m_tiles().find_children("lamp_*", "MultiMeshInstance3D", true, false) + m_tiles().find_children("signal_mast_lamp*", "MultiMeshInstance3D", true, false):
+				if String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the same posts again, coarser
+				var id: int = n.get_instance_id()
+				if _seen.has(id) or lamps.adopt(n, city): now[id] = true
+		for k in _seen: if not now.has(k): lamps.remove_group(k)
+		_seen = now
+	var cam := get_viewport().get_camera_3d()
+	if cam: lamps.update(cam, lamp_level, self)
+
+func m_tiles() -> Node:
+	var m := get_parent()
+	return m.tiles if m and "tiles" in m and m.tiles is Node else null
+
+func cut() -> void: probes.cut()
+
+## For the stand-in world only, which has no lamps: light without poles along the route.
+func standin_lamps(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array) -> void:
+	if lamps._groups.has("standin"): return
+	var at: Array[Transform3D] = []
+	var a := car
+	var run := 0.0
+	for i in range(0, route.size() - 2, 3):
+		var b := Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2])
+		var l := a.distance_to(b)
+		while run < l:
+			var d := (b - a) / l
+			var side := d.cross(Vector3.UP) * (8.0 if at.size() % 2 == 0 else -14.0)
+			at.append(Transform3D(Basis.looking_at(d), a + d * run + side + Vector3.UP * 9.5))
+			run += 19.0
+		run -= l
+		a = b
+	if at.size() > 4: lamps.add_group("standin", at, "led_warm")

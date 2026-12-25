@@ -7,7 +7,7 @@ a = sys.argv[sys.argv.index("--") + 1:]; frame, mesh, out, size, spp = int(a[0])
 bpy.ops.wm.open_mainfile(filepath=os.path.join(CACHE, "iceland_%04d%s.blend" % (frame, "_old" if mesh == "old" else ""))); sc = bpy.context.scene; r = sc.render
 if mesh != "old":
     import water_ocean_bpy as WB
-    name = mesh.split("_mesh_")[0]; q = np.load(os.path.join(CACHE, mesh)); st = np.load(os.path.join(CACHE, a[5] if a[5].endswith(".npz") else name + "_%06d.npz" % (int(mesh[-9:-4]) * 10))); st = {k: st[k] for k in ("angle", "origin", "dx", "h", "dry", "zb")}
+    name = mesh.split("_mesh_")[0]; q = np.load(os.path.join(CACHE, mesh)); st = np.load(os.path.join(CACHE, name + "_%06d.npz" % (int(mesh[-9:-4]) * 10))); st = {k: st[k] for k in ("angle", "origin", "dx", "h", "dry", "zb")}
     for o in list(sc.objects):
         if o.type == "MESH" and o.name.startswith("P992_Ice_Land"):
             if o.data.users > 1: o.data = o.data.copy()
