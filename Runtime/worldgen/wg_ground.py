@@ -231,6 +231,7 @@ class Ground:
         z, best = np.full(len(l.p), np.nan), np.full(len(l.p), 6.0)
         l.rail = [None, None]
         l.pier = None
+        l.guess = any("note" in r for r in R)                   # partly or wholly estimated
         for r in R:
             q = np.array(r["line"], float)
             s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]
@@ -246,7 +247,7 @@ class Ground:
         return np.interp(l.s, l.s[ok], z[ok]) if ok.mean() > .6 else None
 
     CLEAR = 4.95                                                 # metres kept free under a deck over a road
-    THIN = .75                                                   # least depth of a deck over a road
+    THIN = .55                                                   # least depth of a deck over a road
 
     def deck_heights(self):
         """Heights of all links. Deck ends meet the ground or each other without a step; decks over roads keep their clearance."""
@@ -324,11 +325,16 @@ class Ground:
             need = [(s, d) for s, d in need if .01 < d < 3.6]    # more than that: the other deck lies above this one, or this one is on the ground
             if not need:
                 continue
+            up = max(d for _, d in need)
+            l.wanted = getattr(l, "wanted", None) or up
+            l.lifted = getattr(l, "lifted", 0.0)
+            if l.lifted > 1.3 * l.wanted + .05:                  # held down by its end on the ground: more lift elsewhere does not help
+                continue
             moved = True
-            l.lifted = max(d for _, d in need)
+            l.lifted += up
             c = float(np.mean([s for s, _ in need]))
             flat = max(abs(s - c) for s, _ in need) + 4
-            reach = flat + max(20.0, 52 * l.lifted)
+            reach = flat + max(20.0, 52 * up)
             todo, seen = [(l, c, 0.0)], {}
             while todo:                                          # along the bridge and on into the decks that join it
                 m, s, far = todo.pop(0)
@@ -339,13 +345,12 @@ class Ground:
                     k, e = key(m.p[i]), float(x[i])
                     if e < reach and k not in ground:
                         todo += [(n, float(n.s[j]), e) for n, j in at[k] if id(n) not in seen]
-            hold = {}
             for m, g in seen.values():                           # towards the ground the lift has to end
-                w = g * l.lifted
+                w = g * up
                 for i in (0, -1):
                     if key(m.p[i]) in ground:
                         x = m.s if i == 0 else m.length - m.s
-                        w = np.minimum(w, np.interp(x, [0, 6, 6 + max(20.0, 30 * l.lifted)], [0, .02, l.lifted]))
+                        w = np.minimum(w, np.interp(x, [0, 6, 6 + max(20.0, 30 * up)], [0, .02, up]))
                 m.z = m.z + w
         return moved
 

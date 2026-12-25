@@ -8,11 +8,9 @@ sys.path[:0] = [H, os.path.join(R, 'Runtime/worldgen'), os.path.join(R, 'World')
 import county, decks, points, wg_state
 def surface(K, near):
     """Houses as (outline, roof, pitch), low ones first."""
-    return sorted(((h.poly, h.roof_z, (h.scan or {}).get('pitch', .42) if h.pitched else 0.0, h) for h in near), key=lambda t: t[1])
+    return sorted(((h.poly, h.roof_z, (getattr(h, 'scan', None) or {}).get('pitch', .42) if h.pitched else 0.0, h) for h in near), key=lambda t: t[1])
 def roof_error(K, base, ids, src):
     """Mean absolute error per house. base: the houses whose footprints are tested; K: the model under test."""
-    by = {}
-    for h in K.houses: by.setdefault(h.id.split('#')[0], []).append(h)
     r = {}
     tiles = {}
     for h in base:
@@ -26,7 +24,7 @@ def roof_error(K, base, ids, src):
             b = h.poly.bounds; a0, a1 = np.searchsorted(q['x'], (b[0], b[2])); p = q[a0:a1]; p = p[(p['y'] > b[1]) & (p['y'] < b[3])]; m = shapely.contains_xy(h.poly.buffer(-.8), p['x'], p['y']) & (p['z'] > h.zg.min() + 2); p = p[m]
             if len(p) < 25: continue
             z = np.full(len(p), np.nan)
-            for poly, roof, pitch, g in surface(K, by.get(h.id, [])):
+            for poly, roof, pitch, g in surface(K, [K.houses[i] for i in K.tree.query(h.poly)]):
                 k = shapely.contains_xy(poly, p['x'], p['y']); z[k] = roof if not pitch else roof + pitch * shapely.distance(poly.exterior, shapely.points(p['x'][k], p['y'][k]))
             e = np.abs(z - p['z']); e = e[np.isfinite(e)]
             if len(e): r[h.id] = (float(e.mean()), h.area)
@@ -53,7 +51,7 @@ def main():
         for t, L in (('all decks', G1.bridges), ('decks within 30 m of the path', [l for l in G1.bridges if P.distance(l.poly) < 30])):
             A, B, N, n = [], [], [], 0
             for l in L:
-                if not l.scanned: continue
+                if not l.scanned or l.guess: continue
                 z = G1.scanned(l); n += 1; A.append(np.abs(deck_z(G0, l) - z)); B.append(np.abs(l.z - z))
             print(t, n, 'measured of', len(L), '\n   before', stats(np.concatenate(A)), '\n   after ', stats(np.concatenate(B)))
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
@@ -73,7 +71,7 @@ def main():
                     m = (np.abs(q[1]) < 3) & (q[2] > -1) & (q[2] < l.z.max() + 5); s = np.clip(q[0][m], 0, l.length); i = np.random.default_rng(1).permutation(m.sum())[:9000]; x = (l.at(s[i]) - o) @ d; a.plot(x, q[2][m][i], '.', ms=1.2, color=col, rasterized=True, zorder=1, label={'county': 'laser returns 2024', 'noaa': 'laser returns 2019'}[n] if l is l0 else None)
                 x = (l.p - o) @ d; a.plot(x, deck_z(G0, l), color='#c0392b', lw=1.6, ls='--', label='deck before' if l is l0 else None); a.plot(x, l.z, color='#111', lw=1.8, label='deck now' if l is l0 else None); a.plot(x, G1.H(l.p), color='#7a9a5a', lw=1, label='terrain' if l is l0 else None)
                 e = np.abs(l.z - G1.scanned(l)) if l.scanned else [np.nan]; e0 = np.abs(deck_z(G0, l) - G1.scanned(l)) if l.scanned else [np.nan]; W.append((l.length, np.mean(e0), np.mean(e)))
-            w = np.array(W); a.set_title(f'{t}   mean error {np.average(w[:, 1], weights=w[:, 0]):.2f} m before, {np.average(w[:, 2], weights=w[:, 0]):.2f} m now', fontsize=10, loc='left'); a.set_ylabel('height, m'); a.grid(alpha=.25); a.set_ylim(-1.5, None)
+            w = np.array(W); a.set_title(t + ('   not in the scan, shape estimated' if any(getattr(l, 'guess', 0) for l in L) or not np.isfinite(w).all() else f'   mean error {np.average(w[:, 1], weights=w[:, 0]):.2f} m before, {np.average(w[:, 2], weights=w[:, 0]):.2f} m now'), fontsize=10, loc='left'); a.set_ylabel('height, m'); a.grid(alpha=.25); a.set_ylim(-1.5, None)
         ax[0, 0].legend(markerscale=6, fontsize=8, loc='upper left', frameon=False); [a.set_xlabel('distance along the bridge, m') for a in ax[-1]]; plt.tight_layout(); plt.savefig(os.path.join(O, 'miami_bridge_profiles.png'), dpi=75); print('miami_bridge_profiles.png')
     if 'skyline' in what:
         from PIL import Image, ImageDraw
@@ -102,7 +100,7 @@ def main():
                 x, y, _ = pr(np.array([a[0], b[0], b[0], a[0]]), np.array([a[1], b[1], b[1], a[1]]), np.array([z0, z0, z1, z1])); k = min(1, dd / far); c = np.array([150, 146, 138]) * (.72 + .4 * s) * (1 - k) + np.array([184, 200, 215]) * k; dr.polygon(list(zip(x, y)), fill=tuple(int(v) for v in np.clip(c, 0, 255)))
             return im
         from PIL import ImageFont
-        for name, eye, to, fov in (('downtown', (-1500, 1085, 11.0), (-2900, 250), 82), ('beach', (2480, -330, 9.0), (3150, 500), 80)):
+        for name, eye, to, fov in (('downtown', (-1500, 1085, 11.0), (-2900, 250), 82), ('beach', (2050, -900, 70.0), (3150, 900), 62)):
             az = math.atan2(to[1] - eye[1], to[0] - eye[0]); rows = [('before', view(K0, eye, az, math.radians(fov), 0)), ('now', view(K1, eye, az, math.radians(fov), 0)), ('laser scan 2024', view('scan', eye, az, math.radians(fov), 0))]; S = Image.new('RGB', (1500, 3 * 304))
             for i, (t, im) in enumerate(rows): S.paste(im, (0, i * 304)); ImageDraw.Draw(S).text((10, i * 304 + 6), t, fill=(20, 20, 20), font=ImageFont.load_default(20))
             S.save(os.path.join(O, f'miami_skyline_{name}.png')); print(f'miami_skyline_{name}.png')
