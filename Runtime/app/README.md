@@ -29,20 +29,7 @@ Open the app again, choose Quit, then delete the app and the folder ~/Library/Ap
 - It has never run on a Mac. Expect faults and report them.
 
 ## Credits
-Map data:
-- OpenStreetMap extract - ODbL 1.0 - © OpenStreetMap contributors
-- Overture buildings - ODbL 1.0 - Overture Maps Foundation and sources
-- USGS 1 m terrain - US public domain - U.S. Geological Survey
-- Copernicus GLO-30 - Copernicus DEM licence - DLR, Airbus, ESA
-- Sign lettering fonts - SIL OFL / Apache 2.0 - Google Fonts
-
-Textures (CC0-1.0, Poly Haven):
-asphalt_04, clay_roof_tiles_02, coast_sand_01, concrete_floor_worn_001, concrete_wall_008, leafy_grass, painted_plaster_wall, palm_tree_bark, rectangular_paving, sparse_grass, tarred_gravel, white_plaster_02
-
-3-D scans (CC-BY-4.0): street barrier scan (SPLEEN VISION), Jerley concrete barrier (hgasco) - Sketchfab
-3-D scans (CC0-1.0): concrete road barriers (Amal Kumar) - Poly Haven
-Generated plants: Project 992 (generated), leaves and bark from the CC0 scans above.
-New York City data (NYC Open Data terms): City of New York - building footprints, roadbed, PLUTO, trees, hydrants.
+All sources and licences: `CREDITS.txt` (beside the app and inside it), made from `Runtime/ASSETS.csv` by `python3 Runtime/tech/check_assets.py --write`. The engine and its libraries: `LICENCES.txt`.
 
 ## What has not been tested
 It has never run on a Mac. Everything here is written from documentation and checked only as far as Linux allows.
