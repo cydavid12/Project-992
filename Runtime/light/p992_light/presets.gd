@@ -26,13 +26,16 @@ static func apply(rig, c: Dictionary) -> void:
 	e.sdfgi_min_cell_size = 0.4
 	e.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 	e.sdfgi_bounce_feedback = 0.5
-	var s: DirectionalLight3D = rig.sun
-	s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if c.splits == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	s.directional_shadow_blend_splits = true
-	s.directional_shadow_max_distance = c.shadow_far
-	s.directional_shadow_split_1 = 12.0 / c.shadow_far
-	s.directional_shadow_split_2 = 38.0 / c.shadow_far
-	s.directional_shadow_split_3 = 110.0 / c.shadow_far
-	s.shadow_normal_bias = 1.2
-	s.shadow_bias = 0.04
-	rig.moon.directional_shadow_max_distance = c.shadow_far * 0.4
+	rig.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if c.splits == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	shadows(rig, c.shadow_far)
+
+## Near split 12 m: with a 4096 map that is about 6 mm per texel around the car.
+static func shadows(rig, far: float) -> void:
+	for s: DirectionalLight3D in [rig.sun, rig.moon]:
+		s.directional_shadow_blend_splits = true
+		s.directional_shadow_max_distance = far
+		s.directional_shadow_split_1 = clampf(12.0 / far, 0.02, 0.3)
+		s.directional_shadow_split_2 = clampf(38.0 / far, 0.05, 0.6)
+		s.directional_shadow_split_3 = clampf(110.0 / far, 0.1, 0.9)
+		s.shadow_normal_bias = 1.2
+		s.shadow_bias = 0.04
