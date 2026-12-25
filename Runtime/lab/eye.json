@@ -120,7 +120,8 @@
    1080
   ],
   "text": "Walls, lamp posts, palms, people and wing ends are see-through and smeared into shifted copies. Proven cause: light shaders/aerial.glsl, last line, writes alpha 1.0; the engine keeps its skin-scattering strength there and blurs the whole street as if it were skin. Proven fix: write imageLoad(img, px).a instead",
-  "stamp": "1225-091736_judge_1000"
+  "stamp": "1225-091736_judge_1000",
+  "fixed": "337db0c on main"
  },
  {
   "owner": "streets",

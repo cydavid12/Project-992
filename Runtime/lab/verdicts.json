@@ -1,7 +1,7 @@
 {
  "judge_1000": {
   "stamp": "1225-091736_judge_1000",
-  "reviewer": "lab session, by eye at 100 % and beside two photographs; a human has not reviewed it",
+  "reviewer": "SUPERSEDED: old build b165963 with the smeared street; the valid first score is SCORE_miami.md. Was judged by the lab session itself",
   "scores": {
    "architecture": 7,
    "lighting": 6,
