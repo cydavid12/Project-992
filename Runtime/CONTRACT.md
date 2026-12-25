@@ -14,3 +14,14 @@ Target: Apple M5 MacBook, 16 GB, 30 fps at the Balanced preset, about 100 GB sto
 - Generated assets and downloads go to `cache/`, never into git. Every third-party asset gets a row in `Runtime/ASSETS.csv` (source, creator, licence, attribution, changes, texture size, triangles, LODs, size). Free and correctly licensed only; a paid asset needs the user's authorization through the coordinator.
 - No placeholders presented as finished, no invented measurements. No GPU here: pictures come from a software rasteriser and frame times measured here mean nothing for the Mac; say so. Real performance is measured on the Mac only.
 - Save with `Tools/checkpoint.sh` after every finished step (set P992_COAUTHOR and P992_SESSION_URL).
+
+## Quality enforcement (binding for every track; replaces weaker rules)
+- Objective: genuine real-world automotive footage, one consistent physically believable world. Not ordinary game graphics.
+- Rubric per place, out of 100: architecture and geometry 20, lighting and reflections 20, materials and textures 15, geographic authenticity 15, vehicle 10, natural movement 10, environmental detail 5, temporal stability 5. Goal 95 for EVERY place; never average places. A score needs captures, a reproducible test and a reviewer who did not make the work; an AI score alone proves nothing.
+- Detail by distance (starting values, adapt to visibility, speed and frame time): 0-30 m full, 30-100 m detailed optimised, 100-500 m reduced, 500 m-2 km simple architecture, beyond that skyline and impostors. No visible pops, texture switches or streaming edges.
+- Buildings are rejected for: floating or missing foundations, wrong proportions or floor heights, misplaced windows, stretched or repeated facades, missing materials, bad glass, wrong place relative to the street.
+- Hybrid reconstruction is allowed: geodata, elevation, legally usable photogrammetry and Gaussian splats for scenery that is never driven on; roads, collision and navigation stay ordinary geometry; nothing that breaks at normal driving angles.
+- Loop, without pause: build, capture fixed scenes and sequences, compare with photographs, list defects, repair, capture the same scenes again, keep before and after; roll back what makes quality or speed worse. Defects are ordered by visibility and effect on realism.
+- Makers never approve their own work. The lab (rt/lab) and fresh reviewers judge.
+- First 24 hours: real-time simulation, world factory, reference scenes. Second 24 hours: photorealism, more places, defects, optimisation, endurance, installation. No commercial or decorative work.
+- No purchase and no paid computing without the user's authorization through the coordinator.
