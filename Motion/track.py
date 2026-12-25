@@ -78,6 +78,30 @@ def engine(v, gear):
     return lag(np.maximum(GBX["idle_rpm"], v / ROLL_R[2] * 60 / (2 * np.pi) * ratio), GBX["shift_time"], 2)
 
 
+def brake_lamp(v, pedal, on=False):
+    b, since = np.zeros(len(v)), -1e9
+    for i in range(len(v)):
+        want = v[i] < 0.05 or pedal[i] > (CH["brake_off"] if on else CH["brake_on"])
+        if want != on and (want or (i - since) * DT > CH["brake_min_on"]):
+            on, since = want, i
+        b[i] = on
+    return b
+
+
+def gearbox(v, mood, g=0):
+    held, gear = -10 ** 9, np.zeros(len(v))
+    wheel = v / ROLL_R[2] * 60 / (2 * np.pi) * GBX["final_drive"]
+    for i in range(len(v)):
+        r = wheel[i] * GBX["ratios"][g]
+        if i - held > GBX["min_hold"] / DT:
+            if r > GBX["upshift_rpm"][mood] and g < 6:
+                g, held = g + 1, i
+            elif r < GBX["downshift_rpm"][mood] and g:
+                g, held = g - 1, i
+        gear[i] = g + 1
+    return gear
+
+
 def simulate(where, s, v, a, tex, mood, indicators, length, drift, state=(0, False)):
     """Every channel for the given unwrapped motion. `where` is a LoopPath or Branch.
 
@@ -109,13 +133,7 @@ def simulate(where, s, v, a, tex, mood, indicators, length, drift, state=(0, Fal
     o["roll"] = spring((h[0] + h[2] - h[1] - h[3]) / 2 / tw + SUS["roll_gain"] * lat, SUS["roll_hz"])
     # Lamps: brake with hysteresis on the deceleration the pedal must supply.
     pedal = -(force + V["rolling_resistance"] * G * (v > 0.05) + 0.6 * V["drag_area"] * v * v / V["mass"])
-    b, on, since = np.zeros(len(s)), state[1], -1e9
-    for i in range(len(s)):
-        want = v[i] < 0.05 or pedal[i] > (CH["brake_off"] if on else CH["brake_on"])
-        if want != on and (want or (i - since) * DT > CH["brake_min_on"]):
-            on, since = want, i
-        b[i] = on
-    o["brake"] = b
+    o["brake"] = brake_lamp(v, pedal, state[1])
     for side in "lr":
         m = np.zeros(len(s), bool)
         for d in indicators:
@@ -126,16 +144,7 @@ def simulate(where, s, v, a, tex, mood, indicators, length, drift, state=(0, Fal
         start = np.maximum.accumulate(np.where(m & ~np.append(False, m[:-1]), np.arange(len(s)), 0))
         o["indicator_" + side] = (m & (((np.arange(len(s)) - start) * DT * CH["indicator_hz"]) % 1 < 0.5)).astype(float)
     # Gear and engine speed for the audio track (stand-in ratios).
-    g, held, gear = state[0], -10 ** 9, np.zeros(len(s))
-    wheel = v / ROLL_R[2] * 60 / (2 * np.pi) * GBX["final_drive"]
-    for i in range(len(s)):
-        r = wheel[i] * GBX["ratios"][g]
-        if i - held > GBX["min_hold"] / DT:
-            if r > GBX["upshift_rpm"][mood] and g < 6:
-                g, held = g + 1, i
-            elif r < GBX["downshift_rpm"][mood] and g:
-                g, held = g - 1, i
-        gear[i] = g + 1
+    gear = gearbox(v, mood, state[0])
     o["gear"], o["rpm"] = gear, engine(v, gear)
     # Camera: towed behind the car on a lagging heading. It never sees road texture or body motion.
     D = CAM["distance"] * (1 + drift) + CAM["accel_stretch"] * lag(a, CAM["slow_lag"])
@@ -199,6 +208,44 @@ def render_plan(clip, frames, wraps):
     return keep
 
 
+def lead_out(path, motion, ref, at, start, cfg, tex, mood, ind, length, sway, state, radius):
+    """The departure clip: leaves the road at sample `at` of the clip `ref`. motion(i), sway(i): the road's own drive, i samples from there."""
+    end, vt, j0 = TUN["clip_seconds"], cfg.get("speed", TUN["speed"]), np.arange(-PRE, PRE + int(TUN["clip_seconds"] / DT))
+    tt = j0 * DT
+    S, Vv, A, _ = join_speed(*start[1:], vt, end, cfg.get("departure_distance"))
+    ls, lv, la = motion(j0)
+    tc = np.clip(tt, 0, end)
+    s = np.where(tt < 0, ls, start[0] + S(tc) + np.maximum(tt - end, 0) * vt)
+    v, a = np.where(tt < 0, lv, Vv(tc)), np.where(tt < 0, la, A(tc) * (tt <= end))
+    br = Branch(path, float(start[0]), float(S(end)), 1, **cfg.get("departure", {}))
+    d = simulate(br, s, v, a, tex, mood, ind, length, sway(j0) * (1 - smoothstep(0, end, tt)), state)
+    miss = settle(d, ref, PRE, at, 1, CAM_KEYS + SPRUNG)
+    spin(d, PRE, [ref["spin_" + w][at] for w in WHEELS], radius)
+    return d, br, miss
+
+
+def lead_in(path, motion, ref, at, start, cfg, tex, mood, ind, length, sway, radius):
+    """The arrival clip: the picture after its last frame is sample `at` of the clip `ref`. Built in reverse from the state there."""
+    end, vt, M = TUN["clip_seconds"], cfg.get("speed", TUN["speed"]), int(TUN["clip_seconds"] / DT)
+    j0 = np.arange(-PRE, PRE + M)
+    tt = j0 * DT
+    S, Vv, A, _ = join_speed(start[1], -start[2], start[3], vt, end, cfg.get("arrival_distance"))
+    back = end - tt
+    tc = np.clip(back, 0, end)
+    ls, lv, la = motion(j0 - M)
+    s = np.where(back < 0, ls, start[0] - S(tc) - np.maximum(back - end, 0) * vt)
+    v, a = np.where(back < 0, lv, Vv(tc)), np.where(back < 0, la, -A(tc) * (back <= end))
+    br = Branch(path, float(start[0]), float(S(end)), -1, **cfg.get("arrival", {}))
+    r = simulate(br, s, v, a, tex, mood, ind, length, sway(j0 - M) * smoothstep(0, end, tt), (5, False))
+    miss = settle(r, ref, PRE + M, at, -1, CAM_KEYS + SPRUNG)
+    spin(r, PRE + M, [ref["spin_" + w][at] for w in WHEELS], radius)
+    k, g = PRE + M - int(GBX["min_hold"] / DT), ref["gear"][at]
+    if r["gear"][PRE + M] != g:  # hysteresis can leave a neighbouring gear engaged: shift in good time
+        r["gear"][k:] = np.concatenate([np.full(PRE + M - k, g), ref["gear"][at:at + len(j0) - PRE - M]])
+        r["rpm"] = engine(v, r["gear"])
+    return r, br, miss
+
+
 def build(spec, base="."):
     """Returns (clips, meta). clips[name][channel] holds 120 Hz samples; sample PRE is frame 0."""
     path = LoopPath(load_points(spec, base), spec.get("yaw_step"), spec.get("bank", 0.0), spec.get("smooth", 4.0))
@@ -233,43 +280,21 @@ def build(spec, base="."):
     meta.update(rolling_radius=radius, wheel_turns=turns, radius_trim=max(abs(r / R - 1) for r, R in zip(radius, ROLL_R)))
     M = int(TUN["clip_seconds"] / DT)
     cfg, miss = spec.get("tunnel", {}), {}
-    vt = cfg.get("speed", TUN["speed"])
     # The app counts loops backwards from the tunnel at the end of the slot, so a place is entered part way in.
     enter = (TUN["transit_seconds"] - TUN["slot_seconds"]) % T
     if enter < TUN["settle"] or enter > T - TUN["settle"]:
         raise ValueError("a %.0f s loop puts the arrival on the seam; use 60 s" % T)
-    j0 = np.arange(-PRE, PRE + M)
-    tt = j0 * DT
-    # Departure: frame 0 is loop frame 0.
-    S, Vv, A, _ = join_speed(sp["v"][0], sp["a"][0], sp["j"][0], vt, TUN["clip_seconds"], cfg.get("departure_distance"))
-    ls, lv, la = wrap(j0)
     end = TUN["clip_seconds"]
-    tc = np.clip(tt, 0, end)
-    s = np.where(tt < 0, ls, sp["s"][0] + S(tc) + np.maximum(tt - end, 0) * vt)
-    v, a = np.where(tt < 0, lv, Vv(tc)), np.where(tt < 0, la, A(tc) * (tt <= end))
-    br = Branch(path, float(sp["s"][0]), float(S(end)), 1, **cfg.get("departure", {}))
-    fade = 1 - smoothstep(0, end, tt)
-    d = clips["departure"] = simulate(br, s, v, a, tex, mood, ind, path.length, sway(j0) * fade, state)
-    miss["departure"] = settle(d, lp, PRE, PRE, 1, CAM_KEYS + SPRUNG)
-    spin(d, PRE, [0.0] * 4, radius)
-    # Arrival: the picture after its last frame (360) is loop frame 720 (60 s loop). Built in reverse from the loop state.
+    now = lambda i: (sp["s"][i], sp["v"][i], sp["a"][i], sp["j"][i])
+    # Departure: frame 0 is loop frame 0.
+    d, br, miss["departure"] = lead_out(path, wrap, lp, PRE, now(0), cfg, tex, mood, ind, path.length, sway, state, radius)
+    clips["departure"] = d
+    # Arrival: the picture after its last frame (360) is loop frame 720 (60 s loop).
     e = int(round(enter / DT))
     if any(lp["indicator_" + q][PRE + k - 60:PRE + k + 60].any() for q in "lr" for k in (0, e)):
         raise ValueError("an indicator runs across a tunnel join (loop 0 s or %.0f s); move it" % enter)
-    S, Vv, A, _ = join_speed(sp["v"][e], -sp["a"][e], sp["j"][e], vt, end, cfg.get("arrival_distance"))
-    back = end - tt
-    tc = np.clip(back, 0, end)
-    ls, lv, la = wrap(j0 - M + e)
-    s = np.where(back < 0, ls, sp["s"][e] - S(tc) - np.maximum(back - end, 0) * vt)
-    v, a = np.where(back < 0, lv, Vv(tc)), np.where(back < 0, la, -A(tc) * (back <= end))
-    br_in = Branch(path, float(sp["s"][e]), float(S(end)), -1, **cfg.get("arrival", {}))
-    r = clips["arrival"] = simulate(br_in, s, v, a, tex, mood, ind, path.length, sway(j0 - M + e) * smoothstep(0, end, tt), (5, False))
-    miss["arrival"] = settle(r, lp, PRE + M, PRE + e, -1, CAM_KEYS + SPRUNG)
-    spin(r, PRE + M, [lp["spin_" + w][PRE + e] for w in WHEELS], radius)
-    k, g = PRE + M - int(GBX["min_hold"] / DT), lp["gear"][PRE + e]
-    if r["gear"][PRE + M] != g:  # hysteresis can leave a neighbouring gear engaged: shift in good time
-        r["gear"][k:] = np.concatenate([np.full(PRE + M - k, g), lp["gear"][PRE + e:PRE + e + len(j0) - PRE - M]])
-        r["rpm"] = engine(v, r["gear"])
+    r, br_in, miss["arrival"] = lead_in(path, lambda i: wrap(i + e), lp, PRE + e, now(e), cfg, tex, mood, ind, path.length, lambda i: sway(i + e), radius)
+    clips["arrival"] = r
     for c in (d, r):
         c["j"] = np.gradient(c["a"], DT)
     fps = REN["fps"]

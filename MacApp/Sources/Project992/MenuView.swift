@@ -34,6 +34,7 @@ struct MenuView: View {
                     TimelineView(.everyMinute) { Text($0.date, style: .time) }
                 }
                 .font(.callout).foregroundStyle(.secondary)
+                if let chapter = model.menu.chapter { Text(chapter).font(.callout).foregroundStyle(.secondary) }
                 if let pending = model.menu.pending {
                     Label("Next: \(pending)", systemImage: "arrow.triangle.turn.up.right.diamond").font(.callout).foregroundStyle(.secondary)
                 }

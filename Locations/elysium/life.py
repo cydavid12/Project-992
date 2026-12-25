@@ -9,7 +9,7 @@ class Oncoming:
 
     def __init__(self, col, S, kind="estate", start=0., seed=5):
         import traffic
-        self.S = S; self.start = start; self.v = traffic.Library(collection=col, quality="final").spawn(kind, name="ELY_T0", seed=seed, lod=0); self.v.set_lamps(drl=1)
+        self.S = S; self.start = start; self.v = traffic.Library(collection=col, quality="final").spawn(kind, name="ELY_T0", seed=seed, lod=1)      # it passes at a closing speed of 80 km/h: the nearest level only costs memory; self.v.set_lamps(drl=1)
         s = np.arange(0, S.length + 1, 1.); self.s = s; self.p = np.array([S.point(a, S.lane_center("L1", a)) for a in s]); fr = [S.frame(a) for a in s]
         self.yaw = np.unwrap([float(f["yaw"]) for f in fr]); self.grade = np.array([float(f["grade"]) for f in fr]); self.bank = np.array([float(f["bank"]) for f in fr]); self.kap = np.array([float(f["kappa"]) for f in fr])
         self.root = self.v.root; self.root.name = "ELY_Oncoming"; self.wheels = [(w, w.rotation_euler.copy()) for w in self.v.wheels]

@@ -312,10 +312,34 @@ def tree(species, variant, lod, state, snow):
     return mesh
 
 
+# Real cedar needles are about 1 mm wide and vanish at any distance, so each triangle stands for a small spray: width and length factors for lod 0..3.
+FULL = {"cedar_lebanon": ((9.0, 4.2, 1.5, 1.7), (3.2, 2.3, 1.5, 1.7)), "cedar_sugi": ((6.0, 3.6, 1.5, 1.7), (2.4, 2.0, 1.5, 1.7))}
+ely = True          # tells Locations/elysium/plants.py full_cedars, where this came from, that the needles are full already
+
+
+def _fuller(leaf, species, lod):
+    if species not in FULL or lod > 3:
+        return leaf
+    w, l = (q[lod] for q in FULL[species])
+    v, f = np.array(leaf.v, float), np.asarray(leaf.f)
+    if len(np.unique(f)) == f.size:                         # loose needles: widen the short edge, lengthen towards the tip
+        for t in f:
+            P = v[t].copy()
+            k = int(np.argmin([np.linalg.norm(P[(j + 1) % 3] - P[j]) for j in range(3)]))
+            mid, base = (P[k] + P[(k + 1) % 3]) / 2, P[(k + 1) % 3] - P[k]
+            v[t[k]], v[t[(k + 1) % 3]], v[t[(k + 2) % 3]] = mid - base * w / 2, mid + base * w / 2, mid + (P[(k + 2) % 3] - mid) * l
+    else:                                                   # card: larger about its middle
+        c = v[f].mean((0, 1))
+        v = c + (v - c) * w
+    out = vm.Leaf(v, leaf.f)
+    out.uv = leaf.uv
+    return out
+
+
 def _needles(mesh, g, nd, levels, lod, leafy, species):
     if leafy <= 0:
         return
-    leaf = leaf_shape(nd["kind"], lod)
+    leaf = _fuller(leaf_shape(nd["kind"], lod), species, lod)
     tuft = nd["kind"] in ("tuft", "long")
     for li, br in ((1, levels[-2]), (2, levels[-1])) if len(levels) > 2 else ((2, levels[-1]),):
         # Shoots on the parent only toward its tip, where the side twigs get short.

@@ -56,9 +56,16 @@ public enum MenuText {
                                rows: rows, secrets: "Secrets: \(c.secretsSeen) of \(c.secretTotal)", isComplete: c.isComplete)
     }
 
+    /// "Stretch 3 of 40, Brooklyn Bridge" while a chapter is on screen, nil otherwise.
+    public static func chapter(_ show: ShowClip?, in library: PackLibrary) -> String? {
+        guard let show, let c = show.segment.chapter, let m = library.manifest(show.locationID) else { return nil }
+        let filmed = Set(m.playableChapters.map { $0.chapter!.order }).count, planned = max(m.route?.chapters ?? 0, filmed)
+        return "\(c.title), stretch \(c.order) of \(planned)" + (filmed < planned ? " (\(filmed) filmed)" : "")
+    }
+
     /// Conditions for which this place has a loop, in the catalog's order.
     public static func conditions(at id: String, in library: PackLibrary) -> [WeatherKind] {
-        let shown = Set((library.manifest(id)?.playableLoops ?? []).flatMap(\.weather))
+        let shown = Set((library.manifest(id)?.playableRoad ?? []).flatMap(\.weather))
         return WeatherKind.allCases.filter(shown.contains)
     }
 }
