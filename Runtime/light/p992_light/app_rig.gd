@@ -78,7 +78,16 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	env.volumetric_fog_sky_affect = 0.0
 	env.fog_enabled = false
 
-## Once a frame after the car has moved. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
+	_follow(delta)
+
+## The app needs no call for this: the rig sits under the app's main node and reads the car, the route and the moving origin there.
+func _follow(delta: float) -> void:
+	var m := get_parent()
+	if m == null or not ("director" in m and "car" in m and "origin" in m) or m.director == null or m.car == null: return
+	travel(m.car.position, m.director.route_ahead(260.0, 10.0), m.origin, delta)
+	if "standins" in m and "world" in m.standins: standin_lamps(m.car.position, m.director.route_ahead(1500.0, 20.0), m.origin)
+
+## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
 func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
 	if probes.get_parent() == null:
 		add_child(probes); add_child(lamps)
