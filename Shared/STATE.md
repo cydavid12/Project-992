@@ -288,3 +288,7 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 00:35 UTC: loc/amalfi first version merged (4.06 GB, seam 0.13%); 9 of 10 places can be rendered; second pass on loc/amalfi2. World/vegetation_setup.sh rewrites World/vegetation_sources.json (308 lines): make it stable.
 - 00:40 UTC: lib/heroes2 merged and viewed: acrobat, hologram fish, colossus, dragon and stone giant convincing at their distances. Weak: cape partner from behind, glider edge-on, falcon dark. Never seen moving or in the real New York and Tokyo scenes.
 - 00:50 UTC: far mountains (World/terrain_far.py) in: clear gain for Norway and Iceland ranges; Alps version too busy (small even snow patches), so far_detail is OFF by default and the accepted Alps look is unchanged. Never rendered in a full scene; shimmer untested.
+
+## 2026-12-25 00:45 UTC: ALL TEN PLACES HAVE A FIRST VERSION ON MAIN (prepare_scenes: 10 of 10 can be rendered)
+- Accepted second passes: swiss-alps, norway. Second or next passes running: iceland2, dubai2, miami2, elysium2, new-york2, tokyo2, amalfi2, nocturne2. Nocturne: about 30 min per frame (too slow), up to 6.45 GB, seam 3.5/255 at 16 samples unexplained, soft textures.
+- Other work running: lib/chasecar, lib/speed, local shared faults round 2. Waiting for the user: lib/craft.
