@@ -6,6 +6,7 @@ import struct
 import sys
 
 import numpy as np
+import shapely
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -110,6 +111,35 @@ def rng(*key):
 def srgb(h):
     c = np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.0
     return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+def mark_sides(p, v):
+    """How a road mark may be widened far away (Runtime/streets/godot/streets/thin.gdshaderinc): for every point v of the polygon p the way from the middle of the mark to it,
+    (n, 4): across x, y and along x, y in metres. Dashes, bars and straight lines have both; curved lines only across; arrows, letters and areas 0 = never widened."""
+    v = np.asarray(v, float)[:, :2]
+    out = np.zeros((len(v), 4), np.float32)
+    if p.is_empty or p.geom_type != "Polygon" or not len(v):
+        return out
+    box = shapely.minimum_rotated_rectangle(p)
+    if box.geom_type == "Polygon" and p.area > .9 * box.area:
+        c = np.asarray(box.exterior.coords)[:4]
+        a, b = c[1] - c[0], c[2] - c[1]
+        a, b = (a, b) if a @ a <= b @ b else (b, a)
+        d = v - c.mean(0)
+        for k, e in ((0, a), (2, b)):
+            e = e / max(np.hypot(*e), 1e-9)
+            out[:, k:k + 2] = (d @ e)[:, None] * e
+        return out
+    w = 2 * p.area / p.length                                            # a long strip: this is its width
+    if w > .7 or p.area < 6 * w * w or len(p.interiors):
+        return out
+    ring, q = p.exterior, shapely.points(v)
+    s = shapely.line_locate_point(ring, q)
+    t = shapely.get_coordinates(shapely.line_interpolate_point(ring, (s + .03) % ring.length)) - shapely.get_coordinates(shapely.line_interpolate_point(ring, (s - .03) % ring.length))
+    n = np.c_[t[:, 1], -t[:, 0]] / np.maximum(np.hypot(*t.T), 1e-9)[:, None]
+    n *= 1 if ring.is_ccw else -1                                        # outward
+    out[:, :2] = n * np.clip(w / 2 - shapely.distance(ring, q), 0, None)[:, None]
+    return out
 
 
 class Mesh:

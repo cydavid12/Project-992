@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 // One shader for all street furniture. COLOR = sRGB colour, alpha = class/255 (parts.CLS). UV metres (sign: atlas). UV2 = (height, blade index + 1 or 0)
 // INSTANCE_CUSTOM: r = signal state (0 red, 0.25 amber, 0.5 green, 0.75 dark), g = seed, b = street name index / 255 (0 = as modelled), a = wear 0..1
 #include "surface.gdshaderinc"
+#include "thin.gdshaderinc"
 uniform sampler2D signs_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 blades[16];
 uniform float night : hint_range(0, 1) = 0.0;
@@ -14,7 +15,7 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return l
 float hand(vec2 p) { float d = cap(p, vec2(0., -.55), vec2(0., -.25), .30); for (int i = 0; i < 4; i++) { float x = -.27 + .18 * float(i); d = min(d, cap(p, vec2(x, -.15), vec2(x * 1.15, i == 0 ? .42 : i == 3 ? .50 : .68), .078)); } return min(d, cap(p, vec2(.24, -.45), vec2(.52, .05), .085)); }
 float man(vec2 p) { float d = length(p - vec2(.06, .72)) - .14; d = min(d, cap(p, vec2(.04, .40), vec2(0., -.05), .13)); d = min(min(d, cap(p, vec2(.0, -.1), vec2(.24, -.45), .08)), cap(p, vec2(.24, -.45), vec2(.26, -.85), .07)); d = min(min(d, cap(p, vec2(-.02, -.1), vec2(-.20, -.50), .08)), cap(p, vec2(-.20, -.50), vec2(-.42, -.82), .07)); d = min(min(d, cap(p, vec2(.08, .42), vec2(.36, .12), .06)), cap(p, vec2(.0, .42), vec2(-.32, .10), .06)); return d; }
 varying vec3 lp; varying vec3 ln; varying vec3 wpos; varying flat vec4 cu;
-void vertex() { lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
+void vertex() { THIN_VERTEX lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
 void fragment() {
 	float nt = max(night, p992_night); int k = int(COLOR.a * 255. + .5); vec3 c = pow(COLOR.rgb, vec3(2.2)); float wr = cu.a, up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz).y; vec2 q = vec2(lp.x + lp.z, lp.y) + cu.g * 37.;
 	float n1 = vnoise(q * 3.), n2 = vnoise(q * 19.), n3 = vnoise(q * 90.), streak = vnoise(vec2((lp.x - lp.z) * 26. + cu.g * 9., lp.y * 1.1)); float m = 0., r = .55, s = .5; vec3 em = vec3(0.);

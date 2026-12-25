@@ -7,7 +7,7 @@ void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin;
 }
 void fragment() {
-	vec2 uv = UV / 3.0;
+	vec2 uv = w.xz / 3.0;
 	vec4 a = texture(a_t, uv);
 	float n = texture(noise_t, w.xz / 2.3).g, b = texture(noise_t, w.xz / 29.0).r, g = texture(noise_t, w.xz / 0.71).b;
 	float lum = dot(a.rgb, vec3(0.333)) / 0.4;

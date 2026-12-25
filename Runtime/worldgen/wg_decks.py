@@ -441,4 +441,4 @@ class Decks:
         for q in polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3):
             v, f = ear(q)
             if len(f):
-                m.add("paint", np.c_[v, self.z(i, v) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=(*col, 1))
+                m.add("paint", np.c_[v, self.z(i, v) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=C.mark_sides(q, v)[:, :2], uv2=C.mark_sides(q, v)[:, 2:], col=(*col, 1))

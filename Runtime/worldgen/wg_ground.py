@@ -798,9 +798,11 @@ class Ground:
             return
         if link is not None and link.bridge:
             return self.deck_paint(m, g, col, link)
-        xy, f = self.drape(g)
-        if len(f):
-            m.add("paint", np.c_[xy, self.H(xy) + MARK], f, n=np.tile([0, 0, 1.], (len(xy), 1)), uv=xy, col=(*col, 1 - wear))
+        for p in polys(g):
+            xy, f = self.drape(p)
+            if len(f):
+                o = C.mark_sides(p, xy)                                # uv, uv2: how far marks may grow far away
+                m.add("paint", np.c_[xy, self.H(xy) + MARK], f, n=np.tile([0, 0, 1.], (len(xy), 1)), uv=o[:, :2], uv2=o[:, 2:], col=(*col, 1 - wear))
 
     def deck_paint(self, m, g, col, l):
         if self.deck:
@@ -811,7 +813,7 @@ class Ground:
                 v, f = ear(p)
                 if len(f):
                     s = np.array([ln.project(Point(q)) for q in v])
-                    m.add("paint", np.c_[v, np.interp(s, l.s, l.z) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=(*col, 1))
+                    m.add("paint", np.c_[v, np.interp(s, l.s, l.z) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=C.mark_sides(p, v)[:, :2], uv2=C.mark_sides(p, v)[:, 2:], col=(*col, 1))
 
     def line(self, l, u, s0, s1, w=.12, dash=None):
         """Polygons of a line at offset u (number or array over l.s). dash = (on, period)."""

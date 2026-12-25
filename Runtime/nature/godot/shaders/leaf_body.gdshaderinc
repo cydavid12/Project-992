@@ -6,7 +6,7 @@ uniform vec3 col_old : source_color = vec3(.42, .40, .20);
 uniform vec3 col_mid : source_color = vec3(.30, .38, .18);
 uniform vec3 col_new : source_color = vec3(.42, .52, .25);
 uniform vec3 col_dry : source_color = vec3(.50, .40, .26);
-uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false;
+uniform float crisp = -1.; uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false;
 uniform int bake = 0;                     // for impostors: 1 colour, 2 normal, 3 occlusion, 4 and 5 light through the crown (CUSTOM1)
 varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open; varying flat vec2 v_mean;      // v_mean: thinness and shade of the whole atlas, for leaves beyond p992_plain
 
@@ -33,7 +33,7 @@ void fragment() {
 #endif
 	vec3 c; float thin = 1., ao = COLOR.g; vec3 n = normalize(NORMAL);
 	if (card) {
-		vec4 a = texture(tex_a, UV, -1.); vec2 px = UV * vec2(textureSize(tex_a, 0)); float mip = .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))));
+		vec4 a = texture(tex_a, UV, crisp); vec2 px = UV * vec2(textureSize(tex_a, 0)); float mip = .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))));
 		if (bake > 0) { if (a.a < .4) discard; }
 #ifdef N_A2C
 		else { ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = .25; ALPHA_ANTIALIASING_EDGE = .25; ALPHA_TEXTURE_COORDINATE = vec2(0.); }      // the engine makes the edge at .25 + .25 one pixel wide and turns it into covered samples

@@ -226,7 +226,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 var _meshes := {}
 func _asset(a: String) -> Array:
 	if _meshes.has(a): return _meshes[a]
-	var out_l := []; var d := GLTFDocument.new(); var st := GLTFState.new()
+	var out_l := []; var d := GLTFDocument.new(); var st := GLTFState.new(); var thin: GDScript = load("res://streets/thin.gd") if ResourceLoader.exists("res://streets/thin.gd") else null
 	if d.append_from_file("res://streets/gen/furniture/%s.glb" % a, st) == OK:
 		var r := d.generate_scene(st)
 		for n in r.get_children():
@@ -236,6 +236,7 @@ func _asset(a: String) -> Array:
 				var arr := src_m.surface_get_arrays(i); var fl := 0
 				for c in 4:
 					if arr[Mesh.ARRAY_CUSTOM0 + c] != null: fl |= ((src_m.surface_get_format(i) >> (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)) & Mesh.ARRAY_FORMAT_CUSTOM_MASK) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+				if not pane and thin: fl |= thin.fit(arr)      # posts, arms and wires know their width: thin.gdshaderinc keeps them a pixel wide
 				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 			ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS); m.take_over_path(p); out_l.append([m, pane, lod])
 		r.free()

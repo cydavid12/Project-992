@@ -38,10 +38,10 @@ float n_dry(vec2 w) { return smoothstep(.35, .75, n_noise(w / 13. + 40.) * .55 +
 // ---- edges without steps. No noise per pixel: FSR 2 turns it into a fixed screen-door pattern. The camera's jitter smooths a hard edge, and geometry that is wide enough stays whole.
 // Blades narrower than BLADE_PX (full width) break into dots, so far blades grow along the line of sight's cross direction, at most to 1.8 x their own full width. Nearer blades stay as they are, also edge-on.
 // side: CUSTOM0, xyz = direction of growing UV.x (model), w = sqrt(half width / .25 m); u = UV.x. Returns the offset in world space.
-const float BLADE_PX = .75;
+uniform float blade_px = .75;
 vec3 n_widen(vec4 side, float u, vec3 wpos, vec3 nrm, mat4 model, vec3 eye, float px_per_m) {
 	float hw = side.w * side.w * .25 * length(model[1].xyz); if (hw <= 0. || dot(side.xyz, side.xyz) < .1) return vec3(0.);
 	vec3 v = eye - wpos; float d = max(length(v), .05), px = px_per_m / d, far = 1. - smoothstep(.25, .5, hw * px); if (far <= 0.) return vec3(0.);
 	vec3 s = normalize(mat3(model) * side.xyz), across = cross(cross(s, normalize(nrm)), v / d); float l = length(across); if (l < .001) return vec3(0.); across *= sign(dot(across, s) + 1e-6) / l;
-	float real = hw * abs(dot(s, across)) * px, drawn = mix(real, max(real, min(BLADE_PX * .5, hw * px * 1.8)), far); return across * (drawn - real) / px * (u - .5) * 2.;
+	float real = hw * abs(dot(s, across)) * px, drawn = mix(real, max(real, min(blade_px * .5, hw * px * 1.8)), far); return across * (drawn - real) / px * (u - .5) * 2.;
 }
