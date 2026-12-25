@@ -1,5 +1,5 @@
 {"make": ["screens.py"],
- "textures": {"brick": ["red_brick_03", 2048, 0.25], "stone": ["large_sandstone_blocks_01", 1024, 0.35]},
+ "textures": {"brick": ["red_brick_03", 2048, 0.25], "stone": ["large_sandstone_blocks_01", 1024, 0.12]},
  "materials": {
   "wall_brick": {"shader": "wall", "tex": "brick", "params": {"size": 1.9, "bumpiness": 0.8}},
   "wall_stone": {"shader": "wall", "tex": "stone", "params": {"size": 3.0, "bumpiness": 0.5}},
