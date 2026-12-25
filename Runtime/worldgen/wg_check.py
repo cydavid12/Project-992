@@ -116,7 +116,7 @@ def main():
                 fault("over budget", w, f"{nb / 1e6:.1f} MB, limit {BUDGET[lv][1] / 1e6:.0f}")
             cover = 0.0
             for (node, mat), (v, f, n, uv) in M.items():
-                if node == "bridges" and mat == "concrete" and lv == 0:
+                if node == "bridges" and mat == "concrete" and lv == 0 and len(f):
                     q = v[f].astype(float) + [i * T, 0, j * T]
                     c = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
                     under.append(q[np.abs(c[:, 1]) > .5 * np.linalg.norm(c, axis=1)])      # level faces: undersides of decks and pier heads
@@ -196,6 +196,9 @@ def main():
             pts += int(near.sum())
             if near.any() and d[near].max() > .01:
                 fault("step at a tile border", f"{k} {mat}", f"{d[near].max():.3f} m")
+    # ---- the set path: surface under the car, steps, parapets
+    import wg_drive
+    drive = wg_drive.check(a.slug, [(r["x"], r["y"]) for r in R if r["lods"][0]["level"] == 0], read, fault)
     # ---- furniture and plants
     try:
         lim = {(r["x"], r["y"]) for r in R}
@@ -223,7 +226,7 @@ def main():
         pass
     rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
            "triangles": {k: {"median": int(np.median(v)), "max": max(v)} for k, v in sorted(tris.items())}, "MB": {k: {"median": round(float(np.median(v)) / 1e6, 1), "max": round(max(v) / 1e6, 1)} for k, v in sorted(size.items())},
-           "counts": {k: len(v) for k, v in F.items()}, "faults": F}
+           "set path": drive, "counts": {k: len(v) for k, v in F.items()}, "faults": F}
     json.dump(rep, open(C.out(a.slug, "validation.json"), "w"), indent=1, default=str)
     print(json.dumps({k: v for k, v in rep.items() if k != "faults"}, indent=1))
     for k, v in F.items():

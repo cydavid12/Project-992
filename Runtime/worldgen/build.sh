@@ -15,6 +15,15 @@ mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/te
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
+# rt/streets may have got new scans since its textures were baked: a missing one does not fail, it shows as brown concrete on every road and bridge
+if [ -f Runtime/streets/godot/streets/gen/road_ah.res ] && ! python3 - <<'P'
+import glob, json, os, sys
+n = sum(k.startswith("road/") for k in json.load(open("Runtime/streets/sources.json"))); f = glob.glob("cache/streets/pack/road_??_ah.png")
+sys.exit(len(f) < n or max(map(os.path.getmtime, f)) > os.path.getmtime("Runtime/streets/godot/streets/gen/road_ah.res"))
+P
+then
+  (cd Runtime/streets && python3 -I fetch.py | tail -1 && GODOT="$W/godot/draw.sh" ./prepare.sh bptc 2048) || echo "note: the scans of rt/streets could not be renewed"; mats=(--mats)
+fi
 [ -f Runtime/streets/godot/streets/gen/road_ah.res ] || echo "note: rt/streets is not built (Runtime/streets/prepare.sh bptc 2048): plain roads, no street furniture"
 [ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built (Runtime/nature/build_all.sh): no plants will show, and palms keep no measured sizes"
 only=(); reg=()

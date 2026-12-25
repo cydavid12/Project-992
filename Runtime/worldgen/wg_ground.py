@@ -3,6 +3,7 @@
 Heights are one triangulated surface (8 m lattice, shared by every class of ground): a polygon cut by the same triangles lies exactly on it, so road, kerb, pavement
 and paint can never cross or leave cracks. Frame x east, y north, z up.
 """
+import json
 import math
 import os
 import sys
@@ -15,6 +16,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
 import wg_common as C
+import wg_decks
 import wg_net as N
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
@@ -145,8 +147,49 @@ class Ground:
         if not self.shoulder.is_empty:
             self.shoulder = self.shoulder.difference(self.median).difference(self.bridge_poly.buffer(.5)).intersection(self.shore).buffer(-.05).buffer(.05)
         shapely.prepare(self.shoulder)
+        if self.by_scan:
+            self.flare = wg_decks.widen(self.links)
+            self.bridge_poly = unary_union([l.poly for l in self.bridges])
         self.joints = self.bridge_joints()
         self.deck_heights()
+        self.deck = None
+        if self.by_scan:
+            self.drive_room()
+            self.deck = wg_decks.Decks(self, self.way)
+
+    def drive_room(self):
+        """The set path always has a road under it: corners and medians it cuts are taken back, and the road runs on under the ends of the decks, so that no kerb or pavement shows at a joint."""
+        f = os.path.join(C.ROOT, "Runtime", "director", "paths", self.D["slug"] + ".json")
+        self.way = None
+        if os.path.exists(f):
+            q = np.array(json.load(open(f))["line"], float)
+            self.way = np.c_[q[:, 0], -q[:, 2], q[:, 1]]
+        self.car = unary_union([self.car, *[q.intersection(self.shore) for q in self.flare]]).buffer(0)
+        self.median = self.median.difference(unary_union(self.flare or [EMPTY]))
+        self.car0 = self.car
+        self.low_wide = self.low.buffer(.3)
+        shapely.prepare(self.low_wide)
+        shapely.prepare(self.car0)
+        under = unary_union([l.poly.intersection(self.low).buffer(.02) for l in self.bridges if l.poly.intersects(self.low)] or [EMPTY]).intersection(self.shore)
+        more = []
+        if self.way is not None:
+            on = np.abs(self.way[:, 2] - self.H(self.way[:, :2])) < .5
+            line = [LineString(self.way[k:k + 2, :2]) for k in np.nonzero(on[:-1] & on[1:])[0]]
+            room = unary_union(line).buffer(1.6, quad_segs=6).intersection(self.shore)
+            for p in polys(room.difference(self.car).difference(self.low)):
+                if p.area > .05:                                 # a cut corner gets a curve of its own, not a notch
+                    b = p.buffer(14).bounds
+                    c = shapely.clip_by_rect(self.car, *b).buffer(0).union(shapely.clip_by_rect(room, *b).buffer(0))
+                    more.append(c.buffer(4, quad_segs=6).buffer(-4, quad_segs=6).intersection(p.buffer(7)))
+        new = unary_union([under, *more])
+        self.car = unary_union([self.car, new.buffer(.03)]).intersection(self.shore.buffer(1.5)).buffer(0)
+        old = {id(q): q for q in polys(self.median)}
+        cut = {k: q for k, q in old.items() if q.intersects(new)}
+        m = unary_union(list(cut.values()) or [EMPTY]).difference(self.car)
+        keep = unary_union([p for p in polys(m.buffer(-.35, quad_segs=3).buffer(.35, quad_segs=3)) if p.area > 6] or [EMPTY]).difference(self.car).buffer(0)
+        rest = m.difference(keep)                                # what is left of an island is road
+        self.median = unary_union([q for k, q in old.items() if k not in cut] + [keep]).buffer(0)
+        self.car = unary_union([self.car, *[q.buffer(.01) for q in polys(rest)]]).difference(keep).buffer(0)
 
     # ------------------------------------------------------------ heights
     def _heights(self):
@@ -180,6 +223,34 @@ class Ground:
         h = np.where(land, h, np.where(sea, np.minimum(edge, .35) - .045 * d, edge))
         k = int(G / st)
         self.H = Height(x0, y0, ndimage.gaussian_filter(h, .8)[::k, ::k].astype(np.float64))
+        if C.measured(D["slug"])[0]:
+            self.level()
+
+    def level(self):
+        """Fast roads outside the town are level across: the ground of an embankment beside them must not tilt the lanes. Along the road nothing changes."""
+        H = self.H
+        ls = [l for l in self.links if not l.bridge and not l.urban and l.kind.replace("_link", "") in ("trunk", "motorway")]
+        if not ls:
+            return
+        want = [ndimage.gaussian_filter1d(H(l.p), 1.5, mode="nearest") for l in ls]
+        near = []
+        for l in ls:
+            b = l.poly.bounds
+            j0, j1, i0, i1 = int((b[0] - H.x0) / G) - 2, int((b[2] - H.x0) / G) + 3, int((b[1] - H.y0) / G) - 2, int((b[3] - H.y0) / G) + 3
+            j0, i0, j1, i1 = max(j0, 0), max(i0, 0), min(j1, H.z.shape[1] - 1), min(i1, H.z.shape[0] - 1)
+            X, Y = np.meshgrid(H.x0 + G * np.arange(j0, j1 + 1), H.y0 + G * np.arange(i0, i1 + 1))
+            pt = shapely.points(X, Y)
+            d = shapely.distance(l.poly, pt)
+            near.append((np.s_[i0:i1 + 1, j0:j1 + 1], np.clip(1.6 - d / G, 0, 1) / (1 + d) ** 3, shapely.line_locate_point(LineString(l.p), pt)))
+        base = H.z.copy()
+        for turn in range(5):                                    # first level, then the rest that a road's middle is still off
+            w, t = np.zeros(H.z.shape), np.zeros(H.z.shape)
+            for l, z, (at, a, s) in zip(ls, want, near):
+                w[at] += a
+                t[at] += a * np.interp(s, l.s, z - H(l.p) if turn else z)
+            k = np.minimum(w * 60, 1)                            # fades out over the last metres
+            t = t / np.maximum(w, 1e-9)
+            H.z = np.where(w > 0, H.z + t * k if turn else base * (1 - k) + t * k, H.z)
 
     def bridge_joints(self):
         """Heights where bridge pieces meet each other in the air: an even slope between the points where the bridge touches the ground."""
@@ -450,7 +521,10 @@ class Ground:
             out["shoulder"], rest = take(cut(self.shoulder))
         near = self.standing(M)
         bl = unary_union(near) if near else EMPTY
-        ring = cut(self.main).buffer(self.D.get("pavement", 4.3), join_style=1, quad_segs=4).intersection(self.urban) if not cut(self.main).is_empty else EMPTY
+        main = cut(self.main)
+        if self.by_scan:                                         # no pavement along motorway ramps
+            main = main.difference(unary_union([l.poly.buffer(.5) for l in self.links if l.kind.startswith("motorway") and l.poly.intersects(M)] or [EMPTY])).buffer(-.3).buffer(.3)
+        ring = main.buffer(self.D.get("pavement", 4.3), join_style=1, quad_segs=4).intersection(self.urban) if not main.is_empty else EMPTY
         com = cut(self.commercial)
         beach_side = cut(unary_union([self.lay["grass"], self.lay["sand"], self.lay["dune"]]))
         strip = ring.difference(beach_side.buffer(-1.2))
@@ -559,6 +633,7 @@ class Ground:
                 m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
         if "road" in cl:
             self.kerbs(m, cl, B, lod)
+        if "road" in cl or self.bridge_poly.intersects(B):       # decks over open water have lines too
             self.markings(m, B, lod)
         self.water_edge(m, B, lod)
         self.bridge_mesh = C.Mesh()
@@ -640,6 +715,8 @@ class Ground:
         out = np.stack([d[:, 1], -d[:, 0]], 1)                   # polygon is counter-clockwise: outside is on the right
         mid = (a + b) / 2
         keep = shapely.contains_xy(self.kerbed(), mid[:, 0], mid[:, 1]) & shapely.contains_xy(self.shore, *(mid + out * .3).T)
+        if self.deck:                                            # under a deck there is no kerb
+            keep &= ~shapely.contains_xy(self.low_wide, mid[:, 0], mid[:, 1])
         a, b, d, out = a[keep], b[keep], d[keep], out[keep]
         if not len(a):
             return
@@ -723,6 +800,8 @@ class Ground:
             m.add("paint", np.c_[xy, self.H(xy) + MARK], f, n=np.tile([0, 0, 1.], (len(xy), 1)), uv=xy, col=(*col, 1 - wear))
 
     def deck_paint(self, m, g, col, l):
+        if self.deck:
+            return self.deck.paint(m, g, col, l)
         ln = LineString(l.p)
         for p in polys(g):
             for c in range(int(ln.project(Point(p.centroid)) // 1) * 0 + 1):
@@ -990,7 +1069,12 @@ class Ground:
     def decks(self, m, B, lod):
         """Bridge decks: girder box, parapets and piers. A station belongs to the tile that holds its middle."""
         x0, y0, x1, y1 = B.bounds
+        if self.deck:
+            self.deck.mesh(m, B, lod)
         for l in self.bridge_runs(B):
+            if self.deck:
+                self.piers(m, l, B, None, None)
+                continue
             st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
             c = l.at((st[:-1] + st[1:]) / 2)
             if not ((c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)).any():
@@ -1036,25 +1120,33 @@ class Ground:
                     for (mat, pts) in prof[4:] if on else ():
                         q = np.array([[*l.at(st[k], float(np.broadcast_to(u, st.shape)[k])), z[k] + v] for u, v in pts])
                         m.quads(mat, np.stack([q, q[::-1]]), uv=np.array([[0, 0], [0, 1], [.3, 1], [.4, 0]], float))
-            step = l.pier if getattr(l, "pier", None) else 24.0
-            for p in np.arange(min(18, step * .75) if not getattr(l, "pier", None) else l.pier0 % step + (step if l.pier0 % step < 4 else 0), l.length - min(12, step / 2), step):         # piers down into the water, never in a road
-                for o in (0,) if not self.by_scan else (0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10):
-                    q = l.strip(l.ul + .3, l.ur - .3, max(0, p + o - 1.4), min(l.length, p + o + 1.4))
-                    if not self.by_scan or not q.is_empty and not self.near_car.intersects(q) and not any(n is not l and n.poly.intersects(q) and float(np.interp(p, l.s, l.z)) > float(np.interp(LineString(n.p).project(Point(l.at(p))), n.s, n.z)) + 2 for n in nb):
-                        break
-                else:
+            self.piers(m, l, B, st, wall)
+
+    def piers(self, m, l, B, st, wall):
+        x0, y0, x1, y1 = B.bounds
+        nb = [o for o in self.bridges if o is not l]
+        if st is None:
+            st = l.s
+            wall = self.by_scan & (l.z - l.depth - self.H(l.p) < 1.9) & shapely.contains_xy(self.land, *l.p.T) | l.ramp
+        step = l.pier if getattr(l, "pier", None) else 24.0
+        for p in np.arange(min(18, step * .75) if not getattr(l, "pier", None) else l.pier0 % step + (step if l.pier0 % step < 4 else 0), l.length - min(12, step / 2), step):         # piers down into the water, never in a road
+            for o in (0,) if not self.by_scan else (0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10):
+                q = l.strip(l.ul + .3, l.ur - .3, max(0, p + o - 1.4), min(l.length, p + o + 1.4))
+                if not self.by_scan or not q.is_empty and not self.near_car.intersects(q) and not any(n is not l and n.poly.intersects(q) and float(np.interp(p, l.s, l.z)) > float(np.interp(LineString(n.p).project(Point(l.at(p))), n.s, n.z)) + 2 for n in nb):
+                    break
+            else:
+                continue
+            p = p + o
+            o = l.at(p)
+            if x0 <= o[0] < x1 and y0 <= o[1] < y1:
+                zt = float(np.interp(p, l.s, l.z) - np.interp(p, l.s, l.depth))
+                zb = min(float(self.H(o)), -.0) - 3 if not self.land.contains(Point(o)) else float(self.H(o)) - .5
+                if zt - zb < 1 or np.interp(p, st, wall) > .1:
                     continue
-                p = p + o
-                o = l.at(p)
-                if x0 <= o[0] < x1 and y0 <= o[1] < y1:
-                    zt = float(np.interp(p, l.s, l.z) - np.interp(p, l.s, l.depth))
-                    zb = min(float(self.H(o)), -.0) - 3 if not self.land.contains(Point(o)) else float(self.H(o)) - .5
-                    if zt - zb < 1 or np.interp(p, st, wall) > .1:
-                        continue
-                    a, b = float(np.interp(p, l.s, l.ul)), float(np.interp(p, l.s, l.ur))
-                    self.boxm(m, "concrete", l, p, (a + b) / 2, (b - a) - .6, 1.3, zt - 1.1, zt)
-                    for u in np.linspace(a + 1.6, b - 1.6, max(2, int((b - a) / 5))):
-                        self.boxm(m, "concrete", l, p, u, 1.0, 1.0, zb, zt - 1.1)
+                a, b = float(np.interp(p, l.s, l.ul)), float(np.interp(p, l.s, l.ur))
+                self.boxm(m, "concrete", l, p, (a + b) / 2, (b - a) - .6, 1.3, zt - 1.1, zt)
+                for u in np.linspace(a + 1.6, b - 1.6, max(2, int((b - a) / 5))):
+                    self.boxm(m, "concrete", l, p, u, 1.0, 1.0, zb, zt - 1.1)
 
     def boxm(self, m, mat, l, s, u, wu, ws, z0, z1):
         o, t = l.at(s, u), l.heading(s)
