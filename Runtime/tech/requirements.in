@@ -1,0 +1,19 @@
+# Python packages every track's build scripts import. After a change: Runtime/tech/setup.sh --relock
+numpy
+scipy
+shapely
+pyproj
+rasterio
+osmium
+pyarrow
+lxml
+mapbox_earcut
+pillow
+opencv-python-headless
+trimesh
+embreex
+xatlas
+meshoptimizer
+fonttools
+brotli
+eclipse-sumo
