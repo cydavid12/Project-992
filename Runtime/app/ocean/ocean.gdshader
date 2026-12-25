@@ -3,7 +3,7 @@ render_mode cull_disabled;
 // Sea surface: geometry from the wave textures, slopes per pixel, roughness from the slopes the pixel cannot show. Opaque on purpose: shallow water shows its
 // bed through an analytic model, so the engine's screen-space reflections keep working. Colour model is the same as World/water_ocean_bpy.py.
 render_mode specular_schlick_ggx;
-uniform sampler2DArray disp : repeat_enable, filter_linear; uniform sampler2DArray slope : repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray disp : repeat_enable, filter_linear; uniform sampler2DArray slope : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear;
 uniform vec4 bed_rect; uniform bool has_shore = false; uniform vec2 shore_corner; uniform vec2 wake_corner; uniform vec2 eye; uniform vec2 draw_origin; uniform float now; uniform float level; uniform float wind_ms; uniform float sea_depth = 8.0;
 uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; uniform vec3 sand_c; uniform float silt;
@@ -52,7 +52,11 @@ void fragment() {
 		cov = smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w - dr.xy + o1) - .16) * w1 + smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w - dr.zw + o2) - .16) * (1.0 - w1); cov = mix(cov, dens * dens * 1.1, smoothstep(.8, 4.0, px)) * smoothstep(.01, .1, dens); cov = clamp(cov, 0.0, 1.0); }
 	sl *= 1.0 - .7 * cov; vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y)); vec3 V = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float nv = dot(n, V); if (nv < .02) n = normalize(n + V * (.02 - nv));       // facets turned away are hidden behind their neighbours
 	// light sent back by the water: absorption and scattering down to the bed and up again
-	vec3 T = exp(-2.1 * k_c * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(deep_c, surf_c, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, surf_c * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bed_c * T;
+	// the bed: patchy sand, lit through a moving lens (curvature of the surface focuses sunlight at depth), seen bent by the local slope, dimmed on the way out of the water
+	vec2 wb = w - .25 * h * sl; float patch = fbm(wb / 34.0) * .7 + fbm(wb / 7.0 + 3.0) * .3; vec3 bc = bed_c * mix(.55, 1.25, smoothstep(.3, .62, patch)); float caus = 1.0;
+	if (h > .02 && h < 9.0 && px < 1.2) { float st = .16; vec2 qx = vec2(st, 0.0); float div = 0.0; div += (slopes(wb + qx, 2.0, LEN.z).x - slopes(wb - qx, 2.0, LEN.z).x + slopes(wb + qx.yx, 2.0, LEN.z).y - slopes(wb - qx.yx, 2.0, LEN.z).y) * .7; div += slopes(wb + qx, 3.0, LEN.w).x - slopes(wb - qx, 3.0, LEN.w).x + slopes(wb + qx.yx, 3.0, LEN.w).y - slopes(wb - qx.yx, 3.0, LEN.w).y;
+		float foc = 1.0 + .25 * min(h, 2.5) * div / (2.0 * st) * shal; caus = mix(clamp(.92 / max(abs(foc), .3), .55, 2.6), 1.0, smoothstep(.25, 1.2, px)); }
+	bc = .54 * bc / (1.0 - .48 * bc) * caus; vec3 T = exp(-2.1 * k_c * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(deep_c, surf_c, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, surf_c * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bc * T;
 	float isle = smoothstep(.012, .003, h) * step(.001, box), film = smoothstep(16.0, 1.0, dry), damp = smoothstep(150.0, 25.0, dry); vec3 sand = mix(sand_c, sand_c * .42, damp); col = mix(col, sand, isle);
 	float gr = vn(w * 5.0); vec3 fc = mix(vec3(.42, .50, .52), vec3(.80, .82, .83), smoothstep(.2, .9, cov)) * (.86 + .2 * gr); ALBEDO = mix(col, fc, cov);
 	float mss = .0008 + .00012 * wind_ms + var; float r = clamp(sqrt(sqrt(2.0 * mss)), .05, .6); ROUGHNESS = mix(mix(r, mix(mix(.85, .42, damp), .05, film), isle), .95, cov); SPECULAR = mix(.355, .25, cov); METALLIC = 0.0;

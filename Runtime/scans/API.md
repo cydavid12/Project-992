@@ -6,13 +6,10 @@ Real scanned objects and surfaces, cleaned, scaled to metres and ready for Godot
 
 ## Get the files
 ```
-python3 -m venv /opt/scanpy                       # once; build.py setup installs the rest (Blender 5.1.2, Python packages, KTX2 encoder)
-/opt/scanpy/bin/python Runtime/scans/build.py setup
-/opt/scanpy/bin/python Runtime/scans/find.py index          # once, about 1 minute: list of free scans
-/opt/scanpy/bin/python Runtime/scans/build.py make -j 3 hydrant_red 'planter_.*'   # ids or patterns; about 30-60 s each; no ids = everything
-/opt/scanpy/bin/python Runtime/scans/surfaces.py make -j 2  # tileable surfaces
+Runtime/scans/get.sh miami 3      # everything approved for one place (or "all"), 3 jobs at once; Linux x86-64
 ```
-Only build ids that are in `catalog.json`; `picks.tsv` also holds rejected and unreviewed ones (`review.tsv` says why).
+It installs the tools (Blender 5.1.2, Python packages, KTX2 encoder), then downloads and builds only the ids in `catalog.json`. It skips what is finished. Allow about 30 s per object with 3 jobs on 4 cores.
+Single ids: `/opt/scanpy/bin/python Runtime/scans/build.py make hydrant_red 'planter_.*'` and `surfaces.py make -j 2 coral_stone_wall`. `review.tsv` says why something was rejected.
 
 ## Object: `cache/scans/out/<id>/`
 - `<id>.glb`: nodes `LOD0` to `LOD3`, metres, Y up, pivot on the ground in the middle of the footprint (`wall` pieces: back plane at the pivot, facing +Z). LOD0 and LOD1 share one texture set, LOD2 and LOD3 a second one of a quarter of the size.

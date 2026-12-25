@@ -12,7 +12,7 @@ hexc = lambda h: lin(np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.)
 
 # m: metres across a cell; leaf: length m; rot: degrees that turn the scan so the stalk points down; hue: mean colour of a healthy leaf in daylight photographs
 T = {
-    "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="4d5f35", old="6e5a33", var=.22),
+    "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="5c6e3e", old="6e5a33", var=.22),
     "seagrape": dict(set="LeafSet024", rot=0, m=.75, leaf=.165, wide=1.18, n=26, shoots=3, hue="64803f", old="a8552c", var=.25, vein="b0603c"),
     "ficus":    dict(set="LeafSet022", rot=0, m=.30, leaf=.058, wide=.9, n=80, shoots=7, hue="47662f", old="7d7a35", var=.25),
     "locust":   dict(set="LeafSet002", rot=0, m=.55, leaf=.15, wide=.75, n=44, shoots=6, hue="70893c", old="b09a35", var=.2),

@@ -5,8 +5,14 @@ import json, pathlib, re, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).parent)); import refs_fetch as R
 def fetch(cat, d):
     out = pathlib.Path(d)/"images"; out.mkdir(parents=True, exist_ok=True); rows = []
-    for p in R.query(generator="categorymembers", gcmtype="file", gcmlimit=50, gcmtitle="Category:" + cat):
-        ii = p["imageinfo"][0]; m = {k: R.text(v["value"]) for k, v in ii["extmetadata"].items()}
+    pages, more = [], {}
+    while True:                                                  # whole category, 50 at a time
+        q = R.api(prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=330, iiextmetadatafilter="LicenseShortName|Artist", generator="categorymembers", gcmtype="file", gcmlimit=50, gcmtitle="Category:" + cat, **more)
+        pages += q.get("query", {}).get("pages", []); more = {k: v for k, v in q.get("continue", {}).items() if k == "gcmcontinue"}
+        if not more: break
+    for p in pages:
+        if not p.get("imageinfo"): continue
+        ii = p["imageinfo"][0]; m = {k: R.text(v["value"]) for k, v in (ii["extmetadata"] or {}).items()}
         if ii["mime"] == "image/jpeg" and ii["width"] >= 1280 and R.OK.match(m.get("LicenseShortName", "")):
             rows.append(dict(title=p["title"], page=ii["descriptionurl"], author=m.get("Artist"), licence=m["LicenseShortName"], url=re.sub(r"/\d+px-", "/1280px-", ii["thumburl"])))
     def one(k):

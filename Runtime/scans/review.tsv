@@ -1,0 +1,183 @@
+# id	yes or no	reason or note (every preview was looked at by the maker of this library; the lab still has to judge them in scenes)
+hydrant_red	yes	
+hydrant_yellow	yes	
+hydrant_copper	yes	
+hydrant_nyc	yes	
+bin_metal_can	yes	
+bin_concrete	yes	
+dumpster_green	yes	
+dumpster_rubble	yes	
+trashbag_black	yes	
+trashbag_grey	yes	
+trash_pile	no	large readable brand on a bag
+bench_iron_yellow	yes	
+bench_concrete_wood	yes	
+bench_park_wood	yes	
+bicycle_rusty	yes	
+bicycle_racked	yes	
+scooter_pink	yes	small maker badge on the front shield: paint over for close shots
+scooter_orange	yes	small maker badge on the front shield: paint over for close shots
+moped_dark	yes	small maker lettering: paint over for close shots
+planter_hexagon_double	yes	
+planter_urn	yes	
+planter_flowers	yes	
+pot_succulent	yes	
+cone_a	yes	
+cone_b	yes	
+utilbox_grey	yes	
+utilbox_tall	yes	
+utilbox_stickers	yes	carries a street poster
+mailbox_us	no	texture comes out black
+ac_condenser	no	cut-out of a yard, no clean object
+kerb_pavement_8m	yes	
+kerb_red_white	yes	
+kerb_stone	no	sheet edge curls up
+manhole_round	yes	
+manhole_square	yes	
+barrier_yellow	yes	
+barrier_pair	yes	
+board_aframe	yes	
+palm_trunk	yes	
+palm_stump	yes	
+palm_base	no	far LODs fall apart
+coconut	yes	
+cactus_barrel	yes	
+cactus_tree	yes	
+aloe_pot	yes	
+driftwood_tree	yes	
+shell_triton	yes	
+coral_limestone_shell	yes	
+sand_beach_step	yes	
+pallet_eur	yes	
+pallet_blocks	yes	
+box_shipping	yes	
+tyre_steel_rim	yes	
+cellar_doors	yes	
+ph_hydrant	yes	two variants side by side in one mesh
+ph_trash_can	yes	two variants side by side in one mesh
+ph_trashbag	yes	
+ph_cafe_set	yes	
+ph_monobloc	yes	
+ph_utilbox_a	yes	
+ph_utilbox_b	yes	
+ph_powerbox	yes	
+ph_barrier_a	yes	
+ph_barrier_b	yes	
+ph_box	yes	
+ph_lifebuoy	yes	
+ph_payphone	yes	
+ph_chalkboard	no	the board itself is missing
+parking_meter	yes	
+parking_meter_ny	yes	
+signal_stickers	yes	
+bollard_concrete	yes	
+broken_barrier	yes	
+excavator_small	no	loose fragments around it
+concrete_mixer	yes	
+compressor_old	yes	
+bucket_cement	no	holes in the wall
+boxes_pallet	yes	plain labels
+crates_alley	no	ragged cut-out with readable labels
+fishing_boat	no	stands in a black display block
+anchor_old	no	black display block, 47% of the bake missed
+wicker_basket	yes	
+starfish	yes	
+rock_grey	yes	
+rock_granite	yes	
+rock_cracked	yes	
+rock_moss	yes	
+rock_pile_red	no	falls into separate shells
+rock_wall_layers	yes	
+cliff_boulders	yes	
+cliff_limestone	yes	
+cliff_small_white	yes	
+cliff_columbia	no	smeared, no detail
+basalt_outcrop	yes	
+lava_casts	yes	
+fence_mossy	yes	
+wall_brick_grungy	yes	
+wall_brick_old	no	two separate samples
+wall_stone_dry	yes	
+wall_stone_pile	yes	
+bricks_stack	yes	
+debris_heap	yes	
+facade_house_pink	yes	
+facade_brno_a	yes	
+facade_brno_b	yes	
+facade_brick_berlin	yes	
+facade_white_wall	yes	
+door_yerevan	yes	
+door_france	no	ragged scan
+window_ornate	yes	
+window_bricked	yes	
+awning_shutter	yes	
+shop_arcade	no	melted roof and back
+column_old	yes	
+tree_plane	yes	
+tree_roots_city	yes	
+tree_roots_big	yes	
+tree_roots_ivy	no	loose shards
+stump_roots	yes	
+log_dead	yes	
+statue_eagle	yes	
+statue_spirit	yes	
+fountain_putti	yes	
+fountain_artemis	yes	
+kerb_stone_b	yes	
+sidewalk_stone_wall	yes	
+tyres_pile	yes	
+bags_ac_alley	no	ragged cut-out
+watermelon	yes	
+pineapple	yes	
+pizza	yes	
+bread_round	yes	
+bread_loaf	yes	
+challah	yes	
+cake_strawberry	yes	
+cake_fruit	yes	
+cupcake	yes	
+cabbage	yes	
+cabbage_savoy	yes	
+pumpkin	yes	
+pepper_red	yes	
+pepper_green	yes	
+fruit_stall	no	far LODs fall apart
+hat_straw	yes	dark striped felt hat
+shoe_oxford	yes	
+payphone_us	yes	
+graffiti_wall	yes	
+billboard_old	no	readable advertising
+wet_floor_sign	yes	
+concrete_cracked	yes	
+paving_slabs	no	adds nothing over the tileable surfaces
+gas_cabinet	yes	
+roadworks	yes	
+hose_reel	yes	
+wheelbarrow_wood	no	loose fragments
+suitcase	yes	
+backpack	yes	
+armchair_plaid	yes	
+chair_wood	yes	
+plant_red	yes	
+burger_plate	no	plate rim broken
+box_burger	yes	
+van_step	no	dented roof, lettering
+vending_kyoto	no	drink brands, open back
+coral_wall_rock	yes	
+gso_pot_terracotta	yes	
+gso_pot_turquoise	yes	
+gso_pot_orchid	yes	
+gso_mug	yes	
+gso_bowl	yes	
+gso_bagel	no	a wooden toy
+gso_waste_basket	yes	
+gso_towel	yes	
+ph_streetlamp	yes	
+ph_statue_shark	yes	
+ph_coffee_cart	yes	
+ph_security_cam	yes	
+ph_bananas	yes	several pieces in one mesh
+ph_croissant	yes	
+palm_coconut_tall	yes	
+palm_date	yes	
+white_plaster_rough_01	no	green moss tint, not white stucco
