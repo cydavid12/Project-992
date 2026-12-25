@@ -102,7 +102,10 @@ func _list() -> void:
 func _core() -> Object: return main.director.get("core") if main.director else null
 
 func _edge() -> int:
-	var c := _core(); return c.graph.edge_of(c.sim.lane_of(0)) if c else -1
+	var c := _core(); if c == null: return -1
+	var l: int = c.sim.lane_of(0)
+	if not c.graph.jumps(l): _last_edge = c.graph.edge_of(l)      # on the leap itself the car still belongs to the road it leaves
+	return _last_edge
 
 ## Called with the director's pose before anything is placed: keeps the car on the road of the passage.
 func place_ego(e: Dictionary) -> void:
@@ -123,19 +126,19 @@ func place_ego(e: Dictionary) -> void:
 	if act.is_empty(): x_now = X; return
 	# The simulation leaps from one road to the other here: around the join the car simply rolls on at its speed.
 	if going_in:
-		if X > -14.0: X = act.X + e.speed * _dt; u = act.u_in; e.yaw = p.yaw
+		if X > -14.0 or act.X > -14.0: X = act.X + e.speed * _dt; u = act.u_in; e.yaw = p.yaw
 		act.u_in = u
-		if act.has("u_out"): u = lerpf(u, act.u_out, smoothstep(-BORE * 0.8, BORE * 0.8, X))
 	else:
 		if act.get("hold", 0.0) > 0.0: act.hold -= _dt; act.dx = act.X + e.speed * _dt - X; act.dx0 = act.dx; e.yaw = p.yaw + PI; u = act.u_out
 		act.dx = move_toward(act.dx, 0.0, absf(act.dx0) * _dt / 6.0); X += act.dx; act.u_out = u
-		u = lerpf(act.u_in, u, smoothstep(-BORE * 0.8, BORE * 0.8, X))
-	var du: float = (act.get("u_out", u) - act.u_in) * _dsmooth(-BORE * 0.8, BORE * 0.8, X)
+		u = lerpf(act.u_in, u, smoothstep(act.X0, BORE * 0.85, X))            # an unhurried lane change after the join
+	var du: float = (act.u_out - act.u_in) * _dsmooth(act.X0, BORE * 0.85, X) if not going_in else 0.0
 	x_now = X; act.speed = e.speed; act.X = X
 	var x_in := X + BORE if going_in else BORE - X; var w := world(p, Vector2(x_in, u if going_in else -u)); e.x = w.x; e.z = w.y
 	_height(p, e, x_in, going_in); e.yaw = p.yaw + (0.0 if going_in else PI) + (e.yaw - p.yaw - (0.0 if going_in else PI)) - atan(du)
 
 var _dt := 0.033
+var _last_edge := -1
 static func _dsmooth(a: float, b: float, x: float) -> float:
 	var t := clampf((x - a) / (b - a), 0.0, 1.0); return 6.0 * t * (1.0 - t) / (b - a)
 
@@ -180,12 +183,12 @@ func _far(b: Dictionary) -> void:
 
 func _cross(p: Dictionary, e: Dictionary, l: Vector2) -> void:
 	if act.is_empty() or act.crossed:
-		act = {"a": {}, "b": p, "crossed": true, "dx": 0.0, "dx0": 0.0, "u_in": -l.y, "u_out": -l.y, "to": main.slug, "speed": e.speed, "X": BORE - l.x, "t0": 0, "list": portals}
+		act = {"a": {}, "b": p, "crossed": true, "dx": 0.0, "dx0": 0.0, "u_in": -l.y, "u_out": -l.y, "to": main.slug, "speed": e.speed, "X0": -1.0, "X": BORE - l.x, "t0": 0, "list": portals}
 		if p.node == null: p.node = _build(p)
 		act.nb = p.node; return
 	if not is_same(act.b, p): _far(p)
 	if is_same(act.a, p): act.na = act.extra; act.nb = p.node; act.na.toward(p.slug, p.slug)
-	act.crossed = true; act.u_out = -l.y; act.hold = 0.6
+	act.crossed = true; act.u_out = -l.y; act.hold = 0.6; act.X0 = act.X
 	main.cam._yaw = wrapf(main.cam._yaw + p.yaw + PI - act.a.yaw, -PI, PI)
 	_card_level = 1.0; _inject(p)
 	log_line.append("crossed into %s, X %.1f, lanes %.1f to %.1f" % [main.slug, act.X, act.u_in, act.u_out])
