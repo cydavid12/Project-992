@@ -71,7 +71,7 @@ func _materials(fresh: bool) -> void:
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
 	var pm: Dictionary = {}; var pf := here.get_base_dir().get_base_dir().path_join("places/%s/materials.json" % slug)      # the place's own materials and changes to the common ones
 	if FileAccess.file_exists(pf): pm = JSON.parse_string(FileAccess.get_file_as_string(pf))
-	var names := ground.keys() + plain.keys() + pm.get("materials", {}).keys() + ["furniture", "furniture_pane"]
+	var names: Array = ground.keys() + plain.keys() + pm.get("materials", {}).keys() + ["furniture", "furniture_pane"]
 	if not fresh:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return

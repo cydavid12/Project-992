@@ -12,7 +12,7 @@ geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug']
 mats=(); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 [ -z "$(ls Runtime/places/$slug/textures.* 2>/dev/null)" ] || [ -f "cache/worldgen/shared/tex/.$slug" ] || { python3 "$W/wg_textures.py" "$slug"; touch "cache/worldgen/shared/tex/.$slug"; mats=(--mats); }
 only=(); reg=()
-if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=(--only "$r"); reg=("$r"); fi
+if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=("--only=$r"); reg=("$r"); fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"

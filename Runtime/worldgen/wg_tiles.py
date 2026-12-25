@@ -145,6 +145,8 @@ def main():
     import wg_plants
     import wg_props                                                        # rt/streets: furniture, signals, lamps
     PR = wg_props.Props(G, K)
+    if hasattr(OWN, "props"):                                              # furniture that only this place has
+        OWN.props(G, K, PR)
     PL = wg_plants.Plants(G, K, PR)
     print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
     D = G.D

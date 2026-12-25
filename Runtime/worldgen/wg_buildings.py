@@ -104,7 +104,6 @@ class City:
 
     def __init__(self, ground):
         self.g, self.D = ground, ground.D
-        self.own = C.place_module(self.D["slug"], "style")       # the place's own STYLES, classify() and dress()
         STYLES.update(getattr(self.own, "STYLES", {}))
         P = ground.P
         seed = self.D["seed"]
@@ -193,6 +192,11 @@ class City:
             for q in cells:
                 grid.setdefault(q, []).append(k)
         self.tree = STRtree([h.poly for h in self.houses])
+
+    @property
+    def own(self):
+        """The place's own STYLES, classify(), dress() and crown(), or None."""
+        return C.place_module(self.D["slug"], "style")
 
     # ---------------------------------------------------------------- class
     def classify(self, h):
@@ -374,39 +378,53 @@ class City:
                 u0, u1, v0, v1 = u0[k], u1[k], v0[k], v1[k]
                 uv = np.stack([np.stack(x, -1) for x in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], 1)
                 m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, 0, 0), uv2=(top, 0))
-        if lod >= 1 or not rows:                                  # flat: the shader draws the windows on the same grid
+        batch = []                                                # wall pieces of all floors, written in one call
+        wq = lambda u0, u1, v0, v1: batch.append(np.stack([np.atleast_1d(x) for x in np.broadcast_arrays(np.asarray(u0, float), u1, v0, v1)]))
+        flat = lod >= 1 or not rows or (self.D.get("carved") == "fronts" and not w.front)      # dense cities: real openings only where a street sees them
+        if flat:                                                  # the shader draws the windows on the same grid
             v = lo
+            fq = []
             for f, a, b, n, cw, hw, kind, v0, fh in rows:
-                if lod >= 3 and False:
-                    break
-                wallq(0, L, v, max(v0, v))
+                wq(0, L, v, max(v0, v))
                 s0 = max(v0, lo)
                 kd = {"shopfront": 2., "lobby": 2., "roller": 3., "open": 4.}.get(kind, 1. if h.style != "glass" else 5.)
                 u0, u1 = w.off, L - w.off
-                wallq(0, u0, s0, v0 + fh)
-                wallq(u1, L, s0, v0 + fh)
+                wq(0, u0, s0, v0 + fh)
+                wq(u1, L, s0, v0 + fh)
                 t0 = (s0 - v0) / fh
-                m.quads(q.get("facade", "facade"), w.rect(u0, u1, s0, v0 + fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
-                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
+                fq.append(((u0, u1, s0, v0 + fh), [[0, f + t0], [n, f + t0], [n, f + 1], [0, f + 1]], (2 * hw / cw, (b - a) / fh),
+                           ((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100)))
                 v = v0 + fh
-            wallq(0, L, v, top)
+            wq(0, L, v, top)
+            if fq:
+                q0 = np.array([x[0] for x in fq], float).T
+                m.quads(q.get("facade", "facade"), w.rect(*q0), uv=np.array([x[1] for x in fq], float), uv2=np.array([x[2] for x in fq]), col=wc, c0=np.array([x[3] for x in fq]))
         else:
             v = lo
+            group = {}
             for f, a, b, n, cw, hw, kind, v0, fh in rows:
                 a = max(a, lo)
                 c = w.off + cw * (np.arange(n) + .5)
                 e = np.r_[0, np.sort(np.r_[c - hw, c + hw]), L]
-                wallq(e[:-1], e[1:], v, a)                        # strip below, cut at the openings: no T-joints
-                wallq(e[:-1:2], e[1::2], a, b)
+                wq(e[:-1], e[1:], v, a)                           # strip below, cut at the openings: no T-joints
+                wq(e[:-1:2], e[1::2], a, b)
                 v = b
-                self.openings(m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat)
-            e2 = e
-            wallq(e2[:-1], e2[1:], v, top)
+                if self.D.get("batch_floors"):                    # equal floors in one call: many times faster for tall houses
+                    group.setdefault((n, round(cw, 4), round(hw, 4), kind, round(b - a, 4), round(a - v0, 4), round(fh, 4)), []).append((f, a, c))
+                else:
+                    self.openings(m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat)
+            for (n, cw, hw, kind, ht, sill, fh), fl in group.items():
+                a = np.concatenate([np.full(len(c), a) for _, a, c in fl])
+                self.openings(m, h, w, np.concatenate([c for _, _, c in fl]), hw, a, a + ht, kind, fl[0][0], a - sill, fh, rk, wc, wmat, ht, sill)
+            wq(e[:-1], e[1:], v, top)
+        if batch:
+            wallq(*np.concatenate(batch, 1))
         if not (hasattr(self.own, "dress") and self.own.dress(self, m, h, w, rows, lod, rk, wc, top)):      # True: the place has dressed this wall itself
             self.dress(m, h, w, rows, lod, rk, wc, top)
 
     # ---------------------------------------------------------------- openings
-    def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat):
+    def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat, ht=None, sill=None):
+        """One row of windows, or with ht and sill given the windows of several equal floors (a, b, v0 per window)."""
         n = len(c)
         d = {"glass": .04, "condo": .12, "garage": .35, "shed": .15}.get(h.style, .17)
         if kind in ("shopfront", "lobby"):
@@ -419,18 +437,18 @@ class City:
         # reveals: left, right, head, sill
         for q in ([P(u0, A, 0 * o), P(u0, A, -d * o), P(u0, Bv, -d * o), P(u0, Bv, 0 * o)], [P(u1, A, -d * o), P(u1, A, 0 * o), P(u1, Bv, 0 * o), P(u1, Bv, -d * o)],
                   [P(u0, Bv, -d * o), P(u1, Bv, -d * o), P(u1, Bv, 0 * o), P(u0, Bv, 0 * o)], [P(u0, A, 0 * o), P(u1, A, 0 * o), P(u1, A, -d * o), P(u0, A, -d * o)]):
-            m.quads(wmat, np.stack(q, 1), uv=np.array([[0, 0], [d, 0], [d, 1], [0, 1]]), col=rv, c0=(h.seed * 97, h.base, 0, 0), uv2=(b + 9, 0))
+            m.quads(wmat, np.stack(q, 1), uv=np.array([[0, 0], [d, 0], [d, 1], [0, 1]]), col=rv, c0=(h.seed * 97, h.base, 0, 0), uv2=(float(np.max(b)) + 9, 0))
         if kind == "open":                                        # parking deck: dark inside, rail below is the wall itself
-            m.quads("deck_inside", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], uv2=(2 * hw, b - a), c0=(rk.random() * 9, 0, 14, 0))
+            m.quads("deck_inside", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, np.max(b - a)], uv2=(2 * hw, np.max(b - a)), c0=(rk.random() * 9, 0, 14, 0))
             return
         if kind == "roller":
-            m.quads("roller", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], col=S(["b8bcbc", "8a9aa3", "d6d4cc"][int(rk.integers(3))]))
+            m.quads("roller", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, np.max(b - a)], col=S(["b8bcbc", "8a9aa3", "d6d4cc"][int(rk.integers(3))]))
             return
         fr = np.array([*h.frame, .3])
         fw = {"glass": .05, "condo": .055}.get(h.style, .06)
         zf = -d + .045
         W = 2 * hw
-        ht = b - a
+        ht = b - a if ht is None else ht
         bars_v, bars_h = [], []                                   # positions as offsets from the left edge / from the sill
         if kind == "slider":
             bars_v = [W / 2]
@@ -459,7 +477,7 @@ class City:
         # pane: uv metres from the lower left corner of the room, room size in uv2
         shop = kind in ("shopfront", "lobby")
         side = .3 if shop else .7
-        sill = a - v0
+        sill = a - v0 if sill is None else sill
         sd = rk.random(n)
         k = 1.0 if not shop else (2.0 if kind == "shopfront" else 3.0)
         if h.style == "glass":

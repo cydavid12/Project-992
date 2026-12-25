@@ -3,6 +3,8 @@ import json
 import os
 import shutil
 
+import numpy as np
+
 
 def run(D):
     import geo
@@ -21,9 +23,19 @@ def run(D):
         if 2.5 < m < b["height"]:
             b["height"] = .5 * (m + b["height"])
         b["floors"] = int(float(b["floors"])) if b["floors"] else None
+        if b["floors"] and not (b["floors"] < 90 and 2.4 < b["height"] / b["floors"] < 8):          # 9999 = unknown in PLATEAU
+            b["floors"] = None
         b["height_from"] = "height"
         keep.append(b)
     d["buildings"] = keep
+    z = np.load(os.path.join(src, "place.npz"))
+    k = "m_veg_SolitaryVegetationObject_None_lod3_"
+    if k + "v" in z.files:                                       # single trees of the city model, at their surveyed places
+        v, f, c = z[k + "v"], z[k + "f"], z[k + "c"]
+        for i in np.unique(c):
+            q = v[np.unique(f[c == i])]
+            low = q[q[:, 2] < q[:, 2].min() + .5][:, :2].mean(0)
+            d["points"].append({"id": f"plateau-tree-{i}", "tags": {"natural": "tree", "height": round(float(np.ptp(q[:, 2])), 1)}, "xy": low.round(2).tolist()})
     d["slug"] = D["geo_slug"]
     os.makedirs(dst, exist_ok=True)
     json.dump(d, open(os.path.join(dst, "place.json"), "w"))

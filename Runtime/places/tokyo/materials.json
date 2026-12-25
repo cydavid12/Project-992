@@ -1,8 +1,65 @@
-{"materials": {
-  "jp_tile": {"shader": "wall", "set": "jp_tile", "params": {"size": 1.5, "bumpiness": 0.8, "gloss": 0.25}},
-  "jp_panel": {"shader": "wall", "set": "jp_panel", "params": {"size": 2.6, "bumpiness": 0.4, "gloss": 0.1}},
-  "jp_tile_far": {"shader": "facade", "set": "jp_tile", "params": {"size": 1.5}},
-  "jp_panel_far": {"shader": "facade", "set": "jp_panel", "params": {"size": 2.6}},
-  "jp_sign": {"shader": "jp_sign", "set": "jp_signs", "flat": true},
-  "jp_lantern": {"shader": "jp_lantern"}},
- "change": {}}
+{
+ "materials": {
+  "jp_tile": {
+   "shader": "wall",
+   "set": "jp_tile",
+   "params": {
+    "size": 1.5,
+    "bumpiness": 0.8,
+    "gloss": 0.25
+   }
+  },
+  "jp_panel": {
+   "shader": "wall",
+   "set": "jp_panel",
+   "params": {
+    "size": 2.6,
+    "bumpiness": 0.4,
+    "gloss": 0.1
+   }
+  },
+  "jp_tile_far": {
+   "shader": "facade",
+   "set": "jp_tile",
+   "params": {
+    "size": 1.5
+   }
+  },
+  "jp_panel_far": {
+   "shader": "facade",
+   "set": "jp_panel",
+   "params": {
+    "size": 2.6
+   }
+  },
+  "jp_sign": {
+   "shader": "jp_sign",
+   "set": "jp_signs",
+   "flat": true
+  },
+  "jp_lantern": {
+   "shader": "jp_lantern"
+  },
+  "ballast": {
+   "shader": "ground",
+   "set": "gravel",
+   "params": {
+    "size": 2.2,
+    "kind": 0,
+    "tint": [
+     0.16,
+     0.14,
+     0.125
+    ],
+    "tint2": [
+     0.16,
+     0.14,
+     0.125
+    ],
+    "bumpiness": 1.4,
+    "rough": 0.1
+   }
+  }
+ },
+ "change": {}
+}

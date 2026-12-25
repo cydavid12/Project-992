@@ -1,0 +1,4 @@
+{"materials": {
+  "dxb_stone": {"shader": "wall", "set": "dxb_stone", "params": {"size": 3.0, "bumpiness": 0.35, "gloss": 0.1}},
+  "dxb_stone_far": {"shader": "facade", "set": "dxb_stone", "params": {"size": 3.0}}},
+ "change": {"sand": {"tint": [0.47, 0.385, 0.275]}, "plaza": {"tint": [0.46, 0.41, 0.34]}}}

@@ -108,6 +108,8 @@ class Ground:
         self.car = car.difference(self.median).intersection(self.shore.buffer(1.5)).buffer(0)
         self.median = self.median.intersection(self.shore)
         self.urban = Polygon(D["urban"]) if "urban" in D else X
+        if D.get("rural_kinds"):
+            self.urban = self.urban.difference(unary_union([l.poly.buffer(D.get("rural_edge", 6.0)) for l in self.links if l.kind in D["rural_kinds"]])).buffer(0)
         self._heights()
         self._layers()
         for l in self.links:
@@ -174,7 +176,7 @@ class Ground:
         self.lay = {"pool": U([p for p in tag(("leisure", "swimming_pool")) if p.area < 3000]), "sand": U([self.beach, self.surf, *tag(("natural", "sand"), ("golf", "bunker"))]),
                     "dune": U(tag(("natural", "heath"), ("natural", "dune"), ("landuse", "dune"))), "pitch": U(tag(("leisure", "pitch"))), "playground": U(tag(("leisure", "playground"))),
                     "parking": U(tag(("amenity", "parking"))), "grass": U(tag(("landuse", "grass"), ("leisure", "park"), ("leisure", "garden"), ("natural", "scrub"), ("natural", "wood"), ("leisure", "golf_course"), ("landuse", "recreation_ground"))),
-                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square")))}
+                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square"))), "ballast": U(tag(("landuse", "railway")))}
         self.paths = [(LineString(r["xy"]), r["width"] or (2.4 if r["kind"] in ("cycleway", "pedestrian") else 1.9)) for r in P.roads if r["kind"] in ("footway", "cycleway", "pedestrian", "path") and not r["tunnel"] and not r["bridge"] and len(r["xy"]) > 1]
         self.ptree = STRtree([p[0] for p in self.paths])
         self.paved = U([Polygon(q) for q in self.D.get("paved_zones", [])])
@@ -267,7 +269,9 @@ class Ground:
         out["grass"], rest = take(cut(self.lay["grass"]))
         out["plaza"], rest = take(unary_union([cut(self.lay["plaza"]), com, bl.buffer(1.4, join_style=2).intersection(self.urban)]))
         out["concrete"], rest = take(cut(self.paved))
-        out["lawn"] = rest
+        if "ballast" in self.D:                                  # railway land
+            out["ballast"], rest = take(cut(self.lay["ballast"]))
+        out[self.D.get("rest_class", "lawn")] = rest if self.D.get("rest_class", "lawn") not in out else unary_union([out[self.D["rest_class"]], rest])
         out["road"] = car
         r = {}
         for k, g in out.items():
@@ -300,7 +304,7 @@ class Ground:
             return np.zeros((0, 2)), np.zeros((0, 3), int)
         return np.concatenate(V), np.concatenate(F)
 
-    MAT = {"road": "asphalt", "median": "grass", "pave": "pavement", "pooldeck": "plaza", "parking": "asphalt_lot", "pitch": "pitch", "sand": "sand", "dune": "dune", "grass": "grass", "plaza": "plaza", "concrete": "concrete_lot", "lawn": "grass", "pond": "pool", "pool": "pool"}
+    MAT = {"road": "asphalt", "median": "grass", "pave": "pavement", "pooldeck": "plaza", "parking": "asphalt_lot", "pitch": "pitch", "sand": "sand", "dune": "dune", "grass": "grass", "plaza": "plaza", "concrete": "concrete_lot", "lawn": "grass", "pond": "pool", "pool": "pool", "ballast": "ballast"}
     RAISED = ("median", "pave", "pooldeck", "grass", "plaza", "lawn", "pitch", "dune", "sand")
 
     def offset(self, k, xy):

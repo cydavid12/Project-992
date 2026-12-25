@@ -13,7 +13,7 @@ import wg_common as C
 from wg_ground import polys
 
 T = 256
-WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_fan": .4, "palm_date": .5, "liveoak": .6, "ficus": .7, "seagrape": 1.4, "hedge": .8, "bougain": 1.0}
+WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_fan": .4, "palm_date": .5, "liveoak": .6, "ficus": .7, "seagrape": 1.4, "hedge": .8, "bougain": 1.0, "ginkgo": .6, "zelkova": .7, "plane": .7, "locust": .6}
 
 
 class Plants:
@@ -21,6 +21,7 @@ class Plants:
         self.G, self.K = G, K
         self.rows, self.count, self.grid = [], {}, {}
         self.r = C.rng(G.seed, "plants")
+        self.sp = G.D.get("species", {})                                   # {"mapped"|"kerb"|"median": {species: share}, "kerb_p": share of the free kerb places}; without it Miami's palms
         self.hard = G.car
         shapely.prepare(self.hard)
         self.decks = G.bridge_poly
@@ -40,15 +41,21 @@ class Plants:
                     s = r.choice(["liveoak", "ficus"], p=[.7, .3])
                 if east and Point(q["xy"]).distance(G.beach) < 90:
                     s = "palm_coconut"
+                s = self.pick("mapped", r) or s
                 self.put(str(s), q["xy"], r, near=1.4)
         if props:
             for t in props.trees:
                 r = C.rng(G.seed, "kerb", round(t[0], 1), round(t[1], 1))
-                if r.random() < .8:
-                    self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_fan", "liveoak"], p=[.45, .2, .15, .2])), t[:2], r, near=5)
+                if r.random() < self.sp.get("kerb_p", .8):
+                    own = self.pick("kerb", r)
+                    self.put(own or str(r.choice(["palm_coconut", "palm_royal", "palm_fan", "liveoak"], p=[.45, .2, .15, .2])), t[:2], r, near=5)
         self.medians()
         self.shoulders()
         self.gardens()
+
+    def pick(self, where, r):
+        m = self.sp.get(where)
+        return str(r.choice(list(m), p=np.array(list(m.values()), float) / sum(m.values()))) if m else None
 
     def put(self, sp, p, r, near=3.0, scale=None, wall=1.2, road=.55):
         if sp not in WIDE or not shapely.contains_xy(self.box(), *p):
@@ -110,7 +117,8 @@ class Plants:
             for p in polys(inn):
                 q, r = self.scatter(p, 1.1 if w < 6 else 1.5, "median")
                 for x in q:
-                    self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_fan"], p=[.5, .35, .15])), x, r, near=4.5)
+                    own = self.pick("median", r)
+                    self.put(own or str(r.choice(["palm_coconut", "palm_royal", "palm_fan"], p=[.5, .35, .15])), x, r, near=4.5)
 
     def shoulders(self):
         """Causeway: a dense green mass of sea grape behind the barrier, single palms above it (Runtime/recon/FACTS_miami.md)."""
@@ -135,7 +143,7 @@ class Plants:
             q, r = self.scatter(g, 3.0, "dune")
             for x in q:
                 self.put("seagrape", x, r, near=2.4, scale=float(r.uniform(.4, 1.0)))
-        for h in self.K.houses:                                              # yards: a hedge piece, a shrub, now and then a tree by the wall
+        for h in self.K.houses if not self.sp or "yard" in self.sp else []:      # yards: a hedge piece, a shrub, now and then a tree by the wall
             if not h.near or h.area < 80 or h.style in ("shed", "canopy", "garage", "hut", "glass"):
                 continue
             r = C.rng(G.seed, h.id, "yard")
@@ -146,7 +154,7 @@ class Plants:
                 if G.lay["parking"].contains(p) or G.commercial.contains(p) and r.random() < .6 or shapely.contains_xy(G.main.buffer(3.8), *xy) if False else G.lay["parking"].contains(p):
                     continue
                 a = r.random()
-                self.put("bougain" if a < .12 else "seagrape" if a < .55 else "palm_fan" if a < .75 else "palm_coconut", xy, r, near=2.6, scale=float(r.uniform(.35, .7) if a < .55 else r.uniform(.7, 1.1)), wall=1.5, road=2.2)
+                self.put(self.pick("yard", r) or ("bougain" if a < .12 else "seagrape" if a < .55 else "palm_fan" if a < .75 else "palm_coconut"), xy, r, near=2.6, scale=float(r.uniform(.35, .7) if a < .55 else r.uniform(.7, 1.1)), wall=1.5, road=2.2)
 
     def tile(self, i, j):
         if not hasattr(self, "by"):

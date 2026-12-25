@@ -198,7 +198,7 @@ def build(slug):
         L.kind, L.name, L.oneway, L.bridge, L.layer, L.ways = w["kind"], w["name"], w["oneway"], w["bridge"], w["layer"], [x[2]["id"] for x in seg]
         L.maxspeed, L.turn = w["maxspeed"], w["turn_lanes"]
         L.id = "l" + min(L.ways) + "_%d_%d" % tuple(np.round(L.p[0]).astype(int))
-        L.urban = urb.contains(Point(L.at(L.length / 2)))
+        L.urban = urb.contains(Point(L.at(L.length / 2))) and L.kind not in D.get("rural_kinds", [])       # a motorway through a town has shoulders, no kerbs
         links.append(L)
     links.sort(key=lambda l: l.id)
     # two carriageways of one street
