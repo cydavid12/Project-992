@@ -1,0 +1,22 @@
+{
+ "Asphalt015_2K-JPG": {
+  "bytes": 28627445,
+  "files": [
+   "Asphalt015_2K-JPG_Color.jpg",
+   "Asphalt015_2K-JPG_Displacement.jpg"
+  ],
+  "licence": "CC0-1.0",
+  "sha256": "d5f2294af20d522659ef6aea3c6a0dbdbe659caa952a257d50f59e6746733266",
+  "source": "https://ambientcg.com/view?id=Asphalt015"
+ },
+ "Asphalt031_2K-JPG": {
+  "bytes": 30862125,
+  "files": [
+   "Asphalt031_2K-JPG_Color.jpg",
+   "Asphalt031_2K-JPG_Displacement.jpg"
+  ],
+  "licence": "CC0-1.0",
+  "sha256": "f2a02ea9ea1fd97d2a6d27f46ebac069a5851e3ae7c73fa991abf563b97786c7",
+  "source": "https://ambientcg.com/view?id=Asphalt031"
+ }
+}

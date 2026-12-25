@@ -11,10 +11,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from pack_common import BASE_KINDS, LIGHT_BANDS, LOCATIONS, PROJECT, WEATHER, PrepError, event_problems, read_json, write_json  # noqa: E402
+from pack_common import BASE_KINDS, LIGHT_BANDS, LOCATIONS, PROJECT, WEATHER, SEGMENT_ID, PrepError, event_problems, read_json, write_json  # noqa: E402
 
 LOCATIONS_ROOT = os.path.abspath(os.environ.get("P992_LOCATIONS") or os.path.join(PROJECT, "Locations"))
-KNOWN = {"api", "weather", "light", "track", "samples", "threshold", "interpolate", "movers_note", "events"}
+KNOWN = {"api", "weather", "light", "track", "samples", "threshold", "interpolate", "movers_note", "events", "chapters"}
 
 
 def read_scene(slug, root=None):
@@ -51,6 +51,12 @@ def read_scene(slug, root=None):
     args = functions["build"].args if "build" in functions else None
     if args is None or len(args.posonlyargs + args.args) - len(args.defaults) != 3:
         bad.append("needs build(clip, track_dir, quality); further parameters need defaults")
+    if "chapters" in scene:
+        try:
+            scene = dict(scene, route=read_json(os.path.join(folder, scene["chapters"])))
+            bad += route_problems(scene["route"])
+        except (FileNotFoundError, PrepError, TypeError):
+            bad.append(f"route file {scene['chapters']} not found or not readable")
     if "events" in scene:
         events = scene["events"]
         if isinstance(events, str):                       # a JSON file beside scene.py, so that adding events leaves scene.py alone
@@ -67,9 +73,42 @@ def read_scene(slug, root=None):
     if "track" in scene:
         if not os.path.isfile(os.path.join(folder, str(scene["track"]))):
             bad.append(f"track file {scene['track']} not found")
-    elif "prepare" not in functions:
+    elif "prepare" not in functions and "chapters" not in scene:
         bad.append("needs SCENE['track'] or prepare(track_dir)")
     return scene, bad
+
+
+def route_problems(route):
+    """What can be said about a route without driving it. Motion/route.py checks the rest."""
+    chapters, bad = route.get("chapters") if isinstance(route, dict) else None, []
+    if not isinstance(chapters, list) or not chapters or not all(isinstance(c, dict) for c in chapters):
+        return ["the route file needs a list of chapters"]
+    clips = chapters + list(route.get("bridges", []))
+    ids = [c.get("id") for c in clips]
+    for c in clips:
+        i = c.get("id")
+        if not (isinstance(i, str) and SEGMENT_ID.match(i) and i.strip(".")) or i in (*BASE_KINDS, "events", "track", "keep", "pack") or ids.count(i) > 1:
+            bad.append(f"chapter id {i!r} must be unique, use a-z 0-9 . - and not be a base clip")
+        if not all(isinstance(c.get(k), (int, float)) or (k == "s1" and c.get(k) == "end") for k in ("s0", "s1")):
+            bad.append(f"chapter {i}: s0 and s1 are metres on the drawn line")
+        if not isinstance(c.get("priority", 50), int) or c.get("priority", 50) < 1:
+            bad.append(f"chapter {i}: priority is a whole number from 1")
+        bad += [f"chapter {i}: unknown {k}" for k, known in (("weather", WEATHER), ("light", LIGHT_BANDS)) if any(x not in known for x in c.get(k, []))]
+    return bad
+
+
+def make_route(slug, out, python=sys.executable):
+    """Drives the whole route and writes one track per chapter, bridge and tunnel clip. Returns track.json."""
+    scene, _ = read_scene(slug)
+    path = os.path.join(LOCATIONS_ROOT, slug, scene["chapters"])
+    os.makedirs(out, exist_ok=True)
+    r = subprocess.run([python, os.path.join(PROJECT, "Motion", "route.py"), path, out], capture_output=True, text=True)
+    with open(os.path.join(out, "track.log"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    if r.returncode:
+        lines = [x for x in r.stdout.splitlines() if "FAIL" in x] or r.stderr.strip().splitlines()[-1:]
+        raise PrepError(f"the route of {slug} cannot be driven as it is:\n" + "\n".join(lines))
+    return read_json(os.path.join(out, "track.json"))
 
 
 def make_track(slug, out, blender, python=sys.executable):

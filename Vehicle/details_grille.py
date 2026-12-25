@@ -5,6 +5,7 @@ Positions solved from direct_back (rows and columns) with the side profile of di
 import json
 import math
 import os
+import bpy
 
 from mathutils import Vector
 
@@ -198,7 +199,12 @@ def engine_grille(ctx, skin, itf):
             w = .0085
             P.append([(-w, -.003), (w, -.003), (w, hh - .0022), (w * .86, hh - .0009), (w * .5, hh), (-w * .5, hh), (-w * .86, hh - .0009), (-w, hh - .0022)])
         V, F = u.sweep(P, path, N)
-        put(f"Latch_{side}", V, F, "LampRedOff", 30)
+        red = bpy.data.materials.get("P992_LatchRed") or bpy.data.materials.new("P992_LatchRed")      # moulded plastic pull, not a lamp
+        red.use_nodes = True
+        p = red.node_tree.nodes["Principled BSDF"]
+        p.inputs["Base Color"].default_value, p.inputs["Roughness"].default_value = (.42, .012, .014, 1), .42
+        ob = put(f"Latch_{side}", V, F, "PlasticBlack", 30)
+        ob.data.materials[0] = red
         O = [(s * .392 + x, -.560 + y) for x, y in u.resample(u.rounded_rect(.118, .165, .012, 8), .006)]
         rings = [[S.pt(s * .392 + (x - s * .392) * k, -.560 + (y + .560) * k, .0009, False)[0] for x, y in O] for k in (1, 1 - .0022 / .06)]
         V, F = u.loft(rings)

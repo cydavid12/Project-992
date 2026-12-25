@@ -43,9 +43,16 @@ def build(clip, track_dir, quality, events=()):
         return m
 
     road, post, paint, dark = mat("road", (.2, .2, .2), 3), mat("post", (.7, .5, .3), 6), mat("paint", (.5, .6, .7), rough=.25), mat("dark", (.05, .05, .05))
+    with open(os.path.join(track_dir, "track.json")) as f:
+        meta = json.load(f)
+    route = "line" in meta                                # a place with chapters: the road comes from the whole route, not from a loop
     for name in {"loop", clip if clip in ("departure", "arrival") else "loop"}:
-        d = np.load(os.path.join(track_dir, name + ".npz"))
-        step = 20 if name == "loop" else 10
+        if route and name == "loop":
+            q = np.array(meta["line"])
+            d = dict(zip(meta["line_fields"], q.T))
+        else:
+            d = np.load(os.path.join(track_dir, name + ".npz"))
+        step = 20 if name == "loop" and not route else 1 if route and name == "loop" else 10
         x, y, z, a = (d[k][::step] for k in ("x", "y", "z", "yaw"))
         side = np.column_stack([np.cos(a), np.sin(a), 0 * a])
         mid = np.column_stack([x, y, z - (0 if name == "loop" else .01)])
@@ -55,7 +62,7 @@ def build(clip, track_dir, quality, events=()):
         me.from_pydata(v.tolist(), [], [(i, i + n, i + n + 1, i + 1) for i in range(n - 1)])
         me.materials.append(road)
         sc.collection.objects.link(bpy.data.objects.new("road_" + name, me))
-        for i in range(0, n - 3, 3):
+        for i in range(0, n - 3, 3) if not route or name == "loop" else ():
             for s in (-5.5, 6.5):
                 box(bpy, f"post_{name}_{i}_{s}", (.3, .3, 2.5 + i % 4), (*(mid[i] + s * side[i] + [0, 0, 1.2]),), mat=post)
     col = bpy.data.collections.new("P992")
@@ -94,11 +101,23 @@ class Scene:
         self.d, self.clip = dict(np.load(os.path.join(track_dir, clip + ".npz"))), clip
         with open(os.path.join(track_dir, "track.json")) as f:
             self.leave = json.load(f)["clips"][clip].get("exitFrame", 0)
-        self.loop = dict(np.load(os.path.join(track_dir, "loop.npz")))
+        self.route = meta if "line" in (meta := json.load(open(os.path.join(track_dir, "track.json")))) else None
+        if self.route:
+            self.line = np.array(self.route["line"]).T
+            c = self.route["clips"]
+            join = c[clip].get("joins", "").split(" frame ")
+            self.zero = c[clip]["route_frame"] if "route_frame" in c[clip] else c[join[0]]["route_frame"] + (int(join[1]) - 360 if clip == "arrival" else c[join[0]]["frames"])
+        else:
+            self.loop = dict(np.load(os.path.join(track_dir, "loop.npz")))
 
     def frame(self, f):
         """A box 9 m ahead that is only there in the loop and in the last part of the arrival."""
         self.bpy.context.scene.frame_set(f + 1)
+        if self.route:                                    # the same box ahead of the car, placed by the time since the start of the route
+            s = float(self.np.interp((self.zero + f) / 15, self.np.arange(self.line.shape[1]), self.line[0])) + 14
+            x, y, z, a = (float(self.np.interp(s, self.line[0], self.line[k])) for k in (1, 2, 3, 4))
+            self.lead.location, self.lead.rotation_euler = (x - 3.2 * math.cos(a), y - 3.2 * math.sin(a), z + .8), (0, 0, a)
+            return
         t = {"loop": f, "arrival": f + 360, "departure": f}.get(self.clip, self.leave + f) % 1800
         x, y, z, a = (float(self.np.interp((t + 15) % 1800, self.loop["frame"], self.loop[k])) for k in ("x", "y", "z", "yaw"))
         self.lead.location, self.lead.rotation_euler = (x - 3.2 * math.cos(a), y - 3.2 * math.sin(a), z + .8), (0, 0, a)
@@ -111,7 +130,7 @@ class Scene:
 
     def sun(self, f):
         """High on the left ahead of the camera at the start; the road turns it out of the picture and back."""
-        a = float(self.loop["cam_yaw"][0]) + .3
+        a = .3 if self.route else float(self.loop["cam_yaw"][0]) + .3
         return -math.sin(a), math.cos(a), .12
 
     def movers(self):

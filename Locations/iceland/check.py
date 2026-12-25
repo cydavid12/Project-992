@@ -21,7 +21,7 @@ def co(o):
 
 def state(lap):
     d = step * lap; c = np.array(s.cam.matrix_world)
-    r = dict(camera=np.r_[c[:3, :3].ravel(), c[:3, 3] - d], far=np.array(s.far.location) - d, ice=np.array(s.ice.location) - d, gulls=co(s.flock.ob) - d)
+    r = dict(camera=np.r_[c[:3, :3].ravel(), c[:3, 3] - d], far=np.array(s.far.location) - d, ice=np.array(s.ranges[0].location) - d, gulls=co(s.flock.ob) - d)
     r["cars"] = np.array(sorted((np.array(o.root.matrix_world.translation) - d).tolist() for o, *_ in s.cars))
     r["surf"] = co(s.breakers.ob); r["sea"] = co(s.water[0][1])[::7]
     r["clocks"] = np.array([m.node_tree.nodes["Clock"].outputs[0].default_value for m in s.clocks])
@@ -29,7 +29,7 @@ def state(lap):
     return r
 
 
-s.frame(0); a = state(0); s.frame(1800); b = state(1)
+print("LAMPS", len(getattr(s, "next_lamps", [])), flush=True); s.frame(0); a = state(0); s.frame(1800); b = state(1)
 for k in a:
     if k == "cars":   # vehicles are interchangeable copies: compare those within 900 m of the car
         A, B = ([q for q in v if abs(q[1] - a["camera"][-2]) < 900] for v in (a[k], b[k])); print("CLOSE cars", len(A), len(B), np.abs(np.array(A) - np.array(B)).max() if len(A) == len(B) and A else "MISMATCH" if A or B else 0)
