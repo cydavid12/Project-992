@@ -27,6 +27,8 @@ var _cut := 0.0
 var _load := 0.0
 var _was_load := 0.0
 var _lift := 9.0
+var _blip := 0.0
+var _worked := 0.0
 var _rpm := 900.0
 var _tunnel := 0.0
 var _started := false
@@ -91,11 +93,15 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	var v := maxf(e.speed, 0.0); var a: float = e.get("accel", 0.0); var hour: float = main._clock().second_of_day / 3600.0
 	# ---- engine: the load needed to hold or gain this speed (rolling, air, mass), then layers by revolutions and load
 	var need := (a + 0.13 + 0.00042 * v * v) / maxf(1.2, 9.5 - 0.11 * v); var throttle := clampf(need + 0.13, 0.0, 1.0) * smoothstep(-0.45, -0.12, a)      # holding a speed is part load, not a lifted foot
+	if _blip > 0.0: throttle = minf(1.0, throttle + 0.35)
 	_load = lerpf(_load, throttle, 1.0 - exp(-dt / 0.12)); _rpm = lerpf(_rpm, clampf(e.get("rpm", 900.0), 700.0, 9200.0), 1.0 - exp(-dt / 0.05)); var gear := int(e.get("gear", 1))
 	if gear > _gear and v > 3.0: _cut = 0.09; if _load > 0.45 and _rpm > 3500.0: once("engine_upshift", 0.5, "engine")
-	_gear = gear; _cut = maxf(0.0, _cut - dt); _lift = 0.0 if _load > 0.6 else _lift + dt
+	elif gear < _gear and v > 2.0: _blip = 0.18
+	_blip = maxf(0.0, _blip - dt); _gear = gear; _cut = maxf(0.0, _cut - dt); _lift = 0.0 if _load > 0.6 else _lift + dt
 	if _was_load > 0.12 and _load <= 0.12 and _lift < 0.5 and _rpm > 3500.0: once("engine_crackle_" + ["a", "b", "c"][_rng.randi() % 3], 0.35, "engine")
 	_was_load = _load
+	# Ticking metal when the car stands still after half a minute of hard work.
+	_worked = minf(120.0, _worked + dt) if _load > 0.5 else _worked; if v < 0.2 and _worked > 30.0 and _every("ticks", 240.0): once("evt_heat_ticks", 0.5, "engine"); _worked = 0.0
 	if not _started: _started = true; once("engine_startup", 0.55, "engine"); _soft = 1.6
 	_soft = maxf(0.0, _soft - dt)
 	var torque := (0.45 if _cut > 0.0 else 1.0) * (1.0 - clampf(_soft / 0.6, 0.0, 1.0)); var sum := 0.0; var g := {}

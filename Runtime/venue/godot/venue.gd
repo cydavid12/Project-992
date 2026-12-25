@@ -46,8 +46,9 @@ func _steer() -> void:
 	if core == null or not "host" in core: return
 	if plan.next == main.slug and plan.left < 400.0: plan.place = plan.next; plan.left = INF        # the tunnel was taken a little before the hour
 	var elsewhere: bool = plan.place != main.slug
-	core.host = {"place": plan.place, "next": plan.next, "left": plan.left if not elsewhere else 0.0}
 	var goal: String = plan.place if elsewhere else plan.next
+	if goal != main.slug and not brings(goal): core.host = {"place": main.slug, "next": main.slug, "left": INF}; return     # no tunnel can bring it: the wallpaper cuts
+	core.host = {"place": plan.place, "next": plan.next, "left": plan.left if not elsewhere else 0.0}
 	if goal == main.slug:
 		if journey.act.is_empty(): journey.cancel()
 	elif core.leaving or elsewhere or plan.left < 90.0: journey.prepare(goal)
