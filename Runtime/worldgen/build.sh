@@ -7,7 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Runtime/worldgen
 python3 -c "import numpy, scipy, shapely, pyproj, rasterio, osmium, pyarrow, lxml, mapbox_earcut, PIL" || { echo "python3 -m pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow"; exit 1; }
 geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug'])" "$W/districts/$slug.json")
-[ -f "cache/geo/$geo/place.npz" ] || python3 "$W/wg_import.py" "$slug"
+python3 "$W/wg_inputs.py" "$slug" --geo || python3 "$W/wg_import.py" "$slug"      # also when they were prepared from an older district file
+[ ! "cache/geo/$geo/place.npz" -nt "cache/worldgen/$slug/plants.json" ] || rm -f "cache/worldgen/$slug/plants.json"      # plants of the old ground
 # trees measured in the laser scan (Runtime/nature/trees_lidar.py; NOAA and USGS, public domain), kept with the district because reading the scan again takes 3 GB
 [ ! -f "$W/districts/trees_$slug.json.gz" ] || [ -f "cache/nature/trees/$slug.json" ] || { mkdir -p cache/nature/trees; python3 -c "import gzip,sys;open(sys.argv[2],'wb').write(gzip.open(sys.argv[1]).read())" "$W/districts/trees_$slug.json.gz" "cache/nature/trees/$slug.json"; }
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
@@ -26,13 +27,16 @@ then
 fi
 [ -f Runtime/streets/godot/streets/gen/road_ah.res ] || echo "note: rt/streets is not built (Runtime/streets/prepare.sh bptc 2048): plain roads, no street furniture"
 [ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built (Runtime/nature/build_all.sh): no plants will show, and palms keep no measured sizes"
+# one line and an end, instead of half a city with exit code 0. ALLOW_MISSING=1 builds without streets, plants or thinning
+python3 "$W/wg_inputs.py" "$slug" || [ -n "${ALLOW_MISSING:-}" ] || exit 1
 only=(); reg=()
 if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=("--only=$r"); reg=("$r"); fi
 # plants by rt/nature, then what the camera can see, then only that is built. The committed visibility list is used as it is; SEEN=1 measures it again (about 15 minutes; after a change of path, roads or houses)
 own=$(python3 -c "import sys;sys.path.insert(0,sys.argv[1]);from wg_buildings import own;print(int(hasattr(own(sys.argv[2]),'plants')))" "$W" "$slug")
 if [ "$own" = 0 ]; then
   if [ -n "${SEEN:-}" ] || [ ! -f "$W/seen_$slug.json" ]; then python3 "$W/wg_seen.py" "$slug"; fi
-  if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; python3 "$W/wg_seen.py" "$slug" --plants || echo "note: plants not tested for visibility (python3 -m pip install numba embreex): all near the path are kept"; fi
+  new=; if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; new=1; fi
+  if [ -n "$new" ] || [ ! -f "cache/worldgen/$slug/seen_plants.npz" ]; then python3 "$W/wg_seen.py" "$slug" --plants || [ -n "${ALLOW_MISSING:-}" ] || { echo "STOP: the plants could not be tested for visibility"; exit 1; }; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
