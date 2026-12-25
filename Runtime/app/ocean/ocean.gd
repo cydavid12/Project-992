@@ -2,7 +2,7 @@ class_name Ocean992 extends Node3D
 ## Sea with real wave physics on the GPU. Entry scene ocean.tscn; interface in Runtime/ocean/API.md.
 ## Four FFT patches (1021, 167, 39.7, 9.13 m) of one JONSWAP / TMA / swell spectrum, a shallow-water shore model on a moving 512 m window, foam carried by
 ## the flow, boat wakes as linear waves. All GPU work runs on the main rendering device, once per frame.
-const N := 256; const M := 512; const F := 1024; const WK := 512; const SHORE_DX := 1.0; const WAKE_DX := 0.5; const MIPS := 7; const PERIOD := 14.0
+const N := 256; const M := 512; const F := 1024; const WK := 512; const SHORE_DX := 1.0; const WAKE_DX := 0.5; const MIPS := 7
 const LOOKS := {
 	"atlantic": {"deep": Vector3(.010, .026, .031), "surf": Vector3(.050, .068, .066), "k": Vector3(.42, .16, .14), "bed": Vector3(.016, .016, .017), "sand": Vector3(.020, .020, .021), "silt": .8},
 	"miami": {"deep": Vector3(.006, .060, .095), "surf": Vector3(.09, .20, .21), "k": Vector3(.36, .045, .032), "bed": Vector3(.50, .46, .37), "sand": Vector3(.46, .41, .33), "silt": .12},
