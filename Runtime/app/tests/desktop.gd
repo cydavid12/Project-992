@@ -18,7 +18,7 @@ func _ready() -> void:
 	for c in main.get_children(): if c.get_script() == load("res://core/wallpaper.gd"): w = c
 	var M := PowerPolicy.Mode
 	await until(func() -> bool: return w.desktop and w.revealed, "revealed", 40.0); ok(w.settled, "revealed because shaders were ready, not because time ran out")
-	ok(w._copies.size() == int(main.opt.num("fake-displays", 1)) - 1, "one window per display")
+	await until(func() -> bool: return w._copies.size() == int(main.opt.num("fake-displays", 1)) - 1, "one window per display")
 	ok(w.mode == M.RUN and main.is_processing(), "running"); mac({3: 0})
 	await until(func() -> bool: return w.mode == M.PAUSED, "covered: pauses"); var held: float = main.elapsed; await secs(1.5); ok(main.elapsed == held, "covered: nothing moves")
 	mac({}); await until(func() -> bool: return w.mode == M.RUN and main.elapsed > held, "uncovered: goes on")
