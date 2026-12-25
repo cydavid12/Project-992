@@ -1,0 +1,13 @@
+config_version=5
+[application]
+config/name="nature test"
+run/main_scene="res://view.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+[rendering]
+textures/canvas_textures/default_texture_filter=0
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+textures/default_filters/anisotropic_filtering_level=3
