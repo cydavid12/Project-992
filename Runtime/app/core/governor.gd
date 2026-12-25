@@ -1,5 +1,5 @@
 class_name Governor extends RefCounted
-## Automatic quality: moves the 3D scale toward a frame-time target, then the preset when the scale is at its end. Slow on purpose,
+## Automatic quality: sheds shadows, reflections, distance and plants (one preset at a time) to hold a frame time, and render size only when nothing else is left. Slow on purpose,
 ## because every change of size restarts the temporal history. Heat and battery put a ceiling on the preset.
 var target_ms := 33.3
 var tier := 1
@@ -19,14 +19,15 @@ func observe(work_ms: float, delta: float, scale: float, lo: float, hi: float) -
 	var load_ := _sum / _n / target_ms; _sum = 0.0; _n = 0
 	_good = _good + 1.5 if load_ < 0.62 else 0.0
 	if _hold > 0.0: return {}
+	# Resolution goes last and comes back first: detail far away is missed less than soft edges. Never below `lo`, even if frames get longer.
 	if load_ > 0.88:
 		_limit_after_drop = 120.0
-		if scale > lo + 0.01: return _changed({"scale": maxf(lo, scale * clampf(sqrt(0.75 / load_), 0.8, 0.95))}, 4.0)
-		if tier > 0: tier -= 1; return _changed({"tier": tier}, 8.0)
+		if tier > 0: tier -= 1; return _changed({"tier": tier}, 6.0)
+		if scale > lo + 0.005: return _changed({"scale": maxf(lo, scale * clampf(sqrt(0.75 / load_), 0.8, 0.95))}, 4.0)
 	elif _good > 12.0 and _limit_after_drop <= 0.0:
 		_good = 0.0
-		if scale < hi - 0.01: return _changed({"scale": minf(hi, scale * 1.06)}, 8.0)
-		if tier < ceiling: tier += 1; return _changed({"tier": tier}, 30.0)
+		if scale < hi - 0.005: return _changed({"scale": minf(hi, scale * 1.06)}, 8.0)
+		if tier < ceiling and load_ < 0.55: tier += 1; return _changed({"tier": tier}, 30.0)      # a step up costs about half as much again
 	return {}
 
 func _changed(d: Dictionary, hold: float) -> Dictionary: _hold = hold; changes += 1; return d

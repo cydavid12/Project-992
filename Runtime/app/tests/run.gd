@@ -26,19 +26,19 @@ func _power() -> void:
 
 ## A machine whose frame costs `cost` ms at scale 1 on preset 1; each preset is 1.5 times the one below.
 func _run_governor(cost: float, seconds: float) -> Dictionary:
-	var g := Governor.new(); var scale := 0.58; var t := 0.0; var over := 0.0; var scales := [0.45, 0.58, 0.67, 0.85]
+	var g := Governor.new(); var scale := 0.67; var t := 0.0; var over := 0.0
 	while t < seconds:
 		var work := cost * scale * scale * pow(1.5, g.tier - 1) + 3.0; var dt := maxf(work, 33.3) / 1000.0; t += dt
 		if t > seconds * 0.5 and work > 33.3: over += dt
-		var r := g.observe(work, dt, scale, 0.45, minf(1.0, scales[g.tier] * 1.25))
+		var r := g.observe(work, dt, scale, Presets.FLOOR, 1.0)
 		if r.has("scale"): scale = r.scale
-		if r.has("tier"): scale = scales[r.tier]
 	return {"tier": g.tier, "scale": scale, "over": over / (seconds * 0.5), "changes": g.changes, "work": cost * scale * scale * pow(1.5, g.tier - 1) + 3.0}
 func _governor() -> void:
-	var slow := _run_governor(110.0, 600.0); ok(slow.work < 33.3 and slow.over < 0.02, "slow machine settles under target %s" % slow)
-	var fast := _run_governor(12.0, 600.0); ok(fast.tier == 3 and fast.scale >= 0.85 and fast.work > 0.6 * 33.3, "fast machine climbs, then holds in the comfort band %s" % fast)
+	var slow := _run_governor(85.0, 600.0); ok(slow.work < 33.3 and slow.over < 0.02 and slow.tier == 0, "slow machine sheds detail and settles under target %s" % slow)
+	var weak := _run_governor(200.0, 600.0); ok(weak.tier == 0 and absf(weak.scale - Presets.FLOOR) < 0.01, "far too slow: detail gone, but never below the pixel floor %s" % weak)
+	var fast := _run_governor(12.0, 600.0); ok(fast.tier == 2 and fast.scale > 0.99, "fast machine reaches native size and stops where the next preset would not fit %s" % fast)
 	var faster := _run_governor(5.0, 900.0); ok(faster.tier == 3 and faster.scale > 0.97, "very fast machine reaches native size %s" % faster)
-	for c: float in [30.0, 45.0, 60.0, 75.0, 90.0]:
+	for c: float in [30.0, 45.0, 60.0, 75.0, 85.0]:
 		var r := _run_governor(c, 1800.0); ok(r.over < 0.05 and r.changes < 60, "cost %s stays calm %s" % [c, r])
 
 func _places() -> void:

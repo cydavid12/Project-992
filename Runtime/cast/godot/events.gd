@@ -22,7 +22,7 @@ const SCENES := {
 	"villain_chase": {"do": "cross", "a": "villain_chase", "lit": true}, "police_side_street": {"do": "cross", "car": "suv", "siren": true, "paint": [0.55, 0.55, 0.55, 0.0], "v": 19.0}, "ghost_tram": {"do": "rail", "a": "tram_ghost", "v": 7.0}, "lowrider": {"do": "car", "cars": ["sedan"], "way": "oncoming", "hop": true, "paint": [0.10, 0.012, 0.07, 0.7]},
 	"train_passes": {"do": "mover"}, "metro": {"do": "mover"}, "freight_train": {"do": "mover"}, "steam_train": {"do": "mover"},
 	"hikers": {"do": "folk", "n": 5, "side": 6.0, "hike": true}, "umbrellas_cross": {"do": "folk", "n": 12, "side": 5.0, "umb": true}, "ticker_parade": {"do": "folk", "n": 48, "side": -3.6, "rows": 3, "confetti": true, "road": true}, "lantern_procession": {"do": "folk", "n": 34, "side": 6.0, "rows": 2, "lamps": true},
-	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 160, "wash": [1.0, 0.42, 0.40], "scale": 1.7}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
+	"flamingos": {"do": "pass", "a": "seabird_flock", "h": 15.0, "most": 95, "wash": [1.0, 0.42, 0.40], "scale": 2.2}, "jet_wing": {"do": "pass", "a": "wingsuit", "h": 190.0, "most": 420, "smoke": true},
 	"floating_temple": {"do": "hover", "a": "floating_temple", "up": 0.17}, "floating_island": {"do": "hover", "a": "floating_temple", "up": 0.13}, "second_moon": {"do": "sky", "f": "moon"}, "partial_rainbow": {"do": "sky", "f": "rainbow", "day": true}, "steam_rainbow": {"do": "sky", "f": "rainbow", "day": true, "steam": true},
 	"waterspout": {"do": "bank", "size": 260.0, "n": 46, "column": true, "tone": [0.42, 0.45, 0.48]}, "sand_wall": {"do": "bank", "size": 1500.0, "n": 40, "wide": 7000.0, "tone": [0.62, 0.44, 0.26]}, "powder_slide": {"do": "bank", "size": 120.0, "n": 46, "slide": true, "tone": [0.92, 0.94, 0.97]}, "fissure_glow": {"do": "sky", "f": "glow"}, "lava_river": {"do": "sky", "f": "glow"}, "sun_shaft": {"do": "sky", "f": "shaft", "day": true}, "smoke_trail": {"do": "sky", "f": "trail", "day": true},
 	"fountain_show": {"do": "fountain"},
@@ -45,7 +45,7 @@ var _pending := {}                     # announced, still looking for its place:
 var _line := PackedVector2Array()      # the Porsche's set path, every 5 m, and where on it the car is
 var at_m := -1.0
 ## Seconds an event may wait for a fitting place (the director has long moved on). Rare ones wait for their stretch of the path.
-const PATIENCE := {"crash": 150.0, "folk": 90.0, "sea": 500.0, "boat": 240.0, "cross": 60.0, "ledge": 120.0}
+const PATIENCE := {"pass": 180.0, "crash": 150.0, "folk": 90.0, "sea": 500.0, "boat": 240.0, "cross": 60.0, "ledge": 120.0}
 ## Metres along the set path (Runtime/director/paths) where an event belongs. Outside it waits, up to 25 minutes.
 const SPOTS := {
 	"miami": {"dolphins": [[3650, 7900]], "speedboat": [[3650, 7900], [21500, 25500]], "airboat": [[3650, 7900], [21500, 25500]], "flamingos": [[3650, 7900], [21500, 25500]], "boat_aground": [[3650, 7900], [21500, 25500]], "neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000]]},
@@ -118,7 +118,7 @@ func scan(slug: String) -> Dictionary:
 	for m in range(0, n, 4):
 		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
-		_ahead = _even(_ahead); var ok := {}; var at := ruler(71.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
+		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
 		for k: String in ok:
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
@@ -319,6 +319,10 @@ func _clear(a: float, b: float, side: float, traffic: Array) -> bool:
 		for t: Dictionary in traffic: if Vector2(t.x - p.x, t.z - p.z).length() < 6.5: return false
 	return true
 
+## True if we already look along the way at that point: not before a corner that hides it.
+func in_view(s: float) -> bool:
+	var q := way(s); var v := Vector2(q[0].x - ctx.x, q[0].z - ctx.z); return v.dot(ctx.fwd) > v.length() * 0.975 and Vector2(q[1].x, q[1].z).normalized().dot(ctx.fwd) > 0.95
+
 func _open_crash(s: Dictionary) -> String:
 	var traffic: Array = ctx.traffic; var mirror := 1.0
 	if s.at == "road":                                             # it overtakes us first, then loses the car 130 m ahead or farther
@@ -331,11 +335,11 @@ func _open_crash(s: Dictionary) -> String:
 		for u in range(int(at) + 20, 336, 5): if (way(u)[0] as Vector3).distance_to(rest) < 3.9: return "our own way goes through there"
 		var q := way(at + 55.0); s.d = q[1]; s.actor = _actor(s, q[0], yaw_of(q[1])); s.actor.scale = Vector3(mirror, 1, 1); s.actor.visible = false; s.side = side; s.mirror = mirror; s.actor.rotation.x = asin(clampf((q[1] as Vector3).y, -0.12, 0.12))
 		var c := _car("wedge", 3); s.nodes.append(c); s.guest = {"n": c, "s": -34.0, "v": ctx.speed + 5.0}; s.wait = true; return ""
-	var at := ruler(clampf(float(s.e.distance), 88.0, 130.0) - 24.0, 88.0)
+	var at := ruler(clampf(float(s.e.distance), 60.0, 95.0) - 24.0, 88.0)
 	if at > 0.0: at += 32.0                                             # the ruler begins where the recording does
-	if at < 0.0: return "wait"
+	if at < 0.0 or not in_view(at): return "wait"
 	var side := oncoming(at + 10.0)
-	if side == 0.0 or absf(side) < 2.9 or not _clear(at - 45.0, at + 70.0, side, traffic): return "wait"
+	if side == 0.0 or absf(side) < 2.9 or not _clear(14.0, at + 70.0, side, traffic): return "wait"
 	side += signf(side) * (clampf(3.75 - absf(side), 0.0, 1.0) + {"merge_touch": 1.0, "aftermath": -3.0, "spill_boxes": 0.8, "spill_lemons": 0.8, "hydrant": 0.4}.get(s.a, 0.0))      # wrecks come to rest a metre nearer to us: room for it
 	var q := way(at + 8.0, side); var d: Vector3 = -q[1]; s.d = d; s.actor = _actor(s, q[0], yaw_of(d)); s.actor.rotation.x = asin(clampf(d.y, -0.12, 0.12))
 	if parked: parked.keep_out(q[0], 48.0, q[1], side)
@@ -380,7 +384,7 @@ func _bodies(a: CastActor) -> Array:
 
 func _hydrant(a: CastActor) -> Vector3:
 	var i := -1
-	for k in a.info.parts.size(): if "hyd" in String(a.info.parts[k]).to_lower(): i = k; break
+	for k in a.info.parts.size(): if "stub" in String(a.info.parts[k]).to_lower(): i = k; break
 	return Vector3(3.4, 0.2, -8.0) if i < 0 else a.where(i, a.seconds) + Vector3(0, 0.15, 0)
 
 # ---------------------------------------------------------------- sea
@@ -421,7 +425,7 @@ func _run_boat(s: Dictionary, delta: float, _t: Array) -> bool:
 # ---------------------------------------------------------------- air
 func _open_fly(s: Dictionary) -> String:
 	# The chase camera sees 27 degrees to each side and about 13 up; houses close the sides. So: near the middle, low above the roofs, on a slanting course.
-	var least := 45.0 if s.a == "drone" else 260.0; var r := clampf(float(s.e.distance), least, 5000.0); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.22); var h := clampf(r * 0.17, minf(float(s.h), 24.0), maxf(float(s.h), r * 0.13)); var turn := (0.75 + 0.35 * sin(float(int(s.e.seed) % 100))) * float(s.e.side); var course := out.rotated(Vector3.UP, turn)
+	var least := 45.0 if s.a == "drone" else 170.0 if s.a == "seaplane" else 260.0; var r := clampf(float(s.e.distance), least, 5000.0); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.22); var h := clampf(r * 0.17, minf(float(s.h), 24.0), maxf(float(s.h), r * 0.13)); var turn := (0.75 + 0.35 * sin(float(int(s.e.seed) % 100))) * float(s.e.side); var course := out.rotated(Vector3.UP, turn)
 	var way_ := float(s.v) * (float(s.e.t1) - float(s.e.t0)); var mid := Vector3(ctx.x, ctx.y + h, ctx.z) + out * r; s.fleet = []; s.d = course
 	for k in int(s.get("n", 1)):
 		var g := float(s.get("gap", 130.0)); var q := mid - course * (minf(way_ * 0.3, r * 0.35) if not s.get("drift", false) else 0.0) - course * g * k + Vector3(0, sin(k * 2.4) * g * 0.25, 0) + out * cos(k * 1.7) * g * 0.8; var a := _actor(s, q, yaw_of(course)); a.far_level = 1200.0; s.fleet.append([a, q])
@@ -562,7 +566,7 @@ func crossing(a: float, b: float) -> Array:
 
 func _open_cross(s: Dictionary) -> String:
 	var q := crossing(45.0, 130.0)
-	if q.is_empty(): return "wait"
+	if q.is_empty() or Vector2(q[0].x - ctx.x, q[0].z - ctx.z).normalized().dot(ctx.fwd) < 0.97: return "wait"
 	s.p = q[0]; s.d = q[1] * float(s.e.side)
 	if s.has("a"): s.actor = _actor(s, q[0], yaw_of((q[1] as Vector3).cross(Vector3.UP)))
 	else: s.car = _car(s.car, int(s.e.seed)); s.nodes.append(s.car)
@@ -596,7 +600,7 @@ func _open_folk(s: Dictionary) -> String:
 	if s.get("road", false):                                       # takes the lane beside ours or the one coming towards us
 		var lane := oncoming(95.0)
 		if lane == 0.0: lane = beside(95.0)
-		if absf(lane) < 3.2 or not _clear(60.0, 180.0, lane, ctx.traffic): return "wait"
+		if absf(lane) < 3.2 or not in_view(110.0) or not _clear(60.0, 180.0, lane, ctx.traffic): return "wait"
 		s.side = lane + signf(lane) * 0.7; s.sign = signf(lane); s.e.distance = 140.0
 	if _crowd == null: _crowd = CastCrowd.new(); add_child(_crowd)
 	if _crowd.info.is_empty() or s.get("season", "") != ctx.season: _crowd.load_season(ctx.season)
@@ -706,7 +710,7 @@ func _run_meet(s: Dictionary, delta: float, _t: Array) -> bool:
 ## Cabs nose to tail in the lane beside ours or the one towards us; then the knot comes loose.
 func _open_queue(s: Dictionary) -> String:
 	var on := oncoming(80.0)
-	if on == 0.0 or not _clear(40.0, 130.0, on, ctx.traffic): return "wait"
+	if on == 0.0 or not in_view(80.0) or not _clear(40.0, 130.0, on, ctx.traffic): return "wait"
 	s.side = on; s.cars = []
 	for k in 7: var c := _car(["taxi_yellow", "taxi_suv"][k % 2], k); s.nodes.append(c); var q := way(52.0 + k * 6.4, on); s.cars.append({"n": c, "s": 52.0 + k * 6.4, "v": 0.0, "id": 500 + k})
 	return ""

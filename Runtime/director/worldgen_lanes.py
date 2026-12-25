@@ -9,15 +9,15 @@ class Built:
         from scipy.spatial import cKDTree
         self.ok = os.path.exists(f := os.path.join(ROOT, "cache", "worldgen", slug, "network.json"))
         if not self.ok: return
-        P, H, Z, G = [], [], [], []; self.sec = []
+        P, H, Z, B = [], [], [], []; self.sec = []
         for l in json.load(open(f))["links"]:
             if l["kind"] == "service": continue
             q = np.array(l["xyz"]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]; t = np.linspace(0, s[-1], max(int(s[-1] / 2), 1) + 1); p = np.stack([np.interp(t, s, q[:, k]) for k in range(3)], -1); h = np.gradient(p[:, :2], axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]
             for w in (1, -1):                                 # one cross-section per direction of travel, lanes from the kerb inwards
                 for i, x in enumerate(t):
                     u = sorted({r["u"] * w for r in l["lanes"] if r["dir"] in (w, 0) and r["s0"] - .2 <= x * l["length"] / max(s[-1], 1e-6) <= r["s1"] + .2}, reverse=True)
-                    if u: P.append(p[i, :2]); H.append(h[i] * w); Z.append(p[i, 2]); self.sec.append(u)
-        self.P, self.H, self.Z = np.array(P), np.array(H), np.array(Z); self.T = cKDTree(self.P)
+                    if u: B.append(bool(l.get("bridge"))); P.append(p[i, :2]); H.append(h[i] * w); Z.append(p[i, 2]); self.sec.append(u)
+        self.P, self.H, self.Z = np.array(P), np.array(H), np.array(Z); self.B = np.array(B); self.T = cKDTree(self.P)
 
     def snap(self, lanes, left=False):
         """Moves the lanes of one road sideways onto the built ones. Returns (lanes, share of the length that was matched)."""
@@ -39,8 +39,14 @@ class Built:
             out.append(q)
         return out, hit / max(n, 1)
 
-    def height(self, xy):
-        d, k = self.T.query(xy); return np.where(d < 7.0, self.Z[k], np.nan)
+    def height(self, xy, bridge=False):
+        """Height of the built road that runs the same way on the same level (a road below or above it does not count)."""
+        h = np.gradient(xy, axis=0) if len(xy) > 1 else np.zeros_like(xy); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; out = np.full(len(xy), np.nan)
+        for i, c in enumerate(self.T.query_ball_point(xy, 9.0)):
+            c = np.array(c, int)
+            if len(c): c = c[(np.abs(self.H[c] @ h[i]) > 0.9) & (self.B[c] == bridge)]
+            if len(c): out[i] = self.Z[c[np.argmin(np.hypot(*(self.P[c] - xy[i]).T))]]
+        return out
 
     def miss(self, q):
         """Distance from each point to the nearest built lane going the same way."""

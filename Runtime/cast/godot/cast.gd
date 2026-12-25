@@ -14,6 +14,7 @@ var _slug := ""
 var _elapsed := -1.0
 var ctx := {}
 var why := false
+var quiet := false                      # tests: time runs without the crowd, nothing is drawn
 
 func _init() -> void:
 	name = "Cast"
@@ -33,10 +34,10 @@ func _process(_d: float) -> void:
 		"now": float(c.civil_unix), "wind": Vector2(float(w.get("wind_x", 2.0)), float(w.get("wind_z", 1.0))), "sea": float(main.place.get("sea_level", 0.0)), "graph": main.director.core.graph if main.director.get("core") else null, "why": why, "reacts": main.director.has_method("guests"), "ground": _ground}
 	ctx.sun = main.rig.sun_dir; ctx.season = people.season
 	ctx.left_hand = ctx.graph.left if ctx.graph != null and "left" in ctx.graph else false
-	people.density = density.get(main.preset_name, 0.8); people.dress(ctx.temperature); people.step(delta, ctx); parked.step(delta, ctx)
+	people.density = density.get(main.preset_name, 0.8); people.dress(ctx.temperature); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
-	life.step(delta, ctx, events, people, people.density)
+	if not quiet: life.step(delta, ctx, events, people, people.density)
 	if main.director.has_method("movers"): movers.step(delta, ctx, main.director.movers())
 
 ## Height of the nearest road within 150 m: the only ground the app knows. null: nothing known there.

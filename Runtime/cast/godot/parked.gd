@@ -3,6 +3,7 @@ class_name CastParked extends Node3D
 const REACH := 120.0
 const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van", "exotic_gt"]
 var fill := 0.78
+var most := 46                         # cars at once: the nearest bays win, car parks behind the houses wait
 var _p := PackedVector3Array(); var _yaw := PackedFloat32Array(); var _cells := {}
 var _on := {}; var _spare := {}; var _wait := 0.0
 var _scenes := {}
@@ -38,19 +39,27 @@ func step(delta: float, ctx: Dictionary) -> void:
 	if _wait <= 0.0:
 		_wait = 0.4; var c := Vector2i(floori(car.x / 64.0), floori(car.z / 64.0)); var made := 0
 		for i: int in _on.keys(): if Vector2(_p[i].x - car.x, _p[i].z - car.z).length() > REACH + 15.0: _drop(i)
+		var near := []
 		for x in range(-2, 3):
 			for y in range(-2, 3):
 				for i: int in _cells.get(c + Vector2i(x, y), []):
-					if _on.has(i) or _blocked(i) or Vector2(_p[i].x - car.x, _p[i].z - car.z).length() > REACH: continue
-					var h := hash([i, int(ctx.hour / 5.0), 992])
-					if (h % 1000) * 0.001 > fill: continue
-					var k: String = KINDS[(h >> 10) % KINDS.size()]
-					if not _scenes.has(k): continue
-					var free: Array = _spare.get_or_add(k, []); var n: Node3D
-					if not free.is_empty(): n = free.pop_back()
-					elif made < 3 or ctx.cut: n = (_scenes[k] as PackedScene).instantiate(); n.set_meta("kind", k); add_child(n); made += 1
-					else: _wait = 0.0; continue
-					n.set_meta("bay", i); n.set_meta("id", h & 0x7fffffff); n.show(); _on[i] = n
-					n.drive({"id": h & 0x7fffffff, "seed": h, "speed": 0.0, "steer": ((h >> 4) % 7 - 3) * 0.03, "wetness": ctx.wetness}, 0.0)
+					var v := Vector2(_p[i].x - car.x, _p[i].z - car.z); var f := v.dot(ctx.fwd); var far := v.length() + (60.0 if f < -12.0 else 0.0) + maxf(absf(v.dot(ctx.fwd.orthogonal())) - 14.0, 0.0) * 1.5
+					if far > REACH or _blocked(i) or (hash([i, int(ctx.hour / 5.0), 992]) % 1000) * 0.001 > fill: continue
+					near.append([far, i])
+		near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); near.resize(mini(near.size(), most)); var want := {}
+		for q: Array in near: want[q[1]] = true
+		for i: int in _on.keys():                                    # one that is still in view stays, whatever the count
+			if not want.has(i) and (_on.size() > most + 14 or Vector2(_p[i].x - car.x, _p[i].z - car.z).dot(ctx.fwd) < -14.0): _drop(i)
+		for q: Array in near:
+			var i: int = q[1]
+			if _on.has(i) or _on.size() >= most + 14: continue
+			var h := hash([i, int(ctx.hour / 5.0), 992]); var k: String = KINDS[(h >> 10) % KINDS.size()]
+			if not _scenes.has(k): continue
+			var free: Array = _spare.get_or_add(k, []); var n: Node3D
+			if not free.is_empty(): n = free.pop_back()
+			elif made < 3 or ctx.cut: n = (_scenes[k] as PackedScene).instantiate(); n.set_meta("kind", k); add_child(n); made += 1
+			else: _wait = 0.05; continue
+			n.set_meta("id", h & 0x7fffffff); n.show(); _on[i] = n
+			n.drive({"id": h & 0x7fffffff, "seed": h, "speed": 0.0, "steer": ((h >> 4) % 7 - 3) * 0.03, "wetness": ctx.wetness}, 0.0)
 	for i: int in _on:
 		var n: Node3D = _on[i]; var h: int = n.get_meta("id"); n.position = _p[i] - o + Vector3(cos(_yaw[i]), 0.0, -sin(_yaw[i])) * (((h >> 3) % 9) - 4) * 0.03; n.rotation.y = _yaw[i] + ((h >> 6) % 5 - 2) * 0.008

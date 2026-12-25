@@ -1,7 +1,7 @@
 #include common
 render_mode diffuse_burley;
 uniform float room_nits = 110.0;   // lit homes and offices
-uniform float shop_nits = 300.0;
+uniform float shop_nits = 130.0;
 varying flat vec4 cu;
 varying vec3 w;
 #include roomfn
