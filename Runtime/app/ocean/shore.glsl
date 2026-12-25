@@ -12,7 +12,7 @@ layout(push_constant, std430) uniform PC { int stage; float dt, dx, level; vec2 
 const float G = 9.81, DRY = 1e-3;
 int M; ivec2 cl(ivec2 p) { return clamp(p, ivec2(0), ivec2(M - 1)); }
 vec2 world(ivec2 p) { return pc.corner + (vec2(p) + .5) * pc.dx; }
-float zb(ivec2 p) { return textureLod(bed, (world(cl(p)) - pc.rect.xy) / pc.rect.zw, 0.0).r - pc.level; }
+float zb(ivec2 p) { return max(textureLod(bed, (world(cl(p)) - pc.rect.xy) / pc.rect.zw, 0.0).r - pc.level, -1.25 * pc.deep); }   // deeper water belongs to the open sea; the limit keeps the time step stable
 vec3 inc(vec2 w) { return textureLod(sea, w / 1021.0, 0.0).xyz; }
 float lim(float a, float b) { return a * b > 0.0 ? 2.0 * a * b / (a + b) : 0.0; }
 vec4 cell(ivec2 p) { vec4 s = imageLoad(S1, cl(p)); float h = s.x, q = h > DRY ? 1.41421 * h / sqrt(h * h * h * h + max(h * h * h * h, 1e-7)) : 0.0; return vec4(h, s.y * q, s.z * q, zb(p)); }
