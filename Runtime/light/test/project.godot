@@ -15,3 +15,11 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 anti_aliasing/quality/use_debanding=true
 reflections/sky_reflections/ggx_samples=32
 textures/default_filters/anisotropic_filtering_level=4
+[shader_globals]
+p992_wetness={"type": "float", "value": 0.0}
+p992_rain={"type": "float", "value": 0.0}
+p992_snow={"type": "float", "value": 0.0}
+p992_night={"type": "float", "value": 0.0}
+p992_time={"type": "float", "value": 0.0}
+p992_wind={"type": "vec2", "value": Vector2(0, 0)}
+p992_origin={"type": "vec3", "value": Vector3(0, 0, 0)}

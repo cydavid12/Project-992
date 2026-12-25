@@ -32,6 +32,7 @@ var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
 var ev_bias := 0.0                   ## stops, plus = brighter picture
 var day_lift := 0.7                  ## stops, by day only
+var night_lift := 1.2                ## stops, after dusk
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
 var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
@@ -248,7 +249,7 @@ func _update(dt: float) -> void:
 	var city := 0.0
 	_glow_uniform.clear()
 	for g in place.glow:
-		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.004   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
+		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.010   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
 		_glow_uniform.append([deg_to_rad(g[0]), deg_to_rad(g[1]), k, Vector3(g[3][0], g[3][1], g[3][2])])
 		city += k * 2.0
 	_low_wind += _wind * (1.0 + w.base / 3500.0) * dt
@@ -314,6 +315,7 @@ func _update(dt: float) -> void:
 	e += lerpf(0.2, 0.55, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
 	# Real cameras place sunlit surfaces brighter than an incident meter would (Shared/PHOTOREAL.md rule 2).
 	e -= day_lift * smoothstep(-6.0, 8.0, alt)
+	e -= night_lift * smoothstep(0.0, -8.0, alt)
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
 	ev = ev_target if dt <= 0.0 or _snap > 0 else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))
 	attributes.exposure_sensitivity = 100.0 * 16.0 * 60.0 / pow(2.0, ev)
