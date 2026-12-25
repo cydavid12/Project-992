@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end reconstruction trial from one Commons category (CPU only).
   pip install pycolmap numpy; sfm_test.py fetch <category> <dir>   then   sfm_test.py solve <dir>"""
-import concurrent.futures as cf, json, pathlib, re, sys, time
+import json, pathlib, re, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).parent)); import refs_fetch as R
 def fetch(cat, d):
     out = pathlib.Path(d)/"images"; out.mkdir(parents=True, exist_ok=True); rows = []
@@ -11,8 +11,8 @@ def fetch(cat, d):
             rows.append(dict(title=p["title"], page=ii["descriptionurl"], author=m.get("Artist"), licence=m["LicenseShortName"], url=re.sub(r"/\d+px-", "/1280px-", ii["thumburl"])))
     def one(k):
         f = out/f"{k:03d}.jpg"
-        if not f.exists(): f.write_bytes(R.http(rows[k]["url"]))
-    with cf.ThreadPoolExecutor(3) as ex: list(ex.map(one, range(len(rows))))
+        if not f.exists(): f.write_bytes(R.http(rows[k]["url"], 12)); time.sleep(1.5)
+    for k in range(len(rows)): one(k)
     (pathlib.Path(d)/"credits.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1)); print(len(rows), "pictures")
 def solve(d):
     import pycolmap as pc

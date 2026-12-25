@@ -3,16 +3,17 @@
   refs_fetch.py find [slug..]    candidates from Wikimedia Commons -> cache/refs/<slug>/candidates.json + small pictures
   refs_fetch.py sheet <slug> [n] numbered contact sheets of the candidates (cache/refs/<slug>/sheet_*.jpg)
   refs_fetch.py pick <slug>      tagged choice from stdin -> refs_manifest.csv
-  refs_fetch.py get [slug..]     download the pictures listed in refs_manifest.csv (1920 px) -> cache/refs/<slug>/
+  refs_fetch.py get [slug..]     download the pictures listed in refs_manifest.csv (1280 px; --size 1920 for larger) -> cache/refs/<slug>/
 Only CC0, public domain, CC BY and CC BY-SA files are accepted. Pictures never enter git."""
 import concurrent.futures as cf, csv, hashlib, html, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/"cache/refs"
 UA = "photo-reference-fetcher/1.0 python-urllib"   # generic on purpose: no personal contact, so Commons allows 10 API calls a minute
+SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 1280   # 1280 is served quickly, 1920 only very slowly
 PACE = 6.5; _last = [0.0]
 API = "https://commons.wikimedia.org/w/api.php"
 OK = re.compile(r"^(cc0|public domain|pd|cc[ -]by([ -]sa)?[ -]\d)", re.I)
 
-def http(url, tries=5):
+def http(url, tries=5):   # waits as long as the server asks
     for i in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as r: return r.read()
@@ -103,20 +104,20 @@ def pick(slug):
 def address(r):
     """File address from the title alone (Commons stores a file under the md5 of its name), so no API call is needed."""
     n = r["title"].split(":", 1)[1].replace(" ", "_"); h = hashlib.md5(n.encode()).hexdigest(); q = urllib.parse.quote(n); b = "https://upload.wikimedia.org/wikipedia/commons/"
-    return f"{b}{h[0]}/{h[:2]}/{q}" if int(r["width"]) <= 1920 else f"{b}thumb/{h[0]}/{h[:2]}/{q}/1920px-" + ("thumbnail.jpg" if len(n.encode()) > 160 else q)
+    return f"{b}{h[0]}/{h[:2]}/{q}" if int(r["width"]) <= SIZE else f"https://thumb.wikimedia.org/wikipedia/commons/thumb/{h[0]}/{h[:2]}/{q}/{SIZE}px-" + ("thumbnail.jpg" if len(n.encode()) > 160 else q)
 
 def get(slugs):
     def one(r):
         f = OUT/r["place"]/r["file"]
         if f.exists(): return 0
         f.parent.mkdir(parents=True, exist_ok=True)
-        try: f.write_bytes(http(r["download"] or address(r), 12)); time.sleep(1.5); return 1      # large pictures are limited: one at a time
+        try: f.write_bytes(http(r["download"] or address(r), 12)); time.sleep(0.7); return 1      # large pictures are limited: one at a time
         except (urllib.error.HTTPError, SystemExit) as e: print("  missing", r["place"], r["title"], e, flush=True); return 0
     rows = [r for r in csv.DictReader(open(HERE/"refs_manifest.csv", encoding="utf-8")) if not slugs or r["place"] in slugs]
     print(sum(map(one, rows)), "new of", len(rows))
 
 if __name__ == "__main__":
-    cmd, a = sys.argv[1], [x for x in sys.argv[2:] if x[:2] != "--"]; P = json.loads((HERE/"refs_places.json").read_text())
+    cmd, a = sys.argv[1], [x for x in sys.argv[2:] if x[:2] != "--" and x != str(SIZE)]; P = json.loads((HERE/"refs_places.json").read_text())
     if cmd == "find": [find(s, P[s]) for s in (a or [k for k in P if k[0] != "_"])]
     elif cmd == "sheet": sheet(a[0], *map(int, a[1:]))
     elif cmd == "pick": pick(a[0])
