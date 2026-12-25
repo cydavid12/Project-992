@@ -24,8 +24,6 @@ var elapsed := 0.0
 var _traffic := {}
 var _kinds := {}
 var _spare := {}
-var _parked := []             # cars at the kerb, asked for once a second
-var _parked_age := 0.0
 var signals := StreetSignals.new()
 var _label: Label
 var fall := Fall.new()
@@ -52,7 +50,7 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
+	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
@@ -215,8 +213,7 @@ func _frame(delta: float, eager: bool) -> void:
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
-		# The sea has no textures until its first pass on the graphics chip; drawing it before that fails and can crash.
-		if ocean.get("_gpu"): ocean.visible = ocean._gpu.ready and ocean._disp.texture_rd_rid.is_valid()
+		_guard_sea()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
 	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
@@ -244,9 +241,7 @@ func _traffic_car(kind: String, id: int) -> Node3D:
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
-	_parked_age += delta
-	if director.has_method("parked") and (_parked_age > 1.0 or delta <= 0.0): _parked_age = 0.0; _parked = director.parked(220.0)
-	for t: Dictionary in director.traffic() + _parked if not opt.has("no-traffic") else []:
+	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
 		seen[t.id] = true
 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, hash(t.id))
 		if venue and venue.is_inside_tree(): venue.settle(t)
@@ -277,6 +272,17 @@ func _govern(delta: float) -> void:
 	var vp := get_viewport(); var r := governor.observe(work, delta, vp.scaling_3d_scale, 0.45, minf(1.0, float(preset.scale) * 1.25))
 	if r.has("scale"): vp.scaling_3d_scale = Presets.clamped(r.scale, vp.scaling_3d_mode)
 	if r.has("tier"): preset_name = Presets.ORDER[r.tier]; preset = Presets.apply(preset_name, vp, rig, tiles, opt.text("upscaler", "auto"))
+
+## The sea's textures exist only after its first pass on the graphics chip. A material given one before that cannot be drawn and can crash
+## the engine, so it gets them, and becomes visible, when all of them are real.
+var _sea := {}
+func _guard_sea() -> void:
+	if ocean.get("_gpu") == null: return
+	var mat: ShaderMaterial = ocean.mat; var names := {"disp": ocean._disp, "slope": ocean._slope, "shore": ocean._state, "foam": ocean._foam, "drift": ocean._drift, "wake": ocean._wake}
+	var ready: bool = ocean._gpu.ready and names.values().all(func(t: Texture) -> bool: return t.texture_rd_rid.is_valid())
+	if ready and _sea.get("on", false): return
+	for n: String in names: mat.set_shader_parameter(n, names[n] if ready else null)
+	_sea.on = ready; ocean.visible = ready
 
 func _show_label() -> void:
 	if standins.is_empty() or opt.has("no-label"):

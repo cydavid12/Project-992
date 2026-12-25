@@ -6,6 +6,7 @@ have() { if [ -e "$2" ]; then printf '%-12s ready\n' "$1"; else printf '%-12s MI
 copy() { [ "${ONLY:-}" = status ] || { mkdir -p "$2"; rsync -a --delete "${@:3}" "$1/" "$2/"; }; }
 [ "${1:-}" = --status ] && ONLY=status
 command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
+[ "${ONLY:-}" = status ] || { mkdir -p director/paths; rsync -a --delete "$R/Runtime/director/paths/" director/paths/; }     # only rt/director's files count
 have light "$R/Runtime/light/p992_light/light_rig.gd" "merge rt/light" && copy "$R/Runtime/light/p992_light" light --exclude "*.uid" || true
 have director "$(ls "$R"/cache/director/*.p9g 2>/dev/null | head -1)" "Runtime/director/build_all.sh miami" && copy "$R/cache/director" director/graphs --include "*-core.p9g" --include "*.p9g" --include "*.ambient.json" --exclude "*" || true
 have streets "$R/Runtime/streets/godot/streets/gen/road_ah.res" "GODOT=<script that starts Godot on lavapipe> Runtime/streets/prepare.sh bptc 2048" && copy "$R/Runtime/streets/godot/streets" streets --exclude '*.uid' || true
