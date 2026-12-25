@@ -1,0 +1,268 @@
+[
+ {
+  "what": "contrast",
+  "gap": -4.9,
+  "ours": 3.63,
+  "real": 5.983,
+  "spread": 0.479,
+  "track": "light",
+  "change": "contrast bright to dark: more"
+ },
+ {
+  "what": "sky_fade",
+  "gap": 4.3,
+  "ours": 1.55,
+  "real": -7.289,
+  "spread": 2.069,
+  "track": "light",
+  "change": "brightening towards the horizon (haze): less"
+ },
+ {
+  "what": "bright_share",
+  "gap": -3.2,
+  "ours": 0.24,
+  "real": 0.712,
+  "spread": 0.15,
+  "track": "light",
+  "change": "share of near white: more"
+ },
+ {
+  "what": "road_light",
+  "gap": -3.0,
+  "ours": -0.55,
+  "real": 0.581,
+  "spread": 0.38,
+  "track": "streets",
+  "change": "asphalt albedo: brighten it"
+ },
+ {
+  "what": "road_fine",
+  "gap": -2.7,
+  "ours": 0.78,
+  "real": 2.063,
+  "spread": 0.473,
+  "track": "streets",
+  "change": "aggregate grain (1 px): more"
+ },
+ {
+  "what": "road_middle",
+  "gap": -2.4,
+  "ours": 0.59,
+  "real": 1.82,
+  "spread": 0.505,
+  "track": "streets",
+  "change": "patches, cracks, stains (3 px): more"
+ },
+ {
+  "what": "road_spread",
+  "gap": -2.4,
+  "ours": 20.92,
+  "real": 46.915,
+  "spread": 10.678,
+  "track": "streets",
+  "change": "spread of road brightness: more"
+ },
+ {
+  "what": "lamps_share",
+  "gap": -2.3,
+  "ours": 0.28,
+  "real": 1.037,
+  "spread": 0.336,
+  "track": "light",
+  "change": "area of burnt-out lamps and windows: more"
+ },
+ {
+  "what": "road_coarse",
+  "gap": -1.8,
+  "ours": 0.65,
+  "real": 2.065,
+  "spread": 0.786,
+  "track": "streets",
+  "change": "large wear, tyre tracks, repairs: more"
+ },
+ {
+  "what": "dark_share",
+  "gap": -1.7,
+  "ours": 16.86,
+  "real": 26.983,
+  "spread": 6.066,
+  "track": "light",
+  "change": "share of near black: more"
+ },
+ {
+  "what": "colour_dark",
+  "gap": 1.6,
+  "ours": 5.76,
+  "real": 4.664,
+  "spread": 0.697,
+  "track": "light",
+  "change": "colour in the shadows: less"
+ },
+ {
+  "what": "wall_fine",
+  "gap": -1.5,
+  "ours": 1.49,
+  "real": 3.369,
+  "spread": 1.241,
+  "track": "facades",
+  "change": "fine wall detail: more"
+ },
+ {
+  "what": "halo_warm",
+  "gap": 1.5,
+  "ours": 11.48,
+  "real": 8.017,
+  "spread": 2.256,
+  "track": "light",
+  "change": "lamp colour: cooler"
+ },
+ {
+  "what": "road_warm",
+  "gap": 1.4,
+  "ours": 9.29,
+  "real": 1.974,
+  "spread": 5.219,
+  "track": "streets",
+  "change": "asphalt hue: cooler"
+ },
+ {
+  "what": "wall_empty",
+  "gap": 1.3,
+  "ours": 61.8,
+  "real": 24.222,
+  "spread": 29.567,
+  "track": "facades",
+  "change": "walls without any detail: less"
+ },
+ {
+  "what": "halo",
+  "gap": -1.0,
+  "ours": 0.8,
+  "real": 1.021,
+  "spread": 0.226,
+  "track": "light",
+  "change": "light around lamps: more"
+ },
+ {
+  "what": "sky_light",
+  "gap": -0.8,
+  "ours": -0.75,
+  "real": -0.451,
+  "spread": 0.399,
+  "track": "light",
+  "change": "sky against ground: brighten it"
+ },
+ {
+  "what": "sky_blue",
+  "gap": -0.8,
+  "ours": -3.22,
+  "real": -1.152,
+  "spread": 2.565,
+  "track": "light",
+  "change": "blue of the sky: more"
+ },
+ {
+  "what": "wall_coarse",
+  "gap": -0.8,
+  "ours": 3.09,
+  "real": 4.202,
+  "spread": 1.323,
+  "track": "facades",
+  "change": "large contrast between fronts: more"
+ },
+ {
+  "what": "wall_middle",
+  "gap": -0.7,
+  "ours": 2.35,
+  "real": 3.221,
+  "spread": 1.199,
+  "track": "facades",
+  "change": "openings, ledges, signs: more"
+ },
+ {
+  "what": "colour_bright",
+  "gap": 0.6,
+  "ours": 26.85,
+  "real": 19.548,
+  "spread": 11.802,
+  "track": "light",
+  "change": "colour in the bright parts: less"
+ },
+ {
+  "what": "road_green_red",
+  "gap": 0.4,
+  "ours": 0.73,
+  "real": 0.0,
+  "spread": 1.638,
+  "track": "streets",
+  "change": "asphalt tint green to red"
+ },
+ {
+  "what": "colour",
+  "gap": 0.4,
+  "ours": 10.53,
+  "real": 9.215,
+  "spread": 3.393,
+  "track": "light",
+  "change": "overall colour: less"
+ },
+ {
+  "what": "wall_dark",
+  "gap": -0.3,
+  "ours": 47.58,
+  "real": 50.98,
+  "spread": 9.805,
+  "track": "facades",
+  "change": "dark openings and shade: more"
+ },
+ {
+  "what": "halo_colour",
+  "gap": 0.3,
+  "ours": 11.75,
+  "real": 10.866,
+  "spread": 3.227,
+  "track": "light",
+  "change": "colour around lamps: less"
+ },
+ {
+  "what": "wall_colour",
+  "gap": -0.1,
+  "ours": 6.58,
+  "real": 7.247,
+  "spread": 6.207,
+  "track": "facades",
+  "change": "colour of fronts: more"
+ },
+ {
+  "what": "green_colour",
+  "gap": null,
+  "ours": null,
+  "real": 14.118,
+  "track": "nature",
+  "change": "zone not found in our picture"
+ },
+ {
+  "what": "green_light",
+  "gap": null,
+  "ours": null,
+  "real": 1.086,
+  "track": "nature",
+  "change": "zone not found in our picture"
+ },
+ {
+  "what": "green_fine",
+  "gap": null,
+  "ours": null,
+  "real": 3.032,
+  "track": "nature",
+  "change": "zone not found in our picture"
+ },
+ {
+  "what": "green_spread",
+  "gap": null,
+  "ours": null,
+  "real": 53.405,
+  "track": "nature",
+  "change": "zone not found in our picture"
+ }
+]

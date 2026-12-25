@@ -29,8 +29,13 @@ def head(a, c, kinds=("red", "amber", "green"), horiz=False, col=BLK, inner=(.80
             P = np.array(P); N = np.array(N); T = np.array(T); a.add((P, N, np.array(U), T), "plastic", col, L(p), R)
     if a.q == 2: a.box("plastic", col, L((0, 0, 0)), full, 0, R)
 def pedhead(a, c, R=None):
-    R = np.eye(3) if R is None else R; a.box("plastic", BLK, c, (.46, .2, .42), .03, R); a.lens("dont", np.array(c) + R @ [0, .102, 0], 0, R, (.36, .32)); a.box("plastic", BLK, np.array(c) + R @ [0, .17, .2], (.44, .16, .012), .004, R, lod=1)
-    [a.box("plastic", BLK, np.array(c) + R @ [x, .17, .06], (.012, .16, .28), .004, R, lod=0) for x in (-.21, .21)]
+    """Walk signal, 18 x 16 in: ribbed housing with a domed door at the back, latches, visor, two clamps to the pole behind it."""
+    R = np.eye(3) if R is None else R; at = lambda *v: np.array(c) + R @ np.array(v, float); K = (.055, .057, .06)
+    a.box("plastic", K, at(0, 0, 0), (.47, .17, .42), .03, R); a.box("plastic", tuple(k * 1.5 for k in K), at(0, .088, 0), (.485, .022, .435), .008, R, lod=1); a.lens("dont", at(0, .1005, 0), 0, R, (.36, .32))
+    a.box("plastic", K, at(0, .19, .21), (.47, .19, .01), 0, R, lod=1); [a.box("plastic", K, at(x, .175, .05), (.01, .16, .32), 0, R, lod=1) for x in (-.23, .23)]
+    a.lathe("plastic", K, [(0, -.13), (.09, -.122), (.15, -.1), (.17, -.075)], at(0, 0, 0), R @ rot(0, -90), lod=0, n=12); [a.box("plastic", K, at(x, -.09, 0), (.014, .02, .36), 0, R, lod=0) for x in (-.2, .2)]
+    [a.box("alu", ALU, at(.24, .05, z), (.018, .05, .05), 0, R, lod=0) for z in (-.13, .13)]
+def pedclamp(a, z, y0, y1): [a.box("alu", ALU, (0, (y0 + y1) / 2, z + k), (.05, y1 - y0, .045), 0, lod=1) for k in (-.15, .15)]; [a.lathe("alu", ALU, [(.062, z + k - .03), (.07, z + k - .03), (.07, z + k + .03), (.062, z + k + .03)], lod=0, n=10) for k in (-.15, .15)]
 def pushbutton(a, c, face="us_ped"): a.box("alu", ALU, c, (.13, .06, .20), .02, lod=1); a.lathe("alu", ALU, [(0, .03), (.03, .03), (.03, .045), (0, .05)], (c[0], c[1], c[2] - .03), rot(0, -90), lod=0)
 def polesign(a, faces, h=2.1, x=0, pole="u", c=GALV):
     tot = sum(SIGN[f]["size"][1] * (1.3 if SIGN[f]["shape"] == "diamond" else 1) for f in faces) + .03 * len(faces); H = h + tot
@@ -59,7 +64,7 @@ def lamp_cobra(a, H=9.5, reach=2.6, col=GALV):
     base(a, .11, .34, c=col); a.lathe("galv", col, [(0, .06), (.115, .06), (.115, .1), (.105, .12), (.055, H), (0, H + .04)]); a.box("galv", col, (0, -.115, .55), (.09, .02, .2), .008, lod=1); cobra(a, H - .1, reach, col); a.hit("cyl", 0, 0, 0, H, .12)
 @asset
 def lamp_led(a, H=9., reach=1.9, col=GALV):  # Miami Beach avenue: straight arm, flat head
-    base(a, .1, .32, c=col); a.lathe("galv", col, [(0, .06), (.1, .06), (.055, H), (0, H + .03)]); a.tube("galv", col, [(0, 0, H - .35), (0, reach, H + .02)], [.04, .03]); a.box("alu", (.55, .56, .57), (0, reach + .25, H + .05), (.3, .66, .075), .025, rot(0, 7)); a.lens("lamp", (0, reach + .25, H + .008), 0, rot(0, -83), (.24, .5)); [a.box("alu", (.5, .51, .52), (x, reach + .25, H + .095), (.008, .4, .03), .002, rot(0, 7), lod=0) for x in np.linspace(-.1, .1, 7)]; a.hit("cyl", 0, 0, 0, H, .11)
+    a.box("concrete", CONC, (0, 0, -.02), (.52, .52, .05), .015, lod=1); a.lathe("alu", (.62, .63, .63), [(0, .0), (.205, .0), (.205, .03), (.18, .05), (.165, .40), (.15, .44), (.118, .46), (.108, .50)], lod=1, n=8 if a.q else 12); a.box("alu", (.57, .58, .58), (0, .172, .22), (.13, .02, .22), .006, rot(0, 3), lod=1); bolts(a, .19, .0); a.lathe("galv", col, [(.1, 0), (.1, .4), (.055, H), (0, H + .03)]); a.box("alu", (.82, .82, .80), (0, .098, 1.75), (.05, .004, .13), .001, lod=0); [a.lathe("alu", ALU, [(.0, 0), (r + .006, 0), (r + .006, .03), (0, .03)], (0, 0, z), lod=0, n=12) for r, z in ((.092, 1.60), (.09, 1.88))]; a.tube("galv", col, [(0, 0, H - .35), (0, reach, H + .02)], [.04, .03]); a.box("alu", (.55, .56, .57), (0, reach + .25, H + .05), (.3, .66, .075), .025, rot(0, 7)); a.lens("lamp", (0, reach + .25, H + .008), 0, rot(0, -83), (.24, .5)); [a.box("alu", (.5, .51, .52), (x, reach + .25, H + .095), (.008, .4, .03), .002, rot(0, 7), lod=0) for x in np.linspace(-.1, .1, 7)]; a.hit("cyl", 0, 0, 0, H, .11)
 @asset
 def lamp_acorn(a, H=3.4, col=BLK, globe=True):
     fl = [(0, 0), (.24, 0), (.24, .10), (.215, .13), (.20, .3), (.155, .42), (.165, .47), (.12, .55), (.085, .62), (.065, 1.0), (.052, H - .3), (.075, H - .27), (.075, H - .22), (.055, H - .18), (.06, H - .08), (.13, H), (.13, H + .05), (0, H + .05)]
@@ -73,7 +78,8 @@ def lamp_lantern(a, H=3.6, col=(.05, .07, .06)):  # Italian and old-town lantern
     [a.tube("iron", col, [(.10 * cos(t), .10 * sin(t), H + .02), (.195 * cos(t), .195 * sin(t), H + .41)], .009, lod=1, n=4) for t in np.arange(4) * pi / 2]
 @asset
 def signal_ped_post(a):
-    a.lathe("alu", ALU, [(0, 0), (.19, 0), (.185, .05), (.12, .3), (.085, .36), (0, .36)], n=8); a.cyl("galv", GALV, 0, 0, .3, 2.95, .055); a.lathe("galv", GALV, [(0, 2.95), (.065, 2.95), (.05, 3.0), (0, 3.02)], lod=1); pedhead(a, (0, .17, 2.68)); a.box("galv", GALV, (0, .06, 2.68), (.06, .1, .1), .005, lod=1); pushbutton(a, (0, .085, 1.07)); a.box("sign", (1, 1, 1), (0, 0, -9), (.001, .001, .001), 0, lod=-1); a.hit("cyl", 0, 0, 0, 3, .12)
+    a.lathe("alu", ALU, [(0, 0), (.19, 0), (.19, .02), (.165, .035), (.115, .30), (.10, .35), (.075, .37), (.075, .42), (0, .42)], n=8); a.box("alu", (.60, .61, .61), (0, .135, .17), (.11, .02, .15), .006, rot(0, 12), lod=1); bolts(a, .165, .012); a.cyl("galv", GALV, 0, 0, .3, 2.95, .055); a.lathe("galv", GALV, [(0, 2.95), (.068, 2.95), (.066, 2.985), (.04, 3.01), (0, 3.02)], lod=1)
+    pedhead(a, (0, .24, 2.66)); pedclamp(a, 2.66, .05, .15); pushbutton(a, (0, .085, 1.07)); a.box("alu", (.86, .86, .84), (0, .066, 1.38), (.23, .006, .32), 0, lod=1); [a.box("plastic", BLK, (x, .0705, z), (w, .002, h), 0, lod=0) for x, z, w, h in ((0, 1.50, .17, .03), (-.04, 1.44, .06, .05), (.04, 1.44, .06, .05), (0, 1.385, .17, .012), (0, 1.36, .15, .012), (0, 1.335, .16, .012), (0, 1.27, .12, .03))]; a.hit("cyl", 0, 0, 0, 3, .12)
 @asset
 def signal_post(a, col=BLK, H=3.4, hcol=BLK, inner=None, side=True):  # pole-side vertical signal
     a.cyl(*(("paint", col) if col != GALV else ("galv", GALV)), 0, 0, -.1, H, .057); a.lathe("paint", col, [(0, H), (.065, H), (0, H + .05)], lod=1); head(a, (0, .2, H - .62), col=hcol, size=.21, back=False); a.box("paint", col, (0, .08, H - .3), (.05, .12, .05), .005, lod=1); a.box("paint", col, (0, .08, H - .95), (.05, .12, .05), .005, lod=1); a.box("concrete", CONC, (0, 0, .0), (.36, .36, .04), .01, lod=1); a.hit("cyl", 0, 0, 0, H, .08)
@@ -178,7 +184,7 @@ def wbeam(a, L=3.81, h=.71, post="galv", end=0):  # rail faces the road (+y)
     y = [0, .02, .072, .083, .072, .012, 0, .012, .072, .083, .072, .02, 0]; z = np.linspace(-.156, .156, 13); s = [0, 6, 12] if a.q == 2 else range(13); y, z = np.array(y)[s], z[s]; dy, dz = np.gradient(y), np.gradient(z); m = np.hypot(dy, dz); P, N, U, T = [], [], [], []
     for x in (-L / 2 - .15, L / 2): P += [(x, .11 + b, h - .156 + c) for b, c in zip(y, z)]; N += [(0, dz_ / q, -dy_ / q) for dy_, dz_, q in zip(dy, dz, m)]; U += [(x, c) for c in z]
     k = len(y); T = [(i, i + 1, k + i + 1) for i in range(k - 1)] + [(i, k + i + 1, k + i) for i in range(k - 1)]; P, N, U, T = map(np.array, (P, N, U, T)); a.add((P, N, U, T), "galv", GALV); a.add((P - [0, .004, 0], -N, U, T), "galv", GALV)
-    [(a.box("wood", (.45, .36, .25), (x, .035, h - .16), (.15, .15, .36), .008) if post == "wood" else a.box("galv", GALV, (x, .06, h - .16), (.10, .10, .34), .005), a.box(post, GALV if post == "galv" else (.45, .36, .25), (x, -.05, h / 2 - .1), (.1, .15, h + .1), .006)) for x in (-L / 4, L / 4)]; [a.lathe("galv", GALV, [(0, 0), (.018, 0), (.014, .012), (0, .014)], (-L / 2 + sx, .125, h - .156 + sz), rot(0, -90), lod=0, n=6) for sx in (.02, -.1) for sz in (-.1, -.045, .045, .1)]; a.box("plastic", (.9, .6, .06), (L / 4, .2, h - .156), (.08, .02, .06), .004, lod=0); a.hit("box", 0, .05, h / 2, L, .25, h)
+    [(a.box("wood", (.45, .36, .25), (x, .035, h - .16), (.15, .15, .36), .008) if post == "wood" else a.box("galv", GALV, (x, .06, h - .16), (.10, .10, .34), 0), a.box(post, GALV if post == "galv" else (.45, .36, .25), (x, -.05, h / 2 - .1), (.1, .15, h + .1), .006 if post == "wood" else 0)) for x in (-L / 4, L / 4)]; [a.lathe("galv", GALV, [(0, 0), (.018, 0), (.014, .012), (0, .014)], (-L / 2 + sx, .125, h - .156 + sz), rot(0, -90), lod=0, n=6) for sx in (.02, -.1) for sz in (-.1, .1)]; a.box("plastic", (.9, .6, .06), (L / 4, .2, h - .156), (.08, .02, .06), 0, lod=0); a.hit("box", 0, .05, h / 2, L, .25, h)
 @asset
 def fence_picket(a, L=2.4, h=1.5, col=BLK): [a.box("paint", col, (0, 0, z), (L, .035, .035), .003) for z in (.12, h - .18)]; [a.box("paint", col, (-L / 2 + .05 + i * .1, 0, h / 2 + .02), (.016, .016, h - .04), 0) for i in range(int(L / .1)) if a.q < 2 or i % 2 == 0]; a.box("paint", col, (-L / 2, 0, h / 2), (.06, .06, h + .06), .006); a.hit("box", 0, 0, h / 2, L, .06, h)
 @asset
@@ -210,6 +216,14 @@ def trash_bags(a):
 def sandwich_board(a): [a.box("wood", (.07, .07, .075), (0, sg * .17, .5), (.6, .025, 1.0), .006, rot(0, sg * 13)) for sg in (-1, 1)]; [a.box("wood", WOOD, (x, sg * .19, .5), (.04, .03, 1.02), .005, rot(0, sg * 13), lod=1) for sg in (-1, 1) for x in (-.29, .29)]
 @asset
 def stud(a, col=(.90, .62, .06)): a.box("plastic", col, (0, 0, .008), (.10, .10, .02), .008); a.box("plastic", tuple(min(1, c * 1.15) for c in col), (0, .038, .012), (.085, .02, .012), .003, rot(0, -40), lod=0)
+@asset
+def hump_zebra(a):
+    """Lane separator of recycled rubber, 82 x 21 x 13 cm, black with white bands (Ocean Drive's cycle track). Long axis along the lane."""
+    k = (9, 5, 3)[a.q]; e = np.array([-.41, -.385, -.33, -.27, -.19, -.13, -.04, .04, .13, .19, .27, .33, .385, .41]) if a.q < 2 else np.array([-.41, -.33, -.27, -.19, -.13, -.04, .04, .13, .19, .27, .33, .41])
+    t = np.linspace(0, pi, k); f = lambda y: np.sqrt(max(0., 1 - abs(y / .41) ** 2.6)); S = lambda y: np.c_[.105 * np.cos(t) * (.55 + .45 * f(y)) * min(1, f(y) * 1.6), np.full(k, y) + .035 * np.cos(t) * f(y), .13 * np.sin(t) * f(y)]
+    for i, (p, q) in enumerate(zip(e, e[1:])):
+        P = np.vstack([S(p), S(q)]); N = np.vstack([np.c_[np.cos(t), np.full(k, y * 1.1), np.sin(t) * .9 + .12] for y in (p, q)]); N /= np.linalg.norm(N, axis=1, keepdims=True); m = (p + q) / 2; white = any(abs(abs(m) - w) < .02 for w in (.0, .16, .30))
+        a.add((P, N, P[:, :2], np.array([v for j in range(k - 1) for v in ((j, j + 1, k + j + 1), (j, k + j + 1, k + j))])), "rubber", (.62, .62, .60) if white else (.05, .05, .05))
 @asset
 def stud_scar(a):  # glue rounds of lost studs, flat on the road
     r = np.random.default_rng(5)

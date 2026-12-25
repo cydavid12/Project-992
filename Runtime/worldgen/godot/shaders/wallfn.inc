@@ -17,5 +17,20 @@ void wall_colour(vec2 p, vec3 wn, vec3 wp, float top, float base, vec4 col, out 
 	t *= mix(vec3(1.0), vec3(0.55, 0.51, 0.44), clamp(sp * (0.35 + 0.65 * age), 0.0, 0.8));
 	t *= 1.0 - 0.45 * age * max(wn.y, 0.0) * smoothstep(0.25, 0.8, mid);
 	c = mix(vec3(1.0), a.rgb / 0.4, 0.55) * t;
-	r = clamp(0.62 + 0.3 * a.a, 0.4, 1.0);
+	r = clamp(0.56 + 0.3 * a.a + 0.16 * (mid - 0.5) + 0.14 * clamp(s + sp, 0.0, 1.0) * age, 0.4, 1.0);      // dirt is dull, clean paint has a faint sheen
+}
+// Plaster is never flat: waves of a few millimetres over half a metre to three metres, which only raking light shows. Without them a wall looks like clay. px: metres per pixel
+vec3 wall_waves(vec3 n, vec3 vtx, vec2 p, float px, float age) {
+	float k = (1.0 - smoothstep(0.04, 0.16, px)) * (0.6 + 0.8 * age);
+	if (k < 0.01) return n;
+	const float D = 0.16;      // read blurred: only the slow waves, the fine grain comes from the scan
+	vec2 a = texture(noise_t, p / 5.3, 4.0).rg, b = texture(noise_t, (p + vec2(D, 0.0)) / 5.3, 4.0).rg, c = texture(noise_t, (p + vec2(0.0, D)) / 5.3, 4.0).rg;
+	vec2 e = vec2(dot(b - a, vec2(1.0, 0.5)), dot(c - a, vec2(1.0, 0.5))) * k * 0.11;
+	return bump(n, vtx, p, vec3(clamp(e, -0.12, 0.12) * 0.5 + 0.5, 1.0), 1.0);
+}
+// Edges take the knocks and the weather: paint chipped down to pale render, dirt in the chips. d: metres to the edge
+void wall_wear(float d, vec2 p, float age, float px, inout vec3 c, inout float r) {
+	float n = texture(noise_t, p / 0.9).g * 0.6 + texture(noise_t, p / 0.23).r * 0.4;
+	float reach = 0.02 + 0.09 * age, chip = smoothstep(0.0, 0.12 + px, n - 0.63 - 0.30 * d / reach) * step(d, reach * 1.2) * (1.0 - smoothstep(0.03, 0.12, px));
+	c = mix(c, mix(vec3(0.50, 0.47, 0.42), vec3(0.36, 0.33, 0.29), smoothstep(0.62, 0.8, n)), chip * (0.35 + 0.5 * age)); r = mix(r, 0.95, chip);
 }

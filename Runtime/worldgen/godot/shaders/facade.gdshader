@@ -29,6 +29,15 @@ void fragment() {
 	m = mix(m, cover, far);
 	vec3 c = vec3(0.0); float r = 1.0;
 	wall_colour(UV * cell, n, w, 0.0, 0.0, COLOR, c, r);
+	// round every opening: shade in the corner of wall and frame, dirt washed down from the ends of the sill, chipped render
+	vec2 wp = UV * cell; float ppm = max(aa.x * cw, aa.y * fh), near = 1.0 - smoothstep(0.05, 0.25, ppm);
+	vec2 off = max(max(lo - f, f - hi), vec2(0.0)) * cell; float de = length(off), below = (lo.y - f.y) * fh;
+	if (near > 0.0 && !tower) {
+		float run = texture(noise_t, vec2(wp.x / 0.8, wp.y / 9.0)).g, ends = smoothstep(0.35, 0.0, min(abs(f.x - lo.x), abs(f.x - hi.x)) * cw);
+		c *= 1.0 - near * 0.22 * exp(-de * 16.0);
+		c *= mix(vec3(1.0), vec3(0.58, 0.55, 0.49), near * step(0.0, below) * exp(-below * 2.0) * smoothstep(1.0, 0.4, below / max(lo.y * fh, 0.01)) * smoothstep(0.10, 0.0, off.x) * smoothstep(0.50, 0.85, run + 0.25 * ends) * (0.10 + 0.45 * COLOR.a));
+		wall_wear(de, wp, COLOR.a * near, ppm, c, r);
+	}
 	float seed = floor(cu.z) * 13.0 + id.x * 3.0 + id.y * 57.0 + fract(cu.z) * 100.0;
 	vec2 p = (f - lo) * cell; vec2 ws = (hi - lo) * cell;
 	vec3 glow = vec3(0.0), g = vec3(0.0);
@@ -65,5 +74,6 @@ void fragment() {
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(0.5, (tower ? 1.0 : 0.62) * mirror(reflect(v, n), w), glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;
+	if (m < 0.99) { vec3 sm = normalize(NORMAL); NORMAL = normalize(mix(bump(wall_waves(sm, VERTEX, wp, ppm, COLOR.a), VERTEX, wp / size, texture(n_t, wp / size).xyz, 0.7 * near), sm, m)); }
 }
 #include bounce

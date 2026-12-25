@@ -425,7 +425,7 @@ LIV10,"Location-aware weather: clear, cloud, rain, thunder, fog, snow, wind, haz
 LIV11,"Rain changes road, reflections, car, visibility, speed, grip and sound",Operation 48,light,open,
 LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,light,built,Handoff/renders/light/miami_day_low_dusk_night.jpg; Runtime/light/test/check_almanac.gd
 LIV13,Volumetric natural clouds that evolve,Operation 48,light,built,Handoff/renders/light/clouds_day_after.jpg; Handoff/renders/light/clouds_low_sun_after.jpg; Handoff/renders/light/clouds_shape_10min.jpg; Runtime/light/API.md
-LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,built,Runtime/light/test/check_smooth.gd; Handoff/renders/light/miami_day_low_dusk_night.jpg
+LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,built,Runtime/light/test/check_smooth.gd; Handoff/renders/light/miami_day_low_dusk_night.jpg; Handoff/renders/light/flicker_night.jpg
 LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,built,Handoff/renders/light/miami_hotels_night_rain.jpg; Handoff/renders/light/miami_night_real_street.jpg
 LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,"partly, rt/facades: Art Deco, Mediterranean, mid-century slab and shop-row families with real openings and entrances on the Miami set path (Handoff/renders/runtime/facades/variants_and_night.jpg); other places are worldgen classes"
 LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,built,"rt/facades window shader on the Miami fronts (rooms, curtains, blinds, lamps; some lit at night, own colours): Handoff/renders/runtime/facades/ocean_drive_fronts.jpg; software rasteriser only"
@@ -465,3 +465,4 @@ OWN33,"Opening the app a second time shows one small panel: Sound, Pause, Quit; 
 OWN34,Everything the camera sees along the route is at full quality; what it cannot see is not built,owner requests,worldgen,open,
 OWN35,"The same route every lap, never the same lap: light, weather, hour, traffic, people, events, lanes and speed differ",owner requests,director,open,
 OWN36,"Biscayne Bay from the causeways: real depth colours, short waves, boat wakes, skyline reflections; rain on the water",owner requests,ocean,open,day and night built: Handoff/renders/ocean/miami_tuttle_day_after.jpg; Handoff/renders/ocean/miami_tuttle_night_after.jpg; rain not good enough
+OWN37,"Real physics: no car passes through trees, posts, walls or cars; crash events hit them, stop, bend and scatter",owner requests,director,open,

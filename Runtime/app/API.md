@@ -22,6 +22,8 @@ godot --path Runtime/app --audio-driver Dummy -- --profile --out="$PWD/cache/pro
 ```
 It fills the screen, stops by itself (hard limit 330 s from the start, `--limit=`), exit code 0, and writes `profile.md`, `report.json` and one picture per spot into the folder; nothing on the Desktop.
 `godot --gpu-profile --path Runtime/app --audio-driver Dummy -- --profile=passes --out=...` gives instead the milliseconds of every render pass at each spot, without switches.
+**Shadows** (`core/shadow_plan.gd`, `core/lamp_shadows.gd`): six cuts, each a property of `main.shadows` and a profile switch that undoes it: `--switches=cut_all,cut_people,cut_near,cut_lamps,cut_parts,cut_cars,cut_faint`
+(the saving then shows as a negative number: what the picture would cost without the cut). Limits per preset: `TABLE` in `shadow_plan.gd`. Render layers 11 to 14 belong to it: a caster there is seen by cameras and probes, but not by lamps (11 small parts, 12 houses, 13 people) or only by them (14).
 Fewer: `--spots=ocean-day,brickell --switches=ssr,plants`; fixed frame counts for the software renderer: `--frames=2 --settle=3 --warm=8`. Switches and spots: top of `core/profile.gd`.
 Benchmark: `tools/play.sh 480x312 -- --bench=5 --out=/abs/folder --sections=battery-day,balanced-night`. Package for the owner: `tools/package_mac.sh`
 (needs `setup_linux.sh --templates`), result `build/Project-992-mac.zip`. What is and is not proven on the Mac: `MAC.md`.

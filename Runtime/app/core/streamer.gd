@@ -14,11 +14,15 @@ var jobs := {}        # Vector2i -> lod
 var used_mb := 0.0
 var added := 0
 var late := 0         # tiles missing inside 150 m of the car
+var pending_mb := 0.0 # of the tiles being loaded now
+var patience_s := 60.0 # loading at once ends when nothing has arrived for so long
 var _tick := 0
+var _at_once := false
+var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
 func start(src: Object) -> void:
 	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
-	loaded.clear(); jobs.clear(); used_mb = 0.0; source = src; tile_size = src.tile_size
+	loaded.clear(); jobs.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
 
 func rebase(o: PackedFloat64Array) -> void:
 	origin = o
@@ -42,14 +46,21 @@ func _lod(t: Vector2i, d: float) -> int:
 func update(x: float, z: float, ahead: PackedFloat64Array, eager := false) -> void:
 	if source == null: return
 	_tick += 1
-	if eager:
-		for i in 4000:
-			_plan(x, z, ahead); _collect(8)
-			if jobs.is_empty() and _missing(x, z, ahead) == 0: return
-			OS.delay_msec(5)
-		push_warning("streamer: eager load gave up"); return
+	if eager: _load_at_once(x, z, ahead); return
 	if _tick % 6 == 0: _plan(x, z, ahead)
 	_collect(1)
+
+## Ends when every tile that belongs here and fits the budget is there, however long that takes on a slow machine; it gives up only when loading stands still.
+func _load_at_once(x: float, z: float, ahead: PackedFloat64Array) -> void:
+	var moved := Time.get_ticks_msec(); var had := added; _at_once = true
+	while true:
+		_plan(x, z, ahead); _collect(8)
+		if jobs.is_empty() and _missing(x, z, ahead) == 0: break
+		if added != had: had = added; moved = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - moved > patience_s * 1000.0:
+			push_warning("streamer: loading stands still for %d s: %d tiles missing, waiting for %s, %d of %d MB used" % [int(patience_s), _missing(x, z, ahead), jobs, int(used_mb), int(budget_mb)]); break
+		OS.delay_msec(5)
+	_at_once = false
 
 func _need(x: float, z: float, ahead: PackedFloat64Array) -> Dictionary:
 	var need := {}   # tile -> [priority, distance]
@@ -64,10 +75,17 @@ func _need(x: float, z: float, ahead: PackedFloat64Array) -> Dictionary:
 			else: need[t][0] = minf(need[t][0], d * 0.5)
 	return need
 
+## Does this tile fit the budget? What the car can reach is always loaded.
+func _fits(t: Vector2i, lod: int, d: float) -> bool: return d <= 200.0 or loaded.has(t) or used_mb + pending_mb + _mb(t, lod) <= budget_mb
+func _mb(t: Vector2i, lod: int) -> float: return float(source.lods(t)[lod].bytes) / 1048576.0
+
+## Tiles that belong here, fit the budget and are not there yet.
 func _missing(x: float, z: float, ahead: PackedFloat64Array) -> int:
 	var n := 0; var need := _need(x, z, ahead)
 	for t: Vector2i in need:
-		if not loaded.has(t) and _lod(t, need[t][1]) >= 0 and used_mb < budget_mb: n += 1
+		if loaded.has(t): continue
+		var lod := _lod(t, need[t][1])
+		if lod >= 0 and (jobs.has(t) or _fits(t, lod, need[t][1])): n += 1
 	return n
 
 func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
@@ -88,8 +106,8 @@ func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
 		if jobs.has(t): continue
 		var lod := _lod(t, need[t][1])
 		if lod < 0 or (loaded.has(t) and loaded[t].lod == lod): continue
-		if not loaded.has(t) and need[t][1] > 200.0 and used_mb + float(source.lods(t)[lod].bytes) / 1048576.0 > budget_mb: continue
-		if source.begin(t, lod): jobs[t] = lod
+		if not _fits(t, lod, need[t][1]): continue
+		if source.begin(t, lod): jobs[t] = lod; pending_mb += _mb(t, lod)
 
 func _collect(limit: int) -> void:
 	var done := 0
@@ -97,13 +115,21 @@ func _collect(limit: int) -> void:
 		if done >= limit: return
 		var state: int = source.poll(t, jobs[t])
 		if state == 0: continue
-		var lod: int = jobs[t]; jobs.erase(t)
+		var lod: int = jobs[t]; jobs.erase(t); pending_mb = maxf(pending_mb - _mb(t, lod), 0.0)
 		var n: Node3D = source.take(t, lod) if state == 1 else null
 		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
 		if loaded.has(t): _drop(t)
-		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); entered.emit(n, t, lod)
-		var mb := float(source.lods(t)[lod].bytes) / 1048576.0
+		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); _keep_shaders(n); entered.emit(n, t, lod)
+		var mb := _mb(t, lod)
 		loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1; done += 1
 
+func _keep_shaders(tile: Node3D) -> void:
+	for g: GeometryInstance3D in tile.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null; var m := g.material_override
+		if m is ShaderMaterial: _shaders[m.shader] = true
+		if mesh: for i in mesh.get_surface_count(): m = mesh.surface_get_material(i); if m is ShaderMaterial: _shaders[m.shader] = true
+
 func _drop(t: Vector2i) -> void:
-	used_mb -= loaded[t].bytes; (loaded[t].node as Node3D).queue_free(); loaded.erase(t)
+	used_mb -= loaded[t].bytes; var n: Node3D = loaded[t].node; loaded.erase(t)
+	if _at_once: n.free()          # a jump: no frame ends while everything new is loaded, so waiting for one would keep the old place in memory beside it
+	else: n.queue_free()

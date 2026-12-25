@@ -12,7 +12,7 @@ func _shot() -> void:
 	if blind: main.set_process(false); Engine.max_fps = 0
 	var times: PackedStringArray = main.opt.text("times", main.opt.text("time")).split(",")
 	for n in times.size():
-		if main.opt.has("times"): main._set_clock(times[n]); main.resume_after_gap()
+		if main.opt.has("times"): await get_tree().process_frame; main._set_clock(times[n]); main.resume_after_gap()      # not from inside the drawing of a frame: loading would stand still
 		main.whereabouts()
 		for i in int(main.opt.num("frames", 48)):
 			if blind:

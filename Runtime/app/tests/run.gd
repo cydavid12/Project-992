@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _stream_memory(); _stream_disk()
+	_scripts(); _power(); _governor(); _places(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _scripts() -> void:
@@ -87,7 +87,34 @@ func _profile() -> void:
 	h._apply(e, 2); var hidden := not node.visible; node.visible = true; var lost: int = h._apply(e, 0); h._apply(e, 2); h._apply(e, 3); ok(hidden and lost == 1 and node.visible, "switch, notice when the app sets it back, restore")
 	ok(P.LABEL.keys().all(func(k: String) -> bool: return FileAccess.get_file_as_string("res://core/profile.gd").contains("\"%s\":" % k)), "every switch is written"); h._still.free(); h.free(); node.free()
 	var im := ImageTexture.create_from_image(Image.create(64, 32, false, Image.FORMAT_RGBA8)); ok(P.texture_bytes(im) == 8192, "texture bytes")
+	var keep: Node = P.new(); var tex := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8)); var gi := MeshInstance3D.new(); var mt := StandardMaterial3D.new(); mt.albedo_texture = tex; gi.material_override = mt
+	keep._count(gi, {}); var held: bool = not keep._tex_of.is_empty(); keep._tex_of.clear(); keep._still.free(); keep.free(); gi.free(); ok(held and FileAccess.get_file_as_string("res://core/profile.gd").count("_tex_of.clear()") == 1, "the memory count lets go of the textures it has counted")
+	var probes: Object = load("res://light/street_probes.gd").new(); var room: int = ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_count"); ok(room >= probes.ahead + probes.behind + 5 and room <= 20, "room for every reflection probe, and not for 64 (%d)" % room); probes.free()
 	var home := OS.get_environment("HOME"); ok(home.length() < 4 or not P.scrub("at %s/x" % home).contains(home), "no home path in the output")
+
+## The plan for shadows (core/shadow_plan.gd, core/lamp_shadows.gd).
+func _shadows() -> void:
+	var L: GDScript = load("res://core/lamp_shadows.gd"); var S: GDScript = load("res://core/shadow_plan.gd"); var held := {}; var most := 0; var jump := 0.0; var swaps := 0; var last := ""
+	for i in 600:                                      # ten lamps 30 m apart, driven past at 14 m/s, 30 pictures a second
+		var far := {}
+		for k in 10: far[k] = absf(k * 30.0 - i * 14.0 / 30.0)
+		var next: Dictionary = L.choose(held, far, 2, 1.0 / 30.0 / 0.5); most = maxi(most, next.size())
+		if i > 0: for k: int in range(10): jump = maxf(jump, absf(next.get(k, 0.0) - held.get(k, 0.0)))
+		held = next; var now := str(held.keys()); swaps += int(now != last); last = now
+	ok(most == 2 and jump < 0.07 and swaps > 8 and swaps < 30, "lamp shadows: at most two, no jump when the nearest changes (%d lamps, %.3f a picture, %d changes)" % [most, jump, swaps])
+	ok(L.choose({}, {"a": 5.0, "b": 9.0, "c": 7.0}, 2, 0.1) == {"a": 1.0, "c": 1.0}, "lamp shadows: the first ones are there at once")
+	ok(L.choose({"a": 1.0}, {"a": 10.0, "b": 9.0}, 1, 0.1) == {"a": 1.0} and L.choose({"a": 1.0}, {"a": 10.0, "b": 5.0}, 1, 0.1) == {"a": 0.9}, "lamp shadows: a lamp keeps its shadow until another is clearly nearer")
+	ok(L.choose({"a": 1.0}, {"b": 5.0}, 1, 0.1).keys() == ["b"], "lamp shadows: a lamp out of reach gives its place away")
+	var box: Array = [Plane(Vector3.BACK, 0.0), Plane(Vector3.FORWARD, 100.0), Plane(Vector3.LEFT, 5.0), Plane(Vector3.UP, 5.0), Plane(Vector3.RIGHT, 5.0), Plane(Vector3.DOWN, 5.0)]      # looks to -Z, 10 m wide
+	ok(S.in_view(box, Vector3(0, 0, -9), Vector3(0, 2, -9), 1.0) and not S.in_view(box, Vector3(0, 0, 9), Vector3(0, 2, 9), 1.0) and S.in_view(box, Vector3(0, 0, 9), Vector3(0, 0, -3), 1.0) and not S.in_view(box, Vector3(9, 0, -9), Vector3(9, 0, -20), 1.0), "a shadow counts when it can reach the picture")
+	var q := PackedFloat32Array(); q.resize(16); for i in 16: q[i] = 1.0
+	var into := PackedFloat32Array(); S._put(into, q, 0, 0.5); S._put(into, q, 0, 0.0); ok(into.size() == 16 and into[0] == 0.5 and into[3] == 1.0 and into[7] == 1.0 and into[10] == 0.5 and into[15] == 1.0, "a person at the edge of the reach: smaller, same place")
+	var tile := Node3D.new(); var fx := Node3D.new(); fx.name = "fx_12"; tile.add_child(fx); var groups := []
+	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
+		var n := MeshInstance3D.new(); n.name = r[0]; (r[1] as Node).add_child(n); groups.append(S.group(n, r[2]))
+	ok(groups == [S.SUN_ONLY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
+	var moon: float = S.in_picture(0.17, 1000.0 / (1.2 * pow(2.0, 3.0))); var sun: float = S.in_picture(80000.0, 1000.0 / (1.2 * pow(2.0, 15.0))); ok(moon < 0.008 and sun > 0.3, "a full moon over a lit street is too weak for a shadow, the sun is not (%.4f, %.2f)" % [moon, sun])
+	for k: String in Presets.ORDER: ok(S.TABLE.has(k) and S.TABLE[k].lamps + 1 <= 4, "at most four lamps with a shadow: " + k)
 
 func _drive(source: Object, frames: int, what: String) -> Streamer:
 	var t := Streamer.new(); root.add_child(t); t.radius = 900.0; t.budget_mb = 60.0; t.start(source)
@@ -99,6 +126,33 @@ func _drive(source: Object, frames: int, what: String) -> Streamer:
 	ok(worst == 0, "%s: no tile near the car is ever missing (%d)" % [what, worst]); ok(most <= 62.0, "%s: budget kept (%.1f MB)" % [what, most])
 	var behind := t.loaded.keys().filter(func(k: Vector2i) -> bool: return (k.y * t.tile_size) - z > 1300.0).size(); ok(behind == 0, "%s: tiles behind are freed" % what)
 	director.free(); return t
+## Loads without content: every tile the same size, ready `wait_ms` after it was asked for (one at a time), or never.
+class SlowSource:
+	var tile_size := 256.0; var mb := 10.0; var wait_ms := 0; var never := false; var _next := 0; var _ready := {}; var live := []; var last: WeakRef
+	func wanted(x: float, z: float, r: float) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		for j in range(floori((z - r) / 256.0), floori((z + r) / 256.0) + 1): for i in range(floori((x - r) / 256.0), floori((x + r) / 256.0) + 1): out.append(Vector2i(i, j))
+		return out
+	func lods(_t: Vector2i) -> Array: return [{"max_distance": 9000.0, "bytes": mb * 1048576.0}]
+	func begin(t: Vector2i, _l: int) -> bool: _next = maxi(_next, Time.get_ticks_msec()) + wait_ms; _ready[t] = _next; return true
+	func poll(t: Vector2i, _l: int) -> int: return int(not never and Time.get_ticks_msec() >= _ready[t])
+	func take(_t: Vector2i, _l: int) -> Node3D:
+		var n := Node3D.new(); var g := MeshInstance3D.new(); var q := QuadMesh.new(); var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = "shader_type spatial;"; q.material = m; g.mesh = q; n.add_child(g); last = weakref(m.shader); live.append(weakref(n)); return n
+func _stream_limits() -> void:
+	var here := PackedFloat64Array(); var S := func(mb: float, budget: float, wait: int) -> Streamer:
+		var q := SlowSource.new(); q.mb = mb; q.wait_ms = wait; var s := Streamer.new(); root.add_child(s); s.radius = 700.0; s.budget_mb = budget; s.patience_s = 0.3; s.start(q); return s
+	var t: Streamer = S.call(10.0, 145.0, 0); var t0 := Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); var ms := Time.get_ticks_msec() - t0
+	ok(t.loaded.size() == 14 and t._missing(128.0, 128.0, here) == 0 and ms < 280, "loading at once ends when the budget is full (%d tiles, %d ms)" % [t.loaded.size(), ms])
+	var a := t.added; for i in 200: t.update(128.0, 128.0, here)
+	ok(t.added == a and t.used_mb <= t.budget_mb, "a full budget: nothing is loaded and thrown away in turn (%d more)" % (t.added - a)); t.free()
+	t = S.call(10.0, 145.0, 0); t.max_jobs = 1; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0
+	ok(t.loaded.size() == 14 and ms < 280, "a tile that no longer fits the budget is not waited for (%d tiles, %d ms)" % [t.loaded.size(), ms]); t.free()
+	t = S.call(10.0, 5.0, 0); t.update(128.0, 128.0, here, true); ok(t.loaded.has(Vector2i.ZERO), "the ground under the car comes whatever the budget"); t.free()
+	t = S.call(1.0, 500.0, 15); t.update(128.0, 128.0, here, true); ok(t.loaded.size() == 49 and t._missing(128.0, 128.0, here) == 0, "a slow machine: longer than the patience in all, but always moving (%d of 49)" % t.loaded.size())
+	var shader: WeakRef = t.source.last; t.update(7808.0, 128.0, here, true); ok(shader.get_ref() != null, "a jump does not throw the shaders away"); var alive: int = t.source.live.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
+	ok(t.loaded.size() == 49 and alive == 49, "after a jump the old place is gone from memory at once (%d nodes)" % alive); t.free()
+	t = S.call(1.0, 500.0, 0); t.source.never = true; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0; ok(ms > 250 and ms < 1500 and t._missing(128.0, 128.0, here) == 49, "loading that stands still is given up (%d ms)" % ms); t.free()
+
 func _stream_memory() -> void:
 	var t := _drive(StandinWorld.new(), 3000, "memory")
 	var before := (t.loaded.values()[0].node as Node3D).position; t.rebase(PackedFloat64Array([256.0, 0.0, -2048.0]))

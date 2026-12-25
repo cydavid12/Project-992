@@ -21,6 +21,7 @@ import wg_net as N
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
 import steady                                                              # noqa: E402  rt/streets
+import street_paint                                                        # noqa: E402  rt/streets
 
 G = 8.0                                   # lattice, metres; 256 / 8 = 32 cells per tile
 KERB = 0.15
@@ -127,6 +128,7 @@ class Ground:
         if D.get("rural_kinds"):
             self.urban = self.urban.difference(unary_union([l.poly.buffer(D.get("rural_edge", 6.0)) for l in self.links if l.kind in D["rural_kinds"]])).buffer(0)
         self.slab = unary_union([l.poly.buffer(14) for l in self.links if not l.bridge and (l.name in D.get("concrete_streets", []) or (l.kind.endswith("_link") and l.name is None and not l.urban and any(l.poly.distance(o.poly) < 1 for o in self.links if o.name in D.get("concrete_streets", []))))] or [EMPTY]).difference(self.urban)
+        self.slab = self.slab.union(unary_union([l.poly for l in self.links if not l.bridge and steady.flag(D["slug"], l, "concrete")] or [EMPTY])).buffer(0)      # rt/streets: concrete streets of the town
         self._heights()
         self._layers()
         M = C.measured(slug)[0]
@@ -141,9 +143,9 @@ class Ground:
         for w in M.get("walls", []):
             for l in self.links:
                 if not l.bridge and l.kind != "service" and set(l.ways) & set(w["ways"]) and l.name == w["name"]:
-                    l.wall = max(w["face"], float(l.ur.max()) + .1)
-                    self.wall_top.append((LineString(l.p).buffer(l.wall + 2), w["top"]))
-                    self.shoulder = self.shoulder.union(l.strip(l.ur - .3, np.full(len(l.s), l.wall)))
+                    l.wall = np.maximum(w["face"], l.ur + .1)    # follows the turn lanes
+                    self.wall_top.append((LineString(l.p).buffer(float(l.wall.max()) + 2), w["top"]))
+                    self.shoulder = self.shoulder.union(l.strip(l.ur - .3, l.wall))
         if not self.shoulder.is_empty:
             self.shoulder = self.shoulder.difference(self.median).difference(self.bridge_poly.buffer(.5)).intersection(self.shore).buffer(-.05).buffer(.05)
         shapely.prepare(self.shoulder)
@@ -720,6 +722,7 @@ class Ground:
         a, b, d, out = a[keep], b[keep], d[keep], out[keep]
         if not len(a):
             return
+        col = street_paint.kerb(self, (a + b) / 2)
         za, zb, ha, hb = self.H(a), self.H(b), self.kerb_h(a), self.kerb_h(b)
         s = np.r_[0, np.cumsum(np.hypot(*(b - a).T))]
         P = lambda q, z: np.c_[q, z]
@@ -728,7 +731,7 @@ class Ground:
         nr = np.c_[-out, np.zeros(len(out))]
         # face towards the road, seen from the road: from b to a
         if lod:
-            m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15))
+            m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15), col=col)
         else:                                                    # battered face, rounded nose, 15 cm stone on top, 4 mm proud of the pavement; corners mitred by their overlap
             K = np.array([[0, 0], [.012, .55], [.03, .86], [.06, .98], [.09, 1.], [.15, 1.]])
             A = np.r_[0, np.cumsum(np.hypot(np.diff(K[:, 0]), np.diff(K[:, 1]) * .15))]
@@ -736,7 +739,7 @@ class Ground:
                 (x0, h0), (x1, h1) = K[k], K[k + 1]
                 g = np.array([(h1 - h0) * .15, x1 - x0]) / np.hypot((h1 - h0) * .15, x1 - x0)
                 m.quads("kerb", np.stack([P(b + out * x0, zb + hb * h0 + .004 * h0), P(a + out * x0, za + ha * h0 + .004 * h0), P(a + out * x1, za + ha * h1 + .004 * h1), P(b + out * x1, zb + hb * h1 + .004 * h1)], 1),
-                        n=np.c_[-out * g[0], np.full(len(out), g[1])], uv=uv(A[k], A[k + 1])[:, [1, 0, 3, 2]])
+                        n=np.c_[-out * g[0], np.full(len(out), g[1])], uv=uv(A[k], A[k + 1])[:, [1, 0, 3, 2]], col=col)
             # concrete gutter pan, 45 cm, on the road side
             w = -out * .45
             m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45))
@@ -897,12 +900,12 @@ class Ground:
                     else:
                         o = .13 if d2 == 0 else -.13
                         R += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
-                if l.kind in M["edge"] or l.name in M["edge_names"]:
-                    eu = l.ul if False else np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
+                if l.kind in M["edge"] or l.name in M["edge_names"] or steady.flag(self.D["slug"], l, "edge_lines"):
+                    eu = np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
                     R += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
                     R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
                 for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
-                    R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else None)]
+                    R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else (2.7, 3.66) if st.endswith("bike") else None)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
                     if on:
                         e = ln[0][0] - ln[0][1] / 2 if side < 0 else ln[-1][0] + ln[-1][1] / 2
@@ -914,6 +917,7 @@ class Ground:
                             if q < p1 - 6.7 and abs(q - x0) > 8:
                                 pos = l.at(q + 3.35, e + side * 1.12)
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
+            street_paint.along(self, R, l, lo, hi, W)            # rt/streets: cycle tracks, survey marks
             R += self._across(l, lo, hi, dash, W, Y)
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
@@ -1001,7 +1005,7 @@ class Ground:
             else:
                 by.setdefault((c, w), []).append(g)
         lim = self.car.intersection(B.buffer(1))
-        for (c, w), gs in by.items():
+        for (c, w), gs in sorted(by.items(), key=lambda q: not street_paint.under(q[0][0])):     # wide coloured areas first: lines lie on them
             self.paint(m, B, MultiPolygon([q for g in gs for q in polys(g)]).buffer(0).intersection(lim), c, w)
 
     # ------------------------------------------------------------ water edge, bridges
