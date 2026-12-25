@@ -42,6 +42,7 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 | `check_numbers` sky against the independent numpy sky, Miami 13:00 and 17:18 | 0 to 6 %, spread 0.01 to 0.03 stops |
 | same, grey card through the whole renderer | 96 to 101 % of the expected light at 13:00, 88 to 104 % at 17:18 (blue weakest) |
 | `photo_sky` sun in three CC0 panoramas against the almanac | 0.3 to 0.5 degrees |
+| `sky_match` against five measured clear skies (CC0) at their own sun height, about 70 km visibility | sun/sky ratio 8.5 to 8.9 (measured 5.0 to 15.5, the two street skies 8.3 and 9.9); sky brightness -0.2 to +0.9 stops, blue/red -0.7 to +0.4 stops, both signs, so no tint was added |
 | `check_smooth` day by minutes, sudden storm by seconds, three places | fastest change 1 stop a minute (sunrise); storm 0.07 stops of exposure a second |
 | `Runtime/app/tests/run.gd` with this light | 66 checks, 0 failed |
 
