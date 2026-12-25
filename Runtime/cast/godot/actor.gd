@@ -5,6 +5,7 @@ var material: ShaderMaterial
 var bent: ShaderMaterial
 var seconds := 0.0
 var far_level := 90.0
+var _name := ""
 var _pairs: Array = []        # [instance, near mesh, far mesh]
 static var _kept := {}        # name -> [resource, textures], the last few
 
@@ -23,7 +24,7 @@ func open(n: String, hologram := false) -> bool:
 		for k in ["tracks", "look", "vat_p", "vat_n"]: if got.has_meta(k): tex[k] = ImageTexture.create_from_image(got.get_meta(k)); got.remove_meta(k)
 		_kept[n] = [got, tex]
 		if _kept.size() > 6: _kept.erase(_kept.keys()[0])
-	var r: Resource = _kept[n][0]; var t: Dictionary = _kept[n][1]; info = r.get_meta("info"); seconds = (float(info.frames) - 1.0) / float(info.fps); var sh: Shader = load("res://cast/shaders/%s.gdshader" % ("hologram" if hologram else "actor"))
+	_name = n; var r: Resource = _kept[n][0]; var t: Dictionary = _kept[n][1]; info = r.get_meta("info"); seconds = (float(info.frames) - 1.0) / float(info.fps); var sh: Shader = load("res://cast/shaders/%s.gdshader" % ("hologram" if hologram else "actor"))
 	for kind in ["rigid", "bend"]:
 		var l: Array = r.get_meta(kind)
 		if l.is_empty(): continue
@@ -44,3 +45,7 @@ func at(t: float) -> void:
 
 ## Where a named piece is at that moment (local), for smoke and lamps.
 func piece(part: String) -> int: return (info.parts as Array).find(part)
+var _track: Image
+func where(p: int, t: float) -> Vector3:
+	if _track == null: _track = (_kept[_name][1].tracks as ImageTexture).get_image()
+	var f := clampi(int(t * float(info.fps)), 0, int(info.frames) - 1); return Vector3(_track.get_pixel(p * 3, f).a, _track.get_pixel(p * 3 + 1, f).a, _track.get_pixel(p * 3 + 2, f).a)
