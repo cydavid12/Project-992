@@ -8,6 +8,7 @@ uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam 
 uniform vec4 bed_rect; uniform bool has_shore = false; uniform bool has_exposure = false; uniform vec2 shore_corner; uniform vec2 wake_corner; uniform vec2 eye; uniform vec2 draw_origin; uniform float now; uniform float level; uniform float wind_ms; uniform float sea_depth = 8.0; uniform float shore_depth = 8.0;
 uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; uniform vec3 sand_c; uniform float silt;
 uniform vec3 deep_in; uniform vec3 inlet_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
+uniform bool wake_sim = true;            // false: boats keep straight courses, their waves come from ship_waves() everywhere and nothing is computed
 uniform int boat_n = 0; uniform vec4 boat_a[8]; uniform vec4 boat_b[8];                                  // x, z, heading x, z; speed, half length, half beam, draught
 global uniform float p992_rain;
 uniform sampler2D mirror : repeat_disable, filter_linear_mipmap; uniform float mirror_on = 0.0; uniform float mirror_gain = 1.0; uniform mat3 mirror_view;
@@ -49,7 +50,8 @@ vec4 ship_waves(vec2 w, float px) {
 	for (int i = 0; i < boat_n; i++) {
 		vec4 A = boat_a[i], B = boat_b[i]; vec2 d = w - A.xy, side = vec2(-A.w, A.z); float x = B.y - dot(d, A.zw), y = dot(d, side), U = B.x; if (U < 1.0 || x <= .5 || x > 900.0 || abs(y) > .36 * x + B.z) continue;
 		float run = smoothstep(1.0, 6.0, U), wide = B.z * (.9 + .02 * x); o.z = max(o.z, run * smoothstep(wide * 1.15, wide * .55, abs(y)) * exp(-x / (U * 11.0)) * smoothstep(B.y, 2.0 * B.y, x));
-		float q = clamp(abs(y) / x, 1e-3, .3535), root = sqrt(max(1.0 - 8.0 * q * q, 0.0)), k0 = 9.81 / (U * U), size = .16 * B.w * min(U / 5.0, 1.8) * sqrt(2.0 * B.y / (x + 2.0 * B.y)) * exp(-x / 420.0) * smoothstep(.36, .33, abs(y) / x), slow = clamp(1.6 - U / sqrt(19.62 * B.y), .12, 1.0);
+		float q = clamp(abs(y) / x, 1e-3, .3535), root = sqrt(max(1.0 - 8.0 * q * q, 0.0)), k0 = 9.81 / (U * U), size = .38 * B.w * min(U / 5.0, 1.8) * sqrt(2.0 * B.y / (x + 2.0 * B.y)) * exp(-x / 420.0) * smoothstep(.36, .33, abs(y) / x), slow = clamp(1.6 - U / sqrt(19.62 * B.y), .12, 1.0);
+		o.z = max(o.z, .62 * run * exp(-x / (5.0 * B.y)) * smoothstep(.5 + .05 * x, 0.0, abs(abs(y) - B.z * .8 - .20 * x)));                 // bow wave breaking along the first metres of the V
 		for (int m = 0; m < 2; m++) {
 			float t = (1.0 + (m == 0 ? root : -root)) / (4.0 * q), c = sqrt(1.0 + t * t), k = k0 * c * c, a = size * (m == 0 ? 1.0 : slow) * exp(-k * k * .055), seen = smoothstep(2.0, 5.0, 6.2832 / (k * px)), st = min(a * k, .3);
 			o.xy += seen * st * cos(k0 * c * (x - abs(y) * t)) * (-A.zw - side * sign(y) * t) / c; o.w += (1.0 - seen) * .5 * st * st;
@@ -86,8 +88,8 @@ void fragment() {
 	vec2 e2r = mat2(vec2(.9, -.436), vec2(.436, .9)) * e2.xy; b *= vec4(vec2(mix(bay.x, 1.0, ex)), mix(bay.x * bay.x, 1.0, ex), ex); c *= vec4(vec2(mix(bay.y, 1.0, ex)), mix(bay.y * bay.y, 1.0, ex), 1.0); vec2 sl = a.xy * keep + b.xy * shal + c.xy * shal * mix(1.0, gust, .4) + (e.xy + e2r) * .72 * gust * max(shal, .25 * smoothstep(.01, .2, h));
 	float var = max(a.z - dot(a.xy, a.xy), 0.0) * keep + max(b.z - dot(b.xy, b.xy), 0.0) * shal + max(c.z - dot(c.xy, c.xy), 0.0) * shal + (max(e.z - dot(e.xy, e.xy), 0.0) + max(e2.z - dot(e2.xy, e2.xy), 0.0)) * .52 * gust * gust * shal;
 	if (vsim > 0.0) { vec2 t = vec2(1.0 / SW, 0.0); vec4 r = texture(shore, u + t), l = texture(shore, u - t), o = texture(shore, u + t.yx), v = texture(shore, u - t.yx); vec2 g = .5 * vec2(r.x + bed_sim(w + vec2(1, 0)) - l.x - bed_sim(w - vec2(1, 0)), o.x + bed_sim(w + vec2(0, 1)) - v.x - bed_sim(w - vec2(0, 1))); sl += clamp(g, -1.2, 1.2) * vsim; }
-	vec2 q = (w - wake_corner) / WW; vec2 qe = min(q, 1.0 - q); float churn = 0.0, far = smoothstep(.10, .02, min(qe.x, qe.y)); if (boat_n > 0 && far > 0.0) { vec4 g = ship_waves(w, px) * far; sl += g.xy * shal; churn = g.z; var += g.w; }
-	if (min(qe.x, qe.y) > .004) { vec2 t = vec2(1.0 / WW, 0.0); vec4 k = texture(wake, q); sl += .5 * vec2(texture(wake, q + t).x - texture(wake, q - t).x, texture(wake, q + t.yx).x - texture(wake, q - t.yx).x); churn = max(churn, k.z); }
+	vec2 q = (w - wake_corner) / WW; vec2 qe = min(q, 1.0 - q); float churn = 0.0, far = wake_sim ? smoothstep(.10, .02, min(qe.x, qe.y)) : 1.0; if (boat_n > 0 && far > 0.0) { vec4 g = ship_waves(w, px) * far; sl += g.xy * shal; churn = g.z; var += g.w; }
+	if (wake_sim && min(qe.x, qe.y) > .004) { vec2 t = vec2(1.0 / WW, 0.0); vec4 k = texture(wake, q); sl += .5 * vec2(texture(wake, q + t).x - texture(wake, q - t).x, texture(wake, q + t.yx).x - texture(wake, q - t.yx).x); churn = max(churn, k.z); }
 	if (p992_rain > .01) { float near = smoothstep(.09, .015, px); sl = sl * (1.0 - .25 * p992_rain) + rain_rings(w, now) * .22 * near; var += p992_rain * (.010 + .014 * (1.0 - near)); }
 	// foam: whitecaps offshore, solver foam near the shore, churned water behind boats
 	float caps = max(max(a.w * keep, b.w), c.w * .7) * shal; float dens = max(max(f.x * 1.12, f.y * .74), max(caps * .75, churn * .8)); float cov = 0.0, fh = .5; vec2 fg = vec2(0.0);
