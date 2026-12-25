@@ -47,11 +47,11 @@ def pack(sett, i, a, d, n, keep):
     c = lin(np.asarray(Image.open(d["color"]).convert("RGB").resize((n, n), Image.LANCZOS), np.float32) / 255)
     al = grey(d["alpha"], n) if "alpha" in d else None
     L = c @ np.array([.2126, .7152, .0722], np.float32); w = al if al is not None else np.ones_like(L); mean = float((L * w).sum() / w.sum())
-    if sett in ("road", "macro"): c = c * .35 + L[..., None] * .65
+    g = a.get("grey", .65 if sett in ("road", "macro") else 0); c = c * (1 - g) + L[..., None] * g
     c = c * (.18 / mean)
-    if sett in ("road", "pave") and a.get("flat", .75 if sett == "road" else 0):   # keep the grain, drop blotches wider than about 15 cm: the shader adds its own large variation
+    if sett in ("road", "pave") and a.get("flat", .88 if sett == "road" else 0):   # keep the grain, drop blotches wider than about 15 cm: the shader adds its own large variation
         from scipy.ndimage import gaussian_filter as G
-        lum = c @ np.array([.2126, .7152, .0722], np.float32); g = G(lum, .07 / a["size"] * n, mode="wrap"); c = c * ((.18 / np.maximum(g, .02)) ** a.get("flat", .75))[..., None]
+        lum = c @ np.array([.2126, .7152, .0722], np.float32); g = G(lum, (.028 if sett == "road" else .07) / a["size"] * n, mode="wrap"); c = c * ((.18 / np.maximum(g, .02)) ** a.get("flat", .88))[..., None]
     h = grey(d["height"], n) if "height" in d else L; lo, hi = np.percentile(h, [.5, 99.5]); h = np.clip((h - lo) / max(hi - lo, 1e-4), 0, 1)
     if al is not None: h = al
     ah = np.dstack([srgb(c), h]); nm = np.asarray(Image.open(d["normal"]).convert("RGB").resize((n, n), Image.LANCZOS), np.float32) / 255
