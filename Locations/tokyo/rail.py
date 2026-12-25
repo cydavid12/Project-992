@@ -10,6 +10,7 @@ import street
 BY0, BY1, SOF, RT = 36., 45., 4.2, 5.3
 TRACKS = (38.3, 42.6)
 TUN = (60., 84., 140., 215.)
+OPEN = False   # True: another tunnel goes on behind TUN[3] (links.py)
 LAMPS = None  # lamp stations; loop.py lights the short tunnel of the lap to its end
 
 
@@ -351,7 +352,7 @@ def tunnel(coll):
         V = [(x, yy, road_z(yy) + h) for yy in (y, e) for x, h in ((1.98, .1), (1.98, 1.15), (2.52, 1.15), (2.52, .1))]
         b.add(V, [(4, 5, 1, 0), (1, 5, 6, 2), (3, 2, 6, 7)] + ([(0, 1, 2, 3)] if j == 0 else []), "TK_TunnelTile")
     y = TUN[3]
-    if LAMPS is None or street.SEC["flat"]:
+    if not OPEN and (LAMPS is None or street.SEC["flat"]):
         b.quad((-4, y, road_z(y) - 1), (8, y, road_z(y) - 1), (8, y, road_z(y) + 7), (-4, y, road_z(y) + 7), "TK_Black")
     b.obj("TK_Tunnel", coll)
     portal(coll, S)

@@ -5,17 +5,18 @@
 World-space textures are wrapped to one lap in the shaders, random windows belong to objects, and rain, ripples, people,
 traffic, train, signals and lights are functions of f that return to their start after 1800 frames. See lap.py for the plan.
 """
-import functools, json, math, os, random, sys
+import ctypes, functools, gc, json, math, os, random, sys
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 for p in (HERE, ROOT + "/Effects", ROOT + "/Vehicle", ROOT + "/Motion", ROOT + "/World"):
     if p not in sys.path:
         sys.path.append(p)
-import set as tk, kit, street, buildings, rail, props, lighting, weather_fx, wet_road, surface, spray, lap as plan  # noqa: E402
+import set as tk, kit, street, buildings, rail, props, lighting, weather_fx, wet_road, surface, spray, links, lap as plan  # noqa: E402
 from kit import B, M, inst  # noqa: E402
 
 P, MID, B0, T = plan.LAP, plan.MID, plan.B0, plan.FRAMES / plan.FPS
@@ -33,6 +34,61 @@ SEC_B = dict(SEC_A, dy=B0, road=[(-12, .5), (32, .25), (_z, .5)], pave=(_x, _z),
              rails=((-96, -84), (-80, -62), (-57, -39), (-35, -15), (-10, 4), (27.5, 45.5), (50, 70), (74, 92), (97, 117), (121, 137)),
              retain=((_x, _x + 34.),), poles_l=(-124, -98, -70, -41, -13.2, 25.9, 52., 78., 104., 129.), poles_r=(-111, -84, -56, -27, 5.2, 29.5, 56., 83., 110., 135.),
              ghost=(P - 66 - B0, P - 53 - B0), spans=((4, 3), (4, 4), (5, 5), (7, 7), (1, 1)), extra=((-.85, -78., 1.7, 5., 1), (-.85, 62., 1.7, 5., 1), (-.85, 112., 1.7, 5., 1)))
+
+
+def trim():
+    """Give freed heap back to the system: most of the building memory is only needed once."""
+    bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0]); gc.collect()
+    for im in bpy.data.images:
+        if im.source == "FILE" and im.has_data and not im.is_dirty and not im.packed_file:
+            im.buffers_free()                             # Cycles holds its own copy while it renders
+    try:                                                   # Blender for Linux allocates through TBB, which keeps freed pages
+        ctypes.CDLL("libtbbmalloc.so.2").scalable_allocation_command(0, None)
+    except (OSError, AttributeError):
+        pass
+
+
+def share_slots():
+    """Cycles copies the whole mesh for every object that overrides a material on the object. So the faces that carry the override
+    (the wall colour of a window module or shop) become one small mesh per colour, and everything else in the module stays one
+    shared mesh for all of them, on a second object at the same place."""
+    import bmesh
+    made, halves, n = {}, {}, 0
+
+    def part(me, slots, keep):
+        k = me.name, slots, keep
+        if k not in halves:
+            c = me.copy(); bm = bmesh.new(); bm.from_mesh(c)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in slots) != keep], context="FACES")
+            bm.to_mesh(c); bm.free(); halves[k] = c
+        return halves[k]
+
+    for o in list(bpy.data.objects):
+        if o.type != "MESH" or not o.name.startswith("TK_") or not any(q.link == "OBJECT" for q in o.material_slots):
+            continue
+        mats = tuple(q.material for q in o.material_slots)
+        slots = tuple(i for i, q in enumerate(o.material_slots) if q.link == "OBJECT")
+        for q in o.material_slots:
+            q.link = "DATA"
+        me = o.data
+        if len(me.polygons) > 300 and len(slots) < len(mats) and o.parent is None:
+            r = o.copy(); r.data = part(me, slots, False); r["p992_of"] = o.name
+            for c in o.users_collection:
+                c.objects.link(r)
+            me = part(me, slots, True)
+        k = me.name, tuple(m.name if m else "" for m in mats)
+        if k not in made:
+            c = made[k] = me.copy()
+            for i, m in enumerate(mats):
+                c.materials[i] = m
+        o.data = made[k]; n += 1
+    return n, len(made), len(halves)
+
+
+def mem(label):
+    if os.environ.get("P992_MEM"):
+        q = {l.split(":")[0]: int(l.split()[1]) / 2**20 for l in open("/proc/self/status") if l.startswith(("VmRSS", "VmHWM"))}
+        print("MEM %-10s now %.2f GB, peak %.2f" % (label, q["VmRSS"], q["VmHWM"]), flush=True)
 
 
 class use:
@@ -98,11 +154,14 @@ def plots(rnd, y0, y1):
     return out
 
 
-def street_b(col, quality):
+def street_b(col, quality, y0=None):
+    """y0: lap coordinate where the road begins, when a link tunnel lies before it."""
     rnd = random.Random(565)
     rec = lambda: set(bpy.data.objects)
     before = rec()
-    with use(SEC_B, _e, _z):
+    y0 = _e if y0 is None else y0 - B0
+    sec = dict(SEC_B, lines=((y0, 4.7), (25., _z)), median=((y0 + (links.NOSE if y0 > _e else 0.), 6.5), (25.5, _z)))
+    with use(sec, y0, _z):
         street.build(col["road"], quality)
         for side in "LR":
             run = plots(rnd, _x + 2., 9.6) + plots(rnd, 23.4, _z - .1)
@@ -152,6 +211,7 @@ def street_b(col, quality):
             else:
                 kit.place("utility_box_02", col["props"], (street.FL + .35 if s == "L" else street.FR - .35, y, h(y)), r + math.pi / 2)
                 kit.place("potted_plant_01", col["props"], (street.FL + .45 if s == "L" else street.FR - .45, y + 1.4, h(y)), rnd.uniform(0, 6), scale=.8)
+        props.roadworks(col["props"], plan.WORKS[1] - 2. - B0, plan.WORKS[2] - 2. - B0)
     new = rec() - before
     for o in new:
         if o.parent is None:
@@ -178,33 +238,49 @@ def own(name):
     return m
 
 
-def tunnel(col, flat):
-    """The lap's tunnel, lit end to end. A smoke curtain at its low point hides the far mouth, so the long tunnel of the
-    departure clip looks the same from outside."""
-    mirror = lambda o, y=2 * MID: inst(o.data, o.name + "_out", col, (o.location.x, y - o.location.y, o.location.z), 0., (1, -1, 1))
-    end = MID + 200. if flat else MID
-    with use(dict(SEC_A, flat="after" if flat else None), -75., end):
-        old = rail.TUN, rail.LAMPS
-        rail.TUN = (60., MID, MID, end)
-        rail.LAMPS = [61.5 + 6. * i for i in range(4)] + [91.5, 103.5, 115.5, 127.5]
-        before = set(bpy.data.objects)
-        rail.tunnel(col)
-        rail.TUN, rail.LAMPS = old
-        b = B(); z = street.road_z(MID)
-        for x in np.arange(-3., 6.5, 1.2):
-            b.box((x + .02, MID - .02, z + 4.75), (min(x + 1.18, 6.5), MID + .02, z + 6.3), "TK_Galv", .004)
-        b.box((-3.05, MID - .05, z + 4.68), (6.55, MID + .05, z + 4.76), "TK_Tactile", .01)
-        b.obj("TK_SmokeCurtain", col)
-    new = [o for o in bpy.data.objects if o not in before]
+def tunnel(col, clip="loop"):
+    """The lap's tunnel, lit end to end. A smoke curtain at its low point hides the far mouth. In a link clip the bore of
+    links.py takes over at links.CUT; the arrival also needs the whole tunnel that lies one lap ahead."""
     out = []
-    if flat is None:
-        for o in new:
-            if o.type == "MESH" and "SmokeCurtain" not in o.name:
-                out.append(mirror(o))
-            elif o.type == "EMPTY":
-                e = kit.lamp(col, o.name[8:] + "_out", o["p992_light"], (o.location.x, 2 * MID - o.location.y, o.location.z), o["p992_size"])
-                e.rotation_quaternion = o.rotation_quaternion
-    return new + out
+
+    def bore(cut, mirrored):
+        old = rail.TUN, rail.LAMPS, rail.OPEN
+        end = cut or MID
+        rail.TUN, rail.OPEN = (60., end, end, end), bool(cut)
+        rail.LAMPS = [y for y in [61.5 + 6. * i for i in range(4)] + [91.5, 103.5, 115.5, 127.5] if y < end - 2.]
+        before = set(bpy.data.objects)
+        with use(dict(SEC_A), -75., end):
+            rail.tunnel(col)
+            if cut:
+                links.lip(clip, col, street.road_z)
+            else:
+                b = B(); z = street.road_z(MID)
+                for x in np.arange(-3., 6.5, 1.2):
+                    b.box((x + .02, MID - .02, z + 4.75), (min(x + 1.18, 6.5), MID + .02, z + 6.3), "TK_Galv", .004)
+                b.box((-3.05, MID - .05, z + 4.68), (6.55, MID + .05, z + 4.76), "TK_Tactile", .01)
+                b.obj("TK_SmokeCurtain", col)
+        rail.TUN, rail.LAMPS, rail.OPEN = old
+        new = [o for o in bpy.data.objects if o not in before]
+        far = []
+        if mirrored:
+            for o in new:
+                if o.type == "MESH" and "SmokeCurtain" not in o.name:
+                    far.append(inst(o.data, o.name + "_out", col, (o.location.x, 2 * MID - o.location.y, o.location.z), 0., (1, -1, 1)))
+                elif o.type == "EMPTY":
+                    e = kit.lamp(col, o.name[8:] + "_out", o["p992_light"], (o.location.x, 2 * MID - o.location.y, o.location.z), o["p992_size"])
+                    e.rotation_quaternion = o.rotation_quaternion
+                    far.append(e)
+        return new, far
+
+    if clip == "loop":
+        a, b = bore(None, True); return a + b
+    if clip == "departure":
+        return bore(links.CUT[clip], False)[0]
+    a, _ = bore(None, False)
+    entry, exit_ = bore(2 * MID - links.CUT[clip], True)
+    for o in entry:                                        # only the mirror image is wanted here
+        bpy.data.objects.remove(o)
+    return a + exit_
 
 
 # ------------------------------------------------------------------------------------------------ shaders
@@ -329,11 +405,27 @@ def unkey(o):
 
 
 # ------------------------------------------------------------------------------------------------ rain shelter
+def roof_tree(objs, least=.004):
+    """World-space tree of the static roofs. Triangles thinner than a hand cannot keep a drop off and are left out."""
+    V, T, n = [], [], 0
+    for o in objs:
+        me = o.data; me.calc_loop_triangles()
+        v = np.empty(len(me.vertices) * 3, "f"); me.vertices.foreach_get("co", v)
+        t = np.empty(len(me.loop_triangles) * 3, "i"); me.loop_triangles.foreach_get("vertices", t)
+        M = np.array(o.matrix_world, "f"); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = t.reshape(-1, 3)
+        a, b, c = (v[t[:, i]] for i in range(3))
+        t = t[np.linalg.norm(np.cross(b - a, c - a), axis=1) > least]
+        used, t = np.unique(t, return_inverse=True)
+        V.append(v[used]); T.append(t.reshape(-1, 3) + n); n += len(used)
+    return BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(T).tolist(), all_triangles=True)
+
+
 class Shelter:
     """Roofs and ground of one lap plus the moving car, asked in world space at any lap."""
 
     def __init__(self, objs, car, ego):
-        self.set = surface.shelter_bvh(objs); self.car = surface.shelter_bvh(car)
+        """car: a ready tree of the car's outside in world space, standing where ego stands now."""
+        self.set, self.car = roof_tree(objs), car
         self.M0, self.ego = ego.matrix_world.copy(), ego
         self.sync()
 
@@ -350,6 +442,27 @@ class Shelter:
 
 
 class Weather(weather_fx.Weather):
+    """The place's rain, wet road, splashes and haze. The car itself belongs to Effects/car_weather."""
+    speed, air = 0., 0.                                    # m/s now; 0 open street .. 1 deep in a link bore, where the haze ends
+
+    def setup(self, camera, body):
+        self.cam, self.body = camera, body
+        weather_fx.render_settings.apply(bpy.context.scene, self.quality)
+        weather_fx.wet_road.apply_all(weather_fx.SHELTER)
+        weather_fx.fog.install(bpy.context.scene, lighting.HAZE)
+        for q, g in (("rain_near", 4.5), ("rain_mid", 7.), ("rain_far", 4.5)):    # a night exposure holds the streaks that cross a lamp or a sign
+            weather_fx.rain.LAYERS[q]["gain"] = g
+
+    def update(self, lf):
+        st, sc = self.state, bpy.context.scene
+        wet_road.set_state(st, lf)
+        weather_fx.ripples.update(st, lf, self.quality)
+        weather_fx.rain.update_all(st, lf, self.cam, shelter=self.shelter, cam_vel=(0., self.speed, 0.))
+        if self.quality == "final":
+            c, y = self.cam.matrix_world.translation.y, self.body.matrix_world.translation.y
+            weather_fx.splash.update(st, lf, self.shelter, ((-5., 6.5, c + .8, c + 9., 6., .5), (-1.05, 1.05, y - 1.1, y + 3.5, 6., .15), (-6., 9., c + 9., c + 26., 6., .35)))
+        weather_fx.fog.update(sc, st.with_(fog=st.fog * (1 - self.air)), self.cam)
+
     def road_film(self, y):
         """Tyres carry water into the tunnel and lose it; the ramp behind the exit is wet again."""
         s = weather_fx.fxs.smooth
@@ -359,62 +472,80 @@ class Weather(weather_fx.Weather):
 
 # ------------------------------------------------------------------------------------------------ the lap
 class Lap:
-    def __init__(self, track_dir, quality="final", car=None, clip="loop", precip=6.0):
-        import apply, common, car_wet
+    def __init__(self, track_dir, quality="final", car=None, clip="loop", precip=9.0):
+        import apply, common, car_weather, car_weather_drive
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = self.sc = bpy.context.scene
         tk._assets(); shared_shops()
-        flat = {"departure": "after"}.get(clip)
+        self.clip, self.off = clip, {"arrival": 360}.get(clip, 0)      # clip frame f shows loop time f + off
+        dep, arr = clip == "departure", clip == "arrival"
+        cut = links.CUT.get(clip)
         top = bpy.data.collections.new("TK_Set"); sc.collection.children.link(top)
         col = self.col = {}
         for n in ("road", "buildings", "rail", "train", "tunnel", "props", "people", "far", "traffic"):
             col[n] = bpy.data.collections.new("TK_" + n); top.children.link(col[n])
-        with use(dict(SEC_A, flat=flat), -75., MID + 200. if flat else MID):
+        with use(dict(SEC_A, **(dict(lines=((-75., 4.7), (25., cut)), median=((-75., 6.5), (25.5, cut - links.NOSE))) if dep else {})), -75., cut if dep else MID):
             street.build(col["road"], quality)
             tk._buildings(col["buildings"], loop=True)
             rail.build_rail(col["rail"], quality)
             props.clutter(col["props"])
             rail.expressway(col["rail"])
             self.train = rail.train(col["train"])
-        tunnel(col["tunnel"], flat)
-        if flat is None:
-            street_b(col, quality)
-        rail.skyline(col["far"], quality)
+        mem("street A"); lap_a = set(top.all_objects)
+        tunnel(col["tunnel"], clip)
+        if arr:                                            # of the loop's tunnel only the exit stands here, the rest is one lap on
+            lap_a |= {o for o in col["tunnel"].objects if not o.name.rstrip("0123456789").rstrip(".").endswith("_out")}
+        if not dep:
+            street_b(col, quality, cut)
+        self.ahead = {o.name for o in lap_a} if arr else set()
+        self.link = []
+        if cut:
+            surf = links.surface(clip)
+            c = bpy.data.collections.new("TK_link"); top.children.link(c)
+            self.link = list(links.build(clip, c).values())
+            self.opposing = links.Opposing(clip, surf)
+        rail.skyline(col["far"], quality); mem("set")
         self.actors = {}
         # ---- motion, car, camera
-        d = self.d = dict(np.load(os.path.join(track_dir, clip + ".npz")))
-        whole = np.nonzero(np.abs(d["frame"] - np.round(d["frame"])) < 1e-6)[0]
-        self.i0 = int(whole[np.nonzero(d["frame"][whole] == 0)[0][0]])
+        zero = lambda q: int(np.argmin(np.abs(q["frame"])))
+        d = self.d = dict(np.load(os.path.join(track_dir, "loop.npz")))     # schedules always follow the loop
+        self.i0 = zero(d)
+        c = self.c = d if clip == "loop" else dict(np.load(os.path.join(track_dir, clip + ".npz")))
+        self.c0 = zero(c)
         body, ccol, _ = car(common, quality)
         info = apply.apply(track_dir, clip, frame0=1, lamps=False)
         self.cam, self.ego, self.body = info["camera"], info["ego"], body
         self.cam.data.dof.use_dof = True; self.cam.data.dof.focus_distance, self.cam.data.dof.aperture_fstop = 6.6, 5.6
         shutter = sc.render.motion_blur_shutter
         sc.frame_set(1); bpy.context.view_layer.update()
+        mem("car")
         cars = [o for o in ccol.all_objects if o.type == "MESH"]
         self.signals()
         self.people()
         self.vehicles()
+        mem("actors")
         # ---- light rig
         self.lights(cars)
         # ---- weather
-        tr = tuple(float(v) for v in d["v"][self.i0:self.i0 + 2 * plan.FRAMES:2]) if clip == "loop" else tuple(float(v) for v in d["v"][self.i0::2])
+        tr = tuple(float(v) for v in d["v"][self.i0:self.i0 + 2 * plan.FRAMES:2])
         self.fx = Weather(weather_fx.fxs.FXState(air_temp=weather_fx.AIR_TEMP, humidity=.92, wetness=.92, precip=precip, fog=.60, wind=(-1.5, .5), disabled=("exhaust",), seed=992160,
-                                                 track_start=1, speed_track=tr, shutter_frames=shutter, loop_frames=plan.FRAMES if clip == "loop" else 0, lap=P if clip == "loop" else 0.), quality)
+                                                 track_start=1, speed_track=tr, shutter_frames=shutter, loop_frames=plan.FRAMES, lap=P), quality)
         # shelter boxes in wrapped shader coordinates: bridge, tunnel to the wrap, tunnel after it
         weather_fx.SHELTER = ((-8., 12., 36., 45.), (-12., 16., 60., MID + 20.), (-12., 16., MID - P - 20., plan.EXIT - P))
-        roofs = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("TK_body_", "TK_Road", "TK_Pavement", "TK_Median", "TK_RailDeck", "TK_Tunnel", "TK_Portal", "TK_Plots", "TK_Expressway"))]
-        keep = surface.shelter_bvh
-        weather_fx.surface.shelter_bvh = lambda _: None
-        bd = weather_fx.beads                            # from the chase camera a 2560 px picture resolves 2.7 mm: skip the finest drops
-        bd.DMIN, bd.PER_M2, bd.CAP = .9, dict(bd.PER_M2, final=5000), dict(bd.CAP, final=80000)
-        self.fx.setup(cars, [], self.cam, body=body)
-        weather_fx.surface.shelter_bvh = keep
-        self.fx.shelter = self.shelter = Shelter(roofs, cars, self.ego)
+        roofs = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("TK_body_", "TK_Road", "TK_Pavement", "TK_Median", "TK_RailDeck", "TK_Tunnel", "TK_Portal", "TK_Plots", "TK_Expressway", "TK_LinkLip"))] + [o for o in self.link if o.type == "MESH" and "_Tunnel_" in o.name]
+        self.fx.setup(self.cam, body)
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
-        car_wet.apply(body)
+        sc.frame_set(1)
+        weather_fx.tail_beads(car_weather.geo, body)
+        self.cw = car_weather.CarWeather(body, car_weather_drive.Drive.from_track(track_dir, clip), "tokyo", quality=quality,
+                                         mouth=links.MOUTH_FRAME.get(clip, 180))
+        sc.cycles.volume_bounces = 2
+        car_weather.geo._cache.clear(); trim(); mem("carweather")     # its search tree of the whole car has done its work
+        tree = roof_tree([o for o in cars if o.name.startswith(("P992_Body_", "P992_Glass", "P992_Aero_Wing"))], 0.)
+        self.fx.shelter = self.shelter = Shelter(roofs, tree, self.ego)
+        mem("shelter")
         wrap_materials()
-        self.register()
+        print("SHARED", *share_slots()); self.register(); mem("shaders")
 
     # -------------------------------------------------- schedules
     def signals(self):
@@ -438,7 +569,16 @@ class Lap:
             sig = n.startswith("TK_SigPed")
             o = bpy.data.objects[n]
             self.actors[n] = dict(o=o, act=act, dy=B0 if sig else 0., t0=self.stop[0] - 5.2 if sig else self.pass_time(0.) - 3., wrap=T)
+        if self.clip != "departure":                       # the guard beside the roadworks: rain cape, helmet, no umbrella
+            v = props.variant(1337, False); v["hat"] = "cap"
+            v["colours"].update(outer=[.42, .30, .02], top=[.42, .30, .02], bottom=[.03, .04, .08], accent=[.5, .5, .46])
+            y = plan.WORKS[1] - 6. - B0
+            with use(SEC_B, _e, _z):
+                act = props.motion.idle_actor(v, (-2.95, y, street.pave_h(y)), 2.9, "wait", .4)
+            self.actors["TK_Guard"] = dict(o=props.figure(c, "TK_Guard", act), act=act, dy=B0, t0=self.pass_time(plan.WORKS[1]), wrap=T)
         rnd = random.Random(88)
+        if self.clip == "departure":
+            return
         with use(SEC_B, _e, _z):
             for i, y in enumerate((-101., -82., -68., -49., -33., -19., -6., 1.5, 31., 38., 52., 66., 83., 97., 118., 131.)):
                 left = rnd.random() < .5
@@ -498,6 +638,9 @@ class Lap:
             o.parent = ego; o.matrix_basis = m
             self.accents.append((o, m.translation.copy(), o.data.energy))
 
+    def movers(self):
+        return [v.root for v, _ in self.oncoming] + [self.cross.root, self.train]
+
     # -------------------------------------------------- bookkeeping
     def register(self):
         """Every static thing with its extent along the lap."""
@@ -509,26 +652,29 @@ class Lap:
                 if o.type != "MESH" or o in skip:
                     continue
                 ys = [(o.matrix_world @ Vector(c)).y for c in o.bound_box]
-                self.static.append([o, o.location.y, min(ys), max(ys), o.name.startswith(DETAIL), None])
+                self.static.append([o, o.location.y, min(ys), max(ys), o.name.startswith(DETAIL), None, P if o.get("p992_of", o.name) in self.ahead else 0.])
 
     def frame(self, f):
         """Everything for loop frame f. Blender's current frame is f + 1."""
-        sc, bf, t = self.sc, f + 1, f / plan.FPS
+        sc, bf, lf = self.sc, f + 1, f + self.off
+        t = lf / plan.FPS
         for q in self.oncoming + [(self.cross, None)]:
             for o in (q[0].root, *q[0].wheels):
                 unkey(o)
         unkey(self.train)
         sc.frame_set(bf); bpy.context.view_layer.update()
-        cy = self.cam.matrix_world.translation.y
+        cy = round(self.cam.matrix_world.translation.y, 2) + .0037      # clear of every limit below, so that both ends of the loop decide alike
         car_y = self.ego.matrix_world.translation.y
         k = math.floor((cy - 62.) / P)                   # the view is closed by the next low point of the road
         end = MID + 3. + (k + 1) * P
-        shift = lambda hi: math.ceil((cy - BEHIND - hi) / P) * P
+        dep, arr = self.clip == "departure", self.clip == "arrival"
+        # a departure never sees the next lap
+        shift = (lambda hi, lo=0.: 0. if hi > cy - BEHIND else -P) if dep else (lambda hi, lo=0.: max(math.ceil((cy - BEHIND - hi) / P) * P, lo))
         shown = 0
         for s in self.static:
-            o, y0, lo, hi, small, was = s
-            d = shift(hi)
-            on = lo + d < end and not (small and lo + d - cy > SMALL)
+            o, y0, lo, hi, small, was, least = s
+            d = shift(hi, least)
+            on = d >= 0 and lo + d < end and not (small and lo + d - cy > SMALL)
             if was != (d, on):
                 o.location.y, o.hide_render, s[5] = y0 + d, not on, (d, on)
             shown += on
@@ -539,7 +685,7 @@ class Lap:
             o.scale = (2.5,) * 3; o.location = (b[0] * 2.5, b[1] * 2.5 + cy + 7.4, b[2] * 2.5 - 2.2)
         s_ = weather_fx.fxs.smooth
         for o, p, e in self.lamps:
-            y = p.y + shift(p.y - 6.)
+            y = p.y + shift(p.y - 6., P if arr and p.y < links.CUT["arrival"] else 0.)
             far = 130. if o["p992_kind"] in ("street", "tunnel", "wash") else 85.
             g = (1 - s_(far - 30., far, y - cy)) * s_(-BEHIND + 6., -12., y - cy)
             o.location.y, o.data.energy, o.hide_render = y, e * g, g <= 0
@@ -554,19 +700,31 @@ class Lap:
             o.data.energy = e * 1.25 * s_(-11., -7., y) * (1 - s_(6., 11., y)) * (1 - inside) + 1e-6
         # signals and lamps
         a, b = self.phase_a(t), self.phase_b(t)
-        lighting.update(1., float(self.d["brake"][self.i0 + 2 * f]), a)
-        street.set_signal(a); street.set_signal(b, suffix="_B")
+        ch = lambda n: float(self.c[n][self.c0 + 2 * f])
+        lighting.update(1., ch("brake"), a, ch("indicator_l"), ch("indicator_r"))
+        street.set_signal(a)
+        if not dep:                                        # junction B is not built for the way out
+            street.set_signal(b, suffix="_B")
         for o, p, e in self.lamps:
             if o["p992_kind"] == "signal":
                 o.data.color = lighting.SIGNAL[a if p.y < 200. else b]
+        M("TK_WorkLamp").node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 12. if lf % 30 < 15 else .4
         # traffic
         z = lambda y: plan.profile(y)
         for veh, Y in self.oncoming:
             y = Y(t); y += math.ceil((cy - 12. - y) / P) * P
             def at(q, y=y, Y=Y):
                 yy = y - self.v * q / plan.FPS
+                if self.link and self.opposing.inside(yy):
+                    a, b = (self.opposing.at(yy + e) or (4.35, z(yy + e)) for e in (0., -2.7))
+                    return a[0], yy, a[1], math.pi, math.atan2(b[1] - a[1], 2.7), -yy
                 return 4.35, yy, z(yy), math.pi, math.atan2(z(yy - 2.7) - z(yy), 2.7), -yy
-            veh.show(y < min(end, cy + 420.)); veh.pose(bf, at)
+            seen = y < min(end, cy + 420.)
+            if self.link and self.opposing.inside(y):
+                seen = self.opposing.at(y) is not None
+            elif dep and y > links.JOIN["departure"]:
+                seen = False
+            veh.show(seen); veh.pose(bf, at)
         tc = t - self.stop[0] + 2.4
         base = B0 + (P if cy > B0 + 40 else 0.)
         self.cross.show(0. < tc < 11.5)
@@ -586,21 +744,20 @@ class Lap:
         for n, q in self.actors.items():
             tl = wrap(t - q["t0"], q["wrap"])
             o = q["o"]
-            J = props.motion.evaluate(q["act"], [tl])["J"]
-            y = float(next(iter(J.values()))[0][1]) + q["dy"]
+            y = float(props.where(q["act"], tl)[1]) + q["dy"]
             d = math.ceil((cy - 8. - y) / P) * P
-            on = y + d - cy < AHEAD_PEOPLE; close = y + d - cy < 45.
+            on = y + d - cy < AHEAD_PEOPLE and not (dep and d > 0)
             o.hide_render = not on
             if on:
                 near += 1
                 o.location.y = q["dy"] + d
-                o.shape_key_clear()
-                o.data.vertices.foreach_set("co", props._posed(q["act"], tl).astype("f").ravel())
-                hold = dict(props.ACTORS); props.ACTORS.clear(); props.ACTORS[n] = q["act"]
-                if close:                                # farther limbs move under a pixel within the shutter
-                    props.soften(tl, bf, exposure=1 / plan.FPS, shutter=1.)
-                props.ACTORS.clear(); props.ACTORS.update(hold)
+                props.pose(o, tl)
         sc.frame_set(bf); bpy.context.view_layer.update()
         self.shelter.sync()
-        self.fx.update(bf)
+        self.fx.speed = float(self.c["v"][self.c0 + 2 * f])
+        self.fx.air = weather_fx.fxs.smooth(62., 92., cy) if dep else 1 - weather_fx.fxs.smooth(172., 202., cy) if arr else 0.
+        self.fx.update(lf + 1)
+        w, _ = self.cw.at(f)                               # steady heavy rain: more water runs than in the shared table
+        self.cw.set(f, state=w.with_(beads=min(1., w.beads * 1.15), flow=min(1., w.flow * 1.4)))
+        trim()
         return dict(cam_y=round(cy, 3), car_y=round(car_y, 3), shown=shown, people=near, signal_a=a, signal_b=b)

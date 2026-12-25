@@ -278,3 +278,12 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Swiss Alps second-pass tunnel mouth viewed: bedded into the slope with icicles and drifts: accepted.
 - Haze light-tree fault independently confirmed by Dubai, Miami and chasecar; Dubai draft frame 6.82 to 3.17 GB and 52 to 11 s at 1 sample.
 - 23:50 UTC (clock corrected: earlier "00:00" entry was 23:44): loc/swiss-alps second pass merged and ACCEPTED as the first location at release look. Hero frame 713 s / 5.74 GB on 4 cores at 1280x832 (1187 s / 7.28 GB before the haze fix; pass 1 667 s / 6.33 GB). Third pass later: exhaust tips buried in snow (brief: none on hot exhausts), wingsuit not visible, snowbank slide not built, far snow slightly soft, arrival join 2.0%.
+- 23:58 UTC: loc/new-york first version merged (4.7-5.0 GB, hero 349 s at 1280x832, joins to neighbours not yet shared). Second pass on loc/new-york2 (only session there). Shared fault: Effects/wet_road 'paint_line' tag turns lane paint into a mirror. Full render self-test: 21/21 pass.
+
+## 2026-12-25 00:15 UTC
+- loc/norway2 merged and ACCEPTED (hero 401 s, 4.61 GB; seam 0.54/255): village on stilts, harbour reflections and granite mouth excellent. Third pass later: aurora has hard vertical edges, orange specks under the car near the exhaust, orcas barely visible, distant mouth pops at departure frame 0.
+- Local worker on the second round of shared faults (tunnel lamps per lap, outside light table, CarWeather crust, wet_road paint_line, coat patches, crumple, aurora edges, cedar needles).
+- 00:25 UTC: loc/tokyo merged (all three clips, joins 0.05/255, 5.84 GB, hero 442 s). 8 of 10 places can be rendered. Next pass on loc/tokyo2 (stores, screens, events).
+- 00:30 UTC: lib/ambient merged (39 effects, shared camera look). Zero-length bars in World/buildings_mesh.py fixed. TO DO in the pipeline: call camera_look.grain(picture, f) after interpolation and before encoding (then re-check bitrate). About a third of the effects were never viewed properly (AMBIENT_API.md).
+- 00:35 UTC: loc/amalfi first version merged (4.06 GB, seam 0.13%); 9 of 10 places can be rendered; second pass on loc/amalfi2. World/vegetation_setup.sh rewrites World/vegetation_sources.json (308 lines): make it stable.
+- 00:40 UTC: lib/heroes2 merged and viewed: acrobat, hologram fish, colossus, dragon and stone giant convincing at their distances. Weak: cape partner from behind, glider edge-on, falcon dark. Never seen moving or in the real New York and Tokyo scenes.
