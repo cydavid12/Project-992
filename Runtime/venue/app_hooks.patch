@@ -82,7 +82,7 @@ index f888362..f722495 100644
 +	for i in p.item_count: p.set_item_checked(i, p.get_item_id(i) == (0 if settings.values.place == "auto" else 90 if settings.values.place == "trip" else Places.ORDER.find(settings.values.place) + 1) and not p.is_item_separator(i))
  	for i in g.item_count: g.set_item_checked(i, Presets.LABEL.keys()[i] == settings.values.preset)
 diff --git a/Runtime/app/director/world_director.gd b/Runtime/app/director/world_director.gd
-index d84fea5..3c00c0f 100644
+index 349a46f..237a731 100644
 --- a/Runtime/app/director/world_director.gd
 +++ b/Runtime/app/director/world_director.gd
 @@ -34,6 +34,7 @@ var fixed_place := ""            # not empty: stay here
@@ -112,10 +112,10 @@ index d84fea5..3c00c0f 100644
  func _guide() -> void:
 -	var left := Clock.seconds_left(local)
 +	var left := _left()
- 	if (not travel or fixed_place == "" and available.size() > 1) and not leaving and not graph.portals_out.is_empty() and (left < 3000.0 or _due() != place):
- 		var best := -1
- 		var bt := 1e18
-@@ -246,7 +252,7 @@ func _join(r: PackedInt32Array) -> void:
+ 	if travel and fixed_place == "" and graph.portals_out.is_empty() and _due() != place:
+ 		_enter(_due(), "fade")                             # a place without a tunnel out: change with a fade
+ 		return
+@@ -249,7 +255,7 @@ func _join(r: PackedInt32Array) -> void:
  
  
  func _tunnel() -> void:
@@ -125,10 +125,10 @@ index d84fea5..3c00c0f 100644
  	if to == place and left < EARLY:
  		to = _due(left + 1.0)
 diff --git a/Runtime/app/main.gd b/Runtime/app/main.gd
-index 4d4673d..b6e0ffb 100644
+index fe01144..1d87fc1 100644
 --- a/Runtime/app/main.gd
 +++ b/Runtime/app/main.gd
-@@ -31,12 +31,14 @@ var off_map := 0
+@@ -32,6 +32,7 @@ var off_map := 0
  var weather_fixed := {}       # the lab's weather; empty: the director's
  var _script_ms := 0.0
  var worst_ms := 0.0
@@ -136,14 +136,15 @@ index 4d4673d..b6e0ffb 100644
  var _cam_last := Vector3.ZERO
  
  func _ready() -> void:
- 	opt = Options.new()
- 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+@@ -40,6 +41,7 @@ func _ready() -> void:
+ 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
+ 		if nature and lod == 0: nature.dress(n, t.x, t.y))
  	cam.current = true
 +	if ResourceLoader.exists("res://venue/venue.gd") and not opt.has("no-venue"): venue = load("res://venue/venue.gd").new(); venue.main = self
  	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
  	fixed_step = opt.num("step", 0.0)
  	_set_clock()
-@@ -48,6 +50,7 @@ func _ready() -> void:
+@@ -52,6 +54,7 @@ func _ready() -> void:
  	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
  	var first: String = "miami" if installed.is_empty() else installed[0]
  	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
@@ -151,7 +152,7 @@ index 4d4673d..b6e0ffb 100644
  	var helper: Node = load("res://core/capture.gd" if capture else "res://core/wallpaper.gd").new(); helper.set("main", self)
  	if not capture:
  		if opt.has("world"): helper.settings.values.place = slug
-@@ -161,8 +164,10 @@ func _frame(delta: float, eager: bool) -> void:
+@@ -183,8 +186,10 @@ func _frame(delta: float, eager: bool) -> void:
  	var started := Time.get_ticks_usec()
  	elapsed += delta
  	director.step(delta, _clock())
@@ -164,7 +165,7 @@ index 4d4673d..b6e0ffb 100644
  		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
  	_rebase(e)
  	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
-@@ -171,6 +176,7 @@ func _frame(delta: float, eager: bool) -> void:
+@@ -193,6 +198,7 @@ func _frame(delta: float, eager: bool) -> void:
  	if car.has_method("drive"): car.drive(e, delta)
  	_place_traffic(delta)
  	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
@@ -172,8 +173,8 @@ index 4d4673d..b6e0ffb 100644
  	var c := cam.global_position; var ambient := rig.grey_card()
  	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
  	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
-@@ -205,6 +211,7 @@ func _place_traffic(delta: float) -> void:
- 	for t: Dictionary in director.traffic():
+@@ -232,6 +238,7 @@ func _place_traffic(delta: float) -> void:
+ 	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
  		seen[t.id] = true
  		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
 +		if venue and venue.is_inside_tree(): venue.settle(t)

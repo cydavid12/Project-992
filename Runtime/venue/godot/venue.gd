@@ -21,7 +21,7 @@ func _init() -> void: name = "Venue"; zone = Zone.system()
 func _ready() -> void:
 	journey = Journey.new(); journey.main = main; add_child(journey)
 	built = WorldSource.installed(main.opt.text("world-root"))
-	for f: String in ["sound", "shops", "collection"]:
+	for f: String in ["sound", "shops", "landmarks", "collection"]:
 		var p := "res://venue/%s.gd" % f
 		if ResourceLoader.exists(p) and not main.opt.has("no-" + f): var n: Node = (load(p) as GDScript).new(); n.set("main", main); n.set("venue", self); n.name = f.capitalize(); add_child(n); parts.append(n)
 
