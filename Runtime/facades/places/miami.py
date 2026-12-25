@@ -51,6 +51,15 @@ PAL = [  # body, accent, second accent, plinth, neon, flood
 CANVAS = ["#f2efe6", "#7c2430", "#1f4fa8", "#2f6b3f", "#e3a82b", "#c8322c", "#2f8f88", "#f08a6c", "#27406e", "#f3c0c8"]
 
 
+# ---- 12th Street, heading south: set from the street photograph of this spot (looked at only). White streamline fronts, the pavement under rows of red and
+# yellow square umbrellas. The nine-storey block south of the corner was worldgen's generic tower; here it is a white slab hotel with a cafe.
+BUILDINGS["a36c1ea1"] = dict(make=mimo_slab, name="ALCIONA", storeys=9, floor=3.05, ground=4.6, body="#f2f0e8", trim=W, accent="#dfe9e6", accent2="#d9dedc", neon="#4fd0ff", side_front=True, face="balcony", bay=5.4, pylon=4.2, pylon_left=False,
+                             roof_sign=False, half_road=5.65, font="Limelight-Regular", cafe=dict(rows=2, canvas=["#e2b22c", "#e2b22c", "#c9302a"]))
+OVER = {"e5edafa1": dict(style="deco", body="#f3f1ea", accent="#b9c7cc", accent2="#e9e6dc", plinth="#9aa3a3", centre="plain", posts="round", porch="porch", corners=[0, 2.4, 0, 0], stripes=False, frieze=False, bars=3, win_h=1.5,
+                         eyebrow=0.7, eyebrow_th=0.09, eyebrow_stepped=False, porch_floor=0.42, cafe=dict(rows=2, canvas="#c9302a", canvas2="#c9302a")),
+        "61710411": dict(cafe=dict(rows=2, canvas="#e2b22c", canvas2="#e2b22c"))}
+
+
 def auto(B, street_of, taken):
     import random, zlib
     import numpy as np
@@ -86,6 +95,8 @@ def _ocean(B, street, taken, random, zlib, np):
         if mode == "neon" or r.random() < 0.3: s["neon_lines"] = neon
         if "fin" in centre or centre == "blade": s["fin"] = acc
         if centre == "crown": s["crown"] = r.choice([1.6, 2.2])
+        o = OVER.get(b["id"][:8])
+        if o: s.update(o); [s.pop(k, None) for k in ("balcony", "neon_lines") if "body" in o]
         out[b["id"]] = s
     return out
 

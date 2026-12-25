@@ -142,7 +142,7 @@ def deco_hotel(S, P):
     st.porch(m, plan, pa, pb, dep, pf, roof_h, body, trim, S.key, steps=(cx, sw), posts=P.get("posts", "round"), tint=lin(P.get("terrazzo", "#c9b9a3")), motif=P.get("motif", "rings"),
              lamp_col=lin(P.get("porch_lamp", "#ffd6a0")), roofed=roofed)
     S.cover = [roof_h - 0.28 if roofed else 0.0, dep, pa, pb]
-    kerb = S.gap - P.get("half_road", 5.65); cafe = P.get("cafe", {}); cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
+    kerb = S.gap - P.get("half_road", 5.65); cafe = P.get("cafe", {}); palm_d = dep + 3.25; cloth = lin(cafe.get("cloth", "#f4f1ea")); can = lin(cafe.get("canvas", "#f3f1ea")); can2 = lin(cafe.get("canvas2", cafe.get("canvas", "#f3f1ea")))
     for x0, x1 in ((pa, cx - sw / 2 - 0.5), (cx + sw / 2 + 0.5, pb)):
         k = max(1, int((x1 - x0) / 1.75))
         for j in range(k):      # tables on the porch
@@ -154,6 +154,8 @@ def deco_hotel(S, P):
         if not roofed:          # open terrace: umbrellas stand on it
             ku = max(1, round((x1 - x0) / 3.1))
             for j in range(ku): m.lod = (0, 3); st.umbrella(m, plan.P(x0 + (x1 - x0) * (j + 0.5) / ku, pf, dep * 0.5), 1.5, 2.6 + r.uniform(-0.08, 0.08), can2 if j % 2 else can, (S.key, "tu", x0, j), n=cafe.get("ribs", 8), stripes=cafe.get("stripes", 0.0))
+        if cafe.get("rows"):      # rows of square umbrellas from the porch out towards the kerb, as on the real street; nothing else on the pavement
+            palm_d = st.cafe_rows(m, S, plan, x0 - 0.3, x1 + 0.3, dep + 0.1, min(kerb - 1.1, dep + 0.1 + cafe["rows"] * 3.0), [can, can2], (S.key, x0), cloth=cloth) + 0.45; continue
         if cafe.get("awning", True) and roofed:
             st.shade(m, plan.P((x0 + x1) / 2, 0.0, dep + 0.45 + 1.1), (x1 - x0) / 2 + 0.3, 1.5, 0.28, plan.yaw(cx), True)
             m.lod = (0, 3); st.awning(m, plan, x0 - 0.2, x1 + 0.2, roof_h - 0.06, min(kerb - dep - 1.3, 2.3), 0.85, can, (S.key, x0), cafe.get("stripes", 0.0), d=dep + 0.45)
@@ -194,11 +196,11 @@ def deco_hotel(S, P):
     for j in range(max(1, round(W / 9.0))):      # the hotel's own palms at the edge of its cafe (scanned trees)
         x = W * (j + 0.5) / max(1, round(W / 9.0)) + r.uniform(-1.5, 1.5)
         if abs(x - cx) < sw / 2 + 0.8: x = cx + (sw / 2 + 1.2) * (1 if x > cx else -1)
-        kind = "palm_coconut_tall" if r.random() < 0.65 else "palm_date"; pp = plan.P(min(max(x, 0.8), W - 0.8), 0.0, dep + 3.25 + r.uniform(-0.1, 0.5)); sc = r.uniform(0.6, 0.95)
+        kind = "palm_coconut_tall" if r.random() < 0.65 else "palm_date"; pp = plan.P(min(max(x, 0.8), W - 0.8), 0.0, palm_d + r.uniform(-0.1, 0.5 if palm_d < dep + 3.3 else 0.15)); sc = r.uniform(0.6, 0.95)
         S.obj(kind, pp, r.uniform(0, 6.28), sc)
         if kind == "palm_date" and r.random() < 0.8:      # string lights wound round the straight trunk, as on the real street at night
-            m.lod = (0, 1); rr = 0.27 * sc + 0.05; ph = r.uniform(0, 6.28)
-            for q in range(70): t = q / 70.0; m.box("lamp", pp + (math.cos(t * 44 + ph) * rr, 0.25 + t * 3.6 * sc, math.sin(t * 44 + ph) * rr), (0.03, 0.03, 0.03), lin("#fff1d0"), uv2=(0.35, 0))
+            rr = 0.27 * sc + 0.04; ph = r.uniform(0, 6.28); nb = 30      # few small warm bulbs, five turns
+            for q in range(nb): t = (q + r.uniform(-0.25, 0.25)) / nb; st.bulb(m, pp + (math.cos(t * 31.4 + ph) * rr, 0.3 + t * 3.5 * sc, math.sin(t * 31.4 + ph) * rr), r=0.075)
     # ---- name over the porch and the lamps of the night
     m.lod = (0, 2); name_h = min(0.72, (W - 6) / max(len(P["name"]), 1) / 0.75)
     if roofed:
@@ -210,6 +212,6 @@ def deco_hotel(S, P):
     mode = P.get("flood_mode", "wash")      # wash: lamps at the foot of the front; neon: tubes only; dark: rooms and ground floor only
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0) * {"wash": 1.0, "neon": 0.1, "dark": 0.02}[mode]]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 3.8), 0.0]
     if mode == "wash": st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep * 0.5, kerb + 1.5, lin("#ffd6a0"), 0.38, 0.14)      # the ground floor lights the street
-    if mode != "wash": return
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.35, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.15, 0.13)
+    x0, x1 = max(pa - 0.5, 0.3), min(pb + 0.5, W - 0.3)      # one soft pool per hotel, gone before the kerb and before the neighbour
+    st.pavement_light(m, plan, x0 + 0.12 * (x1 - x0), x1 - 0.12 * (x1 - x0), dep * 0.5, kerb - 0.9, lin("#ffd6a0"), 0.25 if mode == "dark" else 0.6, 0.14)      # the ground floor lights the pavement
+    if mode == "wash": st.pavement_light(m, plan, x0, x1, dep - 1.2, kerb - 0.4, fl, 0.8 * min(P.get("flood_power", 1.0), 1.0), 0.12)      # the flood's own colour, thrown back by the front

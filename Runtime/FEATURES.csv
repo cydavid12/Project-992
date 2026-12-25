@@ -1,11 +1,11 @@
 id,feature,source,owner,status,evidence
 CAR01,GT3 RS 992 with accurate proportions and full Weissach parts,original brief,vehicle,open,
-CAR02,"Frozen silver paint, faint icy blue, fine flake, no sparkle",original brief,vehicle,open,
-CAR03,Exposed carbon weave without moire,original brief,vehicle,open,
+CAR02,"Frozen silver paint, faint icy blue, fine flake, no sparkle",original brief,vehicle,built,"Handoff/renders/vehicle_rt/rear_day_after.jpg; satin base with thin gloss coat, stand-in world, software renderer; Mac and independent review open"
+CAR03,Exposed carbon weave without moire,original brief,vehicle,built,"Handoff/renders/vehicle_rt/rear_day_after.jpg; weave fades before it falls under 2.5 pixels, still pictures only, not checked in motion"
 CAR04,"Satin black wheels, black calipers readable in shadow",original brief,vehicle,open,
 CAR05,"Black GT3 RS side graphics, never mirrored",original brief,vehicle,open,
 CAR06,Dark tinted glass with second inner reflection,original brief,vehicle,open,
-CAR07,"Rear plate RXK 723, centred silver text only",original brief,vehicle,open,
+CAR07,"Rear plate RXK 723, centred silver text only",original brief,vehicle,built,"Handoff/renders/vehicle_rt/rear_night_after.jpg; readable at 2560x1440 by day, dusk and night"
 CAR08,"White plate lamp, letters never self-lit",original brief,vehicle,open,
 CAR09,Hollow exhaust outlets with depth and restrained rims,original brief,vehicle,open,
 CAR10,"Four hubs, steering pivots, spins; calipers stay outside spin",original brief,vehicle,open,

@@ -5,7 +5,7 @@ render_mode blend_premul_alpha, depth_draw_never, cull_back, specular_schlick_gg
 uniform vec4 tints[96];                // rgb what passes straight through, a roughness
 void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95); }
 void fragment() {
-	vec4 t = tints[clamp(int(COLOR.r * 255.0 + 0.5), 0, 95)]; float px = max(length(dFdx(v_pos)), length(dFdy(v_pos))); vec3 n = normalize(v_nrm);
+	vec4 t = tints[v_id]; float px = max(length(dFdx(v_pos)), length(dFdy(v_pos))); vec3 n = normalize(v_nrm);
 	Skin s; s.color = vec3(0.0); s.rough = 0.0; s.metal = 0.0; s.ao = 1.0; s.coat = 0.0; s.coat_rough = 0.0; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0;
 	weather(s, vec4(0.0, 0.0, 0.05, COLOR.a), v_pos, n, px);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 pass_ = pow(t.rgb, vec3(1.0 / max(facing, 0.55)));
@@ -13,6 +13,8 @@ void fragment() {
 	 vec3 wave = (vec3(vnoise(v_pos * 9.0), vnoise(v_pos * 9.0 + 4.0), vnoise(v_pos * 9.0 + 8.0)) - 0.5) * 0.006;
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (s.coat_lean + wave));
 	float through = dot(pass_, vec3(0.2126, 0.7152, 0.0722)) * (1.0 - 0.04 - 0.96 * pow(1.0 - facing, 5.0));
-	ALBEDO = mix(vec3(0.0), s.color, cover) ; ROUGHNESS = mix(max(t.a, 0.02), 0.8, cover); METALLIC = 0.0; SPECULAR = 0.5;
+	// Coloured covers (reflectors) glow in their colour in daylight: the prisms behind them throw it back.
+	float top = max(t.r, max(t.g, t.b)); vec3 own = t.rgb / max(top, 1e-3) * smoothstep(0.35, 0.8, 1.0 - min(t.r, min(t.g, t.b)) / max(top, 1e-3)) * 0.06;
+	ALBEDO = mix(own, s.color, cover); ROUGHNESS = mix(max(t.a, 0.02), 0.8, cover); METALLIC = 0.0; SPECULAR = 0.5;
 	EMISSION = vec3(0.0); ALPHA = clamp(1.0 - through * (1.0 - cover), 0.0, 1.0); PREMUL_ALPHA_FACTOR = 1.0;
 }

@@ -10,7 +10,7 @@ func setup(d: String) -> bool:
 	Nature.globals(); dir = d; if not FileAccess.file_exists(d.path_join("index.json")): return false
 	var j = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("index.json"))); size = j.tile; wear = j.get("wear", .6); for t in j.tiles: have[Vector2i(int(t[0]), int(t[1]))] = true
 	field = NatureField.new(); add_child(field); cover = NatureCover.new(); add_child(cover); return true
-func set_quality(q: float) -> void: _q = q; if field: field.set_lod(q); cover.density = clampf(q, .5, 1.2)
+func set_quality(q: float) -> void: _q = q; if field: field.set_lod(q); cover.set_quality(clampf(q, .5, 1.2), clampf(q, .6, 1.4))
 func follow(cam: Camera3D, origin = Vector3.ZERO, wait := false) -> void:
 	if field == null: return
 	Nature.msaa(get_viewport().msaa_3d != Viewport.MSAA_DISABLED)

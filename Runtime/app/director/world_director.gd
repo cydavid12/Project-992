@@ -3,7 +3,7 @@ extends RefCounted
 const Graph := preload("road_graph.gd")
 const Seeds := preload("seeds.gd")
 const Planner := preload("route_planner.gd")
-const Sim := preload("traffic_sim.gd")
+const Sim := preload("traffic_sim.gd")                  # the version that passed its four 7-day runs
 const Weather := preload("weather.gd")
 const Events := preload("world_events.gd")
 const Clock := preload("sky_clock.gd")
@@ -19,7 +19,8 @@ var state_path := ""
 var seeds: Seeds
 var graph: Graph
 var planner: Planner
-var sim: Sim
+var sim                          # Sim, or traffic_sim_next.gd: the version being worked on, loaded only when asked for
+var next_traffic := false        # the only switch between the two; set before begin(). Tests: traffic=next
 var weather: Weather
 var events: Events
 var ambient := Ambient.new()
@@ -147,7 +148,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	elif not branches.is_empty():
 		_new_lap()
 	planner = Planner.new(graph, seeds.of("route"))
-	sim = Sim.new(graph, seeds.of("traffic"), seeds.of("people"))
+	sim = (load("res://director/traffic_sim_next.gd") if next_traffic else Sim).new(graph, seeds.of("traffic"), seeds.of("people"))
 	sim.now = local
 	sim.strict = not path.is_empty()
 	sim.plan = plan
@@ -273,7 +274,7 @@ func tick() -> void:
 
 
 func _ahead_m() -> float:
-	var x := -sim.s_of(0)
+	var x = -sim.s_of(0)
 	for i in range(sim.ridx, sim.route.size()):
 		x += graph.edge_len[sim.route[i]]
 	return x
@@ -298,7 +299,7 @@ func _guide() -> void:
 	if (not travel or fixed_place == "" and available.size() > 1) and not leaving and not graph.portals_out.is_empty() and (left < 3000.0 or _due() != place):
 		var best := -1
 		var bt := 1e18
-		var e := sim.route[mini(sim.ridx + 2, sim.route.size() - 1)]
+		var e = sim.route[mini(sim.ridx + 2, sim.route.size() - 1)]
 		for k in graph.flow_goal.size():
 			if graph.edge_flags[graph.flow_goal[k]] & Graph.PORTAL_OUT and (not host.has("portals") or graph.flow_goal[k] in host.portals) and graph.flow_time[k * graph.ne + e] < bt:
 				bt = graph.flow_time[k * graph.ne + e]
@@ -508,7 +509,7 @@ func _follow() -> void:
 	if sim.needs_route:
 		sim.needs_route = false
 		off_path += 1
-		var from := sim.route[sim.route.size() - 1]
+		var from = sim.route[sim.route.size() - 1]
 		var near := maxi(path.find(_edge), 0)
 		_back = (near + 4) % path.size()
 		if _edge >= 0 and not path.has(_edge):                   # also from a branch: to where it joins the drive
@@ -692,9 +693,9 @@ func signals_near(at: Vector2, r: float) -> Array:
 
 ## The next real turn on the way (joining and leaving slip roads count, bends do not).
 func guidance() -> Dictionary:
-	var d := -sim.s_of(0)
+	var d = -sim.s_of(0)
 	for i in range(sim.ridx, sim.route.size() - 1):
-		var e := sim.route[i]
+		var e = sim.route[i]
 		d += graph.edge_len[e]
 		for k in range(graph.eadj0[e], graph.eadj0[e + 1]):
 			if graph.eadj[k] == sim.route[i + 1] and graph.eadj_turn[k] in [1, 2]:
@@ -743,7 +744,7 @@ func _remember() -> void:
 func state() -> Dictionary:
 	_remember()
 	var at := graph.edge_of(sim.lane_of(0))              # a piece of road long enough to start on again
-	var s := sim.s_of(0) if sim.lane_of(0) < graph.nl else 6.0
+	var s = sim.s_of(0) if sim.lane_of(0) < graph.nl else 6.0
 	for i in range(sim.ridx, sim.route.size()):
 		if graph.edge_len[at] >= 14.0:
 			break

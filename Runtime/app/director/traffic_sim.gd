@@ -687,7 +687,11 @@ func _drive(i: int, dt: float) -> void:
 			var has: bool = held[i].has(c)
 			if has and lamp and off > 0.0:
 				var ur := g.until_red(c, now)
-				var eta := off / maxf(vi, 1.0)
+				var vl := minf(vi, minf(g.lane_speed[x], g.comfort(x, 0.0) * grip))      # it may be slower by the time it gets there: for the bend, or because it is braking already
+				vl = minf(vl, sqrt(maxf(vi * vi + 2.0 * minf(a[i], 0.0) * off, vi * vi * 0.16)))
+				var eta := 2.0 * off / maxf(vi + vl, 1.0)
+				if ego:
+					eta += 0.3
 				if (ur < eta + 0.1 and off > vi * vi / (6.4 * mu) + 0.4) or (ur < eta + 1.5 and off > vi * vi / (4.4 * mu) + 1.0):
 					var q := m                                     # never stop on a stub between two halves of a junction
 					while q - 2 > k and g.lane_len[p[q - 1]] < ln[i] + 2.0:
