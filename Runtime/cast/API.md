@@ -26,3 +26,10 @@ A new actor: one line in `export/actors.py` (`capture.py` plays the library's ow
 ## Test
 `Runtime/app/tools/play.sh res://cast/run.tscn 640x384 -- --world=miami --at=2850,-550 --time=16:00 --frames=30 --step=0.2 --shot=/abs/a.png --event=supercar_pass:60 --cast-stats` (`--event=all` with `--headless`: every scene at once, prints what played and why others did not).
 Close look: `res://cast/view.tscn -- --out=/abs/a.png --people=summer` or `--sheet=dragon:9:90:5:5:1.4:-60,...`.
+
+## State, 25 December 05:30 UTC (software rasteriser only, Miami only)
+132 announced ids. **Seen in the Miami street:** supercar pass and convoy, convertible alongside, recovery truck with police and cones, helicopter, airship, balloons, bird flock, steam, roof-edge figure, fireworks, holiday light strings, searchlight.
+**Start and run without errors, not judged by eye:** all other rows of `SCENES`, among them every scene of the other nine places; the crash scenes ran, but the contact itself was never caught in a picture.
+**Off:** drone show and hologram fish (nothing visible), villain chase (dark blob). **Wait for `director.guests()`:** supercar spin, ticker parade. **Never found a place in Miami:** acrobat and both gliders (need tall houses on both sides); dolphins (no water near enough at the test spots).
+**No scene:** elevated_sparks cab_gridlock_parts neon_flicker drift_coupe_idles drift_meet airboat neon_wave gondola ice_climbers alpenglow ibex aurora_surge aurora_corona wind_lifted_fall running_horses glacier_calves forest_pulse whale_cloud upward_fall.
+Not built from the ambient library yet: flags, litter, awnings, laundry, insects. Cyclists (`people_ride.py`) are not exported.
