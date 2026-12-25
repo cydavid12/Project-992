@@ -38,7 +38,7 @@ func _run() -> void:
 	if hook == null:
 		for n in get_nodes_in_group("lab"): hook = n
 	var p992: GDScript = load(job.lab_dir + "/p992.gd")
-	if hook == null and p992.fits(main): hook = p992.new(); hook.main = main; root.add_child(hook)
+	if p992.fits(main): hook = p992.new(); hook.main = main; root.add_child(hook)
 	if hook and hook.has_method("lab_setup"): await hook.lab_setup(job)
 	else: notes.append("no lab_setup hook: place, condition and seed could not be requested")
 	var t0 := Time.get_ticks_msec(); var limit: float = job.get("ready_timeout", 600)
@@ -104,7 +104,7 @@ func place_camera(s: Dictionary) -> void:
 	if old and old != cam: cam.attributes = old.attributes; cam.environment = old.environment; cam.near = old.near; cam.far = old.far
 	cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.fov = fov
 	var p: Vector3; var d: Vector3
-	if s.has("route") and ((hook and hook.has_method("lab_route")) or not s.has("pos")):
+	if s.has("route") and not s.has("pos"):
 		if hook and hook.has_method("lab_route"):
 			var x: Transform3D = hook.lab_route(float(s.route)); p = x * Vector3(s.get("side", 0.0), s.get("height", 1.4), s.get("back", 0.0)); d = (x.basis * Vector3(sin(deg_to_rad(s.get("turn", 0.0))), 0, -cos(deg_to_rad(s.get("turn", 0.0))))).normalized()
 		else: notes.append(s.id + ": needs lab_route, not offered; shot skipped"); s["skip"] = true; return
@@ -129,13 +129,13 @@ func snap(file: String) -> Dictionary:
 func freeze(on: bool) -> void: paused = on; Engine.time_scale = 0.0 if on else 1.0
 
 func shot(s: Dictionary) -> Dictionary:
-	await place_camera(s); var r := {"id": s.id, "frames": {}}
+	say("camera " + s.id + " at %d ms" % Time.get_ticks_msec()); await place_camera(s); var r := {"id": s.id, "frames": {}}
 	if s.get("skip", false): r["skipped"] = true; return r
-	for i in int(s.get("settle", 12)): await process_frame                     # streaming, exposure and temporal effects settle on the new view
+	await blind(int(s.get("settle", 12)))                     # streaming, exposure and temporal effects settle on the new view
 	if hook and hook.has_method("lab_ready"):
 		var t0 := Time.get_ticks_msec()
 		while not hook.lab_ready() and Time.get_ticks_msec() - t0 < 1000 * float(job.get("ready_timeout", 600)): await process_frame
-	if hook and hook.has_method("lab_route") and s.has("route"):
+	if hook and hook.has_method("lab_route") and s.has("route") and not s.has("pos"):
 		var line := []
 		for i in 21: var q: Vector3 = hook.lab_route(float(s.route) + 3.0 * i).origin; line.append([q.x, q.y, q.z])
 		r["path"] = line

@@ -80,7 +80,23 @@ def wear(i, j, n=512):
     dist = ndimage.distance_transform_edt(a[2] > 127) / s
     a[2] = np.clip(dist / 1.6, 0, 1) * 255
     m = np.dstack(a)[pad:-pad, pad:-pad]
-    return Image.fromarray(m.clip(0, 255).astype(np.uint8), "RGBA").resize((n, n), Image.BOX)
+    m = m.clip(0, 255).astype(np.uint8)                                   # one channel at a time: a resized RGBA picture is multiplied by its alpha, which erased all wear
+    return Image.merge("RGBA", [Image.fromarray(m[..., c].copy()).resize((n, n), Image.BOX) for c in range(4)])
+
+
+def causeway_lamps():
+    """Single-arm lamps behind the barrier of roads outside the town, far apart."""
+    for l in G.links:
+        if l.urban or l.bridge or l.kind not in ("trunk", "motorway") or l.length < 40:
+            continue
+        r = C.rng(G.seed, l.id, "lamps")
+        for s in np.arange(r.uniform(10, 40), l.length - 5, 52.0):
+            h = l.heading(s)
+            rt = np.array([h[1], -h[0]])
+            p = l.at(s, float(np.interp(s, l.s, l.ur)) + 1.5)
+            if PR.ok(p, .25, .5, .9):
+                PR.put("lamp_cobra", p, -rt, r, .3, lean=.25)
+                PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
 
 
 def tile(ij):
@@ -100,11 +116,17 @@ def tile(ij):
             g = G.tile_mesh(i, j, T, min(lod, 1))
             if g.parts:
                 nodes["ground"] = g
+            if G.bridge_mesh.parts:
+                nodes["bridges"] = G.bridge_mesh
         b = C.Mesh()
         for h in hs:
             if lod == 3 and h.H < 14 and h.area < 900:
                 continue
             b.merge(K.build(h, lod))
+        from wg_buildings import own
+        style = own(G.D["slug"])
+        if style and hasattr(style, "tile"):
+            style.tile(K, b, i, j, lod)
         if b.parts:
             nodes["houses"] = b
         inst = PR.tile(i, j, lod) if PR and detail else {}
@@ -142,6 +164,9 @@ def main():
     import wg_plants
     import wg_props                                                        # rt/streets: furniture, signals, lamps
     PR = wg_props.Props(G, K)
+    from scipy.spatial import cKDTree
+    causeway_lamps()
+    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
     PL = wg_plants.Plants(G, K, PR)
     print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
     D = G.D
@@ -158,13 +183,13 @@ def main():
         todo = {q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1}
     print(len(todo), "tiles, prepared in", round(time.time() - t, 1), "s", flush=True)
     with mp.get_context("fork").Pool(a.jobs) as pool:
-        R = [r for r in pool.imap_unordered(tile, sorted(todo, key=lambda q: abs(q[0] - 11) + abs(q[1] + 2)), chunksize=1) if r["lods"]]
+        R = [r for r in pool.imap_unordered(tile, sorted(todo, key=lambda q: abs(q[0]) + abs(q[1])), chunksize=1) if r["lods"]]
     f = C.out(a.slug, "tiles.json")
     if a.only and os.path.exists(f):
         k = {(r["x"], r["y"]) for r in R}
         R += [r for r in json.load(open(f))["tiles"] if (r["x"], r["y"]) not in k]
     R.sort(key=lambda r: (r["x"], r["y"]))
-    json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
+    json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "utc": D.get("utc", -5), "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
     json.dump({"schema": "p992.buildings/1", "frame": "x east, y north, metres; Godot = (x, z, -y)", "buildings": [
         {"id": h.id, "footprint": np.asarray(h.poly.exterior.coords)[:, :2].round(2).tolist(), "base": round(h.base, 2), "roof": round(h.roof_z, 2), "top": round(h.roof_z + h.par, 2), "storeys": h.n + (h.gh > 0),
          "ground_storey": round(h.gh, 2), "storey": round(h.fh, 2), "style": h.style, "height_from": h.src, "tile": [math.floor(h.c[0] / T), math.floor(-h.c[1] / T)]} for h in K.houses if h.near]}, open(C.out(a.slug, "buildings.json"), "w"))

@@ -32,7 +32,7 @@ func _make() -> ReflectionProbe:
 	r.mesh_lod_threshold = 4.0
 	r.enable_shadows = true          # without sun shadows the bounce is too strong in canyons
 	r.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
-	r.cull_mask = 0xFFFFF & ~hide_layers
+	r.cull_mask = 0xFFFFF & ~hide_layers & ~P992Light.LAYER_EYE
 	r.update_mode = ReflectionProbe.UPDATE_ONCE
 	r.intensity = 0.001
 	add_child(r)

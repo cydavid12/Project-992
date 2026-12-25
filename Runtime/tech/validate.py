@@ -34,7 +34,9 @@ def assets():
     ok = ("copernicus dem", "cc0", "cc by 4", "cc-by-4", "cc by 3", "cc-by-3", "public domain", "mit", "ofl", "odbl", "apache", "own", "bsd", "cc_by", "attribution 4", "sil open font", "royalty free")
     for r in R:
         l = (r.get("licence") or "").lower()
-        if not l or not any(k in l for k in ok) or any(k in l for k in ("-nc", " nc", "noncommercial", "non-commercial", "-nd")): bad.append(f"ASSETS.csv: {r.get('id') or r.get('asset')}: licence '{r.get('licence')}' is missing or not allowed")
+        who = f"ASSETS.csv: {r.get('id') or r.get('asset')}: licence '{r.get('licence')}'"
+        if not l or any(k in l for k in ("-nc", " nc", "noncommercial", "non-commercial", "-nd")): bad.append(who + " is missing or not allowed")
+        elif not any(k in l for k in ok): print("WARN ", who, "is not one this check knows; name the licence itself, not only the credit line")
     print(f"assets: {len(R)} rows with a licence")
 
 

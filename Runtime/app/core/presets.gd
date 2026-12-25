@@ -29,9 +29,11 @@ static func apply(name: String, vp: Viewport, rig: SkyRig, streamer: Streamer, u
 	if not OS.has_environment("P992_LIGHT"): rig.apply_quality({"battery": "low", "balanced": "medium", "high": "high", "ultra": "photo"}[name])
 	rig.sun.shadow_contact_shadows_allow = p.contact; rig.moon.shadow_contact_shadows_allow = p.contact
 	RenderingServer.environment_set_ssao_quality(maxi(p.ssao, 0), p.ssao < 3, 0.5, 2, 50.0, 300.0); rs.environment_set_ssr_half_size(name != "ultra"); rs.gi_set_use_half_resolution(name != "ultra")
-	RenderingServer.global_shader_parameter_set("nature_lod", {"battery": 0.6, "balanced": 1.0, "high": 1.3, "ultra": 1.8}[name])
+	RenderingServer.global_shader_parameter_set("nature_lod", nature_detail(name))
 	streamer.radius = p.radius; streamer.budget_mb = p.mb
 	return p
+
+static func nature_detail(name: String) -> float: return {"battery": 0.6, "balanced": 1.0, "high": 1.3, "ultra": 1.8}[name]
 
 static func clamped(s: float, mode: int) -> float:
 	if mode == Viewport.SCALING_3D_MODE_METALFX_TEMPORAL:

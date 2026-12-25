@@ -48,17 +48,32 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	glow = (glow + c * mix(vec3(1.0, 0.78, 0.52), vec3(0.95, 0.97, 1.0), step(0.72, s2)) * 0.9) * lit;
 	return c * day;
 }
+// Photographs of real rooms (bake_shops.py): the ray's end point in the room is looked up in the picture taken from 4 m in front of the shop
+uniform sampler2D shops_t : source_color, filter_linear_mipmap, repeat_disable;
+const vec2 SHOP[12] = vec2[](vec2(6.6, 7.0), vec2(5.4, 5.0), vec2(5.6, 4.5), vec2(7.0, 9.0), vec2(9.0, 6.5), vec2(5.0, 7.0), vec2(7.6, 8.0), vec2(7.6, 8.0), vec2(6.4, 7.0), vec2(6.4, 7.0), vec2(5.6, 5.5), vec2(12.0, 7.0));
+vec3 shop_room(vec2 p, vec3 d, float wide, int k, float px) {
+	k = clamp(k, 0, 11);
+	vec2 S = SHOP[k]; float sx = S.x / wide;
+	vec3 o = vec3(p.x * sx, p.y, 0.0), r = normalize(vec3(d.x * mix(1.0, sx, 0.5), d.y, max(d.z, 0.03)));
+	vec3 e = vec3(r.x > 0.0 ? S.x : 0.0, r.y > 0.0 ? 3.1 : 0.0, S.y);
+	vec3 t = (e - o) / (abs(r) + 1e-4) * sign(r + 1e-6);
+	vec3 h = o + r * min(max(t.x, 0.0), min(max(t.y, 0.0), t.z));
+	vec2 c = vec2(S.x * 0.5, 1.6), q = c + (h.xy - c) * 4.0 / (4.0 + h.z);
+	vec2 uv = clamp(vec2(q.x / S.x, 1.0 - q.y / 3.0), vec2(0.004), vec2(0.996));
+	float l = clamp(log2(max(px * sx * 1024.0 / S.x, 1.0)), 0.0, 6.0);
+	return textureLod(shops_t, (uv + vec2(float(k % 4), float(k / 4))) / vec2(4.0, 3.0), l).rgb;
+}
 vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
 	glow = vec3(0.0);
 	vec3 c = room(p, d, R, seed, kind, curtain, lit, glow);
 	if (kind < 1.5 || kind >= 4.0) {                                 // curtains, blinds
 		vec2 q = p + d.xy / max(d.z, 0.05) * 0.10;
 		float s = hash(vec2(seed, 21.0)), a = hash(vec2(seed, 33.0)), x = (q.x - w0) / max(w1 - w0, 0.1);
-		float folds = 0.5 + 0.5 * sin(q.x * (38.0 + 10.0 * a) + 1.8 * sin(q.x * 9.0 + seed));
+		float folds = 0.5 + 0.5 * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x))) * sin(q.x * (38.0 + 10.0 * a) + 1.8 * sin(q.x * 9.0 + seed));
 		float on = 0.0; vec3 cc = curtain;
 		if (s < 0.44) { float e = 0.10 + 0.36 * a; on = step(x, e) + step(1.0 - e * 0.8, x); cc *= mix(0.62, 1.0, folds); }
 		else if (s < 0.62) { on = 1.0; cc *= mix(0.72, 1.0, folds); }
-		else if (s < 0.84) { float e = R.y * (0.25 + 0.65 * a); on = step(e, q.y); float l = fract(q.y / 0.05); float f = clamp(fwidth(q.y / 0.05), 0.0, 1.0); cc *= mix(0.55 + 0.45 * smoothstep(0.0, 0.7, l), 0.78, f); }
+		else if (s < 0.84) { float e = R.y * (0.25 + 0.65 * a); on = step(e, q.y); float l = fract(q.y / 0.05); float f = smoothstep(0.12, 0.35, fwidth(p.y) / 0.05); cc *= mix(0.55 + 0.45 * smoothstep(0.0, 0.7, l), 0.78, f); }
 		on = clamp(on, 0.0, 1.0);
 		c = mix(c, cc * 0.62, on);
 		glow = mix(glow, curtain * vec3(1.0, 0.75, 0.48) * 0.42 * lit, on);

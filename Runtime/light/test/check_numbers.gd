@@ -18,6 +18,8 @@ func _init():
 	var d: PackedStringArray = a[3].split("-")
 	rig.set_time({"year": int(d[0]), "month": int(d[1]), "day": int(d[2])}, float(a[4]))
 	root.add_child(rig)
+	rig.overlay.visible = false
+	rig.env.glow_enabled = false
 	rig.env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	rig.env.ssao_enabled = false
 	rig.lens.enabled = false
@@ -30,7 +32,7 @@ func _init():
 		f.store_buffer(rig.gpu._rd.texture_get_data(rig.gpu._rid.sky, 0)))
 	RenderingServer.force_sync()
 	var v := func(x: Vector3): return [x.x, x.y, x.z]
-	out = {"card": [c.r / rig.kcd_to_picture(), c.g / rig.kcd_to_picture(), c.b / rig.kcd_to_picture()], "format": img.get_format(), "sun_dir": v.call(rig.state.sun_dir), "sun_klux": v.call(rig.sun_klux), "sky_klux": v.call(rig.sky_klux), "ev": rig.ev,
+	out = {"card": [c.r / rig.kcd_to_picture(), c.g / rig.kcd_to_picture(), c.b / rig.kcd_to_picture()], "format": img.get_format(), "sun_dir": v.call(rig.state.sun_dir), "sun_klux": v.call(rig.sun_klux), "sky_klux": v.call(rig.sky_klux), "ev": rig.ev, "vis": rig.vis,
 		"slug": a[1], "weather": a[2], "when": "%sT%02d:%02d" % [a[3], int(float(a[4])), int(fmod(float(a[4]), 1.0) * 60)]}
 	FileAccess.open(a[0] + ".json", FileAccess.WRITE).store_string(JSON.stringify(out))
 	quit()

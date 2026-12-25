@@ -5,7 +5,7 @@ uniform sampler2D t_orm : hint_default_white, filter_linear_mipmap_anisotropic, 
 uniform float car_wet = 0.0;
 uniform float car_dirt = 0.0;
 uniform float car_snow = 0.0;
-uniform float car_speed = 0.0;
+uniform bool turning = false;         // wheels: thrown clean of snow and standing drops, evenly wet
 uniform vec3 dust_color = vec3(0.115, 0.098, 0.078);
 uniform mat3 body_up = mat3(1.0);      // mesh to world, for "which way is up"
 varying vec3 v_pos;
@@ -32,15 +32,15 @@ void weather(inout Skin s, vec4 mark, vec3 p, vec3 n, float px) {
 	float dust = (mix(1.0, 0.18, smoothstep(0.12, 0.85, h)) + 0.25 * smoothstep(0.5, 1.0, up)) * mott * fine;
 	float dm = clamp(dirt * dust, 0.0, 1.0);
 	float sm = 0.0;
-	if (car_snow > 0.001) sm = smoothstep(0.30, 0.42, (smoothstep(0.15, 0.85, up) + (fbm(p * 18.0) - 0.5) * 0.9) * car_snow);
+	if (car_snow > 0.001 && !turning) sm = smoothstep(0.30, 0.42, (smoothstep(0.15, 0.85, up) + (fbm(p * 18.0) - 0.5) * 0.9) * car_snow);
 	s.dry = (1.0 - dm) * (1.0 - sm);
 	vec3 c = mix(s.color, s.color * 0.55, car_wet * mark.g);
 	c = mix(c, mix(dust_color, dust_color * 0.39, car_wet), dm);
-	float r = mix(s.rough, s.rough * 0.6, car_wet * mark.g); r = mix(r, 0.82, dm); s.rough = mix(r, 0.55, sm);
 	s.metal *= s.dry;
-	float film = car_wet * mix(1.0, 0.55, dm);
-	s.coat = mix(mix(s.coat * (1.0 - dm), 1.0, film), 0.0, sm); s.coat_rough = mix(s.coat_rough, 0.03, film);
-	if (car_wet > 0.01) {     // standing drops on level parts, runs on the sides; both lean the reflection and darken their rim
+	float film = car_wet * mix(1.0, 0.55, dm); float grain = smoothstep(0.22, 0.5, s.rough) * (1.0 - smoothstep(0.7, 1.0, s.coat));       // lacquer stays a sharp mirror under water, moulded grain does not
+	s.coat = mix(mix(s.coat * (1.0 - dm), 1.0, film), 0.0, sm); s.coat_rough = mix(s.coat_rough, turning ? 0.38 : mix(0.03, 0.32, grain), film);
+	float r = mix(s.rough, s.rough * 0.6, car_wet * mark.g); r = mix(r, 0.82, dm); s.rough = mix(r, 0.55, sm);
+	if (car_wet > 0.01 && !turning) {     // standing drops on level parts, runs on the sides; both lean the reflection and darken their rim
 		vec3 w = p + (h33(floor(p * 260.0)) - 0.5) * 0.0004; vec3 tilt = vec3(0.0);
 		for (int k = 0; k < 2; k++) {
 			float sc = k == 0 ? 150.0 : 380.0; vec3 q = w * sc; q.y *= mix(0.30, 1.0, smoothstep(0.2, 0.7, abs(up))); vec3 c0 = floor(q); vec3 o = fract(q) - 0.5 - (h33(c0) - 0.5) * 0.35;

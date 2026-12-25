@@ -15,7 +15,7 @@ func _init():
 	await process_frame
 	root.size = Vector2i(384, 216)
 	var e: Environment = rig.env
-	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; rig.lens.enabled = false; rig.air.enabled = false
+	rig.overlay.visible = false; rig.env.glow_enabled = false;e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; rig.lens.enabled = false; rig.air.enabled = false
 	var m: String = a[1]
 	e.ssao_enabled = m != "sky"; e.ssil_enabled = "ssil" in m; e.sdfgi_enabled = "sdfgi" in m; e.sdfgi_use_occlusion = "occ" in m; e.sdfgi_bounce_feedback = 0.5
 	if "fine" in m: e.sdfgi_min_cell_size = 0.2

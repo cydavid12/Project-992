@@ -72,14 +72,14 @@ class Tile:
         return s.P, m, z.reshape(129, 129).astype("<f4")
 def hash_(v): import zlib; return zlib.crc32(str(v).encode())
 def one(a):
-    (i, j), out = a; t = Tile(i, j); P, m, z = t.run(); n = sum(len(v) for v in P.values()) // 7
+    (i, j), out, grass = a; t = Tile(i, j); P, m, z = t.run(); P = {} if grass else P; n = sum(len(v) for v in P.values()) // 7
     if not n and not m[..., 0].any() and not m[..., 2].any(): return None
     cm.save(f"{out}/{i}_{j}.png", m); z.tofile(f"{out}/{i}_{j}.h"); json.dump(dict(corner=[i * T, 0, j * T], plants=P, wild="g_dune"), open(f"{out}/{i}_{j}.json", "w")); return [i, j, n]
 def main():
     global G, K
-    p = argparse.ArgumentParser(); p.add_argument("slug"); p.add_argument("--only"); p.add_argument("--out"); a = p.parse_args(); import wg_state; G, K = wg_state.load(a.slug); out = a.out or f"{ROOT}/cache/worlds/{a.slug}/nature"; os.makedirs(out, exist_ok=True); d = G.D["detail_box"]
+    p = argparse.ArgumentParser(); p.add_argument("slug"); p.add_argument("--only"); p.add_argument("--out"); p.add_argument("--grass", action="store_true", help="masks, heights and litter only: the tiles bring their own plants");  a = p.parse_args(); import wg_state; G, K = wg_state.load(a.slug); out = a.out or f"{ROOT}/cache/worlds/{a.slug}/nature"; os.makedirs(out, exist_ok=True); d = G.D["detail_box"]
     todo = [(i, j) for i in range(math.floor(d[0] / T), math.ceil(d[2] / T)) for j in range(math.floor(-d[3] / T), math.ceil(-d[1] / T))]
     if a.only: x0, y0, x1, y1 = map(int, a.only.split(",")); todo = [q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1]
-    with mp.get_context("fork").Pool(4) as pool: R = [r for r in pool.imap_unordered(one, [(q, out) for q in todo]) if r]
+    with mp.get_context("fork").Pool(4) as pool: R = [r for r in pool.imap_unordered(one, [(q, out, a.grass) for q in todo]) if r]
     f = f"{out}/index.json"; old = json.load(open(f))["tiles"] if a.only and os.path.exists(f) else []; k = {(r[0], r[1]) for r in R}; json.dump(dict(tile=T, wear=.6, tiles=sorted(R + [r for r in old if (r[0], r[1]) not in k])), open(f, "w")); print(len(R), "tiles,", sum(r[2] for r in R), "plants; most in one tile", max((r[2] for r in R), default=0))
 if __name__ == "__main__": main()

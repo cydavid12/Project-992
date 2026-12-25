@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 OUT = os.path.join(ROOT, "cache", "runtime", "vehicle", "traffic"); C3 = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 SUPER = ("wedge", "hyper", "gt", "roadster", "classic")
 CH = ["", "head", "drl", "tail", "brake", "turn_l", "turn_r", "reverse", "interior", "sign", "beacon", "tailbrake"]
-POWER = dict(head=40., drl=9., tail=1.0, brake=3.2, turn_l=3.4, turn_r=3.4, reverse=3., interior=.8, sign=1.6, beacon=8., tailbrake=3.2)       # radiance next to the Porsche's own lamps
+POWER = dict(head=40., drl=9., tail=1.0, brake=3.2, turn_l=3.4, turn_r=3.4, reverse=3., interior=.05, sign=.15, beacon=8., tailbrake=3.2)       # radiance next to the Porsche's own lamps
 MODE = dict(Paint=1, Accent=2, Livery=4, LiveryBox=5, Plate=6, Led=7, Rim=8, Helmet=9, Check=10, Cargo=11)
 LEVEL = [dict(err=.0008, nw=.03, small=.004), dict(err=.0025, nw=.05, small=.012), dict(err=.008, nw=.08, small=.05), dict(err=.03, nw=.12, small=.15)]
 BUDGET = {"car": (75000, 24000, 6000, 1500), "super": (120000, 36000, 8000, 1800), "large": (95000, 32000, 8000, 2000), "bike": (40000, 14000, 4000, 1000)}

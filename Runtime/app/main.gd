@@ -26,6 +26,7 @@ var _kinds := {}
 var _spare := {}
 var _label: Label
 var fall := Fall.new()
+var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
 var resumes := 0
 var off_map := 0
 var weather_fixed := {}       # the lab's weather; empty: the director's
@@ -36,6 +37,8 @@ var _cam_last := Vector3.ZERO
 func _ready() -> void:
 	opt = Options.new()
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
+		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	fixed_step = opt.num("step", 0.0)
@@ -43,8 +46,9 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "balanced"))
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	ocean = _part("res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
+	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean)
 	_load_traffic(); car.add_to_group("agents")
+	_link_worlds()
 	var capture := opt.has("shot") or opt.has("bench"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
@@ -69,7 +73,7 @@ func resume_after_gap() -> void:
 	if director == null: return
 	director.step(0.0, _clock())
 	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
-	_rebase(director.ego()); cam.cut(); _frame(0.0, true)
+	_rebase(director.ego()); cam.cut(); rig.cut(); _frame(0.0, true)
 
 func change_world(s: String, state: Dictionary) -> void:
 	open_world(s)
@@ -99,6 +103,17 @@ func civil_unix() -> float:
 	if clock_frozen >= 0.0: return clock_frozen + elapsed
 	return Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0 + clock_offset
 
+## The Mac app carries its worlds inside the bundle. Their files name each other as user://worlds/..., so that folder points into the bundle.
+## Renewed at every start, because the app may have moved. A world the user put there (a real folder) is left alone.
+func _link_worlds() -> void:
+	if OS.get_name() != "macOS": return
+	var inside := OS.get_executable_path().get_base_dir().path_join("../Resources/worlds").simplify_path(); var d := DirAccess.open(inside)
+	if d == null: return
+	DirAccess.make_dir_recursive_absolute("user://worlds"); var u := DirAccess.open("user://worlds")
+	for w in d.get_directories():
+		if u.is_link(w): u.remove(w)
+		if not u.dir_exists(w): u.create_link(inside.path_join(w), w)
+
 func open_world(s: String) -> void:
 	slug = s
 	var src: Object = null if opt.has("standins") else WorldSource.find(slug, opt.text("world-root"))
@@ -107,6 +122,13 @@ func open_world(s: String) -> void:
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
 	if src == null: src = StandinWorld.new()
+	if nature: nature.queue_free(); nature = null
+	if src is WorldSource and not opt.has("no-nature") and ResourceLoader.exists("res://nature/nature_world.gd") and DirAccess.dir_exists_absolute(src.dir.path_join("nature")):
+		var code: GDScript = load("res://nature/nature_world.gd")
+		if code.can_instantiate() and FileAccess.file_exists("res://nature_assets/species.json"):
+			nature = code.new(); add_child(nature)
+			if not nature.setup(src.dir.path_join("nature")): nature.queue_free(); nature = null
+			else: nature.set_quality(Presets.nature_detail(preset_name))
 	tiles.start(src)
 	if director: director.queue_free()
 	director = null
@@ -121,7 +143,7 @@ func open_world(s: String) -> void:
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
-	cam.cut(); _frame(0.0, true); _show_label()
+	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
 
 ## Put the car on a road with ground under it: at --at=x,z, else where it is if that is built, else on the built road farthest from any gap.
 func _start_inside(src: WorldSource) -> void:
@@ -174,7 +196,12 @@ func _frame(delta: float, eager: bool) -> void:
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	if nature: nature.follow(cam, origin)
+	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
+	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
+		# The sea has no textures until its first pass on the graphics chip; drawing it before that fails and can crash.
+		if ocean.get("_gpu"): ocean.visible = ocean._gpu.ready and ocean._disp.texture_rd_rid.is_valid()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
 	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
@@ -202,7 +229,7 @@ func _traffic_car(kind: String, id: int) -> Node3D:
 
 func _place_traffic(delta: float) -> void:
 	var seen := {}
-	for t: Dictionary in director.traffic():
+	for t: Dictionary in director.traffic() if not opt.has("no-traffic") else []:
 		seen[t.id] = true
 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, int(t.id))
 		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
@@ -218,6 +245,7 @@ func set_quality(n: String) -> void:
 	if not Presets.TABLE.has(n): n = "balanced"
 	preset_name = n; governor.tier = Presets.ORDER.find(n)
 	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
+	if nature: nature.set_quality(Presets.nature_detail(n))
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.

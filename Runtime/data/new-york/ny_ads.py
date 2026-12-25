@@ -5,7 +5,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = ROOT + "/cache/new-york/ads"
 SIZE = dict(T=(640, 960), W=(1080, 720), C=(384, 1280), R=(1600, 400))
 FONT = {"os": "new-york/font/Oswald.ttf", "bu": "new-york/font/Bungee.ttf", "li": "new-york/font/Limelight.ttf", "pa": "new-york/font/Pacifico.ttf",

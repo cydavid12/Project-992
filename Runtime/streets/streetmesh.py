@@ -128,35 +128,60 @@ def junction(MR, MP, legs, radius=6., narc=12, seed=0):
         E.append(dict(L=L, s=s, o=o, out=out, row=row, ang=np.arctan2(out[1], out[0]), left="left" if o > 0 else "right", right="right" if o > 0 else "left"))
     E.sort(key=lambda e: e["ang"]); ring = []; n = len(E)
     for i, e in enumerate(E):                       # counter-clockwise; driving in, the right-hand kerb is the counter-clockwise side
-        f = E[(i + 1) % n]; ring.append((e["row"], 0)); A, B = e["row"][-1], f["row"][0]; da, db = -e["out"], f["out"]; M_ = np.stack([da, -db], 1)
-        if abs(np.linalg.det(M_)) > .08:
-            k = np.linalg.solve(M_, B[:2] - A[:2]); X = A[:2] + da * k[0]
-            tt = np.linspace(0, 1, narc + 1)[:, None]; w = 2 * (1 - tt) * tt * .7; den = (1 - tt) ** 2 + w + tt ** 2; arc = ((1 - tt) ** 2 * A[:2] + w * X + tt ** 2 * B[:2]) / den
-        else: tt = np.linspace(0, 1, 5)[:, None]; arc = A[:2] * (1 - tt) + B[:2] * tt
-        z = A[2] + (B[2] - A[2]) * np.linspace(0, 1, len(arc)); arc = np.c_[arc, z]; ring.append((arc, 1))
-        q, q2 = e["L"].sides[e["right"]], f["L"].sides[f["left"]]
+        f = E[(i + 1) % n]; ring.append((e["row"], 0)); A, B = e["row"][-1], f["row"][0]; q, q2 = e["L"].sides[e["right"]], f["L"].sides[f["left"]]
+        wid = lambda q: q["bed"] + q["band"] + q["path"] if q["kerb"] > 0 else .6
+        arc, nr, outer = corner(A[:2], -e["out"], B[:2], -f["out"], radius, .16 + wid(q), .16 + wid(q2), narc); d = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(arc, axis=0), axis=1), 1e-4))]; arc = np.c_[arc, A[2] + (B[2] - A[2]) * d / max(d[-1], 1e-6)]; ring.append((arc, 1))
         if q["kerb"] > 0 and q2["kerb"] > 0:
-            S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(arc[:, :2], axis=0), axis=1))]; t = np.gradient(arc[:, :2], axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); nr = np.stack([t[:, 1], -t[:, 0]], 1); nr[0] = [-e["out"][1], e["out"][0]] if np.dot(nr[0], [-e["out"][1], e["out"][0]]) > 0 else [e["out"][1], -e["out"][0]]
-            cen = np.mean([x["row"].mean(0)[:2] for x in E], 0)
-            if np.dot(nr[len(nr) // 2], arc[len(arc) // 2, :2] - cen) < 0: nr = -nr
-            W = .16 + q["bed"] + q["band"] + q["path"]; W2 = .16 + q2["bed"] + q2["band"] + q2["path"]; lat = lambda out, ref: (lambda v: v if np.dot(v, ref) > 0 else -v)(np.array([-out[1], out[0]]))
-            ra, rb = lat(e["out"], nr[0]), lat(f["out"], nr[-1]); nr[0], nr[-1] = ra, rb; a0, b0 = A[:2] + ra * W, B[:2] + rb * W2; m = len(arc) // 2
-            det = np.stack([da, -db], 1); O = a0 + da * np.linalg.solve(det, b0 - a0)[0] if abs(np.linalg.det(det)) > .08 else (a0 + b0) / 2
-            tt = np.linspace(0, 1, len(arc)); outer = np.where(tt[:, None] < .5, a0 + (O - a0) * np.clip(tt[:, None] * 2, 0, 1), O + (b0 - O) * np.clip(tt[:, None] * 2 - 1, 0, 1)); wd = q["path"] + q["band"] + q["bed"]
+            S = d; wd = wid(q)
             def prof(s, u, dz, arc=arc, nr=nr, outer=outer, S=S, wd=wd):
                 i = lambda y: np.interp(s, S, y); base = np.stack([i(arc[:, 0]) + i(nr[:, 0]) * np.minimum(u, .16), i(arc[:, 1]) + i(nr[:, 1]) * np.minimum(u, .16)], -1); k = np.clip((u - .16) / wd, 0, 1.4)[..., None]
                 o = np.stack([i(outer[:, 0]), i(outer[:, 1])], -1); xy = base + (o - base) * k; return np.concatenate([xy, (i(arc[:, 2]) + dz)[..., None]], -1)
             h0, h1 = float(e["L"].hk(e["right"], np.array([e["s"]]))[0]), float(f["L"].hk(f["left"], np.array([f["s"]]))[0])
             sweep_side(MP, S, prof, lambda s, k=q["kerb"], h0=h0, h1=h1, l=S[-1]: np.minimum(k, np.minimum(h0 + np.asarray(s, float) / 1.2 * k, h1 + (l - np.asarray(s, float)) / 1.2 * k)), {**q, "paint": [[0, S[-1], q["corner_paint"]]] if q.get("corner_paint") else []}, seed + i)
     R = np.vstack([r if j == 0 else r[:-0 or None] for j, (r, _) in enumerate(ring)]); K = np.concatenate([np.full(len(r), k) for r, k in ring]); keep = np.r_[True, np.linalg.norm(np.diff(R, axis=0), axis=1) > 1e-3]; K2 = K.copy(); K2[1:] = np.maximum(K[1:], np.where(~keep[1:], K[:-1], 0)); R, K = R[keep], K[keep]
-    cen = np.array([*R[:, :2].mean(0), R[:, 2].mean() + .03]); R = np.vstack([R, R[:1]]); K = np.r_[K, K[0]]; rad = np.linalg.norm(R[:, :2] - cen[:2], axis=1)
+    cen = np.array([*fan_centre(R[:, :2]), R[:, 2].mean() + .03]); R = np.vstack([R, R[:1]]); K = np.r_[K, K[0]]; rad = np.linalg.norm(R[:, :2] - cen[:2], axis=1)
     f = np.array([1, .86, .6, .3, 0.])[None, :, None]; P = cen + (R[:, None] - cen) * f; e = np.minimum(np.where(K > 0, 0, 2.)[:, None] + rad[:, None] * (1 - f[..., 0]), 2.)
     MR.put(P, np.stack([P[..., 0], P[..., 1]], -1), np.stack([np.full(e.shape, 2.), e], -1), (0, 0, .55, SURF["plain"] / 255)); return cen, R
 
-def trim(half_a, half_b, radius, angle=np.pi / 2):
-    """Distance from the crossing of two centre lines to the end of the leg with half width half_a's neighbour half_b."""
-    return (half_b + radius) / max(np.sin(angle), .3)
+def unfolded(inner, outer, W):
+    """Smallest signed corner area of the strip between a kerb line and its back edge; negative = folded. Rows as sweep_side() cuts them."""
+    w = np.unique([0, .16 / W, min(1.5 / W, 1), min(2 / W, 1), .5, 1])[:, None, None]; g = inner + (outer - inner) * w; x = lambda u, v: u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]; d1, d2 = np.diff(g, axis=1), np.diff(g, axis=0)
+    return -max(x(d1[k], d2[:, m]).max() for k in (slice(None, -1), slice(1, None)) for m in (slice(None, -1), slice(1, None)))
 
+def corner(A, da, B, db, r, Wa, Wb, n=12):
+    """Kerb line from A to B between two arms (da, db: unit vectors into the junction). Returns points, unit normals towards the pavement, and the pavement's back edge.
+    Straight kerb, true arc of radius r, straight kerb; where the pavement is deeper than the radius its back edge is one sharp corner, so it cannot fold."""
+    side = lambda d, ref: (lambda v: v if v @ ref > 0 else -v)(np.array([-d[1], d[0]])); cr = da[0] * db[1] - da[1] * db[0]; c = float(np.clip(da @ db, -1, 1)); th = np.arccos(c); na, nb = np.array([-da[1], da[0]]) * -1, np.array([-db[1], db[0]])
+    if abs(cr) > .05: ka = ((B - A)[0] * -db[1] + (B - A)[1] * db[0]) / (-cr); kb = ((B - A)[0] * -da[1] + (B - A)[1] * da[0]) / (-cr); X = A + da * ka
+    ok = abs(cr) > .05 and th < np.radians(155) and ka > .05 and kb > .05 and cr < 0
+    if ok:
+        Pa, Pb = A + na * Wa, B + nb * Wb; O = Pa + da * (((Pb - Pa)[0] * -db[1] + (Pb - Pa)[1] * db[0]) / (-cr)); oa, ob = (O - Pa) @ da, (O - Pb) @ db; ok = oa > -.02 and ob > -.02
+    if ok:
+        t = min(r / np.tan(th / 2), ka * .98, kb * .98); re = t * np.tan(th / 2); C = X - da * t + na * re; a0, a1 = (np.arctan2(*(p - C)[::-1]) for p in (X - da * t, X - db * t)); a1 = a0 + (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
+        fi = np.linspace(a0, a1, n + 1); arc = C + re * np.stack([np.cos(fi), np.sin(fi)], 1); nn = -(arc - C) / max(re, 1e-6); la, lb = ka - t, kb - t
+        sa, sb = (np.unique(np.r_[0, np.clip(o, 0, l), np.linspace(0, l, 3)]) for o, l in ((oa, la), (ob, lb))); inner = np.vstack([A + da * sa[:-1, None], arc, (B + db * sb[:-1, None])[::-1]]); N = np.vstack([np.tile(na, (len(sa) - 1, 1)), nn, np.tile(nb, (len(sb) - 1, 1))])
+        mid = arc + nn * np.linspace(Wa, Wb, n + 1)[:, None] if re > max(Wa, Wb) + .05 else np.tile(O, (n + 1, 1)); outer = np.vstack([Pa + da * np.minimum(sa[:-1], max(oa, 0))[:, None], mid, (Pb + db * np.minimum(sb[:-1], max(ob, 0))[:, None])[::-1]]); first = (inner, N, outer)
+        if unfolded(inner, outer, Wa) > -1e-6: return first
+    # arms nearly in line, or a wide outside bend: two matching smooth curves
+    t = np.linspace(0, 1, n + 1)[:, None]; h = lambda P, Q, l: P * (2 * t ** 3 - 3 * t ** 2 + 1) + da * l * (t ** 3 - 2 * t ** 2 + t) + Q * (3 * t ** 2 - 2 * t ** 3) - db * l * (t ** 3 - t ** 2)
+    L = np.linalg.norm(B - A); Q0, Q1 = A + na * Wa, B + nb * Wb; Lo = np.linalg.norm(Q1 - Q0); best = None
+    for ki, ko in ((1, 1), (.7, .7), (.7, 1.2), (1.2, .7), (.4, .4), (.4, 1), (1, .4), (.4, 0), (0, .4), (0, 0)):   # softest first; the last one is straight
+        inner, outer = h(A, B, L * ki), h(Q0, Q1, Lo * ko); f = unfolded(inner, outer, Wa)
+        if best is None or f > best[0]: best = (f, inner, outer)
+        if f > 1e-4: break
+    _, inner, outer = best; N = outer - inner; return inner, N / np.linalg.norm(N, axis=1, keepdims=True), outer
+
+def fan_centre(R):
+    """A point that sees the whole outline (counter-clockwise), as far from every edge as possible."""
+    a, b = R, np.roll(R, -1, 0); d = b - a; L = np.linalg.norm(d, axis=1); k = L > 1e-6; a, d, L = a[k], d[k], L[k]; m = R.mean(0); s = np.ptp(R, axis=0) / 2; best = m
+    for z in (1., .25, .06):
+        g = best + np.stack(np.meshgrid(*[np.linspace(-1, 1, 17)] * 2), -1).reshape(-1, 2) * s * z; e = ((d[None, :, 0] * (g[:, None, 1] - a[None, :, 1]) - d[None, :, 1] * (g[:, None, 0] - a[None, :, 0])) / L).min(1); best = g[e.argmax()]
+    return best
+
+def trim(half_a, half_b, radius, angle=np.pi / 2, pave=3.8):
+    """How far from the crossing of two centre lines the arm with half width half_a must end, next to an arm half_b wide at `angle` (radians).
+    pave = depth of the deeper pavement (kerb .16 + bed + band + path). Take the largest value over both neighbours. Arms more than 150 degrees apart need none."""
+    return (half_b + half_a * np.cos(angle)) / np.sin(angle) + max(radius, pave) / np.tan(angle / 2)
 def pave_pos(L, side, s, x):
     """Point on the pavement of leg L: station s, x metres behind the kerb face. Same formula as sweep_side, so nothing floats or sinks."""
     q = L.sides[side]; e = L.edge(side); sg = -1 if side == "left" else 1; p = L.pos(np.array([float(s)]), np.array([e + sg * x]))[0]; h = float(L.hk(side, np.array([float(s)]))[0]); k = np.clip((x - .16) / 1.5, 0, 1)
