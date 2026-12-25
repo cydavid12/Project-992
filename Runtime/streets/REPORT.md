@@ -20,6 +20,7 @@ Tool values, all against the same ranges from 113 drives: grain 0.78 -> 1.09 (re
 - Two faults hid the surface: (1) decimals from JSON were lost when a material was saved, so every packed city showed the shader's default scans, not those in regions.json; (2) our pictures without a GPU had no anisotropic filter on the road.
 - Not the surface: the tone curve (AgX) gives a sunlit road about half the contrast of a plain sRGB curve (0.51 at L 74, 0.61 at L 67), and phone photographs are sharpened (dark rims about 20 percent of the step beside white paint).
 - Reads per pixel near the car, Miami: 17 before, 10 now, 4 more on a repair. Other places at most 17, as before. Street textures about 180 MB compressed.
+- Night (`road_night_before.jpg`, `road_night_after.jpg`, 1920 x 1080, reduced light quality): not solved. Grain 0.22 -> 0.26 (real 2.06), patches 0.26 -> 0.28 (real 1.82), large wear 0.60 -> 0.58 (real 2.07). The road between the lamps is nearly black (L 2, real 20 to 33), so its surface cannot show; the darker lane makes it a little darker still. Needs light first.
 - Still false: repairs are blobs with round corners (the wear map has half-metre pixels), no paver joints and no real lane direction in the shader, worn paint breaks in crosswise cuts, sandy strip at the kerb too even.
 
 ## What still looks like a game, worst first
