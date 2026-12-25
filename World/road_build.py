@@ -260,9 +260,10 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
         col = n.mix(col, n.gain(hue, val), n.mul(s1, expose))
     col = n.gain(col, n.lerp(gain, 1.0, link))
     # slow variation, polished wheel tracks, oil between them, bleached and dusty rims
-    col = n.gain(col, n.mul(n.lerp(.62, 1.38, batch), n.lerp(.70, 1.30, lane), n.lerp(.72, 1.28, macro), n.lerp(.80, 1.20, streak), n.add(1.0, tone_a)))
-    col = n.gain(col, n.lerp(1.10, n.lerp(.48, .74, streak), track))
+    col = n.gain(col, n.mul(n.lerp(.62, 1.38, batch), n.lerp(.70, 1.30, lane), n.lerp(.72, 1.28, macro), n.lerp(.64, 1.36, streak), n.add(1.0, tone_a)))
+    col = n.gain(col, n.lerp(1.08, n.lerp(.50, .84, streak), track))
     col = n.gain(col, n.lerp(1.0, .56, n.mul(oil, n.step(.34, .62, n.add(n.mul(lane, .5), n.mul(macro, .5))))))
+    col = n.mix(col, (1.10, .985, .80), track, "MULTIPLY")   # what is polished also mirrors the blue sky: keeps the sum neutral
     grit = n.noise(2.3, 4.0, .68)
     dirt = n.m("MULTIPLY", n.add(n.mul(dust, n.step(.25, .62, grit)), n.mul(sand, n.step(.40, .72, n.add(n.mul(lane, .6), n.mul(grit, .4))), n.inv(track), open_)),
                1.0, clamp=True)
@@ -279,9 +280,9 @@ def asphalt(name, tone, paint=None, patch=False, slug=""):
     col = n.mix(col, (.011, .010, .009), n.mul(crk, .93))
     height = n.mul(scan[2], 1.7) if scan else n.add(n.mul(s1, n.lerp(.55, 1.0, r1[1])), n.mul(s2, .35), n.mul(n.noise(260, 1.0), .25))
     height = n.mul(height, n.lerp(1.0, .55, track), n.lerp(1.0, .15, seal))
-    rough = n.add(n.lerp(.86, .64, track), n.mul(c_(macro), .16), n.mul(oil, -.10), n.mul(skid, -.12), n.mul(dirt, .18))
+    rough = n.add(n.lerp(.86, .73, track), n.mul(c_(macro), .16), n.mul(oil, -.10), n.mul(skid, -.12), n.mul(dirt, .18))
     rough = n.lerp(rough, n.lerp(.46, .74, edge), seal)
-    shine = n.lerp(n.lerp(.40, .46, track), .26, seal)
+    shine = n.lerp(.40, .22, seal)
     kw = {}
     if paint:
         # worn first where tyres cross it, chipped over stones, greyed by rubber; the older line shows as a ghost where the new coat has gone
