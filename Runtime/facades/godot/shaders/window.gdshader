@@ -10,7 +10,7 @@ float cover_ao(vec3 p, vec4 cv) {
 	float inx = smoothstep(cv.z - 0.3, cv.z + 0.3, p.x) * smoothstep(cv.w + 0.3, cv.w - 0.3, p.x);
 	float porch = smoothstep(cv.x + 0.05, cv.x - 0.25, p.y) * smoothstep(cv.y + 0.6, cv.y - 2.0, p.z) * step(-0.3, p.z) * inx;
 	float awn = smoothstep(cv.x - 0.7, cv.x - 1.1, p.y) * smoothstep(cv.y + 3.0, cv.y + 1.5, p.z) * step(cv.y, p.z) * inx * 0.35;
-	return 1.0 - 0.62 * porch - awn;
+	return 1.0 - 0.8 * porch - awn;
 }
 varying vec3 vt; varying vec3 wn; varying vec3 wv; varying vec3 lp;
 void vertex() {
@@ -34,9 +34,9 @@ void fragment() {
 	float fold = 0.72 + 0.28 * sin(cu.x * rw * 38.0 + sin(cu.y * 3.0 + seed) * 1.5);
 	if (!shop && kind < 0.75) {
 		if (ct < 0.28) { float a = 0.08 + rs2.x * 0.25, b = 0.08 + rs2.y * 0.25; float cv = step(cu.x, a) + step(1.0 - b, cu.x); cur = vec4(ccol * fold, min(cv, 1.0)); }
-		else if (ct < 0.46) { cur = vec4(vec3(0.9) * (0.8 + 0.2 * fold), 0.62); }
-		else if (ct < 0.68) { float lv = 0.15 + rs2.x * 0.75; float sl = fract(cu.y * size.y * 22.0); cur = vec4(vec3(0.82, 0.8, 0.74) * (0.55 + 0.45 * smoothstep(0.0, 0.5, sl)), step(lv, cu.y) * (0.75 + 0.25 * step(0.25, sl))); }
-		else if (ct < 0.84) { cur = vec4(ccol * fold * 0.95, step(rs2.z * 0.25, cu.x) * step(cu.x, 1.0 - rs2.x * 0.1)); }
+		else if (ct < 0.38) { cur = vec4(vec3(0.9) * (0.8 + 0.2 * fold), 0.62); }
+		else if (ct < 0.56) { float lv = 0.15 + rs2.x * 0.75; float sl = fract(cu.y * size.y * 22.0); cur = vec4(vec3(0.82, 0.8, 0.74) * (0.55 + 0.45 * smoothstep(0.0, 0.5, sl)), step(lv, cu.y) * (0.75 + 0.25 * step(0.25, sl))); }
+		else if (ct < 0.64) { cur = vec4(ccol * fold * 0.95, step(rs2.z * 0.25, cu.x) * step(cu.x, 1.0 - rs2.x * 0.1)); }
 	}
 	// the room: nearest of side walls, floor, ceiling, back wall
 	vec3 tA = (vec3(d.x > 0.0 ? rw : 0.0, d.y > 0.0 ? rh : 0.0, -dep) - p) / d; float t = min(min(tA.x, tA.y), tA.z); vec3 hit = p + d * t;
@@ -61,17 +61,19 @@ void fragment() {
 	float power = lit * (shop ? 1.4 : mix(0.25, 1.3, rs2.x) * mix(1.0, 0.45, tv));
 	vec3 roomL = col * lc * power * (0.5 + 0.9 * exp(-length(lpn) * 0.9)) + lc * lamp * power * 2.5;
 	vec3 inside = col * day; vec3 glow = roomL;
-	inside = mix(inside, cur.rgb * 0.8, cur.a); glow = mix(glow, cur.rgb * lc * power * 0.55, cur.a);
+	inside = mix(inside, cur.rgb * mix(0.34, 0.8, p992_night), cur.a * mix(0.8, 1.0, p992_night)); glow = mix(glow, cur.rgb * lc * power * 0.55, cur.a);
 	if (kind > 0.75) { inside = vec3(0.6, 0.62, 0.6); glow = lc * power * 0.5; }
 	// the street in the glass: sky comes from the engine's own reflection, the far side (trees, fronts, ground) is drawn here
 	vec3 V = normalize(wv); vec3 N = normalize(wn); vec3 R = reflect(V, N); float ndv = clamp(dot(-V, N), 0.0, 1.0);
 	float fr = 0.07 + 0.93 * pow(1.0 - ndv, 5.0); float az = atan(R.x, R.z);
-	float sky_h = 0.03 + 0.24 * texture(noise_t, vec2(az * 0.9, 0.3)).r * smoothstep(0.25, 0.6, texture(noise_t, vec2(az * 0.23, 0.7)).g) + 0.05 * texture(noise_t, vec2(az * 4.0, 0.1)).b;
+	float far_h = 4.0 + 11.0 * texture(noise_t, vec2(az * 0.9, 0.3)).r * smoothstep(0.25, 0.6, texture(noise_t, vec2(az * 0.23, 0.7)).g) + 2.0 * texture(noise_t, vec2(az * 4.0, 0.1)).b;
+	float sky_h = (far_h - lp.y) / 38.0;
 	float occ = smoothstep(sky_h + 0.03, sky_h - 0.03, R.y);
 	vec3 far = R.y < 0.0 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.3, 0.3, 0.28), smoothstep(0.0, -0.3, R.y)) : mix(vec3(0.10, 0.16, 0.05), vec3(0.30, 0.36, 0.14), texture(noise_t, vec2(az * 6.0, R.y * 5.0)).r);
 	if (COLOR.a < 0.5) { inside = vec3(0.03); glow = vec3(0.0); }
-	float mirror = clamp(fr * 2.2 + 0.12, 0.0, 1.0);
-	ALBEDO = mix(inside, far * (1.0 - 0.8 * p992_night), occ * mirror);
-	float cvr = cover_ao(lp, cover); AO = cvr; AO_LIGHT_AFFECT = 0.5; SPECULAR = 0.5 * (1.0 - occ * 0.9) * cvr; ROUGHNESS = 0.05; METALLIC = 0.0;
+	float mirror = clamp(fr * 2.2 + 0.2, 0.0, 1.0); float sky = (1.0 - occ) * (1.0 - p992_night);
+	float edge = min((1.0 - UV.y) * size.y / 0.09, min(UV.x, 1.0 - UV.x) * size.x / 0.05); float fshade = mix(0.5, 1.0, smoothstep(0.0, 1.0, edge));
+	ALBEDO = mix(inside * mix(1.0, 0.6, sky) * mix(0.62, 1.0, p992_night), far * (1.0 - 0.8 * p992_night), occ * mirror) * mix(fshade, 1.0, p992_night);
+	float cvr = cover_ao(lp, cover); AO = cvr; AO_LIGHT_AFFECT = 0.5; SPECULAR = mix(0.5, 1.0, sky) * (1.0 - occ * 0.9) * cvr; ROUGHNESS = 0.05; METALLIC = 0.0;
 	EMISSION = glow * p992_night * (1.0 - occ * mirror * 0.5) * 9.0 + far * flood.rgb * flood.a * 1.0 * occ * p992_night;
 }
