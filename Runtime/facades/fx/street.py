@@ -11,7 +11,7 @@ class Signs:
     """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font)."""
     def __init__(self, root, size=2048):
         from PIL import Image
-        self.root = root; self.size = size; self.im = Image.new("L", (size, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
+        self.root = root; self.size = size * 2; self.hsize = size; self.im = Image.new("L", (size * 2, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
 
     def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
         from PIL import Image, ImageDraw, ImageFont
@@ -29,15 +29,15 @@ class Signs:
                 x = pad - b[0]
                 for c in txt: d.text((x, pad - b[1]), c, 255, f); x += f.getlength(c) + spacing
             else: d.text((pad - b[0], pad - b[1]), txt, 255, f)
-        S = float(self.size)
+        S = float(self.size); T = float(self.hsize)
         if vertical:        # tall pieces stand side by side in the lower band of the sheet
             if self.vx + w > self.size - 8 and self.vy == 1130: self.vx = 8; self.vy = 1590
             if self.vx + w > self.size - 8 or h > 455: raise SystemExit("sign sheet is full (tall)")
-            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / S, (self.vx + w) / S, self.vy / S, w / h); self.vx += w + 6; self.done[k] = r; return r
+            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / T, (self.vx + w) / S, self.vy / T, w / h); self.vx += w + 6; self.done[k] = r; return r
         if self.x + w > self.size - 8: self.x = 8; self.y += self.rowh + 8; self.rowh = 0
         if self.y + h > 1125: raise SystemExit("sign sheet is full")
         self.im.paste(g, (self.x, self.y))
-        r = (self.x / S, (self.y + h) / S, (self.x + w) / S, self.y / S, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
+        r = (self.x / S, (self.y + h) / T, (self.x + w) / S, self.y / T, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
 
     def save(self, path):
         from PIL import Image, ImageFilter

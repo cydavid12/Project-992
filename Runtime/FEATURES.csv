@@ -427,9 +427,9 @@ LIV12,"Sun, moon, sunrise, sunset and season follow the clock",Operation 48,ligh
 LIV13,Volumetric natural clouds that evolve,Operation 48,light,open,
 LIV14,"Exposure adapts; no heavy bloom, blur or saturation",Operation 48,light,open,
 LIV15,"Reflections follow surroundings on car, glass and wet road",Operation 48,light,open,
-LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,
-LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,open,
-LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,
+LIV16,"Building classes, facade modules, aligned windows, real entrances",Operation 48,worldgen,open,"partly, rt/facades: Art Deco, Mediterranean, mid-century slab and shop-row families with real openings and entrances on the Miami set path (Handoff/renders/runtime/facades/variants_and_night.jpg); other places are worldgen classes"
+LIV17,"Rooms behind windows, varied window light by hour",Operation 48,worldgen,built,"rt/facades window shader on the Miami fronts (rooms, curtains, blinds, lamps; some lit at night, own colours): Handoff/renders/runtime/facades/ocean_drive_fronts.jpg; software rasteriser only"
+LIV18,"Roof equipment, fire escapes, balconies, signs",Operation 48,worldgen,open,"partly, rt/facades: balconies with rails, neon, blade, roof and shop signs on Miami fronts (Handoff/renders/runtime/facades/set_path_15th_to_5th.jpg); roof equipment is boxes only, no fire escapes"
 LIV19,"Roads with crossings, manholes, drains, repairs, bus stops, barriers, bridges",Operation 48,streets,open,
 LIV20,Traffic lights shown match traffic logic,Operation 48,streets,open,
 LIV21,Recognisable landmarks per place,Operation 48,venue,open,17 landmark assets ready; none placed
