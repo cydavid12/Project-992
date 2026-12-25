@@ -115,7 +115,7 @@ def variant(seed, umbrella, clear=False, near=False):
     c = v["colours"]  # a wet late-autumn night: mostly dark coats, now and then beige, grey, wine or navy
     dim = lambda q, top: [k * min(1., top / max(max(q), 1e-4)) for k in np.asarray(q, float)]
     mute = lambda q, s: [k * s + (1 - s) * float(np.mean(q)) for k in q]
-    for part, top in (("outer", (.16, .03, .045, .02, .07)[seed % 5]), ("top", .09), ("bottom", (.03, .018, .05)[seed % 3]), ("shoe", .02), ("umb", .05), ("accent", .10), ("skin", .27)):
+    for part, top in (("outer", (.16, .03, .045, .02, .07)[seed % 5]), ("top", .09), ("bottom", (.022, .014, .03)[seed % 3]), ("shoe", .02), ("umb", .05), ("accent", .10), ("skin", .27)):
         c[part] = mute(dim(c[part], top), .6)
     return v
 
@@ -187,7 +187,7 @@ def clutter(coll):
         s = 1 if r == 0 else -1
         lamp(coll, f"vending_{i}", "vending", (x + s * .06, y + s * .5, h + 1.2), (.9, .95), (s, 0, -.12))
     bike = bicycle().mesh("TK_Bicycle")
-    for i, (x, y, r) in enumerate(((-2.98, -9.2, .06), (-2.96, -8.6, -.04), (-3.0, -8.02, .1), (-3.35, 28.6, 1.35), (-3.4, 29.2, 1.42), (-3.3, 29.8, 1.3), (6.98, -3.4, 3.1), (7.0, -4.6, 3.2), (8.55, 26.6, 1.5), (-4.75, -13.4, .05), (7.05, 31.2, .05))):
+    for i, (x, y, r) in enumerate(((-2.98, -9.2, .06), (-2.96, -8.6, -.04), (-3.0, -8.02, .1), (-3.35, 28.6, 1.35), (-3.4, 29.2, 1.42), (-3.3, 29.8, 1.3), (6.98, -3.4, 3.1), (7.0, -4.6, 3.2), (8.55, 26.6, 1.5), (-4.75, -14.4, .05), (7.05, 31.2, .05))):
         inst(bike, f"TK_Bike_{i}", coll, (x, y, pave_h(y)), (0, .1, r))
     g = lambda y: pave_h(y)
     for x, y, r in ((FL + .35, -5.4, 0.), (FR - .35, -7.5, 3.14), (FL + .35, 32.6, 0)):

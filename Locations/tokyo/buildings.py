@@ -582,18 +582,25 @@ def rewall(o, wall):
 
 
 def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", style="zakkyo", shops=(("izakaya", 1., "h00"),),
-             gf=3.7, blades=(), sides=(None, None), detail=True, corner=None):
+             gf=3.7, blades=(), sides=(None, None), detail=True, corner=None, D=4.5):
     """One plot. at = ground point of the frontage's local origin; rot turns outward +X to the street.
     sides = first exposed storey of the y=0 and y=w flanks (None = hidden by a neighbour).
     corner = (flank index, [(kind, width m, sign)], [(graphic face, width, storey)]): shopfronts and wall signs on a side-road flank.
     shops = [(kind, width fraction, sign face)], blades = [(face, y, width)] stacked upward when they share y."""
     T = Matrix.Translation(at) @ Matrix.Rotation(rot, 4, "Z")
     P = lambda x, y, z: T @ Vector((x, y, z))
+    heroes = [k[5:] for k, *_ in (*shops, *(corner[1] if corner else ())) if k.startswith("hero:")]    # stocked shops of World/stores.py
+    if heroes:
+        import hero
+        gf = max(hero.top(k) for k in heroes)
     H = gf + floors * FH
     y = 0.
     for k, (kind, frac, sign) in enumerate(shops):
         sw = w * frac
-        rewall(shop(kind, sw, gf, rnd.randrange(10 ** 6), sign).obj(f"TK_shop_{name}_{k}", coll, P(0, y, 0), rot), wall)
+        if kind.startswith("hero:"):
+            hero.store(kind[5:], P(0, y + sw / 2, 0), rot); y += sw
+            continue
+        rewall(shop(kind, sw, gf, rnd.randrange(10 ** 6), sign, D).obj(f"TK_shop_{name}_{k}", coll, P(0, y, 0), rot), wall)
         if kind not in ("shutter", "lobby"):
             lamp(coll, f"shop_{name}_{k}", "shop", P(.1, y + sw / 2, 1.9), (sw * .8, 1.4), T.to_3x3() @ Vector((1, 0, -.75)))
         y += sw
@@ -616,6 +623,8 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
         b.box((-d, yy, gf if corner and corner[0] == (yy > 0) else 0), (-.2, yy + t, H if ex is None else gf + ex * FH), "TK_W_plaster", 0)
     b.box((-d, .1, H - .1), (-.02, w - .1, H), "TK_W_plaster", 0)
     b.box((-d, 0, 0), (-d + .1, w, H), "TK_W_plaster", 0)
+    if heroes:
+        b.box((-d, .1, gf - .06), (-.02, w - .1, gf), "TK_W_plaster", 0)
     for f in range(floors):
         z = gf + f * FH
         b.box((-.02, 0, z - .06), (.045, w, z + .06), "TK_W_plaster", .008)
@@ -643,11 +652,14 @@ def building(coll, rnd, name, at, rot, w, floors, d=9., wall="TK_W_plaster", sty
         r2 = rot + (math.pi / 2 if s else -math.pi / 2)
         cr = corner and corner[0] == s
         if cr:
-            x, out = -1.5, T.to_3x3() @ Vector((0, 1 if s else -1, 0))
+            x, out = -D - .25 if heroes else -1.5, T.to_3x3() @ Vector((0, 1 if s else -1, 0))
             yf = w if s else 0.
             c = B()
             c.box((x, yf - .12 if s else 0, 0), (-.2, yf if s else .12, gf), "TK_W_plaster", 0)
             for k, (kind, sw, sign) in enumerate(corner[1]):
+                if kind.startswith("hero:"):
+                    hero.store(kind[5:], P(x - sw / 2, yf, 0), r2); x -= sw
+                    continue
                 rewall(shop(kind, sw, gf, 77 + k, sign, 2.1).obj(f"TK_corner_{name}_{k}", coll, P(x if s else x - sw, yf, 0), r2), flank)
                 lamp(coll, f"corner_{name}_{k}", "shop", P(x - sw / 2, yf, 1.9) + out * .15, (sw * .8, 1.4), out + Vector((0, 0, -.6)))
                 x -= sw

@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--samples", type=int, default=20); ap.add_argument("--threshold", type=float, default=.03)
     ap.add_argument("--minutes", type=float, default=24.); ap.add_argument("--check", action="store_true")
     ap.add_argument("--border", default="", help="x0,x1,y0,y1 as fractions from the top left: render only this part")
+    ap.add_argument("--crops", default="", help="several borders name:x0,x1,y0,y1 separated by ; : one file each, f0000_name.png")
     ap.add_argument("--cam", default="", help="x,y,z,aim x,y,z,hfov: a still from another place, relative to the car")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     t0 = time.time(); size = [int(v) for v in a.size.split("x")]
@@ -99,6 +100,16 @@ def main():
             q[2] += (sum(len(x.data) * {"FLOAT_VECTOR": 12, "FLOAT_COLOR": 16, "FLOAT2": 8}.get(x.data_type, 4) for x in me.attributes)) / 1e6
         print("MESHES tris k, n, MB", sorted(((round(v[1] / 1e3), v[0], round(v[2]), k) for k, v in n.items()), reverse=True)[:26])
         print("TOTAL", sum(v[1] for v in n.values()), round(sum(v[2] for v in n.values())), "MB")
+        lit = {}                                              # triangles that Cycles puts into its light tree
+        for o in sc.objects:
+            if o.type == "MESH" and not o.hide_render:
+                mi = np.empty(len(o.data.polygons), "i"); o.data.polygons.foreach_get("material_index", mi); c = np.bincount(mi, minlength=1)
+                for i, sl in enumerate(o.material_slots):
+                    if sl.material and i < len(c) and sl.material.cycles.emission_sampling != "NONE":
+                        lit[sl.material.name] = lit.get(sl.material.name, 0) + int(c[i])
+        def glows(m):
+            return any(n.type == "EMISSION" or n.type == "BSDF_PRINCIPLED" and (n.inputs["Emission Strength"].is_linked or n.inputs["Emission Strength"].default_value > 0) for n in m.node_tree.nodes)
+        print("LIGHT TREE", sorted(((v, k) for k, v in lit.items() if glows(bpy.data.materials[k])), reverse=True)[:24], "lamps", sum(o.type == "LIGHT" and not o.hide_render for o in sc.objects))
         im = sorted(((round(i.size[0] * i.size[1] * (16 if i.is_float else 4) / 1e6), i.name, tuple(i.size)) for i in bpy.data.images if i.users), reverse=True)
         print("IMAGES", sum(q[0] for q in im), "MB", im[:30])
     if a.check:
@@ -128,6 +139,13 @@ def main():
             c.data.dof.use_dof, c.data.dof.focus_distance, c.data.dof.aperture_fstop = True, (Vector(v[3:6]) - Vector(v[:3])).length, 4.
             sc.camera = c
         r.filepath = f"{a.out}/.f{f:04d}.partial.png"
+        for q in a.crops.split(";") if a.crops else ():
+            n, b = q.split(":"); x0, x1, y0, y1 = (float(v) for v in b.split(","))
+            r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
+            r.filepath = f"{a.out}/f{f:04d}_{n}.png"; t2 = time.time()
+            bpy.ops.render.render(write_still=True); print("CROP", n, round(time.time() - t2, 1), "s, peak", hwm(), "GB", flush=True)
+        if a.crops:
+            continue
         bpy.ops.render.render(write_still=True)
         os.replace(r.filepath, f"{a.out}/f{f:04d}.png")
         log[str(f)] = dict(x, set_s=round(t1 - t, 1), render_s=round(time.time() - t1, 1), rss_gb=rss, peak_gb=hwm())
