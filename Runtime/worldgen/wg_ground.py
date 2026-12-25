@@ -22,6 +22,7 @@ import wg_net as N
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
 import steady                                                              # noqa: E402  rt/streets
 import street_paint                                                        # noqa: E402  rt/streets
+import roadside                                                            # noqa: E402  rt/streets
 
 G = 8.0                                   # lattice, metres; 256 / 8 = 32 cells per tile
 KERB = 0.15
@@ -755,6 +756,9 @@ class Ground:
         mid = (a + b) / 2
         far = mid + out * 1.6
         keep = shapely.contains_xy(self.slab, mid[:, 0], mid[:, 1]) & ~shapely.contains_xy(self.median.buffer(.3), far[:, 0], far[:, 1]) & ~shapely.contains_xy(self.kerbed(), mid[:, 0], mid[:, 1])
+        rail = [l.poly.buffer(1.) for l in self.links if not l.bridge and "right" in roadside.rules(self.D["slug"]).get("rails", {}).get(l.name, {}) and l.poly.intersects(B)]      # there a steel rail stands (rt/streets)
+        if rail:
+            keep &= ~shapely.contains_xy(unary_union(rail), mid[:, 0], mid[:, 1])
         for o in (.6, 1.6):
             keep &= ~shapely.contains_xy(self.car, *(mid + out * o).T) & ~shapely.contains_xy(self.bridge_poly.buffer(.8), *(mid + out * o).T)
         if not keep.any():

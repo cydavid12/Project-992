@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
-// One shader for all street furniture. COLOR = sRGB colour, alpha = class/255 (parts.CLS). UV metres (sign: atlas). UV2 = (height, blade index + 1 or 0)
+// One shader for all street furniture. COLOR = sRGB colour, alpha = class/255 (parts.CLS). UV metres (sign: atlas). UV2 = (height, blade index + 1, or 0, or minus the radius of a slim part)
 // INSTANCE_CUSTOM: r = signal state (0 red, 0.25 amber, 0.5 green, 0.75 dark), g = seed, b = street name index / 255 (0 = as modelled), a = wear 0..1
 #include "surface.gdshaderinc"
 uniform sampler2D signs_tex : source_color, filter_linear_mipmap_anisotropic;
@@ -14,14 +14,20 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return l
 float hand(vec2 p) { float d = cap(p, vec2(0., -.55), vec2(0., -.25), .30); for (int i = 0; i < 4; i++) { float x = -.27 + .18 * float(i); d = min(d, cap(p, vec2(x, -.15), vec2(x * 1.15, i == 0 ? .42 : i == 3 ? .50 : .68), .078)); } return min(d, cap(p, vec2(.24, -.45), vec2(.52, .05), .085)); }
 float man(vec2 p) { float d = length(p - vec2(.06, .72)) - .14; d = min(d, cap(p, vec2(.04, .40), vec2(0., -.05), .13)); d = min(min(d, cap(p, vec2(.0, -.1), vec2(.24, -.45), .08)), cap(p, vec2(.24, -.45), vec2(.26, -.85), .07)); d = min(min(d, cap(p, vec2(-.02, -.1), vec2(-.20, -.50), .08)), cap(p, vec2(-.20, -.50), vec2(-.42, -.82), .07)); d = min(min(d, cap(p, vec2(.08, .42), vec2(.36, .12), .06)), cap(p, vec2(.0, .42), vec2(-.32, .10), .06)); return d; }
 varying vec3 lp; varying vec3 ln; varying vec3 wpos; varying flat vec4 cu;
-void vertex() { lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
+uniform float slim_px : hint_range(0, 3) = 1.15;       // thinnest picture width of poles, arms and wires in pixels; 0 = as modelled
+varying flat float solid;                             // share of that width which is real: the rest is lightened toward the sky behind it
+void vertex() { lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; solid = 1.;
+	if (UV2.y < 0. && !IN_SHADOW_PASS && abs(PROJECTION_MATRIX[2][3]) > .5) {      // cameras only. A part thinner than a pixel is hit by some rows and missed by others: broken lines, then flicker
+		float need = slim_px * max(.1, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.)).z) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); solid = clamp(-UV2.y / max(need, 1e-6), 0., 1.); VERTEX += NORMAL * max(0., need + UV2.y); } }
 void fragment() {
 	float nt = max(night, p992_night); int k = int(COLOR.a * 255. + .5); vec3 c = pow(COLOR.rgb, vec3(2.2)); float wr = cu.a, up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz).y; vec2 q = vec2(lp.x + lp.z, lp.y) + cu.g * 37.;
 	float n1 = vnoise(q * 3.), n2 = vnoise(q * 19.), n3 = vnoise(q * 90.), streak = vnoise(vec2((lp.x - lp.z) * 26. + cu.g * 9., lp.y * 1.1)); float m = 0., r = .55, s = .5; vec3 em = vec3(0.);
 	if (k == 0) { r = .38 + .22 * n1 + .1 * wr; float ch = smoothstep(1.02 - .32 * wr, 1.06 - .32 * wr, .5 * n2 + .3 * n3 + .25 * n1); c = mix(c * (.88 + .2 * n1), mix(vec3(.16, .07, .035), vec3(.10, .10, .11), step(.5, n1)), ch); r = mix(r, .85, ch); }
-	else if (k == 1) { m = .55; r = .46 + .2 * n2; c *= .80 + .12 * n2 + .12 * streak; c = mix(c, vec3(.17, .09, .05), smoothstep(.80 - .1 * wr, .98, streak * .75 + n2 * .3) * .45 * wr); }
+	else if (k == 1) { m = .55; r = .46 + .2 * n2; c *= .80 + .12 * n2 + .12 * streak; c = mix(c, vec3(.17, .09, .05), smoothstep(.80 - .1 * wr, .98, streak * .75 + n2 * .3) * .45 * wr);
+		float dull = smoothstep(.30, .85, n1 * .55 + streak * .45); c *= mix(1., .70, dull * (.4 + .6 * wr)); m *= 1. - .5 * dull; r = mix(r, .72, dull * .6); }      // zinc dulls in patches and where rain runs
 	else if (k == 2) { r = .42 + .25 * n1; c *= .86 + .2 * n1; }
-	else if (k == 3) { r = .88; float g = vnoise(q * 160.); c *= .80 + .22 * n1 + .14 * g; c *= 1. - .16 * smoothstep(.55, .9, streak) * (1. - up); s = .4; }
+	else if (k == 3) { r = .88; float g = vnoise(q * 160.); c *= .80 + .22 * n1 + .14 * g; s = .4;
+		float side = 1. - abs(up), run = smoothstep(.30, .85, streak * .7 + n1 * .35), top = smoothstep(.0, 1., lp.y); c *= 1. - side * run * (.18 + .30 * wr) * (.45 + .55 * top); c = mix(c, vec3(.20, .135, .085), side * smoothstep(.40, .03, lp.y + .22 * streak) * (.25 + .3 * wr)); }      // grey-black runs from the top, rusty dark foot (photographs of the causeway)
 	else if (k == 4) { r = .78; float g = vnoise(vec2(UV.y * 90., UV.x * 3.) + cu.g * 11.); float g2 = vnoise(vec2(UV.x * 90., UV.y * 2.)); c *= .68 + .5 * mix(g, g2, .5); c = mix(c, vec3(dot(c, vec3(.4))) * 1.25, .35 * wr); }
 	else if (k == 5) { r = .08; c *= .5; s = .6; }
 	else if (k == 7) { vec2 u = UV; if (UV2.y > .5) { int b = int(cu.b * 255. + .5); b = b > 0 ? (b - 1) % 16 : int(UV2.y + .5) - 1; u = blades[b].xy + UV * blades[b].zw; } c = texture(signs_tex, u).rgb; r = .42; c *= .88 + .1 * n1; c *= 1. - .22 * wr * smoothstep(.5, .85, streak); c = mix(c, vec3(dot(c, vec3(.33))) + .04, .16 * wr); }
@@ -36,6 +42,7 @@ void fragment() {
 		em = on; }
 	// settled dirt: foot of everything, rain streaks, dust on top
 	float h = UV2.x; if (k != 6) { float foot = smoothstep(.55, .0, h + .25 * n1) * (.35 + .45 * wr); c = mix(c, c * .45 + vec3(.05, .042, .033) * .45, foot); r = mix(r, .9, foot); m *= 1. - foot; float dust = smoothstep(.7, .95, up) * (.18 + .3 * wr); c = mix(c, vec3(.27, .25, .215), dust); r = mix(r, .9, dust); }
+	c = mix(vec3(.62, .68, .74), c, mix(1., solid, .8)); m *= solid;
 	float wet = WET * (k == 6 ? 0. : 1.); r = mix(r, r * .45, wet); c *= 1. - .25 * wet; float sn = smoothstep(.45, .8, up + .2 * n2) * smoothstep(.1, .6, SNOW); c = mix(c, vec3(.82, .85, .9), sn); r = mix(r, .85, sn); m *= 1. - sn;
 	em *= nits;
 	ALBEDO = c; ROUGHNESS = clamp(r, .05, 1.); METALLIC = m; SPECULAR = s; EMISSION = em * (1. - sn * .3); AO = 1. - .45 * smoothstep(.12, .0, h) * (k == 6 ? 0. : 1.); AO_LIGHT_AFFECT = .5;

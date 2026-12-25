@@ -23,6 +23,7 @@ def walker(c, x, y, k, col, legs=1):
     c.line(q((0, -.27), (-.02, .05)), col, .15 * k); c.line(q((-.02, .05), (.16, .24), (.20, .48)), col, .085 * k); c.line(q((-.03, .05), (-.10, .27), (-.25, .46)), col, .085 * k)
     c.line(q((.02, -.27), (.20, -.10), (.30, -.02)), col, .06 * k); c.line(q((-.02, -.27), (-.19, -.12), (-.19, .06)), col, .06 * k)
 S = {}
+np_range = lambda a, b, d: [a + d * i for i in range(int((b - a) / d))]
 def sign(n, w, h, m, bg, shape="rect"):
     def deco(f): c = C(w, h, bg); f(c); S[n] = (c.im.resize((w, h), Image.LANCZOS), m, shape); return f
     return deco
@@ -65,6 +66,25 @@ def gantry(n, bg, rows, arrow=True):
     if arrow: [c.arrow(x, .39, x, .475, W_, .02) for x in (.27, .73)]
     S[n] = (c.im.resize((1024, 512), Image.LANCZOS), (4.9, 2.45), "rect")
 gantry("us_gantry_a", G, [("EAST", .065, .05), ("Coral Beach", .175, .095), ("Harbor Isle", .295, .095)]); gantry("us_gantry_b", G, [("Marina Exit", .10, .09), ("Port Tunnel", .22, .09), ("1 MILE", .36, .07)], False)
+# Guide signs of the two causeways: public place names, FDOT layout (left aligned lines, exit tab, yellow "exit only" foot), shields drawn as plain shapes.
+def shield(c, x, y, h, n):
+    """Red, white and blue route shield, centre x, y, height h in widths of the sign."""
+    P = lambda k: [(x + a * h * k, y + b * h * k) for a, b in ((-.30, -.50), (0, -.43), (.30, -.50), (.47, -.24), (.46, .06), (.30, .32), (0, .5), (-.30, .32), (-.46, .06), (-.47, -.24))]
+    c.poly(P(1), W_); c.poly(P(.93), (0, 63, 135)); top = [(px, min(py, y - .20 * h)) for px, py in P(.93)]; c.poly(top, R); c.d.line([(x - .44 * h) * c.k, (y - .20 * h) * c.k, (x + .44 * h) * c.k, (y - .20 * h) * c.k], fill=W_, width=int(.03 * h * c.k)); c.text(n, x, y + .06 * h, h * .40, W_, 700, h * .8)
+def guide(n, w, h, m, rows, route=None, arrows=(), only=None):
+    """rows [text, height] stacked and centred; only = text of the yellow foot."""
+    c = C(w, h, G); H = h / w; foot = .085 if only else 0; c.rr(.010, .030, W_, lw=.007); y = .035
+    if only: c.d.rounded_rectangle([.017 * c.k, (H - foot - .017) * c.k, (1 - .017) * c.k, (H - .017) * c.k], .02 * c.k, fill=Y); c.text(only[0], .28 if len(only) > 1 else .5, H - .017 - foot / 2, .046, K, 700, .34); [c.text(only[1], .74, H - .017 - foot / 2, .046, K, 700, .3) for _ in only[1:]]; c.arrow(.5, H - .017 - foot * .88, .5, H - .017 - foot * .1, K, .017) if len(only) > 1 else 0
+    if route: shield(c, .40, y + .085, .15, route[0]); c.text(route[1], .60, y + .09, .06, W_, 600, .3); y += .18
+    left = H - foot - y - (.10 if arrows else .02); tot = sum(z for _, z in rows); gap = max(.0, (left - tot) / (len(rows) + 1)); y += gap
+    for t, z in rows: c.text(t, .5, y + z / 2, z, W_, 600, .90); y += z + gap
+    [c.arrow(x, H - .115, x, H - .03, W_, .020) for x in arrows]; S[n] = (c.im.resize((w, h), Image.LANCZOS), m, "rect")
+guide("us_guide_a", 768, 480, (4.3, 2.69), [("Downtown Miami", .098)], ("395", "WEST"), (.27, .73)); guide("us_guide_b", 768, 384, (3.8, 1.9), [("Biscayne Blvd", .105), ("1/2 MILE", .075)]); guide("us_guide_c", 768, 384, (3.8, 1.9), [("Watson Island", .105)], None, (), ("EXIT", "ONLY"))
+guide("us_guide_d", 768, 480, (4.3, 2.69), [("Miami Beach", .108)], ("195", "EAST"), (.27, .73)); guide("us_guide_e", 768, 384, (3.8, 1.9), [("Alton Road", .110), ("1 MILE", .075)]); guide("us_guide_f", 768, 384, (3.8, 1.9), [("41 Street", .110)], None, (), ("EXIT", "ONLY"))
+guide("us_guide_g", 768, 480, (4.3, 2.69), [("Star Island", .100), ("Palm Island", .100), ("NEXT SIGNAL", .068)])
+simple("us_mile_5", 120, 300, (.25, .62), G, W_, [("MILE", .32, .24), ("5", 1.45, .75)], .03); simple("us_bridge", 400, 200, (1.2, .6), G, W_, [("Biscayne Bay", .25, .12)], .012); simple("us_no_stop", 240, 300, (.61, .76), W_, K, [("EMERGENCY", .28, .12), ("STOPPING", .58, .13), ("ONLY", .88, .15)], .018)
+@sign("us_object", 100, 300, (.30, .90), Y)      # striped marker at the start of a rail or wall: the stripes fall toward the traffic
+def _(c): [c.poly([(0, y), (1, y + 1), (1, y + 1.5), (0, y + .5)], K) for y in np_range(-1., 3., 1.)]
 def disc(n, face, m=.6, w=320): # European mandatory / prohibition discs
     c = C(w, w, (120, 122, 124)); face(c); S[n] = (c.im.resize((w, w), Image.LANCZOS), (m, m), "disc")
 def limit(v, f="ov"): return lambda c: (c.circ(.5, .5, .5, W_), c.circ(.5, .5, .49, None, R, .11), c.text(str(v), .5, .5, .38, K, 700, .62))

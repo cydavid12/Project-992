@@ -133,7 +133,7 @@ def scan(slug):              # measured trees, sizes of the plant models and the
     f = f"{ROOT}/{G.D.get('path', '')}"; LINE = LineString([(v[0], -v[2]) for v in json.load(open(f))["line"]]) if os.path.isfile(f) else None; shapely.prepare(G.car)
     if os.path.exists(f"{ROOT}/cache/worldgen/{slug}/props.pkl"):      # planned once by the street track; not worth a minute when it is not there
         sys.path.append(f"{ROOT}/Runtime/streets"); import wg_props; from scipy.spatial import cKDTree
-        q = [i[1][:2] for i in wg_props.Props(G, K).items if i[0].startswith(("lamp", "signal", "sign_", "street_names", "bus_shelter", "cabinet", "hydrant"))]; LAMPS = cKDTree(np.array(q)) if q else None
+        q = [i[1][:2] for i in wg_props.Props(G, K).items if i[0].startswith(("lamp", "signal", "sign_", "street_names", "bus_shelter", "cabinet", "hydrant", "line_pole", "gantry"))]; LAMPS = cKDTree(np.array(q)) if q else None
 def main():
     global G, K
     p = argparse.ArgumentParser(); p.add_argument("slug"); p.add_argument("--only"); p.add_argument("--out"); p.add_argument("--grass", action="store_true", help="masks, heights and litter only: the tiles bring their own plants");  a = p.parse_args(); import wg_state; G, K = wg_state.load(a.slug); scan(a.slug); out = a.out or f"{ROOT}/cache/worlds/{a.slug}/nature"; os.makedirs(out, exist_ok=True); d = G.D["detail_box"]

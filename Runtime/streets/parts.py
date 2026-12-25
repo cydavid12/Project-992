@@ -15,15 +15,16 @@ class Asset:
         if s.q > lod: return s
         P, N, U, T = (np.asarray(x) for x in g); R = np.eye(3) if R is None else R; P = P @ R.T + at; N = N @ R.T; n = len(P); c = np.zeros((n, 4)); c[:, :3] = rgb; c[:, 3] = CLS[cls] / 255
         A = P[T]; f = (np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * N[T].mean(1)).sum(1) < 0; T = np.where(f[:, None], T[:, ::-1], T)
-        s.V.append(np.hstack([P, N, U, np.c_[P[:, 2], np.full(n, extra)], c, np.zeros((n, 8))])); s.T.append(T + s.n); s.n += n; return s
+        s.V.append(np.hstack([P, N, U, np.c_[P[:, 2], np.broadcast_to(extra, n)], c, np.zeros((n, 8))])); s.T.append(T + s.n); s.n += n; return s
     def hit(s, shape, *a): s.col.append(dict(shape=shape, a=[round(float(x), 3) for x in a])) if s.q == 0 else 0; return s   # box: centre, size; cyl: x, y, z0, z1, r
     def arrays(s, pane=False):
         V, T = np.vstack(s.V).astype(np.float32), np.vstack(s.T).astype(np.uint32); g = np.abs(V[T[:, 0], 13] * 255 - 12) < .5; return V, T[g == pane]
     # shorthand
     def box(s, cls, rgb, c, size, b=.01, R=None, lod=2): return s.add(box(size, min(b, min(size) * .45), s.q), cls, rgb, c, R, lod)
-    def cyl(s, cls, rgb, x, y, z0, z1, r0, r1=None, lod=2, n=None): return s.add(lathe([(0, z0), (r0, z0), (r1 or r0, z1), (0, z1)], n or s.seg), cls, rgb, (x, y, 0), None, lod)
-    def lathe(s, cls, rgb, prof, at=(0, 0, 0), R=None, lod=2, n=None): return s.add(lathe(prof, n or s.seg), cls, rgb, at, R, lod)
-    def tube(s, cls, rgb, pts, r, lod=2, n=None, cap=True): return s.add(tube(pts, r, n or max(5, s.seg // 2 + 2), cap), cls, rgb, (0, 0, 0), None, lod)
+    # slim parts carry minus their radius in UV2.y: the shader keeps them at least about one pixel wide, so that far poles, arms and wires never break into steps
+    def cyl(s, cls, rgb, x, y, z0, z1, r0, r1=None, lod=2, n=None): return s.lathe(cls, rgb, [(0, z0), (r0, z0), (r1 or r0, z1), (0, z1)], (x, y, 0), None, lod, n, slim=max(r0, r1 or 0) < .13)
+    def lathe(s, cls, rgb, prof, at=(0, 0, 0), R=None, lod=2, n=None, slim=False): g = lathe(prof, n or s.seg); return s.add(g, cls, rgb, at, R, lod, -np.maximum(np.hypot(*g[0][:, :2].T), .001) if slim else 0.)
+    def tube(s, cls, rgb, pts, r, lod=2, n=None, cap=True): n = n or max(5, s.seg // 2 + 2); g = tube(pts, r, n, cap); q = np.broadcast_to(np.asarray(r, float), len(pts)); return s.add(g, cls, rgb, (0, 0, 0), None, lod, -np.r_[np.repeat(q, n + 1), *([np.full(n, q[0]), np.full(n, q[-1])] if cap else [])])
     def plate(s, face, c, R=None, back=(.45, .46, .47), scale=1., lod=2, cls="sign"):
         """Sign plate facing +y at rest; c = centre."""
         r = SIGN[face]; w, h = r["size"][0] * scale, r["size"][1] * scale; sh = r["shape"]; m = 16 if sh == "disc" and s.q < 2 else 8

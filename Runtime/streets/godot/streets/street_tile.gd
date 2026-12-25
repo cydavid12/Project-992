@@ -8,7 +8,8 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 	if a.begins_with("scan_"): return _scan(root, a.substr(5), rows)
 	var f: Dictionary = info[a]; var size: float = Vector3(f.max[0] - f.min[0], f.max[1] - f.min[1], f.max[2] - f.min[2]).length(); var bytes := 0
 	if level < 2 and f.get("lamps", []).size() > 0: _lamps(root, a, rows)
-	var tall: bool = f.max[2] > 0.3 and not a.begins_with("wbeam")   # studs, glue rounds, leaves, humps and the thin steel rail throw no shadow that can be seen
+	var tall: bool = f.max[2] > 0.3 and not a.begins_with("wire")   # studs, glue rounds, leaves, humps and wires throw no shadow that can be seen
+	var low: bool = f.max[2] < 1.2 and size > 3.0                    # rails and barriers: shadow only from the nearest cells, where it is wider than a few pixels
 	var plain: Mesh = null
 	for m: Array in meshes: if m[2] == 1 and not m[1]: plain = m[0]
 	var bins := {}
@@ -27,15 +28,15 @@ static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array,
 				continue
 			if size < 0.4 and l > 0: continue
 			var near_shadow: bool = l == 0 and tall and not m[1] and plain != null      # beside the car the simpler second level throws the shadow: same outline, about half the triangles; not named after a lamp, or rt/light would light it
-			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and tall and not near_shadow and (l == 0 or l == 1 and size > 2.0 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
+			_batch(root, "%s_%d_%d_%d" % [a, c.x, c.y, l], m[0], bins[c], from[l], to[l], not m[1] and tall and not low and not near_shadow and (l == 0 or l == 1 and size > 2.0 or size > 3.0), pane if m[1] else mat); bytes += bins[c].size() * 64
 			if near_shadow: _batch(root, "%s_%d_%d_s" % [a.replace("lamp_", "post-"), c.x, c.y], plain, bins[c], from[0], to[0], true, mat); (root.get_child(-1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; bytes += bins[c].size() * 64
 	return bytes
 ## Names start with f_ so that rt/light does not adopt these lamps a second time: it gets them from the group.
 static func _batch(root: Node3D, n: String, mesh: Mesh, rows: Array, from: float, to: float, shadow: bool, mat: Material) -> void:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = rows.size(); var mid := Vector3.ZERO
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = rows.size(); var mid := Vector3.ZERO; var span := n.begins_with("wire")      # a wire's scale is the distance between its poles
 	for r: Array in rows: mid += Vector3(r[0], r[1], r[2]) / rows.size()
 	for i in rows.size():
-		var r: Array = rows[i]; mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])).scaled(Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2]) - mid)); mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
+		var r: Array = rows[i]; mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])) * Basis.from_scale(Vector3(r[4], 1.0, 1.0) if span else Vector3.ONE * float(r[4])), Vector3(r[0], r[1], r[2]) - mid)); mm.set_instance_custom_data(i, Color(r[5], r[6], r[7], r[8]))
 	var m := MultiMeshInstance3D.new(); m.name = "f_" + n; m.multimesh = mm; m.material_override = mat; m.position = mid; m.visibility_range_begin = from; m.visibility_range_end = to
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m); m.owner = root
 

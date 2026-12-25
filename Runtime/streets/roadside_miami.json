@@ -1,0 +1,34 @@
+{
+ "_": "Places of the guide signs along the set drive (km), of the lines and the spacing of small signs are chosen after the general look of these roads, not surveyed.",
+ "rails": {"MacArthur Causeway": {"median": "wbeam"}, "Julia Tuttle Causeway": {"median": "wbeam_wood", "right": "wbeam_wood"}},
+ "median_barrier": ["MacArthur Causeway", "Julia Tuttle Causeway"],
+ "guides": [
+  {"km": 4.92, "assets": ["sign_cantilever"]},
+  {"km": 5.55, "assets": ["gantry_east_18", "gantry_east_22", "sign_cantilever_e"], "other": true},
+  {"km": 6.72, "assets": ["gantry_west_18", "gantry_west_22", "sign_cantilever_c"]},
+  {"km": 7.55, "assets": ["sign_cantilever_c"]},
+  {"km": 21.35, "assets": ["gantry_east_18", "gantry_east_22", "sign_cantilever_e"]},
+  {"km": 22.05, "assets": ["gantry_west_18", "gantry_west_22", "sign_cantilever_c"], "other": true},
+  {"km": 23.05, "assets": ["sign_cantilever_e"]},
+  {"km": 24.55, "assets": ["sign_cantilever_f"]}
+ ],
+ "signs": [
+  {"asset": "sign_us_speed_45", "every": 950, "on": ["MacArthur Causeway"]},
+  {"asset": "sign_us_speed_55", "every": 1100, "on": ["Julia Tuttle Causeway"]},
+  {"asset": "sign_us_no_stop", "every": 620, "on": ["MacArthur Causeway", "Julia Tuttle Causeway"]},
+  {"asset": "sign_us_mile", "every": 322, "on": ["MacArthur Causeway", "Julia Tuttle Causeway"]},
+  {"asset": "sign_us_bridge", "every": 1400, "on": ["MacArthur Causeway", "Julia Tuttle Causeway"]}
+ ],
+ "lines": {
+  "Northwest 2nd Avenue": {"side": [-1, 0.05], "step": 36, "poles": ["line_pole_square", "line_pole_square", "line_pole_wood"]},
+  "Northwest 1st Place": {"side": [-1, 0.05], "step": 33, "poles": ["line_pole_wood", "line_pole_wood", "line_pole_can"]},
+  "Northwest 21st Street": {"side": [0.05, 1], "step": 33, "poles": ["line_pole_wood"]},
+  "Northwest 36th Street": {"side": [0.05, 1], "step": 38, "poles": ["line_pole_square"]},
+  "Northeast 36th Street": {"side": [0.05, 1], "step": 38, "poles": ["line_pole_square", "line_pole_wood"]},
+  "Northwest 24th Street": {"side": [0.05, 1], "step": 34, "poles": ["line_pole_wood", "line_pole_can"]},
+  "Northwest 27th Street": {"side": [0.05, 1], "step": 34, "poles": ["line_pole_wood"]},
+  "Northwest 29th Street": {"side": [0.05, 1], "step": 36, "poles": ["line_pole_square"]},
+  "Southwest 2nd Avenue": {"side": [-1, 0.05], "step": 38, "poles": ["line_pole_square"]},
+  "Southwest 3rd Street": {"side": [0.05, 1], "step": 36, "poles": ["line_pole_square", "line_pole_wood"]}
+ }
+}
