@@ -16,12 +16,20 @@ Options (after a lone `--`): `--world=<slug> --world-root=<dir> --time=HH:MM|YYY
 
 Checks: `timeout 60 godot --headless --path . -s tests/run.gd` (logic), `tests/desktop.sh 2` (wallpaper rules against a scripted Mac),
 `timeout 50 godot --headless --path . -s tests/hitch.gd` (main-thread time of streaming, run alone).
+**Profile** (where the time of a frame goes; one thing off at a time at six fixed spots of the Miami drive). On the Mac, from the project folder, nothing else drawing:
+```
+godot --path Runtime/app --audio-driver Dummy -- --profile --out="$PWD/cache/profile"
+```
+It fills the screen, stops by itself (hard limit 330 s from the start, `--limit=`), exit code 0, and writes `profile.md`, `report.json` and one picture per spot into the folder; nothing on the Desktop.
+`godot --gpu-profile --path Runtime/app --audio-driver Dummy -- --profile=passes --out=...` gives instead the milliseconds of every render pass at each spot, without switches.
+Fewer: `--spots=ocean-day,brickell --switches=ssr,plants`; fixed frame counts for the software renderer: `--frames=2 --settle=3 --warm=8`. Switches and spots: top of `core/profile.gd`.
 Benchmark: `tools/play.sh 480x312 -- --bench=5 --out=/abs/folder --sections=battery-day,balanced-night`. Package for the owner: `tools/package_mac.sh`
 (needs `setup_linux.sh --templates`), result `build/Project-992-mac.zip`. What is and is not proven on the Mac: `MAC.md`.
 
 ## Put everything together (milestone M1)
 `Runtime/worldgen/build.sh miami first`, `Runtime/director/build_all.sh miami-core miami`, `Runtime/streets/prepare.sh bptc 2048`, then `tools/plug_in.sh` (`--status` lists what is missing).
-Street surfaces new or changed: run the world build with `P992_MATS=1`. `--at=x,z` starts at a point, `--weather=clear|overcast|fog|rain|snow` fixes the weather, `--no-ocean` and `--no-traffic` leave a part out.
+Street surfaces new or changed: run the world build with `P992_MATS=1`. `--km=12.3` starts that far along the set drive (its length and streets: `<slug>.path.json`), `--at=x,z` at the nearest point of the set drive, at most 200 m away (a world without a set drive: the nearest road). What cannot be met ends with one `P992 ERROR` line and exit code 2. Every picture prints kilometre, street, position and the car's height over the drawn road; more than 0.5 m, or no road there, is a `P992 ERROR` line too.
+ `--weather=clear|overcast|fog|rain|snow` fixes the weather, `--no-ocean` and `--no-traffic` leave a part out.
 The packed world needs a drawing Godot, not `--headless` (texture arrays would be saved empty). Here a picture of the full city needs 11 GB or more: run one at a time, with swap (`fallocate -l 24G /swap992; chmod 600 /swap992; mkswap /swap992; swapon /swap992`).
 That is the software driver, not the app: the same scene takes 1.1 GB without a renderer, plus the graphics data that the shot line prints (city alone 1.2 GB).
 `Runtime/light` replaces the former sky of the app; the project uses physical light units (lux, nits).

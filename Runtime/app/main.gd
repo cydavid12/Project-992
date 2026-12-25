@@ -35,9 +35,11 @@ var _script_ms := 0.0
 var worst_ms := 0.0
 var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
 var _cam_last := Vector3.ZERO
+var refused := ""              # why --at or --km cannot be met; the app then stops with exit code 2
 
 func _ready() -> void:
 	opt = Options.new()
+	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n)
@@ -54,11 +56,12 @@ func _ready() -> void:
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
-	var capture := opt.has("shot") or opt.has("bench") or opt.has("endurance"); var installed := WorldSource.installed(opt.text("world-root"))
+	var capture := opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
+	if refused != "": set_process(false); printerr("P992 ERROR ", refused); get_tree().quit(2); return
 	if venue: add_child(venue)
-	var helper: Node = load("res://core/capture.gd" if opt.has("shot") or opt.has("bench") else "res://core/endurance.gd" if opt.has("endurance") else "res://core/wallpaper.gd").new(); helper.set("main", self)
+	var helper: Node = load("res://core/profile.gd" if opt.has("profile") else "res://core/capture.gd" if opt.has("shot") or opt.has("bench") else "res://core/endurance.gd" if opt.has("endurance") else "res://core/wallpaper.gd").new(); helper.set("main", self)
 	if not capture:
 		if opt.has("world"): helper.settings.values.place = slug
 		AudioServer.set_bus_mute(0, not helper.settings.values.audio)
@@ -104,7 +107,7 @@ func _set_clock(at := opt.text("time")) -> void:
 		if not "T" in t: t = Time.get_date_string_from_unix_time(int(now)) + "T" + t
 		if t.count(":") == 1: t += ":00"
 		clock_offset = Time.get_unix_time_from_datetime_string(t) - now
-	if opt.has("shot") or opt.has("bench") or fixed_step > 0.0: clock_frozen = now + clock_offset - elapsed
+	if opt.has("shot") or opt.has("bench") or opt.has("profile") or fixed_step > 0.0: clock_frozen = now + clock_offset - elapsed
 
 func civil_unix() -> float:
 	if clock_frozen >= 0.0: return clock_frozen + elapsed
@@ -148,16 +151,31 @@ func open_world(s: String) -> void:
 		director = (load("res://standin/director.gd") as GDScript).new()
 		if not "director" in standins: standins.append("director")
 	add_child(director)
-	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("lab")), "state_dir": "user://state"})
+	director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab")), "state_dir": "user://state"})
 	if src is WorldSource and director.get("core"): _start_inside(src)
+	elif opt.has("at") or opt.has("km"): refused = "--at and --km need a built world with a road graph; there is none for %s" % slug
+	if refused != "": return
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
 	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
 
-## Put the car on a road with ground under it: at --at=x,z, else where it is if that is built, else on the built road farthest from any gap.
+## Put the car on a road with ground under it: at --km=12.3 (along the set drive) or --at=x,z (the nearest point of the set drive within 200 m; in a
+## world without a set drive the nearest road), else where it is if that is built, else on the built road farthest from any gap.
 func _start_inside(src: WorldSource) -> void:
-	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z)
-	if opt.has("at"): var q := opt.text("at").split(","); at = Vector2(float(q[0]), float(q[1]))
+	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z); var way := SetPath.of(director.core)
+	if opt.has("km") or opt.has("at"):
+		if opt.has("km"):
+			if way == null: refused = "--km needs a set drive; %s has none" % slug; return
+			var there := way.at_km(opt.num("km")) if opt.text("km").is_valid_float() else {}
+			if there.is_empty(): refused = "--km=%s is not on the set drive of %s, which is %.2f km long" % [opt.text("km"), slug, way.length / 1000.0]; return
+			_start_on(there); return
+		var q := opt.text("at").split(",")
+		if q.size() != 2 or not q[0].is_valid_float() or not q[1].is_valid_float(): refused = "--at=%s is not two numbers x,z" % opt.text("at"); return
+		at = Vector2(float(q[0]), float(q[1]))
+		if way:
+			var near_way := way.nearest(at.x, at.y)
+			if near_way.is_empty(): refused = "--at=%s is more than %d m from the set drive of %s" % [opt.text("at"), int(SetPath.REACH), slug]; return
+			_start_on(near_way); return
 	elif FileAccess.file_exists("res://director/paths/%s.json" % slug) and src.depth(at.x, at.y) > 0: return      # the director starts on its set path
 	elif src.depth(at.x, at.y) >= 2: return
 	else: at = src.middle()
@@ -168,8 +186,28 @@ func _start_inside(src: WorldSource) -> void:
 		for i in int(g.edge_len[k] / 10.0) - 1:
 			var p: Vector3 = g.pos(lane, 10.0 + i * 10.0); var d := Vector2(p.x, p.z).distance_to(at)
 			if d < near: near = d; best = k; best_s = 10.0 + i * 10.0
-	if best < 0: push_warning("no road near %s" % at); return
-	var st: Dictionary = director.save_state(); st.edge = best; st.s = best_s; director.load_state(st)
+	if best < 0:
+		if opt.has("at"): refused = "--at=%s: no road of %s within 400 m" % [opt.text("at"), slug]
+		else: push_warning("no road near %s" % at)
+		return
+	_start_on({"edge": best, "s": best_s})
+
+func _start_on(there: Dictionary) -> void:
+	var st: Dictionary = director.save_state(); st.edge = there.edge; st.s = there.s
+	if there.has("i"): st.path_i = there.i
+	director.load_state(st)
+
+## Where the car really is: position, kilometre and street of the set drive, and its height over the drawn road (more than 0.5 m is an error line).
+func whereabouts() -> Dictionary:
+	var e: Dictionary = director.ego(); var out := {"x": snappedf(e.x, 0.1), "y": snappedf(e.y, 0.01), "z": snappedf(e.z, 0.1), "km": -1.0, "street": "", "above_road_m": NAN}
+	var way := SetPath.of(director.core) if director.get("core") else null; var there := way.nearest(e.x, e.z) if way else {}
+	if not there.is_empty(): out.km = snappedf(there.km, 0.01); out.street = way.street(there.km)
+	var t := Vector2i(floori(e.x / tiles.tile_size), floori(e.z / tiles.tile_size))
+	if tiles.loaded.has(t) and tiles.source is WorldSource: out.above_road_m = snappedf(SetPath.gap(tiles.loaded[t].node, Vector3(e.x - origin[0], e.y - origin[1], e.z - origin[2])), 0.01)
+	print("P992 at km %.2f %s, x %.1f y %.2f z %.1f, car over road %s m" % [out.km, out.street, out.x, out.y, out.z, out.above_road_m])
+	if is_nan(out.above_road_m) and tiles.source is WorldSource: printerr("P992 ERROR no road is drawn under the car at x %.1f z %.1f (%s)" % [out.x, out.z, slug])
+	if absf(out.above_road_m) > 0.5: printerr("P992 ERROR the car is %.2f m %s the road at x %.1f z %.1f (%s)" % [absf(out.above_road_m), "above" if out.above_road_m > 0.0 else "below", out.x, out.z, slug])
+	return out
 
 func _clock() -> Dictionary:
 	var c := civil_unix()
