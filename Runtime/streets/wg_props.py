@@ -13,9 +13,9 @@ yaw_to = lambda d: math.atan2(-d[0], d[1])
 class Props:
     def __init__(self, G, K=None, region=None):
         self.G, self.R = G, RULES[region or G.D["slug"]]; self.items, self.pts, self.rad, self.trees, self.why = [], [], [], [], {}
-        self.houses = STRtree(G.blds); shapely.prepare(G.car); self.keep = shapely.unary_union([l.poly for l in G.bridges]) if G.bridges else shapely.Polygon(); self.ramps = np.asarray(G.ramps).reshape(-1, 2); self.jt = STRtree([j["area"] for j in G.juncs]); self.grid = {}
+        import wg_common as C; from scipy.spatial import cKDTree; self.houses = STRtree(G.blds); self.car, self.land, self.med = C.Local(G.car), C.Local(G.land), C.Local(G.median); self.car_tree = STRtree(self.car.parts); self.keep = shapely.unary_union([l.poly for l in G.bridges]) if G.bridges else shapely.Polygon(); self.ramps = np.asarray(G.ramps).reshape(-1, 2); self.rk = cKDTree(self.ramps) if len(self.ramps) else None; self.jt = STRtree([j["area"] for j in G.juncs]); self.grid = {}
         # the same district with the same rules gives the same result: kept in cache/worldgen/<slug>/props.pkl (30 to 80 s saved per build)
-        import hashlib, pickle, wg_common as C
+        import hashlib, pickle
         h = hashlib.sha256(repr((G.D["slug"], region, [(l.id, round(l.length, 3), round(float(l.ul.sum() + l.ur.sum()), 3)) for l in G.links], len(G.blds), self.ramps.round(2).tolist())).encode())
         for f in ("wg_props.py", "furniture.json", "placement_rules.json"): h.update(open(os.path.join(HERE, f), "rb").read())
         p = C.out(G.D["slug"], "props.pkl"); k = pickle.load(open(p, "rb")) if os.path.exists(p) else [None]
@@ -25,12 +25,14 @@ class Props:
         for it in self.items: self.by.setdefault((math.floor(it[1][0] / T), math.floor(-it[1][1] / T)), []).append(it)
     # ---- tests
     def house(self, p): i = self.houses.query_nearest(Point(p), max_distance=30, return_distance=True); return float(i[1][0]) if len(i[1]) else 30.
+    def car_near(self, c, r=70):
+        b = shapely.box(c[0] - r, c[1] - r, c[0] + r, c[1] + r); q = [self.car.parts[i].intersection(b) for i in self.car_tree.query(b)]; g = shapely.union_all(q) if q else shapely.Polygon(); shapely.prepare(g); return g
     def ok(self, p, r, wall=1.35, road=.2, ramp=1.7):
-        q = Point(p); d = self.G.car.distance(q)
+        q = Point(p); d = self.car.distance(q)
         if d < r + road: return self.no("road")
         if self.house(p) < r + wall: return self.no("wall")
-        if len(self.ramps) and np.hypot(*(self.ramps - p).T).min() < r + ramp: return self.no("ramp")
-        if not self.G.land.contains(q): return self.no("water")
+        if len(self.ramps) and self.rk.query(p)[0] < r + ramp: return self.no("ramp")
+        if not self.land.contains(q): return self.no("water")
         k = (int(p[0] // 4), int(p[1] // 4))
         for a in range(-1, 2):
             for b in range(-1, 2):
@@ -44,7 +46,7 @@ class Props:
     def litter(self, p, h, rng):
         """Fallen leaves by a tree and in the gutter; never in the way of anything, so no test."""
         if self.R.get("litter", .5) < rng.random(): return
-        z = float(self.G.H(p[None])[0]) + (0. if self.G.car.contains(Point(p)) else float(self.G.kerb_h(p[None])[0])); self.items.append(("leaf_litter", (p[0], p[1], z), yaw_to(h) + math.pi / 2, [0, round(float(rng.random()), 3), 0, .5, 0, 0]))
+        z = float(self.G.H(p[None])[0]) + (0. if self.car.contains(Point(p)) else float(self.G.kerb_h(p[None])[0])); self.items.append(("leaf_litter", (p[0], p[1], z), yaw_to(h) + math.pi / 2, [0, round(float(rng.random()), 3), 0, .5, 0, 0]))
     def rng(self, *k): return np.random.default_rng(zlib.crc32(repr((self.G.seed, *k)).encode()))
     # ---- junctions
     def signals(self):
@@ -60,11 +62,11 @@ class Props:
                         if self.ok(p, .12, .3): self.put(f"street_names_{rng.choice([0, 2, 4])}", p, -h, rng, .15); break
                 if a["control"] != "signal" or not a["incoming"]: continue
                 ax = h if ax is None else ax; st = .5 if abs(h @ ax) > .7 else 0.
-                f = np.arange(6, 52, .5)[:, None]; r = np.arange(-1.5, 9.01, .5)[None]; q = c0 + f[..., None] * h + (uR + r)[..., None] * rt; d = shapely.distance(G.car, shapely.points(q)); good = (d > .65) & (d < 1.7); far = np.minimum.accumulate(d[:, 3:9].min(1) < .01) if False else None
+                f = np.arange(6, 52, .5)[:, None]; r = np.arange(-1.5, 9.01, .5)[None]; q = c0 + f[..., None] * h + (uR + r)[..., None] * rt; d = shapely.distance(self.car_near(c0), shapely.points(q)); good = (d > .65) & (d < 1.7); far = np.minimum.accumulate(d[:, 3:9].min(1) < .01) if False else None
                 best = None
                 for i, k in sorted(np.argwhere(good).tolist(), key=lambda x: f[x[0], 0] + 2.2 * abs(r[0, x[1]] - .8)):
                     if f[i, 0] < max(8., (uR - uL) * .5): continue
-                    if self.ok(q[i, k], .25, .35, .3, .3) and not G.median.contains(Point(q[i, k])): best = q[i, k]; break
+                    if self.ok(q[i, k], .25, .35, .3, .3) and not self.med.contains(Point(q[i, k])): best = q[i, k]; break
                 if best is not None:
                     need = float((best - c0) @ rt) - uL; need = min(need, float((best - c0) @ rt) + (0 if a["incoming"] < 3 else 3)); n = next((n for n, w in self.R["masts"] if need <= w + .5), self.R["masts"][-1][0]); self.put(n, best, -h, rng, .3, st, blade=int(rng.integers(1, 17)), lean=.12)
                 if a["crossing"] and self.R["ped_post"] in INFO:
@@ -77,8 +79,8 @@ class Props:
         G, R = self.G, self.R; rng = self.rng(l.id); kind = "ocean" if l.name in G.D.get("promenades", ["Ocean Drive"]) else "avenue" if l.name in G.D.get("commercial_streets", []) or l.kind in ("primary", "secondary", "trunk") else "side"; K = R.get(kind) or R["avenue"]
         for sd in (1, -1):
             e = l.ur if sd > 0 else -l.ul; m = l.at(l.length / 2, sd * (float(np.interp(l.length / 2, l.s, e)) + 1.))
-            if G.car.contains(Point(m)): continue
-            onmed = G.median.distance(Point(m)) < .3; drive = 1 if l.oneway else sd                      # travel direction of the traffic beside this kerb
+            if self.car.contains(Point(m)): continue
+            onmed = self.med.distance(Point(m)) < .3; drive = 1 if l.oneway else sd                      # travel direction of the traffic beside this kerb
             for q in K:
                 A = q["asset"] if isinstance(q["asset"], list) else [q["asset"]]; lamp = A[0].startswith("lamp")
                 if onmed and not (lamp and sd < 0): continue

@@ -17,7 +17,7 @@ Photographs: KartaView contributors, CC BY-SA 4.0. The sheets that contain them 
 ## What still looks like a game, worst first
 1. The street is empty in these pictures. Parked cars: the director's `parked()` exists, but no script in the app calls it.
 2. Pavements have dirt, gum and some leaves now, but no stains at doors, cellar plates or broken slabs.
-3. The centre line still swings until rt/worldgen applies `steady.patch`. With it, 21 of 263 lane-count changes in Miami still move it, by at most 1.4 m, on a taper of up to 12 m (before: 121, up to 4.65 m). See `app_centre_line.jpg`.
+3. 21 of 263 lane-count changes in Miami still move it, by at most 1.4 m, on a taper of up to 12 m (before: 121, up to 4.65 m). See `app_centre_line.jpg`.
 4. Night needs rt/light's `travel()` in main and called by the app; tested in a private copy only. The red signal burnt out to white there; its night strength was then cut to 560 nits and not rendered again.
 5. Pedestrian signals show no symbol.
 6. Signs never vary in wear pattern, stickers or bent plates. Nine scanned objects are in (hydrants, bench, bicycle, cabinets, planter, cone, bag); lamps, signals, signs, bins, shelters and meters are modelled.
