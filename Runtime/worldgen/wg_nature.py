@@ -55,6 +55,9 @@ def place(slug):
 
     import place as planter
     planter.G, planter.K = G, K
+    sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+    import wg_props
+    wg_props.Props(G, K)                                                   # lamps and signs are planned first: rt/nature keeps clear of them
     planter.scan(slug)
     line = C.path_line(G.D)
     b, sf = G.D["detail_box"], os.path.join(C.HERE, "seen_%s.json" % slug)

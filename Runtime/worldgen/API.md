@@ -43,7 +43,7 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Interrupted build:** `wg_tiles.py miami --resume` keeps the tiles already finished.
 
 ## Visibility list
-`seen_<slug>.json`, made by `python3 Runtime/worldgen/wg_seen.py <slug>`: what the chase camera sees along the set path (every 10 m, also 3 m to either side, 54 degrees, 16:10; 5 degrees more around the picture count as seen without a share). Walls, roofs, ground and bridge decks hide things; plants, furniture, railings and cars do not. Road heights come from the factory's decks and ground.
+`seen_<slug>.json`, made by `python3 Runtime/worldgen/wg_seen.py <slug>` (needs numba and embreex): what the chase camera sees along the set path (every 10 m, also 3 m to either side, 54 degrees, 16:10; 5 degrees more around the picture count as seen without a share). Walls, roofs, ground and bridge decks hide things; plants, furniture, railings and cars do not. Road heights come from the factory's decks and ground.
 - `row`: the six numbers used everywhere below: largest share of one picture (1/100000), sum over all samples (1/1000 pictures), nearest and farthest metres, first and last route km.
 - `houses`: `{house id: {"0": row, "3": row, "roof": row, "top": metres}}`. The number is the side: edge k of `footprint` in `buildings.json` (corner k to k+1). `top`: nearest distance from which things on the roof show. A house or side that is missing is never seen.
 - `tiles`: `{"x_y": {"ground"|"deck": {"cells": 16 rows of 4 hex digits, "seen": row}}}`, 16 m cells, first row = smallest z, highest bit = smallest x. Shares of a tile add its cells' largest shares.
@@ -51,6 +51,8 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 - `--look 5,420` draws what the rays hit at sample n (km n/100).
 
 **Use:** houses never seen are left out, except plain closed blocks beside the drive for their shadow; unseen sides are one closed wall; sides under 0.04 % of the picture or never nearer than 190 m get drawn windows, under 0.01 % or beyond 700 m the shell. Ground, decks and furniture only in seen cells plus one cell around. Run `SEEN=1 build.sh <slug> all` after a change of path, roads or houses.
+
+`districts/trees_miami.json.gz` holds the trees rt/nature found in the laser scan (`trees_lidar.py`); `build.sh` puts them where place.py looks.
 
 **Lane direction and wear:** `UV2` of `asphalt` and `road_concrete` is the lane's direction as a unit vector in engine axes (x, z), without a sense (the corners of one triangle agree). The wear map has 0.25 m per pixel where the tile comes within 15 m of the path, else 0.5 m; channels unchanged.
 
@@ -64,7 +66,7 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 ## Not done or not checked
 - OPEN: bridge decks look browner than the road before them and the parapets too dark (Handoff/renders/worldgen/miami_app_bridge.jpg). Commit 99efa02 says "clean bridge decks": wrong. It gave decks a neutral wear map; the picture barely changed, so the cause is still unknown.
 - Lanes after the measured widths: median 0.34 m from the director's, but 14.8 % are over 1 m off; its graph still uses the map's widths.
-- Last full check of the set path: 3 slivers of overlapping houses, 17 steep road pieces, 26 roads that stop, 7 tile levels over budget, 4 posts on the road.
+- Full check of 25 December, 640 tiles: 3 slivers of overlapping houses, 5 steep road pieces, 24 roads that stop, 2 tiles with 7 and 35 m2 of double ground, 7 decks with 4.70 to 4.90 m instead of 4.9 m, 4 posts on the road; no tile over budget.
 - Roads do not yet reach the director's tunnel portals in the north. Scenery flags need a filter in the app's start code.
 - Landmarks are ordinary houses. Heights marked `estimate` are guesses. The two Julia Tuttle bridges over open water are not in the scan and keep an estimated shape; the port tunnel is missing.
 - No collision data and no texel-density check. Windows are placed on the storey grid by construction, but no check measures them in the finished mesh.
