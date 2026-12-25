@@ -844,11 +844,18 @@ func _box(i: int, o: float) -> Array:
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.78)
 	var h := Vector2(f.x - r.x, f.z - r.z).normalized()
-	return [Vector2(r.x, r.z) + h * ln[i] * 0.28, h, f.y]
+	return [Vector2(r.x, r.z) + h * ln[i] * 0.28, h, f.y, storey(lane_of(i))]
+
+
+## 1 on a bridge, 2 in a tunnel, 0 on the ground. A turn counts as a bridge only when it leads from bridge to bridge.
+func storey(l: int) -> int:
+	if l < g.nl:
+		return g.edge_flags[g.lane_edge[l]] & 3
+	return g.edge_flags[g.lane_edge[g.conn_from[l - g.nl]]] & g.edge_flags[g.lane_edge[g.conn_to[l - g.nl]]] & 3
 
 
 static func _meet(a: Array, la: float, wa: float, b: Array, lb: float, wb: float) -> bool:
-	if absf(a[2] - b[2]) > 2.2:                               # one drives over the other (the Porsche is 1.3 m high)
+	if absf(a[2] - b[2]) > (2.2 if a.size() < 4 or b.size() < 4 or a[3] == b[3] else 1.0):                               # one drives over the other (the Porsche is 1.3 m high)
 		return false
 	var d: Vector2 = b[0] - a[0]
 	for u in [a[1], Vector2(-a[1].y, a[1].x), b[1], Vector2(-b[1].y, b[1].x)]:
