@@ -14,12 +14,12 @@ void fragment() {
 	float side = kind > 1.5 && kind < 3.5 ? 0.3 : 0.7;
 	vec3 glow;
 	vec3 c;
-	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.36; glow = q * (0.05 + 1.1 * evening); }
+	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.36; glow = q * 260.0; }
 	else c = behind(UV, d, vec3(UV2, cu.z), side, UV2.x - side, seed, kind, COLOR.rgb, lit, glow);
 	bool tower = kind >= 4.0;
 	if (tower) { float g = floor(fract(kind) * 10.0 + 0.5); c *= g < 0.5 ? vec3(0.45, 0.62, 0.66) : g < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	ALBEDO = c * 0.88;
-	EMISSION = glow * 1.4;
+	EMISSION = kind > 1.5 && kind < 3.5 ? glow : glow * 110.0;
 	vec2 wob = (vec2(texture(noise_t, UV / 2.7 + seed * 0.13).r, texture(noise_t, UV / 2.7 + seed * 0.29 + 0.5).r) - 0.5) * (tower ? 0.012 : 0.022);
 	vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
