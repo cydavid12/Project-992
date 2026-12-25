@@ -16,7 +16,10 @@ python3 -m pip install -q numpy scipy pillow opencv-python-headless shapely 2>&1
 missing=0
 for l in libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6; do dpkg -s $l >/dev/null 2>&1 || missing=1; done
 if [ $missing = 1 ]; then apt-get update -qq && apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 >/dev/null; fi
-python3 Tools/fetch_polyhaven.py ${1:+--use "$1"} | tail -1 || echo "some shared assets were skipped or failed: run Tools/fetch_polyhaven.py to see which"
+ORDER="nocturne norway iceland swiss-alps amalfi elysium miami dubai new-york tokyo"   # tunnels use the neighbours' materials
+places=("${1:-}")
+if [ -n "${1:-}" ]; then prev=tokyo; found=; for p in $ORDER nocturne; do [ -n "$found" ] && { places+=("$p"); found=; break; }; [ "$p" = "$1" ] && { places+=("$prev"); found=1; }; prev=$p; done; fi
+for p in "${places[@]}"; do python3 Tools/fetch_polyhaven.py ${p:+--use "$p"} | tail -1; done || echo "some shared assets were skipped or failed: run Tools/fetch_polyhaven.py to see which"
 [ ! -f World/terrain_fetch_assets.py ] || python3 World/terrain_fetch_assets.py | tail -1
 # All places share the same sky photographs (the clear sky is qwantani_sunset_puresky), so LOCATION does not limit these.
 python3 World/sky_fetch.py | tail -1 || echo "run python3 World/sky_fetch.py again: a sky raises FileNotFoundError without its photograph" >&2

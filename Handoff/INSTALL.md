@@ -10,7 +10,7 @@ Nothing here installs programs behind your back, changes a system setting or swi
 |---|---|
 | Mac | Apple chip (M1 or later), macOS 14 or later |
 | Memory | Planned for 16 GB. With less, the script warns and the films may fail |
-| Free space | 50 GB while the films are made. How much stays afterwards: OPEN |
+| Free space | 50 GB while the films are made, about 65 GB for a 4K display. Afterwards about 13 GB for all ten places, 25 GB at 4K |
 | Power | Plugged in, lid open, air around it |
 | Internet | Only for the downloads in steps 1 to 3 and the free materials in step 5 |
 
@@ -46,6 +46,9 @@ What it does: checks the Mac, builds the app, makes the sounds, signs the app fo
 What you should see: **992** in the menu bar. The desktop looks the same as before, because there are no films yet.
 
 If it stops, it prints one line that begins with `error:` and says what to do. The full log is `cache/app/build.log`.
+**Shortcuts app:** the actions for it (next place, mute, photo and so on) are added only if Apple's large Xcode program is installed. Without it the app says
+"Built without actions for the Shortcuts app", and everything else works. You do not need Xcode for anything else.
+
 **OPEN:** this build has never been tried on a Mac. The first try may fail with a message nobody has seen yet.
 
 ## Step 5: make the films (many hours; exact time OPEN)
@@ -55,11 +58,15 @@ Tools/setup-mac.sh
 ```
 
 1. It checks the Mac and free space.
-2. It downloads the free materials (CC0, from Poly Haven) into `cache/` inside this folder.
-3. It makes three real frames and prints an estimate in hours.
-4. It asks `Start now? [y/N]`. Type `y` and Return to start, or just Return to stop here.
+2. It reads the pixel size of your main display and prints which one it chose. The films are made in that size, so that nothing looks pixelated. If the
+   wallpaper is for another display, connect it and make it the main one first, or add `--size 3840x2160` (its width and height). More: "Picture size" in
+   [RENDER-ON-MAC.md](RENDER-ON-MAC.md).
+3. It builds the screen saver. If that fails, the rest goes on. `--no-saver` leaves it out.
+4. It downloads the free materials (CC0, from Poly Haven) into `cache/` inside this folder.
+5. It makes three real frames and prints an estimate in hours.
+6. It asks `Start? [a/b/N]`. Type `a` for everything, `b` for the places without the extra events, or just Return to stop here.
 
-To see only the estimate, without the question: `Tools/setup-mac.sh --check`
+To see only the display size and the estimate, without the question: `Tools/setup-mac.sh --check`
 
 While it runs:
 
@@ -85,6 +92,7 @@ open ~/Applications/Project\ 992.app
 | What | Where |
 |---|---|
 | The app | `Applications/Project 992.app` in your home folder |
+| The screen saver, if built | `Library/Screen Savers/Project 992.saver` in your home folder |
 | Finished films and the app's settings | `Library/Application Support/Project992` in your home folder |
 | Downloads, frames in work, build files | `cache/` and `.build/` inside the project folder |
 

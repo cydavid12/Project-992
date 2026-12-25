@@ -4,16 +4,20 @@
 #   Tools/setup-mac.sh             everything; asks once before the long render
 #   Tools/setup-mac.sh --yes       the same without asking: base first, then the events
 #   Tools/setup-mac.sh --check     stop after the timing and the estimate
+#   Tools/setup-mac.sh --size 3024x1964   render at this size instead of the main display's own pixels; `--size auto` goes back to the display
+#   Tools/setup-mac.sh --no-saver  do not build the screen saver
 # Two helper packages (Pillow, SciPy) go into cache/python inside this folder; deleting that folder removes them.
 # Changes no system setting. After any interruption run it again, or Tools/render_mac.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(dirname "$here")"
 die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
-ask=1; only_check=0
-for a in "$@"; do case "$a" in
-  --yes) ask=0;; --check) only_check=1;; -h|--help) sed -n '2,8p' "$0" | cut -c3-; exit 0;; *) die "unknown option $a (try --help)";;
-esac; done
+ask=1; only_check=0; saver=1; size=()
+while [ $# -gt 0 ]; do case "$1" in
+  --yes) ask=0;; --check) only_check=1;; --no-saver) saver=0;;
+  --size) [ $# -ge 2 ] || die "--size needs WIDTHxHEIGHT or auto"; size=(--size "$2"); shift;;
+  -h|--help) sed -n '2,10p' "$0" | cut -c3-; exit 0;; *) die "unknown option $1 (try --help)";;
+esac; shift; done
 
 say "Checking this Mac"
 [ "$(uname -s)" = Darwin ] || die "this script runs on the Mac, not on $(uname -s)"
@@ -47,11 +51,19 @@ say "Building the wallpaper app"
 "$root/MacApp/build.sh" || echo "warning: the app was not built or installed (reason above). Rendering works without it. When it builds, run
   MacApp/build.sh && Tools/render_mac.sh install"
 
+say "Picture size"
+"$here/render_mac.sh" size ${size[@]+"${size[@]}"}
+
+if [ $saver = 1 ]; then
+  say "Building the screen saver (optional)"
+  "$root/MacApp/build-saver.sh" || echo "note: the screen saver was not built (reason above). Nothing else needs it; to try again: MacApp/build-saver.sh"
+fi
+
 say "Fetching assets (several GB the first time)"
 "$here/render_mac.sh" fetch
 "$here/render_mac.sh" check
 
-say "Timing real frames at 2560x1664 (the first run also prepares the graphics code and can take many minutes)"
+say "Timing real frames at that size (the first run also prepares the graphics code and can take many minutes)"
 "$here/render_mac.sh" time --first
 [ $only_check = 0 ] || exit 0
 

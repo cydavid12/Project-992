@@ -143,6 +143,25 @@ and gear; without `gear` it is required. Without `throttle[]` the load follows t
 enclosed) is optional; without it the app crossfades over 1.6 s at the portal. No file: a steady cruise, or for a loop with
 `stops` a stand-in that slows, idles and pulls away at each one.
 
+## App features (no rendered footage needed)
+- **`TripLog`** (`RuntimeCheckpoint.tripLog`): `drive(speed:measured:elapsed:at:on:day:)` for each step of playback, `interrupt()` on sleep,
+  `streak(on:)`, `places`, `metres`, `estimatedMetres`. Steps over 2 s are ignored. A visit needs 20 s on screen, a new one an hour
+  away; a day counts after a minute. `measured` is true only for a speed track that came with the clip.
+- **`EventMemory.album(in:)`**: `AlbumPlace` pages of `AlbumEntry` cards. A locked card has no title. `AlbumSubject` picks the
+  silhouette from tags and whole words of the id, so name events plainly (`night-train`, not `ev07`); the id is also the card's title.
+- **`DriveMode`** `automatic, stay, roadTrip, calm, show`; **`EventPolicy.pace`** `calm` (240-480 s between opportunities), `normal`
+  (60-180), `lively` (60-80, waiting up to 180 for a loop frame). All other event rules hold at every pace.
+- **`Segment.sun`** (optional): `[{frame, x, y, strength}]`, rising frames, position 0...1 from the top left, strength 0...1. Only for
+  frames with the disc in view. Between marks it is interpolated; without marks there is no flare; bad marks are dropped.
+- **`layers.bakedEffects`** also understands `lens-drops`, `lens-fog` and `lens-flare`: the app then does not draw its own.
+- **`layers.depth`** alone is enough for the pointer shift; live rain still needs `vehicleMask` too.
+- New `UserPreferences`: `driveMode, roadTripMinutes, look, lookIntensity, lensEffects, pointerParallax, cornerDisplay, corner,
+  speedUnit, shortcuts, displayContent, workMinutes, restMinutes`. All off or neutral by default.
+
+Host side (MacApp/Sources/P992Host): `DriveControl`, `RoadTrip`, `SleepTimer`, `AmbienceTimer`, `ShowDirector.enterTunnel()` (through
+this place's own tunnel and back into it), `LookTable` (33³), `LensState`, `PointerParallax`, `InstrumentReading`, `ShortcutBook`,
+`PhotoSession`, `DisplayPlan`, `SaverSetup`, `TripText`, `CompositorUniforms`. `P992Mac.Stage` is one drive with its players and picture.
+
 ## Other types
 - `RouteController`: `requestNext/requestPrevious/request(locationID:)/restoreAutomatic`, `pendingTarget`, `activeLocationID`, `mode`.
 - `Catalog.standard.location(id)`: name, setting, latitude and weather labels for the menu.

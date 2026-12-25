@@ -1,15 +1,12 @@
-# Swiss Alps report
-**Works.** `scene.py` (Scene API 1): a 738 m closed circuit on a cleared pass road, two wide bends, a short spur tunnel, reservoir, snowbanks with dirty plough edges, spruce forest, cable car with moving cabins, two oncoming vehicles, packed snow on the car's arches and sills (none at the exhausts). Motion check passes; bends 50 m radius, rear tyres follow them.
+# Swiss Alps report (second pass)
+**Works.** 758 m closed circuit; Motion check passes. Tunnel mouths cut into a snow slope: weathered concrete wing walls, snow caps, icicles, banks to the mouth, 40 m of straight bore, themed links (`tunnel_build.build_link`), exposure eased over 50 m, slush carried under the roof. Darker road with wet tracks; layered dirty banks; wind-ridged snow. `Effects/car_weather` with powder spray replaces my car snow. Gondola cabins in view.
 
-**Measured.** Loop frames 0 and 1800 differ by 0.16 % mean (render noise). Final quality, 1280x832, 48 samples, 4 CPU cores: 667 s and 887 s per frame; peak 6.2-6.3 GB (above the 6 GB worker limit). Sunlit snow below clipping (99th percentile 204/255).
+**Measured** (hero frame, final, 1280x832, 48 samples, 4 cores). First pass 667 s, 6.33 GB. Second pass 1187 s, 7.28 GB; after main's haze fix 713 s, 5.74 GB, same picture (0.35 % difference). Spray costs about a quarter of the time. My own cuts (bounces, volume steps, texture limit, fewer tree variants) measured no gain.
+Seam 0/1800: 0.22 %. Arrival 360 vs loop 720: 2.0 %; departure 0 vs loop 0: 2.7 % (rendered before a bank change). Departure ends dark; arrival starts dark.
 
 **Wrong or unverified.**
-- Portal wing walls render as plain tan slabs; headwall stones oversized.
-- Road reads pale and salty; tyre tracks weak. No cabin in either still.
-- Departure: one tunnel frame viewed; its dark end never rendered. Arrival: lit frames viewed after a fix; not compared pixel-wise with loop frame 720. In-loop tunnel exposure never rendered.
-- `Tools/render_mac.sh --time` and interpolation not run.
-- Lining change toward Amalfi/Iceland is the library's default only.
+- Wingsuit event built but not found in its test frame: switched off in `render_events.json`. Snowbank slide, hikers, ski bus not built.
+- Car weather fails on a turned body, so it is created before Motion.
+- Mouth still predates the haze fix. Lamp rows still curve deeper in. No ski tracks seen. In-loop tunnel interior and `render_mac.sh --time` never rendered.
 
-**Left out.** Rock gallery, village (no visible site found), switchbacks, saddle, snowfall, powder slide. Earlier draft files are unused.
-
-Pictures: `Handoff/renders/swiss-alps/` hero, tunnel_mouth, seam_pair.
+**Left out.** Gallery, village, switchbacks, saddle, snowfall.

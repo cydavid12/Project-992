@@ -25,7 +25,9 @@
   "passes": {"depth": "Depth (Z)", "vector": "off when renderer shutter is on", "aux_scale": 0.5, "alpha_threshold": 0.5},
   "encode": {
     "codec": "hevc", "profile": "main10", "pixel_format": "yuv420p10le", "tag": "hvc1", "scan": "progressive",
-    "bitrate_mbps": 36, "bitrate_bounds_mbps": [32, 40], "maxrate_mbps": 48, "bufsize_mbit": 72,
+    "bitrate_note": "for width x height above; Tools/pack_encode.py scales by area. Measured with Tools/pack_quality.py, x265 only",
+    "bitrate_mbps": 120, "bitrate_bounds_mbps": [100, 180], "maxrate_mbps": 160, "bufsize_mbit": 240, "dither_levels": 1,
+    "quality_limits": {"psnr": 46, "worst": 40, "detail": 0.95, "bands": 100, "blocks": 1.0},
     "gop_frames": 30, "closed_gop": true, "force_idr_at_joins": true,
     "primaries": "bt709", "transfer": "iec61966-2-1", "matrix": "bt709", "range": "tv",
     "encoder_mac": "hevc_videotoolbox", "encoder_software": "libx265"

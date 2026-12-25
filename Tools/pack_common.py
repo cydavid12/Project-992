@@ -164,6 +164,19 @@ FORM_KEYS = {"patch": {"f0", "f1", "rect", "feather"}, "branch": {"exitFrame", "
 PICTURE_KEYS = ("form", "f0", "f1", "exitFrame", "frames", "motion", "max_speed")  # another value here needs other pictures
 
 
+def picture_scale(width, height):
+    """Pixels per declared pixel. Up to 16:9 the whole width of the reference picture is shown; a wider picture keeps the height of its
+    protected 16:9 part and adds to the sides (pack_render.configure sets the lens the same way)."""
+    return width / PICTURE[0] if width / height <= 16 / 9 + 1e-3 else height / (PICTURE[0] * 9 / 16)
+
+
+def picture_rect(rect, width, height):
+    """[x0, y0, x1, y1] in a picture of this size for a rectangle declared in the reference picture. Both have the same middle."""
+    k, (x, y, w, h) = picture_scale(width, height), rect
+    at = lambda v, i, n: n / 2 + (v - PICTURE[i] / 2) * k
+    return [at(x, 0, width), at(y, 1, height), at(x + w, 0, width), at(y + h, 1, height)]
+
+
 def event_segment(e, loop, scene, frames, rect=None, feather=None):
     """Manifest segment of a declared event, without its media. `loop` is the base loop's segment."""
     ev = {"form": e.get("form"), "loop": loop["id"], "kind": e.get("kind", "ordinary"), "rarity": e.get("rarity", "rare" if e.get("kind") == "rare" else "common"), "tags": e.get("tags", [])}
@@ -368,6 +381,15 @@ def _stops(s):
     return [q for q in v if isinstance(q, dict) and _whole(q.get("start")) and _whole(q.get("end"))] if isinstance(v, list) else []
 
 
+def _sun_ok(marks, frames):
+    """SunMark.usable in Sources/P992Core/Features.swift, and every mark inside the clip."""
+    if not isinstance(marks, list) or not all(isinstance(q, dict) and _whole(q.get("frame")) and all(_number(q.get(k)) for k in ("x", "y", "strength")) for q in marks):
+        return False
+    at = [q["frame"] for q in marks]
+    return (all(-.2 <= q[k] <= 1.2 for q in marks for k in ("x", "y")) and all(0 <= q["strength"] <= 1 for q in marks)
+            and all(a < b for a, b in zip(at, at[1:])) and (not at or (at[0] >= 0 and _whole(frames) and at[-1] < frames)))
+
+
 def validate_manifest(m):
     """List of (field, problem). Empty means the app will accept it. Unlike the app, a bad side file is also a problem here."""
     if not isinstance(m, dict):
@@ -427,6 +449,8 @@ def validate_manifest(m):
         if s.get("stops") and (s.get("kind") != "loop" or not isinstance(s["stops"], list) or len(_stops(s)) != len(s["stops"])
                                or any(not 0 <= q["start"] < q["end"] <= (n if _whole(n) else 0) for q in _stops(s))):
             out.append((at + ".stops", "must lie inside a loop"))
+        if s.get("sun") is not None and not _sun_ok(s["sun"], n):
+            out.append((at + ".sun", "marks need rising frames inside the clip, positions near 0...1 and strength 0...1"))
         layers = s.get("layers") or {}
         for k in SIDE_FILES:
             if layers.get(k) is not None:
