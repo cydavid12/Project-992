@@ -39,7 +39,7 @@ class Amalfi:
         global T0
         T0 = time.time()
         has = lambda n: only is None or n in only
-        common.clear_scene(); sc = self.sc = bpy.context.scene; self.clip, self.track_dir = clip, track_dir
+        common.clear_scene(); dress.KEEP.clear(); sc = self.sc = bpy.context.scene; self.clip, self.track_dir = clip, track_dir
         self.d = dict(np.load(os.path.join(track_dir, clip + ".npz"))); self.meta = json.load(open(os.path.join(track_dir, "track.json")))
         surf = self.surf = layout.surface(); self.step = np.r_[surf.c.step[:2], 0.0]
         self.lap = coll("AM_Lap", False); self.green = coll("AM_Green", False); self.sea = coll("AM_Sea", False); self.world = coll("AM_World"); self.far = coll("AM_Far")

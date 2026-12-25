@@ -220,6 +220,9 @@ def bush(name, seed, r, h, lobes, leaves, size, mat, bark, trunk=0.0, far=False)
     me.materials.append(mat); me.materials.append(bark); me.polygons.foreach_set("material_index", np.concatenate(MI).astype("i")); me.update(); return me
 
 
+KEEP = {}            # per clip: which plants stay. The others sink out of sight, so all clips grow the same plants with the same tints.
+
+
 def scatter(name, meshes, p, scale, g, col, tilt=.12):
     """Copies on the faces of a hidden carrier mesh: position, turn and size per face, geometry stored once."""
     pick = g.integers(0, len(meshes), len(p))
@@ -231,6 +234,8 @@ def scatter(name, meshes, p, scale, g, col, tilt=.12):
         a = g.random(k) * 6.283; z = g.uniform(*scale, k) / 2; n = np.c_[g.normal(0, tilt, (k, 2)), np.ones(k)]; n /= np.linalg.norm(n, axis=1)[:, None]
         x = np.c_[np.cos(a), np.sin(a), 0 * a]; x -= n * (x * n).sum(1)[:, None]; x /= np.linalg.norm(x, axis=1)[:, None]; y = np.cross(n, x); z = z[:, None]
         v = np.stack([q - x * z - y * z, q + x * z - y * z, q + x * z + y * z, q - x * z + y * z], 1).reshape(-1, 3)
+        if KEEP:
+            v[np.repeat(~KEEP["fn"](q), 4), 2] -= 900.0                                # sunk, not removed: the tint follows the index
         c = bpy.data.meshes.new(f"{name}_at{i}"); c.from_pydata(v.tolist(), [], np.arange(4 * k).reshape(-1, 4).tolist()); par = bpy.data.objects.new(c.name, c); col.objects.link(par)
         par.instance_type = "FACES"; par.use_instance_faces_scale = True; par.show_instancer_for_render = False; o = bpy.data.objects.new(f"{name}_{i}", me); col.objects.link(o); o.parent = par
 
@@ -250,7 +255,7 @@ def plants(A, quality):
         ok &= ~((np.minimum(abs(st - layout.MOUTH), abs(st - layout.EXIT)) < 9) & (d < 13))
         for r in rects:
             c, q = math.cos(r[2]), math.sin(r[2]); u, v = (x - r[0]) * c + (y - r[1]) * q, -(x - r[0]) * q + (y - r[1]) * c; ok &= ~((np.abs(u) < r[3] / 2 + .6) & (v > -.8) & (v < r[4] + .5))
-        q = np.c_[x, y, z - .06][ok]; return q[~A.bore(q, 13.0, -9.0)] if hasattr(A, "bore") else q
+        return np.c_[x, y, z - .06][ok]
     bark = simple("AM_Bark", (.10, .085, .065)); mac = leaf_material("AM_Macchia", (.075, .105, .030), (.15, .175, .055), (.27, .21, .085)); sage = leaf_material("AM_Sage", (.15, .175, .105), (.22, .24, .15), (.29, .23, .11))
     oli = leaf_material("AM_Olive", (.14, .17, .09), (.20, .23, .13), (.21, .21, .11)); oak = leaf_material("AM_Oak", (.060, .092, .025), (.105, .145, .038), (.14, .15, .05))
     near = [bush(f"AM_BushN{i}", 10 + i, .62 + .1 * i, .95 + .2 * (i % 3), 6 + i, 4200, .075, m, bark) for i, m in enumerate((mac, mac, sage, mac))]
@@ -270,6 +275,8 @@ def plants(A, quality):
             P = P + veg.Placements(["bougainvillea_wall"], [i], [[x + c * o + q * .03, y + q * o - c * .03, z + 1.9]], [yaw], [.8], [0.], [0.])
     st = np.linspace(-80, L + 80, 300); cam = np.concatenate([np.asarray(surf.point(st, 1.5)) + q * A.step + [0, 0, 1.4] for q in (-1, 0, 1)])
     from vegetation_scatter import assign_lod
+    if KEEP:
+        P.pos[~KEEP["fn"](P.pos), 2] -= 900.0                                    # same count, so the library tints the rest alike
     lib.place(P, lod=np.maximum(assign_lod(P, cam, quality), 1), name="AM"); A.veg = lib
     print("plants", len(P), lib.stats())
 
@@ -388,7 +395,7 @@ def far(A, quality):
         U, W_ = np.meshgrid(np.linspace(0, 1, 90), np.linspace(-1, 1, 40)); ridge = h * (1 - U) ** .8 * (.75 + .5 * fbm(U * 5, U * 0 + j, 4, seed=j)) ; zz = ridge * np.maximum(1 - np.abs(W_) ** 1.15, 0) * (1 + .5 * fbm(U * 14, W_ * 5, 5, seed=60 + j, ridged=True)) - 8
         p = al * a + n * b * 0; P = p + (U[..., None] * (n * len_ + al * 500) - n * 2600) + al * (W_ * (900 + 500 * (1 - U)))[..., None]; P[..., 2] = zz; I = np.arange(90 * 40).reshape(40, 90)
         f = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4); c = mesh(f"AM_Cape{j}", P.reshape(-1, 3), f.tolist(), simple("AM_FarRock", (.115, .125, .080), .95), A.far, smooth_=True); capes.append(c)
-    base = [(o, o.location.copy()) for o in A.far.objects]; run = lambda t, s, f: [setattr(o, "location", b + Vector(A.step * (t / 60))) for o, b in base]
+    A.hooks = getattr(A, "hooks", []) + getattr(A, "fades", []); base = [(o, o.location.copy()) for o in A.far.objects]; run = lambda t, s, f: [setattr(o, "location", b + Vector(A.step * (t / 60))) for o, b in base]
     A.hooks = getattr(A, "hooks", []) + [run]
 
 
@@ -404,14 +411,14 @@ def link(A, objs, quality):
     if not out:
         for o in [o for o in A.lap.objects if o.name.startswith("AM_MouthIn")]:
             bpy.data.objects.remove(o)
-        A.ledge = [p for p in A.ledge if np.hypot(*(np.asarray(p)[:2] - np.asarray(surf.point(layout.MOUTH, 0.0))[:2])) > 40]
     D = A.meta["clips"][A.clip]["distance"]; sj = float(np.load(os.path.join(A.track_dir, "loop.npz"))["s"][4 + 720 * 2]) if not out else 0.0
     at = a0 if out else b0; f = surf.frame(at); p = np.asarray(surf.point(at, 0.0)); fw = np.array([-math.sin(f["yaw"]), math.cos(f["yaw"]), 0.0]); n = (D - a0) if out else (D - (sj - b0)); m = 0.0 if out else n
     # the straight bore leaves the headland and crosses open slopes that this clip never shows: no ground or plants inside it
     way, rt = fw * (1 if out else -1), np.array([math.cos(f["yaw"]), math.sin(f["yaw"]), 0.0])
     def inside(q, wide_=7.6, low=-2.5):
         r = np.asarray(q, float) - p; u, w = r @ way, r @ rt; return (u > 6) & (u < (n + 135 if out else n + 70)) & (np.abs(w) < wide_) & (r[:, 2] > low) & (r[:, 2] < 9.5)
-    A.bore = inside
+    gate = np.asarray(surf.point(layout.MOUTH, 0.0))[:2]
+    KEEP["fn"] = lambda q: ~inside(q, 13.0, -9.0) & (out | (np.hypot(q[:, 0] - gate[0], q[:, 1] - gate[1]) > (0 if out else 16)))
     import bmesh
     for ob in [o for o in A.lap.objects if o.name.startswith("AM_Land") and o.type == "MESH"]:
         bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table(); M_ = np.array(ob.matrix_world); fs = list(bm.faces)
@@ -433,6 +440,13 @@ def link(A, objs, quality):
     A.linkcol = bpy.data.collections.new("AM_Link"); bpy.context.scene.collection.children.link(A.linkcol)
     tunnel_build.build_link(S, collection=A.linkcol, materials=materials(), quality=quality, light_scale=2.0, continuation=False)
     tunnel_build._beyond(S, S.seg.tunnels[0], np.zeros(3), A.linkcol, 1.0, None, None)      # past the join the lamps are the neighbour's: library strength
+    glow = [(k_, k_.default_value) for m_ in bpy.data.materials if "TL_Outside" in m_.name for nd in m_.node_tree.nodes if nd.type == "EMISSION" for k_ in [nd.inputs["Strength"]]] if out else []
+    if out and not glow:
+        raise RuntimeError("no daylight card found past the join")
+    def dawn(t, s_, f_):                                                              # the loop's bent tunnel shows no daylight, so it comes up slowly
+        for k_, v_ in glow:
+            k_.default_value = v_ * float(layout.smooth(1.0, 6.5, t))
+    A.fades = [dawn]
 
 
 def mouths(A, objs):
