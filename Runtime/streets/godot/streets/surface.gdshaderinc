@@ -17,6 +17,8 @@ uniform float rain : hint_range(0, 1) = 0.0;         // ripples
 uniform float snow : hint_range(0, 1) = 0.0;
 uniform float sand : hint_range(0, 1) = 0.0;
 uniform vec3 sand_color : source_color = vec3(0.76, 0.66, 0.50);
+uniform sampler2D puddle_sim : hint_default_black, filter_linear, repeat_disable; // shared 256 wave field; black until ripple.gd binds it
+uniform vec4 puddle_win = vec4(0.0, 0.0, 24.0, 0.0);                              // world x, z, metres across, 1 while the field is live
 group_uniforms;
 
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -51,7 +53,12 @@ void weather(inout vec3 alb, inout float rough, inout float spec, inout vec2 n, 
 	float film = clamp(WET * 1.25 - .25 * h, 0., 1.);
 	alb *= mix(1., mix(.82, .48, porous), film); rough = mix(rough, mix(.34, .42, porous), film);
 	float pud = smoothstep(0., .22, PUD * 1.25 - (1. - low) - h * .16) * step(.001, PUD);
-	alb *= mix(1., .82, pud); rough = mix(rough, .045, pud); n = mix(n, ripple(p, t) * max(rain, p992_rain) * .22, pud); ao = mix(ao, 1., pud); spec = mix(spec, .3, pud);
+	vec2 rip = ripple(p, t) * max(rain, p992_rain) * .22; float brk = 0.;
+	// Live field where the window covers this point: three taps, so a drop or a tyre bends the reflection instead of a painted ring.
+	if (pud > .001 && puddle_win.w > .5) { vec2 uv = (p - puddle_win.xy) / max(puddle_win.z, 1.); if (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) {
+		vec2 e = vec2(2. / 256., 0.); float h0 = texture(puddle_sim, uv).r, hx = texture(puddle_sim, uv + e).r, hz = texture(puddle_sim, uv + e.yx).r;
+		vec2 sn = clamp(vec2(h0 - hx, h0 - hz) * (128. / puddle_win.z), vec2(-.28), vec2(.28)); if (length(sn) > .004) { rip = sn; brk = smoothstep(.03, .22, length(sn)); } } } // two texels, no extra gain: one cell of a 24 m map must not become a mirror facet
+	alb *= mix(1., .82, pud); rough = mix(rough, mix(.04, .15, brk), pud); n = mix(n, rip, pud); ao = mix(ao, 1., pud); spec = mix(spec, .3, pud);
 	float dn = vnoise(p * .35) * .6 + vnoise(p * 1.7) * .3 + vnoise(p * 9.) * .1;
 	float sd = smoothstep(.0, .35, sand * 1.35 - dn - h * .2 - cleared * .45) * step(.001, sand);
 	alb = mix(alb, sand_color * (.85 + .3 * vnoise(p * 60.)), sd * .92); rough = mix(rough, .95, sd); n *= 1. - .7 * sd;

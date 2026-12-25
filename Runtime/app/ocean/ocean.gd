@@ -24,13 +24,14 @@ var place := ""; var wind := Vector2(6, 0); var level := 0.0; var clock := 0.0; 
 var bed_rect := Rect2(); var bed_tex: Texture2D; var boats: Array = []            ## each: {x, z, yaw, speed, length, beam, draught}
 var mesh_node := MeshInstance3D.new(); var mat := ShaderMaterial.new()
 var _gpu: OceanGpu992; var _disp := Texture2DArrayRD.new(); var _slope := Texture2DArrayRD.new(); var _state := Texture2DRD.new(); var _foam := Texture2DRD.new(); var _drift := Texture2DRD.new(); var _wake := Texture2DRD.new()
-var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9, 0); var _wcorner := Vector2(1e9, 0); var _bed_im: Image; var _read_wait := 0; var _shore_on := true; var _surf := true; var _bound := false; var bay := Vector2.ONE; var _shore_at := Vector2(1e9, 0)
+var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9, 0); var _wcorner := Vector2(1e9, 0); var _fcorner := Vector2(1e9, 0); var _bed_im: Image; var _read_wait := 0; var _shore_on := true; var _surf := true; var _bound := false; var bay := Vector2.ONE; var _shore_at := Vector2(1e9, 0)
+var _bay := Texture2DRD.new()
 
 func _ready() -> void:
 	var dir := (get_script() as Script).resource_path.get_base_dir(); mat.shader = load(dir + "/ocean.gdshader"); mesh_node.mesh = _clipmap(64, 10, .5); mesh_node.material_override = mat; mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh_node.custom_aabb = AABB(Vector3(-17000, -60, -17000), Vector3(34000, 120, 34000)); mesh_node.visible = false; mesh_node.layers = LAYER; mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(mesh_node); configure({})
 	if RenderingServer.get_rendering_device() == null: push_warning("Ocean: no rendering device (headless): still water, buoyancy at the mean level"); return
-	_gpu = OceanGpu992.new(); _gpu.dir = dir; RenderingServer.call_on_render_thread(_gpu.setup)
+	_gpu = OceanGpu992.new(); _gpu.dir = dir; RenderingServer.call_on_render_thread(_gpu.setup); _start_ripple()
 
 ## Place settings: any key of `sea`. swell = Vector4(height m, period s, direction it runs to (radians, atan2(z, x)), spread radians).
 func configure(d: Dictionary) -> void:
@@ -38,7 +39,7 @@ func configure(d: Dictionary) -> void:
 	mat.set_shader_parameter("inlet_in", k.get("inlet_in", k.deep))
 	for c in ["deep", "surf", "k"]: mat.set_shader_parameter(c + "_in", k.get(c + "_in", k[c]))
 	for c in k: if not c.ends_with("_in"): mat.set_shader_parameter(c + ("_c" if k[c] is Vector3 else ""), k[c])
-	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); _spec_wind = Vector2(1e9, 0)
+	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); mat.set_shader_parameter("flow_on", 1.0 if sea.get("flow", true) else 0.0); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
 func set_bed(img: Image, rect: Rect2) -> void:
@@ -58,6 +59,10 @@ func set_state(s: Dictionary) -> void:
 	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": [] if not sea.wake_sim else all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGH else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
 	if (_spec_wind - wind).length() > .15: _spec_wind = wind; job.spectrum = true; _bay_waves()
 	if job.shore != _shore_on: _shore_on = job.shore; _corner = Vector2(1e9, 0); mat.set_shader_parameter("shore_on", _shore_on)
+	if bed_tex != null and bool(sea.get("flow", true)) and _gpu.flow_ok:
+		var fc := (eye / 32.0).round() * 32.0 - Vector2(256.0, 256.0); var td := wind; if td.length() < .25: td = Vector2(.2, 1.0); td = td.normalized().lerp(Vector2(.2, 1.0).normalized(), .35).normalized()
+		job["bed"] = bed_tex.get_rid(); job["flow"] = true; job["frebuild"] = _fcorner.distance_squared_to(fc) > .01; _fcorner = fc; job["fcorner"] = fc; job["fdx"] = 2.0; job["ftide"] = td; mat.set_shader_parameter("flow_corner", fc); mat.set_shader_parameter("flow_on", 1.0)
+	else: mat.set_shader_parameter("flow_on", 0.0)
 	if job.shore:
 		job.bed = bed_tex.get_rid(); var a := ((eye - Vector2.ONE * M * SHORE_DX * .5) / (32.0 * SHORE_DX)).round() * 32.0 * SHORE_DX; job.shift = Vector2i(99999, 0) if _corner.x > 1e8 else Vector2i(((a - _corner) / SHORE_DX).round()); _corner = a; job.corner = a; mat.set_shader_parameter("shore_corner", a)
 	var b := ((eye - Vector2.ONE * WK * WAKE_DX * .5) / (16.0 * WAKE_DX)).round() * 16.0 * WAKE_DX; job.wshift = Vector2i(99999, 0) if _wcorner.x > 1e8 else Vector2i(((b - _wcorner) / WAKE_DX).round()); _wcorner = b; job.wcorner = b; mat.set_shader_parameter("wake_corner", b)
@@ -80,6 +85,8 @@ func load_bed(path: String) -> void:
 func _bind() -> void:
 	if _bound or not _gpu.ready: return
 	for q in [["disp", _disp, _gpu.disp], ["slope", _slope, _gpu.slope], ["shore", _state, _gpu.state[0]], ["foam", _foam, _gpu.foam[2]], ["drift", _drift, _gpu.drift[2]], ["wake", _wake, _gpu.wake[2]]]: q[1].texture_rd_rid = q[2]; mat.set_shader_parameter(q[0], q[1])
+	if _gpu.flow_ok: _bay.texture_rd_rid = _gpu.bay; mat.set_shader_parameter("bay_flow", _bay)
+	else: mat.set_shader_parameter("flow_on", 0.0)
 	_bound = true; mesh_node.visible = true
 
 ## The shore solver and its foam only run while open coast is inside their window; in the bay there is no surf to compute.
@@ -92,14 +99,17 @@ func _near_surf() -> bool:
 
 ## Night: what the water mirrors. Screen-space reflections march 64 pixels at most, so of a lit skyline only a stub showed under the shore, and nothing of what is off the
 ## screen. After dark a small wide picture of everything beyond 25 m (768 x 304, 90 degrees wide, 3 degrees below to 41 above the horizon, ocean and cars left out) is taken from the eye every sixth frame, and every pixel
-## of the water looks into it along its own facets. By day it does not run.
+## of the water looks into it along its own facets. By day, unless the rain is heavy, the same picture is taken every eighth frame at partial strength.
 const MIRROR := Vector2i(768, 304); const LAYER := 1 << 14                 ## the sea's own render layer, left out of the mirror picture
 var _mirror: SubViewport; var _mcam: Camera3D; var _mwait := 0
 func _look_far(c: Vector3) -> void:
 	var up := get_parent(); var rig: Variant = up.get("rig") if up else null
+	if not (rig is Object and rig.has_method("kcd_to_picture")): var sc := get_tree(); rig = sc.get("rig") if sc else null
 	if rig == null or not rig is Object or not rig.has_method("kcd_to_picture"): return
-	var dark: float = smoothstep(.25, .8, float(rig.get("night"))); mat.set_shader_parameter("mirror_on", dark if _mirror else 0.0)
-	if dark <= 0.0: _mwait = 0; return
+	var dark: float = smoothstep(.25, .8, float(rig.get("night"))); var wth: Variant = rig.get("weather"); var rain := clampf(float(wth.get("rain", 0.0)) if wth is Dictionary else 0.0, 0.0, 1.0)
+	var day := (1.0 - dark) * (1.0 - smoothstep(.35, .85, rain)); var on := maxf(dark, day * .42)   # by day a slow wide picture fills the skyline; screen reflections keep the bridges
+	mat.set_shader_parameter("mirror_on", on if _mirror else 0.0)
+	if on <= 0.0: _mwait = 0; return
 	if _mirror == null:
 		_mirror = SubViewport.new(); _mirror.size = MIRROR; _mirror.use_hdr_2d = true; _mirror.msaa_3d = Viewport.MSAA_DISABLED; _mirror.positional_shadow_atlas_size = 0; _mirror.mesh_lod_threshold = 4.0; _mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_mcam = Camera3D.new(); _mirror.add_child(_mcam); add_child(_mirror); _mirror.world_3d = get_world_3d(); var e := Environment.new(); var m: Environment = rig.env
@@ -109,7 +119,7 @@ func _look_far(c: Vector3) -> void:
 	_mcam.environment.background_intensity = rig.env.background_intensity; mat.set_shader_parameter("mirror_gain", 1000.0 / rig.kcd_to_picture())
 	_mwait -= 1
 	if _mwait > 0: return
-	_mwait = 6; var cam := get_viewport().get_camera_3d(); var f := -cam.global_basis.z if cam else Vector3.FORWARD; var yaw := atan2(-f.x, -f.z)
+	_mwait = 6 if dark > .2 else 8; var cam := get_viewport().get_camera_3d(); var f := -cam.global_basis.z if cam else Vector3.FORWARD; var yaw := atan2(-f.x, -f.z)
 	_mcam.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, .333), c); _mirror.render_target_update_mode = SubViewport.UPDATE_ONCE; mat.set_shader_parameter("mirror_view", _mcam.global_basis.inverse())
 
 ## Boats set by others (`boats`) and those the director moves; both leave wakes.
@@ -180,7 +190,13 @@ func _clipmap(n: int, levels: int, s0: float) -> ArrayMesh:
 			var a := base + j * w + i; I.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_TEX_UV] = U; A[Mesh.ARRAY_TEX_UV2] = U2; A[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); return m
 
+func _start_ripple() -> void:
+	var path := ProjectSettings.globalize_path("res://") + "../streets/godot/streets/ripple.gd"   # the app project cannot see res://streets
+	if not FileAccess.file_exists(path): push_warning("Ocean: ripple.gd missing, puddles keep drawn rings"); return
+	var scr := GDScript.new(); scr.source_code = FileAccess.get_file_as_string(path)
+	if scr.reload() != OK: push_warning("Ocean: ripple.gd did not compile"); return
+	var n: Node = scr.new(); n.name = "Ripple"; add_child(n)
 func _exit_tree() -> void:
 	if _gpu:
-		for q in [_disp, _slope, _state, _foam, _drift, _wake]: q.texture_rd_rid = RID()
+		for q in [_disp, _slope, _state, _foam, _drift, _wake, _bay]: q.texture_rd_rid = RID()
 		RenderingServer.call_on_render_thread(_gpu.free_all); _gpu = null

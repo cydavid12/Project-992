@@ -1,9 +1,9 @@
 class_name OceanGpu992 extends RefCounted
 ## The compute side of ocean.gd. Every function here runs on the render thread.
-const N := 256; const M := 512; const F := 1024; const WK := 512; const MIPS := 7
+const N := 256; const M := 512; const F := 1024; const WK := 512; const FL := 256; const MIPS := 7
 var dir := ""; var ready := false; var rd: RenderingDevice; var sh := {}; var pipe := {}; var own: Array[RID] = []; var disp: RID; var slope: RID; var flux: RID; var slope_v: Array[RID] = []; var state: Array[RID] = []; var foam: Array[RID] = []; var drift: Array[RID] = []; var wake: Array[RID] = []
 ## What the material reads. These never change identity: a texture swapped under a material leaves it with a dead uniform set. foam[1], drift[1], wake[1] are the scratch side.
-var foam_i := 0; var wake_i := 0; var shown_foam := -1; var resting := false; var first := true; var lin: RID; var rep: RID; var h0: RID; var spec: RID; var kern: RID; var boat_buf: RID; var bed_seen: RID; var fresh := true; var acc := 0.0; var sets := {}; var cpu := []; var cpu_corner := Vector2.ZERO; var cap := .35; var wake_left := 0.0; var cpu_t := [0.0, 0.0]
+var foam_i := 0; var wake_i := 0; var shown_foam := -1; var resting := false; var first := true; var lin: RID; var rep: RID; var h0: RID; var spec: RID; var kern: RID; var boat_buf: RID; var bed_seen: RID; var fresh := true; var acc := 0.0; var sets := {}; var cpu := []; var cpu_corner := Vector2.ZERO; var cap := .35; var wake_left := 0.0; var cpu_t := [0.0, 0.0]; var dist: Array[RID] = []; var bay: RID; var flow_ok := false; var flow_bed: RID
 
 func _tex(fmt: int, w: int, layers := 1, mips := 1) -> RID:
 	var f := RDTextureFormat.new(); f.format = fmt; f.width = w; f.height = w; f.array_layers = layers; f.mipmaps = mips; f.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY if layers > 1 else RenderingDevice.TEXTURE_TYPE_2D
@@ -13,8 +13,10 @@ func _tex(fmt: int, w: int, layers := 1, mips := 1) -> RID:
 func setup() -> void:
 	rd = RenderingServer.get_rendering_device()
 	for k in ["fft", "mip", "shore", "foam", "wake"]: sh[k] = rd.shader_create_from_spirv((load(dir + "/" + k + ".glsl") as RDShaderFile).get_spirv()); own.append(sh[k]); pipe[k] = rd.compute_pipeline_create(sh[k])
+	_flow_shader(dir)
 	var H := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT; disp = _tex(H, N, 4); slope = _tex(H, N, 4, MIPS); flux = _tex(H, N); for i in 3: state.append(_tex(RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT, M))
 	for i in 3: foam.append(_tex(H, F)); drift.append(_tex(H, F)); wake.append(_tex(H, WK))          # two to work in, the third for the material
+	if flow_ok: for i in 2: dist.append(_tex(H, FL)); bay = _tex(H, FL)
 	for m in MIPS: var v := rd.texture_create_shared_from_slice(RDTextureView.new(), slope, 0, m, 1, RenderingDevice.TEXTURE_SLICE_2D_ARRAY); slope_v.append(v)
 	h0 = rd.storage_buffer_create(4 * N * N * 16); spec = rd.storage_buffer_create(4 * N * N * 32); own.append_array([h0, spec]); boat_buf = rd.storage_buffer_create(16 * 32); own.append(boat_buf)
 	var s := RDSamplerState.new(); s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; lin = rd.sampler_create(s); s.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; s.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; rep = rd.sampler_create(s); own.append_array([lin, rep])
@@ -68,7 +70,7 @@ func frame(j: Dictionary) -> void:
 		shown_foam = 1 - o; _run(l, "foam", fs, _pc([], [j.dt, 1.0, j.t, 8.0, c.x, c.y, sv.x, sv.y, 1.0 if big else 0.0, 0, 0, 0]), F / 8, F / 8)
 	var bt := PackedFloat32Array(); var n := mini(j.boats.size(), 16)
 	for i in n: var b: Dictionary = j.boats[i]; bt.append_array([b.x, b.z, -sin(b.yaw), -cos(b.yaw), b.get("length", 9.0) * .5, b.get("beam", 2.8) * .5, b.get("draught", .5), b.get("speed", 0.0)])
-	rd.compute_list_end(); if n: rd.buffer_update(boat_buf, 0, bt.size() * 4, bt.to_byte_array())
+	_flow(l, j); rd.compute_list_end(); if n: rd.buffer_update(boat_buf, 0, bt.size() * 4, bt.to_byte_array())
 	acc = minf(acc + j.dt, .1); l = rd.compute_list_begin(); var ws: Vector2i = j.wshift; var wc: Vector2 = j.wcorner                # fixed 60 Hz steps keep the wake model stable
 	var was := wake_i; wake_left = 45.0 if n > 0 else maxf(wake_left - j.dt, 0.0)
 	if wake_left <= 0.0: acc = 0.0; ws = Vector2i.ZERO                                  # no boat for 45 s: the wake model sleeps
@@ -80,6 +82,24 @@ func frame(j: Dictionary) -> void:
 	if wake_i != was: _show(wake[wake_i], wake[2], WK)
 	if not j.shore: resting = true
 	if j.read: _readback(j)
+func _flow_shader(dir: String) -> void:
+	var src := FileAccess.get_file_as_string(dir + "/flow.glsl"); if src.begins_with("#[compute]"): src = src.substr(src.find("\n") + 1)
+	var rs := RDShaderSource.new(); rs.language = RenderingDevice.SHADER_LANGUAGE_GLSL; rs.source_compute = src
+	var sp := rd.shader_compile_spirv_from_source(rs)
+	if sp.compile_error_compute != "": push_warning("flow: " + sp.compile_error_compute); return
+	sh.flow = rd.shader_create_from_spirv(sp); own.append(sh.flow); pipe.flow = rd.compute_pipeline_create(sh.flow); flow_ok = true
+func _flow(l: int, j: Dictionary) -> void:
+	if not flow_ok or not j.get("flow", false) or not j.get("frebuild", false) or not j.get("bed", null): return
+	var bed := RenderingServer.texture_get_rd_texture(j.bed); if bed != flow_bed: flow_bed = bed; for k in sets.keys(): if str(k).begins_with("fl"): sets.erase(k)
+	var SMP := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var IMG := RenderingDevice.UNIFORM_TYPE_IMAGE
+	var pc := func(mode: int, step: int) -> PackedByteArray:
+		var rect: Vector4 = j.get("rect", Vector4()); var c: Vector2 = j.get("fcorner", Vector2.ZERO); var td: Vector2 = j.get("ftide", Vector2(.2, 1.0))
+		var b := PackedFloat32Array([rect.x, rect.y, rect.z, rect.w, c.x, c.y, td.x, td.y, j.level, j.fdx]).to_byte_array(); b.append_array(PackedInt32Array([mode, step]).to_byte_array()); return b
+	var us := func(key: String, a: RID, b: RID) -> RID: return _uset(key, "flow", [_u(0, SMP, [lin, bed]), _u(1, IMG, [a]), _u(2, IMG, [b])])
+	_run(l, "flow", us.call("fli", dist[1], dist[0]), pc.call(0, 0), FL / 8, FL / 8)
+	var src_i := 0
+	for step in [128, 64, 32, 16, 8, 4, 2, 1]: var dst_i := 1 - src_i; _run(l, "flow", us.call("flj%d" % src_i, dist[src_i], dist[dst_i]), pc.call(1, step), FL / 8, FL / 8); src_i = dst_i
+	_run(l, "flow", us.call("flf", dist[0], bay), pc.call(2, 0), FL / 8, FL / 8)
 func _show(a: RID, b: RID, w: int) -> void: rd.texture_copy(a, b, Vector3.ZERO, Vector3.ZERO, Vector3(w, w, 1), 0, 0, 0, 0)
 func _copy(l: int, a: int, b: int, st: Callable, sp: Callable, g: int) -> void:   # state a to b with the shift pass (no shift)
 	var other := 3 - a - b; _run(l, "shore", st.call(other, a, b), sp.call(0, 0.0, Vector2i.ZERO), g, g)

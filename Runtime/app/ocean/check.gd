@@ -5,12 +5,22 @@ var ocean: Ocean992; var cam := Camera3D.new(); var t := 0.0; var n := 0; var sh
 func v(k: String) -> PackedFloat64Array: return PackedFloat64Array(Array(o[k].split(",")).map(func(q: String) -> float: return float(q)))
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args(): var p := a.split("=", true, 1); if p.size() == 2: o[p[0]] = p[1]
+	if o.get("size", "") != "": var wh := String(o.size).split("x"); root.size = Vector2i(int(wh[0]), int(wh[1])); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	shots = Array(v("shots")); root.add_child(rig); rig.env.ssr_enabled = o.fast == "0"; var c := v("cam"); root.add_child(cam); cam.position = Vector3(c[0], c[1], c[2]); var a := v("at"); cam.look_at_from_position(cam.position, Vector3(a[0], a[1], a[2])); cam.fov = float(o.fov); cam.far = 40000; cam.near = .3
 	ocean = (load("res://ocean/ocean.tscn") as PackedScene).instantiate(); root.add_child(ocean); var w := v("swell"); ocean.configure({"look": o.look, "depth": float(o.depth), "fetch": float(o.fetch), "swell": Vector4(w[0], w[1], w[2], w[3])})
 	if o.get("place", "") != "": ocean.place = o.place; ocean.configure(Ocean992.PLACES[o.place]); ocean.load_bed(o.bed); _land(ocean.bed_tex.get_image(), ocean.bed_rect)
 	elif o.bed != "":
 		var f := FileAccess.open(o.bed, FileAccess.READ); var d := f.get_buffer(f.get_length()); var h := d.slice(0, 24).to_float32_array(); var im := Image.create_from_data(int(h[0]), int(h[1]), false, Image.FORMAT_RF, d.slice(24)); ocean.set_bed(im, Rect2(h[2], h[3], h[4], h[5])); _land(im, Rect2(h[2], h[3], h[4], h[5]))
 	if o.boat != "0": boat = MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(2.8, 1.4, 9); boat.mesh = b; root.add_child(boat)
+	if o.get("props", "0") == "1": _props()
+func _box(sz: Vector3, at: Vector3, col: Color, rough: float, emit := Color(0, 0, 0)) -> void:
+	var n := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = sz; n.mesh = b; n.position = at; var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough
+	if emit.r + emit.g + emit.b > 0.0: m.emission_enabled = true; m.emission = emit; m.emission_energy_multiplier = 6.0
+	n.material_override = m; root.add_child(n)
+func _props() -> void:                                                     # a plain deck and a tower, so the bay has something real to mirror
+	_box(Vector3(78, 1.15, 11), Vector3(92, 6.4, 74), Color(.42, .42, .40), .78)
+	_box(Vector3(16, 42, 14), Vector3(155, 21, 155), Color(.16, .18, .20), .22)
+	_box(Vector3(1.4, 30, 1.4), Vector3(155, 24, 148.2), Color(.9, .86, .7), .35, Color(1, .9, .65))
 func _land(im: Image, r: Rect2) -> void:                                # the bare bed as a mesh, only so that the coast can be seen
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var w := im.get_width(); var h := im.get_height(); var q := r.size.x / w
 	var x0 := clampi(int((cam.position.x - r.position.x) / q) - 400, 0, w); var y0 := clampi(int((cam.position.z - r.position.y) / q) - 400, 0, h); im = im.get_region(Rect2i(x0, y0, mini(800, w - x0), mini(800, h - y0))); r.position += Vector2(x0, y0) * q; w = im.get_width(); h = im.get_height()
