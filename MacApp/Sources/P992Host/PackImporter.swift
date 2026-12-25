@@ -56,7 +56,7 @@ public struct PackImporter {
         guard let manifest = report.manifest, report.issues.isEmpty else {
             throw ImportError(report.issues.map { "\($0.field): \($0.message)" }.joined(separator: "\n"))
         }
-        guard !manifest.playableLoops.isEmpty else { throw ImportError("the pack has no finished loop") }
+        guard !manifest.playableRoad.isEmpty else { throw ImportError("the pack has no finished loop or chapter") }
         let id = manifest.locationID
         let installed = mediaRoot.appendingPathComponent(id, isDirectory: true)
         guard folder.standardizedFileURL.resolvingSymlinksInPath() != installed.standardizedFileURL.resolvingSymlinksInPath() else {
@@ -93,6 +93,21 @@ public struct PackImporter {
                 guard let path = m.path else { continue }
                 if let other = files[path], other.sha256 != m.sha256 { throw ImportError("\(path) is listed with two different checksums") }
                 files[path] = m
+            }
+        }
+        // A route grows chapter by chapter. Films that are installed already were checked then: they are taken over without a
+        // second copy, and the new pack need not bring them along. The old folder keeps its own names until the switch.
+        if !replaces, let old = try? Data(contentsOf: installed.appendingPathComponent("manifest.json")), let current = ManifestValidator.validate(data: old).manifest {
+            for s in current.segments {
+                for m in [s.media] + s.layers.sources.map(\.source) where m.status == .available {
+                    guard let path = m.path, files[path]?.sha256 == m.sha256, files[path]?.bytes == m.bytes,
+                          let from = try? RelativePath.resolve(path, under: installed), size(from) == m.bytes else { continue }
+                    let to = staging.appendingPathComponent(path)
+                    if size(to) == m.bytes { continue }
+                    try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try? fm.removeItem(at: to)
+                    try? fm.linkItem(at: from, to: to)
+                }
             }
         }
         // Files checked by an interrupted run are recognised by their final name.

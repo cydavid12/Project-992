@@ -5,7 +5,7 @@ from road import SIDE_ZONES, SKIRT, PATCH_H, LINK, smooth, keyed
 
 CHUNK = 100.0
 LODS = ((1.0, .001, .004), (2.5, .003, .012), (6.0, .015, .05))    # max step, vertical tol, plan tol
-SURF_MAT = dict(asphalt_dark="AsphaltDark", asphalt_worn="AsphaltWorn", asphalt_coarse="AsphaltCoarse", concrete="Concrete")
+SURF_MAT = dict(asphalt_dark="AsphaltDark", asphalt_worn="AsphaltWorn", asphalt_coarse="AsphaltCoarse", concrete="RoadConcrete")
 PAINT_H = 0.002
 
 
@@ -312,8 +312,8 @@ def road_chunk(surf, a, b, lod=0):
     hard = surf.bridge_mask(mid) | surf.tunnel_mask(mid)    # no soil on decks or in bores
     mats = np.array([mats] * len(mid), object)
     mats[np.ix_(hard, [j for j, z in enumerate(zone) if z == "verge"])] = "Path"
-    if base == "Concrete":                                  # the shared tunnel section is always asphalt
-        mats[(surf.c.lerp(surf.link, mid) > .02)[:, None] & (mats == "Concrete")] = "AsphaltDark"
+    if base == "RoadConcrete":                                  # the shared tunnel section is always asphalt
+        mats[(surf.c.lerp(surf.link, mid) > .02)[:, None] & (mats == "RoadConcrete")] = "AsphaltDark"
     m = Mesh()
     N = surf.normal_su(S[:, None], U, patches=False)
     D = surf.dist(S)

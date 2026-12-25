@@ -28,13 +28,14 @@ struct Rig {
     var wall: Date, up = 1000.0, host = 50.0
     var seen: [ShowClip] = []
     var last = ShowState()
+    var zone = utc
     init(_ library: PackLibrary, _ minute: Double, mode: RouteMode = .automatic) {
         director = ShowDirector(library: library, installationSeed: 7, mode: mode)
         wall = Date(timeIntervalSince1970: 1_800_000_000 - 1_800_000_000.truncatingRemainder(dividingBy: 86_400) + minute * 60)
     }
     mutating func run(_ seconds: Double, step: Double = 0.1, active: Bool = true) {
         for _ in 0..<Int((seconds / step).rounded()) {
-            last = director.tick(wall: wall, zone: utc, uptime: up, host: host, active: active)
+            last = director.tick(wall: wall, zone: zone, uptime: up, host: host, active: active)
             if let now = last.now, seen.last?.clip.serial != now.clip.serial { seen.append(now) }
             wall += step; up += step; host += step
         }

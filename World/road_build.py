@@ -5,6 +5,7 @@ import numpy as np
 from mathutils import Matrix
 import road_mesh as rm
 import road_bridge
+import road_decals
 import tunnel
 
 STATES = dict(dry=(0.0, 0.0), damp=(.40, 0.0), wet=(1.0, 0.0), snow=(.55, 1.0))
@@ -180,83 +181,101 @@ def _weather(n, col, rough, normal, wetness, plow, wear, relief, porous=1.0):
 
 
 # tone: binder albedo, stone brightness, stone exposure, stone size (m)
-TONES = dict(AsphaltDark=(.020, .13, .45, .0085), AsphaltWorn=(.060, .25, .74, .0095), AsphaltCoarse=(.036, .27, .85, .0135),
-             PatchAsphalt=(.017, .09, .35, .0075))
-SHARED = (.030, .18, .60, .0095)
+TONES = dict(AsphaltDark=(.030, .13, .50, .0085), AsphaltWorn=(.070, .25, .74, .0095), AsphaltCoarse=(.042, .27, .85, .0135),
+             PatchAsphalt=(.028, .10, .42, .0075))
+SHARED = (.034, .18, .60, .0095)
+# place: overall gain, binder tint, two stone colours, dust colour, dust film on the open road 0..1. No road is blue: only its reflection is.
+PLAIN = (1.0, (1.03, .97, .87), (1.14, .99, .82), (1.04, .99, .90), (.21, .18, .145), .10)
+REGIONS = dict(
+    amalfi=(1.0, (1.03, 0.955, 0.846), (1.26, 1.06, 0.81), (1.13, 1.01, 0.846), (0.309, 0.256, 0.184), .16),          # limestone chips
+    miami=(1.12, (1.03, 0.955, 0.846), (1.29, 1.1, 0.846), (1.11, 1.01, 0.865), (0.33, 0.276, 0.198), .14),         # shell stone
+    dubai=(.92, (1.03, 0.941, 0.81), (1.15, 0.955, 0.736), (1.03, 0.936, 0.81), (0.412, 0.295, 0.179), .34),            # sand film
+    alps=(.95, (1.03, 0.97, 0.879), (1.06, 0.985, 0.874), (0.978, 0.946, 0.865), (0.247, 0.217, 0.175), .16),
+    norway=(.86, (1.03, 0.97, 0.883), (1.15, 0.955, 0.828), (0.948, 0.916, 0.846), (0.196, 0.172, 0.138), .10),           # granite
+    iceland=(.62, (1.03, 0.965, 0.874), (0.824, 0.749, 0.653), (0.639, 0.591, 0.529), (0.103, 0.0867, 0.0662), .20),          # basalt
+    elysium=(1.0, (1.03, 0.955, 0.846), (1.15, 1.01, 0.81), (1.05, 0.985, 0.865), (0.247, 0.207, 0.143), .10),
+    newyork=(.95, (1.03, 0.96, 0.865), (1.09, 0.965, 0.828), (0.989, 0.946, 0.874), (0.175, 0.153, 0.124), .10),
+    nocturne=(.90, (1.03, 0.96, 0.865), (1.09, 0.965, 0.828), (0.989, 0.946, 0.874), (0.175, 0.153, 0.124), .08),
+    tokyo=(.80, (1.03, 0.97, 0.883), (1.03, 0.965, 0.856), (0.927, 0.896, 0.828), (0.175, 0.158, 0.129), .06))
 
 
-def asphalt(name, tone, paint=None, patch=False):
+def asphalt(name, tone, paint=None, patch=False, slug=""):
     m, n = _new(name)
+    gain, warm, sa, sb, dustc, sand = REGIONS.get(slug, PLAIN)
     link = n.attr("link")
-    own = [n.lerp(a, b, link) for a, b in zip(tone[:3], SHARED[:3])]
-    binder, bright, expo = own
+    open_ = n.inv(link)
+    binder, bright, expo = [n.lerp(a, b, link) for a, b in zip(tone[:3], SHARED[:3])]
     wear, oil, dust = n.attr("wear"), n.attr("oil"), n.attr("dust")
+    tar_a, crack_a, rub, tone_a = n.attr("tar"), n.attr("crack"), n.attr("rub"), n.attr("tone")      # from road_decals, 0 elsewhere
     cam = n.node("ShaderNodeCameraData").outputs[2]         # view distance: fade detail that is below a pixel
     near, mid = n.step(16.0, 3.0, cam), n.step(60.0, 10.0, cam)
-    big, macro = n.noise(.11, 3.0), n.noise(.9, 5.0, .62)
-    streak = n.noise(1.0, 3.0, .6, n.rc(.10, 5.5))          # long, thin marks along the direction of travel
+    # variation that survives speed is long and wide: laid batches, wandering traffic, streaks from a hand to a metre across
+    batch, macro = n.noise(1.0, 2.0, .5, n.rc(.028, .22)), n.noise(.8, 5.0, .66)
+    lane = n.noise(1.0, 3.0, .60, n.rc(.055, 1.25))
+    streak = n.noise(1.0, 3.0, .62, n.rc(.16, 6.5))
+    c_ = lambda x: n.m("SUBTRACT", x, .5)
+    track = n.step(.06, .72, n.add(wear, n.mul(c_(lane), .95), n.mul(c_(macro), .55), n.mul(c_(streak), .55)))
+    track = n.mul(track, n.step(.02, .16, wear))
     # aggregate: two stone sizes set in binder
     v1, v2 = n.voronoi(1 / tone[3]), n.voronoi(2.7 / tone[3])
     r1, r2 = n.split(v1.outputs["Color"]), n.split(v2.outputs["Color"])
-    keep = n.step(.30, .36, r1[2])
-    s1 = n.mul(n.step(.60, .40, v1.outputs["Distance"]), keep)
+    s1 = n.mul(n.step(.60, .40, v1.outputs["Distance"]), n.step(.30, .36, r1[2]))
     s2 = n.mul(n.step(.58, .36, v2.outputs["Distance"]), n.step(.35, .45, r2[2]))
-    expose = n.m("ADD", n.mul(expo, n.lerp(.55, 1.30, macro)), n.mul(wear, .22), clamp=True)
-    val = n.mul(bright, n.lerp(.28, 1.75, n.m("POWER", r1[0], 1.6)))
-    tint = n.mix((1.09, .99, .88), (.90, .99, 1.10), r1[1])
-    stone = n.gain(tint, val)
-    small = n.gain((1, .98, .95), n.mul(bright, n.lerp(.25, 1.0, r2[0])))
-    base = n.gain((1, .985, .96), n.mul(binder, n.lerp(.7, 1.3, n.noise(420, 1.0))))
-    col = n.mix(base, small, n.mul(s2, expose, .75))
-    col = n.mix(col, stone, n.mul(s1, expose))
-    # slow variation, traffic polish, oil line, edge dirt
-    col = n.gain(col, n.mul(n.lerp(.74, 1.24, macro), n.lerp(.80, 1.20, big), n.lerp(.86, 1.14, streak)))
-    col = n.gain(col, n.lerp(1.0, .60, n.mul(wear, n.lerp(.6, 1.3, streak))))
-    col = n.gain(col, n.lerp(1.0, .62, n.mul(oil, n.step(.30, .70, n.noise(1.6, 4.0, .6, n.rc(.35, 1.0))))))
-    dirt = n.mul(dust, n.step(.28, .75, n.noise(2.3, 5.0, .65)))
-    col = n.mix(col, n.gain((.21, .18, .145), n.lerp(.6, 1.2, r2[1])), n.mul(dirt, .62))
-    height = n.add(n.mul(s1, n.lerp(.55, 1.0, r1[1])), n.mul(s2, .35), n.mul(n.noise(260, 2.0), .25))
-    rough = n.add(n.lerp(.90, .70, wear), n.mul(n.m("SUBTRACT", macro, .5), .14), n.mul(oil, -.10))
-    if not patch:
-        # paving joint, shrinkage cracks, crazed areas, sealed cracks
-        warp = n.node("ShaderNodeVectorMath", operation="ADD")
-        n.put(warp.inputs[0], n.rc())
-        n.put(warp.inputs[1], n.gain(n.noise(1.9, 5.0, .68, color=True), .55))
-        jag = n.lerp(.5, 1.5, n.noise(9.0, 2.0))
-        crack = lambda sc, w, mask: n.mul(n.step(w * sc, w * sc * .25, n.mul(
-            n.voronoi(sc, "DISTANCE_TO_EDGE", warp.outputs[0]).outputs["Distance"], jag)), mask)
-        area = n.noise(.09, 2.0)
-        c1 = crack(.36, .0085, n.step(.43, .52, area))
-        c2 = crack(5.2, .0040, n.mul(n.step(.60, .66, n.noise(.27, 3.0)), n.step(.1, .5, wear), n.step(.50, .56, area)))
-        joint = n.step(.012, .003, n.m("ABSOLUTE", n.add(n.attr("seam"), n.mul(n.m("SUBTRACT", n.noise(7, 3.0), .5), .035))))
-        joint = n.mul(joint, n.step(.35, .55, n.noise(.31, 2.0)))
-        crk = n.mul(n.m("MAXIMUM", n.m("MAXIMUM", c1, c2), n.mul(joint, .8)), n.inv(link))
-        seal = n.mul(crack(.17, .026, n.step(.56, .60, n.noise(.071, 1.0))), n.inv(link))
-        col = n.gain(col, n.lerp(1.0, .16, crk))
-        col = n.mix(col, (.014, .014, .015), n.mul(seal, .93))
-        height = n.add(n.mul(height, n.lerp(1.0, .12, seal)), n.mul(crk, -2.6), n.mul(seal, .7))
-        rough = n.lerp(rough, .58, seal)
-    else:
-        crk = None
+    expose = n.m("MULTIPLY", expo, n.lerp(.62, 1.30, macro), clamp=True)
+    val = n.mul(bright, n.lerp(.36, 1.55, n.m("POWER", r1[0], 1.6)))
+    tint = n.mix(n.mix(sa, sb, r1[1]), (1.03, .98, .90), link)
+    col = n.mix(n.gain(warm, n.mul(binder, n.lerp(.7, 1.3, r2[1]))), n.gain((1, .98, .95), n.mul(bright, n.lerp(.25, 1.0, r2[0]))), n.mul(s2, expose, .75))
+    col = n.mix(col, n.gain(tint, val), n.mul(s1, expose))
+    col = n.gain(col, n.lerp(gain, 1.0, link))
+    # slow variation, polished wheel tracks, oil between them, bleached and dusty rims
+    col = n.gain(col, n.mul(n.lerp(.62, 1.38, batch), n.lerp(.70, 1.30, lane), n.lerp(.72, 1.28, macro), n.lerp(.80, 1.20, streak), n.add(1.0, tone_a)))
+    col = n.gain(col, n.lerp(1.10, n.lerp(.48, .74, streak), track))
+    col = n.gain(col, n.lerp(1.0, .56, n.mul(oil, n.step(.34, .62, n.add(n.mul(lane, .5), n.mul(macro, .5))))))
+    grit = n.noise(2.3, 4.0, .68)
+    dirt = n.m("MULTIPLY", n.add(n.mul(dust, n.step(.25, .62, grit)), n.mul(sand, n.step(.40, .72, n.add(n.mul(lane, .6), n.mul(grit, .4))), n.inv(track), open_)),
+               1.0, clamp=True)
+    col = n.mix(col, n.gain(dustc, n.lerp(.6, 1.2, r2[1])), n.mul(dirt, .70))
+    # rubber, sealed cracks, open cracks
+    edge = n.noise(11.0, 3.0, .6)
+    skid = n.mul(rub, n.lerp(.35, 1.25, streak), n.lerp(.7, 1.2, r2[0]))
+    skid = n.m("MULTIPLY", skid, 1.0, clamp=True)
+    col = n.gain(col, n.lerp(1.0, .26, skid))
+    seal = n.step(.30, .44, n.add(tar_a, n.mul(c_(edge), .75)))
+    seal = n.mul(seal, n.step(.0, .12, tar_a))
+    crk = n.mul(n.step(.30, .60, n.add(crack_a, n.mul(c_(edge), 1.1))), n.step(.0, .15, crack_a))
+    col = n.mix(col, n.gain((.021, .020, .019), n.lerp(.6, 2.4, macro)), n.mul(seal, .94))
+    col = n.mix(col, (.011, .010, .009), n.mul(crk, .93))
+    height = n.add(n.mul(s1, n.lerp(.55, 1.0, r1[1])), n.mul(s2, .35), n.mul(n.noise(260, 1.0), .25))
+    height = n.mul(height, n.lerp(1.0, .55, track), n.lerp(1.0, .15, seal))
+    rough = n.add(n.lerp(.86, .64, track), n.mul(c_(macro), .16), n.mul(oil, -.10), n.mul(skid, -.12), n.mul(dirt, .18))
+    rough = n.lerp(rough, n.lerp(.46, .74, edge), seal)
+    shine = n.lerp(n.lerp(.40, .46, track), .26, seal)
+    kw = {}
     if paint:
-        lost = n.add(n.mul(n.attr("paint_wear"), .50), n.mul(n.m("SUBTRACT", n.noise(5.0, 6.0, .72), .5), 1.7),
-                     n.mul(n.add(s1, n.mul(r1[1], .4)), .13))
-        cover = n.inv(n.step(.42, .56, lost))
-        if crk is not None:
-            cover = n.mul(cover, n.inv(crk))
-        pc = n.gain(paint, n.mul(n.lerp(.70, 1.08, streak), n.lerp(.80, 1.08, macro), n.lerp(1.0, .72, wear)))
-        pc = n.mix(pc, (.16, .15, .13), n.mul(dirt, .5))
+        # worn first where tyres cross it, chipped over stones, greyed by rubber; the older line shows as a ghost where the new coat has gone
+        lost = n.add(.09, n.mul(n.attr("paint_wear"), .42), n.mul(c_(edge), .85), n.mul(c_(grit), .95), n.mul(c_(lane), .55), n.mul(n.add(s1, n.mul(r1[1], .4)), .15))
+        cover = n.mul(n.step(.62, .44, lost), n.inv(crk), n.inv(seal))
+        ghost = n.mul(n.step(.88, .62, lost), .34)
+        pc = n.gain(paint, n.mul(n.lerp(.66, 1.08, streak), n.lerp(.72, 1.12, macro), n.lerp(1.0, .62, wear)))
+        pc = n.mix(pc, dustc, n.mul(dirt, .55))
+        pc = n.gain(pc, n.lerp(1.0, .55, n.mul(track, n.step(.35, .7, lane))))
+        cover = n.mul(n.m("MAXIMUM", cover, ghost), n.inv(seal))
         col = n.mix(col, pc, n.mul(cover, .97))
-        height = n.add(n.mul(height, n.lerp(1.0, .50, cover)), n.mul(cover, .8))
-        rough = n.lerp(rough, .58, cover)
-    height = n.add(height, n.mul(n.noise(24, 2.0), .9))
-    normal = n.bump(height, n.mul(.0021, n.lerp(.25, 1.0, near)), n.lerp(.15, 1.0, mid))
-    rough = n.m("ADD", rough, n.mul(n.inv(near), .05), clamp=True)
-    n.out(**_weather(n, col, rough, normal, n.attr("wet"), n.attr("plow"), wear, normal))
+        height = n.add(n.mul(height, n.lerp(1.0, .55, cover)), n.mul(cover, .8))
+        rough = n.lerp(rough, .55, cover)
+        # glass beads return grazing lamp light: a soft lobe towards the lamp stands in for them
+        kw = dict(Sheen_Weight=n.mul(cover, .35), Sheen_Roughness=.35, Sheen_Tint=(1, .98, .93))
+    height = n.add(height, n.mul(n.noise(24, 2.0), .9), n.mul(seal, .9), n.mul(crk, -2.2), n.mul(macro, 2.6))
+    normal = n.bump(height, n.mul(.0021, n.lerp(.35, 1.0, near)), n.lerp(.30, 1.0, mid))
+    rough = n.m("ADD", rough, n.mul(n.inv(near), .04), clamp=True)
+    w = _weather(n, col, rough, normal, n.attr("wet"), n.attr("plow"), wear, normal)
+    # dust and binder tint the grazing reflection: photographs show a warm grey sheen under a blue sky, never a blue road
+    w.update(Specular_IOR_Level=shine, Specular_Tint=n.mix((1.0, .90, .74), (1, 1, 1), n.m("MULTIPLY", n.nt.nodes["W992_wet"].outputs[0], 2.0, clamp=True)))
+    n.out(**w, **kw)
     return m
 
 
-def concrete(name, albedo=(.33, .32, .30), lining=False, ground=False, tile=None):
+def concrete(name, albedo=(.33, .32, .30), lining=False, ground=False, tile=None, slug=""):
     """Cast concrete, or a tiled wall when tile = (tiles per 5 m ring, tile height, colour)."""
     m, n = _new(name)
     macro, cloud, pores = n.noise(.7, 6.0, .62), n.noise(3.6, 6.0, .68), n.voronoi(55)
@@ -318,9 +337,20 @@ def concrete(name, albedo=(.33, .32, .30), lining=False, ground=False, tile=None
         n.out(Base_Color=col, Roughness=rough, Normal=normal, Specular_IOR_Level=spec)
         return m
     if ground:
-        dust = n.attr("dust")
-        col = n.gain(col, n.lerp(1.0, .55, n.mul(dust, macro)))
-        n.out(**_weather(n, col, rough, normal, n.attr("wet"), n.attr("plow"), n.attr("wear"), normal, .85))
+        dust, wear, oil = n.attr("dust"), n.attr("wear"), n.attr("oil")
+        dustc, sand = REGIONS.get(slug, PLAIN)[4:]
+        lane, streak = n.noise(1.0, 3.0, .60, n.rc(.055, 1.25)), n.noise(1.0, 3.0, .62, n.rc(.16, 6.5))
+        col = n.gain(col, n.mul(n.lerp(.74, 1.26, lane), n.lerp(.86, 1.14, streak), n.add(1.0, n.attr("tone"))))
+        track = n.mul(n.step(.06, .72, n.add(wear, n.mul(n.m("SUBTRACT", lane, .5), .9))), n.step(.02, .16, wear))
+        col = n.gain(col, n.mul(n.lerp(1.0, .66, track), n.lerp(1.0, .55, n.mul(oil, n.step(.36, .62, macro))), n.lerp(1.0, .30, n.mul(n.attr("rub"), n.lerp(.4, 1.2, streak)))))
+        dirt = n.mul(n.add(n.mul(dust, .85), sand), n.step(.36, .66, n.add(n.mul(cloud, .5), n.mul(macro, .5))))
+        col = n.mix(col, n.gain(dustc, n.lerp(.35, 1.1, pr[1])), n.m("MULTIPLY", dirt, .8, clamp=True))
+        tar_a, crack_a = n.attr("tar"), n.attr("crack")
+        seal = n.mul(n.step(.30, .44, n.add(tar_a, n.mul(n.m("SUBTRACT", cloud, .5), .5))), n.step(.0, .12, tar_a))
+        crk = n.mul(n.step(.30, .60, n.add(crack_a, n.mul(n.m("SUBTRACT", cloud, .5), .8))), n.step(.0, .15, crack_a))
+        col = n.mix(n.mix(col, (.026, .025, .024), n.mul(seal, .92)), (.016, .015, .013), n.mul(crk, .9))
+        rough = n.lerp(n.lerp(rough, .62, track), .45, seal)
+        n.out(**_weather(n, col, rough, normal, n.attr("wet"), n.attr("plow"), wear, normal, .85))
         return m
     run = n.noise(1.0, 5.0, .62, n.rc(3.4, .5))
     col = n.gain(col, n.lerp(1.0, .58, n.step(.50, .80, run)))
@@ -405,9 +435,9 @@ def material(name, slug="", lamp_scale=1.0):
     if full in bpy.data.materials:
         return bpy.data.materials[full]
     if name in TONES:
-        return asphalt(full, TONES[name], patch=name == "PatchAsphalt")
+        return asphalt(full, TONES[name], patch=name == "PatchAsphalt", slug=slug)
     if name in ("PaintWhite", "PaintYellow"):
-        return asphalt(full, TONES["AsphaltWorn"], paint=(.74, .73, .70) if name == "PaintWhite" else (.70, .42, .045))
+        return asphalt(full, TONES["AsphaltWorn"], paint=(.74, .73, .70) if name == "PaintWhite" else (.70, .42, .045), slug=slug)
     if name == "LiningTile":
         return concrete(full, lining=True, tile=TILES.get(slug, (4, .60, (.64, .64, .60))))
     if name == "LiningConcrete":
@@ -418,7 +448,9 @@ def material(name, slug="", lamp_scale=1.0):
         return masonry(full, name == "StoneDressed")
     if name in ("Concrete", "Gutter", "Kerb", "Path"):
         return concrete(full, dict(Concrete=(.34, .33, .305), Gutter=(.25, .245, .23), Kerb=(.38, .37, .35), Path=(.29, .285, .27))[name],
-                        ground=name != "Concrete")
+                        ground=name != "Concrete", slug=slug)
+    if name == "RoadConcrete":                              # carriageway slabs; walls and decks keep plain Concrete
+        return concrete(full, (.37, .355, .325) if slug == "miami" else (.33, .32, .295), ground=True, slug=slug)
     if name.startswith("Lamp_"):
         c, e = LAMP_RGB[name[5:]]
         return simple(full, (.8, .8, .8), .3, emit=(c, e * lamp_scale))
@@ -428,11 +460,14 @@ def material(name, slug="", lamp_scale=1.0):
               Rubber=((.022, .022, .023), .66), Timber=((.17, .115, .070), .80), LampHousing=((.42, .43, .43), .46, .3),
               Pit=((.012, .012, .012), .9), PipeRed=((.33, .035, .025), .46),
               Reflector=((.80, .80, .80), .16), ReflectorAmber=((.75, .20, .02), .18))
+    kw.update(Grit=(tuple(min(1.0, 1.25 * c) for c in REGIONS.get(slug, PLAIN)[4]), .9), Leaf=((.19, .105, .035), .75), Weed=((.085, .105, .032), .7))
     if name not in kw:
         raise KeyError(f"unknown road material {name!r}")
     a = kw[name]
     if name == "Verge":                                     # gravelly soil strip that locations can cover
         return simple(full, a[0], a[1], grain=.5, scale=28.0, bump=.02)
+    if name in ("Grit", "Leaf", "Weed"):
+        return simple(full, a[0], a[1], grain=.55, scale=9.0)
     return simple(full, *a, emit=((1, .95, .9) if name == "Reflector" else (1, .3, .03), .05) if "Reflector" in name else None)
 
 
@@ -555,8 +590,11 @@ def build_road(surf, quality="draft", s_range=None, focus_s=None, ground=None, o
             for q in seg.barriers:
                 rm.barrier(surf, q, a, b, extra, inst, lod)
         rm.furniture(surf, a, b, inst)
+        worn, litter = rm.Mesh(), rm.Mesh()
+        road_decals.build(surf, c["grid"], worn, slug)
+        road_decals.edges(surf, c["grid"], litter, slug)
         org0 = surf.point((a + b) / 2, 0.0)
-        parts = dict(Road=c["road"], Paint=paint, Extra=extra, Drains=c["drains"], Joints=c["joints"])
+        parts = dict(Road=c["road"], Paint=paint, Extra=extra, Drains=c["drains"], Joints=c["joints"], Wear=worn, Litter=litter)
         for t in seg.tunnels:
             if t["s0"] < b and t["s1"] > a and t["s1"] > t["s0"]:
                 parts["Tunnel_" + t["id"]] = tunnel.tunnel_chunk(surf, t, a, b, lod)
