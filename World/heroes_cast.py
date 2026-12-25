@@ -359,7 +359,7 @@ def plan_partner(seed=1, fps=30, length=150.0, speed=17.0, glide=3.4, style="cap
         x = a * .80; top = np.array([x, -.075, 1.47 + .03 * (1 - a * a)]); ln = 1.44 + .12 * math.cos(math.pi * a * 5) - .30 * abs(a) ** 3
         for j in range(nv):
             v = j / (nv - 1); rest[i, j] = top + [-.38 * x * v * 1.0, -.03 * math.sin(math.pi * v), -ln * v]
-    rest_s = (rest - rest.mean((0, 1))) * [1.05, 1.0, 1.0] + rest.mean((0, 1))
+    rest_s = (rest - rest.mean((0, 1))) * [1.015, 1.0, 1.0] + rest.mean((0, 1))
     pins, tr = [], []
     for i, a in enumerate(u):
         x = a * .80; s = "R" if a > 0 else "L"; b = "chest" if abs(x) < .19 else (f"ua_{s}" if abs(x) < .47 else f"fa_{s}")
@@ -367,8 +367,8 @@ def plan_partner(seed=1, fps=30, length=150.0, speed=17.0, glide=3.4, style="cap
     va = 15
     for i in (np.abs(u + .66).argmin(), np.abs(u - .66).argmin()):
         s = "R" if u[i] > 0 else "L"; pins.append((int(i), va)); tr.append(sk.pt(f"sh_{s}", Gd, J, (.15 if s == "R" else -.15, -.07, .12)))
-    c = Cloth(rest_s, pins, bend=.5, mass=.30, lift=1.0, drag=1.2)
-    p["cape"] = c.run(np.stack(tr, 1), fps, (*wind, 0), capsules(sk, Gd, J, skip=("ua_R", "ua_L", "fa_R", "fa_L", "head")), seed=seed, gust=.18, sub=12, warm=.8)
+    c = Cloth(rest_s, pins, bend=1.0, mass=.42, lift=.8, drag=1.2, damp=2.5)
+    p["cape"] = c.run(np.stack(tr, 1), fps, (*wind, 0), capsules(sk, Gd, J, skip=("ua_R", "ua_L", "fa_R", "fa_L", "head")), seed=seed, gust=.07, sub=12, warm=.8)
     p["cape_n"] = (nu, nv)
     return p
 

@@ -298,7 +298,8 @@ def plan_falcon(seed=1, fps=30, length=150.0, duration=6.5, drop=24.0, pace=None
         P = base + np.einsum("tij,tj->ti", rz(yw), rel) + np.stack([.05 * noise(t, seed + i, .8) for i in range(3)], 1)
         fold = .92 * bump(t, .15 * k, .7 * k, 1.8 * k, 2.6 * k); beat = np.maximum(bump(t, 3.0 * k, 3.2 * k, 3.7 * k, 3.95 * k), sstep(t, 4.5 * k, 4.9 * k))
     vel = deriv(P, 1 / fps); acc = smooth_t(deriv(vel, 1 / fps), int(fps * .25)); xr = unit(np.cross(vel, UP)); bank = np.clip(np.arctan2((acc * xr).sum(1), G) * 1.15, -1.15, 1.15)
-    Rb = frame_fwd(vel, UP, smooth_t(bank, int(fps * .2))) @ rx(.06 + .10 * bump(s, .36, .44, .5, .6)); ph = np.cumsum(4.4 * (.8 + .4 * beat)) / fps; a, load = weight_beat(ph, .55)
+    Rb = frame_fwd(vel, UP, smooth_t(bank, int(fps * .2))) @ rx(.06 + .10 * bump(s, .36, .44, .5, .6) + (0 if pace is None else .52 * bump(s, .37, .44, .56, .70) + .30 * sstep(s, .70, .82)))          # pulls out with the wings held against the air
+    ph = np.cumsum(4.4 * (.8 + .4 * beat)) / fps; a, load = weight_beat(ph, .55)
     sk = Skel(); sk.add("body", None, (0, .10, 0), (0, -.13, 0)).add("head", "body", (0, .13, .012), (0, .235, .012)).add("tail", "body", (0, -.13, .004), (0, -.33, .0)); Gd = {"body": Rb}; Gd["head"] = Rb @ ry(-bank * .55) @ rz(.18 * noise(t, seed + 7, .5)) @ rx(-.05)
     Gd["tail"] = Rb @ ry(.25 * noise(t, seed + 8, .7) - bank * .2) @ rx(.10 * bump(s, .36, .44, .5, .62)); f = fold; amp = beat * (1 - f) * .62; dih = .10 * (1 - f)
     for S, m in (("R", 1), ("L", -1)):
