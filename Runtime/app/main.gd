@@ -35,9 +35,13 @@ var _script_ms := 0.0
 var worst_ms := 0.0
 var venue: Node3D              # Runtime/venue: the ten-place day, tunnels, sound, shops (null when not plugged in)
 var _cam_last := Vector3.ZERO
+var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 
 func _ready() -> void:
 	opt = Options.new()
+	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
+	if not (opt.has("shot") or opt.has("bench") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
+		set_process(false); get_tree().quit(); return
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n)
@@ -192,8 +196,11 @@ func _process(delta: float) -> void:
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
 	elapsed += delta
-	director.step(delta, _clock())
+	var held: bool = intro.get("hold", false)
+	director.step(0.0 if held and director.get("core") == null else delta, _clock())      # the stand-in has no car to hold by itself
 	var e: Dictionary = director.ego()
+	if intro.has("lamps"): e.lamps = intro.lamps
+	if held: e.speed = 0.0; e.accel = 0.0
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
 	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
