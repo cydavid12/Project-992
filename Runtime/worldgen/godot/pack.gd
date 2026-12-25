@@ -40,7 +40,7 @@ func _shader(n: String) -> Shader:
 	var p := out.path_join("shared/%s.gdshader" % n)
 	var dir := here.path_join("shaders")
 	var s := FileAccess.get_file_as_string(dir.path_join(n + ".gdshader"))
-	for i in ["common", "wallfn", "roomfn"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(dir.path_join(i + ".inc")))
+	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(dir.path_join(i + ".inc")))
 	var sh := Shader.new(); sh.code = s
 	p = out.path_join("shared/%s_shader.res" % n)
 	ResourceSaver.save(sh, p); sh.take_over_path(p); return sh

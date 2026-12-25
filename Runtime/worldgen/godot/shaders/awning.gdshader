@@ -7,3 +7,4 @@ void fragment() {
 	ROUGHNESS = 0.9; BACKLIGHT = ALBEDO * 0.35;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 }
+#include bounce

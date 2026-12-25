@@ -19,3 +19,4 @@ void fragment() {
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;
 	NORMAL = bump(normalize(NORMAL), VERTEX, p / size, texture(n_t, p / size).xyz, bumpiness);
 }
+#include bounce

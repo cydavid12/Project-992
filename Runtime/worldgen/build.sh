@@ -14,5 +14,6 @@ if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(ope
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"
-[ -d Runtime/app/.godot/imported ] || "${GODOT:-godot}" --headless --path Runtime/app --import > /dev/null 2>&1 || true
+# always: classes added by other tracks are unknown until the project has been scanned again
+"${GODOT:-godot}" --headless --path Runtime/app --import > /dev/null 2>&1 || true
 "${GODOT:-godot}" --headless --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
