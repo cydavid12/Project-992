@@ -29,3 +29,6 @@ Target: Apple M5 PRO MacBook Pro (user, 25 December; memory not stated, assume 2
 - Makers never approve their own work. The lab (rt/lab) and fresh reviewers judge.
 - First 24 hours: real-time simulation, world factory, reference scenes. Second 24 hours: photorealism, more places, defects, optimisation, endurance, installation. No commercial or decorative work.
 - No purchase and no paid computing without the user's authorization through the coordinator.
+
+## Size of the world (user, 25 December: "live, but not totally endless")
+Each place is a finite, connected area along its best real roads (the long drives in Shared/REAL_PLACES.md, about 30 to 75 minutes each), built well, not a whole endless city. The planner varies route, direction, stops, traffic, weather and events inside that corridor network and returns to roads only after a while. Build outward from the "Build first" stretch of each place; finished kilometres count, not size. Beyond the corridor: believable but undriveable surroundings, never a visible edge.

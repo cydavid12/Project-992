@@ -347,3 +347,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Live, endless world: yes, at a quality of at least a current top open-world game (the user names GTA 6 as the level). Target machine: Apple M5 PRO (memory not stated). Plate stays RXK 723. No paid car model: the user likes the car as it is; make it more real with little effort. PRIORITY IS THE WORLD: it must look like real life.
 - NYC open data: the answer was not explicit; stays on hold.
 - New world tracks: rt/streets (roads and street furniture), rt/nature (vegetation, ground, rock), rt/light (atmosphere, light, reflections in Godot). rt/vehicle: export and rig, then small improvements only.
+- 02:05 UTC, user: live but 'not totally endless': finite, well-built corridor networks per place (30-75 min of real roads), variation inside them.
