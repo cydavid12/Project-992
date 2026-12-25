@@ -143,9 +143,9 @@ func _shadows() -> void:
 	var q := PackedFloat32Array(); q.resize(16); for i in 16: q[i] = 1.0
 	var into := PackedFloat32Array(); S._put(into, q, 0, 0.5); S._put(into, q, 0, 0.0); ok(into.size() == 16 and into[0] == 0.5 and into[3] == 1.0 and into[7] == 1.0 and into[10] == 0.5 and into[15] == 1.0, "a person at the edge of the reach: smaller, same place")
 	var tile := Node3D.new(); var fx := Node3D.new(); fx.name = "fx_12"; tile.add_child(fx); var groups := []
-	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
+	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["houses_7_body", tile, 60.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
 		var n := MeshInstance3D.new(); n.name = r[0]; (r[1] as Node).add_child(n); groups.append(S.group(n, r[2]))
-	ok(groups == [S.SUN_ONLY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
+	ok(groups == [S.SUN_ONLY, S.CITY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
 	var moon: float = S.in_picture(0.17, 1000.0 / (1.2 * pow(2.0, 3.0))); var sun: float = S.in_picture(80000.0, 1000.0 / (1.2 * pow(2.0, 15.0))); ok(moon < 0.008 and sun > 0.3, "a full moon over a lit street is too weak for a shadow, the sun is not (%.4f, %.2f)" % [moon, sun])
 	for k: String in Presets.ORDER: ok(S.TABLE.has(k) and S.TABLE[k].lamps + 1 <= 4, "at most four lamps with a shadow: " + k)
 

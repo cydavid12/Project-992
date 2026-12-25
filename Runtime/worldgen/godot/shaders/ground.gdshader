@@ -19,7 +19,10 @@ varying vec3 tl;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; tl = VERTEX; }
 void fragment() {
 	vec2 uv = UV / size;
-	float big = texture(noise_t, w.xz / 61.0).r, mid = texture(noise_t, w.xz / 17.3).g, fine = texture(noise_t, w.xz / 3.1).g;
+	float big = texture(noise_t, w.xz / 61.0).r, mid = texture(noise_t, w.xz / 17.3).g;
+#if P992_KIND < 0 || P992_KIND == 1 || P992_KIND == 3
+	float fine = texture(noise_t, w.xz / 3.1).g;
+#endif
 	// a second reading, turned and at another scale, takes over in patches: hides the repeat. Slabs (kind 2) never take it, and only where the patches meet are both needed
 #if P992_KIND == 2
 	vec4 a = texture(a_t, uv); vec3 nm = texture(n_t, uv).xyz;

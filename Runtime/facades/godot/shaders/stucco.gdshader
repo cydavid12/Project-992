@@ -1,7 +1,6 @@
 // Painted stucco: one scanned plaster, never clean. COLOR = paint (alpha < 1: rust in the streaks), UV = metres along and up the wall,
 // UV2.x = metres below the nearest ledge, sill or parapet, UV2.y = metres above the wall's foot.
 shader_type spatial;
-#define P992_CHEAP 1
 global uniform float p992_night; global uniform float p992_wetness;
 uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D n_t : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -24,9 +23,11 @@ float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 void fragment() {
 	vec2 m = UV; float drip = UV2.x; float foot = UV2.y; float up = ln.y;
 	vec4 nz = texture(noise_t, m * 0.021 + lp.zz * 0.013); vec4 nz2 = texture(noise_t, m * 0.137 + 0.37);
-	vec3 t1 = texture(a_t, m * 0.5).rgb, t2 = texture(a_t, m.yx * 0.31 + 0.4).rgb;
-	float sw = smoothstep(0.42, 0.58, nz.g); vec3 tex = mix(t1, t2, sw) / 0.40;
-	vec3 nm = mix(texture(n_t, m * 0.5).rgb, texture(n_t, m.yx * 0.31 + 0.4).rgb, sw);
+	// two readings of the plaster take turns in patches: only where the patches meet are both read
+	float sw = smoothstep(0.42, 0.58, nz.g); vec3 tex = vec3(0.0), nm = vec3(0.0);
+	if (sw < 1.0) { tex = texture(a_t, m * 0.5).rgb * (1.0 - sw); nm = texture(n_t, m * 0.5).rgb * (1.0 - sw); }
+	if (sw > 0.0) { tex += texture(a_t, m.yx * 0.31 + 0.4).rgb * sw; nm += texture(n_t, m.yx * 0.31 + 0.4).rgb * sw; }
+	tex /= 0.40;
 	vec3 c = COLOR.rgb;
 	float lum = dot(c, vec3(0.3, 0.6, 0.1));
 	// paint chalks and fades in large uneven fields, stronger high up
@@ -53,11 +54,13 @@ void fragment() {
 	float al = smoothstep(0.9 + nz2.b * 0.8, 0.0, foot) * smoothstep(0.35, 0.7, nz.b + nz2.r * 0.5);
 	c = mix(c, c * vec3(0.33, 0.37, 0.24), al * 0.8); c *= mix(0.72, 1.0, smoothstep(0.0, 0.25 + nz2.g * 0.3, foot));
 	// tops of ledges collect dirt and algae
-	float topd = smoothstep(0.5, 0.9, up); c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
+	float topd = smoothstep(0.5, 0.9, up); if (topd > 0.0) c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
 	c *= mix(1.0, 0.6, p992_wetness * (0.4 + 0.6 * topd));
 	ALBEDO = c * mix(1.0, ao, 0.45); AO = ao * cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = mix(0.86, 0.6, p992_wetness * 0.6) - rect * 0.08; SPECULAR = 0.3;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.3 * (1.0 - rect * 0.5) + chip * 1.2;
 	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
+	EMISSION = vec3(0.0);
+	if (p992_night > 0.0) {
 	float dh = lp.y - flood_geo.x; float sp = flood_geo.y; float dx = (fract(m.x / sp) - 0.5) * sp;
 	float pool = exp(-dx * dx / pow(0.32 + 0.3 * max(dh, 0.0), 2.0)) / (1.0 + pow(max(dh, 0.0) / flood_geo.z, 2.0)) * smoothstep(-0.3, 0.25, dh);
 	float amb = 0.04 * exp(-abs(dh) / (flood_geo.z * 1.6));
@@ -68,35 +71,5 @@ void fragment() {
 	vec3 fcol = mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.22), 0.32);      // paler than the lamp's gel
 	float ledge = 1.0 - 0.7 * smoothstep(1.5, 2.2, drip) * step(drip, 8.5) * step(up, 0.3);      // the wall just above a ledge lies in its shadow
 	EMISSION = c * (fcol * flood.a * (pool * under * ledge + amb) * front * low + warm * 1.5) * p992_night * NIGHT;
-}
-#if P992_CHEAP
-// Set P992_CHEAP to 0 to go back to the engine light. Rough stucco skips the lamp highlight; the sun still has it.
-void cheap_terms(float cover, vec3 L, vec3 N, vec3 V, vec3 lc, float atten, float directional, vec3 up, float rough, float spec, float metal, vec3 alb, float burley, out vec3 diff, out vec3 spe) {
-	float nl = max(dot(N, L), 0.0);
-	diff = vec3(0.0); spe = vec3(0.0);
-	if (nl * atten < 0.0001 && (burley > 0.5 || directional < 0.5)) return;
-	vec3 h = normalize(V + L);
-	float vh = max(dot(V, h), 0.0), nv = max(dot(N, V), 0.001);
-	float fc = 1.0 - vh; fc = fc * fc; fc = fc * fc * (1.0 - vh);
-	if (burley > 0.5) {
-		float fd = 0.5 + 2.0 * rough * vh * vh;
-		float f5v = 1.0 - nv; f5v = f5v * f5v; f5v = f5v * f5v * (1.0 - nv);
-		float f5l = 1.0 - nl; f5l = f5l * f5l; f5l = f5l * f5l * (1.0 - nl);
-		diff = nl * cover * atten * lc / PI * (1.0 + (fd - 1.0) * f5v) * (1.0 + (fd - 1.0) * f5l) * (1.0 - metal);
-	} else {
-		diff = nl * cover * atten * lc / PI;
-		if (directional > 0.5) diff += lc / PI * vec3(1.0, 0.93, 0.82) * max(dot(L, up), 0.0) * 0.14 * (0.5 - 0.5 * dot(N, up));
 	}
-	if (directional < 0.5 && rough >= 0.50 && metal <= 0.25) return;
-	float nh = max(dot(N, h), 0.0);
-	float a = max(rough * rough, 0.002), a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0;
-	float vis = 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001);
-	vec3 f0 = mix(vec3(0.04), alb, metal);
-	spe = min(a2 / (PI * q * q), 400.0) * vis * (f0 + (1.0 - f0) * fc) * nl * cover * atten * lc * spec * 2.0;
 }
-void light() {
-	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec3 d; vec3 s;
-	cheap_terms(1.0, LIGHT, NORMAL, VIEW, LIGHT_COLOR, ATTENUATION, LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0, up, ROUGHNESS, 0.3, 0.0, vec3(0.04), 1.0, d, s);
-	DIFFUSE_LIGHT += d; SPECULAR_LIGHT += s;
-}
-#endif

@@ -1,8 +1,9 @@
 #ifndef P992_LOD
 #define P992_LOD 0
 #endif
+// fine: furniture, pictures and goods are drawn; false where a pixel is over 10 cm and none of them can be made out.
 // Interior mapping: the view ray is followed into a box behind the pane. p metres from the lower left inner corner, d ray (right, up, inwards), R room size
-vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
+vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, float lit, bool fine, out vec3 glow) {
 	glow = vec3(0.0);          // an `out` value is undefined on entry: Metal really fills it with rubbish (green windows on the Mac)
 #if P992_LOD >= 2
 	// This lod is on from 620 m, where a chair is under a pixel. A flat lit wall is the same picture and skips the ray.
@@ -33,7 +34,8 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	} else {
 		c = wallc;
 		vec2 q = t == k.z ? h.xy : h.zy;
-		if (shop) {                                                  // shelves with goods, or a counter
+		if (!fine) c = shop && q.y < 2.2 && s3 < 0.75 ? mix(wallc * 0.5, vec3(0.43), 0.35) : wallc;
+		else if (shop) {                                             // shelves with goods, or a counter
 			vec2 g = vec2(q.x / 0.32, q.y / 0.45); vec2 id = floor(g), f = fract(g);
 			float n = hash(id + seed * 3.0), n2 = hash(id * 1.7 + seed);
 			vec3 goods = 0.12 + 0.62 * vec3(hash(id + 3.1), hash(id + 7.7), hash(id + 1.3));
@@ -50,7 +52,7 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	}
 	// free-standing things halfway into the room
 	float zt = R.z * (0.35 + 0.3 * s2) / d.z;
-	if (zt < t) {
+	if (fine && zt < t) {
 		vec2 q = o.xy + d.xy * zt; vec2 id = vec2(floor(q.x / 0.9), seed); float hh = shop ? 1.0 + 0.5 * hash(id) : 0.5 + 0.7 * hash(id);
 		if (hash(id + 0.5) > 0.42 && q.y < hh && abs(fract(q.x / 0.9) - 0.5) < 0.38) { c = mix(vec3(0.12, 0.10, 0.09), vec3(0.55, 0.50, 0.45), hash(id + 6.0)); h.z = R.z * 0.4; }
 	}
@@ -85,8 +87,8 @@ vec3 shop_room(vec2 p, vec3 d, float wide, int k, float px) {
 	float l = clamp(log2(max(px * sx * 1024.0 / S.x, 1.0)), 0.0, 6.0);
 	return textureLod(shops_t, (uv + vec2(float(k % 4), float(k / 4))) / vec2(4.0, 3.0), l).rgb;
 }
-vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, vec3 curtain, float lit, out vec3 glow) {
-	vec3 c = room(p, d, R, seed, kind, curtain, lit, glow);
+vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, vec3 curtain, float lit, bool fine, out vec3 glow) {
+	vec3 c = room(p, d, R, seed, kind, lit, fine, glow);
 #if P992_LOD < 2
 	if (kind < 1.5 || kind >= 4.0) {                                 // curtains, blinds
 		vec2 q = p + d.xy / max(d.z, 0.05) * 0.10;

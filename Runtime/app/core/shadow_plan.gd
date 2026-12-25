@@ -152,7 +152,7 @@ func _send(n: MultiMeshInstance3D, q: PackedFloat32Array) -> void:
 static func group(n: GeometryInstance3D, small: float) -> int:
 	var s := String(n.name)
 	if s == "ground": return SUN_ONLY
-	if s == "houses" or s == "b": return CITY
+	if s.begins_with("houses") or s == "b": return CITY
 	if "lamp_" in s or s.begins_with("bridge"): return 0
 	if String(n.get_parent().name).begins_with("fx_"): return SUN_ONLY
 	return SUN_ONLY if (s.begins_with("f_") or s.begins_with("st_")) and small < SMALL_M else 0
@@ -204,7 +204,7 @@ func _shades(n: Node3D) -> void:
 # ------------------------------------------------------------------ contact shade
 func _foot_ok(n: GeometryInstance3D, mesh: Mesh) -> bool:
 	var s := String(n.name)
-	if s == "ground" or s == "houses" or s == "b" or "lamp_" in s or s.begins_with("bridge"): return false
+	if s == "ground" or s.begins_with("houses") or s == "b" or "lamp_" in s or s.begins_with("bridge"): return false
 	if n.get_parent() and String(n.get_parent().name).begins_with("fx_"): return false
 	if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return false
 	var a := mesh.get_aabb().size

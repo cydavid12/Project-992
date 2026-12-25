@@ -106,6 +106,7 @@ def main():
         B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
         for l in r["lods"]:
             M, nb = read(C.out(a.slug, "tiles", l["file"] + ".glb"))
+            M = {k: v for k, v in M.items() if not k[0].endswith(C.EXTRA)}      # far twins and shadow bodies are never drawn with the rest
             lv, w = l["level"], l["file"]
             t = sum(len(f) for _, f, _, _ in M.values())
             tris.setdefault(lv, []).append(t)
