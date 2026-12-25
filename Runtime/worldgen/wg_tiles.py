@@ -123,6 +123,10 @@ def tile(ij):
             if lod == 3 and h.H < 14 and h.area < 900:
                 continue
             b.merge(K.build(h, lod))
+        from wg_buildings import own
+        style = own(G.D["slug"])
+        if style and hasattr(style, "tile"):
+            style.tile(K, b, i, j, lod)
         if b.parts:
             nodes["houses"] = b
         inst = PR.tile(i, j, lod) if PR and detail else {}
@@ -179,13 +183,13 @@ def main():
         todo = {q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1}
     print(len(todo), "tiles, prepared in", round(time.time() - t, 1), "s", flush=True)
     with mp.get_context("fork").Pool(a.jobs) as pool:
-        R = [r for r in pool.imap_unordered(tile, sorted(todo, key=lambda q: abs(q[0] - 11) + abs(q[1] + 2)), chunksize=1) if r["lods"]]
+        R = [r for r in pool.imap_unordered(tile, sorted(todo, key=lambda q: abs(q[0]) + abs(q[1])), chunksize=1) if r["lods"]]
     f = C.out(a.slug, "tiles.json")
     if a.only and os.path.exists(f):
         k = {(r["x"], r["y"]) for r in R}
         R += [r for r in json.load(open(f))["tiles"] if (r["x"], r["y"]) not in k]
     R.sort(key=lambda r: (r["x"], r["y"]))
-    json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
+    json.dump({"slug": a.slug, "tile": T, "origin": D["origin"], "utc": D.get("utc", -5), "credits": G.P.credits, "tiles": R}, open(f, "w"), indent=0)
     json.dump({"schema": "p992.buildings/1", "frame": "x east, y north, metres; Godot = (x, z, -y)", "buildings": [
         {"id": h.id, "footprint": np.asarray(h.poly.exterior.coords)[:, :2].round(2).tolist(), "base": round(h.base, 2), "roof": round(h.roof_z, 2), "top": round(h.roof_z + h.par, 2), "storeys": h.n + (h.gh > 0),
          "ground_storey": round(h.gh, 2), "storey": round(h.fh, 2), "style": h.style, "height_from": h.src, "tile": [math.floor(h.c[0] / T), math.floor(-h.c[1] / T)]} for h in K.houses if h.near]}, open(C.out(a.slug, "buildings.json"), "w"))
