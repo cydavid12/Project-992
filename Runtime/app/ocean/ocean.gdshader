@@ -19,6 +19,7 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 float fbm(vec2 p) { float a = 0.0, w = .5; for (int i = 0; i < 4; i++) { a += w * vn(p); p = mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * p; w *= .5; } return a; }
 float edges(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 8.0, b = 8.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); vec2 r = g + h22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return sqrt(b) - sqrt(a); }
 // threads and islands of foam: 0 on a thread, about 1 in the middle of a hole
+float bubbles(vec2 p) { return .5 * vn(p * 2.3) + .3 * vn(p * 6.1 + 4.0) + .2 * vn(p * 15.0 + 8.0); }
 float lace(vec2 p) { p += (vec2(fbm(p * .55), fbm(p * .55 + 7.7)) - .47) * 2.2; return .42 * smoothstep(0.0, .55, edges(p * .62)) + .36 * smoothstep(0.0, .5, edges(p * 1.9)) + (fbm(p * .28 + 3.0) - .47) * 1.3; }
 
 void vertex() {
@@ -29,7 +30,7 @@ void vertex() {
 	float shal = smoothstep(.12, 2.4, h);
 	vec3 l = textureLod(disp, vec3(w / LEN.x, 0.0), 0.0).xyz; d += l * (1.0 - smoothstep(20.0, 60.0, c)) * (1.0 - sim) * smoothstep(.0, 3.0, h);
 	d += textureLod(disp, vec3(w / LEN.y, 1.0), 0.0).xyz * (1.0 - smoothstep(2.0, 6.0, c)) * shal; d += textureLod(disp, vec3(w / LEN.z, 2.0), 0.0).xyz * (1.0 - smoothstep(.5, 1.5, c)) * shal;
-	if (sim > 0.0) d.y += (s.x > .004 ? s.x + zb : zb + .012) * sim;
+	if (sim > 0.0) d.y += (s.x > .004 ? max(s.x, .04 + .02 * c) + zb : zb + .04 + .02 * c) * sim;
 	vec2 q = (w - wake_corner) / WW; vec2 e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.0 && c < 3.0) d.y += textureLod(wake, q, 0.0).x;
 	if (B > .02 && c < 1.5) { vec4 dr = textureLod(drift, u, 0.0); vec2 p = w - dr.xy; float r = (1.0 - abs(vn(p / 1.5) * 2.0 - 1.0)) * .6 + vn(p / .6) * .4 - .4; d.y += B * min(h, 1.3) * .55 * r; }
 	crest = d.y; vsim = sim; vec2 draw = w - draw_origin; VERTEX = vec3(draw.x, 0.0, draw.y) - (MODEL_MATRIX[3].xyz) * vec3(1.0, 0.0, 1.0) + d; NORMAL = vec3(0.0, 1.0, 0.0);
@@ -38,7 +39,7 @@ void vertex() {
 vec4 slopes(vec2 w, float i, float len) { return texture(slope, vec3(w / len, i)); }
 void fragment() {
 	vec2 w = rest; vec2 u = suv(w); float box = in_box(u, .06), zb = -50.0, h = sea_depth, dry = 0.0; vec4 s = vec4(0.0); vec2 f = vec2(0.0); float px = max(length(dFdx(w)), length(dFdy(w)));
-	if (has_shore) zb = bed_at(w); h = mix(max(-zb, 0.0), 0.0, 0.0); if (box > 0.0) { s = texture(shore, u); h = mix(max(-zb, 0.0), s.x, box); vec3 q = texture(foam, u).xyz; f = q.xy * box; dry = q.z; }
+	if (has_shore) zb = bed_at(w); h = mix(max(-zb, 0.0), 0.0, 0.0); if (box > 0.0) { s = texture(shore, u); h = mix(max(-zb, 0.0), s.x, box); vec3 q = texture(foam, u).xyz; f = q.xy * box; vec2 jit = vec2(vn(w * 1.1), vn(w * 1.1 + 9.0)) + .6 * vec2(vn(w * 3.7), vn(w * 3.7 + 5.0)) - .8; dry = texture(foam, u + jit * 1.6 / SW).z; }
 	if (has_shore && zb > 0.0 && (box < .02 || dry > 60.0 + 90.0 * vn(w * .6))) discard;                                       // dry land belongs to the terrain
 	float shal = smoothstep(.12, 2.4, h), keep = 1.0 - vsim, gust = clamp(.45 + 1.1 * fbm(w / 160.0 + now * .004), .4, 1.6);
 	vec4 a = slopes(w, 0.0, LEN.x), b = slopes(w, 1.0, LEN.y), c = slopes(w, 2.0, LEN.z), e = slopes(w, 3.0, LEN.w), e2 = slopes(mat2(vec2(.9, .436), vec2(-.436, .9)) * w, 3.0, LEN.w * 1.618);
@@ -47,10 +48,13 @@ void fragment() {
 	if (vsim > 0.0) { vec2 t = vec2(1.0 / SW, 0.0); vec4 r = texture(shore, u + t), l = texture(shore, u - t), o = texture(shore, u + t.yx), v = texture(shore, u - t.yx); vec2 g = .5 * vec2(r.x + bed_at(w + vec2(1, 0)) - l.x - bed_at(w - vec2(1, 0)), o.x + bed_at(w + vec2(0, 1)) - v.x - bed_at(w - vec2(0, 1))); sl += clamp(g, -1.2, 1.2) * vsim; }
 	vec2 q = (w - wake_corner) / WW; vec2 qe = min(q, 1.0 - q); float churn = 0.0; if (min(qe.x, qe.y) > .004) { vec2 t = vec2(1.0 / WW, 0.0); vec4 k = texture(wake, q); sl += .5 * vec2(texture(wake, q + t).x - texture(wake, q - t).x, texture(wake, q + t.yx).x - texture(wake, q - t.yx).x); churn = k.z; }
 	// foam: whitecaps offshore, solver foam near the shore, churned water behind boats
-	float caps = max(max(a.w * keep, b.w), c.w * .7) * shal; float dens = max(max(f.x * 1.12, f.y * .74), max(caps * .75, churn * .8)); float cov = 0.0;
-	if (dens > .01) { vec4 dr = box > 0.0 ? texture(drift, u) : vec4(0.0); float ph = fract(now / 14.0), w1 = 1.0 - abs(2.0 * ph - 1.0); vec2 o1 = vec2(13.7, 7.3) * mod(floor(now / 14.0), 9.0), o2 = vec2(9.1, 17.3) * mod(floor(now / 14.0 + .5), 9.0) + 31.0; float blur = .17 + clamp(px * .35, 0.0, .8);
-		cov = smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w - dr.xy + o1) - .16) * w1 + smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w - dr.zw + o2) - .16) * (1.0 - w1); cov = mix(cov, dens * dens * 1.1, smoothstep(.8, 4.0, px)) * smoothstep(.01, .1, dens); cov = clamp(cov, 0.0, 1.0); }
-	sl *= 1.0 - .7 * cov; vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y)); vec3 V = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float nv = dot(n, V); if (nv < .02) n = normalize(n + V * (.02 - nv));       // facets turned away are hidden behind their neighbours
+	float caps = max(max(a.w * keep, b.w), c.w * .7) * shal; float dens = max(max(f.x * 1.12, f.y * .74), max(caps * .75, churn * .8)); float cov = 0.0, fh = .5; vec2 fg = vec2(0.0);
+	if (dens > .01) { vec4 dr = box > 0.0 ? texture(drift, u) : vec4(0.0); float ph = fract(now / 8.0), w1 = 1.0 - abs(2.0 * ph - 1.0); vec2 o1 = vec2(13.7, 7.3) * mod(floor(now / 8.0), 9.0), o2 = vec2(9.1, 17.3) * mod(floor(now / 8.0 + .5), 9.0) + 31.0; float blur = .17 + clamp(px * .35, 0.0, .8);
+		cov = smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w - dr.xy + o1) - .16) * w1 + smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w - dr.zw + o2) - .16) * (1.0 - w1); cov = mix(cov, dens * dens * 1.1, smoothstep(.3, 1.8, px)) * smoothstep(.01, .1, dens); cov = clamp(cov, 0.0, 1.0);
+		if (box > 0.0) { vec2 t = vec2(1.5 / SW, 0.0); vec4 gx = texture(drift, u + t) - texture(drift, u - t), gy = texture(drift, u + t.yx) - texture(drift, u - t.yx); vec2 g = max(abs(gx.xz) + abs(gx.yw), abs(gy.xz) + abs(gy.yw)) / 3.0; float torn = smoothstep(.7, 2.0, mix(g.y, g.x, w1));      // wound up in an eddy: a fresh pattern instead of hair
+			if (torn > 0.0) { cov = mix(cov, smoothstep(-.02 - blur * .3, blur, dens * 1.18 - lace(w + 51.0) - .16), torn); dr *= 1.0 - torn; } }
+		vec2 bp = w - (w1 > .5 ? dr.xy - o1 : dr.zw - o2); float near = smoothstep(1.2, .1, px); fh = mix(.5, bubbles(bp), near); fg = vec2(bubbles(bp + vec2(.12, 0.0)), bubbles(bp + vec2(0.0, .12))) - bubbles(bp); fg *= near * 1.6; float thin = 1.0 - smoothstep(.45, 1.05, dens); cov *= mix(1.0, smoothstep(.22, .62, fh + .12), .75 * thin * near) * mix(1.0, .82, thin); }
+	sl = sl * (1.0 - .7 * cov) + fg * cov; vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y)); vec3 V = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float nv = dot(n, V); if (nv < .02) n = normalize(n + V * (.02 - nv));       // facets turned away are hidden behind their neighbours
 	// light sent back by the water: absorption and scattering down to the bed and up again
 	// the bed: patchy sand, lit through a moving lens (curvature of the surface focuses sunlight at depth), seen bent by the local slope, dimmed on the way out of the water
 	vec2 wb = w - .25 * h * sl; float patch = fbm(wb / 34.0) * .7 + fbm(wb / 7.0 + 3.0) * .3; vec3 bc = bed_c * mix(.55, 1.25, smoothstep(.3, .62, patch)); float caus = 1.0;
@@ -58,7 +62,7 @@ void fragment() {
 		float foc = 1.0 + .25 * min(h, 2.5) * div / (2.0 * st) * shal; caus = mix(clamp(.92 / max(abs(foc), .3), .55, 2.6), 1.0, smoothstep(.25, 1.2, px)); }
 	bc = .54 * bc / (1.0 - .48 * bc) * caus; vec3 T = exp(-2.1 * k_c * h); float air = clamp(f.y * .45 + f.x * .5 + churn * .4, 0.0, 1.0) * .8; vec3 body = mix(deep_c, surf_c, max(smoothstep(3.4, .8, h) * silt, air)); body = mix(body, surf_c * 1.9, .45 * smoothstep(.6, 2.4, crest) * shal); vec3 col = body * (1.0 - T) + bc * T;
 	float isle = smoothstep(.012, .003, h) * step(.001, box), film = smoothstep(16.0, 1.0, dry), damp = smoothstep(150.0, 25.0, dry); vec3 sand = mix(sand_c, sand_c * .42, damp); col = mix(col, sand, isle);
-	float gr = vn(w * 5.0); vec3 fc = mix(vec3(.42, .50, .52), vec3(.80, .82, .83), smoothstep(.2, .9, cov)) * (.86 + .2 * gr); ALBEDO = mix(col, fc, cov);
+	vec3 fc = mix(vec3(.40, .47, .49), vec3(.78, .80, .81), smoothstep(.2, .9, cov)) * mix(.62, 1.08, smoothstep(.2, .7, fh)); ALBEDO = mix(col, fc, cov);
 	float mss = .0008 + .00012 * wind_ms + var; float r = clamp(sqrt(sqrt(2.0 * mss)), .05, .6); ROUGHNESS = mix(mix(r, mix(mix(.85, .42, damp), .05, film), isle), .95, cov); SPECULAR = mix(.355, .25, cov); METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(mix(n, vec3(0.0, 1.0, 0.0), isle * .9), 0.0)).xyz); BACKLIGHT = body * 1.5 * smoothstep(.4, 2.0, crest) * (1.0 - cov);
 }

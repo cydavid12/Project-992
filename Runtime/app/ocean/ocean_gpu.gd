@@ -2,7 +2,7 @@ class_name OceanGpu992 extends RefCounted
 ## The compute side of ocean.gd. Every function here runs on the render thread.
 const N := 256; const M := 512; const F := 1024; const WK := 512; const MIPS := 7
 var dir := ""; var ready := false; var rd: RenderingDevice; var sh := {}; var pipe := {}; var own: Array[RID] = []; var disp: RID; var slope: RID; var flux: RID; var slope_v: Array[RID] = []; var state: Array[RID] = []; var foam: Array[RID] = []; var drift: Array[RID] = []; var wake: Array[RID] = []
-var foam_i := 0; var wake_i := 0; var lin: RID; var rep: RID; var h0: RID; var spec: RID; var kern: RID; var boat_buf: RID; var bed_seen: RID; var fresh := true; var acc := 0.0; var sets := {}; var cpu := []; var cpu_corner := Vector2.ZERO; var cap := .35; var wake_left := 0.0
+var foam_i := 0; var wake_i := 0; var lin: RID; var rep: RID; var h0: RID; var spec: RID; var kern: RID; var boat_buf: RID; var bed_seen: RID; var fresh := true; var acc := 0.0; var sets := {}; var cpu := []; var cpu_corner := Vector2.ZERO; var cap := .35; var wake_left := 0.0; var cpu_t := [0.0, 0.0]
 
 func _tex(fmt: int, w: int, layers := 1, mips := 1) -> RID:
 	var f := RDTextureFormat.new(); f.format = fmt; f.width = w; f.height = w; f.array_layers = layers; f.mipmaps = mips; f.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY if layers > 1 else RenderingDevice.TEXTURE_TYPE_2D
@@ -63,7 +63,7 @@ func frame(j: Dictionary) -> void:
 		if dt > 1e-5:
 			for i in steps: _run(l, "shore", st.call(1, 0, 2), sp.call(1, dt, Vector2i.ZERO), g, g); _run(l, "shore", st.call(0, 2, 1), sp.call(2, dt, Vector2i.ZERO), g, g); _copy(l, 1, 0, st, sp, g)
 		var o := foam_i; foam_i = 1 - o; var fs := _uset("foam%d" % o, "foam", [_u(0, SMP, [lin, state[0]]), _u(1, SMP, [lin, foam[o]]), _u(2, SMP, [lin, drift[o]]), _u(3, IMG, [foam[1 - o]]), _u(4, IMG, [drift[1 - o]])]); var big := sf.x > 9999; var sv := Vector2.ZERO if big else Vector2(sf) / M
-		_run(l, "foam", fs, _pc([], [j.dt, 1.0, j.t, 14.0, c.x, c.y, sv.x, sv.y, 1.0 if big else 0.0, 0, 0, 0]), F / 8, F / 8)
+		_run(l, "foam", fs, _pc([], [j.dt, 1.0, j.t, 8.0, c.x, c.y, sv.x, sv.y, 1.0 if big else 0.0, 0, 0, 0]), F / 8, F / 8)
 	var bt := PackedFloat32Array(); var n := mini(j.boats.size(), 16)
 	for i in n: var b: Dictionary = j.boats[i]; bt.append_array([b.x, b.z, -sin(b.yaw), -cos(b.yaw), b.get("length", 9.0) * .5, b.get("beam", 2.8) * .5, b.get("draught", .5), b.get("speed", 0.0)])
 	rd.compute_list_end(); if n: rd.buffer_update(boat_buf, 0, bt.size() * 4, bt.to_byte_array())
@@ -79,7 +79,8 @@ func _copy(l: int, a: int, b: int, st: Callable, sp: Callable, g: int) -> void: 
 	var other := 3 - a - b; _run(l, "shore", st.call(other, a, b), sp.call(0, 0.0, Vector2i.ZERO), g, g)
 func _readback(j: Dictionary) -> void:
 	if cpu.is_empty(): cpu = [Image.create_empty(N, N, false, Image.FORMAT_RGBAH), Image.create_empty(N, N, false, Image.FORMAT_RGBAH), null]
-	for c in 2: rd.texture_get_data_async(disp, c, func(d: PackedByteArray) -> void: cpu[c] = Image.create_from_data(N, N, false, Image.FORMAT_RGBAH, d.slice(0, N * N * 8)))
+	var at: float = j.t
+	for c in 2: rd.texture_get_data_async(disp, c, func(d: PackedByteArray) -> void: cpu[c] = Image.create_from_data(N, N, false, Image.FORMAT_RGBAH, d.slice(0, N * N * 8)); cpu_t[c] = at)
 	if j.shore: var k: Vector2 = j.corner; rd.texture_get_data_async(state[0], 0, func(d: PackedByteArray) -> void: cpu[2] = Image.create_from_data(M, M, false, Image.FORMAT_RGBAF, d); cpu_corner = k)
 func free_all() -> void:
 	for r in slope_v: rd.free_rid(r)
