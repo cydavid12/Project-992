@@ -64,9 +64,7 @@ func apply() -> void:
 	if _new("lamps", few): _lamps(rig.lamps, few)
 	if _new("plain", far_plain): rs.global_shader_parameter_set("p992_plain", PLAIN if far_plain else NEVER)
 	if _new("once", once): rs.global_shader_parameter_set("p992_once", 1.0 if once else 0.0)
-	if _new("leaves", fewer_leaves):
-		var q := Presets.nature_detail(main.preset_name) * (0.75 if fewer_leaves else 1.0)
-		if main.nature: main.nature.set_quality(q)
+	if _new("leaves", fewer_leaves): main.quality.set_leaf_share(0.75 if fewer_leaves else 1.0)
 
 func wet() -> float: return float((main.weather_fixed if not main.weather_fixed.is_empty() else main.director.weather()).get("wetness", 0.0))
 
