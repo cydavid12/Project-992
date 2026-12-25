@@ -26,8 +26,11 @@ def main(src, out):
         if k not in slots:
             slots[k] = len(slots); slot_row.append([l["rough"], l["metal"], KIND[l["kind"]], 0.]); glows.append(g)
         return min(slots[k], 255)
+    way = np.array(meta.pop("unroll")) if "unroll" in meta else None                     # its own way ahead is the app's business
     for i, p in enumerate(parts):
         rest, F, N, mi, M, on = (z[f"{i}_{k}"] for k in ("rest", "F", "N", "mi", "M", "on")); glow = z[f"{i}_glow"]; first = int(np.argmax(on)); M = M.copy()
+        if way is not None:
+            M[:, :3, 3] -= way[:T]
         for t in range(T):                                                              # a hidden piece keeps its last matrix for the step after, then is nothing
             if not on[t]:
                 M[t] = 0

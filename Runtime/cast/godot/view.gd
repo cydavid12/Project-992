@@ -20,6 +20,17 @@ func _ready() -> void:
 			if not c.has_clip(b, clip): clip = "wait"
 			c.add(b, i % 16, Vector3((i - (n - 1) * 0.5) * 0.95, 0, 0), PI + 0.5 * sin(i * 2.1) + float(arg("spin", "0")), c.row(b, clip, i * 0.37 + at), 0, 0, lod, "umbrella" in clip)
 		c.flush()
+	if arg("sheet") != "":                                  # name:seconds:distance:camera height:aim height:turn, ... -> one picture each, joined in rows of --cols
+		var shots: Array[Image] = []
+		for q in arg("sheet").split(","):
+			var v := q.split(":"); var a: Node3D = load("res://cast/actor.gd").new(); add_child(a)
+			if not a.open(v[0], v[0] == "holo_fish"): print("CAST missing ", v[0]); continue
+			cam.position = Vector3(0, float(v[3]), float(v[2])); cam.look_at(Vector3(0, float(v[4]), 0)); a.rotation.y = float(v[5]); a.at(float(v[1])); g.position.y = float(v[6]) if v.size() > 6 else 0.0
+			for i in 3: await RenderingServer.frame_post_draw
+			shots.append(get_viewport().get_texture().get_image()); a.queue_free()
+		var cols := int(arg("cols", "4")); var w := shots[0].get_width(); var h := shots[0].get_height(); var all := Image.create_empty(w * cols, h * ceili(shots.size() / float(cols)), false, shots[0].get_format())
+		for i in shots.size(): all.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i(i % cols * w, i / cols * h))
+		all.save_png(arg("out")); print("CAST sheet"); get_tree().quit(); return
 	if arg("actor") != "":
 		var s: Node3D = load("res://cast/actor.gd").new(); add_child(s); s.open(arg("actor")); s.rotation.y = float(arg("spin", "0")); s.at(at)
 	for i in 5: await RenderingServer.frame_post_draw

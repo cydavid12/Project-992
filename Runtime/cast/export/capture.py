@@ -6,6 +6,7 @@ import numpy as np
 import bpy
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE, os.path.join(ROOT, "World"), os.path.join(ROOT, "cache", "runtime", "cast", "craft")]
 FPS = 15
+HAZE = False            # holograms: volumes and veils are kept as light
 
 
 def const(v):
@@ -108,11 +109,15 @@ def look(ob, me, m, nverts):
     if P is None:
         E = next((n for n in S if n.type == "EMISSION"), None); D = next((n for n in S if n.type in ("BSDF_DIFFUSE", "BSDF_GLOSSY", "BSDF_GLASS", "BSDF_TRANSLUCENT")), None)
         if D is None and E is None:
+            if m is not None and HAZE:
+                return dict(color=np.array([.10, .62, 1.]), rough=1., metal=0., glow=np.full(3, 1.), kind="light")
             return None if m is not None else dict(color=np.full(3, .4), rough=.7, metal=0., glow=np.zeros(3), kind="solid")
         if E is not None:
             c = np.atleast_2d(L.val(E.inputs[0])); s = float(np.mean(L.val(E.inputs[1]))); soft = any(n.type == "BSDF_TRANSPARENT" for n in S)
-            return dict(color=c if len(c) > 1 else c[0], rough=1., metal=0., glow=np.full(3, s), kind="haze" if soft and D is None else "light")
+            return dict(color=c if len(c) > 1 else c[0], rough=1., metal=0., glow=np.full(3, s), kind="haze" if soft and D is None and not HAZE else "light")
         return dict(color=L.val(D.inputs[0]), rough=.6, metal=0., glow=np.zeros(3), kind="glass" if D.type == "BSDF_GLASS" else "solid")
+    if any(x in m.name for x in ("Mist", "Foam", "Dust", "Smoke")) and not HAZE:
+        return dict(color=np.zeros(3), rough=1., metal=0., glow=np.zeros(3), kind="haze")
     f = lambda k: float(np.mean(L.val(P.inputs[k]))); e = np.atleast_2d(L.val(P.inputs["Emission Color"])).mean(0) * f("Emission Strength"); al = f("Alpha")
     return dict(color=L.val(P.inputs["Base Color"]), rough=f("Roughness"), metal=f("Metallic"), glow=e, kind="glass" if f("Transmission Weight") > .4 or al < .45 else "solid")
 
@@ -123,7 +128,7 @@ def record(frames, pose, skip=(), root=None):
     for i, f in enumerate(frames):
         sc.frame_set(int(f), subframe=float(f) - int(f))
         if pose:
-            pose(f)
+            pose(float(f))
         bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
         for it in dg.object_instances:
             ob = it.object; o = ob.original
@@ -166,7 +171,7 @@ def record(frames, pose, skip=(), root=None):
 if __name__ == "__main__":
     import actors
     name, out = sys.argv[sys.argv.index("--") + 1:][:2]; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.fps = 30; cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam
-    spec = actors.ACTORS[name]; pose, seconds, meta = actors.build(name, spec, sc, cam); frames = 1 + np.arange(int(seconds * FPS) + 1) * 30 / FPS; parts, dropped = record(frames, pose, spec.get("skip", ()))
+    spec = actors.ACTORS[name]; HAZE = bool(spec.get("haze")); pose, seconds, meta = actors.build(name, spec, sc, cam); frames = 1 + np.arange(int(seconds * FPS) + 1) * 30 / FPS; parts, dropped = record(frames, pose, spec.get("skip", ()))
     A, info = {}, []
     for i, p in enumerate(parts):
         A.update({f"{i}_rest": p["rest"], f"{i}_F": p["F"], f"{i}_N": p["N"].astype(np.float32), f"{i}_mi": p["mi"], f"{i}_M": p["M"], f"{i}_on": p["on"], f"{i}_glow": p["glow"]})
