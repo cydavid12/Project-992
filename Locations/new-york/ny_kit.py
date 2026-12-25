@@ -104,6 +104,8 @@ LIB = {
     "NY_Plaza": lambda n: _T(n, "concrete_pavement", 2.1, tint=(.62, .66, .74), sat=.2, gain=.42, grime=.9, streak=0., wet="concrete", panel=(.91, .46, .25), agg=.003),
     "NY_RedStep": lambda n: _G(n, (1., .025, .015), 7., False),
     "NY_StepSide": lambda n: _P(n, (.20, .004, .006), .2, grime=.2, coat=.5),
+    "NY_StepGlow": lambda n: _G(n, (.75, .02, .015), 1.6, False),
+    "NY_Seal": lambda n: _P(n, (.016, .015, .015), .5, grime=.4),
     "NY_Ball": lambda n: _G(n, (.75, .86, 1.), 16., False),
     "NY_Shed": lambda n: _P(n, (.015, .075, .045), .6, grime=.9, worn=.4),
     "NY_Hazard": lambda n: _G(n, (1., .35, .02), 0., False),

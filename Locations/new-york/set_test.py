@@ -9,6 +9,11 @@ import buildings as W
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; col = bpy.data.collections.new("set"); sc.collection.children.link(col)
 P = sq.Place(); S, bl = sq.build(P, col, cut="nocut" not in A); S.pose(20.); sq.street.set_signals(34.)
 print("BUILT %.0f s" % (time.time() - t0), bl.stats, "shops", bl.n, "screens", S.n, "lights", len(nk.LIGHTS), "polys", sum(len(o.data.polygons) for o in col.objects if o.type == "MESH"), flush=True)
+import collections
+cc = collections.Counter()
+for o in col.objects:
+    if o.type == "MESH": cc[o.data.name.rstrip("0123456789._")] += len(o.data.polygons)
+print("TOP", cc.most_common(14), flush=True)
 ny_look.world(); ny_look.colour(sc); W.set_env(hour=20.4, wet=.65, grime=.6, gain=1.1, pixel=.0006)
 for i, l in enumerate(nk.LIGHTS):
     q = bpy.data.lights.new(f"L{i}", "AREA"); q.shape, q.size, q.size_y = "RECTANGLE", *l["size"]; q.color, q.energy, q.spread = l["color"], l["watts"], math.radians(l["spread"]); o = bpy.data.objects.new(q.name, q); col.objects.link(o); at = Vector(l["at"])

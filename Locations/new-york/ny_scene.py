@@ -14,8 +14,8 @@ import apply, common, car_wet, weather_fx, wet_road, fog, lights
 import state as fxs
 
 LAP, MID, MOUTH, EXIT, FPS, N = plan.LAP, plan.MID, plan.MOUTH, plan.EXIT, plan.FPS, plan.FRAMES
-HAZE = (.0290, .0245, .0265)                             # lit by the square itself
-WET = dict(wetness=.62, precip=0., fog=.42, wind=(1.2, .4), air_temp=6., humidity=.88)
+HAZE = (.050, .041, .044)                             # lit by the square itself
+WET = dict(wetness=.62, precip=0., fog=.50, wind=(1.2, .4), air_temp=6., humidity=.88)
 
 
 def load_car(quality):
@@ -82,7 +82,6 @@ class City:
         body, ccol = load_car(quality); self.body = body
         info = apply.apply(track_dir, clip, frame0=1, lamps=False)
         self.cam, self.ego = info["camera"], info["ego"]
-        self.cam.data.dof.use_dof = True; self.cam.data.dof.focus_distance, self.cam.data.dof.aperture_fstop = 6.8, 5.6
         self.cam.data.clip_end = 4000.
         shutter = sc.render.motion_blur_shutter
         sc.frame_set(1); bpy.context.view_layer.update()
@@ -102,7 +101,9 @@ class City:
         self.fx.road_film = self._film
         bd = weather_fx.beads; bd.DMIN, bd.PER_M2, bd.CAP = .9, dict(bd.PER_M2, final=4200), dict(bd.CAP, final=60000)
         self.fx.setup(cars, [], self.cam, body=body)
-        fog.install(sc, HAZE)
+        fog.install(sc, HAZE, bloom=0.)
+        import camera_look
+        self.lens = camera_look.CameraLook(sc, self.cam, os.path.join(track_dir, clip + ".npz"), t0=360 if clip == "arrival" else 0, bloom=.075)
         car_wet.apply(body)
         sc.render.use_motion_blur, sc.render.motion_blur_shutter, sc.render.motion_blur_position = True, shutter, "CENTER"
         W.set_env(hour=20.4, wet=.65, grime=.6, gain=1.1, pixel=2 * math.tan(self.cam.data.angle / 2) / 2560)
@@ -196,7 +197,7 @@ class City:
         lights.set_state(indicator_l=float(d["indicator_l"][i]), indicator_r=float(d["indicator_r"][i]), head=1.)
         # things that move
         self.traffic.pose(bf, t, cy); n = self.people.pose(int(round(t * FPS)) % N + 1, cy); self.steam.pose(t % 60., cy)
-        sc.frame_set(bf); bpy.context.view_layer.update()
+        sc.frame_set(bf); bpy.context.view_layer.update(); self.lens.set(f)
         self.fx.update(bf)
         return dict(cam_y=round(cy, 3), car_y=round(y, 3), v=round(v, 1), static=shown, lights=lit, people=n, signals=ph)
 

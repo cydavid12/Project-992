@@ -150,10 +150,10 @@ def markings(P, col, cut):
             continue
         done.append((x0, y0, x1, y1)); strip(x0, x1, y0, y1, "NY_Patch", .0016)
         for a, c, d, e in ((x0 - .03, x0 + .03, y0, y1), (x1 - .03, x1 + .03, y0, y1), (x0, x1, y0 - .03, y0 + .03), (x0, x1, y1 - .03, y1 + .03)):
-            strip(a, c, d, e, "TK_Seal", .0022)
+            strip(a, c, d, e, "NY_Seal", .0022)
     for x, y in ((3.6, -128.), (-1.1, 8.), (2.6, 118.), (-.9, -148.)):       # steel plates over open cuts
         b.box((x, y, .001), (x + 1.8, y + 2.6, .026), "NY_Steel", .008)
-    street.puddles(b.obj("NY_Markings", col), b, ("NY_Patch", "TK_Seal"))
+    street.puddles(b.obj("NY_Markings", col), b, ("NY_Patch", "NY_Seal"))
     for x, y in [(R.uniform(-4.5, 8.), R.uniform(-240, 330)) for _ in range(46)] + [(.3, -88.), (-.5, -140.), (.4, 60.), (3.4, 30.)]:
         if not in_cut(x, y, cut): inst(street.cover(), "NY_Cover", col, (x, y, .002), R.uniform(0, 6))
 
@@ -216,16 +216,19 @@ def led(name, A, B_, gain, u, tile):
 
 class Screens:
     """Every big screen. mix values are set per frame; all changes repeat after 60 s."""
-    def __init__(self, P, col, gain=11., extra=()):
-        self.items = []; ads = json.load(open(ADS + "/ads.json"))["ads"]; names = list(ads); rng = random.Random(5); n = 0; frame = B()
+    def __init__(self, P, col, gain=9., extra=()):
+        self.items = []; ads = json.load(open(ADS + "/ads.json"))["ads"]; names = list(ads); rng = random.Random(5); n = 0; frame = B(); used = {}
         for p0, p1, stack in SCREENS + list(extra):
             path = [np.array(q, float) for q in (p0 if p1 is None else (p0, p1))]; seg = [np.hypot(*(b - a)) for a, b in zip(path, path[1:])]; L = sum(seg)
             for z0, z1, ad in stack:
                 H = z1 - z0; asp = L / H; tiles = 1
-                a = ALIAS.get(ad, [ad]); a = a if len(a) > 1 else a + [rng.choice([q for q in names if ads[q]["fmt"] == ads[a[0]]["fmt"] and q != a[0]])]
+                a = ALIAS.get(ad, [ad]); c0 = (path[0] + path[-1]) / 2
+                if len(a) == 1:                          # no advert twice within 110 m
+                    same = [q for q in names if ads[q]["fmt"] == ads[a[0]]["fmt"]]; near = lambda q: min([np.hypot(*(c0 - p)) for p in used.get(q, [])] + [400.]); a = a if near(a[0]) > 110 else [max(same, key=lambda q: (min(near(q), 160.), -len(used.get(q, []))))]
+                used.setdefault(a[0], []).append(c0); a = a if len(a) > 1 else a + [rng.choice([q for q in names if ads[q]["fmt"] == ads[a[0]]["fmt"] and q != a[0]])]
                 def crop(q):                             # cover the face, repeat a ribbon picture along long bands
                     f = FIT[ads[q]["fmt"]]
-                    return (asp / f, 1.) if asp > f * 1.7 else (1., f / asp) if asp > f else (asp / f, 1.)
+                    return (asp / f, 1.) if ads[q]["fmt"] == "R" and asp > f * 1.7 else (1., f / asp) if asp > f else (asp / f, 1.)
                 g = gain * rng.uniform(.75, 1.25) * (.8 if ad.startswith("tick") else 1.) * (1. if z1 - z0 > 9 else .7); nm = f"NY_Scr{n:02d}"; led(nm, (a[0], crop(a[0])), (a[1], crop(a[1])), g, None, None)
                 me = bpy.data.meshes.new(nm); V, F, U, Mt = [], [], [], []; s = 0.
                 for q0, q1, l in zip(path, path[1:], seg):
@@ -264,9 +267,32 @@ def infill(shops):
     return out
 
 
+class Sight:
+    """What the car can ever see: rays over a height map of the city, from the route to points on a wall."""
+    def __init__(self, P, step=1.):
+        self.x0, self.y0 = -180., -385.; self.H = H = np.zeros((1050, 366), "f")
+        for b in P.d["buildings"]:
+            for t in b["tiers"]:
+                if t["z0"] > 3. or t["z1"] < 5.: continue
+                r = np.array(t["ring"]); i0, j0 = np.maximum(np.floor(r.min(0) - (self.x0, self.y0)).astype(int), 0); i1, j1 = np.ceil(r.max(0) - (self.x0, self.y0)).astype(int); i1, j1 = min(i1, 365), min(j1, 1049)
+                if i1 <= i0 or j1 <= j0: continue
+                X, Y = np.meshgrid(np.arange(i0, i1) + self.x0 + .5, np.arange(j0, j1) + self.y0 + .5); m = inside(np.c_[X.ravel(), Y.ravel()], t["ring"]).reshape(X.shape); q = H[j0:j1, i0:i1]; q[m] = np.maximum(q[m], t["z1"])
+        self.eye = np.array([(x, y) for y in np.arange(-240., 236., 14.) for x in (0., 3.)]); self.s = np.linspace(.01, .995, 260)
+
+    def lowest(self, p, q, n):
+        """Lowest height at which some part of the wall is seen, 1e9 if none."""
+        L = np.hypot(*(q - p)); f = np.linspace(.08, .92, max(3, min(9, int(L / 6)))); T_ = p + np.outer(f, q - p) + n * 1.3; best = 1e9
+        for c in T_:
+            d = c - self.eye; ok = (self.eye - c) @ n > .02 * np.hypot(*d.T)
+            if not ok.any(): continue
+            e, d = self.eye[ok], d[ok]; X = e[:, None, :] + d[:, None, :] * self.s[None, :, None]; i, j = np.clip((X[..., 0] - self.x0).astype(int), 0, 365), np.clip((X[..., 1] - self.y0).astype(int), 0, 1049); D = np.hypot(*d.T)[:, None]
+            h = self.H[j, i]; h = np.where((1 - self.s) * D < 1.6, 0, h); best = min(best, float((1.4 + np.maximum(h - 1.4, 0) / self.s).max(1).min()) if (h > 1.4).any() else 0.)
+        return 0. if best < 1.6 else best
+
+
 class Buildings:
     def __init__(self, P, col, kit, skip=()):
-        self.P, self.col, self.kit = P, col, kit; B_ = P.d["buildings"]; RP = route_points(); self.stats = dict(walls=0, lod=[0, 0, 0, 0]); self.shops = []
+        self.P, self.col, self.kit = P, col, kit; B_ = P.d["buildings"]; RP = route_points(); self.stats = dict(walls=0, lod=[0, 0, 0, 0]); self.shops = []; sight = Sight(P); self.stats.update(hidden=0)
         flat = [(b["bin"], i, t, np.array(t["ring"])) for b in B_ for i, t in enumerate(b["tiers"])]
         lo = np.array([r.min(0) for *_, r in flat]); hi = np.array([r.max(0) for *_, r in flat])
         def cover(p, me):                                # height up to which a point just outside a wall is buried in other masses
@@ -289,6 +315,9 @@ class Buildings:
                         if not (face > .015).any(): continue
                         dm = dist[face > .015].min(); zc = min(cover(p + d * L * f + n * .35, (b["bin"], i)) for f in (.12, .5, .88)); z0 = max(t["z0"], zc)
                         if z0 > t["z1"] - .6: continue
+                        low = sight.lowest(p, q, n)
+                        if low > t["z1"]: self.stats["hidden"] += 1; continue
+                        z0 = max(z0, low - 5.) if low - 5. > z0 + 4. else z0
                         lod = 0 if dm < 26 else 1 if dm < 95 else 2 if dm < 230 else 3; base = z0
                         if z0 < 1. and lod < 2 and L > 3.2 and t["z1"] > 5.5 and dm < 75:       # street level: shops
                             base = 5.2; self.shops.append((p, q, d, n, L, dm, b["bin"]))
@@ -382,7 +411,7 @@ def steps(col):
         ya, yb = y1 + (y0 - y1) * i / n, y1 + (y0 - y1) * (i + 1) / n; z = WALK + .2 + 4.7 * i / n; k = 1 - .34 * i / n; xa, xb = x0 + .2, x1 - 9. * 0 - 3.4 * (1 - i / n)
         b.add([(xa, ya, z - .175), (xb, ya, z - .175), (xb, ya, z), (xa, ya, z), (xb, yb, z), (xa, yb, z)], [(1, 0, 3, 2), (2, 3, 5, 4)], "NY_RedStep")
         for x, s in ((xa, -1), (xb, 1)):
-            b.add([(x, ya, WALK), (x, yb, WALK), (x, yb, z), (x, ya, z)], [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], "NY_StepSide")
+            b.add([(x, ya, WALK), (x, yb, WALK), (x, yb, z), (x, ya, z)], [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], "NY_StepGlow")
     for x in (x0 + .1, x1 - .2):
         b.add([(x, y1, WALK), (x, y0, WALK), (x, y0, 6.1), (x, y1, 1.3)], [(0, 1, 2, 3), (3, 2, 1, 0)], "NY_GlassRail")
     b.box((x0, y0 - .1, WALK), (x1, y0 + 3.4, 4.6), "NY_StepSide", .02); b.box((x0 + .5, y0 - .14, 3.), (x1 - .5, y0 - .1, 4.2), "NY_Red", 0); text(b, "TICKETS  TONIGHT", "Bungee", ((x0 + x1) / 2, y0 - .16, 3.3), .6, "NY_Panel", 0., 12.)
