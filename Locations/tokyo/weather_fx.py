@@ -4,7 +4,7 @@
     fx.setup(car_objects, set_objects, camera, body=P992_Body)      # once, car at any pose
     fx.update(frame)                                               # after scene.frame_set(frame), every rendered frame
 """
-import json, os, sys
+import functools, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -27,6 +27,16 @@ CONDITIONS = {   # location weather ids; the four signature variants override th
     "dry_clear": dict(wetness=0.0, precip=0.0, wind=(-.5, .2), fog=.05),
 }
 AIR_TEMP = 11.0      # late-autumn night: a faint vapour at idle, none under way
+
+
+def tail_beads(geo, body):
+    """Spend the drops of Effects/car_weather on what the chase camera sees. From there a 2560 px picture resolves 2.7 mm:
+    merged drops of steady heavy rain, none that it cannot show. Call before CarWeather() is made."""
+    beads.DMIN, beads.DMAX, beads.PER_M2, beads.CAP = 2.6, 9., dict(beads.PER_M2, final=16000), dict(beads.CAP, final=90000)
+    o = body.matrix_world.translation
+    box = ((o.x - 1.2, o.y - 1.3, o.z + .38), (o.x + 1.2, o.y + 1.35, o.z + 1.6))
+    make = getattr(geo.Beads, "func", geo.Beads)
+    geo.Beads = functools.partial(make, region=box)
 
 
 def signature():

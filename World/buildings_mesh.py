@@ -133,6 +133,8 @@ class Mesh:
         """Rectangular bar from p to q; w across, h along `up`."""
         p, q = np.asarray(p, float), np.asarray(q, float)
         d = q - p
+        if np.linalg.norm(d) < 1e-6:      # a bar of no length: nothing to build (it used to leave invalid vertices)
+            return
         d /= np.linalg.norm(d)
         s = np.cross(d, up)
         if np.linalg.norm(s) < 1e-4:

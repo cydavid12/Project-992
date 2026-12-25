@@ -94,7 +94,7 @@ class Terrain:
         """loop: a loop road.Surface (or its [dx, dy] lap step). The land then repeats exactly once per lap."""
         self.f, self.style, self.seed, self.p = field.copy(), style, int(seed), dict(STYLES[style])
         self.roads, self.channels, self.pads, self.snow, self.wet = [], [], [], None, []
-        self.step = None; self.fr = Frame()
+        self.step = None; self.fr = Frame(); self.far_detail = False; self._skin_ = (None, None)
         if loop is not None:
             st = np.asarray(loop.c.step if hasattr(loop, "c") else loop, float)
             if hasattr(loop, "c") and abs(loop.c.turn) > 1e-6:
@@ -156,6 +156,24 @@ class Terrain:
             r = tuple(one(u, v) for u, v in zip(r, q)) if isinstance(r, tuple) else one(r, q)
         return r
 
+    def _skin(self):
+        """Land wider than 5 km that stands still gets the eroded mountains of terrain_far from 300 m (full at 800 m) off the road. Opt in with far_detail = True or a region name."""
+        if not self.far_detail or self.step is not None or not self.roads or min(self.f.size) < 5000 or self.style in ("urban", "snow", "floating"):
+            return None
+        z = self.f.z; k = (float(z.sum()), float(z[::7, ::5].std()), repr(self.snow))
+        if self._skin_[0] != k:
+            import terrain_far as TF
+            region = self.far_detail if self.far_detail is not True else None; self._skin_ = (k, TF.bake(self.f, self.style, region, self.seed + 1, self.snow, TF.sea_level(self.f, self.style), mesh=False))
+        return self._skin_[1]
+
+    def _far_blend(self, x, y, d, z):
+        k = np.flatnonzero(d > 300)
+        if len(k):
+            s = self._skin()
+            if s is not None:
+                w = smooth(300, 800, d[k]); z = _put(z, k, z[k] * (1 - w) + s.height(x[k], y[k]) * w)
+        return z
+
     def _natural(self, x, y, d):
         """Field plus relief at every wavelength the mesh can hold at distance d from the road."""
         p, sd = self.p, self.seed
@@ -200,9 +218,9 @@ class Terrain:
         roads = [r.query(rx, ry) for r in self.roads]
         d = np.min([q[0] for q in roads], axis=0) if roads else np.zeros(len(x))
         if full:
-            z, sl, r, sand = self._wrap(self._natural, x, y, np.maximum(d, 0))
+            z, sl, r, sand = self._wrap(self._natural, x, y, np.maximum(d, 0)); z = self._far_blend(x, y, d, z)
         else:
-            z = self._macro(x, y); sl = r = sand = np.zeros(len(x))
+            z = self._far_blend(x, y, d, self._macro(x, y)); sl = r = sand = np.zeros(len(x))
         out = dict(sl=sl, r=r, sand=sand, d=d if roads else np.full(len(x), 1e4), cut=np.zeros(len(x)), hole=np.zeros(len(x), bool), wall=np.zeros(len(x)))
         for P, hw, dep, bk in self.channels:
             c, _, _, i, t = polyline_query(x, y, P); wz = P[i, 2] * (1 - t) + P[i + 1, 2] * t
@@ -322,13 +340,20 @@ class Terrain:
         return max(P, key=len) if P else np.array([[self.f.bounds[0] + self.f.size[0] / 2, self.f.bounds[1] + self.f.size[1] / 2]] * 2) + [[0, 0], [.01, 0]]
 
     def _target(self, quality, focus):
+        s = self._skin(); seen = None
+        if s is not None:
+            import terrain_far as TF
+            p = self.roads[0].p; E = p[np.linspace(0, len(p) - 1, 8).astype(int)] + [0, 0, 3]; Z = np.load(s.maps["z"], mmap_mode="r"); seen = TF.view_target(np.asarray(Z), s.rect[2], s.rect[0], s.rect[1], E, 300.)
         B = BANDS[quality]; D, C = np.array([b[0] for b in B]), np.array([b[1] for b in B])
 
         def fn(x, y, r):
             d = polyline_query(x, y, focus)[0] - r
             for q in self.roads[1:]:
                 d = np.minimum(d, np.maximum(polyline_query(x, y, q.p[::2])[0] - r, polyline_query(x, y, focus)[0] * .15))
-            return C[np.searchsorted(D, np.maximum(d, 0))]
+            c = C[np.searchsorted(D, np.maximum(d, 0))]; k = np.flatnonzero(d > 700)
+            if seen is not None and len(k):                              # mountainsides in view get finer cells than hidden ones
+                c = np.array(c, float); c[k] = np.minimum(c[k], np.maximum(seen(x[k], y[k], r), 12. if quality == "final" else 24.))
+            return c
         return fn
 
     def mesh(self, quality="draft", s_range=None, focus=None, extent=None, band=2200):
@@ -362,7 +387,7 @@ class Terrain:
               band=2200, laps=(-2, 5), far=None, far_period=60.0):
         """Returns objects. On a lap: one mesh shared by tiles laps[0]..laps[1], plus `far` (a wider Field) as a ring that travels with the car."""
         import bpy, terrain_mat
-        mat = material or terrain_mat.material(self.style, self.step)
+        mat = material or terrain_mat.material(self.style, self.step, self._skin(), origin)
         md = self.mesh(quality, s_range, focus, extent, band); ob = md.build(collection, name, mat, origin); out = [ob]
         if self.step is None:
             return out

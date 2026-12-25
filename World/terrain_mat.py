@@ -119,8 +119,11 @@ def grade(nt, col, f, target, keep=.55):
     return nt.v("MULTIPLY", r, target)
 
 
-def material(style="alpine", step=None):
+def material(style="alpine", step=None, far=None, origin=(0, 0, 0)):
+    """far: terrain_far.Far maps that take over between 300 and 800 m from the road."""
     name = f"P992_Terrain_{style}" + (f"_{zlib.crc32(repr([round(float(q), 3) for q in step[:2]]).encode()):08x}" if step is not None else "")
+    if far is not None:
+        name += f"_{zlib.crc32(repr([far.maps['m'], tuple(origin)]).encode()):08x}"
     old = bpy.data.materials.get(name)
     if old:
         return old
@@ -190,7 +193,12 @@ def material(style="alpine", step=None):
     bs.inputs["Specular IOR Level"].default_value = .35
     if style == "snow" or "snow" in order:
         nt.set(bs.inputs["Subsurface Weight"], nt.mul(snow_f, .0))
-    out = nt("ShaderNodeOutputMaterial", None, None, Surface=bs.outputs[0]); mat.displacement_method = "BUMP"
+    surf = bs.outputs[0]
+    if far is not None:                                              # two closures: Cycles evaluates only the one that counts
+        import terrain_far
+        fc, fr, fn = terrain_far.shade(nt, far, origin); w = nt.ramp(nt.attr("road_d"), 300, 800)
+        surf = nt("ShaderNodeMixShader", 0, None, _0=w, _1=surf, _2=nt("ShaderNodeBsdfPrincipled", 0, None, Base_Color=fc, Roughness=fr, Normal=fn, Specular_IOR_Level=.25))
+    out = nt("ShaderNodeOutputMaterial", None, None, Surface=surf); mat.displacement_method = "BUMP"
     return mat
 
 
