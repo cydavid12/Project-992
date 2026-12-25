@@ -13,7 +13,7 @@ import wg_common as C
 from wg_ground import polys
 
 T = 256
-WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_fan": .4, "palm_date": .5, "liveoak": .6, "ficus": .7, "seagrape": 1.4, "hedge": .8, "bougain": 1.0}
+WIDE = {"palm_coconut": .35, "palm_royal": .4, "palm_sabal": .4, "palm_date": .5, "liveoak": .6, "seagrape": 1.4, "hedge": .8}
 
 
 class Plants:
@@ -35,9 +35,9 @@ class Plants:
                 r = C.rng(G.seed, "tree", q["id"])
                 east = q["xy"][0] > 2380
                 if "palm" in g or "Cocos" in g or not g:
-                    s = r.choice(["palm_coconut", "palm_royal", "palm_fan", "palm_date", "liveoak"], p=[.62, .10, .13, .07, .08] if not g else [.72, .12, .10, .06, 0])
+                    s = r.choice(["palm_coconut", "palm_royal", "palm_sabal", "palm_date", "liveoak"], p=[.62, .10, .13, .07, .08] if not g else [.72, .12, .10, .06, 0])
                 else:
-                    s = r.choice(["liveoak", "ficus"], p=[.7, .3])
+                    s = r.choice(["liveoak", "liveoak"], p=[.7, .3])
                 if east and Point(q["xy"]).distance(G.beach) < 90:
                     s = "palm_coconut"
                 self.put(str(s), q["xy"], r, near=1.4)
@@ -45,7 +45,7 @@ class Plants:
             for t in props.trees:
                 r = C.rng(G.seed, "kerb", round(t[0], 1), round(t[1], 1))
                 if r.random() < .8:
-                    self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_fan", "liveoak"], p=[.45, .2, .15, .2])), t[:2], r, near=5)
+                    self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_sabal", "liveoak"], p=[.45, .2, .15, .2])), t[:2], r, near=5)
         self.medians()
         self.shoulders()
         self.gardens()
@@ -60,7 +60,7 @@ class Plants:
         if len(self.paint.query(q.buffer(.8), predicate="intersects")):
             return False
         k = self.K.tree.query_nearest(q, max_distance=6, return_distance=True)
-        if len(k[1]) and k[1][0] < (wall + (.8 if sp in ("liveoak", "ficus") else 0)):
+        if len(k[1]) and k[1][0] < (wall + (.8 if sp in ("liveoak", "liveoak") else 0)):
             return False
         c = (int(p[0] // 4), int(p[1] // 4))
         n = int(near // 4) + 1
@@ -110,7 +110,7 @@ class Plants:
             for p in polys(inn):
                 q, r = self.scatter(p, 1.1 if w < 6 else 1.5, "median")
                 for x in q:
-                    self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_fan"], p=[.5, .35, .15])), x, r, near=4.5)
+                    self.put(str(r.choice(["palm_coconut", "palm_royal", "palm_sabal"], p=[.5, .35, .15])), x, r, near=4.5)
 
     def shoulders(self):
         """Causeway: a dense green mass of sea grape behind the barrier, single palms above it (Runtime/recon/FACTS_miami.md)."""
@@ -146,7 +146,7 @@ class Plants:
                 if G.lay["parking"].contains(p) or G.commercial.contains(p) and r.random() < .6 or shapely.contains_xy(G.main.buffer(3.8), *xy) if False else G.lay["parking"].contains(p):
                     continue
                 a = r.random()
-                self.put("bougain" if a < .12 else "seagrape" if a < .55 else "palm_fan" if a < .75 else "palm_coconut", xy, r, near=2.6, scale=float(r.uniform(.35, .7) if a < .55 else r.uniform(.7, 1.1)), wall=1.5, road=2.2)
+                self.put("hedge" if a < .12 else "seagrape" if a < .55 else "palm_sabal" if a < .75 else "palm_coconut", xy, r, near=2.6, scale=float(r.uniform(.35, .7) if a < .55 else r.uniform(.7, 1.1)), wall=1.5, road=2.2)
 
     def tile(self, i, j):
         if not hasattr(self, "by"):

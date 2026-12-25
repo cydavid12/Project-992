@@ -13,7 +13,9 @@ void fragment() {
 	float lit = (kind > 1.5 && kind < 3.5 ? 1.0 : step(COLOR.a, 0.46)) * evening;
 	float side = kind > 1.5 && kind < 3.5 ? 0.3 : 0.7;
 	vec3 glow;
-	vec3 c = behind(UV, d, vec3(UV2, cu.z), side, UV2.x - side, seed, kind, COLOR.rgb, lit, glow);
+	vec3 c;
+	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.36; glow = q * (0.05 + 1.1 * evening); }
+	else c = behind(UV, d, vec3(UV2, cu.z), side, UV2.x - side, seed, kind, COLOR.rgb, lit, glow);
 	bool tower = kind >= 4.0;
 	if (tower) { float g = floor(fract(kind) * 10.0 + 0.5); c *= g < 0.5 ? vec3(0.45, 0.62, 0.66) : g < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	ALBEDO = c * 0.88;

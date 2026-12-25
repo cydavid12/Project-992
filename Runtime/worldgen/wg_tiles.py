@@ -142,6 +142,8 @@ def main():
     import wg_plants
     import wg_props                                                        # rt/streets: furniture, signals, lamps
     PR = wg_props.Props(G, K)
+    from scipy.spatial import cKDTree
+    K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith("stud")]))
     PL = wg_plants.Plants(G, K, PR)
     print("furniture", len(PR.items), "plants", len(PL.rows), PL.count)
     D = G.D
