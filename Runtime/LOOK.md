@@ -4,6 +4,8 @@ Work in this order for EVERY surface the camera sees: real shape, then base colo
 
 | Owner asks for | State | Job |
 |---|---|---|
+| No pixels (owner again, 17:30 UTC) | the app draws 0.67 of the screen's size at balanced and scales up, because the Mac only manages 14 to 19 pictures per second | win speed first (profile), then spend it here: 0.77, then 0.85, then full size; compare at 100 % on the Mac's own screen, standing and driving |
+| Depth to see and feel in asphalt, pavements, walls and cars (same message) | relief by normals only on roads and pavements | asphalt: stones, cracks, patches and joints with parallax and self-shade within 15 m, seen best at low sun and under lamps; pavements: joints and kerb edge as real shapes; cars: panel gaps, rubber seals, lamp depth, dark shade underneath; every object touches the ground with a shadow |
 | Trees never flash or respawn | level fix of nature (3b71e5f, b90d428), unproven on the Mac | film 20 s of driving on the Mac, count sudden changes; fix until none |
 | Shadows, soft | sun shadow maps with soft edges, contact shadows | prove they show on the Mac at balanced (day, 3 places); bodies under cars, awnings, trees; softer with distance |
 | Not clay: PBR, procedural texture | measured materials on roads and new hotels; plain on many ordinary houses and parked cars | stains, roughness that varies, fine normals, glass that is dark; start with the houses nearest the road |
