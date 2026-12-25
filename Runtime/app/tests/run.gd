@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _night()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
@@ -23,6 +23,26 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## Lamp light: things as low as a kerbstone keep their shadow, few lamps a pixel, one light with a shadow for the beams. tests/night.gd draws and counts it.
+func _night() -> void:
+	if not ResourceLoader.exists("res://light/street_lamps.gd"): return
+	var L: GDScript = load("res://light/street_lamps.gd"); var flat := 0
+	for kind: String in L.KIND:
+		var k: Dictionary = L.KIND[kind]; ok(k.reach <= 34.0 and k.reach >= 3.0 * k.height, "reach of a %s lamp %s" % [kind, k.reach])
+		for px: int in [512, 1024, 2048]: for q: int in [1, 2, 3, 4]:
+			var h: float = k.height; var soft := maxf(1.4 * float(L._FILTER_R[q]), 1.0); var add: float = L.shadow_fit(k.cone, h, px, 1.4, q).x / 100.0 * soft
+			var low := h - 1.0 / (1.0 / h + add / 0.025)      # lowest thing over the ground that still darkens it: near / z is compared
+			if low > 0.36 or low < 0.01: flat += 1
+	ok(flat == 0, "in lamp light everything above 36 cm throws a shadow, at every filter and map size")
+	var planes := [Plane(Vector3(0, 0, 1), -1.0), Plane(Vector3(0, 0, -1), 1000.0), Plane(Vector3(-1, 0, 0), 5.0), Plane(Vector3(1, 0, 0), 5.0)]
+	ok(L.reaches(planes, Vector3(0, 4, 20), 30.0) and not L.reaches(planes, Vector3(0, 4, 40), 30.0) and L.reaches(planes, Vector3(0, 4, -900), 30.0) and not L.reaches(planes, Vector3(60, 4, -50), 30.0), "a lamp counts only where its light can reach the picture")
+	var path := ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/headlamps.gd")
+	var H := GDScript.new(); H.source_code = FileAccess.get_file_as_string(path); ok(H.reload() == OK, "headlamps parse")
+	ok(H.candela(0.0, -1.5) > 0.9 and H.candela(0.0, 1.0) < 0.02 and H.candela(0.0, -10.0) > 0.03 and H.candela(4.0, 0.0) > H.candela(-4.0, 0.0), "dipped beam: bright under the line, dark above it, lifted to the kerb")
+	var b: SpotLight3D = H.spot(2, true); ok(b.shadow_enabled and b.light_projector != null and b.light_cull_mask & 2 == 0, "the beam has the shadow its picture needs and spares the car"); b.free()
+	ok(H.patch_energy(1.0, 1.0) < 0.2 * H.patch_energy(1.0, 0.0), "a wet road throws little of the beam back")
+	var o: SpotLight3D = H.plain(0.2, true); ok(rad_to_deg(o.rotation.x) + o.spot_angle < 2.5 and o.light_color.b < 0.8, "other cars light the road, not the crowns; old lamps are warm"); o.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
