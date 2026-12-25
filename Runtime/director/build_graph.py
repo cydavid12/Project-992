@@ -266,8 +266,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
             if clen(q)[-1] < 2: continue
             t = cKDTree(resample(q, 1.0))
             for i, l, z, lq, lt in lk.get(c["j"], []):
-                if i in (c["a"], c["b"]) or lt.query(q)[0].min() > 2.2: continue
-                w = lq[::-1] if z else lq; h = np.flatnonzero(t.query(w[:22])[0] < 2.2)
+                if i in (c["a"], c["b"]) or lt.query(q)[0].min() > 2.6: continue
+                w = lq[::-1] if z else lq; h = np.flatnonzero(t.query(w[:22])[0] < 2.6)
                 if len(h) and h[0] < 10: need[i, l, z] = max(need[i, l, z], h[-1] + 1.0)
         if not need: break
         for (i, l, z), r in need.items():
@@ -358,12 +358,19 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         for m, (i, qi) in enumerate(Q):
             for n, (k, qk) in enumerate(Q):
                 if i == k or (C[i]["a"], C[i]["la"]) == (C[k]["a"], C[k]["la"]): continue
-                dd = T[n].query(qi)[0]; lim = 2.3 if C[i]["a"] == C[k]["a"] else 2.7
+                dd = T[n].query(qi)[0]; lim = (2.9 if C[i]["dir"] and C[k]["dir"] else 2.3) if C[i]["a"] == C[k]["a"] else 2.8
                 h = np.flatnonzero(dd < lim)
                 if len(h):
                     st = C[i]["len"] / max(len(qi) - 1, 1); y = 0
                     if C[i]["req"] and C[k]["req"] and C[k]["req"][0] < len(C[i]["req"][1]): y = int(C[i]["req"][1][C[k]["req"][0]])
                     found[i].append((k, h[0] * st, h[-1] * st, y))
+    QA = [(i, resample(c["p"], 1.0)) for i, c in enumerate(C) if not c["jump"]]; QP = np.concatenate([q for _, q in QA]); QO = np.concatenate([np.full(len(q), i) for i, q in QA]); QS = np.concatenate([np.linspace(0, C[i]["len"], len(q)) for i, q in QA])
+    zc = np.array([(E[c["a"]]["zv"][-1] + (0 if c["jump"] else E[c["b"]]["zv"][0])) / (1 if c["jump"] else 2) for c in C]); jn = np.array([jid(c["j"]) for c in C]); pr = cKDTree(QP).query_pairs(2.6, output_type="ndarray"); a, b = QO[pr[:, 0]], QO[pr[:, 1]]
+    ea_, eb_ = np.array([c["a"] for c in C]), np.array([c["b"] for c in C]); k = (jn[a] != jn[b]) & (np.abs(zc[a] - zc[b]) < 3.4) & (eb_[a] != ea_[b]) & (eb_[b] != ea_[a]); pr, a, b = pr[k], a[k], b[k]; ov = {}     # turns of two junctions that lie on top of each other
+    for i, m, x, y in np.r_[np.c_[a, b, pr], np.c_[b, a, pr[:, ::-1]]].tolist():
+        lo, hi = ov.get((i, m), (1e9, -1e9)); ov[i, m] = (min(lo, QS[x]), max(hi, QS[x]))
+    for (i, m), (lo, hi) in ov.items(): found[i].append((m, lo, hi, 0))
+    stats["conflicts_between_junctions"] = len(ov) // 2
     # yields must not be mutual: the smaller class, then the higher index, waits
     Y = {(i, k): y for i, f in enumerate(found) for k, _, _, y in f}
     for (i, k), y in list(Y.items()):
