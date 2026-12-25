@@ -10,6 +10,7 @@ var _at := Vector3(1e9, 0, 0)
 func _init() -> void:
 	for i in 2:
 		var r := ReflectionProbe.new(); r.size = Vector3(26, 16, 26); r.update_mode = ReflectionProbe.UPDATE_ONCE; r.cull_mask = 0xFFFFF & ~2
+		r.reflection_mask = 2; r.ambient_mode = ReflectionProbe.AMBIENT_DISABLED     # only the car: a lit box would show on the road
 		r.max_distance = 160.0; r.mesh_lod_threshold = 6.0; r.enable_shadows = false; r.blend_distance = 4.0; r.intensity = 0.0; add_child(r); _p.append(r)
 func cut() -> void: _at = Vector3(1e9, 0, 0)
 func shift(d: Vector3) -> void:

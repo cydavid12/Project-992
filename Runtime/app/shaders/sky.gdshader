@@ -43,11 +43,13 @@ void sky() {
 			float mu = max(dot(d, sun_dir), 0.0);
 			vec3 amb = clear_sky(vec3(d.x, max(d.y, 0.25), d.z)) * 0.85 + clear_sky(vec3(0.0, 1.0, 0.0)) * 0.6;
 			vec3 lit = sun_colour * sun_power * (0.115 * shade * (1.0 + 3.0 * pow(mu, 12.0)) + 0.012) * smoothstep(-0.08, 0.04, sun_dir.y);
-			vec3 col = mix(lit + amb, vec3(dot(amb, vec3(0.33))) * 0.75, cloud_grey) + vec3(1.0, 0.62, 0.33) * city_glow * 0.02;
+			vec3 col = mix(lit + amb, vec3(dot(amb, vec3(0.33))) * 0.75, cloud_grey) + vec3(1.0, 0.74, 0.52) * city_glow * 0.0035;
 			float haze = exp(-t * 0.028); ALPHA = a * haze * smoothstep(0.004, 0.05, d.y); COLOR = col;
 		}
 	}
 	if (!AT_HALF_RES_PASS) {
+	// Blue of deep twilight: light scattered several times high up, which the table leaves out. Set by eye, not computed.
+	c += vec3(0.20, 0.36, 1.0) * 0.011 * smoothstep(-0.03, -0.11, sun_dir.y) * smoothstep(-0.30, -0.14, sun_dir.y) * (0.35 + 0.65 * max(d.y, 0.0));
 	vec4 cloud = AT_CUBEMAP_PASS ? vec4(COLOR, ALPHA) : HALF_RES_COLOR;
 	if (!AT_CUBEMAP_PASS) {
 		float night = smoothstep(-0.05, -0.2, sun_dir.y);
@@ -67,7 +69,7 @@ void sky() {
 			c += vec3(0.95, 0.93, 0.88) * 0.25 * max(dot(n, vec3(sin(ph), 0.0, -cos(ph))), 0.0) * (0.75 + 0.4 * fbm(m * 2.6 + 4.0, 4)) * smoothstep(-0.01, 0.05, d.y);
 		}
 	}
-	c += vec3(1.0, 0.62, 0.33) * city_glow * 0.012 * exp(-max(d.y, 0.0) * 5.0);
+	c += vec3(1.0, 0.74, 0.52) * city_glow * 0.0022 * exp(-max(d.y, 0.0) * 5.0);
 	COLOR = mix(c, cloud.rgb, cloud.a);
 	}
 }
