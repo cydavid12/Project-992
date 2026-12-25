@@ -31,7 +31,7 @@ void fragment() {
 	// paint chalks and fades in large uneven fields, stronger high up
 	float fade = smoothstep(0.45, 0.85, nz.r + foot * 0.012) * 0.3;
 	c = mix(c, mix(vec3(lum), c, 0.6) * 1.04 + 0.015, fade);
-	tex = mix(vec3(1.0), tex, 0.36);
+	tex = mix(vec3(1.0), tex, 0.45);
 	// patch repairs: fresh, slightly different paint in rough rectangles
 	vec2 pg = m / vec2(2.9, 1.9) + vec2(nz2.r, nz2.g) * 0.08; vec2 pi = floor(pg), pf = fract(pg); float ph = h21(pi + 7.3);
 	float rect = step(0.92, ph) * smoothstep(0.0, 0.04, min(min(pf.x - 0.12 * ph, 0.95 - pf.x), min(pf.y - 0.2, 0.9 - 0.3 * ph - pf.y)));
@@ -44,7 +44,7 @@ void fragment() {
 	float reach = exp(-drip / (0.22 + 1.1 * sn2 * sn2)); float st = (smoothstep(0.56, 0.78, sn) * 0.6 + smoothstep(0.6, 0.85, sn2) * 0.45) * reach;
 	float line = exp(-drip / 0.05) * 0.35; float rust = step(COLOR.a, 0.9);
 	vec3 grime = mix(vec3(0.30, 0.27, 0.23), vec3(0.42, 0.19, 0.07), rust);
-	c = mix(c, c * grime * 1.6, clamp(st * (0.42 + 0.75 * rust) + line, 0.0, 0.85));
+	c = mix(c, c * grime * 1.6, clamp(st * (0.62 + 0.7 * rust) + line, 0.0, 0.85));
 	float ao = mix(0.6, 1.0, smoothstep(0.0, 0.3, drip));
 	// foot of the wall: splash dirt and green-black algae, uneven
 	float al = smoothstep(0.9 + nz2.b * 0.8, 0.0, foot) * smoothstep(0.35, 0.7, nz.b + nz2.r * 0.5);
