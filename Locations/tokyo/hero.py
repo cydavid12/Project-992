@@ -132,6 +132,12 @@ def tower(coll, at, width=16., depth=17., floors=9):
         for i, m in enumerate(me.materials):
             if m and m.name.endswith("ST_screen"):
                 _refilm(o, i, film)
+    # digital posters behind the pavement line, on slim stands against the glass of the lobby
+    x, y, z = at
+    for i, (px, py, out, s) in enumerate(((x + 8.2, y - width / 2 - .32, -math.pi / 2, 4), (x + 11.4, y - width / 2 - .32, -math.pi / 2, 0), (x + 14.6, y - width / 2 - .32, -math.pi / 2, 3),
+                                          (x - .32, y - .6, math.pi, 7), (x - .32, y + 3., math.pi, 5))):
+        panel(f"TK_FilmPoster{i}", coll, (px, py, z + 1.55), out, 1.15, 2.05, s)
+        b = B(); b.box((-.4, -.5, 0), (.06, .5, .05), "TK_AluDark", .01); b.box((-.24, -.1, .04), (-.12, .1, .5), "TK_AluDark", .006); b.obj(f"TK_FilmPost{i}", coll, (px, py, z), out)
     return list(new.values())
 
 

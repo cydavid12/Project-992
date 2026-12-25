@@ -42,6 +42,10 @@ def trim():
     for im in bpy.data.images:
         if im.source == "FILE" and im.has_data and not im.is_dirty and not im.packed_file:
             im.buffers_free()                             # Cycles holds its own copy while it renders
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)            # numpy's freed arrays
+    except (OSError, AttributeError):
+        pass
     try:                                                   # Blender for Linux allocates through TBB, which keeps freed pages
         ctypes.CDLL("libtbbmalloc.so.2").scalable_allocation_command(0, None)
     except (OSError, AttributeError):
@@ -127,7 +131,7 @@ def shared_shops():
             return inst(self.me, name, coll, loc, rot)
 
     def shop(kind, w, h, seed, sign, D=4.5):
-        return Shop(kind, round(w, 2), h, seed % 3, sign, D)
+        return Shop(kind, round(w, 2), h, seed % 2, sign, D)
     shop.__wrapped__ = make
     buildings.shop = shop
 
@@ -230,6 +234,9 @@ def street_b(col, quality, y0=None):
             else:
                 kit.place("utility_box_02", col["props"], (street.FL + .35 if s == "L" else street.FR - .35, y, h(y)), r + math.pi / 2)
                 kit.place("potted_plant_01", col["props"], (street.FL + .45 if s == "L" else street.FR - .45, y + 1.4, h(y)), rnd.uniform(0, 6), scale=.8)
+        for i in range(6):
+            a = _x + 4. + i * (_z - _x - 4.) / 6
+            props.litter(col["props"], f"TK_Litter_B{i}", a, a + (_z - _x - 4.) / 6, 1 + i)
         props.roadworks(col["props"], plan.WORKS[1] - 2. - B0, plan.WORKS[2] - 2. - B0)
     new = rec() - before
     for o in new:
@@ -398,7 +405,7 @@ def unkey(o):
 
 
 # ------------------------------------------------------------------------------------------------ rain shelter
-def roof_tree(objs, least=.004):
+def roof_tree(objs, least=.02):
     """World-space tree of the static roofs. Triangles thinner than a hand cannot keep a drop off and are left out."""
     V, T, n = [], [], 0
     for o in objs:
@@ -482,6 +489,7 @@ class Lap:
             tk._buildings(col["buildings"], loop=True)
             rail.build_rail(col["rail"], quality)
             props.clutter(col["props"])
+            props.litter(col["props"], "TK_Litter_A", -75., 58.)
             rail.expressway(col["rail"])
             self.train = rail.train(col["train"])
             for i, (x, y, w, h, z, s) in enumerate(((street.FR - 1.25, 1.2, 1.5, 4.2, 8.2, 4), (street.FL + 1.25, -22., 1.5, 4.2, 8.4, 7), (street.FR - 1.3, -43., 1.6, 4.4, 8.6, 1), (street.FL + 1.25, 28., 1.5, 4.2, 8.6, 6))):
@@ -542,9 +550,17 @@ class Lap:
         mem("shelter")
         wrap_materials()
         for m in bpy.data.materials:                       # walkers, traffic and stocked shops have real lamps; their own glow must not fill the light tree
-            if not m.name.startswith(("TK_", "P992_")):
+            if not m.name.startswith(("TK_", "P992_")) or m.name in ("TK_LampWarm", "TK_LampCool"):
                 m.cycles.emission_sampling = "NONE"
-        print("SHARED", *share_slots()); self.register(); mem("shaders")
+        print("SHARED", *share_slots()); self.register()
+        for n in ("road", "buildings", "rail", "tunnel", "props", "far"):   # static: only the render needs them, not the second copy Blender keeps for its viewport
+            col[n].hide_viewport = True
+        still = bpy.data.collections.new("TK_hero_static"); top.children.link(still)
+        folk = {q["o"] for q in self.hero.folk}
+        for o in [o for o in col["hero"].objects if o.type == "MESH" and o not in folk]:
+            still.objects.link(o); col["hero"].objects.unlink(o)
+        col["hero_static"] = still; still.hide_viewport = True
+        mem("shaders")
 
     # -------------------------------------------------- schedules
     def signals(self):

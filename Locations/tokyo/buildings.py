@@ -58,15 +58,18 @@ def cloth(b, y0, y1, z0, z1, x=-.24, seed=0):
         roombox(b, y0 - .15, y1 + .15, .2, 2.6)
         lived_in(b, y0 + w * .55, y1, z0, z1, f"cloth{seed}")
     elif k == 2:                                           # shoji
-        b.quad((x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1), "TK_Curtain")
-        n, m = max(4, int(w / .2)), max(3, int((z1 - z0) / .3))
-        for i in range(n + 1):
-            y, t = y0 + w * i / n, .02 if i in (0, n // 2, n) else .006
-            b.box((x + .004, y - t, z0), (x + .02, y + t, z1), "TK_WoodLight", 0)
-        for j in range(m + 1):
-            z = z0 + (z1 - z0) * j / m
-            b.box((x + .004, y0, z - .006), (x + .02, y1, z + .006), "TK_WoodLight", 0)
-        roombox(b, y0, y1, z0, z1, .3, "TK_Curtain")
+        for a, c, dx in ((y0, y0 + w * .47, 0.), (y0 + w * .16, y0 + w * .63, -.035)):   # two leaves, one slid most of the way behind the other
+            X = x + dx
+            b.quad((X, a, z0), (X, c, z0), (X, c, z1), (X, a, z1), "TK_Curtain")
+            n, m = max(3, int((c - a) / .2)), max(3, int((z1 - z0) / .3))
+            for i in range(n + 1):
+                y, t = a + (c - a) * i / n, .02 if i in (0, n) else .006
+                b.box((X + .004, y - t, z0), (X + .02, y + t, z1), "TK_WoodLight", 0)
+            for j in range(m + 1):
+                z = z0 + (z1 - z0) * j / m
+                b.box((X + .004, a, z - .006), (X + .02, c, z + .006), "TK_WoodLight", 0)
+        roombox(b, y0 - .15, y1 + .15, .2, 2.6)
+        lived_in(b, y0 + w * .6, y1, z0, z1, f"shoji{seed}")
     else:                                                  # roller blind with the room showing below it
         z = z0 + (z1 - z0) * .38
         b.quad((x, y0 + .02, z), (x, y1 - .02, z), (x, y1 - .02, z1), (x, y0 + .02, z1), "TK_Curtain")
@@ -83,8 +86,24 @@ def m_window(kind, w=BW, v=0):
     wall_hole(b, w, FH, y0, y1, z0, z1)
     if kind in ("small", "pipes"):
         sliding(b, y0, y1, z0, z1, panes=1)
-        b.quad((-.12, y0, z0), (-.12, y1, z0), (-.12, y1, z1), (-.12, y0, z1), "TK_GlassFrost")
-        roombox(b, y0, y1, z0, z1, .5, "TK_Curtain")
+        q = random.Random(f"small{v}")
+        if v == 1:                                          # kitchen: clear pane, pans on a rail, a lit room
+            roombox(b, y0 - .5, y1 + .5, .2, 2.6)
+            lived_in(b, y0, y1, z0, z1, "kitchen")
+        elif v == 2:                                        # tilted glass louvres of a bathroom, the fan stays dark behind
+            for i in range(int((z1 - z0 - .1) / .085)):
+                z = z0 + .07 + i * .085
+                b.quad((-.17, y0 + .05, z), (-.17, y1 - .05, z), (-.10, y1 - .05, z + .07), (-.10, y0 + .05, z + .07), "TK_GlassFrost")
+            roombox(b, y0 - .4, y1 + .4, .2, 2.6, 1.5)
+        else:                                               # frosted lower pane, bottles and brushes as shapes right behind it
+            zz = z0 + (z1 - z0) * (.62 if v == 0 else 1.)
+            b.quad((-.12, y0, z0), (-.12, y1, z0), (-.12, y1, zz), (-.12, y0, zz), "TK_GlassFrost")
+            roombox(b, y0 - .4, y1 + .4, .2, 2.6, 1.7)
+        y = y0 + .08
+        while y < y1 - .08 and kind == "small":
+            h = q.uniform(.1, .24)
+            b.lathe([(.032, z0), (.034, z0 + h * .7), (.012, z0 + h * .8), (.012, z0 + h), (0, z0 + h)], q.choice(("TK_White", "TK_RedPaint", "TK_Leaf", "TK_Beige")), (-.165, y, 0), 10)
+            y += q.uniform(.08, .2)
         b.lathe([(.0, .1), (.085, .1), (.09, .02), (.09, 0)], "TK_Alu", (0, 1.55, 2.3), 16, "x")  # vent cowl
         b.tube([(.05, 1.86, 0), (.05, 1.86, FH)], .035, "TK_Beige", 10, False)
         for z in (.6, 2.1):
@@ -558,7 +577,7 @@ def rooftop(b, rnd, w, d, z):
 MODS = {}
 
 
-VARIED = ("curtain", "half", "ribbon", "window", "tall", "grille")
+VARIED = ("curtain", "half", "small", "ribbon", "window", "tall", "grille")
 
 
 def mod(kind, key=""):
