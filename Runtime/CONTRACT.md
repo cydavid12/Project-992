@@ -66,3 +66,8 @@ Match the look and the publicly known techniques of the best open-world and driv
 - **Far view:** merged distant buildings and tree impostors keep the skyline full to the horizon.
 - **Motion:** suspension, weight transfer, small steering corrections, camera with slight delay, shake and speed-dependent field of view; traffic brakes, hesitates and changes lanes for reasons.
 - **Life:** wind in every plant, cloud shadows, birds, steam, litter, flags, blinking signals: something small always moves.
+
+## Every place, same rules, same tools (user, 25 December)
+- Miami is only first. Every place uses the same factory: `Runtime/worldgen/build.sh <slug>`, `Runtime/streets`, `Runtime/nature`, `Runtime/scans`, `Runtime/vehicle`, `Runtime/director`, `Runtime/light`, the lab and the same rubric. No second pipeline, nothing rebuilt that exists (`Runtime/tech/VERDICTS.md`).
+- A place consists of data and style: `Runtime/worldgen/districts/<slug>.json`, `Runtime/places/<slug>/` (building style rules, street set, plant list, light notes, own landmarks). Shared code must not contain assumptions that hold only for Miami; owners of shared code accept such fixes quickly.
+- Tracks `rt/place-<slug>` own their place folder and district file. Changes to shared code: small and general, on the owner's branch by message, or directly if the owner agrees.
