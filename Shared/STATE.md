@@ -312,3 +312,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - Cost to state plainly: one hour is about 54,000 rendered frames (every second frame at 30 fps); the time per frame on the Mac is unknown.
 - Dubai and Miami keep their light and texture (liked) but get real routes and more finish.
 - Local worker: chapters in core, app, Motion and render tool.
+- 01:05 UTC: loc/elysium2 d16887a merged: far cloud no longer reads as snow peaks. Session stopped at its budget. Next Elysium pass (after car, road and look land): left rail and rock slope plain and soft, vines like scribbles, sunlit cloud near white, far peaks against terrain_far.build.
