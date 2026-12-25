@@ -68,7 +68,7 @@ class Plan:
 
 class Mesh:
     """Triangles by material. self.lod = (first, last) level of detail that shows what is added next."""
-    def __init__(self): self.parts = []; self.lod = (0, 3)
+    def __init__(self): self.parts = []; self.lod = (0, 3); self.cafe = None      # cafe: list of the things on the terrace (Runtime/cafes/place.py); None draws them as triangles
 
     def add(self, mat, V, N, UV, F, col, UV2=None):
         V = np.asarray(V, np.float32).reshape(-1, 3); N = np.asarray(N, np.float32).reshape(-1, 3); n = len(V)

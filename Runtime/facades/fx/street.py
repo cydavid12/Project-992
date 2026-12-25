@@ -79,6 +79,7 @@ def bulb(m, p, col=None, r=0.07, power=1.0, bead=0.009):
 
 def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valance=0.24, bay=1.3, frame=True, d=0.0):
     """Canvas awning from the wall at h out to h - drop: sagging panels between ribs, scalloped loose valance, steel frame."""
+    if m.cafe is not None: m.cafe.roofs.append((a, b, d - 0.5, d + out + 0.1))
     r = rnd(key, "awn"); nb = max(1, round((b - a) / bay)); per = 6; cols = nb * per + 1; rows = 7; P = np.zeros((rows, cols, 3)); C = np.zeros((rows, cols, 4)); UV = np.zeros((rows, cols, 2))
     sagv = [r.uniform(0.05, 0.13) for _ in range(nb)]
     for j in range(cols):
@@ -110,6 +111,7 @@ def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valan
 
 def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp=True, rot=None):
     """Market umbrella: canopy with straight edges between ribs, a little sag, loose valance, pole, ribs, base."""
+    if m.cafe is not None: m.cafe.parasol(c, r, h, col, n, stripes, None, 0.0 if rot is None else -rot); return      # terraces are drawn by the app (Runtime/cafes)
     rr = rnd(key, "umb"); c = np.asarray(c, float); rot = (rr.uniform(0, 2 * math.pi) if n > 4 else math.pi / 4 + rr.uniform(-0.1, 0.1)) if rot is None else rot + math.pi / n + rr.uniform(-0.03, 0.03)
     per = 4; cols = n * per + 1; rows = 5; rise = 0.33 * r if n > 4 else 0.28 * r; tilt = np.array([rr.uniform(-0.03, 0.03), 0, rr.uniform(-0.03, 0.03)])
     P = np.zeros((rows + 2, cols, 3)); C = np.zeros((rows + 2, cols, 4)); UV = np.zeros((rows + 2, cols, 2))
@@ -169,6 +171,7 @@ def bush(m, c, r, h, col=None, key=0):
 
 def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
     """Stucco or terracotta trough with a shrub."""
+    if m.cafe is not None: m.cafe.planter(c, w, yaw, col, key); return
     c = np.asarray(c, float); keep = m.lod; shade(m, c, w / 2 + 0.22, dpt / 2 + 0.22, 0.55, yaw, True); m.lod = (0, 1); m.box("stucco", c + (0, h / 2, 0), (w, h, dpt), col, yaw)
     m.lod = (0, 0); m.box("stucco", c + (0, h + 0.02, 0), (w + 0.06, 0.05, dpt + 0.06), dark(col, 1.08), yaw)
     n = max(1, round(w / 0.55)); ex = np.array([math.cos(yaw), 0, -math.sin(yaw)])
@@ -178,6 +181,7 @@ def planter(m, c, w, dpt, h, col, plant=0.5, yaw=0.0, key=0, plant_col=None):
 
 def table(m, c, key, cloth=None, r=0.4):
     """Bistro table: pedestal, top and, when cloth is given, a tablecloth hanging in folds with a menu card and a candle glass."""
+    if m.cafe is not None: m.cafe.table(c, cloth); return
     c = np.asarray(c, float); rr = rnd(key, "tab"); keep = m.lod; shade(m, c, 0.75, 0.75, 0.38); m.lod = (0, 0)
     m.lathe("metal", c, [(0.22, 0.0), (0.22, 0.02), (0.03, 0.05), (0.03, 0.71)], lin("#2c2c2c"), 10)
     if cloth is None:
@@ -196,6 +200,7 @@ def table(m, c, key, cloth=None, r=0.4):
 
 def chair(m, c, yaw, col=None, key=0):
     """Light cafe chair: frame of tube, seat and back slats (stand-in where no scanned chair is placed)."""
+    if m.cafe is not None: m.cafe.chair(c, yaw); return
     c = np.asarray(c, float); col = col or lin("#c9c5b8"); cs, sn = math.cos(yaw), math.sin(yaw); keep = m.lod; m.lod = (0, 0)
     def L(x, y, z): return c + (x * cs + z * sn, y, -x * sn + z * cs)
     for x in (-0.2, 0.2):
@@ -207,6 +212,7 @@ def chair(m, c, yaw, col=None, key=0):
 
 def menu_stand(m, signs, c, yaw, key, title="MENU", col=None):
     """Lectern with a lit menu and a host's lamp."""
+    if m.cafe is not None: m.cafe.put("stand", c, yaw); return
     c = np.asarray(c, float); col = col or lin("#2b2622"); cs, sn = math.cos(yaw), math.sin(yaw); keep = m.lod; m.lod = (0, 1)
     m.box("solid_matt", c + (0, 0.55, 0), (0.07, 1.1, 0.07), col, yaw); m.lathe("metal", c, [(0.2, 0), (0.2, 0.03), (0.04, 0.05)], col, 10)
     right = np.array([cs, 0, -sn]); fw = np.array([sn, 0, cs]); up = _n(np.array([0, 0.9, 0]) - fw * 0.45)

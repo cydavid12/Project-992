@@ -19,5 +19,6 @@ have world "$(ls -d "$R"/cache/worlds/*/world.json 2>/dev/null | head -1)" "Runt
 [ "${ONLY:-}" = status ] || for w in "$R"/cache/worlds/*/; do g="$R/cache/director/$(basename "$w")"; rm -f "$w/director.p9g" "$w/director.ambient.json" "$w"/director*.path.json; [ -f "$g.p9g" ] || continue
   cp "$g.p9g" "$w/director.p9g"; cp "$g.ambient.json" "$w/director.ambient.json" 2>/dev/null || true
   for x in "" .winter; do [ ! -f "$g$x.path.json" ] || cp "$g$x.path.json" "$w/director$x.path.json"; done; done     # the set drive was made for exactly this graph
+[ "${ONLY:-}" = status ] || for d in "$R"/cache/facades/*/; do w=$(basename "$d"); [ ! -d "$R/cache/worlds/$w" ] || python3 "$R/Runtime/cafes/collect.py" "$w" || true; done     # cafe terraces
 [ "${ONLY:-}" = status ] || timeout 300 godot --headless --path . --import 2>&1 | grep -E -A2 'SCRIPT ERROR|SHADER ERROR|Parse Error|Failed' | head -40 || true
 echo "$missing parts missing"

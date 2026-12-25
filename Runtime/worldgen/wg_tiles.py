@@ -159,7 +159,7 @@ def tile(ij):
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
     o = (i * T, -j * T, 0)
-    rec = {"x": i, "y": j, "houses": len(hs), "lods": []}
+    rec = {"x": i, "y": j, "houses": len(hs), "lods": []}; K.cafes = {}
     for lod in range(4):
         if not detail and lod < 2 or lod == 0 and NEAR is not None and ij not in NEAR:      # full detail only beside the set path
             continue
@@ -205,6 +205,7 @@ def tile(ij):
             rec["wear"] = True
             if any(l.name in WORN and l.poly.intersects(B) for l in G.links):
                 rec["tone"] = .46                                          # how much darker the driven width is than the rest; 0.3 elsewhere
+    if any(K.cafes.values()): rec["cafes"] = {k: v for k, v in K.cafes.items() if v}      # for Runtime/cafes/collect.py
     rec["seconds"] = round(time.time() - t, 1)
     json.dump(rec, open(C.out(G.D["slug"], "tiles", f"rec_{i}_{j}.json"), "w"))            # finished: --resume can skip it
     return rec

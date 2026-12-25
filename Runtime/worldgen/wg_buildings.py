@@ -781,7 +781,11 @@ class City:
 
     def terrace(self, m, h, w, lod):
         """Tables, chairs and umbrellas on the pavement in front of a restaurant. A walking line and the furniture of rt/streets stay free."""
-        r = C.rng(self.D["seed"], h.id, "terrace", round(float(w.a[0]), 1))
+        r = C.rng(self.D["seed"], h.id, "terrace", round(float(w.a[0]), 1)); rec = None
+        if self.D["slug"] == "miami":      # drawn by the app from Runtime/cafes, recorded once for all levels
+            all_ = self.cafes = getattr(self, "cafes", {}); key = "%s|%.1f" % (h.id, float(w.a[0]))
+            if key in all_: return
+            rec = all_[key] = []
         if not hasattr(self, "near_road"):
             self.near_road = C.Local(self.g.car)
         car, fur = self.near_road, getattr(self, "furniture", None)
@@ -795,7 +799,8 @@ class City:
             o = w.a + w.t * x + w.n * (2.25 + r.uniform(-.1, .1))
             z = float(self.g.H(o)) + float(self.g.kerb_h(o[None])[0])
             if car.distance(Point(o)) > 3.0 and not (fur is not None and len(fur.query_ball_point(o, 1.7))) and all(self.houses[i].poly.distance(Point(o)) > 1.2 for i in self.tree.query(Point(o).buffer(1.3))):
-                self.table(m, o, z, r, col, lod)
+                if rec is None: self.table(m, o, z, r, col, lod)
+                else: rec.append([round(float(o[0]), 2), round(z, 3), round(-float(o[1]), 2), round(math.atan2(w.t[1], w.t[0]), 3), "#%02x%02x%02x" % tuple(int(255 * min(max(v, 0), 1) ** (1 / 2.2)) for v in col[:3])])
             x += step
 
     def table(self, m, o, z, r, col, lod):

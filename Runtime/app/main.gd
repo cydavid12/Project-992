@@ -38,6 +38,7 @@ var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
+var cafes: Node3D              # Runtime/cafes: parasols, tables and chairs beside the road, or null (--no-cafes)
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
@@ -152,6 +153,10 @@ func open_world(s: String) -> void:
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
 	if src == null: src = StandinWorld.new()
+	if cafes: cafes.queue_free(); cafes = null
+	if src is WorldSource and not opt.has("no-cafes"):
+		cafes = load("res://cafes/terraces.gd").new(); add_child(cafes)
+		if not cafes.setup(src.dir): cafes.queue_free(); cafes = null
 	if nature: nature.queue_free(); nature = null
 	if src is WorldSource and not opt.has("no-nature") and ResourceLoader.exists("res://nature/nature_world.gd") and DirAccess.dir_exists_absolute(src.dir.path_join("nature")):
 		var code: GDScript = load("res://nature/nature_world.gd")
@@ -275,6 +280,9 @@ func _frame(delta: float, eager: bool) -> void:
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
+	if cafes:
+		cafes.detail = cafes.DETAIL[preset_name]; var t0: float = _clock().civil_unix; var o3 := Vector3(origin[0], origin[1], origin[2])
+		cafes.follow(cam.global_position + o3, -cam.global_basis.z, o3, fposmod(t0, 86400.0) / 3600.0, Time.get_datetime_dict_from_unix_time(int(t0)).weekday, w, delta, eager)
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):

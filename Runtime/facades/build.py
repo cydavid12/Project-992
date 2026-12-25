@@ -4,7 +4,8 @@
 Needs worldgen's cache/worldgen/<slug>/buildings.json and network.json (Runtime/worldgen/build.sh)."""
 import importlib, json, math, os, sys
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE); sys.path.append(os.path.join(ROOT, "Runtime", "cafes"))
+import place as cafes
 from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
 
@@ -24,11 +25,13 @@ class Site:
         self.gap = float((street[k] - c) @ n - v.max()) + self.set_back     # wall to the middle of the road
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
         self.H = float(b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
-        self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
+        self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh(); self.m.cafe = None if os.environ.get("P992_BAKED_CAFES") else cafes.Terrace()
         self.flat = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))])      # the same without rounded corners: for what stands in front
         self.plan = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))], spec.get("corners", [0, 0, 0, 0]))
 
-    def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
+    def obj(self, name, p, yaw=0.0, scale=1.0):
+        if self.m.cafe is not None and name in cafes.SCANS: self.m.cafe.scan(name, p, yaw); return
+        self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
 
 
 def main():
@@ -45,10 +48,11 @@ def main():
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
-        s = Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
+        s = Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []; terrace = []
+        if s.m.cafe is not None: cafes.shops(s, spec); terrace = cafes.rows(cafes.finish(s.m.cafe, s.key, getattr(s, "cover", None)), s.yaw)
         for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
         g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
-        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
+        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects, "terrace": terrace,
                    "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
     sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
