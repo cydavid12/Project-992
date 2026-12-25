@@ -185,6 +185,28 @@ func _stream_limits() -> void:
 	var shader: WeakRef = t.source.last; t.update(7808.0, 128.0, here, true); ok(shader.get_ref() != null, "a jump does not throw the shaders away"); var alive: int = t.source.live.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
 	ok(t.loaded.size() == 49 and alive == 49, "after a jump the old place is gone from memory at once (%d nodes)" % alive); t.free()
 	t = S.call(1.0, 500.0, 0); t.source.never = true; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0; ok(ms > 250 and ms < 1500 and t._missing(128.0, 128.0, here) == 49, "loading that stands still is given up (%d ms)" % ms); t.free()
+	_engine_limit(S)
+
+## The budget follows the engine's own figure: other parts grow, the farthest tiles go; they shrink, the tiles come back, and nothing swings.
+func _engine_limit(S: Callable) -> void:
+	var here := PackedFloat64Array(); var other := [500.0]; var late := []
+	var t: Streamer = S.call(10.0, 2500.0, 0); t.engine_mb = 1200.0
+	t.measure = func() -> float:      # the engine lets go of a tile three looks later
+		late.append(t.used_mb)
+		if late.size() > 4: late.remove_at(0)
+		return other[0] + float(late.max())
+	t.update(128.0, 128.0, here, true); ok(t.loaded.size() == 49, "room enough in the engine: every tile (%d of 49)" % t.loaded.size())
+	other[0] = 1000.0; for i in 300: t.update(128.0, 128.0, here)
+	var held := t.loaded.size(); ok(held >= 18 and held <= 20 and t.used_mb + 1000.0 <= 1200.0 and t.loaded.has(Vector2i.ZERO), "other parts take 500 MB more: %d tiles stay, the engine's limit holds" % held)
+	var far: Array = t.loaded.keys().map(func(k: Vector2i) -> float: return t._distance(k, 128.0, 128.0)); ok(far.max() <= 640.0, "the farthest go first (farthest left %d m)" % int(far.max()))
+	var a := t.added; for i in 600: other[0] = 1000.0 + 6.0 * (i / 30 % 2); t.update(128.0, 128.0, here)
+	ok(t.added - a <= 2, "small swings of the others move no tiles (%d loaded again)" % (t.added - a))
+	other[0] = 5000.0; for i in 300: t.update(128.0, 128.0, here)
+	ok(t.loaded.has(Vector2i.ZERO) and t.used_mb >= 38.0, "memory far too full: the street near the car stays (%d tiles)" % t.loaded.size())
+	other[0] = 500.0; for i in 400: t.update(128.0, 128.0, here)
+	ok(t.loaded.size() == 49, "room again: every tile is back (%d of 49)" % t.loaded.size())
+	t.measure = func() -> float: return 0.0
+	t.update(128.0, 128.0, here, true); ok(t.room() == 2500.0, "nobody knows the engine's figure: the tiles' own budget counts"); t.free()
 
 func _stream_memory() -> void:
 	var t := _drive(StandinWorld.new(), 3000, "memory")

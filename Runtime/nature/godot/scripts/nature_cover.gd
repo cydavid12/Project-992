@@ -18,8 +18,8 @@ func set_quality(d: float, r: float) -> void:
 	density = d; reach = r; last = Vector2i(1 << 30, 0)
 	for P in pool: for k in P: if P[k]: P[k].queue_free()
 	pool.clear(); for t in tiles.values(): for li in LAYERS.size(): for m: ShaderMaterial in t.m[li]: m.set_shader_parameter("lod_range", Vector2(LAYERS[li][2], LAYERS[li][3]) * reach)
-## key: any id. corner: world position of the tile's corner (doubles in GDScript floats). mask: RGBA8 image texture, height: RF texture with one texel every height_step metres, relative to corner.y
-func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1.) -> void:
+## key: any id. corner: world position of the tile's corner (doubles in GDScript floats). mask: RGBA8 image texture, height: RF texture with one texel every height_step metres, relative to corner.y; image: the mask as it was loaded, so that it is not read back from the graphics chip
+func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1., image: Image = null) -> void:
 	var mats := []; for L in LAYERS:
 		var sp: String = L[0].replace("{wild}", wild); var d: Dictionary = Nature.info()["_materials"]["leaf." + sp].p; var pair := []
 		for whole in [false, true]:
@@ -27,7 +27,7 @@ func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: floa
 			for k in d: if k != "card": m.set_shader_parameter(k, Color(d[k]) if d[k] is String else d[k])
 			for q in [["mask", mask], ["height_map", height], ["height_step", height_step], ["tile_rect", Vector4(corner_x, corner_z, size, size)], ["tile_y", corner_y], ["want", L[5]], ["lod_range", Vector2(L[2], L[3]) * reach], ["ends", L[7]], ["lawn_wear", wear]]: m.set_shader_parameter(q[0], q[1])
 		mats.append(pair)
-	var im := mask.get_image().duplicate() as Image; im.convert(Image.FORMAT_RGBA8); if im.has_mipmaps(): im.clear_mipmaps()
+	var im := (image if image else mask.get_image()).duplicate() as Image; im.convert(Image.FORMAT_RGBA8); if im.has_mipmaps(): im.clear_mipmaps()
 	var full := im.get_data(); var px := im.get_width(); im.resize(64, 64, Image.INTERPOLATE_TRILINEAR); var occ := im.get_data()          # 4 m cells: which channels are used at all
 	tiles[key] = {occ = occ, px = px, full = full, r = Rect2(corner_x, corner_z, size, size), m = mats, wild = wild, y = corner_y}; last = Vector2i(1 << 30, 0)
 func remove_tile(key) -> void: tiles.erase(key); last = Vector2i(1 << 30, 0)

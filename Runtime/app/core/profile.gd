@@ -372,6 +372,13 @@ func _memory() -> Dictionary:
 			if owner[r] == 1: own += by[part][r]
 		out[part] = {"used": snappedf(all / 1048576.0, 0.1), "only_here": snappedf(own / 1048576.0, 0.1)}
 	for q: Array in [["textures", RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED], ["buffers", RenderingServer.RENDERING_INFO_BUFFER_MEM_USED], ["all", RenderingServer.RENDERING_INFO_VIDEO_MEM_USED]]: out[q[0]] = snappedf(RenderingServer.get_rendering_info(q[1]) / 1048576.0, 0.1)
+	var size := {}; var whose := {}
+	for part: String in by: for q: Variant in by[part]: size[q] = by[part][q]; whose[q] = part if owner[q] == 1 else "shared"
+	var all := size.keys(); all.sort_custom(func(a: Variant, b: Variant) -> bool: return size[a] > size[b]); var counted := 0.0; for q: Variant in all: counted += size[q]
+	out.largest = all.slice(0, 25).map(func(q: Resource) -> Array: return [snappedf(size[q] / 1048576.0, 0.1), whose[q], "%s %s" % [q.resource_path.get_file() if q.resource_path != "" else q.get_class(), "%d x %d" % [q.call("get_width"), q.call("get_height")] if q.has_method("get_width") else ""]])
+	# What no part owns: screen buffers, shadow maps, probes, sky, sea simulation, and what is loaded but not placed. Then what the driver holds beyond textures
+	# and buffers: heaps with free room (they come in blocks of 128 MB), Apple's upscaler, staging.
+	out.engine_own = snappedf(out.textures + out.buffers - counted / 1048576.0, 0.1); out.driver_extra = snappedf(out.all - out.textures - out.buffers, 0.1); out.tiles_may_use = snappedf(minf(main.tiles.room(), 99999.0), 0.1)
 	_tex_of.clear()          # it holds the textures of tiles that are gone
 	return out
 
@@ -514,4 +521,6 @@ static func markdown(r: Dictionary) -> String:
 		var mem := PackedStringArray()
 		for p: String in s.memory_mb: if s.memory_mb[p] is Dictionary: mem.append("%s %.0f (%.0f only there)" % [p.replace("_", " "), s.memory_mb[p].used, s.memory_mb[p].only_here])
 		o.append_array(["Graphics memory of the parts in MB, counted from their meshes and textures: " + ", ".join(mem) + ".", ""])
+		var y: Dictionary = s.memory_mb
+		if y.has("largest"): o.append_array(["Textures %.0f, buffers %.0f; of these %.0f belong to no part (screen buffers, shadows, probes, sky, sea, spare). The driver holds %.0f more (heap room, upscaler, staging). Largest: %s." % [y.textures, y.buffers, y.engine_own, y.driver_extra, ", ".join(y.largest.slice(0, 12).map(func(q: Array) -> String: return "%s: %s, %.0f" % [q[1], q[2].strip_edges(), q[0]]))], ""])
 	return "\n".join(o)
