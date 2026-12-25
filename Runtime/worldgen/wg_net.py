@@ -149,15 +149,21 @@ def fit(l, bed):
         room = ur - ul - 2 * g
         spare = room - n * 2.9
         both = 2 if spare >= 2 * pk else 1 if spare >= pk else 0
+        o = sorted(p["lanes"])
+        more = min(4, int((room - both * pk) // 3.1))
+        if n <= 2 and more > n:                                  # the map does not know how many lanes this wide road has: the survey does
+            two = o[0][2] != o[-1][2]
+            more = more // 2 * 2 if two else more
+            if more > n:
+                n, o = more, [(0, 0, -1 if two and i < more // 2 else o[-1][2]) for i in range(more)]
         w = min(3.7, max(2.6, (room - both * pk) / n))
         side = room - n * w                                      # what is left beside the lanes
         pl = side / 2 if both == 2 or not both else 0.0
         c = (ul + ur) / 2 + (pl - (side - pl)) / 2
-        o = sorted(p["lanes"])
         if rev:
             c, pl = -c, side - pl
         ln = [(c + (i + .5) * w - n * w / 2, w, d) for i, (_, _, d) in enumerate(o)]
-        out.append((a, b, {**p, "lanes": ln, "w": w, "ul": -ur if rev else ul, "ur": -ul if rev else ur, "pl": pl if pl > 1.9 else 0.0, "pr": side - pl if side - pl > 1.9 else 0.0}, rev))
+        out.append((a, b, {**p, "lanes": ln, "n": n, "w": w, "ul": -ur if rev else ul, "ur": -ul if rev else ur, "pl": pl if pl > 1.9 else 0.0, "pr": side - pl if side - pl > 1.9 else 0.0}, rev))
     l.prof = out
     return True
 
