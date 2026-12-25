@@ -246,7 +246,7 @@ class Ground:
         ok = np.isfinite(z)
         return np.interp(l.s, l.s[ok], z[ok]) if ok.mean() > .6 else None
 
-    CLEAR = 4.95                                                 # metres kept free under a deck over a road
+    CLEAR = 5.05                                                 # metres kept free under a deck over a road
     THIN = .55                                                   # least depth of a deck over a road
 
     def deck_heights(self):
@@ -360,7 +360,7 @@ class Ground:
         for s, o, q, beside in l.over:
             d = float(np.interp(s, l.s, l.z)) - float(np.interp(q, o.s, o.z))
             if d > 1.5:
-                k = np.abs(l.s - s) < 9
+                k = np.abs(l.s - s) < 13
                 T[k] = np.minimum(T[k], max(.5, d - self.CLEAR))
         l.depth = T
 
@@ -665,6 +665,9 @@ class Ground:
                 k = shapely.contains_xy(poly, *((a + b) / 2).T) if not poly.is_empty else np.zeros(len(a), bool)
                 hgt[k] = top
             shift[on] = .33
+        if self.wall_top:                                        # at tight inner corners the outer face would fold over itself
+            k = (((a + na * .67) - (b + nb * .67)) * (a - b)).sum(1) > 0
+            a, b, na, nb, hgt, shift, s = a[k], b[k], na[k], nb[k], hgt[k], shift[k], np.r_[s[:-1][k], s[-1]]
         prof = [(.35, -.15), (.35, .08), (.52, .33), (.58, 1.0), (.76, 1.0), (.99, .33), (1.0, -.3)] if lod == 0 else [(.35, -.15), (.56, 1.0), (.78, 1.0), (1.0, -.3)]
         za, zb = self.H(a), self.H(b)
         run = 0.0
