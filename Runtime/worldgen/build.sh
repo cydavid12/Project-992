@@ -20,8 +20,8 @@ if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(ope
 # plants by rt/nature, then what the camera can see, then only that is built. The committed visibility list is used as it is; SEEN=1 measures it again (about 15 minutes; after a change of path, roads or houses)
 own=$(python3 -c "import sys;sys.path.insert(0,sys.argv[1]);from wg_buildings import own;print(int(hasattr(own(sys.argv[2]),'plants')))" "$W" "$slug")
 if [ "$own" = 0 ]; then
-  [ -f "cache/worldgen/$slug/plants.json" ] && [ -z "${SEEN:-}" ] || python3 "$W/wg_nature.py" "$slug" place
   if [ -n "${SEEN:-}" ] || [ ! -f "$W/seen_$slug.json" ]; then python3 "$W/wg_seen.py" "$slug"; fi
+  if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; python3 "$W/wg_seen.py" "$slug" --plants; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
 python3 "$W/wg_tiles.py" "$slug" "${only[@]}"

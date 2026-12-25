@@ -1,6 +1,6 @@
 """The plants of a district: placed by rt/nature (Runtime/nature/place.py, the only planter), completed and cleaned here, and stored where the app's own loader (res://nature/nature_world.gd) reads them: cache/worlds/<slug>/nature.
 
-    python3 Runtime/worldgen/wg_nature.py miami place    place.py -> cache/worldgen/<slug>/nature_raw, then the rules below -> cache/worldgen/<slug>/plants.json
+    python3 Runtime/worldgen/wg_nature.py miami place    place.py, tiles near the path -> cache/worldgen/<slug>/nature_raw, then the rules below -> cache/worldgen/<slug>/plants.json
     python3 Runtime/worldgen/wg_nature.py miami write    without the plants that wg_seen.py never saw -> cache/worlds/<slug>/nature
 What is added or changed: palm rows in causeway medians where the laser scan knows no tree, the sea grape mass between a causeway barrier and the water, open views of the water ("water_views" of the district), nothing on a road.
 """
@@ -8,7 +8,6 @@ import json
 import math
 import os
 import shutil
-import subprocess
 import sys
 
 import numpy as np
@@ -50,9 +49,29 @@ def view_strips(G):
 def place(slug):
     import wg_state
     raw = C.out(slug, "nature_raw", "x")[:-2]
-    shutil.rmtree(raw, ignore_errors=True)
-    subprocess.run([sys.executable, os.path.join(C.ROOT, "Runtime", "nature", "place.py"), slug, "--out", raw], check=True)
     G, K = wg_state.load(slug)
+    sys.path.append(os.path.join(C.ROOT, "Runtime", "nature"))
+    import multiprocessing as mp
+
+    import place as planter
+    planter.G, planter.K = G, K
+    planter.scan(slug)
+    line = C.path_line(G.D)
+    b, sf = G.D["detail_box"], os.path.join(C.HERE, "seen_%s.json" % slug)
+    todo = [(i, j) for i in range(math.floor(b[0] / T), math.ceil(b[2] / T)) for j in range(math.floor(-b[3] / T), math.ceil(-b[1] / T))]
+    if line is not None and os.path.exists(sf):                             # the app loads plants up to 420 m away; no ground in sight, no plants
+        ground = json.load(open(sf))["tiles"]
+        todo = [q for q in todo if "%d_%d" % q in ground and line.distance(shapely.box(q[0] * T, -(q[1] + 1) * T, (q[0] + 1) * T, -q[1] * T)) < 430]
+    since = max(os.path.getmtime(p) for p in (C.out(slug, "state.pkl"), planter.__file__))
+    done = lambda q: os.path.exists("%s/%d_%d.json" % (raw, *q)) and os.path.getmtime("%s/%d_%d.json" % (raw, *q)) > since
+    go = [q for q in todo if not done(q)]                                  # an interrupted run goes on where it was
+    print(len(todo), "tiles for rt/nature,", len(go), "to do", flush=True)
+    with mp.get_context("fork").Pool(4) as pool:
+        for n, _ in enumerate(pool.imap_unordered(planter.one, [(q, raw, False) for q in go]), 1):
+            if n % 20 == 0:
+                print(n, "of", len(go), flush=True)
+    todo = [[*q, 0] for q in todo if done(q)]
+    json.dump(dict(tile=T, wear=.6, tiles=todo), open(raw + "/index.json", "w"))
     R = []
     for i, j, _ in json.load(open(raw + "/index.json"))["tiles"]:
         for k, v in json.load(open("%s/%d_%d.json" % (raw, i, j)))["plants"].items():

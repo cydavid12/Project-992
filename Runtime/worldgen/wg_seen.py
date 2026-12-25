@@ -1,6 +1,7 @@
 """What the chase camera can see along the set path: Runtime/worldgen/seen_<slug>.json, used by wg_tiles.py and by every other track. Format: API.md, "Visibility list".
 
     python3 Runtime/worldgen/wg_seen.py miami            about 10 minutes on 4 cores; needs numpy numba embreex shapely and the prepared district (wg_state)
+    python3 Runtime/worldgen/wg_seen.py miami --plants    only the plants, into the existing list (after wg_nature.py place; 3 minutes)
     python3 Runtime/worldgen/wg_seen.py miami --look 25,410,980   pictures of what the rays hit at these samples -> cache/worldgen/<slug>/seen_<n>.png
 Every 10 m of the drive, from the lane of the path and from 3 m left and right of it, a grid of rays (one per 0.056 degree, half as many for the side views) is shot into walls, roofs, ground and bridge decks.
 Plants, furniture, cars and railings do not hide anything. The picture is 54 degrees wide and 16:10; 5 degrees more on every side count as seen, without a share, for the camera's swing in bends.
@@ -190,6 +191,15 @@ def work(part):
     for i in part:
         for side in (0.0, -SIDE, SIDE):
             s, o, h, r = eye(i, side)
+            f, d = points(o, h, r, S["plants"], 1500) if NP else (None, None)
+            if NP:
+                sh = np.minimum(S["size"][f] / np.maximum(d[f], 3) ** 2 / frame, 1)
+                q["mx"][f] = np.maximum(q["mx"][f], sh)
+                if side == 0:
+                    q["su"][f] += sh
+                pn[f], pa[f], pb[f] = np.minimum(pn[f], d[f]), np.minimum(pa[f], s), np.maximum(pb[f], s)
+            if S["only_plants"]:
+                continue
             d0, inside, _ = full if side == 0 else half
             D = np.empty_like(d0)
             D[:, 0], D[:, 1], D[:, 2] = d0[:, 0] * r[0] + d0[:, 1] * h[0], d0[:, 0] * r[1] + d0[:, 1] * h[1], d0[:, 2]
@@ -205,13 +215,6 @@ def work(part):
             first[k], last[k] = np.minimum(first[k], s), np.maximum(last[k], s)
             f, d = points(o, h, r, S["roofs"], 2500)
             R[f] = np.minimum(R[f], d[f])
-            if NP:
-                f, d = points(o, h, r, S["plants"], 1500)
-                sh = np.minimum(S["size"][f] / np.maximum(d[f], 3) ** 2 / frame, 1)
-                q["mx"][f] = np.maximum(q["mx"][f], sh)
-                if side == 0:
-                    q["su"][f] += sh
-                pn[f], pa[f], pb[f] = np.minimum(pn[f], d[f]), np.minimum(pa[f], s), np.maximum(pb[f], s)
     return mx, su, near, far, first, last, R, q["mx"], q["su"], pn, pa, pb
 
 
@@ -262,7 +265,7 @@ def prepare(slug, step=STEP):
         roofs.append([[*p, up] for p in (c, *e)])
     rows, pp, size = plants_of(slug)
     S = dict(scene=sc, mesh=V, ids=ids, ndeck=int(wall0[-1]) + len(K.houses), wall0=wall0, x0=x0, y0=y0, nx=math.ceil(b[2] / CELL) + 1 - x0, ny=math.ceil(b[3] / CELL) + 1 - y0,
-             s=q, p=at(q), h=h, roofs=np.array(roofs), plants=pp, size=size, rows=rows)
+             only_plants=False, s=q, p=at(q), h=h, roofs=np.array(roofs), plants=pp, size=size, rows=rows)
     shoot(np.array([0, 0, 50.]), np.array([[0, 0, -1.]]))                  # builds the tree once, before the processes part
     return G, K, J, s[-1]
 
@@ -293,6 +296,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("slug")
     a.add_argument("--look")
+    a.add_argument("--plants", action="store_true")
     a.add_argument("--jobs", type=int, default=4)
     a = a.parse_args()
     t = time.time()
@@ -302,6 +306,7 @@ def main():
         for i in a.look.split(","):
             picture(a.slug, int(i))
         return
+    S["only_plants"] = a.plants
     n = len(S["s"])
     parts = [range(i, n, a.jobs * 8) for i in range(a.jobs * 8)]
     R = None
@@ -353,6 +358,9 @@ def main():
     o = dict(schema="p992.seen/1", slug=a.slug, path_md5=J.get("graph", {}).get("md5"), length_m=round(length), step_m=STEP, side_m=SIDE, cell_m=CELL,
              row=["largest share of the picture, 1/100000", "sum over all samples, 1/1000 pictures", "nearest m", "farthest m", "first km", "last km"], houses=H, tiles=dict(sorted(G2.items())), plants=dict(sorted(P.items())))
     f = os.path.join(C.HERE, "seen_%s.json" % a.slug)
+    if a.plants:
+        o = {**json.load(open(f)), "plants": o["plants"]}
+        H, G2 = o["houses"], o["tiles"]
     s = json.dumps(o, separators=(",", ":")).replace('},"', '},\n"')
     open(f, "w").write(s)
     print("%d of %d houses, %d of %d sides, %d tiles with ground or deck, %d of %d plants; %.1f MB, %d s" % (len(H), len(K.houses), sum(k not in ("roof", "top") for h in H.values() for k in h), nw, len(G2), int((pn < 1e8).sum()), len(pn), len(s) / 1e6, time.time() - t))
