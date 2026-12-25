@@ -24,6 +24,8 @@ Render time no longer counts (user, 25 December), so choose what looks most real
 - **View:** AgX, Medium High Contrast, with the film response of `camera_look`. Against 13 camera files its colour error is 5.3, bare AgX 6.0, ACES 1.3 6.0, ACES 2.0 7.1 (the response was fitted on the same files). Display P3 not tested.
 - **Grain** after rendering, by light: real day skies carry 0.3 to 0.5 levels, dark night tones about 2.7; ours 0.7 and 1.8.
 
+Proof on Alps, Amalfi and Tokyo: `Handoff/renders/photolook/photolook.jpg`; what light and lens cannot fix is in `Effects/CAMERA_LOOK_API.md`, Report.
+
 ## The three worst giveaways in today's stills
 | Place | 1 | 2 | 3 | Light and lens can fix |
 |---|---|---|---|---|
