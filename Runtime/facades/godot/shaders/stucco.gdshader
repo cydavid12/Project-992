@@ -1,0 +1,55 @@
+// Painted stucco: one scanned plaster, never clean. COLOR = paint (alpha < 1: rust in the streaks), UV = metres along and up the wall,
+// UV2.x = metres below the nearest ledge, sill or parapet, UV2.y = metres above the wall's foot.
+shader_type spatial;
+global uniform float p992_night; global uniform float p992_wetness;
+uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D n_t : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D g_t : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
+instance uniform vec4 flood = vec4(0.0);          // colour of the night flood light, alpha = strength
+instance uniform vec4 flood_geo = vec4(3.6, 3.2, 5.0, 0.0);   // lamp height, spacing, reach
+const float NIGHT = 9.0;      // cd/m2 on white stucco at the middle of a pool; the rig's night exposure puts white near 14
+varying vec3 lp; varying vec3 ln;
+void vertex() { lp = VERTEX; ln = NORMAL; }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void fragment() {
+	vec2 m = UV; float drip = UV2.x; float foot = UV2.y; float up = ln.y;
+	vec4 nz = texture(noise_t, m * 0.021 + lp.zz * 0.013); vec4 nz2 = texture(noise_t, m * 0.137 + 0.37);
+	vec3 t1 = texture(a_t, m * 0.5).rgb, t2 = texture(a_t, m.yx * 0.31 + 0.4).rgb;
+	float sw = smoothstep(0.42, 0.58, nz.g); vec3 tex = mix(t1, t2, sw) / 0.40;
+	vec3 nm = mix(texture(n_t, m * 0.5).rgb, texture(n_t, m.yx * 0.31 + 0.4).rgb, sw);
+	vec3 c = COLOR.rgb;
+	float lum = dot(c, vec3(0.3, 0.6, 0.1));
+	// paint chalks and fades in large uneven fields, stronger high up
+	float fade = smoothstep(0.4, 0.8, nz.r + foot * 0.012) * 0.4;
+	c = mix(c, mix(vec3(lum), c, 0.6) * 1.04 + 0.015, fade);
+	tex = mix(vec3(1.0), tex, 0.55);
+	// patch repairs: fresh, slightly different paint in rough rectangles
+	vec2 pg = m / vec2(2.9, 1.9) + vec2(nz2.r, nz2.g) * 0.08; vec2 pi = floor(pg), pf = fract(pg); float ph = h21(pi + 7.3);
+	float rect = step(0.86, ph) * smoothstep(0.0, 0.04, min(min(pf.x - 0.12 * ph, 0.95 - pf.x), min(pf.y - 0.2, 0.9 - 0.3 * ph - pf.y)));
+	c = mix(c, c * (0.93 + 0.16 * h21(pi)) + (h21(pi + 2.0) - 0.5) * 0.02, rect); tex = mix(tex, vec3(1.0), rect * 0.5);
+	// hairline cracks
+	float cr = texture(noise_t, m * 0.09 + 0.11).b; float crack = smoothstep(0.012, 0.0, abs(cr - 0.5)) * step(0.55, nz.b) * (1.0 - rect);
+	c *= tex; c *= 1.0 - crack * 0.45;
+	// streaks under every edge that sheds water: grey grime, rust under metal
+	float sn = texture(noise_t, vec2(m.x * 0.9, m.y * 0.035)).g; float sn2 = texture(noise_t, vec2(m.x * 3.1 + 0.3, m.y * 0.02)).r;
+	float reach = exp(-drip / (0.22 + 1.1 * sn2 * sn2)); float st = (smoothstep(0.56, 0.78, sn) * 0.6 + smoothstep(0.6, 0.85, sn2) * 0.45) * reach;
+	float line = exp(-drip / 0.05) * 0.35; float rust = step(COLOR.a, 0.9);
+	vec3 grime = mix(vec3(0.30, 0.27, 0.23), vec3(0.42, 0.19, 0.07), rust);
+	c = mix(c, c * grime * 1.6, clamp(st * (0.42 + 0.75 * rust) + line, 0.0, 0.85));
+	float ao = mix(0.6, 1.0, smoothstep(0.0, 0.3, drip));
+	// foot of the wall: splash dirt and green-black algae, uneven
+	float al = smoothstep(0.9 + nz2.b * 0.8, 0.0, foot) * smoothstep(0.35, 0.7, nz.b + nz2.r * 0.5);
+	c = mix(c, c * vec3(0.33, 0.37, 0.24), al * 0.8); c *= mix(0.72, 1.0, smoothstep(0.0, 0.25 + nz2.g * 0.3, foot));
+	// tops of ledges collect dirt and algae
+	float topd = smoothstep(0.5, 0.9, up); c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
+	c *= mix(1.0, 0.6, p992_wetness * (0.4 + 0.6 * topd));
+	ALBEDO = c * ao; ROUGHNESS = mix(0.86, 0.6, p992_wetness * 0.6) - rect * 0.08; SPECULAR = 0.3;
+	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.7 * (1.0 - rect * 0.5);
+	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
+	float dh = lp.y - flood_geo.x; float sp = flood_geo.y; float dx = (fract(m.x / sp) - 0.5) * sp;
+	float pool = exp(-dx * dx / pow(0.45 + 0.42 * max(dh, 0.0), 2.0)) / (1.0 + pow(max(dh, 0.0) / flood_geo.z, 2.0)) * smoothstep(-0.3, 0.25, dh);
+	float amb = 0.16 * exp(-abs(dh) / (flood_geo.z * 1.6));
+	float under = mix(1.0, 2.2, smoothstep(-0.3, -0.8, up)) * mix(1.0, 0.25, topd);
+	EMISSION = c * flood.rgb * flood.a * p992_night * (pool * under + amb) * NIGHT;
+}
