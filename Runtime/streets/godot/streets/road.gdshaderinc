@@ -103,7 +103,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	c *= 1. - smoothstep(.55, .95, W2.b) * .15 * spots;
 	float sp = max(W.a, W2.a * .8) * spots; c *= 1. - sp * .62; R.rough -= sp * .1;
 	for (int k = 0; k < 2; k++) { float cs = k == 0 ? .31 : .83; vec2 g = p / cs + float(k) * 13.7, i = floor(g), o = h22(i); // tar specks, gum, filled cores
-		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.25, .8, vnoise(p * .8 + 3.) * .7 + .3 * slow) && viewd < 60.) { float rr = (k == 0 ? .008 + .026 * o.y * o.y * o.y : .016 + .060 * o.y * o.y * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
+		if (o.x < spots * (k == 0 ? .60 : .45) * smoothstep(.38, .85, vnoise(p * .45 + 3.) * .6 + .25 * vnoise(p * 1.9 + 8.) + .25 * slow) && viewd < 60.) { float rr = (k == 0 ? .008 + .026 * o.y * o.y * o.y : .016 + .060 * o.y * o.y * o.y * o.y), d = length((fract(g) - .2 - .6 * h22(i + 5.)) * cs * vec2(1., .8 + .4 * o.y)) + (vnoise(p * 60.) - .5) * .012;
 			c = mix(c, c * .22, (1. - smoothstep(rr - .006 - fx, rr + .004 + fx, d)) * min(1., rr * 1.5 / fx) * (.45 + .5 * h21(i + 9.))); } }
 	if (stud_scars > 0. && drive) for (int k = 0; k < 2; k++) {
 		int st = int(k == 0 ? code.x : code.y) & 15; if (st == 0) continue; float dx = k == 0 ? x : w - x, per = dash_a.y;

@@ -518,6 +518,7 @@ class Ground:
                             if q < p1 - 6.7 and abs(q - x0) > 8:
                                 pos = l.at(q + 3.35, e + side * 1.12)
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
+            R += self._across(l, lo, hi, dash, W, Y)
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
             n = max(2, int(round((u1 - u0) / 1.2)))
@@ -530,6 +531,35 @@ class Ground:
 
     ARROW = {"through": [[(-.08, 0), (.08, 0), (.08, 1.9), (.32, 1.75), (0, 3.0), (-.32, 1.75), (-.08, 1.9)]],
              "right": [[(-.08, 0), (.08, 0), (.08, 1.45), (.42, 1.75), (.36, 1.42), (.95, 1.95), (.42, 2.5), (.44, 2.12), (-.08, 1.75)]]}
+
+    def _across(self, l, lo, hi, dash, W, Y):
+        """Lines through the places where the lane count changes: the centre line runs on in a smooth curve, lane borders that continue do too."""
+        R = []
+        for (a, m, p, r0), (_, b, q, r1) in zip(l.prof, l.prof[1:]):
+            s0, s1 = max(lo, m - 10, a + (10 if a > 0 else 0)), min(hi, m + 10, b - (10 if b < l.length - .1 else 0))
+            if m - a < 26:                                       # a short piece draws nothing itself: start in its middle
+                s0 = max(lo, a if a == 0 else (a + m) / 2)
+            if b - m < 26:
+                s1 = min(hi, b if b > l.length - .1 else (m + b) / 2)
+            if s1 - s0 < 1:
+                continue
+            bd = []
+            for f, rev in ((p, r0), (q, r1)):
+                ln = sorted([(-u if rev else u, w, -d if rev else d) for u, w, d in f["lanes"]])
+                bd.append([(u + w / 2, d != d2) for (u, w, d), (_, _, d2) in zip(ln, ln[1:])])
+            k = np.clip((l.s - s0) / (s1 - s0), 0, 1)
+            k = k * k * (3 - 2 * k)
+            for e0, c0 in bd[0]:
+                same = [e for e, c in bd[1] if c == c0]
+                if not same:
+                    continue
+                e1 = min(same, key=lambda e: abs(e - e0))
+                if c0:
+                    for o in (-.13, .13):
+                        R += [(g, Y, .2, l) for g in self.line(l, e0 + (e1 - e0) * k + o, s0, s1)]
+                elif abs(e1 - e0) < 1.7:
+                    R += [(g, W, .15, l) for g in self.line(l, e0 + (e1 - e0) * k, s0, s1, dash=dash)]
+        return R
 
     def _arrows(self, R, arm, W):
         for (lid, e), (a, j) in arm.items():
