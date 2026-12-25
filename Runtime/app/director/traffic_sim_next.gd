@@ -162,6 +162,7 @@ func remove(i: int) -> void:
 	_drop_all(i)
 	over.erase(i)
 	pause.erase(i)
+	backing.erase(i)
 	on[i] = 0
 	path[i] = PackedInt32Array()
 	stat.despawn += 1
@@ -629,8 +630,13 @@ func step() -> void:
 		if on[i] == 1:
 			latq0[i] = latq[i]
 			_advance(i)
-	if blocker > 0 and still[0] > 25.0 and v[blocker] < 0.4:
-		_back_off(blocker, 0)
+	if blocker > 0 and still[0] > 25.0 and v[blocker] < 0.4 and _reach(0) > 1.5:      # only when the Porsche may go; for four seconds, then the other gets half a minute to go its own way
+		var since: float = backing.get(blocker, -1e9)
+		if now - since > 34.0:
+			backing[blocker] = now
+			since = now
+		if now - since < 4.0:
+			_back_off(blocker, 0, 8.0)
 	if not jumped:
 		_never_touch()
 	pt = _lap(3, pt)
@@ -731,7 +737,7 @@ func _drive(i: int, dt: float) -> void:
 				break
 	if lc_old[i] >= 0 and l < g.nl:                          # still partly on the lane it is leaving
 		var so := g.beside(l, s, lc_old[i])
-		var o = occ.get(lc_old[i])
+		var o = occ.get(lc_old[i]) if so >= 0.0 else null    # -1: that lane has ended here; everybody on it, also behind, would count as ahead
 		if o != null:
 			for w in range(0, o.size(), 3):
 				if o[w] != i and o[w + 1] > so and o[w + 2] - so < foe_gap and (o[w] >= CAP or lane_of(o[w]) == lc_old[i]):
@@ -905,6 +911,7 @@ var lc_why := 0                          # which check held up its last lane cha
 var show := PackedFloat32Array()        # road -> share of its usual speed at which the Porsche drives it (its pace on that stretch); empty: 1
 var pause := {}                          # vehicle -> until when it stays where it rolled back to
 var over := {}                           # vehicle that means to overtake -> [side, seconds left, from which lane]
+var backing := {}                        # vehicle -> when it began to roll back for the Porsche
 var brisk := {}                          # open roads where everybody drives faster than the usual figure: road -> factor
 var swing := 1.0                         # the same, for the moment
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has
@@ -1240,6 +1247,9 @@ func _who_first(i: int, j: int) -> void:
 		mm = {"vi": ver[i], "vj": ver[j], "rows": {}, "cols": {}, "lead": -1, "t": tick, "swap": false, "sleep": 0, "free": 0.0, "rel": true, "rt": -100}
 		side_mem[key] = mm
 	mm.t = tick
+	if i == 0 and now < mm.free and v[j] > 0.3 and v[0] < v[j] + 0.5:      # it goes at last: the Porsche behind it, not beside it
+		mm.free = 0.0
+		mm.lead = j
 	if now < mm.free or tick < mm.sleep or lane_of(i) == lane_of(j) or v[i] + v[j] < 0.05 and mm.lead < 0:
 		return
 	if tick - mm.rt >= 10:
@@ -1249,6 +1259,9 @@ func _who_first(i: int, j: int) -> void:
 		return
 	var xr := _reach(i)
 	var yr := _reach(j)
+	if i == 0 and v[0] < 0.1 and xr < 1.5:                      # the Porsche waits at its line and may not go: nothing to agree on, and others must get past
+		mm.lead = -1
+		return
 	for a_ in range(pi[i], path[i].size()):                    # where both take the same lane one follows the other as usual
 		var d: float = start[i][a_] - odo[i]
 		if d > xr:
@@ -1359,7 +1372,7 @@ func _who_first(i: int, j: int) -> void:
 			last = mm.cols[x][1]
 		if last < o0:
 			continue
-		var d := maxf(x - 1.0 - odo[u], 0.05)
+		var d := maxf(x - 1.4 - odo[u], 0.05)
 		var t := (last + 1.0 - odo[b]) / maxf(v[b], 0.6)
 		var q := 2.0 * (d - v[u] * t) / maxf(t * t, 0.01)
 		if v[u] + q * t < 0.0:                                     # not before it has stopped
@@ -1368,10 +1381,10 @@ func _who_first(i: int, j: int) -> void:
 	var first := li if u == i else lj                        # and always slow enough to stop before it, should the other stop
 	var hu: Vector2 = _body(u, first)[1]
 	var along: float = hu.dot(_body(b, y0 if b == j else x0)[1])
-	var may := sqrt((4.0 if u == 0 else 5.0) * maxf(first - 1.0 - odo[u], 0.0) + (v[b] * v[b] * 0.8 if along > 0.9 else 0.0))
+	var may := sqrt((4.0 if u == 0 else 5.0) * maxf(first - 1.4 - odo[u], 0.0) + (v[b] * v[b] * 0.8 if along > 0.9 else 0.0))
 	if v[u] > may:
 		most = minf(most, (may - v[u]) / 0.5)
-	side[u].append([first - 1.0, most, b])
+	side[u].append([first - 1.4, most, b])
 
 
 func _release_from(i: int, m: int) -> void:

@@ -25,6 +25,7 @@ var before := {}
 var pair_seen := {}
 var pair_near := {}
 var held_n := 0
+var _dump := []
 var trail := []
 var pw := {}
 var pj := 0.0
@@ -208,6 +209,22 @@ func check(t: int) -> void:
 	if t % 3 == 0:
 		_overlap(s, t % 9 == 0)
 	_camera(s, t)
+	if A.has("dump") and t % int(A.get("every", "20")) == 0:      # dump=2026-12-27T16:18:30,2026-12-27T16:20:00 near=x,z: everybody within 45 m of a place, for finding causes
+		if _dump.is_empty():
+			for x in A.dump.split(","): _dump.append(Time.get_unix_time_from_datetime_string(x) * 1.0)
+			for x in (A.near.split(",") if A.has("near") else ["0", "0"]): _dump.append(float(x))
+		if not A.has("near"):                                  # without near: round the Porsche
+			_dump[2] = s.ego_xy().x
+			_dump[3] = s.ego_xy().y
+		if D.local > _dump[1]:
+			quit()
+		elif D.local > _dump[0]:
+			print("== ", Time.get_datetime_string_from_unix_time(int(D.local)))
+			for i in s.CAP:
+				if s.on[i] == 1:
+					var q: Vector3 = s.pose(i, 1.0).origin
+					if Vector2(q.x - _dump[2], q.z - _dump[3]).length() < 45.0:
+						print(i, " ", _who(s, i).slice(0, 5), " at ", roundi(q.x), ",", roundi(q.z), " still ", roundi(s.still[i]), " ", s.why[i], " held ", s.held[i], " side ", (s.side.get(i, []) as Array).map(func(w): return [snappedf(w[0] - s.odo[i], 0.1), snappedf(w[1], 0.1), w[2]]) if s.get("side") != null else [], " wall ", snappedf(s.seen_as[i].z, 0.1) if s.seen_as[i].z < 1e8 else "-", " gap ", snappedf(s.seen_as[i].x, 0.1) if s.seen_as[i].x < 1e8 else "-", " pause ", s.pause.has(i))
 	if t % 5 == 0:
 		_crowd(s, g)
 	if t % 10 == 0:
