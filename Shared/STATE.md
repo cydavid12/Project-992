@@ -395,3 +395,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Last 40 minutes of a window: wake short jobs to use what is left.
 - Window 03:40 to 08:40: 17 sessions ran for 40 minutes first. Wave A now: runtime, worldgen, light, streets, facades (+ lab finishing its first score). Paused at 04:20: director, vehicle, nature, scans, ocean, tech, place-new-york, place-tokyo-dubai, cast, venue, goldframe.
 - Wave order after A: vehicle (night, wet), place-new-york, cast, venue, place-tokyo-dubai, nature, director, tech, ocean, scans.
+- 04:21: rt/tech paused. Pipeline (Runtime/tech/build.py) runs Miami from nothing up to checks; lab capture and Mac packaging steps fail (Godot aborts on --import). Junction folding in streetmesh unresolved.
