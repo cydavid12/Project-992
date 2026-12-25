@@ -14,7 +14,7 @@ func _initialize() -> void:
 			if o.has("hold-boat"): var h := o.text("hold-boat").split(","); var e: Dictionary = p.ego(); var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var r := Vector2(cos(e.yaw), -sin(e.yaw)); var at := Vector2(e.x, e.z) + f * float(h[0]) + r * float(h[1]); main.ocean.boats = [{"x": at.x, "z": at.y, "yaw": e.yaw, "speed": float(h[2]), "length": 9.0, "beam": 2.8, "draught": .5}]
 			main._frame(1.0 / 30.0, false)
 			if q.size() > 4:
-				main.cam.rotate_y(deg_to_rad(float(q[4]))); main.cam.position = main.car.position + Vector3(0, float(q[5]) if q.size() > 5 else 1.75, 0); main.car.hide(); main.ocean._mwait = 0; main.ocean._look_far(main.cam.global_position)
+				main.cam.rotate_y(deg_to_rad(float(q[4]))); main.cam.position = main.car.position + Vector3(0, float(q[5]) if q.size() > 5 else 1.75, 0); main.car.hide(); if main.ocean.has_method("_look_far"): main.ocean._mwait = 0; main.ocean._look_far(main.cam.global_position)
 			await RenderingServer.frame_post_draw
 		if o.has("mirror") and main.ocean._mirror: var im: Image = main.ocean._mirror.get_texture().get_image(); print("mirror ", im.get_format(), " ", im.get_pixel(384, 40), " ", im.get_pixel(384, 283)); im.linear_to_srgb(); im.convert(Image.FORMAT_RGB8); im.save_png("%s_m%d.png" % [o.text("out"), n])
 		root.get_texture().get_image().save_png("%s_%d.png" % [o.text("out"), n]); print("OCEAN shot ", n, " ", v, " at ", p.ego().x, ", ", p.ego().z, " night ", main.rig.night, " ev ", main.rig.ev, " shore solver ", main.ocean.get("_shore_on"))
