@@ -5,6 +5,13 @@ global uniform float p992_night; global uniform float p992_time;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood : instance_index(0) = vec4(0.0);
 instance uniform vec4 cover : instance_index(2) = vec4(0.0);          // porch roof height, porch depth, its two ends along the front: what lies under it gets less sky
+uniform float glass_on = 1.0;       // 0 (P992_GLASS=0): dull pane, no street mirror
+uniform float mirror_on = 0.0;      // the one planar front, set by the street probes
+uniform float mirror_gain = 1.0;    // 1000/kcd_to_picture: the mirror picture is already exposed
+uniform vec4 mirror_plane = vec4(0.0); // xyz unit normal toward the street, w = dot(n, point)
+uniform vec3 mirror_min = vec3(0.0);
+uniform vec3 mirror_max = vec3(0.0);
+uniform sampler2D mirror_tex : filter_linear, hint_default_black;
 float cover_ao(vec3 p, vec4 cv) {
 	if (cv.x <= 0.0) return 1.0;
 	float inx = smoothstep(cv.z - 0.3, cv.z + 0.3, p.x) * smoothstep(cv.w + 0.3, cv.w - 0.3, p.x);
@@ -63,17 +70,57 @@ void fragment() {
 	vec3 inside = col * day; vec3 glow = roomL;
 	inside = mix(inside, cur.rgb * mix(0.34, 0.8, p992_night), cur.a * mix(0.8, 1.0, p992_night)); glow = mix(glow, cur.rgb * lc * power * 0.55, cur.a);
 	if (kind > 0.75) { inside = vec3(0.6, 0.62, 0.6); glow = lc * power * 0.5; }
-	// the street in the glass: sky comes from the engine's own reflection, the far side (trees, fronts, ground) is drawn here
-	vec3 V = normalize(wv); vec3 N = normalize(wn); vec3 R = reflect(V, N); float ndv = clamp(dot(-V, N), 0.0, 1.0);
-	float fr = 0.07 + 0.93 * pow(1.0 - ndv, 5.0); float az = atan(R.x, R.z);
-	float far_h = 4.0 + 11.0 * texture(noise_t, vec2(az * 0.9, 0.3)).r * smoothstep(0.25, 0.6, texture(noise_t, vec2(az * 0.23, 0.7)).g) + 2.0 * texture(noise_t, vec2(az * 4.0, 0.1)).b;
-	float sky_h = (far_h - lp.y) / 38.0;
-	float occ = smoothstep(sky_h + 0.03, sky_h - 0.03, R.y);
-	vec3 far = R.y < 0.0 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.3, 0.3, 0.28), smoothstep(0.0, -0.3, R.y)) : mix(vec3(0.10, 0.16, 0.05), vec3(0.30, 0.36, 0.14), texture(noise_t, vec2(az * 6.0, R.y * 5.0)).r);
-	if (COLOR.a < 0.5) { inside = vec3(0.03); glow = vec3(0.0); }
-	float mirror = clamp(fr * 2.2 + 0.2, 0.0, 1.0); float sky = (1.0 - occ) * (1.0 - p992_night);
-	float edge = min((1.0 - UV.y) * size.y / 0.09, min(UV.x, 1.0 - UV.x) * size.x / 0.05); float fshade = mix(0.5, 1.0, smoothstep(0.0, 1.0, edge));
-	ALBEDO = mix(inside * mix(1.0, 0.6, sky) * mix(0.62, 1.0, p992_night), far * (1.0 - 0.8 * p992_night), occ * mirror) * mix(fshade, 1.0, p992_night);
-	float cvr = cover_ao(lp, cover); AO = cvr; AO_LIGHT_AFFECT = 0.5; SPECULAR = mix(0.5, 1.0, sky) * (1.0 - occ * 0.9) * cvr; ROUGHNESS = 0.05; METALLIC = 0.0;
-	EMISSION = glow * p992_night * (1.0 - occ * mirror * 0.5) * 9.0 + far * flood.rgb * flood.a * 1.0 * occ * p992_night;
+	// real glass: the engine reflects the street (box probes + SSR). A painted skyline fought that and killed SPECULAR.
+	bool open_leaf = COLOR.a < 0.5; bool frosted = kind > 0.75;
+	if (open_leaf) { inside = vec3(0.03); glow = vec3(0.0); }
+	vec3 N = normalize(wn); vec3 V = normalize(wv);
+	float tilt = 0.0; float lean = 0.0;
+	if (glass_on > 0.5 && !open_leaf && !frosted) {   // each pane a fraction of a degree off, so neighbours don't mirror alike
+		tilt = (h11(seed + 2.7) - 0.5) * 0.040 + sin(UV.y * 6.28318 + seed) * 0.005;
+		lean = (h11(seed + 8.1) - 0.5) * 0.028 + sin(UV.x * 3.14159 + seed * 1.7) * 0.005;
+		vec3 T = cross(vec3(0.0, 1.0, 0.0), N);
+		if (dot(T, T) < 1e-6) T = cross(vec3(1.0, 0.0, 0.0), N);
+		T = normalize(T); vec3 B = normalize(cross(N, T));
+		N = normalize(N + T * tilt + B * lean);
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
+	float ndv = clamp(dot(-V, N), 0.02, 1.0);
+	float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);   // Schlick, glass F0 = 4% (the same as SPECULAR 0.5)
+	vec2 edge_m = vec2(min(UV.x, 1.0 - UV.x) * size.x, min(UV.y, 1.0 - UV.y) * size.y);
+	float rim = smoothstep(0.14, 0.0, min(edge_m.x, edge_m.y));
+	float dirt = rim * 0.45;
+	if (glass_on > 0.5) {   // one noise read: streaks the cleaner missed, heaviest at the frame
+		vec3 ns = texture(noise_t, UV * vec2(size.x * 0.42, size.y * 1.6) + seed).rgb;
+		dirt += smoothstep(0.58, 0.88, ns.r) * rim * 0.55 + smoothstep(0.62, 0.92, ns.g) * smoothstep(0.20, 0.0, edge_m.x) * 0.75 + smoothstep(0.70, 0.95, ns.b) * smoothstep(0.08, 0.0, edge_m.y) * 0.35;
+	} else dirt *= 0.25;
+	dirt = clamp(dirt, 0.0, 1.0);
+	float rough = mix(0.035 + h11(seed + 4.2) * 0.028, 0.82, dirt);
+	if (frosted) rough = 0.55;
+	if (open_leaf) rough = 0.94;
+	if (glass_on < 0.5) rough = mix(0.42, 0.72, dirt);
+	float spec = open_leaf ? 0.02 : mix(0.5, 0.14, dirt);
+	if (glass_on < 0.5) spec *= 0.25;
+	float shown = mix(shop ? 0.06 : 0.03, 0.72, p992_night);   // the room is not a sunlit wall; by day the street wins, at night the lamps show
+	ALBEDO = open_leaf ? vec3(0.02) : inside * shown * (1.0 - dirt * 0.55);
+	EMISSION = glow * p992_night * 9.0 * (1.0 - dirt * 0.4) * (open_leaf ? 0.0 : 1.0) + flood.rgb * flood.a * p992_night * 0.35;
+	if (mirror_on > 0.5 && glass_on > 0.5 && !open_leaf && !frosted) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 lo = min(mirror_min, mirror_max) - vec3(0.35); vec3 hi = max(mirror_min, mirror_max) + vec3(0.35);
+		float box = step(lo.x, wp.x) * step(wp.x, hi.x) * step(lo.y, wp.y) * step(wp.y, hi.y) * step(lo.z, wp.z) * step(wp.z, hi.z);
+		float on = box * step(abs(dot(mirror_plane.xyz, wp) - mirror_plane.w), 0.45);
+		if (on > 0.5) {   // two reads, this front only: the inner pane of insulated glass sits ~18 mm back, greener and weaker
+			vec2 fade = smoothstep(vec2(0.0), vec2(0.04), SCREEN_UV) * smoothstep(vec2(1.0), vec2(0.96), SCREEN_UV);
+			// The mirror camera stays right-handed (a flipped basis would turn the room's inside faces toward it). The reflected ray is the other side of that picture.
+			vec2 uv = clamp(vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + vec2(-tilt, lean) * 0.22, vec2(0.002), vec2(0.998));
+			vec2 gap = vec2(-0.012, -0.004) * (0.30 + 0.70 * (1.0 - ndv));   // inner pane, wider when the glass is glanced
+			vec2 smear = vec2(dirt * 0.016, dirt * 0.005);   // the viewport has no mips; dirt just pulls the two reads apart
+			vec3 a = textureLod(mirror_tex, clamp(uv + smear, vec2(0.002), vec2(0.998)), 0.0).rgb;
+			vec3 b = textureLod(mirror_tex, clamp(uv + gap - smear, vec2(0.002), vec2(0.998)), 0.0).rgb * vec3(0.86, 0.95, 0.92);
+			vec3 refl = mix(a + b * 0.48, (a + b) * 0.5, dirt);
+			EMISSION += refl * fade.x * fade.y * (1.0 - dirt * 0.55) * mirror_gain * fres;
+			ALBEDO *= 1.0 - fres * 0.85;
+			spec = 0.12;   // probes and SSR stay on the other panes; here they would be a third copy of the same street
+		}
+	}
+	float cvr = cover_ao(lp, cover); AO = cvr; AO_LIGHT_AFFECT = 0.5; SPECULAR = spec * cvr; ROUGHNESS = rough; METALLIC = 0.0;
 }
