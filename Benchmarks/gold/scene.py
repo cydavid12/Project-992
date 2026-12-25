@@ -116,7 +116,7 @@ def render_settings(sc, size, spp, denoise):
     c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 10.0; c.sample_clamp_direct = 0.0
     c.pixel_filter_type, c.filter_width = "BLACKMAN_HARRIS", 1.5
     sc.render.film_transparent = False
-    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", "None", arg("ev", 0.0)
+    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", arg("look", "AgX - Base Contrast"), arg("ev", 1.0)
     sc.render.image_settings.file_format, sc.render.image_settings.color_depth = "PNG", "16"
     sc.render.threads_mode = "AUTO"; sc.render.use_persistent_data = False
 
@@ -129,10 +129,18 @@ def main():
     world(sc, res); camera(sc, car_y)
     if stage >= 1:
         car(sc, car_y); photo_ground(res, car_y)
+        fix = arg("carfix", "paint,noblade,trim,floor")
+        if fix != "none":
+            import carfix; carfix.apply(fix, car_y)
     if stage >= 2:
         import replace3d
         replace3d.build(sc, stage, car_y, res)
     render_settings(sc, arg("size", 1280), arg("spp", 128), arg("denoise", flag=True))
+    crop = arg("crop", "")
+    if crop:                                    # x0,x1,y0,y1 as fractions from the top left
+        x0, x1, y0, y1 = [float(v) for v in crop.split(",")]
+        sc.render.use_border = sc.render.use_crop_to_border = True
+        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x0, x1, 1 - y1, 1 - y0
     sc.render.filepath = out
     import time; t = time.time(); bpy.ops.render.render(write_still=True)
     print("GOLD stage", stage, "render", round(time.time() - t), "s ->", out)
