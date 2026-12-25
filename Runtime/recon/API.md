@@ -1,7 +1,7 @@
 # rt/recon: photographs, reconstruction, aerial textures
 **Recommendation (25 December 2026)**
 1. **Judge everything against the reference library**: per place 37 to 52 tagged free photographs and a page of facts. Lab: use rows with `chase` = 2.
-2. **Do not plan any place on reconstruction from free photographs.** The honest trial failed: of 47 free pictures each of the Vik church and the Reynisdrangar stacks, COLMAP joined **2**. No legally usable set with enough overlap was found for a street in our places.
+2. **Do not plan any place on reconstruction from free photographs.** Honest trials: of 47 free pictures each of the Vik church and the Reynisdrangar stacks, COLMAP joined **2**; of 85 of Positano, 19, giving a sparse point cloud only. No legally usable set with enough overlap was found for a street in our places.
 3. **Build streets as ordinary geometry** from geodata, with facades guided by the photographs. Use splats only if the user films something (`CAPTURE_GUIDE.md`), and then for scenery at the side, never for the road.
 4. **Use the aerial textures now** for ground beyond about 500 m, roofs and islands (`aerial_fetch.py`, all nine routes fetched).
 
@@ -39,7 +39,7 @@ The network models can place difficult pictures, but their output is coarse. The
 |---|---|---|---|
 | Church of Vik | 47 | **2** | summer, snow, night, interior; far apart |
 | Reynisdrangar stacks | 47 | **2** | silhouettes, mist, different sides |
-| Positano hillside | 85 | POSITANO | |
+| Positano hillside, first try | 85 | **19** | beach and west road views match: 2,993 points of the house slope, views up to 35° apart; far too thin for a picture |
 | Control: 18 drone pictures of one field and wood (BSD) | 18 | **18** | made for the purpose: the tool chain is fine |
 
 **Ready-made sources:** Tokyo PLATEAU (already used by `World/`) is the only place with official photo-textured buildings; textures are small. No open photo-textured mesh was found for Miami, Manhattan, Dubai, Positano, Lofoten, Vik or Grimsel (searched, not proven absent). Melbourne publishes a 2 cm photo mesh (CC BY in most listings, one says "not specified"): real Victorian and tower blocks from the air, wrong city, soft at street level; only thinkable as far skyline filler for a fictional place. OpenAerialMap could not be reached from here. Commercial 3D tiles, maps and street views are excluded by our rules.
