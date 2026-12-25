@@ -60,17 +60,20 @@ def inspect(S, B, eye, reach=220, limit=400, f=None, pic=None):
         if up.mean() < .35: bad(b, "missing", f"no building on its real footprint ({hi[0] - lo[0]:.0f} x {hi[1] - lo[1]:.0f} m; {100 * up.mean():.0f} % covered)", 6, at); continue
         h = float(np.percentile(top[up], 75)) - ground
         if b.get("height") and b.get("source") in ("measured", "height") and abs(h - b["height"]) > max(3, .25 * b["height"]): bad(b, "proportions", f"{h:.1f} m high, {b['height']:.1f} m in reality", 5 + min(3, abs(h / b["height"] - 1) * 2), (c[0], ground + h, c[1]))
-        gap = tot = 0; sig = []; free = 0; best = None
+        gap = tot = 0; high = []; sig = []; free = 0; best = None
         for p, u, n, l in W:
             s = np.arange(.4, l - .3, .5); s = s if len(s) else np.array([l / 2]); foot = p + u * s[:, None]; o2 = foot + n * 1.4; t, k, _ = S.ray(np.c_[o2[:, 0], np.full(len(s), ground + 2.5), o2[:, 1]], -UP); gy = ground + 2.5 - t; ok = np.isfinite(gy) & (np.abs(gy - ground) < 2.4); d = np.array([-n[0], 0, -n[1]])
             if ok.sum() < 3: continue
             # is there any wall at all above the foot, and does it reach the ground?
-            above, _, _ = S.ray(np.c_[o2[:, 0], gy + 1.6, o2[:, 1]], d); base, _, _ = S.ray(np.c_[o2[:, 0], gy + .06, o2[:, 1]], d); e = ok & (above < 2.6); gap += (e & (base > above + 1.0)).sum(); tot += e.sum()
+            above, _, _ = S.ray(np.c_[o2[:, 0], gy + 1.6, o2[:, 1]], d); base, _, _ = S.ray(np.c_[o2[:, 0], gy + .06, o2[:, 1]], d); e = ok & (above < 2.6); m = e & (base > above + 1.0); gap += m.sum(); tot += e.sum()
+            if m.any(): z = np.full(m.sum(), 1.6)
+            for v in (1., .7, .5, .4, .3, .2, .1) if m.any() else (): a, _, _ = S.ray(np.c_[o2[m, 0], gy[m] + v, o2[m, 1]], d); z[(a <= above[m] + 1.0) & (z > v)] = v
+            if m.any(): high += z.tolist()
             if l < 5 or best is not None and l <= best[0]: continue
             # raster of the facade: what material and how deep, 0.25 m apart
             vs = np.arange(.3, max(h - .3, .8), .25); ss = np.arange(.3, l - .3, .25); q = p[None, None] + u * ss[None, :, None] + n * 3.0; X = np.broadcast_to(q[..., 0], (len(vs), len(ss))); Z = np.broadcast_to(q[..., 1], X.shape); Y = np.broadcast_to(ground + vs[:, None], X.shape); t, k, bc = S.ray(np.stack([X, Y, Z], -1).reshape(-1, 3), np.broadcast_to(d, (X.size, 3))); t = t.reshape(X.shape); k = k.reshape(X.shape); w = (k >= 0) & (t < 5.5)
             if w.mean() > .5: best = (l, p, u, n, vs, ss, t, k, w)
-        if tot and gap / tot > .25: bad(b, "foundation", f"{100 * gap / tot:.0f} % of the wall foot hangs above the ground", 7 + 2 * gap / tot, at)
+        if tot and gap / tot > .25: bad(b, "foundation", f"{100 * gap / tot:.0f} % of the wall foot hangs above the ground, by about {np.median(high):.1f} m", min(9, 3 + 6 * float(np.median(high)) + 2 * gap / tot), at)
         if best is None: continue
         l, p, u, n, vs, ss, t, k, w = best; M = np.where(w, S.M[k], -1); G = w & glass[M]; mid = (p[0] + u[0] * l / 2, ground + h / 2, p[1] + u[1] * l / 2)
         if (w & none[M]).mean() > .01: bad(b, "material", f"{100 * (w & none[M]).mean():.0f} % of the facade has no material", 9, mid)

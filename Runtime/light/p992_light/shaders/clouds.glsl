@@ -75,7 +75,7 @@ void main() {
 			J += amb * mix(0.62, 1.0, hf) * (0.45 + 0.55 * exp(-od * 0.05)) * exp(-up_od * 0.02 * p.cl1.y);
 			J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y);
 			vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
-			J += (below * 0.55 + vec3(1.0, 0.74, 0.5) * p.ci2.z) * (1.0 - hf) ;
+			J += (below * 0.55 + vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z) * (1.0 - hf) ;
 			float tr = exp(-d * dt);
 			L += T * (1.0 - tr) * J;
 			depth += T * (1.0 - tr) * t; wsum += T * (1.0 - tr);

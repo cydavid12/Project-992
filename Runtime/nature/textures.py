@@ -20,14 +20,14 @@ def write(name, rgba, colour=True, cut=0.0):
             q = np.clip(al * hi, 0, 1)
         blob.append((np.dstack([srgb(np.clip(c, 0, 1)) if colour else c, q]).clip(0, 1) * 255 + .5).astype(np.uint8).tobytes())
         if k < n - 1:
-            fy, fx = (2 if v_ > 1 else 1 for v_ in al.shape); c4 = lambda v: (v[0::fy, 0::fx] + v[fy - 1::fy, 0::fx] + v[0::fy, fx - 1::fx] + v[fy - 1::fy, fx - 1::fx]) / 4; c, al = c4(c), c4(al)
+            fy, fx = (2 if v_ > 1 else 1 for v_ in al.shape); even = lambda v: v[:max(1, v.shape[0] // 2 * 2), :max(1, v.shape[1] // 2 * 2)]; c4 = lambda v: (lambda v: (v[0::fy, 0::fx] + v[fy - 1::fy, 0::fx] + v[0::fy, fx - 1::fx] + v[fy - 1::fy, fx - 1::fx]) / 4)(even(v)); c, al = c4(c), c4(al)
     os.makedirs(OUT, exist_ok=True); open(f"{OUT}/{name}.rgba", "wb").write(np.array([w, h, n], "<i4").tobytes() + b"".join(blob)); return name
 def twig(n):
     a, b = (cv2.imread(f"{C}/twigs/{n}_{s}.png", -1)[..., [2, 1, 0, 3]] / 255. for s in "an"); write(f"twig_{n}_a", a, True, .5); return write(f"twig_{n}_n", b, False)
 BARK = {   # material: scan, mean colour (daylight photographs), contrast kept, metres per tile, normal strength
     "oak": ("Bark014", "6e6458", 1, 1.0), "smooth": ("bark_brown_01" if os.path.exists(f"{SRC}/ph/bark_brown_01") else "Bark006", "857a6a", .5, .9), "plane": ("bark_platanus", "a29a80", 1, 1.0), "birch": ("Bark012", "cfc9bd", .55, .8), "birch_twig": ("Bark012", "5b4a40", .6, .5),
     "spruce": ("pine_bark", "6b5a4c", .9, 1.0), "larch": ("pine_bark", "7a624f", 1, 1.0), "pine": ("pine_bark", "86644b", 1.1, 1.3), "cypress": ("japanese_cedar_bark", "75685a", 1, 1.0), "sugi": ("japanese_cedar_bark", "7b5d49", 1, 1.0), "twig": ("Bark006", "574838", .5, .4),
-    "palm_ring": ("palm_tree_bark", "857b6c", 1, 1.1), "palm_royal": ("palm_tree_bark", "b4aea2", .45, 1.6), "palm_date": ("palm_bark", "6f5c45", 1, .8), "palm_boot": ("palm_bark", "8a765c", .9, .6), "pit": ("forest_ground_04", "5d4c3b", 1, 1.0)}
+    "palm_ring": ("palm_tree_bark", "a39c90", .8, 1.1), "palm_royal": ("palm_tree_bark", "bab5aa", .45, 1.6), "palm_date": ("palm_bark", "6f5c45", 1, .8), "palm_boot": ("palm_bark", "8a765c", .9, .6), "pit": ("forest_ground_04", "5d4c3b", 1, 1.0)}
 def bark(k):
     i, hue, con, _ = BARK[k]; c = lin(cv2.resize(src(i, "Color"), (1024, 1024), interpolation=cv2.INTER_AREA)); t = lin(np.array([int(hue[j:j + 2], 16) for j in (0, 2, 4)]) / 255.); m = c.mean((0, 1)); c = t * np.exp(con * np.log(np.maximum(c, .003) / m).clip(-2.5, 2)); c *= t / c.mean((0, 1))
     n = cv2.resize(src(i, "NormalGL"), (1024, 1024), interpolation=cv2.INTER_AREA); r = src(i, "Roughness", True); r = cv2.resize(r, (1024, 1024)) if r is not None else np.full((1024, 1024), .85, np.float32); write(f"bark_{k}", np.dstack([srgb(np.clip(c, 0, 1)), r])); return write(f"bark_{k}_n", np.dstack([n, np.ones((1024, 1024))]), False)
@@ -52,7 +52,11 @@ def imp(f):       # impostor atlas: object-space normal + occlusion are linear v
         w = (m > .1).astype(np.float32); acc, ww = v * w[..., None], w.copy()
         for s_ in (1.5, 4, 12): b, bw = cv2.GaussianBlur(v * w[..., None], (0, 0), s_), cv2.GaussianBlur(w, (0, 0), s_); k = np.clip(1 - ww * 3, 0, 1); acc += b * k[..., None]; ww += bw * k
         return acc / np.maximum(ww, 1e-5)[..., None]
-    c = fill(un(a, True)); nn = fill(un(n, True)); oo = fill(un(o, True))[..., :1]; write("imp_" + f + "_a", np.dstack([srgb(np.clip(c, 0, 1)), m]), True, .5); return write("imp_" + f + "_n", np.dstack([nn, oo]), False)
+    c = fill(un(a, True)); nn = fill(un(n, True)); oo = fill(un(o, True))[..., :1]; nn = np.dstack([nn, oo]); write("imp_" + f + "_a", np.dstack([srgb(np.clip(c, 0, 1)), m]), True, .5); px = m.shape[1] // 16; write("imp_" + f + "_n", hs(nn) if px >= 256 else nn, False)
+    # outline of the plant over all views, as half widths of level bands from top to bottom: the card is cut to it, so that empty corners cost no pixels
+    q = (m > .1).reshape(-1, px, 16, px).any((0, 2)); half = np.array([np.abs(np.nonzero(r)[0] + .5 - px / 2).max() / px + .015 if r.any() else 0. for r in q]); n = 32; h = [float(half[max(0, i * px // n - 2):(i + 1) * px // n + 2].max()) for i in range(n)]; B = [[i / n, (i + 1) / n, h[i]] for i in range(n)]
+    while len(B) > 6: j = min(range(len(B) - 1), key=lambda i: (max(B[i][2], B[i + 1][2]) - B[i][2]) * (B[i][1] - B[i][0]) + (max(B[i][2], B[i + 1][2]) - B[i + 1][2]) * (B[i + 1][1] - B[i + 1][0])); B[j:j + 2] = [[B[j][0], B[j + 1][1], max(B[j][2], B[j + 1][2])]]
+    return f, [[round(float(x), 4) for x in b] for b in B if b[2] > 0]
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); want = sys.argv[1:] or ["twigs", "bark", "ground", "small"]; jobs = []
     if "twigs" in want: jobs += [(twig, n) for n in json.load(open(f"{C}/twigs/twigs.json"))]
@@ -60,5 +64,8 @@ if __name__ == "__main__":
     if "ground" in want: jobs += [(ground, k) for k in GROUND]; json.dump({k: dict(i=n, tile=v[3]) for n, (k, v) in enumerate(GROUND.items())}, open(f"{OUT}/ground.json", "w"))
     if "imp" in want: J = json.load(open(f"{C}/imp/imp.json")); jobs += [(imp, f"{s_}_{v}") for s_ in J for v in range(4)]
     if "small" in want: jobs += [(small,)]
-    with cf.ThreadPoolExecutor(4) as ex: print(len([f.result() for f in [ex.submit(*j) for j in jobs]]), "textures")
+    with cf.ThreadPoolExecutor(4) as ex: R = [f.result() for f in [ex.submit(*j) for j in jobs]]; print(len(R), "textures")
+    if "imp" in want:
+        for f, b in (r for r in R if isinstance(r, tuple)): J[f[:-2]][int(f[-1])]["bands"] = b
+        json.dump(J, open(f"{C}/imp/imp.json", "w"))
     json.dump({k: v[3] for k, v in BARK.items()}, open(f"{OUT}/bark_scale.json", "w"))

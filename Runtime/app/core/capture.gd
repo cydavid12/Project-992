@@ -13,6 +13,7 @@ func _shot() -> void:
 	var times: PackedStringArray = main.opt.text("times", main.opt.text("time")).split(",")
 	for n in times.size():
 		if main.opt.has("times"): main._set_clock(times[n]); main.resume_after_gap()
+		main.whereabouts()
 		for i in int(main.opt.num("frames", 48)):
 			if blind:
 				main._frame(1.0 / 30.0, false)     # headless runs the drive as fast as it can: ten steps to one engine frame
@@ -58,7 +59,7 @@ func _bench() -> void:
 func _section(name: String, length: float, dir: String, csv: FileAccess) -> Dictionary:
 	var kind := name.split("-"); var preset: String = "balanced" if kind[0] == "paced" else kind[0]
 	main.elapsed = 0.0; main._set_clock("2026-06-21T" + ("22:30:00" if kind[1] == "night" else "17:00:00"))
-	main.opt.values.seed = main.opt.text("seed", "992"); main.open_world(main.slug); main.set_quality(preset)
+	main.opt.values.seed = main.opt.text("seed", "992"); main.open_world(main.slug); main.set_quality(preset); main.whereabouts()
 	Engine.max_fps = 30 if kind[0] == "paced" else 0
 	for i in 20: await RenderingServer.frame_post_draw     # pipelines, history buffers and fog settle
 	var frames := PackedFloat64Array(); var gpu := PackedFloat64Array(); var cpu := PackedFloat64Array(); var per_second := []

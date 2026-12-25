@@ -313,6 +313,11 @@
   ]
  ],
  "path": "Runtime/director/paths/miami.json",
+ "water_views": {
+  "note": "route km where the 2019 laser scan shows open water beside the MacArthur Causeway: no plant higher than 0.8 m between the road and the water on the driver's right",
+  "km": [[3.80, 4.10], [4.38, 4.42], [4.60, 4.65], [4.75, 4.80], [5.55, 5.60], [5.73, 5.77], [6.03, 6.07]],
+  "reach": 45
+ },
  "real_openings_to": 24,
  "flat_sides": false,
  "files": {

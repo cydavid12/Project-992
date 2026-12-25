@@ -137,6 +137,7 @@ class City:
             items.append(b)
         items.sort(key=lambda b: (-b["height"], b["id"]))
         self.houses = []
+        self.roofs = C.measured(self.D["slug"])[1]                  # laser scan: roof, parapet, volumes and plant by house (Runtime/data/lidar/roofs.py)
         dbox = box(*self.D["detail_box"])
         car = ground.car.buffer(.35)
         shapely.prepare(car)
@@ -196,18 +197,55 @@ class City:
             if b["height_from"] == "estimate":
                 H = float(h.r.choice([4.2, 7.2, 7.4, 10.3], p=[.25, .4, .25, .1])) if h.area > 60 else 3.6
             h.H, h.floors = max(H, 2.8), b["floors"] if self.D.get("use_floors") else None
+            h.scan = self.roofs.get(h.id) or {}
+            if "roof" not in h.scan:
+                h.scan = None
             q = np.asarray(p.exterior.coords)[:-1]
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
             h.base = min(float(np.max(zg)), float(np.min(zg)) + 1.0) + (.15 if near else 0)      # on uneven ground the uphill side stands in it
             h.foot = float(np.min(zg)) - .6
             h.c = np.array([c.x, c.y])
+            if h.scan and h.scan["roof"] - h.base < 2.2 + h.z_min:   # lower than a door: not this house
+                h.scan = None
+            if h.scan:
+                h.src = "scan"
+                h.H = h.scan["roof"] - h.base + (0 if h.z_min else min(h.scan.get("par", .6), 1.5))
+            elif self.roofs:
+                h.src = "estimate"                                  # not in the scan, or not clear there: the map's height stands
             self.classify(h)
             k = len(self.houses)
             self.houses.append(h)
             for q in cells:
                 grid.setdefault(q, []).append(k)
+            self.volumes(h)
         self.tree = STRtree([h.poly for h in self.houses])
+
+    def volumes(self, h):
+        """Upper volumes of a house with steps or setbacks in the scan: houses of their own, id "<house>#1" ..., that stand on the roof below."""
+        h.above = []
+        for i, v in enumerate((h.scan or {}).get("vol", [])[1:], 1):
+            p = Polygon(v["poly"]).buffer(0).intersection(h.poly)
+            p = max(polys(p), key=lambda q: q.area, default=None)
+            p = clean(list(p.buffer(-.02, join_style=2).exterior.coords)) if p is not None and p.area > 14 else None      # 2 cm back: never in the plane of the wall below
+            if p is None or v["z"] - v["z0"] < 1.5:
+                continue
+            o = House()
+            o.id, o.poly, o.kind, o.src, o.data, o.part_of = "%s#%d" % (h.id, i), p, h.kind, "scan", h.data, h.id
+            o.r, o.near, o.area, o.zg, o.foot, o.c, o.floors, o.above = C.rng(self.D["seed"], h.id, "house"), h.near, p.area, h.zg, h.foot, h.c, None, []
+            base = h.base - (h.z_min or 0)
+            o.base, o.z_min, o.H = base, v["z0"] - base, v["z"] - base
+            o.scan = {"roof": v["z"], **{k: h.scan[k] for k in ("par", "plant", "axis") if k in h.scan}}
+            self.classify(o)
+            if not hasattr(h, "seed"):
+                h.seed = float(h.r.random())
+            o.seed = h.seed
+            for k in ("trim", "accent", "wall", "age"):
+                setattr(o, k, getattr(h, k))
+            if o.style == h.style:
+                o.st, o.frame, o.glass = h.st, h.frame, h.glass
+            h.above.append(o)
+            self.houses.append(o)
 
     # ---------------------------------------------------------------- class
     def classify(self, h):
@@ -270,8 +308,11 @@ class City:
         h.pitched = r.random() < q["pitched"] if "pitched" in q else s == "villa" and r.random() < .6 or s == "apart" and h.area < 260 and h.H < 8 and r.random() < .3
         if h.pitched:
             par = 0
+        if h.scan:                                                # measured: slope or parapet as seen, wall height so that the roof lies where the scan has it
+            h.pitched = "pitch" in h.scan and not h.z_min
+            par = 0.0 if h.pitched else max(.18, h.scan["par"]) if "par" in h.scan else min(par or .3, .6)
         h.par = par
-        body = max(2.6, h.H - par - (1.4 if h.pitched else 0))
+        body = max(2.6, h.H - par - (1.4 if h.pitched else 0)) if not h.scan or h.z_min else max(2.2, h.scan["roof"] - h.base)
         gh = min(q["gh"], body) if body > q["gh"] + 2.4 else (body if body < 5.2 or s == "shed" else body / 2)
         n = max(0, int(round((body - gh) / q["fh"])))
         if h.floors and h.floors > 1 and 2.6 < (body - gh) / (h.floors - 1) < 5.2:      # storeys counted by the survey
@@ -299,8 +340,13 @@ class City:
         h.roof_z = h.base + gh + n * h.fh
         if h.z_min:
             h.gh, h.n = 0.0, max(1, int(round((h.H - h.z_min) / q["fh"])))
+            if h.scan:                                            # storeys of a believable height
+                while h.n > 1 and (h.H - h.z_min) / h.n < 2.6:
+                    h.n -= 1
+                while (h.H - h.z_min) / h.n > 5.0:
+                    h.n += 1
             h.fh = (h.H - h.z_min) / h.n
-            low = h.H - h.z_min < 2.3                             # a ledge or a roof edge, not a storey: no windows
+            low = h.H - h.z_min < (2.55 if h.scan else 2.3)                             # a ledge or a roof edge, not a storey: no windows
             rise = h.H - h.z_min
             if low:
                 h.n = 0
@@ -316,8 +362,9 @@ class City:
         q = np.asarray(h.poly.exterior.coords)[:-1]
         out = []
         near = [self.houses[i] for i in self.tree.query(h.poly.buffer(1.6)) if self.houses[i] is not h] if h.near else []
-        for a, b in zip(q, np.roll(q, -1, 0)):
+        for k, (a, b) in enumerate(zip(q, np.roll(q, -1, 0))):
             w = Wall(a, b, h.base)
+            w.k = k
             if w.L < .05:
                 continue
             w.hide = 0.0
@@ -336,7 +383,7 @@ class City:
                 k = self.stree.query(ray, predicate="intersects")
                 if len(k):
                     s = min(self.streets[i].intersection(ray).distance(Point(m)) for i in k)
-                    blk = [o for o in (self.houses[i] for i in self.tree.query(LineString([m + w.n * .3, m + w.n * max(s - 1, .5)]))) if o is not h and o.poly.intersects(LineString([m + w.n * .3, m + w.n * max(s - 1, .5)]))]
+                    blk = [o for o in (self.houses[i] for i in self.tree.query(LineString([m + w.n * .3, m + w.n * max(s - 1, .5)]))) if o is not h and (h.part_of or "") != o.id and o.poly.intersects(LineString([m + w.n * .3, m + w.n * max(s - 1, .5)]))]
                     if not blk:
                         w.front = True
                         c = self.ctree.query(ray, predicate="intersects")
@@ -348,16 +395,38 @@ class City:
     # ---------------------------------------------------------------- one house
     def build(self, h, lod):
         m = C.Mesh()
+        seen = None if getattr(self, "seen", None) is None else self.seen.get(h.id, {})      # visibility list (wg_seen.py); None: a place without one, everything in full
         if h.style == "canopy":
-            self.canopy(m, h, lod)
+            if seen is None or seen:
+                self.canopy(m, h, lod)
             return m
-        for w in self.walls(h):
-            self.facade(m, h, w, lod)
-        if h.pitched:
+        W = self.walls(h)
+        n = len(h.poly.exterior.coords) - 1
+        for w in W:
+            d = lod if seen is None else self.detail(seen, w.k, n, lod)
+            if d is None:                                         # never seen: closed, so that shadows are right and no hole can show
+                w.hide, w.front, w.shop = 0.0, False, False
+                self.facade(m, h, w, 9)
+            else:
+                self.facade(m, h, w, d)
+        if h.pitched and (seen is None or seen):
             self.hip(m, h, lod)
         else:
-            self.flat_roof(m, h, lod)
+            self.flat_roof(m, h, lod if seen is None or "roof" in seen or "top" in seen else 2)
         return m
+
+    @staticmethod
+    def detail(seen, k, n, lod):
+        """Level at which side k of a house with n sides is built in a tile of level `lod`, by its share of the picture and its nearest distance; None = never seen."""
+        r = seen.get(str(k))
+        if r is None:
+            side = [seen.get(str((k + d) % n)) for d in (-1, 1)]
+            return max(lod, 1) if any(q and q[0] >= 100 for q in side) else None      # round the corner from a prominent side: balconies and ledges show in profile
+        if r[2] > 700 or r[0] < 10:                               # beyond level 1, or under 0.01 % of the picture
+            return max(lod, 2)
+        if r[2] > 190 or r[0] < 40:
+            return max(lod, 1)
+        return lod
 
     def grid(self, h, w):
         """Openings of one wall: rows of (floor, v0, v1, cells, cw, half width, kind). Used unchanged by all levels."""
@@ -414,7 +483,7 @@ class City:
         h.seed = seed
         wmat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
-        rows = self.grid(h, w)
+        rows = self.grid(h, w) if lod < 9 else []
         lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
         rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
 
@@ -464,7 +533,8 @@ class City:
             wallq(0, L, v, top)
         else:
             wallq(e[:-1], e[1:], v, top)
-        self.dress(m, h, w, rows, lod, rk, wc, top)
+        if lod < 9:
+            self.dress(m, h, w, rows, lod, rk, wc, top)
 
     def tenants(self, h, w, n):
         """Shops behind a shopfront of n bays: (first bay, bays, room, colour, awning, sign). One to three bays each."""
@@ -800,6 +870,8 @@ class City:
         """Stair house and air conditioning, always fully inside the parapet."""
         r = C.rng(self.D["seed"], h.id, "roof")
         safe = deck.buffer(-1.1)
+        if getattr(h, "above", None):                             # not where a higher volume stands
+            safe = safe.difference(unary_union([o.poly for o in h.above]).buffer(.8))
         if safe.is_empty:
             return
         x0, y0, x1, y1 = safe.bounds
@@ -821,13 +893,29 @@ class City:
                     m.quads(mat, np.array(s), uv=uv, col=col)
                     m.quads(mat, np.array([[[*u, z + hh] for u in q]]), uv=np.array([[[0, 0], [wx, 0], [wx, wy], [0, wy]]]), col=col)
                     return
-        if h.area > 180 and h.n >= 1:
+        seen = [t for t in (h.scan or {}).get("plant", []) if deck.contains(Point(t[:2])) and not any(o.poly.contains(Point(t[:2])) for o in getattr(h, "above", []))]
+        for cx, cy, wx, wy, hh, z in seen:                        # stair houses, lift rooms and coolers where the scan has them
+            t = h.scan["axis"]
+            q = np.array([[-wx, -wy], [wx, -wy], [wx, wy], [-wx, wy]]) / 2 @ np.array([[math.cos(t), math.sin(t)], [-math.sin(t), math.cos(t)]]) + [cx, cy]
+            q = max(polys(Polygon(q).intersection(deck.buffer(-.1))), key=lambda g: g.area, default=None)
+            if q is None or q.area < 3:
+                continue
+            used.append(q)
+            q = np.asarray(shapely.geometry.polygon.orient(q).exterior.coords)[:-1, :2]
+            mat, col = ("wall", np.array([*h.wall, .6])) if hh > 2.1 else ("roof_unit", np.array([*S("bfc2c0"), .5]))
+            z = h.roof_z
+            u, v = q, np.roll(q, -1, 0)
+            L = np.hypot(*(v - u).T)
+            m.quads(mat, np.stack([np.c_[u, 0 * L + z], np.c_[v, 0 * L + z], np.c_[v, 0 * L + z + hh], np.c_[u, 0 * L + z + hh]], 1), uv=np.stack([np.c_[0 * L, 0 * L], np.c_[L, 0 * L], np.c_[L, 0 * L + hh], np.c_[0 * L, 0 * L + hh]], 1), col=col)
+            w, f = ear(Polygon(q))
+            m.add(mat, np.c_[w, np.full(len(w), z + hh)], f, n=np.tile([0, 0, 1.], (len(w), 1)), uv=w, col=col)
+        if h.area > 180 and h.n >= 1 and not h.scan:
             put(3.2, 4.4, 2.6, "wall", np.array([*h.wall, .6]))
-        n = int(min(14, h.area / 55)) if lod == 0 else int(min(5, h.area / 160))
+        n = int(min(14, h.area / 55)) if lod == 0 and not h.scan else int(min(6, h.area / 110)) if lod == 0 else int(min(5, h.area / 160))
         for _ in range(n):
             s = r.uniform(.9, 1.5)
             put(s, s, r.uniform(.8, 1.2), "roof_unit", np.array([*S("c9cbc8") * r.uniform(.7, 1), .5]))
-        if h.area > 700:
+        if h.area > 700 and not h.scan:
             put(4.5, 2.4, 2.0, "roof_unit", np.array([*S("bfc2c0"), .5]))
 
     def angle(self, h):
@@ -839,7 +927,7 @@ class City:
         """Tiled hip roof: height grows with the distance from the eaves (straight skeleton through nested offsets)."""
         p, z = h.poly, h.roof_z
         ov = .55 if lod <= 1 else 0
-        pit = .42
+        pit = h.scan["pitch"] if h.scan and "pitch" in h.scan else .42
         eave = p.buffer(ov, join_style=2, mitre_limit=2.5) if ov else p
         eave = max(polys(eave), key=lambda q: q.area)
         col = np.array([*S(["b5653f", "a85a3c", "c27a50", "9a8f82"][int(h.seed * 4)]), .5])

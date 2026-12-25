@@ -56,3 +56,6 @@ This machine = Linux, 4 cores, no GPU.
 | KitBash3D library, individual | 708 USD a year (59 a month, billed yearly) | Ready city buildings. First have their licence text confirm use inside a Godot app. |
 | SpeedTree Indie | 19 USD a month, under 100,000 USD revenue | Better street trees and palms with wind. First confirm that exports may ship in Godot. |
 Neither is recommended before the free scans and our own generator have been judged by the lab.
+
+## Section 29 (owner, 25 December, 08:35 UTC): 264 repositories
+All checked by script for existence, commit and licence: `registry.csv` (P0 in use, P1 named benchmark next, P2 reference, P3 not useful, not public or licence forbids). Class and reason are judgements from what the project lacks, not measurements, unless the row says so. Nothing is cloned to claim progress; a P1 tool is installed only for its named job, pinned, in its own environment.

@@ -6,7 +6,7 @@
   "lamp_black": "led_warm",
   "lamp_ny": "led_warm",
   "signal_mast_lamp": "led_warm",
-  "lamp_acorn": "path",
+  "lamp_acorn": "post_top",
   "lamp_lantern": "path"
  },
  "windows": {
@@ -35,8 +35,12 @@
    "23": 0.12
   }
  },
- "balance_k": 3950,
+ "balance_k": 3900,
  "city_glow": 1.0,
+ "glow": [
+  [270, 80, 0.055, [1, 0.57, 0.26]],
+  [180, 500, 0.018, [1, 0.57, 0.26]]
+ ],
  "shop_close": 26,
  "flood": {
   "share": 0.7,

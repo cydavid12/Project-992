@@ -1,25 +1,25 @@
 {
  "miami": {
   "road": {
-   "layer_a": 5,
-   "layer_b": 1,
-   "layer_old": 3,
+   "layer_a": 8,
+   "layer_b": 8,
+   "layer_old": 8,
    "layer_size": [
-    1.8,
-    2.0,
+    3.0,
+    3.0,
     3.0,
     2.5
    ],
    "albedo": [
-    0.605,
-    0.61,
-    0.57
+    0.585,
+    0.597,
+    0.566
    ],
    "age": 0.35,
-   "oil_line": 0.85,
-   "polish": 0.1,
-   "spots": 0.95,
-   "cracks": 0.35,
+   "oil_line": 1.0,
+   "polish": -1.0,
+   "spots": 1.0,
+   "cracks": 0.55,
    "tar": 0.05,
    "stud_scars": 1.0,
    "concrete": [
@@ -27,7 +27,7 @@
     0.515,
     0.47
    ],
-   "paint_wear": 0.34,
+   "paint_wear": 0.42,
    "dash_a": [
     3.05,
     12.2,
@@ -35,18 +35,21 @@
     5.49
    ],
    "line_w": 0.15,
-   "mottle": 0.16,
+   "mottle": 0.3,
    "paint_white": [
     0.86,
     0.86,
     0.82
    ],
-   "grain": 2.5,
+   "grain": 1.15,
    "paint_yellow": [
     0.82,
     0.55,
     0.09
-   ]
+   ],
+   "streaks": 1.0,
+   "relief": 1.4,
+   "lane_tone": 0.3
   },
   "marks": {
    "paver_albedo": [
@@ -94,7 +97,7 @@
    "dirt": 0.85
   }
  },
- "_note": "srgb colours. layers: 0 fresh 1 coarse 2 worn 3 cracked 4 bleached 5 fine 6 crazed 7 concrete; pave: 0 broom 1 slabs 2 square slabs 3 granite 4 herringbone 5 interlock 6 setts 7 bands 8 tactile 9 aggregate",
+ "_note": "srgb colours. layers: 0 fresh 1 coarse 2 worn 3 cracked 4 bleached 5 fine 6 crazed 7 concrete 8 limestone (pale stone in worn binder, cracks healed); pave: 0 broom 1 slabs 2 square slabs 3 granite 4 herringbone 5 interlock 6 setts 7 bands 8 tactile 9 aggregate",
  "new-york": {
   "road": {
    "line_w": 0.1,

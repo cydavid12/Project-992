@@ -51,3 +51,9 @@ Placement is cached in `cache/worldgen/<slug>/props.pkl` and rebuilt when rules,
 **Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and 560 at night. In a scene without physical units set `nits` to about 0.0004.
 `pave_wg.gdshader` is generated from `pave.gdshader`; change both.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.
+
+## Road surface: values in regions.json, `road`
+`layer_a/b/old` scan numbers (8 = limestone: pale stone in worn binder, wide cracks patched at packing). Give all three the same number and the shader reads the scan once instead of three times. `layer_size` metres per tile, `grain` contrast of the stones (1 = as scanned), `relief` height of the stones, `polish` -1 dark to +1 pale wheel paths, `streaks` rubber drawn out along the lane (needs the wear map), `lane_tone` the driven width darker than parking and shoulders (city tiles), `mottle` large blotches.
+`fetch.py` writes the road scans also as `.mip`: own mipmaps, colour averaged as light, melted normals moved into roughness. `bake.gd` takes them when they are there. `assets.json`: `heal`, `flat`, `keep` per scan.
+Numbers from JSON are decimals. `StreetKit.conv` turns them into whole numbers where the shader wants one; without that a saved material falls back to the shader's default. Always go through it.
+`scan()` uses plain `texture()`: the software renderer has no anisotropic filter for `textureGrad` and blurs the road.

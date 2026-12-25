@@ -14,9 +14,9 @@ def again(f, n=6):          # the public store drops a connection now and then; 
             if k == n - 1: raise
             time.sleep(1 + 2 * k)
 def points(b):
-    """Scan points in the place's own frame. points.around scales both axes by cos(latitude); on the ellipsoid that is 0.5 % too long northward (0.6 m at a tile's edge), so the way goes back over longitude and latitude."""
+    """Scan points in the place's own frame. points.around(raw=True) scales both axes by cos(latitude); on the ellipsoid that is 0.5 % too long northward (0.6 m at a tile's edge), so the way goes back over longitude and latitude."""
     import points as P
-    cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; lon, lat = F.lonlat([cx, cy]); q = again(lambda: P.around(lon, lat, max(b[2] - b[0], b[3] - b[1]) / 2 + 2)); mx, my = P.merc(lon, lat); k = math.cos(math.radians(lat))
+    cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; lon, lat = F.lonlat([cx, cy]); q = again(lambda: P.around(lon, lat, max(b[2] - b[0], b[3] - b[1]) / 2 + 2, raw=True)); mx, my = P.merc(lon, lat); k = math.cos(math.radians(lat))
     xy = F.xy(np.degrees((mx + q[:, 0] / k) / P.R), np.degrees(2 * np.arctan(np.exp((my + q[:, 1] / k) / P.R)) - math.pi / 2)); f = (xy[:, 0] > b[0]) & (xy[:, 0] < b[2]) & (xy[:, 1] > b[1]) & (xy[:, 1] < b[3]); return np.c_[xy, q[:, 2:]][f]
 def raster(b, xy, z=None):
     n = round((b[2] - b[0]) / C); i, j = ((b[3] - xy[:, 1]) / C).astype(int).clip(0, n - 1), ((xy[:, 0] - b[0]) / C).astype(int).clip(0, n - 1); a = np.zeros((n, n), np.float32); np.maximum.at(a, (i, j), z) if z is not None else np.add.at(a, (i, j), 1); return a, i, j

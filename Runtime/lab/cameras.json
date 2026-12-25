@@ -10,11 +10,11 @@
   "ready_timeout": 300
  },
  "shot_defaults": {
-  "still": 3,
+  "still": 1,
   "drive": 0,
   "sim": 90,
   "settle": 10,
-  "still_settle": 12,
+  "still_settle": 0,
   "fov": 58,
   "radius": 900,
   "track": 60,

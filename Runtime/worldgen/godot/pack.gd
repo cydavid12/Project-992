@@ -21,20 +21,24 @@ func _run() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(slug).path_join("tiles.json")))
 	var old := {}
 	var wj := out.path_join("world.json")
+	var net: String = info.get("network_md5", ""); var kept := false
 	if FileAccess.file_exists(wj):
-		for t: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(wj)).tiles: old[Vector2i(int(t.x), int(t.y))] = t
+		var oj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(wj)); kept = oj.get("network_md5", "") != net
+		for t: Dictionary in oj.tiles: old[Vector2i(int(t.x), int(t.y))] = t
 	var tiles: Array = []; var total := 0
 	for t: Dictionary in info.tiles:
 		var k := Vector2i(int(t.x), int(t.y))
 		if not part.is_empty() and (k.x < part[0] or k.y < part[1] or k.x > part[2] or k.y > part[3]):
-			if old.has(k): tiles.append(old[k])
+			if old.has(k):
+				tiles.append(old[k])
+				if kept: net = "mixed"
 			continue
 		var lods: Array = []
 		for l: Dictionary in t.lods:
 			var b := _tile(t, l)
 			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}); total += b
 		if not lods.is_empty(): tiles.append({"x": k.x, "y": k.y, "lods": lods} if int(t.lods[0].level) == 0 else {"x": k.x, "y": k.y, "lods": lods, "scenery": true})
-	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "tiles": tiles}
+	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "network_md5": net, "tiles": tiles}
 	var f := FileAccess.open(wj, FileAccess.WRITE); f.store_string(JSON.stringify(w)); f.close()
 	print("packed ", tiles.size(), " tiles, this run ", total / 1048576, " MB in memory, shared textures ", tex_bytes / 1048576, " MB")
 	quit()
@@ -200,8 +204,8 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		root.add_child(mi); mi.owner = root
 	var ij := FileAccess.get_file_as_string(d.path_join(l.file + ".json"))
 	var inst: Dictionary = JSON.parse_string(ij) if ij != "" else {}
-	if level < 3: root.set_script(_tile_script)
-	if inst.has("plants"):
+	if inst.has("plants"):                                         # only places with their own tree data; elsewhere res://nature/nature_world.gd loads the plants
+		root.set_script(_tile_script)
 		var pl := {}; var np := 0
 		for k: String in inst.plants: pl[k] = PackedFloat32Array(inst.plants[k]); np += pl[k].size()
 		root.set("corner", [float(t.x) * info_tile, 0.0, float(t.y) * info_tile]); root.set("plants", pl); inst.erase("plants"); bytes += np * 4
@@ -231,7 +235,7 @@ func _asset(a: String) -> Array:
 	_meshes[a] = out_l; return out_l
 
 func _instances(root: Node3D, k: String, rows: Array, level: int) -> int:
-	if not k.begins_with("st_"): return 0
+	if not k.begins_with("st_") or not mats.has("furniture"): return 0     # no rt/streets plugged in: its furniture is left out, not an error per instance
 	var a := k.substr(3, k.length() - 5); var bytes := 0
 	bytes = (load("res://streets/street_tile.gd") as GDScript).add(root, a, rows, level, [] if a.begins_with("scan_") else _asset(a), mats.furniture, mats.furniture_pane)   # rt/streets: 64 m cells, three detail levels, lamp heads for rt/light
 	return bytes

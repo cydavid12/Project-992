@@ -65,5 +65,9 @@ void main() {
 	// Cameras render open sky deeper than it is; the pictures we are judged by all do. Only clear blues get the extra.
 	float blue = clamp((col.b - max(col.r, col.g)) / max(col.b, 1e-6) * 2.5, 0.0, 1.0);
 	col = max(Y + (col - Y) * mix(c.look2.w, c.look2.w * 1.35, blue), vec3(0.0));
+	// Shoulder far above display white: lamps a thousand times brighter than their surroundings leave the anti-aliasing nothing to average, and
+	// their outline comes out as stairs. 12 still clips to white and still feeds the glare.
+	float hi = max(col.r, max(col.g, col.b));
+	if (hi > 3.0) col *= (3.0 + 9.0 * (1.0 - exp((3.0 - hi) / 9.0))) / hi;
 	imageStore(dst, px, vec4(col, 1.0));
 }

@@ -1,5 +1,5 @@
 """Step 2: lane network -> one compact binary per place for Runtime/app/director (format: API.md).  python3 build_graph.py miami new-york"""
-import collections, json, math, os, re, struct, sys
+import collections, hashlib, json, math, os, re, struct, sys
 import xml.etree.ElementTree as ET
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -119,7 +119,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         ids = re.findall(r"\d+", pr.get("p992way", "0")); EI[e.get("id")] = len(E)
         E.append(dict(id=e.get("id"), a=e.get("from"), b=e.get("to"), name=e.get("name") or pr.get("ref") or "", kind=e.get("type", "").split(".")[-1].split("|")[0], xy=np.mean([resample(q, clen(q)[-1] / 8) if 0 else np.stack([np.interp(np.linspace(0, 1, 9 + int(clen(lp[0])[-1] / 6)), clen(q) / clen(q)[-1], q[:, i]) for i in (0, 1)], -1) for q in lp], 0),
                       bridge=pr.get("bridge", "no") not in ("no", ""), tunnel=pr.get("tunnel", "no") not in ("no", "", "building_passage"), layer=int(float((re.findall(r"-?\d+", pr.get("layer", "0")) or [0])[0])),
-                      speed=float(ln[0].get("speed")), lanes=lp, width=[float(l.get("width", 3.3)) for l in ln], raw={int(l.get("index")): i for i, l in enumerate(ln)}, way=int(ids[0]) if ids else 0, flags=0))
+                      speed=float(ln[0].get("speed")), lanes=lp, width=[float(l.get("width", 3.3)) for l in ln], raw={int(l.get("index")): i for i, l in enumerate(ln)}, ways={int(x) for x in ids}, way=int(ids[0]) if ids else 0, flags=0))
     conn_in = {}
     for c in R.findall("connection"):
         if c.get("from")[0] == ":": conn_in[f"{c.get('from')}_{c.get('fromLane')}"] = c.get("via")
@@ -196,7 +196,10 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone
     bl = Built(P.get("base", slug)); share = {}
-    f = f"{HERE}/paths/{P.get('base', slug)}.json"; onpath = set(json.load(open(f))["osm_ways"]) if os.path.exists(f) else set()          # the published drive never loses a road
+    onpath = set()
+    for f in (f"{HERE}/paths/{P.get('base', slug)}.json", f"{HERE}/paths/{slug}.json"):
+        if os.path.exists(f): D = json.load(open(f)); onpath |= set(D["osm_ways"]) | {w for b in D.get("branches", []) for w in b["osm_ways"]}
+          # the published drive never loses a road
     if bl.ok:
         first = [e["lanes"] for e in E]; back = set()
         for i, e in enumerate(E):
@@ -317,8 +320,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     jz = solve(E, ter, P["peak"])
     if bl.ok:                                                 # drive on the surface that is really there
         for e in E:
-            q = np.mean([np.stack([np.interp(np.linspace(0, 1, len(e["zs"])), clen(x) / clen(x)[-1], x[:, k]) for k in (0, 1)], -1) for x in e["lanes"]], 0); h = bl.height(q, bool(e["bridge"])); g = np.isfinite(h)
-            if g.mean() > 0.6: e["zv"] = np.interp(np.arange(len(h)), np.flatnonzero(g), h[g])
+            q = np.mean([np.stack([np.interp(np.linspace(0, 1, len(e["zs"])), clen(x) / clen(x)[-1], x[:, k]) for k in (0, 1)], -1) for x in e["lanes"]], 0); h = bl.height(q, bool(e["bridge"]), e.get("ways", {e["way"]})); g = np.isfinite(h)
+            if g.any() and (g.mean() > 0.6 or e["way"] in onpath): e["zv"] = np.interp(np.arange(len(h)), np.flatnonzero(g), h[g]); e["built_z"] = True
         ms = np.concatenate([np.array(bl.miss(x)) for e in E for x in e["lanes"] if len(x) > 1] or [np.zeros(1)]); stats.update(on_built_roads=round(float(np.mean([v for v in share.values()])), 3), built_lane_miss_median=round(float(np.median(ms)), 2), built_lane_miss_p95=round(float(np.quantile(ms, .95)), 2))
     for e in E:
         if e["flags"] & (F["portal_out"] | F["portal_in"]): e["tunnel"] = True
@@ -389,10 +392,15 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     def add(p, z):
         s = clen(p); lp0.append(len(ps)); lpn.append(len(p)); llen.append(s[-1]); k = kappa(p)
         px.extend(p[:, 0]); py.extend(z); pz.extend(-p[:, 1]); ps.extend(s); pk.extend(k); pv.extend(comfort(s, k))
+    zend = {}
     for i, e in enumerate(E):
         el0.append(len(ledge)); eln.append(len(e["lanes"]))
         for l, q in enumerate(e["lanes"]):
-            s = clen(q); add(q, np.interp(s / max(s[-1], 1e-6), e["zs"] / e["zs"][-1], e["zv"])); ledge.append(i); lidx.append(l); lspd.append(e["speed"]); lwid.append(e["width"][l])
+            s = clen(q); zl = np.interp(s / max(s[-1], 1e-6), e["zs"] / e["zs"][-1], e["zv"])
+            if e.get("built_z"):                              # every point of the lane on the surface that is there, not only the road's few heights
+                hz = bl.height(q, bool(e["bridge"]), e.get("ways", {e["way"]})) - zl; ok = np.isfinite(hz) & (np.abs(hz) < 1.5)
+                if ok.any(): zl = zl + np.interp(s, s[ok], hz[ok])
+            zend[i, l] = float(zl[0]), float(zl[-1]); add(q, zl); ledge.append(i); lidx.append(l); lspd.append(e["speed"]); lwid.append(e["width"][l])
     NL = len(ledge); W = []
     J = {}; jid = lambda k: J.setdefault(k, len(J))
     tls = {}; prog = {t.get("id"): t for t in R.findall("tlLogic")}
@@ -400,7 +408,11 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C:
         a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
         c["p"] = np.stack([a[-1], a[-1] + tangent(a, 1) * 0.02]) if c["jump"] else bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))
-        za = E[c["a"]]["zv"][-1]; zb = za if c["jump"] else E[c["b"]]["zv"][0]; s = clen(c["p"]); u = s / max(s[-1], 1e-6); add(c["p"], za + (zb - za) * u * u * (3 - 2 * u))
+        za = zend[c["a"], c["la"]][1]; zb = za if c["jump"] else zend[c["b"], c["lb"]][0]; s = clen(c["p"]); u = s / max(s[-1], 1e-6); zt = za + (zb - za) * u * u * (3 - 2 * u)
+        if bl.ok and not c["jump"] and s[-1] > 6 and (E[c["a"]].get("built_z") or E[c["b"]].get("built_z")):           # through a long junction as well on the surface that is there
+            hz = bl.height(c["p"], bool(E[c["a"]]["bridge"] and E[c["b"]]["bridge"]), E[c["a"]].get("ways", set()) | E[c["b"]].get("ways", set())) - zt; ok = np.isfinite(hz) & (np.abs(hz) < 1.5)
+            if ok.any(): k = np.flatnonzero(ok); zt = zt + np.interp(s, np.r_[-1e-6, s[k], s[-1] + 1e-6], np.r_[0.0, hz[k], 0.0])
+        add(c["p"], zt)
         ledge.append(-1 - jid(c["j"])); lidx.append(0); c["len"] = s[-1]
         lspd.append(min(E[c["a"]]["speed"], E[c["b"]]["speed"])); lwid.append(3.3)
     by = collections.defaultdict(list)
@@ -560,6 +572,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         lay.append([k, {"float32": "f", "int32": "i", "uint8": "b"}[a.dtype.name], len(a), off]); off += a.nbytes
     meta = dict(schema="p992.road-graph/1", place=P.get("base", slug), area=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
                 credit="Invented place, own road map. Lane network derived with Eclipse SUMO netconvert (EPL-2.0)." if P.get("invented") else "Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
+    if bl.ok: meta["network"] = {"md5": hashlib.md5(open(bl.file, "rb").read()).hexdigest(), "what": "cache/worldgen/<place>/network.json: the built roads this graph lies on"}
+    json.dump(dict(edges=len(E), lanes=NL, ways=[sorted(int(w) for w in e.get("ways", {e["way"]})) for e in E]), open(f"{folder}/edge_ways.json", "w"))
     js = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode(); js += b" " * (-len(js) % 4)
     f = f"{OUT}/{slug}.p9g"
     with open(f, "wb") as h:

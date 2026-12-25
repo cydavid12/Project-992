@@ -7,7 +7,7 @@ const WB := 2.457
 const RADIUS := {"F": 0.342, "R": 0.359}          # rolling radius: wheel turns = road covered / this
 const NITS := 4000.0                # one unit of lamp power (Vehicle/lights_mats.py) in cd/m2, used when the project works in physical light units
 const KINDS := {"solid": 0, "paint": 1, "carbon": 2, "tyre": 3, "rotor": 4}
-const REACH := [4.6, 16.0, 55.0, 0.0]              # a detail level is used up to this distance (metres)
+const REACH := [0.0, 16.0, 55.0, 0.0]              # a detail level is used up to this distance (metres). Level 0 is not loaded: no camera of the app comes nearer than level 1 is made for; set_lod(0) fetches it
 ## Channels 0..1 that a caller may set; NAN leaves the choice to drive().
 @export var probe := false          # own reflection probe; the app brings one, the test stage does not
 @export var silver := 1.0           # the one knob for the paint: below 1 darker, above 1 lighter (0.7 to 1.3 is sensible)
@@ -23,6 +23,9 @@ var body: Node3D
 var hubs := {}
 var spins := {}
 var _rest := {}
+var _tree: Node3D
+var _cache := {}
+var _have := []
 var _mats: Array[ShaderMaterial] = []
 var _tyres: Array[ShaderMaterial] = []
 var _discs: Array[ShaderMaterial] = []
@@ -49,17 +52,8 @@ func _init() -> void: set_meta("own_beams", true)
 
 func _ready() -> void:
 	_info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "car.json"))
-	var tree: Node3D = (load(DIR + "car_L0.glb") as PackedScene).instantiate(); add_child(tree)
-	var cache := {}
-	for lod in 4:
-		var src: Node3D = tree if lod == 0 else (load(DIR + "car_L%d.glb" % lod) as PackedScene).instantiate()
-		for m: MeshInstance3D in src.find_children("*_Mesh", "MeshInstance3D", true, false):
-			var put := m
-			if lod > 0:
-				var home := tree.find_child(String(m.get_parent().name), true, false)
-				put = MeshInstance3D.new(); put.mesh = m.mesh; put.transform = m.transform; put.name = "%s_L%d" % [m.name, lod]; home.add_child(put)
-			_dress(put, lod, cache)
-		if lod > 0: src.free()
+	var first := 0 if force_lod == 0 else 1; var tree: Node3D = (load(DIR + "car_L%d.glb" % first) as PackedScene).instantiate(); add_child(tree); _tree = tree
+	for lod in range(first, 4): _fetch(lod, first)
 	body = tree.find_child("P992_Body", true, false)
 	for w: String in _angle:
 		hubs[w] = tree.find_child("P992_Hub_" + w, true, false); spins[w] = tree.find_child("P992_Spin_" + w, true, false); _rest[w] = (hubs[w] as Node3D).transform
@@ -72,22 +66,28 @@ func _ready() -> void:
 	if probe: _make_probe()
 	set_lod(force_lod); _push()
 
+func _fetch(lod: int, first: int) -> void:
+	var src: Node3D = _tree if lod == first else (load(DIR + "car_L%d.glb" % lod) as PackedScene).instantiate()
+	for m: MeshInstance3D in src.find_children("*_Mesh", "MeshInstance3D", true, false):
+		var put := m
+		if lod == first: m.name = "%s_L%d" % [m.name, lod]
+		else:
+			put = MeshInstance3D.new(); put.mesh = m.mesh; put.transform = m.transform; put.name = "%s_L%d" % [m.name, lod]; _tree.find_child(String(m.get_parent().name), true, false).add_child(put)
+		_dress(put, lod, _cache)
+	if lod != first: src.free()
+	_have.append(lod)
+
 func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
 	m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.layers = CAR; m.set_meta("lod", lod)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	if lod == 2:          # shadows of the near levels come from this one: a third of the triangles, same outline to 3 mm
-		var sh := MeshInstance3D.new(); sh.mesh = m.mesh; sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)
-		for i in m.mesh.get_surface_count():
-			sh.set_surface_override_material(i, _caster(m.mesh.surface_get_material(i).resource_name.begins_with("glass")))
+	if lod == 2 and not String(m.get_parent().name) in ["P992_Head", "P992_Hand_L", "P992_Hand_R", "P992_SteeringWheel", "P992_Details_WiperPivot_L", "P992_Details_WiperPivot_R"]:
+		var sh := CarShade.make(m.mesh, 0.005)          # shadows of the near levels come from this one: a quarter of the triangles in one draw per part
+		if sh: sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)
 	for i in m.mesh.get_surface_count():
 		var tag: String = m.mesh.surface_get_material(i).resource_name
 		var key := "%d|%s" % [lod, tag]
 		if not cache.has(key): cache[key] = _material(tag, lod)
 		m.set_surface_override_material(i, cache[key])
-
-## Shadow caster: 5 mm inside the visible surface, so the coarse outline never cuts into the fine one. Glass casts none.
-static func _caster(glass: bool) -> ShaderMaterial:
-	var s := ShaderMaterial.new(); s.shader = Shader.new(); s.shader.code = "shader_type spatial; render_mode cull_disabled; void vertex() { VERTEX %s; }" % ("= vec3(0.0)" if glass else "-= NORMAL * 0.005"); return s
 
 func _material(tag: String, lod: int) -> ShaderMaterial:
 	var kind := tag.get_slice("|", 0); var atlas := tag.get_slice("|", 1); var s := ShaderMaterial.new(); var base := DIR + "car_L%d_%s_" % [lod, atlas]
@@ -103,12 +103,17 @@ func _material(tag: String, lod: int) -> ShaderMaterial:
 			for m: Dictionary in _info.materials: c[j] = float(m.get("transmission", 0.0)); j += 1
 			s.set_shader_parameter("clear_", c); _lamp.append(s)
 		else:
+			for id: String in ["mirror", "latch", "script", "side"]: s.set_shader_parameter(id + "_id", _number({"mirror": "MirrorGlass", "latch": "P992_LatchRed", "script": "P992_Lamp_Script", "side": "P992_Lamp_LineSide"}[id]))
 			s.set_shader_parameter("turning", atlas != "body"); if _info.has("paint"): s.set_shader_parameter("paint_color", Vector3(_info.paint[0], _info.paint[1], _info.paint[2]))
 			s.set_shader_parameter("kind", KINDS.get(kind, 0)); var n := base + "normal.png"
 			if ResourceLoader.exists(n): s.set_shader_parameter("t_normal", load(n)); s.set_shader_parameter("has_normal", true)
 			if kind == "tyre": _tyres.append(s)
 			if kind == "rotor": _discs.append(s)
 	_mats.append(s); return s
+
+func _number(n: String) -> int:
+	for i in _info.materials.size(): if String(_info.materials[i].name) == n: return i
+	return -1
 
 func _tint(m: Dictionary) -> Vector4:
 	match String(m.name):
@@ -119,11 +124,11 @@ func _tint(m: Dictionary) -> Vector4:
 	return Vector4(v[0], v[1], v[2], 0.02)
 
 func set_lod(lod: int) -> void:
-	force_lod = lod
+	force_lod = lod; if lod == 0 and _tree and not 0 in _have: _fetch(0, -1); _seen.clear()
 	for m: MeshInstance3D in find_children("*_Mesh*", "MeshInstance3D", true, false):
 		var l: int = m.get_meta("lod", 0); m.visible = lod < 0 or l == lod
-		m.visibility_range_begin = 0.0 if lod >= 0 or l == 0 else REACH[l - 1]; m.visibility_range_end = 0.0 if lod >= 0 else REACH[l]
-		m.visibility_range_begin_margin = 0.0 if l == 0 else REACH[l - 1] * 0.06; m.visibility_range_end_margin = REACH[l] * 0.06
+		if String(m.name).begins_with("Shade_"): continue
+		m.visibility_range_begin = 0.0 if lod >= 0 or l <= 1 else REACH[l - 1]; m.visibility_range_end = 0.0 if lod >= 0 else REACH[l]
 
 	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
 
@@ -133,7 +138,9 @@ func _lights() -> void:
 		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 2.0 if physical else 1.3; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = _beam(); b.shadow_enabled = side > 0
 		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~CAR; body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
 	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 4.0], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.95, 0.88), 0.5]]:
-		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.3; body.add_child(o); _small[d[0]] = o
+		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.0 if d[0] in ["tail", "plate"] else 0.3;       # a lamp strip and a plate lamp mirrored as one dot give themselves away
+		if d[0] == "tail": o.light_cull_mask = 0xFFFFFFFF & ~CAR           # the bar lies flush and shines backwards: it reddens the road, not its own panels
+		body.add_child(o); _small[d[0]] = o
 
 ## Dipped beam: flat cut-off with the raised step on the right, bright just under the line.
 static func _beam() -> ImageTexture:
@@ -210,18 +217,30 @@ func _wipers(on: float, delta: float) -> void:
 	var a := (0.5 - 0.5 * cos(_wipe * TAU)) * 1.65
 	_pose("P992_Details_WiperPivot_L", Vector3.UP, a); _pose("P992_Details_WiperPivot_R", Vector3.UP, a)
 
+## True when a value differs from the one last sent to the graphics card (materials are written only then).
+var _seen := {}
+func _new(k: String, v: Variant) -> bool:
+	if _seen.has(k) and _seen[k] == v: return false
+	_seen[k] = v.duplicate() if v is PackedVector4Array else v; return true
+
 func _push(night := 0.0) -> void:
 	if _glow.is_empty(): _glow.resize(96)
-	var i := 0; var dim := lerpf(1.0, 0.10, night)          # tail and running lamps are far weaker at night than the brake lamps
+	var i := 0; var dim := lerpf(1.0, 0.05, clampf(night * 1.6, 0.0, 1.0))          # tail and running lamps are far weaker at night than the brake lamps
 	for m: Dictionary in _info.materials:
 		if m.glow:
 			var lv := float(channels.get(m.channel, 0.0)) * float(m.power); _glow[i] = Vector4(m.glow[0], m.glow[1], m.glow[2], lv * (dim if m.channel == "running" else lerpf(1.0, 0.6, night)))
 		i += 1
-	for l in _lamp: l.set_shader_parameter("glow", _glow); l.set_shader_parameter("gain", lamp_gain * (NITS if physical else 1.0))
+	if _new("glow", _glow): for l in _lamp: l.set_shader_parameter("glow", _glow)
+	var web := 0.8 * float(channels.running) * dim * lamp_gain * (NITS if physical else 1.0)
+	if _new("side_glow", web): for s in _mats: s.set_shader_parameter("side_glow", web)
+	if _new("gain", lamp_gain): for l in _lamp: l.set_shader_parameter("gain", lamp_gain * (NITS if physical else 1.0))
 	var up := global_basis if is_inside_tree() else Basis()
-	for s in _mats: s.set_shader_parameter("silver", silver); s.set_shader_parameter("car_wet", wet); s.set_shader_parameter("car_dirt", dirt); s.set_shader_parameter("car_snow", snow); s.set_shader_parameter("body_up", up)
-	for t in _tyres: t.set_shader_parameter("contact_y", global_position.y if is_inside_tree() else 0.0)
-	for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
+	var now := {"silver": silver, "car_wet": wet, "car_dirt": dirt, "car_snow": snow}
+	for k: String in now: if _new(k, now[k]): for s in _mats: s.set_shader_parameter(k, now[k])
+	if wet + dirt + snow > 0.0 and _new("body_up", up): for s in _mats: s.set_shader_parameter("body_up", up)
+	var low := snappedf(global_position.y, 0.0005) if is_inside_tree() else 0.0
+	if _new("contact_y", low): for t in _tyres: t.set_shader_parameter("contact_y", low)
+	if _new("disc_heat", snappedf(_heat, 0.002)): for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
 	for b in _beams: _shine(b, 14.0, 78500.0, channels.head); b.visible = channels.head > 0.01
 	_shine(_small.tail, 0.25, 1000.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
 	for o: OmniLight3D in _small.values(): o.visible = float(o.get_meta("level", 0.0)) > 0.001

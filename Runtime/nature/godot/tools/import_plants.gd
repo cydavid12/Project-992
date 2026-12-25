@@ -24,6 +24,7 @@ func mesh(p: String, o: String):
 		s = b.slice(at, at + nv * 8); at += nv * 8; A[Mesh.ARRAY_TEX_UV] = s.to_vector2_array(); s = b.slice(at, at + nv * 8); at += nv * 8; A[Mesh.ARRAY_TEX_UV2] = s.to_vector2_array()
 		s = b.slice(at, at + nv * 16); at += nv * 16; A[Mesh.ARRAY_COLOR] = s.to_color_array(); s = b.slice(at, at + ni * 4); at += ni * 4; A[Mesh.ARRAY_INDEX] = s.to_int32_array()
 		var fl := 0; if q.get("side", false): A[Mesh.ARRAY_CUSTOM0] = b.slice(at, at + nv * 4); at += nv * 4; fl = Mesh.ARRAY_CUSTOM_RGBA8_SNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if q.get("open", false): A[Mesh.ARRAY_CUSTOM1] = b.slice(at, at + nv * 4); at += nv * 4; fl |= Mesh.ARRAY_CUSTOM_RGBA8_SNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, fl); m.surface_set_name(m.get_surface_count() - 1, q.mat)
 	ResourceSaver.save(m, o, ResourceSaver.FLAG_COMPRESS)
 func image(p: String) -> Image:

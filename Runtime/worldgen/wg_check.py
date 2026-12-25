@@ -51,6 +51,8 @@ def main():
         x0, y0, x1, y1 = map(int, a.only.split(","))
         R = [r for r in R if x0 <= r["x"] <= x1 and y0 <= r["y"] <= y1]
     F = {}
+    from wg_tiles import load_seen
+    SEEN = load_seen(a.slug)
 
     def fault(kind, where, text):
         F.setdefault(kind, []).append({"at": where, "text": text})
@@ -98,7 +100,7 @@ def main():
             if l.kind not in ("residential", "unclassified", "living_street") or l.oneway:
                 fault("road ends", list(map(round, xy)), f"{l.name or l.id} ({l.kind}) has no continuation")
     # ---- tile files
-    edge, tris, size = {}, {}, {}
+    edge, tris, size, under = {}, {}, {}, []
     for r in R:
         i, j = r["x"], r["y"]
         B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
@@ -114,6 +116,10 @@ def main():
                 fault("over budget", w, f"{nb / 1e6:.1f} MB, limit {BUDGET[lv][1] / 1e6:.0f}")
             cover = 0.0
             for (node, mat), (v, f, n, uv) in M.items():
+                if node == "bridges" and mat == "concrete" and lv == 0:
+                    q = v[f].astype(float) + [i * T, 0, j * T]
+                    c = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+                    under.append(q[np.abs(c[:, 1]) > .5 * np.linalg.norm(c, axis=1)])      # level faces: undersides of decks and pier heads
                 if not np.isfinite(v).all() or not np.isfinite(n).all():
                     fault("not a number", w, mat)
                     continue
@@ -132,18 +138,51 @@ def main():
                                 o = v[on][:, 2 - ax] + (j if ax == 0 else i) * 256.0
                                 h = v[on][:, 1]
                                 raised = np.round(h - G.H(np.c_[v[on][:, 0] + i * T, -(v[on][:, 2] + j * T)]), 2)
-                                off = (raised < -.02) | (raised > .17)
+                                off = ((raised < -.02) | (raised > .17)) & ~shapely.contains_xy(G.low.buffer(.1), v[on][:, 0] + i * T, -(v[on][:, 2] + j * T))      # under a deck that lies on the ground it is lowered
                                 if off.any():
                                     fault("ground off the surface", w, f"{mat}: {int(off.sum())} edge points, worst {raised[np.abs(raised).argmax()]:.2f} m")
                                 edge.setdefault((key, mat), []).append((i, j, np.c_[o, h]))
                 if mat == "pane" and lv == 0:                             # panes stay inside one storey of their house
                     pass
-            if lv == 0 and B.within(dbox):
+            if lv == 0 and B.within(dbox) and (SEEN is None or "ground" in SEEN[1].get((i, j), {})):
                 want = G.shore.intersection(B)
+                if SEEN is not None:                                       # only the 16 m cells that can be seen are built
+                    c = SEEN[1][(i, j)]["ground"]
+                    want = want.intersection(shapely.union_all([box(i * T + q * 16, -(j * T + r * 16 + 16), i * T + q * 16 + 16, -(j * T + r * 16)) for r, q in np.argwhere(c)]))
                 hs = G.standing(B)
                 hs = shapely.union_all(hs).buffer(-.25).difference(shapely.union_all([car.intersection(B.buffer(2)), G.median.intersection(B.buffer(2))])).intersection(want).area if hs else 0
                 if want.area > 50 and abs(cover - (want.area - hs)) > 4 + .0008 * want.area:
                     fault("hole or double ground", w, f"{cover:.0f} m2 of surface, expected {want.area - hs:.0f} m2 ({want.area:.0f} m2 of land, {hs:.0f} m2 under houses)")
+    # ---- free height under decks, measured in the built mesh at the middle and both edges of every road below
+    low, tested = {}, 0
+    if under and sum(map(len, under)):
+        tri = np.concatenate(under)
+        X, Y, Z = tri[..., 0], -tri[..., 2], tri[..., 1]
+        tree = shapely.STRtree(shapely.box(X.min(1), Y.min(1), X.max(1), Y.max(1)))
+        for l in G.bridges:
+            for s, o, q, beside in l.over:
+                if o.kind == "service" or beside and np.interp(s, l.s, l.z) - np.interp(q, o.s, o.z) < 2.5:      # a lane that joins the deck runs beside it, not below
+                    continue
+                zr = float(np.interp(q, o.s, o.z))
+                for u in (0.0, float(np.interp(q, o.s, o.ul)) + .6, float(np.interp(q, o.s, o.ur)) - .6):
+                    p = o.at(q, u)
+                    if not l.poly.contains(Point(p)):
+                        continue
+                    k = tree.query(Point(p))
+                    x, y, z = X[k], Y[k], Z[k]
+                    d = (y[:, 1] - y[:, 2]) * (x[:, 0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (y[:, 0] - y[:, 2])
+                    d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+                    wa = ((y[:, 1] - y[:, 2]) * (p[0] - x[:, 2]) + (x[:, 2] - x[:, 1]) * (p[1] - y[:, 2])) / d
+                    wb = ((y[:, 2] - y[:, 0]) * (p[0] - x[:, 2]) + (x[:, 0] - x[:, 2]) * (p[1] - y[:, 2])) / d
+                    h = (wa * z[:, 0] + wb * z[:, 1] + (1 - wa - wb) * z[:, 2])[(wa > -1e-6) & (wb > -1e-6) & (wa + wb < 1 + 1e-6)] - zr
+                    h = h[h > .3]
+                    if len(h):
+                        tested += 1
+                        if h.min() < low.get((l.id, o.id), (99,))[0]:
+                            low[(l.id, o.id)] = (float(h.min()), p, l, o)
+        for g, p, l, o in low.values():
+            if g < 4.9:
+                fault("low deck", np.round(p).tolist(), f"{l.name or l.id} over {o.name or o.id}: {g:.2f} m free")
     # ---- heights on both sides of every tile border
     pts = 0
     for (k, mat), l in edge.items():
@@ -152,6 +191,8 @@ def main():
             q = A[(A[:, 0] >= B2[0, 0]) & (A[:, 0] <= B2[-1, 0])]
             d = np.abs(np.interp(q[:, 0], B2[:, 0], B2[:, 1]) - q[:, 1])
             near = np.min(np.abs(q[:, :1] - B2[None, :, 0]), 1) < .02 if len(q) else np.zeros(0, bool)
+            w = np.c_[np.full(len(q), k[1] * T), -q[:, 0]] if k[0] == "x" else np.c_[q[:, 0], np.full(len(q), -k[1] * T)]
+            near &= ~shapely.contains_xy(G.low.buffer(.1), w[:, 0], w[:, 1])      # lowered ground under a deck
             pts += int(near.sum())
             if near.any() and d[near].max() > .01:
                 fault("step at a tile border", f"{k} {mat}", f"{d[near].max():.3f} m")
@@ -166,6 +207,9 @@ def main():
             I = json.load(open(q))
             P = [(k, x[0] + i * T, -(x[2] + j * T)) for k, v in I.items() if k != "plants" and not any(q in k for q in ("stud", "litter", "cover")) for x in v]
             P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in I.get("plants", {}).items() for s in range(0, len(v), 7)]
+            q = os.path.join(C.ROOT, "cache", "worlds", a.slug, "nature", f"{i}_{j}.json")
+            if os.path.exists(q):
+                P += [(k, v[s] + i * T, -(v[s + 2] + j * T)) for k, v in json.load(open(q))["plants"].items() if not k.startswith("tree_pit") for s in range(0, len(v), 7)]
             n += len(P)
             if P:
                 xy = np.array([p[1:] for p in P])
@@ -177,7 +221,7 @@ def main():
                         fault("object in a house", x.round().tolist(), P[m][0])
     except FileNotFoundError:
         pass
-    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts,
+    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
            "triangles": {k: {"median": int(np.median(v)), "max": max(v)} for k, v in sorted(tris.items())}, "MB": {k: {"median": round(float(np.median(v)) / 1e6, 1), "max": round(max(v) / 1e6, 1)} for k, v in sorted(size.items())},
            "counts": {k: len(v) for k, v in F.items()}, "faults": F}
     json.dump(rep, open(C.out(a.slug, "validation.json"), "w"), indent=1, default=str)
