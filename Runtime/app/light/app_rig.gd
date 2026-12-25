@@ -9,6 +9,11 @@ var glow_level := 0.6
 var _at := Vector2(999, 999)
 var _w := {}
 var _last_utc := -1.0
+var probes := P992StreetProbes.new()
+var lamps := P992StreetLamps.new()
+var _origin := Vector3.INF
+var _seen := {}
+var _poll := 0
 
 func _init() -> void:
 	super()
@@ -63,3 +68,59 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	rs.global_shader_parameter_set("p992_night", night)
 	rs.global_shader_parameter_set("p992_wind", _wind)
 	for k in ["wetness", "rain", "snow"]: rs.global_shader_parameter_set("p992_" + k, float(d.get(k, 0.0)))
+
+	# The app's presets switch SDFGI on; it is replaced by the street probes. Fog in the volume is only for beams in thick air.
+	env.sdfgi_enabled = false
+	env.ssao_radius = 5.0; env.ssao_intensity = 2.6
+	var murk: float = 3.912 / (weather.vis_km * 1000.0)
+	env.volumetric_fog_enabled = murk > 0.0008
+	env.volumetric_fog_density = murk * 0.3
+	env.volumetric_fog_sky_affect = 0.0
+	env.fog_enabled = false
+
+## Once a frame after the car has moved. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
+func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
+	if probes.get_parent() == null:
+		add_child(probes); add_child(lamps)
+		if quality in ["test", "low"]: probes.ahead = 2; lamps.real_lights = 14
+	var o := Vector3(origin[0], origin[1], origin[2])
+	if _origin != Vector3.INF and o != _origin:
+		probes.shift(_origin - o); lamps.shift(_origin - o)
+	_origin = o
+	var way := PackedVector3Array()
+	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
+	probes.update(car, way, dt)
+	_poll -= 1
+	if _poll <= 0:   # tiles announce lamps with a node in group "p992_lamps": meta "lamps" Array[Transform3D] in the node's space, meta "kind"
+		_poll = 20
+		var now := {}
+		for n in get_tree().get_nodes_in_group("p992_lamps"):
+			now[n.get_instance_id()] = true
+			if not _seen.has(n.get_instance_id()):
+				var at: Array[Transform3D] = []
+				for t in n.get_meta("lamps"): at.append(n.global_transform * t)
+				lamps.add_group(n.get_instance_id(), at, n.get_meta("kind", "led"))
+		for k in _seen: if not now.has(k): lamps.remove_group(k)
+		_seen = now
+	var cam := get_viewport().get_camera_3d()
+	if cam: lamps.update(cam, lamp_level, self)
+
+func cut() -> void: probes.cut()
+
+## For the stand-in world only, which has no lamps: light without poles along the route.
+func standin_lamps(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array) -> void:
+	if lamps._groups.has("standin"): return
+	var at: Array[Transform3D] = []
+	var a := car
+	var run := 0.0
+	for i in range(0, route.size() - 2, 3):
+		var b := Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2])
+		var l := a.distance_to(b)
+		while run < l:
+			var d := (b - a) / l
+			var side := d.cross(Vector3.UP) * (8.0 if at.size() % 2 == 0 else -14.0)
+			at.append(Transform3D(Basis.looking_at(d), a + d * run + side + Vector3.UP * 9.5))
+			run += 19.0
+		run -= l
+		a = b
+	if at.size() > 4: lamps.add_group("standin", at, "led_warm")

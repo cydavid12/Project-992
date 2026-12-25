@@ -127,7 +127,7 @@ func _make_beams() -> void:
 	for x: float in [-0.66, 0.66]:
 		var l := SpotLight3D.new(); l.position = Vector3(x, 0.66, -2.05); l.rotation = Vector3(deg_to_rad(-1.6), deg_to_rad(-x * 2.0), 0.0); l.light_color = Color(0.93, 0.96, 1.0)
 		l.spot_range = 95.0; l.spot_angle = 27.0; l.spot_angle_attenuation = 2.2; l.spot_attenuation = 1.15; l.light_size = 0.04; l.light_specular = 0.4; l.light_volumetric_fog_energy = 0.7
-		l.light_cull_mask = 0xFFFFF & ~2; l.shadow_enabled = x > 0.0; l.shadow_caster_mask = 0xFFFFF & ~2; car.add_child(l); beams.append(l)
+		l.light_cull_mask = 0xFFFFF & ~2; l.shadow_enabled = x > 0.0; l.shadow_caster_mask = 0xFFFFF & ~2; P992Headlamp.fit(l); car.add_child(l); beams.append(l)
 
 func _rebase(e: Dictionary, force := false) -> void:
 	if not force and absf(e.x - origin[0]) < REBASE_M and absf(e.z - origin[2]) < REBASE_M: return
@@ -155,11 +155,13 @@ func _frame(delta: float, eager: bool) -> void:
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
-	for l in beams: l.visible = rig.night > 0.15 or float(w.get("rain", 0.0)) > 0.3; l.light_energy = 9.0
+	for l in beams: l.visible = rig.night > 0.15 or float(w.get("rain", 0.0)) > 0.3; rig.set_candela(l, P992Headlamp.PEAK)
 	probe.follow(car.transform, e.speed, delta)
 	var c := cam.global_position; var ambient := Color(1, 1, 1) * lerpf(1.4, 0.05, rig.night)
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	var near: PackedFloat64Array = director.route_ahead(260.0, 10.0); rig.travel(car.position, near, origin, delta)
+	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
