@@ -1,23 +1,29 @@
 # Light API (track rt/light), Godot 4.8 Forward+
-Files run from `Runtime/app/light/` (`res://light`). Tests and tools: `Runtime/light/`. **Nothing here has run on the Mac: every cost is an expectation, not a measurement.**
+Source: `Runtime/light/p992_light/`; `Runtime/app/tools/plug_in.sh` copies it to `res://light`. **Nothing here has run on the Mac: every cost is an expectation, not a measurement.**
 
 ## In the app
-`core/environment.gd` is one line: `class_name SkyRig extends "res://light/app_rig.gd"`. `main.gd` calls
-| Call | When |
-|---|---|
-| `rig.update(utc, lat, lon, weather, delta)` | every frame; `weather` = the director's dictionary (`cloud rain snowfall fog humidity wind_x wind_z`, optional `dust`). Values are eased over 15 s, a clock jump over 4 min rebuilds the sky at once |
-| `rig.travel(car_pos, route, origin, delta)` | after the car moved; `route` = `director.route_ahead(260, 10)`. Moves the reflection and bounce probes and the street lamps |
-| `rig.cut()` | after a jump of the car |
-| `rig.set_candela(light, cd)` | gives any lamp a real strength, whether or not the project uses physical units |
-Fields: `sun_dir moon_dir night env sun moon ev lamp_level enclosed` (set `enclosed` 0..1 in tunnels) `ev_bias` (stops) `sun_klux sky_klux`. `night` follows measured light, not the clock: lamps come on under a storm too.
+`core/sky_rig.gd` extends `res://light/app_rig.gd`. The app calls only `rig.update(utc, lat, lon, weather, delta)`; the rig reads `car`, `director`, `origin`, `tiles` and `standins` from its parent node for probes and lamps. `weather` = the director's dictionary (`cloud rain snowfall fog humidity wind_x wind_z`, optional `dust`), eased over 15 s; a clock jump over 4 min rebuilds the sky at once.
+Useful: `rig.cut()` after a jump of the car, `rig.set_candela(light, cd)` for any lamp of real strength, fields `sun_dir moon_dir night ev lamp_level enclosed` (0..1, set it in tunnels) `ev_bias` (stops) `sun_klux sky_klux vis`. `night` follows measured light, not the clock.
+The rig sets fog itself. Do not enable volumetric fog without a density: Godot's default of 0.05 is thick murk (the lab's fault 1).
 
 ## For the other tracks
-- **Lamps (worldgen, streets):** put a Node3D in group `p992_lamps` with meta `lamps` = `Array[Transform3D]` (lamp heads in the node's space, -Y down) and meta `kind` = `led led_warm sodium path`. The rig turns the nearest 28 into real lights and draws the rest as light pools and glowing heads up to 1.4 km. Do not add your own lights.
+- **Lamps (worldgen, streets):** nothing to do for posts of rt/streets: every MultiMeshInstance3D under the tiles named `lamp_*` or `signal_mast_lamp*` is found and lit (new assets: add the head to `POST` in `street_lamps.gd`). Anything else: put a Node3D in group `p992_lamps` with meta `lamps` = `Array[Transform3D]` (lamp heads in the node's space, -Y down) and meta `kind` = `led led_warm sodium path`. The rig turns the nearest 28 into real lights and draws the rest as light pools and glowing heads up to 1.4 km. Do not add your own lights.
+- **Lit windows (worldgen, please use):** `global uniform float p992_lit_home, p992_lit_office, p992_lit_shop;` = share of windows lit now, following the hour. A window is lit while its own fixed random number is below the share, so rooms go on and off one by one. Until then your fixed 0.46 stays all night. The rig adds these globals at start; `project.godot` should declare them too.
 - **Windows:** `facade_glass.gdshader`, or include `windows.gdshaderinc` and call `p992_room(...)`: rooms with depth, curtains, floors that switch together. UV in metres.
 - **Head lamps:** `P992Headlamp.fit(spot)` then `rig.set_candela(spot, P992Headlamp.PEAK)`: low-beam cut-off as a projector picture.
 - **Real brightness (nits):** office window 100 to 400, home 30 to 150, shop window 300 to 1500, neon 500 to 3000, LED screen 1500 to 5000 at night, tail lamp 300 to 1000. In materials multiply by `rig.kcd_to_picture() / 1000` while the project runs without physical units.
 - **Reflection probes:** leave out the real sun with `cull_mask = ... & ~P992Light.LAYER_EYE`; probes see a twin sun without highlights. Otherwise one glinting window lights the whole street (seen at 09:00).
 - **Albedo:** asphalt .06 to .12, concrete .3 to .45, white paint .7 to .8. No baked light, no blue-tinted shade.
+
+## City data: `Runtime/places/<slug>/light.json`
+Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cities into `data/cities.json`).
+| Key | Meaning | Used |
+|---|---|---|
+| `lamps` | post asset -> kind: `led led_warm led_cool sodium sodium_soft path` | yes |
+| `windows.home`, `.office` | `{"hour": share lit}`, straight lines between, closed over midnight | published, waits for worldgen |
+| `shop_close` | hour, may pass 24 | published, waits for worldgen |
+| `balance_k`, `city_glow` | white balance after dark; share of the sky glow | yes |
+| `flood` (`share`, `colors`, `nits`), `signs` (`density`, `nits`) | facades flooded in one colour; signs | **not yet** |
 
 ## Stand-alone
 `var r := P992Light.new(); r.set_place("miami"); r.set_weather("broken", 120.0); r.set_time({"year":2026,"month":12,"day":25}, 17.5); add_child(r)`. Weather ids as in World/SKY_API.md. `r.snap()` after a jump.
