@@ -11,7 +11,7 @@ class Signs:
     """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font)."""
     def __init__(self, root, size=2048):
         from PIL import Image
-        self.root = root; self.size = size; self.im = Image.new("L", (size, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8
+        self.root = root; self.size = size; self.im = Image.new("L", (size, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
 
     def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
         from PIL import Image, ImageDraw, ImageFont
@@ -31,16 +31,17 @@ class Signs:
             else: d.text((pad - b[0], pad - b[1]), txt, 255, f)
         S = float(self.size)
         if vertical:        # tall pieces stand side by side in the lower band of the sheet
-            if self.vx + w > self.size - 8 or h > 880: raise SystemExit("sign sheet is full (tall)")
-            self.im.paste(g, (self.vx, 1160)); r = (self.vx / S, (1160 + h) / S, (self.vx + w) / S, 1160 / S, w / h); self.vx += w + 8; self.done[k] = r; return r
+            if self.vx + w > self.size - 8 and self.vy == 1130: self.vx = 8; self.vy = 1590
+            if self.vx + w > self.size - 8 or h > 455: raise SystemExit("sign sheet is full (tall)")
+            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / S, (self.vx + w) / S, self.vy / S, w / h); self.vx += w + 6; self.done[k] = r; return r
         if self.x + w > self.size - 8: self.x = 8; self.y += self.rowh + 8; self.rowh = 0
-        if self.y + h > 1150: raise SystemExit("sign sheet is full")
+        if self.y + h > 1125: raise SystemExit("sign sheet is full")
         self.im.paste(g, (self.x, self.y))
         r = (self.x / S, (self.y + h) / S, (self.x + w) / S, self.y / S, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
 
     def save(self, path):
         from PIL import Image, ImageFilter
-        halo = self.im.filter(ImageFilter.GaussianBlur(11)).point(lambda v: min(255, int(v * 1.5)))
+        halo = self.im.filter(ImageFilter.GaussianBlur(8)).point(lambda v: min(255, int(v * 1.5)))
         Image.merge("RGB", (self.im.filter(ImageFilter.GaussianBlur(1.2)), halo, Image.new("L", self.im.size, 0))).save(path)
 
 
@@ -222,7 +223,12 @@ def porch(m, plan, a, b, depth, floor, roof_h, col, trim, key, steps=(None, 3.0)
         base = plan.P(x, floor + wall_h, depth - 0.11); top = roof_h - roof_th
         if abs(x - sc) < sw / 2 - 0.05: base = plan.P(x, floor, depth - 0.11)
         m.lod = (0, 3)
+        if posts == "none": continue      # cantilevered canopy
         if posts == "round": m.cyl("stucco", base, plan.P(x, top, depth - 0.11), 0.15, 0.15, trim, 12, (0, 0))
+        elif posts == "piers":      # heavy piers with a stepped head
+            m.box("stucco", (base + plan.P(x, top, depth - 0.11)) / 2, (0.62, top - base[1], 0.5), col, plan.yaw(x)); m.lod = (0, 1)
+            for q in range(3): m.box("stucco", plan.P(x, top - 0.12 - q * 0.16, depth - 0.11), (0.7 + 0.0 * q, 0.06, 0.58), trim, plan.yaw(x))
+            continue
         else: m.box("stucco", (base + plan.P(x, top, depth - 0.11)) / 2, (0.32, top - base[1], 0.32), trim, plan.yaw(x))
         m.lod = (0, 1); m.cyl("stucco", plan.P(x, top - 0.1, depth - 0.11), plan.P(x, top, depth - 0.11), 0.2, 0.2, trim, 12, (1, 0))
     R = rad; e = 0.45; poly = [(a - 0.1, 0.0)]
