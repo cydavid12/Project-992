@@ -1,0 +1,26 @@
+diff --git a/Runtime/app/director/traffic_sim_next.gd b/Runtime/app/director/traffic_sim_next.gd
+index 944e7ea..2ed6373 100644
+--- a/Runtime/app/director/traffic_sim_next.gd
++++ b/Runtime/app/director/traffic_sim_next.gd
+@@ -794,7 +794,7 @@ func _drive(i: int, dt: float) -> void:
+ 							wall = st[q] - f
+ 							break
+ 						has = false
+-			if ego and has and lamp and off > 0.0:                 # too late to stop: then it does not slow down of its own accord either before it is over the line
++			if has and lamp and off > 0.0:                         # too late to stop: then it does not slow down of its own accord either before it is over the line
+ 				var left := g.until_red(c, now) - 0.6
+ 				if left < 12.0:
+ 					vt = maxf(vt, minf(vi, off / maxf(left, 0.1)))
+@@ -1057,8 +1057,10 @@ func _sweeps(i: int, vi: float) -> float:
+ 		if Vector2(q.x, q.z).distance_squared_to(me[0]) > pow(reach + 14.0, 2.0):
+ 			return 1e9
+ 		var now_b := _box(i, odo[i])
+-		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
+-			return 1e9
++		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0:             # the Porsche is behind it; a long one swings out, but not when the Porsche follows it in its lane
++			var k0: int = path[0].rfind(lane_of(i))
++			if ln[i] < 6.0 or k0 >= pi[0] and start[0][k0] + s_of(i) - ln[i] > odo[0] - 0.5:
++				return 1e9
+ 		var both := still[i] >= 4.0 and still[0] >= 4.0
+ 		var spare := 0.15 if both and (i != blocker or still[0] < 20.0) else 1.0                   # both standing: squeeze past slowly rather than wait for each other for ever
+ 		if _meet(now_b, ln[i], wd[i], me, ln[0], wd[0]):
