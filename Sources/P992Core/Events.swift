@@ -181,9 +181,16 @@ public struct EventSpec: Hashable, Codable, Sendable {
 
     /// Why this clip cannot be used with its loop, or nil.
     func problem(_ clip: Segment, loop: Segment?) -> String? {
-        guard let loop, loop.kind == .loop else { return "no loop \(self.loop)" }
+        guard let loop, loop.kind.isRoad else { return "no loop or chapter \(self.loop)" }
         guard clip.frameRate == loop.frameRate, clip.frameRate.isValid else { return "frame rate differs from the loop's" }
         let n = loop.frameCount
+        if loop.kind == .chapter {
+            // A chapter does not repeat, and the chapters after it must still end on time.
+            if start + covered(loopFrames: n) > n { return "runs past the end of its chapter" }
+            if form == .branch, (rejoinFrame ?? 0) <= (exitFrame ?? 0) || (exitFrame ?? 0) == 0 || clip.frameCount != covered(loopFrames: n) {
+                return "a branch of a chapter must last exactly as long as the frames it replaces"
+            }
+        }
         if let hours, !hours.isValid { return "hours must be two different values in 0...24" }
         if months.contains(where: { !(1...12).contains($0) }) { return "months are 1...12" }
         if !(minimumGap >= 0) || !minimumGap.isFinite { return "minimumGap must not be negative" }
@@ -281,11 +288,14 @@ struct EventBlock {
     var rareChance: Double?
     /// Frame at which the visit itself begins, when that is later than a whole slot before the end.
     var begins = 0
+    /// Chapters: the stretches of road in this block in place of `passes`, which always start a loop at frame 0.
+    var spans: [Span]?
+    struct Span { let loop: Int, begin: Int, from: Int, to: Int }
 
     static func odds(_ e: EventSpec, _ rareChance: Double?) -> Double? { e.chance ?? (e.rarity == .rare && !e.secret ? rareChance : nil) }
     private func odds(_ e: EventSpec) -> Double? { Self.odds(e, rareChance) }
 
-    private var first: Int { max(max(0, length - frames(RouteSchedule.slotSeconds)) + frames(RouteSchedule.arrivalJoinSeconds), begins) }
+    private var first: Int { spans != nil ? begins : max(max(0, length - frames(RouteSchedule.slotSeconds)) + frames(RouteSchedule.arrivalJoinSeconds), begins) }
     private var last: Int { length - frames(Self.clear) }
     private func frames(_ seconds: Double) -> Int { Int((seconds * rate).rounded()) }
     private func covered(_ s: Segment) -> Int { s.event!.covered(loopFrames: loops.first { $0.id == s.event!.loop }!.frameCount) }
@@ -455,6 +465,17 @@ struct EventBlock {
     private func place(_ s: Segment, after: Int, target: Int, until: Int, shift: Int) -> PlacedEvent? {
         let e = s.event!
         var begin = 0, found: PlacedEvent?
+        if let spans {
+            let n = e.start, length = s.frameCount
+            for x in spans where loops[x.loop].id == e.loop && n >= x.from && n + length <= x.to {
+                let start = x.begin + n - x.from
+                if start > until { break }
+                if start < after { continue }
+                found = PlacedEvent(segment: s, spec: e, start: start, content: start, covered: length)
+                if start >= target { break }
+            }
+            return found
+        }
         for i in passes {
             let loop = loops[i]
             defer { begin += loop.frameCount }

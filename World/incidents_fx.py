@@ -184,9 +184,11 @@ def crumple(ob, car, sim, seed=0, top=.85, amount=1., dead=None):
     if sim.dmax.max() < .015:
         return None
     M = np.array(car.matrix_world.inverted() @ ob.matrix_world); src = ob.data; n = len(src.vertices); co = np.empty(3 * n, np.float32); src.vertices.foreach_get("co", co); co = co.reshape(-1, 3); W = co @ M[:3, :3].T + M[:3, 3]
-    q = W[:, :2] - [0, sim.b]; rim, nn, D = sim.rim, sim.rim_n, sim.dmax * amount; d2 = ((q[:, None] - rim[None]) ** 2).sum(-1) if n < 2e5 else None; w = np.exp(-d2 / (2 * .16 ** 2)) + 1e-9 * np.exp(-d2 / 2) + 1e-30
-    d1 = d2.min(1); w = np.exp(-(d2 - d1[:, None]) / (2 * .20 ** 2)); w /= w.sum(1, keepdims=True); d = w @ D; nv = w @ nn; nv /= np.linalg.norm(nv, axis=1, keepdims=True) + 1e-9
-    deep = np.einsum("ij,ij->i", (w @ rim) - q, nv).clip(0); zone = 2.4 * d + .18; f = np.clip(1 - deep / zone, 0, 1); f = f * f * (3 - 2 * f); hz = S.smooth(top + .45, top - .05, W[:, 2]); push = d * f * hz
+    q = W[:, :2] - [0, sim.b]; rim, nn, D = sim.rim, sim.rim_n, sim.dmax * amount; d, nv, deep = np.empty(n), np.empty((n, 2)), np.empty(n)
+    for a in range(0, n, 50000):                             # in blocks: a full table of distances does not fit in memory for dense bodies
+        p = q[a:a + 50000]; d2 = ((p[:, None] - rim[None]) ** 2).sum(-1); w = np.exp(-(d2 - d2.min(1)[:, None]) / (2 * .20 ** 2)); w /= w.sum(1, keepdims=True); v = w @ nn; v /= np.linalg.norm(v, axis=1, keepdims=True) + 1e-9
+        d[a:a + 50000], nv[a:a + 50000], deep[a:a + 50000] = w @ D, v, np.einsum("ij,ij->i", (w @ rim) - p, v).clip(0)
+    zone = 2.4 * d + .18; f = np.clip(1 - deep / zone, 0, 1); f = f * f * (3 - 2 * f); hz = S.smooth(top + .45, top - .05, W[:, 2]); push = d * f * hz
     if push.max() < .012:
         return None
     g = np.random.default_rng([seed, 88]); fold = 0.

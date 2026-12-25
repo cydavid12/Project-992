@@ -105,6 +105,7 @@ class Segment:
         self.kerb_drops = first(d, "kerb_drops", default=[])
         self.patches = first(d, "patches", default={"per_km": 6})
         self.marks = first(d, "marks", default=[])
+        self.wear = first(d, "wear", default=1.0)            # cracks, tar, tyre marks, litter: number or {level, tar_long, ...}
         self.studs = first(d, "studs")
         self.posts = first(d, "posts")
         self.loop = bool(first(d, "loop", default=False))

@@ -9,7 +9,7 @@ if HERE not in sys.path:
 import body_surf as bs
 from body_surf import Mesh, closest, fillet, grid, join, nrm, relax, resample, smooth01
 
-GAP, R = .00175, .0013
+GAP, R = .00195, .0016
 W = GAP + R
 
 
@@ -143,6 +143,15 @@ SEEDS = dict(
     lamp=(.70, 2.95, .70), tail=(.3, -.88, .74), intake=(.86, .40, .68), louvre=(.87, 2.45, .78), nostril=(.25, 2.9, .70), handle=(.85, .85, .69), fblack=(0, 3.47, .25), rblack=(0, -1.0, .40))
 
 
+def haunch_tip(P):
+    """Outward flare of the shoulder where the bumper meets the arch (direct_back and _BKOS0298): the tip stands as wide as the blade
+    below it and overhangs the opening through which the tyre shows. The body data stops up to 36 mm short of the photographs here."""
+    x, y, z = np.asarray(P, float).T
+    a = np.interp(-y, [.08, .14, .20, .26, .32, .36, .40, .44, .50, .56, .62, .68], [0, .003, .011, .020, .029, .034, .036, .033, .023, .011, .003, 0])
+    a = a * smooth01((x - .79) / .07) * smooth01((z - .540) / .060) * smooth01((.780 - z) / .155)
+    return np.stack([a, 0 * a, 0 * a], 1)
+
+
 def fair_bumper(M, crease):
     """Rear bumper as y = f(x, height above its shoulder line): at every height the plan curve becomes one even polynomial
     across the car, which takes the lateral waves out of the shoulder without touching its cross-section."""
@@ -212,6 +221,10 @@ def panels(quality="draft", log=None):
     for i in np.where((rp[:, 2] > .50) & (rp[:, 0] < .76))[0]:
         q = np.sum((M.V[k][:, [0, 2]] - rp[i, [0, 2]]) ** 2, 1); j = np.argsort(q)[:6]; w = 1 / (q[j] + 1e-7); rp[i, 1] = w @ M.V[k][j, 1] / w.sum()
     C = d["curves"] = {**C, "rpaint": rp.tolist()}
+    tip = lambda P: (P[:, 0] > .77) & (P[:, 1] < -.06) & (P[:, 1] > -.70) & (P[:, 2] > .52) & (P[:, 2] < .80)
+    M.refine(tip, .009)
+    M.displace(lambda P, N: haunch_tip(P))
+    C = d["curves"] = {k: (np.asarray(v, float) + haunch_tip(v)).tolist() for k, v in C.items()}
     M.fair(zone, .07, .0025)
     sheet = fair_door(M, d.get("door_sheet"))
     if quality == "sheet":
@@ -278,12 +291,14 @@ def curtain(C, vec, rows=6, step=.012, toward=None):
     return grid(P)
 
 
-def liner(yc, zc, r, x_out, x_in, a0, a1):
+def liner(yc, zc, r, x_out, x_in, a0, a1, vent=None):
+    """wheel-house shell. vent = (angle, x): beyond that angle the shell stops at x, so the tyre shows through the rear arch opening."""
     a = np.radians(np.linspace(a0, a1, 72)); k = .035
     pr = [(x_out, r)] + [(x, r + .004 * np.sin(np.pi * (x_out - x) / (x_out - x_in))) for x in np.linspace(x_out - .01, x_in + k, 9)]
     pr += [(x_in + k - k * np.sin(t), r - k + k * np.cos(t)) for t in np.linspace(.2, np.pi / 2, 6)] + [(x_in, q) for q in np.linspace(r - k - .03, .02, 5)]
     pr = np.array(pr)
-    P = np.stack([np.stack([pr[:, 0], yc + pr[:, 1] * np.cos(t), zc + pr[:, 1] * np.sin(t)], 1) for t in a])
+    lim = lambda t: x_out if vent is None else x_out + (vent[1] - x_out) * smooth01((np.degrees(t) - vent[0]) / 7)
+    P = np.stack([np.stack([np.minimum(pr[:, 0], lim(t)), yc + pr[:, 1] * np.cos(t), zc + pr[:, 1] * np.sin(t)], 1) for t in a])
     return grid(P)
 
 
@@ -529,7 +544,7 @@ def parts(quality="draft"):
     add("Louvre_Well", grid(c[:, None] + O[:, None] * .0036 - N[:, None] * np.linspace(.0045, .052, 8)[None, :, None], closed_u=True), "UnderbodyBlack")
     # wheel arches and closing walls
     add("Liner_F", liner(2.450, .309, .403, .900, .585, -25, 205), "UnderbodyBlack")
-    add("Liner_R", liner(-.003, .325, .421, .915, .545, -25, 205), "UnderbodyBlack")
+    add("Liner_R", liner(-.003, .325, .421, .915, .545, -25, 205, vent=(134, .800)), "UnderbodyBlack")
     add("Wall_FR", curtain(net["fend_rear"][0], (-.30, 0, 0)), "UnderbodyBlack")
     add("Wall_FF", curtain(net["bumper_arch"][0], (-.28, 0, 0)), "UnderbodyBlack")
     add("Wall_RR", curtain(net["rtips"][0], (-.26, 0, 0)), "UnderbodyBlack")
