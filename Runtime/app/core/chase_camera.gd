@@ -1,8 +1,8 @@
 class_name ChaseCamera extends Camera3D
 ## Camera behind the car. Frame-rate independent; the same drive gives the same picture. Position is relative to the car, so moving the
 ## origin never shakes it.
-var distance := 6.6
-var height := 1.75
+var distance := 7.2      # with the height: the car takes a third of the picture's width, road and traffic the rest (LOOK.md, target 1; before 6.6 and 1.75)
+var height := 2.05
 var _yaw := 0.0
 var _pull := 0.0
 var _clock := 0.0

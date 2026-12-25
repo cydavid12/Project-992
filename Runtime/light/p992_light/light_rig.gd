@@ -27,6 +27,7 @@ var weather := {}                    ## the blended weather now shown
 var utc := -1.0                      ## unix time; when set it replaces date and hour for the sky
 var physical := true                 ## follows the project setting use_physical_light_units
 var manual := false                  ## true: the owner calls step(dt) itself
+var air_fx := true                   ## false: no shaft pass and no haze reads (before-pictures, measurements)
 var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
@@ -382,6 +383,7 @@ func _update(dt: float) -> void:
 	air.sun_dir = sd if alt > -1.0 else md
 	air.shade = 1.0 if any_cloud and c.cloud_shade else 0.0
 	_sky_uniforms(sd, md, moon_top, height, any_cloud, pos)
+	_shaft_haze(alt)
 
 ## Rec.709 gains that make light of this colour temperature neutral, brightness kept (as World/sky_atmosphere.py).
 static func white_gains(k: float) -> Vector3:
@@ -430,3 +432,40 @@ func _sky_uniforms(sd: Vector3, md: Vector3, moon_top: float, height: float, any
 		gc.append(_glow_uniform[i][3] if on else Vector3.ZERO)
 	sky_mat.set_shader_parameter("glow", g4)
 	sky_mat.set_shader_parameter("glow_color", gc)
+
+## Screen-space shafts: the sun's shadow atlas is not available to a compositor effect. Gain dies at noon and at night so the pass is not dispatched.
+func _shaft_haze(alt: float) -> void:
+	var c: Dictionary = P992Presets.TABLE[quality]
+	var n: int = int(c.shafts) if air_fx else 0
+	var haze_on: float = float(c.haze) if air_fx else 0.0
+	lens.sun_dir = state.sun_dir
+	lens.fx_time = clock
+	var w := weather
+	var vis_km := float(w.get("vis_km", vis / 1000.0))
+	var dust := float(w.get("dust", 0.0))
+	var rain := float(w.get("rain", 0.0))
+	var snow := float(w.get("snow", 0.0))
+	var wet := float(w.get("wet", maxf(rain, snow)))
+	var cover := float(w.get("cover", 0.0))
+	var layered := float(w.get("layered", 0.0))
+	var direct := float(w.get("direct", 1.0))
+	var low := smoothstep(-0.5, 2.0, alt) * exp(-pow(maxf(alt - 7.0, 0.0) / 16.0, 2.0))
+	var murk := clampf(dust * 1.5 + rain * 0.7 + smoothstep(28.0, 8.0, vis_km) * 0.85, 0.0, 1.0)
+	var airf := lerpf(0.42, 1.0, murk) * lerpf(1.0, 0.35, cover * layered) * lerpf(1.0, direct, 0.55)
+	var gain := low * airf
+	if n == 0 or alt < -0.4 or gain < 0.04: gain = 0.0; n = 0
+	lens.shaft_samples = n
+	lens.shaft_gain = gain * 2.4   # capped and averaged; the film curve hides anything much smaller at a low sun
+	var dry := 1.0 - clampf(maxf(rain, maxf(wet, snow)), 0.0, 1.0)
+	var sunheat := smoothstep(12.0, 36.0, alt) * direct * dry
+	var temp := _temp_c()
+	var heat := sunheat * smoothstep(18.0, 36.0, temp + 18.0 * sunheat)
+	lens.haze_road = 1.65 * haze_on * heat
+
+## Director weather carries temperature; a table weather does not, so estimate it. Miami in December lands near 14 °C.
+func _temp_c() -> float:
+	if weather.has("temp_c") and float(weather.temp_c) > -80.0: return float(weather.temp_c)
+	var lat := absf(float(place.get("lat", 25.0)))
+	var season := cos((int(date.month) - 7) * PI / 6.0)
+	if float(place.get("lat", 25.0)) < 0.0: season = -season
+	return 30.0 - 0.35 * lat + 8.0 * season - 6.0 * float(weather.get("rain", 0.0))
