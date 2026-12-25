@@ -8,14 +8,27 @@ WHITE = lin("#f1efe8")
 
 
 class Signs:
-    """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font)."""
-    def __init__(self, root, size=2048):
-        from PIL import Image
-        self.root = root; self.size = size * 2; self.hsize = size; self.im = Image.new("L", (size * 2, size), 0); self.x = 8; self.y = 8; self.rowh = 0; self.done = {}; self.vx = 8; self.vy = 1130
+    """One sheet of invented lettering per place: red = letters, green = their halo. Fonts are the project's open ones (cache/stores/font).
+    The sheet is 4096 px wide and grows downwards, shelf by shelf, as lettering is added (texel density stays), up to VH rows. V is stored against VH;
+    neon.gdshader multiplies it by v_scale = VH / height of the saved sheet (godot/pack.gd sets it)."""
+    W = 4096; VH = 8192
+
+    def __init__(self, root):
+        self.root = root; self.done = {}; self.shelves = []; self.pieces = []; self.bottom = 8
+
+    def _place(self, w, h):
+        if w > self.W - 16: raise SystemExit("sign is wider than the sheet: %d px" % w)
+        best = None
+        for sh in self.shelves:      # [y, height, next x]: the lowest shelf that fits without wasting more than a quarter of its height
+            if h <= sh[1] and sh[1] - h <= max(12, 0.25 * sh[1]) and sh[2] + w <= self.W - 8 and (best is None or sh[1] < best[1]): best = sh
+        if best is None:
+            if self.bottom + h + 8 > self.VH: raise SystemExit("sign sheet is full (%d x %d px)" % (self.W, self.VH))
+            best = [self.bottom, h, 8]; self.shelves.append(best); self.bottom += h + 8
+        x = best[2]; best[2] += w + 8; return x, best[0]
 
     def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
         from PIL import Image, ImageDraw, ImageFont
-        k = (txt, font, px, vertical)
+        k = (txt, font, px, vertical, spacing)
         if k in self.done: return self.done[k]
         f = ImageFont.truetype(os.path.join(self.root, "cache/stores/font", font + ".ttf"), px); pad = 22
         if vertical:
@@ -29,20 +42,15 @@ class Signs:
                 x = pad - b[0]
                 for c in txt: d.text((x, pad - b[1]), c, 255, f); x += f.getlength(c) + spacing
             else: d.text((pad - b[0], pad - b[1]), txt, 255, f)
-        S = float(self.size); T = float(self.hsize)
-        if vertical:        # tall pieces stand side by side in the lower band of the sheet
-            if self.vx + w > self.size - 8 and self.vy == 1130: self.vx = 8; self.vy = 1590
-            if self.vx + w > self.size - 8 or h > 455: raise SystemExit("sign sheet is full (tall)")
-            self.im.paste(g, (self.vx, self.vy)); r = (self.vx / S, (self.vy + h) / T, (self.vx + w) / S, self.vy / T, w / h); self.vx += w + 6; self.done[k] = r; return r
-        if self.x + w > self.size - 8: self.x = 8; self.y += self.rowh + 8; self.rowh = 0
-        if self.y + h > 1125: raise SystemExit("sign sheet is full")
-        self.im.paste(g, (self.x, self.y))
-        r = (self.x / S, (self.y + h) / T, (self.x + w) / S, self.y / T, w / h); self.x += w + 8; self.rowh = max(self.rowh, h); self.done[k] = r; return r
+        x, y = self._place(w, h); self.pieces.append((g, x, y)); S = float(self.W); T = float(self.VH)
+        r = (x / S, (y + h) / T, (x + w) / S, y / T, w / h); self.done[k] = r; return r
 
     def save(self, path):
         from PIL import Image, ImageFilter
-        halo = self.im.filter(ImageFilter.GaussianBlur(8)).point(lambda v: min(255, int(v * 1.5)))
-        Image.merge("RGB", (self.im.filter(ImageFilter.GaussianBlur(1.2)), halo, Image.new("L", self.im.size, 0))).save(path)
+        H = max(1024, -(-self.bottom // 512) * 512); im = Image.new("L", (self.W, H), 0)
+        for g, x, y in self.pieces: im.paste(g, (x, y))
+        halo = im.filter(ImageFilter.GaussianBlur(8)).point(lambda v: min(255, int(v * 1.5)))
+        Image.merge("RGB", (im.filter(ImageFilter.GaussianBlur(1.2)), halo, Image.new("L", im.size, 0))).save(path); return H
 
 
 def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, **kw):
@@ -57,6 +65,16 @@ def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, **
         q2 = [c - right * w / 2 * 1.25 - up * height * g, c + right * w / 2 * 1.25 - up * height * g, c + right * w / 2 * 1.25 + up * height * g, c - right * w / 2 * 1.25 + up * height * g]
         m.quad("glow", [p + n * 0.012 for p in q2], col, ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(0.55, 1))
     m.lod = keep; return w
+
+
+def bulb(m, p, col=None, r=0.07, power=1.0, bead=0.009):
+    """One small lamp of a string of lights: a grey glass bead (day) and a round warm point with a soft halo turned to the camera (night, bulb.gdshader).
+    r = reach of the halo in metres. The four corners sit a millimetre round p; the shader opens them towards the camera."""
+    p = np.asarray(p, float); col = col or lin("#ffc98a"); keep = m.lod
+    if bead:
+        m.lod = (0, 0); m.lathe("lamp", p - (0, bead, 0), [(0.0, 0.0), (bead * 0.8, bead * 0.4), (bead, bead), (bead * 0.8, bead * 1.6), (0.0, bead * 2)], col, 6, uv2=(0.1, 0))
+    m.lod = (0, 1); c = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    m.add("bulb", [p + (u * 0.001, 0, v * 0.001) for u, v in c], [(0, 1, 0)], c, [(0, 1, 2), (0, 2, 3)], list(col[:3]) + [1.0], [(r, power)] * 4); m.lod = keep
 
 
 def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valance=0.24, bay=1.3, frame=True, d=0.0):
@@ -85,14 +103,14 @@ def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valan
             s = a + (b - a) * k / nb; m.tube("metal", [plan.P(s, h - 0.03, d + 0.03), plan.P(s, h - drop - 0.02, d + out)], 0.016, fc, 5)
             m.tube("metal", [plan.P(s, h - drop - 0.5, d + 0.03), plan.P(s, h - drop - 0.02, d + out)], 0.014, fc, 5)
         m.tube("metal", [plan.P(s, h - drop - 0.02, d + out) for s in plan.breaks(a, b)], 0.016, fc, 5)
-        nbulb = int((b - a) / 0.45); m.lod = (0, 0)
-        for k in range(nbulb): s = a + (k + 0.5) * (b - a) / nbulb; m.box("lamp", plan.P(s, h - drop - 0.07 - 0.02 * math.sin(k * 1.3), d + out - 0.03), (0.045, 0.06, 0.045), lin("#ffcf8a"), uv2=(0.5, 0))
+        nbulb = int((b - a) / 0.7)
+        for k in range(nbulb): s = a + (k + 0.5) * (b - a) / nbulb; bulb(m, plan.P(s, h - drop - 0.07 - 0.02 * math.sin(k * 1.3), d + out - 0.03), r=0.08)
     m.lod = keep
 
 
-def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp=True):
+def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp=True, rot=None):
     """Market umbrella: canopy with straight edges between ribs, a little sag, loose valance, pole, ribs, base."""
-    rr = rnd(key, "umb"); c = np.asarray(c, float); rot = rr.uniform(0, 2 * math.pi) if n > 4 else math.pi / 4 + rr.uniform(-0.1, 0.1)
+    rr = rnd(key, "umb"); c = np.asarray(c, float); rot = (rr.uniform(0, 2 * math.pi) if n > 4 else math.pi / 4 + rr.uniform(-0.1, 0.1)) if rot is None else rot + math.pi / n + rr.uniform(-0.03, 0.03)
     per = 4; cols = n * per + 1; rows = 5; rise = 0.33 * r if n > 4 else 0.28 * r; tilt = np.array([rr.uniform(-0.03, 0.03), 0, rr.uniform(-0.03, 0.03)])
     P = np.zeros((rows + 2, cols, 3)); C = np.zeros((rows + 2, cols, 4)); UV = np.zeros((rows + 2, cols, 2))
     for j in range(cols):
@@ -108,8 +126,27 @@ def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp
         t = 2 * math.pi * k / n + rot; tip = c + (math.cos(t) * r, h - rise, math.sin(t) * r)
         m.tube("metal", [c + (0, h - 0.02, 0), tip], 0.011, pc, 4); m.tube("metal", [c + (0, h - rise - 0.45, 0), c + (math.cos(t) * r * 0.5, h - rise * 0.52, math.sin(t) * r * 0.5)], 0.009, pc, 4)
     if lamp and rr.random() < 0.6:
-        for k in range(4): t = k * math.pi / 2 + rot; m.box("lamp", c + (math.cos(t) * 0.25, h - rise - 0.38, math.sin(t) * 0.25), (0.06, 0.06, 0.06), lin("#ffd9a0"), uv2=(0.6, 0))
+        for k in range(4): t = k * math.pi / 2 + rot; bulb(m, c + (math.cos(t) * 0.25, h - rise - 0.38, math.sin(t) * 0.25), lin("#ffd9a0"), r=0.11, power=1.2, bead=0.016)
     m.lod = keep
+
+
+def cafe_rows(m, S, plan, x0, x1, d0, d1, cols, key, half=1.5, cloth=None):
+    """The pavement cafe of the real street: square market umbrellas edge to edge, in rows from the front out towards the kerb, the tables in their shade."""
+    rr = rnd(key, "rows"); nrow = max(1, round((d1 - d0) / (2 * half))); ncol = max(1, round((x1 - x0) / (2 * half))); ps = (x1 - x0) / ncol; pd = (d1 - d0) / nrow
+    v = plan.V((x0 + x1) / 2, (1, 0, 0)); yaw = math.atan2(v[2], v[0]); keep = m.lod
+    for i in range(nrow):
+        for j in range(ncol):
+            s = x0 + (j + 0.5) * ps; d = d0 + (i + 0.5) * pd; c = plan.P(s, 0.0, d); col = cols[(j // 3 + i) % len(cols)] if len(cols) > 2 else cols[i % len(cols)]
+            m.lod = (0, 3); umbrella(m, c, min(half, ps / 2 - 0.04, pd / 2 - 0.04) / math.cos(math.pi / 4), 2.95 + rr.uniform(-0.12, 0.12), col, (key, i, j), n=4, lamp=False, pole=lin("#d8d6cf"), rot=yaw)
+            for sg in (-1, 1):       # two tables under each canopy, clear of its pole
+                ts = s + sg * ps * 0.25 + rr.uniform(-0.1, 0.1); td = d + rr.uniform(-0.35, 0.35); p = plan.P(ts, 0.0, td); m.lod = (0, 1)
+                if rr.random() < 0.3: S.obj("ph_cafe_set", p, plan.yaw(ts) + rr.uniform(-0.2, 0.2)); continue
+                table(m, p, (key, "rt", i, j, sg), cloth if rr.random() < 0.6 else None)
+                for q in (-1, 1):
+                    cp = plan.P(ts + rr.uniform(-0.08, 0.08), 0.0, td + q * 0.6); cy = plan.yaw(ts) + (math.pi if q > 0 else 0) + rr.uniform(-0.4, 0.4)
+                    if rr.random() < 0.5: S.obj("chair_wood", cp, cy)
+                    else: chair(m, cp, cy, key=(key, i, j, sg, q))
+    m.lod = keep; return d0 + nrow * pd
 
 
 def hedge(m, plan, a, b, d0, d1, h0, h1, col=None, key=0):
@@ -272,8 +309,10 @@ def shade(m, c, rx, rz, depth=0.45, yaw=0.0, band=False, h=0.025):
     m.quad("shade", [c - ex - ez + (0, h, 0), c + ex - ez + (0, h, 0), c + ex + ez + (0, h, 0), c - ex + ez + (0, h, 0)], [1, 1, 1, 1], ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(depth, 1.0 if band else 0.0)); m.lod = keep
 
 
-def pavement_light(m, plan, a, b, d0, d1, col, strength=0.5, h=0.03):
-    """The flood colour on the ground: from the front out to the parking lane and no farther."""
+def pavement_light(m, plan, a, b, d0, d1, col, strength=0.5, h=0.03, band=False):
+    """Light on the ground in front of a house: one soft pool (strongest in its middle, nothing at its rim) between a..b along the front and d0..d1 out from it;
+    band=True is strongest at d0 and gone at d1. Keep d1 short of the kerb: the sheet lies flat and would hang over the gutter."""
+    if b - a < 1.0 or d1 - d0 < 1.0: return
     keep = m.lod; m.lod = (0, 2)
     q = [plan.P(a, h, d0), plan.P(b, h, d0), plan.P(b, h, d1), plan.P(a, h, d1)]
-    m.quad("glow", q, list(col[:3]) + [1], ((-1, 0), (1, 0), (1, 1), (-1, 1)), uv2=(strength, 1)); m.lod = keep
+    m.quad("glow", q, list(col[:3]) + [1], ((-1, 0), (1, 0), (1, 1), (-1, 1)) if band else ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(strength, 1 if band else 0)); m.lod = keep

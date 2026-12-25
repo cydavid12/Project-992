@@ -34,7 +34,7 @@ var ev_bias := 0.0                   ## stops, plus = brighter picture
 var day_lift := 1.05                  ## stops, by day only
 var night_k := 0.0                   ## white balance after dark in kelvin, 0 = by place
 var city_glow := 1.0                 ## share of the sky glow in places.json
-var night_lift := 1.0                ## stops, after dusk
+var night_lift := 0.85                ## stops, after dusk
 var vis := 30000.0                   ## visibility now, metres
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
@@ -127,8 +127,7 @@ func snap() -> void:
 func apply_quality(q: String) -> void:
 	quality = q
 	var c: Dictionary = P992Presets.TABLE[q]
-	_phases = c.cloud_phases
-	_steps = c.cloud_steps
+	gpu.map_size = c.cloud_map   # map by map: each takes the new size and steps when its turn comes to be written (_update)
 	P992Presets.apply(self, c)
 
 func _ready() -> void:
@@ -263,11 +262,13 @@ func _update(dt: float) -> void:
 	var under := lerpf(1.0, w.direct, smoothstep(0.3, 1.0, w.cover))
 	var moon_top: float = 0.00032 * pow(state.moon_illum, 1.6) * smoothstep(-0.02, 0.05, state.moon_dir.y)
 	var city := 0.0
+	var city_rgb := Vector3(1e-6, 0.74e-6, 0.5e-6)
 	_glow_uniform.clear()
 	for g in place.glow:
 		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.022 * city_glow   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
 		_glow_uniform.append([deg_to_rad(g[0]), deg_to_rad(g[1]), k, Vector3(g[3][0], g[3][1], g[3][2])])
 		city += k * 2.0
+		city_rgb += k * Vector3(g[3][0], g[3][1], g[3][2])
 	_low_wind += _wind * (1.0 + w.base / 3500.0) * dt
 	_high_wind += _wind.rotated(0.3) * 3.2 * dt
 	var c: Dictionary = P992Presets.TABLE[quality]
@@ -279,6 +280,9 @@ func _update(dt: float) -> void:
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
 	var burst := _snap > 0 and gpu.ready
 	if _phase == 0 or burst:
+		_phases = c.cloud_phases
+		_steps = c.cloud_steps
+		gpu.resize_map(_maps[2])
 		_meta[_maps[2]] = {"cam": Vector3(pos.x, height, pos.z), "low": _low_wind, "high": _high_wind, "az": heading, "t": clock, "seed": _frame % 97}
 	var m: Dictionary = _meta[_maps[2]]
 	var sd: Vector3 = state.sun_dir
@@ -286,8 +290,8 @@ func _update(dt: float) -> void:
 	var ms: Vector3 = a.sca
 	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
 		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
-		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, 0.0, _phase, _phases, m.az, m.seed, gpu.map_size.x, gpu.map_size.y, _steps, 8000.0,
-		ground.x, ground.y, ground.z, 0, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
+		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, m.seed, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
+		ground.x, ground.y, ground.z, city_rgb.z / city_rgb.x, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
 	var key := PackedFloat32Array([ms.x, ms.y, a.h, a.ext, a.g, fog, w.fog_h, ground.x])
 	var any_cloud: bool = w.cover > 0.0 or w.ci_cover > 0.0
 	if burst:
@@ -348,6 +352,8 @@ func _update(dt: float) -> void:
 	day.y *= 1.0 - 0.045 * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
+	lens.colour = lerpf(1.25, 1.15, lamp_level)   # by day the real pictures carry more colour than ours did (13 against 10)
+	env.glow_mix = lerpf(0.035, 0.05, lamp_level)   # the veil round lamps in night pictures of real cameras is stronger: open aperture, front glass never clean
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud

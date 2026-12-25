@@ -21,20 +21,24 @@ func _run() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(slug).path_join("tiles.json")))
 	var old := {}
 	var wj := out.path_join("world.json")
+	var net: String = info.get("network_md5", ""); var kept := false
 	if FileAccess.file_exists(wj):
-		for t: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(wj)).tiles: old[Vector2i(int(t.x), int(t.y))] = t
+		var oj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(wj)); kept = oj.get("network_md5", "") != net
+		for t: Dictionary in oj.tiles: old[Vector2i(int(t.x), int(t.y))] = t
 	var tiles: Array = []; var total := 0
 	for t: Dictionary in info.tiles:
 		var k := Vector2i(int(t.x), int(t.y))
 		if not part.is_empty() and (k.x < part[0] or k.y < part[1] or k.x > part[2] or k.y > part[3]):
-			if old.has(k): tiles.append(old[k])
+			if old.has(k):
+				tiles.append(old[k])
+				if kept: net = "mixed"
 			continue
 		var lods: Array = []
 		for l: Dictionary in t.lods:
 			var b := _tile(t, l)
 			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}); total += b
 		if not lods.is_empty(): tiles.append({"x": k.x, "y": k.y, "lods": lods} if int(t.lods[0].level) == 0 else {"x": k.x, "y": k.y, "lods": lods, "scenery": true})
-	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "tiles": tiles}
+	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "network_md5": net, "tiles": tiles}
 	var f := FileAccess.open(wj, FileAccess.WRITE); f.store_string(JSON.stringify(w)); f.close()
 	print("packed ", tiles.size(), " tiles, this run ", total / 1048576, " MB in memory, shared textures ", tex_bytes / 1048576, " MB")
 	quit()
@@ -121,7 +125,7 @@ func _streets() -> void:
 	if not ResourceLoader.exists("res://streets/gen/road_ah.res"): push_warning("rt/streets is not plugged in: plain road surfaces"); return
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).get(slug, {})
 	var kit: GDScript = load("res://streets/street_kit.gd")
-	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.70, 0.695, 0.645], "polish": -0.2, "spots": 0.4, "tar": 0.05, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
+	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.70, 0.69, 0.635], "polish": -0.45, "lane_tone": 0.16, "oil_line": 0.75, "spots": 0.4, "tar": 0.05, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
 			["gutter", "pave_wg", "pave", {"surface": 4}], ["concrete", "pave_wg", "pave", {"surface": 4}], ["seawall", "pave_wg", "pave", {"surface": 4}]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % row[1])
 		var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
@@ -190,6 +194,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 	if t.has("wear") and level <= 1:
 		var im := Image.load_from_file(wp); im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC)
 		var m: ShaderMaterial = (mats.asphalt as ShaderMaterial).duplicate(); m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); m.resource_path = ""
+		if t.has("tone"): m.set_shader_parameter("lane_tone", float(t.tone))      # rt/streets: worn downtown streets
 		var m2: ShaderMaterial = (mats.road_concrete as ShaderMaterial).duplicate(); m2.set_shader_parameter("wear_t", m.get_shader_parameter("wear_t")); m2.resource_path = ""; own["road_concrete"] = m2
 		own["asphalt"] = m; bytes += im.get_data_size()
 	var g := read_glb(d.path_join(l.file + ".glb"), own)
@@ -200,8 +205,8 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		root.add_child(mi); mi.owner = root
 	var ij := FileAccess.get_file_as_string(d.path_join(l.file + ".json"))
 	var inst: Dictionary = JSON.parse_string(ij) if ij != "" else {}
-	if level < 3: root.set_script(_tile_script)
-	if inst.has("plants"):
+	if inst.has("plants"):                                         # only places with their own tree data; elsewhere res://nature/nature_world.gd loads the plants
+		root.set_script(_tile_script)
 		var pl := {}; var np := 0
 		for k: String in inst.plants: pl[k] = PackedFloat32Array(inst.plants[k]); np += pl[k].size()
 		root.set("corner", [float(t.x) * info_tile, 0.0, float(t.y) * info_tile]); root.set("plants", pl); inst.erase("plants"); bytes += np * 4

@@ -1,31 +1,67 @@
 #!/bin/bash
 # Build a district from nothing (or only what is missing) and install it where the app looks (user://worlds).
 #   Runtime/worldgen/build.sh miami [first|all]      first = Ocean Drive, Collins and 5th Street (about 4 minutes); all = the whole district
-# Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool. Only to measure again in the laser scan (Runtime/data/lidar): laspy[lazrs]==2.7.0 matplotlib.
+# Needs Godot 4.8 (Runtime/app/tools/setup_linux.sh) and: numba embreex (only for wg_seen.py) numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow, osmium-tool. Only to measure again in the laser scan (Runtime/data/lidar): laspy[lazrs]==2.7.0 matplotlib.
 # Also apt: osmium-tool (without it the first import works, but slower).
 set -euo pipefail
 cd "$(dirname "$0")/../.."; R=$PWD; slug=${1:-miami}; part=${2:-first}; W=$R/Runtime/worldgen
 python3 -c "import numpy, scipy, shapely, pyproj, rasterio, osmium, pyarrow, lxml, mapbox_earcut, PIL" || { echo "python3 -m pip install numpy scipy shapely pyproj rasterio osmium pyarrow lxml mapbox_earcut pillow"; exit 1; }
 geo=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['geo_slug'])" "$W/districts/$slug.json")
 [ -f "cache/geo/$geo/place.npz" ] || python3 "$W/wg_import.py" "$slug"
+# trees measured in the laser scan (Runtime/nature/trees_lidar.py; NOAA and USGS, public domain), kept with the district because reading the scan again takes 3 GB
+[ ! -f "$W/districts/trees_$slug.json.gz" ] || [ -f "cache/nature/trees/$slug.json" ] || { mkdir -p cache/nature/trees; python3 -c "import gzip,sys;open(sys.argv[2],'wb').write(gzip.open(sys.argv[1]).read())" "$W/districts/trees_$slug.json.gz" "cache/nature/trees/$slug.json"; }
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
 [ -f Runtime/streets/godot/streets/gen/road_ah.res ] || echo "note: rt/streets is not built (Runtime/streets/prepare.sh bptc 2048): plain roads, no street furniture"
-[ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built: tiles carry the plants, but none will show"
+[ -f cache/nature/built/species.json ] || echo "note: rt/nature is not built (Runtime/nature/build_all.sh): no plants will show, and palms keep no measured sizes"
 only=(); reg=()
 if [ "$part" = first ]; then r=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['first_tiles'])" "$W/districts/$slug.json"); only=("--only=$r"); reg=("$r"); fi
-python3 "$W/wg_tiles.py" "$slug" "${only[@]}"
+# plants by rt/nature, then what the camera can see, then only that is built. The committed visibility list is used as it is; SEEN=1 measures it again (about 15 minutes; after a change of path, roads or houses)
+own=$(python3 -c "import sys;sys.path.insert(0,sys.argv[1]);from wg_buildings import own;print(int(hasattr(own(sys.argv[2]),'plants')))" "$W" "$slug")
+if [ "$own" = 0 ]; then
+  if [ -n "${SEEN:-}" ] || [ ! -f "$W/seen_$slug.json" ]; then python3 "$W/wg_seen.py" "$slug"; fi
+  if [ -n "${SEEN:-}" ] || [ ! -f "cache/worldgen/$slug/plants.json" ]; then python3 "$W/wg_nature.py" "$slug" place; python3 "$W/wg_seen.py" "$slug" --plants || echo "note: plants not tested for visibility (python3 -m pip install numba embreex): all near the path are kept"; fi
+  python3 "$W/wg_nature.py" "$slug" write
+fi
+python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
+# the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
+if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
+import hashlib, json, struct, sys
+try:
+    b = open("cache/director/%s.p9g" % sys.argv[1], "rb").read(); have = json.loads(b[12:12 + struct.unpack("<I", b[8:12])[0]]).get("network", {}).get("md5")
+except OSError: have = None
+sys.exit(have != hashlib.md5(open("cache/worldgen/%s/network.json" % sys.argv[1], "rb").read()).hexdigest())
+P
+then Runtime/director/build_all.sh "$slug" || echo "note: no road graph for this city (Runtime/director/build_all.sh $slug)"; fi
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"
 # always: classes added by other tracks are unknown until the project has been scanned again
 bash Runtime/app/tools/plug_in.sh || true
 # The pack needs a real renderer: with --headless Godot silently drops the positions of all instances.
 run=("${GODOT:-godot}"); [ "$(uname)" = Darwin ] || { export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}; run=(xvfb-run -a "${run[@]}" --audio-driver Dummy); }
-"${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "${reg[@]}" "${mats[@]}" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }
+pack() { "${run[@]}" --path Runtime/app --script "$W/godot/pack.gd" -- "$slug" "$R/cache/worldgen" user://worlds "$@" 2>&1 | grep -E "^packed|SCRIPT ERROR|SHADER ERROR|no material" || { echo "pack failed"; exit 1; }; }
+fronts() { GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug" || [ $? = 141 ] || exit 1; }      # 141: it only shows 30 lines of Godot's messages and closes the pipe; the work is done by then
+pack ${reg[@]+"${reg[@]}"} ${mats[@]+"${mats[@]}"}
 
-if [ -f "Runtime/facades/replace_$slug.json" ]; then GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug"; fi      # hand-finished fronts
+if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts. Installing them can change the list of houses they replace: then those tiles are built once more
+  old=$(mktemp); cp "Runtime/facades/replace_$slug.json" "$old"
+  fronts
+  python3 - "$slug" "$old" > "$old.tiles" <<'P'
+import json, sys
+a, b = (set(json.load(open(f))["skip"]) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
+t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in a ^ b]
+if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
+P
+  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; pack "$r"; fronts; fi
+fi
+# files of an earlier build that the world no longer names
+python3 - "cache/worlds/$slug" <<'P'
+import json, os, sys
+k = {l["file"] for t in json.load(open(sys.argv[1] + "/world.json"))["tiles"] for l in t["lods"]}; old = [f for f in os.listdir(sys.argv[1]) if f.startswith("tile_") and f not in k]; [os.remove(os.path.join(sys.argv[1], f)) for f in old]; print(len(old), "old tile files removed")
+P
+bash Runtime/app/tools/plug_in.sh || true      # puts the road graph beside the new world
 if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
-python3 "$W/wg_check.py" "$slug" "${only[@]}" || echo "the check found faults: cache/worldgen/$slug/validation.json"
+python3 "$W/wg_check.py" "$slug" ${only[@]+"${only[@]}"} || echo "the check found faults: cache/worldgen/$slug/validation.json"

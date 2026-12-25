@@ -41,8 +41,8 @@ def box(c):
     p = P[m]; r = np.arange(len(u)); return p, N[m], J.astype(np.uint32), M[m], np.stack([p[r, (ax + 1) % 3], p[r, (ax + 2) % 3]], 1), c
 
 
-def layout(chunks, size):
-    R = [box(c) for c in chunks]; pad = 4 if size >= 4096 else 2; b = np.cumsum([0] + [r[5].max() + 1 for r in R]); C = np.concatenate([r[5] + b[i] for i, r in enumerate(R)]); UV = np.concatenate([r[4] for r in R])
+def layout(chunks, size, share):
+    R = [box(c) for c in chunks]; R = [(*r[:4], r[4] * w, r[5]) for r, w in zip(R, share)]; pad = 4 if size >= 4096 else 2; b = np.cumsum([0] + [r[5].max() + 1 for r in R]); C = np.concatenate([r[5] + b[i] for i, r in enumerate(R)]); UV = np.concatenate([r[4] for r in R])
     lo, hi = np.full((b[-1], 2), 9e9), np.full((b[-1], 2), -9e9); np.minimum.at(lo, C, UV); np.maximum.at(hi, C, UV); ext = hi - lo; best = None; a, z = 1.0, 20000.0
     turn = ext[:, 1] > ext[:, 0]; e = np.where(turn[:, None], ext[:, ::-1], ext)
     for _ in range(22):                                  # largest scale (texels per metre) that fits
@@ -68,7 +68,7 @@ def main(d, lod):
         same_wheels(d)
     out = {}
     for g, ks in G.items():
-        res, tpu, nc = layout([tuple(Q[k + "|" + c] for c in "PNIM") for k in ks], SIZE[g][lod])
+        res, tpu, nc = layout([tuple(Q[k + "|" + c] for c in "PNIM") for k in ks], SIZE[g][lod], [.04 if k.endswith("glass") else 1. for k in ks])        # glass takes nothing from the pictures
         for k, r in zip(ks, res):
             for c, x in zip("PNIMU", r):
                 out[k + "|" + c] = x

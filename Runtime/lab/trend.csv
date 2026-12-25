@@ -1,4 +1,4 @@
-stamp,commit,run,faults,severity_sum,score,hole,floating,intersect,zfight,roadstep,camera,material,stretch,blurry,repeat,flat,blown,crushed,banding,tone,jagged,pop,flicker,shimmer,collision,stuck,teleport,building missing,building proportions,building foundation,building material,building windows,building floors,building glass,building stretched,building clone,building flat facade
+stamp,commit,run,faults,severity_sum,score,hole,floating,intersect,zfight,roadstep,camera,material,stretch,blurry,repeat,flat,blown,crushed,banding,tone,jagged,pop,flicker,shimmer,stairs,edge shimmer,collision,stuck,teleport,building missing,building proportions,building foundation,building material,building windows,building floors,building glass,building stretched,building clone,building flat facade
 2026-12-25 01:56 UTC,ac2572b,app_day,3,16.5,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 2026-12-25 01:57 UTC,ac2572b,app_night,3,15.3,,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 2026-12-25 01:58 UTC,036c2ff,app_sunrise,1,5.3,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -9,3 +9,4 @@ stamp,commit,run,faults,severity_sum,score,hole,floating,intersect,zfight,roadst
 2026-12-25 03:44 UTC,66f3577,app_night,5,24.3,,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 2026-12-25 03:44 UTC,66f3577,app_sunrise,1,5.3,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 2026-12-25 03:45 UTC,66f3577,app_sunset,1,5.3,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+2026-12-25 09:17 UTC,b165963,judge_1000,98,542.2,21,12,0,14,0,0,0,9,0,0,0,0,0,0,0,0,0,0,2,0,0,14,0,0,0,0,2,21,0,15,8,0,0,1,0

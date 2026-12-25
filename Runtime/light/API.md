@@ -7,7 +7,7 @@ Useful: `rig.cut()` after a jump of the car, `rig.set_candela(light, cd)` for an
 The rig sets fog itself. Do not enable volumetric fog without a density: Godot's default of 0.05 is thick murk (the lab's fault 1).
 
 ## For the other tracks
-- **Lamps (worldgen, streets):** nothing to do for posts of rt/streets: every MultiMeshInstance3D under the tiles named `lamp_*` or `signal_mast_lamp*` is found and lit (new assets: add the head to `POST` in `street_lamps.gd`). Anything else: put a Node3D in group `p992_lamps` with meta `lamps` = `Array[Transform3D]` (lamp heads in the node's space, -Y down) optional meta `height` (metres of the heads above the ground, for the far light pools; acorn 3.75), and meta `kind` = `led led_warm sodium path`. The rig turns the nearest 28 into real lights and draws the rest as light pools and glowing heads up to 1.4 km. Do not add your own lights.
+- **Lamps (worldgen, streets):** nothing to do for posts of rt/streets: every MultiMeshInstance3D under the tiles named `lamp_*` or `signal_mast_lamp*` is found and lit (new assets: add the head to `POST` in `street_lamps.gd`). Anything else: put a Node3D in group `p992_lamps` with meta `lamps` = `Array[Transform3D]` (lamp heads in the node's space, -Y down) optional meta `height` (metres of the heads above the ground, for the far light pools; acorn 3.75), and meta `kind` = `led led_warm sodium post_top path`. A node called `<post>_heads`, or heads at the height of a known post, are recognised as that post: the city table `lamps` then decides the lamp. The rig turns the nearest 28 into real lights and draws the rest as light pools and glowing heads up to 1.4 km. Do not add your own lights.
 - **Lit windows (worldgen, please use):** `global uniform float p992_lit_home, p992_lit_office, p992_lit_shop;` = share of windows lit now, following the hour. A window is lit while its own fixed random number is below the share, so rooms go on and off one by one. Until then your fixed 0.46 stays all night. The rig adds these globals at start; `project.godot` should declare them too.
 - **Windows:** `facade_glass.gdshader`, or include `windows.gdshaderinc` and call `p992_room(...)`: rooms with depth, curtains, floors that switch together. UV in metres.
 - **Head lamps:** `P992Headlamp.fit(spot)` then `rig.set_candela(spot, P992Headlamp.PEAK)`: low-beam cut-off as a projector picture.
@@ -23,13 +23,14 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 | `windows.home`, `.office` | `{"hour": share lit}`, straight lines between, closed over midnight | published, waits for worldgen |
 | `shop_close` | hour, may pass 24 | published, waits for worldgen |
 | `balance_k`, `city_glow` | white balance after dark; share of the sky glow | yes |
+| `glow` | optional, replaces the glow of `places.json`: list of azimuth, half width (degrees), strength, colour of the lamps that light the air | yes |
 | `flood` (`share`, `colors`, `nits`), `signs` (`density`, `nits`) | facades flooded in one colour; signs | **not yet** |
 
 ## Stand-alone
 `var r := P992Light.new(); r.set_place("miami"); r.set_weather("broken", 120.0); r.set_time({"year":2026,"month":12,"day":25}, 17.5); add_child(r)`. Weather ids as in World/SKY_API.md. `r.snap()` after a jump.
 
 ## How it works
-- **Sky:** tables after Hillaire 2020 in compute shaders, three-channel numbers fitted to a spectral sky (`tools/fit_spectrum.py`). **Air:** the same tables applied by depth after the sky is drawn, so far things fade into the exact horizon behind them. **Clouds:** ray-marched into a panorama that is densest ahead, one 64th of it per frame, two finished maps cross-faded and moved with wind and car. **Cloud shade:** the sun dims by the shade measured at the camera; distant ground is corrected for its own shade.
+- **Sky:** tables after Hillaire 2020 in compute shaders, three-channel numbers fitted to a spectral sky (`tools/fit_spectrum.py`). **Air:** the same tables applied by depth after the sky is drawn, so far things fade into the exact horizon behind them. **Clouds:** ray-marched into a panorama that is densest ahead, one 64th of it per frame, two finished maps cross-faded and moved with wind and car. Its texels are square 10 to 20 degrees above the road. Each ray looks for the exact point where it enters a cloud. Shapes change with the rig's `clock` (it is held during one map), also without wind; the ground shade uses the same clock. `apply_quality()` changes the size of the maps one after another, over three cycles (6 s), without a hitch. **Cloud shade:** the sun dims by the shade measured at the camera; distant ground is corrected for its own shade.
 - **Global light:** `P992StreetProbes`. **Lens:** shutter blur per object (0.5 of the frame), white balance that follows the light, film response, a 3.5 % veil, grain, a shoulder above 3 x display white (ends at 12) so that lamp outlines can be anti-aliased, single dark pixels taken out (`finish.gdshader`). Lamp glass: `P992StreetLamps.glass_nits()`, light over glass area.
 - **Engine fault worked around (4.8):** with camera attributes on, the sky's reflection map is multiplied by the exposure twice (`sky.cpp`, `baked_exposure`), so skylight all but vanishes. The rig applies the exposure itself.
 
@@ -43,7 +44,11 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 | same, grey card through the whole renderer | 96 to 101 % of the expected light at 13:00, 88 to 104 % at 17:18 (blue weakest) |
 | `photo_sky` sun in three CC0 panoramas against the almanac | 0.3 to 0.5 degrees |
 | `sky_match` against five measured clear skies (CC0) at their own sun height, about 70 km visibility | sun/sky ratio 8.5 to 8.9 (measured 5.0 to 15.5, the two street skies 8.3 and 9.9); sky brightness -0.2 to +0.9 stops, blue/red -0.7 to +0.4 stops, both signs, so no tint was added |
-| `check_smooth` day by minutes, sudden storm by seconds, three places | fastest change 1 stop a minute (sunrise); storm 0.07 stops of exposure a second |
+| `check_smooth` day by minutes, sudden storm by seconds, three places | fastest change 1 stop a minute (sunrise); storm in Miami 0.06 stops of exposure a second. **Open since before 25 December 2026:** Norway 0.58 and Dubai 1.45 stops a second (both dark at that hour), and the estimate of sky light there gives NaN |
+| `clouds.gd mode=shape` t = 0, 2, 5, 10 min without wind | 5, 10 and 16 % of the sky turned from cloud to clear or back since t = 0 (`Handoff/renders/light/clouds_shape_*.jpg`) |
+| `clouds.gd mode=fade` and `cloud_fade.py`, two real changes of maps, 30 pictures a second, 14 m/s | largest frame-to-frame change 1.07 x the median (`medium`), no pixel jumps and returns; with the quality switched twice on the way 1.17 x |
+| `cloud_shade.gd` sky towards the sun against the shade on the ground, 60 places, broken cloud | 0.79 against 0.77, same side of one half in 58 places, as before the change |
+| `cloud_cost.sh` counts of the cloud map | see the table of presets |
 | `Runtime/app/tests/run.gd` with this light | 66 checks, 0 failed |
 
 **Global light**, street canyon against a path tracer (`gi_truth.py`), error in shade in stops rms / colour:
@@ -55,13 +60,13 @@ Run `python3 Runtime/light/tools/export_tables.py` after a change (packs all cit
 VoxelGI and lightmaps were not tested: both must be baked per place and per sun position, which streamed tiles under a moving sun do not allow.
 
 ## Presets (`presets.gd`) and what costs what: expected order, dearest first, NOT measured
-| Preset | Cloud panorama, steps | SSR steps | SSIL | Sun shadow |
-|---|---|---|---|---|
-| low | 2048 x 512, 32 | off | off | 2 splits, 120 m |
-| medium | 3072 x 768, 40 | 48 | off | 4 splits, 220 m |
-| high (default) | 4096 x 1024, 48 | 64 | on | 4 splits, 320 m |
-| photo (stills) | 6144 x 1536, 72 | 128 | on | 4 splits, 400 m |
-In the app its own presets decide SSR, SSIL and shadows; this table then only sets the clouds. Probes: one face a frame while a new one is drawn, about one probe every 30 m. Clouds: 1/64 of the panorama a frame.
+| Preset | Cloud panorama, steps | rays a frame, texture reads a frame (broken / overcast), counted | SSR steps | SSIL | Sun shadow |
+|---|---|---|---|---|---|
+| low | 1152 x 896, 32 | 16128, 2.5 / 6.2 M | off | off | 2 splits, 120 m |
+| medium | 1728 x 1344, 40 | 36288, 6.7 / 15.2 M | 48 | off | 4 splits, 220 m |
+| high (default) | 2304 x 1792, 48 | 64512, 13.7 / 28.9 M | 64 | on | 4 splits, 320 m |
+| photo (stills, the app's Ultra) | 3456 x 2688, 72 | 145152, 40.9 / 74.1 M | 128 | on | 4 splits, 400 m |
+In the app its own presets decide SSR, SSIL and shadows; this table then only sets the clouds. Until 25 December 2026 the size of the cloud maps was fixed when the rig started, so the app drew 4096 x 1024 (65536 rays a frame) at every preset. Probes: one face a frame while a new one is drawn, about one probe every 30 m. Clouds: 1/64 of the panorama a frame.
 Metal: used are compute shaders with half-float storage images, 3D textures and one asynchronous read-back of 16 bytes; Godot's own passes use the same kinds. Untested on Metal: everything, and in particular the read-write half-float picture in `aerial.glsl`.
 
 ## What still looks like a game (seen on the real Ocean Drive, `Handoff/renders/light/miami_day_low_dusk_night.jpg`)
@@ -71,4 +76,4 @@ Photo judge there: 10:00 and 17:12 gaps of at most 0.3, dusk 0.6, night 0.6 (1 =
 3. Rain at night: reflections of lamps, shops and signs are there (screen-space, preset `medium` and up), but the ripples of the road shader glitter as white dots. Without screen-space reflections (preset `low`) the wet road shows no signs.
 4. Night clouds are flat grey. Lightning is only a hook (`flash`); rainbow and aurora are not drawn.
 5. Sun shadows end at the preset's distance; far towers cast none.
-6. Motion: only single frames were looked at. Ghosting, shimmer, probe fades and cloud drift are unproven, and so is every cost on the Mac.
+6. Motion: only single frames were looked at. Ghosting, shimmer and probe fades are unproven, and so is every cost on the Mac. Clouds were checked over 270 frames (see Tests). High thin cloud (cirrus) drifts but keeps its shape.

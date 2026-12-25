@@ -1,10 +1,11 @@
-"""Ambient occlusion per texel with rays: python3 ao.py DIR LEVEL -> B<level>_<atlas>_ao.npy at half texture size.
+"""Ambient occlusion per texel with rays: python3 ao.py DIR LEVEL -> B<level>_<atlas>_ao.npy at half texture size; at full size for the body that the chase camera sees (level 1).
 Same picture as Cycles' AO bake (cosine-weighted, reach 0.6 m, glass lets light through, road under the car), in seconds instead of ten minutes."""
 import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from atlas import SIZE, group
 from cull import G, init
+from mesh import klass
 REACH, RAYS = .60, 48
 
 
@@ -34,12 +35,17 @@ def main(d, lod):
     import cv2
     t0 = time.time(); Q = np.load(os.path.join(d, f"U{lod}.npz")); J = json.load(open(os.path.join(d, "raw.json"))); keys = sorted({k.rsplit("|", 1)[0] for k in Q.files})
     for g in SIZE:
-        A, n = [], SIZE[g][lod] // 2; img = np.full((n, n, 6), np.nan, np.float32)
+        A, n = [], SIZE[g][lod] // (1 if lod == 1 and g == "body" else 2); img = np.full((n, n, 6), np.nan, np.float32)
         for k in keys:
             node, cls = k.split("|")
             if group(node) == g and cls != "glass":
                 W = np.array(J["rig"][node]["world"]) if g == "body" else np.eye(4); P, N, I, U = (Q[k + "|" + c] for c in "PNIU"); P, N = P @ W[:3, :3].T + W[:3, 3], N @ W[:3, :3].T
                 A.append(P[I]); raster(P, N, I, U, n, img)
+        if g == "body" and lod == 1:                     # what the chase camera never sees is not in this level, but it still keeps light out
+            Z, S, H = (np.load(os.path.join(d, x + ".npz")) for x in ("raw", "seen", "chase")); clear = np.array([klass(m) == "glass" for m in J["materials"]])
+            for node in S.files:
+                if "Spin_" not in node:
+                    q = S[node] & ~H[node] & ~clear[Z[node + "|M"]]; W = np.array(J["rig"][node]["world"]); A.append((Z[node + "|V"] @ W[:3, :3].T + W[:3, 3])[Z[node + "|T"][q]])
         if g == "body":
             for k in [k for k in keys if group(k.split("|")[0]) != "body" and not k.endswith("glass")]:       # the wheels hide what lies behind them; a left one is the right one turned half round
                 wh = k.split("|")[0]; P, I = Q[k + "|P"], Q[k + "|I"]

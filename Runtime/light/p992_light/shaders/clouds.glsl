@@ -18,7 +18,7 @@ float to_light(vec3 P, vec2 off, vec3 S) {
 		vec3 q = P + S * (t + len * 0.5);
 		float h = length(q) - RG;
 		if (h > p.cl0.y) break;
-		od += cloud(q.xz - off, h, i > 3 ? 1.0 : 0.0) * len;
+		od += cloud(q.xz - off, h, i > 1 ? 1.0 : 0.0) * len;   // from the third step on (100 m) single lumps are smaller than the step
 		t += len;
 		len *= 1.95;
 	}
@@ -30,7 +30,8 @@ void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy) * side + ivec2(ph % side, ph / side);
 	if (px.x >= N.x || px.y >= N.y) return;
 	vec2 u = (vec2(px) + 0.5) / vec2(N);
-	// Columns crowd together around the heading: x + 2x^3 spends a third of the width on the view ahead.
+	// Columns crowd together around the heading (x + 3x^3) and rows towards the horizon. The shape of the map (presets.gd) makes a texel square
+	// 10 to 20 degrees above the road; the first maps, 4:1, had texels 3.3 times as tall as wide, and cloud edges came out as stairs.
 	float x = u.x * 2.0 - 1.0, az = p.cyc.z + PI * (x + 3.0 * x * x * x) / 4.0, el = u.y * u.y * PI * 0.5 + 0.0005;
 	vec3 V = dir_ae(az, el);
 	float r0 = RG + max(p.capcam.y, 1.0);
@@ -48,38 +49,52 @@ void main() {
 	a = max(a, 0.0);
 	if (p.cl0.z > 0.0 && a < 70000.0) {
 		b = min(b, a + 24000.0);
-		float steps = p.dim.z, big = (b - a) / steps, t = a + big * fract(52.9829189 * fract(dot(vec2(px) + p.cyc.w * 5.588, vec2(0.06711056, 0.00583715))));
-		float sm = max(big * 0.22, 14.0);
-		float empty = 9.0;
+		float steps = p.dim.z, big = (b - a) / steps, t = a + big * fract(52.9829189 * fract(dot(vec2(px), vec2(0.06711056, 0.00583715))));
+		float fine = p.dim.y * 5.0;   // metres up to which the map can show the finest lumps
+		float sm = max(big * 0.26, 14.0);
+		float empty = 9.0, tp = a, dp = 0.0;   // tp, dp: place and density of the sample before
+		vec3 J = vec3(0.0);
+		int lit = 0;
 		for (int i = 0; i < int(steps * 2.2) && t < b && T > 0.012; i++) {
 			vec3 P = O + V * t;
 			float h = length(vec3(P.x - O.x, P.y, P.z - O.z)) - RG;
-			float far = smoothstep(15000.0, 30000.0, t);
-			if (empty > 6.0) {   // long stride until something is there, then step back
-				if (cloud(P.xz - p.capwind.xy, h, 1.0) <= 0.0) { t += big * 0.7; continue; }
-				t = max(a, t - big * 0.7); empty = 0.0; continue;
+			float far = smoothstep(15000.0, 30000.0, t), lod = t < fine ? smoothstep(fine * 0.45, fine, t) - 1.0 : far;
+			if (empty > 4.0) {   // long stride until something is there, then step back
+				if (cloud(P.xz - p.capwind.xy, h, 2.0) <= 0.0) { t += big * 0.73; continue; }
+				t = max(tp, t - big * 0.73); empty = 0.0; tp = t; dp = 0.0; continue;   // not back over ground already searched
 			}
-			float d = cloud(P.xz - p.capwind.xy, h, far), dt = sm * (1.0 + 2.0 * far);
-			if (d <= 0.0) { empty++; t += dt; continue; }
+			float d = cloud(P.xz - p.capwind.xy, h, lod), dt = sm * (1.0 + 2.0 * far);
+			if (d <= 0.0 && dp <= 0.0) { empty++; tp = t; t += dt; continue; }
 			empty = 0.0;
-			float hf = remap(h, p.cl0.x, p.cl0.y);
-			vec3 Pl = vec3(P.x - O.x, P.y, P.z - O.z);
-			float rr = length(Pl);
-			vec3 Tl = textureLod(t_lut, lut_uv(h, dot(Pl, S) / rr, st), 0.0).rgb * Sw;
-			float od = to_light(vec3(P.x, P.y, P.z), p.capwind.xy, S);
-			// Many bounces inside the cloud: each order travels further and forgets direction (Wrenninge 2013).
-			float sca = 0.0, wa = 1.0, wb = 1.0, wc = 1.0;
-			for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.52; wb *= 0.28; wc *= 0.5; }
-			float up_od = p.cl0.w * (1.0 - hf) * (p.cl0.y - p.cl0.x);
-			vec3 J = Tl * sca * 2.1;
-			J += amb * mix(0.62, 1.0, hf) * (0.45 + 0.55 * exp(-od * 0.05)) * exp(-up_od * 0.02 * p.cl1.y);
-			J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y);
-			vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
-			J += (below * 0.55 + vec3(1.0, 0.74, 0.5) * p.ci2.z) * (1.0 - hf) ;
-			float tr = exp(-d * dt);
+			// The skin of a cloud is thinner than a step. Find where the ray enters, or the start of the ray decides how solid the edge looks (combs along every outline).
+			if (dp <= 0.0) for (int k = 0; k < 2; k++) {
+				float m = (tp + t) * 0.5;
+				vec3 Q = O + V * m;
+				float dm = cloud(Q.xz - p.capwind.xy, length(vec3(Q.x - O.x, Q.y, Q.z - O.z)) - RG, lod);
+				if (dm > 0.0) { t = m; d = dm; P = Q; h = length(vec3(P.x - O.x, P.y, P.z - O.z)) - RG; } else tp = m;
+			}
+			if (d > 0.0 && (T > 0.3 || lit % 2 == 0)) {   // deep inside, where little is still seen, every second sample is lit anew
+				float hf = remap(h, p.cl0.x, p.cl0.y);
+				vec3 Pl = vec3(P.x - O.x, P.y, P.z - O.z);
+				float rr = length(Pl);
+				vec3 Tl = textureLod(t_lut, lut_uv(h, dot(Pl, S) / rr, st), 0.0).rgb * Sw;
+				float od = to_light(P, p.capwind.xy, S);
+				// Many bounces inside the cloud: each order travels further and forgets direction (Wrenninge 2013).
+				float sca = 0.0, wa = 1.0, wb = 1.0, wc = 1.0;
+				for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.52; wb *= 0.28; wc *= 0.5; }
+				float up_od = p.cl0.w * (1.0 - hf) * (p.cl0.y - p.cl0.x);
+				J = Tl * sca * 2.1;
+				J += amb * mix(0.62, 1.0, hf) * (0.45 + 0.55 * exp(-od * 0.05)) * exp(-up_od * 0.02 * p.cl1.y);
+				J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y);
+				vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
+				J += (below * 0.55 + vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z) * (1.0 - hf) ;
+			}
+			lit++;
+			float tr = exp(-(dp + d) * 0.5 * (t - tp));   // density runs straight from sample to sample
 			L += T * (1.0 - tr) * J;
-			depth += T * (1.0 - tr) * t; wsum += T * (1.0 - tr);
+			depth += T * (1.0 - tr) * (t + tp) * 0.5; wsum += T * (1.0 - tr);
 			T *= tr;
+			tp = t; dp = d;
 			t += dt;
 		}
 		T = T < 0.013 ? 0.0 : T;

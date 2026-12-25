@@ -15,6 +15,8 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 | roads: links, lanes, junctions, arms, control | `wg_net.py` |
 | heights, ground classes, kerbs, paint, bridges, sea walls | `wg_ground.py` |
 | classes, walls, windows, balconies, roofs | `wg_buildings.py` |
+| plants: rt/nature's placement, completed and cleaned | `wg_nature.py` (`wg_plants.py` only for places with their own tree data) |
+| visibility list | `wg_seen.py` |
 | textures | `wg_textures.py` |
 | tiles and wear maps | `wg_tiles.py` |
 | engine pack, viewer | `godot/pack.gd`, `godot/view.gd`, `godot/shaders/` |
@@ -26,10 +28,12 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 
 **Laser heights:** `districts/<slug>_measured.json` (bridges by OSM way, raised approaches "ramps", causeway "walls") and `Runtime/data/lidar/roofs_<slug>.json.gz`; a place without these files is built as before. Decks over roads keep 5.05 m (checked: 4.9 m) to their underside: thinner girders first, then a longer hump (`Ground.lift`).
 
+**Which network:** `network_md5` in `tiles.json` and `world.json` is the MD5 of the `network.json` the tiles were built from; a road graph belongs to a world only when it was built from the same file. "mixed" = tiles of different networks (partial build).
+
 **Scenery tiles:** far tiles without roads or ground carry `"scenery": true` in `world.json`. The app must not start the car on them.
 
-**Tile scene:** `ground` and `houses` (one surface per material), one MultiMesh per kind of street furniture (`Runtime/streets/wg_props.py`), and `shared/tile.gd` on the root,
-which gives the tile's plants to the one `NatureField` of rt/nature. Levels: 0 to 170 m real openings; 1 to 620 m windows drawn by the facade shader on the same grid; 2 to 1500 m shells; 3 beyond, large houses only.
+**Tile scene:** `ground` and `houses` (one surface per material), one MultiMesh per kind of street furniture (`Runtime/streets/wg_props.py`). Plants are not in the tiles: the app's `nature_world.gd` loads `cache/worlds/<slug>/nature`
+(only places with their own tree data still carry them, through `shared/tile.gd`). Levels: 0 to 170 m real openings; 1 to 620 m windows drawn by the facade shader on the same grid; 2 to 1500 m shells; 3 beyond, large houses only.
 Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Rooms:** shop windows show twelve rooms of `World/stores.py`, photographed once by `bake_shops.py` and looked up along the view ray, so they shift correctly as the car passes. Homes use an invented room with curtains or blinds.
 **Stable:** every random choice comes from `wg_common.rng(place seed, object id, purpose)`.
@@ -37,6 +41,22 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Full detail** is built only within one tile of `Runtime/director/paths/<slug>.json`; other tiles start at level 1. Houses listed in `Runtime/facades/replace_<slug>.json` are left out for rt/facades. Any step that re-saves packed tiles must run through `godot/draw.sh`.
 
 **Interrupted build:** `wg_tiles.py miami --resume` keeps the tiles already finished.
+
+## Visibility list
+`seen_<slug>.json`, made by `python3 Runtime/worldgen/wg_seen.py <slug>` (needs numba and embreex): what the chase camera sees along the set path (every 10 m, also 3 m to either side, 54 degrees, 16:10; 5 degrees more around the picture count as seen without a share). Walls, roofs, ground and bridge decks hide things; plants, furniture, railings and cars do not. Road heights come from the factory's decks and ground.
+- `row`: the six numbers used everywhere below: largest share of one picture (1/100000), sum over all samples (1/1000 pictures), nearest and farthest metres, first and last route km.
+- `houses`: `{house id: {"0": row, "3": row, "roof": row, "top": metres}}`. The number is the side: edge k of `footprint` in `buildings.json` (corner k to k+1). `top`: nearest distance from which things on the roof show. A house or side that is missing is never seen.
+- `tiles`: `{"x_y": {"ground"|"deck": {"cells": 16 rows of 4 hex digits, "seen": row}}}`, 16 m cells, first row = smallest z, highest bit = smallest x. Shares of a tile add its cells' largest shares.
+- `plants`: `{"x_y": [seen, never seen, largest share, summed share, nearest m, first km, last km]}`; each plant: `cache/worldgen/<slug>/seen_plants.npz`, same order as `plants.json`. Shares are crown rectangles that nothing solid hides: an upper bound.
+- `--look 5,420` draws what the rays hit at sample n (km n/100).
+
+**Use:** houses never seen are left out, except plain closed blocks beside the drive for their shadow; unseen sides are one closed wall; sides under 0.04 % of the picture or never nearer than 190 m get drawn windows, under 0.01 % or beyond 700 m the shell. Ground, decks and furniture only in seen cells plus one cell around. Run `SEEN=1 build.sh <slug> all` after a change of path, roads or houses.
+
+`districts/trees_miami.json.gz` holds the trees rt/nature found in the laser scan (`trees_lidar.py`); `build.sh` puts them where place.py looks.
+
+**Lane direction and wear:** `UV2` of `asphalt` and `road_concrete` is the lane's direction as a unit vector in engine axes (x, z), without a sense (the corners of one triangle agree). The wear map has 0.25 m per pixel where the tile comes within 15 m of the path, else 0.5 m; channels unchanged.
+
+**Water views:** `water_views` of the district (route km, reach in metres): no plant over 0.8 m between road and water on the driver's right.
 
 ## Checks
 - `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses, less than 4.9 m under a deck. `test_check.py miami 11,-2` plants faults and expects them to be found.
@@ -46,7 +66,7 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 ## Not done or not checked
 - OPEN: bridge decks look browner than the road before them and the parapets too dark (Handoff/renders/worldgen/miami_app_bridge.jpg). Commit 99efa02 says "clean bridge decks": wrong. It gave decks a neutral wear map; the picture barely changed, so the cause is still unknown.
 - Lanes after the measured widths: median 0.34 m from the director's, but 14.8 % are over 1 m off; its graph still uses the map's widths.
-- Last full check of the set path: 3 slivers of overlapping houses, 17 steep road pieces, 26 roads that stop, 7 tile levels over budget, 4 posts on the road.
+- Full check of 25 December, 640 tiles: 3 slivers of overlapping houses, 5 steep road pieces, 24 roads that stop, 2 tiles with 7 and 35 m2 of double ground, 7 decks with 4.70 to 4.90 m instead of 4.9 m, 4 posts on the road; no tile over budget.
 - Roads do not yet reach the director's tunnel portals in the north. Scenery flags need a filter in the app's start code.
 - Landmarks are ordinary houses. Heights marked `estimate` are guesses. The two Julia Tuttle bridges over open water are not in the scan and keep an estimated shape; the port tunnel is missing.
 - No collision data and no texel-density check. Windows are placed on the storey grid by construction, but no check measures them in the finished mesh.
