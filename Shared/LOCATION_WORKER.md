@@ -63,3 +63,4 @@ Events, extra stores and extra features wait. Work only on what makes your place
 ## Shared fixes, round 2, on main since 01:20 UTC 25 December (remove your workarounds)
 - Link lamps exist for every lap (do not repeat them yourself: they would double); `build_link(match=loop_surf)` and per-frame `reveal()` keep a distant mouth the same in loop and link; `OUTSIDE` light of norway, new-york, iceland, dubai corrected.
 - CarWeather works on a turned car; snow stays off the exhaust tips. Wet lane paint is no longer a mirror. Open coats no longer show black patches (8 of 52 cases remain). Cedars are dense; Elysium's full_cedars can go.
+- Since 01:30 UTC 25 December: render time and memory are no longer limits (user's decision). Use the samples, detail, volumes and texture sizes that look most real; just keep each test render short enough to iterate.
