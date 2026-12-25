@@ -3,6 +3,12 @@
  "slug": "miami",
  "geo_slug": "wg-miami",
  "seed": 992,
+ "garages": {
+  "podium": 0.55,
+  "carport": 0.2,
+  "gate": 0.4,
+  "valet": 90
+ },
  "origin": [
   25.776693,
   -80.161792

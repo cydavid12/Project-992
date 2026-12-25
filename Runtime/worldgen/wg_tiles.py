@@ -228,8 +228,10 @@ def main():
     from wg_buildings import own
     if hasattr(own(a.slug), "props"):                                      # furniture that only this place has
         own(a.slug).props(G, K, PR)
+    import wg_garages
     from scipy.spatial import cKDTree
     causeway_lamps()
+    wg_garages.prepare(G, K, PR.items)                                     # ways into car parks, gates, valet stands; frees the kerb bays before them
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants

@@ -12,6 +12,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 import wg_common as C
+import wg_garages
 from wg_ground import ear, polys
 
 S = C.srgb
@@ -353,6 +354,7 @@ class City:
             h.base += h.z_min
             h.foot = h.base
             h.roof_z = h.base + rise
+        wg_garages.mark(self, h)
         if o and hasattr(o, "finish"):
             o.finish(self, h)
 
@@ -413,6 +415,8 @@ class City:
             self.hip(m, h, lod)
         else:
             self.flat_roof(m, h, lod if seen is None or "roof" in seen or "top" in seen else 2)
+        if lod <= 1 and getattr(h, "valet", None):
+            wg_garages.valet(self, m, h, lod)
         return m
 
     @staticmethod
@@ -447,11 +451,11 @@ class City:
         for f in range(h.n + 1):
             v0 = 0.0 if f == 0 else h.gh + (f - 1) * h.fh
             fh = h.gh if f == 0 else h.fh
-            if fh <= 0 or v0 + .6 * fh < w.hide:
+            if fh <= 0 or v0 + .6 * fh < w.hide or wg_garages.covers(h, w, f):
                 continue
             kind, a, b, hw, nn, cc = q["frame"], q["sill"], q["sill"] + q["h"], ww / 2, n, cw
             if f == 0 and h.gh > 0:
-                shop = (w.shop and h.st.get("shops", h.style in ("shop", "deco", "condo")) and fh > 2.9)
+                shop = (w.shop and h.st.get("shops", h.style in ("shop", "deco", "condo", "garage")) and fh > 2.9)
                 if shop:
                     kind = "shopfront" if (h.style != "deco" or w.sname != "Ocean Drive") else "lobby"
                     nn = max(1, int(round((L - .6) / 3.4)))
@@ -484,6 +488,8 @@ class City:
         wmat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
         rows = self.grid(h, w) if lod < 9 else []
+        way = h.way if lod < 9 and getattr(h, "way", None) and h.way["k"] == w.k else None
+        w.portal = (way["u0"] - .5, way["u1"] + .9) if way else (0, 0)
         lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
         rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
 
@@ -537,6 +543,12 @@ class City:
         else:
             wallq(e[:-1], e[1:], v, top)
         if lod < 9:
+            if h.deck:
+                wg_garages.deck(self, m, h, w, lod)
+            if way and lod <= 1:
+                wg_garages.portal(self, m, h, w, lod)
+            if lod <= 1 and h.gate and h.gate["k"] == w.k:
+                wg_garages.gate(self, m, h, w, lod)
             self.dress(m, h, w, rows, lod, rk, wc, top)
 
     def tenants(self, h, w, n):
@@ -567,9 +579,6 @@ class City:
         for q in ([P(u0, A, 0 * o), P(u0, A, -d * o), P(u0, Bv, -d * o), P(u0, Bv, 0 * o)], [P(u1, A, -d * o), P(u1, A, 0 * o), P(u1, Bv, 0 * o), P(u1, Bv, -d * o)],
                   [P(u0, Bv, -d * o), P(u1, Bv, -d * o), P(u1, Bv, 0 * o), P(u0, Bv, 0 * o)], [P(u0, A, 0 * o), P(u1, A, 0 * o), P(u1, A, -d * o), P(u0, A, -d * o)]):
             m.quads(wmat, np.stack(q, 1), uv=np.array([[0, 0], [d, 0], [d, 1], [0, 1]]), col=rv, c0=(h.seed * 97, h.base, 0, 0), uv2=(b + 9, 0))
-        if kind == "open":                                        # parking deck: dark inside, rail below is the wall itself
-            m.quads("deck_inside", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], uv2=(2 * hw, b - a), c0=(rk.random() * 9, 0, 14, 0))
-            return
         if kind == "roller":
             m.quads("roller", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], col=S(["b8bcbc", "8a9aa3", "d6d4cc"][int(rk.integers(3))]))
             return
@@ -675,9 +684,6 @@ class City:
                 w.box(m, "wall", c - hw - .15, c + hw + .15, b + .08, b + .17, 0, .4, tc)
         if s == "condo" and up and L > 6 and lod <= 2 and (w.front or L > 14):
             self.balconies(m, h, w, up, lod, rk, tc)
-        if s == "garage" and lod <= 1:
-            for f, a, b, n, cw, hw, kind, v0, fh in rows:
-                w.box(m, "concrete", 0, L, v0 + .0, a, .0, .12, np.array([*h.wall, .5]), "ftb")
         if w.shop and rows and rows[0][0] == 0 and rows[0][6] == "shopfront" and lod <= 1:
             self.shop_dress(m, h, w, rows[0], lod, rk)
         o = own(self.D["slug"])
@@ -756,6 +762,8 @@ class City:
         c = w.off + cw * (np.arange(n) + .5)
         for i, k, room, col, awn, sig, name, D, stripe in self.tenants(h, w, n):
             u0, u1 = c[i] - hw, c[i + k - 1] + hw
+            if u1 > w.portal[0] and u0 < w.portal[1]:            # the way into the car park is here
+                continue
             P = w.p
             if awn:                                               # canvas awning
                 H0, H1 = b - .25, b + .5
@@ -863,7 +871,9 @@ class City:
         o = np.ones(len(a))
         L = np.hypot(*(b - a).T)
         m.quads(wmat, np.stack([np.c_[b, z * o], np.c_[a, z * o], np.c_[a, top * o], np.c_[b, top * o]], 1), uv=np.stack([np.c_[0 * L, 0 * o], np.c_[L, 0 * o], np.c_[L, h.par * o], np.c_[0 * L, h.par * o]], 1), col=np.array([*h.wall * .9, .6]))
-        if lod <= 1 and h.area > 60:
+        if h.style == "garage":
+            wg_garages.roof(self, m, h, deck, lod)
+        elif lod <= 1 and h.area > 60:
             self.roof_plant(m, h, deck, lod)
         o = own(self.D["slug"])
         if o and hasattr(o, "roof"):

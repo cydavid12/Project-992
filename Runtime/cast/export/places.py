@@ -14,8 +14,8 @@ FLAT = ("stud", "stud_white")
 
 
 def main(slug):
-    import wg_state, wg_props
-    t0 = time.time(); G, Kc = wg_state.load(slug); P = wg_props.Props(G, Kc); d = G.D["detail_box"]; T = 256.
+    import wg_garages, wg_state, wg_props
+    t0 = time.time(); G, Kc = wg_state.load(slug); P = wg_props.Props(G, Kc); wg_garages.prepare(G, Kc, P.items); d = G.D["detail_box"]; T = 256.
     obst = [(p[0], p[1], SIZE.get(a, .42)) for a, p, *_ in P.items if a not in FLAT]; O = np.array(obst); tree = shapely.STRtree(shapely.points(O[:, :2])); walks, spots = [], []
     houses = [h for h in Kc.houses if h.near]; ht = shapely.STRtree([h.poly for h in houses])
     height = lambda xy, k="pave": G.H(np.atleast_2d(xy)) + G.offset(k, np.atleast_2d(xy))
