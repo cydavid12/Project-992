@@ -1,4 +1,5 @@
-"""Flicker in consecutive frames. python3 motion.py PREFIX out.png : a pixel flickers when it jumps and comes back, which smooth motion does not do.
+"""Flicker in consecutive frames. python3 motion.py PREFIX out.png   Record with --step=0.0005 (time nearly frozen): then every pixel that jumps and comes back is a fault.
+At normal speed fine detail passing by does the same, so numbers from a moving view say nothing.
 Prints how much of the picture flickers per region and writes first frame, flicker map and the worst crop over time."""
 import sys, glob, numpy as np
 from PIL import Image
