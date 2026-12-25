@@ -16,7 +16,8 @@ func load_season(season: String) -> bool:
 	for c in get_children(): c.queue_free()
 	_mm = []; _buf = []; walkers = []; hikers = []
 	var r: Resource = load(p); info = r.get_meta("info"); bodies = info.bodies; var mat := ShaderMaterial.new(); mat.shader = load("res://cast/shaders/people.gdshader")
-	mat.set_shader_parameter("poses", r.get_meta("poses")); mat.set_shader_parameter("palette", r.get_meta("palette")); mat.set_shader_parameter("colours", float(info.colours))
+	var t := Texture2DArray.new(); t.create_from_images(r.get_meta("poses"))      # images, not textures: a bake without a display cannot save arrays
+	mat.set_shader_parameter("poses", t); mat.set_shader_parameter("palette", ImageTexture.create_from_image(r.get_meta("palette"))); mat.set_shader_parameter("colours", float(info.colours))
 	for i in bodies.size():
 		(hikers if bodies[i].kind == "hiker" else walkers).append(i)
 		for l in 4: _mm.append(_multi(r.get_meta("meshes")[i][l], mat, l)); _buf.append(PackedFloat32Array())

@@ -27,8 +27,8 @@ func _people(d: Dictionary) -> Resource:
 			var m := ArrayMesh.new(); surface(m, d, "b%dl%d" % [i, k]); m.custom_aabb = AABB(Vector3(-1.0, -0.1, -1.0), Vector3(2.0, 2.4, 2.0)); l.append(m)
 		meshes.append(l); var raw: PackedByteArray = d["b%d_pose" % i]; raw.resize(rows * int(info.bones) * 3 * 8)
 		layers.append(Image.create_from_data(int(info.bones) * 3, rows, false, Image.FORMAT_RGBAH, raw)); pal.append_array((d["b%d_pal" % i] as PackedFloat32Array).to_byte_array())
-	var t := Texture2DArray.new(); t.create_from_images(layers); var u := ArrayMesh.new(); surface(u, d, "umb"); u.custom_aabb = AABB(Vector3(-1.0, -0.1, -1.0), Vector3(2.0, 2.6, 2.0))
-	r.set_meta("meshes", meshes); r.set_meta("umbrella", u); r.set_meta("poses", t); r.set_meta("info", info)
-	r.set_meta("palette", ImageTexture.create_from_image(Image.create_from_data(info.slots.size(), info.bodies.size() * int(info.colours), false, Image.FORMAT_RGBAF, pal))); return r
+	var u := ArrayMesh.new(); surface(u, d, "umb"); u.custom_aabb = AABB(Vector3(-1.0, -0.1, -1.0), Vector3(2.0, 2.6, 2.0))
+	r.set_meta("meshes", meshes); r.set_meta("umbrella", u); r.set_meta("poses", layers); r.set_meta("info", info)
+	r.set_meta("palette", Image.create_from_data(info.slots.size(), info.bodies.size() * int(info.colours), false, Image.FORMAT_RGBAF, pal)); return r
 
 func _actor(_d: Dictionary) -> Resource: return Resource.new()

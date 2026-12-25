@@ -93,14 +93,14 @@ func _spawn(walk: int, s: float) -> void:
 	elif u < 0.40: n = 3
 	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.2, 0.2)
 	for k in n:
-		var b := _body(); var clips: Dictionary = crowd.bodies[b.x].clips; var c := "walk_talk" if n > 1 else ["walk_walk", "walk_walk", "walk_walk", "walk_phone", "walk_strap", "walk_coffee", "walk_pockets"][_r.randi() % 7]
+		var b := _body(); var clips: Dictionary = crowd.bodies[b.x].clips; var c: String = "walk_talk" if n > 1 else ["walk_walk", "walk_walk", "walk_walk", "walk_phone", "walk_strap", "walk_coffee", "walk_pockets"][_r.randi() % 7]
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = float(clips[c].speed) * _r.randf_range(0.92, 1.08)
 		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.66, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}
 		_where(w); walkers.append(w)
 
 func _where(w: Dictionary) -> Vector3:
-	var f: float = w.s * 0.5; var last: int = _len[w.walk] - 1; var i := clampi(int(f), 0, last - 1); var a := _p[_from[w.walk] + i]; var b := _p[_from[w.walk] + i + 1]; var d := (b - a) * w.dir; var h := Vector3(d.x, 0.0, d.z).normalized()
+	var f: float = w.s * 0.5; var last: int = _len[w.walk] - 1; var i := clampi(int(f), 0, last - 1); var a := _p[_from[w.walk] + i]; var b := _p[_from[w.walk] + i + 1]; var d: Vector3 = (b - a) * float(w.dir); var h := Vector3(d.x, 0.0, d.z).normalized()
 	w.p = a.lerp(b, clampf(f - i, 0.0, 1.0)) + Vector3(-h.z, 0.0, h.x) * w.side; return h
 
 func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> void:
