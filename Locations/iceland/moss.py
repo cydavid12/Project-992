@@ -36,18 +36,19 @@ def material():
     t.links.new(N.new("Bump", 0, Height=N.m("ADD", f, N.m("MULTIPLY", w, .4)), Distance=.05, Strength=.9), b.inputs["Normal"]); return m
 
 
-def build(col, near, at, length, seed=12):
+def build(col, near, at, length, step, seed=12):
     r = np.random.default_rng(seed); n = 5200; s = r.uniform(0, length, n); side = np.where(r.uniform(0, 1, n) < .72, -1, 1); u = side * (8.2 + 88 * r.uniform(0, 1, n) ** 1.5)
     mat = material()
     # flows, not an even sprinkle: thick in some stretches, open moss and sand in others
     p = at(s, u); dens = fbm(p[:, 0] / 38, p[:, 1] / 38, 3, seed=seed + 1); k = dens + .30 * r.uniform(-1, 1, n) > -.34; m = near.masks(p[:, 0], p[:, 1]); k &= (m["sand"] < .25) & (near.slope_deg(p[:, 0], p[:, 1]) < 34); k &= ~((s > 40) & (s < 236) & (np.abs(u) < 60))
     p, s, u, d = p[k], s[k], u[k], dens[k]; p[:, 2] = near.height(p[:, 0], p[:, 1]); nm = near.normal(p[:, 0], p[:, 1]); size = np.clip(r.uniform(.45, 1.05, len(p)) * (.75 + 1.2 * np.clip(d + .1, 0, .6)), .22, 1.6)
     size = np.minimum(size, (np.abs(u) - 6.9) / 4.1); src = [mound(seed + 20 * i).build(col, f"P992_Ice_Mound{i}", mat) for i in range(8)]; out = []
-    from mathutils import Quaternion, Vector
-    for i, (q, v, k) in enumerate(zip(p, nm, size)):
-        o = bpy.data.objects.new("P992_Ice_Moss", src[r.integers(8)].data); o.location = q - [0, 0, .06]; o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector(v.tolist())) @ Quaternion((0, 0, 1), r.uniform(0, 6.283)); o.scale = (k, k, k * r.uniform(.75, 1.2)); col.objects.link(o); out.append(o)
-    for o in src:
-        bpy.data.objects.remove(o)
+    # one small quad per mound: Blender draws the mound on it (face instancing), so thousands cost no scene objects
+    kind = r.integers(8, size=len(p)); a = r.uniform(0, 6.283, len(p)); x = np.c_[np.cos(a), np.sin(a), 0 * a]; x -= nm * np.sum(x * nm, 1)[:, None]; x /= np.linalg.norm(x, axis=1)[:, None]; y = np.cross(nm, x); c = p - [0, 0, .06]; st = np.array(step, float)
+    for i, o in enumerate(src):
+        k = kind == i; h = (size[k] / 2)[:, None]; q = np.stack([c[k] - h * x[k] - h * y[k], c[k] + h * x[k] - h * y[k], c[k] + h * x[k] + h * y[k], c[k] - h * x[k] + h * y[k]], 1)
+        lap = p[k][:, :2] @ st[:2] / (st[:2] @ st[:2]) * length; q = np.concatenate([q, q[lap < 560] + st, q[lap > 860] - st]); m = bpy.data.meshes.new(f"P992_Ice_MossAt{i}"); m.from_pydata(q.reshape(-1, 3).tolist(), [], np.arange(4 * len(q)).reshape(-1, 4).tolist())
+        e = bpy.data.objects.new(f"P992_Ice_MossAt{i}", m); col.objects.link(e); o.parent = e; e.instance_type = "FACES"; e.use_instance_faces_scale = True; e.instance_faces_scale = 1.0; e.show_instancer_for_render = False; out.append(e)
     return out
 
 

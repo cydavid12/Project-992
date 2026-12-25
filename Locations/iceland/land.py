@@ -58,7 +58,11 @@ def near_field(surf, seed=11):
     prof = smooth(L.MOUTH - 9, L.MOUTH + 9, sl + w) * smooth(L.TUNNEL_END + 12, L.TUNNEL_END - 12, sl - w)
     top = 23 + 7 * smooth(6, 60, left) - 9 * smooth(90, 260, left) + 5 * fbm(X / 55, Y / 55, 4, seed=seed + 9) - 9 * smooth(60, 200, u)
     reach = smooth(-55, 5, e + 12 * fbm(X / 28, Y / 28, 3, seed=seed + 10)) * smooth(330, 150, left)
-    z = np.maximum(z, prof * reach * (top + np.maximum(zr, 0)) - (1 - prof * reach) * 40)
+    k = prof * reach; hill = k * (top + np.maximum(zr, 0)) - (1 - k) * 40
+    # its flanks: lava flows one on another, cut by gullies, with turf on every ledge
+    flank = smooth(9, 26, off) * smooth(.02, .25, k) * smooth(1.0, .80, k); gul = fbm(X / 34, Y / 34, 3, seed=seed + 20, ridged=True); hill = hill - flank * (15 * (gul - .30) + 4 * fbm(X / 13, Y / 13, 3, seed=seed + 21))
+    f = hill / 6.5 + .45 * fbm(X / 45, Y / 45, 3, seed=seed + 22); step = 6.5 * (np.floor(f) + smooth(.30, .80, f - np.floor(f)) - f); hill = hill + step * smooth(9, 26, off) * smooth(.02, .2, k) * .85
+    z = np.maximum(z, hill)
     sand = smooth(34, 14, e + 6 * fbm(X / 24, Y / 24, 3, seed=seed + 12)) * (1 - prof)
     zero = np.zeros_like(z)
     return T.Field(x0, y0, c, z, dict(sand=sand, shore=e, lobe_edge=edge * (e > 20), sediment=zero, curv=zero, flow=zero, age=zero + .8))

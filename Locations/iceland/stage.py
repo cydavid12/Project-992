@@ -129,14 +129,8 @@ class Scene:
 
     def moss(self):
         """Cushioned lava and pools; one lap back is never in view, one ahead is."""
-        obs = moss.build(self.col, self.near, self.at, L.LENGTH)
-        for o in obs:
-            q = self.lap_s(o.location); self._lap(o, (1,) if q < 560 else (-1,) if q > 860 else ())
+        moss.build(self.col, self.near, self.at, L.LENGTH, self.step)
         self._lap(moss.pools(self.col, self.near, self.at, L.LENGTH), (1,))
-
-    def lap_s(self, p):
-        """Rough station of a point, by its share of the lap step."""
-        return float(np.dot(np.array(p)[:2], self.step[:2]) / np.dot(self.step[:2], self.step[:2]) * L.LENGTH)
 
     def weather_steel(self):
         """Salt bloom, rust at the bolts and road dirt thrown up along the lower half of the guard rail."""

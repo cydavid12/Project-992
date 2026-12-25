@@ -24,7 +24,7 @@ def _segment(role, p0, yaw, length, mouth):
 def _cut(obs, inside):
     """Remove faces of the objects whose centre lies in the region; instances go by their own origin."""
     for o in obs:
-        if o is None or o.name not in bpy.data.objects or o.type != "MESH" or o.hide_render:
+        if o is None or o.name not in bpy.data.objects or o.type != "MESH" or o.hide_render or o.name.startswith("P992_Ice_Mound"):
             continue
         me, M = o.data, np.array(o.matrix_world); n = len(me.polygons)
         if n == 0:
