@@ -188,4 +188,4 @@ def deco_hotel(S, P):
     else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=72, spacing=7)
     fl = lin(P["flood"]); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 1.0)]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 6.0), 0.0]
     st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
-    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 1.0, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.45, 0.13)
+    st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), dep, kerb, fl, 0.6, 0.12); st.pavement_light(m, plan, max(pa - 1.0, 0.02), min(pb + 1.0, W - 0.02), kerb, kerb + 2.5, fl, 0.25, 0.13)
