@@ -374,3 +374,4 @@ Two workers at a time (see the latest USAGE RULES), each brief narrow, checkpoin
 - 04:30 UTC, user: 'copy it' (how the best games look and work). Technique checklist in Runtime/CONTRACT.md; techniques and look only, never files.
 - 03:58 UTC (clock): M1 first drive: real Porsche, real South Beach tiles (21), director and light together (Handoff/renders/runtime/m1_first_drive.jpg). Looks like an early game: dull light, soft, empty streets, black asphalt, weak car materials. Stand-ins left: traffic, ocean. Lab woken for the first real score.
 - 04:05 UTC (clock): user judged the first drive 'bad, lock in'. New track rt/facades: Ocean Drive's real front buildings to photograph level; rt/worldgen keeps plants placement, ordinary houses, skyline.
+- 04:00 UTC (clock): lab measured rt/light's rig worse than the runtime's own light at every hour; runtime light stays default until the lab measures an improvement. Rule for every swap: measured by the lab first.
