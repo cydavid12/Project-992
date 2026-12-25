@@ -5,7 +5,7 @@ const SHELL := 90
 const COLOURS := [Color(1.0, 0.55, 0.16), Color(1.0, 0.12, 0.06), Color(0.20, 0.85, 0.30), Color(0.25, 0.45, 1.0), Color(0.95, 0.85, 0.70), Color(0.85, 0.20, 0.75)]
 
 func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
-	kind = s.f; out = dir; rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r := float(s.e.distance)
+	kind = s.f; out = dir; rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
 	match kind:
 		"fireworks": at = Vector3(c.x, 0, c.z) + out * clampf(r, 600.0, 1800.0); pts = CastFx.Points.new(12 * SHELL * 3); add_child(pts)
 		"drones": at = Vector3(c.x, 0, c.z) + out * clampf(r, 450.0, 1200.0); pts = CastFx.Points.new(260); add_child(pts)
@@ -25,15 +25,15 @@ func _fireworks(t: float, c: Dictionary, o: Vector3) -> bool:
 	var h := 1.0
 	while shells.size() < 400 and (shells.is_empty() or float(shells[-1].t) < t + 6.0):
 		var last: float = shells[-1].t if not shells.is_empty() else 0.0; var side := out.cross(Vector3.UP); shells.append({"t": last + rng.randf_range(0.25, 1.5), "p": side * rng.randf_range(-190, 190) + Vector3(0, rng.randf_range(150, 330), 0), "c": COLOURS[rng.randi() % 6], "c2": COLOURS[rng.randi() % 6], "v": rng.randf_range(48, 86), "k": rng.randi() % 3, "seed": rng.randi()})
-	var live := shells.filter(func(s: Dictionary) -> bool: return t > s.t - 1.4 and t < s.t + 3.4); var i := 0
+	var live = shells.filter(func(s: Dictionary) -> bool: return t > s.t - 1.4 and t < s.t + 3.4); var i := 0
 	for s: Dictionary in live.slice(0, 12):
 		var a: float = t - s.t; var base: Vector3 = at - o + s.p; base.y = s.p.y - o.y
 		if a < 0.0:                                                    # rising
 			var u := (a + 1.4) / 1.4; pts.put(i, base - Vector3(0, s.p.y * (1.0 - u) * (1.0 - u) * 0.9, 0), 1.6, Color(1.0, 0.6, 0.3) * 2.5); i += 1; continue
 		for k in SHELL:
-			var z := 1.0 - 2.0 * (k + 0.5) / SHELL; var f := k * 2.39996 + (s.seed % 100); var q := sqrt(1.0 - z * z); var d := Vector3(q * cos(f), z, q * sin(f)); var v: float = s.v * (1.0 if s.k != 1 else (0.55 if k % 2 else 1.0)) * (0.93 + 0.14 * fposmod(sin(k * 78.233 + s.seed % 1000) * 43758.5, 1.0)); var col: Color = s.c if s.k == 0 or k % 2 == 0 else s.c2; var life := clampf(1.0 - a / 3.2, 0.0, 1.0)
+			var z := 1.0 - 2.0 * (k + 0.5) / SHELL; var f = k * 2.39996 + (s.seed % 100); var q := sqrt(1.0 - z * z); var d := Vector3(q * cos(f), z, q * sin(f)); var v: float = s.v * (1.0 if s.k != 1 else (0.55 if k % 2 else 1.0)) * (0.93 + 0.14 * fposmod(sin(k * 78.233 + s.seed % 1000) * 43758.5, 1.0)); var col: Color = s.c if s.k == 0 or k % 2 == 0 else s.c2; var life := clampf(1.0 - a / 3.2, 0.0, 1.0)
 			for j in 3:                                            # the spark and its fading trail
-				var b := maxf(a - j * 0.07 * (1.0 + a), 0.0); var e := (1.0 - exp(-1.35 * b)) / 1.35; var twinkle := 1.0 if s.k != 2 or a < 1.3 else (1.0 if fposmod(sin(k * 12.9 + floorf(t * 14.0)) * 43758.5, 1.0) > 0.6 else 0.05)
+				var b := maxf(a - j * 0.07 * (1.0 + a), 0.0); var e := (1.0 - exp(-1.35 * b)) / 1.35; var twinkle = 1.0 if s.k != 2 or a < 1.3 else (1.0 if fposmod(sin(k * 12.9 + floorf(t * 14.0)) * 43758.5, 1.0) > 0.6 else 0.05)
 				pts.put(i, base + d * v * e - Vector3(0, 4.9 * b * b * 0.45, 0), 2.6 - j * 0.6, col.lerp(Color(1, 0.9, 0.75), clampf(0.7 - a * 1.6, 0.0, 0.7)) * (10.0 * life * life * h * twinkle * [1.0, 0.45, 0.2][j])); i += 1
 	for k in range(i, pts.multimesh.instance_count): pts.put(k, Vector3(0, -999, 0), 0.001, Color.BLACK)
 	return true
@@ -64,7 +64,7 @@ func _meteor(t: float, c: Dictionary, _o: Vector3) -> bool:
 	return true
 
 func _rocket(t: float, c: Dictionary, _o: Vector3) -> bool:
-	var side := out.cross(Vector3.UP); var f := func(u: float) -> Vector3: var h := 5.5 * u * u * 0.5; return out * 7000.0 + side * (h * h * 0.00016) + Vector3(0, h - 90.0, 0)
+	var side := out.cross(Vector3.UP); var f: Callable = func(u: float) -> Vector3: var h := 5.5 * u * u * 0.5; return out * 7000.0 + side * (h * h * 0.00016) + Vector3(0, h - 90.0, 0)
 	for k in 60: var u := maxf(t - k * 0.9 * 0.5, 0.0); pts.put(k, Vector3(c.eye) + f.call(u), 14.0 + k * 1.6, (Color(1.0, 0.72, 0.35) * 14.0 if k == 0 else Color(1.0, 0.8, 0.62) * 0.55 * pow(1.0 - k / 60.0, 2.0) * lerpf(0.35, 1.0, c.night)))
 	return t < 110.0
 
