@@ -1,0 +1,351 @@
+extends RefCounted
+## Trains that cross the streets of the drive on the level, and the lamps and arms that stop the cars for them.
+## Tracks: paths/<place>.rails.json (real positions, director/rail_lines.py). Every lane that meets a track on the ground gets a line to wait at.
+## Order of one closing: lamps and bell, 4 s later the arms, 24 s after the first lamp the train; it opens when the last car is through.
+## A train slows down and stops short of a crossing that is not empty and shut. So nobody is ever hit, whatever the traffic does.
+## Lines are kept through the sims' own street crossings (lane_xing, xwait) under negative numbers.
+const Graph := preload("road_graph.gd")
+const Seeds := preload("seeds.gd")
+enum {OPEN, WARN, SHUT, RISE}
+const GATE := 4.7                 # metres from the middle of the outer track to the arm, square to the track
+const LINE := 2.4                 # metres from the arm to the nose of the first car
+const CLEAR := 2.6                # half the width that belongs to a train, with air
+const LEAD := 24.0                # seconds from the first lamp to the train
+const FIRST := 760.0              # a train begins this far away from the crossing it is meant for
+const BRAKE := 1.1
+## Share of the drives past a crossing that meet a train: [the Porsche waits, it passes while the car is still on its way]. main: passenger line; branch: freight to the port.
+const MEET := {"main": [0.34, 0.24], "branch": [0.16, 0.14]}
+var tracks: Array = []            # {p, s, len, up, mps, usage, cells}
+var gates: Array = []             # one per street: {at, y, dir, along, lanes: [{l, s, id, out}], on: {track: s}, state, t, arm, lit, shut_at}
+var train := {}                   # {k, s, dir, v, vmax, kind, cars, length, seed, id, meant}
+var stat := {"trains": 0, "closed": 0, "held": 0, "waited": 0, "shortest_warning": 1e9, "touched": 0}
+var g: Graph
+var sim                           # the traffic sim
+var _tick := 0
+var _said := {}                   # gate -> the lap's decision: "" | "wait" | "ahead" ...
+var _n := 0
+var _aim := {}
+
+
+static func file(place: String) -> String: return "res://director/paths/%s.rails.json" % place
+
+
+func load_place(place: String, graph: Graph, traffic) -> bool:
+	tracks = []; gates = []; train = {}; _said = {}; g = graph; sim = traffic
+	if not FileAccess.file_exists(file(place)): return false
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(file(place)))
+	if not d is Dictionary: return false
+	return build(d.tracks, graph, traffic)
+
+
+func build(list: Array, graph: Graph, traffic) -> bool:
+	g = graph; sim = traffic; tracks = []; gates = []; train = {}
+	for r: Dictionary in list:
+		var p := PackedVector2Array(); var s := PackedFloat32Array(); var x := 0.0
+		for q: Array in r.xz:
+			var v := Vector2(q[0], q[1])
+			if not p.is_empty():
+				if v.distance_to(p[-1]) < 0.05: continue
+				x += v.distance_to(p[-1])
+			p.append(v); s.append(x)
+		var up := PackedByteArray(r.up); var cells := {}
+		for i in p.size() - 1:
+			if i < up.size() and up[i] == 1 and up[mini(i + 1, up.size() - 1)] == 1: continue
+			var n := ceili(p[i].distance_to(p[i + 1]) / 10.0)
+			for j in n + 1:
+				var c := Vector2i((p[i].lerp(p[i + 1], float(j) / n) / 20.0).floor())
+				for a in range(-1, 2): for b in range(-1, 2):
+					var k := c + Vector2i(a, b)
+					if not cells.has(k): cells[k] = []
+					if not cells[k].has(i): cells[k].append(i)
+		tracks.append({"p": p, "s": s, "len": x, "mps": float(r.mps), "usage": String(r.usage), "cells": cells})
+	_find(); _lines()
+	return not gates.is_empty()
+
+
+static func at(t: Dictionary, s: float) -> Array:
+	var i := clampi(t.s.bsearch(s) - 1, 0, t.s.size() - 2); var a: Vector2 = t.p[i]; var b: Vector2 = t.p[i + 1]; var d := (b - a).normalized()
+	return [a + d * (s - t.s[i]), d]
+
+
+## Where lanes and turns meet a track on the ground.
+func _find() -> void:
+	var hits: Array = []; var seen := {}
+	for k in tracks.size():
+		var t: Dictionary = tracks[k]; var s := 0.0
+		while s < t.len + 40.0:
+			var c: Vector2 = at(t, minf(s, t.len))[0]; s += 40.0
+			for e in g.edges_near(c.x, c.y, 45.0):
+				if seen.has(Vector2i(k, e)): continue
+				seen[Vector2i(k, e)] = true
+				if g.edge_flags[e] & (Graph.BRIDGE | Graph.TUNNEL | Graph.PORTAL_IN | Graph.PORTAL_OUT): continue
+				for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+					_cross(k, l, hits)
+					for c2 in range(g.lane_conn0[l], g.lane_conn0[l + 1]):
+						if g.conn_jump[c2] == 0 and not g.edge_flags[g.lane_edge[g.conn_to[c2]]] & Graph.BRIDGE: _cross(k, g.nl + c2, hits)
+	for h: Dictionary in hits:                          # hits near each other are one crossing
+		var home := {}
+		for q: Dictionary in gates:
+			for o: Dictionary in q.hits:
+				if o.p.distance_to(h.p) < 15.0: home = q; break
+			if not home.is_empty(): break
+		if home.is_empty(): gates.append({"hits": [h]})
+		else: home.hits.append(h)
+	var i := 0
+	while i < gates.size():                             # chains that met late
+		var j := i + 1
+		while j < gates.size():
+			var near := false
+			for a: Dictionary in gates[i].hits:
+				for b: Dictionary in gates[j].hits: near = near or a.p.distance_to(b.p) < 15.0
+			if near: gates[i].hits.append_array(gates[j].hits); gates.remove_at(j); j = i + 1
+			else: j += 1
+		i += 1
+
+
+func _cross(k: int, l: int, hits: Array) -> void:
+	var t: Dictionary = tracks[k]; var a := g.lane_p0[l]; var n := g.lane_pn[l] - 1
+	for i in range(a, a + n):
+		var q := Vector2(g.px[i], g.pz[i]); var r := Vector2(g.px[i + 1], g.pz[i + 1]); var steps := ceili(q.distance_to(r) / 18.0); var done := {}
+		for w in steps + 1:
+			for j: int in t.cells.get(Vector2i((q.lerp(r, float(w) / maxi(steps, 1)) / 20.0).floor()), []):
+				if done.has(j): continue
+				done[j] = true
+				var x: Variant = Geometry2D.segment_intersects_segment(q, r, t.p[j], t.p[j + 1])
+				if x == null: continue
+				var u: float = q.distance_to(x) / maxf(q.distance_to(r), 0.01); var lane := (r - q).normalized(); var rail: Vector2 = (t.p[j + 1] - t.p[j]).normalized()
+				if absf(lane.cross(rail)) < 0.2: continue         # runs beside it
+				hits.append({"k": k, "l": l, "s": g.lane_len[l] * (i - a + u) / n, "p": x, "y": lerpf(g.py[i], g.py[i + 1], u), "ts": t.s[j] + t.p[j].distance_to(x), "sin": absf(lane.cross(rail)), "lane": lane, "rail": rail})
+
+
+## The line where each lane waits, and the first place behind the tracks.
+func _lines() -> void:
+	var id := -1
+	for q: Dictionary in gates:
+		var c := Vector2.ZERO; var y := 0.0; var by := {}; var on := {}; var rail: Vector2 = q.hits[0].rail
+		for h: Dictionary in q.hits:
+			c += h.p; y += h.y
+			if not by.has(h.l): by[h.l] = [h, h]
+			elif h.s < by[h.l][0].s: by[h.l][0] = h
+			elif h.s > by[h.l][1].s: by[h.l][1] = h
+			if not on.has(h.k): on[h.k] = Vector2(h.ts, h.ts)
+			on[h.k] = Vector2(minf(on[h.k].x, h.ts), maxf(on[h.k].y, h.ts))
+		q.merge({"at": c / q.hits.size(), "y": y / q.hits.size(), "rail": rail, "on": on, "lanes": [], "edges": {}, "state": OPEN, "t": 0.0, "arm": 0.0, "lit": false, "shut_at": 0.0, "opened": -1e9})
+		for l: int in by:
+			var a: Dictionary = by[l][0]; var b: Dictionary = by[l][1]; var stop: float = a.s - (GATE + LINE) / a.sin; var out: float = b.s + (CLEAR + 0.6) / b.sin; var way := [[l, stop]]
+			if stop < 0.4:                                 # the line lies before this piece: on whatever leads here
+				way = []
+				if l >= g.nl: var f := g.conn_from[l - g.nl]; way = [[f, maxf(g.lane_len[f] + stop, 0.5)]]
+				else:
+					for x in g.conn_to.size():
+						if g.conn_to[x] == l:
+							if g.lane_len[g.nl + x] + stop > 0.4: way.append([g.nl + x, g.lane_len[g.nl + x] + stop])
+							else: var f2 := g.conn_from[x]; way.append([f2, maxf(g.lane_len[f2] + stop + g.lane_len[g.nl + x], 0.5)])
+			for w: Array in way:
+				var known := false
+				for o: Dictionary in q.lanes: known = known or (o.l == w[0] and absf(o.s - w[1]) < 1.0)
+				if known: continue
+				if not g.lane_xing.has(w[0]): g.lane_xing[w[0]] = []
+				var row: Array = [w[1] + 3.2, id]; var x: Array = g.lane_xing[w[0]]; x.append(row); x.sort_custom(func(m: Array, n: Array) -> bool: return m[0] < n[0])
+				sim.xwait[id] = {"t0": 0.0, "go": -1.0, "skip": true, "dur": 1e18, "until": 1e18}
+				q.lanes.append({"l": w[0], "s": w[1], "id": id, "over": l, "out": out, "dir": a.lane, "hard": false}); id -= 1
+			q.edges[g.edge_of(l) if l < g.nl else g.lane_edge[g.conn_from[l - g.nl]]] = a.s
+		q.erase("hits")
+
+
+## Is this vehicle, or its shade, on the tracks of a crossing?
+func on_track(q: Dictionary, i: int, air := CLEAR) -> bool:
+	if sim.on[i] != 1: return false
+	var n := maxi(2, ceili(sim.ln[i] / 2.0))
+	for j in n + 1:
+		var p: Vector3 = sim._at(i, sim.odo[i] - sim.ln[i] * j / n)
+		if absf(p.y - q.y) > 3.0 or Vector2(p.x, p.z).distance_squared_to(q.at) > 3600.0: return false
+		for k: int in q.on:
+			var t: Dictionary = tracks[k]; var o: Vector2 = q.on[k]; var a: Array = at(t, (o.x + o.y) * 0.5)
+			for z in [a, at(t, o.x - 6.0), at(t, o.y + 6.0)]:
+				if absf((Vector2(p.x, p.z) - z[0]).cross(z[1])) < air + sim.wd[i] * 0.5 * 0.7 and absf((Vector2(p.x, p.z) - z[0]).dot(z[1])) < 30.0: return true
+	return false
+
+
+func empty(q: Dictionary) -> bool:
+	for i in sim.CAP:
+		if sim.on[i] == 1 and on_track(q, i): return false
+	return true
+
+
+## Metres from the nose of the Porsche to the middle of this crossing along its way, or INF.
+func ahead(q: Dictionary) -> float:
+	var x: float = -sim.s_of(0)
+	for i in range(sim.ridx, sim.route.size()):
+		var e: int = sim.route[i]
+		if q.edges.has(e):
+			var d: float = x + float(q.edges[e])
+			if d > -30.0: return d
+		x += g.edge_len[e]
+		if x > 1500.0: break
+	return INF
+
+
+## Ten times a second, before the traffic moves.
+func step(dt: float, now: float, lap: int, hour: float) -> void:
+	_tick += 1
+	if gates.is_empty(): return
+	if train.is_empty() and _tick % 5 == 0: _plan(now, lap, hour)
+	if not train.is_empty(): _move(dt)
+	var me: Vector2 = sim.ego_xy()
+	for n in gates.size():
+		var q: Dictionary = gates[n]
+		if q.state == OPEN and not _coming(q) and q.at.distance_squared_to(me) > 90000.0: continue
+		_gate(q, dt, now)
+		if (_tick + n) % 2 == 0: _hold(q)
+
+
+## Seconds until the train is at a crossing (INF: none is coming), and whether all of it is through.
+func _coming(q: Dictionary) -> bool: return eta(q) < LEAD and not through(q)
+
+
+func _dist(q: Dictionary) -> float:
+	if train.is_empty() or not q.on.has(train.k): return INF
+	var o: Vector2 = q.on[train.k]
+	return o.x - train.s if train.dir > 0 else train.s - o.y
+
+
+func eta(q: Dictionary) -> float:
+	var d := _dist(q)
+	return d / maxf(train.vmax, 1.0) if d < INF else INF
+
+
+func through(q: Dictionary) -> bool:
+	if train.is_empty() or not q.on.has(train.k): return true
+	var o: Vector2 = q.on[train.k]
+	return _dist(q) < -(train.length + (o.y - o.x) + 8.0)
+
+
+func _gate(q: Dictionary, dt: float, now: float) -> void:
+	var come := _coming(q); q.t += dt
+	match q.state:
+		OPEN:
+			if come: q.state = WARN; q.t = 0.0; q.lit = true; q.shut_at = now; stat.closed += 1
+		WARN:
+			if q.t > 4.0: q.arm = move_toward(q.arm, 1.0 if _free_under(q) else 0.0, dt / 8.0)
+			if q.arm >= 1.0: q.state = SHUT
+			if not come: q.state = RISE; q.t = 0.0
+		SHUT:
+			if not come: q.state = RISE; q.t = 0.0
+		RISE:
+			q.arm = move_toward(q.arm, 0.0, dt / 6.0)
+			if come: q.state = WARN; q.t = 4.0
+			elif q.arm <= 0.0: q.state = OPEN; q.lit = false; q.t = 0.0; q.opened = now
+
+
+## No roof under an arm that comes down.
+func _free_under(q: Dictionary) -> bool:
+	for w: Dictionary in q.lanes:
+		for i in sim.CAP:
+			if sim.on[i] != 1: continue
+			var m: int = sim.path[i].find(w.l)
+			if m < 0: continue
+			var f: float = sim.odo[i] - sim.start[i][m] - w.s
+			if f > LINE - 0.4 and f - sim.ln[i] < LINE + 0.6: return false
+	return true
+
+
+## Who may go on: nobody stops on the tracks because of a queue or a red lamp behind them, and nobody drives in when the lamps blink.
+func _hold(q: Dictionary) -> void:
+	var shut: bool = q.state == WARN or q.state == SHUT or (q.state == RISE and q.arm > 0.35)
+	for w: Dictionary in q.lanes:
+		var x: Dictionary = sim.xwait.get(w.id, {})
+		if x.is_empty(): x = {"t0": 0.0, "go": -1.0, "skip": true, "dur": 1e18, "until": 1e18}; sim.xwait[w.id] = x
+		var stop := shut or _full(w)
+		if not stop: x.skip = true; x.go = -1.0; w.hard = false; continue
+		x.skip = false
+		if not w.hard:                                     # those too near to stop gently still pass; then the line is firm
+			w.hard = true
+			for i in sim.CAP:
+				if sim.on[i] != 1: continue
+				var m: int = sim.path[i].find(w.l)
+				if m < 0 or m < sim.pi[i]: continue
+				var d: float = sim.start[i][m] + w.s - sim.odo[i]
+				if d > -1.5 and sim.v[i] > 1.2 and d <= sim.v[i] * sim.v[i] / (4.0 * sim.mu) + 1.0: w.hard = false; break
+		x.go = 1.0 if w.hard else -1.0
+
+
+## No room behind the tracks: a car stands there, or a red lamp follows directly.
+func _full(w: Dictionary) -> bool:
+	var need := 6.5; var l: int = w.over; var end: float = g.lane_len[l] - w.out
+	if l < g.nl and end < need:
+		var red := false; var go := false
+		for c in range(g.lane_conn0[l], g.lane_conn0[l + 1]):
+			if g.conn_tls[c] < 0: go = true
+			elif g.signal_of(c, sim.now) == Graph.RED or g.until_red(c, sim.now) < 4.0: red = true
+			else: go = true
+		if red and not go: return true
+	for i in sim.CAP:
+		if sim.on[i] != 1 or sim.v[i] > 2.0: continue
+		var m: int = sim.path[i].find(l)
+		if m < 0 or m > sim.pi[i]: continue
+		var f: float = sim.odo[i] - sim.start[i][m]
+		if f > w.out - 3.0 and f - sim.ln[i] < w.out + need - 1.0: return true
+	return false
+
+
+func _plan(now: float, lap: int, hour: float) -> void:
+	for n in gates.size():
+		var q: Dictionary = gates[n]; var d := ahead(q)
+		if d == INF: _said.erase(n) ; continue
+		if d < 30.0: continue
+		if not _said.has(n):
+			if d > 1300.0: continue
+			var k: int = q.on.keys()[0]; var m: Array = MEET.get(tracks[k].usage, MEET.branch); var quiet := 0.35 if hour < 5.0 else 1.0; var u := Seeds.at(lap + sim.seed_of[0] * 7, n, int(now / 1800.0))
+			_said[n] = "wait" if u < m[0] * quiet else "ahead" if u < (m[0] + m[1]) * quiet else ""
+			_aim[n] = 70.0 + 70.0 * Seeds.at(lap, n, 5) if _said[n] == "wait" else 210.0 + 160.0 * Seeds.at(lap, n, 6)
+		if _said[n] in ["wait", "ahead"]:
+			var ks: Array = q.on.keys(); var k: int = ks[int(Seeds.at(lap, n, 8) * ks.size()) % ks.size()]; var v: float = tracks[k].mps
+			if d < _aim[n] + maxf(sim.v[0], 7.0) * (FIRST / v - LEAD): _said[n] = "came"; send(n, k, 1 if Seeds.at(lap, n, 9) < 0.5 else -1, lap * 31 + n)
+
+
+## Puts a train on track k that will reach crossing n. false: not now.
+func send(n: int, k: int, dir: int, seed_: int) -> bool:
+	if not train.is_empty(): return false
+	var q: Dictionary = gates[n]; var t: Dictionary = tracks[k]; var o: Vector2 = q.on[k]
+	if tracks.size() > 1 and t.usage == "main": dir = 1 if (at(t, o.x)[1] as Vector2).orthogonal().dot(q.at - at(t, o.x)[0]) > 0.0 else -1      # each track has its own direction: right hand
+	var s := o.x - FIRST if dir > 0 else o.y + FIRST
+	s = clampf(s, 0.0, t.len)
+	if (o.x - s if dir > 0 else s - o.y) < t.mps * (LEAD + 3.0): return false
+	var goods: bool = t.usage != "main"; var cars := 9 + int(Seeds.at(seed_, 3) * 6.0) if goods else 4 + int(Seeds.at(seed_, 3) * 3.0)
+	train = {"k": k, "s": s, "dir": dir, "v": t.mps, "vmax": t.mps * (0.86 + 0.14 * Seeds.at(seed_, 4)), "kind": "goods" if goods else "coaches", "cars": cars, "seed": seed_, "meant": n, "id": 600000 + _n}
+	train.length = length_of(train); _n += 1; stat.trains += 1
+	return true
+
+
+## Where the nose of the train is between two ticks (u 0..1), measured along its track.
+func nose(u: float) -> float: return train.s - train.dir * train.v * 0.1 * (1.0 - u)
+
+
+## Lengths over couplers: locomotive, car.
+static func size_of(kind: String) -> Vector2: return Vector2(18.0, 21.6) if kind == "goods" else Vector2(21.4, 26.0)
+static func length_of(t: Dictionary) -> float: var z := size_of(t.kind); return 2.0 * z.x + float(t.cars) * z.y
+
+
+func _move(dt: float) -> void:
+	var t: Dictionary = tracks[train.k]; var want: float = train.vmax
+	for q: Dictionary in gates:
+		var d := _dist(q)
+		if d == INF or d > 420.0 or d < -4.0: continue
+		if q.state == SHUT and (d > 40.0 or not q.get("clear", false)): q.clear = empty(q)
+		if q.state != SHUT or not q.clear:
+			if d <= train.vmax * LEAD: want = minf(want, sqrt(2.0 * BRAKE * maxf(d - 14.0, 0.0)))
+	for q: Dictionary in gates:
+		if q.state == OPEN: q.clear = false
+	train.v = clampf(want, train.v - 2.2 * BRAKE * dt, train.v + 0.35 * dt)
+	train.s += train.dir * train.v * dt
+	if (train.s - train.length > t.len) if train.dir > 0 else (train.s + train.length < 0.0): train = {}
+
+
+## After sleep or a jump of the clock: no train, all arms up.
+func rest() -> void:
+	train = {}
+	for q: Dictionary in gates:
+		q.state = OPEN; q.t = 0.0; q.arm = 0.0; q.lit = false
+		for w: Dictionary in q.lanes: w.hard = false
+	for id in sim.xwait: if id < 0: sim.xwait[id].skip = true; sim.xwait[id].go = -1.0

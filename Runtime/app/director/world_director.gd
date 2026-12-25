@@ -11,6 +11,7 @@ const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
 const Busy := preload("busy.gd")
 const Solids := preload("solids.gd")
+const Rail := preload("rail.gd")
 const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
 const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
@@ -73,6 +74,7 @@ var _leg := []                   # [start time, free time] of the current stretc
 var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
 var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers.
 var solids: Solids
+var rail := Rail.new()           # trains on the level crossings of the drive
 
 
 ## data_dir holds <place>.p9g and <place>.ambient.json; state is a JSON file that is made when missing. local: Unix time + zone offset (0 = ask the Mac).
@@ -163,6 +165,8 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.show = sim_show
 	sim.room = sim_room
 	sim.brisk = sim_brisk
+	if rail.load_place(p, graph, sim):                     # its trains stop the traffic; the ones that only run by the clock would drive through it
+		ambient.rails = ambient.rails.filter(func(q): return q.kind != "rail")
 	var m = places.get(p)
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)
@@ -244,6 +248,7 @@ func tick() -> void:
 		return
 	local += Sim.DT
 	_pace(Sim.DT)
+	rail.step(Sim.DT, local, lap, float(sky.get("hour", 12.0)))
 	sim.step()
 	if sim.jumped:
 		_tunnel()
@@ -618,6 +623,7 @@ func resync(local_time: float) -> void:
 		_enter(_first(), "wake")
 	else:
 		sim.now = local
+		rail.rest()
 		sim._drop_all(0)
 		sim.clear_others()
 		fade = gap > 120.0
@@ -701,7 +707,7 @@ func _people_now() -> Array:
 			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
 	for x in sim.xwait:
 		var h: Dictionary = sim.xwait[x]
-		if h.skip or local < h.t0:
+		if x < 0 or h.skip or local < h.t0:
 			continue
 		var l := graph.xing_lane[graph.xing0[x]]
 		var t := graph.dir(l, graph.xing_s[graph.xing0[x]])

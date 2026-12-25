@@ -1931,6 +1931,8 @@ func _people() -> void:
 					continue
 				xwait[x] = {"t0": now + rng_ped.randf() * 6.0, "go": -1.0, "skip": rng_ped.randf() > 0.35 * ped_rate, "until": now + 120.0}
 	for x in xwait.keys():
+		if x < 0:                                              # a line at a level crossing: rail.gd keeps it
+			continue
 		var h: Dictionary = xwait[x]
 		if h.until < now and h.go < 0.0 or (h.go > 0.0 and h.go + h.dur < now):
 			if h.until < now:
