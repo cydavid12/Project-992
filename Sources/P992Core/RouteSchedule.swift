@@ -112,6 +112,8 @@ public struct RouteSchedule: Hashable, Sendable {
     /// Second of a loop on which the arrival joins it, because loops are counted from the start of the departure.
     /// 24 s is frame 720 at 30 fps. Shorter loops wrap round.
     public static let arrivalJoinSeconds = tunnelSeconds
+    /// Length of the slow blend between two chapters that do not join.
+    public static let dissolveSeconds = 2.0
     public static let darkZoneHalfWidth = 1.0
 
     /// Location IDs indexed by slot.
@@ -186,6 +188,18 @@ public struct RouteSchedule: Hashable, Sendable {
             found = next; probe = next
         }
         return found
+    }
+
+    /// When the place on screen came up. Earlier than `slotStartDate` when it also fills the slots of places without media.
+    public func visitStart(of position: SchedulePosition, playable: Set<String>? = nil) -> Date {
+        var start = position.slotStartDate
+        for _ in 0..<2 * Self.slotCount {
+            let before = start.addingTimeInterval(-1)
+            let slot = Self.slot(ofSecond: Self.civil(before, position.timeZone).second)
+            guard shownLocation(slot: slot, playable: playable) == position.locationID else { break }
+            start = slotStart(before: before, timeZone: position.timeZone, into: Self.civil(before, position.timeZone).second - Double(slot) * Self.slotSeconds)
+        }
+        return start
     }
 
     private func shownLocation(slot: Int, playable: Set<String>?) -> String {

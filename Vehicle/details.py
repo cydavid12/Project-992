@@ -157,7 +157,7 @@ def _exhaust_mats(ctx):
         return m, t, p
 
     m, t, p = new("P992_ExhaustLip")
-    p.inputs["Base Color"].default_value = (.47, .45, .43, 1)
+    p.inputs["Base Color"].default_value = (.441, .400, .361, 1)
     p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, .36
     m.diffuse_color = (.56, .54, .515, 1)
 
@@ -261,9 +261,9 @@ def small_caps(ctx, skin, itf):
     rear = dict(right=(1, 0, 0), up=Z, direction=Y, default=lambda o: (Vector((o.x, -1.0, o.z)), -Y))
     front = dict(right=(-1, 0, 0), up=Z, direction=-Y, default=lambda o: (Vector((o.x, 3.42, o.z)), Y))
     pz = itf.get("plate_z", .464)
-    out |= groove_ring(ctx, skin, "P992_Details_TowCapRear", circle(.0235), (.396, -1.8, pz - .024), **rear)
+    out |= groove_ring(ctx, skin, "P992_Details_TowCapRear", circle(.0235), (.396, -1.8, pz - .024), **rear, width=.0022, mat="UnderbodyBlack")
     for i, x in enumerate((-.600, -.319, .319, .600)):
-        out |= groove_ring(ctx, skin, f"P992_Details_SensorRear_{i}", circle(.0085, 40), (x, -1.8, pz + .017), **rear, width=.0009)
+        out |= groove_ring(ctx, skin, f"P992_Details_SensorRear_{i}", circle(.0085, 40), (x, -1.8, pz + .017), **rear, width=.0017, mat="UnderbodyBlack")
     out |= groove_ring(ctx, skin, "P992_Details_TowCapFront", circle(.0235), (.341, 4.2, itf.get("tow_front_z", .440)), **front, mat="Rubber")
     # filler flap in the right front fender, between door and louvres
     fl = [(p[0], p[1]) for p in u.rounded_rect(.165, .150, .045, 12)]

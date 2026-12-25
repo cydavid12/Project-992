@@ -23,7 +23,7 @@ def material(view, metallic=0.0, rough=0.5):
 
 
 def bsdf(g, color, rough, metallic=0.0, coat=0.0, coat_rough=0.1, normal=None, coat_normal=None, porosity=0.0,
-         residue=True, **extra):
+         residue=True, dirt=0.0, **extra):
     """Principled surface routed through the shared residue group."""
     p = g.node("BsdfPrincipled", out=None)
     vals = {"Color": color, "Roughness": rough, "Metallic": metallic, "Coat Weight": coat,
@@ -35,6 +35,7 @@ def bsdf(g, color, rough, metallic=0.0, coat=0.0, coat_rough=0.1, normal=None, c
         for k, v in vals.items():
             g.set(r.inputs[k], v)
         r.inputs["Porosity"].default_value = porosity
+        r.inputs["Dirt"].default_value = dirt          # a car in use is never quite clean; set_residue() adds to this
         vals = {k: r.outputs[k] for k in vals}
     for k, v in vals.items():
         g.set(p.inputs["Base Color" if k == "Color" else k], v)
@@ -47,30 +48,35 @@ def bsdf(g, color, rough, metallic=0.0, coat=0.0, coat_rough=0.1, normal=None, c
 
 @material(SILVER, 0.8, 0.35)
 def Paint(g):
-    near = g.near(0.7, 3.5)
+    near = g.near(1.2, 9.0)
+    mid = g.near(3.0, 11.0)
     # Two flake populations. Each Voronoi cell is one flake with its own lean and brightness.
     lean, spark = None, 1.0
-    for sc, amt in ((3600.0, 0.30), (7000.0, 0.24)):
+    for sc, amt in ((3600.0, 0.20), (7000.0, 0.15)):
         c = g.node("TexVoronoi", {"Vector": g.co, "Scale": sc}, out=1)
         v = g.scale(g.v("SUBTRACT", c, (0.5, 0.5, 0.5)), amt)
         lean = v if lean is None else g.v("ADD", lean, v)
         spark = g.sep(c)[1]
-    n = g.norm(g.v("ADD", g.n, g.scale(lean, near)))
+    # Clusters of flakes that lean together: the faint cloudiness of sprayed metallic, still readable from the chase camera.
+    cloud = g.noise(330.0, 2.0, 0.7, color=True)
+    n = g.norm(g.v("ADD", g.n, g.v("ADD", g.scale(lean, near), g.scale(g.v("SUBTRACT", cloud, (0.5, 0.5, 0.5)), g.mul(mid, 0.045)))))
     dens = g.noise(2.2, 4.0, 0.55)
-    fl = g.lerp(1.0, g.lerp(0.86, 1.12, spark), near)
+    fl = g.lerp(1.0, g.lerp(0.82, 1.16, spark), near)
     # Flop: flakes lie flat, so the base darkens and cools as the view moves off the normal.
-    flop = g.m("POWER", g.one_minus(g.facing), 2.2)
-    col = g.mix(SILVER, (0.430, 0.505, 0.570), flop)
-    col = g.v("SCALE", col, scale=g.mul(fl, g.lerp(0.975, 1.025, dens)))
+    flop = g.m("POWER", g.one_minus(g.facing), 1.7)
+    col = g.mix((0.585, 0.665, 0.730), (0.335, 0.400, 0.460), flop)
+    col = g.v("SCALE", col, scale=g.mul(fl, g.lerp(0.965, 1.035, dens)))
     # Flakes that fade out hand their spread over to roughness, so tone does not jump with distance.
-    rough = g.lerp(0.44, 0.40, near)
+    rough = g.lerp(0.32, 0.29, near)
+    # Clear coat: orange peel (4 to 20 mm) over the long, shallow waves every pressed and sprayed panel has (0.1 to 0.3 m).
     peel = g.v("SUBTRACT", g.noise(210.0, 1.0, color=True), (0.5, 0.5, 0.5))
     wave = g.v("SUBTRACT", g.noise(45.0, 1.0, color=True), (0.5, 0.5, 0.5))
-    cn = g.norm(g.v("ADD", g.n, g.v("ADD", g.scale(peel, 0.008), g.scale(wave, 0.003))))
-    # Fine silver flake scatters far more than it mirrors: half the energy is a broad diffuse lobe, half a soft metal lobe.
-    # A pure metal here only repeats a dark room and reads as brushed chrome. The crisp part belongs to the clearcoat.
-    return bsdf(g, col, rough, metallic=0.50, coat=1.0, coat_rough=g.vary(0.045, 0.008, 9.0), normal=n, coat_normal=cn,
-                Coat_IOR=1.5, Specular_IOR_Level=0.3)
+    swell = g.v("SUBTRACT", g.noise(5.5, 1.0, color=True), (0.5, 0.5, 0.5))
+    cn = g.norm(g.v("ADD", g.n, g.v("ADD", g.scale(swell, 0.011), g.v("ADD", g.scale(peel, g.mul(near, 0.010)), g.scale(wave, 0.005)))))
+    # In the open, silver is mostly a picture of its surroundings: a soft metal lobe carries sky above road, the clear coat
+    # adds the crisp horizon. The small diffuse share stands for light scattered between the flakes.
+    return bsdf(g, col, rough, metallic=0.84, coat=1.0, coat_rough=g.vary(0.016, 0.008, 9.0), normal=n, coat_normal=cn, dirt=0.10,
+                Coat_IOR=1.5, Specular_IOR_Level=0.4)
 
 
 def _carbon(g, coat, coat_rough, tow=0.002, relief=0.24, gain=1.0):
@@ -116,7 +122,7 @@ def DecalBlack(g):
 def WheelBlack(g):
     # Satin lacquer over a dark base with a trace of metal, so spokes keep form in shadow.
     return bsdf(g, (0.0185, 0.0188, 0.0200), g.vary(0.35, 0.03, 14.0), metallic=0.25, coat=0.55,
-                coat_rough=g.vary(0.31, 0.02, 14.0), normal=g.grain(900.0, 0.05, (0.8, 3.0)))
+                coat_rough=g.vary(0.31, 0.02, 14.0), normal=g.grain(900.0, 0.05, (0.8, 3.0)), dirt=0.20)
 
 
 @material((0.012, 0.012, 0.013), 0.0, 0.2)
@@ -132,11 +138,11 @@ def Tire(g):
     rad = g.v("LENGTH", g.xyz(0.0, y, z), out=1)
     ring = g.noise(1.0, 2.0, vec=g.xyz(g.mul(rad, 700.0), g.mul(x, 500.0), 0.0))
     blot = g.noise(16.0, 5.0, 0.65)
-    tone = g.mul(g.lerp(0.0110, 0.0072, side), g.lerp(0.75, 1.3, blot))
+    tone = g.mul(g.lerp(0.0300, 0.0215, side), g.lerp(0.75, 1.3, blot))   # measured tyre value 0.023 (physicallybased.info), scrubbed tread a little greyer
     col = g.v("SCALE", (1.0, 0.985, 0.965), scale=tone)
     rough = g.add(g.lerp(0.82, 0.60, side), g.add(g.mul(g.sub(blot, 0.5), 0.16),
                                                     g.mul(g.sub(ring, 0.5), g.mul(side, 0.12))))
-    return bsdf(g, col, rough, normal=g.grain(950.0, 0.30, (0.7, 4.0), 3.0), porosity=0.8,
+    return bsdf(g, col, rough, normal=g.grain(950.0, 0.30, (0.7, 4.0), 3.0), porosity=0.8, dirt=0.34,
                 Sheen_Weight=0.02, Sheen_Roughness=0.45, Specular_IOR_Level=0.36)
 
 
@@ -177,8 +183,8 @@ def WheelNut(g):
 
 @material((0.014, 0.014, 0.015), 0.0, 0.45)
 def TrimBlack(g):
-    return bsdf(g, (0.0145, 0.0147, 0.0155), g.vary(0.46, 0.04, 10.0), normal=g.grain(1100.0, 0.26, (0.8, 4.0)),
-                porosity=0.15)
+    return bsdf(g, (0.0235, 0.0239, 0.0250), g.vary(0.43, 0.05, 10.0), normal=g.grain(1100.0, 0.26, (0.8, 4.0)),
+                porosity=0.15, dirt=0.09)
 
 
 @material((0.02, 0.02, 0.021), 0.0, 0.6)
@@ -187,18 +193,18 @@ def PlasticBlack(g):
     vo = g.node("TexVoronoi", {"Vector": g.co, "Scale": 1000.0}, out=None, feature="SMOOTH_F1")
     off = g.world(g.scale(g.v("SUBTRACT", g.co, vo.outputs["Position"]), 1000.0))
     n = g.tilt(g.mul(g.near(0.8, 4.0), 0.30), off)
-    return bsdf(g, (0.0195, 0.0197, 0.0205), g.vary(0.57, 0.05, 8.0), normal=n, porosity=0.3)
+    return bsdf(g, (0.0255, 0.0258, 0.0268), g.vary(0.55, 0.05, 8.0), normal=n, porosity=0.3, dirt=0.18)
 
 
 @material((0.015, 0.015, 0.015), 0.0, 0.7)
 def Rubber(g):
-    return bsdf(g, (0.0155, 0.0152, 0.0148), g.vary(0.66, 0.05, 20.0), normal=g.grain(1400.0, 0.18, (0.6, 3.0)),
+    return bsdf(g, (0.0175, 0.0172, 0.0168), g.vary(0.62, 0.05, 20.0), normal=g.grain(1400.0, 0.18, (0.6, 3.0)), dirt=0.15,
                 porosity=0.6, Sheen_Weight=0.05, Sheen_Roughness=0.5)
 
 
 @material((0.018, 0.018, 0.018), 0.0, 0.8)
 def UnderbodyBlack(g):
-    return bsdf(g, (0.017, 0.0168, 0.0165), g.vary(0.74, 0.08, 9.0), normal=g.grain(420.0, 0.40, (1.0, 6.0), 4.0),
+    return bsdf(g, (0.017, 0.0168, 0.0165), g.vary(0.74, 0.08, 9.0), normal=g.grain(420.0, 0.40, (1.0, 6.0), 4.0), dirt=0.30,
                 porosity=0.5)
 
 
@@ -287,7 +293,7 @@ def _glass(g, front, back, f_scale=1.0, inner=0.0, rough=0.0):
 
 @material((0.03, 0.035, 0.04), 0.0, 0.02)
 def GlassTint(g):
-    return _glass(g, (0.36, 0.377, 0.386), (0.70, 0.715, 0.725), inner=0.12)
+    return _glass(g, (0.47, 0.490, 0.500), (0.76, 0.775, 0.785), inner=0.12)
 
 
 @material((0.6, 0.62, 0.62), 0.0, 0.02)

@@ -1,11 +1,12 @@
 """Tests of the pipeline on Linux with a plain scene (pack_test_scene.py) at tiny size on the CPU.
 
 python3 Tools/pack_selftest.py WORK_DIR [PART ...]      (an empty or new folder; it is kept for inspection)
-Without a part the four short ones run at the same time, each in its own sub-folder, one light Blender slot each:
+Without a part the five short ones run at the same time, each in its own sub-folder, one light Blender slot each:
   resume   runner killed outright, no Blender left over, cut-off frame file, polite stop, missing scenes reported, changed scene and changed size refused
   seams    sun, depth and motion in the pack, loop end to start, arrival end to loop frame 720, departure start, colour through encoding
   patch    event cut out of loop frames, too small rectangle widened, event that starts too early refused, pack, real p992-import, switching off
   branch   motion checked at both joins against the loop's file, video joins, sound track, pack, real p992-import
+  chapters filming order across priorities, pieces joined to one film, joints between neighbours measured, installed one by one, a changed far end leaves finished films alone
   full     (only when named, 15 to 30 minutes) every frame of all three base clips through the command line, stops included
 The short parts render only the frames they look at and fill the rest of the 1800 with copies, so they say nothing about whole clips; `full` does.
 Does NOT cover anything only a Mac has: Metal, VideoToolbox, caffeinate, memory pressure.
@@ -28,7 +29,7 @@ except ImportError:                                       # started with another
     os.execv(found[-1], [found[-1], os.path.abspath(__file__), *sys.argv[1:]])
 import pack_common as pc  # noqa: E402
 
-SHORT = ("resume", "seams", "patch", "branch")
+SHORT = ("resume", "seams", "patch", "branch", "chapters")
 root = os.path.abspath(sys.argv[1])
 parts = sys.argv[2:] or list(SHORT)
 if any(x not in (*SHORT, "full") for x in parts):
@@ -54,13 +55,22 @@ EVENTS = {"patch": [dict(BOX, id="box", rect=[1700, 560, 860, 860], note="starts
                     dict(BOX, id="off", rect=[1300, 500, 900, 700], enabled=False)],
           "branch": [dict(id="sprint", form="branch", kind="spirited", rarity="uncommon", exitFrame=1500, frames=360, motion=dict(type="spirited"))]}
 pc.write_json(os.path.join(place, "test_events.json"), EVENTS.get(part, []))
+if part == "chapters":                                    # the same plain scene on a route with three chapters, with the settings of a final film
+    with open(os.path.join(HERE, "pack_test_scene.py")) as f:
+        text = f.read()
+    with open(os.path.join(place, "scene.py"), "w") as f:
+        f.write(text.replace('"track": "track_spec.json"', '"chapters": "route.json"'))
+    ROUTE = dict(id="test", title="Test route", points=[[0, 0, 0], [0, 700, 1], [500, 700, 2], [500, 1100, 1]], turn_radius=14, speed_limit=13, surface="dry", mood="calm", seed=3, departure_after="b",
+                 arrival_into=dict(chapter="c", seconds=4), chapters=[dict(id="a", title="First", priority=1, s0=0, s1=520), dict(id="b", title="Second", priority=3, s0=520, s1=1060),
+                                                                     dict(id="c", title="Third", priority=2, s0=1060, s1="end")])
+    pc.write_json(os.path.join(place, "route.json"), ROUTE)
 env = dict(os.environ, P992_LOCATIONS=os.path.join(root, "Locations"), P992_WORK=os.path.join(root, "work"), P992_HOME=os.path.join(root, "home"))
 built = sorted(glob.glob(os.path.join(pc.PROJECT, "MacApp", ".build", "**", "p992-import"), recursive=True), key=os.path.getmtime)
 if built:
     env.setdefault("P992_IMPORT", built[-1])               # the newest build, whatever its kind
 os.environ.update(env)
 frames = os.path.join(root, "work", "nocturne", "{}", "frames")
-OPTIONS = ["--only", "nocturne", "norway", "--size", "192x128", "--samples", "4", "--save-frames", "--report", "30", "--reserve-gb", "5"]
+OPTIONS = ["--only", "nocturne", "norway", "--size", "192x128", "--samples", "4", "--save-frames", "--report", "30", "--reserve-gb", "5", "--tier", "plain", "--interpolate"]
 CMD = [os.path.join(HERE, "render_mac.sh"), "run", *OPTIONS]
 shots = lambda clip="loop": sorted(glob.glob(os.path.join(frames.format(clip), "f*.png")))
 log = open(os.path.join(root, "run.log"), "a")
@@ -323,6 +333,77 @@ def branch():
     s = [q for q in imported(run, pr)["segments"] if q["kind"] == "event"][0]
     t = pc.read_json(os.path.join(folder, s["layers"]["motionTrack"]["path"]))
     expect(f"exit, rejoin and a sound track of {len(t['speed'])} values are in the pack", (s["event"]["exitFrame"], s["event"]["rejoinFrame"], len(t["speed"])) == (1500, 60, 120))
+
+
+def film(clip, shown):
+    """Finishes a film of which only the pictures looked at are rendered; the rest are copies."""
+    for p in getattr(clip, "pieces", [clip]):
+        need = sorted({f for f in shown if f in p.wanted} | {p.wanted[0]})
+        p.render(need)
+        for f in p.wanted:
+            for a, b in zip(p.files(min(need, key=lambda g: abs(g - f))), p.files(f)):
+                if not os.path.exists(b):
+                    os.link(a, b)
+    clip.finish()
+
+
+def chapters():
+    for x in ("--interpolate", "--tier", "plain", "--samples", "4", "--save-frames"):
+        CMD.remove(x)
+    pr, run = library()
+    cs = run.clips("nocturne")
+    expect("filming order: first chapter, tunnels, then by priority", [c.name for _, c in run.queue(["nocturne"])] == ["a", "departure", "arrival", "c", "b"])
+    expect("no estimate is invented before a frame was timed", "not measured" in run.plan_lines(["nocturne"])[0])
+    a, b, c = (cs[k] for k in "abc")
+    expect(f"every frame is rendered, and one more ({len(a.wanted)} for {a.count}), in {len(a.pieces)} pieces", len(a.wanted) == a.count + 1 and len(a.pieces) == 2)
+    film(a, [0, 1, a.count - 1, a.count])
+    built = next(e for e in a.events() if e["event"] == "built")
+    expect(f"final quality: {built['samples']} samples, none skipped", built["samples"] == 160 and not built["adaptive"])
+    expect("frames and pieces are gone, the film stays", not os.path.exists(a.frames_dir) and a.done() and not a.missing())
+    run.install("nocturne")
+    there = os.path.join(root, "home", "Media", "nocturne")
+    m = pc.verify_pack(there)
+    expect("one chapter is enough to install the place", [s["id"] for s in m["segments"]] == ["a"] and m["route"] == dict(chapters=3, title="Test route") and not m["segments"][0]["chapter"]["joinsNext"])
+    expect("the installed film takes no second space", os.path.samefile(os.path.join(there, "a.mp4"), a.video))
+    kept = os.stat(os.path.join(there, "a.mp4")).st_ino
+    film(cs["departure"], [0, 1])
+    film(cs["arrival"], [358, 359, 360])
+    f = c.info["arrival_frame"]
+    film(c, [0, 1, f, c.count])
+    film(b, [0, 1, b.count - 1, b.count])
+    run.install("nocturne")
+    m = pc.verify_pack(there)
+    s = {q["id"]: q for q in m["segments"]}
+    print("      ", {k: (s[k]["chapter"], s[k]["frameCount"]) for k in "abc"})
+    expect("neighbours join exactly, measured in track and picture", s["a"]["chapter"]["joinsNext"] and s["b"]["chapter"]["joinsNext"] and not s["c"]["chapter"]["joinsNext"])
+    expect("the departure and the arrival join their chapters", s["b"]["chapter"]["joinsDeparture"] and s["c"]["chapter"].get("arrivalFrame") == f)
+    expect("films installed before are taken over, not copied again", os.stat(os.path.join(there, "a.mp4")).st_ino == kept)
+    n = a.count
+    A, B = decode("a", [0, 1, n - 1]), decode("b", [0, 1])
+    usual = max(rms(A[0], A[1]), rms(B[0], B[1]))
+    expect(f"a to b in the videos: step {rms(A[2], B[0]):.4f}, usual step {usual:.4f}", rms(A[2], B[0]) < 1.5 * usual)
+    good = np.load(os.path.join(c.keep, "first.npz"))["squares"]
+    np.savez(os.path.join(c.keep, "first.npz"), squares=good + 40)
+    expect("a neighbour whose picture does not fit is not cut to", not run.joins("nocturne", b, c))
+    np.savez(os.path.join(c.keep, "first.npz"), squares=good)
+    # The far end of the route changes and a fourth chapter is added.
+    r = pc.read_json(os.path.join(place, "route.json"))
+    r["points"] += [[1100, 1100, 0]]
+    r["chapters"][2]["s1"] = 1560
+    r["chapters"].append(dict(id="d", title="Fourth", priority=4, s0=1560, s1="end"))
+    pc.write_json(os.path.join(place, "route.json"), r)
+    pr2, again = library()
+    now = again.clips("nocturne")
+    expect("finished films stay finished; the untouched ones do not even count as changed", all(now[k].done() for k in "abc") and not now["a"].outdated and not now["b"].outdated and bool(now["c"].outdated))
+    expect("only the new chapter is left to film", [x.name for _, x in again.queue(["nocturne"])] == ["d"])
+    expect("the changed third chapter and the new fourth would not be cut together unseen", pr2.track_gap(now["c"], now["d"])[0] > .004)
+    r = subprocess.run([*CMD, "--hours", "0.0000001"], env=env, capture_output=True, text=True)
+    expect("a time limit ends the run in peace", r.returncode == 0 and "the time you gave is over" in r.stdout)
+    r = subprocess.run([*CMD, "--chapter", "nocturne/x"], env=env, capture_output=True, text=True)
+    expect("an unknown chapter is named", r.returncode == 1 and "no film has that name" in r.stdout)
+    r = subprocess.run([CMD[0], "plan", *OPTIONS[:5]], env=env, capture_output=True, text=True)
+    print("      ", r.stdout.strip().splitlines()[0] if r.stdout else r.stderr[-300:])
+    expect("the plan lists what is left with its hours", r.returncode == 0 and " d " in r.stdout and "together" in r.stdout)
 
 
 try:

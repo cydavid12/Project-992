@@ -21,7 +21,9 @@ SLOT_MINUTES = 144
 TUNNEL_HALF_SECONDS = 12      # RouteSchedule.tunnelHalfSeconds
 ARRIVAL_JOIN_SECONDS = 24     # the frame after an arrival's last one is this second of the loop
 MINIMUM_LOOP_SECONDS = 5
-KINDS = ("loop", "departure", "arrival", "event")
+KINDS = ("loop", "departure", "arrival", "event", "chapter", "bridge")
+ROAD_KINDS = ("loop", "chapter")
+CHAPTER_SECONDS, BRIDGE_SECONDS = (40, 600), (6, 60)
 TUNNEL_KINDS = KINDS[1:3]
 BASE_KINDS = KINDS[:3]  # what every place must have; events are optional
 EVENT_KINDS = ("ordinary", "spirited", "rare")
@@ -159,9 +161,9 @@ def resolve_relative(rel, root):
 # ---------- events as a scene declares them (Tools/SCENE_API.md) ----------
 PICTURE = (2560, 1664)        # rectangles are declared in pixels of this picture
 EVENT_GATES = ("hours", "months", "seasons", "moon", "occasion", "minimumGap", "chance", "secret", "unlocks", "requires", "requiresWithin")
-EVENT_KEYS = {"id", "form", "kind", "rarity", "tags", "sound", "enabled", "weather", "light", "note", *EVENT_GATES}
+EVENT_KEYS = {"id", "chapter", "form", "kind", "rarity", "tags", "sound", "enabled", "weather", "light", "note", *EVENT_GATES}
 FORM_KEYS = {"patch": {"f0", "f1", "rect", "feather"}, "branch": {"exitFrame", "frames", "motion", "max_speed"}}
-PICTURE_KEYS = ("form", "f0", "f1", "exitFrame", "frames", "motion", "max_speed")  # another value here needs other pictures
+PICTURE_KEYS = ("form", "chapter", "f0", "f1", "exitFrame", "frames", "motion", "max_speed")  # another value here needs other pictures
 
 
 def picture_scale(width, height):
@@ -198,9 +200,16 @@ def event_problems(events, scene, loop_frames=1800, stops=()):
     out, ids = [], [e.get("id") for e in events]
     loop = {"id": "loop", "frameCount": loop_frames, "frameRate": {"num": 30, "den": 1}, "media": {"width": PICTURE[0], "height": PICTURE[1]}, "stops": list(stops)}
     for e in events:
+        loop["kind"], loop["frameCount"] = ("chapter", CHAPTER_SECONDS[1] * 30) if "chapter" in e else ("loop", loop_frames)   # its true length is known once the route has been driven
         name, form = e.get("id"), e.get("form")
         if not (isinstance(name, str) and SEGMENT_ID.match(name) and name.strip(".")) or name in BASE_KINDS or ids.count(name) > 1:
             out.append(f"event id {name!r} must be unique, use a-z 0-9 . - and not be a base clip")
+            continue
+        if "chapter" in e and form != "patch":
+            out.append(f"event {name}: only a patch can be drawn over a chapter so far")
+            continue
+        if ("chapter" in e) != ("chapters" in scene):
+            out.append(f"event {name}: " + ("needs the chapter it belongs to" if "chapters" in scene else "names a chapter, but the place has none"))
             continue
         if form not in FORM_KEYS:
             out.append(f"event {name}: form is patch or branch")
@@ -390,6 +399,34 @@ def _sun_ok(marks, frames):
             and all(a < b for a, b in zip(at, at[1:])) and (not at or (at[0] >= 0 and _whole(frames) and at[-1] < frames)))
 
 
+def _spans_ok(v, frames):
+    return isinstance(v, list) and all(isinstance(q, dict) and _whole(q.get("start")) and _whole(q.get("end")) and 0 <= q["start"] < q["end"] <= frames for q in v)
+
+
+def _chapter_problem(c, frames, route):
+    if not isinstance(c, dict):
+        return "missing"
+    if not _whole(c.get("order")) or c["order"] < 1 or (route and c["order"] > route.get("chapters", 0)):
+        return f"order {c.get('order')} is not on the route"
+    if not isinstance(c.get("title"), str) or not c["title"]:
+        return "title is empty"
+    if not _whole(c.get("priority", 1)) or c.get("priority", 1) < 1:
+        return "priority starts at 1"
+    if any(not isinstance(c.get(k, False), bool) for k in ("joinsNext", "joinsDeparture")):
+        return "joinsNext and joinsDeparture are true or false"
+    if c.get("arrivalFrame") is not None and not (_whole(c["arrivalFrame"]) and 0 <= c["arrivalFrame"] < frames - 60):
+        return "arrivalFrame must lie well inside the chapter"
+    return None if _spans_ok(c.get("calm", []), frames) else "calm must lie inside the chapter"
+
+
+def _bridge_problem(b, frames, _):
+    if not isinstance(b, dict):
+        return "missing"
+    if b.get("inside") is not None and not _spans_ok([b["inside"]], frames):
+        return "inside must lie in the clip"
+    return "after and before name the same chapter" if b.get("after") is not None and b.get("after") == b.get("before") else None
+
+
 def validate_manifest(m):
     """List of (field, problem). Empty means the app will accept it. Unlike the app, a bad side file is also a problem here."""
     if not isinstance(m, dict):
@@ -413,6 +450,8 @@ def validate_manifest(m):
     if m.get("fallbackSegmentID") is not None and not any(
             s.get("id") == m["fallbackSegmentID"] and s.get("kind") == "loop" for s in segments):
         out.append(("fallbackSegmentID", f"no loop {m['fallbackSegmentID']}"))
+    if m.get("route") is not None and not (isinstance(m["route"], dict) and _whole(m["route"].get("chapters")) and m["route"]["chapters"] >= 1):
+        out.append(("route.chapters", "must be at least 1"))
     for i, s in enumerate(segments):
         at = f"segments[{i}]"
         for k in ("id", "seam"):
@@ -436,19 +475,30 @@ def validate_manifest(m):
                 out.append((f"{at}.{k}", "unknown value"))
         out += _check_media(s.get("media"), at + ".media", True)
         if s.get("kind") == "event":
-            problem = _event_problem(s, {x.get("id"): x for x in segments if x.get("kind") == "loop"})
+            problem = _event_problem(s, {x.get("id"): x for x in segments if x.get("kind") in ROAD_KINDS})
             out += [(at + ".event", problem)] if problem else []
         elif s.get("event") is not None:
             out.append((at + ".event", "only for kind event"))
+        for k, seconds in (("chapter", CHAPTER_SECONDS), ("bridge", BRIDGE_SECONDS)):
+            if s.get("kind") != k:
+                if s.get(k) is not None:
+                    out.append((f"{at}.{k}", f"only for kind {k}"))
+                continue
+            if isinstance(r, dict) and _whole(n) and _whole(r.get("num")) and _whole(r.get("den")) and not seconds[0] * r["num"] <= n * r["den"] <= seconds[1] * r["num"]:
+                out.append((at + ".frameCount", f"a {k} lasts {seconds[0]} to {seconds[1]} s"))
+            if problem := (_chapter_problem if k == "chapter" else _bridge_problem)(s.get(k), n if _whole(n) else 0, m.get("route")):
+                out.append((f"{at}.{k}", problem))
+            if r != next(x.get("frameRate") for x in segments if x.get("kind") in ("chapter", "bridge")):
+                out.append((at + ".frameRate", "all chapters and bridges of a place play at one rate"))
         gate = s.get("gate")
         if gate is not None:
             if s.get("kind") != "loop":
                 out.append((at + ".gate", "only for kind loop"))
             elif not isinstance(gate, dict) or _sky_problem(gate) or gate.get("occasion", OCCASIONS[0]) not in OCCASIONS:
                 out.append((at + ".gate", "moon, seasons and occasion must be known values"))
-        if s.get("stops") and (s.get("kind") != "loop" or not isinstance(s["stops"], list) or len(_stops(s)) != len(s["stops"])
+        if s.get("stops") and (s.get("kind") not in ROAD_KINDS or not isinstance(s["stops"], list) or len(_stops(s)) != len(s["stops"])
                                or any(not 0 <= q["start"] < q["end"] <= (n if _whole(n) else 0) for q in _stops(s))):
-            out.append((at + ".stops", "must lie inside a loop"))
+            out.append((at + ".stops", "must lie inside a loop or chapter"))
         if s.get("sun") is not None and not _sun_ok(s["sun"], n):
             out.append((at + ".sun", "marks need rising frames inside the clip, positions near 0...1 and strength 0...1"))
         layers = s.get("layers") or {}

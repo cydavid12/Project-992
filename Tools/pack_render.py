@@ -3,7 +3,7 @@
 blender -b --factory-startup -P pack_render.py -- JOB.json
 Each frame is two files, written under temporary names and renamed: fNNNN.npz (depth, object index, transforms), then fNNNN.png
 (16 bit, display-referred). The PNG comes last, so a PNG with its real name is a finished frame.
-Exit codes: 0 all frames there, 75 stopped on purpose (memory limit), anything else a failure.
+Exit codes: 0 all frames there, anything else a failure. Memory use is reported, never a reason to stop.
 """
 import importlib.util, json, os, resource, sys, threading, time
 
@@ -63,7 +63,7 @@ def note_sources(job):
     d, place = read_json(job["sources"]), os.path.dirname(job["scene"])
     used = _read | {os.path.abspath(m.__file__) for m in list(sys.modules.values()) if getattr(m, "__file__", None)}
     used = {p for p in used if p.endswith((".py", ".json")) and p.startswith((ROOT + os.sep, place + os.sep)) and os.path.isfile(p)
-            and not p.startswith((HERE + os.sep, os.path.join(ROOT, "cache") + os.sep, os.path.dirname(job["sources"]) + os.sep))}
+            and p != job.get("route") and not p.startswith((HERE + os.sep, os.path.join(ROOT, "cache") + os.sep, os.path.dirname(job["sources"]) + os.sep))}
     d["files"].update({p: sha256_file(p) for p in sorted(used) if p not in d["files"]})
     write_json(job["sources"], d)
 
@@ -226,14 +226,16 @@ def sun_mark(towards, cam, proj, z):
     return np.array([x, y, min(max(free, 0), 1)]) if free > .01 else np.zeros(0)
 
 
-def cost_tier(job, sc):
-    """Place for the cheaper quality tiers of Effects/render_cost.py: called once after configure(); the function it returns is called before each render.
-    pack_run.py never sends a tier yet. Steps on finished frames (temporal denoising, enlarging) belong in Clip.resolve() there."""
-    if not job.get("tier"):
-        return lambda f: None
+def picture_quality(job):
+    """Final films use Effects/render_cost.py's tier "best": full size, a fixed high number of samples, nothing steadied or enlarged. "plain" keeps the
+    values of configure() and exists for tests. The other tiers change the size or need work after rendering and are not offered."""
+    if job["tier"] != "best":
+        return
     import render_cost
-    plan = render_cost.apply(sc, job["tier"], (job["width"], job["height"]))
-    return lambda f: render_cost.jitter(sc, plan, f)
+    size = (job["width"], job["height"])
+    plan = render_cost.apply(bpy.context.scene, "best", size, samples=max(render_cost.TIERS["best"]["samples"], job["samples"]))
+    if tuple(plan["size"]) != size or plan.get("spread"):
+        raise SystemExit("the tier for final films must keep the full size and need no steadying")
 
 
 def render(job, tracker, f, tmp, out, sun=None):
@@ -270,27 +272,26 @@ def main():
     if not hasattr(scene, "frame"):
         raise SystemExit("build() must return an object with frame(f)")
     device = configure(job)
-    before = cost_tier(job, bpy.context.scene)
+    picture_quality(job)
     tracker = Tracker(scene, os.path.join(job["track"], job["clip"] + ".npz"), job.get("window"))
     built = time.time() - t0
     note_sources(job)
     out, tmp = job["out"], job["tmp"]
     with open(job["times"], "a", buffering=1) as log:
-        log.write(json.dumps(dict(event="built", device=device, seconds=round(built, 1), peak_gb=round(peak_gb(), 2))) + "\n")
+        log.write(json.dumps(dict(event="built", device=device, samples=bpy.context.scene.cycles.samples, adaptive=bpy.context.scene.cycles.use_adaptive_sampling, seconds=round(built, 1), peak_gb=round(peak_gb(), 2))) + "\n")
+        told = False
         for n, f in enumerate(job["frames"]):
             t = time.time()
             scene.frame(f % job["period"])
             tracker.tag()
-            before(f % job["period"])
             bpy.context.view_layer.update()
             t1 = time.time()
             render(job, tracker, f, tmp, out, scene.sun(f % job["period"]) if hasattr(scene, "sun") else None)
             log.write(json.dumps(dict(event="frame", frame=f, first=n == 0, set=round(t1 - t, 2), seconds=round(time.time() - t, 2),
                                       rss_gb=round(rss_gb(), 2), peak_gb=round(peak_gb(), 2))) + "\n")
-            if rss_gb() > job["memory_gb"] and n + 1 < len(job["frames"]):
+            if rss_gb() > job["memory_gb"] and not told:
+                told = True
                 log.write(json.dumps(dict(event="memory", rss_gb=round(rss_gb(), 2))) + "\n")
-                sys.stdout.flush()
-                os._exit(75)
 
 
 if __name__ == "__main__":

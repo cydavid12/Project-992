@@ -1,1 +1,79 @@
-[]
+[
+ {
+  "id": "floating-temple",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "sky",
+   "fantastic"
+  ],
+  "f0": 930,
+  "f1": 1650,
+  "rect": [
+   1132,
+   0,
+   1426,
+   684
+  ],
+  "feather": 48,
+  "note": "seen in one 640 px still at loop frame 1100; never checked in motion"
+ },
+ {
+  "id": "giant-glider",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "wildlife",
+   "fantastic"
+  ],
+  "f0": 1010,
+  "f1": 1520,
+  "rect": [
+   1324,
+   92,
+   1234,
+   598
+  ],
+  "feather": 48,
+  "enabled": false,
+  "note": "placed and measured, but not found in stills at loop frames 1100 and 1200: re-place nearer before enabling"
+ },
+ {
+  "id": "dragon",
+  "form": "patch",
+  "rarity": "legendary",
+  "tags": [
+   "wildlife",
+   "fantastic"
+  ],
+  "f0": 1300,
+  "f1": 1810,
+  "rect": [
+   0,
+   350,
+   2560,
+   380
+  ],
+  "feather": 48,
+  "note": "improved creature from main, seen between the masses in one 640 px still at loop frame 1500; never checked in motion; its shadow on the cloud was not looked for"
+ },
+ {
+  "id": "second-moon",
+  "form": "patch",
+  "rarity": "rare",
+  "tags": [
+   "sky"
+  ],
+  "f0": 960,
+  "f1": 1560,
+  "rect": [
+   800,
+   100,
+   900,
+   700
+  ],
+  "feather": 48,
+  "enabled": false,
+  "note": "never came into view with this placement: rectangle is a guess, do not enable before it is re-placed"
+ }
+]

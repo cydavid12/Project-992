@@ -36,7 +36,7 @@ final class SaverView: ScreenSaverView {
             let library = PackLibrary.load(root: support.media)
             let setup = SaverSetup(CheckpointStore(url: support.state).load())
             var mode = setup.mode
-            let playable = library.order.filter { !(library.manifest($0)?.playableLoops.isEmpty ?? true) }
+            let playable = library.order.filter { !(library.manifest($0)?.playableRoad.isEmpty ?? true) }
             guard !playable.isEmpty else { return say("No scenes are installed for Project 992 yet.") }
             if setup.displays == .different, let screen = window?.screen, let index = NSScreen.screens.firstIndex(of: screen), index > 0 {
                 let position = RouteSchedule().position(at: Date(), timeZone: .current, playable: Set(playable))

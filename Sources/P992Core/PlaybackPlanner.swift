@@ -5,6 +5,8 @@ public enum Join: Hashable, Sendable {
     case seamless
     /// Different picture states: dip through black briefly.
     case fade
+    /// Two stretches of a route without the road between them: the clip before runs on under the new one for `ChapterCue.dissolve` seconds.
+    case dissolve
 }
 
 /// What to queue after the current clip.
@@ -14,7 +16,7 @@ public struct UpcomingClip: Hashable, Sendable {
     /// Real seconds from the moment that was asked about.
     public let startsIn: Double
     public let join: Join
-    /// Media second it opens at. Only a loop that resumes after a branch starts part way in.
+    /// Media second it opens at. A loop that resumes after a branch starts part way in, and so may a chapter.
     public var phase = 0.0
 }
 
@@ -57,13 +59,15 @@ public struct PlaybackMoment: Hashable, Sendable {
     public var patches: [PatchCue] = []
     /// During a branch: the loop as it would look without it, for a host that did not come in through the exit frame.
     public var loopInstead: LoopPoint?
+    /// How this chapter or bridge lies in the plan. Nil for everything else.
+    public var chapter: ChapterCue?
 
     /// The same instant with the loop running on in place of the branch. Nil outside a branch.
     public var withoutBranch: PlaybackMoment? {
         loopInstead.map {
             PlaybackMoment(locationID: locationID, segment: $0.segment, loopIndex: nil, loopCount: loopCount, phase: $0.phase,
                            frame: $0.segment.frames.frame(at: $0.phase, rate: $0.segment.frameRate) ?? 0,
-                           secondsRemaining: $0.secondsRemaining, next: nil, weather: weather, lightBand: lightBand)
+                           secondsRemaining: $0.secondsRemaining, next: nil, weather: weather, lightBand: lightBand, chapter: chapter)
         }
     }
 }
@@ -85,15 +89,25 @@ public struct PlaybackPlanner: Sendable {
     /// What was seen so far. Set it from the settings file and after every `EventMemory.observe`; a block only reads what was
     /// recorded before its own first event could start, so this never disturbs the events that are playing.
     public var memory = EventMemory()
-    private var cues: [Cue] = []
+    var cues: [Cue] = []
     private var failed: Set<ClipKey> = []
 
-    private struct BlockKey: Hashable, Sendable { let location: String, visit: Int, block: Int }
+    struct BlockKey: Hashable, Sendable { let location: String, visit: Int, block: Int }
     /// Everything a block's plan depends on besides what this planner was made with.
-    private struct PlanKey: Hashable { let block: BlockKey, loops: [String], pool: [String], policy: EventPolicy, cues: [Cue], start: Double, zone: TimeZone, begins: Int }
+    struct PlanKey: Hashable { let block: BlockKey, loops: [String], pool: [String], policy: EventPolicy, cues: [Cue], start: Double, zone: TimeZone, begins: Int; var row: Int? = nil }
+    struct RowKey: Hashable { let location: String, clips: [String], start: Date?, end: Date, departs: Bool, seed: Int, anchor: ChapterAnchor? }
     /// The last few plans. They are pure results, so copies of a planner may share them.
-    private final class PlanCache: @unchecked Sendable {
+    final class PlanCache: @unchecked Sendable {
         private let lock = NSLock()
+        private var rows: [(key: RowKey, row: ChapterRow)] = []
+        func row(_ key: RowKey, make: () -> ChapterRow) -> ChapterRow {
+            lock.lock()
+            defer { lock.unlock() }
+            if let r = rows.first(where: { $0.key == key }) { return r.row }
+            let made = make()
+            rows = rows.suffix(3) + [(key, made)]
+            return made
+        }
         private var entries: [(key: PlanKey, block: EventBlock, plan: [PlacedEvent])] = []
         func value(_ key: PlanKey, make: () -> (EventBlock, [PlacedEvent])) -> (EventBlock, [PlacedEvent]) {
             lock.lock()
@@ -104,8 +118,8 @@ public struct PlaybackPlanner: Sendable {
             return made
         }
     }
-    private let cache = PlanCache()
-    private struct Cue: Hashable, Sendable { let key: BlockKey, segment: String, frame: Int }
+    let cache = PlanCache()
+    struct Cue: Hashable, Sendable { let key: BlockKey, segment: String, frame: Int }
 
     private struct ClipKey: Hashable, Sendable { let location: String, segment: String }
 
@@ -125,14 +139,14 @@ public struct PlaybackPlanner: Sendable {
         failed.insert(ClipKey(location: locationID, segment: segmentID))
     }
 
-    private func usable(_ locationID: String, _ kind: SegmentKind) -> [Segment] {
+    func usable(_ locationID: String, _ kind: SegmentKind) -> [Segment] {
         library.manifest(locationID)?.segments.filter {
             $0.kind == kind && $0.isPlayable && !failed.contains(ClipKey(location: locationID, segment: $0.id))
         } ?? []
     }
 
     /// Pass to `RouteSchedule.position` and `RouteController.playable`. Empty: leave the desktop visible.
-    public var playableLocationIDs: Set<String> { Set(library.order.filter { !usable($0, .loop).isEmpty }) }
+    public var playableLocationIDs: Set<String> { Set(library.order.filter { !usable($0, .loop).isEmpty || plays(chaptersOf: $0) }) }
 
     /// True when both tunnel halves exist. Otherwise change place with a short fade.
     public func hasTunnel(from: String, to: String) -> Bool {
@@ -142,12 +156,14 @@ public struct PlaybackPlanner: Sendable {
     // MARK: Moments
 
     /// Clip and phase for the clock's own place, including its outgoing tunnel. Nil when nothing can be played.
-    public func moment(at position: SchedulePosition) -> PlaybackMoment? {
+    /// - Parameter anchor: chapter on screen when the plan had to change; ignored at another place or in a later visit.
+    public func moment(at position: SchedulePosition, anchor: ChapterAnchor? = nil) -> PlaybackMoment? {
         let until = position.secondsUntilTransition
         if until <= RouteSchedule.tunnelSeconds,
            let clip = transit(from: position.locationID, to: position.nextLocationID, secondsRemaining: until, position: position) {
             return clip
         }
+        if plays(chaptersOf: position.locationID) { return chapterMoment(position.locationID, position, manual: !until.isFinite, anchor: anchor) }
         return loopMoment(position.locationID, position, manual: !until.isFinite)
     }
 
@@ -155,8 +171,10 @@ public struct PlaybackPlanner: Sendable {
     /// - Parameters:
     ///   - landed: when its arrival clip ended. The loops then carry on from the frame the arrival ends on. Nil after a launch.
     ///   - visit: any number that stays the same while the place is locked, so that every stay has its own events.
-    public func moment(manual locationID: String, at position: SchedulePosition, landed: Date? = nil, visit: Int = 0) -> PlaybackMoment? {
-        loopMoment(locationID, position, manual: true, landed: landed, visit: visit)
+    public func moment(manual locationID: String, at position: SchedulePosition, landed: Date? = nil, visit: Int = 0,
+                       anchor: ChapterAnchor? = nil) -> PlaybackMoment? {
+        if plays(chaptersOf: locationID) { return chapterMoment(locationID, position, manual: true, landed: landed, visit: visit, anchor: anchor) }
+        return loopMoment(locationID, position, manual: true, landed: landed, visit: visit)
     }
 
     /// Clip inside a change of place, scheduled or manual. Nil when a half is missing: fade instead.
@@ -178,10 +196,12 @@ public struct PlaybackPlanner: Sendable {
 
     /// Asks for a stronger acceleration at the next exit a spirited clip offers, within about three minutes.
     /// False when this place has none that suits the hour, light and weather, or when the loops could not end on time afterwards.
-    public mutating func cueSpirited(at position: SchedulePosition, manual id: String? = nil, landed: Date? = nil, visit: Int = 0) -> Bool {
+    public mutating func cueSpirited(at position: SchedulePosition, manual id: String? = nil, landed: Date? = nil, visit: Int = 0,
+                                   anchor: ChapterAnchor? = nil) -> Bool {
         if id == nil, position.secondsUntilTransition <= RouteSchedule.tunnelSeconds { return false }
-        guard let t = track(id ?? position.locationID, position, manual: id != nil || !position.secondsUntilTransition.isFinite,
-                            landed: landed, visit: visit), let block = t.block else { return false }
+        let place = id ?? position.locationID, manual = id != nil || !position.secondsUntilTransition.isFinite
+        guard let t = plays(chaptersOf: place) ? chapterTrack(place, position, manual: manual, landed: landed, visit: visit, anchor: anchor)?.track
+                : track(place, position, manual: manual, landed: landed, visit: visit), let block = t.block else { return false }
         let now = Int(t.frame)
         let choices = block.pool.filter { $0.event?.kind == .spirited }.compactMap { s in
             block.plan(t.plan, cue: s.id, now: now).map { (id: s.id, start: $0.first { $0.start > now }?.start ?? .max) }
@@ -192,7 +212,7 @@ public struct PlaybackPlanner: Sendable {
     }
 
     /// Where the clock stands in the endless row of loops, and the events around it.
-    private struct Track {
+    struct Track {
         let loops: [Segment], weather: WeatherKind?, cycleLength: Double
         /// Seconds from the anchor.
         let time: Double
@@ -226,16 +246,7 @@ public struct PlaybackPlanner: Sendable {
         // The earliest instant an event of this block can start.
         let opens = Date(timeIntervalSince1970: (position.date.timeIntervalSince1970 + Double(number) * blockLength - time
             + max(0, blockLength - RouteSchedule.slotSeconds) + RouteSchedule.arrivalJoinSeconds).rounded())
-        let installed = usable(id, .event)
-        let secret = installed.first { $0.event?.secret ?? false }?.id
-        let pool = installed.filter { s in
-            guard let e = s.event, let loop = loops.first(where: { $0.id == e.loop }), e.problem(s, loop: loop) == nil,
-                  s.lightBands.isEmpty || s.lightBands.contains(choice.band) else { return false }
-            if let need = e.requires, !memory.holds(need, for: id, before: opens, hours: e.requiresWithin ?? EventMemory.chainHours) { return false }
-            if e.secret, s.id != secret || memory.rests(s.id, at: id, before: opens) { return false }
-            if e.kind == .spirited, let w = choice.weather, ![.clear, .overcast, .brokenCloud, .dust].contains(w) { return false }
-            return s.weather.isEmpty || choice.weather.map(s.weather.contains) ?? false
-        }
+        let pool = eventPool(id, loops: loops, band: choice.band, weather: choice.weather, opens: opens)
         guard !pool.isEmpty, loops.allSatisfy({ $0.frameRate == rate }) else {
             return Track(loops: loops, weather: choice.weather, cycleLength: cycleLength, time: time, key: key, blockLength: blockLength,
                          block: nil, plan: [], frame: into)
@@ -276,8 +287,24 @@ public struct PlaybackPlanner: Sendable {
                      block: block, plan: plan, frame: into)
     }
 
+    /// Installed events that suit this visit.
+    func eventPool(_ id: String, loops: [Segment], band: LightBand, weather: WeatherKind?, opens: Date) -> [Segment] {
+        let installed = usable(id, .event)
+        let secret = installed.first { $0.event?.secret ?? false }?.id
+        return installed.filter { s in
+            guard let e = s.event, let loop = loops.first(where: { $0.id == e.loop }), e.problem(s, loop: loop) == nil,
+                  s.lightBands.isEmpty || s.lightBands.contains(band) else { return false }
+            if let need = e.requires, !memory.holds(need, for: id, before: opens, hours: e.requiresWithin ?? EventMemory.chainHours) { return false }
+            if e.secret, s.id != secret || memory.rests(s.id, at: id, before: opens) { return false }
+            // The chapter's own weather counts where the visit has none.
+            let sky = weather ?? (loop.weather.count == 1 ? loop.weather[0] : nil)
+            if e.kind == .spirited, let w = sky, ![.clear, .overcast, .brokenCloud, .dust].contains(w) { return false }
+            return s.weather.isEmpty || sky.map(s.weather.contains) ?? false
+        }
+    }
+
     /// Absorbs Double rounding of dates; it is far below one frame.
-    private static let nudge = 1e-5
+    static let nudge = 1e-5
 
     private func loopMoment(_ id: String, _ position: SchedulePosition, manual: Bool, landed: Date? = nil, visit: Int = 0) -> PlaybackMoment? {
         guard let t = track(id, position, manual: manual, landed: landed, visit: visit) else { return nil }
@@ -349,7 +376,7 @@ public struct PlaybackPlanner: Sendable {
         a.id == b.id || (a.seam != nil && a.seam == b.seam) ? .seamless : .fade
     }
 
-    private static func frame(_ segment: Segment, _ phase: Double) -> Int {
+    static func frame(_ segment: Segment, _ phase: Double) -> Int {
         segment.frames.frame(at: phase, rate: segment.frameRate) ?? max(0, segment.frameCount - 1)
     }
 
@@ -357,8 +384,8 @@ public struct PlaybackPlanner: Sendable {
 
     /// Loops for this visit. Fixed for a whole visit so the set never changes in the middle of a loop; for a locked place it is
     /// reconsidered at each 144-minute boundary of the clock.
-    private func rotation(_ id: String, _ position: SchedulePosition, manual: Bool) -> (loops: [Segment], weather: WeatherKind?, band: LightBand) {
-        let all = usable(id, .loop)
+    func rotation(_ id: String, _ position: SchedulePosition, manual: Bool, kind: SegmentKind = .loop) -> (loops: [Segment], weather: WeatherKind?, band: LightBand) {
+        let all = usable(id, kind)
         guard !all.isEmpty else { return ([], nil, .day) }
         let slot = manual ? position.slot : schedule.slot(of: id) ?? position.slot
         // A visit is dated by the day it ends on, which is constant even when it runs across midnight.
@@ -409,7 +436,7 @@ public struct PlaybackPlanner: Sendable {
         return (pool.filter { $0.weather.isEmpty || $0.weather.contains(weather) }, weather, band)
     }
 
-    private func light(at id: String, _ position: SchedulePosition) -> LightBand {
+    func light(at id: String, _ position: SchedulePosition) -> LightBand {
         lightBand(id, date: position.civilDate, second: position.secondOfDay, position)
     }
 
