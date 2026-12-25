@@ -46,13 +46,13 @@ def small():
         c, o = src(i, "Color"), src(i, "Opacity", True); write(f"litter_{n}", np.dstack([cv2.resize(c, (1024, 1024), interpolation=cv2.INTER_AREA), cv2.resize(o, (1024, 1024), interpolation=cv2.INTER_AREA)]), True, .5)
     return "small"
 def imp(f):       # impostor atlas: object-space normal + occlusion are linear values that went through the picture's sRGB curve
-    d = f"{C}/imp/"; a, n, o = (cv2.imread(d + f + "_" + k + ".png", -1).astype(np.float32) / 255 for k in "ano"); al = a[..., 3]; hs = lambda v: cv2.resize(v, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); m = hs(al); rgb = lambda v: v[..., 2::-1]
+    d = f"{C}/imp/"; a, n, o, s4, w4 = (cv2.imread(d + f + "_" + k + ".png", -1).astype(np.float32) / 255 for k in "anosw"); al = a[..., 3]; hs = lambda v: cv2.resize(v, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); m = hs(al); rgb = lambda v: v[..., 2::-1]
     un = lambda v, linear: hs((lin(rgb(v)) if linear else rgb(v)) * al[..., None]) / np.maximum(m, .004)[..., None]
     def fill(v):
         w = (m > .1).astype(np.float32); acc, ww = v * w[..., None], w.copy()
         for s_ in (1.5, 4, 12): b, bw = cv2.GaussianBlur(v * w[..., None], (0, 0), s_), cv2.GaussianBlur(w, (0, 0), s_); k = np.clip(1 - ww * 3, 0, 1); acc += b * k[..., None]; ww += bw * k
         return acc / np.maximum(ww, 1e-5)[..., None]
-    c = fill(un(a, True)); nn = fill(un(n, True)); oo = fill(un(o, True))[..., :1]; nn = np.dstack([nn, oo]); write("imp_" + f + "_a", np.dstack([srgb(np.clip(c, 0, 1)), m]), True, .5); px = m.shape[1] // 16; write("imp_" + f + "_n", hs(nn) if px >= 256 else nn, False)
+    c = fill(un(a, True)); nn = fill(un(n, True)); oo = fill(un(o, True))[..., :1]; nn = np.dstack([nn, oo]); write("imp_" + f + "_a", np.dstack([srgb(np.clip(c, 0, 1)), m]), True, .5); px = m.shape[1] // 16; write("imp_" + f + "_n", hs(nn) if px >= 256 else nn, False); op = np.dstack([fill(un(s4, True)), fill(un(w4, True))[..., :1]]); write("imp_" + f + "_s", hs(op) if px >= 256 else op, False)
     # outline of the plant over all views, as half widths of level bands from top to bottom: the card is cut to it, so that empty corners cost no pixels
     q = (m > .1).reshape(-1, px, 16, px).any((0, 2)); half = np.array([np.abs(np.nonzero(r)[0] + .5 - px / 2).max() / px + .015 if r.any() else 0. for r in q]); n = 32; h = [float(half[max(0, i * px // n - 2):(i + 1) * px // n + 2].max()) for i in range(n)]; B = [[i / n, (i + 1) / n, h[i]] for i in range(n)]
     while len(B) > 6: j = min(range(len(B) - 1), key=lambda i: (max(B[i][2], B[i + 1][2]) - B[i][2]) * (B[i][1] - B[i][0]) + (max(B[i][2], B[i + 1][2]) - B[i + 1][2]) * (B[i + 1][1] - B[i + 1][0])); B[j:j + 2] = [[B[j][0], B[j + 1][1], max(B[j][2], B[j + 1][2])]]

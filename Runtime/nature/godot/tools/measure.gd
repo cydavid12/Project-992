@@ -30,8 +30,12 @@ func _run() -> void:
 		var t0 := Time.get_ticks_usec(); for i in 10: nat.field.follow(cam, Vector3.ZERO, true)
 		print("  one update of the plant levels: %.1f ms on this machine's processor" % ((Time.get_ticks_usec() - t0) / 1e4))
 		nat.visible = false; var none: Array = await _read(); nat.visible = true; var all: Array = await _read()
-		var cards := 0; for g: MultiMeshInstance3D in nat.find_children("*", "MultiMeshInstance3D", true, false): if g.is_visible_in_tree() and g.multimesh.mesh is QuadMesh and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: cards += g.multimesh.instance_count if g.multimesh.visible_instance_count < 0 else g.multimesh.visible_instance_count
-		print("%s %s: main %.3f M in %d draws, shadow %.3f M in %d draws, all %.3f M; card instances loaded %d" % [s.name, pre, (all[0] - none[0]) / 1e6, all[1] - none[1], (all[2] - none[2]) / 1e6, all[3] - none[3], (all[0] + all[2] - none[0] - none[2]) / 1e6, cards])
+		var cards := 0          # cards that are really in the picture
+		for g: MultiMeshInstance3D in nat.find_children("*", "MultiMeshInstance3D", true, false):
+			var mt := g.multimesh.mesh.surface_get_material(0) as ShaderMaterial; if mt == null or mt.get_shader_parameter("tex_n") == null or mt.get_shader_parameter("size") == null: continue
+			var least = mt.get_shader_parameter("lod_least"); var lim: float = maxf(mt.get_shader_parameter("lod_range").x * LOD[pre], least.x if least else 0.) * .96
+			for i in g.multimesh.instance_count: var at := g.global_position + g.multimesh.get_instance_transform(i).origin; if at.distance_to(cam.global_position) > lim and cam.is_position_in_frustum(at + Vector3.UP * 3.): cards += 1
+		print("%s %s: main %.3f M in %d draws, shadow %.3f M in %d draws, all %.3f M; %d cards in the picture" % [s.name, pre, (all[0] - none[0]) / 1e6, all[1] - none[1], (all[2] - none[2]) / 1e6, all[3] - none[3], (all[0] + all[2] - none[0] - none[2]) / 1e6, cards])
 		root.debug_draw = Viewport.DEBUG_DRAW_OVERDRAW; for i in 3: await RenderingServer.frame_post_draw
 		var im := root.get_texture().get_image(); if a.has("save"): im.save_png("user://over_%s.png" % s.name)
 		root.debug_draw = Viewport.DEBUG_DRAW_DISABLED; im.convert(Image.FORMAT_RGB8); var d := im.get_data(); var sum := 0; for i in range(0, d.size(), 3): sum += d[i] + d[i + 1] + d[i + 2]

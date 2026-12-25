@@ -24,5 +24,5 @@ void fragment() {
 	c = mix(c, c * vec3(.62, .72, .45), moss * smoothstep(1.6, .1, v_loc.y)); c *= mix(.62, 1., smoothstep(-.05, .5, v_loc.y));      // splash dirt at the foot
 	if (!plain) NORMAL_MAP = texture(tex_n, UV / tile).rgb; NORMAL_MAP_DEPTH = 1.1; float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).y; float sn = p992_snow * smoothstep(.35, .7, up); c = mix(c, vec3(.82, .86, .92), sn);
 	ALBEDO = c * mix(1., .6, p992_wetness); ROUGHNESS = mix(a.a, .35, p992_wetness * .6); SPECULAR = .3; AO = COLOR.g; AO_LIGHT_AFFECT = .35;
-	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz; ALBEDO = vec3(0.); SPECULAR = 0.; AO = 0.; EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : vec3(COLOR.g); }
+	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz; ALBEDO = vec3(0.); SPECULAR = 0.; AO = 0.; EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : bake == 3 ? vec3(COLOR.g) : bake == 4 ? vec3(.5) : vec3(1.); }
 }
