@@ -28,3 +28,7 @@ Material missing or one flat colour; holes, back faces; camera inside something;
 
 ## Performance on the Mac
 The runtime writes one CSV line per frame (format in the head of `perf.py`); `python3 Runtime/lab/perf.py log.csv --out Runtime/lab/PERFORMANCE.md` turns it into percentiles, memory growth, thermal state and a pass or miss against 30 fps. A log without machine data, or from a software rasteriser, is marked as unusable.
+
+## Judging
+Rubric and goal (95 per place, never averaged): `Runtime/CONTRACT.md`. `verdicts.json` holds the written review of one exact capture, in twelve separate views; a new capture needs a new review. Faults found by the checks cap the score. `eye.json` holds faults found by looking. `REGRESSIONS.md` compares each run with the one before and shows picture pairs.
+`buildings.py` inspects every building near the camera against its real map footprint, from outside: missing, wrong height, hanging foot, no windows, wrong storey height, windows cut or in the roof edge, matt glass, stretched, no material, flat, cloned. It cannot see windows that a shader only draws; those are judged by eye.

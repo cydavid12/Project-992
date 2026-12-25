@@ -222,7 +222,8 @@
    ],
    "weather": "clear",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "ocean_night",
@@ -239,7 +240,8 @@
    ],
    "weather": "clear",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "ocean_rain",
@@ -254,7 +256,8 @@
    ],
    "weather": "rain",
    "wetness": 1,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "ocean_sunrise",
@@ -269,7 +272,8 @@
    ],
    "weather": "clear",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "bay_day",
@@ -288,7 +292,8 @@
    ],
    "weather": "clear",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "bay_highway",
@@ -303,7 +308,8 @@
    ],
    "weather": "clear",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "bay_sunset",
@@ -317,7 +323,8 @@
    ],
    "weather": "clear",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "bay_fog",
@@ -332,7 +339,8 @@
    ],
    "weather": "fog",
    "wetness": 0,
-   "world": "miami"
+   "world": "miami",
+   "geo": "wg-miami"
   },
   {
    "id": "app_day",

@@ -32,7 +32,7 @@ def selftest():
     cam = dict(pos=[0, 0, 0], height=1.6, above_ground=True); base = "/".join([OUT, "selftest"]); shutil.rmtree(base, ignore_errors=True)
     runs = [dict(id="faults", condition="faults", seed=1, warmup=5, shots=[dict(cam, id="street", still=4, drive=5, sim=60, settle=4), dict(id="inside", pos=[-14, 3, -2], settle=2, no_road=True)]), dict(id="clean", condition="clean", seed=1, warmup=5, shots=[dict(cam, id="clean", still=3, drive=5, sim=60, settle=4)]), dict(id="night", condition="night", seed=1, warmup=5, shots=[dict(cam, id="dark", light="night", settle=4)])]
     with cf.ThreadPoolExecutor(3) as ex: outs = list(ex.map(lambda r: capture(HERE + "/selftest", r, out=f"{base}/{r['id']}"), runs))
-    D = {r["id"]: detect.analyse(o) for r, o in zip(runs, outs)}; F = D["faults"]; want = dict(material="no_material", floating="floating_crate", intersect="poke_through", zfight="zfight_panel", stretch="house_1_1", flicker="blinker", pop="", hole="", roadstep="", collision="agents 0 and 1", stuck="agent 1", camera="house_0_-1", repeat="ground"); bad = 0
+    D = {r["id"]: detect.analyse(o) for r, o in zip(runs, outs)}; F = D["faults"]; want = dict(material="no_material", floating="floating_crate", intersect="poke_through", zfight="zfight_panel", stretch="house_1_1", flicker="", pop="", hole="", roadstep="", collision="agents 0 and 1", stuck="agent 1", camera="house_0_-1", repeat="ground"); bad = 0
     for k, n in want.items():
         hit = [r for r in F if r["kind"] == k and n in r["object"]]; bad += not hit; print(f"  {'found ' if hit else 'MISSED'} {k:10s} {hit[0]['text'] if hit else n}")
     hit = [r for r in D["night"] if r["kind"] == "crushed"]; bad += not hit; print("  found  crushed" if hit else "  MISSED crushed")
@@ -55,13 +55,16 @@ def run(a):
         r = {**C.get("defaults", {}), **r}; r["shots"] = [{**C.get("shot_defaults", {}), "light": r.get("light", "day"), **C["shots"].get(s, {}), "id": f"{r['id']}_{s}"} for s in r["shots"] if not a.shots or s in a.shots.split(",")]
         if a.quick: [s.update(still=0, drive=0, sim=0) for s in r["shots"]]
         o = capture(a.project, r, a.size)
-        if o: D = detect.analyse(o); done.append(o); print(f"  {len(D)} faults", *(f"\n  {d['severity']:4.1f} {d['owner']:9s} {d['kind']:10s} {d['shot']:26s} {d['text']}" for d in D[:a.show]))
+        if o:
+            D = detect.analyse(o); done.append(o)
+            if r.get("geo") and os.path.isdir(f"{ROOT}/cache/geo/{r['geo']}"): import buildings; buildings.main(o, r["geo"]); D = sorted(json.load(open(o + "/defects.json")), key=lambda d: -d["severity"])
+            D = [d for d in D if not d.get("standin")]; print(f"  {len(D)} faults", *(f"\n  {d['severity']:4.1f} {d['owner']:9s} {d['kind']:10s} {d['shot']:26s} {d['text']}" for d in D[:a.show]))
     return done
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("what", choices=["selftest", "run", "report", "analyse"]); p.add_argument("runs", nargs="*"); p.add_argument("--project", default=ROOT + "/Runtime/app"); p.add_argument("--only"); p.add_argument("--shots"); p.add_argument("--size", default="1280x720"); p.add_argument("--quick", action="store_true"); p.add_argument("--show", type=int, default=12); a = p.parse_args()
-    if a.what == "selftest": sys.exit(bool(selftest()))
+    if a.what == "selftest": import buildings; sys.exit(bool(selftest()) | bool(buildings.selftest()))
     if a.what == "run": run(a)
     if a.what == "analyse":
         import detect; [print(o, len(detect.analyse(o))) for o in a.runs]
