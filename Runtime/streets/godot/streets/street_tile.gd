@@ -5,6 +5,7 @@ const CELL := 64.0
 static var info := {}
 static func add(root: Node3D, a: String, rows: Array, level: int, meshes: Array, mat: Material, pane: Material) -> int:
 	if info.is_empty(): info = JSON.parse_string(FileAccess.get_file_as_string("res://streets/gen/furniture.json"))
+	if a.begins_with("scan_"): return _scan(root, a.substr(5), rows)
 	var f: Dictionary = info[a]; var size: float = Vector3(f.max[0] - f.min[0], f.max[1] - f.min[1], f.max[2] - f.min[2]).length(); var bytes := 0
 	if level < 2 and f.get("lamps", []).size() > 0: _lamps(root, a, rows)
 	var bins := {}
@@ -40,3 +41,33 @@ static func _lamps(root: Node3D, a: String, rows: Array) -> void:
 		var t := Transform3D(Basis.from_euler(Vector3(r[9], r[3], r[10])), Vector3(r[0], r[1], r[2]))
 		for h: Array in info[a].lamps: L.append(Transform3D(t.basis, t * Vector3(h[0], h[2], -h[1])))
 	var n := Node3D.new(); n.name = a + "_heads"; n.set_meta("lamps", L); n.set_meta("kind", "led_warm" if a in ["lamp_acorn", "lamp_lantern"] else "led"); n.add_to_group("p992_lamps", true); root.add_child(n); n.owner = root
+
+## Scanned objects of rt/scans: own textures, four detail levels. Meshes are saved once beside the tiles' shared files.
+static var scans := {}
+## Godot 4.8 hands KTX2 colour out already decoded to linear and the material decodes it again: far too dark. The colour is taken from the scan's PNG instead.
+static func _colour(q: BaseMaterial3D, id: String) -> void:
+	for f: String in ["", "_far"]:
+		var p := "res://streets/gen/scans/%s_albedo%s.png" % [id, f]; var im := Image.load_from_file(ProjectSettings.globalize_path(p))
+		if im and q.albedo_texture and im.get_width() == q.albedo_texture.get_width(): im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB); q.albedo_texture = ImageTexture.create_from_image(im); return
+	push_error("no colour picture for scan " + id)
+static func _scan(root: Node3D, id: String, rows: Array) -> int:
+	if not scans.has(id):
+		var d := GLTFDocument.new(); var st := GLTFState.new(); var L := {}
+		if d.append_from_file("res://streets/gen/scans/%s.glb" % id, st) != OK: push_error("no scan " + id); return 0
+		var r := d.generate_scene(st); var dir := OS.get_cmdline_user_args()[2].path_join(OS.get_cmdline_user_args()[0]).path_join("shared"); var mats := {}
+		for n in r.find_children("LOD*", "MeshInstance3D", true, false):
+			var m: Mesh = n.mesh
+			for i in m.get_surface_count():
+				var q := m.surface_get_material(i)
+				if q and not mats.has(q): _colour(q, id); var mp := dir.path_join("scan_%s_m%d.res" % [id, mats.size()]); ResourceSaver.save(q, mp, ResourceSaver.FLAG_COMPRESS); q.take_over_path(mp); mats[q] = true
+			var p := dir.path_join("scan_%s_%s.res" % [id, n.name]); ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS); m.take_over_path(p); L[int(String(n.name).substr(3))] = m
+		r.free(); scans[id] = L
+	var bins := {}
+	for r: Array in rows:
+		var c := Vector2i(int(r[0] / CELL), int(r[2] / CELL))
+		if not bins.has(c): bins[c] = []
+		bins[c].append(r)
+	var D := [0.0, 58.0, 78.0, 110.0, 240.0]
+	for c: Vector2i in bins:
+		for l: int in scans[id]: _batch(root, "scan_%s_%d_%d_%d" % [id, c.x, c.y, l], scans[id][l], bins[c], D[l], D[l + 1], l < 2, null)
+	return rows.size() * 64

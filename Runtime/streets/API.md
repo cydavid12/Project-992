@@ -18,7 +18,7 @@ L.road(R); L.pave(P)
 junction(R, P, [(L, "end"), (M, "start"), ...], radius)              # watertight field, kerb returns, corner pavements
 glb(path, dict(road=R.arrays(), marks=K.arrays(), pave=P.arrays()))  # the name before ":" selects the material
 ```
-Trim each leg by `trim(own_half, other_half, radius, angle)`; half widths include gutters. Heights: the end rows of the legs are reused, so give both ends of a leg the junction's level.
+Trim each leg by the largest `trim(own_half, other_half, radius, angle, pave)` over its neighbours less than 150 degrees away; half widths include gutters, `pave` is the deeper pavement (default 3.8 m). Heights: the end rows of the legs are reused, so give both ends of a leg the junction's level.
 Marks: `box` (stop bar; variant = colour 0 white 1 yellow 2 green 3 blue 4 black 5 red), `glyph` (5 x 5 m cell, param = index in `masks.GLYPHS`), `crosswalk` (param = bar period, seed < .11 = no border lines), `patch` (param = darkness), `cover` (variant 0..4 manholes and grate; param 1 = square), `skid`, `hatch`, `stain`, `pavers` (brick crossing). They are coplanar overlays that repeat the road shading beneath, so there is no z-fighting, no blending, and SSR and SSAO work.
 
 ## Placement
@@ -44,11 +44,10 @@ road: UV = (s, x from the left border of the lane strip), UV2 = (strip width, di
 
 ## City factory tiles (rt/worldgen)
 Wired in by rt/worldgen itself: `wg_tiles.py` calls `wg_props.Props(G, K)` (furniture on the real network, tested against carriageway, house walls, ramps and other items; free tree spots in `.trees`), `pack.gd` uses `road_wg`, `paint_wg`, `pave_wg` and the furniture GLBs from `res://streets`.
-`Runtime/streets/worldgen.patch` holds four further changes to their files (`git apply`, then rebuild with `--mats`):
-1. `wg_tiles.py`: wear maps. Resizing an RGBA picture multiplied them by alpha, so wheel paths, oil and kerb distance were zero outside the repair patches.
-2. `wg_ground.py`: centre line and lane borders run through lane-count changes (they stopped 10 m either side).
-3. `pack.gd`: furniture through `res://streets/street_tile.gd`: 64 m cells, three detail levels, lamp heads in group `p992_lamps` for rt/light.
-4. `build.sh`, `pack.gd`: pack with a renderer. `--headless` saves every MultiMesh empty, without an error.
+The factory's own files already contain the rest: `wg_ground.py` (lines through lane-count changes, rounded kerbs), `wg_tiles.py` (wear maps), `pack.gd` (furniture through `res://streets/street_tile.gd`: 64 m cells, three detail levels, lamp heads in group `p992_lamps` for rt/light). Pack with a renderer, never `--headless`.
+`steady.patch` (one call in `wg_net.py`, to be applied by rt/worldgen) keeps the centre line in place when the map changes the lane count, and applies `measured_<slug>.json`: kerbs, lanes, parking and extra lines of streets read from aerial photographs. Painted parking bays: `cache/worldgen/<slug>/bays.json`.
+Placement is cached in `cache/worldgen/<slug>/props.pkl` and rebuilt when rules, assets or roads change. Per district: `promenades`, `commercial_streets`; rules in `placement_rules.json` under the district slug.
+**Scans:** `scans_use.json` says which rt/scans object stands in for which modelled one, how often (`mix`) and its turn. Build the ids with rt/scans, then `python3 scans.py`. KTX2 colour comes out of Godot 4.8 decoded twice (too dark); `street_tile.gd` takes the PNG instead.
 **Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and 560 at night. In a scene without physical units set `nits` to about 0.0004.
 `pave_wg.gdshader` is generated from `pave.gdshader`; change both.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.

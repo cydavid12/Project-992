@@ -1,0 +1,3 @@
+{"hydrant_yellow": {"for": ["hydrant"], "turn": 0, "mix": 0.8}, "hydrant_nyc": {"for": ["hydrant_ny"], "turn": 0, "mix": 1}, "bench_park_wood": {"for": ["bench"], "turn": 90, "mix": 0.5},
+ "bicycle_racked": {"for": ["bike_rack"], "turn": 0, "mix": 0.4}, "trashbag_black": {"for": ["trash_bags"], "turn": 0, "mix": 0.5}, "planter_hexagon_double": {"for": ["planter"], "turn": 0, "mix": 0.6},
+ "utilbox_tall": {"for": ["cabinet"], "turn": 180, "mix": 0.6}, "utilbox_grey": {"for": ["cabinet_small"], "turn": 90, "mix": 0.8}, "cone_b": {"for": ["cone"], "turn": 0, "mix": 1}}

@@ -17,7 +17,7 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 		} else {
 			c = vec3(0.70);
 			vec2 g = abs(fract(h.xz / vec2(1.8, 2.0)) - 0.5);
-			glow += vec3(1.0, 0.86, 0.66) * (1.0 - smoothstep(0.10, 0.14, max(g.x, g.y * 0.6))) * 3.0;
+			glow += vec3(1.0, 0.72, 0.44) * (1.0 - smoothstep(0.10, 0.14, max(g.x, g.y * 0.6))) * 3.0;
 		}
 	} else {
 		c = wallc;
@@ -45,7 +45,7 @@ vec3 room(vec2 p, vec3 d, vec3 R, float seed, float kind, vec3 curtain, float li
 	}
 	float fall = 1.0 / (1.0 + h.z * h.z * (shop ? 0.10 : 0.30));
 	float day = (shop ? 0.42 : 0.30) * fall + 0.03;
-	glow = (glow + c * mix(vec3(1.0, 0.78, 0.52), vec3(0.95, 0.97, 1.0), step(0.72, s2)) * 0.9) * lit;
+	glow = (glow + c * mix(vec3(1.0, 0.68, 0.38), vec3(1.0, 0.84, 0.64), step(0.72, s2)) * 0.9) * lit;
 	return c * day;
 }
 // Photographs of real rooms (bake_shops.py): the ray's end point in the room is looked up in the picture taken from 4 m in front of the shop
@@ -76,7 +76,7 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, float seed, float kind, 
 		else if (s < 0.84) { float e = R.y * (0.25 + 0.65 * a); on = step(e, q.y); float l = fract(q.y / 0.05); float f = smoothstep(0.12, 0.35, fwidth(p.y) / 0.05); cc *= mix(0.55 + 0.45 * smoothstep(0.0, 0.7, l), 0.78, f); }
 		on = clamp(on, 0.0, 1.0);
 		c = mix(c, cc * 0.62, on);
-		glow = mix(glow, curtain * vec3(1.0, 0.75, 0.48) * 0.42 * lit, on);
+		glow = mix(glow, curtain * vec3(1.0, 0.64, 0.34) * 0.42 * lit, on);
 	}
 	return c;
 }

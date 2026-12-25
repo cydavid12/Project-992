@@ -4,7 +4,7 @@ extends SceneTree
 ## Without place: the whole tour on the clock. With place: only its 144 minutes of each day, state written and read back in between.
 var D
 var A := {"days": "1", "seed": "1", "start": "2026-12-25", "place": "", "out": ""}
-var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
+var R := {"overlaps_ego": 0, "overlaps_npc": 0, "red_ego": 0, "left_the_path": 0, "ego_hard_brake": 0, "red_npc": 0, "in_front_of_people": 0, "popped_into_view": 0, "vanished_in_view": 0, "npc_stood_4min": 0, "ego_stood_4min": 0, "max_ego_stand_s": 0.0, "bad_weather_steps": 0, "rain_without_cloud": 0, "snow_when_warm": 0, "sudden_weather": 0,
 	"seconds": 0, "ticks": 0, "ego_max_lateral": 0.0, "ego_max_brake": 0.0, "ego_max_jerk": 0.0, "ego_off_lane_max": 0.0, "speeding_s": 0}
 var notes := []
 var mem := []
@@ -83,11 +83,13 @@ func _collect() -> void:
 			per[k] = per.get(k, 0) + D.sim.stat[k]
 	for k in ["routes", "km", "stuck", "loops"]:
 		per[k] = per.get(k, 0) + D.report[k]
+	per["off_path"] = per.get("off_path", 0) + D.off_path
 	per["handover"] = per.get("handover", []) + D.report.handover
 
 
 var _sim
 var _lane := -1
+var _off := 0
 func _fresh() -> void:
 	visits += 1
 	_sim = D.sim
@@ -125,13 +127,17 @@ func check(t: int) -> void:
 	var s = D.sim
 	var g = D.graph
 	R.ticks += 1
+	if D.off_path != _off:
+		_off = D.off_path
+		if _off > 0:
+			note("left_the_path", [_who(s, 0), _lane - s.g.nl, s.g.names[s.g.edge_name[s.g.edge_of(s.lane_of(0))]], s.route.slice(s.ridx, s.ridx + 3), s.lc_dir[0], s.lc_wait[0], s.g.lane_len[s.lane_of(0)]])
 	if s.jumped:
 		before = {}
 	# own look at red lamps: what the lamp shows as the nose passes the line
 	var l: int = s.lane_of(0)
 	if l != _lane:
 		if l >= g.nl and g.conn_tls[l - g.nl] >= 0 and g.signal_of(l - g.nl, s.now) == 0:
-			note("red_ego", [l - g.nl])
+			note("red_ego", [l - g.nl, s.stat.red_ego, s.v[0], s.a[0], g.until_green(l - g.nl, s.now), g.until_red(l - g.nl, s.now - 1.0), g.until_red(l - g.nl, s.now - 0.3), _who(s, 0), s.held[0].duplicate(), g.lane_len[_lane] if _lane >= 0 else 0.0, g.lane_len[l], _lane - g.nl])
 		if l < g.nl:
 			_road(g.lane_edge[l])
 		_lane = l
@@ -242,6 +248,27 @@ func _queue(s) -> Array:
 			var q = JSON.parse_string(s.why[x].substr(s.why[x].find("[")))
 			if s.why[x].begins_with("held") or s.why[x].begins_with("yield") or s.why[x].begins_with("queue"):
 				nx = int(q[0])
+			elif s.why[x].begins_with("room"):
+				var o = s.occ.get(int(q[0]))
+				if o != null:
+					for w in range(0, o.size(), 3):
+						if o[w] != x and (nx < 0 or s.v[o[w]] < 0.3):
+							nx = o[w]
+		if nx < 0 or seen.has(nx):
+			for m in range(s.pi[x] + 1, mini(s.path[x].size(), s.pi[x] + 5)):
+				var o2 = s.occ.get(s.path[x][m])
+				if s.path[x][m] >= s.g.nl:
+					var fh := []
+					for q in range(s.g.conn_foe0[s.path[x][m] - s.g.nl], s.g.conn_foe0[s.path[x][m] - s.g.nl + 1]):
+						if s.resv.has(s.g.foe[q] - s.g.nl):
+							for h in s.resv[s.g.foe[q] - s.g.nl]:
+								fh.append([h, s.g.foe[q] - s.g.nl, _who(s, h).slice(0, 4), snappedf(s.still[h], 1.0), s.why[h]])
+					out.append(["way", s.path[x][m] - s.g.nl, "conflicts held by", fh, "green in", snappedf(s.g.until_green(s.path[x][m] - s.g.nl, s.now), 0.1), "for", snappedf(s.g.until_red(s.path[x][m] - s.g.nl, s.now), 0.1)])
+				elif o2 != null:
+					out.append(["way lane", s.path[x][m], snappedf(s.g.lane_len[s.path[x][m]], 0.1), str(o2)])
+			for i in s.CAP:
+				if s.on[i] == 1 and i != x and s.pose(i, 1.0).origin.distance_to(s.pose(x, 1.0).origin) < 9.0:
+					out.append(["near", i, _who(s, i), s.why[i], s.held[i].duplicate(), snappedf(s.still[i], 1.0)])
 		x = nx
 	return out
 

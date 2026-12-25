@@ -316,9 +316,10 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         c, o = C[i], C[k]
         if c["j"] == o["j"] or c["b"] == o["a"] or o["b"] == c["a"] or n < 2 or abs(cz(c) - cz(o)) > 3.4: continue
         w = max((c, o), key=lambda x: (rank(E[x["a"]]) + rank(E[x["b"]]), x["dir"] != 0, len(turn(x)))); tb.add((E[w["a"]]["id"], E[w["b"]]["id"]))
+    print("   turns left out so far: crossing another road's lane or a turn", len(tb)); dbg = set(tb)
     for c in C:                                               # tighter than a car can steer (about 4 m at the middle of the car)
         q = turn(c)
-        if not c["jump"] and c["dir"] and clen(q)[-1] > 4 and np.quantile(np.abs(kappa(q)), .8) > 1 / 3.6: tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
+        if not c["jump"] and c["dir"] and clen(q)[-1] > 4 and abs(tangent(q, 0) @ tangent(q, 1)) < 0.98 and np.quantile(np.abs(kappa(q)), .8) > 1 / 3.6: tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
     ol = np.concatenate([np.full(len(resample(q, 2.0)), n) for n, (_, _, q) in enumerate(LP)]); TL = cKDTree(PX); over = []       # a turn that passes over any lane but its own two
     for n, c in enumerate(C):
         if c["jump"]: continue
@@ -330,6 +331,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         if lane_n[c["a"], c["la"]] > 1 and pair_n[c["a"], c["b"]] > 1: gone_c.add(n); lane_n[c["a"], c["la"]] -= 1; pair_n[c["a"], c["b"]] -= 1
         else: tb.add((E[c["a"]]["id"], E[c["b"]]["id"]))
     C = [c for n, c in enumerate(C) if n not in gone_c]; stats["turns_over_other_lanes_dropped"] = len(gone_c)
+    print("   with too tight or over lanes", len(tb), "roads", len(more), [(e, next((x['name'] for x in E if x['id'] == e), '')) for e in list(more)[:4]], [(a, b) for a, b in list(dbg)[:5]])
     if (more - ban or tb - turn_ban) and len(ban) < 400 and depth < 6:
         return build(slug, ban | more, turn_ban | tb, depth + 1)
     stats.update(overlapping_roads_left_out=len(ban), impossible_turns_left_out=len(turn_ban), overlaps_left=len(bad))
