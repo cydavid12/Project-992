@@ -5,9 +5,9 @@ extends RefCounted
 const TABLE := {
 	"test": {"cloud_map": Vector2i(1024, 256), "cloud_phases": 16, "cloud_steps": 28, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 0, "splits": 2, "shadow_far": 120.0},   # software rasteriser only
 	"low": {"cloud_map": Vector2i(2048, 512), "cloud_phases": 64, "cloud_steps": 32, "sky_every": 8, "shadow_every": 16, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 0, "splits": 2, "shadow_far": 120.0},
-	"medium": {"cloud_map": Vector2i(3072, 768), "cloud_phases": 64, "cloud_steps": 40, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": true, "ssil": false, "ssr": 48, "splits": 4, "shadow_far": 220.0},
-	"high": {"cloud_map": Vector2i(4096, 1024), "cloud_phases": 64, "cloud_steps": 48, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": true, "ssil": true, "ssr": 64, "splits": 4, "shadow_far": 320.0},
-	"photo": {"cloud_map": Vector2i(6144, 1536), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": true, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0},
+	"medium": {"cloud_map": Vector2i(3072, 768), "cloud_phases": 64, "cloud_steps": 40, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 48, "splits": 4, "shadow_far": 220.0},
+	"high": {"cloud_map": Vector2i(4096, 1024), "cloud_phases": 64, "cloud_steps": 48, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 64, "splits": 4, "shadow_far": 320.0},
+	"photo": {"cloud_map": Vector2i(6144, 1536), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0},
 }
 
 static func apply(rig, c: Dictionary) -> void:
@@ -15,17 +15,27 @@ static func apply(rig, c: Dictionary) -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.tonemap_exposure = 1.0
 	e.ssao_enabled = true
-	e.ssao_radius = 1.2
-	e.ssao_intensity = 1.6
+	e.ssao_radius = 5.0
+	e.ssao_intensity = 2.6
+	e.ssil_radius = 8.0
 	e.ssil_enabled = c.ssil
 	e.ssr_enabled = c.ssr > 0
 	e.ssr_max_steps = maxi(c.ssr, 8)
-	e.sdfgi_enabled = c.sdfgi
+	e.sdfgi_enabled = c.sdfgi        # lost against the street probes, see Runtime/light/API.md
 	e.sdfgi_use_occlusion = true
 	e.sdfgi_cascades = 5
 	e.sdfgi_min_cell_size = 0.4
 	e.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 	e.sdfgi_bounce_feedback = 0.5
+	# Glare of a real lens: a small share of ALL light spread wide, no threshold, so only truly bright things glow.
+	e.glow_enabled = true
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_MIX
+	e.glow_mix = 0.035
+	e.glow_bloom = 1.0
+	e.glow_intensity = 1.0
+	e.glow_normalized = true
+	e.glow_hdr_luminance_cap = 60.0
+	for i in 7: e.set("glow_levels/%d" % (i + 1), [0.0, 0.6, 0.8, 1.0, 1.0, 0.8, 0.6][i])
 	rig.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if c.splits == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	shadows(rig, c.shadow_far)
 

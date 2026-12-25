@@ -95,7 +95,7 @@ void sky() {
 		if (glow[i].z <= 0.0) continue;
 		float a = az - glow[i].x;
 		a = a - TAU * floor(a / TAU + 0.5);
-		L += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * exp(-max(el, 0.0) * 5.0);
+		L += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));   // light thrown up by the whole city also fills the zenith
 	}
 	if (has_clouds > 0.5 && d.y > -0.003) {
 		vec4 c = mix(cloud_at(map_a, shift_a, d), cloud_at(map_b, shift_b, d), map_mix);

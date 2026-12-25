@@ -171,9 +171,11 @@ func _frame(delta: float, eager: bool) -> void:
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
-	var c := cam.global_position; var ambient := rig.grey_card()
+	var c := cam.global_position; var shade: Vector3 = rig.sky_klux * rig.kcd_to_picture() / PI; var ambient := Color(shade.x, shade.y, shade.z)   # a white thing in open shade
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	var near: PackedFloat64Array = director.route_ahead(260.0, 10.0); rig.travel(car.position, near, origin, delta)
+	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})

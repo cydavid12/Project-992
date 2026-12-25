@@ -31,6 +31,8 @@ var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
 var ev_bias := 0.0                   ## stops, plus = brighter picture
+var day_lift := 0.7                  ## stops, by day only
+var night_lift := 1.2                ## stops, after dusk
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
 var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
@@ -46,6 +48,7 @@ var moon := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
 var air := P992AirEffect.new()
 var lens := P992LensEffect.new()
+var finish := ShaderMaterial.new()
 var world_env := WorldEnvironment.new()
 
 var _tables := {}
@@ -152,6 +155,15 @@ func _ready() -> void:
 		add_child(l)
 	sun.light_angular_distance = 0.53
 	moon.light_angular_distance = 0.52
+	var layer := CanvasLayer.new()
+	layer.layer = -1
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	finish.shader = load(_here("finish.gdshader"))
+	rect.material = finish
+	layer.add_child(rect)
+	add_child(layer)
 	apply_quality(quality)
 	_update(0.0)
 	ev = ev_target
@@ -237,7 +249,7 @@ func _update(dt: float) -> void:
 	var city := 0.0
 	_glow_uniform.clear()
 	for g in place.glow:
-		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.004   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
+		var k: float = g[2] * (1.0 + 2.6 * w.cover) * smoothstep(1.0, -5.0, alt) * 0.010   # sky.py strength is relative; 0.05 becomes 0.2 cd/m2 at the horizon
 		_glow_uniform.append([deg_to_rad(g[0]), deg_to_rad(g[1]), k, Vector3(g[3][0], g[3][1], g[3][2])])
 		city += k * 2.0
 	_low_wind += _wind * (1.0 + w.base / 3500.0) * dt
@@ -300,7 +312,10 @@ func _update(dt: float) -> void:
 	var e := log(maxf(level + 0.3 * square, 1e-6) / 2.5) / log(2.0)
 	e += 0.10 * maxf(0.0, 12.0 - e) + 0.5 * place.snow[month] * smoothstep(4.0, 12.0, e)
 	e = log(pow(2.0, maxf(e, place.night_ev - 8.0)) + pow(2.0, place.night_ev)) / log(2.0)
-	e += lerpf(0.3, 1.25, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
+	e += lerpf(0.2, 0.55, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
+	# Real cameras place sunlit surfaces brighter than an incident meter would (Shared/PHOTOREAL.md rule 2).
+	e -= day_lift * smoothstep(-6.0, 8.0, alt)
+	e -= night_lift * smoothstep(0.0, -8.0, alt)
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
 	ev = ev_target if dt <= 0.0 or _snap > 0 else ev_target + (ev - ev_target) * exp(-dt / (0.7 if ev_target > ev else 1.6))
 	attributes.exposure_sensitivity = 100.0 * 16.0 * 60.0 / pow(2.0, ev)
@@ -313,6 +328,8 @@ func _update(dt: float) -> void:
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
+	finish.set_shader_parameter("grain", lerpf(0.7, 1.8, lamp_level))
+	finish.set_shader_parameter("seed", float(_frame % 211))
 	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, level), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
 		lamp_level = lamps
@@ -333,6 +350,9 @@ func _update(dt: float) -> void:
 static func white_gains(k: float) -> Vector3:
 	var x := -4.6070e9 / (k * k * k) + 2.9678e6 / (k * k) + 99.11 / k + 0.244063
 	var y := -3.0 * x * x + 2.87 * x - 0.275
+	if k < 4000.0:   # daylight formula ends here; below it lamps follow the glowing-body line (Kim 2002)
+		x = -0.2661239e9 / (k * k * k) - 0.2343589e6 / (k * k) + 877.6956 / k + 0.179910
+		y = -0.9549476 * x * x * x - 1.37418593 * x * x + 2.09137015 * x - 0.16748867 if k > 2222.0 else -1.1063814 * x * x * x - 1.34811020 * x * x + 2.18555832 * x - 0.20219683
 	var v := Vector3(x / y, 1.0, (1.0 - x - y) / y)
 	var g := Vector3(1.0 / Vector3(3.2406, -1.5372, -0.4986).dot(v), 1.0 / Vector3(-0.9689, 1.8758, 0.0415).dot(v), 1.0 / Vector3(0.0557, -0.2040, 1.0570).dot(v))
 	return g / g.dot(LUMA)
@@ -340,6 +360,11 @@ static func white_gains(k: float) -> Vector3:
 ## Multiply kcd/m2 by this to get the value stored in the picture before tone mapping.
 func kcd_to_picture() -> float:
 	return 1000.0 / (1.2 * pow(2.0, ev))
+
+## light_energy or lumens for a lamp of so many candela, whichever unit the project uses.
+func set_candela(l: Light3D, cd: float) -> void:
+	if physical: l.light_intensity_lumens = cd * (PI if l is SpotLight3D else 4.0 * PI)
+	else: l.light_energy = cd * kcd_to_picture() / 1000.0 / PI
 
 func _set_light(l: DirectionalLight3D, d: Vector3, e: Vector3, on: bool) -> void:
 	var top := maxf(e.x, maxf(e.y, e.z))

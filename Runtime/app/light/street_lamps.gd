@@ -21,6 +21,7 @@ var _groups := {}
 var _pool: Array[SpotLight3D] = []
 var _shader: Shader = preload("lamp_far.gdshader")
 var _tick := 0
+var _rig: P992Light
 
 func _ready() -> void:
 	for i in real_lights:
@@ -74,13 +75,15 @@ func shift(d: Vector3) -> void:
 		for i in _groups[id].at.size(): _groups[id].at[i].origin += d
 	_tick = 0
 
-func update(camera: Camera3D, lamp_level: float) -> void:
+func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	level = lamp_level
+	_rig = rig
+	var far := level if rig.physical else level * rig.kcd_to_picture() / 1000.0   # nits, or picture values when the project has no physical units
 	var eye := camera.global_position
 	var fwd := -camera.global_basis.z
 	for id in _groups:
 		_groups[id].node.visible = level > 0.0
-		for n in _groups[id].node.get_children(): n.material_override.set_shader_parameter("level", level)
+		for n in _groups[id].node.get_children(): n.material_override.set_shader_parameter("level", far)
 	_tick -= 1
 	if _tick > 0 and level > 0.0:
 		for l in _pool: _fade(l, eye)
@@ -115,8 +118,7 @@ func update(camera: Camera3D, lamp_level: float) -> void:
 func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	if not l.visible: return
 	var k := level * (1.0 - smoothstep(real_range * 0.75, real_range, l.global_position.distance_to(eye)))
-	if ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"): l.light_intensity_lumens = l.get_meta("lm") * k
-	else: l.light_energy = 1.1 * k
+	_rig.set_candela(l, l.get_meta("lm") / PI * k)
 
 ## Linear colour of a glowing body, brightest channel 1.
 static func kelvin(k: float) -> Color:
