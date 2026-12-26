@@ -132,6 +132,7 @@ def main():
             q = roads.depth(os.path.join(out, bid + "_lod0.glb"), s); road.pop(bid, None)
             if q > .9:
                 road[bid] = round(q, 1); ids.remove(bid); keep = [k for k in keep if not k.startswith(bid)]; paint.pop(bid, None); print("%s %-10s left out: %.1f m into a road" % (bid[:8], spec.get("name", ""), q)); continue
+        elif roads.depth(os.path.join(out, bid + "_lod0.glb"), s) > .9: print("STANDS IN THE ROAD: %s %s; change its plan (Runtime/skyline/known.json) before the city is built" % (bid, spec.get("name", "")))      # a tower drawn from its own plan: km 12.65, 26 December
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr[:4], len(s.objects)))
     if not listing: sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
     done = [i for i in ids if os.path.exists(os.path.join(out, i + ".json"))]
