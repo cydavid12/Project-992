@@ -17,13 +17,15 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.strtree import STRtree
 
+import known as K
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROUND = 1.4                      # NAVD88 metres the walls stand on
 SPAN = 64.0                       # metres one facade picture covers, both ways
 FREE = (-512, -512)               # a tile that is never loaded: what stands on it is never hidden
-CURTAIN, FINS, SLABS, STACKS, STUCCO, WAVE, RIBBON, PRECAST, GARAGE, PLANT, WHITE, LEAVES = range(12)
+CURTAIN, FINS, SLABS, STACKS, STUCCO, WAVE, RIBBON, PRECAST, GARAGE, PLANT, WHITE, LEAVES, GLASSY, FRAMES = range(14)
 LAMP, MAST = 14, 15               # card shapes that turn to the eye
-BAY = {CURTAIN: 2.0, FINS: 3.2, SLABS: 8.0, STACKS: 4.0, STUCCO: 4.0, WAVE: 4.0, RIBBON: 4.0, PRECAST: 4.0, GARAGE: 4.0, PLANT: 4.0, WHITE: 4.0, LEAVES: 8.0}
+BAY = {CURTAIN: 2.0, FINS: 3.2, SLABS: 8.0, STACKS: 4.0, STUCCO: 4.0, WAVE: 4.0, RIBBON: 4.0, PRECAST: 4.0, GARAGE: 4.0, PLANT: 4.0, WHITE: 4.0, LEAVES: 8.0, GLASSY: 8.0, FRAMES: 8.0}
 FLOOR = {CURTAIN: 4.0, FINS: 4.0, RIBBON: 4.0, PRECAST: 4.0}          # the others: 3.2
 
 
@@ -76,13 +78,13 @@ def axes_of(p):
 
 class Mesh:
     def __init__(self):
-        self.P, self.N, self.UV, self.C, self.O, self.I = [], [], [], [], [], []
+        self.P, self.N, self.UV, self.C, self.O, self.I, self.L = [], [], [], [], [], [], []; self.look = K.paint_code(K.W, 0, 0)
 
     def quad(self, pts, normals, uvs, c, own):
         """pts: around the quad, anticlockwise seen from outside in east, north, up; written clockwise, which is Godot's front."""
         b = len(self.P)
         for p, n, t in zip(pts, normals, uvs):
-            self.P.append((p[0], p[2] + GROUND, -p[1])); self.N.append((n[0], n[2], -n[1])); self.UV.append(t); self.C.append(c); self.O.append(own)
+            self.P.append((p[0], p[2] + GROUND, -p[1])); self.N.append((n[0], n[2], -n[1])); self.UV.append(t); self.C.append(c); self.O.append(own); self.L.append(self.look)
         self.I += (b, b + 2, b + 1, b, b + 3, b + 2)
 
 
@@ -90,10 +92,12 @@ class Tower:
     """Everything of one building: mesh, tile, seed, own number for the shade."""
     def __init__(self, mesh, t, own):
         self.m, self.seed, self.own, self.top = mesh, float(own % 997) + 0.5, own, float(t["h"])
-        self.tile = (math.floor(t["c"][0] / 256.0), math.floor(-t["c"][1] / 256.0)); self.glow = 0.0
+        self.place = (math.floor(t["c"][0] / 256.0), math.floor(-t["c"][1] / 256.0)); self.tile = FREE if t.get("was") == "fact" else self.place; self.look = K.paint_code(K.W, 0, 0)
+
+    def colour(self, paint): self.look = K.paint_code(paint, self.look[3] // 16, self.look[3] % 16)
 
     def c(self, layer):
-        return (float(layer) + 16.0 * self.glow, self.seed, float((self.tile[0] + 512) * 1024 + self.tile[1] + 512), self.top)
+        self.m.look = self.look; return (float(layer), self.seed, float((self.tile[0] + 512) * 1024 + self.tile[1] + 512), self.top)
 
     def wall(self, lower, upper, z0, z1, layer, smooth=False):
         """Between two rings with equal counts. Bays are stretched so that no window is cut at a corner."""
@@ -146,72 +150,26 @@ class Tower:
         self.m.quad([(x, y, z0), (x, y, z0), (x, y, z1), (x, y, z1)], [(0, 0, 1)] * 4, [(-1, z0), (1, z0), (1, z1), (-1, z1)], c, self.own)
 
 
-# ---------------------------------------------------------------- the hand shapes: real outline and height, our own simplified form above it
-def sail(b, p, h):
-    """The bayfront sail: the outline stays on the river side and draws in from the bay side, slowly, then fast."""
-    r = ring_of(rounded(p, 6.0)); m, ax, L, _ = axes_of(p); ax = ax if ax[0] < 0 else -ax; back = m + ax * L / 2
-    b.block(p, 0, 26, GARAGE)
-    zs = [26, h * .3, h * .5, h * .66, h * .78, h * .87, h * .94, h]; s = [1, .99, .95, .88, .79, .68, .56, .40]; rings = []
-    for k in s: along = (r - back) @ ax; rings.append(r + np.outer(along * (k - 1), ax))
-    for i in range(len(zs) - 1): b.wall(rings[i], rings[i + 1], zs[i], zs[i + 1], SLABS, True)
-    return Polygon(rings[-1])
+DROP = {9396620, 1552890381, 468023530}      # a second outline of the garage of 9396621; an office tower the map has but nobody has built yet (December 2026); the foot of 468023495
+# (wall, paint, glass) of the ordinary houses: what stands in this city, by use and age. The typical one is white, with a balcony round every floor and dark glass behind.
+NEW = [(SLABS, K.W, K.BLUE), (GLASSY, K.W, K.BLUE), (STACKS, K.W, K.TEAL), (WAVE, K.W, K.STEEL), (GLASSY, K.W, K.SEA), (STACKS, K.C, K.BLUE), (SLABS, K.W, K.SEA), (GLASSY, K.GREY, K.STEEL), (FRAMES, K.W, K.STEEL), (CURTAIN, K.GREY, K.BLUE)]
+OLD = [(SLABS, K.C, K.BRONZE), (STACKS, K.SAND, K.SEA), (STUCCO, K.W, K.STEEL), (STUCCO, K.PEACH, K.STEEL), (RIBBON, K.W, K.BRONZE), (SLABS, K.W, K.STEEL), (STACKS, K.W, K.SEA), (STUCCO, K.C, K.SEA), (STACKS, K.ROSE, K.STEEL)]
+OFFICE = [(CURTAIN, K.GREY, K.BLUE), (CURTAIN, K.GREY, K.SEA), (FINS, K.C, K.STEEL), (RIBBON, K.C, K.BRONZE), (PRECAST, K.SAND, K.BRONZE), (CURTAIN, K.GREY, K.SILVER), (PRECAST, K.GREY, K.BLACK), (RIBBON, K.W, K.BLUE), (PRECAST, K.ROSE, K.STEEL)]
 
 
-def saw(b, p, h):
-    """The financial centre with the saw-tooth side: its top floors step back tooth by tooth toward the bay."""
-    x0, y0, x1, y1 = p.bounds; b.block(p, 0, h * .80, PRECAST); z = h * .80; n = 7; e = p
-    for k in range(1, n + 1):
-        e = p.intersection(box(x0 - 1, y0 - 1, x1 - k * (x1 - x0) * .085, y1 + 1)); e = max(e.geoms, key=lambda g: g.area) if e.geom_type != "Polygon" else e
-        b.block(e, z, z + h * .20 / n, PRECAST); z += h * .20 / n
-    b.top = h; return e
-
-
-def ribs(b, body, h):
-    """The slim glass tower by the park, in a dress of our own: upright white ribs on its real outline, tied by a ring at foot and head."""
-    b.block(poly_of(body[0]["ring"]), 0, body[0]["z1"], GARAGE); big = max(body[1:], key=lambda q: poly_of(q["ring"]).area); p = poly_of(big["ring"]).convex_hull; core = inset(p, 1.6); z0 = body[0]["z1"]
-    b.block(core, z0, h, CURTAIN); n = 14
-    for k in range(n): q = core.exterior.interpolate(k / n, normalized=True); b.beam((q.x, q.y, z0), (q.x, q.y, h), 1.5)
-    for z in (z0 + 2, h - 1): b.block(p.buffer(-.8), z, z + 1.8, WHITE)
-    return core
-
-
-def tiers(b, body, h):
-    """The three-tier tower on its garage, rounded toward the river, washed with light from top to bottom after dark."""
-    p = poly_of(body[0]["ring"]); m, ax, L, W = axes_of(p); b.block(p.buffer(6, join_style=2), 0, 38, GARAGE); b.glow = 1.0
-    disc = Point(m + np.array([-L * .30, L * .30])).buffer(L * 1.0, quad_segs=10)
-    for k, (z0, z1) in enumerate(((38, h * .64), (h * .64, h * .83), (h * .83, h))):
-        q = inset(p, k * 5.0).intersection(disc); q = q if q.geom_type == "Polygon" else max(q.geoms, key=lambda g: g.area); b.block(q, z0, z1 - 2.5, RIBBON); b.block(q.buffer(.5), z1 - 2.5, z1, WHITE)
-    return q
-
-
-def lantern(b, body, h):
-    """The old newspaper tower: wide base, slim shaft, set-back lantern with a small dome."""
-    b.glow = 1.0; b.block(poly_of(body[0]["ring"]), 0, 17, PRECAST); m, ax, L, W = axes_of(poly_of(body[1]["ring"])); si = np.array([-ax[1], ax[0]]); m = np.asarray(m)
-    def sq(a, turn=0.0):
-        k = [(-a, -a), (a, -a), (a, a), (-a, a)]; return Polygon([m + ax * x + si * y for x, y in k])
-    b.block(sq(8.6), 17, 50, PRECAST); b.block(sq(9.3), 50, 52, WHITE); b.block(sq(7.2), 52, 60, STUCCO); b.block(sq(5.6), 60, 66, PRECAST)
-    last = Point(m).buffer(4.4, quad_segs=3); b.block(last, 66, 72, STUCCO); r0 = ring_of(last)
-    for z0, z1, s0, s1 in ((72, 74.6, 1.08, .86), (74.6, 76.6, .86, .3)): b.wall(m + (r0 - m) * s0, m + (r0 - m) * s1, z0, z1, WHITE, True)
-    b.mast(m[0], m[1], 76.5, 84, .5)
-
-
-def steps(b, p, h):
-    b.block(p, 0, h * .84, RIBBON); b.block(inset(p, 3.2), h * .84, h * .93, RIBBON); b.block(inset(p, 7.5), h * .93, h, WHITE)
-    return inset(p, 7.5)
-
-
-# published heights where the map and the scan were silent or older than the building
-NAMED = {995059087: ("sail", 249.0), 398246359: ("saw", 233.0), 9396621: ("ribs", 216.0), 300232867: ("tiers", 191.0), 290629021: ("lantern", 84.0), 51806483: ("steps", 240.0), 283161497: ("plain", 265.0)}
-DROP = {9396620}                  # a second outline on the lot of 9396621: a corner of its garage, not a tower
-
-
-def layer_for(t):
-    a, h, new = roll(t["id"], 31), t["h"], t["h"] > 95
-    if t["style"] == 0: return CURTAIN if a < .52 else FINS if a < .86 else RIBBON
-    if t["style"] == 2: return PRECAST
-    if t["style"] == 3: return RIBBON if a < .4 else STACKS if a < .7 else PRECAST
-    if new: return SLABS if a < .27 else STACKS if a < .72 else WAVE if a < .88 else CURTAIN
-    return STUCCO if a < .46 else SLABS if a < .70 else STACKS if a < .9 else WAVE
+def dress(T):
+    """Wall, paint, glass and night light of every house; no two among the four nearest the same."""
+    done = []; out = {}
+    for t in sorted(T, key=lambda t: -t["h"]):
+        i = t["id"]; k = K.KNOWN.get(i)
+        if k: look = k[2:5]; night = k[5]
+        else:
+            use, year = K.DATA["uses"].get(str(i), ["?", 0]); office = use == "o" or (use == "?" and t["style"] in (0, 3) and t["c"][0] < 400 and roll(i, 30) < .5); new = year >= 2000 or (not year and t["h"] > 95)
+            L = OFFICE if office else NEW if new else OLD; near = sorted(done, key=lambda d: (d[0] - t["c"][0]) ** 2 + (d[1] - t["c"][1]) ** 2)[:4]; n0 = int(roll(i, 31) * len(L)); order = [L[(n0 + j) % len(L)] for j in range(len(L))]
+            look = min(order, key=lambda q: sum(3 * (q == d[2]) + (q[0] == d[2][0]) + .6 * (q[2] == d[2][2]) for d in near)); q = roll(i, 16); night = 0 if t["h"] < 95 or roll(i, 15) > .36 else 1 if q < .4 else 2 if q < .6 else 3 if q < .75 else 5 if q < .85 else 6
+            v = .94 + .12 * roll(i, 2); look = (look[0], tuple(c * v for c in look[1]), look[2])
+        done.append((*t["c"], look)); out[i] = (look[0], K.paint_code(look[1], look[2], night))
+    return out
 
 
 def crown(b, p, z, h, layer, i):
@@ -241,18 +199,11 @@ def split(p, h, i):
     return [inset_to(p, fit * (.9 + .5 * roll(i, 53)))], pod
 
 
-def tower(mesh, t, own):
-    b = Tower(mesh, t, own); i = t["id"]; body = t["body"]; h = t["h"]; lay = layer_for(t)
-    if i in NAMED:
-        kind, h = NAMED[i]; b.top = h; p = poly_of(body[0]["ring"])
-        top = p
-        if kind == "sail": top = sail(b, p, h)
-        elif kind == "saw": top = saw(b, p, h)
-        elif kind == "ribs": top = ribs(b, body, h)
-        elif kind == "tiers": top = tiers(b, body, h)
-        elif kind == "lantern": lantern(b, body, h); return b, h, [p]
-        elif kind == "steps": top = steps(b, p, h)
-        else: b.block(p.buffer(7, join_style=2), 0, 58, GARAGE); b.block(rounded(p, 5), 58, h - 8, SLABS); b.block(inset(p, 2), h - 8, h, CURTAIN)
+def tower(mesh, t, own, look):
+    b = Tower(mesh, t, own); i = t["id"]; body = t["body"]; h = t["h"]; lay = look[0]; b.look = look[1]; k = K.KNOWN.get(i)
+    if k:
+        h = k[1] or h; b.top = h; top = k[0](b, t, h, lay); b.look = look[1]
+        if top is None: return b, h, [poly_of(body[0]["ring"])]
         shape = [top]
     else:
         P = [poly_of(q["ring"]) for q in body]
@@ -296,7 +247,9 @@ def shore(line, y): return float(np.interp(y, [q[0] for q in line], [q[1] for q 
 def between(mesh, shapes, own):
     """Low houses and the green edge of the shore. The houses are NOT measured: true heights of ordinary blocks, set in the gaps of the real towers."""
     rng = np.random.default_rng(992); tree = STRtree(shapes); n = 0
-    def bit(x, y, h): return Tower(mesh, {"c": (x, y), "h": h}, own + (int(x // 40) * 31 + int(y // 40)) % 400)
+    def bit(x, y, h):
+        t = Tower(mesh, {"c": (x, y), "h": h}, own + (int(x // 40) * 31 + int(y // 40)) % 400); a, v = roll(int(x * 7) + int(y), 5), .85 + .2 * roll(int(x), 6); p = K.W if a < .5 else K.C if a < .7 else K.SAND if a < .8 else K.GREY if a < .9 else K.PEACH
+        t.look = K.paint_code(tuple(c * v for c in p), K.STEEL, 0); return t
     for y in np.arange(-2700, 4700, 46.0):
         e = shore(MAIN, y)
         for k in range(15):
@@ -317,7 +270,7 @@ def between(mesh, shapes, own):
                 q = [(x0 + f[0] * o0, y0 + f[1] * o0, hs[j] * z0), (x1 + f[0] * o0, y1 + f[1] * o0, hs[j + 1] * z0), (x1 + f[0] * o1, y1 + f[1] * o1, hs[j + 1] * z1), (x0 + f[0] * o1, y0 + f[1] * o1, hs[j] * z1)]
                 N = [(f[0] * (1 - k), f[1] * (1 - k), k) for k in (n0, n0, n1, n1)]; T = [(u, q[0][2]), (u + 5, q[1][2]), (u + 5, q[2][2]), (u, q[3][2])]
                 if s > 0: q, N, T = q[::-1], N[::-1], T[::-1]
-                mesh.quad(q, N, T, t.c(LEAVES), t.own)
+                t.colour([.75 + .4 * roll(j, seed + 80)] * 3); mesh.quad(q, N, T, t.c(LEAVES), t.own)
     green(MAIN, 6, 5, 13, .18, 1); green(MAIN, 60, 6, 15, .35, 2); green(BEACH, 6, 5, 12, .12, 3); green(BEACH, 70, 7, 15, .2, 4); green(BEACH, 220, 7, 16, .25, 5)
     for line, sg in ((MAIN, -1), (BEACH, 1)):          # lamps of the shore path and the streets behind it
         for y in np.arange(line[0][0], line[-1][0], 38.0):
@@ -357,7 +310,7 @@ def facades():
     out = []
     def glass(cx, cy, s):
         """Panes: mostly dark, some with a blind or a curtain behind."""
-        a, b = h2(cx, cy, s), h2(cx, cy, s + 1); v = .020 + .022 * b; v = np.where(a > .72, .10 + .16 * b, v); return grey(v, (.92, 1.0, 1.04)), np.where(a > .72, .72, 1.0).astype(np.float32)
+        a, b = h2(cx, cy, s), h2(cx, cy, s + 1); v = .020 + .022 * b; v = np.where(a > .76, .05 + .09 * b, v); return grey(v, (.92, 1.0, 1.04)), np.where(a > .76, .82, 1.0).astype(np.float32)
     # 0 curtain wall: 4 m floors, 2 m panes, a darker spandrel, thin bars
     f, c, fy, fx = np.floor(y / 4), np.floor(x / 2), y % 4, x % 2; col, g = glass(c, f, 1); im = new(0); put(im, np.ones((R, R), bool), col, g)
     put(im, fy < 1.05, grey(.055 + .03 * h2(f * 0, f, 5), (.8, 1.0, 1.12)), .62); put(im, (fx < .14) | (np.abs(fy - 1.05) < .07), (.20, .215, .23), 0.0); put(im, (x % 16) < .34, (.26, .27, .28), 0.0); out.append(im)
@@ -368,7 +321,7 @@ def facades():
         a = h2(unit, f, s); col, g = glass(np.floor(x / 1.33), f, s + 2); put(im, m, col * .55, g * .42)
         put(im, m & (h2(np.floor(x / 1.33), f, s + 3) > .62), grey(.10 + .05 * a, (1.0, .97, .92)), 0.05)                       # wall piece or drawn curtain in the shade
         put(im, m & (fy > 2.72), (.045, .046, .048), 0.0)                                                                        # under the next slab
-        put(im, m & (fy < 1.38), grey(.20 + .04 * a, (.90, 1.0, 1.04)), .30); put(im, m & (np.abs(fy - 1.38) < .05), (.42, .43, .44), 0.0); put(im, m & (fy < .34), (.62, .61, .59), 0.0)
+        put(im, m & (fy < 1.38), grey(.30 + .05 * a, (.93, 1.0, 1.03)), .25); put(im, m & (np.abs(fy - 1.38) < .05), (.42, .43, .44), 0.0); put(im, m & (fy < .46), (.64, .63, .61), 0.0)
     fy, f = y % 3.2, np.floor(y / 3.2)
     # 2 slab after slab over the whole front, party walls every 8 m
     im = new(.6); balcony(im, np.ones((R, R), bool), fy, np.floor(x / 8), f, 21); put(im, ((x % 8) < .32) & (fy > .34), (.24, .235, .23), 0.0); out.append(im)
@@ -399,9 +352,14 @@ def facades():
     for k, a in ((8, .30), (16, .30), (40, .25), (100, .15)):
         q = np.pad(rng.random((k, k)), ((0, 1), (0, 1)), "wrap"); n += a * np.asarray(Image.fromarray(q.astype(np.float32)).resize((R + R // k, R + R // k), Image.BICUBIC))[:R, :R]
     s = np.clip((n - .3) / .45, 0, 1); out.append(np.dstack([.006 + .034 * s ** 1.6, .012 + .046 * s ** 1.6, .005 + .015 * s ** 1.6, np.zeros_like(s)]).astype(np.float32))
+    # 12 the new kind of condominium: glass from floor to ceiling, a thin white slab edge and a pale glass rail round every floor
+    fy, f = y % 3.2, np.floor(y / 3.2); col, g = glass(np.floor(x / 1.6), f, 121); im = new(0); put(im, np.ones((R, R), bool), col, g); put(im, fy > 2.85, (.05, .055, .06), .3); put(im, fy < 1.32, grey(.24 + .05 * h2(np.floor(x / 8), f, 122), (.88, 1.0, 1.06)), .45)
+    put(im, fy < .44, (.66, .655, .64), 0.0); put(im, ((x % 8) < .3) & (fy > .36), (.36, .36, .36), 0.0); put(im, ((x % 1.6) < .09) & (fy > 1.32), (.14, .15, .16), 0.0); out.append(im)
+    # 13 white frames two floors high round deep glass
+    fx, fy = x % 8, y % 6.4; im = new((.64, .635, .62)); q = (fx > .8) & (fy > .7); col, g = glass(np.floor(x / 1.6), np.floor(y / 3.2), 131); put(im, q, col * .7, g * .75); put(im, q & (np.abs(fy - 3.7) < .16), (.34, .34, .34), 0.0); put(im, q & (fy > 5.7), (.04, .04, .045), .2); put(im, q & (fx < 1.5), (.27, .27, .27), 0.0); put(im, q & (fy < 1.8), grey(.20, (.9, 1, 1.05)), .4); out.append(im)
     # rain streaks and old paint on the walls: slow, weak, never on the glass
     st = np.repeat(np.asarray(Image.fromarray(np.random.default_rng(9).random((8, 96)).astype(np.float32)).resize((R, R), Image.BICUBIC))[None], 1, 0)[0]
-    for k in (2, 3, 4, 5, 6, 7, 8, 10): out[k][..., :3] *= (1.04 - .17 * st * (1 - out[k][..., 3]))[..., None]
+    for k in (2, 3, 4, 5, 6, 7, 8, 10, 12, 13): out[k][..., :3] *= (1.04 - .17 * st * (1 - out[k][..., 3]))[..., None]
     return [im.reshape(R // 4, 4, R // 4, 4, 4).mean((1, 3)) for im in out]
 
 
@@ -436,14 +394,15 @@ def mips(im):
 
 # ---------------------------------------------------------------- pack
 def main():
-    src = json.load(gzip.open(os.path.join(HERE, "towers.json.gz"), "rt")); T = [t for t in src["towers"] if t["id"] not in DROP]
+    src = json.load(gzip.open(os.path.join(HERE, "towers.json.gz"), "rt")); more = K.DATA["towers"]; lots = [poly_of(max(t["body"], key=lambda q: q["z1"])["ring"]) for t in more]
+    T = more + [t for t in src["towers"] if t["id"] not in DROP and not any(q.contains(Point(t["c"])) for q in lots)]; looks = dress(T)
     sectors = [Mesh() for _ in range(4)]; solids, records, shapes = [], [], []
     for own, t in enumerate(T):
-        sec = (0 if t["c"][0] < -400 else 1) + (0 if t["c"][1] < (700 if t["c"][0] < -400 else 1500) else 2); b, h, shape = tower(sectors[sec], t, own)
+        sec = (0 if t["c"][0] < -400 else 1) + (0 if t["c"][1] < (700 if t["c"][0] < -400 else 1500) else 2); b, h, shape = tower(sectors[sec], t, own, looks[t["id"]])
         low = [poly_of(q["ring"]) for q in t["body"]]; shapes += low
         for q in low: solids.append((q, min(h, 20) if len(low) == 1 and shape[0].area < q.area * .8 else min(h, max(z["z1"] for z in t["body"])) if len(low) == 1 else 12, own))
         solids += [(q, h, own) for q in shape if not q.is_empty]
-        records.append((t["id"] & 0x7FFFFFFF, *b.tile, h, t["c"][0], -t["c"][1], int(t["id"] in NAMED), int(t["scan"])))
+        records.append((t["id"] & 0x7FFFFFFF, *b.place, h, t["c"][0], -t["c"][1], int(t["id"] in K.KNOWN), int(t["scan"])))
     fill = Mesh(); low = between(fill, shapes, 1000); sectors.append(fill)
     x = [r[1] for r in records]; y = [r[2] for r in records]
     fx, fy = [int(c[2]) // 1024 - 512 for c in fill.C], [int(c[2]) % 1024 - 512 for c in fill.C]
@@ -451,16 +410,16 @@ def main():
     tris = sum(len(m.I) // 3 for m in sectors); body = b""
     for m in sectors:
         A = [np.asarray(q, np.float32).tobytes() for q in (m.P, m.N, m.UV, m.C)]; hz = shade(m, solids)
-        body += struct.pack("<II", len(m.P), len(m.I)) + b"".join(A) + hz[:, :4].tobytes() + hz[:, 4:].tobytes() + np.asarray(m.I, np.int32).tobytes()
+        body += struct.pack("<II", len(m.P), len(m.I)) + b"".join(A) + hz[:, :4].tobytes() + hz[:, 4:].tobytes() + np.asarray(m.L, np.uint8).tobytes() + np.asarray(m.I, np.int32).tobytes()
     pics = [facades(), lights()]
     for im in pics: body += struct.pack("<III", im[0].shape[0], len(im), len(mips(im[0]))) + b"".join(mips(q) for q in im)
     for r in records: body += struct.pack("<iiifffii", *r)
-    head = b"SKY2" + struct.pack("<IIIiiiiI", len(sectors), len(records), tris, tx0, ty0, nx, ny, len(body)); z = zlib.compress(body, 9)
+    head = b"SKY3" + struct.pack("<IIIiiiiI", len(sectors), len(records), tris, tx0, ty0, nx, ny, len(body)); z = zlib.compress(body, 9)
     open(os.path.join(HERE, "pack.bin"), "wb").write(head + z)
     old = json.load(open(os.path.join(HERE, "meta.json"))); verts = sum(len(m.P) for m in sectors)
     meta = {"buildings": len(records), "low_houses_invented": low, "triangles": tris, "vertices": verts, "draws": len(sectors), "pack_bytes": len(head) + len(z), "raw_bytes": len(body), "scanned": sum(r[7] for r in records), "landmarks": sum(r[6] for r in records),
-            "cameras": old["cameras"], "credit": "Building outlines © OpenStreetMap contributors, ODbL 1.0. Heights: USGS 3DEP and NOAA where the scan meets the footprint, otherwise the map's own figure. US public domain for the scan.", "switch": "--no-skyline"}
-    json.dump(meta, open(os.path.join(HERE, "meta.json"), "w"), indent=1, ensure_ascii=False); print({k: v for k, v in meta.items() if k not in ("cameras", "credit")})
+            "seeds": {str(t["id"]): own % 997 + .5 for own, t in enumerate(T) if t["id"] in K.KNOWN}, "cameras": old["cameras"], "credit": "Building outlines © OpenStreetMap contributors, ODbL 1.0. Heights: USGS 3DEP and NOAA where the scan meets the footprint, otherwise the map's own figure. US public domain for the scan.", "switch": "--no-skyline"}
+    json.dump(meta, open(os.path.join(HERE, "meta.json"), "w"), indent=1, ensure_ascii=False); print({k: v for k, v in meta.items() if k not in ("cameras", "credit", "seeds")})
     return pics
 
 
@@ -468,4 +427,4 @@ if __name__ == "__main__":
     import sys
     pics = main()
     if len(sys.argv) > 1:            # look at the pictures: model.py <file.png>
-        a = np.concatenate([np.concatenate(pics[0][i:i + 4], 1) for i in (0, 4, 8)])[..., :3]; Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(sys.argv[1])
+        a = np.concatenate([np.concatenate(pics[0][i:i + 4], 1) for i in (0, 4, 8, 10)])[..., :3]; Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(sys.argv[1])

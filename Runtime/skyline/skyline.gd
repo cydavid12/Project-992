@@ -24,7 +24,7 @@ func _dir() -> String: return (get_script() as Script).resource_path.get_base_di
 
 func setup(main: Node = null) -> bool:
 	_main = main; var dir := _dir(); var f := FileAccess.open(dir.path_join("pack.bin"), FileAccess.READ)
-	if f == null or f.get_buffer(4).get_string_from_ascii() != "SKY2": push_warning("skyline: no pack in " + dir); return false
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "SKY3": push_warning("skyline: no pack in " + dir); return false
 	var nsec := f.get_32(); var nbuild := f.get_32(); tris = f.get_32(); _x0 = _s32(f.get_32()); _y0 = _s32(f.get_32()); _nx = f.get_32(); _ny = f.get_32()
 	var b := _unpack(f, f.get_32())
 	if b.is_empty() or _nx < 1 or _ny < 1 or _nx * _ny > 200000: push_warning("skyline: pack damaged"); return false
@@ -33,13 +33,13 @@ func setup(main: Node = null) -> bool:
 	_mat = ShaderMaterial.new(); _mat.shader = sh; var at := 0; gpu_bytes = 0
 	for s in nsec:
 		var nv := b.decode_u32(at); var ni := b.decode_u32(at + 4); at += 8; var a: Array = []; a.resize(Mesh.ARRAY_MAX); var cut := []
-		for size: int in [12, 12, 8, 16, 4, 4]: cut.append(b.slice(at, at + nv * size)); at += nv * size
+		for size: int in [12, 12, 8, 16, 4, 4, 4]: cut.append(b.slice(at, at + nv * size)); at += nv * size
 		a[Mesh.ARRAY_VERTEX] = cut[0].to_vector3_array(); a[Mesh.ARRAY_NORMAL] = cut[1].to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = cut[2].to_vector2_array()
-		a[Mesh.ARRAY_CUSTOM0] = cut[3].to_float32_array(); a[Mesh.ARRAY_CUSTOM1] = cut[4]; a[Mesh.ARRAY_CUSTOM2] = cut[5]; a[Mesh.ARRAY_INDEX] = b.slice(at, at + ni * 4).to_int32_array(); at += ni * 4
+		a[Mesh.ARRAY_CUSTOM0] = cut[3].to_float32_array(); a[Mesh.ARRAY_CUSTOM1] = cut[4]; a[Mesh.ARRAY_CUSTOM2] = cut[5]; a[Mesh.ARRAY_COLOR] = _colours(cut[6]); a[Mesh.ARRAY_INDEX] = b.slice(at, at + ni * 4).to_int32_array(); at += ni * 4
 		var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 		mesh.surface_set_material(0, _mat); mesh.custom_aabb = mesh.get_aabb().grow(6.0)
 		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(mi)
-		gpu_bytes += nv * 48 + ni * 4
+		gpu_bytes += nv * 52 + ni * 4
 	for slot: String in ["facade", "rooms"]:
 		var side := b.decode_u32(at); var count := b.decode_u32(at + 4); var bytes := b.decode_u32(at + 8); at += 12; var images: Array[Image] = []
 		for i in count: images.append(Image.create_from_data(side, side, true, Image.FORMAT_RGBA8, b.slice(at, at + bytes))); at += bytes; gpu_bytes += bytes
@@ -54,6 +54,11 @@ func setup(main: Node = null) -> bool:
 	var text := FileAccess.get_file_as_string(dir.path_join("meta.json"))
 	if text != "": meta = JSON.parse_string(text)
 	return buildings.size() > 0
+
+func _colours(b: PackedByteArray) -> PackedColorArray:
+	var out := PackedColorArray(); out.resize(b.size() / 4)
+	for i in out.size(): out[i] = Color8(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3])
+	return out
 
 func _unpack(f: FileAccess, size: int) -> PackedByteArray:
 	return f.get_buffer(f.get_length() - f.get_position()).decompress(size, FileAccess.COMPRESSION_DEFLATE) if size > 0 and size < 200000000 else PackedByteArray()
@@ -83,7 +88,7 @@ func _left_out(t: Vector2i, held: Variant) -> bool:
 
 ## Empty string means the pack, the budget and the handover all hold. Headless: no picture.
 func prove() -> String:
-	if buildings.size() < 200 or buildings.size() > 600: return "count %d" % buildings.size()
+	if buildings.size() < 200 or buildings.size() > 640: return "count %d" % buildings.size()
 	if tris > 120000 or tris < 1000: return "tris %d" % tris
 	if gpu_bytes > 24 * 1048576: return "gpu %d" % gpu_bytes
 	var draws := 0; var real_tris := 0

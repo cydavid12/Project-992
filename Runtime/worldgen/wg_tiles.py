@@ -55,7 +55,7 @@ def far_towers(slug, _keep={}):
     if slug not in _keep:
         f = os.path.join(C.HERE, "..", "skyline", "towers.json.gz"); _keep[slug] = {}
         if slug == "miami" and os.path.exists(f):
-            for t in json.load(gzip.open(f, "rt"))["towers"]:
+            for t in json.load(gzip.open(f, "rt"))["towers"] + json.load(open(os.path.join(os.path.dirname(f), "known.json")))["towers"]:
                 _keep[slug].setdefault((math.floor(t["c"][0] / T), math.floor(-t["c"][1] / T)), []).extend(Polygon(b["ring"]).buffer(1.0) for b in t["body"])
     return _keep[slug]
 
