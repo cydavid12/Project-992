@@ -390,6 +390,9 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     names = {"": 0}; nid = lambda s: names.setdefault(s, len(names))
     lp0, lpn, llen, ledge, lidx, lspd, lwid, el0, eln = [], [], [], [], [], [], [], [], []
     def add(p, z):
+        s = clen(p)
+        if np.abs(s - np.linspace(0, s[-1], len(p))).max() > 0.02:     # road_graph.gd takes the points of a lane to be evenly spaced: a short last piece shifted cars by up to 3 m and let them jump at the line
+            n = max(int(np.ceil(s[-1] / 3.0)), len(p) - 1); t = np.linspace(0, s[-1], n + 1); p = np.stack([np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])], -1); z = np.interp(t, s, z)
         s = clen(p); lp0.append(len(ps)); lpn.append(len(p)); llen.append(s[-1]); k = kappa(p)
         px.extend(p[:, 0]); py.extend(z); pz.extend(-p[:, 1]); ps.extend(s); pk.extend(k); pv.extend(comfort(s, k))
     zend = {}

@@ -14,4 +14,6 @@ for l in sorted({int(G.conn_from[c]) for c in np.flatnonzero(np.asarray(G.conn_t
     else: rows.append((l, l in drive, -x))
 for who, R in (("the drive", [r for r in rows if r[1]]), ("all lanes", rows)):
     d = np.array([r[2] for r in R] or [np.nan]); print(f"{who}: {len(R)} lanes with a lamp and a painted line; end before the line, m: median {np.median(d):.2f}, least {d.min():.2f}, most {d.max():.2f}; 0.4 to 2 m: {np.mean((d >= .4) & (d <= 2)):.1%}; on or past it: {(d < .05).sum()}")
-bad = [(r[0], round(r[2], 1), G.m["names"][G.edge_name[G.lane_edge[r[0]]]]) for r in rows if r[1] and r[2] < .05]; print("lanes of the drive with a lamp but no painted line near:", none); print("past their line:", bad); sys.exit(bool(bad))
+bad = [(r[0], round(r[2], 1), G.m["names"][G.edge_name[G.lane_edge[r[0]]]]) for r in rows if r[1] and r[2] < .05]; print("lanes of the drive with a lamp but no painted line near:", none); print("past their line:", bad); 
+off = max(float(np.abs(np.asarray(G.ps[a:a + n]) - np.linspace(0, G.ps[a + n - 1], n)).max()) for a, n in zip(G.lane_p0, G.lane_pn)); print(f"points of a lane evenly spaced to {off:.2f} m (road_graph.gd counts on it)")
+sys.exit(bool(bad) or off > .05)
