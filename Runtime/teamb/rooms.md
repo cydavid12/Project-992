@@ -1,5 +1,5 @@
 # rooms: hand-in (branch fin/rooms)
-READY @@
+READY fb15310
 
 **The fault.** Every window diced for itself, all lit rooms had one strength, their "2700 K" (1.0, 0.62, 0.32) is really 4000 K as light, so after the night balance of 3900 K it came out blue-white; and 36 cd/m2 (shops 130) at the night's exposure of EV 3.7 (white at 16 cd/m2) burned every pane out.
 
