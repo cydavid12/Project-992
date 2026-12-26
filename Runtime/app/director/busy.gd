@@ -83,7 +83,7 @@ func factor(place: String, local: float) -> float:
 static var life := true
 
 ## What stands at the kerb, shares of 100 (as REGION in traffic_sim.gd, without buses and lorries). Paint is chosen in vehicle/traffic.gd: seven of ten white, silver, grey or black.
-const KERB := [["sedan", 23], ["suv", 30], ["suv_large", 16], ["hatch", 6], ["compact", 8], ["estate", 2], ["van", 7], ["exotic_gt", 3], ["motorcycle", 3], ["delivery_van", 2]]
+const KERB := [["sedan", 23], ["suv", 30], ["suv_large", 16], ["hatch", 6], ["compact", 8], ["estate", 2], ["van", 7], ["exotic_gt", 1], ["motorcycle", 3], ["delivery_van", 2]]
 
 ## The kind of street by the names in the road graph. Brickell Avenue and Biscayne are through roads; Wynwood is the grid of NW 20th to 29th Street.
 static func street_class(name: String) -> String:

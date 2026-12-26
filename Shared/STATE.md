@@ -701,3 +701,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 08:25 UTC
 - **origin/main was broken from 08:12 to 08:24** (stutter merge, stray indent in cast/godot/actor.gd: no people, events or sky shows). Mended (07543a5 from fin/skyshow). run.gd only sees plugged-in parts; **new gate after every merge: `Runtime/app/tests/all_scripts.sh`** (18 s, all 158 scripts of all tracks; proven with the broken file).
 - tower.py crashed on a one-storey office with the real city data: mended (06c056c from fin/collins).
+
+### 26 Dec 2026, 08:38 UTC
+- Merged **fin/collins** (da8d5e8: 252 real houses km 24.3 to 29.7) and **fin/cars** (273689e: melted bodies cured, broken sports cars thrown out, Car Concept CC BY, pickup, old saloon; lighter near levels). Combined: all_scripts 158, run 227, test_collins and test_deco 0 failed, assets PASSED. Mac: `Runtime/vehicle/install.sh` remakes all 28 kinds (3 to 6 minutes, 12 MB from GitHub once).
+- collins goes on: far levels of all house kits down to about the old box figures, by 09:35.
+- City here: path free (0 left), packing since 08:30 (old tiles, new pack code).
+- `water` started. Running: events, clouds, grime, wynwood, people, shops, weather, skyshow, collins, water.

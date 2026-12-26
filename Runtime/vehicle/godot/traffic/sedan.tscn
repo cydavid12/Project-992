@@ -4,4 +4,4 @@
 
 [node name="sedan" type="Node3D"]
 script = ExtResource("1")
-kinds = PackedStringArray("sedan")
+kinds = PackedStringArray("sedan", "sedan", "sedan", "sedan", "sedan", "sedan", "sedan_old", "sedan_old", "sedan_old", "taxi_yellow")
