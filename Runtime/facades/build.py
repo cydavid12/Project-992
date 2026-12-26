@@ -111,7 +111,7 @@ def main():
     if rows and not listing: place.rows_save(os.path.join(out, "tower_rows.bin"))
     if few: return      # the list of replaced houses belongs to a whole build
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])] + [i for s in specs.values() for i in s.get("also", [])]      # also: houses that share one mesh with the first of them
-    json.dump({"schema": "p992.facades/1", "skip": sorted(ids), "keep": sorted(keep), "paint": dict(sorted(paint.items()))}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
+    json.dump({"schema": "p992.facades/1", "skip": sorted(ids), "keep": sorted(keep), "paint": dict(sorted(paint.items())), "known": sorted(s["num"] for s in specs.values() if "num" in s)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 
 
 if __name__ == "__main__": main()

@@ -880,6 +880,7 @@ func _run_cable(s: Dictionary, _d: float, _t: Array) -> bool: s.actor.position =
 func _open_sparks(s: Dictionary) -> String:                       # needs one of the director's trains in view, raised above the street
 	for a: Array in ctx.movers._on.values():
 		if a[0].visible and String(a[0].info.name).begins_with("train") and far(a[0].position + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])) < 320.0: s.train = a[0]; break
+	for n: Node3D in ctx.movers.trains.shown("metrorail"): if far(n.position + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])) < 320.0: s.train = n; break
 	if not s.has("train"): return "no train in view"
 	s.f = CastFx.cloud({"size": 0.16, "grow": 1.0, "life": 0.7, "n": 160, "speed": Vector3(0, 3.5, 2), "spread": 70.0, "gravity": Vector3(0, -9.8, 0), "alpha": 1.0, "glow": Color(3.0, 5.0, 9.0), "dot": true}); add_child(s.f); s.nodes.append(s.f); s.lamp = OmniLight3D.new(); s.lamp.omni_range = 30.0; s.lamp.light_color = Color(0.6, 0.8, 1.0); s.f.add_child(s.lamp); return ""
 func _run_sparks(s: Dictionary, _d: float, _t: Array) -> bool:
