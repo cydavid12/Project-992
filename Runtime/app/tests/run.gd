@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -284,6 +284,41 @@ func _stream_limits() -> void:
 	var shader: WeakRef = t.source.last; t.update(7808.0, 128.0, here, true); ok(shader.get_ref() != null, "a jump does not throw the shaders away"); var alive: int = t.source.live.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
 	ok(t.loaded.size() == 49 and alive == 49, "after a jump the old place is gone from memory at once (%d nodes)" % alive); t.free()
 	t = S.call(1.0, 500.0, 0); t.source.never = true; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0; ok(ms > 250 and ms < 1500 and t._missing(128.0, 128.0, here) == 49, "loading that stands still is given up (%d ms)" % ms); t.free()
+	_engine_limit(S)
+
+## The budget follows the engine's own figure: other parts grow, the farthest tiles go; they shrink, the tiles come back, and nothing swings.
+func _engine_limit(S: Callable) -> void:
+	var here := PackedFloat64Array(); var other := [500.0]; var late := []
+	var t: Streamer = S.call(10.0, 2500.0, 0); t.engine_mb = 1200.0
+	t.measure = func() -> float:      # the engine lets go of a tile three looks later
+		late.append(t.used_mb)
+		if late.size() > 4: late.remove_at(0)
+		return other[0] + float(late.max())
+	t.update(128.0, 128.0, here, true); ok(t.loaded.size() == 49, "room enough in the engine: every tile (%d of 49)" % t.loaded.size())
+	other[0] = 1000.0; for i in 300: t.update(128.0, 128.0, here)
+	var held := t.loaded.size(); ok(held >= 18 and held <= 20 and t.used_mb + 1000.0 <= 1200.0 and t.loaded.has(Vector2i.ZERO), "other parts take 500 MB more: %d tiles stay, the engine's limit holds" % held)
+	var far: Array = t.loaded.keys().map(func(k: Vector2i) -> float: return t._distance(k, 128.0, 128.0)); ok(far.max() <= 640.0, "the farthest go first (farthest left %d m)" % int(far.max()))
+	var a := t.added; for i in 600: other[0] = 1000.0 + 6.0 * (i / 30 % 2); t.update(128.0, 128.0, here)
+	ok(t.added - a <= 2, "small swings of the others move no tiles (%d loaded again)" % (t.added - a))
+	other[0] = 5000.0; for i in 300: t.update(128.0, 128.0, here)
+	ok(t.loaded.has(Vector2i.ZERO) and t.used_mb >= 38.0, "memory far too full: the street near the car stays (%d tiles)" % t.loaded.size())
+	other[0] = 500.0; for i in 1400: t.update(128.0, 128.0, here)      # a tile thrown out for memory waits 900 looks (_out)
+	ok(t.loaded.size() == 49, "room again: every tile is back (%d of 49)" % t.loaded.size())
+	t.measure = func() -> float: return 0.0
+	t.update(128.0, 128.0, here, true); ok(t.room() == 2500.0, "nobody knows the engine's figure: the tiles' own budget counts"); t.free()
+
+## A covered window: the engine goes on without drawing. No picture, no step; and a jump never takes a whole place into one frame.
+func _covered() -> void:
+	var g: Node = preload("res://core/draw_guard.gd").new(); g.on = false; g.tree = self
+	g.look(1, 0); ok(not paused and g.held == 0, "a drawn picture: the drive goes on")
+	for i in 500: g.look(1, 7 * i)
+	ok(paused and g.held == 500 and g._said, "nothing drawn: held, and said once")
+	g.look(2, 3600, false); ok(paused, "the engine drew unseen, only to free something: still held")
+	g.look(2, 4000); ok(not paused and not g._said, "drawn again: the drive goes on"); g.free()
+	var q := SlowSource.new(); q.mb = 20.0; var s := Streamer.new(); root.add_child(s); s.radius = 700.0; s.start(q); var at := [0, 0.0, 0]
+	s.breathe = func() -> void: at[1] = maxf(at[1], s.used_mb - at[0]); at[0] = s.used_mb; at[2] += 1
+	s.update(128.0, 128.0, PackedFloat64Array(), true)
+	ok(s.loaded.size() == 49 and at[2] >= 10 and at[1] <= Streamer.AT_ONCE_MB + 80.0, "a jump of 980 MB is spread over %d frames, at most %d MB in one" % [at[2], at[1]]); s.free()
 
 func _stream_memory() -> void:
 	var t := _drive(StandinWorld.new(), 3000, "memory")

@@ -1,12 +1,12 @@
 # App: open work (25 December)
 
 **Memory, measured on the software renderer, balanced, km 0.7, 320x180, new city:** all graphics 1675 MB before, 1187 MB after (room for 16 instead of 64 reflection probes).
-At 2560x1440: 1.73 GB. Whole app about 2.8 GB balanced and 3.4 GB ultra at 2560x1440: estimates. Nothing measured on the Mac.
+At 2560x1440: 1.73 GB. On the Mac, balanced, 2940x1912: 2.66 GB in Ocean Drive, 2.98 GB in Brickell (driver's total; textures and buffers 1.9 and 2.2 GB).
 
 Open, in this order:
 1. Speed: the cuts of `core/speed_plan.gd` are counted and seen on the software renderer only. The Mac has to time them (commands: `API.md`, "What do the time marks themselves cost?" and "Speed cuts"); target 33 ms.
    Not possible: taking plants out of the depth pre-pass. The engine has no such switch for solid materials, and SSAO, SSR and our air pass read the normals written there.
-2. The streaming budget counts only the tiles' own data (20 to 81 MB of 2500 allowed), so it guards nothing in Miami; it should follow the engine's own memory figure.
+2. Done: the streaming limit follows the engine's own figure for textures and buffers (`engine_mb` in core/streamer.gd, `graphics` in core/presets.gd). The driver's total cannot be used: on Metal it counts whole heaps of 128 MB. Whether the limits are right shows on the Mac.
 3. The first visit to km 3 takes 23 to 25 s to load on the software renderer, almost all on tile (9,2), which loads in 11 ms without a renderer. Shader building is suspected, not proven.
 4. "City was still loading" in a report: seen at km 11.6 with no tile missing; probably a detail level still being swapped. Not solved.
 5. A continuous long drive, `tests/desktop.sh 2` and `tests/hitch.gd` have not been run since the no-menu change and the shadow cut.
