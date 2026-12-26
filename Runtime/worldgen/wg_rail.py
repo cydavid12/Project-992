@@ -1,7 +1,8 @@
 """The elevated railways of a district: where they run, how high, what carries them, and their concrete.
 
     python3 Runtime/worldgen/wg_rail.py miami layout      map + laser heights + the prepared city -> districts/rail_miami.json (kept in git) and Runtime/director/paths/miami.guideway.json (the trains' lines)
-    python3 Runtime/worldgen/wg_rail.py miami check       no column in a lane, on the drive or in a house; 5 m of air over every road; every train line lies on a guideway. Exit code 1 when not. build.sh runs it.
+    python3 Runtime/worldgen/wg_rail.py miami off         takes all of it out (git brings it back)
+    python3 Runtime/worldgen/wg_rail.py miami check       no column in a lane, on the drive or in a house; 5 m of air over every road; every train line lies on a guideway. Exit code 1 when not. build.sh runs it, and `layout` when it fails.
 
 True: every track and platform in plan (OpenStreetMap, both tracks mapped one by one, ODbL). Measured: heights, as far as they go: rt/nature's tree finder took the guideway in the laser scan for a row of trees, so its
 "trees" beside a track are the top of the real structure; a chain of heights with a limited slope follows them. Between them: 5.2 m of air over streets and decks, 9 % (people mover) or 4 % (railway), level stations.
@@ -1212,6 +1213,11 @@ def check(slug, G, K, S=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[2] == "off":                                               # no guideways, no coast railway, no trains
+        for f_ in (os.path.join(C.HERE, "districts", "rail_%s.json" % sys.argv[1]), *(os.path.join(C.ROOT, "Runtime", "director", "paths", sys.argv[1] + e) for e in (".guideway.json", ".rails.json"))):
+            if os.path.exists(f_):
+                os.remove(f_)
+        sys.exit(0)
     if sys.argv[2] == "layout":
         layout(sys.argv[1])
     import wg_state
