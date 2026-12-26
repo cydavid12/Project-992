@@ -20,6 +20,9 @@ const PLACES := {
 	"amalfi": {"look": "amalfi", "fetch": 90000.0, "depth": 14.0, "swell": Vector4(.45, 6, -1.4, .35)},
 	"norway": {"look": "fjord", "fetch": 5000.0, "depth": 40.0, "swell": Vector4(0, 10, 0, .2)},
 	"new-york": {"look": "fjord", "fetch": 3000.0, "depth": 12.0, "swell": Vector4(0, 10, 0, .2)}}
+## The waves repeat after so many seconds (the same number in fft.glsl). A clock that only grows makes them tremble after some hours: 29 rad/s times 36000 s has no exact sine in 32 bits.
+## A multiple of 72 keeps the foam's own cycles (8 s, nine places) whole.
+const LOOP := 1152.0
 var place := ""; var wind := Vector2(6, 0); var level := 0.0; var clock := 0.0; var origin := Vector3.ZERO; var eye := Vector2.ZERO
 var bed_rect := Rect2(); var bed_tex: Texture2D; var open_tex: Texture2D; var boats: Array = []            ## each: {x, z, yaw, speed, length, beam, draught}
 var mesh_node := MeshInstance3D.new(); var mat := ShaderMaterial.new()
@@ -51,7 +54,7 @@ func set_bed(img: Image, rect: Rect2) -> void:
 
 func set_state(s: Dictionary) -> void:
 	_find_place(s); level = s.get("level", 0.0); origin = Vector3(s.get("origin_x", 0.0), s.get("origin_y", 0.0), s.get("origin_z", 0.0)); var c: Vector3 = s.get("camera", Vector3.ZERO); eye = Vector2(c.x + origin.x, c.z + origin.z); var t: float = s.get("time", 0.0)
-	var dt := clampf(t - _last, 0.0, .1) if _last >= 0.0 else .033; _last = t; clock += dt; var w: Vector2 = s.get("wind", wind); wind = w if _spec_wind.x > 1e8 else wind.lerp(w, 1.0 - exp(-dt / 40.0))
+	var dt := clampf(t - _last, 0.0, .1) if _last >= 0.0 else .033; _last = t; clock = fposmod(clock + dt, LOOP); var w: Vector2 = s.get("wind", wind); wind = w if _spec_wind.x > 1e8 else wind.lerp(w, 1.0 - exp(-dt / 40.0))
 	# the mesh stays near the drawing origin; the shader snaps every ring to the world grid
 	mesh_node.position = Vector3(c.x, level - origin.y, c.z)
 	for k in {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}.keys(): mat.set_shader_parameter(k, {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}[k])

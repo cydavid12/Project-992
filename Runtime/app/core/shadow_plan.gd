@@ -153,7 +153,7 @@ static func _put(into: PackedFloat32Array, q: PackedFloat32Array, at: int, s: fl
 func _send(n: MultiMeshInstance3D, q: PackedFloat32Array) -> void:
 	var count := q.size() / STRIDE; var mm := n.multimesh; n.visible = count > 0
 	if count == 0: return
-	if mm.instance_count < count or mm.instance_count > count * 3 + 16: mm.instance_count = count + 4
+	if mm.instance_count < count or mm.instance_count > count * 3 + 64: mm.instance_count = count + count / 4 + 16      # with room: every new count is a new buffer on the graphics chip
 	q.resize(mm.instance_count * STRIDE); mm.buffer = q; mm.visible_instance_count = count
 
 # ------------------------------------------------------------------ city and cars
@@ -166,7 +166,7 @@ static func group(n: GeometryInstance3D, small: float) -> int:
 	return SUN_ONLY if (s.begins_with("f_") or s.begins_with("st_")) and small < SMALL_M else 0
 
 func _tile(t: Node3D) -> void:
-	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0]))
+	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0])); _unread = _unread.filter(func(u: Array) -> bool: return is_instance_valid(u[0]))      # nobody reads them while the shades are off
 	_feet = _feet.filter(func(f: Dictionary) -> bool: return is_instance_valid(f.root)); var feet := {"root": t, "cells": {}}; _feet.append(feet)
 	for n: GeometryInstance3D in t.find_children("*", "GeometryInstance3D", true, false):
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or n.layers != 1: continue
