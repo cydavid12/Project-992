@@ -12,7 +12,7 @@ uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; 
 uniform vec3 deep_in; uniform vec3 inlet_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
 uniform bool wake_sim = true;            // false: boats keep straight courses, their waves come from ship_waves() everywhere and nothing is computed
 uniform int boat_n = 0; uniform vec4 boat_a[8]; uniform vec4 boat_b[8];                                  // x, z, heading x, z; speed, half length, half beam, draught
-global uniform float p992_rain; uniform vec3 sun_to = vec3(0.0, -1.0, 0.0);                 // towards the sun; below the horizon: no glitter
+global uniform float p992_rain; uniform float sea_lift = 1.0; uniform vec3 sun_to = vec3(0.0, -1.0, 0.0);                 // towards the sun; below the horizon: no glitter
 uniform vec2 wind_to = vec2(1.0, 0.0); uniform sampler2DArray mirror : repeat_disable, filter_linear; uniform vec2 mirror_at = vec2(0.0); uniform float mirror_on = 0.0; uniform float mirror_gain = 1.0; uniform mat3 mirror_view;
 uniform sampler2D walls : repeat_disable, filter_linear, hint_default_black; uniform vec2 flow_corner = vec2(0.0); uniform float flow_on = 0.0; // flow.glsl, 512 m round the eye: direction to the nearest wall times how much it throws back, distance, torn water behind piers; 0 skips it
 const float SW = 512.0; const float WW = 256.0; const float FW = 512.0; const vec4 LEN = vec4(1021.0, 167.0, 39.7, 9.13); const vec4 CUT = vec4(80.0, 8.0, 2.0, .3);
@@ -170,6 +170,6 @@ void fragment() {
 		vec4 m = mirrored(nm, V, mss, w);
 		// The engine weighs a reflection with the table for rough plaster and metal, which gives a far sea only 40 to 50 % of what the same formula as above says: that was the dark blue sheet.
 		// The ratio of the two, fitted (within 10 % for roughness .3 to .55; Runtime/ocean/FLOW.md), goes into the light that is mirrored.
-		float lift = (1.0 + (3.6 * r - 1.9 * r * r) * exp(-.35 * nd / (r * r))) * (spark > .02 ? fres / sea_fresnel(nd, .5 * r * r) : 1.0); RADIANCE = vec4(m.rgb * mirror_gain * lift, m.a * mirror_on * (1.0 - cov) * (1.0 - isle)); }
+		float lift = (1.0 + (3.6 * r - 1.9 * r * r) * exp(-.35 * nd / (r * r))) * (spark > .02 ? fres / sea_fresnel(nd, .5 * r * r) : 1.0); lift = mix(1.0, lift, sea_lift); RADIANCE = vec4(m.rgb * mirror_gain * lift, m.a * mirror_on * (1.0 - cov) * (1.0 - isle)); }
 	NORMAL = normalize((VIEW_MATRIX * vec4(mix(ns, vec3(0.0, 1.0, 0.0), isle * .9), 0.0)).xyz); BACKLIGHT = body * 1.5 * smoothstep(.4, 2.0, crest) * (1.0 - cov);
 }

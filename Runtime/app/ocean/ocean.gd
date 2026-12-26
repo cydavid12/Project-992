@@ -49,7 +49,7 @@ func configure(d: Dictionary) -> void:
 	mat.set_shader_parameter("inlet_in", k.get("inlet_in", k.deep))
 	for c in ["deep", "surf", "k"]: mat.set_shader_parameter(c + "_in", k.get(c + "_in", k[c]))
 	for c in k: if not c.ends_with("_in"): mat.set_shader_parameter(c + ("_c" if k[c] is Vector3 else ""), k[c])
-	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); mat.set_shader_parameter("flow_on", 1.0 if sea.get("flow", true) else 0.0); _spec_wind = Vector2(1e9, 0)
+	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); mat.set_shader_parameter("sea_lift", float(sea.get("lift", 1.0))); mat.set_shader_parameter("flow_on", 1.0 if sea.get("flow", true) else 0.0); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
 ## A second channel is the exposure to the open sea. It is smooth over tens of metres, so it gets a texture of its own at a quarter of the size: for Miami 41 MB instead of 72.
