@@ -810,3 +810,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 20:28 UTC
 - Merged **sound** (2663ed2): engine by revs, surf, trains and crossing bell, sirens with Doppler, impacts; off costs nothing; panel test stand-in repaired. For the first time here 0 parts missing. sound 1010, panel 46, run 297, all others 0 failed. No ear has heard it. events_play: junction_bump and supercar_spin report "seen 0.0 s" (open).
+
+### 26 Dec 2026, 20:58 UTC
+- Merged **walls** (f5f6396): walks, spots, benches, crossings planned through the real triangles; people with a fault over the lap 25,931 to 8 (19:32 version; the final one driven for 13 km: 5, none in the lens). Needs places.py after the build. People overlap each other more (37 to 40 pairs per thousand), Ocean Drive at 21:30 18 percent fewer in the lens before the last change. run 297, crowd 11, all others 0 failed.
