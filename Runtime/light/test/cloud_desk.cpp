@@ -80,6 +80,9 @@ int main(int c, char **v) {
 				if (d.y > 0.f && mode == 2) { vec2 u = uv(d); int i = u.x, k = u.y; float a = u.x - i, b = u.y - k; vec4 m = (map[k * MW + i] * (1 - a) + map[k * MW + i + 1] * a) * (1 - b) + (map[(k + 1) * MW + i] * (1 - a) + map[(k + 1) * MW + i + 1] * a) * b; L = clouds_::sky_at(atan2f(d.x, -d.z), asinf(d.y)) * m.w + m.xyz; G_out = m; vec3 S = p.sun.xyz; if (dot(d, S) > .99998f) L += m.w * 3000.f; }
 				else if (d.y > 0.f) { G_az = atan2f(d.x, -d.z); G_el = asinf(d.y); clouds_::main_(); n++; vec3 s = clouds_::sky_at(G_az, G_el); L = s * G_out.w + G_out.xyz; vec3 S = p.sun.xyz; if (dot(d, S) > .99998f) L += G_out.w * 3000.f; }
 				else { float t = min(p.cam.y / max(-d.y, 1e-4f), 60000.f); vec2 g = {p.cam.x + d.x * t, p.cam.z + d.z * t}; vec3 S = p.sun.y > -.02f ? p.sun.xyz : p.moon.xyz, T; float sh = clouds_::through(g, S); vec3 E = vec3{j[67], j[68], j[69]} * max(S.y, 0.f) * sh + vec3{j[70], j[71], j[72]}; vec3 alb = fabsf(g.x) < 9 ? vec3{.09f, .09f, .09f} : vec3{.07f, .085f, .045f}; L = alb * E / 3.14159f; vec3 A = clouds_::march(p.cam.y, d, t, 16.f, 1.5f, T); L = L * T + A; }
+				if (d.y > 0.f && j[73] > 0.f) {   // the city's light in the air, as sky.gdshader adds it, the same in every direction
+					float el = asinf(d.y), low = expf(-el * 7); vec3 g = {j[73], j[74], j[75]}; float k = max(g.x, max(g.y, g.z)); vec3 ci = g * (.8f * low + 3.2f * expf(-el * 13)) + vec3{j[76], j[77], j[78]} * k * j[79] * (1 - .6f * low); L += ci * (G_out.w + (.1f + .8f * expf(-el * 6)) * (1 - G_out.w)) + g * (.3f + .7f * expf(-el * 5)) * .12f * (1 - G_out.w);
+				}
 				o = {L.x, L.y, L.z, G_out.w};
 			}
 			for (int k = 0; k < 4; k++) out[(y * W + x) * 4 + k] = o[k];

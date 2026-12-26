@@ -66,7 +66,8 @@ def job(w, al, az):
     lev = (sky @ L709 + sun @ L709 * max(mu, 0)) * 1000; e = np.log2(max(lev + .3 * (sun @ L709) * 1000 * (1 - max(mu, 0)), 1e-6) / 2.5); e += .1 * max(0, 12 - e); ne = PL["night_ev"]; e = np.log2(2 ** max(e, ne - 8) + 2 ** ne)
     e += mix(.2, .55, w["direct"]) * ss(al, -7, -2) * (1 - ss(al, 3, 10)); e -= 1.0 * ss(al, -6, 8) * (1 - .9 * closed); e -= .85 * (1 - ss(al, -8, 0)); k = .75 * ss(al, 2, 25) + .32 * (1 - ss(al, 2, 25)); tot = sky + sun * max(mu, .15); tot = tot / (tot @ L709); bal = tot ** -k; bal[1] *= 1 - .045 * ss(-al, -20, -5) * ss(al, -8, -2); bal /= bal @ (L709 * tot)
     if al < -6: bal = np.ones(3)
-    return P, 1000 / (1.2 * 2 ** e), bal, es, sky
+    G = city * crgb / crgb.max() * .5; NB = [float(x) for x in re.search(r'night_blue = vec4\((.*?)\)', open(os.path.join(a['light'], 'sky.gdshader')).read())[1].split(',')]
+    return P, 1000 / (1.2 * 2 ** e), bal, es, [*sky, *G, *NB]
 AI = np.array([[.856627153315983, .0951212405381588, .0482516061458583], [.137318972929847, .761241990602591, .101439036467562], [.11189821299995, .0767994186031903, .811302368396859]]); T20 = np.array([[.6274, .3293, .0433], [.0691, .9195, .0113], [.0164, .0880, .8956]])
 def agx(c, k=1.5, white=6.):
     """The engine's AgX (Allen's curve in the inset space) with the contrast and white point of grade()."""

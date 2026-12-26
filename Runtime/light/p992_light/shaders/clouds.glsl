@@ -76,7 +76,7 @@ void main() {
 				if (cloud(P.xz - p.capwind.xy, h, 2.0) <= 0.0) { t += far_step; continue; }
 				t = max(tp, t - far_step); empty = 0.0; tp = t; dp = 0.0; continue;   // not back over ground already searched
 			}
-			float f = field_at(P.xz - p.capwind.xy, h), d = cloud_in(P.xz - p.capwind.xy, h, lod, f), dt = min(sm, 16.0 + t * 0.011) * (1.0 + 2.0 * far + 2.5 * (1.0 - T));   // a step no longer than a lump looks at that distance; longer ones inside, where little is still seen
+			float f = field_at(P.xz - p.capwind.xy, h), d = cloud_in(P.xz - p.capwind.xy, h, lod, f), dt = min(sm, 16.0 + t * 0.011) * (1.0 + (WEST > 0.0 ? 0.5 : 2.0) * far + 2.5 * (1.0 - T));   // a step no longer than a lump looks at that distance; longer ones inside, where little is still seen
 			if (d <= 0.0 && dp <= 0.0) { empty++; tp = t; t += dt; continue; }
 			empty = 0.0;
 			// The skin of a cloud is thinner than a step. Find where the ray enters, or the start of the ray decides how solid the edge looks (combs along every outline).
@@ -103,7 +103,7 @@ void main() {
 				J += below * 0.45 * exp(-hb / 550.0);
 				if (p.ci2.z > 0.0) {   // the city lights the bellies: what looks down is bright, what has cloud below it is not. One look down gives them relief.
 					float dn = cloud_in(P.xz - p.capwind.xy, h - 110.0, 1.0, f) * 110.0;
-					J += vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z * 1.3 * (0.35 + 0.65 * exp(-dn * 0.22)) * exp(-hb / 900.0);
+					J += mix(vec3(1.0, p.ci2.w, p.ground.w), vec3(0.76), 0.4) * p.ci2.z * 2.2 * (0.35 + 0.65 * exp(-dn * 0.22)) * exp(-hb / 900.0);
 				}
 			}
 			lit++;
