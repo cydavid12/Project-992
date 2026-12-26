@@ -1,5 +1,5 @@
 # stutter: even frames and cheaper settings (branch fin/stutter, origin/main merged)
-READY 37c2447
+READY 2246da7
 
 **Found by reading Godot 4.8 and proven here with the software renderer**
 - `Updating buffers is forbidden during creation of a compute list`: every question to the RenderingServer first carries out what the loading threads ordered. The sea asked for its two depth maps INSIDE an open compute list, so furniture of a tile loading just then was refused and lost. Small test, 200 instance buffers: 22 lost before, 0 after. A test now reads all scripts for it.
