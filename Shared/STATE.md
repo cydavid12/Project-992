@@ -593,3 +593,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Mac round 3 speed** (build 508d3e5, balanced, scale 0.67): Ocean day 28 to 31 fps, dusk 22, night 22 to 24, rain 20, Brickell 23 (round 2: 8 to 14). Plants cost most (7 to 13 ms). **Crash at the MacArthur Causeway** (`Failed to allocate IOGPUDeviceShmem`), hang on the retry, `timeout waiting for fence` with --gpu-profile. With job `memory`; must be cured and proven on the Mac before the app is handed over.
 - Next Mac round only when the crash fix, ship and the newest main are together: rebuild the city (asphalt changed tiles), causeway first, then speed, drive, pictures.
 - Disk here: under 6 GB free. City build is still at the plants (21 of 23).
+
+### 26 Dec 2026, 04:20 UTC
+- Merged **fin/ship** (feb3645 + my one line: light picture at once after two crashes). On the Mac: `Runtime/app/tools/make_app_mac.sh --install`, ends in READY (with fps, preset, scale) or STOP. Combined with governor here, 0 failed: run 160, first start 45, panel 46, steady 100, make_app 27, pack_check 20, skyline ok. `desktop.sh` (20 of 20) ran before the governor was in; repeat it later. Never run on a Mac; list for it: `Runtime/app/SHIP.md`.
+- **Next Mac round** = merge main, rebuild city (P992_MATS=1), causeway commands of job memory, then make_app_mac.sh --install, then drive, night, sleep. Wait for `fin/memory`.
+- `soak` started. Running: speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, memory, soak.
