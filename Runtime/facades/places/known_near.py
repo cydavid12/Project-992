@@ -11,6 +11,7 @@ _s = importlib.util.spec_from_file_location("p992_known", os.path.join(FAR, "kno
 COAT = [(.10, .14, .17), (.075, .145, .135), (.135, .115, .09), (.055, .135, .22), (.05, .16, .175), (.20, .225, .24), (.24, .15, .095), (.04, .05, .06)]      # COATS in Runtime/skyline/facade.gdshader
 GEL = {1: (1.0, .72, .42), 2: (.86, .94, 1.0), 3: (.22, .45, 1.0), 4: (.95, .14, .70), 5: (.08, .85, .80), 6: (1.0, .52, .16), 7: (1.0, .72, .42), 8: (.72, .86, 1.0), 9: (.9, .2, .75), 10: (.10, .35, 1.0), 12: (.9, .2, .5)}
 UNBUILT = ["f875a9e2"]      # drawn on the map with its planned height, still an empty lot in December 2026
+MODELS = {9396621, 25312625, 290629021, 314061996}      # these have a finer model of their own: Runtime/venue/miami
 _way = []
 
 
@@ -71,7 +72,7 @@ class Near:
             if D:                         # a slab round every floor; the outline of the map is its edge
                 H.wall(c, 0, c.L, g0, H.top, row(bw, fh, D=D, rail=0, **full), white, u, far=row(bw, fh, D=D, rail=1, **full)); q0 = r.random() * 6
                 f = (lambda s, z: D * (.80 + .42 * np.sin(s * .19 + z * .05 + q0) * np.sin(z * .021 + 1.0))) if layer == K.WAVE else D
-                H.balconies(c, 0, c.L, zs, f, white, 1, [.62, .80, .82], wrap=True, th=.34 if layer != K.GLASSY else .24, step=3.2 if layer == K.WAVE else None)
+                H.balconies(c, 0, c.L, zs, f, white, 1, [.62, .80, .82], wrap=True, th=.34 if layer != K.GLASSY else .24, step=6.0 if layer == K.WAVE else None)
                 if layer != K.WAVE and lv != 2 and c.L > 10: k.m.lod = NEAR; [k.block(c, x - .09, x + .09, float(zs[0]), H.top, 0.0, D - .03, kind(white, PAINT), "fe") for x in np.linspace(0, c.L, max(2, int(round(c.L / (9.0 if layer == K.SLABS else 17.0)))) + 1)[1:-1]]
             elif layer in (K.CURTAIN, K.FINS):
                 H.wall(c, 0, c.L, g0, H.top, row(bw, fh, rec=.05 if layer == K.CURTAIN else .14, n=1 if layer == K.CURTAIN else 2, mull=.06, sp=.26, F=F, rough=.04, frame=fr, use=1, second=[v * .5 for v in F]), met, u)
@@ -144,11 +145,12 @@ def auto(B, taken=()):
     from shapely.strtree import STRtree
     ids = list(B); tree = STRtree([Point(np.mean(np.asarray(B[i]["footprint"], float)[:, :2], 0)) for i in ids]); out = {}
     for n, t in records().items():
+        if n in MODELS: continue
         lot = [K.poly(q["ring"]).buffer(1.5) for q in t["body"]]; c = np.asarray(K.tall(t).centroid.coords[0]); d = float(np.hypot(*(way() - c).T).min())
         if d > REACH: continue
         hit = sorted({ids[k] for q in lot for k in tree.query(q) if q.covers(tree.geometries[k]) or Polygon(np.asarray(B[ids[k]]["footprint"], float)[:, :2]).buffer(0).intersection(q).area > 0}, key=lambda i: -B[i]["top"])
         hit = [i for i in hit if not any(i.startswith(x) for x in taken)]; mine = [i for i in hit if "#" not in i]
         if mine: b = dict(B[mine[0]])
-        else: k = int(np.argmin([np.hypot(*(np.asarray(b["footprint"][0][:2]) - c)) for b in B.values()])); b = dict(id="known-%d" % n, base=B[ids[k]]["base"], top=0, tile=[0, 0], footprint=np.asarray(t["body"][0]["ring"]).tolist()); B[b["id"]] = b
+        else: k = int(np.argmin([np.hypot(*(np.asarray(b["footprint"][0][:2]) - c)) for b in map(B.get, ids)])); b = dict(id="known-%d" % n, base=B[ids[k]]["base"], roof=B[ids[k]]["base"] + t["h"], top=B[ids[k]]["base"] + t["h"], storeys=int(t["h"] / 3.2), ground_storey=5.0, storey=3.2, style="condo", tile=[0, 0], footprint=np.asarray(t["body"][0]["ring"]).tolist()); B[b["id"]] = b
         out[b["id"]] = dict(site=Site, make=build, name="", num=n, t=t, c=c.tolist(), also=[i for i in hit if i != b["id"]], dist=d)
     return out

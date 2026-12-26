@@ -3,9 +3,10 @@ Sizes, heights and positions come from the map; storeys, massing and colour from
 All names and signs are invented."""
 from .deco import deco_hotel
 from .mimo import mimo_slab, shop_row
+from . import known_near
 from .downtown import auto as _downtown, rows_load, rows_save
 STREET = "Ocean Drive"
-REMOVE = ["598ae893"]      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
+REMOVE = ["598ae893"] + known_near.UNBUILT      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
 def H(**k): return dict(make=deco_hotel, set_back=3.0, **k)
 W = W_ = "#f7f5ee"
 BUILDINGS = {
@@ -65,7 +66,8 @@ def auto(B, street_of, taken):
     import random, zlib
     import numpy as np
     from . import collins      # 41st Street, Indian Creek Drive, Collins Avenue, km 25.3 to 29.7
-    out = _ocean(B, street_of(STREET), taken, random, zlib, np); mid = collins.auto(B, street_of, set(taken) | set(out)); out.update(mid)
+    known = known_near.auto(B, taken); taken = set(taken) | set(known) | {i for s in known.values() for i in s["also"]}      # towers people know, by Runtime/skyline/known.py
+    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(known); mid = collins.auto(B, street_of, set(taken) | set(out)); out.update(mid)
     if mid: out.update(collins.behind(B, set(taken) | set(out)))
     out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); out.update(collins.grouped(_downtown(B, set(taken) | set(out)))); return out
 

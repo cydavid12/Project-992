@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _heavens(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _heavens(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea(); _landmarks()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The sky's own life (Runtime/cast/godot/sky_plan.gd): right nights, never a strobe, thunder after its flash, a true rainbow, planets where they stood.
@@ -142,6 +142,25 @@ func _sea() -> void:
 	var gpu := FileAccess.get_file_as_string("res://ocean/ocean_gpu.gd"); for f: String in ["_flow", "_run", "_uset", "_copy"]: ok(not "RenderingServer." in gpu.get_slice("func %s(" % f, 1).get_slice("\nfunc ", 0), "no question to the RenderingServer inside a compute list (%s)" % f)
 	var q := Ocean992.hull_of(Transform3D(Basis(Vector3.UP, 1.0), Vector3(30, 0, -40)), [15.0, 9.0, 2.6], Vector3(1000, 0, 500)); ok(is_equal_approx(q.x, 1030.0) and is_equal_approx(q.z, 460.0) and is_equal_approx(q.yaw, 1.0) and q.speed == 15.0, "a boat of the events leaves its wake where it is")
 	var inc := FileAccess.get_file_as_string("res://ocean/ocean.gdshaderinc"); ok("ring(1.037)" in inc and not "now * .004" in inc and fmod(Ocean992.LOOP, 72.0) == 0.0, "the sea's clock starts again without a jump")
+
+## The known buildings of Miami: placed beside the drive, never on it; models that are packed keep to their sizes and levels; only one of model and far skyline shows.
+func _landmarks() -> void:
+	var up := ProjectSettings.globalize_path("res://").path_join("..")
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(up.path_join("venue/miami/place.json"))); var line: Array = JSON.parse_string(FileAccess.get_file_as_string(up.path_join("director/paths/miami.json"))).line
+	ok(d.landmarks.size() == 6 and "ODbL" in d.credit, "six landmarks and their credit")
+	var L := GDScript.new(); L.source_code = FileAccess.get_file_as_string(up.path_join("venue/godot/landmarks.gd")); ok(L.reload() == OK, "landmark loader compiles")
+	ok(L.shown({}, -2831.0, -830.0, 256.0, false) and not L.shown({}, -2831.0, -830.0, 256.0, true) and L.shown({Vector2i(-12, -4): {}}, -2831.0, -830.0, 256.0, true), "a model gives way to the far skyline until its tile is there")
+	for l: Dictionary in d.landmarks:
+		var f := "res://venue/assets/landmarks/%s.scn" % l.kind; if not ResourceLoader.exists(f): continue
+		var n: Node3D = (load(f) as PackedScene).instantiate(); var t := Transform3D(Basis(Vector3.UP, l.yaw), Vector3(l.at[0], l.y, l.at[1])); var last := 1 << 30; var near := INF
+		for i: MeshInstance3D in n.get_children():
+			var tri := 0; for s in i.mesh.get_surface_count(): tri += i.mesh.surface_get_array_index_len(s) / 3
+			ok(i.mesh.get_surface_count() == 1 and tri < last, "%s %s: one draw call, fewer triangles than the level before (%d)" % [l.kind, i.name, tri]); last = tri
+		ok(last < 9000, "%s: last level is light" % l.kind)
+		for v: Vector3 in (n.get_child(1) as MeshInstance3D).mesh.get_faces():
+			var w := t * v; if w.y > 6.5: continue
+			for k in range(1700, 2000): near = minf(near, Vector2(line[k][0] - w.x, line[k][2] - w.z).length())
+		ok(near > 7.0, "%s stands clear of the drive (%.1f m)" % [l.kind, near]); n.free()
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:

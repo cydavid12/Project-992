@@ -5,6 +5,7 @@ set -euo pipefail; cd "$(dirname "$0")/../.."; R=$PWD; T=$R/Runtime/app/venue
 if [ "${1:-}" = --build ]; then
   [ -f cache/audio/engine_idle.wav ] || python3 Audio/synth.py > /dev/null
   for s in tunnels stores landmarks sounds; do [ ! -f Runtime/venue/$s.py ] || python3 Runtime/venue/$s.py; done
+  for b in Runtime/venue/*/build.py; do python3 "$b"; done      # known buildings of one place, added to the catalogue of landmarks
 fi
 mkdir -p "$T"; printf '*\n' > "$T/.gitignore"
 rsync -a --delete --exclude .gitignore --exclude '*.import' --exclude '*.uid' Runtime/venue/godot/ "$T/code_in/" 2>/dev/null || true

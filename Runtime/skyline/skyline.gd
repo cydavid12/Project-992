@@ -123,5 +123,8 @@ func prove() -> String:
 	for i in 3: follow(PackedFloat64Array([0, 0, 0]), {}, FADE_S * 0.5)
 	return "did not return" if _hidden(a) > 0.01 or _moving else ""
 
+## True once the near city stands on this tile: whoever keeps a finer model of a tower shows it then, never both.
+func gives_way(t: Vector2i) -> bool: return not enabled or t.x < _x0 or t.y < _y0 or t.x >= _x0 + _nx or t.y >= _y0 + _ny or _hidden(t) > 0.5
+
 func _hidden(t: Vector2i) -> float: return _hide.get_pixel(t.x - _x0, t.y - _y0).r
 func _s32(u: int) -> int: return u - 4294967296 if u >= 2147483648 else u

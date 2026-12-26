@@ -34,12 +34,39 @@ def far():
     return out
 
 
-def main():
-    bad = 0; got = far()
-    for i, (x, y, h, why) in WANT.items():
+def near():
+    """The same out of the street versions (Runtime/facades/places/known_near.py; the four models of Runtime/venue/miami by their own list), on bare ground."""
+    root = os.path.normpath(os.path.join(HERE, "..", "..")); sys.path[:0] = [os.path.join(root, "Runtime/facades"), os.path.join(root, "Runtime/venue/miami")]
+    from places import known_near as N
+    B = {"x": dict(id="x", footprint=[[9e4, 9e4], [9e4 + 9, 9e4], [9e4, 9e4 + 9]], base=1.4, top=5.0)}; out = {}
+    for P in N.auto(B).values():
+        w = WANT.get(P["num"])
+        if not w: continue
+        S = N.Site(B["known-%d" % P["num"]], None, P, None); P["make"](S, P); v = np.concatenate([q[2] for q in S.m.parts if q[1][0] <= 1 and q[0] in ("tower_face", "tower_solid") and np.ptp(q[2][:, 0]) + np.ptp(q[2][:, 2]) > 3.5]); q = np.concatenate([q[2] for q in S.m.parts if q[0] == "tower_face"])
+        k = q[q[:, 1] > .5 * w[2]]; top = float((q if P["num"] in CRANE else v)[:, 1].max()); out[P["num"]] = (S.origin[0] + (k[:, 0].min() + k[:, 0].max()) / 2, -S.origin[2] - (k[:, 2].min() + k[:, 2].max()) / 2, top)
+    import importlib.util as U; q = U.spec_from_file_location("p992_venue", os.path.join(root, "Runtime/venue/miami/build.py")); M = U.module_from_spec(q); q.loader.exec_module(M)
+    L = {q["kind"]: q for q in M.PLACE["landmarks"]}
+    for i, kinds in {9396621: ["exo_tower"], 25312625: ["arena"], 290629021: ["campanile"], 314061996: ["opera_house"]}.items():
+        V = []
+        for kind in kinds:
+            v = np.concatenate([np.asarray(q, float).reshape(-1, 3) for q in M.KINDS[kind](2).a["v"]]); l = L[kind]; c, s = np.cos(l["yaw"]), np.sin(l["yaw"]); V.append(np.c_[v[:, 0] * c + v[:, 2] * s + l["at"][0], v[:, 1], -v[:, 0] * s + v[:, 2] * c + l["at"][1]])
+        v = np.concatenate(V); k = v[v[:, 1] > (30 if i == 9396621 else 2)]; top = max(q["top"] for q in M.PLAN["opera_house"]) - .95 if kinds == ["opera_house"] else float(v[:, 1].max())      # the halls: roof, without the machines
+        out[i] = ((k[:, 0].min() + k[:, 0].max()) / 2, -(k[:, 2].min() + k[:, 2].max()) / 2, top)
+    return out
+
+
+def compare(got, name):
+    bad = 0; W = {i: w for i, w in WANT.items() if name == "far" or i in got}
+    for i, (x, y, h, why) in W.items():
         g = got.get(i); ok = g is not None and np.hypot(g[0] - x, g[1] - y) < 12 and abs(g[2] / h - 1) < .03; bad += not ok
         if not ok: print("FAIL", i, "want", (x, y, h), "got", g and tuple(round(float(v), 1) for v in g), why)
-    print("known towers, far: %d of %d at the right place (12 m) and height (3 %%)" % (len(WANT) - bad, len(WANT))); return bad
+    print("known towers, %s: %d of %d at the right place (12 m) and height (3 %%)" % (name, len(W) - bad, len(W))); return bad
+
+
+def main():
+    bad = compare(far(), "far")
+    if "--near" in sys.argv: bad += compare(near(), "near")      # a minute
+    return bad
 
 
 if __name__ == "__main__": sys.exit(bool(main()))
