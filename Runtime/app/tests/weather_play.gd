@@ -9,7 +9,7 @@ var main: Node3D; var core: Object; var w: Object; var bad := 0; var _k := -1; v
 
 func _initialize() -> void:
 	if OS.get_cmdline_user_args().has("--child"): _begin.call_deferred(); return
-	var out := []; var home := OS.get_cache_dir().path_join("p992-weather-play"); for v: String in ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]: OS.set_environment(v, home)      # settings of a real installation are never touched
+	var out := []; var home := OS.get_cache_dir().path_join("p992-weather-play/%d" % OS.get_process_id()); for v: String in ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]: OS.set_environment(v, home)      # settings of a real installation are never touched. One folder a run: two runs in the same one hold each other for a second start of the app, and one quits (core/panel.gd)
 	var code := OS.execute(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"), "-s", "tests/weather_play.gd", "--", "--child", "--preset=balanced", "--world=miami", "--step=0.3", "--time=2026-07-14T14:30", "--no-label", "--seed=7"], out, true)
 	var log: String = out[0] if out.size() else ""; var errors := 0
 	for l in log.split("\n"):
