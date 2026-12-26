@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Bare walls beside the whole drive: python3 Runtime/facades/bench/bare.py [km0 km1] [--list 20] [--max 60]     (about 3 minutes, 2 GB; reads the prepared district of a city build as slice.py does)
+"""Bare walls beside the whole drive: python3 Runtime/facades/bench/bare.py [km0 km1] [--list 20] [--max 60] [--kept]     (about 3 minutes, 2 GB; reads the prepared district of a city build as slice.py does)
 A wall is a run of sides that bend by less than 35 degrees (a curved front is one wall), 12 m or longer, within 90 m, and it has its share in the picture (seen_miami.json). Its height is cut into storeys.
-Bare metres = stretches of 8 m or more of a storey without opening, shop or paint, averaged over the storeys. On a wall over 8 m high an opening under 1 m wide does not count.
+Bare metres = stretches of 6 m or more of a storey without opening, shop or paint, averaged over the storeys; where openings and paint take less than a quarter of a storey's length, all the rest of it is bare.
+On a wall over 8 m high an opening under 1 m wide does not count.
 Houses that Runtime/facades replaces are built by their own kits and are not in the list. --max: ends with an error when a kilometre has more bare metres than this."""
 import collections
 import json
@@ -70,11 +71,12 @@ def bare(city, h, sees=lambda k: True):
             s += w.L
         x = 0.0
         for e in cover:
-            at = 0.0
+            at = gaps = shut = 0.0
             for a, b in sorted(e) + [(L, L)]:
-                if a - at >= 8:
-                    x += a - at
+                gaps += a - at if a - at >= 6 else 0
+                shut += max(a - at, 0)
                 at = max(at, b)
+            x += shut if shut > .75 * L else gaps
         out.append((r, L, H, x / n))
     return out
 
@@ -96,15 +98,15 @@ def main():
     P = [np.asarray(h.poly.exterior.coords)[:, :2] for h in K.houses]
     D = tree.query(np.concatenate(P))[0]
     edge = dict(zip(map(id, K.houses), map(float, np.minimum.reduceat(D, np.cumsum([0] + [len(p) for p in P[:-1]])))))
-    print("classified again:", SL.again(K, lambda h: edge[id(h)] < 160), flush=True)
+    if "--kept" not in a:                                                  # --kept: the houses as the prepared district has them
+        print("classified again:", SL.again(K, lambda h: edge[id(h)] < 160), flush=True)
     K.seen = SL.W.load_seen("miami")[0]
     seen = K.seen
-    B.own("miami").wynwood().plan(K)
+    if k1 > 14 and k0 < 21:
+        B.own("miami").wynwood().plan(K)
     K.seen = None                                                          # every side with its real openings
     rows, km, wall = [], collections.Counter(), collections.Counter()
-    import time
-    t = time.time()
-    for h in K.houses:
+    for h in sorted(K.houses, key=lambda h: edge[id(h)]):
         if h.id not in seen or edge[id(h)] > 90 or not any(e_[0] >= 10 for k, e_ in seen[h.id].items() if k.isdigit()) or h.id not in keep and (h.id in skip or h.id.split("#")[0] in skip) or h.style == "canopy":
             continue
         e = seen[h.id]
@@ -113,6 +115,7 @@ def main():
             i = int(tree.query(w.a + w.t * w.L / 2)[1]) + int(k0 * 200)
             j = i // 200
             wall[j] += l
+            print("  %.2f %s %.0f m: %.0f bare" % (i / 200, h.id[:8], l, x), flush=True) if "--say" in a else None
             km[j] += x
             if x > 0:
                 rows.append((x * min(1, max(e[str(k)][0] for k in r if str(k) in e) / 1000), x, l, H, i / 200, h.id[:13] + h.id[36:], h.style, h.st.get("bay"), max(e[str(k)][0] for k in r if str(k) in e)))
