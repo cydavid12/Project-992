@@ -16,6 +16,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
 import wg_common as C
+import wg_bridge
 import wg_decks
 import wg_net as N
 
@@ -394,6 +395,16 @@ class Ground:
     def lift(self, key, ground, at):
         """Raises decks that come too low over a road, spread so far along the bridge that no slope grows by more than 3 %. True when something moved."""
         moved = False
+        if not hasattr(self, "to_ground"):                       # metres along the decks from every joint to where they reach the ground
+            D = {k: 0.0 if k in ground else 1e9 for k in at}
+            for _ in range(len(self.bridges)):
+                old = dict(D)
+                for l in self.bridges:
+                    a, b = key(l.p[0]), key(l.p[-1])
+                    D[a], D[b] = min(D[a], D[b] + l.length), min(D[b], D[a] + l.length)
+                if D == old:
+                    break
+            self.to_ground = D
         for l in self.bridges:
             need = [(s, float(np.interp(q, o.s, o.z)) + self.CLEAR + self.THIN - float(np.interp(s, l.s, l.z))) for s, o, q, beside in l.over if o.kind != "service" and not (beside and np.interp(s, l.s, l.z) - np.interp(q, o.s, o.z) < 2.5)]
             need = [(s, d) for s, d in need if .01 < d < 3.6]    # more than that: the other deck lies above this one, or this one is on the ground
@@ -420,11 +431,8 @@ class Ground:
                     if e < reach and k not in ground:
                         todo += [(n, float(n.s[j]), e) for n, j in at[k] if id(n) not in seen]
             for m, g in seen.values():                           # towards the ground the lift has to end
-                w = g * up
-                for i in (0, -1):
-                    if key(m.p[i]) in ground:
-                        x = m.s if i == 0 else m.length - m.s
-                        w = np.minimum(w, np.interp(x, [0, 6, 6 + max(20.0, 30 * up)], [0, .02, up]))
+                x = np.minimum(m.s + self.to_ground[key(m.p[0])], m.length - m.s + self.to_ground[key(m.p[-1])])
+                w = np.minimum(g * up, np.interp(x, [0, 6, 6 + max(20.0, 30 * up)], [0, .02, up]))
                 m.z = m.z + w
         return moved
 
@@ -1030,21 +1038,25 @@ class Ground:
         under = np.full(len(a), 1e9)                             # where a deck crosses the shore the wall ends below it: its rim must not stand across the lanes
         L = shapely.linestrings(np.stack([a, b], 1))
         new = []
-        for l in self.bridge_runs(B):
-            deck = l.poly.buffer(.6)
+        lies = lambda l: lambda p: float(np.interp(LineString(l.p).project(Point(p)), l.s, l.z) - np.interp(LineString(l.p).project(Point(p)), l.s, l.depth))
+        decks = [(l.poly.buffer(.6), lies(l)) for l in self.bridge_runs(B)]
+        if self.deck:                                            # pieces between and beside the decks carry cars too
+            for k in self.deck.ftree.query(B.buffer(3)):
+                f, own = self.deck.fill[int(k)]
+                decks.append((f.buffer(.6), lambda p, own=own: float(self.deck.fill_z(own, p)[0]) - .5))
+        for deck, low in decks:
             for k in np.nonzero(shapely.intersects(L, deck))[0]:
-                new.append((int(k), l, deck))
+                new.append((int(k), low, deck))
         if new:
             seg = {}
-            for k, l, deck in new:
+            for k, low, deck in new:
                 out2 = []
                 for q, u in seg.get(k, [(L[k], 1e9)]):
                     for g, on in ((q.intersection(deck), True), (q.difference(deck), False)):
                         for w in getattr(g, "geoms", [g]):
                             if w.geom_type != "LineString" or w.length < .01:
                                 continue
-                            m2 = float(LineString(l.p).project(w.interpolate(.5, normalized=True)))
-                            out2.append((w, min(u, float(np.interp(m2, l.s, l.z) - np.interp(m2, l.s, l.depth)) - .05) if on else u))
+                            out2.append((w, min(u, low(w.interpolate(.5, normalized=True).coords[0]) - .05) if on else u))
                 seg[k] = out2
             A, B2, D2, O2, M2, U = [], [], [], [], [], []
             for k in range(len(a)):
@@ -1078,11 +1090,13 @@ class Ground:
         """Bridge decks: girder box, parapets and piers. A station belongs to the tile that holds its middle."""
         x0, y0, x1, y1 = B.bounds
         if self.deck:
+            no = {id(l): i for i, l in enumerate(self.deck.L)}
+            self.deck.pier_at = {no[id(l)]: wg_bridge.piers(self, m, l, B, lod) for l in self.bridge_runs(B)}
             self.deck.mesh(m, B, lod)
+            for b in wg_bridge.bascules(self):
+                wg_bridge.walkways(self, m, b, B, lod)
+            return
         for l in self.bridge_runs(B):
-            if self.deck:
-                self.piers(m, l, B, None, None)
-                continue
             st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
             c = l.at((st[:-1] + st[1:]) / 2)
             if not ((c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)).any():

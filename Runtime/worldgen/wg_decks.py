@@ -8,15 +8,19 @@ import sys
 
 import numpy as np
 import shapely
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, substring, unary_union
 from shapely.strtree import STRtree
 
+import wg_bridge
 import wg_common as C
+from wg_bridge import SLAB
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
 import lane_uv                                                             # noqa: E402  rt/streets
 
+LEVEL = .6                                 # a lane this close in height to the foot of a parapet lies on the same surface
 NEAR, SAME = 8.0, .9                       # metres to the side and in height within which two decks influence each other
 SLOT = 1.2                                 # half the width of a slot between two joined decks that is closed
 EDGE = .42                                 # width of a parapet
@@ -101,6 +105,7 @@ class Decks:
             o = [self._beside(k, i) for k in self.with_[i] if rank[k] < rank[i]]
             self.region[i] = L[i].poly.difference(unary_union(o).buffer(-.04)) if o else L[i].poly     # 4 cm on top of each other: both edges are chords of a curve
         self._fills(way)
+        self._ways(way)
         self._parapets()
 
     def _ground(self):
@@ -239,9 +244,34 @@ class Decks:
                     self.fill.append((q, own))
         self.ftree = STRtree([f[0] for f in self.fill])
 
+    def _ways(self, way):
+        """Where cars drive: the set path and the middle of every lane, a point per metre, with the half width that has to stay free."""
+        P = [np.c_[way[:, :3], np.full(len(way), 1.3)]] if way is not None else []
+        for l in self.g.links:
+            if l.kind == "service":
+                continue
+            for a, b, p, rev in l.prof:
+                b = min(b, l.length)
+                if b - a < 1:
+                    continue
+                s = np.linspace(a, b, int(b - a) + 1)
+                z = np.interp(s, l.s, l.z)
+                P += [np.c_[l.at(s, np.full(len(s), -u if rev else u)), z, np.full(len(s), 1.15)] for u, w, d in p["lanes"]]
+        self.ways = np.concatenate(P) if P else np.zeros((0, 4))
+        self.waytree = cKDTree(self.ways[:, :2]) if len(self.ways) else None
+
+    def _free(self, c, z):
+        """True where a parapet may stand: not in a lane that lies at the same height, there the two surfaces are one."""
+        if self.waytree is None:
+            return np.ones(len(c), bool)
+        d, k = self.waytree.query(c, k=8, distance_upper_bound=1.3)
+        k = np.minimum(k, len(self.ways) - 1)
+        return ~((d < self.ways[k, 3]) & (np.abs(self.ways[k, 2] - z[:, None]) < LEVEL)).any(1)
+
     def _parapets(self):
         """Edges of the joined surface that need a parapet, as lines with the outside on the right."""
         g, L = self.g, self.L
+        self.rail_of = []                                                  # the same with the number of the deck
         self.rail = []                                                     # (points, normals, heights, depth below, height of the rail, distance along)
         for i, l in enumerate(L):
             st = np.unique(np.r_[l.s[::2], l.s[-1]])
@@ -299,7 +329,7 @@ class Decks:
                 z[n == a] = self.z(k, xy[n == a])
         return z
 
-    def _rail(self, i, c, h, own=None):
+    def _rail(self, i, c, h, own=None, free=False):
         g, l = self.g, self.L[i]
         c = np.asarray(c, float)[:, :2]
         keep = np.r_[True, np.hypot(*np.diff(c, axis=0).T) > .02]
@@ -318,8 +348,19 @@ class Decks:
             d = np.diff(np.r_[0, (~on).astype(int), 0])
             for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
                 if b - a > 1 and (a, b) != (0, len(c)):
-                    self._rail(i, c[a:b], h, own)
+                    self._rail(i, c[a:b], h, own, free)
             if on.any():
+                return
+        if not free:
+            line = LineString(c)
+            at = np.linspace(0, line.length, int(line.length / .5) + 2)    # a lane may cross between two corners
+            q = shapely.get_coordinates(line.interpolate(at))
+            ok = self._free(q, self.fill_z(own, q) if own else self.z(i, q))
+            if not ok.all():
+                d = np.diff(np.r_[0, ok.astype(int), 0])
+                for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
+                    if b - a > 1:
+                        self._rail(i, np.asarray(substring(line, at[a], at[b - 1]).coords), h, own, True)
                 return
         t = np.diff(c, axis=0)
         t /= np.hypot(*t.T)[:, None]
@@ -335,6 +376,7 @@ class Decks:
                 wall &= np.abs(s - s0) > 7
         a = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
         self.rail.append((c, m, z, np.where(wall, np.maximum(z - gr + .6, T), T), h, a, gr, wall))
+        self.rail_of.append((*self.rail[-1], i))
 
     # ------------------------------------------------------------ meshes
     def mesh(self, m, B, lod):
@@ -344,6 +386,10 @@ class Decks:
             self._top(m, int(i), mine, lod)
         for k in sorted(self.ftree.query(B)):
             self._plate(m, k, mine)
+        for i in sorted(self.tree.query(B)) if not lod else ():
+            wg_bridge.joints(self, m, int(i), self.pier_at.get(int(i), ()), mine)
+        wg_bridge.abutments(self, m, mine)
+        wg_bridge.lamp_feet(self.g, m, mine)
         P = PROFILE[min(lod, 1)]
         for c, n, z, bot, h, a, gr, wall in self.rail:
             mid = (c[1:] + c[:-1]) / 2
@@ -351,11 +397,18 @@ class Decks:
             if not own.any():
                 continue
             up = [(o, v * h if v > .5 else v) for o, v in P]
+            bot = np.where(wall, bot, SLAB)                                # beside a girder only the edge of the slab shows
+            seg = wall[1:] & wall[:-1]
             rows = [(o, z + v, v) for o, v in up] + [(EDGE, z - bot, 0)]
+            if not lod and h > .5:
+                wg_bridge.cuts(m, c, n, z, a, h, own, up, wall, gr)
             run = 0.0
             for (o0, za, v0), (o1, zb, v1) in zip(rows, rows[1:]):
                 A, D = np.c_[c + n * o0, za], np.c_[c + n * o1, zb]
-                q = np.stack([A[1:], A[:-1], D[:-1], D[1:]], 1)[own]
+                q = np.stack([A[1:], A[:-1], D[:-1], D[1:]], 1)
+                if zb is rows[-1][1]:                                      # where a wall ends its face ends upright
+                    q[~seg, 2, 2], q[~seg, 3, 2] = (z - SLAB)[:-1][~seg], (z - SLAB)[1:][~seg]
+                q = q[own]
                 w = math.hypot(o1 - o0, v1 - v0) if zb is not rows[-1][1] else 0
                 g0, g1 = (np.full(len(c), v0), np.full(len(c), v1)) if w else (np.full(len(c), v0), -bot)
                 uv = np.stack([np.c_[a[1:], g0[1:]], np.c_[a[:-1], g0[:-1]], np.c_[a[:-1], g1[:-1]], np.c_[a[1:], g1[1:]]], 1)[own]
@@ -409,13 +462,7 @@ class Decks:
                 if len(f):
                     uv, w = lane_uv.on_link(self.g, l, v[None])
                     m.add("road_concrete", np.c_[v, self.z(i, v)], f, uv=uv[0], uv2=d2[k] * (1 + w[0][:, None]))
-        zc, T = np.interp(st, l.s, l.z), np.interp(st, l.s, l.depth)
-        A, D = np.c_[l.at(st, ul - EDGE), zc - T], np.c_[l.at(st, ur + EDGE), zc - T]
-        o = mine(c)
-        w = (ur - ul + 2 * EDGE)
-        o &= ((D[:-1] - A[:-1])[:, :2] * np.c_[-(A[1:] - A[:-1])[:, 1], (A[1:] - A[:-1])[:, 0]]).sum(1) < 0
-        o &= ((D[:-1] - A[:-1])[:, :2] * np.c_[-(D[1:] - D[:-1])[:, 1], (D[1:] - D[:-1])[:, 0]]).sum(1) < 0
-        m.quads("concrete", np.stack([A[1:], D[1:], D[:-1], A[:-1]], 1)[o], uv=np.stack([np.c_[st[1:], 0 * w[1:]], np.c_[st[1:], w[1:]], np.c_[st[:-1], w[:-1]], np.c_[st[:-1], 0 * w[1:]]], 1)[o])
+        wg_bridge.under(self, m, i, mine, lod)
 
     def _plate(self, m, k, mine):
         from wg_ground import ear, lattice
@@ -435,7 +482,7 @@ class Decks:
                     z = self.fill_z(own, v)
                     h = l.heading(float(self._along(i, v[:1])[0]))
                     m.add("road_concrete", np.c_[v, z - .003], f, uv=lane_uv.on_link(self.g, l, v[None])[0][0], uv2=(h[0], -h[1]))
-                    m.add("concrete", np.c_[v, z - .7], f[:, ::-1], uv=v)
+                    m.add("concrete", np.c_[v, z - SLAB], f[:, ::-1], uv=v)
 
     def paint(self, m, p, col, l):
         """Paint of link l, on its own part of the surface."""
