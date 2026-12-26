@@ -804,3 +804,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Speeds (simulated laps): median 34 to 44 km/h, top 110 to 138, pull 5.0 to 8.8 m/s2, 4 to 9 bursts over 100 a lap, no red light run, no contact. Avenues still slower than the 60 to 80 aimed at.
 - Tests: run 297, all_scripts 196, steady 117, deco, collins, wynwood 3340, lines, neon, fronts, crowd, first start, endurance, soak, assets: 0 failed. Known: slow.gd fails (47 cars vanish at once on a slow Mac), vary.gd one tolerance, stands of 104 s km 1.43: second hand-in of lanes. Front bumper torn in a side still of the 07:44 car: check with today's pack.
 - **Full city build started** (SEEN=1, fronts anew). After it: `wheels_on_road.py miami write=1`, places.py (with **walls** when ready), drips, wg_rays, pictures, then Round 6 for the Mac.
+
+### 26 Dec 2026, 20:00 UTC
+- Merged **crash** (3b01172): four live accidents of other cars (rear-end, careless lane change, spin, lost load), dents, glass, marks, steam, police; 23 of 27 played on the real roads, Porsche never nearer than 0.78 m, once in 1.3 to 2.1 h; three lines guarded for Metal. run 297, all others 0 failed. Missing: red-light crash, impact sound and siren (job **sound** runs), wrecks against trees.
