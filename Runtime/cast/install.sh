@@ -11,8 +11,9 @@ if new $C/raw/people_folk.p9ca $X/folk{,_dog,_move,_skin,_read}.py $X/folk_files
   python3 $X/folk_fetch.py > cache/log/folk_fetch.log 2>&1 && P992_JOBS=${P992_JOBS:-4} python3 $X/folk.py > cache/log/folk.log 2>&1 || echo "FAILED people: cache/log/folk_fetch.log, cache/log/folk.log (run this again: it goes on where it stopped)"; fi
 if [ ! -f $C/craft/craft_water.py ]; then git fetch -q origin lib/craft; for f in core rail water; do git show FETCH_HEAD:World/craft_$f.py > $C/craft/craft_$f.py; done; fi      # trains and boats: finished parts of lib/craft
 one() { n=$1; z=$C/cap/$n.npz; r=$C/raw/$n.p9ca
-  if [ ! -f $z ]; then Tools/bl light $X/capture.py -- "$n" "$R/$z" > cache/log/cap_$n.log 2>&1 || { echo "FAILED $n: cache/log/cap_$n.log"; return 0; }; fi
-  ! new $r $z $X/actor.py || python3 $X/actor.py $z $r; }; export -f one
+  if [ ! -f $z ] || { [ ! -s $z ] && new $r $z $X/actor.py; }; then Tools/bl light $X/capture.py -- "$n" "$R/$z" > cache/log/cap_$n.log 2>&1 || { echo "FAILED $n: cache/log/cap_$n.log"; return 0; }; fi
+  ! new $r $z $X/actor.py || python3 $X/actor.py $z $r || return 0
+  [ ! -s $z ] || { touch -r $z $z.t; : > $z; touch -r $z.t $z; rm $z.t; }; }; export -f one      # the recording (up to 2.5 GB each, 7 GB in all) is not needed any more; its empty file keeps the date
 python3 -c "import sys; sys.path.insert(0, '$X'); import actors; print('\n'.join(actors.ACTORS))" | xargs -P 3 -I{} bash -c 'one {}'
 for p in "$@"; do python3 $X/places.py "$p"; done
 rsync -a --exclude .gitignore --exclude assets Runtime/cast/godot/ $A/; todo=()

@@ -34,7 +34,10 @@ static func cloud(o: Dictionary) -> GPUParticles3D:
 class Points extends MultiMeshInstance3D:
 	func _init(n: int, additive := true) -> void:
 		multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_colors = true; var q := QuadMesh.new(); q.size = Vector2.ONE; multimesh.mesh = q; multimesh.instance_count = n; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var s := ShaderMaterial.new(); s.shader = load("res://cast/shaders/points.gdshader"); s.set_shader_parameter("dot", CastFx.dot_texture()); material_override = s; custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0); if not additive: pass
-	func put(i: int, p: Vector3, size: float, c: Color) -> void: multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), p)); multimesh.set_instance_color(i, c)
+	static var watch := false; var kept := {}       # tests without a graphics device: the engine forgets what it is told there
+	func put(i: int, p: Vector3, size: float, c: Color) -> void:
+		if watch: kept[i] = [p, size, c]
+		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), p)); multimesh.set_instance_color(i, c)
 
 ## A soft beam of light in air: cone from the origin along -Z
 static func beam(length: float, r0: float, r1: float, c: Color) -> MeshInstance3D:

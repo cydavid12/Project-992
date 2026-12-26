@@ -320,7 +320,7 @@ func _update(dt: float) -> void:
 	var sd: Vector3 = state.sun_dir
 	var md: Vector3 = state.moon_dir
 	var ms: Vector3 = a.sca
-	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top * moon_picture, pos.x, maxf(height, 1.0), pos.z, clock,
+	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top * moon_picture, pos.x, maxf(height, 1.0), pos.z, _glow_uniform[0][0] if not _glow_uniform.is_empty() else 0.0,
 		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, cw.base + ground_m, cw.top + ground_m, cw.cover, cw.ext, cw.scale, cw.layered, _low_wind.x, _low_wind.y,
 		cw.ci_cover, cw.ci_od, cw.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, cw.heap, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, city_rgb.z / city_rgb.x, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])
@@ -377,6 +377,7 @@ func _update(dt: float) -> void:
 	e += lerpf(0.2, 0.55, w.direct) * smoothstep(-7.0, -2.0, alt) * smoothstep(10.0, 3.0, alt)
 	# Real cameras place sunlit surfaces brighter than an incident meter would (Shared/PHOTOREAL.md rule 2).
 	e -= (day_lift if grade_on else 1.05) * smoothstep(-6.0, 8.0, alt) * (1.0 - 0.9 * closed)   # under a closed deck the sky itself is the brightest thing: keep its tone
+	e += 0.4 * w.rain * closed * smoothstep(-6.0, 8.0, alt)   # a rain deck stays dark: exposed as an even white sky it lost its threat
 	e -= night_lift * smoothstep(0.0, -8.0, alt)
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
 	_ev_open = ev_target if dt <= 0.0 or jumped else ev_target + (_ev_open - ev_target) * exp(-dt / (0.7 if ev_target > _ev_open else 1.6))

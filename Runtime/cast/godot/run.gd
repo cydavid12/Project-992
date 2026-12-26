@@ -14,6 +14,7 @@ func _reel(list: PackedStringArray) -> void:
 	_from(); var m: Node = _c.main; m.set_process(false); _c.set_process(false); var shots: Array[Image] = []; var ev: CastEvents = _c.events
 	for n in m.get_children(): if n.has_method("_shot"): n.free(); break
 	for i in 45: _tick(1.0 / 30.0)
+	if m.opt.has("cast-dir"): ev.open(m.opt.text("cast-dir")); _c.street.open(m.opt.text("cast-dir"), m.slug, 992)      # roofs and water of a city that is not built here
 	var no := 0
 	for q in list:
 		no += 1

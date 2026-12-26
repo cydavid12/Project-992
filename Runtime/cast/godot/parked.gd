@@ -67,7 +67,11 @@ var _out: Array = []
 func keep_out(p: Vector3, r: float, d: Vector3, _side: float) -> void:
 	_out = [p, r, d]
 	for i: int in _on.keys(): if _blocked(i): _drop(i)
+var held := {}                          # bays an event uses (street.gd): bay -> true
+func hold(i: int) -> void:
+	held[i] = true; if _on.has(i): _drop(i)
 func _blocked(i: int) -> bool:
+	if held.has(i): return true
 	if _out.is_empty(): return false
 	var v := _p[i] - (_out[0] as Vector3); var d: Vector3 = _out[2]
 	return absf(v.x * d.x + v.z * d.z) < _out[1] and absf(v.x * -d.z + v.z * d.x) < 4.5

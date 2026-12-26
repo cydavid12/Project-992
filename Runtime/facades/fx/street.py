@@ -86,7 +86,8 @@ def awning(m, plan, a, b, h, out, drop, col, key, stripes=0.0, second=0.8, valan
         s = a + (b - a) * j / (cols - 1); fb = (j % per) / per if j < cols - 1 else 0.0; sag = sagv[min(j // per, nb - 1)] * math.sin(math.pi * fb)
         for i in range(rows):
             f = i / (rows - 1); P[i, j] = plan.P(s, h - drop * f - sag * math.sin(math.pi * min(f * 1.15, 1.0)), d + 0.03 + out * f); C[i, j] = col; UV[i, j] = (s, f)
-    keep = m.lod; m.lod = (0, 2); m.grid("cloth", P, C, UV, uv2=(stripes, second))
+    keep = m.lod; m.lod = (1, 3); ends = list(range(0, cols, per)); m.grid("cloth", P[[0, rows - 1]][:, ends], C[[0, rows - 1]][:, ends], UV[[0, rows - 1]][:, ends], uv2=(stripes, second))      # from 170 m: one plain sheet a bay
+    m.lod = (0, 0.5); m.grid("cloth", P, C, UV, uv2=(stripes, second))
     if valance:
         V = np.zeros((3, cols, 3)); CV = np.zeros((3, cols, 4)); UVv = np.zeros((3, cols, 2))
         for j in range(cols):
@@ -119,7 +120,7 @@ def umbrella(m, c, r, h, col, key, n=8, stripes=0.0, second=0.8, pole=None, lamp
         for i in range(rows + 2):
             f = min(i, rows - 1) / (rows - 1); q = edge * f; y = h - rise * f ** 1.15 - 0.035 * mid * math.sin(math.pi * f); dv = (i - rows + 1) * 0.11 if i >= rows else 0.0
             P[i, j] = c + (math.cos(t + rot) * q, y - dv, math.sin(t + rot) * q) + tilt * q * math.cos(t); C[i, j] = list(col[:3]) + [1.0 if i < rows else (0.4 if i == rows else 0.0)]; UV[i, j] = (j / (cols - 1) * n, f)
-    keep = m.lod; m.lod = (0, 2); m.grid("cloth", P, C, UV, uv2=(stripes, second))
+    keep = m.lod; k, e = [0, rows - 1, rows + 1], list(range(0, cols, per)); m.lod = (1, 3); m.grid("cloth", P[k][:, e], C[k][:, e], UV[k][:, e], uv2=(stripes, second)); m.lod = (0, 0.5); m.grid("cloth", P, C, UV, uv2=(stripes, second)); m.lod = (0, 2)
     shade(m, c, r * 1.05, r * 1.05, 0.3); shade(m, c, 0.5, 0.5, 0.5)
     pc = pole or lin("#6b4a2f"); m.lod = (0, 2); m.cyl("metal", c, c + (0, h + 0.12, 0), 0.028, 0.028, pc, 7, (0, 1)); m.lod = (0, 1)
     m.lathe("metal", c, [(0.3, 0.0), (0.3, 0.05), (0.07, 0.09), (0.05, 0.4)], lin("#3a3a3a"), 12); m.lod = (0, 0)

@@ -28,7 +28,7 @@ for x0, x1 in ((-212, -118), (-102, -12), (12, 102), (118, 212)):
                     H = float(r.choice([5, 8, 11, 14, 20])) if abs(y) < 400 else float(r.uniform(20, 90))
                     B.append({"id": "b%04d" % len(B), "rings": [[(a, q), (b, q), (b, q + w), (a, q + w), (a, q)]], "height": H, "height_from": "height", "floors": 0, "has_parts": False, "kind": "yes", "ground": [0, 0, 0, 0], "min_height": 0})
                 q += w + float(r.choice([0.02, 3.0]))
-g = types.SimpleNamespace(D=D, P=types.SimpleNamespace(buildings=B), links=links, car=shapely.union_all([l.poly for l in links]), bridge_poly=Polygon(), urban=box(-700, -700, 700, 700), paved=Polygon(),
+g = types.SimpleNamespace(D=D, P=types.SimpleNamespace(buildings=B), links=links, car=shapely.union_all([l.poly for l in links]), bridge_poly=Polygon(), urban=box(-700, -700, 700, 700), paved=Polygon(), kerbed=lambda: Polygon(),
                           H=lambda p: np.zeros(len(np.atleast_2d(p))) if np.ndim(p) > 1 else 0.0, kerb_h=lambda p: np.zeros(len(p)))
 K = WB.City(g); W.G, W.K = g, K; tiles, part = [], {}
 def crossed(v, f, o, d):
