@@ -10,7 +10,7 @@ uniform vec3 pal[4];                  // colours of the day's set
 uniform int order = 0;                // 0 lamps of all colours mixed, 1 in bands up the trunk
 uniform float level = 1.0; uniform float on = 0.0; uniform float day = 1.0;      // day: light on the unlit wire, 0..1
 uniform float haze = 0.0002;          // 1/m
-uniform float cd = 0.16;              // candela of one lamp
+uniform float cd = 0.13;              // candela of one lamp
 uniform vec2 reach = vec2(330.0, 430.0);
 varying vec2 at; varying flat vec4 who; varying float turn; varying flat vec3 give;      // at: metres; who: seed, kind, lamps in a turn, wound up to; give: light, wire, foreshortening of a string
 varying vec3 n;
@@ -67,5 +67,6 @@ void fragment() {
 		dark = dark * .55 * give.y;
 	}
 	// The colour is already what is added (premultiplied); ALPHA is only the wire in front of the bark, and stays small: it also tells the upscaler to forget the past.
-	ALBEDO = min(light * level, vec3(24.0)); ALPHA = clamp(dark, 0.0, .55); PREMUL_ALPHA_FACTOR = 1.0;
+	light *= level; light /= 1.0 + max(light.r, max(light.g, light.b)) * .18;      // a lamp's core stays near 5 times white: brighter, the film curve bleaches the warm colour out of it (seen in the first picture of the city)
+	ALBEDO = light; ALPHA = clamp(dark, 0.0, .55); PREMUL_ALPHA_FACTOR = 1.0;
 }
