@@ -1,5 +1,5 @@
 # speed: hand-in (branch fin/speed)
-READY bfb5d3d (needs a fresh `Runtime/worldgen/build.sh` with `P992_MATS=1`; an old pack keeps working as it was)
+READY 33a0bff (needs a fresh `Runtime/worldgen/build.sh` with `P992_MATS=1`; an old pack keeps working as it was)
 
 **Changed** (table, counts and proposals: `Runtime/worldgen/CHEAP.md`)
 - Houses in cells of 64 m with a near and a far form; plain shadow bodies (item 1 of `worldgen/NEXT.md`). Street of 394 test houses: picture 1.00 M to 0.31 M triangles, shadows 2.62 M to 0.21 M; from above 1.50 M to 0.31 M and 4.05 M to 0.13 M. Draw calls of the picture rise (74 to 172), of the shadows fall (109 to 63).
