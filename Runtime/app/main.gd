@@ -323,7 +323,7 @@ func _frame(delta: float, eager: bool) -> void:
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		_guard_sea()
-		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
+		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "wetness": w.get("wetness", 0.0), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
 	shown_time = fmod(shown_time + delta, TIME_LAST); flap = fposmod(flap + delta * (1.5 + 0.9 * Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)).length()), TAU)
 	drift = Vector2.ZERO if shown_time < delta else drift + (rig._wind as Vector2) * delta * 0.9; RenderingServer.global_shader_parameter_set("p992_drift", drift)

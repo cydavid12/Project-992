@@ -6,6 +6,7 @@ uniform sampler2D wear_tex : hint_default_black, filter_linear_mipmap_anisotropi
 
 global uniform vec3 p992_origin; global uniform float p992_wetness; global uniform float p992_rain; global uniform float p992_snow; global uniform float p992_night; global uniform float p992_time;
 global uniform float p992_once;       // 1: textures whose share is exactly 0 are not read (same picture); 0: always read, to measure the difference
+global uniform sampler2D p992_puddle; global uniform vec4 p992_puddle_win;       // waves behind tyres (ripple.gd): height; world x, z of the corner, metres across, 1 while it runs
 // The app's globals and the material's own values are both honoured: the larger one counts.
 #define WORLD_POS ((MODEL_MATRIX * vec4(VERTEX, 1.)).xyz + p992_origin)
 #define WET max(wetness, p992_wetness)
@@ -54,7 +55,11 @@ void weather_at(inout vec3 alb, inout float rough, inout float spec, inout vec2 
 	if (wet > 0.) { float film = clamp(wet * 1.25 - .25 * h, 0., 1.), damp = clamp(wet * 2.4 - .30 * h, 0., 1.); alb *= mix(1., mix(.82, .46, porous), damp);      // first the pores fill and it darkens, then a film closes over the stones and shines
 		 rough = mix(rough, mix(.34, .42, porous), film); }
 	if (pd > 0.) { float pud = smoothstep(0., .22, pd * 1.25 - (1. - low) - h * .16);
-		alb *= mix(1., .82, pud); rough = mix(rough, .045, pud); if (max(rain, p992_rain) > 0.) n = mix(n, ripple(p, t) * max(rain, p992_rain) * .22, pud); else n *= 1. - pud; ao = mix(ao, 1., pud); spec = mix(spec, .3, pud); }
+		vec2 rip = vec2(0.); if (pud > .001) { if (max(rain, p992_rain) > 0.) rip = ripple(p, t) * max(rain, p992_rain) * .22;      // no standing water: no rings, no read
+			if (p992_puddle_win.w > .5) { vec2 uv = (p - p992_puddle_win.xy) / p992_puddle_win.z; if (all(greaterThan(uv, vec2(.01))) && all(lessThan(uv, vec2(.99)))) {
+				const vec2 e = vec2(1. / 256., 0.); float h0 = textureLod(p992_puddle, uv, 0.).r, hx = textureLod(p992_puddle, uv + e, 0.).r, hz = textureLod(p992_puddle, uv + e.yx, 0.).r;
+				rip += clamp(vec2(h0 - hx, h0 - hz) * (256. / p992_puddle_win.z), vec2(-.3), vec2(.3)); pud *= smoothstep(-.013, -.004, h0); } } }      // three reads; under the tread the road is bare for a moment
+		alb *= mix(1., .82, pud); rough = mix(rough, .045, pud); n = mix(n, rip, pud); ao = mix(ao, 1., pud); spec = mix(spec, .3, pud); }
 	if (sand <= 0. && SNOW <= 0.) return;
 	float dn = vnoise(p * .35) * .6 + vnoise(p * 1.7) * .3 + vnoise(p * 9.) * .1;
 	if (sand > 0.) { float sd = smoothstep(.0, .35, sand * 1.35 - dn - h * .2 - cleared * .45); alb = mix(alb, sand_color * (.85 + .3 * vnoise(p * 60.)), sd * .92); rough = mix(rough, .95, sd); n *= 1. - .7 * sd; }
