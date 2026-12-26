@@ -87,7 +87,7 @@ func _drive(j: Dictionary) -> void:
 	# the lamps on a drawbridge rise with its leaves
 	app.origin = PackedFloat64Array([-2816.0, 0.0, 768.0]); app.cam.position = Vector3(-20, 11, -90); app.cam.look_at(Vector3(-17, 11, 0)); h._process(0.03); var flat := highest(h); app.director.core.bascule.up = 34.0; h._process(0.03)
 	ok(h.lines.multimesh.visible_instance_count == 4 and absf(flat - 10.83) < 0.05 and highest(h) > flat + 8.0, "strings on the rails of the drawbridge: %.2f m, raised %.2f m" % [flat, highest(h)])
-	f.tiles.clear(); h._process(0.03); ok(h._tiles.is_empty(), "tiles that are gone are forgotten")
+	f.tiles.clear(); h._process(0.25); ok(h._tiles.is_empty(), "tiles that are gone are forgotten")
 	# the season ends while driving: they go out, then everything is gone
 	app.unix = at("2027-01-07T00:00:01"); h._process(1.1); ok(h.palms != null and h._on < 1.0 and h._on > 0.0, "the last night ends by going out, not in one picture"); for i in 200: h._process(1.0 / 30.0)
 	await process_frame; await process_frame

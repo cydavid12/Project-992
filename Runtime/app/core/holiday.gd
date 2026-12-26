@@ -50,7 +50,7 @@ var _tiles := {}                      # tile of a plant field -> [[x, y, z, twel
 var _base := Vector3.INF              # rows are metres from here; the node goes with the app's moving origin
 var _at := Vector3.INF; var _ahead := Vector3.ZERO
 var _check := 0.0; var _on := 0.0; var _snap := true      # at the start the lights are simply there; a set that begins at midnight comes on in six seconds
-var _told := []; var _stale := true
+var _told := []; var _stale := true; var _look := 0.0
 const CELL := 32.0
 
 func _init() -> void: name = "Holiday"
@@ -106,7 +106,9 @@ func step(delta: float) -> void:
 	var o := Vector3(main.origin[0], main.origin[1], main.origin[2]); var cam: Camera3D = main.cam; var eye := cam.global_position + o; var look := -cam.global_basis.z
 	if _base == Vector3.INF or eye.distance_to(_base) > 3000.0: _base = Vector3(snappedf(eye.x, 256.0), 0.0, snappedf(eye.z, 256.0)); _stale = true
 	position = _base - o
-	_gather(); var up := _raised()
+	_look -= delta
+	if _look <= 0.0 or _stale: _look = 0.2; _gather()
+	var up := _raised()
 	if up != _open: _open = up; _stale = true      # a leaf moves: the lamps on its rails go with it
 	if _stale or eye.distance_to(_at) > STEP or look.dot(_ahead) < 0.985: _choose(eye, look)
 	var h: float = main.rig.sun_dir.y; var want := 1.0 - smoothstep(-0.02, 0.07, h)      # from a quarter of an hour before sunset, one string after the other
@@ -119,7 +121,7 @@ func _light() -> void:
 	_told = tell; lamps.set_shader_parameter("on", _on); lamps.set_shader_parameter("level", level); lamps.set_shader_parameter("haze", 0.00025 + 0.02 * fog * fog); lamps.set_shader_parameter("day", tell[3])
 	if green: green.set_shader_parameter("on", _on)
 
-## Palms of the plant tiles that have come, one tile a frame; those of tiles that are gone are forgotten.
+## Palms of the plant tiles that have come, one tile five times a second; those of tiles that are gone are forgotten.
 func _gather() -> void:
 	var fields := []
 	if main.nature != null and main.nature.get("field") != null: fields.append(main.nature.field)

@@ -127,6 +127,7 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	var dark := smoothstep(0.0, 0.5, lamp_level)
 	rs.global_shader_parameter_set("p992_lit_home", by_hour(city.windows.home, h) * dark)
 	rs.global_shader_parameter_set("p992_lit_office", by_hour(city.windows.office, h) * maxf(dark, 0.35))
+	rs.global_shader_parameter_set("p992_hour", h)   # shop fronts keep their own hours (Runtime/venue/fronts.py)
 	rs.global_shader_parameter_set("p992_lit_shop", 1.0 if h > 8.0 and h < city.shop_close or h + 24.0 < city.shop_close else 0.12)
 	# The app's presets switch SDFGI on; it is replaced by the street probes. Fog in the volume is only for beams in thick air.
 	env.sdfgi_enabled = false

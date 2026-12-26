@@ -3,7 +3,7 @@
 // The lamps are worked out in the shader, not built: a point is never drawn smaller than .8 pixel, it gets dimmer instead, and where the points run together their mean takes over. So nothing crawls
 // or sparkles under the upscaler. Light in candela and nits like the rest of the city; `level` turns nits into picture values (unshaded: the engine does not expose it, and no lamp is computed here).
 shader_type spatial;
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+render_mode unshaded, skip_vertex_transform, blend_premul_alpha, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 #include "res://nature/shaders/nature.gdshaderinc"
 uniform vec4 trunk[204];              // 12 rings (x, y, z, radius) for each kind of palm; the last kind is the Christmas tree
 uniform vec3 pal[4];                  // colours of the day's set
