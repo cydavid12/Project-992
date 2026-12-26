@@ -9,8 +9,7 @@ layout(set = 0, binding = 3) uniform sampler2D src;       // linear
 layout(rgba16f, set = 0, binding = 4) uniform restrict writeonly image2D dst;
 layout(set = 0, binding = 5, std140) uniform Air {
 	mat4 to_world;
-	vec4 sun_uv;
-	vec4 shaft;
+	vec4 corner;
 	vec4 haze;      // x = far-road pixels at 1440p, y = seconds
 	vec4 size;
 } air;

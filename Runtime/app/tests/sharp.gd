@@ -39,11 +39,11 @@ func _go() -> void:
 		if not steady.on: good = keep < 0.8
 		if not good: bad += 1
 		print("SHARP %-9s plate %.1f %% of standstill, road line %.2f m long (shutter says %.2f)  %s" % [c[0], keep * 100.0, m.line, want, "ok" if good else "FAIL"])
-	if a.out != "" and a.only == "": cam.distance = 6.6; cam.height = 1.75; await _drive("still_old_camera", 0.0, false, false)
+	if a.out != "" and a.only == "": cam.distance = 6.6; cam.height = 1.75; cam.side = 0.0; await _drive("still_old_camera", 0.0, false, false)
 	print("P992 sharp: ", bad, " failed"); quit(1 if bad else 0)
 
 func _drive(name: String, v: float, bumps: bool, freed: bool) -> Dictionary:
-	cam.cut(); lens._n = 0; lens._has_last = false; cam._clock = 0.0
+	cam.cut(); lens._n = 0; lens._has_last = false;
 	for i in N:
 		var z := -40.0 + v * DT * (N - 1 - i)
 		car.transform = Transform3D(Basis(Vector3.RIGHT, 0.002 * sin(z * 1.3) if bumps else 0.0), Vector3(0, 0.004 * sin(z * 0.9) if bumps else 0.0, z))

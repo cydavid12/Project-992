@@ -62,7 +62,7 @@ func _one(a: PackedStringArray) -> void:
 		rig.finish.set_shader_parameter("grain", 0.0)
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a[0])
-	print("AIR kind=%s fx=%s alt=%.2f gain=%.3f n=%d haze=%.3f sun=%s temp=%.1f size=%s" % [kind, int(fx), rad_to_deg(rig.state.sun_alt), rig.lens.shaft_gain, rig.lens.shaft_samples, rig.lens.haze_road, rig.lens.sun_uv, rig._temp_c(), root.size])
+	print("AIR kind=%s fx=%s alt=%.2f haze=%.3f temp=%.1f size=%s" % [kind, int(fx), rad_to_deg(rig.state.sun_alt), rig.lens.haze_road, rig._temp_c(), root.size])
 
 func _box(at: Vector3, size: Vector3, col: Color) -> void:
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; m.position = at

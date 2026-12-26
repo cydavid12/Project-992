@@ -80,12 +80,14 @@ func _speed() -> void:
 	ok(g.asked_n == 0 and g.held_n == 500 and g.waiting == 3, "the sea asks for no new heights before the last have come")
 	ok(FileAccess.get_file_as_string("res://ocean/ocean_gpu.gd").count("texture_get_data_async(") == 1, "one guarded place reads the sea back")
 
-## Camera: the Porsche (as measured in the Mac pictures: 1.62 m wide, 2.2 m behind its middle) takes about a third of the picture. Motion record: mended only after a free that came late.
+## Camera: the Porsche's tail (as measured in the Mac pictures: 1.62 m wide, 2.2 m behind its middle) takes about a third of the picture. Motion record: mended only after a free that came late.
 class FakeMain extends Node3D:
 	var car: Node3D
 	var _traffic := {}
 func _motion() -> void:
-	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height > 1.9, "the car takes a third of the picture (%.2f)" % share); c.free()
+	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side < -1.0 and c.side > -2.0, "low, from the rear quarter, the tail a third of the picture (%.2f)" % share)
+	var at: Array[Vector3] = []; for i in 40: c.follow(Transform3D(Basis(), Vector3(0, 0, -i)), 30.0, 0.0, 1.0 / 30.0); at.append(c.position + Vector3(0, 0, i))
+	ok(at.all(func(q: Vector3) -> bool: return q.distance_to(at[0]) < 0.001), "the camera does not shake at speed"); c.free()
 	var m := FakeMain.new(); m.car = Node3D.new(); var body := MeshInstance3D.new(); body.mesh = BoxMesh.new(); m.car.add_child(body); m.add_child(m.car); var other := Node3D.new(); m.add_child(other); m._traffic = {1: other}; root.add_child(m)
 	var st: Node = load("res://core/steady_motion.gd").new(); st.main = m; st._process(0.1); m.car.position.z = -1.0; st._process(0.1)
 	st._mend(); ok(st.mended == 0, "nothing freed, nothing mended")

@@ -1,15 +1,15 @@
 class_name P992Presets
 extends RefCounted
 ## Quality presets. Cost notes are expectations, NOT measurements: nothing here has run on the Mac.
-## shafts: samples along the sun in the half-resolution pass (0 = that pass is not dispatched). haze: 0 off, 1 on, inside the lens pass.
+## haze: hot air bends the far road, in the lens's blur pass (0 off).
 ## battery = low, balanced = medium, ultra = photo. Counts: Runtime/light/AIR.md.
 
 const TABLE := {
-	"test": {"cloud_map": Vector2i(576, 448), "cloud_phases": 16, "cloud_steps": 28, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 64, "splits": 2, "shadow_far": 120.0, "shafts": 0, "haze": 0},   # software rasteriser only
-	"low": {"cloud_map": Vector2i(1152, 896), "cloud_phases": 64, "cloud_steps": 32, "sky_every": 8, "shadow_every": 16, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 0, "splits": 2, "shadow_far": 120.0, "shafts": 0, "haze": 0},
-	"medium": {"cloud_map": Vector2i(1728, 1344), "cloud_phases": 64, "cloud_steps": 40, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 48, "splits": 4, "shadow_far": 220.0, "shafts": 6, "haze": 1},
-	"high": {"cloud_map": Vector2i(2304, 1792), "cloud_phases": 64, "cloud_steps": 48, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 64, "splits": 4, "shadow_far": 320.0, "shafts": 12, "haze": 1},
-	"photo": {"cloud_map": Vector2i(3456, 2688), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0, "shafts": 20, "haze": 1},
+	"test": {"cloud_map": Vector2i(576, 448), "cloud_phases": 16, "cloud_steps": 28, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 64, "splits": 2, "shadow_far": 120.0, "haze": 0},   # software rasteriser only
+	"low": {"cloud_map": Vector2i(1152, 896), "cloud_phases": 64, "cloud_steps": 32, "sky_every": 8, "shadow_every": 16, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 0, "splits": 2, "shadow_far": 120.0, "haze": 0},
+	"medium": {"cloud_map": Vector2i(1728, 1344), "cloud_phases": 64, "cloud_steps": 40, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 48, "splits": 4, "shadow_far": 220.0, "haze": 0},
+	"high": {"cloud_map": Vector2i(2304, 1792), "cloud_phases": 64, "cloud_steps": 48, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 64, "splits": 4, "shadow_far": 320.0, "haze": 1},
+	"photo": {"cloud_map": Vector2i(3456, 2688), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0, "haze": 1},
 }
 
 static func apply(rig, c: Dictionary) -> void:
