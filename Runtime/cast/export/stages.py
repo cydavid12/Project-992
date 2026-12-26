@@ -3,6 +3,7 @@ A stage is a level circle clear of trees, posts, houses, water and walkers' line
 import json, math, os
 import numpy as np
 import shapely
+import shapely.errors
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 KIND = dict(sand=0, grass=1, plaza=2, shoulder=3); NEAR = {0: 7., 1: 6.5, 2: 5.}; FAR = {0: 76., 1: 46., 2: 46.}; MOST = 10.5; APART = {0: 34., 1: 38., 2: 30., 3: 90.}
@@ -23,6 +24,16 @@ def plants(slug, root):
     return np.array([[q[1], q[2], (.55 if "palm" in q[0] else 1.5) * max(float(q[5]), .4)] for q in json.load(open(f)) if not any(w in q[0] for w in ("grass", "cover", "vine", "weed", "tree_pit"))], float).reshape(-1, 3)
 
 
+def _classes(classes, L):
+    """The ground classes round a piece of the route. The real city holds a few corners at which one box cannot be cut; a box a little larger can. None: that piece has no stages."""
+    for more in (12, 15.7, 9.1):
+        try:
+            return classes(box(*L.buffer(FAR[0] + more).bounds))
+        except shapely.errors.GEOSException:
+            pass
+    print("stages: the ground at", [round(x) for x in L.centroid.coords[0]], "cannot be cut; no places there"); return None
+
+
 def find(classes, line, posts, walks, houses, height, step=160.):
     """classes(box) -> {name: polygon}; line [n x (x, north, height)] every 5 m; posts [n x (x, y, r)]; walks [n x 2] points; houses [polygon]; height(kind, xy) -> m"""
     P, A = [], []; n = len(line); road_line = LineString(line[:, :2]); ht = shapely.STRtree(houses) if len(houses) else None; pt = shapely.STRtree(shapely.points(posts[:, :2])) if len(posts) else None; wt = shapely.STRtree(shapely.points(walks)) if len(walks) else None
@@ -31,7 +42,10 @@ def find(classes, line, posts, walks, houses, height, step=160.):
         seg = line[a:a + k_ + 1]; L = LineString(seg[:, :2]) if len(seg) > 1 else None
         if L is None:
             continue
-        B = box(*L.buffer(FAR[0] + 12).bounds); cl = classes(B); car = unary_union([g for k, g in cl.items() if k in ("road", "shoulder", "lane", "mark", "bridge")]) if any(k in cl for k in ("road", "shoulder", "lane", "bridge")) else L.buffer(4)
+        cl = _classes(classes, L)
+        if cl is None:
+            continue
+        car = unary_union([g for k, g in cl.items() if k in ("road", "shoulder", "lane", "mark", "bridge")]) if any(k in cl for k in ("road", "shoulder", "lane", "bridge")) else L.buffer(4)
         for name, kind in KIND.items():
             if name not in cl or cl[name].is_empty:
                 continue

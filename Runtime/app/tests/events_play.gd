@@ -1,0 +1,160 @@
+extends SceneTree
+## Plays every special moment of Miami by hand, one after the other, on the real road graph with real traffic, the real cast and the chase camera, without drawing.
+##   godot --headless --path Runtime/app -s tests/events_play.gd -- [--part=1/4] [--only=id,id] [--trace]
+## Needs director/graphs/miami.p9g (or cache/director), cast/assets, vehicle/assets/traffic; with cache/worlds/miami/cast.p9ca also roofs, water and pavements of the real city.
+## For each: did it begin, how far off, how long and how big was it in the picture (2940 x 1912, houses in the way counted by their roof edges), did it end by itself, is everything taken away,
+## how near did any part of it come to the Porsche, and did the Porsche have to stand behind it.
+const STEP := 1.0 / 30.0
+const READABLE := 40.0      # pixels of 2940: about what a coin is at arm's length on the desktop
+const WIDE := 2940.0; const HIGH := 1912.0
+const NIGHT := ["neon_wave", "heat_lightning", "meteor", "meteor_shower", "new_year_fireworks", "halloween_lights", "holiday_lights", "headlamp_flash", "helicopter_light", "fireworks_bay", "drone_show_bay", "searchlights", "car_meet", "underglow_pass"]
+const DATES := {"heat_lightning": "2026-07-10", "new_year_fireworks": "2026-01-01", "halloween_lights": "2026-10-30", "holiday_lights": "2026-12-18", "meteor_shower": "2026-08-12", "waterspout": "2026-07-10"}
+const HOURS := {"new_year_fireworks": 0.05, "partial_rainbow": 16.4, "rocket_launch": 19.0, "fishing_boat_home": 7.5, "cyclists_pack": 8.0}
+const BRIEF := {"meteor": 0.7, "meteor_shower": 1.5, "police_crosses": 1.5}      # seconds that are enough; else 2.5
+class Rig:
+	var sun_dir := Vector3.UP
+	var night := 0.0
+class Tiles:
+	var source: Object
+class Opt:
+	func num(_k: String, d := 0.0) -> float: return d
+	func has(_k: String) -> bool: return false
+	func text(_k: String, d := "") -> String: return d
+## What cast.gd reads of main.gd, and nothing else.
+class Stage extends Node3D:
+	var director: Node; var slug := "miami"; var elapsed := 0.0; var opt := Opt.new(); var weather_fixed := {}; var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var cam := ChaseCamera.new(); var rig := Rig.new(); var place := {"sea_level": 0.0}; var preset_name := "high"; var tiles := Tiles.new(); var _traffic := {}; var civil := 0.0; var car := Node3D.new()
+	func _clock() -> Dictionary: return {"civil_unix": civil, "second_of_day": fposmod(civil, 86400.0), "night": rig.night}
+var bad := 0; var m: Stage; var cast: Cast; var trace := false
+
+func _init() -> void: run.call_deferred()
+
+func run() -> void:
+	var a := {}; for q in OS.get_cmdline_user_args(): a[q.trim_prefix("--").get_slice("=", 0)] = q.get_slice("=", 1)
+	trace = a.has("trace"); var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://director/events.json")).events.filter(func(e: Dictionary) -> bool: return e.place in ["*", "miami"]).map(func(e: Dictionary) -> String: return e.id)
+	if a.has("only"): list = Array(String(a.only).split(","))
+	elif a.has("part"): var i := int(a.part.get_slice("/", 0)) - 1; var n := int(a.part.get_slice("/", 1)); list = range(list.size()).filter(func(k: int) -> bool: return k % n == i).map(func(k: int) -> String: return list[k])
+	CastFx.Points.watch = true; m = Stage.new(); root.add_child(m); m.add_child(m.cam); m.add_child(m.car); m.cam.current = true
+	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
+	print("events_play: ", list.size(), " events, roofs and water ", "of the real city" if FileAccess.file_exists(world.path_join("cast.p9ca")) else "MISSING")
+	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false)
+	for id: String in list: await one(id)
+	print("events_play: ", list.size(), " played, ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)
+
+func start(id: String, km: float) -> void:
+	if m.director: m.director.free()
+	var day: String = DATES.get(id, "2026-06-12"); var hour: float = HOURS.get(id, 22.0 if id in NIGHT else 14.0); m.civil = Time.get_unix_time_from_datetime_string(day + "T00:00:00") + hour * 3600.0
+	m.director = load("res://director/director.gd").new(); m.add_child(m.director)
+	if not m.director.setup({"slug": "miami", "world_dir": "", "seed": 11, "civil_unix": m.civil}): print("FAIL no drive: ", m.director.failed); quit(1); return
+	var core: Object = m.director.core; core.events.next_t = 1e18; var way := SetPath.of(core); var at := way.at_km(km); var st: Dictionary = m.director.save_state(); st.edge = at.edge; st.s = at.s; st.path_i = at.i; m.director.load_state(st); core = m.director.core; core.events.next_t = 1e18; core.events.active.clear()
+	m.weather_fixed = {"cloud": 0.3, "rain": 0.0, "wetness": 0.3 if id == "partial_rainbow" else 0.0, "state": "clear", "wind_x": 4.0, "wind_z": 1.0, "temperature": 27.0}
+	var e: Dictionary = m.director.ego(); m.origin = PackedFloat64Array([snappedf(e.x, 256.0), 0.0, snappedf(e.z, 256.0)]); m.cam.cut(); cast._world = "?"
+
+func frame() -> void:
+	m.elapsed += STEP; m.civil += STEP; m.director.step(STEP, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
+	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, STEP); cast._process(STEP)
+
+## Kilometres where this kind of scene has its place, spread over the drive.
+func spots(id: String) -> Array:
+	var ev: CastEvents = cast.events; var out := []; var f := "res://cast/spots/miami.json"; var found: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f)).stretches if FileAccess.file_exists(f) else {}; var gates: Array = []
+	for e: Dictionary in m.director.core.events.all: if e.id == id: gates = e.get("metres", [])
+	for x in range(300, 29700, 100):
+		var good: bool = gates.is_empty() or gates.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
+		if good and CastEvents.NEEDS.has(id): good = Array(String(CastEvents.NEEDS[id]).split("|")).any(func(k: String) -> bool: return found.get(k, []).any(func(q: Array) -> bool: return x + 60 >= q[0] and x + 60 <= q[1]))
+		if good: var l: Array = CastEvents.SPOTS.miami.get(id, []); good = l.is_empty() or l.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
+		if good: out.append(x / 1000.0)
+	if out.is_empty(): return [4.2]
+	return [0.15, 0.5, 0.8, 0.35].map(func(u: float) -> float: return out[int(u * (out.size() - 1))])
+
+func one(id: String) -> void:
+	start(id, 0.5); var places := spots(id); var tries := 0; var say := ""
+	for km: float in places:
+		tries += 1; start(id, km); for i in 240: frame()
+		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var x: Dictionary = core.events.play(id, core.local)
+		if x.is_empty(): say = "no such event"; break
+		var can := ev.can(id); var began := -1.0; var s := {}; var seen := 0.0; var big := 0.0; var near := 1e9; var first := -1.0; var gap := 1e9; var stood := 0.0; var t := 0.0; var over := false; var v0: float = m.director.ego().speed
+		while t < 420.0:
+			if int(t / STEP) % 30 == 0: await process_frame         # loading threads and freed nodes
+			frame(); t += STEP
+			if began < 0.0:
+				for k: String in ev._on: if ev._on[k].id == id: began = t; s = ev._on[k]
+				if began < 0.0:
+					if ev.missed.has(id) and not ev._pending.keys().any(func(k: String) -> bool: return k.begins_with(id + "@")): break
+					continue
+			var on := false; for k: String in ev._on: on = on or ev._on[k].id == id
+			if not on: over = true; break
+			var l := look(s); if first < 0.0 and l[1] < 1e8: first = l[1]
+			if l[0] >= READABLE: seen += STEP; big = maxf(big, l[0])
+			near = minf(near, l[1]); gap = minf(gap, gap_to(ev.guests)); if m.director.ego().speed < 0.3 and ev.guests.any(func(g: Dictionary) -> bool: return g.hazard and g.ahead_m > 0.0 and g.ahead_m < 25.0): stood += STEP
+			if trace and int(t / STEP) % 30 == 0: print("   %5.1f s  %6.0f px  %6.0f m  v %.1f  gap %.1f  at %d" % [t - began, l[0], l[1], m.director.ego().speed, gap, ev.at_m])
+		if began < 0.0: say = "%s (can: %s)" % [ev.missed.get(id, "never began"), can]; continue
+		for i in 45: frame(); if i % 10 == 0: await process_frame
+		var left := count() - before; var clean: bool = left <= 0 and ev.guests.filter(func(g: Dictionary) -> bool: return g.id != "bike").is_empty() and ev._pending.is_empty()
+		var faults := PackedStringArray()
+		if not over: faults.append("never ended")
+		if not clean: faults.append("%d nodes left" % left)
+		if gap < 0.35: faults.append("TOUCHED %.2f m" % gap)
+		if stood > 61.0: faults.append("stood %.0f s" % stood)
+		if seen < BRIEF.get(id, 2.5): faults.append("seen only %.1f s" % seen)
+		if not faults.is_empty(): bad += 1
+		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+	bad += 1; print("FAIL %-24s did not begin at %s: %s" % [id, places, say])
+
+func count() -> int: return cast.events.find_children("*", "", true, false).size()
+
+## [how wide or high the thing is in the picture, pixels (the biggest single one; for lights the whole figure), distance of the nearest part]. Outside the picture and behind houses counts nothing.
+func look(s: Dictionary) -> Array:
+	var best := 0.0; var near := 1e9; var k := WIDE * 0.5 / tan(deg_to_rad(m.cam.fov) * 0.5)
+	for n: Variant in s.nodes:
+		if not is_instance_valid(n) or not n is Node3D or not (n as Node3D).visible: continue
+		var pts: Array = []; var size := 2.0; var node := n as Node3D; var figure := false
+		if node is CastFx.Points: pts = lights(node); figure = true
+		elif node is CastActor: pts = parts(node, s); figure = "flock" in String((node as CastActor).info.name) or "bats" in String((node as CastActor).info.name); var b: Array = (node as CastActor).info.box; size = maxf(maxf(float(b[1][0]) - float(b[0][0]), float(b[1][1]) - float(b[0][1])), float(b[1][2]) - float(b[0][2])) * node.scale.x if not s.do in ["pass", "sea", "crash", "cross"] else {"sea": 2.4, "pass": 1.2}.get(s.do, 4.5)
+		elif node is TrafficCar: pts = [node.global_position + Vector3(0, 0.7, 0)]; size = 1.9
+		elif node is GPUParticles3D: pts = [node.global_position + Vector3(0, 1, 0)]; var q: Vector2 = ((node as GPUParticles3D).draw_pass_1 as QuadMesh).size; size = maxf(q.x, 1.0) if s.do != "bank" else 260.0
+		elif node is CastSkyShow:
+			figure = true
+			for c: Node in node.get_children():
+				if c is CastFx.Points: pts.append_array(lights(c))
+				elif c is Node3D and not c is DirectionalLight3D: pts.append(m.cam.global_position - Vector3(m.car.basis.z.x, -0.1, m.car.basis.z.z) * 900.0); size = 60.0; figure = false
+		elif node is MeshInstance3D: pts = [node.global_position]
+		var inv := m.cam.global_transform.affine_inverse(); var lo := Vector2.INF; var hi := -Vector2.INF
+		for p: Vector3 in pts:
+			var d := p.distance_to(m.cam.global_position); near = minf(near, d)
+			if not inside(p) or behind(p, d): continue
+			if figure: var q := inv * p; var v := Vector2(q.x, q.y) / -q.z * k; lo = lo.min(v); hi = hi.max(v)
+			else: best = maxf(best, size / d * k)
+		if figure and hi.x > lo.x: best = maxf(best, maxf(maxf(hi.x - lo.x, hi.y - lo.y), 8.0))
+	return [best, near]
+func lights(q: CastFx.Points) -> Array: return q.kept.values().filter(func(x: Array) -> bool: return x[1] > 0.01 and (x[2] as Color).get_luminance() > 0.01 and x[0].y > -500.0).map(func(x: Array) -> Vector3: return q.global_transform * (x[0] as Vector3))
+func parts(a: CastActor, s: Dictionary) -> Array:
+	if s.do != "pass" and s.do != "crash" and s.do != "cross": return [a.global_position + Vector3(0, 0.6, 0)]
+	var out := []; var t := minf(float(s.t), a.seconds - 0.1); for i in mini((a.info.parts as Array).size(), 40): if a.shows(i, t): out.append(a.global_transform * a.where(i, t))
+	if out.is_empty(): out.append(a.global_position)
+	return out
+func inside(p: Vector3) -> bool:
+	var q := m.cam.global_transform.affine_inverse() * p; if q.z > -1.0: return false
+	var k := tan(deg_to_rad(m.cam.fov) * 0.5); return absf(q.x / -q.z) < k and absf(q.y / -q.z) < k * HIGH / WIDE
+func behind(p: Vector3, d: float) -> bool:           # a roof edge near the line of sight that stands higher than the line
+	if d < 25.0: return false
+	var eye := m.cam.global_position + Vector3(m.origin[0], m.origin[1], m.origin[2]); var w := p + Vector3(m.origin[0], m.origin[1], m.origin[2]); var f := Vector2(w.x - eye.x, w.z - eye.z); var l := f.length(); f /= l
+	for q: Vector3 in near_roofs(eye):
+		var v := Vector2(q.x - eye.x, q.z - eye.z); var u := v.dot(f)
+		if u > 12.0 and u < l and absf(v.cross(f)) < 9.0 and q.y > lerpf(eye.y, w.y, u / l): return true
+	return false
+var _roofs := []; var _at := Vector3.INF
+func near_roofs(eye: Vector3) -> Array:
+	if _at.distance_to(eye) > 25.0: _at = eye; _roofs = Array(cast.events._ledges).filter(func(q: Vector3) -> bool: return Vector2(q.x - eye.x, q.z - eye.z).length() < 420.0)
+	return _roofs
+## Air between the Porsche (4.6 x 1.95 m) and the nearest of the event's own things on the road, metres; negative: inside.
+func gap_to(l: Array) -> float:
+	var out := 1e9; var e: Dictionary = m.director.ego()
+	for g: Dictionary in l:
+		if g.id == "bike" or g.has("y") and absf(g.y - e.y) > 3.0: continue
+		var a := box(e.x, e.z, e.yaw, 4.6, 1.95); var b := box(g.x, g.z, g.yaw, g.length, g.width); var d := 1e9
+		if not Geometry2D.intersect_polygons(a, b).is_empty(): return -1.0
+		for i in 4:
+			for j in 4: d = minf(d, minf(a[i].distance_to(Geometry2D.get_closest_point_to_segment(a[i], b[j], b[(j + 1) % 4])), b[i].distance_to(Geometry2D.get_closest_point_to_segment(b[i], a[j], a[(j + 1) % 4]))))
+		out = minf(out, d)
+	return out
+func box(x: float, z: float, yaw: float, l: float, w: float) -> PackedVector2Array:
+	var f := Vector2(-sin(yaw), -cos(yaw)) * l * 0.5; var r := Vector2(-f.y, f.x).normalized() * w * 0.5; var c := Vector2(x, z); return PackedVector2Array([c + f + r, c + f - r, c - f - r, c - f + r])

@@ -146,6 +146,10 @@ func _tell() -> void: people.shut = live.map(func(s: Dictionary) -> Array: retur
 static func _build_all() -> void:
 	for n: String in CastProps.ALL: var k := CastProps.build(n); var m := k.mesh(); _lock.lock(); _mesh[n] = m; _lock.unlock()
 	var t := livery(); _lock.lock(); _mesh.livery = t; _lock.unlock()
+## For events.gd (police): starts the drawing of the things when no street show has done it yet; true once they are there.
+static func ready_things() -> bool:
+	if _task == -1 and not _mesh.has("livery"): _task = WorkerThreadPool.add_task(_build_all, false, "street things")
+	return _things_ready()
 static func _things_ready() -> bool:
 	_lock.lock(); var ok := _mesh.has("livery"); _lock.unlock()
 	if ok and _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -2
@@ -213,7 +217,7 @@ func _open_police_stop(s: Dictionary) -> void:                  # frame: forward
 	var at := [Vector3.ZERO, Vector3(0, 0, -7.5)]; if s.kind == BAY: at = _hold(s, 3); at = [at[0], at[-1] if absf(at[-1].z) < 9.5 else at[1]]
 	s.shut = [s.p, 2.2]; var kinds := ["roadster", "gt", "sedan", "suv", "wedge"]; _car(s, kinds[s.r.randi() % 5], at[1], 0.0, null, {"night": ctx.night, "hazard": true, "indicator": 2})
 	var c := _car(s, "suv", at[0], 0.0, Vector4(0.010, 0.011, 0.013, 0.1), {"night": ctx.night, "lights": true}); s.police = c
-	for x: float in [-1.0, 1.0]: var d := Decal.new(); d.texture_albedo = _mesh.livery; d.size = Vector3(3.3, 0.9, 1.05); d.basis = Basis(Vector3(0, 0, -x), Vector3(x, 0, 0), Vector3(0, -1, 0)); d.position = Vector3(x * 0.88, 0.83, 0.12); d.upper_fade = 0.0001; d.lower_fade = 0.0001; d.normal_fade = 0.35; d.distance_fade_enabled = true; d.distance_fade_begin = 90.0; c.add_child(d)
+	CastStreet.police_sides(c)
 	var side: Vector3 = at[1] + Vector3(1.42, 0, 0.35); s.officer = _man(s, side, _to(side, at[1] + Vector3(0, 0, 0.1)), "act_write", "trousers", CastCrowd.POLICE)
 	if s.r.randf() < 0.6: var q: Vector3 = at[0] + Vector3(1.55, 0, -2.6); _man(s, q, _to(q, side) + 0.2, "hips", "trousers", CastCrowd.POLICE)
 	# caps
@@ -371,6 +375,12 @@ func _open_beach_party(s: Dictionary) -> void:
 func _run_beach_party(s: Dictionary, _d: float) -> void: s.lamp.light_energy = 2.2 * ctx.night; s.lamp.light_color = [Color(1.0, 0.25, 0.5), Color(0.25, 0.5, 1.0), Color(1.0, 0.6, 0.25)][int(_t * 1.0) % 3]
 
 # ---------------------------------------------------------------- the patrol car's side: white doors, a blue sweep and the word, drawn with round strokes, smooth at any size
+## Blue band and letters on both flanks of a police car: two decals.
+static func police_sides(c: Node3D) -> bool:
+	_lock.lock(); var t: Texture2D = _mesh.get("livery"); _lock.unlock()
+	if t == null: t = livery(); _lock.lock(); _mesh.livery = t; _lock.unlock()
+	for x: float in [-1.0, 1.0]: var d := Decal.new(); d.texture_albedo = t; d.size = Vector3(3.3, 0.9, 1.05); d.basis = Basis(Vector3(0, 0, -x), Vector3(x, 0, 0), Vector3(0, -1, 0)); d.position = Vector3(x * 0.88, 0.83, 0.12); d.upper_fade = 0.0001; d.lower_fade = 0.0001; d.normal_fade = 0.35; d.distance_fade_enabled = true; d.distance_fade_begin = 90.0; c.add_child(d)
+	return true
 static func livery() -> Texture2D:
 	var W := 1024; var H := 326; var im := Image.create_empty(W, H, true, Image.FORMAT_RGBA8); var px := 1024.0 / 3.3; var word := []; var x := 0.0
 	var glyph := {"P": [[0, 0, 0, 1], [0, 1, .38, 1], [.38, 1, .56, .86], [.56, .86, .56, .62], [.56, .62, .38, .48], [.38, .48, 0, .48]], "O": [[.16, 0, .42, 0], [.42, 0, .58, .18], [.58, .18, .58, .82], [.58, .82, .42, 1], [.42, 1, .16, 1], [.16, 1, 0, .82], [0, .82, 0, .18], [0, .18, .16, 0]], "L": [[0, 1, 0, 0], [0, 0, .5, 0]], "I": [[0, 0, 0, 1]], "C": [[.58, .8, .42, 1], [.42, 1, .16, 1], [.16, 1, 0, .82], [0, .82, 0, .18], [0, .18, .16, 0], [.16, 0, .42, 0], [.42, 0, .58, .2]], "E": [[.52, 1, 0, 1], [0, 1, 0, 0], [0, 0, .52, 0], [0, .52, .42, .52]]}

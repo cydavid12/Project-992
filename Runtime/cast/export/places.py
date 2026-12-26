@@ -6,6 +6,7 @@ import math, os, sys, time, zlib
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE] + [os.path.join(ROOT, *p) for p in (("Runtime", "worldgen"), ("Runtime", "streets"), ("World",))]
 import shapely  # noqa: E402
+import shapely.errors  # noqa: E402
 from shapely.geometry import LineString, Point, box  # noqa: E402
 from shapely.ops import linemerge, unary_union  # noqa: E402
 import stages  # noqa: E402
@@ -87,8 +88,11 @@ def main(slug):
             g, m, n = best; ledges.append([*m, float(h.roof_z + h.par), math.atan2(-n[0], n[1]), float(h.base)])
     way = stages.route(slug, ROOT); SP, SA = np.zeros((0, 3)), np.zeros((0, 4), np.float32)                # open places for street.gd: only where a set route is
     if way is not None:
-        SP, SA = stages.find(G.classes, way, np.vstack([O.reshape(-1, 3), stages.plants(slug, ROOT)]), np.concatenate(walks)[:, :2] if walks else np.zeros((0, 2)), [h.poly for h in houses], lambda k, q: G.H(q) + G.offset(k, q))
-        print(slug, "stages:", {n: int((SA[:, 0] == k).sum()) for n, k in stages.KIND.items()})
+        try:
+            SP, SA = stages.find(G.classes, way, np.vstack([O.reshape(-1, 3), stages.plants(slug, ROOT)]), np.concatenate(walks)[:, :2] if walks else np.zeros((0, 2)), [h.poly for h in houses], lambda k, q: G.H(q) + G.offset(k, q))
+            print(slug, "stages:", {n: int((SA[:, 0] == k).sum()) for n, k in stages.KIND.items()})
+        except shapely.errors.GEOSException as e:                                    # the rest of the place is worth more than the stages
+            print(slug, "no stages:", e)
     W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 6)
     E_ = np.array(ledges).reshape(-1, 5); out = os.path.join(ROOT, "cache", "worlds", slug, "cast.p9ca")
     store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), bay_tilt=Y[:, 4:].astype(np.float32).ravel(), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32), stage_p=g3(SP), stage_a=SA.reshape(-1).astype(np.float32)))
