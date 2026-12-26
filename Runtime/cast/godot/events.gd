@@ -443,11 +443,11 @@ func _ribbon(s: Dictionary, p: Vector3) -> void:
 
 # ---------------------------------------------------------------- crashes
 ## Somebody has telephoned: some seconds after we have passed an accident a police car comes towards us with its lights on, as soon as the road has a place for it.
-var _called := 0.0; var _call_ends := 0.0
+var _called := 0.0; var _call_ends := 0.0; var _call_seen := 0
 func _police_comes() -> void:
-	if ctx.now > _call_ends or ctx.now < _called - 60.0: _called = 0.0; return
+	if ctx.now > _call_ends or ctx.now < _called - 60.0 or int(played.get("police_oncoming", 0)) > _call_seen: _called = 0.0; return
 	_called = ctx.now + 1.0
-	if _on.is_empty() and can("police_oncoming") and _plan and _plan.has_method("play"): _called = 0.0; _plan.play("police_oncoming", ctx.now)
+	if _on.is_empty() and can("police_oncoming") and _plan and _plan.has_method("play"): _called = ctx.now + 65.0; _plan.play("police_oncoming", ctx.now)
 
 ## Accidents out of the real traffic, worked out live (crash.gd). The older recorded ones follow below.
 func _open_wreck(s: Dictionary) -> String:
@@ -457,7 +457,7 @@ func _run_wreck(s: Dictionary, delta: float, traffic: Array) -> bool:
 	var on: bool = s.scene.run(delta, traffic)
 	if s.wait and s.scene.state == "play": s.wait = false; s.t = 0.0
 	if not on and s.wait: missed[s.id] = s.scene.why; _failed(s.id)
-	elif not on and not s.scene.after: _called = ctx.now + 10.0; _call_ends = ctx.now + 120.0
+	elif not on and not s.scene.after: _called = ctx.now + 10.0; _call_ends = ctx.now + 240.0; _call_seen = int(played.get("police_oncoming", 0))
 	return on
 
 ## A lane beside ours in our direction at s metres ahead: its sideways distance, 0 if none.

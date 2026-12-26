@@ -83,9 +83,9 @@ func crash(id: String, k: int) -> void:
 		for q: String in times: all[q].append_array(Array(times[q]))
 		all.played += 1; all.near = minf(all.near, near); all.stories[plan.story] = int(all.stories.get(plan.story, 0)) + 1
 		var police := "-"
-		if k < 9 and id != "recovery_truck":                       # the call: a police car comes towards us within two minutes, if the road has room
-			police = "none"; ev.played.erase("police_oncoming"); core.events.next_t = 1e18
-			for i in 1200:
+		if k < 9 and id != "recovery_truck":                       # the call: a police car comes towards us within four minutes, if the road has room
+			police = "none"; ev._call_seen = 0; ev.played.erase("police_oncoming"); core.events.next_t = 1e18
+			for i in 2500:
 				roll(0.1)
 				if i % 15 == 0: await process_frame
 				if ev.played.has("police_oncoming"): police = "after %.0f s" % (i * 0.1); all.police += 1; break
