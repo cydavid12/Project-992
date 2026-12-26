@@ -108,6 +108,7 @@ func _ready() -> void:
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
+	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.

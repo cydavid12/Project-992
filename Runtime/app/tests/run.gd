@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _lists()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _lists(); _stutter()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -365,3 +365,21 @@ func _lists() -> void:
 				if inside.contains("RenderingServer."): ok(false, "%s:%d asks the RenderingServer inside a compute list" % [f, at])
 				open = from > to if from >= 0 or to >= 0 else open
 	ok(seen >= 2, "compute lists read: %d, none asks the RenderingServer inside" % seen)
+
+## Nothing of a tile is looked up on the graphics chip while driving (core/rows.gd), every late frame has a reason (core/hitches.gd), every shader is known at the start (core/warm.gd).
+func _stutter() -> void:
+	var tile := Node3D.new(); var made := []
+	for q: String in ["f_signal_mast_0_1_0", "f_signal_ped_post_0_1_0", "st_lamp_double_0", "st_lamp_led_0"]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = BoxMesh.new(); mm.instance_count = 2
+		mm.buffer = PackedFloat32Array([0, 0, 1, 5, 0, 1, 0, 1, -1, 0, 0, 7, .5, 0, 0, 1, 1, 0, 0, 9, 0, 1, 0, 0, 0, 0, 1, 3, .5, 0, 0, 1]); var n := MultiMeshInstance3D.new(); n.name = q; n.multimesh = mm; tile.add_child(n); made.append(n)
+	root.add_child(tile); var first: MultiMesh = made[0].multimesh; StreetSignals.announce(tile); StreetLights.announce(tile)
+	ok(made[0].is_in_group("p992_signals") and made[0].multimesh != first and made[0].multimesh.buffer == first.buffer and not made[1].is_in_group("p992_signals"), "the city's traffic lights can be switched, each tile its own")
+	var heads := tile.get_children().filter(func(n: Node) -> bool: return n.is_in_group("p992_lamps")); ok(heads.size() == 2 and heads.reduce(func(a: int, n: Node) -> int: return a + n.get_meta("lamps").size(), 0) == 6, "lamps of two kinds: 2 x 2 and 2 heads")
+	var t := Rows.at(first.buffer, 0); ok(t.is_equal_approx(Transform3D(Basis(Vector3.UP, PI * .5), Vector3(5, 1, 7))) and Rows.stride(first) == 16, "a row is a place %s" % t)
+	var S: GDScript = load("res://core/shadow_plan.gd"); var f: PackedFloat32Array = S.foot(t, AABB(Vector3(-1, 0, -.5), Vector3(2, 3, 1)))
+	ok(f.size() == S.FOOT and Vector3(f[0], f[1], f[2]).is_equal_approx(Vector3(5, 1.03, 7)) and is_equal_approx(f[3], 2.9) and is_equal_approx(f[4], 1.9) and is_equal_approx(f[5], PI * .5), "a shade lies under its thing %s" % f); tile.free()
+	var H: GDScript = load("res://core/hitches.gd"); var a := {"draw": 0, "special": 0, "ahead": 0, "tex": 100.0, "buf": 10.0, "nodes": 500, "tile": "", "added": 3, "gone": 1, "loading": 2, "plants": 4, "sets": 9, "uploads": 5, "rows": 0, "traffic": 6}
+	var b := a.duplicate(); ok(H.reasons(a, b) == ["nothing of ours changed, 2 tiles loading"], "a late frame without cause of ours says so"); b.draw = 2; b.tile = "(5, 3) step 2"; b.tex = 122.0; b.gone = 0
+	ok(H.reasons(a, b) == ["pipelines while drawing 2", "tile (5, 3) step 2", "a tile freed", "+22 MB textures, +0 MB buffers"], "reasons %s" % [H.reasons(a, b)])
+	var P: GDScript = load("res://core/profile.gd"); ok(P.FRESH.all(func(k: String) -> bool: return P.LABEL.has(k)), "--switches=new knows its switches")
+	var W: GDScript = load("res://core/warm.gd"); var l: Array = W.shaders(""); ok(l.has("res://shaders/fall.gdshader") and l.all(func(q: String) -> bool: return ResourceLoader.exists(q)), "%d shaders to warm" % l.size())
