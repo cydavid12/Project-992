@@ -179,9 +179,12 @@ static func reaches(planes: Array, p: Vector3, r: float) -> bool:
 	for i in planes.size(): if i != 1 and (planes[i] as Plane).distance_to(p) > r: return false      # 1 is the far plane
 	return true
 
+var _share := {}
+## How far the real lamp is on now (it hands over to its drawn pool with distance).
+func share(l: SpotLight3D) -> float: return _share.get(l, 0.0)
 func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	if not l.visible: return
-	var k := (1.0 - smoothstep(_reach * 0.75, _reach, l.global_position.distance_to(eye)))
+	var k := (1.0 - smoothstep(_reach * 0.75, _reach, l.global_position.distance_to(eye))); _share[l] = k
 	_rig.set_candela(l, l.get_meta("group").cd * k)   # every frame: taken at the tick only, a street that comes on brightened in steps
 	if l.shadow_enabled: l.shadow_opacity = 1.0 - smoothstep(_shadow_reach * 0.7, _shadow_reach, l.global_position.distance_to(eye))
 	_fit(l)

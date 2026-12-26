@@ -1,6 +1,7 @@
 // Window pane with a room drawn behind it. UV 0..1 over the opening, UV2 = its size in metres,
 // COLOR = (seed, seed, kind: 0 room / 0.15 room behind a balcony / 0.5 shop or lobby / 1 frosted, 0 = loose leaf of an open window).
 shader_type spatial;
+render_mode specular_occlusion_disabled;      // the engine dims reflections by the brightness of the ambient light: after dark to a few per cent
 global uniform float p992_night; global uniform float p992_time; global uniform float p992_lit_home; global uniform vec3 p992_origin;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood : instance_index(0) = vec4(0.0);
@@ -111,7 +112,7 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	float ndv = clamp(dot(-V, N), 0.02, 1.0);
-	float fc = (1.0 - ndv) * (1.0 - ndv); float fres = 0.04 + 0.96 * fc * fc * (1.0 - ndv);   // Schlick, glass F0 = 4% (the same as SPECULAR 0.5)
+	float fc = (1.0 - ndv) * (1.0 - ndv); float fres = 0.12 + 0.88 * fc * fc * (1.0 - ndv);   // Schlick, laminated glass: F0 = 12% (the same as SPECULAR 0.86)
 	vec2 edge_m = vec2(min(UV.x, 1.0 - UV.x) * size.x, min(UV.y, 1.0 - UV.y) * size.y);
 	float rim = smoothstep(0.14, 0.0, min(edge_m.x, edge_m.y));
 	float dirt = rim * 0.45;
@@ -120,11 +121,11 @@ void fragment() {
 		dirt += smoothstep(0.58, 0.88, ns.r) * rim * 0.55 + smoothstep(0.62, 0.92, ns.g) * smoothstep(0.20, 0.0, edge_m.x) * 0.75 + smoothstep(0.70, 0.95, ns.b) * smoothstep(0.08, 0.0, edge_m.y) * 0.35;
 	} else dirt *= 0.25;
 	dirt = clamp(dirt, 0.0, 1.0);
-	float rough = mix(0.035 + h11(seed + 4.2) * 0.028, 0.82, dirt);
+	float rough = mix(0.006 + h11(seed + 4.2) * 0.012, 0.82, dirt);
 	if (frosted) rough = 0.55;
 	if (open_leaf) rough = 0.94;
 	if (glass_on < 0.5) rough = mix(0.42, 0.72, dirt);
-	float spec = open_leaf ? 0.02 : mix(0.5, 0.14, dirt);
+	float spec = open_leaf ? 0.02 : mix(0.86, 0.24, dirt);
 	if (glass_on < 0.5) spec *= 0.25;
 	float shown = mix(shop ? 0.06 : 0.03, 0.72, p992_night);   // the room is not a sunlit wall; by day the street wins, at night the lamps show
 	float drawn = shop || frosted || open_leaf ? 0.0 : cur.a * (1.0 - p992_night) * (loggia ? 0.40 : 0.20);      // cloth hangs right behind the pane, daylight reaches it: white curtains are what one sees of a room by day

@@ -405,7 +405,7 @@ func _update(dt: float) -> void:
 	_tint(split(alt, closed) if grade_on else PackedFloat32Array([0, 0, 0, 0, 0, 0]))
 	env.tonemap_agx_white = lerpf(6.0 if grade_on else 16.29, 16.29, lamp_level)   # by day whites are reached sooner: bright cloud rims; lamps need the room
 	lens.colour = lerpf(g.colour, 1.15, lamp_level)   # by day the real pictures carry more colour than ours did (13 against 10)
-	env.glow_mix = lerpf(g.veil, 0.05, lamp_level)   # the veil round lamps in night pictures of real cameras is stronger: open aperture, front glass never clean
+	env.glow_intensity = lerpf(g.veil, 0.05, lamp_level) * 3.0   # the veil round lamps in night pictures of real cameras is stronger: open aperture, front glass never clean
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud

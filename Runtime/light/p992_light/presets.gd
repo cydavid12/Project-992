@@ -12,6 +12,7 @@ const TABLE := {
 	"photo": {"cloud_map": Vector2i(3456, 2688), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0, "haze": 1},
 }
 
+const BLOOM := 0.3
 static func apply(rig, c: Dictionary) -> void:
 	var e: Environment = rig.env
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -28,15 +29,18 @@ static func apply(rig, c: Dictionary) -> void:
 	e.sdfgi_min_cell_size = 0.4
 	e.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 	e.sdfgi_bounce_feedback = 0.5
-	# Glare of a real lens: a small share of ALL light spread wide, no threshold, so only truly bright things glow.
+	# Glare of a real lens: a share of ALL light spread wide. The lens pass has to cut light at 12 times white (a lamp's edge would come out as stairs), and a lamp globe is really 70, a sun glint thousands:
+	# what stands at that cut spreads three times its share (BLOOM: the share of ordinary light), so lamps, glints and neon glow by their real light and grey walls do not turn to fog.
 	e.glow_enabled = true
-	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_MIX
-	e.glow_mix = 0.035
-	e.glow_bloom = 1.0
-	e.glow_intensity = 1.0
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	e.glow_bloom = BLOOM
+	e.glow_hdr_threshold = 1.5
+	e.glow_hdr_scale = 9.0
+	e.glow_intensity = 0.05
 	e.glow_normalized = true
 	e.glow_hdr_luminance_cap = 16.0
-	for i in 7: e.set("glow_levels/%d" % (i + 1), [0.0, 0.6, 0.8, 1.0, 1.0, 0.8, 0.6][i])
+	# a bright core that falls off quickly, no wide veil: one level less to blur and to read than before
+	for i in 7: e.set("glow_levels/%d" % (i + 1), [0.0, 1.0, 0.8, 0.62, 0.48, 0.36, 0.0][i])
 	rig.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if c.splits == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	shadows(rig, c.shadow_far)
 

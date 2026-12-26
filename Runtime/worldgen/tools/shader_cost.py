@@ -34,7 +34,7 @@ def source(c):
     s = open(d + n + ".gdshader").read()
     def inc(m):
         f = m.group(1).strip().strip('"')
-        for p in (d + f, d + f + ".inc", os.path.join(TOP, "Runtime/worldgen/godot/shaders", f + ".inc")):
+        for p in (d + f, d + f + ".inc", os.path.join(d.split("Runtime/")[0], "Runtime/worldgen/godot/shaders", f + ".inc"), os.path.join(d.split("Runtime/")[0], "Runtime/facades/godot/neon", f)):
             if os.path.exists(p): return open(p).read()
         sys.exit("include not found: " + f + " of " + n)
     for _ in range(3): s = re.sub(r'^\s*#include\s+(.+)$', inc, s, flags=re.M)

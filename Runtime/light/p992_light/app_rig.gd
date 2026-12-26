@@ -219,6 +219,23 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 		for k in _posts.keys(): if not now.has(k): lamps.remove_group(k); _posts.erase(k)      # also a tile that came and went between two looks
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self); neon.update(car, lamp_level, self)
+	_lit_air()
+
+## Air that shows light. Lamps: humid night air under the real lamps (aerial.glsl, no pass of its own), about eight times what the haze of that hour scatters, or no camera would see it; thick air as it is.
+## Sun: shafts in the haze between towers and crowns while it stands low. Off: lit_air = false.
+var lit_air := true
+func _lit_air() -> void:
+	var murk: float = 3.912 / (float(weather.get("vis_km", 30.0)) * 1000.0)
+	air.damp = clampf(murk * 8.0, 0.0016, 0.006) * lamp_level if lit_air else 0.0
+	air.shafts = (1.0 - lamp_level) * smoothstep(18.0, 9.0, rad_to_deg(asin(clampf(sun_dir.y, -1.0, 1.0)))) * smoothstep(-2.0, 1.0, rad_to_deg(asin(clampf(sun_dir.y, -1.0, 1.0)))) * float(weather.get("direct", 1.0)) if lit_air else 0.0
+	var out := PackedFloat32Array()
+	if air.damp > 0.0:
+		for l: SpotLight3D in lamps._pool:
+			if not l.visible or out.size() >= P992AirEffect.LAMPS * 8 or not l.has_meta("group"): continue
+			var g: Dictionary = l.get_meta("group"); var p := l.global_position; var cd: float = g.cd * lamps.share(l)
+			if cd <= 0.0: continue
+			out.append_array([p.x, p.y, p.z, cos(deg_to_rad(g.kind.cone)) if g.kind.flat < 6.0 else -1.0, g.color.r * cd, g.color.g * cd, g.color.b * cd, 7.0 if g.kind.flat < 6.0 else 4.0])
+	air.lamps = out
 
 ## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
 func _kind(k: String) -> String:

@@ -1,5 +1,5 @@
 #include common
-render_mode diffuse_burley;
+render_mode diffuse_burley, specular_occlusion_disabled;
 // Window panes of Wynwood and Midtown. By day a room behind glass is far darker than the street: the pane shows sky and houses first, and the first metres of the room behind them.
 // UV metres from the lower left inner corner, UV2 room size, COLOR.rgb curtain, COLOR.a share of the evening at which the light is on.
 // CUSTOM0: x seed (or photographed shop), y kind (1 home, 2 shop, 4 office, 6 gallery), zw metres between the bars that are drawn (far levels), 0 = the bars are geometry.
@@ -65,8 +65,8 @@ void fragment() {
 	float tilt = hash(vec2(floor(w.x * 0.7 + w.z * 0.7), seed)) - 0.5;
 	vec2 wob = (vec2(texture(noise_t, UV / 2.7 + seed * 0.13).r, film) - 0.5) * vec2(0.014, 0.008) + vec2(tilt * 0.010, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)), 0.0)).xyz);
-	ROUGHNESS = mix(0.035 + 0.05 * film + 0.05 * p992_wetness, 0.5, bar);
-	SPECULAR = mix(0.98 * mirror(reflect(v, n), w), 0.4, bar);              // both faces of the glass: 8 per cent head on
+	ROUGHNESS = mix(0.008 + 0.05 * film + 0.05 * p992_wetness, 0.5, bar);
+	SPECULAR = mix(GLASS * mirror_at(reflect(v, n), w, length(VERTEX)), 0.4, bar);              // both faces of the glass: 8 per cent head on
 	METALLIC = 0.0;
 }
 // Sunlight that passes the pane falls on the floor, not on the back wall: a sunny pane must not light up like a painted board.

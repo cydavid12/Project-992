@@ -4,6 +4,7 @@
 // UV = bays along, storeys up (whole numbers = grid lines). UV2.x = row of row_t (low byte), + 0.5 = far level (balconies painted, no geometry in front). UV2.y = metres above the foot.
 // COLOR = wall paint, alpha = high byte of the row. One or two reads of noise_t a pixel, none of the rooms uses a texture.
 shader_type spatial;
+render_mode specular_occlusion_disabled;      // see window.gdshader
 global uniform float p992_night; global uniform float p992_wetness;
 global uniform float p992_lit_home; global uniform float p992_lit_office; global uniform float p992_lit_shop;
 global uniform vec3 p992_origin;

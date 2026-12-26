@@ -1,5 +1,5 @@
 #include common
-render_mode diffuse_burley;
+render_mode diffuse_burley, specular_occlusion_disabled;
 // Shop window (Runtime/venue/fronts.py): behind the glass a room (picture looked up along the view ray), in front of it goods 45 cm behind the pane, on the pane letters, notices, blinds or paper;
 // after closing time the lamps go down to a few and a grille or shutter comes down. Reads: room 1, goods 1 where there are any, sheet 1 where letters or a notice can be, smears 1 to about 25 m, sky 1; the old pane has 3.
 uniform sampler2D rooms_t : source_color, filter_linear_mipmap, repeat_disable;
@@ -36,7 +36,7 @@ void fragment() {
 			if (shut == 1) { vec2 z = vec2(x + y * 0.55, x - y * 0.55) / 0.13; vec2 f = abs(fract(z) - 0.5), fw = fwidth(z); float bar = max(smoothstep(0.44 - fw.x, 0.47, f.x), smoothstep(0.44 - fw.y, 0.47, f.y)); bar = mix(bar, 0.16, clamp(max(fw.x, fw.y) * 1.5, 0.0, 1.0)); c = mix(c, vec3(0.20), bar); glow *= 1.0 - bar; }
 			else { float z = y / 0.085, f = clamp(fwidth(z) * 1.5, 0.0, 1.0); c = vec3(0.27, 0.27, 0.26) * mix(0.55 + 0.5 * fract(z), 0.8, f); glow = vec3(0.0); } } }
 	// on the pane
-	float ro = 0.03 + 0.05 * p992_wetness, clear = 1.0; vec3 sheet = COLOR.rgb;
+	float ro = 0.008 + 0.05 * p992_wetness, clear = 1.0; vec3 sheet = COLOR.rgb;
 	if (cover > 0.4 && cover < 0.6) { float k = 0.86 * step(UV.y, 1.32) * step(0.42, UV.y); c = mix(c, sheet * 0.55, k); glow = mix(glow, vec3(dot(glow, vec3(0.33))) * vec3(1.0, 0.95, 0.85), k); }
 	else if (cover > 0.6 && !empty) { float y = UV.y + d.y / d.z * 0.06; float z = fract(y / 0.05), f = smoothstep(0.12, 0.35, px / 0.05); float drop = mix(1.0, 2.6, hash(vec2(left, seed))); if (y > drop) { c = sheet * mix(0.35 + 0.35 * smoothstep(0.0, 0.7, z), 0.55, f); glow = glow * 0.12 + sheet * vec3(1.0, 0.78, 0.52) * 18.0 * lamps; } }
 	else if (empty) { float x = UV.x + 0.12 * hash(vec2(floor(UV.y / 1.1), seed)); float s = hash(vec2(floor(x / 0.9), floor(UV.y / 1.1) + seed)); float up_ = 2.1 + 0.5 * hash(vec2(floor(UV.x / 1.8), seed)); if (UV.y < up_) { c = sheet * mix(0.62, 0.86, s) * (1.0 - 0.25 * smoothstep(0.03, 0.0, fract(x / 0.9) * 0.9)); glow = vec3(0.0); } }
@@ -57,5 +57,5 @@ void fragment() {
 	glow *= mix(6.5, 1.0, smoothstep(0.02, 0.5, p992_night));      // by day the eye is on the shade of the arcade, and the picture on the sunlit road
 	ALBEDO = c * 0.88; EMISSION = clamp(glow, vec3(0.0), vec3(1500.0)); if (broken(EMISSION)) EMISSION = vec3(0.0);
 	vec2 wob = (n4.rg - 0.5) * 0.020; vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	ROUGHNESS = ro + dust * 0.8; SPECULAR = 0.62 * clear * mirror(reflect(v, n), w); METALLIC = 0.0;
+	ROUGHNESS = ro + dust * 0.8; SPECULAR = GLASS * clear * mirror_at(reflect(v, n), w, length(VERTEX)); METALLIC = 0.0;
 }
