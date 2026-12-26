@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays every special moment of Miami by hand, one after the other, on the real road graph with real traffic, the real cast and the chase camera, without drawing.
-##   godot --headless --path Runtime/app -s tests/events_play.gd -- [--part=1/4] [--only=id,id] [--trace] [--scan=<file>]
+##   godot --headless --path Runtime/app -s tests/events_play.gd -- [--part=1/4] [--only=id,id] [--trace] [--scan=<file>] [--ears]
+##   --ears: what venue/sound.gd hears of it: loudest moment (dB against its loop), nearest siren, highest and lowest pitch of the Doppler
 ##   --scan writes cast/spots/miami.json anew: metres of the drive where each kind of scene has room. Needed after every new drive or city (25 s).
 ## Needs director/graphs/miami.p9g (or cache/director), cast/assets, vehicle/assets/traffic; with cache/worlds/miami/cast.p9ca also roofs, water and pavements of the real city.
 ## For each: did it begin, how far off, how long and how big was it in the picture (2940 x 1912, houses in the way counted by their roof edges), did it end by itself, is everything taken away,
@@ -25,6 +26,7 @@ class Opt:
 class Stage extends Node3D:
 	var director: Node; var slug := "miami"; var elapsed := 0.0; var opt := Opt.new(); var weather_fixed := {}; var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var cam := ChaseCamera.new(); var rig := Rig.new(); var place := {"sea_level": 0.0}; var preset_name := "high"; var tiles := Tiles.new(); var _traffic := {}; var civil := 0.0; var car := Node3D.new()
 	func _clock() -> Dictionary: return {"civil_unix": civil, "second_of_day": fposmod(civil, 86400.0), "night": rig.night}
+var ears: Node; var heard := {}
 var bad := 0; var m: Stage; var cast: Cast; var trace := false; var worst := 0.0
 
 func _init() -> void: run.call_deferred()
@@ -39,6 +41,7 @@ func run() -> void:
 	CastFx.Points.watch = true; m = Stage.new(); root.add_child(m); m.add_child(m.cam); m.add_child(m.car); m.cam.current = true
 	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
 	print("events_play: ", list.size(), " events, roofs and water ", "of the real city" if FileAccess.file_exists(world.path_join("cast.p9ca")) else "MISSING")
+	if a.has("ears"): ears = load("res://venue/sound.gd").new(); ears.main = m; m.add_child(ears)
 	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false)
 	start("x", 4.0); for i in 30: frame()
 	if a.has("scan"): var f := FileAccess.open(a.scan, FileAccess.WRITE); f.store_string(JSON.stringify(cast.events.scan("miami"))); f.close(); quit(); return
@@ -57,6 +60,7 @@ func start(id: String, km: float) -> void:
 func frame() -> void:
 	m.elapsed += STEP; m.civil += STEP; m.director.step(STEP, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
 	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, STEP); var t := Time.get_ticks_usec(); cast._process(STEP); worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
+	if ears: listen()
 
 ## Kilometres where this kind of scene has its place, spread over the drive.
 func spots(id: String) -> Array:
@@ -79,6 +83,7 @@ func one(id: String) -> void:
 		tries += 1; start(id, km); for i in 240: frame()
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); worst = 0.0; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var x: Dictionary = core.events.play(id, core.local)
 		if x.is_empty(): say = "no such event"; break
+		heard = {}
 		x.t1 = minf(x.t1, x.t0 + 150.0)                    # the lights of the feast days last ten minutes and more: here two and a half
 		var can := ev.can(id); var began := -1.0; var s := {}; var seen := 0.0; var big := 0.0; var near := 1e9; var first := -1.0; var gap := 1e9; var stood := 0.0; var t := 0.0; var over := false; var v0: float = m.director.ego().speed
 		while t < 420.0:
@@ -106,8 +111,17 @@ func one(id: String) -> void:
 		if stood > 61.0: faults.append("stood %.0f s" % stood)
 		if seen < BRIEF.get(id, 2.5): faults.append("seen only %.1f s" % seen)
 		if not faults.is_empty(): bad += 1
-		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s, script %4.1f ms at worst%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, worst, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s, script %4.1f ms at worst%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, worst, "  <- " + ", ".join(faults) if not faults.is_empty() else ""])
+		for h: String in heard: print("       heard %-16s loudest %5.1f dB, nearest %4.0f m, pitch %.3f to %.3f" % [h, linear_to_db(maxf(heard[h][0], 1e-5)), heard[h][1], heard[h][3], heard[h][2]])
+		return
 	bad += 1; print("FAIL %-24s did not begin at %s: %s" % [id, places, say])
+
+## The loudest voice of each kind right now, as Godot will play it (its own distance law), and the shift of the pitch.
+func listen() -> void:
+	ears._move(STEP); var here: Vector3 = m.cam.global_position
+	for key: Variant in ears._movers:
+		var q: Object = ears._movers[key]
+		for x: Array in q.parts: var p: AudioStreamPlayer3D = x[0]; var d := p.global_position.distance_to(here); var g := p.volume_linear * minf(1.0, p.unit_size / maxf(d, 0.1)) * maxf(0.0, 1.0 - d / p.max_distance); var h: Array = heard.get_or_add(p.get_meta("id"), [0.0, 9e9, 0.0, 9.0]); heard[p.get_meta("id")] = [maxf(h[0], g), minf(h[1], d), maxf(h[2], q.shift), minf(h[3], q.shift)]
 
 func count() -> int: return cast.events.find_children("*", "", true, false).size()
 
