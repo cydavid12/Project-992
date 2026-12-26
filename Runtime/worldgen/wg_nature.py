@@ -172,6 +172,44 @@ def place(slug):
     return R
 
 
+GAP = {"oo": 10.0, "op": 6.0, "pp": 5.0, "grape": 2.4}                     # least metres between two live oaks, an oak and a palm, two palms; sea grape: times its scale
+
+
+def thin(R):
+    """True for every plant that stays. The laser scan splits one crown into several trees and lists what stands in a private garden behind the row: planted as they are, crowns stood in each other, hid the city and cost the most time of all.
+    The tallest is chosen first, then whoever has a real street's distance to all chosen before. A tree pit goes with its tree. The same input gives the same answer."""
+    from scipy.spatial import cKDTree
+    xy = np.array([q[1:3] for q in R], float).reshape(-1, 2)
+    kind = np.array([q[0].split("|")[0] for q in R])
+    sc = np.array([q[5] for q in R], float)
+    keep = np.ones(len(R), bool)
+    H = sizes()
+    for group in (np.flatnonzero(np.isin(kind, TALL)), np.flatnonzero(kind == "seagrape")):
+        if len(group) < 2:
+            continue
+        high = np.array([H.get(kind[i], (9, 3))[0] for i in group]) * sc[group]
+        t = cKDTree(xy[group])
+        oak = kind[group] == "liveoak"
+        grape = kind[group[0]] == "seagrape"
+        gone, chosen = np.zeros(len(group), bool), np.zeros(len(group), bool)
+        for a in np.lexsort((xy[group, 1], xy[group, 0], -np.round(high, 1))):
+            if gone[a]:
+                continue
+            chosen[a] = True
+            for b in t.query_ball_point(xy[group[a]], 10.0 if not grape else 6.0):
+                d = math.hypot(*(xy[group[a]] - xy[group[b]]))
+                need = GAP["grape"] * (sc[group[a]] + sc[group[b]]) / 2 if grape else GAP["oo" if oak[a] and oak[b] else "op" if oak[a] or oak[b] else "pp"]
+                if not chosen[b] and d < need:
+                    gone[b] = True
+        keep[group[gone]] = False
+    left, out = np.flatnonzero(keep & np.isin(kind, TALL)), np.flatnonzero(~keep & np.isin(kind, TALL))
+    pits = np.flatnonzero(kind == "tree_pit")
+    if len(pits) and len(out):
+        near = cKDTree(xy[left]).query(xy[pits])[0] if len(left) else np.full(len(pits), 1e9)
+        keep[pits[(cKDTree(xy[out]).query(xy[pits])[0] < 1) & (near > 1)]] = False
+    return keep
+
+
 def write(slug):
     R = json.load(open(C.out(slug, "plants.json")))
     f = C.out(slug, "seen_plants.npz")
@@ -189,6 +227,10 @@ def write(slug):
     G, K = wg_state.load(slug)
     inside = np.unique(K.tree.query(shapely.points(np.array([q[1:3] for q in R])), predicate="within")[0])
     keep[inside] = False
+    i = np.flatnonzero(keep)
+    slim = thin([R[a] for a in i])
+    keep[i[~slim]] = False
+    print(int((~slim).sum()), "of", len(i), "stood too close to a neighbour: out")
     print(len(inside), "stood in a house: out")
     raw, out = C.out(slug, "nature_raw", "x")[:-2], os.path.join(C.ROOT, "cache", "worlds", slug, "nature")
     by = {}

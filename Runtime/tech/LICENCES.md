@@ -1,21 +1,29 @@
 # Licences
+`python3 Runtime/tech/check_assets.py` passes (0 faults, 25 December 2026; it had 18). `--write` makes `Runtime/app/CREDITS.txt` again, `--online` opens the model pages. `validate.py` and `package_mac.sh` stop on a fault. Proof of the check itself: `python3 Runtime/tech/test_assets.py`. File reads only: 0 texture reads, passes and triangles.
 
-`python3 Runtime/tech/check_assets.py` then `--credits` (the text to ship, 159 lines) or `--online` (re-open model pages). It is not in `build.sh` or `steps.json`. Do not run it to switch it off. Cost: file reads only. Texture reads 0, passes 0, triangles 0. No pictures: this job is not a render.
+## The rules
+- One table, one header: `Runtime/ASSETS.csv`. Programs write rows only with `assets.put(track, rows)` (`Runtime/tech/assets.py`). A row is known by name and track. After any change: `check_assets.py --write`.
+- **After a merge conflict in the table or in CREDITS.txt**: take one whole side, add the missing rows, run `--write`. Never keep two headers.
+- New picture, model or font in `Runtime` that git keeps: a row first, or the package stops. A row may speak for a folder: "34 pictures (Runtime/facades/mural_src)"; the number has to be right.
+- Free map licences only with their notice: Copernicus DEM (two sentences), Sentinel ("Contains modified Copernicus Sentinel data [Year]"), swisstopo ("©swisstopo"), Japan PDL.
+- Real hotel, sponsor and brand names are refused in path labels and in the sign word lists named in `SIGNS`.
 
-This tree fails, 18 faults. `Runtime/ASSETS.csv` has 794 rows in six tables (headers at 1, 19, 261, 382, 400, 642). 360 names repeat, and "Miami laser heights" is twice in the last table. Do not delete rows; one writer should emit one schema. Eighteen aerial names are in the scans column order (first at line 243), so the licence cell is a credit sentence and the source is not a link.
+## What became of the 18
+| Fault | Now |
+|---|---|
+| 10 scans carrying product names (8 faults) | on licence hold in `review.tsv`: out of catalogue, table, build and credits; the picks stay. No part placed any of them. Scooters: `Runtime/vehicle` has unbranded ones |
+| six tables, 18 shifted aerial rows, repeated names (4) | one table, 794 rows became 440; no source was lost |
+| Copernicus notice, font authors (2) | whole notice; one row per font with its designer and copyright line from the font's own file |
+| no rows for murals and skyline (2) | rows added. Origin of the 34 paintings: drawn for this project with the image tool of the Grok helper (`Shared/STATE.md`, 19:21 UTC). All 34 and their lower corners at full size looked at: no signature, logo, lettering or known character |
+| Fontainebleau in two path files (2) | neutral labels, also for Carlyle, Kaseya, Biltmore, One Thousand Museum, CocoWalk, Burj Al Arab, Atlantis, Grimsel Hospiz |
 
-Opened and matching the claim: OSM is ODbL (credit, and share-alike if the database is redistributed). Overture buildings are ODbL because they include OSM. USGS-authored work is US public domain; do not use the USGS logo. Poly Haven and ambientCG are CC0. OFL 1.1 needs no credit for pixels; shipping a font file would. Godot is MIT. `--online` opened all 223 catalog models: Sketchfab slug and author matched, Poly Haven authors matched, and the seven Gazebo models are CC BY 4.0.
+Found besides: three more scans with other people's street art or posters (held); shop sign "ROYAL PALM" and magazine "TIDES" are real hotels of Miami Beach (renamed); no rows for Open-Meteo weather (CC BY 4.0, so a credit is due), star catalogue, Terrain Tiles, NOAA sea floor, DejaVu letters and the land data of other places (added); `nature/refs.py` let CC BY-SA pass (fixed, look-only pictures).
 
-Not in the allowed set. Copernicus DEM (licence PDF and the data-space page) is free and allows adaptation; IP stays with Airbus and DLR. Modified data needs both: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved." and "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30." The CSV has only the first. Sentinel (EU legal notice) needs "Contains modified Copernicus Sentinel data [Year]" when modified. swisstopo OGD 1.3.2021 allows commercial use if the source is "©swisstopo" or "Federal Office of Topography swisstopo". Keep each only with that notice, or replace it. Japan Public Data License 1.0 is compatible with CC BY 4.0, but the GSI row is still column-shifted. NYC Open Data was accepted by the user on 25 December 2026: keep "City of New York".
-
-No row: 34 files in `Runtime/facades/mural_src` (no EXIF; `letter_ground`, `market`, `face_style` and `dancer` opened, no signature, logo or named character; the other 30 not opened) and `Runtime/skyline/tex/0.png`–`7.png` plus `pack.bin`. Propose an own-work skyline row that also credits OSM, and a mural row only after origin is confirmed. `Runtime/app` has no media. `cache/scans/out` is not here. The font row names a file instead of an author. BSD for embreex and numba is only "as stated"; those tools are not shipped and the package pages were not opened.
-
-In the catalog, review yes, do not delete: Hefty waste basket, two Ecoforms pots, Down To Earth pot, Room Essentials mug, Cole Hardware bowl, Provence towel, Derbi moped, two Vespa scooters (notes already say paint the badge over). 94 picks are not in the catalog, including Threshold and a Target basket. Do not fetch them. The route label Fontainebleau is in `Runtime/director/paths/points.json` and the app copy. `World/geo_sources.json` records Delano, Faena, Hilton, Marriott and Setai: do not letter them. The car badge and the plate RXK 723 stay. No character or film names in text.
-
-Do not bake. `Runtime/reference/sequences.csv`, `Runtime/light/test/sheet.py`, `Runtime/recon/refs_fetch.py` and `Runtime/streets/REPORT.md` are CC BY-SA. `Runtime/nature/refs.py` treats any licence string that starts with "CC BY" as free, so CC BY-SA passes that filter.
-
-Private data: no personal mail and no live token in text files. `.git` line 1 is a home path (the worktree pointer). Do not copy it into the app. `/home/user` in docs is a generic root. `Tools/nv/run.sh` uses a stand-in key.
-
-Credits, beside the engine `LICENCES.txt` from `tools/license.gd`: © OpenStreetMap contributors, ODbL. Overture buildings, ODbL: © OpenStreetMap contributors, Overture Maps Foundation, Microsoft, Google, Esri Community Maps contributors. USGS and NOAA, US public domain. CC0: Poly Haven and ambientCG (Lennart Demes). CC BY 4.0: every attribution cell (`--credits` prints them). Fonts as pixels only: Overpass OFL-1.1 (Delve Withrington, Dave Bailey, Thomas Jockin); Google Fonts OFL-1.1 Pacifico, Bebas Neue, DM Serif Display, Oswald, Dela Gothic One, Yuji Boku, Caveat Brush, Noto Sans JP, Limelight, Monoton, UnifrakturCook, Reem Kufi, Josefin Sans, Lobster; Yellowtail Apache-2.0. Own work: car, sound, plants, street kit, sign faces. Copernicus, Sentinel and swisstopo stay out of that list until the notices above are accepted.
-
-Not checked: each font's copyright file, the pypi BSD texts, the Sentinel year on the rasters, mural pixels beyond those four, whether the route label is drawn, and the built city. `Runtime/tech/test_build.py` passed. `validate.py` was not changed and was not re-run.
+## Still open, honestly
+- The Bright Star Catalogue's page names no licence. Only facts are used (positions, brightness), with credit. The owner accepted the New York data (no named licence) on 25 December 2026.
+- Who owns pictures of an image tool is not settled everywhere; private use is not affected as far as known. The tool's terms were not opened here.
+- Not opened again here (hosts closed): Sketchfab, Poly Haven, Copernicus, Open-Meteo and NOAA pages. The earlier `--online` run matched all 223 models. The Open-Meteo, ERA5 and EOX lines rest on what our own fetch files state.
+- The links in the credits of CC BY models hold the makers' own titles; that is asked for by the licence.
+- The name lists know what was written into them; they cannot see a name painted inside a scan. The built city was not here.
+- CC BY-SA photographs in `Runtime/reference/sequences.csv`, `light/test/sheet.py`, `recon/refs_fetch.py`, `streets/REPORT.md` are for looking only. Never bake them.
+- `World/geo_sources.json` records real hotel names as map facts: never letter them.

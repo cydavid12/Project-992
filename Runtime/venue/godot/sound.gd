@@ -8,20 +8,39 @@ const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 
 ## Streets of Miami where people sit and stroll, in world metres (x, z): [area, how busy, busiest hour, music through the walls at night].
 const STREETS := [[Rect2(2930, -1260, 340, 1540), 1.0, 21.5, 1.0], [Rect2(-3860, -3450, 260, 1260), 0.7, 21.0, 0.6], [Rect2(-3260, 600, 460, 1550), 0.5, 18.5, 0.15], [Rect2(3300, -4100, 480, 2900), 0.35, 19.0, 0.2], [Rect2(-2800, -500, 330, 700), 0.4, 17.0, 0.0]]
 const TOWERS := Rect2(-3420, -1050, 960, 3150)          # downtown and Brickell: house fronts throw the sound back
-## Other people's vehicles: their own engine beside the tyres. Everything not named is an ordinary car.
-const MOTORS := {"city_bus": "veh_diesel", "coach": "veh_diesel", "box_truck": "veh_diesel", "delivery_van": "veh_diesel", "motorcycle": "veh_moto", "scooter": "veh_moto", "exotic_mid": "veh_exotic", "exotic_gt": "veh_exotic"}
+## What moves and is heard from where it is: kind -> [loop, full loudness within so many metres, silent beyond, gain, speed of the loop]. Everything not named is an ordinary car.
+const MOTORS := {"car": ["veh_petrol", 4.0, 70.0, 1.0, 1.0], "city_bus": ["veh_diesel", 4.0, 80.0, 1.0, 1.0], "coach": ["veh_diesel", 4.0, 80.0, 1.0, 1.0], "box_truck": ["veh_diesel", 4.0, 80.0, 1.0, 1.0], "delivery_van": ["veh_diesel", 4.0, 70.0, 0.9, 1.1],
+	"motorcycle": ["veh_moto", 6.0, 160.0, 1.0, 1.0], "scooter": ["veh_moto", 3.0, 60.0, 0.7, 1.5], "exotic_mid": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "exotic_gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "exotic": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "wedge": ["veh_exotic", 7.0, 180.0, 1.0, 1.1], "hyper": ["veh_exotic", 7.0, 180.0, 1.0, 1.15],
+	"gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "roadster": ["veh_exotic", 6.0, 160.0, 0.9, 1.0], "classic": ["veh_petrol", 7.0, 120.0, 1.3, 0.8], "speaker": ["speaker_music", 7.0, 130.0, 0.8, 1.0],
+	"helicopter": ["heli_loop", 70.0, 1100.0, 0.7, 1.0], "seaplane": ["prop_loop", 55.0, 800.0, 0.6, 1.0], "airship": ["prop_loop", 30.0, 500.0, 0.4, 0.7], "airboat": ["prop_loop", 40.0, 600.0, 0.8, 1.15], "airliner": ["jet_loop", 170.0, 2600.0, 0.8, 1.0],
+	"boat_speed": ["boat_loop", 35.0, 600.0, 0.8, 1.0], "boat_yacht": ["veh_diesel", 14.0, 260.0, 0.6, 0.7], "boat_fishing": ["veh_diesel", 14.0, 260.0, 0.7, 0.8], "boat_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.6], "boat_big_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.5]}
+const SILENT := ["drone", "balloon", "boat_longship"]
+const SIREN := [13.0, 480.0, 0.75]      # full within 13 m (never louder than that: this is a wallpaper), gone at 480 m
+const MOST := 12                         # moving things heard at once, the traffic's nearest five among them
 const LINING := {"tokyo": "ir_tiled", "new-york": "ir_tiled", "nocturne": "ir_brick", "norway": "ir_rock", "iceland": "ir_rock", "amalfi": "ir_rock", "elysium": "ir_rock", "dubai": "ir_steel"}
-## Event id contains the word -> [sound, gain, moving]. Only what would be heard from the road; anything else stays silent.
-const CUES := [["police_passes", "siren_pass", 0.8], ["villain_chase", "siren_pass", 0.6], ["waterspout", "thunder_roll", 0.4], ["flamingos", "wing_flap_far", 0.6], ["supercar_falls", "supercar_overtake", 0.7], ["supercar_pass", "supercar_overtake", 1.0], ["supercar_convoy", "supercar_overtake", 1.0], ["supercar_parade", "supercar_oncoming", 0.8], ["gold_supercar", "supercar_overtake", 0.8], ["classic_r", "supercar_oncoming", 0.7],
-	["helicopter", "helicopter_pass", 0.8], ["seaplane", "helicopter_pass", 0.4], ["aircraft_low", "jet_pass", 1.0], ["steam_train", "train_horn", 0.8], ["freight_train", "evt_train_pass", 1.0], ["train_passes", "evt_train_pass", 1.0], ["metro", "evt_train_pass", 0.6], ["ghost_tram", "rail_joint_clack", 0.7],
-	["speedboat", "boat_pass", 0.8], ["airboat", "boat_pass", 1.0], ["fishing_boat", "boat_pass", 0.4], ["ferry", "ship_horn_far", 0.7], ["boat_aground", "ship_horn_far", 0.6], ["seabirds", "gulls_far", 1.0], ["bird_flock", "wing_flap_far", 0.6], ["pigeons", "wing_flap_far", 1.0], ["elysium_birds", "wing_flap_far", 0.8],
-	["whale", "whale_breath", 0.9], ["orca", "whale_breath", 0.9], ["dolphins", "whale_breath", 0.4], ["fireworks", "firework_far", 0.9], ["crash", "crash_metal", 0.5], ["junction_bump", "crash_metal", 0.5], ["spin", "tyre_screech", 0.5], ["clock_strikes", "clock_strike", 0.9], ["powder_slide", "avalanche_rumble", 0.6], ["glacier_calves", "avalanche_rumble", 0.8], ["cab_gridlock", "car_horn_far", 0.6]]
+## Event id contains the word -> [sound, gain]. Only what would be heard from the road and does not move (cars, sirens, boats and aircraft: MOTORS); wrecks bang by themselves (cast/events.gd, bangs), fireworks and thunder come from cast/heavens.gd.
+const CUES := [["villain_chase", "supercar_overtake", 0.6], ["waterspout", "thunder_roll", 0.4], ["flamingos", "wing_flap_far", 0.6],
+	["steam_train", "train_horn", 0.8], ["freight_train", "evt_train_pass", 1.0], ["train_passes", "evt_train_pass", 1.0], ["metro", "evt_train_pass", 0.6], ["ghost_tram", "rail_joint_clack", 0.7],
+	["ferry", "ship_horn_far", 0.7], ["boat_aground", "ship_horn_far", 0.6], ["seabirds", "gulls_far", 1.0], ["bird_flock", "wing_flap_far", 0.6], ["pigeons", "wing_flap_far", 1.0], ["flamingos", "wing_flap_far", 0.6], ["elysium_birds", "wing_flap_far", 0.8],
+	["whale", "whale_breath", 0.9], ["orca", "whale_breath", 0.9], ["dolphins", "whale_breath", 0.4], ["clock_strikes", "clock_strike", 0.9], ["powder_slide", "avalanche_rumble", 0.6], ["glacier_calves", "avalanche_rumble", 0.8], ["cab_gridlock", "car_horn_far", 0.6]]
+const ECHO := ["engine", "road", "events"]
 var main: Node3D
 var venue: Node3D
 var list := {}
 var volume := 0.5                    # the user's choice, 0..1
 var muted := true
-var quiet_start := 0.0               # opens over four seconds the first time it is heard
+var quiet := 1.0                     # the reactions' wish (core/wallpaper.gd)
+var engine_share := 1.0              # 0: the start show has not let the engine catch yet
+var held := false                    # paused or covered
+var live := false                    # false: no player, no stream, no bus, no effect exists
+var _level := 0.0                    # the switch, 0..1, faded in _process
+var _slow := true                    # opens over four seconds the first time
+var _amp := AudioEffectAmplify.new() # glides between two values inside the engine; a bus volume jumps
+var _lim := AudioEffectHardLimiter.new()
+var _ring := 0.0                     # seconds the echo is still kept after the last tunnel
+var _singles: Array = []             # [player, seconds left]
+var _soon: Array = []                # once() calls whose file is still being read
+var _asked := {}
 var scene := {}                      # what was last played, for tests
 var _voice := {}                     # id -> {node, gain, idle}
 var _engine: Array = []
@@ -37,13 +56,14 @@ var _worked := 0.0
 var _rpm := 900.0
 var _tunnel := 0.0
 var _started := false
-var _passing: Array = []             # {node, id}
+var _movers := {}                    # key -> Mover
+var _ear := Vector3.INF              # the camera in world metres, and how it moves
+var _ear_v := Vector3.ZERO
 var _heard := {}
 var _reverb := AudioEffectReverb.new()
 var _rng := RandomNumberGenerator.new()
 var _wait := {}
 var _soft := 0.0
-var _strikes := -1                   # lightning the weather has counted so far; -1: not looked yet
 var _decks := {}                     # sound_decks_<place>.json
 var _decks_of := ""
 var _under := 0.0                    # 0..1 below a bridge deck
@@ -57,23 +77,50 @@ var _sea := {"d": [], "bay": [], "dir": 0, "sea": 9999.0, "water": 9999.0, "to":
 var _pan := AudioEffectPanner.new()
 
 func _ready() -> void:
+	set_process(false)
 	if not FileAccess.file_exists(DIR + "list.json"): return
 	list = JSON.parse_string(FileAccess.get_file_as_string(DIR + "list.json"))
+	for id: String in list: if String(list[id].kind).begins_with("engine") and list[id].has("rpm") and list[id].get("loop", false): _engine.append(id)
+
+## Buses and effects exist only while something is heard. Off, the engine has nothing to mix.
+func _open() -> void:
+	live = true; _level = 0.0; _amp.volume_db = -80.0; _lim.ceiling_db = -3.0; _reverb.dry = 1.0; _reverb.wet = 0.0; _ring = 0.0; _ear = Vector3.INF; _wait.clear(); _heard.clear()
 	for b: String in LEVEL:
 		var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, "venue_" + b); AudioServer.set_bus_volume_db(i, LEVEL[b]); AudioServer.set_bus_send(i, "Master")
-		if b in ["engine", "road", "events"]:
-			var r := _reverb; if AudioServer.get_bus_effect_count(i) == 0: AudioServer.add_bus_effect(i, r)
-	AudioServer.add_bus_effect(AudioServer.get_bus_index("venue_sea"), _pan)
-	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -3.0; AudioServer.add_bus_effect(0, lim)
-	_reverb.dry = 1.0; _reverb.wet = 0.0
-	for id: String in list: if String(list[id].kind).begins_with("engine") and list[id].has("rpm") and list[id].get("loop", false): _engine.append(id)
-	for i in 5:
-		var p := AudioStreamPlayer3D.new(); p.bus = "venue_road"; p.unit_size = 5.0; p.max_distance = 90.0; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP; p.max_db = 0.0; add_child(p)
-		var m := AudioStreamPlayer3D.new(); m.bus = "venue_road"; m.unit_size = 4.0; m.max_distance = 70.0; m.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; m.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP; m.max_db = 0.0; add_child(m); _passing.append({"node": p, "motor": m, "id": null})
+		if b in ECHO: AudioServer.add_bus_effect(i, _reverb); AudioServer.set_bus_effect_enabled(i, 0, false)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("venue_sea"), _pan); AudioServer.add_bus_effect(0, _amp); AudioServer.add_bus_effect(0, _lim); AudioServer.set_bus_mute(0, false)
+	var sky: Node = get_tree().get_first_node_in_group("heavens"); if sky: sky.due()      # thunder that nobody fetched while it was off
+	set_process(true)
+
+func _shut() -> void:
+	live = false; set_process(false); AudioServer.set_bus_mute(0, true)
+	for n: Node in get_children(): n.queue_free()
+	_voice.clear(); _movers.clear(); _singles.clear(); _soon.clear(); _want.clear(); _stream.clear()
+	for f: String in _asked: if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(f)
+	_asked.clear()
+	for k in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1): if AudioServer.get_bus_effect(0, k) in [_amp, _lim]: AudioServer.remove_bus_effect(0, k)
+	for i in range(AudioServer.bus_count - 1, 0, -1): if AudioServer.get_bus_name(i).begins_with("venue_"): AudioServer.remove_bus(i)
+
+## Paused, asleep or covered by a full-screen app. The drive stands still then, but this node goes on until it is silent.
+func hold(on: bool) -> void: held = on
+func wanted() -> bool: return not muted and not held
+func _process(delta: float) -> void:
+	_settings(); var on := wanted()
+	_level = move_toward(_level, 1.0 if on else 0.0, minf(delta, 0.25) / (4.0 if on and _slow else 1.2 if on else 0.5))
+	if _level >= 1.0: _slow = false
+	_amp.volume_db = linear_to_db(maxf(0.0001, volume * volume * 1.6 * _level * _level * quiet))
+	if not on and _level <= 0.0: _shut()
 
 func has(id: String) -> bool: return list.has(id) and not String(list[id].kind).begins_with("impulse")
+## Read in a thread, so that a new sound never holds up a picture. null: not there yet.
 func _get_stream(id: String) -> AudioStream:
-	if not _stream.has(id): _stream[id] = load(DIR + id + ".res") if has(id) else null
+	if _stream.has(id): return _stream[id]
+	if not has(id): return null
+	var f := DIR + id + ".res"
+	if not _asked.has(f): _asked[f] = true; ResourceLoader.load_threaded_request(f); return null
+	var how := ResourceLoader.load_threaded_get_status(f)
+	if how == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return null
+	_asked.erase(f); _stream[id] = ResourceLoader.load_threaded_get(f) if how == ResourceLoader.THREAD_LOAD_LOADED else null
 	return _stream[id]
 
 static func smooth(a: float, b: float, x: float) -> float: return smoothstep(a, b, x)
@@ -87,28 +134,31 @@ static func trapezoid(x: float, b: Array) -> float:
 func _loop(id: String, bus: String, gain: float, rate := 1.0) -> void:
 	if has(id): _want[id] = [bus, gain, rate]
 
-func once(id: String, gain := 1.0, bus := "events", rate := 1.0) -> void:
-	if not has(id) or muted or gain < 0.02: return
-	var p := AudioStreamPlayer.new(); p.stream = _get_stream(id); p.bus = "venue_" + bus; p.volume_linear = gain; p.pitch_scale = rate; add_child(p); p.play(); p.finished.connect(p.queue_free); scene["once"] = id
+func once(id: String, gain := 1.0, bus := "events", rate := 1.0, late := 0.0) -> void:
+	if live and has(id) and gain >= 0.02 and _soon.size() < 40: _soon.append([id, gain, bus, rate, late])
+
+func _play_singles(dt: float) -> void:
+	for q: Array in _singles: q[1] -= dt; if q[1] <= 0.0: q[0].queue_free()      # not by `finished`: it never comes when the sound device goes away
+	_singles = _singles.filter(func(q: Array) -> bool: return q[1] > 0.0); var rest := []
+	for q: Array in _soon:
+		q[4] -= dt; var s := _get_stream(q[0])
+		if q[4] > 0.0 or s == null and q[4] > -2.0: rest.append(q); continue      # not due, or its file is still being read
+		if s == null: continue
+		if _singles.size() >= 14: continue
+		var p := AudioStreamPlayer.new(); p.stream = s; p.bus = "venue_" + q[2]; p.volume_linear = q[1]; p.pitch_scale = q[3]; add_child(p); p.play(); _singles.append([p, float(list[q[0]].get("seconds", 30.0)) / float(q[3]) + 0.5]); scene["once"] = q[0]
+	_soon = rest
 
 func _settings() -> void:
-	var s: Object = venue.settings; var was := muted
+	var s: Object = venue.settings
 	if s and not main.opt.has("sound"): muted = not s.values.audio; var c: Node = venue.part("collection"); volume = c.choice.volume if c else 0.5
 	else: muted = not main.opt.has("sound"); volume = main.opt.num("sound", 0.5)
-	if was and not muted: quiet_start = 0.0
-	AudioServer.set_bus_mute(0, muted)
 
 func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	if list.is_empty() or delta <= 0.0: return
-	_settings()
-	if muted:
-		if not _voice.is_empty():
-			for v: Dictionary in _voice.values(): v.node.queue_free()
-			_voice.clear(); _stream.clear()
-			for q: Dictionary in _passing: q.node.stop(); q.motor.stop(); q.id = null
-		_strikes = -1; return
-	quiet_start = minf(1.0, quiet_start + delta / 4.0); _want = {}; var dt := minf(delta, 0.1)
-	AudioServer.set_bus_volume_linear(0, volume * volume * 1.6 * (0.2 + 0.8 * quiet_start))
+	if not live:
+		_settings(); if not wanted(): return
+		_open()
+	_want = {}; var dt := minf(delta, 0.1)
 	var v := maxf(e.speed, 0.0); var a: float = e.get("accel", 0.0); var hour: float = main._clock().second_of_day / 3600.0
 	# ---- engine: the load needed to hold or gain this speed (rolling, air, mass), then layers by revolutions and load
 	var need := (a + 0.13 + 0.00042 * v * v) / maxf(1.2, 9.5 - 0.11 * v); var throttle := clampf(need + 0.13, 0.0, 1.0) * smoothstep(-0.45, -0.12, a)      # holding a speed is part load, not a lifted foot
@@ -129,7 +179,7 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	for id: String in _engine:
 		var q: Dictionary = list[id]; var k := trapezoid(_rpm, q.blend_rpm) * (trapezoid(_load, q.blend_throttle) if q.has("blend_throttle") else 1.0)
 		if k > 0.001: g[id] = k; sum += k * k
-	for id: String in g: _loop(id, "engine", g[id] / sqrt(maxf(sum, 0.25)) * torque * (0.55 + 0.45 * _load), clampf(_rpm / float(list[id].rpm), 0.5, 2.0))
+	for id: String in g: _loop(id, "engine", g[id] / sqrt(maxf(sum, 0.25)) * torque * (0.55 + 0.45 * _load) * engine_share, clampf(_rpm / float(list[id].rpm), 0.5, 2.0))
 	# ---- tyres and wind
 	var at: Vector3 = Vector3(main.origin[0], main.origin[1], main.origin[2]) + main.cam.global_position; _surroundings(at, dt, v)
 	var wet := clampf(w.get("wetness", 0.0), 0.0, 1.0) * (1.0 - 0.7 * _tunnel); var snow: float = clampf(w.get("snow_road", w.get("snow", 0.0)), 0.0, 1.0) * (1.0 - _tunnel); var ref := v / 22.0; var slow := 1.0 - smooth(8.0, 13.0, v); var dry := (1.0 - 0.6 * wet) * (1.0 - snow); var rate := clampf(0.85 + 0.15 * ref, 0.8, 1.25)
@@ -140,8 +190,10 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	# ---- weather
 	var rain := clampf(w.get("rain", 0.0), 0.0, 1.0); var heavy := smooth(0.35, 0.85, rain)
 	_loop("rain_light", "weather", sqrt(rain) * sqrt(1.0 - heavy) * open); _loop("rain_heavy", "weather", sqrt(heavy) * open)
+	_loop("rain_roof", "weather", 0.45 * sqrt(rain) * open * (1.0 - 0.7 * smooth(6.0, 22.0, v)))      # on the car in front of us, heard while it is slow
 	if float(e.get("wipers", 0.0)) > 0.0 and _every("wiper", 1.4 / maxf(e.wipers, 0.4)): once("wiper_sweep", 0.12, "weather")
-	_thunder(int(w.get("lightning", 0)))
+	var sky: Node = get_tree().get_first_node_in_group("heavens")      # thunder and bangs, each when its sound has travelled here from its flash (cast/heavens.gd)
+	if sky: for q: Array in sky.due(): once(q[0], q[1] * open, "weather", _rng.randf_range(0.9, 1.12) if q[0] == "firework_far" else 1.0)      # a dozen shells must not be one recording
 	# ---- the place: its bed by hour and season of traffic, hushed by rain; distant single sounds now and then
 	var h := int(hour) % 24; var busy: float = lerpf(HOURS[h], HOURS[(h + 1) % 24], fposmod(hour, 1.0)); var slug: String = main.slug; var town := slug in CITY
 	_loop("place_" + slug, "place", (sqrt(busy) if town else 0.8) * open * (1.0 - 0.35 * rain))
@@ -162,26 +214,11 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 		if _reverb.wet < 0.01: _reverb.predelay_msec = clampf(2000.0 * (_clear if _under > 0.01 else 11.0) / 340.0, 20.0, 90.0)
 		var rt := lerpf(1.3, room_seconds(_clear), _under); _reverb.room_size = lerpf(_reverb.room_size, clampf((pow(10.0, -3.0 * 0.0311 / rt) - 0.7) / 0.28, 0.1, 0.95), minf(1.0, dt * 6.0)); _reverb.damping = lerpf(0.65, 0.4, _under)
 	_loop("deck_above", "place", 0.8 * _under * sqrt(busy))
+	_ring = 3.0 if maxf(_tunnel, maxf(_under, _walls)) > 0.001 else maxf(0.0, _ring - dt)      # three seconds for the tail, then the echo costs nothing
+	for b: String in ECHO: var i := AudioServer.get_bus_index("venue_" + b); if AudioServer.is_bus_effect_enabled(i, 0) != (_ring > 0.0): AudioServer.set_bus_effect_enabled(i, 0, _ring > 0.0)
 	_reverb.wet = maxf(0.33 * _tunnel, maxf(0.27 * _under, 0.05 * _walls)); _reverb.dry = 1.0 - 0.15 * _tunnel; _reverb.hipass = 0.15
-	_traffic(delta); _events(e); _mix(dt)
-	scene.merge({"rpm": _rpm, "load": _load, "speed": v, "tunnel": _tunnel, "voices": _voice.size(), "wet": wet, "rain": rain, "busy": busy, "place": slug, "under": _under, "walls": _walls, "sea_m": _sea.sea, "water_m": _sea.water}, true)
-
-## ---- lightning: the weather only counts strikes. Where each one falls follows from its number, so a picture of it can ask for the same place.
-static func strike(n: int) -> Dictionary:
-	var r := RandomNumberGenerator.new(); r.seed = hash("strike %d" % n); var m := 700.0 * exp(r.randf() * 2.75); return {"metres": m, "bearing": r.randf() * TAU, "seconds": m / 340.0}
-## The recording that fits the distance and how loud. The nearest crack is held back: this is a wallpaper.
-static func clap(metres: float) -> Array:
-	if metres < 1000.0: return ["thunder_near", 0.5]
-	if metres < 1900.0: return ["thunder_mid", clampf(1500.0 / metres, 0.6, 1.0) * 0.75]
-	if metres < 3300.0: return ["thunder_mid_b", clampf(2400.0 / metres, 0.6, 1.0) * 0.8]
-	if metres < 6000.0: return ["thunder_far", clampf(4500.0 / metres, 0.7, 1.2) * 0.8]
-	return ["thunder_roll", clampf(8000.0 / metres, 0.6, 1.2) * 0.7]
-func _thunder(count: int) -> void:
-	var before := _strikes; _strikes = count
-	if before < 0 or count <= before or count - before > 3: return      # just switched on, or the clock jumped
-	for n in range(before + 1, count + 1):
-		var s := strike(n); var c := clap(s.metres); scene["strike"] = s
-		get_tree().create_timer(float(s.seconds)).timeout.connect(func() -> void: once(c[0], c[1] * (1.0 - 0.6 * maxf(_tunnel, 0.5 * _under)), "weather"))
+	_move(delta); _events(e); _play_singles(dt); _mix(dt)
+	scene.merge({"rpm": _rpm, "load": _load, "speed": v, "tunnel": _tunnel, "voices": _voice.size(), "movers": _movers.size(), "wet": wet, "rain": rain, "busy": busy, "place": slug, "under": _under, "walls": _walls, "sea_m": _sea.sea, "water_m": _sea.water}, true)
 
 ## ---- what stands around the listener
 ## Echo time under a deck `clear` metres above the road: the higher, the longer; the open sides swallow most of it.
@@ -291,33 +328,69 @@ func _mix(dt: float) -> void:
 ## Engine speed of another car, from its road speed: idling, or somewhere in the gear a driver would be in.
 static func revs(v: float) -> float: return 0.5 if v < 0.8 else 0.85 + 0.65 * fposmod(log(maxf(v, 2.5) / 2.5) / log(1.55), 1.0)
 
-## The nearest cars: tyres at their own speed and their engine, panned and Doppler-shifted. One in eight is electric and has no engine sound.
-func _traffic(dt: float) -> void:
-	var near := []; var c: Vector3 = main.cam.global_position
+## One thing that moves: its tyres, engine and siren as three voices, placed, dulled by distance and shifted by Doppler. The shift is worked out here from how fast the
+## gap to the ear changes: the engine's own tracking takes every new origin of the world for a jump at 9 km/s and does not know that we drive as well.
+class Mover extends RefCounted:
+	var at := Vector3.INF; var vel := Vector3.ZERO; var seen := 0; var gain := 0.0; var rev := 0.5; var own := 1.0; var shift := 1.0; var gone := 0.0
+	var linger := 0.5                    # seconds it is still heard, driving on, after it is no longer drawn or no longer among the nearest
+	var parts: Array = []                # [player, sound, gain, what]
+	func hear(p: Vector3, dt: float) -> void:
+		if seen > 0:
+			var v := (p - at) / maxf(dt, 0.001)
+			if v.length() < 130.0: vel = v if seen == 1 else vel.lerp(v, 1.0 - exp(-dt / 0.2))
+		at = p; seen += 1; gone = 0.0
+	static func doppler(way: Vector3, vel_: Vector3, ear_v: Vector3) -> float: return 343.0 / (343.0 + clampf((vel_ - ear_v).dot(way.normalized()), -110.0, 110.0))
+
+func _player(id: String, near: float, far: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new(); p.set_meta("id", id); p.bus = "venue_road"; p.unit_size = near; p.max_distance = far; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.max_db = 0.0; p.area_mask = 0; p.volume_linear = 0.0; add_child(p); return p
+
+func _mover(key: Variant, kind: String, siren: bool, event: String) -> Mover:
+	var m := Mover.new(); var h := absi(hash(key)); var q: Array = MOTORS.get(kind, MOTORS.car); m.own = 0.92 + 0.16 * ((h / 8) % 100) / 100.0; var wheels: bool = event == "" or not (kind.begins_with("boat") or kind in ["helicopter", "seaplane", "airship", "airboat", "airliner", "speaker"])
+	if wheels: m.parts.append([_player("road_dry", 5.0, 90.0), 1.0, "tyre"])
+	if event != "" or MOTORS.has(kind) or h % 8 != 0: m.parts.append([_player(q[0], q[1], q[2]), q[3], "motor" if wheels else "machine", q[4]])      # one car in eight is electric
+	if siren: m.parts.append([_player("siren_ambulance" if event.begins_with("ambulance") else "siren_police", SIREN[0], SIREN[1]), SIREN[2], "siren"])
+	m.linger = 0.5 if event == "" else 9.0; return m
+
+## The nearest five of the traffic and everything with an engine or siren among the moments (cast: heard()).
+func _move(delta: float) -> void:
+	var o := Vector3(main.origin[0], main.origin[1], main.origin[2]); var ear: Vector3 = main.cam.global_position + o; var dt := maxf(delta, 0.001)
+	if _ear != Vector3.INF and _ear.distance_to(ear) < 60.0 * maxf(1.0, dt * 2.0): _ear_v = _ear_v.lerp((ear - _ear) / dt, 1.0 - exp(-dt / 0.2))
+	_ear = ear; var near := []; var all := []
 	for id: Variant in main._traffic:
-		var n: Node3D = main._traffic[id]; var d := n.global_position.distance_to(c); if d < 60.0: near.append([d, id, n])
-	near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); near.resize(mini(near.size(), _passing.size())); var ids := near.map(func(q: Array) -> Variant: return q[1])
-	for s: Dictionary in _passing: if s.id != null and not s.id in ids: s.node.stop(); s.motor.stop(); s.id = null
-	for q: Array in near:
-		var slot := {}; for s: Dictionary in _passing: if s.id == q[1]: slot = s
-		var there: Vector3 = q[2].global_position
-		if slot.is_empty():
-			for s: Dictionary in _passing: if s.id == null: slot = s; break
-			slot.id = q[1]; slot.at = there; slot.v = 0.0; slot.rev = 0.5
-			var kind: String = str(q[2].get_meta("kind", "")); var h := absi(hash(q[1])); var motor: String = MOTORS.get(kind, "" if h % 8 == 0 else "veh_petrol"); slot.own = 0.9 + 0.2 * ((h / 8) % 100) / 100.0
-			for x: Array in [[slot.node, "road_dry"], [slot.motor, motor]]:
-				var a: AudioStreamPlayer3D = x[0]; a.stream = _get_stream(x[1]) if x[1] != "" else null; a.volume_linear = 0.0; a.global_position = there
-				if a.stream: a.play(_rng.randf() * 5.0)
-		var step := (there - Vector3(slot.at)).length(); slot.at = there
-		if step < 15.0: slot.v = lerpf(slot.v, minf(step / maxf(dt, 0.001), 45.0), 0.2)      # more is a new origin, not a speed
-		var p: AudioStreamPlayer3D = slot.node; p.global_position = there; p.volume_linear = lerpf(p.volume_linear, clampf(pow(slot.v / 22.0, 1.5), 0.0, 1.2), 0.2); p.pitch_scale = clampf(0.8 + 0.2 * slot.v / 22.0, 0.7, 1.3)
-		var m: AudioStreamPlayer3D = slot.motor
-		if m.stream: slot.rev = lerpf(slot.rev, revs(slot.v), 1.0 - exp(-dt / 0.25)); m.global_position = there; m.pitch_scale = slot.rev * slot.own; m.volume_linear = lerpf(m.volume_linear, 0.3 + 0.45 * smooth(0.5, 6.0, slot.v), 0.15)
+		var n: Node3D = main._traffic[id]; var p := n.global_position + o; var d := p.distance_to(ear) - (8.0 if _movers.has(id) else 0.0); if d < 60.0: near.append([d, id, p, str(n.get_meta("kind", "")), false, ""])
+	near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); near = near.slice(0, 5)
+	for n: Node in get_tree().get_nodes_in_group("sounding"): for q: Array in n.heard(): if not q[2] in SILENT: all.append([(q[1] as Vector3).distance_to(ear) * (0.2 if q[3] else 1.0), q[0], q[1], q[2], q[3], q[4]])
+	all.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); all = near + all.slice(0, MOST - near.size()); var now := {}
+	for q: Array in all:
+		now[q[1]] = true
+		if not _movers.has(q[1]):
+			if _movers.size() >= MOST + 6: continue
+			_movers[q[1]] = _mover(q[1], q[3], q[4], q[5])
+		_movers[q[1]].hear(q[2], dt)
+	var nearest := 9999.0
+	for key: Variant in _movers.keys():
+		var m: Mover = _movers[key]
+		if not now.has(key): m.gone += dt; m.at += m.vel * dt
+		m.gain = move_toward(m.gain, 0.0 if m.gone > 0.0 else 1.0, dt / (m.linger if m.gone > 0.0 else 0.6))
+		if m.gone > 0.0 and m.gain <= 0.0: for x: Array in m.parts: x[0].queue_free()
+		if m.gone > 0.0 and m.gain <= 0.0: _movers.erase(key); continue
+		var way := m.at - ear; var v := minf(m.vel.length(), 60.0); m.shift = lerpf(m.shift, Mover.doppler(way, m.vel, _ear_v), 1.0 - exp(-dt / 0.08)) if m.seen > 3 else Mover.doppler(way, m.vel, _ear_v); m.rev = lerpf(m.rev, revs(v), 1.0 - exp(-dt / 0.25))
+		for x: Array in m.parts:
+			var p: AudioStreamPlayer3D = x[0]; p.global_position = m.at - o; var g: float = x[1] * m.gain; var rate := 1.0
+			match x[2]:
+				"tyre": g *= clampf(pow(v / 22.0, 1.5), 0.0, 1.2); rate = clampf(0.8 + 0.2 * v / 22.0, 0.7, 1.3)
+				"motor": g *= 0.3 + 0.45 * smooth(0.5, 6.0, v); rate = m.rev * m.own * x[3]
+				"machine": rate = x[3] * (0.97 + 0.03 * m.own)
+				"siren": nearest = minf(nearest, way.length())
+			p.volume_linear = g; p.pitch_scale = clampf(rate * m.shift, 0.2, 3.0)
+			if p.stream == null: p.stream = _get_stream(p.get_meta("id")); if p.stream: p.play(_rng.randf() * p.stream.get_length())
+	scene.siren_m = nearest
 
 func _events(_e: Dictionary) -> void:
 	if not main.director.has_method("events"): return
 	var shown := {}                                           # an event is heard only when somebody really draws it (group event_player, rt/cast)
 	for n: Node in get_tree().get_nodes_in_group("event_player"): if n.has_method("showing"): for x: Dictionary in n.showing(): shown[x.id] = true
+	for n: Node in get_tree().get_nodes_in_group("event_player"): for q: Array in n.get("bangs") if n.get("bangs") else []: var d := (q[2] as Vector3).distance_to(_ear); once(q[0], q[1] * clampf(45.0 / maxf(d, 1.0), 0.15, 1.2), "events", 1.0, maxf(0.0, d / 343.0 - float(list.get(q[0], {}).get("sync_s", 0.0))))
 	for x: Dictionary in main.director.events():
 		if not shown.has(x.id): continue
 		var key := "%s %s" % [x.id, x.t0]
@@ -326,6 +399,6 @@ func _events(_e: Dictionary) -> void:
 		for q: Array in CUES:
 			if not String(x.id).contains(q[0]) or not has(q[1]): continue
 			var s: Dictionary = list[q[1]]; var far: float = float(s.get("distance_m", s.get("closest_m", 30.0))); var gain: float = q[2] * clampf(far / maxf(x.distance, 1.0), 0.3, 1.6)
-			var late := maxf(0.0, float(x.distance) / 340.0 - float(s.get("sync_s", 0.0))); get_tree().create_timer(late + 0.05).timeout.connect(once.bind(q[1], gain)); break
+			var late := maxf(0.0, float(x.distance) / 340.0 - float(s.get("sync_s", 0.0))); once(q[1], gain, "events", 1.0, late); break
 
 func arrived(_slug: String) -> void: _wait.clear()

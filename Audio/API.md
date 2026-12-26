@@ -1,5 +1,5 @@
 # Sound library
-`python3 Audio/synth.py` writes 88 entries (85 files, 48 kHz, 16 bit) to `cache/audio` and rewrites `Audio/manifest.json`. `python3 Audio/check.py` measures the files. numpy only, Python 3.9+, same seed gives the same sounds.
+`python3 Audio/synth.py` writes 88 entries (85 files, 48 kHz, 16 bit) to `cache/audio` and rewrites `Audio/manifest.json`. `python3 Audio/check.py` measures the files. numpy only, Python 3.9+, same seed gives the same sounds. A build that was cut short, or where one recipe changed, makes only the rest (`cache/audio/.made`).
 Code: `snd_core` (filters, grains, moving sources), `snd_engine`, `snd_road` (tyres, wind, rain, thunder, tunnels), `snd_places`, `snd_events`; engine layer table in `recipe.json`.
 
 ## Manifest
@@ -16,7 +16,8 @@ Code: `snd_core` (filters, grains, moving sources), `snd_engine`, `snd_road` (ty
 | Moving events | `helicopter_pass` `jet_pass` `boat_pass` `supercar_oncoming` `supercar_overtake` (and `evt_train_pass`) |
 | Still events | `train_horn` `car_horn_far` `ship_horn_far` `gulls_far` `whale_breath` `wing_flap_far` `avalanche_rumble` `firework_near` `firework_far` `tyre_screech` `crash_metal` `crash_glass` `cowbells_far` `clock_strike` `footsteps_wet` `soft_crossing_tone` `van_door_soft` `shutter_soft` `rail_joint_clack` |
 | Loops | `indistinct_murmur` `water_lap_soft` |
-| Miami (`snd_miami`) | loops `surf_near` `surf_far` `deck_above` `crowd_street` `club_far` `insects_night` `veh_petrol` `veh_diesel` `veh_moto` `veh_exotic`; events `siren_pass` `gull_laugh_{a,b,c}`; `thunder_mid` `thunder_mid_b` `thunder_roll` are in `snd_road`. `place_miami` no longer contains surf |
+| Miami (`snd_miami`) | loops `surf_near` `surf_far` `deck_above` `crowd_street` `club_far` `insects_night` `veh_petrol` `veh_diesel` `veh_moto` `veh_exotic`; events `gull_laugh_{a,b,c}`; `thunder_mid` `thunder_mid_b` `thunder_roll` are in `snd_road`. `place_miami` no longer contains surf |
+| Movers (`snd_movers`) | dry loops that the app places in the world, with distance, direction and Doppler worked out there: `siren_police` `siren_ambulance` `heli_loop` `prop_loop` `boat_loop` `jet_loop` `speaker_music` |
 
 `aliases` lists other names used by the location files.
 

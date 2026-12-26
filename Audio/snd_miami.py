@@ -1,5 +1,5 @@
 """Miami's own sounds: surf by distance, bay night, crowd, clubs through walls, laughing gulls, a deck overhead,
-other people's engines, a distant siren. Loops are circular, so they have no seam."""
+other people's engines (sirens, boats, aircraft: snd_movers). Loops are circular, so they have no seam."""
 from snd_core import *
 from snd_events import still, moving, line, HEAD
 
@@ -159,26 +159,9 @@ def motor(name, seconds, cylinders, rpm, uneven, body, bright, clatter, roar, rm
     return job
 
 
-def siren():
-    """An American patrol car on call: electronic wail, horn speaker, passing at 22 m/s; early and late it comes off the house fronts."""
-    r, T, pre = rng_for("siren_pass"), 12.0, .9
-    n = secs(T + pre + .3)
-    t = np.arange(n) / SR
-    c = (t % 4.6) / 4.6                                                         # 1.7 s up, 2.9 s down
-    f = 640 + 800 * np.where(c < .37, np.sin(np.pi / 2 * c / .37), np.exp(-(c - .37) / .28) * (1 - ((c - .37) / .63) ** 3))
-    ph = np.cumsum(f) / SR
-    x = np.tanh(2.2 * (np.sin(2 * np.pi * ph) + .25 * np.sin(4 * np.pi * ph)))
-    x = filt(x, lambda q: (bp(1300, .9)(q) + .5 * bp(2600, 1.5)(q)) * hp(450, 2)(q) * lp(4500, 1)(q))
-    x = x / x.std() + .25 * noise(r, n, curve((80, -8), (300, 0), (1000, -2), (4000, -18)))
-    s, facts = passby(x, T, line((-7, -22 * 6.6, 1.5), (0, 22, 0)), line(HEAD, (0, 0, 0)), pre, ref=30, ground=.5)
-    s = s / (1 + (np.abs(s) / (3 * s.std())) ** 2) ** .5                          # the pass itself must not startle anybody
-    s = s + .8 * echoes(r, s.mean(0), .5, 1.1, .06, .25, 2200) * .5
-    return level(fade_ends(s, 1.5, 2.5), -36), moving(facts, speed_mps=22)
-
-
 JOBS = {
     "surf_near": beach("surf_near", 40, 7.5, 40, -31), "surf_far": beach("surf_far", 32, 6.5, 260, -36),
-    "deck_above": deck_above, "crowd_street": crowd, "club_far": club, "insects_night": insects, "siren_pass": siren,
+    "deck_above": deck_above, "crowd_street": crowd, "club_far": club, "insects_night": insects,
     "gull_laugh_a": laughing_gull("gull_laugh_a", 9, 60), "gull_laugh_b": laughing_gull("gull_laugh_b", 5, 35), "gull_laugh_c": laughing_gull("gull_laugh_c", 12, 130),
     "veh_petrol": motor("veh_petrol", 6, 4, 1500, .10, ((75, 1.5, 1.2), (180, 1.5, .8), (420, 1.5, .4)), 700, .10, .55, -30),
     "veh_diesel": motor("veh_diesel", 6, 6, 1300, .14, ((50, 1.3, 1.2), (120, 1.4, 1.0), (330, 1.4, .6)), 900, .55, .6, -28),

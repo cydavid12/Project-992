@@ -8,7 +8,7 @@ Writes 48 kHz 16-bit WAV files and Audio/manifest.json. `layers` is what the app
 """
 import argparse, hashlib, multiprocessing, os, sys, time, wave
 from snd_core import *
-import snd_engine, snd_events, snd_miami, snd_places, snd_road
+import snd_engine, snd_events, snd_miami, snd_movers, snd_places, snd_road
 
 _ev = dict(snd_events.JOBS)
 _eng = {l["id"]: (lambda l=l: snd_engine.layer(l)) for l in RECIPE["engine"]["layers"]}
@@ -34,6 +34,7 @@ EXTRA.update({"ir_" + k: snd_road.tunnel_ir(k) for k in snd_road.LININGS if k !=
 EXTRA.update({"place_" + k: snd_places.bed(k) for k in snd_places.BEDS})
 EXTRA.update(_ev)
 EXTRA.update(snd_miami.JOBS)
+EXTRA.update(snd_movers.JOBS)
 # The three shared beds of the current app are the neutral place beds under their old names: no second file.
 SHARED = {"amb_city": ("place_new-york", ["tokyo", "nocturne", "new-york", "miami", "dubai"]),
           "amb_nature": ("place_norway", ["norway", "iceland", "swiss-alps", "elysium"]),
@@ -55,9 +56,28 @@ def write_wav(path, x, seed):
     tmp.replace(path)
 
 
+def recipe_of(name):
+    """What a sound depends on: a build that was interrupted, or where one recipe changed, makes only the rest."""
+    mod = JOBS[name].__module__ if JOBS[name].__module__.startswith("snd_") else "snd_engine"      # the engine's layers are made by a line of this file
+    need = {"snd_core", mod} | {"snd_events": {"snd_engine"}, "snd_miami": {"snd_events", "snd_engine"}}.get(mod, set())
+    return hashlib.sha256(b"".join((HERE / f"{m}.py").read_bytes() for m in sorted(need)) + (HERE / "recipe.json").read_bytes() + str(name in MONO).encode()).hexdigest()[:16]
+
+
+def kept(name, out):
+    """The entry of a finished file, if its recipe is still the same."""
+    note = Path(out) / ".made" / f"{name}.json"
+    if note.exists():
+        q = json.loads(note.read_text()); wav = Path(out) / f"{name}.wav"
+        if q["recipe"] == recipe_of(name) and wav.exists() and wav.stat().st_size == q["entry"]["bytes"]:
+            return q["entry"]
+    return None
+
+
 def make(job):
     name, out = job
     t0 = time.time()
+    if (e := kept(name, out)) is not None:
+        return name, e, 0.0
     x, meta = JOBS[name]()
     x = np.atleast_2d(x)
     if name in MONO:
@@ -81,6 +101,8 @@ def make(job):
     if meta["loop"]:
         e["loop_start_frame"], e["loop_end_frame"] = 0, n         # end is exclusive
         e["seam_step_ratio"] = round(float(np.abs(x[:, 0] - x[:, -1]).max() / np.abs(np.diff(x, axis=1)).max()), 3)
+    note = Path(out) / ".made" / f"{name}.json"; note.parent.mkdir(exist_ok=True)
+    note.with_suffix(".part").write_text(json.dumps(dict(recipe=recipe_of(name), entry=e))); note.with_suffix(".part").replace(note)
     return name, e, time.time() - t0
 
 
