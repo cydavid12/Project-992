@@ -76,6 +76,11 @@ func poll(t: Vector2i, lod: int) -> int:
 		ResourceLoader.THREAD_LOAD_FAILED: ResourceLoader.load_threaded_get(p)      # hands the failed request back; without it a second try only repeats the first answer
 	return -1
 
+## The world is changed while this tile still loads: the engine keeps a loaded scene for ever until somebody takes it.
+func forget(t: Vector2i, lod: int) -> void:
+	var p := _path(t, lod)
+	if p != "" and ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_get(p)
+
 func take(t: Vector2i, lod: int) -> Node3D:
 	var p := _path(t, lod)
 	if p == "": return null
