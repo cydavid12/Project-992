@@ -56,7 +56,7 @@ void fragment() {
 		s.lean = a * 0.20 * f1 + b * 0.15 * f2 + cl * 0.045 * cloud_on;
 		s.color *= mix(vec3(1.0), vec3(0.573, 0.602, 0.630), pow(1.0 - facing, 1.7)) * mix(1.0, mix(0.82, 1.16, a.y + 0.5), f1);
 		// Frozen silver as in Vehicle/materials.py: a soft metal layer carries the colour and a broad sky-over-road glow, full lacquer on it adds the crisp picture of houses, trees and horizon.
-		s.color *= silver; s.rough = mix(0.40, 0.36, f1); s.metal = 0.84; s.coat = 1.0; s.coat_rough = 0.02; spec = 0.4;
+		s.color *= silver; s.rough = mix(0.46, 0.42, f1); s.metal = 0.76; s.coat = 0.85; s.coat_rough = 0.02; spec = 0.4;
 	} else if (kind == 2) {
 		float show; vec4 t = twill(v_pos, n, px, view, show, adir); bool matte = s.rough > 0.0 && v_id == 1;
 		s.color = vec3(0.95, 0.985, 1.03) * 0.085 * t.w; s.lean = t.xyz; s.rough = mix(0.50, 0.40, show); s.metal = 0.62; s.coat = matte ? 0.75 : 0.85; s.coat_rough = matte ? 0.33 : 0.045; aniso = 0.7 * show;
@@ -94,7 +94,7 @@ void fragment() {
 	if (kind == 0 && v_id == side_id) EMISSION = vec3(1.0, 0.012, 0.010) * side_glow * smoothstep(0.0004, 0.0012, px);
 	if (tail_glow > 0.0 && kind < 2 && v_pos.z > 0.55) {          // the tail bar as a line of light: the bumper that stands out below it catches some of it
 		vec3 to = vec3(clamp(v_pos.x, -0.69, 0.69), 0.776, 0.93) - v_pos; to.z -= 0.64 * min(v_pos.x * v_pos.x, 0.48); float d = max(length(to), 0.015); to /= d;
-		EMISSION += vec3(1.0, 0.008, 0.02) * tail_glow * s.color * s.ao * max(dot(n, to), 0.0) * max(-to.z, 0.0) / d;
+		EMISSION += vec3(1.0, 0.008, 0.02) * tail_glow * s.color * s.ao * 0.3 * pow(max(dot(n, to), 0.0) * max(-to.z, 0.0), 1.5) / (d + 0.03);
 	}
 	if (kind == 4) EMISSION = vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0 * nits;
 	}
