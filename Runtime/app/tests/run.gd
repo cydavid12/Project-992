@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _lists()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -349,3 +349,19 @@ func _stream_disk() -> void:
 	var t := _drive(w, 1500, "disk"); ok(t.added > 30, "disk tiles entered (%d)" % t.added)
 	while not t.jobs.is_empty(): t._collect(8); OS.delay_msec(1)
 	t.free()
+
+## While a compute list is open nobody may ask the RenderingServer anything: every question first carries out what the loading threads have ordered, and inside a list
+## the engine refuses those uploads and forgets them (the instances of a tile that is just being loaded; tried: 22 of 200 lost).
+func _lists() -> void:
+	var seen := 0
+	for d: String in ["res://core", "res://ocean", "res://light", "res://vehicle", "res://venue", "res://cast", "res://nature", "res://nature/scripts", "res://skyline", "res://director"]:
+		for f in ResourceLoader.list_directory(d):
+			if not f.ends_with(".gd"): continue
+			var text := FileAccess.get_file_as_string(d.path_join(f)); var open := false; var at := 0
+			if not text.contains("compute_list_begin"): continue
+			for line in text.split("\n"):
+				at += 1; line = line.get_slice("#", 0); var from := line.find("compute_list_begin"); var to := line.find("compute_list_end"); if from >= 0: seen += 1
+				var inside := line.substr(from if from >= 0 else 0, (to - maxi(from, 0)) if to > from else -1) if open or from >= 0 else ""
+				if inside.contains("RenderingServer."): ok(false, "%s:%d asks the RenderingServer inside a compute list" % [f, at])
+				open = from > to if from >= 0 or to >= 0 else open
+	ok(seen >= 2, "compute lists read: %d, none asks the RenderingServer inside" % seen)
