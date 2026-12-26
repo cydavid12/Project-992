@@ -7,7 +7,7 @@ extends Node3D
 const CELL := 32.
 const STEP := 1.                  # metres between two updates; every limit below is widened by it, so no plant lacks a level in between
 const UNDER := 70.                # metres to which the ground below a crown is darkened by one flat card (two triangles): the sky it hides is in no shadow map
-const NEAR_SHADE := 26.           # closer than this a plant casts its shadow with level 2, farther out with the shadow mesh
+const NEAR_SHADE := 14.           # closer than this a plant casts its shadow with level 2, farther out with the shadow mesh
 const IN_A := .90; const IN_B := .95; const OUT_B := 1.          # change of level as shares of the limit, as n_fade in nature.gdshaderinc
 const TURN := .15                 # detail factor per second: a new preset moves the levels slowly, never all plants at once
 const APPEAR := 1.5               # seconds in which the far pictures of a new tile come in, and those of a dropped one go
@@ -16,7 +16,7 @@ var sets := {}                    # species|variant|level or part -> MultiMeshIn
 const PROBE := 1 << 17; const EYE := 1 << 18          # rt/light: layers for probes only and for cameras only
 var _split := false               # the camera leaves out the probe layer, so probes can get light meshes of their own
 var _pos := Vector3.INF; var _dir := Vector3.ZERO; var _origin := Vector3.INF
-var far_shadow := 90.
+var far_shadow := 65.
 var _base := Vector3.INF          # the corner of the first tile
 var _by := {}                     # tile number -> rows
 var _num := 0

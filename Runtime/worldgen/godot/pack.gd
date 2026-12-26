@@ -133,6 +133,7 @@ func _streets() -> void:
 			var k: String = t + ("_tex" if t == "wear" else "")
 			if k in names: m.set_shader_parameter(k, load("res://streets/gen/%s.res" % t))
 		var p: Dictionary = cfg.get(row[2], {}).duplicate(); p.merge(row[3], true)
+		if row[0] == "road_concrete": p.merge(cfg.get("concrete", {}), true)      # rt/streets: slabs with joints
 		if row[2] == "pave" and slug == "miami": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60]}, true)     # FACTS_miami.md: pale pink-beige, not red
 		for k: String in p:
 			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
@@ -161,7 +162,7 @@ var _deck_m: ShaderMaterial
 func _deck() -> Material:
 	if _deck_m == null:
 		var im := Image.create(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(0.35, 0.1, 1.0, 0.0))
-		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _keep("road_deck", _deck_m)
+		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _deck_m.set_shader_parameter("deck", 1.0); _keep("road_deck", _deck_m)
 	return _deck_m
 
 ## Meshes of a .glb by node name, with the shared materials. Positions keep full precision for the ground, half size for the rest.

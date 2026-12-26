@@ -24,14 +24,14 @@ def size(sp, v):
     f = open(f"{C}/mesh/{sp}_{v}_0.bin", "rb"); H = json.loads(f.read(int.from_bytes(f.read(4), "little"))); return H, [round(H["hi"][1], 2), round(max(H["hi"][0] - H["lo"][0], H["hi"][2] - H["lo"][2]), 2)]
 for sp, tris in T.items():
     H, _ = size(sp, 0); h = H["hi"][1]
-    # lod: far limits of the three meshes in metres at detail 1; then the far picture takes over. least: that hand-over is never nearer than this, whatever the preset, so that a picture of 256 to 320 pixels is not stretched
-    k = max(.35, (h / 10) ** .7); lod = [round(16 * k), round(40 * k), round((95 if sp in VIEW else 190) * k), 0]; least = round(133 * k) if sp in VIEW else 0
+    # lod: far limits of the three meshes in metres at detail 1; then the far picture takes over. least: that hand-over is never nearer than this, whatever the preset, a picture of 256 to 320 pixels is then stretched at most 1.6 times at 1440 lines, the price of half the plant time
+    k = max(.35, (h / 10) ** .7); lod = [round(11 * k), round(28 * k), round((66 if sp in VIEW else 150) * k), 0]; least = round(80 * k) if sp in VIEW else 0
     if sp.startswith("g_"): lod = [7, 18, 45, 0]
     if sp == "rock": lod = [16, 45, 150, 0]
     if sp == "tree_pit": lod = [30, 60, 110, 0]
     if sp == "hedge": lod = [14, 40, 200, 0]
     if sp == "opuntia": lod = [5, 12, 40, 0]
-    if sp.startswith("palm"): lod, least = [12 if sp != "palm_date" else 9, 30, 72, 0], 100
+    if sp.startswith("palm"): lod, least = [10 if sp != "palm_date" else 7, 22, 52, 0], 66
     INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod, least=least, shade=3 if os.path.exists(f"{C}/mesh/{sp}_0_3.bin") else 2, var=[size(sp, v)[1] for v in range(4)])          # var: height and crown width of each variant
 p = f"{C}/imp/imp.json"
 if os.path.exists(p):
