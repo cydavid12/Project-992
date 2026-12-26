@@ -66,7 +66,7 @@ void fragment() {
 #else
 	vec4 pm = wall_read(wp);
 #endif
-	wall_colour(wp, max(length(aa * cell), 1e-4), pm, n, w, CUSTOM0_v.z, w.y - max(wp.y, 0.0), COLOR, vec3(1e4), c, r);   // the facade has no free channel for a corner
+	wall_colour(wp, max(length(aa * cell), 1e-4), pm, n, w, CUSTOM0_v.z, w.y - max(wp.y, 0.0) + 0.001, COLOR, vec3(1e4), c, r);   // the facade has no free channel for a corner
 #endif
 #if P992_LOD < 2
 	vec2 off = max(max(lo - f, f - hi), vec2(0.0)) * cell; float de = length(off), below = (lo.y - f.y) * fh;
@@ -143,7 +143,7 @@ void fragment() {
 #endif
 	ALBEDO = mix(c, hole, m);
 	EMISSION = glow * m * (1.0 - occ) * (shop ? 48.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
-	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
+	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;

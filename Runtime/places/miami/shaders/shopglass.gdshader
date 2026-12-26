@@ -55,7 +55,7 @@ void fragment() {
 	vec4 n4 = vec4(0.5); if (px < 0.02) n4 = textureLod(noise_t, UV / 2.7 + seed * 0.13, max(log2(px / 2.7 * float(textureSize(noise_t, 0).x)), 0.0));
 	float dust = smoothstep(0.55, 0.0, UV.y - size.y) * 0.10 + smoothstep(0.62, 0.95, n4.a) * 0.06; c = mix(c, vec3(0.40, 0.37, 0.32), dust); glow *= 1.0 - dust;
 	glow *= mix(6.5, 1.0, smoothstep(0.02, 0.5, p992_night));      // by day the eye is on the shade of the arcade, and the picture on the sunlit road
-	ALBEDO = c * 0.88; EMISSION = clamp(glow, vec3(0.0), vec3(1500.0)); if (any(isnan(EMISSION))) EMISSION = vec3(0.0);
+	ALBEDO = c * 0.88; EMISSION = clamp(glow, vec3(0.0), vec3(1500.0)); if (broken(EMISSION)) EMISSION = vec3(0.0);
 	vec2 wob = (n4.rg - 0.5) * 0.020; vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = ro + dust * 0.8; SPECULAR = 0.62 * clear * mirror(reflect(v, n), w); METALLIC = 0.0;
 }

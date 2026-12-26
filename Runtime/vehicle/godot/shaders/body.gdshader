@@ -63,7 +63,7 @@ void fragment() {
 	} else if (kind == 3) {
 		float g = shows(0.0015, px); s.lean = (h33(floor(v_pos * 900.0)) - 0.5) * 0.22 * g; spec = 0.36;
 	} else if (kind == 4) {
-		float r = length(v_pos.yz); float ring = vnoise(vec3(r * 900.0, 0.0, 0.0)); s.lean = vec3(0.0, v_pos.yz / max(r, 1e-4)) * (ring - 0.5) * 0.10 * shows(0.002, px); s.metal = 0.65; adir = normalize(vec3(0.0, -v_pos.z, v_pos.y)); aniso = 0.5;
+		float r = length(v_pos.yz); float ring = vnoise(vec3(r * 900.0, 0.0, 0.0)); s.lean = vec3(0.0, v_pos.yz / max(r, 1e-4)) * (ring - 0.5) * 0.10 * shows(0.002, px); s.metal = 0.65; adir = normalize(vec3(0.0, -v_pos.z, v_pos.y + 1e-6)); aniso = 0.5;
 	} else {
 		s.lean = (h33(floor(v_pos * 1000.0)) - 0.5) * 0.10 * shows(0.0012, px) * smoothstep(0.25, 0.5, s.rough);
 		if (s.rough < 0.40 && s.metal < 0.5) { s.coat = 0.5; s.coat_rough = max(s.rough * 0.7, 0.06); }
