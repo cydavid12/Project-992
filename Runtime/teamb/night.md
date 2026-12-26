@@ -1,5 +1,5 @@
 # night: hand-in (branch fin/night)
-READY @@
+READY ab02bea
 
 ## Second hand-in, 26 December 10:45
 **Black road at km 1.2: found.** Neither reach, count nor pools. `app_rig.gd` asked for the announced lamps only every 45th picture: a picture taken after 9 had none of the 31 lamp nodes near the road (headless on the real tiles: 236 heads and 0 lit until picture 45, then 508 and 20 lit). In the app: 1.5 s of darkness at the start and after a tile changed its level. Now with the next picture. The Porsche was dark for the same reason.
