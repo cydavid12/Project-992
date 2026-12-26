@@ -306,6 +306,7 @@ func _frame(delta: float, eager: bool) -> void:
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
+	cam.look_round(self, delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
 	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
