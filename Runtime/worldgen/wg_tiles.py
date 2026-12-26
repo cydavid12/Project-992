@@ -79,7 +79,7 @@ def cull(m, i, j, only, over=None):
 
 
 CELL = 64                                                                  # metres; a whole house belongs to the cell of its centre
-NO_SHADE = {"sign", "rail_glass", "pool", "mural", "steam", "jp_sign", "jp_lantern"}      # lie on a wall that throws the shadow, or are glass
+NO_SHADE = {"sign", "rail_glass", "pool", "steam", "jp_sign", "jp_lantern"}      # lie on a wall that throws the shadow, or are glass
 INSET = .25                                                                # deeper than the panes of level 0 (.17 to .22 m): a flat body never shades the glass in front of it
 
 
@@ -92,7 +92,7 @@ def body(m, h, flat):
         if mat in NO_SHADE:
             continue
         for v, f, n, *_ in l:
-            if mat == "trim":                                              # frames and bars stand in the opening, rails, tables and fins in front of the house
+            if mat in ("trim", "wyn_bits"):                                              # frames and bars stand in the opening, rails, tables and fins in front of the house
                 c = v[f].mean(1)
                 f = f[~shapely.contains_xy(inside, c[:, 0], c[:, 1])]
                 if not len(f):
