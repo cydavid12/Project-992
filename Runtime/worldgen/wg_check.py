@@ -16,6 +16,7 @@ from shapely.geometry import Point, box
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_state                                                            # noqa: E402
+from wg_ground import polys                                                # noqa: E402
 
 T = 256
 BUDGET = {0: (450000, 32e6), 1: (90000, 8e6), 2: (60000, 5e6), 3: (40000, 4e6)}      # triangles, bytes
@@ -152,8 +153,29 @@ def main():
                     want = want.intersection(shapely.union_all([box(i * T + q * 16, -(j * T + r * 16 + 16), i * T + q * 16 + 16, -(j * T + r * 16)) for r, q in np.argwhere(c)]))
                 hs = G.standing(B)
                 hs = shapely.union_all(hs).buffer(-.25).difference(shapely.union_all([car.intersection(B.buffer(2)), G.median.intersection(B.buffer(2))])).intersection(want).area if hs else 0
-                if want.area > 50 and abs(cover - (want.area - hs)) > 4 + .0008 * want.area:
-                    fault("hole or double ground", w, f"{cover:.0f} m2 of surface, expected {want.area - hs:.0f} m2 ({want.area:.0f} m2 of land, {hs:.0f} m2 under houses)")
+                if want.area > 50 and cover - (want.area - hs) > 4 + .0008 * want.area:
+                    fault("double ground", w, f"{cover:.0f} m2 of surface, expected {want.area - hs:.0f} m2 ({want.area:.0f} m2 of land, {hs:.0f} m2 under houses)")
+                if want.area > 50:                                         # from above, 25 cm fine: kerb stones and gutters cover ground too (their area, 0.5 % of a tile, was taken for 142 holes)
+                    from PIL import Image, ImageDraw
+                    q = Image.new("L", (1024, 1024))
+                    dr = ImageDraw.Draw(q)
+                    for g in polys(want.buffer(-.4)):
+                        dr.polygon([((x - i * T) * 4, (-y - j * T) * 4) for x, y in g.exterior.coords], fill=1)
+                        for r_ in g.interiors:
+                            dr.polygon([((x - i * T) * 4, (-y - j * T) * 4) for x, y in r_.coords], fill=0)
+                    for g in G.standing(B):
+                        dr.polygon([((x - i * T) * 4, (-y - j * T) * 4) for x, y in g.exterior.coords], fill=0)
+                    for (node, mat), (v, f, *_) in M.items():
+                        if node in ("ground", "bridges") and mat in GROUND | {"kerb", "gutter", "barrier", "concrete", "seawall", "roof"}:
+                            for t_ in (v[f][:, :, [0, 2]] * 4).reshape(-1, 6).tolist():
+                                dr.polygon(t_, fill=0)
+                    from scipy import ndimage
+                    lab, k = ndimage.label(ndimage.binary_opening(np.asarray(q) > 0, np.ones((3, 3))))
+                    if k:
+                        z = np.bincount(lab.ravel())[1:] / 16
+                        if z.max() > 2:
+                            r_, c_ = np.argwhere(lab == 1 + z.argmax()).mean(0) / 4
+                            fault("hole in the ground", w, f"{z[z > 2].sum():.0f} m2 open, the largest {z.max():.0f} m2 at {i * T + c_:.0f}, {-(j * T + r_):.0f}")
     # ---- free height under decks, measured in the built mesh at the middle and both edges of every road below
     low, tested = {}, 0
     if under and sum(map(len, under)):

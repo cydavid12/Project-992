@@ -8,6 +8,7 @@ Every 10 m, every 3 m in turns; the eye in the middle and at the left place of c
   hole     a ray meets the sea level where there is land, or leaves the world below the horizon: missing ground, end of the world
   under    a ray meets the ground under a house: its foot stands in the air
   bed      the coarse land under everything shows: the ground above it is missing there, but there is no hole
+  far      land beyond the tiles that are loaded (Presets: 900 to 2600 m) shows as water; not counted as a fault, the haze lies over it
   close    something stands less than 1.2 m before the eye
   inside   a ray goes through the back of a wall, roof, road or deck: the picture shows what lies behind it
 Needs numpy numba embreex shapely scipy, the tiles (cache/worldgen/<slug>/tiles), the fronts (cache/facades/<slug>) and state.pkl.
@@ -127,7 +128,7 @@ def load(slug, cache, keep):
 
 
 def land(slug, cache, G, K, step=1.0):
-    """Two maps of 1 m: land that must have ground, and the inside of houses that stand on it (half a metre in from the wall)."""
+    """Two maps of 1 m: land that must have ground, and the inside of houses that stand on it (1.7 m in from the wall: the map is 1 m coarse)."""
     from PIL import Image, ImageDraw
     import shapely
     f = os.path.join(cache_out(slug), "rays_maps.npz")
@@ -149,7 +150,7 @@ def land(slug, cache, G, K, step=1.0):
     fill(A, G.shore.buffer(-1.5).intersection(shapely.box(*G.D["detail_box"])), 1)
     for h_ in K.houses:
         if not h_.z_min and h_.style != "canopy":
-            fill(B, h_.poly.buffer(-.6), 1)
+            fill(B, h_.poly.buffer(-1.7), 1)
     r = np.asarray(a).astype(bool), np.asarray(c).astype(bool), np.array([x0, y0])
     np.savez_compressed(f, land=r[0], house=r[1], at=r[2])
     return r
@@ -270,7 +271,8 @@ def picture(c, n):
     inn = (x >= 0) & (y >= 0) & (x < M.shape[1]) & (y < M.shape[0])
     x, y = np.where(inn, x, 0), np.where(inn, y, 0)
     car = np.hypot(P[:, 0] - c[7], P[:, 2] + c[8])
-    kind[sea & down & inn & M[y, x] & (car < S["radius"])] = 1
+    kind[sea & down & inn & M[y, x]] = 1
+    kind[(kind == 1) & (car >= S["radius"])] = 6
     kind[~sea & (fl & 16 > 0) & (t < 1e8)] = 5
     kind[~sea & (fl & 5 == 1) & (t < 1e8) & inn & H[y, x]] = 2
     k = (bt < np.minimum(t, ts) - .05) & (kind == 0)
@@ -283,7 +285,7 @@ def picture(c, n):
     return kind.reshape(m, n), P.reshape(m, n, 3), g.reshape(m, n), t.reshape(m, n), fl.reshape(m, n), sea.reshape(m, n), np.where(kind == 3, ma[:, 1], np.where(kind == 1, -1, ma[:, 0])).reshape(m, n)
 
 
-KINDS = ("", "hole", "under", "inside", "close", "bed")
+KINDS = ("", "hole", "under", "inside", "close", "bed", "far")
 
 
 def work(ks):
@@ -292,7 +294,7 @@ def work(ks):
     for i in ks:
         c = S["cams"][i]
         kind, P, g, *_, ma = picture(c, S["n"])
-        for k in (1, 2, 3, 4, 5):
+        for k in range(1, 7):
             q = kind == k
             if q.sum() < LIMIT * kind.size:
                 continue
@@ -444,7 +446,7 @@ def draw(kind, P, g, t, fl, sea, ma, f):
     c *= (.9 + .1 * chk)[..., None]
     fog = np.clip(np.where(hit, t, 0) / 2500, 0, .6)[..., None]
     c = c * (1 - fog) + np.array([225, 235, 250]) * fog
-    for k, q in ((1, (255, 0, 0)), (2, (255, 0, 220)), (3, (255, 140, 0)), (4, (120, 0, 160)), (5, (200, 60, 60))):
+    for k, q in ((1, (255, 0, 0)), (2, (255, 0, 220)), (3, (255, 140, 0)), (4, (120, 0, 160)), (5, (200, 60, 60)), (6, (70, 100, 200))):
         c[kind == k] = q
     Image.fromarray(c.clip(0, 255).astype(np.uint8)).save(f)
 
@@ -477,7 +479,7 @@ def main(argv=None, state=None):
             f = os.path.join(a.out, "km%05.2f.png" % x)
             r = picture(S["cams"][i], 960)
             draw(*r, f)
-            print(f, *["%s %.2f %%" % (KINDS[k], 100 * (r[0] == k).mean()) for k in (1, 2, 3, 4, 5)])
+            print(f, *["%s %.2f %%" % (KINDS[k], 100 * (r[0] == k).mean()) for k in range(1, 7)])
         return 0
     t, n = time.time(), len(S["cams"])
     F = []
@@ -493,10 +495,11 @@ def main(argv=None, state=None):
         by.setdefault((f[0], round(f[4] / 40), round(f[6] / 40)), []).append(f)
     R = [dict(kind=k[0], share=round(100 * v[0][3], 3), km=round(v[0][1], 3), pictures=len(v), at=[round(x, 1) for x in v[0][4:7]], metres=round(v[0][7]), screen=[round(v[0][8], 2), round(v[0][9], 2)], level=v[0][10], tile=v[0][11], mat=v[0][12]) for k, v in by.items()]
     R.sort(key=lambda r: -r["share"])
-    J = dict(slug=a.slug, eyes=n, faults={k: sum(r["kind"] == k for r in R) for k in KINDS[1:]}, pictures_with_faults=len({(f[1], f[2]) for f in F}), places=R)
+    J = dict(slug=a.slug, eyes=n, faults={k: sum(r["kind"] == k for r in R) for k in KINDS[1:]}, pictures_with_faults=len({(f[1], f[2]) for f in F if f[0] != "far"}), places=R)
     if a.json:
         json.dump(J, open(a.json, "w"), indent=0)
     print({k: v for k, v in J.items() if k != "places"})
+    R = [r for r in R if r["kind"] != "far"]
     for r in R[:40]:
         print(r)
     return 1 if R else 0

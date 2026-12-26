@@ -3,7 +3,7 @@
     python3 Runtime/worldgen/wg_seen.py miami            about 10 minutes on 4 cores; needs numpy numba embreex shapely and the prepared district (wg_state)
     python3 Runtime/worldgen/wg_seen.py miami --plants    only the plants, into the existing list (after wg_nature.py place; 3 minutes)
     python3 Runtime/worldgen/wg_seen.py miami --look 25,410,980   pictures of what the rays hit at these samples -> cache/worldgen/<slug>/seen_<n>.png
-Every 10 m of the drive, every 3 m in turns, from four places round the eye of the chase camera (VIEWS; place, height and lag in turns from wg_camera.py), a grid of rays (one per 0.075 degree, half as many for the three others) is shot into walls, roofs, ground and bridge decks.
+Every 10 m of the drive, every 3 m in turns, from four places round the eye of the chase camera (VIEWS; place, height and lag in turns from wg_camera.py), a grid of rays (one per 0.11 degree, half as many for the three others) is shot into walls, roofs, ground and bridge decks.
 Plants, furniture, cars and railings do not hide anything. The picture is 54 degrees wide and 16:10; 10.5 degrees more on every side count as seen, without a share, for the camera's swing in bends. Houses hide 0.5 m less than their height, those with a hand-finished front 3 m less.
 Road heights come from this factory (decks and ground), never from the path file. Trees (rt/nature) are tested by points of their crown.
 """
@@ -190,7 +190,7 @@ def work(part):
     q = {k: np.zeros(NP, np.float32) for k in ("mx", "su")}
     pn, pa, pb = np.full(NP, 1e9), np.full(NP, 1e9), np.full(NP, -1.)
     R = np.full(len(S["roofs"]), 1e9)
-    full, half = rays(720), rays(360)
+    full, half = rays(480), rays(240)
     frame = (2 * TAN) ** 2 * ASPECT
     for i in part:
         for side in range(len(VIEWS)):
