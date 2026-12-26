@@ -8,6 +8,7 @@ var parked := CastParked.new()
 var events := CastEvents.new()
 var movers := CastMovers.new()
 var life := CastLife.new()
+var street := CastStreet.new()             # what goes on beside the street: police stops, buskers, volleyball ... (street.gd)
 var forced: Array = []                  # tests: [{id, distance, ...}]
 var density := {"battery": 0.45, "balanced": 0.8, "high": 1.0, "ultra": 1.15}
 var _world := ""
@@ -22,7 +23,7 @@ var quiet := false                      # tests: time runs without the crowd, no
 
 func _init() -> void:
 	name = "Cast"
-	for n: Node3D in [people, parked, events, movers, life]: add_child(n)
+	for n: Node3D in [people, parked, events, movers, life, street]: add_child(n)
 
 func _ready() -> void:
 	if main == null: main = get_parent()
@@ -31,11 +32,12 @@ func _process(_d: float) -> void:
 	if main == null or main.get("director") == null: return
 	var delta: float = 0.0 if _elapsed < 0.0 else clampf(main.elapsed - _elapsed, 0.0, 0.25); _elapsed = main.elapsed
 	var src: Object = main.tiles.source; var dir: String = src.dir if src is WorldSource else ""; var cut := false
-	if dir != _world or main.slug != _slug: _world = dir; _slug = main.slug; people.open(dir, int(main.opt.num("seed", 992))); parked.open(dir); events.open(dir); movers.clear(); life.clear(); cut = true
+	if dir != _world or main.slug != _slug: _world = dir; _slug = main.slug; people.open(dir, int(main.opt.num("seed", 992))); parked.open(dir); events.open(dir); movers.clear(); life.clear(); street.parked = parked; street.people = people; people.extra = street.add_people; street.open(dir, _slug, int(main.opt.num("seed", 992))); cut = true
 	var e: Dictionary = main.director.ego(); var w: Dictionary = main.weather_fixed if not main.weather_fixed.is_empty() else main.director.weather(); var c: Dictionary = main._clock()
 	ctx = {"slug": _slug, "x": e.x, "y": e.y, "z": e.z, "yaw": e.yaw, "speed": e.speed, "fwd": Vector2(-sin(e.yaw), -cos(e.yaw)), "origin": main.origin, "eye": main.cam.global_position, "hour": float(c.second_of_day) / 3600.0, "rain": float(w.get("rain", 0.0)), "state": String(w.get("state", "")), "wetness": float(w.get("wetness", 0.0)),
 		"night": float(c.night), "temperature": float(w.get("temperature", 22.0)), "cut": cut, "crossings": main.director.people() if main.director.has_method("people") else [],
 		"now": float(c.civil_unix), "wind": Vector2(float(w.get("wind_x", 2.0)), float(w.get("wind_z", 1.0))), "sea": float(main.place.get("sea_level", 0.0)), "graph": main.director.core.graph if main.director.get("core") else null, "why": why, "reacts": main.director.has_method("guests"), "ground": _ground}
+	var view: Vector3 = -main.cam.global_basis.z; ctx.look = Vector2(view.x, view.z).normalized()
 	ctx.sun = main.rig.sun_dir; ctx.night = maxf(ctx.night, smoothstep(0.0, -0.10, main.rig.sun_dir.y))      # by the sun: the rig counts city light too
 	ctx.season = people.season
 	ctx.left_hand = ctx.graph.left if ctx.graph != null and "left" in ctx.graph else false
@@ -49,7 +51,7 @@ func _process(_d: float) -> void:
 	parked.fill = Busy.park_fill(_slug, ctx.hour) if town else 0.78
 	ctx.pavement = Busy.pavement(_klass, ctx.hour, ctx.rain) if town else {}
 	people.density = float(density.get(main.preset_name, 0.8))
-	people.dress(ctx.temperature); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
+	people.dress(ctx.temperature); street.step(delta, ctx, events._ahead); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
 	if not quiet: life.step(delta, ctx, events, people, people.density)

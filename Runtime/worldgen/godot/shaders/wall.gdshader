@@ -7,15 +7,14 @@ render_mode diffuse_burley;
 // UV2.x: wall top above the pavement. UV2.y: wall length, so the corner is min(UV.x, length-UV.x). 0 means this mesh has no corner (barriers, sills, roofs, old packs).
 // CUSTOM0: (seed*97, world base, sill height in metres or 0, unused). A sill of 0 is not a ledge.
 // P992_LOD, set by pack.gd: 0 near; 1 from 170 m, where a pixel is over 10 cm and waves, chips and cracks have faded out; 2 from 620 m, without the plaster; 3 from 1500 m
-uniform float size = 2.4;
 uniform float bumpiness = 0.7;
 uniform float gloss = 0.0;
 varying vec3 w;
 #include wallfn
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; CUSTOM0_v = CUSTOM0; wall_span = UV2.y; }
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; CUSTOM0_v = CUSTOM0; wall_span = UV2.y; wall_look = wall_kind(floor(CUSTOM0.x + 1e-4), CUSTOM0.x, COLOR.a); }
 void fragment() {
 #if P992_LOD >= 3
-	float n = texture(noise_t, UV * 0.07).r;                        // one broad noise keeps the wall from reading as flat clay
+	float n = texture(d_t, UV / 14.0).r;                        // one broad noise keeps the wall from reading as flat clay
 	vec3 c = COLOR.rgb * mix(0.88, 1.06, n);
 	ALBEDO = mix(c, c * vec3(0.55, 0.51, 0.44), smoothstep(1.6, 0.0, UV.y) * 0.45);
 	ROUGHNESS = mix(0.78, 0.45, p992_wetness * 0.6) - gloss;
@@ -38,11 +37,11 @@ void fragment() {
 #if P992_LOD == 2
 	vec4 m = p_mean;                                 // the map is one flat colour from here on
 #else
-	vec4 m = texture(p_t, p / (size * wall_grain()));
+	vec4 m = wall_read(p);
 #endif
 	wall_colour(p, px, m, wn, w, UV2.x, CUSTOM0_v.y, COLOR, edge, c, r);
 #if P992_LOD == 0
-	if (UV2.x > 0.01) wall_wear(min(UV2.x > p.y ? UV2.x - p.y : 1e3, min(edge.x, edge.y)), p, mix(COLOR.a, COLOR.a * 0.18, wall_fresh() * wall_vary()), px, c, r);
+	if (UV2.x > 0.01) wall_wear(min(UV2.x > p.y ? UV2.x - p.y : 1e3, min(edge.x, edge.y)), p, wall_look.z, px, c, r);
 	wall_marks(p, COLOR.a, px, c);
 	NORMAL = lean(normalize(NORMAL), VERTEX, p, wall_slope(p, px, COLOR.a, m, bumpiness));
 #elif P992_LOD == 1
