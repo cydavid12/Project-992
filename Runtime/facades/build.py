@@ -23,7 +23,7 @@ class Site:
         o = c + t * u.min() + n * (v.max() - self.set_back)
         self.gap = float((street[k] - c) @ n - v.max()) + self.set_back     # wall to the middle of the road
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
-        self.H = float(b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
+        self.H = float(spec.get("height") or b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
         self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
         self.flat = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))])      # the same without rounded corners: for what stands in front
         self.plan = Plan([(0, 0), (self.W, 0), (self.W, -(self.D - self.set_back)), (0, -(self.D - self.set_back))], spec.get("corners", [0, 0, 0, 0]))
@@ -39,11 +39,17 @@ def main():
     def street_of(name):       # points of a street's centre line, x east, y north
         if name not in _st: _st[name] = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in links if l["name"] == name for p in l["xyz"]}, key=lambda p: p[1]))
         return _st[name]
-    signs = Signs(ROOT); ids = []; specs = dict(place.BUILDINGS); keep = hasattr(place, "rows_load")
-    if keep: place.rows_load(os.path.join(out, "tower_rows.bin") if only else "")
+    parts = {}      # upper volumes that the laser scan found on a house: entries "<id>#1" ... of their own
+    for q in B.values():
+        if "#" in q["id"]: parts.setdefault(q["id"].split("#")[0], []).append(q)
+    keep = []; paint = {}; signs = Signs(ROOT); ids = []; specs = dict(place.BUILDINGS); rows = hasattr(place, "rows_load")
+    if rows: place.rows_load(os.path.join(out, "tower_rows.bin") if only else "")
     if hasattr(place, "auto"): specs.update(place.auto(B, street_of, set(specs) | set(getattr(place, "REMOVE", []))))
     for pre, spec in specs.items():
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
+        if pre not in getattr(place, "BUILDINGS", {}):      # a kit-drawn front stands for the lowest volume; towers and set-back floors behind it stay worldgen's, in the front's colours. Hand specifications already hold the whole height
+            if "site" not in spec: keep += [q["id"] for q in parts.get(bid, []) if q["id"] not in spec.get("absorbed", ())]
+            if "site" not in spec: paint[bid] = [spec.get("body", "#f5f3ec"), spec.get("trim", "#f7f5ee"), spec.get("accent", "#b9c7cc")]
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
         s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
@@ -55,9 +61,9 @@ def main():
     sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
     for f in os.listdir(out):      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
         if f != "signs.png" and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
-    if keep: place.rows_save(os.path.join(out, "tower_rows.bin"))
+    if rows: place.rows_save(os.path.join(out, "tower_rows.bin"))
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
-    json.dump({"schema": "p992.facades/1", "skip": sorted(ids)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
+    json.dump({"schema": "p992.facades/1", "skip": sorted(ids), "keep": sorted(keep), "paint": dict(sorted(paint.items()))}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 
 
 if __name__ == "__main__": main()
