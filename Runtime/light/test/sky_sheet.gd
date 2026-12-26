@@ -1,31 +1,45 @@
 extends SceneTree
-## The sky as the driver sees it, many weathers and hours in one run. args key=value
-## out=PREFIX q=medium size=WxH clock= shots=name:weather:hour:yaw:pitch,...   weather = a name of weather.json, or cloud/rain as the app's director gives them (0.5/0)
-## A plain of tarmac and grass lies below, so the shade of the clouds shows on the land.
-var a := {"out": "sky", "q": "medium", "size": "1280x720", "clock": "0", "date": "2026-12-25", "fov": "50", "eye": "4", "shots": "broken:0.5/0:13:0:9"}
+## The sky as the driver sees it over MacArthur Causeway (km 6) with the far city, through the app's own rig: many weathers, hours and days in one run. args key=value
+## out=PREFIX q=medium size=WxH place=km06 shots=name:cloud/rain[/state]:date:hour:yaw:pitch,...   weather as the app's director gives it; the day's character follows from the date.
+## frames=N writes N pictures of the first shot, step seconds apart, driving at speed= m/s (flicker, motion). Needs a project with light/ and the skyline (test/sky_yard.sh makes one).
+const PLACES := {"km06": Vector3(-737, 3.5, -353), "km04": Vector3(1218.4, 3.3, 521.5), "bay": Vector3(-1500, 9, -3755)}
+var a := {"out": "sky", "q": "medium", "size": "1280x720", "fov": "38", "place": "km06", "frames": "0", "step": "0.0333", "speed": "0", "shots": "broken:0.5/0:2026-12-25:13:285:7"}
 func _init():
 	for s in OS.get_cmdline_user_args(): var k := s.split("=", true, 1); a[k[0]] = k[1]
-	var sz: PackedStringArray = a.size.split("x"); var d: PackedStringArray = a.date.split("-")
+	var sz: PackedStringArray = a.size.split("x")
 	await process_frame
-	root.size = Vector2i(int(sz[0]), int(sz[1]))
-	var cam := Camera3D.new(); cam.position = Vector3(0, float(a.eye), 0); cam.fov = float(a.fov); cam.far = 40000; root.add_child(cam); cam.make_current()
-	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(60000, 60000); g.mesh = pl
-	var sh := Shader.new(); sh.code = "shader_type spatial; varying vec3 w; void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment() { float r = step(abs(w.x), 9.0); float t = sin(w.x * 0.011 + sin(w.z * 0.007) * 2.0) * sin(w.z * 0.013); ALBEDO = mix(mix(vec3(0.035, 0.06, 0.02), vec3(0.10, 0.10, 0.06), smoothstep(-0.2, 0.6, t)), vec3(0.09), r); ROUGHNESS = 0.95; SPECULAR = 0.2; }"
-	var sm := ShaderMaterial.new(); sm.shader = sh; g.material_override = sm; root.add_child(g)
-	var rig := P992Light.new(); rig.quality = a.q; rig.manual = true; rig.clock = float(a.clock); rig.set_weather("clear", 0.0); root.add_child(rig)
-	rig.env.ssao_enabled = false; rig.env.ssil_enabled = false; rig.env.ssr_enabled = false
-	for i in 4: rig.step(0.0); await process_frame
+	root.size = Vector2i(int(sz[0]), int(sz[1])); DisplayServer.window_set_size(root.size); root.msaa_3d = Viewport.MSAA_2X
+	var at: Vector3 = PLACES[a.place]
+	var cam := Camera3D.new(); cam.position = at; cam.fov = float(a.fov); cam.far = 60000; root.add_child(cam); cam.make_current()
+	_plane(Vector3(at.x, 0, at.z), Vector2(60000, 60000), "ALBEDO = vec3(0.03, 0.07, 0.08); ROUGHNESS = 0.32;")
+	var sky: Node3D = load("res://skyline.gd").new() if ResourceLoader.exists("res://skyline.gd") else null
+	if sky: root.add_child(sky); sky.setup(null)
+	var rig = load("res://light/app_rig.gd").new(); rig.quality = a.q; root.add_child(rig)
+	for l: Light3D in [rig.sun, rig.moon, rig.sun_for_probes]: l.shadow_enabled = false
+	for k in ["ssr_enabled", "ssao_enabled", "ssil_enabled"]: rig.env.set(k, false)
 	for s in a.shots.split(",", false):
-		var p: PackedStringArray = s.split(":")
-		if "/" in p[1]:
-			var cr: PackedStringArray = p[1].split("/")
-			rig.set_weather_values(load("res://light/app_rig.gd").from_director({"cloud": float(cr[0]), "rain": float(cr[1]), "humidity": 0.65}), 0.0)
-		else: rig.set_weather(p[1], 0.0)
-		rig.set_time({"year": int(d[0]), "month": int(d[1]), "day": int(d[2])}, float(p[2]))
-		cam.rotation_degrees = Vector3(float(p[4]), -float(p[3]), 0); await process_frame
-		rig.snap()
-		for i in 6: rig.step(0.0); rig.finish.set_shader_parameter("grain", 0.0); await process_frame
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("%s_%s.png" % [a.out, p[0]])
-		print("SKY %s sun alt %.1f az %.0f shade %.2f ev %.2f" % [p[0], rad_to_deg(rig.state.sun_alt), rad_to_deg(atan2(rig.state.sun_dir.x, -rig.state.sun_dir.z)), rig._shade, rig.ev])
+		var p: PackedStringArray = s.split(":"); var w: PackedStringArray = p[1].split("/")
+		var utc := Time.get_unix_time_from_datetime_string(p[2] + "T00:00:00") + (float(p[3]) + (4.0 if p[2].substr(5, 2) in ["04", "05", "06", "07", "08", "09", "10"] else 5.0)) * 3600.0
+		var cloud := float(w[0]); var rain := float(w[1])
+		var d := {"cloud": cloud, "rain": rain, "wetness": rain, "snow": 0.0, "snowfall": 0.0, "fog": 0.0, "humidity": 0.35 + 0.3 * cloud + (0.3 if rain > 0.0 else 0.0), "visibility_m": 35000.0 if rain <= 0.0 else 8000.0, "wind_x": -3.0, "wind_z": 1.0, "temperature": 26.0}
+		cam.position = at; cam.rotation_degrees = Vector3(float(p[5]), -float(p[4]), 0); await process_frame
+		rig._w = {}; rig.snap()
+		for i in 8: _step(rig, sky, utc, d, 0.0); rig.finish.set_shader_parameter("grain", 0.0); await process_frame
+		if int(a.frames) > 0:
+			var n := int(a.frames)
+			for i in 64 * 3 + n:      # three whole maps first, then the pictures
+				cam.position -= cam.global_basis.z * Vector3(1, 0, 1) * float(a.speed) * float(a.step)
+				_step(rig, sky, utc + i * float(a.step), d, float(a.step)); rig.finish.set_shader_parameter("grain", 0.0); await process_frame
+				if i >= 64 * 3: await _save("%s_%s_%03d.png" % [a.out, p[0], i - 64 * 3])
+		else: await _save("%s_%s.png" % [a.out, p[0]])
+		print("SKY %s sun %.1f shade %.2f ev %.2f vis %.0f km base %.0f top %.0f heap %.2f cover %.2f ice %.2f size %.0f" % [p[0], rad_to_deg(rig.state.sun_alt), rig._shade, rig.ev, rig.vis / 1000.0, rig.weather.base, rig.weather.top, rig.weather.get("heap", 1.0), rig.weather.cover, rig.weather.ci_cover, rig.weather.scale])
 	quit()
+func _step(rig, sky, utc: float, d: Dictionary, dt: float) -> void:
+	rig.update(utc, 25.78, -80.15, d, dt)
+	if sky: sky._mat.set_shader_parameter("sun_dir", rig.sun_dir)
+func _save(f: String) -> void:
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(f)
+func _plane(at: Vector3, size: Vector2, code: String) -> void:
+	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = size; g.mesh = pl; g.position = at
+	var sh := Shader.new(); sh.code = "shader_type spatial; void fragment() { %s }" % code
+	var m := ShaderMaterial.new(); m.shader = sh; g.material_override = m; root.add_child(g)

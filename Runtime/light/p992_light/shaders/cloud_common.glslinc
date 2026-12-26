@@ -38,7 +38,7 @@ float cloud_in(vec2 q, float h, float lod, float f) {
 	if (hb <= 0.0 || hb >= thick || p.cl0.z <= 0.0) return 0.0;
 	float tw = WEST > 0.0 ? tower(q, hb, thick, lod, f) : 0.0;
 	if (tw > 0.0) return tw;
-	float cov = clamp(p.cl0.z * 1.05 - 0.13 * (1.0 - lay) + (f - 0.5) * mix(1.5, 0.7, lay) * (1.0 - p.cl0.z * p.cl0.z * 0.85), 0.0, 1.05);
+	float cov = clamp(p.cl0.z * 1.05 - 0.17 * (1.0 - lay) + (f - 0.5) * mix(1.5, 0.7, lay) * (1.0 - p.cl0.z * p.cl0.z * 0.85), 0.0, 1.05);
 	// Heaped cloud: flat base, height follows how strong the cell is. Layered: even sheet with a soft top.
 	float top = low * mix(min(0.12 + 1.05 * cov, 1.0), 1.0, lay);
 	if (cov <= 0.01 || hb > top) return 0.0;

@@ -39,6 +39,7 @@ void main() {
 	vec3 O = vec3(p.capcam.x, r0, p.capcam.z);
 	vec3 S = p.sun.w * p.sun.y >= p.moon.w * p.moon.y || p.sun.y > -0.02 ? p.sun.xyz : p.moon.xyz;
 	vec3 Sw = SUNC * (S == p.sun.xyz ? p.sun.w : p.moon.w);
+	bool dark = max(Sw.x, Sw.z) < 1e-7;   // no moon either: nobody to look for
 	vec2 st = vec2(textureSize(t_lut, 0));
 	float c = dot(V, S);
 	vec3 amb = (sky_at(0.0, 1.2) * 2.0 + sky_at(1.0, 0.45) + sky_at(3.1, 0.45) + sky_at(5.2, 0.45)) / 5.0;
@@ -90,7 +91,7 @@ void main() {
 				vec3 Pl = vec3(P.x - O.x, P.y, P.z - O.z);
 				float rr = length(Pl);
 				vec3 Tl = textureLod(t_lut, lut_uv(h, dot(Pl, S) / rr, st), 0.0).rgb * Sw;
-				float od = to_light(P, p.capwind.xy, S, f);
+				float od = dark ? p.cl0.w * above : to_light(P, p.capwind.xy, S, f);
 				// Many bounces inside the cloud: each order travels further and forgets direction (Wrenninge 2013).
 				float sca = 0.0, wa = 1.0, wb = 1.0, wc = 1.0;
 				for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.42; wb *= 0.26; wc *= 0.5; }
@@ -99,7 +100,11 @@ void main() {
 				J += amb * (0.40 + 0.60 * exp(-od * 0.05)) / (1.0 + p.cl0.w * above * 0.05) * mix(1.0, 0.35, p.cl1.y);
 				J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y) * mix(0.45, 1.25, smoothstep(40.0, 460.0, hb)) * mix(1.6, 0.55, smoothstep(0.34, 0.66, str));
 				vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
-				J += (below * 0.45 + vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z) * exp(-hb / 550.0);
+				J += below * 0.45 * exp(-hb / 550.0);
+				if (p.ci2.z > 0.0) {   // the city lights the bellies: what looks down is bright, what has cloud below it is not. One look down gives them relief.
+					float dn = cloud_in(P.xz - p.capwind.xy, h - 110.0, 1.0, f) * 110.0;
+					J += vec3(1.0, p.ci2.w, p.ground.w) * p.ci2.z * 1.3 * (0.35 + 0.65 * exp(-dn * 0.22)) * exp(-hb / 900.0);
+				}
 			}
 			lit++;
 			float tr = exp(-(dp + d) * 0.5 * (t - tp));   // density runs straight from sample to sample

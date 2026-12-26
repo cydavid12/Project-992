@@ -308,7 +308,7 @@ func _update(dt: float) -> void:
 		gpu.resize_map(_maps[2])
 		if _age < 0.0: _age = clock / w.scale
 		elif w.scale != _cw.scale:   # clouds grow or shrink around the car. Around the zero point of the wind, 100 km away, the whole field raced over the sky while the weather turned.
-			var mv := (Vector2(pos.x, pos.z) - _low_wind) * (1.0 - w.scale / _cw.scale)
+			var mv: Vector2 = (Vector2(pos.x, pos.z) - _low_wind) * (1.0 - w.scale / _cw.scale)
 			_low_wind += mv
 			for q in _meta: if not q.is_empty(): q.low += mv
 		_cw = w.duplicate()
