@@ -4,9 +4,25 @@ extends SceneTree
 ## In it: tiles arrive and leave (street of 1.5 km), every level changes, after 160 m the detail factor goes from 1 to 1.3 as the governor does it. Wind is off, so that nothing but the plants' own machinery changes them.
 ## It also reads the engine's movement vectors (what the upscaler and the motion blur follow): on a straight drive every one must point away from the vanishing point; pixels that do not are counted as thrown.
 class Eye extends CompositorEffect:
-	var vectors := PackedByteArray(); var form := 0
+	var vectors := PackedByteArray(); var form := RenderingDevice.DATA_FORMAT_R16G16_SFLOAT; var _pipe: RID; var _sh: RID; var _smp: RID; var _to: RID; var _size := Vector2i.ZERO
+	const COPY := """#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D from; layout(rg16f, set = 0, binding = 1) uniform restrict writeonly image2D to;
+void main() { ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (all(lessThan(p, imageSize(to)))) imageStore(to, p, vec4(texelFetch(from, p, 0).rg, 0., 0.)); }"""
 	func _init() -> void: effect_callback_type = EFFECT_CALLBACK_TYPE_POST_OPAQUE; needs_motion_vectors = true
-	func _render_callback(_t: int, d: RenderData) -> void: var b: RenderSceneBuffersRD = d.get_render_scene_buffers(); var rd := RenderingServer.get_rendering_device(); var v := b.get_velocity_texture(); form = rd.texture_get_format(v).format; vectors = rd.texture_get_data(v, 0)
+	## The engine's own texture may not be read back: it is copied into one that may.
+	func _render_callback(_t: int, d: RenderData) -> void:
+		var b: RenderSceneBuffersRD = d.get_render_scene_buffers(); var rd := RenderingServer.get_rendering_device(); var v := b.get_velocity_texture(); var z := b.get_internal_size()
+		if not _pipe.is_valid():
+			var src := RDShaderSource.new(); src.source_compute = COPY; var sp := rd.shader_compile_spirv_from_source(src); if sp.compile_error_compute != "": push_error(sp.compile_error_compute); return
+			_sh = rd.shader_create_from_spirv(sp); _pipe = rd.compute_pipeline_create(_sh); _smp = rd.sampler_create(RDSamplerState.new())
+		if z != _size:
+			var f := RDTextureFormat.new(); f.width = z.x; f.height = z.y; f.format = form; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT; if _to.is_valid(): rd.free_rid(_to)
+			_to = rd.texture_create(f, RDTextureView.new()); _size = z
+		var u0 := RDUniform.new(); u0.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; u0.binding = 0; u0.add_id(_smp); u0.add_id(v)
+		var u1 := RDUniform.new(); u1.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE; u1.binding = 1; u1.add_id(_to)
+		var set_ := UniformSetCacheRD.get_cache(_sh, 0, [u0, u1]); var l := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(l, _pipe); rd.compute_list_bind_uniform_set(l, set_, 0); rd.compute_list_dispatch(l, (z.x + 7) / 8, (z.y + 7) / 8, 1); rd.compute_list_end()
+		vectors = rd.texture_get_data(_to, 0)
 func _init() -> void: _run.call_deferred()
 ## A small world as place.py writes it: tiles of 256 m along z
 func _street(dir: String) -> void:
