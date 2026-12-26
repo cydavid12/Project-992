@@ -5,7 +5,6 @@
 render_mode diffuse_burley;
 // Far walls and sides nobody comes near. UV window cells (bays, floors), UV2 window size as a share of the cell, CUSTOM0 (sill share, kind, seed, cell width + 100 * storey height * 10)
 // P992_LOD, set by pack.gd: see wall.gdshader. The recess shadow, chips and cracks exist in level 0 only: from 170 m on they are thinner than a pixel.
-uniform float size = 2.4;
 uniform float room_nits = 36.0;
 varying vec3 w;
 varying flat vec4 cu;
@@ -18,7 +17,9 @@ varying float hole_px;
 #include wallfn
 #include roomfn
 void vertex() {
-	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; cu = CUSTOM0; CUSTOM0_v = vec4(CUSTOM0.z, 0.0, 0.0, 0.0); wall_span = UV2.y;
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; cu = CUSTOM0;
+	cu.z = mod(CUSTOM0.z, 100.0); CUSTOM0_v = vec4(cu.z, 0.0, floor(CUSTOM0.z / 100.0) * 0.1, 0.0); wall_span = UV2.y;      // hundreds of z: height of the coping in tenths of a metre, 0 not said
+	wall_look = wall_kind(floor(cu.z + 1e-4), 1.0, COLOR.a);
 #if P992_LOD == 0
 	geo_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);   // the flat wall, so a bumped normal cannot move the recess shadow
 #endif
@@ -60,22 +61,22 @@ void fragment() {
 #if P992_LOD == 2
 	vec4 pm = p_mean;
 #else
-	vec4 pm = texture(p_t, wp / (size * wall_grain()));
+	vec4 pm = wall_read(wp);
 #endif
-	wall_colour(wp, max(length(aa * cell), 1e-4), pm, n, w, 0.0, 0.0, COLOR, vec3(1e4), c, r);   // the facade has no free channel for a corner
+	wall_colour(wp, max(length(aa * cell), 1e-4), pm, n, w, CUSTOM0_v.z, w.y - max(wp.y, 0.0), COLOR, vec3(1e4), c, r);   // the facade has no free channel for a corner
 #endif
 #if P992_LOD < 2
 	vec2 off = max(max(lo - f, f - hi), vec2(0.0)) * cell; float de = length(off), below = (lo.y - f.y) * fh;
 	if (near > 0.0 && !tower) {
 		c *= 1.0 - near * 0.22 * exp(-de * 16.0);
-		if (below > 0.0 && off.x < 0.10) {      // only the strip under a sill is streaked, only it is read
-			float run = textureLod(noise_t, vec2(wp.x / 0.8, wp.y / 9.0), log2(max(ppm * 640.0, 1.0))).g, ends = smoothstep(0.35, 0.0, min(abs(f.x - lo.x), abs(f.x - hi.x)) * cw);
-			c *= mix(vec3(1.0), vec3(0.58, 0.55, 0.49), near * exp(-below * 2.0) * smoothstep(1.0, 0.4, below / max(lo.y * fh, 0.01)) * smoothstep(0.10, 0.0, off.x) * smoothstep(0.50, 0.85, run + 0.25 * ends) * (0.10 + 0.45 * COLOR.a));
+		if (below > 0.0 && below < 1.6 && off.x < 0.06 && wall_look.w > 0.02) {      // below a sill: the same water marks, not under every window
+			float run = textureLod(run_t, vec2(wp.x / 12.0 + wall_house() * 0.61 + id.y * 0.23, 0.002 + below / 1.7), log2(max(ppm * 170.0, 1.0))).r;
+			c *= mix(vec3(1.0), vec3(0.40, 0.38, 0.33), near * clamp(run * (0.2 + 1.4 * wall_look.w), 0.0, 0.8) * smoothstep(0.06, 0.02, off.x));
 		}
 #if P992_LOD == 0
 		float crease = exp(-below * below / (0.00028 + ppm * ppm)) * step(0.0, below) * (1.0 - far);   // the sill's shadow line, one pixel tall, no negative pow
 		c = mix(c, c * vec3(0.62, 0.58, 0.52), clamp(crease * 0.7, 0.0, 0.5));
-		wall_wear(de, wp, mix(COLOR.a, COLOR.a * 0.18, wall_fresh()) * near, ppm, c, r);
+		wall_wear(de, wp, wall_look.z * near, ppm, c, r);
 #endif
 	}
 #if P992_LOD == 0
@@ -119,6 +120,11 @@ void fragment() {
 			gap = smoothstep(fw * 0.42, fw * 0.42 + px, fe) * (1.0 - smoothstep(fw, fw + px, fe)) * (1.0 - far);
 			if (!tower) mull = (1.0 - smoothstep(fw * 0.40, fw * 0.40 + px, abs(pf.x - ws.x * 0.5))) * smoothstep(fw, fw + px, fe) * (1.0 - far);
 			g *= mix(0.74, 1.0, smoothstep(0.0, 0.20, ein));
+#if P992_LOD < 3
+			// no two panes of a front hang exactly alike and each is a little hollow: a fifth of a degree breaks the mirrored sky at every joint
+			vec2 lie = vec2(hash(vec2(seed, 4.4)), hash(vec2(seed, 6.6))) - 0.5 + (pin / ws - 0.5) * 0.7;
+			hn = normalize(n + (T * lie.x + vec3(0.0, lie.y, 0.0)) * (tower ? 0.016 : 0.022));
+#endif
 			if (rev > 0.45) hn = edge_face(pin, ws, n, T, 0.28);
 			else if (gap > 0.35) hn = edge_face(pf, ws, n, T, 0.16);
 		}

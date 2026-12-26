@@ -35,8 +35,12 @@ void fragment() {
 		else if (id == 3 || id == 4) { bool walk = st > .4 && st < .6; vec2 p = (UV - .5) / vec2(.09, .08) * vec2(1.125, 1.); float m = walk ? man(p) : hand(p); c = mix(vec3(.018), vec3(.05), smoothstep(.03, -.03, min(man(p), hand(p)))); on = (walk ? vec3(.85, .93, 1.) : vec3(1., .22, .01)) * signal_nits * .35 * mix(1., .04, nt) * smoothstep(.03, -.03, m) * mix(1., 1.35 * smoothstep(.52, .30, length(fract(UV * 150.) - .5)), smoothstep(.006, .002, fwidth(UV.x))); }
 		else if (id == 5) { c = vec3(.62, .62, .58) * .6; on = lamp_color * lamp_nits * nt; } else { c = vec3(.03, .05, .045); on = vec3(.45, 1., .77) * screen_nits * (1. - .6 * nt); }
 		em = on; }
+	float h = UV2.x;
+	if (k == 0 || k == 1 || k == 7 || k == 8 || k == 10) { // rust: some posts hardly any, some eaten at the foot, with runs below clamps and bolts; worked out from the noise above, no texture read
+		float ill = smoothstep(.38, .85, wr * .75 + .45 * fract(cu.g * 7.31)), eat = k == 7 ? 0. : smoothstep(.0, .22, ill * (.42 + .55 * n1) - h) * smoothstep(.25, .6, n2 + .45 * ill), run = smoothstep(.70, .93, streak + .12 * n3) * ill * (k == 7 ? .55 : .7 * smoothstep(2.6, .2, h)), ru = max(eat * .9, run);
+		c = mix(c, mix(vec3(.21, .085, .03), vec3(.075, .036, .022), n3), ru); r = mix(r, .92, ru); m *= 1. - ru; c = mix(c, vec3(.60, .59, .56), .22 * ill * (1. - ru) * smoothstep(.55, .85, n2) * smoothstep(1.4, .1, h) * float(k != 7)); }   // and dried salt spray
 	// settled dirt: foot of everything, rain streaks, dust on top
-	float h = UV2.x; if (k != 6) { float foot = smoothstep(.55, .0, h + .25 * n1) * (.35 + .45 * wr); c = mix(c, c * .45 + vec3(.05, .042, .033) * .45, foot); r = mix(r, .9, foot); m *= 1. - foot; float dust = smoothstep(.7, .95, up) * (.18 + .3 * wr); c = mix(c, vec3(.27, .25, .215), dust); r = mix(r, .9, dust); }
+	if (k != 6) { float foot = smoothstep(.55, .0, h + .25 * n1 + .22 * fract(cu.g * 3.7)) * (.25 + .60 * wr); c = mix(c, c * .45 + vec3(.05, .042, .033) * .45, foot); r = mix(r, .9, foot); m *= 1. - foot; float dust = smoothstep(.7, .95, up) * (.18 + .3 * wr); c = mix(c, vec3(.27, .25, .215), dust); r = mix(r, .9, dust); }
 	float wet = WET * (k == 6 ? 0. : 1.); r = mix(r, r * .45, wet); c *= 1. - .25 * wet; float sn = smoothstep(.45, .8, up + .2 * n2) * smoothstep(.1, .6, SNOW); c = mix(c, vec3(.82, .85, .9), sn); r = mix(r, .85, sn); m *= 1. - sn;
 	em *= nits;
 	ALBEDO = c; ROUGHNESS = clamp(r, .05, 1.); METALLIC = m; SPECULAR = s; EMISSION = em * (1. - sn * .3); AO = 1. - .45 * smoothstep(.12, .0, h) * (k == 6 ? 0. : 1.); AO_LIGHT_AFFECT = .5;

@@ -1,53 +1,78 @@
-// Plaster of a house wall. Texture reads of a near pixel: plaster 1, dirt 1, streaks 1, waves 1, and 2 more only within a hand's breadth of an edge. Before the maps were packed it was 11.
-uniform sampler2D p_t : filter_linear_mipmap_anisotropic, repeat_enable;     // rg slope, b brightness (square root of 0.4 times the mean), a roughness: packed by pack.gd from <set>_a and <set>_n
-uniform vec4 p_mean = vec4(0.5, 0.5, 0.632, 0.6);                                // mean of p_t
-uniform sampler2D d_t : source_color, filter_linear_mipmap, repeat_enable;     // rgb grime, a cloudy noise, both 5 m wide
+// Surface of a house wall. Texture reads of a near pixel: surface 1, dirt 1, waves 1, water marks 1 (only within reach of a ledge), chips 2 (only within a hand's breadth of an edge): 6 at most.
+// p_t holds one scan a layer, packed by wg_textures.py: rg slope, b brightness (square root of 0.4 times the mean), a roughness. Same count as one plaster for all: the layer is picked in the vertex.
+// 0 fine stucco, 1 rough old stucco, 2 trowelled plaster, 3 scratched stucco, 4 painted block, 5 painted brick, 6 cast concrete, 7 roof tiles; places add their own behind
+uniform sampler2DArray p_t : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 p_mean = vec4(0.5, 0.5, 0.632, 0.82);                               // mean of a layer
+uniform sampler2D d_t : filter_linear_mipmap, repeat_enable;                   // 11 m wide: r blotches of a real wall, g broad fading, b where algae and peeling begin, a finer clouds
+uniform sampler2D run_t : filter_linear_mipmap, repeat_enable;                 // 12 m wide, downwards from a ledge: r where water left dirt, g the few runs that carry rust
 uniform sampler2D wave_t : filter_linear_mipmap, repeat_enable;                // rg slope of soft noise, 5.3 m wide
+uniform int layer = -1;                                                        // -1: every house its own
+uniform float size = 2.0;                                                // metres of that layer; houses use WALL_M
+const float WALL_M[6] = float[](2.0, 1.8, 2.0, 2.0, 2.0, 1.8);
 varying flat vec4 CUSTOM0_v;
 varying flat float wall_span;   // UV2.y, copied in the vertex. A helper cannot read UV2 on the compatibility renderer, and the game's Vulkan path shares this.
+varying flat vec4 wall_look;    // x layer, y repeats a metre, z wear 0 to 1, w how badly the house leaks 0 to 1. Worked out once a corner, not once a pixel
 // Integer part of the seed. The wall stores seed*97; the facade stores floor(seed)+a fraction. floor() agrees.
 float wall_house() { return floor(CUSTOM0_v.x + 1e-4); }
 float wall_fresh() { return step(hash(vec2(wall_house(), 2.2)), 0.18); }   // about one house in five was painted this year
 float wall_sheen() { return hash(vec2(wall_house(), 8.2)); }
 // House walls put their length in UV2.y. A facade puts the window height share there: both sit above 0.04. Barriers, sills and roofs leave 0, so they keep one shared scale.
 float wall_vary() { return step(0.04, wall_span); }
-float wall_grain() { return mix(1.0, mix(0.55, 1.90, hash(vec2(wall_house(), 5.5))), wall_vary()); }
-
-// m: the plaster at this place (p_t). px: metres per pixel. edge: metres to the house corner, metres below a sill or head, metres to a downpipe. 1e4 means the mesh did not say.
-// What goes into r is read again in the engine's pre-pass (normals and roughness), what goes only into c is not: streaks stay out of r.
-void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float base, vec4 col, vec3 edge, out vec3 c, out float r) {
-	float age = col.a, vary = wall_vary(), fresh = wall_fresh() * vary, worn = mix(age, age * 0.18, fresh);
-	vec2 o = vec2(CUSTOM0_v.x * 0.37, CUSTOM0_v.x * 0.11);
-	vec4 dirt = texture(d_t, p / 5.0 + o); float mid = dirt.a;
-	vec2 run = texture(noise_t, vec2(p.x / 7.0, p.y / 23.0) + o).ra; float st = run.y;
-	vec3 t = col.rgb * mix(0.93, 1.03, run.x);
-	t *= mix(vec3(1.0), clamp(dirt.rgb / 0.4, 0.55, 1.15), 0.45 * worn);
-	float vert = 1.0 - abs(wn.y);
-	float dtop = max(top - p.y, 0.0), foot = max(wp.y - base, 0.0);
-	float s = smoothstep(0.62, 0.95, st) * exp(-dtop * 0.22) * float(top > 0.01) + 0.35 * smoothstep(0.7, 1.0, st);
-	t *= mix(vec3(1.0), vec3(0.62, 0.60, 0.55), clamp(s * worn * vert, 0.0, 0.8));
-	float sp = 0.0, damp = 0.0;
-	if (base != 0.0 && foot < 6.0) {                                                // splash and algae: nothing of them is left above 6 m
-		float e = exp(-foot * 1.35) * vert; sp = exp(-foot * 2.2) * (0.35 + 0.65 * mid) * vert;
-		t *= mix(vec3(1.0), vec3(0.55, 0.51, 0.44), clamp(sp * (0.35 + 0.65 * worn), 0.0, 0.8));
-		damp = e * worn * vary * smoothstep(0.4, 0.82, mid);
-		t = mix(t, t * vec3(0.68, 0.75, 0.64), clamp(damp * 0.5, 0.0, 0.28));          // algae in the splash line, not a blotch up the wall
+// Called in the vertex. house: the integer seed. age: COLOR.a. Low ages are towers (wg_buildings.py: glass and condo stay under 0.57): smooth and clean, never block or brick.
+vec4 wall_kind(float house, float seeded, float age) {
+	if (layer >= 0) return vec4(float(layer), 1.0 / size, age, 0.45);
+	float k = hash(vec2(house, 12.7)), l = 0.0;
+	if (seeded > 0.0) {
+		if (age < 0.57) l = k < 0.55 ? 0.0 : (k < 0.80 ? 2.0 : 3.0);
+		else l = k < 0.33 ? 0.0 : (k < 0.55 ? 1.0 : (k < 0.72 ? 2.0 : (k < 0.82 ? 3.0 : (k < 0.94 ? 4.0 : 5.0))));
 	}
-	t *= 1.0 - 0.45 * worn * max(wn.y, 0.0) * smoothstep(0.25, 0.8, mid);
-	if (edge.x < 4.0) t *= mix(vec3(1.0), vec3(0.60, 0.56, 0.48), clamp(exp(-edge.x * 2.6) * vert * worn * (0.4 + 0.6 * mid), 0.0, 0.55));
-	if (edge.y < 4.0) t *= mix(vec3(1.0), vec3(0.52, 0.49, 0.43), clamp(exp(-edge.y * 3.4) * vert * worn * (0.35 + 0.65 * st), 0.0, 0.6));
+	float worn = age * mix(1.0, 0.18, step(hash(vec2(house, 2.2)), 0.18));
+	float grain = l < 3.5 ? mix(0.85, 1.25, hash(vec2(house, 5.5))) : 1.0;     // a block is 40 cm wide on every house
+	float leak = hash(vec2(house, 17.3)); leak = seeded > 0.0 ? clamp((leak * leak * 1.25 + 0.08) * (0.15 + worn), 0.0, 1.0) : 0.12;
+	return vec4(l, 1.0 / (WALL_M[int(l)] * grain), worn, leak);
+}
+vec4 wall_read(vec2 p) { return texture(p_t, vec3(p * wall_look.y, wall_look.x)); }
+
+// m: the surface at this place (wall_read). px: metres per pixel. edge: metres to the house corner, metres below a sill, metres to a downpipe. 1e4 means the mesh did not say.
+// What goes into r is read again in the engine's pre-pass (normals and roughness), what goes only into c is not: water marks stay out of r.
+void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float base, vec4 col, vec3 edge, out vec3 c, out float r) {
+	float worn = wall_look.z, leak = wall_look.w, vary = wall_vary(), house = wall_house();
+	vec2 o = vec2(house * 0.37, house * 0.11);
+	vec4 dirt = texture(d_t, p / 11.0 + o);
+	float vert = 1.0 - abs(wn.y), foot = max(wp.y - base, 0.0), dtop = max(top - p.y, 0.0);
+	vec3 t = col.rgb;
+	// paint: sun and salt take the colour out of it, more towards the top, in broad uneven fields; blotches of dust
+	float grey = dot(t, vec3(0.3, 0.55, 0.15)), pale = worn * (0.10 + 0.30 * dirt.g) * (base != 0.0 ? mix(0.55, 1.0, smoothstep(0.0, 9.0, foot)) : 0.8);
+	t = mix(t, vec3(grey) * 1.03 + 0.012, pale);
+	t *= 1.0 + (dirt.g - 0.5) * (0.06 + 0.13 * worn) + (dirt.a - 0.5) * 0.05;
+	t *= mix(vec3(1.0), vec3(0.79, 0.765, 0.71), clamp((dirt.r - 0.45) * 2.4, 0.0, 1.0) * (0.12 + 0.85 * worn));
+	// water: only where a ledge sheds it. Below a sill the marks are short, below the coping (0.3 m of it are mouldings) long
+	float drop = edge.y < 2.2 ? edge.y / 2.2 : (top > 0.01 ? max(dtop - 0.30, 0.0) / 6.0 : 1.0), wet = 0.0;
+	if (drop < 1.0 && leak > 0.02 && vert > 0.5) {
+		vec2 run = textureLod(run_t, vec2(p.x / 12.0 + house * 0.173, 0.002 + drop * 0.99), log2(max(px * 170.0, 1.0))).rg;
+		wet = clamp(run.r * (0.35 + 1.9 * leak) * (edge.y < 2.2 ? 0.75 : 1.0), 0.0, 0.88);
+		t *= mix(vec3(1.0), vec3(0.36, 0.345, 0.30), wet);
+		t *= mix(vec3(1.0), vec3(0.72, 0.43, 0.24), clamp(run.g * leak * 1.5, 0.0, 0.7));
+	}
+	float sp = 0.0;
+	if (base != 0.0 && foot < 4.0) {                                                // splash, dust and algae at the foot, shade where wall and pavement meet
+		sp = exp(-foot * mix(4.5, 1.5, dirt.b)) * vert;
+		t *= mix(vec3(1.0), mix(vec3(0.52, 0.48, 0.41), vec3(0.42, 0.45, 0.36), dirt.b * worn), clamp(sp * (0.25 + 0.75 * worn) * (0.45 + 0.75 * dirt.r), 0.0, 0.85));
+		t *= 1.0 - 0.28 * exp(-foot * 9.0) * vert;
+	}
+	t *= 1.0 - 0.45 * worn * max(wn.y, 0.0) * smoothstep(0.25, 0.8, dirt.a);
+	if (edge.x < 2.0) t *= 1.0 - clamp(exp(-edge.x * 5.0) * vert * worn * (0.1 + 0.5 * dirt.b), 0.0, 0.4);
 	if (edge.z < 0.28) {
-		float band = exp(-edge.z * edge.z / 0.0022) * vert * worn * (1.0 - smoothstep(0.035, 0.10, px));
+		float band = exp(-edge.z * edge.z / 0.0022) * vert * leak * (1.0 - smoothstep(0.035, 0.10, px));
 		t *= mix(vec3(1.0), vec3(0.46, 0.43, 0.38), clamp(band * 0.8, 0.0, 0.5));   // the drip under a downpipe; gone once it is thinner than a pixel
 	}
-	c = mix(1.0, m.b * m.b * 2.5, 0.55) * t;
-	float nse = hash(vec2(wall_house(), 3.1));
-	r = clamp(0.56 + 0.3 * m.a + 0.16 * (mid - 0.5) + 0.14 * clamp(sp + damp, 0.0, 1.0) * worn + vary * ((nse - 0.5) * 0.22 - wall_sheen() * 0.10 - fresh * 0.06), 0.32, 1.0);
+	c = m.b * m.b * 2.5 * t;
+	r = clamp(m.a + 0.10 * (dirt.a - 0.5) + 0.10 * sp * worn + vary * ((hash(vec2(house, 3.1)) - 0.5) * 0.20 - wall_sheen() * 0.10), 0.34, 1.0);
 }
 // Plaster is never flat: waves of a few millimetres, which only raking light shows. The slope adds to that of the grain, so both need one tangent frame. Grain scale is per house; the tangent stays in metres.
 vec2 wall_slope(vec2 p, float px, float age, vec4 m, float grain) {
-	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.04, 0.16, px)) * (0.6 + 0.8 * age);
-	if (k > 0.01) e += clamp((textureLod(wave_t, p / (wall_grain() * 5.3), log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.066, -0.12, 0.12);
+	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.05, 0.18, px)) * (1.0 + 0.9 * age);
+	if (k > 0.01) e += clamp((textureLod(wave_t, p / 5.3 + wall_house() * 0.29, log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.085, -0.14, 0.14);
 	return e;
 }
 // Edges take the knocks: paint chipped to pale render. d: metres to the nearest edge that wears (coping, corner, sill). Everywhere else nothing is read.
@@ -61,14 +86,14 @@ void wall_wear(float d, vec2 p, float age, float px, inout vec3 c, inout float r
 // A few hairline cracks and, rarely, a patch of newer paint. No texture read. Fades with the pixel so it cannot shimmer.
 void wall_marks(vec2 p, float age, float px, inout vec3 c) {
 	if (wall_span <= 0.04 || px > 0.18) return;
-	float worn = mix(age, age * 0.18, wall_fresh());
+	float worn = wall_look.z;
 	vec2 pg = p / vec2(3.6, 2.4);
 	vec2 id = floor(pg), f = fract(pg);
 	float ph = hash(id + wall_house() + 4.0);
-	if (ph > 0.962) {
+	if (ph > (id.y < 0.5 ? 1.0 - 0.30 * worn : 0.965)) {      // mostly low on the wall, where something was painted over
 		float ew = max(px / 2.6, 0.025);
 		float rect = smoothstep(0.0, ew, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) - 0.16);
-		vec3 paint = c * vec3(0.95 + 0.08 * hash(id + 1.2), 0.97 + 0.05 * hash(id + 2.4), 0.94 + 0.06 * hash(id + 3.6));
+		vec3 paint = c * (0.88 + 0.20 * hash(id + 1.2)) * vec3(1.0, 0.985 + 0.02 * hash(id + 2.4), 0.96 + 0.05 * hash(id + 3.6));
 		c = mix(c, paint, rect * worn * (1.0 - smoothstep(0.07, 0.18, px)));
 	}
 	if (worn < 0.32 || px > 0.07) return;

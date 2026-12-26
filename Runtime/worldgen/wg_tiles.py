@@ -16,6 +16,7 @@ import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
+import wg_grime                                                            # noqa: E402
 import wg_bridge                                                           # noqa: E402
 import wg_state                                                            # noqa: E402
 from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
@@ -251,6 +252,9 @@ def tile(ij):
         nodes = {}
         if detail and cells:
             g = G.tile_mesh(i, j, T, min(lod, 1))
+            if lod == 0:
+                wg_grime.edges(g, C.rng(G.seed, i, j, "kerb grime"), g)
+                wg_grime.edges(G.bridge_mesh, C.rng(G.seed, i, j, "deck grime"), G.bridge_mesh)
             if SEEN is not None:
                 g, G.bridge_mesh = cull(g, i, j, cells.get("ground"), cells.get("deck")), cull(G.bridge_mesh, i, j, cells.get("deck"))
             if g.parts:
@@ -275,6 +279,13 @@ def tile(ij):
             both = cells.get("ground", np.zeros((16, 16), bool)) | cells.get("deck", False)
             inst = {k: [r for r in v if both[min(15, max(0, int(r[2] // 16))), min(15, max(0, int(r[0] // 16)))]] for k, v in inst.items()}
             inst = {k: v for k, v in inst.items() if v}
+        if lod == 0 and inst:
+            wg_grime.posts(G, inst, i, j, C.rng(G.seed, i, j, "post grime"), b, PR.car)
+        for n in ("ground", "bridges"):                            # one draw call: all decals of a tile live with its houses
+            if n in nodes and "grime" in nodes[n].parts:
+                b.parts.setdefault("grime", []).extend(nodes[n].parts.pop("grime"))
+        if b.parts:
+            nodes["houses"] = b
         if PL and detail and lod < 3 and PL.tile(i, j):
             inst["plants"] = PL.tile(i, j)
         if not nodes and not inst:

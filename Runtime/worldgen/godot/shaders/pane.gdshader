@@ -31,6 +31,7 @@ void fragment() {
 #else
 	vec2 wob = vec2(0.0);
 #endif
+	wob += (vec2(hash(vec2(seed, 4.4)), hash(vec2(seed, 6.6))) - 0.5) * 0.016;      // no two panes of a front hang exactly alike
 	vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = 0.03 + 0.05 * p992_wetness;

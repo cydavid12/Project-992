@@ -84,7 +84,7 @@ func _save_tex(im: Image, n: String, srgb := false) -> Texture2D:
 	var p := out.path_join("shared/%s.res" % n); var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
 ## Colour and relief of a plaster in one texture, one reading instead of two: rg slope, b brightness, a roughness. The hue is the wall's paint; what the scan itself has is thrown away (see CHEAP.md).
 var _packs := {}
-func _packed(n: String) -> Array:
+func _packed(n: String) -> Array:      # [unused, mean, picture]
 	if _packs.has(n): return _packs[n]
 	var a := _image(n + "_a"); var r := _image(n + "_n"); if r.get_size() != a.get_size(): r.resize(a.get_width(), a.get_height(), Image.INTERPOLATE_LANCZOS)
 	var A := a.get_data(); var N := r.get_data(); var lin := PackedFloat32Array(); lin.resize(256); var sum := [0.0, 0.0]
@@ -92,13 +92,23 @@ func _packed(n: String) -> Array:
 	for i in range(0, A.size(), 4):
 		var l := (lin[A[i]] + lin[A[i + 1]] + lin[A[i + 2]]) / 3.0 / 0.4; sum[0] += l; sum[1] += A[i + 3]
 		N[i + 2] = mini(255, int(sqrt(l / 2.5) * 255.0 + 0.5)); N[i + 3] = A[i + 3]
-	var k := 4.0 / A.size(); _packs[n] = [_save_tex(Image.create_from_data(a.get_width(), a.get_height(), false, Image.FORMAT_RGBA8, N), n + "_p"), Vector4(0.5, 0.5, sqrt(sum[0] * k / 2.5), sum[1] * k / 255.0)]
+	var k := 4.0 / A.size(); _packs[n] = [null, Vector4(0.5, 0.5, sqrt(sum[0] * k / 2.5), sum[1] * k / 255.0), Image.create_from_data(a.get_width(), a.get_height(), false, Image.FORMAT_RGBA8, N)]
 	return _packs[n]
-## Grime (rgb) and the finer clouds of the noise (a), both at 5 m; and the slope of the soft clouds, which three readings used to measure at every pixel.
-func _dirt() -> Texture2D:
-	var g := _image("grime_a"); var n := _image("noise_a"); n.resize(g.get_width(), g.get_height(), Image.INTERPOLATE_CUBIC); var G := g.get_data(); var N := n.get_data()
-	for i in range(0, G.size(), 4): G[i + 3] = N[i + 1]
-	return _save_tex(Image.create_from_data(g.get_width(), g.get_height(), false, Image.FORMAT_RGBA8, G), "dirt", true)
+## Every wall surface as one layer of one array: a wall reads one of them, whatever its material (wg_textures.py: WALLS). Places add their own behind.
+var _walls: Array[Image] = []; var _wall_of := {"houses": 0, "plaster": 2, "cwall": 6, "tiles": 7}
+func _wall_layer(n: String) -> int:
+	if _walls.is_empty():
+		for k in 8:
+			var f := src.path_join("shared/tex/wall_%d_p.png" % k)
+			if FileAccess.file_exists(f): var w := Image.load_from_file(f); w.convert(Image.FORMAT_RGBA8); _walls.append(w)
+			else: printerr("SCRIPT ERROR: %s is missing (python3 Runtime/worldgen/wg_textures.py --walls)" % f); _packed("plaster"); _walls.append((_packs.plaster[2] as Image).duplicate())
+	if not _wall_of.has(n): _packed(n); _wall_of[n] = _walls.size(); _walls.append(_packs[n][2])
+	return _wall_of[n]
+func _wall_array() -> Texture2DArray:
+	for w in _walls:
+		if w.get_width() != 1024 or w.get_height() != 1024: w.resize(1024, 1024, Image.INTERPOLATE_LANCZOS)
+		w.generate_mipmaps(); w.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC); tex_bytes += w.get_data_size()
+	var t := Texture2DArray.new(); t.create_from_images(_walls); var p := out.path_join("shared/walls_p.res"); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
 func _waves() -> Texture2D:
 	var n := _image("noise_a"); n.resize(64, 64, Image.INTERPOLATE_TRILINEAR); n.convert(Image.FORMAT_RGBAF); var h := PackedFloat32Array(); h.resize(64 * 64)
 	for y in 64: for x in 64: var c := n.get_pixel(x, y); h[y * 64 + x] = c.r + 0.5 * c.g
@@ -118,11 +128,11 @@ func _materials(fresh: bool) -> void:
 		"seawall": ["cwall", 2.6, 0, Color(0.33, 0.315, 0.28), null, 0.8, 0.1, 1.5], "verge": ["grass", 2.2, 3, Color(0.13, 0.14, 0.05), Color(0.21, 0.185, 0.085), 1.2, 0.0, 1.5], "grass": ["grass", 2.2, 3, Color(0.118, 0.150, 0.045), Color(0.200, 0.185, 0.080), 1.2, 0.0, 1.5],
 		"pitch": ["grass", 1.8, 3, Color(0.085, 0.155, 0.045), Color(0.12, 0.17, 0.06), 0.8, 0.0, 1.5], "dune": ["grass", 3.1, 3, Color(0.16, 0.18, 0.07), Color(0.42, 0.38, 0.27), 1.4, 0.0, 1.5],
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
-	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "barrier": ["wall", "cwall"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
+	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "houses"], "barrier": ["wall", "cwall"], "facade": ["facade", "houses"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""], "grating": ["grating", ""]}
 	var extra: Dictionary = {}
 	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
-	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"] + extra.keys()
+	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane", "grime"] + extra.keys()
 	for n: String in plain.keys() + extra.keys(): for l in [1, 2, 3]: names.append("%s_%d" % [n, l])
 	if not fresh:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
@@ -135,9 +145,11 @@ func _materials(fresh: bool) -> void:
 	var get_t := func(s: String) -> Texture2D:
 		if not tx.has(s): tx[s] = _texture(s)
 		return tx[s]
-	var dirt := _dirt(); var waves := _waves()
+	var dirt := _save_tex(_image("weather_g"), "dirt"); var runs := _save_tex(_image("runs_g"), "runs"); var waves := _waves(); var walled: Array[ShaderMaterial] = []
 	var plaster := func(m: ShaderMaterial, tex: String) -> void:
-		var p := _packed(tex); m.set_shader_parameter("p_t", p[0]); m.set_shader_parameter("p_mean", p[1]); m.set_shader_parameter("d_t", dirt); m.set_shader_parameter("wave_t", waves)
+		var l := _wall_layer(tex); if tex != "houses": m.set_shader_parameter("layer", l)
+		if _packs.has(tex): m.set_shader_parameter("p_mean", _packs[tex][1])
+		m.set_shader_parameter("d_t", dirt); m.set_shader_parameter("run_t", runs); m.set_shader_parameter("wave_t", waves); walled.append(m)
 	for n: String in ground:
 		var g: Array = ground[n]; var m := ShaderMaterial.new(); m.shader = sh["ground%d" % int(g[2])]
 		for kv: Array in [["noise_t", noise], ["a_t", get_t.call(g[0] + "_a")], ["n_t", get_t.call(g[0] + "_n")], ["size", g[1]], ["kind", g[2]], ["tint", (g[3] as Color).linear_to_srgb()], ["tint2", ((g[4] if g[4] != null else g[3]) as Color).linear_to_srgb()], ["bumpiness", g[5]], ["rough", g[6]], ["slab", g[7]]]: m.set_shader_parameter(kv[0], kv[1])
@@ -152,6 +164,7 @@ func _materials(fresh: bool) -> void:
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))
 		if g[0] in ["pane", "facade"]: m.set_shader_parameter("shops_t", get_t.call("shops_a"))
 		if g[0] == "pane": m.set_shader_parameter("wave_t", waves)
+		if n == "barrier": m.set_shader_parameter("size", 2.71)
 		if n == "roof_tile": m.set_shader_parameter("size", 2.0); m.set_shader_parameter("bumpiness", 1.4)
 		if n == "roller": m.set_shader_parameter("kind", 1)
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
@@ -167,7 +180,11 @@ func _materials(fresh: bool) -> void:
 		for u: String in g.get("params", {}):
 			var v: Variant = g.params[u]; m.set_shader_parameter(u, Color(v[0], v[1], v[2]) if v is Array else v)
 		_keep(n, m)
-	get_t.call("plaster_a"); get_t.call("plaster_n")            # Runtime/facades reads these three from the shared folder
+	if FileAccess.file_exists(src.path_join("shared/tex/grime_decals_a.png")):      # wg_grime.py: leaks and rust, multiplied over the finished wall, before any glass or rain
+		var gm := ShaderMaterial.new(); gm.shader = _shader("grime"); gm.set_shader_parameter("a_t", _texture("grime_decals_a")); gm.render_priority = -2; _keep("grime", gm)
+	var arr := _wall_array(); for m in walled: m.set_shader_parameter("p_t", arr)
+	for m in walled: ResourceSaver.save(m, m.resource_path)
+	get_t.call("plaster_a"); get_t.call("plaster_n"); get_t.call("grime_a")            # Runtime/facades reads these three from the shared folder
 	_streets(); _far(sh)
 
 ## Surfaces and furniture of rt/streets, used straight from res://streets when that part is plugged in. Without it the plain ones above stay.
@@ -222,6 +239,9 @@ func _deck() -> Material:
 		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _deck_m.set_shader_parameter("deck", 1.0); _keep("road_deck", _deck_m)
 	return _deck_m
 
+func _none() -> Material:
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0, 0, 0, 0); return m
+
 ## Meshes of a .glb by node name, with the shared materials. Positions keep full precision for the ground, half size for the rest.
 func read_glb(path: String, own := {}, level := 0) -> Dictionary:
 	var d := GLTFDocument.new(); var st := GLTFState.new(); var r := {}
@@ -247,6 +267,7 @@ func read_glb(path: String, own := {}, level := 0) -> Dictionary:
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
 			var use: Variant = own.get(name, mats.get("%s_%d" % [name, lv], mats.get(name))) if not (n.name == "bridges" and name == "road_concrete") else _deck()
+			if use == null and name == "grime": use = _none()      # atlas not made: nothing to see instead of white squares
 			if use == null: push_error("no material " + name + " in " + path)
 			else: m.surface_set_material(k, use)
 			var vf := RenderingServer.mesh_surface_get_format_vertex_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_attribute_stride(m.surface_get_format(k), 1)
