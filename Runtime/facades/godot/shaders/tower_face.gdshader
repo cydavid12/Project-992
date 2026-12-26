@@ -40,7 +40,7 @@ vec4 lamps(vec3 at, bool office, float share, float blur) {
 	float q = at.y * 0.4177 - at.x * 0.1733 + at.z * 0.1931 + 0.7 * sin(at.x * 0.31 - at.y * 1.77 + at.z * 0.29), l = lamp_tri(q), t = lamp_tri(q * 1.37 + p * 0.71 + 0.2);
 	float on = smoothstep(0.0, 0.05, want - lamp_tri(p)), tv = smoothstep(0.93, 0.95, t) * (1.0 - blur);
 	vec3 c = mix(mix(K2700, K3000, t * 1.3), K4200, smoothstep(0.80, 0.84, t)) * mix(0.18, 2.4, l * l);
-	return vec4(mix(mix(c, vec3(0.70, 0.97, 1.50) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
+	return vec4(mix(mix(c, vec3(0.98, 1.00, 1.18) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
 }
 // END LAMPS
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -99,7 +99,7 @@ void fragment() {
 			float box = step(u.x, 0.55 + 0.4 * it.x) * step(u.y, 0.35 + 0.5 * it.y) * step(0.12, it.z); float shelf = step(0.92, u.y);
 			vec3 goods = mix(vec3(dot(it.zxy, vec3(0.34))), it.zxy, 0.3) * mix(vec3(1.0, 0.9, 0.78), vec3(0.8, 0.95, 1.0), k.z); c = mix(c, mix(mix(c * 0.45, goods, box), vec3(0.55, 0.5, 0.42), shelf), step(0.6, gy) * step(gy, 5.0) * see); }
 		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : mix(K3000, K3500, k.x) * 0.9; c = mix(vec3(0.33), c, see); glow *= see;
-		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); lamp = lc * (c * (1.25 - 0.5 * z) + glow); if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 20.0); bl = 0.0;
+		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); c *= t == tt.y ? 1.0 : mix(0.62, 1.15, clamp(q.y / bay.y, 0.0, 1.0)) * (0.88 + 0.12 * cos((t == tt.z ? q.x / 2.4 : q.z / 1.9) * 6.28318) * see); lamp = lc * (c * (1.25 - 0.5 * z) + glow);      // the lamps hang from the ceiling: walls are washed from above, not evenly if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 20.0); bl = 0.0;
 	}
 	// what the pane mirrors: open sky, dark under the balcony above, darker where a neighbour stands against the sky
 	vec3 R = vec3(d.x, d.y, -d.z); float shade = 1.0;

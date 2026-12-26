@@ -8,6 +8,6 @@ READY @@
 - Offices: whole floors, tenants 20 to 40 m wide, some empty rooms; floors go dark one after another.
 - Hotels (`Runtime/facades` fronts): follow the hour now (it was always 36 %), fuller late.
 - Smooth functions: a window dims in or out, it cannot flicker or show half a pane; at far distance they fade into the mean.
-- Rooms behind it (kept from the unfinished commit): two depths, curtains drawn, thin or thick, blinds, lamps, kitchen, sofa, somebody in one room of seven; offices are one hall behind all panes. Thrown away: the invented houses opposite as a mirror picture (probes do that), bay and wall numbers in the tiles.
+- Rooms behind it (kept from the unfinished commit): two depths, curtains drawn, thin or thick, blinds, lamps, kitchen, sofa, somebody in one room of ten; offices are one hall behind all panes. Thrown away: the invented houses opposite as a mirror picture (probes do that), bay and wall numbers in the tiles.
 - By day the room is a few hundredths of the street, the curtain is what one sees.
 - `window`, `tower_face`, `tower_rail`, `vitrine`, `wyn_glass`, shop panes of the city: colours and strength put right.

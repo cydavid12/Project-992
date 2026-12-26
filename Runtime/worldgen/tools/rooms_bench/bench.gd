@@ -3,7 +3,7 @@ extends SceneTree
 ##   python3 Runtime/worldgen/tools/rooms_bench/grade.py --noise <noise_a.png>          the noise texture of the city
 ##   Tools/draw --path Runtime/worldgen/tools/rooms_bench -s bench.gd -- <shader folder> <noise_a.png> <out folder> view,view,... [wide] [time]
 ##   python3 Runtime/worldgen/tools/rooms_bench/grade.py <out folder>                    .exr (nits / 154, exposure value 7) -> .jpg with the night balance of 3900 K
-## Views: <wall>_<night|dusk|day>, wall = office, condo, flats (real panes, near level), towers (far level only), step (near left, far right: the same windows)
+## Light: night at exposure value 3.7. Views: <wall>_<night|dusk|day>, wall = office, condo, flats (real panes, near level), towers (far level only), same0 and same1 (the same two walls as near panes and as the far wall: the same rooms have light)
 const G := ["p992_wetness", "p992_night", "p992_lit_home", "p992_lit_office", "p992_lit_shop", "p992_time", "p992_once"]
 #                  storey, ground, bay, w, h, sill, kind, wall colour, frame, reveal
 const STYLE := {"office": [3.7, 6.0, 1.6, 1.5, 2.75, 0.45, 5.0, Color(0.30, 0.33, 0.35), Color(0.10, 0.11, 0.12), 0.04], "condo": [3.0, 5.0, 3.9, 3.2, 2.35, 0.05, 1.0, Color(0.72, 0.70, 0.66), Color(0.16, 0.16, 0.17), 0.12],
@@ -22,7 +22,7 @@ func _run() -> void:
 	RenderingServer.global_shader_parameter_set("p992_once", 1.0); RenderingServer.global_shader_parameter_set("p992_time", float(a[5]) if a.size() > 5 else 40.0)
 	pane = ShaderMaterial.new(); pane.shader = _shader("pane"); far_m = ShaderMaterial.new(); far_m.shader = _shader("facade")
 	for m: ShaderMaterial in [pane, far_m]:
-		m.set_shader_parameter("noise_t", noise); m.set_shader_parameter("shops_t", _flat(Color(0.5, 0.45, 0.4)))
+		m.set_shader_parameter("noise_t", noise); m.set_shader_parameter("wave_t", _flat(Color(0.5, 0.5, 0.5))); m.set_shader_parameter("shop_nits", 3.0); m.set_shader_parameter("shops_t", _flat(Color(0.5, 0.45, 0.4)))
 		m.set_shader_parameter("a_t", _flat(Color(0.665, 0.665, 0.665, 0.7))); m.set_shader_parameter("g_t", _flat(Color(0.665, 0.665, 0.665))); m.set_shader_parameter("n_t", _flat(Color(0.5, 0.5, 1.0)))
 	var wide := int(a[4]) if a.size() > 4 else 1600
 	root.size = Vector2i(wide, wide * 9 / 16); root.use_hdr_2d = true; root.msaa_3d = Viewport.MSAA_4X
@@ -37,9 +37,9 @@ func _run() -> void:
 					var st: String = ["office", "condo", "office", "flats", "condo", "office", "condo"][k]; var z := -130.0 - 60.0 * float(k * 5 % 7)
 					wall(st, 24.0 + 7.0 * float(k * 3 % 5), 10 if st == "flats" else 26 + k * 3, Vector3(x, 0, z), 11 + k * 13, false); x += 48.0
 				cam.fov = 54.0; cam.look_at_from_position(Vector3(0, 1.6, 0), Vector3(0, 42, -200))
-			"step":
-				for s in 2: wall("office" if s == 0 else "condo", 17.0, 6, Vector3(-18.0 + 19.0 * s, 0, 0), 23, true); wall("office" if s == 0 else "condo", 17.0, 6, Vector3(-18.0 + 19.0 * s, 22, 0), 23, false)
-				cam.look_at_from_position(Vector3(0, 12, 60), Vector3(0, 20, 0))
+			"same0", "same1":
+				for s in 2: wall("office" if s == 0 else "condo", 17.0, 8, Vector3(-18.0 + 19.0 * s, 0, 0), 23, what == "same0")
+				cam.look_at_from_position(Vector3(0, 14, 60), Vector3(0, 16, 0))
 			_:
 				wall(what, 40.0, 6, Vector3(-20, 0, 0), 23, true)
 				var y: float = STYLE[what][1] + STYLE[what][0] * 1.0
@@ -52,14 +52,14 @@ func _set_light(night: float) -> void:
 	if world: world.free()
 	world = Node3D.new(); root.add_child(world); var env := Environment.new(); var we := WorldEnvironment.new(); we.environment = env; world.add_child(we)
 	env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); var sk := ProceduralSkyMaterial.new(); env.sky.sky_material = sk
-	var k := lerpf(1.0, 0.012, night) if night < 0.9 else 0.010
+	var k := lerpf(1.0, 0.05, night) if night < 0.9 else 0.06
 	sk.sky_top_color = Color(0.16, 0.32, 0.66); sk.sky_horizon_color = Color(0.62, 0.72, 0.84); sk.ground_bottom_color = Color(0.25, 0.24, 0.22); sk.ground_horizon_color = Color(0.45, 0.45, 0.44); sk.sun_angle_max = 0.0
 	if night > 0.9: sk.sky_top_color = Color(0.40, 0.33, 0.28); sk.sky_horizon_color = Color(0.75, 0.55, 0.40)
 	env.background_energy_multiplier = k; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	if night < 0.3:
 		var sun := DirectionalLight3D.new(); world.add_child(sun); sun.rotation_degrees = Vector3(-46, 38, 0); sun.light_energy = 1.5; sun.light_color = Color(1, 0.95, 0.87); sun.shadow_enabled = true
-	for m: ShaderMaterial in [pane, far_m]: m.set_shader_parameter("room_nits", 36.0 / 154.0 if night > 0.3 else 36.0 / 5000.0)
-	for kv: Array in [["p992_night", night], ["p992_lit_home", 0.48 if night > 0.3 else 0.02], ["p992_lit_office", 0.32 if night > 0.3 else 0.25], ["p992_lit_shop", 1.0 if night > 0.3 else 0.4]]: RenderingServer.global_shader_parameter_set(kv[0], kv[1])
+	for m: ShaderMaterial in [pane, far_m]: m.set_shader_parameter("room_nits", 16.0 / 15.6 if night > 0.3 else 16.0 / 20000.0)
+	for kv: Array in [["p992_night", night], ["p992_lit_home", 0.43 if night > 0.3 else 0.0], ["p992_lit_office", 0.35 if night > 0.3 else 0.25], ["p992_lit_shop", 1.0 if night > 0.3 else 0.4]]: RenderingServer.global_shader_parameter_set(kv[0], kv[1])
 func _mat(c: Color, r := 0.7) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = c.linear_to_srgb(); m.roughness = r; return m
 func _quad(st: SurfaceTool, r: Rect2, z: float, uv: Rect2, uv2: Vector2, col: Color, c0: Color) -> void:
 	for i in [0, 3, 2, 0, 2, 1]:

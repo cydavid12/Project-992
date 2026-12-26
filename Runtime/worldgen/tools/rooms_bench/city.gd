@@ -4,7 +4,7 @@ extends SceneTree
 ## Shots: [{name, time "e" 20:15, "l" 23:30, "n" noon, eye [x, y, z], at [x, y, z], fov, level (0..3: this level only)}], Godot axes.
 ## One lamp for the sky, no clouds, no street lamps; all but the windows and walls in one plain material: the app's rig and its shaders need 3 GB. Light in nits / 1.2 / 2^ev, as in the app.
 const CITY := ["pane", "facade", "wyn_glass"]; const KIT := ["window", "tower_face", "tower_rail", "vitrine"]
-const HOUR := {"e": [0.55, 0.35, 1.0, 1.0, 3.7], "l": [0.22, 0.10, 1.0, 1.0, 3.7], "n": [0.0, 0.25, 1.0, 0.0, 14.0]}      # share home, office, shop, night, ev (Runtime/places/miami/light.json, ocean_night.log)
+const HOUR := {"e": [0.43, 0.35, 1.0, 1.0, 3.7], "l": [0.22, 0.10, 1.0, 1.0, 3.7], "n": [0.0, 0.25, 1.0, 0.0, 14.0]}      # share home, office, shop, night, ev (Runtime/places/miami/light.json, ocean_night.log)
 var shaders := {}; var seen := {}; var trees: PackedStringArray; var from := ""; var put := {}; var plain := StandardMaterial3D.new()
 func _init() -> void: _run.call_deferred()
 func _text(n: String, lod: int) -> String:

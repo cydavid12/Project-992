@@ -23,7 +23,7 @@ vec4 lamps(vec3 at, bool office, float share, float blur) {
 	float q = at.y * 0.4177 - at.x * 0.1733 + at.z * 0.1931 + 0.7 * sin(at.x * 0.31 - at.y * 1.77 + at.z * 0.29), l = lamp_tri(q), t = lamp_tri(q * 1.37 + p * 0.71 + 0.2);
 	float on = smoothstep(0.0, 0.05, want - lamp_tri(p)), tv = smoothstep(0.93, 0.95, t) * (1.0 - blur);
 	vec3 c = mix(mix(K2700, K3000, t * 1.3), K4200, smoothstep(0.80, 0.84, t)) * mix(0.18, 2.4, l * l);
-	return vec4(mix(mix(c, vec3(0.70, 0.97, 1.50) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
+	return vec4(mix(mix(c, vec3(0.98, 1.00, 1.18) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
 }
 // END LAMPS
 vec4 hash4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(0.1031, 0.1030, 0.0973, 0.1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
@@ -122,8 +122,8 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, vec3 at, vec3 T, float s
 			front = boxy(q2, vec2(R.x * (0.2 + 0.6 * b.y), 0.38), vec2(0.55 + 0.5 * b.w, 0.36), px);
 			if (front > 0.0) { c = mix(c, curtain_cloth(b.w) * 0.7, front); own *= 1.0 - front; h = mix(h, vec3(q2, z2), front); }
 		}
-		// people: about one lit home in seven, more at work; they shift a little and never stand still like dolls
-		float many = office ? 0.22 : 0.15;
+		// people: one lit home in ten, a few more at work; they shift a little and never stand still like dolls
+		float many = office ? 0.13 : 0.10;
 		if (e.z < many && t1 < t) {
 			float s = e.z / many, go = sin(p992_time * (0.05 + 0.06 * s) + s * 40.0), px1 = w0 + W * (0.3 + 0.4 * s) + go * 0.35;
 			vec2 f = p + d.xy * t1; float tall = 1.56 + 0.30 * fract(s * 7.0), who = someone(vec2(f.x - px1 + 0.01 * sin(p992_time * 0.9 + s * 9.0), f.y), tall, px);
@@ -134,7 +134,7 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, vec3 at, vec3 T, float s
 		float level = office ? mix(1.0, 0.72, clamp(h.z / R.z, 0.0, 1.0)) : tv > 0.5 ? 0.45 + 0.9 / (1.0 + 0.6 * near_l) : a.w < 0.45 ? 0.62 + 0.30 * h.y / R.y * step(h.y, 2.3) : 0.10 + 1.55 / (1.0 + 0.75 * near_l);
 		float shade_ = 0.0;                                          // the lampshade itself
 		if (!office && a.w >= 0.45 && tv < 0.5) { float tl = lamp.z * k.z; if (tl < t) { vec2 f = o.xy + d.xy * tl - lamp.xy; shade_ = boxy(f, vec2(0.0), vec2(0.17 - 0.25 * f.y * 0.5, 0.13), px) * (1.0 - shade); } }
-		vec3 near_lit = L * (c * level * 1.15 + own + shade_ * 5.0);
+		vec3 near_lit = L * (c * level * 1.15 + own * (1.0 - tv) + shade_ * 5.0);
 		vec3 near_day = c * (0.105 / (1.0 + 0.5 * h.z * h.z) + 0.012);
 		day = mix(near_day, day, small); lit = mix(near_lit, lit, small);
 	}
