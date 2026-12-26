@@ -1,4 +1,4 @@
-READY 006882e
+READY 3f04b6f
 # Details: palms, parked bikes, truck doors, paint, stray lines (branch fin/details)
 **New built files are needed; code alone changes little.** They are ready in this worktree. In the main checkout, then `plug_in.sh`:
 ```
