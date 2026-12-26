@@ -238,3 +238,11 @@ worldgen/godot/shaders/roomfn.inc | div | S.x / wide | length of a shop front, a
 worldgen/godot/shaders/roomfn.inc | div | h.z / R.z | size of a room, above two metres for every pane
 worldgen/godot/shaders/wallfn.inc | equal | base != 0.0 | 0 stands for "not said" and is stored as 0; the facade adds 1 mm so that rounding never lands on it
 streets/godot/streets/pave.gdshaderinc | round | h11(floor(id.x / panel_every) + UV2.y * 13. + floor(id.y / 3.) * 3.1 + 0. * 5.) | only the bench streets of rt/streets carry a seed there; the city's pavement (pave_wg) has a whole number
+streets/godot/streets/marks.gdshader | norm | normalize(wpos - p992_origin - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+streets/godot/streets/paint_wg.gdshader | norm | normalize(wpos - p992_origin - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+streets/godot/streets/pave.gdshaderinc | norm | normalize(wpos - p992_origin - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+streets/godot/streets/road.gdshader | norm | normalize(wpos - p992_origin - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+streets/godot/streets/road_wg.gdshader | norm | normalize(wpos - p992_origin - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+vehicle/godot/shaders/body.gdshader | norm | normalize(at - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+vehicle/godot/shaders/traffic.gdshader | norm | normalize(at - CAMERA_POSITION_WORLD) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)
+facades/godot/shaders/neon.gdshader | norm | normalize(VERTEX) | the point lies on a surface that is being drawn, never nearer to the eye than the near plane (0.15 m)

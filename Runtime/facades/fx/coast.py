@@ -7,6 +7,7 @@ import numpy as np
 from .mesh import Plan, lin, mixc
 from .parts import Front, coping, roof, rnd, dark
 from .parts import wall as sheet
+from .neon import lettering, tube, TUBE, ACRYLIC
 from . import street as st
 
 MAT = "coast"; ALU = lin("#b9bdbf"); BRONZE = lin("#3b322b"); WHITE = lin("#eeece5"); LOW = -0.6      # walls go this deep, the pavement falls along a front
@@ -55,16 +56,13 @@ class House:
         if kind != "blocks": m.lod = (0, 1); m.slab(p, "metal", s0, s1, h + hgt, h + hgt + 0.045, d - 0.035, d + 0.025, col, "ftb")
         m.lod = keep
     def letters(self, txt, s, h, d, cap, col, font="BebasNeue-Regular", neon=True, px=44, vertical=False, plan=None, f=(1, 0, 0), glow=False, weight=None, back=True, wmax=None, at=None, right=None):
-        """Letters of a true cap height in metres, standing off the wall on a dark edge."""
-        m = self.m; p = plan or self.plan; r = self.S.signs.text(txt, font=font, px=px, vertical=vertical, **({"weight": weight} if weight else {})); hp = (r[1] - r[3]) * self.S.signs.VH
-        H = cap / (0.70 * px) * hp; W = H * r[4]
+        """Letters of a true cap height in metres, standing off the wall on a dark edge. neon with glow: glass tubes before painted letters; neon alone: faces lit from inside. Both light the wall and the pavement (fx/neon.py)."""
+        m = self.m; p = plan or self.plan; r = self.S.signs.text(txt, font=font, px=px, vertical=vertical, weight=weight); hp = r[7]; H = cap / (0.70 * px) * hp; W = H * r[4]
         if wmax and W > wmax: H *= wmax / W; W = wmax
-        c = p.P(s, h, d) if at is None else np.asarray(at, float); right = p.V(s, f) if right is None else right; up = np.array([0, 1.0, 0]); n = np.cross(right, up); keep = m.lod; uv = ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3]))
-        def q(o, sx, sy): return [c + n * o + right * (sx + x * W / 2) + up * (sy + y * H / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        if back: m.lod = (0, 1); m.quad("neon", q(0.015, 0.012, -0.022), dark(col, 0.25)[:3] + [0.0], uv)
-        m.lod = (0, 2); m.quad("neon", q(0.07, 0, 0), list(col[:3]) + [1.0 if neon else 0.0], uv, uv2=(len(txt) * 0.37, 0))
-        if neon and glow: m.quad("glow", q(0.02, 0, 0), list(col[:3]) + [1], ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(0.35, 1))
-        m.lod = keep; return W, H
+        c = p.P(s, h, d) if at is None else np.asarray(at, float); right = p.V(s, f) if right is None else right
+        if back: lettering(m, self.S.signs, txt, c + right * 0.012 - np.array([0, 0.022, 0]) - np.cross(right, (0, 1.0, 0)) * 0.035, right, (0, 1.0, 0), H, dark(col, 0.25), neon=False, last=1, font=font, px=px, vertical=vertical, weight=weight)
+        lettering(m, self.S.signs, txt, c + np.cross(right, (0, 1.0, 0)) * 0.02, right, (0, 1.0, 0), H, col, neon=False, style=None if not neon else TUBE if glow else ACRYLIC, font=font, px=px, vertical=vertical, weight=weight)
+        return W, H
 
     def ring(self, F, e, h0, h1, out, col, under=0.55):
         """Ledge along a whole side; at outer corners a small square closes the gap to the ledge of the next side."""
@@ -377,6 +375,8 @@ def pylon(H, e, s0, s1, top, name, neon):
     """Blank coloured slab that rises over the roof with the name down it."""
     m, p, P = H.m, H.plan, H.P; m.lod = (0, 3); m.slab(p, MAT, s0, s1, LOW, top, -0.4, 0.45, H.acc, "fte", drip=top); m.slab(p, MAT, s0, s1, H.par, top, -0.4, 0.45, H.acc, "k"); m.slab(p, MAT, s0 - 0.05, s1 + 0.05, top, top + 0.08, -0.45, 0.5, H.trim, "ftbek")
     n = len(name); cap = min(0.62, (top - H.first - 1.6) / n / 1.42); H.letters(name, (s0 + s1) / 2, (top + H.first) / 2 + 0.3, 0.47, cap, neon, P.get("font", "JosefinSans"), vertical=True, weight=P.get("weight"), glow=True)
+    T = P.get("lights")
+    if T and T["crown"]: m.lod = (0, 2); tube(m, [p.P(s0 + 0.08, H.first + 0.4, 0.49), p.P(s0 + 0.08, top - 0.1, 0.49), p.P(s1 - 0.08, top - 0.1, 0.49), p.P(s1 - 0.08, H.first + 0.4, 0.49)], lin(T["crown"]), 0.03 + 0.9 * (H.S.origin[0] * 0.137 % 1.0))
 
 
 def coast(S, P):
@@ -394,6 +394,11 @@ def coast(S, P):
     if P.get("roof_sign") and lead.L > 14:
         q = len(m.parts); cap = P.get("roof_cap", 1.1); W, hh = H.letters(P["name"], (lead.a + lead.b) / 2, par + 0.75 + cap / 2, -0.8, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=lead.L * 0.6, back=False); H.keep(q, 2); m.lod = (0, 1); c = (lead.a + lead.b) / 2
         for i in range(6): x = c + W * (i / 5 - 0.5) * 0.9; m.tube("metal", [plan.P(x, par, -0.85), plan.P(x, par + 0.8 + cap, -0.85)], 0.03, lin("#6a6a68"), 4); m.tube("metal", [plan.P(x, par, -2.0), plan.P(x, par + 0.6 + cap, -0.86)], 0.025, lin("#6a6a68"), 4)
+    T = P.get("lights"); sid = 0.04 + 0.9 * (S.origin[0] * 0.137 % 1.0)
+    if T and T["storeys"] and lead.L > 8:      # the edge of the roof and of the first floor in light: thin, on hotels only
+        q = len(m.parts); m.lod = (0, 2)
+        for k, (h, gas) in enumerate(((par - 0.06, T["storeys"]), (first - 0.05, T["crown"]))[:2 if T["ribs"] else 1]): tube(m, [plan.P(s, h, 0.14) for s in plan.breaks(lead.a + 0.15, lead.b - 0.15)], lin(gas), sid + 0.002 * k, light=k == 0)
+        H.keep(q, 2)
     for u in P.get("upper", []):      # volumes the laser saw standing on this roof
         up, us = outline(S.local(u["footprint"]), u.get("seen") or [600] * (len(u["footprint"]))); h0 = u["base"] - S.base; hi = u["top"] - S.base; k = max(1, round((hi - h0 - 0.5) / 3.0)) if hi - h0 > 2.6 else 0
         H.volume(up, us, h0, k, (hi - h0 - 0.5) / k if k else 3.0, hi, None, h0 + (0.0 if k else hi - h0 - 0.3))
@@ -408,6 +413,7 @@ def coast(S, P):
         if i in H.kept: hi = H.kept[i]
         elif lo >= 1 or hi == 0: pass
         elif p[0] == "rail" and abs(p[6][0][3] - 0.8) < 0.05: hi = 2      # pierced blocks: two triangles each
+        elif p[0] == "tube": hi = 2
         elif p[0] == "neon" or p[0] == "leaf" and hi >= 2: hi = 1
         elif p[0] == "metal" and hi == 2 and len(p[7]) == 12 and P.get("plant", True) and p[2][:, 1].min() > H.par: hi = 1      # machines on the roof
         else: hi = 0.5
