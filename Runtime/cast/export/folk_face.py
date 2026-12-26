@@ -66,7 +66,11 @@ def shut(m):
             if du <= dl: t = (up[i + 1], up[i], lo[j]); i += 1
             else: t = (up[i], lo[j], lo[j + 1]); j += 1
             if len({w[q] for q in t}) == 3: new.append(t)
-    I = np.concatenate([I, np.array(new, int).reshape(-1, 3)]); hair = np.concatenate([hair, np.zeros(len(new), bool)]); o.update(i=I, hair=hair); return o
+    I = np.concatenate([I, np.array(new, int).reshape(-1, 3)]); hair = np.concatenate([hair, np.zeros(len(new), bool)]); o.update(i=I, hair=hair)
+    # few corners must not carry the direction of a lip's edge or a nostril: light runs softly over the face, its small forms are in the picture
+    v = np.unique(I[~hair]); v = v[(m["part"][v] == 1) & (p[v, 2] > .80 * H) & (m["uv"][v, 1] * 3 - 2 < .64)]      # the skin alone: no earrings, no plaits
+    _, k, back = np.unique(w[v], return_index=True, return_inverse=True); q = p[v[k]]; n = o["n"][v[k]]; g = np.exp(-((q[:, None] - q[None]) ** 2).sum(2) / (2 * (.0085 * H) ** 2)) * np.clip(n @ n.T + .3, 0, 1); area = np.zeros(len(m["p"])); a = np.linalg.norm(np.cross(p[I[:, 1]] - p[I[:, 0]], p[I[:, 2]] - p[I[:, 0]]), axis=1)
+    np.add.at(area, w[I].ravel(), np.repeat(a, 3)); g = g * area[w[v[k]]][None]; b = np.clip((q[:, 2] / H - .80) / .04, 0, 1)[:, None]; soft = unit(n * (1 - b) + unit(g @ n) * b); curl = (soft * n).sum(1) < .35; soft[curl] = n[curl]; ao = (g @ o["ao"][v[k]]) / g.sum(1); o["n"][v] = soft[back.ravel()]; o["ao"][v] = (o["ao"][v[k]] * (1 - b[:, 0]) + np.maximum(ao, .55) * b[:, 0])[back.ravel()]; return o
 
 
 def paint(m, c, g):

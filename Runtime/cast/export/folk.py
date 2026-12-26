@@ -98,14 +98,15 @@ def paint(n, m, H):
 def level(m, lod, n):
     """One reduced level. A fold in the face: the corners round it stay as they are, once more; if that does not help, the head counts a little more or less and all begins again."""
     if lod == 0 or n not in CAST: return reduce(m, lod, n, None)
-    place = FACE.weld(m["p"]); best = None
+    place = FACE.weld(m["p"]); best = None; most = max(TRIS[lod], len(reduce(m, lod, n, np.zeros(len(m["p"]), np.uint8))[0])) + 8      # locked corners must not cost triangles
     for more in (1., 1.25, .75, 1.5, .5):
         lock = np.zeros(len(m["p"]), np.uint8)
         for _ in range(5):
             parts = reduce(m, lod, n, lock, more); q = FACE.check(m, parts[0], FACE.WIDE); bad = np.concatenate([q[2].ravel(), q[3].ravel()]).astype(int)
-            if not len(bad): return parts
+            if not len(bad) and len(parts[0]) <= most: return parts
+            if not len(bad): break
             near = np.isin(place[m["i"]], place[bad]).any(1); lock[np.isin(place, place[m["i"][near].ravel()])] = 1
-        parts[0] = FACE.unfold(m, parts[0]); q = FACE.check(m, parts[0], FACE.WIDE); k = q[0] + q[1]
+        parts[0] = FACE.unfold(m, parts[0]); q = FACE.check(m, parts[0], FACE.WIDE); k = q[0] + q[1] + max(0, len(parts[0]) - most)
         if not best or k < best[0]: best = (k, parts)
         if k == 0: break
     return best[1]
