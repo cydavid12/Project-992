@@ -48,6 +48,23 @@ def load_seen(slug):
     return J["houses"], at
 
 
+def under_fronts(slug, K, SEEN):
+    """A hand-finished front seldom fills the outline of its house, which hid the ground there from the list: those cells count as seen."""
+    try:
+        skip = set(json.load(open(os.path.join(C.HERE, "..", "facades", "replace_%s.json" % slug)))["skip"])
+    except OSError:
+        skip = set()
+    for h in K.houses:                                                 # a hand-finished front seldom fills the outline of its house, which hid the ground there from the list
+        if h.id in skip and h.id in SEEN[0]:
+            g = h.poly.buffer(18)
+            x0, y0, x1, y1 = (math.floor(v / 16) for v in g.bounds)
+            for x in range(x0, x1 + 1):
+                for y in range(y0, y1 + 1):
+                    if g.intersects(box(x * 16, y * 16, x * 16 + 16, y * 16 + 16)):
+                        r = -y - 1
+                        SEEN[1].setdefault((x // 16, r // 16), {}).setdefault("ground", np.zeros((16, 16), bool))[r % 16, x % 16] = True
+
+
 SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
 
 
@@ -454,19 +471,7 @@ def main():
             h.reach = max([v[3] for v in r] + ([2500] if "top" in e else [0]))
             d = line.distance(h.poly) if line is not None and h.near else 1e9
             h.shade = d < 400 and h.roof_z + h.par > .25 * d and not e      # unseen, but its shadow falls on the drive when the sun stands 14 degrees high
-        try:
-            skip = set(json.load(open(os.path.join(C.HERE, "..", "facades", "replace_%s.json" % a.slug)))["skip"])
-        except OSError:
-            skip = set()
-        for h in K.houses:                                                 # a hand-finished front seldom fills the outline of its house, which hid the ground there from the list
-            if h.id in skip and h.id in SEEN[0]:
-                g = h.poly.buffer(4)
-                x0, y0, x1, y1 = (math.floor(v / 16) for v in g.bounds)
-                for x in range(x0, x1 + 1):
-                    for y in range(y0, y1 + 1):
-                        if g.intersects(box(x * 16, y * 16, x * 16 + 16, y * 16 + 16)):
-                            r = -y - 1
-                            SEEN[1].setdefault((x // 16, r // 16), {}).setdefault("ground", np.zeros((16, 16), bool))[r % 16, x % 16] = True
+        under_fronts(a.slug, K, SEEN)
         print(families(K), "raised volumes stood on nothing and go down to the ground now")
         print(sum(h.id in SEEN[0] for h in K.houses), "of", len(K.houses), "houses can be seen;", sum(h.shade for h in K.houses), "more stand as plain blocks for their shadow", flush=True)
     b = D["box"]

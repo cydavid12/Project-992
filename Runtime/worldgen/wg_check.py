@@ -52,8 +52,10 @@ def main():
         x0, y0, x1, y1 = map(int, a.only.split(","))
         R = [r for r in R if x0 <= r["x"] <= x1 and y0 <= r["y"] <= y1]
     F = {}
-    from wg_tiles import load_seen
+    from wg_tiles import load_seen, under_fronts
     SEEN = load_seen(a.slug)
+    if SEEN:
+        under_fronts(a.slug, K, SEEN)
 
     def fault(kind, where, text):
         F.setdefault(kind, []).append({"at": where, "text": text})

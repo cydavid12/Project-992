@@ -665,6 +665,7 @@ class Ground:
                 m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
         if "road" in cl:
             self.kerbs(m, cl, B, lod)
+        self.steps(m, cl, B)
         self.verge_mesh = C.Mesh()
         if not lod:
             self.verges(self.verge_mesh, cl, B)
@@ -880,6 +881,30 @@ class Ground:
         k = (t > .8) & (t < L - .8)
         k[k] = self.kerb_h((a + (b - a) * (t / L)[:, None])[k]) > KERB - .002
         return np.nonzero(k)[0], t[k]
+
+    def steps(self, m, cl, B):
+        """Upright faces where raised ground (pavement, plaza, lawn: 15 cm) borders a car park or yard at road level: without them one looked in under the raised slab."""
+        low = [cl[k] for k in ("parking", "concrete", "shoulder", "ballast") if k in cl]
+        up = [cl[k] for k in self.RAISED if k in cl and k not in ("sand", "dune")]
+        if not low or not up:
+            return
+        a, b = self.edges(unary_union(low), B)
+        if not len(a):
+            return
+        d = (b - a) / np.maximum(np.hypot(*(b - a).T), 1e-9)[:, None]
+        out = np.stack([d[:, 1], -d[:, 0]], 1)
+        up = unary_union(up)
+        shapely.prepare(up)
+        k = shapely.contains_xy(up, *((a + b) / 2 + out * .06).T)
+        a, b, out = a[k], b[k], out[k]
+        ha, hb = self.kerb_h(a), self.kerb_h(b)
+        k = np.maximum(ha, hb) > .01
+        a, b, out, ha, hb = a[k], b[k], out[k], ha[k], hb[k]
+        if len(a):
+            za, zb, L = self.H(a), self.H(b), np.hypot(*(b - a).T)
+            z = np.zeros(len(a))
+            m.quads("kerb", np.stack([np.c_[b, zb - .02], np.c_[a, za - .02], np.c_[a, za + ha], np.c_[b, zb + hb]], 1), n=np.c_[-out, z],
+                    uv=np.stack([np.c_[L, z], np.c_[z, z], np.c_[z, z + .15], np.c_[L, z + .15]], 1), uv2=np.array([9., 1.]), col=np.ones(4))
 
     def kerbs(self, m, cl, B, lod):
         a, b = self.edges(cl["road"], B)
