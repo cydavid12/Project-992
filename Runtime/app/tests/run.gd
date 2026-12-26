@@ -204,6 +204,9 @@ func _speed() -> void:
 class FakeMain extends Node3D:
 	var car: Node3D
 	var _traffic := {}
+class FakeBend extends Node3D:
+	var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var car := Node3D.new()
+	func _init() -> void: add_child(car)
 func _motion() -> void:
 	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side < -1.0 and c.side > -2.0, "low, from the rear quarter, the tail a third of the picture (%.2f)" % share)
 	var ends := []; for hz: float in [10.0, 60.0]:        # a van at the left kerb: the eye glides in once, without a jump or overshoot, back later, and alike at every frame rate
@@ -213,6 +216,27 @@ func _motion() -> void:
 	ok(absf(ends[0] + 1.1) < 0.02 and absf(ends[0] - ends[2]) < 0.005 and absf(ends[1] - ends[3]) < 0.03 and ends[1] < -1.55, "camera makes room and returns %s" % str(ends))
 	var at: Array[Vector3] = []; for i in 40: c.follow(Transform3D(Basis(), Vector3(0, 0, -i)), 30.0, 0.0, 1.0 / 30.0); at.append(c.position + Vector3(0, 0, i))
 	ok(at.all(func(q: Vector3) -> bool: return q.distance_to(at[0]) < 0.001), "the camera does not shake at speed"); c.free()
+	var bend := FakeBend.new(); var widest := []      # a bend to the right of 12 m radius: the eye stays in the lane the car came along; posts stand from 2.2 m on
+	for on: bool in [true, false]:
+		var e := ChaseCamera.new(); e.make_room = false; var line: Array[Vector2] = []; var wide := 0.0; var jerk := 0.0; var last := Vector3.INF; e.cut()
+		for i in 320:
+			var s := i * 0.2; var a := clampf((s - 24.0) / 12.0, 0.0, PI * 0.5); var p := Vector3(12.0 - 12.0 * cos(a), 0.0, -minf(s, 24.0) - 12.0 * sin(a)) if s < 24.0 + 6.0 * PI else Vector3(12.0 + s - 24.0 - 6.0 * PI, 0.0, -36.0)
+			bend.car.transform = Transform3D(Basis(Vector3.UP, -a), p); if on: e.look_round(bend, 1.0 / 30.0)
+			e.follow(bend.car.transform, 6.0, 0.0, 1.0 / 30.0); line.append(Vector2(p.x, p.z)); if i < 60: continue
+			var q := Vector2(e.position.x, e.position.z); var n := 1; for k in range(1, line.size()): if line[k].distance_to(q) < line[n].distance_to(q): n = k
+			var d := (line[n] - line[n - 1]).normalized(); wide = maxf(wide, -(q - line[n]).dot(Vector2(-d.y, d.x)))
+			if last != Vector3.INF: jerk = maxf(jerk, (e.position - p - last).length() * 30.0)
+			last = e.position - p
+		widest.append(wide); ok(jerk < 5.0, "the eye goes round a bend without a jump, %.1f m/s against the car" % jerk); e.free()
+	ok(widest[0] < 1.8 and widest[1] > 2.0, "in a bend the eye keeps to the lane: %.2f m aside, %.2f without" % widest); bend.free()
+	var near := ChaseCamera.new(); near.cut(); near.approach(near.distance, 0.0); near._fresh = false; near._reach = near.distance; var rate := 0.0; var low := 9.0
+	for i in 300: var r0 := near._reach; near.approach(5.6 if i < 120 else 9.0, 1.0 / 30.0); rate = maxf(rate, absf(near._reach - r0) * 30.0); low = minf(low, near._reach)
+	ok(rate < 2.0 and low > 5.59 and low < 5.62 and absf(near._reach - near.distance) < 0.05, "a lorry close behind: the eye comes up to %.2f m, at most %.1f m/s, and goes back" % [low, rate]); near.free()
+	# What is drawn ends every tick exactly where the traffic has the vehicle, also when it was held at a line.
+	var sim: Object = load("res://director/traffic_sim.gd").new(load("res://director/road_graph.gd").new(), RandomNumberGenerator.new(), RandomNumberGenerator.new())
+	sim.odo0[1] = 50.0; sim.v0[1] = 6.0; sim.v[1] = 0.0; sim.odo[1] = 50.0; ok(absf(sim.shown(1, 1.0) - 50.0) < 1e-6 and sim.shown(1, 0.5) < 50.08, "held back at a touch: drawn there, not %.2f m further" % 0.3)
+	sim.odo[1] = 50.62; sim.v[1] = 6.4; ok(absf(sim.shown(1, 1.0) - 50.62) < 1e-6 and sim.shown(1, 0.0) == 50.0, "an ordinary tick is drawn as before")
+	var file := "res://main.tscn"; Loads.ask(file); Loads.ask(file); ok(Loads._open.size() == 1 and Loads.take(file) != null and Loads._open.is_empty() and ResourceLoader.load_threaded_get_status(file) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "a file asked for twice is handed back whole")
 	var m := FakeMain.new(); m.car = Node3D.new(); var body := MeshInstance3D.new(); body.mesh = BoxMesh.new(); m.car.add_child(body); m.add_child(m.car); var other := Node3D.new(); m.add_child(other); m._traffic = {1: other}; root.add_child(m)
 	var st: Node = load("res://core/steady_motion.gd").new(); st.main = m; st._process(0.1); m.car.position.z = -1.0; st._process(0.1)
 	st._mend(); ok(st.mended == 0, "nothing freed, nothing mended")

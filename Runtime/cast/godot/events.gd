@@ -242,6 +242,13 @@ func way(s: float, side := 0.0) -> Array:
 		var i := clampi(int(f), 0, _trail.size() - 2); p = _trail[i].lerp(_trail[i + 1], f - i); d = _trail[mini(i + 2, _trail.size() - 1)] - _trail[maxi(i - 1, 0)]
 	d = d.normalized(); return [p + Vector3(-d.z, 0.0, d.x) * side, d]
 
+## Our way jumps sideways by a whole lane the moment the Porsche begins to change lanes, and everything placed beside it jumped along: a visitor in the next lane from one picture
+## to the next into the Porsche. So what drives (`c`, at c.s metres) keeps its place on the road: this is what its distance aside changes by.
+func _slip(c: Dictionary, delta: float) -> float:
+	var by := 0.0
+	if c.has("was"): var q := way(c.was[1] - ctx.speed * delta); var d: Vector3 = q[1]; by = ((c.was[0] as Vector3) - q[0]).dot(Vector3(-d.z, 0.0, d.x))
+	c.was = [way(c.s)[0], c.s]; return by if absf(by) < 12.0 else 0.0
+
 ## A straight stretch of `length` that starts at least `from` metres ahead: its start, or -1.
 func straight(from: float, length: float, limit := 0.05) -> float:
 	for s in range(int(from), 336 - int(length), 8):
@@ -321,12 +328,9 @@ static func car_ready(n: String) -> bool:
 	var all := true
 	for k: String in CastEvents._files(n):
 		if _models.has(k) or TrafficCar._lib.has(k): continue      # the app builds every kind at its start
-		var f := TrafficCar.DIR + k + ".glb"; var how := ResourceLoader.load_threaded_get_status(f)
-		if how == ResourceLoader.THREAD_LOAD_LOADED: _models[k] = ResourceLoader.load_threaded_get(f)
-		elif how == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			if ResourceLoader.has_cached(f): _models[k] = load(f)
-			else: ResourceLoader.load_threaded_request(f); all = false
-		else: all = false
+		var f := TrafficCar.DIR + k + ".glb"
+		if Loads.here(f) or ResourceLoader.has_cached(f): _models[k] = Loads.take(f)
+		else: Loads.ask(f); all = false
 	return all
 
 func _car(kind: String, sd: int) -> TrafficCar:
@@ -389,7 +393,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 				for t: Dictionary in traffic: var u = Vector2(t.x - ctx.x, t.z - ctx.z); if absf(u.dot(ctx.fwd) - c.s) < 16.0 and absf(u.dot(Vector2(-ctx.fwd.y, ctx.fwd.x))) < 1.9: free = false
 			if c.lane != 0.0 or free: c.off = move_toward(c.off, 0.0 if free else s.side, (1.1 if absf(c.off - s.side) > 0.8 or free else 2.5) * delta)
 		else: c.s -= (c.v + me) * delta
-		var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
+		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0)); n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
 		if s.get("flash", false) and c.s < 80.0 and c.s > 30.0 and fmod(s.t, 0.5) < 0.22: st.lights = true
@@ -491,7 +495,7 @@ func _run_crash(s: Dictionary, delta: float, traffic: Array) -> bool:
 	if s.get("wait", false):
 		s.t = 0.0; var c: Dictionary = s.guest; var begin: Vector3 = s.p - s.d * 60.0; var v := begin - Vector3(ctx.x, ctx.y, ctx.z); var gap: float = v.dot(Vector3(ctx.fwd.x, 0, ctx.fwd.y)) - c.s; var want := 25.0
 		for t: Dictionary in traffic: var u := Vector2(t.x - ctx.x, t.z - ctx.z); var f := u.dot(ctx.fwd); if absf(u.dot(Vector2(-ctx.fwd.y, ctx.fwd.x)) - s.side) < 1.9 and f > c.s + 2.0 and f < c.s + 10.0 + c.v * 0.9: want = minf(want, float(t.speed))
-		c.v = move_toward(c.v, want, 4.5 * delta); c.s += (c.v - ctx.speed) * delta; var q := way(c.s, s.side); var n: TrafficCar = c.n; n.position = rel(q[0]); n.rotation.y = yaw_of(q[1]); n.drive({"id": 77, "seed": 3, "speed": c.v, "night": ctx.night, "wetness": ctx.wetness}, delta)
+		c.v = move_toward(c.v, want, 4.5 * delta); c.s += (c.v - ctx.speed) * delta; c.side = float(c.get("side", s.side)) + _slip(c, delta); var q := way(c.s, c.side); var n: TrafficCar = c.n; n.position = rel(q[0]); n.rotation.y = yaw_of(q[1]); n.drive({"id": 77, "seed": 3, "speed": c.v, "night": ctx.night, "wetness": ctx.wetness}, delta)
 		var o: Array = a.info.get("paint", [0.62, 0.13, 0.01]); if o.size() == 3: n._put("paint", Vector4(o[0], o[1], o[2], 0.3))
 		guests.append({"id": "spin", "x": q[0].x, "y": q[0].y, "z": q[0].z, "yaw": yaw_of(q[1]), "speed": c.v, "length": 4.5, "width": 1.95, "hazard": false, "ahead_m": c.s})
 		if gap <= 0.0 and not s.get("off", false):
@@ -779,7 +783,7 @@ func _open_rail(s: Dictionary) -> String:
 	if side == 0.0: return "wait"
 	s.side = side; s.s = 200.0; s.actor = _actor(s, way(200.0, side)[0], 0.0); return ""
 func _run_rail(s: Dictionary, delta: float, _t: Array) -> bool:
-	s.s -= (float(s.v) + ctx.speed) * delta; var q := way(s.s, s.side); s.actor.position = rel(q[0]); s.actor.rotation.y = yaw_of(-q[1]); s.actor.at(fmod(s.t, s.actor.seconds)); s.actor.set_look("lamp", 0.4 + ctx.night); return s.s > -40.0 and s.t < 90.0
+	s.s -= (float(s.v) + ctx.speed) * delta; s.side += _slip(s, delta); var q := way(s.s, s.side); s.actor.position = rel(q[0]); s.actor.rotation.y = yaw_of(-q[1]); s.actor.at(fmod(s.t, s.actor.seconds)); s.actor.set_look("lamp", 0.4 + ctx.night); return s.s > -40.0 and s.t < 90.0
 
 func _open_mover(_s: Dictionary) -> String: return ""              # the director's own train is drawn by movers.gd
 func _run_mover(s: Dictionary, _d: float, _t: Array) -> bool: return s.t < 1.0
@@ -847,7 +851,7 @@ func _open_run(s: Dictionary) -> String:
 	if ctx.speed < 6.0: return "wait"
 	s.side = 15.0 * float(s.e.side); s.s = 30.0; s.actor = _actor(s, way(30.0, s.side)[0], 0.0); return ""
 func _run_run(s: Dictionary, delta: float, _t: Array) -> bool:
-	var v := clampf(ctx.speed + 1.2 * sin(s.t * 0.25), 6.0, 13.0); s.s += (v - ctx.speed) * delta; s.x = float(s.get("x", 0.0)) + v / 9.0 * delta; var loop := fmod(s.x, s.actor.seconds); var q := way(s.s, s.side); var d: Vector3 = q[1]
+	var v := clampf(ctx.speed + 1.2 * sin(s.t * 0.25), 6.0, 13.0); s.s += (v - ctx.speed) * delta; s.x = float(s.get("x", 0.0)) + v / 9.0 * delta; var loop := fmod(s.x, s.actor.seconds); s.side += _slip(s, delta); var q := way(s.s, s.side); var d: Vector3 = q[1]
 	# the recording runs along local +X at 9 m/s: that way is taken out again
 	var r := Vector3(-d.z, 0, d.x); s.actor.rotation.y = atan2(-r.x, -r.z) + PI; var ahead = (s.actor.basis * Vector3.RIGHT).normalized(); s.actor.position = rel(q[0]) - ahead * loop * 9.0; s.actor.at(loop); return ctx.now < float(s.e.t1) and s.s > -30.0
 
@@ -860,7 +864,7 @@ func _open_ride(s: Dictionary) -> String:
 	for k in int(s.n): var a := CastActor.new(); add_child(a); a.open("cyclist%d" % ((k + int(s.e.seed)) % 4)); a.far_level = 24.0; s.nodes.append(a); s.men.append([a, floorf(k / 2.0) * 2.7 + (k % 2) * 0.5, (0.55 if k % 2 else -0.55), fposmod(k * 0.37, 1.3)])
 	return ""
 func _run_ride(s: Dictionary, delta: float, _t: Array) -> bool:
-	var v := 8.6; s.s -= (v + ctx.speed) * delta
+	var v := 8.6; s.s -= (v + ctx.speed) * delta; s.side += _slip(s, delta)
 	for q: Array in s.men:
 		var w := way(s.s + q[1], s.side + q[2]); var a: CastActor = q[0]; a.position = rel(w[0]); a.rotation.y = yaw_of(-w[1]); a.at(fmod(s.t * 1.5 + q[3], a.seconds))
 	for k in 2: var w := way(s.s + 1.6 + k * 3.4, s.side); guests.append({"id": "ride%d" % k, "x": w[0].x, "y": w[0].y, "z": w[0].z, "yaw": yaw_of(-w[1]), "speed": v, "length": 3.4, "width": 1.7, "hazard": false, "ahead_m": s.s + k * 3.4})
@@ -942,7 +946,7 @@ func _open_queue(s: Dictionary) -> String:
 func _run_queue(s: Dictionary, delta: float, _t: Array) -> bool:
 	var alive := false; var k := 0
 	for c: Dictionary in s.cars:
-		c.v = move_toward(c.v, 11.0 if s.t > 7.0 + k * 1.1 else 0.0, 1.8 * delta); c.s -= (c.v + ctx.speed) * delta; var q := way(c.s, s.side); var n: TrafficCar = c.n; n.position = rel(q[0]); n.rotation.y = yaw_of(-q[1]); n.drive({"id": c.id, "seed": k, "speed": c.v, "brake": 1.0 if c.v < 0.2 else 0.0, "night": ctx.night, "wetness": ctx.wetness}, delta); if c.s > -45.0: alive = true
+		c.v = move_toward(c.v, 11.0 if s.t > 7.0 + k * 1.1 else 0.0, 1.8 * delta); c.s -= (c.v + ctx.speed) * delta; c.side = float(c.get("side", s.side)) + _slip(c, delta); var q := way(c.s, c.side); var n: TrafficCar = c.n; n.position = rel(q[0]); n.rotation.y = yaw_of(-q[1]); n.drive({"id": c.id, "seed": k, "speed": c.v, "brake": 1.0 if c.v < 0.2 else 0.0, "night": ctx.night, "wetness": ctx.wetness}, delta); if c.s > -45.0: alive = true
 		guests.append({"id": "cab%d" % k, "x": q[0].x, "y": q[0].y, "z": q[0].z, "yaw": yaw_of(-q[1]), "speed": c.v, "length": 4.9, "width": 1.9, "hazard": false, "ahead_m": c.s}); k += 1
 	return alive and s.t < 90.0
 

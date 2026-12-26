@@ -55,12 +55,11 @@ static func _spring(x: Vector2, aim: float, hz: float, damp: float, dt: float) -
 
 ## u: 0..1 between the last two ticks; dt: time since the last picture.
 func frame(u: float, dt: float) -> Dictionary:
-	var h: float = sim.DT
 	var va: float = sim.v0[0]
 	var vb: float = sim.v[0]
 	speed = lerpf(va, vb, u)
 	accel = lerpf(sim.a0[0], sim.a[0], u)
-	var o: float = sim.odo0[0] + (va * u + (vb - va) * u * u * 0.5) * h
+	var o: float = sim.shown(0, u)
 	var f := _front(o - (NOSE - WB))
 	if not ready or absf(o - last_o) > 30.0:
 		var b: Vector3 = sim._at(0, o - NOSE)

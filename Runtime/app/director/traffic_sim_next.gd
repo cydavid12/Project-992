@@ -2223,9 +2223,16 @@ func _draw_kind(e: int) -> String:
 
 
 ## Pose for drawing at `u` (0..1) between the last two ticks: position of the middle of the rear axle on the road, and yaw (Godot, -Z forward).
+## Where its nose is drawn between two ticks. It ends each tick exactly where the vehicle is: one that was held at a line or taken back from a touch
+## (_undo) was drawn up to v / 20 metres past that place, into what it must not touch, and hopped back with the next tick.
+func shown(i: int, u: float) -> float:
+	var by := (v0[i] + v[i]) * 0.5 * DT
+	var rest: float = odo[i] - odo0[i] - by
+	return odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * DT + (rest * u if absf(rest) < 1.0 else 0.0)
+
+
 func pose(i: int, u: float) -> Transform3D:
-	var h := DT
-	var o: float = odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * h
+	var o := shown(i, u)
 	var wb := ln[i] * 0.58
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.2 - wb)

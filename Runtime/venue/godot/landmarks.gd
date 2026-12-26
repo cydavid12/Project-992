@@ -15,6 +15,6 @@ func frame(e: Dictionary, _w: Dictionary, _d: float) -> void:
 	for q: Dictionary in items:
 		var far := Vector2(q.x - e.x, q.z - e.z).length() > 6000.0; var f: String = DIR + q.kind + ".scn"
 		if q.get("node") == null and not far:
-			if not q.has("asked"): q.asked = true; ResourceLoader.load_threaded_request(f)
-			elif ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED or ResourceLoader.has_cached(f): q.node = (load(f) as PackedScene).instantiate(); add_child(q.node); for i: Node in q.node.get_children(): (i as MeshInstance3D).set_instance_shader_parameter("house", fposmod(q.x * 0.013, 5.0))
+			if not q.has("asked"): q.asked = true; Loads.ask(f)
+			elif Loads.here(f) or ResourceLoader.has_cached(f): q.node = (Loads.take(f) as PackedScene).instantiate(); add_child(q.node); for i: Node in q.node.get_children(): (i as MeshInstance3D).set_instance_shader_parameter("house", fposmod(q.x * 0.013, 5.0))
 		if q.get("node") != null: q.node.transform = main.pose({"x": q.x, "y": q.y, "z": q.z, "yaw": q.get("yaw", 0.0)}).scaled_local(Vector3.ONE * float(q.get("scale", 1.0)))

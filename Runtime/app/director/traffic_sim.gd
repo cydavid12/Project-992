@@ -22,6 +22,7 @@ const EGO_LEN := 4.57
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
 const VIEW := 4.2               # metres more that whoever follows the Porsche leaves: there the camera stands (chase_camera.gd: 7.2 m behind its middle)
+const EYE := 5.8                # and nearer than this to its tail nobody moves up
 
 var g: Graph
 var rng: RandomNumberGenerator
@@ -475,7 +476,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				for w in range(0, o.size(), 3):
 					var j: int = o[w]
 					if j != i:
-						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0))
+						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0) - (VIEW if j == 0 else 0.0))
 			for w in range(g.lane_len[l] < 60.0 and 1 or 0):
 				for j in range(CAP):                             # room promised to others who are still turning
 					if j != i and on[j] == 1 and not held[j].is_empty() and v[j] < 4.0:
@@ -676,6 +677,9 @@ func _drive(i: int, dt: float) -> void:
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go
 			var close := maxf(vi - gv, 0.0)
 			acc = maxf(acc, -1.6 - 1.5 * close * close / (2.0 * maxf(gap - 2.0, 0.5)))
+		if behind_ego:                                        # the camera stands there: a line, not only a wish (a lorry had crept up to 4.8 m, with the eye in its cab)
+			var eye := gap - EYE
+			acc = minf(acc, _wall(eye, vi, am) if eye > vi * vi / 5.0 else -1.4 if vi > 0.05 else 0.0)
 	# --- lines it may not cross yet
 	var wall := 1e9
 	var decide := vi * vi / (3.6 * mu) + vi * 1.2 + 7.0
@@ -1765,9 +1769,16 @@ func _draw_kind(e: int) -> String:
 
 
 ## Pose for drawing at `u` (0..1) between the last two ticks: position of the middle of the rear axle on the road, and yaw (Godot, -Z forward).
+## Where its nose is drawn between two ticks. It ends each tick exactly where the vehicle is: one that was held at a line or taken back from a touch
+## (_undo) was drawn up to v / 20 metres past that place, into what it must not touch, and hopped back with the next tick.
+func shown(i: int, u: float) -> float:
+	var by := (v0[i] + v[i]) * 0.5 * DT
+	var rest: float = odo[i] - odo0[i] - by
+	return odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * DT + (rest * u if absf(rest) < 1.0 else 0.0)
+
+
 func pose(i: int, u: float) -> Transform3D:
-	var h := DT
-	var o: float = odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * h
+	var o := shown(i, u)
 	var wb := ln[i] * 0.58
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.2 - wb)

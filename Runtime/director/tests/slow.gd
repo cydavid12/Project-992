@@ -1,0 +1,38 @@
+extends SceneTree
+## A Mac that needs 0.14 s for each picture while the app hands over at most 0.1 s (core/pace.gd): the road must never be wiped clean, and the sky's clock keeps up. And a drive that
+## begins on a road too short to change lane stands in the lane its next turn leaves from.
+##   godot --headless --path Runtime/app --script <repo>/Runtime/director/tests/slow.gd        about 40 s
+const World := preload("res://director/world_director.gd")
+var bad := 0
+func ok(good: bool, what: String) -> void:
+	print("ok   " if good else "FAIL ", what); bad += 0 if good else 1
+
+func _start(t: float) -> Object:
+	var D := World.new(); D.travel = false; D.fixed_place = "miami"
+	D.begin(ProjectSettings.globalize_path("res://").path_join("../../cache/director").simplify_path(), "", t, 5); return D
+
+func _init() -> void:
+	var t := float(Time.get_unix_time_from_datetime_string("2026-12-26T15:00:00")); var D := _start(t)
+	if D.path.is_empty(): print("no road graph with a set drive for miami here"); quit(2); return
+	D.follow(t, 0.0); D.frame(0.1, false); var real := t; var gone := 0; var wakes := 0; var most := 0.0; var fewest := 999
+	for i in 3000:                                     # seven minutes, 120 s of them lost
+		var before := {}
+		for k in range(1, 128): if D.sim.on[k] == 1: before[D.sim.seed_of[k]] = true
+		real += 0.14; D.follow(real, 0.1); var f: Dictionary = D.frame(0.1, false)
+		if f.news.any(func(n: Dictionary) -> bool: return n.what == "wake"): wakes += 1
+		var left := 0
+		for k in range(1, 128): if D.sim.on[k] == 1 and before.has(D.sim.seed_of[k]): left += 1
+		gone = maxi(gone, before.size() - left); fewest = mini(fewest, left); most = maxf(most, absf(real - D.local))
+	ok(wakes == 0 and gone < 6, "a slow Mac: %d cuts, at most %d cars gone at once, never fewer than %d" % [wakes, gone, fewest]); ok(most < 180.5, "the sky's clock at most %.0f s behind" % most)
+	for i in 600: real += 0.1; D.follow(real, 0.1); D.frame(0.1, false)
+	var one: float = absf(real - D.local); for i in 6000: real += 0.1; D.follow(real, 0.1); D.frame(0.1, false)
+	ok(absf(real - D.local) < one * 0.6 + 0.5, "quick again: from %.1f to %.1f s behind in ten minutes" % [one, absf(real - D.local)])
+	real += 600.0; D.follow(real, 0.1); ok(D.frame(0.1, false).news.any(func(n: Dictionary) -> bool: return n.what == "wake") and absf(D.local - real) < 0.3, "a nap of ten minutes is a cut to now")
+	# every road of the drive under 40 m
+	var st: Dictionary = D.state(); var short := 0; var wrong := 0
+	for i in D.path.size():
+		var e: int = D.path[i]; if D.graph.edge_len[e] > 40.0 or D.graph.edge_lanes[e] < 2: continue
+		st.edge = e; st.path_i = i; st.s = 6.0; D.resume(st); short += 1; var turn: int = D.plan.get(Vector2i(e, D.path[(i + 1) % D.path.size()]), -1)
+		if turn >= 0 and D.sim.lane_of(0) != D.graph.conn_from[turn]: wrong += 1
+	ok(short > 0 and wrong == 0, "%d short roads of the drive, begun in the wrong lane on %d" % [short, wrong])
+	print("P992 slow: %d failed" % bad); quit(1 if bad else 0)

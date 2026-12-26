@@ -34,6 +34,7 @@ const WIDE := 1.90
 var A := {}
 var main: Node3D
 var core: Object
+var _app: Node
 var R := {}
 var _km_len := 0.0
 
@@ -144,7 +145,7 @@ func _verdict() -> void:
 		if A.has("prove"):
 			var seen := j is Dictionary and (j.faults as Array).any(func(f: Dictionary) -> bool: return f.kind == {"stop": "lap", "person": "contact", "jump": "position"}.get(n, n)) or n == "error" and not lines.is_empty()
 			print("%-8s %s   %s" % [n, "noticed" if seen else "NOT NOTICED", "" if why.is_empty() else String(why[0]).left(160)]); bad += 0 if seen else 1; continue
-		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s, %d cars met, weather %s; %d stops at red, camera hidden %.1f s, swings up to %d degrees/s, %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.cars, ", ".join(j.weathers), j.red_stops, j.get("camera_hidden_s", 0.0), j.get("camera_fastest_swing", 0.0), j.frames, j.cpu_s, j.start_s, r.s])
+		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s, %d cars met, weather %s; %d stops at red, lamps passed %s, camera hidden %.1f s, swings up to %d degrees/s, %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.cars, ", ".join(j.weathers), j.red_stops, "%d green %d yellow %d red" % ["3", "1", "0"].map(func(q: String) -> int: return int(j.get("lamps", {}).get(q, 0))), j.get("camera_hidden_s", 0.0), j.get("camera_fastest_swing", 0.0), j.frames, j.cpu_s, j.start_s, r.s])
 		else: print("%-6s FAULT  %.0f s" % [n, r.s])
 		for w: String in why.slice(0, 25): print("       ", w)
 		if why.size() > 25: print("        and %d more, see %s" % [why.size() - 25, r.log])
@@ -177,7 +178,7 @@ func _fault(kind: String, what: String) -> void:
 
 func _begin() -> void:
 	_t0 = Time.get_ticks_msec(); _step = float(A.step)
-	R = {"faults": [], "count": {}, "not_checked": [], "km": 0.0, "minutes": 0.0, "top_kmh": 0.0, "longest_stand_s": 0.0, "cars": 0, "weathers": [], "frames": 0, "time": A.time}
+	R = {"faults": [], "count": {}, "not_checked": [], "km": 0.0, "minutes": 0.0, "top_kmh": 0.0, "longest_stand_s": 0.0, "cars": 0, "weathers": [], "lamps": {}, "frames": 0, "time": A.time}
 	Engine.max_fps = 0
 	var s: PackedScene = load("res://main.tscn")
 	if s == null: quit(2); return
@@ -200,6 +201,8 @@ func _watch() -> void:
 		if core == null or core.path.is_empty(): print("lap: no road graph with a set drive for %s here; run Runtime/director/build_all.sh %s" % [main.slug, main.slug]); _over = true; quit(2); return
 		_way = SetPath.of(core); _km_len = _way.length / 1000.0; _goal = _km_len; _what_is_missing(); _set_out(); _resumes = main.resumes; _drawn = main.elapsed; R.start_s = snappedf(_cpu(), 0.1); return
 	if main.elapsed == _drawn: return                  # nothing new was drawn
+	if _app == null: for n: Node in main.get_children(): if n.get("_mono") != null: _app = n
+	if _app and Time.get_ticks_msec() - int(_app._mono) > 10000: _app._mono = Time.get_ticks_msec() - 1000; _app._wall = Time.get_unix_time_from_system() - 1.0      # a machine so busy that a step takes 20 s has not slept; the app would cut to the present (its own test: run.gd)
 	var dt: float = main.elapsed - _drawn; _drawn = main.elapsed; _n += 1
 	_sky()
 	if A.has("fault") and R.km > 0.4 and not _broke: _break()
@@ -391,6 +394,7 @@ func _progress(dt: float) -> void:
 	if _me.v < 0.3 and red: _at_red = true
 	elif _me.v > 3.0 and _at_red: _at_red = false; _stands += 1          # stood at red and drove on
 	if _still > 300.0 and was_still <= 300.0: _fault("lap", "stands for five minutes: %s, lead %s, blocker %s" % [core.sim.why[0], core.sim.lead0, core.sim.blocker]); _finish(); return
+	_lamps()
 	if int(core.sim.stat.red_ego) > _red: _red = core.sim.stat.red_ego; _fault("lap", "ran a red light")
 	if core.off_path > 0 and not _hit.has("off"): _hit["off"] = 1 << 40; _fault("lap", "missed a turn and left the set drive")
 	var e: int = core._edge; var N: int = core.path.size(); if e < 0: return
@@ -406,13 +410,25 @@ func _progress(dt: float) -> void:
 	elif _laps > 0 and R.km > _tail + 0.3: _finish()                # over the seam and on
 	elif R.km > _km_len * 1.4 + 2.0: _fault("lap", "%.1f km driven and still no lap" % R.km); _finish()
 
-## Is the next lamp of its way, at most 12 m ahead, red?
+## Every lamp the Porsche has passed since the last picture, by the lamp's own colour at that moment and not by the simulation's counter.
+var _passed := -1.0; var _then := 0.0
+func _lamps() -> void:
+	var S: Object = core.sim; var o: float = S.odo[0]; var t: float = S.now; var by: Dictionary = R.lamps
+	if _passed >= 0.0 and o > _passed and o - _passed < 20.0:
+		for m in (S.path[0] as PackedInt32Array).size():
+			var c: int = S.path[0][m] - core.graph.nl; var at: float = S.start[0][m]
+			if c < 0 or at <= _passed or at > o or core.graph.conn_tls[c] < 0: continue
+			var is_: int = core.graph.signal_of(c, _then + (t - _then) * (at - _passed) / (o - _passed)); var as_: int = core.graph.GREEN if is_ == core.graph.PERMISSIVE else is_; by[as_] = int(by.get(as_, 0)) + 1
+			if is_ == core.graph.RED: _fault("lap", "passes a red lamp at %.1f m/s" % S.v[0])
+	_passed = o; _then = t
+
+## Is the next lamp of its way red, straight ahead or behind the queue it stands in?
 func _lamp_red() -> bool:
 	var p: PackedInt32Array = core.sim.path[0]
 	for m in range(core.sim.pi[0], p.size()):
 		if p[m] < core.graph.nl: continue
 		var far: float = core.sim.start[0][m] - core.sim.odo[0]
-		if far > 12.0: return false
+		if far > 120.0: return false
 		if far > -1.0 and core.graph.signal_of(p[m] - core.graph.nl, core.sim.now) == core.graph.RED: return true
 	return false
 
