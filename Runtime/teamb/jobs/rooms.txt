@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `rooms`, worktree /home/user/wt/rooms, branch fin/rooms. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Rooms behind windows: interior mapping with varied depth, curtains, blinds, lamps, people's shapes, offices by floor and hour, reflection over it; dark glass by day; no grid pattern at night. roomfn.inc and new files; tell cost.
