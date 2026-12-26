@@ -1,5 +1,5 @@
 # pavement: what lies beside the driven asphalt
-READY @@ (branch fin/pavement, origin/main merged)
+READY 44d50fc (branch fin/pavement, origin/main merged)
 
 **Changed**
 - Pavements are pale grey cast concrete with broom lines, worn joints, tilted slabs, cracks, meter lids, spills, gum. The pink-beige tint is only left on Ocean Drive, 5th to 15th Street (46 m to either side): `tint_line`, `tint_reach` in regions.json. Before, every pavement of the town was pink.
