@@ -20,7 +20,7 @@ READY <commit>
 **Tests** (roads and roofs of the real city, no drawing)
 - `Runtime/app/tests/events_play.gd`: 61 of 61 begin, are seen, end, are cleared away; nearest to the Porsche 1.2 m. That run was on the code before the cars merge; after it 15 of 15 (all kinds of car scenes, wrecks, dolphins) ran again.
 - `Runtime/director/tests/events_rate.gd`, 100 laps: one every 141 s on average, 86 % within three minutes, nothing twice within an hour, big ones 0.7 a lap, 24 wrecks in all; 6 of 1294 waits over ten minutes, the longest 21 (rain).
-- `street_shows.gd -- --real` (14 laps, places of the real city, new people): all passed, nine kinds of show play, 217 in all, four sleep. `tests/crowd.gd` 8, 0 failed. `tests/run.gd` 231 checks, 1 failed: skyline is not plugged in here. `miami_show.gd` has the same 27 failures before and after: it still expects the life that is switched off.
+- `street_shows.gd -- --real` (14 laps, places of the real city, new people): all passed, nine kinds of show play, 213 in all, four sleep. `tests/crowd.gd` 8, 0 failed. `tests/run.gd` 231 checks, 1 failed: skyline is not plugged in here. `miami_show.gd` has the same 27 failures before and after: it still expects the life that is switched off.
 - After a new drive or city: `events_play.gd -- --scan=Runtime/cast/godot/spots/miami.json`.
 
 **Cost**: with nothing on, five of six pictures skip the look along the way. A moment is 1 to 5 cars or one actor; sky shows 1 draw (260 to 3240 sprites), feast lights 1 draw (612), police 2 decals and 1 lamp without shadow. No new passes. Milliseconds measured here (up to 60 for one picture when a scene begins, machine overloaded) prove nothing; look at the Mac's log.

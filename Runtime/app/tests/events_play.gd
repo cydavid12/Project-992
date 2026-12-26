@@ -34,6 +34,8 @@ func run() -> void:
 	trace = a.has("trace"); var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://director/events.json")).events.filter(func(e: Dictionary) -> bool: return e.place in ["*", "miami"]).map(func(e: Dictionary) -> String: return e.id)
 	if a.has("only"): list = Array(String(a.only).split(","))
 	elif a.has("part"): var i := int(a.part.get_slice("/", 0)) - 1; var n := int(a.part.get_slice("/", 1)); list = range(list.size()).filter(func(k: int) -> bool: return k % n == i).map(func(k: int) -> String: return list[k])
+	for f in ResourceLoader.list_directory("res://vehicle/assets/traffic"): if f.ends_with(".glb"): TrafficCar.prepare(f.get_basename())      # as main.gd does
+	var warm := TrafficCar.new(); root.add_child(warm); warm.queue_free()                       # and its first ordinary car
 	CastFx.Points.watch = true; m = Stage.new(); root.add_child(m); m.add_child(m.cam); m.add_child(m.car); m.cam.current = true
 	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
 	print("events_play: ", list.size(), " events, roofs and water ", "of the real city" if FileAccess.file_exists(world.path_join("cast.p9ca")) else "MISSING")

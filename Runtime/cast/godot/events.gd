@@ -320,7 +320,7 @@ static func has_car(n: String) -> bool: return CastEvents._files(n).all(func(k: 
 static func car_ready(n: String) -> bool:
 	var all := true
 	for k: String in CastEvents._files(n):
-		if _models.has(k): continue
+		if _models.has(k) or TrafficCar._lib.has(k): continue      # the app builds every kind at its start
 		var f := TrafficCar.DIR + k + ".glb"; var how := ResourceLoader.load_threaded_get_status(f)
 		if how == ResourceLoader.THREAD_LOAD_LOADED: _models[k] = ResourceLoader.load_threaded_get(f)
 		elif how == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
