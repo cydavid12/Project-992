@@ -3,8 +3,8 @@
 #define P992_LOD 0
 #endif
 render_mode diffuse_burley;
-uniform float room_nits = 36.0;   // lit homes and offices
-uniform float shop_nits = 130.0;
+uniform float room_nits = 16.0;   // lit homes and offices
+uniform float shop_nits = 48.0;
 uniform sampler2D wave_t : filter_linear_mipmap, repeat_enable;
 varying flat vec4 cu;
 varying vec3 w;

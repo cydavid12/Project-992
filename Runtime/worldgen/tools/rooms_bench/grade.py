@@ -12,11 +12,11 @@ if sys.argv[1] == "--noise":
     T.OUT = os.path.dirname(os.path.abspath(sys.argv[2]))
     T.noise()
     sys.exit()
-os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
 import cv2                                                                 # noqa: E402
+import OpenEXR                                                             # noqa: E402  (pip install OpenEXR: cv2 is built without it)
 
 for f in sorted(glob.glob(os.path.join(sys.argv[1], "*.exr"))):
-    a = np.maximum(cv2.imread(f, cv2.IMREAD_UNCHANGED)[..., 2::-1].astype(np.float32), 0)
+    a = np.maximum(next(c.pixels for n, c in OpenEXR.File(f).channels().items() if n.startswith("RGB"))[..., :3].astype(np.float32), 0)
     if not np.isfinite(a).all():
         print("NOT FINITE", f)
     if "day" not in f:

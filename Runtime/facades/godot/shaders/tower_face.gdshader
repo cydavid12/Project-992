@@ -31,16 +31,16 @@ vec4 lamps(vec3 at, bool office, float share, float blur) {
 	if (share <= 0.001) return vec4(0.0);
 	if (office) {      // a floor goes dark as one, tenants are 20 to 40 m wide; a few lamps stay on late, single rooms are empty
 		float storey_ = lamp_tri(at.y * 0.4391 + 0.8 * sin(at.y * 0.93 + at.x * 0.004 + at.z * 0.003) + at.x * 0.0011), te = lamp_tri(at.y * 0.7177 + at.x * 0.0231 + at.z * 0.0217 + 0.35 * sin(at.x * 0.11 + at.z * 0.13 + at.y * 1.9));
-		float on = smoothstep(0.0, 0.05, share * 1.05 - storey_) * smoothstep(0.0, 0.05, 0.84 - te), late = smoothstep(0.0, 0.05, share * 0.34 - lamp_tri(te * 0.5 + storey_ * 1.7 + 0.31));
+		float on = smoothstep(0.0, 0.05, share * 1.05 - storey_) * smoothstep(0.0, 0.05, 0.90 - te), late = smoothstep(0.0, 0.05, share * 0.34 - lamp_tri(te * 0.5 + storey_ * 1.7 + 0.31));
 		float room = lamp_tri(at.x * 0.1571 + at.z * 0.1693 + at.y * 0.611 + 0.6 * sin(at.x * 0.47 - at.z * 0.39 + at.y)); on = max(on * mix(0.12, 1.0, smoothstep(0.08, 0.13, room)) * mix(0.75, 1.15, room), late * 0.5);
-		return vec4(mix(K3500, K4200, lamp_tri(storey_ * 2.3 + te * 0.4)) * mix(on * mix(0.8, 1.5, te), share, blur), 0.0);
+		return vec4(mix(K3500, K4200, lamp_tri(storey_ * 2.3 + te * 0.4)) * mix(on * mix(0.8, 1.5, te), share * 0.9, blur), 0.0);
 	}
 	float full = 0.5 + 0.5 * sin(at.x * 0.043 + 1.7 * sin(at.z * 0.031) + at.y * 0.05), want = share * (0.66 + 0.76 * full);      // a fuller or an emptier house
 	float p = at.y * 0.7391 + at.x * 0.0473 + at.z * 0.0531 + 0.55 * sin(at.x * 0.53 + at.y * 2.17 + at.z * 0.41) + 0.45 * sin(at.y * 1.31 - at.x * 0.37 + at.z * 0.62);
 	float q = at.y * 0.4177 - at.x * 0.1733 + at.z * 0.1931 + 0.7 * sin(at.x * 0.31 - at.y * 1.77 + at.z * 0.29), l = lamp_tri(q), t = lamp_tri(q * 1.37 + p * 0.71 + 0.2);
 	float on = smoothstep(0.0, 0.05, want - lamp_tri(p)), tv = smoothstep(0.93, 0.95, t) * (1.0 - blur);
 	vec3 c = mix(mix(K2700, K3000, t * 1.3), K4200, smoothstep(0.80, 0.84, t)) * mix(0.18, 2.4, l * l);
-	return vec4(mix(mix(c, vec3(0.62, 0.98, 1.70) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
+	return vec4(mix(mix(c, vec3(0.70, 0.97, 1.50) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
 }
 // END LAMPS
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -80,7 +80,10 @@ void fragment() {
 	vec3 lamp = vec3(1.0, 0.86, 0.68); float lit = 0.0; float power = 0.0;
 	if (p992_night > 0.0) {      // offices keep whole floors on, flats single rooms of their own colour: lamps() with the house's own number as its place, so both levels agree
 		float blur = smoothstep(0.35, 1.0, max(fw.x * 0.5, fw.y));
-		if (use < 2) { lamp = lamps(vec3((gid.x + 0.5) * bay.x + seed * 31.0, gid.y * bay.y, seed * 17.0), use == 1, use == 1 ? p992_lit_office : p992_lit_home, blur).rgb; power = (use == 1 ? 13.0 : 9.0) * mix(0.55 + 0.9 * ceilv, 0.62, bl); }
+		if (use < 2) { lamp = lamps(vec3((gid.x + 0.5) * bay.x + seed * 31.0, gid.y * bay.y, seed * 17.0), use == 1, use == 1 ? p992_lit_office : p992_lit_home, blur).rgb; 
+			// the room as a lamp two metres behind the pane shows it: bright round it, dark corners, something standing before the wall; a drawn curtain is an even glow
+			vec2 rp = gf * bay + slope * bay * 2.0; vec2 lq = rp - vec2((0.1 + 0.8 * h2.x) * bay.x, use == 1 ? bay.y : 1.5); float round_ = 1.0 / (1.0 + 0.7 * dot(lq, lq)); float stands = step(rp.y, 0.45 + 0.7 * h2.z) * step(0.35, h2.y);
+			float open_ = use == 1 ? 0.55 + 0.9 * ceilv : (0.22 + 1.15 * round_ + 0.35 * ceilv) * (1.0 - 0.65 * stands); power = (use == 1 ? 13.0 : 9.0) * mix(0.72, mix(open_, 0.42 + 0.35 * round_, clamp(step(1.0 - down, o.y) + drape, 0.0, 1.0)), see); }
 		else { float share = use == 3 ? 1.0 : p992_lit_shop; lit = mix(share, step(h3(vec2(floor(gid.x / 2.0), gid.y) + seed * 1.3).x, share), 1.0 - blur); }
 	}
 	if (use >= 2 && use != 4) {      // shop, lobby and parking deck: a real box behind the glass, so it shifts as the car passes

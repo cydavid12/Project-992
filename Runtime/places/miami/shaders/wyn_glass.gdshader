@@ -4,8 +4,8 @@ render_mode diffuse_burley;
 // UV metres from the lower left inner corner, UV2 room size, COLOR.rgb curtain, COLOR.a share of the evening at which the light is on.
 // CUSTOM0: x seed (or photographed shop), y kind (1 home, 2 shop, 4 office, 6 gallery), zw metres between the bars that are drawn (far levels), 0 = the bars are geometry.
 uniform sampler2D mural_t : source_color, filter_linear_mipmap, repeat_disable;
-uniform float room_nits = 36.0;
-uniform float shop_nits = 110.0;
+uniform float room_nits = 16.0;
+uniform float shop_nits = 56.0;
 varying flat vec4 cu;
 varying vec3 w;
 varying flat vec3 mid;      // middle of the window, y = floor of the room: see lamps() in roomfn.inc

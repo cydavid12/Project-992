@@ -5,7 +5,7 @@
 render_mode diffuse_burley;
 // Far walls and sides nobody comes near. UV window cells (bays, floors), UV2 window size as a share of the cell, CUSTOM0 (sill share, kind, seed, cell width + 100 * storey height * 10)
 // P992_LOD, set by pack.gd: see wall.gdshader. The recess shadow, chips and cracks exist in level 0 only: from 170 m on they are thinner than a pixel.
-uniform float room_nits = 36.0;
+uniform float room_nits = 16.0;
 varying vec3 w;
 varying flat vec4 cu;
 varying flat vec3 row0;   // xz: where the row of windows begins, on the wall
@@ -102,7 +102,7 @@ void fragment() {
 		float side = 0.7, evening = smoothstep(0.05, 0.6, p992_night);
 		if (open) { g = vec3(0.035); glow = vec3(1.0, 0.85, 0.6) * 0.05 * evening; }
 		else if (k0 == 3.0) { g = vec3(0.55) * (0.85 + 0.15 * step(0.5, fract(p.y * 5.0))); }
-		else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * shop_lamp(floor(id.x / 3.0) + floor(cu.z)) * 130.0 / 110.0 * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
+		else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * shop_lamp(floor(id.x / 3.0) + floor(cu.z)) * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
 		else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : 4.2), side, side + ws.x, vec3(row0.x + T.x * (id.x + 0.5) * cw, w.y - f.y * storey, row0.z + T.z * (id.x + 0.5) * cw), T, seed, tower ? 4.0 : 1.0, tower ? p992_lit_office : p992_lit_home, px, far, glow);
 		if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); vec3 coat = q < 0.5 ? vec3(0.55, 0.78, 0.80) : q < 1.5 ? vec3(0.52, 0.68, 0.86) : vec3(0.62); g *= coat; glow *= mix(coat, vec3(0.9), 0.6); }
 		sky = mirror(reflect(v, n), w);
@@ -142,7 +142,7 @@ void fragment() {
 	hole_px = px;
 #endif
 	ALBEDO = mix(c, hole, m);
-	EMISSION = glow * m * (1.0 - occ) * (shop ? 110.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
+	EMISSION = glow * m * (1.0 - occ) * (shop ? 48.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);
