@@ -816,3 +816,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 21:55 UTC
 - City of 19:34 built (767 tiles, 0 on the path). wg_rays over the whole lap: 2 holes, 2 "under", but **a tower from memory (known 812641422) stood in the road at km 12.65**, a second one 2.8 m into a road: both set back in known.json, build.py now names such towers. seen_miami.json is measured on today`s drive and committed: the Mac need not measure. Job **surface** (glass, walls, lit air) is NOT saved: its commit was refused by the safety check, the owner is asked.
+
+### 26 Dec 2026, 22:05 UTC
+- Merged **exotics** (139d3c4: wedge, GT, pastel convertible, open tourer, off-roader, limousine; own designs) and **solids** (solid world 159,000 obstacles, real street names on 492 of 504 masts, idle shake, headlamp answer, battery under 20 percent, music, birthday file, breath, exhaust rims, carbon). Focus is impossible without a permission question. run 300, all_scripts 210, exotics 245, vehicle ALL PASS, crowd 11, others 0 failed; alive.gd needs more than 90 s here, run in the background. build.sh now makes names and solids by itself.
