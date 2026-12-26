@@ -72,7 +72,7 @@ func _ready() -> void:
 		if not _own: get_tree().quit()      # another copy took over while this one was loading
 	_displays(); _follow_clock(); _signals()
 	if desktop and not settings.values.paused: _start_show(false)
-	if _safe and not main.opt.has("preset"): main.set_quality("battery"); main.governor.ceiling = 0 # do not climb back to balanced after two crashes
+	if _safe and not main.opt.has("preset"): main.set_quality("battery"); main.governor.ceiling = 0; main.quality.hidden = true # light at once, not by slow slides; do not climb back to balanced after two crashes
 	if test: _test = load("res://core/selftest.gd").new(); _test.main = main; _test.wall = self; add_child(_test)
 
 ## Login item: switched on at the very first start only, never again, so that turning it off in System Settings holds.
