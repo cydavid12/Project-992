@@ -88,7 +88,13 @@ def maps(kind, build, sheet, body):
 NAMES = ("KELVORN", "DASTRA", "OLVANE", "PRENIX", "TORVELL", "ZEFARO", "BRINDAL", "MORVANE")
 
 
-def marks(font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+def _bold():
+    """DejaVu Sans Bold where the system has it (Linux); on macOS the project's own Overpass 800 (SIL OFL), which Runtime/streets/prepare.sh fetches."""
+    f = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    return f if os.path.exists(f) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "cache", "streets", "fonts", "Overpass-800.ttf")
+
+
+def marks(font=None):
     """marks.png: plate letters, eight invented emblems and names. R ink. noise.png: R mottle, G streaks, B, A slope of the slight waves in every painted panel."""
     import cv2
     from PIL import Image, ImageDraw, ImageFont
