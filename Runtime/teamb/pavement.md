@@ -1,5 +1,5 @@
 # pavement: what lies beside the driven asphalt
-READY 44d50fc (branch fin/pavement, origin/main merged)
+READY 44d50fc (code; the merge of origin/main after it changed no file of this job) (branch fin/pavement, origin/main merged)
 
 **Changed**
 - Pavements are pale grey cast concrete with broom lines, worn joints, tilted slabs, cracks, meter lids, spills, gum. The pink-beige tint is only left on Ocean Drive, 5th to 15th Street (46 m to either side): `tint_line`, `tint_reach` in regions.json. Before, every pavement of the town was pink.
@@ -16,7 +16,7 @@ READY 44d50fc (branch fin/pavement, origin/main merged)
 
 **Needed**: rebuild the tiles, pack with `P992_MATS=1`. No new asset.
 
-**Tests**: tests/run.gd 215 checks, 0 failed (after merging). pave_bench.py 10 ok (new: nothing sticks out through the kerb nose). test_shaders.gd 8 ok. test_streets.py ok. check_assets PASSED. Four places of the real town were built with wg_ground.py and drawn: Handoff/renders/pavement.
+**Tests**: tests/run.gd 215 checks, 0 failed (after merging). pave_bench.py 10 ok (new: nothing sticks out through the kerb nose). test_shaders.gd 8 ok. test_streets.py ok. check_assets PASSED. One tile through the whole of wg_tiles.py (node `verge` is in it). Four places of the real town were built with wg_ground.py and drawn: Handoff/renders/pavement.
 
 **NOT checked**: the packed city in the app, the Mac, speed. The pictures have a plain sun and sky, blank houses, no plants, cars or standing grass blades.
 
