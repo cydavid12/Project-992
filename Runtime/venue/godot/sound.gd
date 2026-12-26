@@ -10,7 +10,8 @@ const LINING := {"tokyo": "ir_tiled", "new-york": "ir_tiled", "nocturne": "ir_br
 const CUES := [["supercar_falls", "supercar_overtake", 0.7], ["supercar_pass", "supercar_overtake", 1.0], ["supercar_convoy", "supercar_overtake", 1.0], ["supercar_parade", "supercar_oncoming", 0.8], ["gold_supercar", "supercar_overtake", 0.8], ["classic_r", "supercar_oncoming", 0.7],
 	["helicopter", "helicopter_pass", 0.8], ["seaplane", "helicopter_pass", 0.4], ["aircraft_low", "jet_pass", 1.0], ["steam_train", "train_horn", 0.8], ["freight_train", "evt_train_pass", 1.0], ["train_passes", "evt_train_pass", 1.0], ["metro", "evt_train_pass", 0.6], ["ghost_tram", "rail_joint_clack", 0.7],
 	["speedboat", "boat_pass", 0.8], ["airboat", "boat_pass", 1.0], ["fishing_boat", "boat_pass", 0.4], ["ferry", "ship_horn_far", 0.7], ["boat_aground", "ship_horn_far", 0.6], ["seabirds", "gulls_far", 1.0], ["bird_flock", "wing_flap_far", 0.6], ["pigeons", "wing_flap_far", 1.0], ["flamingos", "wing_flap_far", 0.6], ["elysium_birds", "wing_flap_far", 0.8],
-	["whale", "whale_breath", 0.9], ["orca", "whale_breath", 0.9], ["dolphins", "whale_breath", 0.4], ["fireworks", "firework_far", 0.9], ["crash", "crash_metal", 0.5], ["junction_bump", "crash_metal", 0.5], ["spin", "tyre_screech", 0.5], ["clock_strikes", "clock_strike", 0.9], ["powder_slide", "avalanche_rumble", 0.6], ["glacier_calves", "avalanche_rumble", 0.8], ["cab_gridlock", "car_horn_far", 0.6]]
+	["whale", "whale_breath", 0.9], ["orca", "whale_breath", 0.9], ["dolphins", "whale_breath", 0.4], ["fireworks", "firework_far", 0.9], ["crash", "crash_metal", 0.5], ["junction_bump", "crash_metal", 0.5], ["spin", "tyre_screech", 0.5], ["clock_strikes", "clock_strike", 0.9], ["powder_slide", "avalanche_rumble", 0.6], ["glacier_calves", "avalanche_rumble", 0.8], ["cab_gridlock", "car_horn_far", 0.6],
+	["supercars_oncoming", "supercar_oncoming", 0.8], ["hypercar", "supercar_oncoming", 0.8], ["supercar_pair", "supercar_overtake", 0.9], ["night_race", "supercar_overtake", 1.0], ["police_chase", "supercar_overtake", 0.9], ["underglow", "supercar_overtake", 0.5], ["classic_cruise", "supercar_oncoming", 0.5], ["powerboats", "boat_pass", 0.9], ["jet_low", "jet_pass", 0.8]]
 var main: Node3D
 var venue: Node3D
 var list := {}
@@ -70,7 +71,8 @@ func _loop(id: String, bus: String, gain: float, rate := 1.0) -> void:
 
 func once(id: String, gain := 1.0, bus := "events") -> void:
 	if not has(id) or muted or gain < 0.02: return
-	var p := AudioStreamPlayer.new(); p.stream = _get_stream(id); p.bus = "venue_" + bus; p.volume_linear = gain; add_child(p); p.play(); p.finished.connect(p.queue_free); scene["once"] = id
+	var p := AudioStreamPlayer.new(); p.stream = _get_stream(id); p.bus = "venue_" + bus; p.volume_linear = gain; add_child(p); p.play(); get_tree().create_timer(float(list[id].get("seconds", 30.0)) + 3.0).timeout.connect(p.queue_free);      # not `finished`: it never comes when the sound device goes away
+	scene["once"] = id
 
 func _settings() -> void:
 	var s: Object = venue.settings; var was := muted
@@ -120,7 +122,8 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	var rain := clampf(w.get("rain", 0.0), 0.0, 1.0); var heavy := smooth(0.35, 0.85, rain)
 	_loop("rain_light", "weather", sqrt(rain) * sqrt(1.0 - heavy) * open); _loop("rain_heavy", "weather", sqrt(heavy) * open)
 	if float(e.get("wipers", 0.0)) > 0.0 and _every("wiper", 1.4 / maxf(e.wipers, 0.4)): once("wiper_sweep", 0.12, "weather")
-	if bool(w.get("lightning", false)) and _every("thunder", 9.0): var t := _rng.randf_range(2.0, 9.0); get_tree().create_timer(t).timeout.connect(once.bind("thunder_near" if t < 4.0 else "thunder_far", 0.7, "weather"))
+	var sky: Node = get_tree().get_first_node_in_group("heavens")      # thunder and bangs, each when its sound has travelled here from its flash (cast/heavens.gd)
+	if sky: for q: Array in sky.due(): once(q[0], q[1] * open, "weather")
 	# ---- the place: its bed by hour and season of traffic, hushed by rain; distant single sounds now and then
 	var h := int(hour) % 24; var busy: float = lerpf(HOURS[h], HOURS[(h + 1) % 24], fposmod(hour, 1.0)); var slug: String = main.slug; var town := slug in CITY
 	_loop("place_" + slug, "place", (sqrt(busy) if town else 0.8) * open * (1.0 - 0.35 * rain))

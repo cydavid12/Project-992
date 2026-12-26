@@ -25,7 +25,9 @@ def scan(X, Y):
     s, n = np.zeros(X.shape, "f4"), np.zeros(X.shape, "f4")
     for t in ("580000e_2850000n", "580000e_2855000n", "580000e_2860000n", "585000e_2850000n", "585000e_2855000n", "585000e_2860000n"):
         f = os.path.join(d, "v_%s.tif" % t)
-        if not os.path.exists(f): urllib.request.urlretrieve(NOAA % t, f + ".new"); os.replace(f + ".new", f)
+        if not os.path.exists(f):
+            try: urllib.request.urlretrieve(NOAA % t, f + ".new"); os.replace(f + ".new", f)
+            except OSError as e: print("WARNING: sea floor scan %s not fetched (%s): depth ASSUMED there" % (t, e)); continue
         with rasterio.open(f) as r:
             a = r.read(1); b = r.bounds
             for dx, dy in ((-.5, -.5), (.5, -.5), (-.5, .5), (.5, .5)):
@@ -41,6 +43,13 @@ def fill(z, wet, X, Y, ocean):
     wall = ND.distance_transform_edt(wet, sampling=2.0); big = ND.binary_opening(hole, iterations=12); big = ND.binary_dilation(big, iterations=14) & hole
     deep = np.where(ship & big, 13.0, np.where(ocean, 14.0, 4.5)); fall = np.where(ocean, 1 / 60, 1 / 6); edge = np.where(ship & big, np.minimum(3 + wall / 2.5, 13), 99)
     return np.where(hole, np.minimum(-np.minimum(np.minimum(-near + d * fall, np.maximum(deep, -near)), edge), -.8), z), hole
+
+
+def guess(land, d, X, Y):
+    """No scan at all: the bay as the chart describes it, flats of 1 to 2.5 m with banks, so that a city built without the scan still has its shores and its colours. NaN in the
+    ship channel and beyond 400 m from any land, where fill() puts the channels' depth. ASSUMED, not measured."""
+    r = np.random.default_rng(992); bank = sum(a * ND.zoom(r.random((int(X.shape[0] * 2 / c) + 4, int(X.shape[1] * 2 / c) + 4)), c / 2, order=1)[:X.shape[0], :X.shape[1]] for a, c in ((.6, 260), (.3, 90), (.1, 32)))
+    print("WARNING: sea floor assumed everywhere"); return np.where(land | (d > 400), np.nan, -np.clip(.7 + d / 18, .7, 1.2 + 2.2 * np.clip((bank - .3) / .4, 0, 1))).astype("f4")
 
 
 def check():
@@ -59,7 +68,9 @@ def miami():
     ras = lambda p: rasterize([(p, 1)], X.shape, transform=tr, fill=0).astype(bool)
     land, beach = ras(g.land), ras(g.beach.buffer(6)); d, ix = ND.distance_transform_edt(~land, sampling=st, return_indices=True); from_beach = beach[ix[0], ix[1]]
     z = g.H(np.stack([np.clip(X, g.box[0] - 250, g.box[2] + 250), np.clip(Y, g.box[1] - 250, g.box[3] + 250)], -1)) if not hasattr(g.H, "at") else g.H.at(X, Y); mix = ND.gaussian_filter((from_beach & (X > 3000)).astype(float), 12); s = np.arange(X.shape[0])[:, None] * st; bar = .7 * (1 + .5 * np.sin(s / 57) * np.sin(s / 131 + 1))
-    raw = scan(X, Y); m = np.where(~land & (raw < -.45), raw - MSL, np.nan).astype("f4"); ocean = ND.gaussian_filter((from_beach & (X > 3000)).astype(float), 12) > .5; m, hole = fill(m, ~land, X, Y, ocean)
+    raw = scan(X, Y); m = np.where(~land & (raw < -.45), raw - MSL, np.nan).astype("f4")
+    if not (np.isfinite(m) & ~land).any(): m = guess(land, d, X, Y)
+    ocean = ND.gaussian_filter((from_beach & (X > 3000)).astype(float), 12) > .5; m, hole = fill(m, ~land, X, Y, ocean)
     beachy = .30 + dean(np.maximum(d - 5, 0), .105, bar, 75 + 14 * np.sin(s / 88), 20, 7.5, .03); k = np.clip((d - 6) / 30, 0, 1) * mix + (1 - mix)      # the first metres of the beach stay tied to worldgen's sand
     w = np.where(land, z, ND.gaussian_filter(np.where(land, -1.5, m), .7) * k + beachy * (1 - k)); wet = ~land; print("water %.1f km2, floor measured in %.0f %%" % (wet.sum() * st * st / 1e6, 100 * (wet & ~hole).sum() / wet.sum())); np.save(os.path.join(ROOT, "cache", "ocean", "hole_miami.npy"), hole); return w, mix, x0, -y1, st
 

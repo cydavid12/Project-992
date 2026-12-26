@@ -5,8 +5,17 @@ Vertex colour: R material number / 255, G porosity, B dirt a used car always has
 import ast, json, os, struct, sys
 import numpy as np
 from atlas import SIZE, group
+from gloss import Truth, refine
 from mesh import LEVELS
 WB = 2.457
+SHIFT = dict(paint=.008, carbon=.016, glass=.012)          # metres a mirrored edge may stand beside its place; a pixel of the chase camera is two to three millimetres
+
+
+def chased(P, N, eye=(0., -5.4, 1.75)):
+    """Points the chase camera can see, with room for its swings to the side: what looks away from it keeps its corners."""
+    v = np.array(eye) - P; return (v * N).sum(1) > -.25 * np.linalg.norm(v, axis=1)
+
+
 LIFT = (.0006, .0014, .004, .008)          # graphics are laid this far above the paint (metres), or the two reduced surfaces cut through each other
 C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)       # Blender (right, forward, up) -> Godot (right, up, back)
 
@@ -19,6 +28,20 @@ def tangents(P, N, U, I):
         np.add.at(T, I[:, i], t); np.add.at(B, I[:, i], s)
     T -= N * (T * N).sum(1, keepdims=True); L = np.linalg.norm(T, axis=1, keepdims=True); alt = np.cross(N, np.where(np.abs(N[:, :1]) < .9, [[1., 0, 0]], [[0, 1., 0]])); T = np.where(L < 1e-9, alt / np.maximum(np.linalg.norm(alt, axis=1, keepdims=True), 1e-9), T / np.maximum(L, 1e-9))
     return np.concatenate([T, np.where((np.cross(N, T) * B).sum(1, keepdims=True) < 0, -1., 1.)], 1)
+
+
+def calm(P, N, near=28, reach=.05, turn=4.0):
+    """Takes the grain out of the normals of mirroring surfaces. Reduction leaves each point's normal some 0.3 degrees wrong, and on an almost flat panel that moves the
+    edge of a mirrored house or horizon by centimetres: a ragged border. Each normal becomes the value of a plane fitted to the normals round it, so a bend stays a bend;
+    neighbours that lean away (creases, more than about `turn` degrees) do not count."""
+    from scipy.spatial import cKDTree
+    k = min(near, len(P)); d, j = cKDTree(P).query(P, k=k, workers=-1); out = N.copy()
+    for s in range(0, len(P), 4096):
+        q = slice(s, s + 4096); n = N[q]; D = P[j[q]] - P[q][:, None]; H = N[j[q]]; w = np.exp(-(d[q] / reach) ** 2 - (np.arccos(np.clip((H * n[:, None]).sum(2), -1, 1)) / np.radians(turn)) ** 2)
+        a = np.cross(n, np.where(np.abs(n[:, :1]) < .9, [[1., 0, 0]], [[0, 1., 0]])); a /= np.linalg.norm(a, axis=1)[:, None]; b = np.cross(n, a)
+        X = np.stack([np.ones(w.shape), (D * a[:, None]).sum(2) / reach, (D * b[:, None]).sum(2) / reach], 2); W = X * w[..., None]
+        c = np.linalg.solve(W.transpose(0, 2, 1) @ X + np.diag([1e-6, .02, .02]), W.transpose(0, 2, 1) @ H); out[q] = c[:, 0] / np.linalg.norm(c[:, 0], axis=1)[:, None]
+    return out
 
 
 def paint_colour(d, Q):
@@ -90,7 +113,9 @@ def main(d, out):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); em = lamps(os.path.join(root, "Vehicle", "lights_mats.py"))
     for m in J["materials"]:
         ch, power = em.get(m["name"], ("", 0.0)); info["materials"].append(dict(name=m["name"], view=m.get("view"), channel=ch, power=power, glow=(m.get("glow") or {}).get("color"), rough=m.get("rough"), clear=m["clear"], transmission=m.get("transmission", 0)))
-    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2
+    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2; true = {}; known = os.path.exists(os.path.join(d, "raw.npz"))
+    if not known:
+        print("raw.npz is not here: normals only smoothed, reflections on the paint stay ragged (export/make.py final makes it)", flush=True)
     with ProcessPoolExecutor(2) as ex:
         tex = [ex.submit(textures, d, out, l) for l in LEVELS]
         for lod in LEVELS:
@@ -99,11 +124,19 @@ def main(d, out):
             for node in sorted({k.split("|")[0] for k in keys}):
                 W = np.array(J["rig"][node]["world"]); prim = []
                 for k in [k for k in keys if k.split("|")[0] == node]:
-                    P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
+                    P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); cls = k.split("|")[1]
+                    if cls in ("paint", "carbon", "glass") and len(P) > 100:
+                        if lod < 2 and known:                      # the levels seen near: the finished car's own normals, and in the chase camera's level more corners where a mirrored line would break
+                            if (node, cls) not in true:
+                                true[node, cls] = Truth(d, node, cls)
+                            P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls], rounds=5 if lod == 1 else 0, where=chased), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))
+                        else:
+                            N = calm(P.astype(float), N.astype(float)).astype(N.dtype)
+                    P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
                     if "Spin_" in node:
                         h = np.full(len(P), .15)                     # turns: the same film all round
                     p, n = (P @ C[:3, :3].T).astype(np.float32), (N @ C[:3, :3].T).astype(np.float32); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
-                    col = np.clip(np.stack([M / 255, por[M], dirt[M], h], 1) * 255 + .5, 0, 255).astype(np.uint8); cls = k.split("|")[1]
+                    col = np.clip(np.stack([M / 255, por[M], dirt[M], h], 1) * 255 + .5, 0, 255).astype(np.uint8)
                     prim.append(dict(attributes=dict(POSITION=G.acc(p, "VEC3", 34962), NORMAL=G.acc(n, "VEC3", 34962), TANGENT=G.acc(tangents(p, n, U, I).astype(np.float32), "VEC4", 34962), TEXCOORD_0=G.acc((U * [1, -1] + [0, 1]).astype(np.float32), "VEC2", 34962), COLOR_0=G.acc(col, "VEC4", 34962, True)),
                                      indices=G.acc(I.ravel().astype(np.uint32), "SCALAR", 34963), material=G.material(f"{cls}|{group(node)}"))); meshes.setdefault(node + "#", 0); meshes[node + "#"] += len(I)
                 G.j["meshes"].append(dict(name=node, primitives=prim)); meshes[node] = len(G.j["meshes"]) - 1

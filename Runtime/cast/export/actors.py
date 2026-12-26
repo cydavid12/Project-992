@@ -35,6 +35,8 @@ def build(name, a, sc, cam):
         e = showpieces.add(a["event"], sc, cam, at=(0, 0, 0), heading=0., t0=0., **k); return e.pose, float(a["T"] or e.T), dict(space=[float(x) for x in e.space])
     if a["lib"] == "incidents":
         import incidents
+        import incidents_fx
+        incidents_fx.Plume.pose = lambda self, t, tag: setattr(self.ob, "hide_render", True)      # its smoke grids are never recorded (the app makes the smoke); without this a machine without openvdb builds no crash at all
         p = incidents.plan(a["event"], side=1, seed=0)
         if k.pop("own", None):                                                          # one of our supercars with its own damage
             import supercars
