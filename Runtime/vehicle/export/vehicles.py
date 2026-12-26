@@ -263,7 +263,7 @@ def make(kind):
                 i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
     open_ = kind in rare.OPEN; group = groups(pal, kind in rare.KINDS); inside = np.array([n in INSIDE and not open_ for n in pal]); people = np.array([n in PEOPLE for n in pal]); opt = np.array([":Opt" in n for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
-    bud = BUDGET[sheet["group"] if kind not in rare.KINDS else "rare" if kind in SUPER else "odd"]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
+    bud = BUDGET[sheet["group"] if kind not in rare.KINDS else "odd" if kind == "limo" else "rare"]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
     for lod, L in enumerate(LEVEL):
         for k, hard in STEPS[min(lod, 2)]:                       # more tolerance and fewer hard edges until the budget holds
             R = {}
