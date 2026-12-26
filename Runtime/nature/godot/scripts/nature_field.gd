@@ -139,8 +139,14 @@ func _fade(now: float) -> void: for k: String in sets: if k.ends_with("|card"): 
 static func _box(b: PackedFloat32Array, w: float, h: float) -> AABB:
 	var lo := Vector3.INF; var hi := -Vector3.INF; for i in range(0, b.size(), 16): var q := Vector3(b[i + 3], b[i + 7], b[i + 11]); lo = lo.min(q); hi = hi.max(q)
 	return AABB(lo - Vector3(w, 1., w), hi - lo + Vector3(2. * w, h + 2., 2. * w))
-## A new buffer each time, on purpose: see CALM above.
-func _fill(g: MultiMeshInstance3D, b: PackedFloat32Array) -> void: var mm := g.multimesh; mm.instance_count = 0; mm.instance_count = b.size() / 16; mm.buffer = b; uploads += 1
+## Seen plants: a new buffer each time, on purpose: see CALM above. Shadow casters and the shade cards write no movement into the picture, so they keep their buffer
+## and its spare rows (`keep`): each new buffer is two made and two freed by the engine, with its uniform sets.
+var fresh := 0                    # of the uploads: into a new buffer
+func _fill(g: MultiMeshInstance3D, b: PackedFloat32Array, keep := false) -> void:
+	var mm := g.multimesh; var n := b.size() / 16; uploads += 1
+	if not keep: mm.instance_count = 0; mm.instance_count = n; mm.buffer = b; fresh += 1; return
+	if mm.instance_count < n or mm.instance_count > n * 4 + 64: mm.instance_count = n + n / 4 + 8; fresh += 1
+	b.resize(mm.instance_count * 16); mm.visible_instance_count = n; mm.buffer = b
 var _q := 1.; var _want := 1.
 ## The detail factor of this field. It also sets the global nature_lod for shaders outside a field (Nature.group). Call it once after creating the field and whenever the preset changes: before the first look it holds at once, later the levels move there slowly.
 func set_lod(q: float) -> void:
@@ -176,5 +182,5 @@ func _show(k: String, ids: PackedInt64Array) -> void:
 	for id in ids: var i := (id & 0xffff) * 16; b.append_array(_by[id >> 16].slice(i, i + 16))
 	if k.begins_with("under"):
 		for i in ids.size(): var o := i * 16; var w: float = _wides[k][i] * Vector2(b[o], b[o + 2]).length() * 1.2; b[o] = w; b[o + 2] = 0.; b[o + 5] = 1.; b[o + 7] += .12; b[o + 8] = 0.; b[o + 10] = w
-		_fill(g, b); g.custom_aabb = _box(b, 20., 2.); return
-	_fill(g, b); var f := k.split("|"); var L := _limits(f[0] + "|" + f[1]); g.custom_aabb = _box(b, L[3] * 1.4 + 1., L[4] * 1.4)
+		g.custom_aabb = _box(b, 20., 2.); _fill(g, b, true); return
+	var f := k.split("|"); var L := _limits(f[0] + "|" + f[1]); g.custom_aabb = _box(b, L[3] * 1.4 + 1., L[4] * 1.4); _fill(g, b, f[2] in ["n", "a", "b", "c"])

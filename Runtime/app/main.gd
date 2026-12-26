@@ -28,7 +28,6 @@ const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the ne
 var flap := 0.0              # where the flags are in their wave, 0..TAU
 var drift := Vector2.ZERO     # how far the gusts have blown (p992_drift), metres
 var _off_at := -1e9
-var _shown_n := -1; var _unshown := 0      # frames drawn when last looked, and how many steps since without one
 var _zone := 1e9             # minutes the Mac's clock is ahead of UTC
 var _traffic := {}
 var _kinds := {}
@@ -49,6 +48,7 @@ var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; 
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
+var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
@@ -69,6 +69,7 @@ func _ready() -> void:
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
+	guard.main = self; add_child(guard); tiles.breathe = end_frame
 	var First: GDScript = preload("res://core/first_picture.gd"); var sorry: String = First.trouble(OS.get_executable_path()) if First.shipped() else ""
 	if sorry != "": set_process(false); printerr("P992 ERROR ", sorry); OS.alert(sorry, "Project 992"); get_tree().quit(2); return
 	if First.is_desktop(opt): still = First.new(); still.raise(get_window(), fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0, 86400.0))
@@ -113,6 +114,12 @@ func set_running(on: bool) -> void:
 	set_process(on); RenderingServer.render_loop_enabled = on
 	Engine.max_fps = Pace.limit(governor.pace()) if on else 4
 	if on: resume_after_gap()
+
+## Ends the engine's frame without drawing the scene: what was uploaded so far is sent off, and what was freed is really given back. Only while a whole place loads at once.
+func end_frame() -> void:
+	if RenderingServer.get_rendering_device() == null: return
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_active(vp, false); RenderingServer.force_draw(false, 0.0); RenderingServer.viewport_set_active(vp, true)
 
 ## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
 func resume_after_gap() -> void:
@@ -277,16 +284,8 @@ func _process(delta: float) -> void:
 	if zone != _zone:
 		var first := _zone > 1e8; _zone = zone
 		if not first and clock_frozen < 0.0: resume_after_gap()
-	if fixed_step <= 0.0 and _nobody_draws(): return
 	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
 	if automatic: _govern(delta)
-
-## A covered window or a dark screen: macOS lets the engine run but draws nothing. The graphics device then never ends a frame, so whatever sky, sea and tiles
-## hand to it, and all they free, piles up in it without end. The pause comes after two seconds; where the helper does not see it, this holds the drive.
-const UNSHOWN := 90
-func _nobody_draws() -> bool:
-	var d := Engine.get_frames_drawn(); _unshown = _unshown + 1 if d == _shown_n else 0; _shown_n = d
-	return _unshown > UNSHOWN and DisplayServer.get_name() != "headless"
 
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -317,6 +316,7 @@ func _frame(delta: float, eager: bool) -> void:
 	signals.update(director, origin, get_tree(), delta)
 	bridges.update(director, origin, car.position, delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
+	if eager: end_frame()
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
@@ -388,14 +388,14 @@ func set_quality(n: String) -> void:
 	elif not Presets.TABLE.has(n): n = "balanced"
 	preset_name = n; preset = Presets.TABLE[n]
 	if not automatic: governor.tier = Presets.ORDER.find(n)
-	governor.target_ms = 1000.0 / float(preset.fps); governor.pace_ms = 0.0; Engine.max_fps = Pace.limit(governor.target_ms); tiles.budget_mb = preset.mb
+	governor.target_ms = 1000.0 / float(preset.fps); governor.pace_ms = 0.0; Engine.max_fps = Pace.limit(governor.target_ms); tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics
 	quality.jump(n, opt.text("upscaler", "auto"))
 	if automatic: _climb(governor.rung); quality.hidden = true
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
 func _climb(rung: int) -> void:
-	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; quality.glide(rung)
+	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics; quality.glide(rung)
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.
 func gpu_ms() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
