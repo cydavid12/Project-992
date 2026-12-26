@@ -795,3 +795,4 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 18:28 UTC
 - Merged **rain2** (9ca1153): splashes are points instead of popcorn, lamps draw long streaks on the wet road, wet tyres satin. run 291, weather_play 9 kinds 0 faults, all others 0 failed. Real tiles seen before and after: clearly better; road between lamps still plain dark, neon in the road not seen yet. Job **surface** (glass, walls, bloom, lit air) runs; **rails** goes on.
+- 18:33: merged **details** (006882e): palm leaves with real albedo (coconut green .235 to .095), trimmed crowns, parked bikes without riders, truck doors lit, cost the same or less; parked_bikes 1149, all others 0 failed. Baked palms and vehicles copied into both caches here; on the Mac `Runtime/nature/build_all.sh` and `Runtime/vehicle/install.sh` make them. Next full build waits for ground, walls, lanes (and rails, realskyline).
