@@ -280,6 +280,7 @@ class Decks:
     def _parapets(self):
         """Edges of the joined surface that need a parapet, as lines with the outside on the right."""
         g, L = self.g, self.L
+        self.lip = []                                                      # edges without a parapet, where a lane crosses: (points, heights, ground)
         self.rail_of = []                                                  # the same with the number of the deck
         self.rail = []                                                     # (points, normals, heights, depth below, height of the rail, distance along)
         for i, l in enumerate(L):
@@ -358,6 +359,9 @@ class Decks:
             for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
                 if b - a > 1 and (a, b) != (0, len(c)):
                     self._rail(i, c[a:b], h, own, free)
+            for a, b in zip(*(np.nonzero(np.diff(np.r_[0, on.astype(int), 0]) == k)[0] for k in (1, -1))):
+                a, b = max(a - 1, 0), min(b + 1, len(c))
+                self.lip.append((c[a:b], z[a:b], g.H(c[a:b])))
             if on.any():
                 return
         if not free:
@@ -370,6 +374,10 @@ class Decks:
                 for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
                     if b - a > 1:
                         self._rail(i, np.asarray(substring(line, at[a], at[b - 1]).coords), h, own, True)
+                d = np.diff(np.r_[0, (~ok).astype(int), 0])
+                for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
+                    p = q[max(a - 1, 0):b + 1:6] if b - a > 8 else q[[max(a - 1, 0), min(b, len(q) - 1)]]
+                    self.lip.append((p, self.fill_z(own, p) if own else self.z(i, p), g.H(p)))
                 return
         t = np.diff(c, axis=0)
         t /= np.hypot(*t.T)[:, None]
@@ -399,6 +407,13 @@ class Decks:
             wg_bridge.joints(self, m, int(i), self.pier_at.get(int(i), ()), mine)
         wg_bridge.abutments(self, m, mine)
         wg_bridge.lamp_feet(self.g, m, mine)
+        for c, z, gr in getattr(self, "lip", ()):                                          # its low side: one looked in under the slab there (km 3.48)
+            own = mine((c[1:] + c[:-1]) / 2)
+            if own.any():
+                lo = np.maximum(np.minimum(gr - .1, z - .02), z - SLAB - .02)
+                q = np.stack([np.c_[c, z][1:], np.c_[c, z][:-1], np.c_[c, lo][:-1], np.c_[c, lo][1:]], 1)[own]
+                w = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
+                m.quads("concrete", q, uv=np.stack([np.c_[w[1:], z[1:] * 0], np.c_[w[:-1], z[1:] * 0], np.c_[w[:-1], z[1:] * 0 + .3], np.c_[w[1:], z[1:] * 0 + .3]], 1)[own])
         P = PROFILE[min(lod, 1)]
         for c, n, z, bot, h, a, gr, wall in self.rail:
             mid = (c[1:] + c[:-1]) / 2
