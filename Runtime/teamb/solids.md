@@ -1,4 +1,4 @@
-READY f045a8c (A, B); C: see the last commit of this branch
+READY ef6fee2 (A, B and C)
 # Job solids (branch fin/solids, origin/main with walls merged in)
 Read before starting: fin/wire (solid world) and fin/react (Mac reactions). Kept from wire: the idea of rows from the built city, heights, and spreading over pictures. Dropped: the change of `pack.gd` and `street_tile.gd` (it needed a new pack and a look into every tile), shaking trees and leaning posts (a new comparison for every plant corner), its crumple shader (crash has a better one). Kept from react: battery and sound query in the helper, birthday file, the rule for a second evening. Its banner plane, palm lights and crowd rules were not taken.
 
