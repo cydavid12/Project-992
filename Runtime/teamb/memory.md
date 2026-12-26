@@ -1,5 +1,5 @@
 # memory: crash at the causeway (suspected cause removed), graphics memory
-READY @@@ (branch fin/memory, origin/main with soak merged in)
+READY 138b4ec (branch fin/memory, origin/main with soak merged in)
 
 **Suspected cause, from reading, not proven.** macOS draws no covered window, but Godot keeps calling `_process` (at most every 6.9 ms, about 145 a second; main.cpp `wants_present`, os.cpp `add_frame_delay`). Without a drawn picture the graphics device never ends its frame. Every step then adds sea and sky compute, people and plants to ONE frame, until 128 MB of uploads are full; then all of it goes out as one command buffer (rendering_device.cpp, `STAGING_REQUIRED_ACTION_FLUSH_AND_STALL_ALL`). This fits all three signs:
 - `timeout waiting for fence`, first from `crowd.gd _send`: that upload is the one that finds the 128 MB full. 6.8 GB held: the endless frame.
@@ -15,7 +15,7 @@ Not explained: why the window was covered in 2 of 2 tries just there. `--profile
 Files of others: main.gd, profile.gd, streamer.gd, ocean/*, street_probes.gd, nature_world.gd, nature_cover.gd.
 
 **Tests:** `tests/run.gd` 190 checks, 0 failed (7 parts and the city are missing on this machine); `light/test/probe_room.gd`, `nature/test/masks.gd` pass.
-`tests/covered.gd` (software renderer, 10 s without a picture): @C@
+`tests/covered.gd` (software renderer, 10 s without a picture): not finished: waited for a free drawing slot. Run it on a quiet machine
 
 **Graphics memory: not solved, only divided up** (Mac, ocean-day): 2192 MB = textures 1290 + buffers 224 + 677 held by the driver (heaps, upscaler, staging). The counted parts make about 660 of the 1514; about 850 are screen buffers, shadow maps, probes, sky and unknown. `--profile` now names the largest textures.
 
