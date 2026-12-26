@@ -120,7 +120,7 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 func _ways(klass: String, h: float, wet: bool) -> void:
 	var cool := maxf(smoothstep(5.2, 6.2, h) * (1.0 - smoothstep(9.0, 10.5, h)), 0.45 * smoothstep(16.5, 17.5, h) * (1.0 - smoothstep(19.3, 20.3, h))); var few: float = {"causeway": 0.34, "ocean": 0.13, "avenue": 0.10, "brickell_side": 0.06, "collins": 0.06}.get(klass, 0.02)
 	_runs = 0.0 if wet or crowd.roles.jog.is_empty() or walkers.reduce(func(n: int, w: Dictionary) -> int: return n + int(w.has("home")), 0) >= 6 else few * cool
-	var light := smoothstep(8.0, 9.5, h) * (1.0 - smoothstep(19.5, 21.0, h)); _kids = 0.0 if crowd.roles.child.is_empty() else ({"ocean": 0.125, "collins": 0.08} as Dictionary).get(klass, 0.035) * light
+	var light := smoothstep(8.0, 9.5, h) * (1.0 - smoothstep(19.5, 21.0, h)); _kids = 0.0 if crowd.roles.child.is_empty() else ({"ocean": 0.088, "collins": 0.06} as Dictionary).get(klass, 0.035) * light
 func _kid() -> Vector2i: return Vector2i(crowd.roles.child[_r.randi() % crowd.roles.child.size()], _r.randi() % int(crowd.info.colours))
 
 ## fwd: nobody of a group may appear in view of the car, the scatter along the line included; zero: anywhere.
@@ -142,7 +142,7 @@ func _spawn(walk: int, s: float, car := Vector3.ZERO, fwd := Vector2.ZERO) -> vo
 		var bag := 0; var girl: bool = crowd.bodies[b.x].female
 		if crowd.bodies[b.x].kind == "adult" and not run and _r.randf() < maxf(0.30, float(_street.get("bags", 0.0))): bag = 2 if _r.randf() < (0.75 if girl else 0.15) else 1      # to or from the beach, more
 		if not clips.has(c): c = "walk_walk"
-		if pace == 0.0: pace = clampf(float(clips[c].speed) * _r.randf_range(0.97, 1.14), 2.7, 3.3) if run else minf(float(clips[c].speed) * _r.randf_range(0.92, 1.08), 1.15 if small > 0 else 9.0)      # small legs set the pace
+		if pace == 0.0: pace = clampf(float(clips[c].speed) * _r.randf_range(0.97, 1.14), 2.7, clampf(1.53 / crowd.track(b.x, c, b.y).z, 2.7, 3.3)) if run else minf(float(clips[c].speed) * _r.randf_range(0.92, 1.08), 1.15 if small > 0 else 9.0)      # small legs set the pace; nobody runs above 184 steps a minute
 		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * _r.randf_range(0.58, 0.70), "bag": bag, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}
 		w.s += _r.randf_range(-0.22, 0.22) if n > 1 else 0.0
 		if run: w.home = w.side
@@ -156,7 +156,7 @@ func _dog() -> Vector2i: return Vector2i(crowd.roles.dog[_r.randi() % crowd.role
 
 ## Dog d of the person at p: before the owner's right hand, on a lead.
 func _with_dog(d: Vector2i, w: Dictionary, p: Vector3, yaw: float, clip: String, at: float, eye: Vector3) -> void:
-	var f := Vector3(-sin(yaw), 0.0, -cos(yaw)); var r := Vector3(-f.z, 0.0, f.x); var b: Dictionary = crowd.bodies[d.x]; var walks := clip == "walk_walk"; var q := p + f * (0.62 + float(b.height) * 0.45) + r * 0.42 if walks else p + f * 0.55 + r * 0.55; var turn := yaw if walks else yaw + 0.9; var n: Array = b.neck
+	var f := Vector3(-sin(yaw), 0.0, -cos(yaw)); var r := Vector3(-f.z, 0.0, f.x); var b: Dictionary = crowd.bodies[d.x]; var walks := clip == "walk_walk"; var to := f * (0.62 + float(b.height) * 0.45) + r * 0.42 if walks else f * 0.55 + r * 0.55; w.lead = (w.get("lead", to) as Vector3).move_toward(to, _step * 3.4); var q := p + (w.lead as Vector3); var turn := yaw if walks else yaw + 0.9; var n: Array = b.neck
 	crowd.add(d.x, d.y, q, turn, crowd.row(d.x, clip, at, d.y), 0.0, 0.0, q.distance_to(eye), false, -int(w.id) - 1000000)
 	if q.distance_to(eye) < 26.0: crowd.lead(p + crowd.grip(w.body, clip, at, w.col, yaw), q + Vector3(n[0], n[1], n[2]).rotated(Vector3.UP, turn) * CastCrowd.size(d.x, d.y), w.id)
 
