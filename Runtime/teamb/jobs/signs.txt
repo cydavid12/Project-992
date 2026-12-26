@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `signs`, worktree /home/user/wt/signs, branch fin/signs. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Road signs: true American shapes, street names of the real streets, highway shields, speed, parking, lane signs, gantries on the causeways; readable, weathered, reflective in headlamps. No brands.

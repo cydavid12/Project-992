@@ -2,8 +2,8 @@ extends Node
 ## What the picture does without to be fast. Each cut is a property, so --profile can turn each one round (core/profile.gd, SPEED) and prove it. Which are on: ON, per preset.
 ##   no_dof         no depth of field. Nobody asked for any: the light rig exposes through Godot's physical camera, whose focus stands at 10 m by default,
 ##                  so all nearer than 5.2 m (the tail of the Porsche) and beyond 155 m was blurred, at full screen size
-##   light_finish   by day vignette and grain are blended on instead of reading the screen back (one copy of the screen and ten texture reads a pixel);
-##                  after dark the full pass stays, because it takes out the dark specks before lit windows
+##   light_finish   by day there is no finish pass over the full screen at all: the lens makes the vignette in the pass it draws anyway, and the grain (0.7 of 255 steps)
+##                  gives way to the engine's own dither of the same size; after dark the pass stays, because it takes out the dark specks before lit windows
 ##   plain_glow     the glare is enlarged with one texture read a level instead of four
 ##   no_contact     no contact shadows (SSCS): a march at every pixel for the last centimetres under things
 ##   dry_ssr        screen-space reflections only on wet streets; dry ones keep the reflection probes
@@ -29,7 +29,7 @@ var fewer_lamps := false
 var far_plain := false
 var once := false
 var fewer_leaves := false
-var _for := ""; var _is := {}; var _full: Shader; var _light: Shader; var _spare: Array[SpotLight3D] = []
+var _for := ""; var _is := {}; var _spare: Array[SpotLight3D] = []
 
 func _ready() -> void: process_priority = 61
 
@@ -52,9 +52,9 @@ func apply() -> void:
 	if _new("dof", no_dof):
 		rig.attributes.frustum_focus_distance = rig.attributes.frustum_focus_distance      # writes the engine's own depth of field again
 		if no_dof: rs.camera_attributes_set_dof_blur(rig.attributes.get_rid(), false, 10.0, -1.0, false, 10.0, -1.0, 0.0)
-	if _full == null: _full = rig.finish.shader; _light = load("res://shaders/finish_light.gdshader")
 	var plain: bool = light_finish and rig.lamp_level <= 0.0
-	if _new("finish", plain): rig.finish.shader = _light if plain else _full
+	var corner: Variant = rig.finish.get_shader_parameter("vignette"); rig.lens.vignette = (0.17 if corner == null else float(corner)) if plain else 0.0
+	if _new("finish", plain): rig.overlay.visible = not plain
 	if _new("glow", plain_glow): rs.environment_glow_set_use_bicubic_upscale(not plain_glow)
 	var contact: bool = main.preset.contact and not no_contact
 	if _new("contact", contact): rig.sun.shadow_contact_shadows_allow = contact; rig.moon.shadow_contact_shadows_allow = contact

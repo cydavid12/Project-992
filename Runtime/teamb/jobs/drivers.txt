@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `drivers`, worktree /home/user/wt/drivers, branch fin/drivers. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+People inside cars, seen through glass: driver, passengers, hands on the wheel, phone glow, sun visors; cheap; no grey dummies.

@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `exotics`, worktree /home/user/wt/exotics, branch fin/exotics. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Rare supercars and classics as traffic and parked: own designs in the project (World/supercars*), panel gaps, paint, lamps, wheels, sound hook; the odd convertible in r2_ocean_low_sun looks wrong. True rarity.

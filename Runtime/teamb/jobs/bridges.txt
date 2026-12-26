@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `bridges`, worktree /home/user/wt/bridges, branch fin/bridges. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+All bridges and ramps of the route: deck, joints, parapets, piers, lamps, bascule bridge of Brickell Avenue with its towers and rare opening, highway flyovers above Biscayne; heights are true, looks are plain. Shapes and details only; heights stay.
