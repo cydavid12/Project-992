@@ -25,6 +25,6 @@ The first form of the road check failed: it read single dithered pixels 17 m awa
 
 Tests: `tests/run.gd` 156 checks, 0 failed. `check_smooth`, `check_almanac` ran clean; `check_numbers` gave no result (stopped after 150 s).
 Changed in others' files: `main.gd` (2 lines), `tests/run.gd`, `light_rig.gd`, `app_rig.gd`, `presets.gd`, `finish.gdshader`; `shaders/finish_light.gdshader` removed.
-**Not checked**: Metal, the real Porsche, the city, any time in ms, plate behind MetalFX, wheels.
+**Not checked**: Metal, the real Porsche, the city, any time in ms, plate behind a temporal upscaler (the FSR 2 run, `up=fsr2 only=30,30_freed,30_unmended`, got no drawing slot in 80 minutes and was withdrawn), wheels, the last aim of the camera (0.35 m to the right, moves the car to the middle; the picture shows it before).
 **Switch off**: `steady.on = false`; `speed.light_finish = false`; `haze` 0 in presets; camera: `side`, `height`, `distance`.
 **Mac must check**: r2_km06_50, km 15.6, 24.6 again while driving; time of "Process Post Transparent" (was 8 to 9 ms); camera on the MacArthur and in Wynwood.

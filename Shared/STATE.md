@@ -603,3 +603,19 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged **fin/bridges** (c2475d3; conflicts in wg_decks.py, main.gd, run.gd settled by hand). Combined: run.gd 175 checks, 0 failed; four real bridge tiles (km 8.0, 11.0, 13.93, 26.55) build with lane coordinates and girders. Walls in the lanes gone in the bench; the full city must confirm (`wg_walls.py` runs inside `wg_check.py`), above all km 24.23. `test_check.py miami <tile>` still to run on the finished city.
 - Open from that job: edge lines slantwise across lanes at km 8.0 and 9.0 (job `street`, started), a car standing for ever on nocturne lane 1284 (job `traffic`), about 200 lane points with a parapet off the Porsche's path (I-395 ramps, 5th Street ramp), I-395 arches missing.
 - Running: speed, sharp, plants, fronts, skyline, porsche, traffic, memory, soak, street.
+
+### 26 Dec 2026, 04:10 UTC (clock time; the headings above dated 04:10 to 04:30 ran ahead)
+- **Stopped by the owner or the app: the city build here and the worker `traffic`. Do not start either again until the owner asks.**
+- City build: stopped in the plants step, one plant left (`heath`); finished steps are kept. Command to go on: `/tmp/x/build2.sh`. No engine picture of the new road, light and bridges exists until it is built, here or on the Mac.
+- `traffic`: last commit 7686f89 on fin/traffic; six small changes in the worktree are neither committed nor reviewed. Nothing of it is on main.
+- Still running: speed, sharp, plants, fronts, skyline, porsche, memory, soak, street.
+
+### 26 Dec 2026, 04:15 UTC
+- The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.
+
+### 26 Dec 2026, 04:50 UTC
+- Merged **fin/soak** (2721479 + repairs at the merge: stand-in city clears half-made tiles, indentation in sound.gd). Combined: run.gd 178, steady 100, first start 45, soak (1 h of drive, stand-in director) 13, 0 failed. `solids.gd` fails only its time limit (0.3 ms) on this overloaded machine, old code the same; repeat on a quiet machine or the Mac.
+- `check_eye.gd` drawn on the combined code: 13 ok. `sharp.gd` on the combined code still waits for a drawing slot.
+- For the Mac's night: `--endurance` 8 h, cover and uncover the window, screen sleep, Mac sleep, after 3 h calm palms and sea.
+- City build: all 23 plants baked, now their far pictures (impostors).
+- Running: speed, plants, fronts, skyline, porsche, traffic, memory, street, night, lap.

@@ -691,6 +691,8 @@ func frame(delta: float, live := true) -> Dictionary:
 				crash = true
 				break
 		if crash:
+			if sim.guests.is_empty():
+				solids.forget_guests()
 			for q in sim.guests:
 				solids.present_guest(q, delta)          # stored for cast; the clip still plays, and sim.guests is left as the cast wrote it
 	me["lights"] = night
