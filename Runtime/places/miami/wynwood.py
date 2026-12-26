@@ -187,7 +187,7 @@ def plan(city):
             p = {"warehouse": .85, "gallery": .42, "workshop": .55, "shops": .22}[h.wyn["kit"]] * (1 if core else .3)
         else:                                                      # sides and backs have few openings: a long one is never left bare
             p = (1.0 if w.L > 12 else .7) if core else (.75 if w.L > 12 else .3)
-        if r.random() > p and (flat or w.L < 12 or len(low_ops(city, h, w, C.rng(city.D["seed"], h.id, "low", w.k), h.roof_z - h.base + h.par, onstreet(w))) > 1):
+        if r.random() > p and (flat or w.L < 7.5 or len(low_ops(city, h, w, C.rng(city.D["seed"], h.id, "low", w.k), h.roof_z - h.base + h.par, onstreet(w))) > (w.L >= 12)):
             continue                                               # a long wall without openings is always painted
         top = h.roof_z - h.base + (h.par if not h.pitched else 0)
         lo, hi = (max(h.gh, .3), top - 1.2) if flat else (0.0, top)      # a blank party wall of the flats is painted above the ground floor
@@ -362,11 +362,15 @@ def low_ops(city, h, w, r, top, street):
         x = 1.0
         while x < L - 2.2:
             q = r.random()
-            if q < .16:
+            if q < .2:
                 ops.append((x, x + .98, 0.0, 2.14, "door", {}))
-            elif q < .34 and body > 3.4:
+            elif q < .55 and body > 3.4:
                 ops.append((x, x + r.uniform(1.0, 1.9), 1.5, 2.5, "barred", {}))
             x += r.uniform(3.4, 7.0)
+        if two and L > 4 and w.hide <= 0:                          # upper floor: a few windows, not in a row with the front
+            n = int(L / r.uniform(3.4, 5.5))
+            v0 = max(4.3, body - 2.5)
+            ops += [(float(x - .55), float(x + .55), v0, min(v0 + 1.4, body - .45), "upper", {}) for x in (np.arange(n) + .5) * L / max(n, 1) if r.random() < .8 and body - .45 - v0 > .8]
         return ops
     if k == "shops":                                               # shops and cafes side by side, one or two shut for good
         n = max(1, int(round((L - .5) / r.uniform(4.0, 6.2))))
@@ -464,7 +468,7 @@ def low(city, m, h, w, lod, top, foot, seed):
     zones = [(q[0], q[1], q[2], q[3], None, q[4], q[5]) for q in plan(city).get((h.id, int(w.k)), [])]
     lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
     ops = low_ops(city, h, w, r, top, street) if w.hide <= 0 and lod < 2 else []
-    band = (r.uniform(.7, 1.3), S(y["band"])) if y["band"] and not zones else None
+    band = (.7 + .6 * (h.seed * 7 % 1), S(y["band"])) if y["band"] and not zones else None
     compose(m, h, w, lo, top, [o[:4] for o in ops], zones, lod, seed, band)
     if w.hide > 0 or lod > 2:
         return
@@ -600,7 +604,7 @@ def services(m, h, w, r, top, foot, ops, y, seed, street):
     L = w.L
     clear = lambda a, b, v0=0, v1=9: not any(o[0] - .06 < b and o[1] + .06 > a and o[2] < v1 and o[3] > v0 for o in ops)
     g = rgba(y["metal"], .55)
-    for x in np.arange(r.uniform(.4, 1.4), L - .3, r.uniform(8, 13)):
+    for x in np.arange(r.uniform(.4, 1.4), L - .3, r.uniform(8, 13)) if L > 9 or corner(h, w) and L > 5 else ():
         x = next((q for q in (x, x + .8, x - .8, x + 1.7) if .2 < q < L - .2 and clear(q - .1, q + .1)), None)
         if x is None:
             continue
