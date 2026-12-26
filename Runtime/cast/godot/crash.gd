@@ -345,7 +345,7 @@ func _make_bits() -> void:
 		var glow: int = clampi(int(h.get("rub", 0.0) * 14.0 + h.dv * 5.0), 0, 90) if h.kind in ["rail", "wall", "post", "car"] else 0; var long := clampf(float(h.get("last", h.t)) - float(h.t), 0.06, 1.2)
 		for k in glow: var u := r.randf(); var w := plan.at(h.a, h.t + u * long); var pp := _here(w[0] + (h.x - q[0]), w[1] + (h.z - q[1])); fire.append([pp + Vector3(0, 0.45, 0), go * r.randf_range(0.5, 1.0) + Vector3(r.randf_range(-2.4, 2.4), r.randf_range(0.2, 3.4), r.randf_range(-2.4, 2.4)), float(h.t) + u * long, Color(r.randf_range(0.25, 0.8), 0, 0), 0.45, 1.0])
 		if _bumper == null and h.b >= 0 and h.dv > 3.0:
-			var B := plan.cars[h.b]; _bumper = CrashParts.bumper(cars[h.b]._paint, B.hw * 1.86); add_child(_bumper); var s0 := plan.at(h.b, h.t); _bump = {"t": h.t, "x": h.x, "z": h.z, "v": clampf(absf(s0[3]) * 0.75, 1.5, 9.0), "yaw": r.randf_range(-1.4, 1.4), "side": r.randf_range(0.5, 1.3) * signf(plan.cars[0].x), "turn": turn}
+			var B := plan.cars[h.b]; _bumper = CrashParts.bumper(cars[h.b]._paint, B.hw * 1.86); add_child(_bumper); var s0 := plan.at(h.b, h.t); _bump = {"t": h.t, "x": h.x, "z": h.z, "v": clampf(absf(s0[3]) * 0.75, 1.5, 9.0), "yaw": r.randf_range(-1.4, 1.4), "side": r.randf_range(1.6, 2.0) * signf(plan.cars[0].x), "turn": turn}
 	if rows.size() > 0: _bits = CrashParts.bits(rows); add_child(_bits)
 	if fire.size() > 0 and not after: _sparks = CrashParts.bits(fire, true); add_child(_sparks)
 	if plan.debris.size() > 0: _boxes = CrashParts.Boxes.new(13, seed_, plan.debris.v); add_child(_boxes)
@@ -403,9 +403,9 @@ func _effects(_delta: float, c: Dictionary) -> void:
 	if _steam:
 		var i: int = _steam.get_meta("car"); var q := plan.at(i, t); var car := plan.cars[i]; _steam.position = _here(q[0] - sin(q[2]) * car.hl * 0.72, q[1] - cos(q[2]) * car.hl * 0.72) + Vector3(0, 0.85, 0); _steam.emitting = t > car.hit_t + 0.8 and t < car.hit_t + 75.0
 	if _bumper:
-		var u := t - float(_bump.t); _bumper.visible = u > 0.0
+		var u := t - float(_bump.t); _bumper.visible = u > 0.12                # it slips out from between them
 		if u > 0.0:
-			var v: float = _bump.v; var stop := v / 5.0; var k := minf(u, stop); var go := v * k - 2.5 * k * k; var part := clampf(k / stop, 0.0, 1.0); var fall := maxf(0.0, 0.35 - 4.9 * u * u); _bumper.position = _here(float(_bump.x) + float(_bump.side) * part, float(_bump.z) - go) + Vector3(0, fall + 0.01, 0); _bumper.rotation = Vector3(-PI * 0.42 * minf(1.0, u * 2.5), float(_bump.turn) + float(_bump.yaw) * part * (2.0 - part), 0.0)
+			var v: float = _bump.v; var stop := v / 5.0; var k := minf(u, stop); var go := v * k - 2.5 * k * k; var part := clampf(k / stop, 0.0, 1.0); var fall := maxf(0.0, 0.35 - 4.9 * u * u); _bumper.position = _here(float(_bump.x) + float(_bump.side) * part * (2.0 - part), float(_bump.z) - go) + Vector3(0, fall + 0.01, 0); _bumper.rotation = Vector3(-PI * 0.42 * minf(1.0, u * 2.5), float(_bump.turn) + float(_bump.yaw) * part * (2.0 - part), 0.0)
 	if _boxes:
 		var b := plan.debris; _boxes.run(t - float(b.t), b.x, b.z, b.v, _here, line.world(b.x, b.z)[1])
 		if t > float(b.t) + 0.8: for k in 3: var at := line.world(b.x, float(b.z) - float(b.v) * (0.7 + 0.5 * k)); var w: Vector3 = at[0]; if ev.along(w) < 260.0: ev.guests.append({"id": "load%d" % k, "x": w.x, "y": w.y, "z": w.z, "yaw": at[1], "speed": 0.0, "length": 4.0, "width": 2.4, "hazard": true, "ahead_m": ev.along(w)})
