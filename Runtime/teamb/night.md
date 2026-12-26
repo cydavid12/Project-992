@@ -15,7 +15,7 @@ READY 76ae284
 - The lamp atlas in 32 bits takes twice the memory of 16.
 - Tried and left: real lamps to 90 m instead of 170: 3.06 to 3.00 while driving, not worth it.
 
-**Tests**: `P992 tests: 191 checks, 0 failed` (no built city here). New checks: reach, shadow bias, choice of lamps, beam, coloured fronts.
+**Tests**: `P992 tests: 195 checks, 0 failed` (no built city here). New checks: reach, shadow bias, choice of lamps, beam, coloured fronts.
 **Pictures**: `Handoff/renders/night/street_before_after.jpg`, a made-up street, left before, right now (the light bars of the made-up fronts hang lower on the right). Not the city.
 
 **Not checked**: any time; the real city, Porsche, palms and hotel fronts at night; dusk and rain pictures; the porch pools (shader not drawn here); brake pool. Whether 33 ms is reached is open: nothing here proves it.
