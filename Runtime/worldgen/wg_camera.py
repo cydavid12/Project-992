@@ -97,7 +97,7 @@ def lists(slug, eye, s, car):
     K.CAR = K.HEAD = camera()["height"] + UP
     log, missing = [], []
     for what, there, go in (("furniture", glob.glob(C.out(slug, "tiles", "tile_*_lod*.json")), K.furniture), ("plants", glob.glob(os.path.join(C.ROOT, "cache", "worlds", slug, "nature", "*_*.json")), K.plants)):
-        if there:
+        if there and (what != "plants" or os.path.exists(C.out(slug, "buildings.json"))):
             go(S, slug, False, log)
         else:
             missing.append(what)
