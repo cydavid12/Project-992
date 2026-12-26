@@ -19,6 +19,7 @@ def cases(root, tag, lods, kinds):
     q.update({n: (WG, n, 0, -1) for n in ("awning", "sign", "sheet", "deck_inside")})
     q.update({"f_" + n: (FA, n, 0, -1) for n in ("window", "solid", "stucco", "terrazzo", "leaf", "cloth")})
     q.update({"st_furniture": (ST, "furniture", 0, -1)})
+    q.update({"n_" + n: (os.path.join(os.path.abspath(root), "Runtime/nature/godot/shaders/"), n, 0, -1) for n in ("leaf", "leaf_solid", "bark_solid", "cover_solid", "cover", "impostor")})
     CASES.update({k + tag: v for k, v in q.items() if not A.names or any(x in k for x in A.names)})
 
 
@@ -40,11 +41,16 @@ def source(c):
     return s[:i] + (f"#define P992_LOD {lod}\n#define P992_KIND {kind}\n" if "/worldgen/" in d else "") + s[i:]
 
 
-def mark(s, k):                                                             # a constant no other shader has: it finds the module among the engine's own
-    m = re.search(r"void fragment\(\)\s*\{", s); d, i = 1, m.end()
+def mark(s, k):
+    s = put(s, "fragment", f"\n ROUGHNESS = min(ROUGHNESS, {7001 + k}.0);\n")
+    return put(s, "vertex", f"\n VERTEX.y = min(VERTEX.y, {8001 + k}.0);\n") if "void vertex()" in s else s
+
+
+def put(s, stage, line):                                                             # a constant no other shader has: it finds the module among the engine's own
+    m = re.search(r"void %s\(\)\s*\{" % stage, s); d, i = 1, m.end()
     code = re.sub(r"//[^\n]*", lambda q: " " * len(q.group()), s)
     while d: d += {"{": 1, "}": -1}.get(code[i], 0); i += 1
-    return s[:i - 1] + f"\n ROUGHNESS = min(ROUGHNESS, {7001 + k}.0);\n}}" + s[i:]
+    return s[:i - 1] + line + "}" + s[i:]
 
 
 T = A.keep or tempfile.mkdtemp(prefix="p992cost"); os.makedirs(T + "/spv", exist_ok=True)
@@ -70,15 +76,19 @@ out = subprocess.run([draw, "--path", T, "--script", T + "/t.gd", "--resolution"
 bad = [l for l in log.splitlines() if re.search(r"SHADER ERROR|SCRIPT ERROR|error", l, re.I)]
 if bad: print("\n".join(bad[:12])); sys.exit(1)
 
-marks = {7001 + k: n for k, n in enumerate(CASES)}; res = {}
+marks = {7001 + k: n for k, n in enumerate(CASES)}; vmark = {8001 + k: n for k, n in enumerate(CASES)}; res = {}; vres = {}
 SKIP = re.compile(r"Op(Store|Load|AccessChain|InBoundsAccessChain|Label|Name|Member|Decorate|Type|Constant|Spec|Variable|Function|Return|Kill|Entry|Exec|Cap|Ext|Memory|Source|Selection|Loop|Phi|Composite|VectorShuffle|CopyObject|Undef|Branch|Switch|SampledImage|Image|Unreach|String|ModuleP|Bitcast|ArrayLen)")
 for f in os.listdir(T + "/spv"):
     p = T + "/spv/" + f; b = open(p, "rb").read(); w = struct.unpack("<%dI" % (len(b) // 4), b)
-    fl = {struct.unpack("<f", struct.pack("<I", x))[0] for x in w if 0x45DAC800 <= x <= 0x45DE0000}
+    fl = {struct.unpack("<f", struct.pack("<I", x))[0] for x in w if 0x45DAC800 <= x <= 0x45FFE000}
     n = [marks[int(x)] for x in fl if x == int(x) and int(x) in marks]
-    if len(n) != 1: continue
+    vn = [vmark[int(x)] for x in fl if x == int(x) and int(x) in vmark]
+    if len(n) + len(vn) != 1: continue
     o = p + ".o"; subprocess.run(["spirv-opt", "-O", p, "-o", o], check=False, capture_output=True)
     d = subprocess.run(["spirv-dis", "--no-color", "--raw-id", o], capture_output=True, text=True).stdout.splitlines()
+    if vn:
+        if any("OpEntryPoint Vertex" in l for l in d): vres.setdefault(vn[0], []).append(sum(not SKIP.match(m.group(1)) for l in d for m in [re.search(r"(?:= )?(Op\w+)", l)] if m))
+        continue
     if not any("OpEntryPoint Fragment" in l for l in d): continue
     ops = [m.group(1) for l in d for m in [re.search(r"(?:= )?(Op\w+)", l)] if m]
     outs = sum("Output" in l and "OpVariable" in l for l in d)
@@ -108,3 +118,4 @@ for n in sorted(CASES, key=lambda n: (n.split("_")[0], n)):
     print(f"{n:<20}{a['alu']:>12}{a['tex']:>7}{a['br']:>7}{c['in']:>7}   {b['alu']:>13}{b['tex']:>7}{b['br']:>7}")
 print("empty material, absolute: colour", E[0], " pre-pass", E[1])
 if A.json: json.dump(O, open(A.json, "w"), indent=1)
+for n, l in sorted(vres.items()): print(f"vertex {n:<20} smallest and largest pass: {min(l):>6}{max(l):>7}")
