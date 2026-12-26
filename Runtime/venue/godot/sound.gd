@@ -17,7 +17,7 @@ const MOTORS := {"car": ["veh_petrol", 5.0, 80.0, 1.8, 1.0], "city_bus": ["veh_d
 	"boat_speed": ["boat_loop", 40.0, 700.0, 1.6, 1.0], "boat_yacht": ["veh_diesel", 14.0, 260.0, 0.6, 0.7], "boat_fishing": ["veh_diesel", 14.0, 260.0, 0.7, 0.8], "boat_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.6], "boat_big_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.5]}
 const NO_WHEELS := ["helicopter", "seaplane", "airship", "airboat", "airliner", "speaker", "train_engine", "train_wheels", "metro", "bell", "skid"]
 const SILENT := ["drone", "balloon", "boat_longship"]
-const SIREN := [15.0, 480.0, 1.7]       # full within 15 m, gone at 480 m; a real one would be 30 dB over the engine, this one stays about 6
+const SIREN := [40.0, 520.0, 1.0]       # near by held at 3 dB over its file, gone at 520 m; a real one would be 30 dB over the engine, this one stays about 6
 const MOST := 12                         # moving things heard at once, the traffic's nearest five among them
 const LINING := {"tokyo": "ir_tiled", "new-york": "ir_tiled", "nocturne": "ir_brick", "norway": "ir_rock", "iceland": "ir_rock", "amalfi": "ir_rock", "elysium": "ir_rock", "dubai": "ir_steel"}
 ## Event id contains the word -> [sound, gain]. Only what would be heard from the road and does not move (cars, sirens, boats and aircraft: MOTORS); wrecks bang by themselves (cast/events.gd, bangs), fireworks and thunder come from cast/heavens.gd.
@@ -360,7 +360,7 @@ func _mover(key: Variant, kind: String, siren: bool, event: String) -> Mover:
 	var m := Mover.new(); var h := absi(hash(key)); var q: Array = MOTORS.get(kind, MOTORS.car); m.own = 0.92 + 0.16 * ((h / 8) % 100) / 100.0; var wheels: bool = event == "" or not (kind.begins_with("boat") or kind in NO_WHEELS)
 	if wheels: m.parts.append([_player("road_dry", 5.0, 90.0), 1.0, "tyre"])
 	if event != "" or MOTORS.has(kind) or h % 8 != 0: m.parts.append([_player(q[0], q[1], q[2]), q[3], "motor" if wheels else "machine", q[4]])      # one car in eight is electric
-	if siren: m.parts.append([_player("siren_ambulance" if event.begins_with("ambulance") else "siren_police", SIREN[0], SIREN[1]), SIREN[2], "siren"])
+	if siren: m.parts.append([_player("siren_ambulance" if event.begins_with("ambulance") else "siren_police", SIREN[0], SIREN[1]), SIREN[2], "siren"]); m.parts[-1][0].max_db = 3.0
 	m.linger = 0.5 if event == "" else 1.5 if event == "rail" else 0.25 if kind in ["skid", "bell"] else 9.0; return m
 
 ## Trains of the director: the engine where it is, the wheels at the car that is nearest (it changes from car to car, so a long train does not pass in one point), bells of the

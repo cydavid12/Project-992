@@ -118,6 +118,7 @@ func one(id: String) -> void:
 
 ## The loudest voice of each kind right now, as Godot will play it (its own distance law), and the shift of the pitch.
 func listen() -> void:
+	for b: Array in cast.events.bangs: var far: float = (b[2] as Vector3).distance_to(m.cam.global_position + Vector3(m.origin[0], m.origin[1], m.origin[2])); var h: Array = heard.get_or_add(b[0], [0.0, 9e9, 1.0, 1.0]); heard[b[0]] = [maxf(h[0], b[1] * clampf(45.0 / maxf(far, 1.0), 0.15, 1.2)), minf(h[1], far), 1.0, 1.0]
 	ears._move(STEP); var here: Vector3 = m.cam.global_position
 	for key: Variant in ears._movers:
 		var q: Object = ears._movers[key]
