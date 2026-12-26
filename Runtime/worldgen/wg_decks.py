@@ -8,7 +8,7 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, substring, unary_union
 from shapely.strtree import STRtree
 
 import wg_bridge
@@ -347,13 +347,15 @@ class Decks:
             if on.any():
                 return
         if not free:
-            q = np.asarray(LineString(c).segmentize(.5).coords)            # a lane may cross between two corners
+            line = LineString(c)
+            at = np.linspace(0, line.length, int(line.length / .5) + 2)    # a lane may cross between two corners
+            q = shapely.get_coordinates(line.interpolate(at))
             ok = self._free(q, self.fill_z(own, q) if own else self.z(i, q))
             if not ok.all():
                 d = np.diff(np.r_[0, ok.astype(int), 0])
                 for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
                     if b - a > 1:
-                        self._rail(i, q[a:b], h, own, True)
+                        self._rail(i, np.asarray(substring(line, at[a], at[b - 1]).coords), h, own, True)
                 return
         t = np.diff(c, axis=0)
         t /= np.hypot(*t.T)[:, None]
