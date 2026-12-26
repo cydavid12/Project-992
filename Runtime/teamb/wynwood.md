@@ -1,5 +1,5 @@
 # wynwood: km 14 to 21, Wynwood and Midtown (branch fin/wynwood)
-READY @@@ (code, origin/main merged; this file comes after it). Needs a full city build: `state.pkl` is made again, because the houses change.
+READY 9a0b54f (code, origin/main merged; this file comes after it). Needs a full city build: `state.pkl` is made again, because the houses change.
 
 **Better** (real outlines and heights, km 15.4 to 15.9 and 17.4 to 18.5 looked at)
 - `Runtime/places/miami/wynwood.py`: 340 houses get a kit: warehouse, gallery, workshop, shops with awnings and invented names, metal shed; 11 to 46 m high: new flats with loggias, shop floor, garage and louvres on the sides. Real openings, roller doors, stepped parapets, pipes, meters, lamps, coolers, tags, bills.
@@ -20,4 +20,4 @@ READY @@@ (code, origin/main merged; this file comes after it). Needs a full cit
 **Still fake**: pavements in front are clean and empty; flats repeat one white palette; drum housings are plain boxes; side streets keep the old houses.
 **Off**: `classify` in `style.py` without `wynwood()`, then build the city.
 **Files of others**: `wg_buildings.py` (hooks `facade`, `built`), `wg_state.py`, `wg_tiles.py` (shadow of painted walls), `pack.gd`, `ASSETS.csv`.
-Pictures: `Handoff/renders/wynwood/` (before: the owner's Mac; after: software renderer).
+Pictures follow in `Handoff/renders/wynwood/`: the drawing queue is long. An earlier state (0d54757) was drawn and looked right.
