@@ -52,6 +52,9 @@ func _nodes(E: GDScript) -> void:
 	ok(E._nodes_not_growing(shrinking), "shrinking nodes is OK")
 	ok(E._nodes_not_growing([{"nodes": 5}]), "single sample is OK")
 	ok(E._nodes_not_growing([]), "empty is OK")
+	var calm := []; var leak := []
+	for i in 400: calm.append({"nodes": (200 if i == 0 else 3000) + (i * 37) % 300}); leak.append({"nodes": 3000 + (i * 37) % 300 + i * 2})
+	ok(E._nodes_not_growing(calm), "coming and going traffic is no leak"); ok(not E._nodes_not_growing(leak), "two nodes more every 10 s are a leak")
 
 func _snapped(E: GDScript) -> void:
 	ok(absf(E.snappedf(1.234, 0.1) - 1.2) < 0.001, "snap to 0.1 got %f" % E.snappedf(1.234, 0.1))

@@ -593,3 +593,35 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Mac round 3 speed** (build 508d3e5, balanced, scale 0.67): Ocean day 28 to 31 fps, dusk 22, night 22 to 24, rain 20, Brickell 23 (round 2: 8 to 14). Plants cost most (7 to 13 ms). **Crash at the MacArthur Causeway** (`Failed to allocate IOGPUDeviceShmem`), hang on the retry, `timeout waiting for fence` with --gpu-profile. With job `memory`; must be cured and proven on the Mac before the app is handed over.
 - Next Mac round only when the crash fix, ship and the newest main are together: rebuild the city (asphalt changed tiles), causeway first, then speed, drive, pictures.
 - Disk here: under 6 GB free. City build is still at the plants (21 of 23).
+
+### 26 Dec 2026, 04:20 UTC
+- Merged **fin/ship** (feb3645 + my one line: light picture at once after two crashes). On the Mac: `Runtime/app/tools/make_app_mac.sh --install`, ends in READY (with fps, preset, scale) or STOP. Combined with governor here, 0 failed: run 160, first start 45, panel 46, steady 100, make_app 27, pack_check 20, skyline ok. `desktop.sh` (20 of 20) ran before the governor was in; repeat it later. Never run on a Mac; list for it: `Runtime/app/SHIP.md`.
+- **Next Mac round** = merge main, rebuild city (P992_MATS=1), causeway commands of job memory, then make_app_mac.sh --install, then drive, night, sleep. Wait for `fin/memory`.
+- `soak` started. Running: speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, memory, soak.
+
+### 26 Dec 2026, 04:30 UTC
+- Merged **fin/bridges** (c2475d3; conflicts in wg_decks.py, main.gd, run.gd settled by hand). Combined: run.gd 175 checks, 0 failed; four real bridge tiles (km 8.0, 11.0, 13.93, 26.55) build with lane coordinates and girders. Walls in the lanes gone in the bench; the full city must confirm (`wg_walls.py` runs inside `wg_check.py`), above all km 24.23. `test_check.py miami <tile>` still to run on the finished city.
+- Open from that job: edge lines slantwise across lanes at km 8.0 and 9.0 (job `street`, started), a car standing for ever on nocturne lane 1284 (job `traffic`), about 200 lane points with a parapet off the Porsche's path (I-395 ramps, 5th Street ramp), I-395 arches missing.
+- Running: speed, sharp, plants, fronts, skyline, porsche, traffic, memory, soak, street.
+
+### 26 Dec 2026, 04:10 UTC (clock time; the headings above dated 04:10 to 04:30 ran ahead)
+- **Stopped by the owner or the app: the city build here and the worker `traffic`. Do not start either again until the owner asks.**
+- City build: stopped in the plants step, one plant left (`heath`); finished steps are kept. Command to go on: `/tmp/x/build2.sh`. No engine picture of the new road, light and bridges exists until it is built, here or on the Mac.
+- `traffic`: last commit 7686f89 on fin/traffic; six small changes in the worktree are neither committed nor reviewed. Nothing of it is on main.
+- Still running: speed, sharp, plants, fronts, skyline, porsche, memory, soak, street.
+
+### 26 Dec 2026, 04:15 UTC
+- The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.
+
+### 26 Dec 2026, 04:50 UTC
+- Merged **fin/soak** (2721479 + repairs at the merge: stand-in city clears half-made tiles, indentation in sound.gd). Combined: run.gd 178, steady 100, first start 45, soak (1 h of drive, stand-in director) 13, 0 failed. `solids.gd` fails only its time limit (0.3 ms) on this overloaded machine, old code the same; repeat on a quiet machine or the Mac.
+- `check_eye.gd` drawn on the combined code: 13 ok. `sharp.gd` on the combined code still waits for a drawing slot.
+- For the Mac's night: `--endurance` 8 h, cover and uncover the window, screen sleep, Mac sleep, after 3 h calm palms and sea.
+- City build: all 23 plants baked, now their far pictures (impostors).
+- Running: speed, plants, fronts, skyline, porsche, traffic, memory, street, night, lap.
+
+### 26 Dec 2026, 04:55 UTC
+- Merged **fin/street** (7f4707d) while the city build here was still at the textures, so its tiles get the new lines. Lines across a lane 86 -> 0, under the car 49 -> 0, spray marks 1273 -> 34 (paint plan, not yet the built tiles). Combined: run.gd 185, street_life 658, 0 failed.
+- **Mac must measure** CPU time and hitches with causeway traffic: 20 ms a simulation step (10 a second) against 3.8 without, on this overloaded machine, test's own counting included. Off: `Busy.life = false`.
+- Open: path runs along a line at km 19.1, 20.7, 24.5 (line missing there); edge lines jump where lane counts change (km 5.9, 7.9); gores without chevrons; paint too clean.
+- `sharp.gd` drawn on the combined code: plate 100 % at 30 m/s, also while nodes are freed; 0 failed.

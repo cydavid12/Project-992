@@ -23,10 +23,18 @@ var fixed_step := 0.0
 var clock_offset := 0.0      # seconds added to the wall clock (--time)
 var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
+var shown_time := 0.0        # seconds for the shaders (p992_time): starts again behind a cut, because a jump of it moves every leaf
+const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the next cut; at the latest here (after that 32 bits are too coarse)
+var flap := 0.0              # where the flags are in their wave, 0..TAU
+var drift := Vector2.ZERO     # how far the gusts have blown (p992_drift), metres
+var _off_at := -1e9
+var _shown_n := -1; var _unshown := 0      # frames drawn when last looked, and how many steps since without one
+var _zone := 1e9             # minutes the Mac's clock is ahead of UTC
 var _traffic := {}
 var _kinds := {}
 var _spare := {}
 var signals := StreetSignals.new()
+var bridges := BridgeShow.new()      # bascule bridges: leaves, gates, red lamps
 var _label: Label
 var fall := Fall.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
@@ -42,16 +50,15 @@ var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
+var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
-## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
+## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
-	if slug != "miami" or opt.has("no-skyline"): return
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	if code.reload() != OK: push_warning("skyline did not compile"); return
+	if slug != "miami" or opt.has("no-skyline") or not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	var code: GDScript = load("res://skyline/skyline.gd")
+	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
 	if not skyline.setup(self): skyline.queue_free(); skyline = null
 
@@ -59,11 +66,14 @@ func _ready() -> void:
 	opt = Options.new(); quality.main = self; quality.view = get_viewport()
 	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
-	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
+	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
-	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	var First: GDScript = preload("res://core/first_picture.gd"); var sorry: String = First.trouble(OS.get_executable_path()) if First.shipped() else ""
+	if sorry != "": set_process(false); printerr("P992 ERROR ", sorry); OS.alert(sorry, "Project 992"); get_tree().quit(2); return
+	if First.is_desktop(opt): still = First.new(); still.raise(get_window(), fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0, 86400.0))
+	for n: Node in [rig, tiles, cam, fall, bridges]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
-		_street_plants(n)
+		_street_plants(n); bridges.enter(n, t)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
@@ -80,7 +90,10 @@ func _ready() -> void:
 	var capture := opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
-	if refused != "": set_process(false); printerr("P992 ERROR ", refused); get_tree().quit(2); return
+	if refused != "":
+		set_process(false); printerr("P992 ERROR ", refused)
+		if First.shipped() and not opt.has("selftest"): OS.alert("Files of Project 992 are missing or damaged. Please install the app again.", "Project 992")
+		get_tree().quit(2); return
 	if venue: add_child(venue)
 	var helper: Node = load("res://core/profile.gd" if opt.has("profile") else "res://core/capture.gd" if opt.has("shot") or opt.has("bench") else "res://core/endurance.gd" if opt.has("endurance") else "res://core/wallpaper.gd").new(); helper.set("main", self)
 	if not capture:
@@ -102,6 +115,7 @@ func set_running(on: bool) -> void:
 ## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
 func resume_after_gap() -> void:
 	resumes += 1; quality.hidden = true      # nobody has seen the picture before: now is the time for whatever would show
+	if shown_time > TIME_SOON: shown_time = 0.0; drift = Vector2.ZERO
 	if director == null: return
 	director.step(0.0, _clock())
 	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
@@ -154,6 +168,7 @@ func open_world(s: String) -> void:
 	place = {"lat": i[1], "lon": i[2], "utc_offset_hours": i[3], "sea_level": 0.0}
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
+	if src == null and OS.has_feature("p992app") and not opt.has("standins"): refused = "the city %s is not in the app" % slug; return
 	if src == null: src = StandinWorld.new()
 	if nature: nature.queue_free(); nature = null
 	if src is WorldSource and not opt.has("no-nature") and ResourceLoader.exists("res://nature/nature_world.gd") and DirAccess.dir_exists_absolute(src.dir.path_join("nature")):
@@ -250,8 +265,21 @@ func pose(p: Dictionary) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(p.get("pitch", 0.0), p.yaw, p.get("roll", 0.0))), Vector3(p.x - origin[0], p.y - origin[1], p.z - origin[2]))
 
 func _process(delta: float) -> void:
+	# Summer time or another zone: the clock jumps, but no time has passed, so nothing else notices it.
+	var zone := float(Time.get_time_zone_from_system().bias)
+	if zone != _zone:
+		var first := _zone > 1e8; _zone = zone
+		if not first and clock_frozen < 0.0: resume_after_gap()
+	if fixed_step <= 0.0 and _nobody_draws(): return
 	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
 	if automatic: _govern(delta)
+
+## A covered window or a dark screen: macOS lets the engine run but draws nothing. The graphics device then never ends a frame, so whatever sky, sea and tiles
+## hand to it, and all they free, piles up in it without end. The pause comes after two seconds; where the helper does not see it, this holds the drive.
+const UNSHOWN := 90
+func _nobody_draws() -> bool:
+	var d := Engine.get_frames_drawn(); _unshown = _unshown + 1 if d == _shown_n else 0; _shown_n = d
+	return _unshown > UNSHOWN and DisplayServer.get_name() != "headless"
 
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -263,7 +291,8 @@ func _frame(delta: float, eager: bool) -> void:
 	if held: e.speed = 0.0; e.accel = 0.0
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
-	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0 and elapsed - _off_at > 10.0:      # not in every frame: loading everything again freezes the picture
+		_off_at = elapsed
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
@@ -278,6 +307,7 @@ func _frame(delta: float, eager: bool) -> void:
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
+	bridges.update(director, origin, car.position, delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
@@ -285,7 +315,9 @@ func _frame(delta: float, eager: bool) -> void:
 		_guard_sea()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
-	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
+	shown_time = fmod(shown_time + delta, TIME_LAST); flap = fposmod(flap + delta * (1.5 + 0.9 * Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)).length()), TAU)
+	drift = Vector2.ZERO if shown_time < delta else drift + (rig._wind as Vector2) * delta * 0.9; RenderingServer.global_shader_parameter_set("p992_drift", drift)
+	RenderingServer.global_shader_parameter_set("p992_time", shown_time); RenderingServer.global_shader_parameter_set("p992_flap", flap)
 	quality.step(delta)
 	_script_ms = (Time.get_ticks_usec() - started) / 1000.0
 	if not eager: worst_ms = maxf(worst_ms, _script_ms)

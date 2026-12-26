@@ -65,7 +65,7 @@ func _start_show() -> void:
 	var sim := GDScript.new(); sim.source_code = "extends RefCounted\nvar v := PackedFloat32Array([20.0, 9.0])\nvar a := PackedFloat32Array([1.0, 1.0])\nvar swing := 1.0\nvar push := 1.0\n"; sim.reload()
 	var core := GDScript.new(); core.source_code = "extends RefCounted\nvar sim: RefCounted\n"; core.reload()
 	var dir := GDScript.new(); dir.source_code = "extends Node\nvar core: RefCounted\n"; dir.reload()
-	var fake := GDScript.new(); fake.source_code = "extends Node3D\nvar intro := {}\nvar venue: Node3D\nvar director: Node\n"; fake.reload()
+	var fake := GDScript.new(); fake.source_code = "extends Node3D\nvar intro := {}\nvar still: RefCounted\nvar venue: Node3D\nvar director: Node\n"; fake.reload()
 	var m: Node3D = fake.new(); m.director = dir.new(); m.director.core = core.new(); m.director.core.sim = sim.new(); root.add_child(m)
 	var w: Node = load("res://core/wallpaper.gd").new(); w.main = m
 	w._start_show(false); ok(m.intro.is_empty(), "no show in an ordinary window")

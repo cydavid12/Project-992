@@ -15,7 +15,9 @@ var _mshader: RID
 var _mpipe: RID
 var _mbuf: RID
 var _reading := false
+var _asked := 0
 var _tick := 0
+const LOST := 240                # drawn frames after which an answer counts as lost: without this one lost answer held the exposure for the rest of the night
 var _rd: RenderingDevice
 var _shader: RID
 var _pipe: RID
@@ -60,6 +62,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var pc := PackedFloat32Array()
 	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
 	_tick += 1
+	if _reading and _tick - _asked > LOST: _reading = false
 	if meter_on and not _reading and _tick % METER_EVERY == 0: _meter(b, pc.duplicate(), size)   # before the air is added: distance must not count as light
 	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 0, sv.x, sv.y, sv.z, 0])
 	var cl := _rd.compute_list_begin()
@@ -85,12 +88,13 @@ func _meter(b: RenderSceneBuffersRD, pc: PackedFloat32Array, size: Vector2i) -> 
 	_rd.compute_list_set_push_constant(cl, pc.to_byte_array(), pc.size() * 4)
 	_rd.compute_list_dispatch(cl, 1, 1, 1)
 	_rd.compute_list_end()
-	_reading = true
-	_rd.buffer_get_data_async(_mbuf, _got)
+	_asked = _tick
+	_reading = _rd.buffer_get_data_async(_mbuf, _got) == OK
 
 func _got(data: PackedByteArray) -> void:
 	_reading = false
 	var v := data.to_float32_array()
+	if v.size() < 3: return
 	if v[1] > 0.0 and is_finite(v[0]): met = Vector3(v[0] / v[1], v[1], v[2])
 	else: met = Vector3.ZERO
 	met_n += 1

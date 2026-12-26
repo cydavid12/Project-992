@@ -1,6 +1,7 @@
 // Shared by every nature shader. Uses the app's globals (Runtime/app/API.md). nature_lod is created by Nature.globals().
 global uniform vec2 p992_wind;        // m/s, the way the air moves
 global uniform float p992_time;       // seconds
+global uniform vec2 p992_drift;       // how far the gusts have blown, metres. Not wind * time: every small change of the wind was multiplied by hours, and the gusts raced over the crowns
 global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
@@ -12,7 +13,7 @@ float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 
 float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }
 // Wind is worked out at every corner of every leaf in up to four passes a picture, so its noise has its own hash: one for all four corners of a square (after FAST_32 by Brian Sharpe), a third of the work.
 float n_quick(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); vec4 q = vec4(i, i + 1.); q = q - floor(q / 71.) * 71. + vec4(26., 161., 26., 161.); q *= q; vec4 h = fract(q.xzxz * q.yyww * (1. / 951.135664)); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
-float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_wind * p992_time * .9; return .055 + .53 * n_quick(q / 23.) + .36 * n_quick(q / 8.3 + 17.); }
+float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_drift; return .055 + .53 * n_quick(q / 23.) + .36 * n_quick(q / 8.3 + 17.); }
 // A step in the world as a step in the model. The columns of a model matrix stand at right angles (turned and scaled, never sheared), so three products do what inverse() did.
 vec3 n_local(vec3 o, mat4 m) { return vec3(dot(m[0].xyz, o) / dot(m[0].xyz, m[0].xyz), dot(m[1].xyz, o) / dot(m[1].xyz, m[1].xyz), dot(m[2].xyz, o) / dot(m[2].xyz, m[2].xyz)); }
 

@@ -16,7 +16,9 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
 import wg_common as C
+import wg_bridge
 import wg_decks
+import wg_paint
 import wg_net as N
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
@@ -394,6 +396,16 @@ class Ground:
     def lift(self, key, ground, at):
         """Raises decks that come too low over a road, spread so far along the bridge that no slope grows by more than 3 %. True when something moved."""
         moved = False
+        if not hasattr(self, "to_ground"):                       # metres along the decks from every joint to where they reach the ground
+            D = {k: 0.0 if k in ground else 1e9 for k in at}
+            for _ in range(len(self.bridges)):
+                old = dict(D)
+                for l in self.bridges:
+                    a, b = key(l.p[0]), key(l.p[-1])
+                    D[a], D[b] = min(D[a], D[b] + l.length), min(D[b], D[a] + l.length)
+                if D == old:
+                    break
+            self.to_ground = D
         for l in self.bridges:
             need = [(s, float(np.interp(q, o.s, o.z)) + self.CLEAR + self.THIN - float(np.interp(s, l.s, l.z))) for s, o, q, beside in l.over if o.kind != "service" and not (beside and np.interp(s, l.s, l.z) - np.interp(q, o.s, o.z) < 2.5)]
             need = [(s, d) for s, d in need if .01 < d < 3.6]    # more than that: the other deck lies above this one, or this one is on the ground
@@ -420,11 +432,8 @@ class Ground:
                     if e < reach and k not in ground:
                         todo += [(n, float(n.s[j]), e) for n, j in at[k] if id(n) not in seen]
             for m, g in seen.values():                           # towards the ground the lift has to end
-                w = g * up
-                for i in (0, -1):
-                    if key(m.p[i]) in ground:
-                        x = m.s if i == 0 else m.length - m.s
-                        w = np.minimum(w, np.interp(x, [0, 6, 6 + max(20.0, 30 * up)], [0, .02, up]))
+                x = np.minimum(m.s + self.to_ground[key(m.p[0])], m.length - m.s + self.to_ground[key(m.p[-1])])
+                w = np.minimum(g * up, np.interp(x, [0, 6, 6 + max(20.0, 30 * up)], [0, .02, up]))
                 m.z = m.z + w
         return moved
 
@@ -836,7 +845,7 @@ class Ground:
         M = {"white": (.78, .78, .74), "yellow": (.80, .52, .06), "dash": None, "lane_w": .12, "solid_before_stop": 22.0, "stop_w": .55, "centre": "double_yellow", "centre_wide": "double_yellow",
              "edge": ["trunk", "motorway", "trunk_link", "motorway_link"], "edge_names": ["5th Street"], "edge_left": "yellow", "no_centre": [], "cross_bar": .6, "cross_gap": .6, "cross_len": 3.0, **self.D.get("marks", {})}
         W, Y = tuple(M["white"]), tuple(M["yellow"])
-        R = []
+        R, firm, dashes, stops = [], [], [], []                  # arrows and the like; edge and centre lines; lane borders
         arm = {}
         inner = {i for j in self.juncs for i in j["inner"]} if M.get("clear_junctions") else ()      # no lane lines on the short pieces inside a crossing
         for j in self.juncs:
@@ -867,7 +876,7 @@ class Ground:
                     d = 1 if e else -1
                     us = [(-u if pf[3] else u, w) for u, w, dr in pf[2]["lanes"] if (-dr if pf[3] else dr) == d]
                     if us and 0 < q < l.length:
-                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * M["stop_w"]), max(q, q - sg * M["stop_w"])), W, .1, l))
+                        stops.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * M["stop_w"]), max(q, q - sg * M["stop_w"])), W, .1, l))
             for a, b, p, rev in l.prof:
                 x0, x1 = max(lo, a), min(hi, b)
                 if x1 - x0 < 1:
@@ -893,21 +902,21 @@ class Ground:
                                 if k == 0 and s0 < g and (d == -1):
                                     R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1), M["lane_w"])]
                                     s0 = min(g, s1)
-                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, M["lane_w"], dash=dash)]
+                        dashes += [(q, W, .15, l) for q in self.line(l, e, s0, s1, M["lane_w"], dash=dash)]
                     elif d == -d2:
                         c = "none" if l.kind in M["no_centre"] else M["centre_wide" if len(ln) > 2 else "centre"]
                         if c == "double_yellow":
                             for o in (-.13, .13):
-                                R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                                firm += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
                         elif c != "none":                        # one line: "solid_white", "dash_white", "solid_yellow"
-                            R += [(q, Y if "yellow" in c else W, .15, l) for q in self.line(l, e, x0, x1, .15, dash=(5.0, 10.0) if "dash" in c else None)]
+                            firm += [(q, Y if "yellow" in c else W, .15, l) for q in self.line(l, e, x0, x1, .15, dash=(5.0, 10.0) if "dash" in c else None)]
                     else:
                         o = .13 if d2 == 0 else -.13
-                        R += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
+                        firm += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
                 if l.kind in M["edge"] or l.name in M["edge_names"] or steady.flag(self.D["slug"], l, "edge_lines"):
                     eu = np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
-                    R += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
-                    R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
+                    firm += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
+                    firm += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
                 for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
                     R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else (2.7, 3.66) if st.endswith("bike") else None)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
@@ -922,7 +931,11 @@ class Ground:
                                 pos = l.at(q + 3.35, e + side * 1.12)
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
             street_paint.along(self, R, l, lo, hi, W)            # rt/streets: cycle tracks, survey marks
-            R += self._across(l, lo, hi, dash, W, Y)
+            for q in self._across(l, lo, hi, dash, W, Y):
+                (firm if q[1] == Y else dashes).append(q)
+        kept = wg_paint.clear(self, firm, dashes, stops)               # no line runs over the lanes of a road that parts or joins
+        self.solid = [q[:4] for q in kept if q[4]]
+        R += [q[:4] for q in kept]
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
             n = max(2, int(round((u1 - u0) / (M["cross_bar"] + M["cross_gap"]))))
@@ -1030,21 +1043,25 @@ class Ground:
         under = np.full(len(a), 1e9)                             # where a deck crosses the shore the wall ends below it: its rim must not stand across the lanes
         L = shapely.linestrings(np.stack([a, b], 1))
         new = []
-        for l in self.bridge_runs(B):
-            deck = l.poly.buffer(.6)
+        lies = lambda l: lambda p: float(np.interp(LineString(l.p).project(Point(p)), l.s, l.z) - np.interp(LineString(l.p).project(Point(p)), l.s, l.depth))
+        decks = [(l.poly.buffer(.6), lies(l)) for l in self.bridge_runs(B)]
+        if self.deck:                                            # pieces between and beside the decks carry cars too
+            for k in self.deck.ftree.query(B.buffer(3)):
+                f, own = self.deck.fill[int(k)]
+                decks.append((f.buffer(.6), lambda p, own=own: float(self.deck.fill_z(own, p)[0]) - .5))
+        for deck, low in decks:
             for k in np.nonzero(shapely.intersects(L, deck))[0]:
-                new.append((int(k), l, deck))
+                new.append((int(k), low, deck))
         if new:
             seg = {}
-            for k, l, deck in new:
+            for k, low, deck in new:
                 out2 = []
                 for q, u in seg.get(k, [(L[k], 1e9)]):
                     for g, on in ((q.intersection(deck), True), (q.difference(deck), False)):
                         for w in getattr(g, "geoms", [g]):
                             if w.geom_type != "LineString" or w.length < .01:
                                 continue
-                            m2 = float(LineString(l.p).project(w.interpolate(.5, normalized=True)))
-                            out2.append((w, min(u, float(np.interp(m2, l.s, l.z) - np.interp(m2, l.s, l.depth)) - .05) if on else u))
+                            out2.append((w, min(u, low(w.interpolate(.5, normalized=True).coords[0]) - .05) if on else u))
                 seg[k] = out2
             A, B2, D2, O2, M2, U = [], [], [], [], [], []
             for k in range(len(a)):
@@ -1078,11 +1095,13 @@ class Ground:
         """Bridge decks: girder box, parapets and piers. A station belongs to the tile that holds its middle."""
         x0, y0, x1, y1 = B.bounds
         if self.deck:
+            no = {id(l): i for i, l in enumerate(self.deck.L)}
+            self.deck.pier_at = {no[id(l)]: wg_bridge.piers(self, m, l, B, lod) for l in self.bridge_runs(B)}
             self.deck.mesh(m, B, lod)
+            for b in wg_bridge.bascules(self):
+                wg_bridge.walkways(self, m, b, B, lod)
+            return
         for l in self.bridge_runs(B):
-            if self.deck:
-                self.piers(m, l, B, None, None)
-                continue
             st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
             c = l.at((st[:-1] + st[1:]) / 2)
             if not ((c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)).any():

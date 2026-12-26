@@ -15,6 +15,7 @@ import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
+import wg_bridge                                                           # noqa: E402
 import wg_state                                                            # noqa: E402
 from shapely.geometry import LineString, Point, box                        # noqa: E402
 
@@ -205,6 +206,14 @@ def causeway_lamps():
                 PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
 
 
+def bridge_lamps():
+    """Lamps on the parapets of the long bridges, on the right of each carriageway."""
+    for n, (p, z, d) in enumerate(wg_bridge.lamp_rows(G)):
+        r = C.rng(G.seed, "bridge lamp", n)
+        PR.items.append(("lamp_cobra", (float(p[0]), float(p[1]), z - .03), math.atan2(-d[0], d[1]), [.75, round(float(r.random()), 3), 0, round(float(r.beta(2, 3)), 3), 0, 0]))
+        PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
+
+
 def tile(ij):
     i, j = ij
     t = time.time()
@@ -232,6 +241,7 @@ def tile(ij):
                 nodes["ground"] = g
             if G.bridge_mesh.parts:
                 nodes["bridges"] = G.bridge_mesh
+            wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
         nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()
         from wg_buildings import own
@@ -288,6 +298,7 @@ def main():
         own(a.slug).props(G, K, PR)
     from scipy.spatial import cKDTree
     causeway_lamps()
+    bridge_lamps()
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants
