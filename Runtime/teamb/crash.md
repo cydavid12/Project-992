@@ -1,4 +1,4 @@
-READY @@COMMIT@@
+READY 5a87222
 # Job crash (branch fin/crash, origin/main of 26 December 19:15 merged in)
 Other cars have accidents that are worked out live, out of the traffic that is driving there. They replace the four recorded, straight clips `merge_touch`, `spill_boxes`, `spin_wet`, `aftermath` (those files are no longer needed for Miami). Nothing else of the events was touched.
 
