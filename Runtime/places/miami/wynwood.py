@@ -67,6 +67,9 @@ def classify(city, h):
     if getattr(h, "z_min", None):                                  # an upper volume follows the flats it stands on
         o = next((o for o in reversed(city.houses[-12:]) if o.id == h.part_of), None)
         h.under = getattr(o, "wyn", None)
+        if h.under and not h.under["flat"] and h.under["kit"] != "metal" and h.H - h.z_min < 9:
+            h.km = o.km
+            return "masonry", "warehouse"                          # the upper floor of a workshop is built like the floor below
         return ("masonry", "midtown") if h.under and h.under["flat"] else None
     pts, _ = path()
     c = np.asarray(h.poly.exterior.coords)[:-1, :2]
@@ -87,7 +90,11 @@ def finish(city, h):
     if h.style != "masonry" or h.st.get("bay") not in (8.0, 3.9):
         return
     if getattr(h, "under", None):
-        h.wyn, h.km = h.under, 0.0
+        h.wyn = h.under
+        if h.wyn["flat"]:
+            h.km = 0.0
+        else:
+            h.wyn = dict(h.wyn, upper=True, band=None)
         return
     r = C.rng(city.D["seed"], h.id, "wyn")
     y = dict(flat=h.st["bay"] == 3.9)
@@ -174,6 +181,8 @@ def plan(city):
         core = KM_CORE[0] <= km <= KM_CORE[1]
         if flat:
             p = .0 if street or w.front else .55 if core else .3
+        elif h.wyn.get("upper"):
+            p = .0                                                 # upper floors keep their wall and their windows
         elif street or w.front:
             p = {"warehouse": .85, "gallery": .42, "workshop": .55, "shops": .22}[h.wyn["kit"]] * (1 if core else .3)
         else:                                                      # sides and backs have few openings: a long one is never left bare
@@ -257,7 +266,7 @@ def compose(m, h, w, lo, top, ops, zones, lod, seed, band=None):
             m.quads("mural", P, uv=np.stack([f(uv[:, i, 0], uv[:, i, 1]) for i in range(4)], 1), uv2=uv, col=np.array([*h.wall, age]), c0=(house(h, seed), h.base, top, Z[6]))
             continue
         col = Z[4] if Z is not None and Z[4] is not None else band[1] if band and v1 <= band[0] + 1e-3 else h.wall
-        plain(m, h, P, uv, [*col[:3], age], seed, top, L, sill)
+        plain(m, h, P, uv, [*col[:3], age], seed, top, L if corner(h, w) else 0.0, sill)
 
 
 def house(h, seed):
@@ -270,6 +279,22 @@ def plain(m, h, P, uv, col, seed, top, L=0.0, sill=0.0, mas=None):
     """Bare wall: P (k, 4, 3), uv metres along and up. L: length of the wall, for its worn corners (0: none)."""
     x = house(h, seed) if mas is None else math.floor(seed * 97) + MASONRY[mas]
     m.quads("mural", P, uv=np.broadcast_to([L / 128, 0.0], (4, 2)), uv2=np.broadcast_to(np.asarray(uv, float).reshape(-1, 4, 2), (len(np.asarray(P).reshape(-1, 4, 3)), 4, 2)), col=np.asarray(col, float), c0=(x, h.base, top, -8.0 - sill))
+
+
+def slats(m, h, P, col, seed):
+    """Bare roller door, drawn by the material of the walls."""
+    P = np.asarray(P, float).reshape(-1, 4, 3)
+    L, v = float(np.hypot(*(P[0, 1] - P[0, 0])[:2])), P[0, [0, 0, 2, 2], 2] - h.base
+    m.quads("mural", P, uv=np.zeros((4, 2)), uv2=np.stack([[0, L, L, 0], v], -1)[None], col=np.array([*col[:3], .6]), c0=(math.floor(seed * 97), h.base, v[2] + 9, 101.0))
+
+
+def corner(h, w):
+    """Both ends of the wall are corners of the house, not joints of a curved or bent front: only corners wear."""
+    q = np.asarray(h.poly.exterior.coords)[:-1, :2]
+    d = np.roll(q, -1, 0) - q
+    d /= np.maximum(np.hypot(*d.T)[:, None], 1e-6)
+    k = w.k
+    return bool(d[k - 1] @ d[k] < .85 and d[(k + 1) % len(d)] @ d[k] < .85)
 
 
 def bits(m, w, u0, u1, v0, v1, w0, w1, col, faces="flrtb", nits=0.0, metal=0.0, rust=.3):
@@ -328,6 +353,11 @@ def low_ops(city, h, w, r, top, street):
     L, k, ops = w.L, h.wyn["kit"], []
     body = h.roof_z - h.base
     two = body > 6.4
+    if h.wyn.get("upper"):                                         # rows of steel windows, most of them in line with each other
+        n, k = max(1, int(body / 3.6)), max(0, int((L - .6) / (2.7 + 1.6 * h.seed)))
+        c = (np.arange(k) + .5) * L / max(k, 1)
+        hw = min(L / max(k, 1) * .33, .6 + .55 * h.seed)
+        return [(float(x - hw), float(x + hw), f * body / n + .85, min((f + 1) * body / n - .5, f * body / n + 2.5), "upper", {}) for f in range(n) for x in c] if body > 2.3 else []
     if not street or L < 3.2:                                      # side towards a yard: a door, a barred window, vents
         x = 1.0
         while x < L - 2.2:
@@ -468,7 +498,7 @@ def low(city, m, h, w, lod, top, foot, seed):
             elif kind == "roll" and shut and r.random() < .4:
                 painted(m, w, e, -d, small_uv(shut[int(r.integers(len(shut)))]), h, top, seed, 0, wc, ribs=True)
             elif kind == "roll":
-                m.quads("roller", w.rect(*e, -d), uv=np.array([[0, 0], [W, 0], [W, H], [0, H]]), col=rgba(METAL[int(r.integers(len(METAL)))], 1))
+                slats(m, h, w.rect(*e, -d), rgba(METAL[int(r.integers(len(METAL)))], 1), seed)
             elif doors and r.random() < .35:
                 painted(m, w, e, -d, small_uv(doors[int(r.integers(len(doors)))]), h, top, seed, 0, wc)
                 bits(m, w, u0, u1, v0, v1, -d - .01, -d - .005, rgba(y["metal"], .5), "f")
@@ -515,9 +545,12 @@ def low(city, m, h, w, lod, top, foot, seed):
         s = min(.55, (top - 3.9) * .6)
         x = r.uniform(.6 + 3 * s, max(.7 + 3 * s, w.L - .6 - 3 * s))
         if x + 3 * s < w.L and not zones:
-            city.sign(m, w, x - 3 * s, x + 3 * s, 3.95, 3.95 + s, .05, n)
+            if lod == 0:
+                city.sign(m, w, x - 3 * s, x + 3 * s, 3.95, 3.95 + s, .05, n)
             bits(m, w, x - 3 * s, x + 3 * s, 3.95, 3.95 + s, 0, .048, dark, "lrtb")
     if lod:
+        return
+    if y.get("upper"):
         return
     services(m, h, w, r, top, foot, ops, y, seed, street)
     clutter(m, h, w, r, top, ops, zones, seed, wc)
@@ -545,10 +578,12 @@ def front(city, m, h, w, lod, q, x, rc, dark, seed, r, over):
         H1, D, P = min(v1 + .55, over), x["D"], w.p
         c = np.array([*S(x["col"]) * .9, 1.0 if x["stripe"] else .3])
         uv = np.array([[0, 0], [W, 0], [W, 1], [0, 1]])
-        m.quads("awning", np.stack([P(u0, H0, D), P(u1, H0, D), P(u1, H1, .02), P(u0, H1, .02)])[None], uv=uv, col=c)
-        m.quads("awning", np.stack([P(u0, H0 - .24, D), P(u1, H0 - .24, D), P(u1, H0, D), P(u0, H0, D)])[None], uv=uv * [1, .24], col=c)
+        cloth = "awning" if lod == 0 else "wyn_bits"               # from 170 m on one surface less
+        c[3] = c[3] if lod == 0 else .9
+        m.quads(cloth, np.stack([P(u0, H0, D), P(u1, H0, D), P(u1, H1, .02), P(u0, H1, .02)])[None], uv=uv, col=c)
+        m.quads(cloth, np.stack([P(u0, H0 - .24, D), P(u1, H0 - .24, D), P(u1, H0, D), P(u0, H0, D)])[None], uv=uv * [1, .24], col=c)
         for u, a in ((u0, 1), (u1, -1)):
-            m.add("awning", np.stack([P(u, H0, D), P(u, H1, .02), P(u, H0, .02)]), [[0, 1, 2]] if a < 0 else [[0, 2, 1]], uv=[[0, 0], [1, 1], [1, 0]], col=c)
+            m.add(cloth, np.stack([P(u, H0, D), P(u, H1, .02), P(u, H0, .02)]), [[0, 1, 2]] if a < 0 else [[0, 2, 1]], uv=[[0, 0], [1, 1], [1, 0]], col=c)
         z = H1 + .08
     else:
         z = v1 + .14
@@ -556,7 +591,8 @@ def front(city, m, h, w, lod, q, x, rc, dark, seed, r, over):
     if sh > .24:
         c = (u0 + u1) / 2
         bits(m, w, c - sh * 3, c + sh * 3, z, z + sh, 0, .10, dark, "lrtb")
-        city.sign(m, w, c - sh * 3, c + sh * 3, z, z + sh, .102, x["name"])
+        if lod == 0:
+            city.sign(m, w, c - sh * 3, c + sh * 3, z, z + sh, .102, x["name"])
 
 
 def services(m, h, w, r, top, foot, ops, y, seed, street):
@@ -639,7 +675,7 @@ def metal_shed(city, m, h, w, lod, top, foot, seed, r, street):
     if door:
         u0, u1, v0, v1 = door
         reveal(m, h, w, u0, u1, v0, v1, .2, h.wall, seed, floor=False)
-        m.quads("roller", w.rect(u0, u1, v0, v1, -.2), uv=np.array([[0, 0], [u1 - u0, 0], [u1 - u0, v1], [0, v1]]), col=rgba(y["metal"], 1))
+        slats(m, h, w.rect(u0, u1, v0, v1, -.2), rgba(y["metal"], 1), seed)
     if lod == 0:
         bits(m, w, 0, L, top - .02, top + .16, -.05, .1, rgba(y["metal"], .5), "flrtb", metal=.3, rust=.8)
         if L > 5:
@@ -745,7 +781,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
                 bits(m, w, u0, u1, q, q + .06, -.12, -.03, rgba("8b9092", .5), "ftb", rust=.2)
         elif kind == "garage":
             reveal(m, h, w, u0, u1, v0, v1, .5, rc, seed, floor=False)
-            m.quads("roller", w.rect(u0, u1, v0, v1, -.5), uv=np.array([[0, 0], [W, 0], [W, H], [0, H]]), col=rgba("5b5f60", 1))
+            slats(m, h, w.rect(u0, u1, v0, v1, -.5), rgba("5b5f60", 1), seed)
         else:
             d = .2 if kind != "retail" else .35
             reveal(m, h, w, u0, u1, v0, v1, d, rc, seed)

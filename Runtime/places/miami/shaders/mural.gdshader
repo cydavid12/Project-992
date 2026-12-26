@@ -4,7 +4,7 @@ render_mode diffuse_burley;
 // UV2 metres along and up the wall. COLOR.rgb wall colour, COLOR.a age. CUSTOM0: x seed*97 (whole) + kind of masonry (.0 plaster, .3 concrete block, .6 brick, .8 concrete panels), y pavement height, z top of this wall, w:
 //   -8 and below: bare wall, -8 - w = height of the sill above this piece (0: none), UV.x = length of the wall / 128
 //   -1 to 0: cut out along the picture's alpha (tag, bill, door). UV: atlas, v = 0 at the top of the picture
-//   0 to 99: painted wall, cd/m2 of the lamps at its head at night. 100: painted steel slats of a roller door
+//   0 to 99: painted wall, cd/m2 of the lamps at its head at night. 100: painted steel slats of a roller door, 101: bare ones in the wall colour
 // Reads of a near pixel: those of wall.gdshader (plaster, dirt, streaks, waves), and the picture where there is one. Joints of block and brick are worked out, not read.
 uniform sampler2D mural_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float size = 2.4;
@@ -25,11 +25,11 @@ vec4 bond(vec2 p, vec2 s, float jw, float px) {
 void fragment() {
 	vec2 m = UV2;
 	float kind = CUSTOM0_v.w, px = max(length(fwidth(m)), 1e-4), top = CUSTOM0_v.z;
-	bool bare = kind < -7.0, ribs = kind > 99.0;
+	bool bare = kind < -7.0, ribs = kind > 99.0, blank = bare || kind > 100.5;
 	vec4 paint = vec4(0.0);
-	if (!bare) paint = texture(mural_t, UV);
-	if (!bare && kind < 0.0 && paint.a < 0.45) discard;
-	float cover = bare ? 0.0 : kind < 0.0 ? 1.0 : smoothstep(0.02, 0.55, paint.a);
+	if (!blank) paint = texture(mural_t, UV);
+	if (!blank && kind < 0.0 && paint.a < 0.45) discard;
+	float cover = blank ? 0.0 : kind < 0.0 ? 1.0 : smoothstep(0.02, 0.55, paint.a);
 	vec3 base = COLOR.rgb, wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// what the wall is made of
 	float stone = ribs ? 0.0 : fract(CUSTOM0_v.x + 0.02);
@@ -45,7 +45,7 @@ void fragment() {
 		base *= mix(1.0, 0.72 + 0.56 * b.w, one); base = mix(base, vec3(0.40, 0.375, 0.335), b.x * (1.0 - 0.75 * COLOR.b / max(COLOR.r, 0.01)));     // light mortar between red bricks; painted brick hides it
 	} else if (stone > 0.25) {
 		b = bond(m, vec2(0.406, 0.203), 0.010, px);
-		base *= (1.0 - 0.28 * b.x) * (0.97 + 0.06 * b.w);
+		base *= (1.0 - 0.20 * b.x) * (0.97 + 0.06 * b.w);
 	}
 	if (bare) {                                                                        // tags that were painted over by the owner, never in quite the same colour
 		vec2 cell = vec2(floor(m.x / 4.7), wall_house()); float h1 = hash(cell + 11.0), h2 = hash(cell + 17.0);
@@ -63,12 +63,12 @@ void fragment() {
 	vec3 grime = clamp(c / 0.5, vec3(0.30), vec3(1.2));
 	// a picture bleaches toward the top, where the sun stands longest; what it is painted on shows through it
 	float up = clamp(m.y / max(top, 0.5), 0.0, 1.0);
-	vec3 pic = mix(paint.rgb, vec3(dot(paint.rgb, vec3(0.3, 0.55, 0.15))) * 0.8 + 0.10, COLOR.a * (0.06 + 0.14 * up)) * (1.0 - 0.22 * b.x);
+	vec3 pic = mix(paint.rgb, vec3(dot(paint.rgb, vec3(0.3, 0.55, 0.15))) * 0.8 + 0.10, COLOR.a * (0.06 + 0.14 * up)) * (1.0 - 0.12 * b.x);
 	vec3 alb = mix(base, pic, cover) * mix(vec3(1.0), grime, bare ? 1.0 : 0.85);
 	float topd = top - m.y;
 	if (topd > 0.0 && !ribs) wall_wear(min(min(topd, edge.x), min(edge.y, m.y + 0.02)), m, COLOR.a * 0.8, px, alb, r);
 	if (bare && stone < 0.25) wall_marks(m, COLOR.a, px, alb);
-	vec3 n = lean(normalize(NORMAL), VERTEX, m, wall_slope(m, px, COLOR.a, pm, ribs ? 0.1 : bumpiness) + b.yz * vec2(0.5));
+	vec3 n = lean(normalize(NORMAL), VERTEX, m, wall_slope(m, px, COLOR.a, pm, ribs ? 0.1 : bumpiness) + b.yz * vec2(stone > 0.55 ? 0.30 : 0.20));
 	r = mix(r, 0.70, cover * 0.8);
 	if (ribs) {
 		float x = m.y / 0.075, f = clamp(fwidth(x) * 1.5, 0.0, 1.0);
@@ -76,6 +76,7 @@ void fragment() {
 		alb *= mix(0.80 + 0.20 * smoothstep(-0.9, 0.1, sin(x * TAU)), 0.92, f);
 		r *= 0.8;
 	}
+	if (kind > 100.5) r *= 0.8;
 	ALBEDO = clamp(alb, vec3(0.0), vec3(0.88));
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6);
 	NORMAL = n;

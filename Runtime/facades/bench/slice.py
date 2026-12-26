@@ -28,7 +28,7 @@ import wg_tiles as W                                                       # noq
 def again(K, near):
     """Classifies the houses near the drive once more with the rules of this checkout."""
     n = 0
-    for h in K.houses:
+    for h in list(K.houses):
         if "#" in h.id or not near(h):
             continue
         n += 1
@@ -38,7 +38,9 @@ def again(K, near):
                 q.__dict__.pop(a, None)
             if q.z_min:
                 q.base -= q.z_min                                  # classify() lifts it once more
+            all_, K.houses = K.houses, [h]                          # a volume asks for its house among the last ones built
             K.classify(q)
+            K.houses = all_
             if q is not h:
                 if not hasattr(h, "seed"):
                     h.seed = float(h.r.random())
@@ -66,6 +68,11 @@ def main():
             own = os.path.join(ROOT, "cache", "facades", "murals", f)
             if not os.path.lexists(q):
                 os.symlink(own if f == "murals_a.png" and os.path.exists(own) and not a.old else os.path.join(src, d, "tex", f), q)
+    if not os.path.exists(os.path.join(OUT, "shared", "tex", "shops_a.png")):      # the photographed shop rooms come late in a city build: plain shelves stand in for them
+        sys.path.append(os.path.join(ROOT, "Runtime", "facades"))
+        import wynwood_bench
+        wynwood_bench.textures(os.path.join(ROOT, "cache", "wynbench", "shared", "tex"))
+        os.symlink(os.path.join(ROOT, "cache", "wynbench", "shared", "tex", "shops_a.png"), os.path.join(OUT, "shared", "tex", "shops_a.png"))
     if not os.path.exists(os.path.join(OUT, "miami", "props.pkl")):
         shutil.copy(os.path.join(src, "miami", "props.pkl"), os.path.join(OUT, "miami", "props.pkl"))      # a copy: Props() writes this file anew when its rules changed
     _, G, K = pickle.load(open(os.path.join(src, "miami", "state.pkl"), "rb"))
