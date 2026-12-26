@@ -798,19 +798,27 @@ func way_ahead(metres: float, step: float) -> PackedFloat64Array:
 			out.append_array([q.x, q.y, q.z])
 			d += step
 		last = m
+	# After the piece the car has already chosen: road and turn in alternation, none left out (a gap made lamps, sun shade and tiles look at the wrong place).
 	var end: float = sim.start[0][last] - o + graph.lane_len[p[last]]
+	var way := PackedInt32Array()
+	if p[last] >= graph.nl: way.append(graph.conn_to[p[last] - graph.nl])
 	var e := graph.edge_of(p[last])
 	var on_route := false
 	for i in range(sim.ridx, sim.route.size()):
 		if on_route:
-			var l := graph.edge_lane0[sim.route[i]] + graph.edge_lanes[sim.route[i]] / 2
-			while d <= metres and d < end + graph.lane_len[l]:
-				var q := graph.pos(l, maxf(d - end, 0.0))
-				out.append_array([q.x, q.y, q.z])
-				d += step
-			end += graph.lane_len[l]
+			var t: int = plan.get(Vector2i(e, sim.route[i]), -1)
+			if t >= 0: way.append(graph.nl + t)
+			e = sim.route[i]
+			way.append(graph.conn_to[t] if t >= 0 else graph.edge_lane0[e] + graph.edge_lanes[e] / 2)
 		elif sim.route[i] == e:
 			on_route = true
+	for l in way:
+		if d > metres: break
+		while d <= metres and d < end + graph.lane_len[l]:
+			var q := graph.pos(l, maxf(d - end, 0.0))
+			out.append_array([q.x, q.y, q.z])
+			d += step
+		end += graph.lane_len[l]
 	return out
 
 
