@@ -2,6 +2,7 @@ extends Node3D
 ## Project 992 real-time wallpaper. Order of one frame: clock, director, origin, car, camera, tiles, sky, quality.
 ## Far enough to be rare: the cloud maps and global light start again when the origin moves. At 8 km a position is good to half a millimetre.
 const REBASE_M := 8192.0
+const SkyClock := preload("res://director/sky_clock.gd")
 var opt: Options
 var rig := SkyRig.new()
 var cam := ChaseCamera.new()
@@ -67,6 +68,7 @@ func _attach_skyline() -> void:
 
 func _ready() -> void:
 	opt = Options.new(); quality.main = self; quality.view = get_viewport()
+	preload("res://core/first_sight.gd").watch(get_tree())      # what appears has no past: no false movement in its first picture
 	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
@@ -88,8 +90,9 @@ func _ready() -> void:
 	_set_clock()
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
+	if opt.has("shot") and RenderingServer.get_video_adapter_name().contains("llvmpipe"): RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)      # the sun's soft edges are 8 random points a pixel; the Mac's upscaler averages them over many pictures, a still of twelve drawn here shows them as grain on the paint
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	if opt.has("no-ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # off: it did not cure the ragged borders (teamb/porsche.md), and it was never seen on Metal; to try there
+	if not opt.has("ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # a lit sign found on the screen for half a panel tore off in the middle of it; the car takes its reflections from the probes
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
@@ -113,6 +116,8 @@ func _ready() -> void:
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
 	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
+
+func _exit_tree() -> void: Loads.leave()
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
 func set_running(on: bool) -> void:
@@ -265,7 +270,13 @@ func whereabouts() -> Dictionary:
 
 func _clock() -> Dictionary:
 	var c := civil_unix()
-	return {"civil_unix": c, "utc": c - float(place.get("utc_offset_hours", 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
+	return {"civil_unix": c, "utc": c - (float(place.get("utc_offset_hours", 0.0)) + (1.0 if _summer(c) else 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
+
+## Summer time of the place: without it the sky over Miami was an hour ahead of the clock from March to November.
+var _dst := {}
+func _summer(c: float) -> bool:
+	if _dst.get("of") != slug or absf(c - _dst.at) > 600.0: _dst = {"of": slug, "at": c, "on": SkyClock.WHERE.has(slug) and SkyClock.summer_time(SkyClock.WHERE[slug][3], c)}
+	return _dst.on
 
 func _rebase(e: Dictionary, force := false) -> void:
 	if not force and absf(e.x - origin[0]) < REBASE_M and absf(e.z - origin[2]) < REBASE_M: return

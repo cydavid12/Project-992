@@ -30,7 +30,7 @@ func _init():
 		var way := PackedVector3Array()
 		for i in 20: way.append(Vector3(1.8, 0, -10.0 * i))
 		var n := 0
-		while not c.settled() and n < 90: c.update(Vector3(1.8, 0, 2), way, 0.1); await process_frame; n += 1
+		while not c.settled() and n < 200: c.update(Vector3(1.8, 0, 2), way, 0.1); await process_frame; n += 1
 		print("chain settled after ", n, " frames, probes ", c.get_child_count())
 	else: for i in int(a[4]) if a.size() > 4 else 26: await process_frame
 	await RenderingServer.frame_post_draw

@@ -55,12 +55,12 @@ static func _spring(x: Vector2, aim: float, hz: float, damp: float, dt: float) -
 
 ## u: 0..1 between the last two ticks; dt: time since the last picture.
 func frame(u: float, dt: float) -> Dictionary:
-	var h: float = sim.DT
 	var va: float = sim.v0[0]
 	var vb: float = sim.v[0]
 	speed = lerpf(va, vb, u)
 	accel = lerpf(sim.a0[0], sim.a[0], u)
-	var o: float = sim.odo0[0] + (va * u + (vb - va) * u * u * 0.5) * h
+	var o: float = sim.shown(0, u)
+	sim.drawn_at = u
 	var f := _front(o - (NOSE - WB))
 	if not ready or absf(o - last_o) > 30.0:
 		var b: Vector3 = sim._at(0, o - NOSE)
@@ -71,7 +71,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	last_o = o
 	var f1 := _front(o - (NOSE - WB) + 0.4)
 	var f0 := _front(o - (NOSE - WB) - 0.4)
-	var course := atan2(-(f1.x - f0.x), -(f1.z - f0.z))
+	var course := atan2(-(f1.x - f0.x), -(f1.z - f0.z)) - atan(sim.moves_over(0))      # it steers into the other lane; without this it slid over sideways, 8 degrees at 10 m/s
 	var n := maxi(1, ceili(ds / 0.25))
 	for i in n:                                          # the rear axle is towed by the front axle, as on a real car
 		yaw += sin(angle_difference(yaw, course)) * ds / n / WB
@@ -84,6 +84,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var r := f - fwd * WB
 	var under: Vector3 = sim._at(0, o - NOSE)
+	sim.drawn_at = -1.0
 	r.y = under.y
 	var side := Vector2(r.x - under.x, r.z - under.z)
 	track_error = absf(side.x * fwd.z - side.y * fwd.x)

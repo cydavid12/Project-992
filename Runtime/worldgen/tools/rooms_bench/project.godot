@@ -1,0 +1,6 @@
+config_version=5
+[application]
+config/name="rooms_bench"
+[rendering]
+renderer/rendering_method="forward_plus"
+textures/vram_compression/import_etc2_astc=false

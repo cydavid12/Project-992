@@ -213,7 +213,7 @@ def attic(m, w, L, a, b, fr, tc, c0, rk, lod):
     if lod == 0:
         x = np.concatenate([u0 - .04, u1 - .02, c - .02])
         w.box(m, "trim", x, x + .06, a, b, 0, .045, fr, "flr")
-        w.box(m, "wall", (c[1:] + c[:-1]) / 2 - .12, (c[1:] + c[:-1]) / 2 + .12, 0, b + .3, 0, .07, tc, "flr", c0=c0) if n > 1 else None
+        w.box(m, "wall", (c[1:] + c[:-1]) / 2 - .12, (c[1:] + c[:-1]) / 2 + .12, 0, b + .3, 0, .07, tc, "flr", c0=c0) if n > 1 and tc is not None else None
 
 
 def balconies(m, h, w, rows, lod, wc, tc, ac, c0):

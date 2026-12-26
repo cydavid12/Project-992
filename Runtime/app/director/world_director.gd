@@ -31,6 +31,8 @@ var busy := Busy.new()
 var car: Porsche
 var place := ""
 var local := 0.0                 # Unix time plus zone offset
+var _clock := 0.0                # what the Mac's clock said last
+var _behind := 0.0               # how far `local` is behind it
 var bias := 0.0
 var places := {}                 # what is remembered of each place
 var leaving := false
@@ -214,6 +216,10 @@ func _enter(p: String, how: String, d = null) -> void:
 				break
 		s = 9.0
 	var l := graph.edge_lane0[e] + graph.edge_lanes[e] / 2
+	if not path.is_empty() and not by_tunnel:                  # in the lane its next turn leaves from: put down on a road of 14 m in another it stood for four minutes and then left the drive (km 14.91)
+		var turn: int = plan.get(Vector2i(e, _detour[0] if not _detour.is_empty() else path[(path_i + 1) % path.size()]), -1)
+		if turn >= 0:
+			l = graph.conn_from[turn]
 	sim.place(0, "porsche", l, s, minf(graph.lane_speed[l], graph.comfort(l, s)) * 0.6)
 	sim.route = PackedInt32Array([e])
 	sim.ridx = 0
@@ -272,7 +278,9 @@ func _on_causeway() -> bool:
 func tick() -> void:
 	if refused != "":
 		return
-	local += Sim.DT
+	var more := Sim.DT * clampf(_behind * 0.01, -0.05, 0.25)       # time lost in slow pictures comes back unseen: sky and weather run a little faster, the cars do not
+	_behind -= more
+	local += Sim.DT + more
 	_pace(Sim.DT)
 	if bascule != null:
 		bascule.step(Sim.DT, sim)
@@ -658,6 +666,7 @@ func _events() -> void:
 func resync(local_time: float) -> void:
 	var gap := local_time - local
 	local = local_time
+	_behind = 0.0
 	if _first() != place or gap < -5.0 or gap > 1800.0:
 		_remember()
 		_enter(_first(), "wake")
@@ -669,12 +678,24 @@ func resync(local_time: float) -> void:
 	news.append({"what": "wake", "gap": gap})
 
 
+## The Mac's clock, once per picture, with the time that picture took. Only a real jump (sleep, a clock that was set) cuts to the present, and that empties the road.
+## A picture that takes longer than 0.1 s loses the rest (core/pace.gd): fifty of those, and all cars within sight were gone from one picture to the next. That is caught up now.
+func follow(t: float, delta: float) -> void:
+	var jump := t - _clock - delta if _clock > 0.0 else t - local
+	_clock = t
+	if absf(jump) > 5.0:
+		resync(t)
+	elif absf(t - local) > 180.0:                               # far too slow for that: sky and weather hop, the cars stay
+		local = t
+		_behind = 0.0
+	else:
+		_behind = t - local
+
+
 ## Everything one picture needs. Never does more than 0.3 s of world time, whatever delta says.
 func frame(delta: float, live := true) -> Dictionary:
 	if live:
-		var t := Time.get_unix_time_from_system() + bias
-		if absf(t - local) > 5.0:
-			resync(t)
+		follow(Time.get_unix_time_from_system() + bias, delta)
 	_acc = minf(_acc + delta, 0.3)
 	while _acc >= Sim.DT:
 		_acc -= Sim.DT
@@ -743,19 +764,19 @@ func _people_now() -> Array:
 	for k in sim.ped:
 		if k % 2 == 1:
 			var q: Dictionary = sim.ped[k]
-			var u := clampf((local - q.t0) / (q.t1 - q.t0 - 1.0), 0.0, 1.0)
+			var u := clampf((sim.now - q.t0) / (q.t1 - q.t0 - 1.0), 0.0, 1.0)
 			var a: Vector2 = q.to if q.back else q.from
 			var b: Vector2 = q.from if q.back else q.to
 			var p := a.lerp(b, u)
 			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
 	for x in sim.xwait:
 		var h: Dictionary = sim.xwait[x]
-		if h.skip or local < h.t0:
+		if h.skip or sim.now < h.t0:
 			continue
 		var l := graph.xing_lane[graph.xing0[x]]
 		var t := graph.dir(l, graph.xing_s[graph.xing0[x]])
 		var n := graph.xing0[x + 1] - graph.xing0[x]
-		var u := clampf((local - h.go) / (h.dur - 1.0), 0.0, 1.0) if h.go > 0.0 else 0.0
+		var u := clampf((sim.now - h.go) / (h.dur - 1.0), 0.0, 1.0) if h.go > 0.0 else 0.0
 		var c := Vector2(graph.xing_x[x], graph.xing_z[x]) + Vector2(-t.y, t.x) * (n * 1.65 + 1.6) * (1.0 - 2.0 * u)
 		out.append({"id": h.get("seed", x), "at": Vector3(c.x, graph.xing_y[x], c.y), "dir": Vector2(t.y, -t.x), "count": h.get("n", 1), "seed": h.get("seed", x), "walking": h.go > 0.0 and u < 1.0})
 	return out

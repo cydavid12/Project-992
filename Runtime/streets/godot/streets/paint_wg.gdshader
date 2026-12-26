@@ -9,7 +9,7 @@ varying vec3 wpos;
 void vertex() { wpos = WORLD_POS; vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.); v.xyz *= .9988; POSITION = PROJECTION_MATRIX * v; }
 void fragment() {
 	vec2 p = wpos.xz; float d = length(VERTEX), slow = vnoise(p * .11); Scan S = scan(road_ah, road_nra, float(layer_a), p / layer_size.x, vnoise(p * .23 + 5.)); vec4 W = texture(wear_tex, UV / 16.), W2 = texture(wear_tex, p.yx / 21.7 + .31);
-	float tr = exp(-pow((abs(UV.y - (floor(UV.y / 3.6) + .5) * 3.6) - .82) / .34, 2.)) * clamp(length(UV2) - 1., 0., 1.), wr = clamp(paint_wear + (1. - COLOR.a) * .8, 0., 1.) * (.6 + .7 * slow + .75 * tr), keep = smoothstep(wr * 1.15 - .22, wr * 1.15 + .12, .35 * (1. - S.h) + .5 * vnoise(p * 7.) + .4 * vnoise(p * 31.) + .2);
+	float path_ = (abs(UV.y - (floor(UV.y / 3.6) + .5) * 3.6) - .82) / .34, tr = exp(-path_ * path_) * clamp(length(UV2) - 1., 0., 1.), wr = clamp(paint_wear + (1. - COLOR.a) * .8, 0., 1.) * (.6 + .7 * slow + .75 * tr), keep = smoothstep(wr * 1.15 - .22, wr * 1.15 + .12, .35 * (1. - S.h) + .5 * vnoise(p * 7.) + .4 * vnoise(p * 31.) + .2);
 	keep = mix(keep, 1. - wr * .45, smoothstep(12., 45., d)) * (1. - .7 * max(W.r, W2.r));
 	float hi = max(COLOR.r, max(COLOR.g, COLOR.b)), lo = min(COLOR.r, min(COLOR.g, COLOR.b)); bool grey = lo > hi * .7, yellow = !grey && COLOR.r == hi && COLOR.g > hi * .5; vec3 col = grey ? paint_white : yellow ? paint_yellow : COLOR.rgb;
 	if (!grey && !yellow) keep = mix(keep, 1., .6) * (1. - .42 * wr);      // coloured areas fade evenly under tyres and dust, they flake less than lines

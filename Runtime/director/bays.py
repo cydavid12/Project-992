@@ -48,9 +48,12 @@ def run(slug):
         if best[1] is None: lost += 1; continue
         e, s, r, first = best[1]; l0 = int(G.edge_lane0[e]); off = r
         if not first: off = r - sum((G.lane_width[l] + G.lane_width[l + 1]) / 2 for l in range(l0, l0 + int(G.edge_lanes[e]) - 1))      # measured from the kerb lane
-        q, h = at(G, l0, s); y = q + off * w * np.array([h[1], -h[0]])                      # where the app will stand the car: along the kerb lane, `off` beside it
-        if np.hypot(*(y - x)) > 1.5 or CL.query(y)[0] < CLEAR: wrong += 1; continue
-        out.setdefault(e, []).append((round(s, 1), round(float(off), 2)))
+        s, off, bad = round(s, 1), round(float(off), 2), False
+        for ds in (0, -.5, .5):                                                             # where the app will stand the car: along the kerb lane, `off` beside it. On a wide street 0.05 m more along a
+            q, h = at(G, l0, s + ds); y = q + off * w * np.array([h[1], -h[0]])             # bent lane turned the arm of 14 m by 6 degrees and the car stood in the Porsche's lane (km 10.77)
+            bad = bad or np.hypot(*(y - x)) > 1.5 + abs(ds) or CL.query(y)[0] < CLEAR
+        if bad: wrong += 1; continue
+        out.setdefault(e, []).append((s, off))
     out = {e: sorted(v)[:250] for e, v in out.items()}; O = np.array([o for v in out.values() for _, o in v])
     f = f"{OUT}/{slug}.ambient.json"; A = json.load(open(f)); A["bays"] = {str(e): [x for p in v for x in p] for e, v in out.items()}; json.dump(A, open(f, "w"), separators=(",", ":"), ensure_ascii=False)
     print(slug, "bays", len(B), "beside a road", len(O), "without one", lost, "not drawn where they are, or in a lane", wrong, "on the right", int((O > 0).sum()), "median distance from the lane", round(float(np.median(O[O > 0])), 2))

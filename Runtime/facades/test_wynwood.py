@@ -63,6 +63,18 @@ for h in city.houses:
         if w.L > 12 and w.hide <= 0 and w.n @ (W.path()[0][np.argmin(np.hypot(*(W.path()[0] - (w.a + w.t * w.L / 2)).T))] - (w.a + w.t * w.L / 2)) > 0:
             r = C.rng(city.D["seed"], h.id, "low", w.k)
             ok((h.id, w.k) in plan or len(W.low_ops(city, h, w, r, h.roof_z - h.base + h.par, w.front)) > 1, "bare wall of %.0f m: %s side %d" % (w.L, h.id, w.k))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
+import bare as M                                                          # noqa: E402  the measure of the whole route, here on the invented street
+way = W.path()[0]
+long, left = 0.0, 0.0
+for h in city.houses:
+    w_ = {w.k: w for w in city.walls(h)}
+    face = lambda k: float(w_[k].n @ (way[np.argmin(np.hypot(*(way - (w_[k].a + w_[k].b) / 2).T))] - (w_[k].a + w_[k].b) / 2)) > 0
+    for r_, l_, H_, x_ in M.bare(city, h, face):
+        long, left = long + l_, left + x_
+        ok(x_ < 12, "bare: %.0f of %.0f m, %s side %d" % (x_, l_, h.id, r_[0]))
+ok(left < .02 * long, "bare walls on the street: %.0f of %.0f m" % (left, long))
+print("bare %.0f of %.0f m of long walls" % (left, long))
 print("triangles per house, median and most:", {l: (int(np.median(t)), max(t)) for l, t in tri.items()})
 print("%d checks passed, %d failed" % tuple(n))
 sys.exit(n[1] > 0)

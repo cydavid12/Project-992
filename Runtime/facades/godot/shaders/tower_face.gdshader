@@ -20,6 +20,29 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 d = wp - INV_VIEW_MATRIX[3].xyz; vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), wn)); vt = vec3(dot(d, t), d.y, dot(d, wn));
 }
+// LAMPS (this block is the same text in every window shader; Runtime/worldgen/tools/lamps_sync.py copies it from roomfn.inc)
+// Who has light at this hour, how much and of what colour. at: middle of the window in the city, metres, y = floor of the room. Smooth functions of the place and no table, so the near pane and
+// the far wall find the same rooms without knowing of each other, a window never flickers between two answers, and lamps go out one after another while share falls.
+// Colours are light, brightness 1. The night picture is balanced to 3900 K: (1.0, 0.62, 0.32) is really 4000 K and came out cold white.
+// share: windows with light now. blur 0..1: a pixel holds many windows, then the mean is returned. Result: rgb tint * strength, a = 1 for a television
+const vec3 K2700 = vec3(1.95, 0.77, 0.19), K3000 = vec3(1.82, 0.83, 0.27), K3500 = vec3(1.62, 0.875, 0.405), K4200 = vec3(1.42, 0.92, 0.61);
+float lamp_tri(float x) { return abs(fract(x) - 0.5) * 2.0; }
+vec4 lamps(vec3 at, bool office, float share, float blur) {
+	if (share <= 0.001) return vec4(0.0);
+	if (office) {      // a floor goes dark as one, tenants are 20 to 40 m wide; a few lamps stay on late, single rooms are empty
+		float storey_ = lamp_tri(at.y * 0.4391 + 0.8 * sin(at.y * 0.93 + at.x * 0.004 + at.z * 0.003) + at.x * 0.0011), te = lamp_tri(at.y * 0.7177 + at.x * 0.0231 + at.z * 0.0217 + 0.35 * sin(at.x * 0.11 + at.z * 0.13 + at.y * 1.9));
+		float on = smoothstep(0.0, 0.05, share * 1.05 - storey_) * smoothstep(0.0, 0.05, 0.90 - te), late = smoothstep(0.0, 0.05, share * 0.34 - lamp_tri(te * 0.5 + storey_ * 1.7 + 0.31));
+		float room = lamp_tri(at.x * 0.1571 + at.z * 0.1693 + at.y * 0.611 + 0.6 * sin(at.x * 0.47 - at.z * 0.39 + at.y)); on = max(on * mix(0.12, 1.0, smoothstep(0.08, 0.13, room)) * mix(0.75, 1.15, room), late * 0.5);
+		return vec4(mix(K3500, K4200, lamp_tri(storey_ * 2.3 + te * 0.4)) * mix(on * mix(0.8, 1.5, te), share * 0.9, blur), 0.0);
+	}
+	float full = 0.5 + 0.5 * sin(at.x * 0.043 + 1.7 * sin(at.z * 0.031) + at.y * 0.05), want = share * (0.66 + 0.76 * full);      // a fuller or an emptier house
+	float p = at.y * 0.7391 + at.x * 0.0473 + at.z * 0.0531 + 0.55 * sin(at.x * 0.53 + at.y * 2.17 + at.z * 0.41) + 0.45 * sin(at.y * 1.31 - at.x * 0.37 + at.z * 0.62);
+	float q = at.y * 0.4177 - at.x * 0.1733 + at.z * 0.1931 + 0.7 * sin(at.x * 0.31 - at.y * 1.77 + at.z * 0.29), l = lamp_tri(q), t = lamp_tri(q * 1.37 + p * 0.71 + 0.2);
+	float on = smoothstep(0.0, 0.05, want - lamp_tri(p)), tv = smoothstep(0.93, 0.95, t) * (1.0 - blur);
+	vec3 c = mix(mix(K2700, K3000, t * 1.3), K4200, smoothstep(0.80, 0.84, t)) * mix(0.18, 2.4, l * l);
+	return vec4(mix(mix(c, vec3(0.98, 1.00, 1.18) * mix(0.25, 0.6, l), tv) * on, mix(K3000, K3500, 0.3) * 0.92 * share, blur), tv * on);
+}
+// END LAMPS
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float cut(float x, float a, float b, float w) { return (clamp(x + w * 0.5, a, b) - clamp(x - w * 0.5, a, b)) / w; }      // share of a pixel w wide that lies in a..b
 float part(float x, float a, float b, float w) { return mix(cut(x, a, b, w) + cut(x - 1.0, a, b, w) + cut(x + 1.0, a, b, w), b - a, smoothstep(0.5, 1.2, w)); }      // the same for a pattern that repeats
@@ -54,12 +77,14 @@ void fragment() {
 	float drape = use == 0 ? step(D > 0.05 ? 0.22 : 0.5, h.z) * (step(pane.x, 0.12 + 0.5 * h2.x * step(0.6, h2.y)) + step(1.0 - 0.1 - 0.2 * h2.z, pane.x)) : 0.0;
 	float bl = use > 1 ? 0.0 : mix(use == 0 ? 0.34 : 0.22, clamp(step(1.0 - down, o.y) + drape, 0.0, 1.0), see);
 	vec3 blc = mix(vec3(0.46, 0.45, 0.42), vec3(0.40, 0.36, 0.30), h2.z * see); day = mix(day, blc * (D > 0.05 ? 0.85 : 0.62), bl);
-	float n_floor = h3(vec2(gid.y + seed, 3.1)).x; vec3 lamp = vec3(1.0, 0.86, 0.68); float lit = 0.0; float power = 0.0;
-	if (p992_night > 0.0) {      // offices keep whole floors and groups of bays on, flats single rooms of their own colour
-		vec3 g = use == 1 ? h3(vec2(floor(gid.x / 5.0 + n_floor * 3.0), gid.y) + seed) : h3(vec2(floor(gid.x / 2.0), gid.y) + seed * 1.3); float share = use == 1 ? p992_lit_office : use == 0 ? p992_lit_home : use == 3 ? 1.0 : p992_lit_shop;
-		float on = use == 1 ? step(g.x * 0.65 + n_floor * 0.35, share) : step(g.x, share); lit = mix(share, on, 1.0 - smoothstep(0.35, 1.0, max(fw.x * 0.5, fw.y)));
-		lamp = use == 1 ? mix(vec3(1.0, 0.80, 0.56), vec3(1.0, 0.90, 0.74), step(0.6, n_floor)) : mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.84, 0.64), g.y); if (use == 0 && g.z > 0.96) lamp = vec3(0.72, 0.80, 1.0);
-		power = lit * (use == 1 ? 13.0 : use == 0 ? mix(4.0, 17.0, g.z * g.z) : use == 3 ? 7.0 : 20.0) * mix(0.55 + 0.9 * ceilv, 0.62, bl);
+	vec3 lamp = vec3(1.0, 0.86, 0.68); float lit = 0.0; float power = 0.0;
+	if (p992_night > 0.0) {      // offices keep whole floors on, flats single rooms of their own colour: lamps() with the house's own number as its place, so both levels agree
+		float blur = smoothstep(0.35, 1.0, max(fw.x * 0.5, fw.y));
+		if (use < 2) { lamp = lamps(vec3((gid.x + 0.5) * bay.x + seed * 31.0, gid.y * bay.y, seed * 17.0), use == 1, use == 1 ? p992_lit_office : p992_lit_home, blur).rgb; 
+			// the room as a lamp two metres behind the pane shows it: bright round it, dark corners, something standing before the wall; a drawn curtain is an even glow
+			vec2 rp = gf * bay + slope * bay * 2.0; vec2 lq = rp - vec2((0.1 + 0.8 * h2.x) * bay.x, use == 1 ? bay.y : 1.5); float round_ = 1.0 / (1.0 + 0.7 * dot(lq, lq)); float stands = step(rp.y, 0.45 + 0.7 * h2.z) * step(0.35, h2.y);
+			float open_ = use == 1 ? 0.55 + 0.9 * ceilv : (0.22 + 1.15 * round_ + 0.35 * ceilv) * (1.0 - 0.65 * stands); power = (use == 1 ? 13.0 : 9.0) * mix(0.72, mix(open_, 0.42 + 0.35 * round_, clamp(step(1.0 - down, o.y) + drape, 0.0, 1.0)), see); }
+		else { float share = use == 3 ? 1.0 : p992_lit_shop; lit = mix(share, step(h3(vec2(floor(gid.x / 2.0), gid.y) + seed * 1.3).x, share), 1.0 - blur); }
 	}
 	if (use >= 2 && use != 4) {      // shop, lobby and parking deck: a real box behind the glass, so it shifts as the car passes
 		float wd = bay.x * (use == 3 ? 2.0 : 1.0), dep = use == 3 ? 14.0 : 7.0; vec3 p = vec3(mod(gq.x, use == 3 ? 2.0 : 1.0) * bay.x, gf.y * bay.y, 0.0); vec3 e = vec3(abs(d.x) < 1e-3 ? 1e-3 : d.x, abs(d.y) < 1e-3 ? 1e-3 : d.y, d.z);
@@ -73,8 +98,9 @@ void fragment() {
 			vec2 g = vec2((t == tt.z ? q.x : q.z) / mix(0.16, 0.5, k.x), q.y / 0.42); vec3 it = h3(floor(g) + seed + k.z * 31.0); vec2 u = fract(g); float gy = q.y / 0.42;
 			float box = step(u.x, 0.55 + 0.4 * it.x) * step(u.y, 0.35 + 0.5 * it.y) * step(0.12, it.z); float shelf = step(0.92, u.y);
 			vec3 goods = mix(vec3(dot(it.zxy, vec3(0.34))), it.zxy, 0.3) * mix(vec3(1.0, 0.9, 0.78), vec3(0.8, 0.95, 1.0), k.z); c = mix(c, mix(mix(c * 0.45, goods, box), vec3(0.55, 0.5, 0.42), shelf), step(0.6, gy) * step(gy, 5.0) * see); }
-		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : vec3(1.0, 0.76, 0.5); c = mix(vec3(0.33), c, see); glow *= see;
-		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); lamp = lc * (c * (1.25 - 0.5 * z) + glow); if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 20.0); bl = 0.0;
+		// the lamps hang from the ceiling: walls are washed from above, not evenly
+		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : mix(K3000, K3500, k.x) * 0.9; c = mix(vec3(0.33), c, see); glow *= see;
+		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); c *= t == tt.y ? 1.0 : mix(0.62, 1.15, clamp(q.y / bay.y, 0.0, 1.0)) * (0.88 + 0.12 * cos((t == tt.z ? q.x / 2.4 : q.z / 1.9) * 6.28318) * see); lamp = lc * (c * (1.25 - 0.5 * z) + glow); if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 15.0); bl = 0.0;
 	}
 	// what the pane mirrors: open sky, dark under the balcony above, darker where a neighbour stands against the sky
 	vec3 R = vec3(d.x, d.y, -d.z); float shade = 1.0;
