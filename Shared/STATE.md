@@ -676,3 +676,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 06:28 UTC
 - **`tests/lap.gd`: 4 of 4 parts good** (night, rain, day, dusk; whole lap, stand-in ground and cars) after two repairs: followers leave 4.2 m more behind the Porsche, where the camera stands (`VIEW` in traffic_sim.gd); `Runtime/director/bays.py` drops 537 of 37,050 parking bays that would be drawn elsewhere than they are, or in a lane (km 10.78). The road graph must be made again for it: build.sh does it.
 - lap.gd needs `cache/director/miami.*` in the worktree (hard links from wt/traffic) and `plug_in.sh`.
+
+### 26 Dec 2026, 06:35 UTC
+- **Owner:** quality of what they see, no lag, and "the events features weather environment and all those things to be added and working". Runtime/FEATURES.csv: 467 rows, 392 open, 52 built. `events` audits the Miami rows and makes every event play with a test (events_play.gd).
+- **Order of the next free places:** weather, skyshow, laps (weather over the year, no two laps alike), holiday, reflect, water, rooms. Never more than ten at once.
