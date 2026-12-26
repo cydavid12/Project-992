@@ -12,6 +12,7 @@ const VEHICLE := {"compact": 1200.0, "hatch": 1300.0, "sedan": 1550.0, "estate":
 
 var notes := PackedStringArray()   # one line per solid the guard moved or dropped, for the log and the tests
 var guest := {}                     # crash-guest id -> last corrected {pose, crumple, speed}; cast does not read this yet
+static var world: Object = null    # the hash of the running drive: the cast's parked cars go in there. Tests that only call new() leave it alone.
 var _ax := PackedFloat32Array()
 var _az := PackedFloat32Array()
 var _bx := PackedFloat32Array()     # segment end, or a box's half-width
@@ -22,6 +23,8 @@ var _xz := PackedFloat32Array()
 var _zx := PackedFloat32Array()
 var _zz := PackedFloat32Array()
 var _y := PackedFloat32Array()
+var _top := PackedFloat32Array()    # a tree under a bridge does not stop a car on it
+var _cy := NAN                      # height of the road under the car that is asked about; NAN: heights are not compared
 var _sh := PackedByteArray()        # 0 circle, 1 segment, 2 box
 var _on := PackedByteArray()
 var _kind := PackedStringArray()
@@ -60,22 +63,14 @@ func holding(id) -> bool:
 func clear() -> void:
 	_ax = PackedFloat32Array(); _az = PackedFloat32Array(); _bx = PackedFloat32Array(); _bz = PackedFloat32Array()
 	_r = PackedFloat32Array(); _xx = PackedFloat32Array(); _xz = PackedFloat32Array(); _zx = PackedFloat32Array(); _zz = PackedFloat32Array()
-	_y = PackedFloat32Array(); _sh = PackedByteArray(); _on = PackedByteArray(); _kind = PackedStringArray()
+	_y = PackedFloat32Array(); _top = PackedFloat32Array(); _cy = NAN; _sh = PackedByteArray(); _on = PackedByteArray(); _kind = PackedStringArray()
 	_tile = []; _in = []; _by = {}; _hash = {}; _alive = 0; _seen = PackedInt32Array(); _gen = 0; _car = {}; _hold = {}; guest = {}; notes = PackedStringArray(); _free = PackedInt32Array()
 
 
 ## kind: tree (size.x = trunk radius), post (size.x = radius, pole along local +Y), rail/wall (length size.x along local X, thickness size.z), parked (width size.x, length size.z, centred on the origin).
 func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
-	var id := _ax.size()
-	if _free.is_empty():
-		_ax.append(0.0); _az.append(0.0); _bx.append(0.0); _bz.append(0.0); _r.append(0.0)
-		_xx.append(1.0); _xz.append(0.0); _zx.append(0.0); _zz.append(1.0); _y.append(xf.origin.y)
-		_sh.append(0); _on.append(1); _kind.append(""); _tile.append(tile); _in.append([])
-	else:
-		id = _free[_free.size() - 1]; _free.resize(_free.size() - 1)
-		_ax[id] = 0.0; _az[id] = 0.0; _bx[id] = 0.0; _bz[id] = 0.0; _r[id] = 0.0
-		_xx[id] = 1.0; _xz[id] = 0.0; _zx[id] = 0.0; _zz[id] = 1.0; _y[id] = xf.origin.y
-		_sh[id] = 0; _on[id] = 1; _kind[id] = ""; _tile[id] = tile; _in[id] = []
+	var tall := maxf(size.y, 1.0)
+	var id := _place(xf.origin.y, xf.origin.y + tall, tile)
 	var k := kind
 	if k == "trunk":
 		k = "tree"
@@ -95,6 +90,8 @@ func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
 		else:
 			_segment(id, xf.origin.x, xf.origin.z, top.x, top.z, rad)
 	elif k == "rail" or k == "wall":
+		_y[id] = xf.origin.y - tall * 0.5                  # these two come by their middle, the others by their foot
+		_top[id] = xf.origin.y + tall * 0.5
 		var axis := xf.basis.x
 		axis.y = 0.0
 		axis = Vector3(1, 0, 0) if axis.length_squared() < 1e-8 else axis.normalized()
@@ -104,13 +101,52 @@ func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
 		k = "parked"
 		_parked(id, xf, size)
 	_kind[id] = k
+	_enlist(id, tile)
+	return id
+
+
+func _enlist(id: int, tile) -> void:
 	_alive += 1
 	if tile != null:
 		if not _by.has(tile):
 			_by[tile] = []
 		(_by[tile] as Array).append(id)
 	_bind(id)
+
+
+## A number for a new solid: one that has left, or the next.
+func _place(y: float, top: float, tile) -> int:
+	var id := _ax.size()
+	if _free.is_empty():
+		_ax.append(0.0); _az.append(0.0); _bx.append(0.0); _bz.append(0.0); _r.append(0.0)
+		_xx.append(1.0); _xz.append(0.0); _zx.append(0.0); _zz.append(1.0); _y.append(y); _top.append(top)
+		_sh.append(0); _on.append(1); _kind.append(""); _tile.append(tile); _in.append([])
+	else:
+		id = _free[_free.size() - 1]; _free.resize(_free.size() - 1)
+		_ax[id] = 0.0; _az[id] = 0.0; _bx[id] = 0.0; _bz[id] = 0.0; _r[id] = 0.0
+		_xx[id] = 1.0; _xz[id] = 0.0; _zx[id] = 0.0; _zz[id] = 1.0; _y[id] = y; _top[id] = top
+		_sh[id] = 0; _on[id] = 1; _kind[id] = ""; _tile[id] = tile; _in[id] = []
 	return id
+
+
+## Rows of solids.p9s, 9 numbers each: kind (place in KIND), x, y, z of the foot, direction x, z, length (0: round), half thickness, height.
+const KIND := ["tree", "post", "rail", "wall", "wall"]
+func take(w: PackedFloat32Array, from: int, to: int, tile) -> void:
+	for i in range(from * 9, to * 9, 9):
+		var id := _place(w[i + 2], w[i + 2] + w[i + 8], tile)
+		_kind[id] = KIND[int(w[i])]
+		if w[i + 6] == 0.0:
+			_circle(id, w[i + 1], w[i + 3], w[i + 7])
+		else:
+			_segment(id, w[i + 1], w[i + 3], w[i + 1] + w[i + 4] * w[i + 6], w[i + 3] + w[i + 5] * w[i + 6], w[i + 7])
+		_enlist(id, tile)
+
+
+## A parked car of the cast: solid while it is drawn.
+func later(kind: String, xf: Transform3D, size: Vector3, tile = null) -> Dictionary:
+	remove(tile)
+	add(kind, xf, size, tile)
+	return {}
 
 
 func remove(tile) -> int:
@@ -160,7 +196,8 @@ func guard(tile, path: PackedVector2Array, car_width: float, lanes: Array) -> Ar
 
 
 ## Closest solid in front of `at`, within `reach`. `half` is how wide the probe is (half the car). `d` is metres to the contact, or the dictionary is empty.
-func nearest_ahead(at: Vector2, dir: Vector2, reach: float, half: float) -> Dictionary:
+func nearest_ahead(at: Vector2, dir: Vector2, reach: float, half: float, y := NAN) -> Dictionary:
+	_cy = y
 	var L := dir.length()
 	if L < 1e-6 or reach <= 0.0 or _alive == 0:
 		return {}
@@ -186,6 +223,7 @@ func sweep(b: Dictionary, dt: float) -> Dictionary:
 	b.struck = false
 	if dt <= 0.0:
 		return b
+	_cy = b.get("y", NAN)
 	if _alive == 0:                                    # nothing to hit, but the car still travels
 		b.x = float(b.x) + float(b.vx) * dt
 		b.z = float(b.z) + float(b.vz) * dt
@@ -226,6 +264,7 @@ func sweep(b: Dictionary, dt: float) -> Dictionary:
 func apart(b: Dictionary) -> bool:
 	if _alive == 0:
 		return true
+	_cy = b.get("y", NAN)
 	var ext := 0.5 * sqrt(b.length * b.length + b.width * b.width) + 1.0
 	_gather(b.x - ext, b.z - ext, b.x + ext, b.z + ext)
 	for n in _cn:
@@ -250,6 +289,7 @@ func present(id, pose: Transform3D, speed: float, length: float, width: float, k
 	var dx : float = x - st.x
 	var dz : float = z - st.z
 	var dist := sqrt(dx * dx + dz * dz)
+	_cy = pose.origin.y
 	var spd := maxf(speed, 0.05)
 	var T := clampf(dist / spd, 1e-4, 1.0)
 	if not _hold.has(id) and not _near(st.x, st.z, x, z, length):
@@ -258,7 +298,7 @@ func present(id, pose: Transform3D, speed: float, length: float, width: float, k
 		st.yaw = yaw
 		st.y = pose.origin.y
 		return {"pose": pose, "crumple": st.crumple, "speed": speed}
-	var body := {"x": st.x, "z": st.z, "yaw": st.yaw, "vx": dx / T, "vz": dz / T, "w": st.w if _hold.has(id) else wrapf(yaw - st.yaw, -PI, PI) / T, "length": length, "width": width, "mass": mass, "crumple": st.crumple}
+	var body := {"x": st.x, "z": st.z, "yaw": st.yaw, "vx": dx / T, "vz": dz / T, "w": st.w if _hold.has(id) else wrapf(yaw - st.yaw, -PI, PI) / T, "length": length, "width": width, "mass": mass, "crumple": st.crumple, "y": pose.origin.y}
 	sweep(body, T)
 	var off := absf(body.x - x) > 0.08 or absf(body.z - z) > 0.08 or absf(wrapf(body.yaw - yaw, -PI, PI)) > 0.08
 	if body.get("struck", false):
@@ -291,6 +331,11 @@ func present_guest(q: Dictionary, dt: float) -> void:
 	var r := present(id, pose, float(q.get("speed", 0.0)), float(q.get("length", 4.6)), float(q.get("width", 1.9)), "sedan", dt, float(q.get("seed", 1)))
 	if _hold.has(id):
 		guest[id] = r
+
+
+## The car is back in its lane and not looked after: its last place must not become the start of the next sweep, half a town away.
+func leave(id) -> void:
+	_car.erase(id)
 
 
 ## No guest is on the road: what was kept about earlier ones goes (every wreck and spun car has a new name).
@@ -444,6 +489,8 @@ func _gather(minx: float, minz: float, maxx: float, maxz: float) -> void:
 				continue
 			for id in bucket:
 				if _on[id] == 0 or _seen[id] == _gen:
+					continue
+				if _top[id] < _cy + 0.12 or _y[id] > _cy + 1.6:      # on the storey below or above; never true for NAN
 					continue
 				_seen[id] = _gen
 				if _cn >= _cand.size():

@@ -306,7 +306,7 @@ func _solid(i: int, c: Car, dt: float) -> void:
 	var w: Array = line.world(c.x, c.z); var turn: float = w[1]; var box := {"x": w[0].x, "z": w[0].z, "yaw": c.yaw + turn, "length": c.hl * 2.0, "width": c.hw * 2.0}
 	if not _by.has(i) or t - float(_by[i][0]) > 0.25:                 # who is near is asked four times a second
 		var l := PackedInt32Array()
-		for id: int in int(solids._ax.size()): if absf(solids._ax[id] - box.x) + absf(solids._az[id] - box.z) < 26.0 or solids._sh[id] == 1: l.append(id)
+		for id: int in int(solids._ax.size()): if absf(solids._ax[id] - box.x) + absf(solids._az[id] - box.z) < 26.0 or solids._sh[id] == 1 and absf(solids._bx[id] - box.x) + absf(solids._bz[id] - box.z) < 26.0 + absf(solids._bx[id] - solids._ax[id]) + absf(solids._bz[id] - solids._az[id]): l.append(id)
 		_by[i] = [t, l]
 	for id: int in _by[i][1]:
 		var q: Vector3 = solids._pen_vec(box, id)

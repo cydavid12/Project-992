@@ -150,7 +150,7 @@ func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
 		var n := _take(kind, made, cut)
 		if n == null: _wait = 0.05; continue
 		keep[i] = true; used += 1; _on[i] = n; _look[i] = [who[0], who[1]]
-		var solid := _body(i, kind)
+		var solid := _body(i, kind, ctx.get("left_hand", false))
 		if solid.get("dropped", false): _drop(i); _skip[i] = true; continue
 		_nudge[i] = Vector3(float(solid.get("x", _p[i].x)) - _p[i].x, 0.0, float(solid.get("z", _p[i].z)) - _p[i].z) if solid.get("moved", false) else Vector3.ZERO
 		if kind == "scooter" and Busy.life:
@@ -180,8 +180,8 @@ func _hash():
 	return load("res://director/solids.gd").get("world")
 
 ## World metres. Length runs along local Z; the box is centred, so which way the nose points does not move the solid.
-func _body(i: int, k: String) -> Dictionary:
+func _body(i: int, k: String, left: bool) -> Dictionary:
 	var sw = _hash()
 	if sw == null or not sw.has_method("later"): return {}
-	var box: Vector2 = BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", Transform3D(Basis(Vector3.UP, _yaw[i]), _p[i]), Vector3(box.x, 1.45, box.y), "park%d" % i)
+	var box: Vector2 = Vector2(1.6, 2.4) if k in TWO else BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", stand(i, _look[i][1], box.x * 0.5, left), Vector3(box.x, 1.45, box.y), "park%d" % i)      # where it is drawn
 	return v if v is Dictionary else {}

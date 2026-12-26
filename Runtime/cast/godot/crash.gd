@@ -269,7 +269,7 @@ func _solids(lanes: Array) -> Object:
 	if s == null or not s.has_method("_gather") or not s.has_method("_pen_vec") or not s.live(): return null
 	var box := Rect2(); var n := 0
 	for z in range(-140, 90, 10): var p: Vector3 = line.world((lanes[-1] as Vector2).x * line.dirn, z)[0]; box = Rect2(p.x, p.z, 0, 0) if n == 0 else box.expand(Vector2(p.x, p.z)); n += 1
-	box = box.grow(9.0); s._gather(box.position.x, box.position.y, box.end.x, box.end.y); var o: Object = s.get_script().new()
+	box = box.grow(9.0); s.set("_cy", line.world(0.0, 0.0)[0].y); s._gather(box.position.x, box.position.y, box.end.x, box.end.y); var o: Object = s.get_script().new()
 	for k: int in s._cn:
 		var id: int = s._cand[k]
 		for f: String in ["_ax", "_az", "_bx", "_bz", "_r", "_xx", "_xz", "_zx", "_zz", "_y", "_sh", "_on", "_kind"]: o.get(f).append(s.get(f)[id])
