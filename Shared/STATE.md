@@ -688,3 +688,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Mac: no push since round 3 (c5b3227). Round 4 has probably not been started by the owner.
 - Disk: worktrees of merged jobs removed (branches stay). The shared road graph lies in `/home/user/share/director`, bays in `/home/user/share/worldgen_miami`.
 - A background command may run two hours at most here: long builds in steps.
+
+### 26 Dec 2026, 08:15 UTC
+- Merged **fin/stutter** (2246da7): no read-back from the graphics chip while driving, compute-list error cured, programs warmed behind the first picture, traffic lights change in the city, cuts one_split, slow_clouds, thin_sun on in balanced. Combined: run 227, steady 100, first start 45, endurance 17, **lap 4 of 4**. Nothing measured on a Mac.
+- `wg_clear.py` measures walls at the drive beside them (false alarm at km 13.90 stopped the build; it would have stopped the Mac's too).
+- `weather` started 08:05. Running: events, clouds, grime, wynwood, collins, pavement, people, shops, cars, weather.
