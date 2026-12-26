@@ -154,7 +154,13 @@ def aside(A, solid, step=2.0):
         d, k, u = beside(c)
         sg = out(l, c, k, e) if e else np.sign(u)
         x = u * sg
-        s = F[(sg > 0).astype(int), k] * np.clip((3.2 - np.abs(x)) / 1.2, 0, 1) * (d < 6) * (x > CAR - EDGE - .1)
+        if e:                                                              # as far as the car needs and no farther: the parapet is near
+            a = shapely.line_locate_point(LineString(l.p), shapely.points(c))
+            w = ((c - l.at(a)) * np.stack([np.interp(a, l.s, l.r[:, i]) for i in (0, 1)], 1)).sum(1) * e      # both sides of the line go equally far, or it would lose its width
+            y = CAR + .04 - x + np.where(w > (w.min() + w.max()) / 2, np.ptp(w), 0)
+            s = .5 * (y + np.hypot(y, .15)) * (F[(sg > 0).astype(int), k] > 0) * (d < 6) * (x > CAR - EDGE - .1)
+        else:
+            s = F[(sg > 0).astype(int), k] * np.clip((3.2 - np.abs(x)) / 1.2, 0, 1) * (d < 6)
         if s.max() < .004 or abs(A.p[k[s.argmax()], 2] - height(A.G, l, c[s.argmax()])) >= LEVEL:
             return g
         q = shapely.set_coordinates(q, c + r[k] * (sg * s)[:, None])
