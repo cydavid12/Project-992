@@ -17,10 +17,10 @@
    ],
    "age": 0.45,
    "oil_line": 1.0,
-   "polish": -0.8,
+   "polish": -1.0,
    "spots": 0.9,
    "cracks": 0.55,
-   "tar": 0.35,
+   "tar": 0.5,
    "stud_scars": 1.0,
    "concrete": [
     0.53,
@@ -57,15 +57,15 @@
    ],
    "lane_tone": 0.22,
    "seam": 1.0,
-   "strips": 0.8,
-   "repairs": 0.28,
+   "strips": 0.9,
+   "repairs": 0.42,
    "skids": 0.1
   },
   "concrete": {
    "albedo": [
-    0.6,
-    0.597,
-    0.578
+    0.57,
+    0.59,
+    0.598
    ],
    "layer_a": 7,
    "layer_size": [
@@ -75,7 +75,7 @@
     2.5
    ],
    "slab": 1.0,
-   "polish": -0.65,
+   "polish": -0.85,
    "oil_line": 1.25,
    "lane_tone": 0.08,
    "spots": 0.45,
@@ -83,7 +83,7 @@
    "tar": 0.0,
    "age": 0.25,
    "mottle": 0.35,
-   "grain": 1.6,
+   "grain": 1.2,
    "strips": 0.8,
    "seam": 0.9,
    "skids": 0.14,

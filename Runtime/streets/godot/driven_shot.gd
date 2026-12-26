@@ -32,6 +32,7 @@ func _run() -> void:
 		for i in 3: rig.update(utc, 25.78, -80.13, w, .5); rig.travel(Vector3(eye.x, .3, eye.z), way, PackedFloat64Array([0., 0., 0.]), .1); await RenderingServer.frame_post_draw
 		root.scaling_3d_scale = 1.
 		for i in 2: rig.update(utc, 25.78, -80.13, w, .03); RenderingServer.global_shader_parameter_set("p992_wetness", float(w.get("wetness", 0.))); await RenderingServer.frame_post_draw
+		if s.has("probe"): print("PROBE ", root.get_camera_3d() == cam, cam.global_position, " fps ", " aabb ", world.get_child(world.get_child_count() - 1).find_children("*", "MeshInstance3D", true, false)[0].get_aabb(), " draws ", RenderingServer.viewport_get_render_info(root.get_viewport_rid(), 0, 1), " tris ", RenderingServer.viewport_get_render_info(root.get_viewport_rid(), 0, 2))
 		root.get_texture().get_image().save_png(a[1] + s.name + ".png"); print("SHOT ", s.name)
 	quit()
 func _scene(top: String, s: Dictionary, tex: Dictionary) -> Node3D:
@@ -53,6 +54,7 @@ func _scene(top: String, s: Dictionary, tex: Dictionary) -> Node3D:
 		mats[row[0]] = m
 	var g := StandardMaterial3D.new(); g.albedo_color = Color(.24, .30, .14); g.roughness = .95; mats["grass"] = g
 	var d := GLTFDocument.new(); var st := GLTFState.new(); d.append_from_file(base + ".glb", st); var r := d.generate_scene(st)
+	print("SCENE ", s.scene, " ", r.find_children("*", "", true, false).map(func(q: Node) -> String: return q.get_class()))
 	for n: Node in r.find_children("*", "MeshInstance3D", true, false): for i in n.mesh.get_surface_count(): n.set_surface_override_material(i, mats[n.mesh.surface_get_material(i).resource_name])
 	if s.get("night", false):      # posts of the town, 4000 K, both sides
 		for i in 8: for x in [-1, 1]: var l := OmniLight3D.new(); l.light_color = Color(1., .80, .58); l.omni_range = 32.; l.omni_attenuation = 1.4; l.position = Vector3(128 + x * 10.5, 8.5, 20 + i * 30 + (15 if x > 0 else 0)); l.light_energy = float(s.get("lamp", 1.)); l.light_specular = 1.; r.add_child(l)

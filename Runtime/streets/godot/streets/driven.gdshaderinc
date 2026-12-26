@@ -54,10 +54,10 @@ Road driven(vec2 uv, vec2 uv2, vec4 m, vec2 p, float viewd) {
 	float seal = 0., gap = 0., rise = 0.;     // tar on the surface, open joint or crack, freshness of a repair
 
 	if (conc) {
-		// each slab was poured by itself; a few were broken out later and are paler, one in forty was filled with asphalt
+		// each slab was poured by itself; a few were broken out later and are paler, one in eighty was filled with asphalt
 		vec2 id = vec2(i, floor(s / (plate ? SLAB : 30.))) + 17.; float a = h21(id), js = s / (plate ? SLAB : 30.), ds = abs(js - floor(js + .5)) * (plate ? SLAB : 30.);
 		c *= mix(1., (1. + (a - .5) * .34) * (a > .955 && plate ? 1.16 : 1.), strips * k); c *= mix(vec3(1.), vec3(1.03, 1., .95), (h21(id + 5.) - .5) * strips * k);
-		if (plate && a < .025 * k) { c = mix(vec3(.10), stone * .10, .5); rise = .6; }
+		if (plate && a < .012 * k) { c = mix(vec3(.10), stone * .10, .5); rise = .6; }
 		float js_w = plate ? .009 : .034, far_s = min(1., .05 / fs), stain = mix(.35, 1., vnoise(vec2(s * .4, u * 1.3)));
 		gap = max(bar(ds, js_w, fs), bar(abs(xb), .006, fu) * (plate ? 1. : .5)) * k * seam;
 		c *= 1. - (exp(-ds * ds / (plate ? .035 : .25)) * .22 * mix(.5, 1., far_s) + exp(-xb * xb / .012) * .13) * stain * k * seam;      // dirt and water beside the joints
@@ -66,7 +66,7 @@ Road driven(vec2 uv, vec2 uv2, vec4 m, vec2 p, float viewd) {
 	} else {
 		// strips as wide as the paver, laid in different years; seams beside the lines, open here and sealed there
 		vec2 id = vec2(i, floor(s / 96. + h11(i + 40.) * 7.)); float a = h21(id + 3.), sj = abs(fract(s / 96. + h11(i + 40.) * 7.) - .5); sj = (.5 - sj) * 96.;
-		c *= mix(1., (1. + (a - .5) * .30) * (a > .90 ? .74 : 1.), strips * k); c *= mix(vec3(1.), vec3(1.05, 1., .93), (h21(id + 9.) - .5) * strips * k); rise = a > .90 ? .5 * strips * k : 0.;
+		c *= mix(1., (1. + (a - .5) * .42) * (a > .88 ? .72 : 1.), strips * k); c *= mix(vec3(1.), vec3(1.05, 1., .93), (h21(id + 9.) - .5) * strips * k); rise = a > .88 ? .5 * strips * k : 0.;
 		float w1 = (vnoise(vec2(s * .55, b * 7.)) - .5) * .12 + (vnoise(vec2(s * 3.1, b * 3.)) - .5) * .035, d = abs(xb - .19 + w1), shut = smoothstep(.62 - .5 * tar, .70 - .5 * tar, vnoise(vec2(s * .05, b * 5. + 9.)));
 		seal = bar(d, .018 + .022 * vnoise(vec2(s * 2.3, b)), fu) * shut * seam; gap = max(bar(d, .006, fu) * (1. - shut), bar(sj, .006, fs)) * seam;
 		c *= 1. - .16 * seam * exp(-d * d / .02) * (.4 + .9 * mid) * k;
@@ -79,14 +79,14 @@ Road driven(vec2 uv, vec2 uv2, vec4 m, vec2 p, float viewd) {
 		vec2 g = half_ - abs(vec2(s, xl) - mid_) + (vnoise(vec2(s, u) * 5.) - .5) * .03; float in_ = o.x < repairs ? clamp(g.x / fs + .5, 0., 1.) * clamp(g.y / fu + .5, 0., 1.) : 0., tone = z.x * .7 + o.y * .3, rim = o.x < repairs ? max(bar(abs(g.x), .016, fs) * step(0., g.y), bar(abs(g.y), .016, fu) * step(0., g.x)) : 0.;
 		j = floor(s / 41.); float t0 = h11(j + 90.); if (t0 < repairs * 1.4) { float side = step(.5, fract(t0 * 77.)) * 2. - 1.; d = .30 + .45 * fract(t0 * 31.) - abs(s - (j + .5) * 41. - (fract(t0 * 13.) - .5) * 20.) + (vnoise(vec2(u * 3., j)) - .5) * .05; float hold = step(-LANE * 1.5, side * u);
 			float cut = clamp(d / fs + .5, 0., 1.) * hold; if (cut > in_) { in_ = cut; tone = fract(t0 * 53.); } rim = max(rim, bar(abs(d), .016, fs) * hold); }
-		in_ *= k; c = mix(c, albedo * mix(.52, 1.12, tone) * (.93 + .14 * mid), in_ * .93); stone = mix(stone, mix(vec3(1.), S.c, .5), in_); rise = max(rise * (1. - in_), in_ * (1. - tone)); seal *= 1. - in_; gap = max(gap * (1. - in_), rim * .8 * k);
+		in_ *= k; c = mix(c, albedo * mix(.52, 1.12, tone) * (.93 + .14 * mid), in_ * .93); stone = mix(stone, mix(vec3(1.), S.c, .5), in_); rise = max(rise * (1. - in_), in_ * (1. - tone)); seal *= 1. - in_; gap = max(gap * (1. - in_), rim * .6 * k); seal = max(seal, rim * step(.45, fract(tone * 7.)) * .8);
 		seal *= k; gap *= k;
 	}
 	c *= stone;
 	// what traffic leaves
 	c *= 1. - lane_tone * on * (.65 + .7 * slow); c *= mix(vec3(1.), vec3(1.10, 1.075, 1.03), (1. - on) * .8 * (1. - rise));     // parking and shoulders bleach and gather dust
 	c *= 1. + min(tr, 1.2) * polish * (polish > 0. ? .28 : .34) * (1. - .4 * rise); R.rough -= tr * abs(polish) * .15;
-	c *= max(.35, 1. - oil * oil_line * .50); c = mix(c, c * vec3(.97, .99, 1.03), min(1., tr + oil)); R.rough -= oil * oil_line * .12;
+	c *= max(.35, 1. - oil * oil_line * .50); R.rough -= oil * oil_line * .12;
 	c *= 1. + .10 * k * on * smoothstep(1.15, 1.7, abs(xl)) * (1. - rise);                                                    // between the lanes nobody drives
 	float j = floor(s / 55.); vec2 o = h22(vec2(i, j) + 63.); if (viewd < 80. && k > 0. && o.x < skids + .5 * wait) { float l0 = 5. + 13. * o.y, t = (s - (j + .1 + .5 * o.y) * 55.) / l0, side = abs(xl + (o.y - .5) * .5) - .78;
 		float a = bar(abs(side), .10, fu) * smoothstep(0., .3, t) * smoothstep(1., .75, t) * (.35 + .65 * vnoise(vec2(u * 46., s * .8))) * k * on; c *= 1. - .50 * a; R.rough -= .12 * a; }
@@ -102,6 +102,7 @@ Road driven(vec2 uv, vec2 uv2, vec4 m, vec2 p, float viewd) {
 	if (viewd < min(45., p992_plain)) { vec2 g = p / .47, id = floor(g), q = h22(id);            // gum and tar, and dry leaves beside the kerb
 		if (q.x < spots * .55 * smoothstep(.38, .85, vnoise(p * .45 + 3.) * .7 + .3 * slow) + .55 * smoothstep(.9, .1, e)) { float leaf = step(q.y, smoothstep(1.0, .2, e)), rr = mix(.010 + .050 * q.y * q.y * q.y, .035, leaf); vec2 v = (fract(g) - .2 - .6 * h22(id + 5.)) * .47; float t = q.x * 40.; v = vec2(v.x * cos(t) + v.y * sin(t), (v.y * cos(t) - v.x * sin(t)) * mix(1.1, 2.1, leaf));
 			c = mix(c, mix(c * .24, vec3(.16, .095, .040) * (.6 + q.y), leaf), clamp((rr - length(v)) / max(fu, .004) + .5, 0., 1.) * min(1., rr * 1.5 / fu) * (.4 + .5 * h21(id + 9.))); } }
-	R.low = clamp(.50 * vnoise(p * .28 + 77.) + .25 * mid + tr * .20 + smoothstep(1.4, .1, e) * .42, 0., 1.);
+	vec2 t1 = vec2(.80 * p.x - .60 * p.y, .60 * p.x + .80 * p.y), t2 = vec2(.28 * p.x + .96 * p.y, -.96 * p.x + .28 * p.y); t1 += 2.2 * vec2(mid, slow);     // turned and bent, or the puddles stand in rows along the street
+	R.low = clamp(.46 * vnoise(t1 * .21 + 77.) + .22 * vnoise(t2 * .62 + 19.) + .08 * vnoise(t1 * 2.3) + tr * .20 + smoothstep(1.4, .1, e) * .42, 0., 1.);
 	R.n *= relief * (1. + night_grain * p992_night); R.alb = c * mix(vec3(1.), night_tint, p992_night); R.dry = clamp(tr * .9 - .8 * gap - .5 * (R.low - .4), -1., 1.); return R;
 }

@@ -1,5 +1,5 @@
 """Road coordinates for road and paint meshes, so that road_wg and paint_wg can lay seams, joints, repairs, tyre paths and tar where a paver and traffic leave them. Called by rt/worldgen (wg_ground.py, wg_decks.py).
-UV  = (metres along the road, metres across it, stretched so that every lane border lies on a multiple of LANE). Along: links are stretched by under 1 % to whole slabs, so the joints of one link go on in the next.
+UV  = (metres along the road, metres across it, stretched so that every lane border lies on a multiple of LANE). Along: links are stretched to whole slabs (170 m: 1.2 %, more on very short links), so the joints of one link go on in the next.
 UV2 = direction of the lane in engine axes, its length 1 + trust. Trust is 1 on the open road and falls to 0 at junctions, driveways and link ends: there the shader leaves out all that hangs on a lane."""
 import math, zlib
 import numpy as np, shapely

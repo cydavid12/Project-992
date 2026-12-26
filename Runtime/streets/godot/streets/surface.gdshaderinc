@@ -51,7 +51,8 @@ vec2 ripple(vec2 p, float t) {
 }
 // low: 0 high spot .. 1 lowest point. porous: 1 asphalt, 0 paint or metal. wet, pud: water film and standing water here. What the weather does not ask for is not computed.
 void weather_at(inout vec3 alb, inout float rough, inout float spec, inout vec2 n, inout float ao, float h, float low, float porous, vec2 p, float t, float cleared, float wet, float pd) {
-	if (wet > 0.) { float film = clamp(wet * 1.25 - .25 * h, 0., 1.); alb *= mix(1., mix(.82, .48, porous), film); rough = mix(rough, mix(.34, .42, porous), film); }
+	if (wet > 0.) { float film = clamp(wet * 1.25 - .25 * h, 0., 1.), damp = clamp(wet * 2.4 - .30 * h, 0., 1.); alb *= mix(1., mix(.82, .46, porous), damp);      // first the pores fill and it darkens, then a film closes over the stones and shines
+		 rough = mix(rough, mix(.34, .42, porous), film); }
 	if (pd > 0.) { float pud = smoothstep(0., .22, pd * 1.25 - (1. - low) - h * .16);
 		alb *= mix(1., .82, pud); rough = mix(rough, .045, pud); if (max(rain, p992_rain) > 0.) n = mix(n, ripple(p, t) * max(rain, p992_rain) * .22, pud); else n *= 1. - pud; ao = mix(ao, 1., pud); spec = mix(spec, .3, pud); }
 	if (sand <= 0. && SNOW <= 0.) return;
