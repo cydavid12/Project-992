@@ -19,12 +19,13 @@ float WEST = 0.0;
 // A tower: x = metres inside its skin. Each stands on the middle of a wide cell of the noise and is slimmer upwards; the middle lies higher or lower than this
 // slice of the noise, so every tower ends at its own height, and only the strongest reach the top and spread into an anvil.
 float tower(vec2 q, float hb, float thick, float lod, float f) {
-	float s = p.cl1.x, hf = hb / thick, w = textureLod(shape, vec3(q / (s * 34.0) + 0.21, 0.4 + AGE * 0.4 / (s * 34.0)).xzy, 0.0).a;
-	float x = 5600.0 * (WEST - 0.42 * min(hf, 0.8) - 0.12) - (1.0 - w) * s * 8.5;
-	x += 2200.0 * smoothstep(0.76, 0.92, hf) * smoothstep(-300.0, 900.0, x);
+	float s = p.cl1.x, k = min(thick / 7500.0, 1.0), hf = hb / thick, w = textureLod(shape, vec3(q / (s * 34.0) + 0.21, 0.4 + AGE * 0.4 / (s * 34.0)).xzy, 0.0).a;
+	float x = 5600.0 * k * (WEST - 0.42 * min(hf, 0.8) - 0.12) - (1.0 - w) * s * 8.5;
+	float old = smoothstep(0.6, 1.0, k);
+	x += 2200.0 * k * old * smoothstep(0.76, 0.92, hf) * smoothstep(-300.0, 900.0, x) - 4200.0 * k * (1.0 - old) * hf * hf;   // young: a round head; old: an anvil
 	if (x <= -2600.0) return 0.0;
 	vec4 n = textureLod(shape, vec3(q.x, hb - AGE * 1.3, q.y) / (s * 5.0), 0.0);
-	x += (n.b - 0.5) * 2600.0 + (n.g - 0.6) * 2600.0;
+	x += ((n.b - 0.5) + (n.g - 0.6)) * 2600.0 * k;   // k: a young tower is as slender as an old one, only smaller
 	if (lod > 1.5) return x > -500.0 ? 1.0 : 0.0;
 	if (x > -500.0 && x < 900.0) x += (textureLod(detail, vec3(q.x, hb - AGE * 1.3, q.y) / (s * 0.8), 0.0).r - 0.60) * 1100.0 * (1.0 - smoothstep(0.55, 1.0, lod));
 	if (x <= 0.0) return 0.0;
