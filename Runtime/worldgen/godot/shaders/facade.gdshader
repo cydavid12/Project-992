@@ -5,9 +5,10 @@
 render_mode diffuse_burley;
 // Far walls and sides nobody comes near. UV window cells (bays, floors), UV2 window size as a share of the cell, CUSTOM0 (sill share, kind, seed, cell width + 100 * storey height * 10)
 // P992_LOD, set by pack.gd: see wall.gdshader. The recess shadow, chips and cracks exist in level 0 only: from 170 m on they are thinner than a pixel.
-uniform float room_nits = 36.0;
+uniform float room_nits = 16.0;
 varying vec3 w;
 varying flat vec4 cu;
+varying flat vec3 row0;   // xz: where the row of windows begins, on the wall
 #if P992_LOD == 0
 varying flat vec3 geo_n;
 varying vec3 hole_p;   // written below, read in light(). xy: point on the glass, metres from the opening's lower left. z: how much this pixel is glass the sun can miss
@@ -20,6 +21,7 @@ void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; cu = CUSTOM0;
 	cu.z = mod(CUSTOM0.z, 100.0); CUSTOM0_v = vec4(cu.z, 0.0, floor(CUSTOM0.z / 100.0) * 0.1, 0.0); wall_span = UV2.y;      // hundreds of z: height of the coping in tenths of a metre, 0 not said
 	wall_look = wall_kind(floor(cu.z + 1e-4), 1.0, COLOR.a);
+	vec3 wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); row0 = w - normalize(cross(vec3(0.0, 1.0, 0.0), wn)) * (UV.x * (cu.w - floor(cu.w / 100.0) * 100.0));
 #if P992_LOD == 0
 	geo_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);   // the flat wall, so a bumped normal cannot move the recess shadow
 #endif
@@ -47,6 +49,7 @@ void fragment() {
 	float fh = floor(cu.w / 100.0) / 10.0, cw = cu.w - floor(cu.w / 100.0) * 100.0;
 	vec2 cell = vec2(cw, fh), id = floor(UV), f = fract(UV);
 	vec2 aa = clamp(fwidth(UV), vec2(1e-5), vec2(1.0));
+	vec2 gy = vec2(dFdx(w.y), dFdy(w.y)), gv = vec2(dFdx(UV.y), dFdy(UV.y)); float storey = clamp(dot(gy, gv) / max(dot(gv, gv), 1e-12), fh, fh + 0.1);      // CUSTOM0 holds the storey in tenths only
 	float kind = cu.y, k0 = floor(kind + 0.001);
 	bool tower = k0 == 5.0, open = k0 == 4.0, shop = k0 == 2.0;
 	vec2 lo = vec2(0.5 - UV2.x * 0.5, cu.x), hi = vec2(0.5 + UV2.x * 0.5, cu.x + UV2.y);
@@ -96,19 +99,16 @@ void fragment() {
 		rd = !fancy ? 0.0 : (tower ? 0.05 : (shop ? 0.22 : 0.17));
 		pin = p + d.xy / max(d.z, 0.05) * max(rd, 0.02);
 		ins = step(0.0, pin.x) * step(pin.x, ws.x) * step(0.0, pin.y) * step(pin.y, ws.y);
-		float side = 0.7, s1 = hash(vec2(seed, 2.0)), evening = smoothstep(0.05, 0.6, p992_night);
-		float lit = step(s1, shop ? p992_lit_shop : tower ? p992_lit_office : p992_lit_home);
-		float ch = hash(vec2(seed, 8.0));   // cream, rust, blue-grey, white: widened here so the real pane keeps its own palette
-		vec3 cur = mix(mix(vec3(0.86, 0.82, 0.72), vec3(0.55, 0.28, 0.22), smoothstep(0.22, 0.42, ch)), mix(vec3(0.42, 0.50, 0.56), vec3(0.93, 0.92, 0.88), smoothstep(0.72, 0.90, ch)), smoothstep(0.42, 0.68, ch));
+		float side = 0.7, evening = smoothstep(0.05, 0.6, p992_night);
 		if (open) { g = vec3(0.035); glow = vec3(1.0, 0.85, 0.6) * 0.05 * evening; }
 		else if (k0 == 3.0) { g = vec3(0.55) * (0.85 + 0.15 * step(0.5, fract(p.y * 5.0))); }
-		else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * vec3(1.0, 0.76, 0.50) * 130.0 / 110.0 * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
-		else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : 4.2), side, side + ws.x, seed, tower ? 4.0 : 1.0, cur, lit, ppm < 0.10, glow);
-		if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); g *= q < 0.5 ? vec3(0.45, 0.62, 0.66) : q < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
+		else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * shop_lamp(floor(id.x / 3.0) + floor(cu.z)) * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
+		else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : 4.2), side, side + ws.x, vec3(row0.x + T.x * (id.x + 0.5) * cw, w.y - f.y * storey, row0.z + T.z * (id.x + 0.5) * cw), T, seed, tower ? 4.0 : 1.0, tower ? p992_lit_office : p992_lit_home, px, far, glow);
+		if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); vec3 coat = q < 0.5 ? vec3(0.55, 0.78, 0.80) : q < 1.5 ? vec3(0.52, 0.68, 0.86) : vec3(0.62); g *= coat; glow *= mix(coat, vec3(0.9), 0.6); }
 		sky = mirror(reflect(v, n), w);
 		float day = 1.0 - evening;
 		vec3 skycol = mix(vec3(0.38, 0.48, 0.58), vec3(0.74, 0.80, 0.86), sky);
-		if (fancy) g = mix(g * mix(1.0, 0.42, day), skycol, day * sky * 0.34);   // dark by day, still enough curtain to read; night stays the room
+		if (fancy) g = mix(g * (shop ? mix(1.0, 0.42, day) : 1.0), skycol, day * sky * 0.34);   // dark by day, still enough curtain to read; night stays the room
 		float fw = tower ? 0.045 : 0.062;
 		if (fancy && rd > 0.01) {
 			float ein = min(min(pin.x, ws.x - pin.x), min(pin.y, ws.y - pin.y));
@@ -142,7 +142,7 @@ void fragment() {
 	hole_px = px;
 #endif
 	ALBEDO = mix(c, hole, m);
-	EMISSION = glow * m * (1.0 - occ) * (shop ? 110.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
+	EMISSION = glow * m * (1.0 - occ) * (shop ? 48.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.05, glass);
 	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);

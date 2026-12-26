@@ -20,5 +20,5 @@ void fragment() {
 	if (COLOR.a > 0.9) { F = vec3(0.075, 0.085, 0.085) * (1.0 - metal); A = mix(back * COLOR.rgb, vec3(0.5), metal); r = mix(0.05, 0.4, metal); }
 	else if (COLOR.a > 0.5) { A = COLOR.rgb * mix(1.0, 0.7, lines(p.x, 1.5, 0.006, w.x)); r = 0.7; }
 	else { float bars = max(lines(p.x, 0.11, 0.009, w.x), max(top, foot)); A = mix(back, COLOR.rgb, clamp(bars, 0.0, 1.0)); }
-	vec3 S = A + F; ALBEDO = S; METALLIC = dot(F, vec3(0.33)) / max(dot(S, vec3(0.33)), 1e-3); ROUGHNESS = r; SPECULAR = 0.4; EMISSION = back * vec3(1.0, 0.75, 0.5) * p992_night * p992_lit_home * 1.5 * step(0.9, COLOR.a);
+	vec3 S = A + F; ALBEDO = S; METALLIC = dot(F, vec3(0.33)) / max(dot(S, vec3(0.33)), 1e-3); ROUGHNESS = r; SPECULAR = 0.4; EMISSION = back * vec3(1.55, 0.70, 0.23) * p992_night * p992_lit_home * 1.5 * step(0.9, COLOR.a);
 }
