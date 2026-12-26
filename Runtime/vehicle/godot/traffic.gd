@@ -3,14 +3,18 @@ class_name TrafficCar extends Node3D
 ## Equal kinds share meshes and materials; everything that differs is an instance uniform, so the renderer draws them together.
 ## A level is one mesh, wheels and people included: the shader turns the wheels and leaves out whoever is not in the car. Shadows come from one coarse mesh.
 const DIR := "res://vehicle/assets/traffic/"
-const PAINTS := {"white": Color(0.62, 0.62, 0.60), "pearl": Color(0.55, 0.54, 0.50), "silver": Color(0.36, 0.37, 0.38), "grey": Color(0.085, 0.09, 0.095), "graphite": Color(0.035, 0.037, 0.04), "black": Color(0.008, 0.008, 0.009), "navy": Color(0.01, 0.022, 0.06),
-	"blue": Color(0.02, 0.075, 0.22), "red": Color(0.26, 0.012, 0.012), "maroon": Color(0.075, 0.01, 0.014), "green": Color(0.018, 0.05, 0.032), "sand": Color(0.32, 0.26, 0.18), "cream": Color(0.60, 0.52, 0.36), "taxi": Color(0.72, 0.33, 0.012), "orange": Color(0.62, 0.13, 0.01), "teal": Color(0.02, 0.12, 0.13), "lime": Color(0.30, 0.60, 0.03)}
-const USUAL := ["white", "white", "white", "pearl", "silver", "silver", "grey", "grey", "grey", "graphite", "graphite", "black", "black", "navy", "blue", "red", "green", "sand", "maroon"]
-const FIXED := {"taxi_yellow": ["taxi"], "taxi_suv": ["taxi"], "taxi_white": ["white"], "taxi_cream": ["cream"], "taxi_black": ["graphite", "navy", "black"], "van": ["white", "white", "silver", "grey"], "delivery_van": ["white"], "box_truck": ["white"], "city_bus": ["white", "teal", "red"], "coach": ["white", "silver", "navy"],
+const PAINTS := {"white": Color(0.70, 0.70, 0.685), "pearl": Color(0.60, 0.59, 0.55), "silver": Color(0.36, 0.37, 0.38), "grey": Color(0.085, 0.09, 0.095), "graphite": Color(0.035, 0.037, 0.04), "black": Color(0.008, 0.008, 0.009), "navy": Color(0.01, 0.022, 0.06),
+	"blue": Color(0.02, 0.075, 0.22), "red": Color(0.26, 0.012, 0.012), "maroon": Color(0.075, 0.01, 0.014), "green": Color(0.018, 0.05, 0.032), "sand": Color(0.32, 0.26, 0.18), "cream": Color(0.60, 0.52, 0.36), "taxi": Color(0.72, 0.33, 0.012), "orange": Color(0.62, 0.13, 0.01), "teal": Color(0.02, 0.12, 0.13), "lime": Color(0.30, 0.60, 0.03), "steel": Color(0.10, 0.15, 0.20), "chalk": Color(0.27, 0.275, 0.27), "brown": Color(0.055, 0.030, 0.018), "yellow": Color(0.62, 0.40, 0.02)}
+## Share of each colour on the road, per hundred: the makers' figures for North America, a little whiter for the sun. Orange, lime and yellow stay rare.
+const USUAL := {"white": 25.0, "pearl": 7.0, "black": 19.0, "grey": 13.0, "graphite": 6.0, "chalk": 2.0, "silver": 10.0, "blue": 4.0, "navy": 3.0, "steel": 1.5, "red": 5.0, "maroon": 1.5, "sand": 1.0, "brown": 0.8, "green": 1.0, "orange": 0.5, "yellow": 0.3, "teal": 0.4}
+const FIXED := {"taxi_yellow": ["taxi"], "taxi_suv": ["taxi"], "taxi_white": ["white"], "taxi_cream": ["cream"], "taxi_black": ["graphite", "navy", "black"], "van": ["white", "white", "white", "silver", "grey"], "delivery_van": ["white"], "box_truck": ["white"], "city_bus": ["white", "teal", "red"], "coach": ["white", "silver", "navy"],
 	"snowplough": ["orange"], "exotic": ["orange", "lime", "white", "red", "navy", "silver", "graphite", "sand", "blue"]}
+const GONE := {"wedge": "concept", "hyper": "concept", "gt": "concept", "roadster": "concept"}      # thrown out for crumpled bodies; whoever still asks for one gets the car that took its place
 @export var kinds: PackedStringArray = ["sedan"]      # more than one: chosen by id
 static var _solid: ShaderMaterial
 static var _glass: ShaderMaterial
+static var _lib := {}            # kind: numbers, meshes and shadow caster, read once and shared by every car of the kind
+static var _layer := {}          # kind: number of its lines in the array
 static var _reach := [12.0, 32.0, 85.0, 0.0]
 static var plate_style := 0              # 0 American, 1 European, 2 Japanese, 3 Gulf: set once per place
 const Headlamps := preload("headlamps.gd")
@@ -35,21 +39,36 @@ static func _shared() -> void:
 		a[i] = Vector4(m.base[0], m.base[1], m.base[2], m.rough); b[i] = Vector4(m.lit[0], m.lit[1], m.lit[2], m.power); c[i] = Vector4(m.metal, m.coat, m.mode, m.channel); i += 1
 	_reach = d.reach; _solid = ShaderMaterial.new(); _glass = ShaderMaterial.new(); if ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"): _solid.set_shader_parameter("lamp_gain", 4000.0)       # radiance units to cd/m2, as in car.gd
 	_solid.shader = load("res://vehicle/shaders/traffic.gdshader"); _glass.shader = load("res://vehicle/shaders/traffic_glass.gdshader")
-	for s: ShaderMaterial in [_solid, _glass]: s.set_shader_parameter("base_rough", a); s.set_shader_parameter("lit_power", b); s.set_shader_parameter("look", c); s.set_shader_parameter("letters", load(DIR + "text.png"))
+	var box := PackedVector4Array(); var mark := PackedVector4Array(); var more_ := PackedVector4Array(); for x: PackedVector4Array in [box, mark, more_]: x.resize(40)
+	box.resize(40); mark.resize(40); more_.resize(40)
+	for k: String in d.layers: var l: Dictionary = d.layers[k]; var q: Array = l.marks; i = int(l.at); _layer[k] = i; box[i] = Vector4(l.box[0], l.box[1], l.box[2], l.box[3]); mark[i] = Vector4(q[0], q[1], q[2], q[3]); more_[i] = Vector4(q[4], l.flank, 0.0, 0.0)
+	for s: ShaderMaterial in [_solid, _glass]:
+		s.set_shader_parameter("base_rough", a); s.set_shader_parameter("lit_power", b); s.set_shader_parameter("look", c); s.set_shader_parameter("noise", load(DIR + "noise.png"))
+	_solid.set_shader_parameter("letters", load(DIR + "text.png")); _solid.set_shader_parameter("marks", load(DIR + "marks.png")); _solid.set_shader_parameter("lines", load(DIR + "lines.png")); _solid.set_shader_parameter("box", box); _solid.set_shader_parameter("mark_at", mark); _solid.set_shader_parameter("mark_too", more_)
+
+static func _kind(k: String) -> Dictionary:
+	k = GONE.get(k, k)
+	if _lib.has(k): return _lib[k]
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var mesh := {}
+	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
+	src.free(); var out := {"info": info, "mesh": mesh, "shade": CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.03)}; _lib[k] = out; return out
 
 func _ready() -> void:
 	_shared()
-	for k in kinds: _cars[k] = _build(k); (_cars[k].root as Node3D).visible = false
+	for k in kinds: _kind(k)
 	_choose(0, 0)
 
+## Kept for good for every kind that has been shown or asked for (_kind). Making a shadow caster reads the mesh back from the graphics chip, which stops the picture until
+## everything in flight is drawn: so main.gd asks for all kinds behind the first picture.
+static func prepare(k: String) -> Dictionary:
+	return _kind(k) if ResourceLoader.exists(DIR + GONE.get(k, k) + ".glb") else {}
+
 func _build(k: String) -> Dictionary:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var root := Node3D.new(); root.name = k; add_child(root)
-	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}; var mesh := {}
-	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
-	src.free()
+	var lib := _kind(k); var info: Dictionary = lib.info; var mesh: Dictionary = lib.mesh; var root := Node3D.new(); root.name = k; add_child(root)
+	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}
 	for l in 4: if mesh.has("body_L%d" % l): _part(mesh["body_L%d" % l], l, root, car)
-	if mesh.has("body_L2"):
-		var sh := CarShade.make(mesh["body_L2"], 0.012); sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh
+	if lib.shade:                 # the shadow comes from the coarsest mesh: at the distances where it is thrown nobody sees a difference, and it is drawn once per shadow map
+		var sh := MeshInstance3D.new(); sh.mesh = lib.shade; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh
 	return car
 
 func _part(mesh: Mesh, l: int, up: Node3D, car: Dictionary) -> MeshInstance3D:
@@ -64,15 +83,32 @@ func set_lod(l: int) -> void:
 		for m: MeshInstance3D in c.parts: m.visible = m.get_meta("lod") == l; m.visibility_range_begin = 0.0; m.visibility_range_end = 0.0
 
 func _choose(id: int, sd: int) -> void:
-	_who = id; _moved = false; _sent.clear(); var r := RandomNumberGenerator.new(); r.seed = hash([id, sd, 992]); var k := kinds[r.randi() % kinds.size()]
+	_who = id; _moved = false; _sent.clear(); var r := RandomNumberGenerator.new(); r.seed = hash([id, sd, 992]); var k: String = kinds[r.randi() % kinds.size()]; k = GONE.get(k, k)
+	var before := _now
 	if not _now.is_empty(): (_now.root as Node3D).visible = false
+	if not _cars.has(k):
+		_cars[k] = _build(k)
+		if has_meta("bodies"):        # the app's shadow plan has already looked at this node: let it look again
+			for m: Variant in get_meta("bodies"): if is_instance_valid(m): m.layers = 1
+			for q: String in ["bodies", "shades", "in_lamps", "light"]: if has_meta(q): remove_meta(q)
+	if before.is_empty() or before.root != _cars[k].root: if has_meta("foot"): remove_meta("foot")
 	_now = _cars[k]; (_now.root as Node3D).visible = true
-	var list: Array = FIXED.exotic if _now.group == "super" else FIXED.get(k, USUAL); var n: String = list[r.randi() % list.size()]; _paint = PAINTS[n]
-	var metal := 0.0 if _paint.r > 0.5 and _paint.b > 0.4 or n == "taxi" or r.randf() < 0.3 else 0.45; var second: Color = PAINTS[["navy", "teal", "maroon", "green", "orange"][r.randi() % 5]]; if k == "snowplough": second = Color(0.55, 0.12, 0.01)
-	_put("roll", Vector4.ZERO); _put("paint", Vector4(_paint.r, _paint.g, _paint.b, metal)); _put("accent", Vector4(second.r, second.g, second.b, float(plate_style))); _guest = r.randf() < 0.35; _look = r.randf(); _film = lerpf(0.02, 0.16, r.randf() * r.randf())
+	var list: Array = FIXED.exotic if _now.group == "super" else FIXED.get(k, []); var n: String = _usual(r.randf()) if list.is_empty() else list[r.randi() % list.size()]; _paint = PAINTS[n]
+	var metal := 0.0 if _paint.r > 0.5 and _paint.b > 0.4 or n == "taxi" or n == "chalk" or r.randf() < 0.3 else 0.45; var second: Color = PAINTS[["navy", "teal", "maroon", "green", "orange"][r.randi() % 5]]; if k == "snowplough": second = Color(0.55, 0.12, 0.01)
+	_put("roll", Vector4.ZERO); _put("paint", Vector4(_paint.r, _paint.g, _paint.b, metal)); _put("accent", Vector4(second.r, second.g, second.b, float(plate_style))); _guest = r.randf() < 0.35; _look = r.randf(); 
+	# Age 0 new .. 1 twenty years: it decides dust, dull plastic, brake dust, chalky paint. Supercars are washed, vans and pickups worked with.
+	_age = pow(r.randf(), 1.25); if k == "sedan_old": _age = 0.55 + 0.45 * _age
+	elif _now.group == "super": _age *= 0.15
+	_film = lerpf(0.015, 0.10, r.randf() * r.randf()) + (0.16 if k in ["pickup", "van", "delivery_van", "box_truck", "sedan_old"] else 0.09) * _age * r.randf()
+	_put("more", Vector4(_layer.get(k, 0) if _layer.has(k) else -1.0, _age, r.randf(), 0.0))
+
+static func _usual(x: float) -> String:
+	x *= 101.0; for n: String in USUAL: x -= USUAL[n]; if x <= 0.0: return n
+	return "white"
 
 var _look := 0.5
 var _film := 0.05
+var _age := 0.3
 func _put(n: String, v: Vector4) -> void:          # sent only when it differs from what the renderer has
 	if _sent.get(n) == v: return
 	_sent[n] = v; for m: MeshInstance3D in _now.parts: m.set_instance_shader_parameter(n, v)

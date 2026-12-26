@@ -6,6 +6,7 @@ var gpu: P992AtmoGPU
 var esun := Color(0, 0, 0, 1)   # klux on a square surface, a = shade at the camera in use
 var esky := Color(0, 0, 0, 1)   # klux on level ground, a = kcd/m2 to picture value
 var shade := 1.0
+var bare := false                 # the engine makes no normals (core/speed_plan.gd, no_prepass): this pass works them out from the depth where it needs them
 var sun_dir := Vector3.UP
 var meter_on := false            # the light meter (shaders/meter.glsl), read back every METER_EVERY frames
 var met := Vector3.ZERO          # its last answer: mean log2 kcd/m2 of the surfaces ahead, weight, points used
@@ -50,11 +51,12 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var b: RenderSceneBuffersRD = data.get_render_scene_buffers()
 	var s: RenderSceneDataRD = data.get_render_scene_data()
 	var size := b.get_internal_size()
-	if size.x == 0 or not b.has_texture("forward_clustered", "normal_roughness"): return
+	var plain := bare or not b.has_texture("forward_clustered", "normal_roughness")
+	if size.x == 0: return
 	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	var set0 := UniformSetCacheRD.get_cache(_shader, 0, [_u(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [gpu._ubo])])
 	var set1 := UniformSetCacheRD.get_cache(_shader, 1, [_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(ST, 1, [_near, b.get_depth_layer(0)]),
-		_u(ST, 2, [_near, b.get_texture("forward_clustered", "normal_roughness")]), _u(ST, 3, [gpu._samp_c, gpu._rid.shadow]), _u(ST, 4, [gpu._samp_w, gpu._rid.ap])])
+		_u(ST, 2, [_near, b.get_depth_layer(0) if plain else b.get_texture("forward_clustered", "normal_roughness")]), _u(ST, 3, [gpu._samp_c, gpu._rid.shadow]), _u(ST, 4, [gpu._samp_w, gpu._rid.ap])])
 	var cam := s.get_cam_transform()
 	var inv := s.get_view_projection(0).inverse()
 	var m := Projection(Transform3D(cam.basis, Vector3.ZERO)) * inv
@@ -64,7 +66,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	_tick += 1
 	if _reading and _tick - _asked > LOST: _reading = false
 	if meter_on and not _reading and _tick % METER_EVERY == 0: _meter(b, pc.duplicate(), size)   # before the air is added: distance must not count as light
-	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 0, sv.x, sv.y, sv.z, 0])
+	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 1.0 if plain else 0.0, sv.x, sv.y, sv.z, 0])
 	var cl := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(cl, _pipe)
 	_rd.compute_list_bind_uniform_set(cl, set0, 0)

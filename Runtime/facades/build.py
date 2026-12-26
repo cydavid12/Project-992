@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Hand-finished fronts -> cache/facades/<slug>/<id>_lod<n>.glb + <id>.json + signs.png, and Runtime/facades/replace_<slug>.json (ids worldgen leaves out).
-  python3 Runtime/facades/build.py miami [id-prefix ...]      then: godot --headless --path Runtime/app --script Runtime/facades/godot/pack.gd -- miami
+  python3 Runtime/facades/build.py miami [id-prefix ...]  (--list: only the list of replaced houses, in seconds)       then: godot --headless --path Runtime/app --script Runtime/facades/godot/pack.gd -- miami
 Needs worldgen's cache/worldgen/<slug>/buildings.json and network.json (Runtime/worldgen/build.sh)."""
 import importlib, json, math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
 from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
+
+
+def _ring(q): q = np.array(q, float); return q[:-1] if np.allclose(q[0], q[-1]) else q
 
 
 class Site:
@@ -22,6 +25,7 @@ class Site:
         self.W = float(u.max() - u.min()); self.D = float(v.max() - v.min()); self.set_back = float(spec.get("set_back", 0.0))
         o = c + t * u.min() + n * (v.max() - self.set_back)
         self.gap = float((street[k] - c) @ n - v.max()) + self.set_back     # wall to the middle of the road
+        self.base = float(b["base"]); self.local = lambda q: [(float((p - c) @ t - u.min()), float(v.max() - (p - c) @ n) * -1.0 + self.set_back) for p in _ring(q)]; self.fp = self.local(fp)      # true outline in the front's frame, used by fx/coast.py
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
         self.H = float(spec.get("height") or b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
         self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
@@ -32,7 +36,7 @@ class Site:
 
 
 def main():
-    slug = sys.argv[1]; only = sys.argv[2:]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
+    slug = sys.argv[1]; listing = "--list" in sys.argv; only = [a for a in sys.argv[2:] if a != "--list"]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
@@ -50,6 +54,7 @@ def main():
         if pre not in getattr(place, "BUILDINGS", {}):      # a kit-drawn front stands for the lowest volume; towers and set-back floors behind it stay worldgen's, in the front's colours. Hand specifications already hold the whole height
             if "site" not in spec: keep += [q["id"] for q in parts.get(bid, []) if q["id"] not in spec.get("absorbed", ())]
             if "site" not in spec: paint[bid] = [spec.get("body", "#f5f3ec"), spec.get("trim", "#f7f5ee"), spec.get("accent", "#b9c7cc")]
+        if listing: continue
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
         s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
@@ -58,11 +63,11 @@ def main():
         json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
                    "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
-    sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
-    for f in os.listdir(out):      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
+    if not listing: sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
+    for f in os.listdir(out) if not listing else []:      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
         if f != "signs.png" and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
-    if rows: place.rows_save(os.path.join(out, "tower_rows.bin"))
-    ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])]
+    if rows and not listing: place.rows_save(os.path.join(out, "tower_rows.bin"))
+    ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])] + [i for s in specs.values() for i in s.get("also", [])]      # also: houses that share one mesh with the first of them
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids), "keep": sorted(keep), "paint": dict(sorted(paint.items()))}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 
 

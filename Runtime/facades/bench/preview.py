@@ -7,7 +7,7 @@ from PIL import Image
 from embreex import rtcore_scene as S
 from embreex.mesh_construction import TriangleMesh
 CT = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}; NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
-GLASS = ("pane", "window", "facade", "rail_glass"); SKIP = ("glow", "shade", "bulb", "neon")
+GLASS = ("pane", "window", "facade", "rail_glass", "vitrine", "tower_face"); SKIP = ("glow", "shade", "bulb", "neon")
 
 
 def load(a):

@@ -25,7 +25,7 @@ func _keep(r: Resource, n: String) -> void:
 
 func _materials() -> void:
 	var sh := {}
-	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp", "shade", "bulb", "tower_face", "tower_rail", "tower_solid"]:
+	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "glow", "lamp", "shade", "bulb", "tower_face", "tower_rail", "tower_solid", "coast", "vitrine", "rail"]:
 		var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % n)); _keep(s, "s_" + n); sh[n] = s
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
@@ -34,12 +34,13 @@ func _materials() -> void:
 		"metal": ["solid", {"rough": 0.5, "metal": 0.0}], "chrome": ["solid", {"rough": 0.2, "metal": 1.0, "dirt": 0.1}], "solid_matt": ["solid", {"rough": 0.85, "metal": 0.0}],
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
 		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}],
-		"tower_face": ["tower_face", {}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}]}
+		"tower_face": ["tower_face", {}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}],
+		"coast": ["coast", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}], "vitrine": ["vitrine", {}], "rail": ["rail", {}]}      # Mid-Beach (fx/coast.py)
 	if FileAccess.file_exists(src.path_join("tower_rows.bin")):      # downtown's kinds of walls: 8 texels a row, 8 rows side by side (places/tower.py)
 		var rb := FileAccess.get_file_as_bytes(src.path_join("tower_rows.bin")); var rt := ImageTexture.create_from_image(Image.create_from_data(64, rb.size() / 1024, false, Image.FORMAT_RGBAF, rb)); _keep(rt, "t_tower_rows"); defs["tower_face"][1]["row_t"] = rt
 	for n: String in defs:
 		var m := ShaderMaterial.new(); m.shader = sh[defs[n][0]]; m.resource_name = n
-		if not defs[n][0] in ["neon", "glow", "lamp", "shade", "bulb", "tower_rail"]: m.set_shader_parameter("noise_t", noise)
+		if not defs[n][0] in ["neon", "glow", "lamp", "shade", "bulb", "tower_rail", "rail"]: m.set_shader_parameter("noise_t", noise)
 		for k: String in defs[n][1]: m.set_shader_parameter(k, defs[n][1][k])
 		if n == "glow": m.render_priority = 2
 		if n == "bulb": m.render_priority = 3
