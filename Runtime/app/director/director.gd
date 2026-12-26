@@ -112,6 +112,45 @@ func take(id: int) -> bool:
 	return false
 
 
+## And gives one back that only drove by: {id, kind, x, y, z, yaw, speed} as in traffic(). It goes on in the lane it is in. False when it stands in no lane, or no place is free.
+func give(q: Dictionary) -> bool:
+	if core == null:
+		return false
+	var g: RefCounted = core.graph
+	var at := Vector2(q.x, q.z)
+	var way := Vector2(-sin(q.yaw), -cos(q.yaw))
+	var lane := -1
+	var s := 0.0
+	var best := 0.45
+	for e: int in g.edges_near(q.x, q.z, 14.0):
+		for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+			var u: float = g.lane_len[l] * 0.5
+			for n in 12:
+				var p: Vector3 = g.pos(l, u)
+				var d: float = (at - Vector2(p.x, p.z)).dot(g.dir(l, u))
+				u = clampf(u + d, 0.0, g.lane_len[l])
+				if absf(d) < 0.05:
+					break
+			var p: Vector3 = g.pos(l, u)
+			var off := at.distance_to(Vector2(p.x, p.z))
+			if off < best and absf(p.y - float(q.y)) < 2.5 and way.dot(g.dir(l, u)) > 0.99 and u > 6.0 and u < g.lane_len[l] - 6.0:
+				best = off
+				lane = l
+				s = u
+	if lane < 0:
+		return false
+	for i in range(1, World.Sim.CAP):
+		if core.sim.on[i] == 0:
+			core.sim.place(i, q.kind, lane, s + World.Sim.KINDS[q.kind][0] * 0.5, q.speed)
+			core.sim.seed_of[i] = q.id
+			var r := _mid(core.sim.pose(i, 1.0), World.Sim.KINDS[q.kind][0] * SHARE)
+			var more: float = (at - Vector2(r.x, r.z)).dot(way)
+			core.sim.odo[i] += more
+			core.sim.odo0[i] += more
+			return true
+	return false
+
+
 func signals(radius: float) -> Array:
 	if core == null:
 		return []

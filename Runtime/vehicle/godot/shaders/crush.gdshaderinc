@@ -2,9 +2,7 @@
 // Two dents at most: a point on the outline, the way the push went, how deep. Metal gives over a zone longer than the dent, so no surface passes another.
 instance uniform vec4 crush_a = vec4(0.0);      // x, z on the outline (m), angle of the push = atan(dx, dz), depth (m)
 instance uniform vec4 crush_b = vec4(0.0);
-instance uniform vec4 sway = vec4(0.0);         // pitch, roll (rad), heave (m), livery: 1 police
-varying float v_crush;                          // metres this point was pushed
-varying float v_shock;                          // how hard the glass here was shaken
+instance uniform vec4 sway = vec4(0.0);         // pitch, roll (rad), heave (m)
 float ch13(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float cnoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(ch13(i), ch13(i + vec3(1, 0, 0)), f.x), mix(ch13(i + vec3(0, 1, 0)), ch13(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ch13(i + vec3(0, 0, 1)), ch13(i + vec3(1, 0, 1)), f.x), mix(ch13(i + vec3(0, 1, 1)), ch13(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -18,16 +16,18 @@ vec3 pushed(vec3 p, vec4 c, inout float much) {
 	p.y += c.w * (0.42 * fold * smoothstep(0.62, 0.85, p.y) * (0.45 + n) + 0.16 * (m - 0.5) * share); much = max(much, go); return p; }
 vec3 bent(vec3 p, inout float much) { return pushed(pushed(p, crush_a, much), crush_b, much); }
 vec3 leaning(vec3 p) { float s = sin(sway.x), k = cos(sway.x); p.y -= 0.35; p.yz = vec2(p.y * k - p.z * s, p.y * s + p.z * k); s = sin(sway.y); k = cos(sway.y); p.xy = vec2(p.x * k - p.y * s, p.x * s + p.y * k); p.y += 0.35 + sway.z; return p; }
-void damage(inout vec3 p, inout vec3 n, float code, vec2 at) {
-	v_crush = 0.0; v_shock = 0.0; int part = int(code * 255.0 + 0.5); bool wheel = part == 1 || part == 2;
+// Gives back how many metres this point was pushed and how hard the glass here was shaken.
+vec2 damage(inout vec3 p, inout vec3 n, float code, vec2 at) {
+	vec2 hurt = vec2(0.0); int part = int(code * 255.0 + 0.5); bool wheel = part == 1 || part == 2;
 	if (crush_a.w > 0.004) {
 		float much = 0.0;
 		if (wheel) { vec3 c = vec3(floor(at.x) * 0.01, 0.5, at.y); vec3 d = bent(c, much) - c; d.y = 0.0; p += d * 0.55; }
 		else if (part == 0) {
 			vec3 t = normalize(abs(n.y) < 0.9 ? cross(vec3(0.0, 1.0, 0.0), n) : cross(vec3(1.0, 0.0, 0.0), n)), b = cross(n, t); float x = 0.0; vec3 o = bent(p, much); vec3 f = cross(bent(p + t * 0.03, x) - o, bent(p + b * 0.03, x) - o);
 			if (dot(f, f) > 1e-12) n = normalize(f);
-			v_shock = max(smoothstep(1.9, 0.2, distance(p.xz, crush_a.xy)) * smoothstep(0.16, 0.42, crush_a.w), smoothstep(1.9, 0.2, distance(p.xz, crush_b.xy)) * smoothstep(0.16, 0.42, crush_b.w)); p = o; v_crush = much;
+			hurt.y = max(smoothstep(1.9, 0.2, distance(p.xz, crush_a.xy)) * smoothstep(0.16, 0.42, crush_a.w), smoothstep(1.9, 0.2, distance(p.xz, crush_b.xy)) * smoothstep(0.16, 0.42, crush_b.w)); p = o; hurt.x = much;
 		}
 	}
 	if (!wheel && dot(sway, sway) > 1e-9) { p = leaning(p); vec3 z = leaning(vec3(0.0)); n = leaning(n) - z; }
+	return hurt;
 }

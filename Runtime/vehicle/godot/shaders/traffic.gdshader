@@ -5,7 +5,8 @@ render_mode cull_back, specular_schlick_ggx;
 uniform float lamp_gain = 1.0;
 varying vec3 v_nrm;
 varying flat vec3 v_axle;              // middle of the wheel this point belongs to
-void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_axle = vec3(floor(UV.x) * 0.01, fract(UV.x), UV.y); if (int(look[v_id].z + 0.5) == 6) plate_size(VERTEX, UV); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); damage(VERTEX, NORMAL, COLOR.b, UV); }
+varying float v_crush;                 // metres this point was pushed in an accident
+void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_axle = vec3(floor(UV.x) * 0.01, fract(UV.x), UV.y); if (int(look[v_id].z + 0.5) == 6) plate_size(VERTEX, UV); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); v_crush = damage(VERTEX, NORMAL, COLOR.b, UV).x; }
 void fragment() {
 	int id = v_id;
 	 vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
@@ -47,8 +48,6 @@ void fragment() {
 		if (tread) { float row = floor(q.x / 0.034 + 0.5); float s = fract(a * 74.0 + row * 0.37 + q.x * 9.0); shade = 1.0 - 0.75 * near * smoothstep(0.20, 0.12, min(s, 1.0 - s)) - 0.25 * (1.0 - near); c = vec3(0.030, 0.029, 0.028); }
 		else { float rib = smoothstep(0.35, 0.5, abs(fract(r * 24.0) - 0.5)); shade = 1.0 - 0.30 * near * rib * step(0.80, r); c = mix(vec3(0.016), vec3(0.045, 0.042, 0.038), 0.25 + 0.5 * age * mott); if (r > 0.74 && r < 0.80) shade = 1.0 - 0.18 * near * step(0.5, fract(a * 160.0)) * step(0.4, fract(a * 5.0)); }
 		rough = 0.86; }
-	if (sway.w > 0.5 && mode == 1) {                              // police: white, a slanting two-colour band along the flank
-		float b_up = p.y - 0.06 * p.z, band = smoothstep(0.60 - px, 0.60 + px, b_up) * smoothstep(0.80 + px, 0.80 - px, b_up), thin = smoothstep(0.82 - px, 0.82 + px, b_up) * smoothstep(0.85 + px, 0.85 - px, b_up); c = mix(vec3(0.60, 0.60, 0.59), vec3(0.012, 0.035, 0.13), band); c = mix(c, vec3(0.45, 0.27, 0.03), thin); metal = 0.0; }
 	if (v_crush > 0.002) {                                        // scraped to primer and bare metal along the folds, lamps out
 		float w = smoothstep(0.03, 0.16, v_crush), g = cnoise(p * vec3(9.0, 34.0, 9.0)), h2 = cnoise(p * 5.0 + 3.0); float raw = w * smoothstep(0.52, 0.62, g * 0.6 + h2 * 0.5); c = mix(c, vec3(0.30, 0.30, 0.31), raw); metal = mix(metal, 0.55, raw); rough = mix(rough, 0.5, max(raw, w * 0.25)); coat *= 1.0 - max(raw, w * 0.35); c *= 1.0 - 0.45 * w * smoothstep(0.45, 0.2, h2); glow *= 1.0 - smoothstep(0.05, 0.12, v_crush); }
 	// Road film: heavy at the sills, streaky, thinning upward; a little settles on what faces the sky. Rain makes it dark and glossy.

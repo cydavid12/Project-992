@@ -614,6 +614,8 @@ func _drive(i: int, dt: float) -> void:
 			var b := _blocked(t, g.beside(l, s, t) if t != l else s)
 			if b < 200.0:
 				vt = minf(vt, sqrt(56.0 + 3.0 * maxf(b - 12.0, 0.0)))
+	if ego and sight < 1e8:                                  # an accident, on whatever side: brakes early and passes it slowly
+		vt = minf(vt, sqrt(64.0 + 2.2 * maxf(sight - 14.0, 0.0)))
 	var look := vi * vi / 2.6 + vi * 3.0 + 20.0
 	var acc := 9.0
 	var gap := 1e9
@@ -1352,12 +1354,16 @@ func _ahead(l: int, s: float, i: int) -> Vector2:
 # ------------------------------------------------------------------ guests: things on the road that the cast draws
 var guests: Array = []                   # {x, z, yaw, speed, length, width, hazard}, set from outside
 var _hazard := {}                        # lane -> [[from, to], ..]
+var sight := 1e9                         # metres to a wreck somebody would look at
 
 
 func _seat_guests() -> void:
 	_hazard.clear()
+	sight = 1e9
 	for k in mini(guests.size(), GUESTS):
 		var q: Dictionary = guests[k]
+		if q.get("look", false) and q.ahead_m > -6.0:
+			sight = minf(sight, maxf(q.ahead_m, 0.0))
 		var i := CAP + k
 		v[i] = 0.0 if q.get("hazard", false) else float(q.get("speed", 0.0))
 		ln[i] = float(q.get("length", 4.6))

@@ -128,7 +128,7 @@ func drive(s: Dictionary, delta: float) -> void:
 	if s.has("dents"):                                    # crash: up to two of (x, z, angle, depth), see crush.gdshaderinc
 		var q: Array = s.dents; _put("crush_a", q[0] if q.size() > 0 else Vector4.ZERO); _put("crush_b", q[1] if q.size() > 1 else Vector4.ZERO)
 	elif float(s.get("crumple", 0.0)) > 0.01: _put("crush_a", Vector4(0.25, -float(info.get("L", 4.6)) * 0.5, 0.0, 0.5 * float(s.crumple)))
-	if s.has("lean"): _put("sway", s.lean)                # pitch, roll, heave, livery
+	if s.has("lean"): _put("sway", s.lean)                # pitch, roll, heave
 
 func _light(lit: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null; var near := lit > 0.1 and cam != null and cam.global_position.distance_to(global_position) < beams_near

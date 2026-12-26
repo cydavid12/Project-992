@@ -11,7 +11,7 @@ const WIDTH := 12                        # numbers per sample: x z yaw speed ste
 const LONGEST := 24.0
 const FREE := 2.0                        # no corner of a wreck comes nearer than this to the middle of the Porsche's way; half of the Porsche is 0.95
 const SOFT := {"front": 8.0e5, "rear": 6.5e5, "side": 4.5e5}      # N per metre of crushed sheet metal over a contact 1.5 m wide, for a 1500 kg car
-const MASS := {"compact": 1200.0, "hatch": 1300.0, "sedan": 1550.0, "estate": 1650.0, "suv": 1900.0, "suv_large": 2300.0, "van": 2200.0, "delivery_van": 3200.0, "box_truck": 7500.0, "city_bus": 13000.0, "coach": 15000.0, "exotic_mid": 1550.0, "exotic_gt": 1650.0}
+const MASS := {"compact": 1200.0, "hatch": 1300.0, "sedan": 1550.0, "estate": 1650.0, "sedan_old": 1500.0, "pickup": 2300.0, "taxi_yellow": 1600.0, "taxi_suv": 1950.0, "suv": 1900.0, "suv_large": 2300.0, "van": 2200.0, "delivery_van": 3200.0, "box_truck": 7500.0, "city_bus": 13000.0, "coach": 15000.0, "exotic_mid": 1550.0, "exotic_gt": 1650.0}
 
 class Car extends RefCounted:
 	var id := 0; var kind := "sedan"; var seed_ := 0; var role := "by"
@@ -42,6 +42,8 @@ var t0 := -1.0                           # the mistake happens
 var first := -1.0                        # first contact, or the moment the tail is lost
 var rest := -1.0                         # everybody stands
 var refused := ""
+var energy := PackedFloat32Array()       # joules at every sample: all motion and what the bent metal still gives back, less what the engines put in. It can only fall
+var _engine := 0.0
 var debris := {}                         # story "shed": where the load leaves the lorry: {t, x, z, v}
 var _pairs := {}
 var _by := {}
@@ -215,6 +217,7 @@ func _tyres(c: Car, dt: float) -> void:
 			fl = -signf(vl) * minf(c.brake * most, cap * absf(vl)) + (c.push * c.m * (0.5 if q == 0 else 0.5) if story != "spin" or c.role != "a" else (c.push * c.m if q == 1 else 0.0)) - vl * c.m * 0.006
 			var sum := sqrt(fl * fl + fs * fs)
 			if sum > most: fl *= most / sum; fs *= most / sum
+			_engine += maxf(fl * vl, 0.0) * dt
 			slip = maxf(absf(sin(al)) * sp - 0.9, 0.0) * 1.2 + (0.22 * sp if c.brake > 0.85 else 0.0)
 			if q == 1 and c.rear_grip < 0.6 and c.push > 2.0: slip = maxf(slip, 3.0)
 		if q == 0: c.slip_f = slip
@@ -225,7 +228,7 @@ func _tyres(c: Car, dt: float) -> void:
 func _touch(i: int, j: int, a: Car, b: Car, dt: float) -> void:
 	var poly := _overlap(a, b); var key := i * 16 + j; var mem: Dictionary = _pairs.get(key, {})
 	if poly.size() < 3:
-		if not mem.is_empty() and not mem.get("open", false): mem.open = true; mem.until = t
+		if not mem.is_empty() and not mem.get("open", false): mem.open = true; mem.until = t; mem.hold = 0.0
 		return
 	var c := Vector2.ZERO
 	for p in poly: c += p
@@ -241,12 +244,13 @@ func _touch(i: int, j: int, a: Car, b: Car, dt: float) -> void:
 	mem.open = false
 	var n := _axis(a if int(mem.axis) < 2 else b, int(mem.axis) % 2); if ab.dot(n) < 0.0: n = -n
 	var pen := _span(a, n) + _span(b, n) - absf(ab.dot(n))
+	mem.hold = 0.0
 	if pen <= 0.0: return
 	var tn := Vector2(-n.y, n.x); var lo := 1e9; var hi := -1e9
 	for p in poly: var u := p.dot(tn); lo = minf(lo, u); hi = maxf(hi, u)
 	var wide := clampf((hi - lo) / 1.5, 0.35, 1.0); var ka := _stiff(a, n) * wide; var kb := _stiff(b, -n) * wide; var k := ka * kb / (ka + kb); var was: float = mem.crush
 	mem.crush = maxf(was, pen); var force := k * pen if pen >= was else maxf(0.0, k * was - 15.0 * k * (was - pen))
-	var h: Dictionary = hits[mem.hit]; h.nx = n.x; h.nz = n.y
+	mem.hold = force * force / (30.0 * k); var h: Dictionary = hits[mem.hit]; h.nx = n.x; h.nz = n.y
 	_shove(a, b, c, n, force, dt, h)
 	if mem.crush > was: _dent(a, c, -n, mem.crush * kb / (ka + kb)); _dent(b, c, n, mem.crush * ka / (ka + kb))
 
@@ -312,6 +316,10 @@ func _solid(i: int, c: Car, dt: float) -> void:
 
 # ---------------------------------------------------------------- the record
 func _note() -> void:
+	var sum := -_engine
+	for m: Dictionary in _pairs.values(): sum += float(m.get("hold", 0.0))
+	for c in cars: sum += 0.5 * c.m * (c.vx * c.vx + c.vz * c.vz) + 0.5 * c.inertia * c.w * c.w
+	energy.append(sum)
 	for c in cars:
 		var dt := 1.0 / RATE; var s := sin(c.yaw); var k := cos(c.yaw); var ax := (c.vx - c.lvx) / dt; var az := (c.vz - c.lvz) / dt; c.lvx = c.vx; c.lvz = c.vz; var al := clampf(-ax * s - az * k, -22.0, 22.0); var ar := clampf(ax * k - az * s, -22.0, 22.0)
 		for q in 2:

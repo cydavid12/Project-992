@@ -34,6 +34,12 @@ func _init() -> void:
 		if not opt.has("seed"): ok(good >= most / 2, "%s finds a course in at least half of the places" % story)
 	print("P992 crash tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
+## The largest rise of the energy against the lowest value before it, as a share of what there was in the beginning.
+static func gain(p: CrashPlan) -> float:
+	var low := 1e18; var most := 0.0
+	for e in p.energy: low = minf(low, e); most = maxf(most, e - low)
+	return most / maxf(p.energy[0], 1.0)
+
 func _tell(p: CrashPlan) -> void:
 	print("mistake ", p.t0, " first ", p.first, " rest ", p.rest, " aim ", p._aim, " late ", p._late, " ", p.refused)
 	for h: Dictionary in p.hits: print(h)
@@ -61,7 +67,7 @@ func _judge(p: CrashPlan, what: String) -> void:
 		for k in p.samples():
 			var q := p.at(i, k / 60.0); least = minf(least, q[0] * side - absf(sin(q[2])) * p.cars[i].hl - absf(cos(q[2])) * p.cars[i].hw)
 			if k > 0: var o := p.at(i, (k - 1) / 60.0); jump = maxf(jump, Vector2(q[0] - o[0], q[1] - o[1]).length())
-	ok(least >= 1.95, what + ": the Porsche's lane stays free, %.2f m" % least); ok(jump < 0.8, what + ": nothing jumps, %.2f m" % jump)
+	ok(gain(p) < 0.004, what + ": energy never grows, %.2f %% of it did" % (gain(p) * 100.0)); ok(least >= 1.95, what + ": the Porsche's lane stays free, %.2f m" % least); ok(jump < 0.8, what + ": nothing jumps, %.2f m" % jump)
 	for i in p.cars.size():
 		for e: Dictionary in p.cars[i].dents: ok(e.d < 0.95, what + ": no car folds up, %.2f" % e.d)
 		for j in range(i + 1, p.cars.size()):

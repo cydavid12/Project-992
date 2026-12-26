@@ -7,7 +7,7 @@ var opt := {}
 var road := Road.new(); var ev: CastEvents; var cam: Camera3D; var ego := 0.0; var speed := 19.0; var now := 0.0; var nodes := {}; var night := 0.0; var wet := 0.0; var bad := 0
 
 ## Stands in for the road graph and the director.
-class Road extends RefCounted:
+class Road extends Node:
 	var edge_lane0 := PackedInt32Array([0, 1, 2, 3]); var edge_lanes := PackedInt32Array([1, 1, 1, 1]); var lane_len := PackedFloat32Array([6000, 6000, 6000, 6000]); var lane_speed := PackedFloat32Array([20, 20, 20, 20]); var urban := false; var left := false
 	var cars: Array = []; var told: Array = []; var me := 0.0; var core := {"graph": self, "solids": null}; var taken := 0
 	func edges_near(_x: float, _z: float, _r: float) -> Array: return [0, 1, 2, 3]
@@ -31,7 +31,7 @@ class Road extends RefCounted:
 				if o.id is int and o.id == q.id or absf(o.x - q.x) > 2.3: continue
 				var d: float = (q.z - o.z) * s - 5.0
 				if d > -3.0 and d < gap: gap = d; v = 0.0 if o.get("hazard", false) else o.speed
-			var star := 3.0 + q.speed * 1.0 + q.speed * (q.speed - v) / 3.5; var a := 1.4 * (1.0 - pow(q.speed / (14.0 + q.lane), 4.0) - pow(maxf(star, 0.0) / maxf(gap, 0.4), 2.0)); q.brake = 1.0 if a < -0.6 or q.speed < 0.1 else 0.0; q.speed = clampf(q.speed + maxf(a, -8.0) * dt, 0.0, 30.0); q.z -= s * q.speed * dt
+			var star: float = 3.0 + q.speed * 1.0 + q.speed * (q.speed - v) / 3.5; var a: float = 1.4 * (1.0 - pow(q.speed / (14.0 + q.lane), 4.0) - pow(maxf(star, 0.0) / maxf(gap, 0.4), 2.0)); q.brake = 1.0 if a < -0.6 or q.speed < 0.1 else 0.0; q.speed = clampf(q.speed + maxf(a, -8.0) * dt, 0.0, 30.0); q.z -= s * q.speed * dt
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): opt[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1)
@@ -41,7 +41,8 @@ func _ready() -> void:
 
 func _world(sd: int, id: String) -> void:
 	for n: Node in nodes.values(): n.free()
-	nodes = {}; road = Road.new(); ego = 0.0; now = 1.0e6; road.fill(26, sd, ["sedan", "suv"]); if ev: ev.free()
+	nodes = {}; if is_instance_valid(road): road.free()
+	road = Road.new(); ego = 0.0; now = 1.0e6; road.fill(26, sd, ["sedan", "suv"]); if ev: ev.free()
 	ev = CastEvents.new(); add_child(ev); ev.at_m = -3.0; _tick(1.0 / 30.0); ev._offer({"id": id, "t0": now, "t1": now + 30.0, "distance": 100.0, "bearing": 0.0, "side": 1, "seed": sd, "tags": ["crash"]})
 
 func _scene() -> CastCrash:

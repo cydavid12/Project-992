@@ -81,7 +81,7 @@ func showing() -> Array:
 
 func open(dir: String) -> void:
 	for k: String in _on.keys(): _end(k)
-	_done = {}; _pending = {}; _line = []; _height = []; at_m = -1.0; _trail = []; _water = {}; _ledges = []; var d := CastStore.read(dir.path_join("cast.p9ca"))
+	_called = 0.0; _done = {}; _pending = {}; _line = []; _height = []; at_m = -1.0; _trail = []; _water = {}; _ledges = []; var d := CastStore.read(dir.path_join("cast.p9ca"))
 	if d.is_empty(): return
 	var w: PackedFloat32Array = d.get("water_xz", PackedFloat32Array())
 	for i in w.size() / 2: _water[Vector2i(floori(w[i * 2] / 60.0), floori(w[i * 2 + 1] / 60.0))] = Vector2(w[i * 2], w[i * 2 + 1])
@@ -100,11 +100,12 @@ func can(id: String) -> bool:
 	if s.do == "ride" and not CastActor.exists("cyclist0"): return false
 	for n: String in s.get("cars", []) + ([s.car] if s.has("car") else []): if not CastEvents.has_car(n): return false
 	if s.do == "car" and _busy(s): return false
-	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"]): return false
+	if s.do == "wreck" and (ctx.graph == null or _on.values().any(func(q: Dictionary) -> bool: return q.do == "wreck")): return false
+	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "wreck" and not q.get("wait", false)): return false
 	return at_m < 0.0 or [0.0, 50.0, 100.0, 150.0, 200.0].any(func(m: float) -> bool: return _spot_at(id, at_m + m))
 
 ## A visitor in our direction, a wreck and people on the road never share the street.
-func _busy(s: Dictionary) -> bool: return _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "car" and (q.way != "oncoming" and s.way != "oncoming" or q.way == s.way))
+func _busy(s: Dictionary) -> bool: return _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "wreck" and not q.get("wait", false) or q.do == "car" and (q.way != "oncoming" and s.way != "oncoming" or q.way == s.way))
 ## Numbers of the roof edges round a point: the city has 5,700 of them, and looking at all took milliseconds.
 func roofs(x: float, z: float, r: float, cells := _roofs) -> PackedInt32Array:
 	var out := PackedInt32Array()
@@ -134,6 +135,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 		if _ahead.size() > 2: _ahead[0] = _ahead[1] * 2.0 - _ahead[2]      # the lane, not the car in it: while the Porsche changes lanes the line had a kink
 	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e, true)
 	_where_on_path()
+	if _called > 0.0 and ctx.now >= _called: _police_comes()
 	for k: String in _pending.keys():
 		if ctx.now > _pending[k][1]:
 			if not missed.has(_pending[k][0].id): missed[_pending[k][0].id] = "no fitting place in time"
@@ -211,7 +213,7 @@ func _offer(e: Dictionary, first := false) -> void:
 	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + PATIENCE.get(s.do, 40.0), ctx.now + 0.3]
 	if not _on_spot(e.id): missed[e.id] = "waits for its stretch"; return
 	if s.do == "car" and _busy(s): return
-	if s.do in ["crash", "wreck", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "wreck", "folk", "car", "ride", "cross"] and not q.get("wait", false)): return      # one at a time on the road
+	if s.do in ["crash", "wreck", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "wreck", "folk", "car", "ride", "cross"] and not q.get("wait", false) and s.do != "wreck"): return      # one at a time on the road
 	if s.has("a"):
 		if not CastActor.exists(s.a): _done[k] = true; _pending.erase(k); missed[e.id] = "not built"; _failed(e.id); return
 		if not CastActor.ready_to_open(s.a): CastActor.prepare(s.a); return                  # comes a moment later, without a hitch
@@ -439,6 +441,13 @@ func _ribbon(s: Dictionary, p: Vector3) -> void:
 	for i in 90: s.ribbon.put(i, (past[i] as Vector3) - w if i < past.size() else Vector3(0, -99, 0), 0.7, Color(0.1, 1.6, 2.6) * pow(float(i) / maxf(past.size(), 1.0), 1.6))
 
 # ---------------------------------------------------------------- crashes
+## Somebody has telephoned: some seconds after we have passed an accident a police car comes towards us with its lights on, as soon as the road has a place for it.
+var _called := 0.0; var _call_ends := 0.0
+func _police_comes() -> void:
+	if ctx.now > _call_ends or ctx.now < _called - 60.0: _called = 0.0; return
+	_called = ctx.now + 1.0
+	if _on.is_empty() and can("police_oncoming") and _plan and _plan.has_method("play"): _called = 0.0; _plan.play("police_oncoming", ctx.now)
+
 ## Accidents out of the real traffic, worked out live (crash.gd). The older recorded ones follow below.
 func _open_wreck(s: Dictionary) -> String:
 	if not ctx.reacts or ctx.graph == null or not ResourceLoader.exists("res://vehicle/traffic/sedan.tscn"): return "traffic cannot react yet"
@@ -446,7 +455,8 @@ func _open_wreck(s: Dictionary) -> String:
 func _run_wreck(s: Dictionary, delta: float, traffic: Array) -> bool:
 	var on: bool = s.scene.run(delta, traffic)
 	if s.wait and s.scene.state == "play": s.wait = false; s.t = 0.0
-	if not on and s.wait: missed[s.id] = s.scene.why
+	if not on and s.wait: missed[s.id] = s.scene.why; _failed(s.id)
+	elif not on and not s.scene.after: _called = ctx.now + 10.0; _call_ends = ctx.now + 120.0
 	return on
 
 ## A lane beside ours in our direction at s metres ahead: its sideways distance, 0 if none.

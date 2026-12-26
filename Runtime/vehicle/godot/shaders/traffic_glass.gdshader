@@ -4,8 +4,9 @@ render_mode blend_premul_alpha, depth_draw_never, cull_back, specular_schlick_gg
 #include "crush.gdshaderinc"
 varying vec3 v_nrm;
 varying vec4 v_under;                  // soft shade on the road: place from the middle, half size, metres
-void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_under = vec4(0.0);
-	if (look[v_id].z > 14.5) { vec2 h = vec2(COLOR.g * 3.0, COLOR.a * 10.0) + 0.28; v_under = vec4(UV * h, h); VERTEX.xz += sign(UV) * 0.28; vec3 to = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX; VERTEX += to * min(0.006, 0.25 / length(to)); v_crush = 0.0; v_shock = 0.0; } else damage(VERTEX, NORMAL, 0.0, UV); }       // a little towards the eye, so that the road never cuts it
+varying float v_shock;                 // how hard the glass here was shaken in an accident
+void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_under = vec4(0.0); v_shock = 0.0;
+	if (look[v_id].z > 14.5) { vec2 h = vec2(COLOR.g * 3.0, COLOR.a * 10.0) + 0.28; v_under = vec4(UV * h, h); VERTEX.xz += sign(UV) * 0.28; vec3 to = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX; VERTEX += to * min(0.006, 0.25 / length(to)); } else v_shock = damage(VERTEX, NORMAL, 0.0, UV).y; }       // a little towards the eye, so that the road never cuts it
 void fragment() {
 	int id = v_id;
 	if (look[id].z > 14.5) { vec2 d = v_under.zw - abs(v_under.xy); ALBEDO = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0; METALLIC = 0.0; ALPHA = 0.90 * smoothstep(0.0, 0.62, d.x) * smoothstep(0.0, 0.70, d.y); PREMUL_ALPHA_FACTOR = 1.0; } else {
