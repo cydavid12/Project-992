@@ -2,6 +2,7 @@ class_name PorscheCar extends Node3D
 ## The Porsche: detail levels, wheels, steering, springs, lamps, weather states and spray. Interface: Runtime/vehicle/API.md.
 ## Origin on the road between the axles, front to -Z. drive(state, delta) once per frame with the director's ego dictionary plus night and wetness.
 const CAR := 2                    # render layer of the car: the app's reflection probe leaves it out
+const Headlamps := preload("headlamps.gd")
 const DIR := "res://vehicle/assets/"
 const WB := 2.457
 const RADIUS := {"F": 0.342, "R": 0.359}          # rolling radius: wheel turns = road covered / this
@@ -34,6 +35,7 @@ var _lamp: Array[ShaderMaterial] = []
 var _glow := PackedVector4Array()
 var _info := {}
 var _beams: Array[SpotLight3D] = []
+var _patch: Decal
 var _small := {}
 var _angle := {"FL": 0.0, "FR": 0.0, "RL": 0.0, "RR": 0.0}
 var _spring := {"heave": Vector2.ZERO, "pitch": Vector2.ZERO, "roll": Vector2.ZERO}
@@ -144,23 +146,12 @@ func set_lod(lod: int) -> void:
 	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
 
 func _lights() -> void:
-	for side: float in [1.0, -1.0]:
-		var b := SpotLight3D.new(); b.position = Vector3(0.70 * side, 0.685, -(3.02 - WB / 2)); b.rotation = Vector3(deg_to_rad(-1.6), deg_to_rad(-1.5 * side), 0)
-		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 2.0 if physical else 1.3; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = _beam(); b.shadow_enabled = side > 0
-		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~CAR; body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
-	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 4.0], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.95, 0.88), 0.5]]:
+	var b: SpotLight3D = Headlamps.spot(CAR, physical); b.position.z = -(3.02 - WB / 2); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
+	_patch = Headlamps.patch(3.02 - WB / 2, CAR); add_child(_patch)
+	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 2.6], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.89, 0.76), 0.5]]:
 		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.0 if d[0] in ["tail", "plate"] else 0.3;       # a lamp strip and a plate lamp mirrored as one dot give themselves away
 		if d[0] == "tail": o.light_cull_mask = 0xFFFFFFFF & ~CAR           # the bar lies flush and shines backwards: it reddens the road, not its own panels
 		body.add_child(o); _small[d[0]] = o
-
-## Dipped beam: flat cut-off with the raised step on the right, bright just under the line.
-static func _beam() -> ImageTexture:
-	var im := Image.create(256, 256, false, Image.FORMAT_L8)
-	for y in 256: for x in 256:
-		var u := (x - 127.5) / 127.5; var v := (y - 127.5) / 127.5; var cut := -clampf(u, 0.0, 0.25) * 0.26
-		var i := smoothstep(cut - 0.008, cut + 0.012, v) * (exp(-absf(u) * 2.2) * exp(-maxf(v - cut, 0.0) * 7.0) + 0.16 * exp(-u * u * 2.5) * exp(-maxf(v, 0.0) * 2.6)) + 0.004
-		im.set_pixel(x, y, Color(i, i, i) * smoothstep(1.0, 0.75, Vector2(u, v).length()))
-	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
 
 func _shadow() -> void:
 	var d := Decal.new(); d.texture_albedo = load(DIR + "ground.png"); d.size = Vector3(3.4, 0.5, 6.4); d.position = Vector3(0, 0.0, 0); d.cull_mask = 0xFFFFFFFF & ~CAR; d.upper_fade = 0.01; d.lower_fade = 0.01; d.albedo_mix = 0.92; d.name = "GroundShade"; add_child(d)
@@ -266,11 +257,12 @@ func _push(night := 0.0) -> void:
 	var low := snappedf(global_position.y, 0.0005) if is_inside_tree() else 0.0
 	if _new("contact_y", low): for t in _tyres: t.set_shader_parameter("contact_y", low)
 	if _new("disc_heat", snappedf(_heat, 0.002)): for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
-	for b in _beams: _shine(b, 14.0, 78500.0, channels.head); b.visible = channels.head > 0.01
-	_shine(_small.tail, 0.25, 1000.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
+	for b in _beams: _shine(b, 23.0, Headlamps.PEAK * PI, channels.head); b.visible = channels.head > 0.01
+	_patch.visible = channels.head > 0.01 and physical; _patch.emission_energy = Headlamps.patch_energy(channels.head * lamp_gain, wet)
+	_shine(_small.tail, 0.12, 330.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
 	for o: OmniLight3D in _small.values(): o.visible = float(o.get_meta("level", 0.0)) > 0.001
 
-## A lamp in picture units, or in real lumens (the beam: 25 000 candela at its brightest point, as a good dipped beam) when the project is physical.
+## A lamp in picture units, or in real lumens (headlamps.gd: candela at its brightest point times PI, as the engine wants it) when the project is physical.
 func _shine(l: Light3D, energy: float, lumens: float, level: float) -> void:
 	l.set_meta("level", level)
 	if physical: l.light_intensity_lumens = lumens; l.light_energy = level * lamp_gain

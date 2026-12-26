@@ -31,7 +31,7 @@ No panel or part is named anywhere, so a changed car needs only a new run. `chec
 Grain finer than a texel (flakes, carbon weave, rubber, drops) is computed in `godot/shaders/`, and fades out before it can flicker.
 
 ## Light units
-The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 25 000 candela at its brightest point. If the project setting is off, the same lamps fall back to picture units.
+The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 42 000 candela for both lamps together (headlamps.gd). If the project setting is off, the same lamps fall back to picture units.
 
 ## What it costs
 Counted by the renderer: `count.tscn` (command at the top of `godot/count.gd`). Triangles, without shadows; before = 25 December, morning.

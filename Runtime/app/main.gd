@@ -56,7 +56,8 @@ var refused := ""              # why this drive cannot be made (--at, --km, road
 ## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
-	if slug != "miami" or opt.has("no-skyline") or not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	if slug != "miami" or opt.has("no-skyline"): return
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): push_warning("no far skyline: run tools/plug_in.sh"); return
 	var code: GDScript = load("res://skyline/skyline.gd")
 	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
@@ -84,7 +85,7 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	if car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # ragged screen reflections stay off its paint
+	if opt.has("no-ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # off: it did not cure the ragged borders (teamb/porsche.md), and it was never seen on Metal; to try there
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()

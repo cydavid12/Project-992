@@ -1,12 +1,12 @@
 # porsche (branch fin/porsche)
 **Changed**
-- Paint: more clear coat (.36 to .85), slightly less rough base. By day the difference at chase distance is small.
+- Paint: a stronger clear coat (.85) was tried and taken back at the merge (.36 as before): hardly better by day, ragged borders more visible.
 - Rain: beads of three sizes and running drops on panels and glass; before, wet paint showed almost none.
 - Light bar and brake lights throw a soft red light on the panels below and above.
 - Wing, dirt and exhaust pops run by themselves (`habits.gd`); body springs feel the road (up to about 11 mm).
 - Rain, wetness, snow and blown sand now reach the car (they were never sent).
 - Normals of mirroring panels smoothed in the export (`pack.py calm()`).
-- Screen reflections kept off the paint (`no_ssr.gd`).
+- Screen reflections off the paint (`no_ssr.gd`): built, no cure, off by default; try with `--no-ssr-on-car`.
 
 **Pictures** `Handoff/renders/porsche/`: day and rain, left before, right after; night (after only). Stand-in street, software renderer.
 

@@ -94,7 +94,7 @@ def faces(city, h, w):
 
 
 for _k in STYLES:
-    STYLES[_k]["faces"] = faces
+    STYLES[_k]["faces"] = True          # only a mark: the city is kept in a pickle, which holds no functions; style.faces is called
 for _k in ("stream", "band", "rib"):
     STYLES["beach_%s_here" % _k]["here"] = True
 
