@@ -17,13 +17,14 @@ func _init() -> void:
 	D.follow(t, 0.0); D.frame(0.1, false); var real := t; var gone := 0; var wakes := 0; var most := 0.0; var fewest := 999
 	for i in 3000:                                     # seven minutes, 120 s of them lost
 		var before := {}
-		for k in range(1, 128): if D.sim.on[k] == 1: before[D.sim.seed_of[k]] = true
+		var at: Vector2 = D.sim.ego_xy(); var h: Vector2 = D.graph.dir(D.sim.lane_of(0), D.sim.s_of(0))      # only what can be seen: when the Porsche leaves a causeway, the cars of the far half go behind its back, dozens at once
+		for k in range(1, 128): if D.sim.on[k] == 1: var q: Vector3 = D.graph.pos(D.sim.lane_of(k), D.sim.s_of(k)); if D.sim.visible_from(Vector2(q.x, q.z), at, h, false): before[D.sim.seed_of[k]] = true
 		real += 0.14; D.follow(real, 0.1); var f: Dictionary = D.frame(0.1, false)
 		if f.news.any(func(n: Dictionary) -> bool: return n.what == "wake"): wakes += 1
 		var left := 0
 		for k in range(1, 128): if D.sim.on[k] == 1 and before.has(D.sim.seed_of[k]): left += 1
 		gone = maxi(gone, before.size() - left); fewest = mini(fewest, left); most = maxf(most, absf(real - D.local))
-	ok(wakes == 0 and gone < 6, "a slow Mac: %d cuts, at most %d cars gone at once, never fewer than %d" % [wakes, gone, fewest]); ok(most < 180.5, "the sky's clock at most %.0f s behind" % most)
+	ok(wakes == 0 and gone < 6, "a slow Mac: %d cuts, at most %d cars in sight gone at once, never fewer than %d" % [wakes, gone, fewest]); ok(most < 180.5, "the sky's clock at most %.0f s behind" % most)
 	for i in 600: real += 0.1; D.follow(real, 0.1); D.frame(0.1, false)
 	var one: float = absf(real - D.local); for i in 6000: real += 0.1; D.follow(real, 0.1); D.frame(0.1, false)
 	ok(absf(real - D.local) < one * 0.6 + 0.5, "quick again: from %.1f to %.1f s behind in ten minutes" % [one, absf(real - D.local)])

@@ -937,6 +937,7 @@ var backing := {}                        # vehicle -> when it began to roll back
 var brisk := {}                          # open roads where everybody drives faster than the usual figure: road -> factor
 var dash := 0.0                          # not used in this version
 var dash_top := PackedFloat32Array()
+var others := 1.0
 var verve := 0.0
 var swing := 1.0                         # the same, for the moment
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has

@@ -13,7 +13,7 @@ const TALL := {"suv": 1.68, "suv_large": 1.86, "taxi_suv": 1.68, "taxi_black": 1
 	"scooter_box": 1.75, "motorcycle": 1.72}      # roofs above the lower edge of the lens, metres as built; lower cars pass under it
 const AIR := 0.45             # metres kept between the eye and their flank
 const NARROW := -0.2         # never nearer to the middle than this
-const CLOSE := 5.0           # nor nearer to the car's middle than this
+const CLOSE := 4.3           # nor nearer to the car's middle than this
 var make_room := true
 var _at := 0.0
 var _slide := 0.0
@@ -23,7 +23,7 @@ var _reach := 7.2             # the same glide for the distance: a tall vehicle 
 var _pace := 0.0
 var _far := 7.2
 var _keep := 0.0
-const LANE := 1.75            # metres the eye may be left of the line the Porsche has driven. Posts stand from 2.2 m on; in a bend the eye, which turns a little late, was carried on to them (km 2.24, 10.48, 12.50, 26.61)
+const LANE := 1.1            # metres the eye may be beside the line the Porsche has driven (to the left as far as `side` asks). Posts stand from 2.2 m on; in a bend the eye, which turns a little late, was carried on to them (km 2.24, 10.48, 12.50, 26.61)
 var _trail := PackedFloat64Array()      # that line, newest first: x, z every half metre, world metres
 var _origin := PackedFloat64Array([0.0, 0.0, 0.0])
 var _places := {}             # traffic car -> [along, flank] of the picture before
@@ -104,7 +104,7 @@ func _back_in_lane(eye: Vector3) -> Vector3:
 		if l < 0.1: continue
 		d /= l; var q := Vector2(eye.x, eye.z) - a; var u := q.dot(d); var last := i + 4 > _trail.size() - 2
 		var far := (q - d * clampf(u, -INF if last else 0.0, l)).length()
-		if far < best: best = far; var right := Vector2(-d.y, d.x); to = Vector3(right.x, 0.0, right.y) * 0.04 * log(1.0 + exp(clampf((-LANE - q.dot(right)) / 0.04, -20.0, 80.0)))
+		if far < best: best = far; var right := Vector2(-d.y, d.x); var wide := maxf(LANE, 0.05 - side); to = Vector3(right.x, 0.0, right.y) * 0.04 * (log(1.0 + exp(clampf((-wide - q.dot(right)) / 0.04, -20.0, 80.0))) - log(1.0 + exp(clampf((q.dot(right) - LANE) / 0.04, -20.0, 80.0))))      # to the right as well: where two lanes turn side by side the eye was in the car beside (km 12.93)
 	return to
 
 func approach(back: float, delta: float) -> void:

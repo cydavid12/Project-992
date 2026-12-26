@@ -560,6 +560,14 @@ func step() -> void:
 					claims.erase(c)
 		_people()
 		pt = _lap(1, pt)
+	if still[0] > 30.0 and tick % 10 == 0:                    # nobody watches a wallpaper that stands: those ahead of it in its queue ask as if they had waited as long and a minute more, and are let in
+		for m in range(pi[0], path[0].size()):
+			if start[0][m] - odo[0] > 70.0:
+				break
+			var o = occ.get(path[0][m])
+			for w in range(0, o.size() if o != null else 0, 3):
+				if o[w] > 0 and o[w] < CAP and v[o[w]] < 1.0:
+					wait[o[w]] = maxf(wait[o[w]], still[0] + 60.0)
 	_guard = [tick, null, null, _box(0, odo[0])]
 	for i in CAP:
 		if on[i] == 1 and (far[i] == 0 or (tick + i) % 3 == 0):
@@ -610,7 +618,7 @@ func _drive(i: int, dt: float) -> void:
 	var firm := lerpf(am, 8.0 * mu, verve) if ego else am        # what it counts on when it brakes (_wall: about the root of twice this)
 	var grip := sqrt(mu) * (lerpf(1.06, 1.34, verve) if ego else minf(fast[i], 1.08))
 	var own_e := g.lane_edge[l] if l < g.nl else g.lane_edge[g.conn_to[l - g.nl]]
-	var limit := minf(g.lane_speed[l] * fast[i] * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 42.0)
+	var limit := minf(g.lane_speed[l] * fast[i] * others * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 42.0)
 	var vt := minf(limit, g.comfort(l, s + vi * 0.7) * grip)
 	if ego and strict and must_change and lc_dir[0] != 0 and l < g.nl and g.lane_len[l] - s < 90.0:      # short block, lane still to change: gently
 		vt = minf(vt, 6.5)
@@ -658,7 +666,7 @@ func _drive(i: int, dt: float) -> void:
 								gv = v[j]
 		if m > k and off > 0.0:
 			var en := g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]]
-			var vn := minf((g.lane_speed[p[m]] * fast[i] * brisk.get(en, 1.0) if not ego else own_speed(en, g.lane_speed[p[m]])) * pace, g.comfort(p[m], 0.0) * grip)
+			var vn := minf((g.lane_speed[p[m]] * fast[i] * others * brisk.get(en, 1.0) if not ego else own_speed(en, g.lane_speed[p[m]])) * pace, g.comfort(p[m], 0.0) * grip)
 			vt = minf(vt, sqrt(vn * vn + 2.0 * (lerpf(1.3, 3.2, verve) if ego else 1.2) * mu * off))
 		m += 1
 	if not ego and lc_dir[0] != 0 and lc_wait[0] > 1.4 and path[0][pi[0]] < g.nl:      # lets the Porsche in, also from the block before
@@ -851,6 +859,7 @@ var brisk := {}                          # open roads where everybody drives fas
 var swing := 1.0                         # the same, for the moment
 var dash := 0.0                          # m/s it wants right now although the road is usually driven slower (0: nothing special)
 var dash_top := PackedFloat32Array()     # road -> the most of it that road allows, m/s
+var others := 1.0                        # what everybody else drives by the hour, share of their usual speed
 var verve := 0.0                         # 0 a calm driver .. 1 late and firm on the brakes, quick through bends
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has
 var room := {}                           # lane of the set drive -> metres it can stay in it
@@ -1270,7 +1279,7 @@ func _think_lane(i: int) -> void:
 			if here.x < (45.0 if i > 0 else 30.0 + v[0] * 2.0) and here.y < minf((g.lane_speed[l] * fast[i] if i > 0 else own_speed(e, g.lane_speed[l])) * pace, g.comfort(l, s)) - 2.0:
 				for q in ([1, -1] if rem > 320.0 or n < 0 or i == 0 else []):
 					var t: int = l + q
-					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < 800.0):
+					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < 640.0):
 						continue
 					var there := _ahead(t, maxf(g.beside(l, s, t), 0.0), i)
 					if there.x > here.x + 18.0 or (there.x > here.x and there.y > here.y + 3.0):
