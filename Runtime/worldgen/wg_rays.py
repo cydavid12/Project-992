@@ -364,11 +364,13 @@ def stand(args):
             if k != "plants":
                 P += [(q[0] + i * T, q[1], q[2] + j * T) for q in v]
                 name += [k[3:-2]] * len(v)
-    seen = np.load(os.path.join(cache, "worldgen", args.slug, "seen_plants.npz")) if os.path.exists(os.path.join(cache, "worldgen", args.slug, "seen_plants.npz")) else None
-    q = json.load(open(os.path.join(cache, "worldgen", args.slug, "plants.json")))
-    ok = seen["near"] < 200 if seen is not None and len(seen["near"]) == len(q) else np.ones(len(q), bool)
-    P += [(x[1], x[3], -x[2]) for x, o in zip(q, ok) if o]
-    name += ["plant " + x[0].split("|")[0] for x, o in zip(q, ok) if o]
+    q = []                                                                 # the plants of the packed world, as wg_nature.py, wg_clear.py and wg_settle.py left them
+    for f in glob.glob(os.path.join(cache, "worlds", args.slug, "nature", "*_*.json")):
+        i, j = map(int, os.path.basename(f)[:-5].split("_"))
+        for k, v in json.load(open(f))["plants"].items():
+            q += [(k, v[s] + i * T, -(v[s + 2] + j * T), v[s + 1]) for s in range(0, len(v), 7)]
+    P += [(x[1], x[3], -x[2]) for x in q]
+    name += ["plant " + x[0].split("|")[0] for x in q]
     f = os.path.join(cache, "worlds", args.slug, "cast.p9ca")
     if os.path.exists(f):
         b = open(f, "rb").read()
