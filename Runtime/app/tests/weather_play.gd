@@ -1,11 +1,10 @@
 extends SceneTree
 ## Every kind of weather in the REAL app (main.tscn), no picture: does it start, do its parts switch on in the scene, does nothing jump on the way, does it end clean?
 ##   godot --headless --path Runtime/app -s tests/weather_play.gd          one line a kind; exit code 0 good, 1 fault, 2 could not run. About a minute.
-## The weather goes through the director's own steps (director/weather.gd), only faster: PACE seconds of weather in every picture. A part this machine lacks is named, not counted as good.
-const PACE := 6.0
+## The weather goes through the director's own steps (director/weather.gd), only faster: 6 to 24 seconds of weather in every picture. A part this machine lacks is named, not counted as good.
 const JUMP := 0.12
-## [kind, state of the director, minutes of weather until it is judged]
-const KINDS := [["clear", 0, 40], ["cumulus", 1, 60], ["overcast", 2, 60], ["morning mist", 3, 75], ["drizzle", 4, 45], ["shower", 5, 40], ["storm", 6, 40], ["drying road", 1, 26], ["dry again", 0, 170]]
+## [kind, state of the director, minutes of weather until it is judged, seconds of weather a picture]
+const KINDS := [["clear", 0, 40, 18.0], ["cumulus", 1, 60, 15.0], ["overcast", 2, 60, 15.0], ["morning mist", 3, 75, 15.0], ["drizzle", 4, 45, 6.0], ["shower", 5, 40, 6.0], ["storm", 6, 40, 6.0], ["drying road", 1, 26, 6.0], ["dry again", 0, 170, 24.0]]
 var main: Node3D; var core: Object; var w: Object; var bad := 0; var _k := -1; var _t := 0.0; var _n := 0; var _last := {}; var _worst := {}; var _wipe := {}; var _strikes := 0; var _seen_flash := false; var _said := {}; var _dry_from := 0.0; var _rested := 0; var _wild := 0.0; var _throwing := 0
 
 func _initialize() -> void:
@@ -33,14 +32,14 @@ func _next() -> void:
 
 func _look() -> void:
 	if _k >= KINDS.size(): return
-	var want: int = KINDS[_k][1]; _n += 1; _t += PACE; w.burst = false; w.aim = want; w.held = 0.0 if w.state == want else w.hold_min; w.hold_min = minf(w.hold_min, 240.0)
+	var want: int = KINDS[_k][1]; var pace: float = KINDS[_k][3]; _n += 1; _t += pace; w.burst = false; w.aim = want; w.held = 0.0 if w.state == want else w.hold_min; w.hold_min = minf(w.hold_min, 240.0)
 	if w.state == want and want in [4, 5, 6]: w._rate = [0.9, 12.0, 24.0][want - 4]
 	if want == 3: w._vis_aim = 420.0
 	if want in [0, 1, 2]: w._c_aim = [0.1, 0.5, 0.95][want]
-	w.step(PACE, core.local); _jumps(); _swing()
+	w.step(pace, core.local); _jumps(); _swing()
 	if _t >= float(KINDS[_k][2]) * 60.0: _judge(); _next()
 
-## What the picture shows of the weather, each 0..1. Between two pictures (PACE seconds of weather) none may move by more than JUMP.
+## What the picture shows of the weather, each 0..1. Between two pictures (6 to 24 seconds of weather) none may move by more than JUMP.
 func _shown() -> Dictionary:
 	var f: Fall = main.fall; var d: Dictionary = main.director.weather(); var out := {"streaks": _count(0) / float(Fall.NEAR), "far streaks": _count(1) / float(Fall.FAR), "splashes": _count(2) / float(Fall.SPLASH), "swathes": _count(5) / float(Fall.SWATHE), "mist": f._veil.x / 0.08, "showers": f._far, "umbrellas": f.umbrellas, "wet road": d.wetness, "cloud": d.cloud, "fog": d.fog}
 	return out
