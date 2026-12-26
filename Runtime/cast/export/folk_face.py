@@ -83,16 +83,19 @@ def paint(m, c, g):
         c[y[k], x[k], :3] = col[:, :3]; g[y[k] // 2, x[k] // 2] = (128, 128, 110)
 
 
-def check(m, I):
-    """Open edges by place, and triangles turned against their own corners, in the face region (from the chin up, from the ears forward)."""
-    p, H = m["p"], m["p"][:, 2].max(); w = weld(p); T = w[I]; I = I[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]; eye = p[(abs(p[:, 0]) < .03 * H) & (p[:, 2] > .87 * H) & (p[:, 2] < .95 * H) & (m["part"] == 1), 1].max(); face = lambda q: (q[:, 2] > .862 * H) & (q[:, 1] > eye - .05 * H) & (abs(q[:, 0]) < .045 * H)
-    e = rim(I, w); n = np.cross(p[I[:, 1]] - p[I[:, 0]], p[I[:, 2]] - p[I[:, 0]]); size = np.linalg.norm(n, axis=1); turned = (size > 2e-7) & ((unit(n) * unit(m["n"][I].sum(1))).sum(1) < -.2)
+def check(m, I, wide=0., nose=None):
+    """Open edges by place, and triangles turned against their own corners, in the face region (from the chin up, from the ears forward). nose: how far forward the tip is, where a reduced head has lost it. wide: the builder looks a little farther and stricter than the test."""
+    p, H = m["p"], m["p"][:, 2].max(); w = weld(p); T = w[I]; I = I[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]; tip = nose if nose is not None else p[(abs(p[:, 0]) < .03 * H) & (p[:, 2] > .87 * H) & (p[:, 2] < .95 * H) & (m["part"] == 1), 1].max(); face = lambda q: (q[:, 2] > (.862 - wide) * H) & (q[:, 1] > tip - (.05 + wide) * H) & (abs(q[:, 0]) < (.045 + wide) * H)
+    e = rim(I, w); n = np.cross(p[I[:, 1]] - p[I[:, 0]], p[I[:, 2]] - p[I[:, 0]]); size = np.linalg.norm(n, axis=1); turned = (size > 2e-7 * (1 - wide * 20)) & ((unit(n) * unit(m["n"][I].sum(1))).sum(1) < -.2 + wide * 5)
     f = turned & face(p[I].mean(1)); o = face((p[e[:, 0]] + p[e[:, 1]]) / 2); return int(o.sum()), int(f.sum()), I[f], e[o]
+
+
+WIDE = .008
 
 
 def unfold(m, I):
     """Folds that are left: the shortest edge of the turned triangle closes, in every copy of the corner at once, so that nothing opens."""
-    open_, n, F, _ = check(m, I)
+    open_, n, F, _ = check(m, I, WIDE)
     place = weld(m["p"]); p = m["p"]
     spare = 12
     while n:
@@ -101,7 +104,7 @@ def unfold(m, I):
         for t in np.concatenate([F, near]):                              # the turned one itself, then its neighbours
             pairs = sorted(((t[i], t[(i + 1) % 3]) for i in range(3)), key=lambda e: np.linalg.norm(p[e[0]] - p[e[1]]))
             for a, b in [q for e in pairs for q in (e, e[::-1])]:
-                J = I.copy(); at = np.isin(place[J], place[a]); to = np.unique(I[place[I] == place[b]]); v = J[at]; J[at] = to[np.argmin(((m["uv"][v][:, None] - m["uv"][to][None]) ** 2).sum(2) + 9. * (m["part"][v][:, None] != m["part"][to][None]), 1)]; T = place[J]; J = J[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]; o, k, f, _ = check(m, J)
+                J = I.copy(); at = np.isin(place[J], place[a]); to = np.unique(I[place[I] == place[b]]); v = J[at]; J[at] = to[np.argmin(((m["uv"][v][:, None] - m["uv"][to][None]) ** 2).sum(2) + 9. * (m["part"][v][:, None] != m["part"][to][None]), 1)]; T = place[J]; J = J[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]; o, k, f, _ = check(m, J, WIDE)
                 if o <= open_ and k < n: best = (J, k, f); break
                 if o <= open_ and k == n and level is None: level = (J, k, f)
             if best: break

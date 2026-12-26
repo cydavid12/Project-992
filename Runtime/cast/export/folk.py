@@ -96,22 +96,25 @@ def paint(n, m, H):
 
 
 def level(m, lod, n):
-    """One reduced level. A fold in the face: the corners round it stay as they are, once more."""
-    lock = np.zeros(len(m["p"]), np.uint8); place = FACE.weld(m["p"])
-    for _ in range(5):
-        parts = reduce(m, lod, n, lock)
-        if lod == 0 or n not in CAST: break
-        q = FACE.check(m, parts[0]); bad = np.concatenate([q[2].ravel(), q[3].ravel()]).astype(int)
-        if not len(bad): break
-        near = np.isin(place[m["i"]], place[bad]).any(1); lock[np.isin(place, place[m["i"][near].ravel()])] = 1
-    if lod and n in CAST: parts[0] = FACE.unfold(m, parts[0])
-    return parts
+    """One reduced level. A fold in the face: the corners round it stay as they are, once more; if that does not help, the head counts a little more or less and all begins again."""
+    if lod == 0 or n not in CAST: return reduce(m, lod, n, None)
+    place = FACE.weld(m["p"]); best = None
+    for more in (1., 1.25, .75, 1.5, .5):
+        lock = np.zeros(len(m["p"]), np.uint8)
+        for _ in range(5):
+            parts = reduce(m, lod, n, lock, more); q = FACE.check(m, parts[0], FACE.WIDE); bad = np.concatenate([q[2].ravel(), q[3].ravel()]).astype(int)
+            if not len(bad): return parts
+            near = np.isin(place[m["i"]], place[bad]).any(1); lock[np.isin(place, place[m["i"][near].ravel()])] = 1
+        parts[0] = FACE.unfold(m, parts[0]); q = FACE.check(m, parts[0], FACE.WIDE); k = q[0] + q[1]
+        if not best or k < best[0]: best = (k, parts)
+        if k == 0: break
+    return best[1]
 
 
-def reduce(m, lod, n, lock):
+def reduce(m, lod, n, lock, more=1.):
     import ctypes, meshoptimizer as mo, meshoptimizer.simplifier as ms; _f, _u, _z = ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t
     ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ctypes.POINTER(ctypes.c_ubyte), _z, ctypes.c_float, ctypes.c_uint, _f]      # the wheel forgets to say so
-    I = m["i"]; parts = []; z = m["p"][:, 2] / m["p"][:, 2].max(); big = 1 + (1.6 if lod > 1 else .5) * np.clip((z - (.76 if "Child" in n else .82)) / .05, 0, 1); mid = np.array([0, 0, .93 * m["p"][:, 2].max()]); Q = ((m["p"] - mid) * big[:, None] + mid).astype(np.float32) if n in CAST else m["p"].astype(np.float32)      # a head counts as larger than it is: the face keeps its corners
+    I = m["i"]; parts = []; z = m["p"][:, 2] / m["p"][:, 2].max(); big = 1 + (1.6 if lod > 1 else .5) * more * np.clip((z - (.76 if "Child" in n else .82)) / .05, 0, 1); mid = np.array([0, 0, .93 * m["p"][:, 2].max()]); Q = ((m["p"] - mid) * big[:, None] + mid).astype(np.float32) if n in CAST else m["p"].astype(np.float32)      # a head counts as larger than it is: the face keeps its corners
     for h in (False, True):
         J = I[m["hair"] == h]
         if not len(J) or h and lod > 1: continue
