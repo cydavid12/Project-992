@@ -654,7 +654,7 @@ func _run_folk(s: Dictionary, delta: float, _t: Array) -> bool:
 	s.at += 1.15 * delta; var i := 0
 	for q: Array in s.folk:
 		var m: float = 60.0 + (s.at - q[2]) * -1.0; var f := clampf(m / 3.0, 0.0, 38.9); var a: Array = s.line[int(f)]; var b: Array = s.line[int(f) + 1]; var d: Vector3 = -a[1]; var p: Vector3 = (a[0] as Vector3).lerp(b[0], f - int(f)) + Vector3(-d.z, 0, d.x) * float(q[3]); var r := rel(p); var clip := "walk_umbrella" if s.get("umb", false) and _crowd.has_clip(q[0], "walk_umbrella") else "walk_walk"
-		_crowd.add(q[0], q[1], r, yaw_of(d), _crowd.row(q[0], clip, s.at + q[4]), 0, 0, r.distance_to(ctx.eye), clip == "walk_umbrella")
+		_crowd.add(q[0], q[1], r, yaw_of(d), _crowd.row(q[0], clip, s.at + q[4], q[1]), 0, 0, r.distance_to(ctx.eye), clip == "walk_umbrella", i + 1)
 		if s.has("pts"): s.pts.put(i, r + Vector3(-d.z, 0, d.x) * 0.32 + Vector3(0, 0.95, 0) + d * 0.2, 0.42, Color(1.0, 0.55, 0.20) * 3.0)
 		i += 1
 	_crowd.flush()

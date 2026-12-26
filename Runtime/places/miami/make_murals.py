@@ -3,6 +3,7 @@
 The pictures are made by Runtime/facades/murals.py. Skip the rebuild when that atlas is already newer than the script.
 """
 import importlib.util
+import json
 import os
 import shutil
 import sys
@@ -20,11 +21,18 @@ def load():
     return mod
 
 
+def size(p):
+    b = open(p, "rb").read(24)
+    return [int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")]
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     dst = os.path.join(out, "murals_a.png")
-    fresh = os.path.exists(CACHE) and os.path.getmtime(CACHE) >= os.path.getmtime(SCRIPT)
+    d = os.path.dirname(SCRIPT)
+    src = [SCRIPT] + [os.path.join(d, f) for f in ("mural_hands.py", "spray.py")]
+    fresh = os.path.exists(CACHE) and os.path.getmtime(CACHE) >= max(map(os.path.getmtime, src)) and size(CACHE) == json.load(open(os.path.join(d, "murals.json")))["atlas_px"]      # an old sheet under the new table would put doors on the walls
     if not fresh:
         os.environ["P992_MURAL_TEX"] = out
         load().generate()

@@ -30,6 +30,7 @@ Licence: https://creativecommons.org/licenses/by/4.0/ . Every model was simplifi
 "Brick & Door in Berlin, Germany" by Azad Balabanian, https://sketchfab.com/3d-models/brick-door-in-berlin-germany-097ea6845423427480b15a3e1cfb0801
 "Broken Barrier 01" by CrazyScans, https://sketchfab.com/3d-models/broken-barrier-01-cc69ab60fb5345a7b8a3bcca1c3cb1d8
 "Cabbage" by Yu, https://sketchfab.com/3d-models/cabbage-a2ce58a7c4a64a42bfb13af2350d18db
+"Car Concept" by Eric Chadwick, Darmstadt Graphics Group GmbH, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
 "Cardboard transport shipping box" by 3dhdscan, https://sketchfab.com/3d-models/cardboard-transport-shipping-box-7ec06f3b181c47149d31b521b87ed799
 "Challah Bread" by Moshe Caine, https://sketchfab.com/3d-models/challah-bread-6b011856b5374c8a814c6532ef94a68b
 "City Roots" by Manoelodrone, https://sketchfab.com/3d-models/city-roots-3af2e070b6804b6e95836311ffe723f1
@@ -142,6 +143,12 @@ Licence: https://creativecommons.org/licenses/by/4.0/ . Every model was simplifi
 TEXTURES AND MODELS UNDER CC0 (no credit required, given with thanks)
 Poly Haven https://polyhaven.com , ambientCG https://ambientcg.com and others: Alexander Otterbeck, Alexander Shulha, Amal Kumar, Benny Weimer, Charlotte Baglioni, Dario Barresi, Dimitrios Savva, Gonçalo Felício, Greg Zaal, GurJas Studios, Hank Kaamura, James Ray Cock, Jan Burghardt, Jan Martens, Jenelle van Heerden, Joe Seabuhr, Josh Dean, Kless Gyzen, Kuutti Siitonen, Lennart Demes, Matterfield, Rahul Chaudhary, Rico Cilliers, Rob Tuytel, Sergej Majboroda, Stephan Seeliger, Tina, UM JOORIN, Yann Kervran, eye-candy.xyz.
 
+PEOPLE AND DOGS UNDER THE MIT LICENCE
+Microsoft Rocketbox avatar library, Copyright (c) 2020 Microsoft, MIT License. https://github.com/microsoft/Microsoft-Rocketbox
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 LETTERING (letters drawn into pictures; no font file is in the app)
 Overpass font: Delve Withrington, Dave Bailey, Thomas Jockin (Red Hat). OFL-1.1. Copyright 2021 The Overpass Project Authors
 Pacifico: Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova. OFL-1.1. Copyright 2018 The Pacifico Project Authors
@@ -159,6 +166,7 @@ Reem Kufi: Khaled Hosny, Santiago Orozco. OFL-1.1. Copyright 2015-2022 The Reem 
 Josefin Sans: Santiago Orozco. OFL-1.1. Copyright 2010 The Josefin Sans Project Authors
 Lobster: Impallari Type. OFL-1.1. Copyright 2010 The Lobster Project Authors
 Yellowtail: Astigmatic. Apache-2.0. Copyright 2011 Brian J. Bonislawsky DBA Astigmatic
+Archivo Black: Omnibus-Type. OFL-1.1. Copyright 2017 The Archivo Black Project Authors
 Bungee: David Jonathan Ross. OFL-1.1. Copyright 2023 The Bungee Project Authors
 Shippori Mincho: FONTDASU. OFL-1.1. Copyright 2021 The Shippori Mincho Project Authors
 DejaVu Sans Bold: DejaVu fonts team, Bitstream, Inc. Bitstream Vera licence (permissive, MIT style). Copyright 2003 Bitstream, Inc.; DejaVu changes are public domain
