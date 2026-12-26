@@ -43,6 +43,12 @@ func _night() -> void:
 	ok(flat == 0, "in lamp light everything above 36 cm throws a shadow, at every filter and map size")
 	var planes := [Plane(Vector3(0, 0, 1), -1.0), Plane(Vector3(0, 0, -1), 1000.0), Plane(Vector3(-1, 0, 0), 5.0), Plane(Vector3(1, 0, 0), 5.0)]
 	ok(L.reaches(planes, Vector3(0, 4, 20), 30.0) and not L.reaches(planes, Vector3(0, 4, 40), 30.0) and L.reaches(planes, Vector3(0, 4, -900), 30.0) and not L.reaches(planes, Vector3(60, 4, -50), 30.0), "a lamp counts only where its light can reach the picture")
+	if ResourceLoader.exists("res://light/neon.gd"):
+		var N: Node3D = load("res://light/neon.gd").new(); var tile := Node3D.new()
+		for lod in 2:
+			for i in 2:
+				var fx := Node3D.new(); fx.name = "fx_%d_%d" % [lod, i]; tile.add_child(fx); var b := MeshInstance3D.new(); b.name = "b"; b.mesh = BoxMesh.new(); fx.add_child(b); b.set_instance_shader_parameter("flood", Vector4(0.2, 0.1, 0.4, float(i)))
+		N.adopt(tile); ok(N._fronts.size() == 2 and is_equal_approx(N._fronts[0][2].b, 1.0) and N._fronts[0][1].z > 0.4, "coloured fronts are found, dark ones left out, the lamp stands before them"); N.free(); tile.free()
 	var path := ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/headlamps.gd")
 	var H := GDScript.new(); H.source_code = FileAccess.get_file_as_string(path); ok(H.reload() == OK, "headlamps parse")
 	ok(H.candela(0.0, -1.5) > 0.9 and H.candela(0.0, 1.0) < 0.02 and H.candela(0.0, -10.0) > 0.03 and H.candela(4.0, 0.0) > H.candela(-4.0, 0.0), "dipped beam: bright under the line, dark above it, lifted to the kerb")

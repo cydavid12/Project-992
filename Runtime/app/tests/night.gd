@@ -1,6 +1,6 @@
 extends SceneTree
 ## A made-up street at night to judge lamp light without the city: posts, parked cars, people, palms, plain house fronts, and a car with its beams on.
-##   Tools/draw --path Runtime/app -s tests/night.gd -- out=DIR [size=1280x720] [post=post_top|led_warm] [shots=drive,side,far] [only=scene|count] [wet=0] [names=old,new]
+##   Tools/draw --path Runtime/app -s tests/night.gd -- out=DIR [size=1280x720] [post=post_top|led_warm] [shots=drive,side,far] [real=170: metres of real lamps] [only=scene|count] [wet=0] [names=old,new]
 ## count: per picture pixel, how many real lamps compute it (every light's share is added up as 1), as COUNT mean / 95th percentile / most.
 var a := {"out": "/tmp/night", "names": "new", "size": "1280x720", "post": "post_top", "shots": "drive,side,far", "only": "scene", "wet": "0", "frames": "10"}
 const SHOTS := {"drive": [Vector3(-0.2, 2.15, 6.4), Vector3(-0.2, 1.1, -8.0), 58.0], "side": [Vector3(-1.2, 1.7, -1.5), Vector3(5.6, 0.5, -7.4), 48.0], "far": [Vector3(0.0, 2.1, 4.0), Vector3(-3.0, 3.0, -100.0), 24.0]}
@@ -74,12 +74,13 @@ func _init() -> void:
 	var tile := Node3D.new(); root.add_child(tile)      # hotel fronts with a coloured flood, as facades/godot/pack.gd builds them
 	for i in 6:
 		var t: Color = [Color(1.0, 0.12, 0.5), Color(0.05, 0.6, 1.0), Color(1.0, 0.4, 0.08), Color(0.45, 0.2, 1.0), Color(0.1, 1.0, 0.5), Color(1.0, 0.12, 0.1)][i]; var fx := Node3D.new(); fx.name = "fx_%d" % i; tile.add_child(fx); fx.position = Vector3(12.6, 0.15, 2.0 - i * 17.0); fx.rotation.y = -PI / 2
-		var b := MeshInstance3D.new(); b.name = "b"; var bm := BoxMesh.new(); bm.size = Vector3(9.0, 0.12, 0.12); b.mesh = bm; fx.add_child(b); b.position.y = 4.0; b.set_instance_shader_parameter("flood", Vector4(t.r, t.g, t.b, 1.0)); b.set_instance_shader_parameter("flood_geo", Vector4(3.6, 3.2, 5.0, 0.0))
+		var b := MeshInstance3D.new(); b.name = "b"; var bm := BoxMesh.new(); bm.size = Vector3(9.0, 0.3, 0.12); b.mesh = bm; fx.add_child(b); b.set_instance_shader_parameter("flood", Vector4(t.r, t.g, t.b, 1.0)); b.set_instance_shader_parameter("flood_geo", Vector4(3.6, 3.2, 5.0, 0.0))
 		var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true; m.emission = t.linear_to_srgb(); m.emission_intensity = 70.0; b.material_override = m
 	var neon := P992Neon.new(); root.add_child(neon); neon.adopt(tile)
 	for v: String in a.names.split(","):      # old: res://old/lamp_shadows.gd, a copy of the lamps to compare with, and the beams before 25 December
-		var old := v == "old"; neon.most = 0 if old else 3; rig.sky_mat.set_shader_parameter("night_blue", Vector4(0.13, 0.30, 1.0, 0.0 if old else 0.30)); root.positional_shadow_atlas_16_bits = old
+		var old := v == "old"; neon.most = 0 if old else 3; rig.sky_mat.set_shader_parameter("night_blue", Vector4(0.24, 0.40, 1.0, 0.0 if old else 0.30)); root.positional_shadow_atlas_16_bits = old
 		var lamps: Node3D = load("res://old/lamp_shadows.gd" if old else "res://core/lamp_shadows.gd").new(); root.add_child(lamps); await process_frame
+		if a.has("real"): lamps.real_range = float(a.real)
 		while lamps._pool.size() > 20: lamps._pool.pop_back().free()
 		lamps.add_group("street", at, a.post, high); var beams: Array = _old_beams() if old else _beams(float(a.wet))
 		for shot: String in a.shots.split(","):
@@ -102,6 +103,7 @@ func _count_all() -> void:
 	var rig := NoRig.new(); rig.physical = true; var cam := Camera3D.new(); root.size = Vector2i(1280, 720); root.add_child(cam); cam.make_current(); await process_frame
 	for post: Array in [["post_top", 24.0, 3.75], ["led_warm", 38.0, 9.0]]:
 		var lamps: Node3D = load(a.get("lamps", "res://core/lamp_shadows.gd")).new(); root.add_child(lamps); await process_frame; var at: Array[Transform3D] = []
+		if a.has("real"): lamps.real_range = float(a.real)
 		while lamps._pool.size() > 20: lamps._pool.pop_back().free()
 		for i in 26: for x in [-7.7, 7.7]: at.append(Transform3D(Basis(), Vector3(x, post[2] + 0.15, 9.0 - i * post[1] - (post[1] * 0.45 if x > 0 else 0.0))))
 		lamps.add_group("street", at, post[0], post[2])

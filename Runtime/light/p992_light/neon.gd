@@ -18,7 +18,7 @@ func adopt(tile: Node) -> void:
 		var f: Variant = b.get_instance_shader_parameter("flood"); var g: Variant = b.get_instance_shader_parameter("flood_geo")
 		if not f is Vector4 or f.w < 0.05: continue
 		var top := maxf(maxf(f.x, f.y), maxf(f.z, 0.01)); var box := b.mesh.get_aabb()
-		_fronts.append([b, Vector3(box.get_center().x, maxf(g.x if g is Vector4 else 3.6, 3.4) + 0.8, box.end.z), Color(f.x / top, f.y / top, f.z / top).linear_to_srgb(), minf(f.w, 1.2)])
+		_fronts.append([b, Vector3(box.get_center().x, maxf(g.x if g is Vector4 else 3.6, 3.4) + 0.8, maxf(box.end.z, box.position.z + 4.0)), Color(f.x / top, f.y / top, f.z / top).linear_to_srgb(), minf(f.w, 1.2)])
 
 func update(car: Vector3, level: float, rig: P992Light) -> void:
 	var near := []

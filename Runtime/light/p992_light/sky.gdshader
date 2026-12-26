@@ -20,7 +20,7 @@ uniform float star_gain = 1.0;    // 1 = real brightness
 uniform float has_clouds = 1.0;
 uniform vec4 glow[4];             // azimuth, half width, strength kcd/m2, unused
 uniform vec3 glow_color[4];
-uniform vec4 night_blue = vec4(0.13, 0.30, 1.0, 0.30);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
+uniform vec4 night_blue = vec4(0.24, 0.40, 1.0, 0.30);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
 uniform vec3 flash = vec3(0.0);   // lightning inside the cloud, kcd/m2
 uniform vec4 flash_dir;           // direction, width
 
@@ -103,7 +103,7 @@ void sky() {
 		a = a - TAU * floor(a / TAU + 0.5);
 		float k = glow[i].z * exp(-a * a / (glow[i].y * glow[i].y));
 		under += glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
-		city += night_blue.w > 0.0 ? k * (glow_color[i] * low + night_blue.rgb * night_blue.w * (1.0 - 0.6 * low)) : glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
+		city += night_blue.w > 0.0 ? k * (glow_color[i] * (0.8 * low + 3.2 * exp(-max(el, 0.0) * 13.0)) + night_blue.rgb * night_blue.w * (1.0 - 0.6 * low)) : glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
 	}
 	L += city;
 	if (has_clouds > 0.5 && d.y > -0.003) {

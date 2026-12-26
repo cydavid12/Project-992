@@ -4,7 +4,7 @@ extends RefCounted
 ## Other cars: a cone that points down, whose upper rim stands where a cut-off would, so it lights the road and bumpers, not crowns and walls.
 const PEAK := 42000.0             # candela of both lamps in the hot spot
 const HALF := 36.0                # degrees, half angle of the cone the picture covers
-const RETRO := 0.006              # cd/m2 of dry asphalt per lux from the lamps, seen from above and behind the car: rough stone throws light back. A smooth surface would give 0.0008 at 30 m, which is why the pool was hardly seen
+const RETRO := 0.0035              # cd/m2 of dry asphalt per lux from the lamps, seen from above and behind the car: rough stone throws light back. A smooth surface would give 0.0008 at 30 m, which is why the pool was hardly seen
 const PATCH := Vector2(17.0, 58.0); const PATCH_FROM := 2.0; const PATCH_NITS := 2.0
 const HEIGHT := 0.685
 static var _tex: ImageTexture
@@ -44,14 +44,14 @@ static func road_picture() -> ImageTexture:
 static func spot(skip_layers: int, physical: bool) -> SpotLight3D:
 	var b := SpotLight3D.new(); b.position = Vector3(0.0, HEIGHT, 0.0)
 	b.spot_range = 85.0; b.spot_angle = HALF; b.spot_angle_attenuation = 0.05; b.spot_attenuation = 2.0 if physical else 1.3
-	b.light_color = white(4900.0); b.light_specular = 0.6; b.light_projector = beam_picture(); b.light_cull_mask = 0xFFFFFFFF & ~skip_layers
+	b.light_color = white(4000.0); b.light_specular = 0.6; b.light_projector = beam_picture(); b.light_cull_mask = 0xFFFFFFFF & ~skip_layers
 	b.shadow_enabled = true; b.shadow_blur = 0.8; b.light_size = 0.0
 	b.shadow_bias = 0.0016; b.shadow_normal_bias = 0.6      # 6 cm at 15 m; the engine's 0.1 swallowed every shadow beyond 5 m (light/street_lamps.gd shadow_fit)
 	return b
 
 ## Lies along the car, front to -Z, origin on the road between the axles.
 static func patch(front: float, skip_layers: int) -> Decal:
-	var d := Decal.new(); d.name = "BeamOnRoad"; d.texture_emission = road_picture(); d.modulate = white(4900.0); d.size = Vector3(PATCH.x, 1.9, PATCH.y)
+	var d := Decal.new(); d.name = "BeamOnRoad"; d.texture_emission = road_picture(); d.modulate = white(4000.0); d.size = Vector3(PATCH.x, 1.9, PATCH.y)
 	d.position = Vector3(0.0, -0.45, -(front + PATCH_FROM + PATCH.y * 0.5))     # from 1.4 m under the road to 0.5 m over it: dips, kerbs, not bonnets
 	d.upper_fade = 0.01; d.lower_fade = 0.01; d.normal_fade = 0.88; d.cull_mask = 0xFFFFFFFF & ~skip_layers
 	return d
